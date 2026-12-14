@@ -108,7 +108,7 @@ function H.RefreshLayerButton(btn, owner, opts)
     btn._msuf2LayerPaintingMotion = nil
 end
 function H.RefreshSelectedLayerButtons(owner, selectedHandle, buttonsField)
-    if not owner then return end
+    if not owner or owner._msuf2SmartEditor then return end
     local selectedKey = selectedHandle and selectedHandle._previewLayerKey or nil
     local previousKey = owner._msuf2SelectedPreviewLayerKey
     if previousKey == selectedKey then return end
@@ -314,6 +314,68 @@ function H.CachedRegionList(owner, cacheField, field, a, b, c, d)
     return list
 end
 
+-- Compact and full previews share the same eye and the same manual controls.
+function H.ClosePreviewLayers(box)
+    local rail = box and box._msuf2LayerPopover
+    if not rail or not rail:IsShown() then return false end
+    rail:Hide()
+    return true
+end
+local function EyeLine(button, x, y, width, height)
+    local line = PixelLayoutRegion(button:CreateTexture(nil, "ARTWORK"))
+    line:SetColorTexture(.91, .94, .98, 1)
+    line:SetSize(width, height)
+    line:SetPoint("CENTER", button, "CENTER", x, y)
+end
+function H.PreviewEye(box, button, rail)
+    box._msuf2LayerPopover = rail
+    button:SetText("")
+    button:SetSize(30, 22)
+    EyeLine(button, 0, 0, 4, 4)
+    for side = -1, 1, 2 do
+        EyeLine(button, 0, 5 * side, 8, 1)
+        for x = -1, 1, 2 do
+            EyeLine(button, 5 * x, 4 * side, 3, 1)
+            EyeLine(button, 7 * x, 2.5 * side, 2, 2)
+        end
+        EyeLine(button, 8 * side, 0, 2, 3)
+    end
+    local toggle = M.Theme.Button(rail, "", 168, 20)
+    rail.smartToggle = toggle
+    local restore = M.Theme.Button(rail, "Restore layers", 112, 20)
+    rail.restoreLayers = restore
+    if restore._msuf2Label then restore:SetWidth(restore._msuf2Label:GetStringWidth() + 26) end
+    restore:SetScript("OnClick", function()
+        box:RestorePreviewLayers()
+        rail:Hide()
+    end)
+    local function Refresh()
+        local enabled = H.SmartPreview.Enabled()
+        toggle:SetText(M.Tr("Smart preview") .. "  " .. M.Tr(enabled and "On" or "Off"), true)
+        toggle:SetActive(enabled)
+        if toggle._msuf2Label then toggle:SetWidth(math.max(132, toggle._msuf2Label:GetStringWidth() + 26)) end
+    end
+    toggle:SetScript("OnClick", function()
+        local prefs = M.GetPersistentMenuStateTable("smartPreview")
+        prefs.off = not prefs.off
+        Refresh()
+        box:LayoutLayerRail(box._msuf2LayerPopoverWidth)
+    end)
+    rail:HookScript("OnShow", function()
+        Refresh()
+        box:LayoutLayerRail(box._msuf2LayerPopoverWidth)
+    end)
+    box:HookScript("OnHide", function()
+        rail:Hide()
+        H.SmartPreview.End(box)
+    end)
+    Refresh()
+    if M.AddTooltip then
+        M.AddTooltip(toggle, "Smart preview",
+            "Drag to dim unrelated elements. Orange marks overlaps. Hold Alt to see all visible layers and move freely.", { hook = true })
+    end
+end
+
 --- Moves a preview's "Layers" button into the compact header, beside the
 --- expand button, or back to the box's top-left corner.
 function H.LayoutCompactLayersButton(box, compact, Tr)
@@ -323,9 +385,6 @@ function H.LayoutCompactLayersButton(box, compact, Tr)
     local layersBtn = box._msuf2LayersButton
     if compact and header then
         if layersBtn then
-            if layersBtn.SetText then layersBtn:SetText(Tr("Preview Layers") .. " v", true) end
-            local layerLabel = layersBtn._msuf2Label
-            if layerLabel then layersBtn:SetWidth(math.max(108, layerLabel:GetStringWidth() + 24)) end
             layersBtn:SetParent(header)
             layersBtn:ClearAllPoints()
             if expandBtn then layersBtn:SetPoint("RIGHT", expandBtn, "LEFT", -8, 0)
@@ -337,7 +396,6 @@ function H.LayoutCompactLayersButton(box, compact, Tr)
         return
     end
     if layersBtn then
-        if layersBtn.SetText then layersBtn:SetText("Preview Layers") end
         layersBtn:SetParent(box)
         layersBtn:ClearAllPoints()
         layersBtn:SetPoint("TOPLEFT", box, "TOPLEFT", 12, -5)
@@ -542,6 +600,33 @@ function H.ApplyDockedPreviewLayout(box, rail, surface, bottomInset, raiseRail)
     bottomInset = tonumber(bottomInset) or 12
     local selection = box._msuf2SelectionBar
     if not surface then return end
+    if selection and box._msuf2SmartEditor then
+        M.PreviewSelectionBar.LayoutEditor(box, surface)
+        return
+    end
+    if selection and rail and box._msuf2LayersButton then
+        local eye = box._msuf2LayersButton
+        eye:SetParent(box)
+        eye:ClearAllPoints()
+        eye:SetPoint("TOPLEFT", box, "TOPLEFT", 12, -32)
+        eye:SetFrameLevel(surface:GetFrameLevel() + 90)
+        eye:Show()
+        if not box._msuf2LayerPopoverWidth then rail:Hide() end
+        rail:ClearAllPoints()
+        rail:SetPoint("TOPLEFT", eye, "BOTTOMLEFT", 0, -4)
+        rail:SetFrameLevel(eye:GetFrameLevel() + 1)
+        if box._msuf2LayerRailHeader then box._msuf2LayerRailHeader:Hide() end
+        box._msuf2LayerPopoverWidth = math.min(268, math.max(120, box:GetWidth() - 24))
+        box:LayoutLayerRail(box._msuf2LayerPopoverWidth)
+        selection:ClearAllPoints()
+        selection:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 12, bottomInset)
+        selection:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -12, bottomInset)
+        selection:Show()
+        surface:ClearAllPoints()
+        surface:SetPoint("TOPLEFT", box, "TOPLEFT", 12, -30)
+        surface:SetPoint("BOTTOMRIGHT", selection, "TOPRIGHT", 0, 6)
+        return
+    end
     if rail then
         rail:ClearAllPoints()
         rail:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 12, bottomInset)
@@ -582,8 +667,8 @@ function H.FlowLayerChips(rail, buttons, opts)
     local available = (tonumber(opts.width) or (rail.GetWidth and rail:GetWidth()) or 0) - padX - (tonumber(opts.padXRight) or padX)
     if available <= 0 then available = 480 end
     local x, rows, widest = 0, 1, 0
-    for i = 1, #buttons do
-        local btn = buttons[i]
+    for i = rail.smartToggle and -1 or 1, #buttons do
+        local btn = i == -1 and rail.smartToggle or i == 0 and rail.restoreLayers or buttons[i]
         -- Hidden layer buttons (a feature the surface does not expose) must not
         -- leave a gap in the flow.
         if btn and (not btn.IsShown or btn:IsShown()) then

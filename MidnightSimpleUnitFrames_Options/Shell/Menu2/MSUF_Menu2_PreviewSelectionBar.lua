@@ -887,6 +887,11 @@ function SB.Create(box, deps)
             Shade(self.resetButton, enabled)
             self.resetButton:SetShown(not frameSelected)
         end
+        if self.positionHint and self.positionHint:IsShown() ~= (frameSelected == true) then
+            self.positionHint:SetShown(frameSelected == true)
+            self.axisX:SetShown(not frameSelected)
+            self.axisY:SetShown(not frameSelected)
+        end
         self:MSUF2SetAxesEnabled(enabled)
     end
 
@@ -926,6 +931,18 @@ function SB.SetFrameSize(box, provider)
     bar.frameSize = provider or nil
     local shown = provider ~= nil
     if shown and not bar.axisW then
+        -- Use exactly the inactive X/Y slot. W/H and element positions never change anchors on selection.
+        local hint = PixelLayoutRegion(bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+        hint:SetPoint("LEFT", bar.axisX, "LEFT", 0, 0)
+        hint:SetJustifyH("LEFT")
+        hint:SetWordWrap(false)
+        local theme = Theme(box)
+        if theme and theme.StyleFontString then theme.StyleFontString(hint, theme.colors.muted, 0) end
+        hint:SetText(Tr(box, "X/Y in Edit Mode (top right)"))
+        if hint:GetStringWidth() > AXIS_PAIR_WIDTH - 12 then hint:SetText("X/Y  ›  " .. Tr(box, "Edit Mode")) end
+        hint:SetWidth(AXIS_PAIR_WIDTH - 12)
+        hint:Hide()
+        bar.positionHint = hint
         bar.editW, bar.axisW = BuildAxis(box, bar, "w", "W", bar.axisY, 12)
         bar.editH, bar.axisH = BuildAxis(box, bar, "h", "H", bar.axisW, 12)
         if M.AddTooltip then
@@ -1027,56 +1044,21 @@ function SB.SetShown(box, shown)
     if bar then bar:SetShown(shown) end
 end
 
---- The editors show the frame only: the host's compact presentation (no title, zoom bar, hints or layer rail; "Preview
---- Layers" stays as one button), then the bar on the bottom edge with the canvas above it. A unit preview keeps Animate,
---- beside Snap: the window's own switch for its clock (compact tools leave it shown, Preview_Dock SetCanvasToolsShown).
-function SB.ShowFrameOnly(box, canvas)
-    local animate = box.animateCombatButton
-    if animate then animate._msuf2BesideSnap = true end
-    box:ApplyCompactPreviewPresentation(true)
-    -- Fit, not the compact 150%: the editor column sizes the frame. This is SetZoom's state without its refresh; the caller renders once.
-    box._manualZoom, box._zoomPanX, box._zoomPanY = nil, 0, 0
-    box._msuf2ZoomLockDefaultPending, box._msuf2ZoomLockIsDefault, box._msuf2ZoomLockDefaultDropped = nil, nil, nil
-    -- The group stage is a sibling frame over the box: lift the Preview Layers button above the canvas it sits on.
-    local topLevel = canvas:GetFrameLevel() + 90
-    box._msuf2LayersButton:SetFrameLevel(topLevel)
-    local fitTarget = box._zoomFitButton or box.zoomFitButton
-    local helpTarget = box._zoomHelpButton or box.zoomHelpButton
-    if (fitTarget or helpTarget) and not box._msuf2CompactToolsBuilt then
-        box._msuf2CompactToolsBuilt = true
-        local T = Theme(box)
-        local function MiniBtn(text, w, tipTitle, tipBody, target)
-            if not target then return nil end
-            local btn = (T and T.Button and T.Button(box, text, w, 20))
-                or PixelLayoutRegion(CreateFrame("Button", nil, box, "BackdropTemplate"))
-            if T and T.CenterButtonLabel then T.CenterButtonLabel(btn) end
-            btn:SetScript("OnClick", function(self)
-                local click = target.GetScript and target:GetScript("OnClick")
-                if click then click(self) end
-            end)
-            if M.AddTooltip then M.AddTooltip(btn, tipTitle, tipBody, { hook = true }) end
-            return btn
-        end
-        local helpBtn = MiniBtn("?", 22, "Preview controls", "Show mouse and keyboard shortcuts for the preview.", helpTarget)
-        local fitBtn = MiniBtn("Fit", 34, "Fit preview", "Reset zoom and pan back to fit the frame.", fitTarget)
-        if helpBtn then
-            helpBtn:SetPoint("TOPRIGHT", box, "TOPRIGHT", -8, -8)
-            box._msuf2CompactHelpButton = helpBtn
-        end
-        if fitBtn then
-            if helpBtn then fitBtn:SetPoint("RIGHT", helpBtn, "LEFT", -4, 0)
-            else fitBtn:SetPoint("TOPRIGHT", box, "TOPRIGHT", -8, -8) end
-            box._msuf2CompactFitButton = fitBtn
-        end
-    end
-    if box._msuf2CompactHelpButton then
-        box._msuf2CompactHelpButton:SetFrameLevel(topLevel)
-        box._msuf2CompactHelpButton:Show()
-    end
-    if box._msuf2CompactFitButton then
-        box._msuf2CompactFitButton:SetFrameLevel(topLevel)
-        box._msuf2CompactFitButton:Show()
-    end
+-- Keep the original zoom controls, including keyboard/wheel handlers and
+-- search targets. The editor needs only the four controls above the canvas.
+local function CompactTool(box, canvas, button, previous, width)
+    if not button then return previous end
+    button:ClearAllPoints()
+    button:SetParent(box)
+    button:SetSize(width, 22)
+    if previous then button:SetPoint("RIGHT", previous, "LEFT", -5, 0)
+    else button:SetPoint("TOPRIGHT", box, "TOPRIGHT", -10, -10) end
+    button:SetFrameLevel(canvas:GetFrameLevel() + 90)
+    button:Show()
+    return button
+end
+
+function SB.LayoutEditor(box, canvas)
     local bar = box._msuf2SelectionBar
     bar:ClearAllPoints()
     bar:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 8, 8)
@@ -1085,6 +1067,21 @@ function SB.ShowFrameOnly(box, canvas)
     canvas:SetPoint("TOPLEFT", box, "TOPLEFT", 8, -8)
     canvas:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", 0, 6)
     SB.SetShown(box, true)
+end
+
+function SB.ShowFrameOnly(box, canvas)
+    local animate = box.animateCombatButton
+    if animate then animate._msuf2BesideSnap = true end
+    box:ApplyCompactPreviewPresentation(true)
+    -- Fit the first layout without forcing another render.
+    box._manualZoom, box._zoomPanX, box._zoomPanY = nil, 0, 0
+    box._msuf2ZoomLockDefaultPending, box._msuf2ZoomLockIsDefault, box._msuf2ZoomLockDefaultDropped = nil, nil, nil
+    local help = CompactTool(box, canvas, box._zoomHelpButton or box.zoomHelpButton, nil, 22)
+    local fit = CompactTool(box, canvas, box._zoomFitButton or box.zoomFitButton, help, 36)
+    local plus = CompactTool(box, canvas, box._zoomInButton or box.zoomInButton, fit, 24)
+    CompactTool(box, canvas, box._zoomOutButton or box.zoomOutButton, plus, 24)
+    SB.LayoutEditor(box, canvas)
+    local bar = box._msuf2SelectionBar
     if animate and bar.snap then
         animate:ClearAllPoints()
         animate:SetPoint("RIGHT", bar.snap, "LEFT", -6, 0)

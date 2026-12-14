@@ -276,6 +276,7 @@ local ACTION_TARGETS = {
         "general.playerCastbarOverride" }, "RGB", ColorTargets({ "general.castbarBorder", "general.castbarBg" }, "RGBA",
             { "general.castbarInterruptUnavailableColor", "general.playerCastbarOverrideEnabled", "general.playerCastbarOverrideMode",
                 "general.kickReadyColor", "general.kickNotReadyColor",
+                "general.gcdBarColorEnabled", "general.gcdBarColor",
                 "general.focusCastbarOverrideEnabled", "general.focusCastbarOverrideColor" })),
     reset_class_colors = {
         "classColors",

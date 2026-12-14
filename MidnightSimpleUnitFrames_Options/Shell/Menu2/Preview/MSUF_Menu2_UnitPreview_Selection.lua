@@ -240,6 +240,42 @@ local function PaintHandle(h, isSel, guidesOn)
     if h.SetAlpha then h:SetAlpha(1) end
     if gear then gear:SetShown(guidesOn and isSel) end
 end
+-- Examples can cover the value being positioned. Keep them selectable. Restore only opacity we still own.
+local SAMPLE_TEXT = { "statusText", "statusGhostText", "statusAFKText", "statusDNDText", "statusConsumptionText" }
+local function FocusSample(box, sample, selected, x, y)
+    if not sample then return end
+    if x and y and sample:IsShown() then
+        local sx, sy = sample:GetCenter()
+        local k = sample:GetEffectiveScale() / selected:GetEffectiveScale()
+        if sx and sy and math.abs(x - sx * k) * 2 < selected:GetWidth() + sample:GetWidth() * k
+            and math.abs(y - sy * k) * 2 < selected:GetHeight() + sample:GetHeight() * k then
+            local alpha = sample:GetAlpha()
+            if alpha > 0.15 then
+                sample._msuf2SampleAlpha = alpha
+                sample:SetAlpha(0.12)
+                sample._msuf2DimAlpha = sample:GetAlpha()
+            end
+            box._msuf2DimmedSamples = true
+            return
+        end
+    end
+    if sample._msuf2SampleAlpha then
+        if sample:GetAlpha() == sample._msuf2DimAlpha then sample:SetAlpha(sample._msuf2SampleAlpha) end
+        sample._msuf2SampleAlpha, sample._msuf2DimAlpha = nil, nil
+    end
+end
+local function FocusValueText(box, selected)
+    local kind = selected and ViewHandles.PreviewTextKindSlotForKey(selected._key)
+    local active = kind == "hp" or kind == "power"
+    if not active and not box._msuf2DimmedSamples then return end
+    box._msuf2DimmedSamples = nil
+    local x, y
+    if active then x, y = selected:GetCenter() end
+    local mock = box.mock
+    for i = 1, #SAMPLE_TEXT do FocusSample(box, mock.icons[SAMPLE_TEXT[i]], selected, x, y) end
+    local auras = mock._body and mock._body._msufGFFrameAuraPreviews
+    for i = 1, auras and #auras or 0 do FocusSample(box, auras[i], selected, x, y) end
+end
 local function RefreshHandleSelectionVisuals(box)
     if not box then return end
     if not box._selectedHandle and Preview.RestoreQueuedHandle(box) then return end
@@ -271,6 +307,7 @@ local function RefreshHandleSelectionVisuals(box)
                 command = gear and gear._msuf2UnitPreviewOpenCommand,
             }, previewPageKey)
     end
+    FocusValueText(box, selected)
     UpdateHandleHint(box, selected)
 end
 -- Deselecting changes the look of the handle that was selected and its layer chip; the full pass over every handle
@@ -279,6 +316,7 @@ local function RefreshHandleDeselected(box, previous)
     if Preview.RestoreQueuedHandle(box) then return end
     if PreviewHelpers.RefreshSelectedLayerButtons then PreviewHelpers.RefreshSelectedLayerButtons(box, nil, "layerButtons") end
     if previous then PaintHandle(previous, false, PreviewGuidesVisible(box) and not box._msuf2HideSelectionHighlight) end
+    FocusValueText(box, nil)
     UpdateHandleHint(box, nil)
 end
 local function CommitHandleMove(handle, reason)
@@ -448,6 +486,10 @@ function Preview.WriteSelectionCoordinates(box, handle, x, y, reason)
     local currentX, currentY = Preview.ReadSelectionCoordinates(box, handle)
     local storedX, storedY = ReadHandleOffsets(handle)
     local dx, dy = (tonumber(x) or currentX) - currentX, (tonumber(y) or currentY) - currentY
+    if box._msuf2PartZoom and box._selectedHandle == handle and handle._fields.text
+        and (reason == "PREVIEW_EXACT_OFFSET" or reason == "PREVIEW_SEARCH_EXACT_OFFSET") then
+        M2.EditorPreview.FitForMove(box, handle, dx, dy)
+    end
     dx, dy = Preview.ActiveHandleDelta(handle, dx, dy)
     return WriteHandleOffsets(handle, storedX + dx, storedY + dy, reason)
 end
@@ -547,6 +589,7 @@ SelectPreviewHandle = function(handle, skipSectionOpen)
     end
     if box._msuf2SelectionBar then box._msuf2SelectionBar.inspectedStatus = nil end
     local previous = box._selectedHandle
+    if box._msuf2PickedDrag ~= handle then box._msuf2PickedDrag = nil end
     box._selectedHandle = handle
     FocusPreviewKeyboardTarget(box, handle, false)
     Preview.SetArrowBindings(box, handle ~= nil)

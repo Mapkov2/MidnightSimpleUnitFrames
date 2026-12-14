@@ -143,6 +143,8 @@ local function PaletteAccess(ui, setting)
         if frameAsked ~= unit then frameAsked, frameOn = unit, Specs.FrameOn(unit) end
         if not frameOn then return end
     end
+    -- A custom bar color can be prepared before switching the lane to bars or its color mode to Custom.
+    if decl.paletteField then return access end
     return Specs.Gate(decl, unit, nil, true) and access or nil
 end
 -- The colors a palette sets now, combat aside: the first editable row of each saved key, in order and by row (its spec access).
@@ -151,8 +153,10 @@ function Rows.InPalette(ui, colors)
     local rows, seen = {}, {}
     frameAsked = nil
     for _, row in ipairs(colors) do
-        local access = not seen[row.savedKey] and PaletteAccess(ui, row)
-        if access then rows[#rows + 1], rows[row], seen[row.savedKey] = row, access, true end
+        local access = PaletteAccess(ui, row)
+        -- Fill and outline are separate fields of one style table. Their saved key alone cannot identify a color.
+        local key = access and access.decl.paletteField or row.savedKey
+        if access and not seen[key] then rows[#rows + 1], rows[row], seen[key] = row, access, true end
     end
     return rows
 end
@@ -207,9 +211,16 @@ function Rows.PartPalette(ui, part, settings, own)
     return { label = "Colors", header = true, palette = true, colors = own or colors, click = function(button)
         if ui.scope ~= scope or ui.inspectedKey ~= part.key or M.IsConfigCombatLocked() then return end
         local targets, offered = {}, Rows.InPalette(ui, colors)
-        for _, row in ipairs(offered) do targets[#targets + 1] = PaletteTarget(ui, part, row, offered[row]) end
+        local note
+        for _, row in ipairs(offered) do
+            local access = offered[row]
+            if access.decl.paletteField and not access.enabled() then
+                note = "Bar colors apply when the corresponding color mode is set to Custom."
+            end
+            targets[#targets + 1] = PaletteTarget(ui, part, row, access)
+        end
         if #targets == 0 then return ui:Reveal(scope, part.key, colors[1]) end
-        return W.OpenContextColors(button, { title = part.label or part.key, maxTargets = #targets,
+        return W.OpenContextColors(button, { title = part.label or part.key, maxTargets = #targets, note = note,
             historySource = "editor:colors:" .. scope .. ":" .. part.key }, targets)
     end }
 end

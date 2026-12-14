@@ -122,8 +122,8 @@ for key, want in pairs(UNLISTED) do
     Check(#calls == 1 and answer == calls[1].answer, key .. " opened " .. #calls .. " editors")
     SameRoute(key, calls[1], want)
 end
--- SelectPage hands the two aura workspace pages to the editor as well, although they are no editor source.
-for _, key in ipairs({ "auras3_custom", "auras3_filters" }) do
+-- Explicit Party/Raid links must keep their scope before the generic group layout alias is applied.
+for _, key in ipairs({ "auras3_custom", "auras3_filters", "party", "raid" }) do
     calls = {}
     local answer = M.SelectPage(key)
     Check(#calls == 1 and answer == calls[1].answer, key .. " through SelectPage opened " .. #calls .. " editors")

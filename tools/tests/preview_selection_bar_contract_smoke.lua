@@ -417,6 +417,75 @@ Check(stepped > partZoom and not editorBox._msuf2PartZoom and not Overlay(), "a 
 Pick("Portrait")
 Check(editorBox._manualZoom == stepped, "a part switch took back a zoom the player stepped")
 Fit()
+-- The position fields use frame units. Only an edit that would take the selection out of the automatic view should end it.
+do
+    Pick("HP Text")
+    local h = assert(editorBox._selectedHandle)
+    Check(h._fields.text, "HP Text did not select a text handle")
+    local x, y = Preview.ReadSelectionCoordinates(editorBox, h)
+    local function Move(px, py)
+        assert(Preview.WriteSelectionCoordinates(editorBox, h, px, py, "PREVIEW_EXACT_OFFSET"))
+        Settle()
+    end
+    local icons = editorBox.mock.icons
+    local old, label = icons.statusGhostText, mock:CreateFontString()
+    icons.statusGhostText = label
+    label:SetAlpha(0.8)
+    label:SetSize(48, 16)
+    label.GetEffectiveScale = function() return h:GetEffectiveScale() end
+    label.GetCenter = function() return h:GetCenter() end
+    label:Show()
+    SB.SelectHandle(editorBox, h)
+    Check(label:GetAlpha() < 0.25 and label:IsShown(), "a status sample covers selected text")
+    SB.Deselect(editorBox)
+    Check(label:GetAlpha() == 0.8, "leaving text lost the status sample opacity")
+    SB.SelectHandle(editorBox, h)
+    label:SetAlpha(0.05)
+    SB.Deselect(editorBox)
+    Check(label:GetAlpha() == 0.05, "deselect undid the status renderer's new opacity")
+    label:SetAlpha(0.8)
+    label.GetCenter = function() return 5000, 5000 end
+    SB.SelectHandle(editorBox, h)
+    Check(label:GetAlpha() == 0.8, "a distant status sample dimmed")
+    icons.statusGhostText = old
+    local body = mock._body
+    local lanes, pool = body._msufGFFrameAuraPreviewHosts, body._msufGFFrameAuraPreviews
+    local host, icon = env.CreateFrame("Frame", nil, body), env.CreateFrame("Frame", nil, body)
+    body._msufGFFrameAuraPreviewHosts, body._msufGFFrameAuraPreviews = { defensivePortrait = host }, { icon }
+    icon:SetPoint("CENTER", host)
+    icon:SetSize(48, 48)
+    icon:CreateTexture():SetAllPoints(icon)
+    icon:SetAlpha(0.8)
+    icon.GetCenter = function() return h:GetCenter() end
+    icon.GetEffectiveScale = label.GetEffectiveScale
+    icon:Show()
+    SB.SelectHandle(editorBox, h)
+    Check(icon:GetAlpha() < 0.25, "defensive aura sample covers the selected value")
+    SB.Deselect(editorBox)
+    Check(icon:GetAlpha() == 0.8, "deselect lost the aura sample opacity")
+    icon:Hide()
+    host:Hide()
+    body._msufGFFrameAuraPreviewHosts, body._msufGFFrameAuraPreviews = lanes, pool
+    SB.SelectHandle(editorBox, h)
+    Move(x + 1, y)
+    Check(Zoomed(), "a small X edit dropped the part zoom")
+    Move(x + 300, y)
+    Check(AtFit(), "a large X edit left the selection outside the automatic zoom")
+    Move(x, y)
+    Pick("HP Text")
+    Move(x, y - 180)
+    Check(AtFit(), "a large Y edit left the selection outside the automatic zoom")
+    Pick("HP Text")
+    assert(ZoomPan.SetPan(editorBox, 12, 7))
+    Move(x + 300, y)
+    Check(Zoomed(), "a position edit reset a hand-panned preview")
+    ZoomPan.SetZoom(editorBox, 2)
+    Settle()
+    Move(x + 300, y)
+    Move(x, y)
+    Check(editorBox._manualZoom == 2, "an exact edit reset the player's zoom")
+    Fit()
+end
 -- In combat a part change leaves the view as it is, and Esc still ends the part zoom.
 Pick("Health")
 M.IsConfigCombatLocked("PLAYER_REGEN_DISABLED")
@@ -808,6 +877,8 @@ Check(FrameLive(bar) and bar.axisY.title:GetText() == "Y" and bar.editW.isSize a
 Check(bar.label:GetText() == "Whole frame" and bar.editW:GetText() == "200" and bar.editH:GetText() == "40",
     "W/H do not show the provider's label and values")
 Check(not bar.resetButton:IsShown(), "Reset shows while the frame is the selection")
+Check(bar.positionHint and bar.positionHint:IsShown() and not bar.axisX:IsShown() and not bar.axisY:IsShown(),
+    "a whole frame needs the Edit Mode route in place of empty offsets")
 Commit(bar.editW, "300")
 Check(frame.w == 300 and bar.editW:GetText() == "300" and #frame.writes == 1, "W did not write through the provider")
 Commit(bar.editH, "999")
@@ -835,6 +906,8 @@ SB.Refresh(box)
 Select(map)
 Check(FrameIdle(bar) and bar.label:GetText() == "Map" and bar.editX:GetText() == "7" and Axes(true) and bar.resetButton:IsShown(),
     "a selected element did not take the bar back from the frame")
+Check(bar.positionHint and not bar.positionHint:IsShown() and bar.axisX:IsShown() and bar.axisY:IsShown(),
+    "selecting an element must restore both offsets in the same space")
 local before = #writes
 Commit(bar.editX, "5")
 Commit(bar.editW, "500")

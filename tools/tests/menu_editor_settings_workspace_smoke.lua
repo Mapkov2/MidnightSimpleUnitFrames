@@ -29,6 +29,8 @@ local function shownCard(ui, part, place)
         assert(not (button:IsVisible() and button.action.label:find(M.Tr("Edit list"), 1, true)), "the toolbar still lists Edit list")
     end
     local opener = assert(ui.unitEditorWidgets[setting.key], "the list card of " .. ui.scope .. "/" .. part .. " was not built")
+    assert(opener._msuf2Label:GetPoint(1) == "LEFT" and opener._msuf2Label:GetPoint(2) == "RIGHT",
+        "full list caption must span the button after the font change")
     local row, found = opener:GetParent(), { lines = {}, ui = ui, setting = setting }
     -- Does the card show this line of text (what it says under its box about the last add).
     function found.says(text)
@@ -53,6 +55,17 @@ local function card(unit, part, place)
     return shownCard(ui, part, place)
 end
 local Model = M.AurasParts.Model
+do
+    local ui = frameEditor("target", "Buffs")
+    local part = assert(ui.partByKey.Buffs)
+    local enabled = ui.mod.adapter.Presence(part, "target")
+    ui.mod.adapter.SetPresence(part, "target", false)
+    ui:RefreshSelection()
+    local text, link = M.UnitEditorRows.PartSwitchReason(ui, "target", {})
+    assert(text and text:find(M.Tr("Buffs"), 1, true) and link == part.presence.label, "the hint must name the visible part and retain the switch link")
+    ui.mod.adapter.SetPresence(part, "target", enabled)
+    ui:RefreshSelection()
+end
 local function whitelisted() return Model.CustomContainerSpellCount("target", 2) end
 local function blacklisted() return Model.GroupBlacklistCount("party", "buff") end
 local function turnOn(group)
@@ -79,6 +92,90 @@ local function control(entry, suffix)
         if id and id:sub(-#suffix) == suffix and widget:IsVisible() then return widget end
     end
     error("missing visible aura list control " .. suffix)
+end
+
+-- Full list keeps the list card and ordering separate. The header opens tools without changing mode.
+local function CheckAuraTools(unit, part)
+    local ui = frameEditor(unit, part)
+    assert(ui:SelectPart(part, true, nil, "all"))
+    local colors, sorting, layers, effect = 0, 0, 0
+    for _, s in ipairs(ui.partByKey[part].settings) do
+        if s.label == "Order" or s.label == "Sort By" or s.label == "Sort by" then
+            assert(s.detailGroup == "Sorting", unit .. "/" .. s.label .. " is in " .. tostring(s.detailGroup))
+            sorting = sorting + 1
+        end
+        if s.color and (not ui.mod.adapter.IsAvailable or ui.mod.adapter.IsAvailable(s, unit)) then
+            assert(ui.inPalette and ui.inPalette[s], "missing palette target " .. s.control)
+            colors = colors + 1
+        end
+        if s.layer and (not ui.mod.adapter.IsAvailable or ui.mod.adapter.IsAvailable(s, unit)) then
+            layers = layers + 1
+            if s.control:match("%.full%-frame%.layer$") then effect = s end
+        end
+        if s.control:find(".blacklist.", 1, true) then assert(s.detailGroup == "Blacklist") end
+    end
+    local headings = {}
+    for _, entry in ipairs(ui.entries) do
+        if entry.heading then headings[entry.heading] = entry end
+        assert(not (entry.setting and entry.setting.layer), "duplicate layer row")
+    end
+    assert(not headings.Layer and not headings.Colors, "duplicate aura tools")
+    if sorting > 1 then assert(headings.Sorting and headings.Sorting.disclosure) end
+    if colors > 0 then
+        local picker, owners = M.Widgets.OpenColorContextPicker
+        M.Widgets.OpenColorContextPicker = function(_, items) owners = items end
+        ui.headerPalette:Click("LeftButton")
+        M.Widgets.OpenColorContextPicker = picker
+        assert(owners and #owners == colors, unit .. " palette did not open on its own colors")
+    end
+    if layers > 0 then
+        assert(ui.layerButton and ui.layerButton:IsVisible(), unit .. " has no layer shortcut")
+        ui.layerButton:Click("LeftButton")
+        local popup = assert(M.LayerOverview.popup)
+        assert(popup:IsShown() and popup._selected and ui.inspectorMode == "all", "layer shortcut changed mode or missed lane")
+        ui.layerButton:Click("LeftButton")
+        if effect then
+            assert(ui:Reveal(unit, part, effect))
+            ui.layerButton:Click("LeftButton")
+            assert(popup._selected and popup._selected.settingKey == effect.savedKey, "effect link selected icon layer")
+        else
+            ui.layerButton:Click("LeftButton")
+        end
+        ui:SelectPart(part == "Buffs" and "Debuffs" or "Buffs", true)
+        assert(not popup:IsShown(), "stale layer editor survived a lane switch")
+    end
+    local opener = card(unit, part)
+    assert(opener:GetHeight() >= 30 and opener._msuf2Label._msuf2FontRole == "section")
+    opener:Click("LeftButton")
+    assert(ui.auraListEntry)
+    local selectPage = M.SelectPage
+    M.SelectPage = function() return false end
+    ui.auraListTool.back:Click("LeftButton")
+    M.SelectPage = selectPage
+    assert(not ui.auraListEntry and ui.inspector:IsVisible() and ui.inspectedKey == part, "local Back depended on page reload")
+end
+CheckAuraTools("target", "Buffs")
+CheckAuraTools("party", "Buffs")
+CheckAuraTools("target", "Debuffs")
+CheckAuraTools("party", "Debuffs")
+
+for _, scope in ipairs({ "target", "party" }) do
+    local ui = frameEditor(scope, "Text settings")
+    local found
+    for _, row in ipairs(ui.partByKey["Text settings"].settings) do
+        if row.control == "menu2.opt.fonts.global.font.family" then
+            assert(ui:Reveal(scope, "Text settings", row))
+            local link = ui.currentRows.widgets[row.key].needsLine
+            assert(link and link.goal.scope == "all frames" and link:IsVisible(), "missing inherited font link")
+            assert(ui.unitEditorWidgets[row.key]._msuf2FontSample:IsVisible(), "inherited font has no preview")
+            local defaults = frameEditor("all frames", link.goal.part)
+            assert(defaults:Reveal("all frames", link.goal.part, link.goal.key))
+            assert(defaults.unitEditorWidgets[link.goal.key]._msuf2FontSample:IsVisible(), "shared font has no preview")
+            found = true
+            break
+        end
+    end
+    assert(found)
 end
 
 local function stored()
@@ -358,8 +455,17 @@ local defaultsEditor = assert(M.cache.frame_defaults.editorUI)
 assert(defaultsEditor.scope == "all frames" and defaultsEditor.inspectedKey == "Auras")
 for _, page in ipairs({ "auras3_buffs", "auras3_debuffs" }) do
     assert(M.Open(page) and M.activeKey == "frame_defaults" and defaultsEditor.scope == "all frames")
-    local lane = page == "auras3_buffs" and "Buffs" or "Debuffs"
-    assert(defaultsEditor.inspectedKey == lane, "old appearance link lost its lane")
+    -- Frame Defaults now has a single Auras part. Both bookmarks must lead to the global shape control
+    -- that owns their legacy per-lane IDs, and Back must return to the exact raid indicator.
+    local lane = page == "auras3_buffs" and "buff" or "debuff"
+    local id = "menu2." .. page .. ".auras.style.lane." .. lane .. ".auras3-icon-shape"
+    local part, alias = defaultsEditor.partByKey[defaultsEditor.inspectedKey]
+    for _, row in ipairs(part.settings) do
+        for _, name in ipairs(row.aliases or {}) do if name == id then alias = row end end
+    end
+    assert(defaultsEditor.inspectedKey == "Auras" and alias and alias.globalAuraStyle, "lost the shared control for " .. id)
+    assert(M.GoBackPage() and M.activeKey == "gf_editor" and raidEditor.scope == "raid" and raidEditor.inspectedKey == "Target Highlight")
+    assert(M.GoForwardPage() and M.activeKey == "frame_defaults" and defaultsEditor.inspectedKey == "Auras")
 end
 assert(M.EditorPilot.Open("target"))
 assert(M.Open("auras3_filters") and editor.scope == "target" and editor.inspectedKey == "Buffs")

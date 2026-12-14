@@ -133,7 +133,7 @@ local function Same(got, expected, label) assert(got == expected, label .. ": " 
 Expect(Tokens("Health", "basics"),
     "healthColorMode healthBarTexture verticalFillBars healthLossStyle enableGradient:head gradientStrength:row gradientDir:row", "Health Basics")
 Expect(Tokens("Health", "all"),
-    "== Color and fill healthColorMode healthBarTexture verticalFillBars slantedBarDirection == Health change healthLossStyle"
+    "== Color and fill healthColorMode healthBarTexture verticalFillBars slantedBarDirection healthTenths == Health change healthLossStyle"
     .. " healthGainStyle healthEdgeStyle == Gradient and gloss enableGradient:head gradientStrength:row gradientDir:row"
     .. " healthGlossEnabled:head healthGlossStrength:row == Maximum-health loss tempMaxHealthEnabled:head tempMaxHealthTexture:row"
     .. " tempMaxHealthOpacity:row tempMaxHealthBackgroundOpacity:row tempMaxHealthColor:row == Frame Defaults hlOverride", "Health All settings")
@@ -259,8 +259,8 @@ local GOVERNED = {
         ["Power Text"] = { powerTextMouseover = "powerTextMouseoverFadeIn powerTextMouseoverFadeOut" },
     },
     group = {
-        -- The class rows share one saved key, so they are named by control, in their own order (Vanilla has no Evoker).
-        Sorting = { sortClassPriority = "row.deathknight row.demonhunter row.druid" .. (client == "Vanilla" and "" or " row.evoker")
+        -- The class rows share one saved key, so they are named by control, in their own order (only the Mainline and Forever fixtures include Evoker).
+        Sorting = { sortClassPriority = "row.deathknight row.demonhunter row.druid" .. ((client == "Mainline" or client == "Forever") and " row.evoker" or "")
             .. " row.hunter row.mage row.monk row.paladin row.priest row.rogue row.shaman row.warlock row.warrior" },
         ["Whole group"] = { preserveRaidGroups = "collapseEmptyGroups" },
     },

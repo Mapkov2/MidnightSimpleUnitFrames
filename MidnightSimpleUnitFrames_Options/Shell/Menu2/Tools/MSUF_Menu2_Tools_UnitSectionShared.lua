@@ -434,7 +434,7 @@ function Shared.CustomAnchorEditor(ctx, parent, opts)
                     box:SetText(frameName or "")
                 end)
         end
-        overlay:Show()
+        M.ShowAnchorPicker(overlay)
     end)
     RegisterOwnedControl(pick, opts, "pick", opts.pickLabel or "Pick", "button", "action")
     if pick._msuf2ControlSchema then Schema.SetSetting(pick, opts.valueSetting or opts.valueSettingKey) end

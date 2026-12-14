@@ -235,9 +235,16 @@ local function CheckAnchorCombat()
         controlPageKey = "uf_target", controlPath = "fixture.anchor", controlDomain = "unit",
         valueSettingKey = "target.anchorFrameName",
         getValue = function() return value end, setValue = function(new) value = new end,
-        canWrite = function() return not M.IsConfigCombatLocked() end,
+        canWrite = function() return M.frame:IsShown() and not M.IsConfigCombatLocked() end,
     })
     local edit, clear = anchor.box, anchor.clear
+    local picker = core.Require("MSUF_EnsureAnchorPicker", "anchor seam")()
+    World.FireVisibilityScripts(picker)
+    World.FireScript(anchor.pick, "OnClick", "LeftButton")
+    assert(picker:IsShown() and not M.frame:IsShown() and M.minimizedBar:IsShown())
+    picker._onPick("Picked")
+    assert(M.frame:IsShown() and not picker:IsShown() and value == "Picked" and edit:GetText() == value)
+    value = "Original"
     edit:SetText("Original")
     assert(M.IsConfigCombatLocked("PLAYER_REGEN_DISABLED"))
     -- Invoke the real handler directly to exercise its guard without the theme proxy.

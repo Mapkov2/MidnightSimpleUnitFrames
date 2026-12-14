@@ -254,6 +254,7 @@ local function InstallZoomActions(ZoomPan, ctx)
     local opts, steps = ctx.opts, ctx.steps
     function ZoomPan.SetZoom(box, zoom, reason)
         if not box then return end
+        box._releasedView = nil
         -- Any explicit Fit/1:1/step/lock action supersedes the one-shot default.
         box._msuf2ZoomLockDefaultPending = nil
         box._msuf2ZoomLockIsDefault, box._msuf2ZoomLockDefaultDropped = nil, nil

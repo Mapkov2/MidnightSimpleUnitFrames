@@ -38,41 +38,153 @@ local function Scope(mod) return mod.editorHost.EditorRegistry.Scope(mod) end
 -- of 420 physical pixels. Only a body too narrow for that target ends on the last step with gaps of four,
 -- and one too narrow for STACK_BELOW stacks the preview above the inspector (stacked).
 -- Without a preview the inspector takes the remaining width. Column steps let cached panels reuse a width.
--- Returns { list, inspector, preview, previewX, inspectorX } (px; X: left edges in the body).
-local function Measure(list, inspector, preview, gap)
-    local previewX = list + gap
-    return { list = list, inspector = inspector, preview = preview, previewX = previewX,
-        inspectorX = preview > 0 and previewX + preview + gap or previewX }
+-- One preference per character for every editor. Navigation and layout never write a profile.
+local function View()
+    local state = M._persistentMenuState
+    return state and state.editorView or M.GetPersistentMenuStateTable("editorView")
+end
+Shared.BasicLimit = 5
+function Shared.DefaultMode() return View().mode == "all" and "all" or "basics" end
+function Shared.RememberMode(mode)
+    if mode == "all" or mode == "basics" then View().mode = mode end
+end
+function Shared.MoreButton(parent, click)
+    return M.EditorShellPanels.Button(parent, "More in Full list", click, 128)
+end
+function Shared.FoldButton(parent, tab, click)
+    local button = M.EditorShellPanels.Button(parent, "", click, 88)
+    button:SetPoint("LEFT", tab, "RIGHT", M.Theme.spacing.xs, 0)
+    return button
+end
+function Shared.FoldLabel(button, any, room)
+    if button.anyOpen ~= any or button.lastWidth ~= room then
+        button.anyOpen, button.lastWidth = any, room
+        M.Theme.SetTranslatedText(button._msuf2Label, M.Tr(any and "Collapse all" or "Expand all"))
+        M.Theme.FitButtonWidth(button, 52, math.max(52, room - 4 * M.Theme.spacing.sm))
+    end
+    button:Show()
+end
+function Shared.LayoutWidth() return M.Theme.MeasureTabWidth(M.Tr("Layout"), 76) + 2 end
+-- Older external editors use the original three choices and non-stacking columns. Keep their
+-- selection and geometry in sync without replacing the native editor's saved order.
+local LEGACY_ORDER = { settingsPreviewParts = "first", previewPartsSettings = "center", previewSettingsParts = "center" }
+local function EditorOrder(legacy)
+    local order = View().order
+    return legacy and LEGACY_ORDER[order] or order
+end
+function Shared.PreviewFirst() return EditorOrder(true) == "center" end
+-- A full-width preview stays above its page unless the user explicitly docks it below.
+function Shared.DockBelow() return View().dockBelow == true end
+function Shared.LayoutButton(head, refresh, pair, dock, expanded)
+    local button = M.Widgets.RoleButton(head, M.Tr("Layout"), "normal", Shared.LayoutWidth(), 24)
+    button._msuf2SkipHistoryCheckpoint = true
+    button._msuf2DropdownPreferredWidth = 350
+    button:SetScript("OnClick", function(self)
+        local list, settings, preview = M.Tr("Parts"), M.Tr("Settings"), M.Tr("Live preview")
+        local sep = "  ›  "
+        local current = EditorOrder(not expanded)
+        if dock then current = Shared.DockBelow() and "right" or "center"
+        elseif pair and current == "first" then current = "right" end
+        local choices
+        if pair then
+            choices = {
+                { value = "right", text = settings .. sep .. preview },
+                { value = "center", text = preview .. sep .. settings },
+            }
+        else
+            local right = { value = "right", text = list .. sep .. settings .. sep .. preview }
+            local center = { value = "center", text = list .. sep .. preview .. sep .. settings }
+            local first = { value = "first", text = settings .. sep .. list .. sep .. preview, dividerBefore = expanded }
+            choices = expanded and {
+                right, center,
+                first, { value = "settingsPreviewParts", text = settings .. sep .. preview .. sep .. list },
+                { value = "previewPartsSettings", text = preview .. sep .. list .. sep .. settings, dividerBefore = true },
+                { value = "previewSettingsParts", text = preview .. sep .. settings .. sep .. list },
+            } or { right, first, center }
+        end
+        M.Widgets.OpenDropdown(self, choices, current, function(order)
+            if current == order or dock and not dock.active then return end
+            local view = View()
+            if dock then
+                view.dockBelow = order == "right"
+            else
+                if pair and order == "right" then order = view.beforePreview or "right" end
+                if not Shared.PreviewFirst() then view.beforePreview = view.order end
+                view.order = order
+            end
+            refresh()
+        end)
+    end)
+    return button
 end
 
-local function Plain(width, gap)
+-- Standalone previews keep their full-width canvas and the existing scroll host.
+function Shared.DockLayout(toolbar, record, anchor)
+    if not record then return end
+    record.layoutButton = Shared.LayoutButton(toolbar, function() M.RelayoutPageHeaderHost() end, true, record)
+    record.layoutButton:SetPoint("RIGHT", anchor, "LEFT", -6, 0)
+end
+
+local function Positions(list, inspector, preview, gap, order)
+    -- Each span includes its trailing gap. A stacked or absent preview takes no horizontal
+    -- space, so removing it keeps the relative order of Parts and Settings.
+    local parts, settings = list + gap, inspector + gap
+    if preview <= 0 then
+        if order == "first" or order == "settingsPreviewParts" or order == "previewSettingsParts" then
+            return settings, 0, 0
+        end
+        return 0, parts, parts
+    end
+    local sample = preview + gap
+    if order == "center" then return 0, parts + sample, parts end
+    if order == "first" then return settings, 0, settings + parts end
+    if order == "settingsPreviewParts" then return settings + sample, 0, settings end
+    if order == "previewPartsSettings" then return sample, sample + parts, 0 end
+    if order == "previewSettingsParts" then return sample + settings, sample, 0 end
+    return 0, parts, parts + settings
+end
+
+local function Measure(list, inspector, preview, gap, order)
+    local listX, inspectorX, previewX = Positions(list, inspector, preview, gap, order)
+    return { list = list, inspector = inspector, preview = preview, gap = gap, order = order,
+        listX = listX, inspectorX = inspectorX, previewX = previewX }
+end
+
+function Shared.RestoreLayout(ui)
+    if ui.columns and ui.columns.order ~= EditorOrder(ui.noStack and not ui.expandedLayout) then ui:Layout() return true end
+end
+
+local function Plain(width, gap, order)
     local list = width >= 1000 and LIST_WIDTH or LIST_NARROW
     local inspector = width - list - gap
     if inspector < INSPECTOR_NARROW then
         list = math.max(LIST_MIN, math.min(LIST_WIDTH, width - gap - INSPECTOR_NARROW))
         inspector = math.max(INSPECTOR_MIN, width - list - gap)
     end
-    return Measure(list, inspector, 0, gap)
+    return Measure(list, inspector, 0, gap, order)
 end
 
 -- { list, inspector, comfortable }: a comfortable step needs the preview at PREVIEW_COMFORT or more.
 local COLUMN_STEPS = { { LIST_WIDTH, INSPECTOR_WIDE, true }, { LIST_WIDTH, INSPECTOR_NARROW, true }, { LIST_WIDTH, 360, true },
     { LIST_NARROW, 360 }, { LIST_MIN, 360 }, { LIST_MIN, INSPECTOR_MIN } }
 
-local function Columns(P, width, hasPreview, gap, frame)
+local function Columns(P, width, hasPreview, gap, frame, noStack, expanded)
     gap = gap or GAP
-    if not hasPreview then return Plain(width, gap) end
+    local order = EditorOrder(noStack and not expanded)
+    if not hasPreview then return Plain(width, gap, order) end
     local minimum = P.EditorPreviewUnits(frame)
     local comfort = math.max(minimum, PREVIEW_COMFORT)
     local room = width - 2 * gap
     for _, step in ipairs(COLUMN_STEPS) do
         local preview = room - step[1] - step[2]
-        if preview >= (step[3] and comfort or minimum) then return Measure(step[1], step[2], preview, gap) end
+        if preview >= (step[3] and comfort or minimum) then return Measure(step[1], step[2], preview, gap, order) end
     end
     local available = width - LIST_MIN - INSPECTOR_MIN
     local tight = math.max(4, math.min(gap, math.floor((available - minimum) / 2)))
-    if available - 2 * tight >= STACK_BELOW then return Measure(LIST_MIN, INSPECTOR_MIN, available - 2 * tight, tight) end
-    local columns = Plain(width, gap)
+    if noStack or available - 2 * tight >= STACK_BELOW then
+        return Measure(LIST_MIN, INSPECTOR_MIN, math.max(1, available - 2 * tight), tight, order)
+    end
+    local columns = Plain(width, gap, order)
     columns.preview, columns.stacked = columns.inspector, true
     return columns
 end
@@ -83,9 +195,10 @@ end
 -- while it shows no parts.
 function Shared.PlaceList(ui, columns, bottom)
     local panel, body = ui.elementPanel, ui.body
+    local x = ui.auraListEntry and 0 or columns.listX
     panel:ClearAllPoints()
-    panel:SetPoint("TOPLEFT", body, "TOPLEFT", 0, 0)
-    panel:SetPoint("BOTTOMLEFT", body, "BOTTOMLEFT", 0, bottom)
+    panel:SetPoint("TOPLEFT", body, "TOPLEFT", x, 0)
+    panel:SetPoint("BOTTOMLEFT", body, "BOTTOMLEFT", x, bottom)
     panel:SetWidth(columns.list)
     panel:Show()
 end
@@ -108,6 +221,7 @@ local function FitPreview(ui)
     frame:ClearAllPoints()
     frame:SetPoint("TOPLEFT", column, "TOPLEFT", 0, ui.previewOffset)
     frame:SetSize(columns.preview, height)
+    if ui.previewThumb then ui.previewThumb(column, column, height, ui.previewOffset) end
 end
 
 -- A preview taller than its column (Skinning: a vertical micro bar and a toast) declares its
@@ -149,11 +263,182 @@ local function PlacePreview(ui, columns, height)
     FitPreview(ui)
 end
 
+-- A reorder changes only three horizontal offsets. Keep ui.columns at the committed order so
+-- cancelling never repaints the inspector, recreates the preview or touches the character's view.
+local function ShiftColumn(frame, body, channel, bottom)
+    local x = channel.value
+    if channel.painted == x then return end
+    channel.painted = x
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", body, "TOPLEFT", x, 0)
+    frame:SetPoint("BOTTOMLEFT", body, "BOTTOMLEFT", x, bottom or 0)
+end
+
+local function PaintOrder(driver)
+    local ui, channels = driver.ui, driver.channels
+    if not driver.order then return end
+    ShiftColumn(ui.elementPanel, ui.body, channels[1], ui.layoutBottom)
+    ShiftColumn(ui.inspector, ui.body, channels[2], ui.layoutBottom)
+    local preview = channels[3]
+    if ui.shiftPreview and preview.painted ~= preview.value then
+        preview.painted = preview.value
+        ui:shiftPreview(preview.value)
+    elseif ui.preview then ShiftColumn(ui.previewColumn, ui.body, preview) end
+end
+
+local function CancelOrderTask(ui)
+    if ui.orderTask then ui.orderTask:Cancel() ui.orderTask = nil end
+end
+
+local function ResetOrder(ui)
+    CancelOrderTask(ui)
+    local driver = ui.orderMotion
+    if driver and driver.order then
+        local c, channels = ui.columns, driver.channels
+        -- A list tool replaces the two right columns and pins the parts list on the left.
+        channels[1].target = ui.auraListEntry and 0 or c.listX
+        channels[2].target, channels[3].target = c.inspectorX, c.previewX
+        driver:Stop()
+        driver.order = nil
+    end
+end
+
+Shared.ResetLayoutMotion = ResetOrder
+
+local function CanMove(ui, c)
+    if not c or c.stacked or ui.auraListEntry then return false end
+    if ui.shiftPreview then return ui.body:IsVisible() end
+    if ui.preview then return ui.previewColumn:IsVisible() end
+    return ui.expandedLayout and c.preview == 0 and ui.body:IsVisible()
+end
+
+local function MoveOrder(ui, order, commit)
+    local c, driver = ui.columns, ui.orderMotion
+    if not CanMove(ui, c) or not Shared.PageAttached(ui) or M.IsConfigCombatLocked() then
+        ResetOrder(ui)
+        if commit then ui:Layout() end
+        return
+    end
+    if order == c.order and not (driver and driver.order) then return end
+    if not driver then
+        driver = M.Widgets.CreateLayoutMotion(ui.body, PaintOrder)
+        ui.orderMotion, driver.ui = driver, ui
+        for i = 1, 3 do driver.channels[i] = { velocity = 0 } end
+    end
+    local channels = driver.channels
+    if not driver.order then
+        channels[1].value, channels[2].value, channels[3].value = c.listX, c.inspectorX, c.previewX
+        for i = 1, 3 do channels[i].painted = channels[i].value end
+        driver.order = c.order
+    end
+    local list, inspector, preview = Positions(c.list, c.inspector, c.preview, c.gap, order)
+    if commit then c.order, c.listX, c.inspectorX, c.previewX = order, list, inspector, preview end
+    -- A click during the slide promotes its destination without restarting the motion.
+    if driver.order == order then return end
+    driver.order = order
+    channels[1].target, channels[2].target, channels[3].target = list, inspector, preview
+    M.Widgets.PlayLayoutMotion(driver)
+end
+
+-- A tabbed editor can keep the same button while replacing its active body. A pending
+-- hover belongs only to the body that requested it. Recheck it before moving any panels.
+function Shared.DynamicLayoutButton(head, resolve)
+    local ui, pending
+    local function Target(commit)
+        local current = resolve(commit)
+        if ui and ui ~= current then ResetOrder(ui) end
+        ui = current
+        if ui then CancelOrderTask(ui) end
+        return ui
+    end
+    local button = Shared.LayoutButton(head, function()
+        if Target(true) then MoveOrder(ui, View().order, true) end
+    end, nil, nil, true)
+    local function Preview()
+        ui.orderTask = nil
+        if M.Widgets.IsDropdownOpen(button) and resolve() == ui then MoveOrder(ui, pending) end
+    end
+    button._msuf2DropdownFocus = function(row, leaving)
+        if not Target() then return end
+        local c = ui.columns
+        if not CanMove(ui, c) then return end
+        pending = row and row.value or c.order
+        local driver = ui.orderMotion
+        if pending == (driver and driver.order or c.order) then return end
+        if not row and not leaving then MoveOrder(ui, c.order)
+        else ui.orderTask = M.MenuTimer.After(0.040, Preview) end
+    end
+    button:HookScript("OnHide", function()
+        if M.Widgets.IsDropdownOpen(button) then M.Widgets.CloseDropdown() end
+        if ui then ResetOrder(ui) ui = nil end
+    end)
+    return button
+end
+
+-- A paired editor can be side by side or vertical. Its owner supplies the geometry
+-- for a single blend from settings first (0) to preview first (1).
+function Shared.PairLayoutButton(head, refresh, paint)
+    local button, driver, task, pending
+    local function Saved() return Shared.PreviewFirst() and 1 or 0 end
+    local current = Saved()
+    local channel = { value = current, target = current, velocity = 0 }
+    local function Cancel()
+        if task then task:Cancel() task = nil end
+    end
+    local function Reset()
+        Cancel()
+        channel.target = Saved()
+        if driver then
+            driver:Stop()
+        else
+            channel.value = channel.target
+            paint(channel.value)
+        end
+    end
+    local function Move(target)
+        if target == channel.target then return end
+        if M.IsConfigCombatLocked() then Reset() return end
+        if not driver then
+            driver = M.Widgets.CreateLayoutMotion(head, function() paint(channel.value) end)
+            driver.channels[1] = channel
+        end
+        channel.target = target
+        M.Widgets.PlayLayoutMotion(driver)
+    end
+    local function Preview()
+        task = nil
+        if M.Widgets.IsDropdownOpen(button) then Move(pending) end
+    end
+    button = Shared.LayoutButton(head, function()
+        Cancel()
+        Move(Saved())
+        refresh()
+    end, true)
+    button._msuf2DropdownFocus = function(row, leaving)
+        Cancel()
+        pending = row and (row.value == "center" and 1 or 0) or Saved()
+        if pending == channel.target then return end
+        if not row and not leaving then Move(pending)
+        else task = M.MenuTimer.After(0.040, Preview) end
+    end
+    button:HookScript("OnHide", function()
+        if M.Widgets.IsDropdownOpen(button) then M.Widgets.CloseDropdown() end
+        Reset()
+    end)
+    return button, Reset
+end
+
+function Shared.EditorLayoutButton(head, ui)
+    return Shared.DynamicLayoutButton(head, function() return ui end)
+end
+
 local function Layout(ui)
-    local width = math.floor(ui.body:GetWidth() or 0)
+    ResetOrder(ui)
+    ui.laidWidth, ui.laidHeight = ui.body:GetWidth(), ui.body:GetHeight()
+    local width = math.floor(ui.laidWidth or 0)
     -- Laid out by size (the body's OnSizeChanged; ui:Layout() after a resize).
     if width < 200 then return end
-    local columns = Columns(ui.mod.editorHost, width, ui.preview ~= nil, nil, ui.body)
+    local columns = Columns(ui.editorHost or ui.mod.editorHost, width, ui.preview ~= nil, nil, ui.body, ui.noStack, ui.expandedLayout)
     ui.columns = columns
     Shared.PlaceList(ui, columns, 0)
     local inspector, band = ui.inspector, Band(ui, columns)
@@ -161,13 +446,14 @@ local function Layout(ui)
     inspector:SetPoint("TOPLEFT", ui.body, "TOPLEFT", columns.inspectorX, band > 0 and -(band + GAP) or 0)
     inspector:SetPoint("BOTTOMLEFT", ui.body, "BOTTOMLEFT", columns.inspectorX, 0)
     inspector:SetWidth(columns.inspector)
-    PlacePreview(ui, columns, math.floor(ui.body:GetHeight() or 0))
+    PlacePreview(ui, columns, math.floor(ui.laidHeight or 0))
     -- The page is taller by the band while the preview is stacked.
     if ui.fitPage then ui.fitPage() end
     ui:Paint()
 end
 
 Shared.Layout = Layout
+Shared.AnchorPreviewColumn, Shared.ScrollPreview = AnchorPreviewColumn, ScrollPreview
 
 -- Menu2 detaches a retired page wrapper. Its queued size events can still arrive after a replacement
 -- has claimed the same module. Hidden wrappers which are still attached can lay out before display.
@@ -177,11 +463,10 @@ function Shared.PageAttached(ui)
 end
 
 ------------------------------------------------------------------ the shell
-local function NewUi(mod, ctx, body)
-    local P = mod.editorHost
-    local ui = { ctx = ctx, body = body, mod = mod, layerButtons = {}, scope = Scope(mod) }
+local function NewUi(P, mod, ctx)
+    local ui = { ctx = ctx, mod = mod, layerButtons = {}, scope = P.EditorRegistry.Scope(mod), editorHost = P }
     function ui:Paint()
-        if self.elementPanel:IsShown() and not P.ElementList.Select(self) then
+        if self.elementPanel:IsShown() and (not P.NativeInspector or not P.ElementList.Select(self)) then
             P.ElementList.Layout(self.elementPanel)
         end
         mod.inspector.Refresh(self)
@@ -236,6 +521,7 @@ local function WatchScroll(P)
     local fitters = {}
     P.editorFitters = fitters
     scroll:HookScript("OnSizeChanged", function()
+        if P.M.frame and P.M.frame._msuf2WindowLayoutAnim then return end
         for _, fit in pairs(fitters) do fit() end
     end)
 end
@@ -245,11 +531,13 @@ local function FillPage(P, ctx, ui, builder, section, module)
     ui.fitPage = Fit
     Fit()
     if ctx.AddResizeCallback then ctx:AddResizeCallback(Fit) end
-    section:HookScript("OnShow", Fit)
     WatchScroll(P)
-    if P.editorFitters then
-        P.editorFitters[module] = function() if section:IsVisible() then Fit() end end
-    end
+    local function FitShown() if section:IsVisible() then Fit() end end
+    section:HookScript("OnShow", function()
+        if P.editorFitters then P.editorFitters[module] = FitShown end
+        Fit()
+    end)
+    if P.editorFitters then P.editorFitters[module] = FitShown end
 end
 
 
@@ -350,38 +638,53 @@ local function BindPreviewHighlightAutoHide(P, ui)
     end
 end
 
--- Attach to a Menu2 page wrapper: the fixed head, then the editor body in a section that fills the page.
-local function Attach(P, ctx, spec)
-    local mod = Ensure(P, P.EditorRegistry.Module(spec.module))
-    if spec.scope then mod.scope = spec.scope end
-    mod.scope = mod.scope or mod.spec.scopes[1]
-    local ui = NewUi(mod, ctx, nil)
-    P.InitEditor(ui, spec, SetScope)
-    local builder = P.W.PageBuilder(ctx)
-    Header(ctx, builder, mod, spec, ui)
-    local section = builder:Section(P.Tr(spec.title or "Settings"), 640)
-    if section.title then section.title:Hide() end
-    local body = P.Suite.PixelLayoutRegion(CreateFrame("Frame", nil, section))
-    body:SetPoint("TOPLEFT", section, "TOPLEFT", 12, -8)
-    body:SetPoint("BOTTOMRIGHT", section, "BOTTOMRIGHT", -12, 8)
-    FillPage(P, ctx, ui, builder, section, spec.module)
+-- Both hosts mount the same editor. Adapters keep their registries, page actions and row providers.
+function Shared.Mount(P, ctx, mod, spec, adapter)
+    local ui = NewUi(P, mod, ctx)
+    if adapter then
+        ui.noStack, ui.previewThumb, ui.expandedLayout = true, adapter.thumb, adapter.expandedLayout
+    else P.InitEditor(ui, spec, SetScope) end
+    local body = spec.body
+    if not body then
+        local builder = spec.builder or P.W.PageBuilder(ctx)
+        if adapter then adapter.header(ctx, builder, mod, spec, ui)
+        else Header(ctx, builder, mod, spec, ui) end
+        local section = builder:Section(P.Tr(spec.title or "Settings"), spec.height or 640)
+        if section.title then section.title:Hide() end
+        body = P.Suite.PixelLayoutRegion(CreateFrame("Frame", nil, section))
+        body:SetPoint("TOPLEFT", section, "TOPLEFT", 12, -8)
+        body:SetPoint("BOTTOMRIGHT", section, "BOTTOMRIGHT", -12, 8)
+        FillPage(P, ctx, ui, builder, section, spec.module)
+    end
     ui.body = body
-    P.ElementList.Build(body, ui)
+    if adapter then adapter.list(body, ui, mod)
+    else P.ElementList.Build(body, ui) end
     mod.inspector.Build(ui)
     if type(spec.preview) == "function" then
         local column = P.Suite.PixelLayoutRegion(CreateFrame("Frame", nil, body))
         ui.previewColumn = column
         local width = math.floor(body:GetWidth() or 0)
         if width >= 200 then
-            AnchorPreviewColumn(ui, Columns(P, width, true, nil, body))
+            AnchorPreviewColumn(ui, Columns(P, width, true, nil, body, ui.noStack, ui.expandedLayout))
         else
             column:SetAllPoints(body)
         end
         column:SetScript("OnMouseWheel", function(_, delta) ScrollPreview(ui, delta) end)
+        if adapter then column:EnableMouse(true) end
         ui.preview = spec.preview(ui, column)
         column:SetShown(ui.preview ~= nil)
     end
+    return ui
+end
+
+local function Attach(P, ctx, spec)
+    local mod = Ensure(P, P.EditorRegistry.Module(spec.module))
+    if spec.scope then mod.scope = spec.scope end
+    mod.scope = mod.scope or mod.spec.scopes[1]
+    local ui = Shared.Mount(P, ctx, mod, spec)
+    local body = ui.body
     BindPreviewHighlightAutoHide(P, ui)
+    if ui.previewColumn then ui.previewColumn:HookScript("OnHide", function() ResetOrder(ui) end) end
     P.Activate(ui)
     P.M.TrackRefresh(ctx, function()
         if ui.elementPanel:IsVisible() then ui:RefreshSelection() end
@@ -398,6 +701,9 @@ end
 function M.CreateEditorShell(P)
     local shell = {}
     for key, value in pairs(Shared) do shell[key] = value end
+    function shell.Columns(width, preview, gap, frame, noStack, expanded)
+        return Columns(P, width, preview, gap, frame, noStack, expanded)
+    end
     function shell.Module(id) return P.EditorRegistry.Module(id) end
     function shell.Register(id, spec, adapter) return Register(P, id, spec, adapter) end
     function shell.Attach(ctx, spec) return Attach(P, ctx, spec) end

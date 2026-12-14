@@ -98,8 +98,20 @@ end
 
 -- 2. The dispel symbol of every unit that lists its offsets: its handle while the symbol is on (the Dispel Symbol part shows its
 -- sample).
+local function ClientScopes(scopes)
+    local supported = {}
+    for _, scope in ipairs(scopes) do
+        if M.SupportsFrameScope(scope) then
+            supported[#supported + 1] = scope
+        else
+            local prior = ui.scope
+            assert(not ui:SetScope(scope) and ui.scope == prior, client .. ": entered unavailable preview " .. scope)
+        end
+    end
+    return supported
+end
 local symbolScopes = {}
-for _, scope in ipairs({ "player", "target", "focus", "boss", "arena" }) do
+for _, scope in ipairs(ClientScopes({ "player", "target", "focus", "boss", "arena" })) do
     assert(ui:SetScope(scope)) mw:RunTimers()
     local conf = db[scope]
     if Row(scope .. ".unitDispelSymbolX") then
@@ -122,7 +134,7 @@ assert(#symbolScopes > 0, client .. ": no unit lists the dispel symbol offsets")
 
 -- 6. The portrait's dragon: its handle while the portrait shows the always-on dragon artwork.
 local dragonScopes = {}
-for _, scope in ipairs({ "player", "target", "focus", "boss" }) do
+for _, scope in ipairs(ClientScopes({ "player", "target", "focus", "boss" })) do
     assert(ui:SetScope(scope)) mw:RunTimers()
     local conf = db[scope]
     if Row(scope .. ".portraitDragonX") then

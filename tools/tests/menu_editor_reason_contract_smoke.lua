@@ -260,8 +260,6 @@ Allow("the growth direction and the bar layout both gate it, so there is " .. NO
 Allow("the castbar the colors page's Editing selector names gates it, a selector outside this part", "Castbar", "Target text color")
 Allow("the group bar mode gates it with three of its modes, so there is " .. NO_SINGLE, "Health", "Health bar color", "mythicraid|party|raid")
 Allow("any slot showing a number unlocks it, so there is " .. NO_SINGLE, "Health text", "Short numbers", "mythicraid|party|raid")
-Allow("the slot's format must show a percent; its slot row is a text slot of the preview", "Health text",
-    "Hide % sign - Center|Hide % sign - Left|Hide % sign - Right", "mythicraid|party|raid")
 Allow("the selected indicator's own switch lives in the indicator list, not in this part", "Status icons",
     "Preview status icons (advanced)|Raid group style|Color by level difficulty|Color by threat|Background|DPS|Healer|Tank")
 -- (UX12 C8-05: the Corner indicators Custom spell rows name the selected slot and its Custom choice, so they need no rule here.)

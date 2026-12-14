@@ -365,6 +365,7 @@ local function EnsureUnitLayersButton(box)
     if M2.AddTooltip then
         M2.AddTooltip(btn, "Preview Layers", "Toggle the preview layer list.", { hook = true })
     end
+    PreviewHelpers.PreviewEye(box, btn, box.sidebar)
     box._msuf2LayersButton = btn
     return btn
 end
@@ -410,7 +411,7 @@ local function ApplyUnitCompactPresentation(box, compact, sideW)
             end
             sidebar:Hide()
         end
-        if box._msuf2ReadOnlyPreview ~= true then
+        if sidebar then
             EnsureUnitLayersButton(box):Show()
             LayoutUnitHeaderControls(box, true)
         end
@@ -428,10 +429,11 @@ local function ApplyUnitCompactPresentation(box, compact, sideW)
         end
         if M2.PreviewSelectionBar then M2.PreviewSelectionBar.SetShown(box, true) end
         if box.ApplyDockedPreviewLayout then box:ApplyDockedPreviewLayout(12) end
-        if box._msuf2LayersButton then box._msuf2LayersButton:Hide() end
+
     end
 end
 M2.Assign(Chrome, {
+    EnsureLayersButton = EnsureUnitLayersButton,
     TR = TR, PreviewGuidesEnabled = PreviewGuidesEnabled, SetPreviewGuidesEnabled = SetPreviewGuidesEnabled,
     PreviewGuidesVisible = PreviewGuidesVisible, DefaultPreviewHint = DefaultPreviewHint,
     UpdateHandleHint = UpdateHandleHint, RequestPreviewLayoutRefresh = RequestPreviewLayoutRefresh,

@@ -21,7 +21,7 @@ function Pilot.RegisterDefaultsPage()
     end
 end
 
-function Pilot.Open(scope, part)
+local function Open(scope, part)
     if M.BlockCombatAction() then return false end
     if scope == "all frames" then
         Pilot.RegisterDefaultsPage()
@@ -45,6 +45,10 @@ function Pilot.Open(scope, part)
     return ui
 end
 
+function Pilot.Open(scope, part)
+    return M.NavigateMenu(Open, scope, part)
+end
+
 -- The Class Resources page offers its quick setup the first time it opens. The editor shows that part without building the
 -- page, so opening the part makes the same offer (MaybeOfferQuickSetup keeps the once-only flag).
 function Pilot.PartOpened(part)
@@ -61,13 +65,16 @@ Pilot.Flash = Flash
 
 function Pilot.CreateToolFrame(ui, onBack)
     local frame = CreateFrame("Frame", nil, ui.body)
-    frame:SetPoint("TOPLEFT", ui.previewColumn, "TOPLEFT", 0, 0)
+    frame:SetPoint("TOPLEFT", ui.elementPanel, "TOPRIGHT", 8, 0)
     frame:SetPoint("BOTTOMRIGHT", ui.body, "BOTTOMRIGHT", -12, 0)
-    local back = M.Theme.Button(frame, M.Tr("Back"), 74, 24)
+    local back = M.Theme.Button(frame, "Back", 92, 28, { history = false, fontRole = "section" })
+    back._msuf2Label:SetJustifyH("CENTER")
+    back._msuf2Label:SetWordWrap(false)
+    M.Theme.FitButtonWidth(back, 92, 180)
     back:SetPoint("TOPLEFT", 10, -5)
     back:SetScript("OnClick", onBack)
     local scroll = CreateFrame("ScrollFrame", nil, frame)
-    scroll:SetPoint("TOPLEFT", 8, -35)
+    scroll:SetPoint("TOPLEFT", 8, -39)
     scroll:SetPoint("BOTTOMRIGHT", -16, 5)
     scroll:SetClipsChildren(true)
     M.Theme.StyleScrollFrame(scroll, scroll)
@@ -77,7 +84,7 @@ end
 -- A tool row opens the tool its spec names (Specs/MSUF_Menu2_Specs_Tools.lua and the specs that declare kind = "tool").
 function Pilot.OpenTool(ui, setting)
     if M.IsConfigCombatLocked() or not ui.body:IsVisible() then return false end
-    return M.EditorSpecs.OpenTool(ui, setting)
+    return M.NavigateMenu(M.EditorSpecs.OpenTool, ui, setting)
 end
 
 function Pilot.ToolRow(parent, setting, width, ui)
@@ -155,8 +162,9 @@ local function ResultScope(page, exact)
     local unit = page:match("^uf_(%a+)$")
     local groupPage = page:match("^gf_")
     local results = M.EditorRoutes.Results(page)
-    if not unit and not groupPage and not results and not (page == "opt_colors" and exact.editorScope) then return end
-    local fixed = unit or results and results.fixed
+    if not unit and not groupPage and not results and page ~= defaultsPageKey
+        and not (page == "opt_colors" and exact.editorScope) then return end
+    local fixed = page == defaultsPageKey and "all frames" or unit or results and results.fixed
     if unit and exact.settingKey == "general.anchorToCooldown" and ListsKey("all frames", page, exact.settingKey) then fixed = "all frames" end
     if unit and exact.settingKey == "general.statusIconsUseMidnightStyle"
         and ListsKey("all frames", "uf_arena", exact.settingKey) then
@@ -217,7 +225,7 @@ end
 -- Resolve the stored owner before navigation. A compound control can keep its native exact route,
 -- while an explicit key for another owner must never turn a shared or sibling setting into a match.
 -- A page's own rules for its controls (EditorRoutes.Reveal) come first; the row match below is the same for every page.
-function Pilot.RevealResult(page, exact)
+local function RevealResult(page, exact)
     if not exact or not (M.PageDescriptor(page) or M.EditorRoutes.Results(page)) then return false end
     local scope, why = ResultScope(page, exact)
     if not scope then return false, why end
@@ -338,6 +346,10 @@ function Pilot.RevealResult(page, exact)
     end
     if found == owner.presence then return true end
     return false
+end
+
+function Pilot.RevealResult(page, exact)
+    return M.NavigateMenu(RevealResult, page, exact)
 end
 
 -- Old bookmarks keep their control IDs. A unit page's hidden build registers the link; it leads to the editor's visible Copy button.

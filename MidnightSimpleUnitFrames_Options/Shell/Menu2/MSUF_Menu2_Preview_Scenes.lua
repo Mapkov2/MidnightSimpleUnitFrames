@@ -4,6 +4,332 @@ local H = M.PreviewHelpers
 local FILE = "Shell/Menu2/MSUF_Menu2_Preview_Scenes.lua"
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
 
+-- A gesture owns only its temporary contrast and guides. It never writes layer flags,
+-- changes hit testing or asks the runtime to paint a different sample.
+local Smart = {}
+H.SmartPreview = Smart
+local Secret = MSUF.Util and MSUF.Util.IsSecret
+local families = { buff = "aura", debuff = "aura", external = "aura", auras = "aura", auraText = "aura",
+    si = "aura", trackedBuff = "aura", dispelSymbol = "aura", nameText = "text", hpText = "text", powerText = "text" }
+local context = { text = true, power = true, portrait = true, health = true, border = true }
+local always = { status_roleIcon = true, status_leaderIcon = true, status_assistIcon = true, leader = true, assist = true }
+local function Family(handle)
+    local key = handle._previewLayerKey
+    return families[key] or key
+end
+
+-- Transient effects remain visible collision targets. They must not pull a
+-- label away from the position chosen by the user.
+function Smart.Text(handle)
+    return Family(handle) == "text"
+end
+
+function Smart.Enabled()
+    return M.GetPersistentMenuStateTable("smartPreview").off ~= true
+end
+function Smart.Pin(box, layer, on)
+    local owner = box._handles and not box._msuf2SmartEditor and M or box
+    owner._smartPins = owner._smartPins or {}
+    owner._smartPins[layer] = on or nil
+end
+
+-- Group icons live on their handles. Unit handles sit above separate painted regions.
+local function FrameTarget(box, handle, active)
+    local layer, family = handle._previewLayerKey, Family(handle)
+    local region = handle
+    local pins = box._smartPreview.pins
+    if box._unitScene then
+        local mock = box.mock
+        if handle._fields and handle._fields.texLayer then
+            -- A decorative backdrop is allowed to overlap its contents.
+            -- Leave it fully visible when editing textures or pinning that layer.
+            if pins and pins[layer] or active._fields and active._fields.texLayer then return end
+            return mock.texLayers and mock.texLayers[handle._fields.textureIndex], .22, true
+        end
+        region = handle._msufAuraDragVisual or mock.icons and mock.icons[handle._key]
+        if not region and handle == box.handleCastbar then region = mock.cast end
+        if not region and handle == box.handleClassPower then region = mock.classPower end
+    end
+    if context[family] or always[handle._key] or pins and pins[layer] then return region, 1 end
+    if family == "status" and box._msuf2PickedDrag == active then
+        -- Competing symbols under the explicit choice stay quiet until we
+        -- leave their bounds. Re-entering them is a new collision.
+        return region, .18, false, true
+    end
+    if family and family == Family(active) then return region, 1 end
+    if family == "status" then return region, .14 end
+    if family == "aura" then return region, .33 end
+    if family == "castbar" or family == "classPower" then return region, .55 end
+    return region, 1
+end
+
+-- One pooled outline per simultaneous collision, independent of the snap preference.
+local function Edge(frame, first, last, vertical)
+    local line = PixelLayoutRegion(frame:CreateTexture(nil, "OVERLAY"))
+    line:SetColorTexture(1, .52, .13, .94)
+    line:SetPoint(first)
+    line:SetPoint(last)
+    if vertical then line:SetWidth(2) else line:SetHeight(2) end
+end
+local function Mark(state, item)
+    local handle = item.handle
+    local n = state.shown + 1
+    state.shown = n
+    local marker = state.markers[n]
+    if not marker then
+        marker = PixelLayoutRegion(CreateFrame("Frame", nil, state.surface))
+        marker:EnableMouse(false)
+        Edge(marker, "TOPLEFT", "TOPRIGHT")
+        Edge(marker, "BOTTOMLEFT", "BOTTOMRIGHT")
+        Edge(marker, "TOPLEFT", "BOTTOMLEFT", true)
+        Edge(marker, "TOPRIGHT", "BOTTOMRIGHT", true)
+        state.markers[n] = marker
+    end
+    if marker.target ~= handle then
+        marker.target = handle
+        marker:ClearAllPoints()
+        local l, b, r, t = H.PreviewRect(handle, true)
+        local scale = marker:GetEffectiveScale()
+        if l and scale > 0 then
+            marker:SetPoint("TOPLEFT", handle, "TOPLEFT", (item.l - l) / scale, (item.t - t) / scale)
+            marker:SetPoint("BOTTOMRIGHT", handle, "BOTTOMRIGHT", (item.r - r) / scale, (item.b - b) / scale)
+        else
+            marker:SetAllPoints(handle)
+        end
+        marker:SetFrameLevel(math.max(state.surface:GetFrameLevel(), handle:GetFrameLevel()) + 8)
+    end
+    marker:Show()
+end
+local function Tidy(state)
+    for n = state.shown + 1, state.previous do
+        local marker = state.markers[n]
+        marker:Hide()
+        marker:ClearAllPoints()
+        marker.target = nil
+    end
+    state.previous = state.shown
+end
+
+local function Contrast(item, factor)
+    local region = item.region
+    if not region or item.dim == 1 and not item.effect then return end
+    local alpha = region:GetAlpha()
+    if Secret and Secret(alpha) then return end
+    if alpha ~= item.applied then
+        item.base = alpha
+    elseif item.factor == factor then
+        return
+    end
+    if not item.base then return end
+    local want = item.base * factor
+    if alpha ~= want then region:SetAlpha(want) end
+    -- Clients can quantize alpha. Compare against what was actually painted.
+    item.applied, item.factor = region:GetAlpha(), factor
+end
+function Smart.End(owner)
+    local state = owner._smartPreview
+    if not (state and state.active) then return end
+    state.active, state.shown = nil, 0
+    state.focus, state.describeEffect, state.hintFocus, state.collision, state.pins = nil, nil, nil, nil, nil
+    if state.hint then state.hint:Hide() end
+    Tidy(state)
+    for i = 1, state.count do
+        local item = state.rows[i]
+        Contrast(item, 1)
+        item.handle, item.region, item.near, item.applied, item.base = nil, nil, nil, nil, nil
+    end
+end
+
+local function Track(state, handle, region, dim, overlay, picked)
+    local l, b, r, t
+    if not overlay then
+        l, b, r, t = H.PreviewRect(handle)
+        if not l or r <= l or t <= b then return end
+    end
+    if region and state.seen[region] then return end
+    if region then state.seen[region] = true end
+    state.count = state.count + 1
+    local item = state.rows[state.count]
+    if not item then item = {} state.rows[state.count] = item end
+    item.handle, item.region, item.dim = handle, region, dim or 1
+    local family = handle and Family(handle)
+    item.effect = (family == "aura" or family == "status") and not always[handle._key]
+        and not (state.pins and state.pins[handle._previewLayerKey])
+    item.l, item.b, item.r, item.t = l, b, r, t
+    item.leaving = picked and l < state.r and r > state.l and b < state.t and t > state.b
+end
+
+function H.PreviewStackHint()
+    return M.Tr("Click to choose a part. Drag to move it. Click again to switch.")
+end
+
+function Smart.Begin(owner, surface, active, handles, describe, ignore, describeEffect)
+    Smart.End(owner)
+    if not (surface and active and handles) or M.IsConfigCombatLocked() or owner._msuf2ColorPainterHideSelectionChrome then return end
+    if not owner._msuf2SmartEditor and (not Smart.Enabled() or owner._handles and M.gfPreviewSoloLayer) then return end
+    local l, b, r, t = H.PreviewRect(active)
+    if not l then return end
+    local state = owner._smartPreview
+    if not state then
+        state = { markers = {}, rows = {}, previous = 0, seen = {} }
+        owner._smartPreview = state
+    end
+    state.surface, state.active, state.count = surface, active, 0
+    state.choice, state.hintAlt = nil, nil
+    state.describeEffect = describeEffect
+    state.pins = (owner._handles and not owner._msuf2SmartEditor and M or owner)._smartPins
+    if owner._msuf2PickedDrag == active and active._pendingPick then state.choice = owner._msuf2PickedLabel end
+    if (owner._msuf2SmartEditor or owner._msuf2LayersButton) and not state.hint then
+        local hint = PixelLayoutRegion(CreateFrame("Frame", nil, surface))
+        hint:EnableMouse(false)
+        hint:SetFrameLevel(surface:GetFrameLevel() + 100)
+        local bg = hint:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints(hint)
+        bg:SetColorTexture(.025, .04, .055, .92)
+        local text = M.Theme.Font(hint, "GameFontHighlight", "Hold Alt to see all visible layers and move freely.", M.Theme.colors.text)
+        text:SetPoint("TOPLEFT", hint, "TOPLEFT", 4, -4)
+        text:SetPoint("TOPRIGHT", hint, "TOPRIGHT", -4, -4)
+        state.hint, state.hintText = hint, text
+    end
+    if state.hint then
+        local _, bottom, _, top = H.PreviewRect(surface)
+        state.hintBottom, state.middle = nil, top and (top + bottom) / 2
+    end
+    state.l, state.b, state.r, state.t = l, b, r, t
+    state.dx, state.dy, state.alt, state.native = nil, nil, nil, nil
+    state.padding = 5 * surface:GetEffectiveScale()
+    wipe(state.seen)
+    describe = describe or FrameTarget
+    for _, handle in pairs(handles) do
+        if handle ~= active and handle._msufPlaced ~= false and handle:IsVisible() and not (ignore and ignore(owner, active, handle)) then
+            local region, dim, backdrop, picked = describe(owner, handle, active)
+            if dim then Track(state, not backdrop and handle or nil, region, dim, backdrop, picked) end
+        end
+    end
+    wipe(state.seen)
+    local overlay = owner._mock and owner._mock._msufGFPreviewDispelOverlayHost
+        or owner._unitScene and owner._unitScene.frame._msufSceneDispelOverlay
+    local pins = state.pins
+    if overlay and overlay:IsVisible() and Family(active) ~= "aura" and not (pins and pins.dispelOverlay) then
+        Track(state, nil, overlay, 0, true)
+    end
+end
+
+-- Bounds are physical pixels. Keep a little more clearance on the way out than
+-- on the way in, so moving along an icon's edge does not pulse its visibility.
+local function Paint(state, l, b, r, t, alt)
+    state.shown = 0
+    local count, best, score, first = 0, nil, 0, nil
+    for i = 1, state.count do
+        local item = state.rows[i]
+        local handle = item.handle
+        item.hit = false
+        if not alt and handle and handle:IsVisible() then
+            local gap = math.max(item.l - r, l - item.r, item.b - t, b - item.t)
+            if gap >= 0 then item.leaving = nil end
+            item.near = not item.leaving and gap <= state.padding * (item.near and 2 or 1)
+            item.hit = gap < 0 and not item.leaving
+            if item.hit and not first then first = item end
+            if item.hit and item.effect then
+                -- Compare the covered fraction of the smaller shape. A long
+                -- aura lane shouldn't win just because it is wider than an icon.
+                local area = math.min((r-l)*(t-b), (item.r-item.l)*(item.t-item.b))
+                local overlap = (math.min(r, item.r) - math.max(l, item.l)) * (math.min(t, item.t) - math.max(b, item.b))
+                local weight = overlap / math.max(1, area)
+                if state.focus == item then weight = weight + .08 end
+                count = count + 1
+                if weight > score then best, score = item, weight end
+            end
+        else
+            item.near = nil
+        end
+    end
+    -- Only declutter a crowd of temporary effects. Keep text, permanent
+    -- landmarks, user pins and the dragged part at their normal contrast.
+    state.focus = count >= 3 and best or nil
+    state.collision = best or first
+    for i = 1, state.count do
+        local item = state.rows[i]
+        local quiet = state.focus and item.effect and item.near and item ~= state.focus
+        if item.hit and not quiet then Mark(state, item) end
+        item.contrast = quiet and math.min(item.dim, .32) or (alt or item.near) and 1 or item.dim
+        Contrast(item, item.contrast)
+    end
+    state.extra = state.focus and count - 1 or state.shown - 1
+    Tidy(state)
+end
+
+local function PartLabel(state, handle)
+    local label = state.describeEffect and state.describeEffect(handle) or handle._previewText or handle._label
+    return type(label) == "string" and M.Tr(label) or nil
+end
+
+-- Keep the hint on the opposite edge from the moving label. A dead band
+-- around the middle prevents a jump when aligning to the horizontal centre.
+local function ShowHint(state, center, alt)
+    local hint = state.hint
+    if state.surface:GetHeight() < 160 then hint:Hide() return end
+    local bottom = state.hintBottom or false
+    if state.middle then
+        bottom = center > state.middle + (bottom and -4 or 4) * state.padding
+    end
+    local focus = state.collision
+    local update = state.hintAlt ~= alt or state.hintFocus ~= focus or focus and state.hintExtra ~= state.extra
+    local changed = state.hintBottom ~= bottom or update
+    if not changed and hint:IsShown() then return end
+    if state.hintBottom ~= bottom then
+        state.hintBottom = bottom
+        hint:ClearAllPoints()
+        local edge, y = bottom and "BOTTOM" or "TOP", bottom and 32 or -26
+        hint:SetPoint(edge .. "LEFT", state.surface, edge .. "LEFT", 6, y)
+        hint:SetPoint(edge .. "RIGHT", state.surface, edge .. "RIGHT", -6, y)
+    end
+    if update then
+        state.hintAlt, state.hintFocus, state.hintExtra = alt, focus, state.extra
+        local hint = M.Tr(alt and "Free movement, full visibility" or "Hold Alt to see all visible layers and move freely.")
+        local subject = state.choice or PartLabel(state, state.active)
+        local target = focus and PartLabel(state, focus.handle)
+        if subject and target then
+            hint = M.Format("%s overlaps %s", subject, target)
+            if state.extra > 0 then hint = hint .. "  +" .. state.extra end
+        elseif subject and not alt then
+            hint = subject .. "  /  " .. M.Tr("Hold Alt to place freely.")
+        end
+        state.hintText:SetText(hint)
+    end
+    hint:SetHeight(math.max(20, state.hintText:GetStringHeight() + 8))
+    hint:Show()
+end
+
+function Smart.Update(owner, dx, dy, resize)
+    local state = owner._smartPreview
+    if not (state and state.active) then return end
+    if not state.active:IsVisible() or M.IsConfigCombatLocked() then return Smart.End(owner) end
+    local alt = IsAltKeyDown and IsAltKeyDown() == true
+    local l, b, r, t
+    if resize then
+        l, b, r, t = H.PreviewRect(state.active)
+        if not l then return Smart.End(owner) end
+        if state.native and state.alt == alt and state.l == l and state.b == b and state.r == r and state.t == t then return end
+        state.l, state.b, state.r, state.t = l, b, r, t
+    else
+        if state.dx == dx and state.dy == dy and state.alt == alt then return end
+        l, b, r, t = state.l + dx, state.b + dy, state.r + dx, state.t + dy
+    end
+    state.dx, state.dy, state.alt, state.native = dx, dy, alt, resize
+    Paint(state, l, b, r, t, alt)
+    if state.hint then ShowHint(state, (b + t) / 2, alt) end
+end
+
+function Smart.Repaint(owner)
+    local state = owner._smartPreview
+    if not (state and state.active and state.dx) then return end
+    for i = 1, state.count do
+        local item = state.rows[i]
+        Contrast(item, item.contrast)
+    end
+end
+
 -- Cold-bound policies retain each preview's cleanup, hint and refresh order.
 function H.CreateAnimationStarter(inCombat, refresh, refreshButton, clearState, combatHint, finishToggle, unregisterCombat)
     local interval = 1 / 20
@@ -158,7 +484,7 @@ function H.BindGroupSceneHandle(handle, mock, visual, scale, anchor, configX, co
     if visual.GetFrameLevel then
         -- Aura hosts/portraits are frames. Their children inherit the same scale they
         -- had under the engine frame; the parent is now the unscaled drag handle.
-        local level = visual:GetFrameLevel()
+        local level = geometry.level
         handle._msufEngineFrameLevel = math.max(0, level - 1)
         handle:SetFrameLevel(handle._msufEngineFrameLevel)
         visual:SetParent(handle)
@@ -167,8 +493,7 @@ function H.BindGroupSceneHandle(handle, mock, visual, scale, anchor, configX, co
         visual:ClearAllPoints()
         visual:SetPoint("CENTER", handle, "CENTER", 0, 0)
     else
-        local parent = visual:GetParent()
-        local level = parent:GetFrameLevel()
+        local level = geometry.parent:GetFrameLevel()
         handle._msufEngineFrameLevel = math.max(0, level - 1)
         handle:SetFrameLevel(handle._msufEngineFrameLevel)
         local holder = handle._msufEngineRegionHost

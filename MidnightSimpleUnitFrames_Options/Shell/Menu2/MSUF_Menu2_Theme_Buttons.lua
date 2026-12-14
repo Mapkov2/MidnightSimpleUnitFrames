@@ -68,6 +68,24 @@ function T.CenterButtonLabel(btn)
     end
     return btn
 end
+-- Swatches are literal. A mode without a swatch gets a soft accent, never a replacement for its label.
+local modeTints = {
+    ["Class Colors"] = { .36, .78, 1 }, ["Unified"] = { .25, 1, .8 }, ["Gradient"] = { 1, .72, .2 },
+    ["Class / Reaction"] = { .36, .78, 1 }, ["Class Color"] = { .36, .78, 1 }, ["Class color"] = { .36, .78, 1 },
+    ["Reaction color"] = { .34, 1, .6 }, ["By Power Type"] = { .42, .65, 1 }, ["By Aura Type"] = { .5, .82, 1 },
+    ["Health Gradient"] = { 1, .72, .2 }, ["Health gradient"] = { 1, .72, .2 }, ["HP gradient"] = { 1, .72, .2 },
+    ["Unified Color"] = { .25, 1, .8 }, ["Dark Mode"] = { .45, .55, .7 },
+    ["Custom color"] = { 1, .55, .86 }, ["Custom Color"] = { 1, .55, .86 }, ["Single color"] = { 1, .55, .86 },
+}
+for _, tint in pairs(modeTints) do
+    for i = 1, 3 do tint[i] = .69 + .31 * tint[i] end
+end
+function T.ColorModeTint(item)
+    if type(item) ~= "table" or item.translate == false then return end
+    local name = item.text or item.label or item[1]
+    if name == "Gradient" and item.value ~= "gradient" or name == "Unified" and item.value ~= "unified" then return end
+    return modeTints[name]
+end
 local function SetLabelColor(label, color, alpha)
     label:SetTextColor(color[1], color[2], color[3], alpha or color[4] or 1)
 end

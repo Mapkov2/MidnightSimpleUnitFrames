@@ -62,6 +62,14 @@ local function HeaderAction(ui)
             end
         end
     end
+    local left = ui.headerSecondaryAction and ui.headerSecondaryAction:IsShown() and ui.headerSecondaryAction or ui.headerAction
+    if left and left:IsShown() then
+        ui.layoutButton:ClearAllPoints()
+        ui.layoutButton:SetPoint("RIGHT", left, "LEFT", -M.Theme.spacing.sm, 0)
+    else
+        ui.layoutButton:ClearAllPoints()
+        ui.layoutButton:SetPoint("TOPRIGHT", ui.head, "TOPRIGHT", -M.Theme.spacing.md, -M.Theme.spacing.lg)
+    end
 end
 local function ClickHeaderAction(button)
     if button.action and button:IsEnabled() then button.action.click(button) end
@@ -90,7 +98,7 @@ function host.EditorTopBar.Header(ctx, builder, mod, opts)
             end
         end
     end
-    local rightWidth = actionWidth + (secondaryWidth > 0 and (secondaryWidth + 6) or 0) + 8
+    local rightWidth = M.EditorShell.LayoutWidth() + actionWidth + secondaryWidth + 3 * M.Theme.spacing.sm + 8
     local values = mod.adapter.ScopeTabs(ui)
     local subtitle = mod.adapter.HeaderSubtitle and mod.adapter.HeaderSubtitle(ui) or nil
     local head
@@ -117,12 +125,14 @@ function host.EditorTopBar.Header(ctx, builder, mod, opts)
         for i, tab in ipairs(ui.selector.buttons) do
             local entry = values[i]
             tab:SetScript("OnClick", function()
-                if entry.page then M.SelectPage(entry.page) else ui:SetScope(entry.value) end
+                if entry.page then M.SelectPage(entry.page) else M.NavigateMenu(ui.SetScope, ui, entry.value) end
             end)
             if entry.compactText then M.AddTooltip(tab, entry.text) end
         end
     end
     ui.head = head
+    ui.layoutButton = M.EditorShell.EditorLayoutButton(head, ui)
+    if ui.headerSubtitle then ui.headerSubtitle:SetWidth(math.max(80, width - rightWidth - 30)) end
     if mod.adapter.HeaderAction then
         local action = W.RoleButton(head, "", actionRole, actionWidth, 24)
         action._msuf2SkipHistoryCheckpoint = true
@@ -137,7 +147,7 @@ function host.EditorTopBar.Header(ctx, builder, mod, opts)
         secondary:SetScript("OnClick", ClickHeaderAction)
         ui.headerSecondaryAction = secondary
     end
-    if ui.headerAction or ui.headerSecondaryAction then HeaderAction(ui) end
+    HeaderAction(ui)
     if W.AttachStickyPageHeader then W.AttachStickyPageHeader(head, { ctx = ctx, builder = builder, gap = 8 }) end
     return ui
 end
@@ -153,9 +163,13 @@ local function SetParts(ui)
     end
     ui.matchesDirty = true
 end
+local function InitialMode(ui)
+    return ui.scope == "all frames" and "basics" or M.EditorShell.DefaultMode()
+end
 function host.ScopeChanged(ui)
     if not ui then return end
-    ui.inspectedKey, ui.inspectorMode = ui.partForScope[ui.scope], "basics"
+    if ui.layerButton then M.HideLayerOverviewForAnchor(ui.layerButton) end
+    ui.inspectedKey, ui.inspectorMode = ui.partForScope[ui.scope], InitialMode(ui)
     ui.inspectedSetting, ui.revealSetting = nil, nil
     panels.Inspector.Invalidate(ui)
     panels.List.Enter(ui)
@@ -167,7 +181,7 @@ end
 function host.InitEditor(ui, spec, setScope)
     ui.partForScope, ui.modeByScope = {}, {}
     ui.inspectedKey = spec.part
-    ui.inspectorMode = "basics"
+    ui.inspectorMode = InitialMode(ui)
     function ui:RefreshPartReset() panels.Inspector.RefreshReset(self) end
     function ui:RefreshSelection()
         self.controlRevision = (self.controlRevision or 0) + 1
@@ -189,11 +203,15 @@ function host.InitEditor(ui, spec, setScope)
             self.onOnly, self.matchesDirty = false, true
         end
         local changed = self.inspectedKey ~= key
+        if changed and self.layerButton then M.HideLayerOverviewForAnchor(self.layerButton) end
         if setting or changed then panels.List.OpenGroup(self, part) end
-        if mode or changed then self.inspectorMode = mode or self.modeByScope[self.scope][key] or "basics" end
+        if mode or changed then self.inspectorMode = mode or self.modeByScope[self.scope][key] or InitialMode(self) end
         if not setting then self.revealSetting = nil end
         if self.inspectedSetting ~= setting then self.refreshEditorControls = true end
         self.inspectedKey, self.inspectedSetting, self.partForScope[self.scope] = key, setting, key
+        if changed and self.scope == "all frames" and self.headerSecondaryAction then
+            W.SetControlEnabled(self.headerSecondaryAction, part.hasDefaults == true)
+        end
         if self._msuf2OnPartSelected then self._msuf2OnPartSelected() end
         if show ~= false and self.mod.adapter.Select then self.mod.adapter.Select(self, part, true) end
         if changed and self.inspectorPanel then M.Theme.ScrollToTop(self.inspectorPanel) end
@@ -201,7 +219,7 @@ function host.InitEditor(ui, spec, setScope)
         if show == false and self.listScroll then panels.List.ShowPart(self, part) end
         return true
     end
-    function ui:Reveal(scope, key, setting)
+    function ui:Reveal(scope, key, setting, keepPreview)
         if not self:SetScope(scope) or not self.partByKey[key] then return false end
         -- Reading the landing part's settings places it, so a record found in its waiting list carries its layer and detail group.
         local settings = self.partByKey[key].settings or {}
@@ -215,7 +233,13 @@ function host.InitEditor(ui, spec, setScope)
         local mode = record and record.layer and "layer" or "all"
         if record then self.refreshEditorControls = true end
         self.revealSetting = record and record.key or nil
-        local ok = self:SelectPart(key, true, record, mode)
+        local ok = self:SelectPart(key, not keepPreview, record, mode)
+        if ok and record and record.layer and self.layerButton and self.layerButton:IsShown()
+            and (self.partByKey[key].auraLane or self.partByKey[key].lane) then
+            self.revealSetting = nil
+            M.EditorPilot.Flash(self.layerButton)
+            return true
+        end
         -- A color the part's palette sets has no row to show: the reveal ends on the palette's button.
         if ok and record and self.inPalette and self.inPalette[record] then
             self.revealSetting = nil
@@ -256,7 +280,7 @@ function host.Activate(ui)
         end
         if adapter.OnShow then adapter.OnShow(ui) end
         HeaderAction(ui)
-        if ui.inspector then ui:Paint() end
+        if ui.inspector and not M.EditorShell.RestoreLayout(ui) then ui:Paint() end
     end)
     if ui.inspectedKey and adapter.Select then adapter.Select(ui, ui.partByKey[ui.inspectedKey], true) end
 end

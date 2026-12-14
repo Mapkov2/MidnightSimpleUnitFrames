@@ -20,6 +20,10 @@ local RequestPreviewLayoutRefresh = ViewChrome.RequestPreviewLayoutRefresh
 local function PreviewArrowKeyDown(self, keyName)
     -- Esc ends the zoom the editor chose for the selected part and is used up by it; otherwise it passes on as always.
     local zoomed = keyName == "ESCAPE" and (self.handles and self or self._preview or Preview.active)
+    if zoomed and PreviewHelpers.ClosePreviewLayers(zoomed) then
+        PreviewHelpers.SetKeyboardPropagate(self, false)
+        return
+    end
     if zoomed and zoomed._msuf2PartZoom then
         M2.EditorPreview.Fit(zoomed, true)
         PreviewHelpers.SetKeyboardPropagate(self, false)
@@ -69,7 +73,8 @@ local function HandleOnEnter(self)
         -- container 4 is Defensive Buffs on player, Dots on target
         -- elsewhere), so the tooltip reads it at hover time.
         GameTooltip:SetText(TR(self._label or self._key), 1, 1, 1)
-        GameTooltip:AddLine(TR("Drag to move. Arrow keys nudge."), 0.82, 0.82, 0.82, true)
+        local stack = PreviewHelpers.PickPreviewOverlap(preview, self, preview.handles)
+        GameTooltip:AddLine(stack and PreviewHelpers.PreviewStackHint() or TR("Drag to move. Arrow keys nudge."), 0.82, 0.82, 0.82, true)
         GameTooltip:AddLine(TR("Right-click opens quick actions."), 0.50, 0.78, 0.92, true)
         GameTooltip:Show()
     end
@@ -83,7 +88,8 @@ local function HandleOnLeave(self)
         preview._msuf2OnPreviewLeave()
     end
 end
-local function HandleOnClick(self, button)
+local function HandleOnClick(self, button, down)
+    if down or (button == "LeftButton" and self._preview.dragFrame._handle) then return end
     if self._suppressNextClick then
         self._suppressNextClick = nil
         return
@@ -119,15 +125,22 @@ end
 local function StartHandleDrag(self, button)
     local preview = self._preview
     if button and button ~= "LeftButton" then return end
-    if self._dragging == true or preview.dragFrame._handle == self or (preview.canvas and preview.canvas._msufPreviewPanning) then return true end
-    self._didDragMove = nil
+    if M2.IsConfigCombatLocked() then return end
+    if self._dragging == true or preview.dragFrame._handle or (preview.canvas and preview.canvas._msufPreviewPanning) then return true end
+    self._suppressNextClick = nil
     if button == "LeftButton" and IsControlKeyDown and IsControlKeyDown() and StartPreviewPan and StartPreviewPan(preview.canvas, preview, button) then
         self._suppressNextClick = true
         return
     end
     if preview._msuf2OverlayData then M2.EditorPreview.Materialize(preview) end
-    SelectPreviewHandle(self, true)
-    if PreviewHelpers.ShowPreviewMoveCue then PreviewHelpers.ShowPreviewMoveCue(preview, self) end
+    local source = self
+    self = PreviewHelpers.PreviewPressTarget(preview, source)
+    self._didDragMove = nil
+    self._pendingPick = PreviewHelpers.PickPreviewOverlap(preview, source, preview.handles, nil, nil, true)
+    if not self._pendingPick then
+        SelectPreviewHandle(self, true)
+        if PreviewHelpers.ShowPreviewMoveCue then PreviewHelpers.ShowPreviewMoveCue(preview, self) end
+    end
     local x, y = ReadHandleOffsets(self)
     self._startX = x
     self._startY = y
@@ -140,7 +153,7 @@ local function StartHandleDrag(self, button)
     if PreviewHelpers.BeginPreviewSnap then
         PreviewHelpers.BeginPreviewSnap(preview, self, preview.canvas, preview.mock, preview.handles, MovesWithUnitHandle)
     end
-    preview.dragFrame._handle = self
+    preview.dragFrame._handle, preview.dragFrame._pressSource = self, source
     if preview.dragFrame.SetAllPoints then preview.dragFrame:SetAllPoints(preview.canvas) end
     preview.dragFrame:SetScript("OnUpdate", preview._onDragUpdate)
     preview.dragFrame:SetScript("OnMouseUp", DragFrameMouseUp)
@@ -152,14 +165,19 @@ local function StopHandleDrag(self, button, allowOpenSettings)
     local preview = self._preview
     if StopPreviewPan and preview.canvas and preview.canvas._msufPreviewPanning then StopPreviewPan(preview.canvas) end
     if button and button ~= "LeftButton" then return end
-    local wasDragging = self._dragging == true or preview.dragFrame._handle == self
+    local driver = preview.dragFrame
+    local source = driver._pressSource or self
+    if self == source and driver._handle then self = driver._handle end
+    local wasDragging = self._dragging == true or driver._handle == self
     if not wasDragging then return end
     local snap = preview._msufPreviewSnap
-    if button == "LeftButton" and snap and snap.active and not M2.IsConfigCombatLocked() then
+    if button == "LeftButton" and (self._pendingPick or self._didDragMove or snap and snap.active) and not M2.IsConfigCombatLocked() then
         HandleDragUpdate(preview.dragFrame, nil, true)
     end
+    PreviewHelpers.SmartPreview.End(preview)
     if PreviewHelpers.EndPreviewSnap then PreviewHelpers.EndPreviewSnap(preview) end
     local didMove = self._didDragMove == true
+    if didMove or not button then preview._msuf2PickedDrag = nil end
     if didMove and PreviewHelpers.NotePreviewElementMoved then PreviewHelpers.NotePreviewElementMoved() end
     local openSettingsOnRelease = allowOpenSettings == true
         and button == "LeftButton"
@@ -167,7 +185,8 @@ local function StopHandleDrag(self, button, allowOpenSettings)
     if preview.dragFrame._handle == self then
         preview.dragFrame:SetScript("OnUpdate", nil)
         preview.dragFrame:SetScript("OnMouseUp", nil)
-        preview.dragFrame._handle = nil
+        driver._handle, driver._pressSource = nil, nil
+        if source ~= self then source._suppressNextClick = true end
         preview.dragFrame:Hide()
     end
     local fields = self._fields or {}
@@ -177,6 +196,16 @@ local function StopHandleDrag(self, button, allowOpenSettings)
         CommitMenuHistory()
     end
     local hadFrozenScale = preview._dragFrozenScale ~= nil
+    if didMove and button and hadFrozenScale and not preview._manualZoom then
+        -- Keep the camera the user just positioned against. Fit validates it
+        -- against the new bounds before drawing the released item.
+        local view = preview._releasedView or {}
+        preview._releasedView = view
+        view.key, view.scale = preview.key, preview._dragFrozenScale
+        view.x, view.y = preview._dragFrozenBaseOffsetX, preview._dragFrozenBaseOffsetY
+        view.width, view.height = preview.canvas:GetWidth(), preview.canvas:GetHeight()
+        view.minX = nil
+    end
     preview._dragFrozenScale = nil
     preview._dragFrozenBaseOffsetX = nil
     preview._dragFrozenBaseOffsetY = nil
@@ -184,7 +213,17 @@ local function StopHandleDrag(self, button, allowOpenSettings)
     for i = 1, #HANDLE_DRAG_STATE do self[HANDLE_DRAG_STATE[i]] = nil end
     RefreshHandleSelectionVisuals(preview)
     if hadFrozenScale and not preview._manualZoom then RequestPreviewLayoutRefresh(preview, "UNIT_PREVIEW_DRAG_END") end
-    if openSettingsOnRelease then OpenPreviewHandleSettings(self, "click") end
+    if openSettingsOnRelease then
+        if PreviewHelpers.PickPreviewOverlap(preview, source, preview.handles, nil, function(picked)
+            SelectPreviewHandle(picked, true)
+            OpenPreviewHandleSettings(picked, "click")
+        end) then
+            source._suppressNextClick = true
+            return
+        end
+        if self._pendingPick then SelectPreviewHandle(self, true) end
+        OpenPreviewHandleSettings(self, "click")
+    end
 end
 local function HandleOnMouseUp(self, button) StopHandleDrag(self, button, true) end
 local function HandleOnDragStop(self, button) StopHandleDrag(self, button or "LeftButton", false) end
@@ -303,21 +342,31 @@ HandleDragUpdate = function(df, _, final)
     if uiScale <= 0 then uiScale = 1 end
     local dx = (cx or 0) - (h._cursorX or 0)
     local dy = (cy or 0) - (h._cursorY or 0)
+    -- As in Group Frames, allow a little hand movement while clicking a
+    -- stack. Decide before snapping can turn one pixel into a real edit.
+    if h._pendingPick and not h._didDragMove and dx * dx + dy * dy < 9 then return end
     if (dx ~= 0 or dy ~= 0 or h._didDragMove) and PreviewHelpers.ApplyPreviewSnap then
         dx, dy = PreviewHelpers.ApplyPreviewSnap(box, dx, dy)
     end
+    local screenX, screenY = dx, dy
     dx, dy = Preview.ActiveHandleDelta(h, dx / uiScale / scale, dy / uiScale / scale)
     local nextX = RoundOffset((h._startX or 0) + dx)
     local nextY = RoundOffset((h._startY or 0) + dy)
     if nextX ~= h._startX or nextY ~= h._startY then
         if not h._didDragMove then
+            if h._pendingPick then
+                SelectPreviewHandle(h, true)
+                if PreviewHelpers.ShowPreviewMoveCue then PreviewHelpers.ShowPreviewMoveCue(box, h) end
+            end
             h._didDragMove = true
+            PreviewHelpers.SmartPreview.Begin(box, box.canvas, h, box.handles, nil, MovesWithUnitHandle)
             box._dragFrozenScale = tonumber(box._mockScale) or tonumber(box._mockAutoScale) or 1
             box._dragFrozenBaseOffsetX = tonumber(box._mockBaseOffsetX) or 0
             box._dragFrozenBaseOffsetY = tonumber(box._mockBaseOffsetY) or 0
             h._msuf2PreviewHistoryTx = BeginMenuHistory(h, "Move")
         end
     end
+    if h._didDragMove then PreviewHelpers.SmartPreview.Update(box, screenX, screenY) end
     if h._lastDragX == nextX and h._lastDragY == nextY then return end
     h._lastDragX = nextX
     h._lastDragY = nextY

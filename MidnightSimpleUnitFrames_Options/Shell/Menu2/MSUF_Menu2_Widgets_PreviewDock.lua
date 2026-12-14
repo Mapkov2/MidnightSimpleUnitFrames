@@ -104,6 +104,7 @@ local function StickyDeactivate(self)
     -- panel while it is being deactivated.
     self._deactivating = true
     self.active = nil
+    if self.layoutButton and W.IsDropdownOpen(self.layoutButton) then W.CloseDropdown(true) end
     if section.Hide then section:Hide() end
     if originalParent and section.SetParent then section:SetParent(originalParent) end
     section:ClearAllPoints()

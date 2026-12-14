@@ -39,10 +39,10 @@ end
 local function InCombatLocked()
     return (InCombatLockdown and InCombatLockdown()) and true or false
 end
-local function Propagate(frame, propagate)
+local function Propagate(frame, propagate, force)
     if not (frame and frame.SetPropagateKeyboardInput) then return end
     local want = propagate == true
-    if want and frame._msuf2PropagateKeyboard == true then return end
+    if want and not force and frame._msuf2PropagateKeyboard == true then return end
     frame._msuf2PropagateKeyboard = want
     frame:SetPropagateKeyboardInput(want)
 end
@@ -54,34 +54,39 @@ H.SetKeyboardPropagate = SetKeyboardPropagate
 -- Reuse the set between releases. A hooked keyboard setter can enter this path
 -- again while an outer release is still visiting its handles.
 local idleKeyboardSet
-local function ReleaseHandles(handles, seen)
+local function ReleaseHandles(handles, seen, force)
     if type(handles) ~= "table" then return end
     for i = 1, #handles do
         local frame = handles[i]
         if frame and not seen[frame] then
             seen[frame] = true
-            Propagate(frame, true)
+            Propagate(frame, true, force)
         end
     end
 end
-function H.ReleaseKeyboardCapture(owner)
+local function ReleaseKeyboardCapture(owner, force)
     -- One combat check for the whole release: it makes a call per handle.
     if not owner or InCombatLocked() then return end
     local seen = idleKeyboardSet or {}
     idleKeyboardSet = nil
     seen[owner] = true
-    Propagate(owner, true)
-    ReleaseHandles(owner.handles, seen)
-    ReleaseHandles(owner._handleList, seen)
+    Propagate(owner, true, force)
+    ReleaseHandles(owner.handles, seen, force)
+    ReleaseHandles(owner._handleList, seen, force)
     wipe(seen)
     idleKeyboardSet = seen
+end
+-- Another keyboard owner can have claimed a handle since the last cached
+-- value. Always release it on exit. Focus changes may reuse our cached state.
+function H.ReleaseKeyboardCapture(owner)
+    ReleaseKeyboardCapture(owner, true)
 end
 function H.FocusKeyboardTarget(owner, handle, defer, opts)
     if not owner then return end
     opts = opts or {}
     local selectedField = opts.selectedField or "_selectedHandle"
     handle = handle or (selectedField and owner[selectedField])
-    H.ReleaseKeyboardCapture(owner)
+    ReleaseKeyboardCapture(owner, false)
     if InCombatLocked() then return end
     if owner.EnableKeyboard then owner:EnableKeyboard(true) end
     Propagate(owner, handle and false or true)
@@ -379,14 +384,39 @@ function H.TogglePreviewSnap()
     state.off = not state.off or nil
 end
 
-local function SnapRect(region)
+local function SnapRect(region, hit)
     if not (region and region.GetRect and region:IsVisible()) then return end
     local x, y, width, height = region:GetRect()
     local scale = region:GetEffectiveScale()
     if Secret and (Secret(x) or Secret(y) or Secret(width) or Secret(height) or Secret(scale)) then return end
     if not (x and y and width and height and scale and width > 0 and height > 0 and scale > 0) then return end
+    if hit then return x * scale, y * scale, (x + width) * scale, (y + height) * scale end
     local insetX, insetY = region._msufPreviewSnapInsetX or 0, region._msufPreviewSnapInsetY or 0
+    -- A refresh can resize a text handle before its inset is recalculated.
+    -- Never invert its bounds, even for a very short name.
+    if insetX * 2 >= width then insetX = 0 end
+    if insetY * 2 >= height then insetY = 0 end
     return (x + insetX) * scale, (y + insetY) * scale, (x + width - insetX) * scale, (y + height - insetY) * scale
+end
+
+-- A status label can occupy a full-width text field. For contrast and
+-- collision guides use only its ink. The generous click target stays intact.
+function H.PreviewRect(handle, hit)
+    local l, b, r, t = SnapRect(handle, hit)
+    local visual = handle and handle._msufEngineVisual
+    if not hit and l and visual and visual.GetStringWidth then
+        l, r, t, b = FitTextBounds(visual, l, r, t, b, RegionScaleRatio(visual, 1))
+    end
+    return l, b, r, t
+end
+
+function H.TextAt(region, x, y)
+    local l, b, r, t = SnapRect(region, true)
+    if not l or not region.GetText or x < l or x > r or y < b or y > t then return false end
+    local text = region:GetText()
+    if (Secret and Secret(text)) or not text or text == "" then return false end
+    l, r, t, b = FitTextBounds(region, l, r, t, b, region:GetEffectiveScale())
+    return x >= l and x <= r and y >= b and y <= t
 end
 
 local function AddEdges(axis, low, high)
@@ -423,6 +453,7 @@ end
 
 function H.BeginPreviewSnap(box, handle, surface, mock, handles, movesWith)
     H.EndPreviewSnap(box)
+    if H.ClosePreviewLayers then H.ClosePreviewLayers(box) end
     if not (surface and H.PreviewSnapEnabled()) or box._msuf2ColorPainterHideSelectionChrome then return end
     local left, bottom, right, top = SnapRect(handle)
     local originX, originY = SnapRect(surface)
@@ -440,10 +471,13 @@ function H.BeginPreviewSnap(box, handle, surface, mock, handles, movesWith)
     wipe(snap.x)
     wipe(snap.y)
     AddTarget(snap, mock)
+    local smart = H.SmartPreview
+    snap.text = smart and smart.Text(handle) and smart.Enabled()
     for i = 1, #(handles or {}) do
         local other = handles[i]
         local sameDispelRow = handle._cfgDispelSymbol and other._cfgDispelSymbol
-        if other ~= handle and not sameDispelRow and not (movesWith and movesWith(box, handle, other)) then
+        if other ~= handle and not sameDispelRow and not (movesWith and movesWith(box, handle, other))
+            and (not snap.text or smart.Text(other)) then
             AddTarget(snap, other)
         end
     end
@@ -451,17 +485,21 @@ function H.BeginPreviewSnap(box, handle, surface, mock, handles, movesWith)
     snap.active = true
 end
 
-local function NearestEdge(axis, low, high)
+-- Text aligns like edges and centres. A label's left edge should not stick
+-- to the middle of another label. Single guide lines still accept any edge.
+local function NearestEdge(axis, low, high, text)
     local center = (low + high) / 2
-    local best, shift, line = SNAP_TOLERANCE + 0.001, 0, nil
+    local labels = text and #axis % 3 == 0
+    local best, shift, line = (labels and 2 or SNAP_TOLERANCE) + 0.001, 0, nil
     for i = 1, #axis do
         local target = axis[i]
+        local edge = labels and i % 3
         local delta = target - low
-        if abs(delta) < best then best, shift, line = abs(delta), delta, target end
+        if (not edge or edge == 1) and abs(delta) < best then best, shift, line = abs(delta), delta, target end
         delta = target - center
-        if abs(delta) < best then best, shift, line = abs(delta), delta, target end
+        if (not edge or edge == 2) and abs(delta) < best then best, shift, line = abs(delta), delta, target end
         delta = target - high
-        if abs(delta) < best then best, shift, line = abs(delta), delta, target end
+        if (not edge or edge == 0) and abs(delta) < best then best, shift, line = abs(delta), delta, target end
     end
     return shift, line
 end
@@ -498,11 +536,11 @@ function H.ApplyPreviewSnap(box, dx, dy)
     if not (IsAltKeyDown and IsAltKeyDown()) then
         if dx ~= snap.lastDX then
             snap.lastDX = dx
-            snap.shiftX, snap.lineX = NearestEdge(snap.x, snap.left + dx, snap.right + dx)
+            snap.shiftX, snap.lineX = NearestEdge(snap.x, snap.left + dx, snap.right + dx, snap.text)
         end
         if dy ~= snap.lastDY then
             snap.lastDY = dy
-            snap.shiftY, snap.lineY = NearestEdge(snap.y, snap.bottom + dy, snap.top + dy)
+            snap.shiftY, snap.lineY = NearestEdge(snap.y, snap.bottom + dy, snap.top + dy, snap.text)
         end
         shiftX, shiftY, lineX, lineY = snap.shiftX, snap.shiftY, snap.lineX, snap.lineY
     end
@@ -510,4 +548,155 @@ function H.ApplyPreviewSnap(box, dx, dy)
     if snap.guideY ~= lineY then ShowGuide(snap, lineY, false) end
     snap.guideX, snap.guideY = lineX, lineY
     return dx + shiftX, dy + shiftY
+end
+
+-- Resolve a stack on release only. Keep the original text slot: the cursor
+-- will be over the choice list by the time the editor opens the picked part.
+local function EnabledTarget(handle)
+    return handle._msufPlaced ~= false and handle:IsVisible()
+        and (not handle.IsMouseEnabled or handle:IsMouseEnabled() ~= false)
+        and (not handle.IsEnabled or handle:IsEnabled() ~= false)
+end
+
+local function Choices(handles, clicked, x, y, label)
+    local rows, seen = {}, {}
+    for _, handle in pairs(handles) do
+        if EnabledTarget(handle) then
+            local l, b, r, t = SnapRect(handle, true)
+            if l and x >= l and x <= r and y >= b and y <= t then
+                local id = handle.part or handle
+                local text = label and label(handle) or handle._label
+                if type(text) == "string" and text ~= "" and (not seen[id] or handle == clicked) then
+                    local i = seen[id] or #rows + 1
+                    seen[id] = i
+                    rows[i] = { text = M.Tr(text), value = handle, level = handle:GetFrameLevel(),
+                        slot = handle._slotRegions and H.TextSlotAtCursor(handle._slotRegions) }
+                end
+            end
+        end
+    end
+    table.sort(rows, function(a, b)
+        if a.value == clicked or b.value == clicked then return a.value == clicked and b.value ~= clicked end
+        if a.level ~= b.level then return a.level > b.level end
+        return a.text < b.text
+    end)
+    return rows, seen[clicked.part or clicked]
+end
+
+local function PickAnchor(box, parent, x, y)
+    local owner = box._msuf2PickAnchor
+    if not owner then
+        owner = CreateFrame("Frame", nil, parent)
+        owner:SetSize(1, 1)
+        owner._msuf2DropdownPreferredWidth = 248
+        owner:SetScript("OnHide", function(self)
+            if M.Widgets.IsDropdownOpen(self) then M.Widgets.CloseDropdown() end
+        end)
+        box._msuf2PickAnchor = owner
+    end
+    local scale = owner:GetEffectiveScale()
+    owner:ClearAllPoints()
+    owner:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+    return owner
+end
+
+local function PickScope(box)
+    return box.pickScope and box.pickScope() or box.key or box.ui and box.ui.scope or M.GroupPreviewModel.CurrentScope()
+end
+
+-- WoW delivers press, drag and release to the top button even when the
+-- chooser selected a smaller control underneath. Only borrow the pointer
+-- inside the intersection. Never promote a frame or change its layer.
+function H.PreviewPressTarget(box, source)
+    local picked = box._msuf2PickedDrag
+    if not picked then return source end
+    if box._selectedHandle ~= picked or box._msuf2PickedScope ~= PickScope(box)
+        or not EnabledTarget(picked) then
+        box._msuf2PickedDrag = nil
+        return source
+    end
+    local x, y = GetCursorPosition()
+    if Secret and (Secret(x) or Secret(y)) then return source end
+    local l, b, r, t = SnapRect(picked, true)
+    if l and x and y and x >= l and x <= r and y >= b and y <= t then return picked end
+    box._msuf2PickedDrag = nil
+    return source
+end
+
+-- Small painted features are destinations within an existing part. The
+-- option carries its own identity so the original drag item remains usable.
+local function AddDetails(box, rows, x, y, press)
+    local editor = M.EditorPreview
+    if not (editor and editor.DetailAt) then return end
+    for i = 1, #rows do
+        local row = rows[i]
+        local handle = row.value
+        local detail
+        if press and press[handle] then detail = press[handle]
+        else detail = editor.DetailAt(box, handle, x, y) end
+        if detail then
+            if #rows == 1 and not detail.offer then
+                row.detail = detail
+                return row
+            end
+            rows[#rows + 1] = { text = M.Tr(detail.label), value = detail, handle = handle, detail = detail }
+        end
+    end
+end
+
+local function OpenChoice(box, row, scope, open)
+    local handle = row.handle or row.value
+    if M.IsConfigCombatLocked() or scope ~= PickScope(box) or not EnabledTarget(handle) then return false end
+    if row.detail and row.detail.shared then
+        if box.links then box.picked = handle end
+        if M.EditorPreview.OpenSharedDetail(row.detail) then return true end
+    end
+    handle._msuf2PickedSlot, handle._msuf2PickedDetail = row.slot or false, row.detail
+    open(handle)
+    handle._msuf2PickedSlot, handle._msuf2PickedDetail = nil, nil
+    if box._selectedHandle == handle then
+        box._msuf2PickedDrag, box._msuf2PickedScope, box._msuf2PickedLabel = handle, scope, row.text
+    end
+    return true
+end
+
+function H.PickPreviewOverlap(box, clicked, handles, label, open, capture)
+    local press = box._msuf2DetailPress
+    if capture or open then box._msuf2DetailPress = nil end
+    if M.IsConfigCombatLocked() or not handles or not M.Widgets.OpenDropdown then return false end
+    if (IsModifierKeyDown and IsModifierKeyDown()) or IsControlKeyDown() or IsShiftKeyDown() then return false end
+    local x, y = GetCursorPosition()
+    if Secret and (Secret(x) or Secret(y)) then return false end
+    if type(x) ~= "number" or type(y) ~= "number" then return false end
+    local rows, hit = Choices(handles, clicked, x, y, label)
+    if not hit then return false end
+    local direct = AddDetails(box, rows, x, y, open and press)
+    if capture then
+        for _, row in ipairs(rows) do
+            if row.detail then
+                box._msuf2DetailPress = box._msuf2DetailPress or {}
+                box._msuf2DetailPress[row.handle or row.value] = row.detail
+            end
+        end
+    end
+    if not direct and #rows < 2 then return false end
+    if not open then return true end
+    box._msuf2PickedDrag = nil
+    local scope = PickScope(box)
+    if direct then return OpenChoice(box, direct, scope, open) end
+    local owner = PickAnchor(box, box.host or box, x, y)
+    local hover
+    owner._msuf2DropdownFocus = function(row)
+        if hover then hover._hovering = nil end
+        hover = row and (row.handle or row.value)
+        if hover then hover._hovering = true end
+        if box.links then box.pickHover = hover end
+        if box.pickFocus then box.pickFocus(hover) end
+        if box._msuf2RefreshSelectionVisuals then box._msuf2RefreshSelectionVisuals() end
+    end
+    return M.Widgets.OpenDropdown(owner, rows, box._selectedHandle or box.picked, function(value)
+        for _, row in ipairs(rows) do
+            if row.value == value then return OpenChoice(box, row, scope, open) end
+        end
+    end)
 end

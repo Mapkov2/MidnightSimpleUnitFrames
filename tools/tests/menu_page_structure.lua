@@ -105,9 +105,11 @@ end
 -- The editor exposes three further native texture directions on each of the nine unit pages.
 -- 8.0 D2: the pins had lagged that growth (5012 / 4342); re-pinned to the current index, the search rebuild pins it again.
 -- 8.0 search rebuild: re-pinned after static index refresh (5104 Mainline / 4429 Classic, 0 rows lost).
+-- The 8.0 index includes the Frame Defaults controls as well as the unit options below.
+-- Each family adds five glow choices, twelve aura opacity sliders, resource alignment and the GCD switch and color.
 local indexes = {
-    { "", 5104, 3849393622 },
-    { "_Classic", 4429, 1790039853 },
+    { "", 5395, 1788589139 },
+    { "_Classic", 4713, 1917147000 },
 }
 local moved = {
     { "opt_colors", "workbench_accessibility", "accessibility", "preview review" },
@@ -141,6 +143,15 @@ for _, row in ipairs(indexes) do
         "MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_StaticIndex_Data" .. row[1] .. ".lua")
     assert(tonumber(source:match("StaticIndexRecordCount = (%d+)")) == row[2], "static search control count changed")
     CheckMovedActions(decoded)
+    local glow, opacity, align, gcd = 0, 0, 0, 0
+    for _, columns in ipairs(decoded) do
+        local id = columns[8]:gsub("%%2E", ".")
+        if id:match("%.msuf2_castbar_glow_mode$") then glow = glow + 1
+        elseif id:match("%.layout%.icon%-opacity$") then opacity = opacity + 1
+        elseif id:match("%.style%.text%.text%.anchor$") then align = align + 1
+        elseif id:find(".castbar.gcd.override.", 1, true) then gcd = gcd + 1 end
+    end
+    assert(glow == 5 and opacity == 12 and align == 1 and gcd == 2, "unit visual settings missing from search")
     assert(Adler(blob) == row[3], "static search rows changed: " .. row[1])
 end
 print("PASS menu page responsibilities: <=1200 lines; reviewed static search inventory and 8 ownership moves preserved")

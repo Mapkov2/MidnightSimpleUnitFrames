@@ -65,6 +65,53 @@ ui.listScroll:SetSize(178, 260)
 ui.inspectorPanel:SetSize(350, 240)
 ui:Layout()
 assert(ui.scope == "all" and selected == "whole")
+do
+    local saved = M.GetPersistentMenuStateTable("editorView")
+    local state = M.EnsurePersistentMenuState()
+    assert(saved.order == "right", "a fresh editor must start with Parts, Settings, Live preview")
+    local function Reload(view)
+        state.editorView, M._persistentMenuStateLoaded = view, false
+        return M.EnsurePersistentMenuState().editorView
+    end
+    assert(Reload(nil).order == "right", "a returning character without an editor preference got a different default")
+    local partial = Reload({ mode = "all", dockBelow = true })
+    assert(partial.order == "right" and partial.mode == "all" and partial.dockBelow)
+    assert(Reload(saved) == saved)
+    local initial, previous = saved.order, saved.beforePreview
+    local choices, choose, checked
+    local dropdown = M.Widgets.OpenDropdown
+    M.Widgets.OpenDropdown = function(_, items, current, callback) choices, choose, checked = items, callback, current end
+    assert(ui.layoutButton, "missing editor layout selector")
+    ui.layoutButton:GetScript("OnClick")(ui.layoutButton)
+    M.Widgets.OpenDropdown = dropdown
+    local labels = { list = M.Tr("Parts"), inspector = M.Tr("Settings"), preview = M.Tr("Live preview") }
+    local layouts = {
+        { "right", "list", "inspector", "preview" }, { "center", "list", "preview", "inspector" },
+        { "first", "inspector", "list", "preview" }, { "settingsPreviewParts", "inspector", "preview", "list" },
+        { "previewPartsSettings", "preview", "list", "inspector" }, { "previewSettingsParts", "preview", "inspector", "list" },
+    }
+    assert(#choices == 6 and checked == "right")
+    for index, option in ipairs(choices) do
+        local order, left, middle, right = unpack(layouts[index])
+        assert(option.value == order and option.text == table.concat({ labels[left], labels[middle], labels[right] }, "  ›  "))
+        choose(option.value)
+        assert(saved.order == order and Reload(saved).order == order)
+        for _, width in ipairs({ 770, 910, 1220, 1500 }) do
+            local c = Shell.Columns(width, true)
+            assert(c[left .. "X"] == 0 and c[middle .. "X"] == c[left] + c.gap)
+            assert(c[right .. "X"] == c[middle .. "X"] + c[middle] + c.gap and c[right .. "X"] + c[right] == width)
+            assert(Shell.PreviewFirst() == (c.previewX < c.inspectorX))
+            local small, plain = Shell.Columns(612, true), Shell.Columns(width, false)
+            assert(small.stacked and small.previewX == small.inspectorX)
+            assert((small.listX < small.inspectorX) == (c.listX < c.inspectorX))
+            assert((plain.listX < plain.inspectorX) == (c.listX < c.inspectorX))
+        end
+        local external = Shell.Columns(1220, true, nil, nil, true)
+        assert(external.order == ({ "right", "center", "first", "first", "center", "center" })[index])
+    end
+    saved.order, saved.beforePreview = initial, previous
+    ui:Layout()
+end
 assert(ui.pinned.hit.part.key == "whole" and ui.pinned:IsShown() and ui.pinned:GetParent() == ui.elementPanel)
 -- Owner order G18: the parts list has no manual collapse; it stands beside the preview at every width.
 assert(not ui.partsToggle and not M.EditorShellPanels.List.SetCollapsed and ui.partsTitle:IsShown()
@@ -298,4 +345,195 @@ assert(ui.previewColumn:GetHeight() == 224 and select(5, ui.inspector:GetPoint(1
 ui.body:SetSize(1440, 530)
 ui:Layout()
 assert(not ui.columns.stacked and select(5, ui.inspector:GetPoint(1)) == 0, "a wide body kept the preview stacked")
+-- Walk the real dropdown. The fixture supplies the in-between positions of the reverse ease-out clock.
+do
+    local saved = M.GetPersistentMenuStateTable("editorView")
+    local initial, previous, reduced = saved.order, saved.beforePreview, M.Theme.ReducedMotionEnabled
+    saved.order = "right"
+    body:SetSize(1220, 530)
+    ui:Layout()
+    M.Theme.ReducedMotionEnabled = function() return false end
+    local button, rows, popup = ui.layoutButton, {}
+    local function Open()
+        button:Click()
+        assert(M.Widgets.IsDropdownOpen(button))
+        for _, frame in ipairs(mw.world.widgets.frames) do
+            if frame._msuf2Owner == button and frame._msuf2Value then rows[frame._msuf2Value] = frame end
+            if frame:GetName() == "MSUF2NativeDropdownList" then popup = frame end
+        end
+    end
+    local function X(frame) return select(4, frame:GetPoint(1)) end
+    local function Check(c)
+        assert(X(ui.elementPanel) == c.listX and X(ui.inspector) == c.inspectorX and X(ui.previewColumn) == c.previewX)
+    end
+    local function Hover(order)
+        World.FireScript(rows[order], "OnEnter")
+        mw:RunTimers()
+    end
+    local function Tick(left)
+        local driver = assert(ui.orderMotion)
+        driver.foldClock.GetSmoothProgress = function() return left end
+        if left == 0 then driver.foldGroup:Finish() end
+        World.FireScript(driver, "OnUpdate", 0)
+    end
+    Open()
+    local c, count, paints = ui.columns, builds, refreshes
+    assert(not ui.orderTask, "opening a layout picker moved the saved selection")
+    World.FireScript(rows.first, "OnEnter")
+    assert(ui.orderTask.timer.delay == 0.040)
+    World.FireScript(rows.first, "OnLeave")
+    mw:RunTimers()
+    Check(c)
+    Hover("first")
+    local driver = assert(ui.orderMotion)
+    assert(driver.foldClock.duration == 0.150 and driver.foldGroup.reverse)
+    Tick(0.5)
+    local x = X(ui.elementPanel)
+    assert(x > 0 and x < c.inspector and X(ui.previewColumn) == c.previewX)
+    World.FireScript(rows.first, "OnLeave")
+    Hover("center")
+    assert(X(ui.elementPanel) == x, "retarget snapped to a different position")
+    Tick(0.5)
+    assert(X(ui.elementPanel) == x / 2 and X(ui.previewColumn) < c.previewX)
+    assert(ui.columns == c and c.order == "right" and saved.order == "right" and saved.beforePreview == previous)
+    assert(builds == count and refreshes == paints, "a hover rebuilt editor contents")
+    World.FireScript(popup, "OnKeyDown", "ESCAPE")
+    Tick(0)
+    Check(c)
+    assert(not driver:GetScript("OnUpdate") and not ui.orderTask)
+    Open()
+    World.FireScript(popup, "OnKeyDown", "END")
+    mw:RunTimers()
+    Tick(0)
+    assert(X(ui.previewColumn) == 0 and X(ui.inspector) < X(ui.elementPanel) and saved.order == "right")
+    World.FireScript(popup, "OnKeyDown", "HOME")
+    mw:RunTimers()
+    Tick(0)
+    Check(c)
+    World.FireScript(popup, "OnKeyDown", "DOWN")
+    mw:RunTimers()
+    Tick(0.5)
+    local mid = X(ui.previewColumn)
+    World.FireScript(popup, "OnKeyDown", "ENTER")
+    assert(saved.order == "center" and saved.beforePreview == "right" and c.order == "center")
+    assert(X(ui.previewColumn) == mid and driver.channels[3].start == c.previewX + c.inspector + c.gap)
+    Tick(0)
+    Check(Shell.Columns(1220, true))
+    assert(builds == count and refreshes == paints and not driver:GetScript("OnUpdate"))
+    Open()
+    M.Theme.ReducedMotionEnabled = function() return true end
+    Hover("first")
+    assert(X(ui.inspector) == 0 and not driver:GetScript("OnUpdate"))
+    World.FireScript(rows.first, "OnLeave")
+    mw:RunTimers()
+    Check(c)
+    World.FireScript(rows.first, "OnEnter")
+    rows.first:Click()
+    mw:RunTimers()
+    assert(saved.order == "first" and saved.beforePreview == "right" and not ui.orderTask)
+    Check(Shell.Columns(1220, true))
+    M.Theme.ReducedMotionEnabled = function() return false end
+    Open()
+    Hover("center")
+    Tick(0.5)
+    body:SetSize(612, 530)
+    ui:Layout()
+    Hover("right")
+    assert(ui.columns.stacked and not driver:GetScript("OnUpdate") and not ui.orderTask)
+    Check(ui.columns)
+    rows.right:Click()
+    assert(saved.order == "right" and ui.columns.order == "right")
+    body:SetSize(1220, 530)
+    ui:Layout()
+    Open()
+    Hover("first")
+    Tick(0.5)
+    World.FireScript(ui.previewColumn, "OnHide")
+    Check(ui.columns)
+    assert(not driver:GetScript("OnUpdate"))
+    Hover("center")
+    Tick(0.5)
+    World.FireScript(button, "OnHide")
+    assert(not M.Widgets.IsDropdownOpen() and not driver:GetScript("OnUpdate"))
+    Check(ui.columns)
+    Open()
+    Hover("first")
+    Tick(0.5)
+    World.FireScript(popup, "OnHide")
+    Tick(0)
+    Check(ui.columns)
+    assert(not M.Widgets.IsDropdownOpen() and not driver:GetScript("OnUpdate"))
+    -- Each pair starts in the same column. Dividers are row artwork, never focus stops.
+    local orders = { "right", "center", "first", "settingsPreviewParts", "previewPartsSettings", "previewSettingsParts" }
+    for _, order in ipairs({ "settingsPreviewParts", "previewPartsSettings", "previewSettingsParts", "right" }) do
+        Open()
+        assert(popup._msuf2RowCount == 6)
+        for i, key in ipairs(orders) do
+            local row = rows[key]
+            local line = row._msuf2DropdownDivider
+            assert((line and line:IsShown() or false) == (i == 3 or i == 5))
+            assert(row._msuf2Index == i and row._msuf2Selected:IsShown() == (key == saved.order))
+        end
+        local from = saved.order
+        Hover(order)
+        Tick(0.5)
+        assert(saved.order == from and driver:GetScript("OnUpdate"))
+        Tick(0)
+        rows[order]:Click()
+        assert(saved.order == order and ui.columns.order == order and not driver:GetScript("OnUpdate"))
+        Check(Shell.Columns(1220, true))
+    end
+    M.Widgets.OpenDropdown(button, { "a", "b", "c", "d", "e", "f" }, "a", function() end)
+    assert(not rows.first._msuf2DropdownDivider:IsShown() and not rows.previewPartsSettings._msuf2DropdownDivider:IsShown(),
+        "a reused dropdown kept the layout dividers")
+    M.Widgets.CloseDropdown()
+    M.Theme.ReducedMotionEnabled = reduced
+    saved.order, saved.beforePreview = initial, previous
+    ui:Layout()
+end
 print(("PASS editor shell %s: 400 settings, %d rows built, zero setting writes"):format(client or "Mainline", builds))
+
+-- The vertical preview docks are independent of every horizontal editor order.
+if client == "Forever" then
+    local view = M.GetPersistentMenuStateTable("editorView")
+    local open, choose, checked = M.Widgets.OpenDropdown
+    M.Widgets.OpenDropdown = function(_, items, current, callback)
+        assert(#items == 2)
+        choose, checked = callback, current
+    end
+    local function Dock(below)
+        assert(M.SelectPage("swingtimers"))
+        mw:RunTimers()
+        local dock = assert(M.scrollFrame._msuf2StickyPageHeaders[1])
+        assert(dock.active and dock.section:IsShown())
+        assert(M.pageHeaderHost:GetPoint(1) == (below and "BOTTOMLEFT" or "TOPLEFT"), "wrong vertical preview position")
+        assert((select(2, M.scrollFrame:GetPoint(1)) == M.pageHeaderHost) == not below, "wrong scroll anchor")
+        World.FireScript(dock.layoutButton, "OnClick", "LeftButton")
+        assert(checked == (below and "right" or "center"), "wrong selected dock order")
+        return dock
+    end
+    assert(view.dockBelow == nil)
+    view.order, view.beforePreview = "first", "right"
+    local dock = Dock(false)
+    choose("right")
+    assert(M.SavePersistentMenuState().editorView.dockBelow == true)
+    assert(view.order == "first" and view.beforePreview == "right")
+    assert(M.pageHeaderHost:GetPoint(1) == "BOTTOMLEFT")
+    assert(M.SelectPage("home"))
+    mw:RunTimers()
+    assert(not dock.active and not dock.section:IsShown(), "hidden preview kept ownership")
+    choose("center")
+    assert(view.dockBelow, "a stale dropdown changed the dock after leaving the page")
+    view.order = "center"
+    Dock(true)
+    choose("center")
+    assert(not view.dockBelow and view.order == "center" and view.beforePreview == "right")
+    assert(M.pageHeaderHost:GetPoint(1) == "TOPLEFT")
+    view.order = "right"
+    dock = Dock(false)
+    M.Widgets.OpenDropdown = open
+    World.FireScript(dock.layoutButton, "OnClick", "LeftButton")
+    assert(M.Widgets.IsDropdownOpen())
+    assert(M.SelectPage("home"))
+    assert(not M.Widgets.IsDropdownOpen(), "layout dropdown outlived its preview")
+end

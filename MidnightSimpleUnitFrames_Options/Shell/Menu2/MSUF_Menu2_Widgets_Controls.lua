@@ -1493,7 +1493,7 @@ function W.Segment(section, label, values, width, opts)
     for i, item in ipairs(holder.values) do
         local caption = item.text or tostring(item.value)
         local btn = T.Button(holder, caption, item.width, 26,
-            { history = false, noSearch = true, tab = true, fontRole = "control" })
+            { history = false, noSearch = true, tab = true, fontRole = "control", labelColor = T.ColorModeTint(item) })
         -- A Segment is one logical control. Its option buttons are visual
         -- parts and must not become duplicate catalog records.
         MarkControlPart(btn, holder)

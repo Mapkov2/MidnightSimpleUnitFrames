@@ -734,6 +734,52 @@ local longDict = setmetatable({}, {
         return rawget(self, code)
     end,
 })
+-- New settings inherit the audited host row's client coverage, page and unit (boss1 and arena1 included).
+local function AddUnitOptions(groups)
+    local function Find(part, group, label)
+        local bucket = groups[part] and groups[part][group]
+        if bucket then
+            for _, row in ipairs(bucket.rows) do
+                if row.key == label or row.control:sub(-#label) == label then return row, bucket.rows end
+            end
+        end
+    end
+    local text, rows = Find("Class resource", "text", "bars.classPowerTextMode")
+    if text then
+        rows[#rows + 1] = { key = "bars.classPowerTextAlign", control = "menu2.classpower.advanced.style.text.text.anchor",
+            page = text.page, section = text.section, scope = text.scope, kind = "dropdown", label = "Alignment",
+            prepareKind = text.prepareKind, prepareValue = text.prepareValue, scalarReset = true }
+    end
+    local layer = Find("Castbar", "layer", ".unit.castbar.frame_layer")
+    if layer then
+        rows = groups.Castbar.look.rows
+        rows[#rows + 1] = { key = layer.key:gsub("FrameLevelOffset$", "GlowMode"),
+            control = layer.control:gsub("frame_layer$", "detail.msuf2_castbar_glow_mode"),
+            page = layer.page, section = layer.section, scope = layer.scope, kind = "dropdown", label = "Castbar glow",
+            prepareKind = layer.prepareKind, prepareValue = layer.prepareValue, scalarReset = true }
+    end
+    for _, part in ipairs({ "Buffs", "Debuffs" }) do
+        local height, lane = Find(part, "size", ".layout.icon-height")
+        if height then
+            lane[#lane + 1] = { key = height.key:gsub("IconHeightPercent$", "IconOpacityPercent"),
+                control = height.control:gsub("height$", "opacity"), page = height.page, section = height.section,
+                scope = height.scope, kind = "slider", label = "Icon opacity (percent)",
+                prepareKind = height.prepareKind, prepareValue = height.prepareValue }
+        end
+    end
+    local gcd = groups["GCD bar"]
+    if gcd then
+        rows = (gcd.colors or gcd.Player).rows
+        local prefix = "menu2.opt.colors.advanced.castbar.gcd.override."
+        rows[#rows + 1] = { key = "general.gcdBarColorEnabled", control = prefix .. "enabled", kind = "toggle",
+            page = "opt_colors", section = "colors_castbar", scope = "colors", label = "Custom GCD color",
+            prepareKind = "colorsPainterCategory", prepareValue = "cast", scalarReset = true }
+        rows[#rows + 1] = { key = "general.gcdBarColor", control = prefix .. "custom.color", kind = "color",
+            page = "opt_colors", section = "colors_castbar", scope = "colors", label = "GCD color",
+            prepareKind = "colorsPainterCategory", prepareValue = "cast" }
+    end
+end
+
 function Catalog.Scope(editor, tab, client)
     local visits = scopeBlocks[editor] and scopeBlocks[editor][tab]
     local bit = clientBits[client or (MSUF.Client.IsForever and "Forever" or MSUF.Client.Flavor)]
@@ -806,6 +852,7 @@ function Catalog.Scope(editor, tab, client)
             end
         end
     end
+    if editor == "Unit frames" then AddUnitOptions(groupLookup) end
     return parts
 end
 """

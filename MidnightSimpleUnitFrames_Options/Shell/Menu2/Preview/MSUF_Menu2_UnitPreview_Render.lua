@@ -324,7 +324,9 @@ function InstallStage.Refreshers(s)
         Stage.RenderSceneHandles(st, Preview)
         Stage.RenderArenaTrinket(st)
         Stage.FinalizeLayersAndHandles(st)
+        MenuState.PreviewHelpers.SmartPreview.Repaint(box)
         st.complete = true
+        if box._msuf2PaintReady then box:_msuf2PaintReady() end
     end
 
     --- Animation tick: fills, value texts, cast progress and aura timers and

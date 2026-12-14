@@ -513,6 +513,28 @@ function Stage.MeasureLayerFootprint(st)
     st.auraPreviewState, st.maxX, st.maxY, st.minX, st.minY, st.wideW = auraPreviewState, maxX, maxY, minX, minY, wideW
 end
 
+-- Automatic Fit includes generous padding. A drag inside that padding must
+-- not pull the castbar and every other part away from the mouse on release.
+-- Reuse the view only for this exact layout and while it still fits.
+local function ReleasedView(st, runtimeScale)
+    local box = st.box
+    local v = box._releasedView
+    if not v then return end
+    if not box._manualZoom and v.key == st.key and v.width == st.cw and v.height == st.ch
+        and (not v.minX or (v.minX == st.minX and v.maxX == st.maxX and v.minY == st.minY and v.maxY == st.maxY
+            and v.w == st.w and v.h == st.h and v.runtimeScale == runtimeScale)) then
+        local scale = runtimeScale * v.scale
+        local x, y = v.x - st.w * scale / 2, v.y - st.h * scale / 2
+        if x + st.minX * scale >= -st.cw / 2 and x + st.maxX * scale <= st.cw / 2
+            and y + st.minY * scale >= -st.ch / 2 and y + st.maxY * scale <= st.ch / 2 then
+            v.minX, v.maxX, v.minY, v.maxY = st.minX, st.maxX, st.minY, st.maxY
+            v.w, v.h, v.runtimeScale = st.w, st.h, runtimeScale
+            return v
+        end
+    end
+    box._releasedView = nil
+end
+
 --- Fit/manual zoom, the S() scaler, frame levels, bar textures and the mock
 --- body placement on the canvas.
 function Stage.ResolveScaleAndLevels(st)
@@ -532,7 +554,9 @@ function Stage.ResolveScaleAndLevels(st)
     RenderState.ResolveDefaultPreviewZoomLock(box, autoScale)
     local manualZoom = tonumber(box._manualZoom)
     local frozenScale = tonumber(box._dragFrozenScale)
-    local previewScale = manualZoom and RenderState.ClampPreviewZoom(manualZoom) or (frozenScale and RenderState.ClampPreviewZoom(frozenScale) or autoScale)
+    local view = not frozenScale and ReleasedView(st, runtimeScale)
+    -- Frozen Fit scales can be smaller than the manual zoom minimum.
+    local previewScale = manualZoom and RenderState.ClampPreviewZoom(manualZoom) or frozenScale or view and view.scale or autoScale
     local scale = runtimeScale * previewScale
     box._mockRuntimeScale = runtimeScale
     box._mockAutoScale = autoScale
@@ -544,7 +568,7 @@ function Stage.ResolveScaleAndLevels(st)
     -- the scaled square is no longer derived here.
     local sw, sh = S(w), S(h)
     local mockOffsetX, mockOffsetY = ResolvePreviewBodyOffsets(centerX, centerY, scale, manualZoom,
-        tonumber(box._dragFrozenBaseOffsetX), tonumber(box._dragFrozenBaseOffsetY))
+        tonumber(box._dragFrozenBaseOffsetX) or (view and view.x), tonumber(box._dragFrozenBaseOffsetY) or (view and view.y))
     local panX, panY = tonumber(box._zoomPanX) or 0, tonumber(box._zoomPanY) or 0
     box._mockBaseOffsetX, box._mockBaseOffsetY = mockOffsetX, mockOffsetY
     box._detachedCastPreview = nil

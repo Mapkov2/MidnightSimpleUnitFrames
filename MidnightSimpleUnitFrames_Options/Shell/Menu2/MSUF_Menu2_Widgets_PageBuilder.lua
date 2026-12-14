@@ -207,7 +207,9 @@ function W.FocusCollapsibleSection(section, opts)
         end
         if current.builder and current.builder.RelayoutCollapsibles then current.builder:RelayoutCollapsibles() end
     end
+    local visit = M.pageVisit
     local function FinishFocus()
+        if M.pageVisit ~= visit then return end
         if opts.scroll ~= false then ScrollToCollapsibleEntry(entry) end
         if opts.flash ~= false then
             FlashCollapsibleHeader(entry)
@@ -1365,7 +1367,9 @@ function W.SettingsRows(ctx, parent, spec)
                 local resetBtn = PixelLayoutRegion(CreateFrame("Button", nil, parent))
                 resetBtn:SetSize(18, 18)
                 resetBtn:SetPoint("TOPLEFT", parent, "TOPLEFT", x + cellW - 17, y - (kind == "slider" and 20 or 4))
-                local glyph = T.Font(resetBtn, "GameFontDisableSmall", "\226\134\186", T.colors.muted)
+                local glyph = resetBtn:CreateTexture(nil, "ARTWORK")
+                glyph:SetTexture(T.media.historyUndo)
+                glyph:SetSize(14, 14)
                 glyph:SetPoint("CENTER", resetBtn, "CENTER", 0, 0)
                 resetBtn:SetAlpha(0.35)
                 resetBtn:SetScript("OnEnter", function(self) self:SetAlpha(1) end)

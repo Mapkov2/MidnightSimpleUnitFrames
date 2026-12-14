@@ -427,11 +427,12 @@ do
     db.focus, db.focustarget = db.focus or {}, db.focustarget or {}
     db.focus.enabled, db.focustarget.enabled = false, true
     local ui = Editor("uf_player", "uf_editor")
-    assert(ui:SetScope("focustarget"), "no Focus Target scope")
-    mw:RunTimers()
-    -- Classic Era has no Focus: its Focus pages hold no whole switch to point to. Every other client must have it, so a renamed
-    -- part fails here instead of skipping the check.
-    if client ~= "Vanilla" then
+    -- Classic Era has no Focus. The editor must refuse this scope there.
+    if client == "Vanilla" then
+        assert(not ui:SetScope("focustarget"), "Classic Era offered Focus Target without Focus")
+    else
+        assert(ui:SetScope("focustarget"), "no Focus Target scope")
+        mw:RunTimers()
         assert(ui.partByKey[ui.mod.spec.global], "Focus Target: no " .. ui.mod.spec.global .. " part")
         local holder = assert(CoveredRow(ui), "Focus Target with Focus off: no greyed row with a cover")
         ClickLeadsTo(ui, holder.frameCover, "focus", "Focus Target row")

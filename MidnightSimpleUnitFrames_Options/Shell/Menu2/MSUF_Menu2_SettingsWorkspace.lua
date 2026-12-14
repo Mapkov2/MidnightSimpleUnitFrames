@@ -216,7 +216,13 @@ local function BuildCard(ui, setting, source, ctx, row, width, Enabled)
         expanded = not expanded
         ui:RefreshSelection()
     end)
-    local open = Button(row, "Open full list editor", width, 26, false)
+    local open = Button(row, "Open full list editor", width, 32, false)
+    local caption = open._msuf2Label
+    T.ApplyMenuFont(caption, 0, "section")
+    caption:ClearAllPoints()
+    caption:SetPoint("LEFT", open, "LEFT", 8, 0)
+    caption:SetPoint("RIGHT", open, "RIGHT", -8, 0)
+    caption:SetWordWrap(false)
     -- Without a box the full editor is the way to add: its button is the card's main action.
     if not source.add then T.ApplyButtonRole(open, "primary") end
     open._msuf2EditorTool = true
@@ -272,7 +278,7 @@ local function BuildCard(ui, setting, source, ctx, row, width, Enabled)
             y = y + 24
         end
         open:SetPoint("TOPLEFT", 0, -y - 2)
-        row:SetHeight(y + 32)
+        row:SetHeight(y + 38)
         W.SetControlEnabled(open, on)
         if add then
             W.SetControlEnabled(add, on)
@@ -344,7 +350,7 @@ function Lists.AddPart(parts, unit)
             for place, list in ipairs(part.key == "Auras" and { "Buffs", "Debuffs" } or { part.key }) do
                 part.settings[#part.settings + 1] = { key = CARD .. "\031" .. part.key .. (list ~= part.key and "\031" .. list or ""),
                     control = CARD, savedKey = "menu.auraLists", page = page, kind = "button", label = Title(list), group = "list",
-                    detailGroup = "List", basics = true, basicRank = (place - 1) / 2, listUnit = unit, listPart = list }
+                    detailGroup = Title(list), basics = true, basicRank = (place - 1) / 2, listUnit = unit, listPart = list }
             end
         end
     end
@@ -357,7 +363,7 @@ end
 -- by FitList to a fractional scale, which cut "Buff Blacklist" and "Add spell".
 local function PaneWidth(ui)
     local columns = ui.columns
-    return columns and columns.inspectorX + columns.inspector - columns.previewX - 37 or ui.ctx.width - 210
+    return columns and ui.body:GetWidth() - columns.list - 45 or ui.ctx.width - 210
 end
 
 local function FitList(ui)
@@ -372,7 +378,8 @@ function Lists.Hide(ui)
     if not ui or not ui.auraListEntry then return end
     ui.auraListEntry.wrapper:Hide()
     ui.auraListTool.frame:Hide()
-    ui.auraListEntry = nil
+    ui.auraListEntry, ui.auraListLane = nil, nil
+    if ui.columns and ui.columns.listX > 0 then M.EditorShell.PlaceList(ui, ui.columns, 0) end
     -- The tool may have changed a list: the inspector's rows (the list card) read again.
     written = written + 1
     ui.controlRevision = (ui.controlRevision or 0) + 1
@@ -390,8 +397,8 @@ local function ShowList(ui)
     local tool = ui.auraListTool
     if not tool then
         tool = M.EditorPilot.CreateToolFrame(ui, function()
-            local key = ui.inspectedKey == "Aura lists" and Choice(ui.scope, lane).part or ui.inspectedKey
-            ui:SelectPart(key, true, ui.inspectedSetting)
+            local key = ui.inspectedKey == "Aura lists" and Choice(ui.scope, ui.auraListLane).part or ui.inspectedKey
+            M.ReturnFromAuraList(ui, key)
         end)
         ui.auraListTool = tool
         local title = M.Theme.Font(tool.frame, "GameFontNormal", "", M.Theme.colors.text, "section")
@@ -408,7 +415,8 @@ local function ShowList(ui)
     local scroll = tool.scroll
     local entry = M.AuraListTool.Show(scope, lane, math.max(550, PaneWidth(ui)))
     if ui.auraListEntry and ui.auraListEntry ~= entry then ui.auraListEntry.wrapper:Hide() end
-    ui.auraListEntry = entry
+    ui.auraListEntry, ui.auraListLane = entry, lane
+    if ui.columns and ui.columns.listX > 0 then M.EditorShell.PlaceList(ui, ui.columns, 0) end
     local part = ui.partByKey[ui.inspectedKey]
     local label = ui.mod.adapter.PartLabel and ui.mod.adapter.PartLabel(part, scope) or part.label
     M.Theme.SetTranslatedText(tool.title, M.Tr(ui.mod.spec.scopeLabels[scope]) .. "  ›  " .. M.Tr(label or part.key))
@@ -435,7 +443,7 @@ function Lists.Select(ui, part)
     return ShowList(ui)
 end
 
-function Lists.Open(unit, part, tool)
+local function OpenList(unit, part, tool)
     if M.BlockCombatAction() then return false end
     local current = M.activeKey == "gf_editor" and M.GroupEditor.CurrentScope()
         or M.activeKey == "uf_editor" and M.cache.uf_editor.editorUI.scope
@@ -457,6 +465,10 @@ function Lists.Open(unit, part, tool)
     end
     if lane == "spells" then return true end
     return ShowList(ui)
+end
+
+function Lists.Open(unit, part, tool)
+    return M.NavigateMenu(OpenList, unit, part, tool)
 end
 
 local function Flash(widget)

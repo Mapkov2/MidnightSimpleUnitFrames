@@ -49,9 +49,10 @@ local function ValueRow(parent, decl, ctx, width, Active, Enabled, after)
             return function(...) if Active() then return Specs.Run(decl, get, ...) end return nil end,
                 function(...)
                     if not Enabled() then return end
-                    if not after then return Specs.RunWrite(decl, set, ...) end
+                    if not after and not row.RefreshDefaultNote then return Specs.RunWrite(decl, set, ...) end
                     Specs.RunWrite(decl, set, ...)
-                    return after()
+                    if row.RefreshDefaultNote then row.RefreshDefaultNote() end
+                    if after then return after() end
                 end
         end
         Schema.Bind(ctx, control, spec)

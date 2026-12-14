@@ -27,6 +27,12 @@ function EditorPreview.Attach(box, tab, selectPart)
     owner, scope, onSelect = box, tab, selectPart
 end
 
+-- Back can show a cached scene whose renderer is still active after the
+-- previous editor relinquished the inspection callback.
+function EditorPreview.Attached(box, tab)
+    return owner == box and scope == tab and onSelect ~= nil
+end
+
 function EditorPreview.Detach(box)
     if owner == box then EditorPreview.Attach(nil) end
 end
@@ -57,7 +63,206 @@ end
 function EditorPreview.Open(box, handle, source)
     if not (owner and owner == box and onSelect) then return false end
     local tab, part = EditorPreview.PartForHandle(handle)
-    return part ~= nil and onSelect(tab, part, handle, source) ~= false
+    if not part then return false end
+    if source == "click" or source == "selectionbar" then return M.NavigateMenu(onSelect, tab, part, handle, source) ~= false end
+    return onSelect(tab, part, handle, source) ~= false
+end
+
+-- Resolve the painted regions only on a press. Moving effects can pass the
+-- cursor before release. These are inspector destinations, never drag handles.
+local function Detail(part, field, label, shared, offer)
+    return { part = part, field = field, label = label, shared = shared, offer = offer }
+end
+local portraitBorder = Detail("Portrait", "portraitBorderStyle", "Border")
+local portraitArt = Detail("Portrait", "portraitBorderArt", "Border art")
+local portraitShape = Detail("Portrait", "portraitShape", "Shape")
+local castSpark = Detail("Castbar", "castbarShowSpark", "Spark (leading edge highlight)", true)
+local castLatency = Detail("Interrupt and latency", "castbarShowLatency", "Latency indicator", true)
+local castMS = Detail("Interrupt and latency", "castbarShowLatencyText", "Network latency in milliseconds", true)
+local castArt = Detail("Castbar", "castbarArtworkEnabled", "Castbar artwork", true)
+local castOutline = Detail("Castbar", "castbarOutlineThickness", "Outline thickness", true)
+local castFill = Detail("Castbar", "castbarTexture", "Castbar texture", true, true)
+local castBackground = Detail("Castbar", "castbarBackgroundTexture", "Castbar background texture", true, true)
+local castIcon = Detail("Castbar", "castIcon", "Show icon", true)
+local castName = Detail("Castbar", "castName", "Spell name", true)
+local castTime = Detail("Castbar", "castTime", "Cast time", true)
+local iconBorder = Detail("Castbar icon", "castbarIconBorderStyle", "Border Style")
+local function Inside(region, x, y)
+    local l, b, r, t = M.PreviewHelpers.PreviewRect(region, true)
+    if l and x >= l and x <= r and y >= b and y <= t then return l, b, r, t end
+end
+local function Edge(region, x, y, shape, thickness)
+    local l, b, r, t = Inside(region, x, y)
+    if not l then return false end
+    local w, h = (r - l) / 2, (t - b) / 2
+    local dx, dy = math.abs(x - l - w), math.abs(y - b - h)
+    local pad = math.min(math.min(w, h) * .45, math.max(3, (thickness or 2) * region:GetEffectiveScale() + 1))
+    if shape == "CIRCLE" or shape == "BLIZZARD" or shape == "DIAMOND" then
+        local u, v = dx / w, dy / h
+        local radius = shape == "DIAMOND" and u + v or math.sqrt(u * u + v * v)
+        return math.abs(1 - radius) * math.min(w, h) <= pad
+    elseif shape == "ROUNDED" then
+        local radius = math.min(w, h) * .4
+        local u, v = math.max(0, dx - w + radius), math.max(0, dy - h + radius)
+        if u > 0 and v > 0 then return math.abs(math.sqrt(u * u + v * v) - radius) <= pad end
+    end
+    return math.min(w - dx, h - dy) <= pad
+end
+
+local function PortraitDetail(frame, x, y)
+    local holder = frame and frame.MSUFPortraitHolder
+    local p = frame and frame.MSUFSpec and frame.MSUFSpec.portrait
+    if not (holder and p and p.enabled) then return end
+    local border = p.border
+    if not Edge(holder, x, y, p.shape, border and border.thickness) then return end
+    if p.shape == "BLIZZARD" then return portraitShape end
+    if holder.artBorder and holder.artBorder:IsVisible() then return portraitArt end
+    if holder.ring and holder.ring:IsVisible() then return portraitBorder end
+    for _, side in ipairs(holder.edges or {}) do
+        if side:IsVisible() then return portraitBorder end
+    end
+end
+
+function EditorPreview.PortraitBorderAt(frame, x, y)
+    return PortraitDetail(frame, x, y) ~= nil
+end
+
+local function CastDetail(frame, x, y, defaults)
+    if not (frame and frame:IsVisible()) then return end
+    local bar = frame.statusBar
+    if Inside(frame.spark, x, y) then return castSpark end
+    if M.PreviewHelpers.TextAt(frame.latencyText, x, y) then return castMS end
+    if Inside(frame.latencyBar, x, y) then return castLatency end
+    if defaults then
+        if Inside(frame.icon, x, y) then return castIcon end
+        if M.PreviewHelpers.TextAt(frame.timeText, x, y) then return castTime end
+        if M.PreviewHelpers.TextAt(frame.castText, x, y) then return castName end
+    end
+    local art = frame._msufCastbarArtwork
+    if art and art.enabled and Edge(art.border, x, y) then return castArt end
+    local rounded, outline = frame._msufRoundedCastbarOutlineHost, frame._msufOutlineHost
+    if (rounded and rounded:IsVisible() or outline and outline:IsVisible()) and Edge(bar, x, y) then return castOutline end
+    if Inside(bar, x, y) then
+        if Inside(bar:GetStatusBarTexture(), x, y) then return castFill end
+        return castBackground
+    end
+end
+
+-- Colors uses the same scene geometry. The label is the owner registered
+-- by the castbar palette, including when a brush is armed.
+function EditorPreview.CastColorAt(frame, x, y)
+    local detail = CastDetail(frame, x, y)
+    if detail == castLatency or detail == castMS then return "Latency zone color" end
+    if detail == castOutline then return "Castbar border color" end
+    if detail == castBackground then return "Castbar background color" end
+    return "Interruptible cast color"
+end
+
+local auraParts = { buff = "Buffs", debuff = "Debuffs" }
+local sharedStack = Detail("Auras", "stackTextSize", "Stack count", true)
+local sharedTimer = Detail("Cooldown text", "cooldownTextSize", "Cooldown text size", true)
+local sharedShape = Detail("Portrait", "portraitShape", "Shape", true)
+local sharedPortrait = Detail("Portrait", "portraitRender", "Portrait type", true)
+
+local function AuraDetail(frame, kind, group, x, y)
+    local part = auraParts[kind]
+    local pool = frame and frame._msufGFFrameAuraPreviews
+    if not (part and pool) then return end
+    for _, icon in ipairs(pool) do
+        if icon._sceneAuraKind == kind and icon:IsVisible() then
+            if M.PreviewHelpers.TextAt(icon._stack, x, y) then
+                return Detail(part, group and "stackSize" or kind .. "StackTextSize", "Stack count")
+            elseif M.PreviewHelpers.TextAt(icon._timer, x, y) then
+                return Detail(part, group and "cooldownSize" or kind .. "CooldownTextSize", "Cooldown text size")
+            elseif Inside(icon._durationBar, x, y) then
+                return Detail(part, group and "showDurationBar" or kind .. "ShowDurationBar", "Duration bar")
+            end
+        end
+    end
+end
+
+local hpFill = Detail("Health", "barTexture", "Bar textures (SharedMedia)", true, true)
+local hpBackground = Detail("Health", "barBackgroundTexture", "Background texture", true, true)
+local powerFill = Detail("Health", "powerBarTexture", "Power bar texture", true, true)
+local powerBackground = Detail("Health", "powerBarBgTexture", "Power background texture", true, true)
+local function SampleDetail(box, handle, x, y)
+    local bar = handle.visual
+    if (handle.part == "Health" or handle.part == "Power") and bar and bar.GetStatusBarTexture
+        and bar:GetObjectType() == "StatusBar" and Inside(bar, x, y) then
+        local filled = Inside(bar:GetStatusBarTexture(), x, y)
+        if handle.part == "Power" then return filled and powerFill or powerBackground end
+        return filled and hpFill or hpBackground
+    end
+    if handle.part == "Castbar" and box.cast then return CastDetail(box.cast:Frame(), x, y, true) end
+    if handle.part == "Portrait" then
+        local spec = box.unit:Frame().MSUFSpec or {}
+        return Edge(handle.visual, x, y, spec.portrait and spec.portrait.shape) and sharedShape or sharedPortrait
+    end
+    if handle.part == "Auras" then
+        for _, aura in ipairs(box.auras) do
+            if aura.host == handle.visual then
+                for _, icon in ipairs(aura.bench.buttons) do
+                    if M.PreviewHelpers.TextAt(icon.Count, x, y) then return sharedStack end
+                    if M.PreviewHelpers.TextAt(icon.Text, x, y) then return sharedTimer end
+                end
+            end
+        end
+    end
+end
+
+function EditorPreview.DetailAt(box, handle, x, y)
+    if box.links and box.auras then return SampleDetail(box, handle, x, y) end
+    if box ~= owner then return end
+    local frame = box._unitScene and box._unitScene.frame or box._mock and box._mock._cell
+    if handle._key == "portrait" then return PortraitDetail(frame, x, y) end
+    if handle == box.handleCastbar then return CastDetail(box._castScene and box._castScene:Frame(), x, y) end
+    if handle == box.handleCastbarIcon and box._castScene then
+        local cast = box._castScene:Frame()
+        local border = cast and cast._msufDetailIconBorder
+        if border and border:IsVisible() and Edge(cast.icon, x, y) then return iconBorder end
+    end
+    local kind = handle._fields and handle._fields.auraPreviewKind or handle._key
+    if auraParts[kind] then return AuraDetail(frame, kind, not handle._fields, x, y) end
+end
+
+-- The dedicated cast examples have no draggable handles. Only bind these
+-- buttons to frames owned by the editor scene, never to a live castbar.
+local function PressCast(button, mouse)
+    local x, y = GetCursorPosition()
+    local secret = MSUF.Util and MSUF.Util.IsSecret
+    button.detail = nil
+    if mouse and mouse ~= "LeftButton" or (secret and (secret(x) or secret(y))) or not x or not y then return end
+    button.detail = CastDetail(button:GetParent(), x, y, true)
+end
+local function ClickCast(button, _, down)
+    if down then return end
+    if not button.detail then PressCast(button) end
+    local detail = button.detail
+    button.detail = nil
+    EditorPreview.OpenSharedDetail(detail)
+end
+local function LeaveCast(button) button.detail = nil end
+
+function EditorPreview.BindCastDetails(frame)
+    if not frame or frame._msuf2DetailButton then return end
+    local button = CreateFrame("Button", nil, frame)
+    frame._msuf2DetailButton = button
+    button:SetAllPoints(frame)
+    button:SetScript("OnMouseDown", PressCast)
+    button:SetScript("OnClick", ClickCast)
+    button:SetScript("OnHide", LeaveCast)
+end
+
+local function SharedDetail(detail)
+    local ui = M.EditorPilot.Open("all frames", detail.part)
+    if not ui then return false end
+    local setting = M.UnitEditorRows.PartField(ui.partByKey[detail.part], detail.field)
+    return setting and ui:Reveal("all frames", detail.part, setting) or false
+end
+
+function EditorPreview.OpenSharedDetail(detail)
+    if not detail or not detail.shared or M.IsConfigCombatLocked() then return false end
+    return M.NavigateMenu(SharedDetail, detail) ~= false
 end
 
 -- The preview and Edit Mode shortcuts both open the size control of the picked text slot.
@@ -70,19 +275,35 @@ end
 
 -- Keep the preview's current drag selection while the inspector shows its text size.
 function EditorPreview.InspectPart(ui, part, handle, source)
+    local detail = handle._msuf2PickedDetail
+    if detail and detail.part == part then
+        local setting = M.UnitEditorRows.PartField(ui.partByKey[part], detail.field)
+        if detail == iconBorder and not setting then
+            for _, row in ipairs(ui.partByKey[part].settings) do
+                if row.savedKey and row.savedKey:match("IconBorderStyle$") then setting = row break end
+            end
+        end
+        if setting and ui:Reveal(ui.scope, part, setting, true) then
+            EditorPreview.SyncSampleLayers(owner, part)
+            return true
+        end
+    end
     local kind, slot, sizeRow
     if handle._cfgTextKind then
         kind, slot = handle._cfgTextKind, handle._cfgTextSlot
     elseif handle._fields then
         kind, slot = MSUF.UFPreviewViewHandles.PreviewTextKindSlotForKey(handle._key)
     end
-    if kind == "hp" or kind == "power" then
+    if (part == "Name" or part == "Name and texts") and source == "click" then
+        sizeRow = M.UnitEditorRows.PartField(ui.partByKey[part], "nameFontSize")
+    elseif kind == "hp" or kind == "power" then
         if not slot and source == "click" and handle._slotRegions then
-            slot = M.PreviewHelpers.TextSlotAtCursor(handle._slotRegions)
+            slot = handle._msuf2PickedSlot
+            if slot == nil then slot = M.PreviewHelpers.TextSlotAtCursor(handle._slotRegions) end
         end
         sizeRow = EditorPreview.TextSlotSetting(ui.partByKey[part], slot)
-        if sizeRow then ui.inspectorPanel:SetVerticalScroll(0) end
     end
+    if sizeRow then ui.inspectorPanel:SetVerticalScroll(0) end
     local selected = ui:SelectPart(part, false, sizeRow, sizeRow and "basics")
     -- A pick from the preview does not go through adapter.Select: the sample layers follow the inspected part here.
     if selected then EditorPreview.SyncSampleLayers(owner, part) end
@@ -273,8 +494,23 @@ function EditorPreview.Fit(box, force, renderFollows)
     box._manualZoom, box._zoomPanX, box._zoomPanY, box._msuf2PartZoom = nil, 0, 0, nil
 end
 
+-- A numeric position edit can move text beyond the automatic close-up. Reuse the edit's render for Fit.
+function EditorPreview.FitForMove(box, handle, dx, dy)
+    local view, canvas = box._msuf2OverlayData, box.canvas
+    if box._zoomPanX ~= view.panX or box._zoomPanY ~= view.panY then return end
+    local x, y = CentreFromCanvas(handle, canvas)
+    if not x then return end
+    local scale = box._manualZoom * box._mockRuntimeScale
+    local half = 0.5 * handle:GetEffectiveScale() / canvas:GetEffectiveScale()
+    if (dx ~= 0 and math.abs(x + dx * scale) + handle:GetWidth() * half > canvas:GetWidth() / 2)
+        or (dy ~= 0 and math.abs(y + dy * scale) + handle:GetHeight() * half > canvas:GetHeight() / 2) then
+        EditorPreview.Fit(box, nil, true)
+    end
+end
+
 -- A new scope draws its own frame in the render that follows: only the state goes back to Fit.
 function EditorPreview.Release(box)
+    box._releasedView = nil
     EditorPreview.ClearMark(box)
     if not box._msuf2PartZoom then return end
     if box._msuf2Overlay then RestoreView(box, box._msuf2OverlayData) end
@@ -459,6 +695,15 @@ function EditorPreview.FocusBar(box, part)
     local region = body and body[BAR_REGION[part]]
     return region ~= nil and EditorPreview.Focus(box, region) ~= nil
 end
+local function SelectRegion(box, part)
+    M.PreviewSelectionBar.NamePart(box, part)
+    if box._selectedHandle then M.PreviewSelectionBar.Deselect(box) end
+    if REGION_PARTS[part] then
+        box._msuf2MarkedPart = part
+        MarkPart(box, part)
+    end
+end
+
 function EditorPreview.SelectPart(tab, part, setting)
     local box = owner or MSUF.UFPreview.active
     -- Before the combat check: a pick in combat leaves no mark of the part before.
@@ -468,6 +713,8 @@ function EditorPreview.SelectPart(tab, part, setting)
     local group = box._handles ~= nil
     local routes = (group and Routes.group or Routes.unit)[tab]
     if not routes then return nil end
+    -- A whole frame has no handle. Avoid scanning every element just to clear a selection.
+    if part == "Whole frame" or part == "Whole group" then return SelectRegion(box, part) end
     if setting and setting.textSlot then
         local kind = setting.control:match("%.text%.(%a+)%.slot%.")
         if groupTextPart[kind] then
@@ -490,12 +737,5 @@ function EditorPreview.SelectPart(tab, part, setting)
     for _, handle in ipairs((group and box._handleList or box.handles) or {}) do
         if Matches(tab, part, handle) and M.PreviewSelectionBar.SelectHandle(box, handle) then return EditorPreview.Focus(box, handle) end
     end
-    -- No handle of its own: the bar names the part, the selection a previous pick left goes (it would still mark another element; its
-    -- repaint shows the name, so the bar paints once), and the region takes the mark.
-    M.PreviewSelectionBar.NamePart(box, part)
-    if box._selectedHandle then M.PreviewSelectionBar.Deselect(box) end
-    if REGION_PARTS[part] then
-        box._msuf2MarkedPart = part
-        MarkPart(box, part)
-    end
+    SelectRegion(box, part)
 end

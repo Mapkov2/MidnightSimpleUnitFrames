@@ -377,6 +377,8 @@ do
     sample:ShowPart("Health")
     assert(cleared == 0, "the outline was anchored again on the frame it outlines")
 end
+-- Frame Defaults has its own one-entry selector. Exercise the real unit tabs below.
+SwitchScope("target")
 ui.body:SetSize(1250, 540)
 ui.inspectorPanel:SetSize(380, 470)
 ui:Layout()
@@ -410,6 +412,25 @@ for _, tab in ipairs(ui.selector.values) do
                         if entry.setting and not entry.setting.ownLookCopy then first = entry.setting break end
                     end
                     assert(first == row and ui.partTitle:GetText():find(M.Tr(slot), 1, true), "wrong first unit slider")
+                    local partner
+                    for i, entry in ipairs(ui.entries) do
+                        if entry.setting == row then partner = ui.entries[i + 1] and ui.entries[i + 1].setting break end
+                    end
+                    assert(partner and partner.textSlot == row.textSlot and partner.control:match("%.slot%.mode$"),
+                        "the selected preview text lost its matching value dropdown")
+                    local dropdown = assert(ui.unitEditorWidgets[partner.key])
+                    assert(dropdown._msuf2Title:GetText() == partner.label and partner.label:find(M.Tr(slot), 1, true),
+                        "slot title was lost when the dropdown painted its current value")
+                    assert(partner.label:find(M.Tr("None"), 1, true), "missing choice to clear just this slot")
+                    local hit = assert(M.EditorShellPanels.List.ShowPart(ui, ui.partByKey[ui.inspectedKey]))
+                    assert(hit.presence and hit.presence.allText and hit.presence.allText:IsShown()
+                        and hit.presence.allText:GetText() == M.Tr("All"), "text master must identify all positions")
+                    local direct = 0
+                    for _, item in ipairs(ui.listEntries) do
+                        if item.heading then break end
+                        if item.part == ui.partByKey.Opacity then direct = direct + 1 end
+                    end
+                    assert(direct == 1, "bar opacity needs one direct row outside the folds")
                     if slot == "Right" then
                         local left = mw.core.UFPreviewSelection.FindHandle(ui.unitBox, kind .. "Left")
                         left:Show()
@@ -420,7 +441,27 @@ for _, tab in ipairs(ui.selector.values) do
                     end
                 end
             end
-            -- A part with no preview route clears the selection instead of keeping the last element.
+            -- A context link opens the existing field in this scope. It must not be another control.
+            for _, jump in ipairs({
+                { "Text settings", "Name font size", "nameFontSize" },
+                { "Health", "Health bar opacity", "hpBarAlpha" },
+                { "Power", "Power bar opacity", "powerBarAlpha" },
+            }) do
+                assert(ui:SelectPart(jump[1]))
+                local link
+                for _, button in ipairs(ui.actionButtons) do
+                    if button:IsShown() and button.action.label == jump[2] then link = button end
+                end
+                World.FireScript(assert(link, jump[2]), "OnClick", "LeftButton")
+                assert(ui.inspectedSetting and ui.inspectedSetting.savedKey == scope .. "." .. jump[3],
+                    jump[1] .. " missed the field in its current scope")
+            end
+            local name = assert(mw.core.UFPreviewSelection.FindHandle(ui.unitBox, "name"))
+            assert(ui:SelectPart("Name and texts", true, nil, "all"))
+            assert(M.EditorPreview.Open(ui.unitBox, name, "click"))
+            assert(ui.inspectorMode == "basics" and ui.inspectedSetting and ui.inspectedSetting.savedKey == scope .. ".nameFontSize",
+                "the name in the preview did not open its size")
+            -- A part with no preview handle clears the old selection and names the new part.
             local left = assert(mw.core.UFPreviewSelection.FindHandle(ui.unitBox, "hpLeft"))
             local bar = ui.unitBox._msuf2SelectionBar
             for _, key in ipairs({ "Whole frame", "Anchor", "Opacity", "Visibility", "Health" }) do
@@ -428,9 +469,11 @@ for _, tab in ipairs(ui.selector.values) do
                 assert(M.PreviewSelectionBar.SelectHandle(ui.unitBox, left) and ui.unitBox._selectedHandle == left)
                 assert(ui:SelectPart(key) ~= false)
                 assert(ui.unitBox._selectedHandle == nil, "the preview kept HP left text on " .. key)
-                assert(bar.label:GetText() == M.Tr(key == "Whole frame" and "Whole frame" or "No element selected"),
+                assert(bar.label:GetText() == M.Tr(key),
                     "wrong selection bar name on " .. key)
-                assert((bar.axisX.title:GetText() == "W") == (key == "Whole frame"), "W/H outside Whole frame: " .. key)
+                assert(bar.axisW:IsShown() and bar.axisH:IsShown() and bar.axisW.title:GetText() == "W"
+                    and bar.axisH.title:GetText() == "H" and (bar.frameSize == M.UnitFrameSize) == (key == "Whole frame"),
+                    "wrong W/H fields on " .. key)
             end
             -- Combat refuses the selection change; SelectPart's nil there is not an answer about the route.
             left:Show()
@@ -729,18 +772,26 @@ local function CheckAccordion(unit)
                 if ui.allButton:IsShown() then assert(row.basicRank and not row.layer, name .. " promoted an advanced control") end
             end
         end
-        assert(n <= 6, unit .. "/" .. name .. " Basics has " .. n .. " fields")
+        local limit = (name == "Buffs" or name == "HP Text") and 8 or name == "Power Text" and 7 or 6
+        assert(n <= limit, unit .. "/" .. name .. " Basics has " .. n .. " fields")
         return fields
     end
     local fonts = Basics("Text settings")
     assert(fonts.fontMonochrome and fonts.textBackdrop and fonts.fontTextAlpha and not fonts.fontShadowDistance)
     for _, key in ipairs({ "HP Text", "Power Text" }) do
         local text = Basics(key)
+        assert(ui.previewFootHint:IsShown() and ui.previewFootHint:GetText() == M.Tr("Center is a slot. Drag text in the preview."),
+            "explain how to move text slots")
         assert(text.mode and text.size and not text.separator and not text.hide_percent)
+        if key == "HP Text" then
+            assert(text.healthTextDecimals and text.hpFullValueShort, unit .. ": health format missing in Basics")
+        else
+            assert(text.powerFullValueShort, unit .. ": power format missing in Basics")
+        end
     end
     if parts.Buffs and parts.Buffs.presence then
         local auras = Basics("Buffs")
-        assert(auras["icon-size"] and auras["max-icons"] and auras["per-row"] and not auras.layer)
+        assert(auras.onlyMine and auras["icon-size"] and auras["max-icons"] and auras.buffShowCooldownText and auras.buffShowStackCount and not auras.layer)
     end
     if parts.Castbar and parts.Castbar.presence then
         local cast = Basics("Castbar")
@@ -759,7 +810,28 @@ local function CheckAccordion(unit)
     assert(not actions["Move on screen"], unit .. ": Whole frame still offers Move on screen")
     World.FireScript(assert(actions["Health bar"]), "OnClick", "LeftButton")
     assert(ui.inspectedKey == "Health")
+    for _, from in ipairs({ "Health", "Anchor" }) do
+        assert(ui:SelectPart(from))
+        local link
+        for _, b in ipairs(ui.actionButtons) do
+            if b:IsShown() and b.action.label == "Width & height" then link = b end
+        end
+        World.FireScript(assert(link, "no size shortcut from " .. from), "OnClick", "LeftButton")
+        assert(ui.inspectedKey == "Whole frame")
+        if M.UnitPage.FrameEnabled(unit) then assert(ui.unitBox._msuf2SelectionBar.editW:IsEnabled()) end
+    end
     for _, item in ipairs(ui.listEntries) do assert(not item.part or item.part.key ~= "Aura lists") end
+    if ui.partByKey["Stack spacing"] then
+        for _, from in ipairs({ "Whole frame", "Anchor" }) do
+            assert(ui:SelectPart(from, false))
+            local link
+            for _, button in ipairs(ui.actionButtons) do
+                if button:IsShown() and button.action.label == "Stack spacing" then link = button end
+            end
+            World.FireScript(assert(link, unit .. ": missing spacing link from " .. from), "OnClick", "LeftButton")
+            assert(ui.inspectedKey == "Stack spacing")
+        end
+    end
 end
 for _, tab in ipairs(ui.selector.values) do if tab.value ~= "all frames" then CheckAccordion(tab.value) end end
 -- R4-F U14: Status icons lists one test switch (the advanced twin stays hidden for search), and a status handle opens its own part.
@@ -808,7 +880,7 @@ assert(not M.navButtons.auras3_styling, "duplicate Auras rail item")
 assert(M.navButtons.frame_defaults, "missing Frame Defaults rail item")
 SwitchScope("all frames")
 assert(ui:SelectPart("Health", true, nil, "basics"))
-assert(ui.allButton._msuf2Label:GetText() == M.Tr("Full list"))
+assert(ui.allButton._msuf2Label:GetText() == M.Tr("Customize"))
 local basicHealth = {}
 for _, entry in ipairs(ui.entries) do if entry.setting then basicHealth[#basicHealth + 1] = entry.setting.key end end
 assert(ui:SelectPart("Health", true, nil, "all"))
@@ -839,6 +911,11 @@ local function CheckCastbarTextures(mode)
             background = row
         end
         previous = row
+    end
+    if mode == "basics" then
+        assert(not fill and not background and #ui.entries == 3, "Castbar Basics should only show icon, name and time")
+        for _, entry in ipairs(ui.entries) do assert(entry.setting.kind == "toggle") end
+        return
     end
     assert(fill and background, "both castbar textures must be present in " .. mode)
     for _, setting in ipairs({fill, background}) do
@@ -968,7 +1045,7 @@ assert(ui.headingActions["Health bar"] == ui.actionButtons[1] and ui.headingActi
 assert(cfg.hpBarAlpha == .85 and cfg.hpBgAlpha == .44 and cfg.powerBarAlpha == .65 and cfg.oocFadeAlpha == .45)
 -- Off: the part says so once, and its "Turn on" brings the switch back as one undo step.
 local turnOn = assert(ui.turnOnButton, "the off part has no Turn on button")
-assert(ui.actionsNote:IsShown() and ui.actionsNote:GetText() == "Opacity is off." and ui.actionsHeight > 0, "the off note is missing")
+assert(ui.actionsNote:IsShown() and ui.actionsNote:GetText() == "Bar opacity is off." and ui.actionsHeight > 0, "the off note is missing")
 assert(turnOn._msuf2Label:GetText() == "Turn on" and turnOn:IsShown() and turnOn:IsEnabled())
 for _, button in ipairs(ui.actionButtons) do assert(button ~= turnOn, "Turn on took a shared action slot") end
 local steps = M.GetHistoryState().undoCount
@@ -1000,6 +1077,8 @@ CheckOpacityLinks("player")
 local function CheckWholePalette(scope)
     SwitchScope(scope)
     assert(ui:SelectPart("Whole frame"))
+    local sizeHint = ui.previewFootHint:IsShown() and ui.previewFootHint:GetText() == M.Tr("Width (W) and height (H) below the preview.")
+    assert(sizeHint == (scope ~= "all frames" and M.UnitPage.FrameEnabled(scope)), "frame dimensions hint " .. scope)
     local palette = assert(ui.headerPalette, "missing whole frame palette " .. scope)
     assert(palette:IsVisible() and palette:GetParent() == ui.inspector and palette._msuf2ThreeDotTextures[3]:IsShown())
     local targets, open = nil, M.Widgets.OpenColorContextPicker

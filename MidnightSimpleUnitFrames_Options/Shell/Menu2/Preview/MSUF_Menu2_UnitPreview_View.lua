@@ -166,7 +166,7 @@ function BoxBuild.Chrome(box, s)
         PreviewHelpers.EnsurePreviewControlsHint(box, canvas, { M = M2, T = T, Tr = TR })
     end
     ViewChrome.CreatePreviewAnimationButton(box)
-    if box._msuf2ReadOnlyPreview == true then
+    if box._msuf2ReadOnlyPreview or box._msuf2SmartEditor then
         box.layerVisibility = {}
         box.layerButtons = {}
         return
@@ -199,7 +199,7 @@ local function InitLayerVisibility(box)
         -- configured visual. Keep the real frame outline visible and start the
         -- separate cyan measurement guide hidden.
         if def.key == "guides" then
-            box.layerVisibility[def.key] = ViewChrome.PreviewGuidesEnabled()
+            box.layerVisibility[def.key] = box._msuf2SmartEditor or ViewChrome.PreviewGuidesEnabled()
         elseif def.key == "bounds" or PreviewHelpers.IsSampleEffectLayer(def.key) then
             -- Sample-effect layers (dispel overlay/symbol) stay off until a chip click or their open settings
             -- section asks for them; Bounds is the cyan measurement guide.
@@ -211,6 +211,7 @@ local function InitLayerVisibility(box)
 end
 local function ReturnZero() return 0 end
 local function ApplyUnitDockedPreviewLayout(self, bottomInset)
+    if self.sidebar and self._msuf2SelectionBar then ViewChrome.EnsureLayersButton(self) end
     return PreviewHelpers.ApplyDockedPreviewLayout(self, self.sidebar, self.canvas, bottomInset, false)
 end
 function BoxBuild.LayerRail(box, s)
@@ -239,6 +240,16 @@ function BoxBuild.LayerRail(box, s)
         RequestPreviewLayoutRefresh(owner, "UNIT_PREVIEW_LAYER")
         RefreshHandleSelectionVisuals(owner)
     end
+    box.RestorePreviewLayers = function(self)
+        self._smartPins = nil
+        for _, def in ipairs(PREVIEW_LAYERS) do
+            local key = def.key
+            if key ~= "guides" and key ~= "bounds" and not PreviewHelpers.IsSampleEffectLayer(key) then
+                self.layerVisibility[key] = true
+            end
+        end
+        ApplyUnitLayerChange(self)
+    end
     local function HideSampleLayers(owner)
         local state, changed = owner._msuf2SampleLayers, nil
         for i = 1, #owner.layerButtons do
@@ -260,6 +271,7 @@ function BoxBuild.LayerRail(box, s)
                 return
             end
             owner.layerVisibility[self.key] = owner.layerVisibility[self.key] == false
+            PreviewHelpers.SmartPreview.Pin(owner, self.key, owner.layerVisibility[self.key])
             -- A chip click is the user's own choice: the settings section no longer owns this layer's state.
             local sampleState = owner._msuf2SampleLayers
             if sampleState then sampleState.auto[self.key] = nil end
@@ -514,8 +526,8 @@ function BoxBuild.Handles(box, s)
     box.texLayerHandles = {}
     for i = 1, #TEXTURE_LAYER_HANDLES do
         local key, label = TEXTURE_LAYER_HANDLES[i][1], TEXTURE_LAYER_HANDLES[i][2]
-        box.texLayerHandles[i] = MakeHandle(box, key, { x = key .. "OffsetX", y = key .. "OffsetY", defaultX = 0, defaultY = 0, texLayer = true,
-            section = "texture_layer" }, label, COLOR_TEXLAYER)
+        box.texLayerHandles[i] = MakeHandle(box, key, { x = key .. "OffsetX", y = key .. "OffsetY", defaultX = 0, defaultY = 0,
+            texLayer = true, textureIndex = i, section = "texture_layer" }, label, COLOR_TEXLAYER)
     end
     for i = 1, #CLASS_POWER_HANDLES do
         local spec = CLASS_POWER_HANDLES[i]
@@ -556,13 +568,14 @@ function BoxBuild.Scripts(box)
         box:SetScript("OnKeyDown", PreviewArrowKeyDown)
     end
     function box:ReleasePreviewInteraction()
-        self._selectedHandle = nil
+        PreviewHelpers.SmartPreview.End(self)
+        self._selectedHandle, self._msuf2PickedDrag, self._releasedView = nil, nil, nil
         Preview.SetArrowBindings(self, false)
         RefreshHandleSelectionVisuals(self)
         if self.dragFrame then
             self.dragFrame:SetScript("OnUpdate", nil)
             self.dragFrame:SetScript("OnMouseUp", nil)
-            self.dragFrame._handle = nil
+            self.dragFrame._handle, self.dragFrame._pressSource = nil, nil
             self.dragFrame:Hide()
         end
         if self._msufPreviewNudgeTarget
@@ -597,10 +610,11 @@ function BoxBuild.Scripts(box)
     end)
     box:SetScript("OnEvent", function(self, event)
         if event == "PLAYER_REGEN_DISABLED" then
+            PreviewHelpers.SmartPreview.End(self)
             ViewChrome.KillPreviewAnimationForCombat(self)
             self._refreshReason = nil
             self._refreshQueued = nil
-            self._selectedHandle = nil
+            self._selectedHandle, self._msuf2PickedDrag = nil, nil
             Preview.SetArrowBindings(self, false)
             ReleasePreviewKeyboard(self)
             RefreshHandleSelectionVisuals(self)
@@ -631,10 +645,10 @@ end
 local function BuildPreview(parent, panel, width, height, opts)
     local box, s = BoxBuild.Frame(parent, panel, width, height)
     if opts and opts.readOnly == true then box._msuf2ReadOnlyPreview = true end
+    box._msuf2SmartEditor = opts and opts.smartEditor == true
     BoxBuild.Chrome(box, s)
-    if box._msuf2ReadOnlyPreview ~= true then
+    if box.sidebar then
         BoxBuild.LayerRail(box, s)
-        BoxBuild.Selection(box, s)
     else
         InitLayerVisibility(box)
         box.layerAvailable = {}
@@ -642,6 +656,7 @@ local function BuildPreview(parent, panel, width, height, opts)
         box.PaintLayerRail = Fallbacks.Noop
         box.ApplyDockedPreviewLayout = ApplyUnitDockedPreviewLayout
     end
+    if not box._msuf2ReadOnlyPreview then BoxBuild.Selection(box, s) end
     BoxBuild.Stage(box, s)
     BoxBuild.MockClassPower(box, s)
     BoxBuild.MockCast(box, s)

@@ -7,8 +7,7 @@
 --     column until the next timers run, so no code may ask it in that click.
 --  3. The Dispel parts paint their sample effect while they are inspected, however they were reached (a list pick, a preview click),
 --     and let it go when another part is picked (in combat, or by a click on a text slot, too); a chip click stays the user's choice.
---  4. The layer chip: a layer that is off opens the part that switches it on, the sample shows from there; a layer that is on is
---     shown and hidden by the chip without any part inspected.
+--  4. Smart previews follow the inspected effect without separate layer controls.
 --  5. A part pick selects its element in the preview as a handle click does; a part with no handle of its own leaves no stale
 --     selection behind and marks the region it draws on, named for the part; picking a handle part takes the mark away. The mark
 --     is a child of the frame it marks and finds its region again after a repaint, and moves onto a fill drawn after the pick; a bar
@@ -108,12 +107,6 @@ local function HandleOf(box, kind, key)
         if handle._key == key then return handle end
     end
 end
-local function Chip(kind, box, key)
-    for _, chip in ipairs((kind == "unit" and box.layerButtons or box._layerButtons) or {}) do
-        if (chip._layerKey or chip.key) == key then return chip end
-    end
-end
-
 -- 1. The list tool. (Spell indicators edits its spells in the part itself and opens no list tool.)
 local TOOLS = { unit = { { "player", "Buffs" }, { "player", "Debuffs" } }, group = { { "party", "Buffs" }, { "party", "Debuffs" } } }
 for _, kind in ipairs((only == nil or only == 1) and { "unit", "group" } or {}) do
@@ -266,11 +259,6 @@ for _, kind in ipairs((only == nil or only == 3) and { "unit", "group" } or {}) 
     mw:RunTimers()
     assert(ui.inspectedKey == info.handle, kind .. ": a click on " .. info.handle .. " inspects " .. tostring(ui.inspectedKey))
     assert(not Painted("_msufSceneDispelOverlay"), kind .. ": the overlay sample stayed after a preview click on another element")
-    -- a chip click is the user's own choice: it stays when the part is left
-    local visible = kind == "unit" and box.layerVisibility or M.gfPreviewLayerVisible
-    visible.dispelOverlay = true
-    ui:SelectPart(info.overlay) mw:RunTimers() ui:SelectPart(info.other) mw:RunTimers()
-    assert(visible.dispelOverlay == true, kind .. ": a layer the user switched on went away with the part")
 end
 for _, kind in ipairs((only == nil or only == 3) and { "unit", "group" } or {}) do
     -- the sample goes with its part when the next pick came in combat (frozen out of the preview), and when a click lands on a text slot
@@ -313,29 +301,25 @@ if only == nil or only == 3 then
     assert(open == false, "unit: Target rendered with the overlay sample of the Dispel part left on Player")
 end
 
--- 4. The layer chip.
+-- 4. An effect opens through the inspector and follows selection even after a legacy preference disabled smart mode.
 for _, kind in ipairs((only == nil or only == 4) and { "unit", "group" } or {}) do
-    -- The layer chip: an effect that is switched off cannot be shown, so the chip opens the part that switches it on; the sample
-    -- shows from there. Once it is on, the chip shows and hides it without any part inspected.
     local info = DISPEL[kind]
     local ui, box = OpenEditor(kind, info.scope)
     if kind == "group" then On(ui, info.whole, info.scope) end
     local frame = Frame(kind, box)
     local function Painted() local r = frame._msufSceneDispelOverlay return r ~= nil and r:IsShown() end
-    local chip = assert(Chip(kind, box, "dispelOverlay"), kind .. ": no dispel overlay chip")
+    assert(not box._msuf2LayersButton and not box._msuf2LayerPopover)
     ui:SelectPart(info.other) mw:RunTimers()
-    chip:GetScript("OnClick")(chip, "LeftButton") mw:RunTimers()
-    assert(ui.inspectedKey == "Dispel", kind .. ": the chip of a layer that is off opened " .. tostring(ui.inspectedKey))
+    assert(not Painted(), kind .. ": an unselected effect covered the preview")
+    ui:SelectPart(info.overlay) mw:RunTimers()
     On(ui, info.overlay, info.scope)
-    assert(Painted(), kind .. ": the cleanse overlay was switched on from its chip and paints nothing")
+    assert(Painted(), kind .. ": enabling the selected effect did not show it")
     ui:SelectPart(info.other) mw:RunTimers()
     assert(not Painted(), kind .. ": the sample stayed after its part was left")
-    chip:GetScript("OnClick")(chip, "LeftButton") mw:RunTimers()
-    assert(Painted(), kind .. ": the chip of a layer that is on paints nothing")
+    ui:SelectPart(info.overlay) mw:RunTimers()
+    assert(Painted(), kind .. ": returning to the effect lost its sample")
     ui:SelectPart(info.whole) mw:RunTimers()
-    assert(Painted(), kind .. ": the sample the chip showed went away with a part pick")
-    chip:GetScript("OnClick")(chip, "LeftButton") mw:RunTimers()
-    assert(not Painted(), kind .. ": the chip did not hide the sample again")
+    assert(not Painted(), kind .. ": opening the whole frame kept the sample")
 end
 
 -- 5. A part pick selects in the preview; no handle: no stale selection, a named mark.

@@ -203,7 +203,7 @@ local function Appearance(scope, control)
         if names[key] then
             covered[key] = true
             if target[2] then M.SetMenuStateValue("auraStyleGFLane", target[2] == "buff" and "debuff" or "buff") end
-            Leads(scope, key, control, "Set in Frame Defaults ›", Opened(target[1]))
+            Leads(scope, key, control, "Global Aura Appearance", Opened(target[1]))
             assert(not target[2] or M.auraStyleGFLane == target[2], key .. " on " .. scope .. " did not make its lane current")
         end
     end
@@ -211,7 +211,7 @@ local function Appearance(scope, control)
         if names[custom[1]] then
             covered[custom[1]] = true
             M.SetMenuStateValue("auraStyleGFLane", custom[2])
-            Leads(scope, custom[1], control, "Set in Frame Defaults ›", Opened("Auras"))
+            Leads(scope, custom[1], control, "Global Aura Appearance", Opened("Auras"))
         end
     end
 end

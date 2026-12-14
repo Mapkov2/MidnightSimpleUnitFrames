@@ -7,7 +7,7 @@ local mw = World.Open(root, flavor, { clientScriptBindings = true, beforeCore = 
         world.widgets.Methods[name] = function(self, ...)
             local width = self:GetWidth()
             set(self, ...)
-            if width ~= self:GetWidth() and (self._msuf2ControlKind == "segment" or self.testTabParent) then
+            if width ~= self:GetWidth() and (self._msuf2ControlKind == "segment" or self._msuf2ValueSample or self.testTabParent) then
                 World.FireScript(self, "OnSizeChanged", self:GetWidth(), self:GetHeight())
             end
         end
@@ -84,6 +84,7 @@ local function named(name)
 end
 local popup = assert(named("MSUF2NativeDropdownList"), "settings dropdown did not open")
 assert(popup:IsShown(), "settings dropdown popup not visible")
+assert(popup:GetWidth() == dropdown:GetWidth() and popup:GetAlpha() == 1, "list should open at field width with no fade")
 assert(popup:GetWidth() <= 204 and popup:GetHeight() <= 45,
     "dropdown exceeded the space available inside its owner window")
 local scroll = assert(named("MSUF2NativeDropdownScroll"))
@@ -93,6 +94,44 @@ assert(firstChoice:GetHeight() >= 26 and firstChoice._msuf2Text._msuf2FontRole =
 local _, _, _, choiceStart = firstChoice._msuf2Text:GetPoint(1)
 local _, _, _, iconStart = firstChoice._msuf2Icon:GetPoint(1)
 assert(choiceStart > iconStart + firstChoice._msuf2Icon:GetWidth(), "popup choice text overlaps its icon")
+W.CloseDropdown()
+assert(not popup:IsShown())
+do
+    local clamp = dropdown._msuf2DropdownClampFrame
+    dropdown._msuf2DropdownClampFrame = nil
+    dropdown:SetWidth(340)
+    dropdown:SetValues({ { value = "CURPERCENT", text = "Current / Percent" }, { value = "PERCENTCUR", text = "Percent / Current" } })
+    dropdown:SetValue("PERCENTCUR")
+    dropdown:Click()
+    local sample = assert(dropdown._msuf2ValueSample, "missing health example")
+    assert(sample:IsShown() and sample:GetText() == "75% / 900")
+    assert(firstChoice._msuf2ValueSample:IsShown() and firstChoice._msuf2ValueSample:GetText() == "900 / 75%")
+    W.CloseDropdown()
+    dropdown:SetWidth(100)
+    assert(not sample:IsShown(), "a narrow control must keep its readable label")
+    dropdown:SetWidth(340)
+    assert(sample:IsShown() and dropdown:GetValue() == "PERCENTCUR", "resizing lost the example or changed the selection")
+    dropdown._msuf2DropdownClampFrame = clamp
+    dropdown:SetWidth(180)
+    local font = M.GlobalPage.FontValues(false)[1]
+    dropdown:SetValues({ font })
+    dropdown:SetValue(font.value)
+    dropdown:Click()
+    assert(not sample:IsShown() and not firstChoice._msuf2ValueSample:IsShown(), "stale health example on a font choice")
+    assert(dropdown._msuf2FontSample:IsShown() and firstChoice._msuf2FontSample:IsShown(), "font sample absent")
+    W.CloseDropdown()
+    dropdown:SetValues({ { value = "class", text = "Class / Reaction" } })
+    dropdown:Click()
+    assert(not dropdown._msuf2FontSample:IsShown() and not firstChoice._msuf2FontSample:IsShown(), "stale font preview")
+    local rgb = firstChoice._msuf2Text.textColor
+    assert(rgb[1] > .65 and rgb[3] > rgb[1], "class color cue missing or too dark")
+    local modes = W.Segment(section, "Bar mode", {
+        { value = "class", text = "Class Colors" }, { value = "gradient", text = "Gradient" },
+    }, 300)
+    modes:SetValue("class")
+    local gradient = modes.buttons[2]._msuf2Label.textColor
+    assert(gradient[3] > .65 and gradient[1] > gradient[3], "Frame Defaults lacks a readable gradient cue")
+end
 W.CloseDropdown({ immediate = true })
 -- At smaller widths the existing compact slider arrangement keeps the edit
 -- within the row and restores both steppers when the layout has space.

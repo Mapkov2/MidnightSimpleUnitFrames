@@ -40,7 +40,7 @@ local function CheckUnitHeader(scope)
     local first
     for _, hit in ipairs(ui.listEntries) do if hit.heading then first = hit.heading break end end
     assert(first == "Frame", "unexpected first accordion: " .. tostring(first))
-    assert(ui.columns.previewX > 0 and ui.columns.inspectorX > ui.columns.previewX)
+    assert(ui.columns.inspectorX > 0 and ui.columns.previewX > ui.columns.inspectorX)
 end
 CheckUnitHeader("target")
 World.FireScript(ui.headerAction, "OnClick", "LeftButton")
@@ -57,8 +57,8 @@ mw:RunTimers()
 World.FireScript(ui.body, "OnHide")
 assert(not copyPopup:IsShown(), "Target copy popup remained interactive after switching to Frame Defaults")
 assert(M.activeKey == "frame_defaults" and defaultsUI.scope == "all frames")
-assert(defaultsUI.headerSubtitle and defaultsUI.headerSubtitle:GetText() == M.Tr("Defaults for Unit Frames and Group Frames"))
-assert(defaultsUI.headerAction and defaultsUI.headerAction:IsShown() and defaultsUI.headerAction._msuf2Label:GetText() == M.Tr("Use Frame Defaults everywhere"))
+assert(defaultsUI.headerSubtitle and defaultsUI.headerSubtitle:GetText() == M.Tr("Unit Frames and Group Frames"))
+assert(defaultsUI.headerAction and defaultsUI.headerAction:IsShown() and defaultsUI.headerAction._msuf2Label:GetText() == M.Tr("Reset bars and fonts"))
 assert(defaultsUI.inspectedKey == "Health" and defaultsUI.partTitle:GetText() == "Frame Defaults  ›  Bar look and textures")
 assert(M.EditorPilot.Open("target") == ui and ui.inspectedKey == "Health")
 
