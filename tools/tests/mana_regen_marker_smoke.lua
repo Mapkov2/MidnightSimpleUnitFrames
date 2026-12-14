@@ -60,12 +60,13 @@ local function Scenario(flavor, style, restricted)
     function InCombatLockdown() return combat end
     function UnitPower() return mana end
     function UnitPowerMax() return maximum end
-    function UnitPowerType() return 0 end
+    local primary = 0
+    function UnitPowerType() return primary end
     function UnitPowerPercent(_,_,_,curve) Check(curve.points[2][1]==1,"full-mana curve missing") return alpha end
     function canaccesstable() return true end
-    local castSpell, channelSpell
-    function UnitCastingInfo() return nil,nil,nil,nil,nil,nil,nil,nil,castSpell end
-    function UnitChannelInfo() return nil,nil,nil,nil,nil,nil,nil,channelSpell end
+    local castSpell, channelSpell, barID
+    function UnitCastingInfo() return nil,nil,nil,nil,nil,nil,nil,nil,castSpell,barID end
+    function UnitChannelInfo() return nil,nil,nil,nil,nil,nil,nil,channelSpell,false,0,barID end
     Enum={StatusBarInterpolation={Immediate=0},StatusBarTimerDirection={RemainingTime=1,ElapsedTime=0},LuaCurveType={Step=1}}
     C_CurveUtil={CreateCurve=function() return {points={},SetType=function() end,
         AddPoint=function(self,x,y) self.points[#self.points+1]={x,y} end} end}
@@ -200,6 +201,57 @@ local function Scenario(flavor, style, restricted)
         Check(prediction.shown, "another spell's event cleared the active cast preview")
         Cast("UNIT_SPELLCAST_STOP", "new-cast", castSpell, 22)
         Check(not prediction.shown, "matching cast stop left its cost visible")
+        -- A heal can start before the form change has restored the Mana host.
+        -- Its START is missed when unbound or ignored while suspended in combat.
+        primary, castSpell = 3, nil
+        live.Refresh()
+        Check(not driver.events.UNIT_SPELLCAST_START, "Energy kept the mana listener")
+        primary, castSpell, barID = 0, 42, 23
+        live.Refresh()
+        Check(prediction.shown, "first heal after returning to Mana lost its cost")
+        Cast("UNIT_SPELLCAST_STOP", "previous", 42, 22)
+        Check(prediction.shown, "an older cast cleared the recovered cost")
+        Cast("UNIT_SPELLCAST_STOP", "heal", 42, 23)
+        Check(not prediction.shown, "recovered heal did not clear on stop")
+        live.Refresh()
+        Check(not prediction.shown, "ordinary refresh revived a stopped cast")
+
+        combat, primary, castSpell = true, 3, nil
+        live.PowerChanged()
+        primary, channelSpell, barID = 0, 42, 24
+        Cast("UNIT_SPELLCAST_CHANNEL_START", "channel", 42, 24)
+        Check(not prediction.shown, "preview drew on the suspended host")
+        live.PowerChanged()
+        Check(prediction.shown, "resumed Mana host missed an active channel")
+        Cast("UNIT_SPELLCAST_CHANNEL_STOP", "channel", 42, nil, 24)
+        Check(not prediction.shown, "resumed channel cost remained after stop")
+        barID = 25
+        Cast("UNIT_SPELLCAST_CHANNEL_START", "next", 42, 25)
+        primary = 3
+        live.PowerChanged()
+        primary = 0
+        Cast("UNIT_SPELLCAST_CHANNEL_STOP", "next", 42, nil, 25)
+        Cast("UNIT_SPELLCAST_STOP", "older", 42, 23)
+        live.PowerChanged()
+        Check(not prediction.shown, "resuming Mana revived a channel stopped during suspension")
+
+        primary = 3
+        live.PowerChanged()
+        primary, barID = 0, 26
+        Cast("UNIT_SPELLCAST_CHANNEL_START", "later", 42, 26)
+        Cast("UNIT_SPELLCAST_CHANNEL_STOP", "previous", 42, nil, 25)
+        live.PowerChanged()
+        Check(prediction.shown, "older channel stop suppressed an active channel")
+        Cast("UNIT_SPELLCAST_INTERRUPTED", "later", 42, nil, 26)
+        Check(not prediction.shown, "interrupt left the resumed channel visible")
+        combat, channelSpell = false, nil
+        primary = 3
+        live.Refresh()
+        primary, castSpell, barID = 0, Secrets.New("number"), Secrets.New("number")
+        live.Refresh()
+        Check(prediction.shown, "public mana cost was lost for a restricted spell")
+        Cast("UNIT_SPELLCAST_STOP", Secrets.New("string"), castSpell, barID)
+        Check(not prediction.shown, "restricted stop left recovered cost visible")
         live.Disable()
         bars.manaUpcomingCost = false
     end
