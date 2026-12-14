@@ -5,10 +5,12 @@ local mw = Open(root, client, { page = "home", clientScriptBindings = true,
 local M = mw.M
 local conf = M.EnsureDB().player
 conf.texLayerEnabled, conf.texLayer2Enabled, conf.texLayer3Enabled = true, true, true
+local divisions = {}
 local byHost, slotBars = {}, {}
 local bind, scopeBar = M.ControlSchema.Bind, M.Widgets.ScopeOverrideBar
 function M.ControlSchema.Bind(ctx, widget, spec)
     local result = bind(ctx, widget, spec)
+    if type(spec.key) == "string" and spec.key:match("Tenths$") then divisions[spec.key] = widget end
     if type(spec.key) == "string" and spec.key:match("^Motion") then
         byHost[ctx.wrapper] = byHost[ctx.wrapper] or {}
         byHost[ctx.wrapper][spec.key] = widget
@@ -29,6 +31,17 @@ local function Host()
 end
 assert(M.SelectPage("uf_player") ~= false)
 mw:RunTimers()
+assert(M.Widgets.FocusCollapsibleSection(M.cache.uf_player.sections.frame_basics,
+    { persist = true, scroll = false, flash = false }))
+mw:RunTimers()
+for part, key in pairs({Health = "healthTenths", Power = "powerTenths", ["Class resource"] = "resourceTenths"}) do
+    local widget = assert(divisions[key], key)
+    for _, enabled in ipairs({true, false}) do
+        widget:GetScript("OnClick")(widget, "LeftButton")
+        mw:RunTimers()
+        assert((conf[key] == true) == enabled, key)
+    end
+end
 assert(M.Widgets.FocusCollapsibleSection(M.cache.uf_player.sections.texture_layer,
     { persist = true, scroll = false, flash = false }))
 for slot, prefix in ipairs({"texLayer", "texLayer2", "texLayer3"}) do

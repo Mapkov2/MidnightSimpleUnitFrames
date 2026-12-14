@@ -106,6 +106,19 @@ local function StampClassPowerRounded(CP, active, shape, thickness, count, level
   stamp.lastFill, stamp.lastBg = active and lastFill or nil, active and lastBg or nil
 end
 
+-- A resource mode can change while all geometry and mask inputs stay
+-- identical. Also retry a deferred first mask on the post-combat cache hit.
+local function ApplyDivisions(CP, path, direction)
+  local layer = MSUF.TextureLayer
+  if not (layer and layer.PaintResourceTenths) then return end
+  local grid = layer.PaintResourceTenths(CP, direction)
+  if grid and path and not MaskTextureWith(CP.container, grid, "_msufRCPMask",
+      "_msufRCPMaskedTextures", CP.container, path) then
+    grid:Hide()
+    grid._axis = nil
+  end
+end
+
 -- Class resources are segmented StatusBars, not unit-frame bars. Round only the
 -- outer contour of rectangular BAR mode: the shared background plus the first
 -- and last segment textures. Interior separators and all pip shapes stay native.
@@ -153,10 +166,17 @@ local function ApplyClassPowerRounded(CP, masterEnabled)
         and (type(CP._outline.IsShown) ~= "function" or CP._outline:IsShown()) then
       CP._outline:Hide()
     end
+    ApplyDivisions(CP, active and maskPath, active and direction)
     return active
   end
 
   if IsCombatLocked() then
+    -- A reused bar may now be a pip. Never retain the previous mode's grid.
+    local grid = first and first._msufTenths
+    if grid and grid._axis then
+      grid:Hide()
+      grid._axis = nil
+    end
     DeferApply()
     return CP._msufRoundedClassResourcesActive == true
   end
@@ -164,6 +184,7 @@ local function ApplyClassPowerRounded(CP, masterEnabled)
   if not active then
     ClearMasks(container, "_msufRCPMask", "_msufRCPMaskedTextures")
     CP._msufRoundedClassResourcesActive = nil
+    ApplyDivisions(CP)
     RestoreClassPowerOutline(CP, shape)
     StampClassPowerRounded(CP, false, shape, thickness, count, level)
     return false
@@ -173,6 +194,7 @@ local function ApplyClassPowerRounded(CP, masterEnabled)
   local masksApplied = MaskTextureWith(container, CP.bgTex, "_msufRCPMask", "_msufRCPMaskedTextures", container, maskPath) == true
   masksApplied = MaskClassPowerBoundary(container, first, maskPath) and masksApplied
   if last ~= first then masksApplied = MaskClassPowerBoundary(container, last, maskPath) and masksApplied end
+  ApplyDivisions(CP, maskPath, direction)
   EndMaskRefresh(container, "_msufRCPMask", "_msufRCPMaskedTextures")
 
   local outlineApplied = thickness <= 0

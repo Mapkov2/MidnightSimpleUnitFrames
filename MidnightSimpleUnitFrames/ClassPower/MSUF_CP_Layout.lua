@@ -485,6 +485,7 @@ builders.LAYOUT = function(E)
             refreshFragmentNotches((not shapeMode) and (powerType or CP.powerType) == "SOUL_FRAGMENTS")
         end
 
+        CP._msufNoTenths = shapeMode or (powerType or CP.powerType) == "SOUL_FRAGMENTS"
         ApplyRoundedSurface()
 
         --- Detached player power can anchor to ClassPower. If ClassPower's

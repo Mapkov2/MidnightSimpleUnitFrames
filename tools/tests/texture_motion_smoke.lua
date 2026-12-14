@@ -20,6 +20,8 @@ local function HealthCalls()
 end
 layers.Refresh("target")
 local static = HealthCalls()
+assert(not frame.hpBar._msufTenths)
+conf.healthTenths, conf.powerTenths = true, true
 conf.texLayerMotion = "SWEEP"
 layers.Refresh("target")
 assert(not frame._msufTexLayerHealthMask)
@@ -66,3 +68,79 @@ assert(frame._msufTexLayers[2].motion.group:IsPlaying() and frame._msufTexLayers
 conf.texLayer2Enabled, conf.texLayer3Motion = false, "bogus"
 Apply()
 assert(not frame._msufTexLayers[2].motion.group:IsPlaying() and not frame._msufTexLayers[3].motion.group:IsPlaying())
+local hp, power = frame.hpBar, assert(frame.targetPowerBar)
+local grid, mana = assert(hp._msufTenths), assert(power._msufTenths)
+local kit, db = w.core.RoundedSurfaceKit, w.env.MSUF_DB
+assert(grid:IsShown() and mana:IsShown())
+db.bars.slantedBarsEnabled, db.bars.slantedUnitFrames, db.bars.slantedPowerBars = true, true, true
+kit.UpdateSlantedBarState()
+conf.frameBarShape = "SLANTED"
+for _, dir in ipairs({"RIGHT_UP", "RIGHT_DOWN", "LEFT_UP", "LEFT_DOWN", "BOTH_UP", "BOTH_DOWN"}) do
+    conf.slantedBarDirection = dir
+    Apply()
+    assert(grid._axis == dir and mana._axis == dir, dir)
+    assert(frame._msufRUF_MaskPathByOwner[grid] == kit.SLANTED_MASK_PATHS[dir])
+    assert(frame._msufRUF_MaskPathByOwner[mana] == kit.SLANTED_MASK_PATHS[dir])
+end
+conf.frameBarShape = "ROUNDED"
+Apply()
+assert(grid._axis == "HORIZONTAL" and frame._msufRUF_MaskedTextures[grid])
+assert(frame._msufRUF_MaskPathByOwner[grid] == kit.SurfaceMaskPath(frame))
+hp._msufOrientation, power._msufPowerOrientation = "VERTICAL", "VERTICAL"
+power._msufGlossMaskPath = "DetachedShape"
+Apply()
+assert(frame._msufRUF_MaskPathByOwner[mana] == "DetachedShape")
+assert(grid._axis == "VERTICAL" and mana._axis == "VERTICAL")
+conf.frameBarShape, power._msufGlossMaskPath = "SQUARE", nil
+conf.healthTenths = false
+Apply()
+assert(not grid:IsShown() and mana:IsShown() and not frame._msufRUF_MaskedTextures[mana])
+conf.healthTenths, conf.powerTenths = true, false
+Apply()
+assert(hp._msufTenths == grid and grid:IsShown() and not mana:IsShown())
+
+local container = w.env.CreateFrame("Frame", nil, frame)
+local bar = w.env.CreateFrame("StatusBar", nil, container)
+local cp = { container = container, bars = {bar}, modeDescriptor = {}, currentMax = 1 }
+db.player.resourceTenths = true
+db.bars.slantedClassResources, db.player.slantedBarDirection = true, "LEFT_UP"
+kit.UpdateSlantedBarState()
+bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+bar._bg = bar:CreateTexture()
+cp.bgTex = container:CreateTexture()
+w.core.RoundedSurface.ApplyClassPower(cp, true)
+locked = true
+cp.modeDescriptor.updateKey = "Continuous"
+w.core.RoundedSurface.ApplyClassPower(cp, true)
+assert(not bar._msufTenths)
+assert(w.core.__msufRoundedPending)
+locked = false
+for _, mode in ipairs({"Continuous", "SignedContinuous", "Stagger", "Rune", "Segmented", "Timer", "Fractional"}) do
+    cp.modeDescriptor.updateKey = mode
+    w.core.RoundedSurface.ApplyClassPower(cp, true)
+    local wanted = mode == "Continuous" or mode == "SignedContinuous" or mode == "Stagger"
+    assert(bar._msufTenths:IsShown() == wanted, mode)
+    if wanted then
+        assert(bar._msufTenths._axis == "LEFT_UP" and container._msufRCPMaskedTextures[bar._msufTenths])
+    end
+end
+cp.modeDescriptor.updateKey = "Continuous"
+cp._msufNoTenths = true
+w.core.RoundedSurface.ApplyClassPower(cp, true)
+assert(not bar._msufTenths:IsShown())
+cp._msufNoTenths = false
+w.core.RoundedSurface.ApplyClassPower(cp, true)
+assert(bar._msufTenths:IsShown())
+if flavor == "Mainline" then
+    local surface = w.core.UF.PreviewSurfaces.ClassPower
+    local bars = { showEleMaelstrom = true, showClassPower = true, classPowerHeight = 12 }
+    local sample = { class = "SHAMAN", spec = 1, bars = bars }
+    local scene = { root = { parent = w.env.UIParent }, opts = { scale = 1, sample = sample } }
+    scene.frame = surface.Create(scene)
+    for _, shape in ipairs({"BAR", "CIRCLE", "DIAMOND", "HEX", "BAR"}) do
+        bars.classPowerShape = shape
+        surface.Paint(scene)
+        assert(scene.CP.bars[1]._msufTenths:IsShown() == (shape == "BAR"), shape)
+    end
+end
+print("PASS idle texture motion and fixed tenths", flavor)

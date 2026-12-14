@@ -7946,6 +7946,10 @@ L["Molten"] = "熔岩"
 L["Embers"] = "余烬"
 L["Choose a moving effect first."] = "请先选择移动效果。"
 L["Runs even at full health. Off restores this slot's static texture and placement."] = "满血时也会播放。关闭后恢复此图层的静态材质和位置。"
+L["10 HP segments"] = "生命条分为10段"
+L["10 power segments"] = "能量条分为10段"
+L["10 resource segments"] = "资源条分为10段"
+L["Marks every 10% without changing the fill. Combo points and runes keep their own count."] = "每10%显示一条刻度线，不改变实际填充。连击点和符文保留原本的数量。"
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("zhCN", LoadLocale)
 elseif MSUF.LOCALE == "zhCN" then LoadLocale() end

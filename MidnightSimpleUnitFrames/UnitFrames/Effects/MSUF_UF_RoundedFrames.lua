@@ -1295,6 +1295,7 @@ local function ApplyToUnitFrame(f)
   if not enabled then
     f._msufRUF_SuppressMouseover = nil
     ClearAllMasks(f)
+    if MSUF.TextureLayer and MSUF.TextureLayer.RefreshTenths then MSUF.TextureLayer.RefreshTenths(f) end
     ApplyUnitRoundedEdge(f, false)
     ApplyUnitRoundedHoverEdge(f, false)
     ApplyPowerRoundedEdge(f, false)
@@ -1372,6 +1373,7 @@ local function ApplyToUnitFrame(f)
       if enabled then MaskTexture(f, region, clipAnchor) else clipRequests[region] = nil end
     end
   end
+  if MSUF.TextureLayer and MSUF.TextureLayer.RefreshTenths then MSUF.TextureLayer.RefreshTenths(f) end
   EndMaskRefresh(f, "_msufRUF_Mask", "_msufRUF_MaskedTextures")
 end
 

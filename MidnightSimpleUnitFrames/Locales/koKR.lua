@@ -7783,6 +7783,10 @@ L["Molten"] = "용암"
 L["Embers"] = "불씨"
 L["Choose a moving effect first."] = "먼저 움직이는 효과를 선택하세요."
 L["Runs even at full health. Off restores this slot's static texture and placement."] = "생명력이 가득 차도 재생됩니다. 끄면 이 레이어의 원래 고정 텍스처와 위치가 복원됩니다."
+L["10 HP segments"] = "생명력 10분할"
+L["10 power segments"] = "기력 10분할"
+L["10 resource segments"] = "자원 10분할"
+L["Marks every 10% without changing the fill. Combo points and runes keep their own count."] = "채우기를 바꾸지 않고 10%마다 표시합니다. 연계 점수와 룬은 원래 개수를 유지합니다."
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("koKR", LoadLocale)
 elseif MSUF.LOCALE == "koKR" then LoadLocale() end

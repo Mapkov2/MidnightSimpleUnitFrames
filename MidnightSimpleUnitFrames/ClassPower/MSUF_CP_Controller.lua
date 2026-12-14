@@ -1088,6 +1088,8 @@ function Refresh.ShowClassPower(playerFrame, b, cpHeight, powerType, renderMode,
 
     CP_EnsureBars(playerFrame, maxP)
     CP._outlineEdge = -1  --- force outline rebuild on mode/size changes
+    -- Layout selects the dividers for the incoming resource, even when it reuses a bar.
+    CP.modeDescriptor = CPConst.ModeDescriptors[renderMode]
     CP_Layout(playerFrame, maxP, cpHeight, powerType)
     --- Layout switches geometry and clipping, while presentation owns the
     --- actual media paths. Refresh immediately so CIRCLE/DIAMOND/HEX -> BAR
@@ -1101,7 +1103,6 @@ function Refresh.ShowClassPower(playerFrame, b, cpHeight, powerType, renderMode,
     CP.renderMode = renderMode
     CP.isAuraPower = isAuraPower
     CP.isVehicle = (UnitHasVehicleUI and UnitHasVehicleUI("player")) or false
-    CP.modeDescriptor = CPConst.ModeDescriptors[renderMode]
     CP.updateFn = CP.modeDescriptor.updateFn
     CP.modeProfile = CP_GetModeEventProfile(renderMode, powerType, isAuraPower)
     CP_CompileVisual(powerType, renderMode, maxP)

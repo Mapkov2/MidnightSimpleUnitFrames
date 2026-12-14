@@ -567,7 +567,9 @@ function Scene:RefreshData(layout)
   local gf = MSUF.GF
   if not self.barOnly and gf and gf.AnimateUnitFrameAuras then gf.AnimateUnitFrameAuras(frame, self.root.animating and self.root.elapsed or nil) end
   CloseWindow(frame)
-  if not self.barOnly and MSUF.TextureLayer and MSUF.TextureLayer.PaintSample then
+  if self.barOnly and MSUF.TextureLayer and MSUF.TextureLayer.RefreshTenths then
+    MSUF.TextureLayer.RefreshTenths(frame)
+  elseif not self.barOnly and MSUF.TextureLayer and MSUF.TextureLayer.PaintSample then
     MSUF.TextureLayer.PaintSample(frame, unit, sample.hpCur or (sample.hp or 1) * (sample.hpMax or UnitScene.HEALTH_MAX),
       sample.hpMax or UnitScene.HEALTH_MAX, sample.class)
   end

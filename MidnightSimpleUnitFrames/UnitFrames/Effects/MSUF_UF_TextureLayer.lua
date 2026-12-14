@@ -1249,9 +1249,92 @@ local function ApplySlot(frame, conf, unitKey, slot, event)
   ApplyHealthVisibility(holder, conf, keys, unitKey, hp, maxHP)
 end
 
+-- Nine boundaries, one static texture. Anchor to the whole track, so
+-- the marks never move when the fill changes or the bar is resized.
+local TENTHS = "Interface\\AddOns\\MidnightSimpleUnitFrames\\Media\\Effects\\msuf_tenths"
+local function PaintTenths(bar, enabled, vertical, slant)
+  if not bar then return end
+  local grid = bar._msufTenths
+  if not enabled then
+    if grid and grid._axis then
+      grid:Hide()
+      grid._axis = nil
+    end
+    return
+  end
+  local axis = vertical and "VERTICAL" or slant or "HORIZONTAL"
+  if not grid then
+    grid = PixelLayoutRegion(bar:CreateTexture(nil, "OVERLAY", nil, 1))
+    grid:SetAllPoints(bar)
+    bar._msufTenths = grid
+  elseif grid._axis == axis then return grid end
+  grid._axis = axis
+  if vertical then
+    grid:SetTexture(TENTHS .. ".png")
+    grid:SetTexCoord(0, 0, 1, 0, 0, 1, 1, 1)
+  elseif slant == "BOTH_UP" or slant == "BOTH_DOWN" then
+    grid:SetTexture(TENTHS .. "_both.png")
+    local flip = slant == "BOTH_DOWN"
+    grid:SetTexCoord(0, 1, flip and 1 or 0, flip and 0 or 1)
+  else
+    grid:SetTexture(TENTHS .. (slant and "_slant.png" or ".png"))
+    local mirror = slant == "LEFT_UP" or slant == "RIGHT_DOWN"
+    grid:SetTexCoord(mirror and 1 or 0, mirror and 0 or 1, 0, 1)
+  end
+  grid:Show()
+  return grid
+end
+
+-- Reuse the surface owner's anchors and mask lifecycle. Detached power
+-- shapes have their own silhouette even on otherwise square unit frames.
+local function PaintBarTenths(frame, conf)
+  if not conf then return end
+  local hp, power = frame.hpBar, frame.targetPowerBar
+  local hpOn, powerOn = conf.healthTenths == true, conf.powerTenths == true
+  if not (hpOn or powerOn or (hp and hp._msufTenths) or (power and power._msufTenths)) then return end
+  local kit = MSUF.RoundedSurfaceKit
+  local shaped = kit and kit.RoundedFrameEnabled(frame)
+  local shape = power and power._msufGlossMaskPath
+  local shapedPower = shaped and not shape and kit.RoundedPowerBarsEnabled(frame)
+  local shared = shapedPower and kit.PowerIsEmbedded(frame) and frame
+  local direction = shaped and kit.SlantedDirection(frame)
+  local slant = direction and kit.SurfaceMaskPath(frame) == kit.SLANTED_MASK_PATHS[direction] and direction
+  local healthGrid = PaintTenths(hp, hpOn, hp and hp._msufOrientation == "VERTICAL", slant)
+  local powerGrid = PaintTenths(power, powerOn, power and power._msufPowerOrientation == "VERTICAL", shapedPower and slant)
+  if healthGrid and shaped then
+    kit.MaskTexture(frame, healthGrid, shared or hp)
+  elseif kit and hp and hp._msufTenths then
+    kit.ClearMaskForTexture(frame, "_msufRUF_MaskedTextures", hp._msufTenths)
+  end
+  if powerGrid and kit and (shape or shapedPower) then
+    kit.MaskTexture(frame, powerGrid, shared or power, shape)
+  elseif kit and power and power._msufTenths then
+    kit.ClearMaskForTexture(frame, "_msufRUF_MaskedTextures", power._msufTenths)
+  end
+end
+
+function TextureLayer.RefreshTenths(frame)
+  PaintBarTenths(frame, ConfForUnitKey(frame.MSUFUnitKey or frame.configKey or frame.unit))
+end
+
+-- Don't subdivide pips, runes, timers or Devourer's fragment notches.
+-- A resource change can reuse the same first bar in a different mode.
+function TextureLayer.PaintResourceTenths(cp, direction)
+  local bar = cp.bars and cp.bars[1]
+  if not bar then return end
+  local player = MSUF_DB and MSUF_DB.player
+  local key = cp.modeDescriptor and cp.modeDescriptor.updateKey
+  local enabled = not cp._msufNoTenths and player and player.resourceTenths == true
+    and (key == "Continuous" or key == "SignedContinuous" or key == "Stagger")
+  if not enabled and not bar._msufTenths then return end
+  if enabled and not MSUF.RoundedSurfaceKit.CanCreateRoundedRegion(bar._msufTenths) then return end
+  return PaintTenths(bar, enabled, false, direction)
+end
+
 function TextureLayer.PaintSample(frame, unit, hp, hpMax, class)
   frame._msufSceneHP, frame._msufSceneHPMax, frame._msufSceneClass = hp, hpMax, class
   local conf = ConfForUnitKey(unit)
+  PaintBarTenths(frame, conf)
   for slot = 1, #SLOT_PREFIXES do ApplySlot(frame, conf, nil, slot) end
 end
 
@@ -1261,6 +1344,7 @@ local function ApplyToUnitFrame(frame)
   if not unitKey then return end
   local conf = ConfForUnitKey(unitKey)
   if not conf then return end
+  PaintBarTenths(frame, conf)
   for slot = 1, #SLOT_PREFIXES do
     ApplySlot(frame, conf, unitKey, slot)
   end

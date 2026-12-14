@@ -141,7 +141,7 @@ local function UnitSectionUX(unit)
         -- frameBarShape has no Basics control any more, but the rounded surface still
         -- honours a stored ROUNDED/SQUARE; Reset section is the way to clear it.
         frame_basics = { fields = "healthLossStyle healthGainStyle healthEdgeStyle smoothFill chunkedFill emberFill healFlash " ..
-            "reverseFillBars verticalFillBars healthColorMode frameBarShape",
+            "reverseFillBars verticalFillBars healthColorMode frameBarShape healthTenths powerTenths resourceTenths",
             summary = function(c)
             return SectionNumber(c.width, 220) .. " x " .. SectionNumber(c.height, 40) .. " px"
         end },
@@ -380,13 +380,37 @@ local function HealthChangeRows(ctx, sec, unit, xs, y, width)
     return rows
 end
 
+local TENTHS = {
+    { "healthTenths", "health_tenths", "10 HP segments", "Health" },
+    { "powerTenths", "power_tenths", "10 power segments", "Power" },
+    { "resourceTenths", "resource_tenths", "10 resource segments", "Class resource" },
+}
+local function AddBarDivisions(ctx, unit, rows, xs, width)
+    for i, option in ipairs(TENTHS) do
+        local key, path, title = option[1], option[2], option[3]
+        if key ~= "resourceTenths" or unit == "player" then
+            rows[#rows + 1] = { "toggle", key, false, { title, xs[i], -202, width },
+                get = function() return ReadBool(unit, key, false) end,
+                write = { call = SetBool, args = { "MSUF2_BAR_TENTHS", { preview = true } }, after = function()
+                    if key == "resourceTenths" then
+                        Core.ApplyService.RequestClassPowerDomains("MSUF2_BAR_TENTHS", { full = true })
+                    else
+                        MSUF.TextureLayer.Refresh(unit)
+                    end
+                end },
+                tip = { title, "Marks every 10% without changing the fill. Combo points and runes keep their own count.", TIP_OPTS },
+                meta = SettingMeta(ctx, "basics." .. path, unit, key), scope = unit }
+        end
+    end
+end
+
 local function BuildBasics(ctx, builder, unit, label)
     -- Default-open so the page greets users with real settings instead of a
     -- stack of closed headers; saved accordion state still wins afterwards.
     -- Leave a full footer gutter below the disabled-frame notice. The next
     -- accordion header is created later and can otherwise cover the notice's
     -- lower edge at some UI scales.
-    local sec = Schema.Section(builder:CollapsibleSection("frame_basics", "Basics", 290, true), unit)
+    local sec = Schema.Section(builder:CollapsibleSection("frame_basics", "Basics", 326, true), unit)
     AttachBasicsColorReferences(sec, unit)
     local sectionW = (sec and sec._msuf2Width) or (ctx and ctx.width) or 720
     local gap = 24
@@ -416,6 +440,7 @@ local function BuildBasics(ctx, builder, unit, label)
             } --[[schema setter: H4.UnitSections.5]],
             meta = SettingMeta(ctx, "basics.force_blizzard_frame", unit, "useBlizzardFrame"), scope = unit,
         }
+    AddBarDivisions(ctx, unit, rows, { x1, x2, x3 }, colW)
     local basics = Schema.Build(ctx, sec, rows, ROW_OPTIONS)
     local loss, gain, edge = basics.healthLossStyle, basics.healthGainStyle, basics.healthEdgeStyle
     for i, control in ipairs({ loss, gain, edge }) do
@@ -454,7 +479,7 @@ local function BuildBasics(ctx, builder, unit, label)
     local RefreshBasicsState = AttachBasicsHeaderStatus(sec, unit)
     if sectionEntry then sectionEntry._msuf2RefreshState = RefreshBasicsState end
     local unitLabel = label or UnitTopLabel(unit)
-    local notice, _, enableNow = UnitSectionShared.CreateSectionNotice(sec, -198, "Enable", 92)
+    local notice, _, enableNow = UnitSectionShared.CreateSectionNotice(sec, -234, "Enable", 92)
     local enableShortcutMeta
     if unit ~= "focustarget" then
         enableShortcutMeta = {
@@ -486,7 +511,7 @@ local function BuildBasics(ctx, builder, unit, label)
     end)
     Schema.Owned(enableNow, unit, "unit")
     notice:Hide()
-    local basicsDependentControls = { loss, gain, edge, colorMode, fillDir }
+    local basicsDependentControls = { loss, gain, edge, colorMode, fillDir, basics.healthTenths, basics.powerTenths, basics.resourceTenths }
     if W.SetControlsDisabledReason then
         W.SetControlsDisabledReason(basicsDependentControls, function() return UP.FrameDisabledReason(unit) end)
     end

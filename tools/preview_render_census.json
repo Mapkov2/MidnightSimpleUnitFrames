@@ -580,8 +580,8 @@
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/UnitFrames/Engine/MSUF_UF_UnitScene.lua",
-          "source_sha256": "5c0e761be53429049c1154804071f36fb7ded2ea2a7d6d9f63b9f4120c983309",
-          "review_note": "2026-11-17: independently reviewed PvP elapsed input and timer layer region; existing runtime painter retained. 2026-12-02: StepHealth paints the scene health through the runtime Health element, and the health region list includes loss and gain layers."
+          "source_sha256": "a5567fe3e2638e9fdfc435eb8df83b5541df83fc17c859accfdca32271abca3e",
+          "review_note": "2026-11-17: independently reviewed PvP elapsed input and timer layer region; existing runtime painter retained. 2026-12-02: StepHealth paints the scene health through the runtime Health element, and the health region list includes loss and gain layers. 2026-12-14: Bar-only samples refresh the runtime texture layer divisions. Full samples still use the same scene painter."
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/UnitFrames/Engine/Group/MSUF_UF_Group_Preview_Samples.lua",

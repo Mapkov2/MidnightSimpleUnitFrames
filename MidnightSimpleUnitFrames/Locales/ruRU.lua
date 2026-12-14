@@ -7810,6 +7810,10 @@ L["Molten"] = "Лава"
 L["Embers"] = "Угольки"
 L["Choose a moving effect first."] = "Сначала выберите эффект движения."
 L["Runs even at full health. Off restores this slot's static texture and placement."] = "Работает и при полном здоровье. Отключение вернёт статичную текстуру и положение этого слоя."
+L["10 HP segments"] = "Здоровье по 10 %"
+L["10 power segments"] = "Энергия по 10 %"
+L["10 resource segments"] = "Ресурс по 10 %"
+L["Marks every 10% without changing the fill. Combo points and runes keep their own count."] = "Отметки через каждые 10 % не меняют заполнение. Количество приёмов в серии и рун сохраняется."
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("ruRU", LoadLocale)
 elseif MSUF.LOCALE == "ruRU" then LoadLocale() end

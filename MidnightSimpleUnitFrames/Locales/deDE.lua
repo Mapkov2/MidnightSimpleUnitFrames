@@ -7992,6 +7992,10 @@ L["Molten"] = "Lava"
 L["Embers"] = "Glut"
 L["Choose a moving effect first."] = "Wähle zuerst einen bewegten Effekt."
 L["Runs even at full health. Off restores this slot's static texture and placement."] = "Läuft auch bei vollen HP. Aus stellt die statische Textur und Position dieses Slots wieder her."
+L["10 HP segments"] = "10 HP-Segmente"
+L["10 power segments"] = "10 Power-Segmente"
+L["10 resource segments"] = "10 Ressourcenfelder"
+L["Marks every 10% without changing the fill. Combo points and runes keep their own count."] = "Markiert alle 10 %, ohne die Füllung zu verändern. Combopunkte und Runen behalten ihre eigene Anzahl."
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("deDE", LoadLocale)
 elseif MSUF.LOCALE == "deDE" then LoadLocale() end

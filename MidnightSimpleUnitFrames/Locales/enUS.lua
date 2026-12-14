@@ -5572,6 +5572,10 @@ L["Embers"] = "Embers"
 L["Choose a moving effect first."] = "Choose a moving effect first."
 L["Runs even at full health. Off restores this slot's static texture and placement."] = "Runs even at full health. Off restores this slot's static texture and placement."
 L["Pulse"] = "Pulse"
+L["10 HP segments"] = "10 HP segments"
+L["10 power segments"] = "10 power segments"
+L["10 resource segments"] = "10 resource segments"
+L["Marks every 10% without changing the fill. Combo points and runes keep their own count."] = "Marks every 10% without changing the fill. Combo points and runes keep their own count."
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("enUS", LoadLocale)
 elseif MSUF.LOCALE == "enUS" then LoadLocale() end
