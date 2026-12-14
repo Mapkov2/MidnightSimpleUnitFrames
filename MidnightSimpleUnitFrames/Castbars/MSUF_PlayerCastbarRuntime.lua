@@ -1691,7 +1691,7 @@ local function TracedPlayerCastbarOnEvent(frame, event, ...)
     local decision = feedback and "feedback" or (frame:IsShown() and "active" or "hidden")
     print("MSUF castdebug", "decision=" .. decision, "event=" .. event,
         "deadline=" .. CastDebugValue(frame.interruptFeedbackEndTime),
-        "showInterrupt=" .. CastDebugValue(Config.Read().player.showInterrupt))
+        "showInterrupt=" .. CastDebugValue(Config.Read("player").unit.showInterrupt))
 end
 
 -- The disabled path keeps the original single tail call: no trace flag check,
@@ -1708,7 +1708,7 @@ function Player.SyncSuccessEvent(frame, enabled)
         ClearConfirmedTarget(frame)
         ClearBoundTarget(frame)
     end
-    local wantSuccess = enabled and (hasTargetOption or castDebug or Config.Read().player.showInterrupt ~= false) or false
+    local wantSuccess = enabled and (hasTargetOption or castDebug or Config.Read("player").unit.showInterrupt ~= false) or false
     if frame._msufPlayerSuccessRegistered == wantSuccess then return end
     frame._msufPlayerSuccessRegistered = wantSuccess
     if wantSuccess then frame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "vehicle")
