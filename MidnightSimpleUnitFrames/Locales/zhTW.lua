@@ -326,6 +326,7 @@ local T = {
     ["Resets current indicator"] = "重設目前指示器",
     ["Anchor pet to"] = "寵物錨定至",
     ["Boss spacing"] = "首領間距",
+    ["Target spacing"] = "目標間距",
     ["Status icons"] = "狀態圖示",
     ["Combat"] = "戰鬥",
     ["Rested (player only)"] = "休息(僅玩家)",

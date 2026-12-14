@@ -411,6 +411,7 @@ local MSUF2_MENU_AUTO_itIT = {
     ["Boss children"] = "Figli del capo",
     ["Boss frame layout"] = "Disposizione del riquadro del boss",
     ["Boss spacing"] = "Spaziatura dei boss",
+    ["Target spacing"] = "Spaziatura tra i bersagli",
     ["Boss target border"] = "Bordo bersaglio del boss",
     ["Boss target border is a shared boss-frame setting."] = "Il bordo target del boss è un'impostazione condivisa del frame del boss.",
     ["Browse Wago Profiles"] = "Sfoglia i profili Wago",

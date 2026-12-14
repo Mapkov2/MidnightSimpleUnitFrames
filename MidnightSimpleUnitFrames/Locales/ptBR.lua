@@ -411,6 +411,7 @@ local MSUF2_MENU_AUTO_ptBR = {
     ["Boss children"] = "Filhos chefes",
     ["Boss frame layout"] = "Layout do quadro de chefe",
     ["Boss spacing"] = "Espaçamento de chefe",
+    ["Target spacing"] = "Espaçamento entre alvos",
     ["Boss target border"] = "Borda do alvo do chefe",
     ["Boss target border is a shared boss-frame setting."] = "A borda do alvo do chefe é uma configuração compartilhada do quadro do chefe.",
     ["Browse Wago Profiles"] = "Navegar pelos perfis Wago",

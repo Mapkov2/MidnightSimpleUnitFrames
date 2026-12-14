@@ -571,6 +571,7 @@ local MSUF2_MENU_AUTO_ruRU = {
     ["Boss Layout"] = "Макет босса",
     ["Boss children"] = "Дети босса",
     ["Boss spacing"] = "Расстояние между боссами",
+    ["Target spacing"] = "Расстояние между целями",
     ["Boss target border"] = "Граница цели босса",
     ["Boss target border is a shared boss-frame setting."] = "Целевая граница босса — это общая настройка фрейма босса.",
     ["Browse Wago Profiles"] = "Просмотр профилей Wago",

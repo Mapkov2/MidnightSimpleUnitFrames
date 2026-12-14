@@ -293,7 +293,11 @@ local function Geometry(conf, prefix, count)
     local width = Number(conf, prefix .. "Width", 100, 20, 500)
     local height = Number(conf, prefix .. "Height", 24, 10, 200)
     local columns = floor(Number(conf, prefix .. "Columns", 1, 1, 8))
-    return width, height, columns, min(columns, count) * (width + 2) - 2, math.ceil(count / columns) * (height + 2) - 2
+    local gap = prefix == "targets" and Number(conf, "targetsSpacing", 2, 0, 40) or 2
+    return width, height, columns, min(columns, count) * (width + gap) - gap, math.ceil(count / columns) * (height + gap) - gap, gap
+end
+local function GridOffset(index, width, height, columns, gap)
+    return ((index - 1) % columns) * (width + gap), -floor((index - 1) / columns) * (height + gap)
 end
 -- Visual-only samples never join a secure header or subscribe to unit events.
 function GF.GetAdditionalPreviewSpec(kind, prefix, count, options)
@@ -311,13 +315,13 @@ function GF.GetAdditionalPreviewSpec(kind, prefix, count, options)
         count = min(count, cap)
     end
     if options and tonumber(options.sampleCount) then count = min(count, max(1, floor(tonumber(options.sampleCount)))) end
-    local width, height, columns, totalW, totalH = Geometry(conf, prefix, count)
+    local width, height, columns, totalW, totalH, gap = Geometry(conf, prefix, count)
     if split and not (options and tonumber(options.sampleCount)) then _, _, _, totalW, totalH = Geometry(conf, prefix, cap) end
     if prefix == "healerMana" then columns, totalW, totalH = 1, width, count * (height + 2) - 2 end
     return {
         enabled = conf.enabled == true and conf[prefix .. "Enabled"] == true and (prefix ~= "targets" or kind == "party"),
         kind = kind, prefix = prefix, count = count, width = width, height = height, columns = columns,
-        totalWidth = totalW, totalHeight = totalH, spacing = 2,
+        totalWidth = totalW, totalHeight = totalH, spacing = gap,
         point = "CENTER", relativePoint = "CENTER",
         x = Number(conf, prefix .. "X", DEFAULT_X[prefix], -2000, 2000), y = Number(conf, prefix .. "Y", DEFAULT_Y[prefix], -2000, 2000),
         textSize = Number(conf, prefix .. "TextSize", 11, 7, 32),
@@ -374,7 +378,7 @@ function GF.RenderAdditionalPreview(parent, kind, prefix, count, options)
         StyleHealth(button, kind, conf, prefix)
         button:SetSize(spec.width, spec.height)
         button:ClearAllPoints()
-        button:SetPoint("TOPLEFT", holder, "TOPLEFT", ((i - 1) % spec.columns) * (spec.width + 2), -floor((i - 1) / spec.columns) * (spec.height + 2))
+        button:SetPoint("TOPLEFT", holder, "TOPLEFT", GridOffset(i, spec.width, spec.height, spec.columns, spec.spacing))
         button.Health:SetMinMaxValues(0, 100)
         button.Health:SetValue(80 - (i % 4) * 10)
         PaintColors(button, kind, prefix, "HUNTER", (80 - (i % 4) * 10) / 100)
@@ -458,8 +462,8 @@ local function StaticUnit(list, holder, index, unit, bind)
     elseif bind and button.unit ~= unit then BindHealth(button, unit) end
     return button
 end
-local function PlaceButton(button, holder, index, width, height, columns)
-    local x, y = ((index - 1) % columns) * (width + 2), -floor((index - 1) / columns) * (height + 2)
+local function PlaceButton(button, holder, index, width, height, columns, gap)
+    local x, y = GridOffset(index, width, height, columns, gap)
     if button._msufX == x and button._msufY == y and button._msufW == width and button._msufH == height then return end
     button:SetSize(width, height)
     button:ClearAllPoints()
@@ -500,12 +504,12 @@ local function ApplyTargets(kind, conf, enabled)
     end
     local includePlayer = conf.targetsIncludePlayer == true
     local count = includePlayer and 5 or 4
-    local width, height, columns, totalW, totalH = Geometry(conf, "targets", count)
+    local width, height, columns, totalW, totalH, gap = Geometry(conf, "targets", count)
     Place(holder, conf, "targets", totalW, totalH)
     for i = 1, 5 do
         local button = StaticUnit(targetButtons, holder, i, i == 5 and "target" or PARTY_TARGETS[i], i < 5 or includePlayer)
         Restyle(button, kind, conf, "targets")
-        PlaceButton(button, holder, i, width, height, columns)
+        PlaceButton(button, holder, i, width, height, columns, gap)
         if i < 5 then
             if button._msufIdentityEvent ~= "UNIT_TARGET" then
                 button:RegisterUnitEvent("UNIT_TARGET", PARTY_UNITS[i])
@@ -665,12 +669,12 @@ local function ApplyBosses(kind, conf, enabled)
     end
     ListenBossIdentity(holder, true)
     local count = min(5, MAX_BOSS_FRAMES or 5)
-    local width, height, columns, totalW, totalH = Geometry(conf, "friendlyBoss", count)
+    local width, height, columns, totalW, totalH, gap = Geometry(conf, "friendlyBoss", count)
     Place(holder, conf, "friendlyBoss", totalW, totalH)
     for i = 1, count do
         local button = StaticUnit(bossButtons, holder, i, BOSS_TOKENS[i], true)
         Restyle(button, kind, conf, "friendlyBoss")
-        PlaceButton(button, holder, i, width, height, columns)
+        PlaceButton(button, holder, i, width, height, columns, gap)
         if button._msufDriver ~= BOSS_DRIVERS[i] then
             RegisterStateDriver(button, "visibility", BOSS_DRIVERS[i])
             button._msufDriver = BOSS_DRIVERS[i]

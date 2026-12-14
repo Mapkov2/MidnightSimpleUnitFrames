@@ -356,6 +356,7 @@ local T = {
     ["Resets X/Y, Anchor and Size back to defaults."] = "Réinitialise X/Y, ancre et taille aux valeurs par défaut.",
     ["Anchor pet to"] = "Ancrer le familier à",
     ["Boss spacing"] = "Espacement des boss",
+    ["Target spacing"] = "Espacement des cibles",
     ["Combat"] = "Combat",
     ["Rested (player only)"] = "Reposé (joueur uniquement)",
     ["Incoming Rez"] = "Résurrection entrante",

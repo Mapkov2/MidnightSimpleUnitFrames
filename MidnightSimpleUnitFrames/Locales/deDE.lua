@@ -650,6 +650,7 @@ local MSUF2_DE = {
     ["Boss children"] = "Boss-Unterelemente",
     ["Boss frame layout"] = "Boss-Frame-Anordnung",
     ["Boss spacing"] = "Boss-Abstand",
+    ["Target spacing"] = "Zielabstand",
     ["Boss target border"] = "Bossziel-Rahmen",
     ["Boss target border is a shared boss-frame setting."] = "Der Bossziel-Rahmen ist eine gemeinsame Boss-Frame-Einstellung.",
     ["Browse Wago Profiles"] = "Wago-Profile durchsuchen",

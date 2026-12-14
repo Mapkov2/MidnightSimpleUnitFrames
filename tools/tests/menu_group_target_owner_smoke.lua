@@ -185,4 +185,78 @@ raid.borderEnabled = false
 Check(not HasOutlineWarning(Reopen("raid"), 4), "disabled outline should not warn")
 raid.borderEnabled, db.general.barOutlineColorA = true, 0
 Check(not HasOutlineWarning(Reopen("raid"), 4), "transparent outline should not warn")
+-- The Party member targets have their own gap. Exercise the real lazy section,
+-- sample positions and the secure layout with the XML regions supplied by the fixture.
+local env, GF = mw.env, core.GF
+local create = env.CreateFrame
+env.CreateFrame = function(kind, name, parent, template, ...)
+    local frame = create(kind, name, parent, template, ...)
+    if template == "MSUF_GroupAdditionalUnitTemplate" then
+        local health = create("StatusBar", nil, frame)
+        frame.Health = health
+        health.Name = health:CreateFontString()
+        health.Background = health:CreateTexture()
+        GF.AdditionalUnitOnLoad(frame)
+    end
+    return frame
+end
+party.enabled, party.showSolo, party.targetsEnabled = true, true, true
+party.targetsWidth, party.targetsHeight, party.targetsColumns = 100, 24, 1
+party.targetsIncludePlayer, party.targetsSpacing = false, nil
+local oldSpacing, raidSpacing = party.spacing, raid.targetsSpacing
+M.SetMenuStateValue("gfScope", "raid")
+api.GetSearchRecords()
+Settle()
+local first
+for _, query in ipairs({ "target spacing", "target name spacing", "zielabstand" }) do
+    first = api.SearchPages(query)[1]
+    Check(first and first.exactTarget and first.exactTarget.settingKey == "gf_party.targetsSpacing", "wrong spacing result for " .. query)
+end
+local selected, anchored, exact = api.OpenSearchTarget(first.key, "zielabstand", first.label, nil, first.route, first.exactTarget)
+Check(selected and anchored and exact and M.GroupPage.CurrentScope() == "party", "spacing result did not open Party from Raid")
+Settle()
+local spacing
+for _, widget in ipairs(M.cache.gf_layout.searchWidgets) do
+    local spec = widget._msuf2ControlSchema
+    if spec and spec.kind == "slider" and spec.key == "targetsSpacing" then spacing = widget end
+end
+Check(spacing and spacing:GetValue() == 2, "missing default member target spacing")
+Check(spacing._msuf2ExactTargetContracts.groupScope.party == "gf_party.targetsSpacing"
+    and not spacing._msuf2ExactTargetContracts.groupScope.raid, "member target spacing leaked to Raid")
+local host = create("Frame", nil, env.UIParent)
+local function VerifyGrid(gap, width, height, index, x, y)
+    local sample, spec = GF.RenderAdditionalPreview(host, "party", "targets")
+    Check(spec.spacing == gap and spec.totalWidth == width and spec.totalHeight == height, "wrong target grid bounds")
+    GF.RefreshAdditionalGroups()
+    local live = assert(core.PublicGlobals.MSUF_GroupAdditional_Targets)
+    Check(live:GetWidth() == width and live:GetHeight() == height, "live target holder differs from preview")
+    local function CheckButton(button)
+        local _, _, _, left, top = button:GetPoint(1)
+        Check(left == x and top == y, "wrong member target offset")
+    end
+    CheckButton(sample.buttons[index])
+    CheckButton(select(index, live:GetChildren()))
+end
+VerifyGrid(2, 100, 102, 4, 0, -78)
+FireScript(spacing, "OnValueChanged", 12)
+Settle()
+Check(party.targetsSpacing == 12 and party.spacing == oldSpacing and raid.targetsSpacing == raidSpacing, "wrong spacing setting")
+Check(core.PublicGlobals.MSUF_GroupAdditional_Targets:GetHeight() == 132, "slider did not reflow the live grid")
+VerifyGrid(12, 100, 132, 4, 0, -108)
+party.targetsColumns, party.targetsIncludePlayer = 2, true
+VerifyGrid(12, 212, 96, 4, 112, -36)
+VerifyGrid(12, 212, 96, 5, 0, -72)
+local live = assert(core.PublicGlobals.MSUF_GroupAdditional_Targets)
+mw.world:EnterCombat()
+party.targetsSpacing = 0
+GF.RefreshAdditionalGroups()
+Check(live:GetHeight() == 96, "secure targets moved in combat")
+mw.world:LeaveCombat()
+Check(live:GetHeight() == 72, "pending target gap was not applied on regen")
+VerifyGrid(0, 200, 72, 4, 100, -24)
+party.targetsSpacing = 99
+VerifyGrid(40, 240, 152, 5, 0, -128)
+Check(GF.GetAdditionalPreviewSpec("party", "pets").spacing == 2, "member spacing changed pet layout")
+Check(not GF.GetAdditionalPreviewSpec("raid", "targets").enabled, "member targets must stay Party-only")
+env.CreateFrame = create
 print("menu_group_target_owner_smoke: " .. flavor .. " passed (" .. checks .. " checks)")

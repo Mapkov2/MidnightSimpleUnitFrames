@@ -159,6 +159,7 @@ local PARTY_DEFAULTS = {
     targetsWidth = 100,
     targetsHeight = 24,
     targetsColumns = 1,
+    targetsSpacing = 2,
     targetsX = -250,
     targetsY = 150,
     targetsTextSize = 11,

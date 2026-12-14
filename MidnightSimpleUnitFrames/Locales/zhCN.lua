@@ -437,6 +437,7 @@ local T = {
     ["Anchor pet to"] = "宠物锚点",
 
     ["Boss spacing"] = "首领间距",
+    ["Target spacing"] = "目标间距",
 
     ["Status icons"] = "状态图标",
     ["Combat"] = "战斗",

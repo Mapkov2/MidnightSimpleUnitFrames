@@ -489,6 +489,7 @@ local MSUF2_MENU_AUTO_koKR = {
     ["Boss Layout"] = "보스 레이아웃",
     ["Boss children"] = "상사 아이들",
     ["Boss spacing"] = "보스 간격",
+    ["Target spacing"] = "대상 간격",
     ["Boss target border"] = "보스 대상 테두리",
     ["Boss target border is a shared boss-frame setting."] = "보스 대상 테두리는 공유 보스 프레임 설정입니다.",
     ["Browse Wago Profiles"] = "Wago 프로필 찾아보기",

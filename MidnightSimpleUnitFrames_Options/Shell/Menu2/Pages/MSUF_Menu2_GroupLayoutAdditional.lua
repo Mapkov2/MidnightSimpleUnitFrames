@@ -11,7 +11,7 @@ local EXACT_SCOPES = {
     centerSolo = { "party" }, smallRaidAsParty = { "party" }, showPartyInRaid = { "party" },
     targetsEnabled = { "party" }, targetsIncludePlayer = { "party" },
     targetsWidth = { "party" }, targetsHeight = { "party" }, targetsX = { "party" },
-    targetsY = { "party" }, targetsColumns = { "party" }, targetsTextSize = { "party" },
+    targetsY = { "party" }, targetsColumns = { "party" }, targetsSpacing = { "party" }, targetsTextSize = { "party" },
     collapseEmptyGroups = { "raid", "mythicraid" },
     hideMythicGroupsFiveToEight = { "mythicraid" },
     layoutTiersEnabled = { "raid", "mythicraid" },
@@ -94,14 +94,16 @@ local function BuildAdditionalSection(ctx, b, id, prefix, extra)
         rows[#rows + 1] = SliderRow(prefix .. "Columns", 1, "Frames per row", 1, 8, 32, -308, controlWidth)
     end
     rows[#rows + 1] = SliderRow(prefix .. "TextSize", 11, "Text size", 7, 32, right, -308, controlWidth)
-    if prefix == "pets" then
+    if prefix == "targets" then
+        rows[#rows + 1] = SliderRow("targetsSpacing", 2, "Target spacing", 0, 40, 32, -398, controlWidth)
+    elseif prefix == "pets" then
         rows[#rows + 1] = { "toggle", "petsHoTsEnabled", false, { "Show HoTs", 32, -72, controlWidth }, domain = "rebuild" }
         rows[#rows + 1] = { "toggle", "petsHoTsOnlyMine", false, { "Only mine", right, -72, controlWidth }, domain = "rebuild" }
         rows[#rows + 1] = SliderRow(prefix .. "MaxCount", 40, "Pet limit", 1, 40, 32, -398, controlWidth)
     end
     rows[#rows + 1] = { "text", "menu2.gf_layout." .. prefix .. ".position_help", nil,
             { "X and Y count from the middle of the screen. Secure frames take new settings once combat ends.",
-                32, prefix == "pets" and -482 or -392, width - 64, T.colors.muted }, scope = "group" }
+                32, (prefix == "pets" or prefix == "targets") and -482 or -392, width - 64, T.colors.muted }, scope = "group" }
     if prefix == "healerMana" or prefix == "friendlyBoss" then
         rows[#rows + 1] = { "text", "menu2.gf_layout." .. prefix .. ".role_help", nil,
                 { "Healers are found by their assigned group role, not by class. Classic and Forever groups often leave roles " ..
@@ -312,7 +314,7 @@ local SECTION_DEFS = {
         build = BuildBlessingPriorities, key = "buffCoverageBlessingPriorities", label = "Use blessing priorities", mode = "visual" },
     { sectionId = "name_bar", title = "Name strip", height = 300, build = BuildNameBar,
         key = "nameBarEnabled", label = "Show names on a strip above the health bar", mode = "rebuild" },
-    { sectionId = "party_targets", title = "Member targets", height = 456, groupScope = "party", build = BuildTargets,
+    { sectionId = "party_targets", title = "Member targets", height = 546, groupScope = "party", build = BuildTargets,
         key = "targetsEnabled", label = "Enable", mode = "rebuild" },
     { sectionId = "group_pets", title = "Pet frames", height = 546, build = BuildPets, key = "petsEnabled", label = "Enable", mode = "rebuild" },
     { sectionId = "friendly_bosses", title = "Allied boss frames", height = 536, frameScope = "boss", build = BuildFriendlyBosses,

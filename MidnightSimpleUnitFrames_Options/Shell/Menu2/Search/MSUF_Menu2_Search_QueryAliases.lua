@@ -584,6 +584,20 @@ Data.CONTROL_QUERY_TARGETS = {
 
 -- Native search subjects share the registered Core targets. Keep each language
 -- packed until the search menu selects it; # marks the complete subject.
+local memberTargetGap = { settingKey = "gf_party.targetsSpacing" }
+for _, phrase in ipairs({
+    "target spacing", "target name spacing", "party target spacing", "member target spacing", "party member target spacing",
+    "target frame spacing", "party member targets spacing", "party targets spacing", "member targets spacing",
+    "party target gap", "zielabstand", "ziel abstand", "abstand der gruppenziele",
+    "abstand der mitgliederziele", "ziele der mitglieder abstand", "abstand zwischen den zielen",
+}) do
+    Data.CONTROL_QUERY_TARGETS[phrase] = memberTargetGap
+end
+local memberTargets = { settingKey = "gf_party.targetsEnabled" }
+for _, phrase in ipairs({ "party target frames", "party targets", "member targets", "party member targets", "ziele der mitglieder", "gruppenziele" }) do
+    Data.CONTROL_QUERY_TARGETS[phrase] = memberTargets
+end
+
 Data.CONTROL_QUERY_LANGUAGES = {
     enUS = {
         frames = "how do I set up #|where is the # option",
