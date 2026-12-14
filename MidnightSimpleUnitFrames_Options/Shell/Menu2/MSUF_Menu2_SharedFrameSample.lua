@@ -6,13 +6,14 @@ M.SharedFrameSample = Sample
 local appearances = { { "buff", "Auras" }, { "debuff", "Auras" },
     { "playerDefensives", "Auras" }, { "targetDots", "Auras" } }
 local regions = {
+    { "MSUFPortraitHolder", "Portrait", 4 },
     { "hpBar", "Health", 1 }, { "targetPowerBar", "Power", 2 },
     { "incomingHealBar", "Absorb and heal prediction", 3 }, { "absorbBar", "Absorb and heal prediction", 3 },
     { "healAbsorbBar", "Absorb and heal prediction", 3 },
-    { "nameText", "Name and texts", 5 }, { "hpText", "Name and texts", 5 },
-    { "hpTextLeft", "Name and texts", 5 }, { "hpTextCenter", "Name and texts", 5 },
-    { "powerText", "Name and texts", 5 }, { "powerTextLeft", "Name and texts", 5 },
-    { "powerTextCenter", "Name and texts", 5 }, { "leaderIcon", "Status icons", 6 },
+    { "nameText", "Name", 5 }, { "hpText", "HP Text", 5 },
+    { "hpTextLeft", "HP Text", 5 }, { "hpTextCenter", "HP Text", 5 },
+    { "powerText", "Power Text", 5 }, { "powerTextLeft", "Power Text", 5 },
+    { "powerTextCenter", "Power Text", 5 }, { "leaderIcon", "Status icons", 6 },
     { "raidTargetIcon", "Status icons", 6 }, { "combatStateIndicatorIcon", "Status icons", 6 },
     { "restingIndicatorIcon", "Status icons", 6 }, { "incomingResIndicatorIcon", "Status icons", 6 },
     { "pvpIndicatorIcon", "Status icons", 6 }, { "levelText", "Status icons", 6 },
@@ -59,11 +60,28 @@ local function Fit(self)
         self.ui.castPreview.zoomScale = timerMode and 1 or scale
     end
 end
-local function Click(button)
+local function OpenLink(button)
     local sample = button.sample
     if sample.ui.scope ~= "all frames" or not button:IsVisible() or M.IsConfigCombatLocked() then return end
     sample.picked = button
-    if sample.ui:SelectPart(button.part, false) then sample:ShowPart(button.part) end
+    if M.NavigateMenu(sample.ui.SelectPart, sample.ui, button.part, false) then sample:ShowPart(button.part) end
+end
+local function LinkLabel(button)
+    local ui = button.sample.ui
+    local part = ui.partByKey[button.part]
+    if not part then return end
+    local adapter = ui.mod and ui.mod.adapter
+    return (adapter and adapter.PartLabel and adapter.PartLabel(part, ui.scope)) or part.label or part.key
+end
+local function Press(button, mouse)
+    local sample = button.sample
+    if mouse == "LeftButton" then M.PreviewHelpers.PickPreviewOverlap(sample, button, sample.links, LinkLabel, nil, true) end
+end
+local function Click(button, mouse, down)
+    if down then return end
+    local sample = button.sample
+    if mouse == "LeftButton" and M.PreviewHelpers.PickPreviewOverlap(sample, button, sample.links, LinkLabel, OpenLink) then return end
+    OpenLink(button)
 end
 local function EnterLink(button)
     local sample = button.sample
@@ -75,8 +93,7 @@ local function EnterLink(button)
     local ui = sample and sample.ui
     local part = ui and ui.partByKey and ui.partByKey[button.part]
     if not part or not GameTooltip then return end
-    local adapter = ui.mod and ui.mod.adapter
-    local label = (adapter and adapter.PartLabel and adapter.PartLabel(part, ui.scope)) or part.label or part.key
+    local label = LinkLabel(button)
     GameTooltip:SetOwner(button, "ANCHOR_CURSOR")
     GameTooltip:SetText(M.Format("Click to edit: %s", M.Tr(label)), 1, 1, 1)
     GameTooltip:AddLine(M.Tr("Style preview only. Move frames in Unit Frames or Group Frames."), 0.72, 0.76, 0.82, true)
@@ -96,6 +113,7 @@ local function Link(sample, key, part, visual, level)
     if not button then
         button = CreateFrame("Button", nil, sample.body)
         button.part, button.sample = part, sample
+        button:SetScript("OnMouseDown", Press)
         button:SetScript("OnClick", Click)
         button:SetScript("OnEnter", EnterLink)
         button:SetScript("OnLeave", LeaveLink)
@@ -120,6 +138,14 @@ local function PaintAuraLinks(sample)
         Link(sample, aura.kind, aura.part, aura.host, 6)
     end
 end
+-- Replay the workbench effect on demand without toggling the saved setting.
+function Sample:PreviewNewIcons()
+    if not self.host:IsVisible() then return end
+    for _, aura in ipairs(self.auras) do
+        aura.bench:PreviewEntrance(false)
+        aura.bench:PreviewEntrance(true)
+    end
+end
 local function Highlight(sample)
     if sample.hasDetail or sample._msuf2HideSelectionHighlight then
         sample.outline:Hide()
@@ -127,7 +153,8 @@ local function Highlight(sample)
     end
     local selected = sample.picked
     if not selected or selected.part ~= sample.part or not selected:IsVisible() then selected = sample.firstLink[sample.part] end
-    local anchor = selected or sample.part == "Auras" and sample.auraStrip or sample.unit:Frame()
+    local aura = sample.part == "Auras" or sample.part == "Cooldown text" or sample.part == "Bar animation"
+    local anchor = sample.pickHover or selected or aura and sample.auraStrip or sample.unit:Frame()
     sample.outline:Show()
     -- Only this function anchors the outline, so it keeps the anchor it has on the same frame.
     if sample.outlined == anchor then return end
@@ -139,13 +166,16 @@ end
 local groupTileRegions = {
     { "hpBar", "Health", 1 }, { "targetPowerBar", "Power", 2 },
     { "incomingHealBar", "Absorb and heal prediction", 3 }, { "absorbBar", "Absorb and heal prediction", 3 },
-    { "nameText", "Name and texts", 5 }, { "hpText", "Name and texts", 5 },
+    { "nameText", "Name", 5 }, { "hpText", "HP Text", 5 },
+    { "roleIcon", "Status icons", 6 }, { "readyCheckIcon", "Status icons", 6 },
+    { "assistIcon", "Status icons", 6 }, { "summonIcon", "Status icons", 6 }, { "phaseIcon", "Status icons", 6 },
 }
 local function PaintGroupLinks(sample)
     local tiles = sample.groupTiles
     if not tiles then return end
     for i = 1, #tiles do
         local tf = tiles[i]:Frame()
+        M.FrameDefaults.SampleGroupIcons(tf, i, sample.part == "Status icons")
         for _, spec in ipairs(groupTileRegions) do
             local key, part, level = spec[1], spec[2], spec[3]
             local visual = tf[key]
@@ -255,6 +285,7 @@ local function CreateGroupStrip(sample)
                 showRestingIndicator = false, showPvPIndicator = false, showIncomingRes = false,
                 showStatusText = false, showThreat = false, showInlineToT = false,
             }
+            local tileBase = M.DeepCopy(tileConf)
             local tileMeta = {}
             local tileProfile = setmetatable({ [info.unit] = tileConf }, tileMeta)
             function tile:Compile()
@@ -275,9 +306,11 @@ local function CreateGroupStrip(sample)
                 end
                 local generalSize = db and db.general and tonumber(db.general.fontSize) or 14
                 local compactSize = math.max(8, math.min(11, generalSize - 3))
+                M.FrameDefaults.RestoreSample(tileConf, tileBase)
                 tileConf.nameFontSize = compactSize
                 tileConf.hpFontSize = compactSize
                 tileConf.hpTextRightFontSize = compactSize
+                M.FrameDefaults.Sample(tileConf, db)
                 tileMeta.__index = db
                 self._tileStamp, self._tileDB, self._tileSerial, self._tileShape = stamp, db, serial, sig
                 self.spec = MSUF.UF.Config.CompileSpec(info.unit, self.spec, true, tileProfile)
@@ -344,6 +377,7 @@ end
 function Sample:ShowPart(part)
     local detail, wasDetail = M.GlobalPage.IsEditorCastbarPart(part), self.hasDetail
     local timerDetail, wasTimerDetail = IsTimerOrGCDPart(part), self.isTimerDetail
+    local statusChanged = (self.part == "Status icons") ~= (part == "Status icons")
     self.part, self.hasDetail, self.isTimerDetail = part, detail, timerDetail
     if detail and not self.ui.castPreview then
         self.ui.castPreview = M.GlobalPage.BuildEditorCastbarPreview(self.detail, self.ui, self.castSlot)
@@ -382,6 +416,8 @@ function Sample:ShowPart(part)
                 for i = 1, #self.groupTiles do self.groupTiles[i]:Show() end
                 PaintGroupLinks(self)
             end
+        elseif statusChanged then
+            PaintGroupLinks(self)
         end
         Highlight(self)
     end
@@ -429,7 +465,7 @@ function Sample.Attach(parent, ui)
     hint:SetBackdropColor(bg[1], bg[2], bg[3], 0.78)
     hint:SetBackdropBorderColor(br[1], br[2], br[3], 0.55)
     local hintText = M.Theme.Font(hint, "GameFontHighlightSmall",
-        M.Tr("Style preview — click any part to edit. Move frames in Unit Frames or Group Frames."),
+        M.Tr("Click a part to edit it."),
         M.Theme.colors.muted, "body")
     hintText:SetPoint("LEFT", hint, "LEFT", 10, 0)
     hintText:SetPoint("RIGHT", hint, "RIGHT", -10, 0)
@@ -438,7 +474,7 @@ function Sample.Attach(parent, ui)
     hint:SetScript("OnSizeChanged", function(self) self:SetHeight(math.max(24, (hintText:GetStringHeight() or 0) + 10)) end)
     sample.modeHint, sample.modeHintText = hint, hintText
     sample.root = MSUF.GF.NewPreviewScene(body)
-    sample.unit = sample.root:Unit("player", { sample = { omitUnitAuras = true, resting = false, pvp = nil, leader = false } })
+    sample.unit = sample.root:Unit("player", { sample = { omitUnitAuras = true, resting = false, pvp = nil, leader = true } })
     -- Compile only the dummy geometry over the active shared profile. Player overrides never enter the sample.
     local meta = {}
     local profile = setmetatable({ player = {
@@ -451,6 +487,7 @@ function Sample.Attach(parent, ui)
         showCombatStateIndicator = false, showRestingIndicator = false, showPvpIndicator = false,
         showLevelIndicator = false, showIncomingResIndicator = false, showStatusText = false,
     } }, meta)
+    local unitBase = M.DeepCopy(profile.player)
     function sample.unit:Compile()
         local db = MSUF.UF.Config.GetDB()
         local apply, history = MSUF.ApplyService, MSUF.History
@@ -466,6 +503,8 @@ function Sample.Attach(parent, ui)
             and not (history and history.IsHistoryWriteOpen()) then
             return self.spec
         end
+        M.FrameDefaults.RestoreSample(profile.player, unitBase)
+        M.FrameDefaults.Sample(profile.player, db)
         meta.__index = db
         self._unitStamp, self._unitDB, self._unitSerial, self._unitShape = stamp, db, serial, sig
         -- The four shared aura workbenches own their paint. Skip private player aura configuration.

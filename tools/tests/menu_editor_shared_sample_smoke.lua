@@ -21,14 +21,31 @@ mw:RunTimers()
 db.auras3.shared.styleScopeDisabled = { player = true }
 db.auras3.shared.iconShapeFollowSharedScopes = { focus = true }
 local originalAuras = H.Literal(db.auras3)
+M.EditorShell.RememberMode("all")
 local ui = assert(M.EditorPilot.Open("all frames"))
 ui.body:SetSize(1250, 540)
 ui.inspectorPanel:SetSize(380, 470)
 ui:Layout()
 mw:RunTimers()
+assert(ui.inspectorMode == "basics", "Frame Defaults inherited Full list from a frame editor")
+World.FireScript(ui.allButton, "OnClick", "LeftButton")
+assert(ui.inspectorMode == "all")
+World.FireScript(ui.basicButton, "OnClick", "LeftButton")
+assert(ui.inspectorMode == "basics" and M.EditorShell.DefaultMode() == "all", "Frame Defaults changed the frame editor mode")
+M.EditorShell.RememberMode("basics")
 local sample = assert(ui.sharedSample, "missing common dummy")
+if client == "Mainline" then
+    assert(ui:SelectPart("Bar animation", true))
+    local preview
+    for _, button in ipairs(ui.actionButtons) do
+        if button:IsVisible() and button.action.label == "Preview new icons" then preview = button end
+    end
+    assert(preview, "missing icon animation replay"):Click("LeftButton")
+    for _, aura in ipairs(sample.auras) do assert(aura.bench.motionEnabled) end
+    assert(H.Literal(db.auras3) == originalAuras, "replay changed aura settings")
+end
 assert(ui:SelectPart("Health"))
-assert(ui.scopeBadge.label:GetText() == M.Format("Applies to: %s", M.Tr("Unit Frames and Group Frames")), "shared health styling scope")
+assert(not ui.scopeBadge:IsShown() and ui.headerSubtitle:GetText() == M.Tr("Unit Frames and Group Frames"), "shared health styling scope")
 assert(H.Literal(db.auras3) == originalAuras, "opening shared dummy materialized private aura settings")
 assert(sample.host:IsVisible() and sample.root:IsActive())
 local spec = assert(sample.unit:Frame().MSUFSpec)
@@ -93,11 +110,11 @@ local function Visible(region)
     return true
 end
 for _, link in ipairs({
-    { "hpBar", "Health" }, { "targetPowerBar", "Power" }, { "nameText", "Name and texts" },
+    { "hpBar", "Health" }, { "targetPowerBar", "Power" }, { "nameText", "Name" }, { "hpText", "HP Text" },
     { "body", "Health" }, { "raidTargetIcon", "Status icons" },
     { "incomingHealBar", "Absorb and heal prediction" },
     { "buff", "Auras" }, { "debuff", "Auras" }, { "playerDefensives", "Auras" },
-    { "targetDots", "Auras" }, { "gf1_hpBar", "Health" }, { "gf2_nameText", "Name and texts" }, { "cast", "Castbar" },
+    { "targetDots", "Auras" }, { "gf1_hpBar", "Health" }, { "gf2_nameText", "Name" }, { "cast", "Castbar" },
 }) do
     local button = assert(sample.links[link[1]], link[1])
     assert(button:IsVisible(), link[1])
@@ -142,7 +159,7 @@ end
 Pick(preview.unitButton, "target")
 assert(preview.paintedUnit == "target" and ui.inspectedKey == "Castbar" and ui.scope == "all frames")
 assert(preview.unitButton._msuf2Label:GetText() == M.Format("Preview as %s", M.Tr("Target")))
-assert(ui.scopeBadge.label:GetText() == M.Format("Applies to: %s", M.Tr("Unit Frames")), "preview choice changed shared castbar scope")
+assert(not ui.scopeBadge:IsShown() and ui.headerSubtitle:GetText() == M.Tr("Unit Frames"), "preview choice changed shared castbar scope")
 Pick(preview.typeButton, "Channel ticks")
 assert(ui.inspectedKey == "Channel ticks" and preview.typeButton:GetValue() == "Channel ticks" and preview.paintedKind == "channel")
 assert(ui:SelectPart("Interrupt and latency"))
@@ -178,7 +195,7 @@ if ui.partByKey["GCD bar"] then
     local width, height = cast:GetSize()
     local scale = cast:GetScale()
     Pick(preview.typeButton, "GCD bar")
-    assert(ui.scopeBadge.label:GetText() == M.Format("Applies to: %s", M.Tr("Player")), "global cooldown applies to the player")
+    assert(not ui.scopeBadge:IsShown() and ui.headerSubtitle:GetText() == M.Tr("Player"), "global cooldown applies to the player")
     assert(preview.gcdFrame:IsVisible() and not preview.root:IsActive() and not preview.box:GetScript("OnUpdate"))
     local gcdSide, gcdParent, gcdAnchor, gcdX, gcdY = preview.gcdFrame:GetPoint()
     assert(castSide == gcdSide and castParent == gcdParent and castAnchor == gcdAnchor and castX == gcdX and castY == gcdY,
@@ -404,4 +421,498 @@ do
     assert(not unitFrame._msufRUF_Applied and not tileFrame._msufRUF_Applied,
         "UnitScene failed to clear rounded/slanted state when turning Frame shape off")
 end
+do
+    local editor = assert(M.EditorPilot.Open("all frames"))
+    local setting
+    for _, row in ipairs(editor.partByKey.Castbar.settings) do
+        if row.savedKey == "general.castbarShowGlow" then setting = row break end
+    end
+    assert(setting and editor:Reveal("all frames", "Castbar", setting), "no shared castbar glow switch")
+    local widget = assert(editor.unitEditorWidgets[setting.key])
+    local preview = editor.castPreview
+    editor.listScroll:SetHeight(5000)
+    editor.listScroll:SetVerticalScroll(0)
+    editor:Paint()
+    local function GlowSwitch()
+        for _, row in ipairs(editor.listRows) do
+            if row:IsVisible() and row.hit.switch == setting then return row.presence end
+        end
+        error("missing glow switch in the parts list")
+    end
+    for _, enabled in ipairs({ true, false, true }) do
+        if widget._msuf2CommandAction.get() ~= enabled then widget:Click("LeftButton") end
+        mw:RunTimers()
+        preview.progress = .85
+        preview:Animate()
+        local glow = preview.frame.statusBar._msufGlowOverlay
+        assert(GlowSwitch().on == enabled and db.general.castbarShowGlow == enabled, "glow switches disagree")
+        assert(glow and glow:IsVisible() == enabled and (not enabled or glow:GetAlpha() > .6), "shared glow did not follow its switch")
+    end
+    GlowSwitch():Click("LeftButton")
+    mw:RunTimers()
+    assert(not widget._msuf2CommandAction.get() and not preview.frame.statusBar._msufGlowOverlay:IsShown())
+end
 print("PASS " .. client .. ": shared dummy, single selected cast/timer, two-way navigation, unchanged profile and hidden lifecycle")
+
+-- Clipped preview handles must offer the covered element before opening a part.
+do
+    local w = mw
+    local function Click(widget) World.FireScript(widget, "OnClick", "LeftButton") end
+    w.env.GetCursorPosition = function() return 360, 240 end
+    w.env.IsModifierKeyDown = function() return false end
+    w.env.IsControlKeyDown, w.env.IsShiftKeyDown = w.env.IsModifierKeyDown, w.env.IsModifierKeyDown
+    local choices, pick, anchor
+    local original = M.Widgets.OpenDropdown
+    M.Widgets.OpenDropdown = function(owner, values, _, select)
+        choices, pick, anchor = values, select, owner
+        return original(owner, values, _, select)
+    end
+    local function Test(page, top, under)
+        local group, defaults = page == "party", page == "all frames"
+        local ui = assert(group and M.GroupEditor.Open(page) or M.EditorPilot.Open(page))
+        w:RunTimers()
+        local box = group and ui.groupBox or defaults and ui.sharedSample or ui.unitBox
+        local first, second
+        for key, handle in pairs(box.links or box._handleList or box.handles) do
+            local id = defaults and key or handle._key
+            if id == top then first = handle end
+            if id == under then second = handle end
+            handle.GetRect = function() return (id == top or id == under) and 175 or 0, 115, 20, 20 end
+            handle.GetEffectiveScale = function() return 2 end
+        end
+        assert(first and second and first:IsVisible() and second:IsVisible(), page)
+        local previous, active = ui.inspectedKey, box._selectedHandle
+        choices, pick = nil, nil
+        if not defaults then
+            World.FireScript(first, "OnMouseDown", "LeftButton")
+            World.FireScript(first, "OnMouseUp", "LeftButton")
+        end
+        Click(first)
+        assert(choices and #choices == 2, page .. " did not offer both targets")
+        assert(ui.inspectedKey == previous and box._selectedHandle == active, page .. " navigated before choice")
+        assert(choices[1].value == first and choices[2].value == second)
+        anchor._msuf2DropdownFocus(choices[2])
+        if not defaults then assert(second._hovering) end
+        anchor._msuf2DropdownFocus(nil)
+        assert(M.Widgets.IsDropdownOpen(anchor))
+        M.Widgets.CloseDropdown()
+        pick(choices[2].value)
+        w:RunTimers()
+        local expected = defaults and "Name" or group and "Debuffs" or "Name and texts"
+        assert(ui.inspectedKey == expected, page .. " wrong inspector: " .. tostring(ui.inspectedKey))
+        if page == "target" then assert(ui.inspectedSetting, "missing text size") end
+        if not defaults then assert(box._selectedHandle == second) end
+    end
+    Test("target", "hp", "name")
+    Test("party", "buff", "debuff")
+    Test("all frames", "body", "nameText")
+    if client == "Forever" then
+        assert(M.Open("swingtimers"))
+        w:RunTimers()
+        local swing = assert(M.cache.swingtimers.context._msuf2SwingTimerPreview)
+        local targets = swing.samples.main.hitTargets
+        local function Hit() return 350, 230, 20, 20 end
+        for _, target in ipairs({ targets.bar, targets.background, targets.borders[1], targets.borders[2] }) do
+            target.GetRect, target.GetEffectiveScale = Hit, function() return 1 end
+            target:Show()
+        end
+        choices, pick = nil, nil
+        Click(targets.bar)
+        assert(choices and #choices == 3, "the border must be offered once alongside the bar and background")
+        local opened
+        local focus = M.OpenExactSettingControl
+        M.OpenExactSettingControl = function(key) opened = key return true end
+        M.Widgets.CloseDropdown()
+        pick(targets.background)
+        assert(opened == "swingTimers.main.backgroundTexture")
+        M.OpenExactSettingControl = focus
+    end
+    M.Widgets.OpenDropdown = original
+end
+print("PASS " .. client .. ": preview overlap picker and inspector")
+
+-- The gesture paints contrast without editing layer visibility. Physical
+-- coordinates here include UI scale, like GetCursorPosition in the client.
+do
+    local env, helpers = mw.env, M.PreviewHelpers
+    local x, alt = 112, false
+    env.GetCurrentKeyBoardFocus = function() return nil end
+    env.IsAltKeyDown = function() return alt end
+    env.IsMouseButtonDown = function() return true end
+    env.GetCursorPosition = function() return x, 110 end
+    local snap = M.GetPersistentMenuStateTable("previewSnap")
+    snap.off = true
+    local function Exercise(group)
+        local ui = group and M.GroupEditor.Open("party") or M.EditorPilot.Open("target")
+        ui.body:SetSize(1250, 540)
+        mw:RunTimers()
+        local box = group and ui.groupBox or ui.unitBox
+        box:SetSize(630, 430)
+        local surface, driver = box._stage or box.canvas, box._dragFrame or box.dragFrame
+        surface:SetSize(610, 360)
+        if group then box:Refresh() else mw.core.UFPreview.Refresh(box) end
+        mw:RunTimers()
+        local name, icon
+        for i, handle in ipairs(box._handleList or box.handles) do
+            local left = 400 + i * 50
+            if handle._key == (group and "nameText" or "name") then name, left = handle, 50 end
+            if handle._key == (group and "buff" or "auraBuffs") then icon, left = handle, 80 end
+            handle.GetRect = function() return left, 50, 12, 12 end
+            handle.GetEffectiveScale = function() return 2 end
+            handle._msufPreviewSnapInsetX, handle._msufPreviewSnapInsetY = 0, 0
+        end
+        assert(name and name:IsVisible() and icon and icon:IsVisible(), "missing sample targets")
+        local region = group and icon or icon._msufAuraDragVisual
+        local alpha = region:GetAlpha()
+        local flags = H.Literal(box.layerVisibility)
+        local function Click(button) World.FireScript(button, "OnClick", "LeftButton") end
+        assert(not (box._layers or box.sidebar or box._msuf2LayersButton), "legacy Preview Layers in editor")
+        local zoomIn, zoomOut = box._zoomInButton or box.zoomInButton, box._zoomOutButton or box.zoomOutButton
+        local fit = box._zoomFitButton or box.zoomFitButton
+        assert(zoomIn:IsVisible() and zoomOut:IsVisible() and fit:IsVisible())
+        local previous = box._selectedHandle
+        Click(fit)
+        Click(zoomIn)
+        local zoom = assert(box._manualZoom)
+        Click(zoomOut)
+        assert(box._manualZoom < zoom, "zoom buttons did not change scale")
+        box._zoomPanX, box._zoomPanY = 15, -12
+        Click(fit)
+        mw:RunTimers()
+        assert(not box._manualZoom and box._zoomPanX == 0 and box._zoomPanY == 0 and box._selectedHandle == previous)
+        local prefs = M.GetPersistentMenuStateTable("smartPreview")
+        prefs.off = true -- a retired preference must not silently disable the editor
+        local function Move(dx)
+            x = 112 + dx
+            World.FireScript(driver, "OnUpdate", .016)
+        end
+        x = 112
+        World.FireScript(name, "OnMouseDown", "LeftButton")
+        assert(region:GetAlpha() == alpha, "press alone faded the preview")
+        Move(12)
+        local state = assert(box._smartPreview)
+        assert(state.active == name and region:GetAlpha() < alpha and state.shown == 0, "missing contrast on drag")
+        alt = true
+        Move(12)
+        assert(region:GetAlpha() == alpha, "Alt did not restore the layer at rest")
+        assert(state.hintText:GetText() == M.Tr("Free movement, full visibility"), "Alt feedback")
+        alt = false
+        Move(39)
+        assert(region:GetAlpha() == alpha and state.shown == 1, "collision did not reveal its target")
+        assert(state.hintText:GetText():find(M.Tr("Name"), 1, true) and state.hintText:GetText():find(M.Tr("Buffs"), 1, true),
+            "missing active part or overlap target: " .. state.hintText:GetText())
+        Move(30)
+        assert(region:GetAlpha() == alpha and state.shown == 0, "edge hysteresis")
+        Move(12)
+        assert(region:GetAlpha() < alpha, "cleared collision kept the target lit")
+        World.FireScript(name, "OnMouseUp", "LeftButton")
+        mw:RunTimers()
+        assert(not state.active and state.shown == 0 and not state.hint:IsShown())
+        assert(region:GetAlpha() == alpha and flags == H.Literal(box.layerVisibility), "release changed a layer")
+        helpers.SmartPreview.Pin(box, "buff", true)
+        helpers.SmartPreview.Begin(box, surface, name, { name, icon })
+        helpers.SmartPreview.Update(box, 10, 0)
+        assert(region:GetAlpha() == alpha, "pinned visibility was lost")
+        helpers.SmartPreview.Pin(box, "buff", false)
+        helpers.SmartPreview.End(box)
+        if group then
+            -- Three simultaneous samples would otherwise light up the
+            -- entire stack. A fourth, manually pinned icon stays independent.
+            local function Effect(key, offset)
+                local effect = env.CreateFrame("Frame", nil, surface)
+                effect._previewLayerKey = key
+                effect.GetRect = function() return 80 + offset, 50, 12, 12 end
+                effect.GetEffectiveScale = function() return 2 end
+                effect:SetAlpha(.75)
+                return effect
+            end
+            local one, two, pin = Effect("status", 4), Effect("external", 8), Effect("si", 0)
+            local base = one:GetAlpha()
+            local smart = helpers.SmartPreview
+            smart.Pin(box, "si", true)
+            smart.Begin(box, surface, name, { name, icon, one, two, pin }, nil, nil, function(h) return h._previewLayerKey end)
+            smart.Update(box, 60, 0)
+            assert(state.focus and state.focus.handle == icon and state.shown == 2 and state.hintText:GetText():find("+2", 1, true))
+            assert(one:GetAlpha() < base and two:GetAlpha() < base and pin:GetAlpha() == base)
+            smart.Update(box, 68, 0)
+            assert(state.focus.handle == one and one:GetAlpha() == base and region:GetAlpha() < alpha)
+            two:SetAlpha(base)
+            smart.Repaint(box)
+            assert(two:GetAlpha() < base, "repaint lost crowd contrast")
+            alt = true
+            smart.Update(box, 68, 0)
+            assert(not state.focus and one:GetAlpha() == base and two:GetAlpha() == base and region:GetAlpha() == alpha)
+            alt = false
+            smart.Update(box, 60, 0)
+            smart.End(box)
+            smart.Pin(box, "si", false)
+            assert(not state.focus and one:GetAlpha() == base and two:GetAlpha() == base and region:GetAlpha() == alpha)
+            one:Hide() two:Hide() pin:Hide()
+            M.gfPreviewSoloLayer = "text"
+            helpers.SmartPreview.Begin(box, surface, name, { name, icon })
+            assert(state.active and M.gfPreviewSoloLayer == "text", "foreign solo layer suppressed Smart Preview")
+            helpers.SmartPreview.End(box)
+            M.gfPreviewSoloLayer = nil
+        end
+        local label = {
+            IsVisible = function() return true end, GetEffectiveScale = function() return 2 end,
+            GetRect = function() return 10, 20, 100, 30 end,
+            _msufEngineVisual = { GetStringWidth = function() return 18 end, GetJustifyH = function() return "RIGHT" end },
+        }
+        local left, _, right = helpers.PreviewRect(label)
+        assert(left == 202 and right == 220 and helpers.PreviewRect(label, true) == 20,
+            "a status label used its entire click target for collisions")
+        assert(prefs.off == true, "editor overwrote the preference of an independent preview")
+        prefs.off = nil
+        local smart = helpers.SmartPreview
+        smart.Begin(box, surface, name, { name, icon })
+        smart.Update(box, 12, 0)
+        World.FireScript(box, "OnHide")
+        assert(not state.active and region:GetAlpha() == alpha and flags == H.Literal(box.layerVisibility))
+    end
+    Exercise(true)
+    Exercise(false)
+end
+print("PASS " .. client .. ": smart preview motion, overlap, zoom and restoration")
+
+-- WoW can keep sending every event to the top button after a different
+-- part was picked. Give the fixture overlapping hit rectangles, then drive
+-- the real press, drag, release and trailing button click in both directions.
+do
+    local x, y = 110, 110
+    local env = mw.env
+    env.GetCursorPosition = function() return x, y end
+    env.IsModifierKeyDown = function() return false end
+    env.IsAltKeyDown = function() return false end
+    env.IsControlKeyDown = function() return false end
+    env.IsShiftKeyDown = function() return false end
+    local original = M.Widgets.OpenDropdown
+    local choose
+    M.Widgets.OpenDropdown = function(owner, rows, current, action)
+        choose = action
+        return original(owner, rows, current, action)
+    end
+    local function Fire(handle, event, down) World.FireScript(handle, event, "LeftButton", down) end
+    local function Exercise(group)
+        db.target.texLayerEnabled = true
+        local ui = group and M.GroupEditor.Open("party") or M.EditorPilot.Open("target")
+        ui.body:SetSize(1250, 540)
+        mw:RunTimers()
+        local box = group and ui.groupBox or ui.unitBox
+        local surface, driver = box._stage or box.canvas, box._dragFrame or box.dragFrame
+        box:SetSize(630, 430)
+        surface:SetSize(610, 360)
+        if group then box:Refresh() else mw.core.UFPreview.Refresh(box) end
+        mw:RunTimers()
+        local top, under
+        for i, h in pairs(box._handleList or box.handles) do
+            local left = 400 + i * 50
+            if h._key == (group and "hpText" or "texLayer") then top, left = h, 45 end
+            if h._key == (group and "nameText" or "statusIncomingRes") then under, left = h, 50 end
+            h.GetRect = function() return left, 50, 16, 16 end
+            h.GetEffectiveScale = function() return 2 end
+            h._msufPreviewSnapInsetX, h._msufPreviewSnapInsetY = 0, 0
+        end
+        assert(top and top:IsVisible() and under and under:IsVisible(), "missing stacked controls")
+        local function Pick(source, target)
+            x, y, choose = 110, 110, nil
+            Fire(source, "OnMouseDown")
+            Fire(source, "OnClick", true)
+            x = x + 1
+            World.FireScript(driver, "OnUpdate", .016)
+            Fire(source, "OnMouseUp")
+            Fire(source, "OnClick", false)
+            assert(choose, "stationary click must offer the stack")
+            M.Widgets.CloseDropdown()
+            choose(target)
+            mw:RunTimers()
+            assert(box._selectedHandle == target and box._msuf2PickedDrag == target, target._key)
+        end
+        local function Read(h)
+            if not group then return mw.core.UFPreviewSelection.ReadOffsets(h) end
+            local a, b = M.TextSlotOffsetKeys(h._cfgTextKind, h._cfgTextSlot)
+            local c = M.GroupPreviewModel.Conf("party")
+            return c[a] or 0, c[b] or 0
+        end
+        local function Drag(source, target, dx, dy)
+            local bx, by = Read(source)
+            local ax, ay = Read(target)
+            local texture = not group and box.mock.texLayers[1]
+            local alpha = texture and texture:GetAlpha()
+            Fire(source, "OnMouseDown")
+            Fire(source, "OnClick", true)
+            Fire(source, "OnDragStart")
+            assert(driver._handle == target, "top control stole " .. target._key)
+            local scale = group and (target._previewScale or box._mock._previewScale) * env.UIParent:GetEffectiveScale()
+                or box._mockEffectiveScale * surface:GetEffectiveScale()
+            x, y = x + dx * scale, y + dy * scale
+            World.FireScript(driver, "OnUpdate", .016)
+            local hint = box._smartPreview.hintText:GetText()
+            assert(hint:find(box._msuf2PickedLabel, 1, true) and not hint:find(M.PreviewHelpers.PreviewStackHint(), 1, true),
+                "drag hint did not name the chosen part")
+            if texture and target == under then assert(texture:GetAlpha() < alpha, "texture obscures selected icon") end
+            Fire(source, "OnDragStop")
+            Fire(source, "OnMouseUp")
+            Fire(source, "OnClick", false)
+            mw:RunTimers()
+            assert(not driver._handle and not box._msuf2PickedDrag and box._selectedHandle == target, "stale drag ownership")
+            if texture then assert(texture:GetAlpha() == alpha, "texture contrast leaked") end
+            local sx, sy = Read(source)
+            local tx, ty = Read(target)
+            assert(bx == sx and by == sy, "also moved " .. source._key)
+            assert(tx == ax + dx and ty == ay + dy, "wrong final offsets for " .. target._key .. " " .. tx .. " " .. ty)
+        end
+        Pick(top, under)
+        if group then
+            under._locked = true
+            Fire(top, "OnMouseDown")
+            assert(driver._handle == under and not under._dragging and not top._dragging, "locked part moved a neighbour")
+            Fire(top, "OnDragStop")
+            Fire(top, "OnMouseUp")
+            Fire(top, "OnClick", false)
+            assert(not driver._handle and box._selectedHandle == under)
+            under._locked = false
+        end
+        Pick(top, under)
+        Drag(top, under, 10, 7)
+        if not group then
+            -- A status icon expands the fit bounds without leaving the canvas.
+            -- Other elements, notably the castbar, must stay where they were.
+            mw.core.UFPreviewZoomPan.SetZoom(box, nil)
+            mw:RunTimers()
+            local function View()
+                local _, _, _, cx, cy = box.mock.cast:GetPoint(1)
+                return H.Literal({ box._mockScale, box._mockBaseOffsetX, box._mockBaseOffsetY, cx, cy,
+                    db.general.castbarTargetOffsetX, db.general.castbarTargetOffsetY })
+            end
+            Pick(top, under)
+            local view = View()
+            Drag(top, under, 64, 62)
+            mw.core.UFPreview.Refresh(box)
+            assert(View() == view, "releasing a visible icon shifted the castbar " .. view .. " => " .. View())
+            mw.core.UFPreviewZoomPan.SetZoom(box, nil)
+            mw:RunTimers()
+            assert(not box._releasedView, "explicit Fit did not release drag view")
+        end
+        Pick(under, top)
+        Drag(under, top, -11, 8)
+    end
+    Exercise(false)
+    Exercise(true)
+    M.Widgets.OpenDropdown = original
+end
+print("PASS " .. client .. ": explicit overlap choice owns one drag")
+
+-- Press the moving visual, then release after its animation advanced. Use
+-- the real editor, native click sequence and controlled screen coordinates.
+do
+    local x, y = 0, 0
+    local w = World.Open(root, client, {
+        beforeCore = function(fixture)
+            World.InstallNativeUnitInputs(fixture)
+            fixture.env.GetCursorPosition = function() return x, y end
+            fixture.env.IsMouseButtonDown = function() return true end
+            local function Released() return false end
+            fixture.env.IsAltKeyDown, fixture.env.IsShiftKeyDown = Released, Released
+            fixture.env.IsControlKeyDown, fixture.env.IsModifierKeyDown = Released, Released
+        end,
+        clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
+    })
+    local menu, core, config = w.M, w.core, w.env.MSUF_DB
+    assert(menu.Open("home") ~= false)
+    w:RunTimers()
+    local function Rect(region, l, b, width, height)
+        region.GetRect = function(self)
+            local s = self:GetEffectiveScale()
+            return l / s, b / s, width / s, height / s
+        end
+    end
+    local function Click(button, cx, cy, during)
+        x, y = cx, cy
+        World.FireScript(button, "OnMouseDown", "LeftButton")
+        World.FireScript(button, "OnClick", "LeftButton", true)
+        if during then during() end
+        World.FireScript(button, "OnMouseUp", "LeftButton")
+        World.FireScript(button, "OnClick", "LeftButton", false)
+        w:RunTimers()
+    end
+    local function Expect(editor, key)
+        local setting = editor.inspectedSetting
+        assert(setting and setting.savedKey == key, key .. " expected, got " .. tostring(setting and setting.savedKey))
+    end
+    config.general.castbarShowSpark = true
+    local function Exercise(group)
+        local conf = group and config.gf_party or config.target
+        conf.enabled, conf.portraitMode, conf.portraitBorderStyle, conf.portraitShape = true, "LEFT", "SOLID", "CIRCLE"
+        core.GF.InvalidateConfCache()
+        local editor = assert(group and menu.GroupEditor.Open("party") or menu.EditorPilot.Open("target"))
+        editor.body:SetSize(1250, 540)
+        editor:Layout()
+        w:RunTimers()
+        local box = group and editor.groupBox or editor.unitBox
+        box:SetSize(630, 430)
+        local canvas = box._stage or box.canvas
+        canvas:SetSize(610, 360)
+        if group then box:Refresh() else core.UFPreview.Refresh(box) end
+        w:RunTimers()
+        local frame = group and box._mock._cell or box._unitScene.frame
+        for i, handle in pairs(box._handleList or box.handles) do Rect(handle, 810 + 40 * i, 400, 12, 12) end
+        local portrait = group and box._handles.portrait or box.handlePortrait
+        Rect(portrait, 120, 125, 50, 50)
+        Rect(frame.MSUFPortraitHolder, 120, 125, 50, 50)
+        assert(not menu.EditorPreview.DetailAt(box, portrait, 145, 150), "portrait centre is not its border")
+        assert(not menu.EditorPreview.DetailAt(box, portrait, 121, 126), "empty corner counted as a ring")
+        Click(portrait, 168, 150)
+        Expect(editor, (group and "gf_party" or "target") .. ".portraitBorderStyle")
+        local buffs = group and box._handles.buff or box.handleAuraBuffs
+        local icon = frame._msufGFFrameAuraPreviews[1]
+        Rect(buffs, 110, 85, 40, 30)
+        Rect(icon._timer, 123, 89, 13, 16)
+        Rect(icon._stack, 105, 82, 12, 11)
+        Click(buffs, 129, 97)
+        Expect(editor, group and "gf_party.auras.buff.cooldownSize" or "auras3.perUnit.target.layout.buffCooldownTextSize")
+        Click(buffs, 111, 87)
+        Expect(editor, group and "gf_party.auras.buff.stackSize" or "auras3.perUnit.target.layout.buffStackTextSize")
+        return box
+    end
+    Exercise(true)
+    local box = Exercise(false)
+    local cast = box._castScene:Frame()
+    Rect(box.handleCastbar, 100, 100, 200, 30)
+    Rect(cast.spark, 155, 100, 10, 30)
+    Rect(cast.statusBar, 100, 100, 200, 30)
+    Rect(cast.statusBar:GetStatusBarTexture(), 100, 100, 60, 30)
+    Click(box.handleCastbar, 161, 114, function() Rect(cast.spark, 200, 100, 10, 30) end)
+    local shared = menu.cache.frame_defaults.editorUI
+    Expect(shared, "general.castbarShowSpark")
+    assert(menu.GoBackPage())
+    w:RunTimers()
+    assert(menu.activeKey == "uf_editor" and menu.EditorPreview.Attached(box, "target"))
+    Click(box.handlePortrait, 168, 150)
+    Expect(menu.cache.uf_editor.editorUI, "target.portraitBorderStyle")
+    Rect(cast.spark, 155, 100, 10, 30)
+    Click(box.handleCastbar, 161, 114)
+    assert(menu.activeKey == "frame_defaults")
+    Expect(shared, "general.castbarShowSpark")
+    local bar = shared.castPreview.frame
+    local button = assert(bar._msuf2DetailButton)
+    Rect(bar.statusBar, 100, 100, 200, 30)
+    Rect(bar.statusBar:GetStatusBarTexture(), 100, 100, 100, 30)
+    Rect(bar.spark, 150, 100, 14, 24)
+    Click(button, 137, 115)
+    Expect(shared, "general.castbarTexture")
+    Click(button, 246, 115)
+    Expect(shared, "general.castbarBackgroundTexture")
+    Click(button, 157, 112, function() Rect(bar.spark, 180, 100, 14, 24) end)
+    Expect(shared, "general.castbarShowSpark")
+    assert(shared:SelectPart("Auras", true))
+    w:RunTimers()
+    local sample = shared.sharedSample
+    for _, link in pairs(sample.links) do Rect(link, 871, 402, 30, 30) end
+    Rect(sample.links.buff, 100, 100, 100, 34)
+    local aura = sample.auras[1].bench.buttons[1]
+    Rect(aura.Count, 106, 108, 10, 12)
+    Click(sample.links.buff, 116, 114)
+    Expect(shared, "general.frameDefaults.stackTextSize")
+end
+print("PASS " .. client .. ": painted borders, aura labels and moving castbar details")

@@ -57,9 +57,26 @@ end
 
 Rows.ScopedInvoker = ScopedInvoker
 
+-- Resolve on click. Cached links outlive a unit tab, but row objects belong to one scope.
+function Rows.PartField(part, field)
+    if not part then return end
+    for _, row in ipairs(part.settings) do
+        if row.savedKey and row.savedKey:match("([^.]+)$") == field and not row.editorTwin then return row end
+    end
+end
+
+function Rows.SlotLabel(slot, label)
+    local side = slot == "left" and "Left" or slot == "right" and "Right" or "Center"
+    -- The dropdown changes what is displayed. The slider beside it only changes font size.
+    if label == "HP value" or label == "Power value" then
+        return M.Format("%s - %s / %% / %s", M.Tr(side), M.Tr(label), M.Tr("None"))
+    end
+    return M.Format("%s - %s", M.Tr(side), M.Tr(label))
+end
+
 function Rows.AddTextSlots(part, setting)
     if not setting.control:match("%.text%.%a+%.slot%.") or not setting.savedKey:find("Center", 1, true) then return end
-    local label = M.Tr(setting.control:match("%.slot%.size$") and "Font size" or setting.label)
+    local label = setting.control:match("%.slot%.size$") and "Font size" or setting.label
     for _, name in ipairs({ "Left", "Right", "Center" }) do
         local row = setting
         if name ~= "Center" then
@@ -70,7 +87,7 @@ function Rows.AddTextSlots(part, setting)
             part.settings[#part.settings + 1] = row
         end
         row.textSlot = name:lower()
-        row.label = label .. " - " .. M.Tr(name)
+        row.label = Rows.SlotLabel(row.textSlot, label)
         row.localizedLabel = true
     end
 end
@@ -131,17 +148,15 @@ function Rows.CanTurnOn(ui, part)
     return part.canToggle
 end
 -- A row no page reason speaks for waits for its part's own switch (the list checkbox) while that switch is off.
-local partSwitchReasons = setmetatable({}, { __mode = "k" })
 function Rows.PartSwitchReason(ui, scope, setting)
     local part = ui.partByKey[ui.inspectedKey]
     local switch = part.presence
     if not switch or switch == setting or not Rows.PartOff(ui, part) then return end
-    local reason = partSwitchReasons[switch]
-    if not reason then
-        reason = W.TurnOnReason(switch.label)
-        partSwitchReasons[switch] = reason
-    end
-    return reason()
+    -- The switch is on the part in the sidebar. Its catalog name ("Visible", "Enable", ...)
+    -- still identifies the link, but several parts can have that same name.
+    local label = ui.mod.adapter.PartLabel
+    local name = label and label(part, ui.scope) or part.label or part.key
+    return M.Format('Turn on "%s" to change this.', M.Tr(name)), switch.label
 end
 -- A greyed row names the switch it waits for at the right end of its own label line ("needs Health gradient ›"). The name is
 -- a link that reveals that switch; the page's own reason (W.TurnOnReason / TurnOffReason) hands it back as data: the label
@@ -149,9 +164,8 @@ end
 -- the reason text is in.
 local function NeedsGate(old, invoke)
     -- The page's own reason closures read their scope through the editor's invoke, like every other native gate.
-    local _, label, off, choice
-    if invoke then _, label, off, choice = invoke(W.DisabledReasonText, old, true) else _, label, off, choice = W.DisabledReasonText(old, true) end
-    return label, off, choice
+    if invoke then return invoke(W.DisabledReasonText, old, true) end
+    return W.DisabledReasonText(old, true)
 end
 -- The page names a switch by its full label ("Enable slanted bars"), the editor lists it shortened ("Slanted bars").
 -- Also matches dropdowns and segments that act as mode/on-off gates (e.g. Dispel border, Text shadow, Width mode).
@@ -226,19 +240,20 @@ end
 -- switch (its row says it once), the part's own list switch (the actions note says it once: Actions in EditorShellPanels) and the
 -- head of the block the row sits in. A label that names no switch stays plain text.
 function Rows.NeedsText(ui, setting, old, invoke)
-    local label, off, choice = NeedsGate(old, invoke)
+    local reason, label, off, choice = NeedsGate(old, invoke)
     -- A row set in Frame Defaults (Specs.SetInFrameDefaults) links to its switch there.
     if label and off == "home" then
         local goal = ui.scope ~= "all frames" and SwitchNamed(ui, M.Tr(label), true)
         if goal then return M.Format("Set in %s", M.Tr("Frame Defaults")) .. " ›", goal end
-        return
+        return reason
     end
     -- The page words the unit/group scope lock as "Use custom settings for this scope": the editor's override switch.
-    if not label or label == "Use custom settings for this scope" then return end
+    if not label then return reason end
+    if label == "Use custom settings for this scope" then return end
     label = M.Tr(label)
     local goal = SwitchNamed(ui, label)
     if off == "value" then
-        if not goal then return end
+        if not goal then return reason end
         if goal.part == ui.inspectedKey and goal.scope == ui.scope and UnderHead(ui, setting, goal.key) then return end
         local name = goal.name or label
         local where = Where(ui, goal)
@@ -278,6 +293,13 @@ local function LineRoom(holder, widget)
     local right = stop and width - stop:GetWidth() - 6 or width
     return right - left - (label:GetStringWidth() or 0) - gap, left
 end
+local function RevealReason(ui, target)
+    local owner = target.scope == ui.scope and ui or M.EditorPilot.Open(target.scope)
+    if owner and owner:Reveal(target.scope, target.part, target.key) then
+        local widget = owner.unitEditorWidgets and owner.unitEditorWidgets[target.key]
+        if widget then M.EditorPilot.Flash(widget, "warning") end
+    end
+end
 -- The line stands beside the row's label. One that does not fit there takes a line of its own, spacing.xs under the row's
 -- content, starting where the label starts; it wraps if it must, and the row grows by it (link.grown), so no label and no
 -- reason is cut.
@@ -303,11 +325,7 @@ function Rows.NeedsLine(holder, link, text, goal, ui, widget)
         link:SetScript("OnClick", function(self)
             local target = self.goal
             if not target or M.BlockCombatAction() then return end
-            local owner = target.scope == ui.scope and ui or M.EditorPilot.Open(target.scope)
-            if owner and owner:Reveal(target.scope, target.part, target.key) then
-                local widget = owner.unitEditorWidgets and owner.unitEditorWidgets[target.key]
-                if widget then M.EditorPilot.Flash(widget, "warning") end
-            end
+            M.NavigateMenu(RevealReason, ui, target)
         end)
     end
     link.goal, link.color = goal, goal and T.colors.accent or T.colors.muted
@@ -371,7 +389,9 @@ function Rows.PointToFrameSwitch(ui, scope)
 end
 -- The frame a cover speaks for is the one its row names, else the editor's own (ui.frameOffScope, read when the editor last painted):
 -- a companion tab (Pet Frames) has rows of the group's scope but no whole-group part to read it from.
-local function CoverClick(self) Rows.PointToFrameSwitch(self.ui, self.scope or self.ui.frameOffScope) end
+local function CoverClick(self)
+    M.NavigateMenu(Rows.PointToFrameSwitch, self.ui, self.scope or self.ui.frameOffScope)
+end
 local function CoverEnter(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine(M.EditorSpecs.FrameReason(self.scope or self.ui.frameOffScope), 1, 0.82, 0.35, true)
@@ -419,11 +439,23 @@ function Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, old, 
             Rows.FrameCover(holder, holder, ui, locked, widget._msuf2AppliedEnabled == nil, frameScope)
         end
         local greyed = widget._msuf2AppliedEnabled == false and not locked
-        if old and (greyed or needs) then
-            local text, goal
-            if greyed then text, goal = Rows.NeedsText(ui, setting, old, invoke) end
+        local text, goal
+        if greyed and old then
+            text, goal = Rows.NeedsText(ui, setting, old, invoke)
+        elseif not locked and not greyed and ui.scope ~= "all frames" and MSUF_DB.general.frameDefaults then
+            text, goal = M.FrameDefaults.Origin(setting)
+        end
+        if text or needs then
             needs = Rows.NeedsLine(holder, needs, text, goal, ui, widget)
             holder.needsLine = needs
+        end
+        if goal and goal.scope == "all frames" and not holder.RefreshDefaultNote then
+            -- Only a changed label can change row height. Avoid rebuilding the inspector on every slider tick.
+            holder.RefreshDefaultNote = function()
+                if not Active() or widget._msuf2AppliedEnabled == false then return end
+                local note = M.FrameDefaults.Origin(setting)
+                if note ~= (needs and needs:IsShown() and needs.needs or nil) then ui:RefreshSelection() end
+            end
         end
         -- PaintEntry can immediately reuse the values read by construction or OnShow.
         holder.editorControlRevision = ui.controlRevision
@@ -439,6 +471,13 @@ function Rows.SwitchLabel(row)
         return M.Format("%s - %s", M.Tr("Below"), M.Tr("Utility cooldown viewer"))
     end
     local label = row.label
+    if label == "Position" and row.control and row.control:match("%.portrait%.position$") then return "Side (left/right)" end
+    if label == "Size" and row.key:match("%.nameFontSize$") then return "Name font size" end
+    if label == "Foreground" then
+        if row.key:match("%.hpBarAlpha$") then return "Health bar opacity" end
+        if row.key:match("%.powerBarAlpha$") then return "Power bar opacity" end
+    end
+    if row.key == "player.detachedPowerBarHeight" then return "Detached height" end
     if row.kind ~= "toggle" or type(label) ~= "string" then return label end
     local rest = label:match("^Show (.+)$") or label:match("^Enable (.+)$")
     return rest and (rest:sub(1, 1):upper() .. rest:sub(2)) or label

@@ -169,7 +169,7 @@ local STATUS_CONTROLS = {
         { allowed = function(unit) return unit == "player" or unit == "target" or unit == "targettarget" or unit == "focustarget" or unit == "pettarget"
         or unit == "focus" end, inlineName = true, legacyLayer = "nameTextLayer", colorPrefix = "raidGroupName", copyProps = "show size anchor x y layer",
         copyExtra = WL("raidGroupNameStyle") }),
-    StatusControl("eliteicon", "Elite / Rare", "showEliteIcon", true, "eliteIcon", 20, "TOPRIGHT", STATUS_CORNER_ANCHORS, 2, 2, 7,
+    StatusControl("eliteicon", "Elite / Rare", "showEliteIcon", true, "eliteIcon", 20, "TOPRIGHT", STATUS_LEVEL_ANCHORS, 2, 2, 7,
         "MSUF_RefreshEliteIconFrames",
         { allowed = function(unit) return unit == "target" or unit == "focus" or unit == "targettarget" or unit == "focustarget" or unit == "pettarget"
         or unit == "boss" end, iconStyle = "eliteIconStyle", defaultIconStyle = "BLIZZARD", customIcon = "eliteIconCustomIcon" }),

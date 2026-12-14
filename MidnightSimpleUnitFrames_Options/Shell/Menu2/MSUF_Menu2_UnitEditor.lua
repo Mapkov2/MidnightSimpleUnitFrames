@@ -5,7 +5,7 @@ M.UnitEditor = Editor
 local SCOPES = M.EditorCatalog.Scopes("Unit frames")
 local UNIT_SCOPES = {}
 for _, scope in ipairs(SCOPES) do
-    if scope ~= "all frames" then UNIT_SCOPES[#UNIT_SCOPES + 1] = scope end
+    if scope ~= "all frames" and M.SupportsFrameScope(scope) then UNIT_SCOPES[#UNIT_SCOPES + 1] = scope end
 end
 local DEFAULTS_SCOPES = { "all frames" }
 local labels = { ["all frames"] = "Frame Defaults", player = "Player", target = "Target", targettarget = "Target of target",
@@ -213,6 +213,7 @@ local function Parts(scope)
     if scope == "all frames" then
         M.UnitEditorAuraRows.ArrangeAppearance(parts)
         M.UnitEditorSections.PrepareShared(parts)
+        M.FrameDefaults.Attach(parts)
     else parts = M.UnitEditorSections.Arrange(parts, scope) end
     if M.UnitEditorOverrides then M.UnitEditorOverrides.Decorate(parts, scope) end
     M.AuraLists.AddPart(parts, scope)
@@ -229,7 +230,7 @@ local function BuildUnit(parent, ui)
     function panel._msufAPI.ApplySettingsForKey(key)
         M.RequestUnitDomains(key, "MSUF2_UNIT_PREVIEW_APPLY", { preview = true, text = true, history = false })
     end
-    local box = MSUF.MSUF_Menu2_CreateUnitPreviewBox(parent, panel, math.max(parent:GetWidth(), 220), 330)
+    local box = MSUF.MSUF_Menu2_CreateUnitPreviewBox(parent, panel, math.max(parent:GetWidth(), 220), 330, { smartEditor = true })
     box._msuf2PinnedPreviewPageKey = "uf_editor"
     box:SetAllPoints(parent)
     box:SetClipsChildren(true)
@@ -237,7 +238,7 @@ local function BuildUnit(parent, ui)
     -- W/H stand on the bar from the first paint and go live when the Whole frame part is picked (PickPart).
     M.PreviewSelectionBar.SetFrameSize(box, false)
     panel.unitPreviewBox = box
-    if ui._msuf2BindPreviewBox then ui._msuf2BindPreviewBox(box, box.canvas, box.sidebar, box._msuf2SelectionBar) end
+    if ui._msuf2BindPreviewBox then ui._msuf2BindPreviewBox(box, box.canvas, box._msuf2SelectionBar) end
     function ui.previewSelected(tab, part, handle, source)
         if ui.scope ~= tab then return false end
         local selected = M.EditorPreview.InspectPart(ui, part, handle, source)
@@ -357,16 +358,17 @@ local groups = { ["Whole frame"] = "Whole frame", Health = "Bars", ["Frame shape
 local sharedPartGroup = {
     Health = "Bars", ["Bar gradients"] = "Bars", ["Outline and borders"] = "Bars", ["Frame shape"] = "Bars",
     Power = "Power, absorbs and effects", ["Absorb and heal prediction"] = "Power, absorbs and effects", ["Bar animation"] = "Power, absorbs and effects",
-    ["Name and texts"] = "Text, auras and icons", Auras = "Text, auras and icons", ["Status icons"] = "Text, auras and icons",
+    ["Name and texts"] = "Text", Name = "Text", ["HP Text"] = "Text", ["Power Text"] = "Text", ["Status text"] = "Text",
+    Auras = "Auras", ["Cooldown text"] = "Auras", ["Status icons"] = "Status icons", Portrait = "Portrait",
     Castbar = "Castbar and anchoring", ["Whole frame"] = "Castbar and anchoring",
     ["Interrupt and latency"] = "Castbar and anchoring", ["Channel ticks"] = "Castbar and anchoring",
     ["Empowered Casts"] = "Castbar and anchoring", ["Timer bars"] = "Castbar and anchoring", ["GCD bar"] = "Castbar and anchoring",
 }
-local sharedGroups = { "Bars", "Power, absorbs and effects", "Text, auras and icons", "Castbar and anchoring" }
+local sharedGroups = { "Bars", "Power, absorbs and effects", "Text", "Auras", "Status icons", "Portrait", "Castbar and anchoring" }
 local sharedRanks = {
     Health = 1, ["Bar gradients"] = 2, ["Outline and borders"] = 3, ["Frame shape"] = 4,
     Power = 1, ["Absorb and heal prediction"] = 2, ["Bar animation"] = 3,
-    ["Name and texts"] = 1, Auras = 2, ["Status icons"] = 3,
+    ["Name and texts"] = 1, Name = 2, ["HP Text"] = 3, ["Power Text"] = 4, ["Status text"] = 5, Auras = 1, ["Cooldown text"] = 2,
     Castbar = 1, ["Whole frame"] = 2,
 }
 for _, key in ipairs({ "Class resource", "Player power bar", "Extra health bar", "Alt mana bar", "Resource marks" }) do groups[key] = "Class resources" end
@@ -389,7 +391,7 @@ end
 function adapter.PartGroup(part, scope)
     if scope == "all frames" then
         if part.timer then return "Castbar and anchoring" end
-        return sharedPartGroup[part.key] or "Text, auras and icons"
+        return sharedPartGroup[part.key] or "Auras"
     end
     if part.key == "Castbar" then return "Castbar" end
     return part.category or groups[part.key] or "Auras"
@@ -673,12 +675,25 @@ function adapter.Actions(part, scope, ui)
     if scope ~= "all frames" and part.key == "Whole frame" then
         actions = { WholeFramePalette(ui, scope, part) }
         for _, key in ipairs({ "Health", "Text settings", "Visibility" }) do
-            local dest = ui.partByKey[key]
-            if dest then actions[#actions+1] = { label = adapter.PartLabel(dest, scope),
-                click = function() ui:SelectPart(dest.key, false, nil, "basics") end } end
+            actions[#actions+1] = M.EditorShellPanels.RelatedAction(ui, key)
         end
     end
     if part.appearanceKind then actions = M.UnitEditorAuraRows.AppearanceActions(ui, part) end
+    if MSUF.Client.IsRetail and (part.key == "Buffs" or part.key == "Debuffs" or part.key == "Bar animation") then
+        local replay = scope == "all frames"
+        actions = actions or {}
+        actions[#actions + 1] = {
+            label = replay and "Preview new icons" or "Animate new icons ›",
+            tip = { "Animate new icons", "New icons fade in. This setting applies to Unit Frames and Group Frames." },
+            click = function()
+                if M.BlockCombatAction() or ui.scope ~= scope or ui.inspectedKey ~= part.key then return end
+                if replay then return ui.sharedSample:PreviewNewIcons() end
+                return M.EditorPilot.RevealResult("auras3_styling", {
+                    controlId = "menu2.auras3_styling.auras.style.appearance.buff.animate-new-icons",
+                    settingKey = "auras3.shared.animateNewIcons", prepareKind = "auraStyleContainer", prepareValue = "buff" })
+            end,
+        }
+    end
     if part.textureSlot then
         actions = { { label = "Presets", enabled = M.UnitPage.FrameEnabled(scope),
             click = function(button) M.UnitPage.OpenEditorTexturePresets(ui, part.textureSlot, button) end } }
@@ -717,7 +732,7 @@ local function ResetAllFrameOverrides(ui)
     M.ShowPrompt("MSUF2_RESET_ALL_FRAME_OVERRIDES", {
         text = M.Tr("Reset the own bar and text values of all unit frames and group frames to Frame Defaults?"),
         onAccept = function()
-            M.RunWithHistory(M.Tr("Use Frame Defaults everywhere"), "framedefaults:reset-all-overrides", function()
+            M.RunWithHistory(M.Tr("Reset bars and fonts"), "framedefaults:reset-all-overrides", function()
                 M.GlobalBarsParts.ResetScopeOverrides(ui.ctx)
                 M.GlobalFontsParts.ResetFontOverrides(ui.ctx, M.GlobalPage.SCOPE_VALUES)
                 M.GroupPage.QueueGF(nil, "visual")
@@ -726,7 +741,7 @@ local function ResetAllFrameOverrides(ui)
             end)
             ui:RefreshSelection()
             if ui.sharedSample then ui.sharedSample:RequestRefresh() end
-            if M.ShowStatusFeedback then M.ShowStatusFeedback(M.Tr("Use Frame Defaults everywhere"), "ok", 1.5, true) end
+            if M.ShowStatusFeedback then M.ShowStatusFeedback(M.Tr("Reset bars and fonts"), "ok", 1.5, true) end
             return true
         end,
     })
@@ -745,17 +760,27 @@ end
 local defaultsTabs = { { value = "all frames", text = labels["all frames"] } }
 local defaultsAdapter = {}
 for key, value in pairs(adapter) do defaultsAdapter[key] = value end
-defaultsAdapter.HeaderSecondaryAction = nil
+function defaultsAdapter.HeaderSecondaryAction(_, ui)
+    return { label = "Apply to all…", role = "success", minWidth = 112,
+        enabled = function()
+            local part = ui.partByKey and ui.partByKey[ui.inspectedKey]
+            return part and part.hasDefaults == true
+        end,
+        tip = { "Apply to all…", "Keep custom values" },
+        click = function(button) M.FrameDefaults.Apply(ui, button) end }
+end
 defaultsAdapter.KeepGroupOrder = true
 defaultsAdapter.NoPinGlobal = true
 function defaultsAdapter.ScopeTabs() return defaultsTabs end
-function defaultsAdapter.HeaderSubtitle() return "Defaults for Unit Frames and Group Frames" end
+function defaultsAdapter.HeaderSubtitle()
+    return M.Tr("All supported frames")
+end
 function defaultsAdapter.HeaderAction(_, ui)
     return {
-        label = "Use Frame Defaults everywhere",
+        label = "Reset bars and fonts",
         role = "reset",
         enabled = HasAnyFrameOverrides,
-        tip = { "Use Frame Defaults everywhere", "Resets the own bar and text values of all unit frames and group frames to Frame Defaults." },
+        tip = { "Reset bars and fonts", "Resets the own bar and text values of all unit frames and group frames to Frame Defaults." },
         click = function() ResetAllFrameOverrides(ui) end,
     }
 end
@@ -770,7 +795,8 @@ local function BindRefresh(ctx, ui)
         if M.activeKey ~= ctx.key or not ctx.wrapper:IsVisible() then return end
         if ui.scope == "all frames" then
             if ui.sharedSample then ui.sharedSample:Refresh() else ShowPreview(ui) end
-        elseif not (ui.previewTask and ui.previewTask.active) and (not ui.unitBox or MSUF.UFPreview.active ~= ui.unitBox) then
+        elseif not (ui.previewTask and ui.previewTask.active) and (not ui.unitBox or MSUF.UFPreview.active ~= ui.unitBox
+            or not M.EditorPreview.Attached(ui.unitBox, ui.scope)) then
             ShowPreview(ui)
         end
     end)

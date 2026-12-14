@@ -410,6 +410,7 @@ GetPVPTimer	api	Forever native player PvP timer; reviewed loaded call in Gethe b
 debugstack	luaenv	Blizzard Lua environment function; upstream/live:Blizzard_ScriptErrors/Blizzard_ScriptErrors.lua:59 uses this global
 GetInventoryItemID	api	Blizzard inventory lookup used by upstream/forever:Blizzard_GamepadActionBars/TargetActionBars/HostileTargetingActionBar.lua:101
 INVSLOT_RANGED	constant	Blizzard ranged equipment slot used by upstream/forever:Blizzard_GamepadActionBars/TargetActionBars/HostileTargetingActionBar.lua:101
+UnitThreatPercentageOfLead	unit	Blizzard tank lead percentage reviewed in client-boot-globals.tsv (Vanilla,TBC,Forever)
 UnregisterAttributeDriver	api	Blizzard secure attribute-driver API paired with RegisterAttributeDriver; removes the owned boss/arena right-click driver outside combat
 GetMirrorTimerInfo	api	Native mirror timer snapshot; verified loaded MirrorTimer.lua on all client branches (2026-11-10)
 GetMirrorTimerProgress	api	Native remaining mirror time; checked for secret and nonfinite values before arithmetic

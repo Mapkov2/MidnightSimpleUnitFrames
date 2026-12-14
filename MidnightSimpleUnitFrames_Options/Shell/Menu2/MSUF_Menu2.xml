@@ -50,6 +50,7 @@
     <Script file="MSUF_Menu2_EditorShellPanels.lua"/>
     <Script file="MSUF_Menu2_EditorShellHost.lua"/>
     <Script file="MSUF_Menu2_UnitEditorOverrides.lua"/>
+    <Script file="MSUF_Menu2_FrameDefaults.lua"/>
     <Script file="MSUF_Menu2_UnitEditorAuraRows.lua"/>
     <Script file="MSUF_Menu2_UnitEditorRows.lua"/>
     <Script file="MSUF_Menu2_UnitEditorReset.lua"/>

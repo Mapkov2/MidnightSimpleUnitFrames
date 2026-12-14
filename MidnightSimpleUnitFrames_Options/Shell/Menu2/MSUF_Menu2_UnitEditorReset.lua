@@ -32,6 +32,8 @@ local function Read(root, path)
     return record and rawget(record, field)
 end
 
+Reset.Read = Read
+
 local function InScope(scope, prefix, key)
     if scope == "all frames" then return key:match("^general%.") or key:match("^bars%.") or key:match("^auras3%.shared%.") end
     return key:sub(1, #prefix) == prefix
@@ -122,7 +124,8 @@ local function Changes(ui, part, collect, factory)
     for _, s in ipairs(Candidates(part, scope)) do
         local record, field = Parent(profile, s.savedKey)
         local value, default = record and rawget(record, field), s.factoryValue
-        if factory then default = Read(factory, s.savedKey) end
+        if s.frameDefault then default = s.initial
+        elseif factory then default = Read(factory, s.savedKey) end
         local differs, access = false
         if value ~= nil and default ~= nil then
             differs = value ~= default and type(value) == type(default)
@@ -201,19 +204,23 @@ local function PutBackWritten(changes, db)
 end
 local function Apply(changes, ui, part, scope, db, label)
     if not Active(ui, part, scope, db) then return false end
+    local projected
     for _, change in ipairs(changes) do
         if Read(db, change.setting.savedKey) ~= change.value then return false end
         local binding = Binding(change, part.resetScope or scope)
         if not binding then return false end
         change.binding = binding
+        if change.setting.frameDefault then projected = change.setting end
     end
     local restored = false
     local result = M.RunWithHistory(M.TranslatedHistoryLabel(M.Format("Reset %s", label)), "editor:reset:" .. scope .. ":" .. part.key,
         function()
+            local rollback = projected and M.FrameDefaults.Backup(db, projected)
             changes.done, changes.written = 0, nil
             MSUF.RunEach(ONE, WriteTurn, changes, db)
-            if changes.written ~= nil then return changes.written end
-            restored = PutBackWritten(changes, db)
+            if changes.written then return true end
+            if rollback and changes.done > 0 then rollback() restored = true
+            elseif changes.written == nil then restored = PutBackWritten(changes, db) end
             return false
         end)
     if restored then

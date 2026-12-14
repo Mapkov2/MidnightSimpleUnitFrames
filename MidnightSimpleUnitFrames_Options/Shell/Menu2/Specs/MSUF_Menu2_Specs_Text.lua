@@ -42,10 +42,10 @@ local NAME = { showKey = "showName", showLabel = "Show Name", showReason = "MSUF
 
 local function Meta(ctx, unit, path, key) return M.UnitPage.SettingMeta(ctx, path, unit, key) end
 local function Slots(kind) return M.UnitPage.VALUE_TEXT_SLOTS[kind] end
--- A cloned slot row reads "Value - Left"; the page's row carries the shared label, which stays the undo step's name.
+-- The dropdown label holds its current value. The title identifies the slot, and undo keeps the page label.
 local function Relabel(setting, pageLabel)
     return function(control)
-        M.Theme.SetTranslatedText(control._msuf2Label or control._msuf2Title, setting.localizedLabel and setting.label or M.Tr(setting.label))
+        M.Theme.SetTranslatedText(control._msuf2Title or control._msuf2Label, setting.localizedLabel and setting.label or M.Tr(setting.label))
         control._msuf2EditorHistoryWidget = { _msuf2Title = { GetText = function() return M.Tr(pageLabel) end } }
     end
 end
@@ -216,9 +216,8 @@ for kind, cfg in pairs(KINDS) do
     Specs.AddRow(prefix .. "hide_percent", function(env)
         local unit, slot, Mode, On = Env(env)
         local UP = M.UnitPage
-        -- The slot's value row is "HP value - Left" where this one is "Hide % sign - Left".
         return PageProjected({ kind = "toggle", reason = TextReason(unit, cfg), beforeBind = Relabel(env.setting, "Hide % sign"),
-            value = { (env.setting.label or ""):gsub("^.- %- ", cfg.valueLabel .. " - "), "Percent" },
+            value = { M.UnitEditorRows.SlotLabel(env.setting.textSlot, cfg.valueLabel), "Percent" },
             enabled = function() return On() and tostring(Mode() or ""):find("PERCENT", 1, true) ~= nil end,
             row = { "toggle", "hidePercent", nil, { "Hide % sign", 16, -216, 304 },
                 get = function()
@@ -1101,7 +1100,7 @@ FontRow("scope.override.enabled", function(P, Meta, _, _, env)
     return { kind = "toggle", switch = true, dependents = true, row = row, spec = function() return spec end, tip = env.setting.tip }
 end)
 FontRow("font.family", function(P, Meta)
-    local link = Specs.SetInFrameDefaults("Font")
+    local link = Specs.SetInFrameDefaults("Global Font")
     return FontDecl(P, P.Rows.family, Meta, function(_, linkOnly)
         if P.Rows.family.enabled() then return nil end
         if linkOnly then return link() end

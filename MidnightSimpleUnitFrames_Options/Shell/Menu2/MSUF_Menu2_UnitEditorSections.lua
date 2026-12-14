@@ -7,24 +7,26 @@ local sectionParts = { transparency = "Opacity", load_conditions = "Visibility",
     unit_dispel_symbol = "Dispel Symbol", unit_dispel_overlay = "Dispel" }
 local textParts = { hp = "HP Text", power = "Power Text", name = "Name and texts" }
 -- One name per part for the unit editor, the group editor and Frame Defaults: the key stays in code, the name is what shows.
-local partNames = { Health = "Health bar", Power = "Power bar", ["Name and texts"] = "Name", ["HP Text"] = "Health text",
+local partNames = { Opacity = "Bar opacity", ["Text settings"] = "Text style",
+    Health = "Health bar", Power = "Power bar", Name = "Name and font size", ["Name and texts"] = "Name and font size",
+    ["Name bar"] = "Name strip", ["HP Text"] = "Health text",
     ["Dispel Symbol"] = "Dispel icon", ["Dispel Overlay"] = "Dispel highlight", ["Texture layer"] = "Texture 1",
     ["Player power bar"] = "Detached power bar", ["Status icons"] = "Status options", ["Allied boss frames"] = "Friendly boss frames",
     ["Show power bar border"] = "Power bar border", ["Absorb (positive)"] = "Absorbs", ["Absorb (negative)"] = "Heal absorbs",
     ["Heal Prediction"] = "Heal prediction", ["Focus kick"] = "Focus interrupt tracker" }
 -- A Frame Defaults part holds what every frame shares, so it is named for that set.
 local defaultsNames = { ["Whole frame"] = "Anchoring", Health = "Bar look and textures", Power = "Power bar",
-    ["Name and texts"] = "Fonts and shadow", ["GCD bar"] = "Player GCD bar", ["Outline and borders"] = "Borders and highlights" }
+    ["Name and texts"] = "Fonts and shadow", ["HP Text"] = "Health text", ["GCD bar"] = "Player GCD bar", ["Outline and borders"] = "Borders and highlights" }
 Sections.PartNames, Sections.DefaultsPartNames = partNames, defaultsNames
 -- The unit editor's Dispel part is the highlight alone; the group editor's Dispel part holds the dispel border.
 local labels = setmetatable({ Dispel = "Dispel highlight" }, { __index = partNames })
-local groups = { Anchor = "Frame", Visibility = "Frame", Opacity = "Frame", Health = "Bars", ["Stack spacing"] = "Frame",
+local groups = { Anchor = "Frame", Visibility = "Frame", Opacity = "Opacity", Health = "Bars", ["Stack spacing"] = "Frame",
     ["Borders and highlights"] = "Bars", ["Absorb and heal prediction"] = "Bars", ["Name and texts"] = "Text",
     ["HP Text"] = "Text", ["Power Text"] = "Text", ["Text settings"] = "Text", Portrait = "Portrait",
     Power = "Bars", ["Player power bar"] = "Bars", Dispel = "Auras", ["Dispel Symbol"] = "Auras",
     ["Texture layer"] = "Texture layer", ["Texture 2"] = "Texture layer", ["Texture 3"] = "Texture layer",
     ["Status icons"] = "Status icons", ["Focus kick"] = "Castbar", ["GCD bar"] = "Castbar" }
-local ranks = { Anchor = 1, Visibility = 2, Opacity = 3, Health = 1, Power = 2, ["Borders and highlights"] = 3,
+local ranks = { Anchor = 1, Visibility = 2, Health = 1, Power = 2, ["Borders and highlights"] = 3,
     ["Absorb and heal prediction"] = 4, ["Player power bar"] = 5, ["Name and texts"] = 1,
     ["HP Text"] = 2, ["Power Text"] = 3, ["Text settings"] = 4, ["Texture layer"] = 1, ["Texture 2"] = 2, ["Texture 3"] = 3,
     ["Custom container 1"] = 4, ["Custom container 2"] = 5, ["Custom container 3"] = 6, ["Defensive Buffs"] = 7,
@@ -64,6 +66,7 @@ local function Destination(source, s)
         if id:find(".health.text.",1,true) then return "HP Text" end
         if id:find(".power.text.",1,true) then return "Power Text" end
     end
+    if id == "menu2.classpower.advanced.detached.power.text.outline" then return "Text settings" end
     if source == "Name and texts" and (s.ownerFlag or s.section == "fonts_global_font" or s.section == "fonts_text_style"
         or id == "menu2.opt.fonts.global.scope.override.enabled") and not id:find(".name.shortening.",1,true)
         and s.section ~= "fonts_name_power_colors" then return "Text settings" end
@@ -138,7 +141,7 @@ function Sections.HandlePart(scope, part, section, key)
 end
 
 local auraTitles = { layout = "Layout", setup = "Setup", appearance = "Appearance", bars = "Bars",
-    filters = "Filters", ordering = "Ordering", blacklist = "Blacklist", whitelist = "Whitelist" }
+    filters = "Filters", ordering = "Sorting", behavior = "Sorting", blacklist = "Blacklist", whitelist = "Whitelist" }
 -- The style rows of an aura lane go by the feature they shape: the last word of the row's spec section names it.
 local styleTitles = { cooldown = "Cooldown", stack = "Stack count", bar = "Duration bar", pandemic = "Pandemic" }
 function Sections.StyleFeature(section) return styleTitles[section:match("%l+$")] end
@@ -216,9 +219,9 @@ local common = {
     Health = "healthColorMode healthBarTexture enableGradient verticalFillBars healthLossStyle",
     ["Borders and highlights"] = "barOutlineThickness barOutlineClassColor aggroOutlineMode",
     ["Absorb and heal prediction"] = "positive.enabled negative.enabled prediction.enabled healPredAllHealers",
-    ["Name and texts"] = "nameFontSize nameTextAnchor shortening.format shortenNames",
-    ["Text settings"] = "outline fontMonochrome textBackdrop fontTextAlpha fontBaselineOffset",
-    Portrait = "portraitRender portraitPlacement portraitMode portraitShape portraitSizeOverride",
+    ["Name and texts"] = "nameFontSize nameTextAnchor nameClassColor shortenNames shortening.format max.length",
+    ["Text settings"] = "outline fontTextAlpha textBackdrop fontMonochrome",
+    Portrait = "portraitRender portraitPlacement portraitMode portraitShape portraitSizeMode portraitSizeOverride",
     Power = "powerBarDetached powerBarHeight playerPowerSource embedPowerBarIntoHealth",
     ["Class resource"] = "classPowerHeight classPowerWidthMode classPowerWidth classPowerAnchorToCooldown classPowerShape classPowerTexture"
         .. " classPowerShowText classPowerHideOOC",
@@ -234,23 +237,27 @@ local common = {
     Dispel = "unitDispelOverlayTrigger unitDispelOverlayStyle unitDispelOverlayAlpha dispelOverlayPreview",
     ["Dispel Symbol"] = "unitDispelSymbolTrigger unitDispelSymbolStyle unitDispelSymbolAnchor unitDispelSymbolMode dispelSymbolPreview",
     ["Texture Layer"] = "texture anchor width height",
-    Auras = "aura-type icon-size size max-icons max per-row perrow anchor growth",
+    Auras = "aura-type icon-size size max-icons max spacing anchor onlymine showcooldown showcooldowntext showstacks showstackcount cooldownsize stacksize",
 }
 
+-- Frame Defaults opens on the feature switches. Appearance and placement live in Customize.
 local shared = {
-    Health = "barMode barTexture barOutlineThickness",
-    ["Bar gradients"] = "enableGradient gradientStrength gradientDirUp enablePowerGradient powerGradientStrength powerGradientDirUp enableHealthGradient",
+    Health = "barMode",
+    ["Absorb and heal prediction"] = "positive.enabled negative.enabled prediction.enabled",
+    ["Bar gradients"] = "enableGradient enablePowerGradient",
     ["Bar animation"] = "animateNewIcons realtimePowerText",
-    ["Frame shape"] = "roundedFramesEnabled roundedCornerStrength slantedBarsEnabled slantedBarDirection",
-    ["Name and texts"] = "fontKey boldText shortenNames shortening.format",
-    Castbar = "castbarTexture castbarBackgroundTexture castbarFillDirection castbarOutlineThickness castbarFadeEnabled",
-    ["Interrupt and latency"] = "castbarShowLatency castbarInterruptFeedbackDuration kickReadyStyle kickReadyAnchor",
-    ["Timer bars"] = "enabled hideBlizzard ownSize width height lowWarning warningPercent",
-    Power = "powerColorMode powerBarBgMatchBarColor colorPowerTextByType",
-    ["GCD bar"] = "showGCDBar gcdBarDetached gcdBarHeight gcdBarWidth gcdBarTexture",
-    Auras = "styleSkin auras3-icon-shape styleBorderEnabled styleShadowEnabled",
-    Appearance = "styleSkin auras3-icon-shape styleBorderEnabled styleShadowEnabled roundUpDurationText",
-    ["Texture layer"] = "texLayerColorR texLayer2ColorR texLayer3ColorR",
+    ["Outline and borders"] = "barOutlineThickness",
+    ["Frame shape"] = "roundedFramesEnabled slantedBarsEnabled",
+    ["Name and texts"] = "fontKey",
+    Castbar = "", -- Defaults.Attach adds the icon, name and time switches.
+    ["Channel ticks"] = "castbarShowChannelTicks",
+    ["Empowered Casts"] = "empowerColorStages empowerStageBlink",
+    ["Interrupt and latency"] = "castbarShowLatency",
+    ["Timer bars"] = "enabled",
+    Power = "powerColorMode powerBarBgMatchBarColor",
+    ["GCD bar"] = "showGCDBar gcdBarDetached",
+    Auras = "styleBorderEnabled styleShadowEnabled",
+    Appearance = "styleBorderEnabled styleShadowEnabled",
 }
 local function Priorities(spec)
     for key, fields in pairs(spec) do
@@ -279,7 +286,7 @@ local layerGradient = { { head = "gradientenabled", rows = "gradient_direction.u
     .. " gradient_direction.right gradient_direction.down" } }
 local blocks = {
     Health = {
-        { title = "Color and fill", rows = "healthColorMode healthBarTexture verticalFillBars slantedBarDirection" },
+        { title = "Color and fill", rows = "healthColorMode healthBarTexture verticalFillBars slantedBarDirection healthTenths" },
         { title = "Health change", rows = "healthLossStyle healthGainStyle healthEdgeStyle" },
         { title = "Gradient and gloss", head = "enableGradient", promote = true,
             rows = "gradientStrength gradientDirUp gradientDirLeft gradientDirRight gradientDirDown" },
@@ -359,7 +366,7 @@ local blocks = {
             .. " classPowerEmptyAlpha classPowerBgAlpha chargedComboPointBgMode chargedComboPointBgAlpha reset.foreground"
             .. " reset.background slots.reset" },
         { title = "Colors", head = "classPowerFullColorEnabled", rows = "resource.color resource.reset" },
-        { title = "Text", head = "classPowerShowText", rows = "classPowerTextMode classPowerFontSize classPowerTextOffsetX"
+        { title = "Text", head = "classPowerShowText", rows = "classPowerTextMode classPowerTextAlign classPowerFontSize classPowerTextOffsetX"
             .. " classPowerTextOffsetY" },
         { title = "Visibility", rows = "classPowerHideOOC classPowerHideWhenEmpty classPowerHideWhenFull"
             .. " classPowerIndependentVisibility classPowerSyncPlayerPowerOOC" },
@@ -571,11 +578,19 @@ local function SplitSharedCastbars(parts)
         local part = parts[i]
         if part.key == "Castbar" then
             local main, empowered = {}, { key = "Empowered Casts", label = "Empowered Casts", category = "Castbars", rank = 4, settings = {} }
+            local foreground, background
             for _, row in ipairs(part.settings) do
-                local target = row.section == "castbar_empowered" and empowered.settings or main
-                if interrupts and interruptColors[row.savedKey] then target = interrupts.settings end
-                target[#target + 1] = row
+                if row.savedKey == "general.castbarTexture" then foreground = row
+                elseif row.savedKey == "general.castbarBackgroundTexture" then background = row
+                else
+                    local target = row.section == "castbar_empowered" and empowered.settings or main
+                    if interrupts and interruptColors[row.savedKey] then target = interrupts.settings end
+                    target[#target + 1] = row
+                end
             end
+            -- Keep the texture pair together in Customize, foreground first.
+            if background then table.insert(main, 1, background) end
+            if foreground then table.insert(main, 1, foreground) end
             part.settings = main
             if #empowered.settings > 0 then parts[#parts + 1] = empowered end
         elseif part.key == "Timer bars" then
@@ -703,13 +718,29 @@ local function BasicRank(part, s)
         local order = s.textSlot == "left" and 0 or s.textSlot == "center" and 2 or 4
         if id:match("%.slot%.mode$") then return order + 1 end
         if id:match("%.slot%.size$") then return order + 2 end
+        if s.savedKey:match("%.healthTextDecimals$") then return 7 end
+        if s.savedKey:match("%.hpFullValueShort$") or s.savedKey:match("%.powerFullValueShort$") then return 8 end
         return
     end
     local ranks = common[part.key]
     if part.textureSlot then ranks = common["Texture Layer"]
     elseif s.prepareKind == "unitAuraWorkspace" then
-        if not (id:find(".layout.",1,true) or id:match("%.setup%.aura%-type$")) then return end
-        ranks = common.Auras
+        part.auraLane = true
+        if id:match("%.filters%.non%-player$") then return end
+        local field = s.savedKey:match("([^.]+)$")
+        if field then
+            local suffix = field:gsub("^debuff", ""):gsub("^buff", ""):lower()
+            if suffix == "showcooldown" or suffix == "showcooldowntext" then s.label = "Show remaining time" end
+            -- The preview already sizes custom text. Keep the two timer options together on tracked DoTs.
+            if part.key == "Dots on target" and suffix == "cooldowndecimalseconds" then return common.Auras.cooldownsize end
+            if (part.key == "Dots on target" or part.key:match("^Custom container")) and (suffix == "stacksize" or suffix == "cooldownsize") then return end
+            -- Spacing belongs beside count on ordinary buff lanes. Keep the timer and stack controls on tracked effects.
+            if suffix == "spacing" and part.key ~= "Buffs" and part.key ~= "Debuffs" then return end
+            if (part.key == "Buffs" or part.key == "Debuffs") and suffix == "cooldowntextsize" then return end
+            local priority = common.Auras[suffix]
+            if priority then return priority end
+        end
+        if id:find(".layout.",1,true) or id:match("%.setup%.aura%-type$") then ranks = common.Auras end
     end
     return Rank(ranks, s)
 end
@@ -897,10 +928,12 @@ local function SectionEntries(ui, part, mode, eligible, previewFields)
     local basics, details, rows, tests = {}, {}, {}, 0
     -- A color the part's palette sets now has no row of its own (EditorRows.InPalette).
     local adapter, offered = ui.mod.adapter, ui.inPalette
+    local aura = part.auraLane or part.lane
     local presence, sidebar, reveal, n, nb, nd = part.presence, part.sidebarParent, ui.revealSetting, 0, 0, 0
     for _, s in ipairs(eligible or part.settings) do
         local duplicate = s.editorTwin or presence and s.savedKey == presence.savedKey and s.control:match("%.enable_now$")
         if (s ~= presence or sidebar) and (not duplicate or reveal == s.key) and not (offered and offered[s])
+            and not (aura and s.layer)
             and (eligible or adapter.IsAvailable(s, ui.scope)) then
             local preview = previewFields and previewFields[s] or not previewFields
                 and (s.previewPlacement or s.previewSize or s.geometry and ui.preview and adapter.PreviewField(ui, part, s))
@@ -922,11 +955,12 @@ local function SectionEntries(ui, part, mode, eligible, previewFields)
     table.sort(basics, function(a,b) return a.basicRank < b.basicRank end)
     local selected = ui.inspectedSetting
     if selected and selected.textSlot then
+        -- A preview click picks the size and a search can pick the value. Keep the two together.
+        local nextSlot = 1
         for index, row in ipairs(basics) do
-            if row == selected then
-                table.remove(basics, index)
-                table.insert(basics, 1, row)
-                break
+            if row.textSlot == selected.textSlot then
+                table.insert(basics, row == selected and 1 or nextSlot, table.remove(basics, index))
+                nextSlot = nextSlot + 1
             end
         end
     end
@@ -938,21 +972,21 @@ local function SectionEntries(ui, part, mode, eligible, previewFields)
     local total = #rows
     -- A test switch never pushes a part past the six rows that go without headings.
     local folds = total - tests
-    local tabs = total > 5 and #basics > 0 and #details > 0
+    local tabs = (ui.scope == "all frames" or total > M.EditorShell.BasicLimit) and #basics > 0 and #details > 0
     if not tabs then
         rows = basics
         for _, s in ipairs(details) do rows[#rows+1] = s end
     end
     ui.basicButton:SetShown(tabs)
     ui.allButton:SetShown(tabs)
-    if part.sharedSection and mode == "layer" then
+    if part.sharedSection and mode == "layer" and not aura then
         local filtered = {}
         for _, s in ipairs(rows) do if s[mode] then filtered[#filtered+1] = s end end
         ui.inspectorMode = mode
         M.EditorShellPanels.AllCount(ui, total)
         return DetailEntries(ui, filtered, false)
     end
-    if not part.sharedSection then
+    if not part.sharedSection and not aura then
         if ui.layerButton then ui.layerButton:Hide() end
     end
     if mode ~= "basics" then mode = "all" end
@@ -960,19 +994,15 @@ local function SectionEntries(ui, part, mode, eligible, previewFields)
         mode = "all"
         for _, s in ipairs(basics) do if s.key == ui.revealSetting then mode = "basics" break end end
     end
-    ui.inspectorMode = tabs and mode or "all"
+    -- A refresh can briefly filter out the only basic switch. Keep the chosen
+    -- view so restoring the switch does not leave Frame Defaults in Customize.
+    ui.inspectorMode = (tabs or ui.scope == "all frames") and mode or "all"
     if tabs then M.EditorShellPanels.AllCount(ui, total) end
-    if part.timer and tabs and mode == "basics" then
+    -- Keep the selected text slot first, followed by its peers and the number format.
+    if tabs and mode == "basics" and (part.timer or part.hasDefaults or part.lane or part.auraLane or basics[1].textSlot) then
         local entries = {}
         for _, row in ipairs(basics) do entries[#entries + 1] = { setting = row } end
         return entries
-    end
-    local more = tabs and mode == "all"
-    if more and part.sharedSection and part.key == "Castbar" then
-        -- Keep the texture pair and its outline together in the expanded section.
-        for i = #basics, 1, -1 do
-            if basics[i].section == "castbar_textures" then table.insert(details, 1, table.remove(basics, i)) end
-        end
     end
     if blocked then
         if tabs and mode == "basics" then return BlockEntries(ui, part, basics, false) end
@@ -1010,5 +1040,6 @@ end
 function Sections.Entries(ui, part, mode, eligible, previewFields)
     local entries = SectionEntries(ui, part, mode, eligible, previewFields)
     if part.keepHeadings then return MarkBlocks(part, entries) end
-    return ui.inspectorMode == "all" and Govern(ui, part, entries) or entries
+    local full = ui.inspectorMode == "all" or (ui.scope == "all frames" and not ui.basicButton:IsShown())
+    return full and Govern(ui, part, entries) or entries
 end

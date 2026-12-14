@@ -168,10 +168,11 @@ do
     db.target.hpBarAlpha, db.target.powerBarAlpha = 0.5, 0.5
     message = nil
     assert(M.UnitEditorReset.Prompt(ui, part) and message, "the Opacity reset showed no prompt")
-    local fg = M.Tr("Foreground")
-    assert(message.text:find(M.Format("%s (%s)", fg, M.Tr("Health bar")), 1, true)
-        and message.text:find(M.Format("%s (%s)", fg, M.Tr("Power bar")), 1, true)
-        and not message.text:find(fg .. ", " .. fg, 1, true), "the reset prompt repeats a label: " .. message.text)
+    for _, label in ipairs({ "Health bar opacity", "Power bar opacity" }) do
+        local name = M.Tr(label)
+        local _, last = message.text:find(name, 1, true)
+        assert(last and not message.text:find(name, last + 1, true), "missing or repeated opacity label: " .. message.text)
+    end
     db.target.hpBarAlpha, db.target.powerBarAlpha = hp, power
 end
 -- A slider whose key the factory profile leaves absent: the part reset clears the saved key (as 7.0's section reset did), the row reads
@@ -409,4 +410,232 @@ assert(output:find("EXIT-TICK read-raise cleared=true healed=true back=true coun
 output = Kit.Child(script, { root, client, "read-logout" }, raise)
 assert(output:find("EXIT-TICK read-logout cleared=true flushed=true", 1, true),
     "a row read that raised in the frame of a logout left its key cleared when the profile was flushed:\n" .. output)
+-- Shared edits are a single profile action. Per-lane exceptions survive a
+-- slider crossing, a family refresh, an explicit Apply and one-step Undo.
+do
+    local defaults = assert(M.EditorPilot.Open("all frames"))
+    defaults.body:SetSize(1250, 540)
+    defaults.inspectorPanel:SetSize(380, 470)
+    defaults:Layout()
+    local function Access(part, id)
+        for _, row in ipairs(defaults.partByKey[part].settings) do
+            if row.id == id then return assert(M.EditorSpecs.RowAccess(row, "all frames")) end
+        end
+        error("no shared editor setting " .. id)
+    end
+    local cd = Access("Cooldown text", "cooldownDecimalSeconds")
+    local function Buff(unit) return db.auras3.perUnit[unit].layoutShared end
+    local exceptionUnit = M.SupportsFrameScope("focus") and "focus" or "target"
+    local function CheckValues(baseline, exception)
+        assert(Buff("player").buffCooldownDecimalSeconds == baseline)
+        assert(Buff(exceptionUnit).buffCooldownDecimalSeconds == exception)
+        assert(db.gf_party.auras.buff.cooldownDecimalSeconds == baseline)
+        assert(db.gf_party.spellIndicators.style.cooldownDecimalSeconds == baseline)
+        if M.SupportsFrameScope("boss") then
+            assert(Buff("boss1").buffCooldownDecimalSeconds == baseline)
+            assert(Buff("boss2").buffCooldownDecimalSeconds == exception)
+        end
+    end
+    Buff("player").buffCooldownDecimalSeconds = 3
+    Buff(exceptionUnit).buffCooldownDecimalSeconds = 6
+    db.gf_party.auras.buff.cooldownDecimalSeconds = 3
+    if M.SupportsFrameScope("boss") then
+        Buff("boss1").buffCooldownDecimalSeconds = 3
+        Buff("boss2").buffCooldownDecimalSeconds = 6
+    end
+    local renderer = db.gf_party.auras.renderer
+    local before = M.EditorShell.Module("unitframes").scope
+    M.SyncExternalHistoryState()
+    cd.write(6)
+    cd.write(0)
+    CheckValues(0, 6)
+    assert(db.gf_party.auras.renderer == renderer and before == M.EditorShell.Module("unitframes").scope)
+    assert(M.Undo())
+    CheckValues(6, 6)
+    assert(M.Redo())
+    CheckValues(0, 6)
+    local found = assert(M.EditorPilot.RevealResult("frame_defaults", {
+        controlId = "menu2.frame.defaults.shared.cooldown.decimal.seconds", settingKey = "general.frameDefaults.cooldownDecimalSeconds",
+    }), "global decimal search missed")
+    assert(found and defaults.inspectedKey == "Cooldown text")
+    assert(defaults:SelectPart("Cooldown text"))
+    local open, prompt, selectField, accept = M.Widgets.OpenDropdown, M.ShowPrompt
+    local applyChoices
+    M.Widgets.OpenDropdown = function(_, items, _, callback) applyChoices, selectField = items, callback end
+    local function Recipients(field)
+        World.FireScript(defaults.headerSecondaryAction, "OnClick", "LeftButton")
+        for _, entry in ipairs(applyChoices) do
+            if entry.value == field.id then return entry.tooltip(entry) end
+        end
+        error("no recipient list on Apply to all for " .. field.id)
+    end
+    local question
+    M.ShowPrompt = function(_, options) accept, question = options.onAccept, options.text end
+    local oldSize = db.target.nameFontSize
+    db.target.nameFontSize = 33
+    assert(defaults:SelectPart("Name"))
+    World.FireScript(defaults.headerSecondaryAction, "OnClick", "LeftButton")
+    selectField("nameFontSize")
+    assert(question:find(M.Tr("Target"), 1, true) and db.target.nameFontSize == 33, "first Apply missed local name size")
+    db.target.nameFontSize = oldSize
+    assert(defaults:SelectPart("Cooldown text"))
+    World.FireScript(defaults.headerSecondaryAction, "OnClick", "LeftButton")
+    selectField("cooldownDecimalSeconds")
+    assert(question:find(M.Tr("Overrides"), 1, true) and question:find(M.Tr(exceptionUnit == "focus" and "Focus" or "Target"), 1, true),
+        "Apply did not name the frames with custom values")
+    CheckValues(0, 6)
+    assert(accept())
+    CheckValues(0, 0)
+    Buff("player").buffCooldownDecimalSeconds = 2
+    for _, row in ipairs(defaults.partByKey["Cooldown text"].settings) do
+        if row.id == "cooldownDecimalSeconds" then
+            assert(M.FrameDefaults.Origin(row):find(M.Tr("Player"), 1, true), "new local aura change missing")
+            local detail = Recipients(row)
+            local apply, custom = detail:match("([^\n]+)\n(.+)")
+            assert(apply and apply:find(M.Tr("Player"), 1, true) and custom:find(M.Tr("Player"), 1, true),
+                "mixed lanes need to show up in both sections")
+            assert(custom:find("1/", 1, true) and Buff("player").buffCooldownDecimalSeconds == 2)
+            Buff("player").buffCooldownDecimalSeconds = 0
+            assert(not M.FrameDefaults.Origin(row), "reverted aura change still shown")
+        end
+    end
+    assert(M.Undo())
+    CheckValues(0, 6)
+    local each = core.RunEach
+    core.RunEach = function(list, fn, changes, profile, ...)
+        if profile == db and changes and changes[1] and changes[1].binding then
+            changes.done = 1
+            changes[1].binding.set(changes[1].default)
+            return
+        end
+        return each(list, fn, changes, profile, ...)
+    end
+    assert(M.UnitEditorReset.Prompt(defaults, defaults.partByKey["Cooldown text"]))
+    assert(accept() == false)
+    core.RunEach = each
+    CheckValues(0, 6)
+    assert(db.general.frameDefaults.cooldownDecimalSeconds == 0)
+    do
+        assert(defaults:SelectPart("Status icons", true, nil, "basics"))
+        local sample = defaults.sharedSample
+        local role, ready = Access("Status icons", "roleIcon"), Access("Status icons", "readyCheckIcon")
+        local one, two = sample.groupTiles[1]:Frame(), sample.groupTiles[2]:Frame()
+        local party, raid = db.gf_party, db.gf_raid
+        party.roleIconShowTank, party.roleIconShowHealer, party.roleIconShowDPS = false, false, false
+        raid.roleIconShowTank, raid.roleIconShowHealer, raid.roleIconShowDPS = false, true, false
+        role.set(false)
+        ready.set(false)
+        role.set(true)
+        ready.set(true)
+        sample:Refresh()
+        assert(one.roleIcon and one.roleIcon:IsVisible() and one.roleIcon:GetTexture(), "missing shared role sample")
+        assert(two.readyCheckIcon and two.readyCheckIcon:IsVisible() and two.readyCheckIcon:GetTexture(), "missing shared ready check")
+        assert(party.roleIcon and raid.roleIcon and party.readyCheckIcon and raid.readyCheckIcon)
+        assert(party.roleIconShowTank and party.roleIconShowHealer and party.roleIconShowDPS, "role switch enabled no roles")
+        assert(not raid.roleIconShowTank and raid.roleIconShowHealer and not raid.roleIconShowDPS, "lost the role filter")
+        Access("Status icons", "roleIconSize").set(23)
+        Access("Status icons", "readyCheckSize").set(19)
+        sample:Refresh()
+        assert(one.roleIcon:GetWidth() == 23 and two.readyCheckIcon:GetWidth() == 19)
+        assert(defaults:SelectPart("Health"))
+        assert(not one.roleIcon:IsShown() and not two.readyCheckIcon:IsShown())
+        assert(defaults:SelectPart("Status icons"))
+        assert(one.roleIcon:IsVisible() and two.readyCheckIcon:IsVisible())
+        role.set(false)
+        sample:Refresh()
+        assert(not one.roleIcon:IsShown() and two.readyCheckIcon:IsVisible())
+        ready.set(false)
+        sample:Refresh()
+        assert(not two.readyCheckIcon:IsShown() and not raid.readyCheckIcon)
+    end
+    do
+        assert(defaults:SelectPart("Name", true, nil, "basics"))
+        local field
+        for _, row in ipairs(defaults.partByKey.Name.settings) do if row.id == "nameFontSize" then field = row end end
+        local localField = { savedKey = "player.nameFontSize", kind = "slider" }
+        db.player.nameFontSize, db.target.nameFontSize = 14, 33
+        Access("Name", "nameFontSize").write(19)
+        defaults:RefreshSelection()
+        local summary = M.FrameDefaults.Origin(field)
+        assert(summary and summary:find(M.Tr("Target"), 1, true), "custom Target missing from shared size")
+        assert(defaults:Reveal("all frames", "Name", field) and defaults.inspectorMode == "all")
+        local annotation = defaults.unitEditorWidgets[field.key]:GetParent().needsLine
+        assert(not annotation or not annotation:IsShown(), "per-row recipient list still visible in Customize")
+        local detail = Recipients(field)
+        local apply, custom = detail:match("([^\n]+)\n(.+)")
+        assert(apply:find(M.Tr("Player"), 1, true) and not apply:find(M.Tr("Target") .. ",", 1, true))
+        assert(custom:find(M.Tr("Target"), 1, true) and not custom:find(M.Tr("Player"), 1, true))
+        local note, goal = M.FrameDefaults.Origin(localField)
+        assert(note and goal and goal.key == field.key and goal.scope == "all frames")
+        assert(not note:find(M.Tr("Custom"), 1, true), "default shown as custom")
+        localField.savedKey = "target.nameFontSize"
+        assert(M.FrameDefaults.Origin(localField):find(M.Tr("Custom"), 1, true), "local override not marked")
+        assert(db.target.nameFontSize == 33 and db.player.nameFontSize == 19)
+    end
+    local visible = Access("Status icons", "showRaidMarker")
+    db.player.showRaidMarker, db.gf_party.raidMarker = true, true
+    visible.set(false)
+    assert(db.player.showRaidMarker == false and db.gf_party.raidMarker == false)
+    local power = Access("Power Text", "showPowerText")
+    db.gf_party.showPowerText, db.gf_party.showPower = true, true
+    power.set(false)
+    assert(defaults:SelectPart("Power Text"))
+    World.FireScript(defaults.headerSecondaryAction, "OnClick", "LeftButton")
+    selectField("showPowerText")
+    assert(accept())
+    assert(db.gf_party.showPowerText == false and db.gf_party.showPower == false)
+    assert(defaults:SelectPart("Portrait"))
+    local portrait = Access("Portrait", "portraitMode")
+    db.target.portraitMode, db.gf_party.portraitMode = "RIGHT", "RIGHT"
+    portrait.set(true)
+    World.FireScript(defaults.headerSecondaryAction, "OnClick", "LeftButton")
+    selectField("portraitMode")
+    assert(accept())
+    assert(db.target.portraitMode == "RIGHT" and db.gf_party.portraitMode == "RIGHT")
+    portrait.set(false)
+    assert(db.target.portraitMode == "OFF" and db.gf_party.portraitMode == "OFF")
+    portrait.set(true)
+    assert(db.target.portraitMode == "RIGHT" and db.gf_party.portraitMode == "RIGHT")
+    M.Widgets.OpenDropdown, M.ShowPrompt = open, prompt
+    assert(defaults:SelectPart("Status icons", true, nil, "all"))
+    assert(defaults.disclosure and defaults.disclosure:IsShown())
+    World.FireScript(defaults.disclosure, "OnClick", "LeftButton")
+    World.FireScript(defaults.disclosure, "OnClick", "LeftButton")
+    for key, id in pairs({ ["HP Text"] = "showHP", ["Power Text"] = "showPowerText", Name = "showName",
+        Portrait = "portraitMode", ["Cooldown text"] = "showCooldownText" }) do
+        assert(defaults:SelectPart(key, true, nil, "basics"))
+        assert(#defaults.entries == 1 and defaults.entries[1].setting.id == id, key .. " should show just the switch")
+        assert(defaults.allButton:IsShown() and defaults.allButton._msuf2Label:GetText() == M.Tr("Customize"))
+        assert(not defaults.moreButton or not defaults.moreButton:IsShown(), "duplicate full list link")
+        World.FireScript(defaults.allButton, "OnClick", "LeftButton")
+        assert(defaults.inspectorMode == "all" and #defaults.entries > 1, key .. " Customize failed")
+        World.FireScript(defaults.basicButton, "OnClick", "LeftButton")
+        assert(defaults.inspectorMode == "basics" and #defaults.entries == 1)
+    end
+    if M.SupportsFrameScope("boss") then
+        local boss = assert(M.EditorPilot.Open("boss"))
+        boss.body:SetSize(1250, 540)
+        boss.inspectorPanel:SetSize(380, 470)
+        boss:Layout()
+        assert(boss:SelectPart("Buffs"))
+        local buffs = boss.partByKey.Buffs
+        Buff("boss1").buffCooldownDecimalSeconds = 7
+        Buff("boss2").buffCooldownDecimalSeconds = 6
+        Buff("boss3").buffCooldownDecimalSeconds = 7
+        local actions = assert(M.FrameDefaults.LocalAction(boss, buffs))
+        local rejoined
+        M.Widgets.OpenDropdown = function(_, choices, _, choose)
+            for _, item in ipairs(choices) do
+                if item.key == "auras3.perUnit.boss1.layoutShared.buffCooldownDecimalSeconds" then
+                    choose(item.value)
+                    rejoined = true
+                end
+            end
+        end
+        actions[#actions].click(boss.headerAction)
+        M.Widgets.OpenDropdown = open
+        assert(rejoined and Buff("boss1").buffCooldownDecimalSeconds == 0 and Buff("boss2").buffCooldownDecimalSeconds == 6
+            and Buff("boss3").buffCooldownDecimalSeconds == 0, "joining a boss lane missed matching siblings or changed a custom one")
+    end
+end
 print("PASS confirmed part reset, exact native writers, unchanged siblings, stale guards and one-step Undo/Redo: " .. client)

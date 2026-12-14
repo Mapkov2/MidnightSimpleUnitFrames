@@ -664,6 +664,9 @@ local function FontValues(includeGlobalDefault)
     end
     local out = {}
     for i = 1, #items do out[i] = items[i] end
+    if includeGlobalDefault then
+        out[1] = { value = "", text = "(Global Default)", fontPath = FontSelectionValue(ReadG("fontKey", "FRIZQT")) }
+    end
     return out
 end
 local function ClearUFFontKeyOverrides()
@@ -696,7 +699,7 @@ end
 local function MenuFontValues()
     local out = {
         { value = "", text = "Blizzard default" },
-        { value = "GLOBAL", text = "Same as Frame Defaults" },
+        { value = "GLOBAL", text = "Same as Frame Defaults", fontPath = FontSelectionValue(ReadG("fontKey", "FRIZQT")) },
     }
     local fonts = FontValues(false)
     for i = 1, #(fonts or {}) do

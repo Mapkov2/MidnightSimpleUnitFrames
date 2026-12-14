@@ -110,5 +110,13 @@ if flavor == "Mainline" then
     assert(loadfile(root .. "/tools/tests/runtime_media_fixture.lua"))().CheckRegistrations(root)
 end
 
+world.core.FinalizeLocale()
+-- Locale keys may retain legacy punctuation. Only the displayed values must be safe.
+for key, value in pairs(world.core.L) do
+    if type(value) == "string" then
+        Check(not value:find("·", 1, true) and not value:find("•", 1, true), "unreadable separator in " .. key)
+    end
+end
+
 print(string.format("client_boot_smoke: ok (%s, %d core + %d Options Lua files, 0 chunk failures, %d reviewed unknown globals)",
     flavor, #world.corePaths, #world.optionsPaths, #world:UnknownGlobals()))

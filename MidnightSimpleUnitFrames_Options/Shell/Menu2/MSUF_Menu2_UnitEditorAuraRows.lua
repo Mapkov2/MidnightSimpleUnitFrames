@@ -19,7 +19,7 @@ local ROUND_UP = "menu2.auras3_styling.auras.style.appearance.round-up-duration-
 local function AddRounding(part, index, decimals)
     local row = { control = ROUND_UP, key = ROUND_UP, page = "auras3_styling", kind = "toggle",
         savedKey = "auras3.shared.roundUpDurationText", label = "Round Up Duration Text (Global)",
-        group = "look", detailGroup = "Cooldown", section = "aura_countdown_rounding", factoryValue = true }
+        group = "look", detailGroup = "Cooldown", section = "aura_countdown_rounding" }
     if decimals then
         row.key = ROUND_UP .. "\031" .. part.key
         row.detailGroup = decimals.detailGroup or "Cooldown"
@@ -67,11 +67,12 @@ function Aura.AddAppearanceLinks(parts, page)
     local control = page:find("^gf_") and GROUP_LINK or "menu2." .. page .. "." .. UNIT_LINK
     for _, part in ipairs(parts) do
         local target = WORKSPACE_APPEARANCE[part.key]
-        if target then AddLink(part, control, page, "Set in Frame Defaults ›", "auras3_styling", target) end
-        if MSUF.Client.IsRetail and (target or part.key == "Spell indicators") then
+        if target then AddLink(part, control, page, "Global Aura Appearance", "auras3_styling", target) end
+        if target or part.key == "Spell indicators" then
             for index, row in ipairs(part.settings) do
                 if row.control:match("%.cooldowndecimalseconds$") then
-                    AddRounding(part, index, row)
+                    row.label = "Show decimals below (seconds)"
+                    if MSUF.Client.IsRetail then AddRounding(part, index, row) end
                     break
                 end
             end
@@ -254,6 +255,7 @@ local function Mirror(source, target)
     end
     return target
 end
+Aura.Mirror = Mirror
 local function ReadProfile()
     local db = MSUF_DB
     local generation = MSUF.MSUF_Auras3 and MSUF.MSUF_Auras3._runtimeConfigGen
