@@ -81,6 +81,7 @@ local function Budget(label, w, spell, unknown)
     env.ArmFinish = Native
     local frame = env.Frames.player
     frame.statusBar, frame.timeText, frame.icon, frame.Show = {}, {}, { SetTexture = Native }, Native
+    env.PaintGCDColor = Compile("PaintGCDColor", env)
     env.StartGCDBar = Compile("StartGCDBar", env)
     if unknown then
         env.GetSpellBaseCooldown = nil
@@ -262,6 +263,10 @@ for _, mode in ipairs({ "readable", "missing", "nil", "secret" }) do
             if mode == "missing" then env.GetSpellBaseCooldown = nil end
             world.core.Require("MSUF_EnsureDB", "GCD attribution test")(true)
             env.MSUF_DB.general.showGCDBar = true
+            if offFirst then
+                env.MSUF_DB.general.gcdBarColorEnabled = true
+                env.MSUF_DB.general.gcdBarColor = { .29, .46, .71 }
+            end
             world.core.Require("MSUF_Castbars_OnSettingsChanged", "GCD attribution test")()
             world.secretCooldowns = secret
             local driver = assert(world:Named("MSUF_GCDBarDriver"))
@@ -270,6 +275,16 @@ for _, mode in ipairs({ "readable", "missing", "nil", "secret" }) do
             world:Fire(driver, "UNIT_SPELLCAST_SUCCEEDED", "player", nil, 100)
             local frame = assert(world.core.Castbars.Frames.player)
             assert(frame._msufGCDActive == true and frame.castText:GetText() == "Spell 100", "real GCD did not start")
+            if offFirst then
+                local bar = frame.statusBar
+                assert(bar._msufLastColorR == .29 and bar._msufLastColorG == .46 and bar._msufLastColorB == .71,
+                    "embedded GCD did not receive its color")
+                env.MSUF_DB.general.gcdBarColor = { .25, .84, .42 }
+                world.core.Require("MSUF_UpdateCastbarTextures_Immediate", "GCD attribution test")()
+                world.core.Require("MSUF_Castbars_OnSettingsChanged", "GCD attribution test")("MSUF2_CASTBAR_COLORS", true)
+                assert(frame._msufGCDActive and bar._msufLastColorR == .25 and bar._msufLastColorG == .84 and bar._msufLastColorB == .42,
+                    "embedded GCD stale after color refresh")
+            end
             local stable = frame._msufStableDurationObj
             world:Fire(driver, "UNIT_SPELLCAST_SUCCEEDED", "player", nil, 200)
             assert(frame.castText:GetText() == "Spell 100" and frame._msufStableDurationObj == stable,
@@ -285,6 +300,17 @@ for _, mode in ipairs({ "readable", "missing", "nil", "secret" }) do
                 world:Advance(1.7)
             end
             assert(frame._msufGCDActive ~= true, "native GCD completion changed")
+            if offFirst then
+                local castbars = world.core.Castbars
+                local paint = Compile("PaintGCDColor", setmetatable({ Utils = castbars.Utils, Player = castbars.Player }, { __index = _G }))
+                local surface = { statusBar = env.CreateFrame("StatusBar"), _msufDetachedGCD = true }
+                paint(surface, env.MSUF_DB.general)
+                assert(surface.statusBar._msufLastColorR == .25, "detached GCD lost custom color")
+                paint(surface, {})
+                assert(surface.statusBar._msufLastColorR == .2, "detached GCD lost default color")
+                castbars.Player.PlayerCastbar_UpdateColorForInterruptible(frame)
+                assert(frame.statusBar._msufLastColorR ~= .25, "ordinary cast kept GCD color")
+            end
             assert(#world.errors == 0, table.concat(world.errors, "\n"))
         end
     end

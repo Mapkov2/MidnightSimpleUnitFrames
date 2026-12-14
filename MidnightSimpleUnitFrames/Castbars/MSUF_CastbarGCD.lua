@@ -94,13 +94,29 @@ local function DetachedVisible(g)
     return DetachedWantedFromGeneral(g) and ((detachedPreview and not InCombatLockdown())
         or (IsGCDBarEnabled(g) and (not g.gcdBarCombatOnly or PlayerInCombat())))
 end
+-- Keep the player's normal cast color cache in sync so the next real cast repaints.
+local function PaintGCDColor(frame, g)
+    if g and g.gcdBarColorEnabled == true then
+        local color = g.gcdBarColor
+        if type(color) == "table" then
+            Utils.SetStatusBarColorIfChanged(frame.statusBar, tonumber(color[1] or color.r or color["1"]) or .2,
+                tonumber(color[2] or color.g or color["2"]) or .75, tonumber(color[3] or color.b or color["3"]) or 1, 1)
+            return
+        end
+    elseif not frame._msufDetachedGCD then
+        local updateColor = Player.PlayerCastbar_UpdateColorForInterruptible
+        if updateColor then updateColor(frame) end
+        return
+    end
+    Utils.SetStatusBarColorIfChanged(frame.statusBar, .2, .75, 1, 1)
+end
+
 local function CreateDetachedSurface(parent, name)
     local frame = PixelLayoutRegion(CreateFrame("Frame", name, parent))
     frame.unit, frame._msufDetachedGCD = "player", true
     local bar = PixelLayoutRegion(CreateFrame("StatusBar", nil, frame))
     bar:SetAllPoints(frame)
     bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
-    bar:SetStatusBarColor(.2, .75, 1, 1)
     bar:SetMinMaxValues(0, 1)
     frame.statusBar = bar
     local background = PixelLayoutRegion(bar:CreateTexture(nil, "BACKGROUND"))
@@ -131,6 +147,7 @@ end
 --- Geometry, opacity and fonts follow the settings, not the GCD: only the
 --- settings, profile and Edit Mode paths pass layout = true.
 local function LayoutDetached(frame, g, parent)
+    PaintGCDColor(frame, g)
     local height = math.max(4, math.min(50, tonumber(g.gcdBarHeight) or 12))
     frame:SetSize(math.max(40, math.min(600, tonumber(g.gcdBarWidth) or 180)), height)
     frame:ClearAllPoints()
@@ -560,10 +577,7 @@ local function StartGCDBar(frame, spellName, iconID, durationObj, general)
         ApplyTexts(frame, nil, nil, "")
     end
 
-    local updateColor = Player.PlayerCastbar_UpdateColorForInterruptible
-    if not frame._msufDetachedGCD and type(updateColor) == "function" then
-        updateColor(frame)
-    end
+    PaintGCDColor(frame, g)
 
     if frame.latencyBar then
         frame.latencyBar:Hide()
@@ -585,6 +599,11 @@ local function SyncRegistration()
     end
     local want = IsGCDBarEnabled() and GCDBarSupported()
     local g = GeneralDB()
+    -- Settings can change during an instant. The detached surface was refreshed above.
+    if want and activeFrame and activeFrame._msufGCDActive and not activeFrame._msufDetachedGCD
+        and not activeFrame.MSUF_testMode and not BarOwnedByRealCast(activeFrame) then
+        PaintGCDColor(activeFrame, g)
+    end
     if want and DetachedWanted() and g.gcdBarCombatOnly then
         driver:RegisterEvent("PLAYER_REGEN_DISABLED")
         driver:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -681,9 +700,9 @@ GCD.SetDetachedPosition = SetDetachedPosition
 GCD.PaintSample = function(frame, g)
     if not frame._msufDetachedGCD then
         Castbars.Visuals.RefreshCastbarFrame(frame, "player", g)
-        Player.PlayerCastbar_UpdateColorForInterruptible(frame)
         if frame.latencyBar then frame.latencyBar:Hide() end
     end
+    PaintGCDColor(frame, g)
     frame.statusBar:SetReverseFill(GetReverseFillSafe(frame, false) == true)
     frame.statusBar:SetMinMaxValues(0, 1)
     frame.statusBar:SetValue(.65)
