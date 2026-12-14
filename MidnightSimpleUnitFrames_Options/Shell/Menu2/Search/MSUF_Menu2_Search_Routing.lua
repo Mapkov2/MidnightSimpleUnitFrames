@@ -1157,6 +1157,8 @@ local function ScrollToSearchAnchor(pageKey, query, fallback, preferredAnchor, e
     local entry = M.cache and M.cache[pageKey]
     local wrapper = entry and entry.wrapper
     if not wrapper then return end
+    local sectionFrame = entry.context and entry.context._msuf2OpenSectionFrame
+    if sectionFrame then sectionFrame.afterLayout = nil end
     local region = FindCurrentSearchAnchor(pageKey, query, fallback, preferredAnchor, exactTarget)
     if not region then return end
     local opened = OpenAnchorCollapsibles(region)
@@ -1187,6 +1189,11 @@ local function ScrollToSearchAnchor(pageKey, query, fallback, preferredAnchor, e
         end
         local exactControl = exactTarget and (tostring(exactTarget.controlId or "") ~= "" or tostring(exactTarget.settingKey or "") ~= "")
         HighlightSearchAnchor(wrapper, region, fixedRoot, exactControl)
+    end
+    -- Restoring open sections above the hit can outlast the normal scroll retries.
+    if sectionFrame and sectionFrame:IsVisible() then
+        sectionFrame.afterLayout = finish
+        return true
     end
     if opened then RunSoon(finish) else finish() end
     -- Recheck on the existing bounded 0/0.05-second cycle so accordion growth
