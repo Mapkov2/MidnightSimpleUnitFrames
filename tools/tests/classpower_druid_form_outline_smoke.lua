@@ -1,14 +1,30 @@
 -- A Druid form controls bar art and text independently, including the shaped outline.
 local root, flavor = assert(arg[1]):gsub("\\", "/"), assert(arg[2])
 local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
-local CP, build, config
+local CP, build, config, driver, mana
+local MANA, ENERGY, COMBO = 0, 3, 4
+local primary, form, now = ENERGY, 1, 1000
 local h = Harness.New(root, flavor, { beforeBoot = function(h)
     h.env.UnitClass = function() return "Druid", "DRUID", 11 end
-    h.env.GetShapeshiftFormID = function() return 1 end -- Cat Form
+    h.env.GetShapeshiftFormID = function() return form end
+    if flavor == "Forever" then
+        h.env.Enum = setmetatable({ PowerType = { Mana = MANA, Rage = 1, Energy = ENERGY, ComboPoints = COMBO } },
+            { __index = h.env.Enum })
+        h.env.UnitPowerMax = function(_, power) return power == COMBO and 5 or 100 end
+        h.env.UnitPower = function(_, power) return power == COMBO and 3 or 50 end
+        h.env.GetComboPoints = function() return 3 end
+        h.env.GetTime = function() return now end
+        h.env.UnitPowerType = function() return primary end
+    end
     local load = h.world.LoadFile
     function h.world:LoadFile(path, addon, ns)
         if path:match("/MSUF_CP_Controller%.lua$") then
             local builders = ns.CPFactoryShared.Core.builders
+            local events = builders.CONTROLLER_EVENTS
+            builders.CONTROLLER_EVENTS = function(env)
+                driver, mana = env.eventFrame, env.AM
+                return events(env)
+            end
             local original = builders.BUILD
             builders.BUILD = function(env)
                 CP, config = env.CP, env._cpDB
@@ -66,8 +82,6 @@ if flavor ~= "Forever" then
     return
 end
 local env = h.env
-local form = 1
-env.GetShapeshiftFormID = function() return form end
 local player = env.CreateFrame("Frame", nil, env.UIParent)
 player:SetSize(200, 40)
 player:SetPoint("CENTER")
@@ -235,3 +249,35 @@ CP.SetFormPlayerPowerHidden(false)
 h.UF.SetPlayerPowerClassResourceHidden = sync
 assert(#calls == 2 and calls[1] == true and calls[2] == false, "the form request did not drive the Player Power lane once")
 print("PASS Forever Druid form arrangement: opt-in order, assignment, combat form changes, Edit Mode and restore")
+
+-- /cancelform can hide the last resource before a rapid return to Cat Form.
+-- The shapeshift notification can still see mana. Deliver only subscribed events.
+local function Fire(event, unit)
+    now = now + 1
+    if driver.events[event] then driver.scripts.OnEvent(driver, event, unit) end
+end
+local function Switch(combo, hp)
+    bars.showClassPower, bars.showAltMana, bars.playerHPBarEnabled = combo, not combo, hp
+    form, primary = 1, ENERGY
+    CP.RefreshPublic()
+    assert((combo and CP.visible) or (not combo and mana.visible), "Cat Form did not show resources")
+    form, primary = nil, MANA
+    Fire("UNIT_DISPLAYPOWER", "player")
+    assert(not CP.visible and not mana.visible and not driver.events.UNIT_POWER_FREQUENT, "caster form kept active combo updates")
+    form = 1
+    Fire("UPDATE_SHAPESHIFT_FORM")
+    primary = ENERGY
+    Fire("UNIT_DISPLAYPOWER", "player")
+    if combo then
+        assert(CP.visible and CP.powerType == COMBO and CP.container:IsShown(), "late Energy failed to bring back combo points")
+    else
+        assert(mana.visible and mana.container:IsShown(), "late Energy failed to bring back alternative mana")
+    end
+end
+Switch(true, false)
+Switch(true, true)
+Switch(false, false)
+bars.showClassPower, bars.showAltMana = false, false
+CP.RefreshPublic()
+assert(not driver.events.UNIT_DISPLAYPOWER, "disabled resources still watch power type")
+print("PASS Forever Druid combo points and alternative mana after delayed Cat Form energy")
