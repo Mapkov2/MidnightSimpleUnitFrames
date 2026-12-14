@@ -396,9 +396,7 @@ Facade.FlushCoalescedRefreshAll = function()
     return true
 end
 
-function Facade.FlushDeferredAuraRuntime()
-    if InCombat() or A3._deferredAuraRuntime ~= true then return false end
-    local all, scopes, reason = TakeDeferredRuntime(A3)
+local function RefreshAuraScopes(all, scopes, reason)
     local previewScope = all and "shared" or nil
     if all or not scopes then
         A3.RefreshAll()
@@ -411,6 +409,38 @@ function Facade.FlushDeferredAuraRuntime()
         end
     end
     Facade.NotifyAuraColdpathPreview(reason, previewScope)
+    return true
+end
+
+function Facade.FlushDeferredAuraRuntime()
+    if InCombat() or A3._deferredAuraRuntime ~= true then return false end
+    return RefreshAuraScopes(TakeDeferredRuntime(A3))
+end
+
+-- The importer and the rounded-frame module can both rebuild native aura
+-- groups inside one protected profile transaction. Paint the final active
+-- profile once after dispatch, including when that transaction rolled back.
+local IMPORT_REASON = "MSUF_PROFILE_IMPORT_AURAS"
+local importPending, importScopes
+local function FlushImportedAuras()
+    local scopes = importScopes
+    importPending, importScopes = nil, nil
+    if InCombat() or AuraRuntimeCombatBlocked() then
+        if not scopes then return A3._QueueDeferredAuraRuntime("shared", IMPORT_REASON) end
+        for scope in pairs(scopes) do A3._QueueDeferredAuraRuntime(scope, IMPORT_REASON) end
+        return false
+    end
+    return RefreshAuraScopes(not scopes, scopes, IMPORT_REASON)
+end
+
+local function QueueImportedAuras(scope)
+    if not importPending then
+        importPending = true
+        if scope then importScopes = {} end
+        RunNextFrame(FlushImportedAuras)
+    end
+    if not scope then importScopes = nil
+    elseif importScopes then importScopes[scope] = true end
     return true
 end
 
@@ -428,6 +458,7 @@ end
 
 function A3.RefreshAll()
     A3.InvalidateNativeVisualInputs()
+    if importPending then return QueueImportedAuras() end
     if A3._nativeColorInteraction then return true end
     if AuraRuntimeCombatBlocked() then return A3._QueueDeferredAuraRuntime("shared", "AURAS3_REFRESH_ALL") end
     if A3._refreshAllCoalescing == true then
@@ -478,6 +509,7 @@ end
 
 function A3.ApplyFontsFromGlobal(scope, reason)
     A3.InvalidateNativeVisualInputs()
+    if reason == IMPORT_REASON or importPending then return QueueImportedAuras(scope) end
     if A3._nativeColorInteraction then return true end
     if AuraRuntimeCombatBlocked() then
         return A3._QueueDeferredAuraRuntime(scope or "shared", reason or "AURAS3_FONT_VISUALS")
