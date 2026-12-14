@@ -371,6 +371,23 @@ event("PLAYER_SWING", 1.7, 0)
 assert(ranged.endsAt == 105.2, "restricted speed or hidden main lost the last shot duration")
 event("PLAYER_SWING", 2, 2)
 assert(ranged.endsAt == 104, "real shot did not replace the melee reset")
+assert(swing.Set("ranged", "reachCheck", false))
+assert(driver.events.PLAYER_EQUIPMENT_CHANGED, "Hunter weapon changes depend on range checks")
+event("PLAYER_EQUIPMENT_CHANGED", INVSLOT_RANGED, true)
+now = 103
+event("PLAYER_SWING", 1.7, 0)
+assert(not ranged.endsAt or ranged.endsAt == 104, "restricted weapon swap reused the previous weapon speed")
+event("PLAYER_SWING", 3.2, 2)
+assert(swing.Set("ranged", "enabled", false))
+equippedRangedItem = 1001
+if driver.events.PLAYER_EQUIPMENT_CHANGED then event("PLAYER_EQUIPMENT_CHANGED", INVSLOT_RANGED, true) end
+assert(swing.Set("ranged", "enabled", true))
+local priorEnd = ranged.endsAt
+now = 104
+event("PLAYER_SWING", 1.7, 0)
+assert(ranged.endsAt == priorEnd, "resumed a restricted weapon with the disabled lane's cached speed")
+equippedRangedItem = 1000
+assert(swing.Set("ranged", "reachCheck", true))
 now, rangedSpeed = 100, 2.8
 assert(swing.Set("main", "enabled", true))
 rangedSpeed, equippedRangedItem = nil, nil

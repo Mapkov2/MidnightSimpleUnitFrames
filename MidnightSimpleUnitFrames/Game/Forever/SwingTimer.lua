@@ -355,13 +355,19 @@ end
 -- Keep only a public duration for the current weapon while stats are restricted.
 local hunter, shotDuration
 local function RememberShot(speed)
+    -- A disabled ranged bar receives no weapon-change events.
+    if not frames.ranged.config.enabled then
+        shotDuration = nil
+        return
+    end
     if Public(speed) then shotDuration = type(speed) == "number" and speed > 0 and speed or nil end
 end
 
 local function RefreshVisibility()
     local main, off, ranged = UnitAttackSpeed("player")
     equippedOff, equippedRanged = Equipped(off), Equipped(ranged)
-    hunter = select(2, UnitClass("player")) == "HUNTER"
+    local _, class = UnitClass("player")
+    hunter = class == "HUNTER"
     if hunter then RememberShot(ranged) end
     rangedSpellID = ResolveRangedSpell()
     local listen = false
@@ -544,9 +550,12 @@ local function SyncReachEvents()
     local ranged = frames.ranged.config
     if ranged.enabled and ranged.reachCheck then
         driver:RegisterEvent("SPELLS_CHANGED")
-        driver:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
     else
         driver:UnregisterEvent("SPELLS_CHANGED")
+    end
+    if ranged.enabled and (hunter or ranged.reachCheck) then
+        driver:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+    else
         driver:UnregisterEvent("PLAYER_EQUIPMENT_CHANGED")
     end
     local want = false
@@ -842,7 +851,10 @@ local function OnEvent(_, event, a, b, c)
         if event == "PLAYER_EQUIPMENT_CHANGED" then
             if a ~= INVSLOT_RANGED then return end
             shotDuration = nil
-            if hunter then RememberShot(select(3, UnitAttackSpeed("player"))) end
+            if hunter then
+                local _, _, speed = UnitAttackSpeed("player")
+                RememberShot(speed)
+            end
         end
         rangedSpellID = ResolveRangedSpell()
         SyncRanges()
@@ -892,8 +904,8 @@ function Swing.Apply()
     SuppressNative()
     ResolveCue()
     SyncCueEvents()
-    SyncReachEvents()
     RefreshVisibility()
+    SyncReachEvents()
     SyncRanges(true)
     UpdateCue()
 end
@@ -917,6 +929,7 @@ end
 local function Disable()
     if not active then return end
     active, preview, manualPreview = false, false, false
+    shotDuration = nil
     StopRangeTicker()
     driver:UnregisterAllEvents()
     driver.listening, cueEventsBound, reachEventsBound = nil, false, false
