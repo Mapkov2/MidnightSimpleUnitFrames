@@ -6847,6 +6847,9 @@
         }
       ],
       "reviews": {
+        "tools/client-boot-globals.tsv": [
+          "C_SwingTimer\tForever\tnamespace\tGethe forever 28a0b341 Blizzard_SwingTimer.toc loads Blizzard_SwingTimer.lua for EnableRangeCheck and IsTargetWithinSwingRange"
+        ],
         "tools/lua-global-reads.tsv": [
           "GetInventoryItemID\tapi\tBlizzard inventory lookup used by upstream/forever:Blizzard_GamepadActionBars/TargetActionBars/HostileTargetingActionBar.lua:101",
           "INVSLOT_RANGED\tconstant\tBlizzard ranged equipment slot used by upstream/forever:Blizzard_GamepadActionBars/TargetActionBars/HostileTargetingActionBar.lua:101"
