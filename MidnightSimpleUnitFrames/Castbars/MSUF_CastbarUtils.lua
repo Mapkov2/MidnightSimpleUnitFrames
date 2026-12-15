@@ -710,19 +710,15 @@ local function PlainNumber(value)
 end
 Utils.Castbar_PlainNumber = PlainNumber
 
-local glowEnabledCache
-local glowEnabledRevision = -1
-
-local function IsCastbarGlowEnabled()
-    local revision = Config.revision
-    if glowEnabledRevision == revision and glowEnabledCache ~= nil then
-        return glowEnabledCache
+local function IsCastbarGlowEnabled(frame)
+    -- Managed casts already resolved this option. Previews and stale revisions need a fresh read.
+    if frame and frame._msufCastTimeRev == Config.revision and frame._msufCastbarConfigMask then
+        return frame._msufCastbarConfigMask == Castbars.Runtime.WorkMask.GLOW
     end
-
-    local general = (Config.Read().general) or nil
-    glowEnabledCache = not (general and general.castbarShowGlow == false)
-    glowEnabledRevision = revision
-    return glowEnabledCache
+    local unit = frame and (frame._msufIsBossCastbar and "boss" or frame._msufIsArenaCastbar and "arena" or frame.unit)
+    local record = unit and Config.Read(unit)
+    if record then return record.showGlow end
+    return Config.GlowEnabled(nil, Config.Read().general)
 end
 
 local function ResetCastbarGlowFade(frame)
@@ -763,8 +759,8 @@ local function ApplyCastbarGlowFade(frame, remainingSeconds, totalSeconds)
         if now < frame.interruptFeedbackEndTime then return end
     end
 
-    if not IsCastbarGlowEnabled() then
-        Utils.ResetCastbarGlowFade(frame)
+    if not IsCastbarGlowEnabled(frame) then
+        if frame.statusBar._msufGlowApplied then Utils.ResetCastbarGlowFade(frame) end
         return
     end
 
@@ -790,7 +786,7 @@ local function ApplyCastbarGlowFade(frame, remainingSeconds, totalSeconds)
     if not texture then return end
     local overlay = statusBar._msufGlowOverlay
     if not overlay then
-        overlay = EnsureCastbarGlowOverlay(statusBar)
+        overlay = EnsureCastbarGlowOverlay(statusBar, true)
         local maskGlow = MSUF.Castbars.MaskGlowOverlay
         if maskGlow then maskGlow(frame) end
     end

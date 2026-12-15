@@ -441,6 +441,7 @@ function CastbarSection.Cards(s)
     s.generalCard, s.providerCard, s.sizeCard, s.iconCard = generalCard, providerCard, sizeCard, iconCard
     s.portraitIconCard, s.spellCard, s.targetNameCard = portraitIconCard, spellCard, targetNameCard
     s.timeCard, s.textAdvancedCard, s.iconAdvancedCard = timeCard, textAdvancedCard, iconAdvancedCard
+    s.glowCard = Card(advancedTab, "glowCard", { "Effects", nil, leftX, -212, leftW, 108, "group" })
     s.layerAdvancedCard = layerAdvancedCard
 end
 function CastbarSection.Tabs(s)
@@ -731,6 +732,10 @@ function CastbarSection.Advanced(s)
         write = { call = SetGeneralNumber, keyOnly = true, args = { "MSUF2_CASTBAR_SPELL_MAX_WIDTH" } }, --[[schema setter: UnitFrameVisuals.27]]
         scope = unit, meta = SettingMeta(ctx, "castbar.spell_text_manual_width", "general", DetailKey("SpellNameMaxWidth")), roundStep = true,
         beforeBind = s.PrepareControl, castbarControl = true,
+    })
+    BuildDetailControls(s.glowCard, nil, {
+        { "dropdown", DetailKey("GlowMode"), "GLOBAL", { "Castbar glow", VT("GLOBAL", "Global", "ON", "On", "OFF", "Off"), controlWLeft },
+            { 16, -52, controlWLeft }, reason = "MSUF2_CASTBAR_GLOW_MODE" },
     })
     BuildDetailControls(iconAdvancedCard, iconControls, {
         { "slider", DetailKey("IconFrameLevelOffset"), 0, { "Layer (0-30)", 0, 30, 1, controlWRight }, { 16, -52, controlWRight },

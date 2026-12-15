@@ -271,7 +271,7 @@ local function ApplyFrame(frame)
     -- Build the glow overlay here, out of combat, so its mask is in place
     -- before the first glowing cast (Castbars/MSUF_CastbarUtils.lua).
     local ensureGlow = MSUF.Castbars and MSUF.Castbars.EnsureGlowOverlay
-    if ensureGlow then ensureGlow(frame.statusBar) end
+    if ensureGlow then ensureGlow(frame.statusBar, Config.GlowEnabled(frame.unit, Config.Read().general)) end
     ApplySurfaceMasks(frame)
     frame._msufRoundedCastbarActive = true
     local applyOutline = Style.ApplyCastbarOutline
@@ -324,11 +324,10 @@ local function RefreshGlowOverlays()
     if not roundedRuntimeActive then return end
     local db = SavedDB()
     local general = db and db.general
-    if general and general.castbarShowGlow == false then return end
     local ensureGlow = MSUF.Castbars and MSUF.Castbars.EnsureGlowOverlay
     if not ensureGlow then return end
     ForEachCastbar(function(frame)
-        if frame._msufRoundedCastbarActive == true and frame.statusBar then
+        if frame._msufRoundedCastbarActive == true and frame.statusBar and Config.GlowEnabled(frame.unit, general) then
             ensureGlow(frame.statusBar, true)
             MaskGlowOverlay(frame)
         end

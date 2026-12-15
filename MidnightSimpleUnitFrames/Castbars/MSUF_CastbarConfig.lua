@@ -22,9 +22,14 @@ Config.revision = 1
 Config.playerFrameDisabled = false
 local compiledRevision = 0
 
+local GLOW_KEYS = {
+    player = "castbarPlayerGlowMode", target = "castbarTargetGlowMode", focus = "castbarFocusGlowMode",
+    boss = "bossCastGlowMode", arena = "arenaCastGlowMode",
+}
+
 for index = 1, #KINDS do
     local kind = KINDS[index]
-    Config.records[kind] = { unit = {}, general = general, backend = "MSUF", enabled = true, timeEnabled = true }
+    Config.records[kind] = { unit = {}, general = general, glowKey = GLOW_KEYS[kind], backend = "MSUF", enabled = true, timeEnabled = true }
 end
 for index = 1, 5 do
     Config.records["boss" .. index] = Config.records.boss
@@ -84,6 +89,14 @@ function Config.SyncPlayerFrameSetting()
     Config.Invalidate()
 end
 
+function Config.GlowEnabled(unit, settings)
+    local record = Config.records[unit]
+    local mode = record and settings and settings[record.glowKey]
+    if mode == "ON" then return true end
+    if mode == "OFF" then return false end
+    return not settings or settings.castbarShowGlow ~= false
+end
+
 -- Reuse every table; a shared snapshot compiles all unit records once per revision.
 -- Explicit Compile remains the cold compatibility entry for source-only callers.
 function Config.Compile(kind, current)
@@ -109,7 +122,7 @@ function Config.Compile(kind, current)
         local timeFormat = MSUF.Public and MSUF.Public.GetCastbarTimeFormat
         record.timeFormat = timeFormat and timeFormat(kind, general) or "CURRENT"
         record.showTargetName = TARGET_KEYS[kind] and general[TARGET_KEYS[kind]] == true or false
-        record.showGlow = general.castbarShowGlow ~= false
+        record.showGlow = Config.GlowEnabled(kind, general)
         record.revision = Config.revision
     end
     Config.ready = true

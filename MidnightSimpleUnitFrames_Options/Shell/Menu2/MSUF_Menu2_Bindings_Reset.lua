@@ -27,7 +27,7 @@ local UNIT_PAGE_RESETS = { uf_player = { unit = "player", label = "Player" }, uf
     uf_focus = { unit = "focus", label = "Focus" }, uf_boss = { unit = "boss", label = "Boss Frames" }, uf_arena = { unit = "arena", label = "Arena Frames" },
     uf_pet = { unit = "pet", label = "Pet" }, uf_pettarget = { unit = "pettarget", label = "Pet Target" } }
 local CASTBAR_SUFFIX_KEYS = WL [[
-    TimeFormat FrameLevelOffset IconPosition IconSize IconOffsetX IconOffsetY IconSpacing IconBorderThickness IconBorderStyle IconShape
+    TimeFormat FrameLevelOffset GlowMode IconPosition IconSize IconOffsetX IconOffsetY IconSpacing IconBorderThickness IconBorderStyle IconShape
     IconFrameLevelOffset SpellNamePosition SpellNameFontSize TextOffsetX TextOffsetY SpellNameMaxWidth SpellNameTruncate TimePosition TimeFontSize
     TimeOffsetX TimeOffsetY SpellNameColorR SpellNameColorG SpellNameColorB TimeColorR TimeColorG TimeColorB
 ]]
@@ -169,7 +169,7 @@ local CASTBAR_GENERAL_KEYS = KSW [[
     showGCDBar showGCDBarTime showGCDBarSpell gcdBarDetached gcdBarIdle gcdBarCombatOnly gcdBarWidth gcdBarHeight gcdBarX gcdBarY gcdBarOpacity
 ]]
 local MODULES_GENERAL_KEYS = KS("styleEnabled")
-local COLOR_GENERAL_KEYS = KSW [[focusCastbarOverrideEnabled playerCastbarOverrideEnabled playerCastbarOverrideMode
+local COLOR_GENERAL_KEYS = KSW [[gcdBarColorEnabled gcdBarColor focusCastbarOverrideEnabled playerCastbarOverrideEnabled playerCastbarOverrideMode
     npcClassColorBar npcTypeTarget npcTypeFocus npcTypeBoss npcTypeToT]]
 local COLOR_GAMEPLAY_KEYS = KS("combatStateColorSync")
 local COLOR_BARS_KEYS = KS("classPowerComboPointColorMode", "classPowerSlotColorModes", "classPowerFullColorEnabled")
