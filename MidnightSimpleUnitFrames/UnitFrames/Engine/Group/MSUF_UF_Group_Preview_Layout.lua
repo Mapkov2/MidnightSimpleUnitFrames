@@ -57,7 +57,7 @@ end
 
 local function DefaultPreviewCount(kind)
   if kind == "mythicraid" then return 20 end
-  if kind == "raid" then return 30 end
+  if kind == "raid" then return 40 end
   return 5
 end
 

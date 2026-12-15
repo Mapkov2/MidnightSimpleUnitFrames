@@ -72,7 +72,7 @@ local function Run(preserveRaidGroups)
         if kind == "party" then
             SetRoster(nil, { "player", "party1", "party2", "party3", "party4" })
         else
-            SetRoster(30)
+            SetRoster(40)
         end
         local header = assert(gf.headers[kind], kind .. " runtime header missing")
         local first = assert(header:GetAttribute("child1"), kind .. " runtime frame missing")
@@ -97,7 +97,7 @@ local function Run(preserveRaidGroups)
 
         assert(state.Enter("gf_party"))
         Settle()
-        assert(#gf._previewFrames.party == 5 and #gf._previewFrames.raid == 30, label .. " capped Edit Mode")
+        assert(#gf._previewFrames.party == 5 and #gf._previewFrames.raid == 40, label .. " capped Edit Mode")
         Same(label .. " party", partySample, First("party"))
         Same(label .. " raid", raidSample, First("raid"))
         if verifyAdaptivePosition then
@@ -126,6 +126,23 @@ local function Run(preserveRaidGroups)
     party.offsetX, party.offsetY = -144.6, -120.5
     local adaptiveSample = Check("relative-height profile", true)
     CheckLive("party", adaptiveSample)
+
+    -- The preview uses a player binding for portraits. A live health refresh
+    -- between the undo and the scheduled sample paint would flash the player's HP.
+    assert(state.Enter("gf_raid"))
+    h:RunDeferred()
+    local last = assert(gf._previewFrames.raid[40])
+    assert(last:IsShown() and last.hpBar, "The eighth raid row was never painted")
+    local hp = last.hpBar:GetValue()
+    assert(hp > 0 and hp < 100)
+    assert(M.SyncExternalHistoryState())
+    assert(core.PublicGlobals.MSUF_GF_EM2_NudgePreview("raid", 10, 4))
+    h:RunDeferred()
+    assert(core.EditModeController.Undo.DoUndo())
+    h:RunDeferred(nil, function()
+        assert(last.hpBar:GetValue() == hp, "Raid sample lost its health during Undo")
+    end)
+    state.Exit("test")
 end
 
 Run(true)

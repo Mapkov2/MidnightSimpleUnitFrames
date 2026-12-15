@@ -25,6 +25,8 @@ local tonumber = tonumber
 local tostring = tostring
 
 local PREVIEW_AURA_SAMPLE_LIMIT = 2
+-- Edit Mode fills the standard six slots per lane. Bound large layouts even for a 40-player raid.
+local GROUP_AURA_SAMPLE_LIMIT = 6
 local PREVIEW_AURA_LANES = {
   {
     key = "buff",
@@ -70,10 +72,16 @@ local function EnsureFrameAuraLaneHost(frame, key)
   return host
 end
 
-local function HideFrameAuraPreview(visual)
+local function HideFrameAuraPreview(visual, detaching)
   if not visual then return end
   AuraPainter.ClearPreviewReflow(visual)
   visual:Hide()
+  -- Released Edit Mode rows stay pooled. Every layer is repainted on reuse, so
+  -- avoid restyling the hidden children of an entire raid on combat entry.
+  if detaching then
+    visual._sceneAuraLane = nil
+    return
+  end
   AuraPainter.HideAuraBarSample(visual)
   if visual._texture then visual._texture:Hide() end
   if visual._swipe then visual._swipe:Hide() end
@@ -273,7 +281,9 @@ function GF.HideFrameAuras(frame)
   if frame then frame._msufGFCombinedAuraBars = nil end
   local pool = frame and frame._msufGFFrameAuraPreviews
   if pool then
-    for i = 1, #pool do HideFrameAuraPreview(pool[i]) end
+    local scene = frame._msufGFPreviewScene
+    local detaching = scene and scene.default and not frame._msufGFPreviewActive
+    for i = 1, #pool do HideFrameAuraPreview(pool[i], detaching) end
   end
   local hosts = frame and frame._msufGFFrameAuraPreviewHosts
   if hosts then
@@ -483,7 +493,8 @@ function GF.PreviewFrameAuras(frame, kind, previewIndex, compiledAuras, compiled
     GF.HideFrameAuras(frame)
     return false
   end
-  return PaintFrameAuraLanes(frame, kind, lanes, PREVIEW_AURA_LANES, previewIndex, nil, scene, sample)
+  local limit = scene and scene.default and GROUP_AURA_SAMPLE_LIMIT or nil
+  return PaintFrameAuraLanes(frame, kind, lanes, PREVIEW_AURA_LANES, previewIndex, limit, scene, sample)
 end
 
 local PREVIEW_UNIT_AURA_LANES = { PREVIEW_AURA_LANES[1], PREVIEW_AURA_LANES[3] }

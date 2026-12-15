@@ -126,6 +126,8 @@ do
     settings.bars.roundedFramesEnabled = false
     local party = settings.gf_party
     party.enabled, party.frameBarShape, party.slantedBarDirection = true, "SLANTED", "RIGHT_UP"
+    -- Login has already run. Apply the new header settings even on clients that start with Party disabled.
+    group.RefreshHeaderLayout("party")
     h:RunTimers()
     h:SetRoster({ "player", "party1" })
     h:Event("GROUP_ROSTER_UPDATE")

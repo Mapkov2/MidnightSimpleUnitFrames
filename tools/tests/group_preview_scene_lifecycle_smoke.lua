@@ -189,6 +189,70 @@ if arg[3] == "release" then GF.RefreshHeaderLayout() end
 h:RunDeferred()
 Check(Queued() == 0, "the timer queue was not idle before the test")
 
+-- Edit Mode samples are laid out on all members, without the menu's explicit spell list.
+do
+    local oldWidth, oldHeight, oldAuras = party.width, party.height, party.auras
+    local oldMode = h.env.MSUF_UnitEditModeActive
+    local buffs = { enabled = true, max = 3, perRow = 3, size = 18, spacing = 1, trackedEnabled = false,
+        anchor = "TOPLEFT", x = -56, y = 0, growth = "RIGHTDOWN" }
+    party.width, party.height = 156, 38
+    party.auras = { enabled = true, renderer = "CUSTOM", buff = buffs,
+        debuff = { enabled = true, max = 2, perRow = 2, size = 18, spacing = 1 } }
+    GF.InvalidateCompiledSpecs("party")
+    h.env.MSUF_UnitEditModeActive = true
+    h.core.ExportPublic("MSUF2_GFPagePreviewActive", nil)
+    GF.ShowPreview("party", 5, { immediate = true })
+    h:RunDeferred()
+    local frames = GF._previewFrames.party
+    local function CheckSamples(expected)
+        Check(#frames == 5, "Edit Mode did not show all five party members")
+        for i, frame in ipairs(frames) do
+            local hosts = frame._msufGFFrameAuraPreviewHosts
+            Check(frame:IsShown() and frame:GetWidth() == 156 and frame:GetHeight() == 38, "wrong Edit Mode party frame")
+            if expected == 3 then
+                local point, _, _, x, y = hosts.buff:GetPoint(1)
+                Check(point == "TOPLEFT" and x == -56 and y == 0 and hosts.buff:GetWidth() == 56
+                    and hosts.buff:GetHeight() == 18, "Edit Mode buff lane does not fit the configured row")
+            end
+            local buffCount, debuffCount = 0, 0
+            for _, icon in ipairs(frame._msufGFFrameAuraPreviews) do
+                if icon:IsShown() and icon._sceneAuraLayoutHost == hosts.buff then
+                    local _, _, _, x, y = icon:GetPoint(1)
+                    Check(x == (buffCount % 3) * 19 and y == -math.floor(buffCount / 3) * 19,
+                        "Edit Mode buff spacing/wrapping differs from its lane on member " .. i)
+                    buffCount = buffCount + 1
+                elseif icon:IsShown() and icon._sceneAuraLayoutHost == hosts.debuff then
+                    debuffCount = debuffCount + 1
+                end
+            end
+            Check(buffCount == expected, ("Edit Mode member %d shows %d buffs, expected %d"):format(i, buffCount, expected))
+            Check(debuffCount == 2, "changing buff count changed debuff count on member " .. i)
+        end
+    end
+    CheckSamples(3)
+    local pooled = frames[1]._msufGFFrameAuraPreviews
+    GF.HidePreview("party")
+    for _, icon in ipairs(pooled) do
+        local flow = icon._msufPreviewAuraReflow
+        Check(not icon:IsShown() and not (flow and flow.host) and not icon._sceneAuraLane,
+            "a released Edit Mode example is still attached to its lane")
+    end
+    GF.ShowPreview("party", 5, { immediate = true })
+    CheckSamples(3)
+    for _, limit in ipairs({ 40, 1, 0 }) do
+        buffs.enabled, buffs.max = limit > 0, limit
+        GF.InvalidateCompiledSpecs("party")
+        GF.RefreshPreviewAuras("party")
+        CheckSamples(math.min(limit, 6))
+    end
+    GF.HidePreview("party")
+    h.env.MSUF_UnitEditModeActive = oldMode
+    h.core.ExportPublic("MSUF2_GFPagePreviewActive", true)
+    party.width, party.height, party.auras = oldWidth, oldHeight, oldAuras
+    GF.InvalidateCompiledSpecs("party")
+    h:RunDeferred()
+end
+
 ---------------------------------------------------------------------------
 -- 1. A control for the spy: the on-screen dummies do ask the client who the player is.
 ---------------------------------------------------------------------------

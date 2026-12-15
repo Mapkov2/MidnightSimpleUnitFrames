@@ -913,6 +913,19 @@ end
 function Apply.RefreshTargetedGeneral(reason, opts, alphaDeferred)
     return RefreshTargetedGeneral(reason, LegacyGeneralOptions(reason, opts), alphaDeferred)
 end
+local function GroupPreviewScope(scope)
+    return IsGlobalApplyScope(scope) or GroupKindsForScope(scope) ~= nil
+end
+
+-- Selection changes may queue an editor paint before the pending writes
+-- update the compiled group spec. In that case the flush owns the paint.
+function Apply.GroupPreviewPending()
+    local opt = pendingGeneral
+    return uiBridge and pendingPreview and opt and
+        (opt.fonts and GroupPreviewScope(opt.fontScope)
+            or (opt.bars or opt.barGradients) and GroupPreviewScope(opt.barsScope))
+end
+
 FlushApply = function()
     if flushTimer and type(flushTimer.Cancel) == "function" then
         flushTimer.Cancel(flushTimer)
@@ -923,8 +936,7 @@ FlushApply = function()
     end
     flushQueued = false
     local wantPreview = pendingPreview
-    local groupMaterialPreview = wantPreview and pendingGeneral and pendingGeneral.barGradients
-        and (IsGlobalApplyScope(pendingGeneral.barsScope) or GroupKindsForScope(pendingGeneral.barsScope) ~= nil)
+    local groupPreview = Apply.GroupPreviewPending()
     pendingPreview = nil
     local wantAlphaAll = pendingAlphaAll
     pendingAlphaAll = false
@@ -1023,7 +1035,7 @@ FlushApply = function()
     if wantPreview then
         UI("RefreshUnitPreview", wantPreview)
         RefreshActiveBossPreview(wantPreview)
-        if groupMaterialPreview then UI("RefreshGFNativePreviews", wantPreview) end
+        if groupPreview then UI("RefreshGFNativePreviews", wantPreview) end
     end
 end
 function Apply.QueueFlush()

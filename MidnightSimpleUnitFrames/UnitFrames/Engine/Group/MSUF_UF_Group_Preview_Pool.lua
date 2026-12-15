@@ -167,6 +167,9 @@ local function EnsurePreviewFrame(scene, index, parent)
   frame._msufIsGroupFrame = true
   frame.msufConfigKey = GF.GetConfigDBKey and GF.GetConfigDBKey(kind) or ("gf_" .. kind)
   frame.configKey = "gf_" .. kind
+  -- Edit Mode needs its player binding even when every visible member is a peer.
+  frame._msufPortraitSampleClass = (not scene.default or scene.hidePlayer)
+    and PREVIEW_CLASSES[((member - 1) % #PREVIEW_CLASSES) + 1] or nil
   if scene.default then
     frame.MSUFUnitKey = "player"
     frame.unitKey = "player"
@@ -174,7 +177,6 @@ local function EnsurePreviewFrame(scene, index, parent)
   else
     -- A scene frame holds no unit at all; its class portrait is its sample class.
     frame.MSUFUnitKey, frame.unitKey = nil, nil
-    frame._msufPortraitSampleClass = PREVIEW_CLASSES[((member - 1) % #PREVIEW_CLASSES) + 1]
     -- The sample name is the frame's name from its first apply: the text runtime never asks who "player" is.
     frame._msufPreviewNameText = PREVIEW_NAMES[((member - 1) % #PREVIEW_NAMES) + 1]
   end

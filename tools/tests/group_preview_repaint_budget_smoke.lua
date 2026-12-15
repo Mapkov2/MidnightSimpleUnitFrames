@@ -185,6 +185,30 @@ Check(perRepaint <= ceiling, string.format("a repaint makes %d widget calls, the
     perRepaint, ceiling, recorded))
 Check(Regions() == regions, string.format("repaints created %d frames or regions", Regions() - regions))
 
+-- A fresh scene button and a warm repaint each get one fully prepared
+-- sample. An initial paint with unprepared indicators was being discarded.
+do
+    box:ReleaseRuntimePreview()
+    local GF = mw.core.GF
+    local paints, original = 0, GF.PreviewFrameAuras
+    GF.PreviewFrameAuras = function(frame, kind, slot, a, b, scene, sample, ...)
+        if sample and sample == box._msufGFCellSample then
+            Check(frame.MSUFSpec and frame.MSUFSpec == frame._msufMenuGroupSpec, "paint before sample preparation")
+            paints = paints + 1
+        end
+        return original(frame, kind, slot, a, b, scene, sample, ...)
+    end
+    for _, state in ipairs({ "reopened", "warm", "recompiled" }) do
+        if state == "recompiled" then GF.InvalidateCompiledSpecs("party") end
+        paints = 0
+        box:Refresh("SETTINGS")
+        Check(paints == 1, state .. " frame painted " .. paints .. " times")
+        local scene = box._mock._cell._msufGFPreviewScene
+        Check(not scene.prepareSample and not scene.sampleInputs, "owner setup leaked into animation")
+    end
+    GF.PreviewFrameAuras = original
+end
+
 ---------------------------------------------------------------------------
 -- 3. The current aura is the aura picker's answer
 ---------------------------------------------------------------------------

@@ -57,7 +57,9 @@ local function RootDeactivate(host)
   for _, surface in pairs(root.surfaces) do surface:Suspend() end
 end
 
-function GF.NewPreviewScene(parent)
+--- Composite previews pass their own coalesced refresh for config and regen.
+--- Painting the raw scene alone would overwrite the owner's final composition.
+function GF.NewPreviewScene(parent, requestRefresh)
   rootSerial = rootSerial + 1
   local Kit = Dep("MSUF").UF.PreviewKit
   assert(Kit, "MSUF: missing required dependency 'UF.PreviewKit' required by UnitFrames/Engine/Group/MSUF_UF_Group_Preview.lua")
@@ -66,9 +68,8 @@ function GF.NewPreviewScene(parent)
     activate = RootActivate, deactivate = RootDeactivate, paint = RootPaint, allowed = RootAllowed,
   })
   root.host.root = root
-  -- One closure per root, registered only while the root is active.
-  root.onConfig = function() root.host:Request("config") end
-  root.onRegen = function() root.host:Request("regen") end
+  root.onConfig = requestRefresh or function() root.host:Request("config") end
+  root.onRegen = requestRefresh or function() root.host:Request("regen") end
   -- Combat hides the unit scenes and suspends the surfaces at once; the regen repaint brings the wanted ones back.
   root.onCombat = function()
     for _, unitScene in pairs(root.units) do unitScene:Conceal() end

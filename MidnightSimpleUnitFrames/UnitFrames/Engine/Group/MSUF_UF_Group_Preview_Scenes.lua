@@ -230,6 +230,13 @@ local function ShowScene(scene, count, opts)
   if count < 1 then count = DefaultPreviewCount(kind) end
   opts = type(opts) == "table" and opts or nil
   scene.singleSample = scene.default and opts and opts.singleSample == true or nil
+  if scene.default then
+    -- Counts supplied by live headers already exclude the player. Only
+    -- cap a synthetic full party. Remember the request for a later toggle.
+    scene.requestedCount = count
+    scene.hidePlayer = GF.GetConf(kind).showPlayer == false
+    if kind == "party" and scene.hidePlayer then count = min(count, 4) end
+  end
   -- Place the sample in the full grid while building only its first frame.
   local sampleCount = scene.singleSample and 1 or count
   local visibleCount = VisiblePreviewCount(kind, sampleCount)
@@ -292,7 +299,7 @@ local function HideScene(scene)
   serial[kind] = (serial[kind] or 0) + 1
   t.active[kind] = nil
   t.count[kind] = nil
-  scene.singleSample = nil
+  scene.singleSample, scene.requestedCount = nil, nil
   if frames then
     for i = #frames, 1, -1 do
       ReleasePreviewFrame(scene, frames, i)
@@ -341,7 +348,7 @@ function GF.RefreshPreviewLayout(kind, opts)
   if kind == nil then return RefreshActivePreviewKinds(GF.RefreshPreviewLayout, opts) end
   kind = NormalizeKind(kind) or "party"
   if not (GF._previewActive and GF._previewActive[kind]) then return false end
-  local count = GF._previewShownCounts[kind] or DefaultPreviewCount(kind)
+  local count = defaultScenes[kind].requestedCount or GF._previewShownCounts[kind] or DefaultPreviewCount(kind)
   opts = type(opts) == "table" and opts or nil
   return GF.ShowPreview(kind, count, {
     reason = opts and opts.reason or "MSUF_GF_PREVIEW_REFRESH",

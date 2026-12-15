@@ -325,6 +325,11 @@ local function CompilePowerBorder(power, conf, general)
   power.borderA = Num(ScopedValue(conf, general, "barOutlineColorA", conf.borderA or general and general.barBorderA), 1)
 end
 
+local function NameColorFlag(conf, general, key)
+  if FontKeyOwned(conf, key) and conf[key] ~= nil then return conf[key] == true end
+  return general and general[key] == true
+end
+
 local function ResolveNameTextOptions(kind, conf)
   conf = conf or {}
   local text = {}
@@ -340,12 +345,6 @@ local function ResolveNameTextOptions(kind, conf)
       }
     else
       text.nameClassColor = mode == "CLASS"
-      text.nameNpcColor = FontKeyOwned(conf, "npcNameRed") and conf.npcNameRed or nil
-      text.nameNpcClassColor = FontKeyOwned(conf, "nameNpcClassColor") and conf.nameNpcClassColor or nil
-      if general then
-        if text.nameNpcColor == nil then text.nameNpcColor = general.npcNameRed end
-        if text.nameNpcClassColor == nil then text.nameNpcClassColor = general.nameNpcClassColor end
-      end
     end
   elseif general and general.nameColorMode == "CUSTOM" then
     -- Shared Fonts scope custom name color. Mirrored here so one shared choice
@@ -358,10 +357,11 @@ local function ResolveNameTextOptions(kind, conf)
     }
   else
     text.nameClassColor = general and general.nameClassColor == true
-    text.nameNpcColor = FontKeyOwned(conf, "npcNameRed") and conf.npcNameRed ~= nil and conf.npcNameRed == true
-      or not (FontKeyOwned(conf, "npcNameRed") and conf.npcNameRed ~= nil) and (general and general.npcNameRed == true)
-    text.nameNpcClassColor = FontKeyOwned(conf, "nameNpcClassColor") and conf.nameNpcClassColor ~= nil and conf.nameNpcClassColor == true
-      or not (FontKeyOwned(conf, "nameNpcClassColor") and conf.nameNpcClassColor ~= nil) and (general and general.nameNpcClassColor == true)
+  end
+  if not text.nameColor then
+    -- A scope can explicitly turn off either shared NPC colour rule.
+    text.nameNpcColor = NameColorFlag(conf, general, "npcNameRed")
+    text.nameNpcClassColor = NameColorFlag(conf, general, "nameNpcClassColor")
   end
   local healthTextColorMode = general and general.colorHealthTextByHealth
   if FontKeyOwned(conf, "colorHealthTextByHealth") and conf.colorHealthTextByHealth ~= nil then

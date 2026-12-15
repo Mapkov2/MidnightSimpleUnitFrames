@@ -197,5 +197,24 @@ if mode == nil then
     box:Refresh("SETTINGS")
     assert(model:IsShown() and not portrait:IsShown() and frame.MSUFSpec.portrait.render == "3D",
         "the 3D model did not return after the party cast sample")
+    -- A hidden player must not leak into the sample through the model
+    -- fallback, level text or the live event driver.
+    local calls = 0
+    mw.core.UFPreview.LiveUnitData = function()
+        calls = calls + 1
+        return { name = "OwnName", class = "ROGUE", hp = .97 }
+    end
+    env.UnitLevel = function() return 49 end
+    conf.showPlayer = false
+    box:Refresh("SETTINGS")
+    assert(not model:IsShown() and portrait:IsShown() and conf.portraitRender == "3D", "hidden player's model still visible")
+    assert(not box._msuf2LiveShown.name and calls == 0, "recorded a hidden live identity")
+    local driver = box._msufGFLiveStateDriver
+    driver:GetScript("OnEvent")(driver, "UNIT_HEALTH", "player")
+    driver:GetScript("OnEvent")(driver, "UNIT_NAME_UPDATE", "player")
+    assert(calls == 0 and not box._msufGFRefreshQueued, "hidden player queued a refresh")
+    conf.showPlayer = true
+    box:Refresh("SETTINGS")
+    assert(model:IsShown() and box._msuf2LiveShown.name == "OwnName", "live sample not restored")
 end
 print("preview_group_sample_contract_smoke: PASS " .. flavor .. " " .. (mode or "all"))

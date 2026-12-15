@@ -4,7 +4,8 @@ local expectedMax=tonumber(arg[2]) or 1
 local queue, combat, reuse={}, false, false
 local calls, tickCalls, maxCalls, prepared=0,0,0,0
 local failNext, caught=false,0
-local GF={}
+local config={party={},raid={}}
+local GF={GetConf=function(kind) return assert(config[kind], kind) end}
 local function Box()
     return { Show=function(self) self.shown=true end, Hide=function(self) self.shown=false end,
         IsShown=function(self) return self.shown end, SetScale=function() end }
@@ -112,6 +113,19 @@ if expectedMax then assert(maxCalls<=expectedMax,'too many data paints in one ti
 Reset(); GF.ShowPreview('raid',10); GF.HidePreviewsForCombat(); Drain()
 assert(calls==0,'combat-hidden data refresh was not canceled')
 print('PASS scene scheduler lifecycle')
+do
+    reuse=false
+    config.party.showPlayer=false
+    Reset(); GF.ShowPreview('party',5); Drain()
+    assert(calls==4 and prepared==4, 'hidden player kept a fifth party sample')
+    config.party.showPlayer=true
+    Reset(); GF.RefreshPreviewLayout('party'); Drain()
+    assert(calls==5 and prepared==5, 'refresh lost the requested party count')
+    config.party.showPlayer=false
+    Reset(); GF.ShowPreview('party',3); Drain()
+    assert(calls==3 and prepared==3, 'short party count excluded the player twice')
+    GF.HidePreview('party')
+end
 do
     reuse=false; Reset()
     local a,b=GF.PreviewScenes.New('raid'),GF.PreviewScenes.New('party')

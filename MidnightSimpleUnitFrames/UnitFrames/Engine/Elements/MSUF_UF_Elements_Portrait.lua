@@ -1993,6 +1993,13 @@ function Portrait.ReleasePositionAnchor(frame)
 end
 
 function Portrait.Apply(frame, spec)
+  if frame._msufGFIsPreviewFrame and not frame._msufPreviewScope then
+    frame._msufPeerPortraitClass = frame._msufPortraitSampleClass
+    if frame._msufPeerPortraitClass then
+      if Model then Model.Untrack(frame) end
+      return Portrait.SceneApply(frame, spec, true)
+    end
+  end
   frame._msufPortraitQueuedRevision = nil
   local p = spec and spec.portrait
   local holder = EnsurePortrait(frame)
@@ -2054,9 +2061,9 @@ function Portrait.Apply(frame, spec)
   end
 end
 
---- Apply the runtime portrait layout to a preview scene. The sample provides the
---- portrait source and border colours while the scene frame itself stays unitless.
-function Portrait.SceneApply(frame, spec)
+--- Paint the sample's portrait and border without consulting the frame's unit.
+--- Edit Mode requests a class portrait when the player is hidden.
+function Portrait.SceneApply(frame, spec, classOnly)
   frame._msufPortraitQueuedRevision = nil
   local p = spec and spec.portrait
   local holder = EnsurePortrait(frame)
@@ -2071,7 +2078,8 @@ function Portrait.SceneApply(frame, spec)
   frame._msufPortraitNeedsVisibleRefresh = nil
   frame._msufPortraitForceRefresh = nil
   RestoreCastPortraitIcon(frame, true)
-  if Model and p.render == "3D" then
+  local useModel = Model and p.render == "3D" and not classOnly
+  if useModel then
     Model.Ensure(holder)
   else
     ModelPath.Drop(frame)
@@ -2088,7 +2096,7 @@ function Portrait.SceneApply(frame, spec)
   -- Live preview: the sample's live unit, otherwise the player stands in. The
   -- model is bound again only when that unit or its GUID changes, so slider
   -- drags replay the camera without reloading the model.
-  if Model and p.render == "3D" and Model.BindScene(holder, frame._msufSamplePortraitUnit, p) then
+  if useModel and Model.BindScene(holder, frame._msufSamplePortraitUnit, p) then
     frame._msufPortraitModelActive = true
     ClearClassPortraitCache(texture)
     SetShown(texture, false)
@@ -2178,6 +2186,7 @@ function Portrait.UpdateConnectionState(frame, event, unit)
 end
 
 function Portrait.Update(frame, event, unit)
+  if frame._msufPeerPortraitClass then return end
   local p = frame._msufPortraitRuntimeCfg or (frame.MSUFSpec and frame.MSUFSpec.portrait)
   local texture = frame.portrait
   if not (p and p.enabled == true and texture and frame.MSUFPortraitHolder) then

@@ -79,8 +79,6 @@ local DRAG_WIRE_VERSION = 3
 local _childScratch = {}
 local _childScratchCount = 0
 local _syncMoversSoonPending = {}
-local _pendingGroupDragFrame
-local _pendingGroupDragTarget
 
 -- The group DB (first group file in every load graph) owns the saved modes.
 local STABLE_GRID_POSITION_MODE = MSUF.GF.GRID_POSITION_MODES.STABLE
@@ -243,7 +241,8 @@ local function GetRequestedPreviewCount(kind)
     return min(5, max(1, floor((tonumber(conf and conf.maxFrames) or 5) + 0.5)))
   end
   if kind == "mythicraid" then return 20 end
-  if kind == "raid" then return 30 end
+  if kind == "raid" then return 40 end
+  if kind == "party" and GetConf(kind).showPlayer == false then return 4 end
   return 5
 end
 
@@ -390,8 +389,22 @@ local function FrameCenterToUI(frame)
   return (l + r) * 0.5, (b + t) * 0.5
 end
 
-local function DetachPriorityForFreeMove(conf, sourceFrame)
+-- A drag ending where it began has no history entry in the external shell.
+-- Restore the attachment as well as the position when it crosses that point.
+local function RestorePriorityAttachment(drag)
+  local conf = drag.conf
+  conf.anchorMode, conf.point, conf.relativePoint = drag.attachedMode, drag.attachedPoint, drag.attachedRelative
+  conf.offsetX, conf.offsetY, conf.positionMode = drag.attachedX, drag.attachedY, drag.attachedPositionMode
+  drag.restoreAttachment = nil
+end
+
+local function DetachPriorityForFreeMove(conf, sourceFrame, drag)
   if not conf or conf.anchorMode == PRIORITY_ANCHOR.FREE then return false end
+  if drag then
+    drag.attachedMode, drag.attachedPoint, drag.attachedRelative = conf.anchorMode, conf.point, conf.relativePoint
+    drag.attachedX, drag.attachedY, drag.attachedPositionMode = conf.offsetX, conf.offsetY, conf.positionMode
+    drag.restoreAttachment = RestorePriorityAttachment
+  end
   local anchor = RuntimeAnchor("priority") or sourceFrame or _previewAnchors.priority or _containers.priority
   local cx, cy = FrameCenterToUI(anchor)
   local uiCX, uiCY = FrameCenterToUI(UIParent)
@@ -734,7 +747,7 @@ local function BeginGroupDrag(frame, kind, source)
   if not (key and cfg and mover and EM2.Ticker) then return end
   if frame._msufGFEM2Dragging then return true end
   if BlockConfigLocked() then return end
-  frame._msufGFEM2Dragging = true
+  EM2.QuickPopup.CommitFocusedEdits()
   -- Dragging writes bounds-relative offsets, so a still-legacy conf must be
   -- converted before the first drag tick stamps GRID_BOUNDS_V2 onto legacy
   -- numbers and locks EnsureStableGridPosition out for good. Ahead of the undo
@@ -750,36 +763,25 @@ local function BeginGroupDrag(frame, kind, source)
   if EM2.Focus and EM2.Focus.SetSelection then
     EM2.Focus.SetSelection(key, kind == "priority" and "placement" or nil, nil, { source = source or "group-drag" })
   end
-  frame._msufGFHistoryDrag = Dep("MSUF_EM_UndoBeginChange")("gf", kind, "Move") == true
-  if kind == "priority" then
-    DetachPriorityForFreeMove(GetConf(kind), frame)
-  end
-  EM2.Ticker.BeginDrag(mover, key, cfg)
+  if not EM2.Ticker.BeginDrag(mover, key, cfg) then return false end
+  frame._msufGFEM2Dragging = true
   mover._msufGFEM2DragSourceFrame = frame
   return true
 end
 
-local function EndGroupDrag(frame)
+local function EndGroupDrag(frame, button, sampleCursor)
+  if button and button ~= "LeftButton" then return end
   if not (frame and frame._msufGFEM2Dragging) then return end
   frame._msufGFEM2Dragging = nil
   local moved = false
-  if EM2.Ticker then moved = EM2.Ticker.EndDrag() == true end
-  if frame._msufGFHistoryDrag then
-    frame._msufGFHistoryDrag = nil
-    Dep("MSUF_EM_UndoCommitChange")()
-  end
+  if EM2.Ticker then moved = EM2.Ticker.EndDrag(sampleCursor) == true end
   if moved then frame._msufGFEM2LastDragEnd = GetTime and GetTime() or 0 end
   if EM2.Snap and EM2.Snap.HideGuides then EM2.Snap.HideGuides() end
   return moved
 end
 
-local function StopPendingGroupDrag(frame)
-  if frame and _pendingGroupDragTarget and _pendingGroupDragTarget ~= frame then return end
-  _pendingGroupDragTarget = nil
-  if _pendingGroupDragFrame then
-    _pendingGroupDragFrame:SetScript("OnUpdate", nil)
-    _pendingGroupDragFrame:Hide()
-  end
+local function HideGroupDrag(frame)
+  EndGroupDrag(frame, nil, false)
 end
 
 local function OpenGroupFramePopup(frame, kind, key, source)
@@ -815,23 +817,18 @@ local function WireDragFrame(frame, kind, source)
   if frame.EnableMouse then frame:EnableMouse(true) end
   frame:SetScript("OnMouseDown", function(self, button)
     if button ~= "LeftButton" then return end
-    StopPendingGroupDrag(self)
     BeginGroupDrag(self, self._msufGFEM2Kind or kind, source)
   end)
   frame:SetScript("OnDragStart", function(self)
-    StopPendingGroupDrag(self)
     BeginGroupDrag(self, self._msufGFEM2Kind or kind, source)
   end)
+  frame._msufGFEM2EndDrag = EndGroupDrag
   frame:SetScript("OnDragStop", EndGroupDrag)
   frame:SetScript("OnMouseUp", function(self, button)
-    StopPendingGroupDrag(self)
-    local moved = EndGroupDrag(self)
+    local moved = EndGroupDrag(self, button)
     if not moved then ClickGroupFrame(self, self._msufGFEM2Kind or kind, button, source) end
   end)
-  frame:SetScript("OnHide", function(self)
-    StopPendingGroupDrag(self)
-    EndGroupDrag(self)
-  end)
+  frame:SetScript("OnHide", HideGroupDrag)
 end
 
 local function WirePreviewMouse(kind)
@@ -848,13 +845,9 @@ local function WirePreviewMouse(kind)
       if f.EnableMouse then f:EnableMouse(true) end
       f:SetScript("OnMouseDown", function(self, button)
         if button ~= "LeftButton" then return end
-        StopPendingGroupDrag(self)
         BeginGroupDrag(self, self._msufGFEM2Kind or kind, "group-preview")
       end)
-      f:SetScript("OnMouseUp", function(self)
-        StopPendingGroupDrag(self)
-        EndGroupDrag(self)
-      end)
+      f:SetScript("OnMouseUp", EndGroupDrag)
       f:SetScript("OnEnter", function(self)
         local key = KIND_TO_KEY[self._msufGFEM2Kind or kind]
         if EM2.Focus and EM2.Focus.SetHover then EM2.Focus.SetHover(key, nil, nil, { source = "group-preview" }) end
@@ -863,14 +856,11 @@ local function WirePreviewMouse(kind)
         if EM2.Focus and EM2.Focus.ClearHover then EM2.Focus.ClearHover("group-preview") end
       end)
       f:SetScript("OnDragStart", function(self)
-        StopPendingGroupDrag(self)
         BeginGroupDrag(self, self._msufGFEM2Kind or kind, "group-preview")
       end)
+      f._msufGFEM2EndDrag = EndGroupDrag
       f:SetScript("OnDragStop", EndGroupDrag)
-      f:SetScript("OnHide", function(self)
-        StopPendingGroupDrag(self)
-        EndGroupDrag(self)
-      end)
+      f:SetScript("OnHide", HideGroupDrag)
       f:SetScript("OnClick", function(self, button)
         ClickGroupFrame(self, self._msufGFEM2Kind or kind, button, "group-preview")
       end)
@@ -1185,6 +1175,7 @@ local function RegisterGF()
     canNudge  = true,
     getFrame  = function() return SyncContainer("priority") end,
     peekFrame = function() return _containers.priority end,
+    prepareGroupMove = DetachPriorityForFreeMove,
     getConf   = function() return GetConf("priority") end,
     isEnabled = function()
       return KindEnabled("priority") or GetSelectedPreviewKind() == "priority"
@@ -1766,7 +1757,9 @@ local function BuildGFPopup(mode)
   popup.Apply = function() GroupPopup.Apply(popup) end
   GroupPopup.BuildControls(popup)
 
-  if EM2.AttachPopupScaleGrip then EM2.AttachPopupScaleGrip(popup) end
+  if EM2.AttachPopupScaleGrip then
+    EM2.AttachPopupScaleGrip(popup, function() return _containers[mode] end)
+  end
   popup:Hide()
   return popup
 end

@@ -6,7 +6,6 @@ local InCombat = Style.InCombat
 local PreviewAnimationActive = Style.PreviewAnimationActive
 local PreviewLayerOn = Style.PreviewLayerOn
 local SetShown = Style.SetShown
-local SetText = Style.SetText
 local Layout = assert(GF.PreviewLayout, "Group preview requires PreviewLayout")
 local NormalizeKind = Layout.NormalizeKind
 local Animation = assert(MSUF.PreviewAnimation, "Group preview requires PreviewAnimation")
@@ -33,7 +32,7 @@ local PREVIEW_CLASSES = {
   "DEATHKNIGHT", "SHAMAN", "MAGE", "WARLOCK", "MONK", "DRUID",
   "DEMONHUNTER", "EVOKER",
 }
---- Index 1 always draws the real player name, so entry 1 only surfaces on a
+--- Index 1 draws the player or a substitute, so entry 1 only surfaces on a
 --- wrap deep inside a raid preview. The lore names keep the party preview as
 --- it was; the crew below fills the extra raid rows.
 local PREVIEW_NAMES = {
@@ -332,7 +331,7 @@ local function ApplyPreviewStatus(frame, kind, index, role, scene, sample)
   --- band - the same color a real party member gets.
   local levelCfg = frame.MSUFSpec and frame.MSUFSpec.status and frame.MSUFSpec.status.level
   if frame.levelText and levelCfg and levelCfg.enabled == true then
-    local playerLevel = (not scene or scene.default) and UnitLevel and tonumber(UnitLevel("player")) or nil
+    local playerLevel = (not scene or (scene.default and not scene.hidePlayer)) and UnitLevel and tonumber(UnitLevel("player")) or nil
     frame.levelText:SetText(tostring(playerLevel and playerLevel > 0 and playerLevel or 80))
     local statusRuntime = MSUF.UFStatusRuntime
     if levelCfg.difficultyColor == true and statusRuntime and statusRuntime.ApplyLevelDifficultyColor then
@@ -406,6 +405,36 @@ local function PaintSampleAuras(frame, kind, index, scene, sample, animation)
   end
 end
 
+local function PaintScenePortrait(frame, isolatedScene, sample, classPinned)
+  local portrait = MSUF.UF.elements and MSUF.UF.elements.Portrait
+  local art = sample and sample.portrait
+  if (classPinned or art or frame._msufSamplePortraitArt) and portrait and portrait.SceneApply then
+    frame._msufSamplePortraitArt = art and art.texture
+    local spec = frame.MSUFSpec
+    if art then
+      isolatedScene.portraitSpecMeta.__index, isolatedScene.portraitConfigMeta.__index = spec, spec.portrait
+      spec = isolatedScene.portraitSampleSpec
+      local p = spec.portrait
+      local configuredRender = frame.MSUFSpec.portrait and frame.MSUFSpec.portrait.render
+      if sample.player == false and not art.texture then
+        -- A 3D sample without a unit would bind the hidden player.
+        p.render = "CLASS"
+      elseif configuredRender == "3D" and not (art.castSpellIcon and art.texture) then
+        p.render = "3D"
+      else
+        p.render = art.texture and "2D" or nil
+      end
+      p.texL, p.texR, p.texT, p.texB = art.l, art.r, art.t, art.b
+      local classArt = p.render == "CLASS"
+      p.panOffsetX, p.panOffsetY = classArt and 0 or nil, classArt and 0 or nil
+    end
+    portrait.SceneApply(frame, spec)
+  end
+  if art and frame.MSUFPortraitHolder then
+    frame.MSUFPortraitHolder:SetShown(art.shown == true and PreviewLayerOn("portrait", isolatedScene))
+  end
+end
+
 local function ApplyPreviewData(frame, slot, kind, scene)
   if InCombat() then return false end
   if not frame then return false end
@@ -421,7 +450,10 @@ local function ApplyPreviewData(frame, slot, kind, scene)
   local class = sample and sample.class or PREVIEW_CLASSES[((index - 1) % #PREVIEW_CLASSES) + 1]
   local role = PREVIEW_ROLES[((index - 1) % #PREVIEW_ROLES) + 1]
   -- An isolated scene never asks the client who the player is: every index draws its sample name.
-  local playerName = not isolatedScene and UnitName and UnitName("player")
+  local playerName
+  if index == 1 and not isolatedScene then
+    playerName = scene and scene.hidePlayer and "Valeera" or (UnitName and UnitName("player"))
+  end
   -- Preview identities are synthetic; an unreadable player name uses the same
   -- sample as an unavailable name, before shortening or caching it.
   if issecretvalue(playerName) then playerName = nil end
@@ -432,7 +464,16 @@ local function ApplyPreviewData(frame, slot, kind, scene)
   frame._msufGFIsPreviewFrame = true
   frame._msufIsGroupFrame = true
   frame._msufGFKind = kind
+  -- A composite owner can finish its sample against this frame's applied
+  -- spec before a first paint. No such setup runs on animation ticks.
+  if isolatedScene and isolatedScene.prepareSample then isolatedScene.prepareSample(frame, isolatedScene) end
   local classPinned = SetPreviewClass(frame, class, sample)
+  -- The player toggle can reuse an already applied spec. Only the changed
+  -- portrait needs repainting when the rest of the button is still current.
+  if scene and scene.default and frame._msufPeerPortraitClass ~= frame._msufPortraitSampleClass
+    and frame.MSUFSpec.portrait and frame.MSUFSpec.portrait.enabled then
+    MSUF.UF.elements.Portrait.Apply(frame, frame.MSUFSpec)
+  end
 
   local textLayerOn = PreviewLayerOn("text", scene)
   local showPreviewName = frame.nameText and frame.nameText:IsShown() and textLayerOn
@@ -514,30 +555,7 @@ local function ApplyPreviewData(frame, slot, kind, scene)
       frame:Show()
       return true
     end
-    local portrait = MSUF.UF.elements and MSUF.UF.elements.Portrait
-    local art = sample and sample.portrait
-    if (classPinned or art or frame._msufSamplePortraitArt) and portrait and portrait.SceneApply then
-      frame._msufSamplePortraitArt = art and art.texture
-      local spec = frame.MSUFSpec
-      if art then
-        isolatedScene.portraitSpecMeta.__index, isolatedScene.portraitConfigMeta.__index = spec, spec.portrait
-        spec = isolatedScene.portraitSampleSpec
-        local p = spec.portrait
-        local configuredRender = frame.MSUFSpec.portrait and frame.MSUFSpec.portrait.render
-        if configuredRender == "3D" and not (art.castSpellIcon and art.texture) then
-          p.render = "3D"
-        else
-          p.render = art.texture and "2D" or nil
-        end
-        p.texL, p.texR, p.texT, p.texB = art.l, art.r, art.t, art.b
-        local classArt = frame.MSUFSpec.portrait and frame.MSUFSpec.portrait.render == "CLASS"
-        p.panOffsetX, p.panOffsetY = classArt and 0 or nil, classArt and 0 or nil
-      end
-      portrait.SceneApply(frame, spec)
-    end
-    if art and frame.MSUFPortraitHolder then
-      frame.MSUFPortraitHolder:SetShown(art.shown == true and PreviewLayerOn("portrait", scene))
-    end
+    PaintScenePortrait(frame, isolatedScene, sample, classPinned)
     local threat = MSUF.UF.elements and MSUF.UF.elements.ThreatIndicator
     if threat and threat.Update then threat.Update(frame, "MSUF_PREVIEW") end
   end
@@ -556,13 +574,7 @@ local function ClearPreviewData(frame)
   frame._msufGFPreviewActive = nil
   frame._msufGFPreviewIndex = nil
   frame._msufPreviewNameText = nil
-  SetText(frame.nameText, "")
-  SetText(frame.hpTextLeft, "")
-  SetText(frame.hpTextCenter, "")
-  SetText(frame.hpTextRight, "")
-  SetText(frame.powerTextLeft, "")
-  SetText(frame.powerTextCenter, "")
-  SetText(frame.powerTextRight, "")
+  ClearPreviewTexts(frame)
   HidePreviewStatus(frame, true)
   if GF.HideSpellIndicators then GF.HideSpellIndicators(frame) end
   if GF.HideFrameAuras then GF.HideFrameAuras(frame) end
