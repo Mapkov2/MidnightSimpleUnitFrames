@@ -139,12 +139,29 @@ Specs.AddRow("unit.castbar.width_mode", function(env)
             scope = unit, meta = UP.SettingMeta(env.ctx, "castbar.width_mode", "general", WidthSourceKey(unit)) } }
 end)
 
+-- Use Edit Mode's offset conversion when changing the reference frame.
+-- Like its popup, reattaching also releases the Utility viewer.
+local AnchorToUnit = MSUF.Require("MSUF_EM_SetCastbarAnchoredToUnit", "Shell/Menu2/Specs/MSUF_Menu2_Specs_Castbar.lua")
+Specs.AddRow("unit.castbar.detached", function(env)
+    local unit = env.unit
+    return { kind = "toggle", enabled = MsufOn, reason = BackendReason(unit), dependents = true,
+        row = { "toggle", "detached", false, { "Detach castbar from unit frame" }, scope = unit,
+            get = function()
+                local g = General()
+                return g.castbarPlayerDetached == true or MSUF.Client.Family == "Mainline" and g.castbarPlayerAnchorToUtility == true
+            end,
+            set = function(value) AnchorToUnit(unit, not value) end,
+            companionWrites = { "general.castbarPlayerAnchorToUtility", "general.castbarPlayerOffsetX", "general.castbarPlayerOffsetY" },
+            customSetReason = "Keep the castbar's screen position when switching anchors.",
+            meta = M.UnitPage.SettingMeta(env.ctx, "castbar.detached", "general", "castbarPlayerDetached") } }
+end)
+
 -- Below the utility cooldown viewer (Mainline player): switching it on resets the castbar offset.
 Specs.AddRow("unit.castbar.utility_anchor", function(env)
     local unit, UP = env.unit, M.UnitPage
     local key = "castbarPlayerAnchorToUtility"
     local label = M.Format("%s - %s", M.Tr("Below"), M.Tr("Utility cooldown viewer"))
-    return { kind = "toggle", enabled = MsufOn, reason = BackendReason(unit), row = { "toggle", "utilityAnchor", false, { label },
+    return { kind = "toggle", enabled = MsufOn, reason = BackendReason(unit), dependents = true, row = { "toggle", "utilityAnchor", false, { label },
         get = function() return UP.ReadGeneralBool(key, false) end,
         companionWrites = { "general.castbarPlayerOffsetX", "general.castbarPlayerOffsetY" },
         write = { call = SetValue, keyOnly = true, args = { "MSUF2_CASTBAR_UTILITY_ANCHOR" },
@@ -250,9 +267,17 @@ local DETAILS = {
     { reason = "MSUF2_CASTBAR_TIME_SIZE", suffix = "TimeFontSize", kind = "slider", default = 0, label = "Size", slider = { 0, 48, 1 }, gate = "time",
         tip = Specs.Tip("Time text size", "0 = same as the spell text size.") },
 }
+local function AutoSize(value)
+    if value == 0 then return M.Tr("Auto") .. " (0)" end
+end
+local function BindAutoSize(control)
+    control:SetValueBoxWidth(M.Theme.MeasureTabWidth(AutoSize(0), control.editBox:GetWidth()))
+    control:SetValueFormatter(AutoSize)
+end
 for _, def in ipairs(DETAILS) do
     local gate = def.gate and Gate(def.gate) or MsufOn
     local slider = def.slider ~= nil
+    local autoSize = def.suffix == "IconSize" or def.suffix == "SpellNameFontSize" or def.suffix == "TimeFontSize"
     Specs.AddRow(("unit.castbar.detail." .. def.reason):lower(), function(env)
         local unit, UP = env.unit, M.UnitPage
         local key = def.suffix and DetailKey(unit, def.suffix) or UP.CASTBAR_FIELDS[unit][def.field]
@@ -273,7 +298,8 @@ for _, def in ipairs(DETAILS) do
                 after = def.after and def.after(env) or nil, fallback = not slider and def.default or nil } --[[schema setter: UnitFrameVisuals.DetailRows]]
         end
         if def.companion then row.companionWrites = { "general." .. DetailKey(unit, def.companion) } end
-        return { kind = def.kind, row = row, values = values, dependents = def.dependents, enabled = gate, reason = BackendReason(unit) }
+        return { kind = def.kind, row = row, values = values, dependents = def.dependents, enabled = gate, reason = BackendReason(unit),
+            beforeBind = autoSize and BindAutoSize or nil }
     end)
 end
 

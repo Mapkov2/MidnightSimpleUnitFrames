@@ -54,6 +54,8 @@ local function BuildGates()
     local master = Gate("Show GCD bar for instant casts", Flag("showGCDBar", false))
     local detached = Gate("Place GCD bar separately", Flag("gcdBarDetached", false))
     return {
+        spark = Gate("Spark (leading edge highlight)", Flag("castbarShowSpark", false)),
+        artwork = Gate("Castbar artwork", Flag("castbarArtworkEnabled", false)),
         ticks = Gate("Spell-specific channel tick markers", Flag("castbarShowChannelTicks", false)),
         blink = Gate("Add stage blink (Empowered casts)", Flag("empowerStageBlink", true)),
         shorten = Gate("Spell name shortening", NameShorteningOn),
@@ -131,7 +133,27 @@ local function AddRows(prefix, defs)
     end
 end
 
+-- Shared fallback sizes for units whose own size is zero. Keep them out
+-- of Basics so the three castbar visibility switches stay together.
+local FONT_SIZES = {
+    { "castbarSpellNameFontSize", "slider", 0, "Castbar text", "MSUF2_CASTBAR_SPELL_SIZE", range = { 0, 48, 1 } },
+    { "castbarTimeFontSize", "slider", 0, "Castbar time", "MSUF2_CASTBAR_TIME_SIZE", range = { 0, 48, 1 } },
+}
+function Specs.CastbarFontControl(key)
+    return CONTROL .. M.NormalizeControlPath("behavior." .. key)
+end
+function Specs.AddSharedCastFonts(settings)
+    for _, def in ipairs(FONT_SIZES) do
+        local id = Specs.CastbarFontControl(def[1])
+        settings[#settings + 1] = { key = id, control = id, page = "opt_castbar", section = "castbar_behavior",
+            group = "text", detailGroup = "Font size", kind = "slider", label = def[4], savedKey = "general." .. def[1] }
+    end
+end
+
 local function RegisterGeneral()
+    FONT_SIZES[1].tip = "0 = " .. M.Tr("Auto")
+    FONT_SIZES[2].tip = "0 = " .. M.Tr("Castbar text")
+    AddRows("behavior", FONT_SIZES)
     AddRows("behavior", {
         { "castbarFadeEnabled", "flowToggle", false, "Fade castbars in and out", "MSUF2_CASTBAR_FADE", after = GP.RequestCastPreviewRefresh },
         { "castbarInterruptShake", "flowToggle", true, "Shake on interrupt", "MSUF2_CASTBAR_SHAKE", after = GP.RequestCastPreviewRefresh,
@@ -196,9 +218,10 @@ local function RegisterTextures()
                 local value = GP.ReadG("castbarBackgroundTexture", nil)
                 return (type(value) == "string" and value ~= "") and value or GP.ReadG("castbarTexture", "Blizzard")
             end },
-        { "castbarArtworkEnabled", "flowToggle", false, "Castbar artwork", "MSUF2_CASTBAR_ARTWORK", after = GP.RequestCastPreviewRefresh },
+        { "castbarArtworkEnabled", "flowToggle", false, "Castbar artwork", "MSUF2_CASTBAR_ARTWORK",
+            after = GP.RequestCastPreviewRefresh, dependents = true },
         { "castbarArtworkNamePanel", "flowToggle", true, "Show dark cast name panel", "MSUF2_CASTBAR_NAME_PANEL",
-            after = GP.RequestCastPreviewRefresh },
+            after = GP.RequestCastPreviewRefresh, gate = GATES.artwork },
         { "castbarOutlineThickness", "slider", 1, "Outline thickness", "MSUF2_CASTBAR_OUTLINE", range = { 0, 6, 1 },
             after = GP.RequestCastPreviewRefresh,
             tip = "Width of the border around each castbar, in pixels; 0 removes it. The Interrupt Ready border style colors this border, "
@@ -213,7 +236,7 @@ local function RegisterTextures()
         { "castbarShowSpark", "flowToggle", false, "Show spark (leading edge highlight)", "MSUF2_CASTBAR_SPARK",
             after = GP.RequestCastPreviewRefresh, presence = true },
         { "castbarSparkOverflow", "flowToggle", true, "Spark extends beyond bar", "MSUF2_CASTBAR_SPARK_OVERFLOW",
-            after = GP.RequestCastPreviewRefresh,
+            after = GP.RequestCastPreviewRefresh, gate = GATES.spark,
             tip = "Lets the spark stick out above and below the bar at about twice its height. Only matters while the spark is shown." },
         { "castbarShowLatencyText", "flowToggle", false, "Show network latency in milliseconds", "MSUF2_CASTBAR_LATENCY_TEXT",
             after = GP.RequestCastPreviewRefresh },

@@ -3,7 +3,7 @@ local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local MW = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mainline = flavor == "Mainline" or flavor == "Forever"
-local mw = MW.Open(root, flavor, { open = false, tocMetadata = mainline, beforeCore = function(world)
+local function InstallInputs(world)
     -- The permissive widget world synthesizes unknown globals. The real client
     -- has no global for this private helper, so a lost lexical binding is nil.
     local meta = getmetatable(world.env)
@@ -24,7 +24,8 @@ local mw = MW.Open(root, flavor, { open = false, tocMetadata = mainline, beforeC
         end
         return scale
     end
-end })
+end
+local mw = MW.Open(root, flavor, { open = false, tocMetadata = mainline, beforeCore = InstallInputs })
 local core, menu = mw.core, mw.M
 local general = menu.EnsureDB().general
 if flavor == "Mainline" or flavor == "Forever" then
@@ -466,5 +467,207 @@ if mainline then
     CheckCombatPoolStartup(true)
     CheckCombatPoolStartup(false)
 end
+-- A castbar is independently scaled under UIParent. Measure its rendered
+-- edges in canvas coordinates and send input to the actual editor and window.
+local function CheckEditorFit()
+    local world = MW.Open(root, flavor, { open = false, clientScriptBindings = true, nativeButtonLifecycle = true,
+        tocMetadata = mainline, beforeCore = InstallInputs })
+    local M, MSUF, env = world.M, world.core, world.env
+    local C, db = MSUF.Castbars, M.EnsureDB()
+    local g, units, x, y = db.general, {}, 0, 0
+    env.GetCursorPosition = function() return x, y end
+    env.IsMouseButtonDown = function() return true end
+    env.IsShiftKeyDown = function() return false end
+    env.IsControlKeyDown, env.IsModifierKeyDown = env.IsShiftKeyDown, env.IsShiftKeyDown
+    assert(MSUF.UF.Factory.SpawnAll())
+    for _, key in ipairs({ "player", "target" }) do
+        local prefix = "castbar" .. key:gsub("^%l", string.upper)
+        C.Backend.Set(key, "MSUF", g)
+        if key == "target" then g.castbarTargetShowTargetName = true end
+        g[prefix .. "Detached"], g[prefix .. "MatchWidth"] = false, "manual"
+        g[prefix .. "BarWidth"], g[prefix .. "BarHeight"] = 520, 18
+        g[prefix .. "OffsetX"], g[prefix .. "OffsetY"] = 0, -78
+        db[key].width, db[key].height = 240, 38
+        C.Config.Invalidate()
+        MSUF.UF.Config.Refresh()
+        assert(MSUF.UF.Apply(key))
+        local owner = assert(MSUF.UF.GetFrame(key))
+        local bar = key == "player" and C.Manager.InitSafePlayerCastbar() or C.Driver.CastbarDriver_ApplyBackendState(key)
+        bar = assert(C.Frames[key] or bar)
+        owner:SetScale(0.6)
+        bar:SetScale(1.2)
+        local anchor = C.Anchors["Reanchor" .. key:gsub("^%l", string.upper) .. "CastBarBase"]
+        anchor()
+        units[key] = { owner = owner, bar = bar, prefix = prefix, anchor = anchor }
+    end
+    assert(M.Open("uf_player"))
+    world:RunTimers()
+    local ui, win = M.cache.uf_editor.editorUI, M.frame
+    local box = ui.unitBox
+    ui.body:SetSize(1250, 540)
+    ui.inspectorPanel:SetSize(380, 470)
+    ui:Layout()
+    world:RunTimers()
+    local function Geometry(key, width, height)
+        local p, parent, rel, ox, oy = units[key].bar:GetPoint(1)
+        local body, slot = box.mock._body, box.mock.cast
+        local point, frame, relative, dx, dy = slot:GetPoint(1)
+        local _, _, _, bx, by = box.mock:GetPoint(1)
+        assert(box.key == key and box._castScene:Frame().unit == key and frame == body and point == p and rel == relative,
+            key .. " castbar followed the previous owner")
+        local k = slot:GetScale()
+        local w, h = slot:GetWidth() * k, slot:GetHeight() * k
+        local left = bx + dx * k - (point == "BOTTOMLEFT" and body:GetWidth() * body:GetScale() or w) / 2
+        local bottom = by + dy * k + (point == "CENTER" and -h or body:GetHeight() * body:GetScale()) / 2
+        assert(left >= -width / 2 and left + w <= width / 2 and bottom >= -height / 2 and bottom + h <= height / 2,
+            ("%s Fit clipped bar at %.1f..%.1f, %.1f..%.1f on %dx%d"):format(key, left, left + w, bottom, bottom + h, width, height))
+        return table.concat({ box._mockScale, bx, by, dx, dy, w, h, p, tostring(parent), rel, ox, oy }, "/")
+    end
+    local function Fit(key, width, height)
+        local live = units[key].bar
+        local p, parent, rel, ox, oy = live:GetPoint(1)
+        -- The fake screen does not resolve anchors when a parent changes size.
+        win:SetSize(width + 700, height + 340)
+        MW.FireScript(win, "OnSizeChanged", width + 700, height + 340)
+        box.canvas:SetSize(width, height)
+        box.zoomFitButton:Click("LeftButton")
+        world:RunTimers()
+        local ap, af, ar, ax, ay = live:GetPoint(1)
+        assert(ap == p and af == parent and ar == rel and ax == ox and ay == oy, "Fit moved the live " .. key .. " bar")
+        return Geometry(key, width, height)
+    end
+    local function Drag(key, handle, dx, dy)
+        dx, dy = dx or 18, dy or 9
+        assert(handle:IsVisible(), key .. " hidden " .. handle._key)
+        local read = MSUF.UFPreviewSelection.ReadOffsets
+        local sx, sy = read(handle)
+        x, y = 1500, 710
+        env.IsAltKeyDown = function() return true end -- suppress magnetic guides
+        MW.FireScript(handle, "OnMouseDown", "LeftButton")
+        MW.FireScript(handle, "OnDragStart", "LeftButton")
+        assert(box.dragFrame._handle == handle, "wrong drag target")
+        local scale = box._mockScale * units[key].bar:GetEffectiveScale()
+        x, y = x + dx * scale, y + dy * scale
+        MW.FireScript(box.dragFrame, "OnUpdate", 1 / 60)
+        MW.FireScript(handle, "OnDragStop", "LeftButton")
+        MW.FireScript(handle, "OnMouseUp", "LeftButton")
+        world:RunTimers()
+        local ax, ay = read(handle)
+        local shownX, shownY = box._msuf2SelectionDeps.ReadOffsets(box, handle)
+        assert(shownX == ax and shownY == ay, key .. " " .. handle._key .. " shows rendered position instead of the configured offsets")
+        assert(ax - sx == dx and ay - sy == dy, ("%s %s drag wrote %d/%d instead of %d/%d"):format(key, handle._key, ax - sx, ay - sy, dx, dy))
+    end
+    env.UIParent:SetSize(2200, 1400)
+    win.left, win.bottom = 100, 200
+    -- A visible drop near the right edge can overflow the generous Fit
+    -- padding for long labels. It must not move the bar away from the mouse.
+    do
+        local u = units.player
+        u.owner:SetScale(1)
+        u.bar:SetScale(1)
+        g.castbarPlayerBarWidth, g.castbarPlayerOffsetX, g.castbarPlayerOffsetY = 271, -2, -34
+        C.Config.Invalidate()
+        u.anchor()
+        Fit("player", 730, 870)
+        local function RepaintAt(offset)
+            g.castbarPlayerOffsetX = offset
+            C.Config.Invalidate()
+            u.anchor()
+            MSUF.UFPreview.Refresh(box, "OPTIONS_APPLY_DB_IMMEDIATE")
+        end
+        local function CloseUp()
+            box._msuf2KeepFit = nil
+            -- The widget fixture does not propagate the slot's SetPoint to
+            -- its hit target. Give Focus the centre the player actually sees.
+            local handle, slot = box.handleCastbar, box.mock.cast
+            local prior = handle.GetCenter
+            function handle:GetCenter()
+                local cx, cy = box.canvas:GetCenter()
+                local _, _, _, bx, by = box.mock:GetPoint(1)
+                local _, _, _, dx, dy = slot:GetPoint(1)
+                local ratio = box.canvas:GetEffectiveScale() / self:GetEffectiveScale()
+                return (cx + bx + dx * slot:GetScale()) * ratio,
+                    (cy + by + (dy + slot:GetHeight() / 2) * slot:GetScale() + box.mock._body:GetHeight() * box._mockEffectiveScale / 2) * ratio
+            end
+            M.EditorPreview.Focus(box, handle)
+            handle.GetCenter = prior
+            assert(box._msuf2PartZoom and box._manualZoom, "missing automatic castbar zoom")
+        end
+        CloseUp()
+        local zoom = box._manualZoom
+        RepaintAt(-2)
+        assert(box._manualZoom == zoom, "an unchanged bar lost its close-up")
+        Geometry("player", 730, 870)
+        RepaintAt(340)
+        Geometry("player", 730, 870)
+        assert(not box._manualZoom and not box._msuf2PartZoom, "castbar moved outside the close-up")
+        RepaintAt(-2)
+        CloseUp()
+        M.EditorPreview.Materialize(box)
+        RepaintAt(340)
+        assert(box._manualZoom == zoom, "castbar changed the user's own zoom")
+        RepaintAt(-2)
+        Fit("player", 730, 870)
+        local k, bx, by = box._mockScale, box._mockBaseOffsetX, box._mockBaseOffsetY
+        local cast = box.mock.cast
+        local right = bx + (select(4, cast:GetPoint(1)) + cast:GetWidth() / 2) * cast:GetScale()
+        local dx = math.floor((365 - right - 9) / (k * box._mockRuntimeScale * box._mockCastFrameScale))
+        assert(dx > 0)
+        Drag("player", box.handleCastbar, dx, -210)
+        Geometry("player", 730, 870)
+        assert(box._mockScale == k and box._mockBaseOffsetX == bx and box._mockBaseOffsetY == by,
+            "a visible castbar drop moved the whole scene")
+        Fit("player", 730, 870)
+        assert(not box._releasedView, "Fit kept a released castbar view")
+        -- A real overflow must still refit the complete bar.
+        Drag("player", box.handleCastbar, 280, 0)
+        Geometry("player", 730, 870)
+        assert(not box._releasedView, "clipped drop kept the old camera")
+        u.owner:SetScale(.6)
+        u.bar:SetScale(1.2)
+        g.castbarPlayerBarWidth, g.castbarPlayerOffsetX, g.castbarPlayerOffsetY = 520, 0, -78
+        C.Config.Invalidate()
+        u.anchor()
+    end
+    for _, key in ipairs({ "player", "target" }) do
+        if key == "target" then
+            assert(ui:SetScope("target") and ui:SetScope("player") and ui:SetScope("target"))
+            world:RunTimers()
+        end
+        local before = Fit(key, 350, 260)
+        local scale = win:GetEffectiveScale()
+        x, y = (win:GetLeft() + 200) * scale, (win:GetTop() - 8) * scale
+        MW.FireScript(win, "OnDragStart", "LeftButton")
+        assert(win._msuf2DraggingWindow, "title drag did not start")
+        win.left, win.bottom = win.left + 71, win.bottom - 24
+        x, y = x + 71 * scale, y - 24 * scale
+        MW.FireScript(win, "OnUpdate", 1 / 60)
+        assert(Geometry(key, 350, 260) == before, "title drag shifted the " .. key .. " bar")
+        MW.FireScript(win, "OnDragStop", "LeftButton")
+        world:RunTimers()
+        assert(not win._msuf2DraggingWindow and Geometry(key, 350, 260) == before, "menu release shifted the " .. key .. " bar")
+        Fit(key, 620, 390)
+        local u = units[key]
+        g[u.prefix .. "BarWidth"], g[u.prefix .. "OffsetY"] = 140, -170
+        C.Config.Invalidate()
+        u.anchor()
+        Fit(key, 360, 185)
+        for _, h in ipairs({ box.handleCastbar, box.handleCastbarIcon, box.handleCastbarText, box.handleCastbarTime }) do
+            Drag(key, h)
+        end
+        if key == "target" then Drag(key, box.handleCastbarTarget) end
+        u.owner:SetScale(1.2)
+        u.bar:SetScale(0.6)
+        u.anchor()
+        Fit(key, 360, 185)
+        Drag(key, box.handleCastbar)
+        g[u.prefix .. "Detached"] = true
+        C.Config.Invalidate()
+        u.anchor()
+        Fit(key, 420, 290)
+        Drag(key, box.handleCastbar)
+    end
+end
+CheckEditorFit()
 assert(checked > 0, "no supported unit castbars exercised")
 print("PASS enabled castbar footprint " .. flavor .. ": " .. checked .. " unit types, target text and animation")

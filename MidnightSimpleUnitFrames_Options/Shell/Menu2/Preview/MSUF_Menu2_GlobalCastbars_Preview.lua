@@ -549,6 +549,28 @@ local function KickPlacementSpec(preview)
     }
     return kickSpec
 end
+local function GCDPlacementSpec(preview)
+    local host = preview.editorHost
+    return {
+        title = "Player GCD bar", xMax = 2000, yMax = 1500, defaultX = 0, defaultY = -180,
+        enabled = function()
+            return preview.part == "GCD bar" and host:IsVisible() and G().gcdBarDetached == true
+                and not M.IsConfigCombatLocked() and not MSUF.Util.InCombat()
+        end,
+        read = function()
+            local general = G()
+            return tonumber(general.gcdBarX) or 0, tonumber(general.gcdBarY) or -180
+        end,
+        insetLeft = function()
+            local icon = preview.detachedGCD.icon
+            return icon:IsShown() and icon:GetWidth() + 2 or 0
+        end,
+        save = function(x, y)
+            if not preview.gcdPlacementSpec.enabled() then return false end
+            return MSUF.Castbars.GCD.SetDetachedPosition({ x = x, y = y })
+        end,
+    }
+end
 GP.CastbarControlMeta = Meta
 GP.CASTBAR_PAGE_WORK_DELAY = CASTBAR_PAGE_WORK_DELAY
 function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
@@ -581,14 +603,16 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
     end
     local units = M.FilterSupportedUnitValues({ { key = "player", text = "Player" }, { key = "target", text = "Target" },
         { key = "focus", text = "Focus" }, { key = "boss", text = "Boss" }, { key = "arena", text = "Arena" } })
-    local unitWidth = 140
+    local unitWidth = 164
     for _, item in ipairs(units) do
         item.value = item.key
         item.text = M.Format("Preview as %s", M.Tr(item.text))
-        unitWidth = max(unitWidth, T.MeasureTabWidth(item.text, 92) + 10)
+        unitWidth = max(unitWidth, T.MeasureTabWidth(item.text, 0) + 24)
     end
-    -- Holds the longest choice, "Interrupt and latency", inside the compact value insets.
-    local CHOICE_WIDTH = 164
+    local choiceWidth = 164
+    for _, item in ipairs(choices) do
+        choiceWidth = max(choiceWidth, T.MeasureTabWidth(M.Tr(item.text), 0) + 24)
+    end
     local function Selector(title, values, width)
         local selector = W.Dropdown(host, title, values, width)
         selector._msuf2Title:Hide()
@@ -598,7 +622,7 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
         M.AddTooltip(selector, title, nil, { hook = true })
         return selector
     end
-    local choice = Selector("Preview", choices, CHOICE_WIDTH)
+    local choice = Selector("Preview", choices, choiceWidth)
     choice:SetPoint("TOPLEFT", 8, -8)
     local unit = Selector("Preview as:", units, unitWidth)
     local replay = T.Button(host, "Interrupt", 74, 24, { noSearch = true, history = false })
@@ -616,16 +640,16 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
         -- Keep the canvas symmetric about that slot even when the editor resizes.
         timerCanvas:SetHeight(max(1, (h or host:GetHeight()) - 100))
         local width = max(1, (w or host:GetWidth()) - 16)
-        choice:SetWidth(min(CHOICE_WIDTH, width))
+        choice:SetWidth(min(choiceWidth, width))
         unit:SetWidth(min(unitWidth, width))
         replay:SetWidth(min(74, width))
         unit:ClearAllPoints()
-        if width >= CHOICE_WIDTH + 6 + unitWidth then unit:SetPoint("LEFT", choice, "RIGHT", 6, 0)
+        if width >= choiceWidth + 6 + unitWidth then unit:SetPoint("LEFT", choice, "RIGHT", 6, 0)
         else unit:SetPoint("TOPLEFT", choice, "BOTTOMLEFT", 0, -4) end
         replay:ClearAllPoints()
-        if width >= CHOICE_WIDTH + 86 + unitWidth or (width >= 80 + unitWidth and width < CHOICE_WIDTH + 6 + unitWidth) then
+        if width >= choiceWidth + 86 + unitWidth or (width >= 80 + unitWidth and width < choiceWidth + 6 + unitWidth) then
             replay:SetPoint("LEFT", unit, "RIGHT", 6, 0)
-        elseif width >= CHOICE_WIDTH + 6 + unitWidth then replay:SetPoint("TOPLEFT", choice, "BOTTOMLEFT", 0, -4)
+        elseif width >= choiceWidth + 6 + unitWidth then replay:SetPoint("TOPLEFT", choice, "BOTTOMLEFT", 0, -4)
         else replay:SetPoint("TOPLEFT", unit, "BOTTOMLEFT", 0, -4) end
     end
     Layout()
@@ -644,25 +668,7 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
     end
     choice:SetOnValueChanged(function(part) preview:SelectExample(part) end)
     unit:SetOnValueChanged(M.SetCastbarPreviewUnit)
-    preview.gcdPlacementSpec = {
-        title = "Player GCD bar", xMax = 2000, yMax = 1500, defaultX = 0, defaultY = -180,
-        enabled = function()
-            return preview.part == "GCD bar" and host:IsVisible() and G().gcdBarDetached == true
-                and not M.IsConfigCombatLocked() and not MSUF.Util.InCombat()
-        end,
-        read = function()
-            local general = G()
-            return tonumber(general.gcdBarX) or 0, tonumber(general.gcdBarY) or -180
-        end,
-        insetLeft = function()
-            local icon = preview.detachedGCD.icon
-            return icon:IsShown() and icon:GetWidth() + 2 or 0
-        end,
-        save = function(x, y)
-            if not preview.gcdPlacementSpec.enabled() then return false end
-            return MSUF.Castbars.GCD.SetDetachedPosition({ x = x, y = y })
-        end,
-    }
+    preview.gcdPlacementSpec = GCDPlacementSpec(preview)
     preview.kickPlacementSpec = KickPlacementSpec(preview)
     host:SetScript("OnHide", function()
         box:SetScript("OnUpdate", nil)

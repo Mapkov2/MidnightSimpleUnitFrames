@@ -307,6 +307,25 @@ local function CheckEditorDetails()
             if row.control == "menu2.uf_player.unit.castbar." .. id then return row end
         end
     end
+    -- Zero inherits size. Spacing zero is a literal distance.
+    for _, suffix in ipairs({ "IconSize", "SpellNameFontSize", "TimeFontSize", "IconSpacing" }) do
+        local key = "general.castbarPlayer" .. suffix
+        local control
+        for _, name in ipairs({ "Castbar icon", "Castbar text", "Castbar time" }) do
+            for _, row in ipairs(ui.partByKey[name].settings) do
+                if row.savedKey == key then
+                    assert(ui:Reveal("player", name, row))
+                    control = assert(ui.unitEditorWidgets[row.key])
+                end
+            end
+        end
+        assert(control, key)
+        local zero = suffix == "IconSpacing" and "0" or M.Tr("Auto") .. " (0)"
+        assert(control._msuf2FormatValue(0) == zero and control._msuf2FormatValue(18) == "18", key .. " ambiguous zero")
+        if suffix ~= "IconSpacing" then
+            assert(control.editBox:GetWidth() >= M.Theme.MeasureTabWidth(zero, 0), key .. " cuts off Auto")
+        end
+    end
     local function WidthGate(part, modeId, widthId, locked, manual)
         ui:SelectPart(part, true, nil, "basics")
         local prefix = "menu2.uf_player.unit.castbar."
@@ -320,21 +339,130 @@ local function CheckEditorDetails()
     end
     WidthGate("Castbar text", "spell_text_width_mode", "spell_text_manual_width", "AUTO", "CLIP")
     WidthGate("Castbar", "width_mode", "manual_width", "unitframe", "manual")
+    -- The player castbar can use screen offsets independently of its frame.
+    -- The Edit Mode switch also detaches from the Utility viewer on reattach.
+    local function Detached()
+        local row = assert(Native("detached"), "missing Player castbar Detach control")
+        local button = assert(ui.unitEditorWidgets[row.key])
+        assert(button:IsVisible() and button:IsEnabled(), "Detach is missing from Castbar Basics")
+        return button
+    end
+    local x, y = g.castbarPlayerOffsetX, g.castbarPlayerOffsetY
+    M.ClearHistory()
+    MW.FireScript(Detached(), "OnClick", "LeftButton")
+    Settle()
+    assert(g.castbarPlayerDetached and Detached()._msuf2CommandAction.get())
+    assert(M.Undo())
+    Settle()
+    assert(not g.castbarPlayerDetached and g.castbarPlayerOffsetX == x and g.castbarPlayerOffsetY == y)
+    assert(M.Redo())
+    Settle()
+    assert(g.castbarPlayerDetached)
+    MW.FireScript(Detached(), "OnClick", "LeftButton")
+    Settle()
+    assert(not g.castbarPlayerDetached)
+    if core.Client.Family == "Mainline" then
+        local utility = assert(Native("utility_anchor"))
+        assert(ui:Reveal("player", "Castbar", utility))
+        MW.FireScript(ui.unitEditorWidgets[utility.key], "OnClick", "LeftButton")
+        Settle()
+        -- Utility is in the full list and can scroll Detach out of view.
+        assert(ui:Reveal("player", "Castbar", Native("detached")))
+        assert(g.castbarPlayerAnchorToUtility and Detached()._msuf2CommandAction.get())
+        assert(g.castbarPlayerOffsetX == 0 and g.castbarPlayerOffsetY == 0)
+        MW.FireScript(Detached(), "OnClick", "LeftButton")
+        Settle()
+        assert(not g.castbarPlayerDetached and not g.castbarPlayerAnchorToUtility)
+        assert(M.Undo())
+        Settle()
+        assert(g.castbarPlayerAnchorToUtility and Detached()._msuf2CommandAction.get())
+        assert(M.Undo())
+        Settle()
+        assert(not g.castbarPlayerAnchorToUtility)
+    end
+    do
+        local function Override(field)
+            for _, row in ipairs(ui.partByKey.Castbar.settings) do
+                if row.savedKey == "general.playerCastbarOverride" .. field then return row end
+            end
+        end
+        local switch, mode, color = assert(Override("Enabled")), assert(Override("Mode")), assert(Override("B"))
+        assert(ui:Reveal("player", "Castbar", switch))
+        if not g.playerCastbarOverrideEnabled then MW.FireScript(ui.unitEditorWidgets[switch.key], "OnClick", "LeftButton") end
+        Settle()
+        assert(ui:Reveal("player", "Castbar", mode))
+        local dropdown = assert(ui.unitEditorWidgets[mode.key])
+        dropdown._msuf2OnValueChanged("CLASS")
+        Settle()
+        assert(not (ui.inPalette and ui.inPalette[color]))
+        dropdown._msuf2OnValueChanged("CUSTOM")
+        Settle()
+        assert(g.playerCastbarOverrideMode == "CUSTOM" and ui.inPalette and ui.inPalette[color],
+            "mode changed but Custom color still waits for Custom color")
+        local chip = assert(ui.currentRows.paletteSwatches and ui.currentRows.paletteSwatches[color.savedKey],
+            "no color shortcut beside the mode")
+        assert(chip:IsVisible())
+        local old, opened = M.Widgets.OpenColorContextPicker
+        M.Widgets.OpenColorContextPicker = function(_, items) opened = items end
+        MW.FireScript(chip, "OnClick", "LeftButton")
+        M.Widgets.OpenColorContextPicker = old
+        assert(opened and #opened > 0, "custom castbar color click missed the picker")
+        dropdown._msuf2OnValueChanged("CLASS")
+        Settle()
+        assert(not chip:IsShown() and not ui.inPalette[color])
+        local positions = {}
+        for i, entry in ipairs(ui.entries) do
+            if entry.setting then positions[entry.setting] = i end
+        end
+        assert(positions[switch] + 1 == positions[mode] and positions[mode] + 1 == positions[color],
+            "castbar color separated from its switch or mode")
+    end
     local provider, restore = assert(Native("provider")), assert(Native("use_msuf"))
     assert(ui:Reveal("player", "Castbar", provider))
     local control = assert(ui.unitEditorWidgets[provider.key])
     control._msuf2OnValueChanged("BLIZZARD")
     Settle()
     assert(core.Castbars.Backend.Resolve("player", g) == "BLIZZARD" and ui.mod.adapter.IsAvailable(restore, "player"))
+    assert(not M.EditorSpecs.RowAccess(Native("detached"), "player").enabled(), "Detach enabled on Blizzard castbar")
     assert(ui:Reveal("player", "Castbar", restore))
     MW.FireScript(ui.unitEditorWidgets[restore.key], "OnClick", "LeftButton")
     Settle()
     assert(core.Castbars.Backend.Resolve("player", g) == "MSUF" and not ui.mod.adapter.IsAvailable(restore, "player"))
     ui:SelectPart("Castbar")
-    MW.FireScript(Action("Set in Frame Defaults ›"), "OnClick", "LeftButton")
+    MW.FireScript(Action(M.Tr("Castbar texture") .. " ›"), "OnClick", "LeftButton")
     -- The Frame Defaults editor is a page of its own: the shared Castbar part opens there.
     ui = assert(M.cache.frame_defaults.editorUI)
     assert(M.activeKey == "frame_defaults" and ui.scope == "all frames" and ui.inspectedKey == "Castbar")
+    assert(ui.inspectedSetting and ui.inspectedSetting.savedKey == "general.castbarTexture", "link missed foreground texture")
+    local function CheckGate(key, child)
+        local part = ui.partByKey.Castbar
+        local parent = assert(M.UnitEditorRows.PartField(part, key))
+        local dependent = assert(M.UnitEditorRows.PartField(part, child))
+        assert(ui:Reveal("all frames", "Castbar", parent))
+        Settle()
+        local widget = assert(ui.unitEditorWidgets[parent.key])
+        local initial = widget._msuf2CommandAction.get()
+        for _, enabled in ipairs({ initial, not initial }) do
+            assert(widget._msuf2CommandAction.get() == enabled, "inactive switch " .. key)
+            local gated = assert(ui.unitEditorWidgets[dependent.key])
+            if not gated:GetParent():IsVisible() then
+                assert(ui:Reveal("all frames", "Castbar", dependent))
+                Settle()
+            end
+            assert(gated:GetParent():IsVisible(), "unreachable " .. child)
+            assert(gated:IsEnabled() == enabled, "wrong dependency: " .. child .. " " .. tostring(enabled))
+            assert(enabled or M.Widgets.DisabledReasonText(gated), "missing reason for " .. child)
+            if not widget:GetParent():IsVisible() then
+                assert(ui:Reveal("all frames", "Castbar", parent))
+                Settle()
+            end
+            MW.FireScript(widget, "OnClick", "LeftButton")
+            Settle()
+        end
+        assert(widget._msuf2CommandAction.get() == initial, "did not restore " .. key)
+    end
+    CheckGate("castbarShowSpark", "castbarSparkOverflow")
+    CheckGate("castbarArtworkEnabled", "castbarArtworkNamePanel")
     -- Exercise the real quick picker and count the owners it passes to the color dialog.
     local owners, picker = nil, M.Widgets.OpenColorContextPicker
     M.Widgets.OpenColorContextPicker = function(_, items) owners = items end
@@ -371,7 +499,7 @@ local function CheckEditorDetails()
         end
     end
     M.Widgets.OpenContextColors = originalPicker
-    local function BasicField(field)
+    local function TimerField(field)
         for _, entry in ipairs(ui.entries) do
             if entry.setting and entry.setting.savedKey == "general.castbarTimers.breath." .. field then return true end
         end
@@ -379,7 +507,8 @@ local function CheckEditorDetails()
     local oldSize = core.TimerBars.Get("breath", "ownSize")
     assert(ui:SelectPart("timer:breath", true, nil, "basics"))
     local size
-    assert(BasicField("enabled") and BasicField("ownSize") and not BasicField("timeFont"))
+    assert(TimerField("enabled") and not TimerField("ownSize") and not TimerField("timeFont"),
+        "timer Basics should offer just its visibility switch")
     local castbarRows = 0
     for _, hit in ipairs(ui.listEntries) do
         assert(not (hit.part and hit.part.sidebarParent), "a cast example appeared as a separate sidebar entry")
@@ -394,11 +523,17 @@ local function CheckEditorDetails()
     assert(ui.castPreview:SelectExample("timer:breath"))
     local own = ui.partByKey["timer:breath"]
     for _, row in ipairs(own.settings) do
-        if row.savedKey == "general.castbarTimers.breath.ownSize" then size = assert(ui.unitEditorWidgets[row.key]) end
+        if row.savedKey == "general.castbarTimers.breath.ownSize" then
+            assert(ui:Reveal("all frames", own.key, row))
+            size = assert(ui.unitEditorWidgets[row.key])
+            assert(ui.inspectorMode == "all" and size:GetParent():IsVisible() and TimerField("ownSize"), "own size missing in Customize")
+        end
     end
     for _ = 1, 2 do
         MW.FireScript(size, "OnClick", "LeftButton")
-        assert((BasicField("width") == true) == core.TimerBars.Get("breath", "ownSize"), "own size did not refresh the timer Basics")
+        local enabled = core.TimerBars.Get("breath", "ownSize")
+        assert((TimerField("width") == true) == enabled and (TimerField("height") == true) == enabled,
+            "own size did not refresh width and height in Customize")
     end
     assert(core.TimerBars.Get("breath", "ownSize") == oldSize)
     for _, id in ipairs(core.TimerBars.Order) do

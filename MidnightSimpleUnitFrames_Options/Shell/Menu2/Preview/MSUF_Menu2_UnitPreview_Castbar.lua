@@ -373,11 +373,9 @@ function Castbar.ComposeScene(st)
         mock.cast:ClearAllPoints()
         if mock.cast._msufAnchor then mock.cast._msufAnchor.point = nil end
         if st.castDetached then
-            box._detachedCastPreview = true
             local castScale = box._mockCastFrameScale or 1
             if castScale <= 0 then castScale = 1 end
-            box._detachedCastBaseOffsetX, box._detachedCastBaseOffsetY = S(castOffsetX) / castScale, S(castOffsetY) / castScale
-            mock.cast:SetPoint("CENTER", mock._body, "CENTER", box._detachedCastBaseOffsetX, box._detachedCastBaseOffsetY)
+            mock.cast:SetPoint("CENTER", mock._body, "CENTER", S(castOffsetX) / castScale, S(castOffsetY) / castScale)
         elseif key == "player" then
             mock.cast:SetPoint("BOTTOM", mock._body, "TOP", S(castOffsetX), S(castOffsetY))
         elseif RUNTIME_UNITS[key] and Anchors.PoolUsesOutline(g, key, mock._body) then
