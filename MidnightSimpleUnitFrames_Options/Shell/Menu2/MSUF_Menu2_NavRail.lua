@@ -384,8 +384,9 @@ M.AttachHistoryTooltip = AttachHistoryTooltip
 -- the controls and every hover rebuilds the tooltip.
 local function HistoryTooltipText(kind)
     local s = M.GetHistoryState and M.GetHistoryState() or {}
-    local label = (kind == "undo") and s.undoLabel or s.redoLabel
-    local canUse = (kind == "undo") and s.canUndo or s.canRedo
+    local label, canUse
+    if kind == "undo" then label, canUse = s.undoLabel, s.canUndo
+    else label, canUse = s.redoLabel, s.canRedo end
     local undoCount, redoCount = tonumber(s.undoCount) or 0, tonumber(s.redoCount) or 0
     local text
     if canUse and label then
@@ -588,6 +589,8 @@ local function CreateHistoryControls(parent)
         end
         if undoButton and undoButton.SetEnabled then undoButton:SetEnabled(canUndo or canResetAll) end
         if redoButton and redoButton.SetEnabled then redoButton:SetEnabled(canRedo) end
+        M.RefreshOwnedTooltip(undoButton)
+        M.RefreshOwnedTooltip(redoButton)
         local undoIcon = undoButton and undoButton._msuf2HistoryIcon
         if undoIcon then
             local color, alpha = colors.dim, 0.42

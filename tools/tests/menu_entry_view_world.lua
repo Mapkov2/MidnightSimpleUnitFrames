@@ -44,6 +44,15 @@ return function(root, flavor, options)
         end
     end
     local mw = MW.Open(root, flavor, options)
+    -- This world has already loaded both graphs. Let the launcher distinguish
+    -- the running Options addon from the absent addons in the base fixture.
+    local addons = mw.env.C_AddOns
+    local isLoaded = addons.IsAddOnLoaded
+    addons.IsAddOnLoaded = function(name)
+        if name == "MidnightSimpleUnitFrames_Options" then return true, true end
+        return isLoaded(name)
+    end
+    assert(mw.core.PublicGlobals.MSUF_IsOptionsLoaded(), "entry world: Options did not finish loading")
     if l3Overlay then assert(mw.world._l3OverlayLoads == 5, "L3 source overlay did not replace every owned source") end
     return mw
 end

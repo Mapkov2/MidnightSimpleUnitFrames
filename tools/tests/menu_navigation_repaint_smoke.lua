@@ -103,10 +103,40 @@ local focus, pick = M.Widgets.FocusCollapsibleSection, M.Widgets.OpenColorContex
 local focused, picked
 M.Widgets.FocusCollapsibleSection = function(section) focused = section; return true end
 M.Widgets.OpenColorContextPicker = function(label, owners) picked = label; assert(#owners > 0); return true end
+local function AtCursor(region)
+    local scale = region:GetEffectiveScale()
+    return 1000 / scale, 1000 / scale, 150, 30
+end
+local originalCursor, originalModifier, originalShift = mw.env.GetCursorPosition, mw.env.IsModifierKeyDown, mw.env.IsShiftKeyDown
+mw.env.GetCursorPosition = function() return 1040, 1010 end
+mw.env.IsModifierKeyDown = function() return false end
+mw.env.IsShiftKeyDown = function() return false end
+local function Paint(button, other)
+    -- client_world positions unrelated fake regions at (0,0). Put just the
+    -- intended visible parts under the cursor, including their click overlays.
+    local saved = {}
+    for _, target in ipairs({ button, other }) do
+        for _, region in ipairs({ target, target._paintAnchor }) do
+            saved[region] = region.GetRect
+            region.GetRect = AtCursor
+        end
+    end
+    focused, picked = nil, nil
+    button:Click("LeftButton")
+    for region, get in pairs(saved) do region.GetRect = get end
+end
+local stalePick
 -- Reuse the same target pool across categories; its callbacks must follow the new anchors.
 for _, category in ipairs({ "unit", "cast", "group", "resources", "unit" }) do
     M.ColorsSetPainterCategory(category)
     Settle()
+    if stalePick then
+        focused, picked = nil, nil
+        stalePick()
+        assert(not picked and not focused, "a stale choice repainted another category")
+        stalePick = nil
+    end
+    local bars = {}
     for _, target in ipairs(state.clickTargets) do
         local handler = target:GetScript("OnClick")
         local right = Upvalue(handler, "onRightClick")
@@ -116,13 +146,29 @@ for _, category in ipairs({ "unit", "cast", "group", "resources", "unit" }) do
         target:Click("RightButton")
         assert(focused == M.cache.opt_colors.sections[spec.sectionId], "paint target opened another section")
         if category == "unit" and spec.sectionId == "colors_appearance" then
-            focused, picked = nil, nil
-            target:Click("LeftButton")
+            bars[#bars + 1] = target
+            Paint(target)
             assert(picked == spec.label or focused == M.cache.opt_colors.sections[spec.sectionId],
                 "paint target opened another color picker/section")
         end
     end
+    if category == "unit" then
+        local dropdown, rows, choose = M.Widgets.OpenDropdown
+        M.Widgets.OpenDropdown = function(_, items, _, callback)
+            rows, choose = items, callback
+            return true
+        end
+        local first, second = assert(bars[1]), assert(bars[2])
+        Paint(first, second)
+        M.Widgets.OpenDropdown = dropdown
+        assert(rows and #rows == 2 and not picked and not focused, "overlap did not wait for a choice")
+        assert(rows[1].value == first and rows[2].value == second, "wrong overlap choices")
+        choose(second)
+        assert(picked == second._paintSpec.label, "the covered bar lost the click")
+        stalePick = function() choose(first) end
+    end
 end
+mw.env.GetCursorPosition, mw.env.IsModifierKeyDown, mw.env.IsShiftKeyDown = originalCursor, originalModifier, originalShift
 M.Widgets.FocusCollapsibleSection, M.Widgets.OpenColorContextPicker = focus, pick
 -- The selection has one moving surface. A black skin accent must not make
 -- its persistent cue disappear, and the stationary rows must not duplicate it.

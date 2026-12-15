@@ -93,17 +93,20 @@ Check(entry, "closed/reopened")
 -- Closing partway through a shrink cancels its geometry commit. Reopening
 -- must compare the new content width with the retained page's stale metrics.
 M.Theme.ReducedMotionEnabled = function() return false end
-local beforeShrink = mw.win:GetWidth()
+-- Minimize scales the retained tree. Watch its visual width without assuming a layout pass.
+local beforeShrink, beforeScale = mw.win:GetWidth(), mw.win:GetScale()
 mw.win.minimizeButton:Click()
 local animation = assert(mw.win._msuf2WindowLayoutAnim, "minimize animation must start")
 MenuWorld.FireScript(animation.driver, "OnUpdate", animation.duration * 0.25)
-assert(mw.win:GetWidth() < beforeShrink and mw.win._msuf2WindowLayoutAnim == animation,
+local visualWidth = mw.win:GetWidth() * mw.win:GetScale() / beforeScale
+assert(visualWidth < beforeShrink and mw.win:GetWidth() == beforeShrink and mw.win._msuf2WindowLayoutAnim == animation,
     "partial animation must shrink without committing the page layout")
 local oldWidth = width
-width = math.floor(width - (beforeShrink - mw.win:GetWidth()) + 0.5)
+width = math.floor(width - (beforeShrink - visualWidth) + 0.5)
 assert(width >= 832 and width < oldWidth, "interrupted shrink must retain the normal columns layout slot")
 M.HideSlashMenuAndMinibar(mw.win)
 assert(not mw.win._msuf2WindowLayoutAnim, "closing must cancel the pending layout commit")
+assert(mw.win:GetScale() == beforeScale, "cancel left the retained window at its temporary scale")
 assert(entry.layoutWidth == oldWidth, "cancelled animation unexpectedly committed the page metrics")
 M.Theme.ReducedMotionEnabled = function() return true end
 assert(mw:OpenNativePage(PAGE))

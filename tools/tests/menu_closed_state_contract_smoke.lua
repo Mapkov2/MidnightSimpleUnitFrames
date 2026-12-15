@@ -162,6 +162,38 @@ FinishWindowMorph()
 Check(mw.win:IsShown() and not mw.win._msuf2Minimized, "the restore did not show the window")
 Check(advancedRefreshes == 1, "an unchanged look setting was applied again on show")
 
+-- A new open or a close can arrive while the visible window is still
+-- shrinking. The old animation must not hide a reopened page on its last tick.
+do
+    local motion = M.Theme.ReducedMotionEnabled
+    M.Theme.ReducedMotionEnabled = function() return false end
+    local frame, bar = mw.win, M.minimizedBar
+    local scale, width, height = frame:GetScale(), frame:GetWidth(), frame:GetHeight()
+    for _, action in ipairs({ "open", "toggle", "close" }) do
+        Check(M.MinimizeSlashMenuWindow(), "cannot start minimizing")
+        local driver = frame._msuf2WindowLayoutDriver
+        local step = Check(driver and driver:GetScript("OnUpdate"), "no minimize animation")
+        step(driver, .016)
+        Check(frame:IsShown() and bar:IsShown() and frame:GetAlpha() < 1, "test missed the animation")
+        if action == "toggle" then
+            M.Toggle(KEY)
+        else
+            if action == "close" then
+                MenuWorld.FireScript(bar.closeButton, "OnClick", "LeftButton")
+                Check(not frame:IsShown() and not bar:IsShown() and not driver:GetScript("OnUpdate"), "close kept minimizing")
+            end
+            Check(M.Open(KEY), "cannot open while minimizing")
+        end
+        FinishWindowMorph()
+        mw:RunTimers()
+        Check(frame:IsShown() and not bar:IsShown() and M.activeKey == KEY, action .. " lost the open page")
+        Check(not frame._msuf2Minimized and not frame._msuf2PreMinimizeLayout and not frame._msuf2WindowLayoutAnim
+            and not driver:GetScript("OnUpdate"), action .. " retained a pending minimize")
+        Check(frame:GetScale() == scale and frame:GetAlpha() == 1 and frame:GetWidth() == width and frame:GetHeight() == height,
+            action .. " left the page partly scaled or faded")
+    end
+    M.Theme.ReducedMotionEnabled = motion
+end
 Close()
 CheckClosed("after the second close")
 
@@ -211,6 +243,22 @@ Check(core.History.EnsureDB().gameplay.enableCombatTimer == combatTimer, "the cl
 Check(gameplayApplies == 1, "a Gameplay step undone while closed reached the runtime apply " .. gameplayApplies .. " times")
 core.MSUF_RequestGameplayApply = requestGameplay
 Check(M.Open(KEY), "the menu did not reopen after the Gameplay undo")
+
+-- Switching profiles can restore a unit frame in the same click. Both requests
+-- share a reload, even if the unit update lands after the profile receipt.
+do
+    local unit, profile = "MSUF_RELOAD_RECOMMENDED", "MSUF2_PROFILE_SWITCH_RELOAD"
+    local frame = M.ShowReloadPrompt(unit, "Frame")
+    Check(frame:IsShown(), "the standalone frame reload is missing")
+    local switch = M.ShowReloadPrompt(profile, "Profile")
+    Check(switch:IsShown() and not M.IsPromptShown(unit), "reload prompts overlap after a profile switch")
+    M.ShowReloadPrompt(unit, "Frame")
+    Check(M.IsPromptShown(profile) and not M.IsPromptShown(unit), "a deferred frame update obscures the profile receipt")
+    M.HidePrompt(profile)
+    M.ShowReloadPrompt(unit, "Frame")
+    Check(M.IsPromptShown(unit), "a dismissed prompt swallowed the next frame change")
+    M.HidePrompt(unit)
+end
 
 -- An undo is a user action: the language change it brings back while closed prompts for the reload at once, as when open.
 local localePrompts, showPrompt = 0, M.ShowPrompt

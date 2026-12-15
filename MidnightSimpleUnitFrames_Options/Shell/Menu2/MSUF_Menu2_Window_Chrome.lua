@@ -11,7 +11,7 @@ local BuildNav = Parts.BuildNav
 local C_Timer = Parts.C_Timer
 local RawCTimer = MSUF.Optional("C_Timer") or C_Timer
 local EffectiveMenuScale = Parts.EffectiveMenuScale
-local EnsureEditModeUIHook = Parts.EnsureEditModeUIHook
+local MINIMIZED_WINDOW_W, MINIMIZED_WINDOW_H = Parts.MINIMIZED_WINDOW_W, Parts.MINIMIZED_WINDOW_H
 local EnsurePersistentMenuState = Parts.EnsurePersistentMenuState
 local ExportPublic = Parts.ExportPublic
 local FEEDBACK_COLOR_KEYS = Parts.FEEDBACK_COLOR_KEYS
@@ -20,8 +20,8 @@ local FILE = Parts.FILE
 --- the core resolves it once from the TOC this client loaded, so the Options
 --- package never reports its own "## Version" here.
 local GetAddonVersion = MSUF.Require("GetAddonVersion", FILE, MSUF)
-local IsEditModeActive = Parts.IsEditModeActive
-local IsEditModeCombatLocked = Parts.IsEditModeCombatLocked
+local RefreshMenuFramePriority = M.RefreshMenuFramePriority
+local CreateWindowControlButton = M.CreateWindowControlButton
 local MENU_SCALE_MAX_PERCENT = Parts.MENU_SCALE_MAX_PERCENT
 local MENU_SCALE_MIN_PERCENT = Parts.MENU_SCALE_MIN_PERCENT
 local MENU_SCALE_REFERENCE = Parts.MENU_SCALE_REFERENCE
@@ -35,7 +35,8 @@ local NAV_W = Parts.NAV_W
 local PixelLayoutRegion = Parts.PixelLayoutRegion
 local QueueVisiblePageLayoutSettle = Parts.QueueVisiblePageLayoutSettle
 local ReadSavedWindowSize = Parts.ReadSavedWindowSize
-local RefreshDashboardEditModeButton = Parts.RefreshDashboardEditModeButton
+local RestoreMinimizedSlashMenu = Parts.RestoreMinimizedSlashMenu
+local RestoreSlashMenuWindow = Parts.RestoreSlashMenuWindow
 local RefreshSearchResultsPage = Parts.RefreshSearchResultsPage
 local RefreshWindowMetrics = Parts.RefreshWindowMetrics
 local RequestBossPagePreviewForKey = Parts.RequestBossPagePreviewForKey
@@ -56,6 +57,144 @@ local WindowDragStartAllowed = Parts.WindowDragStartAllowed
 local floor = Parts.floor
 local max = Parts.max
 local min = Parts.min
+
+-- Edit Mode parks the window in the same bar as the minimize button.
+local IsEditModeActive = M.IsMSUFEditModeActive
+local IsEditModeCombatLocked = M.IsEditModeCombatLocked
+local function RefreshDashboardEditModeButton()
+    local active = IsEditModeActive()
+    local combatLocked = IsEditModeCombatLocked() and true or false
+    local buttons = { M.dashboardEditModeButton, M.dashboardToolbarEditModeButton }
+    for i = 1, #buttons do
+        local btn = buttons[i]
+        if btn then
+            if active then
+                btn:SetText(L.editModeOn, true)
+            elseif combatLocked then
+                btn:SetText(L.editModeOffCombat, true)
+            else
+                btn:SetText(L.editModeOff, true)
+            end
+            if btn.SetEnabled then btn:SetEnabled(active or not combatLocked) end
+            if btn.SetActive then btn:SetActive(active) end
+        end
+    end
+end
+-- The unit whose page is open, so that Edit Mode started from the toolbar
+-- lands on that frame instead of always on the player frame.
+local EDITABLE_GROUP_SCOPES = { party = true, raid = true, mythicraid = true, priority = true }
+function M.ActiveEditUnitKey()
+    if M.activeKey == "uf_editor" then
+        local ui = M.cache and M.cache.uf_editor and M.cache.uf_editor.editorUI
+        if ui and ui.scope and ui.scope ~= "all frames" then return ui.scope end
+    elseif M.activeKey == "gf_editor" then
+        local ui = M.cache and M.cache.gf_editor and M.cache.gf_editor.editorUI
+        if ui and ui.scope and EDITABLE_GROUP_SCOPES[ui.scope] then return "gf_" .. ui.scope end
+    end
+    local unitPage = M.UnitPage
+    local page = unitPage and unitPage.UNIT_PAGES[M.activeKey]
+    return page and page.unit or nil
+end
+-- Edit Mode started from the toolbar or Move on screen parks the window in its
+-- minimized bar, so the frames are free to drag, and the window returns when Edit Mode ends.
+function M.ParkMenuForEditMode()
+    local frame = M.frame
+    if not (frame and frame:IsShown() and IsEditModeActive()) or frame._msuf2Minimized then return false end
+    if not MinimizeSlashMenuWindow(frame) then return false end
+    frame._msuf2EditModeParked = true
+    return true
+end
+-- A window the player restored, minimized again or closed in between is left
+-- alone, and nothing reopens on the frame that starts combat. Deferring the
+-- restore by one frame lets State.Exit finish its runtime teardown before the
+-- menu glides back open, preventing both exit-frame hitching and skipped frames.
+local function ReturnMenuAfterEditMode(frame)
+    if not frame._msuf2EditModeParked or IsEditModeActive() then return false end
+    if not frame._msuf2Minimized or M.IsConfigCombatLocked() then
+        frame._msuf2EditModeParked = nil
+        return false
+    end
+    local function RunRestore()
+        if not (frame and frame._msuf2EditModeParked) then return end
+        if IsEditModeActive() then return end
+        local parked = frame._msuf2Minimized
+        frame._msuf2EditModeParked = nil
+        if parked and not frame._msuf2Closing and not M.IsConfigCombatLocked() then
+            RestoreMinimizedSlashMenu(frame)
+        end
+    end
+    if RawCTimer and RawCTimer.After then
+        RawCTimer.After(0, RunRestore)
+    else
+        RunRestore()
+    end
+    return true
+end
+local editModeUIHooked = false
+local function EnsureEditModeUIHook()
+    if editModeUIHooked then return end
+    local register = MSUF.Require("MSUF_RegisterAnyEditModeListener", FILE)
+    register(function()
+        RefreshMenuFramePriority()
+        local frame = M.frame
+        if frame and ReturnMenuAfterEditMode(frame) then return end
+        -- A hidden or parking/minimized window repaints its Edit Mode buttons on restore.
+        if not (frame and frame:IsShown()) or frame._msuf2Minimized then return end
+        if frame.RefreshStatus then frame:RefreshStatus() end
+        M.RequestOrRefresh(nil, "edit-mode-ui")
+        RequestBossPagePreviewForKey(M.activeKey)
+        RequestGroupPagePreviewForKey(M.activeKey)
+    end)
+    editModeUIHooked = true
+end
+local function CreateMinimizedBar(frame)
+    if M.minimizedBar then return M.minimizedBar end
+    local bar = T.Panel(UIParent, "MSUF2_MinimizedWindow", T.colors.glassShell or T.colors.bg, T.colors.border)
+    T.ApplySurface(bar, "shell")
+    bar:SetSize(MINIMIZED_WINDOW_W, MINIMIZED_WINDOW_H)
+    bar:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 16, 16)
+    ApplyMenuFramePriority(bar)
+    bar:EnableMouse(true)
+    bar:SetMovable(true)
+    if bar.SetClampedToScreen then bar:SetClampedToScreen(true) end
+    bar:RegisterForDrag("LeftButton")
+    bar:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    bar:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    bar:Hide()
+    bar:HookScript("OnHide", function(self)
+        if self._anchorPicker then self._anchorPicker:Hide() end
+    end)
+    local title = T.Font(bar, "GameFontHighlightSmall", "MSUF Menu", T.colors.accent)
+    title:SetPoint("LEFT", bar, "LEFT", 12, 0)
+    title:SetPoint("RIGHT", bar, "RIGHT", -64, 0)
+    title:SetJustifyH("LEFT")
+    bar.title = title
+    local restore = CreateWindowControlButton(bar, "maximize", "Restore", "Restore the minimized MSUF menu.")
+    restore:SetPoint("RIGHT", bar, "RIGHT", -32, 0)
+    restore:SetScript("OnClick", function() RestoreMinimizedSlashMenu(frame) end)
+    M.RegisterMenuChromeControl(restore, "window.restore", "Restore MSUF menu", "action", {
+        actionKey = "menu_window_restore",
+        historyMode = "none",
+        help = "Restores the minimized or maximized MSUF menu window.",
+        command = {
+            kind = "button",
+            historyMode = "none",
+            set = function()
+                if frame and frame._msuf2WindowState == "maximized" then
+                    return RestoreSlashMenuWindow(frame)
+                end
+                return RestoreMinimizedSlashMenu(frame)
+            end,
+        },
+    })
+    bar.restoreButton = restore
+    local close = CreateWindowControlButton(bar, "close", "Close", "Close the minimized MSUF menu.")
+    close:SetPoint("RIGHT", bar, "RIGHT", -4, 0)
+    close:SetScript("OnClick", function() M.HideSlashMenuAndMinibar(frame) end)
+    bar.closeButton = close
+    M.minimizedBar = bar
+    return bar
+end
 
 local function BuildWindowShell()
     EnsurePersistentMenuState()
@@ -788,7 +927,9 @@ local function InstallWindowShortcuts(f)
         end
         local ctrl = IsControlKeyDown and IsControlKeyDown()
         local handled = false
-        if ctrl and key == "Z" then
+        if ctrl and M.previewHandleDriver and (key == "Z" or key == "Y") then
+            handled = true
+        elseif ctrl and key == "Z" then
             if IsShiftKeyDown and IsShiftKeyDown() then
                 if M.Redo then M.Redo() end
             elseif M.Undo then
@@ -907,6 +1048,8 @@ end
 -- Explicit load-time exports for the following responsibility modules.
 Parts.BuildWindowChrome = BuildWindowChrome
 Parts.BuildWindowShell = BuildWindowShell
+Parts.CreateMinimizedBar = CreateMinimizedBar
+Parts.RefreshDashboardEditModeButton = RefreshDashboardEditModeButton
 Parts.BuildWindowToolbar = BuildWindowToolbar
 Parts.InstallMenuScaleControl = InstallMenuScaleControl
 Parts.InstallWindowLifecycle = InstallWindowLifecycle

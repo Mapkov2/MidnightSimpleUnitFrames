@@ -47,6 +47,69 @@ for cycle = 1, 4 do
 end
 assert(mw:Frames() == frames, route .. ": warmed shell entry grew " .. (mw:Frames() - frames) .. " frames")
 if route == "focus" then
+    -- Exercise the actual timer and launcher on a demand-load boundary. Keep
+    -- the mounted Options graph and vary only the simulated client loader.
+    local addons, options = env.C_AddOns, "MidnightSimpleUnitFrames_Options"
+    local isLoaded, load = addons.IsAddOnLoaded, addons.LoadAddOn
+    local ready, refuse
+    addons.IsAddOnLoaded = function(name)
+        if name == options then return ready, ready end
+        return isLoaded(name)
+    end
+    addons.LoadAddOn = function(name)
+        assert(name == options)
+        ready = not refuse
+        return ready
+    end
+    local function Request()
+        ready = false
+        em.Focus.SetSelection("player", "power", "right", { menu = false })
+        return em.Focus.OpenFullSettings()
+    end
+    local function NoPendingFocus()
+        assert(not core.PublicGlobals.MSUF_EM2_MenuFocusRequest, "aborted edit entry retained a stale part")
+    end
+    local prior = ui.inspectedKey
+    assert(prior == "Whole frame")
+    assert(Request() and ready)
+    mw.world.widgets:SetCombat(true)
+    Settle()
+    mw.world.widgets:SetCombat(false)
+    NoPendingFocus()
+    core.PublicGlobals.MSUF_EM2_Menu2Style.QuickPopup.OpenPage("uf_player")
+    Settle()
+    assert(ui.inspectedKey == prior, "cancelled edit entry stole a normal page open")
+
+    assert(Request())
+    assert(core.OpenOptionsFromLauncher("home"))
+    Settle()
+    NoPendingFocus()
+    assert(M.activeKey == "home", "superseded edit entry won over the latest page")
+
+    assert(Request())
+    em.Focus.SetSelection("player", "hp", "center", { menu = false })
+    assert(em.Focus.OpenFullSettings())
+    Settle()
+    assert(ui.inspectedKey == "HP Text" and ui.inspectedSetting.textSlot == "center",
+        "the next request on the same page lost its text slot")
+
+    assert(Request())
+    em.Focus.SetSelection("gf_raid", "hp", "left", { menu = false })
+    assert(em.Focus.OpenFullSettings())
+    Settle()
+    local group = assert(M.cache.gf_editor.editorUI)
+    assert(group.scope == "raid" and group.inspectedKey == "Health text"
+        and group.inspectedSetting.textSlot == "left", "cancelled the newer edit entry")
+    assert(Request())
+    assert(core.Util.InCombat("PLAYER_REGEN_DISABLED"))
+    Settle()
+    core.Util.InCombat("PLAYER_REGEN_ENABLED")
+    NoPendingFocus()
+    refuse = true
+    assert(not Request())
+    NoPendingFocus()
+    addons.IsAddOnLoaded, addons.LoadAddOn = isLoaded, load
+
     local config = assert(em.Registry.Get("castbar_player"))
     local function Rect(left, right, bottom, top)
         return {
@@ -105,6 +168,20 @@ if route == "focus" then
         local group = CheckEditor("gf_editor", "raid", detail[3])
         assert(group.inspectedSetting and group.inspectedSetting.textSlot == detail[2], "HUD lost group text slot")
     end
+    em.Focus.SetSelection("gf_raid", "frame", nil, { menu = false })
+    core.PublicGlobals.MSUF_EM2_ShowGFPopup("raid")
+    local sizes
+    for _, frame in ipairs(mw.world.widgets.frames) do
+        if frame.frameName == "MSUF_EM2_GFPopup_raid" then sizes = frame end
+    end
+    assert(sizes and sizes:IsShown(), "Raid size popup missing")
+    em.HUD.OpenSelectedSettings()
+    CheckEditor("gf_editor", "raid", "Whole group")
+    assert(not sizes:IsShown(), "Raid size popup covers full settings")
+    core.PublicGlobals.MSUF_EM2_ShowGFPopup("raid")
+    assert(sizes:IsShown() and em.Focus.OpenElement("gf_raid", "hp", "right"))
+    CheckEditor("gf_editor", "raid", "Health text")
+    assert(not sizes:IsShown(), "Raid size popup covers the selected element")
     local function ClickGroup(label, part)
         core.PublicGlobals.MSUF_EM2_ShowGFPopup("raid")
         for _, frame in ipairs(mw.world.widgets.frames) do
@@ -151,7 +228,7 @@ elseif route == "quick" then
         end
         error(scope .. " missing Whole frame action " .. label)
     end
-    for _, link in ipairs({ { "Health bar", "Health" }, { "Text settings", "Text settings" }, { "Visibility", "Visibility" } }) do
+    for _, link in ipairs({ { "Health bar", "Health" }, { "Text style", "Text settings" }, { "Visibility", "Visibility" } }) do
         local editor = FrameAction(link[1])
         assert(editor.scope == scope and editor.inspectedKey == link[2], scope .. " shortcut lost " .. link[2])
     end

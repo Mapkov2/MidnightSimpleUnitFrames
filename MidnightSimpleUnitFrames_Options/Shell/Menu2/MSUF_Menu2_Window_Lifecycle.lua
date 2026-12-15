@@ -303,8 +303,12 @@ function M.Open(pageKey)
     M.ApplyLocaleSelection()
     local f = BuildWindow()
     if not f:IsShown() then M.resumeUnitFrameSetupOnImport = nil end
+    -- A second open can arrive before minimizing has hidden the window.
+    -- Cancel only that transition, before reapplying the menu scale.
+    local animation = f._msuf2WindowLayoutAnim
+    if animation and animation.hideOnFinish then M.StopWindowLayoutAnimation(f) end
+    f._msuf2Minimized, f._msuf2EditModeParked, f._msuf2PreMinimizeLayout = nil, nil, nil
     if M.minimizedBar and M.minimizedBar.Hide then M.minimizedBar:Hide() end
-    f._msuf2Minimized = nil
     ApplyMenuFrameScale(f)
     ApplyMenuFramePriority(f)
     -- Cached pages can outlive external model changes while the window is

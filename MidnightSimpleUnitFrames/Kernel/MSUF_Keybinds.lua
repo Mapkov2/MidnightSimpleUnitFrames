@@ -156,22 +156,30 @@ local function MSUF_SyncCurrentBindingsIntoGlobalStore()
     end
 end
 
+local BlockConfigCombatLocked = MSUF.Require("MSUF_BlockConfigCombatLocked", "Kernel/MSUF_Keybinds.lua")
 local optionsOpenPending = false
-local optionsOpenPage, optionsAfterOpen
+local optionsOpenPage, optionsAfterOpen, optionsFocus
+
+-- A cancelled deep link must not steer the next ordinary page open. A newer
+-- edit may already own the focus request, even on the same page.
+local function CancelFocus(request)
+    if request and not request.consumed and MSUF.PublicGlobals.MSUF_EM2_MenuFocusRequest == request then
+        ExportPublic("MSUF_EM2_MenuFocusRequest", nil)
+    end
+    return false
+end
+
 local function OpenLoadedOptionsFromLauncher()
     optionsOpenPending = false
-    local pageKey, afterOpen = optionsOpenPage, optionsAfterOpen
-    optionsOpenPage, optionsAfterOpen = nil, nil
+    local pageKey, afterOpen, focus = optionsOpenPage, optionsAfterOpen, optionsFocus
+    optionsOpenPage, optionsAfterOpen, optionsFocus = nil, nil, nil
     -- Combat can start between the demand load and the next-frame open.
-    if _G.InCombatLockdown() then
-        local showLock = MSUF.PublicGlobals.MSUF_ShowConfigCombatLockMessage
-        if type(showLock) == "function" then showLock() end
-        return false
-    end
+    if BlockConfigCombatLocked() then return CancelFocus(focus) end
     local open = MSUF.PublicGlobals.MSUF_OpenStandaloneOptionsWindow
-    if type(open) ~= "function" then return false end
+    if type(open) ~= "function" then return CancelFocus(focus) end
     local result = open(pageKey)
-    if afterOpen and result ~= false then afterOpen() end
+    if result == false then return CancelFocus(focus) end
+    if afterOpen then afterOpen() end
     return result
 end
 
@@ -180,6 +188,9 @@ end
 -- Blizzard_FrameXML/Mainline/AlertFrames.lua (upstream/forever) also uses
 -- C_Timer.After(0, ...) for work deferred until the first rendered frame.
 function MSUF.OpenOptionsFromLauncher(pageKey, afterOpen)
+    if optionsOpenPending then CancelFocus(optionsFocus) end
+    local focus = MSUF.PublicGlobals.MSUF_EM2_MenuFocusRequest
+    optionsFocus = type(focus) == "table" and focus.explicit and focus.pageKey == pageKey and focus or nil
     optionsOpenPage, optionsAfterOpen = pageKey, afterOpen
     if optionsOpenPending then return true end
     local isLoaded = MSUF.PublicGlobals.MSUF_IsOptionsLoaded
@@ -187,8 +198,9 @@ function MSUF.OpenOptionsFromLauncher(pageKey, afterOpen)
     if type(isLoaded) == "function" and isLoaded() ~= true
         and type(ensureLoaded) == "function" then
         if ensureLoaded("MSUF_OpenStandaloneOptionsWindow") ~= true then
-            optionsOpenPage, optionsAfterOpen = nil, nil
-            return false
+            local request = optionsFocus
+            optionsOpenPage, optionsAfterOpen, optionsFocus = nil, nil, nil
+            return CancelFocus(request)
         end
         local timer = _G.C_Timer
         if timer and type(timer.After) == "function" then
