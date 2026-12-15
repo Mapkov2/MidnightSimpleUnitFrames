@@ -488,7 +488,7 @@ local GROUP_AURA_FIELDS = {
 }
 local NO_CARRIED = {}
 local PORTABLE_STYLE = {
-    "iconSize", "spacing", "iconZoom", "iconHeightPercent", "iconShape", "buffGroupIconSize", "debuffGroupIconSize",
+    "iconSize", "spacing", "iconZoom", "iconHeightPercent", "iconOpacityPercent", "iconShape", "buffGroupIconSize", "debuffGroupIconSize",
     "buffSpacing", "debuffSpacing", "styleBorderEnabled", "styleBorderStyle", "styleBorderThickness", "styleBorderColor",
     "styleShadowEnabled", "styleShadowSize", "styleShadowColor", "animateNewIcons",
 }

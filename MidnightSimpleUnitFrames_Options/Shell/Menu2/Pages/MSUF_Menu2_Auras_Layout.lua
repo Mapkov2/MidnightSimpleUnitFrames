@@ -362,6 +362,11 @@ local function BuildCompactUnitAuraLayout(ctx, b, unit, kind)
                 function(v)
                     Model.WriteLaneStyleNumber(unit, kind, "iconHeightPercent", v, 25, 200)
                     ApplyUnit(ctx, unit, "AURAS3_UNIT_HEIGHT") end),
+            NumberRow("Icon opacity (percent)", "opacityPercent", "icon-opacity", 0, 100, 100,
+                function() return Model.ReadLaneStyleNumber(unit, kind, "iconOpacityPercent", 100, 0, 100) end,
+                function(v)
+                    Model.WriteLaneStyleNumber(unit, kind, "iconOpacityPercent", v, 0, 100)
+                    ApplyUnit(ctx, unit, "AURAS3_UNIT_OPACITY") end),
             NumberRow("Per row", "perRow", "per-row", 1, 40, nil,
                 function() return Model.ReadLanePerRow(unit, kind) end,
                 function(v)

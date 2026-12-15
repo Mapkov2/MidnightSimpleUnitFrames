@@ -153,6 +153,7 @@ local STYLE_SETTING_FIELDS = {
     ["dynamicscale"] = "dynamicScale",
     ["growth"] = "growth",
     ["icon-height"] = "height",
+    ["icon-opacity"] = "opacity",
     ["icon-size"] = "size",
     ["iconzoom"] = "iconZoom",
     ["layer"] = "layer",
@@ -308,6 +309,7 @@ local function ScopedAuraSetting(page, path)
     if unit and lane and field then
         if token == "max-duration" then return UnitRuleSetting(unit, lane, "maxDuration", true) end
         local names = { anchor = "anchorKey", growth = "growthKey", ["icon-height"] = "heightPercentKey",
+            ["icon-opacity"] = "opacityPercentKey",
             ["icon-size"] = "sizeKey", layer = "layerKey", ["max-icons"] = "maxKey", ["per-row"] = "perRowKey", spacing = "spacingKey" }
         names["show-as-bars"], names["aura-bar-fill"] = "showAuraBarsKey", "auraBarFillKey"
         local spec = MSUF.MSUF_Auras3.LaneKeySchema.LANE_SPECS[lane]

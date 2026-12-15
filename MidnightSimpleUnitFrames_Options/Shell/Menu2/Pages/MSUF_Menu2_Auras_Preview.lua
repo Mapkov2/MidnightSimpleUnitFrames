@@ -122,6 +122,22 @@ local function ApplyMiniAuraBarPresentation(cfg, scope, lane, group, runtimePrev
     end
 end
 
+local function ReadLaneAppearance(cfg, readScope, lane, runtimePreview)
+    -- Gap is per lane like Size and Per row; only the laneless preview
+    -- (shared style workbench) falls back to the unit-wide value.
+    if lane == "buff" or lane == "debuff" then
+        cfg.spacing = tonumber(runtimePreview and runtimePreview[lane .. "Spacing"])
+            or Model.ReadLaneSpacing(readScope, lane)
+    else
+        cfg.spacing = tonumber(runtimePreview and runtimePreview.spacing) or Model.ReadNumber(readScope, "spacing", 2, 0, 12)
+    end
+    cfg.opacityPercent = lane and Model.ReadLaneStyleNumber(readScope, lane, "iconOpacityPercent", 100, 0, 100)
+    cfg.heightPercent = lane and Model.ReadLaneStyleNumber(readScope, lane, "iconHeightPercent", 100, 25, 200)
+        or Model.ReadNumber(readScope, "iconHeightPercent", 100, 25, 200)
+    cfg.iconZoom = lane and Model.ReadLaneStyleNumber(readScope, lane, "iconZoom", 100, 100, 200)
+        or Model.ReadNumber(readScope, "iconZoom", 100, 100, 200)
+end
+
 -- Read on every preview refresh, including a style slider tick.
 local function ReadMiniAuraPreviewConfig(scope, lane, width, height)
     local isGroup = IsGroupScope(scope)
@@ -187,18 +203,7 @@ local function ReadMiniAuraPreviewConfig(scope, lane, width, height)
             cfg.perRow = tonumber(runtimePreview and runtimePreview.perRow) or Model.ReadNumber(readScope, "perRow", 12, 1, 40)
             cfg.maxIcons = cfg.perRow * 2
         end
-        -- Gap is per lane like Size and Per row; only the laneless preview
-        -- (shared style workbench) falls back to the unit-wide value.
-        if lane == "buff" or lane == "debuff" then
-            cfg.spacing = tonumber(runtimePreview and runtimePreview[lane .. "Spacing"])
-                or Model.ReadLaneSpacing(readScope, lane)
-        else
-            cfg.spacing = tonumber(runtimePreview and runtimePreview.spacing) or Model.ReadNumber(readScope, "spacing", 2, 0, 12)
-        end
-        cfg.heightPercent = lane and Model.ReadLaneStyleNumber(readScope, lane, "iconHeightPercent", 100, 25, 200)
-            or Model.ReadNumber(readScope, "iconHeightPercent", 100, 25, 200)
-        cfg.iconZoom = lane and Model.ReadLaneStyleNumber(readScope, lane, "iconZoom", 100, 100, 200)
-            or Model.ReadNumber(readScope, "iconZoom", 100, 100, 200)
+        ReadLaneAppearance(cfg, readScope, lane, runtimePreview)
         local configuredIconShape = type(Model.ReadSharedAppearanceIconShape) == "function"
             and Model.ReadSharedAppearanceIconShape(appearanceKind) or "RECTANGLE"
         local requestedIconShape = lane and runtimePreview

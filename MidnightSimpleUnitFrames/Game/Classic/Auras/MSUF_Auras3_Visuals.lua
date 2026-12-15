@@ -205,6 +205,8 @@ function V.EnrichUnitLane(lane, layout, sharedLayout, shared, kind, frameSpec)
     for key, value in pairs(type(layout) == "table" and layout or {}) do merged[key] = value end
     local prefix = kind == "debuff" and "debuff" or "buff"
     Enrich(lane, merged, shared, prefix, frameSpec and frameSpec.portrait and frameSpec.portrait.shape, lane.unit)
+    local opacityKey = A3.LaneKeySchema.LANE_SPECS[prefix].opacityPercentKey
+    lane.alpha = Clamp(layout and layout[opacityKey], 100, 0, 100) / 100
     lane.buttonHeight = math_max(1, math_floor(lane.size
         * Clamp(merged[prefix .. "IconHeightPercent"], 100, 25, 200) / 100 + .5))
     lane.stepY = lane.buttonHeight + lane.spacing
