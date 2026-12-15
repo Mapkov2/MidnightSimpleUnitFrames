@@ -583,25 +583,26 @@ function Build.BarColors(ctx, b)
     })
 end
 
-local function BuildFocusCastbarColor(ctx, castbar)
-    local color = Owned(ColorValueAt(ctx, castbar, "Focus interruptible cast color", 300, -440,
-        function() return TableRGB(G(), "focusCastbarOverrideColor", 0.58, 0.52, 1) end,
+local function BuildCastOverride(ctx, castbar, path, key, toggle, label, title, y, rgb, supported)
+    local color = Owned(ColorValueAt(ctx, castbar, title, 300, y,
+        function() return TableRGB(G(), key, rgb[1], rgb[2], rgb[3]) end,
         function(r, g, blue)
-            SetTableRGB(G(), "focusCastbarOverrideColor", r, g, blue)
+            SetTableRGB(G(), key, r, g, blue)
             ApplyCastbarColors()
-        end, 230, nil, Meta("castbar.focus_override.custom_color"), { 0.58, 0.52, 1 }), "castbar")
-    local function Refresh() SetControlEnabled(color, G().focusCastbarOverrideEnabled == true) end
-    Owned(ValueSwitchAt(ctx, castbar, "Focus override", 12, -440, 260,
-        function() return G().focusCastbarOverrideEnabled == true end,
+        end, 230, nil, Meta(path .. ".custom_color"), rgb), "castbar")
+    local function Refresh() SetControlEnabled(color, supported ~= false and G()[toggle] == true) end
+    local switch = Owned(ValueSwitchAt(ctx, castbar, label, 12, y, 260,
+        function() return G()[toggle] == true end,
         { write = { source = G, call = function(record, key, value)
             record[key] = value and true or false
             ApplyCastbarColors()
-        end, after = Refresh } }, Meta("castbar.focus_override.enabled")), "castbar")
+        end, after = Refresh } }, Meta(path .. ".enabled")), "castbar")
+    if supported == false then SetControlEnabled(switch, false) end
     M.TrackRefresh(ctx, Refresh)
 end
 
 function Build.Castbar(ctx, b)
-    local castbar = ColorsSection(b, "colors_castbar", "Castbar Colors", 580, false)
+    local castbar = ColorsSection(b, "colors_castbar", "Castbar Colors", 618, false)
     local castW = castbar._msuf2Width or ctx.width or 720
     for _, control in pairs(BuildApiColorSpecs(ctx, castbar, {
         { "Interruptible cast color", 12, -10, "GetInterruptibleCastColor", "SetInterruptibleCastColor", 0, 0.9, 0.8 },
@@ -615,7 +616,10 @@ function Build.Castbar(ctx, b)
         { "Castbar border color", 360, -46, "GetCastbarBorderColor", "SetCastbarBorderColor", "castbarBorder", 0, 0, 0, nil, 1 },
         { "Castbar background color", 360, -82, "GetCastbarBackgroundColor", "SetCastbarBackgroundColor", "castbarBg", 0.10, 0.10, 0.10, nil, 0.85 },
     }, ApplyCastbarColors)) do Owned(control, "castbar") end
-    BuildFocusCastbarColor(ctx, castbar)
+    BuildCastOverride(ctx, castbar, "castbar.focus_override", "focusCastbarOverrideColor", "focusCastbarOverrideEnabled", "Focus override",
+        "Focus interruptible cast color", -440, { 0.58, 0.52, 1 })
+    BuildCastOverride(ctx, castbar, "castbar.gcd_override", "gcdBarColor", "gcdBarColorEnabled", "Custom GCD color",
+        "GCD color", -478, { .2, .75, 1 }, M.CastbarGCDBarSupported())
     LabelAt(castbar, "Player castbar override", 12, -170, 260, "GameFontNormal", T.colors.text)
     local overrideModeX, overrideModeW = 300, 190
     local overrideColorX = min(max(overrideModeX + overrideModeW + 36, floor(castW * 0.56)), castW - 236)
@@ -666,7 +670,7 @@ function Build.Castbar(ctx, b)
     }, ApplyCastbarColors)) do Owned(control, "castbar") end
     Owned(ApiColorAt(ctx, castbar, "Unavailable fill color", 12, -382,
         "GetInterruptUnavailableCastColor", "SetInterruptUnavailableCastColor", 1.0, 0.494117647, 0.137254902, ApplyCastbarColors), "castbar")
-    Owned(ButtonAt(castbar, "Reset castbar colors", 12, -506, 170, function()
+    Owned(ButtonAt(castbar, "Reset castbar colors", 12, -544, 170, function()
         local apiOwnsRefresh = ApiCall("ResetCastbarTextColorToGlobal")
         apiOwnsRefresh = ApiCall("ResetCastbarTargetNameColor") or apiOwnsRefresh
         apiOwnsRefresh = ApiCall("ResetCastbarBorderColor") or apiOwnsRefresh
@@ -677,6 +681,7 @@ function Build.Castbar(ctx, b)
         g.castbarInterruptUnavailableColor = nil
         g.focusCastbarOverrideEnabled = false
         g.focusCastbarOverrideColor = nil
+        g.gcdBarColorEnabled, g.gcdBarColor = false, nil
         g.playerCastbarOverrideEnabled = false
         g.playerCastbarOverrideMode = "CLASS"
         ClearRGB(g, "playerCastbarOverride")

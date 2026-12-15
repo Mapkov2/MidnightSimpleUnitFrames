@@ -44,7 +44,7 @@ assert(command.set == existing, "declaration rebound an existing compound comman
 for _, row in ipairs({
     { "reset_aura_colors", "general.aurasCooldownTextSafeColor.r", 8 },
     { "reset_bar_colors", "general.barOutlineColorA", 68 },
-    { "reset_castbar_colors", "general.castbarFontR", 36 },
+    { "reset_castbar_colors", "general.castbarFontR", 38 },
     { "reset_unitframe_colors", "general.petFrameUsePlayerClassColor", 7 },
     { "reset_portrait_colors", "boss.portraitBgColorB", 56 },
 }) do
@@ -57,6 +57,8 @@ spec = Declare({ actionKey = "reset_bar_colors" })
 assert(S.MatchesWrite(spec, "general.healthFxGhostColorB") and S.MatchesWrite(spec, "general.healthFxEmberColorR"),
     "bar color reset does not declare the health effects it resets")
 spec = Declare({ actionKey = "reset_castbar_colors" })
+assert(S.MatchesWrite(spec, "general.gcdBarColorEnabled") and S.MatchesWrite(spec, "general.gcdBarColor"),
+    "GCD color reset must clear the override and its custom RGB")
 assert(S.MatchesWrite(spec, "general.focusCastbarOverrideEnabled")
     and S.MatchesWrite(spec, "general.focusCastbarOverrideColor"), "focus color reset fields missing")
 M.ClassPowerWorkspace = { QuickWriteKeys = { bars = { "height" }, player = { "showPowerBar" } } }
