@@ -8,14 +8,14 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "E76165826A29694E47099CD7E595F58E4AF5E1798E517D6C980E91A6971F95B2",
-    currentVersion = "7.1-beta1",
+    sourceSha256 = "3DE0A6E7729BF4D0502FE53696D948F4258521C903B133597E97E1894C85167D",
+    currentVersion = "7.1-beta2",
     historyFromVersion = "6.02",
     previousVersion = "7.06.1",
-    rangeLabel = "7.06.1 -> 7.1-beta1",
+    rangeLabel = "7.06.1 -> 7.1-beta2",
     entries = {
         {
-            version = "7.1-beta1",
+            version = "7.1-beta2",
             date = "2026-12-15",
             sections = {
                 {
@@ -80,6 +80,7 @@ local data = {
                 {
                     title = "Options and appearance",
                     bullets = {
+                        "Reduced memory use when searching a fully loaded menu. Search results still open the same settings in every language.",
                         "Menu sections reopen incrementally. Search waits for the page to finish laying out before scrolling to the selected setting.",
                         "The color picker can use palettes from installed MSUF Suite modules. More colors fit in the compact view and can be previewed.",
                         "Modern Dark now follows your global font for the menu and unit frames.",

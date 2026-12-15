@@ -1,6 +1,6 @@
 # Midnight Simple Unit Frames Changelog
 
-## 7.1-beta1 - 2026-12-15
+## 7.1-beta2 - 2026-12-15
 
 Changes since 7.06.1, the last stable release.
 
@@ -49,6 +49,7 @@ Changes since 7.06.1, the last stable release.
 
 ### Options and appearance
 
+- Reduced memory use when searching a fully loaded menu. Search results still open the same settings in every language.
 - Menu sections reopen incrementally. Search waits for the page to finish laying out before scrolling to the selected setting.
 - The color picker can use palettes from installed MSUF Suite modules. More colors fit in the compact view and can be previewed.
 - Modern Dark now follows your global font for the menu and unit frames.
