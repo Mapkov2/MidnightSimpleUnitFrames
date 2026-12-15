@@ -380,7 +380,7 @@
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/Game/Classic/Auras/MSUF_Auras3_Visuals.lua",
-          "source_sha256": "124680485339ec20e621bbfc8cc9e59e850ad608c07996ccc5bb8196680bc595",
+          "source_sha256": "78033c489354db3b22d172eb74c4321a5d8747a16fd1dda5b02017428999a26d",
           "review_note": "2026-12-14: The Classic unit lane supplies its own opacity to the existing host alpha sink."
         },
         {
@@ -794,7 +794,7 @@
         },
         {
           "file": "Pages/MSUF_Menu2_AdvancedColors_Frames.lua",
-          "source_sha256": "22324b023df1d86da46fd088fa65c02e9c43e20178a0e6f8146e10b388f02856",
+          "source_sha256": "37dfcd772dbe73b1ca7646a5cc260097e6fa67901cda31f9274296f8c808ab8e",
           "review_note": "2026-12-02: Health effect color descriptors route to the existing general color fields and runtime owners. 2026-12-14: The GCD color switch and picker reuse the castbar color binding. The background preview is unchanged."
         },
         {
