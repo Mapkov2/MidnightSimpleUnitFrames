@@ -461,8 +461,27 @@ function Quick.DiscardFocusedEdits()
     discardingEdits = false
 end
 
+-- Replace the whole number on first focus. A second click can still place the caret.
+local function SelectValue(box)
+    box._selectOnRelease = IsMouseButtonDown and IsMouseButtonDown("LeftButton")
+    box:HighlightText()
+end
+local function FinishSelection(box, button)
+    if box._selectOnRelease and button == "LeftButton" then
+        box._selectOnRelease = nil
+        if box:HasFocus() then box:HighlightText() end
+    end
+end
+local function StepperTab(box)
+    local target
+    if IsShiftKeyDown() then target = box._previousValue else target = box._nextValue end
+    box:ClearFocus()
+    if target and target:IsVisible() and target:IsEnabled() then target:SetFocus() end
+end
 function Quick.WireStepper(minus, box, plus, cb, onStep)
     stepperBoxes[box] = true
+    box:SetScript("OnEditFocusGained", SelectValue)
+    box:HookScript("OnMouseUp", FinishSelection)
     --- Enter and focus loss commit typed text only: a blur on an unchanged
     --- box must not open an undo entry. Enter clears focus first, so the
     --- second check also keeps it from committing the same text twice. A box
@@ -611,6 +630,12 @@ function Quick.ValueCard(owner, parent, x, y, width, title, rows, opts)
         minus:SetPoint("RIGHT", box, "LEFT", -(opts.controlGap or 4), 0)
         Quick.WireStepper(minus, box, plus, spec.onChanged, spec.onStep)
         owner[spec.key] = box
+        if i > 1 then
+            local prior = owner[rows[i - 1].key]
+            prior._nextValue, box._previousValue = box, prior
+            prior:SetScript("OnTabPressed", StepperTab)
+            box:SetScript("OnTabPressed", StepperTab)
+        end
     end
 
     return card
@@ -698,6 +723,8 @@ function Quick.RefreshPopupFocus()
     elseif EM2.Focus and EM2.Focus.RefreshPopupFocus then
         EM2.Focus.RefreshPopupFocus()
     end
+    -- Recompute the size action, hint and Reset target after the final visibility change.
+    EM2.HUD.RefreshControls()
 end
 
 --- A popup hidden by an exit listener needs no refresh: State.Exit has reset the popup and focus state.
@@ -769,6 +796,7 @@ function Quick.CreateShell(name, opts)
             s:SetPropagateKeyboardInput(true)
         end
     end)
+    pf:HookScript("OnShow", Quick.DeferPopupFocusRefresh)
     pf:HookScript("OnHide", function(s)
         if s.SetPropagateKeyboardInput then s:SetPropagateKeyboardInput(true) end
         if opts.hoverSource and EM2.Focus and EM2.Focus.ClearHover then EM2.Focus.ClearHover(opts.hoverSource) end
@@ -975,7 +1003,7 @@ function Quick.ShownResetPopup()
     return nil
 end
 
---- Shared bottom footer: compact history, reset, and a clear Done action. Keeps every quick popup
+--- Shared bottom footer: compact history, reset, and a Close action distinct from the toolbar's Done. Keeps every quick popup
 --- on the same Menu2 visual system and behavior. The host popup supplies:
 ---   opts.onResetPosition  -> called when "Reset position" is clicked
 ---   opts.onDone           -> optional callback before the popup closes
@@ -1049,7 +1077,7 @@ function Quick.AddFooterControls(pf, opts)
         resetPopups[#resetPopups + 1] = pf
     end
 
-    local doneBtn = Quick.Button(pf, opts.doneLabel or "Done", 118, 30, function()
+    local doneBtn = Quick.Button(pf, opts.doneLabel or "Close", 118, 30, function()
         if opts.onDone then opts.onDone(pf) end
         if pf:IsShown() then pf:Hide() end
     end, { variant = "primary", hoverWash = true, hoverKey = "_msufEM2DoneHoverWash" })

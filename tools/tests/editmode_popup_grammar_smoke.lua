@@ -82,6 +82,19 @@ Walk(assert(Named("MSUF_EM2_HUD_Row2"), "toolbar status row missing"), function(
     local text = region.GetText and region:GetText()
     Check(not (type(text) == "string" and text:match("^[XYWH] ")), "toolbar shows a read-only number: " .. tostring(text))
 end)
+local sizeBtn = assert(ChildByText(hud, "Size and position"), "no direct size control in Edit Mode")
+local function SelectFrame(key)
+    EM2.State.SetUnitKey(key)
+    EM2.Focus.SetSelection(key, "frame", nil, { menu = false })
+    EM2.HUD.RefreshControls(true)
+end
+for _, key in ipairs({ "player", "target", "gf_party", "gf_raid", "gf_mythicraid" }) do
+    SelectFrame(key)
+    Check(sizeBtn:IsShown(), key .. ": no size control in Edit Mode")
+end
+SelectFrame("gf_priority")
+Check(not sizeBtn:IsShown(), "priority position alone cannot resize")
+SelectFrame("player")
 local groupsCaptions = 0
 Walk(hud, function(widget) if Text(widget) == "Groups" then groupsCaptions = groupsCaptions + 1 end end)
 Check(groupsCaptions <= 1, "two toolbar controls share the caption Groups")
@@ -90,6 +103,34 @@ local classpower = EM2.Registry.Get("classpower")
 Check(not classpower or classpower.label == "Class resource", "class resource label differs from the menu")
 
 -- 2. "Reset position" in every popup footer; the toolbar's Reset runs it.
+local shift = false
+env.IsShiftKeyDown = function() return shift end
+local function CheckSizeFields(label, popup)
+    Check(Text(popup._doneBtn) == "Close", label .. ": quick popup and Edit Mode both say Done")
+    local w, h = assert(popup.wBox), assert(popup.hBox)
+    local marked, target
+    local oldMark, oldFocus = w.HighlightText, h.SetFocus
+    w.HighlightText = function(self) marked = self:GetText() end
+    h.SetFocus = function(self) target = self end
+    local onFocus, onTab = w:GetScript("OnEditFocusGained"), w:GetScript("OnTabPressed")
+    if onFocus then onFocus(w) end
+    Check(marked and marked == w:GetText(), label .. ": first click inserts digits into the old width")
+    if onTab then onTab(w) end
+    Check(target == h, label .. ": Tab did not reach height")
+    local oldWidthFocus = w.SetFocus
+    w.SetFocus = function(self) target = self end
+    shift = true
+    local back = h:GetScript("OnTabPressed")
+    if back then back(h) end
+    Check(target == w, label .. ": Shift+Tab did not return to width")
+    shift = false
+    h:SetEnabled(false)
+    target = nil
+    if onTab then onTab(w) end
+    Check(not target, label .. ": Tab reached disabled height")
+    h:SetEnabled(true)
+    w.HighlightText, h.SetFocus, w.SetFocus = oldMark, oldFocus, oldWidthFocus
+end
 local resetBtn = assert(ChildByText(hud, "Reset"), "toolbar Reset missing")
 local footers = {}
 local function CheckFooter(label, popup)
@@ -110,12 +151,31 @@ local function CheckFooter(label, popup)
     Check(calls == 1, label .. ": the toolbar Reset did not run the popup's reset")
 end
 
-assert(EM2.UnitPopup.Open("player"))
+-- Stub Show/Hide only flip a flag. Dispatch the actual quick-shell hooks as the client would.
+local function DispatchVisibility(popup, visible)
+    assert(popup:IsShown() == visible)
+    local hook = popup:GetScript(visible and "OnShow" or "OnHide")
+    if hook then hook(popup) end
+    Settle()
+end
+Click(sizeBtn)
+assert(EM2.UnitPopup.IsOpen(), "toolbar did not open player size")
 local unitPopup = Named("MSUF_EM2_UnitPopup")
+DispatchVisibility(unitPopup, true)
+Check(not sizeBtn:IsShown(), "player: stale size shortcut on entering the popup")
 CheckFooter("unit", unitPopup)
+CheckSizeFields("player", unitPopup)
 Check(Text(unitPopup.settingsBtn) == "Open Player settings", "unit popup settings caption: " .. tostring(Text(unitPopup.settingsBtn)))
 Check(ChildByText(unitPopup, "Frame") == nil, "unit popup keeps a second button for the same settings")
-EM2.Popups.CloseAll()
+Click(unitPopup._doneBtn)
+DispatchVisibility(unitPopup, false)
+Check(sizeBtn:IsShown() and not EM2.Popups.IsAnyOpen(), "player: Close stranded the size shortcut")
+Click(sizeBtn)
+DispatchVisibility(unitPopup, true)
+Check(not sizeBtn:IsShown(), "player: repeated open did not update inspector")
+unitPopup:GetScript("OnKeyDown")(unitPopup, "ESCAPE")
+DispatchVisibility(unitPopup, false)
+Check(sizeBtn:IsShown() and not EM2.Popups.IsAnyOpen(), "player: Escape stranded the size shortcut")
 
 if EM2.CastPopup.Open("player") then
     local castPopup = Named("MSUF_EM2_CastPopup")
@@ -177,14 +237,19 @@ EM2.Popups.CloseAll()
 for kind, defaultX in pairs({ party = -400, raid = -500 }) do
     local key, conf = "gf_" .. kind, core.GF.GetConf(kind)
     Check(conf == db[key], kind .. ": the group conf is not the profile's")
-    Public("MSUF_EM2_ShowGFPopup")(kind)
+    SelectFrame(key)
+    Click(sizeBtn)
     local popup = Named("MSUF_EM2_GFPopup_" .. kind)
     Check(popup and popup:IsShown(), kind .. ": group popup did not open")
     if popup and popup:IsShown() then
+        CheckSizeFields(kind, popup)
         conf.offsetX, conf.offsetY = 37, 41
         Click(popup._resetPosBtn)
         local popupX, popupY = conf.offsetX, conf.offsetY
-        EM2.Popups.CloseAll()
+        EM2.HUD.RefreshControls(true)
+        Click(popup._doneBtn)
+        DispatchVisibility(popup, false)
+        Check(sizeBtn:IsShown() and not EM2.Popups.IsAnyOpen(), kind .. ": Close stranded the size shortcut")
         conf.offsetX, conf.offsetY = 37, 41
         EM2.State.SetUnitKey(key)
         EM2.Focus.SetSelection(key, nil, nil, { menu = false })

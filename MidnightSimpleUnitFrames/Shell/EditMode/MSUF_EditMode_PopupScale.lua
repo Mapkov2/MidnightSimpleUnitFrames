@@ -1,5 +1,6 @@
 --- MSUF_EditMode_PopupScale.lua - shared bottom-right scale grip for EM2 popups
--- Handles popup resize UI only; persisted geometry writes stay in EditMode popup owners.
+-- Keep the selected frame visible when a size popup opens. Only a user
+-- drag changes its saved position; automatic placement is local to the popup.
 
 local addonName, MSUF = ...
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Shell/EditMode/MSUF_EditMode_PopupScale.lua")
@@ -131,6 +132,51 @@ local function AnchorTopLeftVisual(frame, uiLeft, uiTop)
     return AnchorTopLeft(frame, (uiLeft or 0) / scale, (uiTop or 0) / scale)
 end
 
+-- The owner supplies the same frame or group container that the mover
+-- outlines. All comparisons are in UIParent units, including scaled popups.
+local function PlaceBeside(frame, target)
+    if not target or target == UIParent then return end
+    local l, r, t, b = MSUF.Geometry.VisibleRect(target)
+    if not l or r <= l or t <= b then return end
+    local scale = FrameScaleToUIParent(frame)
+    local w, h = frame:GetWidth() * scale, frame:GetHeight() * scale
+    local left, top = ReadPopupPos(frame)
+    left, top = left or frame:GetLeft(), top or frame:GetTop()
+    local x, y = ClampVisualIntoScreen(left and left * scale or (l + r - w) / 2,
+        top and top * scale or (t + b + h) / 2, w, h)
+    if x >= r or x + w <= l or y <= b or y - h >= t then
+        AnchorTopLeft(frame, x / scale, y / scale)
+        return false
+    end
+
+    -- Move only as far as needed. On a screen too small for any clear
+    -- side, the least covered area is at one of the four corners.
+    local bestX, bestY, bestArea, bestDistance
+    local function Try(cx, cy)
+        cx, cy = ClampVisualIntoScreen(cx, cy, w, h)
+        local overlap = max(0, min(cx + w, r) - max(cx, l)) * max(0, min(cy, t) - max(cy - h, b))
+        local dx, dy = cx - x, cy - y
+        local distance = dx * dx + dy * dy
+        if not bestArea or overlap < bestArea or overlap == bestArea and distance < bestDistance then
+            bestX, bestY, bestArea, bestDistance = cx, cy, overlap, distance
+        end
+    end
+    local gap = 12
+    Try(l - gap - w, y)
+    Try(r + gap, y)
+    Try(x, t + gap + h)
+    Try(x, b - gap)
+    if bestArea > 0 then
+        local right, upper = UIParent:GetWidth() - w, UIParent:GetHeight()
+        Try(0, upper)
+        Try(right, upper)
+        Try(0, h)
+        Try(right, h)
+    end
+    AnchorTopLeft(frame, bestX / scale, bestY / scale)
+    return true
+end
+
 local function CenterFrame(frame)
     frame:ClearAllPoints()
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
@@ -225,7 +271,53 @@ function EM2.SetPopupScale(scale)
     return scale
 end
 
-function EM2.AttachPopupScaleGrip(frame)
+local function AttachPopupPlacement(frame, selection, finish)
+    local temporary
+    local function SavePosition()
+        if temporary or frame._msufEM2CenterOnShow then return end
+        local left, top = frame:GetLeft(), frame:GetTop()
+        if left and top then WritePopupPos(frame, left, top) end
+    end
+    frame._msufEM2SavePosition = SavePosition
+
+    --- Persist position when the user finishes dragging the popup.
+    frame:HookScript("OnDragStop", function()
+        temporary = nil
+        SavePosition()
+    end)
+
+    frame:HookScript("OnShow", function(self)
+        self:SetScale(ReadScale())
+        if selection and not self._msufEM2CenterOnShow then
+            temporary = PlaceBeside(self, selection(self))
+            if temporary ~= nil then return end
+        end
+        --- Restore the saved position, then re-clamp: a popup could have been
+        --- left off-screen, or the scale may have changed (via another popup)
+        --- while this one was hidden.
+        local function Place()
+            if not self:IsShown() then return end
+            if self._msufEM2CenterOnShow then
+                CenterFrame(self)
+                return
+            end
+            -- A mover not yet laid out on the first show can now have bounds.
+            if selection then
+                temporary = PlaceBeside(self, selection(self))
+                if temporary ~= nil then return end
+            end
+            local left, top = ReadPopupPos(self)
+            AnchorTopLeft(self, left, top)
+        end
+        C_Timer.After(0, Place)
+    end)
+    frame:HookScript("OnHide", function(self)
+        finish(false)
+        if not selection then SavePosition() end
+    end)
+end
+
+function EM2.AttachPopupScaleGrip(frame, selection)
     if not (frame and frame.CreateTexture and frame.SetScale) or frame._msufEM2ScaleGrip then return frame end
 
     scaledFrames[frame] = true
@@ -336,37 +428,7 @@ function EM2.AttachPopupScaleGrip(frame)
     grip:SetScript("OnHide", function() finish(false) end)
     if MSUF.MenuSkin and MSUF.MenuSkin.TrackWindowGrip then MSUF.MenuSkin.TrackWindowGrip(grip) end
 
-    local function SavePosition()
-        if frame._msufEM2CenterOnShow then return end
-        local left, top = frame:GetLeft(), frame:GetTop()
-        if left and top then WritePopupPos(frame, left, top) end
-    end
-    frame._msufEM2SavePosition = SavePosition
-
-    --- Persist position when the user finishes dragging the popup.
-    frame:HookScript("OnDragStop", SavePosition)
-
-    frame:HookScript("OnShow", function(self)
-        self:SetScale(ReadScale())
-        --- Restore the saved position, then re-clamp: a popup could have been
-        --- left off-screen, or the scale may have changed (via another popup)
-        --- while this one was hidden.
-        local function Place()
-            if not self:IsShown() then return end
-            if self._msufEM2CenterOnShow then
-                CenterFrame(self)
-                return
-            end
-            local left, top = ReadPopupPos(self)
-            AnchorTopLeft(self, left, top)
-        end
-        C_Timer.After(0, Place)
-    end)
-    frame:HookScript("OnHide", function(self)
-        finish(false)
-        SavePosition()
-    end)
-
+    AttachPopupPlacement(frame, selection, finish)
     frame._msufEM2ScaleGrip = grip
     return frame
 end

@@ -57,6 +57,7 @@ function Popups.CloseAll()
     hideGroupPopup("party")
     hideGroupPopup("raid")
     hideGroupPopup("mythicraid")
+    hideGroupPopup("priority")
     if EM2.State then EM2.State.SetPopupOpen(false) end
     if EM2.Focus and EM2.Focus.ClearPopupFocus then EM2.Focus.ClearPopupFocus() end
 end
@@ -179,9 +180,9 @@ local function SetPositionBox(box, value, committed)
     box._msufShownText = text
 end
 
-function PositionPopup.Sync(forceAxis)
+function PositionPopup.Sync(forceAxis, opening)
     local f = positionFrame
-    if not (f and f:IsShown()) then return end
+    if not (f and (opening or f:IsShown())) then return end
     local spec = PositionSpec(f._msufPositionKey)
     local db = spec and DB()
     db = db and db[spec.dbKey]
@@ -269,14 +270,20 @@ function PositionPopup.Open(key)
         f.reasonLine:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -118)
         f.settingsBtn = Quick.ButtonAt(f, "Open settings", 20, -128, 400, 32, OpenPositionSettings)
         Quick.AddFooterControls(f, { anchor = "BOTTOM", onResetPosition = ResetPositionPopup })
-        if EM2.AttachPopupScaleGrip then EM2.AttachPopupScaleGrip(f) end
+        if EM2.AttachPopupScaleGrip then
+            EM2.AttachPopupScaleGrip(f, function(frame)
+                local cfg = EM2.Registry.Get(frame._msufPositionKey)
+                return cfg and cfg.peekFrame and cfg.peekFrame()
+            end)
+        end
     end
     positionFrame._msufPositionKey = key
     positionFrame._titleFS:SetText(Tr(spec.title))
     Quick.SetButtonText(positionFrame.settingsBtn,
         Tr("Open %s settings"):format(Tr(POSITION_PAGE_LABEL[spec.page] or spec.title)))
+    -- Use the final height, including the attached-priority notice, on first paint.
+    PositionPopup.Sync(nil, true)
     positionFrame:Show()
-    PositionPopup.Sync()
     return true
 end
 function PositionPopup.Close() if positionFrame then positionFrame:Hide() end end
@@ -407,7 +414,7 @@ local function Apply()
     end
     UndoBeforeChange("unit", key)
     local frame = FrameForUnitKey(key) or pf.parent
-    local currentX, currentY = tonumber(conf.offsetX or conf.x) or 0, San(conf.offsetY or conf.y, 0)
+    local currentX, currentY = tonumber(conf.offsetX or conf.x) or 0, tonumber(conf.offsetY or conf.y) or 0
     local displayX = pf.xBox and tonumber(pf.xBox:GetText())
     local displayY = pf.yBox and tonumber(pf.yBox:GetText())
     local oldWidth, oldHeight = conf.width, conf.height
@@ -420,7 +427,12 @@ local function Apply()
         conf.height=floor(max(SizeBounds.minH,min(SizeBounds.maxH,h))+0.5)
     end
     local resizeX
-    if (conf.width ~= oldWidth or conf.height ~= oldHeight) and not Quick.IsBoxEdited(pf.xBox) then
+    if conf.width == oldWidth and conf.height == oldHeight then
+        -- A live anchor can move between opening the popup and pressing Enter.
+        -- Only a resize should restore an untouched screen coordinate.
+        if not Quick.IsBoxEdited(pf.xBox) then displayX = nil end
+        if not Quick.IsBoxEdited(pf.yBox) then displayY = nil end
+    elseif not Quick.IsBoxEdited(pf.xBox) then
         resizeX = U.FrameResizeReferenceX(frame)
         if resizeX ~= nil then currentX = San(currentX, 0) end
     end
@@ -879,7 +891,9 @@ local function Build()
         Quick.AddFooterControls(pf, { anchor = "BOTTOM", bottomGap = 12, onResetPosition = ResetPosition })
     end
 
-    if EM2.AttachPopupScaleGrip then EM2.AttachPopupScaleGrip(pf) end
+    if EM2.AttachPopupScaleGrip then
+        EM2.AttachPopupScaleGrip(pf, function(frame) return frame.parent or FrameForUnitKey(CK(frame.unit)) end)
+    end
     return pf
 end
 

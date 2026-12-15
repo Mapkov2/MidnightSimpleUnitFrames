@@ -1,0 +1,157 @@
+-- The quick editor opens beside its selection without moving the user's saved window.
+local root, flavor = assert(arg[1]):gsub("\\", "/"), arg[2] or "Mainline"
+local World = assert(loadfile(root .. "/tools/tests/client_world.lua"))()
+local world = World.New(root, flavor)
+local env, core = world.env, world.core
+for _, method in ipairs({ "EnableKeyboard", "SetPropagateKeyboardInput", "SetNumeric", "SetTextInsets",
+    "SetMaxLetters", "SetCursorPosition", "HighlightText", "SetAutoFocus", "ClearFocus" }) do
+    world.widgets.Methods[method] = function() end
+end
+world.widgets.Methods.HasFocus = function() return false end
+env.UnitExists = function() return true end
+env.UnitIsConnected = function() return true end
+env.UnitHealth, env.UnitHealthMax = function() return 800 end, function() return 1000 end
+env.UnitPower, env.UnitPowerMax = function() return 50 end, function() return 100 end
+env.MAX_BOSS_FRAMES, env.TotemFrame = 5, false
+world:Boot()
+local failure = world:FirstFailure()
+assert(not failure, failure and failure.message)
+for _, unit in ipairs(core.UF.unitOrder) do env[core.UF.FrameName(unit)] = false end
+core.PublicGlobals.MSUF_InitProfiles()
+local db, ui, em = env.MSUF_DB, env.UIParent, core.EditModeController
+db.general.anchorToCooldown, db.general.anchorName = false, "UIParent"
+db.player.powerBarDetached = false
+core.UF.Factory.SpawnAll()
+ui.width, ui.height, ui.left, ui.bottom = 2560, 1440, 0, 0
+assert(em.State.Enter("player"))
+world.widgets:RunTimers()
+local function Find(name)
+    for _, frame in ipairs(world.widgets.frames) do
+        if frame:GetName() == name then return frame end
+    end
+    error(name .. " not created")
+end
+local function Area(target, left, bottom, width, height, scale)
+    target:SetScale(scale)
+    target.left, target.bottom = left / scale, bottom / scale
+    target:SetSize(width / scale, height / scale)
+    target:Show()
+end
+-- The widget fixture records anchors but does not calculate screen rectangles
+-- or run visibility scripts. Model just those two client operations.
+local function Shown(popup, target, mayOverlap)
+    assert(popup:IsShown())
+    popup.GetEffectiveScale = function(self) return self:GetScale() * ui:GetEffectiveScale() end
+    popup:GetScript("OnShow")(popup)
+    local immediate = popup:GetPoint(1)
+    assert(immediate == "TOPLEFT", "first paint still covers the target")
+    world.widgets:RunTimers()
+    local point, parent, relative, x, y = popup:GetPoint(1)
+    assert(point == "TOPLEFT" and parent == ui and relative == "BOTTOMLEFT", "popup follows its target")
+    popup.left, popup.bottom = x, y - popup:GetHeight()
+    local l, r, t, b = core.Geometry.PopupRect(popup)
+    local tl, tr, tt, tb = core.Geometry.VisibleRect(target)
+    assert(l >= -.01 and r <= ui.width + .01 and b >= -.01 and t <= ui.height + .01, "popup escaped the screen")
+    assert(mayOverlap or l >= tr or r <= tl or b >= tt or t <= tb, "popup covers the selected frame")
+    return x, y
+end
+local function Close(popup)
+    em.Popups.CloseAll()
+    assert(not popup:IsShown())
+    popup:GetScript("OnHide")(popup)
+    world.widgets:RunTimers()
+end
+
+-- Original 2560x1440 capture in UIParent's bottom-left space.
+local popupName = "MSUF_EM2_UnitPopup"
+local wanted = { left = 145 / 1.2, top = (1440 - 413) / 1.2 }
+local store = { [popupName] = wanted }
+db.general.editModePopupPos, db.general.editModePopupScale = store, 1.2
+local player = assert(core.UF.GetFrame("player"))
+assert(em.UnitPopup.Open("player", player))
+local popup = Find(popupName)
+Area(player, 623, 532, 332, 48, 1)
+local x, y = Shown(popup, player)
+assert(math.abs(x - wanted.left) < .01 and math.abs(y * 1.2 - (580 + 12 + popup:GetHeight() * 1.2)) < .01,
+    "did not use the closest clear side")
+Close(popup)
+assert(store[popupName] == wanted, "closing persisted a temporary dodge")
+assert(em.UnitPopup.Open("player", player))
+Area(player, 1940, 320, 320, 55, 1.25)
+x, y = Shown(popup, player)
+assert(math.abs(x - wanted.left) < .01 and math.abs(y - wanted.top) < .01, "lost the saved location")
+Close(popup)
+assert(store[popupName] == wanted, "opening a popup rewrote the profile")
+
+-- With no preference the popup can move to another side when the target
+-- touches an edge. A deliberate drag must still set a new preference.
+store[popupName] = nil
+ui.width, ui.height = 1100, 760
+ui:SetScale(.8)
+db.general.editModePopupScale = .85
+assert(em.UnitPopup.Open("player", player))
+Area(player, 0, 410, 380, 90, 1.4)
+popup.left, popup.bottom = 25, 390
+Shown(popup, player)
+Close(popup)
+assert(not store[popupName], "automatic placement must not create a preference")
+assert(em.UnitPopup.Open("player", player))
+Shown(popup, player)
+popup.left, popup.bottom = 625, 165
+popup:GetScript("OnDragStop")(popup)
+Close(popup)
+assert(store[popupName].left == 625 and store[popupName].top == 165 + popup:GetHeight(), "drag was not saved")
+
+for _, mode in ipairs({ "party", "raid" }) do
+    local name = "MSUF_EM2_GFPopup_" .. mode
+    core.PublicGlobals.MSUF_EM2_ShowGFPopup(mode)
+    local groupPopup = Find(name)
+    local container = Find("MSUF_GF_Container_" .. mode)
+    Area(container, 420, 120, 675, 330, 1.12)
+    local saved = { left = 620, top = 603 }
+    store[name] = saved
+    Shown(groupPopup, container)
+    Close(groupPopup)
+    assert(store[name] == saved, "group popup persisted its fallback")
+end
+-- A grid can be so large that no free side exists. A corner gives
+-- minimum overlap, and must not corrupt the original preference.
+local raid = Find("MSUF_GF_Container_raid")
+local raidName = "MSUF_EM2_GFPopup_raid"
+local saved = { left = 400, top = 560 }
+store[raidName] = saved
+core.PublicGlobals.MSUF_EM2_ShowGFPopup("raid")
+local raidPopup = Find(raidName)
+Area(raid, 290, 40, 710, 530, 1)
+x, y = Shown(raidPopup, raid, true)
+assert(math.abs(x) < .01 and math.abs(y * .85 - ui.height) < .01, "did not minimize unavoidable overlap")
+Close(raidPopup)
+assert(store[raidName] == saved)
+
+-- This fixture enters without PLAYER_LOGIN. Supply the registry's
+-- non-mutating lookup for the anonymous Priority frame editor.
+local strip = env.CreateFrame("Frame", nil, ui)
+Area(strip, 0, 0, 420, 120, 1)
+em.Registry.Register({ key = "gf_priority", peekFrame = function() return strip end })
+db.gf_priority = db.gf_priority or {}
+db.gf_priority.anchorMode = "PARTY"
+assert(em.PositionPopup.Open("gf_priority"))
+local priority
+for _, frame in ipairs(world.widgets.frames) do
+    if frame._msufPositionKey == "gf_priority" then priority = frame break end
+end
+assert(priority and priority:GetHeight() == 244)
+priority.left, priority.bottom = 20, 45
+Shown(priority, strip)
+Close(priority)
+
+-- No owner rect on the first frame: use the existing one-shot callback.
+assert(em.UnitPopup.Open("player", player))
+player.left, player.bottom = nil, nil
+popup:GetScript("OnShow")(popup)
+Area(player, 640, 275, 300, 75, 1)
+world.widgets:RunTimers()
+local _, _, _, px, py = popup:GetPoint()
+assert(px ~= store[popupName].left or py ~= store[popupName].top, "missed late layout")
+Close(popup)
+print("editmode_popup_placement_smoke " .. flavor .. ": pass")
