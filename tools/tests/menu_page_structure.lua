@@ -75,9 +75,10 @@ end
 -- 2026-11-24: one earlier row per family plus 30 for 3D portrait background color, opacity and rotation; all identities retained.
 -- 7.0.52 Beta 3 adds the group target highlight thickness and layer controls.
 -- Each index retains the guided setup and adds 65 controls for target spacing, bar divisions and texture motion.
+-- Each family adds five glow choices, twelve aura opacity sliders, resource alignment and the GCD switch and color.
 local indexes = {
-    { "", 5053, 2948898589 },
-    { "_Classic", 4383, 2164359714 },
+    { "", 5073, 4041555314 },
+    { "_Classic", 4403, 2650809115 },
 }
 local moved = {
     { "opt_colors", "workbench_accessibility", "accessibility", "preview review" },
@@ -111,6 +112,15 @@ for _, row in ipairs(indexes) do
         "MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_StaticIndex_Data" .. row[1] .. ".lua")
     assert(tonumber(source:match("StaticIndexRecordCount = (%d+)")) == row[2], "static search control count changed")
     CheckMovedActions(decoded)
+    local glow, opacity, align, gcd = 0, 0, 0, 0
+    for _, columns in ipairs(decoded) do
+        local id = columns[8]:gsub("%%2E", ".")
+        if id:match("%.msuf2_castbar_glow_mode$") then glow = glow + 1
+        elseif id:match("%.layout%.icon%-opacity$") then opacity = opacity + 1
+        elseif id:match("%.style%.text%.text%.anchor$") then align = align + 1
+        elseif id:find(".castbar.gcd.override.", 1, true) then gcd = gcd + 1 end
+    end
+    assert(glow == 5 and opacity == 12 and align == 1 and gcd == 2, "unit visual settings missing from search")
     assert(Adler(blob) == row[3], "static search rows changed: " .. row[1])
 end
 print("PASS menu page responsibilities: <=1200 lines; reviewed static search inventory and 8 ownership moves preserved")

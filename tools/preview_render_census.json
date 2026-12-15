@@ -380,7 +380,8 @@
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/Game/Classic/Auras/MSUF_Auras3_Visuals.lua",
-          "source_sha256": "211636c1791b00ef8710557c62ef226e3b4326f6e5e5c99bd68a8c9b28f13b89"
+          "source_sha256": "124680485339ec20e621bbfc8cc9e59e850ad608c07996ccc5bb8196680bc595",
+          "review_note": "2026-12-14: The Classic unit lane supplies its own opacity to the existing host alpha sink."
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Auras.lua",
@@ -490,7 +491,8 @@
           607
         ]
       ],
-      "source_sha256": "09a2cc941cca20d521ead218fa398d3e3c7cdbe6d79a182dc36f727e25a50763",
+      "source_sha256": "2301f22ffe389c43b9784e980bed661ad64f9cb3cc1638283c9fdcf74e986396",
+      "review_note": "2026-12-14: The existing aura workbench reads lane opacity with icon height and spacing. Shared sample configuration stays with the same renderer.",
       "adapter_exclusions": [
         {
           "name": "WorkbenchRefresh",
@@ -590,8 +592,8 @@
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/Auras3/MSUF_Auras3_MockAuraPainter.lua",
-          "source_sha256": "c92c2fa062931010006bd83fab153771f06ed9dfe0f95fd3835de96d40912bda",
-          "review_note": "2026-12-02: The owned aura painter advances sample expiry and icon reflow in its existing preview animation."
+          "source_sha256": "24cb6ace51c3e83d3acd33d7e86d877791586fe198f138ee252ba36ecb22fae8",
+          "review_note": "2026-12-02: The owned aura painter advances sample expiry and icon reflow in its existing preview animation. 2026-12-14: The workbench applies configured opacity once on its canvas. Individual icons retain their animation alpha."
         },
         {
           "file": "MSUF_Menu2_PreviewContracts.lua",
@@ -792,8 +794,8 @@
         },
         {
           "file": "Pages/MSUF_Menu2_AdvancedColors_Frames.lua",
-          "source_sha256": "3b0620ceaeadae6aaac8b7b088c069b7a99a9d28e04c14c9941ece04f844e327",
-          "review_note": "2026-12-02: Health effect color descriptors route to the existing general color fields and runtime owners."
+          "source_sha256": "22324b023df1d86da46fd088fa65c02e9c43e20178a0e6f8146e10b388f02856",
+          "review_note": "2026-12-02: Health effect color descriptors route to the existing general color fields and runtime owners. 2026-12-14: The GCD color switch and picker reuse the castbar color binding. The background preview is unchanged."
         },
         {
           "file": "Pages/MSUF_Menu2_AdvancedColors_Host.lua",
