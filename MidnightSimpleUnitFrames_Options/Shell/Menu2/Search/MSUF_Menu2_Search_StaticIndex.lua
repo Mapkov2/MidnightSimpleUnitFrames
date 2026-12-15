@@ -78,12 +78,21 @@ local function RowIdentity(store, id)
     return store.columns[3][id][3].identityPrefix .. value
 end
 
+local ExpandHaystack
+
 -- A row is just its numeric ID. All immutable fields live in dense columns;
 -- page metadata is shared through the per-page hints. Mutable ranking/fuzzy fields stay on the row.
 local function ColumnField(row, key)
     local store = getmetatable(row)
     local id = row[1] - store.offset
-    if key == "haystack" then return store.columns[7][id] end
+    if key == "haystack" then
+        local text = store.columns[7][id]
+        if type(text) == "number" then
+            text = ExpandHaystack(store, id, text)
+            store.columns[7][id] = text
+        end
+        return text
+    end
     if key == "labelNorm" then return store.columns[1][id][2] end
     if key == "hint" then return store.columns[3][id][1] end
     if key == "sourceLabelNorm" then return store.columns[1][id][3] end
@@ -470,7 +479,21 @@ local function FinishColumnBlock(store)
     FinishPackedColumn(store.preparations)
 end
 
-local function DecodeLine(decoder, line)
+-- Keep a source position for generated text. Only rows admitted to the live
+-- search need the complete string. Each lookup after the first reuses it.
+ExpandHaystack = function(store, id, position)
+    local source, columns = store.words, store.columns
+    local encoded, key = source.blob:match("@([%d,]+)|@(%d+)", position)
+    local base = encoded:gsub("%d+,?", source.tokens)
+    local metadata = source.metadata[key]
+    local text = metadata ~= "" and (base .. " " .. metadata) or base
+    local label, hint = columns[1][id], columns[3][id]
+    if label[3] then text = IncludePhrase(text, label[2]) end
+    text = IncludePhrase(IncludePhrase(text, hint[3].titleNorm), hint[3].groupNorm)
+    return hint[4] and IncludePhrase(text, hint[4]) or text
+end
+
+local function DecodeLine(decoder, start, line)
     local EnsurePage, records, hintCache = decoder.EnsurePage, decoder.records, decoder.hintCache
     local pageKey, label, kind, settingKey, actionKey, hint, labelNorm, searchIdentity,
         exactSectionId, exactTargetKinds, exactTargetContracts, haystack =
@@ -487,16 +510,22 @@ local function DecodeLine(decoder, line)
     if pageKey and pageKey ~= "" then
         -- The compact extension keeps the twelve TSV columns and accepts older
         -- blobs too. Both pieces are already normalized by the generator.
+        local metadataKey = decoder.contextValues and haystack:match("^@[%d,]+|@(%d+)$")
+        local position = metadataKey and start + #line - #haystack
         local base, metadataNorm = haystack:match("^(.-)|(.*)$")
         if base then
             base = ContextWords(decoder, base)
             metadataNorm = LocalizedMetadata(decoder, metadataNorm)
-            haystack = metadataNorm ~= "" and (base .. " " .. metadataNorm) or base
+            if metadataKey then
+                decoder.words.metadata[metadataKey] = metadataNorm
+            else
+                haystack = metadataNorm ~= "" and (base .. " " .. metadataNorm) or base
+            end
         end
         local page = EnsurePage(pageKey)
         local labelInfo = decoder.labels[label]
         if labelInfo and (labelInfo[3] or labelInfo[2]) == labelNorm then
-            if labelInfo[3] then haystack = IncludePhrase(haystack, labelInfo[2]) end
+            if not position and labelInfo[3] then haystack = IncludePhrase(haystack, labelInfo[2]) end
         else
             local sourceLabelNorm, displayLabel = labelNorm, Translate(label)
             -- The baked text is English. A localized label is added on top instead of
@@ -505,7 +534,7 @@ local function DecodeLine(decoder, line)
                 local localizedNorm = Normalize(displayLabel)
                 if localizedNorm ~= "" and localizedNorm ~= labelNorm then
                     labelNorm = localizedNorm
-                    haystack = IncludePhrase(haystack, localizedNorm)
+                    if not position then haystack = IncludePhrase(haystack, localizedNorm) end
                 end
             end
             labelInfo = { displayLabel, labelNorm, sourceLabelNorm ~= labelNorm and sourceLabelNorm or nil }
@@ -524,8 +553,7 @@ local function DecodeLine(decoder, line)
             if localizedHint ~= hint then
                 local localizedHintNorm = Normalize(localizedHint)
                 hintNorm = hintNorm .. " " .. localizedHintNorm
-                hintInfo = { displayHint, hintNorm, page }
-                decoder.hintLocalNorms[hintInfo] = localizedHintNorm
+                hintInfo = { displayHint, hintNorm, page, localizedHintNorm }
             else
                 hintInfo = { displayHint, hintNorm, page }
             end
@@ -535,9 +563,10 @@ local function DecodeLine(decoder, line)
         -- title, so page/group words have to be present here too.
         -- The baked base already contains the English breadcrumb. Retain it
         -- once; append only page/group names and genuinely translated segments.
-        haystack = IncludePhrase(IncludePhrase(haystack, page.titleNorm), page.groupNorm)
-        local localHintNorm = decoder.hintLocalNorms[hintInfo]
-        if localHintNorm then haystack = IncludePhrase(haystack, localHintNorm) end
+        if not position then
+            haystack = IncludePhrase(IncludePhrase(haystack, page.titleNorm), page.groupNorm)
+            if hintInfo[4] then haystack = IncludePhrase(haystack, hintInfo[4]) end
+        end
 
         local prepareKind, prepareValue, declaredSetting
         if exactTargetContracts == "" then
@@ -563,7 +592,7 @@ local function DecodeLine(decoder, line)
             -- Each group of rows owns its columns while keeping the public row IDs consecutive.
             local columns = { {}, PackedColumn(), {}, {}, {}, {}, {}, {}, {}, PackedColumn() }
             rowMeta = { __index = RecordField, columns = columns, preparations = PackedColumn(),
-                contextBlob = Search.StaticIndexContextBlob, invalidControls = {}, rawIdentities = {},
+                words = decoder.words, contextBlob = Search.StaticIndexContextBlob, invalidControls = {}, rawIdentities = {},
                 offset = count - 1, _staticColumns = true }
             decoder.rowMeta = rowMeta
         end
@@ -577,7 +606,7 @@ local function DecodeLine(decoder, line)
         else
             rowMeta.rawIdentities[id] = true
         end
-        columns[5][id], columns[7][id] = searchIdentity, haystack
+        columns[5][id], columns[7][id] = searchIdentity, position or haystack
         columns[8][id] = settingKey ~= "" and settingKey or nil
         columns[9][id] = actionKey ~= "" and actionKey or nil
         PutPackedValue(columns[10], id, exactSectionId ~= "" and exactSectionId or nil)
@@ -607,8 +636,8 @@ local function Decode(deadline)
         local blob = Search.StaticIndexBlob
         if type(blob) ~= "string" or blob == "" then return {} end
         local _, EnsurePage = BuildPageInfo()
-        decoder = { lines = blob:gmatch("[^\n]+"), records = {}, count = 0, hintCache = {}, EnsurePage = EnsurePage,
-            labels = {}, hints = {}, hintLocalNorms = {}, prepCache = {}, preparationsByContract = {}, translations = {},
+        decoder = { lines = blob:gmatch("()([^\n]+)"), records = {}, count = 0, hintCache = {}, EnsurePage = EnsurePage,
+            labels = {}, hints = {}, words = { blob = blob, metadata = {} }, prepCache = {}, preparationsByContract = {}, translations = {},
             locale = Search.Text.SearchEffectiveLocale and Search.Text.SearchEffectiveLocale(), metadata = {},
             contextValues = Search.StaticIndexContextBlob and {},
             contextOffsets = {}, contextLines = (Search.StaticIndexContextBlob or ""):gmatch("()([^\n]+)"),
@@ -617,11 +646,13 @@ local function Decode(deadline)
         decoder.wordTokens = setmetatable({ _decoder = decoder }, { __index = ContextWordToken })
         state.decoder = decoder
     end
-    for line in decoder.lines do
-        DecodeLine(decoder, line)
+    for start, line in decoder.lines do
+        DecodeLine(decoder, start, line)
         if deadline and debugprofilestop() >= deadline then return nil end
     end
     FinishColumnBlock(decoder.rowMeta)
+    decoder.wordTokens._decoder = nil
+    decoder.words.tokens = setmetatable(decoder.wordTokens, nil)
     state.decoder = nil
     -- Keep the compact source for a sliced rebuild after menu-close cache release.
     return decoder.records

@@ -31,6 +31,20 @@ local function Signature(index, row)
     return table.concat(values, "\031")
 end
 local first, expected = Decode(), {}
+-- An unopened row retains a source position. Reading a different row or
+-- changing the active blob must not expand it or redirect the saved lookup.
+do
+    local rows = first.GetRecords()
+    local row = rows[#rows]
+    local block = getmetatable(row)
+    local slot = row[1] - block.offset
+    assert(type(block.columns[7][slot]) == "number", "unused row expanded its search text")
+    local original = data.StaticIndexBlob
+    data.StaticIndexBlob = ""
+    local text = row.haystack
+    data.StaticIndexBlob = original
+    assert(type(text) == "string" and block.columns[7][slot] == text, "first read did not cache the search text")
+end
 for i, row in ipairs(first.GetRecords()) do
     assert(row[1] == i, "static row ID changed at " .. i)
     assert(row.searchIdentity == sourceRows[i][8], "original search identity changed at " .. i)
