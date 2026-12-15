@@ -267,7 +267,7 @@ local function DropdownAnchorCoord(v)
     return floor((tonumber(v) or 0) + 0.5)
 end
 local function PositionDropdown(owner)
-    if not (dropdownFrame and owner and dropdownFrame:IsShown()) then return false end
+    if not (dropdownFrame and owner) then return false end
     if not DropdownOwnerVisible(owner) then
         CloseDropdown()
         return false
@@ -354,6 +354,8 @@ W.CloseDropdown = CloseDropdown
 local function EnsureDropdownFrame()
     if dropdownFrame then return dropdownFrame end
     dropdownFrame = PixelLayoutRegion(CreateFrame("Frame", "MSUF2NativeDropdownList", UIParent, T.Template and T.Template() or nil))
+    dropdownFrame:Hide()
+    dropdownFrame._msuf2DropdownList = true
     dropdownFrame:SetFrameStrata("TOOLTIP")
     if dropdownFrame.SetFrameLevel then dropdownFrame:SetFrameLevel((M.MENU_POPUP_FRAME_LEVEL or 120) + 20) end
     dropdownFrame:SetToplevel(true)
@@ -362,13 +364,18 @@ local function EnsureDropdownFrame()
     if dropdownFrame.SetPropagateKeyboardInput then dropdownFrame:SetPropagateKeyboardInput(true) end
     dropdownFrame:SetScript("OnKeyDown", function(self, key) DropdownKeyDown(self, key) end)
     if dropdownFrame.SetClampedToScreen then dropdownFrame:SetClampedToScreen(true) end
+    -- Both glass skins and the native bitmap can be translucent. Put one
+    -- opaque base beneath the material, inset to leave its rim intact.
+    local backing = PixelLayoutRegion(dropdownFrame:CreateTexture(nil, "BACKGROUND", nil, -8))
+    backing:SetPoint("TOPLEFT", dropdownFrame, "TOPLEFT", 2, -2)
+    backing:SetPoint("BOTTOMRIGHT", dropdownFrame, "BOTTOMRIGHT", -2, 2)
+    dropdownFrame._msuf2DropdownBacking = backing
     if T.ApplyMaterial then
         T.ApplyMaterial(dropdownFrame, "popup")
     else
         T.ApplyBackdrop(dropdownFrame, T.colors.glassPopup or { 0.006, 0.016, 0.032, 0.985 }, T.colors.borderSoft or { 0.026, 0.070, 0.110, 0.88 })
         if T.ApplyGlass then T.ApplyGlass(dropdownFrame, "popup") end
     end
-    dropdownFrame:Hide()
     dropdownScroll = PixelLayoutRegion(CreateFrame("ScrollFrame", "MSUF2NativeDropdownScroll", dropdownFrame))
     dropdownScroll:SetPoint("TOPLEFT", dropdownFrame, "TOPLEFT", 2, -2)
     dropdownScroll:SetPoint("BOTTOMRIGHT", dropdownFrame, "BOTTOMRIGHT", -20, 2)
@@ -680,9 +687,15 @@ end
 -- The same health/power formats appear on unit, group and default pages. Show their order
 -- with one example. Keep the localized name first, even on a narrow field or a reused list row.
 local textExamples = {
-    CURPERCENT = "900 / 75%", PERCENTCUR = "75% / 900", CURMAX = "900 / 1200",
-    CURMAXPERCENT = "900 / 1200 / 75%", PERCENTCURMAX = "75% / 900 / 1200",
-    MAXPERCENT = "1200 / 75%", PERCENTMAX = "75% / 1200",
+    CURPERCENT = function(d, p) return "900" .. d .. p end,
+    PERCENTCUR = function(d, p) return p .. d .. "900" end,
+    CURMAX = function(d) return "900" .. d .. "1200" end,
+    MAXCUR = function(d) return "1200" .. d .. "900" end,
+    CURMAXPERCENT = function(d, p) return "900" .. d .. "1200" .. d .. p end,
+    PERCENTCURMAX = function(d, p) return p .. d .. "900" .. d .. "1200" end,
+    PERCENTMAXCUR = function(d, p) return p .. d .. "1200" .. d .. "900" end,
+    MAXPERCENT = function(d, p) return "1200" .. d .. p end,
+    PERCENTMAX = function(d, p) return p .. d .. "1200" end,
 }
 local function FitValueSample(frame, sample)
     local label, inset = sample.caption, sample.inset
@@ -701,8 +714,8 @@ local function ResizeValueSample(frame)
 end
 local function ChoiceSample(frame, label, item, inset)
     local sample = frame._msuf2ValueSample
-    local text = item and textExamples[DropdownItemValue(item)]
-    if not text or DropdownItemHasFontPreview(item) then
+    local mode = item and DropdownItemValue(item)
+    if not textExamples[mode] or DropdownItemHasFontPreview(item) then
         if sample then sample.inset = nil sample:Hide() end
         return FontSample(frame, label, item, inset)
     end
@@ -716,7 +729,10 @@ local function ChoiceSample(frame, label, item, inset)
     end
     if frame._msuf2FontSample then frame._msuf2FontSample:Hide() end
     sample.caption, sample.inset = label, inset
-    sample:SetText(text)
+    local format = (frame._msuf2Owner or frame)._msuf2TextFormat
+    local delimiter, percent = " / ", "75%"
+    if format then mode, delimiter, percent = format(mode) end
+    sample:SetText(textExamples[mode](delimiter, percent))
     sample:SetPoint("RIGHT", frame, "RIGHT", inset, 0)
     return FitValueSample(frame, sample)
 end
@@ -1010,21 +1026,28 @@ local function ActivateDropdownRow()
 end
 local function MoveDropdownSelection(self, key)
     local count = self._msuf2RowCount or 0
-    local step = (key == "UP" or key == "END") and -1 or 1
+    local backwards = key == "UP" or key == "LEFT" or key == "END" or (key == "TAB" and IsShiftKeyDown())
+    local step = backwards and -1 or 1
     local index = self._msuf2KeyboardIndex or (step == 1 and 0 or count + 1)
     if key == "HOME" then index = 0 elseif key == "END" then index = count + 1 end
-    index = index + step
-    while index >= 1 and index <= count do
+    -- Only Tab wraps. A list made entirely of disabled rows still stops after one pass.
+    for _ = 1, count do
+        index = index + step
+        if index < 1 or index > count then
+            if key ~= "TAB" then return end
+            index = backwards and count or 1
+        end
         local row = dropdownRows[index]
         if row and not row._msuf2DropdownDisabled then
             FocusDropdownRow(index, true)
             return
         end
-        index = index + step
     end
 end
 DropdownKeyDown = function(self, key)
+    if InCombatLockdown and InCombatLockdown() then CloseDropdown(true) return end
     local handled = dropdownOwner and (key == "ESCAPE" or key == "UP" or key == "DOWN"
+        or key == "LEFT" or key == "RIGHT" or key == "TAB"
         or key == "HOME" or key == "END" or key == "ENTER" or key == "SPACE")
     if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(not handled) end
     if not handled then return end
@@ -1242,6 +1265,11 @@ local function DropdownSearchChanged(self)
     if not (owner and values) or self._msuf2Query == query then return end
     self._msuf2Query = query
     local matches = FilterDropdownItems(values, query)
+    local height = min(self._msuf2PageHeight, max(1, #matches) * dropdownActiveRowHeight)
+    if height ~= dropdownFrame._msuf2ListHeight then
+        dropdownFrame._msuf2ListHeight = height
+        dropdownFrame:SetHeight(height + DROPDOWN_SEARCH_H + 4)
+    end
     local empty = self._msuf2Empty
     if #matches == 0 then
         T.SetTranslatedText(empty, M.Format("No results for \"%s\".", (query:gsub("|", "||"))))
@@ -1261,8 +1289,6 @@ local function EnsureDropdownSearch()
     local search = PixelLayoutRegion(CreateFrame("EditBox", nil, dropdownFrame, "InputBoxScriptTemplate"))
     dropdownSearch = search
     dropdownFrame._msuf2SearchBox = search
-    search:SetPoint("TOPLEFT", dropdownFrame, "TOPLEFT", 8, -5)
-    search:SetPoint("TOPRIGHT", dropdownFrame, "TOPRIGHT", -8, -5)
     search:SetHeight(26)
     search:SetFontObject(GameFontHighlightSmall)
     search:SetAutoFocus(false)
@@ -1301,10 +1327,11 @@ local function EnsureDropdownSearch()
     empty:Hide()
     search._msuf2Empty = empty
 
-    -- Route arrow and enter through the list while the edit box owns typing.
+    -- Keep horizontal arrows for the caret. Tab and vertical arrows move the list focus.
     search:HookScript("OnEditFocusGained", function() dropdownFrame:EnableKeyboard(false) end)
     search:HookScript("OnEditFocusLost", function() dropdownFrame:EnableKeyboard(true) end)
     search:SetScript("OnTextChanged", DropdownSearchChanged)
+    search:SetScript("OnTabPressed", function() MoveDropdownSelection(dropdownFrame, "TAB") end)
     search:SetScript("OnArrowPressed", function(_, key)
         if key == "UP" or key == "DOWN" then MoveDropdownSelection(dropdownFrame, key) end
     end)
@@ -1326,7 +1353,7 @@ local function OpenDropdown(owner, valuesTable)
     if menu and menu.GetScale and dropdownFrame.SetScale then
         dropdownFrame:SetScale(menu:GetScale())
     end
-    local hasIcons, hasStatusbarPreviews, hasBarPreviews = false, false, false
+    local hasIcons, hasStatusbarPreviews, hasBarPreviews, hasFonts = false, false, false, false
     for i = 1, #valuesTable do
         if DropdownItemBarPreview(valuesTable[i]) then
             hasBarPreviews = true
@@ -1334,6 +1361,8 @@ local function OpenDropdown(owner, valuesTable)
             hasStatusbarPreviews = true
         elseif DropdownItemIcon(valuesTable[i]) then
             hasIcons = true
+        elseif not hasFonts and DropdownItemHasFontPreview(valuesTable[i]) then
+            hasFonts = true
         end
     end
     local ownerWidth = (owner.GetWidth and owner:GetWidth()) or 240
@@ -1343,11 +1372,13 @@ local function OpenDropdown(owner, valuesTable)
     local width = owner._msuf2ControlKind == "dropdown" and ownerWidth
         or max(ownerWidth, tonumber(owner._msuf2DropdownPreferredWidth) or 180)
     ResetDropdownSearch(true)
-    local search = owner._msuf2DropdownSearchable and EnsureDropdownSearch()
+    local pageRows = (hasIcons or hasStatusbarPreviews or hasBarPreviews) and 12 or 14
+    local searchable = owner._msuf2DropdownSearchable
+    if searchable == nil then searchable = (hasStatusbarPreviews or hasFonts) and #valuesTable > pageRows end
+    local search = searchable and EnsureDropdownSearch()
     local headerHeight = search and DROPDOWN_SEARCH_H or 0
     local chromeHeight = headerHeight + 4
-    local visible, openAbove = DropdownVisibleRows(owner, #valuesTable,
-        (hasIcons or hasStatusbarPreviews or hasBarPreviews) and 12 or 14, rowHeight, chromeHeight)
+    local visible, openAbove = DropdownVisibleRows(owner, #valuesTable, pageRows, rowHeight, chromeHeight)
     owner._msuf2DropdownOpenAbove = openAbove
     local listHeight = visible * rowHeight
     local needsScroll = #valuesTable > visible
@@ -1359,10 +1390,21 @@ local function OpenDropdown(owner, valuesTable)
     dropdownFrame._msuf2ListHeight = listHeight
     dropdownFrame:SetSize(width, listHeight + chromeHeight)
     dropdownChild:SetWidth(max(1, width - listGutter))
+    -- Filtering changes the height away from the owner, leaving the search field still.
+    local top, bottom = openAbove and 0 or headerHeight, openAbove and headerHeight or 0
+    if search then
+        search._msuf2PageHeight = listHeight
+        local left, right = openAbove and "BOTTOMLEFT" or "TOPLEFT", openAbove and "BOTTOMRIGHT" or "TOPRIGHT"
+        search:ClearAllPoints()
+        search:SetPoint(left, dropdownFrame, left, 8, openAbove and 5 or -5)
+        search:SetPoint(right, dropdownFrame, right, -8, openAbove and 5 or -5)
+    end
     dropdownScroll:ClearAllPoints()
-    dropdownScroll:SetPoint("TOPLEFT", dropdownFrame, "TOPLEFT", 2, -2 - headerHeight)
-    dropdownScroll:SetPoint("BOTTOMRIGHT", dropdownFrame, "BOTTOMRIGHT", needsScroll and -16 or -2, 2)
-    dropdownSlider:SetPoint("TOPRIGHT", dropdownFrame, "TOPRIGHT", -8, -8 - headerHeight)
+    dropdownScroll:SetPoint("TOPLEFT", dropdownFrame, "TOPLEFT", 2, -2 - top)
+    dropdownScroll:SetPoint("BOTTOMRIGHT", dropdownFrame, "BOTTOMRIGHT", needsScroll and -16 or -2, 2 + bottom)
+    dropdownSlider:ClearAllPoints()
+    dropdownSlider:SetPoint("TOPRIGHT", dropdownFrame, "TOPRIGHT", -8, -8 - top)
+    dropdownSlider:SetPoint("BOTTOMRIGHT", dropdownFrame, "BOTTOMRIGHT", -8, 8 + bottom)
     RefreshDropdownScrollbar(#valuesTable)
     RefreshDropdownMenuFonts()
     local selectedIndex, firstEnabled = PaintDropdownRows(owner, valuesTable)
@@ -1381,13 +1423,16 @@ local function OpenDropdown(owner, valuesTable)
     if dropdownFrame.SetPropagateKeyboardInput then dropdownFrame:SetPropagateKeyboardInput(true) end
     SetDropdownOwnerMouseWheel(owner, true)
     if dropdownFrame.EnableMouse then dropdownFrame:EnableMouse(true) end
+    -- Settle the reused list before OnShow can observe its previous owner.
+    local bg = T.colors.glassPopup or T.colors.popup
+    dropdownFrame._msuf2DropdownBacking:SetColorTexture(bg[1], bg[2], bg[3], 1)
     dropdownFrame:SetAlpha(1)
-    dropdownFrame:Show()
     dropdownFrame._msuf2AnchorKey = nil
     if not PositionDropdown(owner) then
         CloseDropdown(true)
         return
     end
+    dropdownFrame:Show()
     ScrollToDropdownRow(index)
     ShowForeverDropdown(index and dropdownRows[index])
     if search then

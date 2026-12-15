@@ -128,6 +128,9 @@ local function Role(role)
 end
 
 local surfaceSpecs = {}
+-- A list's text is drawn by its scroll child, outside the provider's artwork.
+-- Keep the popup palette without sliding or fading the fill behind those rows.
+local dropdownSpec = { role = "popup", ownedArt = true, motion = false, paletteMotion = false }
 local buttonSpecs = {}
 
 local function GetCachedColor(token)
@@ -146,7 +149,7 @@ function Skin.Surface(target, role, paint, a, b, rank)
     if record.skinned and (rank or 0) < (record.rank or 0) then return true end
     role = Role(role)
     if not record.skinned or record.role ~= role then
-        local spec = surfaceSpecs[role]
+        local spec = role == "popup" and target._msuf2DropdownList and dropdownSpec or surfaceSpecs[role]
         if not spec then
             local wantMotion = role == "shell" or role == "popup" or role == "input"
             spec = { role = role, activeRole = role == "input" and "navigationActive" or nil,
