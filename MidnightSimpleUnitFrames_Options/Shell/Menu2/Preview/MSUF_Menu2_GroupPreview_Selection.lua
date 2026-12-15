@@ -228,6 +228,9 @@ local function PaintHandleSelectionVisual(handle, selected, guidesOn)
     local isSelected = handle == selected
     local isHover = handle._hovering == true
     local isDrag = handle._dragging == true
+    -- In the editor the handle itself opens settings. A second hit target
+    -- outside its bounds would intercept clicks on adjacent icons.
+    local showGear = guidesOn == true and isSelected
     if guidesOn == "active" then guidesOn = isSelected or isHover or isDrag end
     local visualState = (guidesOn and 1 or 0) + (isSelected and 2 or 0) + (isHover and 4 or 0)
         + (isDrag and 8 or 0) + (handle._locked and 16 or 0) + (handle._cfgText and 32 or 0)
@@ -261,8 +264,29 @@ local function PaintHandleSelectionVisual(handle, selected, guidesOn)
         handle:SetBackdropColor(r * 0.12, g * 0.12, b * 0.12, guidesOn and 0.42 or 0)
     end
     -- The gear's help tooltip comes with its record, which may still wait for a reader: register it first.
-    if guidesOn and isSelected then M.RuntimeControlCatalog.RunDeferredFor(handle) end
-    if handle._msuf2SettingsGear then handle._msuf2SettingsGear:SetShown(guidesOn and isSelected) end
+    if showGear then M.RuntimeControlCatalog.RunDeferredFor(handle) end
+    if handle._msuf2SettingsGear then handle._msuf2SettingsGear:SetShown(showGear) end
+end
+-- A picker selection can change without painting another frame. Preserve the
+-- engine's alpha for the chosen sample and restore the first when it leaves.
+local function ShowStatusChoice(box, selected)
+    local sample = box._msufGFCellSample
+    local rows = sample and sample.statusRegions
+    if not rows then return end
+    local handles = box._msufGFRenderState.statusHandles
+    local index = selected and selected._msufGFStatusIndex
+    local choice = rows[index]
+    for i = 1, #rows do
+        local row, handle = rows[i], handles[i]
+        if row.slot then
+            local winner = choice and choice.slot == row.slot and index or row.slot
+            local visual = handle._msufEngineVisual
+            if visual then
+                local alpha = i == winner and row.alpha or 0
+                if visual:GetAlpha() ~= alpha then visual:SetAlpha(alpha) end
+            end
+        end
+    end
 end
 -- only / other: the one or two handles whose selection or hover state changed
 -- (avoids scanning all ~49 handles when guides visibility stayed unchanged).
@@ -273,12 +297,23 @@ local function RefreshHandleSelection(box, only, other)
         (box._msuf2SmartEditor and "active" or box.layerVisibility and box.layerVisibility.guides == true)
     local clearedHidden = false
     if selected and selected.IsShown and not selected:IsShown() then
+        -- A lane can temporarily contain no samples (Maximum = 0).
+        -- Changing parts cancels this key just like leaving the list editor.
+        if box._msuf2SmartEditor and selected._cfgGroup then
+            SuspendSelection(box)
+            M.PreviewSelectionBar.NamePart(box, HandleText(selected), true)
+        end
         selected = nil
-        box._selectedHandle = nil
+        box._selectedHandle, box._msuf2PickedDrag = nil, nil
         clearedHidden = true
     end
     local resumed = ResumeSelection(box)
     if resumed then selected = resumed end
+    if box._msuf2SmartEditor and (not only and not other or box._msufGFStatusChoice ~= selected) then
+        box._msufGFStatusChoice = selected
+        ShowStatusChoice(box, selected)
+        PreviewHelpers.SmartPreview.FocusSamples(box, selected)
+    end
     if PreviewHelpers.RefreshSelectedLayerButtons then
         PreviewHelpers.RefreshSelectedLayerButtons(box, selected, "_layerButtons")
     end
@@ -320,14 +355,13 @@ function GroupSelection.IsPlaced(handle)
     if handle._locked then return false end
     return not (handle.IsShown and not handle:IsShown())
 end
+-- Keep positions relative to the chosen anchor. Resizing an icon or
+-- changing the number of items in a lane must not change its X/Y.
+local function UsesLayoutOffsets(handle)
+    return handle and (handle._cfgGroup or handle._cfgText or handle._cfgStatus)
+end
 function GroupSelection.Read(owner, handle)
-    -- Name X/Y are anchor-local offsets. Reading the rendered handle
-    -- center here makes X=0 mean "center the glyphs in the frame", which
-    -- silently rewrites LEFT/RIGHT/TOP anchors into an apparent CENTER.
-    -- Keep every other Group handle in the shared rendered-coordinate
-    -- space; only Name mirrors the stored offset contract used by its
-    -- anchor control and renderer.
-    if handle and handle._cfgText == true and handle._cfgTextKind == "name" then
+    if UsesLayoutOffsets(handle) then
         local _, rawX, rawY = HandleOffsets(handle)
         return Round(tonumber(rawX) or 0), Round(tonumber(rawY) or 0)
     end
@@ -343,9 +377,7 @@ function GroupSelection.Read(owner, handle)
     end
     return Round(tonumber(x) or 0), Round(tonumber(y) or 0)
 end
--- NudgeHandleExact remains the audited storage writer. Name uses its
--- anchor-local stored offsets; every other handle translates exact
--- entry from the shared rendered coordinate space.
+-- Keep the same transactional nudge writer for both coordinate spaces.
 function GroupSelection.Nudge(owner, handle, dx, dy)
     if dx == 0 and dy == 0 then return true end
     if not owner.NudgeHandleExact then return false end
@@ -356,7 +388,7 @@ function GroupSelection.WriteStored(owner, handle, x, y)
     return GroupSelection.Nudge(owner, handle, (tonumber(x) or 0) - (tonumber(curX) or 0), (tonumber(y) or 0) - (tonumber(curY) or 0))
 end
 function GroupSelection.Write(owner, handle, x, y)
-    if handle and handle._cfgText == true and handle._cfgTextKind == "name" then
+    if UsesLayoutOffsets(handle) then
         return GroupSelection.WriteStored(owner, handle, x, y)
     end
     local curX, curY = GroupSelection.Read(owner, handle)

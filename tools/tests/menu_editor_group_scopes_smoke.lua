@@ -70,11 +70,41 @@ ui.body:SetSize(1250, 540)
 ui.inspectorPanel:SetSize(380, 470)
 ui:Layout()
 ui:RefreshSelection()
+-- A multi-icon row can be built without switching to Full list.
+for _, name in ipairs({ "Buffs", "Debuffs", "Externals", "Portrait" }) do
+    assert(ui:SelectPart(name, false, nil, "basics"))
+    local pos = {}
+    for i, entry in ipairs(ui.entries) do
+        if entry.setting then pos[entry.setting.savedKey:match("([^.]+)$")] = i end
+    end
+    if name == "Portrait" then
+        assert(pos.portraitWidth and pos.portraitHeight == pos.portraitWidth + 1, "portrait sizes split")
+    else
+        assert(pos.max and pos.perRow == pos.max + 1 and pos.growth and pos.anchor and pos.spacing, "incomplete layout " .. name)
+        assert(pos.showStacks and pos.showCooldown and #ui.entries <= 9, "timer switches or too many rows " .. name)
+    end
+end
 local function Scope(scope)
     assert(ui:SetScope(scope))
     w:RunTimers()
     assert(M.activeKey == "gf_editor" and ui.scope == scope and ui.partByKey["Whole group"])
     assert(ui.groupBox:IsVisible() == (scope ~= "priority"), "native preview scope " .. scope)
+    if scope ~= "priority" then
+        local function CheckOwner(part, field)
+            local owner = assert(ui.partByKey[part], part)
+            assert(owner.presence and M.UnitEditorRows.PartField(owner, field), field .. " missing from " .. part)
+        end
+        local overview = assert(ui.partByKey["Status icons"])
+        assert(overview.utility and M.UnitEditorRows.PartField(overview, "roleIcon"), "lost the status section shortcut")
+        CheckOwner("Role Icon", "roleIconShowTank")
+        CheckOwner("Role Icon", "roleIconShowHealer")
+        CheckOwner("Role Icon", "roleIconShowDPS")
+        CheckOwner("Level Text", "levelTextDifficultyColor")
+        if core.Client.SupportsThreatText then
+            CheckOwner("Threat %", "threatTextColorCurve")
+            CheckOwner("Threat %", "threatTextBackground")
+        end
+    end
     -- UX12 D2: the toolbar's Edit Mode Off/On is the one way into Edit Mode; Whole group offers no second one.
     assert(ui:SelectPart("Whole group", false))
     for _, button in ipairs(ui.actionButtons) do
@@ -363,8 +393,45 @@ for _, scope in ipairs(scopes) do
         w:RunTimers()
         assert(conf.opacityEnabled == true)
         CheckOpacity(true)
+        local bg = assert(M.UnitEditorRows.PartField(part, "hpBgAlpha"))
+        assert(ui:Reveal(scope, "Opacity", bg))
+        local alpha = assert(ui.unitEditorWidgets[bg.key])
+        alpha.editBox:SetText("83")
+        World.FireScript(alpha.editBox, "OnEnterPressed")
+        World.FireScript(alpha, "OnValueChanged", alpha:GetValue())
+        assert(math.abs(conf.hpBgAlpha - .83) < .00001, "Group alpha rounded 83% to " .. tostring(conf.hpBgAlpha))
+        alpha._msuf2StepButtons[2]:Click("LeftButton")
+        assert(math.abs(alpha:GetValue() - .84) < .00001, "Group alpha step is not 1%")
+        assert(M.Undo() and conf.hpBgAlpha == .42, "Undo lost group alpha")
     end
     if scope == "raid" then
+        assert(ui:SelectPart("Whole group"))
+        local function Title(field)
+            local setting = assert(M.UnitEditorRows.PartField(ui.partByKey["Whole group"], field))
+            return assert(ui.unitEditorWidgets[setting.key])._msuf2Title:GetText()
+        end
+        local original = db.gf_raid.growth
+        for _, direction in ipairs({ "RIGHT", "LEFT", "DOWN", "UP" }) do
+            db.gf_raid.growth = direction
+            ui:RefreshSelection()
+            local across = direction == "RIGHT" or direction == "LEFT"
+            assert(Title("unitsPerColumn") == (across and "Units per row" or "Units per column"), direction .. " " .. Title("unitsPerColumn"))
+            assert(Title("maxColumns") == (across and "Max rows" or "Max columns"), direction .. " " .. Title("maxColumns"))
+        end
+        local raid = db.gf_raid
+        local columns, units, preserve = raid.maxColumns, raid.unitsPerColumn, raid.preserveRaidGroups
+        raid.maxColumns, raid.unitsPerColumn, raid.preserveRaidGroups, raid.growth = 8, 5, false, "RIGHT"
+        assert(ui:SelectPart("Whole group"))
+        local grid = assert(ui.groupBox.layoutGrid, "Whole group needs layout feedback")
+        assert(grid:IsShown() and grid.cells[40]:IsShown())
+        local _, _, _, x, y = grid.cells[6]:GetPoint()
+        assert(x == 0 and y < 0, "sixth member did not wrap to the next row")
+        raid.maxColumns, raid.growth = 4, "DOWN"
+        assert(ui:SelectPart("Whole group"))
+        _, _, _, x, y = grid.cells[6]:GetPoint()
+        assert(x > 0 and y == 0 and grid.cells[20]:IsShown() and not grid.cells[21]:IsShown())
+        raid.maxColumns, raid.unitsPerColumn, raid.preserveRaidGroups, raid.growth = columns, units, preserve, original
+        assert(ui:SelectPart("Name") and not grid:IsShown(), "layout inset covers the active part")
         local border = assert(ui.partByKey["Show power bar border"])
         assert(ui:SelectPart(border.key))
         assert(not ui.basicButton:IsShown() and not ui.allButton:IsShown(), "one-setting inspector still has modes")
@@ -429,8 +496,38 @@ for _, scope in ipairs(scopes) do
     for _, button in ipairs(ui.actionButtons) do
         if button:IsShown() and button.action.label == "Width & height" then sizeLink = button end
     end
+    local bar = ui.groupBox and ui.groupBox._msuf2SelectionBar
+    local focused, marked
+    if bar and bar.editW then
+        for _, editor in ipairs({bar.editW, bar.editH}) do
+            editor.SetFocus = function(self)
+                focused = self
+                World.FireScript(self, "OnEditFocusGained")
+            end
+            editor.HighlightText = function(self) marked = self end
+        end
+    end
     Click(assert(sizeLink, "missing group size shortcut on " .. scope))
     assert(ui.inspectedKey == "Member frame")
+    if scope == "priority" then
+        local widthRow = assert(M.UnitEditorRows.PartField(ui.partByKey["Member frame"], "width"))
+        assert(not focused and ui.unitEditorWidgets[widthRow.key]:IsVisible(), "priority must use its own slider")
+    elseif bar and bar.editW and bar.editW:IsVisible() and bar.editW:IsEnabled() then
+        assert(focused == bar.editW and marked == focused, scope .. " size shortcut missed width")
+        local cfg = db["gf_" .. scope]
+        local width, height = cfg.width, cfg.height
+        bar.editW:SetText(tostring(width + 2))
+        World.FireScript(bar.editW, "OnTabPressed")
+        assert(cfg.width == width + 2 and focused == bar.editH and marked == focused, scope .. " Tab missed height")
+        bar.editH:SetText("98")
+        World.FireScript(bar.editH, "OnEscapePressed")
+        assert(cfg.height == height, "escaping height submitted it")
+    else
+        assert(not focused, "disabled size field stole focus")
+    end
+    if bar and bar.editW then
+        bar.editW.SetFocus, bar.editH.SetFocus, bar.editW.HighlightText, bar.editH.HighlightText = nil, nil, nil, nil
+    end
     local slider, field = Width(scope)
     local value = db["gf_" .. scope].width
     if previous then
@@ -533,7 +630,23 @@ for _, scope in ipairs(scopes) do
             if not info.customOnly and #(registry.TrackableAuras[key] or {}) > 0 and (not spec or key < spec) then spec = key end
         end
         conf.spellIndicators = fields.CopySnapshot(own)
+        -- The empty list only contains a disabled placeholder. Its link must lead to the selector that can fill it.
+        -- Auto-detection on Classic can already return spells. Give the fixture a spec without entries on every client.
         conf.spellIndicators.enabled, conf.spellIndicators.spec = true, assert(spec, "no spec has trackable spells")
+        local trackable = registry.TrackableAuras[spec]
+        registry.TrackableAuras[spec] = {}
+        ui:RefreshSelection()
+        local chooser = assert(SpellRow("spell.selected_aura"))
+        assert(chooser:GetValue() == "" and not chooser:IsEnabled(), "Choose spell opens an empty list on " .. scope)
+        local line = assert(chooser:GetParent().needsLine, "no Spec link on " .. scope)
+        assert(line:IsShown() and line.goal and line.goal.key:find(".spell.spec", 1, true), "missing Spec link on " .. scope)
+        registry.TrackableAuras[spec] = trackable
+        conf.spellIndicators.enabled = false
+        ui:RefreshSelection()
+        assert(not chooser:IsEnabled(), "Choose spell is live while indicators are off on " .. scope)
+        chooser:Click("LeftButton")
+        assert(not M.Widgets.IsDropdownOpen(chooser), "disabled Choose spell opened on " .. scope)
+        conf.spellIndicators.enabled = true
         ui.currentRows.openDetails["Edit Spell"] = false
         ui:RefreshSelection()
         local tile = assert(SpellRow("spell.tile.slot.1"), "no spell tiles on " .. scope)._tiles[1]
@@ -557,6 +670,8 @@ for _, scope in ipairs(scopes) do
         assert(not tile._isAddTile, "the spell tiles left with the switch on " .. scope)
         tile:Click("LeftButton")
         assert(SpellRow("spell.selected.enabled"), "selecting a spell tile did not open Edit Spell on " .. scope)
+        chooser = assert(SpellRow("spell.selected_aura"))
+        assert(chooser:IsEnabled() and chooser:GetValue() ~= "", "Choose spell stayed locked on " .. scope)
         -- The shared hint is the All specs entry's: a list of one spec hides it, a multi-spec list set to All specs shows it (on the
         -- clients whose registry has that entry).
         assert(not SpellRow("spell.note.shared"):IsShown(), "a single-spec list says its entries are shared on " .. scope)
@@ -752,6 +867,39 @@ World.FireScript(offsets.editX, "OnEditFocusLost")
 assert(db.gf_raid.nameOffsetX == targetX and db.gf_party.nameOffsetX == partyX, "pending Party X wrote into Raid")
 assert(tonumber(offsets.editX:GetText()) == targetX, "old edit still displayed on the new tab")
 Scope("party")
+do
+    local conf = db.gf_party
+    local show, left, center, right = conf.showHPText, conf.textLeft, conf.textCenter, conf.textRight
+    conf.showHPText, conf.textLeft, conf.textCenter, conf.textRight = true, "NONE", "NONE", "CURRENT"
+    local function CheckValueRows(percent)
+        assert(ui:SelectPart("Health text", false))
+        local count = 0
+        for _, entry in ipairs(ui.entries) do
+            local row = entry.setting
+            if row and row.control:match("%.slot%.size$") then
+                local slider = assert(ui.unitEditorWidgets[row.key])
+                assert(slider:IsEnabled() == (row.textSlot == "right"), "inactive group font size " .. row.textSlot)
+                count = count + 1
+            elseif row and row.savedKey == "gf_party.healthTextDecimals" then
+                assert(ui.unitEditorWidgets[row.key]:IsEnabled() == percent, "group decimals without percentage")
+                count = count + 1
+            end
+        end
+        assert(count == 4, "incomplete group text controls")
+    end
+    CheckValueRows(false)
+    for _, entry in ipairs(ui.entries) do
+        local row = entry.setting
+        if row and row.textSlot == "right" and row.control:match("%.slot%.mode$") then
+            ui.unitEditorWidgets[row.key]._msuf2CommandAction.set("PERCENT")
+            break
+        end
+    end
+    w:RunTimers()
+    assert(conf.textRight == "PERCENT")
+    CheckValueRows(true)
+    conf.showHPText, conf.textLeft, conf.textCenter, conf.textRight = show, left, center, right
+end
 for _, kind in ipairs({ "hp", "power" }) do
     for _, slot in ipairs({ "Left", "Center", "Right" }) do
         local handle = assert(box._textHandles[kind .. slot])
@@ -1064,6 +1212,16 @@ do
     assert(positive.border.enabled and positive.border.thickness == 3)
     local painted = assert(ui.prioritySample:Refresh())
     assert(painted._msufBorderRuntimeNormal, "positive Priority outline did not reach the rendered sample")
+    local sample = ui.prioritySample
+    sample:SetSize(500, 300)
+    sample:Refresh()
+    assert(sample._mockScale and sample._mockScale > 1, "Priority sample stayed tiny")
+    Click(sample.zoomOneButton)
+    assert(sample._mockScale == 1)
+    Click(sample.zoomInButton)
+    assert(sample._mockScale > 1)
+    Click(sample.zoomFitButton)
+    assert(not sample._manualZoom and sample._mockScale > 1)
     thickness.set(0)
     assert(not core.GF.GetCompiledSpec("party", fake, "player").border.enabled)
     AppearanceField("priority", "Frame Outline", "barOutlineClassColor").set("OFF")
@@ -1117,6 +1275,45 @@ db.gf_party.opacityEnabled = nil
 assert(M.GroupPage.CopyGroupSettings("party", "raid", { health = true }) and db.gf_raid.opacityEnabled == nil)
 db.gf_raid.opacityEnabled = false
 assert(M.GroupPage.CopyGroupSettings("raid", "party", { health = true }) and db.gf_party.opacityEnabled == false)
+do
+    Scope("party")
+    local src, dst = db.gf_party, db.gf_raid
+    local oldEnabled = dst.enabled
+    dst.tier40Position, dst.tier40X = true, 314
+    src.tier40Position, src.tier40X = false, 70
+    src.targetG, src.groupBorderA, src.debuffStripeAlpha, src.ciAggroColorB = .21, .22, .23, .24
+    dst.targetG, dst.groupBorderA, dst.debuffStripeAlpha, dst.ciAggroColorB = .41, .42, .43, .44
+    src.gfBarMode, src.healthColorMode, src.gfDarkR = "dark", "DARK", 0.07
+    src.bgR, src.barBgColorMode, src.barBgColorOverride = 0.32, "custom", true
+    dst.gfBarMode, dst.gfDarkR, dst.barBgColorOverride = nil, 0, nil
+    dst.enabled, dst.offsetX, dst.anchorToFrame = false, 77, "player"
+    assert(M.GroupPage.CopyGroupSettings("party", "raid", { health = true }))
+    assert(dst.gfBarMode == "dark" and dst.healthColorMode == "DARK" and dst.gfDarkR == 0.07, "Missing local health colors")
+    assert(dst.barBgColorMode == "custom" and dst.barBgColorOverride and dst.bgR == 0.32, "Missing background tint")
+    assert(dst.targetG == .41 and dst.groupBorderA == .42 and dst.debuffStripeAlpha == .43 and dst.ciAggroColorB == .44)
+    src.barBgColorOverride, src.gfBarMode, src.width = nil, nil, 127
+    dst.width = 93
+    assert(M.SyncExternalHistoryState())
+    ui.mod.adapter.HeaderAction("party", ui).click(ui.body)
+    local popup = assert(ui.groupCopy.GetPopup())
+    assert(not popup._runBtn:IsEnabled(), "Copy is enabled before choosing a destination")
+    Click(popup._targetBtns.raid)
+    assert(popup._runBtn:IsEnabled(), "Cannot confirm a selected destination")
+    assert(popup:IsShown() and dst.width == 93, "Destination should not already copy")
+    Click(popup._runBtn)
+    w:RunTimers()
+    assert(not popup:IsShown() and ui.scope == "raid" and dst.width == 127, "Review copied group")
+    assert(dst.barBgColorOverride == nil and dst.gfBarMode == nil, "Stale overrides must clear on inherit")
+    assert(dst.enabled == false and dst.offsetX == 77 and dst.anchorToFrame == "player", "Copy changed position or enabled state")
+    assert(dst.tier40Position and dst.tier40X == 314, "Copy changed tier placement")
+    assert(dst.targetG == .21 and dst.groupBorderA == .22 and dst.debuffStripeAlpha == .23 and dst.ciAggroColorB == .24)
+    assert(M.Undo())
+    w:RunTimers()
+    db = w.env.MSUF_DB
+    assert(db.gf_raid.width == 93 and db.gf_raid.gfBarMode == "dark" and db.gf_raid.bgR == 0.32, "Undo lost prior colors or dimensions")
+    db.gf_raid.enabled = oldEnabled
+    core.GF.InvalidateConfCache()
+end
 assert(M.SelectPage("home"))
 assert(not M.editorGroupScope, "group scope leaked after closing")
 assert(#w.world.reported == 0, table.concat(w.world.reported, "\n"))

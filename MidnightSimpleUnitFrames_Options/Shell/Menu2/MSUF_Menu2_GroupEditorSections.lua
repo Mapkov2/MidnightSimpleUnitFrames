@@ -46,6 +46,18 @@ function Sections.Resolve(owner, page, exact, build)
     end
 end
 
+-- Keep the role filters and conditional text colors beside the switch
+-- that enables them, even on clients without threat text.
+local statusOwners = {}
+for _, spec in ipairs(M.GroupSpecs.GF_STATUS_ICON_SPECS) do
+    if spec.value == "roleIcon" then
+        statusOwners.roleIconShowTank, statusOwners.roleIconShowHealer, statusOwners.roleIconShowDPS = spec.text, spec.text, spec.text
+    elseif spec.value == "levelText" then
+        statusOwners.levelTextDifficultyColor = spec.text
+    elseif spec.value == "threatText" then
+        statusOwners.threatTextColorCurve, statusOwners.threatTextBackground = spec.text, spec.text
+    end
+end
 local visibility = { showSolo=true, showPlayer=true, showPartyInRaid=true, hideInClientScene=true, hideInHousing=true,
     hideMythicGroupsFiveToEight=true, hideOfflineDelay=true, hideOfflineInCombat=true, hideOfflineEnabled=true }
 function Sections.Destination(scope, key, field, row)
@@ -53,7 +65,9 @@ function Sections.Destination(scope, key, field, row)
     if (row.control == "menu2.opt.bars.global.textures.foreground" or row.control == "menu2.opt.bars.global.textures.background") then return "Textures" end
     if scope == "priority" then return row.section == "who_appears" and "Whole group" or key end
     if row.section == "transparency" or field == "oocFadeEnabled" or field == "offlineAlpha" or field == "offlineFadeEnabled" then return "Opacity" end
+    if key == "Status icons" and statusOwners[field] then return statusOwners[field] end
     if visibility[field] then return "Visibility" end
+    if field == "gfBarMode" then return "Health" end
     if field == "width" or field == "height" then return "Member frame" end
     if field == "spacing" then return "Whole group" end
     if row.section == "sorting" or row.section == "scaling" then return row.section == "sorting" and "Sorting" or "Scaling" end
@@ -70,20 +84,20 @@ end
 
 local common = {
     ["Whole group"] = "growth unitsPerColumn spacing maxColumns",
-    ["Member frame"] = "width height frameScaleMode frameScaleManual frameBarShape",
+    ["Member frame"] = "width height frameScaleMode frameScaleManual frameBarShape barBgFillMode barBgColorMode",
     Visibility = "showPlayer showSolo showPartyInRaid hideOfflineEnabled hideInHousing",
     Opacity = "hpBarAlpha oocFadeEnabled oocFadeAlpha alphaExcludeTextPortrait",
-    Anchor = "anchorToFrame anchorPoint",
+    Anchor = "anchorToFrame anchorPoint offsetX offsetY",
     Sorting = "sortMode sortByRole playerFirstInRole sortAlphabeticalWithinRole",
     Scaling = "frameScaleMode frameScaleManual layoutTiersEnabled",
-    Health = "healthColorMode barTexture enableGradient healthLossStyle",
+    Health = "gfBarMode barTexture enableGradient healthLossStyle",
     Power = "powerBarDetached powerHeight powerShowHealer powerShowTank powerShowDamager",
-    Name = "nameFontSize nameAnchor nameMaxChars nameColorMode hideNameOnDeadOffline",
+    Name = "nameFontSize nameAnchor shortening.format max.length nameColorMode hideNameOnDeadOffline",
     ["Name bar"] = "nameBarHeight nameBarAlpha",
     ["Health text"] = "textLeft hpTextLeftFontSize textCenter hpTextCenterFontSize textRight hpTextRightFontSize healthTextDecimals hpFullValueShort",
     ["Power text"] = "powerTextLeft powerTextLeftFontSize powerTextCenter powerTextCenterFontSize powerTextRight powerTextRightFontSize powerFullValueShort",
     ["Text settings"] = "fontOutline fontTextAlpha textBackdrop fontMonochrome",
-    Portrait = "portraitRender portraitPlacement portraitShape portraitSizeMode portraitSizeOverride",
+    Portrait = "portraitRender portraitPlacement portraitShape portraitSizeMode portraitSizeOverride portraitWidth portraitHeight",
     Highlights = "aggroOutlineMode",
     Textures = "barTexture barBackgroundTexture powerBarTexture powerBarBgTexture",
     ["Frame Outline"] = "barOutlineThickness barOutlineTexture barOutlineColor barOutlineColorA barOutlineClassColor",
@@ -96,7 +110,7 @@ local common = {
     ["Absorb (negative)"] = "healAbsorbBarTexture healAbsorbAnchorMode healAbsorbBarOpacity",
     ["Heal Prediction"] = "healPredAllHealers healPredAnchorMode healPredictionBarOpacity",
     Auras = "renderer dynamicScale",
-    Lane = "size max spacing anchor showCooldown cooldownSize showStacks",
+    Lane = "size max perRow spacing anchor growth showCooldown showStacks",
     pets = "petsWidth petsHeight petsMaxCount petsColumns petsHoTsEnabled",
     friendlyBoss = "friendlyBossHealerOnly friendlyBossWidth friendlyBossHeight friendlyBossColumns",
     Priority = "maxFrames autoTanks growth unitsPerColumn spacing",
@@ -150,6 +164,7 @@ function Sections.Prepare(part, scope)
     local isPriority = scope == "priority"
     local isLane = part.lane ~= nil
     local unitSections = M.UnitEditorSections
+    if part.key == "Name" then unitSections.LinkNameFormat(part) end
     local PadStub, StyleFeature, GroupTitle = unitSections.PadStub, unitSections.StyleFeature, unitSections.GroupTitle
     local settings = part.settings
     for i = 1, #settings do
@@ -196,4 +211,5 @@ function Sections.Prepare(part, scope)
             if key == "container-selector" or key == "tool-selector" then s.editorTwin = true end
         end
     end
+    if part.key == "Anchor" then unitSections.LinkAnchorFields(part) end
 end

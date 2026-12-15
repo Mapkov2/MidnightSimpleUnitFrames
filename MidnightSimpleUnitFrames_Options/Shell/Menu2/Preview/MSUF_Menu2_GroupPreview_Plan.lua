@@ -125,7 +125,10 @@ local function BuildScene(box, reason)
     -- the live group frame. Pull-based only: sampled during this refresh, stylized values back any missing field.
     -- The engine scene stays unit-free; this stage reads the unit and hands the scene a sample.
     local preview = runtimeNS and runtimeNS.UFPreview
-    local liveData = preview and preview.LiveUnitData and preview.LiveUnitData("player") or nil
+    -- With the player's slot hidden, show a party member instead. Keep
+    -- their identity and values together, including after Undo.
+    local showSelf = conf.showPlayer ~= false
+    local liveData = showSelf and preview and preview.LiveUnitData and preview.LiveUnitData("player") or nil
     -- One scene table per preview box, emptied for each refresh, so a repaint
     -- builds no new scene (review R7 item 9).
     local scene = box._msufGFSceneState

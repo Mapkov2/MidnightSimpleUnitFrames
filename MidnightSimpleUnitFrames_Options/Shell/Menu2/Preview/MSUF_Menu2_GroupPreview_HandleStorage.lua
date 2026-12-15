@@ -170,12 +170,17 @@ function Stage.BindRefresh(st)
     local function HandleHistoryLabel(handle, action)
         return tostring(action or "Move") .. ": " .. tostring(HandleText(handle))
     end
+    local function HistorySource(handle, action, scope)
+        return "groupPreview:" .. scope .. ":" .. tostring(handle._key or "handle") .. ":" .. action
+    end
+    -- Establish the cursor before the first write. A checkpoint made only
+    -- after a scoped menu edit can absorb the entire movement as drift.
+    function st.BeginHandleHistory(handle, action)
+        local scope = H.CurrentScope()
+        return M.BeginHistoryTransaction(HandleHistoryLabel(handle, action), HistorySource(handle, action, scope), "gf_" .. scope)
+    end
     local function CheckpointHandleHistory(handle, action)
-        if type(M.CheckpointHistory) ~= "function" then return end
-        M.CheckpointHistory(
-            HandleHistoryLabel(handle, action),
-            "groupPreview:" .. tostring(H.CurrentScope()) .. ":" .. tostring(handle and handle._key or "handle") .. ":" .. tostring(action or "move")
-        )
+        M.CheckpointHistory(HandleHistoryLabel(handle, action), HistorySource(handle, action, H.CurrentScope()))
     end
     -- Runs every drag frame and every key-repeat nudge: keep the combat check inline.
     local function ConfigCombatLocked()
@@ -243,13 +248,12 @@ end
 --- offset writer behind name/HP/power text moves.
 function Stage.BindPositionWriters(st)
     local H, OffsetToConfig, box, ResolveAnchor = st.H, st.OffsetToConfig, st.box, st.ResolveAnchor
-    local ConfigCombatLocked, CheckpointHandleHistory = st.ConfigCombatLocked, st.CheckpointHandleHistory
-    local RefreshGroupPreviewAfterMove, SpellPlacedForHandle = st.RefreshGroupPreviewAfterMove, st.SpellPlacedForHandle
+    local ConfigCombatLocked = st.ConfigCombatLocked
+    local SpellPlacedForHandle = st.SpellPlacedForHandle
     local CurrentStatusSpec, HandleOffset, PointOffset = st.CurrentStatusSpec, st.HandleOffset, st.PointOffset
     local RefreshGroupIndicatorDragPreview = st.RefreshGroupIndicatorDragPreview
-    -- Runs on every drag frame (previewOnly) and on release; no helper calls beyond the original path.
-    -- hot path: kept whole (perf rule)
-    local function SaveHandlePosition(handle, action, previewOnly)
+    -- Update the preview during a drag. Release applies the last sample once.
+    local function SaveHandlePosition(handle, dx, dy)
         if not (handle and box._mock) or handle._locked or ConfigCombatLocked() then return false end
         if handle._cfgText then return end
         local m = box._mock
@@ -262,32 +266,37 @@ function Stage.BindPositionWriters(st)
                 if not conf then return end
                 conf[kind[2]] = OffsetToConfig((offX or 0) - (handle._msufEngineOffsetX or 0), scale)
                 conf[kind[3]] = OffsetToConfig((offY or 0) - (handle._msufEngineOffsetY or 0), scale)
-                if not previewOnly then
-                    RefreshGroupPreviewAfterMove(handle)
-                    CheckpointHandleHistory(handle, action)
-                end
                 return true
             end
         end
-        local anchorFrame = (handle._cfgGroup and handle._previewAnchorFrame) or m
-        local mL, mT = anchorFrame:GetLeft() or 0, anchorFrame:GetTop() or 0
-        local mW, mH = max(1, anchorFrame:GetWidth() or 1), max(1, anchorFrame:GetHeight() or 1)
-        local hL, hT = handle:GetLeft() or 0, handle:GetTop() or 0
-        local hB = handle:GetBottom() or 0
-        local hW, hH = handle:GetWidth() or 1, handle:GetHeight() or 1
-        local anchor, offX, offY
-        if handle._cfgGroup and handle._previewOriginX and handle._previewOriginY then
-            local px = hL + handle._previewOriginX
-            local py = hB + handle._previewOriginY
-            anchor = ResolveAnchor((px - mL) / mW, (mT - py) / mH)
-            offX, offY = PointOffset(px, py, anchorFrame, anchor)
-        else
-            local cx, cy = hL + hW * 0.5, hT - hH * 0.5
-            anchor = ResolveAnchor((cx - mL) / mW, (mT - cy) / mH)
-            offX, offY = HandleOffset(handle, m, anchor)
-        end
         local scale = handle._previewWriteScale or handle._previewScale or m._previewScale or 1
-        local cfgX, cfgY = OffsetToConfig(offX, scale), OffsetToConfig(offY, scale)
+        local anchor, cfgX, cfgY = handle._dragCfgAnchor
+        if anchor then
+            -- The selected anchor defines the coordinate system. Hit boxes
+            -- can be larger than their visuals, so use the snapped cursor
+            -- delta from the original offset, even across a frame midpoint.
+            cfgX = handle._dragCfgStartX + OffsetToConfig(dx, scale)
+            cfgY = handle._dragCfgStartY + OffsetToConfig(dy, scale)
+        else
+            local anchorFrame = (handle._cfgGroup and handle._previewAnchorFrame) or m
+            local mL, mT = anchorFrame:GetLeft() or 0, anchorFrame:GetTop() or 0
+            local mW, mH = max(1, anchorFrame:GetWidth() or 1), max(1, anchorFrame:GetHeight() or 1)
+            local hL, hT = handle:GetLeft() or 0, handle:GetTop() or 0
+            local hB = handle:GetBottom() or 0
+            local hW, hH = handle:GetWidth() or 1, handle:GetHeight() or 1
+            local offX, offY
+            if handle._cfgGroup and handle._previewOriginX and handle._previewOriginY then
+                local px = hL + handle._previewOriginX
+                local py = hB + handle._previewOriginY
+                anchor = ResolveAnchor((px - mL) / mW, (mT - py) / mH)
+                offX, offY = PointOffset(px, py, anchorFrame, anchor)
+            else
+                local cx, cy = hL + hW * 0.5, hT - hH * 0.5
+                anchor = ResolveAnchor((cx - mL) / mW, (mT - cy) / mH)
+                offX, offY = HandleOffset(handle, m, anchor)
+            end
+            cfgX, cfgY = OffsetToConfig(offX, scale), OffsetToConfig(offY, scale)
+        end
         local conf = H.Conf(H.CurrentScope())
         if handle._cfgGroup then
             local lane = AuraLaneConf(conf, handle._cfgGroup)
@@ -305,15 +314,7 @@ function Stage.BindPositionWriters(st)
             local placed = SpellPlacedForHandle(handle, true)
             if placed then placed.anchor, placed.x, placed.y = anchor, cfgX, cfgY end
         end
-        if previewOnly then
-            -- Pointer-drag hot path: Aura/Spell handles repaint their pooled
-            -- dummy indicators. Runtime group frames,
-            -- history, and the full preview refresh remain release-only.
-            if handle._cfgGroup or handle._cfgSpell then RefreshGroupIndicatorDragPreview(handle) end
-        else
-            RefreshGroupPreviewAfterMove(handle)
-            CheckpointHandleHistory(handle, action)
-        end
+        if handle._cfgGroup or handle._cfgSpell then RefreshGroupIndicatorDragPreview(handle) end
         return true
     end
     st.SaveHandlePosition = SaveHandlePosition
@@ -322,15 +323,14 @@ end
 --- Arrow-key nudge. It runs on every key-repeat press, so the ladder stays inline.
 function Stage.BindNudge(st)
     local H, Round = st.H, st.Round
-    local CheckpointHandleHistory, RefreshGroupPreviewAfterMove = st.CheckpointHandleHistory, st.RefreshGroupPreviewAfterMove
+    local BeginHandleHistory, RefreshGroupPreviewAfterMove = st.BeginHandleHistory, st.RefreshGroupPreviewAfterMove
     local CurrentStatusSpec, HandleOffsets = st.CurrentStatusSpec, st.HandleOffsets
     local SpellPlacedForHandle, WriteTextHandleOffsets = st.SpellPlacedForHandle, st.WriteTextHandleOffsets
-    local function NudgeHandlePosition(handle, dx, dy)
-        if not handle then return false end
+    local function ApplyNudge(handle, dx, dy)
         if handle._cfgText then
             local _, x, y = HandleOffsets(handle)
             local step = H.NudgeStep()
-            return WriteTextHandleOffsets(handle, (tonumber(x) or 0) + (dx * step), (tonumber(y) or 0) + (dy * step), "Nudge", true)
+            return WriteTextHandleOffsets(handle, (tonumber(x) or 0) + (dx * step), (tonumber(y) or 0) + (dy * step))
         end
         local conf = H.Conf(H.CurrentScope())
         if not conf then return false end
@@ -371,10 +371,17 @@ function Stage.BindNudge(st)
             conf[fixed[2]], conf[fixed[3]] = cfgX, cfgY
         end
         RefreshGroupPreviewAfterMove(handle)
-        CheckpointHandleHistory(handle, "Nudge")
         return true
     end
-    st.NudgeHandlePosition = NudgeHandlePosition
+    function st.NudgeHandlePosition(handle, dx, dy)
+        if not handle or handle._locked or st.ConfigCombatLocked() then return false end
+        local _, token = BeginHandleHistory(handle, "Nudge")
+        local wrote = ApplyNudge(handle, dx, dy)
+        if M.IsHistoryTransactionActive(token) then
+            if wrote then M.CommitHistoryTransaction() else M.CancelHistoryTransaction() end
+        end
+        return wrote
+    end
 end
 
 --- Exact (scripted) nudges: read/write one handle's configured position and
@@ -418,11 +425,11 @@ function Stage.BindExactNudge(st)
         if not (xKey and yKey) then return nil end
         return tonumber(slot and slot[xKey]) or 0, tonumber(slot and slot[yKey]) or defaultY or 0
     end
-    local function WriteHandlePositionExact(handle, x, y, reason)
+    local function WriteHandlePositionExact(handle, x, y)
         if not handle then return false end
         x, y = Round(x), Round(y)
         if handle._cfgText then
-            return WriteTextHandleOffsets(handle, x, y, reason or "Nudge", false, false)
+            return WriteTextHandleOffsets(handle, x, y)
         end
         local conf = H.Conf(H.CurrentScope())
         if not conf then return false end
@@ -463,14 +470,14 @@ function Stage.BindExactNudge(st)
 
         local outcome
         local function Mutate()
-            local wrote = WriteHandlePositionExact(handle, expectedX, expectedY, "Exact nudge") == true
+            local wrote = WriteHandlePositionExact(handle, expectedX, expectedY) == true
             local afterX, afterY = ReadHandlePositionExact(handle)
             afterX, afterY = tonumber(afterX), tonumber(afterY)
             if wrote and afterX == expectedX and afterY == expectedY then
                 outcome = { true, beforeX, beforeY, afterX, afterY }
                 return true
             end
-            local rolledBack = WriteHandlePositionExact(handle, beforeX, beforeY, "Exact nudge rollback") == true
+            local rolledBack = WriteHandlePositionExact(handle, beforeX, beforeY) == true
             local restoredX, restoredY = ReadHandlePositionExact(handle)
             local reason = (not rolledBack or tonumber(restoredX) ~= beforeX or tonumber(restoredY) ~= beforeY)
                 and "rollback-failed" or (wrote and "readback-mismatch" or "write-failed")

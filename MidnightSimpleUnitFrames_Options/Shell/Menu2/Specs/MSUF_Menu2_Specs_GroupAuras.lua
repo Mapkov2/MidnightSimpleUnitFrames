@@ -223,7 +223,7 @@ end
 local function SpecialStyleRows()
     Group("group-style.lane.debuff.dispel-border-mode", function(scope)
         local G = Settings()
-        return { kind = "dropdown", label = "Dispel type border", values = Model().DebuffTypeBorderModeValues(),
+        return { kind = "dropdown", label = "Dispel-type Border", values = Model().DebuffTypeBorderModeValues(),
             note = "Writes the paired aura scopes and synchronizes the legacy debuff border mode.",
             get = function() return G.ReadGroupDebuffTypeBorderMode(scope, "debuff") end,
             set = function(value)
@@ -352,16 +352,13 @@ local function LayoutSlider(scope, lane, key, fallback)
 end
 
 -- The lane's controls follow its backend switch; Per row also waits for a growth that wraps and for the icon layout.
-local function LayoutGate(scope, lane, key)
+local function LayoutGate(scope, lane, key, reason)
     local function shown() return GP().AuraLaneEnabled(scope, lane) end
-    if key ~= "perRow" then return shown end
-    return function()
-        if not shown() then return false end
+    if key ~= "perRow" then return shown, reason end
+    return Specs.AuraRows.PerRowGate(function()
         local group = GP().AuraGroup(scope, lane)
-        local growth = tostring(group.growth or LAYOUT_DEFAULTS[lane].growth):upper()
-        local asBars = Retail() and lane ~= "externals" and group.showAuraBars == true
-        return not asBars and growth ~= "UP" and growth ~= "DOWN"
-    end
+        return group.growth or LAYOUT_DEFAULTS[lane].growth, Retail() and lane ~= "externals" and group.showAuraBars == true
+    end, shown, reason)
 end
 
 -- The lane's own Visible switch and the group aura root switch both gate it (GP.AuraLaneEnabled reads the two).
@@ -376,8 +373,8 @@ local function LayoutRow(lane, def)
     Group("group-workspace.lane." .. lane .. ".layout." .. (def.token or M.AuraCatalogToken(key)), function(scope)
         -- The fixed fallback of a lane the page shows while nothing is saved.
         local fallback = def.fallback or LAYOUT_DEFAULTS[lane][key]
-        local r = { layout = true, key = key, kind = kind, label = def[2], fallback = fallback, enabled = LayoutGate(scope, lane, key),
-            reason = LaneReason(scope, lane),
+        local enabled, reason = LayoutGate(scope, lane, key, LaneReason(scope, lane))
+        local r = { layout = true, key = key, kind = kind, label = def[2], fallback = fallback, enabled = enabled, reason = reason,
             route = (def.route or def.external and lane == "externals") and Route(scope, ".auras." .. lane .. "." .. key) or nil }
         if kind == "slider" then
             local live = LayoutSlider(scope, lane, key, fallback)

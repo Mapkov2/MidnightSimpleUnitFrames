@@ -192,6 +192,7 @@ function Stage.BindHandleFactory(st)
                 M = M,
                 T = T,
                 Tr = Tr,
+                box = box,
                 title = HandleText(self),
                 openSettings = OpenHandleSettings,
             })
@@ -201,15 +202,21 @@ function Stage.BindHandleFactory(st)
     local function OnDragStop(self, button) StopHandleDrag(self, button or "LeftButton", false) end
     local function OnHide(self)
         StopHandleDrag(self, nil, false)
-        if box._selectedHandle == self then SelectHandle(nil) end
+        if box._selectedHandle ~= self then return end
+        if box._msuf2SmartEditor and self._cfgGroup and not self:IsShown() then
+            RefreshHandleSelection(box)
+        else
+            SelectHandle(nil)
+        end
     end
     local function CreatePreviewHandle(key, sectionKey, color, label, width, height, locked, parent)
         local handle = PixelLayoutRegion(CreateFrame("Button", nil, parent or mock, T.Template()), true)
         handle:SetSize(width or 32, height or 32)
-        -- The colored label is part of the visible affordance. Without this,
-        -- clicking its glyphs falls through to a different overlapping handle
-        -- or the preview canvas and appears to route randomly.
-        if handle.SetHitRectInsets then handle:SetHitRectInsets(0, 0, -HANDLE_LABEL_HIT_HEIGHT, 0) end
+        -- Only standalone previews draw the caption above the handle.
+        -- Its invisible hit area would cover the next icon in the editor.
+        if not box._msuf2SmartEditor and handle.SetHitRectInsets then
+            handle:SetHitRectInsets(0, 0, -HANDLE_LABEL_HIT_HEIGHT, 0)
+        end
         handle:SetMovable(true)
         handle:EnableMouse(true)
         handle:EnableMouseWheel(true)
@@ -234,6 +241,8 @@ function Stage.BindHandleFactory(st)
         local fs = T.Font(handle, "GameFontDisableSmall", label or key, { color[1], color[2], color[3], 0.95 })
         fs:SetPoint("BOTTOM", handle, "TOP", 0, 1)
         fs:SetJustifyH("CENTER")
+        -- In the editor the picker, tooltip and selection bar already identify the part.
+        if box._msuf2SmartEditor then fs:Hide() end
         handle._label = fs
         handle:SetScript("OnEnter", OnEnter)
         handle:SetScript("OnLeave", OnLeave)
@@ -273,7 +282,7 @@ function Stage.CreateLayerHandles(st)
         local spec = statusSpecs[i]
         local statusHandle = CreatePreviewHandle("status_" .. tostring(spec.value or i), "sicons", { 0.80, 0.67, 0.20 }, StatusLabel(spec), 78, 28, false)
         statusHandle._cfgStatus = true
-        statusHandle._statusSpec = spec
+        statusHandle._statusSpec, statusHandle._msufGFStatusIndex = spec, i
         statusHandle._previewText = spec.text or "Status"
         statusHandles[#statusHandles + 1] = statusHandle
     end

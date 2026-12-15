@@ -377,6 +377,7 @@ local function StatusText(spec, runtimeCfg, conf)
     if value == "layerStatusText" then return MSUF.UFStatusRuntime.LayerStatusText(false) end
     if value == "threatText" then return "85%" end
     if value == "levelText" then
+        if conf and conf.showPlayer == false then return "80" end
         local level = UnitLevel and tonumber(UnitLevel("player")) or nil
         return tostring(level and level > 0 and level or 80)
     end

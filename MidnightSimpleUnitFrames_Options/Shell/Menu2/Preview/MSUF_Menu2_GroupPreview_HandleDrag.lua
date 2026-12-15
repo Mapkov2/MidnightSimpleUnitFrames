@@ -12,7 +12,7 @@ local function ResolveTextDragPixelDelta(round, current, startValue, scale, endp
         - round(((tonumber(startValue) or 0) + endpointBias) * scale)
 end
 local DRAG_STATE_KEYS = {
-    "_dragging", "_dragPoint", "_dragRelTo", "_dragRelPoint", "_dragStartX", "_dragStartY", "_dragCfgStartX", "_dragCfgStartY",
+    "_dragging", "_dragCfgAnchor", "_dragPoint", "_dragRelTo", "_dragRelPoint", "_dragStartX", "_dragStartY", "_dragCfgStartX", "_dragCfgStartY",
     "_dragEndpointBiasX", "_dragEndpointBiasY", "_dragCursorX", "_dragCursorY", "_dragScale", "_suppressSettingsOnRelease", "_didDragMove",
 }
 -- Region pools every aura handle keeps, one entry per pooled icon.
@@ -51,7 +51,7 @@ end
 -- Group Aura lanes only render in the CUSTOM renderer: moving one has to show.
 function Stage.BindTextDrag(st)
     local H, Round, box, UpdateHint, RefreshHandleSelection = st.H, st.Round, st.box, st.UpdateHint, st.RefreshHandleSelection
-    local RefreshGroupPreviewAfterMove, CheckpointHandleHistory = st.RefreshGroupPreviewAfterMove, st.CheckpointHandleHistory
+    local RefreshGroupPreviewAfterMove = st.RefreshGroupPreviewAfterMove
     local function TextRegionsForHandle(handle)
         if not (handle and box._mock) then return nil end
         local kind = handle._cfgTextKind or H.CurrentTextKind()
@@ -133,7 +133,7 @@ function Stage.BindTextDrag(st)
     local function ReleaseTextDragRegions(handle)
         if handle then handle._textDragRegions = nil end
     end
-    local function WriteTextHandleOffsets(handle, x, y, action, checkpoint, previewOnly)
+    local function WriteTextHandleOffsets(handle, x, y, previewOnly)
         if not handle then return false end
         local conf = H.Conf(H.CurrentScope())
         if not conf then return false end
@@ -147,7 +147,6 @@ function Stage.BindTextDrag(st)
         else
             RefreshGroupPreviewAfterMove(handle)
         end
-        if checkpoint then CheckpointHandleHistory(handle, action or "Move") end
         return true
     end
     st.ApplyTextRegionDrag, st.CaptureTextDragRegions = ApplyTextRegionDrag, CaptureTextDragRegions
@@ -172,13 +171,31 @@ local function BindPickerLabel(st)
     end
 end
 
+local function OpenOnRelease(st, box, PreviewHelpers, handle, source)
+    if IsShiftKeyDown() and PreviewHelpers.ToggleTextMovement(box, handle) then
+        source._suppressNextClick = true
+        return
+    end
+    if PreviewHelpers.PickPreviewOverlap(box, source or handle, box._handleList, st.PickerLabel, function(picked)
+        st.SelectHandle(picked)
+        st.OpenHandleSettings(picked, false, "click")
+    end) then
+        source._suppressNextClick = true
+        return
+    end
+    if handle._pendingPick then st.SelectHandle(handle) end
+    local selection = st.M.PreviewSelectionBar
+    local hasQuickControls = selection and selection.HasQuickControls and selection.HasQuickControls(box, handle)
+    st.OpenHandleSettings(handle, hasQuickControls, handle._slotRegions and "click")
+end
+
 --- Position writer: saving a dragged handle into the config.
 function Stage.BindDrag(st)
     local M, PreviewHelpers, box, Round = st.M, st.PreviewHelpers, st.box, st.Round
     local ConfigCombatLocked, RefreshHandleSelection, SaveHandlePosition = st.ConfigCombatLocked, st.RefreshHandleSelection, st.SaveHandlePosition
     local ApplyTextRegionDrag, ReleaseTextDragRegions = st.ApplyTextRegionDrag, st.ReleaseTextDragRegions
     local StopPan, UpdateHint, WriteTextHandleOffsets = st.StopPan, st.UpdateHint, st.WriteTextHandleOffsets
-    local UpdateHandleDrag
+    local UpdateHandleDrag, dragHistory
     BindPickerLabel(st)
     local function StopHandleDrag(handle, button, allowOpenSettings)
         if box._stage and box._stage._msufGFPreviewPanning then StopPan(box._stage) end
@@ -190,24 +207,24 @@ function Stage.BindDrag(st)
         if not driver._handle and not (handle and handle._locked) then return end
         local wasDragging = handle and handle._dragging == true
         local textDrag = handle and handle._cfgText
-        local snap = box._msufPreviewSnap
-        if wasDragging and button == "LeftButton" and (handle._pendingPick or handle._didDragMove or snap and snap.active)
-            and not ConfigCombatLocked() then
-            UpdateHandleDrag(box._dragFrame, nil, true)
+        local changed = wasDragging and PreviewHelpers.HandlePressChanged(driver, st.H.CurrentScope(), dragHistory)
+        if wasDragging and not changed and button == "LeftButton" and not ConfigCombatLocked() then
+            UpdateHandleDrag(driver, nil, true)
         end
         if wasDragging then PreviewHelpers.SmartPreview.End(box) end
         if wasDragging and PreviewHelpers.EndPreviewSnap then PreviewHelpers.EndPreviewSnap(box) end
         local didMove = handle and handle._didDragMove == true
         if didMove or not button then box._msuf2PickedDrag = nil end
         if didMove and PreviewHelpers.NotePreviewElementMoved then PreviewHelpers.NotePreviewElementMoved() end
-        local openSettingsOnRelease = handle and allowOpenSettings == true
+        local openSettingsOnRelease = handle and not changed and allowOpenSettings == true
             and button == "LeftButton"
             and handle._suppressSettingsOnRelease ~= true
             and not didMove
         if box._dragFrame then
             box._dragFrame:SetScript("OnUpdate", nil)
+            PreviewHelpers.EndHandlePress(driver)
             driver._handle, driver._pressSource = nil, nil
-            if source and source ~= handle then source._suppressNextClick = true end
+            if source and (source ~= handle or changed or not button) then source._suppressNextClick = true end
             box._dragFrame:Hide()
         end
         local hadFrozenScale = box._dragFrozenScale ~= nil
@@ -219,22 +236,28 @@ function Stage.BindDrag(st)
             end
         end
         local didFinalRefresh
-        if wasDragging and textDrag then
+        if changed then
+            RefreshHandleSelection(box)
+        elseif wasDragging and textDrag then
             if handle._lastDragX ~= nil or handle._lastDragY ~= nil then
                 st.RefreshGroupPreviewAfterMove(handle, true)
                 if box.Refresh then box:Refresh("GROUP_PREVIEW_TEXT_DRAG_END") end
                 if M.RequestRefresh then M.RequestRefresh(nil, "gf-text-drag-controls") end
-                st.CheckpointHandleHistory(handle, "Move")
                 didFinalRefresh = true
             else
                 RefreshHandleSelection(box)
             end
         elseif wasDragging and didMove then
-            SaveHandlePosition(handle, "Move")
+            -- The final cursor sample already wrote the position before
+            -- the drag state was released. Apply it to the runtime once.
+            st.RefreshGroupPreviewAfterMove(handle)
             didFinalRefresh = true
         else
             RefreshHandleSelection(box)
         end
+        local token = dragHistory
+        dragHistory = nil
+        if M.IsHistoryTransactionActive(token) then M.CommitHistoryTransaction() end
         if hadFrozenScale and not box._manualZoom and not didFinalRefresh and not openSettingsOnRelease then
             RequestBoxRefresh(box, "GROUP_PREVIEW_DRAG_END")
         end
@@ -242,19 +265,7 @@ function Stage.BindDrag(st)
             ReleaseTextDragRegions(handle)
             box._dragFrozenScale = nil
         end
-        if openSettingsOnRelease then
-            if PreviewHelpers.PickPreviewOverlap(box, source or handle, box._handleList, st.PickerLabel, function(picked)
-                st.SelectHandle(picked)
-                st.OpenHandleSettings(picked, false, "click")
-            end) then
-                source._suppressNextClick = true
-                return
-            end
-            if handle._pendingPick then st.SelectHandle(handle) end
-            local selection = st.M.PreviewSelectionBar
-            local hasQuickControls = selection and selection.HasQuickControls and selection.HasQuickControls(box, handle)
-            st.OpenHandleSettings(handle, hasQuickControls, handle._slotRegions and "click")
-        end
+        if openSettingsOnRelease then OpenOnRelease(st, box, PreviewHelpers, handle, source) end
     end
     box._dragFrame:SetScript("OnMouseUp", function(_, button)
         StopHandleDrag(nil, button, true)
@@ -262,8 +273,8 @@ function Stage.BindDrag(st)
     UpdateHandleDrag = function(df, _, final)
         local handle = df and df._handle
         if not (handle and handle._dragging) then return end
-        if ConfigCombatLocked() then
-            StopHandleDrag(handle, "LeftButton")
+        if not final and (ConfigCombatLocked() or PreviewHelpers.HandlePressChanged(df, st.H.CurrentScope(), dragHistory)) then
+            StopHandleDrag(handle)
             return
         end
         if not final and IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then
@@ -283,6 +294,11 @@ function Stage.BindDrag(st)
                 if PreviewHelpers.ShowPreviewMoveCue then PreviewHelpers.ShowPreviewMoveCue(box, handle) end
             end
             handle._didDragMove = true
+            if box._msuf2SmartEditor and (handle._cfgStatus or handle._cfgGroup or handle._cfgSpell) then
+                handle._dragCfgAnchor, handle._dragCfgStartX, handle._dragCfgStartY = st.HandleOffsets(handle)
+            end
+            local _, token = st.BeginHandleHistory(handle, "Move")
+            dragHistory = token
             PreviewHelpers.SmartPreview.Begin(box, box._stage, handle, box._handleList, nil, nil, st.PickerLabel)
         end
         -- Text handles drag in config units (screen delta over UI and preview scale); every other handle drags in
@@ -307,13 +323,13 @@ function Stage.BindDrag(st)
         handle._lastDragY = nextY
         if handle._cfgText then
             ApplyTextRegionDrag(handle, nextX, nextY)
-            WriteTextHandleOffsets(handle, nextX, nextY, "Move", false, true)
+            WriteTextHandleOffsets(handle, nextX, nextY, true)
             return
         end
         handle:ClearAllPoints()
         handle:SetPoint(handle._dragPoint or "CENTER", handle._dragRelTo or box._mock, handle._dragRelPoint or "CENTER", nextX, nextY)
         UpdateHint(box, handle)
-        SaveHandlePosition(handle, "Move", true)
+        SaveHandlePosition(handle, cursorDX / scale, cursorDY / scale)
     end
     st.StopHandleDrag, st.UpdateHandleDrag = StopHandleDrag, UpdateHandleDrag
 end
@@ -387,6 +403,7 @@ function Stage.BindDragStart(st)
             PreviewHelpers.BeginPreviewSnap(box, handle, box._stage, box._mock, box._handleList)
         end
         box._dragFrame._handle, box._dragFrame._pressSource = handle, source
+        PreviewHelpers.BeginHandlePress(box._dragFrame, st.H.CurrentScope(), st.StopHandleDrag)
         if box._dragFrame.SetAllPoints then box._dragFrame:SetAllPoints(box._stage or box) end
         box._dragFrame:SetScript("OnUpdate", UpdateHandleDrag)
         box._dragFrame:Show()

@@ -95,7 +95,7 @@ for i = 1, #GF_STATUS_ICON_SPECS do
 end
 local GF_INDICATOR_COPY_FIELDS = M.CopyFieldsFromSpecs(GF_STATUS_ICON_SPECS, table.concat(GF_STATUS_ICON_COPY_VALUES, " "),
     [[showGroupNumber groupNumberStyle groupNumberSize groupNumberAnchor groupNumberX groupNumberY groupNumberLayer
-            groupBorderEnabled groupBorderSize groupBorderPadding groupBorderR groupBorderG groupBorderB groupBorderA
+            groupBorderEnabled groupBorderSize groupBorderPadding
             iconStyle useMidnightIcons roleIconShowTank roleIconShowHealer roleIconShowDPS roleIconStyle
             leaderIconStyle assistIconStyle raidMarkerStyle readyCheckIconStyle summonIconStyle resurrectIconStyle
             pvpIconStyle phaseIconStyle roleIconCustomIcon leaderIconCustomIcon assistIconCustomIcon
@@ -311,28 +311,25 @@ local GF_COPY_EXCLUDE = M.KeySetFromWords [[
     anchorMode anchorPoint anchorToFrame customAnchorFrame attachGap attachOffset
     raidManagerMode enabled blizzardFallbackMode
 ]]
-local GF_SHARED_COLOR_KEYS = M.KeySetFromWords [[
+-- Local bar overrides include nil (inherit from Frame Defaults).
+local GF_BAR_COLOR_KEYS = WL [[
     gfBarMode healthColorMode healthCustomR healthCustomG healthCustomB gfDarkR gfDarkG gfDarkB
     healthGradientLowR healthGradientLowG healthGradientLowB
     healthGradientMidR healthGradientMidG healthGradientMidB
-    healthGradientHighR healthGradientHighG healthGradientHighB barBgFillMode barBgColorMode
+    healthGradientHighR healthGradientHighG healthGradientHighB barBgFillMode barBgColorMode barBgColorOverride
     gfUnifiedR gfUnifiedG gfUnifiedB bgR bgG bgB deadBgEnabled deadBgOffline deadBgR deadBgG deadBgB deadBgA
-    debuffStripeAlpha debuffStripeColorR debuffStripeColorG debuffStripeColorB targetR targetG targetB
-    hlFocusColorR hlFocusColorG hlFocusColorB groupBorderR groupBorderG groupBorderB groupBorderA
-    ciAggroColorR ciAggroColorG ciAggroColorB
 ]]
 local GF_COPY_CATEGORIES = {
-    { key = "general", label = "Basics", keys = WL [[showPlayer showSolo clickCastEnabled width height spacing growth
+    { key = "general", label = "Size and layout", keys = WL [[showPlayer showSolo clickCastEnabled width height spacing growth
             groupFilter sortMode sortByRole roleOrder playerFirstInRole sortRolesAcrossRaid sortAlphabeticalWithinRole
             sortClassPriority classOrder unitsPerColumn maxColumns maxFrames autoTanks preserveRaidGroups reverseFill
             smoothFill chunkedFill emberFill healFlash healthLossStyle healthGainStyle healthEdgeStyle
             frameBarShape slantedBarDirection hideInClientScene hideInHousing
             hideOfflineEnabled hideOfflineInCombat hideOfflineDelay frameScaleEnabled frameScaleMode frameScaleManual
             scaleAt10 scaleAt20 scaleAt25 scaleOver25 layoutTiersEnabled excludeHiddenGroups collapseEmptyGroups
-            hideMythicGroupsFiveToEight centerSolo tier10Width tier10Height tier10Position tier10X tier10Y
-            tier10Growth tier20Width tier20Height tier20Position tier20X tier20Y tier20Growth tier25Width tier25Height
-            tier25Position tier25X tier25Y tier25Growth tier40Width tier40Height tier40Position tier40X tier40Y
-            tier40Growth targetsEnabled targetsWidth targetsHeight targetsX targetsY targetsTextSize targetsColumns
+            hideMythicGroupsFiveToEight centerSolo tier10Width tier10Height tier10Growth tier20Width tier20Height
+            tier20Growth tier25Width tier25Height tier25Growth tier40Width tier40Height tier40Growth
+            targetsEnabled targetsWidth targetsHeight targetsX targetsY targetsTextSize targetsColumns
             targetsSpacing targetsBarTexture targetsColorMode targetsColorR targetsColorG targetsColorB targetsAttach targetsAttachPoint
             petsEnabled petsHoTsEnabled petsHoTsOnlyMine petsWidth petsHeight petsX petsY petsTextSize petsColumns petsMaxCount friendlyBossEnabled
             friendlyBossWidth friendlyBossHeight friendlyBossX friendlyBossY friendlyBossTextSize friendlyBossColumns
@@ -349,8 +346,7 @@ local GF_COPY_CATEGORIES = {
             buffCoverageBlessingWARLOCK buffCoverageBlessingDRUID buffCoverageStamina buffCoverageSpirit
             buffCoverageThornsTankOnly buffCoverageGlow buffCoverageCombat buffCoverageSize buffCoverageAnchor
             buffCoverageX buffCoverageY buffCoverageLayer]] },
-    { key = "health", label = "Health and bars", keys = WL [[gfBarMode healthColorMode healthCustomR healthCustomG
-            healthCustomB gfDarkR gfDarkG gfDarkB gfUnifiedR gfUnifiedG gfUnifiedB barTextureOverride barStyle barTexture
+    { key = "health", label = "Health and bars", colors = GF_BAR_COLOR_KEYS, keys = WL [[barTextureOverride barStyle barTexture
             barBackgroundTexture barBgTexture powerBarTexture powerBarBgTexture opacityEnabled hpBarAlpha hpBgAlpha
             alphaExcludeTextPortrait alphaExcludePredictionBars
             powerBarEnabled powerHeight showPower showPowerText powerTextLeft powerTextCenter powerTextRight
@@ -358,8 +354,8 @@ local GF_COPY_CATEGORIES = {
             powerTextDelimiter powerFullValueShort powerFontSize powerOffsetX powerOffsetY powerTextLayer powerSmoothFill powerChunkedFill
             powerShowTank powerShowHealer powerShowDamager powerBarDetached powerBarBorderEnabled
             powerBarBorderThickness embedPowerBarIntoHealth barOutlineTexture barOutlineClassColor barOutlineInside fadeInOnShow oocFadeEnabled oocFadeAlpha
-            healthFadeEnabled healthFadeThreshold healthFadeAlpha deadBgEnabled deadBgOffline deadBgR deadBgG deadBgB
-            deadBgA powerTextLeftFontSize powerTextCenterFontSize powerTextRightFontSize powerTextLeftOffsetX
+            healthFadeEnabled healthFadeThreshold healthFadeAlpha
+            powerTextLeftFontSize powerTextCenterFontSize powerTextRightFontSize powerTextLeftOffsetX
             powerTextLeftOffsetY powerTextCenterOffsetX powerTextCenterOffsetY powerTextRightOffsetX
             powerTextRightOffsetY]], prefix = WL [[detachedPower]] },
     { key = "dispel", label = "Dispel highlight", keys = WL [[dispelOverlayEnabled dispelOverlayStyle
@@ -377,7 +373,8 @@ local GF_COPY_CATEGORIES = {
         textBackdrop fontShadowOpacity fontShadowDistance fontShadowStrength useGlobalFontColor fontR fontG fontB
         colorHealthTextByHealth colorPowerTextByType powerTextColorByType]] },
     { key = "range", label = "Range fade", keys = WL [[rangeFadeEnabled rangeFadeAlpha rangeFadeLayerMode offlineFadeEnabled offlineAlpha]] },
-    { key = "indicators", label = "Status and indicators", keys = GF_INDICATOR_COPY_FIELDS, prefix = WL [[si_ statusIcon indicator]] },
+    { key = "indicators", label = "Status and indicators", keys = GF_INDICATOR_COPY_FIELDS, prefix = WL [[si_ statusIcon indicator]],
+        colors = WL [[groupBorderR groupBorderG groupBorderB groupBorderA]] },
     --- No portrait category on purpose: party is the only group scope that owns portrait
     --- settings (CompilePortrait returns a disabled spec for every other kind, and the
     --- Search only registers them for party). There is no second scope to copy them
@@ -387,11 +384,14 @@ local GF_COPY_CATEGORIES = {
         "and dispel options. Aura Style and the global Appearance theme remain unchanged.", tables = WL [[auras]] },
     { key = "aurastyle", label = "Aura Style", default = true, description = "Copies Buff, Debuff, External Defensive and Spell Icon presentation, " ..
         "including icon zoom, text, swipe, duration bars and ordering. Aura Options, tracked Spell Icons and the global Appearance theme remain unchanged." },
-    { key = "highlight", label = "Highlight and aggro", keys = WL [[targetIndicator targetR targetG targetB aggroEnabled
+    { key = "highlight", label = "Highlight and aggro", colors = WL [[targetR targetG targetB hlFocusColorR hlFocusColorG hlFocusColorB]],
+        keys = WL [[targetIndicator aggroEnabled
             aggroMode dispelEnabled dispelOutlineMode dispelBorderEnabled dispelBorderMode dispelBorderTrigger
             dispelBorderShowOn dispelTrigger]], prefix = WL [[hl]] },
-    { key = "dstripe", label = "Debuff stripe", prefix = WL [[debuffStripe]] },
-    { key = "features", label = "Corner/Spell", keys = WL [[ciEnabled ciAlpha]], tables = WL [[spellIndicators]], prefix = WL [[ci]] },
+    { key = "dstripe", label = "Debuff stripe", prefix = WL [[debuffStripe]],
+        colors = WL [[debuffStripeAlpha debuffStripeColorR debuffStripeColorG debuffStripeColorB]] },
+    { key = "features", label = "Corner/Spell", colors = WL [[ciAggroColorR ciAggroColorG ciAggroColorB]],
+        keys = WL [[ciEnabled ciAlpha]], tables = WL [[spellIndicators]], prefix = WL [[ci]] },
 }
 local function DeepCopy(value)
     local gf = GF()
@@ -500,7 +500,7 @@ end
 --- prefix hl). The Bars values that flag gates (heal prediction, absorb, outline and
 --- highlight thickness, gradients) have to arrive with it: the destination otherwise
 --- reads its own seeded values under the new flag. Texture, fill and shape keys belong
---- to the Health and bars and Basics categories. A source without the flag changes none
+--- to the Health and bars and Size and layout categories. A source without the flag changes none
 --- of the destination's stored values; they are inert under the flag it copies.
 local GF_BARS_GATED_COPY_SKIP = M.KeySetFromWords [[
     hpPowerTextOverride barTextureOverride barTexture barBackgroundTexture barBgTexture
@@ -561,6 +561,10 @@ local function CopyGroupSettings(srcKind, dstKind, scopes)
     for i = 1, #GF_COPY_CATEGORIES do
         local cat = GF_COPY_CATEGORIES[i]
         if scopes[cat.key] then
+            if cat.colors then
+                -- These are local scalar overrides. Clear the destination when the source inherits.
+                for _, key in ipairs(cat.colors) do dstConf[key] = srcConf[key] end
+            end
             if cat.keys then
                 for j = 1, #cat.keys do allowKeys[cat.keys[j]] = true end
             end
@@ -573,7 +577,7 @@ local function CopyGroupSettings(srcKind, dstKind, scopes)
         end
     end
     for key, value in pairs(srcConf) do
-        if not GF_COPY_EXCLUDE[key] and not GF_SHARED_COLOR_KEYS[key] then
+        if not GF_COPY_EXCLUDE[key] then
             local copy = allowKeys[key] or allowTables[key]
             if (not copy) and type(key) == "string" then
                 for i = 1, #allowPrefixes do

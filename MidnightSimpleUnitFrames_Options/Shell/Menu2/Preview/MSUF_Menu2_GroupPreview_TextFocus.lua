@@ -59,7 +59,6 @@ end
 local function GFPreviewTextMovesTogether(scope, kind)
     local byScope = M.gfTextMoveTogether and M.gfTextMoveTogether[scope or CurrentScope()]
     local value = byScope and byScope[kind]
-    if value == nil then return true end
     return value == true
 end
 local function GFPreviewSetTextMoveTogether(scope, kind, value)

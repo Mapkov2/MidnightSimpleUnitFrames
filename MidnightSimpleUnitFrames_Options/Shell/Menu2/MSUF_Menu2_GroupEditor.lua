@@ -103,8 +103,18 @@ end
 local function AddGroupStatusMarkerParts(scope, prefix, Part, Add)
     if scope == "priority" then return end
     local controlPrefix = "menu2.gf_indicators.group.status."
+    -- Older searches and bookmarks open the entire status section. Give
+    -- them the same switches as the sidebar, without a second list entry.
+    local overview = Part("Status icons", "Status icons")
+    overview.utility = true
     for _, spec in ipairs(M.GroupSpecs.GF_STATUS_ICON_SPECS) do
         local part = Part(spec.text, "Status icons")
+        if spec.enabled then
+            local row = Add(overview, { key = prefix .. spec.enabled, control = controlPrefix .. "selected.enabled",
+                page = "gf_indicators", section = "sicons", kind = "toggle", label = spec.text,
+                group = "shown", basics = true })
+            row.status, row.plainLabel = spec, true
+        end
         for _, item in ipairs(markerControls) do
             local field, suffix, kind, label = unpack(item)
             if spec[field] and (field ~= "iconStyle" or M.GroupPage.StatusIconStyleAvailable(spec, scope)) then
@@ -116,6 +126,37 @@ local function AddGroupStatusMarkerParts(scope, prefix, Part, Add)
             end
         end
     end
+end
+
+-- The global Colors page has one control for all three groups. Its concrete
+-- rows are catalogued under Party. In the editor the same spec writes only
+-- the active group. Reuse its presentation and give each tab its own keys.
+local colorTemplates
+local function GroupSources(scope)
+    local sources = M.EditorCatalog.Scope("Party/Raid", scope)
+    if scope ~= "party" and scope ~= "raid" and scope ~= "mythicraid" then return sources end
+    if not colorTemplates then
+        colorTemplates = {}
+        local party = scope == "party" and sources or M.EditorCatalog.Scope("Party/Raid", "party")
+        for _, part in ipairs(party) do
+            for _, group in ipairs(part.groups) do
+                for _, row in ipairs(group.rows) do
+                    if row.page == "opt_colors" and row.prepareValue == "group" and row.key:sub(1, 9) == "gf_party." then
+                        colorTemplates[#colorTemplates + 1] = { part.id, group.id, M.DeepCopy(row) }
+                    end
+                end
+            end
+        end
+    end
+    if scope ~= "party" then
+        local prefix = "gf_" .. scope .. "."
+        for _, entry in ipairs(colorTemplates) do
+            local row = M.DeepCopy(entry[3])
+            row.key = prefix .. row.key:sub(10)
+            sources[#sources + 1] = { id = entry[1], groups = { { id = entry[2], rows = { row } } } }
+        end
+    end
+    return sources
 end
 
 local function Parts(scope)
@@ -139,7 +180,7 @@ local function Parts(scope)
     end
     local prefix = "gf_" .. scope .. "."
     local prefixSub = #prefix + 1
-    local groupNumberSizeKey = prefix .. "groupNumberSize"
+    local groupNumberSizeKey, deadTintKey = prefix .. "groupNumberSize", prefix .. "deadBgR"
     local statusFields = {}
     if scope ~= "priority" then
         for _, status in ipairs(M.GroupSpecs.GF_STATUS_ICON_SPECS) do
@@ -158,6 +199,9 @@ local function Parts(scope)
         seen[id] = true
         -- The catalog decodes fresh rows on every call, so convert row into its setting in place.
         local label = SwitchLabel(row)
+        if savedKey == deadTintKey then
+            row.deadTint, label = true, "Dead / Offline Background"
+        end
         local origGeo = row.geometry
         row.plainLabel = label ~= row.label or nil
         row.key, row.savedKey, row.label = id, savedKey, label
@@ -182,7 +226,7 @@ local function Parts(scope)
     end
     local hidden = M.EditorSpecs.HiddenOn(scope)
     local scopePrefix = scope .. "_"
-    for _, source in ipairs(M.EditorCatalog.Scope("Party/Raid", scope)) do
+    for _, source in ipairs(GroupSources(scope)) do
         local sourceId = source.id
         local isAuras = sourceId == "Auras"
         local isStatus = sourceId == "Status icons"
@@ -242,6 +286,7 @@ local function Parts(scope)
     AddGroupStatusMarkerParts(scope, prefix, Part, Add)
     M.GroupFrameAppearance.Add(scope, function(name, row) Add(Part(name), row) end)
     AddBlizzardHiddenRow(lookup.Debuffs, prefix, Add)
+    if lookup.Anchor then M.EditorSpecs.AddAnchorFields(lookup.Anchor, "gf_" .. scope) end
     local opacity = lookup.Opacity
     if opacity then
         Add(opacity, { control = "menu2.gf_layout.group.field.opacityenabled", key = prefix .. "opacityEnabled",
@@ -275,9 +320,65 @@ end
 -- The scope a row's spec resolves in ("gf_<group>"); a companion tab's row belongs to its owner group.
 local function SpecScope(ui, setting) return "gf_" .. (setting.groupOwner or ui.scope) end
 
+local function IsGroupOwner(scope)
+    return byScope[scope] and scope ~= "priority" and not Sections.Titles[scope]
+end
+
+-- Keep the member editable. A small, mouse-free layout in the corner shows
+-- how the same member repeats when growth, spacing or the raid cap changes.
+local function UpdateLayoutGrid(ui)
+    local box, kind = ui.groupBox, ui.scope
+    if not box then return end
+    local grid = box.layoutGrid
+    if ui.inspectedKey ~= "Whole group" or not IsGroupOwner(kind) or not M.EditorPreview.Shown(box) then
+        if grid then grid:Hide() end
+        return
+    end
+    local stage, gf = box._stage, MSUF.GF
+    if not grid then
+        grid = CreateFrame("Frame", nil, stage)
+        grid:SetPoint("BOTTOMLEFT", stage, "BOTTOMLEFT", 12, 12)
+        grid.cells, box.layoutGrid = {}, grid
+    end
+    local layout = gf.PreviewLayout
+    local conf = gf.GetConf(kind)
+    local requested = kind == "party" and conf.showPlayer == false and 4 or layout.DefaultPreviewCount(kind)
+    local count = layout.VisiblePreviewCount(kind, requested)
+    local _, _, width, height, w, h, gap, growth, perLine, _, _, _, primary, _, _, blockW, blockH =
+        gf.GetGridMetrics(kind, count, math.ceil(count / 5))
+    local scale = math.min(math.min(160, math.max(1, stage:GetWidth() * .30)) / width,
+        math.min(100, math.max(1, stage:GetHeight() * .22)) / height)
+    if grid._msufGFKind == kind and grid.fit == scale and grid.count == count and grid.gridW == width and grid.gridH == height
+        and grid.w == w and grid.h == h and grid.gap == gap and grid.growth == growth and grid.perLine == perLine
+        and grid.primary == primary and grid.groupGrowth == conf.groupGrowth then
+        grid:Show()
+        return
+    end
+    grid._msufGFKind, grid.fit, grid.count = kind, scale, count
+    grid.gridW, grid.gridH, grid.w, grid.h, grid.gap = width, height, w, h, gap
+    grid.growth, grid.perLine, grid.primary, grid.groupGrowth = growth, perLine, primary, conf.groupGrowth
+    grid:SetSize(width * scale, height * scale)
+    for i = 1, count do
+        local cell = grid.cells[i]
+        if not cell then
+            cell = grid:CreateTexture(nil, "ARTWORK")
+            grid.cells[i] = cell
+        end
+        local color = i == 1 and M.Theme.colors.accent or M.Theme.colors.text
+        cell:SetColorTexture(color[1], color[2], color[3], i == 1 and 1 or i == 2 and .85 or .45)
+        layout.SetPreviewFrameSize(cell, w * scale, h * scale)
+        layout.PositionPreviewFrame(cell, grid, i, kind, w * scale, h * scale, gap * scale, growth, perLine,
+            primary, blockW and blockW * scale, blockH and blockH * scale)
+        cell:Show()
+    end
+    for i = count + 1, #grid.cells do grid.cells[i]:Hide() end
+    grid:Show()
+end
+
 -- What every group row does after a write: the selection repaints, a companion keeps its owner, the priority sample redraws.
 local function AfterWrite(ui, setting)
     ui:RefreshSelection()
+    if ui.inspectedKey == "Whole group" then UpdateLayoutGrid(ui) end
     if setting.groupOwner then ui.mod.adapter.Select(ui, ui.partByKey[setting.groupOwner]) end
     if ui.prioritySample and ui.prioritySample:IsVisible() then ui.prioritySample:Refresh() end
 end
@@ -288,6 +389,11 @@ local function BuildRow(parent, setting, ui, width)
 end
 
 local adapter = { Parts = Parts, BuildRow = BuildRow, SpecScope = SpecScope, AfterWrite = AfterWrite }
+-- The ordinary background always belongs to the palette. Offer the separate
+-- dead/offline tint there only when that member state is enabled.
+function adapter.IsAvailable(row, scope)
+    return not row.deadTint or M.GroupPage.Bool(row.groupOwner or scope, "deadBgEnabled", false)
+end
 -- The part reset. The catalog flags no group row for it and bakes no factory value, so a part brings its own rows (plain value rows of its
 -- own group that the preview does not move or size) and its spec scope, and the count reads the factory profile, as the unit editor's
 -- prompt does. A session that cannot decode it (no codec) offers no part reset: the shell stops asking.
@@ -298,7 +404,7 @@ local function ResetRows(ui, part)
     local rows, seen, prefix = {}, {}, scope .. "."
     for _, s in ipairs(part.settings) do
         local key = s.savedKey
-        if PLAIN[s.kind] and not (geometry[s] or s.layer or s.previewSize or s == part.presence) and not seen[key]
+        if PLAIN[s.kind] and not (geometry[s] or s.anchorOffset or s.layer or s.previewSize or s == part.presence) and not seen[key]
             and key:sub(1, #prefix) == prefix then
             rows[#rows + 1], seen[key] = s, true
         end
@@ -362,9 +468,6 @@ end
 function adapter.ScopeTabs() return tabs end
 function adapter.AppliesTo(part) return part.companion and part.label or nil end
 local lastOwner = "party"
-local function IsGroupOwner(scope)
-    return byScope[scope] and scope ~= "priority" and not Sections.Titles[scope]
-end
 function adapter.DefaultPart(scope) return Sections.Titles[scope] and lastOwner or "Whole group" end
 function adapter.GroupOrder(scope) return Sections.Titles[scope] and {} or Sections.Order end
 function adapter.PartGroup(part) return part.category or part.key end
@@ -451,7 +554,7 @@ local function ResetSingleGroupScope(scope)
                 end
                 local gf = MSUF and MSUF.GF
                 if gf and gf.InvalidateConfCache then gf.InvalidateConfCache() end
-                M.GroupPage.QueueGF(scope, "layout")
+                M.GroupPage.QueueGF(scope, "geometry")
                 M.GroupPage.QueueGF(scope, "visual")
                 M.GroupPage.QueueGF(scope, "font")
                 M.GroupPage.RefreshGFPreview()
@@ -490,7 +593,7 @@ function GroupFrameSize.Write(box, axis, value)
         local conf = gf and gf.GetConf and gf.GetConf(scope)
         if not conf then return end
         conf[field] = value
-        M.GroupPage.QueueGF(scope, "layout")
+        M.GroupPage.QueueGF(scope, "geometry")
         M.GroupPage.RefreshGFPreview()
     end)
 end
@@ -658,6 +761,7 @@ local function CreateBox(ui)
     M.PreviewSelectionBar.ShowFrameOnly(ui.groupBox, ui.groupBox._stage)
     M.PreviewSelectionBar.SetFrameSize(ui.groupBox, GroupFrameSize)
     ui.groupBox:HookScript("OnSizeChanged", FitGroupTools)
+    ui.groupBox._stage:HookScript("OnSizeChanged", function() UpdateLayoutGrid(ui) end)
     local box = ui.groupBox
     M.GroupPreview.RegisterNative(ui.groupBox, ui.ctx)
     if ui._msuf2BindPreviewBox then
@@ -716,6 +820,7 @@ function ShowPreview(ui)
         return M.EditorPreview.InspectPart(ui, part, handle, source)
     end)
     ui.groupBox:Show()
+    UpdateLayoutGrid(ui)
     FitGroupTools(ui.groupBox)
     ui.groupBox:RequestRefresh("GROUP_EDITOR_SCOPE")
 end
@@ -774,6 +879,7 @@ function adapter.Select(ui, part)
     if PreviewQueued(ui) then BuildPreview(ui) end
     local box = ui.groupBox
     if not box then return end
+    UpdateLayoutGrid(ui)
     -- What the pick replaces goes in combat as well (nothing follows then): the mark of the part before, the sample layer of the part
     -- before, and the selection the list tool left held (SuspendSelection), unless it is that element's own part (Back from the tool).
     M.EditorPreview.ClearMark(box)
@@ -821,6 +927,7 @@ local function Build(ctx)
             elseif ui.scope == "priority" then
                 if not ui.priorityTools or not ui.priorityTools:IsVisible() then adapter.OnShow(ui) end
             elseif ui.groupBox and M.EditorPreview.Shown(ui.groupBox) and M.EditorPreview.Attached(ui.groupBox, ui.scope) then
+                UpdateLayoutGrid(ui)
                 ui.groupBox:RequestRefresh("GROUP_EDITOR_SETTINGS")
             else adapter.OnShow(ui) end
         end
@@ -840,7 +947,8 @@ function Editor.StatusQueryTarget(query, normalize)
             if query:sub(1, #prefix) == prefix then
                 local name = query:sub(#prefix + 1)
                 for _, item in ipairs(M.GroupPage.GF_STATUS_ICON_SPECS) do
-                    if name == normalize(item.text) or name == normalize(M.Tr(item.text)) then
+                    if name == normalize(item.text) or name == normalize(M.Tr(item.text))
+                        or (item.value == "layerStatusText" and name == "layer status") then
                         return { pageKey = "gf_indicators", controlSuffix = ".status.indicator." .. scope.value .. "." .. item.value:lower() }
                     end
                 end

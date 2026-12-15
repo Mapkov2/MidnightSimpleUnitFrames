@@ -112,9 +112,6 @@ for _, scope in ipairs(allScopes) do
     Check(core.GF.GetConf(scope).targetIndicator ~= false, "Group Frames reset no longer restores every group scope")
 end
 -- Search uses the normal page keyword catalog and routes into the group editor.
--- The committed search index predates the editor sources and does not rank Group Frames for this query yet; the
--- regeneration is the last milestone (the same result on snapshots\pre-d1), so only this query may skip the record check.
-local PENDING_SEARCH_REGENERATION = { gruppenziel = true }
 local api = M.Search._CoreAPI
 for _, query in ipairs({ "group targets", "gruppenziel", "target highlight" }) do
     api.RunSearchInputQuery(query, false)
@@ -126,21 +123,22 @@ for _, query in ipairs({ "group targets", "gruppenziel", "target highlight" }) d
     for _, record in ipairs(api.SearchPages(query)) do
         if record.key == "gf_indicators" then wanted = record; break end
     end
-    if wanted or not PENDING_SEARCH_REGENERATION[query] then
-        Check(wanted ~= nil, "group target query did not find Group Frames: " .. query)
-        Check(api.OpenSearchTarget(wanted.key, query, wanted.label, nil, wanted.route, wanted.exactTarget) ~= false,
-            "group target search result did not navigate")
-        Settle()
-        Check(M.activeKey == "gf_editor", "group target search routed outside Group Frames")
-        local ui = M.cache.gf_editor.editorUI
-        local count = 0
-        for _, part in ipairs(ui.mod.adapter.Parts(ui.scope)) do
-            for _, row in ipairs(part.settings) do
-                if IsTargetSwitch(row.savedKey) then count = count + 1 end
-            end
+    Check(wanted and wanted.exactTarget and wanted.exactTarget.controlId == "menu2.gf_indicators.group.field.targetindicator",
+        "group target query did not find Target Highlight: " .. query)
+    local opened, _, exact = api.OpenSearchTarget(wanted.key, query, wanted.label, nil, wanted.route, wanted.exactTarget)
+    Check(opened and exact, "group target search result did not navigate")
+    Settle()
+    Check(M.activeKey == "gf_editor", "group target search routed outside Group Frames")
+    local ui = M.cache.gf_editor.editorUI
+    Check(ui.inspectedKey == "Target Highlight" and ui.inspectedSetting
+        and ui.inspectedSetting.savedKey == "gf_" .. ui.scope .. ".targetIndicator", "wrong target switch for " .. query)
+    local count = 0
+    for _, part in ipairs(ui.mod.adapter.Parts(ui.scope)) do
+        for _, row in ipairs(part.settings) do
+            if IsTargetSwitch(row.savedKey) then count = count + 1 end
         end
-        Check(count == 1, "search navigation duplicated the selected target switch")
     end
+    Check(count == 1, "search navigation duplicated the selected target switch")
 end
 Check(M.ALIASES.target == "uf_target", "group target search replaced the existing Target frame shortcut")
 

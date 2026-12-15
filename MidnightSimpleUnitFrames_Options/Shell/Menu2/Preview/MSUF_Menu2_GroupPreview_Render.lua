@@ -255,7 +255,6 @@ local function FinalizeScene(scene)
     if scene.gf and scene.gf.SetPreviewLayerFilter then
         scene.gf.SetPreviewLayerFilter(scene.layerVisible, scene.soloLayer)
     end
-    if box._selectedHandle and box._selectedHandle.IsShown and not box._selectedHandle:IsShown() then RenderState.SelectHandle(nil) end
     RenderState.RefreshHandleSelection(box)
 end
 
@@ -302,12 +301,6 @@ BuildScene = M.GroupRenderFactories.Plan(
 )
 Render.Components = { Plan = BuildScene, Auras = RenderAuras, Finalize = FinalizeScene }
 local KEY_NUDGE = { LEFT = { -1, 0 }, RIGHT = { 1, 0 }, UP = { 0, 1 }, DOWN = { 0, -1 } }
-local function SetPropagateKeyboard(frame, value)
-    if frame.SetPropagateKeyboardInput then
-        frame._msuf2PropagateKeyboard = value
-        frame:SetPropagateKeyboardInput(value)
-    end
-end
 
 --- Installs the group preview renderer into the preview host. Native.lua owns
 --- frame creation and input handles; this function owns repeated composition
@@ -399,6 +392,7 @@ function Render.Install(box, ctx, deps)
         return Stage.Animate(env, self)
     end
     local RefreshHandleSelection, NudgeHandlePosition = env.RefreshHandleSelection, env.NudgeHandlePosition
+    local SetPropagateKeyboard = M.PreviewHelpers.SetKeyboardPropagate
     box:EnableKeyboard(true)
     SetPropagateKeyboard(box, true)
     -- Key repeat runs this handler: arrow keys nudge the selected handle and Tab steps through the
@@ -407,10 +401,14 @@ function Render.Install(box, ctx, deps)
     box:SetScript("OnKeyDown", function(self, key)
         if InCombatLockdown and InCombatLockdown() then
             self._selectedHandle = nil
-            SetPropagateKeyboard(self, true)
             RefreshHandleSelection(self)
             return
         end
+        if M.PreviewHelpers.PreviewPopupOpen() then
+            SetPropagateKeyboard(self, true)
+            return
+        end
+        if M.PreviewHelpers.ConsumeHandleKey(self, key) then return end
         local focusFrame = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
         -- Tab steps through the placed handles. Overlapping elements in dense
         -- corners cannot all be reached by clicking, so keyboard traversal is

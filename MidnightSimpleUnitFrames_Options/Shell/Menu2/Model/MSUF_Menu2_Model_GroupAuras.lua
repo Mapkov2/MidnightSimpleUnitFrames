@@ -11,10 +11,6 @@ local GP = M.GroupPage or {}
 local RefreshGFPreview = GP.RefreshGFPreview
 local AuraGroup = GP.AuraGroup
 local AurasRoot, QueueGroupApply = GP.AurasRoot, GP.QueueGF
-local function QueueGF(scope, mode)
-    AurasRoot(scope, true)
-    if QueueGroupApply then QueueGroupApply(scope, mode) end
-end
 local AuraCatalogToken = M.AuraCatalogToken
 local function NativeAuraKey(groupKey)
     if groupKey == "buff" then return "buffs" end
@@ -77,9 +73,13 @@ function GP.AuraBarAdapter(scope, lane, changed)
     local function CanEdit() return not CombatLocked() end
     local function EnsureLane() return AuraGroup(scope, lane) end
     local function Refresh()
-        QueueGF(scope, "auras")
+        if QueueGroupApply then QueueGroupApply(scope, "auras") end
         RefreshAuraPreviews(scope)
         if changed then changed() end
+    end
+    local function Apply()
+        AurasRoot(scope, true)
+        Refresh()
     end
     return {
         scope = "groups", path = "group-workspace.lane." .. AuraCatalogToken(lane),
@@ -98,9 +98,23 @@ function GP.AuraBarAdapter(scope, lane, changed)
             if key == "auraBarFill" then return A.NormalizeAuraBarFill(group.auraBarFill) end
             return group.auraBarStyle
         end,
+        -- Applying a bar color also selects the custom renderer. Cancel must
+        -- repaint without activating it again or saving explicit defaults.
+        colorState = function()
+            return {
+                captureState = function()
+                    return { style = EnsureLane().auraBarStyle, renderer = AurasRoot(scope).renderer }
+                end,
+                restoreState = function(state)
+                    EnsureLane().auraBarStyle = state.style
+                    AurasRoot(scope).renderer = state.renderer
+                    Refresh()
+                end,
+            }
+        end,
         write = function(key)
             return {
-                source = EnsureLane, accept = CanEdit, after = Refresh,
+                source = EnsureLane, accept = CanEdit, after = Apply,
                 resolve = function() return "gf_" .. scope .. "." .. base .. key end,
             }
         end,

@@ -79,7 +79,8 @@ function NativeBuild.Render(state)
     function box:Refresh(reason)
         render(self, reason)
         local drawn = not (self._msufGFTextDragActive or PreviewAnimationInCombat() or PreviewAnimationActive(self))
-        PreviewHelpers.NoteLiveShown(self, drawn and "player" or nil)
+        local sample = self._msufGFCellSample
+        PreviewHelpers.NoteLiveShown(self, drawn and sample and sample.player and "player" or nil)
     end
 end
 -- The page that owns this preview has hidden it: callers release the runtime preview instead of painting.
@@ -135,6 +136,7 @@ function NativeBuild.Lifecycle(state)
                 self:ReleaseRuntimePreview()
                 return
             end
+            if self._msufGFNativePreviewPageKey and M.ApplyService.GroupPreviewPending() then return end
             if self.Refresh then self:Refresh(self._msufGFRefreshReason) end
             self._msufGFRefreshReason = nil
         end
@@ -185,6 +187,7 @@ function NativeBuild.Lifecycle(state)
     end)
     box:SetScript("OnEvent", function(self, event)
         if event == "PLAYER_REGEN_DISABLED" then
+            StopHandleDrag(nil)
             PreviewHelpers.SmartPreview.End(self)
             PreviewHelpers.RestoreGroupSceneHandles(self, true)
             KillPreviewAnimationForCombat(self)
@@ -259,6 +262,7 @@ function NativeBuild.LiveState(state)
             return
         end
         if PreviewAnimationInCombat() then return end
+        if box._msufGFCellSample and box._msufGFCellSample.player == false then return end
         -- A queued render reads the values anyway, and a text drag or the animation shows other ones.
         if not (box._msufGFRefreshQueued or box._msufGFTextDragActive or PreviewAnimationActive(box))
             and PreviewHelpers.LiveValuesShown(box, event, "player") then return end

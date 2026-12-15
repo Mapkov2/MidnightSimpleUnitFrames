@@ -206,6 +206,19 @@ local function Row(env, e)
     local tip = e.tip and Specs.Tip(e[4], e.tip, e.tipOpts or TIP) or kind == "sectionSwitch" and Specs.Tip(e[4]) or nil
     local row = { kind, e[2], e[3], args, domain = e.domain, path = e.path, tip = tip, setting = e.family and Schema.Family({ e.family }) }
     local decl = { kind = KIND[kind] or kind, switch = kind == "switch" or e.switch, group = true, enabled = e.enabled, row = row }
+    if e[2] == "unitsPerColumn" or e[2] == "maxColumns" then
+        decl.beforeBind = function(control)
+            local group = env.unit:sub(4)
+            local function RefreshLabel()
+                local growth = GP().Val(group, "growth", "DOWN")
+                local horizontal = growth == "RIGHT" or growth == "LEFT"
+                local label = horizontal and (e[2] == "maxColumns" and "Max rows" or "Units per row") or e[4]
+                M.Theme.SetTranslatedText(control._msuf2Title, M.Tr(label))
+            end
+            M.TrackRefresh(env.ctx, RefreshLabel)
+            RefreshLabel()
+        end
+    end
     if not e.applies or e.applies(env.unit) then
         decl.value = e.value
         if e.reason then
@@ -221,6 +234,21 @@ local function Row(env, e)
             row.meta = GP().ControlMeta(ctx, "field." .. e[2])
             e.meta(row.meta, decl)
             return Schema.GroupSpec(ctx, row, decl.kind)
+        end
+    elseif e[2] == "textDelimiter" or e[2] == "powerTextDelimiter" then
+        decl.spec = function(ctx)
+            local spec = Schema.GroupSpec(ctx, row, decl.kind)
+            local read = spec.get
+            spec.get = function() return M.TextDelimiterOption(read(), true) end
+            return spec
+        end
+    elseif e[2] == "anchorPoint" then
+        -- Older layouts store only point. Use the same fallback as the live header.
+        decl.spec = function(ctx)
+            local spec = Schema.GroupSpec(ctx, row, decl.kind)
+            local group = env.unit:sub(4)
+            spec.get = function() return MSUF.GF.GetAnchorPoint(GP().Conf(group)) end
+            return spec
         end
     end
     return decl
@@ -251,7 +279,7 @@ local function Alpha(env, e)
     end
     local decl = { kind = "slider", beforeBind = before, enabled = e.enabled,
         reason = e.needs and M.Widgets.TurnOnReason(e.needs, function() return e.enabled(env.unit) end) or nil,
-        row = { "slider", key, default, { e.fade and "" or e[3], 0, 1, 0.05, env.width }, scope = "group", domain = "visual", meta = meta,
+        row = { "slider", key, default, { e.fade and "" or e[3], 0, 1, 0.01, env.width }, scope = "group", domain = "visual", meta = meta,
             get = Read, write = write } }
     return decl
 end
@@ -349,9 +377,22 @@ end)
 Specs.AddRow(ID .. "field.anchortoframe", function(env)
     local gp, ctx, group = GP(), env.ctx, env.unit:sub(4)
     local function Conf() return gp.Conf(gp.CurrentScope()) end -- the write names its group when it happens (parity drives one control over every scope)
+    -- Show imported native names as the same choices the dropdown writes.
+    -- The custom frame box keeps the original text until the user edits it.
+    local function Target()
+        local value = gp.Conf(group).anchorToFrame
+        if not value or value == "" or value == "UIParent" or value == "UI_Parent" or value == "WorldFrame" then return "FREE" end
+        local unit = type(value) == "string" and value:match("^MSUF_(%a+)$")
+        if unit and unit ~= "FREE" then
+            for _, item in ipairs(gp.GF_ANCHOR_TO) do
+                if item.value == unit then return unit end
+            end
+        end
+        return value
+    end
     return { kind = "dropdown", row = { "dropdown", "anchorTo", nil,
-        { "Attach to", function() return M.AnchorTargetValues(gp.GF_ANCHOR_TO, gp.Conf(group).anchorToFrame) end, env.width },
-        scope = "group", domain = "rebuild", customSetReason = NORMALIZES, get = function() return gp.Conf(group).anchorToFrame or "FREE" end,
+        { "Attach to", function() return M.AnchorTargetValues(gp.GF_ANCHOR_TO, Target()) end, env.width },
+        scope = "group", domain = "rebuild", customSetReason = NORMALIZES, get = Target,
         write = { source = Conf, convert = function(value) if value ~= "FREE" then return value end end,
             after = function() gp.QueueGF(gp.CurrentScope(), "rebuild") end }, --[[schema setter: H4.GroupLayout.7]]
         meta = gp.ControlMeta(ctx, "field.anchorToFrame") } }
@@ -447,8 +488,14 @@ end
 local function AnchorBox(env)
     return { kind = "custom", build = function(ctx, row, width, Active, Enabled)
         local options = M.GroupLayoutParts.CustomAnchorOptions(ctx, 0, 0, width - 110)
-        local read = options.getValue
+        local read, write = options.getValue, options.setValue
         options.getValue = function() if Active() then return read() end end
+        -- Typing, picking and clearing all change the adjacent Attach to list.
+        options.setValue = function(value)
+            write(value)
+            env.ui:RefreshSelection()
+        end
+        options.clearValue = function() options.setValue("") end
         options.canWrite = function() return Enabled() and not M.IsConfigCombatLocked() end
         local editor = M.UnitSectionsShared.CustomAnchorEditor(ctx, row, options)
         editor.box._msuf2ControlSchema.id = env.setting.control
@@ -570,6 +617,10 @@ Specs.Late(function()
                     local meta = GP().ControlMeta(ctx, path, "setting")
                     return { id = meta.controlId, kind = "button", labelKey = label, scope = "group", applyDomain = "geometry",
                         setting = Schema.GroupKeys("growth"), meta = meta }
+                end,
+                selected = function()
+                    local gp = GP()
+                    return (gp.Conf(gp.CurrentScope()).growth or "DOWN") == info.value
                 end,
                 action = function() GP().Set(GP().CurrentScope(), "growth", info.value, "geometry") end }
         end)

@@ -192,13 +192,15 @@ end
 local HpOn = Specs.GroupLayout.Flag("showHPText", true)
 local function PowerTextOn() return M.GroupBarsParts.IsPowerTextEnabled() end
 local TEXT = { hp = { on = HpOn }, power = { on = PowerTextOn } }
--- The short numbers switch means something once a slot shows a number.
-local function Numeric(info)
+-- Enable format changes only when at least one visible slot uses that format.
+local function HasValue(info, percent)
     return function(scope)
         if not info.on(scope) then return false end
         for _, slot in pairs(info.slots) do
             local mode = Page().Val(scope:sub(4), slot.key, slot.default)
-            if mode ~= "NONE" and mode ~= "PERCENT" then return true end
+            if percent then
+                if M.GroupBarsParts.TextModeHasPercent(mode) then return true end
+            elseif mode ~= "NONE" and mode ~= "PERCENT" then return true end
         end
         return false
     end
@@ -207,11 +209,12 @@ local TEXT_PLAIN = {
     { "switch", "showHPText", true, "Show HP Text", domain = "font" },
     { "dropdown", "textDelimiter", " / ", "Delimiter", enabled = HpOn, values = function() return Page().DELIMITER_VALUES end },
     { "toggle", "hpTextReverse", false, "Reverse order", enabled = HpOn },
-    { "toggle", "healthTextDecimals", false, "Decimal percent", enabled = HpOn },
-    { "toggle", "hpFullValueShort", true, "Short numbers", domain = "font", enabled = Numeric(TEXT.hp) },
+    { "toggle", "healthTextDecimals", false, "Decimal percent", enabled = HasValue(TEXT.hp, true), value = { "Text slots", "Percent" } },
+    { "toggle", "hpFullValueShort", true, "Short numbers", domain = "font", enabled = HasValue(TEXT.hp), value = { "Text slots", "Current" } },
     { "slider", "textLayer", 5, "Layer (0-30)", 0, 30, 1, domain = "font", enabled = HpOn },
     { "dropdown", "powerTextDelimiter", " / ", "Delimiter", enabled = PowerTextOn, values = function() return Page().DELIMITER_VALUES end },
-    { "toggle", "powerFullValueShort", true, "Short numbers", domain = "font", path = "text.power.full_value_short", enabled = Numeric(TEXT.power) },
+    { "toggle", "powerFullValueShort", true, "Short numbers", domain = "font", path = "text.power.full_value_short", enabled = HasValue(TEXT.power),
+        value = { "Text slots", "Current" } },
     { "slider", "powerTextLayer", 2, "Layer (0-30)", 0, 30, 1, domain = "font", enabled = PowerTextOn },
 }
 local SLOT = "Resolves the currently selected record or text slot at input time."
@@ -265,7 +268,8 @@ local SLOT_ROWS = {
                 local value = tonumber(gp.Val(group, key, nil))
                 return value and value > 0 and value or tonumber(gp.Val(group, info.sizeKey, info.sizeDefault)) or info.sizeDefault
             end,
-            write = { call = gp.Set, group = true, args = { "font" }, resolve = Target(key) } --[[schema setter: H4.GroupBars.11]] }, info.on
+            write = { call = gp.Set, group = true, args = { "font" }, resolve = Target(key) } --[[schema setter: H4.GroupBars.11]] },
+            function(scope) return info.on(scope) and gp.Val(scope:sub(4), slot.key, slot.default) ~= "NONE" end
     end,
 }
 
@@ -325,8 +329,10 @@ Specs.Late(function()
                     local side = env.setting.textSlot or "center"
                     local row, enabled = build(env, info, info.slots[side], side)
                     return { kind = row[1], row = row, enabled = enabled, values = LISTS[row[1]] and row[4][2] or nil,
-                        value = field == "hide_percent" and { M.UnitEditorRows.SlotLabel(side, info.label), "Percent" } or nil,
-                        beforeBind = Specs.Relabel(env.setting, row[4][1]) }
+                        value = field == "hide_percent" and { M.UnitEditorRows.SlotLabel(side, info.label), "Percent" }
+                            or field == "size" and { M.UnitEditorRows.SlotLabel(side, info.label), "Value" } or nil,
+                        beforeBind = Specs.Relabel(env.setting, row[4][1], field == "mode" and
+                            Specs.TextFormat(env.unit, kind == "power", info.slots[side].hidePercentKey) or nil) }
                 end)
             end
         end

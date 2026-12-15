@@ -56,6 +56,7 @@ end
 local TrackSectionRefresh = M.TrackCollapsibleRefresh
 local OnOffBadge, BadgeNumber = M.OnOffBadge, M.BadgeNumber
 local function NewScopeCopyPopup(ctx, copy)
+    local destination
     return Shared.MakeScopeCopyPopup(copy, {
         controlDomain = "group",
         controlPageKey = ctx and ctx.key,
@@ -66,26 +67,32 @@ local function NewScopeCopyPopup(ctx, copy)
         categories = GF_COPY_CATEGORIES,
         scopes = M.gfCopyScopes,
         targets = SCOPE_VALUES,
-        targetWidths = { party = 58, raid = 58, mythicraid = 70 },
+        targetWidth = 172,
         sourceKey = CurrentScope,
         sourceLabel = ScopeLabel,
         targetLabelText = ScopeShortLabel,
         isTargetVisible = function(kind, source) return kind ~= source end,
         categoryRowsPerColumn = 6,
         categoryColumnWidth = 205,
-        categoryWidth = 150,
+        categoryWidth = 188,
+        categoryLabel = "Keeps position and visibility",
+        runLabel = "Copy selected",
+        requireTarget = true,
+        selectedTarget = function() return destination end,
         onPopupCreated = function(popup)
             popup._msuf2GuidedNoScroll = true
+            popup:HookScript("OnHide", function() destination = nil end)
         end,
-        onTargetClick = function(kind, api, popup)
-            local function RunCopy()
-                if CopyGroupSettings(CurrentScope(), kind, M.gfCopyScopes) then
-                    RefreshContext(ctx)
-                    if M.ShowStatusFeedback then M.ShowStatusFeedback(M.Format("Copied to %s", ScopeShortLabel(kind)), "ok", 1.3, true) end
-                end
-            end
-            M.RunWithHistory("Copy Group Settings", "group:copy:" .. tostring(CurrentScope()) .. ":" .. tostring(kind), RunCopy)
+        onTargetClick = function(kind) destination = kind end,
+        onRun = function(_, popup)
+            local source, kind = CurrentScope(), destination
+            if not kind or source == kind or M.BlockCombatAction() then return end
+            local function RunCopy() return CopyGroupSettings(source, kind, M.gfCopyScopes) end
+            if not M.RunWithHistory("Copy Group Settings", "group:copy:" .. source .. ":" .. kind, RunCopy) then return end
             popup:Hide()
+            RefreshContext(ctx)
+            M.GroupEditor.Open(kind)
+            if M.ShowStatusFeedback then M.ShowStatusFeedback(M.Format("Copied to %s", ScopeShortLabel(kind)), "ok", 1.3, true) end
         end,
     })
 end

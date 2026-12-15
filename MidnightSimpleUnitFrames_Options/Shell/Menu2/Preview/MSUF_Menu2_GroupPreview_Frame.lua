@@ -352,18 +352,26 @@ end
 
 local CELL_SAMPLE = { hpMax = 1000000, powerMax = 100, absorb = 125000, healAbsorbPct = 0.07, tempMaxPct = 0.20,
     powerColor = { 0.13, 0.27, 0.67 } }
+local function PrepareCellSample(frame, cell)
+    local scene = cell.sampleInputs
+    scene.engineConfig = M.PreviewHelpers.PrepareGroupSceneSamples(frame, cell, scene)
+end
 function Stage.RenderCell(st, env)
         local mock, scene, self, kind = st.mock, st.scene, st.self, st.kind
         local root = self._scene
         if not root then
-            root = scene.gf.NewPreviewScene(mock)
+            -- Rebind the artwork to the handles and pick one status sample per slot on every repaint.
+            root = scene.gf.NewPreviewScene(mock, function() self:RequestRefresh() end)
             self._scene = root
         end
-        root:Activate()
-        local cell = root:Group(kind)
+        -- A suspended root remembers its last requested rows. Drop that
+        -- request before activation so it cannot paint the previous sample.
+        local active = root:IsActive()
         for other, group in pairs(root.groups) do
-            if other ~= kind and group:IsActive() then group:Hide() end
+            if not active or (other ~= kind and group:IsActive()) then group:Hide() end
         end
+        if not active then root:Activate() end
+        local cell = root:Group(kind)
         local names, classes = env.GF_PREVIEW_NAMES, env.GF_PREVIEW_CLASSES
         local sample = self._msufGFCellSample
         if not sample then
@@ -377,8 +385,9 @@ function Stage.RenderCell(st, env)
         -- absorb amount scale the value texts; while the animation runs the animated fraction drives the current
         -- value on that live maximum.
         local live = scene.liveData
-        sample.name = live and live.name or names[5]
-        sample.class = live and live.class or classes[((kind == "party" and 5 or 2) % #classes) + 1]
+        sample.player = st.conf.showPlayer ~= false
+        sample.name = live and live.name or names[sample.player and 5 or 2]
+        sample.class = live and live.class or (not sample.player and "MAGE") or classes[((kind == "party" and 5 or 2) % #classes) + 1]
         sample.hpMax = live and live.hpMax or CELL_SAMPLE.hpMax
         sample.powerMax = live and live.powerMax or CELL_SAMPLE.powerMax
         sample.absorb = live and live.absorb or CELL_SAMPLE.absorb
@@ -397,12 +406,13 @@ function Stage.RenderCell(st, env)
             ignoreOocFade = true, fit = true,
         })
         root:SetClock(self._animationEnabled == true and self._animationElapsed or nil, true)
+        -- Show applies the spec and paints synchronously, including on first use.
+        cell.prepareSample, cell.sampleInputs = PrepareCellSample, scene
         cell:Show(1, { immediate = true, reason = st.reason })
+        cell.prepareSample, cell.sampleInputs = nil, nil
         local frames = cell:Frames()
         local frame = frames and frames[1]
         if frame then
-            scene.engineConfig = M.PreviewHelpers.PrepareGroupSceneSamples(frame, cell, scene)
-            cell:RefreshData()
             -- Capture the live Power painter's configured colour once per settings refresh.
             -- The scene then reuses it on animation ticks without another query or call.
             local power = MSUF.UF.elements.Power
@@ -525,7 +535,7 @@ function Stage.PrepareCellSamples(st, env, sample)
         if portrait.castSpellIcon then
             portrait.texture = scene.S.CurrentSpellTexture(st.kind)
             portrait.l, portrait.r, portrait.t, portrait.b = 0.08, 0.92, 0.08, 0.92
-        elseif cfg.render == "2D" and SetPortraitTexture then -- 3D draws the player model
+        elseif sample.player and cfg.render == "2D" and SetPortraitTexture then -- 3D draws the player model
             local snapshot = st.self._portraitSnapshot
             if not snapshot then
                 snapshot = PixelLayoutRegion(st.mock:CreateTexture(nil, "ARTWORK"))
@@ -538,7 +548,7 @@ function Stage.PrepareCellSamples(st, env, sample)
             if not issecretvalue(art) and (type(art) == "number" or type(art) == "string") then portrait.texture = art end
         end
     end
-    sample.player, sample.leader, sample.assist, sample.statusSelection = true, true, true, "all"
+    sample.leader, sample.assist, sample.statusSelection = true, true, "all"
     sample.raidTarget, sample.raidGroup, sample.incomingRes, sample.pvp, sample.level = 1, 3, true, "Alliance", 80
     local regions = sample.statusRegions
     for i = 1, #env.statusHandles do
@@ -548,6 +558,9 @@ function Stage.PrepareCellSamples(st, env, sample)
         regions[i] = row
         row.field = ENGINE_STATUS_FIELDS[spec.value] or spec.value
         row.anchor = status and status.anchor
+        if st.self._msuf2SmartEditor then
+            row.x, row.y = status and status.x or 0, status and status.y or 0
+        end
         row.shown = status and status.enabled == true and env.StatusSpecInMode(spec, scene.statusSpec) or false
         if row.shown and spec.value == "roleIcon" then
             row.shown = MSUF.UFStatusRuntime.RoleVisible(status, scene.previewRole)
@@ -569,7 +582,23 @@ function Stage.ConfigureStatusHandles(st, env)
     local rows = st.self._msufGFCellSample.statusRegions
     for i = 1, #handles do
         local row = rows[i]
-        bind(handles[i], mock, frame[row.field], scale, row.anchor)
+        local handle, visual = handles[i], frame[row.field]
+        local bound = bind(handle, mock, visual, scale, row.anchor)
+        if st.self._msuf2SmartEditor then
+            -- One sample per placement. The engine just painted the original opacity.
+            -- Keep every handle bound so the overlap picker still offers every alternative.
+            row.slot = nil
+            if bound then
+                row.alpha, row.slot = visual:GetAlpha(), i
+                for j = 1, i - 1 do
+                    local prior = rows[j]
+                    if prior.slot and prior.anchor == row.anchor and prior.x == row.x and prior.y == row.y then
+                        row.slot = prior.slot
+                        break
+                    end
+                end
+            end
+        end
     end
 end
 

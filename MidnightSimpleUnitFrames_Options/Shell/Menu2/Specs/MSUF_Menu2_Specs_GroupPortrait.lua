@@ -148,7 +148,7 @@ local function GateReason(gate)
     local portrait = W.TurnOnReason("Portrait", function() return PortraitOn(PartyConf()) end)
     local c = PartyConf
     local notFull = W.SetValueReason("Overlay alignment", "Not Fill bar", function() return not PortraitOn(c()) or not FillsBar(c()) end)
-    local bordered = W.SetValueReason("Border", "Not No border", function() return not PortraitOn(c()) or Bordered(c()) end)
+    local bordered = W.SetValueReason("Border", nil, function() return not PortraitOn(c()) or Bordered(c()) end)
     local map = {
         portrait = { portrait },
         attached = { portrait, W.SetValueReason("Placement", "Attached to bar", function() return Placed(c(), "ATTACHED") end) },
