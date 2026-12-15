@@ -121,7 +121,7 @@ end)()
 local CASTBAR_COPY_SUFFIXES = WL [[
     IconPosition IconSize IconZoom IconOffsetX IconOffsetY IconSpacing IconBorderThickness IconBorderStyle
     IconShape IconFrameLevelOffset SpellNamePosition SpellNameFontSize TextOffsetX TextOffsetY SpellNameMaxWidth
-    SpellNameTruncate TimePosition TimeFontSize TimeOffsetX TimeOffsetY FrameLevelOffset SpellNameColorR
+    SpellNameTruncate TimePosition TimeFontSize TimeOffsetX TimeOffsetY FrameLevelOffset GlowMode SpellNameColorR
     SpellNameColorG SpellNameColorB TimeColorR TimeColorG TimeColorB]]
 --- OffsetX/OffsetY mean two different things depending on the detach state: anchored
 --- to the unit frame they are a relative gap and safe to copy, detached they are an
@@ -208,7 +208,7 @@ local STATUS_CONTROLS = {
         { allowed = function(unit) return unit == "player" or unit == "target" or unit == "targettarget" or unit == "focustarget" or unit == "pettarget"
         or unit == "focus" end, inlineName = true, legacyLayer = "nameTextLayer", colorPrefix = "raidGroupName", copyProps = "show size anchor x y layer",
         copyExtra = WL("raidGroupNameStyle") }),
-    StatusControl("eliteicon", "Elite / Rare", "showEliteIcon", true, "eliteIcon", 20, "TOPRIGHT", STATUS_CORNER_ANCHORS, 2, 2, 7,
+    StatusControl("eliteicon", "Elite / Rare", "showEliteIcon", true, "eliteIcon", 20, "TOPRIGHT", STATUS_LEVEL_ANCHORS, 2, 2, 7,
         "MSUF_RefreshEliteIconFrames",
         { allowed = function(unit) return unit == "target" or unit == "focus" or unit == "targettarget" or unit == "focustarget" or unit == "pettarget"
         or unit == "boss" end, iconStyle = "eliteIconStyle", defaultIconStyle = "BLIZZARD", customIcon = "eliteIconCustomIcon" }),

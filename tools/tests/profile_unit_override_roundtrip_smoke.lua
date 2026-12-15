@@ -22,11 +22,20 @@ db.player.fadeInOnShow, db.target.fadeInOnShow = true, false
 db.general.castbarFadeEnabled, db.general.castbarPlayerShowSpellRank, db.general.castbarPlayerShowTargetName = true, false, true
 db.general.castbarPlayerTargetNameFontSize, db.general.castbarPlayerTargetNameOffsetX = 13, 0
 db.general.castbarPlayerTargetNameOffsetY = -9
+db.general.castbarTargetGlowMode = "OFF"
+db.general.gcdBarColorEnabled, db.general.gcdBarColor = true, { .21, .34, .55 }
+db.bars.classPowerTextAlign, db.target.eliteIconAnchor = "RIGHT", "NAMELEFT"
+local layout = db.auras3.perUnit.target.layout
+layout.buffIconOpacityPercent, layout.debuffIconOpacityPercent = 0, 68
 local function CheckFeatureDefaults(world)
     local profile = world.env.MSUF_DB
     assert(profile.player.fadeInOnShow == true and profile.target.fadeInOnShow == false, "explicit appearance overrides were lost")
     for _, scope in ipairs(fadeScopes) do assert(profile[scope].fadeInOnShow ~= nil, "roundtrip lacks fade default: " .. scope) end
     local g = profile.general
+    assert(g.castbarTargetGlowMode == "OFF" and g.gcdBarColorEnabled and g.gcdBarColor[2] == .34, "castbar overrides lost")
+    assert(profile.bars.classPowerTextAlign == "RIGHT" and profile.target.eliteIconAnchor == "NAMELEFT", "text or elite anchor lost")
+    local lane = profile.auras3.perUnit.target.layout
+    assert(lane.buffIconOpacityPercent == 0 and lane.debuffIconOpacityPercent == 68, "aura lane opacities lost")
     assert(g.castbarFadeEnabled == true and g.castbarPlayerShowSpellRank == false and g.castbarPlayerShowTargetName == true,
         "explicit castbar feature choices were lost")
     assert(g.castbarPlayerTargetNamePosition == "BELOW" and g.castbarPlayerTargetNameAlign == "RIGHT"
