@@ -253,8 +253,10 @@ local GOVERNED = {
             .. " focusKickTextSize focusKickIconWidth focusKickIconOffsetX focusKickIconOffsetY" },
     },
     unit = {
-        -- The focus override switch shares the color's section on Vanilla only; elsewhere nothing of the Castbar is marked.
-        Castbar = client == "Vanilla" and { focusCastbarOverrideEnabled = "focusCastbarOverrideColor" } or {},
+        Castbar = {
+            playerCastbarOverrideEnabled = "playerCastbarOverrideMode playerCastbarOverrideB",
+            focusCastbarOverrideEnabled = client == "Vanilla" and "focusCastbarOverrideColor" or nil,
+        },
         ["HP Text"] = { hpTextMouseover = "hpTextMouseoverFadeIn hpTextMouseoverFadeOut" },
         ["Power Text"] = { powerTextMouseover = "powerTextMouseoverFadeIn powerTextMouseoverFadeOut" },
     },

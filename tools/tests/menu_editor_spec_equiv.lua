@@ -145,7 +145,10 @@ local function Restore(dst, src)
 end
 local function Diff(a, b, path, out)
     if type(a) == "table" and type(b) == "table" then
-        for key in pairs(a) do Diff(a[key], b[key], path .. "." .. tostring(key), out) end
+        -- Most saved scalars are identical. Avoid constructing a path for every unchanged field on every click.
+        for key, value in pairs(a) do
+            if value ~= b[key] then Diff(value, b[key], path .. "." .. tostring(key), out) end
+        end
         for key in pairs(b) do if a[key] == nil then Diff(nil, b[key], path .. "." .. tostring(key), out) end end
     elseif a ~= b and not path:find("_msufA3LocalStyleFromShared_v1", 1, true) and not path:find("general._fontScopeKey", 1, true) then
         -- That marker is the aura page build's own migration stamp (it runs on the first refresh of a built
@@ -180,10 +183,32 @@ end
 local taken = { previewField = 0, groupButton = 0, groupNeeds = 0, hidden = 0, segment = 0, spellPainter = 0, selector = 0,
     previewSwitch = 0, hiddenShape = 0, owed = 0, ephemeral = 0, greyed = 0 }
 
+-- A dynamic provider can supply headings and disabled entries. Never send the entry table itself to a setter.
+local function Choice(item)
+    if type(item) ~= "table" then return item end
+    if item.header or item.categoryHeader then return end
+    local disabled, enabled = item.disabled, item.enabled
+    if type(disabled) == "function" then disabled = disabled(item) ~= false end
+    if disabled == nil then
+        if type(enabled) == "function" then enabled = enabled(item) or false end
+        disabled = enabled == false
+    end
+    if disabled then return end
+    if item.value ~= nil then return item.value end
+    if item.key ~= nil then return item.key end
+    if item[2] ~= nil then return item[2] end
+    return item[1]
+end
+local function Choices(values)
+    if type(values) == "function" then values = values() end
+    assert(type(values) == "table", "dropdown provider is inactive or returned no list")
+    return values
+end
 local function Describe(widget, holder, reason)
     local out = { type = widget:GetObjectType(), kind = widget._msuf2ControlKind, height = holder:GetHeight() }
     -- The greyed row's "Needs:" line: a spec row must carry the page's disabled reason (decl.reason).
     out.needs = holder.needsLine and holder.needsLine:IsShown() and holder.needsLine.needs or nil
+    out.needsKey = out.needs and holder.needsLine.goal and holder.needsLine.goal.key
     -- The hover reason of a greyed row, the frame's included (a turned-off frame answers its own reason alone).
     out.reason = reason
     local title = widget._msuf2Title or widget._msuf2Label
@@ -197,9 +222,8 @@ local function Describe(widget, holder, reason)
     local kind = widget._msuf2CommandAction and widget._msuf2CommandAction.kind
     if kind == "dropdown" then
         out.value, out.searchable, out.preview = widget:GetValue(), widget._msuf2DropdownSearchable, type(widget.values)
-        local values = type(widget.values) == "function" and widget.values() or widget.values
         out.choices = {}
-        for _, item in ipairs(values or {}) do out.choices[#out.choices + 1] = type(item) == "table" and (item.value or item[1]) or item end
+        for _, item in ipairs(Choices(widget.values)) do out.choices[#out.choices + 1] = Choice(item) end
         out.shown = widget._msuf2Label and widget._msuf2Label:GetText()
     elseif kind == "textinput" then
         out.text, out.commitOnBlur = widget:GetText(), widget._msuf2CommitOnBlur
@@ -301,11 +325,10 @@ function M.EditorPilot.OpenTool(...)
     toolResult = OpenTool(...)
     return toolResult
 end
-local function Pick(widget)
-    local values = type(widget.values) == "function" and widget.values() or widget.values
-    for _, item in ipairs(values or {}) do
-        local value = type(item) == "table" and (item.value ~= nil and item.value or item[1]) or item
-        if value ~= widget:GetValue() then return value end
+local function OtherChoice(values, current)
+    for _, item in ipairs(Choices(values)) do
+        local value = Choice(item)
+        if value ~= nil and value ~= current then return value end
     end
 end
 -- The spell pickers write menu state (the selected spell and multi-spec entry, persisted outside the profile): a write is compared by it
@@ -353,7 +376,7 @@ local function Write(widget, setting)
             end
         end
     elseif kind == "dropdown" then
-        local value = Pick(widget)
+        local value = OtherChoice(widget.values, widget:GetValue())
         if value ~= nil and widget:IsEnabled() then widget._msuf2OnValueChanged(value) end
     elseif kind == "textinput" then
         widget._msuf2OnCommit(widget:GetText() == "Interface/Test/x" and "Interface/Test/y" or "Interface/Test/x")
@@ -362,7 +385,23 @@ local function Write(widget, setting)
         widget._msuf2OnColorChanged(r > 0.5 and 0.1 or 0.9, 0.4, 0.6, a)
     elseif kind == "button" then
         -- A click dispatches the script and its hooks, the click checkpoint of a history button among them.
+        local pick = setting.control:match("%.custom%.pick$")
+        local picker
+        if pick then
+            picker = mw.core.Require("MSUF_EnsureAnchorPicker", "editor spec checks")()
+            World.FireVisibilityScripts(picker)
+        end
+        local enabled = widget:IsEnabled()
         widget:Click("LeftButton")
+        if picker then
+            assert(picker:IsShown() == enabled, "unexpected picker state: " .. setting.control)
+            if enabled then
+                assert(not M.frame:IsShown() and M.minimizedBar._anchorPicker == picker, "Pick did not minimize the menu")
+                World.FireScript(picker, "OnKeyDown", "ESCAPE")
+                assert(not picker:IsShown() and not picker._onPick and not M.minimizedBar._anchorPicker, "Pick did not cancel")
+                assert(M.frame:IsShown() and not M.minimizedBar:IsShown() and ui.scope == SCOPE, "Pick lost the editor")
+            end
+        end
     else
         widget:GetScript("OnClick")(widget)
     end
@@ -1096,7 +1135,12 @@ local function CheckNeeds(out)
     local val = reason and not on and not off and reason:match('^Needs (.+): (.+)$')
     local home = reason and not on and not off and not val and reason:match('^Set in (.+)')
     local name = out.needs:match("^Needs (.-)$")
-    local ok = home and out.needs:match("^Set in ")
+    local nameLimit = reason == "Select a name format with a length limit to change this setting."
+        and out.needsKey and out.needsKey:find("menu2.opt.fonts.global.name.shortening.format", 1, true) == 1
+        and name and (name == "Name format ›" or name:match("^Name format %(.+%) ›$"))
+    local missingSpell = reason == "No spells for current spec" and name == "Spec ›"
+        and out.needsKey and out.needsKey:find("menu2.gf_auras.group.spell.spec", 1, true) == 1
+    local ok = nameLimit or missingSpell or home and out.needs:match("^Set in ")
         or val and name ~= nil
         or (on or off) and name and (not off) == (name:find(" off", 1, true) == nil)
     assert(ok, "a greyed group spec row must show its reason as its needs line: " .. Canon(out))
@@ -1241,8 +1285,14 @@ local stepCases = { renamed = 0, added = 0, status = 0 }
 local frameMark, gcLimit = nil, 0
 local shapes = {}
 -- What a row spec says about itself must agree with what its widget shows and where it points.
-local function CheckDescribed(setting, out, hiddenByShape)
+local function CheckDescribed(setting, out, hiddenByShape, state)
     local id = setting.control
+    if client == "Forever" and state == "spell weakened" and id == "menu2.gf_auras.group.spell.selected.auto_blacklist" then
+        local reason = "The debuff filter workaround for Weakened Soul cannot hide duplicate icons."
+        assert(out.applied == false and out.enabled == false and out.checked == false
+            and out.reason == reason and out.needs == nil and out.needsKey == nil,
+            "Weakened Soul must explain its limitation on hover only: " .. Canon(out))
+    end
     assert(out.applied == nil or out.applied == out.enabled, "the row's gate and its widget disagree: " .. id .. " " .. Canon(out))
     assert(out.needs == nil or out.enabled == false, "a row with a Needs line is not greyed: " .. id)
     CheckGroupButton(setting, out)
@@ -1358,7 +1408,7 @@ for _, part in ipairs(ui.parts) do
                 assert(pageBuilds == 0, "a spec row touched a hidden page: " .. setting.control)
                 local out = Describe(widget, holder, M.Widgets.DisabledReasonText(widget))
                 local hiddenByShape = HiddenByShape(setting)
-                CheckDescribed(setting, out, hiddenByShape)
+                CheckDescribed(setting, out, hiddenByShape, state.name)
                 pageBuilds, built = 0, {}
                 if setting.previewSize and widget._msuf2EditorTool then ClearSizeHandle() end
                 local write = Write(widget, setting)
@@ -1451,10 +1501,7 @@ local function Other(access, value)
     end
     if access.kind ~= "dropdown" then return end
     local values = access.decl.values or access.decl.row and access.decl.row[4][2]
-    for _, item in ipairs(type(values) == "function" and values() or values or {}) do
-        local candidate = type(item) == "table" and (item.value ~= nil and item.value or item[1]) or item
-        if candidate ~= value then return candidate end
-    end
+    return OtherChoice(values, value)
 end
 local function PathValue(root, path, set, value)
     local keys = {}
@@ -1629,6 +1676,13 @@ local function CheckPalette(scope)
         end
         assert(pageBuilds == 0, "a palette header action built a hidden page: " .. part.key)
         assert(part.key ~= "Opacity" or #actions == 2, "the Opacity header actions lost an action")
+        if part.key == "Health" then
+            -- Shared health colors opens Frame Defaults. Changing activeKey alone leaves the unit editor hidden.
+            assert(M.activeKey == "frame_defaults", "the shared health palette lost its owner")
+            assert(M.EditorPilot.Open(scope, inspected) == ui, "the health palette lost the unit editor")
+            mw:RunTimers()
+            assert(M.activeKey == active and ui.inspectorChild:IsVisible(), "the unit inspector did not return")
+        end
     end
     M.activeKey, ui.inspectedKey, M.Widgets.OpenTextQuickSettings = active, inspected, openText
 end

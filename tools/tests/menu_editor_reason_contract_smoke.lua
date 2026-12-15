@@ -146,6 +146,40 @@ do
     priority.anchorMode = nil
 end
 
+-- The empty slot's size is grey. Its link must select the matching slot, never a sibling text.
+do
+    local party, player = db.gf_party, db.player
+    local enabled, show = party.enabled, party.showHPText
+    local partyPower, partyLeft = party.showPowerText, party.powerTextLeft
+    local playerPower, playerLeft = player.showPowerText, player.powerTextLeft
+    party.enabled, party.showHPText = true, true
+    party.showPowerText, party.powerTextLeft = true, "NONE"
+    player.showPowerText, player.powerTextLeft = true, "NONE"
+    for _, task in ipairs({
+        { "uf_player", "uf_editor", "player", "HP Text" },
+        { "uf_player", "uf_editor", "player", "Power Text" },
+        { "raid", "gf_editor", "party", "Health text" },
+        { "raid", "gf_editor", "party", "Power text" },
+    }) do
+        local editor = Editor(task[1], task[2])
+        Show(editor, task[3], task[4])
+        local holder, size = Row(editor, "Left - Font size")
+        local line = assert(holder.needsLine, "no link for left slot")
+        assert(line:IsShown() and line.goal and line.needs == "Choose text first ›", task[3] .. ": " .. tostring(line.needs))
+        local slider = editor.unitEditorWidgets[size.key]
+        assert(W.DisabledReasonText(slider) == "This position is empty. Choose what to display to enable font size.",
+            task[3] .. " unclear font size gate: " .. tostring(W.DisabledReasonText(slider)))
+        World.FireScript(line, "OnClick", "LeftButton")
+        mw:RunTimers()
+        local picked = editor.inspectedSetting
+        assert(picked and picked.textSlot == "left" and picked.control:match("%.slot%.mode$"),
+            "font size link missed the left slot in " .. task[3])
+    end
+    party.enabled, party.showHPText = enabled, show
+    party.showPowerText, party.powerTextLeft = partyPower, partyLeft
+    player.showPowerText, player.powerTextLeft = playerPower, playerLeft
+end
+
 -- UX12 C8-03: aura filters that exclude each other stay switches, and the one a click turned off is named in the status line.
 do
     local said, Feedback = {}, M.ShowStatusFeedback
@@ -194,7 +228,54 @@ do
     if client == "Mainline" then
         db.gf_raid = db.gf_raid or {}
         db.gf_raid.enabled = true
+        local function CheckWrapping(editor, scope, part)
+            Show(editor, scope, part)
+            local holder, perRow = Row(editor, "Per row")
+            local growth = select(2, Row(editor, "Growth"))
+            local bars = select(2, Row(editor, "As Bars"))
+            local function Set(row, value)
+                editor.unitEditorWidgets[row.key]._msuf2CommandAction.set(value)
+                mw:RunTimers()
+            end
+            Set(growth, "UP")
+            assert(holder.needsLine and holder.needsLine:IsShown() and holder.needsLine.goal.key == growth.key)
+            Set(growth, "RIGHTDOWN")
+            assert(editor.unitEditorWidgets[perRow.key]:IsEnabled() and not holder.needsLine:IsShown())
+            Set(bars, true)
+            assert(holder.needsLine:IsShown() and holder.needsLine.goal.key == bars.key)
+            Set(bars, false)
+            assert(editor.unitEditorWidgets[perRow.key]:IsEnabled())
+        end
+        CheckWrapping(ui, "target", "Debuffs")
         local group = Editor("raid", "gf_editor")
+        CheckWrapping(group, "raid", "Buffs")
+        -- A group color must point at this group's selector, including on a
+        -- cold Raid open. A different scope's color must never change.
+        for _, scope in ipairs({ "raid", "mythicraid", "party" }) do
+            local conf = db["gf_" .. scope]
+            local other = scope == "party" and db.gf_raid or db.gf_party
+            local oldMode, oldRed = other.gfBarMode, other.gfDarkR
+            conf.enabled, conf.gfBarMode = true, "class"
+            Show(group, scope, "Health")
+            local mode = select(2, Row(group, "Bar Color Mode"))
+            assert(group.unitEditorWidgets[mode.key]._msuf2CommandAction.get() == "CLASS" and conf.gfBarMode == "class")
+            local holder, color = Row(group, "Health bar color")
+            local line = holder.needsLine
+            assert(line and line.goal and line.goal.key == mode.key and line.goal.scope == scope, "missing local color mode link")
+            assert(mode.savedKey == "gf_" .. scope .. ".gfBarMode")
+            group.unitEditorWidgets[mode.key]._msuf2CommandAction.set("dark")
+            mw:RunTimers()
+            local swatch = group.inPalette[color]
+            assert(swatch and swatch.enabled() and conf.gfBarMode == "dark", "color missing from palette after changing mode")
+            swatch.set(.23, .42, .61)
+            assert(conf.gfDarkR == .23 and other.gfBarMode == oldMode and other.gfDarkR == oldRed, "group color leaked")
+        end
+        db.gf_raid.spellIndicators = { enabled = true, spec = "auto" }
+        Show(group, "raid", "Spell indicators")
+        local display = Row(group, "Display as")
+        local spec = select(2, Row(group, "Spec"))
+        assert(display.needsLine and display.needsLine.goal and display.needsLine.goal.key == spec.key,
+            "no spell selected and no link back to the specialization")
         Show(group, "raid", "Debuffs")
         Click(group, "Crowd Control")
         Click(group, "Raid In Combat")
@@ -256,10 +337,7 @@ Allow("any one of the Show on castbar switches unlocks them, so there is " .. NO
     "Anchor|Indicator style|Indicator size|Auto-size to castbar height|Interrupt availability markers"
     .. "|Shade cast time after interrupts recover|X offset|Y offset", "all frames")
 Allow("the Offline Members switch or Fade offline members unlocks it, so there is " .. NO_SINGLE, "Opacity", "Offline", "mythicraid|party|raid")
-Allow("the growth direction and the bar layout both gate it, so there is " .. NO_SINGLE, "Buffs|Debuffs", "Per row")
 Allow("the castbar the colors page's Editing selector names gates it, a selector outside this part", "Castbar", "Target text color")
-Allow("the group bar mode gates it with three of its modes, so there is " .. NO_SINGLE, "Health", "Health bar color", "mythicraid|party|raid")
-Allow("any slot showing a number unlocks it, so there is " .. NO_SINGLE, "Health text", "Short numbers", "mythicraid|party|raid")
 Allow("the selected indicator's own switch lives in the indicator list, not in this part", "Status icons",
     "Preview status icons (advanced)|Raid group style|Color by level difficulty|Color by threat|Background|DPS|Healer|Tank")
 -- (UX12 C8-05: the Corner indicators Custom spell rows name the selected slot and its Custom choice, so they need no rule here.)

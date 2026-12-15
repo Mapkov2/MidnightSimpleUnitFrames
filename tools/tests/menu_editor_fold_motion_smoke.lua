@@ -163,6 +163,20 @@ local settled = ShownList()
 ui.listY.entries = nil
 Panels.List.Layout(ui.elementPanel)
 assert(settled ~= shut and settled == ShownList(), "the opened group left shown past the view: " .. settled .. " | a fresh layout: " .. ShownList())
+local function CheckFirstMember()
+    local i = Index("Bars")
+    local y = ui.listScroll:GetVerticalScroll()
+    assert(y <= ui.listY[i] and y + short >= ui.listY[i + 2], "opening Bars at the lower edge left every option below the view")
+end
+CheckFirstMember()
+reduced = true
+World.FireScript(Header("Bars"), "OnClick")
+ui.listScroll:SetVerticalScroll(0)
+Panels.List.Layout(ui.elementPanel)
+World.FireScript(Header("Bars"), "OnClick")
+CheckFirstMember()
+reduced = false
+ui.listScroll:SetVerticalScroll(0)
 ui.listScroll:SetHeight(460)
 Panels.List.Layout(ui.elementPanel)
 
@@ -302,6 +316,22 @@ assert(remembered and remembered[OPENED] == false, "the folded section is not in
 assert(ui:SetScope("target") and ui:SelectPart("Power", true, nil, "all"))
 assert(ui.entries[At(OPENED)].disclosure and not ui.entries[At(OPENED)].expanded, "the target's Power does not share the player's fold")
 assert(ui:SetScope("player") and ui:SelectPart("Power", true, nil, "all"))
+-- A header at the bottom of the inspector must expose its first row on opening.
+do
+    local panel = ui.inspectorPanel
+    local height = panel:GetHeight()
+    panel:SetHeight(130)
+    local first = At(OPENED)
+    ScrollTo(math.max(0, ui.entryTops[first + 1] - 93))
+    World.FireScript(Section(OPENED), "OnClick")
+    M.Theme.StopAllMenuAnimations()
+    assert(ui.entryTops[first + 1] >= panel:GetVerticalScroll() and
+        ui.entryTops[first + 3] <= panel:GetVerticalScroll() + panel:GetHeight(),
+        "opened section hides first setting below inspector")
+    World.FireScript(Section(OPENED), "OnClick")
+    M.Theme.StopAllMenuAnimations()
+    panel:SetHeight(height)
+end
 -- Opening: the rows are listed at once and show as the fold passes them; the count goes.
 change = Into(OPENED)
 refreshes = built.refresh

@@ -65,10 +65,22 @@ local function RevealOpacityColor(scope, kind)
     local link = ui.headingActions and ui.headingActions[heading]
     return Flash(link)
 end
--- A unit page's own controls: the Opacity part's health and power color links, and the blacklist add buttons of the unit's aura workspace.
+-- Keep the two unit-specific preview search links when their old gear buttons are absent.
+-- The index builder derives the links from the same visible settings as the editor.
+Routes.PreviewLinks = {
+    uf_player = { id = "menu2.uf_player.unit.preview.handle.classpower.open_settings",
+        target = "menu2.classpower.advanced.layout.enabled", page = "classpower", label = "Class resource" },
+    uf_arena = { id = "menu2.uf_arena.unit.preview.handle.arenatrinket.open_settings",
+        target = "menu2.uf_arena.unit.trinket.show", page = "uf_arena", label = "PvP Trinket" },
+}
 local function RevealUnitResult(state)
     local page, scope, control, kind, exact = state.page, state.scope, state.control, state.kind, state.exact
     if not kind and not exact.settingKey then
+        local link = Routes.PreviewLinks[page]
+        if link and control == link.id then
+            state.page, state.id = link.page, link.target
+            return
+        end
         local color = control:match("^menu2%." .. page .. "%.section%.transparency%.colors%.(%a+)$")
         if color == "health" or color == "resource" then return RevealOpacityColor(scope, color) end
     end

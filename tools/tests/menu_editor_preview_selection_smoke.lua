@@ -1,4 +1,4 @@
--- Usage: lua5.1 menu_editor_preview_selection_smoke.lua <root> <client> [section 1-5]
+-- Usage: lua5.1 menu_editor_preview_selection_smoke.lua <root> <client> [section 1-6]
 -- The unit and group editors keep their preview in step with the parts list:
 --  1. The preview comes back drawn and wired after an aura list tool (Buffs, Debuffs, Spell indicators). A pick from the list
 --     replaces the selection the tool held, in combat as well; Back keeps the element's own and holds nothing back for a repaint.
@@ -12,8 +12,9 @@
 --     selection behind and marks the region it draws on, named for the part; picking a handle part takes the mark away. The mark
 --     is a child of the frame it marks and finds its region again after a repaint, and moves onto a fill drawn after the pick; a bar
 --     with no size is not marked.
+--  6. Growth stays marked and coincident status samples share a single visible slot while remaining selectable.
 local root, client, only = ...
-assert(root and client, "usage: <root> <client> [section 1-5]")
+assert(root and client, "usage: <root> <client> [section 1-6]")
 only = tonumber(only)
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw, M
@@ -50,6 +51,9 @@ local function Boot()
     M.IsConfigCombatLocked = function() return combat end
     -- The client's visibility: shown with every parent, except below a column that was shown in this frame (until the next timers).
     local probe = mw.env.CreateFrame("Frame")
+    getmetatable(probe).__index.SetHitRectInsets = function(self, left, right, top, bottom)
+        self.hitTop = top
+    end
     getmetatable(probe).__index.IsVisible = function(self) return ChainShown(self) and not (lagging and Under(self, column)) end
     local runTimers = mw.RunTimers
     mw.RunTimers = function(self, ...)
@@ -93,7 +97,11 @@ local function On(ui, key, scope)
 end
 local function MarkText(box)
     local mark = box._msuf2RegionMark
-    return mark and mark:IsShown() and mark.label:GetText() or nil
+    if not mark or not mark:IsShown() then return nil end
+    assert(not mark.label, "a region title is painted over the frame's name and health")
+    local bar = assert(box._msuf2SelectionBar)
+    assert(bar.label:IsShown(), "the selection bar lost its region title")
+    return bar.label:GetText()
 end
 local function SceneDrawn(kind, box)
     local root = kind == "unit" and box._unitSceneRoot or box._scene
@@ -322,9 +330,167 @@ for _, kind in ipairs((only == nil or only == 4) and { "unit", "group" } or {}) 
     assert(not Painted(), kind .. ": opening the whole frame kept the sample")
 end
 
+-- A switch paints its new element after the part list has already selected the row.
+if only == nil or only == 5 then
+    for _, kind in ipairs({ "unit", "group" }) do
+        local scope = kind == "unit" and "player" or "party"
+        local ui, box = OpenEditor(kind, scope)
+        if kind == "group" then On(ui, "Whole group", scope) end
+        local function Switch(key, enabled, turnOn)
+            local part = assert(ui.partByKey[key])
+            M.EditorShellPanels.List.ShowPart(ui, part)
+            local button
+            for _, row in ipairs(ui.listRows) do
+                if row:IsVisible() and row.hit.part == part and not row.hit.setting then button = row.presence break end
+            end
+            if ui.mod.adapter.Presence(part, scope) ~= enabled then
+                if turnOn then button = assert(ui.turnOnButton) end
+                assert(button and button:IsVisible() and button:IsEnabled(), "unavailable switch " .. key)
+                World.FireScript(button, "OnClick", "LeftButton")
+                assert(ui.mod.adapter.Presence(part, scope) == enabled, "switch did not apply " .. key)
+            end
+        end
+        local parts = kind == "unit" and {
+            { "Texture layer", "texLayer" }, { "Texture 2", "texLayer2" }, { "Texture 3", "texLayer3" },
+            { "Castbar", "castbar" }, { "Buffs", "auraBuffs" }, { "status:statusIncomingRes", "statusIncomingRes" },
+        } or { { "Resurrect", "status_resurrectIcon" }, { "Name", "nameText" }, { "Debuffs", "debuff" } }
+        for i, p in ipairs(parts) do
+            ui:SelectPart(p[1]) mw:RunTimers()
+            Switch(p[1], false) mw:RunTimers()
+            Switch(p[1], true, i == 2) mw:RunTimers()
+            local bar = box._msuf2SelectionBar
+            assert(box._selectedHandle and box._selectedHandle._key == p[2], "needed second click on " .. p[1])
+            assert(bar.editX:IsVisible() and bar.editY:IsVisible() and bar.editX:IsEnabled() and bar.editY:IsEnabled())
+            assert(bar.editX:GetText() ~= "" and bar.editY:GetText() ~= "", p[1] .. " has no coordinates")
+        end
+        if kind == "unit" then
+            local key, bar = "Texture 2", box._msuf2SelectionBar
+            box.canvas:SetSize(740, 330)
+            mw.core.UFPreview.Refresh(box, "SETTINGS") mw:RunTimers()
+            ui:SelectPart("Name and texts") mw:RunTimers()
+            Switch("Name and texts", true) mw:RunTimers()
+            ui:SelectPart("Name and texts") mw:RunTimers()
+            assert(box._msuf2PartZoom and box._selectedHandle == box.handleName, "name not focused")
+            Switch("Name and texts", false) mw:RunTimers()
+            assert(not box._msuf2PartZoom and not box._manualZoom and box._mockScale == box._mockAutoScale, "hidden name kept close-up")
+            assert(not bar.editX:IsEnabled() and bar.label:GetText() ~= "No element selected", "hidden name missing from bar")
+            Switch("Name and texts", true) mw:RunTimers()
+            mw.core.UFPreviewZoomPan.SetZoom(box, 2)
+            Switch("Name and texts", false) mw:RunTimers()
+            assert(box._manualZoom == 2, "hiding name replaced a manual zoom")
+            Switch("Name and texts", true) mw:RunTimers()
+            local focus
+            mw.env.GetCurrentKeyBoardFocus = function() return focus end
+            function ui.search:ClearFocus() focus = nil end
+            function ui.search:HasFocus() return focus == self end
+            Switch(key, false) mw:RunTimers()
+            ui:SelectPart("HP Text") mw:RunTimers()
+            focus = ui.search
+            ui.search:SetText("texture") World.FireScript(ui.search, "OnTextChanged", true) mw:RunTimers()
+            Switch(key, true) mw:RunTimers()
+            local layer = box.texLayerHandles[2]
+            assert(box._selectedHandle == layer and not focus, "search blocked texture selection")
+            assert(not box._msuf2PartZoom or box._msuf2OverlayData.target == layer, "stale zoom")
+            assert(tonumber(bar.editX:GetText()) == 0 and tonumber(bar.editY:GetText()) == 0, "texture offset drift")
+            assert(box._msuf2PickedDrag == layer, "first drag could move another texture")
+            M.historyControls.undo:Click("LeftButton") mw:RunTimers()
+            assert(not layer:IsVisible() and not bar.editX:IsEnabled())
+            M.historyControls.redo:Click("LeftButton") mw:RunTimers()
+            assert(box._selectedHandle == layer and bar.editX:IsEnabled(), "redo left texture unselected")
+            ui.search:SetText("") World.FireScript(ui.search, "OnTextChanged", true) mw:RunTimers()
+
+            -- Both layers are at the same TOP anchor. WoW delivers the press to layer 2.
+            local first = box.texLayerHandles[1]
+            local part = ui.partByKey["Texture layer"]
+            M.EditorShellPanels.List.ShowPart(ui, part)
+            for _, row in ipairs(ui.listRows) do
+                if row:IsVisible() and row.hit.part == part and not row.hit.setting then
+                    World.FireScript(row, "OnClick", "LeftButton")
+                    break
+                end
+            end
+            mw:RunTimers()
+            assert(box._selectedHandle == first and layer:IsVisible())
+            local x, y, moving = 110, 110, false
+            mw.env.GetCursorPosition = function() return x, y end
+            mw.env.IsMouseButtonDown = function() return true end
+            mw.env.IsModifierKeyDown = mw.env.IsShiftKeyDown
+            mw.env.IsAltKeyDown = function() return moving end
+            for _, handle in ipairs(box.handles) do
+                if handle == first or handle == layer then
+                    function handle:GetRect()
+                        local k = self:GetEffectiveScale()
+                        return 100 / k, 100 / k, 150 / k, 30 / k
+                    end
+                else
+                    function handle:GetRect() return 0, 0, 8, 8 end
+                end
+            end
+            local function Fire(event, down) World.FireScript(layer, event, "LeftButton", down) end
+            Fire("OnMouseDown") Fire("OnClick", true) Fire("OnDragStart")
+            moving = true
+            local scale = box._mockEffectiveScale * box.canvas:GetEffectiveScale()
+            x, y = x + 36 * scale, y + 15 * scale
+            World.FireScript(box.dragFrame, "OnUpdate", .016)
+            Fire("OnDragStop") Fire("OnMouseUp") Fire("OnClick", false) mw:RunTimers()
+            local p = mw.env.MSUF_DB.player
+            assert(p.texLayerOffsetX == 36 and p.texLayerOffsetY == 15, "first drag missed list selection")
+            assert(p.texLayer2OffsetX == 0 and p.texLayer2OffsetY == 0, "drag moved other layer")
+            assert(not box._msuf2PickedDrag, "drag kept the previous choice pinned")
+
+            -- The canvas ends above the selection bar. Its centre shifts by half
+            -- any height change. Model that link for a 14px icon on a texture.
+            World.FireScript(box.zoomFitButton, "OnClick", "LeftButton")
+            ui:SelectPart("Texture layer") mw:RunTimers()
+            bar:SetWidth(740)
+            bar:LayoutFields()
+            local base, open, choose = bar:GetHeight(), M.Widgets.OpenDropdown
+            local rez = assert(mw.core.UFPreviewSelection.FindHandle(box, "statusIncomingRes"))
+            local hp = assert(mw.core.UFPreviewSelection.FindHandle(box, "hpRight"))
+            for _, h in ipairs({ rez, hp, first }) do
+                function h:GetRect()
+                    local k = self:GetEffectiveScale()
+                    local size = self == rez and 14 or 56
+                    return (110 - size / 2) / k, (110 + (bar:GetHeight() - base - size) / 2) / k, size / k, size / k
+                end
+            end
+            M.Widgets.OpenDropdown = function(owner, rows, current, action)
+                choose = action
+                return open(owner, rows, current, action)
+            end
+            local function MoveChoice(source, target, key, delta)
+                local function Mouse(event) World.FireScript(source, event, "LeftButton") end
+                x, y, moving, choose = 110, 110, false, nil
+                Mouse("OnMouseDown") Mouse("OnMouseUp")
+                M.Widgets.CloseDropdown()
+                assert(choose and choose(target), "missing choice " .. key)
+                mw:RunTimers()
+                assert(ui.inspectedKey == key and box._selectedHandle == target, "incorrect inspected choice " .. key)
+                Mouse("OnMouseDown") Mouse("OnDragStart")
+                assert(box.dragFrame._handle == target, "drag at original point missed " .. key)
+                moving, y = true, 110 + delta * box._mockEffectiveScale * box.canvas:GetEffectiveScale()
+                World.FireScript(box.dragFrame, "OnUpdate", .016)
+                Mouse("OnDragStop") Mouse("OnMouseUp") mw:RunTimers()
+                assert(bar:GetHeight() == base and box._selectedHandle == target and ui.inspectedKey == key, "shifted " .. key)
+                assert(not box._msuf2PickedDrag, "drag did not release " .. key)
+            end
+            local ry, ty = p.incomingResIndicatorOffsetY or 0, p.texLayerOffsetY
+            MoveChoice(first, rez, "status:statusIncomingRes", -62)
+            assert(p.incomingResIndicatorOffsetY == ry - 62 and p.texLayerOffsetY == ty, "Rez drag moved texture")
+            MoveChoice(rez, first, "Texture layer", 34)
+            assert(p.incomingResIndicatorOffsetY == ry - 62 and p.texLayerOffsetY == ty + 34, "texture drag moved Rez")
+            M.Widgets.OpenDropdown = open
+        end
+        Switch(parts[1][1], false) mw:RunTimers()
+        Switch(parts[1][1], true)
+        ui:SelectPart(parts[2][1]) mw:RunTimers()
+        assert(box._selectedHandle and box._selectedHandle._key == parts[2][2], "delayed switch stole a later selection")
+    end
+end
+
 -- 5. A part pick selects in the preview; no handle: no stale selection, a named mark.
 local MARKS = {
-    unit = { scope = "player", handle = "HP Text", handleKey = "hp", marks = { "Whole frame", "Health", "Power", "Absorb and heal prediction",
+    unit = { scope = "player", handle = "HP Text", handleKey = "hpRight", marks = { "Whole frame", "Health", "Power", "Absorb and heal prediction",
         "Borders and highlights" }, unmarked = { "Alt mana bar", "Extra health bar" }, plain = "Opacity",
         predict = "Absorb and heal prediction", thin = { { "Power", "powerBar" } } },
     group = { scope = "party", handle = "Buffs", handleKey = "buff", marks = { "Whole group", "Health", "Heal Prediction", "Absorb (negative)",
@@ -444,6 +610,312 @@ for _, kind in ipairs((only == nil or only == 5) and { "unit", "group" } or {}) 
         thin:SetHeight(height)
         M.PreviewSelectionBar.Refresh(box)
         assert(MarkText(box) == M.Tr(case[1]), kind .. ": the " .. case[1] .. " mark did not come back with the bar's height: " .. tostring(MarkText(box)))
+    end
+end
+-- A history restore emits CONFIG_APPLIED. Let every queued scene repaint run
+-- before counting, as the first draw after Undo alone looked correct.
+local function ExerciseHistory(ui, key, field, check)
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local part, row = Rows.Find(ui, key .. "." .. field)
+    assert(ui:Reveal(ui.scope, part.key, row)) mw:RunTimers()
+    local function Enabled() return not not mw.env.MSUF_DB[key][field] end
+    local function Change(button, expected)
+        assert(button:IsVisible())
+        button:Click("LeftButton") mw:RunTimers()
+        assert(Enabled() == expected, "history missed " .. field)
+        check()
+    end
+    local enabled = Enabled()
+    check()
+    Change(ui.unitEditorWidgets[row.key], not enabled)
+    Change(M.historyControls.undo, enabled)
+    Change(M.historyControls.redo, not enabled)
+    mw.core.EventBus:Publish("PLAYER_REGEN_ENABLED") mw:RunTimers()
+    check()
+end
+-- The test client does not resolve anchors. Place two real samples at a
+-- common physical point, then move one away and verify exact alpha ownership.
+local function CheckContrast(box, selected, obstruction)
+    local prior, targetCenter, otherCenter = obstruction:GetAlpha(), selected.GetCenter, obstruction.GetCenter
+    assert(selected:IsShown() and obstruction:IsShown() and prior > .15)
+    local function Center(region) return 300 / region:GetEffectiveScale(), 200 / region:GetEffectiveScale() end
+    selected.GetCenter, obstruction.GetCenter = Center, Center
+    local function Select(handle) assert(M.PreviewSelectionBar.SelectHandle(box, handle)) end
+    Select(selected)
+    assert(obstruction:GetAlpha() < .15 and selected:IsShown(), selected._key .. " is still obscured")
+    local function Repaint()
+        if box._handles then M.GroupPreviewSelection.RefreshHandleSelection(box)
+        else mw.core.UFPreviewSelection.RefreshVisuals(box) end
+    end
+    obstruction.GetCenter = function() return 10000, 200 end
+    Repaint()
+    assert(obstruction:GetAlpha() == prior, "non-overlapping sample stayed dimmed")
+    obstruction.GetCenter = Center
+    Repaint()
+    assert(obstruction:GetAlpha() < .15, "overlap stayed after repositioning")
+    Select(nil)
+    assert(obstruction:GetAlpha() == prior, "deselect lost opacity")
+    Select(selected)
+    obstruction:SetAlpha(.4)
+    local changed = obstruction:GetAlpha()
+    Select(nil)
+    assert(obstruction:GetAlpha() == changed, "deselection overwrote a repaint")
+    obstruction:SetAlpha(prior)
+    selected.GetCenter, obstruction.GetCenter = targetCenter, otherCenter
+end
+if only == nil or only == 6 then
+    local ui, box = OpenEditor("group", "party")
+    local scope = client == "Mainline" and "mythicraid" or "raid"
+    assert(ui:SetScope(scope)) mw:RunTimers()
+    On(ui, "Whole group", scope)
+    On(ui, "Group Number", scope)
+    On(ui, "Externals", scope)
+    box:Refresh("SETTINGS") mw:RunTimers()
+    local cell = box._mock._cell
+    local ext
+    for _, icon in ipairs(cell._msufGFFrameAuraPreviews) do
+        if icon._sceneAuraLayoutHost == cell._msufGFFrameAuraPreviewHosts.external then ext = icon break end
+    end
+    CheckContrast(box, box._handles.status_showGroupNumber, assert(ext))
+end
+if only == nil or only == 6 then
+    local ui, box = OpenEditor("unit", "player")
+    local conf = mw.env.MSUF_DB.player
+    conf.statusDeadTextEnabled, conf.statusGhostTextEnabled = true, true
+    conf.statusTextAnchor, conf.statusGhostTextAnchor = "CENTER", "CENTER"
+    conf.statusTextOffsetX, conf.statusTextOffsetY = 0, 0
+    conf.statusGhostTextOffsetX, conf.statusGhostTextOffsetY = 0, 0
+    box:RequestRefresh("SETTINGS") mw:RunTimers()
+    On(ui, "status:statusIncomingRes", "player")
+    CheckContrast(box, box.statusHandles.statusIncomingRes, box.mock.icons.statusText)
+    ExerciseHistory(ui, "player", "portraitBgEnabled", function()
+        local handles, visible = box.statusHandles, 0
+        local slot = assert(handles.statusText._msuf2StatusSlot)
+        assert(handles.statusGhostText._msuf2StatusSlot == slot, "ghost lost its overlapping hit target")
+        for key, h in pairs(handles) do
+            if h._msuf2StatusSlot == slot and box.mock.icons[key]:GetAlpha() > 0 then visible = visible + 1 end
+        end
+        assert(visible == 1, "unit status slot shows " .. visible .. " samples")
+    end)
+end
+if only == nil or only == 6 then
+    local ui, box = OpenEditor("group", "party")
+    On(ui, "Whole group", "party")
+    ui:SelectPart("Whole group") mw:RunTimers()
+    local conf = M.GroupPage.Conf("party")
+    local function GrowthButtons()
+        local buttons = {}
+        for id, control in pairs(ui.currentRows.controls) do
+            local option = id:match("growth%.option%.(%a+)")
+            if option then buttons[option:upper()] = control end
+        end
+        return buttons
+    end
+    local function CheckGrowth()
+        local buttons = GrowthButtons()
+        for _, name in ipairs({ "DOWN", "LEFT", "UP", "RIGHT" }) do
+            assert(buttons[name]._msuf2Active == (name == conf.growth), "wrong active growth " .. name .. " for " .. conf.growth)
+        end
+    end
+    CheckGrowth()
+    GrowthButtons().LEFT:Click("LeftButton") mw:RunTimers()
+    assert(conf.growth == "LEFT", "direction click missed party")
+    CheckGrowth()
+    conf.growth = "UP"
+    ui:RefreshSelection() mw:RunTimers()
+    CheckGrowth()
+    local preview = mw.core.UFPreview
+    local getLive = preview.LiveUnitData
+    preview.LiveUnitData = function() return { name = "OwnName", class = "ROGUE", hp = .97 } end
+    conf.showPlayer = true
+    box:RequestRefresh("SETTINGS") mw:RunTimers()
+    ExerciseHistory(ui, "gf_party", "showPlayer", function()
+        local player = M.GroupPage.Conf("party").showPlayer ~= false
+        local sample = box._msufGFCellSample
+        assert(sample.player == player and (sample.name == "OwnName") == player, "party visibility still shows the wrong member")
+        assert((sample.hpPct == .97) == player, "party still uses hidden player HP")
+    end)
+    preview.LiveUnitData = getLive
+    conf = M.GroupPage.Conf("party")
+    conf.showPlayer = true
+    ui:SelectPart("Whole group") mw:RunTimers()
+    conf.resurrectX, conf.resurrectY, conf.resurrectAnchor = 0, 0, "CENTER"
+    local coincident = { "Raid Marker", "Ready Check", "Summon", "Resurrect", "Dead Text", "AFK Text", "Ghost Text", "DND Text" }
+    local stack = {}
+    for _, name in ipairs(coincident) do
+        On(ui, name, "party")
+        stack[name] = true
+    end
+    local function CheckSlot(want)
+        local visible, count, hits = nil, 0, 0
+        for _, handle in ipairs(box._msufGFRenderState.statusHandles) do
+            local spec = handle._statusSpec
+            if stack[spec.text] then
+                hits, stack[spec.text] = hits + 1, handle
+                assert(handle:IsShown(), spec.text .. " lost its hit area")
+                assert(not handle._label:IsShown(), "overlapping caption " .. spec.text)
+                if handle._msufEngineVisual:GetAlpha() > 0 then visible, count = spec.text, count + 1 end
+            end
+        end
+        assert(hits == #coincident, "incomplete status stack")
+        assert(count == 1 and (not want or visible == want), "status slot shows " .. count .. " samples, last " .. tostring(visible))
+    end
+    CheckSlot()
+    ExerciseHistory(ui, "gf_party", "deadBgEnabled", function() CheckSlot("Raid Marker") end)
+    for _, name in ipairs(coincident) do
+        ui:SelectPart(name) mw:RunTimers()
+        CheckSlot(name)
+        box:Refresh("SETTINGS") mw:RunTimers()
+        CheckSlot(name)
+    end
+    for _, handle in ipairs(box._handleList) do
+        assert((handle.hitTop or 0) >= 0, "hidden label catches clicks above " .. handle._key)
+    end
+    -- The fake screen puts all eight hit rectangles under the same point.
+    -- WoW sends the second press to the front button even for a hidden choice.
+    local x, y, choose, choices, dragging
+    local env, driver, open = mw.env, box._dragFrame, M.Widgets.OpenDropdown
+    env.IsModifierKeyDown = env.IsShiftKeyDown
+    env.IsAltKeyDown = function() return dragging end -- bypass the magnetic guides during the drag
+    env.IsMouseButtonDown = function() return true end
+    env.GetCursorPosition = function() return x, y end
+    for _, h in ipairs(box._handleList) do
+        local left = h._statusSpec and stack[h._statusSpec.text] and 50 or 300
+        h.GetRect = function() return left, 50, 16, 16 end
+        h.GetEffectiveScale = function() return 2 end
+        if left == 50 then
+            -- The fake client does not resolve anchors. A centered handle's
+            -- screen edges must follow SetPoint for the geometry-based write.
+            h.GetLeft = function(self)
+                return (box._mock:GetWidth() - self:GetWidth()) / 2 + select(4, self:GetPoint(1))
+            end
+            h.GetBottom = function(self)
+                return (box._mock:GetHeight() - self:GetHeight()) / 2 + select(5, self:GetPoint(1))
+            end
+            h.GetTop = function(self) return self:GetBottom() + self:GetHeight() end
+        end
+        h._msufPreviewSnapInsetX, h._msufPreviewSnapInsetY = 0, 0
+    end
+    M.Widgets.OpenDropdown = function(owner, rows, current, action)
+        choose, choices = action, {}
+        for _, item in ipairs(rows) do choices[item.value] = true end
+        return open(owner, rows, current, action)
+    end
+    for _, name in ipairs(coincident) do
+        local target = stack[name]
+        local top = stack[name == "DND Text" and "Dead Text" or "DND Text"]
+        local function Fire(event, down) World.FireScript(top, event, "LeftButton", down) end
+        x, y, choose = 110, 110, nil
+        Fire("OnMouseDown") Fire("OnClick", true)
+        Fire("OnMouseUp") Fire("OnClick", false)
+        assert(choose and choices[target], "picker missed " .. name)
+        M.Widgets.CloseDropdown()
+        choose(target) mw:RunTimers()
+        assert(box._selectedHandle == target and ui.inspectedKey == name, "wrong choice for " .. name)
+        CheckSlot(name)
+        -- A bound setting leaves a scoped cursor. The next movement must
+        -- not be silently folded into that change on release.
+        local old = M.GroupPage.Conf("party").deadBgEnabled
+        M.CaptureHistory("Party toggle", "test:party:toggle", function()
+            M.GroupPage.Conf("party").deadBgEnabled = not old
+        end, "gf_party.deadBgEnabled")
+        local count = M.GetHistoryState().undoCount
+        if name == coincident[1] then
+            World.FireScript(box, "OnKeyDown", "RIGHT") mw:RunTimers()
+            assert(M.GetHistoryState().undoCount == count + 1, "arrow after scoped setting lost undo")
+            M.historyControls.undo:Click("LeftButton") mw:RunTimers()
+            assert((M.GroupPage.Conf("party")[target._statusSpec.x] or 0) == 0, "arrow undo missed the selected icon")
+            -- Arm the overlapping target again after restoring history.
+            Fire("OnMouseDown") Fire("OnMouseUp")
+            M.Widgets.CloseDropdown()
+            choose(target) mw:RunTimers()
+        end
+        Fire("OnMouseDown") Fire("OnClick", true) Fire("OnDragStart")
+        assert(driver._handle == target, "top control stole " .. name)
+        dragging = true
+        local scale = target._previewWriteScale * target._dragScale
+        x, y = x + 23 * scale, y + 5 * scale
+        World.FireScript(driver, "OnUpdate", .016)
+        Fire("OnDragStop") Fire("OnMouseUp") Fire("OnClick", false) mw:RunTimers()
+        local function CheckMove(moved)
+            local settings = M.GroupPage.Conf("party")
+            for _, h in pairs(stack) do
+                local spec, shifted = h._statusSpec, moved and h == target
+                assert((settings[spec.x] or 0) == (shifted and 23 or 0) and (settings[spec.y] or 0) == (shifted and 5 or 0),
+                    "dragging " .. name .. " left wrong offsets for " .. spec.text)
+            end
+        end
+        dragging = false
+        CheckMove(true)
+        assert(M.GetHistoryState().undoCount == count + 1, "drag after scoped setting lost undo " .. name)
+        assert(target._msufEngineVisual:GetAlpha() > 0, "dragged sample missing " .. name)
+        M.historyControls.undo:Click("LeftButton") mw:RunTimers()
+        CheckMove(false)
+        assert(M.GroupPage.Conf("party").deadBgEnabled == not old, "undo reverted the preceding control " .. name)
+        CheckSlot(name)
+    end
+    M.Widgets.OpenDropdown = open
+    -- Drag across the midpoint between two anchors. The user's chosen
+    -- corner remains the reference for the fields, including after redo.
+    On(ui, "Leader", "party")
+    ui:SelectPart("Leader") mw:RunTimers()
+    local crown
+    for _, h in ipairs(box._msufGFRenderState.statusHandles) do
+        if h._statusSpec.text == "Leader" then crown = h end
+    end
+    local spec = assert(crown)._statusSpec
+    local party = M.GroupPage.Conf("party")
+    M.CaptureHistory("Size", "test:party:leader", function()
+        party[spec.anchor], party[spec.x], party[spec.y], party[spec.size] = "TOPRIGHT", 0, 0, 8
+    end, "gf_party." .. spec.size)
+    box:Refresh("SETTINGS") mw:RunTimers()
+    local function TopRight()
+        return M.GroupPage.Conf("party")[spec.anchor] == "TOPRIGHT"
+    end
+    x, y, dragging = 610, 110, true
+    for _, h in ipairs(box._handleList) do
+        if h ~= crown then h.GetRect = function() return 50, 50, 16, 16 end end
+    end
+    World.FireScript(crown, "OnMouseDown", "LeftButton")
+    assert(driver._handle == crown, "wrong target for leader drag")
+    local scale = crown._previewWriteScale * crown._dragScale
+    x, y = x - 38 * scale, y - 4 * scale
+    World.FireScript(driver, "OnUpdate", .016)
+    assert(TopRight(), "drag silently changed leader anchor")
+    World.FireScript(crown, "OnMouseUp", "LeftButton") mw:RunTimers()
+    local function CheckCrown(dx, dy)
+        local cfg = M.GroupPage.Conf("party")
+        assert(TopRight() and cfg[spec.x] == dx and cfg[spec.y] == dy and cfg[spec.size] == 8,
+            "leader drag wrote " .. tostring(cfg[spec.anchor]) .. " " .. tostring(cfg[spec.x]) .. " " .. tostring(cfg[spec.y]) .. " size " .. tostring(cfg[spec.size]))
+    end
+    CheckCrown(-38, -4)
+    assert(M.Undo()) mw:RunTimers() CheckCrown(0, 0)
+    assert(M.Redo()) mw:RunTimers() CheckCrown(-38, -4)
+    assert(M.Undo()) mw:RunTimers() CheckCrown(0, 0)
+    -- Reusing the same native button for Raid must not write the final
+    -- pointer position or the new button geometry into Raid's settings.
+    local marker = stack["Raid Marker"]
+    local xKey, raid = marker._statusSpec.x, M.GroupPage.Conf("raid")
+    local raidX = raid[xKey]
+    x, y, dragging = 110, 110, true
+    World.FireScript(marker, "OnMouseDown", "LeftButton")
+    x = x + 23 * marker._previewWriteScale * marker._dragScale
+    World.FireScript(driver, "OnUpdate", .016)
+    assert(M.GroupPage.Conf("party")[xKey] == 23 and M.IsHistoryCapturing())
+    assert(ui:SetScope("raid")) mw:RunTimers()
+    assert(not driver._handle and not M.IsHistoryCapturing(), "drag survived the party tab")
+    World.FireScript(marker, "OnDragStop", "LeftButton")
+    assert(M.GroupPage.Conf("raid")[xKey] == raidX and M.GroupPage.Conf("party")[xKey] == 23, "scope switch moved the wrong marker")
+    dragging = false
+    assert(M.Undo()) mw:RunTimers()
+    assert((M.GroupPage.Conf("party")[xKey] or 0) == 0, "scope switch lost party marker undo")
+    assert(ui:SetScope("party")) mw:RunTimers()
+    ui:SelectPart("Resurrect") mw:RunTimers()
+    M.GroupPage.Set("party", "resurrectX", 44, "visual")
+    box:Refresh("SETTINGS") mw:RunTimers()
+    for _, key in ipairs({ "resurrectIcon", "raidMarker" }) do
+        local h = assert(HandleOf(box, "group", "status_" .. key))
+        assert(h._msufEngineVisual:GetAlpha() > 0, "separated sample still concealed " .. key)
     end
 end
 print(("PASS editor preview selection: list tool and scope tabs, dispel samples, part pick selects or marks: %s"):format(client))

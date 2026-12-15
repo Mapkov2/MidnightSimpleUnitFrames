@@ -341,23 +341,40 @@ local auraUI = assert(M.GroupEditor.Open("party"))
 auraUI.body:SetSize(1250, 540)
 auraUI.inspectorPanel:SetSize(380, 470)
 auraUI:Layout()
-local fill = "menu2.gf_auras.auras.group-workspace.lane.buff.bars.fill-color"
-local checkedFill
+-- The two fields share one saved style. A reveal followed by a click on the
+-- three dots must select that exact field, without rearranging the list.
+local bars = "menu2.gf_auras.auras.group-workspace.lane.buff.bars."
+local checked = {}
+local openPicker = M.Widgets.OpenColorContextPicker
 for _, part in ipairs(auraUI.mod.adapter.Parts("party")) do
     for _, setting in ipairs(part.settings) do
-        if setting.control == fill then
+        if setting.control == bars .. "fill-color" or setting.control == bars .. "outline-color" then
             assert(auraUI:Reveal("party", part.key, setting))
-            local button = assert(auraUI.unitEditorWidgets[setting.key])
-            local action = assert(button._msuf2CommandAction)
-            local red, green, blue, alpha = action.get()
+            local button = assert(auraUI.headerPalette)
+            assert(button:IsVisible() and button:IsEnabled() and button._msuf2ThreeDotTextures[3]:IsShown())
+            local access = assert(auraUI.inPalette[setting])
+            local initial
+            M.Widgets.OpenColorContextPicker = function(_, owners, _, owner)
+                assert(owners[1]._msuf2ColorLabel == "Aura Bar Fill Color" and owners[2]._msuf2ColorLabel == "Outline Color")
+                initial = owner
+            end
+            World.FireScript(button, "OnClick", "LeftButton")
+            M.Widgets.OpenColorContextPicker = openPicker
+            assert(initial and initial._msuf2ColorLabel == setting.label, "wrong initial color for " .. setting.control)
+            local red, green, blue, alpha = access.get()
             assert(type(red) == "number" and type(green) == "number" and type(blue) == "number",
                 "group color binding truncated the native channels")
-            assert(button._msuf2GetColorOpacity() == alpha)
-            checkedFill = true
+            local r, g, b = initial:GetRGB()
+            assert(red == r and green == g and blue == b)
+            assert((initial._msuf2GetColorOpacity and initial._msuf2GetColorOpacity()) == alpha)
+            checked[setting.control] = true
         end
     end
 end
-assert((checkedFill == true) == (client == "Mainline" or client == "Forever"), "wrong client availability for group aura bar color")
+local expected = client == "Mainline" or client == "Forever"
+for _, suffix in ipairs({ "fill-color", "outline-color" }) do
+    assert((checked[bars .. suffix] == true) == expected, "wrong client availability for " .. suffix)
+end
 
 -- Open the shipped Class Resources result and exercise the visible native Power Text dropdown.
 do

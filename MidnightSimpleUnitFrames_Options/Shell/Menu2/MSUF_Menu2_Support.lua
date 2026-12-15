@@ -291,6 +291,13 @@ local function AddTooltip(widget, title, body, opts)
 end
 ExportPublic("MSUF_AddTooltip", MSUF.Optional("MSUF_AddTooltip") or AddTooltip)
 M.AddTooltip = M.AddTooltip or AddTooltip
+-- Rebuild the text only. Replaying OnEnter would also run the button's other hover hooks.
+function M.RefreshOwnedTooltip(widget)
+    if widget and widget._msuf2TooltipTarget and GameTooltip and GameTooltip.GetOwner
+        and GameTooltip:GetOwner() == widget and GameTooltip:IsShown() then
+        SharedShowTooltip(widget)
+    end
+end
 --- AddTooltip for any control kind: a segment's option buttons sit on top of
 --- its holder and catch the mouse, so they carry the same tooltip.
 function M.AddControlTooltip(control, title, body, opts)
@@ -1305,13 +1312,25 @@ ExportPublic("MSUF_GetNextTip", GetNextTip)
 -- Every reload offer of the menu: the reason as one sentence, then "Reload now?";
 -- "Reload" and "Not now", and Escape is "Not now". The setting is already saved,
 -- so declining only leaves the full effect for the next reload.
+local pendingReload, reloadFrame
+local function ProfileReload(key)
+    return key == "MSUF2_PROFILE_SWITCH_RELOAD" or key == "MSUF2_IMPORT_RELOAD_PROMPT"
+end
 function M.ShowReloadPrompt(key, text)
-    return M.ShowPrompt(key, {
+    -- Restoring a profile can re-enable several frames. Their follow-up
+    -- notifications must not cover the profile's one reload decision.
+    if pendingReload and pendingReload ~= key and M.IsPromptShown(pendingReload) then
+        if ProfileReload(pendingReload) and not ProfileReload(key) then return reloadFrame end
+        M.HidePrompt(pendingReload)
+    end
+    pendingReload = key
+    reloadFrame = M.ShowPrompt(key, {
         text = text,
         accept = RELOAD or Tr("Reload"),
         cancel = Tr("Not now"),
         reload = true,
     })
+    return reloadFrame
 end
 -- label: what changed, as the subject of the sentence ("The profile reset").
 local function ShowReloadRecommendedPopup(label)

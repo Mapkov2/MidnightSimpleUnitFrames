@@ -81,7 +81,7 @@ end
 -- schema entry the page's button carries (id, saved key, write contract), so search and parity see the same row.
 -- A painter row (spec.painter, the options the page hands W.AttachContextColorShortcut) is the page's color shortcut: the
 -- click opens the painter, and the functions of its targets run behind the same guards inside the row's scope.
-local function ButtonRow(parent, setting, decl, ctx, width, Active, Enabled, sample)
+local function ButtonRow(parent, setting, decl, ctx, width, Active, Enabled, sample, after)
     local Specs, painter = M.EditorSpecs, decl.painter
     local holder = CreateFrame("Frame", nil, parent)
     if M.EditorRows and M.EditorRows.MarkRow then M.EditorRows.MarkRow(holder, parent) else holder._msuf2EditorRow = true end
@@ -108,13 +108,18 @@ local function ButtonRow(parent, setting, decl, ctx, width, Active, Enabled, sam
         if not Allowed() then return end
         if painter then return M.UnitEditorRows.OpenPainter(holder, painter, Guard) end
         if sample then sample() end
-        return Specs.RunWrite(decl, decl.action, mouse or "LeftButton")
+        local result = Specs.RunWrite(decl, decl.action, mouse or "LeftButton")
+        if decl.selected and after then after() end
+        return result
     end
     Schema.Custom(button, declaration)
     if declaration.setting then Schema.SetSetting(button, declaration.setting) end
     if painter and M.AttachEditorOutlineGear then M.AttachEditorOutlineGear(button, "painter") end
     button:SetScript("OnClick", declaration.action)
-    M.TrackRefresh(ctx, function() W.SetControlEnabled(button, Enabled()) end)
+    M.TrackRefresh(ctx, function()
+        W.SetControlEnabled(button, Enabled())
+        if decl.selected and Active() then button:SetActive(Specs.Run(decl, decl.selected)) end
+    end)
     return button, holder
 end
 
@@ -169,7 +174,7 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
         -- A tool writes nothing itself, but a turned-off frame leaves it as inert as every other row.
         M.TrackRefresh(ctx, function() W.SetControlEnabled(widget, decl.alwaysOn or Specs.FrameOn(unit, ui)) end)
     elseif decl.kind == "button" then
-        widget, holder = ButtonRow(parent, setting, decl, ctx, width, Active, Enabled, sample)
+        widget, holder = ButtonRow(parent, setting, decl, ctx, width, Active, Enabled, sample, after)
     elseif decl.kind == "custom" then
         -- A composite control owns its widgets; the spec builds it with the page's own editor factory.
         widget, holder = M.EditorRows.BuildRow(parent, { context = ctx, width = width, build = function(_, row)
@@ -203,6 +208,10 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
             local text, label, off, choice = Rows.PartSwitchReason(ui, scope, setting)
             -- decl.value = { control label, value }: the row waits for that choice (hover and clickable inline link).
             if text or not decl.value then return text, label, off, choice end
+            if setting.textSlot and setting.control:match("%.slot%.size$") then
+                if Specs.Gate(decl, unit, ui) then return end
+                return M.Tr("This position is empty. Choose what to display to enable font size."), decl.value[1], "value"
+            end
             return W.SetValueReason(decl.value[1], decl.value[2], function() return Specs.Gate(decl, unit, ui) end)()
         end
     end

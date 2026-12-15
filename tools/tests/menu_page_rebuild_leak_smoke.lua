@@ -56,6 +56,9 @@ local mw = MenuWorld.Open(root, flavor, { page = "home", beforeCore = InstallAnc
 })
 local M, env, core = mw.M, mw.env, mw.core
 local widgets = mw.world.widgets
+-- The gameplay refresh snapshots anchors. The generic API placeholder has no numeric point count.
+env.MAX_TOTEMS = 4
+env.TotemFrame = env.CreateFrame("Frame", nil, env.UIParent)
 env.StaticPopup_Show = function() return nil end
 -- The queued unit-frame, module and class-power applies read runtime APIs the
 -- harness only stubs; this contract is about the menu's own frames.

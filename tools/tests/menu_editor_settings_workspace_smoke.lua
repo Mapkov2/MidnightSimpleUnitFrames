@@ -178,6 +178,45 @@ for _, scope in ipairs({ "target", "party" }) do
     assert(found)
 end
 
+-- The Player row keeps its legacy search ID, but the outline belongs to Text
+-- style. It must work even with power attached or power text turned off.
+do
+    local function Outline(scope)
+        local ui = frameEditor(scope, "Text settings")
+        local key = scope == "party" and "gf_party.fontOutline" or scope .. ".boldText"
+        for _, row in ipairs(ui.partByKey["Text settings"].settings) do
+            if row.savedKey == key then
+                assert(ui:Reveal(scope, "Text settings", row))
+                local widget, holder = ui.unitEditorWidgets[row.key], ui.currentRows.widgets[row.key]
+                assert(widget:IsEnabled() and not (holder.needsLine and holder.needsLine:IsVisible()),
+                    scope .. " text outline should not require detaching the power bar")
+                return widget, holder
+            end
+        end
+        error(scope .. " is missing its text outline")
+    end
+    local player = db.player
+    local oldOverride, oldDetached, oldText = player.fontOverride, player.powerBarDetached, player.showPowerText
+    local target, group = M.GlobalPage.FontOutlineGetFor("target"), M.GlobalPage.FontOutlineGetFor("gf_party")
+    assert(not oldDetached)
+    local widget, holder = Outline("player")
+    assert(widget._msuf2CommandAction.controlId == "menu2.classpower.advanced.detached.power.text.outline")
+    local initial = widget:GetValue()
+    World.FireScript(widget.buttons[3], "OnClick", "LeftButton")
+    mw:RunTimers()
+    assert(widget:GetValue() == "NONE" and M.GlobalPage.FontOutlineGetFor("player") == "NONE")
+    assert(player.fontStyle and player.fontStyle.boldText and player.fontStyle.noOutline and player.fontOverride == oldOverride)
+    assert(player.powerBarDetached == oldDetached and player.showPowerText == oldText)
+    assert(Outline("target"):GetValue() == target and Outline("party"):GetValue() == group)
+    player.powerBarDetached, player.showPowerText = true, false
+    widget, holder = Outline("player")
+    assert(widget:GetValue() == "NONE" and holder.styleDefault:IsVisible())
+    World.FireScript(holder.styleDefault, "OnClick", "LeftButton")
+    mw:RunTimers()
+    assert(widget:GetValue() == initial and not holder.styleDefault:IsShown())
+    player.powerBarDetached, player.showPowerText = oldDetached, oldText
+end
+
 local function stored()
     local record = db.auras3.customContainers.perUnit.target
     return record and H.Literal(record) or "nil"
@@ -486,4 +525,35 @@ assert(preview, "missing native crosshair preview")
 local _, _, _, px, py = preview:GetPoint()
 local _, _, _, ex = enable:GetPoint()
 assert(py == -50 and px < ex or py == -412 and math.abs(px - ex) < 20, "crosshair controls overlap the preview")
+-- A disabled percent option should lead to the first editable prerequisite.
+do
+    local ui = frameEditor("player", "Power")
+    local function Power(key)
+        for _, row in ipairs(ui.partByKey.Power.settings) do
+            if row.savedKey == key and not row.editorTwin then
+                assert(ui:Reveal("player", "Power", row))
+                return ui.unitEditorWidgets[row.key], ui.currentRows.widgets[row.key].needsLine
+            end
+        end
+        error(key)
+    end
+    local edge = Power("bars.detachedPowerBarOutline")
+    assert(not edge:IsEnabled(), "the detached power bar edge must still wait for Detach from frame")
+    db.player.powerBarDetached, db.player.showPowerText = true, false
+    ui:RefreshSelection()
+    assert(Power("bars.detachedPowerBarOutline"):IsEnabled())
+    local _, link = Power("player.powerTextCenterHidePercentSymbol")
+    assert(link and link:IsVisible() and link.goal and link.goal.part == "Power" and link.goal.name == "Power text",
+        "percent toggle sent the user to a locked slot while power text was off")
+    assert(ui:Reveal("player", link.goal.part, link.goal.key))
+    local preset = ui.unitEditorWidgets[link.goal.key]
+    assert(preset:IsEnabled() and preset:GetValue() == "OFF")
+    preset._msuf2CommandAction.set("CURRENT")
+    mw:RunTimers()
+    _, link = Power("player.powerTextCenterHidePercentSymbol")
+    assert(link and link:IsVisible() and link.goal and link.goal.name == "Center slot")
+    Power("player.powerTextCenter")._msuf2CommandAction.set("PERCENT")
+    mw:RunTimers()
+    assert(Power("player.powerTextCenterHidePercentSymbol"):IsEnabled())
+end
 print("PASS " .. client .. ": native aura lists, isolated writes and Edit Mode component route")

@@ -320,7 +320,8 @@ end
 function W.SetValueReason(label, value, isMet)
     return function()
         if isMet and isMet() then return nil end
-        return M.Format("Needs %s: %s", Tr(label or ""), Tr(value or "")), label, "value", value
+        if value == nil then return M.Format("Needs %s", Tr(label or "")), label, "value" end
+        return M.Format("Needs %s: %s", Tr(label or ""), Tr(value)), label, "value", value
     end
 end
 -- The first of several reason functions that has something to say (its switch or value choice included); a nil entry is skipped.

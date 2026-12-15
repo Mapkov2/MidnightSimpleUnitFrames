@@ -399,6 +399,37 @@ for _, tab in ipairs(ui.selector.values) do
             assert(ui.partByKey[name], "missing scoped inspector " .. scope .. "/" .. name)
         end
         if scope == "target" then
+            local conf = db.target
+            local show, left, center, right = conf.showHP, conf.textLeft, conf.textCenter, conf.textRight
+            conf.showHP, conf.textLeft, conf.textCenter, conf.textRight = true, "NONE", "NONE", "CURRENT"
+            for _, mode in ipairs({ "CURRENT", "CURPERCENT" }) do
+                if mode ~= "CURRENT" then
+                    for _, entry in ipairs(ui.entries) do
+                        local row = entry.setting
+                        if row and row.textSlot == "right" and row.control:match("%.slot%.mode$") then
+                            ui.unitEditorWidgets[row.key]._msuf2CommandAction.set(mode)
+                            break
+                        end
+                    end
+                    mw:RunTimers()
+                    assert(conf.textRight == mode)
+                end
+                assert(ui:SelectPart("HP Text", false))
+                local count = 0
+                for _, entry in ipairs(ui.entries) do
+                    local row = entry.setting
+                    if row and row.control:match("%.slot%.size$") then
+                        local slider = assert(ui.unitEditorWidgets[row.key])
+                        assert(slider:IsEnabled() == (row.textSlot == "right"), "inactive unit font size " .. row.textSlot)
+                        count = count + 1
+                    elseif row and row.savedKey == "target.healthTextDecimals" then
+                        assert(ui.unitEditorWidgets[row.key]:IsEnabled() == (mode == "CURPERCENT"), "unit decimals without percentage")
+                        count = count + 1
+                    end
+                end
+                assert(count == 4, "incomplete unit text controls")
+            end
+            conf.showHP, conf.textLeft, conf.textCenter, conf.textRight = show, left, center, right
             for _, kind in ipairs({ "hp", "power" }) do
                 for _, slot in ipairs({ "Left", "Center", "Right" }) do
                     local handle = assert(mw.core.UFPreviewSelection.FindHandle(ui.unitBox, kind .. slot))
@@ -471,8 +502,9 @@ for _, tab in ipairs(ui.selector.values) do
                 assert(ui.unitBox._selectedHandle == nil, "the preview kept HP left text on " .. key)
                 assert(bar.label:GetText() == M.Tr(key),
                     "wrong selection bar name on " .. key)
-                assert(bar.axisW:IsShown() and bar.axisH:IsShown() and bar.axisW.title:GetText() == "W"
-                    and bar.axisH.title:GetText() == "H" and (bar.frameSize == M.UnitFrameSize) == (key == "Whole frame"),
+                local frame = key == "Whole frame"
+                assert(bar.axisW:IsShown() == frame and bar.axisH:IsShown() == frame and bar.axisW.title:GetText() == "W"
+                    and bar.axisH.title:GetText() == "H" and (bar.frameSize == M.UnitFrameSize) == frame,
                     "wrong W/H fields on " .. key)
             end
             -- Combat refuses the selection change; SelectPart's nil there is not an answer about the route.
@@ -547,6 +579,22 @@ local function LeftSwitch(part, setting)
     error("missing left switch: " .. setting.key)
 end
 
+-- Both directions share an undo label. Name the affected indicator, including when switching it off.
+do
+    SwitchScope("player")
+    local level = assert(ui.partByKey["status:level"])
+    local feedback, previous = nil, M.ShowHistoryFeedback
+    M.ShowHistoryFeedback = function(label) feedback = label end
+    local before = ui.mod.adapter.Presence(level, "player")
+    for _, shown in ipairs({ not before, before }) do
+        feedback = nil
+        LeftSwitch(level, level.presence):Click("LeftButton")
+        mw:RunTimers()
+        assert(ui.mod.adapter.Presence(level, "player") == shown)
+        assert(feedback == level.presence.label, "wrong level toggle feedback: " .. tostring(feedback))
+    end
+    M.ShowHistoryFeedback = previous
+end
 local remembered = M.SupportsFrameScope("focus") and "focus" or "target"
 SwitchScope(remembered)
 assert(M.Open("home") and M.Open("unitframes"))
@@ -754,6 +802,13 @@ local function CheckAccordion(unit)
         assert(not e.setting or not e.setting.layer)
     end
     assert(placement, "portrait placement missing from Basics: " .. unit)
+    local portraitRows = {}
+    for i, entry in ipairs(ui.entries) do
+        if entry.setting then portraitRows[entry.setting.savedKey] = i end
+    end
+    local width = portraitRows[unit .. ".portraitWidth"]
+    assert(width and portraitRows[unit .. ".portraitHeight"] == width + 1,
+        unit .. " portrait should expose Width and Height together under Size mode")
     assert(ui:SelectPart("Portrait", true, nil, "all"))
     local collapsed
     for _, e in ipairs(ui.entries) do if e.disclosure and not e.expanded then collapsed = true end end
@@ -816,9 +871,19 @@ local function CheckAccordion(unit)
         for _, b in ipairs(ui.actionButtons) do
             if b:IsShown() and b.action.label == "Width & height" then link = b end
         end
+        local edit = ui.unitBox._msuf2SelectionBar.editW
+        local focused, highlighted
+        edit.SetFocus = function() focused = true end
+        edit.HighlightText = function() highlighted = true end
         World.FireScript(assert(link, "no size shortcut from " .. from), "OnClick", "LeftButton")
         assert(ui.inspectedKey == "Whole frame")
-        if M.UnitPage.FrameEnabled(unit) then assert(ui.unitBox._msuf2SelectionBar.editW:IsEnabled()) end
+        if M.UnitPage.FrameEnabled(unit) then
+            assert(edit:IsEnabled())
+            assert(focused and highlighted, unit .. ": missing width focus from " .. from)
+        else
+            assert(not focused, unit .. ": disabled field took focus")
+        end
+        edit.SetFocus, edit.HighlightText = nil, nil
     end
     for _, item in ipairs(ui.listEntries) do assert(not item.part or item.part.key ~= "Aura lists") end
     if ui.partByKey["Stack spacing"] then
@@ -1056,6 +1121,25 @@ assert(M.Undo() and cfg.opacityEnabled == false and ui.actionsNote:IsShown(), "u
 LeftSwitch(opacity, opacity.presence):Click("LeftButton")
 CompareAlpha(true)
 assert(ui.actionsHeight == 0, "opacity colors added a separate button row")
+do
+    for _, key in ipairs({ "hpBgAlpha", "powerBarBgAlpha" }) do
+        local row
+        for _, entry in ipairs(opacity.settings) do
+            if entry.savedKey == "player." .. key then row = entry end
+        end
+        assert(row and ui:Reveal("player", "Opacity", row), key)
+        local slider = ui.unitEditorWidgets[row.key]
+        local field = slider.editBox
+        local was = cfg[key]
+        field:SetText("83")
+        World.FireScript(field, "OnEnterPressed")
+        World.FireScript(slider, "OnValueChanged", slider:GetValue())
+        assert(math.abs(cfg[key] - .83) < .00001, key .. " rounded 83% to " .. tostring(cfg[key]))
+        slider._msuf2StepButtons[2]:Click("LeftButton")
+        assert(math.abs(slider:GetValue() - .84) < .00001, key .. " has no single percentage steps")
+        assert(M.Undo() and cfg[key] == was, key .. " opacity undo")
+    end
+end
 local function CheckOpacityLinks(scope)
     local opened, picker = nil, M.Widgets.OpenContextColors
     M.Widgets.OpenContextColors = function(_, opts) opened = opts end
@@ -1111,11 +1195,25 @@ assert(not Result("gf_layout", invalidGroup) and groupUI.scope == "raid")
 bars.prepareValue = "gf_party"
 assert(not Result("opt_bars", bars), "conflicting exact search result opened a setting")
 assert(M.activeKey == "gf_editor" and groupUI.scope == "raid" and groupUI.inspectedSetting.savedKey == "gf_raid.width")
+-- Both preview search links must reach their own setting, even with no visible gear.
+for page, target in pairs({
+    uf_player = { "classpower", "Class resource" }, uf_arena = { "arenatrinket", "Status icons" },
+}) do
+    if M.UnitPage.UNIT_PAGES[page] then
+        local id = "menu2." .. page .. ".unit.preview.handle." .. target[1] .. ".open_settings"
+        assert(Result(page, { controlId = id }), id)
+        local opened = M.cache.uf_editor.editorUI
+        assert(opened.scope == page:sub(4) and opened.inspectedKey == target[2], id .. " selected " .. tostring(opened.inspectedKey))
+        if page == "uf_arena" then
+            assert(opened.inspectedSetting and opened.inspectedSetting.savedKey == "arena.showTrinket", id)
+        end
+    end
+end
 -- R4-F: a cold editor opened onto a part selects that part's preview handle at once; the first render must not trail the select.
 M.InvalidatePage()
 assert(M.Open("uf_player"))
 local coldUI = assert(M.cache.uf_editor.editorUI)
-for _, pair in ipairs({ { "HP Text", "hp" }, { "Class resource", "classPower" }, { "Portrait", "portrait" }, { "Castbar", "castbar" } }) do
+for _, pair in ipairs({ { "HP Text", "hpRight" }, { "Class resource", "classPower" }, { "Portrait", "portrait" }, { "Castbar", "castbar" } }) do
     local part, handle = pair[1], pair[2]
     assert(coldUI:SelectPart(part, true))
     local selected = coldUI.unitBox._selectedHandle

@@ -76,6 +76,10 @@ local GROUP_PINS = {
     ["party|Focus Highlight|gf_party.hlFocusColorR"] = "core.group.focus.party",
     ["party|Frame Outline|gf_party.barOutlineColorA"] = "core.frame.gf_party",
     ["party|Portrait|gf_party.portraitBorderThickness"] = "outline.gf_party.portraitBorderThickness",
+    ["raid|Group Border|gf_raid.groupBorderR"] = "core.group.border.raid",
+    ["raid|Focus Highlight|gf_raid.hlFocusColorR"] = "core.group.focus.raid",
+    ["mythicraid|Group Border|gf_mythicraid.groupBorderR"] = "core.group.border.mythicraid",
+    ["mythicraid|Focus Highlight|gf_mythicraid.hlFocusColorR"] = "core.group.focus.mythicraid",
     ["raid|Target Highlight|gf_raid.targetIndicatorSize"] = "core.group.target.raid",
     ["raid|Frame Outline|gf_raid.barOutlineThickness"] = "core.frame.gf_raid",
 }
@@ -83,7 +87,8 @@ local GROUP_PINS = {
 local NO_GEAR = "party|Group Border|gf_party.groupBorderPadding"
 -- Rows that carry a gear, per client; a change here is a change of what the rule finds. Counted with every section of the full
 -- list open (the counts before, 76 51 65 69 64, left out the rows of sections that opened closed).
-local COUNTS = { Mainline = 85, Vanilla = 54, TBC = 71, Mists = 78, Forever = 72 }
+-- Group Border and Focus Highlight now expose their color gears in each supported raid scope as well.
+local COUNTS = { Mainline = 89, Vanilla = 56, TBC = 73, Mists = 80, Forever = 74 }
 
 local popup
 local function Popup(gear)

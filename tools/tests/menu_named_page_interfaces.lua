@@ -126,7 +126,22 @@ for _, scope in ipairs({ "party", "raid" }) do
     box:Refresh("SETTINGS")
     assert(box:RefreshAnimation(), "group preview did not animate")
     active = false
-    assert(box._msufGFScene.mock._cell, "group preview did not compose an engine cell")
+    local mock = box._msufGFScene.mock
+    assert(mock._cell, "group preview did not compose an engine cell")
+    if scope == "party" then
+        assert(box._handles.hpTextCenter:IsShown() and not box._handles.hpText:IsShown(),
+            "a single health value must keep its own hit target")
+    end
+    -- A tall FontString must not steal clicks from a neighbour above or below the actual name.
+    local fs, handle = mock._nameFS, box._handles.nameText
+    local ratio = fs:GetEffectiveScale() / mock:GetEffectiveScale()
+    local height = math.min(fs:GetHeight(), fs:GetStringHeight()) * ratio
+    assert(handle:IsShown() and math.abs(handle:GetHeight() - math.max(18, height + 6)) < 0.001,
+        scope .. " name hit area does not fit its text")
+    local _, parent, anchor, _, y = handle:GetPoint(1)
+    local center = (fs:GetBottom() + fs:GetTop()) * 0.5 * ratio - mock:GetBottom()
+    assert(parent == mock and anchor == "BOTTOMLEFT" and math.abs(y + handle:GetHeight() / 2 - center) < 0.001,
+        scope .. " name hit area moved off its text")
     box:Hide()
     conf.pvpIcon = pvp
     mw.core.GF.InvalidateCompiledSpecs(scope)
@@ -137,20 +152,15 @@ for _, row in ipairs(drawing) do
 end
 local digest = b * 65536 + a
 if observe then print("GROUP_DRAWING " .. flavor .. " " .. #drawing .. " " .. string.format("%.0f", digest)) end
--- Both positional and named owners now delegate to the same runtime painter.
--- Compared with the original G1 receipt: 84 aura levels keep the +403 band,
--- 12 repeated health/power SetValue calls are cached, and six bar colors pass
--- RGB with the default alpha of 1. Warm passes no longer rewrite the
--- creation-time status labels. Forever also binds its layer status handle.
--- Beta 3: six first-in-lane sample timers display the actual countdown
--- to the preview expiry. Drawing order, counts and other arguments are unchanged.
--- The responsive theme changed label colors and drag-handle placement. Warm
--- lane hosts keep the same native anchors and sizes across repeated paints.
--- 8.0: the editor's bar has no element picker and no "Open settings" button. The 12 calls per scope that painted them
--- are gone (the picker label twice, the hidden button's shade ten times); every other call is unchanged.
+-- Compared with the 8.0 positional receipt, the closed layer rail skips its
+-- paint, unchanged levels and status visibility are cached and full-opacity
+-- handles skip a redundant fade. The selection bar owns Reset visibility.
+-- Cell:Show now prepares the sample before its first paint, skipping the
+-- duplicate RefreshData pass. Classic also paints the native spell sample,
+-- including the configured icon shape on TBC and Mists.
 local drawingPins = {
-    Mainline = { 1723, 3920389341 }, Vanilla = { 1759, 4053847245 }, TBC = { 1759, 4053847245 },
-    Mists = { 1747, 4014948229 }, Forever = { 1759, 3982988383 },
+    Mainline = { 1042, 3724732825 }, Vanilla = { 1120, 1995288862 }, TBC = { 1148, 4245977216 },
+    Mists = { 1140, 1050679848 }, Forever = { 1066, 3841218789 },
 }
 if not observe then
     local pin = assert(drawingPins[flavor], "missing positional drawing receipt")

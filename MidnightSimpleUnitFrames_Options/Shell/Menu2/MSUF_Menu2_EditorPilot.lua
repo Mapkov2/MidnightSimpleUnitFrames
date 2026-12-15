@@ -293,7 +293,9 @@ local function RevealResult(page, exact)
                     or exact.prepareKind == "unitStatusIndicator" and exact.prepareValue == row.status)
                 if (not kind or viewMatch or legacyMarker or scopeSelectors[kind] or row.opens and auraWorkspaceKinds[kind])
                     and (exact.settingKey or not row.textSlot or row.textSlot == "center") then
-                    local score = (viewMatch and 2 or 0) + (row.editorTwin and 0 or 1)
+                    -- A section shortcut can repeat a sidebar switch. Exact
+                    -- setting links belong to the part that owns the switch.
+                    local score = (viewMatch and 2 or 0) + ((part.utility or row.editorTwin) and 0 or 1)
                     -- A link row repeats on every part that offers it (Set in Frame Defaults ›: the copies open different parts of All
                     -- frames, each one a button of its own part): a search result lands on the first copy, Buffs.
                     if not rank or rank < score then

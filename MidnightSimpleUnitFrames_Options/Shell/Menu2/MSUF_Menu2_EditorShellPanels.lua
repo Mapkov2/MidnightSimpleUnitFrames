@@ -290,6 +290,10 @@ local function Search(ui)
                         local switch = setting ~= presence and state.switchState[setting] ~= nil and setting
                         local score = Match(ui, switch and setting.switchLabel or setting.label or setting.key,
                             query, clauses, fuzzy, not (switch and setting.switchLabel) and setting.localizedLabel)
+                        if setting.searchAlias then
+                            local alias = Match(ui, setting.searchAlias, query, clauses, fuzzy)
+                            if alias and (not score or alias > score) then score = alias end
+                        end
                         if not score and not partScore and #clauses > 1 then
                             local context = Tr(partLabel) .. " " .. (switch and Tr(setting.switchLabel) or SettingLabel(setting))
                             local match = Match(ui, context, query, clauses, fuzzy, true)
@@ -315,8 +319,10 @@ end
 local function OpenHit(row)
     local hit, ui = row.hit, row.ui
     if not hit or hit.heading then return end
-    if hit.setting then M.NavigateMenu(ui.Reveal, ui, ui.scope, hit.part.key, hit.setting)
-    else M.NavigateMenu(ui.SelectPart, ui, hit.part.key) end
+    local part = hit.part
+    if hit.setting then M.NavigateMenu(ui.Reveal, ui, ui.scope, part.key, hit.setting)
+    else M.NavigateMenu(ui.SelectPart, ui, part.key) end
+    if ui.inspectedKey == part.key then M.EditorPreview.PreferPart(ui, part) end
 end
 -- A list switch or the actions note's "Turn on" writes the part's switch; the part's rows repaint in `mode`.
 local function SetPart(ui, part, switch, on, mode)
@@ -326,6 +332,7 @@ local function SetPart(ui, part, switch, on, mode)
         ui.controlRevision = (ui.controlRevision or 0) + 1
         ui.refreshEditorControls = true
         ui:SelectPart(part.key, true, nil, mode)
+        if on and not switch then M.EditorPreview.AfterEnable(ui, part) end
     else
         -- The switch row is the one that changed: the list is not current any more.
         ui.controlRevision = (ui.controlRevision or 0) + 1
@@ -749,6 +756,28 @@ end
 -- paints the headings again (the caret of the group that moves turns).
 local FOLD_PAINT, SCROLL_PAINT = 1, 2
 local RenderList
+-- Expanding the last visible heading must expose its choices too. Move
+-- only as far as needed, once the new scroll range is known.
+local function ShowGroupStart(ui, heading)
+    local scroll, offsets, entries = ui.listScroll, ui.listY, ui.listEntries
+    local top, height = scroll:GetVerticalScroll(), scroll:GetHeight()
+    if height <= 0 or ui.query and ui.query ~= "" then return end
+    for i, entry in ipairs(entries) do
+        if entry.heading == heading then
+            local y = offsets[i]
+            if y < top or y >= top + height then return end
+            local last = i
+            while last < i + 5 and entries[last + 1] and not entries[last + 1].heading do last = last + 1 end
+            local start = math.min(y, offsets[last + 1] - height)
+            if start > top then
+                scroll:_msuf2RefreshScrollBar()
+                scroll:SetVerticalScroll(start)
+                RenderList(ui, SCROLL_PAINT)
+            end
+            return
+        end
+    end
+end
 -- The first paint after the click lays the list out for the fold, every later one is a step of it; at rest a closed group leaves
 -- the list.
 local function PaintListFold(driver)
@@ -757,14 +786,19 @@ local function PaintListFold(driver)
     -- Every menu animation is stopped at once (T.StopAllMenuAnimations): a driver at rest has nothing to paint.
     if not fold.heading then return end
     local rest = not driver:GetScript("OnUpdate")
+    local opening = rest and driver.channels[1].target == 1 and fold.heading
     if rest then
         fold.heading = nil
         if driver.channels[1].target == 0 then ui.foldRevision = nil end
     end
-    if ui.matchesDirty or ui.foldRevision ~= ui.mod.foldRevision then return List.Layout(ui.elementPanel) end
-    -- A group that has opened pushed the rows and headings it had pulled into view out of it again: the paint at rest hides them.
-    if rest or fold.entries ~= ui.listEntries then return RenderList(ui, FOLD_PAINT) end
-    FoldStep(ui, fold)
+    if ui.matchesDirty or ui.foldRevision ~= ui.mod.foldRevision then
+        List.Layout(ui.elementPanel)
+    elseif rest or fold.entries ~= ui.listEntries then
+        RenderList(ui, FOLD_PAINT)
+    else
+        FoldStep(ui, fold)
+    end
+    if opening then ShowGroupStart(ui, opening) end
 end
 local function ListHeading(ui)
     local header = HeadingFrame(ui.listChild, "")
@@ -1578,6 +1612,30 @@ local function SectionStep(ui, fold)
     end
     ui.inspectorChild:SetHeight(math.max(1, fold.height - full + open))
 end
+-- An opening near the lower edge should show the first controls along with their heading.
+-- Read the settled row tops once, including rows the virtual list hasn't built yet.
+local function ShowSectionStart(ui, heading)
+    local scroll, tops, entries = ui.inspectorPanel, ui.entryTops, ui.entries
+    local height, offset = scroll:GetHeight(), scroll:GetVerticalScroll()
+    for i, entry in ipairs(entries) do
+        if entry.heading == heading and entry.expanded then
+            local last = i
+            while last < i + 3 and entries[last + 1] and entries[last + 1].setting do last = last + 1 end
+            local bottom = tops[last + 2] or ui.inspectorChild:GetHeight()
+            if bottom <= offset + height or tops[i + 1] <= offset then return end
+            local target = math.min(tops[i + 1], bottom - height)
+            -- Start on a label, not halfway through the preceding row.
+            for j = 2, i + 1 do
+                if tops[j] >= target then
+                    scroll:_msuf2RefreshScrollBar()
+                    scroll:SetVerticalScroll(tops[j])
+                    return Inspector.PaintRows(ui)
+                end
+            end
+            return
+        end
+    end
+end
 -- The first paint after the click lists and lays out the rows for the fold, every later one is a step of it; at rest a closed
 -- section leaves the entries.
 local function PaintSectionFold(driver)
@@ -1586,13 +1644,16 @@ local function PaintSectionFold(driver)
     -- Every menu animation is stopped at once (T.StopAllMenuAnimations): a driver at rest has nothing to paint.
     if not fold.heading then return end
     local moving = driver:GetScript("OnUpdate") ~= nil
+    local opened
     if not moving then
+        if driver.channels[1].target == 0 then ui.refreshEditorControls = true
+        else opened = fold.heading end
         fold.heading = nil
-        if driver.channels[1].target == 0 then ui.refreshEditorControls = true end
     end
-    if ui.refreshEditorControls then return Inspector.Refresh(ui) end
-    if moving and fold.entries == ui.entries then return SectionStep(ui, fold) end
-    Inspector.PaintRows(ui)
+    if ui.refreshEditorControls then Inspector.Refresh(ui)
+    elseif moving and fold.entries == ui.entries then SectionStep(ui, fold)
+    else Inspector.PaintRows(ui) end
+    if opened then ShowSectionStart(ui, opened) end
 end
 -- Shift-click on a section folds every section of the part when one is open, else opens every one. It snaps (no fold motion),
 -- and the clicked heading keeps its place on screen.
@@ -1612,6 +1673,7 @@ local function SnapSections(ui, header, single)
     ui.refreshEditorControls = true
     Inspector.Refresh(ui)
     if not header then return T.ScrollToTop(scroll) end
+    if single and open[header.heading] then return ShowSectionStart(ui, header.heading) end
     for index, entry in ipairs(ui.entries) do
         if entry.section and entry.heading == header.heading then
             scroll:_msuf2RefreshScrollBar()
@@ -2004,7 +2066,20 @@ local function OpenRelated(ui, key, field)
         M.EditorPilot.Flash(ui.unitEditorWidgets and ui.unitEditorWidgets[row.key])
         return
     end
-    ui:SelectPart(key, key == "Whole frame" or key == "Member frame", nil, "basics")
+    local size = key == "Whole frame" or key == "Member frame"
+    if ui:SelectPart(key, size, nil, "basics") and size then
+        if ui.scope == "priority" then
+            local width = M.UnitEditorRows.PartField(ui.partByKey[key], "width")
+            local slider = width and ui.unitEditorWidgets[width.key]
+            local edit = slider and slider.editBox
+            if edit and edit:IsVisible() and edit:IsEnabled() then
+                edit:SetFocus()
+                edit:HighlightText()
+            end
+        else
+            M.PreviewSelectionBar.FocusFrameSize(ui.unitBox or ui.groupBox)
+        end
+    end
 end
 local function RelatedAction(ui, key, field, label)
     local dest = ui.partByKey[key]
@@ -2354,16 +2429,16 @@ function Inspector.PaintReset(ui)
         local part = ui.partByKey and ui.partByKey[ui.inspectedKey]
         local key = part and part.key
         local size = key == "Whole frame" and ui.scope ~= "all frames" and M.UnitPage.FrameEnabled(ui.scope)
-        local anchor = key == "Anchor" and ui.scope ~= "all frames"
-            or key == "Whole group" and ui.scope ~= "priority"
-        local showHint = size or anchor or part ~= nil and FollowsPreview(ui, part)
+            or key == "Member frame" and ui.scope ~= "priority" and ui.groupBox and ui.groupBox:IsVisible()
+                and M.EditorSpecs.FrameOn("gf_" .. ui.scope, ui)
+        -- Only frame size has W/H fields. Other parts may expose just X/Y
+        -- and the selection bar already identifies Edit Mode when relevant.
+        local slots = key == "HP Text" or key == "Power Text" or key == "Health text" or key == "Power text"
+        local showHint = size or slots and FollowsPreview(ui, part)
         if showHint then
             -- A preset can move the Center slot to either edge without changing its name.
-            local slots = key == "HP Text" or key == "Power Text" or key == "Health text" or key == "Power text"
             local hint = size and "Width (W) and height (H) below the preview."
-                or anchor and "X/Y in Edit Mode (top right)"
-                or slots and "Center is a slot. Drag text in the preview."
-                or "Position and size are edited in the preview bar."
+                or "Center is a slot. Drag text in the preview."
             if ui.previewHintKey ~= hint then
                 ui.previewHintKey = hint
                 T.SetTranslatedText(ui.previewFootHint, Tr(hint))
@@ -2423,7 +2498,10 @@ function Inspector.Refresh(ui)
         HideVisible(ui.currentRows)
         return
     end
+    local wasOff = ui.partOffNow and ui.partOffTarget == part and ui.shownPart == part
     ui.partOffNow, ui.partOffTarget = OffLock.State(ui, part)
+    -- Undo/redo can restore the inspected part without clicking its switch.
+    if wasOff and not ui.partOffNow then M.EditorPreview.AfterEnable(ui, part) end
     local scopeLabels = ui.mod.spec.scopeLabels
     local scope = type(scopeLabels) == "function" and scopeLabels(ui.scope) or scopeLabels and scopeLabels[ui.scope] or ui.scope
     local path = Tr(PartLabel(ui, part))

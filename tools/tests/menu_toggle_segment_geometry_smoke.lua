@@ -327,4 +327,57 @@ general.slashMenuScale = originalZoom
 M.ApplyMenuFrameScale(mw.win)
 CheckReminderCaptions()
 mw.world.widgets.Methods.GetUnboundedStringWidth = unbounded
+-- The skin animates popup artwork separately from its frame. Checking
+-- GetAlpha() on the list alone cannot catch a fading, sliding background.
+do
+    local provider, requests = {}, {}
+    function provider:SkinButton() return false end
+    function provider:SkinWindowAction() return false end
+    function provider:SkinFrame(target, spec)
+        if spec.role ~= "popup" then return false end
+        requests[target] = spec
+        return true, "applied"
+    end
+    local api = {
+        RegisterAddon = function() return provider end, IsEnabled = function() return true end,
+        OnAppearanceChanged = function() end, GetAppearanceSnapshot = function() return { menuAnimations = true } end,
+        GetColor = function() return .1, .2, .3, .7 end,
+    }
+    env.MapkoSkin = { GetAPI = function() return api end }
+    -- Bind just the optional menu provider. This world has no live unit frames.
+    for _, frame in ipairs(mw.world.widgets.frames) do
+        local listener = frame:GetScript("OnEvent")
+        if type(listener) == "function" and debug.getinfo(listener, "S").source:find("MSUF_MapkoSkin.lua", 1, true) then
+            World.FireScript(frame, "OnEvent", "PLAYER_LOGIN")
+            break
+        end
+    end
+    assert(mw.core.MenuSkin.IsActive(), "skin did not connect")
+    local other = env.CreateFrame("Frame", nil, env.UIParent)
+    T.ApplyMaterial(other, "popup")
+    T.ApplyMaterial(popup, "popup")
+    assert(requests[other].motion == true, "a dropdown must not change the normal popup policy")
+    assert(requests[popup].motion == false and requests[popup].paletteMotion == false,
+        "the provider still animates dropdown art behind stationary rows")
+    World.FireVisibilityScripts(popup)
+    local ownerOnShow, widthOnShow, heightOnShow
+    popup:HookScript("OnShow", function(self)
+        ownerOnShow = select(2, self:GetPoint(1))
+        widthOnShow, heightOnShow = self:GetSize()
+    end)
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local mode = Rows.Show(mw, "party", "gf_party.gfBarMode")
+    M.scrollFrame.GetLeft, M.scrollFrame.GetRight = function() return 0 end, function() return 1300 end
+    M.scrollFrame.GetTop, M.scrollFrame.GetBottom = function() return 740 end, function() return 0 end
+    mode.GetLeft, mode.GetRight = function() return 40 end, function() return 40 + mode:GetWidth() end
+    mode.GetBottom, mode.GetTop = function() return 450 end, function() return 476 end
+    for _, owner in ipairs({ mode, dropdown, mode }) do
+        owner:Click()
+        assert(W.IsDropdownOpen(owner) and ownerOnShow == owner, "dropdown opened at the previous owner's anchor")
+        assert(widthOnShow == owner:GetWidth() and heightOnShow == popup:GetHeight(), "dropdown moved after it opened")
+        local backing = assert(popup._msuf2DropdownBacking, "missing opaque base under the theme material")
+        assert(backing:IsShown() and backing.colorTexture[4] == 1, "menu text bleeds through a translucent skin")
+        W.CloseDropdown()
+    end
+end
 print("menu_toggle_segment_geometry_smoke " .. flavor .. ": pass")

@@ -181,6 +181,10 @@ local function PaletteTarget(ui, part, setting, access)
         if not Enabled() then return end
         if a == nil and target.hasOpacity then a = target.getOpacity() end
         access.set(r, g, b, a)
+        -- Mirror a live drag on the active row without repainting the panel.
+        local swatches = ui.currentRows and ui.currentRows.paletteSwatches
+        local swatch = swatches and swatches[setting.savedKey]
+        if swatch and swatch:IsVisible() then swatch:SetRGB(r, g, b) end
         if ui.sharedSample then ui.sharedSample:RequestRefresh() end
         if ui.prioritySample and ui.prioritySample:IsVisible() then ui.prioritySample:Refresh() end
     end
@@ -208,19 +212,21 @@ function Rows.PartPalette(ui, part, settings, own)
     end
     if #colors == 0 then return end
     local scope = ui.scope
-    return { label = "Colors", header = true, palette = true, colors = own or colors, click = function(button)
+    return { label = "Colors", header = true, palette = true, colors = own or colors, click = function(button, requested)
         if ui.scope ~= scope or ui.inspectedKey ~= part.key or M.IsConfigCombatLocked() then return end
         local targets, offered = {}, Rows.InPalette(ui, colors)
-        local note
+        local note, initial
         for _, row in ipairs(offered) do
             local access = offered[row]
             if access.decl.paletteField and not access.enabled() then
                 note = "Bar colors apply when the corresponding color mode is set to Custom."
             end
-            targets[#targets + 1] = PaletteTarget(ui, part, row, access)
+            local target = PaletteTarget(ui, part, row, access)
+            targets[#targets + 1] = target
+            if row == (requested or ui.inspectedSetting) then initial = target end
         end
         if #targets == 0 then return ui:Reveal(scope, part.key, colors[1]) end
-        return W.OpenContextColors(button, { title = part.label or part.key, maxTargets = #targets, note = note,
+        return W.OpenContextColors(button, { title = part.label or part.key, maxTargets = #targets, note = note, initialTarget = initial,
             historySource = "editor:colors:" .. scope .. ":" .. part.key }, targets)
     end }
 end

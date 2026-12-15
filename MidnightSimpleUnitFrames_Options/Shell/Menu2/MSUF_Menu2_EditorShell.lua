@@ -481,6 +481,8 @@ end
 local function SetScope(mod, ui, scope)
     if mod.scope == scope and (not ui or ui.scope == scope) then return end
     if not mod.editorHost.HasScope(mod, scope) then return end
+    local held = M.previewHandleDriver
+    if held then held._stopPress(held._handle) end
     mod.scope = scope
     if ui then ui.scope = scope end
     local onScope = mod.adapter.OnScope

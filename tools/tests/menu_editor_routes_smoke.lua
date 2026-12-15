@@ -201,7 +201,8 @@ M.EditorPilot.RevealResult("classpower", oldDelimiter)
 Check(#calls == 0, "the detached power delimiter accepted the health text setting")
 
 -- Section 3: a search result of a control reveals on the scope its page picks. The first row of each editor source's page opens the
--- editor tab it was found on (a unit page always its own unit); the recorders stop the reveal there.
+-- editor tab it was found on, except for unit pages and fixed owners. Detached Width mode is also offered
+-- locally on other units, but a search result from Class Resources always opens its Player owner.
 local function Tabs(moduleName, tabs)
     local mod = M.EditorShell.Module(moduleName)
     return function(page)
@@ -239,7 +240,8 @@ local function RevealOne(page)
                 calls = {}
                 M.EditorPilot.RevealResult(page, { controlId = row.control, settingKey = row.savedKey })
                 if #calls == 1 then
-                    SameRoute(page .. " result " .. row.control, calls[1], { owner = scanner[2], scope = unitOf[page] or tab })
+                    local scope = page == "classpower" and "player" or unitOf[page] or tab
+                    SameRoute(page .. " result " .. row.control, calls[1], { owner = scanner[2], scope = scope })
                     return true
                 end
             end

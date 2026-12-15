@@ -229,6 +229,8 @@ function host.InitEditor(ui, spec, setScope)
                 if item.key == setting then record = item break end
             end
         end
+        -- Page search can also reach the hidden alias directly.
+        if record and record.revealAs then record = record.revealAs end
         if record and self.mod.adapter.IsAvailable and not self.mod.adapter.IsAvailable(record, scope) then return false end
         local mode = record and record.layer and "layer" or "all"
         if record then self.refreshEditorControls = true end
@@ -249,6 +251,9 @@ function host.InitEditor(ui, spec, setScope)
         if ok and record and record == self.partByKey[key].presence and not self.partByKey[key].sidebarParent then
             self.revealSetting = nil
             return panels.List.RevealPresence(self, self.partByKey[key])
+        end
+        if ok and record and record.anchorOffset then
+            return M.EditorSpecs.FocusAnchorOffset(self, record.key) == true
         end
         local focus = self.mod.adapter.FocusSetting
         if ok and record and focus then

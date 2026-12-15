@@ -156,8 +156,29 @@ Case("fonts", function()
     end, 19)
 end)
 Case("group", function()
-    Edit("gf_layout", "menu2.gf_layout.group.field.width", 167,
-        function() return group:GetWidth() end, 167)
+    -- For an enabled group the selection bar owns W/H. Exercise the real
+    -- input and its own history step instead of a hidden inspector slider.
+    local ui = Rows.Open(mw, "party", "Member frame")
+    local function Resize(field, axis, read, value)
+        local part, row = Rows.Find(ui, function(s) return s.control == "menu2.gf_layout.group.field." .. field end)
+        assert(row and row.savedKey == "gf_party." .. field and ui.mod.adapter.PreviewField(ui, part, row))
+        assert(ui:Reveal("party", part.key, row))
+        Settle()
+        local edit = assert(ui.groupBox._msuf2SelectionBar["edit" .. axis])
+        local before = read(group)
+        assert(edit:IsVisible() and edit:IsEnabled() and before ~= value)
+        M.ClearHistory()
+        MenuWorld.FireScript(edit, "OnEditFocusGained")
+        edit:SetText(tostring(value))
+        MenuWorld.FireScript(edit, "OnEnterPressed")
+        Settle()
+        assert(read(group) == value, axis .. " did not resize the live group")
+        assert(M.Undo(), "group size edit has no history")
+        Settle()
+        assert(read(group) == before, "undo did not restore the live group " .. field)
+    end
+    Resize("width", "W", group.GetWidth, 167)
+    Resize("height", "H", group.GetHeight, 57)
 end)
 Case("colors", function()
     -- The schema setter's colour mode changes the live health paint.
@@ -180,7 +201,7 @@ Case("color-drag", function()
     -- A color drag writes on every tick: the ticks of one frame end in one all-unit refresh, and the live border then has the last color.
     -- The part's palette sets this color and the editor lists no row for it: the drag runs on the palette's swatch, as the picker's does.
     local ui = Rows.Open(mw, "all frames")
-    local part, row = Rows.Find(ui, function(candidate) return candidate.control == "menu2.opt.colors.advanced.bar.outline.color" end)
+    local part, row = Rows.Find(ui, function(candidate) return candidate.control == "menu2.opt.bars.global.outline.color" end)
     assert(ui:Reveal("all frames", part.key, row), "the editor did not reveal the bar outline color")
     mw:RunTimers()
     local index

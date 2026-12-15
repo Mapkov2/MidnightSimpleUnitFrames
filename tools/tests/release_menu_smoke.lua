@@ -29,7 +29,12 @@ local selected, _, exact = M.Search.OpenTarget(hit.key, hit.label, hit.anchorFal
 mw:RunTimers()
 local record, widget = M.RuntimeControlCatalog.ResolveExactTarget(hit.key, hit.exactTarget)
 assert(selected == true and exact == true and widget and record, "search did not reach exact control")
-assert(M.activeKey == hit.key, "search selected the wrong page")
+-- A player setting is indexed under its source and displayed by the shared editor.
+assert(M.activeKey == "uf_editor", "search did not open the unit editor")
+local ui = assert(M.cache.uf_editor.editorUI)
+local setting = assert(ui.inspectedSetting, "no setting selected after search")
+assert(ui.scope == "player" and ui.inspectedKey == "Power" and setting.savedKey == "player.powerBarHeight"
+    and setting.control == record.controlId and widget:IsVisible(), "search selected the wrong unit or setting")
 local anchor = record.anchor or widget
 while anchor do
     assert(anchor:IsShown(), "search control has a hidden ancestor")
