@@ -17,6 +17,7 @@ local function Schema()
     if saved==nil then return {version=1,entries={}} end
     return nil,err or "invalid profile variants"
 end
+P.ReadSchema=Schema
 local function Entry(schema)
     for _,entry in ipairs(schema.entries) do if entry.name==selected then return entry end end
 end
@@ -37,6 +38,7 @@ function P.Editor(state,draw)
         local currentRecording=Variants.RecordingName()
         if revision~=editorRevision or db~=current or schema~=current.profileVariants or groups~=currentGroups
             or profile~=MSUF_ActiveProfile or recording~=currentRecording then
+            editor.profileChanged=db~=current or profile~=MSUF_ActiveProfile
             revision,db,schema,groups=editorRevision,current,current.profileVariants,currentGroups
             profile,recording=MSUF_ActiveProfile,currentRecording
             wipe(ctx.refreshers)
@@ -308,6 +310,7 @@ local function DrawVariants(state,specs)
         selected=schema.entries[1].name
         entry=schema.entries[1]
     end
+    if not entry then selected,fieldID=nil,nil end
     M.ProfileSearch.Selecting("variant",selected)
     local width=math.max(180,math.floor((state.contentW-50)/2))
     local section=P.Section(state,"profiles_variants","Profile variants",entry and (850+math.ceil(#specs/2)*32+(MSUF.Client.IsForever and 72 or 0)) or 250,true)
@@ -320,12 +323,14 @@ local function DrawVariants(state,specs)
             { M.Format("The saved profile variants cannot be read (%s). They are kept unchanged, and editing them here is blocked.",
             M.Tr(schemaError)),20,-62,state.contentW-40,T.colors.danger or T.colors.muted } })
     end
-    P.Drop(state,section,"Variant","variant.select",VariantValues,function() return selected or "" end,
+    local picker=P.Drop(state,section,"Variant","variant.select",VariantValues,function() return selected or "" end,
         function(value)
             selected=value
             fieldID=nil
             P.Refresh(ctx)
         end,20,-98,width)
+    W.SetControlDisabledReason(picker,schemaError or "Create variant")
+    W.SetControlEnabled(picker,entry~=nil)
     local input=P.Input(section,"New variant name","variant.name",30+width,-98,width)
     P.Button(state,section,"Create variant","variant.create",30+width,-168,function()
         local name=tostring(input:GetText() or ""):match("^%s*(.-)%s*$")

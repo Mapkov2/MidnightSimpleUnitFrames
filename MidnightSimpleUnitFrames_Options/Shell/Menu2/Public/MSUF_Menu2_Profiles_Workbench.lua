@@ -71,6 +71,7 @@ local function Editor(ctx, builder, width, draw, section)
     local editor = M.ProfileVariantPage
     editor.Editor({ ctx = ctx, b = builder, section = section }, function(current)
         PAGE = owner
+        if section then return draw(current.ctx, section, width, current.profileChanged) end
         local proxy = setmetatable({}, { __index = builder })
         function proxy:CollapsibleSection(id, title, height, open)
             return editor.Section(current, id, title, height, open)
@@ -83,7 +84,7 @@ local function LazyEditor(ctx, builder, width, id, title, height, open, draw)
     builder:LazyCollapsibleSection(id, title, height, open, function(section)
         section._msuf2ProfileRows = {}
         PAGE = "profiles"
-        Editor(ctx, builder, width, function(editorCtx) draw(editorCtx, section, width) end, section)
+        Editor(ctx, builder, width, draw, section)
     end, { deferOpen = true })
 end
 local function ColorByte(channel)
@@ -200,9 +201,15 @@ local function Inspector(ctx, section, width)
     local changes, why = W.Changes()
     local values = {}
     for i, change in ipairs(changes or {}) do values[#values + 1] = { value = i, text = Label(change), translate = false } end
-    Drop(ctx, section, "Changed from factory defaults", "inspector.select", values,
-        function() return state.inspected or 1 end, function(value) state.inspected = value Refresh() end, 20, -30, width - 40)
-    local change = changes and changes[state.inspected or 1]
+    -- A revert may have just removed the last entry or shortened the list.
+    state.inspected = math.min(state.inspected or 1, math.max(1, #values))
+    local hasChanges = #values > 0
+    if not hasChanges then values[1] = { value = 1, text = why and "Unavailable" or "No changes" } end
+    local selectChange = Drop(ctx, section, "Changed from factory defaults", "inspector.select", values,
+        function() return state.inspected end, function(value) state.inspected = value Refresh() end, 20, -30, width - 40)
+    M.Widgets.SetControlDisabledReason(selectChange, why or "No changes")
+    M.Widgets.SetControlEnabled(selectChange, hasChanges)
+    local change = changes and changes[state.inspected]
     if change then
         Text(section, M.Format("Effective value: %s", Value(change.effective)), -92, width)
         Text(section, M.Format("Factory value: %s", Value(change.default)), -122, width)
@@ -226,43 +233,54 @@ local function Accessibility(ctx, builder, width)
         function() M.SetMenuStateValue("colorsPainterCategory", "unit") M.RebuildPageKeepingScroll("opt_colors") end, 230)
     ReviewRows(ctx, section, width)
 end
-local function Display(ctx, section, width)
-    local entries = (M.EnsureDB().profileVariants or {}).entries or {}
+local function Display(ctx, section, width, profileChanged)
+    if profileChanged then state.variant, state.displayName = "", nil end
+    local schema, schemaError = M.ProfileVariantPage.ReadSchema()
+    local entries = schema and schema.entries or {}
     local values, byName = {}, {}
     for _, entry in ipairs(entries) do
         values[#values + 1] = { value = entry.name, text = entry.name, translate = false }
-        byName[entry.name] = entry
+        byName[entry.name] = entry.conditions.display or false
     end
-    Drop(ctx, section, "Profile variant", "display.variant", values, function() return state.variant end,
+    local available, selected = #values > 0, byName[state.variant] ~= nil
+    if not selected then
+        state.variant = ""
+        state.width, state.aspect, state.maxWidth, state.maxAspect = nil, nil, nil, nil
+        table.insert(values, 1, { value = "", text = "Choose a variant", disabled = true })
+    end
+    local picker = Drop(ctx, section, "Profile variant", "display.variant", values, function() return state.variant end,
         function(value)
             state.variant = value
-            local entry = byName[value]
-            local cond = entry and entry.conditions
-            local disp = cond and cond.display
+            local disp = byName[value]
             state.width = tostring(disp and disp.minWidth or 0)
             state.aspect = tostring(disp and disp.minAspect or 0)
             state.maxWidth = tostring(disp and disp.maxWidth or 32000)
             state.maxAspect = tostring(disp and disp.maxAspect or 8)
             Refresh()
         end, 20, -30, width - 40)
-    Input(section, "Minimum display width (px)", "display.width", 20, -100, (width - 60) / 2, state.width or "0",
+    M.Widgets.SetControlDisabledReason(picker, schemaError or "Create variant")
+    M.Widgets.SetControlEnabled(picker, available)
+    local minWidth = Input(section, "Minimum display width", "display.width", 20, -100, (width - 60) / 2, state.width or "0",
         function(value) state.width = value end)
-    Input(section, "Minimum aspect ratio (width / height)", "display.aspect", (width + 20) / 2, -100,
+    local minAspect = Input(section, "Minimum aspect ratio (width / height)", "display.aspect", (width + 20) / 2, -100,
         (width - 60) / 2, state.aspect or "0", function(value) state.aspect = value end)
-    Input(section, "Maximum display width (px)", "display.maxwidth", 20, -164, (width - 60) / 2, state.maxWidth or "32000",
+    local maxWidth = Input(section, "Maximum display width", "display.maxwidth", 20, -164, (width - 60) / 2, state.maxWidth or "32000",
         function(value) state.maxWidth = value end)
-    Input(section, "Maximum aspect ratio (width / height)", "display.maxaspect", (width + 20) / 2, -164,
+    local maxAspect = Input(section, "Maximum aspect ratio (width / height)", "display.maxaspect", (width + 20) / 2, -164,
         (width - 60) / 2, state.maxAspect or "8", function(value) state.maxAspect = value end)
-    Button(section, "Save display condition", "display.save", 20, -228, function()
+    local save = Button(section, "Save display condition", "display.save", 20, -228, function()
         local w, a = tonumber(state.width or "0"), tonumber(state.aspect or "0")
         local mw, ma = tonumber(state.maxWidth or "32000"), tonumber(state.maxAspect or "8")
         if not w or not a or not mw or not ma then return Result(false, "Enter a valid number.") end
         Result(W.DisplayRule(state.variant, w, a, mw, ma))
     end, 230)
+    local conditions = { minWidth, minAspect, maxWidth, maxAspect, save }
+    M.Widgets.SetControlsDisabledReason(conditions, schemaError or (available and "Choose a profile variant." or "Create variant"))
+    M.Widgets.SetControlsEnabled(conditions, selected)
     Text(section, "Record frame positions and relative scale in the selected variant. Display changes apply only when its match changes.", -268, width)
-    Input(section, "New display variant name", "display.name", 20, -323, width - 40, state.displayName,
+    local name = Input(section, "New display variant name", "display.name", 20, -323, width - 40, state.displayName,
         function(value) state.displayName = value end)
-    Button(section, "Record a variant for this display", "display.record", 20, -383, function()
+    local record = Button(section, "Record a variant for this display", "display.record", 20, -383, function()
         local ok, why = W.BeginDisplayLayout(state.displayName)
         if ok then
             M.ProfileVariantPage.EditorBar(ctx)
@@ -271,6 +289,10 @@ local function Display(ctx, section, width)
         end
         Result(ok, why)
     end, 280)
+    M.Widgets.SetControlDisabledReason(name, schemaError)
+    M.Widgets.SetControlDisabledReason(record, schemaError)
+    M.Widgets.SetControlEnabled(name, not schemaError)
+    M.Widgets.SetControlEnabled(record, not schemaError)
 end
 local UI = { Refresh = Refresh }
 M.ProfileWorkbenchUI = UI

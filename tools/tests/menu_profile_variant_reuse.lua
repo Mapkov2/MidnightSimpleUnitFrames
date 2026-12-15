@@ -228,4 +228,76 @@ assert(observe or mw:Frames() == framesBeforeError, "reused diagnostic created a
 M.EnsureDB().profileVariants = valid
 M.ProfileVariantPage.Refresh(M.cache.profiles.context) Settle()
 assert(observe or M.cache.profiles == original, "editor state cycle rebuilt the profiles page")
+-- The display editor uses its own selection. Removing the variant must also lock its reused inputs.
+local display = assert(M.cache.profiles.sections.workbench_display)
+display._msuf2CollapsibleEntry.SetOpenImmediate(true)
+M.Widgets.EnsureSectionContent(display)
+Settle()
+local function DisplayState(available, selected)
+    assert(Control("variant.select"):IsEnabled() == available, "wrong variant picker state")
+    assert(Control("display.variant"):IsEnabled() == available, "wrong display picker state")
+    for _, key in ipairs({ "width", "maxwidth", "aspect", "maxaspect", "save" }) do
+        local input = Control("display." .. key)
+        assert(input:IsEnabled() == selected and (selected or input._msuf2DisabledReason), "display gate: " .. key)
+    end
+    assert(Control("display.record"):IsEnabled() and Control("display.name"):IsEnabled(), "cannot record a new display")
+end
+DisplayState(true, false)
+Control("display.variant")._msuf2OnValueChanged(valid.entries[1].name)
+Settle()
+DisplayState(true, true)
+local active = env.MSUF_ActiveProfile
+Control("display.width"):SetText("1337")
+Control("display.width")._msufWorkbenchInputChanged("1337")
+M.ProfileVariantPage.Refresh(M.cache.profiles.context) Settle()
+assert(Control("display.width"):GetText() == "1337", "ordinary refresh lost the width draft")
+local copyName = Control("draft.create.copy.name")
+copyName:SetText("Another profile")
+assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))().FireScript(copyName, "OnTextChanged", true)
+Settle()
+Control("profile.copy.current"):Click() Settle()
+assert(env.MSUF_ActiveProfile == "Another profile" and V.Find(M.EnsureDB(), valid.entries[1].name), "missing variant in copy")
+M.ProfileVariantPage.Refresh(M.cache.profiles.context) Settle()
+DisplayState(true, false)
+assert(Control("display.width"):GetText() == "0", "inherited a draft from a different profile")
+assert(mw.core.PublicGlobals.MSUF_SwitchProfile(active))
+M.ProfileVariantPage.Refresh(M.cache.profiles.context) Settle()
+Control("display.variant")._msuf2OnValueChanged(valid.entries[1].name)
+Settle()
+DisplayState(true, true)
+M.EnsureDB().profileVariants = { version = 1, entries = {} }
+M.ProfileVariantPage.Refresh(M.cache.profiles.context) Settle()
+DisplayState(false, false)
+assert(Control("variant.select"):GetValue() == "" and Control("display.variant"):GetValue() == "", "stale variant name")
+M.EnsureDB().profileVariants = { version = 1, entries = { { conditions = {} } } }
+M.ProfileVariantPage.Refresh(M.cache.profiles.context) Settle()
+assert(not Control("display.variant"):IsEnabled() and not Control("display.save"):IsEnabled()
+    and not Control("display.record"):IsEnabled(), "unreadable variants still editable")
+M.EnsureDB().profileVariants = valid
+M.ProfileVariantPage.Refresh(M.cache.profiles.context) Settle()
+DisplayState(true, false)
+
+-- Keep the change inspector selected when reverting the last row, then lock it when empty.
+local inspector = assert(M.cache.profiles.sections.workbench_inspector)
+local baseline = assert(mw.core.ProfileFields.CopySnapshot(M.EnsureDB()))
+local factory = mw.core.PublicGlobals.MSUF_CreateFactoryDefaultProfile
+mw.core.PublicGlobals.MSUF_CreateFactoryDefaultProfile = function() return mw.core.ProfileFields.CopySnapshot(baseline) end
+inspector._msuf2CollapsibleEntry.SetOpenImmediate(true)
+M.Widgets.EnsureSectionContent(inspector)
+Settle()
+local function Inspect(changes)
+    M.ProfileVariantPage.Refresh(M.cache.profiles.context) Settle()
+    local picker = Control("inspector.select")
+    assert(picker:IsEnabled() == (changes > 0) and (changes == 0 or #picker.values == changes), "inspector count " .. #picker.values)
+    return picker
+end
+Inspect(0)
+local player = M.EnsureDB().player
+player.width, player.height = 541, 112
+Inspect(2)._msuf2OnValueChanged(2) Settle()
+player.height = baseline.player.height
+assert(Inspect(1):GetValue() == 1, "selection lost after removing the last change")
+player.width = baseline.player.width
+Inspect(0)
+mw.core.PublicGlobals.MSUF_CreateFactoryDefaultProfile = factory
 print("PASS profile variant page reuse and editor lifecycle " .. flavor .. " " .. (arg[5] or "enUS") .. " specs=" .. #M.GetProfileSpecializations())
