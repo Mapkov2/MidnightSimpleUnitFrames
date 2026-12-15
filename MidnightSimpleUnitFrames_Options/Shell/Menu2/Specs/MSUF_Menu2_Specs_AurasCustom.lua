@@ -333,11 +333,12 @@ for _, spec in ipairs({ { "Max", "max", 0, 40, 8 }, { "Size", "size", 8, 128, 24
                 if key == "layer" then return math.floor(tonumber(value) or default) end
                 return tonumber(value) or default
             end, after = function() Apply("AURAS3_CUSTOM_" .. key:upper()) end } --[[schema setter: J5.CustomStyle.LayoutFields]]
+        local enabled, disabledReason
+        if key == "perRow" then
+            enabled, disabledReason = AuraRows.PerRowGate(function() return item.placed.growth end)
+        end
         return { kind = "slider", label = spec[1], min = spec[3], max = spec[4], step = 1,
-            enabled = key == "perRow" and function()
-                local growth = tostring(item.placed.growth or "LEFTDOWN"):upper()
-                return growth ~= "UP" and growth ~= "DOWN"
-            end or nil,
+            enabled = enabled, disabledReason = disabledReason,
             get = function() return tonumber(key == "layer" and item.layer or item.placed[key]) or default end,
             set = Contract(C, item, write),
             meta = CMeta(ctx, "layout." .. Token(key), nil, route) }
@@ -390,7 +391,7 @@ Custom("style", "appearance.opacity", ALL, function(ctx, _, item, C, Apply)
         meta = CMeta(ctx, "appearance.opacity") }
 end)
 Number("style-padding", "Space around icons", 0, 16, "stylePadding", 0, nil, "AURAS3_CUSTOM_STYLE_PADDING")
-Choice("dispel-type-border", "Dispel type border", function() return CP().DEBUFF_TYPE_BORDER_MODE_VALUES end, "debuffTypeBorderMode", "OFF",
+Choice("dispel-type-border", "Dispel-type Border", function() return CP().DEBUFF_TYPE_BORDER_MODE_VALUES end, "debuffTypeBorderMode", "OFF",
     "AURAS3_CUSTOM_DEBUFF_TYPE_BORDER")
 -- Animate new icons is a Mainline switch whose record falls back to the shared setting (7.0: AurasPage.BindAuraAnimation).
 Custom("style", "appearance.animate-new-icons", ALL, function(ctx, unit, item, _, Apply, index)

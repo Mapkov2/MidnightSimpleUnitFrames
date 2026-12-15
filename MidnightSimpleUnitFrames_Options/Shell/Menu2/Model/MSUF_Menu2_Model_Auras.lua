@@ -425,6 +425,42 @@ local function UnitBarAdapter(ctx, unit, kind)
             if key == "auraBarFill" then return Model.ReadLaneAuraBarFill(unit, kind) end
             return Model.ReadLaneAuraBarStyle(unit, kind)
         end,
+        -- CopyAuraBarStyle replaces the style. Keep each physical unit's
+        -- original (possibly inherited) value, including boss and arena slots.
+        colorState = function()
+            local units = MSUF.MSUF_Auras3.LaneKeySchema.UNIT_FAMILIES[unit] or { unit }
+            local key = lane.auraBarStyleKey
+            return {
+                captureState = function()
+                    local perUnit = MSUF_DB.auras3 and MSUF_DB.auras3.perUnit
+                    local saved = { missing = not perUnit }
+                    for i, id in ipairs(units) do
+                        local row = perUnit and perUnit[id]
+                        local layout = row and row.layoutShared
+                        saved[i] = { missing = not row, override = row and row.overrideSharedLayout,
+                            noLayout = not layout, style = layout and layout[key] }
+                    end
+                    return saved
+                end,
+                restoreState = function(saved)
+                    local perUnit = MSUF_DB.auras3 and MSUF_DB.auras3.perUnit
+                    if not perUnit then return end
+                    for i, id in ipairs(units) do
+                        local row, old = perUnit[id], saved[i]
+                        if row then
+                            row.overrideSharedLayout = old.override
+                            if row.layoutShared then
+                                row.layoutShared[key] = old.style
+                                if old.noLayout and not next(row.layoutShared) then row.layoutShared = nil end
+                            end
+                            if old.missing and not next(row) then perUnit[id] = nil end
+                        end
+                    end
+                    if saved.missing and not next(perUnit) then MSUF_DB.auras3.perUnit = nil end
+                    Refresh()
+                end,
+            }
+        end,
         write = function(key, setting)
             local path = setting.keys[1]
             return {

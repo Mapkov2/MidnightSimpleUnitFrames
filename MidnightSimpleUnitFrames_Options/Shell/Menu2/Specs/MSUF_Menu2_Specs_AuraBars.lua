@@ -117,6 +117,7 @@ local function Row(lane, def, group)
         local tip = def.helpLane == lane and Specs.Tip(label, COMBINED_HELP, Specs.TipOpts.aura) or nil
         local decl = { kind = kind, row = { kind, field, meta.default, { label, values }, tip = tip }, values = values,
             paletteField = kind == "color" and identity or nil,
+            state = kind == "color" and adapter.colorState or nil,
             reason = ReasonFor(def, adapter),
             spec = function()
                 return { id = meta.controlId, kind = kind, labelKey = label, scope = adapter.scope, applyDomain = "auras",

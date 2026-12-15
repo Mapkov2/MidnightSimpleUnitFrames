@@ -126,6 +126,29 @@ local COOLDOWN_FORMAT_TIP = { "Cooldown text format",
     "Remaining time below this value uses one decimal place. Timers show unitless seconds below 1 minute and "
         .. "localized minutes above it. Set 0 for whole seconds only." }
 
+-- A single column cannot wrap, and bars have their own layout. Name the
+-- active restriction so the editor can link back to the exact control.
+local function PerRowGate(readLayout, shown, laneReason)
+    local bars = M.Widgets.TurnOffReason("As Bars")
+    local columns = M.Widgets.SetValueReason("Growth", "Multiple columns")
+    local function BlockedBy()
+        local growth, asBars = readLayout()
+        if asBars then return bars end
+        growth = tostring(growth or ""):upper()
+        if growth == "UP" or growth == "DOWN" then return columns end
+    end
+    local function Enabled() return (not shown or shown()) and not BlockedBy() end
+    local function Reason()
+        if shown and not shown() then
+            if laneReason then return laneReason() end
+            return
+        end
+        local why = BlockedBy()
+        if why then return why() end
+    end
+    return Enabled, Reason
+end
+
 -- Lane > Layout (7.0: BuildCompactUnitAuraLayout).
 local function LayoutRows(lane)
     local base = "auras.unit-workspace.lane." .. lane .. ".layout."
@@ -173,16 +196,20 @@ local function LayoutRows(lane)
             end }
     end)
     -- label, id, saved path token, range, default, read, write, apply reason.
-    local function Number(suffix, label, id, path, low, high, default, Read, Write, reason, enabled)
+    local function Number(suffix, label, id, path, low, high, default, Read, Write, reason, gate)
         Cell(suffix, function(unit, ctx)
-            return { kind = "slider", label = label, id = id, path = Token(path), min = low, max = high, step = 1,
+            local enabled, disabledReason
+            if gate then enabled, disabledReason = gate(unit) end
+            -- Eight 25.25-wide icons plus seven one-pixel gaps fit a 209-wide frame exactly.
+            return { kind = "slider", label = label, id = id, path = Token(path), min = low, max = high,
+                step = suffix == "icon-size" and .25 or 1,
                 default = type(default) == "function" and default() or default,
                 get = function() return Read(unit) end,
                 set = function(v)
                     Write(unit, v)
                     M.AuraControls.ApplyUnit(ctx, unit, reason)
                 end,
-                enabled = enabled and enabled(unit) }
+                enabled = enabled, disabledReason = disabledReason }
         end)
     end
     local function Settings() return M.AuraSettings end
@@ -202,15 +229,12 @@ local function LayoutRows(lane)
         function(unit) return Model().ReadLanePerRow(unit, lane) end,
         function(unit, v) Model().WriteLanePerRow(unit, lane, v) end, "AURAS3_UNIT_PER_ROW",
         function(unit)
-            return function()
-                if not Shown(unit) then return false end
+            return PerRowGate(function()
                 local model = Model()
                 local growth = type(model.ReadLaneGrowthPair) == "function" and model.ReadLaneGrowthPair(unit, lane)
                     or model.ReadLaneGrowth(unit, lane)
-                growth = tostring(growth or ""):upper()
-                local asBars = Retail() and model.ReadLaneAuraBars(unit, lane)
-                return not asBars and growth ~= "UP" and growth ~= "DOWN"
-            end
+                return growth, Retail() and model.ReadLaneAuraBars(unit, lane)
+            end, function() return Shown(unit) end)
         end)
     Number("spacing", "Gap", "gap", "spacing", 0, 12, 2,
         function(unit) return Model().ReadLaneSpacing(unit, lane) end,
@@ -514,7 +538,7 @@ local STEALABLE_STYLE_VALUES = M.ValueTextPairs "BORDER=Border|BORDER_ICON=Borde
 local STYLE_DROPDOWNS = {
     { "AURAS3_STEALABLE_MARKER_STYLE", "Stealable marker style", lane = "buff", values = function() return STEALABLE_STYLE_VALUES end,
         read = StealableRead, write = StealableWrite, on = "stealable" },
-    { "AURAS3_DEBUFF_TYPE_BORDER_MODE", "Dispel type border", lane = "debuff", values = BorderModeValues, scope = "DebuffBorderMode" },
+    { "AURAS3_DEBUFF_TYPE_BORDER_MODE", "Dispel-type Border", lane = "debuff", values = BorderModeValues, scope = "DebuffBorderMode" },
     { "AURAS3_COOLDOWN_ANCHOR", "Cooldown anchor", values = AnchorValues, scope = "CooldownAnchor" },
     { "AURAS3_COOLDOWN_SWIPE_DIRECTION", "Swipe direction", scope = "SwipeDirection",
         values = function() return Parts().COOLDOWN_SWIPE_DIRECTION_VALUES end,
@@ -714,7 +738,7 @@ for _, lane in ipairs(LANES) do
 end
 -- What the custom container rows (Specs/MSUF_Menu2_Specs_AurasCustom.lua) share with the lanes: the declaration and the lane
 -- kit their rows use.
-Specs.AuraRows = { Aura = Aura, LANES = LANES, AuraTooltipTip = AuraTooltipTip, COOLDOWN_FORMAT_TIP = COOLDOWN_FORMAT_TIP,
+Specs.AuraRows = { PerRowGate = PerRowGate, Aura = Aura, LANES = LANES, AuraTooltipTip = AuraTooltipTip, COOLDOWN_FORMAT_TIP = COOLDOWN_FORMAT_TIP,
     MaxDurationFormat = MaxDurationFormat, MAX_DURATION_TIP = MAX_DURATION_TIP }
 
 -- The pet's HoT switches sit in the Buffs part (7.0: Pages/MSUF_Menu2_UnitSections.lua, BuildPetHoTs).

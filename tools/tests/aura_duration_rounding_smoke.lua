@@ -13,7 +13,8 @@ local w = World.Open(root, client, {
 })
 local A3, M, env = w.core.MSUF_Auras3, w.M, w.env
 local function RoundingRow(scope, name)
-    local mod = M.EditorShell.Module(scope == "party" and "groupframes" or "unitframes")
+    local module = scope == "all frames" and "framedefaults" or scope == "party" and "groupframes" or "unitframes"
+    local mod = M.EditorShell.Module(module)
     for _, part in ipairs(mod.adapter.Parts(scope)) do
         if part.key == name then
             for index, row in ipairs(part.settings) do
@@ -27,7 +28,8 @@ local function RoundingRow(scope, name)
         end
     end
 end
-local home = RoundingRow("all frames", "Auras")
+local home = RoundingRow("all frames", "Cooldown text")
+assert(not RoundingRow("all frames", "Auras"), "rounding duplicated in the general aura settings")
 local player = RoundingRow("player", "Debuffs")
 local party = RoundingRow("party", "Buffs")
 if client ~= "Mainline" and client ~= "Forever" then
@@ -69,6 +71,23 @@ end
 local decimals = build({ cooldownDecimalSeconds = 3 }).formatter
 assert(decimals[0].rounding == 2 and decimals[0].step == .1 and decimals[3].rounding == 1)
 assert(Read(home) and Read(player) and Read(party) and Preview(0) == "2" and Preview(3) == "1.1")
+-- Open the actual Frame Defaults control and verify one reversible edit.
+local ui = assert(M.EditorPilot.Open("all frames", "Cooldown text"))
+ui.body:SetSize(940, 600)
+ui:Layout()
+w:RunTimers()
+local key = "menu2.auras3_styling.auras.style.appearance.round-up-duration-text"
+assert(ui:Reveal("all frames", "Cooldown text", key))
+w:RunTimers()
+local toggle = assert(ui.unitEditorWidgets[key])
+assert(toggle:IsVisible() and toggle:IsEnabled(), "the global rounding switch is unreachable")
+M.ClearHistory()
+World.FireScript(toggle, "OnClick", "LeftButton")
+w:RunTimers()
+assert(not Read(player) and not Read(party) and Preview(0) == "1" and M.GetHistoryState().undoCount == 1)
+assert(M.Undo())
+w:RunTimers()
+assert(Read(home) and Read(player) and Read(party) and Preview(0) == "2")
 local first = A3.GetNativeVisualInputs()
 Set(player, false)
 assert(not Read(home) and not Read(party) and not Read(player))

@@ -605,12 +605,7 @@ function MiscSection.FrameHighlights(s, mouseover)
         get = function() return floor((tonumber(ReadG("highlightThickness", 6)) or 6) + 0.5) end,
         write = { call = SetG, keyOnly = true, numberDefault = 6, round = true,
                 args = { "MSUF2_MOUSEOVER_SIZE", MOUSEOVER_WRITE_OPTS } } --[[schema setter: GlobalMisc.6]],
-        meta = Meta("mouseover.size", "setting", { min = 1, max = 16, step = 1, format = "%d px" }), domain = "global",
-        beforeBind = function(size)
-            if size.SetValueFormatter then
-                size:SetValueFormatter(function(value) return M.Format("%d px", floor((tonumber(value) or 6) + 0.5)) end)
-            end
-        end },
+        meta = Meta("mouseover.size", "setting", { min = 1, max = 16, step = 1, format = "%d" }), domain = "global" },
     }, ROW_OPTIONS)["mouseover.size"]
     W.MoveWidget(size, mouseover, mouseoverRightX, -58, mouseoverRightW, "CENTER")
     local mouseoverHelp = Schema.Build(ctx, mouseover, {

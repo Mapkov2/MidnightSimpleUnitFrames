@@ -41,7 +41,7 @@ local function Row(ctx, unit, def, width)
     local read = slider and UP.ReadNumber or UP.ReadBool
     local function Default() return Schema.Default(unit, def.key) end
     return { slider and "slider" or "flowToggle", def.key, Default(),
-        slider and { def.labelKey, 0, 1, 0.05, width } or { def.labelKey },
+        slider and { def.labelKey, 0, 1, 0.01, width } or { def.labelKey },
         meta = Meta(ctx, def, unit), scope = unit, domain = def.domain,
         get = function() return read(unit, def.key, Default()) end,
         write = { unitDomain = def.domain, reason = def.reason } --[[schema setter: UnitAlpha.1]] }

@@ -59,6 +59,14 @@ local function Meta(path, classification, settingKey)
         settingKey = settingKey,
     }
     if settingKey then meta.historyScope = false end
+    -- Custom look reads the Buff example, but its setters update every appearance kind.
+    if path:match("^custom%-look%.") and Model.ALL_APPEARANCE_KINDS then
+        local keys = {}
+        for i, kind in ipairs(Model.ALL_APPEARANCE_KINDS) do
+            keys[i] = settingKey:gsub("%.buff", "." .. kind, 1)
+        end
+        meta.writeTargets = Schema.Family(keys)
+    end
     return meta
 end
 -- Positional rows with the former binder signatures: Schema.Build creates, binds and places each one.
