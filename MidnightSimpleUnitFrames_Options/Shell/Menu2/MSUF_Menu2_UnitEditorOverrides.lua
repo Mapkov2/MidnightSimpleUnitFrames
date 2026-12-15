@@ -549,10 +549,6 @@ local function OpenStyleCopy(ui, anchor, setting, scope, kind, field, allowed)
     state.popup.Show(anchor)
 end
 
-local function MeasureButton(button, maxW)
-    return math.min(maxW, (button._msuf2Label:GetStringWidth() or 0) + 22)
-end
-
 -- Actions appear directly below any customized bar or text setting. Inherited rows keep ordinary height.
 function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled)
     local kind = setting.barField and "bar" or setting.fontField and "font" or nil
@@ -561,26 +557,22 @@ function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled)
     local height = holder:GetHeight()
     local function Available() return Customized(scope, ScopeConf(scope), kind, field) and enabled() end
     local function LayoutButtons()
-        local w = holder:GetWidth() or 300
-        local rw = MeasureButton(holder.styleDefault, w * 0.56)
-        local cw = MeasureButton(holder.styleCopy, w * 0.38)
-        -- Set as Frame Default takes a row of its own where it does not fit beside the others, so it keeps its full label.
-        local aw = MeasureButton(holder.styleApplyAll, w)
-        holder.styleDefault:SetWidth(rw)
-        holder.styleCopy:SetWidth(cw)
-        holder.styleApplyAll:SetWidth(aw)
-        -- The first line stands spacing.xs under the row's content: the row's own pad and as much below it.
-        holder.styleDefault:ClearAllPoints()
-        holder.styleDefault:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(height + Row.pad))
-        holder.styleCopy:ClearAllPoints()
-        holder.styleCopy:SetPoint("LEFT", holder.styleDefault, "RIGHT", Space.xs, 0)
-        holder.styleApplyAll:ClearAllPoints()
-        if rw + cw + aw + 2 * Space.xs <= w then
-            holder.styleApplyAll:SetPoint("LEFT", holder.styleCopy, "RIGHT", Space.xs, 0)
-            return ACTION_LINE
+        local w, x, y = holder:GetWidth(), 0, 0
+        local function Place(button)
+            local label = button._msuf2Label
+            -- Regular buttons have 12px insets on each side, tabs have 10.
+            local width = math.min(w, M.Theme.MeasureTabWidth(label:GetText(), 0, label) + 4)
+            if x > 0 and x + width > w then x, y = 0, y + ACTION_LINE end
+            label:SetWordWrap(false)
+            button:SetWidth(width)
+            button:ClearAllPoints()
+            button:SetPoint("TOPLEFT", holder, "TOPLEFT", x, -(height + Row.pad + y))
+            x = x + width + Space.xs
         end
-        holder.styleApplyAll:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(height + Row.pad + ACTION_LINE))
-        return 2 * ACTION_LINE
+        Place(holder.styleDefault)
+        Place(holder.styleCopy)
+        Place(holder.styleApplyAll)
+        return y + ACTION_LINE
     end
     local function Build()
         local T = M.Theme

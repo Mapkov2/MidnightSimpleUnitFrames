@@ -294,6 +294,20 @@ local SEPARATORS = VTR [[
 ~=~
 :=:
 ]]
+-- The runtime adds one space on each side of a bare symbol. Match
+-- both spellings in the picker without changing imported or custom text.
+local UNIT_DELIMITERS, GROUP_DELIMITERS = { [" "] = "" }, { [""] = " " }
+for _, item in ipairs(SEPARATORS) do
+    local symbol = item.value
+    if symbol ~= "" then
+        local padded = " " .. symbol .. " "
+        UNIT_DELIMITERS[padded], GROUP_DELIMITERS[symbol] = symbol, padded
+    end
+end
+function M.TextDelimiterOption(value, group)
+    return (group and GROUP_DELIMITERS or UNIT_DELIMITERS)[value] or value
+end
+
 local PORTRAIT_RENDER = VTP "2D=2D portrait|3D=3D portrait|CLASS=Class portrait"
 local PORTRAIT_SHAPES = VTP "SQUARE=Square|CIRCLE=Circle|ROUNDED=Rounded|DIAMOND=Diamond|BLIZZARD=Blizzard ring"
 local PORTRAIT_BORDERS = VTP "NONE=No border|SOLID=Solid|CLASS_COLOR=Class color|REACTION=Reaction color|CUSTOM=Custom color"
@@ -508,11 +522,15 @@ local DIRECT_NAME_POINTS = {
 local NAME_ANCHORS_FROM_DIRECT = {}
 for anchor, point in pairs(DIRECT_NAME_POINTS) do NAME_ANCHORS_FROM_DIRECT[point] = anchor end
 
+function UnitPage.DirectNameAnchor(point)
+    return NAME_ANCHORS_FROM_DIRECT[point]
+end
+
 function UnitPage.ReadNameAnchor(unit)
     local conf = GetConf(unit)
     if conf.directTextLayout == true then
         local point = type(conf.directNamePoint) == "string" and conf.directNamePoint:upper() or "CENTER"
-        local anchor = NAME_ANCHORS_FROM_DIRECT[point]
+        local anchor = UnitPage.DirectNameAnchor(point)
         if anchor then return anchor end
     end
     return UnitPage.ReadText(unit, "nameTextAnchor", "TOPLEFT")

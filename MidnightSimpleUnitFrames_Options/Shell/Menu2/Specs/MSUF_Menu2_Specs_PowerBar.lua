@@ -54,11 +54,23 @@ end
 local function PowerOn(unit) return M.UnitPage.ReadBool(unit, "showPowerBar", true) end
 local function DetachedOn(unit) return PowerOn(unit) and M.UnitPage.ReadBool(unit, "powerBarDetached", false) end
 local function Orb(unit) return unit == "player" and DetachedShape(unit) == "ORB" end
+-- The source is shared by all detached bars. A unit's width slider must never switch it implicitly.
+local function IsManualWidth(bars)
+    return tostring(bars.detachedPowerBarWidthMode or "manual"):lower() == "manual"
+end
+local function ManualWidth() return IsManualWidth(M.UnitPage.GetBars()) end
+local playerWidthTip = Tip("Detached bar width", "Manual width for the detached Player power bar. Available while Width mode is Manual; "
+    .. "dragging it releases Sync width to Class Resource, because that sync would otherwise win. Unset, the bar "
+    .. "inherits the Player frame width.")
+
 local GATES = {
     power = PowerOn,
     attached = function(unit) return PowerOn(unit) and not DetachedOn(unit) end,
     detached = DetachedOn,
     detachedBar = function(unit) return DetachedOn(unit) and not Orb(unit) end,
+    detachedWidth = function(unit)
+        return DetachedOn(unit) and not Orb(unit) and ManualWidth()
+    end,
     orb = function(unit) return DetachedOn(unit) and Orb(unit) end,
     textOnBar = DetachedOn,
 }
@@ -82,19 +94,17 @@ local function PowerReasons(unit)
         orb = W.ReasonChain(show, detach, isOrb),
         attached = W.ReasonChain(show, attach),
     }
+    reasons.detachedWidth = W.ReasonChain(reasons.detachedBar, W.SetValueReason("Width mode", "Manual", ManualWidth))
     reasonsByUnit[unit] = reasons
     return reasons
 end
 
 local function SetManualDetachedWidth(unit, value, reason)
     local UP = M.UnitPage
-    local conf, bars = UP.GetConf(unit), UP.GetBars()
-    local sharedSourceChanged = bars.detachedPowerBarWidthMode ~= nil
-    bars.detachedPowerBarWidthMode = nil
-    if unit == "player" then conf.detachedPowerBarSyncClassPower = false end
+    if not ManualWidth() then return false end
+    if unit == "player" then UP.GetConf(unit).detachedPowerBarSyncClassPower = false end
     UP.SetNumber(unit, "detachedPowerBarWidth", value, reason, DETACHED_OPTS)
     Ensure()
-    if sharedSourceChanged then M.RequestGeneralDomains(reason, DETACHED_OPTS) end
     RefreshClassPower()
 end
 
@@ -130,9 +140,7 @@ local ROWS = {
         reason = "MSUF2_POWER_DETACHED_ANCHOR", opts = DETACHED_OPTS, gate = "detached", needs = "detached", dependents = true },
     { id = "width", key = "detachedPowerBarWidth", kind = "slider", args = { "Detached bar width", 10, 800, 1, 300 },
         default = function(unit) return M.UnitPage.ReadNumber(unit, "width", 250) end,
-        reason = "MSUF2_POWER_DETACHED_W", opts = DETACHED_OPTS, gate = "detachedBar", needs = "detachedBar", dependents = true,
-        tip = Tip("Detached bar width", "Changing this value selects Manual width. For Player, it also turns off Sync width to Class "
-            .. "Resource so the new width takes effect immediately.") },
+        reason = "MSUF2_POWER_DETACHED_W", opts = DETACHED_OPTS, gate = "detachedWidth", needs = "detachedWidth", dependents = true },
     { id = "height", key = "detachedPowerBarHeight", kind = "slider", default = 6, args = { "Detached bar height", 2, 800, 1, 300 },
         reason = "MSUF2_POWER_DETACHED_H", opts = DETACHED_OPTS, gate = "detachedBar", needs = "detachedBar" },
     { id = "detachedPowerBarFrameLevelOffset", kind = "slider", default = 6, args = { "Detached bar layer (0-30)", 0, 30, 1, 300 },
@@ -177,8 +185,11 @@ local function PowerRow(ctx, unit, def)
             "detachedPowerBarSyncClassPower", "detachedPowerBarShape", "detachedPowerOrbSize" }).recordPaths
         row.set = function(value) SetDetached(unit, value) end
     elseif key == "detachedPowerBarWidth" then
-        row.customSetReason = "Disables synchronized width sources before writing the manual detached width."
-        row.companionWrites = { "bars.detachedPowerBarWidthMode", unit .. ".detachedPowerBarSyncClassPower" }
+        if unit == "player" then
+            row.tip = playerWidthTip
+            row.companionWrites = { "player.detachedPowerBarSyncClassPower" }
+        end
+        row.customSetReason = "Writes manual width only with a manual source and releases Player width sync."
         row.set = function(value) return SetManualDetachedWidth(unit, value, def.reason) end
     else
         row.write = { call = kind == "toggle" and UP.SetBool or UP.SetNumber, args = { def.reason, def.opts or POWER_OPTS },
@@ -334,5 +345,6 @@ end
 -- The pad's arrows wait for the power gradient like the strength does.
 Specs.Bars.GradientArrows("power", "MSUF2_POWER_GRADIENT_DIRECTION", function() return PowerGradientOn, GradientReason(POWER_GRADIENT[2]) end)
 
--- What the Class Resources rows (Specs_Power.lua) share with these: the tip style, two write reasons and the detached seeds.
-Specs.PowerBar = { Tip = Tip, SeedDetached = SeedDetached, FILL = FILL, DETACH = DETACH }
+-- Shared with the Class Resources rows in Specs_Power.lua.
+Specs.PowerBar = { Tip = Tip, SeedDetached = SeedDetached, FILL = FILL, DETACH = DETACH,
+    IsManualWidth = IsManualWidth, playerWidthTip = playerWidthTip }

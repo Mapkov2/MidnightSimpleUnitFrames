@@ -689,7 +689,7 @@ end
 
 BarsRow("highlight.border.thickness", function(GB, env)
     return { kind = "slider", options = HighlightOptions(GB), enabled = GB.HighlightControls,
-        row = { "slider", "highlightBorderThickness", 2, { "Highlight border thickness (px)", 1, 30, 1, env.width },
+        row = { "slider", "highlightBorderThickness", 2, { "Highlight border thickness", 1, 30, 1, env.width },
             path = "highlight.border_thickness", exact = { step = 1, roundStep = true },
             get = function() return tonumber(GB.BarScopeGet("highlightBorderThickness", GB.BarScopeGet("hlAggroSize", 2))) or 2 end,
             customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",

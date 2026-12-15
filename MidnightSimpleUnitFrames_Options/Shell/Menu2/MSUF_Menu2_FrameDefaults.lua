@@ -302,7 +302,8 @@ local function Resolve(env)
     local row = { field.kind, field.id, field.initial, field.args, meta = meta, setting = key,
         get = function() return Read(field) end, set = function(value) Project(field, value) end,
         customSetReason = "Propagates one default through the supported editors' native setters." }
-    return { kind = field.kind, row = row, alwaysOn = true, switch = field.kind == "toggle" }
+    return { kind = field.kind, row = row, alwaysOn = true, switch = field.kind == "toggle",
+        beforeBind = field.beforeBind, dependents = field.dependents }
 end
 
 local function Add(part, id, label, initial, group, rank, options, maximum, alias)
@@ -379,14 +380,17 @@ local function Text(part, power)
     if power then Add(part, "showPowerText", "Show power text", true, label, 1, nil, nil, "showPower")
     else
         Add(part, "showHP", "Show health text", true, label, 1, nil, nil, "showHPText")
-        Add(part, "healthTextDecimals", "Decimal percent", false, "Format")
+        Add(part, "healthTextDecimals", "Decimal percent", false, "Format").dependents = true
     end
     local modes = power and M.UnitPage.POWER_MODES or M.UnitPage.HP_MODES
     for _, side in ipairs({ "Left", "Center", "Right" }) do
-        Add(part, (power and "powerText" or "text") .. side, side, side == "Right" and "CURPERCENT" or "NONE", side, nil, modes)
+        local mode = Add(part, (power and "powerText" or "text") .. side, side, side == "Right" and "CURPERCENT" or "NONE", side, nil, modes)
         local key = (power and "powerText" or "hpText") .. side
+        mode.beforeBind = function(control)
+            control._msuf2TextFormat = M.EditorSpecs.TextFormat("all frames", power, key .. "HidePercentSymbol")
+        end
         Add(part, key .. "FontSize", M.Tr(side) .. " - " .. M.Tr("Font size"), 12, side, nil, 6, 48)
-        Add(part, key .. "HidePercentSymbol", M.Tr(side) .. " - " .. M.Tr("Hide percent symbol"), false, side)
+        Add(part, key .. "HidePercentSymbol", M.Tr(side) .. " - " .. M.Tr("Hide percent symbol"), false, side).dependents = true
     end
 end
 
@@ -424,10 +428,11 @@ function Defaults.Attach(parts)
     local fonts = map["Name and texts"].settings
     for i = #fonts, 1, -1 do
         local row = fonts[i]
-        if row.savedKey:find("^general%.name") or row.savedKey == "general.shortenNames" then
+        if row.savedKey:find("^general%.name") or row.savedKey == "general.shortenNames" or row.savedKey == "shortenNames" then
             table.insert(name.settings, 1, table.remove(fonts, i))
         end
     end
+    M.UnitEditorSections.LinkNameFormat(name)
     Add(name, "showName", "Show name", true, "Name", 1)
     Add(name, "nameFontSize", "Font size", 14, "Name", nil, 6, 48)
     Text(Part("HP Text", "Health text"), false)

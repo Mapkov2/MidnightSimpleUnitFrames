@@ -188,7 +188,7 @@ local function PopulateCopyPopup(popup, opts, api, scopes, categories, targets, 
                     widget:SetChecked(scopes[cat.key] == true)
                     widget:SetScript("OnClick", function(self)
                         scopes[cat.key] = self:GetChecked() and true or false
-                        if opts.onlyCategories then api.Refresh() end
+                        if opts.onlyCategories or opts.requireTarget then api.Refresh() end
                     end)
                     RegisterOwnedControl(widget, opts, "category." .. tostring(cat.key), cat.label, "toggle", "ephemeral")
                 end,
@@ -252,7 +252,10 @@ function Shared.MakeScopeCopyPopup(anchorButton, opts)
                 any = any or available and scopes[cat.key] == true
             end
         end
-        if opts.onlyCategories and popup._runBtn then W.SetControlEnabled(popup._runBtn, any == true) end
+        if popup._runBtn and (opts.onlyCategories or opts.requireTarget) then
+            local ready = any and (not opts.requireTarget or opts.selectedTarget(SourceKey()) ~= nil)
+            W.SetControlEnabled(popup._runBtn, ready)
+        end
     end
     local function SetAll(selected, feedback)
         for i = 1, #categories do
@@ -388,8 +391,15 @@ function Shared.CustomAnchorEditor(ctx, parent, opts)
     T.SkinEditBox(box)
     local function Attach(widget) if opts.attachFocus then opts.attachFocus(widget) end end
     Attach(box)
+    local pick, clear
+    local function CustomName() return opts.getValue and opts.getValue() or "" end
     local function Refresh()
-        if box and not box:HasFocus() then box:SetText((opts.getValue and opts.getValue()) or "") end
+        local value = CustomName()
+        if not box:HasFocus() then box:SetText(value) end
+        local enabled = not opts.canWrite or opts.canWrite()
+        W.SetControlEnabled(box, enabled)
+        W.SetControlEnabled(pick, enabled)
+        W.SetControlEnabled(clear, enabled and value ~= "")
     end
     local function WithHistory(title, key, fn)
         M.RunWithHistory(type(title) == "function" and title() or title, type(key) == "function" and key() or key, fn)
@@ -397,6 +407,7 @@ function Shared.CustomAnchorEditor(ctx, parent, opts)
     box:SetScript("OnEnterPressed", function(self)
         if opts.canWrite and not opts.canWrite() then return end
         local value = self:GetText() or ""
+        if value == "" and CustomName() == "" then self:ClearFocus() return end
         WithHistory(opts.commitTitle or "Set Anchor", opts.commitKey, function() if opts.setValue then opts.setValue(value, "commit") end end)
         self:ClearFocus()
     end)
@@ -420,7 +431,7 @@ function Shared.CustomAnchorEditor(ctx, parent, opts)
         Attach(btn)
         return btn
     end
-    local pick = SmallButton(box, opts.pickLabel or "Pick", opts.pickWidth or 50, 6)
+    pick = SmallButton(box, opts.pickLabel or "Pick", opts.pickWidth or 50, 6)
     pick:SetScript("OnClick", function()
         if opts.canWrite and not opts.canWrite() then return end
         local overlay = MSUF.Require("MSUF_EnsureAnchorPicker", FILE)()
@@ -438,9 +449,9 @@ function Shared.CustomAnchorEditor(ctx, parent, opts)
     end)
     RegisterOwnedControl(pick, opts, "pick", opts.pickLabel or "Pick", "button", "action")
     if pick._msuf2ControlSchema then Schema.SetSetting(pick, opts.valueSetting or opts.valueSettingKey) end
-    local clear = SmallButton(pick, opts.clearLabel or "Clear", opts.clearWidth or 50, 4, true)
+    clear = SmallButton(pick, opts.clearLabel or "Clear", opts.clearWidth or 50, 4, true)
     clear:SetScript("OnClick", function()
-        if opts.canWrite and not opts.canWrite() then return end
+        if opts.canWrite and not opts.canWrite() or CustomName() == "" then return end
         if opts.clearValue then opts.clearValue() elseif opts.setValue then opts.setValue("", "clear") end
         box:SetText("")
     end)
@@ -451,7 +462,9 @@ function Shared.CustomAnchorEditor(ctx, parent, opts)
         kind = "textinput", setting = opts.valueSetting or opts.valueSettingKey,
         labelKey = opts.label or "Custom Anchor Frame", scope = opts.controlDomain or "shared",
         applyDomain = "anchoring", owner = box, get = opts.getValue })
-    return { label = label, box = box, pick = pick, clear = clear, Refresh = Refresh }
+    local editor = { label = label, box = box, pick = pick, clear = clear, Refresh = Refresh }
+    box._msuf2AnchorEditor = editor
+    return editor
 end
 function Shared.MakeDragSortRows(parent, defs, opts)
     opts = opts or {}

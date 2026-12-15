@@ -94,8 +94,15 @@ assert(not legacyFontRec.basics and not legacyFontRec.overrideSwitch and legacyF
 assert(M.UnitEditorOverrides.Locked({ page = "opt_fonts" }) == M.Format("Set in Frame Defaults. Turn on \"%s\" to change it here.",
     M.Tr("Use saved text style")), "the locked text row names a switch the player does not see")
 opacityWidget, opacityRec = Reveal("menu2.opt.fonts.global.text.style.opacity")
+local methods = mw.world.widgets.Methods
+local unbounded = methods.GetUnboundedStringWidth
+local widths = { ["Use Frame Defaults"] = 147, ["Copy to…"] = 87, ["Set as Frame Default"] = 173 }
+methods.GetUnboundedStringWidth = function(label)
+    return widths[label:GetText()] or (unbounded and unbounded(label)) or label:GetStringWidth()
+end
 opacityWidget._msuf2CommandAction.set(0.70)
 mw:RunTimers()
+methods.GetUnboundedStringWidth = unbounded
 assert(db.target.fontStyle and db.target.fontStyle.fontTextAlpha == true and math.abs(db.target.fontTextAlpha - 0.70) < 1e-6
     and db.target.fontOverride == false, "per-field text write must own fontStyle without flipping fontOverride")
 local textRow = assert(ui.currentRows.widgets[opacityRec.key])
@@ -103,6 +110,14 @@ assert(textRow.styleDefault:IsVisible() and textRow.styleCopy:IsVisible() and te
     "customized text row must expose Use Frame Defaults, Copy to… and Set as Frame Default")
 assert(textRow.styleDefault._msuf2Label:GetText() == "Use Frame Defaults" and textRow.styleApplyAll._msuf2Label:GetText() == "Set as Frame Default",
     "the override bar does not read Use Frame Defaults / Set as Frame Default")
+for _, btn in ipairs({ textRow.styleDefault, textRow.styleCopy, textRow.styleApplyAll }) do
+    local caption = btn._msuf2Label:GetText()
+    assert(btn:GetWidth() >= widths[caption] + 24 and btn:GetWidth() <= textRow:GetWidth(),
+        caption .. " wraps inside a one-line button at width " .. btn:GetWidth())
+end
+local _, _, _, _, rowY = textRow.styleDefault:GetPoint()
+local _, _, _, _, nextY = textRow.styleApplyAll:GetPoint()
+assert(rowY - nextY >= textRow.styleDefault:GetHeight(), "long actions overlap instead of moving to another row")
 -- Set as Frame Default promotes Target's 0.70 text opacity to Frame Defaults and clears Target's local override in 1 Undo step.
 M.ClearHistory()
 World.FireScript(textRow.styleApplyAll, "OnClick", "LeftButton")
@@ -476,5 +491,118 @@ if #(M.GroupSpecs.SCOPE_VALUES or {}) > 1 then
     assert(M.Undo())
     assert(db.gf_raid.healthGlossEnabled == false and db.gf_raid.barStyle == nil and db.gf_raid.width == 92,
         "Undo did not revert Sync look to all groups")
+end
+-- Apply runs after the ordinary selection refresh. The very first settings
+-- paint must give the name, the scene and the next animation tick the same font.
+do
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    party = Rows.Open(mw, "party", "Text settings")
+    local box = party.groupBox
+    local refresh, paints = box.Refresh, 0
+    function box:Refresh(...)
+        paints = paints + 1
+        return refresh(self, ...)
+    end
+    local function FontChoice(field, value)
+        local widget = Rows.Show(mw, "party", "gf_party." .. field)
+        local found
+        for _, button in ipairs(widget.buttons) do
+            if button._msuf2Value == value then found = button break end
+        end
+        paints = 0
+        assert(found):Click()
+        mw:RunTimers()
+        local spec, name = box._mock._cell.MSUFSpec, assert(box._mock._cell.nameText or box._mock._cell.Name)
+        local flags = mw.core.GF.ResolveFontFlags("party")
+        assert(spec.fontFlags == flags and box._msufGFSceneFont.flags == flags and name._msufFontFlags == flags,
+            field .. " painted the previous font " .. tostring(name._msufFontFlags) .. " instead of " .. tostring(flags))
+        assert(paints == 1, field .. " required " .. paints .. " paints")
+        assert(name._msufShadowA == (spec.fontShadow and spec.fontShadowAlpha or 0), "outdated group name shadow")
+    end
+    FontChoice("fontOutline", "NONE")
+    FontChoice("fontMonochrome", "SHARP")
+    FontChoice("fontMonochrome", "SMOOTH")
+    FontChoice("fontOutline", "OUTLINE")
+    -- Bar writes use a separate apply domain. Check the first paint after each actual
+    -- row edit, before a part switch or an animation could hide a stale preview.
+    local function BarEdit(field, value)
+        local widget, row = Rows.Show(mw, "party", "gf_party." .. field)
+        assert(widget:IsEnabled(), field)
+        paints = 0
+        if row.kind == "dropdown" then
+            widget:Click()
+            local option
+            for _, item in ipairs(mw.world.widgets.frames) do
+                if item._msuf2Owner == widget and item._msuf2Value == value and item:IsShown() then option = item break end
+            end
+            assert(option, field):Click()
+        elseif row.kind == "slider" then
+            World.FireScript(widget, "OnMouseDown", "LeftButton")
+            widget:SetValue(value)
+            World.FireScript(widget, "OnValueChanged", value)
+            World.FireScript(widget, "OnMouseUp", "LeftButton")
+        else
+            assert(row.kind == "toggle", field)
+            widget:Click()
+        end
+        mw:RunTimers()
+        assert(db.gf_party[field] == value, field .. " did not save " .. tostring(value))
+        assert(paints == 1, field .. " required " .. paints .. " paints")
+        return box._mock._cell
+    end
+    local texture = mw.core.Media.ResolveStatusbarTextureKey
+    assert(BarEdit("barTexture", "Solid").hpBar._msufTexture == texture("Solid"))
+    assert(BarEdit("barBackgroundTexture", "RaidHP").hpBarBG._msufBgTexture == texture("RaidHP"))
+    local function Prediction(bar, anchor, media)
+        assert(BarEdit(bar .. "Texture", media)[bar]._msufTexture == texture(media))
+        assert(BarEdit(bar .. "Opacity", 0.4)[bar]:GetAlpha() == 0.4)
+        assert(BarEdit(bar .. "Height", 9)[bar]:GetHeight() == 9)
+        assert(BarEdit(anchor, 1)[bar]._msufPredictionMode == 1)
+        assert(BarEdit(bar .. "OffsetY", 4)[bar]._msufPredictionOffsetY == 4)
+    end
+    Prediction("absorbBar", "absorbAnchorMode", "Solid")
+    Prediction("healAbsorbBar", "healAbsorbAnchorMode", "MSUF Lucent")
+    Prediction("healPredictionBar", "healPredAnchorMode", "RaidHP")
+    assert(BarEdit("fullHealthAbsorbStripe", true).MSUFSpec.prediction.fullHealthAbsorbStripe)
+    assert(not BarEdit("overAbsorbOverlay", false).MSUFSpec.prediction.overAbsorbOverlay)
+    assert(BarEdit("healPredAllHealers", true).MSUFSpec.prediction.healAllHealers)
+    box.Refresh = refresh
+end
+-- Visiting Frame Defaults pools the Party cell. Its next sample has the same
+-- numbers, even when the shared outline changed while the cell was hidden.
+do
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local cfg = db.gf_party
+    cfg.width, cfg.height, cfg.showPlayer = 156, 38, false
+    cfg.showHPText, cfg.textCenter, cfg.textRight = true, "NONE", "PERCENT"
+    cfg.healthTextDecimals, cfg.hpTextRightOffsetY = true, 11
+    cfg.powerTextCenter, cfg.showPowerText, cfg.powerBarEnabled = "PERCENT", false, false
+    db.bars.barOutlineThickness = 2
+    for _, showPower in ipairs({ false, true }) do
+        cfg.showPowerText, cfg.powerBarEnabled = showPower, showPower
+        mw.core.GF.InvalidateConfCache()
+        mw.core.GF.InvalidateCompiledSpecs("party")
+        local editor = Rows.Open(mw, "party", "Frame Outline")
+        local cell = editor.groupBox._mock._cell
+        local name, hp, power = cell.nameText, cell.hpTextRight, cell.powerTextCenter
+        local powerValue = showPower and power:GetText()
+        assert(name:GetText() == "Jaina" and hp:GetText() == "72.0%" and hp:IsShown(), "unexpected Party sample")
+        if showPower then assert(power:IsShown() and powerValue and powerValue ~= "", "missing power sample") end
+
+        local thickness = Rows.Show(mw, "all frames", "bars.barOutlineThickness")
+        assert(not cell:IsShown() and hp:GetText() == "", "Party retained text in a pooled sample")
+        if not showPower then
+            World.FireScript(thickness, "OnMouseDown", "LeftButton")
+            thickness:SetValue(1)
+            World.FireScript(thickness, "OnValueChanged", 1)
+            World.FireScript(thickness, "OnMouseUp", "LeftButton")
+            mw:RunTimers()
+            assert(db.bars.barOutlineThickness == 1)
+        end
+        Rows.Open(mw, "party", "Frame Outline")
+        assert(editor.groupBox._mock._cell == cell and cell:IsShown() and name:GetText() == "Jaina")
+        assert(hp:IsShown() and hp:GetText() == "72.0%", "right HP vanished after Frame Defaults")
+        if showPower then assert(power:IsShown() and power:GetText() == powerValue, "power vanished on return") end
+    end
 end
 print("PASS unified per-field overrides, cross-scope Copy to…, Apply to all, Frame Defaults page and Raid Sync: " .. client)

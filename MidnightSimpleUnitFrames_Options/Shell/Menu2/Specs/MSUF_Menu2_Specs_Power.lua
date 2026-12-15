@@ -82,7 +82,7 @@ local function Gates(A)
         dpbOrb = function() return PlayerDetached() and PlayerShape() == "ORB" end,
         dpbNotOrb = function() return PlayerDetached() and PlayerShape() ~= "ORB" end,
         dpbWidth = function()
-            return PlayerDetached() and PlayerShape() ~= "ORB" and tostring(Bars().detachedPowerBarWidthMode or "manual"):lower() == "manual"
+            return PlayerDetached() and PlayerShape() ~= "ORB" and PowerBar.IsManualWidth(Bars())
         end,
         dpbText = function() return PlayerDetached() and PlayerTextOn() end,
         hp = HpOn,
@@ -121,13 +121,15 @@ local function Reasons(A, gate)
     local ooc = W.TurnOnReason("Hide out of combat", Flag("classPowerHideOOC", false))
     local alt = W.TurnOnReason("Show mana bar (dual resource)", Flag("showAltMana", false))
     local text = W.TurnOnReason("Show power text", Flag("altManaTextEnabled", false))
+    local dpb = W.TurnOnReason("Detach from frame", gate.dpb)
     local hp = W.TurnOnReason("Extra Health Bar", Flag("playerHPBarEnabled", false))
     local hpText = W.ReasonChain(hp, W.TurnOnReason("Show health text", Flag("playerHPBarTextEnabled", true)))
     local hpCustom = W.ReasonChain(hpText, W.TurnOffReason("Use player health text",
         function() return not Flag("playerHPBarUsePlayerText", true)() end))
     return { cp = cp, alt = alt, hp = hp, hpText = hpText, hpCustom = hpCustom,
         altText = W.ReasonChain(alt, text), sync = W.ReasonChain(cp, ooc),
-        dpb = W.TurnOnReason("Detached player power", gate.dpb), anyDetached = W.TurnOnReason("Detached player power", gate.anyDetached) }
+        dpb = dpb, dpbText = W.ReasonChain(dpb, W.SetValueReason("Power text", nil, gate.dpbText)),
+        anyDetached = W.TurnOnReason("Detach from frame", gate.anyDetached) }
 end
 
 -- A row of the page's tables: its meta, the policy accessors (Page.RowAccessors) and its help text as the tip. RowAccessors
@@ -165,6 +167,11 @@ local function Helpers(K)
                 local row = { def[1], def[2], def[3], def.args and def.args() or def[4], field = def.field, policy = def.policy,
                     apply = def.apply, labelKey = def.labelKey, meta = Meta(path) }
                 row.get, row.set = Page.RowAccessors(NO_PAGE, row, source, apply)
+                if def.powerSlot then
+                    row.beforeBind = function(control)
+                        control._msuf2TextFormat = Specs.TextFormat("player", true, def.field .. "HidePercentSymbol")
+                    end
+                end
                 if def.help then row.tip = Tip(def.helpTitle or row[4][1], def.help) end
                 if def.tip then row.tip = def.tip end
                 return row
@@ -378,27 +385,6 @@ local function SetPlayerPowerDetached(A, value)
     A.ApplyDetachedPowerSource()
 end
 
--- The Player text outline is the Player font scope's outline (Global fonts page): the one "Name and texts" row here.
-local function PlayerOutlineRow(A)
-    local function Scope() return M.GlobalPage end
-    return { "segment", "outline", nil, { "Player text outline", A.DETACHED_POWER_TEXT_OUTLINE_VALUES },
-        meta = A.Meta("detached_power.text.outline", "setting"),
-        get = function()
-            local globalPage = Scope()
-            if globalPage and globalPage.FontOutlineGetFor then return globalPage.FontOutlineGetFor("player") end
-            return "OUTLINE"
-        end,
-        customSetReason = FILL,
-        set = function(value)
-            local globalPage = Scope()
-            if globalPage and globalPage.FontOutlineSetFor then
-                globalPage.FontOutlineSetFor("player", value, "MSUF2_DETACHED_POWER_TEXT_OUTLINE")
-            end
-        end,
-        tip = Tip("Player Text Outline", "Sets the Player font scope used by detached Power text. Player Name and HP text share "
-            .. "this outline setting.") }
-end
-
 -- The detached Player power bar: the switch, its layout, shape, outline and text (the Power part's Class Resources rows).
 local function RegisterDetachedPower(K)
     local A = K.A
@@ -415,10 +401,12 @@ local function RegisterDetachedPower(K)
             .. "Might; an explicit Mana selection keeps it as Mana.") }, true)
     K.Switch("detached_power.layout.smooth_fill", "Smooth fill", "powerSmoothFill", { source = "player",
         apply = A.ApplyDetachedPlayerPowerSmoothing, gate = "dpb", needs = "dpb" })
+    local widthModes = VT("manual", "Manual", "cooldown", "Essential Cooldowns", "utility", "Utility Cooldowns",
+        "tracked_buffs", "Tracked Buffs")
     K.Controls("detached_power.layout", "bars", A.ApplyDetachedPowerWidthMode, {
-        { "dropdown", "mode", "manual", { "Width mode", VT("manual", "Manual", "cooldown", "Essential Cooldowns", "utility",
-            "Utility Cooldowns", "tracked_buffs", "Tracked Buffs") }, field = "detachedPowerBarWidthMode", policy = "nilDefaultDropdown",
-            gate = "anyDetached", dependents = true },
+        { "dropdown", "mode", "manual", field = "detachedPowerBarWidthMode", policy = "nilDefaultDropdown",
+            args = function() return { M.Format("%s (%s)", M.Tr("Width mode"), M.Tr("Global")), widthModes } end,
+            gate = "anyDetached", dependents = true, tip = Tip("Width mode", "All frames") },
     }, "anyDetached")
     K.Controls("detached_power.layout", "player", A.ApplyDetachedPowerBar, {
         { "flowToggle", "anchor", false, { "Anchor to Class Resource" }, field = "detachedPowerBarAnchorToClassPower", gate = "dpb",
@@ -429,9 +417,7 @@ local function RegisterDetachedPower(K)
                 .. "Player power without making Class Resources own the Player power controls.") },
         { "slider", "width", 0, { "Detached bar width", 10, 800, 1 }, field = "detachedPowerBarWidth", policy = "detachedPowerWidth",
             apply = A.ApplyDetachedPowerSource, gate = "dpbWidth", value = { "Width mode", "Manual" }, dependents = true,
-            tip = Tip("Detached bar width", "Manual width for the detached Player power bar. Available while Width mode is Manual; "
-                .. "dragging it releases Sync width to Class Resource, because that sync would otherwise win. Unset, the bar "
-                .. "inherits the Player frame width.") },
+            tip = PowerBar.playerWidthTip },
         { "slider", "orbSize", 54, { "Orb size", 20, 160, 1 }, field = "detachedPowerOrbSize", gate = "dpbOrb" },
         { "slider", "x", 0, { "X", -1000, 1000, 1 }, field = "detachedPowerBarOffsetX", gate = "dpb" },
         { "slider", "y", -4, { "Y", -1000, 1000, 1 }, field = "detachedPowerBarOffsetY", gate = "dpb" },
@@ -462,18 +448,18 @@ local function RegisterDetachedPower(K)
     }, "dpb")
     K.Controls("detached_power.text", "player", A.ApplyDetachedPowerText, {
         { "flowToggle", "onBar", false, { "Power text on bar" }, field = "detachedPowerBarTextOnBar", policy = "detachedTextOnBar",
-            gate = "dpb", tip = Tip("Power Text On Bar", "Places Player power text on the detached power bar. When off, the same "
+            gate = "dpb", needs = "dpb", tip = Tip("Power Text On Bar", "Places Player power text on the detached power bar. When off, the same "
                 .. "Player power text remains positioned by the normal text layout.") },
         { "dropdown", "preset", nil, { "Power text", A.DETACHED_POWER_TEXT_PRESET_VALUES }, policy = "detachedTextPreset", gate = "dpb",
-            dependents = true, tip = Tip("Power Text", "Simple presets for Player power text while detached power is managed by "
+            needs = "dpb", dependents = true, tip = Tip("Power Text", "Simple presets for Player power text while detached power is managed by "
                 .. "Class Resources. Custom Slots means the existing slot layout is kept until you choose a preset.") },
         { "dropdown", "right", "CURPERCENT", { "Right slot", A.DETACHED_POWER_SLOT_VALUES }, field = "powerTextRight", gate = "dpbText",
-            dependents = true },
+            powerSlot = true, dependents = true },
         { "dropdown", "left", "NONE", { "Left slot", A.DETACHED_POWER_SLOT_VALUES }, field = "powerTextLeft", gate = "dpbText",
-            dependents = true },
+            powerSlot = true, dependents = true },
         { "dropdown", "center", "NONE", { "Center slot", A.DETACHED_POWER_SLOT_VALUES }, field = "powerTextCenter", gate = "dpbText",
-            dependents = true },
-        { "dropdown", "sep", "", { "Delimiter", A.DETACHED_POWER_SEPARATORS }, field = "powerTextSeparator", gate = "dpbText" },
+            powerSlot = true, dependents = true },
+        { "dropdown", "sep", "", { "Delimiter", A.DETACHED_POWER_SEPARATORS }, field = "powerTextSeparator", gate = "dpbText", dependents = true },
         { "slider", "size", 14, { "Power text size", 6, 48, 1 }, policy = "detachedTextSize", gate = "dpbText",
             tip = Tip("Selected slot size", "Font size of the slot picked in Text slots only. Slots you never resize keep the "
                 .. "normal text size.") },
@@ -483,13 +469,23 @@ local function RegisterDetachedPower(K)
         { "slider", "layer", 2, { "Text layer (0-30)", 0, 30, 1 }, field = "powerTextLayer", gate = "dpbText",
             tip = Tip("Text layer (0-30)", "Orders only the normal Player Power text. The visible Essence count and Ebon "
                 .. "Might time belong to Class Resource text.") },
-    }, "dpb")
+    }, "dpbText")
     for _, slot in ipairs(SLOTS) do
         K.HideToggle("detached_power.text.powerText" .. slot .. "HidePercentSymbol", "Hide " .. slot:lower() .. " % sign",
             "powerText" .. slot .. "HidePercentSymbol", { source = "player", apply = A.ApplyDetachedPowerText, gate = "powerHide" .. slot,
-                needs = "dpb", value = { slot .. " slot", "Percent" } })
+                needs = "dpbText", dependents = true, value = { slot .. " slot", "Percent" } })
     end
-    K.Add("detached_power.text.outline", function() return PlayerOutlineRow(A) end, { gate = "dpbText", needs = "dpb" })
+    -- The catalog kept the original Class Resources ID for this shared
+    -- Player outline. Use the same per-field font owner as every other frame.
+    Specs.AddRow(ControlId("detached_power.text.outline"), function(env)
+        local outline = M.GlobalFontsParts.Rows.outline
+        local row = { "segment", "outline", nil, { "Player text outline", A.DETACHED_POWER_TEXT_OUTLINE_VALUES },
+            meta = A.Meta("detached_power.text.outline", "setting"), domain = "global",
+            get = outline.get, set = outline.set, customSetReason = outline.reason,
+            companionWrites = { "player.fontStyle.boldText", "player.fontStyle.noOutline" } }
+        return { kind = "segment", row = row, enabled = outline.enabled, tip = Tip(row[4][1], outline.help),
+            invoke = M.UnitEditorRows.ScopedInvoker("editorFontScope", env.unit) }
+    end)
     for index, axis in ipairs({ "X", "Y" }) do
         K.Add("detached_power.text.slot_offset." .. axis:lower(), function()
             local function Key()
@@ -502,7 +498,7 @@ local function RegisterDetachedPower(K)
                 customSetReason = "Resolves the currently selected record or text slot at input time.",
                 companionWrites = { "player.hpPowerTextOverride" },
                 set = function(value) A.SetPlayerTextValue(Key(), value, A.ApplyDetachedPowerText) end }
-        end, { gate = "dpbText", needs = "dpb" })
+        end, { gate = "dpbText", needs = "dpbText" })
     end
     K.AutoHide("detached_power.visibility", "playerPower", { apply = A.ApplyDetachedPowerBar, gate = "dpb", needs = "dpb",
         independentTip = Tip("Independent of Player Frame visibility", INDEPENDENT_TIP) })

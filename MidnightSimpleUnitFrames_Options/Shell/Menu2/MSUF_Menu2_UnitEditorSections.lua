@@ -66,7 +66,10 @@ local function Destination(source, s)
         if id:find(".health.text.",1,true) then return "HP Text" end
         if id:find(".power.text.",1,true) then return "Power Text" end
     end
-    if id == "menu2.classpower.advanced.detached.power.text.outline" then return "Text settings" end
+    if id == "menu2.classpower.advanced.detached.power.text.outline" then
+        s.fontField = "boldText"
+        return "Text settings"
+    end
     if source == "Name and texts" and (s.ownerFlag or s.section == "fonts_global_font" or s.section == "fonts_text_style"
         or id == "menu2.opt.fonts.global.scope.override.enabled") and not id:find(".name.shortening.",1,true)
         and s.section ~= "fonts_name_power_colors" then return "Text settings" end
@@ -213,22 +216,22 @@ end
 -- Rank native fields by the task people open each part to do. Unlisted controls stay in More Options.
 local common = {
     ["Whole frame"] = "useBlizzardFrame rightClickFocusInCombat",
-    Anchor = "anchorToUnitframe point",
+    Anchor = "anchorToUnitframe cooldownAnchorFrameTop point offsetX offsetY",
     Visibility = "loadCondHideNoTarget loadCondHideOutOfCombat loadCondHideInCombat loadCondHideSolo",
     Opacity = "hpBarAlpha powerBarAlpha oocFadeEnabled oocFadeAlpha",
     Health = "healthColorMode healthBarTexture enableGradient verticalFillBars healthLossStyle",
     ["Borders and highlights"] = "barOutlineThickness barOutlineClassColor aggroOutlineMode",
     ["Absorb and heal prediction"] = "positive.enabled negative.enabled prediction.enabled healPredAllHealers",
-    ["Name and texts"] = "nameFontSize nameTextAnchor nameClassColor shortenNames shortening.format max.length",
+    ["Name and texts"] = "nameFontSize nameTextAnchor nameClassColor shortening.format max.length",
     ["Text settings"] = "outline fontTextAlpha textBackdrop fontMonochrome",
-    Portrait = "portraitRender portraitPlacement portraitMode portraitShape portraitSizeMode portraitSizeOverride",
+    Portrait = "portraitRender portraitPlacement portraitMode portraitShape portraitSizeMode portraitSizeOverride portraitWidth portraitHeight",
     Power = "powerBarDetached powerBarHeight playerPowerSource embedPowerBarIntoHealth",
     ["Class resource"] = "classPowerHeight classPowerWidthMode classPowerWidth classPowerAnchorToCooldown classPowerShape classPowerTexture"
         .. " classPowerShowText classPowerHideOOC",
     ["Alt mana bar"] = "altManaHeight altManaWidthMode altManaWidth altManaTextAnchor",
     ["Extra health bar"] = "playerHPBarAnchor playerHPBarHeight playerHPBarWidthMode playerHPBarWidth",
     ["Resource marks"] = "marks.target marks.resource marks.value marks.mark marks.add",
-    Castbar = "castbar.provider castbar.width_mode castbar.manual_width castbar.height castbar.show_interrupt",
+    Castbar = "castbar.provider castbar.detached castbar.width_mode castbar.manual_width castbar.height castbar.show_interrupt",
     ["Castbar icon"] = "msuf2_castbar_icon_position msuf2_castbar_icon_size msuf2_castbar_icon_spacing",
     ["Castbar text"] = "msuf2_castbar_spell_position msuf2_castbar_spell_size spell_text_width_mode",
     ["Castbar time"] = "msuf2_castbar_time_format msuf2_castbar_time_position msuf2_castbar_time_size",
@@ -242,6 +245,7 @@ local common = {
 
 -- Frame Defaults opens on the feature switches. Appearance and placement live in Customize.
 local shared = {
+    ["Whole frame"] = "anchorToCooldown",
     Health = "barMode",
     ["Absorb and heal prediction"] = "positive.enabled negative.enabled prediction.enabled",
     ["Bar gradients"] = "enableGradient enablePowerGradient",
@@ -285,6 +289,7 @@ end
 local layerGradient = { { head = "gradientenabled", rows = "gradient_direction.up gradient_direction.left"
     .. " gradient_direction.right gradient_direction.down" } }
 local blocks = {
+    Castbar = { { title = "Colors", head = "playerCastbarOverrideEnabled", rows = "playerCastbarOverrideMode playerCastbarOverrideB" } },
     Health = {
         { title = "Color and fill", rows = "healthColorMode healthBarTexture verticalFillBars slantedBarDirection healthTenths" },
         { title = "Health change", rows = "healthLossStyle healthGainStyle healthEdgeStyle" },
@@ -591,6 +596,7 @@ local function SplitSharedCastbars(parts)
             -- Keep the texture pair together in Customize, foreground first.
             if background then table.insert(main, 1, background) end
             if foreground then table.insert(main, 1, foreground) end
+            M.EditorSpecs.AddSharedCastFonts(main)
             part.settings = main
             if #empowered.settings > 0 then parts[#parts + 1] = empowered end
         elseif part.key == "Timer bars" then
@@ -695,6 +701,7 @@ function Sections.PrepareShared(parts)
             if SHARED_HIDDEN_TWINS[s.savedKey] then s.editorTwin = true end
             s.basicRank = Rank(ranks, s)
             if part.key == "Bar gradients" then
+                if s.savedKey == "general.enableHealthGradient" then s.label = M.AdvancedColorsParts.HEALTH_GRADIENT.label end
                 s.detailGroup = s.section == "colors_appearance" and "Color by remaining health"
                     or s.savedKey:lower():find("powergradient", 1, true) and "Power bar gradient" or "Health bar gradient"
             elseif part.key == "Bar animation" then
@@ -747,6 +754,7 @@ end
 
 -- Long sections of single parts, split by what their rows are for: the row's spec section or its saved field names its section.
 local regroup = {
+    Portrait = { portraitZoom = "Look", portraitBgEnabled = "Colors", portraitDragonLayer = "Artwork" },
     ["Borders and highlights"] = { purgeOutlineMode = "Dispel and purge", purgeBorderTest = "Dispel and purge",
         dispelBorderShowOn = "Dispel and purge", dispelOutlineMode = "Dispel and purge", dispelBorderTest = "Dispel and purge",
         dispelBorderTrigger = "Dispel and purge" },
@@ -787,6 +795,24 @@ local function PowerTwins(part)
         if row.control:find("classpower.advanced.", 1, true) and native[row.savedKey] then row.editorTwin = native[row.savedKey] end
     end
 end
+-- Pick and Clear already sit beside the name field. Keep their catalog IDs
+-- searchable, but reveal the one composite row in both frame editors.
+function Sections.LinkAnchorFields(part)
+    local value, actions = nil, {}
+    for _, row in ipairs(part.settings) do
+        row.detailGroup = "Anchor"
+        local custom = row.control:match("%.custom%.(%a+)$")
+        if custom == "value" then
+            value = row
+            row.basicRank, row.basics = 1.5, true -- directly below Attach to
+        elseif custom == "pick" or custom == "clear" then
+            actions[custom] = row
+        end
+    end
+    if not value then return end
+    value.anchorActions = actions
+    for _, action in pairs(actions) do action.editorTwin, action.revealAs = value, value end
+end
 -- A part's rows get their place when something first reads part.settings (the inspector, a reset, a reveal that lands there),
 -- once. Until then the list is part.pending, which a search and a reveal read instead: a scope opens with one part placed.
 local function PlaceOnRead(part, key)
@@ -797,9 +823,21 @@ local function PlaceOnRead(part, key)
     for _, s in ipairs(part.unplaced) do Place(part, s) end
     part.unplaced = nil
     PowerTwins(part)
+    if part.key == "Anchor" then Sections.LinkAnchorFields(part) end
     return settings
 end
 local placeOnRead = { __index = PlaceOnRead }
+-- Both catalog entries use NameFormatEditor. Keep the legacy search term
+-- and exact control ID, but show one selector in the name inspector.
+function Sections.LinkNameFormat(part)
+    if not part then return end
+    local legacy, format
+    for _, row in ipairs(part.settings) do
+        if row.control == "menu2.opt.fonts.global.name.shortening.enabled" then legacy = row
+        elseif row.control == "menu2.opt.fonts.global.name.shortening.format" then format = row end
+    end
+    if legacy and format then legacy.editorTwin, legacy.revealAs = format, format end
+end
 -- The unit editor calls this after its last change to a scope's lists (Decorate, the aura list cards).
 function Sections.PlaceLater(parts)
     for _, part in ipairs(parts) do
@@ -850,6 +888,7 @@ function Sections.Arrange(parts, scope)
             part.settings[#part.settings+1] = s
         end
     end
+    Sections.LinkNameFormat(byKey["Name and texts"])
     local opacity = byKey.Opacity
     if opacity then
         local id = "menu2.uf_" .. scope .. ".unit.transparency.enabled"
@@ -932,7 +971,10 @@ local function SectionEntries(ui, part, mode, eligible, previewFields)
     local presence, sidebar, reveal, n, nb, nd = part.presence, part.sidebarParent, ui.revealSetting, 0, 0, 0
     for _, s in ipairs(eligible or part.settings) do
         local duplicate = s.editorTwin or presence and s.savedKey == presence.savedKey and s.control:match("%.enable_now$")
-        if (s ~= presence or sidebar) and (not duplicate or reveal == s.key) and not (offered and offered[s])
+        -- Scrolling consumes revealSetting. Keep the chosen shortcut available
+        -- on subsequent repaints until the user selects something else.
+        if (s ~= presence or sidebar) and (not duplicate or reveal == s.key or s == ui.inspectedSetting)
+            and not (offered and offered[s])
             and not (aura and s.layer)
             and (eligible or adapter.IsAvailable(s, ui.scope)) then
             local preview = previewFields and previewFields[s] or not previewFields
@@ -999,7 +1041,7 @@ local function SectionEntries(ui, part, mode, eligible, previewFields)
     ui.inspectorMode = (tabs or ui.scope == "all frames") and mode or "all"
     if tabs then M.EditorShellPanels.AllCount(ui, total) end
     -- Keep the selected text slot first, followed by its peers and the number format.
-    if tabs and mode == "basics" and (part.timer or part.hasDefaults or part.lane or part.auraLane or basics[1].textSlot) then
+    if tabs and mode == "basics" and (part.timer or part.hasDefaults or part.lane or part.auraLane or part.key == "Portrait" or basics[1].textSlot) then
         local entries = {}
         for _, row in ipairs(basics) do entries[#entries + 1] = { setting = row } end
         return entries

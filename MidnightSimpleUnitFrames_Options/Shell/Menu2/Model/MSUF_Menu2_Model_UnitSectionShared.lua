@@ -248,7 +248,7 @@ function Shared.HealthBaseModeValues(values)
     end
     return filtered
 end
-function Shared.MakeTextSlotState(owner, scopeKeyFn, slotTableName, moveTableName)
+function Shared.MakeTextSlotState(owner, scopeKeyFn, slotTableName, moveTableName, resolveSlot)
     -- Unit and group text pages both keep transient UI state for the selected text slot
     -- and for the "move all slots together" toggle. Keep the storage names explicit so
     -- callers preserve their existing SavedVariables-free behaviour and focus routing.
@@ -263,7 +263,8 @@ function Shared.MakeTextSlotState(owner, scopeKeyFn, slotTableName, moveTableNam
     function state.CurrentSlot(kind)
         local byScope = owner[slotTableName][ScopeKey()]
         local slot = byScope and byScope[kind] or "center"
-        return (slot == "left" or slot == "center" or slot == "right") and slot or "center"
+        if slot ~= "left" and slot ~= "center" and slot ~= "right" then slot = "center" end
+        return resolveSlot and resolveSlot(slot) or slot
     end
     function state.SlotFontSizeKey(kind)
         return M.TextSlotFontSizeKey(kind, state.CurrentSlot(kind))

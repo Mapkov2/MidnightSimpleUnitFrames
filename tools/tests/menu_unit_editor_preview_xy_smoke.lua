@@ -197,6 +197,34 @@ Bars({ showAltMana = true, altManaTextEnabled = true })()
 Clamped("handleAltMana", "altManaOffset", 1000, 50)
 Clamped("handleAltManaText", "altManaTextOffset", 300, 300)
 Bars({ showAltMana = false, altManaTextEnabled = nil })()
+-- Fit must include both live bars even when Extra health hangs from the class resource.
+do
+    box.canvas:SetSize(520, 300)
+    local body = box.mock._body
+    local function CheckFit(direction)
+        local _, _, _, x, y = box.mock:GetPoint(1)
+        local scale = body:GetScale()
+        local hp, mana = assert(body._msufSceneExtraHealth), assert(body._msufSceneAltMana)
+        local _, _, _, hx, hy = hp:GetPoint(1)
+        local _, _, _, mx = mana:GetPoint(1)
+        assert(math.abs(x + hx * scale) + hp:GetWidth() * scale / 2 <= 260, client .. ": Fit clipped Extra health horizontally")
+        assert(math.abs(x + mx * scale) + mana:GetWidth() * scale / 2 <= 260, client .. ": Fit clipped Alt mana")
+        assert(math.abs(y + (body:GetHeight() / 2 + hy) * scale) + hp:GetHeight() * scale <= 150, client .. ": Fit clipped Extra health vertically")
+        assert(y * direction < 0 and math.abs(y) + body:GetHeight() * scale / 2 <= 150, client .. ": Fit lost the Player frame")
+        return scale
+    end
+    Bars({ playerHPBarEnabled = true, playerHPBarOffsetX = -1000, playerHPBarOffsetY = 1000,
+        showAltMana = true, altManaOffsetX = 1000, altManaOffsetY = 50, altManaWidthMode = "custom", altManaWidth = 240 })()
+    box.zoomFitButton:Click("LeftButton")
+    mw:RunTimers()
+    CheckFit(1)
+    Bars({ playerHPBarOffsetX = 1000, playerHPBarOffsetY = -1000, altManaOffsetX = -1000 })()
+    local fit = CheckFit(-1)
+    Bars({ playerHPBarEnabled = false, showAltMana = false })()
+    assert(body:GetScale() > fit, client .. ": hidden resource bars still shrink Fit")
+    bars.playerHPBarOffsetX, bars.playerHPBarOffsetY, bars.altManaOffsetX, bars.altManaOffsetY = nil, nil, nil, nil
+    bars.altManaWidthMode, bars.altManaWidth = nil, nil
+end
 env.UnitClass, env.UnitPowerType = unitClass, unitPowerType
 -- The Ignore Pain example bar of the Class resource part (Retail only): its handle while the example draws it.
 local extras = M.ResourceExtrasPreview

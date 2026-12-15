@@ -154,6 +154,16 @@ local function StatusSetting(scope, row)
     end
     return value
 end
+-- Width mode belongs to all detached bars. Its catalog entry lives under Player, which may be off.
+-- Reuse that selector in each Power part so the manual-width link always stays in the current unit.
+local function AddWidthMode(part)
+    local id = "menu2.classpower.advanced.detached.power.layout.mode"
+    part.settings[#part.settings + 1] = {
+        control = id, key = id .. "\031classPowerWorkspace\031power", page = "classpower",
+        prepareKind = "classPowerWorkspace", prepareValue = "power", savedKey = "bars.detachedPowerBarWidthMode",
+        kind = "dropdown", label = "Width mode", group = "size", section = "classpower_detached_power",
+    }
+end
 local function Parts(scope)
     if cachedParts[scope] then return cachedParts[scope] end
     local parts, seenMarkers, SwitchLabel, hidden = {}, {}, M.UnitEditorRows.SwitchLabel, M.EditorSpecs.HiddenOn(scope)
@@ -179,6 +189,7 @@ local function Parts(scope)
                     local axis = scope ~= "all frames" and PREVIEW_AXES[suffix]
                     if axis then setting.geometry, setting.handleField = axis[2], axis[1] end
                     if suffix == "unit.castbar.use_msuf" then setting.castbarRestore = true end
+                    if suffix == "unit.anchoring.anchor_point" then setting.anchorPoint = true end
                     -- Focus Target's own page held this button (the catalog files it under Focus, whose key it writes).
                     if suffix == "unit.basics.enable_now" and row.page == "uf_focustarget" then
                         setting.enableFocus, setting.label = true, "Enable Focus"
@@ -190,7 +201,15 @@ local function Parts(scope)
                         if suffix == "unit.texture_layer.enabled" then setting.switchLabel = group.id end
                         part.switches[#part.switches + 1] = setting
                     end
+                    if scope ~= "player" and suffix == "unit.power.detachedpowerbarwidth" then AddWidthMode(part) end
                     part.settings[#part.settings + 1] = setting
+                    if suffix == "unit.anchoring.anchor_to" and scope ~= "all frames" then M.EditorSpecs.AddAnchorFields(part, scope) end
+                    if suffix == "unit.anchoring.cooldown_manager" and scope == "all frames" then M.EditorSpecs.AddCooldownLayout(part, setting) end
+                    if suffix == "unit.castbar.width_mode" and scope == "player" then
+                        local id = "menu2.uf_player.unit.castbar.detached"
+                        part.settings[#part.settings + 1] = { key = id, control = id, page = row.page, section = row.section,
+                            kind = "toggle", group = "size", label = "Detach castbar from unit frame", savedKey = "general.castbarPlayerDetached" }
+                    end
                     if suffix == "unit.texture_layer.enabled" then M.EditorSpecs.AddTextureMotionRows(part, setting, scope) end
                     if suffix == "unit.basics.health_color_mode" and scope ~= "all frames" then
                         M.EditorSpecs.AddBarDivisions(part, scope)
@@ -409,6 +428,9 @@ function adapter.IsAvailable(setting, scope)
     if savedKey == "general.kickReadyTimeMarker" or savedKey == "general.kickReadyTimeSegment" then
         return M.SupportsSearchTarget(setting.page, savedKey)
     end
+    if setting.anchorPoint then return M.EditorSpecs.AnchorPointsEditable(scope) end
+    if setting.cooldownLayout then return setting.cooldownLayout() end
+    if setting.cooldownRow then return M.EditorSpecs.HasCooldownRowAnchor(scope) end
     if setting.castbarRestore then
         local _, restore = M.UnitPage.EditorCastbarNotice(scope)
         return restore == true
@@ -632,7 +654,7 @@ local function ScopedActions(ui, part, scope)
             return M.Widgets.OpenEditorPalette(button, "Castbar colors", sources, M.Tr(labels[scope]), "menu:unit-castbar-colors")
         end }
         actions.note = M.UnitPage.EditorCastbarNotice(scope)
-        actions[2] = { label = "Set in Frame Defaults ›", click = function() M.EditorPilot.Open("all frames", "Castbar") end }
+        actions[2] = { label = M.Tr("Castbar texture") .. " ›", localizedLabel = true, click = M.EditorPreview.OpenCastbarTexture }
         return actions
     end
     for _, key in ipairs(tools) do

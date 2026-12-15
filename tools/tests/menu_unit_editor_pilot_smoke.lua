@@ -90,7 +90,7 @@ local function CheckBarLook(ui)
     local previous = { g.barMode, g.darkMode, g.useClassColors, g.enableHealthGradient, target.healthColorMode }
     g.barMode, g.darkMode, g.useClassColors, g.enableHealthGradient = "dark", true, false, false
     target.healthColorMode = "UNIFIED"
-    -- R3 U6: Bar look is split into Textures (bar mode) and Gradients (the gradient switch); each keeps its Basics.
+    -- Basics has just the two shading switches. The HP% mode and its stops live in Customize.
     local function Part(key, id)
         assert(ui:SelectPart(key, true, nil, "basics"))
         mw:RunTimers()
@@ -98,8 +98,21 @@ local function CheckBarLook(ui)
         assert(widget and widget:IsVisible(), key .. " Basics lost " .. id)
         return widget
     end
-    local mode, toggle = Part("Health", modeId), Part("Bar gradients", enabledId)
-    assert(not toggle:IsEnabled() and target.healthColorMode == "UNIFIED", "browsing Bar look changed a frame override")
+    local mode = Part("Health", modeId)
+    local shade = Part("Bar gradients", "menu2.opt.bars.global.gradient.enable.gradient")
+    local powerShade = Part("Bar gradients", "menu2.opt.bars.global.gradient.enable.power.gradient")
+    assert(shade:IsEnabled() and powerShade:IsEnabled() and ui.inspectorMode == "basics")
+    local hidden = ui.unitEditorWidgets[enabledId]
+    assert(not hidden or not hidden:IsVisible(), "HP-based colors belong in Customize")
+    local function HealthGradient()
+        local toggle = ShowSetting(ui, "all frames", enabledId)
+        assert(ui.inspectorMode == "all" and toggle:IsEnabled())
+        assert(ui.inspectedSetting.label == "Health color gradient (HP%)", "two indistinguishable health gradients")
+        return toggle
+    end
+    local toggle = HealthGradient()
+    assert(not toggle._msuf2CommandAction.get() and g.barMode == "dark" and target.healthColorMode == "UNIFIED",
+        "browsing Bar look changed a frame override")
     local function Choose(value)
         mode = Part("Health", modeId)
         for _, button in ipairs(mode.buttons) do
@@ -108,7 +121,7 @@ local function CheckBarLook(ui)
         error("missing Bar mode choice " .. value)
     end
     Choose("gradient")
-    toggle = Part("Bar gradients", enabledId)
+    toggle = HealthGradient()
     assert(g.barMode == "gradient" and toggle:IsEnabled(), "choosing Gradient did not unlock the switch immediately")
     mode = Part("Health", modeId)
     assert(mode.buttons[4]._msuf2Active and mode.buttons[4]._msuf2Label:GetText() == M.Tr("Gradient")
@@ -127,7 +140,7 @@ local function CheckBarLook(ui)
     World.FireScript(mode, "OnSizeChanged", fits, 26)
     assert(g.barMode == "gradient" and not face:IsShown() and mode.buttons[1]:IsShown(), "a segment that fits kept the dropdown")
     assert(target.healthColorMode == nil and not g.darkMode and not g.useClassColors) -- a global pick clears each frame's own mode
-    toggle = Part("Bar gradients", enabledId)
+    toggle = HealthGradient()
     Click(toggle)
     assert(g.enableHealthGradient and target.healthColorMode == nil)
     local function Control(suffix)
@@ -155,7 +168,11 @@ local function CheckBarLook(ui)
     mode = Control("appearance.bar.mode")
     Choose("dark")
     assert(Control("appearance.dark.mode.tone"):IsEnabled() and not Control("general.unified.bar"):IsEnabled())
-    assert(not Control("appearance.gradient.enabled"):IsEnabled() and target.healthColorMode == nil)
+    toggle = HealthGradient()
+    assert(not toggle._msuf2CommandAction.get() and target.healthColorMode == nil)
+    Click(toggle)
+    assert(g.barMode == "gradient" and g.enableHealthGradient and Control("appearance.gradient.strength"):IsEnabled(),
+        "the HP switch did not activate Gradient from Dark mode")
     local power = "menu2.opt.bars.global.power."
     local shared = {}
     for _, part in ipairs(ui.parts) do for _, row in ipairs(part.settings) do shared[row.control] = true end end
@@ -206,33 +223,28 @@ local function CheckPilot()
         assert(db.auras3.shared[field] == before)
     end
     local snapshot = core.ProfileFields.CopySnapshot(db)
-    local dispel = assert(ui.partByKey.Dispel)
-    for _, row in ipairs(dispel.settings) do
-        if row.page == "opt_colors" then
-            assert(ui:Reveal("all frames", dispel.key, row))
-            mw:RunTimers()
-            local source = M.cache.opt_colors
-            assert(M.activeKey == "frame_defaults" and not source,
-                "inspecting a shared color opened the native color painter")
-            break
-        end
-    end
-    assert(core.ProfileFields.Equal(snapshot, db), "browsing shared Dispel settings changed the profile")
-    local function Shape(kind)
-        return ShowSetting(ui, "all frames", "menu2.auras3_styling.auras.style.lane." .. kind .. ".auras3-icon-shape")
-    end
+    local auras = assert(ui.partByKey.Auras)
+    local prefix = "menu2.opt.colors.advanced."
+    local color = ShowSetting(ui, "all frames", prefix .. "auras.color.auras.cooldown.text.safe.color")
+    assert(color:IsVisible() and M.activeKey == "frame_defaults" and not M.cache.opt_colors,
+        "inspecting a shared aura color opened the native color painter")
+    assert(core.ProfileFields.Equal(snapshot, db), "browsing shared aura settings changed the profile")
     local previousAppearance = M.auraAppearanceContainer
-    local buff = Shape("buff")
-    local debuff = Shape("debuff")
-    assert(buff ~= debuff and Shape("buff"):IsVisible() and Shape("debuff"):IsVisible())
+    local shape = ShowSetting(ui, "all frames", "menu2.auras3_styling.auras.style.lane.buff.auras3-icon-shape")
+    for _, kind in ipairs({ "buff", "debuff" }) do
+        local page = "auras3_" .. kind .. "s"
+        local id = "menu2." .. page .. ".auras.style.lane." .. kind .. ".auras3-icon-shape"
+        assert(M.EditorPilot.RevealResult(page, { controlId = id }))
+        mw:RunTimers()
+        assert(ui.inspectedSetting.globalAuraStyle and ui.unitEditorWidgets[ui.inspectedSetting.key] == shape and shape:IsVisible())
+    end
     assert(M.auraAppearanceContainer == previousAppearance, "inspecting shape changed native aura selection")
-    local originalBuff = db.auras3.shared.appearanceIconShapes and db.auras3.shared.appearanceIconShapes.buff
-    local shape = Shape("debuff")
     shape._msuf2CommandAction.set("CIRCLE")
-    assert(db.auras3.shared.appearanceIconShapes.debuff == "CIRCLE" and db.auras3.shared.appearanceIconShapes.buff == originalBuff)
+    local shapes = db.auras3.shared.appearanceIconShapes
+    assert(shapes.debuff == "CIRCLE" and shapes.buff == "CIRCLE", "the shared shape did not reach both lanes")
     local adapter = ui.mod.adapter
     local offset = { savedKey = "target.nameOffsetX", geometry = "x" }
-    assert(not adapter.PreviewField(ui, dispel, offset))
+    assert(not adapter.PreviewField(ui, auras, offset))
     local shared = ShowSetting(ui, "all frames", gradient)
     assert(db.general.hpPowerTextSelectedKey == "pet" and db.general._fontScopeKey == "focus")
     Click(shared)
@@ -281,8 +293,16 @@ local function CheckPilot()
     Click(resetBars)
     assert(db.target.hlOverride ~= true and db.target.fontOverride and db.target.hlPrioEnabled)
     local resetFonts = ShowSetting(ui, "all frames", "menu2.opt.fonts.global.scope.overrides.reset")
+    ui:RefreshSelection()
+    assert(resetFonts:GetParent():IsVisible(), "the revealed font reset vanished on refresh")
     Click(resetFonts)
     assert(db.target.fontOverride ~= true and db.general._fontScopeKey == "focus")
+    assert(ui:SelectPart("Name and texts", true, nil, "all"))
+    assert(not resetFonts:GetParent():IsVisible(), "a finished search left an extra reset button")
+    db.target.fontOverride = true
+    Click(resetFonts)
+    assert(db.target.fontOverride, "a hidden reset button wrote to the profile")
+    db.target.fontOverride = false
     local target, unitUI = ShowSetting(ui, "target", name)
     ui = unitUI
     assert(ui.unitBox and ui.unitBox:IsVisible() and core.UFPreview.active == ui.unitBox)

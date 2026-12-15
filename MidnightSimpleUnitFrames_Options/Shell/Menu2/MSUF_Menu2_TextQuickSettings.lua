@@ -370,10 +370,11 @@ end
 local function CaptureScopeFields(scope, fields)
     local GP, state = GlobalPage(), {}
     local db = GP.DB and GP.DB() or EnsureDB()
-    local keys = type(GP.ScopeDBKeys) == "function" and GP.ScopeDBKeys(scope) or nil
+    local keys = scope == "shared" and { "general" } or GP.ScopeDBKeys(scope)
     for i = 1, #(keys or {}) do
         local entryKey, entry = keys[i], db[keys[i]]
         local saved = { key = entryKey, hadEntry = type(entry) == "table", fields = {} }
+        if scope ~= "shared" then saved.owners = GP.CaptureFontOwners(entry, fields) end
         for j = 1, #fields do
             local field = fields[j]
             saved.fields[field] = { had = type(entry) == "table" and entry[field] ~= nil, value = type(entry) == "table" and entry[field] }
@@ -383,7 +384,7 @@ local function CaptureScopeFields(scope, fields)
     return state
 end
 
-local function RestoreScopeFields(scope, state)
+local function RestoreScopeFields(scope, fields, state)
     local GP = GlobalPage()
     local db = GP.DB and GP.DB() or EnsureDB()
     if not (db and type(state) == "table") then return end
@@ -397,6 +398,7 @@ local function RestoreScopeFields(scope, state)
         for field, value in pairs(saved.fields or {}) do
             if value.had then entry[field] = value.value else entry[field] = nil end
         end
+        GP.RestoreFontOwners(entry, fields, saved.owners)
         if not saved.hadEntry and next(entry) == nil then db[saved.key] = nil end
     end
     if type(GP.ApplyFontsFor) == "function" then
@@ -409,7 +411,8 @@ end
 local function ScopedRGBTarget(scope, label, rKey, gKey, bKey, opts)
     opts = opts or {}
     local GP = GlobalPage()
-    local fields = { "fontOverride", rKey, gKey, bKey }
+    local fields = { rKey, gKey, bKey }
+    if not opts.editor and scope ~= "shared" then fields[#fields + 1] = "fontOverride" end
     if opts.modeKey then fields[#fields + 1] = opts.modeKey end
     if opts.globalFlagKey then fields[#fields + 1] = opts.globalFlagKey end
     return {
@@ -432,13 +435,25 @@ local function ScopedRGBTarget(scope, label, rKey, gKey, bKey, opts)
             end
         end,
         captureState = function() return CaptureScopeFields(scope, fields) end,
-        restoreState = function(state) RestoreScopeFields(scope, state) end,
+        restoreState = function(state) RestoreScopeFields(scope, fields, state) end,
     }
 end
 
-local function CustomNameTarget(scope)
-    return ScopedRGBTarget(scope, "Custom name color", "nameColorR", "nameColorG", "nameColorB",
-        { modeKey = "nameColorMode", modeValue = "CUSTOM" })
+local function CustomNameTarget(scope, editor)
+    local opts = { modeKey = "nameColorMode", modeValue = "CUSTOM", editor = editor }
+    if editor and not GlobalPage().IsGFScope(scope) then opts.globalFlagKey = "nameClassColor" end
+    return ScopedRGBTarget(scope, "Custom name color", "nameColorR", "nameColorG", "nameColorB", opts)
+end
+
+-- A picker outlives the row's scoped callback. Retain per-key ownership and the exact raid scope for every write and Cancel.
+function W.EditorNameColorTarget(scope, invoke)
+    local target = CustomNameTarget(scope, true)
+    local set, capture, restore = target.setRGB, target.captureState, target.restoreState
+    function target.getRGB() return M.GlobalFontsParts.CustomNameColorRGB(scope) end
+    function target.setRGB(r, g, b) invoke(set, r, g, b) end
+    function target.captureState() return invoke(capture) end
+    function target.restoreState(state) invoke(restore, state) end
+    return target
 end
 
 function W.UnitFrameTextColorTargets(scope)
@@ -456,7 +471,9 @@ function W.UnitFrameTextColorTargets(scope)
         refs[#refs + 1] = "health.gradient.high"
     end
     local targets = M.ResolveContextColorReferences(refs, { unit = scope, scope = scope })
-    if name == "CUSTOM" then targets[#targets + 1] = CustomNameTarget(scope) end
+    if name == "CUSTOM" then
+        targets[#targets + 1] = W.EditorNameColorTarget(scope, M.UnitEditorRows.ScopedInvoker("editorFontScope", scope))
+    end
     return targets
 end
 

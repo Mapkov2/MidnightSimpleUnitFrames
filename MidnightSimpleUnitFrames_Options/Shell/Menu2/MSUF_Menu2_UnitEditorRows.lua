@@ -112,7 +112,7 @@ function Rows.OpenPainter(holder, options, Guard)
     for i, t in ipairs(options.getTargets()) do
         local dest = {}
         for field, value in pairs(t) do
-            local writes = field == "set" or field == "setRGB" or field == "setColorByClass" or field == "restoreState"
+            local writes = field == "set" or field == "setRGB" or field == "setColorMode" or field == "restoreState"
             dest[field] = type(value) == "function" and Guard(value, writes) or value
         end
         targets[i] = dest
@@ -194,16 +194,19 @@ local function Find(parts, label, anyKind)
 end
 -- Where the switch or selector a reason names lives: the inspected part, the scope's other parts, then All frames (a unit's
 -- Cut direction waits for a switch that exists only there). Kept on the part (the scope's parts are cached); false when none matches.
-local function SwitchNamed(ui, label, framesOnly)
+local function SwitchNamed(ui, label, framesOnly, valueGate)
     local home = ui.partByKey[ui.inspectedKey]
     local goals = home.reasonGoals
     if not goals then goals = {} home.reasonGoals = goals end
-    local cache = framesOnly and "\031" .. label or label
+    local cache = framesOnly and "\031" .. label or valueGate and "\030" .. label or label
     local goal = goals[cache]
     if goal == nil then
         local scope = ui.scope
         local part, setting
-        for _, anyKind in ipairs({ false, true }) do
+        -- A value link normally points at a local selector. Resolve it
+        -- before searching toggles and loading the Frame Defaults catalog.
+        for pass = 1, 2 do
+            local anyKind = pass == (valueGate and 1 or 2)
             if not part and not framesOnly then part, setting = Find({ home }, label, anyKind) end
             if not part and not framesOnly then part, setting = Find(ui.parts, label, anyKind) end
             if not part and scope ~= "all frames" then
@@ -240,6 +243,8 @@ end
 -- switch (its row says it once), the part's own list switch (the actions note says it once: Actions in EditorShellPanels) and the
 -- head of the block the row sits in. A label that names no switch stays plain text.
 function Rows.NeedsText(ui, setting, old, invoke)
+    -- The switch and the only two color modes sit directly above this swatch.
+    if setting.savedKey == "general.playerCastbarOverrideB" and ui.inspectedKey == "Castbar" then return end
     local reason, label, off, choice = NeedsGate(old, invoke)
     -- A row set in Frame Defaults (Specs.SetInFrameDefaults) links to its switch there.
     if label and off == "home" then
@@ -251,9 +256,11 @@ function Rows.NeedsText(ui, setting, old, invoke)
     if not label then return reason end
     if label == "Use custom settings for this scope" then return end
     label = M.Tr(label)
-    local goal = SwitchNamed(ui, label)
+    local goal = SwitchNamed(ui, label, false, off == "value")
     if off == "value" then
         if not goal then return reason end
+        -- Empty positions still need a shortcut when the selector heads their block.
+        if setting.textSlot and setting.control:match("%.slot%.size$") then return M.Tr("Choose text first") .. " ›", goal end
         if goal.part == ui.inspectedKey and goal.scope == ui.scope and UnderHead(ui, setting, goal.key) then return end
         local name = goal.name or label
         local where = Where(ui, goal)
@@ -467,12 +474,26 @@ end
 
 -- A switch row reads as the thing it turns on: "Show heal prediction" becomes "Heal prediction".
 function Rows.SwitchLabel(row)
+    if row.savedKey == "general.playerCastbarOverrideMode" then return "Color mode" end
     if row.key == "general.castbarPlayerAnchorToUtility" then
         return M.Format("%s - %s", M.Tr("Below"), M.Tr("Utility cooldown viewer"))
     end
     local label = row.label
+    -- Search reads unplaced rows, before the anchor inspector is built.
+    if label == "Anchor To" and (row.key:match("%.anchorToUnitframe$") or row.key:match("%.anchorToFrame$")) then
+        row.searchAlias = label
+        return "Attach to"
+    end
+    if label == "Anchor Point" and (row.key:match("%.point$") or row.key:match("%.anchorPoint$")) then
+        row.searchAlias = label
+        return "Anchor"
+    end
     if label == "Position" and row.control and row.control:match("%.portrait%.position$") then return "Side (left/right)" end
     if label == "Size" and row.key:match("%.nameFontSize$") then return "Name font size" end
+    if label == "Background" then
+        if row.key:match("%.hpBgAlpha$") then return "Health bar background" end
+        if row.key:match("%.powerBarBgAlpha$") then return "Power bar background" end
+    end
     if label == "Foreground" then
         if row.key:match("%.hpBarAlpha$") then return "Health bar opacity" end
         if row.key:match("%.powerBarAlpha$") then return "Power bar opacity" end
@@ -483,7 +504,9 @@ function Rows.SwitchLabel(row)
     return rest and (rest:sub(1, 1):upper() .. rest:sub(2)) or label
 end
 function Rows.PlainSwitchLabel(widget, setting)
-    local label = setting.plainLabel and widget and (widget._msuf2Label or widget._msuf2Title)
+    if not setting.plainLabel or not widget then return end
+    -- A dropdown's button label is the selection, its title names the field.
+    local label = setting.kind == "dropdown" and widget._msuf2Title or widget._msuf2Label or widget._msuf2Title
     if not label then return end
     -- History and undo keep the full wording the page row writes under.
     if not widget._msuf2EditorHistoryWidget then
@@ -501,6 +524,12 @@ function Rows.BuildRow(parent, setting, ui, width, groupScope)
     ui.unitEditorWidgets = ui.unitEditorWidgets or {}
     ui.unitEditorWidgets[setting.key], ui.unitEditorWidgets[setting.control] = widget, widget
     for _, alias in ipairs(setting.aliases or {}) do ui.unitEditorWidgets[alias] = widget end
+    if setting.anchorActions then
+        for name, action in pairs(setting.anchorActions) do
+            local button = widget._msuf2AnchorEditor[name]
+            ui.unitEditorWidgets[action.key], ui.unitEditorWidgets[action.control] = button, button
+        end
+    end
     return widget, holder
 end
 

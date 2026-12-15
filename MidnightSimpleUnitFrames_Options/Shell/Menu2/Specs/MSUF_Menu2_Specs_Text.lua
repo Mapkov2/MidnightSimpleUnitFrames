@@ -42,9 +42,37 @@ local NAME = { showKey = "showName", showLabel = "Show Name", showReason = "MSUF
 
 local function Meta(ctx, unit, path, key) return M.UnitPage.SettingMeta(ctx, path, unit, key) end
 local function Slots(kind) return M.UnitPage.VALUE_TEXT_SLOTS[kind] end
+-- Read live slot options on refresh, including after undo replaces the profile table.
+-- The dropdown owns only the example numbers and the space available for them.
+function Specs.TextFormat(scope, power, hideKey)
+    local group = scope:match("^gf_(.+)")
+    return function(mode)
+        local general = M.UnitPage.GetGeneral()
+        local conf, delimiter, reverse
+        if scope == "all frames" then
+            conf, delimiter = general.frameDefaults, " / "
+            if not conf then return mode, delimiter, "75%" end
+        elseif group then
+            conf = M.GroupPage.Conf(group)
+            delimiter = conf[power and "powerTextDelimiter" or "textDelimiter"] or " / "
+            reverse = conf.hpTextReverse
+        else
+            conf = M.UnitPage.GetConf(scope)
+            delimiter = power and (conf.powerTextSeparator or general.powerTextSeparator)
+            delimiter = delimiter or conf.hpTextSeparator or general.hpTextSeparator or " - "
+            reverse = conf.hpTextReverse
+            if reverse == nil then reverse = general.hpTextReverse end
+        end
+        if not power and reverse then mode = MSUF.UFText.REVERSE_HEALTH_MODE[mode] or mode end
+        local decimals = not power and (conf.healthTextDecimals or conf.hpTextDecimals)
+        local hide = MSUF.UF.Shared.ResolveTextSlotHidePercentSymbol(conf, scope ~= "all frames" and general, hideKey)
+        return mode, M.TextDelimiterOption(delimiter, true), (decimals and "75.0" or "75") .. (hide and "" or "%")
+    end
+end
 -- The dropdown label holds its current value. The title identifies the slot, and undo keeps the page label.
-local function Relabel(setting, pageLabel)
+local function Relabel(setting, pageLabel, textFormat)
     return function(control)
+        control._msuf2TextFormat = textFormat
         M.Theme.SetTranslatedText(control._msuf2Title or control._msuf2Label, setting.localizedLabel and setting.label or M.Tr(setting.label))
         control._msuf2EditorHistoryWidget = { _msuf2Title = { GetText = function() return M.Tr(pageLabel) end } }
     end
@@ -195,7 +223,7 @@ for kind, cfg in pairs(KINDS) do
         local UP, Shared = M.UnitPage, M.UnitSectionsShared
         local modes = kind == "power" and UP.POWER_MODES or Shared.HealthBaseModeValues(UP.HP_MODES)
         return PageProjected({ kind = "dropdown", values = modes, dependents = true, reason = TextReason(unit, cfg), enabled = On,
-            beforeBind = Relabel(env.setting, cfg.valueLabel),
+            beforeBind = Relabel(env.setting, cfg.valueLabel, Specs.TextFormat(unit, kind == "power", slot.hidePercentKey)),
             row = { "dropdown", "mode", nil, { cfg.valueLabel, modes, 260 },
                 get = function()
                     local mode = Mode()
@@ -216,7 +244,7 @@ for kind, cfg in pairs(KINDS) do
     Specs.AddRow(prefix .. "hide_percent", function(env)
         local unit, slot, Mode, On = Env(env)
         local UP = M.UnitPage
-        return PageProjected({ kind = "toggle", reason = TextReason(unit, cfg), beforeBind = Relabel(env.setting, "Hide % sign"),
+        return PageProjected({ kind = "toggle", dependents = true, reason = TextReason(unit, cfg), beforeBind = Relabel(env.setting, "Hide % sign"),
             value = { M.UnitEditorRows.SlotLabel(env.setting.textSlot, cfg.valueLabel), "Percent" },
             enabled = function() return On() and tostring(Mode() or ""):find("PERCENT", 1, true) ~= nil end,
             row = { "toggle", "hidePercent", nil, { "Hide % sign", 16, -216, 304 },
@@ -236,10 +264,12 @@ for kind, cfg in pairs(KINDS) do
                     .. "includes a percent.", TIP_TOGGLE) } })
     end)
     Specs.AddRow(prefix .. "size", function(env)
-        local unit, slot, _, On = Env(env)
+        local unit, _, Mode, On = Env(env)
         local UP = M.UnitPage
         local sizeKey = M.TextSlotFontSizeKey(kind, env.setting.textSlot or "center")
-        return PageProjected({ kind = "slider", reason = TextReason(unit, cfg), enabled = On, beforeBind = Relabel(env.setting, "Selected slot size"),
+        return PageProjected({ kind = "slider", reason = TextReason(unit, cfg), beforeBind = Relabel(env.setting, "Selected slot size"),
+            value = { M.UnitEditorRows.SlotLabel(env.setting.textSlot, cfg.valueLabel), "Value" },
+            enabled = function() return On() and Mode() ~= "NONE" end,
             row = { "slider", "slotSize", 10, { "Selected slot size", 6, 48, 1, 260 },
                 get = function()
                     return MSUF.UF.Shared.ResolveTextSlotFontSize(UP.GetConf(unit), UP.GetGeneral(), sizeKey,
@@ -277,10 +307,11 @@ for kind, cfg in pairs(KINDS) do
     Specs.AddRow("unit.text." .. kind .. ".separator", function(env)
         local unit, UP = env.unit, M.UnitPage
         local function Get()
-            if kind == "power" then return UP.ReadText(unit, cfg.separatorKey, UP.ReadText(unit, "hpTextSeparator", "")) end
-            return UP.ReadText(unit, cfg.separatorKey, "")
+            local fallback = kind == "power" and UP.ReadText(unit, "hpTextSeparator", "") or ""
+            return M.TextDelimiterOption(UP.ReadText(unit, cfg.separatorKey, fallback))
         end
-        return { kind = "dropdown", values = UP.SEPARATORS, reason = TextReason(unit, cfg), enabled = function() return ShowOn(unit, cfg) end,
+        return { kind = "dropdown", dependents = true, values = UP.SEPARATORS, reason = TextReason(unit, cfg),
+            enabled = function() return ShowOn(unit, cfg) end,
             row = { "dropdown", "separator", nil, { "Delimiter", UP.SEPARATORS, 160 }, get = Get,
                 write = { call = UP.SetText, fallback = "", args = { cfg.separatorReason } }, --[[schema setter: UnitText.14]]
                 meta = Meta(env.ctx, unit, "text." .. kind .. ".separator", cfg.separatorKey), scope = unit,
@@ -289,7 +320,7 @@ for kind, cfg in pairs(KINDS) do
     end)
     Specs.AddRow("unit.text." .. kind .. ".full_value_short", function(env)
         local unit, UP = env.unit, M.UnitPage
-        return { kind = "toggle", reason = TextReason(unit, cfg), enabled = function()
+        return { kind = "toggle", reason = TextReason(unit, cfg), value = { "Text slots", "Current" }, enabled = function()
                 if not ShowOn(unit, cfg) then return false end
                 for _, slot in pairs(Slots(kind)) do
                     local mode = ReadSlot(unit, cfg, slot)
@@ -320,7 +351,15 @@ for kind, cfg in pairs(KINDS) do
             local path, keyField, reasonField, label, help = def[1], def[2], def[3], def[4], def[5]
             Specs.AddRow("unit.text.hp." .. path, function(env)
                 local unit, UP = env.unit, M.UnitPage
-                return { kind = "toggle", reason = TextReason(unit, cfg), enabled = function() return ShowOn(unit, cfg) end,
+                return { kind = "toggle", dependents = true, reason = TextReason(unit, cfg),
+                    value = path == "decimals" and { "Text slots", "Percent" } or nil, enabled = function()
+                        if not ShowOn(unit, cfg) then return false end
+                        if path ~= "decimals" then return true end
+                        for _, slot in pairs(Slots(kind)) do
+                            if ReadSlot(unit, cfg, slot):find("PERCENT", 1, true) then return true end
+                        end
+                        return false
+                    end,
                     row = { "toggle", path, nil, { label, 150, -50, 150 },
                         get = function() return UP.ReadText(unit, cfg[keyField], false) == true end,
                         write = { call = UP.SetText, boolean = true, args = { cfg[reasonField] } }, --[[schema setter: UnitText.15, UnitText.16]]
@@ -390,6 +429,7 @@ local function AddStatus(control, kind, make)
     Specs.AddRow(control, function(env)
         local unit = env.unit
         local d = make(unit, M.UnitPage)
+        if d.field == "show" and env.setting.status then d.search = env.setting.label end
         return { kind = kind, switch = d.switch, dependents = d.dependents, enabled = d.enabled, invoke = StatusInvoke(env),
             beforeBind = env.setting.status and Relabel(env.setting, d.args[1]) or nil,
             row = { kind, path, d.fallback, d.args, tip = d.tip },
@@ -872,7 +912,7 @@ local function PortraitReason(unit, gate)
     local blizzard = W.SetValueReason("Shape", "Blizzard ring", function() return not PActive(unit) or PBlizzard(c()) end)
     local ownBorder = W.SetValueReason("Shape", "Not Blizzard ring", function() return not PActive(unit) or not PBlizzard(c()) end)
     local square = W.SetValueReason("Shape", "Square", function() return not PActive(unit) or (c().portraitShape or "SQUARE") == "SQUARE" end)
-    local bordered = W.SetValueReason("Border", "Not No border", function() return not PActive(unit) or PBordered(c()) end)
+    local bordered = W.SetValueReason("Border", nil, function() return not PActive(unit) or PBordered(c()) end)
     local notFull = W.SetValueReason("Overlay alignment", "Not Fill bar", function() return not PActive(unit) or not PFillsBar(c()) end)
     local map = {
         attached = { portrait, W.SetValueReason("Placement", "Attached to bar", function() return GATE.attached(unit) end) },
@@ -1143,12 +1183,44 @@ FontRow("text.style.baseline", function(P, Meta, scopeReason)
     decl.beforeBind = function(control) control:SetValueFormatter(P.Rows.baseline.format) end
     return decl
 end)
+local function NameSwatch(env, decl, control)
+    local ui, scope = env.ui, env.unit
+    local function Custom()
+        return Specs.Gate(decl, scope) and Specs.Run(decl, decl.row.get) == "CUSTOM"
+    end
+    local chip = Specs.InlineSwatch(env, control, Custom, function() return M.GlobalFontsParts.CustomNameColorRGB(scope) end)
+    control.nameSwatch = chip
+    chip:SetScript("OnClick", function()
+        local db, editorScope = MSUF_DB, ui.scope
+        local function Restorable() return MSUF_DB == db and ui.scope == editorScope and not M.IsConfigCombatLocked() end
+        local function Enabled() return Restorable() and chip:IsVisible() and control:IsEnabled() and Custom() end
+        if not Enabled() then return end
+        local target = M.Widgets.EditorNameColorTarget(scope, decl.invoke)
+        local set, restore = target.setRGB, target.restoreState
+        target.isEnabled = Enabled
+        function target.setRGB(r, g, b)
+            if not Enabled() then return end
+            set(r, g, b)
+            chip:SetRGB(r, g, b)
+            if scope == "shared" and ui.sharedSample then ui.sharedSample:RequestRefresh() end
+        end
+        function target.restoreState(state) if Restorable() then restore(state) end end
+        M.Widgets.OpenContextColors(chip, { title = decl.row[4][1], historySource = "editor:colors:" .. scope .. ":name" }, { target })
+    end)
+end
 for i, id in ipairs({ "colors.player.name", "colors.npc.name", "colors.color.health.text.by.health", "colors.color.power.text.by.type" }) do
-    FontRow(id, function(P, Meta, scopeReason) return FontDecl(P, P.Rows.colors[i], Meta, scopeReason) end)
+    FontRow(id, function(P, Meta, scopeReason, _, env)
+        local decl = FontDecl(P, P.Rows.colors[i], Meta, scopeReason)
+        if i == 1 and env.ui then
+            decl.dependents = true
+            function decl.beforeBind(control) NameSwatch(env, decl, control) end
+        end
+        return decl
+    end)
 end
 
 -- Name shortening: the four methods share one editor over the scope's name fields, as the Fonts page shows them. The page
--- hides its own Shorten switch; the part's switch row stands for the format choice, as the page's row does.
+-- and the editor route the old Shorten switch to the format choice.
 local function NameEditor(P, names) return P.NameFormatEditor(names.Enabled, names.Side, names.Chars, names.NoEllipsis) end
 for _, id in ipairs({ "name.shortening.format", "name.shortening.enabled" }) do
     FontRow(id, function(P, Meta, scopeReason, names)
@@ -1159,7 +1231,11 @@ for _, id in ipairs({ "name.shortening.format", "name.shortening.enabled" }) do
 end
 -- The rows below the format wait for a format with a length limit.
 local function NameDecl(P, key, Meta, scopeReason, names, min)
-    local decl = FontDecl(P, P.Rows[key], Meta, M.Widgets.ReasonChain(scopeReason, function() return P.NameLimitReason(names) end),
+    local function LimitReason()
+        local text = P.NameLimitReason(names)
+        if text then return text, P.Rows.format.label, "value" end
+    end
+    local decl = FontDecl(P, P.Rows[key], Meta, M.Widgets.ReasonChain(scopeReason, LimitReason),
         NameEditor(P, names), min, key == "noEllipsis" and TIP_TOGGLE or nil)
     decl.enabled = function() return P.NameLimitEditable(names) end
     return decl

@@ -73,11 +73,16 @@ assert(#unitModules>=10,"the Unit Frames page files were not found")
 Scan(unitFrames,unitModules,"")
 Scan(unitFrames,{"MSUF_Menu2_Model_Bars.lua"},"Model/")
 Scan(unitFrames,{"MSUF_Menu2_Model_Global.lua"},"Model/")
--- The unit editor's Power bar specs write shared bars keys too (the detached power width mode the Power rows clear).
--- Only their direct `bars.x =` writes count.
+-- A detached width slider no longer changes the mode. The shared selector
+-- inserted into each unit's Power part still writes the same bars key.
+for key in Plain(OPTIONS.."MSUF_Menu2_UnitEditor.lua"):gmatch('savedKey%s*=%s*"bars%.([%a_][%w_]*)"') do
+    Add(unitFrames,key,"MSUF_Menu2_UnitEditor.lua")
+end
+-- Also count direct writes in the Power bar specs.
 for key in Plain(OPTIONS.."Specs/MSUF_Menu2_Specs_PowerBar.lua"):gmatch("%f[%w_]bars%.([%a_][%w_]*)%s*=[^=]") do
     Add(unitFrames,key,"Specs_PowerBar.lua")
 end
+assert(unitFrames.detachedPowerBarWidthMode, "shared width selector missing from Unit Frames")
 local derived,overlaps={},{}
 for key in pairs(classResources) do
     if unitFrames[key] then overlaps[#overlaps+1]=key else derived[#derived+1]=key end
