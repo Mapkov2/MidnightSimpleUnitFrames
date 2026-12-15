@@ -37,6 +37,8 @@ local h = Harness.New(root, flavor, { beforeBoot = function(harness)
     MenuWorld.InstallNativeUnitInputs(harness.world)
     local env = harness.env
     env.MAX_BOSS_FRAMES = 5
+    env.STAGGER_YELLOW_TRANSITION, env.STAGGER_RED_TRANSITION = .3, .6
+    env.SPEC_MONK_BREWMASTER, env.SPEC_MONK_WINDWALKER = 1, 3
     local power = env.Enum.PowerType
     env.UnitClass = function() return "Rogue", "ROGUE", 4 end
     env.C_SpecializationInfo.GetSpecialization = function() return 2 end
@@ -336,6 +338,46 @@ if flavor == "Mainline" or flavor == "Forever" then
         assert(stored and stored:find('"chargedComboPointBgMode"', 1, true),
             "the class resource color context snapshot misses the empowered background mode")
     end
+end
+
+-- Exercise the shared Brewmaster painter, including a change from public
+-- to restricted inputs and back without recreating the text region.
+if flavor == "Mainline" then
+    local secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
+    local spec = { class = "MONK", spec = 1, primaryPower = 3, maximum = 1000, count = 126,
+        bars = { showClassPower = true, showStagger = true, classPowerShowText = true,
+            classPowerHeight = 8, classPowerWidthMode = "player", classPowerTextMode = "STAGGER_PERCENT" } }
+    local monk = { root = { parent = h.env.UIParent }, opts = { sample = spec, playerWidth = 279 } }
+    monk.frame = surface.Create(monk)
+    local current, maximum = 126, 1000
+    monk.env.UnitStagger = function() return current end
+    monk.env.UnitHealthMax = function() return maximum end
+    monk.env.NotSecret = function(v) return not secrets.IsSecret(v) end
+    surface.Paint(monk)
+    local text = assert(monk.CP.text)
+    assert(text:GetText() == "13%", "Stagger must show rounded percent of maximum health, got " .. tostring(text:GetText()))
+    current = 1120
+    surface.Tick(monk)
+    assert(text:GetText() == "112%", "Stagger above maximum health was capped")
+    local stop = secrets.Watch(root .. "/MidnightSimpleUnitFrames/ClassPower/MSUF_CP_Modes.lua", { strict = true })
+    current = secrets.New()
+    surface.Tick(monk)
+    assert(not text:IsShown(), "restricted Stagger retained a stale percent")
+    current, maximum = 400, secrets.New()
+    surface.Tick(monk)
+    assert(not text:IsShown(), "restricted maximum health retained a stale percent")
+    local violations = stop()
+    assert(#violations == 0, table.concat(violations, "\n"))
+    maximum = 1000
+    surface.Tick(monk)
+    assert(text:IsShown() and text:GetText() == "40%")
+    maximum = 0
+    surface.Tick(monk)
+    assert(not text:IsShown(), "invalid maximum reported a bogus Stagger percentage")
+    maximum = 1000
+    spec.bars.classPowerTextMode = "AUTO"
+    surface.Paint(monk)
+    assert(text:GetText() == "400", "automatic Stagger no longer shows the amount")
 end
 
 print("PASS classpower_pip_layout_smoke " .. flavor)

@@ -172,6 +172,7 @@ local CLASSPOWER_SETTING_KEY_BY_PATH = {
     ["style.text.mode"] = "bars.classPowerTextMode",
     ["style.text.font"] = "bars.classPowerFontSize",
     ["style.text.layer"] = "bars.classPowerTextLayer",
+    ["style.text.textAnchor"] = "bars.classPowerTextAlign",
     ["style.text.textX"] = "bars.classPowerTextOffsetX",
     ["style.text.textY"] = "bars.classPowerTextOffsetY",
     ["visibility.out_of_combat"] = "bars.classPowerHideOOC",
@@ -264,7 +265,8 @@ local function ResolvePlayerHPShape(bars, db)
 end
 local DETACHED_POWER_TEXT_PRESET_VALUES = VTP("OFF=Off|CURRENT=Current|CURMAX=Current / Max|PERCENT=Percent|CURPERCENT=Current + Percent|"
     .. "CURMAXPERCENT=Current / Max + Percent|CUSTOM=Custom Slots")
-local CLASS_POWER_TEXT_MODE_VALUES = VTP "AUTO=Automatic (resource default)|CURRENT=Current|MAX=Maximum|CURMAX=Current / Maximum"
+local CLASS_POWER_TEXT_MODE_VALUES = VTP("AUTO=Automatic (resource default)|CURRENT=Current|MAX=Maximum|CURMAX=Current / Maximum"
+    .. (MSUF.Client.IsRetail and not MSUF.Client.IsForever and "|STAGGER_PERCENT=Stagger (percent of max health)" or ""))
 local DETACHED_POWER_TEXT_OUTLINE_VALUES = VTP "OUTLINE=Outline|THICKOUTLINE=Thick Outline|NONE=None"
 local PLAYER_HP_ANCHOR_VALUES = VTP("CLASS_TOP=Above Class Resource|CLASS_BOTTOM=Below Class Resource|POWER_TOP=Above Player Power|"
     .. "POWER_BOTTOM=Below Player Power")

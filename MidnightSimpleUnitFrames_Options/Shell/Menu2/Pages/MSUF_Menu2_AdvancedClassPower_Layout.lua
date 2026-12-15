@@ -404,7 +404,7 @@ function Page:BuildClassBehavior()
 end
 
 function Page:BuildClassStyle()
-    local section = self:Section("classpower_visuals", "Appearance", 482, false)
+    local section = self:Section("classpower_visuals", "Appearance", 534, false)
     local width, inner = section._msuf2Width or self.width, max(320, (section._msuf2Width or self.width) - 64)
     local cardW, frames = min(540, width - 36), {}
     local controlW = cardW - 32
@@ -442,6 +442,8 @@ function Page:BuildClassStyle()
         { "dropdown", "mode", "AUTO", { "Resource text", CLASS_POWER_TEXT_MODE_VALUES, 300 }, field = "classPowerTextMode", group = "cpText" },
         { "slider", "font", 16, { "Font size", 6, 32, 1, 300 }, field = "classPowerFontSize", group = "cpText" },
         { "slider", "layer", 5, { "Class Resource text layer", 0, 30, 1, 300 }, field = "classPowerTextLayer", apply = ApplyClassPower, group = "cpText" },
+        { "dropdown", "textAnchor", "CENTER", { "Alignment", VT("LEFT", "Left", "CENTER", "Center", "RIGHT", "Right"), 300 },
+            field = "classPowerTextAlign", group = "cpText" },
         { "slider", "textX", 0, { "Text X", -200, 200, 1, 300 }, field = "classPowerTextOffsetX", group = "cpText" },
         { "slider", "textY", 0, { "Text Y", -200, 200, 1, 300 }, field = "classPowerTextOffsetY", group = "cpText" },
     }))
@@ -461,7 +463,7 @@ function Page:BuildClassStyle()
         { "slider", "gap", 0, { "Pip gap", 0, 8, 1, 300 }, field = "classPowerGap", group = "cp" },
     }))
     local resourcesCard, textCard, pipsCard
-    for _, card in ipairs({ { resources, "Resource & Textures", charged and 310 or 252 }, { text, "Text", 318 },
+    for _, card in ipairs({ { resources, "Resource & Textures", charged and 310 or 252 }, { text, "Text", 370 },
         { opacity, "Opacity", charged and 266 or 214 }, { pips, "Pips & Border", 230 } }) do
         local controlCard = Card(card[1], card[2], nil, 18, -38, cardW, card[3], "group")
         if card[1] == resources then resourcesCard = controlCard end
@@ -509,7 +511,8 @@ function Page:BuildClassStyle()
     MoveWidget(self.cp.comboColor, resources, 32, -112, controlW, "LEFT")
     PlaceColumn(resources, 32, -170, 58, controlW, nil, self.cp.fgTex, self.cp.bgTex)
     MoveWidget(self.cp.mode, text, 32, -84, controlW, "LEFT")
-    PlaceColumn(text, 32, -136, 52, controlW, nil, self.cp.font, self.cp.layer, self.cp.textX, self.cp.textY)
+    MoveWidget(self.cp.textAnchor, text, 32, -136, controlW, "LEFT")
+    PlaceColumn(text, 32, -188, 52, controlW, nil, self.cp.font, self.cp.layer, self.cp.textX, self.cp.textY)
     PlaceColumn(opacity, 32, -84, 52, controlW, nil, self.cp.bg, self.cp.filled, self.cp.empty)
     if self.cp.chargedBg then MoveWidget(self.cp.chargedBg, resources, 32, -286, controlW, "LEFT") end
     if self.cp.chargedBgAlpha then MoveWidget(self.cp.chargedBgAlpha, opacity, 32, -240, controlW, "LEFT") end
@@ -1156,7 +1159,7 @@ function Page:Build()
         scope = "classpower", applyDomain = "preview", owner = preview })
     self:BuildClassLayout()
     self:LazySection("classpower_behavior", "Behavior", 282, Page.BuildClassBehavior)
-    self:LazySection("classpower_visuals", "Appearance", 482, Page.BuildClassStyle)
+    self:LazySection("classpower_visuals", "Appearance", 534, Page.BuildClassStyle)
     self:LazySection("classpower_visibility", "Auto-Hide", 280, Page.BuildClassVisibility)
     self:LazySection("classpower_druid_forms", "Druid Forms", DRUID_FORMS_HEIGHT, Page.BuildDruidFormVisibility)
     self:LazySection("classpower_detached_power", "Layout", function() return self.width < 680 and 932 or 600 end, Page.BuildDetachedPower)

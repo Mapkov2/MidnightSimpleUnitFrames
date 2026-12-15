@@ -735,6 +735,7 @@ modeBuilders.STAGGER = function(E)
     --- so a colour edit or a return to Brewmaster repaints the current tier.
     local staggerCachedTier, staggerCachedVersion = 0, nil
 
+    local lastPercent, percentLabel
     local function ResolveStaggerColor(tier)
         local r, g, b = OverrideRGB(_cpDB.colorOverrides, STAGGER_CONST.TOKENS and STAGGER_CONST.TOKENS[tier])
         if r then return r, g, b end
@@ -759,12 +760,13 @@ modeBuilders.STAGGER = function(E)
 
         local curSafe = NotSecret(rawCur)
         local mxSafe = NotSecret(rawMx)
-        local cur, mx
+        local cur, mx, hasMaximum
         local active = false
 
         if mxSafe then
-            mx = tonumber(rawMx) or 1
-            if mx <= 0 then mx = 1 end
+            mx = tonumber(rawMx) or 0
+            hasMaximum = mx > 0
+            if not hasMaximum then mx = 1 end
             CP_StampMinMax(bar, 0, mx)
         else
             CP_SetSecretMinMax(bar, 0, rawMx)
@@ -783,8 +785,9 @@ modeBuilders.STAGGER = function(E)
         CP_StampShown(bar, true)
         local visualVersion = visual and visual.version or 0
 
+        local perc
         if curSafe and mxSafe then
-            local perc = cur / mx
+            perc = cur / mx
             local tier
             if perc >= (STAGGER_CONST.RED_TRANSITION or 0.6) then tier = 3
             elseif perc >= (STAGGER_CONST.YELLOW_TRANSITION or 0.3) then tier = 2
@@ -804,7 +807,18 @@ modeBuilders.STAGGER = function(E)
         local txt = CP.text
         if txt then
             local showText = visual and visual.showText == true
-            if showText and _cpDB.textMode and CP_ApplyConfiguredText(_cpDB.textMode, txt, rawCur, rawMx) then
+            if showText and _cpDB.bars.classPowerTextMode == "STAGGER_PERCENT" then
+                -- Only the guarded ratio used for tier colors is readable.
+                -- A restricted sample still paints the native bar.
+                if perc and hasMaximum then
+                    local percent = math_floor(perc * 100 + .5)
+                    if percent ~= lastPercent then lastPercent, percentLabel = percent, percent .. "%" end
+                    CP_StampText(txt, percentLabel)
+                    CP_StampShown(txt, true)
+                else
+                    CP_StampShown(txt, false)
+                end
+            elseif showText and _cpDB.textMode and CP_ApplyConfiguredText(_cpDB.textMode, txt, rawCur, rawMx) then
                 CP_StampShown(txt, true)
             elseif showText and curSafe then
                 if cur >= 1000 then

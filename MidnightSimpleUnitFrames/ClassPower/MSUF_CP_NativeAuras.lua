@@ -60,12 +60,12 @@ local function Style(state, maximum)
     local format = textMode == "MAX" and tostring(maximum)
         or textMode == "CURMAX" and ("%d / " .. maximum) or "%d"
     local showText = b.classPowerShowText == true
+    local point, ox, oy = MSUF.CPFactoryShared.Core.TextPlacement(b)
     local textLevel = E.TextLevel()
     -- A settings-only signature. No aura data enters this cache.
     local signature = table.concat({ texture, font, flags, size, r, g, blue,
         v.filledAlpha or 1, maximum, format, tostring(showText),
-        tostring(b.classPowerFillReverse == true), b.classPowerTextOffsetX or 0,
-        b.classPowerTextOffsetY or 0, textLevel }, ":")
+        tostring(b.classPowerFillReverse == true), ox, oy, point, textLevel }, ":")
     if state.signature == signature then return true end
     if not Mutable(state) then
         pending = true
@@ -78,8 +78,7 @@ local function Style(state, maximum)
     text:SetFont(font, size, flags)
     text:SetTextColor(1, 1, 1, 1)
     text:ClearAllPoints()
-    text:SetPoint("CENTER", state.button, "CENTER", b.classPowerTextOffsetX or 0,
-        b.classPowerTextOffsetY or 0)
+    text:SetPoint(point, state.button, point, ox, oy)
     state.textOwner:SetFrameLevel(textLevel)
     state.button:SetApplicationBar(bar, { maxApplications = maximum,
         interpolation = Enum.StatusBarInterpolation.Immediate })
