@@ -246,13 +246,19 @@ local function OpenMenuPage(pageKey)
     return false
 end
 
+local function OpenMenuFromEditor(page)
+    local opened = OpenMenuPage(page)
+    if opened and EM2.Popups and IsPopupOpen() then EM2.Popups.CloseAll() end
+    return opened
+end
+
 function Focus.OpenElement(key, component, slot)
     if not (IsEditActive() and component) or U.BlockConfigCombatLocked() then return false end
     if EM2.QuickPopup then EM2.QuickPopup.CommitFocusedEdits() end
     local page = ApplyMenuSelection(key, component, slot, { source = "mover-inspect", focusRequest = true })
     if not page then return false end
     Focus.SetSelection(key, component, slot, { source = "mover-inspect", menu = false })
-    return OpenMenuPage(page)
+    return OpenMenuFromEditor(page)
 end
 
 local function PlaceAroundFrame(veil, frame)
@@ -537,8 +543,9 @@ function Focus.OpenFullSettings(pageKey)
         return external and type(external.OpenSettings) == "function"
             and external.OpenSettings(key, "focus-full-settings") == true or false
     end
+    if EM2.QuickPopup then EM2.QuickPopup.CommitFocusedEdits() end
     local resolvedPage = ApplyMenuSelection(key, state.component, state.slot, { source = "open-settings", focusRequest = true })
-    return OpenMenuPage(pageKey or resolvedPage or "uf_player")
+    return OpenMenuFromEditor(pageKey or resolvedPage or "uf_player")
 end
 
 local function SetFocusSelection(key, component, slot, opts)

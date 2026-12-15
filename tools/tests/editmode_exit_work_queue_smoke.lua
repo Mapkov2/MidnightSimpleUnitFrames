@@ -23,6 +23,7 @@ flags.Validate=function() end
 flags.Bind=function(key,value) return function() flags[key]=value end end
 local calls,onApply={},nil
 local function Noop() end
+NS.UF.ClearEditModeOpponents=function() assert(not flags.all and not flags.boss and not flags.arena) end
 local history={StartHistorySession=function() return true end,EndHistorySession=Noop}
 local EM={Util={
     IsConfigCombatLocked=function(event) if event=='PLAYER_REGEN_DISABLED' then combat=true end return combat end,

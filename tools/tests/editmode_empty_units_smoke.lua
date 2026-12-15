@@ -1,0 +1,189 @@
+-- The real EM2 entry, identity notifications and exit on an empty target.
+local root, client = assert(arg[1]), arg[2] or "Mainline"
+local World = assert(loadfile(root .. "/tools/tests/client_world.lua"))()
+local world = World.New(root, client)
+local env, core = world.env, world.core
+local live = { player = true, boss3 = true, arena1 = true }
+local secrets = assert(loadfile(root .. "/tools/tests/classpower_secrets.lua"))()
+env.issecretvalue = secrets.IsSecret
+env.MAX_BOSS_FRAMES = 5
+env.TotemFrame = false
+env.UnitClass = function() return "Hunter", "HUNTER", 3 end
+env.UnitExists = function(u) return live[u] end
+env.UnitName = function(u) if live[u] then return "Real" .. u end end
+env.UnitIsConnected = env.UnitExists
+env.UnitHealth = function(u) return live[u] and 800 or 0 end
+env.UnitHealthMax = function(u) return live[u] and 1000 or 0 end
+env.UnitHealthPercent = function(u) return live[u] and 80 or 0 end
+env.UnitPower = function(u) return live[u] and 50 or 0 end
+env.UnitPowerMax = function(u) return live[u] and 100 or 0 end
+env.UnitPowerPercent = function(u) return live[u] and 50 or 0 end
+env.UnitHasPowerType = function(u) return live[u] == true end
+env.UnitLevel = function(u) return live[u] and 60 or 0 end
+env.AbbreviateLargeNumbers = tostring
+env.AbbreviateNumbers = tostring
+env.BreakUpLargeNumbers = tostring
+env.C_PetInfo = { GetPetHappiness = function() return 3, 1.25, 0 end }
+world:Boot()
+local failure = world:FirstFailure()
+assert(not failure, failure and failure.message)
+local function Public(name) return core.PublicGlobals[name] or env[name] end
+for _, unit in ipairs(core.UF.unitOrder) do env[core.UF.FrameName(unit)] = false end
+Public("MSUF_InitProfiles")()
+local db = env.MSUF_DB
+local units = { "player", "target", "pet", "pettarget", "focus", "targettarget", "focustarget", "boss1", "boss2", "boss3", "arena1", "arena2" }
+for _, unit in ipairs(units) do
+    if core.Client.SupportsUnit(unit) then
+        local conf = db[unit:match("^boss") or unit:match("^arena") or unit]
+        conf.enabled = true
+        if unit == "targettarget" then conf.showName = false end
+    end
+end
+db.target.powerHideMissingResource = true
+core.UF.Factory.SpawnAll()
+local EM2 = Public("MSUF_EM2")
+local function settle()
+    local scheduler = core.Scheduler.frame
+    for i = 1, 16 do
+        world.widgets:RunTimers(600)
+        local tick = scheduler:GetScript("OnUpdate")
+        if not tick then return end
+        tick(scheduler, 0.016)
+    end
+end
+assert(EM2.State.Enter("player"))
+settle()
+
+local function Fraction(bar)
+    local _, top = bar:GetMinMaxValues()
+    return bar:GetValue() / top
+end
+local function Sample(unit)
+    local f = core.UF.frames[unit]
+    local sample = core.UF.UnitScene.SAMPLES[unit]
+    assert(f and f:IsShown() and f.hpBar:IsShown() and Fraction(f.hpBar) == sample.hp, unit .. ": empty health bar")
+    assert(f.hpText:GetText():find(math.floor(100 * sample.hp + 0.5) .. "%", 1, true), unit .. ": " .. f.hpText:GetText())
+    if f.MSUFSpec.power.enabled then
+        assert(f.targetPowerBar:IsShown() and Fraction(f.targetPowerBar) == sample.power, unit .. ": empty resource")
+    else
+        assert(not f.targetPowerBar or not f.targetPowerBar:IsShown())
+    end
+    local caption = EM2.Movers.Get(unit)._label
+    if f._msufTextRuntime.showName then
+        assert(f.nameText:IsShown() and f.nameText:GetText() == core.Translate(EM2.HUDSelection.LABEL_BY_KEY[unit]), unit)
+        assert(not caption:IsShown(), unit .. ": duplicate caption")
+    else
+        assert(caption:IsShown() and caption:GetPoint() ~= "CENTER", unit .. ": caption on top of health")
+    end
+end
+local function Live(unit)
+    local f = core.UF.frames[unit]
+    assert(not f._msufPreviewAnimUnitRestore and not f._msufPreviewNameText, unit .. ": sample still owns live frame")
+    assert(math.abs(Fraction(f.hpBar) - 0.8) < 0.001 and f.hpText:GetText():find("800 - 80%", 1, true), unit .. ": stale sample")
+    if f.MSUFSpec.power.enabled then assert(Fraction(f.targetPowerBar) == 0.5, unit .. ": stale power") end
+    if f._msufTextRuntime.showName then assert(f.nameText:GetText() == "Real" .. unit, unit .. ": stale name") end
+end
+for _, unit in ipairs(units) do
+    if core.Client.SupportsUnit(unit) then
+        if live[unit] then Live(unit)
+        elseif unit == "arena2" then
+            assert(core.UF.frames[unit]._msufArenaPreviewForced, "missing arena sample")
+        elseif unit:find("^boss") then
+            local boss = core.UF.frames[unit]
+            assert(boss.nameText:GetText() == core.Translate("Boss") .. " " .. unit:sub(-1), "long or ambiguous boss name")
+        else Sample(unit) end
+    end
+end
+for _, change in ipairs({ { "target", "PLAYER_TARGET_CHANGED" }, { "focus", "PLAYER_FOCUS_CHANGED" },
+    { "pet", "UNIT_PET", "player" }, { "focustarget", "UNIT_TARGET", "focus" }, { "targettarget", "UNIT_TARGET", "target" } }) do
+    local unit = change[1]
+    if core.Client.SupportsUnit(unit) then
+        live[unit] = true
+        world:FireEvent(change[2], change[3])
+        settle()
+        Live(unit)
+        live[unit] = nil
+        world:FireEvent(change[2], change[3])
+        settle()
+        Sample(unit)
+    end
+end
+live.target = true
+Public("MSUF_EM2_ReforcePreviewFrames")()
+settle()
+Live("target")
+local animation = core.PreviewAnimation
+assert(animation.SetEnabled(true, "edit_mode"))
+settle()
+Live("target")
+if core.Client.SupportsUnit("arena1") then Live("arena1") end
+if core.Client.SupportsUnit("boss3") then Live("boss3") end
+local driver
+for _, f in ipairs(world.widgets.frames) do
+    if f.frameName == "MSUF_PreviewAnimationDriver" then driver = f end
+end
+for _, change in ipairs({ { "boss1", "INSTANCE_ENCOUNTER_ENGAGE_UNIT" }, { "arena2", "ARENA_OPPONENT_UPDATE" } }) do
+    local unit = change[1]
+    if core.Client.SupportsUnit(unit) then
+        live[unit] = true
+        world:FireEvent(change[2], unit, "seen")
+        settle()
+        driver:GetScript("OnUpdate")(driver, 0.1)
+        Live(unit)
+        live[unit] = nil
+        world:FireEvent(change[2], unit, "cleared")
+        settle()
+        local f = core.UF.frames[unit]
+        assert(f._msufBossPreviewForced or f._msufArenaPreviewForced, unit .. ": missing sample on departure")
+    end
+end
+assert(core.UF.frames.pet.nameText:GetText() == core.Translate("Pet"))
+live.pet = true
+world:FireEvent("UNIT_PET", "player")
+settle()
+Live("pet")
+live.pet = nil
+world:FireEvent("UNIT_PET", "player")
+settle()
+assert(animation.SetEnabled(false))
+settle()
+Sample("pet")
+local function Outside()
+    for _, unit in ipairs(units) do
+        local f = core.UF.frames[unit]
+        if f and core.Client.SupportsUnit(unit) then
+            assert(not f._msufBossPreviewForced and not f._msufArenaPreviewForced, "opponent preview leaked on " .. unit)
+            assert(not f._msufPreviewAnimUnitRestore and not f._msufPreviewNameText, "preview marker leaked on " .. unit)
+            if live[unit] then Live(unit)
+            else
+                assert(f.hpBar:GetValue() == 0, unit .. ": leaked health sample")
+                if f.MSUFSpec.power.enabled then assert(f.targetPowerBar:GetValue() == 0, unit .. ": leaked resource") end
+                assert(not (f.nameText and f.nameText:GetText() ~= ""), unit .. ": leaked name")
+            end
+        end
+    end
+end
+EM2.State.Exit("save")
+settle()
+Outside()
+world:FireEvent("UNIT_TARGET", "pet")
+settle()
+Outside()
+live.target = secrets.New("boolean")
+assert(EM2.State.Enter("player"))
+settle()
+Live("target")
+live.target = nil
+world:FireEvent("PLAYER_TARGET_CHANGED")
+settle()
+Sample("target")
+assert(animation.SetEnabled(true, "edit_mode"))
+settle()
+world:EnterCombat()
+settle()
+Outside()
+world:LeaveCombat()
+settle()
+Outside()
+assert(not core.UF.frames.target.targetPowerBar:IsShown(), "fake power persisted without a resource")
+print("PASS " .. client .. ": empty unit samples, live target changes, save and combat exit")

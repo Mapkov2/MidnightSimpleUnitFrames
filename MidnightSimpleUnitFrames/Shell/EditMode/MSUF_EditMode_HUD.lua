@@ -106,6 +106,7 @@ local function ApplyDockLayout(skipControls)
     DockUI.contextBtn:ClearAllPoints()
     cancelAllBtn:ClearAllPoints()
     exitBtn:ClearAllPoints()
+    DockUI.inspectorHasSize = nil
     row2Frame:ClearAllPoints()
     DockUI.inspectorSelection:ClearAllPoints()
     hintFS:ClearAllPoints()
@@ -661,6 +662,15 @@ local function BuildInspectorRow()
     row2Frame._inspectorSelection = DockUI.inspectorSelection
     row2Frame._inspectorSelectionFS = selectionFS
 
+    -- The size action belongs to the selected frame. Resolve it at click time, just like Settings.
+    local size = MakeBtn(row2Frame, "Size and position", 152, 28, "caption", function()
+        if Selection.BlockHUDConfigLocked() then return end
+        local key = CurrentFocusSelection()
+        if Selection.HasFrameSize(key) then EM2.Popups.Open(key) end
+    end)
+    size:SetPoint("LEFT", DockUI.inspectorSelection, "RIGHT", 6, 0)
+    DockUI.inspectorSize = size
+
     hintFS = MakeFS(row2Frame, "caption", TH.mutedR, TH.mutedG, TH.mutedB, 0.78)
     hintFS:SetPoint("RIGHT", row2Frame, "RIGHT", -16, 0)
     hintFS:SetWidth(300)
@@ -837,20 +847,7 @@ function HUD.RefreshUnitSelector()
     HUD.RefreshControls()
 end
 
-function HUD.RefreshControls(force)
-    if not hudFrame or (not force and not hudFrame:IsShown()) then return end
-    RefreshPreviewCluster()
-    local key, component, slot = CurrentFocusSelection()
-    --- The toolbar names the selection only; its numbers are the open popup's fields.
-    local text = SelectionValues(key, component, slot)
-    if selectionLastText ~= text then
-        selectionFS:SetText(text)
-        selectionLastText = text
-    end
-    RefreshDockContext(key)
-    --- Keep the open list's highlight on whatever is selected now, even when the
-    --- selection changed through a mover click instead of the list itself.
-    HUD.RefreshFramePicker()
+local function RefreshHint(key, popupOpen)
     if hintFS then
         local now = GetTime and GetTime() or 0
         if InCombatLockdown and InCombatLockdown() then
@@ -865,9 +862,41 @@ function HUD.RefreshControls(force)
             end
         else
             hudStatusText, hudStatusKind, hudStatusUntil = nil, nil, nil
-            SetHint(DefaultHintText(key ~= nil), TH.mutedR, TH.mutedG, TH.mutedB, 0.78)
+            SetHint(DefaultHintText(key, popupOpen), TH.mutedR, TH.mutedG, TH.mutedB, 1)
         end
     end
+end
+
+function HUD.RefreshControls(force)
+    if not hudFrame or (not force and not hudFrame:IsShown()) then return end
+    RefreshPreviewCluster()
+    local key, component, slot = CurrentFocusSelection()
+    --- The toolbar names the selection only; its numbers are the open popup's fields.
+    local text = SelectionValues(key, component, slot)
+    if selectionLastText ~= text then
+        selectionFS:SetText(text)
+        selectionLastText = text
+    end
+    RefreshDockContext(key)
+    local size = DockUI.inspectorSize
+    local popupOpen = EM2.Popups.IsAnyOpen()
+    local hasSize = Selection.HasFrameSize(key) and not popupOpen
+    if DockUI.inspectorHasSize ~= hasSize then
+        local width = row2Frame:GetWidth()
+        DockUI.inspectorHasSize = hasSize
+        local labelWidth = DockUI.inspectorCompact and 145 or DockUI.inspectorLabelW
+        if hasSize then labelWidth = min(labelWidth, width - size:GetWidth() - 18) end
+        DockUI.inspectorSelection:SetWidth(labelWidth)
+        size:SetShown(hasSize)
+        local remaining = width - labelWidth - 30
+        if hasSize then remaining = remaining - size:GetWidth() - 8 end
+        hintFS:SetShown(remaining >= 110)
+        hintFS:SetWidth(max(1, remaining))
+    end
+    --- Keep the open list's highlight on whatever is selected now, even when the
+    --- selection changed through a mover click instead of the list itself.
+    HUD.RefreshFramePicker()
+    RefreshHint(key, popupOpen)
     if alphaFS and EM2.Grid then
         local value = floor(EM2.Grid.GetBgAlpha() * 100 + 0.5)
         if force or alphaFS._msufValue ~= value then
@@ -880,7 +909,7 @@ function HUD.RefreshControls(force)
         local value = floor(EM2.Grid.GetGridStep())
         if force or stepFS._msufValue ~= value then
             stepFS._msufValue = value
-            stepFS:SetText(string.format(HelpText("Grid %d px"), value))
+            stepFS:SetText(string.format(HelpText("Grid %d"), value))
         end
         if gridWidget._msufEnabled ~= enabled then
             gridWidget._msufEnabled = enabled

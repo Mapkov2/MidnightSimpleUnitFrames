@@ -85,6 +85,28 @@ end
 RegisterSuite()
 local suiteKey = "external:msufsuite.cooldownmanager:essential"
 em.Movers.Show()
+-- A live Player already supplies the name. The mover should identify an
+-- otherwise unnamed preview without stamping its picker name on top of it.
+local preview = core.UF.Preview
+local previous = preview.State.all
+local mover = assert(em.Movers.Get("player"))
+preview.SetAll(true)
+em.Movers.SyncAll()
+assert(mover._label:IsShown(), "missing name lost the mover caption")
+player.nameText = player:CreateFontString(nil, "OVERLAY")
+player.nameText:SetText("Mapko")
+player.nameText:Show()
+em.Movers.SyncAll()
+assert(player.nameText:IsVisible() and not mover._label:IsShown(), "mover caption overlaps the real Player name")
+mover:GetScript("OnEnter")(mover)
+mover:GetScript("OnLeave")(mover)
+assert(not mover._label:IsShown() and player.nameText:GetText() == "Mapko", "hover restored a second Player caption")
+player.nameText:Hide()
+em.Movers.SyncAll()
+assert(mover._label:IsShown(), "hidden name lost the mover caption")
+player.nameText:Show()
+em.Movers.SyncAll()
+assert(not mover._label:IsShown() and em.Movers.Get(suiteKey)._label:IsShown(), "preview captions lost their owners")
 local unitMover = Bounds(assert(em.Movers.Get("player")), 100, 100, 100, 40)
 local suiteMover = Bounds(assert(em.Movers.Get(suiteKey)), 400, 100, 100, 40)
 local extra = Bounds(assert(unitMover._msufSupplementalRegions[1]), 101, 101, 49, 39)
@@ -117,10 +139,16 @@ opened = nil
 Click(unitMover, "RightButton")
 assert(menu and menu.owner == unitMover and #menu.rows == 2 and not opened, "scaled overlap did not defer popup")
 assert(menu.rows[1].label == "Player Name Position", "clicked frame is not first")
+assert(not unitMover._label:IsShown(), "the picker repainted its name over the unit")
 Click(suiteMover)
 assert(created == 1, "same propagated click reopened chooser")
 Select("Essential cooldowns")
 assert(opened == suiteKey and popupAnchor == suiteMover, "Suite popup lost its key or anchor")
+preview.SetAll(previous)
+unitMover:UpdateLabelVisibility()
+assert(unitMover._label:IsShown(), "normal edit box lost its caption")
+player.nameText:Hide()
+player.nameText = nil
 
 assert(api._BeginSession(true))
 positionLocked, opened = true, nil
@@ -219,6 +247,12 @@ end
 
 -- 8.0: a right click on an aura lane opens the editor on that lane's part; the chooser and the popup serve the left click.
 local editorPage
+-- The full graph is already booted. The launcher checks the client loader
+-- before it forwards this page to the window.
+env.C_AddOns.IsAddOnLoaded = function(name)
+    local ready = name == "MidnightSimpleUnitFrames_Options" and core.OptionsLODReady == true
+    return ready, ready
+end
 core.PublicGlobals.MSUF_OpenStandaloneOptionsWindow = function(page) editorPage = page end
 opened = nil
 Fire(aura.Hitbox, "OnMouseDown", "RightButton")

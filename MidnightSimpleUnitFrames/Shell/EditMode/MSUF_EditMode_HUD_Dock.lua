@@ -437,7 +437,7 @@ RefreshPositionPopup = function()
     end
     UpdateDockSwitch(positionPopup._snapSwitch, state.snapToEdge)
     UpdateDockSwitch(positionPopup._autoHideSwitch, state.autoHide)
-    if positionPopup._offsetValue then positionPopup._offsetValue:SetText(floor(state.edgeOffset + 0.5) .. " px") end
+    if positionPopup._offsetValue then positionPopup._offsetValue:SetText(floor(state.edgeOffset + 0.5)) end
     if positionBtn and positionBtn.SetActive then positionBtn:SetActive(positionPopup:IsShown()) end
     PlacePositionPopup()
 end

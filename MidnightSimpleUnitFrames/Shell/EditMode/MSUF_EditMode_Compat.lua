@@ -186,6 +186,7 @@ local function ForPreviewFrames(fn, value)
         local frame = GetPreviewFrame(unitKey)
         if frame then fn(frame, unitKey, value) end
     end
+    MSUF.PreviewAnimation.SyncEditSamples(value)
 end
 
 local function SyncMoversAfterReforce()

@@ -66,7 +66,14 @@ ui.GetBottom=function() return 0 end
 ui.GetRight=function(self) return self:GetWidth() end
 ui.GetTop=function(self) return self:GetHeight() end
 ui.GetCenter=function(self) return self:GetWidth()/2,self:GetHeight()/2 end
-local UNIT_KEYS = { 'player', 'target', 'focus', 'pet', 'pettarget', 'targettarget', 'focustarget', 'boss' }
+local UNIT_KEYS = {}
+local hasBoss, hasFocus = core.Client.SupportsUnit("boss1"), core.Client.SupportsUnit("focus")
+for _, key in ipairs({ "player", "target", "focus", "pet", "pettarget", "targettarget", "focustarget", "boss" }) do
+    if core.Client.SupportsUnit(key == "boss" and "boss1" or key) then UNIT_KEYS[#UNIT_KEYS + 1] = key end
+end
+local expected = ({ Vanilla = 5, TBC = 7 })[arg[2]] or 8
+assert(#UNIT_KEYS == expected, "unexpected supported unit count")
+local focusCase = hasFocus and "focus" or "target"
 for _,key in ipairs(UNIT_KEYS) do
  local settings=db[key]
  settings.enabled,settings.width,settings.height=true,220,30
@@ -154,7 +161,7 @@ for _,key in ipairs(UNIT_KEYS) do
             y+button:GetHeight()*factor/2,y-button:GetHeight()*factor/2
     end
 end
-for index=2,5 do NativeGeometry(assert(core.UF.frames["boss"..index])) end
+if hasBoss then for index=2,5 do NativeGeometry(assert(core.UF.frames["boss"..index])) end end
 assert(EM2.State.Enter("player"))
 world.widgets:RunTimers()
 for _,key in ipairs(UNIT_KEYS) do NativeGeometry(assert(EM2.Movers.Get(key), key .. " mover missing")) end
@@ -220,21 +227,25 @@ for index,key in ipairs(UNIT_KEYS) do
     cases[#cases+1]={name=key .. " preset snap/runtime refresh",key=key,snap=true,
         uiScale=index%2==0 and .8 or 1,frameScale=index%3==0 and 1.25 or (index%3==1 and .8 or 1)}
 end
-for _,key in ipairs({"player","target","focus","pet","pettarget","targettarget","focustarget"}) do
-    cases[#cases+1]={name=key .. " explicit UIParent under global custom anchor",key=key,explicitUI=true}
+for _,key in ipairs(UNIT_KEYS) do
+    if key ~= "boss" then
+        cases[#cases+1]={name=key .. " explicit UIParent under global custom anchor",key=key,explicitUI=true}
+    end
 end
 cases[#cases+1]={name="UI scale changes during ordinary drag",key="pet",changeUI=.8}
 cases[#cases+1]={name="frame scale changes during ordinary drag",key="player",changeFrame=1.25}
 cases[#cases+1]={name="both scales change with non-center points",key="target",changeUI=.8,changeFrame=1.25,
     point="RIGHT",relativePoint="CENTER"}
-cases[#cases+1]={name="boss stack changes scale during drag",key="boss",changeUI=.8,changeFrame=1.25}
+if hasBoss then
+    cases[#cases+1]={name="boss stack changes scale during drag",key="boss",changeUI=.8,changeFrame=1.25}
+end
 cases[#cases+1]={name="moving custom anchor during drag",key="pet",movingAnchor=true}
-cases[#cases+1]={name="legacy UI_Parent alias",key="focus",explicitUI=true,alias=true}
+cases[#cases+1]={name="legacy UI_Parent alias",key=focusCase,explicitUI=true,alias=true}
 cases[#cases+1]={name="hidden geometric custom provider",key="pet",hiddenAnchor=true}
 cases[#cases+1]={name="missing provider cached position",key="pet",missingAnchor=true}
 cases[#cases+1]={name="Essential cooldown edge margins",key="player",cooldown=true}
 cases[#cases+1]={name="rectless replacement provider",key="pet",rectlessAnchor=true}
-cases[#cases+1]={name="sparse legacy x/y offsets",key="focus",sparse=true}
+cases[#cases+1]={name="sparse legacy x/y offsets",key=focusCase,sparse=true}
 cases[#cases+1]={name="provider disappears mid-drag",key="pet",movingAnchor=true,disappears=true}
 cases[#cases+1]={name="provider loses geometry mid-drag",key="pet",movingAnchor=true,losesGeometry=true}
 cases[#cases+1]={name="provider recovers geometry mid-drag",key="pet",movingAnchor=true,losesGeometry=true,recovers=true}
@@ -246,7 +257,7 @@ cases[#cases+1]={name="scaled corner anchor replaced",key="player",movingAnchor=
     uiScale=.8,frameScale=1.25,point="BOTTOMRIGHT",relativePoint="TOPLEFT"}
 cases[#cases+1]={name="scaled rectless anchor at release",key="pet",movingAnchor=true,loseAtRelease=true,
     uiScale=.8,frameScale=.8,point="RIGHT",relativePoint="BOTTOMLEFT"}
-cases[#cases+1]={name="compiled anchor points change at release",key="focus",movingAnchor=true,pointsAtRelease=true}
+cases[#cases+1]={name="compiled anchor points change at release",key=focusCase,movingAnchor=true,pointsAtRelease=true}
 for _,case in ipairs(cases) do
     local key=case.key
     NativeGeometry(external)
@@ -351,8 +362,19 @@ for _,case in ipairs(cases) do
         Check(Near(actualX,refreshedX) and Near(actualY,refreshedY),case.name .. ": runtime refresh moved the active drag")
         if key=="boss" and not (case.changeUI or case.changeFrame) then
             for index=2,5 do
-                local x,y=Physical(core.UF.frames["boss"..index])
-                Check(Near(x-stack[index][1],actualX-firstX) and Near(y-stack[index][2],actualY-firstY),
+                local member = core.UF.frames["boss"..index]
+                local x,y = Physical(member)
+                local expectedY = stack[index][2] + actualY - firstY
+                -- At 768p the Mists default spacing (-96) puts boss5 below
+                -- the screen. Verify its raw motion AND the native clamp.
+                local half = member:GetHeight() * member:GetEffectiveScale() / 2
+                if member.clampedToScreen and Near(stack[index][2], half) then
+                    local _, _, _, _, rawY = member:GetPoint()
+                    local _, _, _, _, firstRawY = frame:GetPoint()
+                    Check(Near(rawY - firstRawY, (index - 1) * conf.spacing), case.name .. ": clamped boss lost saved spacing")
+                    expectedY = math.max(half, actualY + (index - 1) * conf.spacing * member:GetEffectiveScale())
+                end
+                Check(Near(x-stack[index][1],actualX-firstX) and Near(y,expectedY),
                     case.name .. ": boss "..index.." did not move with its stack")
             end
         end
@@ -494,7 +516,7 @@ end
 -- A pending numeric edit must settle before a new mouse gesture captures its
 -- position. Otherwise a later native blur overwrites the completed drag.
 db.general.editModeSnapEnabled=false
-for _, key in ipairs({ "player", "target", "focus", "pet", "pettarget", "targettarget", "focustarget", "boss" }) do
+for _, key in ipairs(UNIT_KEYS) do
     for _, axis in ipairs({ "xBox", "yBox" }) do
         frame,conf=core.UF.frames[UnitToken(key)],db[key]
         frame:SetScale(1)
@@ -556,7 +578,7 @@ do
     mouseDown=false
     Check(mover:GetScript("OnMouseUp")(mover,"LeftButton")==false,"stationary Ctrl click persisted movement")
     mover:GetScript("OnClick")(mover,"LeftButton")
-    Check(EM2.State.GetUnitKey()=="boss" and EM2.UnitPopup.IsOpen(),"first click after drag did not open the single-frame popup")
+    Check(EM2.State.GetUnitKey()==UNIT_KEYS[#UNIT_KEYS] and EM2.UnitPopup.IsOpen(),"first click after drag did not open the single-frame popup")
     EM2.UnitPopup.Close()
 end
 
@@ -596,6 +618,152 @@ do
     NativeGeometry(GF._previewLayoutFrame.raid)
     for _, sample in ipairs(GF._previewFrames.raid) do NativeGeometry(sample) end
 
+    -- External shells may report a completed drag before the proxy moved.
+    -- The priority group's attachment must survive those no-op callbacks.
+    do
+        local cfg = assert(EM2.Registry.Get("gf_priority"))
+        local priority = GF.GetPriorityConf()
+        local anchor = GF.PRIORITY_ANCHOR_MODES
+        local saved = {}
+        for k, v in pairs(priority) do saved[k] = v end
+        priority.enabled, priority.anchorMode = true, anchor.RIGHT
+        priority.offsetX, priority.offsetY = -187, 39
+        local source = assert(cfg.getFrame())
+        NativeGeometry(source)
+        if source._msufGFLogicalAnchor then NativeGeometry(source._msufGFLogicalAnchor) end
+        local proxy = env.CreateFrame("Frame", nil, ui)
+        NativeGeometry(proxy)
+        proxy:SetSize(source:GetWidth(), source:GetHeight())
+        local x, y = CenterUI(source)
+        local function Position(dx)
+            proxy:ClearAllPoints()
+            proxy:SetPoint("CENTER", ui, "BOTTOMLEFT", x + dx, y)
+        end
+        Position(0)
+        local drag = assert(EM2.Ticker.BeginExternalDrag(proxy, "gf_priority", cfg))
+        Check(not EM2.Ticker.ApplyExternalDrag(drag) and priority.anchorMode == anchor.RIGHT, "stationary priority preview detached")
+        Check(not EM2.Ticker.EndExternalDrag(drag, true) and priority.anchorMode == anchor.RIGHT
+            and priority.offsetX == -187 and priority.offsetY == 39, "stationary priority release detached")
+        priority.anchorMode = anchor.RIGHT
+        drag = assert(EM2.Ticker.BeginExternalDrag(proxy, "gf_priority", cfg))
+        Position(20)
+        Check(EM2.Ticker.ApplyExternalDrag(drag) and priority.anchorMode == anchor.FREE, "moving priority proxy kept raid attachment")
+        Position(0)
+        Check(EM2.Ticker.EndExternalDrag(drag, true) and priority.offsetX == -187 and priority.offsetY == 39
+            and priority.anchorMode == anchor.RIGHT, "returning to the drag origin lost the priority attachment")
+        drag = assert(EM2.Ticker.BeginExternalDrag(proxy, "gf_priority", cfg))
+        Position(20)
+        Check(EM2.Ticker.ApplyExternalDrag(drag) and priority.anchorMode == anchor.FREE, "second priority drag did not detach")
+        local movedX = priority.offsetX
+        Position(0)
+        Check(EM2.Ticker.ApplyExternalDrag(drag) and priority.anchorMode == anchor.RIGHT, "priority preview missed its origin")
+        Position(30)
+        Check(EM2.Ticker.EndExternalDrag(drag, true) and priority.anchorMode == anchor.FREE and priority.offsetX == movedX + 10,
+            "crossing the origin prevented a subsequent priority move")
+        for k in pairs(priority) do priority[k] = nil end
+        for k, v in pairs(saved) do priority[k] = v end
+    end
+
+    -- Real preview buttons start the native ticker on press. A nearby grid
+    -- line attracted a stationary party click by two units during selection.
+    do
+        EM2.Movers.SyncKey("gf_raid")
+        local handle = assert(EM2.Movers.Get("gf_raid"), "raid handle absent")
+        NativeGeometry(handle)
+        EM2.Movers.SyncKey("gf_raid")
+        local sample = GF._previewFrames.raid[2]
+        local savedX, savedY = raid.offsetX, raid.offsetY
+        local oldApply, oldEnabled = EM2.Snap.Apply, EM2.Snap.IsEnabled
+        local snaps = 0
+        EM2.Snap.IsEnabled = function() return true end
+        EM2.Snap.Apply = function(x, y)
+            snaps = snaps + 1
+            return x - 2, y
+        end
+        EM2.Undo.Clear()
+        local starts, begin = 0, EM2.Undo.BeginChange
+        EM2.Undo.BeginChange = function(...) starts = starts + 1 return begin(...) end
+        for _, motion in ipairs({ 0, 1, 4 }) do
+            mouseDown = true
+            cursorX, cursorY = Physical(sample)
+            sample:GetScript("OnMouseDown")(sample, "LeftButton")
+            Check(EM2.Ticker.IsDragging(), "raid preview did not arm a drag")
+            Check(starts == 0, "a press without pointer motion opened a group undo transaction")
+            cursorX, cursorY = cursorX + motion, cursorY - motion
+            ticker:GetScript("OnUpdate")(ticker, .016)
+            sample:GetScript("OnMouseUp")(sample, "LeftButton")
+            Check(raid.offsetX == savedX and raid.offsetY == savedY and snaps == 0,
+                "selection snapped the raid preview without a drag")
+            Check(not EM2.Ticker.IsDragging() and not EM2.Undo.CanUndo(), "selection recorded a move")
+        end
+        mouseDown = true
+        cursorX, cursorY = Physical(sample)
+        sample:GetScript("OnMouseDown")(sample, "LeftButton")
+        cursorX, cursorY = cursorX + 40, cursorY + 16
+        ticker:GetScript("OnUpdate")(ticker, .016)
+        Check(snaps == 1 and raid.offsetX ~= savedX and starts == 1, "real raid drag never snapped, moved or started history")
+        EM2.Undo.BeginChange = begin
+        mouseDown = false
+        ticker:GetScript("OnUpdate")(ticker, .016)
+        Check(not EM2.Ticker.IsDragging() and EM2.Undo.CanUndo(), "lost release left a pending raid move")
+        sample:GetScript("OnMouseUp")(sample, "LeftButton")
+        EM2.Undo.DoUndo()
+        world.widgets:RunTimers()
+        Check(raid.offsetX == savedX and raid.offsetY == savedY, "undo failed after a preview drag")
+        -- A low frame rate can put the entire gesture between ticks.
+        mouseDown = true
+        cursorX, cursorY = Physical(sample)
+        sample:GetScript("OnMouseDown")(sample, "LeftButton")
+        cursorX, cursorY = cursorX + 40, cursorY + 16
+        sample:GetScript("OnMouseUp")(sample, "LeftButton")
+        Check(snaps == 2 and raid.offsetX ~= savedX and EM2.Undo.CanUndo(), "fast raid drag was lost")
+        EM2.Undo.DoUndo()
+        world.widgets:RunTimers()
+        Check(raid.offsetX == savedX and raid.offsetY == savedY, "fast raid drag did not undo")
+        EM2.Snap.Apply, EM2.Snap.IsEnabled = oldApply, oldEnabled
+        mouseDown = true
+
+        -- A different mouse button and a hidden source are not LeftButton releases.
+        cursorX, cursorY = Physical(sample)
+        sample:GetScript("OnMouseDown")(sample, "LeftButton")
+        cursorX, cursorY = cursorX + 43, cursorY + 19
+        sample:GetScript("OnMouseUp")(sample, "RightButton")
+        Check(EM2.Ticker.IsDragging() and raid.offsetX == savedX and raid.offsetY == savedY,
+            "right release finalized a held raid drag")
+        sample:GetScript("OnHide")(sample)
+        Check(not EM2.Ticker.IsDragging() and not EM2.Undo.CanUndo(), "hiding an unmoved raid source recorded a move")
+        if EM2.Undo.CanUndo() then EM2.Undo.DoUndo() world.widgets:RunTimers() end
+        cursorX, cursorY = Physical(sample)
+        sample:GetScript("OnMouseDown")(sample, "LeftButton")
+        cursorX, cursorY = cursorX + 43, cursorY + 19
+        sample:GetScript("OnHide")(sample)
+        Check(raid.offsetX == savedX and raid.offsetY == savedY and not EM2.Ticker.IsDragging(),
+            "a hidden raid source saved an extra cursor sample")
+        if EM2.Undo.CanUndo() then EM2.Undo.DoUndo() world.widgets:RunTimers() end
+
+        -- Stop owns a held move. A recycled member must not finish the next transaction.
+        cursorX, cursorY = Physical(sample)
+        sample:GetScript("OnMouseDown")(sample, "LeftButton")
+        cursorX = cursorX + 36
+        ticker:GetScript("OnUpdate")(ticker, .016)
+        local heldX = raid.offsetX
+        cursorX = cursorX + 40
+        EM2.Ticker.Stop(true)
+        Check(not EM2.Ticker.IsDragging() and raid.offsetX == heldX and heldX ~= savedX and EM2.Undo.CanUndo(),
+            "Stop failed to keep exactly the last previewed raid position and its undo")
+        EM2.Ticker.Start()
+        EM2.Undo.DoUndo()
+        world.widgets:RunTimers()
+        Check(raid.offsetX == savedX and raid.offsetY == savedY and EM2.Undo.CanRedo(), "held raid move did not undo")
+        local commits, commit = 0, EM2.Undo.CommitChange
+        EM2.Undo.CommitChange = function() commits = commits + 1 return commit() end
+        cursorX, cursorY = Physical(sample)
+        sample:GetScript("OnMouseDown")(sample, "LeftButton")
+        sample:GetScript("OnMouseUp")(sample, "LeftButton")
+        EM2.Undo.CommitChange = commit
+        Check(commits == 0 and EM2.Undo.CanRedo(), "reused raid member committed a stale history transaction")
+    end
+
     Public("MSUF_EM2_ShowGFPopup")("raid")
     local popup
     for _, candidate in ipairs(world.widgets.frames) do
@@ -603,6 +771,30 @@ do
     end
     assert(popup and popup.xBox and popup.yBox, "raid position boxes missing")
     local xBox, yBox = popup.xBox, popup.yBox
+    -- A pending coordinate is a separate edit, just like it is for a unit mover.
+    do
+        EM2.Undo.Clear()
+        local sample = GF._previewFrames.raid[2]
+        local savedX, savedY = raid.offsetX, raid.offsetY
+        xBox.focused = true
+        xBox:SetText("77")
+        cursorX, cursorY = Physical(sample)
+        sample:GetScript("OnMouseDown")(sample, "LeftButton")
+        Check(not xBox:HasFocus() and raid.offsetX == 77, "raid drag began before committing its focused input")
+        cursorX, cursorY = cursorX + 43, cursorY + 19
+        sample:GetScript("OnMouseUp")(sample, "LeftButton")
+        world.widgets:RunTimers()
+        local movedX, movedY = raid.offsetX, raid.offsetY
+        xBox:ClearFocus()
+        world.widgets:RunTimers()
+        Check(movedX ~= 77 and raid.offsetX == movedX and raid.offsetY == movedY, "delayed blur overwrote the raid drag")
+        EM2.Undo.DoUndo()
+        world.widgets:RunTimers()
+        Check(raid.offsetX == 77 and raid.offsetY == savedY, "raid drag undo lost the typed value")
+        EM2.Undo.DoUndo()
+        world.widgets:RunTimers()
+        Check(raid.offsetX == savedX and raid.offsetY == savedY, "typed raid coordinate lacked its own undo")
+    end
     local function FindSteps(box)
         local _, plus = box:GetPoint()
         local minus

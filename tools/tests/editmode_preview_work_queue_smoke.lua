@@ -39,6 +39,7 @@ providers.MSUF_Scheduler={RunWorkNextFrame=providers.MSUF_RunNextFrame}
 NS.Optional=function(name) return providers[name] or NS.PublicGlobals[name] end
 NS.ExportPublic=function(name,value) NS.PublicGlobals[name]=value; env[name]=value end
 NS.EventBus={Publish=function() end}
+NS.PreviewAnimation={SyncEditSamples=function(want) assert(want==state.all) end}
 NS.MSUF_Auras3={RefreshEditPreview=function() Record('auras') end}
 NS.UF.GetFrame=function(unit) return {ForceUpdate=function() Record('frame:'..unit) end,
     Show=function() end,SetAlpha=function() end,EnableMouse=function() end} end

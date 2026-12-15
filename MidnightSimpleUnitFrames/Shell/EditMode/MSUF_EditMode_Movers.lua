@@ -373,16 +373,25 @@ local function ConfigureMoverVisuals(mover, key, cfg, th)
         end
     end)
 
-    --- Unit movers keep the name-position label visible while preview frames are
-    --- active so hidden/offset name text can still be inspected.
-    function mover:UpdateLabelVisibility()
+    function mover:UpdateLabelVisibility(frame)
         local labelText = MoverLabelText(key, cfg)
         local previewMode = PublicGlobals.MSUF_PreviewTestMode
             and not (PublicGlobals.MSUF_InCombat or (InCombatLockdown and InCombatLockdown()))
         local visibleBox = not previewMode or cfg.externalPublicElement or cfg.popupType == "resource"
-        local showLabel = visibleBox or (cfg.popupType == "unit" and key ~= "boss" and key ~= "arena" and not self._dragging)
+        local showLabel = visibleBox
+        local above = false
+        if not visibleBox and cfg.popupType == "unit" and key ~= "boss" and key ~= "arena" and not self._dragging then
+            -- Only unnamed previews need a caption. Keep the mover text for the picker
+            -- without reading the unit name or drawing over the real or animated name.
+            frame = frame or cfg.getFrame()
+            local name = frame and frame.nameText
+            showLabel = not (name and name:IsVisible())
+            local sample = frame and frame._msufPreviewAnimUnitRestore
+            above = showLabel and sample and sample.editLabel ~= nil or false
+        end
         local cached = moverVisualState[self]
-        if cached and cached.text == labelText and cached.showLabel == showLabel and cached.visibleBox == visibleBox then
+        if cached and cached.text == labelText and cached.showLabel == showLabel and cached.visibleBox == visibleBox
+            and cached.above == above then
             return
         end
         if not cached then
@@ -390,6 +399,12 @@ local function ConfigureMoverVisuals(mover, key, cfg, th)
             moverVisualState[self] = cached
         end
         if self._label then
+            if cached.above ~= above then
+                self._label:ClearAllPoints()
+                if above then self._label:SetPoint("BOTTOM", self, "TOP", 0, 2)
+                else self._label:SetPoint("CENTER") end
+                cached.above = above
+            end
             if cached.text ~= labelText then self._label:SetText(labelText) end
             if cached.showLabel ~= showLabel then
                 if showLabel then self._label:Show() else self._label:Hide() end
@@ -446,7 +461,7 @@ local function CreateMoverChrome(key, cfg)
     local initialLabel = MoverLabelText(key, cfg)
     label:SetText(initialLabel)
     mover._label = label
-    moverVisualState[mover] = { text = initialLabel, showLabel = true, visibleBox = true }
+    moverVisualState[mover] = { text = initialLabel, showLabel = true, visibleBox = true, above = false }
 
     ConfigureMoverVisuals(mover, key, cfg, th)
     return mover
@@ -613,7 +628,7 @@ local function SyncRegisteredMovers(reg)
             if f then
                 SyncMoverToFrame(m, f, c)
                 if not m:IsShown() then m:Show() end
-                m:UpdateLabelVisibility()
+                m:UpdateLabelVisibility(f)
             elseif m:IsShown() then
                 m:Hide()
             end

@@ -111,24 +111,25 @@ do
     print("b ok: INPUT_DEVICE_INTERFACE_TRANSITION is registered")
 end
 
--- c. Login with the Gamepad UI off: one ticker, its first fire cleans up and
--- stops it, and nothing fires afterwards (budget: 1000 further intervals, 0 polls).
+-- c. A cold login with the Gamepad UI off owns no bindings and needs no cleanup.
 do
     local world = load({ gamepadUI = false })
     sendEvent(world, "PLAYER_LOGIN")
-    assert(#world.tickers == 1, "c. login must create exactly one ticker, got " .. #world.tickers)
+    assert(#world.tickers == 0 and world.updates == 0, "c. idle login must not schedule polling or touch bindings")
+    for _ = 1, 1000 do fireLive(world) end
+    assert(world.polls == 0 and world.updates == 0, "g. idle login must stay asleep for 1000 intervals")
+    print("c ok: login with the Gamepad UI off creates no ticker")
+
+    -- A device transition can still need one cleanup even when the pad is off.
+    sendEvent(world, "INPUT_DEVICE_INTERFACE_TRANSITION")
+    assert(#world.tickers == 1, "g. a device transition must start exactly one cleanup ticker")
     local ticker = world.tickers[1]
     fire(world, ticker)
-    assert(world.updates == 1, "c. first poll must call UpdateGamepad once, got " .. world.updates)
-    assert(ticker.cancelled, "c. first poll with the Gamepad UI off must cancel the ticker")
-    assert(liveCount(world) == 0, "c. no ticker may be live after the stop")
-    local pollsBefore, updatesBefore = world.polls, world.updates
+    assert(world.updates == 1, "g. first poll must call UpdateGamepad once, got " .. world.updates)
+    assert(ticker.cancelled and liveCount(world) == 0, "g. cleanup must stop polling with the Gamepad UI off")
     for _ = 1, 1000 do fireLive(world) end
-    assert(world.polls == pollsBefore, "g. 1000 intervals with the Gamepad UI off must run 0 polls, ran "
-        .. (world.polls - pollsBefore))
-    assert(world.updates == updatesBefore, "g. no UpdateGamepad call may follow the stop")
-    print("c ok: login with the Gamepad UI off creates one ticker that stops after one cleanup poll")
-    print("g ok: 1000 simulated intervals with the Gamepad UI off ran 0 polls")
+    assert(world.polls == 1 and world.updates == 1, "g. no poll or UpdateGamepad call may follow the stop")
+    print("g ok: one cleanup after a transition and no work in 1000 further intervals")
 end
 
 -- d. Login with the Gamepad UI on: the ticker keeps running and is never cancelled.

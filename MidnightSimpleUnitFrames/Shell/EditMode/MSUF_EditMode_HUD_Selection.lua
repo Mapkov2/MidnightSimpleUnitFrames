@@ -218,13 +218,17 @@ end
     return label, x, y, w and floor(w + 0.5), h and floor(h + 0.5)
 end
 
-local function DefaultHintText(hasSelection)
-    if EM2.Popups and EM2.Popups.IsAnyOpen and EM2.Popups.IsAnyOpen() then
+function Selection.HasFrameSize(key)
+    return UNIT_KEYS[key] or (GROUP_KEY_TO_KIND[key] and key ~= "gf_priority") or false
+end
+
+local function DefaultHintText(key, popupOpen)
+    if popupOpen then
         return HelpText("EM_HINT_POPUP")
     end
-    if hasSelection then
+    if key then
         -- The vertical dock's hint box is 145 px wide and one 34 px row high: it keeps the short line.
-        if EM2.HUDDock.inspectorCompact then return HelpText("EM_HINT_SELECTED") end
+        if EM2.HUDDock.inspectorCompact or Selection.HasFrameSize(key) then return HelpText("EM_HINT_SELECTED") end
         return HelpText("Drag or use arrows (Shift 5 px, Ctrl 10 px, Alt grid). Right-click or double-click for the menu.")
     end
     return HelpText("EM_HINT_NONE")

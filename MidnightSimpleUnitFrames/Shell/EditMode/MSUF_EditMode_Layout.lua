@@ -256,10 +256,10 @@ local function UnitDragOffsets(d, centerX, centerY, uiScale, frameScale)
 end
 
 -- Clicking to select must not snap or save a frame before the pointer moves.
-local function UnitDragHasCursorMotion(d, x, y)
-    if d.unitCursorMoved ~= false then return true end
-    if abs(x - d.unitCursorPX) <= 4 and abs(y - d.unitCursorPY) <= 4 then return false end
-    d.unitCursorMoved = true
+local function DragHasCursorMotion(d, x, y)
+    if d.cursorMoved then return true end
+    if abs(x - d.cursorPX) <= 4 and abs(y - d.cursorPY) <= 4 then return false end
+    d.cursorMoved = true
     return true
 end
 
@@ -493,10 +493,29 @@ local function ApplyCastbarDragPosition(d, centerX, centerY, uiScale)
     return true
 end
 
-local function ApplyGroupDragPosition(d, centerX, centerY)
+local function ApplyGroupDragPosition(d, centerX, centerY, uiScale)
     if not (d and d.conf and d.bar) then return false end
     if IsConfigCombatLocked() then return false end
     local bar = d.bar
+    -- An external shell can report a release without moving its proxy. Match
+    -- its half-pixel threshold before detaching Priority or starting history.
+    local atOrigin
+    if not d.lastGroupTargetCX or d.restoreAttachment then
+        local threshold = 0.5 / (uiScale or d.uiScale)
+        atOrigin = abs(centerX - d.startCX) <= threshold and abs(centerY - d.startCY) <= threshold
+        if atOrigin then
+            if not d.lastGroupTargetCX then return false end
+            centerX, centerY = d.startCX, d.startCY
+        end
+    end
+    if not d.lastGroupTargetCX then
+        -- Native member buttons bypass the generic mover. Keep their history
+        -- ownership on this gesture, never on a reusable preview button.
+        if d.mover._msufGFEM2DragSourceFrame and not d.groupHistory then
+            d.groupHistory = EM2.Undo.BeginChange("gf", d.groupKind, "Move") == true
+        end
+        if d.cfg.prepareGroupMove then d.cfg.prepareGroupMove(d.conf, bar, d) end
+    end
     local gridDX = tonumber(bar._msufGFDragCenterToGridX) or 0
     local gridDY = tonumber(bar._msufGFDragCenterToGridY) or 0
     local targetCX = (centerX or d.startCX or 0) + (d.barCenterDX or 0)
@@ -542,7 +561,10 @@ local function ApplyGroupDragPosition(d, centerX, centerY)
         d.lastGroupAnchorCX = anchorCX
         d.lastGroupAnchorCY = anchorCY
     end
-    if changed then
+    if atOrigin and d.restoreAttachment then
+        d.restoreAttachment(d)
+        d.lastGroupTargetCX = nil
+    elseif changed then
         d.conf[xKey] = nextX
         d.conf[yKey] = nextY
         -- Only the write earns the stamp. A click that never moved would
@@ -639,6 +661,82 @@ local function SetActiveDragFlags(d, active)
     end
 end
 
+local function ApplyPointerDrag(d, elapsed, final)
+    if IsConfigCombatLocked and IsConfigCombatLocked() then return end
+
+    local sc = UIParent:GetEffectiveScale() or d.uiScale or 1
+    if sc <= 0 then sc = 1 end
+    local mx, my = GetCursorPosition()
+    if type(mx) ~= "number" or type(my) ~= "number" then return end
+    if final and mx == d.cursorPX and my == d.cursorPY then return end
+    if not DragHasCursorMotion(d, mx, my) then return end
+    d.cursorPX, d.cursorPY = mx, my
+    local frameScale = UpdateUnitDragBounds(d, sc)
+
+    local rawCX = (mx + (d.offPX or 0)) / sc
+    local rawCY = (my + (d.offPY or 0)) / sc
+
+    local snapCX, snapCY = rawCX, rawCY
+    if d.snapEnabled and EM2.Snap then
+        local nextCX, nextCY = EM2.Snap.Apply(rawCX, rawCY, d.halfW, d.halfH, d.key)
+        if type(nextCX) == "number" then snapCX = nextCX end
+        if type(nextCY) == "number" then snapCY = nextCY end
+    end
+
+    local screenW = UIParent:GetWidth() or d.screenW or 0
+    local screenH = UIParent:GetHeight() or d.screenH or 0
+    snapCX = ClampCenterAxis(snapCX, d.halfW, screenW)
+    snapCY = ClampCenterAxis(snapCY, d.halfH, screenH)
+
+    local positioned = d.strategy:applyDrag(d, snapCX, snapCY, sc, "preview", frameScale)
+    --- The mover is only feedback. Never let it outrun the real preview or
+    --- leave a detached overlay behind when a protected/runtime move fails.
+    if not positioned then return end
+
+    local moverX = snapCX - d.halfW
+    local moverY = snapCY + d.halfH - screenH
+    local moverMoved = (d.lastMoverX == nil)
+        or abs(moverX - d.lastMoverX) > 0.001
+        or abs(moverY - d.lastMoverY) > 0.001
+
+    if moverMoved then
+        d.lastMoverX = moverX
+        d.lastMoverY = moverY
+        d.mover:ClearAllPoints()
+        d.mover:SetPoint("TOPLEFT", UIParent, "TOPLEFT", moverX, moverY)
+
+        if d.mover._coordFS then
+            local displayX, displayY
+            if type(U.FramePositionValues) == "function" then
+                displayX, displayY = U.FramePositionValues(d.bar)
+            end
+            d.mover._coordFS:SetText(format("%.0f, %.0f",
+                displayX or round(snapCX - screenW * 0.5),
+                displayY or round(snapCY + d.halfH - screenH * 0.5)))
+        end
+    end
+
+    if d.externalPublicElement then
+        NotifyFocusDuringDrag(d, elapsed)
+        return
+    elseif d.isSubframe then
+        SyncResourcePopupDuringDrag(d, elapsed)
+        NotifyFocusDuringDrag(d, elapsed)
+        return
+    elseif d.isCastbar then
+        SyncCastbarPopupDuringDrag(d, elapsed)
+        NotifyFocusDuringDrag(d, elapsed)
+        return
+    end
+
+    if d.isGroupFrame then
+        SyncGFPopupDuringDrag(d, elapsed)
+    else
+        SyncUnitPopupDuringDrag(d, elapsed)
+    end
+    NotifyFocusDuringDrag(d, elapsed)
+end
+
 local function OnUpdate(self, elapsed)
     if activeDrag then
         local d = activeDrag
@@ -647,6 +745,12 @@ local function OnUpdate(self, elapsed)
             local mover = d.mover
             local sourceFrame = mover and mover._msufGFEM2DragSourceFrame
             local moved
+            -- Preview buttons start their own history transaction without
+            -- arming the generic mover. Finish it even if MouseUp was lost.
+            if sourceFrame and sourceFrame._msufGFEM2EndDrag then
+                sourceFrame:_msufGFEM2EndDrag()
+                return
+            end
             if mover and type(mover._msufEM2EndDrag) == "function" then
                 moved = mover:_msufEM2EndDrag("LeftButton") == true
             else
@@ -658,81 +762,10 @@ local function OnUpdate(self, elapsed)
                     if mover.UpdateLabelVisibility then mover:UpdateLabelVisibility() end
                 end
             end
-            if moved and sourceFrame then sourceFrame._msufGFEM2LastDragEnd = GetTime and GetTime() or 0 end
             return
         end
 
-        if IsConfigCombatLocked and IsConfigCombatLocked() then return end
-
-        local sc = UIParent:GetEffectiveScale() or d.uiScale or 1
-        if sc <= 0 then sc = 1 end
-        local mx, my = GetCursorPosition()
-        if type(mx) ~= "number" or type(my) ~= "number" then return end
-        if not UnitDragHasCursorMotion(d, mx, my) then return end
-        local frameScale = UpdateUnitDragBounds(d, sc)
-
-        local rawCX = (mx + (d.offPX or 0)) / sc
-        local rawCY = (my + (d.offPY or 0)) / sc
-
-        local snapCX, snapCY = rawCX, rawCY
-        if d.snapEnabled and EM2.Snap then
-            local nextCX, nextCY = EM2.Snap.Apply(rawCX, rawCY, d.halfW, d.halfH, d.key)
-            if type(nextCX) == "number" then snapCX = nextCX end
-            if type(nextCY) == "number" then snapCY = nextCY end
-        end
-
-        local screenW = UIParent:GetWidth() or d.screenW or 0
-        local screenH = UIParent:GetHeight() or d.screenH or 0
-        snapCX = ClampCenterAxis(snapCX, d.halfW, screenW)
-        snapCY = ClampCenterAxis(snapCY, d.halfH, screenH)
-
-        local positioned = d.strategy:applyDrag(d, snapCX, snapCY, sc, "preview", frameScale)
-        --- The mover is only feedback. Never let it outrun the real preview or
-        --- leave a detached overlay behind when a protected/runtime move fails.
-        if not positioned then return end
-
-        local moverX = snapCX - d.halfW
-        local moverY = snapCY + d.halfH - screenH
-        local moverMoved = (d.lastMoverX == nil)
-            or abs(moverX - d.lastMoverX) > 0.001
-            or abs(moverY - d.lastMoverY) > 0.001
-
-        if moverMoved then
-            d.lastMoverX = moverX
-            d.lastMoverY = moverY
-            d.mover:ClearAllPoints()
-            d.mover:SetPoint("TOPLEFT", UIParent, "TOPLEFT", moverX, moverY)
-
-            if d.mover._coordFS then
-                local displayX, displayY
-                if type(U.FramePositionValues) == "function" then
-                    displayX, displayY = U.FramePositionValues(d.bar)
-                end
-                d.mover._coordFS:SetText(format("%.0f, %.0f",
-                    displayX or round(snapCX - screenW * 0.5),
-                    displayY or round(snapCY + d.halfH - screenH * 0.5)))
-            end
-        end
-
-        if d.externalPublicElement then
-            NotifyFocusDuringDrag(d, elapsed)
-            return
-        elseif d.isSubframe then
-            SyncResourcePopupDuringDrag(d, elapsed)
-            NotifyFocusDuringDrag(d, elapsed)
-            return
-        elseif d.isCastbar then
-            SyncCastbarPopupDuringDrag(d, elapsed)
-            NotifyFocusDuringDrag(d, elapsed)
-            return
-        end
-
-        if d.isGroupFrame then
-            SyncGFPopupDuringDrag(d, elapsed)
-        else
-            SyncUnitPopupDuringDrag(d, elapsed)
-        end
-        NotifyFocusDuringDrag(d, elapsed)
+        ApplyPointerDrag(d, elapsed)
     else
         Driver.Detach(self)
         ScheduleDirtyFlush(0)
@@ -741,6 +774,7 @@ end
 
 --- The cursor offset, mover geometry and snap state every drag starts from.
 local function SetDragGeometry(drag, uiScale, mL, mCX, mR, mB, mCY, mT, cursorPX, cursorPY)
+    drag.cursorPX, drag.cursorPY = cursorPX, cursorPY
     drag.offPX, drag.offPY = mCX * uiScale - cursorPX, mCY * uiScale - cursorPY
     drag.startCX, drag.startCY = mCX, mCY
     drag.startCenterPX, drag.startCenterPY = mCX * uiScale, mCY * uiScale
@@ -848,8 +882,6 @@ local function PrepareUnitDrag(drag, start)
     drag.unitPositionChanged, drag.unitAnchorFallback = false, false
     drag.unitAnchorPX, drag.unitAnchorPY = ax * anchorScale, ay * anchorScale
     drag.unitGeometryScale = scale / drag.uiScale
-    drag.unitCursorPX, drag.unitCursorPY = GetCursorPosition()
-    drag.unitCursorMoved = false
     return drag
 end
 
@@ -1175,13 +1207,22 @@ function Ticker.EndExternalDrag(drag, applyFinal)
     return moved
 end
 
-function Ticker.EndDrag()
+function Ticker.EndDrag(sampleCursor)
     if not activeDrag then return false end
     local d = activeDrag
+    -- A quick gesture can finish between two ticks. The same motion threshold
+    -- applies on release, before any snapping or anchor changes.
+    -- Hiding an owner is not a mouse release: keep its last previewed position.
+    if sampleCursor ~= false and d.mover:IsVisible() then ApplyPointerDrag(d, 0, true) end
     activeDrag = nil
     SetActiveDragFlags(d, false)
     if EM2.Snap and EM2.Snap.HideGuides then EM2.Snap.HideGuides() end
 
+    if not d.cursorMoved then
+        if tickerFrame then Driver.Detach(tickerFrame) end
+        ScheduleDirtyFlush(0)
+        return false
+    end
     local mover = d.mover
     local mL, cx, mR, mB, cy, mT = GetFrameEdgesUI(mover)
     if not mL then
@@ -1201,6 +1242,7 @@ function Ticker.EndDrag()
     if moved then
         moved = d.strategy:commit(d, cx, cy, uiScale) ~= false
     end
+    if d.groupHistory then EM2.Undo.CommitChange() end
 
     if tickerFrame then
         Driver.Detach(tickerFrame)
@@ -1247,6 +1289,8 @@ end
 --- PLAYER_REGEN_DISABLED, before lockdown, and defers nothing; a provider
 --- that refuses gets its start state back.
 local function CommitHeldDragOnStop(d)
+    -- The combat exit owns its own deferred history finalization.
+    if d and d.groupHistory and not IsConfigCombatLocked() then EM2.Undo.CommitChange() end
     if d and d.unitPositionChanged then
         local _, cx, _, _, cy = GetFrameEdgesUI(d.mover)
         if cx and cy and not IsConfigCombatLocked() then

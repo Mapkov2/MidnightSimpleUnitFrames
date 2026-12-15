@@ -226,6 +226,7 @@ local function HardHideEditModePreviews()
     --- secure "[nocombat] show" driver on arena1-N after exit.
     SetArenaOff()
     SetArenaPageClear()
+    MSUF.UF.ClearEditModeOpponents()
 
     MSUF.Require("MSUF_HideAllCastbarPreviews", CALLER)()
     MSUF.Require("MSUF_GF_EM2_HidePreview", CALLER)()
