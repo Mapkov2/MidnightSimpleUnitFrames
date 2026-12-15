@@ -1,5 +1,39 @@
 # Midnight Simple Unit Frames Changelog
 
+## 8.0.0-alpha10 - 2026-12-15
+
+Changes since 8.0.0 Alpha 9.
+
+### Highlights
+
+- **Move the frame you are editing.** Enter Edit Mode from the toolbar or Move on screen to minimize the menu and work on the selected frame or group. The menu returns when you finish, unless you took control of the window or entered combat.
+<!-- msuf-menu-link: none -->
+- **Edit anchors directly.** Choose what to attach to, the attachment points and the X and Y offsets. Numeric fields accept a decimal point or comma. Align supported frames with the first cooldown row and adjust the global cooldown layout origin.
+<!-- msuf-menu-link: none -->
+- **Preview the whole group.** While editing one member, a small grid shows how the group grows as you change spacing, row and column limits or raid size.
+<!-- msuf-menu-link: none -->
+
+### Edit Mode and previews
+
+- Improved selection and movement for hidden units, overlapping frames, group members and Priority Frames. A click without movement no longer starts a drag. Quick releases, interrupted drags and undo now follow the position you previewed.
+- Adjusted popup placement and scaling near screen edges. Fixed old focus requests reopening the wrong setting after a canceled menu action.
+- Previews follow the selected part after anchor edits and keep the whole castbar in view when selecting its icon, spell name or timer. Manual panning takes priority.
+- Improved the size fields, zoom, selection handles and layer shortcuts. Shift-click switches between moving text together or separately.
+- Group samples refresh after pending font and bar changes. Improved portrait, aura and background previews, including reuse of sample frames and returning from combat.
+
+### Unit and group editors
+
+- Updated Frame Defaults and per-frame overrides. The shared bar mode now warns that it resets individual modes. Empty text positions explain why font size is unavailable.
+- Improved detached power text contrast on bright fills and kept text slots aligned when changing bar layout. Detaching a castbar preserves its screen position.
+- Fixed name color swatches mixing local and inherited colors. Party, Raid and Mythic Raid editors use their own palettes, including health, power and dead or offline backgrounds where enabled.
+- Updated status icon navigation and fixed spell indicator settings on first access. Refined aura controls, numeric labels, dropdown backgrounds, editor sections and search results.
+- On Retail, Brewmasters can show Stagger as a percentage of maximum health when the game makes the values available.
+
+### Setup and profiles
+
+- With a compatible MSUF Suite installer, preview the selected frame preset before applying it. Returning to setup keeps your selection.
+- Fixed stale profile variant selections after switching profiles. Updated all twelve locales and both search indexes.
+
 ## 8.0.0-alpha9 - 2026-12-15
 
 Changes since 8.0.0 Alpha 8.

@@ -8,29 +8,35 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "49C634BC10014C8749E46EEB6843691304C462F0AE51467DBEF115455638E43D",
-    currentVersion = "8.0.0-alpha9",
+    sourceSha256 = "39BE4B3E0BE19003807092FACCCE4C931B2813EA62BC0068396BE8DFAA9FA58A",
+    currentVersion = "8.0.0-alpha10",
     historyFromVersion = "6.02",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-alpha9",
+    rangeLabel = "7.0.51 -> 8.0.0-alpha10",
     _hasEntries = true,
 }
 
 local payload = [==[
-E	8.0.0-alpha9	2026-12-15	
+E	8.0.0-alpha10	2026-12-15	
 S	Highlights
-L	Set shared Frame Defaults. Apply common settings to unit and group frames while keeping custom values. Choose Use Frame Defaults on a part to make it follow shared changes again.
-L	Return to the same part of the editor. Menu history restores the selected frame, section and scroll position when you go back.
-L	See your threat lead. When a tank has a lead over the next contender, threat text can show values above 100% on unit and group frames where the game provides the data.
-S	Editors and search
-B	Layer shortcuts follow the selected frame or spell indicator. The overview includes Suite nameplates when available.
-B	Refined selection and dragging in unit and group previews. Updated color previews, editor panels and the anchor picker.
-B	Searching for party target spacing opens the Gap setting under Party even if you were editing Raid.
-B	Refreshed search data and translations across twelve locales.
-S	Combat and profiles
-B	Improved close-range target fading for Warriors and Hunters on WoW Forever. Hunter swing timers account for Auto Shot restarting after a melee swing.
-B	Improved Druid mana tracking when changing forms during a cast. Updated channel transitions, castbar artwork and instant spell color handling.
-B	Profile imports combine repeated aura refreshes and preserve individual frame overrides.
+L	Move the frame you are editing. Enter Edit Mode from the toolbar or Move on screen to minimize the menu and work on the selected frame or group. The menu returns when you finish, unless you took control of the window or entered combat.
+L	Edit anchors directly. Choose what to attach to, the attachment points and the X and Y offsets. Numeric fields accept a decimal point or comma. Align supported frames with the first cooldown row and adjust the global cooldown layout origin.
+L	Preview the whole group. While editing one member, a small grid shows how the group grows as you change spacing, row and column limits or raid size.
+S	Edit Mode and previews
+B	Improved selection and movement for hidden units, overlapping frames, group members and Priority Frames. A click without movement no longer starts a drag. Quick releases, interrupted drags and undo now follow the position you previewed.
+B	Adjusted popup placement and scaling near screen edges. Fixed old focus requests reopening the wrong setting after a canceled menu action.
+B	Previews follow the selected part after anchor edits and keep the whole castbar in view when selecting its icon, spell name or timer. Manual panning takes priority.
+B	Improved the size fields, zoom, selection handles and layer shortcuts. Shift-click switches between moving text together or separately.
+B	Group samples refresh after pending font and bar changes. Improved portrait, aura and background previews, including reuse of sample frames and returning from combat.
+S	Unit and group editors
+B	Updated Frame Defaults and per-frame overrides. The shared bar mode now warns that it resets individual modes. Empty text positions explain why font size is unavailable.
+B	Improved detached power text contrast on bright fills and kept text slots aligned when changing bar layout. Detaching a castbar preserves its screen position.
+B	Fixed name color swatches mixing local and inherited colors. Party, Raid and Mythic Raid editors use their own palettes, including health, power and dead or offline backgrounds where enabled.
+B	Updated status icon navigation and fixed spell indicator settings on first access. Refined aura controls, numeric labels, dropdown backgrounds, editor sections and search results.
+B	On Retail, Brewmasters can show Stagger as a percentage of maximum health when the game makes the values available.
+S	Setup and profiles
+B	With a compatible MSUF Suite installer, preview the selected frame preset before applying it. Returning to setup keeps your selection.
+B	Fixed stale profile variant selections after switching profiles. Updated all twelve locales and both search indexes.
 E	7.0.51	2026-11-28	
 S	Fixes
 B	Fixed a thin gap between the health bar texture and the frame outline on rectangular unit frames and in party and raid previews on Retail and WoW Forever.

@@ -4,7 +4,7 @@
 ## Author: Mapko
 ## Category: MSUF
 ## Group: MidnightSimpleUnitFrames
-## Version: 8.0.0-alpha9
+## Version: 8.0.0-alpha10
 ## X-MSUF-Client: Mists
 ## IconTexture: Interface\AddOns\MidnightSimpleUnitFrames\Media\MSUF_MinimapIcon.tga
 ## Dependencies: MidnightSimpleUnitFrames
