@@ -8,12 +8,87 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "021B361AE6E828BC6A90A361FFA587B386533E3DD03332C98D486DF71160EFA4",
-    currentVersion = "7.06.1",
+    sourceSha256 = "E76165826A29694E47099CD7E595F58E4AF5E1798E517D6C980E91A6971F95B2",
+    currentVersion = "7.1-beta1",
     historyFromVersion = "6.02",
-    previousVersion = "6.02",
-    rangeLabel = "6.02 -> 7.06.1",
+    previousVersion = "7.06.1",
+    rangeLabel = "7.06.1 -> 7.1-beta1",
     entries = {
+        {
+            version = "7.1-beta1",
+            date = "2026-12-15",
+            sections = {
+                {
+                    title = "Highlights",
+                    bullets = {
+                        {
+                            text = "Animate individual health textures. Open Motion on a texture layer to choose Light sweep, Flow, Shimmer, Pulse, Wave, Molten or Embers. Adjust speed, strength and direction on each layer. Limit the effect to filled health or let it cover the whole bar. Off restores the static texture.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Mark each 10% of a bar. Add ten segments to health, power and continuous class resources without changing how they fill. Combo points and runes keep their own counts.",
+                            linkless = true,
+                        },
+                        {
+                            text = "See your threat lead above 100%. On Classic Era, TBC and Forever, unit and group frames can show how far the tank is ahead of the next player when the game supplies a lead. Players who do not have aggro still see their progress toward pulling it.",
+                            linkless = true,
+                        },
+                    },
+                },
+                {
+                    title = "Frame and aura customization",
+                    bullets = {
+                        "Set buff and debuff icon opacity separately for each unit. The preview reflects values from fully transparent to fully opaque. Each row keeps its own setting when you transfer a profile.",
+                        "Place the Elite / Rare icon to the left or right of the unit name as well as at the existing frame positions.",
+                        "Adjust the gap between party member targets from 0 to 40 with Target spacing. The preview and menu search include the new control.",
+                        "Align class resource text left, center or right while keeping your X and Y offsets. Existing layouts default to centered text.",
+                        "On Retail, Brewmasters can show Stagger as a percentage of maximum health. If the game restricts the numbers, the bar remains visible and the percentage stays hidden.",
+                    },
+                },
+                {
+                    title = "Castbars and global cooldown",
+                    bullets = {
+                        "Choose Global, On or Off for castbar glow separately on player, target, focus, boss and arena bars where available. Rounded bars, previews, copying and resets follow the selection.",
+                        "Set a custom GCD color for the attached or detached global cooldown bar. Changing the color during a GCD updates the bar immediately. Resetting castbar colors clears the override.",
+                        "Fixed successful casts being reported as interrupted when movement and the server response arrived close together. A previous cast finishing no longer interferes with a new channel.",
+                        "Fixed a player cast completion error with incomplete profile settings.",
+                    },
+                },
+                {
+                    title = "Class and client fixes",
+                    bullets = {
+                        "On Forever, nearby enemies no longer fade as out of range for Warriors or Hunters when they are too close for a ranged ability.",
+                        "On Forever, a Hunter's Auto Shot timer restarts after a main-hand swing and drops its old duration when the ranged weapon changes.",
+                        "Fixed Druid combo points, resource outlines and alternate mana falling out of sync when form and power updates arrive out of order. On Forever, a briefly missing form ID no longer disrupts the Cat Form layout.",
+                        "Mana cost prediction resumes after form changes and channel stops. Repeated cast updates without an ID no longer discard a pending cost during a shift.",
+                        "On Forever, elite units can use the readable level when the preferred level value is unavailable.",
+                        "Added Retail 12.2 to the supported versions. Prevented errors from restricted stack counts, mana costs and interrupt timing on status bars. The unsupported interrupt timing projection is disabled on 12.2.",
+                    },
+                },
+                {
+                    title = "Auras, frames and profiles",
+                    bullets = {
+                        "Buff timers reconnect after world transitions on clients that support refreshing native durations.",
+                        "Importing a profile or rolling back an import now refreshes aura layouts once after the profile is applied.",
+                        "Fixed pandemic highlights and spell indicator tints spilling outside shaped frames.",
+                        "Fixed health and power masks dropping off when group headers are reused.",
+                        "Hiding Blizzard boss frames now also hides the compact boss container.",
+                        "Unit tooltips respect the game's access restrictions and release ownership when a tooltip cannot be shown.",
+                        "Fixed profile checkpoint comparisons when a stored number changed between positive and negative zero.",
+                    },
+                },
+                {
+                    title = "Options and appearance",
+                    bullets = {
+                        "Menu sections reopen incrementally. Search waits for the page to finish laying out before scrolling to the selected setting.",
+                        "The color picker can use palettes from installed MSUF Suite modules. More colors fit in the compact view and can be previewed.",
+                        "Modern Dark now follows your global font for the menu and unit frames.",
+                        "Refreshed the minimap and Edit Mode icons. Reset buttons use the undo icon, and menu captions and messages use simpler separators for better font compatibility.",
+                        "The login greeting shows the client patch string. Updated all twelve locales and rebuilt both search indexes for the new settings.",
+                    },
+                },
+            },
+        },
         {
             version = "7.06.1",
             date = "2026-12-11",

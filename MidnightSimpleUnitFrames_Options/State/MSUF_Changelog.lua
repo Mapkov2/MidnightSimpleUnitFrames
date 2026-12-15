@@ -8,12 +8,87 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "021B361AE6E828BC6A90A361FFA587B386533E3DD03332C98D486DF71160EFA4",
-    currentVersion = "7.06.1",
-    historyFromVersion = "7.0.5",
-    previousVersion = "7.0.5",
-    rangeLabel = "7.0.5 -> 7.06.1",
+    sourceSha256 = "E76165826A29694E47099CD7E595F58E4AF5E1798E517D6C980E91A6971F95B2",
+    currentVersion = "7.1-beta1",
+    historyFromVersion = "7.0.51",
+    previousVersion = "7.06.1",
+    rangeLabel = "7.06.1 -> 7.1-beta1",
     entries = {
+        {
+            version = "7.1-beta1",
+            date = "2026-12-15",
+            sections = {
+                {
+                    title = "Highlights",
+                    bullets = {
+                        {
+                            text = "Animate individual health textures. Open Motion on a texture layer to choose Light sweep, Flow, Shimmer, Pulse, Wave, Molten or Embers. Adjust speed, strength and direction on each layer. Limit the effect to filled health or let it cover the whole bar. Off restores the static texture.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Mark each 10% of a bar. Add ten segments to health, power and continuous class resources without changing how they fill. Combo points and runes keep their own counts.",
+                            linkless = true,
+                        },
+                        {
+                            text = "See your threat lead above 100%. On Classic Era, TBC and Forever, unit and group frames can show how far the tank is ahead of the next player when the game supplies a lead. Players who do not have aggro still see their progress toward pulling it.",
+                            linkless = true,
+                        },
+                    },
+                },
+                {
+                    title = "Frame and aura customization",
+                    bullets = {
+                        "Set buff and debuff icon opacity separately for each unit. The preview reflects values from fully transparent to fully opaque. Each row keeps its own setting when you transfer a profile.",
+                        "Place the Elite / Rare icon to the left or right of the unit name as well as at the existing frame positions.",
+                        "Adjust the gap between party member targets from 0 to 40 with Target spacing. The preview and menu search include the new control.",
+                        "Align class resource text left, center or right while keeping your X and Y offsets. Existing layouts default to centered text.",
+                        "On Retail, Brewmasters can show Stagger as a percentage of maximum health. If the game restricts the numbers, the bar remains visible and the percentage stays hidden.",
+                    },
+                },
+                {
+                    title = "Castbars and global cooldown",
+                    bullets = {
+                        "Choose Global, On or Off for castbar glow separately on player, target, focus, boss and arena bars where available. Rounded bars, previews, copying and resets follow the selection.",
+                        "Set a custom GCD color for the attached or detached global cooldown bar. Changing the color during a GCD updates the bar immediately. Resetting castbar colors clears the override.",
+                        "Fixed successful casts being reported as interrupted when movement and the server response arrived close together. A previous cast finishing no longer interferes with a new channel.",
+                        "Fixed a player cast completion error with incomplete profile settings.",
+                    },
+                },
+                {
+                    title = "Class and client fixes",
+                    bullets = {
+                        "On Forever, nearby enemies no longer fade as out of range for Warriors or Hunters when they are too close for a ranged ability.",
+                        "On Forever, a Hunter's Auto Shot timer restarts after a main-hand swing and drops its old duration when the ranged weapon changes.",
+                        "Fixed Druid combo points, resource outlines and alternate mana falling out of sync when form and power updates arrive out of order. On Forever, a briefly missing form ID no longer disrupts the Cat Form layout.",
+                        "Mana cost prediction resumes after form changes and channel stops. Repeated cast updates without an ID no longer discard a pending cost during a shift.",
+                        "On Forever, elite units can use the readable level when the preferred level value is unavailable.",
+                        "Added Retail 12.2 to the supported versions. Prevented errors from restricted stack counts, mana costs and interrupt timing on status bars. The unsupported interrupt timing projection is disabled on 12.2.",
+                    },
+                },
+                {
+                    title = "Auras, frames and profiles",
+                    bullets = {
+                        "Buff timers reconnect after world transitions on clients that support refreshing native durations.",
+                        "Importing a profile or rolling back an import now refreshes aura layouts once after the profile is applied.",
+                        "Fixed pandemic highlights and spell indicator tints spilling outside shaped frames.",
+                        "Fixed health and power masks dropping off when group headers are reused.",
+                        "Hiding Blizzard boss frames now also hides the compact boss container.",
+                        "Unit tooltips respect the game's access restrictions and release ownership when a tooltip cannot be shown.",
+                        "Fixed profile checkpoint comparisons when a stored number changed between positive and negative zero.",
+                    },
+                },
+                {
+                    title = "Options and appearance",
+                    bullets = {
+                        "Menu sections reopen incrementally. Search waits for the page to finish laying out before scrolling to the selected setting.",
+                        "The color picker can use palettes from installed MSUF Suite modules. More colors fit in the compact view and can be previewed.",
+                        "Modern Dark now follows your global font for the menu and unit frames.",
+                        "Refreshed the minimap and Edit Mode icons. Reset buttons use the undo icon, and menu captions and messages use simpler separators for better font compatibility.",
+                        "The login greeting shows the client patch string. Updated all twelve locales and rebuilt both search indexes for the new settings.",
+                    },
+                },
+            },
+        },
         {
             version = "7.06.1",
             date = "2026-12-11",
@@ -86,60 +161,6 @@ local data = {
                     title = "Fixes",
                     bullets = {
                         "Fixed a thin gap between the health bar texture and the frame outline on rectangular unit frames and in party and raid previews on Retail and WoW Forever.",
-                    },
-                },
-            },
-        },
-        {
-            version = "7.0.5",
-            date = "2026-11-28",
-            sections = {
-                {
-                    title = "Highlights",
-                    bullets = {
-                        {
-                            text = "3D portraits. Open Unit Frames > Player > Portrait to try them. They're also available on other supported unit frames and party frames. On Retail and WoW Forever, affected portraits switch to 2D automatically during instanced combat. Player and pet portraits can stay in 3D.",
-                            link = {
-                                pageKey = "uf_player",
-                                query = "3D portrait",
-                                label = "Player Portrait Render",
-                                sectionId = "portrait",
-                                controlId = "menu2.uf_player.unit.portrait.portraitrender",
-                                settingKey = "player.portraitRender",
-                                prepareKind = "menuTab",
-                                prepareValue = "general",
-                            },
-                        },
-                        {
-                            text = "Pixel-perfect alignment. Frame outlines, attached auras, castbars, castbar icons, and class resource pips line up on the physical pixel grid. Options and Edit Mode previews follow the same placement rules.",
-                            linkless = true,
-                        },
-                        {
-                            text = "Cast timer. Long casts show >30 while more than 30 seconds remain on supported timer displays, then switch to the countdown.",
-                            linkless = true,
-                        },
-                        {
-                            text = "Combat timer. Anchor it to the top-right corner of the chat window and choose plain text or square, round, curly, or angle brackets.",
-                            linkless = true,
-                        },
-                        {
-                            text = "Edit Mode pop-ups. When editable elements overlap, click to choose which settings pop-up opens. Hover a choice to highlight its element.",
-                            linkless = true,
-                        },
-                    },
-                },
-                {
-                    title = "Fixes and improvements",
-                    bullets = {
-                        "Fixed missing-health backgrounds at full opacity and cleaned up the first visible pixel along the frame outline. Class resource pips realign after UI scale changes.",
-                        "Fixed rare party layout and portrait issues when joining in combat, and party sorting when names arrive late in a dungeon.",
-                        "Fixed 3D portraits showing the previous target when Blizzard withholds the current target identity. That unit uses its own 2D portrait until the client can display a 3D model.",
-                        "Player castbars attached to the Utility cooldown row match its width and position. Boss castbars retain their saved positions.",
-                        "Aura previews follow in-game spacing and expiry. External defensive auras can use their own icon style and shape.",
-                        "On WoW Forever, improved health and power updates for dependent unit frames and added Riptide ranks to group spell indicators.",
-                        "The Bars page places its Party and Raid samples in the same position as the first live group frame and keeps visible groups in place.",
-                        "Fixed unreadable separators in the Edit Mode movement hint.",
-                        "Updated the Modern Dark preset.",
                     },
                 },
             },
