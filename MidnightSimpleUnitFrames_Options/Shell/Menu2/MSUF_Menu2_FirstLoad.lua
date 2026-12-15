@@ -102,7 +102,7 @@ local function CreateFooterButton(parent, T, label, point, x, top, width, onClic
     return button
 end
 
-local setupRequested, chosenPreset = false, nil
+local setupRequested, chosenPreset, previewLayout = false, nil, nil
 local unitStyle, groupStyle = "profile", "profile"
 -- The same choices and words as Suite Setup's health bar colors. Unified uses the profile's unified color.
 local STYLES = {
@@ -120,7 +120,7 @@ local GRADIENT = {
 }
 
 local function ResetChoices(preset)
-    chosenPreset, unitStyle, groupStyle = preset, "profile", "profile"
+    chosenPreset, previewLayout, unitStyle, groupStyle = preset, nil, "profile", "profile"
 end
 
 local function OpenProfileImport()
@@ -154,8 +154,9 @@ local function OpenProfileImport()
     return true
 end
 
-function M.OpenUnitFrameSetup()
+function M.OpenUnitFrameSetup(presetName, layout)
     if BlockedByCombat() then return false end
+    if type(presetName) == "string" then chosenPreset, previewLayout = presetName, layout end
     setupRequested = true
     M.resumeUnitFrameSetupOnImport = nil
     if M.frame and not M.frame:IsShown() then
@@ -281,15 +282,18 @@ local function ApplySetupChoices(choices)
     return true
 end
 
--- Every card exit that goes on applies the picks first. openSuite(presetKey)
--- opens the next Suite Setup window; without it the UI reloads.
+local function CompleteSetup()
+    ResetChoices("current")
+    local firstLoad = Lifecycle()
+    if firstLoad and not firstLoad:IsTerminal() then CallLifecycle(firstLoad, "Complete", "unitframes") end
+end
+
+-- Continue commits the chosen frames before handing them to the Suite.
 local function FinishUnitFrameSetup(choices, openSuite)
     if BlockedByCombat() then return end
     local ok, presetKey = ApplySetupChoices(choices)
     if not ok then return end
-    ResetChoices("current")
-    local firstLoad = Lifecycle()
-    if firstLoad and not firstLoad:IsTerminal() then CallLifecycle(firstLoad, "Complete", "unitframes") end
+    CompleteSetup()
     if openSuite and not openSuite(presetKey) then
         M.ShowStatusFeedback(Tr("Suite Setup unavailable"), "danger", 3)
         return
@@ -308,11 +312,21 @@ local function ContinueUnitFrameSetup(choices)
 end
 
 local function PreviewFullLayout(choices)
-    -- A bare OpenInstaller() starts a new preset from the Dashboard. Here
-    -- Core has already applied the chosen frames, including MSUF Default.
-    FinishUnitFrameSetup(choices, function(presetKey)
-        return MSUF.SuiteLink.OpenInstaller(presetKey or "current")
-    end)
+    if BlockedByCombat() then return end
+    for _, preset in ipairs(choices) do
+        if preset.value == chosenPreset then
+            local staged = { unit = unitStyle, group = groupStyle, onBack = M.OpenUnitFrameSetup,
+                layout = previewLayout, onInstall = CompleteSetup }
+            if not MSUF.SuiteLink.OpenInstaller(preset.key or preset.value, staged) then
+                M.ShowStatusFeedback(Tr("Suite Setup unavailable"), "danger", 3)
+                return
+            end
+            setupRequested = false
+            InvalidateHomeCache()
+            CloseMenu()
+            return
+        end
+    end
 end
 
 local function LeaveUnitFrameSetup()
@@ -369,7 +383,16 @@ local function BuildUnitFrameSetup(ctx)
     local choices = SetupChoices()
     local picker = W.Dropdown(scene, "Preset", choices, min(360, width - 40))
     picker:SetValue(chosenPreset)
-    picker:SetOnValueChanged(function(value) chosenPreset = value end)
+    picker:SetOnValueChanged(function(value) chosenPreset, previewLayout = value, nil end)
+    -- Profiles can change while the setup card is cached.
+    local shownProfile = ActiveProfileName()
+    M.TrackRefresh(ctx, function()
+        local active = ActiveProfileName()
+        if active == shownProfile then return end
+        shownProfile = active
+        choices[1].label = Tr("Current profile") .. "  -  " .. active
+        picker:SetValues(choices)
+    end)
 
     y = BuildColorChoices(scene, width, y - 50)
     local hint = Text(scene, T, "GameFontHighlightSmall", "Presets and new colors are saved in a new profile.",
@@ -386,7 +409,8 @@ local function BuildUnitFrameSetup(ctx)
         OpenProfileImport, "setup_import")
     local actionWidth = min(270, width - 40)
     local top, primary = y - 78
-    if withSuite then
+    local withPreview = withSuite and MSUF.SuiteLink.CanPreviewSetup()
+    if withPreview then
         primary = CreateFooterButton(scene, T, "Preview a complete layout", "TOPRIGHT", width / 2 - 20,
             top, actionWidth, function() PreviewFullLayout(choices) end, "setup_full_layout")
         primary:SetHeight(T.controlHeights.buttonHero)
@@ -398,7 +422,7 @@ local function BuildUnitFrameSetup(ctx)
     nextButton:SetHeight(T.controlHeights.buttonHero)
     nextButton._msuf2HeightRole = "buttonHero"
     if T.ApplyNeonEdge then T.ApplyNeonEdge(primary or nextButton, "ambient", { variant = "card" }) end
-    local height = -y + (withSuite and 168 or 128)
+    local height = -y + (withPreview and 168 or 128)
     scene:SetHeight(height)
     ctx:SetContentHeight(height + 36)
     return true

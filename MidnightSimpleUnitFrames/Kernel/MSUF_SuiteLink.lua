@@ -94,6 +94,12 @@ function Link.CanContinueSetup()
     return current ~= nil and type(current.OpenAfterUnitFrameSetup) == "function"
 end
 
+-- A v1 installer may predate staging and assume the frames are already live.
+function Link.CanPreviewSetup()
+    local current = API()
+    return OptionalFunction(current and current.PreviewSetup) ~= nil
+end
+
 -- presetKey: the key of the picked SetupFramePresets() entry, nil when none
 -- was picked. A Suite without the argument ignores it.
 function Link.ContinueSetup(onBack, presetKey)
@@ -110,8 +116,16 @@ end
 -- -> whatever the installer answers (true when its window opened), nil
 -- without one. presetKey as for ContinueSetup; the legacy entry point takes
 -- no preset.
-function Link.OpenInstaller(presetKey)
+function Link.OpenInstaller(presetKey, preview)
     local current = API()
+    if preview then
+        local open = OptionalFunction(current and current.PreviewSetup)
+        if not open then return false end
+        -- Build the same private profile as CreateProfile, including the
+        -- current factory overrides, only when this source is selected.
+        preview.factory = MSUF.ProfileImportReview.Factory
+        return open(presetKey, preview)
+    end
     if current then return current.OpenInstaller(presetKey) end
     local open = LegacyFunction("Installer", "Open")
     if open then return open() end

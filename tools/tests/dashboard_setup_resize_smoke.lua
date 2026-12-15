@@ -30,6 +30,8 @@ core.SuiteLink.GetChangelog = function()
 end
 core.SuiteLink.CanOpenInstaller = function() return installed end
 core.SuiteLink.CanContinueSetup = function() return installed end
+local previewCapable = true
+core.SuiteLink.CanPreviewSetup = function() return installed and previewCapable end
 core.SuiteLink.OpenInstaller = function()
     installerCalls = installerCalls + 1
     return true
@@ -240,6 +242,34 @@ end
 do
     local undo = assert(M.historyControls and M.historyControls.undo, "nav rail has no Undo button")
     local state, reset, shift = M.GetHistoryState, M.ResetHistorySession, mw.env.IsShiftKeyDown
+    -- Hover once, then undo twice without moving the mouse to another button.
+    local previous, hovered, lines = mw.env.GameTooltip, undo, {}
+    mw.env.GameTooltip = {
+        IsShown = function() return true end,
+        GetOwner = function() return hovered end,
+        SetOwner = function(_, owner) assert(owner == hovered) lines = {} end,
+        AddLine = function(_, text) lines[#lines + 1] = text end,
+        Show = function() end,
+    }
+    for i = 0, 2 do
+        M.GetHistoryState = function()
+            return { canUndo = i < 2, canRedo = i > 0, undoCount = 2 - i, redoCount = i,
+                undoLabel = i < 2 and "Calendar" or nil, redoLabel = i > 0 and "Mail" or nil }
+        end
+        M.RefreshHistoryControls()
+        if i == 0 then MenuWorld.FireScript(undo, "OnEnter") end
+        local text = table.concat(lines, " ")
+        assert(text:find(tostring(2 - i), 1, true) and text:find(tostring(i), 1, true),
+            "stale history on hover after undo " .. i .. ": " .. text)
+        if i == 2 then assert(not text:find("Mail", 1, true), "empty undo shows the next redo") end
+    end
+    hovered, lines = M.historyControls.redo, {}
+    M.RefreshHistoryControls()
+    assert(table.concat(lines, " "):find("Mail", 1, true), "hovered redo ignored")
+    hovered, lines = mw.win, {}
+    M.RefreshHistoryControls()
+    assert(#lines == 0, "history took another tooltip")
+    mw.env.GameTooltip = previous
     local resets = 0
     M.GetHistoryState = function() return { canUndo = true, canResetAll = true, undoCount = 3, redoCount = 0 } end
     M.ResetHistorySession = function() resets = resets + 1 return true end
@@ -492,6 +522,48 @@ assert(M.cache.profiles == profileEntry and Button("Browse Wago Profiles"), "ord
 width = 740
 assert(M.OpenUnitFrameSetup())
 Settle()
+-- A cached setup card must follow a switch made from Profiles.
+do
+    local old = mw.env.MSUF_ActiveProfile
+    mw.env.MSUF_ActiveProfile = "Setup test"
+    SelectHome(false)
+    local dp = assert(Find(M.cache.home.wrapper, function(widget)
+        return widget._msuf2OnValueChanged and widget._msuf2Title:GetText() == M.Tr("Preset")
+    end))
+    assert(dp.values[1].label == M.Tr("Current profile") .. "  -  Setup test", "stale active profile in the preset list")
+    mw.env.MSUF_ActiveProfile = old
+    SelectHome(false)
+end
+-- A v1 Suite without staged setup must not receive the new preview request.
+do
+    local previous = mw.env.MSUFSuite
+    local calls = 0
+    local host = { ProfileImportReview = { Factory = function() return { player = {} } end } }
+    local mock = { version = 1, OpenInstaller = function() calls = calls + 1 return true end,
+        OpenAfterUnitFrameSetup = function() return true end }
+    local env = { MSUFSuite = { API = mock } }
+    setmetatable(env, { __index = _G })
+    env._G = env
+    local loadLink = assert(loadfile(root .. "/MidnightSimpleUnitFrames/Kernel/MSUF_SuiteLink.lua"))
+    setfenv(loadLink, env)
+    loadLink("MidnightSimpleUnitFrames", host)
+    local link = host.SuiteLink
+    assert(not link.CanPreviewSetup() and link.CanContinueSetup())
+    assert(not link.OpenInstaller("default", {}) and calls == 0, "legacy Suite received a staging request")
+    assert(link.OpenInstaller() and calls == 1, "legacy Dashboard launch broke")
+    mock.PreviewSetup = function(key, request)
+        assert(key == "default" and request.factory == host.ProfileImportReview.Factory)
+        return true
+    end
+    assert(link.CanPreviewSetup() and link.OpenInstaller("default", {}) and calls == 1)
+    assert(mw.env.MSUFSuite == previous)
+    previewCapable = false
+    SelectHome(true)
+    assert(not Button("Preview a complete layout") and Button("Continue with these frames"),
+        "an older Suite must keep the frame-first route without an unsafe preview")
+    previewCapable = true
+    SelectHome(true)
+end
 local callsBefore = installerCalls
 local fullLayout = assert(Button("Preview a complete layout"))
 assert(Button("Continue with these frames"), "the frame-first route disappeared with Suite")
@@ -546,7 +618,7 @@ assert(styled.player.healthColorMode == "GRADIENT" and styled.general.enableHeal
     and styled.general.healthGradientHighR == 0 and styled.general.healthGradientHighG == 1,
     "unit frames did not receive the staged red/yellow/green gradient")
 assert(styled.gf_party.gfBarMode == "CLASS", "unit gradient changed a group left on its effective profile colors")
-assert(reloads == 2 and cues == 3, "standalone and shared launch feedback did not fire exactly once per success")
+assert(reloads == 2 and cues == 2, "standalone and shared launch feedback did not fire exactly once per success")
 
 width = 428
 assert(M.Open("home"))
@@ -562,16 +634,21 @@ assert(styled.player.healthColorMode == "DARK"
     and styled.gf_party.gfBarMode == "GRADIENT" and styled.gf_party.healthGradientLowR == 1
     and styled.gf_party.healthGradientMidG == 1 and styled.gf_party.healthGradientHighG == 1,
     "global frame preset failed to apply independent group and unit styles")
-assert(reloads == 3 and cues == 4, "a completed compact setup did not reload once")
+assert(reloads == 3 and cues == 3, "a completed compact setup did not reload once")
 
--- With the Suite, both card exits apply the picks first and hand the picked preset's key to Suite Setup.
+-- Only Continue applies the frames immediately. Preview stages both colors without an import.
 installed, needsSetup = true, true
 local suitePresets, importProfile, continueSetup =
     core.SuiteLink.SetupFramePresets, mw.env.MSUF_ImportIntoNewProfile, core.SuiteLink.ContinueSetup
 local imported, handed = {}, {}
 core.SuiteLink.SetupFramePresets = function() return { { name = "Suite Test Preset", compact = "!test", key = "suite-test" } } end
 mw.env.MSUF_ImportIntoNewProfile = function(name, text) imported[#imported + 1] = name .. "=" .. text return true end
-core.SuiteLink.OpenInstaller = function(key) handed[#handed + 1] = "installer:" .. tostring(key) return true end
+local staged
+core.SuiteLink.OpenInstaller = function(key, preview)
+    staged = preview
+    handed[#handed + 1] = "installer:" .. tostring(key)
+    return true
+end
 core.SuiteLink.ContinueSetup = function(onBack, key)
     handed[#handed + 1] = "continue:" .. tostring(key)
     return onBack == M.OpenUnitFrameSetup
@@ -595,12 +672,19 @@ for _, case in ipairs({
     mw.env.MSUF_DB.player.healthColorMode, mw.env.MSUF_DB.gf_party.gfBarMode = "DARK", "CLASS"
     assert(Button(exit), "missing " .. exit):Click()
     Settle()
-    assert(not M.IsUnitFrameSetupActive() and mw.env.MSUF_DB.player.healthColorMode == unitMode
-        and mw.env.MSUF_DB.gf_party.gfBarMode == groupMode, exit .. " dropped the picked colors")
+    assert(not M.IsUnitFrameSetupActive())
+    if exit == "Preview a complete layout" then
+        assert(#imported == 0 and mw.env.MSUF_DB.player.healthColorMode == "DARK"
+            and mw.env.MSUF_DB.gf_party.gfBarMode == "CLASS", "Preview wrote to the active profile")
+        assert(staged.unit == unitPick and staged.group == groupPick and staged.onBack == M.OpenUnitFrameSetup)
+    else
+        assert(mw.env.MSUF_DB.player.healthColorMode == unitMode and mw.env.MSUF_DB.gf_party.gfBarMode == groupMode,
+            exit .. " dropped the picked colors")
+    end
 end
-assert(table.concat(imported, ",") == "Suite Test Preset=!test,Suite Test Preset=!test", "a Suite exit dropped the picked preset")
+assert(table.concat(imported, ",") == "Suite Test Preset=!test", "a Suite exit dropped the picked preset")
 assert(table.concat(handed, ",") == "installer:suite-test,continue:suite-test", "Suite Setup did not receive the picked preset key")
-assert(reloads == 3 and cues == 6, "a Suite exit reloaded or missed its cue")
+assert(reloads == 3 and cues == 4, "only applying a preset should play a success cue")
 -- An explicit non-factory choice must remain distinguishable from a plain Dashboard launch.
 -- The menu fixture has no native factory decoder. As above, record creation and switching.
 mw.env.MSUF_CreateProfile = function(name) created[#created + 1] = name return true end
@@ -613,10 +697,30 @@ for _, choice in ipairs({ "current", "default" }) do
     local before = #handed
     assert(Button("Preview a complete layout")):Click()
     Settle()
-    assert(#handed == before + 1 and handed[#handed] == "installer:current",
+    assert(#handed == before + 1 and handed[#handed] == "installer:" .. choice,
         choice .. " frame selection was mistaken for a Dashboard launch: " .. tostring(handed[#handed]))
 end
-assert(#created == 2 and created[2] == "MSUF Default" and switched[2] == created[2])
+assert(#created == 1 and #switched == 1, "preview created or switched a profile")
+-- Going back restores the selected preview without committing setup.
+do
+    local launch = core.OpenOptionsFromLauncher
+    core.OpenOptionsFromLauncher = function(page, opened)
+        assert(M.Open(page))
+        opened()
+        return true
+    end
+    assert(staged.onBack("Suite Test Preset"))
+    Settle()
+    local dropdown = assert(Find(M.cache.home.wrapper, function(widget)
+        return widget._msuf2OnValueChanged and widget._msuf2Title:GetText() == M.Tr("Preset")
+    end))
+    assert(dropdown:GetValue() == "Suite Test Preset", "Back discarded the newly previewed preset")
+    assert(Button("Preview a complete layout")):Click()
+    Settle()
+    assert(#created == 1 and #switched == 1 and #imported == 1, "preview changed profiles")
+    M.frame:Hide()
+    core.OpenOptionsFromLauncher = launch
+end
 mw.env.MSUF_CreateProfile, mw.env.MSUF_SwitchProfile = createProfile, switchProfile
 -- Leaving the card while Suite Setup is still owed says where it waits.
 local said, statusFeedback = {}, M.ShowStatusFeedback
