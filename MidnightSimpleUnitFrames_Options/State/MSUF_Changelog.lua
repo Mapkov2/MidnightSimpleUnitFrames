@@ -8,7 +8,7 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "39BE4B3E0BE19003807092FACCCE4C931B2813EA62BC0068396BE8DFAA9FA58A",
+    sourceSha256 = "090DCC9576FC4AED7492D62F758D24FBDAB1BF9B88004B01ADBFC8DC4360ABC7",
     currentVersion = "8.0.0-alpha10",
     historyFromVersion = "7.0.4",
     previousVersion = "7.0.51",
@@ -51,6 +51,7 @@ local data = {
                         "Updated Frame Defaults and per-frame overrides. The shared bar mode now warns that it resets individual modes. Empty text positions explain why font size is unavailable.",
                         "Improved detached power text contrast on bright fills and kept text slots aligned when changing bar layout. Detaching a castbar preserves its screen position.",
                         "Fixed name color swatches mixing local and inherited colors. Party, Raid and Mythic Raid editors use their own palettes, including health, power and dead or offline backgrounds where enabled.",
+                        "The search index uses less memory when it first opens. It now builds the full search text for each setting on demand.",
                         "Updated status icon navigation and fixed spell indicator settings on first access. Refined aura controls, numeric labels, dropdown backgrounds, editor sections and search results.",
                         "On Retail, Brewmasters can show Stagger as a percentage of maximum health when the game makes the values available.",
                     },
