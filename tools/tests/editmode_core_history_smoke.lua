@@ -138,7 +138,8 @@ if arg[3] == "positions" then
         and env.MSUF_DB.gameplay.combatStateOffsetX == -33, "position Cancel All lost entry values")
     -- Real Gameplay menu sliders and movers share the exact core table setter.
     local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
-    local mw = MenuWorld.Open(root, flavor, { page = "gameplay", clientScriptBindings = true,
+    local Open = assert(loadfile(root .. "/tools/tests/menu_entry_view_world.lua"))()
+    local mw = Open(root, flavor, { page = "gameplay", clientScriptBindings = true,
         beforeCore = function(world)
             -- This smoke has no native totem owner; unknown globals are generic proxies.
             world.env.TotemFrame = false

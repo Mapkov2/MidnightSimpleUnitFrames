@@ -1490,7 +1490,9 @@ function M.BeginHistoryTransaction(label, source, scope, announced)
         scope = scope,
         announced = announced,
     }
-    return true
+    -- A drag can outlive its transaction when another control takes over.
+    -- Keep the boolean contract and let the owner check its token on release.
+    return true, historyTransaction
 end
 function M.PrepareHistoryChange(label, source)
     if M.BlockCombatAction() then return nil end

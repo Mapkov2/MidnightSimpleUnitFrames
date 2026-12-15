@@ -113,6 +113,8 @@ function handlers.ProfileChange()
     if M.frame and M.frame:IsShown() then M.RequestRefresh(nil, "profile-change") end
 end
 function handlers.RepaintActivePage(reason)
+    -- Undo and redo restore the profile in place, bypassing aura row setters.
+    M.UnitEditorAuraRows.Invalidate()
     return M.RepaintPageAfterDataChange(M.activeKey, reason)
 end
 function handlers.ShowHistoryFeedback(label)
