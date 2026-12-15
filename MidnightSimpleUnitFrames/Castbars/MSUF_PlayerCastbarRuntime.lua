@@ -1533,7 +1533,7 @@ local function PlayerCastbarOnEventImpl(frame, event, ...)
     if event == "PLAYER_ENTERING_WORLD" then Player.SyncSentEvent(frame, true) end
     if frame.MSUF_testMode then return end
 
-    local eventUnit = select(1, ...)
+    local eventUnit = ...
     if event == "UNIT_SPELLCAST_SENT" then
         CaptureSentTarget(frame, eventUnit, select(2, ...))
         return
