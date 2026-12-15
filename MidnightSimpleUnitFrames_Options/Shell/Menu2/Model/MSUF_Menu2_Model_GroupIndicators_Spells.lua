@@ -34,15 +34,6 @@ local function EnsureSpellDefaults(kind, specKey)
         runtime.EnsureSpecConfig(SpellIndicators(kind), specKey)
     end
 end
-local function SpellConfigFor(kind, specKey, auraName, create)
-    if not (specKey and auraName and auraName ~= "") then return nil end
-    local cfg = SpellIndicators(kind)
-    cfg.specs = cfg.specs or {}
-    if create and not cfg.specs[specKey] then cfg.specs[specKey] = {} end
-    local specCfg = cfg.specs[specKey]
-    if create and specCfg and type(specCfg[auraName]) ~= "table" then specCfg[auraName] = { enabled = true, onlyOwn = true } end
-    return specCfg and specCfg[auraName]
-end
 local function CurrentAuraInfo(kind)
     local runtime, specKey, auraName = SpellIndicatorRuntime(), EffectiveSpellSpec(kind), CurrentSpellAura(kind)
     local trackable = specKey and runtime and runtime.TrackableAuras and runtime.TrackableAuras[specKey]
@@ -253,5 +244,5 @@ Parts.ExternalAutoBlacklistActive = ExternalAutoBlacklistActive
 Parts.InsertSpellAt = InsertSpellAt
 Parts.OrderedTrackable = OrderedTrackable
 Parts.RemoveCustomBuff = RemoveCustomBuff
-Parts.SpellConfigFor = SpellConfigFor
+Parts.SpellConfigFor = M.GroupPage.SpellConfigFor
 Parts.SpellIndicatorRuntime = SpellIndicatorRuntime

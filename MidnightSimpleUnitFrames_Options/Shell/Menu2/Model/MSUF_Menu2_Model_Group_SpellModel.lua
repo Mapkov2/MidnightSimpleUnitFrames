@@ -270,28 +270,49 @@ local function CurrentSpellAura(kind)
     M.gfSpellIndicatorSelection[kind] = selected
     return selected
 end
-local function CurrentSpellConfig(kind, create)
-    local specKey = EffectiveSpellSpec(kind)
-    local auraName = CurrentSpellAura(kind)
+-- Tile and inspector reads share the registry defaults without saving the
+-- entire spec. Only a write may materialize an editable copy of an aura.
+local DISABLED = { enabled = false }
+local function SpellConfigFor(kind, specKey, auraName, create)
     if not (specKey and auraName and auraName ~= "") then return nil end
     local cfg = SpellIndicators(kind)
-    if not cfg.specs[specKey] then
-        if not create then return nil, specKey, auraName end
-        cfg.specs[specKey] = {}
-    end
-    if create and type(cfg.specs[specKey][auraName]) ~= "table" then
-        -- Copy the SpecDefaults shape when materializing so the first write to
-        -- a defaults-only spell keeps its square/bar/frame layout instead of
-        -- collapsing it to the generic icon entry.
-        local gf = GF()
-        local registry = gf and gf.SpellIndicators
-        if registry and type(registry.MaterializeAuraConfig) == "function" then
-            registry.MaterializeAuraConfig(cfg, specKey, auraName)
-        else
-            cfg.specs[specKey][auraName] = { enabled = true, onlyOwn = true }
+    local spec = cfg.specs[specKey]
+    local saved = spec and spec[auraName]
+    local gf = GF()
+    local registry = gf and gf.SpellIndicators
+    local defaults = registry and registry.SpecDefaults and registry.SpecDefaults[specKey]
+    local base = defaults and defaults[auraName]
+    if type(saved) == "table" then
+        -- A legacy record can override just one field. An explicit false
+        -- suppresses the built-in placement or highlight and must survive.
+        if not base or not (saved.placed == nil and base.placed or saved.frame == nil and base.frame
+            or saved.onlyOwn == nil and base.onlyOwn ~= nil) then return saved end
+        local entry = saved
+        if not create then
+            entry = {}
+            for key, value in pairs(saved) do entry[key] = value end
         end
+        if entry.placed == nil and base.placed then entry.placed = create and M.DeepCopy(base.placed) or base.placed end
+        if entry.frame == nil and base.frame then entry.frame = create and M.DeepCopy(base.frame) or base.frame end
+        if entry.onlyOwn == nil then entry.onlyOwn = base.onlyOwn end
+        return entry
     end
-    return cfg.specs[specKey][auraName], specKey, auraName
+    if not create then return saved == false and DISABLED or base end
+    local entry
+    if registry and type(registry.MaterializeAuraConfig) == "function" then
+        entry = registry.MaterializeAuraConfig(cfg, specKey, auraName)
+    else
+        if not spec then spec = {} cfg.specs[specKey] = spec end
+        entry = base and M.DeepCopy(base) or { enabled = true, onlyOwn = true }
+        spec[auraName] = entry
+    end
+    if saved == false then entry.enabled = false end
+    return entry
+end
+local function CurrentSpellConfig(kind, create)
+    local specKey, auraName = EffectiveSpellSpec(kind), CurrentSpellAura(kind)
+    if not (specKey and auraName and auraName ~= "") then return nil end
+    return SpellConfigFor(kind, specKey, auraName, create), specKey, auraName
 end
 local function PlacedConfig(kind, create)
     local cfg = CurrentSpellConfig(kind, create)
@@ -352,6 +373,7 @@ M.Assign(GroupPage, {
     SetCurrentSpellAura = SetCurrentSpellAura,
     ClearCurrentSpellAura = ClearCurrentSpellAura,
     CurrentSpellAura = CurrentSpellAura,
+    SpellConfigFor = SpellConfigFor,
     CurrentSpellConfig = CurrentSpellConfig,
     PlacedConfig = PlacedConfig,
     FrameEffectConfig = FrameEffectConfig,

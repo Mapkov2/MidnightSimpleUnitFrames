@@ -10,7 +10,6 @@ local CountCustomBuffs = Parts.CountCustomBuffs
 local CurrentScope = Parts.CurrentScope
 local CurrentSpellAura = Parts.CurrentSpellAura
 local EffectiveSpellSpec = Parts.EffectiveSpellSpec
-local EnsureSpellDefaults = Parts.EnsureSpellDefaults
 local InsertSpellAt = Parts.InsertSpellAt
 local IsCustomBuffEntry = Parts.IsCustomBuffEntry
 local OrderedTrackable = Parts.OrderedTrackable
@@ -342,7 +341,6 @@ function SpellTileGrid:Refresh()
     local kind = CurrentScope()
     local indicatorsOn = SpellIndicators(kind).enabled == true
     local runtime, specKey = SpellIndicatorRuntime(), EffectiveSpellSpec(kind)
-    if specKey then EnsureSpellDefaults(kind, specKey) end
     local siCfg = SpellIndicators(kind)
     local trackable = specKey and OrderedTrackable(runtime, siCfg, specKey) or {}
     local selected = CurrentSpellAura(kind)

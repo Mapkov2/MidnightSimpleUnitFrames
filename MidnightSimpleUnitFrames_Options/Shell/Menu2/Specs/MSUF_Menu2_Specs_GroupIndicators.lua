@@ -19,19 +19,23 @@ local RECORD_SET = "Edits a composite record with conversion, subtype defaults o
 local DISPEL_PREVIEW_SET = "Changes preview or editor selection state through its existing owner."
 local ONLY_MINE_SET = "Resolves the currently selected record or text slot at input time."
 local WEAKENED_SOUL_DUPLICATES_REASON = "The debuff filter workaround for Weakened Soul cannot hide duplicate icons."
--- The first edit of Only show my casts materializes this spell's stock placement and frame effect.
-local ONLY_MINE_COMPANIONS = {
-    "gf_{scope}.spellIndicators.specs.{spec}.{spell}._msufCustomOnlyOwnExplicit",
-    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.enabled",
-    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.type",
-    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.anchor",
-    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.x",
-    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.y",
-    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.size",
-    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.frame.type",
-    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.frame.color",
-    "gf_{scope}.spellIndicators.specs.{spec}.{spell}.frame.priority",
-}
+-- A first edit of a registry spell also stores its stock placement and frame effect.
+local function SpellDefaults(field)
+    return {
+        "gf_{scope}.spellIndicators.specs.{spec}.{spell}." .. field,
+        "gf_{scope}.spellIndicators.specs.{spec}.{spell}.enabled",
+        "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.type",
+        "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.anchor",
+        "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.x",
+        "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.y",
+        "gf_{scope}.spellIndicators.specs.{spec}.{spell}.placed.size",
+        "gf_{scope}.spellIndicators.specs.{spec}.{spell}.frame.type",
+        "gf_{scope}.spellIndicators.specs.{spec}.{spell}.frame.color",
+        "gf_{scope}.spellIndicators.specs.{spec}.{spell}.frame.priority",
+    }
+end
+local ONLY_MINE_COMPANIONS = SpellDefaults("_msufCustomOnlyOwnExplicit")
+local LAYER_COMPANIONS = SpellDefaults("onlyOwn")
 
 local GP, Bars, Icons, CustomOwner, P
 
@@ -222,25 +226,16 @@ local function When(field)
     WHEN[gate] = field
     return gate
 end
--- The page's section refresh materializes the shown spec's saved defaults before it reads them; the editor does it once per repaint
--- (and when the group changes) while the Spell indicators part is the open one: listing the part (its switch in the part list) or
--- browsing the other parts must not write the profile. The call names the group itself, so it runs before the row's group is entered.
 local SPELL_PART = "Spell indicators"
-local ensured, shown = {}, {}
+local shown = {}
 local function SelectionMoved(kind)
     local aura, multi = M.gfSpellIndicatorSelection, M.gfSpellMultiSpecSelection
     return shown.aura ~= (aura and aura[kind]) or shown.multi ~= (multi and multi[kind])
 end
 local function SpellInvoke(env)
-    local group, ui, unit = Specs.GroupInvoker(env.unit), env.ui, env.unit
+    local group, ui = Specs.GroupInvoker(env.unit), env.ui
     return function(fn, ...)
         local revision = ui and ui.controlRevision
-        if ui and ui.inspectedKey == SPELL_PART and (ensured.ui ~= ui or ensured.revision ~= revision or ensured.unit ~= unit) then
-            ensured.ui, ensured.revision, ensured.unit = ui, revision, unit
-            local kind = Group(unit)
-            P.EnsureSpellDefaults(kind, P.EffectiveSpellSpec(kind))
-            shown.ui = nil -- the defaults change the state
-        end
         local field = ui and WHEN[fn]
         if not field then return group(fn, ...) end
         local scope = ...
@@ -490,9 +485,10 @@ end
 local function SelectedLayer(ctx, def, group)
     return Own(ctx, def, Meta(ctx, PathOf(def), nil, 1), { customSetReason = RECORD_SET,
         setting = Schema.Record({ "gf_{scope}.spellIndicators.specs.{spec}.{spell}.layer", "gf_{scope}.spellIndicators.layer" }),
-        get = function() return tonumber(P.SelectedSpellConfigTable().layer) or def[3] end,
+        companionWrites = LAYER_COMPANIONS,
+        get = function() return tonumber(P.SelectedSpellConfigTable(false).layer) or def[3] end,
         set = function(value)
-            local record, layer = P.SelectedSpellConfigTable(), math.floor((tonumber(value) or def[3]) + 0.5)
+            local record, layer = P.SelectedSpellConfigTable(true), math.floor((tonumber(value) or def[3]) + 0.5)
             if record.layer == layer then return end
             record.layer = layer
             GP.QueueGF(group, "visual")
@@ -524,6 +520,10 @@ local function SpellRows()
     local cooldownText, swipe, stacks, duration = When("cooldownTextOn"), When("swipeOn"), When("stacksOn"), When("durationOn")
     local W = M.Widgets
     local function State() return CurrentState(GP.CurrentScope()) end
+    local function MissingSpell()
+        local state = State()
+        if state.on and not state.has then return M.Tr("No spells for current spec"), "Spec", "value" end
+    end
     local multiReason = W.SetValueReason("Spec", "Multi-Spec", function() return not State().on or State().multi end)
     local trackedReason = W.ReasonChain(multiReason,
         W.SetValueReason("Multi-Spec Entry", "Specific spec", function() return not State().multiOn or State().trackedOn end))
@@ -540,6 +540,9 @@ local function SpellRows()
     local durationReason = W.TurnOnReason("Show Duration Bar", function() return not State().on or State().durationOn end)
     local rows = {}
     local function Add(options, prefix, row)
+        if options == selected or options == placed or options == frame then
+            row.reason = row.reason and W.ReasonChain(MissingSpell, row.reason) or MissingSpell
+        end
         row.options, row.path = options, row.path or prefix .. row[2]
         rows[#rows + 1] = row
     end
@@ -559,7 +562,7 @@ local function SpellRows()
     -- Edit Spell: the selected spell's own record. These tuples are built before any group exists, so their reads and writes name the
     -- scope ambiently: every one of them runs inside SpellInvoke, which pins the row's own group (Specs.GroupInvoker).
     Add(selected, "spell.selected.", { "dropdown", "aura", nil, { "Choose spell", function() return P.SpellAuraValues(P.CurrentScope()) end },
-        path = "spell.selected_aura", classification = "ephemeral", writeTargets = Schema.Record({ "gf_{scope}.spellIndicators.specs.{spec}" }),
+        path = "spell.selected_aura", enabled = has, classification = "ephemeral", writeTargets = Schema.Record({ "gf_{scope}.spellIndicators.specs.{spec}" }),
         customSetReason = SELECTION_SET, get = function() return P.CurrentSpellAura(P.CurrentScope()) end,
         set = function(value)
             P.SetCurrentSpellAura(P.CurrentScope(), value)
@@ -572,7 +575,10 @@ local function SpellRows()
         get = P.OnlyMineGet, customSetReason = ONLY_MINE_SET, companionWrites = ONLY_MINE_COMPANIONS, set = P.OnlyMineSet, enabled = has })
     Add(selected, "spell.selected.", { "toggle", "autoBlacklist", false, { "Hide duplicate Buff icon" }, path = "spell.selected.auto_blacklist",
         uncheckedNil = true, get = P.AutoBlacklistGet, accept = P.AutoBlacklistAccept, enabled = When("blacklistOn"),
-        reason = function() return CurrentState(GP.CurrentScope()).weakened and M.Tr(WEAKENED_SOUL_DUPLICATES_REASON) or nil end,
+        -- A native filter has no setting to link to. Explain it once on hover.
+        reason = function(_, linkOnly)
+            if not linkOnly and CurrentState(GP.CurrentScope()).weakened then return M.Tr(WEAKENED_SOUL_DUPLICATES_REASON) end
+        end,
         tip = Specs.Tip("Hide duplicate Buff icon", "Hides this aura from the regular Buff icons while this spell indicator is enabled. "
             .. "External-defensive Spell Icons follow the active External Defensives container's Auto-blacklist from Buffs setting.",
             { hook = true, titleAsLine = true, labelHit = true, enabled = function(widget) return M.Widgets.DisabledReasonText(widget) == nil end }) })

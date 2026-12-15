@@ -1,0 +1,98 @@
+-- Merely viewing spell indicators must leave even a never-used spec untouched.
+local root, client = assert(arg[1]):gsub("\\", "/"), arg[2] or "Mainline"
+local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+local State = assert(loadfile(root .. "/tools/tests/profile_state_harness.lua"))()
+local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
+local mw = World.Open(root, client, { clientScriptBindings = true, nativeButtonLifecycle = true,
+    beforeCore = function(world)
+        World.InstallNativeUnitInputs(world)
+        world.env.C_EncodingUtil = codec.New()
+        world.env.Enum = setmetatable({ CompressionMethod = codec.CompressionMethod, CompressionLevel = codec.CompressionLevel },
+            { __index = world.env.Enum })
+    end })
+local M, core, env = mw.M, mw.core, mw.env
+local function settle() mw:RunTimers(20000) end
+local function snapshot() return State.Literal(env.MSUF_GlobalDB.profiles) end
+local P = M.GroupIndicatorsParts
+local registry = M.GroupPage.GF().SpellIndicators
+local function Read(ui)
+    local scope = ui.scope
+    local cfg = M.EnsureDB()["gf_" .. scope].spellIndicators
+    local spec = P.EffectiveSpellSpec(scope)
+    local before, writes, undo = snapshot(), core.ApplyService.writeSerial, M.GetHistoryState().undoCount
+    local prior = cfg.specs[spec]
+    for _, mode in ipairs({ "basics", "all" }) do
+        assert(ui:SelectPart("Spell indicators", true, nil, mode))
+        ui:RefreshSelection()
+        settle()
+        assert(cfg.specs[spec] == prior, "opening " .. scope .. " created " .. tostring(spec))
+        assert(before == snapshot(), "opening Spell indicators changed a profile")
+    end
+    assert(writes == core.ApplyService.writeSerial and undo == M.GetHistoryState().undoCount)
+end
+Read(Rows.Open(mw, "party"))
+Read(Rows.Open(mw, "raid"))
+
+-- A built-in spell must show its real default shape and size while still
+-- absent from the profile. A first edit should materialize only that spell.
+local ui = Rows.Open(mw, "party", "Whole group")
+local cfg = M.EnsureDB().gf_party.spellIndicators
+local spec, spell, original
+for key, entries in pairs(registry.SpecDefaults) do
+    for _, info in ipairs(registry.TrackableAuras[key] or {}) do
+        local entry = entries[info.name]
+        if entry and entry.placed and entry.placed.size and entry.enabled ~= false
+            and (not original or entry.placed.type == "square") then
+            spec, spell, original = key, info.name, entry
+        end
+    end
+end
+assert(original, "client has no default spell to inspect")
+cfg.spec, cfg.enabled, cfg.specs = spec, true, {}
+P.SetCurrentSpellAura("party", spell)
+local defaults = State.Literal(registry.SpecDefaults)
+M.SyncExternalHistoryState()
+local clean = snapshot()
+Read(ui)
+local function Row(id)
+    local key = "menu2.gf_auras.group.spell." .. id
+    for _, row in ipairs(ui.partByKey["Spell indicators"].settings) do
+        if row.control == key then
+            assert(ui:Reveal("party", "Spell indicators", row))
+            settle()
+            local control = assert(ui.unitEditorWidgets[row.key])
+            assert(control:IsVisible() and control:IsEnabled())
+            return control
+        end
+    end
+    error("missing " .. id)
+end
+assert(Row("placed.size"):GetValue() == original.placed.size)
+local slider = Row("selected.layer")
+assert(clean == snapshot() and not cfg.specs[spec], "reading the selected layer created the spell")
+local desired = slider:GetValue() == 15 and 14 or 15
+slider:SetValue(desired)
+World.FireScript(slider, "OnValueChanged", desired)
+settle()
+local saved = assert(cfg.specs[spec] and cfg.specs[spec][spell])
+assert(saved.layer == desired and saved.placed.type == original.placed.type and saved.placed.size == original.placed.size)
+assert(saved.placed ~= original.placed, "the editable spell shares its placement with the registry")
+for aura in pairs(cfg.specs[spec]) do assert(aura == spell, "one edit stored the entire spec") end
+assert(M.Undo())
+settle()
+assert(not M.EnsureDB().gf_party.spellIndicators.specs[spec], "undoing a first edit recreated the spell")
+-- Older profiles may store only one override or explicitly hide a shape.
+cfg = M.EnsureDB().gf_party.spellIndicators
+local partial = { enabled = true, layer = 12 }
+cfg.specs[spec] = { [spell] = partial }
+P.SetCurrentSpellAura("party", spell)
+local inherited = assert(P.CurrentSpellConfig("party", false))
+assert(inherited.layer == 12 and inherited.placed.type == original.placed.type and partial.placed == nil)
+partial.placed, partial.frame = false, false
+assert(P.PlacedConfig("party", false) == false and P.FrameEffectConfig("party", false) == false)
+partial.placed, partial.frame = nil, nil
+local editable = assert(P.PlacedConfig("party", true))
+assert(editable == partial.placed and editable ~= original.placed and editable.type == original.placed.type)
+assert(defaults == State.Literal(registry.SpecDefaults), "shared spell defaults changed")
+print("menu_spell_indicators_cold_read_smoke " .. client .. ": pass")

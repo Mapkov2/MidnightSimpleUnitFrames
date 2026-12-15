@@ -214,8 +214,8 @@ local function SpellCommands()
     }
 end
 -- The record the selected spell's Layer slider edits: the spell's own, or the section's while no spell is selected.
-local function SelectedSpellConfigTable()
-    return CurrentSpellConfig(CurrentScope(), true) or SpellIndicators(CurrentScope())
+local function SelectedSpellConfigTable(create)
+    return CurrentSpellConfig(CurrentScope(), create) or SpellIndicators(CurrentScope())
 end
 Parts.SpellCommands, Parts.SelectedSpellConfigTable = SpellCommands, SelectedSpellConfigTable
 -- Preview all spells: menu state of the shown group, read by the group preview and set by the editor's row.
