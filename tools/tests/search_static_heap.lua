@@ -91,4 +91,24 @@ if not measure then
     assert(index.Advance(debugprofilestop() + 0.01) == false, "reopen synchronously decoded everything")
     while not index.Advance(debugprofilestop() + 2) do end
     assert(#index.GetRecords() == count, "closed index did not rebuild")
+    -- Compare against the generated columns independently of the row accessors.
+    -- A wrong prefix or contract can otherwise agree with its own decoded ID.
+    if M.Search.StaticIndexContextBlob and locale == "enUS" then
+        local dictionary, countChecked = {}, 0
+        for line in M.Search.StaticIndexContextBlob:gmatch("[^\n]+") do
+            dictionary[#dictionary + 1] = line
+        end
+        for line in M.Search.StaticIndexBlob:gmatch("[^\n]+") do
+            local fields = {}
+            for value in (line .. "\t"):gmatch("([^\t]*)\t") do fields[#fields + 1] = value end
+            local prefix, suffix = fields[8]:match("^@(%d+):(.*)$")
+            local contract = fields[11]:match("^@(%d+)$")
+            countChecked = countChecked + 1
+            local row = index.GetRecords()[countChecked]
+            assert(row.searchIdentity == dictionary[tonumber(prefix)] .. suffix, "wrong packed search identity")
+            assert(index.TargetField(row, "prepareContracts") == dictionary[tonumber(contract)],
+                "wrong search preparation contract")
+        end
+        assert(countChecked == count, "source and decoded row counts differ")
+    end
 end

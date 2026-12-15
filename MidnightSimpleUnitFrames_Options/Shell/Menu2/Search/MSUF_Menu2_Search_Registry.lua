@@ -727,8 +727,11 @@ BuildRegistrySearchRecord = function(entry, pageInfos)
                 identityKey = data[3],
                 controlPath = data[4],
                 label = entry.label,
-                prepareKind = prepareKind, prepareValue = prepareValue,
             }
+            -- Most controls need no view preparation. Keep the common target
+            -- within eight hash slots instead of reserving sixteen for every row.
+            if prepareKind ~= nil then rec.exactTarget.prepareKind = prepareKind end
+            if prepareValue ~= nil then rec.exactTarget.prepareValue = prepareValue end
         end
 
     end

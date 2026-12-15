@@ -65,10 +65,18 @@ end
 
 local function RowIdentity(store, id)
     local offsets = store.columns[5]
-    if not store.identities then return offsets[id] end
-    local i = (id - 1) * 2 + 1
-    local a, b, c, d = offsets:byte(i, i + 3)
-    return store.identities:sub(a + b * 256, c + d * 256 - 1)
+    local suffix
+    if store.identities then
+        local i = (id - 1) * 2 + 1
+        local a, b, c, d = offsets:byte(i, i + 3)
+        suffix = store.identities:sub(a + b * 256, c + d * 256 - 1)
+    else
+        suffix = offsets[id]
+    end
+    if not store.prefixes then return suffix end
+    local prefixes = store.prefixes
+    local prefix = PackedValue(prefixes, id)
+    return prefix .. suffix
 end
 
 -- A row is just its numeric ID. All immutable fields live in dense columns;
@@ -87,7 +95,13 @@ local function ColumnField(row, key)
     if column then
         if column >= 11 then
             local preparation = PackedValue(store.preparations, id)
-            return preparation and preparation[column - 10]
+            local value = preparation and preparation[column - 10]
+            -- Generated contracts point into the shared context. Inline indexes keep literal text.
+            if column == 12 and type(value) == "number" then
+                local blob = store.contextBlob
+                return blob:sub(value, (blob:find("\n", value, true) or (#blob + 1)) - 1)
+            end
+            return value
         end
         if column == 2 or column == 10 then return PackedValue(store.columns[column], id) end
         return store.columns[column][id]
@@ -336,7 +350,9 @@ local function ContextValue(decoder, id)
     assert(id and id >= 1, "Search context reference is missing")
     while #decoder.contextValues < id do
         local index = #decoder.contextValues + 1
-        local value = assert(decoder.contextLines(), "Search context is missing")
+        local start, value = decoder.contextLines()
+        assert(value, "Search context is missing")
+        decoder.contextOffsets[index] = start
         decoder.contextValues[index] = value
     end
     return decoder.contextValues[id]
@@ -344,7 +360,9 @@ end
 
 local function ContextText(decoder, value)
     if not decoder.contextValues or value == "" then return value end
-    return ContextValue(decoder, tonumber(value:match("^@(%d+)$")))
+    local id = tonumber(value:match("^@(%d+)$"))
+    local text = ContextValue(decoder, id)
+    return text, decoder.contextOffsets[id]
 end
 
 local function ContextWordToken(tokens, token)
@@ -365,9 +383,10 @@ local function ContextWords(decoder, value)
 end
 
 local function ContextIdentity(decoder, value)
-    if not decoder.contextValues then return value end
+    if not decoder.contextValues then return value, nil, value end
     local id, suffix = value:match("^@(%d+):(.*)$")
-    return ContextValue(decoder, tonumber(id)) .. suffix
+    local prefix = ContextValue(decoder, tonumber(id))
+    return prefix .. suffix, prefix, suffix
 end
 
 -- Each block retains one string instead of one interned string per control.
@@ -394,6 +413,7 @@ end
 local function FinishColumnBlock(store)
     if not store then return end
     FinishIdentityColumn(store)
+    if store.prefixes then FinishPackedColumn(store.prefixes) end
     FinishPackedColumn(store.columns[2])
     FinishPackedColumn(store.columns[10])
     FinishPackedColumn(store.preparations)
@@ -404,12 +424,14 @@ local function DecodeLine(decoder, line)
     local pageKey, label, kind, settingKey, actionKey, hint, labelNorm, searchIdentity,
         exactSectionId, exactTargetKinds, exactTargetContracts, haystack =
         line:match("^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(.*)$")
+    local contractStart, identityPrefix, identitySuffix
     if pageKey then
         pageKey, label, kind = ContextText(decoder, pageKey), ContextText(decoder, label), ContextText(decoder, kind)
         hint, labelNorm = ContextText(decoder, hint), ContextText(decoder, labelNorm)
-        searchIdentity = ContextIdentity(decoder, searchIdentity)
+        searchIdentity, identityPrefix, identitySuffix = ContextIdentity(decoder, searchIdentity)
         exactSectionId = ContextText(decoder, exactSectionId)
-        exactTargetKinds, exactTargetContracts = ContextText(decoder, exactTargetKinds), ContextText(decoder, exactTargetContracts)
+        exactTargetKinds = ContextText(decoder, exactTargetKinds)
+        exactTargetContracts, contractStart = ContextText(decoder, exactTargetContracts)
     end
     if pageKey and pageKey ~= "" then
         -- The compact extension keeps the twelve TSV columns and accepts older
@@ -465,6 +487,7 @@ local function DecodeLine(decoder, line)
             -- Each group of rows owns its columns while keeping the public row IDs consecutive.
             local columns = { {}, PackedColumn(), {}, {}, {}, {}, {}, {}, {}, PackedColumn() }
             rowMeta = { __index = RecordField, columns = columns, preparations = PackedColumn(), invalidControls = {},
+                contextBlob = Search.StaticIndexContextBlob, prefixes = identityPrefix and PackedColumn(),
                 offset = count - 1, _staticColumns = true }
             decoder.rowMeta = rowMeta
         end
@@ -477,7 +500,10 @@ local function DecodeLine(decoder, line)
         columns[1][id] = labelInfo
         PutPackedValue(columns[2], id, kind ~= "" and kind or "control")
         columns[3][id] = hintInfo
-        columns[5][id], columns[7][id] = searchIdentity, haystack
+        -- Generated rows share a long page and control prefix. Pack it once
+        -- per block and keep just the suffix in the compact identity string.
+        if identityPrefix then PutPackedValue(rowMeta.prefixes, id, identityPrefix) end
+        columns[5][id], columns[7][id] = identitySuffix, haystack
         columns[8][id] = settingKey ~= "" and settingKey or nil
         columns[9][id] = actionKey ~= "" and actionKey or nil
         PutPackedValue(columns[10], id, exactSectionId ~= "" and exactSectionId or nil)
@@ -488,7 +514,7 @@ local function DecodeLine(decoder, line)
             if not preparation or preparation[1] ~= kinds
                 or preparation[3] ~= prepareKind or preparation[4] ~= prepareValue then
                 -- Controls can share a contract but select different views through their setting key.
-                preparation = { kinds, exactTargetContracts ~= "" and exactTargetContracts or nil,
+                preparation = { kinds, contractStart or exactTargetContracts ~= "" and exactTargetContracts or nil,
                     prepareKind, prepareValue }
                 decoder.preparationsByContract[exactTargetContracts] = preparation
             end
@@ -512,7 +538,7 @@ local function Decode(deadline)
             labels = {}, hints = {}, preparationsByContract = {}, translations = {},
             locale = Search.Text.SearchEffectiveLocale and Search.Text.SearchEffectiveLocale(), metadata = {},
             contextValues = Search.StaticIndexContextBlob and {},
-            contextLines = (Search.StaticIndexContextBlob or ""):gmatch("[^\n]+"),
+            contextOffsets = {}, contextLines = (Search.StaticIndexContextBlob or ""):gmatch("()([^\n]+)"),
             metadataLines = (Search.StaticIndexMetadataBlob or ""):gmatch("[^\n]+"),
             keys = (Search.StaticIndexLocaleKeys or ""):gmatch("[^\n]+") }
         decoder.wordTokens = setmetatable({ _decoder = decoder }, { __index = ContextWordToken })
