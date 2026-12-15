@@ -596,6 +596,8 @@ local function PrepareQueryTargets(locale)
     for phrase, target in pairs(SearchData.CONTROL_QUERY_TARGETS or {}) do
         exactQueryTargets[NormalizeSearchText(phrase)] = target
     end
+    AddQuerySubjects("", "Role Icon", "role icon")
+    AddQuerySubjects("", "Ready Check", "ready check")
     local languages = SearchData.CONTROL_QUERY_LANGUAGES
     local language = languages and languages[locale]
     AddQueryFrames(queryFrames, COMMON_FRAMES)
@@ -849,6 +851,7 @@ end
 local function MatchesExactQueryTarget(rec, target)
     if not target then return false end
     if target.pageKey and rec.key ~= target.pageKey then return false end
+    if target.controlId then return Search.StaticIndex.TargetField(rec, "controlId") == target.controlId end
     if target.pageKey and not target.controlSuffix then return rec.kind == "page" end
     local field = Search.StaticIndex.TargetField
     if target.settingKey then return field(rec, "settingKey") == target.settingKey end
@@ -1066,7 +1069,8 @@ end
 -- shows the typed word keeps the query as typed. The same job continues with
 -- the split query; it keeps the first results in case the split finds none.
 function SearchIndexBuild.CompoundRetry(context, curated, job, sourcePage)
-    if job and job.compound then return nil end
+    -- A known compound can name one exact switch. Splitting it would discard that match.
+    if (job and job.compound) or (curated[1] and curated[1].exactQueryHit) then return nil end
     local split, compounds = SearchCompoundQuery(context.normalized)
     if not split then return nil end
     for i = 1, #compounds do

@@ -215,7 +215,7 @@ def audit(evidence, root):
     return proven, total, issues
 
 
-def projection_hash(evidence, root):
+def portable_projection(evidence, root):
     """Debug setter locations may name this checkout; never bind its directory."""
     prefix = str(root.resolve())
     variants = {prefix, prefix.replace("\\", "/"), prefix.replace("/", "\\")}
@@ -228,7 +228,12 @@ def projection_hash(evidence, root):
         if isinstance(value, dict):
             return {key: portable(item) for key, item in value.items()}
         return value
-    return hashlib.sha256(json.dumps(portable(evidence), sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return portable(evidence)
+
+
+def projection_hash(evidence, root):
+    data = portable_projection(evidence, root)
+    return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
 def make_receipt(evidence, root):
@@ -485,7 +490,9 @@ def generate(root, lua, refresh_indexes=False):
                             ignore=shutil.ignore_patterns("__pycache__", "menu_schema_coverage.json"))
         if source_hash(stage) != original:
             raise ValueError("sources changed while staging the search refresh")
-        evidence = build_projection(stage, lua, refresh_indexes=True)
+        # Store the same path-independent locations that the receipt hashes.
+        # The temporary directory no longer exists when the checkout verifies it.
+        evidence = portable_projection(build_projection(stage, lua, refresh_indexes=True), stage)
         _, _, issues = audit(evidence, stage)
         if issues:
             raise ValueError("cannot publish invalid search projection: " + "; ".join(issues[:8]))

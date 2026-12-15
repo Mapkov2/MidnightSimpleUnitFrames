@@ -72,7 +72,9 @@ local hot = {
     -- closures or tables to their event/animation callbacks.
     -- 2026-12-12: AnimateWindowLayout reuses one animLayout scratch table (0 per-frame alloc),
     -- skips the duplicate final-frame ApplyRawFrameLayout, and stops immediately on combat lock.
-    { "MSUF_Menu2_Window.lua", "AnimateWindowLayout", 2598537324 },
+    -- The current minimize/restore morph scales the window and fades the bar.
+    -- Moving the bar and Edit Mode controls to Chrome preserves this callback.
+    { "MSUF_Menu2_Window.lua", "AnimateWindowLayout", 1049082716 },
     { "MSUF_Menu2_Window.lua", "InstallWindowDragInteractions", 1014960673 },
     { "Tools/MSUF_Menu2_Tools_GroupIndicators_Spells.lua", "SpellTilePendingDragOnUpdate", 3826771942 },
     { "Tools/MSUF_Menu2_Tools_AuraLists_Blacklists.lua", "EnsureAuraCombatScanner", 1504377539 },
@@ -107,9 +109,13 @@ end
 -- 8.0 search rebuild: re-pinned after static index refresh (5104 Mainline / 4429 Classic, 0 rows lost).
 -- The 8.0 index includes the Frame Defaults controls as well as the unit options below.
 -- Each family adds five glow choices, twelve aura opacity sliders, resource alignment and the GCD switch and color.
+-- Both indexes retain every control identity and add the Arena trinket
+-- and Player class resource preview shortcuts. The shared detached width mode and the nine unit widths
+-- have updated help metadata. None of the unit sliders selects a global mode on the user's behalf.
+-- Nine unit anchor triplets and the player castbar detach, spell size and time size controls.
 local indexes = {
-    { "", 5395, 1788589139 },
-    { "_Classic", 4713, 1917147000 },
+    { "", 5429, 662435221 },
+    { "_Classic", 4747, 3076862603 },
 }
 local moved = {
     { "opt_colors", "workbench_accessibility", "accessibility", "preview review" },
@@ -124,6 +130,11 @@ local function CheckMovedActions(decoded)
         assert(columns[1] ~= "profile_tools", "obsolete workbench page still owns indexed actions")
         assert(columns[1] ~= "edit_selection", "retired alignment page remains indexed")
         rows[columns[8]] = columns
+    end
+    for page, part in pairs({ uf_arena = "arenatrinket", uf_player = "classpower" }) do
+        local id = "menu2." .. page .. ".unit.preview.handle." .. part .. ".open_settings"
+        local shortcut = rows["id\031" .. page .. "\031" .. id:gsub("%.", "%%2E")]
+        assert(shortcut and shortcut[1] == page and shortcut[3] == "button", "missing preview shortcut: " .. id)
     end
     for _, owner in ipairs(moved) do
         for suffix in owner[4]:gmatch("%S+") do
@@ -144,14 +155,25 @@ for _, row in ipairs(indexes) do
     assert(tonumber(source:match("StaticIndexRecordCount = (%d+)")) == row[2], "static search control count changed")
     CheckMovedActions(decoded)
     local glow, opacity, align, gcd = 0, 0, 0, 0
+    local widths, modes, settings = 0, 0, {}
     for _, columns in ipairs(decoded) do
         local id = columns[8]:gsub("%%2E", ".")
+        settings[columns[4]] = true
+        if id:match("%.unit%.power%.detachedpowerbarwidth$") and columns[3] == "slider" then widths = widths + 1 end
+        if columns[4] == "bars.detachedPowerBarWidthMode" and columns[3] == "dropdown" then modes = modes + 1 end
         if id:match("%.msuf2_castbar_glow_mode$") then glow = glow + 1
         elseif id:match("%.layout%.icon%-opacity$") then opacity = opacity + 1
         elseif id:match("%.style%.text%.text%.anchor$") then align = align + 1
         elseif id:find(".castbar.gcd.override.", 1, true) then gcd = gcd + 1 end
     end
     assert(glow == 5 and opacity == 12 and align == 1 and gcd == 2, "unit visual settings missing from search")
+    assert(widths == 9 and modes == 1, "expected one shared width selector and nine unit sliders")
+    for _, unit in ipairs({ "player", "target", "targettarget", "focus", "focustarget", "pet", "pettarget", "boss", "arena" }) do
+        assert(settings[unit .. ".relativePoint"] and settings[unit .. ".offsetX"] and settings[unit .. ".offsetY"],
+            unit .. " anchor fields missing from search")
+    end
+    assert(settings["general.castbarPlayerDetached"] and settings["general.castbarSpellNameFontSize"]
+        and settings["general.castbarTimeFontSize"], "castbar controls missing from search")
     assert(Adler(blob) == row[3], "static search rows changed: " .. row[1])
 end
 print("PASS menu page responsibilities: <=1200 lines; reviewed static search inventory and 8 ownership moves preserved")

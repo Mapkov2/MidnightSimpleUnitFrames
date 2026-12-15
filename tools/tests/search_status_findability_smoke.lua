@@ -71,6 +71,39 @@ for _, case in ipairs(cold) do
     Check(found ~= nil, "cold query " .. case[1] .. " -> " .. tostring(first))
 end
 Check(not M.cache.uf_player and not M.cache.gf_indicators, "cold search built a destination page")
+-- A generic query must lead to the switch, not the shared offsets or an unrelated custom icon.
+for _, case in ipairs({
+    { "role icon", "roleIcon", "Role Icon", "party" },
+    { M.Tr("Raid") .. " " .. M.Tr("Role Icon"), "roleIcon", "Role Icon", "raid" },
+    { M.Tr("Ready Check"), "readyCheckIcon", "Ready Check", "party" },
+    { "raid ready check", "readyCheckIcon", "Ready Check", "raid" },
+    { M.Tr("Role Icon"), "roleIcon", "Role Icon", "party" },
+    { "ready check", "readyCheckIcon", "Ready Check", "party" },
+}) do
+    local row = api.SearchPages(case[1])[1]
+    local setting = "gf_" .. case[4] .. "." .. case[2]
+    Check(row and row.key == "gf_indicators" and row.label == M.Tr(case[3])
+        and index.TargetField(row, "settingKey") == setting, "first result for " .. case[1])
+    if row then
+        local opened, _, exact = api.OpenSearchTarget(row.key, case[1], row.label, nil, row.route, row.exactTarget)
+        Ready()
+        local ui = M.activeKey == "gf_editor" and M.cache.gf_editor.editorUI
+        Check(opened and exact and ui and ui.scope == case[4] and ui.inspectedKey == case[3]
+            and ui.inspectedSetting and ui.inspectedSetting.savedKey == setting, "wrong icon for " .. case[1])
+    end
+end
+for _, query in ipairs({ "leader icon", "group leader icon", "Gruppenleiter" }) do
+    local row = api.SearchPages(query)[1]
+    Check(row and row.key == "uf_player" and index.TargetField(row, "controlId") == "menu2.uf_player.unit.status.indicator.leader",
+        "first result for " .. query)
+    if row then
+        local opened, _, exact = api.OpenSearchTarget(row.key, query, row.label, nil, row.route, row.exactTarget)
+        Ready()
+        local ui = M.activeKey == "uf_editor" and M.cache.uf_editor.editorUI
+        Check(opened and exact and ui and ui.scope == "player" and ui.inspectedSetting
+            and ui.inspectedSetting.status == "leader", "wrong icon for " .. query)
+    end
+end
 local routes = {
     { "player assist icon", "uf_player", "player", "assist" },
     { "player assist icon size", "uf_player", "player", "assist" },

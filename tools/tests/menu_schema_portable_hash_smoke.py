@@ -42,4 +42,14 @@ with tempfile.TemporaryDirectory(prefix="schema-order-") as directory:
         with patch.object(coverage, "sorted", platform_sort, create=True), patch.object(Path, "rglob", platform_glob):
             hashes.append(coverage.source_hash(fixture))
     assert hashes[0] == hashes[1] == expected.hexdigest().upper(), "platform-dependent source hash: " + repr(hashes)
-print("PASS coverage hash: Windows/POSIX input order and independent digest agree")
+    # A refresh builds the indexes in a temporary directory. Moving the result
+    # to the checkout must preserve its digest even when setter paths are absolute.
+    stage = fixture / "menu-index-refresh-example"
+    declaration = {"controls": [{"setter": "@" + stage.as_posix() + "/Options/Preview.lua:68"}]}
+    expected = coverage.projection_hash(declaration, stage)
+    saved = coverage.portable_projection(declaration, stage)
+    assert saved["controls"][0]["setter"] == "@{repo}/Options/Preview.lua:68"
+    assert coverage.projection_hash(saved, fixture) == expected
+    saved["controls"][0]["setter"] = "@{repo}/Options/Preview.lua:69"
+    assert coverage.projection_hash(saved, fixture) != expected
+print("PASS coverage hash: Windows/POSIX input order, staged setters and independent digest agree")

@@ -24,6 +24,10 @@ return function(flavor)
         local row = byId[identity]
         if not row then
             local hint = part or section or ""
+            -- Group status switches all read "Shown". Display the part name in search results.
+            if page == "gf_indicators" and label == "Shown" and part and id:find(".status.indicator.", 1, true) then
+                label = part
+            end
             row = { pageKey = page, controlId = id, label = label, kind = kind or "control", settingKey = key,
                 exactSectionId = section, editorHint = hint, searchIndexed = true, searchMeta = meta,
                 controlPath = id:gsub("^menu2%.", ""):gsub("%.", "/"), contracts = {}, kinds = {}, keys = {}, owners = {}, preparedKeys = {} }
@@ -55,6 +59,11 @@ return function(flavor)
         local label = part.label or part.key
         local kind = s.kind == "tool" and "button" or s.kind
         local row = Add(s.page, s.control, s.label, kind, key, s.section, label, prepare, value, nil, ui.scope)
+        local page = "uf_" .. ui.scope
+        local link = menu.EditorRoutes.PreviewLinks[page]
+        if row and link and link.target == s.control and link.page == s.page then
+            Add(page, link.id, menu.Format("Open %s settings", menu.Tr(link.label)), "button", nil, nil, label)
+        end
         if row and not row.fromEditor then
             row.fromEditor = true
             local specs = menu.EditorSpecs
@@ -64,6 +73,14 @@ return function(flavor)
                 local decl = specs.Resolve(build, { ctx = { key = s.page, refreshers = {} }, setting = s,
                     unit = specs.UnitOf(s, specScope), scope = specScope, width = 300 })
                 local desc = decl and decl.row
+                -- These two outline lists are built only when the user expands the dropdown.
+                -- Capture the built-in choices from the real declaration without opening it at login.
+                if s.control == "menu2.opt.bars.global.outline.texture"
+                    or s.control == "menu2.gf_priority.group.appearance.baroutlinetexture" then
+                    local choices = desc[4][2]
+                    if type(choices) == "function" then choices = choices() end
+                    row.searchMeta = { values = choices }
+                end
                 local tip = desc and desc.tip
                 if type(tip) == "table" and type(tip[2]) == "string" then row.editorHelp = tip[2] end
             end

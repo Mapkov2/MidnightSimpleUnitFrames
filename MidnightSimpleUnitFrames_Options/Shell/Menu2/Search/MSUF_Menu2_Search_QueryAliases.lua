@@ -686,6 +686,16 @@ local function Destination(key, phrases)
     local target = { settingKey = key }
     for phrase in phrases:gmatch("[^|]+") do Data.CONTROL_QUERY_TARGETS[phrase] = target end
 end
+-- Generic status searches should open an actual icon before listing its default size and offsets.
+Destination("gf_party.roleIcon", "role icon|role icons|rollensymbol|rollensymbole")
+Destination("gf_party.readyCheckIcon", "ready check|ready check icon|readycheck|bereitschaftscheck")
+Destination("player.showRestingIndicator", "resting icon|rested icon|ruhesymbol")
+-- Assist and Leader share showLeaderIcon, so only the control ID identifies the requested part.
+local leader = { pageKey = "uf_player", controlId = "menu2.uf_player.unit.status.indicator.leader" }
+for _, phrase in ipairs({ "leader icon", "group leader icon", "gruppenleiter" }) do
+    Data.CONTROL_QUERY_TARGETS[phrase] = leader
+end
+Data.CONTROL_QUERY_TARGETS.gruppenziel = { pageKey = "gf_indicators", controlId = "menu2.gf_indicators.group.field.targetindicator" }
 Destination("player.showHP", "health numbers|hp numbers|show health numbers|lebensanzeige|lebenspunkte anzeigen")
 Destination("player.textCenter",
     "show percentage|health percentage|show health percentage|hp in percent|leben in prozent|lebenspunkte in prozent|prozent anzeigen")

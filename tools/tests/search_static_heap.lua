@@ -37,6 +37,17 @@ if not measure then
     assert(k == "scope" and v == "all" and setting == nil, "ambiguous wildcard alias changed")
     k, v = resolve("scope=a=*|scope=b=*", nil)
     assert(k == nil and v == nil, "ambiguous preparation guessed a view")
+    for _, pair in ipairs({
+        "unitStatus=statusPetXP=pet.showPetXPBar|unitStatusIndicator=statusPetXP=pet.showPetXPBar",
+        "unitStatusIndicator=statusPetXP=pet.showPetXPBar|unitStatus=statusPetXP=pet.showPetXPBar",
+        { unitStatus = { statusPetXP = "pet.showPetXPBar" }, unitStatusIndicator = { statusPetXP = "pet.showPetXPBar" } },
+    }) do
+        k, v, setting = resolve(pair, "pet.showPetXPBar")
+        assert(k == "unitStatus" and v == "statusPetXP" and setting == "pet.showPetXPBar",
+            "switch and selector lost their shared status route")
+    end
+    assert(not resolve("unitStatus=leader=a|unitStatusIndicator=assist=a", "a"), "guessed a different icon")
+    assert(not resolve("unitStatus=leader=a|unitStatusIndicator=leader=b", nil), "guessed a different setting")
     k, v, setting = resolve({ scope = { party = false, raid = true } }, "foo")
     assert(k == "scope" and v == "raid" and setting == nil, "boolean preparation changed")
 end

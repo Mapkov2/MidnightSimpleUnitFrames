@@ -322,6 +322,8 @@ M.gfScope = "party"
 -- declaration/binding seam so their conversion cannot escape the differential.
 do
     local ctx = { key = "gameplay", refreshers = {}, entry = M.cache.gameplay }
+    M.AdvancedPage.SwitchAt(ctx, M.frame, "Switch fixture", 0, 0, 180, M.AdvancedPage.Gameplay, "lockCombatTimer", false, nil,
+        { controlId = "setter.fixture.table.switch", settingKey = "gameplay.lockCombatTimer" })
     M.AdvancedPage.BindTableDropdown(ctx, M.frame, "Choice fixture", { { value = "none", text = "None" },
         { value = "player", text = "Player" } }, 220, M.AdvancedPage.Gameplay, "combatTimerAnchor", "none", nil,
         { controlId = "setter.fixture.table.choice", settingKey = "gameplay.combatTimerAnchor" })

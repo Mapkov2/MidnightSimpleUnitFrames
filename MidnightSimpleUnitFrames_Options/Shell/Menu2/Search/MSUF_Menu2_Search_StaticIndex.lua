@@ -95,7 +95,13 @@ local function ColumnField(row, key)
     if column then
         if column >= 11 then
             local preparation = PackedValue(store.preparations, id)
-            return preparation and preparation[column - 10]
+            local value = preparation and preparation[column - 10]
+            -- Generated contracts point into the shared context. Inline indexes keep literal text.
+            if column == 12 and type(value) == "number" then
+                local blob = store.contextBlob
+                return blob:sub(value, (blob:find("\n", value, true) or (#blob + 1)) - 1)
+            end
+            return value
         end
         if column == 2 or column == 10 then return PackedValue(store.columns[column], id) end
         return store.columns[column][id]
@@ -282,6 +288,12 @@ local function ConsiderPreparation(kind, value, score, ambiguous, picked, k, v, 
         or (setting == "*" or setting == true) and 2
         or (not hasKey and type(setting) == "string") and 1 or 0
     if rank > score then return k, v, rank, false, setting end
+    -- An icon can have both its editor switch and its original selector route.
+    -- Keep its client availability check when both name the very same setting.
+    if rank > 0 and rank == score and value == v and setting == picked and type(setting) == "string" and setting ~= "*"
+        and ((kind == "unitStatus" and k == "unitStatusIndicator") or (kind == "unitStatusIndicator" and k == "unitStatus")) then
+        return "unitStatus", value, score, ambiguous, picked
+    end
     if rank > 0 and rank == score and (kind ~= k or value ~= v) then ambiguous = true end
     return kind, value, score, ambiguous, picked
 end
@@ -392,7 +404,9 @@ local function ContextValue(decoder, id)
     assert(id and id >= 1, "Search context reference is missing")
     while #decoder.contextValues < id do
         local index = #decoder.contextValues + 1
-        local value = assert(decoder.contextLines(), "Search context is missing")
+        local start, value = decoder.contextLines()
+        assert(value, "Search context is missing")
+        decoder.contextOffsets[index] = start
         decoder.contextValues[index] = value
     end
     return decoder.contextValues[id]
@@ -400,7 +414,8 @@ end
 
 local function ContextText(decoder, value)
     if not decoder.contextValues or value == "" then return value end
-    return ContextValue(decoder, tonumber(value:match("^@(%d+)$")))
+    local id = tonumber(value:match("^@(%d+)$"))
+    return ContextValue(decoder, id), decoder.contextOffsets[id]
 end
 
 local function ContextWordToken(tokens, token)
@@ -460,12 +475,14 @@ local function DecodeLine(decoder, line)
     local pageKey, label, kind, settingKey, actionKey, hint, labelNorm, searchIdentity,
         exactSectionId, exactTargetKinds, exactTargetContracts, haystack =
         line:match("^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(.*)$")
+    local contractStart
     if pageKey then
         pageKey, label, kind = ContextText(decoder, pageKey), ContextText(decoder, label), ContextText(decoder, kind)
         hint, labelNorm = ContextText(decoder, hint), ContextText(decoder, labelNorm)
         searchIdentity = ContextIdentity(decoder, searchIdentity)
         exactSectionId = ContextText(decoder, exactSectionId)
-        exactTargetKinds, exactTargetContracts = ContextText(decoder, exactTargetKinds), ContextText(decoder, exactTargetContracts)
+        exactTargetKinds = ContextText(decoder, exactTargetKinds)
+        exactTargetContracts, contractStart = ContextText(decoder, exactTargetContracts)
     end
     if pageKey and pageKey ~= "" then
         -- The compact extension keeps the twelve TSV columns and accepts older
@@ -545,7 +562,8 @@ local function DecodeLine(decoder, line)
             -- Lua doubles a dense array when it fills. Limit the unused tail to the final block.
             -- Each group of rows owns its columns while keeping the public row IDs consecutive.
             local columns = { {}, PackedColumn(), {}, {}, {}, {}, {}, {}, {}, PackedColumn() }
-            rowMeta = { __index = RecordField, columns = columns, preparations = PackedColumn(), invalidControls = {}, rawIdentities = {},
+            rowMeta = { __index = RecordField, columns = columns, preparations = PackedColumn(),
+                contextBlob = Search.StaticIndexContextBlob, invalidControls = {}, rawIdentities = {},
                 offset = count - 1, _staticColumns = true }
             decoder.rowMeta = rowMeta
         end
@@ -570,7 +588,7 @@ local function DecodeLine(decoder, line)
             if not preparation or preparation[1] ~= kinds
                 or preparation[3] ~= prepareKind or preparation[4] ~= prepareValue then
                 -- Controls can share a contract but select different views through their setting key.
-                preparation = { kinds, exactTargetContracts ~= "" and exactTargetContracts or nil,
+                preparation = { kinds, contractStart or exactTargetContracts ~= "" and exactTargetContracts or nil,
                     prepareKind, prepareValue }
                 decoder.preparationsByContract[exactTargetContracts] = preparation
             end
@@ -593,7 +611,7 @@ local function Decode(deadline)
             labels = {}, hints = {}, hintLocalNorms = {}, prepCache = {}, preparationsByContract = {}, translations = {},
             locale = Search.Text.SearchEffectiveLocale and Search.Text.SearchEffectiveLocale(), metadata = {},
             contextValues = Search.StaticIndexContextBlob and {},
-            contextLines = (Search.StaticIndexContextBlob or ""):gmatch("[^\n]+"),
+            contextOffsets = {}, contextLines = (Search.StaticIndexContextBlob or ""):gmatch("()([^\n]+)"),
             metadataLines = (Search.StaticIndexMetadataBlob or ""):gmatch("[^\n]+"),
             keys = (Search.StaticIndexLocaleKeys or ""):gmatch("[^\n]+") }
         decoder.wordTokens = setmetatable({ _decoder = decoder }, { __index = ContextWordToken })
