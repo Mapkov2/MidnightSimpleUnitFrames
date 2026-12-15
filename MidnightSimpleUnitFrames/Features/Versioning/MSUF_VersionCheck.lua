@@ -272,7 +272,7 @@ MSUF.VersionCheck = {
             fakeStr = string_format("%d.%s.%d", parts.major or 0, parts.minorText or "0", (parts.patch or 0) + 1)
         end
         print(string_format(
-            "|cff7aa2f7MSUF|r: |cff888888[DEBUG]|r Simulating update from %s → %s",
+            "|cff7aa2f7MSUF|r: |cff888888[DEBUG]|r Simulating update from %s -> %s",
             tostring(myVersionStr), tostring(fakeStr)
         ))
         PrintUpdateMessage(fakeStr)

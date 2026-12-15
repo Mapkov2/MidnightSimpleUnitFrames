@@ -205,7 +205,7 @@ GP.BuildSpellIndicatorStyleSection = function(ctx, b)
             { rightX + halfRight + 12, -674, halfRight, "LEFT" } },
     }, styleRows, styleControls)
     local swipeDirection = styleControls.cooldownSwipeReverse
-    W.Text(section, M.Format("%s → %s", M.NavPath("auras3_buffs"), Tr("Icon Skin")),
+    W.Text(section, M.Format("%s - %s", M.NavPath("auras3_buffs"), Tr("Icon Skin")),
         leftX, -814, innerW, T.colors.muted)
 
 

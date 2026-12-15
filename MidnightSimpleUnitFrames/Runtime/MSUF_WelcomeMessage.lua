@@ -72,7 +72,7 @@ end
 
 local function PreviewBuildText()
     local text = PlainText(PREVIEW_BUILD_KEY)
-    text = text:gsub("^MSUF 6%.0 RC18", "", 1):gsub("^%s+", "", 1)
+    text = text:gsub("^MSUF 6%.0 RC18", "", 1):gsub("^%s*%-?%s*", "", 1)
     if text:sub(1, #DOT) == DOT then
         text = text:sub(#DOT + 1):gsub("^%s+", "", 1)
     end
