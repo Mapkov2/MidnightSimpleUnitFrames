@@ -155,6 +155,425 @@ return function(world, w)
     Open(group, "priority", "Whole group")
     ByLabel(Palette(group), "Frame outline color").setRGB(.71, .31, .55)
     assert(db.gf_priority.barOutlineColor[1] == .71 and raid.barOutlineColorR == .39)
+    if w.core.Client.IsRetail then
+        -- Both fields replace one style table. Cancel must also restore the
+        -- renderer and layout inheritance, even when both colors were edited.
+        local function CancelBars(ui, scope, lane, key, player)
+            Open(ui, scope, "Buffs")
+            if ui.partOffNow then
+                world.FireScript(assert(ui.turnOnButton), "OnClick", "LeftButton")
+                w:RunTimers()
+            end
+            local button = Header(ui)
+            assert(button:IsEnabled())
+            if player then player.overrideSharedLayout = false end
+            local old = lane[key]
+            M.ClearHistory()
+            local picker = OpenPicker(button)
+            picker:SetOwner(ByLabel(picker.owners, "Aura Bar Fill Color"))
+            picker:Apply(.21, .22, .23)
+            picker:SetOwner(ByLabel(picker.owners, "Outline Color"))
+            picker:Apply(.31, .32, .33)
+            assert(lane[key].fillColor[1] == .21 and lane[key].outlineColor[1] == .31)
+            picker:Finish(true)
+            w:RunTimers()
+            assert(lane[key] == old, "Cancel replaced the original aura bar style")
+            assert(M.GetHistoryState().undoCount == 0, "Cancel left an aura bar change in Undo")
+        end
+        party.auras.renderer, party.auras.buff.auraBarStyle = "NATIVE_12_1", nil
+        CancelBars(group, "party", party.auras.buff, "auraBarStyle")
+        assert(party.auras.renderer == "NATIVE_12_1")
+        local player = db.auras3.perUnit.player
+        player.layoutShared.buffAuraBarStyle = { height = 11 }
+        CancelBars(M.EditorPilot.Open("player", "Buffs"), "player", player.layoutShared, "buffAuraBarStyle", player)
+        assert(player.overrideSharedLayout == false)
+        local pet = M.EditorPilot.Open("pet", "Buffs")
+        Open(pet, "pet", "Buffs")
+        if pet.partOffNow then
+            world.FireScript(assert(pet.turnOnButton), "OnClick", "LeftButton")
+            w:RunTimers()
+        end
+        db.auras3.perUnit.pet = nil
+        M.ClearHistory()
+        local picker = OpenPicker(Header(pet))
+        picker:SetOwner(ByLabel(picker.owners, "Outline Color"))
+        picker:Apply(.31, .32, .33)
+        assert(db.auras3.perUnit.pet.layoutShared.buffAuraBarStyle.outlineColor[1] == .31)
+        picker:Finish(true)
+        w:RunTimers()
+        assert(not db.auras3.perUnit.pet and M.GetHistoryState().undoCount == 0, "Cancel created a pet override")
+    end
+    -- The member frame palette owns the ordinary bar background. Changing a
+    -- swatch must update the rendered mode, and Cancel restores sparse fields.
+    do
+        group = M.GroupEditor.Open("party", "Member frame")
+        Open(group, "party", "Member frame")
+        local current = M.EnsureDB().gf_party
+        current.barBgColorOverride, current.barBgColorMode, current.deadBgEnabled = nil, nil, false
+        w.core.GF.InvalidateCompiledSpecs("party")
+        group:RefreshSelection()
+        local fields = {}
+        for _, row in ipairs(group.partByKey["Member frame"].settings) do fields[row.savedKey] = row end
+        local mode = assert(fields["gf_party.barBgColorMode"])
+        assert(group:Reveal("party", "Member frame", mode))
+        local order = {}
+        for index, entry in ipairs(group.entries) do
+            if entry.setting then order[entry.setting.savedKey] = index end
+        end
+        assert(order["gf_party.barBgFillMode"] < order[mode.savedKey] and order[mode.savedKey] < order["gf_party.deadBgEnabled"]
+            and not order["gf_party.bgR"], "member frame should lead with normal backgrounds and keep the palette")
+        local function Swatch()
+            local dropdown = group.unitEditorWidgets[mode.key]
+            local chip = assert(dropdown.backgroundSwatch, "missing inline background swatch")
+            assert(chip:IsVisible() and chip:IsEnabled() and chip:GetWidth() + dropdown:GetWidth() + 6 <= dropdown:GetParent():GetWidth())
+            return chip
+        end
+        assert(group.unitEditorWidgets[mode.key]:GetValue() == "GLOBAL")
+        local base = w.core.PublicGlobals.MSUF_GetBarBackgroundTintRGBA()
+        assert(Swatch():GetRGB() == base)
+        local other = M.EnsureDB().gf_raid
+        local oldR, oldMode, oldOverride = other.bgR, other.barBgColorMode, other.barBgColorOverride
+        local function Pick()
+            local picker = OpenPicker(Header(group))
+            local owner = ByLabel(picker.owners, "Background Color")
+            picker:SetOwner(owner)
+            return picker, owner
+        end
+        local function Changed(conf)
+            assert(conf.barBgColorMode == "custom" and conf.barBgColorOverride == true, "background picker left inherited mode")
+            assert(conf.bgR == .21 and conf.bgG == .32 and conf.bgB == .43)
+        end
+        local function Inherited(conf, red, blue)
+            assert(conf.barBgColorMode == nil and conf.barBgColorOverride == nil and conf.bgR == red and conf.bgG == .17 and conf.bgB == blue,
+                "cancel or undo seeded a group override")
+        end
+        -- Finish pending client initialization before installing a sparse profile.
+        w:RunTimers()
+        current.bgR, current.bgG, current.bgB = nil, .17, nil
+        M.ClearHistory()
+        local picker = Pick()
+        picker:Apply(.21, .32, .43)
+        Changed(current)
+        assert(Swatch():GetRGB() == .21, "live palette changes left a stale inline background")
+        picker:Finish(true)
+        w:RunTimers()
+        Inherited(current)
+        assert(Swatch():GetRGB() == base, "swatch ignored Cancel")
+        assert(M.GetHistoryState().undoCount == 0)
+        -- Undo restores a fully populated profile, including dormant RGB values.
+        current.bgR, current.bgB = .13, .18
+        M.ClearHistory()
+        picker = OpenPicker(Swatch())
+        assert(picker.owner == ByLabel(picker.owners, "Background Color"), "swatch opened the wrong palette entry")
+        picker:Apply(.21, .32, .43)
+        picker:Finish(false)
+        w:RunTimers()
+        Changed(current)
+        assert(group.unitEditorWidgets[mode.key]:GetValue() == "custom", "background mode still displays Frame Defaults")
+        assert(Swatch():GetRGB() == .21, "swatch did not follow picker")
+        local spec = w.core.GF.GetCompiledSpec("party")
+        local r, g, b = w.core.PublicGlobals.MSUF_GetEffectiveHealthBarBackgroundTintRGBA({ MSUFSpec = spec })
+        assert(r == .21 and g == .32 and b == .43, "rendered group background differs from the picker")
+        local reopened, swatch = Pick()
+        local x, y, z = swatch:GetRGB()
+        assert(x == r and y == g and z == b, "reopened background picker lost the applied tint")
+        reopened:Finish(true)
+        assert(other.bgR == oldR and other.barBgColorMode == oldMode and other.barBgColorOverride == oldOverride)
+        assert(M.Undo())
+        w:RunTimers()
+        Inherited(M.EnsureDB().gf_party, .13, .18)
+        assert(Swatch():GetRGB() == base, "swatch ignored Undo")
+        assert(M.Redo())
+        w:RunTimers()
+        current = M.EnsureDB().gf_party
+        Changed(current)
+        assert(group:Reveal("party", "Member frame", mode))
+        local choose = group.unitEditorWidgets[mode.key]._msuf2CommandAction
+        assert(choose.get() == "custom")
+        choose.set("GLOBAL")
+        w:RunTimers()
+        assert(choose.get() == "GLOBAL" and current.barBgColorMode == nil and not current.barBgColorOverride,
+            "Same as Frame Defaults still renders an override")
+        local defaults, inherited = Pick()
+        local dr, dg, db = w.core.PublicGlobals.MSUF_GetBarBackgroundTintRGBA()
+        local pr, pg, pb = inherited:GetRGB()
+        assert(pr == dr and pg == dg and pb == db, "Frame Defaults picker still shows the dormant swatch")
+        defaults:Finish(true)
+        choose.set("class")
+        w:RunTimers()
+        assert(not group.unitEditorWidgets[mode.key].backgroundSwatch:IsVisible(), "class mode showed a static tint")
+        choose.set("custom")
+        w:RunTimers()
+        Changed(current)
+        assert(Swatch():GetRGB() == .21, "switching to Custom tint lost the local swatch")
+        for _, advanced in ipairs({ false, true }) do
+            local typed = Pick()
+            typed:SetAdvanced(advanced)
+            local edit = advanced and typed.hex or typed.compactHex
+            edit:SetFocus()
+            edit:SetText("#525252")
+            world.FireScript(edit, "OnTextChanged", true)
+            edit:ClearFocus()
+            world.FireScript(edit, "OnEditFocusLost")
+            typed.done:Click("LeftButton")
+            w:RunTimers()
+            local value = 82 / 255
+            assert(current.bgR == value and current.bgG == value and current.bgB == value, "Apply Color lost typed HEX")
+            assert(M.Undo(), "HEX edit has no Undo")
+            w:RunTimers()
+            current = M.EnsureDB().gf_party
+            Changed(current)
+        end
+        picker = Pick()
+        picker:SetAdvanced(true)
+        local red = picker.rgb[1]
+        red:SetText("999")
+        world.FireScript(red, "OnTextChanged", true)
+        world.FireScript(red, "OnEnterPressed")
+        assert(current.bgR == 1 and tonumber(red:GetText()) == 255, "RGB field differs from applied color")
+        for i, value in ipairs({ 11, 77, 125 }) do
+            local field = picker.rgb[i]
+            field:SetText(tostring(value))
+            world.FireScript(field, "OnTextChanged", true)
+            world.FireScript(field, "OnEditFocusLost")
+        end
+        picker.done:Click("LeftButton")
+        w:RunTimers()
+        assert(current.bgR == 11 / 255 and current.bgG == 77 / 255 and current.bgB == 125 / 255, "Apply lost typed RGB")
+        assert(M.Undo(), "RGB edit has no Undo")
+        w:RunTimers()
+        current = M.EnsureDB().gf_party
+        Changed(current)
+        picker = Pick()
+        picker:SetAdvanced(true)
+        picker.hex:SetText("oops")
+        world.FireScript(picker.hex, "OnTextChanged", true)
+        picker.done:Click("LeftButton")
+        assert(picker:IsShown(), "malformed HEX dismissed the picker")
+        picker.hex:SetText("#121212")
+        world.FireScript(picker.hex, "OnTextChanged", true)
+        picker.cancel:Click("LeftButton")
+        Changed(current)
+        -- Modern Raid UI supplies local RGB and an override but inherits the custom mode.
+        current.barBgColorMode = nil
+        current.bgR, current.bgG, current.bgB = .32, .32, .32
+        assert(choose.get() == "custom" and current.barBgColorMode == nil, "preset tint mislabeled as Frame Defaults")
+        local toggle, dead = fields["gf_party.deadBgEnabled"], fields["gf_party.deadBgR"]
+        assert(group:Reveal("party", "Member frame", toggle))
+        local deadColor = group.unitEditorWidgets[dead.key]
+        assert(not (deadColor and deadColor:IsVisible()) and not group.inPalette[dead],
+            "disabled dead tint masquerades as the ordinary background")
+        group.unitEditorWidgets[toggle.key]._msuf2CommandAction.set(true)
+        w:RunTimers()
+        assert(group.inPalette[dead] and ByLabel(Palette(group), "Dead / Offline Background"))
+        assert(group:Reveal("party", "Member frame", dead))
+        picker = OpenPicker(Swatch())
+        assert(picker.owner == ByLabel(picker.owners, "Background Color"), "shortcut reopened the previously selected dead tint")
+        picker:Finish(true)
+        picker = OpenPicker(Header(group))
+        assert(picker.owner == ByLabel(picker.owners, "Dead / Offline Background"), "shortcut changed the header selection")
+        picker:Apply(.67, .23, .12)
+        assert(current.deadBgR == .67 and current.bgR == .32, "dead tint overwrote the normal background")
+        picker:Finish(true)
+        w:RunTimers()
+        group.unitEditorWidgets[toggle.key]._msuf2CommandAction.set(false)
+        w:RunTimers()
+        assert(not group.inPalette[dead] and ByLabel(Palette(group), "Background Color"))
+    end
+    -- Some layouts carry a local tint without a local mode. The shared
+    -- shortcut must not recolor every other frame behind that override.
+    do
+        local unit = M.EditorPilot.Open("player", "Whole frame")
+        local current = M.EnsureDB()
+        local general, player, other = current.general, current.player, current.target
+        general.barBgColorMode, general.darkBgCustomColor = "custom", true
+        general.classBarBgR, general.classBarBgG, general.classBarBgB = .07, .08, .09
+        player.barBgColorOverride, player.bgR, player.bgG, player.bgB = true, .12, .10, .08
+        other.barBgColorOverride, other.bgR = true, .32
+        local function Pick(key)
+            unit = M.EditorPilot.Open("player", key)
+            Open(unit, "player", key)
+            w:RunTimers()
+            local picker = OpenPicker(Header(unit))
+            picker:SetOwner(ByLabel(picker.owners, "Player: Background Color"))
+            return picker
+        end
+        local picker = Pick("Health")
+        assert(M.activeKey == "frame_defaults" and picker.owner:GetRGB() == .12)
+        picker:Apply(.21, .31, .41)
+        assert(player.bgR == .21 and other.bgR == .32 and general.classBarBgR == .07)
+        picker:Finish(true)
+        assert(player.bgR == .12 and player.barBgColorOverride)
+        picker = Pick("Whole frame")
+        assert(picker.colorMode:IsVisible() and not picker.owner._msuf2GetColorMode())
+        picker.colorMode:Click()
+        assert(not player.barBgColorOverride and picker.owner:GetRGB() == .07)
+        picker:Finish(true)
+        assert(player.barBgColorOverride and player.bgR == .12)
+        M.ClearHistory()
+        picker = Pick("Whole frame")
+        picker.colorMode:Click()
+        picker:Finish(false)
+        w:RunTimers()
+        assert(not player.barBgColorOverride and player.bgR == .12)
+        assert(M.Undo())
+        w:RunTimers()
+        assert(M.EnsureDB().player.barBgColorOverride)
+        assert(M.Redo())
+        w:RunTimers()
+        current = M.EnsureDB()
+        player = current.player
+        assert(not player.barBgColorOverride)
+        picker = Pick("Whole frame")
+        assert(picker.owner._msuf2GetColorMode() and picker.owner:GetRGB() == .07)
+        local label = picker.colorMode:GetText()
+        local oldOpacity = current.general.classBarBgA
+        picker:ApplyOpacity(.72)
+        assert(player.hpBgAlpha == .72 and not player.barBgColorOverride and current.general.classBarBgA == oldOpacity)
+        picker:Apply(.42, .53, .64)
+        assert(not picker.owner._msuf2GetColorMode() and player.barBgColorOverride and label ~= picker.colorMode:GetText())
+        picker:Finish(false)
+        w:RunTimers()
+        local frame = unit.unitBox._unitScene:Frame()
+        local r, g, b = w.core.PublicGlobals.MSUF_GetEffectiveHealthBarBackgroundTintRGBA(frame)
+        assert(r == .42 and g == .53 and b == .64, "unit background did not repaint")
+        assert(current.general.classBarBgR == .07 and current.target.bgR == .32)
+        assert(M.ResolveContextColorReferences("health.background.current", { scope = "shared" })[1].getRGB() == .07)
+        -- The same space in the picker holds the existing power color switch.
+        picker = Pick("Whole frame")
+        local wasClass = M.PowerBarColorByClass.get()
+        local power = M.ResolveContextColorReferences("power.current", { unit = "player" })[1]
+        picker:SetOwner(ByLabel(picker.owners, power.label))
+        assert(picker.colorMode:IsVisible() and picker.colorMode:GetText():find("Power bar color by class", 1, true))
+        picker.colorMode:Click()
+        assert(M.PowerBarColorByClass.get() ~= wasClass and player.barBgColorOverride)
+        picker:Finish(true)
+        assert(M.PowerBarColorByClass.get() == wasClass)
+        -- Turning off inheritance without moving the wheel still pins the
+        -- current color. Cancel restores the absence of all four fields.
+        player.barBgColorOverride, player.bgR, player.bgG, player.bgB = nil, nil, nil, nil
+        picker = Pick("Whole frame")
+        picker.colorMode:Click()
+        assert(player.barBgColorOverride and player.bgR == .07 and player.bgG == .08 and player.bgB == .09,
+            "disabling inheritance left channels linked to the shared color")
+        picker:Finish(true)
+        assert(not player.barBgColorOverride and not player.bgR and not player.bgG and not player.bgB)
+        current.general.barBgColorMode = "class"
+        assert(#M.ResolveContextColorReferences("health.background.current", { unit = "player" }) == 0)
+    end
+    -- Custom name color is editable where the mode is chosen. Use the actual picker, including its scope and history.
+    local function NameColor(scope, key)
+        local grouped, defaults = key:find("^gf_"), key == "general"
+        local part = (grouped or defaults) and "Name" or "Name and texts"
+        local current = M.EnsureDB()
+        local conf = current[key]
+        local sibling = key == "gf_raid" and (current.gf_mythicraid or current.gf_party) or current.gf_raid
+        sibling.nameColorR = .91
+        if not defaults then
+            current.general.nameColorMode, current.general.nameColorR = "CUSTOM", .24
+            conf.fontStyle = conf.fontStyle or {}
+            conf.fontStyle.nameColorMode, conf.fontStyle.nameClassColor = false, false
+            conf.nameColorMode, conf.nameColorR = "DEFAULT", .16
+        end
+        if grouped then conf.enabled = true w.core.GF.InvalidateConfCache() end
+        local ui = grouped and M.GroupEditor.Open(scope, part) or M.EditorPilot.Open(scope, part)
+        Open(ui, scope, part)
+        local setting
+        for _, row in ipairs(ui.partByKey[part].settings) do
+            if row.control == "menu2.opt.fonts.global.colors.player.name" then setting = row end
+        end
+        assert(ui:Reveal(scope, part, assert(setting)))
+        w:RunTimers()
+        local function Dropdown() return ui.unitEditorWidgets[setting.key] end
+        local function Choose(value)
+            local control = Dropdown()
+            control:Click()
+            assert(M.Widgets.IsDropdownOpen(control), key .. ": name mode locked")
+            for _, row in ipairs(w.world.widgets.frames) do
+                if row._msuf2Owner == control and row._msuf2Value == value and row:IsShown() then row:Click() break end
+            end
+            w:RunTimers()
+            assert(Dropdown():GetValue() == value, key .. ": wrong player name mode")
+        end
+        local function Swatch()
+            local control = Dropdown()
+            local chip = assert(control.nameSwatch, key .. ": Custom name color offers no picker")
+            assert(chip:IsVisible() and chip:IsEnabled(), key .. ": name swatch inaccessible")
+            assert(chip:GetWidth() + control:GetWidth() + 6 <= control:GetParent():GetWidth())
+            return chip
+        end
+        if not defaults then
+            assert(Dropdown():GetValue() == "CUSTOM" and Swatch():GetRGB() == .24, key .. ": inherited custom tint hidden")
+            local inherited = OpenPicker(Swatch())
+            inherited:Apply(.31, .12, .53)
+            assert(conf.nameColorR == .31 and conf.nameColorMode == "CUSTOM" and conf.fontStyle.nameColorMode)
+            assert(current.general.nameColorR == .24)
+            inherited:Finish(true)
+            w:RunTimers()
+            assert(conf.nameColorMode == "DEFAULT" and conf.nameColorR == .16 and conf.fontStyle.nameColorMode == false)
+            assert(Swatch():GetRGB() == .24)
+        end
+        Choose("CLASS")
+        assert(not Dropdown().nameSwatch:IsVisible())
+        Choose("CUSTOM")
+        Swatch()
+        local oldOverride = conf.fontOverride
+        conf.nameColorR, conf.nameColorG, conf.nameColorB = nil, .17, nil
+        if not defaults then
+            conf.fontStyle.nameColorR, conf.fontStyle.nameColorG, conf.fontStyle.nameColorB = false, true, nil
+        end
+        local function Original(entry, r, b)
+            assert(entry.nameColorR == r and entry.nameColorG == .17 and entry.nameColorB == b)
+            assert(entry.fontOverride == oldOverride and entry.nameColorMode == "CUSTOM")
+            if not defaults then
+                assert(entry.fontStyle.nameColorR == false and entry.fontStyle.nameColorG and entry.fontStyle.nameColorB == nil,
+                    key .. ": Cancel/Undo changed channel ownership")
+            end
+        end
+        M.ClearHistory()
+        local picker = OpenPicker(Swatch())
+        picker:Apply(.21, .32, .43)
+        assert(conf.nameColorR == .21 and Swatch():GetRGB() == .21, key .. ": picker does not repaint the chip")
+        picker:Finish(true)
+        w:RunTimers()
+        Original(conf)
+        assert(M.GetHistoryState().undoCount == 0, key .. ": Cancel wrote history")
+        -- Undo reloads the profile and fills missing channels. Pin non-white values to prove all three survive.
+        conf.nameColorR, conf.nameColorB = .13, .18
+        M.ClearHistory()
+        picker = OpenPicker(Swatch())
+        assert(picker.owner:GetRGB() == .13)
+        picker:Apply(.32, .43, .54)
+        picker:Apply(.47, .58, .69)
+        picker:Finish(false)
+        w:RunTimers()
+        assert(conf.nameColorR == .47 and conf.nameColorG == .58 and conf.nameColorB == .69 and Swatch():GetRGB() == .47)
+        assert(conf.fontOverride == oldOverride and (defaults or current.general.nameColorR == .24))
+        assert(sibling.nameColorR == .91, key .. ": changed a sibling's color")
+        if grouped then
+            local cell = ui.groupBox._mock._cell
+            assert(cell.MSUFSpec.text.nameColor.r == .47 and cell.nameText.textColor[1] == .47, key .. ": stale preview")
+        end
+        assert(M.GetHistoryState().undoCount == 1 and M.Undo())
+        w:RunTimers()
+        Original(M.EnsureDB()[key], .13, .18)
+        assert(Swatch():GetRGB() == .13)
+        assert(M.Redo())
+        w:RunTimers()
+        assert(M.EnsureDB()[key].nameColorR == .47 and Swatch():GetRGB() == .47)
+        picker = OpenPicker(Swatch())
+        local owner = picker.owner
+        picker:Finish(true)
+        Choose("DEFAULT")
+        assert(not Dropdown().nameSwatch:IsVisible())
+        owner._msuf2OnColorChanged(.12, .24, .36)
+        assert(not owner:IsEnabled() and M.EnsureDB()[key].nameColorR == .47, key .. ": inactive swatch accepted input")
+    end
+    NameColor("party", "gf_party")
+    NameColor("raid", "gf_raid")
+    if w.world.flavor == "Mainline" then NameColor("mythicraid", "gf_mythicraid") end
+    NameColor("player", "player")
+    NameColor("all frames", "general")
     local unit = M.EditorPilot.Open("player", "Defensive Buffs")
     Open(unit, "player", "Defensive Buffs")
     assert(Header(unit) and #Palette(unit) >= 1)

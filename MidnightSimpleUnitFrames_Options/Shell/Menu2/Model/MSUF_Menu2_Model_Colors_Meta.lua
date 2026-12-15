@@ -349,6 +349,10 @@ local function Meta(path, classification, exact)
     end
     exact.setting = exact.setting or ColorStorageSetting(path)
     exact.companionWrites = exact.companionWrites or CLASS_POWER_COMPANION_WRITES[path]
+    if path == "appearance.gradient.enabled" then
+        -- Enabling the gradient also selects the global bar mode.
+        exact.companionWrites = ColorStorageSetting("appearance.bar_mode").keys
+    end
     if path:match("^class_power%.resource_slots%.slot%.%d+$") then
         exact.companionWrites = { "general.classPowerBgColorOverrides" }
     end

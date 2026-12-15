@@ -462,6 +462,46 @@ local function ContextUnitKey(context)
     if unit:match("^arena%d+$") then return "arena" end
     return unit
 end
+-- A preset may override just the tint, while the background mode remains
+-- shared. Use the same fallback per channel as ResolveHealthBackground.
+local UNIT_BACKGROUND_FIELDS = { "bgR", "bgG", "bgB", "barBgColorOverride", "hpBgAlpha" }
+local UNIT_BACKGROUND_APPLY = { preview = true, colors = true }
+function CP.UnitBackgroundTarget(unit)
+    if not GP.UNIT_SCOPE_KEYS[unit] or M.ColorsBackgroundMode.GetColor() ~= "custom" then return end
+    local function Conf() return DB()[unit] end
+    if not Conf() then return end
+    local function Apply() M.RequestUnitDomains(unit, "MSUF2_UNIT_BACKGROUND_COLOR", UNIT_BACKGROUND_APPLY) end
+    local function Color()
+        local conf = Conf()
+        if conf.barBgColorOverride == true and type(conf.bgR) == "number" and type(conf.bgG) == "number" and type(conf.bgB) == "number" then
+            return M.Clamp01(conf.bgR), M.Clamp01(conf.bgG), M.Clamp01(conf.bgB)
+        end
+        local r, g, b = CP.Req.MSUF_GetBarBackgroundTintRGBA()
+        if conf.barBgColorOverride ~= true then return r, g, b end
+        return M.Clamp01(conf.bgR, r), M.Clamp01(conf.bgG, g), M.Clamp01(conf.bgB, b)
+    end
+    local function Set(r, g, b, alpha)
+        local conf = Conf()
+        if alpha ~= nil then conf.hpBgAlpha = alpha
+        else conf.bgR, conf.bgG, conf.bgB, conf.barBgColorOverride = r, g, b, true end
+        Apply()
+    end
+    local label = M.Format("%s: %s", M.UnitPage.UnitTopLabel(unit), M.Tr("Background Color"))
+    local target = ContextTarget("unit.background." .. unit, label, Color, Set, ContextStoredState(Conf, UNIT_BACKGROUND_FIELDS, Apply))
+    target.historyLabel = label
+    target.hasOpacity = Conf().opacityEnabled ~= false
+    target.getOpacity = function() return tonumber(Conf().hpBgAlpha) or M.ControlSchema.Default(unit, "hpBgAlpha") end
+    target.opacityLabel = M.Format("Background opacity (%s)", M.UnitPage.UnitTopLabel(unit))
+    target.colorModeLabel = "Same as Frame Defaults"
+    target.getColorMode = function() return Conf().barBgColorOverride ~= true end
+    target.setColorMode = function(inherit)
+        local conf = Conf()
+        conf.barBgColorOverride = not inherit or nil
+        if not inherit then conf.bgR, conf.bgG, conf.bgB = Color() end
+        Apply()
+    end
+    return target
+end
 -- The shared resource colors store RGB, or one alpha for every frame. When a
 -- card names its unit, the picker's opacity is that unit's own Opacity >
 -- Resource Bar slider instead (the runtime multiplies the background one with
@@ -661,6 +701,11 @@ local function RegisterBarContextFactories()
         local mode = conf and conf.barBgColorMode or M.ColorsBackgroundMode.GetColor()
         if mode == "health_gradient" then return ContextHealthGradient(context) end
         if mode ~= "custom" then return nil end
+        if context.unit and not context.group and context.scope ~= "shared" then
+            local unit = ContextUnitKey(context)
+            local frame = DB()[unit]
+            if frame and (context.unitBackground or frame.barBgColorOverride) then return CP.UnitBackgroundTarget(unit) end
+        end
         local id = context and context.group == true and "group.background" or "bar.background_tint"
         local factory = CONTEXT_COLOR_FACTORIES[id]
         return type(factory) == "function" and factory(context) or nil
@@ -992,6 +1037,11 @@ local function RegisterAuraContextFactories()
         FixedContextFactory(id, function() return ContextDispelType(id, dispelType) end)
     end
 end
+local GROUP_BACKGROUND_FIELDS = { "bgR", "bgG", "bgB", "barBgColorMode", "barBgColorOverride" }
+function CP.GroupBackgroundState(scope)
+    scope = scope or M.editorGroupColorScope
+    return ContextDBRowsState(scope and { scope } or GROUP_COLOR_DB_KEYS, GROUP_BACKGROUND_FIELDS, CP.RequestGroupColorApply)
+end
 local function RegisterGroupContextFactories()
     local GROUP_HEALTH_KEYS = {
         "gfDarkR", "gfDarkG", "gfDarkB", "gfUnifiedR", "gfUnifiedG", "gfUnifiedB",
@@ -1010,8 +1060,8 @@ local function RegisterGroupContextFactories()
             local function Conf() return DB()[scope] or {} end
             local function Prefix()
                 local mode = Conf().gfBarMode
-                if mode == "dark" then return "gfDark", 0, 0, 0 end
-                if mode == "unified" then return "gfUnified", .10, .60, .90 end
+                if mode == "dark" or mode == "DARK" then return "gfDark", 0, 0, 0 end
+                if mode == "unified" or mode == "UNIFIED" then return "gfUnified", .10, .60, .90 end
                 return "healthCustom", .20, .80, .20
             end
             return ContextTarget("group.health." .. scope, "Group health bar",
@@ -1032,7 +1082,11 @@ local function RegisterGroupContextFactories()
             ContextDBRowsState(GROUP_COLOR_DB_KEYS, GROUP_HEALTH_KEYS, ApplyColors))
     end)
     ContextFactory("group.background", function(context)
-        return ContextGroupColor(context, "group.background", "Group bar background", "bg", 0.10, 0.10, 0.10)
+        local scope = ContextGroupScope(context)
+        return ContextTarget(scope and "group.background." .. scope or "group.background", "Group bar background",
+            function() return CP.GroupBackgroundRGB(scope) end,
+            function(r, g, b) CP.SetGroupBackground("custom", r, g, b, scope) end,
+            CP.GroupBackgroundState(scope))
     end)
     GroupFactory("group.dead", "Dead / offline background", "deadBg", 0.60, 0.05, 0.05, "deadBgA", 0.90)
     GroupFactory("group.debuff_stripe", "Debuff stripe", "debuffStripeColor", 0.80, 0.20, 0.20, "debuffStripeAlpha", 0.60)
@@ -1071,8 +1125,9 @@ local function RegisterPowerContextFactories()
     ContextFactory("power.current", function(context)
         local token = ContextPowerToken(context)
         local target = PowerTokenTarget("power.current." .. token, token, (token:gsub("_", " ")) .. " power")
-        target.getColorByClass = M.PowerBarColorByClass.get
-        target.setColorByClass = M.PowerBarColorByClass.Set
+        target.colorModeLabel = M.PowerBarColorByClass.label
+        target.getColorMode = M.PowerBarColorByClass.get
+        target.setColorMode = M.PowerBarColorByClass.Set
         ContextWithState(target,
             ContextStoredState(G, { "powerColorOverrides", "powerColorMode", "powerBarColorMode" }, ApplyColors))
         return WithUnitResourceOpacity(target, context, "powerBarAlpha")

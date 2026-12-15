@@ -55,21 +55,21 @@ local function HealthRefs(unit)
     return refs
 end
 
-local function HealthContext(unit)
-    local context = { unit = unit, healthMode = EffectiveHealthMode(unit) }
+local function HealthContext(unit, unitBackground)
+    local context = { unit = unit, healthMode = EffectiveHealthMode(unit), unitBackground = unitBackground }
     if PetUsesPlayerClass(unit) and UnitClass then context.classToken = select(2, UnitClass("player")) end
     return context
 end
 
 -- Health Bar Colors of the Opacity card.
 local function HealthBarOptions(unit)
-    return Options(function() return HealthRefs(unit) end, function() return HealthContext(unit) end, {
+    return Options(function() return HealthRefs(unit) end, function() return HealthContext(unit, true) end, {
         title = "Health bar colors", maxTargets = 6, note = "Colors follow this frame's effective health color scheme.",
         historySource = "menu:unit-alpha-health-colors",
         isRelevant = function()
             local resolver = M.ResolveContextColorReferences
             if type(resolver) ~= "function" then return false end
-            local targets = resolver(HealthRefs(unit), HealthContext(unit))
+            local targets = resolver(HealthRefs(unit), HealthContext(unit, true))
             local count = type(targets) == "table" and #targets or 0
             return count > 0 and count <= 6
         end })
@@ -90,17 +90,17 @@ local function ResourceBarOptions(unit)
 end
 
 -- The Basics card's colors: the frame's effective Health Color Scheme and the colors of the health change styles it uses.
-local function FrameOptions(unit)
+local function FrameOptions(unit, unitBackground)
     local UP = M.UnitPage
     local function Refs() return M.UnitSectionsShared.AppendHealthChangeColorRefs(UP.GetConf(unit), HealthRefs(unit)) end
-    return Options(Refs, function() return HealthContext(unit) end, { title = M.Format("%s Health Colors", UP.UnitTopLabel(unit)),
+    return Options(Refs, function() return HealthContext(unit, unitBackground) end, { title = M.Format("%s Health Colors", UP.UnitTopLabel(unit)),
         note = "Colors follow this frame's effective Health Color Scheme.", historySource = "menu:unit-frame-basics-health-colors",
         maxTargets = 8 })
 end
 
 Specs.AddPalette("Opacity", function(env) return { health = HealthBarOptions(env.unit), resource = ResourceBarOptions(env.unit) } end)
 Specs.AddPalette("Health", function(env) return { frame = FrameOptions(env.unit) } end)
-Specs.AddPalette("Whole frame", function(env) return { frame = FrameOptions(env.unit), resource = ResourceBarOptions(env.unit) } end)
+Specs.AddPalette("Whole frame", function(env) return { frame = FrameOptions(env.unit, true), resource = ResourceBarOptions(env.unit) } end)
 
 -- The castbar color sets of one unit: its own palette, the surface colors, the icon border color and the three texts, whose
 -- picker is the text quick settings. A unit without a castbar has none.

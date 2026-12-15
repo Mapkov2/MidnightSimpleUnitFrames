@@ -24,8 +24,10 @@ local function ColorRoots() return EDITOR_KEYS[M.editorGroupColorScope] or GROUP
 local GROUP_COLOR_KINDS = { "party", "raid", "mythicraid" }
 local GROUP_BAR_MODES = (M.GroupSpecs and M.GroupSpecs.GF_BAR_MODES)
     or ValueTextPairs "GLOBAL=Same as Frame Defaults|CLASS=Class Color|dark=Dark Mode|unified=Unified Color|GRADIENT=Health Gradient|CUSTOM=Custom Color"
-local GROUP_HEALTH_MODES = (M.GroupSpecs and M.GroupSpecs.HEALTH_MODES)
-    or ValueTextPairs "CLASS=Class|GRADIENT=Gradient|CUSTOM=Custom"
+-- Shipped profiles use both spellings accepted by the runtime. Display a
+-- valid option without rewriting the profile when the editor opens.
+local GROUP_HEALTH_MODES = ValueTextPairs "CLASS=Class|GRADIENT=Gradient|CUSTOM=Custom|DARK=Dark Mode|UNIFIED=Unified Color"
+local BAR_MODE_ALIASES = { class = "CLASS", gradient = "GRADIENT", custom = "CUSTOM", DARK = "dark", UNIFIED = "unified" }
 local function GroupDBConf(dbKey)
     local db = DB()
     db[dbKey] = db[dbKey] or {}
@@ -95,6 +97,43 @@ local function SetGroupRGBA(prefix, alphaKey, r, g, b, a, reason, mode)
     end
     if changed then RequestGroupColorApply(reason, mode or "visual") end
 end
+-- A local background is rendered only when both the mode and the RGB
+-- override are set. Keep the saved swatch when returning to Frame Defaults.
+local function SetGroupBackground(mode, r, g, b, scope)
+    if mode == "GLOBAL" then mode = nil end
+    local override = mode == "custom" and true or nil
+    local changed, modeChanged = false, false
+    for _, key in ipairs(EDITOR_KEYS[scope] or ColorRoots()) do
+        local conf = GroupDBConf(key)
+        if conf.barBgColorMode ~= mode or conf.barBgColorOverride ~= override then
+            conf.barBgColorMode, conf.barBgColorOverride = mode, override
+            modeChanged = true
+        end
+        if r ~= nil and (conf.bgR ~= r or conf.bgG ~= g or conf.bgB ~= b) then
+            conf.bgR, conf.bgG, conf.bgB = r, g, b
+            changed = true
+        end
+    end
+    if changed or modeChanged then RequestGroupColorApply("MSUF2_GROUP_COLORS", "visual") end
+    return modeChanged
+end
+local function GroupBackgroundMode()
+    local mode = GroupRead("barBgColorMode")
+    -- Some presets store a local tint while inheriting the custom mode.
+    if not mode and GroupBool("barBgColorOverride", false) and M.ColorsBackgroundMode.GetColor() == "custom" then
+        return "custom"
+    end
+    return mode or "GLOBAL"
+end
+local function GroupBackgroundRGB(scope)
+    local conf = DB()[scope or M.editorGroupColorScope or "gf_party"] or {}
+    if conf.barBgColorOverride ~= true and (conf.barBgColorMode or M.ColorsBackgroundMode.GetColor()) == "custom" then
+        local r, g, b = CP.Req.MSUF_GetBarBackgroundTintRGBA()
+        return r, g, b
+    end
+    return tonumber(conf.bgR) or .10, tonumber(conf.bgG) or .10, tonumber(conf.bgB) or .10
+end
+CP.GroupBackgroundRGB, CP.SetGroupBackground = GroupBackgroundRGB, SetGroupBackground
 local function GroupRGB(prefix, dr, dg, db)
     return GroupNum(prefix .. "R", dr), GroupNum(prefix .. "G", dg), GroupNum(prefix .. "B", db)
 end
@@ -140,6 +179,7 @@ end
 local function GroupRowSpec(row, kind)
     local key, default = row[2], row[3]
     local function get()
+        if key == "bg" then return GroupBackgroundRGB() end
         if row.inheritGradient then return GroupGradientRGB(key, default[1], default[2], default[3]) end
         if row.get then return row.get() end
         if kind == "color" then return GroupRGB(key, default[1], default[2], default[3]) end
@@ -198,7 +238,7 @@ end
 local function GroupBarMode()
     local mode = GroupRead("gfBarMode", "GLOBAL")
     if mode == nil or mode == "" then return "GLOBAL" end
-    return mode
+    return BAR_MODE_ALIASES[mode] or mode
 end
 -- Bar mode -> stored colour prefix and default RGB of the modes that own a colour.
 local HEALTH_BAR_COLOR_KEYS = {
@@ -224,6 +264,10 @@ local function GroupDeadBgOn() return GroupBool("deadBgEnabled", false) end
 -- The rows of the group color cards, by card; the editor's own specs bind the same rows (cardW only sizes the page's controls).
 -- refreshState follows the dead / offline switch for the page's gate refresh, which the editor repaints itself.
 local function GroupColorRows(ctx, cardW, refreshState)
+    local function Background(mode, r, g, b)
+        -- Refresh the companion control once on a mode change, never on every drag tick.
+        if SetGroupBackground(mode, r, g, b) and ctx then M.RequestRefresh(ctx, "group-colors-mode") end
+    end
     return {
         healerMana = {
             { "color", "healerManaText", { 1, 1, 1 }, { "Text color" }, position = { 12, -10 },
@@ -259,10 +303,18 @@ local function GroupColorRows(ctx, cardW, refreshState)
             { "dropdown", "barBgColorMode", "GLOBAL", { "Background Color",
                 ValueTextPairs("GLOBAL=Same as Frame Defaults|custom=Custom tint|match_health=Match health bar|class=Class color|"
                     .. "health_gradient=Health gradient"),
-                min(360, cardW - 32) }, position = { 12, -64 }, path = "group_frame.background.color_mode", inheritGlobal = true },
-            { "color", "bg", { 0.10, 0.10, 0.10 }, { "Background Color" }, position = { 12, -118 } },
+                min(360, cardW - 32) }, position = { 12, -64 }, path = "group_frame.background.color_mode",
+                get = GroupBackgroundMode, companionWrites = Schema.GroupKeys("barBgColorOverride").keys,
+                set = Background },
+            { "color", "bg", { 0.10, 0.10, 0.10 }, { "Background Color" }, position = { 12, -118 },
+                companionWrites = Schema.Fields(GROUP_COLOR_DB_KEYS, { "barBgColorMode", "barBgColorOverride" }).recordPaths,
+                set = function(r, g, b) Background("custom", r, g, b) end },
             { "dropdown", "healthColorMode", "CLASS", { "Health color fallback", GROUP_HEALTH_MODES, min(360, cardW - 32) },
-                position = { 12, -164 }, path = "group_frame.health.fallback_mode", reason = "MSUF2_GROUP_HEALTH_FALLBACK" },
+                position = { 12, -164 }, path = "group_frame.health.fallback_mode", reason = "MSUF2_GROUP_HEALTH_FALLBACK",
+                get = function()
+                    local mode = GroupRead("healthColorMode", "CLASS")
+                    return type(mode) == "string" and string.upper(mode) or "CLASS"
+                end },
         },
         state = {
             { "switch", "deadBgEnabled", false, { "Dead / Offline Background", 12, -10, min(320, cardW - 32) },

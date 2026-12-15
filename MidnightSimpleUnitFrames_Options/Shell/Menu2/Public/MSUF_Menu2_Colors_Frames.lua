@@ -252,6 +252,7 @@ function Build.Appearance(ctx, b)
     refreshBarModeControls = function()
         -- The rows' own gates, the same the editor runs; the stops share the strength's.
         local current = mode.get()
+        T.SetTranslatedText(modeRow._msuf2Title, M.Tr(mode.currentLabel()))
         SetControlEnabled(unifiedColor, Parts.UNIFIED_COLOR.enabled())
         SetControlEnabled(darkColor, dark.enabled())
         SetControlEnabled(healthGradient, switch.enabled())

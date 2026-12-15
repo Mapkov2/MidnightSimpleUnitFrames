@@ -247,6 +247,21 @@ for i, card in ipairs(BAR_MODE_CARDS) do BAR_MODE_VALUES[i] = { value = card.mod
 local BAR_MODE = { path = "appearance.bar_mode", kind = "segment", label = "Bar mode", scope = "colors", domain = "unitColors",
     reapplySelection = true, wholeProfile = true, values = BAR_MODE_VALUES, dependents = true, get = CurrentBarMode,
     set = SetGlobalBarMode }
+-- This global choice also clears local modes when re-selecting the same
+-- option. Keep the stable schema and search label, warn on the row only.
+function BAR_MODE.currentLabel()
+    local db = DB()
+    for unit in pairs(M.UNIT_KEYS) do
+        local own = db[unit] and db[unit].healthColorMode
+        if type(own) == "string" then
+            local mode = own:lower()
+            if mode == "class" or mode == "gradient" or mode == "dark" or mode == "unified" then
+                return "Bar mode (resets per-unit modes)"
+            end
+        end
+    end
+    return BAR_MODE.label
+end
 -- A bar mode color under the general prefix R / G / B (and A when the picker sends one), applied with the frame reload.
 local function ModeColor(label, prefix, default)
     local dr, dg, db = default[1], default[2], default[3]

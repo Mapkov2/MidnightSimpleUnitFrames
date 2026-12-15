@@ -279,22 +279,19 @@ end
 local function CurrentHealthGradientPreview()
     return RGB(1, 0.7, 0)
 end
--- Unit and group scopes both store the custom name color in nameColorR/G/B,
--- so one preview reader serves the whole Fonts scope selector.
-local function CustomNameColorPreview(scope)
-    scope = NormalizeScopeKey(scope or CurrentFontScope())
-    local getFor = GP.FontScopeGetFor
-    if type(getFor) == "function" then
-        return RGB(getFor(scope, "nameColorR", 1), getFor(scope, "nameColorG", 1), getFor(scope, "nameColorB", 1))
-    end
-    return RGB(FontScopeGet("nameColorR", 1), FontScopeGet("nameColorG", 1), FontScopeGet("nameColorB", 1))
+-- Both renderers take all three channels from the record that owns the mode.
+-- An absent local channel is white, even when Frame Defaults has a tint.
+local function CustomNameColorRGB(scope)
+    local entry = DB()[scope]
+    if not MSUF.UF.FontKeyOwned(entry, "nameColorMode") then entry = G() end
+    return tonumber(entry.nameColorR) or 1, tonumber(entry.nameColorG) or 1, tonumber(entry.nameColorB) or 1
 end
 local function NameColorValues(scope)
     scope = NormalizeScopeKey(scope or CurrentFontScope())
     return {
         { value = "DEFAULT", text = "Default font color", swatchColor = function() return ConfiguredFontColorPreview(scope) end },
         { value = "CLASS", text = "Class color", swatchColor = PlayerClassColorPreview },
-        { value = "CUSTOM", text = "Custom color", swatchColor = function() return CustomNameColorPreview(scope) end },
+        { value = "CUSTOM", text = "Custom color", swatchColor = function() return RGB(CustomNameColorRGB(scope)) end },
     }
 end
 local function NPCColorValues(scope)
@@ -646,7 +643,7 @@ local Rows = {
         set = function(v) SetShadowValueWithoutApply("fontShadowOpacity", NormalizeShadowOpacity(v)) end, reason = FONT_PREVIEW,
         enabled = ShadowEditable },
     shadowDistance = { kind = "segment", path = "text_style.shadow.distance", label = "Shadow distance", width = 260,
-        values = VT(1, "1 px", 2, "2 px"), get = function() local _, distance = ShadowMetrics() return distance end,
+        values = VT(1, "1", 2, "2"), get = function() local _, distance = ShadowMetrics() return distance end,
         set = function(v) SetShadowAndApply("fontShadowDistance", NormalizeShadowDistance(v), "MSUF2_FONT_SHADOW_DISTANCE") end,
         reason = FONT_PREVIEW, enabled = ShadowEditable },
     opacity = { kind = "segment", path = "text_style.opacity", label = "Text opacity", width = 320,
@@ -660,8 +657,8 @@ local Rows = {
         reason = FONT_COMPOSITE, enabled = CurrentFontScopeCanEdit,
         format = function(v)
             v = NormalizeBaselineOffset(v)
-            if v > 0 then return "+" .. tostring(v) .. " px" end
-            return tostring(v) .. " px"
+            if v > 0 then return "+" .. tostring(v) end
+            return tostring(v)
         end,
         help = "Shifts name, health and power text up (+) or down (-) by up to 4 px on top of their own offsets. "
             .. "Handy when a font sits too high or low." },
@@ -726,7 +723,7 @@ M.GlobalFontsParts = {
     ShadowOpacityApply = ShadowOpacityApply, ScopeOverrideOn = ScopeOverrideOn,
     NameFormatEditor = NameFormatEditor, NameFormatHasLimit = NameFormatHasLimit, NameLimitReason = NameLimitReason,
     NameLimitEditable = NameLimitEditable, UnitName = UnitName, GroupName = GroupName, CharacterNameParts = CharacterNameParts,
-    ApplyNameShortening = ApplyNameShortening, ConfiguredFontColorPreview = ConfiguredFontColorPreview,
+    ApplyNameShortening = ApplyNameShortening, ConfiguredFontColorPreview = ConfiguredFontColorPreview, CustomNameColorRGB = CustomNameColorRGB,
     GFNameUsesLocalScope = GFNameUsesLocalScope, GFNameScopeGet = GFNameScopeGet, GFNameScopeSet = GFNameScopeSet,
     SharedNameShorteningEnabled = SharedNameShorteningEnabled, SharedNameShorteningMax = SharedNameShorteningMax,
     FontScopeValues = FontScopeValues, ResetFontOverrides = ResetFontOverrides, SetFontOverride = SetFontOverride,

@@ -322,6 +322,78 @@ EditorWrites("name.shortening.max.length", Other("name.shortening.max.length", 9
 PageWrites("name.shortening.style", Other("name.shortening.style", "RIGHT", "LEFT"), "Truncation style of Party")
 EditorWrites("name.shortening.style", Other("name.shortening.style", "RIGHT", "LEFT"), "Truncation style of Party", false, true)
 
+-- The old Shorten names switch and the name-format selector share one writer.
+-- Searching either must leave exactly one visible selector in that scope.
+local function CheckNameFormat(ui, scope, key)
+    assert(ui:SetScope(scope) and ui:SelectPart(key, true, nil, "all"))
+    ui.body:SetSize(710, 520)
+    ui.inspectorPanel:SetSize(310, 430)
+    ui:Layout()
+    mw:RunTimers()
+    local rows = {}
+    local prefix = "menu2.opt.fonts.global.name.shortening."
+    for _, row in ipairs(ui.partByKey[key].settings) do
+        if row.control:sub(1, #prefix) == prefix then rows[row.control:sub(#prefix + 1)] = row end
+    end
+    local format, legacy = assert(rows.format), assert(rows.enabled)
+    local function Single()
+        local count = 0
+        for _, entry in ipairs(ui.entries) do
+            if entry.setting == format or entry.setting == legacy then count = count + 1 end
+        end
+        assert(count == 1, scope .. " listed " .. count .. " name format selectors")
+    end
+    Single()
+    assert(ui:Reveal(scope, key, legacy))
+    mw:RunTimers()
+    Single()
+    assert(ui.inspectedSetting == format, "the old search result opened a second name selector")
+    local function Get(row)
+        assert(ui:Reveal(scope, key, row))
+        mw:RunTimers()
+        local widget = assert(ui.unitEditorWidgets[row.key])
+        assert(widget:IsVisible() and widget:GetParent():IsVisible())
+        return widget
+    end
+    local function Choose(wanted)
+        local selector = Get(format)
+        if selector:GetValue() == wanted then return end
+        World.FireScript(selector, "OnClick", "LeftButton")
+        local found
+        for _, option in ipairs(mw.world.widgets.frames) do
+            if option._msuf2Owner == selector and option._msuf2Value == wanted and option:IsShown() then
+                found = option
+                break
+            end
+        end
+        World.FireScript(assert(found, "missing name option " .. wanted), "OnClick", "LeftButton")
+        mw:RunTimers()
+        assert(Get(format):GetValue() == wanted)
+    end
+    local prior = Get(format):GetValue()
+    for _, mode in ipairs({ "FULL", "ABBREV" }) do
+        Choose(mode)
+        for _, suffix in ipairs({ "max.length", "no.ellipsis", "style" }) do
+            local field = Get(rows[suffix])
+            assert(not field:IsEnabled())
+            local holder = field:GetParent()
+            local line = assert(holder.needsLine or holder:GetParent().needsLine, scope .. " missing link on " .. suffix)
+            assert(line:IsVisible() and line.goal and line.goal.key == format.key, scope .. " lost name-format link")
+            World.FireScript(line, "OnClick", "LeftButton")
+            mw:RunTimers()
+            assert(ui.inspectedSetting == format and ui.scope == scope)
+        end
+        Choose(mode == "FULL" and "CUT" or "ABBREV_CUT")
+        for _, suffix in ipairs({ "max.length", "no.ellipsis", "style" }) do
+            assert(Get(rows[suffix]):IsEnabled(), scope .. " could not edit " .. suffix)
+        end
+    end
+    Choose(prior)
+end
+CheckNameFormat(assert(M.GroupEditor.Open("party")), "party", "Name")
+CheckNameFormat(assert(M.EditorPilot.Open("target")), "target", "Name and texts")
+CheckNameFormat(assert(M.EditorPilot.Open("all frames")), "all frames", "Name")
+
 print("menu_fonts_editor_link_smoke " .. client .. ": the Fonts page and the editor read each other's Baseline, Text opacity,"
     .. " Outline, Rendering, Text shadow, Shadow distance and opacity, text colour modes, a unit's and a group scope's name"
     .. " shortening and name format under one saved key and one undo step; Reset on either side clears what the other turned on;"

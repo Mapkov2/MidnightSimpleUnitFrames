@@ -95,14 +95,16 @@ if not selected or selected == "shortcut" then
         conf.barBgColorMode = "custom"
         targets = Targets("health.background.current", key)
         local target = assert(targets[1])
-        local before, oldR = target.captureState(), conf.bgR
+        local before, oldR, oldOverride = target.captureState(), conf.bgR, conf.barBgColorOverride
         target.setRGB(.19, .29, .39)
         Check(conf.bgR == .19, "background shortcut missed its scope")
+        Check(conf.barBgColorOverride == true, "background shortcut left RGB inactive")
         for _, other in ipairs(scopes) do
             if other ~= kind then Check(db["gf_" .. other].bgR ~= .19, "background shortcut edited sibling") end
         end
         target.restoreState(before)
-        Check(conf.bgR == oldR, "background cancel lost original value")
+        Check(conf.bgR == oldR and conf.barBgColorOverride == oldOverride and conf.barBgColorMode == "custom",
+            "background cancel lost original value")
         conf.barBgColorMode = nil
     end
 end
@@ -141,6 +143,28 @@ if not selected or selected == "controls" then
         end
         Check(not schema.MatchesWrite(declaration, "general." .. row[2]), "unit background was declared writable")
     end
+    local tint = Control("group.frame.color.bg")
+    local mode = Control("group.frame.background.color.mode")
+    local original = tint:_msuf2CaptureColorState()
+    tint._msuf2OnColorChanged(.22, .44, .66)
+    Settle()
+    Check(mode:GetValue() == "custom", "shared tint left mode dropdown stale")
+    for _, kind in ipairs(scopes) do
+        local root = "gf_" .. kind
+        local conf = db[root]
+        Check(conf.barBgColorOverride and conf.barBgColorMode == "custom" and conf.bgG == .44, "shared background missed " .. root)
+        Check(schema.MatchesWrite(tint._msuf2ControlSchema, root .. ".barBgColorOverride")
+            and schema.MatchesWrite(tint._msuf2ControlSchema, root .. ".barBgColorMode"), "undeclared background write")
+        Check(schema.MatchesWrite(mode._msuf2ControlSchema, root .. ".barBgColorOverride"), "undeclared mode override")
+    end
+    tint:_msuf2RestoreColorState(original)
+    Settle()
+    Check(mode:GetValue() == "GLOBAL", "shared tint cancel left mode dropdown stale")
+    for _, kind in ipairs(scopes) do
+        local conf = db["gf_" .. kind]
+        Check(not conf.barBgColorOverride and conf.barBgColorMode == nil and conf.bgG ~= .44, "shared background cancel missed " .. kind)
+    end
+    GlobalUntouched()
     M.SyncExternalHistoryState()
     low._msuf2OnColorChanged(.11, .22, .33)
     Settle()
@@ -186,13 +210,16 @@ if not selected or selected == "controls" then
     for _, kind in ipairs(scopes) do
         defaults["gf_" .. kind].healthGradientLowR = nil
         defaults["gf_" .. kind].barBgColorMode = nil
+        defaults["gf_" .. kind].barBgColorOverride = nil
+        db["gf_" .. kind].barBgColorOverride = true
         defaults["gf_" .. kind].barBgFillMode = nil
     end
     mw.core.MSUF_CreateFactoryDefaultProfile = function() return defaults end
     Check(M.ResetPageToDefaults("opt_colors"), "Colors reset failed")
     for _, kind in ipairs(scopes) do
         local conf = M.EnsureDB()["gf_" .. kind]
-        Check(conf.healthGradientLowR == nil and conf.barBgColorMode == nil and conf.barBgFillMode == nil,
+        Check(conf.healthGradientLowR == nil and conf.barBgColorMode == nil and conf.barBgFillMode == nil
+            and conf.barBgColorOverride == nil,
             "Colors reset missed scoped colors")
     end
 end

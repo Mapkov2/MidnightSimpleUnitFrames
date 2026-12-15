@@ -118,10 +118,16 @@ end, { rows = { "menu2.opt.colors" } })
 local function Control(def)
     local range, reason = def.range, GateReason(def)
     local tip = def.tip and Specs.Tip(def.label, def.tip, def.tipLabel and Specs.TipOpts.label or nil)
-    Add(def.path, function()
+    Add(def.path, function(env)
         local meta = M.AdvancedColorsParts.RowMeta(def)
+        local beforeBind = def.percent and M.UsePercentInput or nil
+        if def.currentLabel then
+            beforeBind = function(control)
+                M.TrackRefresh(env.ctx, function() M.Theme.SetTranslatedText(control._msuf2Title, M.Tr(def.currentLabel())) end)
+            end
+        end
         return { kind = def.kind, switch = def.switch, dependents = def.dependents, enabled = def.enabled, values = def.values,
-            reason = reason, value = def.value, beforeBind = def.percent and M.UsePercentInput or nil,
+            reason = reason, value = def.value, beforeBind = beforeBind,
             tip = tip, row = { def.kind, meta.controlId, nil, range and { def.label, range[1], range[2], range[3] } or { def.label } },
             spec = function(ctx)
                 return { id = meta.controlId, kind = def.kind, labelKey = def.label, settingPath = meta.settingKey,
@@ -132,15 +138,54 @@ local function Control(def)
             end }
     end)
 end
+-- Share the same compact color field beside a mode dropdown. The picker owns writes and history.
+function Specs.InlineSwatch(env, control, enabled, get)
+    local chip = W.Color(control:GetParent(), "")
+    chip._msuf2Title:Hide()
+    chip:ClearAllPoints()
+    chip:SetPoint("LEFT", control, "RIGHT", 6, 0)
+    chip:SetSize(34, control:GetHeight())
+    M.MarkRuntimeControlComponent(chip, control)
+    M.AddRefresher(env.ctx, function()
+        chip:SetShown(enabled())
+        control:SetWidth(env.width - (chip:IsShown() and 40 or 0))
+        if chip:IsShown() then chip:SetRGB(get()) end
+    end)
+    return chip
+end
+local function PaletteSwatch(env, control, key, enabled, get)
+    local ui = env.ui
+    local chip = Specs.InlineSwatch(env, control, enabled, get)
+    local cache = ui.currentRows
+    cache.paletteSwatches = cache.paletteSwatches or {}
+    cache.paletteSwatches[key] = chip
+    chip:SetScript("OnClick", function()
+        local palette = ui.headerPalette
+        if not (chip:IsVisible() and palette and palette:IsVisible() and palette:IsEnabled()) then return end
+        for _, row in ipairs(ui.inPalette or {}) do
+            if row.savedKey == key then return palette.action.click(palette, row) end
+        end
+    end)
+    return chip
+end
+local function CastbarSwatch(env, control)
+    local color = M.AdvancedColorsParts.PLAYER_OVERRIDE_COLOR
+    PaletteSwatch(env, control, "general.playerCastbarOverrideB", function()
+        return color.enabled() and Specs.FrameOn(env.unit, env.ui)
+    end, color.get)
+end
+
 local function NoDefault() end
 -- The castbar override switches and the player's mode: BoundRow controls under the page key, bar the focus switch, which the
--- page owns under the castbar domain. A switch write re-reads the rows that follow it.
+-- page owns under the castbar domain. Both switches and mode change which colors the palette offers.
 local function Override(def, kind, owned)
     Add(def.path, function(env)
         local C = M.AdvancedColorsParts
         local meta = C.Meta(def.path)
         local toggle = kind == "toggle" or nil
-        return { kind = kind, switch = toggle, dependents = toggle, values = def.values, enabled = def.enabled,
+        local shortcut = not toggle and env.ui and env.unit == "player" and env.ui.mod.id == "unitframes"
+        return { kind = kind, switch = toggle, dependents = true, values = def.values, enabled = def.enabled,
+            beforeBind = shortcut and function(control) CastbarSwatch(env, control) end or nil,
             row = toggle and { "switch", meta.controlId, nil, { def.label } } or { kind, meta.controlId, nil, { def.label, def.values, def.width } },
             spec = function()
                 local spec = { id = meta.controlId, kind = kind, labelKey = def.label, settingPath = meta.settingKey,
@@ -229,6 +274,15 @@ end, { rows = { "menu2.opt.colors" } })
 
 -- ---- Group frame colors (Party, Raid and Mythic Raid) ------------------------------------------------------------
 
+local function BackgroundSwatch(env, control)
+    local ui, scope = env.ui, env.unit
+    control.backgroundSwatch = PaletteSwatch(env, control, scope .. ".bgR", function()
+        local conf = MSUF_DB[scope]
+        local mode = conf.barBgColorMode or M.ColorsBackgroundMode.GetColor()
+        return mode == "custom" and Specs.FrameOn(scope, ui)
+    end, function() return M.ColorsPage.GroupBackgroundRGB(scope) end)
+end
+
 -- The page's own rows and declaration (CP.GroupColorRows, CP.GroupRowSpec); a write fans out over the group the scope names.
 Specs.Late(function()
     local CP = M.ColorsPage
@@ -237,9 +291,19 @@ Specs.Late(function()
         deadBgOffline = CP.GroupDeadBgOn }
     -- The dead / offline rows name their switch; the health color waits for a bar mode, a value, not a switch.
     local DEAD_BG = W.TurnOnReason("Dead / Offline Background", CP.GroupDeadBgOn)
-    local REASONS = { deadBg = DEAD_BG, deadBgA = DEAD_BG, deadBgOffline = DEAD_BG }
+    local function HealthReason(_, linkOnly)
+        if CP.GroupHealthColorEditable() then return end
+        local label = "Bar Color Mode"
+        local text = M.Tr(label)
+        if not linkOnly then
+            local choices = M.Tr("Dark Mode") .. " / " .. M.Tr("Unified Color") .. " / " .. M.Tr("Custom Color")
+            text = M.Format("Needs %s: %s", text, choices)
+        end
+        return text, label, "value"
+    end
+    local REASONS = { health = HealthReason, deadBg = DEAD_BG, deadBgA = DEAD_BG, deadBgOffline = DEAD_BG }
     -- The modes and the dead / offline switch gate the rows below them; the editor repaints them after the write.
-    local DEPENDENTS = { gfBarMode = true, deadBgEnabled = true }
+    local DEPENDENTS = { gfBarMode = true, deadBgEnabled = true, barBgColorMode = true }
     for _, list in pairs(CP.GroupColorRows(nil, 720)) do
         for _, row in ipairs(list) do
             local kind, key = KINDS[row[1]], row[2]
@@ -247,9 +311,12 @@ Specs.Late(function()
             Specs.AddRow(id, function(env)
                 local spec, get = CP.GroupRowSpec(row, kind)
                 local decl = { kind = kind, row = row, values = kind == "dropdown" and row[4][2] or nil, enabled = GATES[key],
+                    state = key == "bg" and CP.GroupBackgroundState or nil,
                     reason = REASONS[key], dependents = DEPENDENTS[key], invoke = M.UnitEditorRows.ScopedInvoker("editorGroupColorScope", env.unit),
                     spec = function() return spec end }
-                if kind == "slider" then
+                if key == "barBgColorMode" and env.ui and env.ui.mod.id == "groupframes" then
+                    function decl.beforeBind(control) BackgroundSwatch(env, control) end
+                elseif kind == "slider" then
                     -- The page names the slider by its live percent: its row carries an empty caption and the label apart.
                     function decl.beforeBind(control)
                         M.BindSliderLiveLabel(env.ctx, control, function() return Specs.Run(decl, get) end,

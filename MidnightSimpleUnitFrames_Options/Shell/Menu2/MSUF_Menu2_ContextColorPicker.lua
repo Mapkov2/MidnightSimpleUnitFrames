@@ -244,13 +244,16 @@ local function Input(parent, width, numeric)
     local edit = M.Widgets.PickerInput(parent, width, numeric)
     if numeric and edit.SetTextInsets then edit:SetTextInsets(3, 12, 0, 0) end
     if T.SkinEditBox then T.SkinEditBox(edit) end
+    edit:SetScript("OnTextChanged", function(self, userInput)
+        if userInput then picker.pendingInput = self end
+    end)
     edit:SetScript("OnEscapePressed", function(self)
+        picker.pendingInput = nil
         self:ClearFocus()
         if picker then picker:Refresh() end
     end)
     edit:SetScript("OnEnterPressed", function(self)
-        if type(self._commit) == "function" then self:_commit() end
-        self:ClearFocus()
+        if self:_commit() ~= false then self:ClearFocus() end
     end)
     if numeric then
         local function Stepper(glyph, point, offsetY, delta)
@@ -599,13 +602,25 @@ function Picker.BuildPreviewFields(panel)
     FontAt(panel, "GameFontDisableSmall", "Current", T.colors.dim, "BOTTOMLEFT", current, "TOPLEFT", 0, 2)
 end
 
---- Enter handler for a HEX input. The wheel card and the Advanced card each
---- own one, and both need the panel, so the closure is built here instead of
---- inside one card builder where the other cannot see it.
+-- A button click can clear focus before OnClick. Keep the typed value until
+-- the explicit action, so Cancel and a profile change never submit an edit.
+local function CommitInput(panel)
+    local input = panel.pendingInput
+    if not input then return true end
+    if input:_commit() == false then return false end
+    input:ClearFocus()
+    return panel.owner ~= nil
+end
 local function HexCommitter(panel)
     return function(self)
         local r, g, b = FromHex(self:GetText())
-        if r then panel:Apply(r, g, b) else panel:Refresh() end
+        if not r then
+            self:SetFocus()
+            self:HighlightText()
+            M.ShowStatusFeedback(Tr("HEX color") .. "  #RRGGBB", "warning", 2)
+            return false
+        end
+        panel:Apply(r, g, b)
     end
 end
 
@@ -683,7 +698,6 @@ function Picker.BuildWheelCard(panel)
     panel.compactHexTitle, panel.compactHex = compactHexTitle, compactHex
     compactHex:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
     compactHex:SetScript("OnMouseUp", function(self) self:HighlightText() end)
-    compactHex:SetScript("OnEditFocusLost", function(self) self:SetText(panel._readoutHex or "") end)
     compactHex._commit = CommitHex
     if M.AddTooltip then M.AddTooltip(compactHex, "HEX color", "Type a new value, then press Enter.") end
 end
@@ -740,22 +754,31 @@ function Picker.EnsureAdvancedCard(panel)
 
     panel.rgbTitle = Font(advancedCard, "GameFontNormalSmall", "RGB", T.colors.muted)
     panel.rgb, panel.rgbLabels = {}, {}
+    local function Channel(index, current)
+        local edit = panel.rgb[index]
+        local value = tonumber(edit:GetText())
+        local byte = Byte(current)
+        if not value or value < 0 or value > 255 then
+            value = value and min(255, max(0, value)) or byte
+            edit:SetText(value)
+        end
+        return value == byte and current or value / 255
+    end
+    local function CommitRGB()
+        if not panel.owner then return end
+        local r, g, b = panel.owner:GetRGB()
+        panel:Apply(Channel(1, r), Channel(2, g), Channel(3, b))
+    end
     for i, channel in ipairs({ "R", "G", "B" }) do
         local input = Input(advancedCard, 40, true)
         panel.rgbLabels[i] = Font(advancedCard, "GameFontDisableSmall", channel, T.colors.dim)
-        input._commit = function(self)
-            if not panel.owner then return end
-            local r, g, b = panel.owner:GetRGB()
-            local values = { Byte(r), Byte(g), Byte(b) }
-            values[i] = min(255, max(0, tonumber(self:GetText()) or values[i]))
-            panel:Apply(values[1] / 255, values[2] / 255, values[3] / 255)
-        end
+        input._commit = CommitRGB
         panel.rgb[i] = input
     end
     panel.hexTitle = Font(advancedCard, "GameFontNormalSmall", "HEX", T.colors.muted)
     local hex = Input(advancedCard, 64, false)
     panel.hex = hex
-    hex._commit = HexCommitter(panel)
+    hex._commit = panel.compactHex._commit
     local function FlatButton(text, kind, opts)
         local button = T.Button(advancedCard, text, 54, 22, opts)
         if button._msuf2Label then
@@ -777,7 +800,7 @@ function Picker.EnsureAdvancedCard(panel)
     local save = FlatButton("Save", "save", { history = true })
     panel.save = save
     save:SetScript("OnClick", function()
-        if not panel.owner then return end
+        if not panel.owner or not CommitInput(panel) then return end
         local store = Store(true)
         if not store then return end
         local r, g, b = panel.owner:GetRGB()
@@ -841,7 +864,7 @@ function Picker.BuildActionBar(panel)
     local more = ActionButton("Advanced", 110)
     panel.more = more
     more._msuf2SkipHistoryCheckpoint = true
-    more:SetScript("OnClick", function() panel:SetAdvanced(not panel.advanced) end)
+    more:SetScript("OnClick", function() if CommitInput(panel) then panel:SetAdvanced(not panel.advanced) end end)
     if M.AddTooltip then
         M.AddTooltip(more, "Advanced color tools", "Opacity, quick colors, precise RGB and HEX values, recent colors, saved colors, and class colors.")
     end
@@ -850,7 +873,7 @@ function Picker.BuildActionBar(panel)
     local done = ActionButton("Apply Color", 94)
     panel.done = done
     if T.ApplyButtonRole then T.ApplyButtonRole(done, "primary") end
-    done:SetScript("OnClick", function() panel:Finish(false) end)
+    done:SetScript("OnClick", function() if CommitInput(panel) then panel:Finish(false) end end)
 end
 
 -- Replaces every anchor of `frame` with a single one.
@@ -926,19 +949,19 @@ function Picker.DefineContextList(panel)
         self._ownerDropdownOpen = opened and true or nil
     end
 
-    panel.classColorMode = T.Button(panel, "Power bar color by class", 306, 24)
-    panel.classColorMode:SetPoint("TOPLEFT", PICKER_PAD, -132)
-    panel.classColorMode._msuf2SkipHistoryCheckpoint = true
-    panel.classColorMode:SetScript("OnClick", function()
+    panel.colorMode = T.Button(panel, "", 306, 24)
+    panel.colorMode:SetPoint("TOPLEFT", PICKER_PAD, -132)
+    panel.colorMode._msuf2SkipHistoryCheckpoint = true
+    panel.colorMode:SetScript("OnClick", function()
         local owner = panel.owner
         if not panel:IsCurrentProfile() then
             panel:Finish(false)
             return
         end
-        if not owner or type(owner._msuf2SetColorByClass) ~= "function" then return end
+        if not owner or type(owner._msuf2SetColorMode) ~= "function" then return end
         if M.BlockCombatAction and M.BlockCombatAction() then return end
         BeginOwnerEdit(panel, owner)
-        owner._msuf2SetColorByClass(not owner._msuf2GetColorByClass())
+        owner._msuf2SetColorMode(not owner._msuf2GetColorMode())
         panel:NotifyLiveChange(owner)
         panel:Refresh()
     end)
@@ -947,17 +970,17 @@ end
 function Picker.DefineLayout(panel)
     function panel:Layout()
         local advanced = self.advanced == true
-        local hasClassMode = self.owner and type(self.owner._msuf2GetColorByClass) == "function" or false
+        local hasMode = self.owner and type(self.owner._msuf2GetColorMode) == "function" or false
         local hasOpacity = self.owner and self.owner._msuf2ColorHasOpacity == true or false
-        self.classColorMode:SetShown(hasClassMode)
-        if self._layoutAdvanced == advanced and self._layoutClassMode == hasClassMode and self._layoutOpacity == hasOpacity then
+        self.colorMode:SetShown(hasMode)
+        if self._layoutAdvanced == advanced and self._layoutMode == hasMode and self._layoutOpacity == hasOpacity then
             self:ClampPosition()
             return
         end
         self._layoutAdvanced = advanced
-        self._layoutClassMode = hasClassMode
+        self._layoutMode = hasMode
         self._layoutOpacity = hasOpacity
-        local modeHeight = hasClassMode and 28 or 0
+        local modeHeight = hasMode and 28 or 0
         local compactOpacityH = (not advanced and hasOpacity) and 54 or 0
         local width = advanced and ADVANCED_WIDTH or SIMPLE_WIDTH
         local height = advanced and ADVANCED_HEIGHT or (SIMPLE_HEIGHT + compactOpacityH)
@@ -965,6 +988,7 @@ function Picker.DefineLayout(panel)
         local selectorWidth = width - PICKER_PAD * 2
         self:SetSize(width, height + modeHeight)
         self.selector:SetWidth(selectorWidth)
+        self.colorMode:SetWidth(selectorWidth)
         self.original:SetWidth(previewWidth)
         self.current:SetWidth(previewWidth)
 
@@ -1103,6 +1127,15 @@ function Picker.DefinePaletteRefresh(panel)
     end
 end
 function Picker.DefineReadout(panel)
+    -- Choosing a tint can turn off inheritance. Only re-label the button
+    -- when the mode changes, not on each color wheel tick.
+    function panel:RefreshColorMode()
+        local owner = self.owner
+        local active = owner._msuf2GetColorMode()
+        if self._modeKey == owner._msuf2ColorModeLabel and self._modeActive == active then return end
+        self._modeKey, self._modeActive = owner._msuf2ColorModeLabel, active
+        self.colorMode:SetText(Tr(self._modeKey) .. ": " .. Tr(active and "On" or "Off"), true)
+    end
     function panel:RefreshColorReadout(syncColorSelect, r, g, b)
         if not self.owner then return end
         if not r then r, g, b = self.owner:GetRGB() end
@@ -1145,10 +1178,9 @@ function Picker.DefineReadout(panel)
     end
     function panel:Refresh()
         if not self.owner then return end
+        self.pendingInput = nil
         self:Layout()
-        if type(self.owner._msuf2GetColorByClass) == "function" then
-            self.classColorMode:SetText(Tr("Power bar color by class") .. ": " .. Tr(self.owner._msuf2GetColorByClass() and "On" or "Off"), true)
-        end
+        if self.owner._msuf2GetColorMode then self:RefreshColorMode() end
         local r, g, b = self.owner:GetRGB()
         local originalValue = self.originals and self.originals[self.owner]
         self.original:SetColorTexture(originalValue and originalValue[1] or r, originalValue and originalValue[2] or g, originalValue
@@ -1176,6 +1208,7 @@ function Picker.DefineSession(panel)
         return MSUF.ProfileRuntime.IsCurrentIdentity(self.profileIdentity)
     end
     function panel:Apply(r, g, b, fromColorSelect)
+        self.pendingInput = nil
         if not self.owner then return end
         if not self:IsCurrentProfile() then
             self:Finish(false)
@@ -1193,6 +1226,7 @@ function Picker.DefineSession(panel)
         self.touched[self.owner] = true
         ApplyOwner(self.owner, r, g, b, nil, true)
         self:NotifyLiveChange(self.owner)
+        if self.owner._msuf2GetColorMode then self:RefreshColorMode() end
         self:RefreshColorReadout(fromColorSelect ~= true, r, g, b)
     end
     function panel:ApplyOpacity(alpha)
@@ -1222,6 +1256,7 @@ function Picker.DefineSession(panel)
     function panel:Finish(cancelled)
         if self.finishing then return end
         self.finishing = true
+        self.pendingInput = nil
         local current = self:IsCurrentProfile()
         local onFinish = current and self._msuf2OnFinish or nil
         self._msuf2OnFinish = nil

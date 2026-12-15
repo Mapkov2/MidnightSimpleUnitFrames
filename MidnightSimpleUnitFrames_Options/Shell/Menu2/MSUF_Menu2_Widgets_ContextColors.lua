@@ -123,8 +123,9 @@ local function ContextColorVirtualOwner(spec, opts)
         _msuf2ColorOpacityLabel = spec.opacityLabel,
         _msuf2ColorOpacityTitle = spec.opacityTitle,
         _msuf2ColorOpacityNote = spec.opacityNote,
-        _msuf2GetColorByClass = spec.getColorByClass,
-        _msuf2SetColorByClass = spec.setColorByClass,
+        _msuf2ColorModeLabel = spec.colorModeLabel,
+        _msuf2GetColorMode = spec.getColorMode,
+        _msuf2SetColorMode = spec.setColorMode,
     }
     function owner:GetRGB()
         local r, g, b = getRGB()
@@ -199,12 +200,15 @@ function W.OpenContextColors(card, opts, resolvedTargets, onFinish)
     -- oversized mapping that never asked for the room must be fixed at its
     -- source instead of opening an incomplete picker.
     if #targets > maxTargets then return false end
+    -- Keep the list order. A requested color may have become unavailable.
+    local initial
     for i = 1, #targets do
         local owner = ContextColorVirtualOwner(targets[i], opts)
         if owner and (owner._msuf2ContextColorAllowDisabled == true
             or not owner.IsEnabled or owner:IsEnabled())
         then
             owners[#owners + 1] = owner
+            if targets[i] == opts.initialTarget then initial = owner end
         end
     end
     if #owners == 0 or type(W.OpenColorContextPicker) ~= "function" then return false end
@@ -212,7 +216,7 @@ function W.OpenContextColors(card, opts, resolvedTargets, onFinish)
     local title = ResolveContextColorOption(opts.title, fallbackTitle)
     local note = ResolveContextColorOption(opts.note, nil)
     local scopeTag = ResolveContextColorOption(opts.scopeTag, nil)
-    W.OpenColorContextPicker(title, owners, note, owners[1], onFinish, scopeTag)
+    W.OpenColorContextPicker(title, owners, note, initial or owners[1], onFinish, scopeTag)
     return true
 end
 
