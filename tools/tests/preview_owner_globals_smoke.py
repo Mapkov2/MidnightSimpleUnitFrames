@@ -13,17 +13,17 @@ owners = {
     "Preview/MSUF_Menu2_GroupPreview_Selection.lua": {'GetTime'},
     "Preview/MSUF_Menu2_GroupPreview_Layers.lua": {'IsShiftKeyDown', 'CreateFrame', 'GameTooltip'},
     "Preview/MSUF_Menu2_GroupPreview_View.lua": {'CreateFrame'},
-    "Preview/MSUF_Menu2_GroupPreview_Native.lua": {'CreateFrame', 'C_Timer'},
+    "Preview/MSUF_Menu2_GroupPreview_Native.lua": {'CreateFrame', 'C_Timer', 'setmetatable'},  # weak live-box registry
     "Preview/MSUF_Menu2_GroupPreview_HandleStorage.lua": {'InCombatLockdown'},
-    "Preview/MSUF_Menu2_GroupPreview_HandleDrag.lua": {'IsControlKeyDown', 'GetCursorPosition', 'UIParent', 'IsMouseButtonDown'},
+    "Preview/MSUF_Menu2_GroupPreview_HandleDrag.lua": {'IsControlKeyDown', 'IsShiftKeyDown', 'GetCursorPosition', 'UIParent', 'IsMouseButtonDown'},
     "Preview/MSUF_Menu2_GroupPreview_HandleView.lua": {'CreateFrame', 'UIParent', 'GameTooltip', 'GetCursorPosition'},
 
     "MSUF_Menu2_PreviewContracts.lua": set(),
     "Preview/MSUF_Menu2_UnitPreview_Layout.lua": set(),
     "Preview/MSUF_Menu2_UnitPreview_Presentation.lua": set(),
-    "Preview/MSUF_Menu2_UnitPreview_Selection.lua": {"GetCurrentKeyBoardFocus", "MSUF_UFPreview_ActiveNudgeBox"},
+    "Preview/MSUF_Menu2_UnitPreview_Selection.lua": {"CreateFrame", "GetCurrentKeyBoardFocus", "MSUF_UFPreview_ActiveNudgeBox"},
     "Preview/MSUF_Menu2_UnitPreview_Input.lua": {
-        "CreateFrame", "GameTooltip", "GetCursorPosition", "IsControlKeyDown", "IsMouseButtonDown", "IsShiftKeyDown", "UIParent"},
+        "CreateFrame", "GameTooltip", "GetCursorPosition", "IsControlKeyDown", "IsMouseButtonDown", "IsShiftKeyDown", "UIParent", "setmetatable"},
     "Preview/MSUF_Menu2_UnitPreview_View.lua": {"CreateFrame", "GameTooltip", "STANDARD_TEXT_FONT"},
     "Preview/MSUF_Menu2_UnitPreview_Render.lua": {"SetPortraitTexture", "issecretvalue"},
     "Preview/MSUF_Menu2_GroupPreview_Plan.lua": set(),

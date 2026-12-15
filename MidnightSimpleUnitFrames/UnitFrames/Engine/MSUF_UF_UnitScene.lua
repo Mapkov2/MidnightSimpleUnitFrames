@@ -529,7 +529,7 @@ function Scene:RefreshGeometry(scaleChanged)
   local beforeRev = bounds and bounds.revision
   CloseWindow(frame)
   frame._msufPreviewLevelBase = UF.Layers.ELEMENT_LEVEL_BASE + (self.level or 0)
-  UF.ApplySceneSpec(frame, spec, GEOMETRY_BORDER_MASK, "single", unit, FinishSceneRefresh, self)
+  if UF.ApplySceneSpec(frame, spec, GEOMETRY_BORDER_MASK, "single", unit, FinishSceneRefresh, self) ~= true then return false end
   if MSUF.Client.IsRetail and UF.elements.Borders and UF.elements.Borders.RefreshPixelGeometry then
     UF.elements.Borders.RefreshPixelGeometry(frame)
   end

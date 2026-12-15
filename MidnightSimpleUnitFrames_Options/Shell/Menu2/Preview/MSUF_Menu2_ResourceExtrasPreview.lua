@@ -211,8 +211,7 @@ end
 -- The profile's Extra health bar and Alternative Mana bar, drawn by the live painters on a second sample surface so the Class
 -- resource example never changes them, on every Player part. The marks of their parts find them on the frame
 -- (EditorPreview REGION_PARTS).
--- shortcut: the preview's fit does not measure these two bars, which sit inside its margin next to the frame; measure them
--- (UnitPreview_Layout MeasureLayerFootprint) if a layout can put them far from it.
+-- UnitPreview_Layout measures these same regions for Fit, including their text offsets.
 local barsAux, barsShown
 local function PaintBars(frame, cp, bars, player, specIndex)
     -- With both off, one paint hides what an earlier one showed; after it nothing runs.

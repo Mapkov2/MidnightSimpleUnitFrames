@@ -202,7 +202,8 @@ function Stage.ResolveInputs(st)
         or UNIT_DATA[key] or UNIT_DATA.player or {}
     local root = box._unitSceneRoot
     if not root then
-        root = MSUF.GF.NewPreviewScene(box.mock)
+        -- A standalone body repaint would reveal hidden status alternatives after Undo.
+        root = MSUF.GF.NewPreviewScene(box.mock, function() box:RequestRefresh() end)
         box._unitSceneRoot = root
     end
     root:Activate()
@@ -250,6 +251,9 @@ function Stage.ResolveInputs(st)
     local live = uf.GetFrame and uf.GetFrame((key == "boss" and "boss1") or (key == "arena" and "arena1") or key)
     scene:Frame()._msufSceneWidthReference = live and live.targetPowerBar or nil
     sample.portraitUnit = data.liveUnit
+    -- The engine caches unchanged icon opacity. Release the previous editor mask
+    -- before it lays out the new samples, including on a unit or profile switch.
+    if box._msuf2CoveredStatus then MSUF.UFPreviewSelection.ReleaseStatusSamples(box) end
     scene:SetSample(sample, true)
     scene:Show()
     AliasScene(box.mock, scene:Frame())
@@ -315,6 +319,7 @@ function InstallStage.Refreshers(s)
         st.complete = nil
         if Stage.ResolveInputs(st) == false then return end
         Stage.ResolveFrameGeometry(st)
+        if box._msuf2PartZoom then MenuState.EditorPreview.CheckPartView(box, st) end
         Stage.ResolvePowerGeometry(st)
         Stage.MeasureTextFootprint(st)
         Stage.MeasureLayerFootprint(st)
@@ -350,6 +355,13 @@ function InstallStage.Refreshers(s)
         if not animState then return false end
         st.data, st.powerFrac, st.animState = data, powerFrac, animState
         box._unitSceneRoot:SetClock(box._animationElapsed)
+        -- The scene clock repaints state text opacity. Only revisit covered
+        -- samples here, without re-reading settings or resolving placements.
+        if st.sharedStatus then
+            for region in pairs(box._msuf2CoveredStatus) do
+                if region:GetAlpha() ~= 0 then region:SetAlpha(0) end
+            end
+        end
         Stage.AnimateClassPower(st)
         Stage.PlaceValueTextHandles(st)
         if box._msufMenuTextFocus then st.R.ApplyPreviewTextFocus(box, st.canvas, st.mock) end

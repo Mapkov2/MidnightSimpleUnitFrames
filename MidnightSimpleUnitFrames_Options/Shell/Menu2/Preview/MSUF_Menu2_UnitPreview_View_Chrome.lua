@@ -37,6 +37,8 @@ local function SetPreviewGuidesEnabled(enabled)
     db.general.unitPreviewGuidesEnabled = enabled ~= false
 end
 local function PreviewGuidesVisible(box)
+    -- Selection feedback is independent of the legacy measurement guides.
+    if box and box._msuf2SmartEditor then return true end
     local layers = box and box.layerVisibility
     if type(layers) == "table" and layers.guides ~= nil then return layers.guides ~= false end
     return PreviewGuidesEnabled()

@@ -219,7 +219,6 @@ end
 local function UnitPreviewTextMovesTogether(unitKey, kind)
     local byUnit = M2.unitTextMoveTogether and M2.unitTextMoveTogether[unitKey or "player"]
     local value = byUnit and byUnit[kind]
-    if value == nil then return true end
     return value == true
 end
 local function UnitPreviewSetTextMoveTogether(unitKey, kind, value)
@@ -371,9 +370,9 @@ local function GcdHandleOffsetDelta(handle, dx, dy)
 end
 local function CastbarHandleOffsetDelta(handle, dx, dy)
     if not (handle and handle._dragging) then return dx, dy end
+    -- All cast offsets use the bar's local units, including attached bars.
     local box = handle._preview
-    if not (box and box._detachedCastPreview) then return dx, dy end
-    local ratio = tonumber(box._mockCastFrameScale) or 1
+    local ratio = tonumber(box and box._mockCastFrameScale) or 1
     if ratio <= 0 then ratio = 1 end
     return dx / ratio, dy / ratio
 end

@@ -156,6 +156,9 @@ local function Pick(button, value)
     end
     error("missing visible dropdown choice " .. value)
 end
+preview.editorHost:SetSize(710, 540)
+World.FireScript(preview.editorHost, "OnSizeChanged", 710, 540)
+assert(preview.unitButton:GetWidth() >= 164, "preview unit clips Player with default game font")
 Pick(preview.unitButton, "target")
 assert(preview.paintedUnit == "target" and ui.inspectedKey == "Castbar" and ui.scope == "all frames")
 assert(preview.unitButton._msuf2Label:GetText() == M.Format("Preview as %s", M.Tr("Target")))
@@ -503,7 +506,7 @@ do
         if page == "target" then assert(ui.inspectedSetting, "missing text size") end
         if not defaults then assert(box._selectedHandle == second) end
     end
-    Test("target", "hp", "name")
+    Test("target", "hpRight", "name")
     Test("party", "buff", "debuff")
     Test("all frames", "body", "nameText")
     if client == "Forever" then
@@ -550,6 +553,9 @@ do
         box:SetSize(630, 430)
         local surface, driver = box._stage or box.canvas, box._dragFrame or box.dragFrame
         surface:SetSize(610, 360)
+        local general = env.MSUF_DB.general
+        local oldGuides = general.unitPreviewGuidesEnabled
+        if not group then general.unitPreviewGuidesEnabled = false end
         if group then box:Refresh() else mw.core.UFPreview.Refresh(box) end
         mw:RunTimers()
         local name, icon
@@ -576,6 +582,10 @@ do
         local zoom = assert(box._manualZoom)
         Click(zoomOut)
         assert(box._manualZoom < zoom, "zoom buttons did not change scale")
+        for i = 1, 10 do if zoomIn:IsEnabled() then Click(zoomIn) end end
+        assert(box._manualZoom == 4 and not zoomIn:IsEnabled() and zoomOut:IsEnabled(), "zoom maximum")
+        for i = 1, 10 do if zoomOut:IsEnabled() then Click(zoomOut) end end
+        assert(box._manualZoom == .35 and not zoomOut:IsEnabled() and zoomIn:IsEnabled(), "zoom minimum")
         box._zoomPanX, box._zoomPanY = 15, -12
         Click(fit)
         mw:RunTimers()
@@ -592,6 +602,11 @@ do
         Move(12)
         local state = assert(box._smartPreview)
         assert(state.active == name and region:GetAlpha() < alpha and state.shown == 0, "missing contrast on drag")
+        if not group then
+            assert(name._selBorder and name._selBorder:IsShown(), "legacy guides flag hid the selected part")
+            assert(general.unitPreviewGuidesEnabled == false, "selection changed the profile")
+            general.unitPreviewGuidesEnabled = oldGuides
+        end
         alt = true
         Move(12)
         assert(region:GetAlpha() == alpha, "Alt did not restore the layer at rest")
@@ -632,7 +647,8 @@ do
             smart.Pin(box, "si", true)
             smart.Begin(box, surface, name, { name, icon, one, two, pin }, nil, nil, function(h) return h._previewLayerKey end)
             smart.Update(box, 60, 0)
-            assert(state.focus and state.focus.handle == icon and state.shown == 2 and state.hintText:GetText():find("+2", 1, true))
+            assert(state.focus and state.focus.handle == icon and state.shown == 2)
+            assert(state.hintText:GetText():find("+3", 1, true), "overlap count missed a pinned target")
             assert(one:GetAlpha() < base and two:GetAlpha() < base and pin:GetAlpha() == base)
             smart.Update(box, 68, 0)
             assert(state.focus.handle == one and one:GetAlpha() == base and region:GetAlpha() < alpha)
@@ -707,7 +723,7 @@ do
         local top, under
         for i, h in pairs(box._handleList or box.handles) do
             local left = 400 + i * 50
-            if h._key == (group and "hpText" or "texLayer") then top, left = h, 45 end
+            if h._key == (group and "hpTextCenter" or "texLayer") then top, left = h, 45 end
             if h._key == (group and "nameText" or "statusIncomingRes") then under, left = h, 50 end
             h.GetRect = function() return left, 50, 16, 16 end
             h.GetEffectiveScale = function() return 2 end

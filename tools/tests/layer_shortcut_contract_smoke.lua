@@ -353,6 +353,49 @@ do
     M.GroupPage.CurrentSpellConfig, db.gf_party.spellIndicators = config, old
 end
 
+-- A built-in spell can be visible without a saved record. Opening either
+-- shortcut must stay read-only and the first edit must retain all defaults.
+do
+    local page, current, old = M.GroupPage, M.GroupPage.CurrentSpellConfig, db.gf_party.spellIndicators
+    local settings = { enabled = true, layer = 9, specs = {} }
+    db.gf_party.spellIndicators = settings
+    local spec, aura, base
+    for key, entries in pairs(GF.SpellIndicators.SpecDefaults) do
+        for name, item in pairs(entries) do
+            if item.enabled ~= false and item.frame and item.frame.type and item.frame.type ~= "none" then
+                spec, aura, base = key, name, item
+                break
+            end
+        end
+        if base then break end
+    end
+    Check(base ~= nil, "missing a built-in frame effect fixture")
+    local originalLayer = base.frame.layer
+    page.CurrentSpellConfig = function(scope, create)
+        if scope ~= "party" then return current(scope, create) end
+        return page.SpellConfigFor(scope, spec, aura, create), spec, aura
+    end
+    for _, field in ipairs({ "layer", "frame.layer" }) do
+        local key = "gf_party.spellIndicators.specs.{spec}.{spell}." .. field
+        local shortcut = M.CreateLayerShortcut(parent, { settingKeys = { key } })
+        Click(shortcut)
+        local id = "group.party.spellIndicators." .. spec .. "." .. aura .. "." .. field
+        Check(Visible(popup) == id and popup._selected.id == id, "missing inherited spell row " .. id)
+        Check(not next(settings.specs), "looking up a layer created the spell")
+        if field == "frame.layer" then
+            local nextLayer = originalLayer == 6 and 7 or 6
+            M.ClearHistory()
+            Check(M.LayerOverview.SetLayerValue(popup._selected, nextLayer), "edit inherited effect")
+            local saved = settings.specs[spec][aura]
+            Check(saved.frame.layer == nextLayer and saved.frame.type == base.frame.type and saved.frame ~= base.frame,
+                "first layer edit discarded the inherited frame effect")
+            Check(base.frame.layer == originalLayer and settings.layer == 9, "first edit changed the registry or shared layer")
+        end
+        Click(shortcut)
+    end
+    page.CurrentSpellConfig, db.gf_party.spellIndicators = current, old
+end
+
 local areaPages = { suite_minimap = "Suite Minimap", suite_nameplates = "Suite Nameplates", suite_hud = "Suite HUD" }
 M.RegisterLayerOverviewProvider("suite-page-contract", function(sink)
     for page, area in pairs(areaPages) do

@@ -94,6 +94,136 @@ Settle()
 Click(handle)
 assert(BindingCount() == 20, "reselected name did not restore keyboard overrides")
 
+-- An open list owns navigation even if the preview or its override button gets a key first.
+local function CheckPopupKeys(preview, selected)
+    local owner = preview._msuf2SelectionBar.resetButton
+    local rows = { { text = "One", value = 1 }, { text = "Unavailable", value = 2, disabled = true },
+        { text = "Three", value = 3 } }
+    local chosen
+    local history = #M.historyUndo
+    assert(M.Widgets.OpenDropdown(owner, rows, 1, function(value) chosen = value end))
+    local function Named(name)
+        for _, frame in ipairs(mw.world.widgets.frames) do
+            if frame:GetName() == name then return frame end
+        end
+    end
+    local popup = Named("MSUF2NativeDropdownList")
+    assert(popup and popup:IsShown(), "list did not open")
+    local original, propagate = popup.SetPropagateKeyboardInput
+    popup.SetPropagateKeyboardInput = function(_, value) propagate = value end
+    local function Navigate(key, index)
+        propagate = nil
+        popup:GetScript("OnKeyDown")(popup, key)
+        assert(propagate == false and popup._msuf2KeyboardIndex == index, "list lost " .. key)
+    end
+    local key = preview:GetScript("OnKeyDown")
+    if preview == box then
+        local button = assert(bindings.RIGHT and Named(bindings.RIGHT), "missing preview nudge binding")
+        button:GetScript("OnClick")(button)
+        assert(not preview._msufPreviewNudgeTarget:IsActive(), "Edit Mode still owns the arrow")
+    end
+    key(preview, "RIGHT")
+    key(preview, "TAB")
+    Settle()
+    assert(#M.historyUndo == history and preview._selectedHandle == selected, "list key edited the preview")
+    Navigate("RIGHT", 3)
+    Navigate("LEFT", 1)
+    shiftDown = true
+    Navigate("TAB", 3)
+    shiftDown = false
+    Navigate("TAB", 1)
+    Navigate("DOWN", 3)
+    popup:GetScript("OnKeyDown")(popup, "ESCAPE")
+    popup.SetPropagateKeyboardInput = original
+    assert(not M.Widgets.IsDropdownOpen() and not chosen and #M.historyUndo == history, "list cancellation wrote a value")
+    assert(preview._selectedHandle == selected, "list cancellation lost the selected handle")
+    if preview ~= box then return end
+    assert(preview._msufPreviewNudgeTarget:IsActive(), "arrow binding never returned")
+    owner._msuf2DropdownSearchable = true
+    assert(M.Widgets.OpenDropdown(owner, rows, 1, function(value) chosen = value end))
+    local search = assert(popup._msuf2SearchBox)
+    local tab = assert(search:GetScript("OnTabPressed"), "search field lost list navigation")
+    tab(search)
+    assert(popup._msuf2KeyboardIndex == 3, "Tab in search did not skip the disabled entry")
+    shiftDown = true
+    tab(search)
+    shiftDown = false
+    assert(popup._msuf2KeyboardIndex == 1, "Shift+Tab in search did not return")
+    search:SetText("Three")
+    search:GetScript("OnTextChanged")(search)
+    tab(search)
+    search:GetScript("OnEnterPressed")(search)
+    owner._msuf2DropdownSearchable = nil
+    assert(chosen == 3 and not M.Widgets.IsDropdownOpen(), "search committed an unfiltered choice")
+
+    -- A long media list opens at the saved entry, often several pages away
+    -- from the desired one. Opening the list must not apply a value.
+    local media, fonts = {}, {}
+    for i = 1, 45 do
+        media[i] = { text = "Texture " .. i, value = i, previewKind = "statusbar", texture = "test" }
+        fonts[i] = { text = "Font " .. i, value = i, fontPath = "Fonts\\FRIZQT__.TTF" }
+    end
+    media[4].text = "Solid"
+    local function OpenList(list)
+        chosen = nil
+        assert(M.Widgets.OpenDropdown(owner, list, 44, function(value) chosen = value end))
+    end
+    local function Cancel()
+        search:GetScript("OnEscapePressed")(search)
+        assert(not chosen and not M.Widgets.IsDropdownOpen() and #M.historyUndo == history)
+    end
+    -- Keep the search field beside the owner and shrink only the result area.
+    local previousClamp = owner._msuf2DropdownClampFrame
+    for _, above in ipairs({ false, true }) do
+        owner._msuf2DropdownClampFrame = {
+            GetLeft = function() return owner:GetLeft() - 600 end,
+            GetRight = function() return owner:GetRight() + 600 end,
+            GetTop = function() return owner:GetTop() + (above and 900 or 30) end,
+            GetBottom = function() return owner:GetBottom() - (above and 30 or 900) end,
+        }
+        OpenList(media)
+        local width, height, rows = popup:GetWidth(), popup:GetHeight(), popup._msuf2ListHeight
+        local function Filter(text)
+            search:SetText(text)
+            search:GetScript("OnTextChanged")(search)
+            assert(popup:GetWidth() == width and owner._msuf2DropdownOpenAbove == above)
+        end
+        Filter("sol")
+        local one = popup:GetHeight()
+        assert(popup._msuf2RowCount == 1 and one < height and one == height - rows + rows / 12,
+            "a single result retained an empty page")
+        assert(search:GetPoint(1) == (above and "BOTTOMLEFT" or "TOPLEFT"))
+        Filter("no such texture")
+        assert(popup._msuf2RowCount == 0 and search._msuf2Empty:IsShown() and popup:GetHeight() == one)
+        Filter("")
+        assert(popup:GetHeight() == height and popup._msuf2KeyboardIndex == 44)
+        Cancel()
+    end
+    owner._msuf2DropdownClampFrame = previousClamp
+    OpenList(media)
+    assert(search:IsShown() and search:GetText() == "", "long texture list is not searchable")
+    assert(popup._msuf2KeyboardIndex == 44, "lost saved row")
+    search:SetText("sol")
+    search:GetScript("OnTextChanged")(search)
+    assert(popup._msuf2RowCount == 1)
+    search:GetScript("OnEnterPressed")(search)
+    assert(chosen == 4 and not M.Widgets.IsDropdownOpen(), "texture search committed the wrong option")
+    OpenList(fonts)
+    assert(search:IsShown() and search:GetText() == "" and popup._msuf2RowCount == #fonts, "font list inherited query")
+    Cancel()
+    OpenList({media[1], media[2]})
+    assert(not search:IsShown(), "two textures need no search field")
+    M.Widgets.CloseDropdown()
+    OpenList(media)
+    assert(Named("MSUF2NativeDropdownScroll"):GetVerticalScroll() > 0, "saved texture was outside the visible list")
+    assert(popup._msuf2KeyboardIndex == 44 and not chosen, "opening the list changed keyboard selection")
+    Cancel()
+    OpenList(rows)
+    assert(not search:IsShown())
+    M.Widgets.CloseDropdown()
+end
+CheckPopupKeys(box, handle)
+
 local beforeX, beforeY = UnitPosition()
 M.ClearHistory()
 assert(U.NudgeHandle("player", "name", 7, -5), "exact unit nudge refused")
@@ -151,6 +281,164 @@ assert(box:GetScript("OnKeyDown"))(box, "RIGHT")
 Settle()
 UnitAt(keyX + 1, keyY, "unit arrow nudge")
 
+-- With Snap off a complete pointer gesture may fall between two updates.
+local function QuickMove(part, surface, read, kind)
+    local bx, by = read()
+    local count = M.GetHistoryState().undoCount
+    M.PreviewHelpers.TogglePreviewSnap()
+    local function Move(px)
+        mouseDown = true
+        part:GetScript("OnMouseDown")(part, "LeftButton")
+        assert(surface._handle == part and not part._pendingPick, kind .. " quick press")
+        cursorX = cursorX + px
+        mouseDown = false
+        part:GetScript("OnMouseUp")(part, "LeftButton")
+        Settle()
+        assert(not surface._handle and not M.IsHistoryCapturing(), kind .. " leaked drag")
+    end
+    Move(1)
+    assert(read() == bx and M.GetHistoryState().undoCount == count, kind .. " a shaky click moved the element")
+    Move(26)
+    local ax, ay = read()
+    assert(ax > bx and ay == by and M.GetHistoryState().undoCount == count + 1, kind .. " release lost fast drag")
+    assert(M.Undo()) Settle()
+    assert(read() == bx, kind .. " fast drag undo")
+    M.PreviewHelpers.TogglePreviewSnap()
+end
+QuickMove(handle, box.dragFrame, UnitPosition, "player")
+
+-- The pointer owns the selection and its undo step until it is released.
+-- The same native handles are reused by the next scope.
+local function InterruptedDrag(ui, preview, part, driver, from, to, prefix)
+    local function Position(scope) return M.EnsureDB()[prefix .. scope].nameOffsetX end
+    local old, other = Position(from), Position(to)
+    local function Begin()
+        Click(part)
+        mouseDown, altDown = true, true
+        part:GetScript("OnMouseDown")(part, "LeftButton")
+        cursorX = cursorX + 27
+        driver:GetScript("OnUpdate")(driver, .016)
+        assert(driver._handle == part and Position(from) ~= old and M.IsHistoryCapturing(), from .. " no drag transaction")
+        return Position(from)
+    end
+    local function Release()
+        mouseDown = false
+        part:GetScript("OnMouseUp")(part, "LeftButton")
+        altDown = false
+        Settle()
+        assert(not driver._handle and not part._dragging and not part._msuf2PreviewHistoryTx
+            and not M.previewHandleDriver, from .. " leaked press")
+    end
+    local function Undo()
+        assert(not M.IsHistoryCapturing() and M.Undo(), from .. " no movement undo")
+        Settle()
+        assert(Position(from) == old and Position(to) == other, from .. " wrong undo")
+    end
+    M.CaptureHistory("Earlier change", "test:earlier", function()
+        local db = M.EnsureDB().target
+        db.nameOffsetY = (db.nameOffsetY or 0) + 1
+    end, "target.nameOffsetY")
+    local count, moved = #M.historyUndo, Begin()
+    for _, key in ipairs({ "RIGHT", "TAB", "ESCAPE" }) do
+        preview:GetScript("OnKeyDown")(preview, key)
+        assert(preview._selectedHandle == part and Position(from) == moved, from .. " drag lost selection to " .. key)
+    end
+    if preview._msufPreviewNudgeTarget then
+        assert(not preview._msufPreviewNudgeTarget:IsActive(), "Edit Mode still owns the arrow during drag")
+        local ok, why = U.NudgeHandle(from, "hpRight", 3, 0)
+        assert(not ok and why == "handle-busy", "scripted nudge stole the pointer")
+    end
+    local ctrl = mw.env.IsControlKeyDown
+    mw.env.IsControlKeyDown = function() return true end
+    M.frame:GetScript("OnKeyDown")(M.frame, "Z")
+    mw.env.IsControlKeyDown = ctrl
+    assert(#M.historyUndo == count and M.IsHistoryCapturing(), from .. " keyboard split a drag")
+    Release()
+    assert(#M.historyUndo == count + 1, from .. " expected one movement")
+    Undo()
+    assert(M.Undo()) Settle() -- earlier change
+
+    moved = Begin()
+    local started, foreign = M.BeginHistoryTransaction("Other control", "test:other", "target")
+    assert(started == true and M.IsHistoryTransactionActive(foreign), "missing transaction token")
+    cursorX = cursorX + 20
+    driver:GetScript("OnUpdate")(driver, .016)
+    Release()
+    assert(Position(from) == moved and M.IsHistoryTransactionActive(foreign), from .. " drag took another control's transaction")
+    assert(M.CancelHistoryTransaction())
+    Undo()
+
+    Begin()
+    combatLocked = true
+    preview:GetScript("OnEvent")(preview, "PLAYER_REGEN_DISABLED")
+    assert(not driver._handle and not M.IsHistoryCapturing(), from .. " drag entered combat")
+    combatLocked = false
+    M.FlushDeferredHistory()
+    Release()
+    Undo()
+
+    if preview.ReleasePreviewInteraction then
+        Begin()
+        preview:ReleasePreviewInteraction()
+        assert(not driver._handle and not M.IsHistoryCapturing(), from .. " drag survived hide")
+        Release()
+        Undo()
+    end
+    moved = Begin()
+    assert(ui:SetScope(to)) Settle()
+    cursorX = cursorX + 19
+    Release()
+    assert(Position(from) == moved and Position(to) == other, from .. " release wrote the new scope")
+    Undo()
+    assert(ui:SetScope(from)) Settle()
+end
+InterruptedDrag(M.cache.uf_editor.editorUI, box, handle, box.dragFrame, "player", "target", "")
+
+-- An earlier scoped switch and a keyboard move need independent undo steps.
+do
+    local toggle, _, ui = Rows.Show(mw, "target", "target.texLayerEnabled")
+    local target = ui.unitBox
+    local incoming
+    for _, h in ipairs(target.handles) do
+        if h._key == "statusIncomingRes" then incoming = h end
+    end
+    assert(incoming and incoming:IsShown(), "Incoming Rez missing from the target preview")
+    M.ClearHistory()
+    Click(toggle)
+    local conf = mw.env.MSUF_DB.target
+    assert(conf.texLayerEnabled and #M.historyUndo == 1, "texture layer switch")
+    Click(incoming)
+    assert(target._selectedHandle == incoming, "could not select Incoming Rez")
+    local read = mw.core.UFPreviewSelection.ReadOffsets
+    local x, _, xKey, yKey = read(incoming)
+    local oldX, oldY = conf[xKey], conf[yKey]
+    local function HoldStill(expectedX)
+        mouseDown = true
+        incoming:GetScript("OnMouseDown")(incoming, "LeftButton")
+        assert(target.dragFrame._handle == incoming and not incoming._pendingPick, "single press missed Incoming Rez")
+        target.dragFrame:GetScript("OnUpdate")(target.dragFrame, 0.05)
+        mouseDown = false
+        incoming:GetScript("OnMouseUp")(incoming, "LeftButton")
+        Settle()
+        assert(#M.historyUndo == 1 and conf[xKey] == expectedX and conf[yKey] == oldY, "holding a click wrote offsets")
+    end
+    HoldStill(oldX)
+    -- Restored offsets can be fractional. A click must not round them.
+    conf[xKey] = 0.5
+    assert(read(incoming) == 0.5)
+    HoldStill(0.5)
+    conf[xKey] = oldX
+    target:GetScript("OnKeyDown")(target, "LEFT")
+    Settle()
+    assert(read(incoming) == x - 1 and #M.historyUndo == 2, "nudge merged into the layer switch")
+    assert(M.Undo()) Settle()
+    assert(read(incoming) == x and mw.env.MSUF_DB.target.texLayerEnabled, "undo disabled the layer")
+    assert(M.Redo()) Settle()
+    assert(read(incoming) == x - 1 and mw.env.MSUF_DB.target.texLayerEnabled, "redo lost the nudge")
+    assert(M.Undo() and M.Undo()) Settle()
+    assert(not mw.env.MSUF_DB.target.texLayerEnabled and read(incoming) == x, "second undo lost the original state")
+end
+
 mw.core.GF.EnsureDB()
 mw.core.GF.GetConf("party").enabled = true
 mw.core.GF.GetConf("raid").enabled = true
@@ -160,7 +448,14 @@ group:Refresh("SETTINGS")
 local name = assert(group._textHandles.name, "group name handle missing")
 Click(name)
 assert(group._selectedHandle == name, "group click did not select name")
+CheckPopupKeys(group, name)
 M.ClearHistory()
+QuickMove(name, group._dragFrame, function()
+    local ok, x, y = group:NudgeHandleExact(name._key, 0, 0)
+    assert(ok)
+    return x, y
+end, "party")
+InterruptedDrag(M.cache.gf_editor.editorUI, group, name, group._dragFrame, "party", "raid", "gf_")
 local ok, x, y = group:NudgeHandleExact(name._key, 5, -3)
 assert(ok, "group exact nudge refused") Settle()
 local moved, movedX, movedY = group:NudgeHandleExact(name._key, 0, 0)
@@ -175,6 +470,14 @@ local arrow, arrowX, arrowY = group:NudgeHandleExact(name._key, 0, 0)
 assert(arrow and arrowX == x + 6 and arrowY == y - 3, "group arrow nudge result")
 assert(group:GetScript("OnKeyDown"))(group, "TAB")
 assert(group._selectedHandle and group._selectedHandle ~= name, "group Tab did not cycle selection")
+do
+    local propagate = group.SetPropagateKeyboardInput
+    group.SetPropagateKeyboardInput = function() error("group preview set keyboard propagation in combat") end
+    combatLocked = true
+    group:GetScript("OnKeyDown")(group, "RIGHT")
+    combatLocked = false
+    group.SetPropagateKeyboardInput = propagate
+end
 -- Native keyboard setters can be hooked. Both releases must visit shared
 -- handles once per invocation, even when one setter initiates another release.
 do
@@ -245,12 +548,12 @@ local function ExerciseQuickControls(group)
     assert(gp.Num("raid", "nameFontSize", 12) == 12, "Raid Name size undo did not restore the setting")
     gp.Set("raid", "dispelSymbolEnabled", true, "visual")
     gp.Set("raid", "dispelSymbolSize", 14, "visual")
-    -- A sample-effect layer is off until its chip is on.
-    M.gfPreviewLayerVisible.dispelSymbol = true
+    -- Select the part in the editor, as the preview has no manual layer picker.
+    assert(M.cache.gf_editor.editorUI:SelectPart("Dispel Symbol", true, nil, "all"))
     Settle()
     group:Refresh("SETTINGS")
     local dispel = assert(group._handles.dispelSymbol)
-    assert(dispel:IsShown(), "Dispel Symbol handle stayed hidden with its layer on")
+    assert(dispel:IsShown(), "Dispel Symbol handle stayed hidden after selecting its part")
     Click(dispel)
     assert(quick:IsShown() and tonumber(quick.size:GetText()) == 14, "Dispel Symbol size did not bind")
     Click(quick.plus)

@@ -10,6 +10,12 @@ function H.IsTextInputFocused()
     local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
     return focus and focus.IsObjectType and focus:IsObjectType("EditBox")
 end
+-- A picker can receive a key after a canvas or its override binding. Keep
+-- preview edits suspended until the picker has returned the keyboard.
+function H.PreviewPopupOpen()
+    local widgets = M.Widgets
+    return widgets.IsDropdownOpen() or widgets.IsColorContextPickerOpen() or (ColorPickerFrame and ColorPickerFrame:IsShown() == true)
+end
 function H.KeyDelta(key)
     if key == "LEFT" then return -1, 0 end
     if key == "RIGHT" then return 1, 0 end
@@ -107,6 +113,25 @@ function H.FocusKeyboardTarget(owner, handle, defer, opts)
         end)
     end
 end
+-- A native preview button can be reused by the next tab before mouse-up.
+-- The shell releases the original gesture while it still owns the settings.
+function H.BeginHandlePress(driver, scope, stop)
+    driver._pressScope, driver._stopPress = scope, stop
+    M.previewHandleDriver = driver
+end
+function H.EndHandlePress(driver)
+    driver._pressScope, driver._stopPress = nil, nil
+    if M.previewHandleDriver == driver then M.previewHandleDriver = nil end
+end
+function H.HandlePressChanged(driver, scope, token)
+    return driver._pressScope ~= scope or token and not M.IsHistoryTransactionActive(token)
+end
+function H.ConsumeHandleKey(frame, key)
+    if M.previewHandleDriver and (key == "TAB" or key == "ESCAPE" or H.KeyDelta(key)) then
+        SetKeyboardPropagate(frame, false)
+        return true
+    end
+end
 function H.ArrowKeyDown(self, keyName, opts)
     opts = opts or {}
     local owner = (opts.owner and opts.owner(self)) or (self and self._preview) or self or (opts.active and opts.active())
@@ -148,11 +173,11 @@ function H.RegisterEditModeNudgeTarget(owner, opts)
     owner[targetField] = owner[targetField] or {
         frame = owner,
         IsActive = function()
-            if InCombatLocked() then return false end
+            if M.previewHandleDriver or InCombatLocked() then return false end
             if not (owner and owner.IsShown and owner:IsShown()) then return false end
             local selected = Selected()
             if opts.canNudge and not opts.canNudge(selected, owner) then return false end
-            return selected ~= nil and not H.IsTextInputFocused()
+            return selected ~= nil and not H.IsTextInputFocused() and not H.PreviewPopupOpen()
         end,
         Nudge = function(_, dx, dy)
             local ok = opts.nudgeDelta and opts.nudgeDelta(owner, dx, dy)
@@ -472,7 +497,7 @@ function H.BeginPreviewSnap(box, handle, surface, mock, handles, movesWith)
     wipe(snap.y)
     AddTarget(snap, mock)
     local smart = H.SmartPreview
-    snap.text = smart and smart.Text(handle) and smart.Enabled()
+    snap.text = smart and smart.Text(handle) and smart.Enabled(box)
     for i = 1, #(handles or {}) do
         local other = handles[i]
         local sameDispelRow = handle._cfgDispelSymbol and other._cfgDispelSymbol
@@ -536,11 +561,13 @@ function H.ApplyPreviewSnap(box, dx, dy)
     if not (IsAltKeyDown and IsAltKeyDown()) then
         if dx ~= snap.lastDX then
             snap.lastDX = dx
-            snap.shiftX, snap.lineX = NearestEdge(snap.x, snap.left + dx, snap.right + dx, snap.text)
+            if dx == 0 then snap.shiftX, snap.lineX = 0, nil
+            else snap.shiftX, snap.lineX = NearestEdge(snap.x, snap.left + dx, snap.right + dx, snap.text) end
         end
         if dy ~= snap.lastDY then
             snap.lastDY = dy
-            snap.shiftY, snap.lineY = NearestEdge(snap.y, snap.bottom + dy, snap.top + dy, snap.text)
+            if dy == 0 then snap.shiftY, snap.lineY = 0, nil
+            else snap.shiftY, snap.lineY = NearestEdge(snap.y, snap.bottom + dy, snap.top + dy, snap.text) end
         end
         shiftX, shiftY, lineX, lineY = snap.shiftX, snap.shiftY, snap.lineX, snap.lineY
     end
@@ -604,6 +631,13 @@ local function PickScope(box)
     return box.pickScope and box.pickScope() or box.key or box.ui and box.ui.scope or M.GroupPreviewModel.CurrentScope()
 end
 
+-- A deliberate choice in the parts list has the same one-drag priority as a picker choice.
+function H.PreferPreviewHandle(box, handle, label)
+    if handle and box._selectedHandle == handle then
+        box._msuf2PickedDrag, box._msuf2PickedScope, box._msuf2PickedLabel = handle, PickScope(box), label
+    end
+end
+
 -- WoW delivers press, drag and release to the top button even when the
 -- chooser selected a smaller control underneath. Only borrow the pointer
 -- inside the intersection. Never promote a frame or change its layer.
@@ -654,9 +688,7 @@ local function OpenChoice(box, row, scope, open)
     handle._msuf2PickedSlot, handle._msuf2PickedDetail = row.slot or false, row.detail
     open(handle)
     handle._msuf2PickedSlot, handle._msuf2PickedDetail = nil, nil
-    if box._selectedHandle == handle then
-        box._msuf2PickedDrag, box._msuf2PickedScope, box._msuf2PickedLabel = handle, scope, row.text
-    end
+    H.PreferPreviewHandle(box, handle, row.text)
     return true
 end
 

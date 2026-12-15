@@ -280,7 +280,9 @@ end
 --- The frame-size provider (SB.SetFrameSize) answers while the frame is the selection: no element selected or inspected.
 local function FrameProvider(box)
     local bar = box._msuf2SelectionBar
-    if bar and bar.frameSize and not (SelectedHandle(box) or bar.inspectedStatus) then return bar.frameSize end
+    if bar and bar.frameSize and not (SelectedHandle(box) or bar.inspectedStatus or box._msufGFSuspendedSelectionKey) then
+        return bar.frameSize
+    end
 end
 
 local function ShowValue(controls, value, enabled, editing)
@@ -292,13 +294,14 @@ local function ShowValue(controls, value, enabled, editing)
     controls:SetAlpha(enabled and 1 or 0.45)
 end
 
--- W/H keep their place and size and go blank and off while the frame is not the selection, so the bar never jumps. The bar
--- refreshes on every click, so a field that would show the same paints nothing.
+-- Keep the frame fields' space reserved to avoid moving the preview on selection.
+-- Only the whole frame has width and height. Never show two blank inputs for an element.
 local function ShowFrameAxis(controls, frame, value, enabled, editing)
     local text = frame and tostring(value) or ""
     local on = frame ~= nil and enabled == true and not ConfigLocked()
     if controls.shownOn == on and (editing == controls.edit or controls.edit:GetText() == text) then return end
     controls.shownOn = on
+    controls:SetShown(frame ~= nil)
     ShowValue(controls, text, on, editing)
 end
 
@@ -306,9 +309,14 @@ local function Focused(edit)
     return edit and edit._msuf2Focused and edit
 end
 
--- The bar's name: a handle's or the frame's label, else the part SB.NamePart named, else "no element" in muted colors.
+-- A specific selection names the bar even when frame dimensions are available.
 local function PaintLabel(box, bar, text, color)
-    if not text and bar.partName then text = Tr(box, bar.partName) end
+    if not text and bar.partName then
+        text = Tr(box, bar.partName)
+        if bar.partOff then text = text .. " " .. Tr(box, "(off)") end
+    elseif not text and bar.frameLabel then
+        text = Tr(box, bar.frameLabel)
+    end
     bar.label:SetText(text or HandleLabel(box, nil))
     if text then
         bar.swatch:SetColorTexture(color[1], color[2], color[3], 1)
@@ -346,9 +354,9 @@ function SB.Refresh(box)
         editing = nil
     end
     -- A part named by SB.NamePart keeps its name until a handle takes the selection, as the region mark does.
-    if handle or bar.inspectedStatus then bar.partName = nil end
-    bar.labelFree = not (named or frame)
-    PaintLabel(box, bar, named and HandleLabel(box, named) or frame and Tr(box, frame.label) or nil, named and named._color or SWATCH_DEFAULT)
+    if handle or bar.inspectedStatus then bar.partName, bar.partOff = nil, nil end
+    bar.labelFree, bar.frameLabel = not named, frame and frame.label
+    PaintLabel(box, bar, named and HandleLabel(box, named), named and named._color or SWATCH_DEFAULT)
     if not editing or editing.isSize then
         local x, y
         if movable then x, y = ReadOffsets(box, handle) end
@@ -364,14 +372,14 @@ function SB.Refresh(box)
     if bar.editSize then
         local shown = size ~= nil
         local step = bar.axisSize
-        if step:IsShown() ~= shown then step:SetShown(shown) bar:LayoutFields() end
+        if step:IsShown() ~= shown then step:SetShown(shown) end
         if shown then ShowValue(step, size, sizeEnabled, editing) end
     end
     local text = size and Call(box, "ReadSample", box, sizeHandle)
     local sample = bar.sampleButton
     if text and sample == false then sample = SB.CreateSampleButton(box, bar) bar.sampleButton = sample end
     if sample then
-        if (text ~= nil) ~= sample:IsShown() then sample:SetShown(text ~= nil) bar:LayoutFields() end
+        if (text ~= nil) ~= sample:IsShown() then sample:SetShown(text ~= nil) end
         if text and text ~= sample.shownText then
             sample.shownText = text
             sample:SetText(string.format(Tr(box, "Sample: %s"), text))
@@ -497,6 +505,31 @@ local function AddPulse(controls, T)
     end
 end
 
+-- Size links and Tab land on a replaceable value. An off frame keeps its ordinary inspector controls.
+function SB.FocusFrameSize(box, height)
+    local bar = box and box._msuf2SelectionBar
+    local input = bar and (height and bar.editH or bar.editW)
+    if not input or not input:IsVisible() or not input:IsEnabled() or ConfigLocked() or not FrameProvider(box) then return end
+    input:SetFocus()
+    input:HighlightText()
+end
+
+-- A first mouse release can move the caret after focus. Later clicks
+-- within the same edit should still let the user position the caret.
+local function SelectValue(edit)
+    edit._selectOnRelease = IsMouseButtonDown and IsMouseButtonDown("LeftButton")
+    edit:HighlightText()
+end
+local function FinishSelection(edit, button)
+    if edit._selectOnRelease and button == "LeftButton" then
+        edit._selectOnRelease = nil
+        if edit:HasFocus() then edit:HighlightText() end
+    end
+end
+function SB.BindNumberSelection(edit)
+    edit:HookScript("OnEditFocusGained", SelectValue)
+    edit:HookScript("OnMouseUp", FinishSelection)
+end
 local function BuildAxis(box, bar, axis, caption, anchor, gap)
     local T = Theme(box)
     local colors = (T and T.colors) or {}
@@ -548,6 +581,7 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap)
         self.scope, self.spec, self.spell = Identity(box, self.handle)
         self._msuf2Focused = true
     end)
+    SB.BindNumberSelection(edit)
     local function FinishAxis(self, submit)
         if not self._msuf2Focused then return end
         local valid = submit and MatchesAxisTarget(box, self)
@@ -563,6 +597,24 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap)
         self:ClearFocus()
     end)
     edit:SetScript("OnEditFocusLost", function(self) FinishAxis(self, true) end)
+    edit:SetScript("OnTabPressed", function(self)
+        local valid, handle, back = MatchesAxisTarget(box, self), self.handle, IsShiftKeyDown()
+        FinishAxis(self, true)
+        self:ClearFocus()
+        if not valid or ConfigLocked() then return end
+        if axis == "w" or axis == "h" then
+            if (axis == "h") == back then SB.FocusFrameSize(box, axis == "w") end
+            return
+        end
+        if not handle or handle ~= SelectedHandle(box) then return end
+        local other
+        if axis == "x" and not back or axis == "size" and back then other = bar.editY
+        elseif axis == "y" then other = back and bar.editX or bar.editSize end
+        if other and other:IsVisible() and other:IsEnabled() then
+            other:SetFocus()
+            other:HighlightText()
+        end
+    end)
     local plus = StepButton(1, "+")
     plus:SetPoint("LEFT", edit, "RIGHT", 3, 0)
     controls.minusButton, controls.plusButton = minus, plus
@@ -615,6 +667,7 @@ local function BindQuickSize(box, edit)
         self.handle = handle
         if handle then self.scope, self.spec, self.spell = Call(box, "QuickIdentity", box, handle) end
     end)
+    SB.BindNumberSelection(edit)
     edit:SetScript("OnEscapePressed", function(self)
         self.handle = nil
         self:ClearFocus()
@@ -706,8 +759,10 @@ local function CreateSnapToggle(box, bar, helpers)
 end
 
 -- Steps a status icon's sample variant (faction, marker) in the preview; nothing is saved.
+local SAMPLE_WIDTH = 124
 function SB.CreateSampleButton(box, bar)
-    local button = QuickButton(box, bar, "", 124)
+    local button = QuickButton(box, bar, "", SAMPLE_WIDTH)
+    button:SetPoint("LEFT", bar.axisSize, "RIGHT", 8, 0)
     button:Hide()
     button:SetScript("OnClick", function()
         local handle = SizeHandle(box)
@@ -812,36 +867,33 @@ function SB.Create(box, deps)
     bar.sampleButton = false -- built on the first status icon that has variants, so a cold open does not pay for it
     function bar:LayoutFields()
         local width = self:GetWidth()
-        local sizeShown = self.axisSize and self.axisSize:IsShown()
-        local sampleShown = sizeShown and self.sampleButton and self.sampleButton:IsShown()
-        local sizeWidth = sizeShown and self.axisSize:GetWidth() + 8 or 0
-        if sampleShown then sizeWidth = sizeWidth + self.sampleButton:GetWidth() + 8 end
-        local frameShown = self.axisW and self.axisW:IsShown()
-        local wrap = self.editorNarrow or width < 580 + (frameShown and AXIS_PAIR_WIDTH or 0) + sizeWidth
-        -- A wrapped row takes X/Y (250 with its insets), then W/H where they fit; fields never shrink, W/H take the next row.
-        local wrapFrame = frameShown and wrap and width < 250 + AXIS_PAIR_WIDTH
-        local lastRow = (frameShown and not wrapFrame) and 250 + AXIS_PAIR_WIDTH or 250
-        local wrapSize = sizeShown and wrap and width < lastRow + sizeWidth
-        local rows = (wrap and 1 or 0) + (wrapFrame and 1 or 0) + (wrapSize and 1 or 0)
+        -- Width alone decides how many rows the editor reserves. Its canvas
+        -- is anchored to this bar, even during an overlap choice. Size and
+        -- sample controls share the slot reserved for W/H.
+        local sizeWidth = self.axisSize and self.axisSize:GetWidth() + 8 or 0
+        if DepFn(box, "ReadSample") then sizeWidth = sizeWidth + SAMPLE_WIDTH + 8 end
+        local extra = math.max(self.reserveFrameSize and AXIS_PAIR_WIDTH or 0, sizeWidth)
+        local wrap = self.editorNarrow or width < 580 + extra
+        local wrapFrame = self.reserveFrameSize and width < 250 + AXIS_PAIR_WIDTH
+        local wrapSize = self.axisSize and width < 250 + sizeWidth
+        local rows = (wrap and 1 or 0) + ((wrapFrame or wrapSize) and 1 or 0)
         self:SetHeight((withQuick and 48 or 24) + 26 * rows)
-        self.label:SetWidth(wrap and math.max(35, math.min(132, width - 210)) or 132)
+        -- Before the anchors settle, a cached bar may still have the
+        -- default frame width. Keep its title legible on that first paint.
+        self.label:SetWidth(wrap and width >= 250 and math.min(260, width - 210) or 132)
         self.axisX:ClearAllPoints()
         if wrap then self.axisX:SetPoint("TOPLEFT", self, "TOPLEFT", 10, -26)
         else self.axisX:SetPoint("LEFT", self.label, "RIGHT", 6, 0) end
-        if frameShown then
+        if self.reserveFrameSize then
             self.axisW:ClearAllPoints()
             if wrapFrame then self.axisW:SetPoint("TOPLEFT", self, "TOPLEFT", 10, -52)
             -- Past X/Y's slot, not Y's edge: X/Y grow with a selected element and W/H stay put.
             else self.axisW:SetPoint("LEFT", self.axisX, "LEFT", AXIS_PAIR_WIDTH, 0) end
         end
-        if sizeShown then
+        if self.axisSize then
             self.axisSize:ClearAllPoints()
             if wrapSize then self.axisSize:SetPoint("TOPLEFT", self, "TOPLEFT", 10, -26 * rows)
-            else self.axisSize:SetPoint("LEFT", frameShown and self.axisH or self.axisY, "RIGHT", 8, 0) end
-        end
-        if sampleShown then
-            self.sampleButton:ClearAllPoints()
-            self.sampleButton:SetPoint("LEFT", self.axisSize, "RIGHT", 8, 0)
+            else self.axisSize:SetPoint("LEFT", self.axisY, "RIGHT", 8, 0) end
         end
     end
     if bar.editSize then FollowWidth(bar) end
@@ -950,11 +1002,10 @@ function SB.SetFrameSize(box, provider)
             M.AddTooltip(bar.editH, "Frame height", "Sets the height of this frame, the same value as Edit Mode's size field.", { hook = true })
         end
         FollowWidth(bar)
-    elseif not bar.axisW or bar.axisW:IsShown() == shown then
+    elseif not bar.axisW or bar.reserveFrameSize == shown then
         return
     end
-    bar.axisW:SetShown(shown)
-    bar.axisH:SetShown(shown)
+    bar.reserveFrameSize = shown
     bar:LayoutFields()
 end
 
@@ -983,11 +1034,12 @@ end
 
 --- A part the surface picked that has no handle of its own: the bar names it (X/Y and Reset stay off) until a handle takes the
 --- selection; nil drops the name. The Suite's editor pages call it for their parts without a preview handle.
-function SB.NamePart(box, name)
+function SB.NamePart(box, name, off)
     local bar = box and box._msuf2SelectionBar
-    if not bar or bar.partName == name then return end
-    bar.partName = name
-    -- Only the name changes (X/Y and Reset are already off while no handle or frame holds the bar): no full refresh per pick.
+    off = off == true
+    if not bar or (bar.partName == name and bar.partOff == off) then return end
+    bar.partName, bar.partOff = name, off
+    -- A region pick changes only the title. Keep all existing dimension controls intact.
     if bar.labelFree then PaintLabel(box, bar, nil, SWATCH_DEFAULT) end
 end
 
@@ -1003,7 +1055,10 @@ function SB.InspectStatus(box, handle, focus)
         bar.inspectedStatus = handle
         SB.Refresh(box)
     end
-    if focus and bar.editSize:IsVisible() and bar.editSize:IsEnabled() then bar.editSize:SetFocus() end
+    if focus and bar.editSize:IsVisible() and bar.editSize:IsEnabled() then
+        bar.editSize:SetFocus()
+        bar.editSize:HighlightText()
+    end
     return bar.editSize:IsVisible()
 end
 

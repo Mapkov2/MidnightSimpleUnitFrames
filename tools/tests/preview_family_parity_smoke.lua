@@ -1,9 +1,6 @@
 -- Compare the actual frozen original family owner with the shipped real graph.
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = assert(arg[2])
-local World = assert(loadfile(root .. "/tools/tests/client_world.lua"))()
-local Secrets = assert(loadfile(root .. "/tools/tests/classpower_secrets.lua"))()
-local oldFile = root .. "/tools/fixtures/preview/LoadConditions.baseline.lua"
 local function Read(path)
     local f = assert(io.open(path, "rb"))
     local s = f:read("*a"):gsub("\r\n", "\n")
@@ -15,7 +12,7 @@ assert(Read(families):find("local function BuildLifecycle", 1, true), "family li
 assert(not Read(root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/MSUF_UF_Elements_LoadConditions.lua")
     :find("ApplyBossPreviewFrameData", 1, true), "visibility still owns synthetic painting")
 local Family = assert(loadfile(root .. "/tools/tests/preview_family_world.lua"))(root, flavor)
-Secrets = Family.Secrets
+local Secrets = Family.Secrets
 local New, Snapshot, EqualTables = Family.New, Family.Snapshot, Family.Equal
 local old, new = New(true), New(false)
 local oldMethods, newMethods = getmetatable(old.widgets.UIParent).__index, getmetatable(new.widgets.UIParent).__index
@@ -46,18 +43,64 @@ local function Request(key, value)
     old.env[mirrors[key]] = value
     new.core.UF.Preview[setters[key]](value)
 end
+-- The frozen owner refreshed visibility for the whole family, then painted
+-- the whole family. Core now does both in one frame transaction, with event
+-- routing at the end of each transaction. Observe the old boundaries only.
+-- Leave the shipped graph, the frozen source and both cost samples untouched.
+local apply = old.core.UF.ApplyElementsToFrame
+local function ReferenceStep(call, calls)
+    local passes = {}
+    old.core.UF.ApplyElementsToFrame = function(frame, names, spec, reason)
+        local start = #(calls.order or "")
+        local result = apply(frame, names, spec, reason)
+        if names[1] == "LoadConditions" or names[1] == "Health" then
+            passes[#passes + 1] = { unit = frame.MSUFUnitKey, first = names[1],
+                start = start, finish = #(calls.order or "") }
+        end
+        return result
+    end
+    local result = call(old)
+    old.core.UF.ApplyElementsToFrame = apply
+    if #passes == 0 then return result end
+
+    -- Predict one exact sequence from the legacy trace. Preserve each call
+    -- and its position within its original phase, including pre/post work.
+    local order, count = calls.order or "", #passes / 2
+    assert(#passes % 2 == 0, "incomplete reference refresh")
+    for i = 2, #passes do
+        assert(passes[i - 1].finish == passes[i].start, "extra native work between reference phases")
+    end
+    local parts = { order:sub(1, passes[1].start) }
+    for i = 1, count do
+        local visibility, paint = passes[i], passes[i + count]
+        assert(visibility.unit == paint.unit and visibility.first == "LoadConditions" and paint.first == "Health",
+            "unexpected reference frame order")
+        local before = order:sub(visibility.start + 1, visibility.finish)
+        local events = before:find("|UnregisterAllEvents", 1, true) or (#before + 1)
+        local routing = before:sub(events)
+        for name in routing:gmatch("[^|]+") do
+            assert(name == "UnregisterAllEvents" or name == "RegisterEvent" or name == "RegisterUnitEvent",
+                "unexpected reference routing call " .. name)
+        end
+        parts[#parts + 1] = before:sub(1, events - 1) .. order:sub(paint.start + 1, paint.finish) .. routing
+    end
+    parts[#parts + 1] = order:sub(passes[#passes].finish + 1)
+    calls.order = table.concat(parts)
+    assert(#calls.order == #order, "lost reference calls")
+    return result
+end
 local cases = 0
 local function Step(kind, action, value, reason)
     local prefix = kind == "boss" and "Boss" or "Arena"
     local function Call(w)
-        if action == "page" then return w.env["MSUF_Apply" .. prefix .. "UnitframePreviewState"](value, reason)
-        elseif action == "sync" then return w.env["MSUF_Sync" .. prefix .. "UnitframePreviewWithUnitEdit"]()
+        if action == "page" then return w.api["MSUF_Apply" .. prefix .. "UnitframePreviewState"](value, reason)
+        elseif action == "sync" then return w.api["MSUF_Sync" .. prefix .. "UnitframePreviewWithUnitEdit"]()
         elseif action == "clear" then return w.core.UF["Clear" .. prefix .. "PreviewFramesForCombat"]()
         else return w.core.UF["Apply" .. prefix .. "PreviewState"](value, reason) end
     end
     local callsOld, callsNew = {}, {}
     Family.Capture(callsOld)
-    local resultOld = Call(old)
+    local resultOld = ReferenceStep(Call, callsOld)
     Family.Capture(callsNew)
     local resultNew = Call(new)
     Family.Capture(nil)
@@ -156,4 +199,4 @@ for _, kind in ipairs({ "boss", "arena" }) do
     end
 end
 print("PASS actual family sequence parity " .. flavor .. ": " .. cases .. " steps, " .. resolverCases
-    .. " resolver cases, identical native calls and frames")
+    .. " resolver cases, exact per-frame native sequence and matching frames")

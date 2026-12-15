@@ -161,7 +161,9 @@ local function ApplyBossPreviewText(frame, hp, hpMax, power, powerMax)
     return
   end
   if frame.nameText then
-    frame.nameText:SetText(MSUF.Translate("Boss Preview"))
+    -- Five narrow Edit Mode frames share the same label and health row.
+    local slot = state.unitPage and state.editMode and frame.MSUFUnitKey:match("^boss(%d+)$")
+    frame.nameText:SetText(slot and MSUF.Translate("Boss") .. " " .. slot or MSUF.Translate("Boss Preview"))
     SetShown(frame.nameText, true)
   end
   if frame.levelText then
@@ -377,8 +379,9 @@ local function BuildFrameOperations(kind, forcedKey, paint, clear, trinkets)
         elseif frame.SetAlpha then frame:SetAlpha(1) end
         if frame.EnableMouse then frame:EnableMouse(true) end
         paint(frame, i)
-      elseif frame then
-        if clear(frame, true) then cleared = true end
+      elseif clear(frame, true) then
+        cleared = true
+        if active and state.editMode then MSUF.PreviewAnimation.ReleaseOpponentSample(frame) end
       end
     end
     if cleared then RequestBossRangeRefresh() end
@@ -428,12 +431,16 @@ local function BuildLifecycle(kind, prefix, castbar, paint, clear, forcedKey)
     ["MSUF2_" .. prefix .. "_PAGE_CORE"] = true, ["MSUF2_" .. prefix .. "_PAGE_FALLBACK"] = true }
   local pageKey = kind .. "Page"
   local clearPage, enablePage = Preview.Bind(pageKey, nil), Preview.Bind(pageKey, true)
-  local function ClearCombat()
+  local function ClearCombat(endEditMode)
     if state[pageKey] ~= nil then clearPage() end
     local cleared = false
     local frames = UF.frames
     for i = 1, count do
-      if clear(frames and frames[units[i]], true) then cleared = true end
+      local frame = frames and frames[units[i]]
+      if clear(frame, true) then
+        cleared = true
+        if endEditMode == true then MSUF.PreviewAnimation.ReleaseOpponentSample(frame) end
+      end
     end
     if cleared then
       cleanupPending = true
@@ -524,19 +531,28 @@ local function BuildLifecycle(kind, prefix, castbar, paint, clear, forcedKey)
       or (state.editMode == true and (state[kind] == true or state.all == true))
     return ApplyUnlocked(active, active and syncReason or offReason, opts)
   end
-  return Apply, ClearCombat, ApplyPage, Sync
+  local function SyncEditSamples()
+    if state.editMode and state.all and not BossPreviewCombatLocked() then applyFrames(true) end
+  end
+  return Apply, ClearCombat, ApplyPage, Sync, SyncEditSamples
 end
 
-local applyBoss, clearBoss, pageBoss, syncBoss = BuildLifecycle("boss", "BOSS",
+local applyBoss, clearBoss, pageBoss, syncBoss, editBoss = BuildLifecycle("boss", "BOSS",
   "MSUF_UpdateBossCastbarPreview", ApplyBossPreviewFrameData, ClearBossPreviewFrameForRuntime, "_msufBossPreviewForced")
 UF.ApplyBossPreviewState, UF.ClearBossPreviewFramesForCombat = applyBoss, clearBoss
 ExportPublic("MSUF_ClearBossUnitframePreviewForCombat", clearBoss)
 ExportPublic("MSUF_ApplyBossUnitframePreviewState", pageBoss)
 ExportPublic("MSUF_SyncBossUnitframePreviewWithUnitEdit", syncBoss)
 
-local applyArena, clearArena, pageArena, syncArena = BuildLifecycle("arena", "ARENA",
+local applyArena, clearArena, pageArena, syncArena, editArena = BuildLifecycle("arena", "ARENA",
   "MSUF_UpdateArenaCastbarPreview", ApplyArenaPreviewFrameData, ClearArenaPreviewFrameForRuntime, "_msufArenaPreviewForced")
 UF.ApplyArenaPreviewState, UF.ClearArenaPreviewFramesForCombat = applyArena, clearArena
 ExportPublic("MSUF_ClearArenaUnitframePreviewForCombat", clearArena)
 ExportPublic("MSUF_ApplyArenaUnitframePreviewState", pageArena)
 ExportPublic("MSUF_SyncArenaUnitframePreviewWithUnitEdit", syncArena)
+
+UF.SyncEditBossSamples, UF.SyncEditArenaSamples = editBoss, editArena
+function UF.ClearEditModeOpponents()
+  clearBoss(true)
+  clearArena(true)
+end

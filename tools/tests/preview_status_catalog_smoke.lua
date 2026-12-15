@@ -62,6 +62,19 @@ local function visual(box, spec)
     if spec.id == 'statusPetHappiness' then return box.mock._body.petHappinessIndicatorIcon end
     return box.mock.icons[spec.id]
 end
+-- Coincident samples have one visible owner. Every hidden alternative still
+-- needs its own live hit target, and selecting it must swap only that slot.
+local function checkSample(box, spec, why)
+    local handle = assert(box.statusHandles[spec.id])
+    local slot = handle._msuf2StatusSlot
+    if not slot or slot == handle then return check(shown(visual(box, spec)), why) end
+    local first = box.mock.icons[slot._key]
+    check(shown(first) and not shown(visual(box, spec)) and handle:IsShown(), why .. ' overlapping')
+    check(M.PreviewSelectionBar.SelectHandle(box, handle), why .. ' selectable')
+    check(shown(visual(box, spec)) and not shown(first), why .. ' selected')
+    M.PreviewSelectionBar.Deselect(box)
+    check(shown(first) and not shown(visual(box, spec)), why .. ' restored')
+end
 settle(); U.SetStatusPreviewMode('all')
 for _, unit in ipairs({ 'player', 'target', 'pet', 'boss' }) do
     if mw.core.Client.SupportsUnit(unit == 'boss' and 'boss1' or unit) then
@@ -78,14 +91,14 @@ for _, unit in ipairs({ 'player', 'target', 'pet', 'boss' }) do
         local box = U.active
         box:RequestRefresh('SETTINGS'); settle()
         for _, spec in ipairs(applicable) do
-            check(shown(visual(box, spec)), unit .. ':' .. spec.id .. ' configured all sample shown')
+            checkSample(box, spec, unit .. ':' .. spec.id .. ' configured all sample shown')
         end
         box._animationEnabled = true; box:RequestRefresh('SETTINGS'); settle()
         for _, elapsed in ipairs({ 0.4, 3.2 }) do
             box._animationElapsed = elapsed
             check(U.RefreshAnimation(box) ~= false, unit .. ' animation accepted')
             for _, spec in ipairs(applicable) do
-                check(shown(visual(box, spec)), unit .. ':' .. spec.id .. ' all sample survives animation')
+                checkSample(box, spec, unit .. ':' .. spec.id .. ' all sample survives animation')
             end
         end
         box._animationEnabled = nil
@@ -99,7 +112,7 @@ for _, unit in ipairs({ 'player', 'target', 'pet', 'boss' }) do
         for _, spec in ipairs(applicable) do conf[spec.show] = true end
         box:RequestRefresh('SETTINGS'); settle()
         for _, spec in ipairs(applicable) do
-            check(shown(visual(box, spec)), unit .. ':' .. spec.id .. ' reenabled setting restores sample')
+            checkSample(box, spec, unit .. ':' .. spec.id .. ' reenabled setting restores sample')
         end
     end
 end

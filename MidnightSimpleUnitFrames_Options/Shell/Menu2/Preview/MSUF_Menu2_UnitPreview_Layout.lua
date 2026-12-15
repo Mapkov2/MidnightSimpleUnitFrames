@@ -157,12 +157,9 @@ function Stage.ResolveFrameGeometry(st)
     if castOffsetY == nil then castOffsetY = tonumber(castDefY) or 0 end
     local castDetached = castEnabled and st.CastbarDetached(key, g)
     -- Projected position of a detached castbar, from the live layout.
-    box._detachedCastProjectedX, box._detachedCastProjectedY = nil, nil
     if castDetached and RenderState.LiveOffsetForPreviewKey then
-        box._detachedCastProjectedX, box._detachedCastProjectedY = RenderState.LiveOffsetForPreviewKey(key, MSUF.UFPreviewCastbar.RuntimeFrame(key))
-        if tonumber(box._detachedCastProjectedX) and tonumber(box._detachedCastProjectedY) then
-            castOffsetX, castOffsetY = box._detachedCastProjectedX, box._detachedCastProjectedY
-        end
+        local x, y = RenderState.LiveOffsetForPreviewKey(key, MSUF.UFPreviewCastbar.RuntimeFrame(key))
+        if tonumber(x) and tonumber(y) then castOffsetX, castOffsetY = x, y end
     end
     box._bossBorderInset = 0
     if (key == "boss" or key == "arena")
@@ -276,8 +273,8 @@ function Stage.ResolvePowerGeometry(st)
     box._runtimeDetachedPowerAnchorMode = tostring((runtimePower and runtimePower.detachedAnchorMode)
         or conf.detachedPowerBarAnchorMode or "CENTER"):upper()
     box._runtimeDetachedPowerAnchorClass = anchorClass
-    box._runtimeDetachedPowerTextOnBar = (runtimePower and runtimePower.textOnDetached == true)
-        or (runtimePower == nil and conf.detachedPowerBarTextOnBar == true)
+    box._runtimeDetachedPowerTextOnBar = detachedPower and ((runtimePower and runtimePower.textOnDetached == true)
+        or (runtimePower == nil and conf.detachedPowerBarTextOnBar == true))
     box._runtimeDetachedPowerShape = isPlayer
         and ResolvePreviewPowerShape((runtimePower and runtimePower.shape) or conf.detachedPowerBarShape or "FOLLOW_CLASS", bars.classPowerShape)
         or "BAR"
@@ -327,16 +324,36 @@ end
 
 -- The scene has already laid out its regions. Measure the real glyphs and anchors for fit, including name-relative
 -- status texts, rather than formatting a second set of mock strings.
-local function RegionRect(region, frame)
-    if region == frame then return 0, 0, frame:GetWidth(), frame:GetHeight() end
+local function RegionRect(region, frame, classFrame, useFrameSize)
+    if region == frame or region == classFrame then return 0, 0, frame:GetWidth(), frame:GetHeight() end
     local point, relative, relPoint, x, y = region:GetPoint(1)
     if not point or not relative or relative == region then return 0, 0, 0, 0 end
-    local left, bottom, rw, rh = RegionRect(relative, frame)
+    local left, bottom, rw, rh = RegionRect(relative, frame, classFrame, classFrame ~= nil)
     local px, py = PointCoord(relPoint or point, rw, rh)
     local width, height = region:GetWidth(), region:GetHeight()
-    if region.GetStringWidth then width, height = region:GetStringWidth(), region:GetStringHeight() end
+    if not useFrameSize and region.GetStringWidth then width, height = region:GetStringWidth(), region:GetStringHeight() end
     local ox, oy = PointCoord(point, width, height)
     return left + px - ox + (x or 0), bottom + py - oy + (y or 0), width, height
+end
+-- Extra health can anchor to the class scene's player frame, which coincides with the body.
+local PLAYER_BAR_REGIONS = { "_msufSceneExtraHealth", "_msufSceneAltMana", "_msufSceneExtraHealthLeft",
+    "_msufSceneExtraHealthCenter", "_msufSceneExtraHealthRight", "_msufSceneAltManaText" }
+function Stage.MeasurePlayerBars(st)
+    if not st.baseMinX then return end
+    local body, scene = st.box.mock._body, st.box._cpScene
+    local minX, maxX, minY, maxY = st.baseMinX, st.baseMaxX, st.baseMinY, st.baseMaxY
+    for i = 1, #PLAYER_BAR_REGIONS do
+        local region = body[PLAYER_BAR_REGIONS[i]]
+        if region and region:IsShown() then
+            -- The bars and their parent anchors use frame extents. Only the text slots use glyph extents.
+            local isBar = region == body._msufSceneExtraHealth or region == body._msufSceneAltMana
+            local x, y, w, h = RegionRect(region, body, scene and scene.frame or body, isBar)
+            minX, maxX, minY, maxY = ExpandRect(minX, maxX, minY, maxY, x, y, x + w, y + h)
+        end
+    end
+    if minX == st.minX and maxX == st.maxX and minY == st.minY and maxY == st.maxY then return end
+    st.minX, st.maxX, st.minY, st.maxY = minX, maxX, minY, maxY
+    return true
 end
 -- Scene tables of host frames (aura hosts, texture layers) that expand the fit rectangle as well.
 local FOOTPRINT_HOST_FIELDS = { "_msufGFFrameAuraPreviewHosts", "_msufTexLayers" }
@@ -392,42 +409,80 @@ end
 local function CastNumAbs(st, field, bossField, default)
     return st.abs(st.R.ReadCastbarNum(st.g, st.key, field, bossField, default) or default)
 end
+local function BarFits(st, left, bottom, width, height, zoom, panX, panY)
+    local scale = st.box._mockRuntimeScale * zoom
+    local x = panX + (left - st.w / 2) * scale
+    local y = panY + (bottom - st.h / 2) * scale
+    return x >= -st.cw / 2 and x + width * scale <= st.cw / 2
+        and y >= -st.ch / 2 and y + height * scale <= st.ch / 2
+end
+
+local function FocusedPart(box)
+    if not box._msuf2PartZoom then return end
+    local view = box._msuf2OverlayData
+    return view.target or (view.followSelection and box._selectedHandle)
+end
+
+-- A width or anchor change can move a bar beyond the automatic close-up.
+-- The same render can refit it. Dragging and panning clear the view target.
+local function CheckBarView(st, left, bottom, width, height)
+    local box = st.box
+    if not BarFits(st, left, bottom, width, height, box._manualZoom, box._zoomPanX, box._zoomPanY) then
+        MenuState.EditorPreview.Fit(box, nil, true)
+    end
+end
+
 -- The castbar slot, its icon, texts and target name expand the fit rectangle.
 local function CastbarFootprint(st, minX, maxX, minY, maxY)
     local box, key, w, h = st.box, st.key, st.w, st.h
-    local castW, castBarH, castOffsetX, castOffsetY = st.castW, st.castBarH, st.castOffsetX, st.castOffsetY
+    -- Fit is measured in unit-frame coordinates. The castbar and its details
+    -- are independently scaled. A detached centre was already projected above.
+    local ratio = box._mockCastFrameScale
+    local castW, castBarH = st.castW * ratio, st.castBarH * ratio
+    local castOffsetX, castOffsetY = st.castOffsetX, st.castOffsetY
     local cLeft, cBottom
     if st.castDetached then
         cLeft = (w - castW) * 0.5 + castOffsetX
         cBottom = (h - castBarH) * 0.5 + castOffsetY
     elseif key == "player" then
-        cLeft = (w - castW) * 0.5 + castOffsetX
-        cBottom = h + castOffsetY
+        cLeft = (w - castW) * 0.5 + castOffsetX * ratio
+        cBottom = h + castOffsetY * ratio
     elseif key == "boss" or key == "arena" then
         local left, top = MSUF.UFPreviewCastbar.PoolOutlineOrigin(key, st.g, castOffsetX, castOffsetY)
-        cLeft = left or castOffsetX - box._bossBorderInset
+        cLeft = left or (castOffsetX - box._bossBorderInset) * ratio
         cBottom = (top or (castOffsetY - box._bossBorderInset - box._bossCastbarGap
-            + (box._runtimePowerEmbedded == true and PowerBarFootprintHeight(st) or 0))) - castBarH
+            + (box._runtimePowerEmbedded == true and PowerBarFootprintHeight(st) or 0)) * ratio) - castBarH
     else
-        cLeft = castOffsetX
-        cBottom = h + castOffsetY
+        cLeft = castOffsetX * ratio
+        cBottom = h + castOffsetY * ratio
+    end
+    local focused = FocusedPart(box)
+    if focused and (focused == box.handleCastbar or focused == box.handleCastbarText or focused == box.handleCastbarTime
+        or focused == box.handleCastbarIcon or focused == box.handleCastbarTarget) then
+        CheckBarView(st, cLeft, cBottom, castW, castBarH)
+    end
+    -- Long-label padding is useful for Fit, but it isn't part of the
+    -- dragged bar. Keep an entirely visible drop at the release point.
+    local v = box._releasedView
+    if v and v.castbar and v.barFits == nil then
+        v.barFits = BarFits(st, cLeft, cBottom, castW, castBarH, v.scale, v.x, v.y)
     end
     local showTargetName = CastbarShowTargetName(key, st.g)
     local targetPadX = showTargetName and (CastNumAbs(st, "TargetNameOffsetX", "bossCastTargetNameOffsetX", 0) + 96) or 0
     local targetPadY = showTargetName and (CastNumAbs(st, "TargetNameOffsetY", "bossCastTargetNameOffsetY", 1) + 24) or 0
-    local iconSize = CastNumAbs(st, "IconSize", "bossCastIconSize", castBarH)
+    local iconSize = CastNumAbs(st, "IconSize", "bossCastIconSize", st.castBarH)
     local detailPadX = st.max(
         CastNumAbs(st, "IconOffsetX", "bossCastIconOffsetX", 0) + iconSize,
         CastNumAbs(st, "TextOffsetX", "bossCastTextOffsetX", 0) + 80,
         CastNumAbs(st, "TimeOffsetX", "bossCastTimeOffsetX", 0) + 46,
         targetPadX
-    )
+    ) * ratio
     local detailPadY = st.max(
         CastNumAbs(st, "IconOffsetY", "bossCastIconOffsetY", 0) + iconSize,
         CastNumAbs(st, "TextOffsetY", "bossCastTextOffsetY", 0) + 24,
         CastNumAbs(st, "TimeOffsetY", "bossCastTimeOffsetY", 0) + 24,
         targetPadY
-    )
+    ) * ratio
     return st.min(minX, cLeft - detailPadX), st.max(maxX, cLeft + castW + detailPadX),
         st.min(minY, cBottom - detailPadY), st.max(maxY, cBottom + castBarH + detailPadY)
 end
@@ -438,11 +493,17 @@ function Stage.MeasureLayerFootprint(st)
     local box, key, w, h, min, max = st.box, st.key, st.w, st.h, st.min, st.max
     local minX, maxX, minY, maxY, wideW = st.minX, st.maxX, st.minY, st.maxY, st.wideW
     local runtimeSpec, Auras = st.runtimeSpec, st.Auras
+    local runtimeScale = st.R.RuntimeVisualScaleForPreviewKey(key, st.canvas)
+    box._mockRuntimeScale = runtimeScale
+    local focused = FocusedPart(box)
     local classPowerWanted = st.classPowerOn and PreviewLayerWanted(box, "classPower")
     -- A class-anchored detached bar is drawn here as well (on the class resource stand-in): the fit takes it in.
     local detachedWanted = st.detachedPower and PreviewLayerWanted(box, "power")
     if classPowerWanted then
         local cx, cy, cpW = ClassPowerContainerRect(st)
+        if focused and (focused == box.handleClassPower or focused == box.handleClassPowerText) then
+            CheckBarView(st, cx, cy, cpW, st.cpH)
+        end
         minX, maxX = min(minX, cx), max(maxX, cx + cpW)
         minY, maxY = min(minY, cy), max(maxY, cy + st.cpH)
     end
@@ -460,14 +521,17 @@ function Stage.MeasureLayerFootprint(st)
             dLeft = (w - lw) * 0.5 + st.cpLiveX + (lw - dW) * 0.5 + dx
             dBottom = (h - lh) * 0.5 + st.cpLiveY - detachedH + dy
         end
+        if focused and focused == box.handleDetachedPower then CheckBarView(st, dLeft, dBottom, dW, detachedH) end
         minX, maxX = min(minX, dLeft), max(maxX, dLeft + dW)
         minY, maxY = min(minY, dBottom), max(maxY, dBottom + detachedH)
     end
     if box._runtimePowerAttached == true and PreviewLayerWanted(box, "power") then
         minY = min(minY, -(PowerBarFootprintHeight(st) + 1))
     end
+    local castScale = st.R.RuntimeCastbarVisualScaleForPreviewKey(key, st.canvas)
+    box._mockCastFrameScale = runtimeScale > 0 and castScale / runtimeScale or 1
     if st.castPreviewVisible then
-        wideW = max(wideW, st.castW)
+        wideW = max(wideW, st.castW * box._mockCastFrameScale)
         minX, maxX, minY, maxY = CastbarFootprint(st, minX, maxX, minY, maxY)
     end
     if st.gcdDetachedVisible then
@@ -476,6 +540,7 @@ function Stage.MeasureLayerFootprint(st)
         local iconPad = st.g.showGCDBarSpell ~= false and (st.gcdH + 2) * ratio or 0
         local gLeft = (w - gw) * 0.5 + st.gcdOffsetX - iconPad
         local gBottom = (h - gh) * 0.5 + st.gcdOffsetY
+        if focused and focused == box.handleGcdBar then CheckBarView(st, gLeft, gBottom, gw + iconPad, gh) end
         wideW = max(wideW, gw + iconPad)
         minX, maxX = min(minX, gLeft), max(maxX, gLeft + gw + iconPad)
         minY, maxY = min(minY, gBottom), max(maxY, gBottom + gh)
@@ -485,6 +550,13 @@ function Stage.MeasureLayerFootprint(st)
         minX, maxX, minY, maxY = arenaTrinket.Footprint(minX, maxX, minY, maxY, w, h, ExpandAnchoredRect)
     end
     local auraFrame = box.mock._body
+    -- Per-row count, size and anchor edits can grow the focused lane beyond the canvas.
+    local laneKey = focused and focused._fields and focused._fields.auraPreviewKind
+    if laneKey then
+        local hosts = auraFrame._msufGFFrameAuraPreviewHosts
+        local host = hosts and hosts[laneKey]
+        if host and host:IsShown() then CheckBarView(st, RegionRect(host, auraFrame)) end
+    end
     local auraPreviewState = auraFrame._msufSceneAuraLanes
     local auraScene = auraFrame._msufPreviewScene
     local al, ar, ab, at = MSUF.GF.PreviewAuraBarBounds(auraPreviewState, w, h, auraScene and auraScene.auraSampleCount,
@@ -511,6 +583,11 @@ function Stage.MeasureLayerFootprint(st)
         minY, maxY = minY - 18, maxY + 18
     end
     st.auraPreviewState, st.maxX, st.maxY, st.minX, st.minY, st.wideW = auraPreviewState, maxX, maxY, minX, minY, wideW
+    if key == "player" and (st.bars.playerHPBarEnabled or st.bars.showAltMana) then
+        -- Start with the existing regions to keep an unchanged layout to one scale pass.
+        st.baseMinX, st.baseMaxX, st.baseMinY, st.baseMaxY = minX, maxX, minY, maxY
+        Stage.MeasurePlayerBars(st)
+    end
 end
 
 -- Automatic Fit includes generous padding. A drag inside that padding must
@@ -525,8 +602,9 @@ local function ReleasedView(st, runtimeScale)
             and v.w == st.w and v.h == st.h and v.runtimeScale == runtimeScale)) then
         local scale = runtimeScale * v.scale
         local x, y = v.x - st.w * scale / 2, v.y - st.h * scale / 2
-        if x + st.minX * scale >= -st.cw / 2 and x + st.maxX * scale <= st.cw / 2
-            and y + st.minY * scale >= -st.ch / 2 and y + st.maxY * scale <= st.ch / 2 then
+        if (st.castPreviewVisible and v.castbar and v.barFits)
+            or (x + st.minX * scale >= -st.cw / 2 and x + st.maxX * scale <= st.cw / 2
+                and y + st.minY * scale >= -st.ch / 2 and y + st.maxY * scale <= st.ch / 2) then
             v.minX, v.maxX, v.minY, v.maxY = st.minX, st.maxX, st.minY, st.maxY
             v.w, v.h, v.runtimeScale = st.w, st.h, runtimeScale
             return v
@@ -543,9 +621,7 @@ function Stage.ResolveScaleAndLevels(st)
     local maxX, maxY, minX, minY = st.maxX, st.maxY, st.minX, st.minY
     local centerX = ((minX + maxX) * 0.5) - (w * 0.5)
     local centerY = ((minY + maxY) * 0.5) - (h * 0.5)
-    local runtimeScale = RenderState.RuntimeVisualScaleForPreviewKey(key, canvas)
-    box._mockCastRuntimeScale = RenderState.RuntimeCastbarVisualScaleForPreviewKey(key, canvas)
-    box._mockCastFrameScale = runtimeScale > 0 and (box._mockCastRuntimeScale / runtimeScale) or 1
+    local runtimeScale = box._mockRuntimeScale
     local autoScale = min(1.0, (st.cw - 60) / max(max(st.wideW, maxX - minX) * runtimeScale, 1), (st.ch - 42) / max(max(h, maxY - minY) * runtimeScale, 1))
     -- Fit mode must fit the complete configured footprint. Manual zoom keeps
     -- its usability floor, but forcing that same floor here clips status icons
@@ -558,7 +634,6 @@ function Stage.ResolveScaleAndLevels(st)
     -- Frozen Fit scales can be smaller than the manual zoom minimum.
     local previewScale = manualZoom and RenderState.ClampPreviewZoom(manualZoom) or frozenScale or view and view.scale or autoScale
     local scale = runtimeScale * previewScale
-    box._mockRuntimeScale = runtimeScale
     box._mockAutoScale = autoScale
     box._mockScale = previewScale
     box._mockEffectiveScale = scale
@@ -571,8 +646,6 @@ function Stage.ResolveScaleAndLevels(st)
         tonumber(box._dragFrozenBaseOffsetX) or (view and view.x), tonumber(box._dragFrozenBaseOffsetY) or (view and view.y))
     local panX, panY = tonumber(box._zoomPanX) or 0, tonumber(box._zoomPanY) or 0
     box._mockBaseOffsetX, box._mockBaseOffsetY = mockOffsetX, mockOffsetY
-    box._detachedCastPreview = nil
-    box._detachedCastBaseOffsetX, box._detachedCastBaseOffsetY = nil, nil
     local mock = box.mock
     local baseLevel = (canvas.GetFrameLevel and canvas:GetFrameLevel() or 0) + 2
     if mock.SetFrameLevel then mock:SetFrameLevel(baseLevel + 4) end

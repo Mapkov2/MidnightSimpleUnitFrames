@@ -177,10 +177,18 @@ local function InstallZoomState(ZoomPan, ctx)
         box._msuf2ZoomLockDefaultDropped = nil
         return true
     end
+    local function EnableStep(button, enabled)
+        if button and button:IsEnabled() ~= enabled then button:SetEnabled(enabled) end
+    end
     function ZoomPan.UpdateControls(box)
         if not box then return end
         local zoom = box._manualZoom
         local scale = tonumber(box._mockScale) or tonumber(zoom) or tonumber(box._mockAutoScale) or 1
+        if box._msuf2SmartEditor then
+            local current = ZoomPan.Clamp(zoom or scale)
+            EnableStep(box._zoomInButton or box.zoomInButton, current < maxZoom - 0.001)
+            EnableStep(box._zoomOutButton or box.zoomOutButton, current > minZoom + 0.001)
+        end
         local readout = box[opts.readoutField or "zoomReadout"]
         if readout then
             local pct = floor(scale * 100 + 0.5)
@@ -260,6 +268,8 @@ local function InstallZoomActions(ZoomPan, ctx)
         box._msuf2ZoomLockIsDefault, box._msuf2ZoomLockDefaultDropped = nil, nil
         -- A zoom the editor chose for the selected part (EditorPreview) ends with any other zoom action.
         box._msuf2PartZoom = nil
+        -- A click on Fit is a view choice. A nil zoom just restores the initial layout.
+        box._msuf2KeepFit = zoom == "fit" or nil
         if zoom == nil or zoom == "fit" then
             box._manualZoom = nil
             box._zoomPanX, box._zoomPanY = 0, 0
@@ -410,6 +420,7 @@ local function InstallZoomButton(ZoomPan, ctx)
             end
             local bg = hover and bgHover or bgIdle
             local br = hover and brHover or brIdle
+            self:SetAlpha(self:IsEnabled() and 1 or 0.42)
             if self.SetBackdropColor then self:SetBackdropColor(bg[1], bg[2], bg[3], hover and 0.98 or 0.88) end
             if self.SetBackdropBorderColor then self:SetBackdropBorderColor(br[1], br[2], br[3], hover and 1 or 0.92) end
         end
@@ -430,14 +441,16 @@ local function InstallZoomButton(ZoomPan, ctx)
                 GameTooltip:Show()
             end
         end)
-        btn:SetScript("OnLeave", function(self)
+        local function Leave(self)
             self._msuf2PreviewZoomHover = nil
             self._msuf2PreviewZoomDown = nil
             ApplyButtonVisual(self, false, false)
-            if GameTooltip then GameTooltip:Hide() end
-        end)
+            if GameTooltip and GameTooltip.GetOwner and GameTooltip:GetOwner() == self then GameTooltip:Hide() end
+        end
+        btn:SetScript("OnLeave", Leave)
+        btn:SetScript("OnHide", Leave)
         btn:SetScript("OnEnable", function(self) ApplyButtonVisual(self, self._msuf2PreviewZoomHover, self._msuf2PreviewZoomDown) end)
-        btn:SetScript("OnDisable", function(self) ApplyButtonVisual(self, false, false) end)
+        btn:SetScript("OnDisable", Leave)
         ApplyButtonVisual(btn, false, false)
         return btn
     end
@@ -546,7 +559,7 @@ function H.BuildZoomBar(box, surface, opts)
     readout:SetJustifyH("CENTER")
     box[prefix .. "zoomReadout"] = readout
     local zoomIn = AddZoomButton("zoomInButton", "+", 20, "Zoom in", function() stepZoom(box, 1) end, readout)
-    local fitButton = AddZoomButton("zoomFitButton", "Fit", 30, "Fit preview", function() setZoom(box, nil, opts.fitReason) end, zoomIn)
+    local fitButton = AddZoomButton("zoomFitButton", "Fit", 30, "Fit preview", function() setZoom(box, "fit", opts.fitReason) end, zoomIn)
     local oneButton = AddZoomButton("zoomOneButton", "1:1", 32, "Real size", function() setZoom(box, 1, opts.oneReason) end, fitButton)
     local helpButton = AddZoomButton("zoomHelpButton", "?", 20, "Preview controls", function(self)
         H.ShowPreviewControlsHelp(self, {

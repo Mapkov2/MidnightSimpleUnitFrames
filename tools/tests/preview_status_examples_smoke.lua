@@ -128,13 +128,20 @@ local beforeEnabled, beforeGate = live.status.pvp.enabled, live.status.pvp.conte
 CheckTargetSpec(live.status.pvp)
 U.SetStatusPreviewMode('all'); U.active:RequestRefresh('SETTINGS'); settle()
 local box, frame = U.active, U.active.mock._body
-local fields = { 'leaderIcon', 'assistIcon', 'eliteIcon', 'raidGroupNameText', 'pvpIndicatorIcon' }
+-- Leader and assist share a single setting. PvP can also share the incoming-resurrection position.
+local selectHandle = mw.core.UFPreviewSelection.SelectHandle
+selectHandle(box.statusHandles.assist, true)
+check(shown(frame.assistIcon) and not shown(frame.leaderIcon), 'target can inspect the assistant independently')
+selectHandle(box.statusHandles.statusPvp, true)
+check(not shown(frame.assistIcon) and box.statusHandles.assist:IsVisible(), 'target assistant remains selectable behind leader')
+local fields = { 'leaderIcon', 'eliteIcon', 'raidGroupNameText', 'pvpIndicatorIcon' }
 for _, field in ipairs(fields) do check(shown(frame[field]), 'all target examples includes ' .. field) end
 box._animationEnabled = true; box:RequestRefresh('SETTINGS'); settle()
 for _, time in ipairs({ 0.3, 1.7, 4.2 }) do
     box._animationElapsed = time
     check(U.RefreshAnimation(box) ~= false, 'unit animation accepted')
     for _, field in ipairs(fields) do check(shown(frame[field]), 'all target animated example includes ' .. field) end
+    check(not shown(frame.assistIcon) and box.statusHandles.assist:IsVisible(), 'animated target preserves the leader choice')
 end
 box._animationEnabled = nil
 check(live.status.pvp.enabled == beforeEnabled and live.status.pvp.contextGated == beforeGate,

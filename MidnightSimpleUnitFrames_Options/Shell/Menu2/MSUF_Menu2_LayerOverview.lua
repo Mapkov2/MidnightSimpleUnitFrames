@@ -519,6 +519,29 @@ local function GroupAuraRows(sink, g)
     end
 end
 
+local function SpellItemRows(sink, g, specKey, auraKey, item, baseLayer, spellEnabled)
+    local token = tostring(specKey) .. "." .. tostring(auraKey)
+    local label = tostring(item.display or auraKey) .. " [" .. tostring(specKey) .. "]"
+    local enabled = spellEnabled and item.enabled ~= false
+    local frame = type(item.frame) == "table" and item.frame or nil
+    local frameEnabled = enabled == true and frame ~= nil and frame.type ~= nil and frame.type ~= "none"
+    local frameLabel = string.format(Tr("%s Frame Effect"), Tr(label))
+    local function Emit(kind, tail, rowLabel, value, default, rowEnabled, path, inherited)
+        GroupRow(sink, g, kind, "Spell Indicators", "spellIndicators." .. token .. "." .. tail, rowLabel, value, default, rowEnabled,
+            { setting = "spellIndicators.specs." .. token .. "." .. tail, path = path, inherited = inherited })
+    end
+    Emit("Layer", "layer", label, item.layer, baseLayer, enabled,
+        { "spellIndicators", "specs", specKey, auraKey, "layer" }, item.layer == nil)
+    Emit("Layer", "frame.layer", frameLabel, frame and frame.layer, 0, frameEnabled,
+        { "spellIndicators", "specs", specKey, auraKey, "frame", "layer" })
+    if sink.Strata then
+        Emit("Strata", "strata", M.Format("%s Icon", Tr(label)), item.strata, "AUTO", enabled,
+            { "spellIndicators", "specs", specKey, auraKey, "strata" })
+        Emit("Strata", "frame.strata", frameLabel, frame and frame.strata, "AUTO", frameEnabled,
+            { "spellIndicators", "specs", specKey, auraKey, "frame", "strata" })
+    end
+end
+
 local function GroupSpellRows(sink, g)
     local spell = type(g.conf.spellIndicators) == "table" and g.conf.spellIndicators or {}
     local spellEnabled = g.on and spell.enabled == true
@@ -534,26 +557,7 @@ local function GroupSpellRows(sink, g)
         for auraIndex = 1, #auraKeys do
             local auraKey = auraKeys[auraIndex]
             local item = type(specItems[auraKey]) == "table" and specItems[auraKey] or nil
-            if item then
-                local token = tostring(specKey) .. "." .. tostring(auraKey)
-                local label = tostring(item.display or auraKey) .. " [" .. tostring(specKey) .. "]"
-                local enabled = spellEnabled and item.enabled ~= false
-                local frame = type(item.frame) == "table" and item.frame or nil
-                local frameEnabled = enabled == true and frame ~= nil and frame.type ~= nil and frame.type ~= "none"
-                local frameLabel = string.format(Tr("%s Frame Effect"), Tr(label))
-                local function Emit(kind, tail, rowLabel, value, default, rowEnabled, path, inherited)
-                    GroupRow(sink, g, kind, "Spell Indicators", "spellIndicators." .. token .. "." .. tail, rowLabel, value, default, rowEnabled,
-                        { setting = "spellIndicators.specs." .. token .. "." .. tail, path = path, inherited = inherited })
-                end
-                Emit("Layer", "layer", label, item.layer, baseLayer, enabled,
-                    { "spellIndicators", "specs", specKey, auraKey, "layer" }, item.layer == nil)
-                Emit("Strata", "strata", M.Format("%s Icon", Tr(label)), item.strata, "AUTO", enabled,
-                    { "spellIndicators", "specs", specKey, auraKey, "strata" })
-                Emit("Layer", "frame.layer", frameLabel, frame and frame.layer, 0, frameEnabled,
-                    { "spellIndicators", "specs", specKey, auraKey, "frame", "layer" })
-                Emit("Strata", "frame.strata", frameLabel, frame and frame.strata, "AUTO", frameEnabled,
-                    { "spellIndicators", "specs", specKey, auraKey, "frame", "strata" })
-            end
+            if item then SpellItemRows(sink, g, specKey, auraKey, item, baseLayer, spellEnabled) end
         end
     end
 end
@@ -798,6 +802,11 @@ local AURA_RENDERER_PATH = { "auras", "renderer" }
 local function WriteGroupField(row, edit, value, reason, fieldLabel)
     return RunLayerHistory(row, function()
         local conf = EnsureChild(DB(), edit.dbKey)
+        -- Materialize just this spell inside the history step. Writing a
+        -- sparse frame table directly would lose its default type and style.
+        if edit.path[1] == "spellIndicators" and edit.path[2] == "specs" then
+            M.GroupPage.SpellConfigFor(edit.scope, edit.path[3], edit.path[4], true)
+        end
         if not WriteNested(conf, edit.path, value) then return false end
         -- Group Aura lanes only render in the CUSTOM renderer; the edit has to show.
         if edit.path[1] == "auras" then WriteNested(conf, AURA_RENDERER_PATH, "CUSTOM") end
@@ -1070,9 +1079,25 @@ local function ResolveFocus(focus, layers, context, byID)
     for _, key in ipairs(focus.settingKeys or {}) do
         local scope, field = key:match("^gf_(%w+)%.spellIndicators%.specs%.{spec}%.{spell}%.(.+)$")
         if scope and (field == "frame.layer" or field == "layer") then
-            local _, spec, spell = M.GroupPage.CurrentSpellConfig(scope, false)
+            local item, spec, spell = M.GroupPage.CurrentSpellConfig(scope, false)
             local prefix = "group." .. scope .. ".spellIndicators."
-            if spec and spell then return byID[prefix .. spec .. "." .. spell .. "." .. field] end
+            if spec and spell then
+                local id = prefix .. spec .. "." .. spell .. "." .. field
+                -- Registry defaults do not have a profile row until their first edit.
+                -- Project just the selected spell, leaving the global layer list alone.
+                if item and not byID[id] then
+                    for _, group in ipairs(GROUP_SCOPES) do
+                        if group.key == scope then
+                            local conf = DB()[group.dbKey]
+                            local cfg = conf.spellIndicators
+                            local sink = { Layer = function(_, row) JoinDescriptor(layers, byID, row) end }
+                            SpellItemRows(sink, { scope = group }, spec, spell, item, Layer(cfg.layer, 9), conf.enabled and cfg.enabled)
+                            break
+                        end
+                    end
+                end
+                return byID[id]
+            end
             if field == "layer" then return byID[prefix .. "layer"] end
             return nil, Tr("Choose spell")
         end

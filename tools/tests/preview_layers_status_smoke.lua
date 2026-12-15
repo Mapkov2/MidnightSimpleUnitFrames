@@ -1,4 +1,4 @@
--- Real preview layer clicks, visible content and status samples in the shipped menu.
+-- Standalone layer clicks and smart editor gestures on the real status samples.
 local root, flavor, mode = assert(arg[1]):gsub('\\','/'), arg[2] or 'Mainline', arg[3] or 'unit_layers'
 local MenuWorld = assert(loadfile(root .. '/tools/tests/menu_core_world.lua'))()
 local mw = MenuWorld.Open(root, flavor, { page = 'uf_player', clientScriptBindings = true,
@@ -190,7 +190,57 @@ local function animate(box, refresh, tick)
     box._animationEnabled = nil
     refresh('SETTINGS'); settle()
 end
+-- The editors manage contrast during a move. Legacy visibility preferences belong
+-- to standalone preview boxes and must not change which guides the editor offers.
+local function exerciseSmartStatus(box, stage, active, handles, key, landmark)
+    local H, smart = M.PreviewHelpers, M.PreviewHelpers.SmartPreview
+    check(box._msuf2SmartEditor and not box._msuf2LayersButton, 'editor still offers manual preview layers')
+    local preferences = M.GetPersistentMenuStateTable('smartPreview')
+    local previous, oldAlt = preferences.off, mw.env.IsAltKeyDown
+    preferences.off = true
+    local alt = false
+    mw.env.IsAltKeyDown = function() return alt end
+    H.BeginPreviewSnap(box, active, stage, nil, handles)
+    check(box._msufPreviewSnap and box._msufPreviewSnap.text, 'old layer preference disables text alignment')
+    H.EndPreviewSnap(box)
+    local dimmed, fixed
+    smart.Begin(box, stage, active, handles)
+    local state = assert(box._smartPreview, 'editor skipped smart preview')
+    for i = 1, state.count do
+        local row = state.rows[i]
+        if row.handle and row.handle._key == key then dimmed = row end
+        if row.handle and row.handle._key == landmark then fixed = row end
+    end
+    local icon = assert(dimmed and dimmed.region, 'missing temporary icon ' .. key)
+    local leader = assert(fixed and fixed.region, 'missing permanent icon ' .. landmark)
+    local alpha, leaderAlpha = icon:GetAlpha(), leader:GetAlpha()
+    smart.Update(box, 1000, 0)
+    check(icon:GetAlpha() > 0 and icon:GetAlpha() < alpha, 'temporary icon did not dim away from the name')
+    check(leader:GetAlpha() == leaderAlpha, 'leader dimmed while moving the name')
+    alt = true
+    smart.Update(box, 1000, 0)
+    check(icon:GetAlpha() == alpha, 'Alt did not restore the icon at a stationary cursor')
+    alt = false
+    smart.Update(box, dimmed.l - state.l, dimmed.b - state.b)
+    check(dimmed.hit and state.shown > 0 and state.markers[1]:IsShown(), 'matching bounds did not reveal a collision')
+    smart.Update(box, 1000, 0)
+    check(icon:GetAlpha() < alpha and not state.markers[1]:IsShown(), 'leaving the collision kept its marker')
+    smart.End(box)
+    check(not state.active and icon:GetAlpha() == alpha and leader:GetAlpha() == leaderAlpha,
+        'status contrast did not recover after the move')
+    local marker = state.markers[1]
+    local width, height = stage:GetSize()
+    stage:SetSize(260, 145)
+    smart.Begin(box, stage, active, handles)
+    smart.Update(box, 0, 0)
+    check(state.markers[1] == marker and not state.hint:IsShown(), 'compact drag rebuilt markers or covered the frame')
+    smart.End(box)
+    stage:SetSize(width, height)
+    preferences.off, mw.env.IsAltKeyDown = previous, oldAlt
+end
 local function exerciseLayers(box, buttons, visible, available, keyOf, refresh, regionList, tick)
+    local statusRegions = 0
+    check(#buttons > 0, 'standalone preview has no layer buttons')
     for _, button in ipairs(buttons) do
         local key = keyOf(button)
         if available[key] == false then print('UNAVAILABLE ' .. key)
@@ -199,6 +249,7 @@ local function exerciseLayers(box, buttons, visible, available, keyOf, refresh, 
             check(visible[key] ~= false, key .. ' initial ON')
             local before = {}
             for _, region in ipairs(regionList(box, key)) do if shown(region) then before[#before + 1] = region end end
+            if key == 'status' then statusRegions = #before end
             local function expectVisual(on, phase)
                 for i, region in ipairs(before) do check(shown(region) == on, key .. ' visual ' .. i .. ' ' .. phase) end
             end
@@ -223,12 +274,19 @@ local function exerciseLayers(box, buttons, visible, available, keyOf, refresh, 
             end
         end
     end
+    check(statusRegions > 0, 'standalone preview must exercise visible status regions')
 end
 settle()
 if mode == 'unit_layers' then
     exerciseDisabledPaint()
-    local box = unitSetup()
+    unitSetup()
     U.SetStatusPreviewMode('all'); settle()
+    local panel = { _msufLastApplyKey = 'player', _msufAPI = {} }
+    function panel._msufGetCurrentKey() return 'player' end
+    function panel._msufIsFramesTab() return true end
+    local box = mw.core.MSUF_Menu2_CreateUnitPreviewBox(mw.env.UIParent, panel, 760, 330)
+    panel.unitPreviewBox = box
+    box:Show(); box.canvas:SetSize(600, 220); box:RequestRefresh('SETTINGS'); settle()
     exerciseLayers(box, box.layerButtons, box.layerVisibility, box.layerAvailable,
         function(b) return b.key end, function(reason) box:RequestRefresh(reason) end, unitRegions, U.RefreshAnimation)
     if mw.core.Client.IsRetail then checkTargetAuraPadding() end
@@ -240,8 +298,15 @@ elseif mode == 'group_layers' then
 elseif mode == 'unit_status' then
     local box, conf = unitSetup()
     local body = box.mock._body
-    local fields = { 'raidTargetIcon', 'leaderIcon', 'assistIcon', 'levelText', 'combatStateIndicatorIcon', 'restingIndicatorIcon', 'incomingResIndicatorIcon' }
+    local fields = { 'raidTargetIcon', 'leaderIcon', 'levelText', 'combatStateIndicatorIcon', 'restingIndicatorIcon', 'incomingResIndicatorIcon' }
     check(U.GetStatusPreviewMode() == 'all', 'unit default status mode is all')
+    local selectHandle, handles = mw.core.UFPreviewSelection.SelectHandle, box.statusHandles
+    check(shown(body.leaderIcon) and not shown(body.assistIcon) and handles.assist:IsVisible(),
+        'leader and assist share one position, with both handles available')
+    selectHandle(handles.assist, true)
+    check(shown(body.assistIcon) and not shown(body.leaderIcon), 'select assist immediately at the shared leader position')
+    selectHandle(nil, true)
+    check(shown(body.leaderIcon) and not shown(body.assistIcon), 'deselect restores the leader sample')
     for _, field in ipairs(fields) do check(shown(body[field]), 'unit default enabled status visible: ' .. field) end
     U.SelectStatusIcon('leader'); U.SetStatusPreviewMode('current'); settle()
     check(shown(body.leaderIcon), 'unit explicit current keeps selected leader')
@@ -251,6 +316,7 @@ elseif mode == 'unit_status' then
     animate(box, function(reason) box:RequestRefresh(reason) end, function(b)
         local ok = U.RefreshAnimation(b)
         for _, field in ipairs(fields) do check(shown(body[field]), 'unit all persists through animation: ' .. field) end
+        check(not shown(body.assistIcon) and handles.assist:IsVisible(), 'animated leader keeps the assist choice available')
         return ok
     end)
     conf.showIncomingResIndicator = false; box:RequestRefresh('SETTINGS'); settle()
@@ -260,12 +326,64 @@ elseif mode == 'unit_status' then
         check(not shown(body.incomingResIndicatorIcon), 'unit disabled status stays hidden through animation')
         return ok
     end)
-    local statusChip
-    for _, button in ipairs(box.layerButtons) do if button.key == 'status' then statusChip = button end end
-    statusChip:Click('LeftButton'); settle()
-    for _, field in ipairs(fields) do check(not shown(body[field]), 'unit status chip OFF hides: ' .. field) end
-    statusChip:Click('LeftButton'); settle()
-    check(shown(body.leaderIcon), 'unit status chip ON restores configured status')
+    exerciseSmartStatus(box, box.canvas, box.handleName, box.handles, 'raidmarker', 'leader')
+    for _, field in ipairs(fields) do
+        check(shown(body[field]) == (field ~= 'incomingResIndicatorIcon'), 'unit smart restore: ' .. field)
+    end
+    -- Modern Raid UI enables both player states at CENTER (0,0). Keep the
+    -- real picker and its selection callback, intercept only the dropdown UI.
+    conf.statusDeadTextEnabled, conf.statusGhostTextEnabled = true, true
+    conf.statusTextAnchor, conf.statusGhostTextAnchor = 'CENTER', 'CENTER'
+    conf.statusTextOffsetX, conf.statusTextOffsetY = 0, 0
+    conf.statusGhostTextOffsetX, conf.statusGhostTextOffsetY = 0, 0
+    box:RequestRefresh('SETTINGS'); settle()
+    local dead, ghost = body._msufScene_statusText, body._msufScene_statusGhostText
+    check(shown(dead) and not shown(ghost), 'one example at the shared dead and ghost position')
+    local cursor, modifier, dropdown = mw.env.GetCursorPosition, mw.env.IsModifierKeyDown, M.Widgets.OpenDropdown
+    mw.env.GetCursorPosition = function() return 1, 1 end
+    mw.env.IsModifierKeyDown = function() return false end
+    local choices = {}
+    M.Widgets.OpenDropdown = function(_, rows, _, pick)
+        for _, row in ipairs(rows) do choices[row.value] = true end
+        return pick(handles.statusGhostText)
+    end
+    local texture, cast = box.texLayerHandles[1], box.handleCastbar
+    texture:GetScript('OnMouseDown')(texture, 'LeftButton')
+    texture:GetScript('OnMouseUp')(texture, 'LeftButton')
+    mw.env.GetCursorPosition, mw.env.IsModifierKeyDown, M.Widgets.OpenDropdown = cursor, modifier, dropdown
+    check(choices[handles.statusText] and choices[handles.statusGhostText], 'picker offers both overlapping status texts')
+    check(choices[texture] and choices[cast], 'picker retains the texture and castbar hit targets')
+    check(box._selectedHandle == handles.statusGhostText and shown(ghost) and not shown(dead),
+        'picker changes the visible sample before a full repaint')
+    animate(box, function(reason) box:RequestRefresh(reason) end, function(b)
+        local ok = U.RefreshAnimation(b)
+        check(shown(ghost) and not shown(dead), 'animation preserves the selected ghost')
+        return ok
+    end)
+    local read = mw.core.UFPreviewSelection.ReadOffsets
+    local textureX, textureY = read(texture)
+    local castX, castY = read(cast)
+    check(U.NudgeHandle('player', 'statusGhostText', 25, 0), 'nudge chosen ghost')
+    settle()
+    check(shown(dead) and shown(ghost) and conf.statusGhostTextOffsetX == 25 and conf.statusTextOffsetX == 0,
+        'separating the selected ghost restores both samples')
+    local tx, ty = read(texture)
+    local cx, cy = read(cast)
+    check(tx == textureX and ty == textureY and cx == castX and cy == castY, 'ghost nudge leaves texture and castbar offsets alone')
+    check(U.NudgeHandle('player', 'statusGhostText', -25, 0), 'return ghost to shared position')
+    settle()
+    check(shown(ghost) and not shown(dead), 'selected ghost wins when the samples meet again')
+    selectHandle(nil, true)
+    check(shown(dead) and not shown(ghost), 'deselect returns to one default sample')
+    conf.stateIconsAlpha, conf.statusAFKTextEnabled = 0.45, true
+    conf.statusAFKTextAnchor, conf.statusAFKTextOffsetX, conf.statusAFKTextOffsetY = 'CENTER', 0, 0
+    box:RequestRefresh('SETTINGS'); settle()
+    selectHandle(handles.statusAFKText, true)
+    check(not shown(dead) and not shown(ghost) and body._msufScene_statusAFKText:GetAlpha() == 0.45,
+        'a third alternative keeps the configured opacity')
+    conf.statusDeadTextEnabled, conf.statusAFKTextEnabled = false, false
+    box:RequestRefresh('SETTINGS'); settle()
+    check(shown(ghost) and not handles.statusText:IsShown(), 'disabling the first status reveals the remaining sample')
 elseif mode == 'group_status' then
     local box, conf = groupSetup()
     local body = box._msufGFRenderState.mock._cell
@@ -295,6 +413,23 @@ elseif mode == 'group_status' then
     for _, field in ipairs(fields) do check(not shown(body[field]), 'group status chip OFF hides: ' .. field) end
     statusChip:Click('LeftButton'); settle()
     check(shown(body.leaderIcon), 'group status chip ON restores configured status')
+    -- Keep both icons visible before and after the gesture. The selection test
+    -- exercises the shared placement separately, including switching and separating it.
+    conf.readyCheckX = 44
+    mw.core.GF.InvalidateCompiledSpecs('party')
+    local ui = M.GroupEditor.Open('party', 'Name and texts')
+    settle()
+    ui.body:SetSize(1250, 540)
+    ui.inspectorPanel:SetSize(380, 470)
+    ui:Layout(); settle()
+    local editor = assert(ui.groupBox)
+    editor._stage:SetSize(600, 220)
+    editor:Refresh('SETTINGS'); settle()
+    exerciseSmartStatus(editor, editor._stage, editor._textHandles.name, editor._handleList, 'status_raidMarker', 'status_leaderIcon')
+    local cell = editor._msufGFRenderState.mock._cell
+    for _, field in ipairs(fields) do
+        check(shown(cell[field]) == (field ~= 'summonIcon'), 'group smart restore: ' .. field)
+    end
 else error('unknown mode ' .. tostring(mode)) end
 print(string.format('preview layers/status %s %s: %d checks, %d failures', flavor, mode, checks, #failures))
 assert(#failures == 0, table.concat(failures, '\n'))

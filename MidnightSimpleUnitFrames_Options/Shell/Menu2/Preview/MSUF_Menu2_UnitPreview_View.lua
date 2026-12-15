@@ -199,7 +199,7 @@ local function InitLayerVisibility(box)
         -- configured visual. Keep the real frame outline visible and start the
         -- separate cyan measurement guide hidden.
         if def.key == "guides" then
-            box.layerVisibility[def.key] = box._msuf2SmartEditor or ViewChrome.PreviewGuidesEnabled()
+            box.layerVisibility[def.key] = ViewChrome.PreviewGuidesEnabled()
         elseif def.key == "bounds" or PreviewHelpers.IsSampleEffectLayer(def.key) then
             -- Sample-effect layers (dispel overlay/symbol) stay off until a chip click or their open settings
             -- section asks for them; Bounds is the cyan measurement guide.
@@ -490,7 +490,7 @@ local function CastbarSubHandleFields(part, defaultX, defaultY, extra)
         bossX = "bossCast" .. part .. "OffsetX", bossY = "bossCast" .. part .. "OffsetY",
         defaultX = defaultX, defaultY = defaultY,
         readOffsets = ViewHandles.ReadCastbarSubOffsets, writeOffsets = ViewHandles.WriteCastbarSubOffsets,
-        section = "castbar", interactionPriority = 1,
+        resolveOffsetDelta = ViewHandles.CastbarHandleOffsetDelta, section = "castbar", interactionPriority = 1,
     }
     for name, value in pairs(extra or {}) do fields[name] = value end
     return fields
@@ -568,6 +568,8 @@ function BoxBuild.Scripts(box)
         box:SetScript("OnKeyDown", PreviewArrowKeyDown)
     end
     function box:ReleasePreviewInteraction()
+        local held = self.dragFrame
+        if held and held._stopPress then held._stopPress(held._handle) end
         PreviewHelpers.SmartPreview.End(self)
         self._selectedHandle, self._msuf2PickedDrag, self._releasedView = nil, nil, nil
         Preview.SetArrowBindings(self, false)
@@ -610,6 +612,8 @@ function BoxBuild.Scripts(box)
     end)
     box:SetScript("OnEvent", function(self, event)
         if event == "PLAYER_REGEN_DISABLED" then
+            local held = self.dragFrame
+            if held and held._stopPress then held._stopPress(held._handle) end
             PreviewHelpers.SmartPreview.End(self)
             ViewChrome.KillPreviewAnimationForCombat(self)
             self._refreshReason = nil

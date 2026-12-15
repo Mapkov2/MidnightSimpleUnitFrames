@@ -26,6 +26,36 @@ assert(mw:OpenNativePage("uf_player") ~= false)
 mw:RunTimers()
 assert(preview._restoreHandleKey == nil, "reopen retained a stale handle restore request")
 if arg[3] == "selection" then
+    -- Opening a compact lane and growing it to a full row must keep its last icon in the canvas.
+    local lane = mw.env.MSUF_DB.auras3.perUnit.player
+    local function PerRow(n)
+        lane.layoutShared.buffPerRow = n
+        mw.core.ApplyService.NoteWrite()
+        preview.Refresh(preview.active, "AURA_ROUTE_TEST")
+        mw:RunTimers()
+    end
+    lane.layoutShared.maxBuffs = 8
+    lane.layout.buffGroupIconSize, lane.layout.buffSpacing, lane.layout.buffAnchor = 25.25, 1, "TOPLEFT"
+    local view = preview.active
+    view.canvas:SetSize(710, 850)
+    PerRow(4)
+    local buffs = view.handleAuraBuffs
+    M.EditorPreview.Fit(view)
+    M.EditorPreview.Focus(view, buffs)
+    assert(view._msuf2PartZoom, "missing automatic aura zoom")
+    PerRow(8)
+    local host = buffs._msufAuraDragVisual
+    assert(host:GetWidth() >= 208 and host:GetWidth() <= 210, "missing full row")
+    assert(not view._msuf2PartZoom, "expanded buff row still clipped in the close-up")
+    assert(buffs:GetWidth() < view.canvas:GetWidth())
+    PerRow(4)
+    M.EditorPreview.Focus(view, buffs)
+    assert(view._msuf2PartZoom)
+    M.EditorPreview.Materialize(view)
+    local manual = view._manualZoom
+    PerRow(8)
+    assert(manual and view._manualZoom == manual, "aura edit canceled a deliberate pan")
+    M.EditorPreview.Fit(view)
     local lanes = { handleAuraDebuffs = "Debuffs", handleAuraBuffs = "Buffs" }
     for _, field in ipairs({ "handleAuraDebuffs", "handleAuraBuffs", "handleAuraDebuffs", "handleAuraBuffs" }) do
         local handle = assert(preview.active[field])

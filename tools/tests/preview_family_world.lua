@@ -154,7 +154,8 @@ local function New(original, cold, queries)
             error(message)
         end
     end
-    env.MSUF_InitProfiles()
+    w.api = assert(loadfile(root .. "/tools/tests/namespace_view.lua"))()(w)
+    w.api.MSUF_InitProfiles()
     w.core.UF.Config.Refresh()
     for _, unit in ipairs(w.core.UF.unitOrder) do env[w.core.UF.FrameName(unit)] = false end
     if not cold then w.core.UF.Initialize() end

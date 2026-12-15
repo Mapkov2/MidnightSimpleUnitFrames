@@ -234,6 +234,12 @@ function Stage.RenderClassPower(st)
     local extras = MenuState.ResourceExtrasPreview
     if extras then
         extras.PaintOnFrame(st)
+        -- These bars depend on the class scene. Refit changed bounds before placing their handles.
+        if Stage.MeasurePlayerBars(st) and not st.box._manualZoom and not st.box._dragFrozenScale then
+            Stage.ResolveScaleAndLevels(st)
+            PlaceClassPowerAnchor(st)
+            RenderClassPowerScene(st)
+        end
         PlaceResourceHandles(st)
     end
 end
@@ -289,10 +295,28 @@ function Stage.RenderSceneHandles(st, Preview)
         local holder = mock.texLayers and mock.texLayers[i]
         if holder and holder.motion and holder.motion.style then handle:Hide() else PlaceOver(st, handle, holder) end
     end
-    for _, statusSpec in pairs(st.D.STATUS_PREVIEW) do
-        local id = statusSpec.id
-        local region, handle = mock.icons[id], box.statusHandles[id]
+    local specs, handles = st.D.STATUS_PREVIEW, box.statusHandles
+    for i = 1, #specs do
+        local id = specs[i].id
+        local region, handle = mock.icons[id], handles[id]
+        handle._msuf2StatusSlot = nil
         if box._unitScene:IsRegionShown(region) then
+            -- Compare the resolved placement, including name-relative offsets.
+            -- The first sample in spec order is the default at this position.
+            if box._msuf2SmartEditor and region._msufStatusAnchor then
+                handle._msuf2StatusSlot = handle
+                for j = 1, i - 1 do
+                    local prior = handles[specs[j].id]
+                    if prior._msuf2StatusSlot == prior then
+                        local other = mock.icons[prior._key]
+                        if region._msufStatusAnchor == other._msufStatusAnchor
+                            and region._msufStatusX == other._msufStatusX and region._msufStatusY == other._msufStatusY then
+                            handle._msuf2StatusSlot, st.sharedStatus = prior, true
+                            break
+                        end
+                    end
+                end
+            end
             st.statusLayerAvailable = true
             handle:SetSize(st.max(18, region:GetWidth() * st.scale + 6), st.max(18, region:GetHeight() * st.scale + 6))
             st.PlaceHandle(handle, region)
@@ -392,7 +416,7 @@ function Stage.FinalizeLayersAndHandles(st)
     end
     st.R.ApplyPreviewTextFocus(box, canvas, mock)
     st.ApplyPreviewLayerVisibility(box)
-    st.RefreshHandleSelectionVisuals(box)
+    st.RefreshHandleSelectionVisuals(box, st.reason)
 end
 
 

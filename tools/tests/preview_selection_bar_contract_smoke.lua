@@ -45,13 +45,13 @@ local Bounds = core.PublicGlobals.MSUF_UnitFrameSizeBounds
 local ui = assert(M.cache.uf_editor.editorUI, "the unit editor is not open")
 local editorBox = assert(ui.unitBox)
 local editorBar = editorBox._msuf2SelectionBar
--- W/H are the frame's own fields beside X/Y: always on the editor bar, live only while the frame is the selection.
+-- W/H are the frame's own fields beside X/Y: visible only while the frame is the selection.
 local function FrameLive(b)
     return b.axisW:IsShown() and b.axisH:IsShown() and b.editW:IsEnabled() and b.editH:IsEnabled() and b.axisX.title:GetText() == "X"
         and b.axisW.title:GetText() == "W" and b.axisH.title:GetText() == "H" and not b.editX:IsEnabled() and b.editX:GetText() == ""
 end
 local function FrameIdle(b)
-    return b.axisW:IsShown() and b.axisH:IsShown() and not b.editW:IsEnabled() and not b.editH:IsEnabled()
+    return not b.axisW:IsShown() and not b.axisH:IsShown() and not b.editW:IsEnabled() and not b.editH:IsEnabled()
         and b.editW:GetText() == "" and b.editH:GetText() == ""
 end
 -- The editors show the frame only: the host's compact presentation, the selection bar back on the bottom edge.
@@ -66,10 +66,14 @@ local function FrameOnly(box, fields, what)
     Check(ChromeShown(box, fields) == "", what .. " kept chrome: " .. ChromeShown(box, fields))
     Check(box._msuf2SelectionBar:IsShown() and box._msuf2SelectionBar.openButton == nil and box._msuf2ElementPicker == nil,
         what .. " lost its selection bar or kept Open settings or the element picker")
-    Check(box._msuf2LayersButton and box._msuf2LayersButton:IsShown(), what .. " lost its Preview Layers button")
+    Check(box._msuf2SmartEditor and not box._msuf2LayersButton, what .. " still uses manual Preview Layers")
     -- The bar sits on the bottom edge and the canvas ends above it.
     local canvas, bar, onBar = box.canvas or box._stage, box._msuf2SelectionBar, 0
-    Check(box._msuf2LayersButton:GetFrameLevel() > canvas:GetFrameLevel(), what .. " hid its Preview Layers button behind the canvas")
+    for _, key in ipairs({ "zoomInButton", "zoomOutButton", "zoomFitButton", "zoomHelpButton" }) do
+        local tool = box[key] or box["_" .. key]
+        Check(tool and tool:IsShown() and tool:GetParent() == box and tool:GetFrameLevel() > canvas:GetFrameLevel(),
+            what .. " lost " .. key .. " above its canvas")
+    end
     for i = 1, canvas:GetNumPoints() do
         local _, relative = canvas:GetPoint(i)
         if relative == bar then onBar = onBar + 1 end
@@ -89,7 +93,7 @@ for _, key in ipairs({ "Health", "Anchor", "Opacity", "Visibility", "Name and te
     barHeight = barHeight or editorBar:GetHeight()
     Check(editorBar:GetHeight() == barHeight, "the bar changed its height on " .. key)
     Check(key == "Whole frame" and FrameLive(editorBar) or key ~= "Whole frame" and FrameIdle(editorBar),
-        "W/H are not in place, or live off the frame, on " .. key)
+        "W/H do not follow the frame selection on " .. key)
 end
 -- UX12 E18: a part without a handle of its own (Health draws on a region) is named on the bar, not "No element selected".
 Check(editorBar.label:GetText() == "Health" and not editorBar.resetButton:IsEnabled(), "a picked part without a handle is not named")
@@ -326,6 +330,33 @@ local _, startX, startY = MockView()
 local function Wanted(width, height)
     local side = math.max(width * ratio / canvas:GetWidth(), height * ratio / canvas:GetHeight())
     return ZoomPan.Clamp(math.max(fit * 1.5, fit * 0.55 / side))
+end
+-- A text, timer or icon shares the bar's view, even on a detached bar.
+-- Moving the mouse from one of those controls to another should not hide its neighbours.
+do
+    local old = editorBox.handleCastbar
+    local scale = canvas:GetEffectiveScale()
+    local w, h = canvas:GetWidth(), canvas:GetHeight()
+    local bx, by = viewX + w * .12, viewY - h * .1
+    editorBox.handleCastbar = Target(bx, by, scale, w * .48, 30)
+    for _, key in ipairs({ "handleCastbarText", "handleCastbarTime", "handleCastbarIcon", "handleCastbarTarget" }) do
+        local saved = editorBox[key]
+        local offset = key == "handleCastbarIcon" and -.46 or key == "handleCastbarTime" and .21 or -.21
+        local x = bx + offset * w
+        local item = Target(x * 2, by * 2, scale / 2, .08 * w, 24)
+        editorBox[key] = item
+        local before = renders
+        Check(M.EditorPreview.Focus(editorBox, item) == item, key .. ": part selection moved to its bar")
+        Check(Zoomed() and Overlay() and editorBox._msuf2OverlayData.target == item, key .. ": missing close-up")
+        local k = editorBox._manualZoom / fit
+        local dx = editorBox._zoomPanX + k * (bx - viewX - startX)
+        Check(math.abs(dx) + k * .24 * w <= w / 2, key .. ": the close-up clips one end of the bar")
+        Check(math.abs(dx + k * offset * w) + k * .02 * w <= w / 2, key .. ": selected detail fell outside the canvas")
+        M.EditorPreview.Fit(editorBox)
+        Check(before == renders, key .. ": extra render for a cast detail")
+        editorBox[key] = saved
+    end
+    editorBox.handleCastbar = old
 end
 local narrow, wide = Wanted(60, 30), Wanted(500, 30)
 Check(narrow > wide and wide == ZoomPan.Clamp(fit * 1.5), "the stand-in elements do not tell the zoom of a small and of a wide element apart")
@@ -704,6 +735,32 @@ Preview.statusSample.pvp, Preview.statusSample.raidTarget = nil, nil
 if ui.partByKey["status:statusCombat"] then
     Pick("status:statusCombat")
     Check(not SampleShown(), "the sample control shows for an icon without variants")
+    local shift, focus, highlighted, oldShift = false, nil, nil, env.IsShiftKeyDown
+    env.IsShiftKeyDown = function() return shift end
+    for _, field in ipairs({ sampleBar.editY, sampleBar.editSize }) do
+        field.SetFocus = function(self) focus = self MenuWorld.FireScript(self, "OnEditFocusGained") end
+        field.HighlightText = function(self) highlighted = self end
+    end
+    sampleBar.editY:SetFocus()
+    MenuWorld.FireScript(sampleBar.editY, "OnTabPressed")
+    Check(focus == sampleBar.editSize and highlighted == focus, "Tab from Y missed status size")
+    shift = true
+    MenuWorld.FireScript(sampleBar.editSize, "OnTabPressed")
+    Check(focus == sampleBar.editY and highlighted == focus, "Shift-Tab from status size missed Y")
+    MenuWorld.FireScript(sampleBar.editY, "OnEscapePressed")
+    env.IsShiftKeyDown = oldShift
+    for _, field in ipairs({ sampleBar.editY, sampleBar.editSize }) do field.SetFocus, field.HighlightText = nil, nil end
+    for _, width in ipairs({ 400, 490, 740, 830, 900 }) do
+        sampleBar:SetWidth(width)
+        sampleBar:LayoutFields()
+        local h = sampleBar:GetHeight()
+        for _, key in ipairs({ "status:raidmarker", "Texture layer", "Whole frame", "status:statusCombat" }) do
+            if ui.partByKey[key] then
+                Pick(key)
+                Check(sampleBar:GetHeight() == h, key .. " moved the canvas at width " .. width)
+            end
+        end
+    end
 end
 Pick("Health")
 Check(not SampleShown(), "the sample control shows for a bar")
@@ -806,6 +863,47 @@ Check(bar.label:GetText() == "Map" and bar.editX:GetText() == "4" and bar.editY:
     "a movable element lost its name or X/Y")
 Check(Axes(true) and bar.resetButton:IsEnabled(), "a movable element's X/Y or Reset are off")
 
+-- On first focus the client places the caret again on release. Keep a
+-- subsequent click available to place it for editing individual digits.
+do
+    local edit, count, previous = bar.editX, 0, env.IsMouseButtonDown
+    env.IsMouseButtonDown = function(button) return button == "LeftButton" end
+    edit.HasFocus = function() return true end
+    edit.HighlightText = function() count = count + 1 end
+    MenuWorld.FireScript(edit, "OnEditFocusGained")
+    Check(count == 1, "first click did not select the current value")
+    MenuWorld.FireScript(edit, "OnMouseUp", "LeftButton")
+    MenuWorld.FireScript(edit, "OnMouseUp", "LeftButton")
+    Check(count == 2, "first click lost the selection or a later click reset the caret")
+    MenuWorld.FireScript(edit, "OnEscapePressed")
+    env.IsMouseButtonDown = previous
+    edit.HighlightText, edit.HasFocus = nil, nil
+    Check(#writes == 0, "focus wrote an unchanged position")
+end
+-- Tab commits one coordinate and selects the other without cycling to another element.
+do
+    local oldShift, focus, selected = env.IsShiftKeyDown
+    local shift = false
+    env.IsShiftKeyDown = function() return shift end
+    for _, field in ipairs({ bar.editX, bar.editY }) do
+        field.SetFocus = function(self) focus = self self:GetScript("OnEditFocusGained")(self) end
+        field.HighlightText = function(self) selected = self end
+    end
+    bar.editX:SetFocus()
+    bar.editX:SetText("-3")
+    assert(bar.editX:GetScript("OnTabPressed"), "Tab did not bind X")(bar.editX)
+    Check(focus == bar.editY and selected == focus and offsets.map[1] == -3 and offsets.map[2] == -2, "Tab did not commit X then select Y")
+    shift = true
+    bar.editY:SetText("4")
+    assert(bar.editY:GetScript("OnTabPressed"), "Shift-Tab did not bind Y")(bar.editY)
+    Check(focus == bar.editX and selected == focus and offsets.map[2] == 4, "Shift-Tab did not commit Y then select X")
+    bar.editX:GetScript("OnEscapePressed")(bar.editX)
+    Check(#writes == 2 and box._selectedHandle == map, "coordinate Tab cycled selection or wrote multiple times")
+    env.IsShiftKeyDown = oldShift
+    for _, field in ipairs({ bar.editX, bar.editY }) do field.SetFocus, field.HighlightText = nil, nil end
+    writes, offsets.map = {}, {4, -2}
+    Select(map)
+end
 -- An element without offsets: named, Reset and Tab work, X/Y stay off.
 Select(ring)
 Check(bar.label:GetText() == "Ring", "an element without offsets lost its name")
@@ -861,7 +959,7 @@ Select(nil)
 Check(bar.label:GetText() == NONE, "the part's name came back after a handle took the selection")
 
 -- Frame size: a provider gives the bar W/H fields of their own beside X/Y (the editors' Whole frame and member frame); they
--- answer while the frame is the selection and stay in place, blank and off, while an element is.
+-- answer while the frame is the selection and reserve their space without showing empty inputs while an element is.
 local frame = { label = "Whole frame", w = 200, h = 40, enabled = true, writes = {} }
 function frame.Read() return frame.w, frame.h, frame.enabled end
 function frame.Limits(axis) return axis == "w" and 40 or 8, axis == "w" and 800 or 200 end
@@ -876,6 +974,12 @@ Check(FrameLive(bar) and bar.axisY.title:GetText() == "Y" and bar.editW.isSize a
     "a frame-size provider did not add W/H beside X/Y")
 Check(bar.label:GetText() == "Whole frame" and bar.editW:GetText() == "200" and bar.editH:GetText() == "40",
     "W/H do not show the provider's label and values")
+SB.NamePart(box, "Absorbs", true)
+Check(bar.label:GetText() == "Absorbs (off)" and FrameLive(bar), "inactive selection missing beside frame dimensions")
+SB.NamePart(box, "Absorbs")
+Check(bar.label:GetText() == "Absorbs" and FrameLive(bar), "inactive selection persisted after enabling")
+SB.NamePart(box, nil)
+Check(bar.label:GetText() == "Whole frame", "clearing region did not restore frame title")
 Check(not bar.resetButton:IsShown(), "Reset shows while the frame is the selection")
 Check(bar.positionHint and bar.positionHint:IsShown() and not bar.axisX:IsShown() and not bar.axisY:IsShown(),
     "a whole frame needs the Edit Mode route in place of empty offsets")
@@ -1016,8 +1120,14 @@ Check(groupEditor._manualZoom == nil and groupEditor._msuf2PartZoom == nil, "a g
 GroupPick("Whole group")
 -- Party frames start turned off in the test profile: W/H show the member frame's size and stay off like its other rows.
 local memberBar = groupEditor._msuf2SelectionBar
-Check(memberBar.label:GetText() == "Member frame" and memberBar.axisW:IsShown() and memberBar.editW:GetText() ~= ""
+Check(memberBar.label:GetText() == M.Tr("Whole group") and memberBar.axisW:IsShown() and memberBar.editW:GetText() ~= ""
     and memberBar.editH:GetText() ~= "" and memberBar.editX:GetText() == "", "the group editor's member frame lost its W/H fields")
+-- A cached preview may repaint before the anchored bar has a resolved width.
+for _, width in ipairs({ 0, 100, 400, 740 }) do
+    memberBar:SetWidth(width)
+    memberBar:LayoutFields()
+    Check(memberBar.label:GetWidth() >= 132, "Whole group truncated at " .. width)
+end
 groupEditor:GetScript("OnKeyDown")(groupEditor, "ESCAPE")
 Check(groupEditor._manualZoom == nil and groupEditor._msuf2PartZoom == nil, "Esc on the group canvas started a zoom")
 group:Hide()

@@ -24,13 +24,60 @@ function Smart.Text(handle)
     return Family(handle) == "text"
 end
 
-function Smart.Enabled()
+function Smart.Enabled(owner)
+    -- Only standalone previews have a layer switch. Editors always use smart alignment.
+    if owner and owner._msuf2SmartEditor then return true end
     return M.GetPersistentMenuStateTable("smartPreview").off ~= true
 end
 function Smart.Pin(box, layer, on)
     local owner = box._handles and not box._msuf2SmartEditor and M or box
     owner._smartPins = owner._smartPins or {}
     owner._smartPins[layer] = on or nil
+end
+
+-- Examples can cover the value being positioned. Keep them selectable. Restore only opacity we still own.
+local SAMPLE_TEXT = { "statusText", "statusGhostText", "statusAFKText", "statusDNDText", "statusConsumptionText" }
+local function FocusSample(box, sample, selected, x, y)
+    if not sample then return end
+    if x and y and sample:IsShown() then
+        local sx, sy = sample:GetCenter()
+        local k = sample:GetEffectiveScale() / selected:GetEffectiveScale()
+        if sx and sy and math.abs(x - sx * k) * 2 < selected:GetWidth() + sample:GetWidth() * k
+            and math.abs(y - sy * k) * 2 < selected:GetHeight() + sample:GetHeight() * k then
+            local alpha = sample:GetAlpha()
+            if alpha > 0.15 then
+                sample._msuf2SampleAlpha = alpha
+                sample:SetAlpha(0.12)
+                sample._msuf2DimAlpha = sample:GetAlpha()
+            end
+            box._msuf2DimmedSamples = true
+            return
+        end
+    end
+    if sample._msuf2SampleAlpha then
+        if sample:GetAlpha() == sample._msuf2DimAlpha then sample:SetAlpha(sample._msuf2SampleAlpha) end
+        sample._msuf2SampleAlpha, sample._msuf2DimAlpha = nil, nil
+    end
+end
+function Smart.FocusSamples(box, selected)
+    local family = selected and Family(selected)
+    local active = selected and (box._msuf2SmartEditor and (selected._cfgStatus or selected._cfgText or family == "status" or family == "text")
+        or selected._previewLayerKey == "hpText" or selected._previewLayerKey == "powerText")
+    if box._smartPreview and box._smartPreview.active then active = false end
+    if not active and not box._msuf2DimmedSamples then return end
+    box._msuf2DimmedSamples = nil
+    local x, y
+    if active then x, y = selected:GetCenter() end
+    local mock = box.mock
+    if mock and mock.icons then
+        for i = 1, #SAMPLE_TEXT do
+            local key = SAMPLE_TEXT[i]
+            FocusSample(box, mock.icons[key], selected, selected and selected._key ~= key and x, y)
+        end
+    end
+    local frame = mock and mock._body or box._mock and box._mock._cell
+    local auras = frame and frame._msufGFFrameAuraPreviews
+    for i = 1, auras and #auras or 0 do FocusSample(box, auras[i], selected, x, y) end
 end
 
 -- Group icons live on their handles. Unit handles sit above separate painted regions.
@@ -166,7 +213,7 @@ end
 function Smart.Begin(owner, surface, active, handles, describe, ignore, describeEffect)
     Smart.End(owner)
     if not (surface and active and handles) or M.IsConfigCombatLocked() or owner._msuf2ColorPainterHideSelectionChrome then return end
-    if not owner._msuf2SmartEditor and (not Smart.Enabled() or owner._handles and M.gfPreviewSoloLayer) then return end
+    if not Smart.Enabled(owner) or (owner._handles and not owner._msuf2SmartEditor and M.gfPreviewSoloLayer) then return end
     local l, b, r, t = H.PreviewRect(active)
     if not l then return end
     local state = owner._smartPreview
@@ -174,6 +221,7 @@ function Smart.Begin(owner, surface, active, handles, describe, ignore, describe
         state = { markers = {}, rows = {}, previous = 0, seen = {} }
         owner._smartPreview = state
     end
+    if owner._msuf2DimmedSamples then Smart.FocusSamples(owner, nil) end
     state.surface, state.active, state.count = surface, active, 0
     state.choice, state.hintAlt = nil, nil
     state.describeEffect = describeEffect
@@ -219,7 +267,7 @@ end
 -- on the way in, so moving along an icon's edge does not pulse its visibility.
 local function Paint(state, l, b, r, t, alt)
     state.shown = 0
-    local count, best, score, first = 0, nil, 0, nil
+    local count, best, score, first, hits = 0, nil, 0, nil, 0
     for i = 1, state.count do
         local item = state.rows[i]
         local handle = item.handle
@@ -229,7 +277,10 @@ local function Paint(state, l, b, r, t, alt)
             if gap >= 0 then item.leaving = nil end
             item.near = not item.leaving and gap <= state.padding * (item.near and 2 or 1)
             item.hit = gap < 0 and not item.leaving
-            if item.hit and not first then first = item end
+            if item.hit then
+                first = first or item
+                hits = hits + 1
+            end
             if item.hit and item.effect then
                 -- Compare the covered fraction of the smaller shape. A long
                 -- aura lane shouldn't win just because it is wider than an icon.
@@ -255,7 +306,8 @@ local function Paint(state, l, b, r, t, alt)
         item.contrast = quiet and math.min(item.dim, .32) or (alt or item.near) and 1 or item.dim
         Contrast(item, item.contrast)
     end
-    state.extra = state.focus and count - 1 or state.shown - 1
+    -- Count every overlap, including pinned targets and dimmed effects.
+    state.extra = hits > 0 and hits - 1 or 0
     Tidy(state)
 end
 
@@ -322,6 +374,7 @@ function Smart.Update(owner, dx, dy, resize)
 end
 
 function Smart.Repaint(owner)
+    if owner._msuf2EnabledUI then M.EditorPreview.EnabledHandleReady(owner) end
     local state = owner._smartPreview
     if not (state and state.active and state.dx) then return end
     for i = 1, state.count do

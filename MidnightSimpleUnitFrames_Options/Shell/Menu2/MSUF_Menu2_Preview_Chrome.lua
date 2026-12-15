@@ -97,6 +97,61 @@ function H.StylePreviewPillButton(btn, T, opts)
     btn:MSUF2RefreshPreviewPill(false, false, false)
     return btn
 end
+-- A gesture only changes the editor's choice of handle. The existing per-slot and
+-- shared offset writers stay independent, including when HP order is reversed.
+local TEXT_SIDES = { "Left", "Center", "Right" }
+local MOVE_HINT = "Shift-click to switch between moving one text and all texts."
+local MOVE_TOOLTIP = { hook = true }
+local function TextMoveTarget(box, handle, pickedSlot)
+    if not box or handle._locked or not handle:IsShown() then return end
+    local kind = handle._cfgTextKind
+    if not kind and handle._fields and handle._fields.text then
+        kind = MSUF.UFPreviewViewHandles.PreviewTextKindSlotForKey(handle._key)
+    end
+    if kind ~= "hp" and kind ~= "power" then return end
+    local group = box._textHandles
+    local handles = group or box
+    local prefix = group and kind or (kind == "hp" and "handleHP" or "handlePower")
+    local combined = handles[group and prefix .. "Group" or prefix]
+    local regions = handle == combined and handle._slotRegions
+    local scope = group and M.GroupPreviewModel.CurrentScope() or box.key
+    local selections = group and M.gfTextSlotSelection or M.unitTextSlotSelection
+    local last = selections and selections[scope]
+    local wanted = pickedSlot or (last and last[kind])
+    local count, target, slot = 0
+    for i, side in ipairs(TEXT_SIDES) do
+        local single = handles[prefix .. side]
+        local region = regions and regions[i]
+        if (region and region:IsShown() and region:GetStringWidth() > 0) or (not regions and single:IsShown()) then
+            count = count + 1
+            if not target or wanted == side:lower() then target, slot = single, side:lower() end
+        end
+    end
+    if count < 2 then return end
+    if regions then return target, kind, slot end
+    return combined, kind
+end
+
+local function SetTextMovement(box, kind, side)
+    if box._textHandles then
+        local text = M.GroupPreviewSelection.Helpers
+        text.SetTextMoveTogether(text.CurrentScope(), kind, side == nil)
+        box:Refresh("PREVIEW_TEXT_SELECTION")
+    else
+        MSUF.UFPreviewViewHandles.StorePreviewTextSelection(M, box.key, kind, side)
+        MSUF.UFPreview.Refresh(box, "PREVIEW_TEXT_SELECTION")
+    end
+end
+
+function H.ToggleTextMovement(box, handle, slot)
+    if M.IsConfigCombatLocked() or box._selectedHandle ~= handle or not box:IsVisible() then return false end
+    if not slot and handle._slotRegions then slot = H.TextSlotAtCursor(handle._slotRegions) end
+    local target, kind, side = TextMoveTarget(box, handle, slot)
+    if not target then return false end
+    SetTextMovement(box, kind, side)
+    return target:IsShown() and M.PreviewSelectionBar.SelectHandle(box, target, "context")
+end
+
 function H.ShowPreviewHandleContext(handle, opts)
     opts = opts or {}
     if not handle then return end
@@ -121,6 +176,21 @@ function H.ShowPreviewHandleContext(handle, opts)
         end
         popup._open = MakeButton("Open settings", -28)
         popup._keep = MakeButton("Keep selected", -52)
+        popup._moveText = MakeButton("Move together", -76)
+        local function CanToggle()
+            return popup:IsShown() and popup._moveText:IsShown() and not M2.IsConfigCombatLocked()
+                and popup._box:IsVisible() and popup._box._selectedHandle == popup._handle
+        end
+        local function Toggle()
+            if not CanToggle() then return false end
+            popup:Hide()
+            return H.ToggleTextMovement(popup._box, popup._handle, popup._slot)
+        end
+        popup._moveText:SetScript("OnClick", Toggle)
+        M2.RegisterMenuChromeControl(popup._moveText, "preview-context.move-text", "Move together", "action", {
+            historyMode = "none", help = MOVE_HINT,
+            command = { kind = "button", historyMode = "none", canExecute = CanToggle, set = Toggle },
+        })
         popup._keep:SetScript("OnClick", function(self)
             local p = self:GetParent()
             if p then p:Hide() end
@@ -152,6 +222,16 @@ function H.ShowPreviewHandleContext(handle, opts)
         H._previewHandleContextPopup = popup
     end
     popup._handle = handle
+    popup._box = opts.box or handle._preview
+    popup._slot = handle._slotRegions and H.TextSlotAtCursor(handle._slotRegions)
+    local target, _, side = TextMoveTarget(popup._box, handle, popup._slot)
+    popup._moveText:SetShown(target ~= nil)
+    popup:SetHeight(target and 100 or 76)
+    if target then
+        local label = side and "Move separately" or "Move together"
+        popup._moveText:SetText(label)
+        M2.AddTooltip(popup._moveText, label, MOVE_HINT, MOVE_TOOLTIP)
+    end
     popup._openSettings = openSettings
     if popup._title and popup._title.SetText then SetShownText(popup._title, tr(opts.title
         or (handle._label or handle._previewText or handle._key or "Preview element"))) end

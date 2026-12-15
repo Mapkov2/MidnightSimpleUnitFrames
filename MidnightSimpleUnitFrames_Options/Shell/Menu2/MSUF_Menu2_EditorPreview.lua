@@ -24,6 +24,7 @@ end
 
 function EditorPreview.Attach(box, tab, selectPart)
     assert(not box or type(selectPart) == "function", "editor preview requires a selection callback")
+    if owner and (owner ~= box or scope ~= tab) then owner._msuf2EnabledUI, owner._msuf2EnabledPart = nil, nil end
     owner, scope, onSelect = box, tab, selectPart
 end
 
@@ -265,6 +266,10 @@ function EditorPreview.OpenSharedDetail(detail)
     return M.NavigateMenu(SharedDetail, detail) ~= false
 end
 
+function EditorPreview.OpenCastbarTexture()
+    return EditorPreview.OpenSharedDetail(castFill)
+end
+
 -- The preview and Edit Mode shortcuts both open the size control of the picked text slot.
 function EditorPreview.TextSlotSetting(part, slot)
     if not (part and slot) then return end
@@ -321,7 +326,7 @@ local function Matches(tab, part, handle)
     return tab == handleTab and part == handlePart
 end
 
--- The editors hide the zoom bar and show the frame at Fit, which can be too small to judge an effect on a bar. A part
+-- Editors start at Fit, which can be too small to judge an effect on a bar. A part
 -- picked from the list is shown zoomed in, centred on its element: the element's larger side fills PART_SHARE of the canvas,
 -- at least PART_STEP times what Fit shows, and never past the zoom bar's end (PartZoom). So a wide bar, a text and a row of
 -- icons are all clearly readable whatever the size of the preview or its Fit. That view is a transform of what is already
@@ -409,6 +414,8 @@ local function PartZoom(box, target)
         local ratio = target:GetEffectiveScale() / canvas:GetEffectiveScale()
         local side = max(target:GetWidth() * ratio / width, target:GetHeight() * ratio / height)
         if side > 0 then zoom = max(zoom, fit * PART_SHARE / side) end
+        -- A large portrait or bar may already fill the view at Fit.
+        if (target == box.handlePortrait or target == box.handleCastbar) and side * MSUF.UFPreviewZoomPan.Clamp(zoom) > fit then return end
     end
     return MSUF.UFPreviewZoomPan.Clamp(zoom)
 end
@@ -419,9 +426,19 @@ local function SetViewZoom(ov, zoom)
     for i = 1, ov.n do ov.zscale[i] = ov.scale[i] * ov.k end
 end
 
+local function PortraitAnchor(box, side)
+    local placement = box._runtimePortraitPlacement
+    if placement == "OVERLAY" then return placement, box._runtimePortraitOverlayAlign end
+    if placement == "DETACHED" then return placement, box._runtimePortraitPoint, box._runtimePortraitRelPoint end
+    return placement, side
+end
+
 -- Draws the zoomed frames held in ov and sets the zoom state a render would draw the same view from.
 local function DrawView(box, ov, target, panX, panY)
-    ov.target, ov.panX, ov.panY = target, panX, panY
+    ov.target, ov.panX, ov.panY, ov.followSelection = target, panX, panY, nil
+    if target == box.handlePortrait then
+        ov.placement, ov.anchor, ov.relative = PortraitAnchor(box, box._msufPreviewScene.mode)
+    end
     box._manualZoom, box._zoomPanX, box._zoomPanY = ov.zoom, panX, panY
     box._msuf2ZoomLockDefaultPending, box._msuf2ZoomLockIsDefault, box._msuf2ZoomLockDefaultDropped = nil, nil, nil
     box._msuf2PartZoom, box._msuf2Overlay = true, true
@@ -429,6 +446,27 @@ local function DrawView(box, ov, target, panX, panY)
         ov.item[i]:SetScale(ov.zscale[i])
         if ov.rel[i] then PlaceViewFrame(ov, i) end
     end
+end
+
+-- Keep both ends of a castbar in view when selecting its text, time or icon.
+-- Only the camera uses the combined bounds. The detail remains the drag target.
+local CAST_VIEW_LIMIT = 0.92
+local function CastDetailView(box, target, x, y)
+    local bar, canvas = box.handleCastbar, box.canvas
+    if not (bar and bar:IsShown() and bar._msufPlaced ~= false) then return end
+    local bx, by = CentreFromCanvas(bar, canvas)
+    local width, height = canvas:GetWidth(), canvas:GetHeight()
+    if not bx or width <= 0 or height <= 0 then return end
+    local half = 0.5 / canvas:GetEffectiveScale()
+    local b, t = bar:GetEffectiveScale() * half, target:GetEffectiveScale() * half
+    local bw, bh = bar:GetWidth() * b, bar:GetHeight() * b
+    local tw, th = target:GetWidth() * t, target:GetHeight() * t
+    local left, right = math.min(bx - bw, x - tw), max(bx + bw, x + tw)
+    local bottom, top = math.min(by - bh, y - th), max(by + bh, y + th)
+    local side = max((right - left) / width, (top - bottom) / height)
+    if side <= 0 or side >= CAST_VIEW_LIMIT then return end
+    local factor = math.min(CAST_VIEW_LIMIT / side, max(PART_STEP, PART_SHARE / side))
+    return MSUF.UFPreviewZoomPan.Clamp(box._mockScale * factor), (left + right) / 2, (bottom + top) / 2
 end
 
 -- Zooms onto target from the layout the last render drew (Fit).
@@ -440,8 +478,16 @@ local function ViewIn(box, target)
     end
     local cx, cy = CentreFromCanvas(target, box.canvas)
     if not cx then return false end
+    local zoom
+    if target == box.handleCastbarText or target == box.handleCastbarTime
+        or target == box.handleCastbarIcon or target == box.handleCastbarTarget then
+        zoom, cx, cy = CastDetailView(box, target, cx, cy)
+    else
+        zoom = PartZoom(box, target)
+    end
+    if not zoom then return false end
     if not (ov and ov.valid) then ov = MeasureView(box) end
-    SetViewZoom(ov, PartZoom(box, target))
+    SetViewZoom(ov, zoom)
     local panX, panY = floor(ov.k * (ov.mx - cx) + 0.5), floor(ov.k * (ov.my - cy) + 0.5)
     for i = 1, ov.n do
         if ov.rel[i] then OffsetViewFrame(ov, i, panX, panY) end
@@ -472,9 +518,12 @@ function EditorPreview.ClearView(box)
 end
 
 -- A render, handle drag or canvas drag needs the real layout: draw the zoom state the transform stands for.
-function EditorPreview.Materialize(box)
+function EditorPreview.Materialize(box, handlePress)
     local ov = box._msuf2OverlayData
     if not ov then return end
+    -- A click can pick a different bar without moving the camera. Follow that
+    -- selection on the next anchor edit until the user actually drags or pans.
+    ov.followSelection = handlePress and box._msuf2PartZoom and (ov.target ~= nil or ov.followSelection)
     ov.valid, ov.target = nil, nil
     if box._msuf2Overlay then MSUF.UFPreview.Refresh(box, ZOOM_REASON) end
 end
@@ -492,6 +541,39 @@ function EditorPreview.Fit(box, force, renderFollows)
         box._msuf2ZoomLockDefaultPending, box._msuf2ZoomLockIsDefault, box._msuf2ZoomLockDefaultDropped = nil, nil, nil
     end
     box._manualZoom, box._zoomPanX, box._zoomPanY, box._msuf2PartZoom = nil, 0, 0, nil
+end
+
+-- A different visible slot has its own anchor, even when both labels stay on.
+local function ChangedTextSlot(target, scene)
+    local kind, side = MSUF.UFPreviewViewHandles.PreviewTextKindSlotForKey(target._key)
+    if not side then return end
+    for slot, setting in pairs(M.UnitPage.VALUE_TEXT_SLOTS[kind]) do
+        if scene.reason == setting.reason then return slot ~= side and scene.conf[setting.key] ~= "NONE" end
+    end
+end
+
+-- An automatic close-up belongs to the old anchor. Use the edit's own render
+-- to show the new position. A drag or a deliberate pan has released ov.target.
+function EditorPreview.CheckPartView(box, scene)
+    local ov = box._msuf2OverlayData
+    local target = ov.target or (ov.followSelection and box._selectedHandle)
+    if target and target._fields and target._fields.text then
+        -- The scene has already updated its text visibility. Resolve Fit in
+        -- this render, before the disappearing handle loses its selection.
+        local regions = box._msufTextHandleRegionLists and box._msufTextHandleRegionLists[target._key]
+        local hidden = regions and regions[1] and not regions[1]:IsShown() and not target._slotRegions
+        if hidden or ChangedTextSlot(target, scene) then
+            EditorPreview.Fit(box, nil, true)
+        end
+        return
+    end
+    if not ov.target or ov.target ~= box.handlePortrait then return end
+    local placement, anchor, relative = PortraitAnchor(box, scene.mode)
+    local scale = box._manualZoom * box._mockRuntimeScale
+    if not scene.hasPortrait or placement ~= ov.placement or anchor ~= ov.anchor or relative ~= ov.relative
+        or box._runtimePortraitW * scale > scene.cw or box._runtimePortraitH * scale > scene.ch then
+        EditorPreview.Fit(box, nil, true)
+    end
 end
 
 -- A numeric position edit can move text beyond the automatic close-up. Reuse the edit's render for Fit.
@@ -522,7 +604,8 @@ end
 -- a transform), then zooms onto its own element.
 local function Placed(target) return target.IsShown and target:IsShown() and target._msufPlaced ~= false end
 function EditorPreview.Focus(box, target)
-    if box._handles or box._msuf2NoZoom or M.IsConfigCombatLocked() or not box._mockScale or not Placed(target) then
+    if box._handles or box._msuf2NoZoom or box._msuf2KeepFit or M.IsConfigCombatLocked()
+        or not box._mockScale or not Placed(target) then
         return target
     end
     if box._msuf2PartZoom then
@@ -586,9 +669,6 @@ local function BuildMark(host)
     bottom:SetPoint("BOTTOMLEFT", mark, "BOTTOMLEFT") bottom:SetPoint("BOTTOMRIGHT", mark, "BOTTOMRIGHT") bottom:SetHeight(2)
     left:SetPoint("TOPLEFT", mark, "TOPLEFT") left:SetPoint("BOTTOMLEFT", mark, "BOTTOMLEFT") left:SetWidth(2)
     right:SetPoint("TOPRIGHT", mark, "TOPRIGHT") right:SetPoint("BOTTOMRIGHT", mark, "BOTTOMRIGHT") right:SetWidth(2)
-    mark.label = mark:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    mark.label:SetPoint("TOPLEFT", mark, "TOPLEFT", 4, -4)
-    mark.label:SetTextColor(r, g, b)
     mark:Hide()
     return mark
 end
@@ -601,7 +681,7 @@ local function ClearMark(box)
     box._msuf2MarkedPart = nil
     HideMark(box)
     local bar = box._msuf2SelectionBar
-    if bar then bar.partName = nil end
+    if bar then bar.partName, bar.partOff = nil, nil end
 end
 EditorPreview.ClearMark = ClearMark
 -- The first region of the list that is on show; a prediction or absorb bar is marked where it fills (its bar texture). The last
@@ -637,10 +717,8 @@ local function ShowMark(box, frame, part, region, target, off)
         mark:ClearAllPoints()
         mark:SetAllPoints(target)
     end
-    if mark._part ~= part or mark._off ~= off then
-        mark._part, mark._off = part, off
-        mark.label:SetText(off and M.Tr(part) .. " (off)" or M.Tr(part))
-    end
+    -- Keep the title outside the scaled region so it cannot cover names, values or icons.
+    M.PreviewSelectionBar.NamePart(box, part, off)
     if not mark:IsShown() then mark:Show() end
 end
 local function MarkPart(box, part)
@@ -704,6 +782,40 @@ local function SelectRegion(box, part)
     end
 end
 
+-- A part switch can show its handle one paint after the list selected it.
+-- Resolve it once, using that paint, and never replace a more recent pick.
+function EditorPreview.AfterEnable(ui, part)
+    if not owner or (owner ~= ui.unitBox and owner ~= ui.groupBox) or scope ~= ui.scope
+        or owner._selectedHandle or part.companion or part.key == ui.mod.spec.global then return end
+    if ui.search and ui.search:HasFocus() then ui.search:ClearFocus() end
+    if owner._msuf2PartZoom and owner._refreshQueued then EditorPreview.Fit(owner, nil, true) end
+    owner._msuf2EnabledUI, owner._msuf2EnabledPart = ui, part
+end
+function EditorPreview.EnabledHandleReady(box)
+    local ui, part = box._msuf2EnabledUI, box._msuf2EnabledPart
+    box._msuf2EnabledUI, box._msuf2EnabledPart = nil, nil
+    if owner ~= box or box._selectedHandle or ui.inspectedKey ~= part.key or ui.inspectedSetting or ui.scope ~= scope
+        or M.activeKey ~= ui.ctx.key or M.IsConfigCombatLocked() or M.previewHandleDriver
+        or not EditorPreview.Shown(box) or GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus() then return end
+    if box == ui.groupBox then
+        ui.mod.adapter.Select(ui, part)
+    else
+        -- Never start another render from inside this one.
+        local quiet = box._msuf2NoZoom
+        box._msuf2NoZoom = quiet or box._msuf2PartZoom or box._refreshQueued
+        EditorPreview.SelectPart(scope, part.key)
+        box._msuf2NoZoom = quiet
+    end
+    EditorPreview.PreferPart(ui, part)
+end
+
+function EditorPreview.PreferPart(ui, part)
+    if owner and (owner == ui.unitBox or owner == ui.groupBox) and scope == ui.scope
+        and Matches(scope, part.key, owner._selectedHandle) then
+        M.PreviewHelpers.PreferPreviewHandle(owner, owner._selectedHandle, M.Tr(part.label or part.key))
+    end
+end
+
 function EditorPreview.SelectPart(tab, part, setting)
     local box = owner or MSUF.UFPreview.active
     -- Before the combat check: a pick in combat leaves no mark of the part before.
@@ -713,8 +825,10 @@ function EditorPreview.SelectPart(tab, part, setting)
     local group = box._handles ~= nil
     local routes = (group and Routes.group or Routes.unit)[tab]
     if not routes then return nil end
-    -- A whole frame has no handle. Avoid scanning every element just to clear a selection.
-    if part == "Whole frame" or part == "Whole group" then return SelectRegion(box, part) end
+    -- These regions have no movable handle. Group health text has separate routes.
+    if part == "Whole frame" or part == "Whole group" or part == "Opacity" or (not group and part == "Health") then
+        return SelectRegion(box, part)
+    end
     if setting and setting.textSlot then
         local kind = setting.control:match("%.text%.(%a+)%.slot%.")
         if groupTextPart[kind] then
@@ -727,7 +841,11 @@ function EditorPreview.SelectPart(tab, part, setting)
         end
     end
     -- The element is selected already (a click in the preview, or this part before Esc): a pick from the list still zooms onto it.
-    if Matches(tab, part, box._selectedHandle) then return EditorPreview.Focus(box, box._selectedHandle) end
+    if Matches(tab, part, box._selectedHandle) then
+        -- Revealing another field of the same element keeps its current view.
+        if setting then return box._selectedHandle end
+        return EditorPreview.Focus(box, box._selectedHandle)
+    end
     for _, route in ipairs(routes) do
         if route[3] == part and route[4] ~= "" then
             local handle = FindHandle(box, group, route[4])

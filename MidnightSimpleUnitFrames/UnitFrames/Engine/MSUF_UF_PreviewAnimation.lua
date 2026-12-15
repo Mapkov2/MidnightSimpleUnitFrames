@@ -377,9 +377,12 @@ local function RuntimeStatusBarValues(frame, bar, role)
   local unit = frame and frame.MSUFUnitKey
   local value, maxValue
   if role == "health" and unit then
+    if bar._msufHealthPercentUnit == unit then return bar._msufHealthPercentValue, 100 end
     if bar._msufHealthValueUnit == unit then value = bar._msufHealthValue end
     if bar._msufHealthMaxReady == true and bar._msufHealthMaxUnit == unit then maxValue = bar._msufHealthMax end
   elseif role == "power" and unit then
+    if bar._msufPowerPercentValue ~= nil then return bar._msufPowerPercentValue, 100 end
+    if bar._msufPowerValueUnit == unit then value = bar._msufPowerValue end
     if bar._msufPowerMaxReady == true and bar._msufPowerMaxUnit == unit then maxValue = bar._msufPowerMax end
   end
   if value == nil then
@@ -505,6 +508,8 @@ local function RefreshUnitFrameRuntimeAfterPreview(frame)
   end
   local updateHealthText = frame._msufUpdateHealthText
   if type(updateHealthText) == "function" then
+    -- A percentage dispatch carries no absolute HP. The text owner reads it.
+    if calc == true then hp, hpMax = nil, nil end
     updateHealthText(frame, reason, unit, hp, hpMax)
   end
 
@@ -607,6 +612,15 @@ local function ApplyText(frame, hp, hpMax, power, powerMax, hpPct, powerPct)
 end
 
 local function ApplyPreviewName(frame, kind)
+  local restore = frame._msufPreviewAnimUnitRestore
+  if restore and restore.editLabel then
+    -- Do not pin a preview override on the name writer of a live frame.
+    if frame.nameText and frame._msufTextRuntime and frame._msufTextRuntime.showName then
+      frame.nameText:SetText(restore.editLabel)
+      frame.nameText:Show()
+    end
+    return true
+  end
   local text = MSUF and MSUF.UFText
   local label = PREVIEW_NAME_LABELS[kind or frame and frame.MSUFUnitKey]
   if not (frame and label and text and type(text.UpdateName) == "function") then
@@ -703,6 +717,22 @@ local function RestoreUnitFrame(frame, refreshRuntime)
   frame._msufPreviewAnimUnitRestore = nil
   unitFrameRestoreFrames[frame] = nil
   return true
+end
+
+-- Opponent samples paint over the native values directly, even with animation
+-- off. Force the value writers to replay on exit without laying out a button.
+function PA.ReleaseOpponentSample(frame)
+  RestoreUnitFrame(frame, false)
+  local hp, power = frame.hpBar, frame.targetPowerBar
+  if hp then hp._msufMinMax, hp._msufHealthPercentUnit, hp._msufHealthValueUnit = nil, nil, nil end
+  if power then power._msufMinMax, power._msufPowerPercentValue, power._msufPowerValueUnit = nil, nil, nil end
+  local name = frame.nameText
+  if name then name._aText, name._aTextPlain, name._aFmtP = nil, nil, nil end
+  if not MSUF.Secrets.UnitExistsPlain(frame.MSUFUnitKey) then
+    if name then name:SetText("") end
+    if frame.levelText then frame.levelText:SetText("") end
+  end
+  RefreshUnitFrameRuntimeAfterPreview(frame)
 end
 
 local function RestoreUnitAnimationFrames(refreshRuntime)
@@ -884,11 +914,11 @@ function PA.ApplyUnitFrame(frame, index, kind)
   frame._msufPreviewAnimState = state
   -- Enter the synthetic range with both parts snapped before easing later samples.
   local animateHealth = frame._msufPreviewAnimUnitRestore ~= nil
-  StoreUnitFrameRestore(frame)
+  local restore = StoreUnitFrameRestore(frame)
 
   local hpMax = 1000000
   local hp = floor(hpMax * (state.hpPct or 0.7) + 0.5)
-  local powerMax = 240000
+  local powerMax = restore.editLabel and MSUF.UF.UnitScene.SAMPLES[kind].powerMax or 240000
   local power = floor(powerMax * (state.powerPct or 0.75) + 0.5)
 
   SetBar(frame.hpBar or frame.Health or frame.health, hp, hpMax, animateHealth)
@@ -911,13 +941,79 @@ local function PreviewFrame(unit)
   return CoreFrame(unit) or _G["MSUF_" .. unit]
 end
 
+-- A static Edit Mode preview uses the same slot writers, resource gate and
+-- handoff as animation. Only a definitely absent unit gets a stand-in.
+local function SyncUnitSamples()
+  if not previewState.all or not EditModePreviewActive() or InCombat() then return end
+  local scene = MSUF.UF.UnitScene
+  for i = 1, #PREVIEW_UNITS do
+    local unit = PREVIEW_UNITS[i]
+    local frame = CoreFrame(unit)
+    if frame then
+      local restore = frame._msufPreviewAnimUnitRestore
+      if not IsVisible(frame) or frame.MSUFSpec.enabled == false or MSUF.Secrets.UnitExistsPlain(unit) then
+        if restore and restore.editLabel then RestoreUnitFrame(frame, true) end
+      else
+        restore = restore or StoreUnitFrameRestore(frame)
+        restore.editLabel = Translate(EditModeController.HUDSelection.LABEL_BY_KEY[unit])
+        if PA.enabled and PA.source == "edit_mode" then
+          PA.ApplyUnitFrame(frame, i, unit)
+        else
+          local sample = scene.SAMPLES[unit]
+          local maxHP, maxPower = scene.HEALTH_MAX, sample.powerMax
+          local hp, power = floor(maxHP * sample.hp + 0.5), floor(maxPower * sample.power + 0.5)
+          SetBar(frame.hpBar, hp, maxHP)
+          MSUF.UF.Elements.Health.PaintSampleBackgroundValue(frame, sample.hp, false)
+          if frame.MSUFSpec.power.enabled then SetBar(frame.targetPowerBar, power, maxPower) end
+          ApplyPreviewName(frame, unit)
+          ApplyText(frame, hp, maxHP, power, maxPower, sample.hp, sample.power)
+        end
+      end
+    end
+  end
+end
+
+-- Target changes also refresh their dependent frames next turn. Coalesce
+-- their notifications and release all subscriptions when the preview ends.
+local sampleEvents
+local function QueueSamples(_, event, unit)
+  if event == "UNIT_TARGET" and (MSUF.Secrets.IsSecret(unit) or unit ~= "target" and unit ~= "focus" and unit ~= "pet") then return end
+  local sync = event == "INSTANCE_ENCOUNTER_ENGAGE_UNIT" and MSUF.UF.SyncEditBossSamples
+    or event == "ARENA_OPPONENT_UPDATE" and MSUF.UF.SyncEditArenaSamples or SyncUnitSamples
+  MSUF.Scheduler.ScheduleOnce(sync, sync)
+end
+function PA.SyncEditSamples(want)
+  if not want then
+    if sampleEvents then sampleEvents:UnregisterAllEvents() end
+    for frame in pairs(unitFrameRestoreFrames) do
+      if frame._msufPreviewAnimUnitRestore.editLabel then RestoreUnitFrame(frame, true) end
+    end
+    return
+  end
+  if not sampleEvents then
+    RegisterEditModeStopListener()
+    sampleEvents = CreateFrame("Frame")
+    sampleEvents:SetScript("OnEvent", QueueSamples)
+  end
+  if not sampleEvents:IsEventRegistered("PLAYER_TARGET_CHANGED") then
+    sampleEvents:RegisterEvent("PLAYER_TARGET_CHANGED")
+    if MSUF.Client.SupportsUnit("focus") then sampleEvents:RegisterEvent("PLAYER_FOCUS_CHANGED") end
+    if MSUF.Client.SupportsUnit("boss1") then sampleEvents:RegisterEvent("INSTANCE_ENCOUNTER_ENGAGE_UNIT") end
+    if MSUF.Client.SupportsUnit("arena1") then sampleEvents:RegisterEvent("ARENA_OPPONENT_UPDATE") end
+    sampleEvents:RegisterUnitEvent("UNIT_PET", "player")
+    sampleEvents:RegisterEvent("UNIT_TARGET")
+  end
+  SyncUnitSamples()
+end
+
 local function RefreshUnitPreviewFrames()
   if not (previewState.all == true and EditModePreviewActive()) then return false end
   local any = false
   for i = 1, #PREVIEW_UNITS do
     local unit = PREVIEW_UNITS[i]
-    local frame = PreviewFrame(unit)
-    any = PA.ApplyUnitFrame(frame, i, unit) or any
+    local frame = CoreFrame(unit)
+    local restore = frame and frame._msufPreviewAnimUnitRestore
+    if restore and restore.editLabel then any = PA.ApplyUnitFrame(frame, i, unit) or any end
   end
   return any
 end
@@ -928,7 +1024,7 @@ local function RefreshBossPreviewFrames()
   for i = 1, #BOSS_UNITS do
     local unit = BOSS_UNITS[i]
     local frame = PreviewFrame(unit)
-    any = PA.ApplyUnitFrame(frame, i, "boss") or any
+    if frame and frame._msufBossPreviewForced then any = PA.ApplyUnitFrame(frame, i, "boss") or any end
   end
   return any
 end
@@ -939,7 +1035,7 @@ local function RefreshArenaPreviewFrames()
   for i = 1, #ARENA_UNITS do
     local unit = ARENA_UNITS[i]
     local frame = PreviewFrame(unit)
-    any = PA.ApplyUnitFrame(frame, i, "arena") or any
+    if frame and frame._msufArenaPreviewForced then any = PA.ApplyUnitFrame(frame, i, "arena") or any end
   end
   return any
 end
@@ -1096,6 +1192,7 @@ RegisterEditModeStopListener = function()
     if PA.enabled == true and PA.source == "edit_mode" then
       StopDriver(true)
     end
+    PA.SyncEditSamples(false)
   end)
 end
 

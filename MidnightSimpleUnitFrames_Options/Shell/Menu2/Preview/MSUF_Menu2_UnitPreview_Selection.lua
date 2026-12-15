@@ -238,52 +238,95 @@ local function PaintHandle(h, isSel, guidesOn)
         h.edge:SetColorTexture(c[1], c[2], c[3], a)
     end
     if h.SetAlpha then h:SetAlpha(1) end
-    if gear then gear:SetShown(guidesOn and isSel) end
+    -- The smart editor already opens settings from the handle itself.
+    if gear then gear:SetShown(guidesOn and isSel and not h._preview._msuf2SmartEditor) end
 end
--- Examples can cover the value being positioned. Keep them selectable. Restore only opacity we still own.
-local SAMPLE_TEXT = { "statusText", "statusGhostText", "statusAFKText", "statusDNDText", "statusConsumptionText" }
-local function FocusSample(box, sample, selected, x, y)
-    if not sample then return end
-    if x and y and sample:IsShown() then
-        local sx, sy = sample:GetCenter()
-        local k = sample:GetEffectiveScale() / selected:GetEffectiveScale()
-        if sx and sy and math.abs(x - sx * k) * 2 < selected:GetWidth() + sample:GetWidth() * k
-            and math.abs(y - sy * k) * 2 < selected:GetHeight() + sample:GetHeight() * k then
-            local alpha = sample:GetAlpha()
-            if alpha > 0.15 then
-                sample._msuf2SampleAlpha = alpha
-                sample:SetAlpha(0.12)
-                sample._msuf2DimAlpha = sample:GetAlpha()
+-- Mask only the painted sample, never the handle used by the overlap picker.
+local function ReleaseStatusSamples(box)
+    local covered = box._msuf2CoveredStatus
+    for region, alpha in pairs(covered) do
+        if region:GetAlpha() == 0 then region:SetAlpha(alpha) end
+        covered[region] = nil
+    end
+end
+local function CoverSample(covered, region)
+    if not region then return end
+    local alpha = region:GetAlpha()
+    if alpha > 0 then
+        covered[region] = alpha == region._msuf2DimAlpha and region._msuf2SampleAlpha or alpha
+        region:SetAlpha(0)
+    end
+end
+local function ShowStatusChoice(box, selected)
+    local st = box._msufPreviewScene
+    if not (st and st.sharedStatus) then return end
+    local slot = selected and selected._msuf2StatusSlot
+    local choice = slot and selected ~= slot and selected or false
+    if st.statusChoice == choice then return end
+    if st.statusChoice ~= nil then ReleaseStatusSamples(box) end
+    st.statusChoice = choice
+    local covered = box._msuf2CoveredStatus or {}
+    box._msuf2CoveredStatus = covered
+    local mock, specs = box.mock, st.D.STATUS_PREVIEW
+    for i = 1, #specs do
+        local id = specs[i].id
+        local handle = box.statusHandles[id]
+        local first = handle._msuf2StatusSlot
+        local winner = choice and first == slot and choice or first
+        if first and handle ~= winner then
+            CoverSample(covered, mock.icons[id])
+            if id == "statusPvp" then CoverSample(covered, mock._body.pvpIndicatorTimerText)
+            elseif id == "level" then
+                CoverSample(covered, mock._body.levelBackdrop)
+                CoverSample(covered, mock._body.levelBackdropRing)
             end
-            box._msuf2DimmedSamples = true
-            return
         end
     end
-    if sample._msuf2SampleAlpha then
-        if sample:GetAlpha() == sample._msuf2DimAlpha then sample:SetAlpha(sample._msuf2SampleAlpha) end
-        sample._msuf2SampleAlpha, sample._msuf2DimAlpha = nil, nil
+end
+local function RememberTextSelection(box, handle)
+    local textKind, textSlot = ViewHandles.PreviewTextKindSlotForKey(handle._key)
+    ViewHandles.StorePreviewTextSelection(M2, box.key, textKind, textSlot)
+    if textKind then
+        SetEditFocusSelection(box.key or "player", textKind, textSlot,
+            { source = "unit-preview", clearHover = true })
     end
 end
-local function FocusValueText(box, selected)
-    local kind = selected and ViewHandles.PreviewTextKindSlotForKey(selected._key)
-    local active = kind == "hp" or kind == "power"
-    if not active and not box._msuf2DimmedSamples then return end
-    box._msuf2DimmedSamples = nil
-    local x, y
-    if active then x, y = selected:GetCenter() end
-    local mock = box.mock
-    for i = 1, #SAMPLE_TEXT do FocusSample(box, mock.icons[SAMPLE_TEXT[i]], selected, x, y) end
-    local auras = mock._body and mock._body._msufGFFrameAuraPreviews
-    for i = 1, auras and #auras or 0 do FocusSample(box, auras[i], selected, x, y) end
+
+-- A slot dropdown can move the only visible value to a different handle.
+-- Follow it without stealing keyboard focus or splitting a combined row.
+local function UpdatedSlot(box, selected, reason)
+    local kind, side = ViewHandles.PreviewTextKindSlotForKey(selected._key)
+    if not side then return end
+    local left, center, right = box.handlePowerLeft, box.handlePowerCenter, box.handlePowerRight
+    if kind == "hp" then left, center, right = box.handleHPLeft, box.handleHPCenter, box.handleHPRight end
+    local slots = M2.UnitPage.VALUE_TEXT_SLOTS[kind]
+    if reason == slots.center.reason and center:IsShown() then return center end
+    if reason == slots.right.reason and right:IsShown() then return right end
+    if reason == slots.left.reason and left:IsShown() then return left end
+    if not selected:IsShown() then
+        return center:IsShown() and center or right:IsShown() and right or left:IsShown() and left
+    end
 end
-local function RefreshHandleSelectionVisuals(box)
+
+local function RefreshHandleSelectionVisuals(box, reason)
     if not box then return end
     if not box._selectedHandle and Preview.RestoreQueuedHandle(box) then return end
     local guidesOn = PreviewGuidesVisible(box) and not box._msuf2HideSelectionHighlight
     local selected = box._selectedHandle
+    if reason and selected and selected._fields and selected._fields.text and box._msuf2SmartEditor and not M2.previewHandleDriver then
+        local nextSlot = UpdatedSlot(box, selected, reason)
+        if nextSlot and nextSlot ~= selected then
+            selected, box._selectedHandle, box._msuf2PickedDrag = nextSlot, nextSlot, nil
+            RememberTextSelection(box, selected)
+        end
+    end
     if selected and selected.IsShown and not selected:IsShown() then
+        if box._msuf2SmartEditor and selected._fields and selected._fields.text then
+            local _, part = M2.EditorPreview.PartForHandle(selected)
+            M2.PreviewSelectionBar.NamePart(box, part, true)
+        end
         selected = nil
-        box._selectedHandle = nil
+        box._selectedHandle, box._msuf2PickedDrag = nil, nil
         Preview.SetArrowBindings(box, false)
         PreviewHelpers.ReleaseKeyboardCapture(box)
     end
@@ -294,7 +337,7 @@ local function RefreshHandleSelectionVisuals(box)
         local h = box.handles[i]
         if h then PaintHandle(h, h == selected, guidesOn) end
     end
-    if selected and guidesOn and PreviewHelpers.EnsurePreviewHandleGear then
+    if selected and guidesOn and not box._msuf2SmartEditor and PreviewHelpers.EnsurePreviewHandleGear then
         local gear = EnsureHandleGear(selected, true)
         local previewPageKey = box._msuf2PinnedPreviewPageKey or M2.activeKey
         -- The preview build's records of this handle register first, as they did when the build registered them.
@@ -307,7 +350,8 @@ local function RefreshHandleSelectionVisuals(box)
                 command = gear and gear._msuf2UnitPreviewOpenCommand,
             }, previewPageKey)
     end
-    FocusValueText(box, selected)
+    ShowStatusChoice(box, selected)
+    PreviewHelpers.SmartPreview.FocusSamples(box, selected)
     UpdateHandleHint(box, selected)
 end
 -- Deselecting changes the look of the handle that was selected and its layer chip; the full pass over every handle
@@ -316,7 +360,8 @@ local function RefreshHandleDeselected(box, previous)
     if Preview.RestoreQueuedHandle(box) then return end
     if PreviewHelpers.RefreshSelectedLayerButtons then PreviewHelpers.RefreshSelectedLayerButtons(box, nil, "layerButtons") end
     if previous then PaintHandle(previous, false, PreviewGuidesVisible(box) and not box._msuf2HideSelectionHighlight) end
-    FocusValueText(box, nil)
+    ShowStatusChoice(box, nil)
+    PreviewHelpers.SmartPreview.FocusSamples(box, nil)
     UpdateHandleHint(box, nil)
 end
 local function CommitHandleMove(handle, reason)
@@ -382,8 +427,7 @@ local function DragSceneText(handle, dx, dy)
     end
 end
 
-local function WriteHandleOffsets(handle, x, y, reason)
-    if not handle then return false end
+local function ApplyHandleOffsets(handle, x, y, reason)
     local box = handle._preview
     local fields = handle._fields or {}
     if fields.writeOffsets then
@@ -394,7 +438,6 @@ local function WriteHandleOffsets(handle, x, y, reason)
             and fields.dragOffsets(handle, x, y) == true
         if not fastDrag then RequestPreviewLayoutRefresh(box, reason or "UNIT_PREVIEW_MOVE") end
         RefreshHandleSelectionVisuals(box)
-        if not handle._msuf2PreviewHistoryTx then CheckpointMenuHistory(handle, reason == "UNIT_PREVIEW_NUDGE" and "Nudge" or "Move") end
         return true
     end
     local xKey, yKey = ResolveHandleFields(box, fields)
@@ -431,8 +474,30 @@ local function WriteHandleOffsets(handle, x, y, reason)
         DragSceneText(handle, dx, dy)
     end
     CommitHandleMove(handle, reason)
-    if not handle._msuf2PreviewHistoryTx then CheckpointMenuHistory(handle, reason == "UNIT_PREVIEW_NUDGE" and "Nudge" or "Move") end
     return true
+end
+local function WriteHandleOffsets(handle, x, y, reason)
+    if not handle then return false end
+    -- A fine adjustment of the dropped part can change the outer edge by a
+    -- pixel. Have ReleasedView check the new bounds before moving the camera.
+    if reason == "UNIT_PREVIEW_EM2_NUDGE" or reason == "UNIT_PREVIEW_NUDGE" then
+        local view = handle._preview._releasedView
+        if view and view.handle == handle then view.minX, view.barFits = nil, nil end
+    end
+    if handle._msuf2PreviewHistoryTx or M2.IsHistoryCapturing() then
+        return ApplyHandleOffsets(handle, x, y, reason)
+    end
+    -- Settle a previous scoped edit before the offset changes. A checkpoint
+    -- taken only afterwards would fold this move into that earlier edit.
+    local action = reason == "UNIT_PREVIEW_NUDGE" and "Nudge" or "Move"
+    local started, token = BeginMenuHistory(handle, action)
+    local wrote = ApplyHandleOffsets(handle, x, y, reason)
+    if M2.IsHistoryTransactionActive(token) then
+        if wrote then CommitMenuHistory() else M2.CancelHistoryTransaction() end
+    elseif not started and wrote then
+        CheckpointMenuHistory(handle, action)
+    end
+    return wrote
 end
 local function ShouldSkipDuplicateNudge(box, dx, dy)
     return PreviewHelpers.ShouldSkipDuplicateNudge and PreviewHelpers.ShouldSkipDuplicateNudge(box, dx, dy) or false
@@ -454,7 +519,7 @@ function Preview.ActiveHandleDelta(handle, dx, dy)
 end
 local function NudgeSelectedHandle(box, dx, dy)
     local h = box and box._selectedHandle
-    if not h or not h.IsShown or not h:IsShown() then return false end
+    if M2.previewHandleDriver or not h or not h.IsShown or not h:IsShown() then return false end
     local x, y = ReadHandleOffsets(h)
     local step = GetNudgeStep()
     local ndx, ndy = dx * step, dy * step
@@ -464,14 +529,47 @@ local function NudgeSelectedHandle(box, dx, dy)
 end
 local function NudgeSelectedHandleDelta(box, dx, dy)
     local h = box and box._selectedHandle
-    if not h or not h.IsShown or not h:IsShown() then return false end
+    if M2.previewHandleDriver or not h or not h.IsShown or not h:IsShown() then return false end
     local x, y = ReadHandleOffsets(h)
     local ndx, ndy = tonumber(dx) or 0, tonumber(dy) or 0
     if ShouldSkipDuplicateNudge(box, ndx, ndy) then return true end
     ndx, ndy = Preview.ActiveHandleDelta(h, ndx, ndy)
     return WriteHandleOffsets(h, x + ndx, y + ndy, "UNIT_PREVIEW_EM2_NUDGE")
 end
+-- A unit name is movable relative to its chosen anchor. Imported layouts
+-- use direct offsets. The other layout stores right-anchored X inwards.
+local function NameOffsets(conf, x, y)
+    if conf.directTextLayout == true then
+        x, y = conf.directNameOffsetX or 0, conf.directNameOffsetY or 0
+    else
+        x, y = PreviewModel.ResolveNameOffsetDelta(conf.nameTextAnchor, x, y)
+    end
+    return RoundOffset(x), RoundOffset(y)
+end
+-- A detached slot is drawn at the shared power offset plus its own displacement.
+-- Numeric edits apply a delta and reset writes the slot default directly. Both keep the shared offset.
+local function PowerSlotPosition(box, handle, x, y)
+    if box and box._runtimeDetachedPowerTextOnBar and box.handlePower
+        and (handle == box.handlePowerLeft or handle == box.handlePowerCenter or handle == box.handlePowerRight) then
+        local baseX, baseY = ReadHandleOffsets(box.handlePower)
+        return x + baseX, y + baseY
+    end
+    return x, y
+end
 function Preview.ReadSelectionCoordinates(box, handle)
+    local fields = handle and handle._fields
+    -- Show the configured offset for anchored controls. A different zoom
+    -- or parent scale must not change a value in the selection bar.
+    if fields and (fields.auraPreviewKind or fields.section == "status" or fields.section == "castbar"
+        or fields.classPower or fields.detachedPower or fields.texLayer
+        or fields.text) then
+        local x, y = ReadHandleOffsets(handle)
+        if fields.text then
+            if handle._key == "name" then return NameOffsets(HandleStore(box, fields), x, y) end
+            x, y = PowerSlotPosition(box, handle, x, y)
+        end
+        return RoundOffset(x), RoundOffset(y)
+    end
     local selection = M2.PreviewSelectionBar
     local x, y
     if selection and selection.ReadRenderedCoordinates then
@@ -499,14 +597,15 @@ function Preview.DefaultSelectionOffsets(_, handle)
     -- Client defaults are immutable. Resolve once on menu selection, never on
     -- an animation or drag tick.
     if not selectionDefaults then selectionDefaults = MSUF.MSUF_CreateFactoryDefaultProfile() or {} end
+    local profile = selectionDefaults
     local fields, box = handle._fields or {}, handle._preview
     local _, _, key = UnitDB(box and box.key)
     local _, _, xKey, yKey = ReadHandleOffsets(handle)
     local _, _, fallbackX, fallbackY = ResolveHandleFields(box, fields)
-    local general = selectionDefaults.general or {}
-    local source = selectionDefaults[key] or {}
+    local general = profile.general or {}
+    local source = profile[key] or {}
     if fields.auraPreviewKind then
-        local auras = selectionDefaults.auras3 or {}
+        local auras = profile.auras3 or {}
         local customIndex = tonumber(fields.auraPreviewKind:match("^custom(%d)$"))
         if customIndex then
             local containers = auras.customContainers
@@ -519,7 +618,7 @@ function Preview.DefaultSelectionOffsets(_, handle)
             source = record and record.layout or {}
         end
     elseif fields.global or fields.castbar or fields.suffixX then source = general
-    elseif fields.barsX then source = selectionDefaults.bars or {} end
+    elseif fields.barsX then source = profile.bars or {} end
     local function Read(field, axis)
         local value = field and source[field]
         if value == nil and fields.text then
@@ -558,6 +657,7 @@ local function OnUFPreviewArrowDisable(box)
     end
 end
 local function OnUFPreviewArrowNudge(active, dx, dy)
+    if M2.IsConfigCombatLocked() or PreviewHelpers.IsTextInputFocused() or PreviewHelpers.PreviewPopupOpen() then return end
     if NudgeSelectedHandle(active, dx, dy) then FocusPreviewKeyboardTarget(active, active and active._selectedHandle, true) end
 end
 local UF_PREVIEW_ARROW_BINDINGS = {
@@ -601,12 +701,7 @@ SelectPreviewHandle = function(handle, skipSectionOpen)
             Preview.selectedStatusId = NormalizeStatusPreviewId(handle._key)
             if not skipSectionOpen and p and p._msufUFStatusSet then p._msufUFStatusSet("selected", handle._key) end
         end
-        local textKind, textSlot = ViewHandles.PreviewTextKindSlotForKey(handle._key)
-        ViewHandles.StorePreviewTextSelection(M2, box.key, textKind, textSlot)
-        if textKind then
-            SetEditFocusSelection(box.key or "player", textKind, textSlot,
-                { source = "unit-preview", clearHover = true })
-        end
+        RememberTextSelection(box, handle)
         FocusPreviewKeyboardTarget(box, handle, true)
         RefreshHandleSelectionVisuals(box)
     else
@@ -675,7 +770,7 @@ function Preview.NudgeHandle(unitKey, handleKey, dx, dy)
     if unitKey ~= ExactUnitPreviewKey(box.key) then return false, "unit-preview-mismatch" end
     local handle = FindUnitPreviewHandle(box, handleKey)
     if not handle then return false, "unknown-handle" end
-    if handle._dragging == true or handle._msuf2PreviewHistoryTx then return false, "handle-busy" end
+    if M2.previewHandleDriver or handle._dragging == true or handle._msuf2PreviewHistoryTx then return false, "handle-busy" end
     if handle._msufPlaced == false or (handle.IsShown and not handle:IsShown()) then return false, "handle-not-visible" end
 
     local beforeX, beforeY, xKey, yKey = ReadHandleOffsets(handle)
@@ -690,7 +785,7 @@ function Preview.NudgeHandle(unitKey, handleKey, dx, dy)
     end
     if expectedX == beforeX and expectedY == beforeY then return true, beforeX, beforeY, beforeX, beforeY end
 
-    local historyStarted = BeginMenuHistory(handle, "Nudge") == true
+    local historyStarted, token = BeginMenuHistory(handle, "Nudge")
     handle._msuf2PreviewHistoryTx = true
     local wrote = WriteHandleOffsets(handle, expectedX, expectedY, "UNIT_PREVIEW_EXACT_NUDGE") == true
     local afterX, afterY = ReadHandleOffsets(handle)
@@ -707,9 +802,9 @@ function Preview.NudgeHandle(unitKey, handleKey, dx, dy)
         end
     end
     handle._msuf2PreviewHistoryTx = nil
-    if historyStarted then
+    if M2.IsHistoryTransactionActive(token) then
         CommitMenuHistory()
-    elseif success then
+    elseif not historyStarted and success then
         CheckpointMenuHistory(handle, "Nudge")
     end
     if not success then
@@ -742,6 +837,7 @@ MSUF.UFPreviewSelection = {
     SelectHandle = SelectPreviewHandle,
     FindHandle = FindUnitPreviewHandle,
     RefreshVisuals = RefreshHandleSelectionVisuals,
+    ReleaseStatusSamples = ReleaseStatusSamples,
     ReadOffsets = ReadHandleOffsets,
     WriteOffsets = WriteHandleOffsets,
     NudgeSelected = NudgeSelectedHandle,
