@@ -170,6 +170,35 @@ local function SetFont(fs, spec, size, role)
   return fontReady
 end
 
+-- A detached bar can put a light number over an equally light fill (e.g. energy).
+-- Keep its colour readable across the filled and empty parts without changing the saved font.
+local function LightRGB(r, g, b)
+  if nativeSecrets and (issecretvalue(r) or issecretvalue(g) or issecretvalue(b)) then return false end
+  return r and g and b and 0.2126 * r + 0.7152 * g + 0.0722 * b >= 0.70
+end
+local function PowerContrast(fs, bright)
+  if not (fs and fs.SetShadowOffset and fs.SetShadowColor) then return end
+  local on = bright and LightRGB(fs._msufTextR, fs._msufTextG, fs._msufTextB)
+  local alpha = on and 0.9 or 0
+  if fs._msufShadowA == alpha then return end
+  local offset = on and 1 or 0
+  if on then fs:SetShadowColor(0, 0, 0, alpha) end
+  fs:SetShadowOffset(offset, -offset)
+  fs._msufShadowX, fs._msufShadowY, fs._msufShadowA = offset, -offset, alpha
+end
+function Text.RefreshPowerContrast(frame)
+  local spec = frame.MSUFSpec
+  local power = spec and spec.power
+  if not (power and power.enabled and power.detached and power.textOnDetached) or spec.fontShadow then return end
+  local flags = spec.fontFlags or "OUTLINE"
+  if flags ~= "" and flags ~= "MONOCHROME" then return end
+  local bar = frame.targetPowerBar
+  local bright = bar and LightRGB(bar._msufR, bar._msufG, bar._msufB)
+  PowerContrast(frame.powerTextLeft, bright)
+  PowerContrast(frame.powerTextCenter, bright)
+  PowerContrast(frame.powerTextRight, bright)
+end
+
 local function SetPowerTextColor(frame, r, g, b, a)
   a = a or 1
   if frame._msufPowerTextR == r
@@ -192,6 +221,7 @@ local function SetPowerTextColor(frame, r, g, b, a)
     right._msufTextR, right._msufTextG, right._msufTextB, right._msufTextA = r, g, b, a
   end
   frame._msufPowerTextR, frame._msufPowerTextG, frame._msufPowerTextB, frame._msufPowerTextA = r, g, b, a
+  Text.RefreshPowerContrast(frame)
 end
 
 local function SetHealthTextSlotColor(fs, r, g, b, a)

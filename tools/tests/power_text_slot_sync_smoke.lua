@@ -105,6 +105,25 @@ local selected, found, exact = M.Search._RoutingAPI.OpenSearchTarget("uf_player"
 Check(selected and found and exact and ui.inspectedSetting.savedKey == "player.powerTextLeftFontSize",
     "exact slot-size search edits another slot")
 Check(ui:SelectPart("Power", true), "Power part did not open")
+-- A disabled selection must not absorb edits to the only label still visible on the bar.
+do
+    local conf = Player()
+    local l, r = conf.powerTextLeft, conf.powerTextRight
+    conf.powerTextLeft, conf.powerTextRight = "NONE", "NONE"
+    M.unitTextSlotSelection.player.power = "right"
+    M.ClearHistory() -- Take the directly seeded profile as the baseline for Undo.
+    local row
+    for _, entry in ipairs(ui.partByKey.Power.settings) do
+        if entry.savedKey == "player.powerFontSize" then row = entry end
+    end
+    Check(row and ui:Reveal("player", "Power", row), "missing detached power size")
+    local size = ui.unitEditorWidgets[row.key]
+    Check(size._msuf2CommandAction.get() == 24, "inactive right slot still owns detached size")
+    Set(size, 30)
+    Check(Player().powerTextCenterFontSize == 30 and Player().powerTextRightFontSize == 26, "wrote hidden right slot")
+    Check(M.Undo() and Player().powerTextCenterFontSize == nil, "wrong target for size Undo")
+    Player().powerTextLeft, Player().powerTextRight = l, r
+end
 local reset
 for _, button in ipairs(ui.actionButtons) do
     if button:IsShown() and button.action.label == "Reset detached power bar" then reset = button end

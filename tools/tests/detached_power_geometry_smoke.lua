@@ -46,6 +46,18 @@ local function Control(page, key, id, section, prepare)
     end
     error("control missing: " .. id)
 end
+local function Choose(picker, value)
+    Check(picker:IsVisible() and picker:IsEnabled(), "Width mode is not reachable")
+    picker:Click("LeftButton")
+    for _, row in ipairs(mw.world.widgets.frames) do
+        if row._msuf2Item and row._msuf2Index and row._msuf2Value == value and row:IsVisible() then
+            row:Click("LeftButton")
+            mw:RunTimers()
+            return
+        end
+    end
+    error("missing width option " .. value)
+end
 local function RunControls()
     Configure(275, 6, false, false, true)
     -- A cold, unsized editor answers "layout": the exact route needs a laid-out body to reveal the row.
@@ -83,14 +95,39 @@ local function RunControls()
     Check(env.MSUF_DB.player.detachedPowerBarSyncClassPower == false, "manual width kept Class Resource sync")
     -- Non-Manual Width mode disables Detached bar width with a clickable Width mode: Manual reason; Manual unlocks it.
     local widthWidget = Control("uf_player", "player.detachedPowerBarWidth", "menu2.uf_player.unit.power.detachedpowerbarwidth", "power_bar")
-    env.MSUF_DB.bars.detachedPowerBarWidthMode = "cooldown"
-    ui:RefreshSelection()
+    local width, mode
+    for _, setting in ipairs(ui.partByKey.Power.settings) do
+        if not setting.editorTwin and setting.savedKey == "player.detachedPowerBarWidth" then width = setting end
+        if setting.savedKey == "bars.detachedPowerBarWidthMode" then mode = setting end
+    end
+    local picker = assert(ui.unitEditorWidgets[mode.key])
+    Choose(picker, "cooldown")
     Check(widthWidget:IsEnabled() == false, "Manual width stayed enabled in Main Cooldowns mode")
     local reasonText = M.Widgets.DisabledReasonText(widthWidget)
     Check(type(reasonText) == "string" and reasonText:find("Manual", 1, true) ~= nil, "missing Width mode: Manual reason")
+    Check(not widthWidget.editBox:IsEnabled(), "disabled width still accepts typed values")
+    local link = ui.currentRows.widgets[width.key].needsLine
+    Check(link and link:IsVisible() and link.goal and link.goal.key == mode.key, "width link is missing or targets a different mode")
+    M.ClearHistory()
+    MenuWorld.FireScript(link, "OnClick", "LeftButton")
+    mw:RunTimers()
+    Check(ui.inspectedSetting == mode and M.GetHistoryState().undoCount == 0, "reason link edited a value or missed Width mode")
+    Choose(picker, "manual")
+    Check(widthWidget:IsEnabled() and widthWidget.editBox:IsEnabled(), "Manual width stayed disabled after switching back to Manual")
+    Check(not link:IsVisible() and M.GetHistoryState().undoCount == 1, "manual selection left a stale link or extra history")
+    Check(M.Undo(), "cannot undo the width source")
+    mw:RunTimers()
+    Check(not widthWidget:IsEnabled() and link:IsVisible(), "Undo did not relock manual width")
+    Check(M.Redo(), "cannot redo the width source")
+    mw:RunTimers()
+    Check(widthWidget:IsEnabled() and not link:IsVisible(), "Redo did not unlock manual width")
+    -- A refresh triggered by an external change must give the same result.
+    env.MSUF_DB.bars.detachedPowerBarWidthMode = "utility"
+    ui:RefreshSelection()
+    Check(not widthWidget:IsEnabled() and link:IsVisible(), "external width source did not disable typed width")
     env.MSUF_DB.bars.detachedPowerBarWidthMode = nil
     ui:RefreshSelection()
-    Check(widthWidget:IsEnabled() == true, "Manual width stayed disabled after switching back to Manual")
+    Check(widthWidget:IsEnabled() and not link:IsVisible(), "external return to Manual left width disabled")
 end
 local function RunRuntime()
     local frame = env.CreateFrame("Button", nil, env.UIParent)
@@ -180,11 +217,12 @@ local function RunWidthSources()
     local suiteEss = env.CreateFrame("Frame", nil, env.UIParent); suiteEss:SetSize(187, 36); suiteEss:Show()
     local suiteUti = env.CreateFrame("Frame", nil, env.UIParent); suiteUti:SetSize(152, 32); suiteUti:Show()
     local suiteBuf = env.CreateFrame("Frame", nil, env.UIParent); suiteBuf:SetSize(128, 32); suiteBuf:Show()
+    local suiteReads = 0
     env.MSUFSuite = {
         API = {
             version = 1,
             HasCooldownAnchor = function() return true end,
-            GetCooldownAnchorFrame = function(name) return suiteAnchors[name] end,
+            GetCooldownAnchorFrame = function(name) suiteReads = suiteReads + 1 return suiteAnchors[name] end,
         },
     }
     -- Observer retries after an initially missing Suite anchor appears.
@@ -195,11 +233,22 @@ local function RunWidthSources()
     suiteAnchors.EssentialCooldownViewer = suiteEss
     suiteAnchors.UtilityCooldownViewer = suiteUti
     suiteAnchors.BuffIconCooldownViewer = suiteBuf
-    Check(env.MSUF_GetSuiteCooldownAnchor("EssentialCooldownViewer") == suiteEss, "Suite Essential anchor recognized on demand")
-    Check(env.MSUF_GetActiveCooldownAnchorProvider() == "MSUF_Suite_CooldownManager", "active provider recognizes Suite CDM")
-    Width(187, "Suite Essential Cooldowns width")
-    bars.detachedPowerBarWidthMode = "utility"; Width(152, "Suite Utility Cooldowns width")
-    bars.detachedPowerBarWidthMode = "tracked_buffs"; Width(128, "Suite Tracked Buffs width")
+    local classic = flavor ~= "Mainline" and flavor ~= "Forever"
+    local previousUtility, previousBuff = env.UtilityCooldownViewer, env.BuffIconCooldownViewer
+    if classic then
+        -- Suite is unavailable on Classic even if another addon supplies a same-named table.
+        for name in pairs(suiteAnchors) do Check(not env.MSUF_GetSuiteCooldownAnchor(name), "unexpected Suite provider: " .. name) end
+        Check(env.MSUF_GetActiveCooldownAnchorProvider() ~= "MSUF_Suite_CooldownManager", "Classic activated Suite CDM")
+        Width(10, "absent cooldown anchor uses manual width")
+        -- Exercise the same observer and geometry with ordinary named frame fixtures.
+        env.EssentialCooldownViewer, env.UtilityCooldownViewer, env.BuffIconCooldownViewer = suiteEss, suiteUti, suiteBuf
+    else
+        Check(env.MSUF_GetSuiteCooldownAnchor("EssentialCooldownViewer") == suiteEss, "Suite Essential anchor recognized on demand")
+        Check(env.MSUF_GetActiveCooldownAnchorProvider() == "MSUF_Suite_CooldownManager", "active provider recognizes Suite CDM")
+    end
+    Width(187, "Essential Cooldowns width")
+    bars.detachedPowerBarWidthMode = "utility"; Width(152, "Utility Cooldowns width")
+    bars.detachedPowerBarWidthMode = "tracked_buffs"; Width(128, "Tracked Buffs width")
     -- Live resize of Suite Utility bar refreshes detached power bar width without needing a source identity change.
     local prevPlayer = core.UF.frames.player
     core.UF.frames.player = frame
@@ -208,12 +257,16 @@ local function RunWidthSources()
     local spec = core.UF.Config.GetSpec("player")
     frame.MSUFSpec = spec
     core.UF.Elements.Power.Apply(frame, spec)
-    Check(frame.targetPowerBar:GetWidth() == 152, "live bar applied Suite Utility width")
-    Check(env.MSUF_EnsureCooldownWidthObservers() == true, "observer scan retried once Suite anchor became usable")
+    Check(frame.targetPowerBar:GetWidth() == 152, "live bar applied Utility width")
+    Check(env.MSUF_EnsureCooldownWidthObservers() == true, "observer scan retried once the anchor became usable")
     suiteUti:SetSize(174, 32)
     MenuWorld.FireScript(suiteUti, "OnSizeChanged", 174, 32)
     mw:RunTimers()
-    Check(frame.targetPowerBar:GetWidth() == 174, "Suite Utility resize updated detached power bar width")
+    Check(frame.targetPowerBar:GetWidth() == 174, "Utility resize updated detached power bar width")
+    if classic then
+        Check(suiteReads == 0, "Classic queried the Suite API")
+        env.EssentialCooldownViewer, env.UtilityCooldownViewer, env.BuffIconCooldownViewer = cooldown, previousUtility, previousBuff
+    end
     core.UF.frames.player = prevPlayer
     for k in pairs(suiteAnchors) do suiteAnchors[k] = nil end
     env.MSUFSuite = prevSuite
@@ -258,9 +311,54 @@ local function RunPopups()
     EM.State.Exit("test")
     UF.Apply, UF.frames.player = previousApply, previousOwner
 end
+-- A width edit in Target must not silently switch the source for every other unit.
+local function RunSharedWidth()
+    local player, bars = Configure(275, 6, false, false)
+    player.enabled, player.showPowerBar, player.powerBarDetached = false, false, false
+    local target = env.MSUF_DB.target
+    target.enabled, target.showPowerBar, target.powerBarDetached = true, true, true
+    target.detachedPowerBarWidth, bars.detachedPowerBarWidthMode = 195, "utility"
+    core.UF.Config.Refresh()
+    local ui = assert(M.EditorPilot.Open("target", "Power"))
+    ui.body:SetSize(940, 500)
+    ui:Layout()
+    local key = "menu2.uf_target.unit.power.detachedpowerbarwidth"
+    assert(ui:Reveal("target", "Power", key))
+    mw:RunTimers()
+    local slider, link = ui.unitEditorWidgets[key], ui.currentRows.widgets[key].needsLine
+    Check(not slider:IsEnabled() and not slider.editBox:IsEnabled(), "Target can overwrite shared source")
+    Check(link and link:IsVisible() and link.goal, "Target is trapped behind a disabled Player")
+    M.ClearHistory()
+    MenuWorld.FireScript(link, "OnClick", "LeftButton")
+    mw:RunTimers()
+    Check(ui.scope == "target" and ui.inspectedSetting.savedKey == "bars.detachedPowerBarWidthMode"
+        and M.GetHistoryState().undoCount == 0, "source link left Target or changed the source")
+    local picker = ui.unitEditorWidgets[ui.inspectedSetting.key]
+    local title = picker._msuf2Title or picker._msuf2Label
+    Check(title:GetText():find(M.Tr("Global"), 1, true), "shared selector looks unit-specific")
+    Choose(picker, "manual")
+    Check(slider:IsEnabled() and not link:IsVisible(), "Target width still locked in Manual")
+    slider.editBox:SetText("320")
+    slider.editBox:GetScript("OnEnterPressed")(slider.editBox)
+    MenuWorld.FireScript(slider, "OnValueChanged", slider:GetValue())
+    mw:RunTimers()
+    local function State(width, source)
+        local db = env.MSUF_DB
+        Check(db.player.detachedPowerBarWidth == 275 and db.target.detachedPowerBarWidth == width
+            and db.bars.detachedPowerBarWidthMode == source, "width and source did not change independently")
+    end
+    State(320, nil)
+    assert(M.Undo())
+    mw:RunTimers()
+    State(195, nil)
+    assert(M.Undo())
+    mw:RunTimers()
+    State(195, "utility")
+    Check(not slider:IsEnabled() and ui.scope == "target", "undo left the wrong unit or gate")
+end
 local tests = { controls = RunControls, runtime = RunRuntime, unit = RunUnitPreview,
-    linked = RunClassPreview, sources = RunWidthSources, popups = RunPopups }
-for _, name in ipairs({ "controls", "runtime", "unit", "linked", "sources", "popups" }) do
+    linked = RunClassPreview, sources = RunWidthSources, popups = RunPopups, shared = RunSharedWidth }
+for _, name in ipairs({ "controls", "runtime", "unit", "linked", "sources", "popups", "shared" }) do
     if not selected or selected == name then tests[name]() end
 end
 print("detached_power_geometry_smoke: " .. flavor .. " PASS (" .. cases .. " assertions)")

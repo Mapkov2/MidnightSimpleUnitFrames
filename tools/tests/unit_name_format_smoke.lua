@@ -350,6 +350,10 @@ assert(classStyle.nameNpcClassColor and not classStyle.nameNpcColor, "party NPC 
 groupNpcColor._msuf2OnValueChanged("DEFAULT")
 local defaultStyle = GroupText()
 assert(not defaultStyle.nameNpcClassColor and not defaultStyle.nameNpcColor, "explicit party default did not suppress shared color")
+groupDB.general.npcNameRed, groupDB.general.nameNpcClassColor = false, true
+groupNpcColor._msuf2OnValueChanged("NPC")
+local reactionStyle = GroupText()
+assert(reactionStyle.nameNpcColor and not reactionStyle.nameNpcClassColor, "party reaction did not override shared NPC class color")
 groupConf.nameColorMode, groupConf.npcNameRed, groupConf.nameNpcClassColor = "CUSTOM", true, true
 local customStyle = GroupText()
 assert(customStyle.nameColor and not customStyle.nameNpcColor and not customStyle.nameNpcClassColor,

@@ -1080,17 +1080,17 @@ local function HealthSlotDirectColors(text)
   return leftColor, rightColor
 end
 
-local function ApplyDirectTextColors(frame, text)
+local function ApplyDirectTextColors(frame, text, base)
   if text.healthColorByHealth ~= true and text.healthColorByClass ~= true then
     local hpLeftDirectColor, hpRightDirectColor = HealthSlotDirectColors(text)
-    ApplyTextColor(frame.hpTextLeft, hpLeftDirectColor)
-    ApplyTextColor(frame.hpTextCenter, text.directHealthCenterColor)
-    ApplyTextColor(frame.hpTextRight, hpRightDirectColor)
+    ApplyTextColor(frame.hpTextLeft, hpLeftDirectColor or base)
+    ApplyTextColor(frame.hpTextCenter, text.directHealthCenterColor or base)
+    ApplyTextColor(frame.hpTextRight, hpRightDirectColor or base)
   end
   if text.powerColorByType ~= true then
-    ApplyTextColor(frame.powerTextLeft, text.directPowerLeftColor)
-    ApplyTextColor(frame.powerTextCenter, text.directPowerCenterColor)
-    ApplyTextColor(frame.powerTextRight, text.directPowerRightColor)
+    ApplyTextColor(frame.powerTextLeft, text.directPowerLeftColor or base)
+    ApplyTextColor(frame.powerTextCenter, text.directPowerCenterColor or base)
+    ApplyTextColor(frame.powerTextRight, text.directPowerRightColor or base)
   end
 end
 
@@ -1106,7 +1106,11 @@ local function RefreshAppliedTextColors(frame, spec, text)
     rt._textGradientPct = nil
   end
   if text and text.directLayout == true then
-    ApplyDirectTextColors(frame, text)
+    -- A cleared slot inherits the base color even when the layout is reused.
+    ApplyDirectTextColors(frame, text, base)
+    Text.RefreshPowerContrast(frame)
+  elseif text and text.powerColorByType ~= true and rt and (rt.powerSlotCount or 0) > 0 then
+    Text.SetPowerTextColor(frame, rt.textColorR, rt.textColorG, rt.textColorB, rt.textColorA)
   end
   frame._msufPowerTextColorInitialized = nil
   if text and text.healthColorByHealth ~= true and text.healthColorByClass ~= true
@@ -1423,7 +1427,7 @@ local function PositionConfiguredText(frame, spec, text, inlineEnabled,
   if directText then
     ApplyDirectTextColors(frame, text)
   end
-
+  Text.RefreshPowerContrast(frame)
 end
 
 function Text.SetPowerResourceHidden(frame, hidden)

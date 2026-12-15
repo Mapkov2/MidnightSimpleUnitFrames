@@ -801,6 +801,10 @@ local function SetColor(frame, force, resolvedPowerType, resolvedToken, resolved
   if force or bar._msufR ~= r or bar._msufG ~= g or bar._msufB ~= b or bar._msufA ~= a then
     bar:SetStatusBarColor(r, g, b, a)
     bar._msufR, bar._msufG, bar._msufB, bar._msufA = r, g, b, a
+    if power.detached and power.textOnDetached then
+      local text = MSUF.UFText
+      if text and text.RefreshPowerContrast then text.RefreshPowerContrast(frame) end
+    end
   end
 end
 
