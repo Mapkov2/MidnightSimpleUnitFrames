@@ -234,7 +234,8 @@ local function ResolvePlayerHPShape(bars, db)
 end
 local DETACHED_POWER_TEXT_PRESET_VALUES = VTP("OFF=Off|CURRENT=Current|CURMAX=Current / Max|PERCENT=Percent|CURPERCENT=Current + Percent|"
     .. "CURMAXPERCENT=Current / Max + Percent|CUSTOM=Custom Slots")
-local CLASS_POWER_TEXT_MODE_VALUES = VTP "AUTO=Automatic (resource default)|CURRENT=Current|MAX=Maximum|CURMAX=Current / Maximum"
+local CLASS_POWER_TEXT_MODE_VALUES = VTP("AUTO=Automatic (resource default)|CURRENT=Current|MAX=Maximum|CURMAX=Current / Maximum"
+    .. (MSUF.Client.IsRetail and not MSUF.Client.IsForever and "|STAGGER_PERCENT=Stagger (percent of max health)" or ""))
 local DETACHED_POWER_TEXT_OUTLINE_VALUES = VTP "OUTLINE=Outline|THICKOUTLINE=Thick Outline|NONE=None"
 local PLAYER_HP_ANCHOR_VALUES = VTP("CLASS_TOP=Above Class Resource|CLASS_BOTTOM=Below Class Resource|POWER_TOP=Above Player Power|"
     .. "POWER_BOTTOM=Below Player Power")
@@ -550,8 +551,21 @@ local function HidePercentValue(source, key)
     local db = M.EnsureDB and M.EnsureDB()
     return db and db.general and db.general.hidePercentSymbol == true
 end
+-- A previously selected label can disappear when its mode changes to None.
+-- Read, write, copy and nudge the same visible slot without changing the saved layout.
+local function VisiblePowerSlot(selected)
+    local conf, general = Player(), M.EnsureDB().general or {}
+    local left = (conf.powerTextLeft or "NONE") ~= "NONE"
+    local center = (conf.powerTextCenter or "NONE") ~= "NONE"
+    local right = (conf.powerTextRight or conf.powerTextMode or general.powerTextMode or "CURPERCENT") ~= "NONE"
+    if selected == "left" and left or selected == "right" and right then return selected end
+    if center then return "center" end
+    if right then return "right" end
+    if left then return "left" end
+    return selected
+end
 Page.DetachedTextSlots = M.UnitSectionsShared.MakeTextSlotState(M, function() return "player" end,
-    "unitTextSlotSelection", "unitTextMoveTogether")
+    "unitTextSlotSelection", "unitTextMoveTogether", VisiblePowerSlot)
 local function CurrentDetachedTextSlot()
     return Page.DetachedTextSlots.CurrentSlot("power")
 end
