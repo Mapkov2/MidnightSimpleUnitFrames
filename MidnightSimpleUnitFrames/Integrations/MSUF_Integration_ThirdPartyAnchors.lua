@@ -314,16 +314,24 @@ local function RememberCooldownLayoutOrigin(db)
     general.cooldownAnchorLayoutTargetY = targetY - general.cooldownAnchorLayoutY
 end
 
-function MSUF.SetCooldownAnchorEnabled(enabled, rememberDecision, position)
+function MSUF.SetCooldownAnchorEnabled(enabled, rememberDecision, position, originY)
     local db = MSUF_DB
     if type(db) ~= "table" then return false end
     if type(db.general) ~= "table" then db.general = {} end
     enabled = enabled == true
     local changed = db.general.anchorToCooldown ~= enabled
-    if enabled and (position == "TOP" or position == "CENTER" or position == "BOTTOM") then
+    if enabled and position == "DEFAULT" then
+        -- Preserve the last explicit origin when returning to the legacy edge rules.
+        changed = changed or db.general.cooldownAnchorPosition ~= nil
+        db.general.cooldownAnchorPosition = nil
+    elseif enabled and (position == "TOP" or position == "CENTER" or position == "BOTTOM") then
         changed = changed or db.general.cooldownAnchorPosition ~= position
         db.general.cooldownAnchorPosition = position
         RememberCooldownLayoutOrigin(db)
+        if type(originY) == "number" and originY >= -4096 and originY <= 4096 then
+            changed = changed or db.general.cooldownAnchorLayoutY ~= originY
+            db.general.cooldownAnchorLayoutY = originY
+        end
     end
     db.general.anchorToCooldown = enabled
     MSUF.Castbars.Config.Invalidate()

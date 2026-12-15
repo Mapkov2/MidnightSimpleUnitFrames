@@ -164,4 +164,73 @@ CheckPlace("detached castbar, frame moved 300 left", mock.cast, castX, castY)
 RootRepaints()
 CheckPlace("detached castbar after the scene roots repaint", mock.cast, castX, castY)
 
+-- A selection on an attached bar must remain visible after moving its
+-- anchor to Essential Cooldowns. A deliberate camera position still wins.
+box.canvas:SetSize(730, 870)
+container.left = 1050
+env.IsControlKeyDown = function() return false end
+env.IsShiftKeyDown, env.IsAltKeyDown = env.IsControlKeyDown, env.IsControlKeyDown
+-- A standalone preview has no editor shell. Record the navigation request.
+local requested
+MSUF.MSUF2.SelectPage = function(page) requested = page return true end
+local function CheckBarSelection(id, click, pan)
+    bars.classPowerAnchorToCooldown = false
+    player.detachedPowerBarAnchorToClassPower = true
+    Settle()
+    box._msuf2KeepFit = nil
+    local handle = assert(box[id], id)
+    -- ClientWorld has no active specialization and does not paint the
+    -- resource container. Use the slot that the layout did position.
+    if id == "handleClassPower" and not handle:IsShown() then
+        Check(mock.classPower:IsShown(), "class resource slot missing")
+        handle:SetSize(mock.classPower:GetWidth(), mock.classPower:GetHeight())
+        handle:Show()
+    end
+    local prior = handle.GetCenter
+    function handle:GetCenter()
+        local x, y = box.canvas:GetCenter()
+        local _, _, _, bx, by = mock:GetPoint(1)
+        local ratio = box.canvas:GetEffectiveScale() / self:GetEffectiveScale()
+        return (x + bx) * ratio, (y + by) * ratio
+    end
+    MSUF.MSUF2.EditorPreview.Focus(box, handle)
+    handle.GetCenter = prior
+    Check(box._msuf2PartZoom and box._manualZoom, id .. ": no close-up before changing anchors")
+    local zoom = box._manualZoom
+    Settle()
+    Check(box._manualZoom == zoom, id .. ": unchanged bar lost its close-up")
+    if click then
+        if id == "handleClassPower" then handle:Show() end
+        env.GetCursorPosition = function() return 410, 295 end
+        requested = nil
+        handle:GetScript("OnMouseDown")(handle, "LeftButton")
+        handle:GetScript("OnMouseUp")(handle, "LeftButton")
+        Check(requested == "classpower", id .. ": click did not open settings")
+        Check(box._selectedHandle == handle, id .. ": click did not select the bar")
+        Check(box._manualZoom == zoom, id .. ": click itself moved the camera")
+    end
+    if pan then
+        local x = box._zoomPanX + 5
+        Check(MSUF.UFPreviewZoomPan.SetPan(box, x, box._zoomPanY), "manual pan refused")
+        bars.classPowerAnchorToCooldown = true
+        Settle()
+        Check(box._manualZoom == zoom and box._zoomPanX == x, id .. ": anchor change undid a manual pan")
+        MSUF.MSUF2.EditorPreview.Fit(box, true)
+        return
+    end
+    bars.classPowerAnchorToCooldown = true
+    Settle()
+    Check(not box._manualZoom and not box._msuf2PartZoom, id .. ": anchor change cropped the selected bar")
+    CheckDetachedPower("refit " .. id, container)
+    box._manualZoom = zoom
+    Settle()
+    Check(box._manualZoom == zoom, id .. ": manual zoom was lost")
+    box._manualZoom = nil
+end
+for _, id in ipairs({ "handleClassPower", "handleDetachedPower" }) do
+    CheckBarSelection(id, false)
+    CheckBarSelection(id, true)
+    CheckBarSelection(id, true, true)
+end
+
 print("menu_preview_detached_anchor_smoke: " .. flavor .. " " .. checks .. " checks passed")

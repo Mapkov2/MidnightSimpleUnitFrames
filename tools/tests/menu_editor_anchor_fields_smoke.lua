@@ -1,0 +1,307 @@
+-- Menu Anchor offsets are saved offsets. Edit Mode keeps the live frame's screen coordinates.
+local root, client = assert(arg[1]):gsub("\\", "/"), arg[2] or "Mainline"
+local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
+local mw = World.Open(root, client, { clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
+    beforeCore = function(world)
+        World.InstallNativeUnitInputs(world)
+        world.env.C_EncodingUtil = codec.New()
+        world.env.Enum = setmetatable({ CompressionMethod = codec.CompressionMethod, CompressionLevel = codec.CompressionLevel },
+            { __index = world.env.Enum })
+    end })
+local M, core, env = mw.M, mw.core, mw.env
+local db = M.EnsureDB()
+local function settle() mw:RunTimers(20000) end
+local function choose(scope, key, value)
+    local button = Rows.Show(mw, scope, function(s) return s.savedKey == key and s.kind == "dropdown" end)
+    button:Click()
+    assert(M.Widgets.IsDropdownOpen(button), "list not opened")
+    for _, row in ipairs(mw.world.widgets.frames) do
+        if row._msuf2Owner == button and row._msuf2Value == value and row:IsShown() then row:Click() settle() return end
+    end
+    error("missing " .. value)
+end
+local function typeIn(input, value)
+    input:SetFocus()
+    input:SetText(tostring(value))
+    if input:GetScript("OnTextChanged") then World.FireScript(input, "OnTextChanged", true) end
+    World.FireScript(input, "OnEnterPressed")
+    settle()
+end
+
+-- Build each dropdown once. Renaming a field must leave its selected
+-- value visible, and the same field name should describe the undo step.
+do
+    local feedback, previous = nil, M.ShowHistoryFeedback
+    M.ShowHistoryFeedback = function(label) feedback = label end
+    for _, scope in ipairs({ "raid", "player" }) do
+        local group = scope == "raid"
+        local ui = Rows.Open(mw, scope, group and "Whole group" or "Health")
+        ui:SelectPart("Anchor")
+        settle()
+        local prefix = group and "gf_raid." or "player."
+        local function field(key, label, expected)
+            local _, row = Rows.Find(ui, function(s) return s.savedKey == prefix .. key and s.kind == "dropdown" end)
+            local button = assert(ui.unitEditorWidgets[row.key])
+            assert(button._msuf2Title:GetText() == M.Tr(label) and button._msuf2Label:GetText() == M.Tr(expected),
+                scope .. " " .. label .. " lost its initial choice: " .. button._msuf2Label:GetText())
+        end
+        field(group and "anchorToFrame" or "anchorToUnitframe", "Attach to", group and "Screen" or "Global anchor")
+        local topLeft = group and client ~= "Mainline"
+        field(group and "anchorPoint" or "point", "Anchor", topLeft and "Top left" or "Center")
+        M.ClearHistory()
+        choose(scope, prefix .. (group and "anchorToFrame" or "anchorToUnitframe"), group and "player" or "UIParent")
+        assert(feedback == M.Tr("Attach to"), "wrong target history label: " .. tostring(feedback))
+        assert(M.Undo())
+        settle()
+        choose(scope, prefix .. (group and "anchorPoint" or "point"), topLeft and "CENTER" or "TOPLEFT")
+        assert(feedback == M.Tr("Anchor"), "wrong anchor history label: " .. tostring(feedback))
+        assert(M.Undo())
+        settle()
+    end
+    M.ShowHistoryFeedback = previous
+    local header = env.UIParent:CreateFontString()
+    local caption = env.UIParent:CreateFontString()
+    header:SetText("Header")
+    caption:SetText("Show name")
+    local toggle = { _msuf2Title = header, _msuf2Label = caption }
+    M.UnitEditorRows.PlainSwitchLabel(toggle, { plainLabel = true, kind = "toggle", label = "Name" })
+    assert(header:GetText() == "Header" and caption:GetText() == M.Tr("Name"), "renamed the toggle header")
+end
+Rows.Open(mw, "player")
+assert(core.UF.Factory.SpawnAll())
+local P = assert(core.UF.GetFrame("player"))
+local EM = assert(loadfile(root .. "/tools/tests/namespace_view.lua"))()(mw.world).MSUF_EM2
+do
+    -- Supply live edges, which the fake client cannot infer from relative points.
+    local cx, cy = env.UIParent:GetCenter()
+    local conf = db.player
+    conf.width, conf.height, conf.offsetX, conf.offsetY = 209, 33, 0, -0.5
+    P.GetLeft = function() return cx - 220 + conf.offsetX - conf.width end
+    P.GetRight = function() return cx - 220 + conf.offsetX end
+    P.GetTop = function() return cy - 100 + conf.offsetY end
+    P.GetBottom = function() return cy - 100 + conf.offsetY - conf.height end
+    assert(EM.UnitPopup.Open("player"))
+    local popup
+    for _, frame in ipairs(mw.world.widgets.frames) do
+        if frame:GetName() == "MSUF_EM2_UnitPopup" then popup = frame break end
+    end
+    assert(popup and tonumber(popup.xBox:GetText()) == -325 and tonumber(popup.yBox:GetText()) == -101)
+    typeIn(popup.xBox, -323)
+    assert(conf.offsetX == 1.5, "Edit Mode must still translate screen X to the saved offset")
+    assert(conf.offsetY == -0.5, "editing screen X rounded untouched anchor Y")
+    typeIn(popup.yBox, -108)
+    assert(conf.offsetX == 1.5 and conf.offsetY == -8, "editing screen Y rounded untouched anchor X")
+    -- A cooldown viewer can change size while the popup is open. An
+    -- unchanged field is then a stale screen coordinate, not a second edit.
+    cy = cy + 10
+    typeIn(popup.xBox, -320)
+    assert(conf.offsetX == 4.5 and conf.offsetY == -8, "resolving screen X replayed stale Y")
+    cx = cx - 10
+    typeIn(popup.yBox, -116)
+    assert(conf.offsetX == 4.5 and conf.offsetY == -26, "resolving screen Y replayed stale X")
+    EM.UnitPopup.Close()
+end
+
+local function offset(scope, key, value, expected)
+    local input, row, _, part = Rows.Show(mw, scope, key)
+    assert(part.key == "Anchor" and row.kind == "textinput" and row.basicRank)
+    typeIn(input, value)
+    local section, field = key:match("^([^.]+)%.(.+)$")
+    assert(db[section][field] == expected, key .. " saved " .. tostring(db[section][field]))
+    assert(tonumber(input:GetText()) == expected, key .. " displays " .. input:GetText())
+end
+local viewer = "EssentialCooldownViewer"
+for _, scope in ipairs({ "player", "target" }) do
+    local ui = Rows.Open(mw, scope, "Anchor")
+    local key = scope .. ".cooldownAnchorFrameTop"
+    local _, row = Rows.Find(ui, key)
+    if core.Client.HostsCooldownManager then
+        assert(row and not ui.mod.adapter.IsAvailable(row, scope), "the first-row option needs the Essential viewer")
+        choose(scope, scope .. ".anchorToUnitframe", viewer)
+        assert(ui.mod.adapter.IsAvailable(row, scope))
+        local input = Rows.Show(mw, scope, key)
+        input:Click()
+        settle()
+        local conf = db[scope]
+        assert(conf.anchorFrameName == viewer and conf.anchorToUnitframe == "GLOBAL" and conf.cooldownAnchorFrameTop == true)
+        local spec = core.UF.Config.CompileSpec(scope, {})
+        local player = scope == "player"
+        assert(spec.point == (player and "TOPRIGHT" or "TOPLEFT") and spec.relativePoint == (player and "TOPLEFT" or "TOPRIGHT"))
+        assert(M.Undo() and db[scope].anchorToUnitframe == viewer and not db[scope].anchorFrameName and not db[scope].cooldownAnchorFrameTop)
+        assert(M.Redo() and db[scope].cooldownAnchorFrameTop)
+        settle()
+    else
+        assert(not row or not ui.mod.adapter.IsAvailable(row, scope), "Classic got a CDM alignment switch")
+    end
+    local x = scope == "player" and 0 or -1
+    offset(scope, scope .. ".offsetX", x, x)
+    offset(scope, scope .. ".offsetY", "-0,5", -0.5)
+    offset(scope, scope .. ".offsetY", "abc", -0.5)
+    assert(db[scope].offsetX == x)
+    if core.Client.HostsCooldownManager then
+        local spec = core.UF.Config.CompileSpec(scope, {})
+        assert(spec.y == -0.5 and spec.x == x + (scope == "player" and -20 or 20))
+        choose(scope, scope .. ".anchorToUnitframe", "GLOBAL")
+        assert(not ui.mod.adapter.IsAvailable(row, scope))
+    end
+    choose(scope, scope .. ".anchorToUnitframe", "UIParent")
+    local spec = core.UF.Config.CompileSpec(scope, {})
+    assert(spec.anchorFrameName == "UIParent" and db[scope].anchorFrameName == "UIParent")
+end
+do
+    -- Modern Raid UI attaches the top-right of Target of Target to the
+    -- bottom-right of Target. The other end must also survive independent edits.
+    db.targettarget.enabled = true
+    choose("targettarget", "targettarget.anchorToUnitframe", "target")
+    choose("targettarget", "targettarget.point", "TOPRIGHT")
+    choose("targettarget", "targettarget.relativePoint", "BOTTOMRIGHT")
+    local spec = core.UF.Config.CompileSpec("targettarget", {})
+    assert(spec.point == "TOPRIGHT" and spec.relativePoint == "BOTTOMRIGHT" and spec.anchorToUnitframe == "target")
+    choose("targettarget", "targettarget.point", "BOTTOMLEFT")
+    assert(db.targettarget.relativePoint == "BOTTOMRIGHT", "changing the first point broke the custom second point")
+    assert(M.Undo() and db.targettarget.point == "TOPRIGHT")
+end
+if core.Client.HostsCooldownManager then
+    local text, _, ui = Rows.Show(mw, "player", function(s)
+        return s.savedKey == "player.anchorFrameName" and s.kind == "textinput"
+    end)
+    local _, row = Rows.Find(ui, "player.cooldownAnchorFrameTop")
+    local _, point = Rows.Find(ui, "player.point")
+    typeIn(text, viewer)
+    assert(ui.currentRows.widgets[row.key] and ui.currentRows.widgets[row.key]:IsShown(), "custom anchor did not reveal alignment")
+    assert(not ui.mod.adapter.IsAvailable(point, "player"), "Essential Cooldowns ignores custom points")
+    typeIn(text, "UIParent")
+    assert(not ui.currentRows.widgets[row.key]:IsShown() and ui.mod.adapter.IsAvailable(point, "player"))
+end
+do
+    local conf = db.gf_party
+    local function imported(value, canonical)
+        conf.anchorToFrame = value
+        local ui = Rows.Open(mw, "party", "Anchor")
+        ui:RefreshSelection()
+        settle()
+        local box = Rows.Show(mw, "party", function(s)
+            return s.savedKey == "gf_party.anchorToFrame" and s.kind == "dropdown"
+        end)
+        assert(conf.anchorToFrame == value, "reading the group dropdown rewrote the imported target")
+        assert(box:GetValue() == canonical, "imported anchor " .. value .. " was shown as " .. tostring(box:GetValue()))
+    end
+    imported("MSUF_player", "player")
+    imported("UIParent", "FREE")
+    imported("UI_Parent", "FREE")
+    imported("MSUF_custom", "MSUF_custom")
+    conf.anchorToFrame = nil
+    -- The Blizzard layout stores only the legacy point on its raid frame.
+    -- If the dropdown falsely reports Center, selecting Center does nothing.
+    conf.point, conf.anchorPoint = "TOPLEFT", nil
+    M.ClearHistory() -- Take the injected imported profile as the undo baseline.
+    local point = Rows.Show(mw, "party", "gf_party.anchorPoint")
+    assert(point:GetValue() == "TOPLEFT" and conf.anchorPoint == nil, "the menu ignored the runtime anchor point")
+    choose("party", "gf_party.anchorPoint", "CENTER")
+    assert(core.GF.GetAnchorPoint(conf) == "CENTER")
+    assert(M.Undo() and core.GF.GetAnchorPoint(conf) == "TOPLEFT")
+    settle()
+end
+choose("party", "gf_party.anchorToFrame", "player")
+choose("party", "gf_party.anchorPoint", "TOPLEFT")
+local oldY = db.gf_party.offsetY
+offset("party", "gf_party.offsetX", "-193.5", -193.5)
+offset("party", "gf_party.offsetY", "205,5", 205.5)
+assert(M.Undo() and db.gf_party.offsetY == oldY and db.gf_party.offsetX == -193.5)
+assert(M.Redo() and db.gf_party.offsetY == 205.5)
+local group = db.gf_party
+assert(core.GF.ResolveAnchorFrame(group) == P)
+local point, relative = core.GF.ResolveAnchorPoint("party", group, P)
+assert(point == "TOPLEFT" and relative == "TOPLEFT")
+-- Both editors expose the same anchor picker. Search must reach the two
+-- actions beside the input without adding a second copy of either button.
+-- Find the renamed field even before opening Anchor, including by its old name.
+for _, scope in ipairs({ "target", "raid" }) do
+    local ui = Rows.Open(mw, scope)
+    for _, term in ipairs({ "Attach to", "Anchor To", "" }) do
+        ui.search:SetText(term)
+        World.FireScript(ui.search, "OnTextChanged", true)
+        settle()
+        local found = false
+        for _, hit in ipairs(ui.matches) do
+            if hit.part.key == "Anchor" and hit.setting and hit.setting.label == "Attach to" then found = true end
+        end
+        assert(term == "" or found, scope .. " could not find Attach to by " .. term)
+    end
+end
+for _, scope in ipairs({ "party", "player" }) do
+    local ui = Rows.Open(mw, scope, "Anchor")
+    local part = ui.partByKey.Anchor
+    local custom, first, top
+    for _, mode in ipairs({ "basics", "all" }) do
+        ui:SelectPart("Anchor", true, nil, mode)
+        settle()
+        first, top = nil, -math.huge
+        for _, row in ipairs(part.settings) do
+            local holder = ui.currentRows.widgets[row.key]
+            if holder and holder:IsVisible() then
+                local y = select(5, holder:GetPoint())
+                if y > top then first, top = row, y end
+                if row.control:match("%.custom%.value$") then custom = ui.unitEditorWidgets[row.key] end
+                assert(row.detailGroup ~= "Size", scope .. " has a size heading for anchors")
+            end
+        end
+        assert(first and first.label == "Attach to" and first.kind == "dropdown", scope .. " did not start with Attach to")
+        assert(ui.unitEditorWidgets[first.key]._msuf2Title:GetText() == M.Tr(first.label))
+        assert(custom and custom:IsVisible() and not ui.previewFootHint:IsShown(), scope .. " missing input or stale position hint")
+    end
+    local buttons = {}
+    for _, action in ipairs({ "pick", "clear" }) do
+        local _, row = Rows.Find(ui, function(s, owner) return owner == part and s.control:match("%.custom%." .. action .. "$") end)
+        assert(row and ui:Reveal(scope, "Anchor", row))
+        settle()
+        local button = assert(ui.unitEditorWidgets[row.key])
+        assert(button == ui.unitEditorWidgets[row.control] and button:IsVisible() and button:GetParent() == custom:GetParent())
+        assert(not ui.currentRows.widgets[row.key], scope .. " still lists a separate " .. action)
+        buttons[action] = button
+    end
+    local attach = ui.unitEditorWidgets[first.key]
+    choose(scope, first.savedKey, "target")
+    assert(custom:GetText() == "" and attach:GetValue() == "target")
+    typeIn(custom, "AnchorTestFrame")
+    local isGroup = scope == "party"
+    local target = isGroup and "AnchorTestFrame" or "__CUSTOM"
+    assert(attach:GetValue() == target and buttons.clear:IsEnabled(), scope .. " kept the old target after typing")
+    buttons.clear:Click()
+    settle()
+    assert(attach:GetValue() == (isGroup and "FREE" or "GLOBAL"), scope .. " kept the old target after Clear")
+    assert(custom:GetText() == "" and not buttons.clear:IsEnabled())
+    assert(M.Undo())
+    settle()
+    assert(attach:GetValue() == target and custom:GetText() == "AnchorTestFrame" and buttons.clear:IsEnabled())
+    choose(scope, first.savedKey, "target")
+    assert(not buttons.clear:IsEnabled(), "Clear would remove a standard anchor from a blank input")
+    typeIn(custom, "")
+    local owner, field = first.savedKey:match("^([^.]+)%.(.+)$")
+    assert(attach:GetValue() == "target" and db[owner][field] == "target")
+end
+do
+    local ui = Rows.Open(mw, "party", "Member frame")
+    local bar = ui.groupBox._msuf2SelectionBar
+    for _, enabled in ipairs({ false, true }) do
+        ui.mod.adapter.SetPresence(ui.partByKey["Whole group"], "party", enabled)
+        ui:RefreshSelection()
+        ui:SelectPart("Member frame", true)
+        settle()
+        assert(bar.editW:IsEnabled() == enabled and bar.editH:IsEnabled() == enabled)
+        assert(ui.previewFootHint:IsShown() == enabled, "member frame hint disagrees with W/H availability")
+    end
+end
+for _, name in ipairs({ "Texture layer", "Texture 2", "Texture 3" }) do
+    local ui = Rows.Open(mw, "player", name)
+    ui.mod.adapter.SetPresence(ui.partByKey[name], "player", true)
+    ui:RefreshSelection()
+    settle()
+    assert(ui.mod.adapter.Presence(ui.partByKey[name], "player"))
+    local bar = ui.unitBox._msuf2SelectionBar
+    assert(not bar.editW:IsEnabled() and not bar.editH:IsEnabled())
+    assert(not ui.previewFootHint:IsShown(), name .. " points to disabled W/H fields")
+end
+print("OK: anchor offsets, Edit Mode precision and cooldown alignment (" .. client .. ")")

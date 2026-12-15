@@ -1,0 +1,77 @@
+-- The first-run cooldown question records a layout origin. Existing profiles
+-- must be able to set the same alignment and exact origin without that prompt.
+local root, client = assert(arg[1]):gsub("\\", "/"), arg[2] or "Mainline"
+local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+local mw = World.Open(root, client, { clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
+    beforeCore = function(world) World.InstallNativeUnitInputs(world) end })
+local M, core, env = mw.M, mw.core, mw.env
+local db = M.EnsureDB()
+local function settle() mw:RunTimers(20000) end
+local scope = "all frames"
+local ui = Rows.Open(mw, scope, "Whole frame")
+local align, origin = "general.cooldownAnchorPosition", "general.cooldownAnchorLayoutY"
+local function available(key)
+    local _, row = Rows.Find(ui, key)
+    return row and ui.mod.adapter.IsAvailable(row, scope)
+end
+if not core.Client.HostsCooldownManager then
+    assert(not available(align) and not available(origin))
+    print("OK: no global cooldown alignment on " .. client)
+    return
+end
+local function choose(value)
+    local button = Rows.Show(mw, scope, align)
+    button:Click()
+    assert(M.Widgets.IsDropdownOpen(button), "alignment dropdown did not open")
+    for _, row in ipairs(mw.world.widgets.frames) do
+        if row._msuf2Owner == button and row._msuf2Value == value and row:IsShown() then row:Click() settle() return end
+    end
+    error("missing " .. value)
+end
+local function follow()
+    local toggle = Rows.Show(mw, scope, "general.anchorToCooldown")
+    toggle:Click()
+    settle()
+end
+assert(core.UF.Factory.SpawnAll())
+local g = db.general
+g.anchorToCooldown, g.cooldownAnchorPosition, g.cooldownAnchorLayoutY = false, nil, nil
+db.player.offsetY, db.target.offsetY = -180, -180
+db.focustarget.anchorToUnitframe, db.focustarget.anchorFrameName = "GLOBAL", nil
+db.focustarget.offsetX, db.focustarget.offsetY = 260, 180
+ui:RefreshSelection()
+assert(not available(align) and not available(origin))
+follow()
+assert(g.anchorToCooldown and available(align), "turning on the global anchor offered no alignment")
+assert(not available(origin) and g.cooldownAnchorLayoutY == nil, "opening defaults changed a legacy layout")
+assert(ui.allButton:IsShown() and ui.basicButton:IsShown(), "layout details must stay in Customize")
+choose("CENTER")
+assert(g.cooldownAnchorLayoutY == -180 and g.cooldownAnchorLayoutPlayerY == 0 and g.cooldownAnchorLayoutTargetY == 0)
+assert(M.Undo() and not g.cooldownAnchorPosition and not g.cooldownAnchorLayoutY, "undo left a generated origin")
+assert(M.Redo() and g.cooldownAnchorLayoutY == -180)
+settle()
+local input = Rows.Show(mw, scope, origin)
+input:SetFocus()
+input:SetText("-167,5")
+World.FireScript(input, "OnEnterPressed")
+settle()
+assert(g.cooldownAnchorLayoutY == -167.5 and db.player.offsetY == -180 and db.target.offsetY == -180)
+local spec = core.UF.Config.CompileSpec("focustarget", {})
+assert(spec.anchorFrameName == "EssentialCooldownViewer" and spec.point == "CENTER" and spec.relativePoint == "CENTER")
+assert(spec.x == 260 and spec.y == 347.5, "Modern Raid UI Focus Target could not be positioned")
+assert(M.Undo() and g.cooldownAnchorLayoutY == -180 and g.cooldownAnchorPosition == "CENTER")
+assert(M.Redo() and g.cooldownAnchorLayoutY == -167.5)
+settle()
+for _, position in ipairs({ "TOP", "BOTTOM" }) do
+    choose(position)
+    assert(g.cooldownAnchorLayoutY == -167.5 and core.UF.Config.CompileSpec("focustarget", {}).relativePoint == position)
+end
+choose("DEFAULT")
+assert(g.cooldownAnchorPosition == nil and not available(origin))
+assert(core.UF.Config.CompileSpec("focustarget", {}).point == "TOP", "default no longer follows the original edge rule")
+choose("CENTER")
+assert(g.cooldownAnchorLayoutY == -167.5)
+follow()
+assert(not available(align) and not available(origin) and g.cooldownAnchorLayoutY == -167.5)
+print("OK: global cooldown anchor alignment, origin and undo (" .. client .. ")")
