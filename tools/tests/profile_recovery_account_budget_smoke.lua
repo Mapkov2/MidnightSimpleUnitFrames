@@ -122,4 +122,35 @@ store._profileRecoveryArchive = { unknown = string.rep("x", limit + 100) }
 schema.BoundProfileRecovery(store)
 local unknownRows, unknownBytes = schema.ListProfileRecovery()
 assert(unknownBytes <= limit, "unrecognized archive group bypassed byte budget")
+-- Calls that add no bytes must not re-serialize the store (a full bound sorts every stored table).
+schema.PurgeProfileRecovery("all")
+store._profileRecoveryArchive = nil
+for i = 1, 4 do
+    local nested = {}
+    for n = 1, 50 do nested[n] = { value = n } end
+    store.profiles["Filler" .. i] = { _msufDefaultsRevision = 20, nested = nested, id = i }
+    schema.BackupNewerRevision(store.profiles["Filler" .. i])
+end
+local same = { _msufDefaultsRevision = 20, future = "same" }
+store.profiles.Same = same
+schema.BackupNewerRevision(same)
+local tableLib = w.env.table
+local realSort, sorts = tableLib.sort, 0
+tableLib.sort = function(...) sorts = sorts + 1 return realSort(...) end
+schema.BackupNewerRevision(same)
+local repeatSorts = sorts
+sorts = 0
+store.profiles.Same2, store.profiles.Same = same, nil
+schema.RenameProfileRecovery("Same", "Same2")
+local renameSorts = sorts
+sorts = 0
+store.profiles.Same2 = nil
+schema.RenameProfileRecovery("Same2")
+local deleteSorts = sorts
+tableLib.sort = realSort
+assert(repeatSorts <= 2, "identical backup re-serialized the recovery store: " .. repeatSorts .. " sorts")
+assert(renameSorts == 0 and deleteSorts == 0, "rename/delete re-serialized the recovery store: " .. renameSorts .. "/" .. deleteSorts)
+local ids = store._profileRecoveryIDs
+assert(ids.Same == nil and ids.Same2 == nil and ids.Filler1 ~= nil, "rename/delete left stale recovery identities")
+assert(#schema.ListProfileRecovery() == 5, "rename/delete lost a recovery entry")
 print(string.format("PASS recovery account %s: %d entries, %d / %d bytes", flavor, #rows, bytes, limit))

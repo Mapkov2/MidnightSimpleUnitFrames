@@ -472,7 +472,8 @@ function ProfilePrompts.ConfirmReset(name, after)
         cancel = CANCEL or M.Tr("Cancel"),
         onAccept = function()
             if BlockCombatAction() then return end
-            MSUF.Require("MSUF_ResetProfile", FILE)(name)
+            -- A refused reset changed nothing: keep the history, claim nothing.
+            if MSUF.Require("MSUF_ResetProfile", FILE)(name) == false then return end
             ClearProfileHistory()
             if M.RequestGeneralDomains then M.RequestGeneralDomains("MSUF2_PROFILE_RESET", { preview = true, applyAll = false, notify = false }) end
             after()

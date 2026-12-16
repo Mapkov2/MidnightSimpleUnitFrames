@@ -9,6 +9,10 @@ end
 
 local source, destination = Login({}), Login({})
 local db = source.env.MSUF_DB
+for _, key in ipairs({ "gcdBarColorEnabled", "gcdBarColor" }) do
+    assert(source.core.ProfileFields.GeneralSyncOwner(key) == "castbars", "GCD castbar sync lost " .. key)
+    assert(source.core.ProfileFields.GeneralKeyInKind(key, "colors"), "GCD color export lost " .. key)
+end
 local fadeScopes = { "player", "target", "targettarget", "focustarget", "focus", "pet", "pettarget", "boss", "arena" }
 local featureDefaults = { castbarFadeEnabled = false, castbarPlayerShowSpellRank = false, castbarPlayerShowTargetName = false,
     castbarPlayerTargetNamePosition = "BELOW", castbarPlayerTargetNameFontSize = 10, castbarPlayerTargetNameAlign = "RIGHT",
@@ -54,8 +58,30 @@ db.target.eliteIconOffsetX, db.target.eliteIconOffsetY, db.target.eliteIconLayer
 db.target.eliteIconSize = factory.status.elite.size
 db.target.rangeFadeEnabled, db.target.rangeFadeAlpha = false, nil
 
+-- A frame's own One color (healthBarColorR/G/B) wins on that frame only, also under its own Unified scheme. Frames without
+-- one, a frame whose scheme is not Unified and the unified power bar keep the All frames color.
+local g = db.general
+g.barMode, g.powerBarColorMode, g.unifiedBarR, g.unifiedBarG, g.unifiedBarB = "unified", "unified", .2, .3, .4
+db.player.healthBarColorR, db.player.healthBarColorG, db.player.healthBarColorB = .7, .1, .5
+db.target.healthColorMode, db.target.healthBarColorR, db.target.healthBarColorG, db.target.healthBarColorB = "DARK", .9, .9, .9
+db.targettarget.healthColorMode, db.targettarget.healthBarColorR, db.targettarget.healthBarColorG, db.targettarget.healthBarColorB =
+    "UNIFIED", .6, .5, .4
+local function Color(part, r, gg, b) return part.r == r and part.g == gg and part.b == b end
+local function CheckOwnColor(world)
+    local Config, profile = world.core.UF.Config, world.env.MSUF_DB
+    local player, target = Config.CompileSpec("player", {}), Config.CompileSpec("target", {})
+    local own, pet = Config.CompileSpec("targettarget", {}), Config.CompileSpec("pet", {})
+    assert(player.health.mode == "unified" and Color(player.health, .7, .1, .5), "the frame's own health color lost")
+    assert(Color(own.health, .6, .5, .4), "the own color ignored the frame's own Unified scheme")
+    assert(pet.health.mode == "unified" and Color(pet.health, .2, .3, .4), "a frame without its own color left All frames")
+    assert(target.health.mode == "dark" and not Color(target.health, .9, .9, .9), "the own color leaked into Dark")
+    assert(player.power.mode == "unified" and Color(player.power, .2, .3, .4), "the power bar took the health color")
+    assert(profile.pet.healthBarColorR == nil and profile.player.healthBarColorB == .5, "the own color changed in transfer")
+end
+
 local function Check(world, expectedX)
     CheckFeatureDefaults(world)
+    CheckOwnColor(world)
     local target = world.env.MSUF_DB.target
     local spec = Read(world)
     assert(spec.status.elite.x == expectedX and spec.status.elite.y == 0 and spec.status.elite.layer == 4,
@@ -82,4 +108,7 @@ Check(reloaded, 57)
 local untouched = Read(Login({}))
 assert(untouched.status.elite.x == x and untouched.status.elite.y == y and untouched.status.elite.layer == layer
     and untouched.range.alpha == alpha, "import changed the fresh profile defaults")
+local fresh = Login({})
+local own = fresh.env.MSUF_DB.player
+assert(own.healthBarColorR == nil and own.healthBarColorG == nil and own.healthBarColorB == nil, "a fresh profile wrote an own color")
 print("PASS " .. flavor .. " full profile keeps inherited target geometry and range opacity through reload")

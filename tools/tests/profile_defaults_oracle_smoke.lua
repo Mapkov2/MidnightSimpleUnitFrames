@@ -82,5 +82,16 @@ stage.gcdBarHeight = old
 local factory = Complete(assert(P.MSUF_CreateFactoryDefaultProfile()))
 factory.player.width = factory.player.width + 1
 assert(not pcall(function() Check(factory, 'factory') end), 'changed factory default passed the historical oracle')
+-- The heavy pass keeps a chosen outline opacity; a colour without one, or a legacy mode row, seeds it opaque.
+local outline = Complete({
+    general = { barOutlineColorR = .2, barOutlineColorG = .4, barOutlineColorB = .6, barOutlineColorA = .5 },
+    gf_party = { barOutlineColorR = 1, barOutlineColorG = 0, barOutlineColorB = 0, barOutlineColorA = 0 },
+    player = { barOutlineColorR = 1, barOutlineColorG = 1, barOutlineColorB = 1 },
+    target = { barOutlineColorMode = 'CUSTOM', barOutlineColorR = 1, barOutlineColorG = 0, barOutlineColorB = 0, barOutlineColorA = .3 },
+})
+assert(outline.general.barOutlineColorA == .5 and outline.gf_party.barOutlineColorA == 0,
+    flavor .. ': the heavy defaults pass reset a chosen outline opacity')
+assert(outline.player.barOutlineColorA == 1 and outline.target.barOutlineColorA == 1 and outline.target.barOutlineColorMode == nil,
+    flavor .. ': a missing or legacy outline opacity was not seeded opaque')
 print(('defaults oracle: %s, %d factory + %d repair paths; seed parity and negative mutations passed'):format(
     flavor, #S.fields, #S.fields))

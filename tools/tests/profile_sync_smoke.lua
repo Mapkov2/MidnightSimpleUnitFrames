@@ -187,6 +187,16 @@ assert(e.bars.classPowerHeight==10 and e.bars.arcaneWindowText==true and e.bars.
 assert(S.Owner({"bars","classPowerShape"})=="resources" and S.Owner({"bars","roundedClassResources"})=="unitframes"
     and S.Owner({"player","width"})=="unitframes","profile sync owners of profile.bars")
 
+-- Both GCD settings belong to Castbars. A Colors-only link must leave them alone.
+assert(S.Replace({{name="Castbars",members={C=true,D=true},modules={castbars=true}},
+    {name="Colors",members={C=true,E=true},modules={colors=true}}}))
+c.general.gcdBarColorEnabled=true
+c.general.gcdBarColor={0.125,0.5,0.75}
+assert(S.Flush())
+assert(d.general.gcdBarColorEnabled and d.general.gcdBarColor[2]==0.5 and d.general.gcdBarColor~=c.general.gcdBarColor,
+    "GCD color did not sync with Castbars")
+assert(e.general.gcdBarColorEnabled==nil and e.general.gcdBarColor==nil,"GCD color leaked to a Colors-only profile")
+
 -- Owners: every page key syncs with Class Resources, an overlap with Unit Frames.
 for _,key in ipairs(derived) do
     assert(S.Owner({"bars",key})=="resources","bars."..key.." ("..origin[key]..") does not sync with Class Resources")

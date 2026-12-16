@@ -252,7 +252,8 @@ do
     local function Save(store, field, name, profile)
         local bucket = RecoveryBucket(store, field, name)
         local saved, key = Insert(bucket, profile, profile._msufDefaultsRevision, store)
-        BoundRecovery(store)
+        -- Bounding serializes the whole store; only a stored entry adds bytes.
+        if saved then BoundRecovery(store) elseif next(bucket.entries) == nil then store[field][name] = nil end
         return saved, store[field][name] == bucket and IndexedHistory(bucket) and key ~= nil and bucket.entries[key] ~= nil
     end
     local refusedNotices = setmetatable({}, { __mode = "k" })
@@ -355,7 +356,6 @@ do
                 else Archive(store, field, source) end
             end
         end
-        BoundRecovery(store)
         local ids = store._profileRecoveryIDs
         if type(ids) == "table" then
             if target then ids[target] = ids[source] end
