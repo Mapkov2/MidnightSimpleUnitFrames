@@ -82,6 +82,8 @@ local historySnapshotFailureReported = false
 local historyCursorPartial = false
 local historyStepSerial = 0
 local historyFirstUnsyncedStep = 0
+-- Changes since the session started, counted apart from the stack: the byte budget drops old steps, the changes stay.
+local historySessionChanges = 0
 local function WipeTable(t)
     for k in pairs(t) do t[k] = nil end
 end
@@ -388,12 +390,20 @@ local function DiffCopy(value, depth, strict, entriesLeft, bytesLeft)
     if not valid then return end
     return copy, entriesLeft - budget.count, bytesLeft - budget.bytes
 end
+-- Window state is no setting: no step records these keys of general (DiffTable) and no restore writes them back
+-- (RestoreHistoryProfile keeps the live values), else the next step after a resize takes the resize with it.
+local MENU_WINDOW_STATE = {
+    msuf2WindowW = true, msuf2WindowH = true,
+    flashFullW = true, flashFullH = true, flashFullPoint = true, flashFullRelPoint = true,
+    flashFullX = true, flashFullY = true, flashFullXpx = true, flashFullYpx = true,
+}
 -- Keep the remaining budgets in Lua locals through each table's field loop.
 local function DiffTable(a, b, depth, strict, entriesLeft, bytesLeft)
     if diffSeen[b] then return end
     diffSeen[b] = true
     local deeper = depth + 1
     local lower, upper = -HUGE, HUGE
+    local skip = depth == 2 and diffPath[2] == "general" and diffPath[1] == "profileDB" and MENU_WINDOW_STATE or nil
     for key, value in pairs(b) do
         local kind = type(value)
         if strict then
@@ -429,12 +439,12 @@ local function DiffTable(a, b, depth, strict, entriesLeft, bytesLeft)
                 if not entriesLeft then return end
                 DiffEmit(depth, key, old, copy)
             end
-        elseif old ~= value then
+        elseif old ~= value and not (skip and skip[key]) then
             DiffEmit(depth, key, old, value)
         end
     end
     for key, old in pairs(a) do
-        if b[key] == nil then DiffEmit(depth, key, old, nil) end
+        if b[key] == nil and not (skip and skip[key]) then DiffEmit(depth, key, old, nil) end
     end
     diffSeen[b] = nil
     return entriesLeft, bytesLeft
@@ -470,7 +480,8 @@ local function WriteHistoryPath(target, path, value)
     target[path[last]] = value
 end
 local function NewHistoryPoint()
-    local point = { tree = {} }
+    -- changes: the session count when the point was taken.
+    local point = { tree = {}, changes = historySessionChanges }
     snapshotProfiles[point] = snapshotProfiles[historySessionSnapshot]
     return point
 end
@@ -559,8 +570,9 @@ local function RefreshSessionDirty()
     historySessionDirty = historySessionActive and base ~= nil and type(cursor) == "table"
         and PointDiffers(base.tree, cursor) or false
 end
-local function ApplyChanges(target, changes, field, replaced)
-    local remember = historySessionActive and target == historySessionSnapshot
+-- untracked: the changes join the starting state (no session point remembers them, so Undo all keeps them).
+local function ApplyChanges(target, changes, field, replaced, untracked)
+    local remember = not untracked and historySessionActive and target == historySessionSnapshot
     local first, last, step = 1, #changes, 1
     if field == "before" then first, last, step = #changes, 1, -1 end
     for i = first, last, step do
@@ -621,7 +633,8 @@ function M.MaterializeHistoryDefaults(path, initialize)
             sync[#sync + 1] = change
         end
     end
-    ApplyChanges(cursor, sync, "after")
+    -- Read-time defaults are no change of the player's: Undo all keeps them (a lost migration marker runs it again).
+    ApplyChanges(cursor, sync, "after", nil, true)
 end
 SyncHistoryCursor = function()
     local cursor = historySessionSnapshot
@@ -666,11 +679,18 @@ end
 function M.HistoryRetainedBytes()
     return CountRetainedSteps(RetainedHistoryStacks())
 end
+-- A step in force when the session opened: the opening Undo stack's newest one and every older step (a Redo step is
+-- always newer than every Undo step).
+local function InForceAtOpen(base, entry)
+    local held = base.startUndo and base.startUndo[#base.startUndo]
+    return held ~= nil and entry.seq <= held.seq
+end
 local function TrimHistoryToBudget(budget)
     local stacks, count = RetainedHistoryStacks()
     local bytes = CountRetainedSteps(stacks, count)
     local live = stacks[1]
     local newest = live[#live]
+    local base = historySessionActive and historySessionBaseSnapshot
     while bytes > budget do
         local victim
         for s = 1, count do
@@ -679,6 +699,8 @@ local function TrimHistoryToBudget(budget)
             if candidate and (not victim or candidate.seq < victim.seq) then victim = candidate end
         end
         if not victim or victim == newest then break end
+        -- A dropped step whose state differs from the opening one (made, or undone, since): only Undo all takes it back.
+        if base and (live[1] == victim) ~= InForceAtOpen(base, victim) then base.dropped = true end
         for s = 1, count do
             local stack = stacks[s]
             local drop = s % 2 == 1 and (stack[1] == victim and 1 or 0) or (stack[#stack] == victim and #stack or 0)
@@ -692,6 +714,8 @@ local function TrimHistoryToBudget(budget)
 end
 local function RecordHistoryStep(label, source, before, diff)
     if #diff == 0 then return false end
+    -- A label is a text or an object tostring() names (a menu step label reads its new value then): built once, here.
+    if label ~= nil then label = tostring(label) end
     local stack, redo = EnsureHistoryStacks()
     historyStepSerial = historyStepSerial + 1
     local entry = {
@@ -707,6 +731,7 @@ local function RecordHistoryStep(label, source, before, diff)
     TrimHistoryToBudget(HISTORY_BYTE_BUDGET)
     if historySessionActive then
         historySessionDirty = true
+        historySessionChanges = historySessionChanges + 1
     end
     NotifyHistoryChanged(false)
     if uiBridge then
@@ -904,7 +929,10 @@ local function ApplyScopedFeatureRuntime(kind, reason, scope)
     if kind == "classpower" then
         MSUF.PublicGlobals.MSUF_ApplyModules()
         if ApplyService.RequestClassPowerDomains then
-            ApplyService.RequestClassPowerDomains(reason, CLASSPOWER_FULL_RUNTIME)
+            -- The player's frame recompiles too, as the Class Resource setters ask (Model_ClassPower CLASSPOWER_SOURCE_FLAGS): a detached
+            -- power bar takes the class width while no class bar is live.
+            ApplyService.RequestClassPowerDomains(reason, CLASSPOWER_FULL_RUNTIME, { unit = "player", history = false, preview = true,
+                applyAll = false, power = true, classpower = true })
             return true
         end
         return true, _G.MSUF_ClassPower_Apply(CLASSPOWER_FULL_RUNTIME)
@@ -1057,6 +1085,7 @@ local CASTBAR_HISTORY_UNITS = { "player", "target", "focus", "boss", "arena" }
 local function BarHistoryFlag(key)
     if type(key) ~= "string" then return end
     if key == "aggroOutlineMode" then return "aggroBorder" end
+    if key == "healthTenths" then return "healthDivisions" end
     local lower = key:lower()
     if lower:find("baroutline", 1, true) then return "barOutline" end
     if lower:find("rounded", 1, true) then return "roundedBars" end
@@ -1092,19 +1121,25 @@ local function ResyncRuntimeSettings(db, before)
         end
     end
     local flags = { preview = true, applyAll = false, notify = false }
-    local changed = false
-    local function Compare(fields, other)
+    local changed, divisions = false, nil
+    local function Compare(scope, fields, other)
         for key, value in pairs(fields) do
             local flag = BarHistoryFlag(key)
             if flag and not DeepEqual(value, other and other[key]) then
-                flags[flag], changed = true, true
+                if flag == "healthDivisions" then
+                    divisions = divisions and divisions ~= scope and "*" or scope
+                else
+                    flags[flag], changed = true, true
+                end
             end
         end
     end
-    for scope, fields in pairs(before.barSettings) do Compare(fields, db[scope]) end
+    for scope, fields in pairs(before.barSettings) do Compare(scope, fields, db[scope]) end
     for scope, config in pairs(db) do
-        if type(config) == "table" then Compare(config, before.barSettings[scope]) end
+        if type(config) == "table" then Compare(scope, config, before.barSettings[scope]) end
     end
+    -- Undo bypasses the dropdown. Reapply the same unit masks and decorator state.
+    if divisions then MSUF.RoundedSurfaceKit.RefreshHealthDivisions(divisions) end
     if changed then ApplyService.RequestGeneralDomains("MSUF2_HISTORY_BAR_SETTINGS", flags) end
 end
 local function CaptureSetterOnlySettings()
@@ -1151,6 +1186,10 @@ local function RestoreHistoryProfile(activeDB, profileDB, reason, excluded)
         local owned = {}
         for key, value in pairs(profileDB) do owned[key] = value end
         profileDB = MSUF.ProfileFields.StripExternal(owned)
+    end
+    local live, saved = activeDB.general, profileDB.general
+    if type(live) == "table" and type(saved) == "table" then
+        for key in pairs(MENU_WINDOW_STATE) do saved[key] = live[key] end
     end
     DeepReplace(activeDB, profileDB)
     MSUF.Castbars.Config.Invalidate()
@@ -1376,6 +1415,7 @@ function M.StartHistorySession(surface)
     local fresh = not historySessionActive
     if fresh then
         historyCursorPartial = false
+        historySessionChanges = 0
         historySessionSnapshot = SnapshotDB()
     end
     local undo, redo = EnsureHistoryStacks()
@@ -1451,6 +1491,7 @@ function M.CancelHistorySurface(surface, restoreState)
         end
         ResyncSetterOnlySettings(setterOnly)
         marker.point.tree = {}
+        historySessionChanges = marker.point.changes
     else
         SyncHistoryCursor()
     end
@@ -1540,6 +1581,13 @@ function M.CommitHistoryTransaction()
     NoteWrite()
     if IsConfigCombatLocked() then
         DeferHistoryCommit(tx.label, tx.source, tx.before)
+        -- The owners' applies refused at the combat edge; queue the runtime apply, which ApplyService holds until combat ends.
+        if not (tx.announced and not tx.dirty) and not tostring(tx.source):find("^edit_mode:") then
+            ApplyService.RequestGeneralDomains("MSUF2_HISTORY_COMBAT", { history = false, preview = true, alpha = true, castbar = true })
+            ApplyService.RequestRoundedBars("MSUF2_HISTORY_COMBAT")
+            RequestHistoryAurasRuntime("MSUF2_HISTORY_COMBAT")
+            RequestHistoryGroupRuntime("MSUF2_HISTORY_COMBAT")
+        end
         return false
     end
     local root = tx.scope and ScopedHistoryRoot(tx.before, tx.scope)
@@ -1576,6 +1624,7 @@ function M.ResetHistorySession()
     if ok then
         local priorUndo, priorRedo = base.startUndo, base.startRedo
         if priorUndo and #priorUndo > 0 then
+            historySessionChanges = 0
             local undo, redo = EnsureHistoryStacks()
             RestoreStack(undo, priorUndo)
             RestoreStack(redo, priorRedo)
@@ -1599,6 +1648,7 @@ function M.ClearHistory()
     if IsConfigCombatLocked() then return false end
     deferredHistoryCommit = nil
     historyCursorPartial = false
+    historySessionChanges = 0
     local undo, redo = EnsureHistoryStacks()
     WipeTable(undo)
     WipeTable(redo)
@@ -1620,8 +1670,7 @@ function M.GetHistoryState()
     local redo = redoStack[#redoStack]
     local nudge = historyTransaction and historyTransaction.preparedNudge == true and historyTransaction or nil
     local base = type(historySessionBaseSnapshot) == "table" and historySessionBaseSnapshot or nil
-    local startUndoCount = base and base.startUndo and #base.startUndo or 0
-    local sessionUndoCount = math.max(0, #undoStack - startUndoCount)
+    local sessionUndoCount = base and historySessionChanges or #undoStack
     return {
         canUndo = undo ~= nil or nudge ~= nil,
         canRedo = redo ~= nil and not nudge,
@@ -1630,6 +1679,8 @@ function M.GetHistoryState()
         redoLabel = redo and HistoryDisplayLabel(redo.label) or nil,
         undoCount = #undoStack,
         sessionUndoCount = sessionUndoCount,
+        -- The byte budget dropped a step of this session's changes: Undo and Redo cannot reach the opening state.
+        stepsDropped = base ~= nil and base.dropped == true,
         redoCount = #redoStack,
         activeSurfaces = historySurfaceCount,
     }
@@ -1646,6 +1697,12 @@ local function ApplyHistoryEntry(entry, field, reason)
         return ok, why
     end
     RefreshSessionDirty()
+    -- Leaving a step's opening state is a change of this session, going back to it takes one back: undoing a step in force
+    -- at the open, redoing any other (this session's, or one the opening Redo stack held).
+    local base = historySessionActive and historySessionBaseSnapshot
+    if base then
+        historySessionChanges = historySessionChanges + ((InForceAtOpen(base, entry) ~= (field == "after")) and 1 or -1)
+    end
     return true
 end
 function M.Undo()

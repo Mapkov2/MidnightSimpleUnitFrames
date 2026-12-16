@@ -39,6 +39,19 @@ function M.TranslatedHistoryLabel(label)
     translatedHistoryLabelCount = translatedHistoryLabelCount + 1
     return label
 end
+-- A setting's step label "<frame or page>, <setting>: <new value>" from pieces the menu shows translated; a color names no
+-- value. An object History names with tostring() when it records the step, so the text is built once, then: place() gives
+-- the frame or page and read(), when given, the value saved at that moment.
+local STEP_LABEL = { __tostring = function(step)
+    local value = step.read and step.read() or step.value
+    local text = value ~= nil and value ~= "" and string.format("%s: %s", step.setting, tostring(value)) or step.setting
+    local place = step.place()
+    if place and place ~= "" and place ~= step.setting then text = string.format("%s, %s", place, text) end
+    return M.TranslatedHistoryLabel(text)
+end }
+function M.HistoryStepLabel(place, setting, value, read)
+    return setmetatable({ place = place, setting = setting, value = value, read = read }, STEP_LABEL)
+end
 local function HistoryLabelWord(word)
     local upper = word:upper()
     local mapped = HISTORY_LABEL_WORDS[upper]
@@ -68,6 +81,8 @@ function M.HistoryDisplayLabel(label)
     local text = tostring(label or "")
     text = text:gsub("^%s+", ""):gsub("%s+$", "")
     if text == "" then return M.Tr("Menu change") end
+    -- Built from shown pieces (a value the player typed among them): no key in it to turn into words.
+    if translatedHistoryLabels[text] then return text end
     local cached = historyLabelCache[text]
     if cached then return cached end
     local out = HISTORY_LABEL_OVERRIDES[text]
@@ -79,7 +94,7 @@ function M.HistoryDisplayLabel(label)
         out = out:gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
         if out == "" then out = text end
     end
-    if not translatedHistoryLabels[text] then out = M.Tr(out) end
+    out = M.Tr(out)
     if historyLabelCacheCount > 300 then
         WipeTable(historyLabelCache)
         historyLabelCacheCount = 0

@@ -63,8 +63,8 @@ local GROUP_RESET_INFO = ResetInfo("Group Frames", "group",
 )
 local PAGE_RESET_INFO = {
     gf_editor = GROUP_RESET_INFO,
-    frame_defaults = ResetInfo("Frame Defaults", "frameDefaults",
-        "shared Frame Defaults (bar textures, gradients, outlines, fonts, castbar and aura appearance defaults) while keeping per-frame positions"),
+    frame_defaults = ResetInfo("All frames", "frameDefaults",
+        "the shared All frames settings (bar textures, gradients, outlines, fonts, castbar and aura appearance defaults) while keeping per-frame positions"),
     opt_bars = ResetInfo("Bars", "bars", "shared bar textures, gradients, rounded frame corners, absorb display, outlines, highlight borders, " ..
         "power smoothing and all per-unit/group bar overrides"),
     opt_fonts = ResetInfo("Fonts", "fonts", "shared font family, text style, name/power text coloring, name shortening and all per-unit/group font overrides"),
@@ -108,6 +108,7 @@ local BARS_GENERAL_KEYS = KSW [[
 ]]
 local BARS_SCOPE_KEYS = KSW [[
     healthGlossEnabled healthGlossStrength powerGlossEnabled powerGlossStrength
+    healthBarColorR healthBarColorG healthBarColorB
     hlOverride barStyle healthBarTexture hpPowerTextOverride barTextureOverride barTexture barBackgroundTexture barBgTexture
     enableAbsorbBar absorbTextMode absorbAnchorMode
     absorbBarHeight absorbBarOffsetY healAbsorbEnabled healAbsorbAnchorMode healAbsorbBarHeight healAbsorbBarOffsetY
@@ -143,6 +144,8 @@ local FONT_SCOPE_KEYS = KSW [[
     fontOutline useGlobalFontColor fontR fontG fontB nameColorMode nameColorR nameColorG nameColorB nameShortenEnabled nameClipSide
     nameMaxChars nameNoEllipsis nameFormat shortenNames shortenNameClipSide shortenNameMaxChars shortenNameShowDots
 ]]
+-- The scope-table keys the Fonts Custom settings flag (fontOverride) gates; the Copy plan reads it like BarsScopeKeys.
+M.FontScopeKeys = FONT_SCOPE_KEYS
 local FONT_ROOT_KEYS = KS("shortenNames", "shortenNameClipSide", "shortenNameMaxChars", "shortenNameShowDots")
 local UNIT_AND_GROUP_RESET_KEYS = WL [[player target targettarget focustarget focus pet pettarget boss arena gf_party gf_raid gf_mythicraid]]
 local MISC_GENERAL_KEYS = KSW [[
@@ -647,7 +650,8 @@ local function ApplyAfterPageReset(pageKey, info)
     FinishPageResetApply(pageKey, info)
 end
 local function ResetProfilePage()
-    MSUF.Require("MSUF_ResetProfile", FILE)(ActiveProfileName())
+    -- A refused reset (variant recording, failed checkpoint) changed nothing: keep the history, claim nothing.
+    if MSUF.Require("MSUF_ResetProfile", FILE)(ActiveProfileName()) == false then return false end
     M.ClearHistory()
     ApplyAfterPageReset("profiles", PAGE_RESET_INFO.profiles)
     MSUF.Require("MSUF_ShowReloadRecommendedPopup", FILE)("The profile reset")

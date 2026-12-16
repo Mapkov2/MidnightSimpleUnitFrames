@@ -1,0 +1,179 @@
+-- The undo strip names a setting's change "<frame or page>, <setting>: <new value>", the value as the control shows it
+-- (option text, On/Off, a number) and a color without one, and the step keeps that text once it is made.
+--   lua tools/tests/history_step_label_smoke.lua <repo root> <Mainline|Forever|...>
+local root = assert(arg[1], "repository root required"):gsub("\\", "/"):gsub("/$", "")
+local client = arg[2] or "Mainline"
+local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local w = World.Open(root, client, { beforeCore = function(world) World.InstallNativeUnitInputs(world) end,
+    clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true })
+local M, db = w.M, w.env.MSUF_DB
+local function Check(ok, message) if not ok then error(client .. ": " .. message, 2) end return ok end
+local function Fit(ui)
+    ui.body:SetSize(1250, 540)
+    ui.inspectorPanel:SetSize(380, 470)
+    ui:Layout()
+end
+-- The step a change made: its label is text (built when the step was made) and the strip shows that text.
+local function Step(want, what)
+    w:RunTimers()
+    local top = M.historyUndo[#M.historyUndo]
+    Check(top and type(top.label) == "string", what .. ": the step holds no text label")
+    local shown = M.GetHistoryState().undoLabel
+    Check(shown == want, what .. ": the step reads \"" .. tostring(shown) .. "\", not \"" .. want .. "\"")
+    return top
+end
+
+-- Unit frame: Target's health color scheme, a pick on the tile face (the menu's option text).
+local ui = assert(M.EditorPilot.Open("target"))
+Fit(ui)
+Check(ui:SelectPart("Health", true, nil, "basics"), "no Target health part")
+w:RunTimers()
+local scheme = assert(ui.unitEditorWidgets["menu2.uf_target.unit.basics.health_color_mode"])
+Check(scheme._msuf2Title:GetText() == "Health color scheme", "the scheme row is no longer named Health color scheme")
+local pick = db.target.healthColorMode == "unified" and "class" or "unified"
+for _, tile in ipairs(scheme.buttons) do
+    if tile._msuf2Value == pick then tile:Click("LeftButton") end
+end
+Check(db.target.healthColorMode == pick, "the tile click did not write the scheme")
+Step("Target, Health color scheme: " .. (pick == "unified" and "One color" or "Class color"), "unit frame pick")
+Check(M.Undo() and M.GetHistoryState().redoLabel == "Target, Health color scheme: "
+    .. (pick == "unified" and "One color" or "Class color"), "Redo lost the step's label")
+Check(M.Redo(), "Redo refused")
+
+-- A color names no value.
+-- The color sits behind the Health part's color dots: the picker's swatch for it makes the step.
+local record
+for _, setting in ipairs(ui.partByKey.Health.settings) do
+    if setting.key == "menu2.uf_target.unit.basics.health_color" then record = setting end
+end
+Check(record and ui:Reveal(ui.scope, "Health", record), "no Target health color")
+w:RunTimers()
+local dots = assert(ui.colorDots and ui.colorDots[record], "the health color has no color dots")
+local colorName = M.EditorSpecs.RowAccess(record, ui.scope).decl.colorLabel or record.label
+local open, owners = M.Widgets.OpenColorContextPicker, nil
+M.Widgets.OpenColorContextPicker = function(_, list) owners = list end
+World.FireScript(dots, "OnClick", "LeftButton")
+M.Widgets.OpenColorContextPicker = open
+local swatch
+for _, owner in ipairs(owners or {}) do if owner._msuf2ColorLabel == colorName then swatch = owner end end
+Check(swatch, "the dots do not offer " .. colorName)
+swatch:_msuf2BeginColorInteraction()
+swatch._msuf2OnColorChanged(0.21, 0.43, 0.65)
+swatch:_msuf2CommitColorInteraction()
+Step("Target, " .. M.Tr(record.label), "color")
+
+-- A part's switch in the parts list (the spec's write step) names its frame and On or Off too.
+local portrait = assert(M.EditorShellPanels.List.ShowPart(ui, assert(ui.partByKey.Portrait)))
+local portraitOn = portrait.presence:GetChecked() and true or false
+portrait.presence:Click("LeftButton")
+Step("Target, Portrait: " .. (portraitOn and "Off" or "On"), "parts list switch")
+
+-- Group frame: Party's switch and slider (On/Off, the number as the field shows it).
+-- Its rows are live only while Party frames are on.
+db.gf_party.enabled = true
+Check(M.Open("party"), "no Party page")
+local group = assert(M.cache.gf_editor.editorUI)
+Check(group:SetScope("party"), "no Party scope")
+Fit(group)
+Check(group:SelectPart("Health", false, nil, "basics"), "no Party health part")
+w:RunTimers()
+-- A home opens on its first section: the gradient switch is revealed where it lives.
+local GRADIENT = "menu2.opt.bars.global.gradient.enable.gradient"
+if group.homes then
+    local gradient, owner
+    for _, part in ipairs(group.parts) do
+        for _, s in ipairs(part.settings) do if s.control == GRADIENT then gradient, owner = s, part end end
+    end
+    Check(gradient and group:Reveal("party", owner.key, gradient), "the Party gradient switch is not revealed")
+    w:RunTimers()
+end
+local switch = assert(group.unitEditorWidgets[GRADIENT])
+local switchName = switch._msuf2Label and switch._msuf2Label:GetText() or switch._msuf2Title:GetText()
+local was = switch:GetChecked() and true or false
+switch:Click("LeftButton")
+Check((switch:GetChecked() and true or false) ~= was, "the Party switch did not turn")
+Step("Party, " .. switchName .. ": " .. (was and "Off" or "On"), "group switch")
+-- The gradient strength the switch just turned on: its value reads as its field shows it (a share in percent).
+local strength
+for _, row in ipairs(group.entries) do
+    if row.setting and row.setting.savedKey == "gf_party.gradientStrength" then strength = group.unitEditorWidgets[row.setting.key] end
+end
+Check(strength and strength:IsVisible() and strength:IsEnabled(), "no live Party gradient strength slider")
+local strengthName = strength._msuf2Title:GetText()
+local function Saved(want) return math.abs((tonumber(db.gf_party.gradientStrength) or -1) - want) < 0.001 end
+local target = Saved(0.7) and 0.6 or 0.7
+World.FireScript(strength, "OnValueChanged", target)
+Check(Saved(target), "the Party slider did not write")
+Step(("Party, %s: %d%%"):format(strengthName, math.floor(target * 100 + 0.5)), "group slider")
+-- A drag is one step, named by the value it ends on (read when the step is made, at the release).
+local steps = #M.historyUndo
+World.FireScript(strength, "OnMouseDown", "LeftButton")
+World.FireScript(strength, "OnValueChanged", target + 0.1)
+World.FireScript(strength, "OnValueChanged", target + 0.2)
+World.FireScript(strength, "OnMouseUp", "LeftButton")
+Check(Saved(target + 0.2), "the Party drag did not write")
+w:RunTimers()
+Check(#M.historyUndo == steps + 1, "the drag is not one step")
+Step(("Party, %s: %d%%"):format(strengthName, math.floor((target + 0.2) * 100 + 0.5)), "group slider drag")
+-- The step of a release is made a tick later: a switch to Raid before it must not name Raid's value.
+local final = Saved(0.9) and 0.85 or 0.9
+World.FireScript(strength, "OnMouseDown", "LeftButton")
+World.FireScript(strength, "OnValueChanged", final)
+World.FireScript(strength, "OnMouseUp", "LeftButton")
+db.gf_raid.enabled = true
+Check(group:SetScope("raid"), "no Raid scope")
+Check(Saved(final), "the Party release did not write")
+Step(("Party, %s: %d%%"):format(strengthName, math.floor(final * 100 + 0.5)), "slider step made after a switch to Raid")
+-- A value the player typed is shown as typed: no machine key turned into words.
+local typed = tostring(M.HistoryStepLabel(function() return "Gameplay" end, "Combat enter text", "PULL_NOW"))
+Check(M.HistoryDisplayLabel(typed) == "Gameplay, Combat enter text: PULL_NOW", "a typed value reads " .. M.HistoryDisplayLabel(typed))
+-- Redo of the last step disables Redo under the mouse. The client runs no OnLeave on a disabled button unless it keeps its
+-- motion scripts; the tooltip must still go when the mouse leaves.
+local strip = M.historyControls
+-- The world's tooltip has no owner: this one keeps its owner and whether it is shown; other calls do nothing.
+local tooltip = setmetatable({}, { __index = function() return function() end end })
+function tooltip:SetOwner(owner) self.owner, self.shown = owner, false end
+function tooltip:GetOwner() return self.owner end
+function tooltip:Show() self.shown = true end
+function tooltip:Hide() self.shown, self.owner = false, nil end
+function tooltip:IsShown() return self.shown == true end
+w.env.GameTooltip = tooltip
+Check(M.Undo() and M.GetHistoryState().canRedo, "no step to redo")
+World.FireScript(strip.redo, "OnEnter")
+Check(tooltip:IsShown(), "Redo shows no tooltip")
+strip.redo:Click("LeftButton")
+w:RunTimers()
+Check(not strip.redo:IsEnabled(), "Redo stays on with nothing to redo")
+if strip.redo:IsEnabled() or strip.redo:GetMotionScriptsWhileDisabled() then World.FireScript(strip.redo, "OnLeave") end
+Check(not tooltip:IsShown(), "the Redo tooltip stays up after the mouse left the disabled button")
+-- A change of an earlier session (the menu closed and opened again): Undo of it is a change of this session, Redo takes it
+-- back, and the strip does not claim only Undo all can.
+local function Reopen()
+    M.frame:Hide()
+    w:RunTimers()
+    Check(M.Open("party"), "the menu did not open again")
+    w:RunTimers()
+end
+local function Count(want, what)
+    local count = M.GetHistoryState().sessionUndoCount
+    Check(count == want, what .. ": the strip counts " .. tostring(count) .. " changes, not " .. want)
+end
+-- From an empty history: that change is the only step.
+M.ClearHistory()
+Check(M.RunWithHistory("Earlier change", "test:earlier", function() db.gf_party.gradientStrength = 0.55 return true end),
+    "the earlier change was not recorded")
+Reopen()
+Count(0, "after the reopen")
+Check(M.Undo(), "Undo of the earlier session's change refused")
+w:RunTimers()
+Count(1, "Undo of the earlier session's change")
+Check(M.GetHistoryState().canRedo and strip.redo:IsEnabled(), "Redo is off after the Undo")
+Check(strip.label:GetText() ~= "Older changes can only be undone with Undo all",
+    "the strip says only Undo all undoes it while Redo does")
+-- That step on the Redo stack at the next open: Redo of it is a change of that session.
+Reopen()
+Count(0, "after the second reopen")
+Check(M.Redo(), "Redo of the earlier session's undone change refused")
+w:RunTimers()
+Count(1, "Redo of an earlier session's undone change")
+print(("history step labels: ok (%s)"):format(client))
