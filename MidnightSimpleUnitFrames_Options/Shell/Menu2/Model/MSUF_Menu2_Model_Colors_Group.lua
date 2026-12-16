@@ -23,7 +23,7 @@ local EDITOR_KEYS = { gf_party = { "gf_party" }, gf_raid = { "gf_raid" }, gf_myt
 local function ColorRoots() return EDITOR_KEYS[M.editorGroupColorScope] or GROUP_COLOR_DB_KEYS end
 local GROUP_COLOR_KINDS = { "party", "raid", "mythicraid" }
 local GROUP_BAR_MODES = (M.GroupSpecs and M.GroupSpecs.GF_BAR_MODES)
-    or ValueTextPairs "GLOBAL=Same as Frame Defaults|CLASS=Class Color|dark=Dark Mode|unified=Unified Color|GRADIENT=Health Gradient|CUSTOM=Custom Color"
+    or ValueTextPairs "GLOBAL=Same as All frames|CLASS=Class Color|dark=Dark Mode|unified=Unified Color|GRADIENT=Health Gradient|CUSTOM=Custom Color"
 -- Shipped profiles use both spellings accepted by the runtime. Display a
 -- valid option without rewriting the profile when the editor opens.
 local GROUP_HEALTH_MODES = ValueTextPairs "CLASS=Class|GRADIENT=Gradient|CUSTOM=Custom|DARK=Dark Mode|UNIFIED=Unified Color"
@@ -133,7 +133,7 @@ local function GroupBackgroundRGB(scope)
     end
     return tonumber(conf.bgR) or .10, tonumber(conf.bgG) or .10, tonumber(conf.bgB) or .10
 end
-CP.GroupBackgroundRGB, CP.SetGroupBackground = GroupBackgroundRGB, SetGroupBackground
+CP.GroupBackgroundRGB, CP.SetGroupBackground, CP.GroupBackgroundMode = GroupBackgroundRGB, SetGroupBackground, GroupBackgroundMode
 local function GroupRGB(prefix, dr, dg, db)
     return GroupNum(prefix .. "R", dr), GroupNum(prefix .. "G", dg), GroupNum(prefix .. "B", db)
 end
@@ -223,9 +223,12 @@ local function GroupGradientRows(width)
     end
     return rows
 end
-local function CurrentGlobalBarColor()
+local function SettingsCache()
     local getCache = Opt.MSUF_UFCore_GetSettingsCache
-    local cache = (type(getCache) == "function") and getCache() or nil
+    return type(getCache) == "function" and getCache() or nil
+end
+local function CurrentGlobalBarColor()
+    local cache = SettingsCache()
     local modeKey = cache and cache.barMode
     if modeKey == "unified" then
         return cache.unifiedBarR or 0.10, cache.unifiedBarG or 0.60, cache.unifiedBarB or 0.90
@@ -240,16 +243,21 @@ local function GroupBarMode()
     if mode == nil or mode == "" then return "GLOBAL" end
     return BAR_MODE_ALIASES[mode] or mode
 end
--- Bar mode -> stored colour prefix and default RGB of the modes that own a colour.
+-- Bar mode -> stored colour prefix, default RGB and the shared colour an unset channel follows (Group_Config's ApplyFixedBarColor).
 local HEALTH_BAR_COLOR_KEYS = {
-    dark = { "gfDark", 0, 0, 0 }, unified = { "gfUnified", 0.10, 0.60, 0.90 }, CUSTOM = { "healthCustom", 0.20, 0.80, 0.20 },
+    dark = { "gfDark", 0, 0, 0, "darkBar" }, unified = { "gfUnified", 0.10, 0.60, 0.90, "unifiedBar" },
+    CUSTOM = { "healthCustom", 0.20, 0.80, 0.20 },
 }
 local function GroupHealthBarRGB()
     local mode = GroupBarMode()
     if mode == "GLOBAL" then return CurrentGlobalBarColor() end
     local key = HEALTH_BAR_COLOR_KEYS[mode]
-    if key then return GroupRGB(key[1], key[2], key[3], key[4]) end
-    return 0.20, 0.80, 0.20
+    if not key then return 0.20, 0.80, 0.20 end
+    local shared = key[5]
+    if not shared then return GroupRGB(key[1], key[2], key[3], key[4]) end
+    local cache, general = SettingsCache() or {}, G()
+    local function Shared(channel, default) return cache[shared .. channel] or general[shared .. channel] or default end
+    return GroupRGB(key[1], Shared("R", key[2]), Shared("G", key[3]), Shared("B", key[4]))
 end
 local function SetGroupHealthBarRGB(r, g, b)
     local key = HEALTH_BAR_COLOR_KEYS[GroupBarMode()]
@@ -298,10 +306,10 @@ local function GroupColorRows(ctx, cardW, refreshState)
         gradient = GroupGradientRows(cardW),
         background = {
             { "dropdown", "barBgFillMode", "GLOBAL", { "Background Fill",
-                ValueTextPairs "GLOBAL=Same as Frame Defaults|full=Full bar|missing=Missing health only", min(360, cardW - 32) },
+                ValueTextPairs "GLOBAL=Same as All frames|full=Full bar|missing=Missing health only", min(360, cardW - 32) },
                 position = { 12, -10 }, path = "group_frame.background.fill_mode", inheritGlobal = true },
             { "dropdown", "barBgColorMode", "GLOBAL", { "Background Color",
-                ValueTextPairs("GLOBAL=Same as Frame Defaults|custom=Custom tint|match_health=Match health bar|class=Class color|"
+                ValueTextPairs("GLOBAL=Same as All frames|custom=Custom tint|match_health=Match health bar|class=Class color|"
                     .. "health_gradient=Health gradient"),
                 min(360, cardW - 32) }, position = { 12, -64 }, path = "group_frame.background.color_mode",
                 get = GroupBackgroundMode, companionWrites = Schema.GroupKeys("barBgColorOverride").keys,

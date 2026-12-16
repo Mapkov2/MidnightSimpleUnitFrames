@@ -84,8 +84,11 @@ else
         end
         error("text quick popup missing")
     end
+    -- Opening a text's colors writes nothing: the saved font scope stays out of the profile and of Undo.
+    db.general._fontScopeKey = "focus"
     Check(M.OpenTextQuickSettings(anchor, { textSettings = { scope = "player", kind = "hp", unit = "player" } }),
         "HP text quick settings did not open")
+    Check(db.general._fontScopeKey == "focus", "opening text colors wrote the saved font scope")
     local popup = Popup()
     popup.colorMode._msuf2OnValueChanged("HEALTH")
     Settle()

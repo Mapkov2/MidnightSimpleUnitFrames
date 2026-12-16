@@ -1,0 +1,155 @@
+-- Selected and primary controls (tabs, chips, tiles, segmented switches, primary buttons) keep a readable label (WCAG 4.5
+-- for text) under every menu accent, with and without surface tint, painted natively and by the menu skin; a selected
+-- tab's label stays above its sliding selection fill.
+--   lua tools/tests/menu_accent_contrast_contract.lua <repo root> <Mainline|Forever|...>
+local root = assert(arg[1], "repository root required"):gsub("\\", "/"):gsub("/$", "")
+local client = arg[2] or "Mainline"
+local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local w = World.Open(root, client, {})
+local env, core, M = w.env, w.core, w.M
+local T = M.Theme
+local function Check(ok, message) if not ok then error(client .. ": " .. message, 2) end return ok end
+
+local function Linear(c) if c <= 0.03928 then return c / 12.92 end return ((c + 0.055) / 1.055) ^ 2.4 end
+local function Luminance(c) return 0.2126 * Linear(c[1]) + 0.7152 * Linear(c[2]) + 0.0722 * Linear(c[3]) end
+local function Ratio(a, b)
+    local la, lb = Luminance(a), Luminance(b)
+    if la < lb then la, lb = lb, la end
+    return (la + 0.05) / (lb + 0.05)
+end
+local function Over(fg, alpha, bg)
+    return { fg[1] * alpha + bg[1] * (1 - alpha), fg[2] * alpha + bg[2] * (1 - alpha), fg[3] * alpha + bg[3] * (1 - alpha) }
+end
+-- The lighter top of a control's fill gradient (Theme_Surfaces ShadeColorComponents).
+local function Lighter(c, amount)
+    return { c[1] + (1 - c[1]) * amount, c[2] + (1 - c[2]) * amount, c[3] + (1 - c[3]) * amount, c[4] }
+end
+
+------------------------------------------------------------------ native paint, every accent
+-- A bright class color stands in for "class" (Rogue yellow is the lightest).
+env.UnitClass = function() return "Rogue", "ROGUE" end
+env.RAID_CLASS_COLORS = { ROGUE = { r = 1, g = 0.96, b = 0.41 } }
+env.CUSTOM_CLASS_COLORS = nil
+local pristine = {}
+for key, color in pairs(T.colors) do
+    if type(color) == "table" and type(color[1]) == "number" then pristine[key] = { color[1], color[2], color[3], color[4] } end
+end
+local function Reset()
+    for key, saved in pairs(pristine) do
+        local color = T.colors[key]
+        color[1], color[2], color[3], color[4] = saved[1], saved[2], saved[3], saved[4]
+        color._msuf2Rehued = nil
+    end
+    T._menuAccentApplied, T._menuAccentHue, T._menuAccentSatScale = nil, nil, nil
+end
+local ACCENTS = { { "midnight" }, { "class" }, { "ember" }, { "jade" }, { "violet" },
+    { "custom", "ffffff" }, { "custom", "111111" }, { "custom", "2c2c2c" } }
+local general = M.GetGeneralDB()
+local checked = 0
+for _, accent in ipairs(ACCENTS) do
+    for _, tint in ipairs({ false, true }) do
+        Reset()
+        general.menuAccent, general.menuAccentColor, general.menuAccentTintSurfaces = accent[1], accent[2], tint
+        T.ApplyMenuAccent()
+        -- A translucent panel stands for the window behind it: its own color is the backdrop (as the theme measures).
+        local c = T.colors
+        local panel, nav = c.panel, c.panelNav
+        local pairs_ = {
+            { "selected tab, chip and tile", Over(Lighter(c.pillActive, 0.16), c.pillActive[4] or 1, panel), c.pillTextActive },
+            { "selected rail item", Over(Lighter(c.navPillActive, 0.16), c.navPillActive[4] or 1, nav), c.navTextActive },
+            { "primary button", Over(Lighter(c.coreBlue, 0.08), 0.64, panel), { 1, 1, 1 } },
+        }
+        -- The Parts list's All | On switch (a segmented switch) paints its chosen part with the selected tab's fill.
+        local switch = M.EditorShellPanels.Button(env.UIParent, "All", function() end, 42)
+        switch:SetActive(true)
+        pairs_[#pairs_ + 1] = { "chosen part of the All | On switch", pairs_[1][2], { switch._msuf2Label:GetTextColor() } }
+        for _, pair in ipairs(pairs_) do
+            local ratio = Ratio(pair[2], pair[3])
+            Check(ratio >= 4.5, string.format("%s %s%s: %s label at %.2f:1", accent[1], accent[2] or "", tint and " tinted" or "",
+                pair[1], ratio))
+            checked = checked + 1
+        end
+    end
+end
+Reset()
+general.menuAccent, general.menuAccentColor, general.menuAccentTintSurfaces = "midnight", nil, false
+T.ApplyMenuAccent()
+
+------------------------------------------------------------------ the menu skin
+-- Skins whose active fill is light, dark, or (with the gradient off) a solid light tone beside a black "blue" token
+-- the skin does not draw (as Suite Dark): the label must read on the fill as the skin draws it.
+local cases = {
+    { name = "light gradient", palette = { active = { 0.86, 0.86, 0.86, 1 }, blue = { 0.70, 0.70, 0.70, 1 } },
+        look = { gradient = true, gradientStrength = 1 } },
+    { name = "dark gradient", palette = { active = { 0.14, 0.30, 0.62, 1 }, blue = { 0.10, 0.20, 0.45, 1 } },
+        look = { gradient = true, gradientStrength = 1 } },
+    { name = "light solid", palette = { active = { 0.62, 0.62, 0.62, 1 }, blue = { 0, 0, 0, 1 } }, look = { gradient = false } },
+}
+local palette, snapshot = cases[1].palette, cases[1].look
+local base = { text = { 0.95, 0.95, 0.95, 1 }, title = { 1, 1, 1, 1 }, background = { 0.04, 0.04, 0.05, 1 },
+    ink = { 0.07, 0.07, 0.08, 1 }, disabled = { 0.5, 0.5, 0.5, 1 } }
+local api = {}
+local skinClient = { SkinButton = function() return true, "applied" end, SkinFrame = function() return true, "applied" end,
+    SetActive = function() end, Release = function() end, ReleaseAll = function() end }
+function api:RegisterAddon() return skinClient end
+function api:IsEnabled() return true end
+function api:GetAppearanceSnapshot() return snapshot end
+function api:GetColor(token)
+    local color = palette[token] or base[token] or base.text
+    return color[1], color[2], color[3], color[4]
+end
+api.OnAppearanceChanged = function() end
+-- The bridge file runs again on its own, with the stub provider and its login event (as menu_appearance_presets_smoke).
+local bridge, onEvent = {}, nil
+local skinEnv = setmetatable({
+    MapkoSkin = { GetAPI = function() return api end },
+    CreateFrame = function()
+        return { RegisterEvent = function() end, UnregisterEvent = function() end,
+            SetScript = function(_, _, callback) onEvent = callback end }
+    end,
+    InCombatLockdown = function() return false end, hooksecurefunc = function() end,
+    MSUF_DB = { general = { mapkoSkinMenus = true } },
+}, { __index = env })
+skinEnv._G = skinEnv
+setfenv(assert(loadfile(root .. "/MidnightSimpleUnitFrames/Shell/UI/MSUF_MapkoSkin.lua")), skinEnv)("", bridge)
+onEvent(nil, "PLAYER_LOGIN")
+local Skin = bridge.MenuSkin
+Check(Skin.IsActive(), "the stub skin did not take the menu")
+for _, case in ipairs(cases) do
+    palette, snapshot = case.palette, case.look
+    Skin.Refresh(nil, "color")
+    local name, chosen = case.name, case.palette
+    -- The ends of the fill the skin draws: "blue" only with the gradient on.
+    local ends = case.look.gradient and { "active", "blue" } or { "active" }
+    for _, kind in ipairs({ "selected tab", "primary button", "chosen switch part" }) do
+        local button = kind == "chosen switch part" and M.EditorShellPanels.Button(env.UIParent, "All", function() end, 42)
+            or T.Button(env.UIParent, "Run", 80, 24, { tab = kind == "selected tab", history = false, noSearch = true })
+        button._msuf2Primary = kind == "primary button" or nil
+        Skin.Button(button, kind ~= "primary button", false, function() end)
+        local r, g, b = button._msuf2Label:GetTextColor()
+        for _, token in ipairs(ends) do
+            local ratio = Ratio({ r, g, b }, chosen[token])
+            Check(ratio >= 4.5, string.format("skin %s: %s label on its %s fill at %.2f:1", name, kind, token, ratio))
+            checked = checked + 1
+        end
+    end
+end
+
+------------------------------------------------------------------ the selected tab's label above its fill
+-- A sticky page header raises the head: the frame levels of tab and fill move, the label must stay on top.
+Check(M.Open("home"), "the menu did not open")
+w:RunTimers()
+World.FireScript(M.navButtons.uf_player, "OnClick", "LeftButton")
+w:RunTimers()
+local selector = M.cache.looks_units.looksUI.selector
+local tab = selector.buttons[1]
+local selection = Check(tab._msuf2SelectionMotion, "the head tab has no selection fill")
+local host = tab._msuf2MotionForeground
+tab:SetFrameLevel(40)
+host:SetFrameLevel(41)
+selection.driver:SetFrameLevel(41)
+selection.driver.art:SetFrameLevel(42)
+M.Widgets.RefreshSelectionMotion(selector, true)
+Check(host:GetFrameLevel() > selection.driver.art:GetFrameLevel(),
+    "the selected tab's label (level " .. host:GetFrameLevel() .. ") sits under its fill (level " .. selection.driver.art:GetFrameLevel() .. ")")
+print("menu_accent_contrast_contract " .. client .. ": ok (" .. checked .. " label pairs)")

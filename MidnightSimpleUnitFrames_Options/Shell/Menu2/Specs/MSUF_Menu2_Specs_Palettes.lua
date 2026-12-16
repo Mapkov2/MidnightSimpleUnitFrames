@@ -41,13 +41,15 @@ local function EffectiveHealthMode(unit)
     end
     return mode
 end
+Specs.EffectiveHealthMode = EffectiveHealthMode
 
 local function PetUsesPlayerClass(unit) return unit == "pet" and M.UnitPage.GetGeneral().petFrameUsePlayerClassColor == true end
 
-local function HealthRefs(unit)
+-- shared: the All frames colors the "Shared health colors" action opens; otherwise One color is the frame's own color.
+local function HealthRefs(unit, shared)
     local mode, refs = EffectiveHealthMode(unit), {}
     if mode == "gradient" then refs = { "health.gradient.low", "health.gradient.mid", "health.gradient.high" }
-    elseif mode == "unified" then refs = { "health.unified" }
+    elseif mode == "unified" then refs = { shared and "health.unified" or "health.own" }
     elseif mode == "class" then
         refs = { PetUsesPlayerClass(unit) and "unit.class.current" or unit == "pet" and "unit.pet" or "health.current" }
     end
@@ -90,16 +92,16 @@ local function ResourceBarOptions(unit)
 end
 
 -- The Basics card's colors: the frame's effective Health Color Scheme and the colors of the health change styles it uses.
-local function FrameOptions(unit, unitBackground)
+local function FrameOptions(unit, unitBackground, shared)
     local UP = M.UnitPage
-    local function Refs() return M.UnitSectionsShared.AppendHealthChangeColorRefs(UP.GetConf(unit), HealthRefs(unit)) end
+    local function Refs() return M.UnitSectionsShared.AppendHealthChangeColorRefs(UP.GetConf(unit), HealthRefs(unit, shared)) end
     return Options(Refs, function() return HealthContext(unit, unitBackground) end, { title = M.Format("%s Health Colors", UP.UnitTopLabel(unit)),
         note = "Colors follow this frame's effective Health Color Scheme.", historySource = "menu:unit-frame-basics-health-colors",
         maxTargets = 8 })
 end
 
 Specs.AddPalette("Opacity", function(env) return { health = HealthBarOptions(env.unit), resource = ResourceBarOptions(env.unit) } end)
-Specs.AddPalette("Health", function(env) return { frame = FrameOptions(env.unit) } end)
+Specs.AddPalette("Health", function(env) return { frame = FrameOptions(env.unit, nil, env.shared) } end)
 Specs.AddPalette("Whole frame", function(env) return { frame = FrameOptions(env.unit, true), resource = ResourceBarOptions(env.unit) } end)
 
 -- The castbar color sets of one unit: its own palette, the surface colors, the icon border color and the three texts, whose
@@ -137,7 +139,7 @@ local function CastbarOptions(env)
         local text = CAST_TEXTS[name]
         return { title = text.title, historyLabel = text.title, historySource = text.source, textSettings = { scope = "shared", unit = unit,
             kind = name == "target" and "cast_target" or "cast", colorReferences = { text.ref }, colorContext = Context, colorTitle = text.title,
-            subtitle = "Castbar text follows Frame Defaults until this text gets its own color.",
+            subtitle = "Castbar text follows All frames until this text gets its own color.",
             capabilities = { baseline = false } } }
     end
     return {

@@ -216,7 +216,8 @@ end
 function barColorStages.Outline(profileDB, g)
     local function NormalizeStaticOutlineColor(tbl)
         if type(tbl) ~= "table" then return end
-        if tbl.barOutlineColorMode ~= nil then
+        local legacy = tbl.barOutlineColorMode ~= nil
+        if legacy then
             local mode = type(tbl.barOutlineColorMode) == "string" and tbl.barOutlineColorMode:upper() or "BLACK"
             local hasStaticColor = type(tbl.barOutlineColorR) == "number"
                 and type(tbl.barOutlineColorG) == "number"
@@ -229,7 +230,9 @@ function barColorStages.Outline(profileDB, g)
             end
             tbl.barOutlineColorMode = nil
         end
-        if tbl.barOutlineColorR ~= nil or tbl.barOutlineColorG ~= nil or tbl.barOutlineColorB ~= nil then
+        -- The user's own opacity stays; only a legacy mode or a missing value seeds opaque.
+        if (legacy or tbl.barOutlineColorA == nil)
+            and (tbl.barOutlineColorR ~= nil or tbl.barOutlineColorG ~= nil or tbl.barOutlineColorB ~= nil) then
             tbl.barOutlineColorA = 1
         end
     end

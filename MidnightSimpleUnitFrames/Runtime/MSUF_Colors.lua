@@ -1064,7 +1064,7 @@ local function SetBarOutlineColor(r, g, b)
     local general = _general()
     if general then
         general.barOutlineColorMode = nil
-        general.barOutlineColorA = 1
+        if general.barOutlineColorA == nil then general.barOutlineColorA = 1 end
     end
     _setRGB("barOutlineColorR", "barOutlineColorG", "barOutlineColorB", r, g, b, 0, 0, 0)
 end

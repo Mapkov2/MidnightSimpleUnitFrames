@@ -606,6 +606,15 @@ CP.ApiCall = ApiCall
 CP.ApiRGB = ApiRGB
 CP.ApiSetRGB = ApiSetRGB
 CP.GeneralRGB = GeneralRGB
+-- A unit frame's own One color (healthBarColorR/G/B) once all three channels are set, else the All frames color.
+function CP.OwnHealthRGB(unitKey)
+    local conf = DB()[unitKey]
+    if type(conf) == "table" and type(conf.healthBarColorR) == "number" and type(conf.healthBarColorG) == "number"
+        and type(conf.healthBarColorB) == "number" then
+        return conf.healthBarColorR, conf.healthBarColorG, conf.healthBarColorB
+    end
+    return GeneralRGB("unifiedBar", 0.10, 0.60, 0.90)
+end
 CP.SetGeneralRGB = SetGeneralRGB
 CP.GeneralRGBAlias = GeneralRGBAlias
 CP.SetGeneralRGBAlias = SetGeneralRGBAlias

@@ -159,7 +159,9 @@ local function GateAgrees(on, label)
     local inPalette = ui.inPalette and ui.inPalette[bgRow] and true or false
     assert(inPalette == not on, client .. ": the editor's palette " .. (on and "still sets" or "does not set") .. " the power background after " .. label)
     if on then
-        assert(ui.unitEditorWidgets[bgRow.key]._msuf2AppliedEnabled == false, client .. ": the editor's power background row is not greyed after " .. label)
+        local dots, widget = ui.colorDots[bgRow], ui.unitEditorWidgets[bgRow.key]
+        assert(dots and dots == ui.headerPalette and dots:IsVisible() and not (widget and widget:IsVisible()), "power background missed its dots")
+        assert(ui.inPalette[1] or not dots:IsEnabled() and dots.reason and dots.reason ~= "", "power background gate has no reason")
     end
     ShowPage()
     assert((matchSwitch:GetChecked() and true or false) == on, client .. ": the page's switch does not show " .. label)
@@ -331,10 +333,23 @@ local function FocusAgrees(on, label)
     assert((focusAccess.get() and true or false) == on, client .. ": the editor reads Focus override wrong after " .. label)
     assert((focusColorAccess.enabled() and true or false) == on, client .. ": the editor's focus color gate is wrong after " .. label)
     ShowEditor(focusPart)
-    local inPalette = ui.inPalette and ui.inPalette[focusColorRow] and true or false
-    assert(inPalette == on, client .. ": the editor's palette " .. (on and "does not set" or "still sets") .. " the focus color after " .. label)
-    if not on then
-        assert(ui.unitEditorWidgets[focusColorRow.key]._msuf2AppliedEnabled == false, client .. ": the editor's focus color row is not greyed after " .. label)
+    if ui.homes then
+        -- A home has the focus color behind the dots of its section (Widgets_ContextColors' rule), offered while the override is on.
+        assert(ui:Reveal(editorScope, focusPart, focusColorRow), client .. ": the editor does not show the focus color")
+        local dots = assert(ui.colorDots and ui.colorDots[focusColorRow], client .. ": no dots for the focus color")
+        local offered = M.EditorRows.InPalette(ui, dots.dots.colors or {})
+        -- Off, a bar color can still be prepared in the picker (Rows.PaletteAccess paletteField), but it reads as not applied.
+        local access = offered[focusColorRow]
+        assert(on and access ~= nil or not on and (access == nil or access.decl.paletteField and not access.enabled()),
+            client .. ": the editor's focus color dots gate is wrong after " .. label .. " (override " .. tostring(on) .. ", offered "
+            .. tostring(access ~= nil) .. ", prepare-only " .. tostring(access and access.decl.paletteField) .. ")")
+    else
+        local inPalette = ui.inPalette and ui.inPalette[focusColorRow] and true or false
+        assert(inPalette == on, client .. ": the editor's palette " .. (on and "does not set" or "still sets") .. " the focus color after " .. label)
+        if not on then
+            assert(ui.unitEditorWidgets[focusColorRow.key]._msuf2AppliedEnabled == false,
+                client .. ": the editor's focus color row is not greyed after " .. label)
+        end
     end
     ShowPage()
     assert((focusSwitch:GetChecked() and true or false) == on, client .. ": the page's Focus override does not show " .. label)

@@ -362,10 +362,11 @@ local BAR_COLORS = {
         function(r, g, b) Parts.SetGeneralRGBAlias("hlPurgeColor", "purgeBorderColor", r, g, b) end),
     outline = ColorRow("bar.outline_color", "Frame outline color", "unitColors", { 0, 0, 0 },
         function() return GeneralRGB("barOutlineColor", 0, 0, 0) end,
-        function(r, g, b)
+        function(r, g, b, a)
             local general = G()
             general.barOutlineColorR, general.barOutlineColorG, general.barOutlineColorB = r, g, b
-            general.barOutlineColorA = 1
+            -- The picker's opacity, else the stored one; opaque only when none is stored.
+            general.barOutlineColorA = type(a) == "number" and a or general.barOutlineColorA or 1
             general.barOutlineColorMode = nil
             ApplyGlobalOutlineColor()
         end),

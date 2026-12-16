@@ -186,7 +186,11 @@ local AURA_RESET = { path = "auras.reset", label = "Reset aura colors", domain =
 local function PortraitColor(path, label, prefix, default)
     local dr, dg, db = default[1], default[2], default[3]
     local row = ColorRow(path, label, "unitColors", default, function() return GeneralRGB(prefix, dr, dg, db) end,
-        function(r, g, b) SetAllPortraitRGB(prefix, r, g, b) end)
+        function(r, g, b, a)
+            -- The picker's opacity is the general alpha the portraits read; stored before the colour applies.
+            if type(a) == "number" then G()[prefix .. "A"] = a end
+            SetAllPortraitRGB(prefix, r, g, b)
+        end)
     row.wholeProfile = true
     return row
 end

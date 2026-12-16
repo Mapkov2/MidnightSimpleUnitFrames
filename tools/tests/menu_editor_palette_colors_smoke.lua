@@ -2,7 +2,7 @@
 --
 -- A color the part's ••• palette sets is not listed a second time as a row (owner 2026-12-06): every part of every scope of the
 -- unit and the group editor, Basics and the full list. What the row gave stays: the palette really sets the color and names its
--- undo step as the row did, a color that waits for a switch keeps its greyed row, a reveal ends on the palette's button, the
+-- undo step as the row did, only the group inspector keeps greyed rows, a reveal ends on the palette's button, the
 -- outline gear stays in the part, a color no palette sets keeps its row, and an open picker stops writing a color once its frame
 -- is switched off.
 local root, client = ...
@@ -66,7 +66,110 @@ local function FrameReads(ui, colors, where)
     assert(reads <= 2, where .. ": the palette read the frame's switch " .. reads .. " times for " .. #colors .. " colors")
     if #set > 2 and reads == 1 then totals.shared = totals.shared + 1 end
 end
+-- The undo step a palette color makes reads as its row's did: "<frame>, <color>" (Bindings_History STEP_LABEL).
+local function StepName(ui, s)
+    local label, place = s.localizedLabel and s.label or M.Tr(s.label), M.EditorSpecs.ScopeLabel(ui.mod, ui.scope)
+    return place and place ~= "" and place ~= label and place .. ", " .. label or label
+end
+-- A group frame's home lists every color as a row of its own, listed or greyed while it waits (the group homes keep their rows
+-- until their own pass to the dots).
+local function CheckRowColors(ui, part, where)
+    local adapter = ui.mod.adapter
+    -- The fixture writes saved values directly: read the rows again, as the parts list branch below does.
+    ui.refreshEditorControls = true
+    assert(ui:SelectPart(part.key, true, nil, "all"))
+    mw:RunTimers()
+    for _, s in ipairs(part.settings) do
+        if s.color and not s.editorTwin and adapter.IsAvailable(s, ui.scope) then
+            assert(ui:Reveal(ui.scope, part.key, s), where .. ": no row for the color " .. tostring(s.label))
+            local widget = ui.unitEditorWidgets[s.key]
+            assert(widget and widget:IsVisible(), where .. ": the color " .. tostring(s.label) .. " has no visible row")
+            assert(not (ui.inPalette and ui.inPalette[s]), where .. ": a home's palette sets " .. tostring(s.label))
+            if widget._msuf2AppliedEnabled == false then totals.kept = totals.kept + 1 else totals.bare = totals.bare + 1 end
+            -- An outline color keeps its gear on its own row there.
+            if widget._msuf2OutlineGear then totals.gears = totals.gears + 1 end
+        end
+    end
+end
+-- A unit frame's home lists no color as a row (owner 2026-12-16, Widgets_ContextColors' rule): each color the part offers sits
+-- behind the dots of its section's heading. A reveal ends on them and opens no picker; their picker sets the color while it is
+-- usable and names its undo step as the row did; one that waits greys the dots when nothing else is usable there.
+local function CheckHomeColors(ui, part, where)
+    if ui.mod.id == "groupframes" then return CheckRowColors(ui, part, where) end
+    local adapter = ui.mod.adapter
+    -- The fixture writes saved values directly: read the rows again, as the parts list branch below does.
+    ui.refreshEditorControls = true
+    assert(ui:SelectPart(part.key, true, nil, "all"))
+    mw:RunTimers()
+    for _, s in ipairs(part.settings) do
+        if s.color and not s.editorTwin and adapter.IsAvailable(s, ui.scope) then
+            flashed, picked = nil, nil
+            assert(ui:Reveal(ui.scope, part.key, s), where .. ": no reveal for the color " .. tostring(s.label))
+            local dots = ui.colorDots and ui.colorDots[s]
+            assert(dots and flashed == dots and not picked, where .. ": the reveal of " .. tostring(s.label) .. " missed its dots")
+            local widget = ui.unitEditorWidgets[s.key]
+            assert(not (widget and widget:IsVisible()), where .. ": the color " .. tostring(s.label) .. " has a visible row")
+            local d = dots.dots
+            local offered = d.colors and Rows.InPalette(ui, d.colors) or {}
+            if offered[s] and d.own and d.sources[1] == d.own then
+                World.FireScript(dots, "OnClick", "LeftButton")
+                local label = offered[s].decl.colorLabel or s.label
+                local owner
+                for _, o in ipairs(picked or {}) do if o._msuf2ColorLabel == label then owner = o end end
+                assert(owner, where .. ": the dots do not set " .. tostring(s.label))
+                M.BeginHistoryTransaction = function(name) step = name return false end
+                owner:_msuf2BeginColorInteraction()
+                M.BeginHistoryTransaction = Begin
+                assert(tostring(step) == StepName(ui, s), where .. ": the undo step of " .. tostring(s.label) .. " reads " .. tostring(step))
+                totals.hidden = totals.hidden + 1
+            elseif offered[s] then
+                totals.bespoke = totals.bespoke + 1
+            else
+                if d.sources[1] == d.own and not d.sources[2] and not next(offered) then
+                    assert(not dots:IsEnabled() and dots.reason, where .. ": the dots of " .. tostring(s.label) .. " are live with no color to set")
+                end
+                totals.kept = totals.kept + 1
+            end
+        end
+    end
+end
+-- All frames hides even waiting colors. Check their real header and picker, including parts with extra palette sources.
+local function CheckDefaults(ui)
+    local waiting, live = 0, 0
+    for _, part in ipairs(ui.parts) do
+        for _, s in ipairs(part.settings or {}) do
+            if M.Widgets.IsDetailColor(s) and not s.editorTwin and ui.mod.adapter.IsAvailable(s, ui.scope) then
+                local where = "All frames > " .. part.key .. " > " .. s.label
+                flashed, picked = nil, nil
+                assert(ui:Reveal(ui.scope, part.key, s) and flashed and flashed == ui.headerPalette and not picked, where .. ": missed dots")
+                local button, offered = ui.headerPalette, ui.inPalette
+                assert(Listed(ui)[s] == nil, where .. ": color row still listed")
+                if not button:IsEnabled() then
+                    assert(not offered[1] and button.reason and button.reason ~= "", where .. ": unexplained or incorrect lock")
+                    waiting = waiting + 1
+                elseif offered and offered[s] then
+                    World.FireScript(button, "OnClick", "LeftButton")
+                    assert(picked and #picked >= #offered, where .. ": missing picker colors")
+                    if button.action.label == "Colors" or part.appearanceKind or s.label == "Unavailable fill color" then
+                        local owner
+                        for _, item in ipairs(picked) do
+                            if item._msuf2ColorLabel == (offered[s].decl.colorLabel or s.label) then owner = item end
+                        end
+                        assert(owner, where .. ": missing picker entry")
+                        M.BeginHistoryTransaction = function(name) step = name return false end
+                        owner:_msuf2BeginColorInteraction()
+                        M.BeginHistoryTransaction = Begin
+                        assert(tostring(step) == StepName(ui, s), where .. ": wrong undo label " .. tostring(step))
+                    end
+                    live = live + 1
+                end
+            end
+        end
+    end
+    assert(waiting > 0 and live > 0, "missing waiting or editable All frames colors")
+end
 local function CheckPart(ui, part, where)
+    if ui.homes then return CheckHomeColors(ui, part, where) end
     -- Without the rule: every color row the part lists.
     Rows.InPalette = function() return {} end
     ui.refreshEditorControls = true
@@ -161,7 +264,7 @@ local function CheckPart(ui, part, where)
             M.BeginHistoryTransaction = function(label) step = label return false end
             owners[index]:_msuf2BeginColorInteraction()
             M.BeginHistoryTransaction = Begin
-            assert(step == (s.localizedLabel and s.label or M.Tr(s.label)), where .. ": the undo step of " .. tostring(s.label) .. " reads " .. tostring(step))
+            assert(tostring(step) == StepName(ui, s), where .. ": the undo step of " .. tostring(s.label) .. " reads " .. tostring(step))
         end
     end
     mw:RunTimers()
@@ -192,6 +295,10 @@ end
 
 World.FireScript(assert(M.navButtons.uf_player), "OnClick", "LeftButton")
 mw:RunTimers()
+-- Unit Frames opens on its All frames tab (the looks) the first time; Player is the next tab.
+assert(M.activeKey == "looks_units", "Unit Frames did not open on All frames")
+World.FireScript(M.cache.looks_units.looksUI.selector.buttons[2], "OnClick", "LeftButton")
+mw:RunTimers()
 local unit = assert(M.cache.uf_editor.editorUI)
 CheckEditor(unit, "unit")
 -- A castbar override color joins the unit's castbar palette with its switch: its greyed row leaves the list then.
@@ -201,7 +308,17 @@ for _, scope in ipairs({ "player", "focus" }) do
     if unit:SetScope(scope) and unit.partByKey.Castbar then
         local hidden = totals.hidden
         CheckPart(unit, unit.partByKey.Castbar, "unit " .. scope .. " > Castbar, override on")
-        assert(totals.hidden == hidden + 1, scope .. ": the castbar override color kept its row beside the palette")
+        if unit.homes then
+            -- A home has the override color behind the dots of the Castbar's Color section once its switch and Custom are on.
+            local row
+            for _, s in ipairs(unit.partByKey.Castbar.settings) do
+                if s.color and s.control:find(".override.custom.color", 1, true) and unit.mod.adapter.IsAvailable(s, scope) then row = s end
+            end
+            assert(row and unit:Reveal(scope, "Castbar", row) and unit.colorDots[row] and unit.colorDots[row]:IsVisible()
+                and M.EditorSpecs.RowAccess(row, scope).enabled(), scope .. ": the castbar override color is not behind the dots")
+        else
+            assert(totals.hidden == hidden + 1, scope .. ": the castbar override color kept its row beside the palette")
+        end
     end
 end
 
@@ -211,17 +328,25 @@ do
     local opens, targets, picker = M.Widgets.OpenContextColors, nil, nil
     assert(unit:SetScope("target") or unit.scope == "target")
     for _, part in ipairs(unit.parts) do
-        if not part.utility and unit:SelectPart(part.key, true, nil, "all") and unit.headerPalette and unit.headerPalette:IsShown() then
+        -- A home shows no palette button: the part's palette (the one the parts list and the group editor show) is asked directly,
+        -- so the picker it opens is the same.
+        local palette = unit.homes and not part.utility and unit:SelectPart(part.key, true, nil, "all") and Rows.PartPalette(unit, part)
+        local offered = palette and InPalette(unit, palette.colors)
+        if not unit.homes and not part.utility and unit:SelectPart(part.key, true, nil, "all") and unit.headerPalette
+            and unit.headerPalette:IsShown() then
+            offered = unit.inPalette
+        end
+        if offered then
             local want
-            for _, row in ipairs(unit.inPalette or {}) do
-                local access = unit.inPalette[row]
+            for _, row in ipairs(offered) do
+                local access = offered[row]
                 if not want and M.EditorSpecs.UnitOf(row, M.EditorSpecs.ScopeOf(unit, row)) == "target" and not access.decl.alwaysOn then
                     want = access.decl.colorLabel or row.label
                 end
             end
             if want then
-                M.Widgets.OpenContextColors = function(_, _, offered) targets = offered end
-                World.FireScript(unit.headerPalette, "OnClick", "LeftButton")
+                M.Widgets.OpenContextColors = function(_, _, given) targets = given end
+                if palette then palette.click(unit.inspectorPanel) else World.FireScript(unit.headerPalette, "OnClick", "LeftButton") end
                 M.Widgets.OpenContextColors = opens
                 for _, target in ipairs(targets or {}) do
                     if target.label == want then picker = target end
@@ -247,6 +372,7 @@ do
     unit:SetScope("player")
 end
 
+CheckDefaults(Sized(assert(M.EditorPilot.Open("all frames"))))
 local group = Sized(assert(M.GroupEditor.Open("party")))
 -- A group that is off greys every row but its own switch (owner 2026-12-06): its palette sets no color then, and each color keeps
 -- its greyed row. The fixture starts with every group off.
@@ -262,9 +388,73 @@ for _, kind in ipairs({ "party", "raid", "mythicraid" }) do
     saved["gf_" .. kind].enabled = true
 end
 mw.core.GF.InvalidateConfCache()
-local groupHidden = totals.hidden
+local groupHidden, groupRows = totals.hidden, totals.kept + totals.bare
 CheckEditor(group, "group")
-assert(totals.hidden > groupHidden + 10, "the walk of the group editor met no palette color: are its groups on?")
+-- Party and the raids list homes; Pets and Allied bosses keep their parts list.
+local groupHomes = group.mod.adapter.Homes and group.mod.adapter.Homes("party") ~= nil
+if groupHomes then
+    -- Group Frames list homes: every color is a row of its own there (CheckRowColors).
+    assert(totals.kept + totals.bare > groupRows + 10, "the walk of the group editor met no color row: are its groups on?")
+else
+    assert(totals.hidden > groupHidden + 10, "the walk of the group editor met no palette color: are its groups on?")
+end
+local function HomeColorRow(ui, part, s, where)
+    assert(ui:Reveal(ui.scope, part.key, s), where .. ": no row for " .. s.label)
+    mw:RunTimers()
+    local widget = ui.unitEditorWidgets[s.key]
+    assert(widget and widget:IsVisible() and not (ui.inPalette and ui.inPalette[s]), where .. ": " .. s.label .. " is not a row of its own")
+    return widget
+end
+if groupHomes then
+    -- The owner's case in a home: Group Border Color is a row of Party > Group border, with the border's outline gear on it.
+    assert(group:SetScope("party"))
+    local border = group.partByKey["Group Border"]
+    local widget = HomeColorRow(group, border, color, "party > Group border")
+    local gear = widget._msuf2OutlineGear
+    assert(gear and gear._msuf2OutlineFocus() == "core.group.border.party", "the group border's outline gear is gone")
+    -- Picked again after Frame Outline (another outline color), the row keeps the gear of its own border.
+    assert(group:SelectPart("Frame Outline", true, nil, "all") and group:SelectPart("Group Border", true, nil, "all"))
+    widget = HomeColorRow(group, border, color, "party > Group border picked again")
+    assert(widget._msuf2OutlineGear and widget._msuf2OutlineGear._msuf2OutlineFocus() == "core.group.border.party",
+        "a part picked again shows another part's outline gear")
+    -- The color of the selected corner slot is a row while that slot holds a custom spell, and after another slot is picked.
+    local party, corner = mw.env.MSUF_DB.gf_party, assert(group.partByKey["Corner indicators"])
+    local custom, slotTR
+    for _, s in ipairs(corner.settings) do
+        if s.control == "menu2.gf_indicators.group.corner.editor.color" then custom = s end
+        if s.control == "menu2.gf_indicators.group.corner.assignment.tr" then slotTR = s end
+    end
+    party.enabled, party.ciEnabled, party.ciSlotTL = true, true, "custom"
+    M.SetMenuStateValue("gfCornerSlotSelection", "TL")
+    mw.core.GF.InvalidateConfCache()
+    CheckPart(group, corner, "group party > Corner indicators, custom spell slot")
+    HomeColorRow(group, corner, custom, "party > Corner indicators, custom spell slot")
+    HomeColorRow(group, corner, slotTR, "party > Corner indicators, top right slot")
+    group.unitEditorWidgets[slotTR.key]._msuf2CommandAction.set("none")
+    mw:RunTimers()
+    HomeColorRow(group, corner, custom, "party > Corner indicators, after another slot")
+    -- The color's write has the editor read again: Priority's "Reset to default" shows in its home's strip once the outline color is its own.
+    assert(group:SetScope("priority") and group:SelectPart("Frame Outline", true, nil, "all"))
+    mw:RunTimers()
+    local function Reset()
+        for _, button in ipairs(group.homeActionButtons or {}) do
+            if button:IsVisible() and button.action.label == "Reset to default" and button.part.key == "Frame Outline" then return button end
+        end
+    end
+    assert(not Reset(), "Priority starts with an outline color of its own")
+    local outline
+    for _, s in ipairs(group.partByKey["Frame Outline"].settings) do
+        if s.color and s.savedKey and s.savedKey:find("barOutlineColor", 1, true) and group.mod.adapter.IsAvailable(s, "priority") then outline = s end
+    end
+    widget = HomeColorRow(group, group.partByKey["Frame Outline"], assert(outline, "Priority has no frame outline color row"), "priority")
+    widget:_msuf2BeginColorInteraction()
+    widget._msuf2OnColorChanged(0.2, 0.3, 0.4, 1)
+    widget:_msuf2CommitColorInteraction()
+    mw:RunTimers()
+    group.inspectorPanel:SetVerticalScroll(0)
+    group:Paint()
+    assert(Reset(), "no Reset to default after the color row set the outline color")
+else
 -- The owner's case: Party > Group border lists no color row while its palette sets Group Border Color.
 assert(group:SetScope("party") and group:SelectPart("Group Border", true, nil, "all"))
 World.OpenSections(group)
@@ -317,8 +507,18 @@ picked[assert(outline, "Priority's palette does not set the frame outline color"
 picked[outline]:_msuf2CommitColorInteraction()
 mw:RunTimers()
 assert(group.actionButtons[1].action.label == "Reset to default" and group.actionButtons[1]:IsShown(), "no Reset to default after the palette set it")
+end
 
-assert(totals.hidden > 0 and totals.kept > 0 and totals.gears > 0 and totals.bespoke > 0 and totals.routes > 0, "the walk met no palette color")
-assert(totals.shared > 0, "the walk met no palette of three colors that wait for one frame")
+-- The bespoke palettes that took colors out of the list were the unit editor's; its homes keep every color behind the dots. With
+-- the groups on homes too, their colors are rows, greyed while they wait for a switch, and an outline color keeps its gear there.
+if unit.homes and groupHomes then
+    assert(totals.kept > 0 and totals.bare > 0 and totals.gears > 0, ("the walk met no color row: %d greyed, %d free, %d gears")
+        :format(totals.kept, totals.bare, totals.gears))
+else
+    assert(totals.hidden > 0 and totals.kept > 0 and totals.gears > 0 and (totals.bespoke > 0 or unit.homes) and totals.routes > 0,
+        ("the walk met no palette color: %d hidden, %d kept, %d gears, %d bespoke, %d routes"):format(totals.hidden, totals.kept,
+        totals.gears, totals.bespoke, totals.routes))
+    assert(totals.shared > 0, "the walk met no palette of three colors that wait for one frame")
+end
 print(("OK palette colors %s: %d rows left the list, %d wait greyed, %d have no palette, %d with a gear, %d search routes"):format(client,
     totals.hidden, totals.kept, totals.bare, totals.gears, totals.routes))

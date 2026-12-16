@@ -502,27 +502,29 @@ local TEXT_CONTRAST_FLOORS = {
 --- Re-values an accent-colored *surface* until the label drawn on it clears
 --- `floor`. The surface's own alpha is composited over the backdrop it sits on,
 --- which is what actually reaches the screen.
-local function EnforceSurfaceContrast(surfaceKey, backdropKey, textKey, floor)
+-- lift: the control's fill gradient lightens its top by this much (Theme_Surfaces ShadeColorComponents), and the label
+-- must read there too.
+local function EnforceSurfaceContrast(surfaceKey, backdropKey, textKey, floor, lift)
     local surface, backdrop, text = T.colors[surfaceKey], T.colors[backdropKey], T.colors[textKey]
     if type(surface) ~= "table" or type(backdrop) ~= "table" or type(text) ~= "table" then return end
     if type(surface[1]) ~= "number" or type(text[1]) ~= "number" then return end
-    local function RatioAt(candidate)
+    local function RatioAt(r, g, b)
+        r, g, b = r + (1 - r) * lift, g + (1 - g) * lift, b + (1 - b) * lift
+        local candidate = CompositeOver({ r, g, b, surface[4] }, backdrop)
         return ContrastRatio(CompositeOver(text, candidate), candidate)
     end
-    if RatioAt(CompositeOver(surface, backdrop)) >= floor then return end
-    SweepValueForContrast(surface, floor, function(r, g, b)
-        return RatioAt(CompositeOver({ r, g, b, surface[4] }, backdrop))
-    end)
+    if RatioAt(surface[1], surface[2], surface[3]) >= floor then return end
+    SweepValueForContrast(surface, floor, RatioAt)
 end
 -- Text on an accent-colored surface: here the *surface* moves instead. An active
 -- pill is meant to carry a near-white label in every accent, and a bright pick
 -- (gold class colors, jade) breaks that. Darkening the pill to a deeper shade of
 -- the same accent preserves the design language; flipping the label to black
 -- would not, and on a marginal failure it looks like a rendering bug.
--- surface, backdrop it sits on, label drawn on it, minimum contrast.
+-- surface, backdrop it sits on, label drawn on it, minimum contrast, gradient lift of the fill's top.
 local SURFACE_CONTRAST_FLOORS = {
-    { "navPillActive", "panelNav", "navTextActive", 4.5 },
-    { "pillActive", "panel", "pillTextActive", 4.5 },
+    { "navPillActive", "panelNav", "navTextActive", 4.5, 0.16 },
+    { "pillActive", "panel", "pillTextActive", 4.5, 0.16 },
 }
 local function EnforceTextContrast()
     for i = 1, #TEXT_CONTRAST_FLOORS do
@@ -531,7 +533,7 @@ local function EnforceTextContrast()
     end
     for i = 1, #SURFACE_CONTRAST_FLOORS do
         local row = SURFACE_CONTRAST_FLOORS[i]
-        EnforceSurfaceContrast(row[1], row[2], row[3], row[4])
+        EnforceSurfaceContrast(row[1], row[2], row[3], row[4], row[5])
     end
 end
 -- The structural midnight family is a blue-hue ramp. When surface tinting is
@@ -657,7 +659,11 @@ function T.ApplyMenuAccent()
     if T.PrepareMenuAccent then T.PrepareMenuAccent(g) end
     local sig = T.MenuAccentSignature(g)
     T._menuAccentApplied = sig
-    if sig == "midnight" then return sig end
+    -- Midnight too: its selected tab's lighter top edge sat just under 4.5:1 for its label.
+    if sig == "midnight" then
+        EnforceTextContrast()
+        return sig
+    end
     local r, gr, b
     if g.menuAccent == "class" then
         r, gr, b = PlayerClassAccent()

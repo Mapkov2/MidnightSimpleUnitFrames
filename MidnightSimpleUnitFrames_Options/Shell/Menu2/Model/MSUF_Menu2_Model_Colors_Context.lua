@@ -492,7 +492,7 @@ function CP.UnitBackgroundTarget(unit)
     target.hasOpacity = Conf().opacityEnabled ~= false
     target.getOpacity = function() return tonumber(Conf().hpBgAlpha) or M.ControlSchema.Default(unit, "hpBgAlpha") end
     target.opacityLabel = M.Format("Background opacity (%s)", M.UnitPage.UnitTopLabel(unit))
-    target.colorModeLabel = "Same as Frame Defaults"
+    target.colorModeLabel = "Same as All frames"
     target.getColorMode = function() return Conf().barBgColorOverride ~= true end
     target.setColorMode = function(inherit)
         local conf = Conf()
@@ -710,9 +710,27 @@ local function RegisterBarContextFactories()
         local factory = CONTEXT_COLOR_FACTORIES[id]
         return type(factory) == "function" and factory(context) or nil
     end)
+    -- A unit frame's own One color (healthBarColorR/G/B, Specs_Health "Health bar color"): it reads the own color or, unset, the
+    -- All frames color, and writes the own one.
+    local OWN_HEALTH_KEYS, OWN_HEALTH_APPLY = { "healthBarColorR", "healthBarColorG", "healthBarColorB" }, { preview = true, colors = true }
+    ContextFactory("health.own", function(context)
+        local unitKey = ContextUnitKey(context)
+        local function Apply() M.RequestUnitDomains(unitKey, "MSUF2_HEALTH_OWN_COLOR", OWN_HEALTH_APPLY) end
+        return ContextTarget("health.own." .. unitKey, "Health bar color", function() return CP.OwnHealthRGB(unitKey) end,
+            function(r, g, b)
+                local db = DB()
+                db[unitKey] = db[unitKey] or {}
+                db[unitKey].healthBarColorR, db[unitKey].healthBarColorG, db[unitKey].healthBarColorB = r, g, b
+                Apply()
+            end,
+            ContextDBRowsState({ unitKey }, OWN_HEALTH_KEYS, Apply))
+    end)
     ContextFactory("health.current", function(context)
         local mode = ContextHealthMode(context)
         if mode == "gradient" then return ContextHealthGradient(context) end
+        if mode == "unified" and context and context.unit and not context.group and context.scope ~= "shared" then
+            return CONTEXT_COLOR_FACTORIES["health.own"](context)
+        end
         if mode == "unified" then return CONTEXT_COLOR_FACTORIES["health.unified"]() end
         if mode == "class" then
             local unit, key = ContextUnit(context), ContextUnitKey(context)
@@ -1042,11 +1060,21 @@ function CP.GroupBackgroundState(scope)
     scope = scope or M.editorGroupColorScope
     return ContextDBRowsState(scope and { scope } or GROUP_COLOR_DB_KEYS, GROUP_BACKGROUND_FIELDS, CP.RequestGroupColorApply)
 end
+local GROUP_HEALTH_KEYS = {
+    "gfDarkR", "gfDarkG", "gfDarkB", "gfUnifiedR", "gfUnifiedG", "gfUnifiedB",
+    "healthCustomR", "healthCustomG", "healthCustomB",
+}
+-- The undo state of a group's health color (its three modes' fields): a Cancel puts back what was there, absent fields too.
+function CP.GroupHealthState(scope)
+    scope = scope or M.editorGroupColorScope
+    return ContextDBRowsState(scope and { scope } or GROUP_COLOR_DB_KEYS, GROUP_HEALTH_KEYS, ApplyColors)
+end
+-- A gradient stop's (prefix healthGradientLow, Mid or High): absent fields follow the shared stop, and a Cancel keeps them absent.
+function CP.GroupGradientState(prefix, scope)
+    scope = scope or M.editorGroupColorScope
+    return ContextDBRowsState(scope and { scope } or GROUP_COLOR_DB_KEYS, { prefix .. "R", prefix .. "G", prefix .. "B" }, ApplyColors)
+end
 local function RegisterGroupContextFactories()
-    local GROUP_HEALTH_KEYS = {
-        "gfDarkR", "gfDarkG", "gfDarkB", "gfUnifiedR", "gfUnifiedG", "gfUnifiedB",
-        "healthCustomR", "healthCustomG", "healthCustomB",
-    }
     FixedContextFactory("group.healer_mana_text", function()
         local state = ContextDBRowsState(GROUP_COLOR_DB_KEYS,
             { "healerManaTextR", "healerManaTextG", "healerManaTextB" }, CP.ApplyHealerManaText)

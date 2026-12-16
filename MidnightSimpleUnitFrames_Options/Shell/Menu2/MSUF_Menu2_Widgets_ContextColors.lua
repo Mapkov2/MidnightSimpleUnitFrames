@@ -73,6 +73,14 @@ end
 function W.StyleColorActionButton(button) AddThreeDotShortcutTextures(button, COLOR_SHORTCUT_DOTS) end
 W.StyleSectionActionButton = function(button) AddThreeDotShortcutTextures(button, LAYER_SHORTCUT_DOTS) end
 
+-- The color rule of the detail views (the Unit and Group Frames homes, the Suite's editors), kept here so every editor follows it:
+-- 1. A color value is never a row, a tile or a text button of its own (W.IsDetailColor names those settings, W.IsColorAction those
+--    actions). 2. The part or the selected tile it belongs to carries one three-dot button (W.StyleColorActionButton) at the right
+--    end of its header; one click opens all of that part's colors in one picker (W.OpenContextColors). 3. A choice that picks the
+--    color mode stays a choice; only its color values move behind the dots. 4. Dots with no color usable now are greyed and their
+--    tooltip says why. Search, jump and undo still reach every color: a jump opens the part and flashes its dots.
+function W.IsDetailColor(setting) return type(setting) == "table" and (setting.color == true or setting.kind == "color") end
+function W.IsColorAction(action) return type(action) == "table" and action.palette == true end
 local function ResolveContextColorOption(value, fallback)
     if type(value) == "function" then value = value() end
     if value == nil or value == "" then return fallback end

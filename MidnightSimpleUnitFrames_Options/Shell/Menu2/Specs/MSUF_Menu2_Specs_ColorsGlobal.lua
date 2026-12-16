@@ -26,7 +26,10 @@ end
 
 -- The picker's undo state of a swatch, from the states the page's swatches attach (CP.AttachNativeCastColorState): a cast
 -- color's context provider, the selected castbar's text color, or the selected resource's color (slot 0 for the single swatches).
-local function SwatchState(id)
+local function SwatchState(id, path)
+    -- Restoring just the displayed RGB would pin an inherited timer color on Cancel.
+    local timer = path and path:match("^auras%.color%.aurasCooldownText(%a+)Color$")
+    if timer then return Specs.ContextState("aura.cooldown." .. timer:lower()) end
     local CP = M.ColorsPage
     local reference, suffix = CP.NATIVE_CAST_COLOR_STATES[id], CP.NATIVE_CAST_DETAIL_STATES[id]
     local slot = CP.NATIVE_CLASS_POWER_COLOR_STATES[id]
@@ -44,11 +47,11 @@ end
 -- One swatch as ColorValueAt leaves it: the row's declaration under its owner scope (a row without a label key carries none)
 -- and the row's gate. A row outside the opt_colors ids carries its own meta.
 local function Swatch(row)
-    local reason, meta = GateReason(row), row.meta
+    local reason, meta = row.reason or GateReason(row), row.meta
     local function Resolve()
         local m = meta and meta() or M.AdvancedColorsParts.RowMeta(row)
         return { kind = "color", enabled = row.enabled, reason = reason, value = row.value, dependents = row.dependents,
-            state = SwatchState(m.controlId), row = { "color", m.controlId, nil, { row.label } },
+            state = SwatchState(m.controlId, row.path), row = { "color", m.controlId, nil, { row.label } },
             spec = function()
                 return { id = m.controlId, kind = "color", labelKey = not row.unlabeled and row.label or nil,
                     settingPath = m.settingKey, scope = row.scope or "colors", applyDomain = row.domain, meta = m,
@@ -155,7 +158,8 @@ function Specs.InlineSwatch(env, control, enabled, get)
 end
 local function PaletteSwatch(env, control, key, enabled, get)
     local ui = env.ui
-    local chip = Specs.InlineSwatch(env, control, enabled, get)
+    -- A home lists the palette's colors as rows of their own (no palette button), so the shortcut swatch stays hidden there.
+    local chip = Specs.InlineSwatch(env, control, function() return not ui.homes and enabled() end, get)
     local cache = ui.currentRows
     cache.paletteSwatches = cache.paletteSwatches or {}
     cache.paletteSwatches[key] = chip
@@ -302,8 +306,9 @@ Specs.Late(function()
         return text, label, "value"
     end
     local REASONS = { health = HealthReason, deadBg = DEAD_BG, deadBgA = DEAD_BG, deadBgOffline = DEAD_BG }
-    -- The modes and the dead / offline switch gate the rows below them; the editor repaints them after the write.
-    local DEPENDENTS = { gfBarMode = true, deadBgEnabled = true, barBgColorMode = true }
+    -- The modes and the dead / offline switch gate the rows below them; the editor repaints them after the write. The background
+    -- color writes its mode as well (Custom tint), which the mode row above it shows: it repaints when that mode changes (follows).
+    local DEPENDENTS = { gfBarMode = true, deadBgEnabled = true, barBgColorMode = true, bg = true }
     for _, list in pairs(CP.GroupColorRows(nil, 720)) do
         for _, row in ipairs(list) do
             local kind, key = KINDS[row[1]], row[2]
@@ -311,11 +316,25 @@ Specs.Late(function()
             Specs.AddRow(id, function(env)
                 local spec, get = CP.GroupRowSpec(row, kind)
                 local decl = { kind = kind, row = row, values = kind == "dropdown" and row[4][2] or nil, enabled = GATES[key],
-                    state = key == "bg" and CP.GroupBackgroundState or nil,
+                    state = key == "bg" and CP.GroupBackgroundState or key == "health" and CP.GroupHealthState
+                        or row.inheritGradient and function() return CP.GroupGradientState(key) end or nil,
                     reason = REASONS[key], dependents = DEPENDENTS[key], invoke = M.UnitEditorRows.ScopedInvoker("editorGroupColorScope", env.unit),
                     spec = function() return spec end }
+                if key == "bg" then decl.follows = function() return Specs.Run(decl, CP.GroupBackgroundMode) end end
                 if key == "barBgColorMode" and env.ui and env.ui.mod.id == "groupframes" then
                     function decl.beforeBind(control) BackgroundSwatch(env, control) end
+                elseif row.inheritGradient then
+                    -- A stop the swatch takes (a pick, a drag, Cancel) repaints the By health tile's sample (EditorTiles).
+                    function decl.beforeBind(control)
+                        if control._msuf2GradientMirror then return end
+                        control._msuf2GradientMirror = true
+                        local mirrors = control._msuf2ColorMirrors or {}
+                        control._msuf2ColorMirrors = mirrors
+                        mirrors[#mirrors + 1] = function()
+                            local repaint = env.ui and env.ui._msuf2RepaintGradientTile
+                            if repaint then repaint() end
+                        end
+                    end
                 elseif kind == "slider" then
                     -- The page names the slider by its live percent: its row carries an empty caption and the label apart.
                     function decl.beforeBind(control)
@@ -337,7 +356,7 @@ Specs.Late(function()
         local meta = P.Meta("scope.overrides.reset", "action")
         -- Inside the unit's font scope the click reads it without settling the page's selector in the profile.
         return { kind = "button", history = true, invoke = M.UnitEditorRows.ScopedInvoker("editorFontScope", env.unit),
-            tip = Specs.Tip("Reset", "Turns off Own text style on every unit and group scope, so they all use Frame Defaults again."),
+            tip = Specs.Tip("Reset", "Turns off Own text style on every unit and group scope, so they all use All frames again."),
             spec = function(ctx)
                 return { id = meta.controlId, kind = "button", labelKey = "Reset", scope = ctx.key, applyDomain = "global",
                     meta = meta, actionKey = meta.actionKey, setting = Schema.FromMeta(meta), settingPath = meta.settingKey }
