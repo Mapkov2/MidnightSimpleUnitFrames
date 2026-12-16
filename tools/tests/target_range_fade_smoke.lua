@@ -630,6 +630,36 @@ local function OtherUnits()
     assert(#world.errors == 0, table.concat(world.errors, "\n"))
 end
 
+local function WorldEntry()
+    -- A new client session starts with its own player class and spell book.
+    for _, class in ipairs({ "WARRIOR", "HUNTER", "HUNTER", "MAGE" }) do
+        local id = class == "WARRIOR" and 100 or class == "HUNTER" and 75 or 116
+        local world, frame, state = NewTarget(class, { [id] = true })
+        local hand = world.env.Enum.PlayerSwingType
+        state.swing = false
+        Acquire(world, state, true)
+        state.hands[hand.MainHand], state.hands[hand.Ranged], state.registered[id] = nil, nil, nil
+        state.result = false
+        -- Isolate the subscribed range driver from world-entry code that
+        -- creates complete unit frames and replaces this fixture's button.
+        local driver
+        for _, widget in ipairs(world.widgets.frames) do
+            if rawget(widget, "_msufRangeUnitFirst") == 1 and widget.events.SPELL_RANGE_CHECK_UPDATE then driver = widget end
+        end
+        assert(driver and driver.events.PLAYER_ENTERING_WORLD)
+        driver.scripts.OnEvent(driver, "PLAYER_ENTERING_WORLD", true, false)
+        world:Advance(.1)
+        assert(frame:GetAlpha() == OUT_ALPHA, class .. " reused its pre-login range")
+        assert(state.registered[id] and state.hands[hand.MainHand], class .. " missing range subscription")
+        assert((state.hands[hand.Ranged] == true) == (class == "HUNTER"), "ranged registration belongs to Hunter")
+        state.result = true
+        driver.scripts.OnEvent(driver, "PLAYER_ENTERING_WORLD", false, true)
+        world:Advance(.1)
+        assert(frame:GetAlpha() == 1, class .. " retained a stale miss after reload")
+        assert(#world.errors == 0, table.concat(world.errors, "\n"))
+    end
+end
+
 local function ClassRanges()
     local spells = { WARRIOR = 11578, ROGUE = 2094, MAGE = 116, WARLOCK = 11660,
         SHAMAN = 403, PRIEST = 585, PALADIN = 20271, DRUID = 5176 }
@@ -666,6 +696,7 @@ local function ClassRanges()
 end
 
 if forever then
+    WorldEntry()
     MissingPrimary()
     GroupRange()
     CasterOverride()

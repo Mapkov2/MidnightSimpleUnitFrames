@@ -1431,6 +1431,13 @@ local function DriverOnEvent(source, event, unit, a, b, c)
     or event == "PLAYER_REGEN_ENABLED" then
     if event == "PLAYER_ENTERING_WORLD" then
       RebuildSpells()
+      if IS_FOREVER and activeUnits.target then
+        -- Login, reload and zoning can keep the target without a new target
+        -- event. Discard its old result and restore even unchanged checks.
+        TargetClearStates()
+        for id in pairs(targetRegistered) do EnableSpellRangeCheck(id, true) end
+        Forever.RestoreAfterBars()
+      end
     elseif IS_FOREVER then
       MSUF.Util.InCombat(event)
       Forever.RestoreAfterBars()
