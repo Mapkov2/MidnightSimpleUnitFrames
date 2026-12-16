@@ -56,6 +56,7 @@ local UNIT_FIXED = { "enabled", "offsetX", "offsetY", "point", "relativePoint", 
 local GROUP_FIXED = { "enabled", "blizzardFallbackMode", "offsetX", "offsetY", "point", "positionMode", "anchorMode",
     "anchorPoint", "anchorToFrame", "customAnchorFrame", "attachGap", "attachOffset" }
 local function Conf(db, scope)
+    if scope == "priority" then return db.gf_priority or {} end
     if Plan.IsGroup(scope) then return db[mw.core.GF.GetConfigDBKey(scope)] or {} end
     return db[scope] or {}
 end
@@ -71,6 +72,7 @@ local SIZE_WORDS = { "width", "height", "size", "offset", "spacing", "padding", 
     "point", "placement", "align" }
 local function SizeKey(key)
     if type(key) ~= "string" then return false end
+    if key:find("[Ll]evelOffset$") then return false end
     if key == "x" or key == "y" or key:find("[%l%d][XY]$") or key:find("%lTo$") then return true end
     local low = key:lower()
     for _, word in ipairs(SIZE_WORDS) do
@@ -79,20 +81,31 @@ local function SizeKey(key)
     return false
 end
 local RUNTIME = "_msufAurasRuntime"
--- The first saved path from a to b that changes a size or position, or nil.
-local function SizeChange(a, b, key, path)
+-- Count saved leaves independently, including removed keys and ownership marks. During the pair sweep
+-- check geometry and restore changed leaves in the same pass, keeping every unchanged subtree in place.
+local moved
+local function Changed(a, b, restore, key)
+    if a == b then return 0 end
     local ta, tb = type(a) == "table", type(b) == "table"
-    if not (ta or tb) then return a ~= b and SizeKey(key) and path or nil end
-    if not (ta and tb) and SizeKey(key) then return path end
-    a, b = ta and a or {}, tb and b or {}
-    for k, v in pairs(b) do
-        local hit = k ~= RUNTIME and SizeChange(a[k], v, k, path .. "." .. tostring(k))
-        if hit then return hit end
-    end
+    if restore and not (ta and tb) and SizeKey(key) then moved = key end
+    if not ta and not tb then return 1 end
+    local n = 0
+    if not ta then n, a = a ~= nil and 1 or 0, {} end
+    if not tb then n, b = b ~= nil and 1 or 0, {} end
     for k, v in pairs(a) do
-        local hit = b[k] == nil and k ~= RUNTIME and SizeChange(v, nil, k, path .. "." .. tostring(k))
-        if hit then return hit end
+        local current = b[k]
+        if current ~= v then
+            if k ~= RUNTIME then n = n + Changed(v, current, restore, k) end
+            if restore and (k == RUNTIME or type(v) ~= "table" or type(current) ~= "table") then b[k] = DeepCopy(v) end
+        end
     end
+    for k, v in pairs(b) do
+        if a[k] == nil then
+            if k ~= RUNTIME then n = n + Changed(nil, v, restore, k) end
+            if restore then b[k] = nil end
+        end
+    end
+    return n
 end
 
 local frames = Plan.Frames()
@@ -121,44 +134,47 @@ local function Measure(src, dst, manual, only, what)
         for _, chip in ipairs(Plan.CHIPS) do runManual[chip.id] = chip == only end
     end
     Plan.Run({ { src, dst } }, runManual, "Copy test")
-    local real = Plan.Changes(saved)
-    Check(n == real, what .. ": the window counts " .. tostring(n) .. ", the copy changed " .. real)
     if trial then Check(Plan.Changes(trial) == 0, what .. ": the counted profile differs from the copied one") end
+    CheckFixed(saved, dst, what)
+    moved = nil
+    local real = Changed(saved, M.EnsureDB(), true)
+    Check(n == real, what .. ": the window counts " .. tostring(n) .. ", the copy changed " .. real)
     if not (only and only.size) then
-        local moved = SizeChange(saved, M.EnsureDB(), nil, "")
         Check(not moved, what .. ": without the Frame size chip the copy changed " .. tostring(moved))
     end
-    CheckFixed(saved, dst, what)
-    Restore(saved)
     return n
 end
 
 local pairsChecked, chipsChecked, grey = 0, 0, 0
-for _, src in ipairs(frames) do
-    for _, dst in ipairs(frames) do
-        if src ~= dst then
-            pairsChecked = pairsChecked + 1
-            for _, chip in ipairs(Plan.CHIPS) do
-                if Plan.Offers(src, dst, chip) then
-                    chipsChecked = chipsChecked + 1
-                    Measure(src, dst, {}, chip, src .. " to " .. dst .. ", " .. chip.id)
+-- Each measurement restores the profile. Record history once for the batch, then check individual undo steps below.
+local function MeasurePairs()
+    for _, src in ipairs(frames) do
+        for _, dst in ipairs(frames) do
+            if src ~= dst then
+                pairsChecked = pairsChecked + 1
+                for _, chip in ipairs(Plan.CHIPS) do
+                    if Plan.Offers(src, dst, chip) then
+                        chipsChecked = chipsChecked + 1
+                        Measure(src, dst, {}, chip, src .. " to " .. dst .. ", " .. chip.id)
+                    end
                 end
-            end
-            local total = Measure(src, dst, {}, nil, src .. " to " .. dst .. ", default parts")
-            if total == 0 then grey = grey + 1 end
-            -- The ticked chips' counts add up to the card's: each value counts for one chip only.
-            local same, shares = Plan.SizeClass(src, dst) == "same", 0
-            for _, chip in ipairs(Plan.CHIPS) do
-                if Plan.ChipOn(chip, same, {}) then
-                    -- A call runs one engine at most: nil while a part is uncounted.
-                    local n = Plan.Share(src, dst, {}, chip) or Plan.Share(src, dst, {}, chip)
-                    shares = shares + n
+                local total = Measure(src, dst, {}, nil, src .. " to " .. dst .. ", default parts")
+                if total == 0 then grey = grey + 1 end
+                -- The ticked chips' counts add up to the card's: each value counts for one chip only.
+                local same, shares = Plan.SizeClass(src, dst) == "same", 0
+                for _, chip in ipairs(Plan.CHIPS) do
+                    if Plan.ChipOn(chip, same, {}) then
+                        -- A call runs one engine at most: nil while a part is uncounted.
+                        local n = Plan.Share(src, dst, {}, chip) or Plan.Share(src, dst, {}, chip)
+                        shares = shares + n
+                    end
                 end
+                Check(shares == total, src .. " to " .. dst .. ": the chips count " .. shares .. ", the card " .. total)
             end
-            Check(shares == total, src .. " to " .. dst .. ": the chips count " .. shares .. ", the card " .. total)
         end
     end
 end
+M.RunWithHistory("Measure copies", "copy:measure", MeasurePairs)
 Check(Plan.Changes(saved) == 0, "the measured copies left the profile changed")
 print(string.format("%s: %d pairs, %d pair parts counted equal to the copy, %d grey pairs", flavor, pairsChecked, chipsChecked, grey))
 
@@ -182,6 +198,10 @@ end
 -- The menu window's size is no part of a copy's undo step: resized (written outside history), copied, undone.
 local general = M.EnsureDB().general
 local windowW, windowH = general.msuf2WindowW, general.msuf2WindowH
+local resizedTarget = M.EnsureDB().target
+local originalWidth = resizedTarget.width
+resizedTarget.width = M.EnsureDB().player.width + 13
+M.SyncExternalHistoryState()
 general.msuf2WindowW, general.msuf2WindowH = 1700, 1079
 Plan.Begin()
 local topStep = M.historyUndo[#M.historyUndo]
@@ -190,7 +210,10 @@ Check(M.historyUndo[#M.historyUndo] ~= topStep, "Player to Target made no undo s
 M.Undo()
 Check(general.msuf2WindowW == 1700 and general.msuf2WindowH == 1079, "Undo of a copy wrote the menu window size back: "
     .. tostring(general.msuf2WindowW) .. " x " .. tostring(general.msuf2WindowH))
+Check(resizedTarget.width == M.EnsureDB().player.width + 13, "Undo did not restore Target's width")
+resizedTarget.width = originalWidth
 general.msuf2WindowW, general.msuf2WindowH = windowW, windowH
+M.SyncExternalHistoryState()
 Check(Plan.Changes(saved) == 0, "the window size check left the profile changed")
 
 -- Unit frame to group and back: the shared bar and text settings travel, the frames' own sizes stay.
@@ -243,6 +266,496 @@ local function Only(id)
     for _, chip in ipairs(Plan.CHIPS) do manual[chip.id] = chip.id == id end
     return manual
 end
+
+-- Assign the engine's declared fields to their chips, then compare every single-chip trial.
+-- Also track actual leaf paths, so nested tables, prefix fields and ownership marks cannot overlap.
+local function SweepOwnership(src, dst, categories)
+    local family = Plan.Family(src, dst)
+    local from, to = Conf(db, src), Conf(db, dst)
+    local owners, writes, byCategory = { [to] = {} }, {}, {}
+    local size
+    for _, chip in ipairs(Plan.CHIPS) do
+        if chip[family] then
+            byCategory[chip[family]] = chip
+            if chip.size then size = chip end
+        end
+    end
+    local function Register(owner, key, a, b)
+        if key == "barStyle" or key == "fontStyle" then
+            a[key], b[key] = {}, {}
+            owners[b[key]] = owners[b]
+            return
+        end
+        if Plan.Geometric(key) and not key:find("[Ll]evelOffset$") then owner = size end
+        owners[b] = owners[b] or {}
+        owners[b][key] = owner
+        if type(a[key]) ~= "table" and type(b[key]) ~= "table" and a[key] == b[key] then
+            a[key] = type(b[key]) == "number" and b[key] + 1 or not b[key]
+        end
+    end
+    local priority = src == "priority" or dst == "priority"
+    if priority then
+        from.width, from.height, from.spacing, from.unitsPerColumn, from.growth = 171, 53, 7, 3, "UP"
+        from.barTexture, from.barOutlineThickness, from.barOutlineClassColor = "Solid", 6, false
+        if src ~= "priority" then from.hlOverride, from.barStyle = true, nil end
+        for _, row in ipairs(M.GroupFrameAppearance.rows) do owners[to][row[1]] = byCategory.health end
+    end
+    for _, cat in ipairs(categories) do
+        local chip = byCategory[cat.key]
+        for _, key in ipairs(cat.keys or {}) do Register(chip, key, from, to) end
+        for _, key in ipairs(cat.colors or {}) do Register(chip, key, from, to) end
+        for _, spec in ipairs(cat.scoped or {}) do
+            for _, key in ipairs(spec.fields) do Register(chip, key, from, to) end
+        end
+        for _, prefix in ipairs(cat.prefix or {}) do
+            for key in pairs(from) do
+                if key:sub(1, #prefix) == prefix and not owners[to][key] then Register(chip, key, from, to) end
+            end
+        end
+        for _, suffix in ipairs(cat.suffixes or {}) do
+            local fields = M.UnitPage.CASTBAR_FIELDS
+            local key = fields[dst].stylePrefix .. suffix
+            owners[db.general] = owners[db.general] or {}
+            owners[db.general][key] = Plan.Geometric(key) and not key:find("[Ll]evelOffset$") and size or chip
+            db.general[fields[src].stylePrefix .. suffix] = 17
+            db.general[key] = 31
+        end
+    end
+    if priority then
+        if dst ~= "priority" then
+            to.barStyle = {}
+            owners[to.barStyle] = owners[to]
+        end
+    elseif family == "group" then
+        Register(nil, "barStyle", from, to)
+        from.auras.renderer, to.auras.renderer = "CUSTOM", "OFF"
+        M.GroupPage.EachHighlightField(function(_, _, key) Register(byCategory.highlight, key, from, to) end)
+        for _, cat in ipairs(categories) do
+            for _, key in ipairs(cat.tables or {}) do
+                local a, b = from[key], to[key]
+                if a and b then
+                    for field, value in pairs(a) do
+                        if type(value) ~= "table" then Register(byCategory[cat.key], field, a, b) end
+                    end
+                end
+            end
+        end
+        for _, cat in ipairs(categories) do
+            for _, key in ipairs(cat.spell or {}) do Register(byCategory[cat.key], key, from.spellIndicators, to.spellIndicators) end
+            for _, key in ipairs(cat.root or {}) do Register(byCategory[cat.key], key, from.auras, to.auras) end
+            for _, key in ipairs(cat.lane or {}) do Register(byCategory[cat.key], key, from.auras.buff, to.auras.buff) end
+        end
+    else
+        local model = mw.core.MSUF_Auras3.MenuModel
+        local a, b = model.CustomContainer(src, 1, true), model.CustomContainer(dst, 1, true)
+        for key in pairs(model.CustomContainerStylePlacedKeys) do Register(byCategory.aurastyle, key, a.placed, b.placed) end
+        for key in pairs(b) do
+            if type(b[key]) ~= "table" and key:sub(1, 1) ~= "_" then Register(byCategory.auras, key, a, b) end
+        end
+    end
+    local function Inspect(a, b, path, chip)
+        if a == b then return end
+        if type(a) ~= "table" and type(b) ~= "table" then
+            local prior = writes[path]
+            Check(not prior or prior == chip, chip.id .. " also wrote " .. path .. " owned by " .. (prior and prior.id or ""))
+            writes[path] = chip
+            return
+        end
+        if type(a) ~= "table" then a = {} end
+        if type(b) ~= "table" then b = {} end
+        local function Visit(key)
+            if key == RUNTIME or a[key] == b[key] then return end
+            local owner = owners[a] and owners[a][key]
+            if owner and owner ~= chip and Changed(a[key], b[key]) > 0 then
+                error(chip.id .. " changed " .. path .. "." .. key .. " owned by " .. owner.id)
+            end
+            Inspect(a[key], b[key], path .. "." .. key, chip)
+        end
+        for key in pairs(a) do Visit(key) end
+        for key in pairs(b) do if a[key] == nil then Visit(key) end end
+    end
+    Plan.Begin()
+    for _, chip in ipairs(Plan.CHIPS) do
+        if Plan.Offers(src, dst, chip) then
+            local _, trial = Plan.Trial(src, dst, {}, chip)
+            for key, value in pairs(trial) do
+                if key ~= "normalized" then Inspect(db[key], value, key, chip) end
+            end
+        end
+    end
+    Restore(base)
+end
+SweepOwnership("player", "target", M.UnitPage.UF_COPY_CATEGORIES)
+SweepOwnership("party", "raid", M.GroupPage.GF_COPY_CATEGORIES)
+SweepOwnership("priority", "raid", M.GroupPage.GF_COPY_CATEGORIES)
+SweepOwnership("party", "priority", M.GroupPage.GF_COPY_CATEGORIES)
+
+-- Each regression runs the preview and the saved copy against the same starting profile.
+do
+    local function Copy(src, dst, manual)
+        Plan.Begin()
+        local n, trial = Plan.Trial(src, dst, manual)
+        local before = Snapshot()
+        Plan.Run({ { src, dst } }, manual, "Copy test")
+        Check(trial and Plan.Changes(trial) == 0 and Changed(before, db) == n, src .. " to " .. dst .. ": trial and saved copy differ")
+    end
+    -- Options keep the destination's appearance, even before its first legacy migration.
+    do
+        local auras = db.auras3
+        auras.customContainers.perUnit.target = nil
+        local style = { iconZoom = .19, alpha = .63, showStacks = false, stackSize = 17, size = 27 }
+        auras.customDisplays = { perUnit = { target = { override = true, items = {
+            { placed = style, frame = { alpha = .42 } },
+        } } } }
+        Copy("player", "target", Only("auras"))
+        local item = auras.customContainers.perUnit.target.items[1]
+        Check(item and item.frame and item.frame.alpha == .42 and item.placed.iconZoom == .19 and item.placed.alpha == .63
+            and item.placed.showStacks == false and item.placed.stackSize == 17 and item.placed.size == 27, "Aura options lost legacy style")
+        Restore(base)
+    end
+
+    do
+        local party, raid, priority = db.gf_party, db.gf_raid, GF.GetPriorityConf()
+        db.bars.barOutlineThickness = 2
+        db.general.barOutlineColorR, db.general.barOutlineColorG, db.general.barOutlineColorB = 0, 0, 0
+        db.bars.barOutlineClassColor = nil
+        party.barStyle = { barOutlineThickness = true, barOutlineClassColor = true, barOutlineColorR = true, barOutlineColorG = true, barOutlineColorB = true }
+        party.barOutlineThickness, party.barOutlineClassColor = 7, true
+        party.barOutlineColorR, party.barOutlineColorG, party.barOutlineColorB = .8, 0, 0
+        raid.barStyle, raid.barOutlineThickness = { barOutlineThickness = false }, 6
+        priority.barOutlineThickness = nil
+        Plan.Begin()
+        local n, trial = Plan.Trial("raid", "priority", Only("bars"))
+        Check(n > 0 and trial.gf_priority.barOutlineThickness == 2 and priority.barOutlineThickness == nil,
+            "Priority preview missed the inherited Raid outline")
+        local _, _, _, spec = M.FramePicture.Size("priority", trial)
+        Check(spec.border.thickness == 2 and not spec.border.classColor and spec.border.r == 0 and spec.border.g == 0 and spec.border.b == 0,
+            "Priority preview kept Party's outline color")
+        Copy("raid", "priority", Only("bars"))
+        Check(priority.barOutlineThickness == GF.GetBarOutlineThickness("raid") and GF.GetBarOutlineThickness("party") == 7,
+            "Priority kept Party's outline")
+        Restore(base)
+
+        party.fontOverride, raid.fontOverride = false, true
+        party.fontStyle = { nameColorMode = true, nameColorR = true, nameColorG = true, nameColorB = true, nameFormat = false }
+        raid.fontStyle = { nameColorMode = false, fontTextAlpha = false }
+        party.nameColorMode, party.nameColorR, party.nameColorG, party.nameColorB = "CUSTOM", .13, .37, .71
+        Copy("party", "raid", Only("texts"))
+        local r, g, b = GF.ResolveNameColor("raid")
+        Check(r == .13 and g == .37 and b == .71 and raid.fontStyle.nameColorR and raid.fontStyle.nameFormat == false
+            and raid.fontOverride and raid.fontStyle.fontTextAlpha == false, "Texts lost name ownership or changed Font")
+        party.fontStyle.nameColorMode = false
+        Copy("party", "raid", Only("font"))
+        Check(mw.core.UF.FontKeyOwned(raid, "nameColorMode"), "Font changed Texts ownership")
+        Restore(base)
+
+        party.width, party.height, party.frameScaleMode, party.frameScaleManual = 120, 40, "manual", 150
+        Copy("party", "priority", Only("layout"))
+        Check(priority.width == 180 and priority.height == 60, "Priority ignored scaled Party dimensions")
+        raid.layoutTiersEnabled, raid.frameScaleMode, raid.frameScaleManual = true, "manual", 125
+        local tier, width, height = GF.GetLayoutTier("raid"), raid.width, raid.height
+        raid[tier .. "Width"], raid[tier .. "Height"] = 98, 49
+        Copy("raid", "priority", Only("layout"))
+        Check(priority.width == 98 and priority.height == 49, "Priority missed the active Raid size tier")
+        priority.width, priority.height = 157, 55
+        Copy("priority", "raid", Only("layout"))
+        local w, h = GF.GetScaledFrameMetrics("raid", nil, true)
+        Check(w == 157 and h == 55 and raid.width == width and raid.height == height, "Priority wrote the wrong Raid size keys")
+        Restore(base)
+    end
+    for _, chip in ipairs({ "size", "aurastyle" }) do
+        local auras = db.auras3
+        auras.customContainers.perUnit.target = nil
+        auras.customDisplays = { perUnit = { target = { override = true, items = {
+            { enabled = true, onlyOwn = true, spellIDs = "12345", auraType = "DEBUFF", placed = { size = 27 } },
+            { enabled = false, includeSpellIDs = "23456" },
+        } } } }
+        Copy("player", "target", Only(chip))
+        local items = auras.customContainers.perUnit.target.items
+        Check(items[1] and items[1].enabled and items[1].filters.onlyMine and items[1].spellIDs == "12345"
+            and items[1].auraType == "DEBUFF" and (chip == "size" or items[1].placed.size == 27)
+            and items[2] and items[2].enabled == false and items[2].spellIDs == "23456",
+            chip .. " lost legacy tracked spells or filters")
+        Restore(base)
+    end
+    local fields = M.UnitPage.CASTBAR_FIELDS
+    local icon = fields.target.stylePrefix .. "IconFrameLevelOffset"
+    db.player.portraitLevelOffset, db.player.detachedPowerBarFrameLevelOffset, db.general[fields.player.stylePrefix .. "IconFrameLevelOffset"] = 2, 3, 4
+    db.target.portraitLevelOffset, db.target.detachedPowerBarFrameLevelOffset, db.general[icon] = 22, 23, 24
+    Copy("player", "target", Only("size"))
+    Check(db.target.portraitLevelOffset == 22 and db.target.detachedPowerBarFrameLevelOffset == 23 and db.general[icon] == 24,
+        "Frame size changed draw order")
+    for _, id in ipairs({ "portrait", "power", "castbar" }) do Copy("player", "target", Only(id)) end
+    Check(db.target.portraitLevelOffset == 2 and db.target.detachedPowerBarFrameLevelOffset == 3 and db.general[icon] == 4,
+        "Layer did not travel with its chip")
+    Restore(base)
+    local party, raid = db.gf_party, db.gf_raid
+    for _, both in ipairs({ false, true }) do
+        local manual = Only("bars")
+        manual.highlight = both
+        db.bars.barOutlineClassColor = false
+        party.hlOverride, party.barStyle, party.barOutlineClassColor = nil, nil, nil
+        raid.hlOverride, raid.barStyle, raid.barOutlineClassColor = true, { barOutlineClassColor = false }, true
+        Copy("party", "raid", manual)
+        Check(not GF.CompileSpecFromConf("raid", raid).border.classColor and not mw.core.UF.BarKeyOwned(raid, "barOutlineClassColor"),
+            "Missing source key reactivated Raid's class outline")
+        Restore(base)
+    end
+    db.player.healthBarTexture = "Solid"
+    Copy("player", "party", Only("health"))
+    party.barBackgroundTexture, party.barStyle.barBackgroundTexture = "Flat", false
+    Copy("party", "raid", Only("bars"))
+    Check(raid.barTexture == "Solid" and M.GlobalPage.GroupEntryOwnsTextures(raid, "barTexture")
+        and not M.GlobalPage.GroupEntryOwnsTextures(raid, "barBackgroundTexture"), "Group copy lost the foreground override")
+    party.barStyle.barTexture, party.barStyle.barBackgroundTexture = false, true
+    Copy("party", "raid", Only("bars"))
+    Check(raid.barBackgroundTexture == "Flat" and M.GlobalPage.GroupEntryOwnsTextures(raid, "barBackgroundTexture")
+        and not M.GlobalPage.GroupEntryOwnsTextures(raid, "barTexture"), "Group copy lost the background override")
+    Restore(base)
+    local directions = { powerGradientDirUp = true, powerGradientDirDown = false, powerGradientDirLeft = false,
+        powerGradientDirRight = false, powerGradientDirection = "UP" }
+    party.barStyle, party.hlOverride, party.enablePowerGradient = { enablePowerGradient = true }, false, true
+    for key, value in pairs(directions) do party[key], party.barStyle[key], raid[key] = value, true, not value end
+    Copy("party", "raid", Only("highlight"))
+    local gradient = mw.core.UF.ResolveBarGradient(raid, db.general, "enablePowerGradient")
+    Check(gradient.enabled and gradient.up and not gradient.right, "Raid did not draw an upward power gradient")
+    for key, value in pairs(directions) do
+        Check(raid[key] == value and mw.core.UF.GradientKeyActive(raid, key), "Group copy missed " .. key)
+    end
+    Restore(base)
+    local priority = GF.GetPriorityConf()
+    local adapter = M.EditorShell.Module("groupframes").adapter
+    Check(listed.priority and Plan.IsGroup("priority") and adapter.HeaderAction("priority", {}), "Missing Priority card or Copy button")
+    local original = DeepCopy(party)
+    local beforeEnabled, beforePlacement = priority.enabled, priority.anchorMode
+    db.player.healthBarTexture, priority.width, priority.barTexture = "Solid", 157, "Flat"
+    Copy("player", "priority", Only("health"))
+    Check(priority.barTexture == "Solid" and priority.width == 157, "Unit copy missed Priority")
+    Copy("priority", "raid", Only("layout"))
+    Check(raid.width == 157 and Changed(original, party) == 0, "Priority copy used Party")
+    Copy("raid", "priority", Only("bars"))
+    Check(priority.barTexture == nil and Changed(original, party) == 0, "Group copy used Party instead of Priority")
+    priority.barTexture, priority.barOutlineClassColor = "Solid", false
+    Copy("priority", "target", Only("health"))
+    Check(db.target.healthBarTexture == "Solid" and db.target.barOutlineClassColor == false and Changed(original, party) == 0,
+        "Priority did not export its appearance")
+    Check(priority.enabled == beforeEnabled and priority.anchorMode == beforePlacement, "Priority placement or enable changed")
+    Restore(base)
+
+    -- Spell names and specs are identities, even when a name looks like a geometry key.
+    local own = { enabled = true, placed = { anchor = "BOTTOM", x = 8, y = 9 } }
+    party.spellIndicators.specs = { one = { shared = { enabled = true, placed = { x = 17, y = 21 } }, extra = own }, two = { extra = own } }
+    raid.spellIndicators.specs = { one = { shared = { enabled = false, placed = { x = 4 } }, Size = DeepCopy(own) }, three = { extra = DeepCopy(own) } }
+    Copy("party", "raid", Only("layout"))
+    local specs = raid.spellIndicators.specs
+    Check(not specs.one.extra and not specs.two and Changed(specs.one.Size, own) == 0 and Changed(specs.three.extra, own) == 0
+        and specs.one.shared.enabled == false and specs.one.shared.placed.x == 17 and specs.one.shared.placed.y == 21,
+        "Layout changed unmatched spells or failed to place the matching spell")
+    Restore(base)
+
+    party.barTexture, party.barTextureOverride, party.barStyle = "Solid", true, nil
+    party.barBgTexture, party.barBackgroundTexture, priority.barTexture = "Flat", nil, nil
+    local inherited = GF.CompileSpecFromConf("party", party).texture
+    local before = DeepCopy(party)
+    Copy("priority", "party", Only("bars"))
+    Check(Changed(before, party) == 0 and GF.CompileSpecFromConf("party", party).texture == inherited,
+        "Priority erased its inherited appearance")
+    Copy("priority", "raid", Only("bars"))
+    Check(raid.barTexture == "Solid" and raid.barBackgroundTexture == "Flat" and GF.CompileSpecFromConf("raid", raid).texture == inherited,
+        "Priority did not export its inherited textures")
+    Copy("priority", "target", Only("health"))
+    Check(db.target.healthBarTexture == "Solid", "Priority did not export its inherited foreground to a unit")
+    Restore(base)
+
+    db.general.barTexture = "Solid"
+    party.barTexture, party.barStyle = "Solid", { barTexture = true }
+    raid.barTexture, raid.barStyle = "Flat", { barTexture = false }
+    Copy("priority", "raid", Only("bars"))
+    Check(raid.barTexture == "Flat" and raid.barStyle.barTexture == false and GF.ResolveBarTexture("raid") == GF.ResolveBarTexture("party"),
+        "Priority replaced Raid's matching shared texture with a local override")
+    Restore(base)
+
+    party.width, party.height, party.frameScaleMode, party.frameScaleManual = 120, 40, "manual", 150
+    priority.width, priority.height = 0, 0
+    Check(M.FramePicture.Size("priority") == 180, "Priority did not inherit Party's scaled width")
+    Copy("priority", "party", Only("layout"))
+    Check(party.width == 120 and party.height == 40 and M.FramePicture.Size("party") == 180, "Priority scaled Party twice")
+    raid.frameScaleMode, raid.frameScaleManual = "manual", 125
+    Copy("priority", "raid", Only("layout"))
+    local w, _, h = M.FramePicture.Size("raid")
+    Check(raid.width == 144 and raid.height == 48 and w == 180 and h == 60, "Priority ignored Raid's scale")
+    Restore(base)
+
+    party.hlOverride, party.barStyle, party.barOutlineThickness, party.highlightBorderThickness = true, nil, 7, 9
+    raid.hlOverride, raid.barStyle, raid.barOutlineThickness, raid.highlightBorderThickness = true, nil, 3, 4
+    Check(M.GroupPage.SyncLookToAllGroups("party"), "Group sync failed")
+    local border = GF.CompileSpecFromConf("raid", raid).border
+    Check(border.thickness == 7 and border.highlightThickness == 9, "Sync look skipped border thickness")
+    Restore(base)
+
+    priority.width, priority.height = 5, 4
+    local liveW, liveH = GF.GetPriorityFrameMetrics("party")
+    local pictureW, _, pictureH = M.FramePicture.Size("priority")
+    Copy("priority", "raid", Only("layout"))
+    Check(pictureW == liveW and pictureH == liveH and liveW == 20 and liveH == 10 and raid.width == 40 and raid.height == 16,
+        "Priority minimum size disagrees with the picture or Raid bounds")
+    priority.width, priority.height = 500, 200
+    Copy("priority", "raid", Only("layout"))
+    Check(raid.width == 400 and raid.height == 200, "Priority exceeded Raid's maximum size")
+    Restore(base)
+end
+
+local sliders = {}
+local function HighlightSlider(scope)
+    local slider = sliders[scope]
+    if not slider then
+        slider = M.EditorSpecs.rows["menu2.opt.bars.global.highlight.border.thickness"]({ unit = scope, width = 240 })
+        sliders[scope] = slider
+    end
+    return slider.invoke(slider.row.get)
+end
+
+do
+    local player, target = db.player, db.target
+    db.general.highlightBorderThickness, db.general.hlAggroSize = nil, nil
+    db.bars.barOutlineThickness = 2
+    target.barOutlineThickness, target.barStyle = 2, { barOutlineThickness = true }
+    Plan.Run({ { "player", "target" } }, Only("texts"), "Copy test")
+    db.bars.barOutlineThickness = 6
+    Check(mw.core.UF.Config.CompileSpec("target", {}, false).border.thickness == 2, "Texts removed an equal owned outline")
+    db.bars.barOutlineThickness = 2
+    player.barOutlineThickness, player.highlightBorderThickness = 5, 5
+    player.barStyle = { barOutlineThickness = true, highlightBorderThickness = true }
+    Plan.Run({ { "player", "target" } }, Only("health"), "Copy test")
+    local drawn = mw.core.UF.Config.CompileSpec("target", {}, false).border.highlightThickness
+    Check(drawn == 5 and HighlightSlider("target") == drawn, "Target slider reads " .. HighlightSlider("target") .. ", drew " .. drawn)
+    Restore(base)
+end
+
+local function BorderSelections()
+    local texts, health = Only("texts"), Only("health")
+    local textsSize, healthSize = Only("texts"), Only("health")
+    textsSize.size, healthSize.size = true, true
+    return { texts, textsSize, health, healthSize, ALL }
+end
+
+local function SweepBorders()
+    -- Exercise the real Trial/Run and their settlement on just the border profile. The window cases below
+    -- run the complete category writers, refresh, history and per-chip counts.
+    local profile = { player = db.player, target = db.target, gf_party = db.gf_party, general = db.general, bars = db.bars }
+    for _, conf in pairs(profile) do
+        for key in pairs(conf) do conf[key] = nil end
+    end
+    -- A missing mode enables the legacy Dispel border. This fixture counts only outline and highlight changes.
+    profile.general.dispelOutlineMode = 0
+    local function Finish(_, _, _, _, settle) settle() return true end
+    local model = {
+        UnitEditorOverrides = { BorderValues = M.UnitEditorOverrides.BorderValues, SetBorders = M.UnitEditorOverrides.SetBorders,
+            CrossCopy = function(_, _, _, _, _, settle) settle() return 1 end },
+        UnitPage = { CopyUnitInto = Finish, CopyUnitSettings = Finish, EnsureUnitDB = M.UnitPage.EnsureUnitDB },
+        AurasParts = M.AurasParts,
+        GlobalBarsParts = M.GlobalBarsParts,
+        EnsureDB = function() return profile end,
+        FramePicture = { Size = function() return 100, 40, 40 end },
+        RunWithHistory = function(_, _, run) return run() end,
+        BlockCombatAction = M.BlockCombatAction,
+    }
+    assert(loadfile(root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_CopyPlan.lua"))(
+        "Options", { MSUF2 = model, GF = GF })
+    local plan, cases = model.CopyPlan, 0
+    local function Set(conf, outline, highlight)
+        conf.barOutlineThickness = outline or nil
+        conf.highlightBorderThickness, conf.hlAggroSize = highlight or nil, highlight or nil
+        conf.barStyle = { barOutlineThickness = outline and true or nil,
+            highlightBorderThickness = highlight and true or nil, hlAggroSize = highlight and true or nil }
+    end
+    local function Stored(conf, key, value, inherited)
+        local mark = conf.barStyle and conf.barStyle[key]
+        if value == inherited then return conf[key] == nil and mark == nil end
+        return conf[key] == value and mark == true
+    end
+    -- Compile each distinct input once per shared configuration. This gives the sweep an independent
+    -- renderer value even when an owned value happens to match a shared default.
+    local function Draw(scope, choice, cache)
+        if not cache[choice] then
+            local conf = Conf(profile, scope)
+            Set(conf, choice[1], choice[2])
+            local spec = Plan.IsGroup(scope) and GF.CompileSpecFromConf(scope, conf) or mw.core.UF.Config.CompileSpec(scope, {}, false)
+            cache[choice] = { spec.border.thickness, math.max(1, spec.border.highlightThickness) }
+        end
+        return unpack(cache[choice])
+    end
+    local function Case(pair, manual, source, target, outline, highlight)
+        local src, dst = pair[1], pair[2]
+        local group = Plan.IsGroup(dst)
+        local scope = group and "gf_" .. dst or dst
+        local from, to = Conf(profile, src), profile[scope]
+        Set(from, source[1], source[2])
+        Set(to, target[1], target[2])
+        local before = DeepCopy(to)
+        local total, trial = plan.Trial(src, dst, manual)
+        local untouched = Changed(before, to) == 0 and trial and trial[scope] ~= to
+        local ran = plan.Run({ pair }, manual, "Copy sweep")
+        local agrees = untouched and ran == 1 and trial and Changed(trial[scope], to) == 0 and plan.Changes(trial) == 0
+        local actual, glow = model.UnitEditorOverrides.BorderValues(scope, to)
+        local slider = HighlightSlider(scope)
+        local inherited = db.bars.barOutlineThickness or (group and 2 or 1)
+        local fallback = db.general.highlightBorderThickness or (group and db.general.hlAggroSize) or outline
+        local changed = Changed(before, to)
+        local laterOutline, laterHighlight
+        local stored
+        if manual.health then
+            stored = Stored(to, "barOutlineThickness", outline, inherited)
+                and Stored(to, "highlightBorderThickness", highlight, fallback) and Stored(to, "hlAggroSize", highlight, fallback)
+            laterOutline, laterHighlight = outline == inherited and 6 or outline, highlight == fallback and 9 or highlight
+        else
+            stored = changed == 0
+            laterOutline, laterHighlight = target[1] or 6, target[2] or 9
+            glow = math.max(1, glow)
+        end
+        db.bars.barOutlineThickness, db.general.highlightBorderThickness = 6, 9
+        local later, updated = model.UnitEditorOverrides.BorderValues(scope, to)
+        cases = cases + 1
+        local reason = (total < 0 or total ~= changed) and "count" or not agrees and "trial"
+            or (actual ~= outline or glow ~= highlight) and "draw" or slider ~= glow and "slider"
+            or (actual < 0 or actual > 8 or glow < 1 or glow > 30) and "range" or not stored and "storage"
+            or (later ~= laterOutline or updated ~= laterHighlight) and "inheritance"
+        if reason then
+            error(string.format("%s to %s case %d: %s, drew %d/%d wanted %d/%d, slider %d, total/changed %d/%d",
+                src, dst, cases, reason, actual, glow, outline, highlight, slider, total, changed))
+        end
+    end
+    local values, choices, selections = { false, 0, 3, 8 }, {}, BorderSelections()
+    for _, outline in ipairs(values) do
+        for _, highlight in ipairs(values) do choices[#choices + 1] = { outline, highlight } end
+    end
+    for _, pair in ipairs({ { "player", "target" }, { "player", "party" }, { "party", "player" } }) do
+        for _, shared in ipairs({ false, 2, 5 }) do
+            for _, glow in ipairs({ false, 2, 7 }) do
+                for _, legacy in ipairs({ false, 5 }) do
+                    local sources, targets = {}, {}
+                    db.general.hlAggroSize = legacy or nil
+                    for _, source in ipairs(choices) do
+                        for _, target in ipairs(choices) do
+                            for _, manual in ipairs(selections) do
+                                db.bars.barOutlineThickness, db.general.highlightBorderThickness = shared or nil, glow or nil
+                                if manual.health then
+                                    Case(pair, manual, source, target, Draw(pair[1], source, sources))
+                                else
+                                    Case(pair, manual, source, target, Draw(pair[2], target, targets))
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    Restore(base)
+    print(string.format("%s: %d border cases", flavor, cases))
+    Check(cases == 69120, "incomplete border sweep")
+end
+SweepBorders()
 do
     local UP, UF = M.UnitPage, mw.core.UF
     local player, target = UP.EnsureUnitDB("player"), UP.EnsureUnitDB("target")
@@ -269,9 +782,121 @@ do
     end
     print(string.format("%s: Health bar from Player kept %d bar marks of Target", flavor, marks))
     Restore(base)
+    -- Identical outlines leave the highlight inherited even when the slider falls back to a different value.
+    M.GlobalPage.Bars().barOutlineThickness = 5
+    db.general.highlightBorderThickness, db.general.hlAggroSize = nil, nil
+    target.healthBarTexture = player.healthBarTexture
+    for _, conf in ipairs({ player, target }) do
+        conf.barOutlineThickness, conf.highlightBorderThickness, conf.hlAggroSize = nil, nil, nil
+        conf.barStyle, conf.hlOverride = nil, false
+    end
+    local initial = UF.Config.CompileSpec("target", {}, false).border.highlightThickness
+    Plan.Begin()
+    local identical = Plan.Try("player", "target", Only("health"))
+    Plan.Run({ { "player", "target" } }, Only("health"), "Copy test")
+    db.general.highlightBorderThickness = 8
+    local updated = UF.Config.CompileSpec("target", {}, false).border.highlightThickness
+    Check(initial == 5 and identical == 0 and target.highlightBorderThickness == nil and target.hlAggroSize == nil
+        and not UF.BarKeyOwned(target, "highlightBorderThickness") and not UF.BarKeyOwned(target, "hlAggroSize") and updated == 8,
+        string.format("Identical Health bar copy counted %d changes, Target drew %s then %s, expected 0 changes and 5 then 8", identical, initial, updated))
+    Restore(base)
+    -- Health bar carries both thicknesses even without Frame size. Other chips keep the original pair.
+    player.barOutlineThickness, player.highlightBorderThickness, player.hlAggroSize = 5, 7, 7
+    player.barStyle = { barOutlineThickness = true, highlightBorderThickness = true, hlAggroSize = true }
+    local original = UF.Config.CompileSpec("target", {}, false).border.highlightThickness
+    local beforeHighlight = Snapshot()
+    Plan.Begin()
+    for _, id in ipairs({ "texts", "health" }) do
+        local count, trial = Plan.Trial("player", "target", Only(id))
+        Plan.Run({ { "player", "target" } }, Only(id), "Copy test")
+        local border = UF.Config.CompileSpec("target", {}, false).border
+        local copied = id == "health"
+        local expected = copied and 7 or original
+        Check(original == 2 and border.thickness == (copied and 5 or 2) and border.highlightThickness == expected
+            and HighlightSlider("target") == expected and Plan.Changes(beforeHighlight) == count
+            and target.highlightBorderThickness == (copied and 7 or nil) and target.hlAggroSize == (copied and 7 or nil)
+            and UF.BarKeyOwned(target, "highlightBorderThickness") == copied and UF.BarKeyOwned(target, "hlAggroSize") == copied
+            and Plan.Changes(trial) == 0, id .. " drew highlight " .. tostring(border.highlightThickness) .. ", expected " .. expected)
+        Restore(beforeHighlight)
+    end
+    Restore(base)
+    local party, raid = db[GF.GetConfigDBKey("party")], db[GF.GetConfigDBKey("raid")]
+    -- The slider writes both keys. The border compiler prefers highlightBorderThickness.
+    raid.highlightBorderThickness, raid.hlAggroSize, raid.hlOverride = 7, 7, true
+    party.highlightBorderThickness, party.hlAggroSize, party.hlOverride = 3, 3, true
+    raid.barStyle, party.barStyle = { highlightBorderThickness = true, hlAggroSize = true }, {}
+    Plan.Begin()
+    Plan.Run({ { "party", "raid" } }, Only("highlight"), "Copy test")
+    local thickness = GF.CompileSpecFromConf("raid", raid).border.highlightThickness
+    Check(thickness == 7, "Raid highlight compiled at " .. tostring(thickness) .. " instead of 7 after copying Party's highlight")
+    Check(raid.hlAggroSize == 7 and raid.highlightBorderThickness == 7, "the two Raid highlight size keys did not stay at 7")
+    Check(raid.barStyle and raid.barStyle.highlightBorderThickness and raid.barStyle.hlAggroSize, "Raid lost its highlight size marks")
+    Restore(base)
+    -- Across families the Health bar chip carries both thickness keys and their ownership marks.
+    player.highlightBorderThickness, player.hlAggroSize = 7, 7
+    player.barStyle = { highlightBorderThickness = true, hlAggroSize = true }
+    party.highlightBorderThickness, party.hlAggroSize = 3, 3
+    party.barStyle = { highlightBorderThickness = false, hlAggroSize = false }
+    Plan.Begin()
+    local count, trial = Plan.Trial("player", "party", Only("health"))
+    local after = Conf(trial, "party")
+    Check(count > 0 and after.highlightBorderThickness == 7 and after.hlAggroSize == 7, "Player to Party missed thickness 7 in the preview")
+    Plan.Run({ { "player", "party" }, { "player", "target" } }, Only("health"), "Copy test")
+    Check(party.highlightBorderThickness == 7 and party.hlAggroSize == 7, "Player to Party did not change both thickness keys from 3 to 7")
+    Check(UF.BarKeyOwned(party, "highlightBorderThickness") and UF.BarKeyOwned(party, "hlAggroSize"), "Party did not take ownership of thickness")
+    Check(GF.CompileSpecFromConf("party", party).border.highlightThickness == 7, "Party did not draw Player's highlight thickness")
+    Restore(base)
+    -- Migrated Party profiles can own only the legacy thickness key.
+    party.highlightBorderThickness, party.hlAggroSize, party.hlOverride, party.barStyle = nil, 7, true, nil
+    db.general.highlightBorderThickness = nil
+    Plan.Begin()
+    local _, migrated = Plan.Trial("party", "player", Only("health"))
+    Plan.Run({ { "party", "player" } }, Only("health"), "Copy test")
+    local drawn = UF.Config.CompileSpec("player", {}, false).border.highlightThickness
+    Check(drawn == 7 and player.highlightBorderThickness == 7 and player.hlAggroSize == 7
+        and UF.BarKeyOwned(player, "highlightBorderThickness") and UF.BarKeyOwned(player, "hlAggroSize") and Plan.Changes(migrated) == 0,
+        "Player drew " .. tostring(drawn) .. " after copying migrated Party thickness 7, expected both owned keys in preview and copy")
+    Restore(base)
+    -- After promoting a migrated Raid highlight to All frames, only groups inherit the legacy 5.
+    db.general.highlightBorderThickness, db.general.hlAggroSize = nil, 5
+    player.highlightBorderThickness, player.hlAggroSize, player.hlOverride, player.barStyle = nil, nil, false, nil
+    party.highlightBorderThickness, party.hlAggroSize, party.hlOverride, party.barStyle = nil, nil, false, nil
+    local expected = UF.Config.CompileSpec("player", {}, false).border.highlightThickness
+    Plan.Begin()
+    local _, promoted = Plan.Trial("player", "party", Only("health"))
+    Plan.Run({ { "player", "party" } }, Only("health"), "Copy test")
+    local actual = GF.CompileSpecFromConf("party", party).border.highlightThickness
+    Check(expected == 2 and actual == expected and party.highlightBorderThickness == expected and party.hlAggroSize == expected
+        and UF.BarKeyOwned(party, "highlightBorderThickness") and UF.BarKeyOwned(party, "hlAggroSize") and Plan.Changes(promoted) == 0,
+        string.format("After promoting Raid's legacy 5, Party drew %s after copying Player's %s", tostring(actual), tostring(expected)))
+    Restore(base)
+    -- A disabled Player outline resolves to zero, below the highlight slider's minimum.
+    db.general.highlightBorderThickness, db.general.hlAggroSize = nil, 5
+    player.barOutlineThickness, player.barStyle = 0, { barOutlineThickness = true }
+    beforeHighlight = Snapshot()
+    Plan.Begin()
+    local minimumCount, minimum = Plan.Trial("player", "party", Only("health"))
+    Plan.Run({ { "player", "party" } }, Only("health"), "Copy test")
+    actual = GF.CompileSpecFromConf("party", party).border.highlightThickness
+    Check(actual == 1 and party.highlightBorderThickness == 1 and party.hlAggroSize == 1
+        and HighlightSlider("gf_party") == 1 and Plan.Changes(beforeHighlight) == minimumCount
+        and UF.BarKeyOwned(party, "highlightBorderThickness") and UF.BarKeyOwned(party, "hlAggroSize") and Plan.Changes(minimum) == 0,
+        "Party drew " .. tostring(actual) .. " after copying Player's zero outline, expected both highlight keys at 1")
+    Restore(base)
+    -- Player's old outline matches Party's inherited highlight, but the copied outline does not.
+    db.general.highlightBorderThickness, db.general.hlAggroSize = nil, 5
+    M.GlobalPage.Bars().barOutlineThickness = 2
+    player.barOutlineThickness, player.barStyle = 5, { barOutlineThickness = true }
+    party.highlightBorderThickness, party.hlAggroSize, party.hlOverride, party.barStyle = nil, nil, false, nil
+    Plan.Begin()
+    local _, inherited = Plan.Trial("party", "player", Only("health"))
+    Plan.Run({ { "party", "player" } }, Only("health"), "Copy test")
+    drawn = UF.Config.CompileSpec("player", {}, false).border.highlightThickness
+    Check(drawn == 5 and UF.ConfigScopedValue(player, M.GlobalPage.Bars(), "barOutlineThickness") == 2 and Plan.Changes(inherited) == 0,
+        "First Party copy drew Player highlight " .. tostring(drawn) .. ", expected 5 over outline 2 in preview and copy")
+    Restore(base)
     -- A governed size without a shared value keeps its owner too (Raid's aggro outline 7 after Highlight and aggro from
     -- a Party without custom settings).
-    local party, raid = db[GF.GetConfigDBKey("party")], db[GF.GetConfigDBKey("raid")]
     raid.hlAggroSize, raid.hlOverride, raid.barStyle = 7, true, nil
     party.hlOverride, party.barStyle, party.hlAggroSize = false, nil, nil
     db.general.hlAggroSize = nil
@@ -279,6 +904,15 @@ do
     Plan.Run({ { "party", "raid" } }, Only("highlight"), "Copy test")
     Check(raid.hlAggroSize == 7 and UF.BarKeyOwned(raid, "hlAggroSize"),
         "Highlight and aggro from Party took Raid's own aggro outline size away")
+    Check(not raid.barStyle or raid.barStyle.hlAggroSize == nil, "Highlight added a mark to a legacy border")
+    raid.barOutlineThickness, raid.highlightBorderThickness, raid.hlAggroSize = 2, 0, 7
+    raid.barStyle = { barOutlineThickness = true, highlightBorderThickness = false, hlAggroSize = true }
+    party.barOutlineThickness, party.highlightBorderThickness, party.hlAggroSize = 5, 6, 6
+    party.barStyle = { barOutlineThickness = false, highlightBorderThickness = true, hlAggroSize = false }
+    Plan.Run({ { "party", "raid" } }, Only("highlight"), "Copy test")
+    Check(raid.barOutlineThickness == 2 and raid.highlightBorderThickness == 0 and raid.hlAggroSize == 7
+        and raid.barStyle.barOutlineThickness == true and raid.barStyle.highlightBorderThickness == false and raid.barStyle.hlAggroSize == true,
+        "Highlight replaced active or inactive border values or their marks")
     Restore(base)
     player, target = UP.EnsureUnitDB("player"), UP.EnsureUnitDB("target")
     player.portraitPlacement, player.portraitDetachedPoint, player.portraitDetachedTo = "DETACHED", "LEFT", "LEFT"
@@ -338,7 +972,7 @@ for _, scope in ipairs(frames) do
     Check(scene and scene:Frame():IsShown(), scope .. ": the picture shows no frame")
     local width = M.FramePicture.Size(scope)
     local trial = Plan.NewTrial()
-    local conf = Plan.IsGroup(scope) and trial[GF.GetConfigDBKey(scope)] or trial[scope]
+    local conf = Conf(trial, scope)
     conf.width = width + 37
     Check(picture:Paint(scope, trial) and scene.spec.width == width + 37, scope .. ": the private profile's width did not reach the picture")
     Check(M.FramePicture.Size(scope) == width, scope .. ": painting a private profile changed the active one")
@@ -410,6 +1044,54 @@ for _, card in ipairs(popup.cards) do
     end
 end
 Check(popup.run:GetText() == "Copy from Player", "the run button says " .. tostring(popup.run:GetText()))
+-- The Player card fits the portrait and frame together, including the castbar where it reaches lower.
+do
+    local cardPicture
+    for _, card in ipairs(popup.cards) do
+        if card:IsShown() and card.scope == "player" then cardPicture = card.picture end
+    end
+    Check(cardPicture and cardPicture:GetHeight() == 46, "missing Player picture in Copy from")
+    local trial = Plan.NewTrial()
+    local player = trial.player
+    player.width, player.height = 100, 40
+    player.portraitMode, player.portraitPlacement, player.portraitSizeMode = "LEFT", "ATTACHED", "SEPARATE"
+    player.portraitWidth, player.portraitHeight = 32, 256
+    trial.general[M.UnitPage.CASTBAR_FIELDS.player.enable] = true
+    for _, offset in ipairs({ 0, 120, -120, -1200 }) do
+        player.portraitOffsetY = offset
+        Check(cardPicture:Paint("player", trial), "Player card did not paint")
+        local scene = cardPicture.root.units.player
+        local portrait = scene.spec.portrait
+        Check(portrait.enabled and portrait.height == 256 and portrait.y == offset and cardPicture.cast:IsShown(),
+            "Player card did not draw the tall portrait and castbar")
+        local _, _, _, _, y = scene:Frame():GetPoint(1)
+        local scale = cardPicture.body:GetScale()
+        local bar = scene:Frame().hpBar
+        local center = offset + (bar._msufHealthPowerInset - bar._msufHealthTopInset) / 2
+        local top = (y + math.max(20, center + 128)) * scale
+        local bottom = (y + math.min(-27, center - 128)) * scale
+        Check(math.abs(top - 23) < 0.01 and math.abs(bottom + 23) < 0.01,
+            string.format("Player card at Y %d spans %.2f to %.2f in a 46 high picture", offset, bottom, top))
+    end
+    -- A card painted before its layout sized it (0 wide) must not ask SetScale for 0, and gives the live profile back.
+    local liveDB, w, h = MSUF_DB, cardPicture:GetWidth(), cardPicture:GetHeight()
+    cardPicture:SetSize(0, 0)
+    Check(cardPicture:Paint("player", trial) and cardPicture.body:GetScale() > 0 and MSUF_DB == liveDB,
+        "Player card in a 0-size box painted at scale 0 or kept the other profile")
+    cardPicture:SetSize(w, h)
+    player.portraitOffsetY, player.portraitOffsetX = 0, 0
+    player.portraitBorderStyle, player.portraitBorderThickness = "SOLID", 12
+    for _, case in ipairs({ { "FLAT", false, 12, 12 }, { "FLAT", true, 0, 0 }, { "RELIEF", true, 18, 146 } }) do
+        player.portraitBorderArt, player.portraitFillBorder = case[1], case[2]
+        Check(cardPicture:Paint("player", trial), "bordered portrait did not paint")
+        local spec = cardPicture.root.units.player.spec
+        local left, right, top, bottom = M.FramePicture.PortraitOutside(spec, spec.height)
+        Check(left == 32 + case[3] and right == 0 and top + bottom + spec.height == 256 + 2 * case[4],
+            case[1] .. " portrait border missing from card bounds")
+        Check(math.abs((256 + 2 * case[4]) * cardPicture.body:GetScale() - 46) < 0.01, case[1] .. " portrait overflows fitted card")
+    end
+    cardPicture:Paint("player")
+end
 -- The ticked chips' counts add up to what the copy writes.
 local function ChipSum()
     local sum = 0
@@ -538,6 +1220,290 @@ local function Same(a, b)
     for key, value in pairs(a) do if not Same(value, b[key]) then return false end end
     for key in pairs(b) do if a[key] == nil then return false end end
     return true
+end
+
+-- Mirrored paths count once across both destinations. Per-row changes still count separately.
+if listed.mythicraid then
+    local initial = Snapshot()
+    db.gf_party.auras.iconZoom = .19
+    db.gf_raid.auras.iconZoom, db.gf_mythicraid.auras.iconZoom = .02, .03
+    db.gf_party.auras.buff.enabled, db.gf_raid.auras.buff.enabled, db.gf_mythicraid.auras.buff.enabled = true, false, false
+    db.gf_party.auras.buff.filterToken, db.gf_raid.auras.buff.filterToken, db.gf_mythicraid.auras.buff.filterToken = "Player", "ALL", "ALL"
+    M.CopyWindow.Toggle(ui.headerAction, ui, "party")
+    state.manual, state.shares = Only("aurastyle"), {}
+    state.manual.auras = true
+    M.CopyWindow.SetTab("to")
+    M.CopyWindow.Pick("raid")
+    M.CopyWindow.Pick("mythicraid")
+    Settle()
+    M.SyncExternalHistoryState()
+    local before, count = Snapshot(), ChipSum()
+    M.CopyWindow.Run()
+    local changed = Changed(before, db)
+    Check(count == changed and changed >= 6, "Raid pair counted " .. count .. " changes for " .. changed .. " saved paths")
+    Check(M.Undo() and Changed(before, db) == 0, "One Undo did not restore the raid pair")
+    Restore(initial)
+end
+
+do
+    local initial = Snapshot()
+    db.pet.showName = not db.target.showName
+    Reopen()
+    state.manual, state.shares = Only("texts"), {}
+    M.CopyWindow.SetTab("to")
+    M.CopyWindow.Pick("pet")
+    Settle()
+    local line
+    for _, card in ipairs(popup.cards) do
+        if card:IsShown() and card.scope == "pet" then line = card.line:GetText() end
+    end
+    Check(line and line:lower():find("texts") and not line:lower():find("color"), "Texts-only Pet card says " .. tostring(line))
+    popup:Hide()
+    Restore(initial)
+end
+
+-- Sweep the individual Copy to buttons in both directions between the two thickness settings.
+do
+    local initial = Snapshot()
+    local rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local from, to = db.target, db.player
+    for _, field in ipairs({ "highlightBorderThickness", "barOutlineThickness" }) do
+        local glow = field == "highlightBorderThickness"
+        local other = glow and "barOutlineThickness" or "highlightBorderThickness"
+        db.bars.barOutlineThickness, db.general.highlightBorderThickness = 2, 2
+        from[field], from.barStyle, to.enabled = 7, { [field] = true }, true
+        local _, setting = rows.Show(mw, "target", function(row) return row.barField == field end)
+        local row = assert(ui.currentRows.widgets[setting.key])
+        if not row.styleCopy:IsShown() then World.FireScript(row.styleDefault, "OnClick", "RightButton") mw:RunTimers() end
+        for _, owner in ipairs({ true, false, "legacy" }) do
+            to.barStyle, to.hlOverride = {}, false
+            to[field] = nil
+            to[other], to.hlAggroSize = 2, 2
+            if owner ~= "legacy" then to.barStyle[other], to.barStyle.hlAggroSize = owner, owner end
+            World.FireScript(row.styleCopy, "OnClick", "LeftButton")
+            local picker = assert(ui.styleCopy.popup.GetPopup())
+            for i, category in ipairs(ui.styleCopy.categories) do
+                if category.key == "player" then
+                    picker._checks[i]:SetChecked(true)
+                    World.FireScript(picker._checks[i], "OnClick", "LeftButton")
+                end
+            end
+            World.FireScript(picker._runBtn, "OnClick", "LeftButton")
+            db.bars.barOutlineThickness, db.general.highlightBorderThickness = 5, 5
+            local border = mw.core.UF.Config.CompileSpec("player", {}, false).border
+            local mark = to.barStyle[other]
+            Check(to[field] == 7 and to.barStyle[field] and to[other] == 2 and (mark == owner or owner == "legacy" and mark == nil)
+                and to.hlAggroSize == (glow and 7 or 2) and to.barStyle.hlAggroSize == (glow or mark)
+                and (glow and border.thickness or border.highlightThickness) == (owner == true and 2 or 5),
+                "Copy to Player changed the other thickness or its owner for " .. field .. "/" .. tostring(owner))
+            db.bars.barOutlineThickness, db.general.highlightBorderThickness = 2, 2
+        end
+    end
+    Restore(initial)
+end
+
+do
+    local initial, from, to = Snapshot(), db.gf_party, db.gf_raid
+    db.general.healthBarGradientColorR, db.general.gradientStrength = .11, .33
+    from.hlOverride, from.barStyle, from.gradientOverride, from.gradientOverrideVersion = true, nil, true, 2
+    from.gradientOverrideKeys = { healthBarGradientColorR = true }
+    from.healthBarGradientColorR, from.gradientStrength = .87, .92
+    to.barOutlineThickness, to.hlOverride, to.barStyle = 6, false, nil
+    Plan.Begin()
+    local _, trial = Plan.Trial("party", "raid", Only("highlight"))
+    Plan.Run({ { "party", "raid" } }, Only("highlight"), "Copy test")
+    local gradient = GF.CompileSpecFromConf("raid", to).health.barGradient
+    Check(gradient.r == .87 and gradient.strength == .33 and to.hlOverride == false and to.barOutlineThickness == 6
+        and Plan.Changes(trial) == 0, "Raid lost gradient ownership, red " .. gradient.r .. ", strength " .. gradient.strength)
+    Restore(initial)
+end
+
+do
+    local initial, from, to = Snapshot(), db.player, db.target
+    db.general.showEliteIcon = false
+    from.showEliteIcon, from.eliteIconStyle, from.showRaidMarker = nil, nil, true
+    to.showEliteIcon, to.eliteIconStyle, to.eliteIconLayer, to.showRaidMarker = true, "CUSTOM", 13, false
+    Plan.Begin()
+    local _, trial = Plan.Trial("player", "target", Only("status"))
+    Plan.Run({ { "player", "target" } }, Only("status"), "Copy test")
+    local elite = mw.core.UF.Config.CompileSpec("target", {}, false).status.elite
+    Check(elite.enabled and elite.layer == 13 and to.showEliteIcon and to.eliteIconStyle == "CUSTOM" and to.showRaidMarker
+        and Plan.Changes(trial) == 0, "Player status copy removed Target's elite icon")
+    Restore(initial)
+end
+
+-- Each visible count is an exclusive set of saved keys, even on a fresh aura workspace.
+do
+    local initial, tested = Snapshot(), {}
+    local function FinishCounting()
+        while Waiting() do
+            state.timer:Cancel()
+            M.CopyWindow.Paint()
+        end
+    end
+    local function Buttons()
+        local buttons = {}
+        for _, button in ipairs(popup.chips) do
+            if button:IsShown() then buttons[button.chip.id] = button end
+        end
+        return buttons
+    end
+    local function SweepChips(src, dst, size)
+        local manual = DeepCopy(ALL)
+        manual.size, manual.layout = size, size
+        M.CopyWindow.Toggle(ui.headerAction, ui, dst)
+        state.manual, state.shares = manual, {}
+        M.CopyWindow.Pick(src)
+        FinishCounting()
+        local total, full = Plan.Trial(src, dst, manual)
+        local counts = {}
+        for id, button in pairs(Buttons()) do
+            if button.on then counts[id] = assert(tonumber(button.count:GetText():match("^%d+"))) end
+        end
+        for id, count in pairs(counts) do
+            local button = Buttons()[id]
+            World.FireScript(button, "OnClick", "LeftButton")
+            FinishCounting()
+            local buttons = Buttons()
+            local n, trial = Plan.Trial(src, dst, manual)
+            local what = src .. " to " .. dst .. " without " .. id
+            Check(buttons[id] and not buttons[id].on, what .. ": unchecked chip vanished or rechecked")
+            for other, expected in pairs(counts) do
+                if other ~= id then
+                    local otherButton = buttons[other]
+                    Check(otherButton and otherButton.on and tonumber(otherButton.count:GetText():match("^%d+")) == expected,
+                        what .. ": count changed for " .. other)
+                end
+            end
+            Check(n == total - count and ChipSum() == n, what .. ": wrong number of keys omitted")
+            -- Priority has only Bars when layout is off. An empty selection has no trial profile.
+            if not trial then
+                Check(n == 0 and not size and id == "bars" and (src == "priority" or dst == "priority"), what .. ": missing trial")
+                trial = db
+            end
+            local delta = 0
+            for key, value in pairs(full) do
+                if key ~= "normalized" then delta = delta + Changed(value, trial[key]) end
+            end
+            Check(delta == count, what .. ": unrelated keys changed")
+            if id == "auras" and src == "player" then
+                local before = Snapshot()
+                Plan.Run({ { src, dst } }, manual, "Copy without aura options")
+                Check(db.auras3.showTarget == false and Plan.Changes(trial) == 0 and Changed(before, db) == n,
+                    what .. ": saved copy differs from preview")
+                Restore(before)
+            end
+            tested[id] = true
+            World.FireScript(buttons[id], "OnClick", "LeftButton")
+            FinishCounting()
+        end
+        popup:Hide()
+    end
+    local player, party = db.player, db.gf_party
+    db.auras3.customContainers.perUnit.player, db.auras3.customContainers.perUnit.target = nil, nil
+    db.auras3.showPlayer, db.auras3.showTarget = true, false
+    player.width, player.barOutlineThickness, player.barStyle = 321, 7, { barOutlineThickness = true }
+    -- Unchecking Buffs and debuffs keeps the sensor off when no Dispel display needs it.
+    for _, conf in ipairs({ player, db.target }) do
+        conf.barStyle = conf.barStyle or {}
+        conf.barStyle.dispelOutlineMode, conf.dispelOutlineMode = true, 0
+        conf.unitDispelOverlayEnabled, conf.unitDispelSymbolEnabled = false, false
+    end
+    player.showName, player.showRaidMarker, player.showPowerBar = not db.target.showName, not db.target.showRaidMarker, not db.target.showPowerBar
+    player.portraitMode, player.hpBarAlpha, player.texLayerEnabled, player.loadCondActive = "CLASS", .47, true, true
+    db.general[M.UnitPage.CASTBAR_FIELDS.player.time] = not db.general[M.UnitPage.CASTBAR_FIELDS.target.time]
+    party.width, party.powerBarEnabled, party.fontTextAlpha, party.showName = 127, not db.gf_raid.powerBarEnabled, .71, not db.gf_raid.showName
+    party.aggroEnabled = not db.gf_raid.aggroEnabled
+    party.dispelOverlayAlpha, party.debuffStripeAlpha, party.ciAlpha, party.rangeFadeAlpha = .13, .14, .15, .16
+    party.auras.iconZoom, party.auras.buff.enabled = .17, not db.gf_raid.auras.buff.enabled
+    db.gf_priority.width, db.gf_priority.barTexture = 171, "Solid"
+    for _, size in ipairs({ false, true }) do
+        SweepChips("player", "target", size)
+        SweepChips("party", "raid", size)
+        SweepChips("priority", "raid", size)
+        SweepChips("party", "priority", size)
+        -- With the same chip unchecked, a copied Dispel border needs a sensor but must not show aura icons.
+        local before, manual = Snapshot(), DeepCopy(ALL)
+        manual.auras, manual.size = false, size
+        player.dispelOutlineMode = 1
+        local saved = Snapshot()
+        Plan.Begin()
+        local n, trial = Plan.Trial("player", "target", manual)
+        Check(trial.auras3.showTarget and Changed(saved, db) == 0, "Dispel sensor missing in preview or written before copy")
+        Plan.Run({ { "player", "target" } }, manual, "Copy with Dispel border")
+        Check(db.auras3.customContainers.perUnit.player == nil, "Dispel copy created a source container")
+        Check(Plan.Changes(trial) == 0 and Changed(saved, db) == n, "Dispel copy disagreed with preview")
+        Check(M.AurasParts.UnitDispelRequested("target") and M.AurasParts.UnitAuraSensorFlag("target"), "Dispel copy missed sensor")
+        Check(not M.AurasParts.UnitLaneShown("target", "buff") and not M.AurasParts.UnitLaneShown("target", "debuff"),
+            "Dispel copy showed aura icons")
+        Restore(before)
+    end
+    for _, chip in ipairs(Plan.CHIPS) do Check(tested[chip.id], "chip not exercised: " .. chip.id) end
+    Restore(initial)
+end
+
+-- Sample the entire UI and the real category writers, including both group chips with opposing ownership.
+do
+    local initial, cases = Snapshot(), 0
+    local function WindowCase(src, dst, manual)
+        M.CopyWindow.Toggle(ui.headerAction, ui, dst)
+        state.manual, state.shares = manual, {}
+        M.CopyWindow.Pick(src)
+        Settle()
+        local before = Snapshot()
+        local total, trial = Plan.Trial(src, dst, manual)
+        local what = src .. " to " .. dst .. " case " .. (cases + 1)
+        for _, button in ipairs(popup.chips) do
+            if button:IsShown() and (button.on or not button.chip.size) then
+                Check(button.count:GetText():match("^%d+"), what .. ": negative or missing count for " .. button.chip.id)
+            end
+        end
+        Check(total >= 0 and ChipSum() == total, what .. ": chip sum differs from total")
+        World.FireScript(popup.run, "OnClick", "LeftButton")
+        Check(not popup:IsShown() and Changed(before, db) == total and Plan.Changes(trial) == 0, what .. ": count, trial and copy disagree")
+        local conf = Conf(db, dst)
+        local spec = Plan.IsGroup(dst) and GF.CompileSpecFromConf(dst, conf) or mw.core.UF.Config.CompileSpec(dst, {}, false)
+        local slider = HighlightSlider(Plan.IsGroup(dst) and "gf_" .. dst or dst)
+        Check(slider == math.max(1, spec.border.highlightThickness), what .. ": slider disagrees with renderer")
+        if manual.bars and manual.highlight and not manual.health then
+            Check(slider == 2 and spec.border.thickness == 2, "combined group copy drew the inactive outline")
+            for _, key in ipairs({ "barOutlineThickness", "highlightBorderThickness", "hlAggroSize" }) do
+                Check(conf[key] == nil and (not conf.barStyle or conf.barStyle[key] == nil), "combined group copy kept " .. key)
+            end
+            db.bars.barOutlineThickness, db.general.highlightBorderThickness = 6, 9
+            local later = GF.CompileSpecFromConf(dst, conf).border
+            Check(later.thickness == 6 and later.highlightThickness == 9, "combined group copy lost inheritance")
+        elseif not manual.health and not manual.bars then
+            local prior = Conf(before, dst)
+            for _, key in ipairs({ "barOutlineThickness", "highlightBorderThickness", "hlAggroSize" }) do
+                Check(prior[key] == conf[key] and (prior.barStyle and prior.barStyle[key]) == (conf.barStyle and conf.barStyle[key]),
+                    what .. ": changed " .. key .. " or its owner")
+            end
+        end
+        Restore(initial)
+        cases = cases + 1
+    end
+    for _, pair in ipairs({ { "player", "target" }, { "player", "party" }, { "party", "player" }, { "party", "raid" } }) do
+        for _, manual in ipairs(BorderSelections()) do
+            local from, to = Conf(db, pair[1]), Conf(db, pair[2])
+            db.bars.barOutlineThickness = 2
+            db.general.highlightBorderThickness, db.general.hlAggroSize = nil, nil
+            from.barOutlineThickness, from.highlightBorderThickness, from.hlAggroSize = 5, 5, 5
+            from.barStyle = { barOutlineThickness = true, highlightBorderThickness = true, hlAggroSize = true }
+            to.barOutlineThickness, to.barStyle = manual.size and 0 or 2, { barOutlineThickness = true }
+            to.highlightBorderThickness, to.hlAggroSize, to.hlOverride = nil, nil, nil
+            if pair[2] == "raid" and manual ~= ALL then manual.bars, manual.layout = manual.health, manual.size end
+            WindowCase(pair[1], pair[2], manual)
+        end
+    end
+    db.bars.barOutlineThickness = 2
+    db.general.highlightBorderThickness, db.general.hlAggroSize = nil, nil
+    db.gf_party.barOutlineThickness, db.gf_party.barStyle = 2, { barOutlineThickness = true }
+    db.gf_raid.barOutlineThickness, db.gf_raid.barStyle = 6, { barOutlineThickness = false }
+    local both = Only("bars")
+    both.highlight = true
+    WindowCase("party", "raid", both)
+    Check(cases == 21, "incomplete window sample")
 end
 
 -- The menu's quiesce cancels the counting task: the next open counts to the end.
@@ -707,6 +1673,23 @@ Reopen()
 -- A page change hides the editor and with it the Copy… button (the world does not pass a parent's hide down).
 World.FireScript(ui.headerAction, "OnHide")
 Check(not popup:IsShown(), "a page change did not close the window")
+do
+    local groupUI = { scope = "priority" }
+    local action = M.EditorShell.Module("groupframes").adapter.HeaderAction("priority", groupUI)
+    action.click(ui.headerAction)
+    Settle()
+    Check(popup:IsShown() and state.scope == "priority" and popup.now.scope == "priority", "Priority opened a different frame")
+    popup:Hide()
+    Reopen()
+    M.CopyWindow.SetTab("to")
+    Settle()
+    local found
+    for _, card in ipairs(popup.cards) do
+        if card:IsShown() and card.scope == "priority" then found = card.picture.scope == "priority" end
+    end
+    Check(found, "Missing Priority destination picture")
+    popup:Hide()
+end
 -- The world has no Blizzard_AuraContainer (a fixture limit the aura copy reports); nothing else may be reported.
 for _, message in ipairs(mw.world.reported) do
     Check(message == "MSUF Auras3: Blizzard_AuraContainer is not loaded: MISSING", "reported: " .. message)

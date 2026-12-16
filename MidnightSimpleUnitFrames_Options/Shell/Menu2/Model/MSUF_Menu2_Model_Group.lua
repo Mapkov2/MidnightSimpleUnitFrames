@@ -169,17 +169,42 @@ local function QueueGFDirtyMask(kind, dirtyMask)
 end
 -- Factory profiles can have all three roles off. A deliberate enable must show a role.
 local function SetRoleIcon(conf, value)
-    if value and conf.roleIconShowTank == false and conf.roleIconShowHealer == false and conf.roleIconShowDPS == false then
-        conf.roleIconShowTank, conf.roleIconShowHealer, conf.roleIconShowDPS = true, true, true
+    if not value or conf.roleIconShowTank == false and conf.roleIconShowHealer == false and conf.roleIconShowDPS == false then
+        local seed = M.ControlSchema.Companion
+        seed(conf, "roleIconShowTank", value, true)
+        seed(conf, "roleIconShowHealer", value, true)
+        seed(conf, "roleIconShowDPS", value, true)
     end
     conf.roleIcon = value
+end
+-- Showing a solo header can convert its old center coordinates to grid bounds.
+-- Only release that conversion if the player has not moved the frame since.
+local soloPositions = setmetatable({}, { __mode = "k" })
+local function SoloPosition(conf, show)
+    local dx, dy = conf.positionMigrationDX, conf.positionMigrationDY
+    if show then
+        if dx and dy and conf.offsetX and conf.offsetY then
+            soloPositions[conf] = { x = conf.offsetX, y = conf.offsetY, dx = dx, dy = dy,
+                mode = conf.positionMode, count = conf.positionMigrationCount }
+        end
+        return
+    end
+    local old = soloPositions[conf]
+    soloPositions[conf] = nil
+    if old and conf.positionMode == "GRID_BOUNDS_V2" and not dx and not dy
+        and conf.offsetX == old.x - old.dx and conf.offsetY == old.y - old.dy then
+        conf.offsetX, conf.offsetY, conf.positionMode = old.x, old.y, old.mode
+        conf.positionMigrationCount, conf.positionMigrationDX, conf.positionMigrationDY = old.count, old.dx, old.dy
+    end
 end
 local function Set(kind, key, value, mode)
     local function Write()
         local conf = Conf(kind)
         local textureKey = key == "barTexture" or key == "barBackgroundTexture" or key == "barBgTexture"
-        local activatesTextureOverride = textureKey and type(value) == "string" and value ~= "" and (conf.barTextureOverride ~= true or conf.hlOverride ~= true)
+        local activatesTextureOverride = textureKey and type(value) == "string" and value ~= ""
+            and (conf.barTextureOverride ~= true or conf.hlOverride ~= true)
         if conf[key] == value and not activatesTextureOverride then return false end
+        if key == "showSolo" then SoloPosition(conf, value) end
         if key == "roleIcon" then SetRoleIcon(conf, value) else conf[key] = value end
         if activatesTextureOverride then
             conf.barTextureOverride = true
@@ -312,6 +337,19 @@ local GF_BAR_COLOR_KEYS = WL [[
     healthGradientHighR healthGradientHighG healthGradientHighB barBgFillMode barBgColorMode barBgColorOverride
     gfUnifiedR gfUnifiedG gfUnifiedB bgR bgG bgB deadBgEnabled deadBgOffline deadBgR deadBgG deadBgB deadBgA
 ]]
+local SPELL_STYLE_KEYS = WL [[iconZoom iconScale style]]
+local GROUP_AURA_STYLE_ROOT_KEYS = { "dynamicScale", "showTooltip", "iconZoom" }
+local GROUP_AURA_STYLE_LANE_KEYS = {
+    "iconZoom",
+    "showCooldown", "showCooldownSwipe", "showTooltip",
+    "dispelBorderMode", "showDispelBorder", "showDispelSymbol",
+    "cooldownSize", "cooldownAnchor", "cooldownX", "cooldownY",
+    "cooldownSwipeReverse", "cooldownDecimalSeconds",
+    "showDurationBar", "durationBarHeight", "durationBarDisplay", "durationBarPosition", "durationBarDirection",
+    "showStacks", "stackSize", "stackAnchor", "stackX", "stackY",
+    "sortMethod", "sortReverse",
+}
+
 local GF_COPY_CATEGORIES = {
     { key = "general", label = "Size and layout", keys = WL [[showPlayer showSolo clickCastEnabled width height spacing growth
             groupFilter sortMode sortByRole roleOrder playerFirstInRole sortRolesAcrossRaid sortAlphabeticalWithinRole
@@ -339,7 +377,7 @@ local GF_COPY_CATEGORIES = {
             buffCoverageBlessingWARLOCK buffCoverageBlessingDRUID buffCoverageStamina buffCoverageSpirit
             buffCoverageThornsTankOnly buffCoverageGlow buffCoverageCombat buffCoverageSize buffCoverageAnchor
             buffCoverageX buffCoverageY buffCoverageLayer]] },
-    { key = "health", label = "Health and bars", colors = GF_BAR_COLOR_KEYS, keys = WL [[barTextureOverride barStyle barTexture
+    { key = "health", label = "Health and bars", colors = GF_BAR_COLOR_KEYS, keys = WL [[barTextureOverride barTexture
             barBackgroundTexture barBgTexture powerBarTexture powerBarBgTexture opacityEnabled hpBarAlpha hpBgAlpha
             alphaExcludeTextPortrait alphaExcludePredictionBars
             powerBarEnabled powerHeight powerSmoothFill powerChunkedFill
@@ -376,7 +414,9 @@ local GF_COPY_CATEGORIES = {
     --- keys the engine guards against.
     { key = "auras", label = "Aura Options", description = "Copies Group Aura visibility, layout, filters, exact/category blacklists, Strata " ..
         "and dispel options. Aura Style and the global Appearance theme remain unchanged.", tables = WL [[auras]] },
-    { key = "aurastyle", label = "Aura Style", default = true, description = "Copies Buff, Debuff, External Defensive and Spell Icon presentation, " ..
+    { key = "aurastyle", label = "Aura Style", default = true,
+        root = GROUP_AURA_STYLE_ROOT_KEYS, lane = GROUP_AURA_STYLE_LANE_KEYS, spell = SPELL_STYLE_KEYS,
+        description = "Copies Buff, Debuff, External Defensive and Spell Icon presentation, " ..
         "including icon zoom, text, swipe, duration bars and ordering. Aura Options, tracked Spell Icons and the global Appearance theme remain unchanged." },
     { key = "highlight", label = "Highlight and aggro", colors = WL [[targetR targetG targetB hlFocusColorR hlFocusColorG hlFocusColorB]],
         keys = WL [[targetIndicator aggroEnabled
@@ -412,22 +452,13 @@ local function GroupCopyDirtyMask(scopes)
     if scopes.auras or scopes.aurastyle then dirty = M.ApplyService.AddDirty(dirty, gf.DIRTY_AURAS) end
     return dirty or gf.DIRTY_VISUAL
 end
-local GROUP_AURA_STYLE_ROOT_KEYS = { "dynamicScale", "showTooltip", "iconZoom" }
-local GROUP_AURA_STYLE_LANE_KEYS = {
-    "iconZoom",
-    "showCooldown", "showCooldownSwipe", "showTooltip",
-    "dispelBorderMode", "showDispelBorder", "showDispelSymbol",
-    "cooldownSize", "cooldownAnchor", "cooldownX", "cooldownY",
-    "cooldownSwipeReverse", "cooldownDecimalSeconds",
-    "showDurationBar", "durationBarHeight", "durationBarDisplay", "durationBarPosition", "durationBarDirection",
-    "showStacks", "stackSize", "stackAnchor", "stackX", "stackY",
-    "sortMethod", "sortReverse",
-}
-
 -- The conf a copy reads and writes: kind's table in db (a private profile of the Copy window), else the saved one.
 local function CopyConf(kind, db)
-    if not db then return Conf(kind) end
-    local key = ConfKey(kind)
+    if not db then
+        if kind == "priority" then return GF().GetPriorityConf() end
+        return Conf(kind)
+    end
+    local key = kind == "priority" and "gf_priority" or ConfKey(kind)
     db[key] = type(db[key]) == "table" and db[key] or {}
     return db[key]
 end
@@ -455,12 +486,11 @@ local function CaptureGroupAuraStyle(kind, db)
     return snapshot
 end
 
-local function ApplyGroupAuraStyleSnapshot(dstKind, snapshot, activate, db)
+local function ApplyGroupAuraStyleSnapshot(dstKind, snapshot, db)
     if type(snapshot) ~= "table" then return false end
     local dstConf = CopyConf(dstKind, db)
     dstConf.auras = type(dstConf.auras) == "table" and dstConf.auras or {}
     local dstAuras = dstConf.auras
-    if activate == true then dstAuras.renderer = "CUSTOM" end
     for i = 1, #GROUP_AURA_STYLE_ROOT_KEYS do
         local key = GROUP_AURA_STYLE_ROOT_KEYS[i]
         dstAuras[key] = DeepCopy(snapshot.root and snapshot.root[key])
@@ -477,28 +507,49 @@ local function ApplyGroupAuraStyleSnapshot(dstKind, snapshot, activate, db)
     return true
 end
 
-local function CopyGroupAuraStyle(srcKind, dstKind, db)
-    return ApplyGroupAuraStyleSnapshot(dstKind, CaptureGroupAuraStyle(srcKind, db), true, db)
+local function SpellStyle(source)
+    local result = {}
+    for _, key in ipairs(SPELL_STYLE_KEYS) do result[key] = DeepCopy(source[key]) end
+    if type(result.style) == "table" then result.style.iconShape = nil end
+    return result
+end
+local function ApplySpellStyle(dest, style)
+    for _, key in ipairs(SPELL_STYLE_KEYS) do dest[key] = style[key] end
+end
+-- The window assigns geometry to Layout. Direct group copies include all style fields.
+local function MirrorAuraStyleKeys(source, target, keys, separateLayout)
+    for _, key in ipairs(keys) do
+        if not separateLayout or not M.CopyPlan.Geometric(key) then target[key] = DeepCopy(source[key]) end
+    end
+end
+local function CopyBlacklist(value)
+    if type(value) ~= "table" then return value end
+    local copy = {}
+    for key, item in pairs(value) do copy[key] = CopyBlacklist(item) end
+    if next(copy) then return copy end
 end
 -- Raid and Mythic Raid share one aura look, filter and blacklist set: the aura writers fan out to both rows (Model_Auras_Group,
 -- the core group filter model) and the menu reads gf_raid. A copy into one of them mirrors exactly what it changed of that set
 -- into the other; lane layout, visibility and the category blacklist (a per-row state) stay each row's own.
-local function MirrorSharedGroupAuras(fromKind, toKind, scopes, db)
-    if scopes.aurastyle then ApplyGroupAuraStyleSnapshot(toKind, CaptureGroupAuraStyle(fromKind, db), true, db) end
-    if scopes.auras then
-        local from = CopyConf(fromKind, db).auras
-        from = type(from) == "table" and from or {}
-        local toConf = CopyConf(toKind, db)
-        toConf.auras = type(toConf.auras) == "table" and toConf.auras or {}
-        for _, lane in ipairs({ "buff", "debuff" }) do
-            local source = type(from[lane]) == "table" and from[lane] or {}
-            local target = type(toConf.auras[lane]) == "table" and toConf.auras[lane] or {}
-            toConf.auras[lane] = target
-            target.filterToken, target.blacklist = source.filterToken, DeepCopy(source.blacklist)
+local function MirrorSharedGroupAuras(fromKind, toKind, scopes, db, separateLayout)
+    local from = CopyConf(fromKind, db).auras
+    from = type(from) == "table" and from or {}
+    local partner = (db or M.EnsureDB())[ConfKey(toKind)]
+    local to = type(partner) == "table" and type(partner.auras) == "table" and partner.auras or {}
+    if scopes.aurastyle then MirrorAuraStyleKeys(from, to, GROUP_AURA_STYLE_ROOT_KEYS, separateLayout) end
+    if scopes.auras then to.renderer = from.renderer end
+    for _, lane in ipairs({ "buff", "debuff", "externals" }) do
+        local source = type(from[lane]) == "table" and from[lane] or {}
+        local target = type(to[lane]) == "table" and to[lane] or {}
+        if scopes.aurastyle then MirrorAuraStyleKeys(source, target, GROUP_AURA_STYLE_LANE_KEYS, separateLayout) end
+        if scopes.auras and lane ~= "externals" then
+            target.filterToken, target.blacklist = source.filterToken, CopyBlacklist(source.blacklist)
             if lane == "debuff" then target.hideBlizzardHidden = source.hideBlizzardHidden end
             GF_AURA_FILTER.InvalidateBlacklistHash(target)
         end
+        if next(target) then to[lane] = target end
     end
+    if next(to) then CopyConf(toKind, db).auras = to end
     if db then return end
     local gf = GF()
     if gf then gf.InvalidateCompiledSpecs(toKind) end
@@ -512,77 +563,253 @@ local function CopyGroupSpellIndicatorStyle(srcKind, dstKind, db)
     local src = type(srcConf.spellIndicators) == "table" and srcConf.spellIndicators or nil
     if not src then return false end
     dstConf.spellIndicators = type(dstConf.spellIndicators) == "table" and dstConf.spellIndicators or {}
-    dstConf.spellIndicators.iconZoom = DeepCopy(src.iconZoom)
-    dstConf.spellIndicators.iconScale = DeepCopy(src.iconScale)
-    dstConf.spellIndicators.style = DeepCopy(src.style)
-    if type(dstConf.spellIndicators.style) == "table" then
-        dstConf.spellIndicators.style.iconShape = nil
-    end
+    ApplySpellStyle(dstConf.spellIndicators, SpellStyle(src))
     if gf and type(gf.EnsureSpellIndicatorStyle) == "function" then gf.EnsureSpellIndicatorStyle(dstConf) end
     return true
 end
---- The Highlight and aggro category copies the scope's Custom settings flag (hlOverride,
---- prefix hl). The Bars values that flag gates (heal prediction, absorb, outline and
---- highlight thickness, gradients) have to arrive with it: the destination otherwise
---- reads its own seeded values under the new flag. Texture, fill and shape keys belong
---- to the Health and bars and Size and layout categories. A source without the flag changes none
---- of the destination's stored values; they are inert under the flag it copies.
-local GF_BARS_GATED_COPY_SKIP = M.KeySetFromWords [[
-    hpPowerTextOverride barTextureOverride barTexture barBackgroundTexture barBgTexture
-    frameBarShape slantedBarDirection powerSmoothFill powerChunkedFill
+-- The master switch also governs fields outside Highlight. Copy only the selected values
+-- and express any difference in effective ownership as a per-field mark.
+local HEALTH_GATED = WL [[barOutlineTexture barOutlineClassColor barOutlineInside powerSmoothFill powerChunkedFill]]
+local HIGHLIGHT_SKIP = M.KeySetFromWords [[
+    hlOverride hpPowerTextOverride barStyle barTextureOverride barTexture barBackgroundTexture barBgTexture
+    frameBarShape slantedBarDirection barOutlineThickness highlightBorderThickness hlAggroSize
 ]]
--- Read through the same hlOverride gate (UF.ConfigScopedValue) but not part of the Bars scope reset set.
-local GF_BARS_GATED_COPY_EXTRA = WL [[absorbBarTexture healAbsorbBarTexture]]
-local GF_GRADIENT_OWNERSHIP_KEYS = WL [[gradientOverride gradientOverrideVersion gradientOverrideKeys]]
-local function CopyGroupBarsGatedValues(srcConf, dstConf)
-    local srcStyle = type(srcConf.barStyle) == "table" and srcConf.barStyle or nil
-    if srcConf.hlOverride ~= true and not srcStyle then return end
-    if srcStyle then dstConf.barStyle = DeepCopy(srcStyle) end
+for _, key in ipairs(HEALTH_GATED) do HIGHLIGHT_SKIP[key] = true end
+local GF_BARS_GATED_COPY_EXTRA = WL [[
+    absorbBarTexture healAbsorbBarTexture hlHoverSize hlAggroEnabled hlDispelEnabled
+    powerGradientDirUp powerGradientDirDown powerGradientDirLeft powerGradientDirRight powerGradientDirection
+    healthBarGradientColorR healthBarGradientColorG healthBarGradientColorB powerBarGradientColorR powerBarGradientColorG powerBarGradientColorB
+]]
+local function CopyOwnership(src, dst, key, resolver)
+    local mark
+    if type(src.barStyle) == "table" then mark = src.barStyle[key] end
+    M.GlobalPage.SetBarKeyOwner(dst, key, mark)
+    if mark == nil then
+        local own = resolver(src, key)
+        if own ~= resolver(dst, key) then M.GlobalPage.SetBarKeyOwner(dst, key, own) end
+    end
+end
+-- A single chip cannot change the whole-frame font switch or replace the other chip's marks.
+local function CopyFontFields(src, dst, keys)
+    for key in pairs(keys) do
+        if M.FontScopeKeys[key] then
+            local mark
+            if type(src.fontStyle) == "table" then mark = src.fontStyle[key] end
+            if mark == nil and (src.fontOverride == true) ~= (dst.fontOverride == true) then mark = src.fontOverride == true end
+            M.GlobalPage.SetFontKeyOwner(dst, key, mark)
+            dst[key] = src[key]
+        end
+    end
+end
+local function CopyGated(src, dst, key)
+    local value = src[key]
+    dst[key] = type(value) == "table" and DeepCopy(value) or value
+    CopyOwnership(src, dst, key, key:find("[Gg]radient") and MSUF.UF.GradientKeyActive or MSUF.UF.BarKeyOwned)
+end
+local function EachHighlightField(callback, src, dst)
     for key in pairs(M.BarsScopeKeys) do
-        if not GF_BARS_GATED_COPY_SKIP[key] and (srcConf.hlOverride == true or srcStyle and srcStyle[key] == true) then
-            dstConf[key] = DeepCopy(srcConf[key])
+        if not HIGHLIGHT_SKIP[key] then callback(src, dst, key) end
+    end
+    for _, key in ipairs(GF_BARS_GATED_COPY_EXTRA) do callback(src, dst, key) end
+end
+local function CopyGroupBarsGatedValues(src, dst)
+    dst.gradientOverride, dst.gradientOverrideVersion = src.gradientOverride, src.gradientOverrideVersion
+    dst.gradientOverrideKeys = DeepCopy(src.gradientOverrideKeys)
+    EachHighlightField(CopyGated, src, dst)
+    if type(src.gradientOverrideKeys) == "table" then
+        for key in pairs(src.gradientOverrideKeys) do
+            if type(key) == "string" and key:find("[Gg]radient") and not GF_COPY_EXCLUDE[key] then CopyGated(src, dst, key) end
         end
     end
-    for i = 1, #GF_BARS_GATED_COPY_EXTRA do
-        local key = GF_BARS_GATED_COPY_EXTRA[i]
-        if srcConf.hlOverride == true or srcStyle and srcStyle[key] == true then
-            dstConf[key] = DeepCopy(srcConf[key])
+end
+local function CopyGroupTextures(src, dst)
+    local owns = M.GlobalPage.GroupEntryOwnsTextures
+    local foreground, background = owns(src, "barTexture"), owns(src, "barBackgroundTexture")
+    dst.barTextureOverride = src.barTextureOverride
+    if dst.barTextureOverride == nil and src.hlOverride == true then dst.barTextureOverride = true end
+    dst.barTexture = foreground and src.barTexture or nil
+    dst.barBackgroundTexture = background and src.barBackgroundTexture or nil
+    dst.barBgTexture = background and src.barBgTexture or nil
+    for _, key in ipairs({ "barTexture", "barBackgroundTexture", "barBgTexture" }) do
+        CopyOwnership(src, dst, key, owns)
+    end
+end
+-- The selection bar and copies use the same bounds as the group width and height sliders.
+local function FrameSizeLimits(axis)
+    if axis == "w" then return 40, 400 end
+    return 16, 200
+end
+local function ExportPrioritySize(gf, priority, baseKind, dst, conf)
+    -- Read the rendered size without stamping a scale into the live profile during a trial.
+    local w, h = gf.ResolvePriorityFrameSize(priority, gf.GetScaledFrameMetrics(baseKind, nil, true))
+    local scale = gf.ResolveFrameScale(dst)
+    local widthKey, heightKey = gf.ResolveGroupSizeKeys(dst, conf)
+    local function Write(key, axis, pixels)
+        if dst == baseKind and (tonumber(priority[axis]) or 0) <= 0 then return end
+        -- Tier overrides already hold pixels. Only the base dimensions go through frame scale.
+        if key == axis then pixels = pixels / scale end
+        local low, high = FrameSizeLimits(axis == "width" and "w" or "h")
+        conf[key] = math.max(low, math.min(high, math.floor(pixels + 0.5)))
+    end
+    Write(widthKey, "width", w)
+    Write(heightKey, "height", h)
+end
+
+-- A nil local value means the shared setting supplies the look. Ignore dormant overrides.
+local function AppearanceValue(conf, field)
+    if field == "barTexture" or field == "barBackgroundTexture" then
+        if not M.GlobalPage.GroupEntryOwnsTextures(conf, field) then return nil end
+        if field == "barBackgroundTexture" and conf[field] == nil then return conf.barBgTexture end
+    elseif field ~= "healthBarTexture" and field ~= "powerBarTexture" and field ~= "powerBarBgTexture" then
+        return MSUF.UF.ConfigScopedValue(conf, nil, field)
+    end
+    return conf[field]
+end
+
+local function SharedAppearance(key, field)
+    if key == "barTexture" or key == "barBackgroundTexture" or key == "barOutlineColor" or key == "barOutlineColorA" then
+        local general = M.GlobalPage.G()
+        if key == "barBackgroundTexture" and (not general[key] or general[key] == "") then return general.barTexture end
+        return general[key == "barTexture" and key or field]
+    end
+    return M.GlobalPage.Bars()[field]
+end
+
+-- Priority inherits its active group. A source inheriting All frames may need an explicit value instead.
+local OUTLINE_DEFAULT = { barOutlineInside = false, barOutlineClassColor = false, barOutlineLayer = 0, barOutlineTexture = "", barOutlineStrata = "AUTO" }
+local function OutlineChannel(conf, field, unit)
+    local general, channel = M.GlobalPage.G(), field:sub(-1)
+    local fallback = not unit and conf["border" .. channel] or general["barBorder" .. channel]
+    return MSUF.UF.ConfigScopedValue(conf, general, field, fallback or (channel == "A" and 1 or 0))
+end
+local function PrioritySourceValue(src, conf, baseKind, base, key, field, unit)
+    local value = AppearanceValue(conf, field)
+    if value ~= nil or conf == base then return value end
+    local inherited, shared
+    if key == "barOutlineThickness" then
+        local borders = M.UnitEditorOverrides.BorderValues
+        shared = borders(unit and src or ConfKey(src), conf)
+        inherited = borders(ConfKey(baseKind), base)
+    elseif key == "barOutlineColorA" then
+        shared = OutlineChannel(conf, field, unit)
+        inherited = OutlineChannel(base, field)
+    else
+        inherited = AppearanceValue(base, key)
+        if inherited == nil then return end
+        shared = SharedAppearance(key, field)
+        if shared == nil then shared = OUTLINE_DEFAULT[key] end
+    end
+    if inherited ~= shared then return shared end
+end
+
+-- Priority has its own layout and plain appearance overrides. Its other settings (pins,
+-- membership, placement) have no counterpart on a regular frame.
+local PRIORITY_LAYOUT = { spacing = 40, unitsPerColumn = 5 }
+local function CopyPrioritySettings(src, dst, scopes, db)
+    local gf = GF()
+    local priority = CopyConf("priority", db)
+    local other = src == "priority" and dst or src
+    local unit = not M.CopyPlan.IsGroup(other)
+    local conf
+    if unit then conf = M.UnitPage.EnsureUnitDB(other, db or M.EnsureDB()) else conf = CopyConf(other, db) end
+    if not conf then return false end
+    local into = dst == "priority"
+    local baseKind = gf.GetPriorityBaseKind() or "party"
+    if scopes.general and not unit then
+        local from, to = into and conf or priority, into and priority or conf
+        if into then
+            local w, h = gf.GetScaledFrameMetrics(src, nil, true)
+            priority.width, priority.height = gf.ResolvePriorityFrameSize({ width = w, height = h })
+        else
+            ExportPrioritySize(gf, priority, baseKind, dst, conf)
+        end
+        for key, limit in pairs(PRIORITY_LAYOUT) do
+            local value = from[key]
+            if value then to[key] = into and math.min(limit, value) or value end
+        end
+        if from.growth then to.growth = from.growth end
+    end
+    if scopes.health or scopes.bar then
+        local base = CopyConf(baseKind, db)
+        local function Transfer(key, field, index)
+            local texture = key == "barTexture" or key == "barBackgroundTexture"
+            local gated = not texture and key ~= "powerBarTexture" and key ~= "powerBarBgTexture"
+            if into then
+                priority[key] = PrioritySourceValue(src, conf, baseKind, base, key, field, unit)
+            else
+                local value = priority[key]
+                if index then value = value and value[index] end
+                local current = AppearanceValue(conf, field)
+                if value == nil then
+                    if base == conf then return end
+                    value = AppearanceValue(base, index and field or key)
+                    if key == "barOutlineThickness" then
+                        local borders = M.UnitEditorOverrides.BorderValues
+                        value = borders(ConfKey(baseKind), base)
+                        current = borders(unit and dst or ConfKey(dst), conf)
+                    elseif value ~= current and (value == nil or current == nil) then
+                        local shared = SharedAppearance(key, field)
+                        if value == nil and current == shared or current == nil and value == shared then return end
+                    end
+                end
+                if value == current then return end
+                conf[field] = value
+                if gated or texture and not unit then
+                    local own = value ~= nil
+                    local mark
+                    if own or conf.hlOverride or texture and conf.barTextureOverride then mark = own end
+                    M.GlobalPage.SetBarKeyOwner(conf, field, mark)
+                end
+                if key == "barBackgroundTexture" then conf.barBgTexture = nil end
+            end
+        end
+        for _, row in ipairs(M.GroupFrameAppearance.rows) do
+            local key = row[1]
+            if key == "barOutlineColor" then
+                -- Priority stores one RGB tuple even when only one channel differs.
+                local rgb, own = {}, false
+                for i, channel in ipairs({ "R", "G", "B" }) do
+                    local field = key .. channel
+                    if into then
+                        rgb[i] = OutlineChannel(conf, field, unit)
+                        own = own or AppearanceValue(conf, field) ~= nil or rgb[i] ~= OutlineChannel(base, field)
+                    else
+                        Transfer(key, field, i)
+                    end
+                end
+                if into then priority.barOutlineColor = own and rgb or nil end
+            elseif not unit or key ~= "barBackgroundTexture" and not row.group then
+                Transfer(key, unit and key == "barTexture" and "healthBarTexture" or key)
+            end
         end
     end
-    if srcConf.hlOverride ~= true then return end
-    for i = 1, #GF_GRADIENT_OWNERSHIP_KEYS do
-        local key = GF_GRADIENT_OWNERSHIP_KEYS[i]
-        dstConf[key] = DeepCopy(srcConf[key])
+    if db then return true end
+    if into then
+        gf.priorityAppearanceRevision = (gf.priorityAppearanceRevision or 0) + 1
+        gf:RequestPriorityApply("copy")
+    elseif unit then
+        M.RequestUnitDomains(dst, "MSUF2_COPY_UNIT", { applyUnit = true, preview = true })
+    else
+        QueueGF(dst, scopes.general and "rebuild" or "visual")
+        RefreshGFPreview()
     end
-    -- The gradient marks name every value the scope's gradient owns (power directions, gradient colours, ...):
-    -- exactly those travel, whatever else the source stores.
-    local owned = srcConf.gradientOverrideKeys
-    if type(owned) ~= "table" then return end
-    for key in pairs(owned) do
-        if type(key) == "string" and not GF_COPY_EXCLUDE[key] then dstConf[key] = DeepCopy(srcConf[key]) end
-    end
+    return true
 end
 --- Copies the chosen categories from srcKind to dstKind. db: a private profile (the Copy window's count and picture):
 --- the copy happens in its tables only and nothing is queued or refreshed. settle() runs after the writes.
 local function CopyGroupSettings(srcKind, dstKind, scopes, db, settle)
     if not (srcKind and dstKind) or srcKind == dstKind then return false end
+    scopes = (type(scopes) == "table") and scopes or NewGFCopyScopes()
+    if srcKind == "priority" or dstKind == "priority" then return CopyPrioritySettings(srcKind, dstKind, scopes, db) end
     local srcConf = CopyConf(srcKind, db)
     local dstConf = CopyConf(dstKind, db)
-    scopes = (type(scopes) == "table") and scopes or NewGFCopyScopes()
     local retainedAuraStyle = scopes.auras and CaptureGroupAuraStyle(dstKind, db) or nil
     local retainedSpellStyle
     if scopes.features and not scopes.aurastyle then
         local gf = GF()
         if gf and type(gf.EnsureSpellIndicatorStyle) == "function" then gf.EnsureSpellIndicatorStyle(dstConf) end
         local current = type(dstConf.spellIndicators) == "table" and dstConf.spellIndicators or nil
-        retainedSpellStyle = current and {
-            iconZoom = DeepCopy(current.iconZoom),
-            iconScale = DeepCopy(current.iconScale),
-            style = DeepCopy(current.style),
-        } or nil
-        if retainedSpellStyle and type(retainedSpellStyle.style) == "table" then
-            retainedSpellStyle.style.iconShape = nil
-        end
+        retainedSpellStyle = current and SpellStyle(current)
     end
     local allowKeys, allowPrefixes, allowTables = {}, {}, {}
     for i = 1, #GF_COPY_CATEGORIES do
@@ -603,6 +830,11 @@ local function CopyGroupSettings(srcKind, dstKind, scopes, db, settle)
             end
         end
     end
+    if scopes.text or scopes.font then
+        if scopes.font and scopes.text then dstConf.fontOverride = srcConf.fontOverride end
+        allowKeys.fontOverride, allowKeys.fontStyle = nil, nil
+        CopyFontFields(srcConf, dstConf, allowKeys)
+    end
     for key, value in pairs(srcConf) do
         if not GF_COPY_EXCLUDE[key] then
             local copy = allowKeys[key] or allowTables[key]
@@ -615,7 +847,7 @@ local function CopyGroupSettings(srcKind, dstKind, scopes, db, settle)
                     end
                 end
             end
-            if copy then dstConf[key] = DeepCopy(value) end
+            if copy and key ~= "hlOverride" and key ~= "hlAggroSize" then dstConf[key] = DeepCopy(value) end
         end
     end
     if scopes.general then
@@ -631,35 +863,30 @@ local function CopyGroupSettings(srcKind, dstKind, scopes, db, settle)
     if scopes.highlight then
         dstConf.targetIndicatorSize = srcConf.targetIndicatorSize
         dstConf.targetIndicatorLayer = srcConf.targetIndicatorLayer
+        if scopes.health then dstConf.hlOverride = srcConf.hlOverride end
         CopyGroupBarsGatedValues(srcConf, dstConf)
     end
     if scopes.health then
+        for _, key in ipairs(HEALTH_GATED) do CopyGated(srcConf, dstConf, key) end
         dstConf.opacityEnabled = srcConf.opacityEnabled
         dstConf.powerBarTexture, dstConf.powerBarBgTexture = srcConf.powerBarTexture, srcConf.powerBarBgTexture
-        -- Texture ownership as GF.ResolveBarTexture reads it: an explicit flag travels as is,
-        -- a texture the source shows through Custom settings becomes explicit, and no flag
-        -- stays no flag, so the destination's Bars page switch keeps governing its textures.
-        local override = srcConf.barTextureOverride
-        if override == nil and srcConf.hlOverride == true then override = true end
-        dstConf.barTextureOverride = override
-        -- Copy the effective texture choice without enabling unrelated highlight overrides.
-        dstConf.barTexture = override and DeepCopy(srcConf.barTexture) or nil
-        dstConf.barBackgroundTexture = override and DeepCopy(srcConf.barBackgroundTexture) or nil
-        dstConf.barBgTexture = override and DeepCopy(srcConf.barBgTexture) or nil
+        CopyGroupTextures(srcConf, dstConf)
+        local overrides = M.UnitEditorOverrides
+        overrides.SetBorders(ConfKey(dstKind), dstConf, overrides.BorderValues(ConfKey(srcKind), srcConf))
     end
     if retainedSpellStyle and type(dstConf.spellIndicators) == "table" then
-        dstConf.spellIndicators.iconZoom = retainedSpellStyle.iconZoom
-        dstConf.spellIndicators.iconScale = retainedSpellStyle.iconScale
-        dstConf.spellIndicators.style = retainedSpellStyle.style
+        ApplySpellStyle(dstConf.spellIndicators, retainedSpellStyle)
     end
-    if retainedAuraStyle then ApplyGroupAuraStyleSnapshot(dstKind, retainedAuraStyle, nil, db) end
+    if retainedAuraStyle then ApplyGroupAuraStyleSnapshot(dstKind, retainedAuraStyle, db) end
     if scopes.aurastyle then
-        CopyGroupAuraStyle(srcKind, dstKind, db)
+        ApplyGroupAuraStyleSnapshot(dstKind, CaptureGroupAuraStyle(srcKind, db), db)
         CopyGroupSpellIndicatorStyle(srcKind, dstKind, db)
     end
     if settle then settle() end
     local partner = (dstKind == "raid" and "mythicraid") or (dstKind == "mythicraid" and "raid") or nil
-    if partner and partner ~= srcKind and (scopes.auras or scopes.aurastyle) then MirrorSharedGroupAuras(dstKind, partner, scopes, db) end
+    if partner and partner ~= srcKind and (scopes.auras or scopes.aurastyle) then
+        MirrorSharedGroupAuras(dstKind, partner, scopes, db, settle ~= nil)
+    end
     if db then return true end
     if scopes.features or scopes.aurastyle then
         local gf = GF()
@@ -713,7 +940,8 @@ M.Assign(GroupPage, {
     FrameProvider = FrameProvider, FrameProviderTooltip = FrameProviderTooltip, SetFrameProvider = SetFrameProvider,
     RaidManagerMode = RaidManagerMode, SetRaidManagerMode = SetRaidManagerMode,
     GF_COPY_CATEGORIES = GF_COPY_CATEGORIES, NewGFCopyScopes = NewGFCopyScopes, CopyGroupSettings = CopyGroupSettings,
-    SyncLookToAllGroups = SyncLookToAllGroups, MirrorSharedGroupAuras = MirrorSharedGroupAuras,
+    CopyPrioritySettings = CopyPrioritySettings, SyncLookToAllGroups = SyncLookToAllGroups, FrameSizeLimits = FrameSizeLimits,
+    EachHighlightField = EachHighlightField, MirrorSharedGroupAuras = MirrorSharedGroupAuras,
     ResolveControlMeta = ResolveGroupControlMeta,
 })
 

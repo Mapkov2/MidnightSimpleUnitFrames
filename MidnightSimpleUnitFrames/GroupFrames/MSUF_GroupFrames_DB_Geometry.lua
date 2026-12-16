@@ -365,13 +365,13 @@ function GF.ScaleFrameValue(kind, value, minValue)
     return GF.ScaleValue(value, scale, minValue)
 end
 
-function GF.GetScaledFrameMetrics(kind, count)
+function GF.GetScaledFrameMetrics(kind, count, readOnly)
     local conf = GF.GetConf(kind)
     local isRaidLike = IsRaidLikeKind(kind)
     if not conf then
         return isRaidLike and 80 or 120, isRaidLike and 32 or 40, 1, 1
     end
-    local scale = GF.ApplyFrameScale(kind)
+    local scale = readOnly and GF.ResolveFrameScale(kind) or GF.ApplyFrameScale(kind)
     local w = GF.ScaleValue(tonumber(conf.width) or (isRaidLike and 80 or 120), scale, 1)
     local h = GF.ScaleValue(tonumber(conf.height) or (isRaidLike and 32 or 40), scale, 1)
     local tier = GF.GetLayoutTier(kind, count)
@@ -436,8 +436,6 @@ function GF.ResolveGroupSizeKeys(kind, conf, count)
     return widthKey, heightKey
 end
 
--- Zero keeps the active group's dimensions; explicit sizes belong only to
--- duplicate Priority frames and never rewrite the inherited appearance table.
 --- `kind` names the scope `conf` belongs to; callers that compile a scope pass
 --- it. Without it the scope is recovered from the conf table's identity.
 function GF.GetResizeScale(conf, kind)
@@ -447,13 +445,17 @@ function GF.GetResizeScale(conf, kind)
     return math_max(.25, math_min(3, w / math_max(1, baseW), h / math_max(1, baseH)))
 end
 
-function GF.GetPriorityFrameMetrics(kind)
-    local w, h = GF.GetScaledFrameMetrics(kind)
-    local conf = GF.GetPriorityConf and GF.GetPriorityConf() or {}
+-- Zero keeps the active group's already scaled dimensions.
+function GF.ResolvePriorityFrameSize(conf, w, h)
     local width, height = tonumber(conf.width) or 0, tonumber(conf.height) or 0
     if width > 0 then w = math_floor(math.max(20, math.min(500, width)) + .5) end
     if height > 0 then h = math_floor(math.max(10, math.min(200, height)) + .5) end
     return w, h
+end
+
+function GF.GetPriorityFrameMetrics(kind)
+    local conf = GF.GetPriorityConf and GF.GetPriorityConf() or PRIORITY_DEFAULTS
+    return GF.ResolvePriorityFrameSize(conf, GF.GetScaledFrameMetrics(kind))
 end
 
 function GF.GetScaledPowerHeight(kind)

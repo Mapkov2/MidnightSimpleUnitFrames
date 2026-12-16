@@ -192,6 +192,7 @@ local function BackgroundColorMode(conf, cache, general)
   return "custom"
 end
 
+local INHERITED_BAR = {}
 local function ApplyFixedBarColor(out, conf, cache, general, mode)
   if mode == "dark" then
     local gray = Num(general and (general.darkBarGray or general.darkBgBrightness), 0.07)
@@ -212,8 +213,11 @@ local function ResolveHealthVisual(conf, out)
   local cache = SettingsCache()
   local general = GeneralDB()
   local mode = NormalizeHealthMode(conf.gfBarMode)
+  local fixed = conf
   if not mode then
-    mode = GlobalHealthMode(cache, general) or NormalizeHealthMode(conf.healthColorMode) or "class"
+    mode = GlobalHealthMode(cache, general)
+    -- Keep local swatches for switching back, but inherit the color along with the shared mode.
+    if mode then fixed = INHERITED_BAR else mode = NormalizeHealthMode(conf.healthColorMode) or "class" end
   end
   local gradient = cache or general or conf
   local fillMode = conf.barBgFillMode or cache and cache.barBgFillMode or general and general.barBgFillMode
@@ -243,7 +247,7 @@ local function ResolveHealthVisual(conf, out)
   out.gradientHighG = Num(conf.healthGradientHighG or gradient.healthGradientHighG, 1)
   out.gradientHighB = Num(conf.healthGradientHighB or gradient.healthGradientHighB, 0)
   if mode == "dark" or mode == "unified" then
-    ApplyFixedBarColor(out, conf, cache, general, mode)
+    ApplyFixedBarColor(out, fixed, cache, general, mode)
   elseif mode == "gradient" or mode == "class" then
     out.r = Num(cache and cache.unifiedBarR or general and general.unifiedBarR, out.r)
     out.g = Num(cache and cache.unifiedBarG or general and general.unifiedBarG, out.g)

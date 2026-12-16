@@ -68,8 +68,8 @@ local _, _, _, _, before = ui.inspectorPanel:GetPointByName("TOPLEFT")
 s.mw:RunTimers()
 Check(s.decodes == 1 and Button(ui) == 4, "the next frame shows " .. tostring(Button(ui)) .. ", not the part's 4 changes")
 local _, _, _, _, top = ui.inspectorPanel:GetPointByName("TOPLEFT")
--- A home has no Basics switch under its title: its rows start right under the title row, and the button moves them not.
-Check(top == (ui.homes and -40 or -72) and top == before, "the rows stay at " .. tostring(top) .. " under the compact header")
+-- The picture aligns both columns under a 38-pixel title with 8 pixels on each side. The delayed reset must not shift either row.
+Check(ui.homes and ui.listTop == 54 and top == -54 and top == before, "the rows moved or missed the home header at " .. tostring(top))
 Check(ui.mod.adapter.ResetPart.Count(ui, ui.partByKey["Whole group"]) == 4, "the count asked directly is not the part's 4 changes")
 s.M.SelectPage("home")
 s.mw:RunTimers()

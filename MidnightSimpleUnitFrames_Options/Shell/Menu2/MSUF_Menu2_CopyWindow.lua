@@ -67,8 +67,8 @@ end
 local spent, pending = 0, false
 local function Budget(count, src, dst, only)
     local manual = state.manual
-    local n, trial, _, cost = count(src, dst, manual, only, true)
-    if n then return n, trial end
+    local n, trial, paths, cost = count(src, dst, manual, only, true)
+    if n then return n, trial, paths end
     -- What the run the count needs costs (its categories, with the chips a share counts before this one).
     cost = cost or 1
     if spent > 0 and spent + cost > RUNS_PER_FRAME then
@@ -76,10 +76,10 @@ local function Budget(count, src, dst, only)
         return nil
     end
     spent = spent + cost
-    n, trial = count(src, dst, manual, only)
+    n, trial, paths = count(src, dst, manual, only)
     -- A chip's share may need a second run.
     if n == nil then pending = true end
-    return n, trial
+    return n, trial, paths
 end
 local function Try(src, dst, only) return Budget(Plan.Try, src, dst, only) end
 -- A chip's share of the copy from src to dst and the sizes it holds back (Plan.Share), counted once per set of ticks.
@@ -95,15 +95,15 @@ local function Share(src, dst, chip)
         bySrc[dst] = byDst
     end
     local share = byDst[chip]
-    if share then return share[1], share[2] end
+    if share then return share[1], share[2], share[3] end
     -- Past the budget even asking what is counted costs too much over all chips and frames: next frame.
     if spent >= RUNS_PER_FRAME then
         pending = true
         return nil
     end
-    local n, back = Budget(Plan.Share, src, dst, chip)
-    if n then byDst[chip] = { n, back } end
-    return n, back
+    local n, back, paths = Budget(Plan.Share, src, dst, chip)
+    if n then byDst[chip] = { n, back, paths } end
+    return n, back, paths
 end
 
 local function NewCard(index)
@@ -117,7 +117,7 @@ local function NewCard(index)
     card.name = Text(card, "GameFontNormal", T.colors.title, "control")
     card.name:SetPoint("LEFT", card.mark, "RIGHT", 6, 0)
     card.name:SetPoint("RIGHT", card, "RIGHT", -6, 0)
-    -- Two lines: "Gets the new colors · Has no castbar" is longer than a card.
+    -- Leave room for a second line when the frame lacks a selected part.
     card.line = Text(card, "GameFontHighlightSmall", T.colors.muted)
     card.line:SetPoint("TOPLEFT", card, "TOPLEFT", 28, -(PIC_H + 30))
     card.line:SetPoint("RIGHT", card, "RIGHT", -6, 0)
@@ -312,28 +312,12 @@ local function PaintFromCards(list, choice)
 end
 
 -- The card line of Copy to…: what the frame gets, what it cannot take, whether it is off.
-local function ToLine(dst, n, class)
-    local line
-    if n == nil or n == 0 then
-        line = Changes(n)
-    elseif class == "same" then
-        line = M.Format("Will look like %s", Plan.Label(state.scope))
-    else
-        local extra, count = nil, 0
-        for _, chip in ipairs(Plan.CHIPS) do
-            if state.manual[chip.id] and not chip.rule and Plan.Offers(state.scope, dst, chip) then
-                extra, count = chip, count + 1
-            end
-        end
-        if count == 1 then
-            line = M.Format("Gets the new colors and %s", M.Tr(extra.label):lower())
-        elseif count > 1 then
-            line = M.Format("Gets the new colors and %d more parts", count)
-        else
-            line = M.Tr("Gets the new colors")
-        end
+local function ToLine(dst, n, part)
+    local line = Changes(n)
+    if n and n > 0 then
+        if part then line = M.Tr(part.label) end
+        line = Join(line, Plan.Note(state.scope, dst, state.manual))
     end
-    if n and n > 0 then line = Join(line, Plan.Note(state.scope, dst, state.manual)) end
     return Join(line, not Plan.FrameOn(dst) and M.Tr("Off") or nil)
 end
 local function Head(index, title, rest, y)
@@ -367,9 +351,9 @@ local function PaintToCards(list)
         if #scopes > 0 then
             heads = heads + 1
             if group == 1 then
-                Head(heads, M.Format("Same size as %s", Plan.Label(state.scope)), M.Tr("gets everything"), y)
+                Head(heads, M.Format("Same size as %s", Plan.Label(state.scope)), "", y)
             else
-                Head(heads, M.Tr(smaller and "Smaller frames" or "Other sizes"), M.Tr("get colors and textures, keep their own texts and size"), y)
+                Head(heads, M.Tr(smaller and "Smaller frames" or "Other sizes"), "", y)
             end
             y = y + 22
             local span = group == 1 and 2 or 1
@@ -384,7 +368,7 @@ local function PaintToCards(list)
                 card.mark:Show()
                 PaintMark(card.mark, state.picked[dst] == true)
                 card:SetActive(state.picked[dst] == true)
-                card.line:SetText(ToLine(dst, n, group == 1 and "same" or "other"))
+                card.changes = n
                 card.picture:SetMuted(n == 0)
             end
             y = y + math.ceil(#scopes / perRow) * (CARD_H + GAP) + 4
@@ -398,16 +382,27 @@ end
 -- The chips of the copies the window would run ({ src, dst } each): a chip shows where it would change something (the
 -- size chips and the player's ticks always), ticked when a copy takes it. Its count is its share of the copies' counts
 -- (the ticked chips' counts add up to them), or what ticking it would add; and the size chip it holds sizes back for.
-local function ChipStates(copies)
+local function ChipStates(copies, parts)
     local states = {}
     for _, chip in ipairs(Plan.CHIPS) do
+        local raidPaths, raidTakes
         local offered, on, potential, effective, counting, holder = false, false, 0, 0, false, nil
         for _, pair in ipairs(copies) do
             if Plan.Offers(pair[1], pair[2], chip) then
                 offered = true
                 local takes = Plan.ChipOn(chip, Plan.SizeClass(pair[1], pair[2]) == "same", state.manual)
                 on = on or takes
-                local n, back = Share(pair[1], pair[2], chip)
+                local n, back, paths = 0, 0
+                if takes or not chip.size then n, back, paths = Share(pair[1], pair[2], chip) end
+                if parts and takes and n and n > 0 and n == pair.total then parts[pair[2]] = chip end
+                if paths then
+                    if raidPaths and raidTakes == takes then
+                        for path in pairs(paths) do
+                            if raidPaths[path] then n = n - 1 end
+                        end
+                    end
+                    raidPaths, raidTakes = paths, takes
+                end
                 counting = counting or n == nil
                 potential = potential + (n or 0)
                 if takes then
@@ -423,7 +418,7 @@ local function ChipStates(copies)
             end
         end
         -- A chip still being counted stays (its count is nil).
-        if offered and (chip.size or counting or potential ~= 0 or state.manual[chip.id] == true) then
+        if offered and (chip.size or counting or potential ~= 0 or state.manual[chip.id] ~= nil) then
             states[#states + 1] = { chip, on, not counting and (on and effective or potential) or nil, holder }
         end
     end
@@ -555,7 +550,13 @@ local function PickedCopies(list)
             local pair = { state.scope, dst }
             picked[#picked + 1] = pair
             local n = Plan.Try(state.scope, dst, state.manual, nil, true)
-            if n == nil then counting = true elseif n > 0 then changed[#changed + 1] = pair end
+            pair.total = n
+            if n == nil then
+                counting = true
+            elseif n > 0 then
+                -- Resolve Priority against the same base as its trial, before a second pick can change that group.
+                if dst == "priority" then table.insert(changed, 1, pair) else changed[#changed + 1] = pair end
+            end
         end
     end
     return picked, changed, counting
@@ -565,7 +566,11 @@ local function PaintTo(list)
     popup.heading:SetText("")
     local height = PaintToCards(list)
     local copies, changed, counting = PickedCopies(list)
-    Layout(height, false, ChipStates(copies), nil)
+    local parts = {}
+    Layout(height, false, ChipStates(copies, parts), nil)
+    for _, card in ipairs(popup.cards) do
+        if card:IsShown() then card.line:SetText(ToLine(card.scope, card.changes, parts[card.scope])) end
+    end
     local copied = #changed
     popup.run:SetText(copied == 1 and M.Format("Copy to %s", Plan.Label(changed[1][2])) or M.Format("Copy to %d frames", copied))
     W.SetControlEnabled(popup.run, copied > 0 and not counting)

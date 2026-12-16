@@ -57,7 +57,6 @@ local COPY_TEXT_FIELDS = WL [[
     nameTextMouseover hpTextMouseover powerTextMouseover
     nameTextMouseoverFadeIn nameTextMouseoverFadeOut hpTextMouseoverFadeIn hpTextMouseoverFadeOut powerTextMouseoverFadeIn powerTextMouseoverFadeOut
     showName showHP showPower showPowerText nameTextAnchor nameOffsetX nameOffsetY nameFontSize
-    showRaidGroupInName raidGroupNameAnchor raidGroupNameOffsetX raidGroupNameOffsetY raidGroupNameLayer raidGroupNameStyle
     hpOffsetX hpOffsetY hpFontSize hpTextMode textLeft textCenter textRight
     hpTextLeftHidePercentSymbol hpTextCenterHidePercentSymbol hpTextRightHidePercentSymbol
     hpTextLeftAbsorbIcon hpTextCenterAbsorbIcon hpTextRightAbsorbIcon
@@ -93,14 +92,17 @@ local COPY_TEXT_FIELDS = WL [[
 --- Mirrors DIRECT_TEXT_LAYOUTS in UnitFrames/Engine/MSUF_UF_Config.lua.
 AppendCombinedFields(COPY_TEXT_FIELDS, "direct", WL [[Name HealthLeft HealthCenter HealthRight PowerLeft PowerCenter PowerRight]],
     WL [[Point RelativePoint OffsetX OffsetY Color]])
-local COPY_INDICATOR_FIELDS = M.CopyFieldsFromSpecs(STATUS_CONTROLS, "leader assist raidmarker raidgroupname eliteicon", nil,
-    "show iconStyle customIcon x y anchor size layer symbol")
-local COPY_STATUSICON_FIELDS = M.CopyFieldsFromSpecs(STATUS_CONTROLS,
-    "level raceText classText statusText statusGhostText statusAFKText statusAFKTimer statusDNDText statusCombat "
-        .. "statusResting statusIncomingRes statusPvp statusPetHappiness statusThreat statusConsumptionText stance",
-    "stateIconsTestMode statusIconsTestMode stateIconsAlpha statusIconsAlpha statusTextEnabled "
-        .. "levelIndicatorDifficultyColor levelIndicatorForeverBadge threatIndicatorColorCurve threatIndicatorBackground",
-    "show iconStyle customIcon x y anchor size layer symbol")
+local COPY_STATUSICON_FIELDS = WL [[stateIconsTestMode statusIconsTestMode stateIconsAlpha statusIconsAlpha statusTextEnabled
+    levelIndicatorDifficultyColor levelIndicatorForeverBadge]]
+local SCOPED_ICONS = {}
+for _, spec in ipairs(STATUS_CONTROLS) do
+    local fields = COPY_STATUSICON_FIELDS
+    if spec.allowed then
+        fields = spec.value == "statusThreat" and WL("threatIndicatorColorCurve threatIndicatorBackground") or {}
+        SCOPED_ICONS[#SCOPED_ICONS + 1] = { allowed = spec.allowed, fields = fields }
+    end
+    M.CopyFieldsFromSpecs({ spec }, spec.value, fields, "show iconStyle customIcon x y anchor size layer symbol")
+end
 --- Most fields below "healthColorMode" are the per-unit Bars override scope (gated by
 --- hlOverride, see MSUF_Menu2_Bindings BARS_SCOPE_KEYS). UnitFrame Dispel Overlay/Symbol
 --- are the deliberate exception: they are copied with Frame settings but stay owned by
@@ -170,23 +172,25 @@ local AURA_ARENA_RUNTIME_UNITS = (function()
     return units
 end)()
 local UF_COPY_CATEGORIES = {
-    { key = "basics",       label = "Basics",     default = true, description = "Copies the frame toggle, fill direction and health coloring, plus " ..
+    { key = "basics",       keys = COPY_FRAME_BASIC_FIELDS, label = "Basics",     default = true,
+        description = "Copies the frame toggle, fill direction and health coloring, plus " ..
         "this unit's Bars overrides: bar textures, outline, highlight priority, gradient, absorb and heal prediction." },
-    { key = "text",         label = "Text",             default = true, description = "Copies every text slot with its content, size and position, " ..
+    { key = "text",         keys = COPY_TEXT_FIELDS, label = "Text",             default = true,
+        description = "Copies every text slot with its content, size and position, " ..
         "plus this unit's font overrides: font, outline, shadow, text color and name shortening." },
-    { key = "portrait",     label = "Portrait",         default = true },
-    { key = "power",        label = "Power bar",        default = true },
+    { key = "portrait",     keys = COPY_PORTRAIT_FIELDS, label = "Portrait",         default = true },
+    { key = "power",        keys = COPY_POWER_BAR_FIELDS, label = "Power bar",        default = true },
     { key = "auras",        label = "Aura Options",     default = true, description = "Copies this UnitFrame's Aura visibility, layout, filters, " ..
         "blacklists, Custom Aura setup and tracked spells. Aura Style and the global Appearance theme remain unchanged." },
     { key = "aurastyle",    label = "Aura Style",       default = true, description = "Copies this UnitFrame's Buff, Debuff, Custom Aura, Player " ..
         "Defensive and Dots on Target presentation, including text, swipe, icon zoom, duration bars, Pandemic and Full-Frame effects. Aura Options " ..
         "and the global Appearance theme remain unchanged." },
-    { key = "castbar",      label = "Castbar",          default = true },
-    { key = "status",       label = "Status icons",     default = true },
-    { key = "load",         label = "Visibility",  default = true },
-    { key = "transparency", label = "Opacity",          default = true },
-    { key = "texlayer",     label = "Texture layer",    default = true },
-    { key = "layout",       label = "Frame size",       default = false,
+    { key = "castbar",      suffixes = CASTBAR_COPY_SUFFIXES, label = "Castbar",          default = true },
+    { key = "status",       keys = COPY_STATUSICON_FIELDS, scoped = SCOPED_ICONS, label = "Status icons",     default = true },
+    { key = "load",         keys = COPY_LOAD_CONDITION_FIELDS, label = "Visibility",  default = true },
+    { key = "transparency", keys = COPY_TRANSPARENCY_FIELDS, label = "Opacity",          default = true },
+    { key = "texlayer",     keys = COPY_TEXLAYER_FIELDS, label = "Texture layer",    default = true },
+    { key = "layout",       keys = COPY_LAYOUT_FIELDS, label = "Frame size",       default = false,
         description = "Copies the frame width and height only. Position and anchoring never travel with a copy; place frames in MSUF Edit Mode." },
 }
 local function NewCopyScopeDefaults()
@@ -432,32 +436,95 @@ local function CopyAuras3UnitSettings(db, src, dst, live)
     if destinationStyle and type(model.ApplyUnitStyleSnapshot) == "function" then
         model.ApplyUnitStyleSnapshot(dst, destinationStyle)
     end
-    if live then ApplyAuras3Unit(dst) end
     return true
 end
-local function CopyAuras3UnitStyle(src, dst, live)
-    src, dst = CanonUnitKey(src), CanonUnitKey(dst)
-    if not AURA_COPY_UNITS[src] or not AURA_COPY_UNITS[dst] then return false end
-    local a3 = MSUF and MSUF.MSUF_Auras3
-    local model = a3 and a3.MenuModel
-    if not (model and type(model.CopyUnitStyle) == "function") then return false end
-    if model.CopyUnitStyle(src, dst) ~= true then return false end
-    if live then ApplyAuras3Unit(dst) end
-    return true
-end
--- The aura copies of a private profile: the aura model reads db for the call. The row guard heals a raise half way
--- (UnitEditorAuraRows.Heal clears the read profile on the next frame).
-local function CopyAurasInto(db, copy, src, dst)
+-- Migrate before taking the destination snapshot. A partial item would suppress the legacy reader forever.
+function UnitPage.MaterializeCopyContainers(db, dst, live)
+    local auras = db.auras3
+    local legacy = auras and auras.customDisplays
+    if type(legacy) ~= "table" then return false end
+    local records = auras.customContainers and auras.customContainers.perUnit
+    if records and type(records[dst]) == "table" and records[dst]._msufA3CustomContainersMigrated_v1 then return false end
+    local record = legacy.perUnit and legacy.perUnit[dst]
+    local items = record and record.override == true and record.items or legacy.shared and legacy.shared.items
+    if type(items) ~= "table" or #items == 0 then return false end
     local model = MSUF.MSUF_Auras3 and MSUF.MSUF_Auras3.MenuModel
-    if not model then return copy(db, src, dst, false) end
-    local prior, guard = model.editorReadProfile, M.UnitEditorRows.Guard
-    model.editorReadProfile = db
-    if not guard.on then guard.Watch() end
-    local copied = copy(db, src, dst, false)
+    if not model or not model.CustomContainers then return false end
+    local prior = model.editorReadProfile
+    if not live then
+        local guard = M.UnitEditorRows.Guard
+        if not guard.on then guard.Watch() end
+        model.editorReadProfile = db
+    end
+    model.CustomContainers(dst, true)
     model.editorReadProfile = prior
-    return copied
+    return true
 end
-local function CopyAuraStyleWith(_, src, dst, live) return CopyAuras3UnitStyle(src, dst, live) end
+
+-- Both aura readers materialize whole containers. Keep only the selected half, including on a sparse profile.
+local function MergeContainerStyle(model, options, style)
+    options = options or {}
+    options.items = options.items or {}
+    for index = 1, model.CustomContainerMax() do
+        local item = options.items[index]
+        local look = style and style.items and style.items[index]
+        if item or look then
+            item = item or {}
+            options.items[index] = item
+            item.frame = look and look.frame
+            item._msufA3LocalStyleFromShared_v1 = look and look._msufA3LocalStyleFromShared_v1
+            item.placed = item.placed or {}
+            for key in pairs(model.CustomContainerStylePlacedKeys) do
+                item.placed[key] = look and look.placed and look.placed[key]
+            end
+        end
+    end
+    return options
+end
+local function CopyAurasInto(db, scopes, src, dst, live)
+    if not AURA_COPY_UNITS[src] or not AURA_COPY_UNITS[dst] then return false, false end
+    local model = MSUF.MSUF_Auras3 and MSUF.MSUF_Auras3.MenuModel
+    if not model then
+        local copied = scopes.auras and CopyAuras3UnitSettings(db, src, dst, live) or false
+        if copied and live then ApplyAuras3Unit(dst) end
+        return copied, false
+    end
+    local prior, guard = model.editorReadProfile, M.UnitEditorRows.Guard
+    if not live then
+        model.editorReadProfile = db
+        if not guard.on then guard.Watch() end
+    end
+    UnitPage.MaterializeCopyContainers(db, dst, live)
+    local containers = db.auras3 and db.auras3.customContainers
+    local raw = containers and containers.perUnit
+    local source, saved = raw and raw[src], raw and raw[dst]
+    if source then raw[src] = DeepCopy(source) end
+    if saved and not (scopes.auras and scopes.aurastyle) then raw[dst] = DeepCopy(saved) end
+    local auras = model.EnsureDB()
+    local records, flags = auras.customContainers.perUnit, {}
+    -- Style application recomputes all three switches. Layout belongs to options, even on units
+    -- with no saved layout yet. The style switch belongs to appearance alone.
+    local layout = scopes.auras and auras.perUnit[AuraRuntimeSource(src)]
+    ForEachAuraRuntimeTarget(dst, function(unit)
+        local old = auras.perUnit[unit] or {}
+        local owner = scopes.auras and (layout or {}) or old
+        flags[unit] = { layout = owner.overrideLayout, shared = owner.overrideSharedLayout, style = old.overrideStyle }
+    end)
+    local options = scopes.auras and CopyAuras3UnitSettings(db, src, dst, live) or false
+    local style = scopes.aurastyle and type(model.CopyUnitStyle) == "function" and model.CopyUnitStyle(src, dst) or false
+    if style and not options then records[dst] = MergeContainerStyle(model, saved, records[dst]) end
+    if options and not style then records[dst] = MergeContainerStyle(model, records[dst], saved) end
+    for unit, savedFlags in pairs(flags) do
+        local target = auras.perUnit[unit]
+        if target then
+            target.overrideLayout, target.overrideSharedLayout = savedFlags.layout, savedFlags.shared
+            if not style then target.overrideStyle = savedFlags.style end
+        end
+    end
+    if not live then model.editorReadProfile = prior end
+    if live and (options or style) then ApplyAuras3Unit(dst) end
+    return options, style, records, source
+end
 local AURA_COPY_SCOPE_KEYS = { auras = true, aurastyle = true }
 local function SelectedCopyScopeState(scopes)
     local anySelected, nonAuraSelected, nonCastbarSelected = false, false, false
@@ -512,12 +579,9 @@ local function CopyOne(db, src, srcKey, toKey, scopes, live, settle)
     if scopes.portrait then CopyFields(dst, src, COPY_PORTRAIT_FIELDS) end
     if scopes.power then CopyPowerBarFields(db, dst, src, srcKey, dstKey) end
     local copiedAuraOptions, copiedAuraStyle = false, false
-    if live then
-        copiedAuraOptions = scopes.auras and CopyAuras3UnitSettings(db, srcKey, dstKey, true) or false
-        copiedAuraStyle = scopes.aurastyle and CopyAuras3UnitStyle(srcKey, dstKey, true) or false
-    else
-        copiedAuraOptions = scopes.auras and CopyAurasInto(db, CopyAuras3UnitSettings, srcKey, dstKey) or false
-        copiedAuraStyle = scopes.aurastyle and CopyAurasInto(db, CopyAuraStyleWith, srcKey, dstKey) or false
+    local records, source
+    if scopes.auras or scopes.aurastyle then
+        copiedAuraOptions, copiedAuraStyle, records, source = CopyAurasInto(db, scopes, srcKey, dstKey, live)
     end
     local copiedAuras = copiedAuraOptions or copiedAuraStyle
     result.auraOptionsApplied = copiedAuraOptions == true
@@ -529,6 +593,7 @@ local function CopyOne(db, src, srcKey, toKey, scopes, live, settle)
         or (result.castbarRequested and result.castbarSupported)
         or copiedAuras
     if not copiedAny then
+        if records then records[srcKey] = source end
         if result.castbarSkipped then
             result.reason = "unsupported_castbar_scope"
         else
@@ -537,8 +602,10 @@ local function CopyOne(db, src, srcKey, toKey, scopes, live, settle)
         return false, result
     end
     if scopes.status then
-        CopyFields(dst, src, COPY_INDICATOR_FIELDS)
         CopyFields(dst, src, COPY_STATUSICON_FIELDS)
+        for _, icon in ipairs(SCOPED_ICONS) do
+            if icon.allowed(srcKey) and icon.allowed(dstKey) then CopyFields(dst, src, icon.fields) end
+        end
         if SupportsPVPFactionBadge(srcKey) and SupportsPVPFactionBadge(dstKey) then
             dst.pvpIndicatorShowOpenWorldFaction = src.pvpIndicatorShowOpenWorldFaction
         end
@@ -554,24 +621,27 @@ local function CopyOne(db, src, srcKey, toKey, scopes, live, settle)
     if scopes.texlayer then CopyFields(dst, src, COPY_TEXLAYER_FIELDS) end
     if scopes.layout then CopyFields(dst, src, COPY_LAYOUT_FIELDS) end
     if settle then settle() end
+    -- Enabling a Dispel sensor can seed Player's defensive container again. Restore the source after that last read.
+    if records then records[srcKey] = source end
     if live and result.castbarApplied then
         MSUF.Castbars.Config.Invalidate()
         MSUF.Require("MSUF_UpdateCastbarWidthSourceSync", SELF)(g, dstKey)
     end
     if live then
+        local sizes = settle and scopes.layout
         M.RequestUnitDomains(dstKey, "MSUF2_COPY_UNIT", {
             preview = true,
-            text = scopes.text or scopes.status,
-            power = scopes.power,
+            text = scopes.text or scopes.status or sizes,
+            power = scopes.power or sizes,
             alpha = scopes.transparency,
-            castbar = result.castbarApplied == true,
+            castbar = result.castbarApplied == true or sizes and result.castbarSupported,
             -- Basics carries the Dispel border, overlay and symbol, which the aura runtime draws (and may turn the sensor on).
-            auras = copiedAuras or scopes.basics == true,
+            auras = copiedAuras or scopes.basics == true or sizes and result.auraSupported,
             --- Text carries this unit's font override scope, which needs the font runtime
             --- rebuilt for the destination rather than a plain layout pass.
             fonts = scopes.text,
         })
-        if scopes.status then MSUF.Require("MSUF_RefreshStatusIndicators", SELF)(dstKey, "MSUF2_COPY_UNIT_STATUS") end
+        if scopes.status or sizes then MSUF.Require("MSUF_RefreshStatusIndicators", SELF)(dstKey, "MSUF2_COPY_UNIT_STATUS") end
     end
     result.applied = true
     return true, result
