@@ -1,0 +1,787 @@
+-- Looks for all frames (Unit Frames > All frames, Group Frames > All groups): a look changes exactly its look settings.
+--   lua tools/tests/menu_looks_smoke.lua <repo root> <Mainline|Forever|...> [suite root]
+-- Without a Suite root the Suite checkout next to the repository is used when it exists; else the Suite presets are left out
+-- and a made-up look stands in (every number and switch of a profile changed, so every family of keys is exercised).
+local root = assert(arg[1], "repository root required"):gsub("\\", "/"):gsub("/$", "")
+local client = arg[2] or "Mainline"
+local suiteRoot = arg[3]
+if not suiteRoot then
+    local probe = io.open(root .. "/../MSUF-Suite/MSUF_Suite_Presets/WayfarerFactory.lua", "rb")
+    if probe then probe:close() suiteRoot = root .. "/../MSUF-Suite" end
+end
+local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local Emulator = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
+local w = World.Open(root, client, { beforeCore = function(world)
+    World.InstallNativeUnitInputs(world)
+    world.env.C_EncodingUtil = Emulator.New()
+    local enum = world.env.Enum
+    enum.CompressionMethod, enum.CompressionLevel = Emulator.CompressionMethod, Emulator.CompressionLevel
+end, clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true })
+local env, core, M = w.env, w.core, w.M
+local Looks, Rules, Fields = M.Looks, M.LookRules, core.ProfileFields
+local function Check(ok, message) if not ok then error(client .. ": " .. message, 2) end return ok end
+local function Profile() return core.ProfileVariants.BaseSnapshot(env.MSUF_DB, true) end
+
+-- The look of a changed path: the class of its first prefix a rule names.
+local function ClassOf(path)
+    local first, rest = path:match("^([^.]+)%.?(.*)$")
+    local family = Rules.roots[first]
+    if not family then return Looks.Classify("root", first), first end
+    local prefix
+    for part in rest:gmatch("[^.]+") do
+        prefix = prefix and prefix .. "." .. part or part
+        local class = Looks.Classify(family, prefix)
+        if class then return class, first end
+    end
+    return nil, first
+end
+-- A group's ownership flag of a kept font value (fontStyle.<key>) may be written only to keep the value its own or
+-- inherited as before, when the look's shared fontOverride flag changes.
+local function KeptOwner(before, after, path)
+    local root, key = path:match("^(gf_[^.]+)%.fontStyle%.([^.]+)$")
+    if not root or Rules.roots[root] ~= "group" or Looks.Classify("group", key) ~= "keep" then return false end
+    local Owned = core.UF.FontKeyOwned
+    return Owned(before[root], key) == Owned(after[root], key)
+end
+local function Diff(a, b, prefix, out)
+    for key, value in pairs(a) do
+        local path = prefix and prefix .. "." .. tostring(key) or tostring(key)
+        if type(value) == "table" and type(b[key]) == "table" then Diff(value, b[key], path, out)
+        elseif not Fields.Equal(value, b[key]) then out[path] = true end
+    end
+    for key, value in pairs(b) do
+        local path = prefix and prefix .. "." .. tostring(key) or tostring(key)
+        if a[key] == nil then
+            if type(value) == "table" then Diff({}, value, path, out) else out[path] = true end
+        end
+    end
+    return out
+end
+
+------------------------------------------------------------------ looks
+local presets = {}
+local suiteLooks = {}
+if suiteRoot then
+    local P = {}
+    for _, file in ipairs({ "ModernDark", "Blizzard", "Wayfarer", "Yulu" }) do
+        assert(loadfile(suiteRoot .. "/MSUF_Suite_Presets/" .. file .. "Factory.lua"))("MSUF_Suite_Presets", P)
+    end
+    presets = { { key = "modernDark", compact = P.ModernDarkUnitFramesCompact }, { key = "wayfarer", compact = P.WayfarerFramesCompact },
+        { key = "yulu", compact = P.YuluFramesCompact }, { key = "blizzard", compact = P.BlizzardFramesCompact } }
+    suiteLooks = { "modernDark", "wayfarer", "yulu", "blizzard" }
+end
+-- The made-up look: every number one higher and every switch turned, exported like a profile string.
+local factory = Profile()
+local function Mutate(t)
+    for key, value in pairs(t) do
+        if type(value) == "number" then t[key] = value + 1
+        elseif type(value) == "boolean" then t[key] = not value
+        elseif type(value) == "table" then Mutate(value) end
+    end
+end
+local made = M.DeepCopy(factory)
+-- Gameplay helpers and menu preferences stay: the harness has no spec data, and the menu writes its own window back.
+for root, value in pairs(made) do
+    if type(value) == "table" and root ~= "gameplay" and root ~= "general" then Mutate(value) end
+end
+for key, value in pairs(made.general) do
+    if Fields.GeneralOwner(key) ~= "profile" then
+        local one = { value }
+        Mutate(one)
+        made.general[key] = one[1]
+    end
+end
+made._msufProfileSchema, made._msufStateSchema = factory._msufProfileSchema, factory._msufStateSchema
+-- Like an import: the profile runtime starts a new identity, so "Current look" starts over.
+local function Commit(profile)
+    core.ProfileRuntime.BeforeMutation()
+    Check(core.ProfileImportReview.Commit(assert(core.ProfileImportReview.PrepareSnapshot(profile)), true), "a starting profile did not commit")
+    w:RunTimers()
+end
+Commit(made)
+local madeOk, madeCompact = env.MSUF_ExportExternal(env.MSUF_ActiveProfile)
+Check(madeOk and type(madeCompact) == "string", "the made-up look did not export")
+Commit(factory)
+presets[#presets + 1] = { key = "made", compact = madeCompact }
+local suitePresets = core.SuiteLink.SetupFramePresets
+core.SuiteLink.SetupFramePresets = function() return presets end
+local keys = { "default", "made" }
+for _, key in ipairs(suiteLooks) do keys[#keys + 1] = key end
+
+------------------------------------------------------------------ rules name every key
+local starts = { { name = "MSUF Default", profile = Profile() } }
+local own = M.DeepCopy(factory)
+own.player.width, own.player.nameFontSize, own.target.barTexture, own.gf_party.width = 301, 21, "Smooth", 199
+own.gf_raid = own.gf_raid or {}
+own.gf_raid.height = 16
+own.player.height, own.target.height, own.targettarget.height = 22, 18, 12
+-- Switches a look never turns (power bars, tooltips), look switches it does (opacity), and remembered shared defaults.
+own.player.showPowerBar, own.player.opacityEnabled, own.bars.showPlayerPowerBar = false, false, false
+local ownParty = own.gf_party
+ownParty.powerBarEnabled, ownParty.powerShowHealer, ownParty.opacityEnabled = false, false, false
+own.general.dispelOutlineMode, ownParty.dispelOutlineMode = 1, 0
+ownParty.barStyle = ownParty.barStyle or {}
+ownParty.barStyle.dispelOutlineMode = true
+-- An outline of Party's own through the shared override flag, with no flag of its own.
+ownParty.fontOverride, ownParty.fontOutline = true, "THICKOUTLINE"
+if type(ownParty.fontStyle) == "table" then ownParty.fontStyle.fontOutline = nil end
+ownParty.spellIndicators = ownParty.spellIndicators or {}
+ownParty.spellIndicators.style = ownParty.spellIndicators.style or {}
+ownParty.spellIndicators.style.showTooltip = false
+ownParty.auras = ownParty.auras or {}
+ownParty.auras.buff = ownParty.auras.buff or {}
+ownParty.auras.buff.trackedShowTooltip = false
+for root, family in pairs(Rules.roots) do
+    local conf = own[root]
+    if family == "unit" and conf then
+        conf.unitDispelOverlayEnabled, conf.unitDispelSymbolEnabled = true, true
+    elseif family == "group" and conf then
+        conf.dispelOverlayEnabled, conf.dispelSymbolEnabled = true, true
+    end
+end
+own.general.frameDefaults = { showName = false, nameFontSize = 21 }
+own.general.frameDefaultOverrides = { ["player.nameFontSize"] = true }
+starts[2] = { name = "own changes", profile = own }
+starts[3] = { name = "made-up", profile = assert(Looks.Stage("made")) }
+if suiteRoot then starts[3] = { name = "Yulu", profile = assert(Looks.Stage("yulu")) } end
+for _, start in ipairs(starts) do
+    for _, key in ipairs(keys) do
+        local look = Check(Looks.Stage(key), key .. " did not stage")
+        local copy = M.DeepCopy(start.profile)
+        local _, unnamed = Looks.Merge(copy, look, false)
+        Check(#unnamed == 0, "no look rule names " .. tostring(unnamed[1]) .. " (" .. key .. " on " .. start.name .. ")")
+        _, unnamed = Looks.Merge(M.DeepCopy(look), start.profile, false)
+        Check(#unnamed == 0, "no look rule names " .. tostring(unnamed[1]) .. " (" .. start.name .. ")")
+    end
+end
+
+------------------------------------------------------------------ applying
+-- Named here on their own, not through the rules: what a look must never change.
+local FIXED = {}
+for _, rootKey in ipairs({ "player", "target", "targettarget", "focus", "focustarget", "pet", "pettarget", "boss", "arena" }) do
+    for _, key in ipairs({ "width", "height", "offsetX", "offsetY", "point", "relativePoint", "anchorFrameName", "anchorToUnitframe",
+        "unitDispelOverlayEnabled", "unitDispelSymbolEnabled", "dispelOutlineMode", "barStyle.dispelOutlineMode",
+        "enabled", "spacing", "useBlizzardFrame", "portraitClickable", "powerBarDetached", "detachedPowerBarWidth", "detachedPowerBarOffsetX" }) do
+        FIXED[#FIXED + 1] = rootKey .. "." .. key
+    end
+end
+for _, rootKey in ipairs({ "gf_party", "gf_raid", "gf_mythicraid", "gf_priority" }) do
+    for _, key in ipairs({ "width", "height", "offsetX", "offsetY", "point", "relativePoint", "anchorMode", "enabled", "spacing", "growth",
+        "groupGrowth", "sortMode", "sortByRole", "roleOrder", "unitsPerColumn", "maxColumns", "clickCastEnabled", "showPlayer", "showSolo",
+        "dispelOverlayEnabled", "dispelSymbolEnabled", "dispelEnabled", "hlDispelEnabled", "debuffStripeEnabled",
+        "dispelOutlineMode", "barStyle.dispelOutlineMode",
+        "auras.buff.filterToken", "auras.buff.blacklist", "auras.debuff.filterToken", "auras.debuff.blacklist", "auras.buff.x",
+        "auras.buff.anchor", "spellIndicators.specs", "petsEnabled", "targetsEnabled", "tier20Width" }) do
+        FIXED[#FIXED + 1] = rootKey .. "." .. key
+    end
+end
+for _, key in ipairs({ "general.unitDispelOverlayEnabled", "general.unitDispelSymbolEnabled", "general.dispelOutlineMode",
+    "general.dispelBorderEnabled", "general.hlDispelBorderEnabled", "general.castbarPlayerBarWidth",
+    "general.castbarPlayerOffsetX", "general.castbarTargetDetached",
+    "general.enablePlayerCastbar", "general.bossCastbarOffsetY", "general.anchorToCooldown", "general.unitTooltipMode", "general.editModeSnapEnabled",
+    "general.msuf2WindowW", "bars.classPowerWidth", "bars.classPowerOffsetY", "bars.showClassPower", "bars.playerHPBarEnabled",
+    "auras3.perUnit.player.filters", "auras3.perUnit.target.layout.buffAnchor", "auras3.shared.maxBuffs", "auras3.customContainers",
+    "auras3.showTarget", "gameplay", "swingTimers", "player.showPowerBar", "target.showPowerBar", "gf_party.powerBarEnabled",
+    "gf_party.powerShowHealer", "gf_raid.powerShowTank", "bars.showPlayerPowerBar", "bars.showTargetPowerBar",
+    "gf_party.spellIndicators.style.showTooltip", "gf_party.auras.buff.trackedShowTooltip" }) do
+    FIXED[#FIXED + 1] = key
+end
+-- Look settings that must come out as the look has them.
+local FOLLOW = { units = { "player.opacityEnabled", "gf_party.opacityEnabled", "general.frameDefaults",
+    "general.frameDefaultOverrides" }, groups = { "gf_party.opacityEnabled" } }
+local function Read(profile, path)
+    local value = profile
+    for part in path:gmatch("[^.]+") do
+        if type(value) ~= "table" then return nil end
+        value = value[part]
+    end
+    return value
+end
+local SIZE_KEYS = { "nameFontSize", "hpFontSize", "powerFontSize" }
+local OFFSET_KEYS = { "nameOffsetY", "hpOffsetY", "powerOffsetY" }
+local function CheckTexts(profile, look, groupsOnly, label)
+    for rootKey, family in pairs(Rules.roots) do
+        local conf, from = profile[rootKey], look[rootKey]
+        if (family == "group" or family == "unit" and not groupsOnly) and type(conf) == "table" and type(from) == "table" then
+            local height, made = tonumber(conf.height), tonumber(from.height)
+            -- A text the look places inside its frame stays inside a lower one.
+            for _, key in ipairs(height and made and height > 0 and height < made and OFFSET_KEYS or {}) do
+                local offset, original = tonumber(conf[key]), tonumber(from[key])
+                if offset and original and math.abs(original) <= made / 2 then
+                    Check(math.abs(offset) <= height / 2 + 0.5, label .. ": " .. rootKey .. "." .. key .. " " .. offset
+                        .. " puts the text outside its frame of height " .. height)
+                end
+            end
+            -- Group frames keep their own text sizes (checked below: a look never writes them).
+            if family == "unit" and height and made and height > 0 and made > 0 then
+                for _, key in ipairs(SIZE_KEYS) do
+                    local size, original = Looks.TextSize(profile, rootKey, key), Looks.TextSize(look, rootKey, key)
+                    if size and original and original <= made then
+                        Check(size <= height or size <= Looks.MIN_TEXT_SIZE, label .. ": " .. rootKey .. "." .. key .. " " .. size
+                            .. " leaves its frame of height " .. height)
+                    end
+                end
+            end
+        end
+    end
+end
+-- The bar texture a group frame draws, as GF.ResolveBarTexture / ResolveBarBgTexture pick it (own one or the global one).
+local function OwnTexture(conf, field)
+    local keys = conf.barStyle
+    if type(keys) == "table" and keys[field] ~= nil then return keys[field] == true end
+    if conf.barTextureOverride ~= nil then return conf.barTextureOverride == true end
+    return conf.hlOverride == true
+end
+local function GroupTexture(profile, root, field)
+    local conf, general = profile[root] or {}, profile.general or {}
+    if OwnTexture(conf, field) then
+        if field == "barTexture" then return conf.barTexture end
+        if conf.barBackgroundTexture == nil then return conf.barBgTexture end
+        return conf.barBackgroundTexture
+    end
+    local bg = general.barBackgroundTexture
+    return field == "barTexture" and general.barTexture or (bg == nil or bg == "") and general.barTexture or bg
+end
+local applied = 0
+for _, start in ipairs(starts) do
+    for _, key in ipairs(keys) do
+        for _, scope in ipairs({ "units", "groups" }) do
+            Commit(start.profile)
+            local label = scope .. " " .. key .. " on " .. start.name
+            local before = Profile()
+            local name = "made"
+            for _, card in ipairs(Looks.CARDS) do if card.key == key then name = card.name end end
+            local ok = Looks.Apply(key, scope)
+            local stepName = (scope == "groups" and "All groups" or "All frames") .. ", Look: " .. name
+            w:RunTimers()
+            local after = Profile()
+            if start.profile == own and scope == "groups" then
+                core.GF.InvalidateCompiledSpecs("party")
+                Check(core.GF.GetCompiledSpec("party").border.dispel == false, label .. " enabled the shared Dispel border on Party")
+            end
+            local changed = Diff(before, after, nil, {})
+            if next(changed) then
+                Check(ok, label .. ": changed the profile but reported no change")
+                applied = applied + 1
+                Check(M.GetHistoryState().undoLabel == stepName, label .. ": not one undo step with its name")
+            end
+            Check(Fields.Equal(M.AurasParts.SensorPaths(before.auras3), M.AurasParts.SensorPaths(after.auras3)),
+                label .. " changed aura sensor keys")
+            for path in pairs(changed) do
+                local class, rootKey = ClassOf(path)
+                Check(class == "look" or KeptOwner(before, after, path), label .. " changed " .. path .. ", which is no look setting")
+                if scope == "groups" then
+                    Check(Rules.roots[rootKey] == "group" or (Rules.groupShared[rootKey] or {})[path:match("^[^.]+%.([^.]+)")],
+                        label .. " changed " .. path .. ", which is no group frame setting")
+                end
+            end
+            for _, path in ipairs(FIXED) do
+                Check(Fields.Equal(Read(before, path), Read(after, path)), label .. " changed " .. path)
+            end
+            if ok then
+                for _, path in ipairs(FOLLOW[scope]) do
+                    Check(Fields.Equal(Read(after, path), Read(Looks.Stage(key), path)), label .. ": " .. path .. " is not the look's")
+                end
+            end
+            CheckTexts(after, Looks.Stage(key), scope == "groups", label)
+            if ok and scope == "groups" then
+                for _, field in ipairs({ "barTexture", "barBackgroundTexture" }) do
+                    Check(GroupTexture(after, "gf_party", field) == GroupTexture(Looks.Stage(key), "gf_party", field),
+                        label .. ": Party draws " .. tostring(GroupTexture(after, "gf_party", field)) .. " as " .. field)
+                end
+            end
+            if next(changed) then
+                Check(M.Undo(), label .. ": undo refused")
+                w:RunTimers()
+                local back = next(Diff(before, Profile(), nil, {}))
+                Check(back == nil, label .. ": undo left " .. tostring(back))
+                Check(Looks.Selected(scope) == "current" and Looks.Selected("groups") == "current",
+                    label .. ": after Undo " .. Looks.Selected(scope) .. " is still selected")
+                Check(M.Redo(), label .. ": redo refused")
+                w:RunTimers()
+                Check(Looks.Selected(scope) == key, label .. ": the picked card is not selected")
+                Check(Looks.Apply("current", scope), label .. ": Current look refused")
+                w:RunTimers()
+                back = next(Diff(before, Profile(), nil, {}))
+                Check(back == nil, label .. ": Current look left " .. tostring(back))
+            end
+        end
+    end
+end
+Check(applied >= #keys * 2, "too few looks changed anything: " .. applied)
+
+-- A profile variant that sets the name size keeps its own value through a look and Current look.
+Commit(factory)
+local db = M.EnsureDB()
+db.player.nameFontSize = 15
+db.profileVariants = { version = 1, entries = { { name = "Big names", enabled = true, conditions = {},
+    patch = { { path = { "player", "nameFontSize" }, value = 23 } } } } }
+core.ProfileVariants.Resolve(db)
+Check(db.player.nameFontSize == 23, "the variant did not set the name size")
+Check(Looks.Apply("made", "units") and Looks.Apply("current", "units"), "a look or Current look refused over a variant")
+w:RunTimers()
+db = M.EnsureDB()
+Check(db.player.nameFontSize == 23, "Current look did not bring the variant's name size back: " .. tostring(db.player.nameFontSize))
+local patch = Profile().profileVariants.entries[1].patch[1]
+Check(patch.value == 23, "Current look wrote " .. tostring(patch.value) .. " into the variant")
+Check(Profile().player.nameFontSize == 15, "Current look changed the base name size")
+-- A pick that changes nothing does not freeze the Current look.
+Commit(factory)
+Check(not Looks.Apply("default", "units"), "MSUF Default on MSUF Default reported a change")
+M.EnsureDB().player.nameFontSize = 23
+Check(Looks.Apply("made", "units") and Looks.Apply("current", "units"), "a look or Current look refused")
+w:RunTimers()
+Check(M.EnsureDB().player.nameFontSize == 23, "Current look went back to before a pick that changed nothing: "
+    .. tostring(M.EnsureDB().player.nameFontSize))
+-- Current look moves Selected also when the settings already equal it.
+Check(Looks.Apply("made", "units"), "a look refused")
+w:RunTimers()
+Looks.Merge(M.EnsureDB(), Looks.Before(), false)
+Check(Looks.Apply("current", "units") and Looks.Selected("units") == "current",
+    "Current look over equal settings kept " .. tostring(Looks.Selected("units")) .. " selected")
+
+-- On All groups the group frames draw the look's text alpha, shadow and color also where it is global in the look; their
+-- font, its sizes and outline stay ("Size, position and font stay"). A kept slug font draws no shadow (ResolveFontShadow).
+local function GroupFont()
+    local GF = core.GF
+    GF.InvalidateConfCache()
+    local r, g, b = GF.ResolveFontColor("party")
+    local shadow, alpha, x, y = GF.ResolveFontShadow("party")
+    return table.concat({ GF.ResolveFontTextAlpha("party"), alpha, x, y, r, g, b }, " "), tostring(GF.ResolveFontFlags("party")),
+        shadow
+end
+for _, key in ipairs(keys) do
+    Commit(Looks.Stage(key))
+    local want, _, wantShadow = GroupFont()
+    Commit(factory)
+    local font, _, flags = M.EnsureDB().general.fontKey, GroupFont()
+    wantShadow = wantShadow and not flags:upper():find("SLUG", 1, true)
+    Looks.Apply(key, "groups")
+    w:RunTimers()
+    local drawn, drawnFlags, shadow = GroupFont()
+    Check(drawn == want, "All groups " .. key .. ": Party draws its text as " .. drawn .. ", the look as " .. want)
+    Check(shadow == wantShadow, "All groups " .. key .. ": Party draws its shadow " .. tostring(shadow) .. ", want " .. tostring(wantShadow))
+    Check(drawnFlags == flags, "All groups " .. key .. " changed the Party outline to " .. drawnFlags .. " from " .. flags)
+    Check(M.EnsureDB().general.fontKey == font, "All groups " .. key .. " changed the global font")
+end
+-- No look writes a size, a position or a font on a group, and no size or position on a unit frame, on either page.
+local FRAME = { "^[^.]+%.width$", "^[^.]+%.height$", "^[^.]+%.offset[XY]$", "^[^.]+%.point$", "^[^.]+%.relativePoint$",
+    "^[^.]+%.spacing$" }
+local STAY = { unit = { unpack(FRAME) }, group = { "[Ff]ontSize$", "TextSize$", "fontKey$", "%.font$", "fontOutline$", "fontMonochrome$",
+    "fontSlug$", "^[^.]+%.powerHeight$" } }
+for _, pattern in ipairs(FRAME) do table.insert(STAY.group, pattern) end
+-- Power bar heights are size; status icons and indicators are never switched on or off (text switches may be).
+local SWITCHES = { "%.powerBarHeight$", "%.leaderIcon$", "%.assistIcon$", "%.roleIcon$", "%.roleIconShow%a+$", "%.raidMarker$",
+    "%.phaseIcon$", "%.pvpIcon$", "%.readyCheckIcon$", "%.resurrectIcon$", "%.summonIcon$", "%.targetIndicator$",
+    "%.show%a*Icon$", "%.show%a*Indicator$", "%.showRaidMarker$", "%.showGroupNumber$" }
+STAY.general, STAY.bars = {}, { "%.powerBarHeight$" }
+for _, pattern in ipairs(SWITCHES) do
+    table.insert(STAY.unit, pattern)
+    table.insert(STAY.group, pattern)
+    table.insert(STAY.general, pattern)
+end
+local function FontFlags()
+    core.GF.InvalidateConfCache()
+    return tostring(core.GF.ResolveFontFlags("party"))
+end
+for _, key in ipairs(keys) do
+    for _, scope in ipairs({ "units", "groups" }) do
+        Commit(starts[2].profile)
+        local before, flags = Profile(), FontFlags()
+        Looks.Apply(key, scope)
+        w:RunTimers()
+        local after = Profile()
+        for path in pairs(Diff(before, after, nil, {})) do
+            local root = path:match("^([^.]+)")
+            for _, pattern in ipairs(KeptOwner(before, after, path) and {} or STAY[Rules.roots[root]] or {}) do
+                Check(not path:find(pattern), key .. " on " .. scope .. " wrote " .. path)
+            end
+        end
+        -- Party's own outline (owned through its shared fontOverride flag) stays its own; on All groups it draws as before
+        -- (All frames changes the global slug and monochrome flags it combines with).
+        Check(core.UF.FontKeyOwned(after.gf_party, "fontOutline") == core.UF.FontKeyOwned(before.gf_party, "fontOutline"),
+            key .. " on " .. scope .. " made Party's own outline inherited")
+        Check(scope == "units" or FontFlags() == flags, key .. " on groups turned Party's outline " .. flags .. " into " .. FontFlags())
+    end
+end
+
+------------------------------------------------------------------ the page
+Commit(starts[2].profile)
+-- Without the Suite the page asks the real link, which has no presets then.
+if not suiteRoot then core.SuiteLink.SetupFramePresets = suitePresets end
+Check(M.Open("home"), "the menu did not open")
+w:RunTimers()
+local function Click(button) World.FireScript(button, "OnClick", "LeftButton") w:RunTimers() end
+local function LooksUI(kind)
+    local key = M.LooksPage.KINDS[kind].page
+    Check(M.activeKey == key, "expected " .. key .. ", got " .. tostring(M.activeKey))
+    local ui = Check(M.cache[key] and M.cache[key].looksUI, key .. " built no looks")
+    -- The client shows the page's frames with its wrapper (the harness does not): OnShow as the game fires it.
+    World.FireScript(ui.body, "OnShow")
+    -- Sized once, as the window does: a later order change must reach the page when it shows.
+    if ui.body:GetWidth() ~= 1400 then
+        ui.body:SetSize(1400, 900)
+        World.FireScript(ui.body, "OnSizeChanged", 1400, 900)
+    end
+    return ui
+end
+local CARD_KEYS = suiteRoot and "current default modernDark wayfarer yulu blizzard" or "current default"
+local function CheckCards(ui)
+    local seen = {}
+    for _, card in ipairs(ui.cards) do seen[#seen + 1] = card.key end
+    Check(table.concat(seen, " ") == CARD_KEYS, ui.kind .. " shows the cards " .. table.concat(seen, " "))
+    Check(ui.cards[1].selected:IsShown() and not ui.cards[2].selected:IsShown(), ui.kind .. ": Current look is not selected first")
+end
+-- The preview stacks one picture per member, each with its own name and health; a repaint reuses the pictures.
+local function CheckStack(ui, scope, names, hps)
+    ui.preview.Refresh()
+    local cell = Check(ui.preview.cells[scope], ui.kind .. ": the preview has no " .. scope)
+    local first = cell.pictures[1]
+    ui.preview.Refresh()
+    Check(cell.pictures[1] == first, ui.kind .. ": a repaint made new " .. scope .. " pictures")
+    local seen = {}
+    for index, name in ipairs(names) do
+        local picture = Check(cell.pictures[index], ui.kind .. ": " .. scope .. " has no member " .. index)
+        local sample = Check(picture.root.units[picture.scope], scope .. " member " .. index .. " has no scene").sample
+        Check(picture:IsShown() and sample.name == name and (not hps or sample.hp == hps[index]),
+            ui.kind .. ": " .. scope .. " member " .. index .. " shows " .. tostring(sample.name) .. " " .. tostring(sample.hp))
+        Check(not seen[sample.name], ui.kind .. ": " .. scope .. " shows " .. sample.name .. " twice")
+        seen[sample.name] = true
+    end
+    Check(not cell.pictures[#names + 1] or not cell.pictures[#names + 1]:IsShown(), ui.kind .. ": " .. scope .. " shows too many")
+end
+-- Unit Frames opens on All frames the first time; building the page asks the Suite for its presets once.
+local presetCalls, askSuite = 0, core.SuiteLink.SetupFramePresets
+core.SuiteLink.SetupFramePresets = function(...)
+    presetCalls = presetCalls + 1
+    return askSuite(...)
+end
+Click(Check(M.navButtons.uf_player, "missing Unit Frames rail item"))
+local units = LooksUI("units")
+Check(presetCalls == 1, "building All frames asked the Suite for its presets " .. presetCalls .. " times")
+CheckCards(units)
+-- The Current look card's pictures paint at their laid-out size, not at the 1x1 they are made with.
+for _, picture in ipairs(units.cards[1].live) do
+    Check(picture.body:GetScale() > 0.05, "the Current look card painted " .. picture.scope .. " at scale " .. picture.body:GetScale())
+end
+-- The selected card wears an accent ring of its own (the skin may own its backdrop); the others none.
+local accent = M.Theme.colors.accent
+for i, card in ipairs(units.cards) do
+    local r, g, b = card.ring[1]:GetVertexColor()
+    if card.ring[1].GetColorTexture then r, g, b = card.ring[1]:GetColorTexture() end
+    Check(card.ring:IsShown() == (i == 1), "card " .. card.key .. " ring shown: " .. tostring(card.ring:IsShown()))
+    Check(i ~= 1 or math.abs(r - accent[1]) + math.abs(g - accent[2]) + math.abs(b - accent[3]) < 0.01,
+        "the selected card's ring is not the accent color")
+end
+Check(units.customize.ring:IsShown() and units.customize.arrow:GetText() == "›", "Customize has no accent ring and arrow")
+Check(not units.preview.host.previewBackgroundButton:IsShown(), "the preview still shows the unlabeled ground swatch")
+-- A frame that draws 18 above its box (a name plaque) gets that room below its tag and below the member above.
+-- The harness lays out no anchors, so the drawn top is given.
+do
+    local Preview, drawnTop = M.LooksPreview, M.LooksPreview.DrawnTop
+    Preview.DrawnTop = function(body) return body:GetParent():GetTop() + 18 end
+    units.preview.Refresh()
+    Preview.DrawnTop = drawnTop
+    local cell = units.preview.cells.boss or units.preview.cells.party
+    local first, second = cell.pictures[1], cell.pictures[2]
+    local _, _, _, _, y1 = first:GetPoint(1)
+    local _, _, _, _, y2 = second:GetPoint(1)
+    Check(cell.over == 18 and y1 == -(20 + 4 + 18), "the preview label has no room for what the frame draws above: " .. tostring(y1))
+    Check(y2 - y1 == -(first:GetHeight() + 6 + 18), "a member has no room for what the one below draws above itself")
+    units.preview.Refresh()
+end
+-- The preview lays its columns out by the frames' own widths: a wide attached portrait does not push Player's frame
+-- toward Target's column.
+do
+    local conf = M.EnsureDB().player
+    local mode, size = conf.portraitMode, conf.portraitSizeOverride
+    conf.portraitMode, conf.portraitSizeOverride = "LEFT", 192
+    units.preview.Refresh()
+    local picture = units.preview.cells.player.pictures[1]
+    local _, _, _, x = picture.root.units.player:Frame():GetPoint(1)
+    Check(picture.root.units.player.spec.portrait.width == 192, "the Player preview drew no 192 wide portrait")
+    Check(x == 0, "a wide attached portrait moves the Player preview frame by " .. tostring(x))
+    conf.portraitMode, conf.portraitSizeOverride = mode, size
+    -- Its column makes room for it instead: Target's 96 wide left portrait stays out of a 340 wide Player, also moved
+    -- 100 further left by its X offset.
+    local target = M.EnsureDB().target
+    local widths, tMode, tSize, tX = { conf.width, target.width }, target.portraitMode, target.portraitSizeOverride,
+        target.portraitOffsetX
+    conf.width, target.width, target.portraitMode, target.portraitSizeOverride = 340, 340, "LEFT", 96
+    for _, offset in ipairs({ 0, -100 }) do
+        target.portraitOffsetX = offset
+        units.preview.Refresh()
+        local _, _, _, playerX = units.preview.cells.player:GetPoint(1)
+        local _, _, _, targetX = units.preview.cells.target:GetPoint(1)
+        local reach = targetX - 96 + offset
+        Check(reach >= playerX + 340, string.format("Target's portrait (X offset %d, from %d) reaches into Player (to %d)",
+            offset, reach, playerX + 340))
+    end
+    conf.width, target.width, target.portraitMode, target.portraitSizeOverride = widths[1], widths[2], tMode, tSize
+    target.portraitOffsetX = tX
+    -- A left portrait moved right past the frame: 64 wide at X +180 on a 100 wide Player sticks out 80 on the right,
+    -- and Player's column keeps that room before Target's (340 wide at X +420: also 80; Target without a portrait).
+    local pX = conf.portraitOffsetX
+    conf.width, conf.portraitMode, conf.portraitSizeOverride, conf.portraitOffsetX = 100, "LEFT", 64, 180
+    units.preview.Refresh()
+    local spec = units.preview.cells.player.pictures[1].root.units.player.spec
+    local reachL, reachR = M.FramePicture.PortraitOutside(spec, spec.height)
+    Check(reachL == 0 and reachR == 80, "a 64 wide left portrait at X +180 on a 100 wide frame reaches out "
+        .. tostring(reachL) .. " left, " .. tostring(reachR) .. " right")
+    conf.width, conf.portraitOffsetX, target.portraitMode = 340, 420, "OFF"
+    units.preview.Refresh()
+    local _, _, _, playerX = units.preview.cells.player:GetPoint(1)
+    local _, _, _, targetX = units.preview.cells.target:GetPoint(1)
+    Check(targetX >= playerX + 420, string.format("Player's portrait (to %d) reaches into Target (from %d)", playerX + 420, targetX))
+    conf.width, conf.portraitMode, conf.portraitSizeOverride, conf.portraitOffsetX = widths[1], mode, size, pX
+    target.portraitMode = tMode
+    units.preview.Refresh()
+end
+-- On a short page (1920x1080 at 80 % menu scale) the cards get lower and Customize every detail stays in view. The page
+-- top and the column top are given (no anchor layout here): the column starts 100 below the page top.
+do
+    local scroll, child, body = M.scrollFrame, M.scrollChild, units.body
+    local oldH, childTop, bodyTop = scroll:GetHeight(), child.GetTop, body.GetTop
+    scroll:SetHeight(700)
+    child.GetTop, body.GetTop = function() return 1000 end, function() return 900 end
+    World.FireScript(body, "OnSizeChanged", body:GetWidth(), body:GetHeight())
+    Check(units.looks:GetHeight() <= 700 - 100 - 16, "Customize every detail ends " .. units.looks:GetHeight() .. " below the column top on a 584 high room")
+    Check(units.cards[2]:GetHeight() >= 130, "the cards got lower than 130: " .. units.cards[2]:GetHeight())
+    child.GetTop, body.GetTop = childTop, bodyTop
+    scroll:SetHeight(oldH)
+    World.FireScript(body, "OnSizeChanged", body:GetWidth(), body:GetHeight())
+end
+-- Zoom and Fit only scale the preview: no frame is compiled again.
+local sizeCalls, frameSize = 0, M.FramePicture.Size
+M.FramePicture.Size = function(...)
+    sizeCalls = sizeCalls + 1
+    return frameSize(...)
+end
+units.preview.host:Refresh("zoom")
+M.FramePicture.Size = frameSize
+Check(sizeCalls == 0, "a zoom step compiled " .. sizeCalls .. " frames")
+-- A body too narrow for the preview beside the cards stacks the preview below them.
+units.body:SetSize(690, 900)
+World.FireScript(units.body, "OnSizeChanged", 690, 900)
+Check(units.stacked and units.preview.host:GetWidth() == 690 and units.looks:GetWidth() == 690,
+    "a body of 690 keeps the preview beside the cards")
+-- Stacked, the preview is as high as its scene needs at the scale the width allows (a fixed 440 drew it at 55 %).
+do
+    local host, view = units.preview.host, units.preview
+    units.preview.Refresh()
+    local fit = math.min(1, (690 - 16) / view.sceneW)
+    local scale = math.min((host:GetWidth() - 16) / view.sceneW, (host:GetHeight() - 16 - 28) / view.sceneH)
+    Check(scale >= fit - 0.01, string.format("the stacked preview draws at %.2f, its width allows %.2f", scale, fit))
+end
+units.body:SetSize(1400, 900)
+World.FireScript(units.body, "OnSizeChanged", 1400, 900)
+Check(not units.stacked, "a body of 1400 stacks the preview")
+CheckStack(units, "party", { "Thrynn", "Kazzara", "Sylvia", "Jainara" }, { 0.64, 1, 0.35, 0.88 })
+-- A frame the client lacks (Focus and Boss in Vanilla) is left out of the preview.
+local function Has(scope) return M.SupportsFrameScope(scope) and M.FramePicture.Size(scope) end
+if Has("boss") then CheckStack(units, "boss", { "Ragnaros", "Majordomo", "Flamewaker" }, { 1, 0.64, 0.41 }) end
+if Has("focus") then CheckStack(units, "focus", { "Anduin" }, { 0.72 }) end
+CheckStack(units, "pet", { "Wolf" }, { 0.95 })
+Check(not M.navButtons.frame_defaults, "the Frame Defaults rail item is still there")
+local pick = suiteRoot and 4 or 2
+local before = Profile()
+-- The Current look card draws the old look: its group frames carry the old global bar texture as their own.
+-- Its unit frames draw the old global font and background tint, which the painters read from MSUF_DB.
+local paintedWith, drawn = nil, {}
+local function Drawn(spec)
+    local bg = spec.health.background
+    return table.concat({ tostring(spec.font), bg.r, bg.g, bg.b, bg.a }, " ")
+end
+for _, picture in ipairs(units.cards[1].live) do
+    local paint = picture.Paint
+    picture.Paint = function(self, scope, db, ...)
+        paintedWith = db
+        local done = paint(self, scope, db, ...)
+        local scene = self.root.units[scope]
+        if scene and scene.spec and scene.spec.health then drawn[scope] = Drawn(scene.spec) end
+        return done
+    end
+end
+local oldTexture = M.EnsureDB().general.barTexture
+local oldDrawn = Drawn(core.UF.Config.CompileSpec("player", {}, false))
+Click(units.cards[pick])
+local party = Check(paintedWith and paintedWith.gf_party, "the Current look card painted no old look")
+Check(GroupTexture(paintedWith, "gf_party", "barTexture") == oldTexture and OwnTexture(party, "barTexture"),
+    "the Current look card's groups draw the live global texture, not " .. tostring(oldTexture))
+Check(drawn.player == oldDrawn, "the Current look card's Player draws " .. tostring(drawn.player) .. ", the old look " .. oldDrawn)
+Check(M.GetHistoryState().undoLabel == Looks.Label("units", units.cards[pick].key), "a card click is not one undo step")
+Check(next(Diff(before, Profile(), nil, {})) ~= nil, "a card click changed nothing")
+Check(units.cards[pick].selected:IsShown() and units.cards[1].before:IsShown(), "the picked card is not selected")
+Click(units.cards[1])
+Check(next(Diff(before, Profile(), nil, {})) == nil, "Current look did not bring the profile back")
+-- The frame tabs open the editor; the editor's first tab comes back here; afterwards the rail opens the last tab.
+Click(units.selector.buttons[2])
+Check(M.activeKey == "uf_editor" and M.cache.uf_editor.editorUI.scope == units.selector.values[2].value, "the Player tab did not open")
+local editor = M.cache.uf_editor.editorUI
+Check(editor.selector.values[1].page == "looks_units" and editor.selector.values[1].text == "All frames", "the editor has no All frames tab")
+Click(M.navButtons.home)
+Click(M.navButtons.uf_player)
+Check(M.activeKey == "uf_editor", "the rail did not keep the last unit tab")
+Click(editor.selector.buttons[1])
+LooksUI("units")
+-- Group Frames opens on All groups the first time; a look there changes the group frames only.
+Click(Check(M.navButtons.gf_layout, "missing Group Frames rail item"))
+local groups = LooksUI("groups")
+CheckCards(groups)
+local groupNames = {}
+for index = 1, 5 do groupNames[index] = core.GF.PreviewSamples.PREVIEW_NAMES[index] end
+CheckStack(groups, "party", groupNames)
+CheckStack(groups, "raid", groupNames)
+-- Priority shows its own on/off, not Party's.
+local live = M.EnsureDB()
+live.gf_party.enabled, live.gf_priority = true, live.gf_priority or {}
+live.gf_priority.enabled = false
+core.GF.InvalidateConfCache()
+groups.preview.Refresh()
+local priorityCell = groups.preview.cells.priority
+Check(not priorityCell or priorityCell.off:IsShown() and not groups.preview.cells.party.off:IsShown(),
+    "Priority shows Party's on/off")
+before = Profile()
+Click(groups.cards[pick])
+for path in pairs(Diff(before, Profile(), nil, {})) do
+    local rootKey = path:match("^[^.]+")
+    Check(Rules.roots[rootKey] == "group" or (Rules.groupShared[rootKey] or {})[path:match("^[^.]+%.([^.]+)")],
+        "All groups changed " .. path)
+end
+-- Customize from All groups comes back to All groups; a later way into the editor from a unit tab goes to All frames.
+-- The Current look card shows three different members, as the group preview does; its Customize names no castbar.
+do
+    local seen = {}
+    for _, picture in ipairs(groups.cards[1].live) do
+        local name = picture.sample and picture.sample.name
+        Check(name and not seen[name], "the All groups Current look card shows " .. tostring(name) .. " twice or no member")
+        seen[name] = true
+    end
+    local text = groups.customize.line:GetText():lower()
+    Check(not text:find("castbar"), "the group Customize line names a castbar")
+    -- The editor it opens is shared: its changes reach the unit frames too.
+    Check(text:find("unit frames", 1, true), "the group Customize line does not say the editor is shared: " .. text)
+end
+Click(groups.customize)
+Check(M.activeKey == "frame_defaults", "Customize on All groups did not open the editor")
+Check(M.navButtons.gf_layout._msuf2Active and not M.navButtons.uf_player._msuf2Active,
+    "Customize on All groups moved the rail to Unit Frames")
+-- The window's breadcrumb names the same rail item (Forever shows its own title instead).
+local title = tostring(M.frame and M.frame._msuf2TitleKey)
+Check(client == "Forever" or title:find("Group Frames", 1, true) and not title:find("Unit Frames", 1, true),
+    "Customize on All groups reads " .. title)
+-- Back from another page brings the editor back with the rail item it was opened from.
+Click(M.navButtons.home)
+M.GoBackPage()
+w:RunTimers()
+Check(M.activeKey == "frame_defaults" and M.navButtons.gf_layout._msuf2Active and not M.navButtons.uf_player._msuf2Active,
+    "Back to the editor from All groups lit Unit Frames")
+Click(M.cache.frame_defaults.editorUI.looksButton)
+LooksUI("groups")
+Click(groups.selector.buttons[2])
+Check(M.activeKey == "gf_editor", "the Party tab did not open")
+Check(M.cache.gf_editor.editorUI.selector.values[1].page == "looks_groups", "the group editor has no All groups tab")
+Click(M.navButtons.uf_player)
+Click(LooksUI("units").selector.buttons[2])
+Check(M.activeKey == "uf_editor", "the Player tab did not open")
+Check(M.NavigateMenu(M.SelectPage, "frame_defaults"), "a unit link did not open the editor")
+Click(M.cache.frame_defaults.editorUI.looksButton)
+Check(M.activeKey == "looks_units", "the Looks button went to " .. tostring(M.activeKey) .. " after a unit link")
+-- Customize every detail opens the Frame Defaults editor; its Looks button comes back.
+Click(M.navButtons.uf_player)
+Click(M.cache.uf_editor.editorUI.selector.buttons[1])
+Click(LooksUI("units").customize)
+Check(M.activeKey == "frame_defaults" and M.cache.frame_defaults.editorUI.scope == "all frames", "Customize did not open the editor")
+Check(M.navButtons.uf_player._msuf2Active and not M.navButtons.gf_layout._msuf2Active, "Customize on All frames left Unit Frames")
+Click(Check(M.cache.frame_defaults.editorUI.looksButton, "the editor has no Looks button"))
+LooksUI("units")
+
+-- The Layout button: the looks follow the editors' saved column order and swap with the preview at once.
+local view = M.GetPersistentMenuStateTable("editorView")
+local PREVIEW_LEFT = { right = false, center = true, first = false, settingsPreviewParts = false, previewPartsSettings = true,
+    previewSettingsParts = true }
+local function X(frame) return select(4, frame:GetPoint(1)) end
+local function Choices(button)
+    local choices, choose
+    local open = M.Widgets.OpenDropdown
+    M.Widgets.OpenDropdown = function(_, items, _, callback) choices, choose = items, callback end
+    button:GetScript("OnClick")(button)
+    M.Widgets.OpenDropdown = open
+    return choices, choose
+end
+local function CheckSide(ui, order)
+    local left = X(ui.preview.host) < X(ui.looks)
+    Check(left == PREVIEW_LEFT[order], ui.kind .. ": the preview is " .. (left and "left" or "right") .. " with the order " .. order)
+end
+Click(units.customize)
+local defaults = M.cache.frame_defaults.editorUI
+defaults.body:SetSize(1400, 700)
+local choices, choose = Choices(defaults.layoutButton)
+Check(#choices == 6, "Customize every detail lost a column order")
+for _, option in ipairs(choices) do
+    choose(option.value)
+    w:RunTimers()
+    defaults:Layout()
+    local c = defaults.columns
+    Check(view.order == option.value and c.order == option.value, "the editor did not take the order " .. option.value)
+    Check((c.previewX < c.inspectorX) == PREVIEW_LEFT[option.value], "the editor placed its preview wrong for " .. option.value)
+    Click(defaults.looksButton)
+    CheckSide(LooksUI("units"), option.value)
+    Click(M.navButtons.gf_layout)
+    Click(M.cache.gf_editor.editorUI.selector.buttons[1])
+    CheckSide(LooksUI("groups"), option.value)
+    Click(M.navButtons.uf_player)
+    Click(units.customize)
+end
+for _, kind in ipairs({ "units", "groups" }) do
+    view.order, view.beforePreview = "first", nil
+    if kind == "units" then Click(defaults.looksButton) else Click(M.navButtons.gf_layout) end
+    local ui = LooksUI(kind)
+    CheckSide(ui, "first")
+    local pair
+    pair, choose = Choices(ui.layoutButton)
+    Check(#pair == 2 and pair[1].value == "right" and pair[2].value == "center", kind .. ": the looks offer other orders")
+    choose("center")
+    CheckSide(ui, "center")
+    Check(view.order == "center", kind .. ": the looks did not save the order the editors read")
+    _, choose = Choices(ui.layoutButton)
+    choose("right")
+    CheckSide(ui, "first")
+    Check(view.order == "first", kind .. ": the looks did not give the editors their order back")
+    if kind == "units" then Click(units.customize) end
+end
+
+-- Every old way to Frame Defaults still opens its editor, behind All frames.
+local function Defaults(label, part)
+    local ui = M.cache.frame_defaults and M.cache.frame_defaults.editorUI
+    Check(M.activeKey == "frame_defaults" and ui and ui.scope == "all frames", label .. " did not open the Frame Defaults editor")
+    Check(not part or ui.inspectedKey == part, label .. " opened " .. tostring(ui.inspectedKey) .. ", not " .. tostring(part))
+    Check(M.NavPath("frame_defaults") == M.Tr("Frames") .. " > " .. M.Tr("Unit Frames") .. " > " .. M.Tr("All frames"),
+        "the Frame Defaults editor is no longer under Unit Frames > All frames: " .. tostring(M.NavPath("frame_defaults")))
+    Click(M.navButtons.home)
+end
+local routes = 0
+for _, key in ipairs({ "frame_defaults", "framedefaults", "defaults", "framestyle", "frame_style" }) do
+    Check(M.SelectPage(key), key .. " did not open") w:RunTimers() Defaults("the link " .. key)
+    Check(M.EditorPilot.Navigate(key), key .. " did not navigate") w:RunTimers() Defaults("the route " .. key)
+    routes = routes + 2
+end
+for key, part in pairs({ opt_bars = "Health", opt_castbar = "Castbar", auras3_styling = "Auras" }) do
+    Check(M.SelectPage(key), key .. " did not open") w:RunTimers() Defaults("the old page " .. key, part)
+    routes = routes + 1
+end
+Check(M.EditorPilot.Open("all frames", "Health")) w:RunTimers() Defaults("a Set in All frames link", "Health")
+Check(M.EditorPilot.RevealResult("opt_bars", { controlId = "menu2.opt.bars.global.gradient.health.strength",
+    settingKey = "general.gradientStrength" }), "a search result for Frame Defaults did not open")
+w:RunTimers() Defaults("a search result")
+Check(M.PageHasReset("frame_defaults") and M.BuildPageResetWarning("frame_defaults"), "the Frame Defaults editor lost its page reset")
+-- The editor is part of the All frames tab: the rail comes back to that tab.
+Click(M.navButtons.uf_player)
+Click(LooksUI("units").customize)
+Click(M.cache.frame_defaults.editorUI.looksButton)
+LooksUI("units")
+Check(M.GoBackPage() and M.activeKey == "frame_defaults", "Back did not return to the Frame Defaults editor")
+Check(M.GoForwardPage() and M.activeKey == "looks_units", "Forward did not return to All frames")
+routes = routes + 5
+print(("menu_looks_smoke %s: page ok (%d old routes)"):format(client, routes))
+print(("menu_looks_smoke %s: ok (%d looks, %d applied%s)"):format(client, #keys, applied, suiteRoot and "" or ", without Suite presets"))

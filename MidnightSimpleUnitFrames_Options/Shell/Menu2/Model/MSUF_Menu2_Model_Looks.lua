@@ -1,0 +1,343 @@
+local _, MSUF = ...
+local M = MSUF.MSUF2
+-- Looks for all frames at once (Unit Frames > All frames, Group Frames > All groups). A look is staged like an import
+-- (ProfileImportReview: decoded and normalized in a private table, nothing live is touched), then only its look settings
+-- (Model_LookRules.lua) are written into the active profile: one undo step, one refresh as a profile switch does.
+local Looks = {}
+M.Looks = Looks
+local Rules = M.LookRules
+local Fields = MSUF.ProfileFields
+local DeepCopy, Equal = M.DeepCopy, Fields.Equal
+-- The cards in their order. A Suite preset card needs the Suite's preset of that key (SuiteLink.SetupFramePresets).
+Looks.CARDS = {
+    { key = "current", name = "Current look" }, { key = "default", name = "MSUF Default" },
+    { key = "modernDark", name = "Modern Dark", suite = true }, { key = "wayfarer", name = "Wayfarer", suite = true },
+    { key = "yulu", name = "Yulu", suite = true }, { key = "blizzard", name = "Blizzard", suite = true },
+}
+local compiled, memo = {}, {}
+local function Compile(family)
+    local list = {}
+    for line in M.Lines(Rules[family]) do
+        local class, patterns = line:match("^(%a+) (.+)$")
+        for pattern in patterns:gmatch("%S+") do list[#list + 1] = { class, pattern } end
+    end
+    compiled[family], memo[family] = list, {}
+    return list
+end
+-- "look", "keep" or nil when no rule names the path (a table is then walked into, a value stays as it is).
+function Looks.Classify(family, path)
+    local list = compiled[family] or Compile(family)
+    local known = memo[family][path]
+    if known ~= nil then return known or nil end
+    local class = false
+    for i = 1, #list do
+        local rule = list[i]
+        local pattern = rule[2]
+        local owner = pattern:match("^@(%a+)$")
+        if owner and not path:find(".", 1, true) and Fields.GeneralOwner(path) == owner
+            or not owner and path:find(pattern) then
+            class = rule[1] ~= "walk" and rule[1]
+            break
+        end
+    end
+    memo[family][path] = class
+    return class or nil
+end
+
+local function Keys(a, b)
+    local keys, seen = {}, {}
+    for key in pairs(a or {}) do keys[#keys + 1], seen[key] = key, true end
+    for key in pairs(b or {}) do
+        if not seen[key] then keys[#keys + 1] = key end
+    end
+    return keys
+end
+-- Writes the look values of source into target below one family root; returns the number of values that changed. only:
+-- the paths that may change (nil: every look path). unnamed: collects the paths no rule names.
+local function Walk(family, target, source, prefix, only, unnamed)
+    local changed = 0
+    for _, key in ipairs(Keys(target, source)) do
+        local path = prefix and prefix .. "." .. tostring(key) or tostring(key)
+        local class = Looks.Classify(family, path)
+        local mine, theirs = target[key], source and source[key]
+        if class == "look" then
+            if (not only or only[path]) and not Equal(mine, theirs) then
+                target[key] = DeepCopy(theirs)
+                changed = changed + 1
+            end
+        elseif class == nil then
+            if type(mine) == "table" and (theirs == nil or type(theirs) == "table") or mine == nil and type(theirs) == "table" then
+                local child = mine or {}
+                changed = changed + Walk(family, child, theirs, path, only, unnamed)
+                if mine == nil and next(child) ~= nil then target[key] = child end
+            elseif unnamed then
+                unnamed[#unnamed + 1] = family .. ":" .. path
+            end
+        end
+    end
+    return changed
+end
+
+-- Smaller frames keep their size: a look's texts made for a taller frame shrink with the height so they stay inside it.
+local TEXT_SIZES = { "nameFontSize", "hpFontSize", "powerFontSize", "hpTextLeftFontSize", "hpTextCenterFontSize",
+    "hpTextRightFontSize", "powerTextLeftFontSize", "powerTextCenterFontSize", "powerTextRightFontSize" }
+local TEXT_OFFSETS, NO_SIZES = {}, {}
+for _, prefix in ipairs({ "name", "hp", "power", "hpTextLeft", "hpTextCenter", "hpTextRight", "powerTextLeft", "powerTextCenter",
+    "powerTextRight", "directName", "directHealthLeft", "directHealthCenter", "directHealthRight", "directPowerLeft",
+    "directPowerCenter", "directPowerRight" }) do
+    TEXT_OFFSETS[#TEXT_OFFSETS + 1], TEXT_OFFSETS[#TEXT_OFFSETS + 2] = prefix .. "OffsetX", prefix .. "OffsetY"
+end
+Looks.MIN_TEXT_SIZE = 8
+function Looks.TextSize(profile, root, key)
+    local conf, general = profile[root] or {}, Rules.roots[root] == "unit" and profile.general or {}
+    return tonumber(conf[key] or general[key] or conf.fontSize or general.fontSize)
+end
+-- sizes false: only the places move (group frames keep their own font sizes, "Size, position and font stay").
+local function FitTexts(profile, look, root, sizes)
+    local conf, from = profile[root], look[root]
+    local height, made = type(conf) == "table" and tonumber(conf.height), type(from) == "table" and tonumber(from.height)
+    if not (height and made and height > 0 and height < made) then return 0 end
+    local ratio, changed = height / made, 0
+    for _, key in ipairs(sizes and TEXT_SIZES or NO_SIZES) do
+        local size = (key:find("Text", 1, true) and tonumber(conf[key])) or not key:find("Text", 1, true) and Looks.TextSize(profile, root, key)
+        if size then
+            local fitted = math.max(Looks.MIN_TEXT_SIZE, math.floor(size * ratio + 0.5))
+            if fitted < size then conf[key], changed = fitted, changed + 1 end
+        end
+    end
+    for _, key in ipairs(TEXT_OFFSETS) do
+        local offset = tonumber(conf[key])
+        if offset and offset ~= 0 then
+            local fitted = offset < 0 and -math.floor(-offset * ratio + 0.5) or math.floor(offset * ratio + 0.5)
+            if fitted ~= offset then conf[key], changed = fitted, changed + 1 end
+        end
+    end
+    return changed
+end
+
+-- A group frame without its own bar texture or text style draws the global one (GF.ResolveBarTexture / ResolveBarBgTexture
+-- test barStyle, barTextureOverride, hlOverride; the MSUF_GroupFrames_DB_Text resolvers test fontStyle, fontOverride and
+-- need a value). The font face has no group setting: it stays global. Each pin: the group key, its flag table, the global
+-- value as the resolvers read it.
+local function Background(g)
+    local key = g.barBackgroundTexture
+    if key == nil or key == "" then return g.barTexture end
+    return key
+end
+local function Shadow(g, index)
+    return (select(index, MSUF.Require("MSUF_ResolveFontShadowMetrics", "Model_Looks")(g.fontShadowOpacity,
+        g.fontShadowDistance, g.fontShadowStrength)))
+end
+local function FontColor(g)
+    if g.useCustomFontColor and g.fontColorCustomR and g.fontColorCustomG and g.fontColorCustomB then
+        return { g.fontColorCustomR, g.fontColorCustomG, g.fontColorCustomB }
+    end
+    local colors = MSUF.MSUF_FONT_COLORS
+    local c = colors[tostring(g.fontColor or "white"):lower()] or colors.white
+    return { c[1], c[2], c[3] }
+end
+local PINS = {
+    { "barTexture", "barStyle", function(g) return g.barTexture end }, { "barBackgroundTexture", "barStyle", Background },
+    { "fontTextAlpha", "fontStyle", function(g) return tonumber(g.fontTextAlpha) or 1 end },
+    { "textBackdrop", "fontStyle", function(g) return g.textBackdrop ~= false end },
+    { "fontShadowOpacity", "fontStyle", function(g) return Shadow(g, 1) end },
+    { "fontShadowDistance", "fontStyle", function(g) return Shadow(g, 2) end },
+    { "useGlobalFontColor", "fontStyle", FontColor },
+}
+local function Owned(conf, key, flags)
+    local keys = conf[flags]
+    local own
+    if type(keys) == "table" and keys[key] ~= nil then own = keys[key] == true
+    elseif flags == "barStyle" then own = conf.barTextureOverride == true or conf.barTextureOverride == nil and conf.hlOverride == true
+    else own = conf.fontOverride == true end
+    if key == "useGlobalFontColor" then return own and conf.useGlobalFontColor == false and conf.fontR ~= nil end
+    return own and (flags == "barStyle" or conf[key] ~= nil)
+end
+-- Pin writes general's values into conf as its own where conf would draw another global one than general's (live: the
+-- general conf draws under; nil: always). Returns the number of changed values.
+local function Pin(conf, general, live)
+    local changed = 0
+    for _, pin in ipairs(PINS) do
+        local key, flags, value = pin[1], pin[2], pin[3](general)
+        if not Owned(conf, key, flags) and (not live or not Equal(pin[3](live), value)) then
+            conf[flags] = type(conf[flags]) == "table" and conf[flags] or {}
+            conf[flags][key], changed = true, changed + 1
+            if key == "useGlobalFontColor" then conf.useGlobalFontColor, conf.fontR, conf.fontG, conf.fontB = false, value[1], value[2], value[3]
+            else conf[key] = value end
+        end
+    end
+    return changed
+end
+local function PinGroups(profile, general, live)
+    local changed = 0
+    for root, family in pairs(Rules.roots) do
+        if family == "group" and type(profile[root]) == "table" then changed = changed + Pin(profile[root], general, live) end
+    end
+    return changed
+end
+
+-- A group's kept font values (sizes, outline) stay its own or inherited as they were: the look's shared fontOverride
+-- flag must not turn a value it owned into an inherited one (or the other way). Records before, restores after: the
+-- value's own flag (fontStyle.<key>) takes the look's flag where that keeps the owner (so Current look after a look
+-- brings the profile back as it was), else the flag that does.
+local function FontStyleFlag(conf, key)
+    local style = conf.fontStyle
+    if type(style) == "table" then return style[key] end
+end
+local function OwnedWith(flag, fallback)
+    if flag ~= nil then return flag == true end
+    return fallback
+end
+local function KeptFonts(conf)
+    local owned = {}
+    for key, value in pairs(conf) do
+        if value ~= nil and type(key) == "string" and Looks.Classify("group", key) == "keep"
+            and (key:find("[Ff]ontSize$") or key:find("TextSize$") or key:find("^font[KOMS]")) then
+            owned[key] = MSUF.UF.FontKeyOwned(conf, key)
+        end
+    end
+    return owned
+end
+local function SetFontStyleFlag(conf, key, flag)
+    conf.fontStyle = type(conf.fontStyle) == "table" and conf.fontStyle or {}
+    conf.fontStyle[key] = flag
+    return 1
+end
+local function KeepFontOwners(conf, owned, source, oldFallback)
+    local changed, fallback = 0, conf.fontOverride == true
+    -- Only a changed shared flag moves an owner: then nothing else is touched.
+    if fallback == oldFallback then return 0 end
+    for key, own in pairs(owned) do
+        local theirs = type(source) == "table" and FontStyleFlag(source, key) or nil
+        if FontStyleFlag(conf, key) ~= theirs and OwnedWith(theirs, fallback) == own then
+            changed = changed + SetFontStyleFlag(conf, key, theirs)
+        elseif MSUF.UF.FontKeyOwned(conf, key) ~= own then
+            changed = changed + SetFontStyleFlag(conf, key, own)
+        end
+    end
+    return changed
+end
+
+-- Writes look's look settings into profile (both full profiles). groupsOnly: the group frames alone ("All groups").
+-- Returns the number of changed values and the paths no rule names.
+function Looks.Merge(profile, look, groupsOnly)
+    local changed, unnamed = 0, {}
+    for _, root in ipairs(Keys(profile, look)) do
+        local family = Rules.roots[root]
+        local only = groupsOnly and family ~= "group" and Rules.groupShared[root]
+        if family and (not groupsOnly or family == "group" or only) then
+            local mine = profile[root]
+            local child = mine or {}
+            local fonts, override = family == "group" and KeptFonts(child), child.fontOverride == true
+            changed = changed + Walk(family, child, look[root], nil, only, unnamed)
+            if fonts then changed = changed + KeepFontOwners(child, fonts, look[root], override) end
+            if mine == nil and next(child) ~= nil then profile[root] = child end
+            if family == "unit" or family == "group" then changed = changed + FitTexts(profile, look, root, family == "unit") end
+        elseif not family and not groupsOnly then
+            local class = Looks.Classify("root", tostring(root))
+            if class == "look" and not Equal(profile[root], look[root]) then
+                profile[root], changed = DeepCopy(look[root]), changed + 1
+            elseif class == nil then
+                unnamed[#unnamed + 1] = "root:" .. tostring(root)
+            end
+        end
+    end
+    -- The global textures stay on "All groups": a look's group frames that draw its global ones get them as their own.
+    if groupsOnly and type(profile.general) == "table" and type(look.general) == "table" then
+        changed = changed + PinGroups(profile, look.general, profile.general)
+    end
+    return changed, unnamed
+end
+
+local function BaseProfile() return MSUF.ProfileVariants.BaseSnapshot(M.EnsureDB(), true) end
+-- The Suite's presets by key, asked once per call (the Suite builds the list, on Forever by decoding profiles).
+function Looks.Presets()
+    local byKey = {}
+    for _, preset in ipairs(MSUF.SuiteLink.SetupFramePresets() or {}) do
+        if type(preset.key) == "string" and type(preset.compact) == "string" and preset.compact ~= "" then
+            byKey[preset.key] = preset
+        end
+    end
+    return byKey
+end
+--- presets: Looks.Presets() of the caller (one list for all cards of a page).
+function Looks.Available(card, presets)
+    if card.key == "current" or card.key == "default" then return true end
+    return (presets or Looks.Presets())[card.key] ~= nil
+end
+-- Staged looks are kept for the session: decoding a preset is a long step.
+local staged = {}
+function Looks.Stage(key)
+    local cached = staged[key]
+    if cached then return cached end
+    local Review, look = MSUF.ProfileImportReview, nil
+    if key == "default" then
+        local factory = Review.Factory()
+        look = factory and Review.PrepareSnapshot(factory)
+    else
+        local preset = Looks.Presets()[key]
+        look = preset and Review.Prepare(preset.compact, BaseProfile())
+    end
+    staged[key] = look or nil
+    return staged[key]
+end
+-- "Current look": the profile as it was before the first pick of this session (until the menu reloads). A profile switch,
+-- import or reset starts over (ProfileRuntime identity); undo and redo keep it.
+local before
+local function Before() return before and MSUF.ProfileRuntime.IsCurrentIdentity(before.identity) and before or nil end
+function Looks.Before() return Before() and before.look end
+--- Looks.Before() for pictures: its group frames carry its global bar textures as their own (FramePicture compiles a
+--- group from its settings, while the texture resolvers read the live global ones).
+function Looks.BeforePicture()
+    if not Before() then return nil end
+    if not before.picture then
+        before.picture = M.DeepCopy(before.look)
+        if type(before.picture.general) == "table" then PinGroups(before.picture, before.picture.general, nil) end
+    end
+    return before.picture
+end
+function Looks.Selected(scope)
+    return Before() and before.picked[scope] or "current"
+end
+-- The picked cards are part of each history step: Undo and Redo bring back the card that was selected with the settings.
+MSUF.History.RegisterHistoryProvider("menu:looks", function()
+    local picked = Before() and before.picked
+    return { units = picked and picked.units, groups = picked and picked.groups }
+end, function(value)
+    if Before() then before.picked = { units = value.units, groups = value.groups } end
+    return true
+end)
+
+local function Refresh(reason)
+    MSUF.ProfileRuntime.Apply(reason, true)
+    M.ApplyService.RequestAuras("shared", reason)
+end
+-- The undo step's name: "All frames, Look: Wayfarer".
+function Looks.Label(scope, key)
+    local name = key
+    for _, card in ipairs(Looks.CARDS) do
+        if card.key == key then name = M.Tr(card.name) end
+    end
+    return M.Format("%s, Look: %s", M.Tr(scope == "groups" and "All groups" or "All frames"), name)
+end
+-- Applies a look card as one undo step. scope: "units" (All frames) or "groups" (All groups).
+function Looks.Apply(key, scope)
+    if M.BlockCombatAction() then return false end
+    local look = key == "current" and Looks.Before() or key ~= "current" and Looks.Stage(key)
+    if not look then return false end
+    -- The look the frames show now, variant overlay included: Current look writes these values back through the same
+    -- live table, so a variant keeps its own values. Kept only once a pick changed something.
+    local first = not Before() and { identity = MSUF.ProfileRuntime.Identity(), look = Fields.CopySnapshot(M.EnsureDB()), picked = {} }
+    local done = M.RunWithHistory(Looks.Label(scope, key), "looks:" .. scope .. ":" .. key, function()
+        local changed = Looks.Merge(M.EnsureDB(), look, scope == "groups")
+        -- A pick equal to the settings still moves Selected once a look was picked (the step holds only the selection).
+        if changed == 0 and not Before() then return false end
+        -- Inside the step, so the step's after state holds the new selection.
+        before = first or before
+        before.picked[scope] = key
+        if scope == "units" then before.picked.groups = key end
+        if changed > 0 then Refresh("PROFILE_LOOK") end
+        return true
+    end)
+    return done ~= false
+end

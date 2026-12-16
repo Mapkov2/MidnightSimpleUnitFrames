@@ -1,0 +1,259 @@
+-- The preview beside the look cards: every frame of the tab in its current look, on the preview's own ground with its zoom
+-- and Fit. A click on a frame opens that frame's tab. Cold path: built when the tab opens, painted on show and after a change.
+local _, MSUF = ...
+local M = MSUF.MSUF2
+local LooksPreview = {}
+M.LooksPreview = LooksPreview
+
+-- Two columns per tab, top to bottom. A frame the client lacks has no size and is left out.
+local COLUMNS = {
+    units = { { "player", "pet", "pettarget", "focus", "focustarget", "party" }, { "target", "targettarget", "boss", "arena" } },
+    groups = { { "party", "raid" }, { "mythicraid", "priority" } },
+}
+local LABELS = { player = "Player", target = "Target", targettarget = "Target of target", focus = "Focus",
+    focustarget = "Focus target", pet = "Pet", pettarget = "Pet target", boss = "Boss", arena = "Arena", party = "Party",
+    raid = "Raid", mythicraid = "Mythic raid", priority = "Priority" }
+local GROUPS = { party = true, raid = true, mythicraid = true, priority = true }
+local TAG_H, ROW_GAP, COLUMN_GAP, PAD, TOP, MEMBER_GAP = 20, 22, 56, 24, 56, 6
+
+-- Who each frame of a stack shows. Party and Boss as in the picture; one entry `false` = the frame's own sample.
+local UNIT_MEMBERS = {
+    party = { { name = "Thrynn", hp = 0.64, class = "PALADIN" }, { name = "Kazzara", hp = 1, class = "WARRIOR" },
+        { name = "Sylvia", hp = 0.35, class = "HUNTER" }, { name = "Jainara", hp = 0.88, class = "MAGE" } },
+    boss = { { name = "Ragnaros", hp = 1 }, { name = "Majordomo", hp = 0.64 }, { name = "Flamewaker", hp = 0.41 } },
+}
+for _, member in ipairs(UNIT_MEMBERS.party) do member.player, member.reaction = true, "friendly" end
+local ONE = { false }
+local GROUP_SIZE = 5
+local groupMembers
+-- The first members of the group preview: its names and classes, and the health it draws for each slot.
+local function GroupMembers()
+    if groupMembers then return groupMembers end
+    local samples = MSUF.GF.PreviewSamples
+    local classes = samples.PREVIEW_CLASSES
+    groupMembers = {}
+    for index = 1, GROUP_SIZE do
+        groupMembers[index] = { name = samples.PREVIEW_NAMES[index], class = classes[(index - 1) % #classes + 1],
+            hp = math.min(0.95, 0.34 + ((index * 13) % 55) * 0.01), player = true, reaction = "friendly" }
+    end
+    return groupMembers
+end
+LooksPreview.GroupMembers = GroupMembers
+local function Members(kind, scope)
+    if kind == "groups" then return GroupMembers() end
+    return UNIT_MEMBERS[scope] or ONE
+end
+
+-- Priority frames draw as the group they stand in for (FramePicture has no Priority scope).
+local function PaintScope(scope)
+    if scope ~= "priority" then return scope end
+    return MSUF.GF.GetPriorityBaseKind() or "party"
+end
+local function IsOn(scope)
+    -- Priority has its own settings; the group readers fall back to Party for it.
+    if scope == "priority" then return MSUF.GF.GetPriorityConf().enabled == true end
+    if GROUPS[scope] then return M.GroupPage.Bool(scope, "enabled", false) end
+    local conf = M.EnsureDB()[scope]
+    return type(conf) ~= "table" or conf.enabled ~= false
+end
+local function OpenFrame(scope)
+    if GROUPS[scope] then return M.GroupEditor.Open(scope) end
+    return M.EditorPilot.Open(scope)
+end
+
+local function NewCell(view, scope)
+    local T = M.Theme
+    local cell = CreateFrame("Button", nil, view.scene)
+    cell._msuf2SkipHistoryCheckpoint = true
+    local tag = CreateFrame("Frame", nil, cell, T.Template())
+    T.ApplyBackdrop(tag, T.colors.panel, T.colors.cardBorder)
+    tag:SetPoint("TOPLEFT", cell, "TOPLEFT", 0, 0)
+    tag:SetHeight(TAG_H)
+    local label = T.Font(tag, "GameFontHighlightSmall", LABELS[scope], T.colors.title, "control")
+    label:SetPoint("LEFT", tag, "LEFT", 7, 0)
+    tag:SetWidth(math.ceil(label:GetStringWidth() or 40) + 14)
+    local off = T.Font(cell, "GameFontHighlightSmall", "Off", T.colors.muted, "control")
+    off:SetPoint("LEFT", tag, "RIGHT", 8, 0)
+    cell.pictures, cell.off, cell.scope, cell.tag = {}, off, scope, tag
+    cell:SetScript("OnClick", function() OpenFrame(scope) end)
+    M.AddTooltip(cell, LABELS[scope], "Click a frame to change only that one")
+    return cell
+end
+
+-- The highest top of what frame and its children draw (name plaques, health text, portraits); nil without layout.
+local function DrawnTop(frame, depth, most)
+    for _, region in ipairs({ frame:GetRegions() }) do
+        local top = region:IsVisible() and (not region.GetText or (region:GetText() or "") ~= "") and region:GetTop()
+        if top and (not most or top > most) then most = top end
+    end
+    if depth > 0 then
+        for _, child in ipairs({ frame:GetChildren() }) do
+            if child:IsVisible() then most = DrawnTop(child, depth - 1, most) end
+        end
+    end
+    return most
+end
+LooksPreview.DrawnTop = DrawnTop
+
+-- Paints the cell's stack (one picture per member, kept for the next paint); returns the stack's height. Each picture
+-- gets the room its frame draws above itself, so the tag and the member above never cover it.
+local function PaintStack(cell, paint, members, width, height, on)
+    local pictures = cell.pictures
+    for index, member in ipairs(members) do
+        local picture = pictures[index] or M.FramePicture.Create(cell, 1, 1)
+        pictures[index] = picture
+        picture:SetSize(width, height)
+        picture:ClearAllPoints()
+        picture:SetPoint("TOPLEFT", cell, "TOPLEFT", 0, 0)
+        picture:Paint(paint, nil, 1, member or nil)
+        picture:SetMuted(not on)
+        picture:Show()
+    end
+    for index = #members + 1, #pictures do pictures[index]:Hide() end
+    local first, top = pictures[1], pictures[1]:GetTop()
+    local drawn = top and LooksPreview.DrawnTop(first.body, 6)
+    local over = drawn and math.max(0, math.ceil(drawn - top)) or 0
+    cell.over = over
+    for index = 1, #members do
+        pictures[index]:ClearAllPoints()
+        pictures[index]:SetPoint("TOPLEFT", cell, "TOPLEFT", 0, -(TAG_H + 4 + over + (index - 1) * (height + MEMBER_GAP + over)))
+    end
+    return #members * (height + over) + (#members - 1) * MEMBER_GAP
+end
+
+-- Paints every frame and stacks the columns; returns the scene's own width and height. A column also holds what its
+-- attached portraits reach out of the frames (the frames keep their anchors in their cells).
+local function PaintCells(view)
+    local x, sceneH = PAD, 0
+    for _, column in ipairs(COLUMNS[view.kind]) do
+        local y, columnW, left = TOP, 0, 0
+        for _, scope in ipairs(column) do
+            local paint = PaintScope(scope)
+            local width, height, frameH, spec = M.FramePicture.Size(paint)
+            local cell = view.cells[scope]
+            if width and M.SupportsFrameScope(paint) then
+                local reachL, reachR = M.FramePicture.PortraitOutside(spec, frameH)
+                cell = cell or NewCell(view, scope)
+                view.cells[scope] = cell
+                local on = IsOn(scope)
+                local stackH = PaintStack(cell, paint, Members(view.kind, scope), width, height, on)
+                cell.off:SetShown(not on)
+                cell:SetSize(math.max(width, 80), stackH + TAG_H + 4)
+                cell:Show()
+                cell.y, y = y, y + stackH + TAG_H + 4 + ROW_GAP
+                left, columnW = math.max(left, reachL), math.max(columnW, width + reachR)
+            elseif cell then
+                cell:Hide()
+            end
+        end
+        for _, scope in ipairs(column) do
+            local cell = view.cells[scope]
+            if cell and cell:IsShown() then
+                cell:ClearAllPoints()
+                cell:SetPoint("TOPLEFT", view.scene, "TOPLEFT", x + left, -cell.y)
+            end
+        end
+        x, sceneH = x + left + columnW + COLUMN_GAP, math.max(sceneH, y)
+    end
+    return x - COLUMN_GAP + PAD, sceneH + PAD
+end
+
+-- Zoom, Fit and a resize only scale the painted scene; nothing is compiled again.
+local function Rescale(host)
+    local view = host.view
+    local width, height = view.sceneW, view.sceneH
+    if not width or not host:IsVisible() then return end
+    if view.scroll and not view.scroll:IsShown() then return end
+    local roomW, roomH = host:GetWidth() - 16, host:GetHeight() - 16
+    if view.scroll then
+        local _, _, _, _, y = view.hint:GetPoint()
+        local top = view.hint:GetHeight() - y + 8
+        roomW, roomH = math.max(1, roomW - 8), math.max(1, roomH - top)
+        view.scroll:ClearAllPoints()
+        view.scroll:SetPoint("TOPLEFT", host, "TOPLEFT", 8, -top)
+        view.scroll:SetSize(roomW, roomH)
+        -- Long lists stay readable and scroll. Fit deliberately shows every row at once.
+        local minimum = host._msuf2KeepFit and 0 or 0.85
+        host._mockAutoScale = math.min(1.5, roomW / width, math.max(minimum, roomH / height))
+        -- The list scrolls only up and down: zoom stops where the rows fill the column, so no icon is cut off at the side.
+        if host._manualZoom then host._manualZoom = math.min(host._manualZoom, roomW / width) end
+        view.child:SetSize(roomW, math.max(roomH, math.ceil(height * (host._manualZoom or host._mockAutoScale))))
+        view.scroll:_msuf2RefreshScrollBar()
+    else
+        host._mockAutoScale = math.min(1.5, math.max(0.2, math.min(roomW / width, roomH / height)))
+    end
+    host._mockScale = host._manualZoom or host._mockAutoScale
+    view.scene:SetScale(host._mockScale)
+    view.zoom.UpdateControls(host)
+end
+-- Paints every frame again (on show and after a change), then scales.
+local function Refresh(host)
+    local view = host.view
+    if not host:IsVisible() or M.IsConfigCombatLocked() then return end
+    if view.scroll and not view.scroll:IsShown() then return end
+    view.sceneW, view.sceneH = view.paint(view)
+    view.scene:SetSize(view.sceneW, view.sceneH)
+    Rescale(host)
+    if view.OnScene then view.OnScene() end
+end
+
+--- The preview of kind ("units" or "groups") in parent; view:Refresh() repaints it.
+function LooksPreview.Create(parent, kind, paint, message)
+    local H, T = M.PreviewHelpers, M.Theme
+    local host = CreateFrame("Frame", nil, parent, T.Template())
+    host:SetClipsChildren(true)
+    H.ApplyPreviewChrome(host, "canvas", T)
+    local zoom = {}
+    H.InstallZoomPan(zoom, { themeButton = true })
+    zoom.Configure({ T = T, TR = M.Tr })
+    host._msuf2SmartEditor = true
+    H.BuildZoomBar(host, host, { T = T, Tr = M.Tr, themeReadout = true, CreateZoomButton = zoom.CreateButton,
+        StepZoom = zoom.Step, SetZoom = zoom.SetZoom })
+    -- The ground is picked on the frame pages; here its unlabeled swatch read as an empty dropdown.
+    host.previewBackgroundButton:Hide()
+    local hint = CreateFrame(message and "Button" or "Frame", nil, host, T.Template())
+    T.ApplyBackdrop(hint, T.colors.panel, T.colors.cardBorder)
+    hint:SetPoint("TOPLEFT", host, "TOPLEFT", 12, -10)
+    hint:SetHeight(28)
+    hint:SetFrameLevel(host:GetFrameLevel() + 60)
+    local text = T.Font(hint, "GameFontNormal", message or "Click a frame to change only that one", T.colors.title, "section")
+    text:SetPoint("LEFT", hint, "LEFT", message and 26 or 10, 0)
+    hint:SetWidth(math.ceil(text:GetStringWidth() or 240) + 20)
+    local scroll, child
+    if message then
+        scroll, child = M.EditorShellPanels.ScrollPanel(host, 0)
+        -- Ctrl + wheel over the rows zooms like everywhere else in the preview; the plain wheel scrolls the rows.
+        local function Wheel(_, delta)
+            if IsControlKeyDown() then host._msuf2PreviewZoomWheel(host, delta) else scroll._msuf2ScrollByWheel(delta) end
+        end
+        scroll:SetScript("OnMouseWheel", Wheel)
+        child:SetScript("OnMouseWheel", Wheel)
+        local natural = hint:GetWidth() + 16
+        text:SetPoint("RIGHT", hint, "RIGHT", -10, 0)
+        text:SetJustifyH("LEFT")
+        text:SetWordWrap(true)
+        host:HookScript("OnSizeChanged", function()
+            local width = host:GetWidth()
+            local wrap = width < natural + 224
+            hint:ClearAllPoints()
+            hint:SetPoint("TOPLEFT", host, "TOPLEFT", 12, wrap and -42 or -10)
+            hint:SetWidth(math.max(60, math.min(natural, width - 24)))
+            hint:SetHeight(math.max(28, text:GetStringHeight() + 10))
+        end)
+    end
+    local scene = CreateFrame("Frame", nil, child or host)
+    scene:SetPoint("CENTER", child or host, "CENTER", 0, child and 0 or -14)
+    local view = { kind = kind, host = host, scene = scene, zoom = zoom, cells = {}, paint = paint or PaintCells,
+        hint = hint, hintText = text, scroll = scroll, child = child }
+    host.view, host.Refresh = view, Rescale
+    host:HookScript("OnShow", Refresh)
+    host:HookScript("OnSizeChanged", Rescale)
+    function view.Refresh() Refresh(host) end
+    -- The host height at which the whole scene fits width at its largest scale up to 1 (nil before the first paint).
+    function view.HeightFor(width)
+        if not view.sceneW then return nil end
+        local scale = math.min(1, (width - 16) / view.sceneW)
+        return math.ceil(view.sceneH * scale) + 16 + 28
+    end
+    return view
+end
