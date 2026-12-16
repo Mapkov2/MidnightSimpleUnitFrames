@@ -349,7 +349,8 @@
         },
         {
           "file": "MSUF_Menu2_Preview_Rendering.lua",
-          "source_sha256": "cdb831db5e3329b45da2c42bb098ea99ab63623d8d9b4627d2515a1f8473b3ca"
+          "source_sha256": "44e8a5bca28901945aff55408a3b763e1e201074b9fb7fc70a6ce042fcb56755",
+          "review_note": "2026-12-15. The popup handles Escape and keyboard propagation on show. No preview drawing code changed."
         },
         {
           "file": "MSUF_Menu2_PageLifecycle.lua",
@@ -709,7 +710,7 @@
           1934
         ]
       ],
-      "source_sha256": "e6ba6f18b3685073bfe0be4c3c7d268e371145b07afebf955b6ca79b2f2256cc",
+      "source_sha256": "a24eb0175d0fd5efab635a6ebb9eb4aebf1b7dc54e6925771331b4148dab4aa9",
       "adapter_exclusions": [
         {
           "name": "CreateRoundedTexturePreview",
@@ -742,7 +743,7 @@
           "review_note": "2026-12-02: The highlight controls configure the existing target, boss and unit highlight preview owners. 2026-12-10: Changing highlight order refreshes the editor row's copy and default actions."
         }
       ],
-      "review_note": "2026-10-24 H3 scene-input ownership / H4 responsibility split; baseline counts retained, moved adapters pinned. 2026-11-24: the shape sample still uses NewRuntimeUnitSurface; counts unchanged. 2026-12-02: The bar-outline interior setting is routed through the existing control map. 2026-12-06: re-reviewed the file and its three support sources against their pinned versions. GlobalBars: Rows.Declaration and the shortcut color options are shared with the editor rows; the rounded and slanted preview cards and ShapePreviewSurface were removed. Textures: the page builders were removed; the absorb anchor bar preview data (AnchorPreview, ResolveBarPreviewTexture) is the same code moved from inside the page builder to file scope and still feeds the shared dropdown preview, which paints through the runtime prediction scene. Shapes: the page builders and the slanted and rounded preview cards were removed; the rounding applier and slanted writes were lifted out of them. Highlights: the priority drag list was moved out of its page builder unchanged. 2026-12-07 PORT7 M1: the files moved without a change to what they draw: GlobalBars, Textures and Shapes to Model/MSUF_Menu2_Model_Bars*.lua, the priority drag list (the Highlights support source) into Tools/MSUF_Menu2_Tools_Bars.lua next to the reload prompts; the unused Rows.Build and Declaration getter fallback went. Round 2: the corner rounding slider applier (RoundingApplier, whole and unchanged) moved from Model/MSUF_Menu2_Model_Bars_Shapes.lua into Tools/MSUF_Menu2_Tools_Bars.lua, and the unused Rows.Options closure went. No painter was added. Counts retained. 2026-12-10: The Bars model calls the existing preview refresh through the UFPreview namespace. Rounded and dispel confirmation changes in Tools_Bars affect the menu click path. 2026-12-10: Unit style ownership and the gradient controls now share the unit compiler's resolution. 2026-12-10: Per-field barStyle/fontStyle editor scope ownership extended to Unitframes and Party/Raid scopes; no preview painter changed. 2026-12-15. The bar and shape controls configure the existing UnitScene and GF scene."
+      "review_note": "2026-10-24 H3 scene-input ownership / H4 responsibility split; baseline counts retained, moved adapters pinned. 2026-11-24: the shape sample still uses NewRuntimeUnitSurface; counts unchanged. 2026-12-02: The bar-outline interior setting is routed through the existing control map. 2026-12-06: re-reviewed the file and its three support sources against their pinned versions. GlobalBars: Rows.Declaration and the shortcut color options are shared with the editor rows; the rounded and slanted preview cards and ShapePreviewSurface were removed. Textures: the page builders were removed; the absorb anchor bar preview data (AnchorPreview, ResolveBarPreviewTexture) is the same code moved from inside the page builder to file scope and still feeds the shared dropdown preview, which paints through the runtime prediction scene. Shapes: the page builders and the slanted and rounded preview cards were removed; the rounding applier and slanted writes were lifted out of them. Highlights: the priority drag list was moved out of its page builder unchanged. 2026-12-07 PORT7 M1: the files moved without a change to what they draw: GlobalBars, Textures and Shapes to Model/MSUF_Menu2_Model_Bars*.lua, the priority drag list (the Highlights support source) into Tools/MSUF_Menu2_Tools_Bars.lua next to the reload prompts; the unused Rows.Build and Declaration getter fallback went. Round 2: the corner rounding slider applier (RoundingApplier, whole and unchanged) moved from Model/MSUF_Menu2_Model_Bars_Shapes.lua into Tools/MSUF_Menu2_Tools_Bars.lua, and the unused Rows.Options closure went. No painter was added. Counts retained. 2026-12-10: The Bars model calls the existing preview refresh through the UFPreview namespace. Rounded and dispel confirmation changes in Tools_Bars affect the menu click path. 2026-12-10: Unit style ownership and the gradient controls now share the unit compiler's resolution. 2026-12-10: Per-field barStyle/fontStyle editor scope ownership extended to Unitframes and Party/Raid scopes; no preview painter changed. 2026-12-15. The bar and shape controls configure the existing UnitScene and GF scene. 2026-12-15. Outline RGB edits retain the existing opacity and its scope. The preview renderer is unchanged."
     },
     {
       "file": "Public/MSUF_Menu2_Colors.lua",
@@ -801,7 +802,8 @@
         },
         {
           "file": "Model/MSUF_Menu2_Model_Colors_Text.lua",
-          "source_sha256": "7fd29ceb31de4a56342b69987c13b6346b47916146146f572a6dd0677dbf7ce3"
+          "source_sha256": "35001f1d1651546ec4b683581e9cd1471018fc97d810fb003bb87b68a8628cc0",
+          "review_note": "2026-12-15. The portrait picker stores the supplied opacity before applying the color. The preview renderer is unchanged."
         },
         {
           "file": "Public/MSUF_Menu2_Colors_Frames.lua",
@@ -810,8 +812,8 @@
         },
         {
           "file": "Model/MSUF_Menu2_Model_Colors_Frames.lua",
-          "source_sha256": "34d3c8e1f6741ab0fdeabd5878759130ada988dd71e79458b5bad16bba276c07",
-          "review_note": "2026-12-08 PORT7 W9: one bar mode write clears every frame's own mode for the page and the editor, and the row's undo step is the whole profile; the dark tone gate comment names the one rule. Row definitions and comments only, no preview painter."
+          "source_sha256": "91599c57895d9970d44213e90ed12c7aca2bdefbbf8aa933d5cd69c47956bf0a",
+          "review_note": "2026-12-08 PORT7 W9: one bar mode write clears every frame's own mode for the page and the editor, and the row's undo step is the whole profile; the dark tone gate comment names the one rule. Row definitions and comments only, no preview painter. 2026-12-15. The outline picker preserves existing opacity when none is supplied. The preview renderer is unchanged."
         },
         {
           "file": "Public/MSUF_Menu2_Colors_Host.lua",
