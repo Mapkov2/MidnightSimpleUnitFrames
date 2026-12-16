@@ -393,7 +393,7 @@ local function SampleRow(P, row, texture, count, label)
     P.samples[#P.samples + 1] = sample
 end
 
--- Keep the existing Your icons section toggle and its saved open state on the preview hint.
+-- The strip can collapse during a visit. A saved closed strip must not leave the preview column empty.
 local function WireStrip(P)
     local view = P.preview
     local id, key = "icon_skins_strip", "icon_skins:icon_skins_strip"
@@ -421,7 +421,11 @@ local function WireStrip(P)
     hint._msuf2SkipHistoryCheckpoint = true
     hint:SetScript("OnClick", function() entry.SetOpenImmediate(not entry.open) end)
     W.RegisterSectionToggle(entry, P.ctx, "Your icons")
-    Display(M.accordionState[key] ~= false)
+    function P.OpenStrip()
+        if M.accordionState[key] == false then M.accordionState[key] = nil end
+        if not entry.open then Display(true) end
+    end
+    Display(true)
     view.host._msuf2SectionId = id
     view.host._msuf2CollapsibleEntry = entry
     P.ctx.entry.sections[id] = view.host
@@ -643,7 +647,10 @@ local function BuildGallery(P)
         label:SetNonSpaceWrap(true)
         label:SetJustifyH("CENTER")
         M.MarkRuntimeControlComponent(tile, P.skinDropdown)
-        tile:SetScript("OnClick", function() P.skinDropdown._msuf2OnValueChanged(item.value) end)
+        tile:SetScript("OnClick", function()
+            P.OpenStrip()
+            P.skinDropdown._msuf2OnValueChanged(item.value)
+        end)
         P.tiles[n] = tile
     end
     P.where = T.Font(parent, "GameFontNormal", "Where do you want it?", T.colors.title, "section")
@@ -1017,8 +1024,12 @@ local function BuildFocusShape(P, b, section)
     M.TrackRefresh(P.ctx, M.BindGateGroup(P.ctx, nil, { { controls = { dropdown, reset }, on = Enabled } }))
 end
 
+-- Your border and shadow are in use while any icon type draws without a skin (No skin, or a skin that does not fit its shape).
 local function CustomBorderActive()
-    return Page.DefaultSkin() == CUSTOM
+    if Page.DefaultSkin() == CUSTOM then return true end
+    for i = 1, #PRODUCTS do if not Page.SkinDraws(PRODUCTS[i].kind) then return true end end
+    for i = 1, #areas do if not Page.SkinDraws(areas[i].key) then return true end end
+    return false
 end
 local function BuildCustomLook(P, b, section)
     local ctx = P.ctx
@@ -1209,24 +1220,33 @@ local function ChipTooltip(chip)
     return value == DEFAULT and M.Tr("Same as default") or Page.SkinName(value)
 end
 
+local CHIP_TEXT = 36
 local function BuildChips(P)
     P.chips = {}
+    -- Use the menu checkbox art. The whole chip remains the only click and tooltip target.
+    local function Layer(box, texture, size, level)
+        local art = box:CreateTexture(nil, "ARTWORK", nil, level)
+        art:SetTexture(texture)
+        art:SetSize(size, size)
+        art:SetPoint("CENTER", box, "CENTER")
+        return art
+    end
     local function Add(name, rows)
         local chip = T.Button(P.chipRow, name, 80, 30, { tab = true, noSearch = true, history = false, fontRole = "control" })
         chip.name, chip.rows = name, rows
         chip._msuf2Label:ClearAllPoints()
-        chip._msuf2Label:SetPoint("LEFT", chip, "LEFT", 29, 0)
+        chip._msuf2Label:SetPoint("LEFT", chip, "LEFT", CHIP_TEXT, 0)
         chip._msuf2Label:SetWordWrap(true)
         chip._msuf2Label:SetNonSpaceWrap(true)
         chip._msuf2Label:SetJustifyH("LEFT")
-        chip.check = CreateFrame("Frame", nil, chip, T.Template())
-        chip.check:SetSize(14, 14)
-        chip.check:SetPoint("LEFT", chip, "LEFT", 9, 0)
-        chip.mark = chip.check:CreateTexture(nil, "ARTWORK")
-        chip.mark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-        chip.mark:SetAllPoints(chip.check)
-        chip.dash = T.PixelBarTexture(chip.check:CreateTexture(nil, "ARTWORK"))
-        chip.dash:SetSize(8, 2)
+        chip.check = CreateFrame("Frame", nil, chip)
+        chip.check:SetSize(23, 23)
+        chip.check:SetPoint("LEFT", chip, "LEFT", 7, 0)
+        chip.edge = Layer(chip.check, T.media.checkBoxEdge, 23, 0)
+        chip.fill = Layer(chip.check, T.media.checkBoxFill, 21, 1)
+        chip.mark = Layer(chip.check, T.media.checkTickMedium, 15, 2)
+        chip.dash = T.PixelBarTexture(chip.check:CreateTexture(nil, "ARTWORK", nil, 2))
+        chip.dash:SetSize(11, 3)
         chip.dash:SetPoint("CENTER")
         chip:SetScript("OnClick", function() ClickChip(P, chip) end)
         M.AddTooltip(chip, name, ChipTooltip, { hook = true })
@@ -1257,10 +1277,14 @@ local function LayoutChips(P, width)
         local checked = active and not mixed
         chip.mark:SetShown(checked)
         chip.dash:SetShown(mixed == true)
-        T.ApplyBackdrop(chip.check, checked and T.colors.accent or T.colors.panel, active and T.colors.accent or T.colors.border)
-        local w = min(width, T.MeasureTabWidth(text, 40, label) + 22)
+        local fill = active and T.colors.checkActive or T.colors.checkInactive
+        local edge = active and T.colors.checkActiveEdge or T.colors.checkInactiveEdge
+        if not first then fill, edge = T.colors.disabledSurface, T.colors.disabledEdge end
+        chip.fill:SetVertexColor(fill[1], fill[2], fill[3], active and 0.98 or 0.8)
+        chip.edge:SetVertexColor(edge[1], edge[2], edge[3], active and 0.88 or 1)
+        local w = min(width, T.MeasureTabWidth(text, 40, label) + CHIP_TEXT - 7)
         if x > 0 and x + w > width then x, y, rowHeight = 0, y + rowHeight + 6, 0 end
-        label:SetWidth(w - 29 - 8)
+        label:SetWidth(w - CHIP_TEXT - 8)
         local h = max(30, ceil(label:GetStringHeight()) + 8)
         Place(chip, P.chipRow, x, y, w, h)
         rowHeight = max(rowHeight, h)
@@ -1567,7 +1591,11 @@ local function BuildIconSkins(ctx)
     M.TrackRefresh(ctx, P.Refresh)
     M.TrackRefresh(ctx, function() P.FlushStranded(false) end)
     ctx.wrapper:HookScript("OnHide", function() P.FlushStranded(true) end)
-    ctx.wrapper:HookScript("OnShow", P.Refresh)
+    ctx.wrapper:HookScript("OnShow", function()
+        P.OpenStrip()
+        P.Refresh()
+    end)
+    if ctx.wrapper:IsVisible() and M.activeKey == PAGE then P.OpenStrip() end
     local linked = link and ctx.entry.sections[link]
     local entry = linked and linked._msuf2CollapsibleEntry
     if entry and entry._msuf2EnsureVisible then entry._msuf2EnsureVisible(entry) end

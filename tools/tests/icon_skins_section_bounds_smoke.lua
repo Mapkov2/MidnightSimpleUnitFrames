@@ -226,7 +226,10 @@ M.AddTooltip = function(widget, title, body, opts)
     tips[widget], titles[widget] = body, title
     return addTooltip(widget, title, body, opts)
 end
+local stripKey = "icon_skins:icon_skins_strip"
+M.accordionState[stripKey] = false
 local hidden = assert(M.BuildPageEntry("icon_skins", true))
+assert(M.accordionState[stripKey] == false, "hidden build changed the preview state")
 assert(hidden.hiddenBuild and hidden.sections.icon_skins_strip, "hidden search build must construct the icon strip")
 assert(M.scrollChild:GetHeight() == homeHeight, "hidden search build changed another page's height")
 -- A link into the second tab that builds the page lands on that tab.
@@ -234,6 +237,11 @@ mw.core.PublicGlobals.MSUF_EM2_MenuFocusRequest = { explicit = true, pageKey = "
 local P = Open(1000)
 mw.core.PublicGlobals.MSUF_EM2_MenuFocusRequest = nil
 assert(P.tab == "areas" and M.cache.icon_skins.sections.icon_skins_castbar_shapes:IsVisible(), "first-open link stayed on Skins")
+assert(P.preview.scroll:IsVisible() and CheckStrip(P) > 0, "saved collapse hid the icon preview on entry")
+Click(P.preview.hint)
+assert(not P.preview.scroll:IsShown(), "the preview cannot be collapsed during this visit")
+World.FireScript(M.cache.icon_skins.wrapper, "OnShow")
+assert(P.preview.scroll:IsVisible() and CheckStrip(P) > 0, "returning to Icon Skins left the preview empty")
 local function CheckSelectedTab(index)
     local tab = P.selector.buttons[index]
     local label = tab._msuf2Label
@@ -384,7 +392,10 @@ Click(P.preview.host.zoomFitButton)
 Open(1500)
 Click(P.selector.buttons[1])
 M.ClearHistory()
+Click(P.preview.hint)
+assert(not P.preview.scroll:IsShown(), "test setup did not close the icon preview")
 Click(P.tiles[1])
+assert(P.preview.scroll:IsVisible() and CheckStrip(P) > 0, "a gallery pick left the right-hand preview closed")
 assert(Page.DefaultSkin() == P.tiles[1].skinId and P.tiles[1]._msuf2Active, "tile did not select default")
 for _, tile in ipairs(P.tiles) do
     if tile.skinId ~= "CUSTOM" then
@@ -417,6 +428,13 @@ Click(P.tiles[1])
 Click(P.customize)
 assert(P.tab == "look" and P.custom.fields[1].widget:IsVisible(), "shape must stay reachable")
 assert(not P.custom.fields[2].widget:IsVisible(), "custom border visible with a skin")
+-- Debuffs set to No skin draw your border and shadow: their rows show, although the default is a skin.
+Page.SelectProduct("debuff", "CUSTOM")
+Settle()
+assert(P.custom.fields[2].widget:IsVisible() and P.custom.fields[2].widget:IsEnabled(), "custom border hidden while Debuffs use it")
+Page.SelectProduct("debuff", "DEFAULT")
+Settle()
+assert(not P.custom.fields[2].widget:IsVisible(), "custom border stays after Debuffs follow the skin again")
 Search({ sectionId = "icon_skins_custom", controlId = "menu2.icon_skins.icon_skins.custom-look.border-enabled" })
 assert(P.custom.fields[2].widget:IsVisible() and not P.custom.fields[2].widget:IsEnabled(), "search must explain the skin gate")
 Click(P.back)
@@ -486,6 +504,14 @@ P.FlushStranded(false)
 assert(not P.pending, "cancelled timer stranded the apply")
 Click(P.back)
 assert(#P.chips == 6, "registered group needs a single chip")
+for _, chip in ipairs(P.chips) do
+    local media = M.Theme.media
+    assert(chip.edge and chip.edge.texture == media.checkBoxEdge and chip.edge:GetWidth() == 23, "missing menu checkbox edge")
+    assert(chip.fill and chip.fill.texture == media.checkBoxFill and chip.fill:GetWidth() == 21, "missing menu checkbox fill")
+    assert(chip.mark.texture == media.checkTickMedium and chip.mark:GetWidth() == 15, "wrong menu check mark")
+    assert(select(4, chip._msuf2Label:GetPoint()) >= select(4, chip.check:GetPoint()) + chip.check:GetWidth() + 6,
+        "checkbox overlaps its label")
+end
 local tooltip = mw.env.GameTooltip
 function tooltip:SetOwner(owner) self.owner, self.body = owner, nil end
 function tooltip:GetOwner() return self.owner end
@@ -494,6 +520,7 @@ World.FireScript(P.chips[1], "OnEnter")
 assert(tooltip:IsShown() and tooltip:GetOwner() == P.chips[1] and tooltip.body == "Same as default", "missing default tooltip")
 Click(P.chips[1])
 assert(Page.ProductSkin("buff") == "CUSTOM")
+assert(not P.chips[1].mark:IsVisible() and not P.chips[1].dash:IsVisible(), "off chip still has a mark")
 assert(tooltip:IsShown() and tooltip.body == Page.SkinName("CUSTOM"), "Buffs tooltip after click: " .. tostring(tooltip.body))
 Click(P.chips[1])
 assert(Page.ProductSkin("buff") == "DEFAULT")
