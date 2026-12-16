@@ -683,6 +683,9 @@ end
 
 local function ApplyClip(frame, holder, tex, clipWanted)
   if clipWanted or tex._msufTextureLayerRoundedClip then
+    -- Retiring the last shape also retires its callback. Drop the
+    -- request here so a later shape cannot adopt an unclipped layer.
+    if not clipWanted and frame._msufRUF_ClipRequests then frame._msufRUF_ClipRequests[tex] = nil end
     Surface.OnVisualChanged(frame, "MSUF_RoundedUF_OnDispelOverlayChanged", tex, clipWanted == true)
     tex._msufTextureLayerRoundedClip = clipWanted == true or nil
   end
@@ -998,6 +1001,7 @@ local function ApplyGradientOverlay(frame, holder, direction, clipWanted, r2, g2
   elseif overlay.SetVertexColor then
     overlay:SetVertexColor(r2, g2, b2, 0.5)
   end
+  overlay._msufStaticDecoration = true
   ApplyClip(frame, holder, overlay, clipWanted)
   overlay:Show()
   return overlay
@@ -1215,6 +1219,7 @@ local function ApplySlot(frame, conf, unitKey, slot, event)
   else
     ApplyBaseColor(holder, tex, r, g, b)
   end
+  tex._msufStaticDecoration = not def or nil
   ApplyClip(frame, holder, tex, clipWanted)
   local featherTextures = holder._msufTexLayerFeatherTextures
   if not featherTextures then
@@ -1287,12 +1292,20 @@ end
 
 -- Reuse the surface owner's anchors and mask lifecycle. Detached power
 -- shapes have their own silhouette even on otherwise square unit frames.
-local function PaintBarTenths(frame, conf)
+local function PaintBarTenths(frame, conf, fromShape)
   if not conf then return end
   local hp, power = frame.hpBar, frame.targetPowerBar
   local hpOn, powerOn = conf.healthTenths == true, conf.powerTenths == true
-  if not (hpOn or powerOn or (hp and hp._msufTenths) or (power and power._msufTenths)) then return end
   local kit = MSUF.RoundedSurfaceKit
+  if not fromShape and kit and (conf.healthTenths == "split" or conf.healthTenths == "wide" or frame._msufHealthGap) then
+    local path = kit.HealthGapPath(frame, conf)
+    if path ~= frame._msufHealthGap or (path and kit.HealthGapAnchor(frame) ~= frame._msufHealthGapAnchor) then
+      if InCombat() then kit.DeferApply() return end
+      kit.ApplyUnitShape(frame)
+      return
+    end
+  end
+  if not (hpOn or powerOn or (hp and hp._msufTenths) or (power and power._msufTenths)) then return end
   local shaped = kit and kit.RoundedFrameEnabled(frame)
   local shape = power and power._msufGlossMaskPath
   local shapedPower = shaped and not shape and kit.RoundedPowerBarsEnabled(frame)
@@ -1313,8 +1326,8 @@ local function PaintBarTenths(frame, conf)
   end
 end
 
-function TextureLayer.RefreshTenths(frame)
-  PaintBarTenths(frame, ConfForUnitKey(frame.MSUFUnitKey or frame.configKey or frame.unit))
+function TextureLayer.RefreshTenths(frame, fromShape)
+  PaintBarTenths(frame, ConfForUnitKey(frame.MSUFUnitKey or frame.configKey or frame.unit), fromShape)
 end
 
 -- Don't subdivide pips, runes, timers or Devourer's fragment notches.

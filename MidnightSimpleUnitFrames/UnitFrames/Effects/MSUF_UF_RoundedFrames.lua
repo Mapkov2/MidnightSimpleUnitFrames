@@ -27,7 +27,9 @@ if type(Kit) ~= "table" then
 end
 local MAX_HIGHLIGHT_BORDER_THICKNESS = Kit.MAX_HIGHLIGHT_BORDER_THICKNESS
 local IsCombatLocked, DeferApply, CanCreateRoundedRegion = Kit.IsCombatLocked, Kit.DeferApply, Kit.CanCreateRoundedRegion
-local BarsDB, ReadRoundedBool, IsEnabled = Kit.BarsDB, Kit.ReadRoundedBool, Kit.IsEnabled
+local BarsDB, ReadRoundedBool = Kit.BarsDB, Kit.ReadRoundedBool
+-- HP gaps need the mask lifecycle, but never activate class-resource shapes.
+local function IsEnabled() return Kit.IsEnabled(true) end
 local UpdateSlantedBarState, UpdateRoundedMediaState = Kit.UpdateSlantedBarState, Kit.UpdateRoundedMediaState
 local RoundedUnitFramesEnabled, RoundedGroupFramesEnabled = Kit.RoundedUnitFramesEnabled, Kit.RoundedGroupFramesEnabled
 local RoundedPowerBarsEnabled, RoundedMouseoverEnabled = Kit.RoundedPowerBarsEnabled, Kit.RoundedMouseoverEnabled
@@ -1167,7 +1169,11 @@ local function PrepareFrozenDispelOverlayMask(f, region, owner)
   end
   local group = FrameIsGroup(f)
   local anchor
-  if group then
+  UpdateRoundedMediaState()
+  local gap = Kit.HealthGapPath(f)
+  if gap then
+    anchor = Kit.HealthGapAnchor(f)
+  elseif group then
     if not RoundedFrameEnabled(f) then return false end
     local shared = RoundedPowerBarsEnabled(f) and PowerIsEmbedded(f) and (f.barGroup or f) or nil
     anchor = shared or f.health or f.barGroup or f
@@ -1178,13 +1184,13 @@ local function PrepareFrozenDispelOverlayMask(f, region, owner)
   end
   if not anchor or not CanCreateRoundedRegion(nil) then return false end
 
-  UpdateRoundedMediaState()
   local mask = owner:CreateMaskTexture(nil, "ARTWORK")
   if not mask then return false end
   SE_SnapOff(mask)
-  mask:SetTexture(SurfaceMaskPath(f), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+  local path = gap or SurfaceMaskPath(f)
+  mask:SetTexture(path, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
   mask:SetAllPoints(anchor)
-  ApplyRoundedMediaSlice(mask, SurfaceMaskPath(f))
+  ApplyRoundedMediaSlice(mask, path)
   region:AddMaskTexture(mask)
   return true
 end
@@ -1201,7 +1207,7 @@ local function UnitClipRequestAnchor(f)
   return shared or f.hpBar or f.bg or f
 end
 
-local function ApplyDispelOverlayMask(f, region, enabled)
+function Kit.ApplyHealthClip(f, region, enabled)
   if not (f and region) then return false end
   local requests = f._msufRUF_ClipRequests
   if not requests then
@@ -1219,12 +1225,19 @@ local function ApplyDispelOverlayMask(f, region, enabled)
     ClearMaskForTexture(f, group and "_msufRGF_MaskedTextures" or "_msufRUF_MaskedTextures", region)
     return true
   end
-  if not RoundedFrameEnabled(f) then return false end
+  if f._msufHealthGap and not region._msufStaticDecoration then
+    MaskTexture(f, region, f.hpBar)
+    return true
+  end
+  if not RoundedFrameEnabled(f) then
+    if not group then ClearMaskForTexture(f, "_msufRUF_MaskedTextures", region) end
+    return false
+  end
   if group then
     local shared = RoundedPowerBarsEnabled(f) and PowerIsEmbedded(f) and (f.barGroup or f) or nil
     MaskGroupTexture(f, region, shared or f.health or f.barGroup or f)
   else
-    MaskTexture(f, region, UnitClipRequestAnchor(f))
+    MaskTexture(f, region, UnitClipRequestAnchor(f), SurfaceMaskPath(f))
   end
   return true
 end
@@ -1288,45 +1301,9 @@ local function HandleGroupMouseover(f, active)
   return true
 end
 
-local function ApplyToUnitFrame(f)
-  if not f then return end
-  if IsCombatLocked() then
-    DeferApply()
-    return
-  end
-
-  local enabled = RoundedFrameEnabled(f)
-  local roundPower = RoundedPowerBarsEnabled(f)
-
-  SE_ApplyShellVisuals(f, enabled)
-
-  if not enabled then
-    f._msufRUF_SuppressMouseover = nil
-    ClearAllMasks(f)
-    if MSUF.TextureLayer and MSUF.TextureLayer.RefreshTenths then MSUF.TextureLayer.RefreshTenths(f) end
-    ApplyUnitRoundedEdge(f, false)
-    ApplyUnitRoundedHoverEdge(f, false)
-    ApplyPowerRoundedEdge(f, false)
-    RefreshSpellIndicatorRoundedEdges(f, false)
-    SetModernBorderEdgesSuppressed(f, false)
-    if SUPPRESS_NATIVE_OUTLINE then
-      if f and f.ForceUpdate then f:ForceUpdate("ROUNDED_OFF") end
-    end
-    return
-  end
-
-  SuppressNativeOutlineNow(f)
-  f._msufRUF_SuppressMouseover = RoundedMouseoverEnabled(f) and true or nil
-
-  BeginMaskRefresh(f, "_msufRUF_MaskedTextures")
-  if not PrewarmAndApplyModernBorderVisual(f) then ApplyUnitRoundedEdge(f, true) end
-  ApplyUnitRoundedHoverEdge(f, RoundedMouseoverEnabled(f))
-  ApplyPowerRoundedEdge(f, roundPower)
-  RefreshSpellIndicatorRoundedEdges(f, true)
-  local powerBar = f.targetPowerBar or f.powerBar
-  local roundPowerSurface = roundPower and not (powerBar and powerBar._msufPowerShapeActive == true)
-  local embeddedPower = roundPowerSurface and PowerIsEmbedded(f)
-  local sharedFrameMaskAnchor = embeddedPower and f or nil
+local function MaskUnitHealth(f, sharedFrameMaskAnchor)
+  -- The divisions stay fixed to the HP track as native fills change.
+  if f._msufHealthGap then sharedFrameMaskAnchor = f.hpBar end
   local healthMaskAnchor = sharedFrameMaskAnchor or f.hpBar
 
   if f.bg then
@@ -1356,6 +1333,74 @@ local function ApplyToUnitFrame(f)
   if f.selfHealPredBar ~= f.incomingHealBar then
     MaskStatusBarFill(f, f.selfHealPredBar, false, sharedFrameMaskAnchor)
   end
+end
+
+local function ApplyToUnitFrame(f)
+  if not f then return end
+  if MSUF.Util.InCombat() then
+    DeferApply()
+    return
+  end
+
+  local enabled = RoundedFrameEnabled(f)
+  local roundPower = RoundedPowerBarsEnabled(f)
+
+  SE_ApplyShellVisuals(f, enabled)
+  f._msufHealthGap = Kit.HealthGapPath(f)
+  f._msufHealthGapAnchor = f._msufHealthGap and Kit.HealthGapAnchor(f) or nil
+  -- With a shared outer silhouette the full HP background must end at
+  -- the seam. Embedded power already owns its own background texture.
+  local bg = f.healthBackgroundBar
+  if bg and (f._msufHealthGap or bg._msufSplitTrack) then
+    local track = f._msufHealthGap and f.hpBar or nil
+    if bg._msufSplitTrack ~= track then
+      if not f._msufHealthBackgroundFillMissing then
+        bg:ClearAllPoints()
+        bg:SetAllPoints(track or f._msufBarLayoutAnchor or f)
+      end
+      bg._msufSplitTrack = track
+    end
+  end
+
+  if not enabled then
+    f._msufRUF_SuppressMouseover = nil
+    if f._msufHealthGap then
+      BeginMaskRefresh(f, "_msufRUF_MaskedTextures")
+      MaskUnitHealth(f)
+      if f._msufRUF_ClipRequests then
+        for region, active in pairs(f._msufRUF_ClipRequests) do
+          if active and not region._msufStaticDecoration then MaskTexture(f, region, f.hpBar) end
+        end
+      end
+      EndMaskRefresh(f, "_msufRUF_Mask", "_msufRUF_MaskedTextures")
+    else
+      ClearAllMasks(f)
+    end
+    if MSUF.TextureLayer and MSUF.TextureLayer.RefreshTenths then MSUF.TextureLayer.RefreshTenths(f, true) end
+    ApplyUnitRoundedEdge(f, false)
+    ApplyUnitRoundedHoverEdge(f, false)
+    ApplyPowerRoundedEdge(f, false)
+    RefreshSpellIndicatorRoundedEdges(f, false)
+    SetModernBorderEdgesSuppressed(f, false)
+    if SUPPRESS_NATIVE_OUTLINE then
+      if f and f.ForceUpdate then f:ForceUpdate("ROUNDED_OFF") end
+    end
+    return
+  end
+
+  SuppressNativeOutlineNow(f)
+  f._msufRUF_SuppressMouseover = RoundedMouseoverEnabled(f) and true or nil
+
+  BeginMaskRefresh(f, "_msufRUF_MaskedTextures")
+  if not PrewarmAndApplyModernBorderVisual(f) then ApplyUnitRoundedEdge(f, true) end
+  ApplyUnitRoundedHoverEdge(f, RoundedMouseoverEnabled(f))
+  ApplyPowerRoundedEdge(f, roundPower)
+  RefreshSpellIndicatorRoundedEdges(f, true)
+  local powerBar = f.targetPowerBar or f.powerBar
+  local roundPowerSurface = roundPower and not (powerBar and powerBar._msufPowerShapeActive == true)
+  local embeddedPower = roundPowerSurface and PowerIsEmbedded(f)
+  local sharedFrameMaskAnchor = embeddedPower and f or nil
+  MaskUnitHealth(f, sharedFrameMaskAnchor)
 
   if roundPowerSurface then
     local powerMaskAnchor = sharedFrameMaskAnchor or powerBar
@@ -1378,12 +1423,17 @@ local function ApplyToUnitFrame(f)
   if clipRequests then
     local clipAnchor = UnitClipRequestAnchor(f)
     for region, enabled in pairs(clipRequests) do
-      if enabled then MaskTexture(f, region, clipAnchor) else clipRequests[region] = nil end
+      if enabled then
+        local split = not region._msufStaticDecoration and f._msufHealthGap
+        MaskTexture(f, region, split and f.hpBar or clipAnchor, split or SurfaceMaskPath(f))
+      else clipRequests[region] = nil end
     end
   end
-  if MSUF.TextureLayer and MSUF.TextureLayer.RefreshTenths then MSUF.TextureLayer.RefreshTenths(f) end
+  if MSUF.TextureLayer and MSUF.TextureLayer.RefreshTenths then MSUF.TextureLayer.RefreshTenths(f, true) end
   EndMaskRefresh(f, "_msufRUF_Mask", "_msufRUF_MaskedTextures")
 end
+
+Kit.ApplyUnitShape = ApplyToUnitFrame
 
 ApplyToGroupFrame = function(f, kind)
   if not IsGroupFrame(f) then return end
@@ -1565,8 +1615,9 @@ local function ApplyAll()
   UpdateRoundedMediaState()
   UpdateSlantedBarState()
   local enabled = IsEnabled()
-  groupIndicatorHotEnabled = enabled and RoundedGroupFramesEnabled() or false
-  ApplyRoundedClassPower(enabled)
+  local shapes = Kit.IsEnabled()
+  groupIndicatorHotEnabled = shapes and RoundedGroupFramesEnabled() or false
+  ApplyRoundedClassPower(shapes)
   if not enabled and not MSUF.__msufRoundedUF_Hooked then
     roundedSurfaceActive = false
     ExportPublic("MSUF_RoundedUF_Active", nil)
@@ -1620,6 +1671,17 @@ local function ApplyAll()
       eventFrame:UnregisterEvent("PLAYER_REGEN_ENABLED")
     end
   end
+end
+
+-- A gaps-only setup has no changes for other units, groups or resources
+-- to replay on leaving combat. Revisit only affected HP surfaces.
+local function ApplyDeferredSurfaces()
+  if Kit.IsEnabled() or not IsEnabled() then return ApplyAll() end
+  if MSUF.Util.InCombat() then DeferApply() return end
+  MSUF.__msufRoundedPending = nil
+  ForEachUnitFrame(function(f)
+    if f._msufHealthGap or Kit.HealthGapPath(f) then ApplyToUnitFrame(f) end
+  end)
 end
 
 local function ApplyVisualRefreshUnit(unit)
@@ -1686,7 +1748,7 @@ local function HookOnce()
     return PrepareFrozenDispelBorder(frame, owner, thickness)
   end)
   ExportPublic("MSUF_RoundedUF_OnDispelOverlayChanged", function(frame, region, enabled)
-    return ApplyDispelOverlayMask(frame, region, enabled)
+    return Kit.ApplyHealthClip(frame, region, enabled)
   end)
   ExportPublic("MSUF_RoundedUF_OnGroupFrameApplied", function(frame, kind)
     if IsCombatLocked() then
@@ -1787,6 +1849,22 @@ local function SetRoundedCallbacksActive(enabled)
   end
 end
 
+-- A per-unit menu change can activate the first or retire the last
+-- segmented track. Leave unrelated unit and group frames alone.
+function Kit.RefreshHealthDivisions(unit)
+  if MSUF.Util.InCombat() then DeferApply() return end
+  Kit.SetForceDisabled(false)
+  UpdateSlantedBarState()
+  UpdateRoundedMediaState()
+  local enabled = IsEnabled()
+  SetRoundedCallbacksActive(enabled)
+  roundedSurfaceActive = enabled
+  ExportPublic("MSUF_RoundedUF_Active", enabled and true or nil)
+  MSUF.TextureLayer.Refresh(unit)
+  RefreshFrozenDispelOverlayMasks()
+  if not enabled then MSUF.__msufRoundedEventFrame:UnregisterEvent("PLAYER_REGEN_ENABLED") end
+end
+
 local Module = {
   key   = "roundedUnitframes",
   name  = "Rounded frame texture",
@@ -1794,7 +1872,7 @@ local Module = {
 
   IsEnabled = function()
     UpdateSlantedBarState()
-    return Kit.IsConfiguredEnabled()
+    return Kit.IsConfiguredEnabled(true)
   end,
 
   Enable = function()
@@ -1876,7 +1954,7 @@ do
         end)
       elseif event == "PLAYER_REGEN_ENABLED" then
         if MSUF.__msufRoundedPending then
-          C_Timer.After(0, ApplyAll)
+          C_Timer.After(0, ApplyDeferredSurfaces)
         end
       end
     end)

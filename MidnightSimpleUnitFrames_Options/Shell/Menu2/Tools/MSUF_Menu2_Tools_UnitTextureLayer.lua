@@ -24,7 +24,9 @@ function UP.OpenEditorTexturePresets(ui, slot, button)
                 if Active() then presets.ApplyPackTexture(value) end
             end)
         else
-            preset.run()
+            -- A preset is one Undo step, as a texture from the pack is (ApplyPackTexture).
+            M.RunWithHistory(M.TranslatedHistoryLabel(M.Tr(preset.label)), "unit:" .. unit .. ":texture-layer-preset:" .. slot,
+                preset.run, unit)
         end
     end)
 end

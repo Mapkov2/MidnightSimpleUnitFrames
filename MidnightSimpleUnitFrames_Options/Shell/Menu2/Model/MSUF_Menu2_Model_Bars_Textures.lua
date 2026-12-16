@@ -30,7 +30,10 @@ local function ResetScopeOverrides(ctx)
                 local entry = db[keys[j]]
                 if entry and GP.IsFrameScope(key) then
                     entry.barStyle = nil
-                    if GP.UNIT_SCOPE_KEYS[key] then entry.healthBarTexture = nil end
+                    if GP.UNIT_SCOPE_KEYS[key] then
+                        entry.healthBarTexture = nil
+                        entry.healthBarColorR, entry.healthBarColorG, entry.healthBarColorB = nil, nil, nil
+                    end
                 end
                 if entry and entry.slantedBarDirection ~= nil then
                     entry.slantedBarDirection = nil

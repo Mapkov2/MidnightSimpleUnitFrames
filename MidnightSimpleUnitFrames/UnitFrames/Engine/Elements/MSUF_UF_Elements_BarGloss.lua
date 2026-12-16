@@ -77,7 +77,7 @@ local function RefreshGlossMasks(frame, gloss, storeKey, created)
   local kit = MSUF.RoundedSurfaceKit
   if kit then
     local group = kit.FrameIsGroup(frame)
-    local shaped = kit.RoundedFrameEnabled(frame)
+    local shaped = (storeKey == "hpGloss" and frame._msufHealthGap) or kit.RoundedFrameEnabled(frame)
       and (storeKey ~= "powerGloss" or kit.RoundedPowerBarsEnabled(frame))
     if not shaped or group then
       kit.ClearMaskForTexture(frame, "_msufRUF_MaskedTextures", gloss.upper)
