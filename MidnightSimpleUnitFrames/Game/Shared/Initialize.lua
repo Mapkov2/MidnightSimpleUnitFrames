@@ -88,6 +88,8 @@ Client.GameVersion = type(gameVersion) == "string" and gameVersion ~= "" and gam
 -- cast time projection is gone. Every file that branches on this reads the one flag.
 local isMidnight122 = isRetail and (interfaceNumber or 0) >= 120200
 Client.TaggedSecrets = isMidnight122
+-- The 12.2 global abbreviators validate custom breakpoint tables before returning.
+Client.RestrictsAbbreviationBreakpoints = isMidnight122
 -- Midnight 12.2 and later: Blizzard's aura containers filter on the debuffs its own party frames leave out.
 Client.SupportsPartyFrameDebuffFilter = isMidnight122
 Client.Flavor = isVanilla and "Vanilla" or isMists and "Mists" or isTBC and "TBC"

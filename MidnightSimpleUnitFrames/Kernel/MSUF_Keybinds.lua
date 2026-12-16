@@ -158,7 +158,7 @@ end
 
 local BlockConfigCombatLocked = MSUF.Require("MSUF_BlockConfigCombatLocked", "Kernel/MSUF_Keybinds.lua")
 local optionsOpenPending = false
-local optionsOpenPage, optionsAfterOpen, optionsFocus
+local optionsOpenPage, optionsAfterOpen, optionsFocus, optionsSession
 
 -- A cancelled deep link must not steer the next ordinary page open. A newer
 -- edit may already own the focus request, even on the same page.
@@ -169,22 +169,46 @@ local function CancelFocus(request)
     return false
 end
 
-local function OpenLoadedOptionsFromLauncher()
+local function CancelLauncherOpen()
     optionsOpenPending = false
+    local focus = optionsFocus
+    optionsOpenPage, optionsAfterOpen, optionsFocus = nil, nil, nil
+    return CancelFocus(focus)
+end
+
+local function QueueLauncherOpen(callback)
+    local timer = _G.C_Timer
+    if not (timer and timer.After) then return false end
+    optionsOpenPending = true
+    timer.After(0, callback)
+    return true
+end
+
+local function OpenLoadedOptionsFromLauncher()
+    -- A direct visit supersedes the queued launcher even if it already closed.
+    local menu = MSUF.MSUF2
+    if optionsOpenPending and menu and menu._msuf2MenuSessionSerial ~= optionsSession then return CancelLauncherOpen() end
+    optionsOpenPending = false
+    -- Check again after each yield, including the combat-start event race.
+    if BlockConfigCombatLocked() then return CancelLauncherOpen() end
+    local open = MSUF.PublicGlobals.MSUF_OpenStandaloneOptionsWindow
+    if type(open) ~= "function" then return CancelLauncherOpen() end
+    -- Even with Options preloaded, building the skinned shell can leave
+    -- too little script time for OnShow's complete undo snapshot. Keep
+    -- the shell hidden and the request replaceable until the next turn.
+    if menu and not menu.frame and menu.PrepareLauncherWindow then
+        menu.PrepareLauncherWindow()
+        if menu.frame and QueueLauncherOpen(OpenLoadedOptionsFromLauncher) then return true end
+    end
     local pageKey, afterOpen, focus = optionsOpenPage, optionsAfterOpen, optionsFocus
     optionsOpenPage, optionsAfterOpen, optionsFocus = nil, nil, nil
-    -- Combat can start between the demand load and the next-frame open.
-    if BlockConfigCombatLocked() then return CancelFocus(focus) end
-    local open = MSUF.PublicGlobals.MSUF_OpenStandaloneOptionsWindow
-    if type(open) ~= "function" then return CancelFocus(focus) end
     local result = open(pageKey)
     if result == false then return CancelFocus(focus) end
     if afterOpen then afterOpen() end
     return result
 end
 
--- Game Menu and keybind share one cold-open boundary. Loading Options and
--- building its skinned window must not consume the same script time budget.
+-- Game Menu and keybind share the same demand load, hidden build and open.
 -- Blizzard_FrameXML/Mainline/AlertFrames.lua (upstream/forever) also uses
 -- C_Timer.After(0, ...) for work deferred until the first rendered frame.
 function MSUF.OpenOptionsFromLauncher(pageKey, afterOpen)
@@ -192,22 +216,14 @@ function MSUF.OpenOptionsFromLauncher(pageKey, afterOpen)
     local focus = MSUF.PublicGlobals.MSUF_EM2_MenuFocusRequest
     optionsFocus = type(focus) == "table" and focus.explicit and focus.pageKey == pageKey and focus or nil
     optionsOpenPage, optionsAfterOpen = pageKey, afterOpen
+    optionsSession = MSUF.MSUF2 and MSUF.MSUF2._msuf2MenuSessionSerial
     if optionsOpenPending then return true end
     local isLoaded = MSUF.PublicGlobals.MSUF_IsOptionsLoaded
     local ensureLoaded = MSUF.PublicGlobals.MSUF_EnsureOptionsLoaded
     if type(isLoaded) == "function" and isLoaded() ~= true
         and type(ensureLoaded) == "function" then
-        if ensureLoaded("MSUF_OpenStandaloneOptionsWindow") ~= true then
-            local request = optionsFocus
-            optionsOpenPage, optionsAfterOpen, optionsFocus = nil, nil, nil
-            return CancelFocus(request)
-        end
-        local timer = _G.C_Timer
-        if timer and type(timer.After) == "function" then
-            optionsOpenPending = true
-            timer.After(0, OpenLoadedOptionsFromLauncher)
-            return true
-        end
+        if ensureLoaded("MSUF_OpenStandaloneOptionsWindow") ~= true then return CancelLauncherOpen() end
+        if QueueLauncherOpen(OpenLoadedOptionsFromLauncher) then return true end
     end
     return OpenLoadedOptionsFromLauncher()
 end

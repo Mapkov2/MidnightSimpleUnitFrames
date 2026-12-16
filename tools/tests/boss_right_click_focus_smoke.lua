@@ -160,7 +160,9 @@ if supported then
     set(true)
     assert(M.EnsureDB()[scope].rightClickFocusInCombat == true, "editor row did not enable focus")
     set(false)
-    assert(M.EnsureDB()[scope].rightClickFocusInCombat == false, "editor row did not disable focus")
+    -- Returning an initially unset switch to its default restores the sparse profile.
+    assert(M.EnsureDB()[scope].rightClickFocusInCombat == nil, "editor row left an explicit default")
+    assert(toggle._msuf2CommandAction.get() == false, "editor row did not disable focus")
 
     -- The factory profile has no value for this key, so the part reset puts the key back to absent (as 7.0's section reset did),
     -- which the row reads as off, and one Undo brings the saved value back.

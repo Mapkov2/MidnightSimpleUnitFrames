@@ -311,8 +311,15 @@ for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do
             mw:RunTimers()
             local on, known = 0, 0
             for _, entry in ipairs(editor.entries) do
-                local frame = entry.section and bars[entry.switch] and editor.currentRows.disclosures[entry.heading]
-                if frame then
+                if entry.section and bars[entry.switch] then
+                    -- Search centres one switch. Other headings may be outside the painted rows until scrolled into view.
+                    local frame = editor.currentRows.disclosures[entry.heading]
+                    if not frame or not frame:IsVisible() then
+                        editor.revealSetting = entry.heading
+                        M.EditorShellPanels.Inspector.PaintRows(editor)
+                        frame = editor.currentRows.disclosures[entry.heading]
+                    end
+                    assert(frame and frame:IsVisible(), entry.heading .. " did not appear")
                     known = known + 1
                     if assert(frame.presence, entry.heading .. " shows no switch"):GetChecked() then on = on + 1 end
                 end
@@ -329,28 +336,63 @@ for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do
     editor:Paint()
     local beforeEnabled, total = HealthCount()
     assert(beforeEnabled >= 3 and total >= 3, "all three prediction bars inherit Frame Defaults")
+    local function CheckAbsorb(on)
+        assert(owner.Presence(pos, scopeName) == on and owner.CanToggle(pos, scopeName), scopeName)
+        assert(mw.core.GF.CompileSpecFromConf(scopeName, config).prediction.absorb == on, scopeName)
+    end
+    CheckAbsorb(true)
+    local oldBar, oldMode = config.enableAbsorbBar, config.absorbTextMode
     assert(owner.SetPresence(pos, scopeName, false) and owner.SetPresence(neg, scopeName, false) and owner.SetPresence(heal, scopeName, false))
+    CheckAbsorb(false)
     editor.matchesDirty = true
     editor:Paint()
     local afterEnabled, afterTotal = HealthCount()
     assert(afterTotal == total and afterEnabled == beforeEnabled - 3, "stale absorb heading count: " .. scopeName)
     World.FireScript(editor.onFilter, "OnClick", "LeftButton")
-    if afterEnabled == 0 and not home then assert(HealthCount() == nil, "On kept the empty prediction heading") end
+    if home then
+        assert(afterEnabled == 0 and afterTotal == 3, "an inactive prediction switch still counts as on")
+        assert(not editor.onFilter:IsShown() and editor.onOnly, "the hidden On filter was not exercised")
+        for _, part in ipairs({ pos, neg, heal }) do
+            assert(not M.EditorShellPanels.List.AllowsPart(editor, part), "On kept " .. part.key)
+        end
+        for _, entry in ipairs(editor.listEntries) do
+            assert(entry.heading ~= pos.category and entry.part ~= pos and entry.part ~= neg and entry.part ~= heal,
+                "On kept the empty prediction heading or an inactive prediction part")
+        end
+    elseif afterEnabled == 0 then
+        assert(HealthCount() == nil, "On kept the empty prediction heading")
+    end
     assert(owner.SetPresence(pos, scopeName, true), scopeName)
     editor:RefreshSelection()
+    if home then
+        local list = M.EditorShellPanels.List
+        assert(list.AllowsPart(editor, pos) and not list.AllowsPart(editor, neg) and not list.AllowsPart(editor, heal),
+            "On did not restore just the positive absorb")
+    end
     local filteredEnabled, filteredTotal = HealthCount()
     assert(filteredEnabled == afterEnabled + 1 and filteredTotal == total, "On filter changed the enabled count")
     World.FireScript(editor.allFilter, "OnClick", "LeftButton")
     local restoredEnabled, restoredTotal = HealthCount()
     assert(restoredEnabled == filteredEnabled and restoredTotal == total, "All filter changed the enabled count")
-    assert(config.barStyle and config.barStyle.enableAbsorbBar == true and owner.CanToggle(pos, scopeName), scopeName)
+    -- Inherited on -> off -> on restores both keys without pinning the shared setting.
+    CheckAbsorb(true)
+    assert(config.enableAbsorbBar == oldBar and config.absorbTextMode == oldMode, scopeName)
+    assert(config.barStyle and config.barStyle.enableAbsorbBar == nil and config.barStyle.absorbTextMode == nil, scopeName)
+    assert(config.barStyle.healAbsorbEnabled and config.barStyle.healPredEnabled, scopeName)
     for _, other in ipairs({ "party", "raid", "mythicraid" }) do
         if other ~= scopeName then
             local o = mw.env.MSUF_DB["gf_" .. other]
             assert(not (o.barStyle and o.barStyle.enableAbsorbBar) and o.hlOverride ~= true, other)
         end
     end
+    -- A saved local off is a different starting point, even when on matches the shared setting.
+    config.barStyle.enableAbsorbBar, config.barStyle.absorbTextMode = true, true
+    config.enableAbsorbBar, config.absorbTextMode = false, 1
+    CheckAbsorb(false)
     assert(owner.SetPresence(pos, scopeName, true) and config.enableAbsorbBar == true and config.absorbTextMode == 2, scopeName)
+    assert(config.barStyle and config.barStyle.enableAbsorbBar == true and owner.CanToggle(pos, scopeName), scopeName)
+    assert(config.barStyle.absorbTextMode == true, scopeName)
+    CheckAbsorb(true)
     assert(owner.SetPresence(pos, scopeName, false) and config.enableAbsorbBar == false and config.absorbTextMode == 1, scopeName)
     local opacity
     for _, row in ipairs(pos.settings) do if row.savedKey == "gf_" .. scopeName .. ".absorbBarOpacity" then opacity = row end end
@@ -386,17 +428,13 @@ for _, part in ipairs(auraUI.mod.adapter.Parts("party")) do
     for _, setting in ipairs(part.settings) do
         if setting.control == bars .. "fill-color" or setting.control == bars .. "outline-color" then
             assert(auraUI:Reveal("party", part.key, setting))
-            -- A home lists no part palette: each color is its own row's swatch, which opens the same picker (owners: both fields).
-            -- The row waits for the lane's bars as its other rows do, so only the palette's button is enabled here.
-            local homes = auraUI.homes ~= nil
-            local button = assert(homes and auraUI.unitEditorWidgets[setting.key] or auraUI.headerPalette)
-            assert(button:IsVisible() and (homes or button:IsEnabled() and button._msuf2ThreeDotTextures[3]:IsShown()))
-            local access = assert((auraUI.inPalette or M.EditorRows.InPalette(auraUI, { setting }))[setting])
+            local button = assert(auraUI.colorDots[setting])
+            assert(button:IsVisible() and button:IsEnabled() and button._msuf2ThreeDotTextures[3]:IsShown())
+            assert(not (auraUI.unitEditorWidgets[setting.key] and auraUI.unitEditorWidgets[setting.key]:IsVisible()))
+            local access = assert((auraUI.inPalette or button.dots.offered)[setting])
             local initial
             M.Widgets.OpenColorContextPicker = function(_, owners, _, owner)
-                -- The palette offers both fields; a home's row offers its own.
-                assert(homes and owners[1] == button or owners[1]._msuf2ColorLabel == "Aura Bar Fill Color"
-                    and owners[2]._msuf2ColorLabel == "Outline Color")
+                assert(#owners == 2 and owners[1]._msuf2ColorLabel == "Aura Bar Fill Color" and owners[2]._msuf2ColorLabel == "Outline Color")
                 initial = owner
             end
             World.FireScript(button, "OnClick", "LeftButton")
