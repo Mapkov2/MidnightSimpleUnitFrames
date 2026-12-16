@@ -123,6 +123,35 @@ local function QueueGroupScope(scope, mode)
     -- The coalesced group apply below still owns runtime recompilation.
     RefreshGFPreview()
 end
+-- Only a real customization needs to keep the renderer selected. The two raid
+-- records can start in different modes. Compare each to its own pre-activation settings.
+local activated = setmetatable({}, { __mode = "k" })
+local function BeforeEdit(kind)
+    if not kind then return end
+    local root = GroupConf(kind).auras
+    if root and root.renderer ~= "CUSTOM" then
+        local state = { renderer = root.renderer, values = M.DeepCopy(root) }
+        state.values.renderer = "CUSTOM"
+        activated[root] = state
+    end
+    return root
+end
+local function AfterEdit(root)
+    local state = activated[root]
+    if state and MSUF.ProfileFields.Equal(root, state.values) then
+        root.renderer, activated[root] = state.renderer, nil
+    end
+end
+local function EditorWrite(scope, invoke)
+    return function(fn, ...)
+        local a, b = GroupScopeKinds(scope)
+        local first, second = BeforeEdit(a), BeforeEdit(b)
+        local result = invoke(fn, ...)
+        AfterEdit(first)
+        AfterEdit(second)
+        return result
+    end
+end
 local function GFReadRoot(scope)
     local kind = GroupScopeKinds(scope)
     return GFAurasRoot(kind)
@@ -153,6 +182,11 @@ local function GFWriteGroupValues(scope, groupKey, values, mode)
     local function write(kind)
         local target = GFAuraGroup(kind, groupKey)
         for key, value in pairs(values) do
+            if key == "durationBarDisplay" and values.showDurationBar ~= nil then
+                value = M.ControlSchema.ProjectedValue(target, key, values.showDurationBar, values.showDurationBar and value or target[key])
+            elseif (key == "showDispelBorder" or key == "showDispelSymbol") and not value then
+                value = nil
+            end
             if target[key] ~= value then
                 target[key] = value
                 changed = true
@@ -236,6 +270,7 @@ end
 -- The preview sibling loads after this file and reads the group config through
 -- these; the editor's group aura specs write through them too (Specs_GroupAuras.lua).
 M.AuraGroupSettings = {
+    EditorWrite = EditorWrite,
     GroupScopeKinds = GroupScopeKinds,
     GroupConf = GroupConf,
     GFReadRoot = GFReadRoot,

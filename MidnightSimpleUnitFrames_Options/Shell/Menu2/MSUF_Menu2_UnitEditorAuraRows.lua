@@ -265,12 +265,18 @@ local function Mirror(source, target)
     return target
 end
 Aura.Mirror = Mirror
-local function ReadProfile()
+-- The All frames sample reads the shared lanes only. A setting row or a legacy migration needs the full copy.
+local SAMPLE_ROOTS = { "auras3" }
+local sampleOnly
+local function ReadProfile(sharedSample)
     local db = MSUF_DB
     local generation = MSUF.MSUF_Auras3 and MSUF.MSUF_Auras3._runtimeConfigGen
-    if not snapshot or stale or sourceProfile ~= db or sourceAuras ~= db.auras3 or generation ~= sourceGeneration then
+    if not snapshot or stale or sourceProfile ~= db or sourceAuras ~= db.auras3 or generation ~= sourceGeneration
+        or sampleOnly and not sharedSample then
+        stale = true
         snapshot = snapshot or {}
-        for _, root in ipairs(ROOTS) do
+        local lean = sharedSample and not snapshot.general and not snapshot.auras2 and not db.auras2
+        for _, root in ipairs(lean and SAMPLE_ROOTS or ROOTS) do
             local source, held = db[root], snapshot[root]
             snapshot[root] = type(source) == "table" and Mirror(source, type(held) == "table" and held or {}) or source
         end
@@ -278,12 +284,14 @@ local function ReadProfile()
         snapshot.normalized = nil
         M.AurasParts.Model.InvalidateDefaultSeedCache()
         -- Marked current last: a rewrite that raised half way is done again by the next read.
+        sampleOnly = lean
         sourceProfile, sourceAuras, sourceGeneration, stale = db, db.auras3, generation, false
     end
     return snapshot
 end
 
 function Aura.Release()
+    sampleOnly = nil
     snapshot, stale, sourceProfile, sourceAuras, sourceGeneration = nil, nil, nil, nil, nil
 end
 
@@ -303,8 +311,8 @@ end
 -- A table put into it must be a copy: the next read after a write writes into the tables the copy holds.
 function Aura.Snapshot() return not stale and snapshot or nil end
 
-function Aura.PreviewProfile()
-    local profile = ReadProfile()
+function Aura.PreviewProfile(sharedSample)
+    local profile = ReadProfile(sharedSample)
     if not profile.normalized then
         MSUF.MSUF_Auras3.NormalizeProfileDB(profile)
         profile.normalized = true

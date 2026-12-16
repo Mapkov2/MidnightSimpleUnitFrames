@@ -58,18 +58,21 @@ end
 local function PrepareBlacklistOverride(scope)
     local auras, shared = AuraDB()
     if type(auras) ~= "table" then return end
+    local prepared = {}
     local sharedBlacklist = type(shared) == "table" and shared.blacklist or nil
     EachRuntimeUnit(scope, function(runtimeUnit)
         local pu = type(auras.perUnit[runtimeUnit]) == "table"
             and auras.perUnit[runtimeUnit] or {}
         auras.perUnit[runtimeUnit] = pu
         if pu.overrideBlacklist ~= true or type(pu.blacklist) ~= "table" then
+            prepared[runtimeUnit] = { previous = pu.blacklist, override = pu.overrideBlacklist }
             pu.blacklist = DeepCopy(type(sharedBlacklist) == "table"
                 and sharedBlacklist or { spells = {} })
         end
         pu.overrideBlacklist = true
         if type(pu.blacklist.spells) ~= "table" then pu.blacklist.spells = {} end
     end)
+    return prepared
 end
 
 local WriteBlacklistHidePermanent = Model.WriteBlacklistHidePermanent
@@ -79,8 +82,7 @@ function Model.ReadBlacklistHidePermanent(scope, kind)
 end
 
 function Model.WriteBlacklistHidePermanent(scope, kind, value)
-    PrepareBlacklistOverride(scope)
-    return WriteBlacklistHidePermanent(scope, kind, value)
+    return WriteBlacklistHidePermanent(scope, kind, value, PrepareBlacklistOverride(scope))
 end
 
 A3.__classicAuraMenuCompatLoaded = true

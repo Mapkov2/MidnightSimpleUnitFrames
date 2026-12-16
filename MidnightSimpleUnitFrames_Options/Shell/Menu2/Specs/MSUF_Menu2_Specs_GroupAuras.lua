@@ -18,6 +18,7 @@ local OWN_RENDERER = { "gf_{scope}.auras.renderer" }
 local HOOK_LINE = { hook = true, titleAsLine = true }
 local AURA_ONLY = { auraOnly = true }
 local OVERLAY_ON = { showDurationBar = true, durationBarDisplay = "OVERLAY" }
+local OVERLAY_OFF = { showDurationBar = false, durationBarDisplay = "BAR_ONLY" }
 local NATIVE_KEY = { buff = "buffs", debuff = "debuffs", externals = "externals" }
 
 local function Settings() return M.AuraGroupSettings end
@@ -92,8 +93,8 @@ end
 -- Retail shows the duration bar as a timer on the icon (it turns the OVERLAY display on); its rows follow the lane's bar state.
 local function WriteDurationBar(scope, lane, value, mode)
     local G = Settings()
-    if IconTimer(lane) and value then
-        G.GFWriteGroupValues(scope, lane, OVERLAY_ON, mode)
+    if IconTimer(lane) then
+        G.GFWriteGroupValues(scope, lane, value and OVERLAY_ON or OVERLAY_OFF, mode)
     else
         G.GFWriteGroupValue(scope, lane, "showDurationBar", value and true or false, mode)
     end
@@ -289,8 +290,8 @@ local LAYOUT_DEFAULTS = {
     debuff = { anchor = "TOPLEFT", growth = "RIGHTDOWN", size = 20, perRow = 3, max = 6, spacing = 1, layer = 6 },
 }
 
-local function QueueLane(scope)
-    GP().AurasRoot(scope, true)
+local function QueueLane(scope, activated)
+    if not activated then GP().AurasRoot(scope, true) end
     GP().QueueGF(scope, "auras")
 end
 local function RepaintLane(scope)
@@ -324,7 +325,7 @@ local function LayoutSlider(scope, lane, key, fallback)
         end
         local current = live.root == GP().AurasRoot(scope)
         live.pending, live.root, live.scheduled = nil, nil, nil
-        if current then QueueLane(scope) end
+        if current then QueueLane(scope, true) end
     end
     local function Release()
         if not live.pending or live.scheduled or Combat() then return end
@@ -516,7 +517,7 @@ local function BlizzardHiddenRow()
             tip = Tip("Hide debuffs Blizzard hides", "Leaves out the debuffs Blizzard's own party and raid frames leave out. "
                 .. "Blizzard picks them, and the list can change with patches. Works together with the other filters."),
             get = function() return Read(scope, "debuff").hideBlizzardHidden == true end,
-            set = function(value) Settings().GFWriteGroupValue(scope, "debuff", "hideBlizzardHidden", value == true, "visual") end }
+            set = function(value) Settings().GFWriteGroupValue(scope, "debuff", "hideBlizzardHidden", value == true or nil, "visual") end }
     end)
 end
 

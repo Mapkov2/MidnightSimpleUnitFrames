@@ -115,6 +115,7 @@ function GP.AuraBarAdapter(scope, lane, changed)
         write = function(key)
             return {
                 source = EnsureLane, accept = CanEdit, after = Apply,
+                convert = key == "showAuraBars" and function(value) return value == true or nil end or nil,
                 resolve = function() return "gf_" .. scope .. "." .. base .. key end,
             }
         end,

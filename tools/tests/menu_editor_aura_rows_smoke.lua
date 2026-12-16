@@ -280,6 +280,25 @@ local function SameAsNew(step)
     assert(rewrittenCopy == newCopy, step .. ": the rewritten copy is not what a new copy is after the same reads")
 end
 local amountGet, amountSet = Binding(Find("unit-workspace.lane.buff.layout.max-icons", "buff_layout"))
+if mode ~= "record" then
+    Aura.Release()
+    db.general.previewProbe = { 17 }
+    local beforeSample = Snapshot(db)
+    local sample = Aura.PreviewProfile(true)
+    assert(not sample.general and sample.auras3 ~= db.auras3, "the shared sample copied unrelated settings or used live auras")
+    amountGet()
+    assert(Aura.Snapshot() == sample and sample.general.previewProbe ~= db.general.previewProbe and sample.general.previewProbe[1] == 17,
+        "the first real aura row did not fill its independent read copy")
+    assert(beforeSample == Snapshot(db), "the shared sample or the first row wrote to the profile")
+    Aura.Release()
+    local legacy = db.auras2
+    db.auras2 = {}
+    local beforeLegacy = Snapshot(db)
+    assert(Aura.PreviewProfile(true).general.previewProbe[1] == 17, "legacy translation started without the full read copy")
+    assert(beforeLegacy == Snapshot(db), "the sample migrated the saved profile")
+    db.auras2, db.general.previewProbe = legacy, nil
+    Aura.Release()
+end
 local amount = amountGet()
 local copy = assert(Aura.Snapshot(), "no read copy after a read")
 local copied = assert(copy.auras3)

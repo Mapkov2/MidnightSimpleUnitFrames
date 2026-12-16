@@ -420,7 +420,7 @@ function Factories.GroupFilters(A3, Model, Common, Presets, ExportPublic)
             local group = GroupAuraGroup(kind, groupKey)
             if type(group.blacklist) ~= "table" then group.blacklist = {} end
             if (tonumber(group.blacklist.maxDuration) or 0) ~= nextValue then
-                group.blacklist.maxDuration = nextValue
+                group.blacklist.maxDuration = nextValue > 0 and nextValue or nil
                 changed = true
             end
         end

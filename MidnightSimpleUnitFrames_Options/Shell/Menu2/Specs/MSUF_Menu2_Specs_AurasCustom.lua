@@ -296,7 +296,7 @@ for _, key in ipairs({ "onlyMine", "onlyImportant", "raid", "raidInCombat", "inc
                 return item.filters[key] == true
             end,
             set = function(value)
-                if key == "raid" then item.filters.exclusive = nil end
+                if key == "raid" and item.filters.exclusive == "raid" then item.filters.exclusive = "none" end
                 item.filters[key] = value == true
                 if value == true and spec[3] then for j = 1, #spec[3] do item.filters[spec[3][j]] = false end end
                 Apply("AURAS3_CUSTOM_FILTER")

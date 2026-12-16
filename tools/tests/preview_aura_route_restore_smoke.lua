@@ -5,14 +5,18 @@ local Open = assert(loadfile(tests .. "/menu_entry_view_world.lua"))()
 local mw = Open(root, flavor, { page = "uf_player", clientScriptBindings = true })
 local preview, handles, M = mw.core.UFPreview, mw.core.UFPreviewViewHandles, mw.M
 local box = assert(preview.active)
+local function RefreshAuras(view)
+    -- Direct fixture writes bypass the unit apply that invalidates Classic's compiled aura lanes.
+    if mw.core.Client.IsClassic then mw.core.MSUF_Auras3.InvalidateUnitRuntimeConfig("player") end
+    mw.core.ApplyService.NoteWrite()
+    preview.Refresh(view, "AURA_ROUTE_TEST")
+end
 if arg[3] == "selection" then
     local model = mw.core.MSUF_Auras3.MenuModel
     model.SetUnitEnabled("player", true)
     model.SetGroupShown("player", "buff", true)
     model.SetGroupShown("player", "debuff", true)
-    -- The model wrote the saved settings directly: announce it to the preview, as a menu control does through the history.
-    mw.core.ApplyService.NoteWrite()
-    preview.Refresh(box, "AURA_ROUTE_TEST")
+    RefreshAuras(box)
 end
 -- A handle click selects its aura lane as a part of the open unit editor; no lane state or restore request is left behind.
 local function Editor() return assert(M.cache[M.activeKey].editorUI, "the unit editor is not open") end
@@ -30,8 +34,7 @@ if arg[3] == "selection" then
     local lane = mw.env.MSUF_DB.auras3.perUnit.player
     local function PerRow(n)
         lane.layoutShared.buffPerRow = n
-        mw.core.ApplyService.NoteWrite()
-        preview.Refresh(preview.active, "AURA_ROUTE_TEST")
+        RefreshAuras(preview.active)
         mw:RunTimers()
     end
     lane.layoutShared.maxBuffs = 8
@@ -42,20 +45,25 @@ if arg[3] == "selection" then
     local buffs = view.handleAuraBuffs
     M.EditorPreview.Fit(view)
     M.EditorPreview.Focus(view, buffs)
-    assert(view._msuf2PartZoom, "missing automatic aura zoom")
+    local function AssertFit()
+        assert(view._msuf2PartZoom == nil and view._manualZoom == nil and not view._msuf2Overlay, "aura lane left Fit")
+        assert(buffs:IsShown() and buffs._msufPlaced ~= false, "aura lane disappeared at Fit")
+    end
+    AssertFit()
     PerRow(8)
     local host = buffs._msufAuraDragVisual
     assert(host:GetWidth() >= 208 and host:GetWidth() <= 210, "missing full row")
-    assert(not view._msuf2PartZoom, "expanded buff row still clipped in the close-up")
+    AssertFit()
     assert(buffs:GetWidth() < view.canvas:GetWidth())
     PerRow(4)
     M.EditorPreview.Focus(view, buffs)
-    assert(view._msuf2PartZoom)
-    M.EditorPreview.Materialize(view)
-    local manual = view._manualZoom
+    AssertFit()
+    local zoom = mw.core.UFPreviewZoomPan
+    zoom.SetZoom(view, 2)
+    assert(zoom.SetPan(view, 12, 7))
     PerRow(8)
-    assert(manual and view._manualZoom == manual, "aura edit canceled a deliberate pan")
-    M.EditorPreview.Fit(view)
+    assert(view._manualZoom == 2 and view._zoomPanX == 12 and view._zoomPanY == 7, "aura edit canceled a deliberate pan")
+    zoom.SetZoom(view, nil)
     local lanes = { handleAuraDebuffs = "Debuffs", handleAuraBuffs = "Buffs" }
     for _, field in ipairs({ "handleAuraDebuffs", "handleAuraBuffs", "handleAuraDebuffs", "handleAuraBuffs" }) do
         local handle = assert(preview.active[field])

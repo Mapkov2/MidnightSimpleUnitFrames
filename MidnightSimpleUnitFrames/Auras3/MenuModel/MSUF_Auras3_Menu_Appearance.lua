@@ -591,8 +591,8 @@ function Factories.Appearance(A3, Model, Schema, Common, Storage)
         return NormalizeDurationBarDisplay(value, "BAR_ONLY")
     end
 
-    function Model.WriteLaneDurationBarDisplay(unit, kind, value)
-        Model.WriteValue(unit, LaneStyleKey(kind, "durationBarDisplay"), NormalizeDurationBarDisplay(value, "BAR_ONLY"))
+    function Model.WriteLaneDurationBarDisplay(unit, kind, value, project)
+        Model.WriteValue(unit, LaneStyleKey(kind, "durationBarDisplay"), NormalizeDurationBarDisplay(value, "BAR_ONLY"), project)
     end
 
     function Model.GroupShown(unit, kind)
@@ -602,13 +602,17 @@ function Factories.Appearance(A3, Model, Schema, Common, Storage)
         return Model.ReadNumber(unit, spec.maxKey, 12, 0, 80) > 0
     end
 
-    function Model.SetGroupShown(unit, kind, shown)
+    function Model.SetGroupShown(unit, kind, shown, toggle)
         kind = NormalizeKind(kind)
         local spec = GROUPS[kind]
         if not spec then return end
-        Model.WriteBool(unit, spec.showKey, shown == true)
+        if toggle then
+            Storage.ToggleLane(unit, spec.showKey, shown == true)
+        else
+            Model.WriteBool(unit, spec.showKey, shown == true)
+        end
         if shown then
-            if Model.ReadNumber(unit, spec.maxKey, 0, 0, 80) <= 0 then
+            if Model.ReadNumber(unit, spec.maxKey, toggle and 12 or 0, 0, 80) <= 0 then
                 Model.WriteNumber(unit, spec.maxKey, kind == "buff" and 8 or 12, 0, 80)
             end
         end

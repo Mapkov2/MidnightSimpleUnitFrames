@@ -217,14 +217,9 @@ local function SensorPaths(auras)
     return out
 end
 local function SetUnitLaneShown(ctx, unit, kind, shown, reason)
-    if shown then
-        EnableUnitAuraSensor(unit)
-        Model.SetGroupShown(unit, kind, true)
-    else
-        Model.SetGroupShown(unit, kind, false)
-        -- Hiding the last native lane must not disable the shared Aura sensor.
-        -- A 0 icon cap is the supported sensor-only state used by Dispel.
-    end
+    -- Hiding the last lane leaves the shared sensor on for Dispel.
+    local enabled = shown and EnableUnitAuraSensor(unit)
+    Model.SetGroupShown(unit, kind, shown, not enabled)
     ApplyUnit(ctx, unit, reason or "AURAS3_VISIBILITY", true)
     if UnitDispelRequested(unit) and not UnitAuraSensorEnabled(unit) then ShowNoUnitAuraDispelWarning() end
 end
@@ -262,7 +257,14 @@ local function AddUnitStyleScopeAccessors(S)
         return Model.ReadSharedBool(key, defaultValue)
     end
     local function WriteScopeBool(key, value)
-        if key == "showDurationBar" and value and S.iconTimerOnly then S.WriteScopeDurationBarDisplay("OVERLAY") end
+        if key == "showDurationBar" and S.iconTimerOnly then
+            -- A family can have different display choices on its members. Only the timer needs the overlay.
+            Model.WriteLaneDurationBarDisplay(unit, lane, "OVERLAY", function(_, pu, area, display)
+                if value and not pu[area] then pu[area] = {} end
+                if pu[area] then M.ControlSchema.Companion(pu[area], display, value, "OVERLAY") end
+                return false
+            end)
+        end
         if appearanceGlobalsOnly and type(Model.WriteSharedAppearanceBool) == "function" then
             Model.WriteSharedAppearanceBool(appearanceKind, key, value)
         elseif type(Model.WriteLaneStyleBool) == "function" then

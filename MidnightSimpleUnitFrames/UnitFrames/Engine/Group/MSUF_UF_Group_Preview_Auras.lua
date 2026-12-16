@@ -202,8 +202,13 @@ local function ApplyFrameAuraPreview(frame, kind, visual, lane, descriptor, slot
   texture:SetShown(not barOnly)
 
   local textAlphas = sample and sample.auraTextAlpha
+  local stateKind = (descriptor.key == "debuff" or lane.targetDots or (lane.nativeFilter and lane.nativeFilter:find("HARMFUL", 1, true)))
+    and "debuff" or "buff"
+  -- The still icons show the animation's first frame: real timer words, and stacks only on stacked samples (not "8 2" on each).
+  local still = AuraPainter.AuraState(visual, stateKind, slot + 1, lane, 0)
+  local stillTimer, stillStacks = still.text, still.stacks
   swipe = PaintIconLayers(visual, lane, size, barOnly, PreviewLayerOn("auraText", scene),
-    sampleIndex == 1 and "12" or "8", textAlphas and textAlphas[descriptor.key], sample and sample.font)
+    stillTimer, textAlphas and textAlphas[descriptor.key], sample and sample.font, stillStacks)
 
   if type(A3.ApplyAuraIconShape) == "function" then
     A3.ApplyAuraIconShape(visual, lane.iconShape, nil, texture, swipe)
@@ -266,9 +271,8 @@ local function ApplyFrameAuraPreview(frame, kind, visual, lane, descriptor, slot
     end
   end
   if animateReflow or frame._msufPreviewScene then
-    visual._sceneStaticTimer = sampleIndex == 1 and "12" or "8"
-    visual._sceneAuraLane, visual._sceneAuraKind, visual._sceneAuraIndex = lane,
-      (descriptor.key == "debuff" or lane.targetDots or (lane.nativeFilter and lane.nativeFilter:find("HARMFUL", 1, true))) and "debuff" or "buff", slot + 1
+    visual._sceneStaticTimer, visual._sceneStaticStacks = stillTimer, stillStacks
+    visual._sceneAuraLane, visual._sceneAuraKind, visual._sceneAuraIndex = lane, stateKind, slot + 1
     visual._scenePandemicStyled = nil
   else
     visual._sceneAuraLane = nil
@@ -454,6 +458,11 @@ local function PaintFrameAuraLanes(frame, kind, lanes, descriptors, previewIndex
       local item = customIndex and Auras.MenuModel.CustomContainerStyleItem(frame._msufSceneUnit, tonumber(customIndex), false)
       local reminderPlaced = item and item.placed
       local sampleCount = min(entries and #entries > 0 and #entries or sampleLimit or PREVIEW_AURA_SAMPLE_LIMIT, maxCount)
+      if frame._msufPreviewScene and frame._msufPreviewScene.editorSample and descriptor.key == "debuff" then
+        sampleCount = min(sampleCount, lane.perRow or sampleCount, 2)
+      elseif sample and sample.editorSample and descriptor.key == "buff" then
+        sampleCount = min(5, maxCount, lane.perRow or 5)
+      end
       local animateReflow = sampleCount > 0 and lane.anchorTarget ~= "portrait" and not lane.auraBarFill
         and not (lane.showDurationBar == true and lane.durationBarDisplay == "BAR_ONLY")
         and not (reminderPlaced and reminderPlaced.reminderEnabled == true)
@@ -622,7 +631,9 @@ function GF.AnimateUnitFrameAuras(frame, elapsed)
       if visual._timer and lane.showCooldownText then
         visual._timer:SetText(not expired and (state and state.text or visual._sceneStaticTimer or "8") or "")
       end
-      if visual._stack and lane.showStacks then visual._stack:SetText(not expired and (state and state.stacks or "2") or "") end
+      if visual._stack and lane.showStacks then
+        visual._stack:SetText(not expired and (state and state.stacks or visual._sceneStaticStacks or "2") or "")
+      end
       if Auras.ApplyPandemicVisual and (lane.targetDots or visual._msufA3PandemicRegion) then
         local inWindow = lane.pandemicEnabled == true and visual._sceneAuraIndex == 1
           and (not state or state.pandemicActive ~= false)

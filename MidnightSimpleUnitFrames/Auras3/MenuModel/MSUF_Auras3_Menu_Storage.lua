@@ -335,6 +335,28 @@ function Factories.Storage(A3, Model, Schema, Common, ExportPublic)
         end)
     end
 
+    -- An absent lane flag means shown. Keep the previous override marker when the last edit is removed.
+    local emptyLayouts = setmetatable({}, { __mode = "k" })
+    local function ToggleLane(unit, key, shown)
+        local auras = Model.EnsureDB()
+        local shared = SHARED_LAYOUT_KEYS[key]
+        local field = shared and "layoutShared" or "layout"
+        local override = shared and "overrideSharedLayout" or "overrideLayout"
+        EachRuntimeUnit(unit, function(id)
+            local owner = PerUnit(auras, id, true)
+            if not owner then return end
+            if type(owner[field]) ~= "table" then owner[field] = {} end
+            local layout = owner[field]
+            if not next(layout) then emptyLayouts[layout] = { previous = owner[override] } end
+            layout[key] = MSUF.ProfileFields.SwitchValue(layout, key, shown, true)
+            if next(layout) then
+                owner[override] = true
+            elseif emptyLayouts[layout] then
+                owner[override] = emptyLayouts[layout].previous
+            end
+        end)
+    end
+
     function Model.UnitSupported(unit)
         unit = NormalizeUnit(unit)
         return unit == "player" or unit == "pet" or unit == "target" or unit == "focus" or unit == "boss"
@@ -425,6 +447,7 @@ function Factories.Storage(A3, Model, Schema, Common, ExportPublic)
         DefaultsIntoOnce = DefaultsIntoOnce,
         EffectiveLayoutTables = EffectiveLayoutTables,
         PerUnit = PerUnit,
+        ToggleLane = ToggleLane,
         ReadKeyFromTables = ReadKeyFromTables,
         RefreshLayoutOverrideFlags = RefreshLayoutOverrideFlags,
         UnitStyleOverrideActive = UnitStyleOverrideActive,

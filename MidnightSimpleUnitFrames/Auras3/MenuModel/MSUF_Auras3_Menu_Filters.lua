@@ -42,17 +42,17 @@ function Factories.Filters(A3, Model, Schema, Common, Storage)
     local function EnsureRuntimeFilters(auras, shared, unit, create)
         local pu = PerUnit(auras, unit, create)
         if not pu then return DEFAULT_SHARED.filters end
-        if create then
-            pu.overrideFilters = true
-            if type(pu.filters) ~= "table" then pu.filters = DeepCopy(DEFAULT_SHARED.filters) end
-            DefaultsIntoOnce(pu.filters, DEFAULT_SHARED.filters)
-            return pu.filters
+        if create then pu.overrideFilters = true end
+        if type(pu.filters) ~= "table" then
+            if not create then return DEFAULT_SHARED.filters end
+            pu.filters = {}
         end
-        if type(pu.filters) == "table" then
-            DefaultsIntoOnce(pu.filters, DEFAULT_SHARED.filters)
-            return pu.filters
-        end
-        return DEFAULT_SHARED.filters
+        -- The menu schema adds nonPlayer to the factory lane. Preparing history must leave that optional key absent.
+        local debuffs = pu.filters.debuffs
+        local sparse = type(debuffs) ~= "table" or debuffs.nonPlayer == nil
+        DefaultsIntoOnce(pu.filters, DEFAULT_SHARED.filters)
+        if sparse then pu.filters.debuffs.nonPlayer = nil end
+        return pu.filters
     end
 
     local function EnsureScopeFilters(scope, create)
@@ -98,7 +98,12 @@ function Factories.Filters(A3, Model, Schema, Common, Storage)
         ForEachScopeFilters(scope, true, function(filters)
             if type(filters) ~= "table" then return end
             if type(filters[tableKey]) ~= "table" then filters[tableKey] = {} end
-            filters[tableKey][key] = value
+            local lane = filters[tableKey]
+            if key == "nonPlayer" then
+                lane[key] = MSUF.ProfileFields.SwitchValue(lane, key, value, false)
+            else
+                lane[key] = value
+            end
         end)
     end
 
@@ -138,8 +143,16 @@ function Factories.Filters(A3, Model, Schema, Common, Storage)
     end
 
     local function EnsureRuntimeBlacklist(auras, runtimeUnit, create, kind)
-        local pu = PerUnit(auras, runtimeUnit, true)
+        local pu = PerUnit(auras, runtimeUnit, create)
         if not pu then return nil end
+        -- A read writes nothing: on Classic overrideBlacklist picks the frame's list over the shared one (Compile's EffectiveTables).
+        if not create then
+            local root = type(pu.blacklist) == "table" and pu.blacklist or nil
+            local lane = BlacklistLane(root, kind, false)
+            -- A lane not made yet starts as a copy of the list's old spells (BlacklistLane).
+            if root and not lane then return { spells = type(root.spells) == "table" and root.spells or {} } end
+            return lane
+        end
         pu.overrideBlacklist = true -- retained only for old profile/import compatibility
         if type(pu.blacklist) ~= "table" then pu.blacklist = { spells = {} } end
         if type(pu.blacklist.spells) ~= "table" then pu.blacklist.spells = {} end
@@ -158,7 +171,13 @@ function Factories.Filters(A3, Model, Schema, Common, Storage)
         if scope == "shared" or type(callback) ~= "function" then return end
         local auras = Model.EnsureDB()
         EachRuntimeUnit(scope, function(runtimeUnit)
-            callback(EnsureRuntimeBlacklist(auras, runtimeUnit, create, kind))
+            local owner = PerUnit(auras, runtimeUnit, false)
+            local root = owner and owner.blacklist
+            local override = owner and owner.overrideBlacklist
+            local key = kind == "buff" and "buffs" or kind == "debuff" and "debuffs"
+            local newLane = key and type(root) == "table" and not root[key] and key
+            local list = EnsureRuntimeBlacklist(auras, runtimeUnit, create, kind)
+            callback(list, runtimeUnit, root == nil, PerUnit(auras, runtimeUnit, false), override, newLane)
         end)
     end
 
@@ -319,13 +338,56 @@ function Factories.Filters(A3, Model, Schema, Common, Storage)
         return type(list) == "table" and list.hidePermanent == true
     end
 
-    function Model.WriteBlacklistHidePermanent(scope, kind, value)
+    -- Only discard a list created for this switch. A spell or a second filter added between clicks keeps the list.
+    local temporaryLists = setmetatable({}, { __mode = "k" })
+    local temporaryLanes = setmetatable({}, { __mode = "k" })
+    local function EmptyLane(lane)
+        for field, value in pairs(lane) do
+            if field ~= "spells" or type(value) ~= "table" or next(value) then return false end
+        end
+        return true
+    end
+    local function EmptyBlacklist(root)
+        for key, lane in pairs(root) do
+            if key == "spells" then
+                if next(lane) then return false end
+            elseif (key == "buffs" or key == "debuffs") and type(lane) == "table" then
+                if not EmptyLane(lane) then return false end
+            else
+                return false
+            end
+        end
+        return true
+    end
+
+    function Model.WriteBlacklistHidePermanent(scope, kind, value, prepared)
         local nextValue = value == true
         local changed = false
-        ForEachFrameBlacklist(scope, true, kind, function(list)
-            if type(list) == "table" and list.hidePermanent ~= nextValue then
-                list.hidePermanent = nextValue
+        ForEachFrameBlacklist(scope, true, kind, function(list, unit, missing, owner, override, newLane)
+            if type(list) ~= "table" or not owner then return end
+            local root = owner.blacklist
+            -- Classic may already have copied a shared list before the first write.
+            if prepared and prepared[unit] and EmptyBlacklist(root) then temporaryLists[root] = prepared[unit]
+            elseif missing then temporaryLists[root] = { override = override }
+            elseif override ~= true and not temporaryLists[root] and EmptyBlacklist(root) then
+                temporaryLists[root] = { keep = true, override = override }
+            end
+            if newLane and not next(list.spells) then temporaryLanes[list] = newLane end
+            -- Classic may inherit a legacy hide rule even when the blacklist key is absent.
+            local read = MSUF.Client.IsClassic and Model.ReadBlacklistHidePermanent
+            local saved = MSUF.ProfileFields.SwitchValue(list, "hidePermanent", nextValue, false, read, unit, kind)
+            if list.hidePermanent ~= saved then
+                list.hidePermanent = saved
                 changed = true
+            end
+            if saved ~= nil then return end
+            local lane, prior = temporaryLanes[list], temporaryLists[root]
+            if lane and root[lane] == list and EmptyLane(list) then
+                root[lane], temporaryLanes[list] = nil, nil
+            end
+            if prior and EmptyBlacklist(root) then
+                owner.blacklist, owner.overrideBlacklist = prior.keep and root or prior.previous, prior.override
+                temporaryLists[root] = nil
             end
         end)
         return changed

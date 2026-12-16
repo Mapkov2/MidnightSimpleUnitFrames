@@ -41,6 +41,7 @@ local function Register(key, def, build)
         elseif r.kind == "dropdown" then args = { r.label, r.values } end
         local row = M.AurasPage.PrepareRow({ r.kind, nil, nil, args, get = r.get, set = r.set, tip = r.tip,
             meta = M.AuraControls.AuraControlMeta(env.ctx, "style." .. r.path, nil, r.route) })
+        row.meta.reapplySelection = r.reapplySelection
         local Invoker = M.UnitEditorAuraRows.Invoker
         return { kind = r.kind, row = row, values = r.values, enabled = r.enabled, reason = r.reason, dependents = r.dependents,
             beforeBind = r.beforeBind, invoke = Invoker(env.setting, nil, "read"), invokeWrite = Invoker(env.setting, nil, "write") }
@@ -54,7 +55,7 @@ local function ShapeRow(_, kind, ctx, setting)
     local readKind = kind or "buff"
     local label = globalAll and "Icon Shape"
         or M.Format("%s Icon Shape", M.Tr(SHAPE_NAMES[readKind] or M.AuraSettings.LaneTitle(readKind)))
-    return { kind = "dropdown", label = label,
+    return { kind = "dropdown", label = label, reapplySelection = globalAll,
         path = "lane." .. readKind:lower() .. ".auras3-icon-shape", values = M.AURA_ICON_SHAPE_VALUES,
         tip = Specs.Tip("Global icon shape",
             "Applies to every UnitFrame and GroupFrame aura icon. Round, rounded and hex icon skins set this shape automatically.", TIP),
