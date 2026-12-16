@@ -95,10 +95,21 @@ for part, key in pairs({Health = "healthTenths", Power = "powerTenths", ["Class 
         end
         CheckDivisionHistory()
     else
+        local original = conf[key]
+        if key == "powerTenths" then assert(original == nil, "expected an unset power switch") end
         for _, enabled in ipairs({true, false}) do
             widget:GetScript("OnClick")(widget, "LeftButton")
             mw:RunTimers()
             assert((conf[key] == true) == enabled, key)
+        end
+        assert(conf[key] == original, key .. " did not restore its original storage")
+        if key == "powerTenths" then
+            conf[key] = false
+            widget:Click("LeftButton")
+            assert(conf[key] == true)
+            widget:Click("LeftButton")
+            assert(conf[key] == false, "an explicit false must survive two clicks")
+            conf[key] = original
         end
     end
 end
@@ -133,5 +144,57 @@ for i, part in ipairs({"Texture layer", "Texture 2", "Texture 3"}) do
     Widget("Motion")._msuf2OnValueChanged("NONE")
     mw:RunTimers()
     assert(conf[prefix .. "Motion"] == "NONE")
+end
+do
+    local rows = dofile(root .. "/tools/tests/menu_editor_unit_rows.lua")
+    db.target.enabled, db.target.showLevelIndicator, db.target.showThreatIndicator = true, true, true
+    local function CheckCurve(key, color)
+        db.target[key], db.general[key], db.target[color], db.general[color] = nil, nil, nil, nil
+        local widget = rows.Show(mw, "target", "target." .. key)
+        local command = widget._msuf2CommandAction
+        assert(command.get(), key .. " should inherit the curve")
+        assert(widget:IsEnabled(), key .. " is disabled")
+        widget:Click("LeftButton")
+        assert(db.target[key] == false, key .. " did not turn off")
+        db.target[color] = 0.4
+        widget:Click("LeftButton")
+        assert(command.get() and db.target[key] == true, key .. " ignored the click after a custom color")
+        db.target[key], db.target[color] = nil, nil
+        command.set(false)
+        command.set(true)
+        assert(db.target[key] == nil, key .. " lost inheritance with an unchanged default")
+    end
+    CheckCurve("levelIndicatorDifficultyColor", "levelIndicatorColorR")
+    if mw.core.Client.SupportsThreatText then CheckCurve("threatIndicatorColorCurve", "threatIndicatorColorR") end
+    -- An unset switch turned on, then the shared value changes to on: the next click turns Target off, not back to inheriting.
+    local key = "levelIndicatorForeverBadge"
+    db.target[key], db.general[key] = nil, nil
+    local widget = rows.Show(mw, "target", "target." .. key)
+    local command = widget._msuf2CommandAction
+    assert(command.get() == false and widget:IsEnabled(), key .. " should start off and inherited")
+    widget:Click("LeftButton")
+    assert(db.target[key] == true, key .. " did not turn on")
+    db.general[key] = true
+    widget:Click("LeftButton")
+    assert(db.target[key] == false and command.get() == false, key .. " went back to a stale inherited value")
+    db.target[key], db.general[key] = nil, nil
+end
+-- A copied texture can be local even when the group still inherits its highlights.
+do
+    local bars, party, general = M.GlobalBarsParts, db.gf_party, db.general
+    general.barTexture, general.barBackgroundTexture = "Blizzard", "Blizzard"
+    party.barStyle, party.hlOverride, party.barTextureOverride = nil, false, true
+    party.barTexture, party.barBackgroundTexture, party.barBgTexture = "Solid", "Solid", "Solid"
+    M.editorBarsScope = "gf_party"
+    assert(bars.SetBarTextureForScope("Blizzard") and bars.SetBarBackgroundTextureForScope("Blizzard"))
+    assert(bars.BarTextureForScope() == "Blizzard" and bars.BarBackgroundTextureForScope() == "Blizzard",
+        "Party ignored the shared texture choice under its independent override")
+    assert(party.barBgTexture == "Blizzard" and not party.hlOverride, "Party lost its background alias or took over highlights")
+    M.editorBarsScope = nil
+    general.barTexture, general.barBackgroundTexture = "Solid", "Solid"
+    mw.core.GF.InvalidateConfCache()
+    local blizzard = mw.env.MSUF_ResolveStatusbarTextureKey("Blizzard")
+    assert(mw.core.GF.ResolveBarTexture("party") == blizzard and mw.core.GF.ResolveBarBgTexture("party") == blizzard,
+        "Party lost its texture ownership on the next shared edit")
 end
 print("PASS editor idle texture motion", client)

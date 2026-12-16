@@ -203,7 +203,7 @@ local function PaintLinks(sample, frame)
         Link(sample, key, part, visual, level)
     end
     Link(sample, "body", "Health", frame, 0)
-    M.UnitEditorAuraRows.PaintPreviewAuras(M.UnitEditorAuraRows.PreviewProfile(), PaintAuraLinks, sample)
+    M.UnitEditorAuraRows.PaintPreviewAuras(M.UnitEditorAuraRows.PreviewProfile(true), PaintAuraLinks, sample)
     Link(sample, "cast", "Castbar", sample.cast:Frame(), 1)
     if sample.hasDetail then HideGroupLinks(sample) else PaintGroupLinks(sample) end
     if not sample.hasDetail then Highlight(sample) end

@@ -22,7 +22,7 @@ local UNIT_MEMBERS = {
         { name = "Sylvia", hp = 0.35, class = "HUNTER" }, { name = "Jainara", hp = 0.88, class = "MAGE" } },
     boss = { { name = "Ragnaros", hp = 1 }, { name = "Majordomo", hp = 0.64 }, { name = "Flamewaker", hp = 0.41 } },
 }
-for _, member in ipairs(UNIT_MEMBERS.party) do member.player, member.reaction = true, "friendly" end
+for _, member in ipairs(UNIT_MEMBERS.party) do member.player, member.reaction, member.leftName = true, "friendly", true end
 local ONE = { false }
 local GROUP_SIZE = 5
 local groupMembers
@@ -44,11 +44,6 @@ local function Members(kind, scope)
     return UNIT_MEMBERS[scope] or ONE
 end
 
--- Priority frames draw as the group they stand in for (FramePicture has no Priority scope).
-local function PaintScope(scope)
-    if scope ~= "priority" then return scope end
-    return MSUF.GF.GetPriorityBaseKind() or "party"
-end
 local function IsOn(scope)
     -- Priority has its own settings; the group readers fall back to Party for it.
     if scope == "priority" then return MSUF.GF.GetPriorityConf().enabled == true end
@@ -96,8 +91,8 @@ end
 LooksPreview.DrawnTop = DrawnTop
 
 -- Paints the cell's stack (one picture per member, kept for the next paint); returns the stack's height. Each picture
--- gets the room its frame draws above itself, so the tag and the member above never cover it.
-local function PaintStack(cell, paint, members, width, height, on)
+-- gets room for what it draws above the frame and below the castbar.
+local function PaintStack(cell, paint, members, width, height, on, above, below)
     local pictures = cell.pictures
     for index, member in ipairs(members) do
         local picture = pictures[index] or M.FramePicture.Create(cell, 1, 1)
@@ -112,13 +107,14 @@ local function PaintStack(cell, paint, members, width, height, on)
     for index = #members + 1, #pictures do pictures[index]:Hide() end
     local first, top = pictures[1], pictures[1]:GetTop()
     local drawn = top and LooksPreview.DrawnTop(first.body, 6)
-    local over = drawn and math.max(0, math.ceil(drawn - top)) or 0
+    local over = math.max(above, drawn and math.ceil(drawn - top) or 0)
+    local span = over + height + below
     cell.over = over
     for index = 1, #members do
         pictures[index]:ClearAllPoints()
-        pictures[index]:SetPoint("TOPLEFT", cell, "TOPLEFT", 0, -(TAG_H + 4 + over + (index - 1) * (height + MEMBER_GAP + over)))
+        pictures[index]:SetPoint("TOPLEFT", cell, "TOPLEFT", 0, -(TAG_H + 4 + over + (index - 1) * (span + MEMBER_GAP)))
     end
-    return #members * (height + over) + (#members - 1) * MEMBER_GAP
+    return #members * span + (#members - 1) * MEMBER_GAP
 end
 
 -- Paints every frame and stacks the columns; returns the scene's own width and height. A column also holds what its
@@ -128,17 +124,20 @@ local function PaintCells(view)
     for _, column in ipairs(COLUMNS[view.kind]) do
         local y, columnW, left = TOP, 0, 0
         for _, scope in ipairs(column) do
-            local paint = PaintScope(scope)
-            local width, height, frameH, spec = M.FramePicture.Size(paint)
+            local width, height, frameH, spec = M.FramePicture.Size(scope)
             local cell = view.cells[scope]
-            if width and M.SupportsFrameScope(paint) then
-                local reachL, reachR = M.FramePicture.PortraitOutside(spec, frameH)
+            -- A unit frame that is off has no place among all frames (only active frames show, as in the picture).
+            if width and M.SupportsFrameScope(scope) and (view.kind ~= "units" or IsOn(scope)) then
+                local reachL, reachR, above, bottom = M.FramePicture.PortraitOutside(spec, frameH)
+                local below = math.max(0, bottom - (height - frameH))
                 cell = cell or NewCell(view, scope)
                 view.cells[scope] = cell
                 local on = IsOn(scope)
-                local stackH = PaintStack(cell, paint, Members(view.kind, scope), width, height, on)
+                local stackH = PaintStack(cell, scope, Members(view.kind, scope), width, height, on, above, below)
                 cell.off:SetShown(not on)
-                cell:SetSize(math.max(width, 80), stackH + TAG_H + 4)
+                local cellW = math.max(width, 80)
+                cell:SetSize(cellW, stackH + TAG_H + 4)
+                cell:SetHitRectInsets(-reachL, math.min(0, cellW - width - reachR), 0, 0)
                 cell:Show()
                 cell.y, y = y, y + stackH + TAG_H + 4 + ROW_GAP
                 left, columnW = math.max(left, reachL), math.max(columnW, width + reachR)
@@ -180,13 +179,64 @@ local function Rescale(host)
         view.child:SetSize(roomW, math.max(roomH, math.ceil(height * (host._manualZoom or host._mockAutoScale))))
         view.scroll:_msuf2RefreshScrollBar()
     else
-        host._mockAutoScale = math.min(1.5, math.max(0.2, math.min(roomW / width, roomH / height)))
+        -- The scene is centred 14 below the host's centre. Only manual zoom has a minimum.
+        host._mockAutoScale = math.min(1.5, math.max(1, roomW) / width, math.max(1, roomH - 28) / height)
     end
     host._mockScale = host._manualZoom or host._mockAutoScale
     view.scene:SetScale(host._mockScale)
     view.zoom.UpdateControls(host)
 end
 -- Paints every frame again (on show and after a change), then scales.
+local function PreviewTools(view)
+    local host, T = view.host, M.Theme
+    host.zoomReadout:Hide()
+    host.zoomOneButton:Hide()
+    host.zoomBar:SetWidth(110)
+    host.zoomInButton:ClearAllPoints()
+    host.zoomInButton:SetPoint("LEFT", host.zoomOutButton, "RIGHT", 4, 0)
+    host.zoomHelpButton:ClearAllPoints()
+    host.zoomHelpButton:SetPoint("LEFT", host.zoomFitButton, "RIGHT", 4, 0)
+    local snap = M.PreviewSelectionBar.CreateSnapToggle(host, host, M.PreviewHelpers, true)
+    local animate = T.Button(host, "Animate", 82, 24, { history = false, noSearch = true })
+    animate:SetPoint("RIGHT", snap, "LEFT", -8, 0)
+    animate:SetFrameLevel(snap:GetFrameLevel())
+    local clock, elapsed
+    local function Paint(time)
+        for _, cell in pairs(view.cells) do
+            for _, picture in ipairs(cell.pictures) do
+                if picture:IsVisible() or not time then picture.root:SetClock(time, not picture:IsVisible()) end
+            end
+        end
+    end
+    local function Stop()
+        if not elapsed then return end
+        clock:Stop()
+        elapsed = nil
+        animate:SetText("Animate")
+        Paint(nil)
+    end
+    local function Tick()
+        if not elapsed or not host:IsVisible() or M.IsConfigCombatLocked() then return Stop() end
+        elapsed = elapsed + 0.1
+        Paint(elapsed)
+    end
+    animate:SetScript("OnClick", function()
+        if elapsed then return Stop() end
+        if M.IsConfigCombatLocked() then return end
+        if not clock then
+            clock = host:CreateAnimationGroup()
+            clock:CreateAnimation():SetDuration(0.1)
+            clock:SetLooping("REPEAT")
+            clock:SetScript("OnLoop", Tick)
+        end
+        animate:SetText("Stop")
+        elapsed = 0
+        clock:Play()
+    end)
+    host:HookScript("OnHide", Stop)
+    view.animate, view.snap = animate, snap
+end
+
 local function Refresh(host)
     local view = host.view
     if not host:IsVisible() or M.IsConfigCombatLocked() then return end
@@ -202,6 +252,7 @@ function LooksPreview.Create(parent, kind, paint, message)
     local H, T = M.PreviewHelpers, M.Theme
     local host = CreateFrame("Frame", nil, parent, T.Template())
     host:SetClipsChildren(true)
+    if COLUMNS[kind] then host._msuf2PreviewBackground = "dark_stone" end
     H.ApplyPreviewChrome(host, "canvas", T)
     local zoom = {}
     H.InstallZoomPan(zoom, { themeButton = true })
@@ -209,14 +260,14 @@ function LooksPreview.Create(parent, kind, paint, message)
     host._msuf2SmartEditor = true
     H.BuildZoomBar(host, host, { T = T, Tr = M.Tr, themeReadout = true, CreateZoomButton = zoom.CreateButton,
         StepZoom = zoom.Step, SetZoom = zoom.SetZoom })
-    -- The ground is picked on the frame pages; here its unlabeled swatch read as an empty dropdown.
+    -- Only the frame and group overviews have a fixed background.
     host.previewBackgroundButton:Hide()
     local hint = CreateFrame(message and "Button" or "Frame", nil, host, T.Template())
     T.ApplyBackdrop(hint, T.colors.panel, T.colors.cardBorder)
     hint:SetPoint("TOPLEFT", host, "TOPLEFT", 12, -10)
-    hint:SetHeight(28)
+    hint:SetHeight(message and 28 or 40)
     hint:SetFrameLevel(host:GetFrameLevel() + 60)
-    local text = T.Font(hint, "GameFontNormal", message or "Click a frame to change only that one", T.colors.title, "section")
+    local text = T.Font(hint, "GameFontNormal", message or "Click a frame to change only that one", T.colors.title, message and "section" or "editorSection")
     text:SetPoint("LEFT", hint, "LEFT", message and 26 or 10, 0)
     hint:SetWidth(math.ceil(text:GetStringWidth() or 240) + 20)
     local scroll, child
@@ -246,7 +297,9 @@ function LooksPreview.Create(parent, kind, paint, message)
     local view = { kind = kind, host = host, scene = scene, zoom = zoom, cells = {}, paint = paint or PaintCells,
         hint = hint, hintText = text, scroll = scroll, child = child }
     host.view, host.Refresh = view, Rescale
-    host:HookScript("OnShow", Refresh)
+    if not message and not paint then PreviewTools(view) end
+    -- The Looks pages paint the cards and scene together in their activation refresher.
+    if paint then host:HookScript("OnShow", Refresh) end
     host:HookScript("OnSizeChanged", Rescale)
     function view.Refresh() Refresh(host) end
     -- The host height at which the whole scene fits width at its largest scale up to 1 (nil before the first paint).

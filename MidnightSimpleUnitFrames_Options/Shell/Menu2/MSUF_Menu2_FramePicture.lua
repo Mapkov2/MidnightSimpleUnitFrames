@@ -13,7 +13,7 @@ local HP_MAX = 100000
 -- The elements a picture shows: the bars, portrait, border and name and health text.
 local MASK = { Health = true, TempMaxHealth = true, Power = true, Portrait = true, Borders = true, Text = true,
     NameText = true, HealthText = true, Alpha = true }
-local GROUP_KINDS = { party = true, raid = true, mythicraid = true }
+local GROUP_KINDS = { party = true, raid = true, mythicraid = true, priority = true }
 -- Sample names and health of each frame, as in the pictures.
 local SAMPLES = {
     player = { name = "Mapko", hp = 0.78 }, target = { name = "Hogger", hp = 1 }, focus = { name = "Anduin", hp = 0.72 },
@@ -23,6 +23,7 @@ local SAMPLES = {
     -- Not a priest: a white class bar on a light card reads as an empty block.
     party = { name = "Sylvia", hp = 0.35, player = true, class = "HUNTER", reaction = "friendly" },
     raid = { name = "Kazzara", hp = 0.60, player = true, class = "PALADIN", reaction = "friendly" },
+    priority = { name = "Sylvia", hp = 0.35, player = true, class = "HUNTER", reaction = "friendly" },
     mythicraid = { name = "Kazzara", hp = 0.60, player = true, class = "PALADIN", reaction = "friendly" },
 }
 -- A picture's sample: no auras, leader, raid mark or combat; fields the sample sets itself stay.
@@ -71,11 +72,36 @@ local function HealDB()
     -- Hot code reads the shared settings cache without asking: build it again for the live profile.
     MSUF.UF.Config.GetSettingsCache()
 end
+-- A paint or compile that raised must not leave another profile in MSUF_DB until a logout saves it: heal next frame too.
+local healQueued
+local function HealNextFrame()
+    if healQueued then return end
+    healQueued = true
+    C_Timer.After(0, function()
+        healQueued = nil
+        HealGetConf()
+        HealDB()
+    end)
+end
 local function UseDB(db)
-    if db and db ~= MSUF_DB then liveDB, MSUF_DB = MSUF_DB, db end
+    if db and db ~= MSUF_DB then
+        liveDB, MSUF_DB = MSUF_DB, db
+        HealNextFrame()
+    end
 end
 
 local function CompileSpec(scope, db, out)
+    if scope == "priority" then
+        local gf = MSUF.GF
+        local kind = gf.GetPriorityBaseKind() or "party"
+        local conf = db and db.gf_priority or gf.GetPriorityConf()
+        local base = CompileGroupSpec(kind, db)
+        local width, height = gf.ResolvePriorityFrameSize(conf, base.width, base.height)
+        return gf.ComputeFrameOverlay(kind, "TANK", {
+            base = base, conf = Profile(db)[gf.GetConfigDBKey(kind)], priority = conf,
+            width = width, height = height,
+        })
+    end
     if GROUP_KINDS[scope] then return CompileGroupSpec(scope, db) end
     local unit = MSUF.UF.UnitScene.Normalize(scope)
     return unit and MSUF.UF.Config.CompileSpec(unit, out, false, Profile(db))
@@ -95,14 +121,36 @@ function FramePicture.Size(scope, db)
     if not spec then return nil end
     return spec.width, spec.height + (CastbarShown(scope, db) and CAST_GAP + CAST_HEIGHT or 0), spec.height, spec
 end
---- How far an attached portrait reaches out of the frame on the left and on the right (Size's spec and frame height),
---- its X offset included: a left portrait hangs off the frame's left edge, a right one off its right edge.
+-- The shaped ring always straddles the rim. Only straight edges can be drawn inside.
+local function PortraitBorder(p)
+    local border = p.border
+    if p.shape == "BLIZZARD" then
+        if MSUF.Client.IsVanilla then return MSUF.UF.elements.Portrait.RingInflation(p, p, 2) end
+        return 0, 0
+    end
+    if not border or not border.style or border.style == "NONE" then return 0, 0 end
+    local thickness = math.max(1, tonumber(border.thickness) or 2)
+    if border.art == "RELIEF" then return MSUF.UF.elements.Portrait.RingInflation(p, p, thickness) end
+    if border.fill and (p.shape or "SQUARE") == "SQUARE" then return 0, 0 end
+    return thickness, thickness
+end
+
+--- Attached portrait overflow beyond the frame's left, right, top and bottom edges, including offsets.
 function FramePicture.PortraitOutside(spec, height)
     local p = spec and spec.portrait
-    if not (p and p.enabled == true and (p.placement or "ATTACHED") == "ATTACHED") then return 0, 0 end
+    if not (p and p.enabled == true and (p.placement or "ATTACHED") == "ATTACHED") then return 0, 0, 0, 0 end
     local width, x, frameW = tonumber(p.width) or tonumber(p.size) or height, tonumber(p.x) or 0, tonumber(spec.width) or 0
     local from = p.side == "RIGHT" and frameW + x or x - width
-    return math.max(0, -from), math.max(0, from + width - frameW)
+    local padX, padY = PortraitBorder(p)
+    local extra = ((tonumber(p.height) or tonumber(p.size) or height) - height) / 2 + padY
+    -- Attached portraits centre on the health bar. Health.Layout reserves embedded power first, then the name strip.
+    local power, bottom = spec.power, 0
+    if power and power.enabled == true and power.embed ~= false and power.detached ~= true then
+        bottom = math.max(0, tonumber(power.height) or 3)
+    end
+    local top = math.max(0, math.min(tonumber(spec.health and spec.health.topInset) or 0, height - bottom - 1))
+    local y = (tonumber(p.y) or 0) + (bottom - top) / 2
+    return math.max(0, padX - from), math.max(0, from + width + padX - frameW), math.max(0, extra + y), math.max(0, extra - y)
 end
 local PortraitOutside = FramePicture.PortraitOutside
 
@@ -126,6 +174,10 @@ local function SceneFor(self, scope)
         local db = picture.db
         local frame = self:Frame()
         self.spec = CompileSpec(scope, db, self.spec)
+        if isGroup and picture.sample and picture.sample.leftName and self.spec and self.spec.text then
+            local text = self.spec.text
+            text.nameAnchor, text.nameX = "LEFT", 3
+        end
         local conf = self.spec and (isGroup and Profile(db)[MSUF.GF.GetConfigDBKey(scope)] or Profile(db)[self.spec.key])
         frame._msufRUFDirectionConfig, frame._msufRUFScopeGroup = conf, isGroup or nil
         return self.spec
@@ -168,13 +220,20 @@ function Picture:Paint(scope, db, scale, sample)
     local width, height, frameH, spec = FramePicture.Size(scope, db)
     -- A fitted picture fits frame and attached portrait into the box together, centred; a given scale keeps the frame
     -- where its caller laid it out.
-    local left, right = 0, 0
-    if not scale then
-        left, right = PortraitOutside(spec, frameH)
+    local left, right, top, bottom = 0, 0, 0, height - frameH
+    if scale then
+        scale = math.max(0.05, scale)
+    else
+        local portraitBottom
+        left, right, top, portraitBottom = PortraitOutside(spec, frameH)
+        -- The castbar and portrait share the space below the frame.
+        bottom = math.max(bottom, portraitBottom)
         local boxW, boxH = self:GetWidth(), self:GetHeight()
-        scale = math.min(1, boxW / math.max(1, width + left + right), boxH / math.max(1, height))
+        scale = math.min(1, boxW / math.max(1, width + left + right), boxH / math.max(1, frameH + top + bottom))
+        -- A box not laid out yet is 0 wide (SetScale refuses 0): its layout paints again once it has a size.
+        if scale <= 0 then scale = 0.05 end
     end
-    self.body:SetScale(math.max(0.05, scale))
+    self.body:SetScale(scale)
     if not self.root:IsActive() then self.root:Activate() end
     local want = sample and Prepare(sample) or SAMPLES[scope]
     if scene.override ~= want then scene:SetSample(want, true) end
@@ -185,8 +244,7 @@ function Picture:Paint(scope, db, scale, sample)
     scene:Show()
     local frame = scene:Frame()
     frame:ClearAllPoints()
-    -- Centred with the castbar line under it.
-    frame:SetPoint("CENTER", self.body, "CENTER", (left - right) / 2, (height - frame:GetHeight()) / 2)
+    frame:SetPoint("CENTER", self.body, "CENTER", (left - right) / 2, (bottom - top) / 2)
     frame._msufScenePlaced = true
     PaintCastbar(self, scope, db, frame)
     HealDB()

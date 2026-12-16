@@ -26,20 +26,12 @@ local GAP, CARD_GAP, CARD_LINE, PAGE_BOTTOM = 16, 12, 34, 34
 
 -- Unit Frames and Group Frames open on their looks the first time; afterwards on the tab shown last (the rail's memory of
 -- the last page under each item; the Frame Defaults editor is part of the All frames tab).
--- Where "‹ Looks" goes: All groups when the page before the Frame Defaults editor was All groups, else All frames (the
--- page history's last other page: the editor's own part steps are entries of its page).
-local function BackKind()
-    local stack = M.pageBackStack or {}
-    for i = #stack, 1, -1 do
-        local page = stack[i].page
-        if page ~= "frame_defaults" then return page == KINDS.groups.page and "groups" or "units" end
-    end
-    return "units"
+-- Only Customize on All groups opens the shared editor under Group Frames.
+local FromGroups = M.UnitEditorRows.ScopedInvoker("frameDefaultsFromGroups", true)
+local function Customize(kind)
+    if kind == "groups" then return FromGroups(M.EditorPilot.Open, "all frames") end
+    return M.EditorPilot.Open("all frames")
 end
--- The Frame Defaults editor opened from Group Frames (All groups' Customize) keeps Group Frames lit in the rail: the rail
--- item lit when it opens (M._msuf2NavActiveKey, the page navigation's last lit key).
-M.navPrimaryFrom = M.navPrimaryFrom or {}
-M.navPrimaryFrom.frame_defaults = function() return M._msuf2NavActiveKey == "gf_layout" and "gf_layout" or nil end
 function LooksPage.Wants(kind)
     local last = M.navLastPageForPrimary and M.navLastPageForPrimary[kind == "units" and "uf_player" or "gf_layout"]
     return last == nil or last == KINDS[kind].page or kind == "units" and last == "frame_defaults"
@@ -60,7 +52,12 @@ function LooksPage.Tabs(kind, tabs)
     local list = headTabs[kind]
     if list and list.source == tabs then return list end
     list = { source = tabs, { value = "looks", text = KINDS[kind].tab, page = KINDS[kind].page } }
-    for _, entry in ipairs(tabs) do list[#list + 1] = entry end
+    for _, entry in ipairs(tabs) do
+        if kind == "units" and entry.value == "arena" and list[#list].value == "boss" then
+            -- No text: the tab draws the dropdown chevron (EditorShell's BindTab), the menu fonts have no arrow glyph.
+            list[#list + 1] = { value = entry.value, text = "", width = 24, choices = { list[#list], entry } }
+        else list[#list + 1] = entry end
+    end
     headTabs[kind] = list
     return list
 end
@@ -75,33 +72,10 @@ local function CardTexture(texture, kind, key)
 end
 
 -- A 2 px accent ring with a light tint of its own: the menu skin owns the card's backdrop and can paint over its border.
-local EDGES = { { "TOPLEFT", "TOPRIGHT", nil, 2 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 2 },
-    { "TOPLEFT", "BOTTOMLEFT", 2 }, { "TOPRIGHT", "BOTTOMRIGHT", 2 } }
-local function Ring(owner, tint)
-    local ring = CreateFrame("Frame", nil, owner)
-    ring:SetAllPoints(owner)
-    ring:SetFrameLevel(owner:GetFrameLevel() + 20)
-    for i, edge in ipairs(EDGES) do
-        local texture = ring:CreateTexture(nil, "OVERLAY")
-        texture:SetPoint(edge[1])
-        texture:SetPoint(edge[2])
-        if edge[3] then texture:SetWidth(edge[3]) else texture:SetHeight(edge[4]) end
-        ring[i] = texture
-    end
-    ring.tint = ring:CreateTexture(nil, "ARTWORK")
-    ring.tint:SetAllPoints(ring)
-    function ring:Paint()
-        local c = M.Theme.colors.accent
-        for i = 1, #EDGES do self[i]:SetColorTexture(c[1], c[2], c[3], 1) end
-        self.tint:SetColorTexture(c[1], c[2], c[3], tint)
-    end
-    return ring
-end
-
 local function PaintCard(ui, card)
     local T, key = M.Theme, card.key
     local selected = Looks.Selected(ui.kind) == key
-    T.ApplyBackdrop(card, selected and T.colors.panel2 or T.colors.panel, selected and T.colors.accent or T.colors.cardBorder)
+    T.ApplyBackdrop(card, selected and T.colors.panel2 or T.colors.panel, selected and (T.editorAccent or T.colors.accent) or T.colors.cardBorder)
     card.ring:SetShown(selected)
     if selected then card.ring:Paint() end
     card.selected:SetShown(selected)
@@ -135,10 +109,10 @@ local function NewCard(ui, info)
         if not CardTexture(texture, ui.kind, info.key) then return nil end
         card.texture = texture
     end
-    card.ring = Ring(card, 0.08)
-    local name = T.Font(card, "GameFontNormalLarge", info.name, T.colors.title, "section")
+    card.ring = M.Theme.SelectionRing(card, 0.08)
+    local name = T.Font(card, "GameFontNormalLarge", info.name, T.colors.title, "editorSection")
     name:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 12, 10)
-    card.selected = T.Font(card, "GameFontHighlightSmall", "Selected", T.colors.accent, "control")
+    card.selected = T.Font(card, "GameFontHighlightSmall", "Selected", T.editorAccent or T.colors.accent, "control")
     card.selected:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -12, 12)
     card.before = T.Font(card, "GameFontHighlightSmall", "As it was before", T.colors.muted, "control")
     card.before:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -12, 12)
@@ -169,7 +143,7 @@ function LooksPage.DetailButton(parent, heading, subtitle, click)
     local row = CreateFrame("Button", nil, parent, T.Template())
     row._msuf2SkipHistoryCheckpoint = true
     T.ApplyBackdrop(row, T.colors.panel, T.colors.accent)
-    row.ring = Ring(row, 0)
+    row.ring = M.Theme.SelectionRing(row, 0)
     row.ring:Paint()
     local title = T.Font(row, "GameFontNormalLarge", heading, T.colors.title, "heading")
     title:SetPoint("LEFT", row, "LEFT", 18, 0)
@@ -209,7 +183,7 @@ local function Layout(ui)
     local looksW = stacked and width or math.floor((width - GAP) * 0.46)
     local cardW = math.floor((looksW - CARD_GAP) / 2)
     local cardH = math.floor((cardW - 16) * PICTURE_H / PICTURE_W) + 16 + CARD_LINE
-    local y = 70
+    local y = 84
     local rows = math.ceil(#ui.cards / 2)
     -- Side by side the column fits the visible page: cards get less high down to MIN_CARD_H, only then the page scrolls.
     local room = not stacked and VisibleRoom(ui)
@@ -271,11 +245,7 @@ function LooksPage.Header(ctx, builder, ui, title, values, get, selectTab, layou
     local head = builder:Section(title, math.max(54, math.abs(metrics.bottomY) + 10))
     if head.title then head.title:Hide() end
     ui.selector = W.ScopeOverrideBar(ctx, head, selector)
-    for i, tab in ipairs(ui.selector.buttons) do
-        local entry = values[i]
-        tab:SetScript("OnClick", function() selectTab(entry.value) end)
-        if entry.compactText then M.AddTooltip(tab, entry.text) end
-    end
+    for i = 1, #ui.selector.buttons do M.EditorShell.BindTab(ui.selector, i, selectTab) end
     ui.layoutButton = M.EditorShell.LayoutButton(head, layout, not expanded, nil, expanded)
     ui.layoutButton:SetPoint("TOPRIGHT", head, "TOPRIGHT", -T.spacing.md, -T.spacing.lg)
     if W.AttachStickyPageHeader then W.AttachStickyPageHeader(head, { ctx = ctx, builder = builder, gap = 8 }) end
@@ -312,9 +282,9 @@ local function Build(ctx, kind)
     body:SetPoint("BOTTOMRIGHT", section, "BOTTOMRIGHT", -12, 12)
     ui.body, ui.fit = body, Fitter(ctx, builder, section)
     ui.looks = CreateFrame("Frame", nil, body)
-    local title = T.Font(ui.looks, "GameFontNormalHuge", info.title, T.colors.title, "hero")
+    local title = T.Font(ui.looks, "GameFontNormalHuge", info.title, T.colors.title, "editorHero")
     title:SetPoint("TOPLEFT", ui.looks, "TOPLEFT", 4, -6)
-    local line = T.Font(ui.looks, "GameFontHighlight", info.line, T.colors.muted, "accordion")
+    local line = T.Font(ui.looks, "GameFontHighlight", info.line, T.colors.muted, "editorLabel")
     line:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
     ui.title, ui.line = title, line
     local presets = Looks.Presets()
@@ -323,7 +293,7 @@ local function Build(ctx, kind)
         if made then ui.cards[#ui.cards + 1] = made end
     end
     ui.customize = LooksPage.DetailButton(ui.looks, "Customize every detail", info.customize,
-        function() M.EditorPilot.Open("all frames") end)
+        function() Customize(kind) end)
     ui.preview = M.LooksPreview.Create(body, kind)
     -- A stacked preview takes its height from the painted scene: lay out again once that is known or has changed.
     function ui.preview.OnScene()
@@ -351,7 +321,9 @@ function LooksPage.AttachBack(ui)
     local button = M.Widgets.RoleButton(ui.head, "‹ Looks", "normal", 84, 24)
     button._msuf2SkipHistoryCheckpoint = true
     button:SetPoint("TOPLEFT", ui.head, "TOPLEFT", 12, -14)
-    button:SetScript("OnClick", function() LooksPage.Open(BackKind()) end)
+    button:SetScript("OnClick", function()
+        LooksPage.Open(M._msuf2NavActiveKey == "gf_layout" and "groups" or "units")
+    end)
     for _, text in ipairs({ ui.headerTitle, ui.headerSubtitle }) do
         local point, relative, relativePoint, x, y = text:GetPoint(1)
         text:SetPoint(point, relative, relativePoint, x + 84 + T.spacing.md, y)

@@ -310,6 +310,66 @@ for _, start in ipairs(starts) do
 end
 Check(applied >= #keys * 2, "too few looks changed anything: " .. applied)
 
+-- Shared and per-frame appearance must leave display switches, their owners and missing aura sensors intact.
+do
+    local source, target = M.DeepCopy(factory), M.DeepCopy(factory)
+    source.player.showPetXPBar, source.gf_party.healerManaEnabled = true, true
+    target.player.showPetXPBar, target.gf_party.healerManaEnabled = false, false
+    target.auras3.perUnit.target, target.auras3.perUnit.player.layoutShared = nil, nil
+    local sensors = M.AurasParts.SensorPaths(target.auras3)
+    local switches = { "enableAbsorbBar", "healAbsorbEnabled", "healPredEnabled", "tempMaxHealthEnabled" }
+    for _, key in ipairs(switches) do
+        source.general[key], target.general[key] = true, false
+        for _, name in ipairs({ "player", "gf_party" }) do
+            local from, to = source[name], target[name]
+            from.barStyle, to.barStyle = from.barStyle or {}, to.barStyle or {}
+            from[key], from.barStyle[key], to[key], to.barStyle[key] = true, false, false, true
+        end
+    end
+    Looks.Merge(target, source, false)
+    Check(Fields.Equal(sensors, M.AurasParts.SensorPaths(target.auras3)), "look created missing aura sensor tables")
+    Check(not target.player.showPetXPBar and not target.gf_party.healerManaEnabled, "look enabled an extra bar")
+    for _, key in ipairs(switches) do
+        Check(target.general[key] == false, "look changed shared " .. key)
+        for _, name in ipairs({ "player", "gf_party" }) do
+            Check(target[name][key] == false and target[name].barStyle[key] == true, "look changed " .. name .. "." .. key)
+        end
+    end
+end
+
+-- Default may omit a saved form or auto-hide choice. Neither the pick nor Current look controls resource visibility.
+do
+    Commit(factory)
+    local bars = M.EnsureDB().bars
+    local kept = { classPowerCatVisibility = 4, classPowerCasterVisibility = 2, classPowerBearVisibility = 3,
+        classPowerMoonkinVisibility = 4, showArcaneWindow = true, showIgnorePain = true, showChargedComboPoints = false,
+        classPowerShowPrediction = false, guardianIronfurShowHashLines = false, manaRegenPause = true, manaGainPulse = true,
+        classPowerSyncPlayerPowerOOC = true, playerHPBarEnabled = true, showClassPower = false, showAltMana = true }
+    for _, prefix in ipairs({ "classPower", "altMana", "playerHPBar", "playerPower", "resourceExtra" }) do
+        for _, suffix in ipairs({ "IndependentVisibility", "HideWhenEmpty", "HideWhenFull", "HideOOC" }) do kept[prefix .. suffix] = true end
+    end
+    for key, value in pairs(kept) do bars[key] = value end
+    bars.classPowerTexture = "Solid"
+    Check(Looks.Apply("default", "units"), "Default did not apply to a custom resource")
+    for key, value in pairs(kept) do Check(M.EnsureDB().bars[key] == value, "Default changed " .. key) end
+    M.EnsureDB().bars.classPowerCatVisibility = 2
+    Check(Looks.Apply("current", "units") and M.EnsureDB().bars.classPowerCatVisibility == 2, "Current look reset Cat Form")
+end
+
+-- The old unified colour must survive edits made between the two picks.
+for _, scope in ipairs({ "units", "groups" }) do
+    Commit(factory)
+    local party = M.EnsureDB().gf_party
+    party.gfBarMode, party.gfUnifiedR, party.gfUnifiedG, party.gfUnifiedB = "unified", .2, .4, .6
+    local before = Profile()
+    Check(Looks.Apply("default", scope), "Default did not replace Party's custom look")
+    party = M.EnsureDB().gf_party
+    party.gfUnifiedR, party.gfUnifiedG, party.gfUnifiedB = .9, .8, .7
+    Check(Looks.Apply("current", scope), "Current look refused after a unified colour edit")
+    local difference = next(Diff(before, Profile(), nil, {}))
+    Check(not difference, scope .. " Current look left " .. tostring(difference))
+end
+
 -- A profile variant that sets the name size keeps its own value through a look and Current look.
 Commit(factory)
 local db = M.EnsureDB()
@@ -475,6 +535,64 @@ for i, card in ipairs(units.cards) do
 end
 Check(units.customize.ring:IsShown() and units.customize.arrow:GetText() == "›", "Customize has no accent ring and arrow")
 Check(not units.preview.host.previewBackgroundButton:IsShown(), "the preview still shows the unlabeled ground swatch")
+do
+    local preview = units.preview
+    -- Only active frames are shown: a frame that is off has no cell until it is switched on (the owner's picture rule).
+    for _, scope in ipairs({ "pettarget", "focustarget", "arena" }) do
+        local conf = M.SupportsFrameScope(scope) and M.EnsureDB()[scope]
+        local was = conf and conf.enabled
+        if conf then
+            conf.enabled = false
+            preview.Refresh()
+            Check(not (preview.cells[scope] and preview.cells[scope]:IsShown()), "the overview shows " .. scope .. " while it is off")
+            conf.enabled = true
+            preview.Refresh()
+        end
+        local cell = preview.cells[scope]
+        if M.SupportsFrameScope(scope) then
+            Check(cell and cell:IsShown() and cell.pictures[1]:IsShown(), "missing supported frame " .. scope)
+            Check(not cell.off:IsShown(), scope .. " is shown with an Off tag")
+            Click(cell)
+            Check(M.activeKey == "uf_editor" and M.cache.uf_editor.editorUI.scope == scope, "wrong navigation for " .. scope)
+            Click(M.cache.uf_editor.editorUI.selector.buttons[1])
+            LooksUI("units")
+            conf.enabled = was
+            preview.Refresh()
+        else
+            Check(not cell, "unsupported frame " .. scope)
+        end
+    end
+    -- The Boss / Arena overflow tab draws the dropdowns' chevron art, not a glyph the menu fonts lack (it read as a stray "0").
+    local editor = M.cache.uf_editor and M.cache.uf_editor.editorUI
+    local selector, overflow = editor and editor.selector, 0
+    for i, entry in ipairs(selector and selector.values or {}) do
+        if entry.choices then
+            local tab = selector.buttons[i]
+            overflow = overflow + 1
+            Check((tab:GetText() or "") == "" and tab._msuf2TabChevron and tab._msuf2TabChevron:IsShown(),
+                "the overflow tab shows " .. tostring(tab:GetText()) .. " instead of the chevron art")
+        end
+    end
+    Check(overflow == ((M.SupportsFrameScope("boss") and M.SupportsFrameScope("arena")) and 1 or 0), "wrong overflow tab count " .. overflow)
+    local expected = core.Client.IsRetail and "silvermoon" or "studio"
+    Check(M.previewBackground == expected, "Looks changed the shared preview default")
+    local image = preview.host._msuf2PreviewCanvasImage
+    Check(image:IsShown() and image:GetTexture():find("dark_stone", 1, true), "Looks lost its own background")
+    local other = env.CreateFrame("Frame", nil, preview.host)
+    M.PreviewHelpers.ApplyPreviewChrome(other, "canvas", M.Theme)
+    local shared = other._msuf2PreviewCanvasImage
+    Check(shared:IsShown() == core.Client.IsRetail, "wrong initial shared canvas")
+    Check(M.PreviewHelpers.SetPreviewBackground("bright_stone"), "shared background selection failed")
+    Check(shared:IsShown() and shared:GetTexture():find("bright_stone", 1, true), "shared preview ignored the selection")
+    Check(image:GetTexture():find("dark_stone", 1, true), "shared background replaced the Looks background")
+    Check(M.PreviewHelpers.SetPreviewBackground(expected), "could not restore the shared background")
+    Check(preview.snap:IsShown() and preview.animate:IsShown(), "the overview lost its preview controls")
+    Check(not preview.host.zoomReadout:IsShown() and not preview.host.zoomOneButton:IsShown(), "the overview duplicated zoom actions")
+    Click(preview.animate)
+    Check(preview.animate:GetText() == "Stop", "the overview animation did not start")
+    Click(preview.animate)
+    Check(preview.animate:GetText() == "Animate", "the overview animation did not stop")
+end
 -- A frame that draws 18 above its box (a name plaque) gets that room below its tag and below the member above.
 -- The harness lays out no anchors, so the drawn top is given.
 do
@@ -494,6 +612,12 @@ end
 -- toward Target's column.
 do
     local conf = M.EnsureDB().player
+    local cell = units.preview.cells.player
+    local left, right
+    function cell:SetHitRectInsets(l, r, top, bottom)
+        left, right = l, r
+        Check(top == 0 and bottom == 0, "portrait changed the vertical hit area")
+    end
     local mode, size = conf.portraitMode, conf.portraitSizeOverride
     conf.portraitMode, conf.portraitSizeOverride = "LEFT", 192
     units.preview.Refresh()
@@ -501,10 +625,24 @@ do
     local _, _, _, x = picture.root.units.player:Frame():GetPoint(1)
     Check(picture.root.units.player.spec.portrait.width == 192, "the Player preview drew no 192 wide portrait")
     Check(x == 0, "a wide attached portrait moves the Player preview frame by " .. tostring(x))
+    local playerSpec = picture.root.units.player.spec
+    local _, _, above, below = M.FramePicture.PortraitOutside(playerSpec, playerSpec.height)
+    -- Classic Era draws the Blizzard portrait's gold ring outside the portrait (the runtime's ring inflation, thickness 2).
+    local p, padX, padY = playerSpec.portrait, 0, 0
+    if core.Client.IsVanilla and p.shape == "BLIZZARD" then
+        padX, padY = core.UF.elements.Portrait.RingInflation(p, p, 2)
+        Check(padX > 0 and padY > 0, "the Era Blizzard portrait ring has no reach")
+    end
+    Check(left == p.x - 192 - padX and right == 0, "wide Player portrait is outside the clickable cell")
+    local extra, offset = (192 - playerSpec.height) / 2 + padY, playerSpec.portrait.y
+    Check(above == extra + offset and below == extra - offset, "the preview lost the portrait's vertical reach")
     conf.portraitMode, conf.portraitSizeOverride = mode, size
+    -- The column checks below count the portrait alone: square portraits draw no ring outside on any client.
+    local target = M.EnsureDB().target
+    local shapes = { conf.portraitShape, target.portraitShape }
+    conf.portraitShape, target.portraitShape = "SQUARE", "SQUARE"
     -- Its column makes room for it instead: Target's 96 wide left portrait stays out of a 340 wide Player, also moved
     -- 100 further left by its X offset.
-    local target = M.EnsureDB().target
     local widths, tMode, tSize, tX = { conf.width, target.width }, target.portraitMode, target.portraitSizeOverride,
         target.portraitOffsetX
     conf.width, target.width, target.portraitMode, target.portraitSizeOverride = 340, 340, "LEFT", 96
@@ -528,13 +666,22 @@ do
     local reachL, reachR = M.FramePicture.PortraitOutside(spec, spec.height)
     Check(reachL == 0 and reachR == 80, "a 64 wide left portrait at X +180 on a 100 wide frame reaches out "
         .. tostring(reachL) .. " left, " .. tostring(reachR) .. " right")
-    conf.width, conf.portraitOffsetX, target.portraitMode = 340, 420, "OFF"
+    Check(left == 0 and right == -80, "the hit rectangle did not follow the portrait to the right")
+    conf.width, conf.portraitOffsetX = 60, 110
+    units.preview.Refresh()
+    Check(cell:GetWidth() == 80 and left == 0 and right == -30, "the hit rectangle counted the minimum width twice")
+    conf.portraitMode = "OFF"
+    units.preview.Refresh()
+    Check(left == 0 and right == 0, "turning off a portrait left a stale hit area")
+    cell.SetHitRectInsets = nil
+    conf.width, conf.portraitOffsetX, conf.portraitMode, target.portraitMode = 340, 420, "LEFT", "OFF"
     units.preview.Refresh()
     local _, _, _, playerX = units.preview.cells.player:GetPoint(1)
     local _, _, _, targetX = units.preview.cells.target:GetPoint(1)
     Check(targetX >= playerX + 420, string.format("Player's portrait (to %d) reaches into Target (from %d)", playerX + 420, targetX))
     conf.width, conf.portraitMode, conf.portraitSizeOverride, conf.portraitOffsetX = widths[1], mode, size, pX
     target.portraitMode = tMode
+    conf.portraitShape, target.portraitShape = shapes[1], shapes[2]
     units.preview.Refresh()
 end
 -- On a short page (1920x1080 at 80 % menu scale) the cards get lower and Customize every detail stays in view. The page
@@ -580,6 +727,34 @@ CheckStack(units, "party", { "Thrynn", "Kazzara", "Sylvia", "Jainara" }, { 0.64,
 -- A frame the client lacks (Focus and Boss in Vanilla) is left out of the preview.
 local function Has(scope) return M.SupportsFrameScope(scope) and M.FramePicture.Size(scope) end
 if Has("boss") then CheckStack(units, "boss", { "Ragnaros", "Majordomo", "Flamewaker" }, { 1, 0.64, 0.41 }) end
+if Has("boss") then
+    local db, preview = M.EnsureDB(), units.preview
+    local saved, drawnTop = db.boss, M.LooksPreview.DrawnTop
+    local boss = M.DeepCopy(saved)
+    db.boss = boss
+    boss.height, boss.portraitMode, boss.portraitPlacement = 40, "LEFT", "ATTACHED"
+    boss.portraitSizeMode, boss.portraitWidth, boss.portraitHeight = "SEPARATE", 32, 256
+    M.LooksPreview.DrawnTop = function(body) return body:GetParent():GetTop() end
+    for _, case in ipairs({ { -120, 0 }, { 120, 0 }, { -120, 12 }, { 120, 12 }, { 0, 12 } }) do
+        local offset, pad = case[1], case[2]
+        boss.portraitBorderStyle, boss.portraitBorderThickness = pad > 0 and "SOLID" or "NONE", 12
+        boss.portraitOffsetY = offset
+        preview.Refresh()
+        local cell = preview.cells.boss
+        local first, second = cell.pictures[1], cell.pictures[2]
+        local _, _, _, _, y1 = first:GetPoint(1)
+        local _, _, _, _, y2 = second:GetPoint(1)
+        local bar = first.root.units.boss:Frame().hpBar
+        local center = offset + (bar._msufHealthPowerInset - bar._msufHealthTopInset) / 2
+        local above = math.max(0, center + 128 + pad - 20)
+        local span = above + math.max(first:GetHeight(), 20 - center + 128 + pad)
+        Check(y1 == -(24 + above), "Boss tag covers the portrait at Y " .. offset)
+        Check(y1 - y2 == span + 6, "Boss spacing at Y " .. offset .. " was " .. (y1 - y2) .. ", expected " .. (span + 6))
+        Check(cell:GetHeight() == 24 + 3 * span + 12, "Boss stack height missed portrait overflow at Y " .. offset)
+    end
+    db.boss, M.LooksPreview.DrawnTop = saved, drawnTop
+    preview.Refresh()
+end
 if Has("focus") then CheckStack(units, "focus", { "Anduin" }, { 0.72 }) end
 CheckStack(units, "pet", { "Wolf" }, { 0.95 })
 Check(not M.navButtons.frame_defaults, "the Frame Defaults rail item is still there")
@@ -628,19 +803,74 @@ LooksUI("units")
 Click(Check(M.navButtons.gf_layout, "missing Group Frames rail item"))
 local groups = LooksUI("groups")
 CheckCards(groups)
+do
+    -- The harness does not propagate the wrapper's OnShow to its children. Fire it before the page refresher, as on activation.
+    local view, paints = groups.preview, 0
+    local paint = view.paint
+    view.paint = function(...) paints = paints + 1 return paint(...) end
+    World.FireScript(view.host, "OnShow")
+    M.RunEntryRefreshers(M.cache.looks_groups, { force = true })
+    view.paint = paint
+    Check(paints == 1, "All groups painted " .. paints .. " times on show")
+end
 local groupNames = {}
 for index = 1, 5 do groupNames[index] = core.GF.PreviewSamples.PREVIEW_NAMES[index] end
 CheckStack(groups, "party", groupNames)
 CheckStack(groups, "raid", groupNames)
 -- Priority shows its own on/off, not Party's.
 local live = M.EnsureDB()
+do
+    local view, host = groups.preview, groups.preview.host
+    local width, height, saved = host:GetWidth(), host:GetHeight(), live.gf_party
+    local party = M.DeepCopy(saved)
+    party.height, party.portraitMode, party.portraitPlacement = 40, "LEFT", "ATTACHED"
+    party.portraitSizeMode, party.portraitWidth, party.portraitHeight, party.portraitOffsetY = "SEPARATE", 32, 256, -450
+    live.gf_party = party
+    core.GF.InvalidateConfCache()
+    host:SetSize(520, 540)
+    view.Refresh()
+    view.zoom.SetZoom(host, "fit")
+    local drawn = view.sceneH * view.scene:GetScale()
+    Check(view.sceneH > 540 / 0.2 and drawn <= 540, string.format("All groups Fit draws %.1f in a 540 high preview", drawn))
+    local fitted = view.scene:GetScale()
+    view.zoom.Step(host, -1)
+    local down, keptFit = view.scene:GetScale(), host._msuf2KeepFit
+    view.zoom.Step(host, 1)
+    local up = view.scene:GetScale()
+    Check(keptFit and down == fitted and up == view.zoom.MIN,
+        string.format("All groups Fit %.3f stepped down to %.3f then up to %.3f", fitted, down, up))
+    view.zoom.SetZoom(host, "fit")
+    party.nameBarEnabled, party.nameBarHeight, party.powerBarEnabled = true, 32, false
+    party.portraitHeight, party.portraitOffsetY = 40, 0
+    core.GF.InvalidateConfCache()
+    view.Refresh()
+    local cell = view.cells.party
+    local _, _, _, _, first = cell.pictures[1]:GetPoint(1)
+    local _, _, _, _, second = cell.pictures[2]:GetPoint(1)
+    local spec = cell.pictures[1].root.units.party.spec
+    local _, _, above, below = M.FramePicture.PortraitOutside(spec, spec.height)
+    Check(above == 0 and below == 16 and first - second == cell.over + 40 + 16 + 6,
+        string.format("Party portrait below a 32 px name strip has %g px bottom overflow and %g px row spacing", below, first - second))
+    live.gf_party = saved
+    core.GF.InvalidateConfCache()
+    host:SetSize(width, height)
+    view.zoom.SetZoom(host, nil)
+    view.Refresh()
+end
 live.gf_party.enabled, live.gf_priority = true, live.gf_priority or {}
 live.gf_priority.enabled = false
+live.gf_priority.width, live.gf_priority.barOutlineThickness = 220, 7
 core.GF.InvalidateConfCache()
 groups.preview.Refresh()
 local priorityCell = groups.preview.cells.priority
 Check(not priorityCell or priorityCell.off:IsShown() and not groups.preview.cells.party.off:IsShown(),
     "Priority shows Party's on/off")
+do
+    local picture = priorityCell and priorityCell.pictures[1]
+    local scene = picture and picture.root.units.priority
+    Check(scene and picture:GetWidth() == 220 and scene.spec.width == 220 and scene.spec.border.thickness == 7,
+        "All groups did not size and paint Priority's own frame")
+end
 before = Profile()
 Click(groups.cards[pick])
 for path in pairs(Diff(before, Profile(), nil, {})) do

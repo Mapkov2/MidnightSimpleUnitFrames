@@ -13,6 +13,14 @@ local M = MSUF.MSUF2
 -- bar, tooltips) are keep: a look never turns anything on or off, status icons and indicators included (only text
 -- switches such as showName, showHPText follow it). Power bar heights are size: kept. Group frames also keep their font
 -- sizes and outline ("Size, position and font stay").
+-- A display's switch and its per-field ownership stay together, even when the preset has no local value.
+local DISPLAY_RULES = [[
+keep ^barStyle%.unitDispel ^barStyle%.hlDispel ^barStyle%.dispel
+keep %f[%a]enableAbsorbBar$ %f[%a]healAbsorbEnabled$ %f[%a]healPredEnabled$ %f[%a]healPredAllHealers$ %f[%a]tempMaxHealthEnabled$
+keep %f[%a]overAbsorbOverlay$ %f[%a]fullHealthAbsorbStripe$ %f[%a]showSelfHealPrediction$
+keep %f[%a]aggroOutlineMode$ %f[%a]purgeOutlineMode$ %f[%a]bossTargetOutlineMode$ %f[%a]bossTargetHighlightEnabled$
+keep ^highlightEnabled$ ^aggroEnabled$ ^hlFocusEnabled$ ^healerManaEnabled$ ^showPetXPBar$ ^nameBarEnabled$
+]]
 M.LookRules = {
     roots = {
         player = "unit", target = "unit", targettarget = "unit", focus = "unit", focustarget = "unit", pet = "unit",
@@ -26,8 +34,8 @@ M.LookRules = {
 keep ^_ ^gameplay$ ^swingTimers$ ^auras2$ ^classPowerPerSpec$ ^classPowerPresets$ ^profileVariants$ ^suiteModules$
 look ^classColors$ ^npcColors$ ^shortenNames$
 ]],
-    unit = [[
-keep ^unitDispel ^dispel ^hlDispel ^hlOverride$ ^barStyle%.dispel
+    unit = DISPLAY_RULES .. [[
+keep ^unitDispel ^dispel ^hlDispel ^hlOverride$
 walk ^barStyle$
 keep ^powerBarHeight$ ^leaderIcon$ ^assistIcon$ ^roleIcon$ ^roleIconShow ^raidMarker$ ^phaseIcon$ ^pvpIcon$ ^readyCheckIcon$
 keep ^resurrectIcon$ ^summonIcon$ ^targetIndicator$ ^show%a*Icon$ ^show%a*Indicator$ ^showRaidMarker$ ^showGroupNumber$
@@ -39,14 +47,13 @@ keep ^detachedPowerBarAnchorMode$ ^detachedPowerBarAnchorToClassPower$ ^detached
 keep ^detachedPowerBarFrameLevelOffset$ ^portraitClickable$ ^stateIconsTestMode$ ^statusIconsTestMode$
 keep ^petXPBarAnchor$ ^petXPBarOffset[XY]$ ^petXPBarWidth$ ^petXPBarSize$ ^petXPBarLayer$ ^showPowerBar$ ^showPower$
 look ^opacityEnabled$ ^portrait ^texLayer ^direct ^hp ^power ^detachedPowerBar ^embedPowerBar ^name ^text ^font ^boldText$ ^noOutline$
-look ^health ^heal ^absorb ^enableAbsorbBar$ ^overAbsorb ^fullHealthAbsorb ^tempMaxHealth ^resourceTenths$
+look ^health ^heal ^absorb ^overAbsorb ^fullHealthAbsorb ^tempMaxHealth ^resourceTenths$
 look ^bar ^bg[RGBA]$ ^frameBarShape$ ^slanted ^reverseFill ^verticalFill ^smoothFill$ ^chunkedFill$ ^emberFill$
 look ^enableGradient$ ^enablePowerGradient$ ^gradient ^alphaExclude ^hl ^highlight ^aggro ^purge
 look ^oocFade ^rangeFade ^fadeInOnShow$ ^show ^status ^combatState ^eliteIcon ^incomingRes ^leader ^level ^petHappiness
 look ^pvp ^raidGroupName ^raidMarker ^threat ^trinket ^tot ^shortenName ^colorHealthText ^colorPowerText ^useGlobalFontColor$ ^petXP
 ]],
-    group = [[
-keep ^barStyle%.dispel ^barStyle%.hlDispel
+    group = DISPLAY_RULES .. [[
 walk ^barStyle$
 keep ^dispel ^hlDispel ^debuffStripeEnabled$ ^auras%.blizzardDispel ^auras%.%a+%.dispel ^auras%.%a+%.showDispel
 keep [Ff]ontSize$ TextSize$ fontKey$ ^font$ fontOutline$ fontMonochrome$ fontSlug$ ^powerHeight$
@@ -83,12 +90,12 @@ look ^petsTextSize$ ^friendlyBossTextSize$
 keep ^pets ^friendlyBoss
 look ^opacityEnabled$ ^ci ^buffCoverage ^targets ^portrait ^health ^hp ^power ^detachedPowerBar ^embedPowerBar ^name ^text ^font ^heal ^absorb
 look ^overAbsorb ^tempMaxHealth ^bar ^bg[RGBA]$ ^border ^groupBorder ^frameBarShape$ ^slanted ^reverseFill$ ^smoothFill$
-look ^chunkedFill$ ^gfBarMode$ ^gfDark ^alphaExclude ^aggro ^debuffStripe ^deadBg ^hlFocus ^target[RGB]$
+look ^chunkedFill$ ^gfBarMode$ ^gfDark ^gfUnified[RGB]$ ^alphaExclude ^aggro ^debuffStripe ^deadBg ^hlFocus ^target[RGB]$
 look ^targetIndicator$ ^oocFade ^rangeFade ^offline ^fadeInOnShow$ ^show ^hideNameOnDeadOffline$ ^iconStyle$ ^useMidnightIcons$
 look ^useGlobalFontColor$ ^colorHealthText ^healerMana ^status ^threatText ^layerStatusText ^levelText ^groupNumber
 look ^assistIcon ^leaderIcon ^phase ^pvpIcon ^raidMarker ^readyCheck ^resurrect ^roleIcon ^summon ^nameBar
 ]],
-    general = [[
+    general = DISPLAY_RULES .. [[
 keep ^_ %._ @profile ^unitDispel ^dispel ^hlDispel ^absorbBarColorMigrationV2$
 keep ^powerBarHeight$ ^show%a*Icon$ ^show%a*Indicator$ ^showRaidMarker$ ^showGroupNumber$
 look ^frameDefaults$ ^frameDefaultOverrides$
@@ -103,7 +110,7 @@ keep ^minimapIconDB ^showMinimapIcon$ ^showWelcomeMessage$ ^msufUiScale$ ^mapkoS
 keep ^stateIconsTestMode$
 look @colors @castbarColors @auraColors
 look ^castbar ^bossCast ^arenaCast ^empower ^playerCastbarOverride ^font ^name ^hp ^power ^health ^heal ^absorb ^tempMaxHealth
-look ^portrait ^bar ^gradient ^enableAbsorbBar$ ^enableGradient$ ^enableHealthGradient$ ^enablePowerGradient$ ^overAbsorb
+look ^portrait ^bar ^gradient ^enableGradient$ ^enableHealthGradient$ ^enablePowerGradient$ ^overAbsorb
 look ^fullHealthAbsorb ^aggro ^highlight ^bossTarget ^npc ^dark ^unified ^classBarBg ^classPowerColorOverrides
 look ^classPowerBgColorOverrides ^useBarBorder$ ^useClassColors$ ^useCustomFontColor$ ^textBackdrop$ ^noOutline$ ^boldText$
 look ^shortenName ^numberAbbrevStyle$ ^colorHealthText ^colorPowerText ^show ^statusIndicators%. ^combatState ^incomingRes
@@ -116,11 +123,13 @@ keep ^classPowerOffsetX$ ^classPowerOffsetY$ ^classPowerWidth$ ^classPowerWidthM
 keep ^playerHPBarAnchor$ ^playerHPBarEnabled$ ^playerHPBarFrameLevelOffset$ ^playerHPBarGap$ ^playerHPBarHeight$
 keep ^playerHPBarOffsetX$ ^playerHPBarOffsetY$ ^playerHPBarWidth$ ^playerHPBarWidthMode$ ^playerHPBarOrbSize$
 keep ^detachedPowerBarWidthMode$ ^staggerHeight$ ^staggerOffsetY$
-keep ^show%a+PowerBar$ ^showAltMana$ ^showClassPower$ ^showEbonMight$ ^showEleMaelstrom$ ^showShadowMana$ ^showStagger$ ^showSweepingStrikes$
-keep ^showGuardianIronfur$
+keep ^classPower%a+Visibility$ ^altManaIndependentVisibility$ ^playerHPBarIndependentVisibility$ ^altManaHide ^playerHPBarHide
+keep ^playerPowerIndependentVisibility$ ^playerPowerHide ^resourceExtraIndependentVisibility$ ^resourceExtraHide ^druid%a+Resource
+keep ^classPowerShowPrediction$ ^guardianIronfurShowHashLines$ ^manaRegenPause$ ^manaGainPulse$ ^manaUpcomingCost$ ^ignorePainTimeMarker$
+look ^showBarBorder$
+keep ^show
 look ^altMana ^barBackgroundAlpha$ ^barOutline ^chunkedPowerBar$ ^classPower ^detachedPowerBar ^embedPowerBarIntoHealth$
-look ^guardianIronfur ^manaGainPulse$ ^manaRegen ^playerHPBar ^powerBar ^realtimePowerText$ ^rounded ^rune ^show ^slanted
-look ^smoothPowerBar$ ^showBarBorder$ ^showChargedComboPoints$
+look ^manaRegen ^playerHPBar ^powerBar ^realtimePowerText$ ^rounded ^rune ^slanted ^smoothPowerBar$
 ]],
     auras3 = [[
 keep ^_ %._ ^enabled$ ^show%a+$ ^profileModelRevision$ ^customContainers ^customDisplays ^shared%.filters

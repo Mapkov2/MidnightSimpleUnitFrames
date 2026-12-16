@@ -24,7 +24,7 @@ world.env.CreateFrame = function(kind, ...)
     return frame
 end
 local bound = {}
-for _, name in ipairs({'BindDropdown', 'BindSlider', 'BindColor'}) do
+for _, name in ipairs({'BindDropdown', 'BindSlider', 'BindColor', 'BindToggle'}) do
     local original = M[name]
     M[name] = function(ctx, widget, get, set, meta)
         if meta and meta.settingKey then bound[meta.settingKey] = {widget=widget, get=get, set=set} end
@@ -33,6 +33,7 @@ for _, name in ipairs({'BindDropdown', 'BindSlider', 'BindColor'}) do
 end
 M.scrollChild = world.env.CreateFrame('Frame')
 M.GetContentMetrics = function() return 900, 800 end
+M.GetGeneralDB().menuAccent = 'custom'
 M.BuildPageEntry('opt_misc', true)
 local style = assert(bound['general.menuAppearancePreset'], 'appearance dropdown missing')
 local accent = assert(bound['general.menuAccent'], 'accent dropdown missing')
@@ -45,6 +46,15 @@ local expected = {'classicGlass','midnight','midnightDark','class','ember','jade
 assert(#choices == #expected, 'appearance dropdown lost its legacy choices')
 for i, value in ipairs(expected) do assert(choices[i].value == value, 'missing preset: ' .. value) end
 local general = M.GetGeneralDB()
+local skinToggle = assert(bound['general.mapkoSkinMenus'])
+general.mapkoSkinMenus = nil
+assert(not skinToggle.get(), 'custom accent should disable the automatic skin')
+accent.set('class')
+assert(skinToggle.get() and general.mapkoSkinMenus == nil, 'skin checkbox kept the old accent fallback')
+accent.set('custom')
+assert(not skinToggle.get() and general.mapkoSkinMenus == nil, 'selecting custom pinned the automatic skin off')
+accent.set('class')
+assert(skinToggle.get() and general.mapkoSkinMenus == nil, 'leaving custom did not restore automatic skin ownership')
 local color = 'cc6633'
 general.menuAccentColor = color
 local suiteLook, moduleTexture = 'cleanModern', 'Custom texture'
@@ -127,6 +137,24 @@ assert(style.get() == 'mapkoSkin' and general.mapkoSkinMenus == true)
 assert(general.menuAppearancePreset == 'midnightDark' and general.menuAccent == 'jade',
     'choosing the external renderer discarded the saved native look')
 CheckSuite()
+accent.set('custom')
+assert(style.get() == 'custom' and general.mapkoSkinMenus == false, 'custom accent did not take ownership')
+style.set('mapkoSkin')
+bound['general.menuAccentColor'].set(1, 0, 0)
+assert(general.menuAccentColor == 'ff0000' and style.get() == 'custom', 'skin masked the custom swatch')
+for _, before in ipairs({ { 'Cc6633', true }, {}, { '123456', false }, { nil, true } }) do
+    general.menuAccentColor, general.mapkoSkinMenus = before[1], before[2]
+    swatch:SetRGB(bound['general.menuAccentColor'].get())
+    local original = swatch:_msuf2CaptureColorState()
+    bound['general.menuAccentColor'].set(0, 1, 0)
+    assert(general.menuAccentColor == '00ff00' and general.mapkoSkinMenus == false)
+    swatch:_msuf2RestoreColorState(original)
+    assert(general.menuAccentColor == before[1] and general.mapkoSkinMenus == before[2], 'cancel changed the saved accent or skin')
+    local r, g, b = bound['general.menuAccentColor'].get()
+    local sr, sg, sb = swatch:GetRGB()
+    assert(sr == r and sg == g and sb == b, 'cancel left the preview color on the swatch')
+end
+style.set('mapkoSkin')
 style.set('violet')
 assert(style.get() == 'violet' and general.mapkoSkinMenus == false,
     'a menu accent could not take ownership from the external renderer')

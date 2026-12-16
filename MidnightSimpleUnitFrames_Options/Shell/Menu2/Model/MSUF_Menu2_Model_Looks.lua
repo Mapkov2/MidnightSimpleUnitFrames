@@ -60,6 +60,10 @@ local function Walk(family, target, source, prefix, only, unnamed)
         local path = prefix and prefix .. "." .. tostring(key) or tostring(key)
         local class = Looks.Classify(family, path)
         local mine, theirs = target[key], source and source[key]
+        -- The presence of a unit or lane layout is itself part of the aura sensor state.
+        if family == "auras3" and mine == nil and (prefix == "perUnit" or key == "layout" or key == "layoutShared") then
+            class = "keep"
+        end
         if class == "look" then
             if (not only or only[path]) and not Equal(mine, theirs) then
                 target[key] = DeepCopy(theirs)
@@ -328,8 +332,17 @@ function Looks.Apply(key, scope)
     -- The look the frames show now, variant overlay included: Current look writes these values back through the same
     -- live table, so a variant keeps its own values. Kept only once a pick changed something.
     local first = not Before() and { identity = MSUF.ProfileRuntime.Identity(), look = Fields.CopySnapshot(M.EnsureDB()), picked = {} }
+    if first then
+        local keys, valid = MSUF.HistoryProviders.CaptureOne("menu:barKeys")
+        if not valid then return false end
+        first.externalProviders = { ["menu:barKeys"] = keys }
+    end
     local done = M.RunWithHistory(Looks.Label(scope, key), "looks:" .. scope .. ":" .. key, function()
         local changed = Looks.Merge(M.EnsureDB(), look, scope == "groups")
+        -- Bind a fresh copy of the original edits to the restored unit styles on every return.
+        if key == "current" and scope == "units" then
+            MSUF.HistoryProviders.Restore(before, "PROFILE_LOOK", "looks:units:current")
+        end
         -- A pick equal to the settings still moves Selected once a look was picked (the step holds only the selection).
         if changed == 0 and not Before() then return false end
         -- Inside the step, so the step's after state holds the new selection.
