@@ -228,6 +228,31 @@ function Fields.Read(db, path)
     return value
 end
 
+-- Only a switch that started unset can return to nil. Track the physical record across row rebuilds and Undo.
+local unsetSwitches = setmetatable({}, { __mode = "k" })
+function Fields.SwitchValue(record, key, value, default, read, ...)
+    local own, unset = record[key], unsetSwitches[record]
+    if own ~= nil then
+        if not unset or unset[key] == nil then return value end
+        if own == unset[key] then
+            -- An explicit default supplied elsewhere must survive a round trip.
+            unset[key] = nil
+            return value
+        end
+    elseif not unset then
+        unset = {}
+        unsetSwitches[record] = unset
+    end
+    if read then
+        -- An inherited value can change between clicks.
+        record[key] = nil
+        default = not not read(...)
+        record[key] = own
+    end
+    if own == nil then unset[key] = default end
+    if value ~= default then return value end
+end
+
 function Fields.Write(db, path, value)
     if #path==1 then db[path[1]]=value
         return end

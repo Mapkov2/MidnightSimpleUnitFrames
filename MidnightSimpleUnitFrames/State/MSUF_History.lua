@@ -393,7 +393,7 @@ end
 -- Window state is no setting: no step records these keys of general (DiffTable) and no restore writes them back
 -- (RestoreHistoryProfile keeps the live values), else the next step after a resize takes the resize with it.
 local MENU_WINDOW_STATE = {
-    msuf2WindowW = true, msuf2WindowH = true,
+    msuf2WindowW = true, msuf2WindowH = true, slashMenuScale = true,
     flashFullW = true, flashFullH = true, flashFullPoint = true, flashFullRelPoint = true,
     flashFullX = true, flashFullY = true, flashFullXpx = true, flashFullYpx = true,
 }

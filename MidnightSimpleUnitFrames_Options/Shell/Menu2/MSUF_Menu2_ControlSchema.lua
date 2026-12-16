@@ -5,6 +5,43 @@ local W = M.Widgets
 local Schema = {}
 M.ControlSchema = Schema
 
+-- A switch may need a temporary value in a second field. Release only our own seed,
+-- never a value the player has since edited. The record identity isolates profiles.
+local seeds = setmetatable({}, { __mode = "k" })
+local function CurrentSeed(record, key)
+    local fields = seeds[record]
+    local seed = fields and fields[key]
+    if seed and record[key] ~= seed.value then
+        fields[key], seed = nil, nil
+    end
+    return seed, fields
+end
+function Schema.OriginalValue(record, key)
+    local seed = CurrentSeed(record, key)
+    if seed then return seed.old, true end
+    return record[key], false
+end
+function Schema.ForgetProjection(record, key)
+    local fields = seeds[record]
+    if fields then fields[key] = nil end
+end
+function Schema.ProjectedValue(record, key, active, value, alreadyOwned)
+    local seed, fields = CurrentSeed(record, key)
+    if not active then
+        if seed then fields[key] = nil return seed.old end
+    elseif seed or not alreadyOwned then
+        if not fields then fields = {} seeds[record] = fields end
+        seed = seed or { old = record[key] }
+        seed.value, fields[key] = value, seed
+    end
+    return value
+end
+function Schema.Companion(record, key, active, value)
+    local fallback = record[key]
+    if active then fallback = value end
+    record[key] = Schema.ProjectedValue(record, key, active, fallback)
+end
+
 -- UI compatibility owns the old page fallbacks, not profile normalization.
 -- Reading a declaration never seeds a saved key or repairs a partial import.
 local UI_DEFAULTS = {
@@ -55,10 +92,10 @@ local UNIT_DOMAINS = {
     layout = { preview = true },
     auras = { auras = true, preview = true },
 }
-function Schema.SetUnit(domain, unit, key, value, reason, kind)
+function Schema.SetUnit(domain, unit, key, value, reason, kind, read)
     local flags = assert(UNIT_DOMAINS[domain], "unknown pilot unit apply domain")
     local owner = M.UnitPage
-    if kind == "toggle" then return owner.SetBool(unit, key, value, reason, flags) end
+    if kind == "toggle" then return owner.SetBool(unit, key, value, reason, flags, read) end
     if kind == "slider" then return owner.SetNumber(unit, key, value, reason, flags) end
     return owner.SetString(unit, key, value, reason, flags)
 end
@@ -132,12 +169,14 @@ function Schema.MatchesWrite(spec, path)
 end
 local function WriteContract(spec, menuState)
     local meta = spec.meta or {}
-    local command = meta.command or {}
-    local targets = spec.writeTargets or meta.writeTargets or command.writeTargets
+    local command = meta.command
+    local targets = spec.writeTargets or meta.writeTargets or command and command.writeTargets
     menuState = menuState and not targets
     local writes = Schema.Writes(targets or spec.setting, menuState)
-    if not menuState then
-        for _, path in ipairs(spec.companionWrites or meta.companionWrites or command.companionWrites or {}) do
+    local companions = spec.companionWrites or meta.companionWrites or command and command.companionWrites
+    if not menuState and companions then
+        for i = 1, #companions do
+            local path = companions[i]
             writes.keys[#writes.keys + 1] = path
             if path:find("{", 1, true) then
                 writes.patterns[#writes.patterns + 1] = Schema.Record({ path }).patterns[1]
@@ -618,7 +657,7 @@ function Schema.Setter(spec)
         if write.before then write.before(value) end
         local result
         if write.unitDomain then
-            result = Schema.SetUnit(write.unitDomain, root, key, value, write.reason, spec.kind)
+            result = Schema.SetUnit(write.unitDomain, root, key, value, write.reason, spec.kind, spec.get or spec.defaultSource)
         elseif write.source then
             local record = Schema.ProfileRecord(spec, true)
             if not record and write.requireRecord then return end
@@ -631,7 +670,9 @@ function Schema.Setter(spec)
         else
             if write.group then root = root:match("^gf_(.+)$") end
             if write.parent then root = Schema.ResolvePath(spec):match("([^.]+)%.[^.]+$") end
-            if write.selected then result = write.call(root, key, value, selected[write.selected.reason], unpack(args))
+            if spec.kind == "toggle" and write.call == M.UnitPage.SetBool then
+                result = write.call(root, key, value, args[1], args[2], spec.get)
+            elseif write.selected then result = write.call(root, key, value, selected[write.selected.reason], unpack(args))
             else result = write.call(root, key, value, unpack(args)) end
         end
         if write.after then write.after(value) end

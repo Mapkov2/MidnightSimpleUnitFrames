@@ -109,6 +109,8 @@ Type("font")
 local row = palette.rows[1]
 MenuWorld.FireScript(row, "OnClick")
 Drain()
+-- The opened search ends with the field: the next results page must not show its matches.
+Check(M.searchQuery == "" and #(M.searchResults or {}) == 0, "opening a suggestion left its search active")
 Check(Same(Recent(), { "font", "castbar", levelText }), "the last three searches are not kept newest first")
 -- Short and matchless input is no search.
 Type("x")

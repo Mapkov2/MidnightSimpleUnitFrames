@@ -85,7 +85,8 @@ local function TextSlotOffset(conf, spec, side, axis, overrideValue)
 end
 local function HasModernTextAxis(conf, spec, axis)
     if not conf then return false end
-    if conf[spec.basePrefix .. "Offset" .. axis] ~= nil or (spec.baseAliasPrefix and conf[spec.baseAliasPrefix .. "Offset" .. axis] ~= nil) then return true end
+    if conf[spec.basePrefix .. "Offset" .. axis] ~= nil
+        or (spec.baseAliasPrefix and conf[spec.baseAliasPrefix .. "Offset" .. axis] ~= nil) then return true end
     if not spec.single then
         for i = 1, #TEXT_SLOT_SIDES do
             local side = TEXT_SLOT_SIDES[i]
@@ -267,6 +268,8 @@ end
 -- value: the new value as the control shows it (nil for a color).
 local function CaptureWidgetChange(ctx, widget, value, fn)
     if ctx and ctx.prepareNativeHistory then ctx.prepareNativeHistory() end
+    -- Inside a step under way (a slider drag) the step is named already: no label per tick.
+    if M.IsHistoryCapturing() then return M.CaptureHistory(nil, WidgetHistorySource(ctx, widget), fn, WidgetHistoryScope(widget)) end
     local stepLabel, label = WidgetStepLabel(ctx, widget, value)
     return M.CaptureHistory(stepLabel, WidgetHistorySource(ctx, widget, label), fn, WidgetHistoryScope(widget))
 end
@@ -540,7 +543,7 @@ function M.BindSlider(ctx, slider, getValue, setValue, metadata)
         if not self._msuf2HistoryTransaction and SliderPointerDragActive(self) then
             BeginSliderHistory(self)
         end
-        CaptureWidgetChange(ctx, self, SliderText(self, value), function()
+        CaptureWidgetChange(ctx, self, not M.IsHistoryCapturing() and SliderText(self, value) or nil, function()
             setValue(value)
         end)
         if self._msuf2HistoryTransaction then self._msuf2HistoryValue = value end
@@ -578,7 +581,7 @@ function M.BindDropdown(ctx, dropdown, getValue, setValue, metadata)
             if type(getValue) == "function" then dropdown:SetValue(getValue()) end
             return
         end
-        if type(getValue) == "function" and getValue() == value then
+        if type(getValue) == "function" and getValue() == value and not (metadata and metadata.reapplySelection) then
             dropdown:SetValue(value)
             return
         end

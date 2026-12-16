@@ -108,8 +108,13 @@ Step(("Party, %s: %d%%"):format(strengthName, math.floor(target * 100 + 0.5)), "
 -- A drag is one step, named by the value it ends on (read when the step is made, at the release).
 local steps = #M.historyUndo
 World.FireScript(strength, "OnMouseDown", "LeftButton")
+-- The drag's step is named once, when it opens: its ticks build no label (no allocation per frame of a drag).
+local makeLabel, labels = M.HistoryStepLabel, 0
+M.HistoryStepLabel = function(...) labels = labels + 1 return makeLabel(...) end
 World.FireScript(strength, "OnValueChanged", target + 0.1)
 World.FireScript(strength, "OnValueChanged", target + 0.2)
+M.HistoryStepLabel = makeLabel
+Check(labels == 0, "the drag's ticks built " .. labels .. " step labels")
 World.FireScript(strength, "OnMouseUp", "LeftButton")
 Check(Saved(target + 0.2), "the Party drag did not write")
 w:RunTimers()

@@ -100,6 +100,14 @@ Check(M.GetHistoryState().activeSurfaces == 0, "a history session runs before th
 Check(M.Open("home"), "the menu did not open")
 w:RunTimers()
 local strip = Check(M.historyControls, "the menu has no undo strip")
+-- A fresh session: Undo and Redo are both off and look alike. Desaturated, the green Redo art is lighter than the red Undo
+-- art (mean luminance 117 to 85), so an off Redo needs the lower alpha to look as off as Undo.
+do
+    local undoA, redoA = select(4, strip.undo._msuf2HistoryIcon:GetVertexColor()), select(4, strip.redo._msuf2HistoryIcon:GetVertexColor())
+    Check(not strip.undo:IsEnabled() and not strip.redo:IsEnabled(), "Undo or Redo is on before anything changed")
+    Check(math.abs(redoA * 117 - undoA * 85) < 0.05 * undoA * 85, ("an off Redo looks lighter than an off Undo (alpha %.2f to %.2f)")
+        :format(redoA, undoA))
+end
 -- Reading the containers (the player's aura page does) writes the marker and the default shape: no change of the player's.
 model.CustomContainers("player")
 model.CustomContainer("player", 4, false)
