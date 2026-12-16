@@ -1,5 +1,16 @@
 # Midnight Simple Unit Frames Changelog
 
+## 7.1-beta3 - 2026-12-16
+
+### WoW Forever
+
+- **Target range fading.** Hunters now use the game's ranged and melee attack checks. Warriors keep Charge in addition to melee reach. Other classes keep their spell ranges. Raptor Strike and Heroic Strike no longer count as proof that an enemy is close.
+<!-- msuf-menu-link: none -->
+- **Login and reload.** MSUF checks the current target again when you enter the world, even if your target has not changed. Range fading works independently of whether you show swing timers.
+<!-- msuf-menu-link: none -->
+- **Focus, target of target and bosses.** Each frame checks its own unit. Warriors and Hunters also check for nearby enemies inside the minimum range of Charge or Auto Shot.
+<!-- msuf-menu-link: none -->
+
 ## 7.1-beta2 - 2026-12-15
 
 Changes since 7.06.1, the last stable release.
