@@ -2,6 +2,10 @@
   "version": 1,
   "runs": [
     {
+      "test": "tools/tests/compact_number_format_smoke.lua",
+      "phase": "runtime"
+    },
+    {
       "test": "tools/tests/threat_lead_smoke.lua",
       "phase": "runtime"
     },
@@ -1850,6 +1854,21 @@
       ]
     },
     {
+      "test": "tools/tests/menu_option_set_back_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
       "test": "tools/tests/menu_editor_all_units_smoke.lua",
       "phase": "menu",
       "clients": [
@@ -1956,6 +1975,31 @@
       "phase": "menu",
       "clients": [
         "Mainline",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_review_minor_fixes_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_window_scale_bounds_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
         "Forever"
       ],
       "arguments": [
@@ -2890,10 +2934,20 @@
       ]
     },
     {
+      "test": "tools/tests/menu_switch_roundtrip_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/menu_editor_ops_budget_smoke.lua",
       "phase": "menu",
       "clients": [
         "Mainline",
+        "Vanilla",
         "Forever"
       ]
     },
@@ -4168,6 +4222,15 @@
     },
     {
       "test": "tools/tests/menu_dispel_sensor_contract_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_group_homes_reach_contract.lua",
       "phase": "menu",
       "clients": [
         "Mainline",
