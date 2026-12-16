@@ -364,8 +364,6 @@ local function Apply()
     local sh = Shared(true)
     if not (a2 and sh) then return end
 
-    UndoBeforeAuraChange(pf.unit)
-
     local units = AffectedUnits(pf.unit, sh)
     local sourceLayout = RuntimeLayout(pf.unit)
     local currentX = ReadValue(sourceLayout, sh, spec.xKey, spec.xKey, spec.defaultX)
@@ -394,6 +392,17 @@ local function Apply()
         before[i] = values
         if values.size ~= size or values.spacing ~= spacing then geometryChanged = true end
     end
+
+    local x, y = displayX, displayY
+    if positionFrame and not geometryChanged then
+        x, y = TranslateFramePosition(positionFrame, currentX, currentY, displayX, displayY)
+    end
+    -- A commit without an edit (lane switch, Open settings) must not copy Shared Layout into the unit.
+    if not geometryChanged and x == currentX and y == currentY then
+        if pf:IsShown() then Sync() end
+        return
+    end
+    UndoBeforeAuraChange(pf.unit)
 
     local function WriteLayout()
         for i = 1, #units do
@@ -430,13 +439,9 @@ local function Apply()
         WriteLayout()
         ReapplyAuras(units)
         positionFrame = ActiveLaneFrame(pf.unit, activeGroup)
-    end
-
-    local x, y
-    if positionFrame then
-        x, y = TranslateFramePosition(positionFrame, currentX, currentY, displayX, displayY, resizeX)
-    else
-        x, y = displayX, displayY
+        if positionFrame then
+            x, y = TranslateFramePosition(positionFrame, currentX, currentY, displayX, displayY, resizeX)
+        end
     end
     WritePosition(x, y)
 

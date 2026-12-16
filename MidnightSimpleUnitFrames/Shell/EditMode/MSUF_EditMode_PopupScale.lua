@@ -133,18 +133,36 @@ local function AnchorTopLeftVisual(frame, uiLeft, uiTop)
 end
 
 -- The owner supplies the same frame or group container that the mover
--- outlines. All comparisons are in UIParent units, including scaled popups.
+-- outlines. The toolbar lies above the popups and would take their clicks, so
+-- it stays clear too. All comparisons are in UIParent units, including scaled popups.
 local function PlaceBeside(frame, target)
     if not target or target == UIParent then return end
-    local l, r, t, b = MSUF.Geometry.VisibleRect(target)
-    if not l or r <= l or t <= b then return end
+    local blocks = {}
+    local function Block(region)
+        local l, r, t, b = MSUF.Geometry.VisibleRect(region)
+        if not l or r <= l or t <= b then return end
+        blocks[#blocks + 1] = { l = l, r = r, t = t, b = b }
+        return l, r, t, b
+    end
+    local l, r, t, b = Block(target)
+    if not l then return end
+    local hud, row2 = MSUF.Optional("MSUF_EM2_HUD"), MSUF.Optional("MSUF_EM2_HUD_Row2")
+    if hud and hud:IsVisible() then Block(hud) end
+    if row2 and row2:IsVisible() then Block(row2) end
     local scale = FrameScaleToUIParent(frame)
     local w, h = frame:GetWidth() * scale, frame:GetHeight() * scale
     local left, top = ReadPopupPos(frame)
     left, top = left or frame:GetLeft(), top or frame:GetTop()
     local x, y = ClampVisualIntoScreen(left and left * scale or (l + r - w) / 2,
         top and top * scale or (t + b + h) / 2, w, h)
-    if x >= r or x + w <= l or y <= b or y - h >= t then
+    local function Overlap(cx, cy)
+        local area = 0
+        for _, block in ipairs(blocks) do
+            area = area + max(0, min(cx + w, block.r) - max(cx, block.l)) * max(0, min(cy, block.t) - max(cy - h, block.b))
+        end
+        return area
+    end
+    if Overlap(x, y) == 0 then
         AnchorTopLeft(frame, x / scale, y / scale)
         return false
     end
@@ -154,7 +172,7 @@ local function PlaceBeside(frame, target)
     local bestX, bestY, bestArea, bestDistance
     local function Try(cx, cy)
         cx, cy = ClampVisualIntoScreen(cx, cy, w, h)
-        local overlap = max(0, min(cx + w, r) - max(cx, l)) * max(0, min(cy, t) - max(cy - h, b))
+        local overlap = Overlap(cx, cy)
         local dx, dy = cx - x, cy - y
         local distance = dx * dx + dy * dy
         if not bestArea or overlap < bestArea or overlap == bestArea and distance < bestDistance then
@@ -162,10 +180,14 @@ local function PlaceBeside(frame, target)
         end
     end
     local gap = 12
-    Try(l - gap - w, y)
-    Try(r + gap, y)
-    Try(x, t + gap + h)
-    Try(x, b - gap)
+    local xs, ys = { x }, { y }
+    for _, block in ipairs(blocks) do
+        xs[#xs + 1], xs[#xs + 2] = block.l - gap - w, block.r + gap
+        ys[#ys + 1], ys[#ys + 2] = block.t + gap + h, block.b - gap
+    end
+    for _, cx in ipairs(xs) do
+        for _, cy in ipairs(ys) do Try(cx, cy) end
+    end
     if bestArea > 0 then
         local right, upper = UIParent:GetWidth() - w, UIParent:GetHeight()
         Try(0, upper)

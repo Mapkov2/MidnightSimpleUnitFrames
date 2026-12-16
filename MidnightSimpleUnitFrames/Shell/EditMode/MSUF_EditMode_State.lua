@@ -614,7 +614,10 @@ end
 --- discarding the MSUF database snapshot.
 function State.SuspendExternalPreview()
     if not active or provider ~= "ellesmere" or externalPreviewSuspended then return false end
+    -- As at the combat exit: drop typed text, and no keyboard-enabled popup stays open in combat.
+    DiscardFocusedPopupEdits()
     if EM2.Ticker and EM2.Ticker.Stop then EM2.Ticker.Stop() end
+    if EM2.Popups and EM2.Popups.CloseAll then EM2.Popups.CloseAll() end
     local suspendBridge = MSUF.Optional("MSUF_EllesmereEditMode_SuspendPreview")
     if type(suspendBridge) == "function" then
         suspendBridge()

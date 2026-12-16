@@ -1080,6 +1080,22 @@ do
     CrossZero("buff lane", Popup("MSUF_EM2_AuraPopup"), lane)
     EM2.AuraPopup.Close()
 
+    -- A lane switch without an edit keeps a Shared Layout scope shared.
+    profile.shared = profile.shared or {}
+    profile.shared.buffGroupOffsetX, profile.shared.buffGroupOffsetY = layout.buffGroupOffsetX, layout.buffGroupOffsetY
+    local dormant = { buffGroupIconSize = 40 }
+    profile.perUnit.player = { overrideLayout = false, layout = dormant }
+    EM2.Undo.Clear()
+    assert(EM2.AuraPopup.Open("player", lane))
+    local auraPopup = Popup("MSUF_EM2_AuraPopup")
+    auraPopup.debuffLaneBtn:GetScript("OnClick")(auraPopup.debuffLaneBtn, "LeftButton")
+    Check(core.PublicGlobals.MSUF_EM2_ActiveAuraGroup == "debuff", "aura popup: Debuffs click did not switch the lane")
+    Check(profile.perUnit.player.overrideLayout == false and profile.perUnit.player.layout == dormant
+        and dormant.buffGroupIconSize == 40 and next(dormant, next(dormant)) == nil and not EM2.Undo.CanUndo(),
+        "aura popup: an unedited lane switch wrote the unit layout or opened an undo entry")
+    EM2.AuraPopup.Close()
+    core.ExportPublic("MSUF_EM2_ActiveAuraGroup", "buff")
+
     local target = env.CreateFrame("Frame", nil, ui)
     NativeGeometry(target)
     target:SetSize(150, 40)

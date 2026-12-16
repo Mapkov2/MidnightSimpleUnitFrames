@@ -394,8 +394,11 @@ local function NudgeTarget(dx, dy, exactDelta)
     local conf = db[key]
     if not conf then return false end
     MSUF.Require("MSUF_EM_UndoBeforeChange", CALLER)("unit", key, true)
-    conf.offsetX = floor(((tonumber(conf.offsetX) or 0) + ndx) + 0.5)
-    conf.offsetY = floor(((tonumber(conf.offsetY) or 0) + ndy) + 0.5)
+    local frames = MSUF.UF.frames
+    local seenX, seenY = U.SeenFrameOffset(frames[key] or frames[key .. "1"],
+        tonumber(conf.offsetX) or 0, tonumber(conf.offsetY) or 0)
+    conf.offsetX = floor(seenX + ndx + 0.5)
+    conf.offsetY = floor(seenY + ndy + 0.5)
     if not ApplySettingsForKeySafe(key) then
         ApplyAllSettingsSafe()
     end

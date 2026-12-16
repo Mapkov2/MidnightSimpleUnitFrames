@@ -32,7 +32,8 @@ Visit()
 local entry, frames = M.cache.uf_editor, mw:Frames()
 local ui = assert(entry.editorUI)
 local part = assert(ui.partByKey["Whole frame"])
-local control = assert(ui.pinned.presence)
+-- The frame's switch: the pinned row of the parts list, or the Whole frame row of the home list.
+local control = assert((ui.homes and ui.visibleByKey["Whole frame"] or ui.pinned).presence)
 assert(control:IsVisible() and ui.mod.adapter.BindPresence(ui, part, control), "real Enable switch missing")
 for cycle = 1, 4 do
     -- Replace the profile root, as a profile switch does; do not call a menu refresher here.
@@ -228,12 +229,15 @@ elseif route == "quick" then
         end
         error(scope .. " missing Whole frame action " .. label)
     end
+    local homes = M.EditorPilot.Open(scope, "Whole frame").homes ~= nil
     for _, link in ipairs({ { "Health bar", "Health" }, { "Text style", "Text settings" }, { "Visibility", "Visibility" } }) do
-        local editor = FrameAction(link[1])
+        -- A unit frame's homes have no links to related parts: the part opens in its own home from the list.
+        local editor = homes and M.EditorPilot.Open(scope, link[2]) or FrameAction(link[1])
         assert(editor.scope == scope and editor.inspectedKey == link[2], scope .. " shortcut lost " .. link[2])
     end
     -- UX12 D2: the toolbar's Edit Mode Off/On is the one way into Edit Mode; Whole frame offers no Move on screen.
-    for _, button in ipairs(M.EditorPilot.Open(scope, "Whole frame").actionButtons) do
+    local whole = M.EditorPilot.Open(scope, "Whole frame")
+    for _, button in ipairs(homes and whole.homeActionButtons or whole.actionButtons or {}) do
         assert(not (button:IsShown() and button.action.label == "Move on screen"), scope .. " Whole frame still offers Move on screen")
     end
 

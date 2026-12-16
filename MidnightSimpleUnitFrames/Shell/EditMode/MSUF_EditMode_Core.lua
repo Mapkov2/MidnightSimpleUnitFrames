@@ -78,6 +78,19 @@ function Util.FramePositionValues(frame)
         EditRound(right - left), EditRound(top - bottom)
 end
 
+--- A frame held at the screen edge keeps its saved offset beyond that edge.
+--- Returns the offset for the place where it is seen, so an edit starts there.
+function Util.SeenFrameOffset(frame, offsetX, offsetY)
+    if not (frame and frame.IsClampedToScreen and frame:IsClampedToScreen()) then return offsetX, offsetY end
+    local left, _, top, _, frameScale, uiScale = EditFrameRectToUI(frame)
+    if not left then return offsetX, offsetY end
+    frame:SetClampedToScreen(false)
+    local savedLeft, _, savedTop = EditFrameRectToUI(frame)
+    frame:SetClampedToScreen(true)
+    local scaleRatio = uiScale / frameScale
+    return offsetX + (left - savedLeft) * scaleRatio, offsetY + (top - savedTop) * scaleRatio
+end
+
 -- Match the nudge offset limit; the geometry conversion can amplify a typed
 -- visual delta on scaled frames, so bound both the input and changed offset.
 local function EditPositionNumber(value)
@@ -102,7 +115,7 @@ function Util.StepFrameOffsetX(frame, offset, amount, wholeOffsets)
     local _, _, _, _, frameScale, uiScale = EditFrameRectToUI(frame)
     local scaleRatio = frameScale and uiScale / frameScale or 1
     local minimum = wholeOffsets and 1 / scaleRatio or 0
-    local nextX = offset + Util.HorizontalScreenStep(amount, minimum) * scaleRatio
+    local nextX = Util.SeenFrameOffset(frame, offset, 0) + Util.HorizontalScreenStep(amount, minimum) * scaleRatio
     return EditPositionClamp(nextX)
 end
 
@@ -146,11 +159,13 @@ function Util.TranslateFramePosition(frame, currentOffsetX, currentOffsetY, disp
         nextX = TranslateResizeReferenceX(left, right, centerX, savedX, resizeX, scaleRatio)
     elseif requestedX ~= nil and requestedX ~= EditRound(currentX) then
         requestedX = EditPositionClamp(requestedX)
-        nextX = EditPositionClamp(savedX + (requestedX - currentX) * scaleRatio)
+        local seenX = Util.SeenFrameOffset(frame, savedX, savedY)
+        nextX = EditPositionClamp(seenX + (requestedX - currentX) * scaleRatio)
     end
     if requestedY ~= nil and requestedY ~= EditRound(currentY) then
         requestedY = EditPositionClamp(requestedY)
-        nextY = EditPositionClamp(EditRound(savedY + (requestedY - currentY) * scaleRatio))
+        local _, seenY = Util.SeenFrameOffset(frame, savedX, savedY)
+        nextY = EditPositionClamp(EditRound(seenY + (requestedY - currentY) * scaleRatio))
     end
     return nextX, nextY, nextX ~= savedX or nextY ~= savedY
 end

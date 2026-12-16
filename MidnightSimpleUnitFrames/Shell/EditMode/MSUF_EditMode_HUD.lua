@@ -388,7 +388,8 @@ local function BuildExitControls()
                 s:SetPropagateKeyboardInput(true)
             end
         end)
-        cf:HookScript("OnHide", function(s)
+        -- Reset here, not during Hide: Escape must not also reach the game.
+        cf:HookScript("OnShow", function(s)
             if s.SetPropagateKeyboardInput then s:SetPropagateKeyboardInput(true) end
         end)
         cf:Show()

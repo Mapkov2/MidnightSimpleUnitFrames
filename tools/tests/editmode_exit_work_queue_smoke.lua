@@ -98,6 +98,16 @@ Enter(); onApply=function() onApply=nil; assert(S.Enter('target')) end
 S.Exit(); Drain()
 assert(S.IsActive() and Count('apply')==1 and Count('restore')==0,'reentrant entry lost to old continuation')
 S.Exit(); Drain()
+-- An EllesmereUI session suspends at combat start: typed text is dropped and no popup stays open.
+local closed,discarded=0,0
+EM.Popups={CloseAll=function() closed=closed+1 end}
+EM.QuickPopup={DiscardFocusedEdits=function() discarded=discarded+1 end}
+assert(S.Enter('player',{provider='ellesmere'})); Drain()
+Event('PLAYER_REGEN_DISABLED')
+assert(S.IsActive() and discarded==1 and closed==1,'combat suspend kept the edit popups open')
+combat=false; Event('PLAYER_REGEN_ENABLED'); Drain()
+S.Exit(); Drain()
+EM.Popups,EM.QuickPopup,calls=nil,nil,{}
 -- An adapter whose addon was not loaded at login activates at a later session start, without an addon-load event.
 local loaded,activations={},0
 env.C_AddOns={IsAddOnLoaded=function(name) return loaded[name]==true end}

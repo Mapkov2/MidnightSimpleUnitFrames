@@ -128,6 +128,22 @@ assert(math.abs(x) < .01 and math.abs(y * .85 - ui.height) < .01, "did not minim
 Close(raidPopup)
 assert(store[raidName] == saved)
 
+-- The toolbar lies above the popups: one that opens under it loses its clicks there.
+local hud, row2 = Find("MSUF_EM2_HUD"), Find("MSUF_EM2_HUD_Row2")
+Area(hud, 10, 690, 1080, 60, 1)
+Area(row2, 200, 650, 600, 36, 1)
+env.MSUF_EM2_HUD, env.MSUF_EM2_HUD_Row2 = hud, row2 -- the fixture does not name frames globally
+local before, kept = store[popupName], { left = 20, top = 800 }
+store[popupName] = kept
+assert(em.UnitPopup.Open("player", player))
+Area(player, 300, 100, 200, 50, 1)
+Shown(popup, player)
+local _, _, popupTop = core.Geometry.PopupRect(popup)
+assert(popupTop <= 650, "the popup opened under the toolbar")
+Close(popup)
+assert(store[popupName] == kept, "keeping clear of the toolbar rewrote the saved place")
+store[popupName], env.MSUF_EM2_HUD, env.MSUF_EM2_HUD_Row2 = before, nil, nil
+
 -- This fixture enters without PLAYER_LOGIN. Supply the registry's
 -- non-mutating lookup for the anonymous Priority frame editor.
 local strip = env.CreateFrame("Frame", nil, ui)

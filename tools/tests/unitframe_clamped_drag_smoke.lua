@@ -75,6 +75,7 @@ local function NativeCenter(self)
 end
 local function NativeGeometry(region)
     region.GetCenter = NativeCenter
+    region.IsClampedToScreen = function(self) return self.clampedToScreen == true end
     region.GetWidth = function(self)
         local target = self.allPoints
         if type(target) == "table" then return target:GetWidth() * target:GetEffectiveScale() / self:GetEffectiveScale() end
@@ -217,5 +218,40 @@ Check(Near(returnedX, originX) and Near(returnedY, originY), "out-and-back runti
 local drag = assert(EM2.Ticker.BeginExternalDrag(mover, "pet", registry, { bar = frame, offsetX = 12, offsetY = 34 }))
 Check(drag.unitStartX == 12 and drag.unitStartY == 34, "explicit external-shell drag origin was overwritten")
 EM2.Ticker.EndExternalDrag(drag, false)
+
+-- A typed position, the X step and the arrow keys start at the visible button too.
+local function ApplyOffsets(x, y)
+    conf.offsetX, conf.offsetY = x, y
+    core.UF.Config.RefreshUnit("pet")
+    core.UF.Factory.ForceReanchor("pet")
+end
+for _, case in ipairs({
+    { name = "left and top edge", x = -900, y = 600, dx = 80, dy = -80 },
+    { name = "right and bottom edge", x = 900, y = -600, dx = -80, dy = 80 },
+    { name = "scaled frame", x = 1000, y = 900, uiScale = .7, frameScale = .8, dx = -80, dy = -80 },
+}) do
+    Prepare(case)
+    local seenX, seenY = CenterUI(frame)
+    local shownX, shownY = EM2.Util.FramePositionValues(frame)
+    local sameX, sameY, changed = EM2.Util.TranslateFramePosition(frame, conf.offsetX, conf.offsetY, shownX, shownY)
+    Check(sameX == case.x and sameY == case.y and not changed, case.name .. ": an unchanged value rewrote the saved offsets")
+    ApplyOffsets(EM2.Util.TranslateFramePosition(frame, conf.offsetX, conf.offsetY, shownX + case.dx, shownY + case.dy))
+    local typedX, typedY = CenterUI(frame)
+    Check(Near(typedX, seenX + case.dx) and Near(typedY, seenY + case.dy), case.name .. ": a typed position did not move the button there")
+    Check(frame:IsClampedToScreen() == true, case.name .. ": the button lost its screen clamp")
+    Prepare(case)
+    local step = case.dx > 0 and 5 or -5
+    ApplyOffsets(EM2.Util.StepFrameOffsetX(frame, conf.offsetX, step), conf.offsetY)
+    local steppedX = CenterUI(frame)
+    Check(Near(steppedX, seenX + step), case.name .. ": the X step did not move the button")
+end
+Prepare({ x = -900, y = 600 })
+EM2.State.SetUnitKey("pet")
+local beforeX, beforeY = CenterUI(frame)
+Check(EM2.Nudge.By(3, -3), "arrow nudge rejected")
+world.widgets:RunTimers()
+local afterX, afterY = CenterUI(frame)
+Check(Near(afterX, beforeX + 3) and Near(afterY, beforeY - 3) and afterX > beforeX and afterY < beforeY,
+    "the arrow keys did not move a button held at the screen edge")
 assert(#failures == 0, "unitframe_clamped_drag_smoke failed:\n" .. table.concat(failures, "\n"))
 print("unitframe_clamped_drag_smoke: PASS (" .. checks .. " checks)")

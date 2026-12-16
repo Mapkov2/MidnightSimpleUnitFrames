@@ -158,6 +158,23 @@ local function DispatchVisibility(popup, visible)
     if hook then hook(popup) end
     Settle()
 end
+-- The client runs OnHide inside Hide, and reads key propagation after the key handler:
+-- Escape must close this window only, not also the target, Edit Mode or the menu.
+local function CheckEscape(popup, label)
+    local hide, setPropagate, propagate = rawget(popup, "Hide"), rawget(popup, "SetPropagateKeyboardInput"), true
+    popup.SetPropagateKeyboardInput = function(_, value) propagate = value end
+    popup.Hide = function(self)
+        world.widgets.Methods.Hide(self)
+        local hook = self:GetScript("OnHide")
+        if hook then hook(self) end
+    end
+    popup:GetScript("OnKeyDown")(popup, "ESCAPE")
+    Check(not popup:IsShown() and propagate == false, label .. ": Escape also reached the game")
+    local shown = popup:GetScript("OnShow")
+    if shown then shown(popup) end
+    Check(propagate == true, label .. ": reopened, it keeps every key from the game")
+    popup.Hide, popup.SetPropagateKeyboardInput = hide, setPropagate
+end
 Click(sizeBtn)
 assert(EM2.UnitPopup.IsOpen(), "toolbar did not open player size")
 local unitPopup = Named("MSUF_EM2_UnitPopup")
@@ -173,7 +190,7 @@ Check(sizeBtn:IsShown() and not EM2.Popups.IsAnyOpen(), "player: Close stranded 
 Click(sizeBtn)
 DispatchVisibility(unitPopup, true)
 Check(not sizeBtn:IsShown(), "player: repeated open did not update inspector")
-unitPopup:GetScript("OnKeyDown")(unitPopup, "ESCAPE")
+CheckEscape(unitPopup, "unit popup")
 DispatchVisibility(unitPopup, false)
 Check(sizeBtn:IsShown() and not EM2.Popups.IsAnyOpen(), "player: Escape stranded the size shortcut")
 
@@ -380,6 +397,9 @@ Check(tostring(Text(confirm._message)):find("options settings included?", 1, tru
 Check(Text(confirm._discardBtn) == "Discard" and Text(confirm._cancelBtn) == "Cancel", "Discard buttons are not Discard / Cancel")
 if confirm._cancelBtn then Click(confirm._cancelBtn) else confirm:Hide() end
 Check(EM2.State.IsActive() and not confirm:IsShown(), "Cancel left Edit Mode")
+Click(ChildByText(hud, "Discard"))
+CheckEscape(confirm, "Discard question")
+Check(EM2.State.IsActive(), "Escape on the Discard question left Edit Mode")
 
 -- 6. Combat that closes Edit Mode says so once, after the fight.
 local function Count(list, text)

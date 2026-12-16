@@ -796,9 +796,12 @@ function Quick.CreateShell(name, opts)
             s:SetPropagateKeyboardInput(true)
         end
     end)
-    pf:HookScript("OnShow", Quick.DeferPopupFocusRefresh)
-    pf:HookScript("OnHide", function(s)
+    -- Reset here, not during Hide: Escape must not also reach the game.
+    pf:HookScript("OnShow", function(s)
         if s.SetPropagateKeyboardInput then s:SetPropagateKeyboardInput(true) end
+        Quick.DeferPopupFocusRefresh()
+    end)
+    pf:HookScript("OnHide", function(s)
         if opts.hoverSource and EM2.Focus and EM2.Focus.ClearHover then EM2.Focus.ClearHover(opts.hoverSource) end
         if opts.onHide then opts.onHide(s) end
         Quick.DeferPopupFocusRefresh()
