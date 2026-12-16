@@ -622,7 +622,9 @@ function Stage.ResolveScaleAndLevels(st)
     local centerX = ((minX + maxX) * 0.5) - (w * 0.5)
     local centerY = ((minY + maxY) * 0.5) - (h * 0.5)
     local runtimeScale = box._mockRuntimeScale
-    local autoScale = min(1.0, (st.cw - 60) / max(max(st.wideW, maxX - minX) * runtimeScale, 1), (st.ch - 42) / max(max(h, maxY - minY) * runtimeScale, 1))
+    local roomH = st.ch - (box._msuf2SmartEditor and 106 or 42)
+    local autoScale = min(1.0, (st.cw - 60) / max(max(st.wideW, maxX - minX) * runtimeScale, 1),
+        roomH / max(max(h, maxY - minY) * runtimeScale, 1))
     -- Fit mode must fit the complete configured footprint. Manual zoom keeps
     -- its usability floor, but forcing that same floor here clips status icons
     -- with large offsets instead of showing the true layout.

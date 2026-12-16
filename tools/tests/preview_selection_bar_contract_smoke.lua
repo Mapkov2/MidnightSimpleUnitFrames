@@ -103,8 +103,8 @@ end
 -- UX12 E18: a part without a handle of its own (Health draws on a region) is named on the bar, not "No element selected";
 -- in the home list the bar names its home.
 local named = editorBar.label:GetText()
-Check((named == "Health" or ui.homes and named == ui.homeKey) and (editorBar.sizeLook and editorBar.resetButton._msuf2Label:GetText() == "Reset size"
-    or not editorBar.resetButton:IsEnabled()), "a picked part without a handle is not named")
+Check(ui.homeKey == "Health bar" and named == "Size" and editorBar.sizeLook and editorBar.resetButton._msuf2Label:GetText() == "Reset size",
+    "the Health bar needs the Size caption and Reset size action")
 -- Whole frame makes the frame the selection: a selected element does not stay behind it.
 local element = SB.PlacedHandles(editorBox)[1]
 assert(element and SB.SelectHandle(editorBox, element), "the unit editor preview has no element to select")
@@ -112,8 +112,8 @@ Settle()
 Check(FrameIdle(editorBar) and editorBar.label:GetText() ~= "Whole frame", "a selected element left W/H live")
 assert(ui:SelectPart("Whole frame") ~= false)
 Settle()
-Check(editorBox._selectedHandle == nil and FrameLive(editorBar) and editorBar.label:GetText() == "Whole frame",
-    "Whole frame kept the element selected or did not name the frame")
+Check(editorBox._selectedHandle == nil and FrameLive(editorBar) and editorBar.label:GetText() == "Size" and ui.homeKey == "Whole frame",
+    "Whole frame kept the element selected or did not show Size")
 
 local function FindFrame(name)
     for _, candidate in ipairs(mw.world.widgets.frames) do
@@ -144,7 +144,7 @@ for _, pair in ipairs({ { "player", "player" }, { "boss", "boss1" } }) do
         assert(ui:SetScope(scope))
         assert(ui:SelectPart("Whole frame") ~= false)
         Settle()
-        Check(FrameLive(editorBar) and editorBar.label:GetText() == "Whole frame", scope .. ": Whole frame lost its W/H fields")
+        Check(FrameLive(editorBar) and editorBar.label:GetText() == "Size" and ui.homeKey == "Whole frame", scope .. ": Whole frame lost its W/H fields")
         -- UF.GetFrame answers the fake only while a size is typed; the runtime's own frame table never sees it.
         local function Type(edit, text)
             local getFrame = core.UF.GetFrame
@@ -577,15 +577,21 @@ do
             local what = ("%s at %d x %d"):format(case[2], size[1], size[2])
             local drawn = Counted(function() Pick(case[1]) end)
             local target = case[3]()
-            Check(target and Zoomed(), what .. " did not zoom")
-            -- The aura part's samples draw the preview once, before the zoom (they are what the part changes), which then is the
-            -- transform of that render; every other zoom draws nothing.
-            Check(Overlay() and drawn == (case[1] == "Buffs" and 1 or 0), ("%s drew the preview %d times"):format(what, drawn))
-            local zoom, share = editorBox._manualZoom, Side(target)
-            Check(zoom >= fitScale * 1.5 - 0.006 and zoom <= ZoomPan.MAX, ("%s zoomed to %s from a Fit of %s"):format(what, zoom, fitScale))
-            Check(share >= 0.53 or zoom >= ZoomPan.MAX, ("%s fills %.2f of the canvas at zoom %s: not readable"):format(what, share, zoom))
-            Check(share <= 0.57 or zoom <= fitScale * 1.5 + 0.006,
-                ("%s fills %.2f of the canvas at zoom %s: more zoom than it needs"):format(what, share, zoom))
+            if case[1] == "Buffs" then
+                Check(target and AtFit() and not Overlay(), what .. " must keep the frame at Fit")
+                Check(drawn == 1 and Side(editorBox.mock._body) <= 1, what .. " redrew repeatedly or cropped the frame")
+                Check(editorBar.auraSizeShown and editorBar.axisSize:IsShown(), what .. " lost the size stepper")
+            else
+                Check(target and Zoomed(), what .. " did not zoom")
+                -- The aura part's samples draw the preview once, before the zoom (they are what the part changes), which then is the
+                -- transform of that render; every other zoom draws nothing.
+                Check(Overlay() and drawn == 0, ("%s drew the preview %d times"):format(what, drawn))
+                local zoom, share = editorBox._manualZoom, Side(target)
+                Check(zoom >= fitScale * 1.5 - 0.006 and zoom <= ZoomPan.MAX, ("%s zoomed to %s from a Fit of %s"):format(what, zoom, fitScale))
+                Check(share >= 0.53 or zoom >= ZoomPan.MAX, ("%s fills %.2f of the canvas at zoom %s: not readable"):format(what, share, zoom))
+                Check(share <= 0.57 or zoom <= fitScale * 1.5 + 0.006,
+                    ("%s fills %.2f of the canvas at zoom %s: more zoom than it needs"):format(what, share, zoom))
+            end
         end
     end
     data.auras3.showPlayer, own.overrideLayout, own.layoutShared.showBuffs = was[1], was[2], was[3]
@@ -1121,22 +1127,91 @@ Check(groupBar.openButton == nil and group._msuf2ElementPicker == nil, "the grou
 assert(M.Open("party") ~= false)
 Settle()
 local groupEditor = assert(M.cache.gf_editor.editorUI.groupBox, "the group editor has no preview")
-FrameOnly(groupEditor, { "_title", "_hint", "_zoomBar", "_previewAnimationButton", "_previewRoleButton",
+FrameOnly(groupEditor, { "_title", "_hint", "_zoomBar", "_previewRoleButton",
     "_msuf2PreviewControlsHint", "_layers" }, "the group editor")
 -- The group editor keeps its Fit: its zoom starts above 100 %, so a part never starts a part zoom there.
+local groupAnimate = groupEditor._previewAnimationButton
+Check(groupAnimate:IsShown() and select(2, groupAnimate:GetPoint(1)) == groupEditor._msuf2SelectionBar.snap,
+    "the group editor needs Animate beside Snap")
 local groupUI = M.cache.gf_editor.editorUI
 local function GroupPick(part)
     groupEditor._mockAutoScale = 0.5
     assert(groupUI:SelectPart(part) ~= false, part)
     Settle()
 end
+GroupPick("Buffs")
+do
+    local icon = env.CreateFrame("Frame", nil, groupEditor)
+    icon:SetSize(20, 20)
+    local cfg = { showCooldownText = true, showStacks = true }
+    for _, size in ipairs({ 12, 20 }) do
+        cfg.cooldownSize, cfg.stackSize = size, size
+        core.GF.PreviewStyle.PaintIconLayers(icon, cfg, 20, false, true, "8", 1, nil, true)
+        Check(icon._timer._msufGFPreviewFontSize == size and icon._stack._msufGFPreviewFontSize == size, "editor capped aura text at " .. size)
+    end
+end
+do
+    local bar, rows = groupEditor._msuf2SelectionBar, groupEditor._msuf2Members
+    Check(rows and #rows == 5 and rows[2]:IsShown(), "the Buffs preview needs its five member bars")
+    Click(rows[1])
+    Settle()
+    Check(groupEditor._msuf2Member == rows[1].member and M.GroupPreviewModel.PreviewRole("party") == "TANK",
+        "the member chooser did not select its tank")
+    Check(groupUI:SetScope("raid"), "Raid tab missing")
+    GroupPick("Buffs")
+    Check(groupEditor._msuf2Member == rows[2].member and M.GroupPreviewModel.PreviewRole("raid") == "HEALER",
+        "Party's selected sample leaked into Raid")
+    Click(rows[4])
+    Check(groupUI:SetScope("party"), "Party tab missing")
+    GroupPick("Buffs")
+    Check(groupEditor._msuf2Member == rows[1].member and rows[1]:GetAlpha() == 1, "Party forgot its tank")
+    Check(groupUI:SetScope("raid"), "Raid tab missing")
+    GroupPick("Buffs")
+    Check(groupEditor._msuf2Member == rows[4].member and rows[4]:GetAlpha() == 1, "Raid forgot the chosen damage dealer")
+    Check(groupUI:SetScope("party"), "Party tab missing")
+    GroupPick("Buffs")
+    Click(rows[2])
+    Settle()
+    Check(groupEditor._msuf2Member[1] == "Newhealer" and groupEditor._msuf2Member[4] == 0.86, "the healer sample was not restored")
+    Check(bar.label:GetText() == "Buffs" and bar.auraSizeShown and bar.axisSize:IsShown(), "party Buffs lost its Size field")
+    Check(SB.SelectHandle(groupEditor, groupEditor._handles.nameText, "click"), "Name click failed")
+    Settle()
+    Check(groupUI.inspectedKey == "Name" and not rows[1]:IsShown() and not groupEditor._msuf2AuraHome, "Name click kept the member picker")
+    Check(SB.SelectHandle(groupEditor, groupEditor._handles.buff, "click"), "Buff click failed")
+    Settle()
+    Check(groupUI.inspectedKey == "Buffs" and rows[2]:IsVisible() and groupEditor._msuf2AuraHome, "Buff click hid the member picker")
+    local access = groupEditor._msuf2AuraSize
+    local before = access.get()
+    local party = M.EnsureDB().gf_party
+    local enabled = party.enabled
+    if not enabled then
+        Check(not bar.axisSize.plusButton:IsEnabled(), "the size stepper bypassed a disabled party frame")
+        party.enabled = true
+        SB.Refresh(groupEditor)
+    end
+    Check(bar.axisSize.plusButton:IsEnabled(), "the party Buffs stepper is locked")
+    Click(bar.axisSize.plusButton)
+    Settle()
+    Check(access.get() == before + 1, "the party Buffs stepper did not increase the icon size")
+    Click(bar.axisSize.minusButton)
+    Settle()
+    Check(access.get() == before, "the party Buffs stepper did not restore the icon size")
+    party.enabled = enabled
+    SB.Refresh(groupEditor)
+end
 GroupPick("Name")
+Check(not groupEditor._msuf2Members[1]:IsShown(), "the member chooser remained on Name")
 Check(groupEditor._manualZoom == nil and groupEditor._msuf2PartZoom == nil, "a group part started a part zoom")
 GroupPick("Whole group")
 -- Party frames start turned off in the test profile: W/H show the member frame's size and stay off like its other rows.
+-- The group frame has one size, so its bar is the unit homes' size bar: Size, Width, Height and Reset size, no X/Y hint.
 local memberBar = groupEditor._msuf2SelectionBar
-Check(memberBar.label:GetText() == M.Tr("Whole group") and memberBar.axisW:IsShown() and memberBar.editW:GetText() ~= ""
-    and memberBar.editH:GetText() ~= "" and memberBar.editX:GetText() == "", "the group editor's member frame lost its W/H fields")
+Check(memberBar.label:GetText() == M.Tr("Size") and memberBar.axisW:IsShown() and memberBar.editW:GetText() ~= ""
+    and memberBar.editH:GetText() ~= "" and memberBar.editX:GetText() == "", "the group editor's member frame lost its W/H fields: "
+    .. tostring(memberBar.label:GetText()))
+Check(memberBar.sizeLook and memberBar.axisW.title:GetText() == "Width" and memberBar.axisH.title:GetText() == "Height"
+    and not memberBar.positionHint:IsShown() and memberBar.resetButton._msuf2Label:GetText() == "Reset size",
+    "the group editor's member frame shows the X/Y hint with W and H, not the size bar")
 -- A cached preview may repaint before the anchored bar has a resolved width.
 for _, width in ipairs({ 0, 100, 400, 740 }) do
     memberBar:SetWidth(width)

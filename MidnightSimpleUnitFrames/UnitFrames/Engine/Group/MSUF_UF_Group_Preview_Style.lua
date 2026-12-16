@@ -140,7 +140,7 @@ end
 
 --- Swipe, timer, stack and duration bar of an icon-type lane aura or indicator;
 --- both read the same field names. Returns the icon's swipe region, if any.
-local function PaintIconLayers(visual, cfg, size, barOnly, textOn, timerText, textAlpha, font)
+local function PaintIconLayers(visual, cfg, size, barOnly, textOn, timerText, textAlpha, font, stackText)
   if cfg.showCooldownSwipe == true and not barOnly then
     AuraPainter.TopSwipe(EnsurePreviewTexture(visual, "_swipe", "OVERLAY", 1), visual, size, 0.42)
   end
@@ -151,7 +151,7 @@ local function PaintIconLayers(visual, cfg, size, barOnly, textOn, timerText, te
   if cfg.showStacks == true and textOn then
     local stack = EnsurePreviewFontString(visual, "_stack")
     SetPreviewFont(stack, cfg.stackSize or 10, cfg.font or font)
-    stack:SetText(cfg.stackText or "2")
+    stack:SetText(stackText or cfg.stackText or "2")
     stack:SetAlpha(textAlpha or 1)
     local r, g, b
     if type(Auras.GetStackCountColor) == "function" then r, g, b = Auras.GetStackCountColor() end

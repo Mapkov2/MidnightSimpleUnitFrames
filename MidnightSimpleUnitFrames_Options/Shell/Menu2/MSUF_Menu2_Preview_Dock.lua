@@ -24,7 +24,6 @@ local function LayerButtonOnFor(owner, key, opts)
     if opts and opts.IsOn then return opts.IsOn(owner, key) end
     return LayerButtonOn(owner, key)
 end
-local LAYER_CHIP_SELECTED_TEXT = { 0.96, 0.98, 1.00 }
 local LAYER_CHIP_TEXT_ON = { 0.82, 0.88, 1.00, 0.98 }
 local LAYER_CHIP_TEXT_OFF = { 0.54, 0.61, 0.72, 0.78 }
 local layerChipOnFill = { 0, 0, 0 }
@@ -100,7 +99,7 @@ function H.RefreshLayerButton(btn, owner, opts)
         local fill = emphasized and (colors.coreRaised or opts.quietHover or PREVIEW_CHROME_FALLBACK.rowHover) or quietBase
         PaintInactiveLayerChip(widgets, btn, fill, available and textOff or textDisabled, available, emphasized)
     elseif selected then
-        PaintLayerChip(widgets, btn, c, selectedBg, selectedBg[4] or 0.88, 1, LAYER_CHIP_SELECTED_TEXT, 1)
+        PaintLayerChip(widgets, btn, c, selectedBg, selectedBg[4] or 0.88, 1, colors.pillTextActive or textOn, 1)
     else
         PaintLayerChip(widgets, btn, c, LayerChipOnFill(c), 0.54, 0.94, textOn, textOn[4] or 0.98)
     end
@@ -429,12 +428,12 @@ end
 --- carries availability, on state and the pointer handlers and is returned.
 local function LayerChipSelected(owner, key) return owner and owner._msuf2SelectedPreviewLayerKey == key end
 function H.LayerChipButtonOpts(Tr, colors, chrome, opts)
-    local active = colors.pillTextActive or colors.text or { 0.92, 0.96, 1.00, 1.00 }
+    local text = colors.text or LAYER_CHIP_TEXT_ON
     local muted = colors.muted or { 0.62, 0.70, 0.82, 0.90 }
     local disabled = colors.disabled or colors.dim or { 0.63, 0.63, 0.63, 1 }
     opts.Tr, opts.layout, opts.height, opts.rowHeight, opts.topOffset = Tr, "chip", 20, 20, 23
     opts.showOffText, opts.quietBase, opts.quietHover = false, chrome.rowBase, chrome.rowHover
-    opts.textOn = { active[1], active[2], active[3], 1.00 }
+    opts.textOn = { text[1], text[2], text[3], 1.00 }
     opts.textOff = { muted[1], muted[2], muted[3], 0.72 }
     opts.textDisabled = { disabled[1], disabled[2], disabled[3], 0.64 }
     opts.IsSelected = LayerChipSelected

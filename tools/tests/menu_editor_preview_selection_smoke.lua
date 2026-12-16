@@ -101,6 +101,10 @@ local function MarkText(box)
     assert(not mark.label, "a region title is painted over the frame's name and health")
     local bar = assert(box._msuf2SelectionBar)
     assert(bar.label:IsShown(), "the selection bar lost its region title")
+    if bar.sizeLook and not bar.partOff then
+        assert(bar.label:GetText() == M.Tr("Size"), "frame dimensions lost the Size caption")
+        return M.Tr(assert(bar.partName))
+    end
     return bar.label:GetText()
 end
 local function SceneDrawn(kind, box)
@@ -122,8 +126,13 @@ for _, kind in ipairs((only == nil or only == 1) and { "unit", "group" } or {}) 
         local scope, key = case[1], case[2]
         local ui, box = OpenEditor(kind, scope)
         if kind == "group" then On(ui, "Whole group", scope) end
+        On(ui, key, scope)
         ui:SelectPart(key) mw:RunTimers()
         assert(SceneDrawn(kind, box), kind .. " " .. key .. ": the preview is not drawn before the list opens")
+        local bar = box._msuf2SelectionBar
+        assert(not box._msuf2PartZoom, kind .. " " .. key .. ": automatic zoom crops the frame")
+        assert(bar.axisSize:IsVisible() and tonumber(bar.editSize:GetText()), kind .. " " .. key .. ": missing aura size")
+        assert(bar.auraSizeShown and bar.axisX:IsVisible() and bar.axisY:IsVisible(), kind .. " " .. key .. ": size must accompany X and Y")
         Tool(ui, key)
         assert(not SceneDrawn(kind, box), kind .. " " .. key .. ": the preview still draws behind the list tool")
         ui.auraListTool.back:Click("LeftButton") mw:RunTimers()
@@ -254,12 +263,22 @@ for _, kind in ipairs((only == nil or only == 3) and { "unit", "group" } or {}) 
     ui:SelectPart(info.overlay) mw:RunTimers()
     assert(Painted("_msufSceneDispelOverlay"), kind .. ": " .. info.overlay .. " picked, no overlay sample")
     assert(MarkText(box) == M.Tr(info.overlay), kind .. ": " .. info.overlay .. " paints its sample, the mark says " .. tostring(MarkText(box)))
+    -- Dispel is a home of its own (no tab of Debuffs): the pick from another home opens it.
+    assert(not ui.homes or ui.homeKey == "Dispel", kind .. ": " .. info.overlay .. " opened the home " .. tostring(ui.homeKey))
     ui:SelectPart(info.symbol) mw:RunTimers()
     assert(Painted("_msufSceneDispelSymbol"), kind .. ": " .. info.symbol .. " picked, no symbol sample")
     assert(MarkText(box) == M.Tr(info.symbol), kind .. ": " .. info.symbol .. " paints its sample, the mark says " .. tostring(MarkText(box)))
     assert(not Painted("_msufSceneDispelOverlay"), kind .. ": the overlay sample stayed after another part was picked")
     ui:SelectPart(info.other) mw:RunTimers()
     assert(not Painted("_msufSceneDispelSymbol"), kind .. ": the symbol sample stayed after another part was picked")
+    -- A click on the symbol in the preview opens the Dispel home from the home that was open.
+    assert(not ui.homes or ui.homeKey ~= "Dispel", kind .. ": " .. info.other .. " left the Dispel home open")
+    assert(M.PreviewSelectionBar.SelectHandle(box, assert(HandleOf(box, kind, "dispelSymbol"), kind .. ": no dispel symbol handle"), "click"))
+    mw:RunTimers()
+    -- The group preview names the Dispel part for the symbol (EditorPreviewData), the unit preview the Dispel Symbol part: both are the home's.
+    assert(not ui.homes or ui.homeKey == "Dispel" and ui.homes.byKey.Dispel.partSet[ui.partByKey[ui.inspectedKey]],
+        kind .. ": a click on the dispel symbol opened " .. tostring(ui.inspectedKey) .. " in " .. tostring(ui.homeKey))
+    ui:SelectPart(info.other) mw:RunTimers()
     -- a click on an element in the preview inspects its part without a list pick: the sample goes with the part it belonged to
     ui:SelectPart(info.overlay) mw:RunTimers()
     assert(Painted("_msufSceneDispelOverlay"), kind .. ": " .. info.overlay .. " picked again, no overlay sample")
@@ -725,10 +744,9 @@ if only == nil or only == 6 then
     local conf = M.GroupPage.Conf("party")
     local function GrowthButtons()
         local buttons = {}
-        for id, control in pairs(ui.currentRows.controls) do
-            local option = id:match("growth%.option%.(%a+)")
-            if option then buttons[option:upper()] = control end
-        end
+        local segment = assert(ui.unitEditorWidgets["menu2.gf_layout.group.field.growth"])
+        assert(segment._msuf2ControlKind == "segment" and #segment.buttons == 4)
+        for _, button in ipairs(segment.buttons) do buttons[button._msuf2Value] = button end
         return buttons
     end
     local function CheckGrowth()

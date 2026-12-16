@@ -2,7 +2,8 @@
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local profile = { player = {}, target = {} }
 local calls, after = {}, 0
-local M = { Widgets = {}, EnsureDB = function() return profile end }
+-- In game the unit page (MSUF_Menu2_AfterSearch.xml on every client) is loaded before any input reaches a setter.
+local M = { Widgets = {}, UnitPage = {}, EnsureDB = function() return profile end }
 local ns = { Client = { IsForever = false }, MSUF2 = M, CPBuilders = { ExtraAuraDefaults = {} } }
 assert(loadfile(root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_ControlSchema.lua"))("Options", ns)
 local S = M.ControlSchema

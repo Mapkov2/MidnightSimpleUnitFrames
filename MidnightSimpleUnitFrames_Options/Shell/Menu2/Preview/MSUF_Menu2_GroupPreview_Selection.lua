@@ -91,6 +91,8 @@ local function OpenGFSection(sectionKey, box, handle, editorOnly, source)
 end
 local function HandleText(handle)
     if not handle then return "Group preview" end
+    if handle._key == "buff" then return Tr("Buffs") end
+    if handle._key == "debuff" then return Tr("Debuffs") end
     local label = handle._label
     local text = label and label.GetText and label:GetText()
     if text and text ~= "" then return text end

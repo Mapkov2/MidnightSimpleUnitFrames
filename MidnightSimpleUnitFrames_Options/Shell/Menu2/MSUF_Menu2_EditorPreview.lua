@@ -278,6 +278,13 @@ function EditorPreview.TextSlotSetting(part, slot)
     end
 end
 
+-- Preview clicks retain their handle and sync the same sample as a list selection.
+local function SyncPickedSample(ui, part)
+    local sync = ui.mod.adapter.SyncSample
+    if sync then return sync(ui, ui.partByKey[part]) end
+    EditorPreview.SyncSampleLayers(owner, part)
+end
+
 -- Keep the preview's current drag selection while the inspector shows its text size.
 function EditorPreview.InspectPart(ui, part, handle, source)
     local detail = handle._msuf2PickedDetail
@@ -289,7 +296,7 @@ function EditorPreview.InspectPart(ui, part, handle, source)
             end
         end
         if setting and ui:Reveal(ui.scope, part, setting, true) then
-            EditorPreview.SyncSampleLayers(owner, part)
+            SyncPickedSample(ui, part)
             return true
         end
     end
@@ -310,8 +317,7 @@ function EditorPreview.InspectPart(ui, part, handle, source)
     end
     if sizeRow then ui.inspectorPanel:SetVerticalScroll(0) end
     local selected = ui:SelectPart(part, false, sizeRow, sizeRow and "basics")
-    -- A pick from the preview does not go through adapter.Select: the sample layers follow the inspected part here.
-    if selected then EditorPreview.SyncSampleLayers(owner, part) end
+    if selected then SyncPickedSample(ui, part) end
     return selected
 end
 
@@ -620,6 +626,8 @@ function EditorPreview.Focus(box, target)
         MSUF.UFPreview.RequestRefreshForBox(box, "OPTIONS_APPLY_DB_IMMEDIATE")
         if not Placed(target) then return target end
     end
+    -- Keep the whole frame and its cast visible when selecting an aura lane.
+    if target._fields and target._fields.auraPreviewKind then return target end
     ViewIn(box, target)
     return target
 end
@@ -773,12 +781,13 @@ function EditorPreview.FocusBar(box, part)
     local region = body and body[BAR_REGION[part]]
     return region ~= nil and EditorPreview.Focus(box, region) ~= nil
 end
-local function SelectRegion(box, part)
-    M.PreviewSelectionBar.NamePart(box, part)
+local function SelectRegion(box, part, refreshFollows)
+    -- The unit editor refreshes the bar after fitting the preview. That refresh places the mark at its final size.
+    if not refreshFollows then M.PreviewSelectionBar.NamePart(box, part) end
     if box._selectedHandle then M.PreviewSelectionBar.Deselect(box) end
     if REGION_PARTS[part] then
         box._msuf2MarkedPart = part
-        MarkPart(box, part)
+        if not refreshFollows then MarkPart(box, part) end
     end
 end
 
@@ -816,7 +825,7 @@ function EditorPreview.PreferPart(ui, part)
     end
 end
 
-function EditorPreview.SelectPart(tab, part, setting)
+function EditorPreview.SelectPart(tab, part, setting, refreshFollows)
     local box = owner or MSUF.UFPreview.active
     -- Before the combat check: a pick in combat leaves no mark of the part before.
     if box then ClearMark(box) end
@@ -826,8 +835,8 @@ function EditorPreview.SelectPart(tab, part, setting)
     local routes = (group and Routes.group or Routes.unit)[tab]
     if not routes then return nil end
     -- These regions have no movable handle. Group health text has separate routes.
-    if part == "Whole frame" or part == "Whole group" or part == "Opacity" or (not group and part == "Health") then
-        return SelectRegion(box, part)
+    if part == "Whole frame" or part == "Whole group" or part == "Opacity" or not group and (part == "Health" or part == "Visibility") then
+        return SelectRegion(box, part, refreshFollows)
     end
     if setting and setting.textSlot then
         local kind = setting.control:match("%.text%.(%a+)%.slot%.")
@@ -855,5 +864,5 @@ function EditorPreview.SelectPart(tab, part, setting)
     for _, handle in ipairs((group and box._handleList or box.handles) or {}) do
         if Matches(tab, part, handle) and M.PreviewSelectionBar.SelectHandle(box, handle) then return EditorPreview.Focus(box, handle) end
     end
-    SelectRegion(box, part)
+    SelectRegion(box, part, refreshFollows)
 end

@@ -286,9 +286,14 @@ local function InstallZoomActions(ZoomPan, ctx)
     end
     function ZoomPan.Step(box, direction)
         if not box then return end
-        local current = ZoomPan.Clamp(box._manualZoom or box._mockScale or box._mockAutoScale or 1)
+        local shown = tonumber(box._manualZoom or box._mockScale or box._mockAutoScale) or 1
+        local zoomIn = (tonumber(direction) or 0) > 0
+        if not zoomIn and shown <= ctx.minZoom then return end
+        local current = ZoomPan.Clamp(shown)
         local nextZoom = current
-        if (tonumber(direction) or 0) > 0 then
+        if shown < ctx.minZoom then
+            nextZoom = ctx.minZoom
+        elseif zoomIn then
             for i = 1, #steps do
                 if steps[i] > current + 0.001 then
                     nextZoom = steps[i]

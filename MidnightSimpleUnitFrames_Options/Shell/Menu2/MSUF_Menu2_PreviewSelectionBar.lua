@@ -311,13 +311,19 @@ end
 
 -- A specific selection names the bar even when frame dimensions are available.
 local function PaintLabel(box, bar, text, color)
-    if not text and bar.partName then
+    if not text and bar.frameLabel == "Size" and not bar.partOff then
+        text = Tr(box, "Size")
+    elseif not text and bar.partName then
         text = Tr(box, bar.partName)
         if bar.partOff then text = text .. " " .. Tr(box, "(off)") end
     elseif not text and bar.frameLabel then
         text = Tr(box, bar.frameLabel)
     end
     bar.label:SetText(text or HandleLabel(box, nil))
+    -- Moving between regions usually changes only the caption.
+    local tint = text and color or false
+    if bar.labelTint == tint and (not tint or tint == SWATCH_DEFAULT) then return end
+    bar.labelTint = tint
     if text then
         bar.swatch:SetColorTexture(color[1], color[2], color[3], 1)
         bar.label:SetTextColor(0.90, 0.94, 1.00, 1)
@@ -345,7 +351,7 @@ local function PaintSizeBar(box, bar, frame, enabled)
         SizeCaption(box, bar.axisH, on and "Height" or "H")
         local T = Theme(box)
         if reset and T then
-            T.SetTranslatedText(reset._msuf2Label, on and "Reset size" or "Reset position")
+            T.SetTranslatedText(reset._msuf2Label, on and "Reset size" or bar.auraSizeShown and "Reset" or "Reset position")
             if T.FitButtonWidth then T.FitButtonWidth(reset, 60, 160) end
         end
         bar:LayoutFields()
@@ -360,6 +366,39 @@ local function PaintSizeBar(box, bar, frame, enabled)
     end
 end
 
+function SB.BindAuraSize(box, ui, part)
+    if not box then return end
+    box._msuf2AuraSize = nil
+    if not part or part.key ~= "Buffs" and part.key ~= "Debuffs" then return end
+    for _, setting in ipairs(part.settings) do
+        local id = setting.control or ""
+        if id:find("%.layout%.icon%-size$") or id:find("%.layout%.size$") then
+            local specs = M.EditorSpecs
+            local access = specs.RowAccess(setting, specs.ScopeOf(ui, setting))
+            if access then
+                local decl = access.decl
+                local args = decl.row and decl.row[4]
+                access.sizeLow = args and args[2] or decl.spec.min
+                access.sizeHigh = args and args[3] or decl.spec.max
+                access.sizeLane = part.key == "Buffs" and "buff" or "debuff"
+                box._msuf2AuraSize = access
+            end
+            return
+        end
+    end
+end
+
+local function AuraSize(box, handle)
+    local access = box._msuf2AuraSize
+    if access and handle and (handle._fields and handle._fields.auraPreviewKind or handle._key) == access.sizeLane then return access end
+end
+
+local function ReadSize(box, handle)
+    local access = AuraSize(box, handle)
+    if access then return access.get(), access.sizeLow, access.sizeHigh, access.enabled() end
+    return Call(box, "ReadStatusSize", box, handle)
+end
+
 function SB.Refresh(box)
     local bar = box and box._msuf2SelectionBar
     if not bar then return end
@@ -370,7 +409,7 @@ function SB.Refresh(box)
     local sizeHandle = bar.editSize and SizeHandle(box)
     local size, sizeEnabled
     if sizeHandle then
-        local value, _, _, enabled = Call(box, "ReadStatusSize", box, sizeHandle)
+        local value, _, _, enabled = ReadSize(box, sizeHandle)
         size, sizeEnabled = value, enabled
     end
     if size and not named then named = sizeHandle end
@@ -389,7 +428,10 @@ function SB.Refresh(box)
     -- A part named by SB.NamePart keeps its name until a handle takes the selection, as the region mark does.
     if handle or bar.inspectedStatus then bar.partName, bar.partOff = nil, nil end
     bar.labelFree, bar.frameLabel = not named, frame and frame.label
-    PaintLabel(box, bar, named and HandleLabel(box, named), named and named._color or SWATCH_DEFAULT)
+    if frame and frame.Reset then bar.frameLabel = "Size" end
+    local lane = AuraSize(box, named)
+    local label = lane and Tr(box, lane.sizeLane == "buff" and "Buffs" or "Debuffs") or named and HandleLabel(box, named)
+    PaintLabel(box, bar, label, named and named._color or SWATCH_DEFAULT)
     if not editing or editing.isSize then
         local x, y
         if movable then x, y = ReadOffsets(box, handle) end
@@ -408,7 +450,17 @@ function SB.Refresh(box)
         if step:IsShown() ~= shown then step:SetShown(shown) end
         if shown then ShowValue(step, size, sizeEnabled, editing) end
     end
-    local text = size and Call(box, "ReadSample", box, sizeHandle)
+    local aura = size and AuraSize(box, sizeHandle) ~= nil or false
+    if aura ~= (bar.auraSizeShown or false) then
+        bar.auraSizeShown = aura
+        if bar.resetButton then
+            local theme = Theme(box)
+            theme.SetTranslatedText(bar.resetButton._msuf2Label, aura and "Reset" or "Reset position")
+            theme.FitButtonWidth(bar.resetButton, 60, 160)
+        end
+        bar:LayoutFields()
+    end
+    local text = size and not aura and Call(box, "ReadSample", box, sizeHandle) or nil
     local sample = bar.sampleButton
     if text and sample == false then sample = SB.CreateSampleButton(box, bar) bar.sampleButton = sample end
     if sample then
@@ -427,7 +479,7 @@ function SB.Refresh(box)
 end
 
 local function ReadAxis(box, axis)
-    if axis == "size" then return Call(box, "ReadStatusSize", box, SizeHandle(box)) end
+    if axis == "size" then return ReadSize(box, SizeHandle(box)) end
     local frame = FrameProvider(box)
     if frame then
         local width, height, enabled = frame.Read(box)
@@ -437,7 +489,11 @@ local function ReadAxis(box, axis)
 end
 
 local function WriteAxis(box, axis, value)
-    if axis == "size" then return Call(box, "WriteStatusSize", box, SizeHandle(box), value) end
+    if axis == "size" then
+        local access = AuraSize(box, SizeHandle(box))
+        if access then return access.write(value) end
+        return Call(box, "WriteStatusSize", box, SizeHandle(box), value)
+    end
     FrameProvider(box).Write(box, axis, value)
 end
 
@@ -598,7 +654,7 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap, provider)
     title:SetPoint("CENTER", titleHolder, "CENTER", 0, 0)
     title:SetJustifyH("CENTER")
     title:SetText(caption)
-    if T and T.StyleFontString then T.StyleFontString(title, colors.muted or { 0.62, 0.70, 0.82, 1 }, 0) end
+    if T and T.StyleFontString then T.StyleFontString(title, colors.muted or { 0.62, 0.70, 0.82, 1 }, 0, box._msuf2SmartEditor and "editorTile") end
     local edit = PixelLayoutRegion(CreateFrame("EditBox", nil, controls, "InputBoxTemplate"))
     edit:SetPoint("LEFT", titleHolder, "RIGHT", 3, 0)
     edit:SetSize(44, 18)
@@ -611,7 +667,7 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap, provider)
     if edit.SetTextInsets then edit:SetTextInsets(2, 3, 0, 0) end
     if T and T.SkinEditBox then T.SkinEditBox(edit) end
     -- Compact 18/22 axis keeps its height; the value uses the checkbox role.
-    if T and T.ApplyMenuFont then T.ApplyMenuFont(edit, 0, "control") end
+    if T and T.ApplyMenuFont then T.ApplyMenuFont(edit, 0, box._msuf2SmartEditor and "editorTile" or "control") end
     edit:SetScript("OnEditFocusGained", function(self)
         self.handle, self.profile, self.unit = self.isSize and SizeHandle(box) or SelectedHandle(box), MSUF_DB, box.key
         self.scope, self.spec, self.spell = Identity(box, self.handle)
@@ -783,9 +839,9 @@ local function CreateQuickControls(box, bar)
     return quick
 end
 
-local function CreateSnapToggle(box, bar, helpers)
+local function CreateSnapToggle(box, bar, helpers, inside)
     local toggle = QuickButton(box, bar, "", 96)
-    toggle:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", -8, 10)
+    toggle:SetPoint("BOTTOMRIGHT", bar, inside and "BOTTOMRIGHT" or "TOPRIGHT", -12, 12)
     toggle:SetFrameLevel(bar:GetFrameLevel() + 100)
     function toggle:RefreshSnap()
         local enabled = helpers.PreviewSnapEnabled()
@@ -806,6 +862,7 @@ local function CreateSnapToggle(box, bar, helpers)
 end
 
 -- Steps a status icon's sample variant (faction, marker) in the preview; nothing is saved.
+SB.CreateSnapToggle = CreateSnapToggle
 local SAMPLE_WIDTH = 124
 function SB.CreateSampleButton(box, bar)
     local button = QuickButton(box, bar, "", SAMPLE_WIDTH)
@@ -907,7 +964,7 @@ function SB.Create(box, deps)
     label:SetJustifyH("LEFT")
     label:SetWidth(132)
     if label.SetMaxLines then label:SetMaxLines(1) end
-    if T and T.StyleFontString then T.StyleFontString(label, colors.text or { 1, 1, 1, 1 }, 0) end
+    if T and T.StyleFontString then T.StyleFontString(label, colors.text or { 1, 1, 1, 1 }, 0, box._msuf2SmartEditor and "editorLabel") end
     bar.label = label
     local editX, stepX = BuildAxis(box, bar, "x", "X", label, 6)
     local editY, stepY = BuildAxis(box, bar, "y", "Y", stepX, 12)
@@ -950,7 +1007,12 @@ function SB.Create(box, deps)
         end
         if self.axisSize then
             self.axisSize:ClearAllPoints()
-            if wrapSize then self.axisSize:SetPoint("TOPLEFT", self, "TOPLEFT", 10, -26 * rows)
+            if self.auraSizeShown and not wrapSize then
+                if wrap then self.axisSize:SetPoint("TOPLEFT", self, "TOPLEFT", 10, -26)
+                else self.axisSize:SetPoint("LEFT", self.label, "RIGHT", 6, 0) end
+                self.axisX:ClearAllPoints()
+                self.axisX:SetPoint("LEFT", self.axisSize, "RIGHT", 10, 0)
+            elseif wrapSize then self.axisSize:SetPoint("TOPLEFT", self, "TOPLEFT", 10, -26 * rows)
             else self.axisSize:SetPoint("LEFT", self.axisY, "RIGHT", 8, 0) end
         end
     end
@@ -1186,7 +1248,7 @@ function SB.LayoutEditor(box, canvas)
 end
 
 function SB.ShowFrameOnly(box, canvas)
-    local animate = box.animateCombatButton
+    local animate = box.animateCombatButton or box._previewAnimationButton
     if animate then animate._msuf2BesideSnap = true end
     box:ApplyCompactPreviewPresentation(true)
     -- Fit the first layout without forcing another render.
@@ -1202,7 +1264,7 @@ function SB.ShowFrameOnly(box, canvas)
         animate:ClearAllPoints()
         animate:SetPoint("RIGHT", bar.snap, "LEFT", -6, 0)
         animate:SetHeight(bar.snap:GetHeight())
-        animate:SetFrameLevel(bar.snap:GetFrameLevel())
+        animate:SetFrameLevel(math.max(bar.snap:GetFrameLevel(), canvas:GetFrameLevel() + 180))
         animate:Show()
     end
 end

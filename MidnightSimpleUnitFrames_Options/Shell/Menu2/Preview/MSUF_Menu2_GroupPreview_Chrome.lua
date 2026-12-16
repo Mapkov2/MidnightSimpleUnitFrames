@@ -221,7 +221,7 @@ local function SetGroupPreviewToolsShown(box, shown)
     box._msuf2CompactToolsHidden = not shown or nil
     for i = 1, #COMPACT_TOOL_FIELDS do
         local tool = box[COMPACT_TOOL_FIELDS[i]]
-        if tool then tool[method](tool) end
+        if tool and not tool._msuf2BesideSnap then tool[method](tool) end
     end
     if controlsHint and (not shown or box._msuf2CompactControlsHintWasShown) then controlsHint[method](controlsHint) end
 end

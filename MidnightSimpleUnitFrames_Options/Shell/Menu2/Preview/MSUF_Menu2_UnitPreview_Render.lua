@@ -241,6 +241,7 @@ function Stage.ResolveInputs(st)
     sample.raidTarget, sample.raidGroup = MSUF.UFPreview.StatusSample("raidTarget"), 2
     sample.pvp = MSUF.UFPreview.StatusSample("pvp")
     root:SetClock(box._animationEnabled == true and box._animationElapsed or nil, true)
+    scene.editorSample = box._msuf2SmartEditor
     scene.auraSampleCount = box._msuf2AuraSamples and AURA_SAMPLE_LIMIT or AURA_SAMPLE_QUICK
     scene.level = (box.canvas:GetFrameLevel() or 0) + 6
     scene:Frame():SetFrameLevel(scene.level)

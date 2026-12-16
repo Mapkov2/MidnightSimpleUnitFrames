@@ -176,7 +176,7 @@ local function CropPreviewBackground(frame)
 end
 function H.ApplyPreviewBackground(frame, palette, theme)
     if not (frame and palette) then return end
-    local spec = PreviewBackgroundSpec()
+    local spec = PREVIEW_BACKGROUND_BY_KEY[frame._msuf2PreviewBackground] or PreviewBackgroundSpec()
     local image = frame._msuf2PreviewCanvasImage
     if not image and frame.CreateTexture then
         image = PixelLayoutRegion(frame:CreateTexture(nil, "BACKGROUND", nil, -8))

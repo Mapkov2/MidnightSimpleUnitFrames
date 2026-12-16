@@ -122,7 +122,11 @@ function Stage.LayoutMockFrame(st, env)
             minY, maxY = min(minY or -halfH, ab - halfH), max(maxY or halfH, at - halfH)
         end
         local autoZoom = min(self._msufGFRenderState.GF_PREVIEW_MIN_W / liveW, self._msufGFRenderState.GF_PREVIEW_MIN_H / liveH)
-        autoZoom = max(1.4, min(2.8, autoZoom))
+        if self._msuf2SmartEditor and self._msuf2AuraHome then
+            autoZoom = max(0.1, min(5, stageW * 0.67 / liveW, (stageH - 100) / (liveH * 1.6)))
+        else
+            autoZoom = max(1.4, min(2.8, autoZoom))
+        end
         if hasOverview then
             -- Overview can be smaller than the interactive zoom minimum:
             -- silently clipping enabled samples is not a useful initial view.
@@ -393,7 +397,13 @@ function Stage.RenderCell(st, env)
         sample.absorb = live and live.absorb or CELL_SAMPLE.absorb
         sample.hpPct, sample.powerPct = scene.hpPct, scene.powerPct
         sample.healPct, sample.absorbPct = scene.healPct, scene.absorbPct
+        local member = self._msuf2AuraHome and self._msuf2Member
+        if member then
+            sample.name, sample.class = member[1], member[2]
+            if not self._animationEnabled then sample.hpPct = member[4] end
+        end
         scene.sampleClass = sample.class
+        sample.editorSample = self._msuf2SmartEditor
         sample.font = st.previewFont
         for i = 1, #AURA_LANES do
             local key = AURA_LANES[i][1]

@@ -95,7 +95,7 @@ local host = env.CreateFrame("Frame", nil, env.UIParent)
 host:SetSize(500, 300)
 local rootScene = GF.NewPreviewScene(host)
 local font = { path = "Fonts\\ARIALN.TTF", flags = "MONOCHROME", shadowAlpha = .4, shadowX = 2, shadowY = -2 }
-local lane = { enabled = true, max = 1, size = 20, anchor = "TOPLEFT", initialAnchor = "TOPLEFT",
+local lane = { enabled = true, max = 2, size = 20, anchor = "TOPLEFT", initialAnchor = "TOPLEFT",
     showCooldownText = true, showStacks = true, showCooldownSwipe = true }
 local config = { lanes = { buff = lane }, spellIndicators = { enabled = true, slots = {} } }
 mw.core.MSUF_Auras3.ResolveAuraPreviewConfig = function() return config end
@@ -110,6 +110,17 @@ local timer = assert(visual._timer)
 assert(select(1, timer:GetFont()) == font.path, "scene ignored the requested aura font")
 assert(select(3, timer:GetFont()) == font.flags, "scene ignored font flags")
 assert(timer:GetAlpha() == .25 and visual._stack:GetAlpha() == .25, "scene ignored the text layer alpha")
+-- The still icons read the animation's first frame: its timer words, and a stack count only on a stacked sample.
+do
+    local second = assert(frame._msufGFFrameAuraPreviews[2], "the two-icon lane painted one icon")
+    local PA = mw.core.PreviewAnimation
+    for index, icon in ipairs({ visual, second }) do
+        local want = PA.BuildAuraState("buff", index, {}, { decimalThreshold = 3 }, 0)
+        assert(icon._timer:GetText() == want.text and icon._stack:GetText() == want.stacks,
+            "still aura " .. index .. " shows " .. tostring(icon._timer:GetText()) .. " " .. tostring(icon._stack:GetText()))
+    end
+    assert(visual._stack:GetText() ~= "" and second._stack:GetText() == "", "every still aura shows a stack count")
+end
 font.flags, font.shadowX = "OUTLINE", 3
 assert(group:RefreshData())
 assert(select(3, timer:GetFont()) == "OUTLINE", "retained scene font cache ignored new flags")
