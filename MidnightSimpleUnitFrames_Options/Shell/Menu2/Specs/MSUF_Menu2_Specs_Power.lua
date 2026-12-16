@@ -152,7 +152,7 @@ local function Helpers(K)
             local row = build()
             local kind = ROW_KIND[row[1]]
             return { kind = kind, row = row, enabled = gate, dependents = o.dependents, beforeBind = row.beforeBind,
-                reason = K.reason[o.needs], value = o.value, spec = function() return (o.declare or Declaration)(row, kind) end }
+                reason = o.reason or K.reason[o.needs], value = o.value, spec = function() return (o.declare or Declaration)(row, kind) end }
         end)
     end
     K.Add = function(path, build, o) Register(ControlId(path), build, o or {}) end
@@ -247,7 +247,7 @@ local function RegisterClassResource(K)
             help = "Auto fit pips is active only for Circle, Diamond and Hex. It uses pip count x pip size plus gaps.",
             gate = "cp", dependents = true },
         { "slider", "width", 0, { "Width", 30, 800, 1 }, field = "classPowerWidth", gate = "cpWidth", needs = false,
-            value = { "Width mode", "Custom" } },
+            value = { "Width mode", "Custom" }, apply = A.ApplyClassPowerSource },
         { "slider", "x", 0, { "X", -800, 800, 1 }, field = "classPowerOffsetX", gate = "cp" },
         { "slider", "y", 0, { "Y", -800, 800, 1 }, field = "classPowerOffsetY", gate = "cp" },
         { "slider", "level", 5, { "Layer (0-30)", 0, 30, 1 }, field = "classPowerFrameLevelOffset", gate = "cp",
@@ -297,7 +297,7 @@ local function RegisterClassResource(K)
         { "flowToggle", "color", true, { "Color by resource type" }, field = "classPowerColorByType", gate = "cp" },
         { "dropdown", "comboColor", "default", { "Combo point colors", VT("default", "Resource color", "ramp", "Combo ramp", "custom",
             "Custom slots") }, field = "classPowerComboPointColorMode", policy = "comboColorMode", gate = "cp" },
-        { "dropdown", "fgTex", "", { "Foreground texture", function() return A.TextureValues("Same as Frame Defaults") end },
+        { "dropdown", "fgTex", "", { "Foreground texture", function() return A.TextureValues("Same as All frames") end },
             field = "classPowerTexture", gate = "cp" },
         { "dropdown", "bgTex", "", { "Background texture", function() return A.TextureValues("Same as foreground texture") end },
             field = "classPowerBgTexture", gate = "cp" },
@@ -543,7 +543,7 @@ local function RegisterExtraHealth(K)
             dependents = true, tip = Tip("Color", "Global follows the normal MSUF health color mode. Class Color forces your "
                 .. "class color. Dark Mode forces the configured dark bar color. Health gradient colors only this bar by "
                 .. "current health.") },
-        { "dropdown", "fg", "", { "Foreground texture", function() return A.TextureValues("Same as Frame Defaults") end },
+        { "dropdown", "fg", "", { "Foreground texture", function() return A.TextureValues("Same as All frames") end },
             field = "playerHPBarTexture", apply = A.ApplyPlayerHPTextures, gate = "hpBar" },
         { "dropdown", "bg", "", { "Background texture", function() return A.TextureValues("Same as foreground texture") end },
             field = "playerHPBarBgTexture", apply = A.ApplyPlayerHPTextures, gate = "hpBar",
@@ -601,7 +601,7 @@ local function RegisterAltMana(K)
         independentTip = Tip("Independent of Player Frame visibility", INDEPENDENT_TIP) })
     K.Controls("alternative_mana.text", "bars", A.ApplyClassPower, {
         { "flowToggle", "enabled", false, { "Show power text" }, field = "altManaTextEnabled", gate = "alt", dependents = true,
-            tip = Tip("Power text", "Off by default. Moves, fades and hides with the alt mana bar and uses the Frame Defaults "
+            tip = Tip("Power text", "Off by default. Moves, fades and hides with the alt mana bar and uses the All frames "
                 .. "font and number style.") },
         { "dropdown", "mode", "PERCENT", { "Format", A.Page.ALT_MANA_TEXT_VALUES }, field = "altManaTextMode", gate = "altText",
             dependents = true, needs = "altText" },
@@ -765,16 +765,23 @@ local function RegisterMarks(K)
         if key == "spellID" then return rule and rule.spellID and tostring(rule.spellID) or "" end
         return rule and rule[key] or row[3]
     end
+    -- Every row edits the selected mark: with none, it waits for one and says so (Add resource mark is the way).
+    local function HasMark() return Rule() ~= nil end
+    local function NoMark() if not Rule() then return M.Tr("Add a resource mark first.") end end
     for _, def in ipairs(MarkRows()) do
         local key = def[2]
         local path = "marks." .. key
         local valueRow = key == "value" or key == "spellID"
-        local gate
+        local gate, reason = HasMark, NoMark
         if valueRow then
-            gate = function()
+            local function ModeFits()
                 local rule = Rule()
                 return rule ~= nil and (key == "spellID") == (rule.mode == "SPELL")
             end
+            gate = ModeFits
+            local W = M.Widgets
+            reason = W.ReasonChain(NoMark, W.SetValueReason("Value mode", key == "spellID" and "Spell minimum cost (out of combat)" or nil,
+                ModeFits))
         end
         K.Register(ControlId("resource_extras." .. path), function()
             local row = { def[1], key, def[3], def[4], commitOnBlur = def.commitOnBlur, tip = def.tip, meta = Extras.Meta(path),
@@ -787,20 +794,17 @@ local function RegisterMarks(K)
             Contract(row, key)
             if valueRow then row.beforeBind = BeforeBind(key) end
             return row
-        end, { gate = gate, dependents = key == "mode" or key == "target" or key == "resource", declare = Extras.Declaration })
+        end, { gate = gate, reason = reason, dependents = key == "mode" or key == "target" or key == "resource", declare = Extras.Declaration })
     end
-    local function AddMark()
-        Extras.AddMark(A.Bars)
-        A.ApplyClassPower()
-    end
-    local function RemoveMark()
-        if not Rule() then return end
-        Extras.RemoveMark(A.Bars)
-        A.ApplyClassPower()
-    end
-    for _, button in ipairs({ { "add", "Add resource mark", AddMark }, { "remove", "Remove resource mark", RemoveMark } }) do
-        local name, label, action = button[1], button[2], button[3]
-        Specs.AddRow(ControlId("resource_extras.marks." .. name), function()
+    for _, button in ipairs({ { "add", "Add resource mark", Extras.AddMark }, { "remove", "Remove resource mark", Extras.RemoveMark } }) do
+        local name, label, change = button[1], button[2], button[3]
+        Specs.AddRow(ControlId("resource_extras.marks." .. name), function(env)
+            local function action()
+                if name == "remove" and not Rule() then return end
+                change(A.Bars)
+                A.ApplyClassPower()
+                env.ui:RefreshSelection()
+            end
             local meta = Extras.Meta("marks." .. name, "resourceMarks", "action")
             return { kind = "button", history = true, action = action, spec = function()
                 return { id = meta.controlId, kind = "button", labelKey = label, scope = "resourceMarks", applyDomain = "resourceExtras",

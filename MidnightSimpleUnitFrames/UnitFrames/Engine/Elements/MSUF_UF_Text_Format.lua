@@ -60,7 +60,6 @@ local FMT_CACHE = {
   pair = {},
   triple = {},
   deficit = { ["%s"] = "-%s", ["%d"] = "-%d" },
-  absorbPrefix = {},
   absorbIconCombined = " + " .. ABSORB_ICON_MARKUP .. " ",
   absorbIconSolo = ABSORB_ICON_MARKUP .. " ",
 }
@@ -100,15 +99,6 @@ function FMT_CACHE.Triple(a, b, c)
   if not cached then
     cached = a .. "%s" .. b .. "%s" .. c
     r2[c] = cached
-  end
-  return cached
-end
-function FMT_CACHE.AbsorbLinkPrefix(prefix)
-  if not prefix then return "|h" end
-  local cached = FMT_CACHE.absorbPrefix[prefix]
-  if not cached then
-    cached = "|h" .. prefix
-    FMT_CACHE.absorbPrefix[prefix] = cached
   end
   return cached
 end
@@ -701,12 +691,23 @@ local function WriteDeficit(slot, cur, maxValue, pct, pctKnown, rt)
 end
 
 -- WriteDeficit rationale: docs/uf-responsibility-notes.md.
-local ABSORB_SECRET_LINK = "|Hmsufabsorb:"
+local absorbLinkPrefix = {
+  [" + "] = "|h + ",
+  [FMT_CACHE.absorbIconCombined] = "|h" .. FMT_CACHE.absorbIconCombined,
+  [FMT_CACHE.absorbIconSolo] = "|h" .. FMT_CACHE.absorbIconSolo,
+}
 
-local function SecretAbsorbText(slot, absorb, prefix)
-  local body = WrapString(FormatValue(absorb, slot.short, slot.canSecret),
-    FMT_CACHE.AbsorbLinkPrefix(prefix), "|h")
-  return WrapString(TruncateWhenZero(absorb), ABSORB_SECRET_LINK, body)
+local function SecretAbsorbText(value, text, prefix, formatted)
+  if TruncateWhenZero and type(value) == "number" then
+    local digits = TruncateWhenZero(value)
+    if not WrapString then return digits end
+    if not formatted then return WrapString(digits, prefix, "") end
+    -- Empty digits suppress the entire link. Otherwise only its formatted body is visible.
+    local body = WrapString(text, absorbLinkPrefix[prefix] or "|h", "|h")
+    return WrapString(digits, "|Habsorb:", body)
+  end
+  if formatted and prefix and WrapString then return WrapString(text, prefix, "") end
+  return text
 end
 
 local function AbsorbDisplayText(slot, absorb, combined, plain)
@@ -719,19 +720,8 @@ local function AbsorbDisplayText(slot, absorb, combined, plain)
     prefix = FMT_CACHE.absorbIconSolo
   end
   if secret then
-    -- Mirrors FormatValue's own secret branch: without the matching C formatter
-    -- it hands back the raw secret number, which cannot ride in the link body.
-    local secretFormatter = AbbreviateSecretNumber
-    if not slot.short then secretFormatter = BreakUpLargeNumbers end
-    if secretFormatter and TruncateWhenZero and WrapString then
-      return SecretAbsorbText(slot, absorb, prefix)
-    end
-    if TruncateWhenZero then
-      local text = TruncateWhenZero(absorb)
-      if prefix and WrapString then return WrapString(text, prefix, "") end
-      return text
-    end
-    return FormatValue(absorb, slot.short, slot.canSecret)
+    local text = FormatValue(absorb, slot.short, slot.canSecret)
+    return SecretAbsorbText(absorb, text, prefix, (slot.short and AbbreviateSecretNumber) or (not slot.short and BreakUpLargeNumbers))
   end
   absorb = FiniteNumberOr(absorb, 0)
   if absorb <= 0 then return "" end
@@ -1443,17 +1433,13 @@ local function GroupAbsorbText(value, shortNumbers, absorbIcon, combined)
     if not secret and value == nil then return "" end
     local prefix
     if combined then
-        prefix = absorbIcon and (" + " .. ABSORB_ICON_MARKUP .. " ") or " + "
+        prefix = absorbIcon and FMT_CACHE.absorbIconCombined or " + "
     elseif absorbIcon then
-        prefix = ABSORB_ICON_MARKUP .. " "
+        prefix = FMT_CACHE.absorbIconSolo
     end
     if secret then
-        if TruncateWhenZero then
-            local text = TruncateWhenZero(value)
-            if prefix and WrapString then return WrapString(text, prefix, "") end
-            return text
-        end
-        return GroupValue(value, shortNumbers)
+        local text = GroupValue(value, shortNumbers)
+        return SecretAbsorbText(value, text, prefix, AbbreviateSecretNumber or BreakUpLargeNumbers)
     end
     value = tonumber(value) or 0
     if value <= 0 then return "" end

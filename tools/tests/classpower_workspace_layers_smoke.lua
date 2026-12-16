@@ -51,8 +51,13 @@ Check(undone and Player().detachedPowerBarWidth == SEED,
 
 -- The editor asks first: same prompt key, text and buttons, and the Reset runs only on accept.
 local function Action(prefix)
-    for _, button in ipairs(ui.actionButtons) do
-        if button:IsShown() and button.action.label:find(prefix, 1, true) == 1 then return button end
+    -- A unit frame's home shows its parts' actions in one strip at its top.
+    if ui.homes then
+        ui.inspectorPanel:SetVerticalScroll(0)
+        M.EditorShellPanels.Inspector.PaintRows(ui)
+    end
+    for _, button in ipairs(ui.homes and ui.homeActionButtons or ui.actionButtons) do
+        if (ui.homes and button:IsVisible() or button:IsShown()) and button.action.label:find(prefix, 1, true) == 1 then return button end
     end
     error("the Power part has no action " .. prefix)
 end
@@ -74,9 +79,21 @@ Check(Player().detachedPowerBarWidth == defaults.player.detachedPowerBarWidth, "
 
 -- The Copy to popup shows the Model's reason at the old level and duration.
 shown = {}
+local menuScale = M.frame:GetScale()
+M.frame:SetScale(0.8)
 Action("Copy detached power bar to"):Click("LeftButton")
 local state = assert(ui.classPowerCopy, "the Copy to popup did not open")
 local run = assert(state.popup.GetPopup()._runBtn, "the Copy to popup has no run button")
+-- It opens at the menu's scale and hides what lies under it, as the Copy window does.
+do
+    local popup = state.popup.GetPopup()
+    Check(math.abs(popup:GetEffectiveScale() - M.frame:GetEffectiveScale()) < 0.001, string.format(
+        "the Copy to popup's scale is %.3f, the menu's %.3f", popup:GetEffectiveScale(), M.frame:GetEffectiveScale()))
+    local fill = popup._msuf2SolidFill
+    local alpha = fill and fill:IsShown() and fill.colorTexture and fill.colorTexture[4]
+    Check(alpha == 1, "the Copy to popup is see-through: its solid fill is " .. tostring(alpha))
+end
+M.frame:SetScale(menuScale)
 for key in pairs(state.scopes) do state.scopes[key] = false end
 run:Click("LeftButton")
 Check(#shown == 1 and shown[1][1] == "No copy categories selected." and shown[1][2] == "warning" and shown[1][3] == 2,

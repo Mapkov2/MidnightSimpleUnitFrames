@@ -137,14 +137,28 @@ Apply()
 CheckVisibility(true)
 -- The editor stacks each row in its own holder: the two toggles must not share one or overflow it.
 local function CheckToggleSpacing(unit)
-    local hide, _, ui = Rows.Show(mw, unit, unit .. ".powerHideMissingResource")
-    local _, detachRow = Rows.Find(ui, unit .. ".powerBarDetached")
-    local detach = assert(ui.unitEditorWidgets[detachRow.key], "missing Detach from frame for " .. unit)
-    local holder, hideHolder = detach:GetParent(), hide:GetParent()
-    local _, column, _, _, detachY = holder:GetPoint(1)
-    local _, hideColumn, _, _, hideY = hideHolder:GetPoint(1)
-    assert(column == hideColumn and math.abs(detachY - hideY) >= hideHolder:GetHeight(),
-        "resource visibility toggle overlaps Detach from frame for " .. unit)
+    local ui = Rows.Open(mw, unit)
+    local detachPart, detachRow = Rows.Find(ui, unit .. ".powerBarDetached")
+    local hidePart, hideRow = Rows.Find(ui, unit .. ".powerHideMissingResource")
+    local Homes = mw.M.UnitEditorHomes
+    -- A home lists the two in sections of their own (What it shows, Detached: shape and place): no holder to share.
+    local apart = ui.homes and Homes.SectionOf(ui.homes, detachPart, detachRow) ~= Homes.SectionOf(ui.homes, hidePart, hideRow)
+    if apart then
+        -- Apart, Detach must still be reachable: revealing it opens its own section and shows its control.
+        local shown, _, detachUI = Rows.Show(mw, unit, unit .. ".powerBarDetached")
+        assert(shown == detachUI.unitEditorWidgets[detachRow.key] and shown:IsShown(), "missing Detach from frame for " .. unit)
+    end
+    local hide
+    hide, _, ui = Rows.Show(mw, unit, unit .. ".powerHideMissingResource")
+    local hideHolder = hide:GetParent()
+    if not apart then
+        local detach = assert(ui.unitEditorWidgets[detachRow.key], "missing Detach from frame for " .. unit)
+        local holder = detach:GetParent()
+        local _, column, _, _, detachY = holder:GetPoint(1)
+        local _, hideColumn, _, _, hideY = hideHolder:GetPoint(1)
+        assert(column == hideColumn and math.abs(detachY - hideY) >= hideHolder:GetHeight(),
+            "resource visibility toggle overlaps Detach from frame for " .. unit)
+    end
     -- Toggle rows are 32 high on purpose (second look polish): the control only has to start inside its holder and end inside it.
     local _, anchor, _, _, hideTop = hide:GetPoint(1)
     assert(anchor == hideHolder and hideTop <= 0, "resource visibility toggle sits above its row for " .. unit)

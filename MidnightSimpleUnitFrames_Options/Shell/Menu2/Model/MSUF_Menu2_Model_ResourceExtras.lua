@@ -239,6 +239,7 @@ local function MarkColorRow(Bars,Apply)
         function(r,g,blue) WriteMarkColor(Bars,Apply,r,g,blue) end)
     row.scope,row.meta="resourceMarks",function() return MarkColorMeta("color") end
     row.enabled=function() return ResourceExtras.MarkRule(Bars)~=nil end
+    row.reason=function() if not row.enabled() then return M.Tr("Add a resource mark first.") end end
     return row
 end
 -- The editor row specs (Shell/Menu2/Specs/MSUF_Menu2_Specs_Power.lua) list the same rows without building this page.

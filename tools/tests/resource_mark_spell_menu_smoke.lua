@@ -26,17 +26,37 @@ ui:SelectPart("Resource marks", true)
 Settle()
 local part = assert(ui.partByKey["Resource marks"])
 -- The row widget of a mark control, revealed in the inspector (the rows rebuild when the mark list or its mode changes).
-local function Control(key)
+local function Control(key, alreadyShown)
     local id = M.ControlMeta("classpower", "advanced", "resource_extras.marks." .. key).controlId
     for _, setting in ipairs(part.settings) do
         if setting.control == id then
-            assert(ui:Reveal("player", part.key, setting), "unreachable control " .. id)
+            if not alreadyShown then assert(ui:Reveal("player", part.key, setting), "unreachable control " .. id) end
             return assert(ui.unitEditorWidgets[setting.key], "missing control " .. id)
         end
     end
     error("missing control " .. id)
 end
+-- No mark yet: its rows wait for one and say so (a switch that writes nothing would look broken).
+assert(#(M.EnsureDB().bars.resourceMarks or {}) == 0, "the profile starts with a mark")
+for _, key in ipairs({ "target", "mode", "value", "mark", "threshold", "direction" }) do
+    local widget = Control(key)
+    assert(widget._msuf2AppliedEnabled == false, "the mark row " .. key .. " is on with no mark")
+    local needs = widget:GetParent().needsLine
+    assert(needs and needs:IsShown() and needs.needs == M.Tr("Add a resource mark first."), "the mark row " .. key .. " does not say it needs a mark")
+end
 Control("add"):Click("LeftButton")
+Settle()
+-- Read the current rows directly. Revealing a row would refresh it and hide a stale button action.
+local mode = Control("mode", true)
+local needs = mode:GetParent().needsLine
+assert(mode._msuf2AppliedEnabled and not (needs and needs:IsShown()), "adding a mark left Value mode disabled or showing a reason")
+Control("remove", true):Click("LeftButton")
+Settle()
+mode = Control("mode", true)
+needs = mode:GetParent().needsLine
+assert(mode._msuf2AppliedEnabled == false and needs and needs:IsShown() and needs.needs == M.Tr("Add a resource mark first."),
+    "removing the last mark did not disable Value mode with its reason")
+Control("add", true):Click("LeftButton")
 Settle()
 Control("mode")._msuf2OnValueChanged("SPELL")
 Settle()

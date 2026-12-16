@@ -125,8 +125,9 @@ do
     Player().powerTextLeft, Player().powerTextRight = l, r
 end
 local reset
-for _, button in ipairs(ui.actionButtons) do
-    if button:IsShown() and button.action.label == "Reset detached power bar" then reset = button end
+-- A unit frame's home shows its parts' actions in one strip (ui.homeActionButtons).
+for _, button in ipairs(ui.homes and ui.homeActionButtons or ui.actionButtons) do
+    if (ui.homes and button:IsVisible() or button:IsShown()) and button.action.label == "Reset detached power bar" then reset = button end
 end
 local showPrompt = M.ShowPrompt
 M.ShowPrompt = function(_, opts) opts.onAccept() end

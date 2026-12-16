@@ -206,9 +206,12 @@ local function ApplyClassPowerRuntime(reason, runtime, flags)
     return Core.ApplyService.RequestClassPowerDomains(reason or "MSUF2_CLASSPOWER", runtime, flags or APPLY_CLASSPOWER_GENERAL)
 end
 local function ApplyClassPower() ApplyClassPowerRuntime("MSUF2_CLASSPOWER", CLASSPOWER_FULL, APPLY_CLASSPOWER_GENERAL) end
+-- The Class Resource switch and its width mode also recompile the player's frame: its detached power bar takes the predicted class
+-- width (UF_Config ClassPowerFallbackWidth) while no class bar is live.
+local CLASSPOWER_SOURCE_FLAGS = { unit = "player", preview = true, applyAll = false, power = true, classpower = true, classpowerApplied = true }
 local function ApplyClassPowerSource()
     Core.EnsureCooldownWidthObservers(true)
-    ApplyClassPower()
+    ApplyClassPowerRuntime("MSUF2_CLASSPOWER", CLASSPOWER_FULL, CLASSPOWER_SOURCE_FLAGS)
 end
 local function ApplyClassPowerVisuals() ApplyClassPowerRuntime("MSUF2_CLASSPOWER_VISUALS", CLASSPOWER_VISUALS, APPLY_CLASSPOWER_GENERAL) end
 local function ApplyClassPowerSmoothing() ApplyClassPowerRuntime("MSUF2_CLASSPOWER_SMOOTH", CLASSPOWER_SMOOTH, APPLY_CLASSPOWER_GENERAL) end
