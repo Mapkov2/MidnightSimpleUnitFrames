@@ -24,8 +24,26 @@ end
 -- the row.
 local function shownCard(ui, part, place)
     local setting = ui.entries[place or 1].setting
+    if ui.homes then
+        -- The unit editor's homes show a part's list cards in a section of its home, not first: the place-th card of the part.
+        local own, n = {}, 0
+        for _, s in ipairs(ui.partByKey[part].settings) do own[s] = true end
+        setting = nil
+        for _, entry in ipairs(ui.entries) do
+            if entry.setting and own[entry.setting] and entry.setting.control == "menu2.aura_lists.card" then
+                n = n + 1
+                if n == (place or 1) then setting = entry.setting break end
+            end
+        end
+    end
     assert(setting and setting.control == "menu2.aura_lists.card", "Basics of " .. ui.scope .. "/" .. part .. " does not start with its list")
-    for _, button in ipairs(ui.actionButtons) do
+    -- The toolbar: the shell's action buttons, or in the unit editor's homes the action strip at the top of the home.
+    local toolbar = {}
+    for _, button in ipairs(ui.actionButtons or {}) do toolbar[#toolbar + 1] = button end
+    for key, strip in pairs(ui.currentRows.widgets) do
+        for _, button in ipairs(type(key) == "string" and key:find("^actions:") and strip.box.buttons or {}) do toolbar[#toolbar + 1] = button end
+    end
+    for _, button in ipairs(toolbar) do
         assert(not (button:IsVisible() and button.action.label:find(M.Tr("Edit list"), 1, true)), "the toolbar still lists Edit list")
     end
     local opener = assert(ui.unitEditorWidgets[setting.key], "the list card of " .. ui.scope .. "/" .. part .. " was not built")
@@ -51,6 +69,18 @@ local function shownCard(ui, part, place)
 end
 local function card(unit, part, place)
     local ui = frameEditor(unit, part)
+    if ui.homes then
+        -- The unit editor's homes show a list card in its home's section: showing the card opens that section.
+        local cards = {}
+        for _, s in ipairs(ui.partByKey[part].settings) do
+            if s.control == "menu2.aura_lists.card" then cards[#cards + 1] = s end
+        end
+        local setting = assert(cards[place or 1], unit .. "/" .. part .. " has no list card")
+        -- The card can stand below the fold: the reveal opens its section and scrolls to it.
+        assert(ui:Reveal(unit, part, setting))
+        mw:RunTimers()
+        return shownCard(ui, part, place)
+    end
     assert(ui:SelectPart(part, true, nil, "basics"))
     return shownCard(ui, part, place)
 end
@@ -99,13 +129,24 @@ local function CheckAuraTools(unit, part)
     local ui = frameEditor(unit, part)
     assert(ui:SelectPart(part, true, nil, "all"))
     local colors, sorting, layers, effect = 0, 0, 0
+    -- The unit editor's homes have no palette: a color is a row of its home's section, and the sort rows share one section.
+    local Homes, homes, sortSection = M.UnitEditorHomes, ui.homes, nil
     for _, s in ipairs(ui.partByKey[part].settings) do
         if s.label == "Order" or s.label == "Sort By" or s.label == "Sort by" then
             assert(s.detailGroup == "Sorting", unit .. "/" .. s.label .. " is in " .. tostring(s.detailGroup))
             sorting = sorting + 1
+            if homes then
+                local section = assert(Homes.SectionOf(homes, ui.partByKey[part], s), unit .. "/" .. s.label .. " has no section")
+                assert(not sortSection or sortSection == section, unit .. ": the sort rows are in two sections")
+                sortSection = section
+            end
         end
         if s.color and (not ui.mod.adapter.IsAvailable or ui.mod.adapter.IsAvailable(s, unit)) then
-            assert(ui.inPalette and ui.inPalette[s], "missing palette target " .. s.control)
+            if homes then
+                assert(Homes.SectionOf(homes, ui.partByKey[part], s), "missing home section for the color " .. s.control)
+            else
+                assert(ui.inPalette and ui.inPalette[s], "missing palette target " .. s.control)
+            end
             colors = colors + 1
         end
         if s.layer and (not ui.mod.adapter.IsAvailable or ui.mod.adapter.IsAvailable(s, unit)) then
@@ -120,8 +161,9 @@ local function CheckAuraTools(unit, part)
         assert(not (entry.setting and entry.setting.layer), "duplicate layer row")
     end
     assert(not headings.Layer and not headings.Colors, "duplicate aura tools")
-    if sorting > 1 then assert(headings.Sorting and headings.Sorting.disclosure) end
-    if colors > 0 then
+    if sorting > 1 and not homes then assert(headings.Sorting and headings.Sorting.disclosure) end
+    if homes then assert(not (ui.headerPalette and ui.headerPalette:IsShown()), unit .. " still shows the palette button") end
+    if colors > 0 and not homes then
         local picker, owners = M.Widgets.OpenColorContextPicker
         M.Widgets.OpenColorContextPicker = function(_, items) owners = items end
         ui.headerPalette:Click("LeftButton")
@@ -365,6 +407,20 @@ group.more:Click("LeftButton")
 mw:RunTimers()
 _, group = card("party", "Buffs")
 assert(#group.lines == 7, "Show all did not list every entry")
+if group.ui.homes then
+    -- The homes keep Size in the closed "Rows and place" section beside the card's: its reveal opens it, the card stays as it was.
+    -- A column tall enough for both rows keeps the card painted while the reveal scrolls to Size.
+    group.ui.inspectorPanel:SetSize(380, 2400)
+    group.ui:Layout()
+    local sizeRow
+    for _, s in ipairs(group.ui.partByKey.Buffs.settings) do
+        if s.label == "Size" and group.ui.mod.adapter.IsAvailable(s, "party") then sizeRow = s break end
+    end
+    assert(group.ui:Reveal("party", "Buffs", assert(sizeRow, "party Buffs has no Size row")))
+    mw:RunTimers()
+    _, group = shownCard(group.ui, "Buffs")
+    assert(#group.lines == 7, "opening the section beside the card folded its entries")
+end
 -- A write to a row beside the card (a slider tick) repaints the part and reads no list: the card keeps its entries until a card or
 -- the full editor wrote, the menu's data changed, or the saved count moved.
 local reads, readEntries = 0, Model.GroupBlacklistEntries
@@ -414,10 +470,16 @@ end
 -- The group's Auras part lists both blacklists inline, a card each, stacked: the cards of the two lanes' own parts. An entry added
 -- on one shows on the other, and a card's button opens the full editor at its list (its first card names it), from Auras and
 -- back to it.
-local buffCard, buffList = card("party", "Auras", 1)
-local debuffCard, debuffList = card("party", "Auras", 2)
+-- The group editor's homes list each lane's card once, in its lane's home (Auras' two cards are their twins): the Buffs and
+-- Debuffs cards stand for them.
+local laneHomes = frameEditor("party", "Auras").homes ~= nil
+local listPart = laneHomes and { "Buffs", "Debuffs" } or { "Auras", "Auras" }
+-- The Debuffs card first: in the homes the Buffs card's home is the one left open for its Add.
+local debuffCard, debuffList = card("party", listPart[2], not laneHomes and 2 or nil)
+assert(debuffCard:IsVisible() and not debuffList.input, "the Auras cards differ from the lanes'")
+local buffCard, buffList = card("party", listPart[1], not laneHomes and 1 or nil)
 assert(buffList.setting.label == "Buff Blacklist" and debuffList.setting.label == "Debuff Blacklist", "Auras must stack its two lists")
-assert(buffCard:IsVisible() and debuffCard:IsVisible() and buffList.input and not debuffList.input, "the Auras cards differ from the lanes'")
+assert(buffCard:IsVisible() and buffList.input, "the Auras cards differ from the lanes'")
 buffList.input:SetText("21562")
 buffList.add:Click("LeftButton")
 mw:RunTimers()
@@ -425,16 +487,17 @@ assert(blacklisted() == 1, "the Auras card's Add did not reach the party buff bl
 assert(#select(2, card("party", "Buffs")).lines == 1, "the Buffs card does not list what the Auras card added")
 select(2, card("party", "Buffs")).lines[1].act:Click("LeftButton")
 mw:RunTimers()
-assert(blacklisted() == 0 and #select(2, card("party", "Auras", 1)).lines == 0, "the Auras card still lists what the Buffs card removed")
+assert(blacklisted() == 0 and #select(2, card("party", listPart[1], not laneHomes and 1 or nil)).lines == 0,
+    "the Auras card still lists what the Buffs card removed")
 local auras = M.cache.gf_editor.editorUI
-debuffCard = card("party", "Auras", 2)
+debuffCard = card("party", listPart[2], not laneHomes and 2 or nil)
 debuffCard:Click("LeftButton")
 mw:RunTimers()
 local listTitle = auras.auraListEntry.firstCard.title:GetText()
-assert(auras.inspectedKey == "Auras" and auras.auraListTool.frame:IsShown() and listTitle == M.Tr("Debuff Blacklist"),
+assert(auras.inspectedKey == listPart[2] and auras.auraListTool.frame:IsShown() and listTitle == M.Tr("Debuff Blacklist"),
     "the Debuff Blacklist card did not open its list: " .. tostring(listTitle))
 auras.auraListTool.back:Click("LeftButton")
-assert(auras.inspectedKey == "Auras" and auras.inspector:IsVisible(), "Back left the Auras part")
+assert(auras.inspectedKey == listPart[2] and auras.inspector:IsVisible(), "Back left the Auras part")
 -- The editor's own search finds a card by the name of its list.
 auras.search:SetText("blacklist")
 World.FireScript(auras.search, "OnTextChanged", true)

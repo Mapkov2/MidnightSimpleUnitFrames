@@ -12,7 +12,6 @@
     <Script file="Model\MSUF_Menu2_Model_UnitVisual_Castbar.lua"/>
     <Script file="Model\MSUF_Menu2_Model_UnitDispel.lua"/>
     <Script file="Model\MSUF_Menu2_Model_UnitSections_Page.lua"/>
-    <Script file="Tools\MSUF_Menu2_Tools_UnitSections_Page.lua"/>
     <Script file="Model\MSUF_Menu2_Model_Global.lua"/>
     <Script file="Model\MSUF_Menu2_Model_Fonts.lua"/>
     <Script file="Public\MSUF_Menu2_Fonts_Scope.lua"/>

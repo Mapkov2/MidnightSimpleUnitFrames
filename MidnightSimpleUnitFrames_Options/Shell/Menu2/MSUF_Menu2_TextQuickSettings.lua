@@ -19,7 +19,7 @@ local activeSettings
 local GROUP_PREVIEW_CLASS = { gf_party = "DEATHKNIGHT", gf_raid = "HUNTER" }
 local GROUP_PREVIEW_POWER = { gf_party = "RUNIC_POWER", gf_raid = "FOCUS" }
 local SCOPE_LABELS = {
-    shared = "Frame Defaults", player = "Player", target = "Target", targettarget = "Target of Target",
+    shared = "All frames", player = "Player", target = "Target", targettarget = "Target of Target",
     focustarget = "Focus Target", focus = "Focus", pet = "Pet", pettarget = "Pet Target", boss = "Boss",
     gf_party = "Party", gf_raid = "Raid",
 }
@@ -788,15 +788,7 @@ function W.OpenTextQuickSettings(anchor, options)
     activeAnchor = anchor
     activeOptions = options or {}
     activeSettings = activeOptions.textSettings or {}
-    local GP = GlobalPage()
-    local general = type(GP.G) == "function" and GP.G() or nil
-    local scope = CurrentScope()
-    if general and general._fontScopeKey ~= scope then
-        general._fontScopeKey = scope
-        local entry = M.cache and M.cache.opt_fonts
-        if entry then entry._msuf2RefreshRevision = nil end
-        if M.activeKey == "opt_fonts" then M.SelectPage("opt_fonts") end
-    end
+    -- No write of general._fontScopeKey here: every target below names its scope, and opening colors saves nothing.
 
     -- Spell text, Aura text, status text, and every other text without a real
     -- color-mode enum need no intermediate menu. Open only their exact color

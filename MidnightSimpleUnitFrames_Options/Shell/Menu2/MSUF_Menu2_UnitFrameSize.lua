@@ -31,20 +31,30 @@ function Size.Limits(axis)
     return Bounds.minH, Bounds.maxH
 end
 
-function Size.Write(box, axis, value)
-    local unit, field = box.key, FIELD[axis]
+-- changes: field -> value, written as one undo step named label.
+local function Apply(unit, changes, label)
     local conf = M.GetUnitDB(unit)
     local util = MSUF.Require("MSUF_EM2", FILE).Util
     local frame = ScopeFrame(unit)
     -- Read before the frame changes: the new rect is measured against this edge.
     local resizeX = util.FrameResizeReferenceX(frame)
-    local label = M.Tr(axis == "w" and "Width" or "Height")
     M.CaptureHistory(label, "uf_" .. unit .. ":frame_size:" .. label, function()
-        M.SetUnitValue(unit, field, value, REASON)
+        for field, value in pairs(changes) do M.SetUnitValue(unit, field, value, REASON) end
         if not (frame and conf.width and conf.height) then return end
         -- The queued unit apply runs later; Edit Mode resizes the live frame now so the new edge can be measured.
         frame:SetSize(conf.width, conf.height)
         local x, _, moved = util.TranslateFramePosition(frame, conf.offsetX or conf.x, conf.offsetY, nil, nil, resizeX)
         if moved then M.SetUnitValue(unit, "offsetX", x, REASON) end
     end, unit)
+end
+
+function Size.Write(box, axis, value)
+    Apply(box.key, { [FIELD[axis]] = value }, M.Tr(axis == "w" and "Width" or "Height"))
+end
+
+-- The bar's Reset size: the frame's default width and height.
+function Size.Reset(box)
+    local unit, Defaults = box.key, MSUF.Defaults
+    Apply(unit, { width = tonumber(Defaults.Get(unit, "width")) or DEFAULT.w, height = tonumber(Defaults.Get(unit, "height")) or DEFAULT.h },
+        M.Tr("Reset size"))
 end

@@ -1,0 +1,763 @@
+# Group editor homes: every available setting per client and group (tools/tests/menu_editor_homes_smoke.lua).
+# Made from the checked arrangement homes.tsv. pairs: the client:group ids the lines below use.
+pairs	Mainline:party Mainline:raid Mainline:mythicraid Mainline:priority Forever:party Forever:raid Forever:priority Mists:party Mists:raid Mists:priority TBC:party TBC:raid TBC:priority Vanilla:party Vanilla:raid Vanilla:priority
+Whole group	gf_layout.group.field.clickcastenabled	clickCastEnabled	Whole group		On and off	1 2 3 5 6 8 9 11 12 14 15
+Whole group	gf_layout.group.field.enabled	enabled	Whole group		On and off	1 2 3 5 6 8 9 11 12 14 15
+Whole group	gf_layout.group.field.centersolo	centerSolo	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
+Whole group	gf_layout.group.field.collapseemptygroups	collapseEmptyGroups	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
+Whole group	opt.bars.global.slanted.direction	slantedBarDirection	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
+Whole group	gf_layout.group.basics.frame_provider	blizzardFallbackMode	Whole group		On and off	1 2 3 5 6 8 9 11 12 14 15
+Whole group	gf_layout.group.field.growth.option.down	growth	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
+Whole group	gf_layout.group.field.growth.option.left	growth	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
+Whole group	gf_layout.group.field.growth.option.right	growth	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
+Whole group	gf_layout.group.field.growth.option.up	growth	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
+Whole group	gf_layout.group.field.maxcolumns	maxColumns	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
+Whole group	gf_layout.group.field.preserveraidgroups	preserveRaidGroups	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
+Whole group	gf_layout.group.field.reversefill	reverseFill	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
+Whole group	gf_layout.group.field.unitspercolumn	unitsPerColumn	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
+Whole group	gf_layout.group.scope.use_msuf_now	blizzardFallbackMode	Whole group		On and off	1 2 3 5 6 8 9 11 12 14 15
+Whole group	gf_layout.group.field.smallraidasparty	smallRaidAsParty	Whole group		On and off	1 2 3 5 6 8 9 11 12 14 15
+Whole group	opt.colors.advanced.group.frame.color.target	targetR	Borders and highlights		Target highlight	1 2 3 5 6 8 9 11 12 14 15
+Whole group	gf_layout.group.field.spacing	spacing	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
+Member targets	gf_layout.group.field.targetsenabled	targetsEnabled	Member targets		Place and size	1 5 8 11 14
+Member targets	gf_layout.group.field.targetsattach	targetsAttach	Member targets		Place and size	1 5 8 11 14
+Member targets	gf_layout.group.field.targetscolormode	targetsColorMode	Member targets		Color	1 5 8 11 14
+Member targets	gf_layout.group.field.targetsbartexture	targetsBarTexture	Member targets		Color	1 5 8 11 14
+Member targets	gf_layout.group.field.targetscolumns	targetsColumns	Member targets		Spacing and offset	1 5 8 11 14
+Member targets	gf_layout.group.field.targetsspacing	targetsSpacing	Member targets		Spacing and offset	1 5 8 11 14
+Member targets	gf_layout.group.field.targetsx	targetsX	Member targets		Spacing and offset	1 5 8 11 14
+Member targets	gf_layout.group.field.targetsincludeplayer	targetsIncludePlayer	Member targets		Place and size	1 5 8 11 14
+Member targets	gf_layout.group.field.targetsattachpoint	targetsAttachPoint	Member targets		Place and size	1 5 8 11 14
+Member targets	gf_layout.group.field.targetsy	targetsY	Member targets		Spacing and offset	1 5 8 11 14
+Member targets	gf_layout.group.color.targetscolor	targetsColorR	Member targets		Color	1 5 8 11 14
+Member targets	gf_layout.group.field.targetsheight	targetsHeight	Member targets		Place and size	1 5 8 11 14
+Member targets	gf_layout.group.field.targetswidth	targetsWidth	Member targets		Place and size	1 5 8 11 14
+Member targets	gf_layout.group.field.targetstextsize	targetsTextSize	Member targets		Place and size	1 5 8 11 14
+Opacity	gf_layout.group.field.oocfadeenabled	oocFadeEnabled	Whole group		Fade	1 2 3 5 6 8 9 11 12 14 15
+Opacity	gf_layout.group.field.fadeinonshow	fadeInOnShow	Whole group		Fade	1 2 3 5 6 8 9 11 12 14 15
+Opacity	gf_layout.group.field.offlinefadeenabled	offlineFadeEnabled	Whole group		Fade	1 2 3 5 6 8 9 11 12 14 15
+Opacity	gf_layout.group.field.hpbgalpha	hpBgAlpha	Health bar		Opacity	1 2 3 5 6 8 9 11 12 14 15
+Opacity	gf_layout.group.field.hpbaralpha	hpBarAlpha	Health bar		Opacity	1 2 3 5 6 8 9 11 12 14 15
+Opacity	gf_layout.group.field.alphaexcludepredictionbars	alphaExcludePredictionBars	Whole group		Fade	1 2 3 5 6 8 9 11 12 14 15
+Opacity	gf_layout.group.field.offlinealpha	offlineAlpha	Whole group		Fade	1 2 3 5 6 8 9 11 12 14 15
+Opacity	gf_layout.group.field.oocfadealpha	oocFadeAlpha	Whole group		Fade	1 2 3 5 6 8 9 11 12 14 15
+Opacity	gf_layout.group.field.alphaexcludetextportrait	alphaExcludeTextPortrait	Whole group		Fade	1 2 3 5 6 8 9 11 12 14 15
+Opacity	gf_layout.group.field.opacityenabled	opacityEnabled	Whole group		Fade	1 2 3 5 6 8 9 11 12 14 15
+Visibility	gf_layout.group.field.hideinclientscene	hideInClientScene	Whole group		Show and hide	1 2 3 5 6 8 9 11 12 14 15
+Visibility	gf_layout.group.field.hidemythicgroupsfivetoeight	hideMythicGroupsFiveToEight	Whole group		Show and hide	1 2 3
+Visibility	gf_layout.group.field.hideinhousing	hideInHousing	Whole group		Show and hide	1 2 3 5 6 8 9 11 12 14 15
+Visibility	gf_layout.group.field.hideofflinedelay	hideOfflineDelay	Whole group		Show and hide	1 2 3 5 6 8 9 11 12 14 15
+Visibility	gf_layout.group.field.hideofflineincombat	hideOfflineInCombat	Whole group		Show and hide	1 2 3 5 6 8 9 11 12 14 15
+Visibility	gf_layout.group.field.hideofflineenabled	hideOfflineEnabled	Whole group		Show and hide	1 2 3 5 6 8 9 11 12 14 15
+Visibility	gf_layout.group.field.showpartyinraid	showPartyInRaid	Whole group		Show and hide	1 5 8 11 14
+Visibility	gf_layout.group.field.showplayer	showPlayer	Whole group		Show and hide	1 2 3 5 6 8 9 11 12 14 15
+Visibility	gf_layout.group.field.showsolo	showSolo	Whole group		Show and hide	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.layouttiersenabled	layoutTiersEnabled	Whole group		Scale and overrides	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.excludehiddengroups	excludeHiddenGroups	Whole group		Scale and overrides	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier10growth	tier10Growth	Whole group		1–10 players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier20growth	tier20Growth	Whole group		11–20 players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier25growth	tier25Growth	Whole group		21–25 players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier40growth	tier40Growth	Whole group		26+ players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier10x	tier10X	Whole group		1–10 players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier20x	tier20X	Whole group		11–20 players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier25x	tier25X	Whole group		21–25 players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier40x	tier40X	Whole group		26+ players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier10y	tier10Y	Whole group		1–10 players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier20y	tier20Y	Whole group		11–20 players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier25y	tier25Y	Whole group		21–25 players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier40y	tier40Y	Whole group		26+ players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.scaleat10	scaleAt10	Whole group		1–10 players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.scaleat20	scaleAt20	Whole group		11–20 players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.scaleat25	scaleAt25	Whole group		21–25 players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.scaleover25	scaleOver25	Whole group		26+ players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier10position	tier10Position	Whole group		1–10 players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier20position	tier20Position	Whole group		11–20 players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier25position	tier25Position	Whole group		21–25 players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier40position	tier40Position	Whole group		26+ players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.autoscaleaurasonresize	autoScaleAurasOnResize	Whole group		Scale and overrides	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.autoscaleindicatorsonresize	autoScaleIndicatorsOnResize	Whole group		Scale and overrides	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.autoscaletrackedonresize	autoScaleTrackedOnResize	Whole group		Scale and overrides	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier10height	tier10Height	Whole group		1–10 players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier20height	tier20Height	Whole group		11–20 players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier25height	tier25Height	Whole group		21–25 players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier40height	tier40Height	Whole group		26+ players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier10width	tier10Width	Whole group		1–10 players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier20width	tier20Width	Whole group		11–20 players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier25width	tier25Width	Whole group		21–25 players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.tier40width	tier40Width	Whole group		26+ players	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.framescalemanual	frameScaleManual	Whole group		Scale and overrides	1 2 3 5 6 8 9 11 12 14 15
+Scaling	gf_layout.group.field.framescalemode	frameScaleMode	Whole group		Scale and overrides	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.colors.advanced.group.frame.health.mode	gfBarMode	Health bar		Color	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.bars.global.gloss.health.enabled	healthGlossEnabled	Health bar		Gradient and gloss	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.bars.global.gradient.enable.gradient	enableGradient	Health bar		Gradient and gloss	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.bars.global.temp.max.health.enabled	tempMaxHealthEnabled	Health bar		Maximum-health loss	1 2 3 5 6 8 9 11 12 14 15
+Health	gf_layout.group.field.healthedgestyle	healthEdgeStyle	Health bar		Health change	1 2 3 5 6 8 9 11 12 14 15
+Health	gf_layout.group.field.healthgainstyle	healthGainStyle	Health bar		Health change	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.bars.global.gloss.health.strength	healthGlossStrength	Health bar		Gradient and gloss	1 2 3 5 6 8 9 11 12 14 15
+Health	gf_layout.group.field.healthlossstyle	healthLossStyle	Health bar		Health change	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.bars.global.gradient.health.strength	gradientStrength	Health bar		Gradient and gloss	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.bars.global.gradient.health.direction.up	gradientDirUp	Health bar		Gradient and gloss	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.bars.global.temp.max.health.background.opacity	tempMaxHealthBackgroundOpacity	Health bar		Opacity	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.fonts.global.colors.color.health.text.by.health	colorHealthTextByHealth	Health text		Format and color	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.colors.advanced.group.frame.health.color	gfDark[RGB]$	Health bar		Color	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.colors.advanced.group.frame.health.fallback.mode	healthColorMode	Health bar		Color	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.colors.advanced.group.frame.color.health.gradient.high	healthGradientHighR	Health bar		Gradient and gloss	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.colors.advanced.group.frame.color.health.gradient.low	healthGradientLowR	Health bar		Gradient and gloss	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.bars.global.temp.max.health.color	tempMaxHealthColor	Health bar		Maximum-health loss	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.colors.advanced.group.frame.color.health.gradient.mid	healthGradientMidR	Health bar		Gradient and gloss	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.bars.global.temp.max.health.opacity	tempMaxHealthOpacity	Health bar		Opacity	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.bars.global.temp.max.health.texture	tempMaxHealthTexture	Health bar		Texture	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.bars.global.scope.override.enabled	barTextureOverride	Health bar		Texture	1 2 3 5 6 8 9 11 12 14 15
+Sorting	gf_layout.group.sorting.role_priority.row.damager	roleOrder	Sorting		Roles	1 2 3 5 6 8 9 11 12 14 15
+Sorting	gf_layout.group.sorting.class_priority.row.deathknight	classOrder	Sorting		Classes	1 2 3 5 6 8 9 11 12 14 15
+Sorting	gf_layout.group.sorting.class_priority.row.demonhunter	classOrder	Sorting		Classes	1 2 3 5 6 8 9 11 12 14 15
+Sorting	gf_layout.group.sorting.class_priority.row.druid	classOrder	Sorting		Classes	1 2 3 5 6 8 9 11 12 14 15
+Sorting	gf_layout.group.sorting.class_priority.row.evoker	classOrder	Sorting		Classes	1 2 3 5 6
+Sorting	gf_layout.group.sorting.role_priority.row.healer	roleOrder	Sorting		Roles	1 2 3 5 6 8 9 11 12 14 15
+Sorting	gf_layout.group.sorting.class_priority.row.hunter	classOrder	Sorting		Classes	1 2 3 5 6 8 9 11 12 14 15
+Sorting	gf_layout.group.sorting.class_priority.row.mage	classOrder	Sorting		Classes	1 2 3 5 6 8 9 11 12 14 15
+Sorting	gf_layout.group.sorting.class_priority.row.monk	classOrder	Sorting		Classes	1 2 3 5 6 8 9 11 12 14 15
+Sorting	gf_layout.group.sorting.class_priority.row.paladin	classOrder	Sorting		Classes	1 2 3 5 6 8 9 11 12 14 15
+Sorting	gf_layout.group.field.playerfirstinrole	playerFirstInRole	Sorting		Roles	1 2 3 5 6 8 9 11 12 14 15
+Sorting	gf_layout.group.sorting.class_priority.row.priest	classOrder	Sorting		Classes	1 2 3 5 6 8 9 11 12 14 15
+Sorting	gf_layout.group.sorting.class_priority.row.rogue	classOrder	Sorting		Classes	1 2 3 5 6 8 9 11 12 14 15
+Sorting	gf_layout.group.sorting.class_priority.row.shaman	classOrder	Sorting		Classes	1 2 3 5 6 8 9 11 12 14 15
+Sorting	gf_layout.group.field.sortmode	sortMode	Sorting		Order	1 2 3 5 6 8 9 11 12 14 15
+Sorting	gf_layout.group.field.sortbyrole	sortByRole	Sorting		Roles	1 2 3 5 6 8 9 11 12 14 15
+Sorting	gf_layout.group.field.sortrolesacrossraid	sortRolesAcrossRaid	Sorting		Roles	1 2 3 5 6 8 9 11 12 14 15
+Sorting	gf_layout.group.sorting.role_priority.row.tank	roleOrder	Sorting		Roles	1 2 3 5 6 8 9 11 12 14 15
+Sorting	gf_layout.group.field.sortclasspriority	sortClassPriority	Sorting		Classes	1 2 3 5 6 8 9 11 12 14 15
+Sorting	gf_layout.group.sorting.class_priority.row.warlock	classOrder	Sorting		Classes	1 2 3 5 6 8 9 11 12 14 15
+Sorting	gf_layout.group.sorting.class_priority.row.warrior	classOrder	Sorting		Classes	1 2 3 5 6 8 9 11 12 14 15
+Sorting	gf_layout.group.field.sortalphabeticalwithinrole	sortAlphabeticalWithinRole	Sorting		Roles	1 2 3 5 6 8 9 11 12 14 15
+Anchor	gf_layout.group.field.anchorpoint	anchorPoint	Whole group		Position	1 2 3 5 6 8 9 11 12 14 15
+Anchor	gf_layout.group.field.anchortoframe	anchorToFrame	Whole group		Position	1 2 3 5 6 8 9 11 12 14 15
+Anchor	gf_layout.group.anchor.custom.value	anchorToFrame	Whole group		Position	1 2 3 5 6 8 9 11 12 14 15
+Anchor	gf_layout.group.field.offsetx	offsetX	Whole group		Position	1 2 3 5 6 8 9 11 12 14 15
+Anchor	gf_layout.group.field.offsety	offsetY	Whole group		Position	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-workspace.lane.buff.filters.native.all	filterToken	Buffs	Buffs	Show only	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.filters.hide-permanent	hidePermanent	Buffs	Buffs	Never show	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-style.lane.buff.showcooldownswipe	showCooldownSwipe	Buffs	Buffs	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-style.lane.buff.showcooldown	showCooldown	Buffs	Buffs	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-style.lane.buff.showstacks	showStacks	Buffs	Buffs	Stack count	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-style.lane.buff.showdurationbar	showDurationBar	Buffs	Buffs	Duration bar	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-style.lane.buff.showtooltip	showTooltip	Buffs	Buffs	Icon look	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-workspace.lane.buff.layout.show-as-bars	showAuraBars	Buffs	Buffs	Show as	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.enabled	enabled	Buffs	Buffs	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-workspace.scope.party.lane.buff.blacklist.add	renderer	Buffs	Buffs	Blacklist	1 5 8 11 14
+Buffs	gf_auras.auras.group-workspace.scope.party.lane.buff.blacklist.add-preset-set	renderer	Buffs	Buffs	Blacklist	1 5 8 11 14
+Buffs	gf_auras.auras.group-workspace.scope.party.lane.buff.blacklist.add-preset-spell	renderer	Buffs	Buffs	Blacklist	1 5 8 11 14
+Buffs	gf_auras.auras.group-style.lane.buff.animate-new-icons	renderer	Buffs	Buffs	Icon look	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.filters.native.raidplayer	renderer	Buffs	Buffs	Show only	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.bars.fill-color	renderer	Buffs	Buffs	Bars: shape and icon	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.bars.bar-texture	renderer	Buffs	Buffs	Bars: shape and icon	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.bars.icon-position	renderer	Buffs	Buffs	Bars: shape and icon	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.bars.icon-size	renderer	Buffs	Buffs	Bars: shape and icon	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.bars.icon-spacing	renderer	Buffs	Buffs	Bars: shape and icon	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.filters.native.bigdefensive	renderer	Buffs	Buffs	Show only	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.filters.native.bigdefensiveplayer	renderer	Buffs	Buffs	Show only	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.filters.native.player	renderer	Buffs	Buffs	Show only	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.bars.combine-debuff-bars	renderer	Buffs	Buffs	Bars: shape and icon	1 2 3 5 6
+Buffs	gf_auras.auras.group-style.lane.buff.cooldownx	cooldownX	Buffs	Buffs	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-style.lane.buff.cooldowny	cooldownY	Buffs	Buffs	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Buffs	auras3_styling.auras.style.appearance.round-up-duration-text	roundUpDurationText	Buffs	Buffs	Cooldown	1 2 3 5 6
+Buffs	gf_auras.auras.group-style.lane.buff.cooldowndecimalseconds	cooldownDecimalSeconds	Buffs	Buffs	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-workspace.lane.buff.filters.native.externaldefensive	renderer	Buffs	Buffs	Show only	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.filters.native.externaldefensiveplayer	renderer	Buffs	Buffs	Show only	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.bars.fill-color-mode	renderer	Buffs	Buffs	Bars: shape and icon	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.layout.aura-bar-fill	auraBarFill	Buffs	Buffs	Bars: shape and icon	1 2 3 5 6
+Buffs	gf_auras.auras.group-style.lane.buff.durationbardirection	durationBarDirection	Buffs	Buffs	Duration bar	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-workspace.lane.buff.layout.growth	growth	Buffs	Buffs	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-workspace.lane.buff.bars.bar-growth	auraBarStyle	Buffs	Buffs	Bars: shape and icon	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.filters.native.msuf-group-highlights-v1	renderer	Buffs	Buffs	Show only	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.layout.max	max	Buffs	Buffs	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-workspace.lane.buff.filters.max-duration	maxDuration	Buffs	Buffs	Never show	1 2 3 5 6
+Buffs	gf_auras.auras.group-style.lane.buff.sort-direction	sortReverse	Buffs	Buffs	Order	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-workspace.lane.buff.bars.outline-color	renderer	Buffs	Buffs	Bars: shape and icon	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.bars.outline-color-mode	renderer	Buffs	Buffs	Bars: shape and icon	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.bars.outline-thickness	renderer	Buffs	Buffs	Bars: shape and icon	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.bars.outline-style	renderer	Buffs	Buffs	Bars: shape and icon	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.layout.perrow	perRow	Buffs	Buffs	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-workspace.lane.buff.filters.native.raid	renderer	Buffs	Buffs	Show only	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.filters.native.raidincombat	renderer	Buffs	Buffs	Show only	1 2 3 5 6
+Buffs	gf_auras.auras.group-style.lane.buff.sortmethod	sortMethod	Buffs	Buffs	Order	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-style.lane.buff.stackx	stackX	Buffs	Buffs	Stack count	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-style.lane.buff.stacky	stackY	Buffs	Buffs	Stack count	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-style.lane.buff.cooldown-swipe-direction	cooldownSwipeReverse	Buffs	Buffs	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-workspace.lane.buff.layout.layer	layer	Buffs	Buffs	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-workspace.lane.buff.layout.anchor	anchor	Buffs	Buffs	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-style.lane.buff.cooldownanchor	cooldownAnchor	Buffs	Buffs	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-style.lane.buff.cooldownsize	cooldownSize	Buffs	Buffs	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-workspace.lane.buff.layout.spacing	spacing	Buffs	Buffs	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-style.lane.buff.durationbarheight	durationBarHeight	Buffs	Buffs	Duration bar	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-workspace.lane.buff.layout.icon-scale	iconScale	Buffs	Buffs	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-style.lane.buff.iconzoom	iconZoom	Buffs	Buffs	Icon look	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-style.lane.buff.durationbarposition	durationBarPosition	Buffs	Buffs	Duration bar	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-workspace.lane.buff.layout.size	size	Buffs	Buffs	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-style.lane.buff.stackanchor	stackAnchor	Buffs	Buffs	Stack count	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-style.lane.buff.stacksize	stackSize	Buffs	Buffs	Stack count	1 2 3 5 6 8 9 11 12 14 15
+Buffs	aura_lists.card	auraLists	Buffs	Buffs	Blacklist	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-workspace.open-aura-style	auraLinks	Buffs	Buffs	Icon look	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.filters.native.all	filterToken	Debuffs	Debuffs	Show only	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.filters.hide-permanent	hidePermanent	Debuffs	Debuffs	Never show	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.filters.hide-blizzard-hidden	hideBlizzardHidden	Debuffs	Debuffs	Show only	1 2 3
+Debuffs	gf_auras.auras.group-style.lane.debuff.showcooldownswipe	showCooldownSwipe	Debuffs	Debuffs	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-style.lane.debuff.showcooldown	showCooldown	Debuffs	Debuffs	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-style.lane.debuff.showstacks	showStacks	Debuffs	Debuffs	Stack count	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-style.lane.debuff.showdurationbar	showDurationBar	Debuffs	Debuffs	Duration bar	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-style.lane.debuff.showtooltip	showTooltip	Debuffs	Debuffs	Icon look	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.layout.show-as-bars	showAuraBars	Debuffs	Debuffs	Show as	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.enabled	enabled	Debuffs	Debuffs	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-workspace.scope.party.lane.debuff.blacklist.add-preset-set	renderer	Debuffs	Debuffs	Blacklist	1 5 8 11 14
+Debuffs	gf_auras.auras.group-workspace.scope.party.lane.debuff.blacklist.add-preset-spell	renderer	Debuffs	Debuffs	Blacklist	1 5 8 11 14
+Debuffs	gf_auras.auras.group-style.lane.debuff.animate-new-icons	renderer	Debuffs	Debuffs	Icon look	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.filters.native.dispellable	renderer	Debuffs	Debuffs	Show only	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.bars.fill-color	renderer	Debuffs	Debuffs	Bars: shape and icon	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.bars.bar-texture	renderer	Debuffs	Debuffs	Bars: shape and icon	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.bars.icon-position	renderer	Debuffs	Debuffs	Bars: shape and icon	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.bars.icon-size	renderer	Debuffs	Debuffs	Bars: shape and icon	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.bars.icon-spacing	renderer	Debuffs	Debuffs	Bars: shape and icon	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.filters.native.player	renderer	Debuffs	Debuffs	Show only	1 2 3 5 6
+Debuffs	gf_auras.auras.group-style.lane.debuff.cooldownx	cooldownX	Debuffs	Debuffs	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-style.lane.debuff.cooldowny	cooldownY	Debuffs	Debuffs	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.filters.native.crowd-control	renderer	Debuffs	Debuffs	Show only	1 2 3 5 6
+Debuffs	auras3_styling.auras.style.appearance.round-up-duration-text	roundUpDurationText	Debuffs	Debuffs	Cooldown	1 2 3 5 6
+Debuffs	gf_auras.auras.group-style.lane.debuff.cooldowndecimalseconds	cooldownDecimalSeconds	Debuffs	Debuffs	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.filters.native.raid-player-dispellable	renderer	Debuffs	Debuffs	Show only	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.bars.fill-color-mode	renderer	Debuffs	Debuffs	Bars: shape and icon	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.layout.aura-bar-fill	auraBarFill	Debuffs	Debuffs	Bars: shape and icon	1 2 3 5 6
+Debuffs	gf_auras.auras.group-style.lane.debuff.durationbardirection	durationBarDirection	Debuffs	Debuffs	Duration bar	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.layout.growth	growth	Debuffs	Debuffs	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.bars.bar-growth	auraBarStyle	Debuffs	Debuffs	Bars: shape and icon	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.layout.max	max	Debuffs	Debuffs	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.filters.max-duration	maxDuration	Debuffs	Debuffs	Never show	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.filters.native.nonplayer	renderer	Debuffs	Debuffs	Show only	1 2 3 5 6
+Debuffs	gf_auras.auras.group-style.lane.debuff.sort-direction	sortReverse	Debuffs	Debuffs	Order	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.bars.outline-color	renderer	Debuffs	Debuffs	Bars: shape and icon	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.bars.outline-color-mode	renderer	Debuffs	Debuffs	Bars: shape and icon	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.bars.outline-thickness	renderer	Debuffs	Debuffs	Bars: shape and icon	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.bars.outline-style	renderer	Debuffs	Debuffs	Bars: shape and icon	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.layout.perrow	perRow	Debuffs	Debuffs	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.filters.native.raid	renderer	Debuffs	Debuffs	Show only	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.filters.native.raidincombat	renderer	Debuffs	Debuffs	Show only	1 2 3 5 6
+Debuffs	gf_auras.auras.group-style.lane.debuff.sortmethod	sortMethod	Debuffs	Debuffs	Order	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-style.lane.debuff.stackx	stackX	Debuffs	Debuffs	Stack count	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-style.lane.debuff.stacky	stackY	Debuffs	Debuffs	Stack count	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-style.lane.debuff.cooldown-swipe-direction	cooldownSwipeReverse	Debuffs	Debuffs	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.layout.layer	layer	Debuffs	Debuffs	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.layout.anchor	anchor	Debuffs	Debuffs	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-style.lane.debuff.cooldownanchor	cooldownAnchor	Debuffs	Debuffs	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-style.lane.debuff.cooldownsize	cooldownSize	Debuffs	Debuffs	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.layout.spacing	spacing	Debuffs	Debuffs	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-style.lane.debuff.durationbarheight	durationBarHeight	Debuffs	Debuffs	Duration bar	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.layout.icon-scale	iconScale	Debuffs	Debuffs	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-style.lane.debuff.iconzoom	iconZoom	Debuffs	Debuffs	Icon look	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-style.lane.debuff.durationbarposition	durationBarPosition	Debuffs	Debuffs	Duration bar	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.layout.size	size	Debuffs	Debuffs	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-style.lane.debuff.stackanchor	stackAnchor	Debuffs	Debuffs	Stack count	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-style.lane.debuff.stacksize	stackSize	Debuffs	Debuffs	Stack count	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	aura_lists.card	auraLists	Debuffs	Debuffs	Blacklist	1 2 3 5 6 8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-workspace.open-aura-style	auraLinks	Debuffs	Debuffs	Icon look	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-workspace.lane.externals.auto-blacklist-buffs	autoBlacklistBuffs	Buffs	Externals	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-style.lane.externals.showcooldownswipe	showCooldownSwipe	Buffs	Externals	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-style.lane.externals.showcooldown	showCooldown	Buffs	Externals	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-style.lane.externals.showdurationbar	showDurationBar	Buffs	Externals	Duration bar	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-style.lane.externals.showstacks	showStacks	Buffs	Externals	Stack count	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-style.lane.externals.showtooltip	showTooltip	Buffs	Externals	Icon look	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-workspace.lane.externals.enabled	enabled	Buffs	Externals	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-style.lane.externals.animate-new-icons	renderer	Buffs	Externals	Icon look	1 2 3 5 6
+Externals	gf_auras.auras.group-style.lane.externals.cooldownx	cooldownX	Buffs	Externals	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-style.lane.externals.cooldowny	cooldownY	Buffs	Externals	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Externals	auras3_styling.auras.style.appearance.round-up-duration-text	roundUpDurationText	Buffs	Externals	Cooldown	1 2 3 5 6
+Externals	gf_auras.auras.group-style.lane.externals.cooldowndecimalseconds	cooldownDecimalSeconds	Buffs	Externals	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-style.lane.externals.durationbardisplay	durationBarDisplay	Buffs	Externals	Duration bar	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-style.lane.externals.durationbardirection	durationBarDirection	Buffs	Externals	Duration bar	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-workspace.lane.externals.layout.growth	growth	Buffs	Externals	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-workspace.lane.externals.layout.max	max	Buffs	Externals	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-style.lane.externals.sort-direction	sortReverse	Buffs	Externals	Order	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-workspace.lane.externals.layout.perrow	perRow	Buffs	Externals	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-style.lane.externals.sortmethod	sortMethod	Buffs	Externals	Order	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-style.lane.externals.stackx	stackX	Buffs	Externals	Stack count	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-style.lane.externals.stacky	stackY	Buffs	Externals	Stack count	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-style.lane.externals.cooldown-swipe-direction	cooldownSwipeReverse	Buffs	Externals	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-workspace.lane.externals.layout.layer	layer	Buffs	Externals	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-workspace.lane.externals.layout.anchor	anchor	Buffs	Externals	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-style.lane.externals.cooldownanchor	cooldownAnchor	Buffs	Externals	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-style.lane.externals.cooldownsize	cooldownSize	Buffs	Externals	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-workspace.lane.externals.layout.spacing	spacing	Buffs	Externals	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-style.lane.externals.durationbarheight	durationBarHeight	Buffs	Externals	Duration bar	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-workspace.lane.externals.layout.icon-scale	iconScale	Buffs	Externals	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-style.lane.externals.iconzoom	iconZoom	Buffs	Externals	Icon look	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-style.lane.externals.durationbarposition	durationBarPosition	Buffs	Externals	Duration bar	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-workspace.lane.externals.layout.size	size	Buffs	Externals	Rows and place	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-style.lane.externals.stackanchor	stackAnchor	Buffs	Externals	Stack count	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-style.lane.externals.stacksize	stackSize	Buffs	Externals	Stack count	1 2 3 5 6 8 9 11 12 14 15
+Externals	gf_auras.auras.group-workspace.open-aura-style	auraLinks	Buffs	Externals	Icon look	1 2 3 5 6 8 9 11 12 14 15
+Auras	gf_auras.auras.group-workspace.root.enabled	enabled	Buffs	Buffs	Set up	1 2 3 5 6 8 9 11 12 14 15
+Auras	gf_auras.auras.group-style.root.dynamicscale	dynamicScale	Buffs	Buffs	Set up	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.auras.spell.style.animate-new-icons	renderer	Buffs	My spells	Icon look	1 2 3 5 6
+Spell indicators	gf_auras.group.spell.selected.auto_blacklist	autoBlacklist$	Buffs	My spells	Spells	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.selected.only_mine	%_msufCustomOnlyOwnExplicit$	Buffs	My spells	Spells	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.style.showcooldownswipe	showCooldownSwipe	Buffs	My spells	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.style.showcooldowntext	showCooldownText	Buffs	My spells	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.style.showdurationbar	showDurationBar	Buffs	My spells	Duration bar	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.style.showstacks	showStacks	Buffs	My spells	Stack count	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.placed.barshowtimer	barShowTimer$	Buffs	My spells	Where it shows	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.style.showtooltip	showTooltip	Buffs	My spells	Icon look	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.enabled	enabled	Buffs	My spells	Spells	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.selected.enabled	enabled$	Buffs	My spells	Spells	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.selected.spell_ids	]+$	Buffs	My spells	Spells	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.frame.thickness	thickness$	Buffs	My spells	Highlight the health bar	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.selected_aura	aura$	Buffs	My spells	Spells	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.style.cooldownx	cooldownX	Buffs	My spells	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.style.cooldowny	cooldownY	Buffs	My spells	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	auras3_styling.auras.style.appearance.round-up-duration-text	roundUpDurationText	Buffs	My spells	Cooldown	1 2 3 5 6
+Spell indicators	gf_auras.group.spell.style.cooldowndecimalseconds	cooldownDecimalSeconds	Buffs	My spells	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.style.durationbardisplay	durationBarDisplay	Buffs	My spells	Duration bar	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.selected.placed.type	placed$	Buffs	My spells	Where it shows	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.selected.frame.type	frame$	Buffs	My spells	Highlight the health bar	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.style.durationbardirection	durationBarDirection	Buffs	My spells	Duration bar	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.placed.growth	growth$	Buffs	My spells	Where it shows	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.placed.iconeffect	iconEffect$	Buffs	My spells	Where it shows	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.multi_spec.selector	spellIndicators$	Buffs	My spells	Spells	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.frame.priority	priority$	Buffs	My spells	Highlight the health bar	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.placed.barsmoothfill	barSmoothFill$	Buffs	My spells	Where it shows	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.spec	spec	Buffs	My spells	Spells	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.style.stackx	stackX	Buffs	My spells	Stack count	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.style.stacky	stackY	Buffs	My spells	Stack count	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.style.cooldownswipereverse	cooldownSwipeReverse	Buffs	My spells	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.placed.bartimerx	barTimerX$	Buffs	My spells	Where it shows	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.placed.bartimery	barTimerY$	Buffs	My spells	Where it shows	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.multi_spec.tracked	multiSpecs$	Buffs	My spells	Spells	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.frame.color	color$	Buffs	My spells	Highlight the health bar	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.style.alpha	alpha	Buffs	My spells	Icon look	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.selected.color	color$	Buffs	My spells	Where it shows	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.frame.alpha	alpha$	Buffs	My spells	Highlight the health bar	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.frame.layer	layer$	Buffs	My spells	Highlight the health bar	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.selected.layer	layer$	Buffs	My spells	Spells	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.placed.anchor	anchor$	Buffs	My spells	Where it shows	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.placed.barwidth	barWidth$	Buffs	My spells	Where it shows	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.style.cooldownanchor	cooldownAnchor	Buffs	My spells	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.style.cooldownsize	cooldownSize	Buffs	My spells	Cooldown	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.style.durationbarheight	durationBarHeight	Buffs	My spells	Duration bar	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.icon_scale	iconScale	Buffs	My spells	Icon look	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.icon_zoom	iconZoom	Buffs	My spells	Icon look	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.style.durationbarposition	durationBarPosition	Buffs	My spells	Duration bar	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.placed.size	size$	Buffs	My spells	Where it shows	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.style.stackanchor	stackAnchor	Buffs	My spells	Stack count	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.style.stacksize	stackSize	Buffs	My spells	Stack count	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.placed.bartimeranchor	barTimerAnchor$	Buffs	My spells	Where it shows	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.tile.slot.1	spellIndicators	Buffs	My spells	Spells	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.preview_all	gfPreviewAllSpecSpellIcons	Buffs	My spells	Spells	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.note.shared	spellIndicators	Buffs	My spells	Spells	1 2 3 5 6 8 9 11 12 14 15
+Spell indicators	gf_auras.group.spell.note.icon_skin	spellIndicators	Buffs	My spells	Icon look	1 2 3 5 6 8 9 11 12 14 15
+Corner indicators	gf_indicators.group.field.cienabled	ciEnabled	Buffs	Corners	Corner icons	1 2 3 5 6 8 9 11 12 14 15
+Corner indicators	gf_indicators.group.corner.editor.filter	filter$	Buffs	Corners	Corner icons	1 2 3 5 6 8 9 11 12 14 15
+Corner indicators	gf_indicators.group.corner.assignment.bl	ciSlotBL	Buffs	Corners	Corner icons	1 2 3 5 6 8 9 11 12 14 15
+Corner indicators	gf_indicators.group.corner.assignment.br	ciSlotBR	Buffs	Corners	Corner icons	1 2 3 5 6 8 9 11 12 14 15
+Corner indicators	gf_indicators.group.corner.assignment.c	ciSlotC	Buffs	Corners	Corner icons	1 2 3 5 6 8 9 11 12 14 15
+Corner indicators	gf_indicators.group.corner.editor.color	]+$	Buffs	Corners	Corner icons	1 2 3 5 6 8 9 11 12 14 15
+Corner indicators	gf_indicators.group.corner.editor.category	]+$	Buffs	Corners	Corner icons	1 2 3 5 6 8 9 11 12 14 15
+Corner indicators	gf_indicators.group.corner.editor.spell_ids	]+$	Buffs	Corners	Corner icons	1 2 3 5 6 8 9 11 12 14 15
+Corner indicators	gf_indicators.group.corner.assignment.tl	ciSlotTL	Buffs	Corners	Corner icons	1 2 3 5 6 8 9 11 12 14 15
+Corner indicators	gf_indicators.group.corner.assignment.tr	ciSlotTR	Buffs	Corners	Corner icons	1 2 3 5 6 8 9 11 12 14 15
+Corner indicators	gf_indicators.group.corner.editor.mode	mode$	Buffs	Corners	Corner icons	1 2 3 5 6 8 9 11 12 14 15
+Corner indicators	gf_indicators.group.corner.alpha	ciAlpha	Buffs	Corners	Corner icons	1 2 3 5 6 8 9 11 12 14 15
+Corner indicators	opt.colors.advanced.group.frame.color.ci.aggro.color	ciAggroColorR	Buffs	Corners	Corner icons	1 2 3 5 6 8 9 11 12 14 15
+Corner indicators	gf_indicators.group.field.cilayer	ciLayer	Buffs	Corners	Corner icons	1 2 3 5 6 8 9 11 12 14 15
+Corner indicators	gf_indicators.group.field.cisize	ciSize	Buffs	Corners	Corner icons	1 2 3 5 6 8 9 11 12 14 15
+Debuff Stripe	gf_bars.group.field.debuffstripeenabled	debuffStripeEnabled	Debuffs	Dispel	Debuff stripe	1 2 3 5 6 8 9 11 12 14 15
+Debuff Stripe	gf_bars.group.field.debuffstripeedge	debuffStripeEdge	Debuffs	Dispel	Debuff stripe	1 2 3 5 6 8 9 11 12 14 15
+Debuff Stripe	opt.colors.advanced.group.frame.color.debuff.stripe.color	debuffStripeColorR	Debuffs	Dispel	Debuff stripe	1 2 3 5 6 8 9 11 12 14 15
+Debuff Stripe	opt.colors.advanced.group.frame.alpha.debuff.stripe.alpha	debuffStripeAlpha	Debuffs	Dispel	Debuff stripe	1 2 3 5 6 8 9 11 12 14 15
+Debuff Stripe	gf_bars.group.field.debuffstripeheight	debuffStripeHeight	Debuffs	Dispel	Debuff stripe	1 2 3 5 6 8 9 11 12 14 15
+Dispel Overlay	gf_bars.group.field.dispeloverlayenabled	dispelOverlayEnabled	Debuffs	Dispel	Dispel color on the bar	1 2 3 5 6 8 9 11 12 14 15
+Dispel Overlay	gf_bars.group.field.dispeloverlaytrigger	dispelOverlayTrigger	Debuffs	Dispel	Dispel color on the bar	1 2 3 5 6 8 9 11 12 14 15
+Dispel Overlay	gf_bars.group.field.dispeloverlaystyle	dispelOverlayStyle	Debuffs	Dispel	Dispel color on the bar	1 2 3 5 6 8 9 11 12 14 15
+Dispel Overlay	gf_bars.group.field.dispeloverlaypreview	dispelOverlayPreview	Debuffs	Dispel	Dispel color on the bar	1 2 3 5 6 8 9 11 12 14 15
+Dispel Overlay	gf_bars.group.field.dispeloverlayonhealth	dispelOverlayOnHealth	Debuffs	Dispel	Dispel color on the bar	1 2 3 5 6 8 9 11 12 14 15
+Dispel Overlay	gf_bars.group.field.dispeloverlayalpha	dispelOverlayAlpha	Debuffs	Dispel	Dispel color on the bar	1 2 3 5 6 8 9 11 12 14 15
+Dispel Overlay	gf_bars.group.field.dispeloverlaylayer	dispelOverlayLayer	Debuffs	Dispel	Dispel color on the bar	1 2 3 5 6 8 9 11 12 14 15
+Dispel Symbol	gf_bars.group.field.dispelsymbolenabled	dispelSymbolEnabled	Debuffs	Dispel	Dispel icon	1 2 3 5 6 8 9 11 12 14 15
+Dispel Symbol	gf_bars.group.field.dispelsymbolgrowth	dispelSymbolGrowth	Debuffs	Dispel	Dispel icon	1 2 3 5 6 8 9 11 12 14 15
+Dispel Symbol	gf_bars.group.field.dispelsymbolmode	dispelSymbolMode	Debuffs	Dispel	Dispel icon	1 2 3 5 6 8 9 11 12 14 15
+Dispel Symbol	gf_bars.group.field.dispelsymboltrigger	dispelSymbolTrigger	Debuffs	Dispel	Dispel icon	1 2 3 5 6 8 9 11 12 14 15
+Dispel Symbol	gf_bars.group.field.dispelsymbolstyle	dispelSymbolStyle	Debuffs	Dispel	Dispel icon	1 2 3 5 6 8 9 11 12 14 15
+Dispel Symbol	gf_bars.group.field.dispelsymbolalpha	dispelSymbolAlpha	Debuffs	Dispel	Dispel icon	1 2 3 5 6 8 9 11 12 14 15
+Dispel Symbol	gf_bars.group.field.dispelsymbollayer	dispelSymbolLayer	Debuffs	Dispel	Dispel icon	1 2 3 5 6 8 9 11 12 14 15
+Dispel Symbol	gf_bars.group.field.dispelsymbolanchor	dispelSymbolAnchor	Debuffs	Dispel	Dispel icon	1 2 3 5 6 8 9 11 12 14 15
+Dispel Symbol	gf_bars.group.field.dispelsymbolsize	dispelSymbolSize	Debuffs	Dispel	Dispel icon	1 2 3 5 6 8 9 11 12 14 15
+Dispel Symbol	gf_bars.group.field.dispelsymbolspacing	dispelSymbolSpacing	Debuffs	Dispel	Dispel icon	1 2 3 5 6 8 9 11 12 14 15
+Dispel	opt.bars.global.highlight.dispel.show.on	dispelBorderShowOn	Debuffs	Dispel	Dispel border	1 2 3 5 6 8 9 11 12 14 15
+Dispel	opt.bars.global.highlight.border.mode.dispel.outline.mode	dispelOutlineMode	Debuffs	Dispel	Dispel border	1 2 3 5 6 8 9 11 12 14 15
+Dispel	opt.bars.global.highlight.preview.dispel	dispelBorderTest	Debuffs	Dispel	Dispel border	1 2 3 5 6 8 9 11 12 14 15
+Dispel	opt.bars.global.highlight.dispel.trigger	dispelBorderTrigger	Debuffs	Dispel	Dispel border	1 2 3 5 6 8 9 11 12 14 15
+Dispel	gf_auras.auras.group-style.lane.debuff.dispel-border-mode	dispelBorderMode	Debuffs	Dispel	Dispel border	1 2 3 5 6 8 9 11 12 14 15
+Heal Prediction	opt.bars.global.absorb.heal.prediction.enabled	healPredEnabled	Health bar		Heal prediction	1 2 3 5 6 8 9 11 12 14 15
+Heal Prediction	opt.bars.global.absorb.heal.prediction.all.healers	healPredAllHealers	Health bar		Heal prediction	1 2 3 5 6 8 9 11 12 14 15
+Heal Prediction	opt.bars.global.absorb.heal.prediction.opacity	healPredictionBarOpacity	Health bar		Heal prediction	1 2 3 5 6 8 9 11 12 14 15
+Heal Prediction	opt.bars.global.absorb.heal.prediction.anchor	healPredAnchorMode	Health bar		Heal prediction	1 2 3 5 6 8 9 11 12 14 15
+Heal Prediction	opt.bars.global.absorb.heal.prediction.height	healPredictionBarHeight	Health bar		Heal prediction	1 2 3 5 6 8 9 11 12 14 15
+Heal Prediction	opt.bars.global.absorb.heal.prediction.offset.y	healPredictionBarOffsetY	Health bar		Heal prediction	1 2 3 5 6 8 9 11 12 14 15
+Heal Prediction	opt.bars.global.absorb.heal.prediction.texture	healPredictionBarTexture	Health bar		Heal prediction	1 2 3 5 6 8 9 11 12 14 15
+Absorb (negative)	opt.bars.global.absorb.negative.enabled	healAbsorbEnabled	Health bar		Heal absorbs	1 2 3 5 6 8 9 11 12 14 15
+Absorb (negative)	opt.bars.global.absorb.negative.opacity	healAbsorbBarOpacity	Health bar		Heal absorbs	1 2 3 5 6 8 9 11 12 14 15
+Absorb (negative)	opt.bars.global.absorb.negative.anchor	healAbsorbAnchorMode	Health bar		Heal absorbs	1 2 3 5 6 8 9 11 12 14 15
+Absorb (negative)	opt.bars.global.absorb.negative.height	healAbsorbBarHeight	Health bar		Heal absorbs	1 2 3 5 6 8 9 11 12 14 15
+Absorb (negative)	opt.bars.global.absorb.negative.offset.y	healAbsorbBarOffsetY	Health bar		Heal absorbs	1 2 3 5 6 8 9 11 12 14 15
+Absorb (negative)	opt.bars.global.absorb.negative.texture	healAbsorbBarTexture	Health bar		Heal absorbs	1 2 3 5 6 8 9 11 12 14 15
+Absorb (positive)	opt.bars.global.absorb.positive.full.health.stripe	fullHealthAbsorbStripe	Health bar		Absorbs	1 2 3 5 6 8 9 11 12 14 15
+Absorb (positive)	opt.bars.global.absorb.positive.over.absorb	overAbsorbOverlay	Health bar		Absorbs	1 2 3 5 6 8 9 11 12 14 15
+Absorb (positive)	opt.bars.global.absorb.positive.opacity	absorbBarOpacity	Health bar		Absorbs	1 2 3 5 6 8 9 11 12 14 15
+Absorb (positive)	opt.bars.global.absorb.positive.anchor	absorbAnchorMode	Health bar		Absorbs	1 2 3 5 6 8 9 11 12 14 15
+Absorb (positive)	opt.bars.global.absorb.positive.height	absorbBarHeight	Health bar		Absorbs	1 2 3 5 6 8 9 11 12 14 15
+Absorb (positive)	opt.bars.global.absorb.positive.offset.y	absorbBarOffsetY	Health bar		Absorbs	1 2 3 5 6 8 9 11 12 14 15
+Absorb (positive)	opt.bars.global.absorb.positive.enabled	enableAbsorbBar	Health bar		Absorbs	1 2 3 5 6 8 9 11 12 14 15
+Absorb (positive)	opt.bars.global.absorb.positive.texture	absorbBarTexture	Health bar		Absorbs	1 2 3 5 6 8 9 11 12 14 15
+Health text	gf_layout.group.field.hpfullvalueshort	hpFullValueShort	Health text		Format and color	1 2 3 5 6 8 9 11 12 14 15
+Health text	gf_layout.group.text.hp.slot.size	hpTextCenterFontSize	Health text		Center	1 2 3 5 6 8 9 11 12 14 15
+Health text	gf_layout.group.text.hp.slot.size	hpTextLeftFontSize	Health text		Left	1 2 3 5 6 8 9 11 12 14 15
+Health text	gf_layout.group.text.hp.slot.size	hpTextRightFontSize	Health text		Right	1 2 3 5 6 8 9 11 12 14 15
+Health text	gf_layout.group.text.hp.slot.absorb	hpTextCenterAbsorbIcon	Health text		Center	1 2 3 5 6 8 9 11 12 14 15
+Health text	gf_layout.group.text.hp.slot.absorb	hpTextLeftAbsorbIcon	Health text		Left	1 2 3 5 6 8 9 11 12 14 15
+Health text	gf_layout.group.text.hp.slot.absorb	hpTextRightAbsorbIcon	Health text		Right	1 2 3 5 6 8 9 11 12 14 15
+Health text	gf_layout.group.field.healthtextdecimals	healthTextDecimals	Health text		Format and color	1 2 3 5 6 8 9 11 12 14 15
+Health text	gf_layout.group.text.hp.slot.hide_percent	hpTextCenterHidePercentSymbol	Health text		Center	1 2 3 5 6 8 9 11 12 14 15
+Health text	gf_layout.group.text.hp.slot.hide_percent	hpTextLeftHidePercentSymbol	Health text		Left	1 2 3 5 6 8 9 11 12 14 15
+Health text	gf_layout.group.text.hp.slot.hide_percent	hpTextRightHidePercentSymbol	Health text		Right	1 2 3 5 6 8 9 11 12 14 15
+Health text	gf_layout.group.field.hptextreverse	hpTextReverse	Health text		Format and color	1 2 3 5 6 8 9 11 12 14 15
+Health text	gf_layout.group.field.showhptext	showHPText	Health text		Format and color	1 2 3 5 6 8 9 11 12 14 15
+Health text	gf_layout.group.field.textlayer	textLayer	Health text		Format and color	1 2 3 5 6 8 9 11 12 14 15
+Health text	gf_layout.group.field.textdelimiter	textDelimiter	Health text		Format and color	1 2 3 5 6 8 9 11 12 14 15
+Health text	gf_layout.group.text.hp.slot.mode	textCenter	Health text		Center	1 2 3 5 6 8 9 11 12 14 15
+Health text	gf_layout.group.text.hp.slot.mode	textLeft	Health text		Left	1 2 3 5 6 8 9 11 12 14 15
+Health text	gf_layout.group.text.hp.slot.mode	textRight	Health text		Right	1 2 3 5 6 8 9 11 12 14 15
+Textures	opt.bars.global.textures.foreground	barTexture	Health bar		Texture	1 2 3 5 6 8 9 11 12 14 15
+Textures	opt.bars.global.textures.background	barBackgroundTexture	Health bar		Texture	1 2 3 5 6 8 9 11 12 14 15
+Textures	gf_layout.group.appearance.party.powerbartexture	powerBarTexture	Power bar		Texture	1 5 8 11 14
+Textures	gf_layout.group.appearance.party.powerbarbgtexture	powerBarBgTexture	Power bar		Texture	1 5 8 11 14
+Highlights	opt.bars.global.highlight.priority.enabled	highlightPrioEnabled	Borders and highlights		Priority	1 2 3 5 6 8 9 11 12 14 15
+Highlights	opt.bars.global.highlight.border.mode.aggro.outline.mode	aggroOutlineMode	Borders and highlights		Aggro	1 2 3 5 6 8 9 11 12 14 15
+Highlights	opt.bars.global.highlight.preview.aggro	aggroBorderTest	Borders and highlights		Aggro	1 2 3 5 6 8 9 11 12 14 15
+Highlights	opt.bars.global.highlight.aggro.roles	aggroMode	Borders and highlights		Aggro	1 2 3 5 6 8 9 11 12 14 15
+Highlights	opt.bars.global.highlight.border.thickness	highlightBorderThickness	Borders and highlights		Priority	1 2 3 5 6 8 9 11 12 14 15
+Highlights	opt.bars.global.highlight.priority.order.order	hlPrioOrder	Borders and highlights		Priority	1 2 3 5 6 8 9 11 12 14 15
+Focus Highlight	gf_indicators.group.field.hlfocusenabled	hlFocusEnabled	Borders and highlights		Focus highlight	1 2 3 5 6 8 9 11 12 14 15
+Focus Highlight	opt.colors.advanced.group.frame.color.hl.focus.color	hlFocusColorR	Borders and highlights		Focus highlight	1 2 3 5 6 8 9 11 12 14 15
+Focus Highlight	gf_indicators.group.field.hlfocussize	hlFocusSize	Borders and highlights		Focus highlight	1 2 3 5 6 8 9 11 12 14 15
+Group Border	gf_indicators.group.field.groupborderenabled	groupBorderEnabled	Borders and highlights		Border around the group	1 2 3 5 6 8 9 11 12 14 15
+Group Border	gf_indicators.group.field.groupborderpadding	groupBorderPadding	Borders and highlights		Border around the group	1 2 3 5 6 8 9 11 12 14 15
+Group Border	opt.colors.advanced.group.frame.color.group.border	groupBorderR	Borders and highlights		Border around the group	1 2 3 5 6 8 9 11 12 14 15
+Group Border	opt.colors.advanced.group.frame.alpha.group.border.a	groupBorderA	Borders and highlights		Border around the group	1 2 3 5 6 8 9 11 12 14 15
+Group Border	gf_indicators.group.field.groupbordersize	groupBorderSize	Borders and highlights		Border around the group	1 2 3 5 6 8 9 11 12 14 15
+Show power bar border	gf_layout.group.field.powerbarborderenabled	powerBarBorderEnabled	Power bar		Border	1 2 3 5 6 8 9 11 12 14 15
+Show power bar border	gf_layout.group.field.powerbarborderthickness	powerBarBorderThickness	Power bar		Border	1 2 3 5 6 8 9 11 12 14 15
+Target Highlight	gf_indicators.group.field.targetindicator	targetIndicator	Borders and highlights		Target highlight	1 2 3 5 6 8 9 11 12 14 15
+Target Highlight	gf_indicators.group.field.targetindicatorsize	targetIndicatorSize	Borders and highlights		Target highlight	1 2 3 5 6 8 9 11 12 14 15
+Target Highlight	gf_indicators.group.field.targetindicatorlayer	targetIndicatorLayer	Borders and highlights		Target highlight	1 2 3 5 6 8 9 11 12 14 15
+Frame Outline	opt.bars.global.outline.thickness	barOutlineThickness	Borders and highlights		Outline	1 2 3 5 6 8 9 11 12 14 15
+Frame Outline	opt.bars.global.outline.inside	barOutlineInside	Borders and highlights		Outline	1 2 3 5 6 8 9 11 12 14 15
+Frame Outline	opt.bars.global.outline.class.color	barOutlineClassColor	Borders and highlights		Outline	1 2 3 5 6 8 9 11 12 14 15
+Frame Outline	opt.bars.global.outline.color	barOutlineColorA	Borders and highlights		Outline	1 2 3 5 6 8 9 11 12 14 15
+Frame Outline	opt.bars.global.outline.layer	barOutlineLayer	Borders and highlights		Outline	1 2 3 5 6 8 9 11 12 14 15
+Frame Outline	opt.bars.global.outline.texture	barOutlineTexture	Borders and highlights		Outline	1 2 3 5 6 8 9 11 12 14 15
+Portrait	gf_layout.group.portrait.portraitborderstyle	portraitBorderStyle	Portrait		Border	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitborderart	portraitBorderArt	Portrait		Border	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitborderdirection	portraitBorderDirection	Portrait		Border	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitborderthickness	portraitBorderThickness	Portrait		Border	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitfillborder	portraitFillBorder	Portrait		Border	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitbgenabled	portraitBgEnabled	Portrait		Background and opacity	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitmodelrotation	portraitModelRotation	Portrait		Zoom and rotation	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitdetachedto	portraitDetachedTo	Portrait		Place and size	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitclassstyle	portraitClassStyle	Portrait		Picture	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitclickable	portraitClickable	Portrait		Picture	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitmodelinstancecombat	portraitModelInstanceCombat	Portrait		Zoom and rotation	1 5
+Portrait	gf_layout.group.portrait.portraitoverlayalign	portraitOverlayAlign	Portrait		Zoom and rotation	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitplacement	portraitPlacement	Portrait		Place and size	1 5 8 11 14
+Portrait	gf_layout.group.portrait.enabled	portraitMode	Portrait		Picture	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitedgesoftness	portraitEdgeSoftness	Portrait		Border	1 5 8 11 14
+Portrait	gf_layout.group.portrait.position	portraitMode	Portrait		Place and size	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitrender	portraitRender	Portrait		Picture	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitshape	portraitShape	Portrait		Picture	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitcastspellicon	portraitCastSpellIcon	Portrait		Picture	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitpanx	portraitPanX	Portrait		Zoom and rotation	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitpany	portraitPanY	Portrait		Zoom and rotation	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitbgcolormode	portraitBgColorMode	Portrait		Background and opacity	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitbgcolora	portraitBgColorA	Portrait		Background and opacity	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitbgcolor	portraitBgColorR	Portrait		Background and opacity	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitalpha	portraitAlpha	Portrait		Background and opacity	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitheight	portraitHeight	Portrait		Place and size	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitleveloffset	portraitLevelOffset	Portrait		Place and size	1 5 8 11 14
+Portrait	gf_layout.group.preview.selection.portrait_offset_x	portraitOffsetX	Portrait		Place and size	1 5 8 11 14
+Portrait	gf_layout.group.preview.selection.portrait_offset_y	portraitOffsetY	Portrait		Place and size	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitdetachedpoint	portraitDetachedPoint	Portrait		Place and size	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitzoom	portraitZoom	Portrait		Zoom and rotation	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitsizemode	portraitSizeMode	Portrait		Place and size	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitsizeoverride	portraitSizeOverride	Portrait		Place and size	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitwidth	portraitWidth	Portrait		Place and size	1 5 8 11 14
+Text settings	opt.fonts.global.text.style.outline	fontOutline	Whole group		Font	1 2 3 5 6 8 9 11 12 14 15
+Text settings	opt.fonts.global.text.style.shadow.opacity	fontShadowOpacity	Whole group		Font	1 2 3 5 6 8 9 11 12 14 15
+Text settings	opt.fonts.global.text.style.opacity	fontTextAlpha	Whole group		Font	1 2 3 5 6 8 9 11 12 14 15
+Text settings	opt.fonts.global.text.style.baseline	fontBaselineOffset	Whole group		Font	1 2 3 5 6 8 9 11 12 14 15
+Text settings	opt.fonts.global.font.family	fontKey	Whole group		Font	1 2 3 5 6 8 9 11 12 14 15
+Text settings	opt.fonts.global.text.style.rendering	fontMonochrome	Whole group		Font	1 2 3 5 6 8 9 11 12 14 15
+Text settings	opt.fonts.global.text.style.shadow.distance	fontShadowDistance	Whole group		Font	1 2 3 5 6 8 9 11 12 14 15
+Text settings	opt.fonts.global.text.style.shadow.enabled	textBackdrop	Whole group		Font	1 2 3 5 6 8 9 11 12 14 15
+Member frame	opt.colors.advanced.group.frame.state.dead.offline.enabled	deadBgEnabled	Whole group		Background	1 2 3 5 6 8 9 11 12 14 15
+Member frame	opt.colors.advanced.group.frame.state.dead.offline.include.offline	deadBgOffline	Whole group		Background	1 2 3 5 6 8 9 11 12 14 15
+Member frame	opt.colors.advanced.group.frame.background.fill.mode	barBgFillMode	Whole group		Background	1 2 3 5 6 8 9 11 12 14 15
+Member frame	opt.colors.advanced.group.frame.background.color.mode	barBgColorMode	Whole group		Background	1 2 3 5 6 8 9 11 12 14 15
+Member frame	opt.colors.advanced.group.frame.color.bg	bgR	Whole group		Background	1 2 3 5 6 8 9 11 12 14 15
+Member frame	opt.colors.advanced.group.frame.alpha.dead.bg.a	deadBgA	Whole group		Background	1 2 3 5 6 8 9 11 12 14 15
+Member frame	gf_layout.group.field.height	height	Whole group		Size	1 2 3 5 6 8 9 11 12 14 15
+Member frame	gf_layout.group.field.width	width	Whole group		Size	1 2 3 5 6 8 9 11 12 14 15
+Name	gf_layout.group.field.hidenameondeadoffline	hideNameOnDeadOffline	Name		On and place	1 2 3 5 6 8 9 11 12 14 15
+Name	gf_layout.group.field.showname	showName	Name		On and place	1 2 3 5 6 8 9 11 12 14 15
+Name	opt.fonts.global.name.shortening.max.length	nameClipSide	Name		Length and format	1 2 3 5 6 8 9 11 12 14 15
+Name	opt.fonts.global.name.shortening.format	nameClipSide	Name		Length and format	1 2 3 5 6 8 9 11 12 14 15
+Name	opt.fonts.global.name.shortening.no.ellipsis	nameClipSide	Name		Length and format	1 2 3 5 6 8 9 11 12 14 15
+Name	opt.fonts.global.name.shortening.style	nameClipSide	Name		Length and format	1 2 3 5 6 8 9 11 12 14 15
+Name	opt.fonts.global.scope.override.enabled	_msufGFNameTruncationOverride	Name		Color	1 2 3 5 6 8 9 11 12 14 15
+Name	opt.fonts.global.colors.npc.name	nameNpcClassColor	Name		Color	1 2 3 5 6 8 9 11 12 14 15
+Name	opt.fonts.global.colors.player.name	nameColorMode	Name		Color	1 2 3 5 6 8 9 11 12 14 15
+Name	gf_layout.group.field.nametextlayer	nameTextLayer	Name		On and place	1 2 3 5 6 8 9 11 12 14 15
+Name	gf_layout.group.field.nameanchor	nameAnchor	Name		On and place	1 2 3 5 6 8 9 11 12 14 15
+Name	gf_layout.group.field.namefontsize	nameFontSize	Name		On and place	1 2 3 5 6 8 9 11 12 14 15
+Name bar	gf_layout.group.field.namebarenabled	nameBarEnabled	Name		Strip behind the name	1 2 3 5 6 8 9 11 12 14 15
+Name bar	gf_layout.group.color.namebar	nameBarB$	Name		Strip behind the name	1 2 3 5 6 8 9 11 12 14 15
+Name bar	gf_layout.group.field.namebaralpha	nameBarAlpha	Name		Strip behind the name	1 2 3 5 6 8 9 11 12 14 15
+Name bar	gf_layout.group.field.namebarheight	nameBarHeight	Name		Strip behind the name	1 2 3 5 6 8 9 11 12 14 15
+Power	gf_layout.group.field.powershowdamager	powerShowDamager	Power bar		Show for roles	1 2 3 5 6 8 9 11 12 14 15
+Power	gf_layout.group.field.powershowhealer	powerShowHealer	Power bar		Show for roles	1 2 3 5 6 8 9 11 12 14 15
+Power	opt.bars.global.gloss.power.enabled	powerGlossEnabled	Power bar		Gradient and gloss	1 2 3 5 6 8 9 11 12 14 15
+Power	opt.bars.global.gradient.enable.power.gradient	enablePowerGradient	Power bar		Gradient and gloss	1 2 3 5 6 8 9 11 12 14 15
+Power	gf_layout.group.field.powerbarenabled	powerBarEnabled	Power bar		How it fills	1 2 3 5 6 8 9 11 12 14 15
+Power	gf_layout.group.field.powershowtank	powerShowTank	Power bar		Show for roles	1 2 3 5 6 8 9 11 12 14 15
+Power	gf_layout.group.basics.raid_manager	raidManagerMode	Power bar		How it fills	1 2 3 5 6 8 9 11 12 14 15
+Power	gf_layout.group.field.powerchunkedfill	powerChunkedFill	Power bar		How it fills	1 2 3 5 6 8 9 11 12 14 15
+Power	gf_layout.group.field.powerbardetached	powerBarDetached	Power bar		Detached	1 2 3 5 6 8 9 11 12 14 15
+Power	gf_layout.group.field.embedpowerbarintohealth	embedPowerBarIntoHealth	Power bar		How it fills	1 2 3 5 6 8 9 11 12 14 15
+Power	opt.bars.global.gloss.power.strength	powerGlossStrength	Power bar		Gradient and gloss	1 2 3 5 6 8 9 11 12 14 15
+Power	opt.bars.global.gradient.power.strength	powerGradientStrength	Power bar		Gradient and gloss	1 2 3 5 6 8 9 11 12 14 15
+Power	gf_layout.group.field.powersmoothfill	powerSmoothFill	Power bar		How it fills	1 2 3 5 6 8 9 11 12 14 15
+Power	opt.bars.global.gradient.power.direction.up	powerGradientDirUp	Power bar		Gradient and gloss	1 2 3 5 6 8 9 11 12 14 15
+Power	opt.fonts.global.colors.color.power.text.by.type	colorPowerTextByType	Power text		Format and color	1 2 3 5 6 8 9 11 12 14 15
+Power	gf_layout.group.field.detachedpowerbarframeleveloffset	detachedPowerBarFrameLevelOffset	Power bar		Detached	1 2 3 5 6 8 9 11 12 14 15
+Power	gf_layout.group.field.detachedpowerbarheight	detachedPowerBarHeight	Power bar		Detached	1 2 3 5 6 8 9 11 12 14 15
+Power	gf_layout.group.field.detachedpowerbarwidth	detachedPowerBarWidth	Power bar		Detached	1 2 3 5 6 8 9 11 12 14 15
+Power	gf_layout.group.field.powerheight	powerHeight	Power bar		How it fills	1 2 3 5 6 8 9 11 12 14 15
+Power	gf_layout.group.field.detachedpowerbartextonbar	detachedPowerBarTextOnBar	Power bar		Detached	1 2 3 5 6 8 9 11 12 14 15
+Healer mana bars	gf_layout.group.field.healermanaenabled	healerManaEnabled	Power bar		Healer mana bars	1 2 3 5 6 8 9 11 12 14 15
+Healer mana bars	gf_layout.group.field.healermanashowvalue	healerManaShowValue	Power bar		Healer mana bars	1 2 3 5 6 8 9 11 12 14 15
+Healer mana bars	gf_layout.group.field.healermanax	healerManaX	Power bar		Healer mana bars	1 2 3 5 6 8 9 11 12 14 15
+Healer mana bars	gf_layout.group.field.healermanay	healerManaY	Power bar		Healer mana bars	1 2 3 5 6 8 9 11 12 14 15
+Healer mana bars	opt.colors.advanced.group.frame.healer.mana.text.color	healerManaTextR	Power bar		Healer mana bars	1 2 3 5 6 8 9 11 12 14 15
+Healer mana bars	gf_layout.group.field.healermanaheight	healerManaHeight	Power bar		Healer mana bars	1 2 3 5 6 8 9 11 12 14 15
+Healer mana bars	gf_layout.group.field.healermanatextsize	healerManaTextSize	Power bar		Healer mana bars	1 2 3 5 6 8 9 11 12 14 15
+Healer mana bars	gf_layout.group.field.healermanawidth	healerManaWidth	Power bar		Healer mana bars	1 2 3 5 6 8 9 11 12 14 15
+Power text	gf_layout.group.text.power.show	showPower	Power text		Format and color	1 2 3 5 6 8 9 11 12 14 15
+Power text	gf_layout.group.text.power.full_value_short	powerFullValueShort	Power text		Format and color	1 2 3 5 6 8 9 11 12 14 15
+Power text	gf_layout.group.field.powertextlayer	powerTextLayer	Power text		Format and color	1 2 3 5 6 8 9 11 12 14 15
+Power text	gf_layout.group.text.power.slot.size	powerTextCenterFontSize	Power text		Center	1 2 3 5 6 8 9 11 12 14 15
+Power text	gf_layout.group.text.power.slot.size	powerTextLeftFontSize	Power text		Left	1 2 3 5 6 8 9 11 12 14 15
+Power text	gf_layout.group.text.power.slot.size	powerTextRightFontSize	Power text		Right	1 2 3 5 6 8 9 11 12 14 15
+Power text	gf_layout.group.field.powertextdelimiter	powerTextDelimiter	Power text		Format and color	1 2 3 5 6 8 9 11 12 14 15
+Power text	gf_layout.group.text.power.slot.hide_percent	powerTextCenterHidePercentSymbol	Power text		Format and color	1 2 3 5 6 8 9 11 12 14 15
+Power text	gf_layout.group.text.power.slot.hide_percent	powerTextLeftHidePercentSymbol	Power text		Format and color	1 2 3 5 6 8 9 11 12 14 15
+Power text	gf_layout.group.text.power.slot.hide_percent	powerTextRightHidePercentSymbol	Power text		Format and color	1 2 3 5 6 8 9 11 12 14 15
+Power text	gf_layout.group.text.power.slot.mode	powerTextCenter	Power text		Center	1 2 3 5 6 8 9 11 12 14 15
+Power text	gf_layout.group.text.power.slot.mode	powerTextLeft	Power text		Left	1 2 3 5 6 8 9 11 12 14 15
+Power text	gf_layout.group.text.power.slot.mode	powerTextRight	Power text		Right	1 2 3 5 6 8 9 11 12 14 15
+Range fade	gf_layout.group.field.rangefadeenabled	rangeFadeEnabled	Whole group		Out of range	1 2 3 5 6 8 9 11 12 14 15
+Range fade	gf_layout.group.field.rangefadelayermode	rangeFadeLayerMode	Whole group		Out of range	1 2 3 5 6 8 9 11 12 14 15
+Range fade	gf_layout.group.field.rangefadealpha	rangeFadeAlpha	Whole group		Out of range	1 2 3 5 6 8 9 11 12 14 15
+Role Icon	gf_indicators.group.field.roleiconshowdps	roleIconShowDPS	Status icons		Role Icon	1 2 3 5 6 8 9 11 12 14 15
+Role Icon	gf_indicators.group.field.roleiconshowhealer	roleIconShowHealer	Status icons		Role Icon	1 2 3 5 6 8 9 11 12 14 15
+Role Icon	gf_indicators.group.field.roleiconshowtank	roleIconShowTank	Status icons		Role Icon	1 2 3 5 6 8 9 11 12 14 15
+Role Icon	gf_indicators.group.status.selected.enabled	roleIcon	Status icons		Role Icon	1 2 3 5 6 8 9 11 12 14 15
+Role Icon	gf_indicators.group.status.selected.size	roleIconSize	Status icons		Role Icon	1 2 3 5 6 8 9 11 12 14 15
+Role Icon	gf_indicators.group.status.selected.anchor	roleIconAnchor	Status icons		Role Icon	1 2 3 5 6 8 9 11 12 14 15
+Role Icon	gf_indicators.group.status.selected.layer.extended	roleIconLayer	Status icons		Role Icon	1 2 3 5 6 8 9 11 12 14 15
+Role Icon	gf_indicators.group.status.selected.iconstyle	roleIconStyle	Status icons		Role Icon	1 2 3 5 6 8 9 11 12 14 15
+Role Icon	gf_indicators.group.status.selected.customicon	roleIconCustomIcon	Status icons		Role Icon	1 2 3 5 6 8 9 11 12 14 15
+Role Icon	gf_indicators.group.status.selected.reset	roleIconAnchor	Status icons		Role Icon	1 2 3 5 6 8 9 11 12 14 15
+Group Number	gf_indicators.group.field.showgroupnumber	showGroupNumber	Status icons		Group Number	1 2 3 5 6 8 9 11 12 14 15
+Group Number	gf_indicators.group.field.groupnumberstyle	groupNumberStyle	Status icons		Group Number	1 2 3 5 6 8 9 11 12 14 15
+Group Number	gf_indicators.group.field.groupnumberlayer	groupNumberLayer	Status icons		Group Number	1 2 3 5 6 8 9 11 12 14 15
+Group Number	gf_indicators.group.field.groupnumberanchor	groupNumberAnchor	Status icons		Group Number	1 2 3 5 6 8 9 11 12 14 15
+Group Number	gf_indicators.group.field.groupnumbersize	groupNumberSize	Status icons		Group Number	1 2 3 5 6 8 9 11 12 14 15
+Assist	gf_indicators.group.status.selected.enabled	assistIcon	Status icons		Assist	1 2 3 5 6 8 9 11 12 14 15
+Assist	gf_indicators.group.status.selected.size	assistIconSize	Status icons		Assist	1 2 3 5 6 8 9 11 12 14 15
+Assist	gf_indicators.group.status.selected.anchor	assistIconAnchor	Status icons		Assist	1 2 3 5 6 8 9 11 12 14 15
+Assist	gf_indicators.group.status.selected.layer.extended	assistIconLayer	Status icons		Assist	1 2 3 5 6 8 9 11 12 14 15
+Assist	gf_indicators.group.status.selected.iconstyle	assistIconStyle	Status icons		Assist	1 2 3 5 6 8 9 11 12 14 15
+Assist	gf_indicators.group.status.selected.customicon	assistIconCustomIcon	Status icons		Assist	1 2 3 5 6 8 9 11 12 14 15
+Assist	gf_indicators.group.status.selected.reset	assistIconAnchor	Status icons		Assist	1 2 3 5 6 8 9 11 12 14 15
+Level Text	gf_indicators.group.field.leveltextdifficultycolor	levelTextDifficultyColor	Status icons		Level Text	1 2 3 5 6 8 9 11 12 14 15
+Level Text	gf_indicators.group.status.selected.enabled	levelText	Status icons		Level Text	1 2 3 5 6 8 9 11 12 14 15
+Level Text	gf_indicators.group.status.selected.size	levelTextSize	Status icons		Level Text	1 2 3 5 6 8 9 11 12 14 15
+Level Text	gf_indicators.group.status.selected.anchor	levelTextAnchor	Status icons		Level Text	1 2 3 5 6 8 9 11 12 14 15
+Level Text	gf_indicators.group.status.selected.layer.extended	levelTextLayer	Status icons		Level Text	1 2 3 5 6 8 9 11 12 14 15
+Level Text	gf_indicators.group.status.selected.reset	levelTextAnchor	Status icons		Level Text	1 2 3 5 6 8 9 11 12 14 15
+Leader	gf_indicators.group.status.selected.enabled	leaderIcon	Status icons		Leader	1 2 3 5 6 8 9 11 12 14 15
+Leader	gf_indicators.group.status.selected.size	leaderIconSize	Status icons		Leader	1 2 3 5 6 8 9 11 12 14 15
+Leader	gf_indicators.group.status.selected.anchor	leaderIconAnchor	Status icons		Leader	1 2 3 5 6 8 9 11 12 14 15
+Leader	gf_indicators.group.status.selected.layer.extended	leaderIconLayer	Status icons		Leader	1 2 3 5 6 8 9 11 12 14 15
+Leader	gf_indicators.group.status.selected.iconstyle	leaderIconStyle	Status icons		Leader	1 2 3 5 6 8 9 11 12 14 15
+Leader	gf_indicators.group.status.selected.customicon	leaderIconCustomIcon	Status icons		Leader	1 2 3 5 6 8 9 11 12 14 15
+Leader	gf_indicators.group.status.selected.reset	leaderIconAnchor	Status icons		Leader	1 2 3 5 6 8 9 11 12 14 15
+Raid Marker	gf_indicators.group.status.selected.enabled	raidMarker	Status icons		Raid Marker	1 2 3 5 6 8 9 11 12 14 15
+Raid Marker	gf_indicators.group.status.selected.size	raidMarkerSize	Status icons		Raid Marker	1 2 3 5 6 8 9 11 12 14 15
+Raid Marker	gf_indicators.group.status.selected.anchor	raidMarkerAnchor	Status icons		Raid Marker	1 2 3 5 6 8 9 11 12 14 15
+Raid Marker	gf_indicators.group.status.selected.layer.extended	raidMarkerLayer	Status icons		Raid Marker	1 2 3 5 6 8 9 11 12 14 15
+Raid Marker	gf_indicators.group.status.selected.customicon	raidMarkerCustomIcon	Status icons		Raid Marker	1 2 3 5 6 8 9 11 12 14 15
+Raid Marker	gf_indicators.group.status.selected.reset	raidMarkerAnchor	Status icons		Raid Marker	1 2 3 5 6 8 9 11 12 14 15
+Ready Check	gf_indicators.group.status.selected.enabled	readyCheckIcon	Status icons		Ready Check	1 2 3 5 6 8 9 11 12 14 15
+Ready Check	gf_indicators.group.status.selected.size	readyCheckSize	Status icons		Ready Check	1 2 3 5 6 8 9 11 12 14 15
+Ready Check	gf_indicators.group.status.selected.anchor	readyCheckAnchor	Status icons		Ready Check	1 2 3 5 6 8 9 11 12 14 15
+Ready Check	gf_indicators.group.status.selected.layer.extended	readyCheckLayer	Status icons		Ready Check	1 2 3 5 6 8 9 11 12 14 15
+Ready Check	gf_indicators.group.status.selected.customicon	readyCheckIconCustomIcon	Status icons		Ready Check	1 2 3 5 6 8 9 11 12 14 15
+Ready Check	gf_indicators.group.status.selected.reset	readyCheckAnchor	Status icons		Ready Check	1 2 3 5 6 8 9 11 12 14 15
+Summon	gf_indicators.group.status.selected.enabled	summonIcon	Status icons		Summon	1 2 3 5 6 8 9 11 12 14 15
+Summon	gf_indicators.group.status.selected.size	summonIconSize	Status icons		Summon	1 2 3 5 6 8 9 11 12 14 15
+Summon	gf_indicators.group.status.selected.anchor	summonAnchor	Status icons		Summon	1 2 3 5 6 8 9 11 12 14 15
+Summon	gf_indicators.group.status.selected.layer.extended	summonLayer	Status icons		Summon	1 2 3 5 6 8 9 11 12 14 15
+Summon	gf_indicators.group.status.selected.customicon	summonIconCustomIcon	Status icons		Summon	1 2 3 5 6 8 9 11 12 14 15
+Summon	gf_indicators.group.status.selected.reset	summonAnchor	Status icons		Summon	1 2 3 5 6 8 9 11 12 14 15
+Resurrect	gf_indicators.group.status.selected.enabled	resurrectIcon	Status icons		Resurrect	1 2 3 5 6 8 9 11 12 14 15
+Resurrect	gf_indicators.group.status.selected.size	resurrectIconSize	Status icons		Resurrect	1 2 3 5 6 8 9 11 12 14 15
+Resurrect	gf_indicators.group.status.selected.anchor	resurrectAnchor	Status icons		Resurrect	1 2 3 5 6 8 9 11 12 14 15
+Resurrect	gf_indicators.group.status.selected.layer.extended	resurrectLayer	Status icons		Resurrect	1 2 3 5 6 8 9 11 12 14 15
+Resurrect	gf_indicators.group.status.selected.customicon	resurrectIconCustomIcon	Status icons		Resurrect	1 2 3 5 6 8 9 11 12 14 15
+Resurrect	gf_indicators.group.status.selected.reset	resurrectAnchor	Status icons		Resurrect	1 2 3 5 6 8 9 11 12 14 15
+PvP Flag (War Mode/PvP)	gf_indicators.group.status.selected.enabled	pvpIcon	Status icons		PvP Flag (War Mode/PvP)	1 2 3 5 6 8 9 11 12 14 15
+PvP Flag (War Mode/PvP)	gf_indicators.group.status.selected.size	pvpIconSize	Status icons		PvP Flag (War Mode/PvP)	1 2 3 5 6 8 9 11 12 14 15
+PvP Flag (War Mode/PvP)	gf_indicators.group.status.selected.anchor	pvpIconAnchor	Status icons		PvP Flag (War Mode/PvP)	1 2 3 5 6 8 9 11 12 14 15
+PvP Flag (War Mode/PvP)	gf_indicators.group.status.selected.layer.extended	pvpIconLayer	Status icons		PvP Flag (War Mode/PvP)	1 2 3 5 6 8 9 11 12 14 15
+PvP Flag (War Mode/PvP)	gf_indicators.group.status.selected.customicon	pvpIconCustomIcon	Status icons		PvP Flag (War Mode/PvP)	1 2 3 5 6 8 9 11 12 14 15
+PvP Flag (War Mode/PvP)	gf_indicators.group.status.selected.reset	pvpIconAnchor	Status icons		PvP Flag (War Mode/PvP)	1 2 3 5 6 8 9 11 12 14 15
+Phase	gf_indicators.group.status.selected.enabled	phaseIcon	Status icons		Phase	1 2 3 5 6 8 9 11 12 14 15
+Phase	gf_indicators.group.status.selected.size	phaseIconSize	Status icons		Phase	1 2 3 5 6 8 9 11 12 14 15
+Phase	gf_indicators.group.status.selected.anchor	phaseAnchor	Status icons		Phase	1 2 3 5 6 8 9 11 12 14 15
+Phase	gf_indicators.group.status.selected.layer.extended	phaseLayer	Status icons		Phase	1 2 3 5 6 8 9 11 12 14 15
+Phase	gf_indicators.group.status.selected.customicon	phaseIconCustomIcon	Status icons		Phase	1 2 3 5 6 8 9 11 12 14 15
+Phase	gf_indicators.group.status.selected.reset	phaseAnchor	Status icons		Phase	1 2 3 5 6 8 9 11 12 14 15
+Dead Text	gf_indicators.group.status.selected.enabled	statusText	Status icons		Dead Text	1 2 3 5 6 8 9 11 12 14 15
+Dead Text	gf_indicators.group.status.selected.size	statusTextSize	Status icons		Dead Text	1 2 3 5 6 8 9 11 12 14 15
+Dead Text	gf_indicators.group.status.selected.anchor	statusTextAnchor	Status icons		Dead Text	1 2 3 5 6 8 9 11 12 14 15
+Dead Text	gf_indicators.group.status.selected.layer.extended	statusTextLayer	Status icons		Dead Text	1 2 3 5 6 8 9 11 12 14 15
+Dead Text	gf_indicators.group.status.selected.reset	statusTextAnchor	Status icons		Dead Text	1 2 3 5 6 8 9 11 12 14 15
+Ghost Text	gf_indicators.group.status.selected.enabled	statusGhostText	Status icons		Ghost Text	1 2 3 5 6 8 9 11 12 14 15
+Ghost Text	gf_indicators.group.status.selected.size	statusGhostTextSize	Status icons		Ghost Text	1 2 3 5 6 8 9 11 12 14 15
+Ghost Text	gf_indicators.group.status.selected.anchor	statusGhostTextAnchor	Status icons		Ghost Text	1 2 3 5 6 8 9 11 12 14 15
+Ghost Text	gf_indicators.group.status.selected.layer.extended	statusGhostTextLayer	Status icons		Ghost Text	1 2 3 5 6 8 9 11 12 14 15
+Ghost Text	gf_indicators.group.status.selected.reset	statusGhostTextAnchor	Status icons		Ghost Text	1 2 3 5 6 8 9 11 12 14 15
+AFK Text	gf_indicators.group.status.selected.enabled	statusAFKText	Status icons		AFK Text	1 2 3 5 6 8 9 11 12 14 15
+AFK Text	gf_indicators.group.status.selected.size	statusAFKTextSize	Status icons		AFK Text	1 2 3 5 6 8 9 11 12 14 15
+AFK Text	gf_indicators.group.status.selected.anchor	statusAFKTextAnchor	Status icons		AFK Text	1 2 3 5 6 8 9 11 12 14 15
+AFK Text	gf_indicators.group.status.selected.layer.extended	statusAFKTextLayer	Status icons		AFK Text	1 2 3 5 6 8 9 11 12 14 15
+AFK Text	gf_indicators.group.status.selected.reset	statusAFKTextAnchor	Status icons		AFK Text	1 2 3 5 6 8 9 11 12 14 15
+AFK Timer	gf_indicators.group.status.selected.enabled	statusAFKTimerText	Status icons		AFK Timer	1 2 3 5 6 8 9 11 12 14 15
+AFK Timer	gf_indicators.group.status.selected.size	statusAFKTimerTextSize	Status icons		AFK Timer	1 2 3 5 6 8 9 11 12 14 15
+AFK Timer	gf_indicators.group.status.selected.anchor	statusAFKTimerTextAnchor	Status icons		AFK Timer	1 2 3 5 6 8 9 11 12 14 15
+AFK Timer	gf_indicators.group.status.selected.layer.extended	statusAFKTimerTextLayer	Status icons		AFK Timer	1 2 3 5 6 8 9 11 12 14 15
+AFK Timer	gf_indicators.group.status.selected.reset	statusAFKTimerTextAnchor	Status icons		AFK Timer	1 2 3 5 6 8 9 11 12 14 15
+DND Text	gf_indicators.group.status.selected.enabled	statusDNDText	Status icons		DND Text	1 2 3 5 6 8 9 11 12 14 15
+DND Text	gf_indicators.group.status.selected.size	statusDNDTextSize	Status icons		DND Text	1 2 3 5 6 8 9 11 12 14 15
+DND Text	gf_indicators.group.status.selected.anchor	statusDNDTextAnchor	Status icons		DND Text	1 2 3 5 6 8 9 11 12 14 15
+DND Text	gf_indicators.group.status.selected.layer.extended	statusDNDTextLayer	Status icons		DND Text	1 2 3 5 6 8 9 11 12 14 15
+DND Text	gf_indicators.group.status.selected.reset	statusDNDTextAnchor	Status icons		DND Text	1 2 3 5 6 8 9 11 12 14 15
+Buffs	gf_auras.auras.group-workspace.scope.raid.lane.buff.blacklist.add	renderer	Buffs	Buffs	Blacklist	2 6 9 12 15
+Buffs	gf_auras.auras.group-workspace.scope.raid.lane.buff.blacklist.add-preset-set	renderer	Buffs	Buffs	Blacklist	2 6 9 12 15
+Buffs	gf_auras.auras.group-workspace.scope.raid.lane.buff.blacklist.add-preset-spell	renderer	Buffs	Buffs	Blacklist	2 6 9 12 15
+Debuffs	gf_auras.auras.group-workspace.scope.raid.lane.debuff.blacklist.add-preset-set	renderer	Debuffs	Debuffs	Blacklist	2 6 9 12 15
+Debuffs	gf_auras.auras.group-workspace.scope.raid.lane.debuff.blacklist.add-preset-spell	renderer	Debuffs	Debuffs	Blacklist	2 6 9 12 15
+Textures	gf_layout.group.appearance.raid.powerbartexture	powerBarTexture	Power bar		Texture	2 6 9 12 15
+Textures	gf_layout.group.appearance.raid.powerbarbgtexture	powerBarBgTexture	Power bar		Texture	2 6 9 12 15
+Buffs	gf_auras.auras.group-workspace.scope.mythicraid.lane.buff.blacklist.add	renderer	Buffs	Buffs	Blacklist	3
+Buffs	gf_auras.auras.group-workspace.scope.mythicraid.lane.buff.blacklist.add-preset-set	renderer	Buffs	Buffs	Blacklist	3
+Buffs	gf_auras.auras.group-workspace.scope.mythicraid.lane.buff.blacklist.add-preset-spell	renderer	Buffs	Buffs	Blacklist	3
+Debuffs	gf_auras.auras.group-workspace.scope.mythicraid.lane.debuff.blacklist.add-preset-set	renderer	Debuffs	Debuffs	Blacklist	3
+Debuffs	gf_auras.auras.group-workspace.scope.mythicraid.lane.debuff.blacklist.add-preset-spell	renderer	Debuffs	Debuffs	Blacklist	3
+Textures	gf_layout.group.appearance.mythicraid.powerbartexture	powerBarTexture	Power bar		Texture	3
+Textures	gf_layout.group.appearance.mythicraid.powerbarbgtexture	powerBarBgTexture	Power bar		Texture	3
+Whole group	gf_priority.group.overview.enabled	enabled	Whole group		On and off	4 7 10 13 16
+Whole group	gf_priority.group.placement.unitspercolumn	unitsPerColumn	Whole group		Rows and growth	4 7 10 13 16
+Whole group	gf_priority.group.placement.growth	growth	Whole group		Rows and growth	4 7 10 13 16
+Whole group	gf_priority.group.selection.auto_tanks	autoTanks	Whole group		On and off	4 7 10 13 16
+Whole group	gf_priority.group.selection.max_frames	maxFrames	Whole group		Rows and growth	4 7 10 13 16
+Whole group	gf_priority.group.placement.attach_offset	attachOffset	Whole group		Rows and growth	4 7 10 13 16
+Whole group	gf_priority.group.placement.attach_gap	attachGap	Whole group		Rows and growth	4 7 10 13 16
+Whole group	gf_priority.group.placement.spacing	spacing	Whole group		Rows and growth	4 7 10 13 16
+Whole group	gf_priority.group.placement.mode	anchorMode	Whole group		Rows and growth	4 7 10 13 16
+Member frame	gf_priority.group.placement.height	height	Whole group		Size	4 7 10 13 16
+Member frame	gf_priority.group.placement.width	width	Whole group		Size	4 7 10 13 16
+Textures	gf_priority.group.appearance.bartexture	barTexture	Health bar		Texture	4 7 10 13 16
+Textures	gf_priority.group.appearance.barbackgroundtexture	barBackgroundTexture	Health bar		Texture	4 7 10 13 16
+Textures	gf_priority.group.appearance.powerbartexture	powerBarTexture	Power bar		Texture	4 7 10 13 16
+Textures	gf_priority.group.appearance.powerbarbgtexture	powerBarBgTexture	Power bar		Texture	4 7 10 13 16
+Frame Outline	gf_priority.group.appearance.baroutlinethickness	barOutlineThickness	Borders and highlights		Outline	4 7 10 13 16
+Frame Outline	gf_priority.group.appearance.baroutlinetexture	barOutlineTexture	Borders and highlights		Outline	4 7 10 13 16
+Frame Outline	gf_priority.group.appearance.baroutlineinside	barOutlineInside	Borders and highlights		Outline	4 7 10 13 16
+Frame Outline	gf_priority.group.appearance.baroutlineclasscolor	barOutlineClassColor	Borders and highlights		Outline	4 7 10 13 16
+Frame Outline	gf_priority.group.appearance.baroutlinecolor	barOutlineColor	Borders and highlights		Outline	4 7 10 13 16
+Frame Outline	gf_priority.group.appearance.baroutlinecolora	barOutlineColorA	Borders and highlights		Outline	4 7 10 13 16
+Frame Outline	gf_priority.group.appearance.baroutlinelayer	barOutlineLayer	Borders and highlights		Outline	4 7 10 13 16
+Frame Outline	gf_priority.group.appearance.baroutlinestrata	barOutlineStrata	Borders and highlights		Outline	4 7 10 13 16
+Buff coverage	gf_layout.group.field.buffcoverageenabled	buffCoverageEnabled	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoveragethornstankonly	buffCoverageThornsTankOnly	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoverageintellect	buffCoverageIntellect	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoveragespirit	buffCoverageSpirit	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoverageblessingdruid	buffCoverageBlessingDRUID	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoverageblessingdps1	buffCoverageBlessingDPS1	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoverageblessinghealer1	buffCoverageBlessingHealer1	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoverageblessingtank1	buffCoverageBlessingTank1	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoverageglow	buffCoverageGlow	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoveragex	buffCoverageX	Buffs	Missing buffs	Place and size	5 6
+Buff coverage	gf_layout.group.field.buffcoverageblessinghunter	buffCoverageBlessingHUNTER	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoveragecombat	buffCoverageCombat	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoverageblessingmage	buffCoverageBlessingMAGE	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoveragewild	buffCoverageWild	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoverageblessingpaladin	buffCoverageBlessingPALADIN	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoverageblessings	buffCoverageBlessings	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoveragestamina	buffCoverageStamina	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoverageblessingpriest	buffCoverageBlessingPRIEST	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoverageblessingrogue	buffCoverageBlessingROGUE	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoverageblessingdps2	buffCoverageBlessingDPS2	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoverageblessinghealer2	buffCoverageBlessingHealer2	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoverageblessingtank2	buffCoverageBlessingTank2	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoverageblessingshaman	buffCoverageBlessingSHAMAN	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoverageblessingdps3	buffCoverageBlessingDPS3	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoverageblessinghealer3	buffCoverageBlessingHealer3	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoverageblessingtank3	buffCoverageBlessingTank3	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoveragethorns	buffCoverageThorns	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoverageblessingpriorities	buffCoverageBlessingPriorities	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoveragey	buffCoverageY	Buffs	Missing buffs	Place and size	5 6
+Buff coverage	gf_layout.group.field.buffcoverageblessingwarlock	buffCoverageBlessingWARLOCK	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoverageblessingwarrior	buffCoverageBlessingWARRIOR	Buffs	Missing buffs	Which buffs	5 6
+Buff coverage	gf_layout.group.field.buffcoveragelayer	buffCoverageLayer	Buffs	Missing buffs	Place and size	5 6
+Buff coverage	gf_layout.group.field.buffcoverageanchor	buffCoverageAnchor	Buffs	Missing buffs	Place and size	5 6
+Buff coverage	gf_layout.group.field.buffcoveragesize	buffCoverageSize	Buffs	Missing buffs	Place and size	5 6
+Threat %	gf_indicators.group.field.threattextcolorcurve	threatTextColorCurve	Status icons		Threat %	5 6 11 12 14 15
+Threat %	gf_indicators.group.field.threattextbackground	threatTextBackground	Status icons		Threat %	5 6 11 12 14 15
+Threat %	gf_indicators.group.status.selected.enabled	threatText	Status icons		Threat %	5 6 11 12 14 15
+Threat %	gf_indicators.group.status.selected.size	threatTextSize	Status icons		Threat %	5 6 11 12 14 15
+Threat %	gf_indicators.group.status.selected.anchor	threatTextAnchor	Status icons		Threat %	5 6 11 12 14 15
+Threat %	gf_indicators.group.status.selected.layer.extended	threatTextLayer	Status icons		Threat %	5 6 11 12 14 15
+Threat %	gf_indicators.group.status.selected.reset	threatTextAnchor	Status icons		Threat %	5 6 11 12 14 15
+Layer Status Text	gf_indicators.group.status.selected.enabled	layerStatusText	Status icons		Layer Status Text	5 6
+Layer Status Text	gf_indicators.group.status.selected.size	layerStatusTextSize	Status icons		Layer Status Text	5 6
+Layer Status Text	gf_indicators.group.status.selected.anchor	layerStatusTextAnchor	Status icons		Layer Status Text	5 6
+Layer Status Text	gf_indicators.group.status.selected.layer.extended	layerStatusTextLayer	Status icons		Layer Status Text	5 6
+Layer Status Text	gf_indicators.group.status.selected.reset	layerStatusTextAnchor	Status icons		Layer Status Text	5 6
+Eating / Drinking Text	gf_indicators.group.status.selected.enabled	statusConsumptionText	Status icons		Eating / Drinking Text	5 6
+Eating / Drinking Text	gf_indicators.group.status.selected.size	statusConsumptionTextSize	Status icons		Eating / Drinking Text	5 6
+Eating / Drinking Text	gf_indicators.group.status.selected.anchor	statusConsumptionTextAnchor	Status icons		Eating / Drinking Text	5 6
+Eating / Drinking Text	gf_indicators.group.status.selected.layer.extended	statusConsumptionTextLayer	Status icons		Eating / Drinking Text	5 6
+Eating / Drinking Text	gf_indicators.group.status.selected.reset	statusConsumptionTextAnchor	Status icons		Eating / Drinking Text	5 6
+Whole group	gf_layout.group.sorting.class_priority.row.evoker	classOrder	Whole group		Rows and growth	8 9 11 12 14 15
+Buffs	gf_auras.auras.group-style.lane.buff.durationbardisplay	durationBarDisplay	Buffs	Buffs	Duration bar	8 9 11 12 14 15
+Buffs	gf_auras.auras.group-workspace.lane.buff.filters.only-mine	renderer	Buffs	Buffs	Show only	8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-style.lane.debuff.durationbardisplay	durationBarDisplay	Debuffs	Debuffs	Duration bar	8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.filters.non-player	renderer	Debuffs	Debuffs	Show only	8 9 11 12 14 15
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.filters.only-mine	renderer	Debuffs	Debuffs	Show only	8 9 11 12 14 15

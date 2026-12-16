@@ -37,10 +37,7 @@ MSUF.Core.BootstrapLoaded = true
 
 local function PublicKey(name)
     if type(name) ~= "string" or name == "" then return nil end
-    if name:sub(1, 5) == "MSUF_" then
-        return name:sub(6)
-    end
-    return name
+    return name:match("^MSUF_(.*)") or name
 end
 
 function MSUF.MSUF_Namespace(path)
@@ -263,16 +260,15 @@ MSUF.Compat.GlobalKeep = {
     -- XML/TOC contract
     -- reviewed blizzard-contract
     MSUF_GroupAdditionalUnitOnLoad = true,
-    -- XML reference
     -- XML/TOC contract
     -- reviewed blizzard-contract
     MSUF_GroupAdditionalUnitTemplate = true,
-    -- XML reference
     -- XML/TOC contract
     -- reviewed blizzard-contract
     MSUF_GroupHeaderUnitButtonTemplate = true,
+    -- XML reference
     -- XML/TOC contract
-    MSUF_GroupPartyUnitButtonTemplate = true,
+    MSUF_GroupMemberTargetTemplate = true,
     -- Suite reader
     -- reviewed suite
     MSUF_HostAPI = true,
@@ -449,7 +445,7 @@ function MSUF.MSUF_ExportPublic(name, value, publishGlobal)
     if key then
         MSUF.Public[key] = value
         MSUF.PublicGlobals[name] = value
-        if publishGlobal ~= false and GlobalExports[name] then
+        if GlobalExports[name] and publishGlobal ~= false then
             _G[name] = value
             MSUF.Compat.LegacyGlobals[name] = true
         end

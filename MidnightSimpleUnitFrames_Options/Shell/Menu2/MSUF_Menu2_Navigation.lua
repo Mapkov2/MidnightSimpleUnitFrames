@@ -30,7 +30,6 @@ end
 M.navItems = NavRows [[
 P|home|Dashboard
 T|Frames|frames
-P|frame_defaults|Frame Defaults|frames
 P|uf_player|Unit Frames|frames
 P|gf_layout|Group Frames|frames
 T|Combat|combat
@@ -67,9 +66,9 @@ local function AliasRows(rows)
 end
 M.navPrimaryForKey = AliasRows [[
 home=home
-frame_defaults=frame_defaults|opt_bars|opt_castbar|auras3_styling|auras3_buffs|auras3_debuffs
+uf_player=looks_units|frame_defaults|opt_bars|opt_castbar|auras3_styling|auras3_buffs|auras3_debuffs
 uf_player=uf_player|classpower|uf_editor|uf_target|uf_boss|uf_arena|uf_focus|uf_pet|uf_pettarget|uf_targettarget|uf_focustarget|auras3_filters|auras3_custom
-gf_layout=gf_layout|gf_editor|gf_bars|gf_indicators|gf_auras|gf_priority
+gf_layout=looks_groups|gf_layout|gf_editor|gf_bars|gf_indicators|gf_auras|gf_priority
 icon_skins=icon_skins
 opt_colors=opt_colors
 opt_fonts=opt_fonts
@@ -82,7 +81,9 @@ profiles=profiles|modules|profile_tools
 -- a workspace tab. Search directions consume this same navigation
 -- model so menu moves do not require a second companion-addon breadcrumb map.
 M.navSubpageLabels = {
-    frame_defaults = "Frame Defaults",
+    frame_defaults = "All frames",
+    looks_units = "All frames",
+    looks_groups = "All groups",
     uf_player = "Player",
     uf_editor = "Unit Frames",
     uf_target = "Target",
@@ -141,10 +142,10 @@ function M.GetMenuPageLabel(pageKey)
 end
 
 -- English "Group > Page[ > Tab]" parts of a page, read from the rail data above;
--- nil when the page is not reachable from the rail.
-local function NavPathParts(pageKey)
+-- nil when the page is not reachable from the rail. primaryKey (optional): the rail item the page was opened from.
+local function NavPathParts(pageKey, primaryKey)
     local groups, pages = NavigationIndex()
-    local primaryKey = (M.navPrimaryForKey and M.navPrimaryForKey[pageKey]) or pageKey
+    primaryKey = primaryKey or (M.navPrimaryForKey and M.navPrimaryForKey[pageKey]) or pageKey
     local primary = pages[primaryKey]
     if not primary then return nil end
 
@@ -158,13 +159,13 @@ local function NavPathParts(pageKey)
     return parts
 end
 
-function M.GetMenuBreadcrumb(pageKey)
+function M.GetMenuBreadcrumb(pageKey, primaryKey)
     pageKey = tostring(pageKey or "")
     if pageKey == "" or pageKey == "menu_chrome" then return "MSUF menu" end
     if pageKey == "search" then return "MSUF menu > Search" end
     if pageKey == "changelog" then return "MSUF menu > Changelog" end
 
-    local parts = NavPathParts(pageKey)
+    local parts = NavPathParts(pageKey, primaryKey)
     if not parts then return M.GetMenuPageLabel(pageKey) end
     return table.concat(parts, " > ")
 end

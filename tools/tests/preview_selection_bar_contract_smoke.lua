@@ -48,10 +48,13 @@ local editorBar = editorBox._msuf2SelectionBar
 -- W/H are the frame's own fields beside X/Y: visible only while the frame is the selection.
 local function FrameLive(b)
     return b.axisW:IsShown() and b.axisH:IsShown() and b.editW:IsEnabled() and b.editH:IsEnabled() and b.axisX.title:GetText() == "X"
-        and b.axisW.title:GetText() == "W" and b.axisH.title:GetText() == "H" and not b.editX:IsEnabled() and b.editX:GetText() == ""
+        and b.axisW.title:GetText() == (b.frameSize.Reset and "Width" or "W") and b.axisH.title:GetText() == (b.frameSize.Reset and "Height" or "H")
+        and not b.editX:IsEnabled() and b.editX:GetText() == ""
 end
+-- X/Y are back in the slot W/H leave free, also after a size bar (Health bar) hid the frame's position hint.
 local function FrameIdle(b)
     return not b.axisW:IsShown() and not b.axisH:IsShown() and not b.editW:IsEnabled() and not b.editH:IsEnabled()
+        and b.axisX:IsShown() and b.axisY:IsShown()
         and b.editW:GetText() == "" and b.editH:GetText() == ""
 end
 -- The editors show the frame only: the host's compact presentation, the selection bar back on the bottom edge.
@@ -92,11 +95,16 @@ for _, key in ipairs({ "Health", "Anchor", "Opacity", "Visibility", "Name and te
     Settle()
     barHeight = barHeight or editorBar:GetHeight()
     Check(editorBar:GetHeight() == barHeight, "the bar changed its height on " .. key)
-    Check(key == "Whole frame" and FrameLive(editorBar) or key ~= "Whole frame" and FrameIdle(editorBar),
+    -- In the home list the Whole frame and Health bar homes both show the frame's size.
+    local sized = key == "Whole frame" or ui.homes ~= nil and (ui.homeKey == "Whole frame" or ui.homeKey == "Health bar")
+    Check(sized and FrameLive(editorBar) or not sized and FrameIdle(editorBar),
         "W/H do not follow the frame selection on " .. key)
 end
--- UX12 E18: a part without a handle of its own (Health draws on a region) is named on the bar, not "No element selected".
-Check(editorBar.label:GetText() == "Health" and not editorBar.resetButton:IsEnabled(), "a picked part without a handle is not named")
+-- UX12 E18: a part without a handle of its own (Health draws on a region) is named on the bar, not "No element selected";
+-- in the home list the bar names its home.
+local named = editorBar.label:GetText()
+Check((named == "Health" or ui.homes and named == ui.homeKey) and (editorBar.sizeLook and editorBar.resetButton._msuf2Label:GetText() == "Reset size"
+    or not editorBar.resetButton:IsEnabled()), "a picked part without a handle is not named")
 -- Whole frame makes the frame the selection: a selected element does not stay behind it.
 local element = SB.PlacedHandles(editorBox)[1]
 assert(element and SB.SelectHandle(editorBox, element), "the unit editor preview has no element to select")
@@ -831,12 +839,19 @@ end
 local bar = assert(SB.Create(box, deps), "the selection bar was not built")
 M.AddTooltip = addTooltip
 -- UX12 L33 / C8-27: the bar's reset says what it resets (N9). L38: X/Y speak of the part, not of a local offset (N16).
-Check(bar.resetButton._msuf2Label:GetText() == "Reset position" and tips[bar.resetButton][1] == "Reset position",
+-- The reset's tooltip follows the bar: a unit frame's size bar resets the size (its title is read when the tip shows).
+local resetTitle = tips[bar.resetButton][1]
+if type(resetTitle) == "function" then resetTitle = resetTitle() end
+Check(bar.resetButton._msuf2Label:GetText() == "Reset position" and resetTitle == "Reset position",
     "the bar's reset button is not labelled Reset position")
 Check(tips[bar.editX][2]:find("^Moves the selected part left or right%. Positive values move right%.")
     and tips[bar.editY][2]:find("^Moves the selected part up or down%. Positive values move up%."),
     "the X/Y tooltips do not say what they move")
-for _, tip in pairs(tips) do Check(not (tip[1] .. " " .. tip[2]):lower():find("offset"), "a bar tooltip still says offset: " .. tip[1]) end
+local function TipText(value) if type(value) == "function" then return value() end return value end
+for _, tip in pairs(tips) do
+    local title, body = TipText(tip[1]), TipText(tip[2])
+    Check(not (title .. " " .. body):lower():find("offset"), "a bar tooltip still says offset: " .. title)
+end
 local function Select(handle)
     box._selectedHandle = handle
     SB.Refresh(box)

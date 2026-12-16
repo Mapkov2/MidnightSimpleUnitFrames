@@ -66,9 +66,10 @@ function Appearance.Line(ctx, owner, row, priority, setPriorityOption)
             if gf.GetPriorityBaseKind and gf.GetCompiledSpec then
                 local spec = gf.GetCompiledSpec(gf.GetPriorityBaseKind() or "party")
                 local border = spec and spec.border
-                if border then return border.r, border.g, border.b, border.a end
+                -- The color only: its opacity is the Opacity row's (barOutlineColorA), which this swatch does not write.
+                if border then return border.r, border.g, border.b end
             end
-            return 0, 0, 0, 1
+            return 0, 0, 0
         end
         if value == nil then return INHERIT end
         if row[3] == boolValues then return value and "ON" or "OFF" end

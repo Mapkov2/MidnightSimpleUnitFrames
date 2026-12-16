@@ -67,26 +67,15 @@ function UP.ApplyDispelSymbolOffsets(unit, reason)
     return RequestRuntime(unit, reason)
 end
 
-local function UnitAuraEnabled(unit)
-    local a3 = MSUF and MSUF.MSUF_Auras3
-    local model = a3 and a3.MenuModel
-    if not (model and type(model.UnitEnabled) == "function") then return true end
-    return model.UnitEnabled(unit) == true
-end
-
 local function SetDispelMasterValue(unit, key, enabled, reason)
     enabled = enabled and true or false
     local changed = StoreValue(unit, key, enabled)
-    local sensorChanged = false
-    if enabled and not UnitAuraEnabled(unit) then
-        local a3 = MSUF and MSUF.MSUF_Auras3
-        local model = a3 and a3.MenuModel
-        if model and type(model.SetUnitEnabled) == "function" then
-            model.SetUnitEnabled(unit, true)
-            sensorChanged = true
-            if type(M.ShowStatusFeedback) == "function" then
-                M.ShowStatusFeedback("Aura sensor enabled for Dispel. Buff and Debuff icon caps may stay at 0.", "info", 3.0)
-            end
+    -- Turned on, the display gets the unit's Aura sensor; turned off, it leaves the sensor as it is.
+    local parts, sensorChanged = M.AurasParts, false
+    if enabled and parts then
+        sensorChanged = parts.EnableUnitAuraSensor(unit)
+        if sensorChanged and type(M.ShowStatusFeedback) == "function" then
+            M.ShowStatusFeedback("Aura sensor enabled for Dispel. Buff and Debuff icon caps may stay at 0.", "info", 3.0)
         end
     end
     if changed or sensorChanged then RequestRuntime(unit, reason) end

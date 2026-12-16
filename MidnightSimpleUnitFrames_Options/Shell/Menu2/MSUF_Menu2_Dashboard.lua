@@ -864,104 +864,7 @@ function Dashboard.BuildSetupLauncher(state, mainTop, ctx)
     end
     return launcherH
 end
---- The Dashboard's own search field: typed into directly, the way the Assistant
---- card took a question. Matches show under it while typing (the navigation
---- search palette and index), Enter opens the selected one and falls back to
---- the full results page, which the navigation search then shows the query for.
---- Returns the field and its submit function.
-function Dashboard.BuildSearchInput(hero, x, y, w, h)
-    local bridge = M.SearchBridge
-    local input = PixelLayoutRegion(CreateFrame("EditBox", nil, hero, "InputBoxScriptTemplate"))
-    input:SetFontObject("ChatFontNormal")
-    input:SetPoint("TOPLEFT", hero, "TOPLEFT", x, y)
-    input:SetSize(w, h)
-    input:EnableMouse(true)
-    input:SetAutoFocus(false)
-    input:SetMaxLetters(120)
-    input:SetTextInsets(10, 24, 0, 0)
-    T.SkinEditBox(input)
-    T.StyleFontString(input, T.colors.text, 2)
-    input._msuf2RoundedEditFill, input._msuf2RoundedEditEdge =
-        T.CreateSuperellipseLayers(input, "_msuf2DashboardSearchEdit", 2, "BACKGROUND", "BORDER")
-    input:_msuf2PaintEditBox(false)
-    local hint = PixelLayoutRegion(input:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"))
-    hint:SetPoint("LEFT", input, "LEFT", 11, 0)
-    hint:SetPoint("RIGHT", input, "RIGHT", -24, 0)
-    hint:SetJustifyH("LEFT")
-    hint:SetWordWrap(false)
-    T.StyleFontString(hint, T.colors.searchPlaceholder or T.colors.muted, 2)
-    input._msuf2SearchPlaceholder = hint
-    bridge.UpdateSearchPlaceholder(input)
-    local palette = M.CreateNavSearchPalette(hero, input, true)
-    local function ShowMatches()
-        local query = M.TrimText(input:GetText() or "")
-        bridge.ScheduleSearchInputQuery(input, query, false, function(latest) palette:Refresh(latest, false) end)
-        palette:Refresh(query, M.searchResultsPending == true)
-    end
-    if M.AttachSearchClearButton then
-        M.AttachSearchClearButton(input, function(box)
-            bridge.UpdateSearchPlaceholder(box)
-            palette:Hide()
-            bridge.ScheduleSearchInputQuery(box, "", false)
-            if box:HasFocus() then palette:ShowRecent() end
-        end)
-    end
-    local function Submit()
-        local query = M.TrimText(input:GetText() or "")
-        if query == "" then
-            if palette:SubmitRecent() then return end
-            input:SetFocus()
-            return
-        end
-        palette:Submit(query)
-    end
-    input:SetScript("OnTextChanged", function(self, userInput)
-        bridge.UpdateSearchPlaceholder(self)
-        if self._msuf2SyncClearButton then self._msuf2SyncClearButton() end
-        if self._msuf2SearchInternal then return end
-        local query = M.TrimText(self:GetText() or "")
-        if userInput or query ~= "" then ShowMatches() end
-        if query == "" and self:HasFocus() then palette:ShowRecent() end
-    end)
-    input:HookScript("OnEditFocusGained", function(self)
-        bridge.UpdateSearchPlaceholder(self)
-        if bridge.WarmSearchIndex then bridge.WarmSearchIndex() end
-        if M.TrimText(self:GetText() or "") == "" then
-            palette:ShowRecent()
-        else
-            ShowMatches()
-        end
-    end)
-    input:HookScript("OnEditFocusLost", function(self)
-        bridge.UpdateSearchPlaceholder(self)
-        local query = M.TrimText(self:GetText() or "")
-        if query ~= "" and M.searchResultsQuery == query and #(M.searchResults or {}) > 0 then
-            bridge.RememberSearchQuery(query)
-        end
-    end)
-    input:SetScript("OnArrowPressed", function(_, key)
-        if key == "UP" or key == "DOWN" then palette:MoveSelection(key == "UP" and -1 or 1) end
-    end)
-    input:SetScript("OnEnterPressed", Submit)
-    input:SetScript("OnEscapePressed", function(self)
-        self._msuf2SearchInternal = true
-        self:SetText("")
-        self._msuf2SearchInternal = nil
-        if self._msuf2SyncClearButton then self._msuf2SyncClearButton() end
-        palette:Hide()
-        self:ClearFocus()
-    end)
-    -- The start page opens empty again, like the Assistant input after a send.
-    hero:HookScript("OnHide", function()
-        if palette:IsShown() then palette:Hide() end
-        input._msuf2SearchInternal = true
-        input:SetText("")
-        input._msuf2SearchInternal = nil
-        if input._msuf2SyncClearButton then input._msuf2SyncClearButton() end
-    end)
-    return input, Submit
-end
---- The search card greets by the player's local time of day: morning from 5,
+--- The greeting card greets by the player's local time of day: morning from 5,
 --- midday from 12, afternoon from 14, evening from 18 and night from 22 until 5.
 --- Each greeting is one translated sentence with the character name in it.
 local SEARCH_GREETINGS = {
@@ -995,9 +898,10 @@ function Dashboard.SearchGreeting(hour)
     return M.Format(key, name)
 end
 
+--- The search lives in the window header now; the card keeps the greeting.
 function Dashboard.BuildSearchHero(state, mainTop, ctx)
     local mainW = state.mainW
-    local heroH = mainW < 390 and 174 or 156
+    local heroH = 76
     local hero = Card(state.root, "", state.x0, mainTop, mainW, heroH, T.colors.glassHost, T.colors.cardBorder)
     ApplyDashboardHeroGradient(hero, heroH)
     Kicker(hero, "MSUF", 22, -20)
@@ -1006,19 +910,9 @@ function Dashboard.BuildSearchHero(state, mainTop, ctx)
     local function RefreshGreeting() T.SetTranslatedText(title, Dashboard.SearchGreeting()) end
     RefreshGreeting()
     if ctx and ctx.AddRefresher then ctx:AddRefresher(RefreshGreeting) end
-    W.Text(hero, "Search settings and help in your own words.", 22, -72, mainW - 44, T.colors.muted)
-    local submitW = 96
-    local inputY = -heroH + 52
-    local input, submit = Dashboard.BuildSearchInput(hero, 22, inputY, mainW - 54 - submitW, 30)
-    input:SetPoint("TOPRIGHT", hero, "TOPRIGHT", -32 - submitW, inputY)
-    local search = Button(hero, "Search", 0, inputY, submitW, 30, function()
-        if DirectCombatLocked() then return end
-        submit()
-    end, "primary", "search.open", "navigation", { navigationKey = "search" })
-    AnchorRight(search, hero, 22, inputY)
     return heroH
 end
---- Compact MSUF Suite card between the search hero and the collapsed cards.
+--- Compact MSUF Suite card between the greeting card and the collapsed cards.
 --- It is built only while the Suite reports an overview, so nothing is promoted
 --- when the Suite is not installed. Returns its height, 0 when there is no card.
 function Dashboard.BuildSuiteCard(state, ctx, top)

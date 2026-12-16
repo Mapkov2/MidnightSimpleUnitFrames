@@ -262,7 +262,8 @@ function M.FocusRequestedSection(pageKey, opts)
         for key, value in pairs(opts or {}) do focusOpts[key] = value end
         focusOpts.persist = true
     end
-    local focused = W.FocusCollapsibleSection(section, focusOpts)
+    -- An editor resolver has already revealed its home when it returns the inspector.
+    local focused = entry.editorUI and section == entry.editorUI.inspector or W.FocusCollapsibleSection(section, focusOpts)
     if focused then ConsumeMenuFocusRequest(req) end
     return focused
 end
@@ -769,7 +770,7 @@ end
 --- Open and close entry points, the header click and hover scripts, and the
 --- search record of the section's expand toggle.
 function PageBuilderStages.WireAccordionHeader(entry, ctx, title, collapseHintClickState, RefreshHeaderLayout, RefreshHeaderTone)
-    local header, sectionId = entry.header, entry.sectionId
+    local header = entry.header
     local function SetSectionOpenImmediate(value)
         return PageBuilderStages.SetAccordionOpen(entry, value, false)
     end
@@ -801,6 +802,10 @@ function PageBuilderStages.WireAccordionHeader(entry, ctx, title, collapseHintCl
     header:HookScript("OnEnter", function() RefreshHeaderTone(true) end)
     header:HookScript("OnLeave", function() RefreshHeaderTone(false) end)
     header:HookScript("OnSizeChanged", RefreshHeaderLayout)
+    W.RegisterSectionToggle(entry, ctx, title)
+end
+function W.RegisterSectionToggle(entry, ctx, title)
+    local header, sectionId = entry.header, entry.sectionId
     if type(M.RegisterSearchWidget) == "function" then
         local pageToken = tostring(ctx.key or "page"):lower():gsub("[^%w_]+", "."):gsub("^%.*", ""):gsub("%.*$", "")
         local sectionToken = sectionId:lower():gsub("[^%w_]+", "."):gsub("^%.*", ""):gsub("%.*$", "")
@@ -821,7 +826,7 @@ function PageBuilderStages.WireAccordionHeader(entry, ctx, title, collapseHintCl
                 kind = "toggle",
                 historyMode = "none",
                 get = function() return entry.open == true end,
-                set = SetSectionOpenImmediate,
+                set = entry.SetOpenImmediate,
             },
         })
         M.ControlSchema.Owned(header, pageToken, "sectionNavigation")

@@ -508,7 +508,7 @@ end
 
 -- LibSharedMedia's own list, sorted in place as other readers have always seen it. It only changes when a texture
 -- registers or another addon reorders it, so the sort runs only when the list differs from the order it last left.
-local sortedStatusbarNames = {}
+local sortedStatusbarNames, statusbarListRevision = {}, 0
 local function SortStatusbarNames(names)
     local count = #names
     if count == #sortedStatusbarNames then
@@ -519,12 +519,11 @@ local function SortStatusbarNames(names)
     table.sort(names, StatusbarNameLess)
     local copy = {}
     for i = 1, count do copy[i] = names[i] end
-    sortedStatusbarNames = copy
+    sortedStatusbarNames, statusbarListRevision = copy, statusbarListRevision + 1
 end
 
-local function StatusBarTextureItems(followText)
+local function BuildStatusbarItems(followText, lsm, names)
     local out, used = {}, {}
-    local lsm = GetStatusbarLSM()
     if followText then
         out[#out + 1] = { value = "", text = followText }
         used[""] = true
@@ -535,22 +534,18 @@ local function StatusBarTextureItems(followText)
         AddStatusbarItem(out, used, item.key, item.key, item.path, false)
     end
 
-    if lsm and type(lsm.List) == "function" then
-        local names = lsm:List("statusbar")
+    if names then
         local hash
         if type(lsm.HashTable) == "function" then
             local h = lsm:HashTable("statusbar")
             if type(h) == "table" then hash = h end
         end
-        if type(names) == "table" then
-            SortStatusbarNames(names)
-            for i = 1, #names do
-                local name = names[i]
-                if type(name) == "string" and name ~= "" then
-                    local texture = type(hash) == "table" and hash[name] or nil
-                    texture = texture or FetchStatusbarTexture(lsm, name)
-                    AddStatusbarItem(out, used, name, name, texture, false)
-                end
+        for i = 1, #names do
+            local name = names[i]
+            if type(name) == "string" and name ~= "" then
+                local texture = type(hash) == "table" and hash[name] or nil
+                texture = texture or FetchStatusbarTexture(lsm, name)
+                AddStatusbarItem(out, used, name, name, texture, false)
             end
         end
     end
@@ -558,6 +553,21 @@ local function StatusBarTextureItems(followText)
     return out
 end
 
+-- The list is the same until a texture registers (the sort above notices): every dropdown refresh reads it, so it is built once per
+-- list and follow text and handed out as it is. Readers do not change it (a reader that rewrites values copies the items).
+local builtStatusbarItems = {}
+local function StatusBarTextureItems(followText)
+    local lsm = GetStatusbarLSM()
+    local names = lsm and type(lsm.List) == "function" and lsm:List("statusbar")
+    names = type(names) == "table" and names or nil
+    if names then SortStatusbarNames(names) end
+    local key = followText or false
+    local built = builtStatusbarItems[key]
+    if built and built.lsm == lsm and built.revision == statusbarListRevision then return built.out end
+    local out = BuildStatusbarItems(followText, lsm, names)
+    builtStatusbarItems[key] = { out = out, lsm = lsm, revision = statusbarListRevision }
+    return out
+end
 MSUF.UI = MSUF.UI or {}
 MSUF.UI.StatusBarTextureItems = StatusBarTextureItems
 ExportPublic("MSUF_StatusBarTextureItems", StatusBarTextureItems)

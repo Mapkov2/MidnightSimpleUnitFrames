@@ -27,13 +27,25 @@ local function ThemedFont(parent, T, template, colorKey, fallbackColor)
     end
     return font or PixelLayoutRegion(parent:CreateFontString(nil, "OVERLAY", template))
 end
--- A popup panel from the theme (or a flat backdrop frame) in the dialog strata.
+-- A popup panel from the theme (or a flat backdrop frame) in the dialog strata. Escape closes only the popup.
 local function CreatePreviewPopup(M2, name, width, height)
     local popup
     popup = M2.CreateMenuPopupPanel(UIParent, { name = name, glass = "popup" })
     popup:SetSize(width, height)
     popup:SetFrameStrata("FULLSCREEN_DIALOG")
     popup:EnableMouse(true)
+    -- Propagation cannot change in combat, so a popup opened there takes no keys at all.
+    popup:HookScript("OnShow", function(self)
+        local keys = not InCombatLockdown()
+        self:EnableKeyboard(keys)
+        if keys then self:SetPropagateKeyboardInput(true) end
+    end)
+    popup:SetScript("OnKeyDown", function(self, key)
+        if InCombatLockdown() then return end
+        if key == "ESCAPE" then self:Hide() end
+        self:SetPropagateKeyboardInput(key ~= "ESCAPE")
+    end)
+    popup:Hide() -- a new frame is already shown, so the first Show would skip OnShow
     return popup
 end
 -- A 24 px popup button: the widget kit's top button, else the theme's, else a bare backdrop button.

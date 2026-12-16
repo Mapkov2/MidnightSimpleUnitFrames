@@ -1538,6 +1538,11 @@ function W.Dropdown(section, label, values, width, opts)
         local meta = self._msuf2SearchMeta
         if meta and dynamic then M.RegisterSearchWidget(self, meta) end
     end
+    -- The text the field shows for a value (an undo step names a pick with it); nil for a value it does not list.
+    function btn:TextFor(value)
+        local item = FindDropdownItem(self, value)
+        return item and DropdownItemText(item) or nil
+    end
     function btn:UseCompactValueInsets()
         self._msuf2CompactValueInsets = true
         self._msuf2Chevron:SetPoint("RIGHT", self, "RIGHT", -8, 0)

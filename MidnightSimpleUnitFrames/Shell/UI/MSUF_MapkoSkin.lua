@@ -143,6 +143,47 @@ local function GetCachedColor(token)
     return c[1], c[2], c[3], c[4]
 end
 
+-- A label on an active or primary fill reads on both ends of the fill as the skin draws it: the "active" token, and with
+-- the appearance's gradient on, the way toward "blue" by its strength; each at the control opacity over the background.
+-- The first of the light tokens, then white or black, that clears 4.5:1 against both; else the best of them.
+local function Linear(c) if c <= 0.03928 then return c / 12.92 end return ((c + 0.055) / 1.055) ^ 2.4 end
+local function Luminance(r, g, b) return 0.2126 * Linear(r) + 0.7152 * Linear(g) + 0.0722 * Linear(b) end
+local ON_FILL = { "title", "text", { 1, 1, 1, 1 }, { 0, 0, 0, 1 } }
+local onFill, onFillGen = {}, nil
+local function FillLuminance(r, g, b, a)
+    local br, bg, bb = GetCachedColor("background")
+    a = math.max(0, math.min(1, (a or 1) * (tonumber(appearance.controlOpacity) or 1)))
+    return Luminance(r * a + br * (1 - a), g * a + bg * (1 - a), b * a + bb * (1 - a))
+end
+local function FillEnds()
+    local r, g, b, a = GetCachedColor("active")
+    if appearance.gradient ~= true then
+        local l = FillLuminance(r, g, b, a)
+        return l, l
+    end
+    local s = tonumber(appearance.gradientStrength) or 1
+    local tr, tg, tb, ta = GetCachedColor("blue")
+    a, ta = a or 1, ta or 1
+    return FillLuminance(r, g, b, a), FillLuminance(r + (tr - r) * s, g + (tg - g) * s, b + (tb - b) * s, a + (ta - a) * s)
+end
+local function OnFillColor()
+    if onFillGen == appearanceGen then return onFill end
+    onFillGen = appearanceGen
+    local fillA, fillB = FillEnds()
+    local best = -1
+    for i = 1, #ON_FILL do
+        local c = ON_FILL[i]
+        local r, g, b, a
+        if type(c) == "string" then r, g, b, a = GetCachedColor(c) else r, g, b, a = c[1], c[2], c[3], c[4] end
+        local l = Luminance(r, g, b)
+        local ratio = math.min((math.max(l, fillA) + 0.05) / (math.min(l, fillA) + 0.05),
+            (math.max(l, fillB) + 0.05) / (math.min(l, fillB) + 0.05))
+        if ratio > best then best, onFill[1], onFill[2], onFill[3], onFill[4] = ratio, r, g, b, a or 1 end
+        if ratio >= 4.5 then break end
+    end
+    return onFill
+end
+
 function Skin.Surface(target, role, paint, a, b, rank)
     local record = Record(target, "surface", paint, a, b, rank)
     if not record or not active then return false end
@@ -166,6 +207,10 @@ function Skin.Surface(target, role, paint, a, b, rank)
         if record.focused ~= focused then
             client:SetActive(target, focused)
             record.focused = focused
+            -- A focused field takes the active fill: its typed text follows the label rule of active controls.
+            if target.SetTextColor then
+                if focused then target:SetTextColor(unpack(OnFillColor())) else target:SetTextColor(GetCachedColor("text")) end
+            end
         end
     end
     return true
@@ -212,13 +257,15 @@ function Skin.Button(button, selected, hover, paint)
     Suppress(button, record, buttonKeys)
     local label = button._msuf2Label or button._label
     if label and label.SetTextColor then
+        -- A selected tab's label sits on the active fill even when a sliding selection surface draws that fill.
+        local onActive = enabled and not nav and (selected == true or role == "buttonPrimary")
         local token = not enabled and "disabled" or role == "buttonDanger" and "danger"
-            or role == "buttonSuccess" and "success" or "text"
+            or role == "buttonSuccess" and "success" or onActive and "onFill" or "text"
         if enabled and button._msuf2LabelColor then
             record.textToken = nil
         elseif record.textToken ~= token or record.textGen ~= appearanceGen or record.textLabel ~= label then
             record.textToken, record.textGen, record.textLabel = token, appearanceGen, label
-            label:SetTextColor(GetCachedColor(token))
+            if token == "onFill" then label:SetTextColor(unpack(OnFillColor())) else label:SetTextColor(GetCachedColor(token)) end
         end
     end
     return true

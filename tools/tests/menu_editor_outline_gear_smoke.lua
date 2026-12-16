@@ -135,12 +135,22 @@ local function CheckScope(ui, scope, group)
             World.OpenSections(ui)
             for _, setting in ipairs(part.settings or {}) do
                 local widget = ui.unitEditorWidgets[setting.key]
-                -- A color the part's palette sets has no row (EditorRows.InPalette): its gear sits beside the palette's button.
-                local access = ui.inPalette and ui.inPalette[setting]
+                -- A home lists a part's rows over several homes: a row outside the open one is revealed where it lives.
+                if ui.homes and not (widget and widget:IsVisible()) and ui:Reveal(scope, part.key, setting) then
+                    mw:RunTimers()
+                    widget = ui.unitEditorWidgets[setting.key]
+                end
+                -- A color the part's palette sets has no row (EditorRows.InPalette): its gear sits beside the palette's button. A
+                -- home's color sits behind the dots of its section (Widgets_ContextColors' rule), its gear beside them.
+                local dots = ui.homes and ui.colorDots and ui.colorDots[setting]
+                -- The dots carry the gear of a color usable now, else of one that waits (UnitEditorHomes' GearRows).
+                local d = dots and dots.dots
+                local offered = d and (d.offered and d.offered[1] and d.offered or d.gearRows) or not dots and ui.inPalette
+                local access = offered and offered[setting]
                 -- One gear serves the palette: it is the gear of the color it opens on.
                 if access then
                     -- A painter's declaration names its setting; its row's schema lists the keys that setting writes.
-                    local beside, declared = ui.headerPalette._msuf2OutlineGear, access.declaration
+                    local beside, declared = (dots or ui.headerPalette)._msuf2OutlineGear, access.declaration
                     local writes = declared.writes or declared.setting and M.ControlSchema.Writes(declared.setting)
                     local key = writes and writes.keys[1]
                     local own = key and beside and beside:IsShown()
@@ -174,20 +184,26 @@ end
 
 assert(M.Open("home"))
 mw:RunTimers()
-Click(assert(M.navButtons.frame_defaults))
+-- Frame Defaults is behind All frames > Customize every detail (the rail item is gone).
+Click(assert(M.navButtons.uf_player))
+mw:RunTimers()
+Click(assert(M.cache.looks_units.looksUI.customize))
 mw:RunTimers()
 local dui = assert(M.cache.frame_defaults.editorUI)
 Size(dui)
 CheckScope(dui, "all frames", false)
 Click(assert(M.navButtons.uf_player))
 mw:RunTimers()
+-- The rail comes back to the All frames tab (its editor was shown last): Player is the next tab.
+Click(assert(M.cache.looks_units.looksUI.selector.buttons[2]))
+mw:RunTimers()
 local ui = assert(M.cache.uf_editor.editorUI)
 Size(ui)
-for _, tab in ipairs(ui.selector.values) do CheckScope(ui, tab.value, false) end
+for _, tab in ipairs(ui.selector.values) do if not tab.page then CheckScope(ui, tab.value, false) end end
 local gui = assert(M.GroupEditor.Open("party"))
 mw:RunTimers()
 Size(gui)
-for _, tab in ipairs(gui.selector.values) do CheckScope(gui, tab.value, true) end
+for _, tab in ipairs(gui.selector.values) do if not tab.page then CheckScope(gui, tab.value, true) end end
 assert(count == COUNTS[client], client .. ": " .. count .. " rows carry a gear, " .. COUNTS[client] .. " expected")
 
 local wantedPins = 0

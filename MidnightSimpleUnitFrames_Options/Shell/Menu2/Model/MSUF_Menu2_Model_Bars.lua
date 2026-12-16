@@ -18,14 +18,14 @@ local VT = M.ValueTextList
 local floor = math.floor
 local max = math.max
 local min = math.min
-local UNITFRAME_DISPEL_AURA_UNITS = { "player", "target", "focus", "boss", "arena" }
+local UNITFRAME_DISPEL_AURA_UNITS = { "player", "target", "focus", "pet", "boss", "arena" }
 local SLANTED_PRESET_UNITS = { "player", "target", "targettarget", "focus", "focustarget", "pet", "pettarget", "boss", "arena" }
 local SLANTED_PRESET_GROUPS = { "gf_party", "gf_raid", "gf_mythicraid" }
 local SLANTED_DIRECTION_VALUES = VT(
     "RIGHT_DOWN", "Right edge: lower corner", "RIGHT_UP", "Right edge: upper corner",
     "LEFT_DOWN", "Left edge: lower corner", "LEFT_UP", "Left edge: upper corner",
     "BOTH_DOWN", "Both edges: lower corners", "BOTH_UP", "Both edges: upper corners")
-local SLANTED_SCOPED_DIRECTION_VALUES = VT("DEFAULT", "Same as Frame Defaults")
+local SLANTED_SCOPED_DIRECTION_VALUES = VT("DEFAULT", "Same as All frames")
 for i = 1, #SLANTED_DIRECTION_VALUES do
     SLANTED_SCOPED_DIRECTION_VALUES[#SLANTED_SCOPED_DIRECTION_VALUES + 1] = SLANTED_DIRECTION_VALUES[i]
 end
@@ -392,8 +392,8 @@ local function SupportedUnitFrameAuraUnits()
     supportedUnitFrameAuraUnits = supported
     return supported
 end
-local function UnitFrameAuraScopeUnits()
-    local scope = CurrentBarsScope()
+local function UnitFrameAuraScopeUnits(scope)
+    scope = scope or CurrentBarsScope()
     local units = SupportedUnitFrameAuraUnits()
     if scope == "shared" then return #units > 0 and units or nil end
     for i = 1, #units do
@@ -401,19 +401,16 @@ local function UnitFrameAuraScopeUnits()
     end
     return nil
 end
-local function EnsureUnitFrameAuraSensorsForScope()
-    local a3 = MSUF and MSUF.MSUF_Auras3
-    local model = a3 and a3.MenuModel
-    if not (model and type(model.UnitEnabled) == "function" and type(model.SetUnitEnabled) == "function") then return false end
-    local units, changed = UnitFrameAuraScopeUnits(), false
-    if not units then return false end
+-- A Dispel border turned on (its row, All frames, a reset or a copy) gives each unit of scope (nil: the Bars scope; "shared":
+-- every unit) that now shows a Dispel display its Aura sensor (Model_Auras EnsureUnitAuraSensor). db: the Copy window's
+-- private profile instead of the saved one.
+local function EnsureUnitFrameAuraSensorsForScope(scope, db)
+    local units, changed = UnitFrameAuraScopeUnits(scope), false
+    if not (units and M.AurasParts) then return false end
     for i = 1, #units do
-        if model.UnitEnabled(units[i]) ~= true then
-            model.SetUnitEnabled(units[i], true)
-            changed = true
-        end
+        changed = M.AurasParts.EnsureUnitAuraSensor(units[i], db) or changed
     end
-    if changed and type(M.ShowStatusFeedback) == "function" then
+    if changed and not db and type(M.ShowStatusFeedback) == "function" then
         M.ShowStatusFeedback("Aura sensor enabled for Dispel. Buff and Debuff icon caps may stay at 0.", "info", 3.0)
     end
     return changed
@@ -727,18 +724,20 @@ local OUTLINE_COLOR_STATE_FIELDS = {
     "hlOverride", "barOutlineColorMode", "barOutlineColorR", "barOutlineColorG", "barOutlineColorB", "barOutlineColorA",
 }
 
-local function SetOutlineRGB(entry, r, g, b)
+-- The opacity has its own row: a colour pick keeps it and seeds only a missing shared one (seedAlpha).
+local function SetOutlineRGB(entry, r, g, b, seedAlpha)
     if entry.barOutlineColorR == r and entry.barOutlineColorG == g and entry.barOutlineColorB == b
-        and entry.barOutlineColorA == 1 and entry.barOutlineColorMode == nil then return false end
+        and entry.barOutlineColorMode == nil then return false end
     entry.barOutlineColorMode = nil
-    entry.barOutlineColorR, entry.barOutlineColorG, entry.barOutlineColorB, entry.barOutlineColorA = r, g, b, 1
+    entry.barOutlineColorR, entry.barOutlineColorG, entry.barOutlineColorB = r, g, b
+    if seedAlpha and entry.barOutlineColorA == nil then entry.barOutlineColorA = 1 end
     return true
 end
 local function SetOutlineColorForScope(r, g, b, scope)
     r, g, b = tonumber(r) or 0, tonumber(g) or 0, tonumber(b) or 0
     scope = scope or CurrentBarsScope()
     local keys = ScopeDBKeys(scope)
-    if scope == "shared" or not keys then return SetOutlineRGB(G(), r, g, b) end
+    if scope == "shared" or not keys then return SetOutlineRGB(G(), r, g, b, true) end
     local db, changed = DB(), false
     for i = 1, #keys do
         local key = keys[i]
@@ -746,7 +745,8 @@ local function SetOutlineColorForScope(r, g, b, scope)
         local entry = db[key]
         changed = SetOutlineRGB(entry, r, g, b) or changed
         if GP.IsFrameScope(key) then
-            for j = 2, #OUTLINE_COLOR_STATE_FIELDS do
+            -- The last field, the opacity, keeps its owner: an inherited one stays inherited.
+            for j = 2, #OUTLINE_COLOR_STATE_FIELDS - 1 do
                 local field = OUTLINE_COLOR_STATE_FIELDS[j]
                 changed = not MSUF.UF.BarKeyOwned(entry, field) or changed
                 GP.SetBarKeyOwner(entry, field, true)

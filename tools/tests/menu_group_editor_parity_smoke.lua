@@ -216,9 +216,11 @@ ui:SetScope("pets")
 core.GF.GetConf("party").enabled = false
 ui:SelectPart("party")
 Fit(ui)
-Check(ui.actionsNote == note and note:IsShown() and note:GetText() == M.Tr("Enable the group to use these frames."),
+-- Pets keep the parts list and its pooled note; the group homes show their notes in the home's action strip.
+local plain = ui.actionsNote
+Check(plain and plain:IsShown() and plain:GetText() == M.Tr("Enable the group to use these frames."),
     "the disabled group did not show its plain note")
-Check(not Painted(note, warning), "the plain group note kept the warning colour")
+Check(not Painted(plain, warning), "the plain group note kept the warning colour")
 party.enabled = true
 ui:SetScope("party")
 ui:SelectPart("Target Highlight")
@@ -227,7 +229,12 @@ Check(Painted(ui.actionsNote, warning), "the warning colour did not come back wi
 db.general.castbarTargetBackend = "HIDE"
 local unitUI = M.EditorPilot.Open("target", "Castbar")
 Fit(unitUI)
-local castbarNote = unitUI.actionsNote
+-- A home shows its parts' notes at the top of its action strip; the parts list keeps them under the title.
+local strip
+for key, widget in pairs(unitUI.homes and unitUI.currentRows.widgets or {}) do
+    if type(key) == "string" and key:find("^actions:") and widget:IsShown() then strip = widget end
+end
+local castbarNote = strip and strip.note or not unitUI.homes and unitUI.actionsNote
 Check(castbarNote and castbarNote:IsShown() and castbarNote:GetText():find("castbar is off", 1, true), "the castbar note did not show")
 Check(not Painted(castbarNote, warning), "the castbar note is drawn in the warning colour")
 Check(castbarNote ~= note, "the unit and group editors share a note label")
@@ -250,4 +257,14 @@ Check(ui.actionsNote and ui.actionsNote:IsShown() and ui.actionsNote:GetText():f
 Check(ui.mod.adapter.SetPresence(textPart, "party", true), "the status text switch did not turn on")
 ui:RefreshSelection()
 Check(not (ui.actionsNote and ui.actionsNote:IsShown()), "the status text kept its off note after it was switched on")
+-- 5. A search with no match typed in Pets (a parts list with its field) does not follow into Party's homes, which hide the field.
+ui = M.GroupEditor.Open("pets")
+Fit(ui)
+ui.search:SetText("zzzz no such part")
+World.FireScript(ui.search, "OnTextChanged")
+Settle()
+Check(#ui.listEntries == 0, "the Pets search for nothing still lists parts")
+Check(ui:SetScope("party") or ui.scope == "party", "no Party scope")
+Fit(ui)
+Check((ui.query or "") == "" and ui.search:GetText() == "" and #ui.listEntries > 0, "the hidden Pets search still filters Party's homes")
 print("menu_group_editor_parity_smoke: " .. flavor .. " passed (" .. checks .. " checks)")

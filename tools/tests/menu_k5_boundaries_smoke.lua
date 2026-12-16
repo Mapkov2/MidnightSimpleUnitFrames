@@ -5,7 +5,6 @@ for _, path in ipairs({ "MSUF_Menu2_EditorRoutes.lua",
     "Preview/MSUF_Menu2_GroupPreview_Render.lua",
     "Model/MSUF_Menu2_Model_UnitVisual_Power.lua",
     "Model/MSUF_Menu2_Model_UnitVisual_Castbar.lua", "Model/MSUF_Menu2_Model_UnitSections_Page.lua",
-    "Tools/MSUF_Menu2_Tools_UnitSections_Page.lua",
     "Preview/MSUF_Menu2_GroupPreview_Auras.lua", "Preview/MSUF_Menu2_GroupPreview_Frame.lua", "Preview/MSUF_Menu2_GroupPreview_Spells.lua" }) do
     local file = assert(io.open(base .. path, "rb"))
     local source = file:read("*a"):gsub("\r\n", "\n")

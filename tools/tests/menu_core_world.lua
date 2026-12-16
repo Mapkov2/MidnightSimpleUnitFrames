@@ -92,6 +92,9 @@ local function InstallClientScriptBindings(Methods, nativeButtons)
         Methods.Click = function(self, button) return FireScript(self, "OnClick", button or "LeftButton") end
         return
     end
+    -- Kept, not acted on: a test reads it where the client would run OnEnter and OnLeave on a disabled button.
+    Methods.SetMotionScriptsWhileDisabled = function(self, on) self._motionScriptsWhileDisabled = on == true end
+    Methods.GetMotionScriptsWhileDisabled = function(self) return self._motionScriptsWhileDisabled == true end
     Methods.Click = function(self, button, down)
         if self.IsEnabled and not self:IsEnabled() then return end
         button, down = button or "LeftButton", down == true

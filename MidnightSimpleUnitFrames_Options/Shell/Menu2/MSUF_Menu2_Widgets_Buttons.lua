@@ -761,6 +761,9 @@ do
         c[1].target, c[2].target, c[3].target, c[4].target = x, y, width, height
         PaintSurface(driver, button, true, snap == true)
         driver.art:Show()
+        -- The label stays above the sliding fill, whatever levels the bar's frames took since (a raised page header).
+        local host, over = button._msuf2MotionForeground, driver.art:GetFrameLevel() + 1
+        if host and host:GetFrameLevel() < over then host:SetFrameLevel(over) end
         if changed or snap or restored or not selection.seeded then
             StartMotion(driver, not restored and (snap or not selection.seeded))
         end

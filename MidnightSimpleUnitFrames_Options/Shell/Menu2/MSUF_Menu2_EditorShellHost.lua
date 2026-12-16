@@ -99,7 +99,7 @@ function host.EditorTopBar.Header(ctx, builder, mod, opts)
         end
     end
     local rightWidth = M.EditorShell.LayoutWidth() + actionWidth + secondaryWidth + 3 * M.Theme.spacing.sm + 8
-    local values = mod.adapter.ScopeTabs(ui)
+    local values = mod.adapter.HeaderTabs and mod.adapter.HeaderTabs(ui) or mod.adapter.ScopeTabs(ui)
     local subtitle = mod.adapter.HeaderSubtitle and mod.adapter.HeaderSubtitle(ui) or nil
     local head
     if subtitle and #values <= 1 then
@@ -156,9 +156,12 @@ local function SetParts(ui)
     ui.modeByScope[ui.scope] = ui.modeByScope[ui.scope] or {}
     local parts = ui.mod.adapter.Parts(ui.scope, ui)
     ui.parts, ui.partByKey, ui.searchRecords = parts, {}, {}
+    -- An editor whose adapter has homes (the unit frames) lists those in place of its parts.
+    ui.homes = ui.mod.adapter.Homes and ui.mod.adapter.Homes(ui.scope) or nil
     for _, part in ipairs(parts) do ui.partByKey[part.key] = part end
     if not ui.partByKey[ui.inspectedKey] then
-        local default = ui.mod.adapter.DefaultPart and ui.mod.adapter.DefaultPart(ui.scope) or ui.mod.spec.global
+        local default = ui.homes and M.UnitEditorHomes.RememberedPart(ui)
+            or ui.mod.adapter.DefaultPart and ui.mod.adapter.DefaultPart(ui.scope) or ui.mod.spec.global
         ui.inspectedKey = ui.partByKey[default] and default or parts[1] and parts[1].key
     end
     ui.matchesDirty = true
@@ -209,6 +212,8 @@ function host.InitEditor(ui, spec, setScope)
         if not setting then self.revealSetting = nil end
         if self.inspectedSetting ~= setting then self.refreshEditorControls = true end
         self.inspectedKey, self.inspectedSetting, self.partForScope[self.scope] = key, setting, key
+        -- A home keeps its place while the focus moves between its parts; only another home starts at the top.
+        if self.homes then changed = M.UnitEditorHomes.Place(self, part, setting, show ~= nil and not self.switchSelect) end
         if changed and self.scope == "all frames" and self.headerSecondaryAction then
             W.SetControlEnabled(self.headerSecondaryAction, part.hasDefaults == true)
         end
@@ -248,7 +253,17 @@ function host.InitEditor(ui, spec, setScope)
             M.EditorPilot.Flash(self.headerPalette)
             return true
         end
-        if ok and record and record == self.partByKey[key].presence and not self.partByKey[key].sidebarParent then
+        -- A home's color sits behind the dots on its section's heading (UnitEditorHomes): the reveal shows and flashes them.
+        local dots = ok and record and self.colorDots and self.colorDots[record]
+        if dots then
+            self.revealSetting = nil
+            M.UnitEditorHomes.ShowDots(self, dots)
+            M.EditorPilot.Flash(dots)
+            return true
+        end
+        local landing = self.partByKey[key]
+        if ok and record and record == landing.presence and not landing.sidebarParent
+            and not (self.homes and not self.homes.switchOf[landing]) then
             self.revealSetting = nil
             return panels.List.RevealPresence(self, self.partByKey[key])
         end

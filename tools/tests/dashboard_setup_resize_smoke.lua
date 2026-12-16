@@ -103,14 +103,16 @@ local function CheckButton(label, inset)
     if inset then assert(right == cardWidth - inset, label .. " lost right alignment") end
     return left, right, select(5, button:GetPoint()), card
 end
+-- The one search field is the window header's: the Dashboard keeps its greeting card above setup, without a field of its own.
 local function CheckSearch()
-    local searchX, _, _, hero = CheckButton("Search", 22)
+    local wrapper = M.cache.home.wrapper
+    local hero = assert(Find(wrapper, function(child) return child._msuf2SearchGreeting ~= nil end), "missing greeting card")
     local launcher = assert(Button("Frame presets")):GetParent()
     assert(select(5, hero:GetPoint()) - hero:GetHeight() >= select(5, launcher:GetPoint()) + 8,
-        "search must be above setup on the regular dashboard")
-    local field = assert(Find(hero, function(child) return child:GetObjectType() == "EditBox" end))
-    local left, right = Span(field, width - 44)
-    assert(left == 22 and right + 10 == searchX, "search input and submit must resize together")
+        "the greeting must be above setup on the regular dashboard")
+    assert(not Find(wrapper, function(child) return child._msuf2SearchPlaceholder ~= nil end),
+        "the Dashboard built its own search field")
+    assert(not Button("Search"), "the Dashboard kept its Search button")
 end
 
 local function CheckChangelog()
@@ -261,6 +263,9 @@ do
         local text = table.concat(lines, " ")
         assert(text:find(tostring(2 - i), 1, true) and text:find(tostring(i), 1, true),
             "stale history on hover after undo " .. i .. ": " .. text)
+        local strip = M.historyControls
+        assert(strip.label:GetText() == (i < 2 and "Last change: Calendar" or "") and not strip.undoAll:IsShown()
+            and not strip.count:IsShown(), "history strip shows a wrong last change or a session count without changes")
         if i == 2 then assert(not text:find("Mail", 1, true), "empty undo shows the next redo") end
     end
     hovered, lines = M.historyControls.redo, {}
@@ -280,7 +285,16 @@ do
     assert(resets == 0 and asked.text:find("3", 1, true), "Shift-click on Undo must count the changes before undoing them")
     asked.onAccept()
     assert(resets == 1, "the Shift-click answer did not undo the session")
-    M.GetHistoryState, M.ResetHistorySession, mw.env.IsShiftKeyDown = state, reset, shift
+    mw.env.IsShiftKeyDown = shift
+    M.GetHistoryState = function() return { canResetAll = true, sessionUndoCount = 1, undoCount = 4, redoCount = 0 } end
+    M.RefreshHistoryControls()
+    local strip = M.historyControls
+    assert(strip.undoAll:IsShown() and strip.count:GetText() == "1 change since you opened the menu",
+        "the strip lacks Undo all or a singular session count")
+    strip.undoAll:Click()
+    Answer("Undo all").onAccept()
+    assert(resets == 2, "the Undo all answer did not undo the session")
+    M.GetHistoryState, M.ResetHistorySession = state, reset
     M.RefreshHistoryControls()
 end
 M.ShowPrompt = showPrompt

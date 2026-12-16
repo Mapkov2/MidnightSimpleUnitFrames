@@ -238,6 +238,14 @@ Pick(unitUI, "Power Text")
 local function Mode(field, mode)
     for _, row in ipairs(unitUI.partByKey["Power Text"].settings) do
         if row.savedKey == "player.powerText" .. field then
+            -- A home builds a closed section's rows when it opens: the player opens the slot sections (a row reveal would move
+            -- the preview's focus to that slot).
+            if unitUI.homes and not (unitUI.unitEditorWidgets[row.key] and unitUI.unitEditorWidgets[row.key]:IsVisible()) then
+                unitUI.inspectorPanel:SetSize(380, 3000)
+                unitUI:Layout()
+                World.OpenSections(unitUI)
+                Flush()
+            end
             local control = assert(unitUI.unitEditorWidgets[row.key])
             assert(control:IsEnabled())
             control._msuf2CommandAction.set(mode)

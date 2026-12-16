@@ -212,15 +212,29 @@ M.CancelQueuedMenuRefresh = CancelQueuedMenuRefresh
 local function WidgetHistoryLabel(ctx, widget, fallback)
     if widget and widget._msuf2EditorHistoryWidget then widget = widget._msuf2EditorHistoryWidget end
     local fs = widget and (widget._msuf2Title or widget._msuf2Label)
+    -- shown: the label is the control's own (translated) title, not a fallback key.
     if fs and fs.GetText then
         local text = fs.GetText(fs)
-        if text and text ~= "" then return text end
+        if text and text ~= "" then return text, true end
     end
     if widget and widget.GetText then
         local text = widget.GetText(widget)
-        if text and text ~= "" then return text end
+        if text and text ~= "" then return text, true end
     end
     return fallback or tostring((ctx and ctx.key) or "MSUF2 option")
+end
+-- The step label of a control's change: its editor's frame (SpecRows sets ctx.historyPlace) or its page, its title, the value.
+local function WidgetStepLabel(ctx, widget, value, read)
+    local label, shown = WidgetHistoryLabel(ctx, widget)
+    -- A title that is no text (a stub of the test world) keeps the plain label, as before.
+    if not shown or type(label) ~= "string" then return label, label end
+    local function Place() return ctx and (ctx.historyPlace or ctx.key and M.Tr(M.GetMenuPageLabel(ctx.key))) or nil end
+    return M.HistoryStepLabel(Place, label, value, read), label
+end
+local function OnOff(on) return M.Tr(on and "On" or "Off") end
+local function SliderText(slider, value)
+    local format = slider._msuf2FormatValue
+    return format and format(value) or tostring(value)
 end
 local function WidgetHistorySource(ctx, widget, suffix)
     local explicit = widget and widget._msuf2CommandAction
@@ -250,10 +264,11 @@ local function WidgetHistoryScope(widget)
     local key = scope or command.settingKey
     return type(key) == "string" and key ~= "" and key or nil
 end
-local function CaptureWidgetChange(ctx, widget, label, fn)
+-- value: the new value as the control shows it (nil for a color).
+local function CaptureWidgetChange(ctx, widget, value, fn)
     if ctx and ctx.prepareNativeHistory then ctx.prepareNativeHistory() end
-    label = label or WidgetHistoryLabel(ctx, widget)
-    return M.CaptureHistory(label, WidgetHistorySource(ctx, widget, label), fn, WidgetHistoryScope(widget))
+    local stepLabel, label = WidgetStepLabel(ctx, widget, value)
+    return M.CaptureHistory(stepLabel, WidgetHistorySource(ctx, widget, label), fn, WidgetHistoryScope(widget))
 end
 function M.AddRefresher(ctx, fn, key)
     if not (ctx and type(fn) == "function") then return end
@@ -463,7 +478,7 @@ function M.BindToggle(ctx, widget, getValue, setValue, metadata)
         end
         local currentValue = getValue() and true or false
         local nextValue = not currentValue
-        CaptureWidgetChange(ctx, self, nil, function()
+        CaptureWidgetChange(ctx, self, OnOff(nextValue), function()
             setValue(nextValue)
         end)
         SyncFromValue(self)
@@ -488,9 +503,14 @@ function M.BindSlider(ctx, slider, getValue, setValue, metadata)
         -- until the interaction ends; inline, as every slider press runs it.
         if not M.BeginHistoryTransaction then return end
         if ctx and ctx.prepareNativeHistory then ctx.prepareNativeHistory() end
-        local label = WidgetHistoryLabel(ctx, self)
+        -- The step names the value the drag ended on: the last one it wrote (the step is made a tick after the release, when
+        -- getValue may already read another frame's row).
+        self._msuf2HistoryValue = nil
+        local stepLabel, label = WidgetStepLabel(ctx, self, nil, function()
+            return SliderText(self, self._msuf2HistoryValue or tonumber(getValue()) or self:GetValue())
+        end)
         -- Every tick writes through CaptureWidgetChange: the transaction is announced.
-        if M.BeginHistoryTransaction(label, WidgetHistorySource(ctx, self, label), WidgetHistoryScope(self), true) then
+        if M.BeginHistoryTransaction(stepLabel, WidgetHistorySource(ctx, self, label), WidgetHistoryScope(self), true) then
             self._msuf2HistoryTransaction = true
         end
     end
@@ -520,9 +540,10 @@ function M.BindSlider(ctx, slider, getValue, setValue, metadata)
         if not self._msuf2HistoryTransaction and SliderPointerDragActive(self) then
             BeginSliderHistory(self)
         end
-        CaptureWidgetChange(ctx, self, nil, function()
+        CaptureWidgetChange(ctx, self, SliderText(self, value), function()
             setValue(value)
         end)
+        if self._msuf2HistoryTransaction then self._msuf2HistoryValue = value end
     end)
     -- Keep the bound model refresh reachable for narrow external sync paths
     -- (for example Edit Mode position drags) without refreshing the whole page.
@@ -541,7 +562,7 @@ function M.BindSegment(ctx, segment, getValue, setValue, metadata)
                 return
             end
             M.Widgets.BeginSelectionMotion(self, self._msuf2Value)
-            CaptureWidgetChange(ctx, segment, nil, function()
+            CaptureWidgetChange(ctx, segment, self:GetText(), function()
                 setValue(self._msuf2Value)
             end)
             segment:SetValue(self._msuf2Value)
@@ -561,7 +582,7 @@ function M.BindDropdown(ctx, dropdown, getValue, setValue, metadata)
             dropdown:SetValue(value)
             return
         end
-        CaptureWidgetChange(ctx, dropdown, nil, function()
+        CaptureWidgetChange(ctx, dropdown, dropdown.TextFor and dropdown:TextFor(value), function()
             setValue(value)
         end)
         if type(getValue) == "function" then
@@ -583,7 +604,7 @@ function M.BindTextInput(ctx, editBox, getValue, setValue, commitOnBlur, metadat
     editBox:SetOnValueCommitted(function(value)
         if BlockCombatAndRefresh(ctx) then return end
         if tostring(getValue() or "") == tostring(value or "") then return end
-        CaptureWidgetChange(ctx, editBox, nil, function()
+        CaptureWidgetChange(ctx, editBox, value, function()
             setValue(value or "")
         end)
     end)
@@ -596,9 +617,9 @@ function M.BindColor(ctx, colorButton, getRGB, setRGB, metadata)
         if BlockCombatAndRefresh(ctx) then return end
         if self._msuf2ColorHistoryTransaction then return end
         if not M.BeginHistoryTransaction then return end
-        local label = WidgetHistoryLabel(ctx, self)
+        local stepLabel, label = WidgetStepLabel(ctx, self)
         -- Every pick writes through CaptureWidgetChange: the transaction is announced.
-        if M.BeginHistoryTransaction(label, WidgetHistorySource(ctx, self, label), WidgetHistoryScope(self), true) then
+        if M.BeginHistoryTransaction(stepLabel, WidgetHistorySource(ctx, self, label), WidgetHistoryScope(self), true) then
             self._msuf2ColorHistoryTransaction = true
         end
     end

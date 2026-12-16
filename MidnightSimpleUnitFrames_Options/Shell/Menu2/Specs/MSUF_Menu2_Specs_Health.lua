@@ -146,7 +146,7 @@ function HEALTH_COLOR.Options()
         mode = g and g.useClassColors == true and "class" or "dark"
     end
     if mode == "gradient" and g and g.enableHealthGradient == false then mode = "class" end
-    HEALTH_COLOR.options[1].text = M.Format("Same as Frame Defaults (%s)", M.Tr(labels[mode] or labels.dark))
+    HEALTH_COLOR.options[1].text = M.Format("Same as All frames (%s)", M.Tr(labels[mode] or labels.dark))
     return HEALTH_COLOR.options
 end
 local function HealthColorRow(ctx, unit, width)
@@ -163,14 +163,14 @@ local function HealthColorRow(ctx, unit, width)
                 M.Refresh(ctx)
             end
         } --[[schema setter: H4.UnitSections.1]],
-        tip = Specs.Tip("Health color scheme", "Same as Frame Defaults, or a color scheme for this frame only.",
+        tip = Specs.Tip("Health color scheme", "Same as All frames, or a color scheme for this frame only.",
             Specs.TipOpts.right),
         meta = UP.SettingMeta(ctx, "basics.health_color_mode", unit, "healthColorMode"), scope = unit }
 end
 local function DefaultHealthTextureChoice()
     local shared = M.GlobalPage.ReadG("barTexture", "Blizzard")
     if type(shared) ~= "string" or shared == "" then shared = "Blizzard" end
-    return { value = "", text = M.Format("Same as Frame Defaults (%s)", shared) }
+    return { value = "", text = M.Format("Same as All frames (%s)", shared) }
 end
 local function HealthTextureChoices()
     return M.StatusBarTextureItems(DefaultHealthTextureChoice().text)
@@ -231,6 +231,15 @@ for _, item in ipairs({ { "health_color_mode", HealthColorRow }, { "health_textu
     end)
 end
 
+local HP_DIVISIONS = {
+    { value = "off", text = "Off" }, { value = "marks", text = "10% marks" },
+    { value = "split", text = "Small gaps" }, { value = "wide", text = "Wide gaps" },
+}
+-- Keep boolean profiles and their section copy/reset keys intact.
+local function HealthDivision(value)
+    if value == "split" or value == "wide" then return value end
+    return value == "marks"
+end
 local TENTHS = {
     { "healthTenths", "health_tenths", "10 HP segments", "Health" },
     { "powerTenths", "power_tenths", "10 power segments", "Power" },
@@ -240,7 +249,8 @@ function Specs.AddBarDivisions(part, unit)
     for _, option in ipairs(TENTHS) do
         if option[1] ~= "resourceTenths" or unit == "player" then
             local id = "menu2.uf_" .. unit .. ".unit.basics." .. option[2]
-            part.settings[#part.settings + 1] = { key = id, control = id, page = "uf_" .. unit, kind = "toggle",
+            part.settings[#part.settings + 1] = { key = id, control = id, page = "uf_" .. unit,
+                kind = option[1] == "healthTenths" and "dropdown" or "toggle",
                 savedKey = unit .. "." .. option[1], group = "look", section = "frame_basics",
                 label = option[3], divisionPart = option[4] }
         end
@@ -250,6 +260,19 @@ for _, option in ipairs(TENTHS) do
     local key, path, title = option[1], "basics." .. option[2], option[3]
     Specs.AddRow("unit." .. path, function(env)
         local unit, UP = env.unit, M.UnitPage
+        if key == "healthTenths" then
+            local row = { "dropdown", key, "off", { title, HP_DIVISIONS, env.width },
+                get = function()
+                    local mode = UP.GetConf(unit).healthTenths
+                    if mode == "split" or mode == "wide" then return mode end
+                    return mode == true and "marks" or "off"
+                end,
+                write = { call = M.SetUnitValue, convert = HealthDivision, args = { "MSUF2_BAR_TENTHS", { preview = true } },
+                    after = function() MSUF.RoundedSurfaceKit.RefreshHealthDivisions(unit) end },
+                tip = Specs.Tip(title, "Mark each 10% with a line or split the health bar into ten sections with gaps.", Specs.TipOpts.right),
+                meta = UP.SettingMeta(env.ctx, path, unit, key), scope = unit }
+            return { kind = "dropdown", values = HP_DIVISIONS, row = row, reason = true }
+        end
         local row = { "toggle", key, false, { title, 0, 0, env.width },
             get = function() return UP.ReadBool(unit, key, false) end,
             write = { call = UP.SetBool, args = { "MSUF2_BAR_TENTHS", { preview = true } }, after = function()
@@ -279,6 +302,26 @@ Specs.AddRow("unit.basics.use_player_class_color", function(env)
             tip = Specs.Tip("Use player's class color for Pet Frame",
                 "Colors the Pet health bar with your class color while its Health Color Scheme is Class / Reaction.", Specs.TipOpts.right),
             meta = UP.SettingMeta(ctx, "basics.use_player_class_color", "general", "petFrameUsePlayerClassColor"), scope = unit } }
+end)
+
+-- The frame's own One color (healthBarColorR/G/B): set, it wins over the All frames color; unset, the row shows and follows that
+-- shared color (general.unifiedBar*). Offered while the frame's effective scheme is Unified; the power bar keeps the shared color.
+local OWN_HEALTH_COLOR = { "healthBarColorR", "healthBarColorG", "healthBarColorB" }
+Specs.AddRow("unit.basics.health_color", function(env)
+    local UP, unit = M.UnitPage, env.unit
+    local function Unified() return Specs.EffectiveHealthMode(unit) == "unified" end
+    return { kind = "color", enabled = Unified, value = { "Health color scheme", "Unified Color" },
+        row = { "color", "healthBarColor", nil, { "Health bar color" }, setting = Schema.Fields({ unit }, OWN_HEALTH_COLOR),
+            get = function() return M.ColorsPage.OwnHealthRGB(unit) end,
+            set = function(r, g, b)
+                local conf = UP.GetConf(unit)
+                conf.healthBarColorR, conf.healthBarColorG, conf.healthBarColorB = r, g, b
+                M.RequestUnitDomains(unit, "MSUF2_HEALTH_OWN_COLOR", { preview = true, colors = true })
+            end,
+            customSetReason = "Writes the three color channels together.",
+            tip = Specs.Tip("Health bar color", "A color for this frame only. Without one, it uses the color of all frames.",
+                Specs.TipOpts.right),
+            meta = UP.SettingMeta(env.ctx, "basics.health_color", unit, "healthBarColorR"), scope = unit } }
 end)
 
 -- Health loss, Heal and Fill edge: how health shows damage, healing and any change (kind, label, path, default, hover text,
@@ -683,6 +726,8 @@ for _, def in ipairs(BORDER_MODES) do
             enabled = def.gate and function() return GB.HighlightControls() and GB[def.gate]() end or GB.HighlightControls,
             row = { "dropdown", def.key, def.default, { def.label, GB.VT(0, "Off", 1, "On"), env.width },
                 path = "highlight.border_mode." .. def.path, numeric = true, set = BorderModeSet(GB, def),
+                -- The Dispel border also switches Aura sensors (another profile root): one whole-profile undo step.
+                exact = def.onEnabled and { historyScope = false } or nil,
                 tip = def.tip, tipOpts = "plain" } }
     end)
 end
@@ -763,7 +808,7 @@ BarsRow("highlight.boss.target.mode", function(GB, env)
                 GB.Rows.testModes.bossTarget.stop(value == 1)
                 GB.RequestBossTargetBorderRuntime()
             end,
-            tip = "Highlights the Boss frame of the boss you are targeting. It is shared by all boss frames, so it changes only in Frame Defaults.",
+            tip = "Highlights the Boss frame of the boss you are targeting. It is shared by all boss frames, so it changes only in All frames.",
             tipOpts = "plain" } }
 end)
 

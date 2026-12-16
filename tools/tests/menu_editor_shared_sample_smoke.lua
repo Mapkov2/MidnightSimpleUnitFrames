@@ -513,6 +513,10 @@ do
         assert(M.Open("swingtimers"))
         w:RunTimers()
         local swing = assert(M.cache.swingtimers.context._msuf2SwingTimerPreview)
+        local editor = M.cache.swingtimers.editorUI
+        editor.body:SetSize(1350, 620)
+        editor:Layout()
+        w:RunTimers()
         local targets = swing.samples.main.hitTargets
         local function Hit() return 350, 230, 20, 20 end
         for _, target in ipairs({ targets.bar, targets.background, targets.borders[1], targets.borders[2] }) do
@@ -522,13 +526,10 @@ do
         choices, pick = nil, nil
         Click(targets.bar)
         assert(choices and #choices == 3, "the border must be offered once alongside the bar and background")
-        local opened
-        local focus = M.OpenExactSettingControl
-        M.OpenExactSettingControl = function(key) opened = key return true end
         M.Widgets.CloseDropdown()
         pick(targets.background)
-        assert(opened == "swingTimers.main.backgroundTexture")
-        M.OpenExactSettingControl = focus
+        assert(editor.homeKey == "Background" and editor.inspectedSetting.savedKey == "swingTimers.main.backgroundTexture")
+        assert(editor.unitEditorWidgets[editor.inspectedSetting.key]:IsVisible())
     end
     M.Widgets.OpenDropdown = original
 end

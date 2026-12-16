@@ -130,9 +130,12 @@ for _, def in ipairs({ { "overlay", "Dispel highlight", OVERLAY, "MSUF2_UF_DISPE
         local unit = env.unit
         local meta = Meta(env.ctx, unit, section .. ".enabled", key)
         meta.historyScope = false
+        -- Switching the sensor on also hides the Buff and Debuff lanes it did not show before (Parts.EnableUnitAuraSensor).
+        local writes = M.AuraControls.UnitLayoutSetting(unit, { "showBuffs", "showDebuffs" }).keys
+        writes[#writes + 1] = "auras3.show" .. unit:gsub("^%l", string.upper)
         return { kind = "toggle", row = { "toggle", key, false, { title }, meta = meta, scope = unit, domain = "dispel",
             tip = { title, nil, { hook = true } },
-            companionWrites = { "auras3.show" .. unit:gsub("^%l", string.upper) },
+            companionWrites = writes,
             get = function() return ReadValue(unit, key, false) == true end,
             customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.",
             set = function(value)

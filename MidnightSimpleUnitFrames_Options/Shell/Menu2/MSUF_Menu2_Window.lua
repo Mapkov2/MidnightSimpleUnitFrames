@@ -39,9 +39,9 @@ local L = {}
 local function RefreshLocaleCache()
     L.editOn = M.Tr("Edit: On")
     L.editOff = M.Tr("Edit: Off")
-    L.editModeOn = M.Tr("Edit Mode: On")
-    L.editModeOff = M.Tr("Edit Mode: Off")
-    L.editModeOffCombat = M.Tr("Edit Mode: Off (Combat)")
+    L.editModeOn = M.Tr("Done moving things")
+    L.editModeOff = M.Tr("Move things on my screen")
+    L.editModeOffCombat = M.Tr("Move things (not in combat)")
     L.inCombat = M.Tr("In Combat")
     L.outOfCombat = M.Tr("Out of Combat")
 end
@@ -102,8 +102,10 @@ local NAV_W = 200
 -- Gap the content frame leaves at the window bottom; the menu-scale control and
 -- the support-link strip both live in it and share its center line.
 local WINDOW_FOOTER_H = 30
+-- The undo/redo strip under the page area and its gap above: every page loses both.
+local HISTORY_STRIP_H, HISTORY_STRIP_GAP = 34, 8
 local CONTENT_W = WINDOW_W - NAV_W - 32
-local CONTENT_H = WINDOW_H - 76
+local CONTENT_H = WINDOW_H - 76 - HISTORY_STRIP_H - HISTORY_STRIP_GAP
 local MENU_BASE_SCALE = 1.08
 local function ClampNumber(value, minValue, maxValue, fallback)
     value = tonumber(value) or fallback or minValue
@@ -175,7 +177,7 @@ end
 local function SetWindowMetrics(width, height)
     WINDOW_W, WINDOW_H = ClampWindowDims(width, height)
     CONTENT_W = math.max(420, WINDOW_W - NAV_W - 32)
-    CONTENT_H = math.max(320, WINDOW_H - 74)
+    CONTENT_H = math.max(320, WINDOW_H - 74 - HISTORY_STRIP_H - HISTORY_STRIP_GAP)
 end
 function M.GetContentMetrics()
     return CONTENT_W, CONTENT_H
@@ -1128,6 +1130,8 @@ Parts.EnsurePersistentMenuState = EnsurePersistentMenuState
 Parts.ExportPublic = ExportPublic
 Parts.FEEDBACK_COLOR_KEYS = FEEDBACK_COLOR_KEYS
 Parts.FILE = FILE
+Parts.HISTORY_STRIP_GAP = HISTORY_STRIP_GAP
+Parts.HISTORY_STRIP_H = HISTORY_STRIP_H
 Parts.HideSlashMenuAndMinibar = HideSlashMenuAndMinibar
 Parts.IS_FOREVER = IS_FOREVER
 Parts.InstallWindowInteractions = InstallWindowInteractions

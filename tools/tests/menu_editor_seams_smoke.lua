@@ -163,6 +163,8 @@ end
 
 local function GroupRoundtrip(tab)
     SelectPage("gf_layout")
+    -- Group Frames opens on its All groups tab (the looks) the first time; the group tabs follow it.
+    if M.activeKey == "looks_groups" then assert(M.GroupEditor.Open(tab)) mw:RunTimers() end
     M.SetMenuStateValue("gfScope", tab)
     if M.GroupPreviewModel.CurrentScope() ~= tab then return 0 end
     core.GF.EnsureDB()

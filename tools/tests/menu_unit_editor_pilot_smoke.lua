@@ -39,6 +39,12 @@ local function ShowSetting(ui, scope, id, key)
                 -- A color the part's palette sets has no row (EditorRows.InPalette): it is edited on the palette's button, where the reveal ends.
                 local widget = ui.inPalette and ui.inPalette[row] and ui.headerPalette
                     or row.previewSize and ui.unitBox._msuf2SelectionBar.editSize or ui.unitEditorWidgets and ui.unitEditorWidgets[row.key]
+                -- A color that waits for a switch has no row either: it sits behind the dots and is not editable now.
+                local dots = not widget and ui.colorDots and ui.colorDots[row]
+                if dots then
+                    assert(dots:IsVisible() and (dots:IsEnabled() or dots.reason), "the dots of " .. id .. " are hidden or give no reason")
+                    return { waiting = dots, IsEnabled = function() return false end }, ui
+                end
                 assert(widget and widget:IsVisible(), "inspector did not display " .. id)
                 assert(not widget._msuf2EditorTool, "expected a native editor binding for " .. id)
                 return widget, ui
@@ -145,7 +151,7 @@ local function CheckBarLook(ui)
     assert(g.enableHealthGradient and target.healthColorMode == nil)
     local function Control(suffix)
         local widget = ShowSetting(ui, "all frames", prefix .. suffix)
-        if widget == ui.headerPalette then return widget end
+        if widget == ui.headerPalette or widget.waiting then return widget end
         local holder = widget:GetParent()
         if not holder._menuCoreWorldVisibility then
             World.FireVisibilityScripts(holder)

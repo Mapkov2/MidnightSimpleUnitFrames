@@ -346,8 +346,9 @@ local function CanonUnitKey(key)
 end
 -- Older profiles stored these units' tables under other names; the first one found moves over.
 local UNIT_DB_ALIASES = { targettarget = WL "tot targetoftarget target_of_target", focustarget = WL "focus_target focustargettarget" }
-local function EnsureUnitDB(key)
-    local db = M.EnsureDB()
+-- db: the profile to read (nil: the active one); the copy window runs the copy on a private one.
+local function EnsureUnitDB(key, db)
+    db = db or M.EnsureDB()
     key = CanonUnitKey(key)
     if not UNIT_KEY_SET[key] then return nil, nil end
     local aliases = UNIT_DB_ALIASES[key]

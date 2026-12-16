@@ -16,6 +16,9 @@ local EnsurePersistentMenuState = Parts.EnsurePersistentMenuState
 local ExportPublic = Parts.ExportPublic
 local FEEDBACK_COLOR_KEYS = Parts.FEEDBACK_COLOR_KEYS
 local FILE = Parts.FILE
+local HISTORY_STRIP_GAP, HISTORY_STRIP_H = Parts.HISTORY_STRIP_GAP, Parts.HISTORY_STRIP_H
+local BuildHistoryStrip = M.BuildHistoryStrip
+local BuildHeaderSearch = M.BuildHeaderSearch
 --- One shared accessor, MSUF.GetAddonVersion from Game/Shared/Initialize.lua:
 --- the core resolves it once from the TOC this client loaded, so the Options
 --- package never reports its own "## Version" here.
@@ -75,6 +78,7 @@ local function RefreshDashboardEditModeButton()
             else
                 btn:SetText(L.editModeOff, true)
             end
+            T.FitButtonWidth(btn, 152)
             if btn.SetEnabled then btn:SetEnabled(active or not combatLocked) end
             if btn.SetActive then btn:SetActive(active) end
         end
@@ -508,6 +512,10 @@ local function InstallSupportLinkStrip(f)
     f.supportLinkStrip = strip
 end
 
+-- Header geometry, used by BuildWindowChrome and LayoutWindowHeader (see there).
+local HEADER_PAD, HEADER_GAP, HEADER_BUTTON_GAP, HEADER_BUTTON_RIGHT, HEADER_PROFILE_X = 16, 16, 12, 24, 24
+local HEADER_FIELD_X, HEADER_FIELD_MIN_W, HEADER_FIELD_MAX_W, HEADER_FIELD_H, HEADER_STACKED_FIELD_H = 186, 220, 690, 36, 24
+local HEADER_ARROWS_RIGHT, HEADER_LINE_MIN_W = 64, 40
 -- Drag, snap and resize share transient proxy state but no page/chrome state.
 local function HistoryNavButton(status, rotation, hitLeft, hitRight, onClick)
     local btn = PixelLayoutRegion(CreateFrame("Button", nil, status))
@@ -580,10 +588,18 @@ local function BuildWindowChrome(state)
     M.nav = nav
     BuildNav(nav)
     InstallSupportLinkStrip(f)
+    -- Undo/redo for every page, under the page area; the page area ends above it.
+    local historyStrip = T.Panel(content, nil, T.colors.glassStatus or T.colors.header, T.colors.borderSoft)
+    T.ApplySurface(historyStrip, "status")
+    historyStrip:SetPoint("BOTTOMLEFT", nav, "BOTTOMRIGHT", T.spacing.sm, 0)
+    historyStrip:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 0)
+    historyStrip:SetHeight(HISTORY_STRIP_H)
+    BuildHistoryStrip(historyStrip)
+    f.historyStrip = historyStrip
     local host = T.Panel(content, nil, T.colors.glassHost or T.colors.panel, T.colors.borderSoft)
     T.ApplySurface(host, "host")
     host:SetPoint("TOPLEFT", nav, "TOPRIGHT", T.spacing.sm, 0)
-    host:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 0)
+    host:SetPoint("BOTTOMRIGHT", historyStrip, "TOPRIGHT", 0, HISTORY_STRIP_GAP)
     f.host = host
     f._msufMirrorHost = host
     if T.ApplyMenuAtmosphere then T.ApplyMenuAtmosphere(f, host, nav) end
@@ -605,6 +621,7 @@ local function BuildWindowChrome(state)
         local fs = T.Font(status, "GameFontDisableSmall", "", T.colors.muted)
         fs:SetPoint(point, relativeTo, relativePoint, x, y)
         fs:SetJustifyH(justify or "LEFT")
+        fs:SetWordWrap(false)
         if alpha then fs:SetAlpha(alpha) end
         return fs
     end
@@ -618,9 +635,8 @@ local function BuildWindowChrome(state)
     -- divider, up to the text row, and outward to the side. The 2px gap between
     -- the pair is split 1/1 so neither arrow ever steals the other's clicks.
     -- Bottom-left of the strip, in line with the toolbar button row on the
-    -- right; the Profile/Edit/Combat text row above keeps its full width.
+    -- right, under the profile line (LayoutWindowHeader places them).
     local histBack = HistoryNavButton(status, -math.pi * 0.5, -12, -1, function() M.GoBackPage() end)
-    histBack:SetPoint("BOTTOMLEFT", status, "BOTTOMLEFT", 18, 13)
     local histForward = HistoryNavButton(status, math.pi * 0.5, -1, -14, function() M.GoForwardPage() end)
     histForward:SetPoint("LEFT", histBack, "RIGHT", 2, 0)
     M.pageHistoryBackButton = histBack
@@ -643,21 +659,72 @@ local function BuildWindowChrome(state)
         historyMode = "none", help = "Opens the next page from the menu page history.",
     })
     M.RefreshPageHistoryNav()
-    local sbVersion = StatusText("RIGHT", status, "RIGHT", -16, 15, "RIGHT", 0.50)
-    local sbCombat = StatusText("RIGHT", sbVersion, "LEFT", -16, 0, "RIGHT")
-    local sbProfile = StatusText("LEFT", status, "LEFT", 24, 15)
-    sbProfile:SetPoint("RIGHT", sbCombat, "LEFT", -16, 0)
-    if sbProfile.SetMaxLines then sbProfile:SetMaxLines(1) end
-    local sbEdit = StatusText("LEFT", sbProfile, "RIGHT", 16, 0)
-    local sbFeedback = StatusText("RIGHT", sbVersion, "LEFT", -16, 15, "RIGHT", 0)
-    sbFeedback:SetPoint("LEFT", status, "LEFT", 24, 30)
-    status.profileText = sbProfile
-    status.editText = sbEdit
-    status.combatText = sbCombat
-    status.versionText = sbVersion
-    status.feedbackText = sbFeedback
-    status.text = sbProfile
+    status.backButton, status.forwardButton = histBack, histForward
+    status.profileText = StatusText("LEFT", status, "LEFT", HEADER_PROFILE_X, 15)
+    status.versionText = StatusText("RIGHT", status, "RIGHT", -HEADER_PAD, 15, "RIGHT", 0.50)
+    status.feedbackText = StatusText("RIGHT", status, "RIGHT", -HEADER_PAD, 15, "RIGHT", 0)
+    status.text = status.profileText
+    -- The menu's one search field. Callers reach it as M.nav.searchBox, the name the rail field had.
+    status.searchField = BuildHeaderSearch(status)
+    nav.searchBox = status.searchField
     f.status = status
+end
+
+-- The header, as drawn: the profile line over Back/Forward on the left, the search field, the version line over
+-- the buttons on the right. A narrower window shrinks the field down to HEADER_FIELD_MIN_W, then the profile and
+-- version lines; when even that does not fit, the field takes the top row beside the arrows and the buttons the
+-- row under it. Feedback stands in the version slot (in the stacked header left of the buttons).
+local function HeaderButtonsWidth(status)
+    local width = HEADER_BUTTON_RIGHT + status.editModeButton:GetWidth() + HEADER_BUTTON_GAP + status.seeNewFeaturesButton:GetWidth()
+    local reset = status.resetPageButton
+    if reset:IsShown() then width = width + HEADER_BUTTON_GAP + reset:GetWidth() end
+    return width
+end
+local function PlaceHeaderLine(text, width, shown)
+    text:SetWidth(max(1, width))
+    text:SetShown(shown and width >= HEADER_LINE_MIN_W)
+end
+local function LayoutWindowHeader(status)
+    local width = tonumber(status:GetWidth()) or 0
+    if width <= 0 or not status.editModeButton then return end
+    local buttonsW = HeaderButtonsWidth(status)
+    local right = width - buttonsW - HEADER_GAP
+    local left = max(HEADER_ARROWS_RIGHT + HEADER_GAP, min(HEADER_FIELD_X, right - HEADER_FIELD_MIN_W))
+    local fieldW = min(HEADER_FIELD_MAX_W, right - left)
+    local stacked = fieldW < HEADER_FIELD_MIN_W
+    local field, feedback, back, edit = status.searchField, status.feedbackText, status.backButton, status.editModeButton
+    field:ClearAllPoints()
+    back:ClearAllPoints()
+    edit:ClearAllPoints()
+    feedback:ClearAllPoints()
+    if stacked then
+        left, fieldW = HEADER_ARROWS_RIGHT + HEADER_GAP, width - HEADER_ARROWS_RIGHT - HEADER_GAP - HEADER_PAD
+        field:SetPoint("TOPLEFT", status, "TOPLEFT", left, -5)
+        field:SetSize(fieldW, HEADER_STACKED_FIELD_H)
+        back:SetPoint("TOPLEFT", status, "TOPLEFT", 18, -6)
+        edit:SetPoint("BOTTOMRIGHT", status, "BOTTOMRIGHT", -HEADER_BUTTON_RIGHT, 5)
+        feedback:SetPoint("RIGHT", status, "RIGHT", -(buttonsW + HEADER_GAP), -13)
+        feedback:SetWidth(max(1, width - buttonsW - HEADER_GAP - HEADER_PROFILE_X))
+    else
+        field:SetPoint("LEFT", status, "LEFT", left, 2)
+        field:SetSize(fieldW, HEADER_FIELD_H)
+        back:SetPoint("BOTTOMLEFT", status, "BOTTOMLEFT", 18, 13)
+        edit:SetPoint("BOTTOMRIGHT", status, "BOTTOMRIGHT", -HEADER_BUTTON_RIGHT, 12)
+        feedback:SetPoint("RIGHT", status, "RIGHT", -HEADER_PAD, 15)
+        feedback:SetWidth(max(1, width - HEADER_PAD - left - fieldW - HEADER_GAP))
+    end
+    PlaceHeaderLine(status.profileText, left - HEADER_GAP - HEADER_PROFILE_X, not stacked)
+    PlaceHeaderLine(status.versionText, width - HEADER_PAD - left - fieldW - HEADER_GAP, not stacked)
+    status._msuf2HeaderStacked = stacked
+end
+-- Width changes come from the window, the Edit Mode label, the Changelog badge and the page's reset button.
+local function InstallHeaderLayout(status)
+    local function Relayout() LayoutWindowHeader(status) end
+    status:HookScript("OnSizeChanged", Relayout)
+    status.editModeButton:HookScript("OnSizeChanged", Relayout)
+    status.seeNewFeaturesButton:HookScript("OnSizeChanged", Relayout)
+    for _, script in ipairs({ "OnSizeChanged", "OnShow", "OnHide" }) do status.resetPageButton:HookScript(script, Relayout) end
+    Relayout()
 end
 
 local function InstallWindowFeedback(f)
@@ -669,6 +736,7 @@ local function InstallWindowFeedback(f)
         f.status._msuf2FeedbackSerial = (f.status._msuf2FeedbackSerial or 0) + 1
         feedback:SetAlpha(0)
         feedback:SetText("")
+        f.status.versionText:SetAlpha(0.50)
     end
     MenuRuntime:SetQuiesceSettler("status-feedback", ClearStatusFeedback)
     --- translated = true marks text the caller translated already (a formatted
@@ -683,6 +751,7 @@ local function InstallWindowFeedback(f)
         T.SetTranslatedText(feedback, translated == true and tostring(text) or M.Tr(tostring(text)))
         if feedback.SetTextColor then feedback:SetTextColor(color[1], color[2], color[3], color[4] or 1) end
         feedback:SetAlpha(1)
+        f.status.versionText:SetAlpha(0)
         if T.PlayMotion then T.PlayMotion(feedback, "controlFocusIn", { fromAlpha = 0.25, toAlpha = 1, duration = 0.10 }) end
         local delay = tonumber(seconds) or 1.4
         local fade = C_Timer.After(delay, function()
@@ -694,12 +763,11 @@ local function InstallWindowFeedback(f)
                     toAlpha = 0,
                     duration = 0.16,
                     onFinished = function()
-                        if f.status and f.status._msuf2FeedbackSerial == serial then feedback:SetText("") end
+                        if f.status and f.status._msuf2FeedbackSerial == serial then ClearStatusFeedback() end
                     end,
                 })
             else
-                feedback:SetAlpha(0)
-                feedback:SetText("")
+                ClearStatusFeedback()
             end
         end)
         if not fade then ClearStatusFeedback() end
@@ -727,10 +795,13 @@ local function BuildWindowToolbar(state)
         RefreshDashboardEditModeButton()
         if f.RefreshStatus then f:RefreshStatus() end
     end
-    local toolbarEdit = T.Button(status, "Edit Mode: Off", 152, 24)
+    local toolbarEdit = T.Button(status, "Move things on my screen", 152, 24)
     toolbarEdit:SetPoint("BOTTOMRIGHT", status, "BOTTOMRIGHT", -24, 12)
     T.CenterButtonLabel(toolbarEdit)
+    T.FitButtonWidth(toolbarEdit, 152)
     toolbarEdit:SetScript("OnClick", RunToolbarEditMode)
+    -- The button reads as an action; the tooltip keeps the name Edit Mode findable.
+    M.AddTooltip(toolbarEdit, "Edit Mode", "Toggles MSUF Edit Mode.", { hook = true })
     M.RegisterMenuChromeControl(toolbarEdit, "toolbar.edit-mode", "Edit Mode", "action", {
         actionKey = "menu.action.editMode.toggle",
         historyMode = "none", help = "Toggles MSUF Edit Mode.",
@@ -835,13 +906,13 @@ local function BuildWindowToolbar(state)
     status.seeNewFeaturesButton = toolbarFeatures
     status.resetPageButton = toolbarReset
     status.editModeButton = toolbarEdit
+    InstallHeaderLayout(status)
     InstallWindowFeedback(f)
 end
 
 local function InstallWindowStatusRuntime(state)
     local f, status = state.frame, state.frame.status
-    local sbProfile, sbEdit = status.profileText, status.editText
-    local sbCombat, sbVersion = status.combatText, status.versionText
+    local sbProfile, sbVersion = status.profileText, status.versionText
     local RefreshToolbarPageReset = M.RefreshToolbarPageReset
     local RefreshSeeNewFeaturesBadge = M.RefreshSeeNewFeaturesBadge
     local suiteVersionText
@@ -849,11 +920,6 @@ local function InstallWindowStatusRuntime(state)
         local profile = tostring(MSUF_ActiveProfile or "Default")
         local profileText = M.Format("Profile: %s", profile)
         SetCachedText(status, "_msuf2ProfileText", sbProfile, profileText)
-        -- The Edit Mode button already owns its current state. Reserve status
-        -- emphasis for a condition that actually limits the user's next action.
-        SetCachedText(status, "_msuf2EditText", sbEdit, "")
-        local combatText = InCombatLockdown() and ("|cffef4444" .. L.inCombat .. "|r") or ""
-        SetCachedText(status, "_msuf2CombatText", sbCombat, combatText)
         local version = GetAddonVersion()
         local versionText = type(version) == "string" and version ~= ""
             and (version:match("^%d") and ("v" .. version) or version) or ""
@@ -869,10 +935,13 @@ local function InstallWindowStatusRuntime(state)
         if suiteVersionText and suiteVersionText ~= "" then
             versionText = versionText ~= "" and (versionText .. "  -  " .. suiteVersionText) or suiteVersionText
         end
+        -- The one condition that limits the next action leads the version line.
+        if InCombatLockdown() then versionText = "|cffef4444" .. L.inCombat .. "|r  " .. versionText end
         SetCachedText(status, "_msuf2VersionText", sbVersion, versionText)
         RefreshDashboardEditModeButton()
         RefreshToolbarPageReset()
         if RefreshSeeNewFeaturesBadge then RefreshSeeNewFeaturesBadge() end
+        LayoutWindowHeader(status)
     end
     local STATUS_EVENTS = {
         "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE",

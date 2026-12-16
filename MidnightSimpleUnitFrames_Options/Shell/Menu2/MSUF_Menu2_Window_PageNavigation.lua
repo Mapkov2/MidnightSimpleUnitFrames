@@ -22,11 +22,20 @@ local function HideAllCachedPages()
         if entry.wrapper and entry.wrapper.Hide then entry.wrapper:Hide() end
     end
 end
+-- A page reached from two rail items names the one it came from (M.navPrimaryFrom[key](): a rail key, or nil for the
+-- rail data's own). Back and Forward bring back the rail key the visit had (restoringPage, restoringRail).
+local restoringPage, restoringRail
+local function CameFrom(key)
+    if restoringPage == key then return restoringRail end
+    local from = M.navPrimaryFrom and M.navPrimaryFrom[key]
+    return from and from() or nil
+end
 -- The window title is the rail breadcrumb (group > page > workspace tab), so
 -- it names the page exactly as the rail and search results do. Each part is
 -- translated on its own; the separator stays.
 local function BreadcrumbTitle(key)
-    local crumb = M.GetMenuBreadcrumb(key) or nil
+    -- The lit rail item names the path: a page opened from another one says so, as the rail does.
+    local crumb = M.GetMenuBreadcrumb(key, CameFrom(key)) or nil
     if type(crumb) ~= "string" or crumb == "" then return nil end
     local parts = {}
     for part in (crumb .. " > "):gmatch("(.-) > ") do parts[#parts + 1] = M.Tr(part) end
@@ -59,7 +68,7 @@ local function SetTitle(key)
 end
 local function UpdateNav(key)
     if not M.navButtons then return end
-    local activeNavKey = (M.navPrimaryForKey and M.navPrimaryForKey[key]) or key
+    local activeNavKey = CameFrom(key) or (M.navPrimaryForKey and M.navPrimaryForKey[key]) or key
     -- Landing inside a folded group opens it so the active row shows. The group
     -- is looked up by the rail key (workspace tabs such as uf_target have no
     -- row of their own); an in-place rebuild of the same page keeps a group the
@@ -88,7 +97,8 @@ local function UpdateNav(key)
 end
 local function RememberPrimaryNavPage(key)
     local primary = M.navPrimaryForKey and M.navPrimaryForKey[key]
-    if type(primary) ~= "string" or primary == "" then return end
+    -- Visited from another rail item, the page is no tab of its own item's memory.
+    if type(primary) ~= "string" or primary == "" or CameFrom(key) then return end
     M.navLastPageForPrimary = type(M.navLastPageForPrimary) == "table" and M.navLastPageForPrimary or {}
     M.navLastPageForPrimary[primary] = key
 end
@@ -147,7 +157,7 @@ local function Location()
     local key = M.activeKey
     if not key then return end
     if key == "search" then return searchOrigin end
-    local loc = { page = key, scroll = Offset(M.scrollFrame), anchor = M.pageHistoryAnchor }
+    local loc = { page = key, scroll = Offset(M.scrollFrame), anchor = M.pageHistoryAnchor, rail = CameFrom(key) }
     if key == "changelog" then
         loc.source = M.changelogSource == "suite" and "suite" or "msuf"
         loc.release = M[loc.source == "suite" and "suiteChangelogSelectedVersion" or "changelogSelectedVersion"]
@@ -249,7 +259,10 @@ local function RestoreLocation(loc)
     end
     -- Supersede any queued focus on the same page as well as a previous page.
     M.pageVisit = (M.pageVisit or 0) + 1
-    if not M.SelectPage(key, true) or M.activeKey ~= key then return false end
+    restoringPage, restoringRail = key, loc.rail
+    local selected = M.SelectPage(key, true)
+    restoringPage, restoringRail = nil, nil
+    if not selected or M.activeKey ~= key then return false end
     if loc.category and M.ColorsSetPainterCategory then M.ColorsSetPainterCategory(loc.category) end
     if loc.scope then
         local ui = CurrentEditor(key)

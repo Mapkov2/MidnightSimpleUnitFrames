@@ -474,6 +474,8 @@ Commands.Register({
     usage = "/msuf reload",
     help = "Reload the interface, same as /rl.",
     run = function()
+        -- The client blocks a reload in combat.
+        if RefusedInCombat() then return end
         if type(ReloadUI) == "function" then ReloadUI() end
     end,
 })
@@ -837,6 +839,7 @@ end
 if not SlashTokenClaimed("/RL") then
     SLASH_MSUFRELOADUI1 = "/rl"
     SlashCmdList["MSUFRELOADUI"] = function()
+        if RefusedInCombat() then return end
         if type(ReloadUI) == "function" then
             ReloadUI()
         end

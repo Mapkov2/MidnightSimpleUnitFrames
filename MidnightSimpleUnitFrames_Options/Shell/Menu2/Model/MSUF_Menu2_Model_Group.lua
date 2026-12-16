@@ -11,6 +11,7 @@ M.RequireGlobals(FILE, {
 })
 local ShowGroupFrameReloadRequiredPopup = MSUF.Require("MSUF_ShowGroupFrameReloadRequiredPopup", FILE)
 local ApplyService = MSUF.Require("MSUF_Menu2_ApplyService", FILE)
+local GF_AURA_FILTER = MSUF.Require("MSUF_GF_AuraFilter", FILE)
 
 -- Menu2 Group model foundation. UI-free except the reload-required popup the core owns, which an enable or frame provider
 -- write opens; the widget helpers and the Copy To popup are Tools/MSUF_Menu2_Tools_Group.lua.
@@ -39,7 +40,6 @@ local GROUP_RAID_MANAGER_VALUES = Specs.GROUP_RAID_MANAGER_VALUES or {
     { value = "HIDDEN", text = "Always hidden" },
 }
 local SCOPE_LABELS = { party = "Party", raid = "Raid", mythicraid = "Mythic Raid" }
-local SCOPE_SHORT_LABELS = { mythicraid = "Mythic" }
 local PortableControlToken = M.PortableControlToken
 -- The Party portrait is fixed to the Party row (never CurrentScope), so its key is exact. Scope-resolved
 -- group controls declare none: the catalog rejects a release link whose key names another scope.
@@ -208,13 +208,6 @@ end
 local function ScopeLabel(kind)
     return M.Tr(SCOPE_LABELS[kind] or "Party")
 end
--- Scope bars, Copy To targets and tooltips translate their label themselves.
-local function ScopeShortKey(kind)
-    return SCOPE_SHORT_LABELS[kind] or SCOPE_LABELS[kind] or "Party"
-end
-local function ScopeShortLabel(kind)
-    return M.Tr(ScopeShortKey(kind))
-end
 local function NormalizeFrameProvider(value)
     if value == "MSUF" then return "MSUF" end
     if value == true or value == "SHOW" or value == "BLIZZARD" then return "SHOW" end
@@ -349,15 +342,10 @@ local GF_COPY_CATEGORIES = {
     { key = "health", label = "Health and bars", colors = GF_BAR_COLOR_KEYS, keys = WL [[barTextureOverride barStyle barTexture
             barBackgroundTexture barBgTexture powerBarTexture powerBarBgTexture opacityEnabled hpBarAlpha hpBgAlpha
             alphaExcludeTextPortrait alphaExcludePredictionBars
-            powerBarEnabled powerHeight showPower showPowerText powerTextLeft powerTextCenter powerTextRight
-            powerTextLeftHidePercentSymbol powerTextCenterHidePercentSymbol powerTextRightHidePercentSymbol
-            powerTextDelimiter powerFullValueShort powerFontSize powerOffsetX powerOffsetY powerTextLayer powerSmoothFill powerChunkedFill
+            powerBarEnabled powerHeight powerSmoothFill powerChunkedFill
             powerShowTank powerShowHealer powerShowDamager powerBarDetached powerBarBorderEnabled
             powerBarBorderThickness embedPowerBarIntoHealth barOutlineTexture barOutlineClassColor barOutlineInside fadeInOnShow oocFadeEnabled oocFadeAlpha
-            healthFadeEnabled healthFadeThreshold healthFadeAlpha
-            powerTextLeftFontSize powerTextCenterFontSize powerTextRightFontSize powerTextLeftOffsetX
-            powerTextLeftOffsetY powerTextCenterOffsetX powerTextCenterOffsetY powerTextRightOffsetX
-            powerTextRightOffsetY]], prefix = WL [[detachedPower]] },
+            healthFadeEnabled healthFadeThreshold healthFadeAlpha]], prefix = WL [[detachedPower]] },
     { key = "dispel", label = "Dispel highlight", keys = WL [[dispelOverlayEnabled dispelOverlayStyle
             dispelOverlayOnHealth dispelOverlayAlpha dispelOverlayTrigger dispelOverlayLayer dispelOverlayStrata]], prefix = WL [[dispelSymbol]] },
     { key = "text", label = "Text and name", keys = WL [[showName hideNameOnDeadOffline nameFontSize nameAnchor
@@ -367,7 +355,13 @@ local GF_COPY_CATEGORIES = {
             hpTextLeftAbsorbIcon hpTextCenterAbsorbIcon hpTextRightAbsorbIcon textDelimiter hpTextReverse
             healthTextDecimals hpTextDecimals hpFullValueShort hpAbsorbIcon hpOffsetX hpOffsetY textLayer
             hpTextLeftFontSize hpTextCenterFontSize hpTextRightFontSize hpTextLeftOffsetX hpTextLeftOffsetY
-            hpTextCenterOffsetX hpTextCenterOffsetY hpTextRightOffsetX hpTextRightOffsetY]] },
+            hpTextCenterOffsetX hpTextCenterOffsetY hpTextRightOffsetX hpTextRightOffsetY
+            showPower showPowerText powerTextLeft powerTextCenter powerTextRight
+            powerTextLeftHidePercentSymbol powerTextCenterHidePercentSymbol powerTextRightHidePercentSymbol
+            powerTextDelimiter powerFullValueShort powerFontSize powerOffsetX powerOffsetY powerTextLayer
+            powerTextLeftFontSize powerTextCenterFontSize powerTextRightFontSize powerTextLeftOffsetX
+            powerTextLeftOffsetY powerTextCenterOffsetX powerTextCenterOffsetY powerTextRightOffsetX
+            powerTextRightOffsetY]] },
     -- Every key the group font override resolves (GroupFrames/MSUF_GroupFrames_DB_Text.lua).
     { key = "font", label = "Font override", keys = WL [[fontOverride fontStyle fontOutline fontMonochrome fontSlug fontTextAlpha fontBaselineOffset
         textBackdrop fontShadowOpacity fontShadowDistance fontShadowStrength useGlobalFontColor fontR fontG fontB
@@ -430,8 +424,15 @@ local GROUP_AURA_STYLE_LANE_KEYS = {
     "sortMethod", "sortReverse",
 }
 
-local function CaptureGroupAuraStyle(kind)
-    local srcAuras = Conf(kind).auras
+-- The conf a copy reads and writes: kind's table in db (a private profile of the Copy window), else the saved one.
+local function CopyConf(kind, db)
+    if not db then return Conf(kind) end
+    local key = ConfKey(kind)
+    db[key] = type(db[key]) == "table" and db[key] or {}
+    return db[key]
+end
+local function CaptureGroupAuraStyle(kind, db)
+    local srcAuras = CopyConf(kind, db).auras
     if type(srcAuras) ~= "table" then srcAuras = {} end
     local snapshot = { root = {}, lanes = {} }
     for i = 1, #GROUP_AURA_STYLE_ROOT_KEYS do
@@ -454,9 +455,9 @@ local function CaptureGroupAuraStyle(kind)
     return snapshot
 end
 
-local function ApplyGroupAuraStyleSnapshot(dstKind, snapshot, activate)
+local function ApplyGroupAuraStyleSnapshot(dstKind, snapshot, activate, db)
     if type(snapshot) ~= "table" then return false end
-    local dstConf = Conf(dstKind)
+    local dstConf = CopyConf(dstKind, db)
     dstConf.auras = type(dstConf.auras) == "table" and dstConf.auras or {}
     local dstAuras = dstConf.auras
     if activate == true then dstAuras.renderer = "CUSTOM" end
@@ -476,12 +477,36 @@ local function ApplyGroupAuraStyleSnapshot(dstKind, snapshot, activate)
     return true
 end
 
-local function CopyGroupAuraStyle(srcKind, dstKind)
-    return ApplyGroupAuraStyleSnapshot(dstKind, CaptureGroupAuraStyle(srcKind), true)
+local function CopyGroupAuraStyle(srcKind, dstKind, db)
+    return ApplyGroupAuraStyleSnapshot(dstKind, CaptureGroupAuraStyle(srcKind, db), true, db)
 end
-local function CopyGroupSpellIndicatorStyle(srcKind, dstKind)
-    local srcConf = Conf(srcKind)
-    local dstConf = Conf(dstKind)
+-- Raid and Mythic Raid share one aura look, filter and blacklist set: the aura writers fan out to both rows (Model_Auras_Group,
+-- the core group filter model) and the menu reads gf_raid. A copy into one of them mirrors exactly what it changed of that set
+-- into the other; lane layout, visibility and the category blacklist (a per-row state) stay each row's own.
+local function MirrorSharedGroupAuras(fromKind, toKind, scopes, db)
+    if scopes.aurastyle then ApplyGroupAuraStyleSnapshot(toKind, CaptureGroupAuraStyle(fromKind, db), true, db) end
+    if scopes.auras then
+        local from = CopyConf(fromKind, db).auras
+        from = type(from) == "table" and from or {}
+        local toConf = CopyConf(toKind, db)
+        toConf.auras = type(toConf.auras) == "table" and toConf.auras or {}
+        for _, lane in ipairs({ "buff", "debuff" }) do
+            local source = type(from[lane]) == "table" and from[lane] or {}
+            local target = type(toConf.auras[lane]) == "table" and toConf.auras[lane] or {}
+            toConf.auras[lane] = target
+            target.filterToken, target.blacklist = source.filterToken, DeepCopy(source.blacklist)
+            if lane == "debuff" then target.hideBlizzardHidden = source.hideBlizzardHidden end
+            GF_AURA_FILTER.InvalidateBlacklistHash(target)
+        end
+    end
+    if db then return end
+    local gf = GF()
+    if gf then gf.InvalidateCompiledSpecs(toKind) end
+    QueueGFDirtyMask(toKind, GroupCopyDirtyMask({ auras = true }))
+end
+local function CopyGroupSpellIndicatorStyle(srcKind, dstKind, db)
+    local srcConf = CopyConf(srcKind, db)
+    local dstConf = CopyConf(dstKind, db)
     local gf = GF()
     if gf and type(gf.EnsureSpellIndicatorStyle) == "function" then gf.EnsureSpellIndicatorStyle(srcConf) end
     local src = type(srcConf.spellIndicators) == "table" and srcConf.spellIndicators or nil
@@ -537,12 +562,14 @@ local function CopyGroupBarsGatedValues(srcConf, dstConf)
         if type(key) == "string" and not GF_COPY_EXCLUDE[key] then dstConf[key] = DeepCopy(srcConf[key]) end
     end
 end
-local function CopyGroupSettings(srcKind, dstKind, scopes)
-    local srcConf = Conf(srcKind)
-    local dstConf = Conf(dstKind)
-    if not (srcConf and dstConf and srcKind and dstKind) or srcKind == dstKind then return false end
+--- Copies the chosen categories from srcKind to dstKind. db: a private profile (the Copy window's count and picture):
+--- the copy happens in its tables only and nothing is queued or refreshed. settle() runs after the writes.
+local function CopyGroupSettings(srcKind, dstKind, scopes, db, settle)
+    if not (srcKind and dstKind) or srcKind == dstKind then return false end
+    local srcConf = CopyConf(srcKind, db)
+    local dstConf = CopyConf(dstKind, db)
     scopes = (type(scopes) == "table") and scopes or NewGFCopyScopes()
-    local retainedAuraStyle = scopes.auras and CaptureGroupAuraStyle(dstKind) or nil
+    local retainedAuraStyle = scopes.auras and CaptureGroupAuraStyle(dstKind, db) or nil
     local retainedSpellStyle
     if scopes.features and not scopes.aurastyle then
         local gf = GF()
@@ -625,11 +652,15 @@ local function CopyGroupSettings(srcKind, dstKind, scopes)
         dstConf.spellIndicators.iconScale = retainedSpellStyle.iconScale
         dstConf.spellIndicators.style = retainedSpellStyle.style
     end
-    if retainedAuraStyle then ApplyGroupAuraStyleSnapshot(dstKind, retainedAuraStyle) end
+    if retainedAuraStyle then ApplyGroupAuraStyleSnapshot(dstKind, retainedAuraStyle, nil, db) end
     if scopes.aurastyle then
-        CopyGroupAuraStyle(srcKind, dstKind)
-        CopyGroupSpellIndicatorStyle(srcKind, dstKind)
+        CopyGroupAuraStyle(srcKind, dstKind, db)
+        CopyGroupSpellIndicatorStyle(srcKind, dstKind, db)
     end
+    if settle then settle() end
+    local partner = (dstKind == "raid" and "mythicraid") or (dstKind == "mythicraid" and "raid") or nil
+    if partner and partner ~= srcKind and (scopes.auras or scopes.aurastyle) then MirrorSharedGroupAuras(dstKind, partner, scopes, db) end
+    if db then return true end
     if scopes.features or scopes.aurastyle then
         local gf = GF()
         local spellIndicators = gf and gf.SpellIndicators
@@ -682,7 +713,7 @@ M.Assign(GroupPage, {
     FrameProvider = FrameProvider, FrameProviderTooltip = FrameProviderTooltip, SetFrameProvider = SetFrameProvider,
     RaidManagerMode = RaidManagerMode, SetRaidManagerMode = SetRaidManagerMode,
     GF_COPY_CATEGORIES = GF_COPY_CATEGORIES, NewGFCopyScopes = NewGFCopyScopes, CopyGroupSettings = CopyGroupSettings,
-    SyncLookToAllGroups = SyncLookToAllGroups,
+    SyncLookToAllGroups = SyncLookToAllGroups, MirrorSharedGroupAuras = MirrorSharedGroupAuras,
     ResolveControlMeta = ResolveGroupControlMeta,
 })
 
@@ -722,5 +753,4 @@ M.GroupPageParts = {
     Bool = Bool,
     Num = Num,
     RefreshContext = RefreshContext,
-    ScopeShortLabel = ScopeShortLabel,
 }

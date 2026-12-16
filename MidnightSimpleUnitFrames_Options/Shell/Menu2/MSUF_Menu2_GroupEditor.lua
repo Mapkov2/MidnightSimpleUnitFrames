@@ -113,7 +113,8 @@ local function AddGroupStatusMarkerParts(scope, prefix, Part, Add)
             local row = Add(overview, { key = prefix .. spec.enabled, control = controlPrefix .. "selected.enabled",
                 page = "gf_indicators", section = "sicons", kind = "toggle", label = spec.text,
                 group = "shown", basics = true })
-            row.status, row.plainLabel = spec, true
+            -- The icon's own switch row holds the same saved value: in the editor's homes this one is its twin.
+            row.status, row.plainLabel, row.editorTwin = spec, true, true
         end
         for _, item in ipairs(markerControls) do
             local field, suffix, kind, label = unpack(item)
@@ -159,6 +160,12 @@ local function GroupSources(scope)
     return sources
 end
 
+-- The Auras part's Buffs and Debuffs list cards repeat the cards of those parts, which the homes show.
+local function MarkCardTwins(auras)
+    for _, s in ipairs(auras and auras.settings or {}) do
+        if s.control == "menu2.aura_lists.card" then s.editorTwin = true end
+    end
+end
 local function Parts(scope)
     if cachedParts[scope] then return cachedParts[scope] end
     if Sections.Titles[scope] then
@@ -302,6 +309,7 @@ local function Parts(scope)
     if Overrides then Overrides.Decorate(parts, "gf_" .. scope) end
     M.AuraLists.AddPart(parts, scope)
     if parts[#parts] and parts[#parts].key == "Aura lists" then parts[#parts].utility = true end
+    MarkCardTwins(lookup.Auras)
     cachedParts[scope] = parts
     return parts
 end
@@ -465,7 +473,13 @@ function adapter.ResetCanEdit(scope, s)
     local write = access and access.decl.row and access.decl.row.write
     return not (write and write.convert)
 end
+-- Party, Raid, Mythic raid and Priority frames list homes (MSUF_Menu2_GroupEditorHomesData.lua); Pets and Allied bosses keep their
+-- owner rows.
+function adapter.Homes(scope)
+    if scope == "priority" or IsGroupOwner(scope) then return M.UnitEditorHomes.For(scope, adapter, M.GroupEditorHomesData) end
+end
 function adapter.ScopeTabs() return tabs end
+function adapter.HeaderTabs() return M.LooksPage.Tabs("groups", tabs) end
 function adapter.AppliesTo(part) return part.companion and part.label or nil end
 local lastOwner = "party"
 function adapter.DefaultPart(scope) return Sections.Titles[scope] and lastOwner or "Whole group" end
@@ -485,21 +499,29 @@ local function SwitchAccess(part, scope)
     end
     return kept.access
 end
-function adapter.Presence(part, scope)
+-- switch: a section switch of the homes (another toggle of the part than its own switch), read and written like a list switch.
+function adapter.Presence(part, scope, switch)
+    if switch and switch ~= part.presence then
+        -- Read as SetPresence compares: a raw true the row reads as off (a BAR_ONLY duration bar under Icons) would take no click.
+        local access = M.EditorSpecs.Access(switch, "gf_" .. scope)
+        if access then return access.get() end
+        return M.UnitEditorRows.ReadPresence(switch, "gf_" .. scope)
+    end
     local access = SwitchAccess(part, scope)
     if access then return access.get() end
 end
 -- Asks what SetPresence asks, so a switch that would refuse the click is greyed.
-function adapter.CanToggle(part, scope)
+function adapter.CanToggle(part, scope, switch)
+    if switch and switch ~= part.presence then return M.UnitEditorRows.PresenceEnabled(switch, "gf_" .. scope) end
     if part.companion then return M.GroupPage.Bool(part.owner, "enabled", false) end
     return not SwitchAccess(part, scope) or M.UnitEditorRows.PresenceEnabled(part.presence, "gf_" .. scope)
 end
-function adapter.SetPresence(part, scope, value)
-    local s = part.presence
+function adapter.SetPresence(part, scope, value, switch)
+    local s = switch or part.presence
     if not s or M.activeKey ~= PAGE or M.IsConfigCombatLocked() then return false end
     local ui = M.cache[PAGE].editorUI
     if ui.scope ~= scope or ui.partByKey[part.key] ~= part then return false end
-    if not part.companion then return M.UnitEditorRows.SetPresence(s, "gf_" .. scope, value) end
+    if switch or not part.companion then return M.UnitEditorRows.SetPresence(s, "gf_" .. scope, value) end
     -- The owner's switch, written from the companion tab: SetPresence would refuse it (the editor's scope is the tab).
     local access = SwitchAccess(part, scope)
     if not access or not M.GroupPage.Bool(part.owner, "enabled", false) then return false end
@@ -554,6 +576,9 @@ local function ResetSingleGroupScope(scope)
                 end
                 local gf = MSUF and MSUF.GF
                 if gf and gf.InvalidateConfCache then gf.InvalidateConfCache() end
+                -- Raid and Mythic Raid share one aura set: the partner takes the reset part and keeps its own layout.
+                local partner = (scope == "raid" and "mythicraid") or (scope == "mythicraid" and "raid") or nil
+                if partner then M.GroupPage.MirrorSharedGroupAuras(scope, partner, { auras = true, aurastyle = true }) end
                 M.GroupPage.QueueGF(scope, "geometry")
                 M.GroupPage.QueueGF(scope, "visual")
                 M.GroupPage.QueueGF(scope, "font")
@@ -600,17 +625,20 @@ end
 function adapter.Actions(part, scope, ui)
     if part.key == "Whole group" then
         -- The palette also sets the health and outline colors, rows of their own parts: this part's list leaves out its own rows only.
-        local colors, own = {}, {}
+        local colors, own, covers = {}, {}, {}
         for _, name in ipairs(paletteParts) do
             for _, row in ipairs(ui.partByKey[name] and ui.partByKey[name].settings or {}) do
                 if row.color and (name == "Whole group" or row.control == "menu2.opt.colors.advanced.group.frame.health.color"
                     or name == "Frame Outline") then
                     colors[#colors + 1] = row
+                    covers[name] = true
+                    -- The target color is a Whole group row a home shows under Target Highlight: that focus stays too.
+                    if row.control == "menu2.opt.colors.advanced.group.frame.color.target" then covers["Target Highlight"] = true end
                     if name == part.key then own[#own + 1] = row end
                 end
             end
         end
-        local actions = { M.EditorRows.PartPalette(ui, part, colors, own) }
+        local actions = { M.EditorRows.PartPalette(ui, part, colors, own, covers) }
         if IsGroupOwner(scope) and #(M.GroupSpecs.SCOPE_VALUES or {}) > 1 then
             local sync = syncLookActions[scope]
             if not sync then
@@ -681,12 +709,11 @@ function adapter.Actions(part, scope, ui)
 end
 function adapter.HeaderAction(scope, ui)
     if scope == "priority" or Sections.Titles[scope] then return end
-    return { label = M.Format("Copy %s to…", M.Tr(byScope[scope])), localizedLabel = true, click = function(button)
-        if M.BlockCombatAction() then return end
-        M.gfCopyScopes = M.gfCopyScopes or M.GroupPage.NewGFCopyScopes()
-        ui.groupCopy = ui.groupCopy or M.GroupPage.NewScopeCopyPopup(ui.ctx, button)
-        ui.groupCopy.Show(button)
+    ui.copyAction = ui.copyAction or { label = "Copy…", click = function(button)
+        ui.copyPopup = M.CopyWindow.api
+        M.CopyWindow.Toggle(button, ui, ui.scope)
     end }
+    return ui.copyAction
 end
 function adapter.HeaderSecondaryAction(scope)
     if not (IsGroupOwner(scope) or scope == "priority") then return nil end
@@ -831,7 +858,7 @@ function adapter.OnScope(scope, ui)
     if IsGroupOwner(scope) then lastOwner = scope end
     if ui and ui.groupBox then ui.groupBox._msuf2SelectionBar.inspectedStatus = nil end
     M.AuraLists.Hide(ui)
-    if ui.groupCopy then ui.groupCopy.Hide() end
+    if ui.copyPopup then ui.copyPopup.Hide() end
     if ui.groupHost and M.EditorPreview.Shown(ui.groupHost) then ShowPreview(ui) end
 end
 function adapter.OnHide(ui)
@@ -839,7 +866,7 @@ function adapter.OnHide(ui)
     if ui.prioritySample then ui.prioritySample:Hide() end
     HideCompanion(ui)
     M.AuraLists.Hide(ui)
-    if ui.groupCopy then ui.groupCopy.Hide() end
+    if ui.copyPopup then ui.copyPopup.Hide() end
     if ui.groupBox then M.EditorPreview.Detach(ui.groupBox) ui.groupBox:Hide() end
     if ui.priorityTools then ui.priorityTools:Hide() end
 end
@@ -965,6 +992,7 @@ local function Open(scope, part)
         scope, part = companion, owner
     end
     if M.BlockCombatAction() then return false end
+    if not scope and not part and M.LooksPage.Wants("groups") then return M.LooksPage.Select("groups") end
     local current = M.cache[PAGE] and M.cache[PAGE].editorUI
     if not scope and current then scope = part and Editor.CurrentScope() or current.scope end
     nextScope = byScope[scope] and scope or byScope[M.gfScope] and M.gfScope or "party"

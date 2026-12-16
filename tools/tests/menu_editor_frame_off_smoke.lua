@@ -65,10 +65,26 @@ local function OpenGroups(ui)
     end
 end
 -- The painted list row of a part: the pinned first row or a pooled one.
+-- A row whose switch is hidden (a home row that shows a count) has no switch to lock.
 local function ListRow(ui, part)
     for _, row in ipairs({ ui.pinned or false, unpack(ui.listRows) }) do
-        if row and row:IsShown() and row.hit and row.hit.part == part and not row.hit.setting and row.presence then return row end
+        if row and row:IsShown() and row.hit and row.hit.part == part and not row.hit.setting and row.presence and row.presence:IsShown() then
+            return row
+        end
     end
+end
+-- The inspector's action buttons as painted: the shell's toolbar, or in the unit editor's homes the action strip of the home shown.
+local function Buttons(ui)
+    local out = {}
+    for _, b in ipairs(ui.homes and ui.homeActionButtons or ui.actionButtons or {}) do
+        if b:IsShown() and b.action and (not ui.homes or b:IsVisible()) then
+            if ui.homes and b.part and b.part.key:find("^status:") then
+                assert(b.part.key == ui.inspectedKey, ui.inspectedKey .. " shows " .. b.part.key .. "'s " .. b.action.label)
+            end
+            out[#out + 1] = b
+        end
+    end
+    return out
 end
 -- The full list of a long part starts with its sections closed: the sweep reads every row, so it opens them all.
 local function Show(ui, part)
@@ -114,8 +130,13 @@ local function Snapshot(ui)
                     snap.rows[part.key .. "/" .. s.key] = widget._msuf2AppliedEnabled ~= false and not ui.currentRows.widgets[s.key].dimmed
                 end
             end
-            for _, b in ipairs(ui.actionButtons or {}) do
+            for _, b in ipairs(Buttons(ui)) do
                 if b:IsShown() and b.action then snap.buttons[part.key .. "/" .. tostring(b.action.label)] = b._msuf2Enabled ~= false end
+            end
+            -- A unit home keeps a status indicator's text colors on the dots of its selected tile (UnitEditorHomes' StatusDots).
+            local dots = ui.homeStatusDots
+            if dots and dots:IsVisible() and dots.dots.part == part then
+                for _, source in ipairs(dots.dots.sources) do snap.buttons[part.key .. "/" .. tostring(source.label)] = dots:IsEnabled() end
             end
             if ui.resetPart and ui.resetPart:IsShown() then
                 snap.buttons[part.key .. "/Reset"] = true
@@ -146,7 +167,7 @@ end
 local sawOpen = 0
 local function OpenButtons(ui, locked, what)
     assert(not (locked and ui.resetPart and ui.resetPart:IsShown()), what .. ": the open part still offers a reset")
-    for _, b in ipairs(ui.actionButtons or {}) do
+    for _, b in ipairs(Buttons(ui)) do
         if b:IsShown() and b.action then
             sawOpen = sawOpen + 1
             local covered = b.frameCover ~= nil and b.frameCover:IsShown()
@@ -190,6 +211,9 @@ local function Sweep(name, page, start, scope, whole)
     local open = assert(ui.partByKey.Health or ui.partByKey.Textures, name .. ": no part to keep open")
     OpenGroups(ui)
     local on = Snapshot(ui)
+    if scope == "pettarget" then
+        assert(on.buttons["status:statusText/Status text color"], name .. ": missing or disabled status text color (button or dots) before switching off")
+    end
     sawReset = sawReset + on.resets
     Show(ui, open)
 
@@ -218,7 +242,7 @@ local function Sweep(name, page, start, scope, whole)
                 end
             end
             Show(ui, part)
-            for _, b in ipairs(ui.actionButtons or {}) do
+            for _, b in ipairs(Buttons(ui)) do
                 if b:IsShown() and b.action then LockedButton(b, part.key .. " / button " .. tostring(b.action.label), live) end
             end
             if ui.resetPart and ui.resetPart:IsShown() then live[#live + 1] = part.key .. " / Reset" end
@@ -235,6 +259,17 @@ local function Sweep(name, page, start, scope, whole)
             for _, entry in ipairs(ui.entries) do
                 local s = entry.setting
                 local widget = s and ui.unitEditorWidgets[s.key]
+                -- A section heading's switch (the unit editor's homes) is locked like a list switch.
+                local heading = entry.switch and entry.section and ui.currentRows.disclosures[entry.heading]
+                local check = heading and heading.presence
+                -- The homes turn a part on from its section heading's switch, the parts list from its Turn on button.
+                if ui.homes and check and check:IsShown() and entry.switch ~= wholePart.presence then sawTurnOn = sawTurnOn + 1 end
+                if check and check:IsShown() and check._msuf2AppliedEnabled ~= false then
+                    live[#live + 1] = part.key .. " / section switch " .. tostring(entry.label)
+                end
+                if check and check:IsShown() and not (heading.frameCover and heading.frameCover:IsShown()) then
+                    live[#live + 1] = part.key .. " / section switch cover " .. tostring(entry.label)
+                end
                 if widget and Outside(s) then
                     outsideSeen[s.label] = true
                     local cover = ui.currentRows.widgets[s.key].frameCover
@@ -252,6 +287,12 @@ local function Sweep(name, page, start, scope, whole)
                     end
                 end
             end
+        end
+    end
+    -- The unit editor's homes: every home row but the one that holds the frame's switch reads muted, a count row too.
+    for _, row in ipairs(ui.homes and ui.listRows or {}) do
+        if row:IsShown() and row.hit and row.hit.home and row.hit.part ~= wholePart and not row.off then
+            live[#live + 1] = "list label home " .. row.hit.home.key
         end
     end
     table.sort(live)
@@ -309,7 +350,7 @@ local function Sweep(name, page, start, scope, whole)
     assert(Saved() == saved, name .. ": pointing to the whole switch wrote to the profile")
     Hover(row.frameCover, name .. " part switch")
     Show(ui, target)
-    for _, b in ipairs(ui.actionButtons or {}) do
+    for _, b in ipairs(Buttons(ui)) do
         if b:IsShown() and b.action then
             Hover(b.frameCover, name .. " button " .. tostring(b.action.label))
             flashed = {}
@@ -348,9 +389,11 @@ local function Sweep(name, page, start, scope, whole)
     end
 
     -- 5. A part that is off greys its own rows and keeps its own switch live.
+    -- In the unit editor's homes a list switch is a home's own part (the others switch on their section heading).
     local off
     for _, p in ipairs(ui.parts) do
-        if p.presence and p ~= wholePart and adapter.Presence(p, ui.scope) == true and adapter.CanToggle(p, ui.scope) and #p.settings > 1 then
+        if p.presence and p ~= wholePart and adapter.Presence(p, ui.scope) == true and adapter.CanToggle(p, ui.scope) and #p.settings > 1
+            and (not ui.homes or ui.homes.switchOf[p]) then
             off = p
             break
         end

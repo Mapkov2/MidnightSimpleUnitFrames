@@ -75,16 +75,10 @@ M.RequestUnitDomains = function(unit, reason, opts)
     domains[#domains + 1] = Fmt(unit, reason)
     return requestDomains(unit, reason, opts)
 end
--- the reset and copy-to-all prompts are captured and accepted by hand; the Copy to… popup keeps its options to press Copy selected
+-- the reset prompts are captured and accepted by hand
 local prompts = {}
 M.ShowPrompt = function(_, spec) prompts[#prompts + 1] = spec end
-local copyOpts, copyPopup
 local Shared = M.UnitSectionsShared
-local makePopup = Shared.MakeScopeCopyPopup
-Shared.MakeScopeCopyPopup = function(button, opts)
-    copyOpts, copyPopup = opts, makePopup(button, opts)
-    return copyPopup
-end
 
 local function Flat(value, prefix, out, seen)
     if type(value) ~= "table" then out[#out + 1] = prefix .. "=" .. tostring(value) return end
@@ -392,15 +386,17 @@ for _, unit in ipairs(UNITS) do
     AssertNoLeak(unit .. " after Undo of the part Reset")
     M.Redo() mw:RunTimers()
 
-    -- Copy To another unit and To All
+    -- Copy to another unit and to all frames, every part ticked (the Copy window)
     local button = env.CreateFrame("Button", nil, env.UIParent)
-    M.EditorPilot.ShowCopy(button, ui)
-    assert(copyOpts, "the copy popup was not built")
     for _, dest in ipairs({ other, "all" }) do
-        M.unitCopyTarget = dest
-        prompts = {}
-        copyOpts.onRun(nil, copyPopup) mw:RunTimers()
-        if prompts[1] then assert(prompts[1].onAccept() ~= false) mw:RunTimers() end
+        assert(M.EditorPilot.ShowCopy(button, ui), "the Copy window did not open")
+        M.CopyWindow.SetTab("to")
+        if dest == "all" then M.CopyWindow.PickAll() else M.CopyWindow.Pick(dest) end
+        for _, chip in ipairs(M.CopyPlan.CHIPS) do M.CopyWindow.State().manual[chip.id] = true end
+        -- The window copies only once every picked frame is counted (its button waits as well).
+        mw:RunTimers()
+        M.CopyWindow.Run() mw:RunTimers()
+        assert(not M.CopyWindow.api.GetPopup():IsShown(), "the Copy window stayed open after Copy to " .. dest)
         AssertNoLeak(unit .. " after Copy To " .. dest)
     end
 

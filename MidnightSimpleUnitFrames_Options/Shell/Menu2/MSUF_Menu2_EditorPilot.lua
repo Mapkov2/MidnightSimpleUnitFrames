@@ -14,10 +14,11 @@ end
 local function BuildDefaults(ctx)
     if ctx.hiddenBuild then return end
     ctx.entry.editorUI = M.UnitEditor.AttachDefaults(ctx)
+    M.LooksPage.AttachBack(ctx.entry.editorUI)
 end
 function Pilot.RegisterDefaultsPage()
     if not M.pages[defaultsPageKey] then
-        M.RegisterPage(defaultsPageKey, { title = "Frame Defaults", build = BuildDefaults, refreshInPlace = true })
+        M.RegisterPage(defaultsPageKey, { title = "All frames", build = BuildDefaults, refreshInPlace = true })
     end
 end
 
@@ -31,6 +32,7 @@ local function Open(scope, part)
         if part then ui:SelectPart(part, true) end
         return ui
     end
+    if not scope and not part and M.LooksPage.Wants("units") then return M.LooksPage.Select("units") end
     local current = M.cache[pageKey] and M.cache[pageKey].editorUI
     scope = scope or (current and current.scope) or nextScope
     if not M.editorSources["uf_" .. scope] or not M.SupportsFrameScope(scope) then return false end
@@ -62,6 +64,38 @@ local function Flash(widget, kind)
 end
 
 Pilot.Flash = Flash
+-- The shown action button for a control: the inspector's action row, or the action strip of a unit frame's open home.
+-- Several parts of a home can share an action's control (each status icon's text colors): the focused part's button wins.
+function Pilot.ActionButton(ui, control)
+    local homes, first = ui.homes ~= nil, nil
+    if homes then
+        -- A color action is the dots on its section's heading or on the selected status tile's caption (UnitEditorHomes).
+        local status = ui.homeStatusDots
+        for _, button in ipairs(ui.homeDotButtons or {}) do
+            if M.UnitEditorHomes.DotsHas(button, control) then
+                M.UnitEditorHomes.ShowDots(ui, button)
+                if button:IsVisible() then return button end
+            end
+        end
+        if status and status:IsVisible() and M.UnitEditorHomes.DotsHas(status, control) then return status end
+        -- The strip closes the home's Color section (UnitEditorHomes' Build): scroll it into view, so it is painted with the actions
+        -- offered now.
+        local top, tops = 0, ui.entryTops
+        for index, entry in ipairs(ui.entries or {}) do
+            if entry.custom and entry.custom.key:sub(1, 8) == "actions:" then top = tops and tops[index + 1] or 0 break end
+        end
+        local scroll = ui.inspectorPanel
+        scroll:SetVerticalScroll(math.min(top, math.max(0, ui.inspectorChild:GetHeight() - scroll:GetHeight())))
+        M.EditorShellPanels.Inspector.PaintRows(ui)
+    end
+    for _, button in ipairs(homes and ui.homeActionButtons or ui.actionButtons or {}) do
+        if (homes and button:IsVisible() or not homes and button:IsShown()) and button.action and button.action.control == control then
+            if not homes or button.part and button.part.key == ui.inspectedKey then return button end
+            first = first or button
+        end
+    end
+    return first
+end
 
 function Pilot.CreateToolFrame(ui, onBack)
     local frame = CreateFrame("Frame", nil, ui.body)
@@ -102,16 +136,8 @@ end
 
 function Pilot.ShowCopy(button, ui)
     if M.BlockCombatAction() or M.activeKey ~= pageKey or ui.scope == "all frames" then return false end
-    ui.copyPopups = ui.copyPopups or {}
-    ui.copyPopup = ui.copyPopups[ui.scope]
-    if not ui.copyPopup then
-        local popup = M.UnitPage.MakeCopyPopup(ui.ctx, button, ui.scope)
-        if not popup then return false end
-        ui.copyPopup, ui.copyPopups[ui.scope] = popup, popup
-        button:HookScript("OnHide", function() popup.Hide() end)
-    end
-    ui.copyPopup.Show(button)
-    return true
+    ui.copyPopup = M.CopyWindow.api
+    return M.CopyWindow.Toggle(button, ui, ui.scope)
 end
 
 -- The aura workspace pages open the part their route names (EditorRoutes) on the group tab or the unit tab that is showing.
@@ -209,9 +235,8 @@ local function RevealStatusRoute(scope, control, kind, exact)
         if not part or part.status ~= spec.value or not part.presence then return false end
         ui:Reveal(scope, part.key, part.presence)
         ui.inspectorPanel:SetVerticalScroll(0)
-        for _, button in ipairs(ui.actionButtons or {}) do
-            if button:IsShown() and button.action and button.action.control == control then return Flash(button) end
-        end
+        local button = Pilot.ActionButton(ui, control)
+        if button then return Flash(button) end
         -- A cold menu paints the selected indicator's actions in its first layout.
         return ui.body:GetWidth() < 200 and ui.inspectedSetting == part.presence
     end
@@ -338,6 +363,7 @@ local function RevealResult(page, exact)
     if not ui or ui.scope ~= tab or not ui:Reveal(tab, owner.key, found) then return false end
     -- A color of the part's palette: the reveal flashed the palette's button (ui:Reveal).
     if ui.inPalette and ui.inPalette[found] then return ui.headerPalette ~= nil and ui.headerPalette:IsVisible() end
+    if ui.colorDots and ui.colorDots[found] then return ui.colorDots[found]:IsVisible() end
     if ui.mod.adapter.PreviewField and ui.mod.adapter.PreviewField(ui, owner, found) then return true end
     if control:find(".status.indicator.", 1, true) and ui.inspectedSetting == found then return true end
     if not ui.unitEditorWidgets and ui.body:GetWidth() < 200 then return false, "layout" end

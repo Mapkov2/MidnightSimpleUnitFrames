@@ -1003,7 +1003,7 @@ for _, def in ipairs({
     Specs.AddRow("unit.trinket." .. path, function(env)
         local unit, UP, runtime = env.unit, M.UnitPage, MSUF.ArenaTrinkets
         local defaults, limits = runtime.DEFAULTS, runtime.LIMITS
-        local fallback = kind == "toggle" and true or kind == "slider" and 0 or defaults[field]
+        local fallback = kind == "toggle" and true or defaults[field]
         local args = { label }
         if path == "size" then args[2], args[3], args[4] = limits.sizeMin, limits.sizeMax, 1
         elseif path == "layer" then args[2], args[3], args[4] = 0, 30, 1
@@ -1144,7 +1144,7 @@ FontRow("font.family", function(P, Meta)
     return FontDecl(P, P.Rows.family, Meta, function(_, linkOnly)
         if P.Rows.family.enabled() then return nil end
         if linkOnly then return link() end
-        return M.Tr("Set in Frame Defaults. Every frame uses the same font.")
+        return M.Tr("Set in All frames. Every frame uses the same font.")
     end)
 end)
 -- id, definition, and whether a write changes other rows' gates (the editor lists them again).

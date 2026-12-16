@@ -36,7 +36,6 @@ local MENU_STATE_SCALAR_DEFAULTS = {
     colorsCPToken = "COMBO_POINTS",
     profileExportKind = "all",
     profileImportCreateNew = false,
-    searchIntroSeen = false,
     dashboardChangelogOpen = false,
     dashboardRecoveryOpen = false,
     dashboardScalingOpen = false,

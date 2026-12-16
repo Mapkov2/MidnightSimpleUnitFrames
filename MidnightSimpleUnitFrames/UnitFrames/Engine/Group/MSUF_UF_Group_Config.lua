@@ -540,7 +540,11 @@ local function CompileStatus(kind, conf)
     raidMarkerEnabled, raidGroupEnabled, statusFlagTextEnabled, statusPlayerFlagTextEnabled, incomingResEnabled, pvpEnabled,
     levelEnabled, levelColored
   )
-  if consumptionEnabled then runtimeEvents = AddEvent(runtimeEvents, "UNIT_AURA") end
+  if consumptionEnabled then
+    -- AddEvent appends in place; the shared empty list must stay empty.
+    if runtimeEvents == EMPTY_EVENTS then runtimeEvents = nil end
+    runtimeEvents = AddEvent(runtimeEvents, "UNIT_AURA")
+  end
   if layerEnabled then
     if runtimeEvents == EMPTY_EVENTS then runtimeEvents = nil end
     if runtimeUnitlessEvents == EMPTY_EVENTS then runtimeUnitlessEvents = nil end
@@ -922,7 +926,8 @@ local function AuraFilterString(groupKey, group)
 end
 
 local function AuraIncludeHash(groupKey, group)
-  if groupKey ~= "buff" then return nil, nil, false end
+  -- Clients with ownership-only filters treat an imported Highlights token as All buffs.
+  if groupKey ~= "buff" or MSUF.Client.IsClassic then return nil, nil, false end
 
   local filter = AuraFilter()
   local token = group and group.filterToken
@@ -1319,7 +1324,8 @@ local function CompileCoreAuras(kind, conf)
       trackedBuffGrowthY, T, kind)
   out.trackedBuffIncludeHash = trackedBuffIncludeHash
   out.trackedBuffTrackedCount = trackedBuffCount or 0
-  ApplyAuraLane(out, "debuff", "debuff", debuff, AURA_LANE_DEFAULTS.debuff, Num(conf.auraMaxIcons, 4), defaultDebuffSize, debuffGrowthX, debuffGrowthY, S, kind)
+  ApplyAuraLane(out, "debuff", "debuff", debuff, AURA_LANE_DEFAULTS.debuff, Num(conf.auraMaxIcons, 4), defaultDebuffSize,
+    debuffGrowthX, debuffGrowthY, S, kind)
   ApplyAuraLane(out, "external", "externals", externals, AURA_LANE_DEFAULTS.external, 2, defaultExternalSize, externalGrowthX, externalGrowthY, S, kind)
   return out
 end
@@ -1948,7 +1954,13 @@ local function RefreshColorDomain(kind, base, conf)
 end
 
 local function RefreshBorderDomain(kind, base, conf)
-  base.border = ReplaceTableContents(base.border, CompileBorderSpec(kind, conf, GeneralDB() or {}))
+  local general = GeneralDB() or {}
+  base.border = ReplaceTableContents(base.border, CompileBorderSpec(kind, conf, general))
+  -- The power bar border takes the outline colour too (CompilePowerBorder).
+  if base.power then
+    CompilePowerBorder(base.power, conf, general)
+    BumpSpecDomain(base, "_msufPowerVisualRevision")
+  end
   BumpSpecDomain(base, "_msufBorderVisualRevision")
 end
 
@@ -2126,6 +2138,11 @@ function GF.CompileSpec(kind, frame, unit)
     return PatchFrameSpec(base, kind, frame, unit, conf)
   end
   return base
+end
+
+--- The base spec of kind compiled now from conf, uncached (the menu's picture of a profile that is not applied).
+function GF.CompileSpecFromConf(kind, conf)
+  return CompileSpecUncached(kind, nil, nil, conf)
 end
 
 function GF.GetCompiledSpec(kind, frame, unit)

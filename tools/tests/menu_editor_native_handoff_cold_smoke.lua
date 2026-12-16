@@ -111,13 +111,20 @@ end
 assert(ui:SelectPart("Texture 2"))
 local originalDropdown, items, choosePreset = M.Widgets.OpenDropdown
 M.Widgets.OpenDropdown = function(_, choices, _, select) items, choosePreset = choices, select end
-local second = assert(ui.actionButtons[1])
+-- A home shows its parts' actions in a strip at the top of the settings column; the parts list keeps them under the title.
+local strip = ui.homes and assert(ui.currentRows.widgets["actions:Texture 2"], "Texture 2 lists no action strip")
+local second = assert(strip and strip.box.buttons[1] or not ui.homes and ui.actionButtons[1])
 assert(second:IsVisible())
 second:Click("LeftButton")
 assert(items[1].text == M.Tr("Text background") and items[3].text == M.Tr("MSUF textures"))
-local before1, before3 = db.texLayerAlpha, db.texLayer3Alpha
+local before1, before3, before2, steps = db.texLayerAlpha, db.texLayer3Alpha, db.texLayer2Alpha, M.GetHistoryState().undoCount
 choosePreset(items[1].value)
 assert(db.texLayer2Alpha == 0.65 and db.texLayerAlpha == before1 and db.texLayer3Alpha == before3, "wrong texture preset slot")
+-- A preset is one Undo step, and Undo takes it back (Escape only closes the list).
+assert(M.GetHistoryState().undoCount == steps + 1, "the Text background preset left no Undo step")
+M.Undo()
+mw:RunTimers()
+assert(db.texLayer2Alpha == before2, "Undo did not take the Text background preset back")
 second:Click("LeftButton")
 choosePreset(items[3].value)
 local choosePack = choosePreset
@@ -252,7 +259,7 @@ local function CheckFold(editor, key)
     local category = editor.mod.adapter.PartGroup(part, editor.scope)
     for index, hit in ipairs(editor.listEntries) do
         if hit.heading == category then
-            editor.listScroll:SetVerticalScroll(math.max(0, (index - (editor.hasPin and 2 or 1)) * editor.pinned:GetHeight()))
+            editor.listScroll:SetVerticalScroll(math.max(0, (index - (editor.hasPin and 2 or 1)) * (editor.pinned or editor.listRows[1]):GetHeight()))
             M.EditorShellPanels.List.Layout(editor.elementPanel)
             break
         end
@@ -266,6 +273,11 @@ local function CheckFold(editor, key)
     assert(M.EditorShellPanels.List.ShowPart(editor, part), "preview/search did not open the group")
 end
 unitUI = assert(M.EditorPilot.Open("target"))
+if unitUI.homes then
+    -- The unit editor lists flat home rows (no group to fold); Frame Defaults keeps the folding parts list.
+    for _, hit in ipairs(unitUI.listEntries) do assert(not hit.heading, "the unit frame list shows a group heading") end
+    unitUI = assert(M.EditorPilot.Open("all frames"))
+end
 CheckFold(unitUI, "Health")
 for _, scopeName in ipairs({ "party", "raid", "mythicraid" }) do
     local config = mw.env.MSUF_DB["gf_" .. scopeName]
@@ -287,7 +299,26 @@ for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do
     local owner = editor.mod.adapter
     -- Per-field barStyle: inherited prediction bars show Frame Defaults values and can be toggled directly without a master switch.
     assert(owner.Presence(pos, scopeName) == true and owner.CanToggle(pos, scopeName))
+    -- With homes the list has no category headings (and no On filter): the count is that of the prediction bars' section
+    -- switches their home shows as on.
+    local home = editor.homes and assert(editor.homes.primary[pos], "the positive absorb has no home")
+    local bars = { [pos.presence] = true, [neg.presence] = true, [heal.presence] = true }
     local function HealthCount()
+        if home then
+            -- A switch row reads its state once per editor refresh: the writes above came from outside the editor.
+            editor:RefreshSelection()
+            assert(M.UnitEditorHomes.Open(editor, home.key))
+            mw:RunTimers()
+            local on, known = 0, 0
+            for _, entry in ipairs(editor.entries) do
+                local frame = entry.section and bars[entry.switch] and editor.currentRows.disclosures[entry.heading]
+                if frame then
+                    known = known + 1
+                    if assert(frame.presence, entry.heading .. " shows no switch"):GetChecked() then on = on + 1 end
+                end
+            end
+            return on, known
+        end
         for _, entry in ipairs(editor.listEntries) do if entry.heading == pos.category then return entry.enabled, entry.known end end
     end
     local config = mw.env.MSUF_DB["gf_" .. scopeName]
@@ -304,7 +335,7 @@ for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do
     local afterEnabled, afterTotal = HealthCount()
     assert(afterTotal == total and afterEnabled == beforeEnabled - 3, "stale absorb heading count: " .. scopeName)
     World.FireScript(editor.onFilter, "OnClick", "LeftButton")
-    if afterEnabled == 0 then assert(HealthCount() == nil, "On kept the empty prediction heading") end
+    if afterEnabled == 0 and not home then assert(HealthCount() == nil, "On kept the empty prediction heading") end
     assert(owner.SetPresence(pos, scopeName, true), scopeName)
     editor:RefreshSelection()
     local filteredEnabled, filteredTotal = HealthCount()
@@ -332,7 +363,12 @@ for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do
     slider._msuf2CommandAction.set(0.45)
     assert(math.abs(config.absorbBarOpacity - 0.45) < 0.001, scopeName)
     assert(mw.env.MSUF_DB.general.enableAbsorbBar and mw.env.MSUF_DB.general.absorbBarOpacity ~= config.absorbBarOpacity)
-    CheckFold(editor, pos.key)
+    if home then
+        -- As in the unit editor: the group's homes are flat rows, with no group to fold.
+        for _, hit in ipairs(editor.listEntries) do assert(not hit.heading, "the group frame list shows a group heading") end
+    else
+        CheckFold(editor, pos.key)
+    end
     config.hlOverride = false
 end
 print("Collapsible UF/GF categories and three scoped group prediction bars passed for " .. client)
@@ -350,12 +386,17 @@ for _, part in ipairs(auraUI.mod.adapter.Parts("party")) do
     for _, setting in ipairs(part.settings) do
         if setting.control == bars .. "fill-color" or setting.control == bars .. "outline-color" then
             assert(auraUI:Reveal("party", part.key, setting))
-            local button = assert(auraUI.headerPalette)
-            assert(button:IsVisible() and button:IsEnabled() and button._msuf2ThreeDotTextures[3]:IsShown())
-            local access = assert(auraUI.inPalette[setting])
+            -- A home lists no part palette: each color is its own row's swatch, which opens the same picker (owners: both fields).
+            -- The row waits for the lane's bars as its other rows do, so only the palette's button is enabled here.
+            local homes = auraUI.homes ~= nil
+            local button = assert(homes and auraUI.unitEditorWidgets[setting.key] or auraUI.headerPalette)
+            assert(button:IsVisible() and (homes or button:IsEnabled() and button._msuf2ThreeDotTextures[3]:IsShown()))
+            local access = assert((auraUI.inPalette or M.EditorRows.InPalette(auraUI, { setting }))[setting])
             local initial
             M.Widgets.OpenColorContextPicker = function(_, owners, _, owner)
-                assert(owners[1]._msuf2ColorLabel == "Aura Bar Fill Color" and owners[2]._msuf2ColorLabel == "Outline Color")
+                -- The palette offers both fields; a home's row offers its own.
+                assert(homes and owners[1] == button or owners[1]._msuf2ColorLabel == "Aura Bar Fill Color"
+                    and owners[2]._msuf2ColorLabel == "Outline Color")
                 initial = owner
             end
             World.FireScript(button, "OnClick", "LeftButton")

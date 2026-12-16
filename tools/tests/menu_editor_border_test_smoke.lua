@@ -104,8 +104,9 @@ assert(listed >= 6, "only " .. listed .. " border test rows")
 -- each listed directly under its mode.
 do
     local ui = Rows.Open(mw, "player")
-    local part = Find(ui, Control(KINDS[1].mode))
-    assert(ui:SelectPart(part.key, true, nil, "all"))
+    local part, mode = Find(ui, Control(BY_ID.dispel.mode))
+    -- Homes: the border part is split over two homes; the dispel rows live in the home that holds the dispel mode row.
+    if ui.homes then assert(ui:Reveal("player", part.key, mode)) else assert(ui:SelectPart(part.key, true, nil, "all")) end
     ui:RefreshSelection() mw:RunTimers()
     World.OpenSections(ui)
     local under = 0

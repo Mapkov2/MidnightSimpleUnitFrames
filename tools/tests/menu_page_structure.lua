@@ -31,7 +31,7 @@ local groups = {
         "Model/MSUF_Menu2_Model_UnitStatusSection", "Preview/MSUF_Menu2_UnitText_NameSample", "Model/MSUF_Menu2_Model_UnitText",
         "Tools/MSUF_Menu2_Tools_UnitRangeFade", "Model/MSUF_Menu2_Model_UnitTextureLayer",
         "Tools/MSUF_Menu2_Tools_UnitTextureLayer", "Model/MSUF_Menu2_Model_UnitVisual_Power", "Model/MSUF_Menu2_Model_UnitVisual_Castbar",
-        "Model/MSUF_Menu2_Model_UnitDispel", "Model/MSUF_Menu2_Model_UnitSections_Page", "Tools/MSUF_Menu2_Tools_UnitSections_Page",
+        "Model/MSUF_Menu2_Model_UnitDispel", "Model/MSUF_Menu2_Model_UnitSections_Page",
         document = "MSUF_Menu2_AfterUnitPreview.xml" },
     { "Preview/MSUF_Menu2_UnitArenaTrinket" },
     { "Model/MSUF_Menu2_Model_Unit", "Model/MSUF_Menu2_Model_UnitCopy", "Tools/MSUF_Menu2_Tools_Unit", document = "MSUF_Menu2_AfterSearch.xml" },
@@ -114,8 +114,8 @@ end
 -- have updated help metadata. None of the unit sliders selects a global mode on the user's behalf.
 -- Nine unit anchor triplets and the player castbar detach, spell size and time size controls.
 local indexes = {
-    { "", 5429, 662435221 },
-    { "_Classic", 4747, 3076862603 },
+    { "", 5429, 3301181175 },
+    { "_Classic", 4747, 2813609225 },
 }
 local moved = {
     { "opt_colors", "workbench_accessibility", "accessibility", "preview review" },
@@ -159,6 +159,9 @@ for _, row in ipairs(indexes) do
     for _, columns in ipairs(decoded) do
         local id = columns[8]:gsub("%%2E", ".")
         settings[columns[4]] = true
+        if columns[4]:match("%.healthTenths$") then
+            assert(columns[3] == "dropdown", "health divisions must expose all four modes")
+        end
         if id:match("%.unit%.power%.detachedpowerbarwidth$") and columns[3] == "slider" then widths = widths + 1 end
         if columns[4] == "bars.detachedPowerBarWidthMode" and columns[3] == "dropdown" then modes = modes + 1 end
         if id:match("%.msuf2_castbar_glow_mode$") then glow = glow + 1
@@ -169,6 +172,7 @@ for _, row in ipairs(indexes) do
     assert(glow == 5 and opacity == 12 and align == 1 and gcd == 2, "unit visual settings missing from search")
     assert(widths == 9 and modes == 1, "expected one shared width selector and nine unit sliders")
     for _, unit in ipairs({ "player", "target", "targettarget", "focus", "focustarget", "pet", "pettarget", "boss", "arena" }) do
+        assert(settings[unit .. ".healthTenths"], unit .. " health divisions missing from search")
         assert(settings[unit .. ".relativePoint"] and settings[unit .. ".offsetX"] and settings[unit .. ".offsetY"],
             unit .. " anchor fields missing from search")
     end

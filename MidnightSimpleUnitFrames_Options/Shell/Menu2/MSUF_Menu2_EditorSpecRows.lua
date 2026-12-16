@@ -7,7 +7,7 @@ local BUTTON_TOP = (FIELD - SINGLE) / 2
 
 -- The editor row of a setting (MSUF_Menu2_EditorSpecs.lua): one control, created once with the editor's widget factory
 -- and bound with Schema.Bind from the spec's own Schema row. The spec resolves to
---   { kind, row, group, enabled, dependents, alwaysOn, frame, switch, values, compact, wrap, searchable, beforeBind,
+--   { kind, row, group, enabled, dependents, follows, alwaysOn, frame, switch, values, compact, wrap, searchable, beforeBind,
 --     invoke, onOptionSelected, action, painter, open, build, reason, tip, history }
 -- kind is a value control (toggle, slider, segment, dropdown, textinput, color), a button (action, or painter for a
 -- context-color shortcut), a tool (open) or a custom composite (build); row is the Schema row the 7.0 page passes to Schema.Build (without its
@@ -35,35 +35,55 @@ local function Traits(decl)
 end
 
 -- A value control: the editor factory's widget, bound by Schema.Bind with the editor's guards around the
--- page row's own read and write (Active scope, Enabled, the row's refresh after a write).
-local function ValueRow(parent, decl, ctx, width, Active, Enabled, after)
+-- page row's own read and write (Active scope, Enabled, the row's refresh after a write). face: a tile layout's
+-- factory (MSUF_Menu2_EditorTiles.lua) that draws the same control as a tile, or nil where it keeps the row's own.
+local function ValueRow(parent, decl, ctx, width, Active, Enabled, after, face)
     local Specs = M.EditorSpecs
     -- A switch is a single-line row; the other rows hold a title above their field (Theme.editorRow).
     local height = decl.kind == "toggle" and SINGLE or nil
     return M.EditorRows.BuildRow(parent, { context = ctx, width = width, height = height, build = function(_, row)
-        local control = M.EditorRows.factories[decl.kind](row, decl.row[4][1], Traits(decl), width, decl.invoke, Active)
+        local label, traits = decl.row[4][1], Traits(decl)
+        local control = face and face(row, decl.kind, label, traits, width, decl.invoke, Active)
+            or M.EditorRows.factories[decl.kind](row, label, traits, width, decl.invoke, Active)
         if decl.beforeBind then decl.beforeBind(control) end
         local spec = Specs.Declaration(ctx, decl)
+        -- The context (a corner slot) the open picker was opened for: it edits that one, as a palette's target does.
+        local opened
+        -- follows: the one value a row's dependents show (the background color's mode); they repaint when it changes, not on every
+        -- drag tick.
+        local follows = decl.follows
+        local function After(before)
+            if after and not (follows and follows() == before) then return after() end
+        end
         function spec.wrapAccess(get, set)
             -- An inactive read still returns one value: the bindings pass it straight to tonumber().
             return function(...) if Active() then return Specs.Run(decl, get, ...) end return nil end,
                 function(...)
                     if not Enabled() then return end
+                    if opened ~= nil and decl.contextKey() ~= opened and W.IsColorContextPickerOpen() then return end
                     if not after and not row.RefreshDefaultNote then return Specs.RunWrite(decl, set, ...) end
+                    local before = follows and follows()
                     Specs.RunWrite(decl, set, ...)
                     if row.RefreshDefaultNote then row.RefreshDefaultNote() end
-                    if after then return after() end
+                    return After(before)
                 end
         end
         Schema.Bind(ctx, control, spec)
         -- The picker's cancel puts a swatch with companion state (a mode, an enable switch) back through its provider.
         if decl.state then
-            control._msuf2CaptureColorState = function() return Specs.CaptureColor(decl) end
+            -- The picker captures its owners' state as it opens.
+            control._msuf2CaptureColorState = function()
+                opened = decl.contextKey and decl.contextKey() or nil
+                return Specs.CaptureColor(decl)
+            end
             control._msuf2RestoreColorState = function(self, captured)
                 if not Active() then return end
+                local before = follows and follows()
                 Specs.RestoreColor(decl, captured)
                 self:SetRGB(self._msuf2CommandAction.get())
                 if row.NotifyStyleEdit then row.NotifyStyleEdit() end
+                -- A cancel puts the companion state back (Class color after a Custom tint): its dependents show it.
+                After(before)
             end
         end
         -- A dropdown row that acts on a pick of the current value too (the page's SetOnOptionSelected).
@@ -109,7 +129,7 @@ local function ButtonRow(parent, setting, decl, ctx, width, Active, Enabled, sam
         if painter then return M.UnitEditorRows.OpenPainter(holder, painter, Guard) end
         if sample then sample() end
         local result = Specs.RunWrite(decl, decl.action, mouse or "LeftButton")
-        if decl.selected and after then after() end
+        if (decl.selected or decl.dependents) and after then after() end
         return result
     end
     Schema.Custom(button, declaration)
@@ -130,9 +150,12 @@ end
 
 function SpecRows.Build(parent, setting, ui, width, scope, resolve)
     local Rows, Specs = M.UnitEditorRows, M.EditorSpecs
+    -- The tile builder names its face for the one row it builds (Rows.ScopedInvoker "editorRowFace").
+    local face = M.editorRowFace
     local editorScope = ui.scope
     local editorPage = ui.ctx.key
-    local ctx = { key = setting.page, refreshers = {} }
+    -- historyPlace: an undo step of this row names the frame the editor shows, as the inspector title does.
+    local ctx = { key = setting.page, refreshers = {}, historyPlace = Specs.ScopeLabel(ui.mod, editorScope) }
     local unit = Specs.UnitOf(setting, scope)
     local decl = Specs.Resolve(resolve, { ctx = ctx, unit = unit, width = width, setting = setting, ui = ui, scope = scope })
     local building, holder = true
@@ -181,7 +204,7 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
             return decl.build(ctx, row, width, Active, Enabled)
         end })
     else
-        widget, holder = ValueRow(parent, decl, ctx, width, Active, Enabled, after)
+        widget, holder = ValueRow(parent, decl, ctx, width, Active, Enabled, after, face)
     end
     -- decl.reason is the page's own W.SetControlDisabledReason function: hover tooltip and reason link. A row that is not
     -- alwaysOn is greyed by its frame gate while the frame is off, and the frame's reason speaks alone, as the 7.0 page gate

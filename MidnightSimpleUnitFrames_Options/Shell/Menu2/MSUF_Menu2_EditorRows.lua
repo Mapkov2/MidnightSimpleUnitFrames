@@ -148,11 +148,13 @@ local function PaletteAccess(ui, setting)
     return Specs.Gate(decl, unit, nil, true) and access or nil
 end
 -- The colors a palette sets now, combat aside: the first editable row of each saved key, in order and by row (its spec access).
--- The inspector lists none of them as a row (ui.inPalette), so no color shows twice; one that waits for a switch keeps its row.
-function Rows.InPalette(ui, colors)
+-- Detail colors stay behind their header dots even while waiting for a switch. If none are usable, the dots explain why.
+function Rows.InPalette(ui, colors, dots)
     local rows, seen = {}, {}
+    rows.dots = dots
     frameAsked = nil
     for _, row in ipairs(colors) do
+        if dots then dots[row] = true end
         local access = PaletteAccess(ui, row)
         -- Fill and outline are separate fields of one style table. Their saved key alone cannot identify a color.
         local key = access and access.decl.paletteField or row.savedKey
@@ -160,7 +162,7 @@ function Rows.InPalette(ui, colors)
     end
     return rows
 end
-local function PaletteTarget(ui, part, setting, access)
+local function PaletteTarget(ui, part, setting, access, covers)
     local scope, db, page, Specs = ui.scope, MSUF_DB, M.activeKey, M.EditorSpecs
     local contextKey = access.decl.contextKey
     local context = contextKey and contextKey()
@@ -169,13 +171,16 @@ local function PaletteTarget(ui, part, setting, access)
     local function Restorable() return MSUF_DB == db and ui.scope == scope and not M.IsConfigCombatLocked() end
     local function Enabled()
         frameAsked = nil
-        if not Restorable() or M.activeKey ~= page or ui.inspectedKey ~= part.key or contextKey and contextKey() ~= context then return false end
+        local focused = ui.inspectedKey == part.key or covers and covers[ui.inspectedKey]
+        if not Restorable() or M.activeKey ~= page or not focused or contextKey and contextKey() ~= context then return false end
         return PaletteAccess(ui, setting) ~= nil
     end
     local _, _, _, alpha = access.get()
-    -- The undo step keeps the name the color's row gave it.
+    -- The undo step keeps the name the color's row gave it: "<frame>, <color>" (EditorSpecRows historyPlace).
+    local place = Specs.ScopeLabel(ui.mod, scope)
     local target = { label = access.decl.colorLabel or setting.label, getRGB = access.get, hasOpacity = type(alpha) == "number",
-        isEnabled = Enabled, historyLabel = setting.localizedLabel and setting.label or M.Tr(setting.label) }
+        isEnabled = Enabled, historyLabel = M.HistoryStepLabel(function() return place end,
+            setting.localizedLabel and setting.label or M.Tr(setting.label)) }
     function target.getOpacity() return select(4, access.get()) end
     function target.setRGB(r, g, b, a)
         if not Enabled() then return end
@@ -202,18 +207,20 @@ local function PaletteTarget(ui, part, setting, access)
 end
 -- own: the part's own rows among the settings of a palette that also sets colors of other parts. The inspector asks only for
 -- those (the action's `colors`); the other parts' colors are asked when the palette opens.
-function Rows.PartPalette(ui, part, settings, own)
+-- covers: the parts whose colors the palette carries; it opens with any of them in focus (a home keeps its focus: Homes ActionClick).
+function Rows.PartPalette(ui, part, settings, own, covers)
     local adapter = ui.mod.adapter
     local colors = {}
     for _, setting in ipairs(settings or part.settings or {}) do
-        if setting.color and (not adapter.IsAvailable or adapter.IsAvailable(setting, ui.scope)) then
+        local color = setting.color or (settings or ui.scope == "all frames") and W.IsDetailColor(setting)
+        if color and (not adapter.IsAvailable or adapter.IsAvailable(setting, ui.scope)) then
             colors[#colors + 1] = setting
         end
     end
     if #colors == 0 then return end
     local scope = ui.scope
-    return { label = "Colors", header = true, palette = true, colors = own or colors, click = function(button, requested)
-        if ui.scope ~= scope or ui.inspectedKey ~= part.key or M.IsConfigCombatLocked() then return end
+    -- The colors usable now as picker targets, the note they need and the one asked for (a home's dots merge them with others).
+    local function Targets(requested)
         local targets, offered = {}, Rows.InPalette(ui, colors)
         local note, initial
         for _, row in ipairs(offered) do
@@ -221,10 +228,16 @@ function Rows.PartPalette(ui, part, settings, own)
             if access.decl.paletteField and not access.enabled() then
                 note = "Bar colors apply when the corresponding color mode is set to Custom."
             end
-            local target = PaletteTarget(ui, part, row, access)
+            local target = PaletteTarget(ui, part, row, access, covers)
             targets[#targets + 1] = target
             if row == (requested or ui.inspectedSetting) then initial = target end
         end
+        return targets, note, initial
+    end
+    return { label = "Colors", header = true, palette = true, colors = own or colors, covers = covers, targets = Targets, click = function(button, requested)
+        local focused = ui.inspectedKey == part.key or covers and covers[ui.inspectedKey]
+        if ui.scope ~= scope or not focused or M.IsConfigCombatLocked() then return end
+        local targets, note, initial = Targets(requested)
         if #targets == 0 then return ui:Reveal(scope, part.key, colors[1]) end
         return W.OpenContextColors(button, { title = part.label or part.key, maxTargets = #targets, note = note, initialTarget = initial,
             historySource = "editor:colors:" .. scope .. ":" .. part.key }, targets)

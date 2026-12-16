@@ -24,8 +24,10 @@ if route == "fonts" then
     local anchor = env.CreateFrame("Button", nil, mw.win)
     visit = function(fontScope)
         M.CloseTextQuickSettings()
+        -- Opening a text's colors saves nothing: the Fonts page keeps its own scope (each color target names fontScope itself).
+        local saved = M.GlobalPage.CurrentFontScope()
         assert(M.OpenTextQuickSettings(anchor, { textSettings = { scope = fontScope, kind = "name" } }))
-        assert(M.GlobalPage.CurrentFontScope() == fontScope, "quick settings lost the font scope")
+        assert(M.GlobalPage.CurrentFontScope() == saved, "quick settings wrote the saved font scope")
         assert(M.SelectPage(pageKey) ~= false)
         M.CloseTextQuickSettings()
     end

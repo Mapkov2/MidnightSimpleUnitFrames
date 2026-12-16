@@ -352,9 +352,6 @@ local ACTION_TARGETS = {
         "general.msuf2WindowW",
         "general.msuf2WindowH",
     },
-    set_nav_search_intro = {
-        "MSUF_GlobalDB.char.{character}.menu2State.searchIntroSeen",
-    },
 }
 local NO_PROFILE_WRITE_ACTIONS = {
     open_page = true, export_profile = true, copy_wago_profiles_link = true,
@@ -420,7 +417,8 @@ local function ActionDeclaration(spec, meta)
         return Schema.ScopedFields({ "fontOverride", "fontStyle" }, nil, nil, nil, { "nameplates" })
     end
     if key == "reset_all_scoped_global_bars_overrides" then
-        return Schema.ScopedFields({ "hlOverride", "slantedBarDirection", "barStyle", "healthBarTexture" }, nil, nil,
+        return Schema.ScopedFields({ "hlOverride", "slantedBarDirection", "barStyle", "healthBarTexture",
+            "healthBarColorR", "healthBarColorG", "healthBarColorB" }, nil, nil,
             { "hlOverride", "slantedBarDirection", "barStyle", "barTextureOverride" })
     end
     if key == "reset_bar_gradient_colors" then

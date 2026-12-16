@@ -23,6 +23,10 @@ assert(M.Open("home"))
 mw:RunTimers()
 World.FireScript(assert(M.navButtons.uf_player), "OnClick", "LeftButton")
 mw:RunTimers()
+-- Unit Frames opens on its All frames tab (the looks) the first time; Player is the next tab.
+assert(M.activeKey == "looks_units", "Unit Frames did not open on All frames")
+World.FireScript(M.cache.looks_units.looksUI.selector.buttons[2], "OnClick", "LeftButton")
+mw:RunTimers()
 local ui = assert(M.cache.uf_editor.editorUI)
 -- R3 U3: the editor opens on Player > Health; All frames (with its sample) is one tab away.
 assert(M.activeKey == "uf_editor" and ui.scope == "player" and ui.inspectedKey == "Health", "first open is not Player > Health")
@@ -71,6 +75,20 @@ local function ClickGroup(name)
     end
     error("no heading " .. name .. " in the " .. ui.scope .. " list")
 end
+-- The unit editor lists flat home rows (MSUF_Menu2_UnitEditorHomes.lua): no group folds there, so the group checks run on the
+-- Frame Defaults list below, which keeps them; the unit list is checked for its rows and its search.
+local unitHomes = ui.homes ~= nil
+if unitHomes then
+    assert(#Groups() == 0 and #ui.listEntries == #ui.homes, "the unit list is not one row per home")
+    ui.search:SetText("health")
+    World.FireScript(ui.search, "OnTextChanged")
+    assert(#ui.matches > 0 and ui.matches[1].part.key ~= nil, "the unit search found nothing")
+    ui.search:SetText("")
+    World.FireScript(ui.search, "OnTextChanged")
+    assert(#Groups() == 0 and #ui.listEntries == #ui.homes, "clearing the search did not bring the home rows back")
+end
+local picked = assert(ui.partByKey["Class resource"] or ui.partByKey.Buffs, "no part in another group")
+if not unitHomes then
 AssertAllClosed("player first open")
 assert(OpenGroups() == "", "a group was open on the first open")
 -- The player opens a group: it stays open through repaints and part picks inside it, and nothing else opens.
@@ -80,7 +98,6 @@ ui:RefreshSelection()
 assert(ui:SelectPart("Power") ~= false)
 assert(OpenGroups() == "Bars", "a repaint or a pick inside the group changed the fold: " .. OpenGroups())
 -- A pick elsewhere (preview click, jump) opens just that part's group; the player's open group stays.
-local picked = assert(ui.partByKey["Class resource"] or ui.partByKey.Buffs, "no part in another group")
 assert(ui:SelectPart(picked.key) ~= false)
 assert(OpenGroups():find("Bars", 1, true) and OpenGroups():find(ui.mod.adapter.PartGroup(picked, ui.scope), 1, true)
     and not OpenGroups():find("Castbar", 1, true), "a part pick opened more than its own group: " .. OpenGroups())
@@ -110,6 +127,7 @@ assert(OpenGroups() == "Bars", "an editor reopen did not keep just the group ope
 ClickGroup("Bars")
 assert(ui:SetScope("target") and ui:SetScope("player"))
 AssertAllClosed("player after its last group was closed")
+end
 local defaultsUI = assert(M.EditorPilot.Open("all frames"))
 defaultsUI.body:SetSize(1250, 540)
 defaultsUI.inspectorPanel:SetSize(380, 470)
@@ -149,10 +167,13 @@ ClickGroup("Bars")
 for _, scope in ipairs({ "player", "all frames" }) do
     SwitchScope(scope)
     for name, widget in pairs({ title = ui.partsTitle, search = ui.search, all = ui.allFilter, on = ui.onFilter }) do
-        assert(widget:IsShown(), scope .. ": the parts header lost its " .. name)
+        -- A unit frame's home list has nothing for the All and On filters to filter (UnitEditorHomes.ListChrome hides them), and
+        -- owner 2026-12-16 (approved picture): no search field of its own, the header search is the one search.
+        if ui.homes and name ~= "title" then assert(not widget:IsShown(), scope .. ": the home list shows its " .. name)
+        else assert(widget:IsShown(), scope .. ": the parts header lost its " .. name) end
     end
     local _, _, _, _, listY = ui.listScroll:GetPoint(1)
-    assert(listY and listY <= -60, scope .. ": the list starts over the header at " .. tostring(listY))
+    assert(listY and listY <= (ui.homes and -30 or -60), scope .. ": the list starts over the header at " .. tostring(listY))
     local function Search(text)
         ui.search:SetText(text)
         World.FireScript(ui.search, "OnTextChanged", true)
@@ -312,14 +333,31 @@ do
     for _, part in ipairs(ui.parts) do
         if not part.sidebarParent and part.settings and #part.settings > 0 then
             local follows = false
-            for _, setting in ipairs(part.settings) do follows = follows or setting.geometry end
+            -- A home lists its parts' rows together: it follows the preview when one of its parts does.
+            local home = ui.homes and ui.homes.primary[part]
+            for _, owner in ipairs(home and home.parts or { part }) do
+                for _, setting in ipairs(owner.settings or {}) do follows = follows or setting.geometry end
+            end
             if follows then geometry = geometry or part else plain = plain or part end
         end
     end
     assert(geometry and plain, "no unit part with and without a geometry row")
     local first = Pick(geometry.key)
     Pick(plain.key)
-    assert(Pick(geometry.key) ~= first, "a part whose rows follow the preview kept its entries")
+    if ui.homes then
+        -- A home keeps its entries while the preview places the same geometry rows, and lists them anew once it places others.
+        assert(Pick(geometry.key) == first, "a home whose preview places the same rows built its entries anew")
+        local unitAdapter = ui.mod.adapter
+        local field = unitAdapter.PreviewField
+        unitAdapter.PreviewField = function(...) return not field(...) end
+        Pick(plain.key)
+        assert(Pick(geometry.key) ~= first, "a home kept its entries after the preview placed other rows")
+        unitAdapter.PreviewField = field
+        Pick(plain.key)
+        Pick(geometry.key)
+    else
+        assert(Pick(geometry.key) ~= first, "a part whose rows follow the preview kept its entries")
+    end
     local kept = Pick(plain.key)
     Pick(geometry.key)
     assert(Pick(plain.key) == kept, "a unit part with no geometry row built its entries anew")
@@ -389,7 +427,7 @@ end
 
 for _, tab in ipairs(ui.selector.values) do
     local scope = tab.value
-    if scope ~= "all frames" then
+    if scope ~= "all frames" and not tab.page then
         assert(M.Open("uf_" .. scope))
         mw:RunTimers()
         assert(ui.scope == scope and M.activeKey == "uf_editor")
@@ -399,6 +437,9 @@ for _, tab in ipairs(ui.selector.values) do
             assert(ui.partByKey[name], "missing scoped inspector " .. scope .. "/" .. name)
         end
         if scope == "target" then
+            local function Listed(setting)
+                for _, entry in ipairs(ui.entries) do if entry.setting == setting then return true end end
+            end
             local conf = db.target
             local show, left, center, right = conf.showHP, conf.textLeft, conf.textCenter, conf.textRight
             conf.showHP, conf.textLeft, conf.textCenter, conf.textRight = true, "NONE", "NONE", "CURRENT"
@@ -415,6 +456,13 @@ for _, tab in ipairs(ui.selector.values) do
                     assert(conf.textRight == mode)
                 end
                 assert(ui:SelectPart("HP Text", false))
+                -- A home lists the slots in sections of their own, closed until opened.
+                if ui.homes then
+                    ui.inspectorPanel:SetSize(380, 3000)
+                    ui:Layout()
+                    World.OpenSections(ui)
+                    mw:RunTimers()
+                end
                 local count = 0
                 for _, entry in ipairs(ui.entries) do
                     local row = entry.setting
@@ -439,13 +487,20 @@ for _, tab in ipairs(ui.selector.values) do
                         "wrong unit slot " .. kind .. slot)
                     local first
                     -- R3 U5: the override switch of a governed part leads it; the clicked slot's slider is the first real setting.
-                    for _, entry in ipairs(ui.entries) do
-                        if entry.setting and not entry.setting.ownLookCopy then first = entry.setting break end
+                    if ui.homes then
+                        -- A home reveals the clicked slot in its own section (Left, Center, Right), its value choice above its size.
+                        local section = M.UnitEditorHomes.SectionOf(ui.homes, ui.partByKey[ui.inspectedKey], row)
+                        assert(Listed(row) and section and section.label == slot, "wrong first unit slider")
+                    else
+                        for _, entry in ipairs(ui.entries) do
+                            if entry.setting and not entry.setting.ownLookCopy then first = entry.setting break end
+                        end
+                        assert(first == row and ui.partTitle:GetText():find(M.Tr(slot), 1, true), "wrong first unit slider")
                     end
-                    assert(first == row and ui.partTitle:GetText():find(M.Tr(slot), 1, true), "wrong first unit slider")
                     local partner
                     for i, entry in ipairs(ui.entries) do
-                        if entry.setting == row then partner = ui.entries[i + 1] and ui.entries[i + 1].setting break end
+                        local at = ui.entries[i + (ui.homes and -1 or 1)]
+                        if entry.setting == row then partner = at and at.setting break end
                     end
                     assert(partner and partner.textSlot == row.textSlot and partner.control:match("%.slot%.mode$"),
                         "the selected preview text lost its matching value dropdown")
@@ -453,15 +508,19 @@ for _, tab in ipairs(ui.selector.values) do
                     assert(dropdown._msuf2Title:GetText() == partner.label and partner.label:find(M.Tr(slot), 1, true),
                         "slot title was lost when the dropdown painted its current value")
                     assert(partner.label:find(M.Tr("None"), 1, true), "missing choice to clear just this slot")
-                    local hit = assert(M.EditorShellPanels.List.ShowPart(ui, ui.partByKey[ui.inspectedKey]))
-                    assert(hit.presence and hit.presence.allText and hit.presence.allText:IsShown()
-                        and hit.presence.allText:GetText() == M.Tr("All"), "text master must identify all positions")
-                    local direct = 0
-                    for _, item in ipairs(ui.listEntries) do
-                        if item.heading then break end
-                        if item.part == ui.partByKey.Opacity then direct = direct + 1 end
+                    -- The parts list names its text master "All" and lists bar opacity outside the folds; a home row is the text's
+                    -- home (its sub-line names the positions) and the list has no folds.
+                    if not ui.homes then
+                        local hit = assert(M.EditorShellPanels.List.ShowPart(ui, ui.partByKey[ui.inspectedKey]))
+                        assert(hit.presence and hit.presence.allText and hit.presence.allText:IsShown()
+                            and hit.presence.allText:GetText() == M.Tr("All"), "text master must identify all positions")
+                        local direct = 0
+                        for _, item in ipairs(ui.listEntries) do
+                            if item.heading then break end
+                            if item.part == ui.partByKey.Opacity then direct = direct + 1 end
+                        end
+                        assert(direct == 1, "bar opacity needs one direct row outside the folds")
                     end
-                    assert(direct == 1, "bar opacity needs one direct row outside the folds")
                     if slot == "Right" then
                         local left = mw.core.UFPreviewSelection.FindHandle(ui.unitBox, kind .. "Left")
                         left:Show()
@@ -479,18 +538,29 @@ for _, tab in ipairs(ui.selector.values) do
                 { "Power", "Power bar opacity", "powerBarAlpha" },
             }) do
                 assert(ui:SelectPart(jump[1]))
-                local link
-                for _, button in ipairs(ui.actionButtons) do
-                    if button:IsShown() and button.action.label == jump[2] then link = button end
+                if ui.homes then
+                    -- A home lists the field in its own section, so no link leads there: a reveal of this scope's row does.
+                    local field
+                    for _, part in ipairs(ui.parts) do
+                        for _, row in ipairs(part.settings) do
+                            if not field and row.savedKey == scope .. "." .. jump[3] and ui:Reveal(scope, part.key, row) then field = row end
+                        end
+                    end
+                    assert(field, jump[2])
+                else
+                    local link
+                    for _, button in ipairs(ui.actionButtons) do
+                        if button:IsShown() and button.action.label == jump[2] then link = button end
+                    end
+                    World.FireScript(assert(link, jump[2]), "OnClick", "LeftButton")
                 end
-                World.FireScript(assert(link, jump[2]), "OnClick", "LeftButton")
                 assert(ui.inspectedSetting and ui.inspectedSetting.savedKey == scope .. "." .. jump[3],
                     jump[1] .. " missed the field in its current scope")
             end
             local name = assert(mw.core.UFPreviewSelection.FindHandle(ui.unitBox, "name"))
             assert(ui:SelectPart("Name and texts", true, nil, "all"))
             assert(M.EditorPreview.Open(ui.unitBox, name, "click"))
-            assert(ui.inspectorMode == "basics" and ui.inspectedSetting and ui.inspectedSetting.savedKey == scope .. ".nameFontSize",
+            assert((ui.homes or ui.inspectorMode == "basics") and ui.inspectedSetting and ui.inspectedSetting.savedKey == scope .. ".nameFontSize",
                 "the name in the preview did not open its size")
             -- A part with no preview handle clears the old selection and names the new part.
             local left = assert(mw.core.UFPreviewSelection.FindHandle(ui.unitBox, "hpLeft"))
@@ -500,11 +570,14 @@ for _, tab in ipairs(ui.selector.values) do
                 assert(M.PreviewSelectionBar.SelectHandle(ui.unitBox, left) and ui.unitBox._selectedHandle == left)
                 assert(ui:SelectPart(key) ~= false)
                 assert(ui.unitBox._selectedHandle == nil, "the preview kept HP left text on " .. key)
-                assert(bar.label:GetText() == M.Tr(key),
+                -- A home names itself for a part with no mark on the preview, and its Whole frame and Health bar homes size the frame.
+                local home = ui.homes and ui.homes.byKey[ui.homeKey]
+                local shown = bar.label:GetText()
+                assert(shown == M.Tr(key) or home and shown == M.Tr(home.label),
                     "wrong selection bar name on " .. key)
-                local frame = key == "Whole frame"
-                assert(bar.axisW:IsShown() == frame and bar.axisH:IsShown() == frame and bar.axisW.title:GetText() == "W"
-                    and bar.axisH.title:GetText() == "H" and (bar.frameSize == M.UnitFrameSize) == frame,
+                local frame = home and (home.key == "Whole frame" or home.key == "Health bar") or not home and key == "Whole frame"
+                assert(bar.axisW:IsShown() == frame and bar.axisH:IsShown() == frame and bar.axisW.title:GetText() == (frame and "Width" or "W")
+                    and bar.axisH.title:GetText() == (frame and "Height" or "H") and (bar.frameSize == M.UnitFrameSize) == frame,
                     "wrong W/H fields on " .. key)
             end
             -- Combat refuses the selection change; SelectPart's nil there is not an answer about the route.
@@ -535,7 +608,9 @@ for _, tab in ipairs(ui.selector.values) do
         assert(part.presence.savedKey == scope .. ".enabled")
         assert(ui:Reveal(scope, part.key, part.presence))
         local button = assert(ui.unitEditorWidgets[part.presence.key])
-        assert(button:GetParent() == ui.pinned and button:IsVisible() and button:IsEnabled())
+        -- The frame's switch sits on the pinned row of the parts list, or on the Whole frame row of the home list.
+        local holder = ui.homes and ui.visibleByKey and ui.visibleByKey["Whole frame"] or not ui.homes and ui.pinned
+        assert(holder and button:GetParent() == holder and button:IsVisible() and button:IsEnabled())
         local old = button._msuf2CommandAction.get()
         local sibling = scope == "target" and "player" or "target"
         local before = db[sibling].enabled
@@ -576,10 +651,17 @@ local function LeftSwitch(part, setting)
             end
         end
     end
+    if ui.homes then
+        -- A part that is not its home's list switch switches inside its home (a tile, a section heading or a row).
+        assert(ui:Reveal(ui.scope, part.key, setting), "unrevealed switch " .. setting.key)
+        mw:RunTimers()
+        local button = ui.unitEditorWidgets and ui.unitEditorWidgets[setting.key]
+        if button and button:IsVisible() then return button end
+    end
     error("missing left switch: " .. setting.key)
 end
 
--- Both directions share an undo label. Name the affected indicator, including when switching it off.
+-- Both directions name the frame, the affected indicator and its new state, including when switching it off.
 do
     SwitchScope("player")
     local level = assert(ui.partByKey["status:level"])
@@ -591,7 +673,8 @@ do
         LeftSwitch(level, level.presence):Click("LeftButton")
         mw:RunTimers()
         assert(ui.mod.adapter.Presence(level, "player") == shown)
-        assert(feedback == level.presence.label, "wrong level toggle feedback: " .. tostring(feedback))
+        local named = M.ShortenUtf8(M.Tr("Player") .. ", " .. level.presence.label .. ": " .. M.Tr(shown and "On" or "Off"), 30)
+        assert(feedback == named, "wrong level toggle feedback: " .. tostring(feedback))
     end
     M.ShowHistoryFeedback = previous
 end
@@ -653,7 +736,17 @@ assert(mw.core.PublicGlobals.MSUF_SwitchMirrorPage("uf_target") and M.activeKey 
 local function Listed(part)
     for _, hit in ipairs(ui.listEntries) do if hit.part == part and not hit.heading then return hit end end
 end
-for _, key in ipairs({ "Power", "Portrait" }) do
+for _, key in ipairs(unitHomes and { "Power", "Portrait" } or {}) do
+    -- The homes have no On filter: the part's switch turns it off and on again where the list shows it.
+    local part = assert(ui.partByKey[key])
+    local before = ui.mod.adapter.Presence(part, ui.scope)
+    for _, want in ipairs({ not before, before }) do
+        LeftSwitch(part, assert(part.presence)):Click("LeftButton")
+        mw:RunTimers()
+        assert(ui.mod.adapter.Presence(part, ui.scope) == want, key .. " switch did not apply")
+    end
+end
+for _, key in ipairs(unitHomes and {} or { "Power", "Portrait" }) do
     local part = assert(ui.partByKey[key])
     local setting = assert(part.presence)
     local button = LeftSwitch(part, setting)
@@ -674,13 +767,15 @@ for _, key in ipairs({ "Power", "Portrait" }) do
     mw:RunTimers()
 end
 
-World.FireScript(ui.onFilter, "OnClick", "LeftButton")
-assert(ui:SelectPart("Health", false, nil, "basics"))
-assert(ui.onOnly and ui.inspectedKey == "Health" and ui.inspector:IsVisible(), "off gloss hid the active Health part")
-World.FireScript(ui.allFilter, "OnClick", "LeftButton")
+if not unitHomes then
+    World.FireScript(ui.onFilter, "OnClick", "LeftButton")
+    assert(ui:SelectPart("Health", false, nil, "basics"))
+    assert(ui.onOnly and ui.inspectedKey == "Health" and ui.inspector:IsVisible(), "off gloss hid the active Health part")
+    World.FireScript(ui.allFilter, "OnClick", "LeftButton")
 
--- R5 U18: the parts list filter reads "On" (the saved key is onOnly, which the word does not touch).
-assert(ui.onFilter._msuf2Label:GetText() == M.Tr("On") and ui.allFilter._msuf2Label:GetText() == M.Tr("All"))
+    -- R5 U18: the parts list filter reads "On" (the saved key is onOnly, which the word does not touch).
+    assert(ui.onFilter._msuf2Label:GetText() == M.Tr("On") and ui.allFilter._msuf2Label:GetText() == M.Tr("All"))
+end
 -- R5 U7: the editor's search lists the hits under their part's heading; a part's literal label matches come before its
 -- synonym-only ones, which stop at three; Up, Down and Enter walk the hits and never stop on a heading.
 do
@@ -689,6 +784,11 @@ do
         ui.search:SetText(text)
         World.FireScript(ui.search, "OnTextChanged", true)
     end
+    local function HomeOf(hit)
+        if hit.home then return hit.home.key end
+        local section = hit.setting and M.UnitEditorHomes.SectionOf(ui.homes, hit.part, hit.setting)
+        return section and section.home.key
+    end
     local function Walk(query)
         Search(query)
         local current, synonyms, seen, literals, headings = nil, {}, {}, {}, 0
@@ -696,18 +796,27 @@ do
             if entry.heading then
                 headings = headings + 1
                 local lead = ui.listEntries[index + 1]
-                assert(entry.partKey and ui.partByKey[entry.partKey] and lead and not lead.heading and lead.part.key == entry.partKey,
-                    query .. ": a heading does not lead its part's hits")
-                current = entry.partKey
+                if unitHomes then
+                    -- The homes list the hits under their home's heading (the home's own row first when it matched).
+                    assert(entry.homeKey and ui.homes.byKey[entry.homeKey] and lead and not lead.heading and HomeOf(lead) == entry.homeKey,
+                        query .. ": a heading does not lead its home's hits")
+                    current = entry.homeKey
+                else
+                    assert(entry.partKey and ui.partByKey[entry.partKey] and lead and not lead.heading and lead.part.key == entry.partKey,
+                        query .. ": a heading does not lead its part's hits")
+                    current = entry.partKey
+                end
             else
                 assert(entry.row == index, query .. ": a hit does not know its list row")
                 if entry.setting then
-                    assert(entry.part.key == current, query .. ": a hit sits outside its part's heading")
+                    assert((unitHomes and HomeOf(entry) or entry.part.key) == current, query .. ": a hit sits outside its heading")
+                    -- Literal hits and their order are per part in both lists; the synonym cap is per heading.
+                    local part = entry.part.key
                     if entry.score >= LITERAL then
-                        assert(not seen[current], query .. ": a literal hit follows a synonym-only hit in " .. current)
-                        literals[current] = (literals[current] or 0) + 1
+                        assert(not seen[part], query .. ": a literal hit follows a synonym-only hit in " .. part)
+                        literals[part] = (literals[part] or 0) + 1
                     else
-                        seen[current], synonyms[current] = true, (synonyms[current] or 0) + 1
+                        seen[part], synonyms[current] = true, (synonyms[current] or 0) + 1
                         assert(synonyms[current] <= 3, query .. ": more than three synonym-only hits in " .. current)
                     end
                 end
@@ -759,16 +868,26 @@ do
     assert(ui.inspectedKey == "Power Text" and ui.inspectedSetting == hits[wanted].setting, "Enter opened another part or row")
     -- A search heading opens its part and shows no fold arrow; the list's own group headings keep theirs.
     Search("font size")
-    local header
+    local header, textHome
+    for _, hit in ipairs(ui.matches) do if hit.part.key == "HP Text" then textHome = textHome or HomeOf(hit) end end
     for _, candidate in ipairs(ui.listHeaders) do
-        if candidate:IsShown() and candidate.partKey == "HP Text" then header = candidate end
+        if candidate:IsShown() and (unitHomes and candidate.homeKey == textHome or not unitHomes and candidate.partKey == "HP Text") then
+            header = candidate
+        end
     end
-    assert(header and not header.arrow:IsShown(), "the search heading is missing or folds")
+    assert(header and not (header.arrow and header.arrow:IsShown()), "the search heading is missing or folds")
     World.FireScript(header, "OnClick", "LeftButton")
-    assert(ui.inspectedKey == "HP Text", "a search heading did not open its part")
+    if unitHomes then
+        assert(ui.homeKey == textHome, "a search heading did not open its home")
+    else
+        assert(ui.inspectedKey == "HP Text", "a search heading did not open its part")
+    end
     Search("")
     for _, candidate in ipairs(ui.listHeaders) do
-        if candidate:IsShown() then assert(not candidate.partKey and candidate.arrow:IsShown(), "a group heading lost its fold arrow") end
+        -- The homes list has no group headings once the search is cleared.
+        if candidate:IsShown() then
+            assert(not unitHomes and not candidate.partKey and candidate.arrow:IsShown(), "a group heading lost its fold arrow")
+        end
     end
     assert(ui:SelectPart("Whole frame", false))
 end
@@ -795,11 +914,21 @@ local function CheckAccordion(unit)
             owners[s] = part
         end
     end
-    assert(ui:SelectPart("Portrait", true, nil, "basics"))
+    -- The homes have no Basics: a home shows every row with its sections open.
+    local function OpenHome(name)
+        assert(ui:SelectPart(name, not unitHomes, nil, not unitHomes and "basics" or nil))
+        if unitHomes then
+            ui.inspectorPanel:SetSize(380, 3000)
+            ui:Layout()
+            World.OpenSections(ui)
+            mw:RunTimers()
+        end
+    end
+    OpenHome("Portrait")
     local placement
     for _, e in ipairs(ui.entries) do
         placement = placement or e.setting and e.setting.savedKey == unit .. ".portraitPlacement"
-        assert(not e.setting or not e.setting.layer)
+        assert(unitHomes or not e.setting or not e.setting.layer)
     end
     assert(placement, "portrait placement missing from Basics: " .. unit)
     local portraitRows = {}
@@ -809,35 +938,49 @@ local function CheckAccordion(unit)
     local width = portraitRows[unit .. ".portraitWidth"]
     assert(width and portraitRows[unit .. ".portraitHeight"] == width + 1,
         unit .. " portrait should expose Width and Height together under Size mode")
-    assert(ui:SelectPart("Portrait", true, nil, "all"))
-    local collapsed
-    for _, e in ipairs(ui.entries) do if e.disclosure and not e.expanded then collapsed = true end end
-    assert(collapsed and ui.allButton:IsShown() and ui.allButton._msuf2Label:GetText() == M.Tr("Full list"),
-        "R3 U6: the tab reads Full list")
+    if unitHomes then
+        assert(not (ui.allButton and ui.allButton:IsShown()), "a home still offers Full list")
+    else
+        assert(ui:SelectPart("Portrait", true, nil, "all"))
+        local collapsed
+        for _, e in ipairs(ui.entries) do if e.disclosure and not e.expanded then collapsed = true end end
+        assert(collapsed and ui.allButton:IsShown() and ui.allButton._msuf2Label:GetText() == M.Tr("Full list"),
+            "R3 U6: the tab reads Full list")
+    end
     local function Basics(name)
-        assert(ui:SelectPart(name, false, nil, "basics"))
-        local fields, n = {}, 0
-        for _, entry in ipairs(ui.entries) do
-            local row = entry.setting
+        OpenHome(name)
+        local fields, n, own = {}, 0, {}
+        for _, s in ipairs(ui.partByKey[name].settings) do own[s] = true end
+        local function Count(row)
             -- R3 U5: the override switch leading a governed part is not one of the promoted Basics fields.
-            if row and not row.ownLookCopy then
+            -- A home holds more parts than this one: count only this part's rows.
+            if row and not row.ownLookCopy and (not unitHomes or own[row]) then
                 n = n + 1
                 fields[row.savedKey:match("([^.]+)$")] = true
                 fields[row.control:match("([^.]+)$")] = true
                 if ui.allButton:IsShown() then assert(row.basicRank and not row.layer, name .. " promoted an advanced control") end
             end
         end
+        for _, entry in ipairs(ui.entries) do
+            -- A home section's own switch sits on its heading.
+            Count(entry.setting or unitHomes and entry.heading and entry.switch or nil)
+            -- A styled section's rows are its tile group's.
+            local holder = unitHomes and entry.custom and ui.currentRows.widgets[entry.custom.key]
+            for _, tile in ipairs(holder and holder.entries or {}) do Count(tile.setting) end
+        end
         local limit = (name == "Buffs" or name == "HP Text") and 8 or name == "Power Text" and 7 or 6
-        assert(n <= limit, unit .. "/" .. name .. " Basics has " .. n .. " fields")
+        assert(unitHomes or n <= limit, unit .. "/" .. name .. " Basics has " .. n .. " fields")
         return fields
     end
+    -- An advanced field stays out of Basics; a home shows it too (in its section), so this holds only for the parts list.
+    local function Advanced(fields, key) return unitHomes or not fields[key] end
     local fonts = Basics("Text settings")
-    assert(fonts.fontMonochrome and fonts.textBackdrop and fonts.fontTextAlpha and not fonts.fontShadowDistance)
+    assert(fonts.fontMonochrome and fonts.textBackdrop and fonts.fontTextAlpha and Advanced(fonts, "fontShadowDistance"))
     for _, key in ipairs({ "HP Text", "Power Text" }) do
         local text = Basics(key)
         assert(ui.previewFootHint:IsShown() and ui.previewFootHint:GetText() == M.Tr("Center is a slot. Drag text in the preview."),
             "explain how to move text slots")
-        assert(text.mode and text.size and not text.separator and not text.hide_percent)
+        assert(text.mode and text.size and Advanced(text, "separator") and Advanced(text, "hide_percent"))
         if key == "HP Text" then
             assert(text.healthTextDecimals and text.hpFullValueShort, unit .. ": health format missing in Basics")
         else
@@ -846,17 +989,31 @@ local function CheckAccordion(unit)
     end
     if parts.Buffs and parts.Buffs.presence then
         local auras = Basics("Buffs")
-        assert(auras.onlyMine and auras["icon-size"] and auras["max-icons"] and auras.buffShowCooldownText and auras.buffShowStackCount and not auras.layer)
+        for _, key in ipairs({ "onlyMine", "icon-size", "max-icons", "buffShowCooldownText", "buffShowStackCount" }) do
+            assert(auras[key], unit .. ": Buffs lost " .. key)
+        end
+        assert(Advanced(auras, "layer"))
     end
     if parts.Castbar and parts.Castbar.presence then
         local cast = Basics("Castbar")
-        assert(cast.height and cast.width_mode and not cast.frame_layer and not cast.show_interrupt_source)
+        assert(cast.height and cast.width_mode and Advanced(cast, "frame_layer") and Advanced(cast, "show_interrupt_source"))
     end
     if parts["Castbar icon"] then
         local icon = Basics("Castbar icon")
-        assert(icon.msuf2_castbar_icon_size and icon.msuf2_castbar_icon_position and not icon.msuf2_castbar_icon_zoom)
+        assert(icon.msuf2_castbar_icon_size and icon.msuf2_castbar_icon_position and Advanced(icon, "msuf2_castbar_icon_zoom"))
     end
     assert(ui:SelectPart("Whole frame", false))
+    if unitHomes then
+        -- A home lists its parts' rows itself, so it has no links to related parts; the frame size sits under the preview
+        -- of the Whole frame and Health bar homes (checked above). No action strip offers Move on screen.
+        for key, widget in pairs(ui.currentRows and ui.currentRows.widgets or {}) do
+            for _, b in ipairs(key:match("^actions:") and widget.box and widget.box.buttons or {}) do
+                assert(not (b:IsShown() and b.action and b.action.label == "Move on screen"), unit .. ": a home offers Move on screen")
+            end
+        end
+        for _, item in ipairs(ui.listEntries) do assert(not item.part or item.part.key ~= "Aura lists") end
+        return
+    end
     local actions = {}
     for _, button in ipairs(ui.actionButtons) do
         if button:IsShown() then actions[button.action.label] = button end
@@ -898,7 +1055,7 @@ local function CheckAccordion(unit)
         end
     end
 end
-for _, tab in ipairs(ui.selector.values) do if tab.value ~= "all frames" then CheckAccordion(tab.value) end end
+for _, tab in ipairs(ui.selector.values) do if tab.value ~= "all frames" and not tab.page then CheckAccordion(tab.value) end end
 -- R4-F U14: Status icons lists one test switch (the advanced twin stays hidden for search), and a status handle opens its own part.
 local function CheckStatusRouting(unit)
     assert(ui:SetScope(unit))
@@ -930,7 +1087,7 @@ local function CheckStatusRouting(unit)
 end
 local eliteUnits = 0
 for _, tab in ipairs(ui.selector.values) do
-    if tab.value ~= "all frames" then
+    if tab.value ~= "all frames" and not tab.page then
         local count = CheckStatusRouting(tab.value)
         if tab.value == "target" or tab.value == "focus" or tab.value == "boss" then
             assert(count > 0 and ui.partByKey["status:eliteicon"], tab.value .. ": no routed status handles")
@@ -942,7 +1099,8 @@ end
 local eliteWanted = (client == "Vanilla" and 1) or (client == "TBC" and 2) or 3
 assert(eliteUnits == eliteWanted, "Elite routing checked " .. eliteUnits .. " of target, focus and boss")
 assert(not M.navButtons.auras3_styling, "duplicate Auras rail item")
-assert(M.navButtons.frame_defaults, "missing Frame Defaults rail item")
+-- Frame Defaults is no rail item of its own: it is behind Unit Frames > All frames > Customize every detail.
+assert(not M.navButtons.frame_defaults and M.pages.looks_units, "Frame Defaults is not behind the All frames tab")
 SwitchScope("all frames")
 assert(ui:SelectPart("Health", true, nil, "basics"))
 assert(ui.allButton._msuf2Label:GetText() == M.Tr("Customize"))
@@ -1106,21 +1264,29 @@ local check = LeftSwitch(opacity, opacity.presence)
 check:Click("LeftButton")
 assert(ui.inspectedKey == "Opacity" and cfg.opacityEnabled == false)
 CompareAlpha(false)
-assert(ui.headingActions["Health bar"] == ui.actionButtons[1] and ui.headingActions["Power bar"] == ui.actionButtons[2])
 assert(cfg.hpBarAlpha == .85 and cfg.hpBgAlpha == .44 and cfg.powerBarAlpha == .65 and cfg.oocFadeAlpha == .45)
--- Off: the part says so once, and its "Turn on" brings the switch back as one undo step.
-local turnOn = assert(ui.turnOnButton, "the off part has no Turn on button")
-assert(ui.actionsNote:IsShown() and ui.actionsNote:GetText() == "Bar opacity is off." and ui.actionsHeight > 0, "the off note is missing")
-assert(turnOn._msuf2Label:GetText() == "Turn on" and turnOn:IsShown() and turnOn:IsEnabled())
-for _, button in ipairs(ui.actionButtons) do assert(button ~= turnOn, "Turn on took a shared action slot") end
-local steps = M.GetHistoryState().undoCount
-turnOn:Click("LeftButton")
-assert(cfg.opacityEnabled == true and M.GetHistoryState().undoCount == steps + 1, "Turn on is not one undo step")
-assert(not ui.actionsNote:IsShown() and not turnOn:IsShown() and ui.actionsHeight == 0, "the off note stayed after Turn on")
-assert(M.Undo() and cfg.opacityEnabled == false and ui.actionsNote:IsShown(), "undo of Turn on did not bring the note back")
+if unitHomes then
+    -- The homes have no Turn on button and no links to related parts: the part's switch turns it on again as one undo step.
+    local steps = M.GetHistoryState().undoCount
+    LeftSwitch(opacity, opacity.presence):Click("LeftButton")
+    assert(cfg.opacityEnabled == true and M.GetHistoryState().undoCount == steps + 1, "the switch is not one undo step")
+    assert(M.Undo() and cfg.opacityEnabled == false, "undo did not turn the switch off again")
+else
+    assert(ui.headingActions["Health bar"] == ui.actionButtons[1] and ui.headingActions["Power bar"] == ui.actionButtons[2])
+    -- Off: the part says so once, and its "Turn on" brings the switch back as one undo step.
+    local turnOn = assert(ui.turnOnButton, "the off part has no Turn on button")
+    assert(ui.actionsNote:IsShown() and ui.actionsNote:GetText() == "Bar opacity is off." and ui.actionsHeight > 0, "the off note is missing")
+    assert(turnOn._msuf2Label:GetText() == "Turn on" and turnOn:IsShown() and turnOn:IsEnabled())
+    for _, button in ipairs(ui.actionButtons) do assert(button ~= turnOn, "Turn on took a shared action slot") end
+    local steps = M.GetHistoryState().undoCount
+    turnOn:Click("LeftButton")
+    assert(cfg.opacityEnabled == true and M.GetHistoryState().undoCount == steps + 1, "Turn on is not one undo step")
+    assert(not ui.actionsNote:IsShown() and not turnOn:IsShown() and ui.actionsHeight == 0, "the off note stayed after Turn on")
+    assert(M.Undo() and cfg.opacityEnabled == false and ui.actionsNote:IsShown(), "undo of Turn on did not bring the note back")
+end
 LeftSwitch(opacity, opacity.presence):Click("LeftButton")
 CompareAlpha(true)
-assert(ui.actionsHeight == 0, "opacity colors added a separate button row")
+assert(unitHomes or ui.actionsHeight == 0, "opacity colors added a separate button row")
 do
     for _, key in ipairs({ "hpBgAlpha", "powerBarBgAlpha" }) do
         local row
@@ -1141,18 +1307,38 @@ do
     end
 end
 local function CheckOpacityLinks(scope)
-    local opened, picker = nil, M.Widgets.OpenContextColors
-    M.Widgets.OpenContextColors = function(_, opts) opened = opts end
+    local opened, given, picker = nil, nil, M.Widgets.OpenContextColors
+    M.Widgets.OpenContextColors = function(_, opts, targets) opened, given = opts, targets end
     for _, spec in ipairs({ { "health", "Health bar" }, { "resource", "Power bar" } }) do
         local id = "menu2.uf_" .. scope .. ".section.transparency.colors." .. spec[1]
         assert(M.EditorPilot.RevealResult("uf_" .. scope, { controlId = id }))
-        local link = assert(ui.headingActions[spec[2]])
-        assert(link:IsVisible() and link._msuf2ThreeDotTextures[3]:IsShown() and not link._msuf2Label:IsShown())
-        assert(link.action.control == id and link:GetPoint(1) == "TOPRIGHT" and ui.actionsHeight == 0)
+        local link
+        if unitHomes then
+            -- A home has the bar's colors behind the dots of a heading (Widgets_ContextColors' rule), with the colors of the
+            -- section they sit on in one picker.
+            link = assert(M.EditorPilot.ActionButton(ui, id), "no opacity color dots in the home: " .. id)
+            assert(link:IsVisible() and M.UnitEditorHomes.DotsHas(link, id) and link._msuf2ThreeDotTextures[3]:IsShown())
+            local source
+            for _, s in ipairs(link.dots.sources) do if s.control == id then source = s end end
+            if link.dots.sources[2] then
+                opened, given = nil, nil
+                link:Click("LeftButton")
+                local labels = {}
+                for _, target in ipairs(given or {}) do labels[target.label] = true end
+                for _, target in ipairs(source.targets()) do assert(labels[target.label], id .. " lost " .. tostring(target.label)) end
+                link = nil
+            end
+        else
+            link = assert(ui.headingActions[spec[2]])
+            assert(link:IsVisible() and link._msuf2ThreeDotTextures[3]:IsShown() and not link._msuf2Label:IsShown())
+            assert(link.action.control == id and link:GetPoint(1) == "TOPRIGHT" and ui.actionsHeight == 0)
+        end
         opened = nil
-        link:Click("LeftButton")
-        assert(opened and opened.historySource == "menu:unit-alpha-" .. spec[1] .. "-colors" and opened.context().unit == scope)
-        assert(#opened.getTargets() > 0)
+        if link then
+            link:Click("LeftButton")
+            assert(opened and opened.historySource == "menu:unit-alpha-" .. spec[1] .. "-colors" and opened.context().unit == scope)
+            assert(#opened.getTargets() > 0)
+        end
     end
     M.Widgets.OpenContextColors = picker
 end
@@ -1163,8 +1349,17 @@ local function CheckWholePalette(scope)
     assert(ui:SelectPart("Whole frame"))
     local sizeHint = ui.previewFootHint:IsShown() and ui.previewFootHint:GetText() == M.Tr("Width (W) and height (H) below the preview.")
     assert(sizeHint == (scope ~= "all frames" and M.UnitPage.FrameEnabled(scope)), "frame dimensions hint " .. scope)
-    local palette = assert(ui.headerPalette, "missing whole frame palette " .. scope)
-    assert(palette:IsVisible() and palette:GetParent() == ui.inspector and palette._msuf2ThreeDotTextures[3]:IsShown())
+    local palette
+    if ui.homes then
+        -- A home shows the frame's palette as the dots of a heading of its Whole frame home.
+        for _, button in ipairs(ui.homeDotButtons or {}) do
+            if button:IsVisible() and button.dots.part.key == "Whole frame" then palette = button end
+        end
+        assert(palette, "missing whole frame palette " .. scope)
+    else
+        palette = assert(ui.headerPalette, "missing whole frame palette " .. scope)
+        assert(palette:IsVisible() and palette:GetParent() == ui.inspector and palette._msuf2ThreeDotTextures[3]:IsShown())
+    end
     local targets, open = nil, M.Widgets.OpenColorContextPicker
     M.Widgets.OpenColorContextPicker = function(_, colors) targets = colors end
     palette:Click("LeftButton")

@@ -699,7 +699,7 @@ end
 local function MenuFontValues()
     local out = {
         { value = "", text = "Blizzard default" },
-        { value = "GLOBAL", text = "Same as Frame Defaults", fontPath = FontSelectionValue(ReadG("fontKey", "FRIZQT")) },
+        { value = "GLOBAL", text = "Same as All frames", fontPath = FontSelectionValue(ReadG("fontKey", "FRIZQT")) },
     }
     local fonts = FontValues(false)
     for i = 1, #(fonts or {}) do
@@ -721,7 +721,7 @@ local function MenuFontKeySet(value)
     G().menuFontKey = FontSelectionValue(value) or ""
 end
 local TextureValues = M.StatusBarTextureItems
-local GLOBAL_SCOPE_VALUES = M.FilterSupportedUnitValues(VTP("shared=Frame Defaults|player=Player|target=Target|targettarget=Target of Target|"
+local GLOBAL_SCOPE_VALUES = M.FilterSupportedUnitValues(VTP("shared=All frames|player=Player|target=Target|targettarget=Target of Target|"
     .. "focustarget=Focus Target|focus=Focus|pet=Pet|pettarget=Pet Target|boss=Boss|arena=Arena|gf_party=Party|gf_raid=Raid"))
 -- The strip wraps to more rows, so it can show the full name the unit tabs use;
 -- the bar's built-in chip for this key is only wide enough for "ToT".

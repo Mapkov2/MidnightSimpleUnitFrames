@@ -27,6 +27,10 @@ assert(M.Open("home"))
 mw:RunTimers()
 World.FireScript(assert(M.navButtons.uf_player), "OnClick", "LeftButton")
 mw:RunTimers()
+-- Unit Frames opens on its All frames tab (the looks) the first time; Player is the next tab.
+assert(M.activeKey == "looks_units", "Unit Frames did not open on All frames")
+World.FireScript(M.cache.looks_units.looksUI.selector.buttons[2], "OnClick", "LeftButton")
+mw:RunTimers()
 local ui = assert(M.cache.uf_editor.editorUI)
 ui.body:SetSize(1250, 540)
 ui.inspectorPanel:SetSize(380, 470)
@@ -36,12 +40,14 @@ local function Name(s) return s.savedKey:match("([^.]+)$") end
 -- The gradient arrows may be four rows or one pad row: a saved key ending in "Dir" plus a word is the pad, whatever the word.
 local function Token(s) return (Name(s):gsub("Dir%u%l+$", "Dir")) end
 -- The entries of a part as { token, block } in list order; a heading is "== name"; neighbouring pad tokens fold into one.
-local function Tokens(part, mode)
-    assert(ui:SelectPart(part, true, nil, mode), "cannot select " .. part)
-    World.OpenSections(ui)
+local function Tokens(part, mode, shown)
+    if not shown then
+        assert(ui:SelectPart(part, true, nil, mode), "cannot select " .. part)
+        World.OpenSections(ui)
+    end
     local list, last = {}, nil
     for _, entry in ipairs(ui.entries) do
-        local token = entry.setting and Token(entry.setting) or "== " .. entry.heading
+        local token = entry.setting and Token(entry.setting) or entry.custom and "[" .. entry.custom.key .. "]" or "== " .. entry.heading
         if token ~= last or not token:find("Dir$") then list[#list + 1] = { token = token, block = entry.block } end
         last = token
     end
@@ -101,14 +107,40 @@ local function CheckStructure(scope)
     end
 end
 
+-- The unit editor's homes (MSUF_Menu2_UnitEditorHomes.lua) have no Basics: every home and tab, its sections open, lists each row
+-- once, and every entry that is not a row is a section, a caption or a strip (tabs, actions, tiles). A block row sits under its
+-- head inside one section, as in the parts list.
+local Homes = M.UnitEditorHomes
+local function HomesStructure(scope)
+    for _, home in ipairs(ui.homes) do
+        for _, tab in ipairs(home.tabs or { false }) do
+            Homes.Open(ui, home.key)
+            if tab then ui:SelectPart(tab.parts[1].key, true) end
+            mw:RunTimers()
+            World.OpenSections(ui)
+            local where, seen, previous = scope .. "/" .. home.key .. (tab and " > " .. tab.label or ""), {}, nil
+            for _, entry in ipairs(ui.entries) do
+                assert(entry.block ~= "row" or previous and previous.setting and previous.block,
+                    where .. ": a block row not under its head: " .. tostring(entry.setting and entry.setting.key))
+                previous = entry
+                if entry.setting then
+                    assert(not seen[entry.setting], where .. ": a row is listed twice: " .. entry.setting.key)
+                    seen[entry.setting] = true
+                else
+                    assert(entry.custom or entry.section or entry.label, where .. ": an entry that is no row, section or caption")
+                end
+            end
+        end
+    end
+end
 local scopes = {}
-for _, tab in ipairs(ui.selector.values) do if tab.value ~= "all frames" then scopes[#scopes + 1] = tab.value end end
+for _, tab in ipairs(ui.selector.values) do if tab.value ~= "all frames" and not tab.page then scopes[#scopes + 1] = tab.value end end
 assert(#scopes > 0)
 for _, scope in ipairs(scopes) do
     assert(M.Open("uf_" .. scope))
     mw:RunTimers()
     assert(ui.scope == scope)
-    CheckStructure(scope)
+    if ui.homes then HomesStructure(scope) else CheckStructure(scope) end
 end
 
 assert(M.Open("uf_player"))
@@ -128,15 +160,98 @@ local function AfterHead(list, head)
     error("missing head " .. head)
 end
 local function Same(got, expected, label) assert(got == expected, label .. ": " .. got .. " ~= " .. expected) end
+-- A switch leads the rows it gates, in the unit editor's homes too: the rows are in the switch's section, and the switch is that
+-- section's heading switch or the row right above them, with nothing between. A switch this client does not offer is skipped.
+-- editor: the group editor has homes too (the unit editor when it is not given).
+local function HomesLead(partKey, head, rows, editor)
+    local ui = editor or ui
+    local part = assert(ui.partByKey[partKey], "no part " .. partKey)
+    local byName = {}
+    for _, s in ipairs(part.settings) do
+        if not s.editorTwin and ui.mod.adapter.IsAvailable(s, ui.scope) then byName[Name(s)] = byName[Name(s)] or s end
+    end
+    local switch = byName[head]
+    if not switch then return 0 end
+    local where = ui.scope .. "/" .. partKey .. " " .. head
+    local section = assert(Homes.SectionOf(ui.homes, part, switch), where .. ": the switch has no section")
+    assert(ui:Reveal(ui.scope, partKey, switch))
+    World.OpenSections(ui)
+    local listed, heading, at = {}, nil, nil
+    for _, entry in ipairs(ui.entries) do
+        if entry.section then heading = entry.heading == section.id and entry or nil
+        elseif heading and entry.setting then listed[#listed + 1] = entry.setting end
+        if entry.heading == section.id then at = entry end
+    end
+    assert(at, where .. ": its section " .. section.id .. " is not shown")
+    local start = 0
+    if at.switch ~= switch then
+        for i, s in ipairs(listed) do if s == switch then start = i end end
+        assert(start > 0, where .. ": the switch is neither the heading switch of " .. section.id .. " nor one of its rows")
+    end
+    local n = 0
+    for name in rows:gmatch("%S+") do
+        local row = byName[name]
+        local dots = row and ui.colorDots and ui.colorDots[row]
+        if dots then
+            -- A color the switch gates has no row: it sits behind the color dots of the switch's section.
+            assert(Homes.SectionOf(ui.homes, part, row) == section and dots:IsVisible(),
+                where .. ": " .. name .. " is not behind the dots of the switch's section " .. section.id)
+        elseif row then
+            n = n + 1
+            assert(Homes.SectionOf(ui.homes, part, row) == section, where .. ": " .. name .. " is not in the switch's section " .. section.id)
+            if start > 0 then
+                assert(listed[start + n] == row, where .. ": " .. name .. " does not follow its switch directly")
+            end
+        end
+    end
+    return n
+end
 
+local HOMES_LEADS = {
+    { "Health", "enableGradient", "gradientStrength gradientDirUp" }, { "Health", "healthGlossEnabled", "healthGlossStrength" },
+    { "Health", "tempMaxHealthEnabled", "tempMaxHealthTexture tempMaxHealthOpacity tempMaxHealthBackgroundOpacity tempMaxHealthColor" },
+    { "Power", "enablePowerGradient", "powerGradientStrength powerGradientDirUp" }, { "Power", "powerGlossEnabled", "powerGlossStrength" },
+    { "Name and texts", "nameTextMouseover", "nameTextMouseoverFadeIn nameTextMouseoverFadeOut" },
+    { "Absorb and heal prediction", "absorbTextMode", "absorbBarTexture absorbBarOpacity absorbAnchorMode absorbBarHeight"
+        .. " absorbBarOffsetY overAbsorbOverlay fullHealthAbsorbStripe" },
+    { "Absorb and heal prediction", "healAbsorbEnabled", "healAbsorbBarTexture healAbsorbBarOpacity healAbsorbAnchorMode"
+        .. " healAbsorbBarHeight healAbsorbBarOffsetY" },
+    { "Absorb and heal prediction", "healPredEnabled", "healPredAllHealers healPredictionBarTexture healPredictionBarOpacity"
+        .. " healPredAnchorMode healPredictionBarHeight healPredictionBarOffsetY" },
+    { "Texture layer", "texLayerGradientEnabled", "texLayerGradientDirUp" },
+    { "Castbar", "playerCastbarOverrideEnabled", "playerCastbarOverrideMode playerCastbarOverrideB" },
+    { "HP Text", "hpTextMouseover", "hpTextMouseoverFadeIn hpTextMouseoverFadeOut" },
+    { "Power Text", "powerTextMouseover", "powerTextMouseoverFadeIn powerTextMouseoverFadeOut" },
+}
+local homesLed = 0
+if ui.homes then
+    for _, lead in ipairs(HOMES_LEADS) do
+        if ui.partByKey[lead[1]] then homesLed = homesLed + HomesLead(lead[1], lead[2], lead[3]) end
+    end
+    assert(homesLed > 30, "the homes led only " .. homesLed .. " rows")
+    -- A closed section lists none of its rows, so none is built.
+    Homes.Open(ui, "Power bar")
+    mw:RunTimers()
+    for _, entry in ipairs(ui.entries) do
+        if entry.disclosure then Homes.OpenState(ui, ui.homes.byKey["Power bar"])[entry.heading] = false end
+    end
+    ui:RefreshSelection()
+    local open, after = false, 0
+    for _, entry in ipairs(ui.entries) do
+        if entry.section then open = not entry.disclosure or entry.expanded
+        elseif entry.setting and not open then after = after + 1 end
+    end
+    assert(after == 0, "a closed section lists " .. after .. " rows")
+end
 -- Player > Health bar, as the look review draws it (section 4).
+if not ui.homes then
 Expect(Tokens("Health", "basics"),
     "healthColorMode healthBarTexture verticalFillBars healthLossStyle enableGradient:head gradientStrength:row gradientDir:row", "Health Basics")
 Expect(Tokens("Health", "all"),
-    "== Color and fill healthColorMode healthBarTexture verticalFillBars slantedBarDirection healthTenths == Health change healthLossStyle"
+    "== Color and fill healthColorMode healthBarColor healthBarTexture verticalFillBars slantedBarDirection healthTenths == Health change healthLossStyle"
     .. " healthGainStyle healthEdgeStyle == Gradient and gloss enableGradient:head gradientStrength:row gradientDir:row"
     .. " healthGlossEnabled:head healthGlossStrength:row == Maximum-health loss tempMaxHealthEnabled:head tempMaxHealthTexture:row"
-    .. " tempMaxHealthOpacity:row tempMaxHealthBackgroundOpacity:row tempMaxHealthColor:row == Frame Defaults hlOverride", "Health All settings")
+    .. " tempMaxHealthOpacity:row tempMaxHealthBackgroundOpacity:row tempMaxHealthColor:row == All frames hlOverride", "Health All settings")
 -- Power: its gradient and gloss switch lead their rows; the detach switch stays in sight above the three sections of its rows.
 -- Basics keeps its rows, with the detach switch as the head that closes the list (the detached rows wait in All settings).
 local power = Tokens("Power", "all")
@@ -174,11 +289,20 @@ for slot, part in ipairs({ "Texture layer", "Texture 2", "Texture 3" }) do
         Same(AfterHead(Tokens(part, "all"), head), "texLayerGradientDir", part .. " gradient block")
     end
 end
+end
+-- The entries of the view that shows a part: its home's in the unit editor's homes (the part's tab, its sections open).
+local function View(name)
+    if not ui.homes then return Tokens(name, "all") end
+    assert(ui:SelectPart(name, true))
+    mw:RunTimers()
+    World.OpenSections(ui)
+    return Tokens(name, nil, true)
+end
 
 -- The left, right and down arrows are stub rows behind the pad's up arrow: hidden, but a reveal by their ids builds them.
 for _, name in ipairs({ "Health", "Power", "Texture layer" }) do
     local shown = {}
-    for _, item in ipairs(Tokens(name, "all")) do if item.token:find("Dir$") then shown[#shown + 1] = item.token end end
+    for _, item in ipairs(View(name)) do if item.token:find("Dir$") then shown[#shown + 1] = item.token end end
     assert(#shown == 1, name .. ": " .. #shown .. " gradient pad rows listed")
     local arrows = 0
     for _, entry in ipairs(ui.entries) do
@@ -210,14 +334,27 @@ local gradient = Row("Health", "enableGradient")
 local gradientBefore = Write(gradient, false)
 local strength = Row("Health", "gradientStrength")
 local function Muted()
+    if ui.homes then
+        assert(ui:Reveal("player", "Health", strength))
+        ui:RefreshSelection()
+        mw:RunTimers()
+        return assert(ui.unitEditorWidgets[strength.key], "the strength row was not built")._msuf2AppliedEnabled == false
+    end
     assert(ui:SelectPart("Health", true, nil, "basics"))
     ui:RefreshSelection()
     local widget = assert(ui.currentRows.controls[strength.key], "the strength row was not built")
     return widget._msuf2AppliedEnabled == false
 end
-local off = { Flat(Tokens("Health", "basics")), Flat(Tokens("Health", "all")), Muted() }
+-- The two lists the rows are read in: Basics and All settings, or in the unit editor's homes the Health bar home.
+local function Lists()
+    if ui.homes then return Flat(View("Health")), "" end
+    return Flat(Tokens("Health", "basics")), Flat(Tokens("Health", "all"))
+end
+local off = { Lists() }
+off[3] = Muted()
 Write(gradient, true)
-local on = { Flat(Tokens("Health", "basics")), Flat(Tokens("Health", "all")), Muted() }
+local on = { Lists() }
+on[3] = Muted()
 assert(off[1] == on[1] and off[2] == on[2], "the gradient switch changed the rows of its block")
 assert(off[3] and not on[3], "the strength row is not muted while the gradient is off, or stays muted while it is on")
 Write(gradient, gradientBefore == true)
@@ -232,8 +369,15 @@ for _, name in ipairs({ "Health", "Power", "Absorb and heal prediction", "Textur
         if listed and ui.mod.adapter.IsAvailable(s, "player") then
             assert(ui:Reveal("player", name, s), "reveal failed: " .. name .. "/" .. tostring(s.key))
             assert(ui.inspectedKey == name and ui.inspectedSetting == s, "reveal landed elsewhere: " .. tostring(s.key))
-            local found
-            for _, entry in ipairs(ui.entries) do found = found or entry.setting == s end
+            -- In the unit editor's homes a section's switch stands on its heading, and a styled section's rows are its tile group's,
+            -- whose control for the row is the editor's widget.
+            -- A color has no row: the hit lands on the visible color dots that carry it.
+            local dots = ui.homes and ui.colorDots and ui.colorDots[s]
+            local found = dots and dots:IsVisible()
+            for _, entry in ipairs(ui.entries) do
+                found = found or entry.setting == s or ui.homes and entry.section and entry.switch == s
+                    or ui.homes and entry.custom and entry.custom.keys and entry.custom.keys[s.key] and ui.unitEditorWidgets[s.key] ~= nil
+            end
             assert(found, "revealed row is not in the list: " .. name .. "/" .. tostring(s.savedKey))
         end
     end
@@ -271,6 +415,14 @@ local GOVERNED = {
 local OWN_BLOCKS = { ["group/Whole group"] = true }
 local under = 0
 local function CheckGoverned(editor, name, part)
+    if editor.homes then
+        -- The unit editor's homes: each switch of the table leads its rows in its section (HomesLead).
+        for head, rows in pairs(GOVERNED[name][part.key]) do
+            local led = HomesLead(part.key, head, rows, editor)
+            under = under + led
+        end
+        return
+    end
     local where, heads, rows, led = name .. " " .. editor.scope .. " > " .. part.key, GOVERNED[name][part.key], {}, {}
     local own = OWN_BLOCKS[name .. "/" .. part.key]
     assert(editor:SelectPart(part.key, true, nil, "all"))

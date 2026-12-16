@@ -54,6 +54,17 @@ assert(#priorStatus.groupRuntimeEvents == 0 and #priorStatus.groupRuntimeUnitles
 Configure("raid", false)
 local disabledStatus = GF.CompileSpec("raid").status
 assert(#disabledStatus.groupRuntimeEvents == 0 and #disabledStatus.groupRuntimeUnitlessEvents == 0, "disabled layer kept events")
+if forever then
+    -- Eating/drinking text alone appends UNIT_AURA to the unit list; the shared empty lists stay empty.
+    GF.GetConf("raid").statusConsumptionText = true
+    GF.InvalidateCompiledSpecs("raid")
+    local consumption = GF.CompileSpec("raid").status
+    assert(consumption.groupRuntimeEvents[1] == "UNIT_AURA" and #consumption.groupRuntimeUnitlessEvents == 0,
+        "eating/drinking text compiled the wrong events")
+    assert(#priorStatus.groupRuntimeEvents == 0 and #priorStatus.groupRuntimeUnitlessEvents == 0,
+        "eating/drinking text mutated the shared empty events")
+    Configure("raid", false)
+end
 for _, kind in ipairs({ "party", "raid" }) do
     Configure(kind, true)
     if kind == "party" then h:SetRoster({ "player", "party1", "party2" }) else h:SetRaid(2) end

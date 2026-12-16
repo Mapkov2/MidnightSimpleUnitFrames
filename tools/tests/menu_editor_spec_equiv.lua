@@ -282,7 +282,8 @@ local function History()
     end
     return Canon(out), out
 end
--- The list switches whose spec records the undo step as a click on the control does, under the control's own label and source:
+-- The list switches whose spec records the undo step as a click on the control does, under the control's own source and a label
+-- that names the frame, the control and its new value ("Target, Gloss: On"):
 --   renamed  a step the hidden page once recorded under a code name (the apply reason, the saved key)
 --   added    a switch whose setter ran outside a click, so the spec's click owes the one step
 --   status   renamed, and the one apply request of the click (the hidden page also wrote the status twice)
@@ -297,9 +298,11 @@ local function StepCase(control)
         for _, pattern in ipairs(patterns) do if control:find(pattern) then return case end end
     end
 end
-local function CheckOwnStep(access, steps, status)
+local function CheckOwnStep(access, steps, on, status)
     local label = M.Tr(access.declaration.labelKey)
-    assert(#steps == 1 and steps[1].label == label and steps[1].source == access.command.sourceFn(label),
+    local place = M.Tr(M.EditorShell.Module(GROUPS[SCOPE] and "groupframes" or "unitframes").spec.scopeLabels[SCOPE])
+    local named = place .. ", " .. label .. ": " .. M.Tr(on and "On" or "Off")
+    assert(#steps == 1 and steps[1].label == named and steps[1].source == access.command.sourceFn(label),
         "a list switch's row spec must record one undo step under the control's own label and source: " .. Canon(steps))
     if not status then return end
     -- A request logs under one name at both layers (the menu's and the apply service's), so one request is one distinct entry.
@@ -1477,7 +1480,7 @@ for _, part in ipairs(ui.parts) do
                     ("a list switch that is not editable wrote (%s, %s): %s"):format(setting.control, state.name, Canon(out)))
                 local case = viaRow and StepCase(setting.control)
                 if case and out.enabled then
-                    CheckOwnStep(viaRow, steps, case == "status" and { log = out.log, setting = setting })
+                    CheckOwnStep(viaRow, steps, not out.read, case == "status" and { log = out.log, setting = setting })
                     stepCases[case] = stepCases[case] + 1
                 end
                 checks = checks + 1

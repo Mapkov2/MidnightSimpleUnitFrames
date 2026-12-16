@@ -8,7 +8,7 @@ for _, scope in ipairs(SCOPES) do
     if scope ~= "all frames" and M.SupportsFrameScope(scope) then UNIT_SCOPES[#UNIT_SCOPES + 1] = scope end
 end
 local DEFAULTS_SCOPES = { "all frames" }
-local labels = { ["all frames"] = "Frame Defaults", player = "Player", target = "Target", targettarget = "Target of target",
+local labels = { ["all frames"] = "All frames", player = "Player", target = "Target", targettarget = "Target of target",
     focus = "Focus", focustarget = "Focus target", pet = "Pet", pettarget = "Pet target", boss = "Boss", arena = "Arena" }
 local SPEC = { scopes = UNIT_SCOPES, scopeLabels = labels, global = "Whole frame" }
 local DEFAULTS_SPEC = { scopes = DEFAULTS_SCOPES, scopeLabels = labels, global = "Whole frame" }
@@ -217,6 +217,10 @@ local function Parts(scope)
                         part.settings[#part.settings + 1] = { key = id, control = id, page = "uf_" .. scope,
                             savedKey = scope .. ".healthBarTexture", group = "look", section = setting.section,
                             kind = "dropdown", label = "Health bar texture", barField = "healthBarTexture" }
+                        local own = "menu2.uf_" .. scope .. ".unit.basics.health_color"
+                        part.settings[#part.settings + 1] = { key = own, control = own, page = "uf_" .. scope,
+                            savedKey = scope .. ".healthBarColor", group = "look", section = setting.section,
+                            kind = "color", color = true, label = "Health bar color", barField = "healthBarColor" }
                     end
                     M.UnitEditorRows.AddTextSlots(part, setting)
                     local test = M.EditorSpecs.BorderTestSetting(control, scope)
@@ -417,7 +421,8 @@ function adapter.PartGroup(part, scope)
 end
 function adapter.HeaderAction(scope, ui)
     if scope == "all frames" then return end
-    return { label = M.Format("Copy %s to…", M.Tr(labels[scope])), localizedLabel = true, click = function(button) M.EditorPilot.ShowCopy(button, ui) end }
+    ui.copyAction = ui.copyAction or { label = "Copy…", click = function(button) M.EditorPilot.ShowCopy(button, ui) end }
+    return ui.copyAction
 end
 local clientExtras, supportedExtras
 -- Every rule below reads fixed fields of the setting, so a setting no rule names stays available: the walk runs once.
@@ -572,7 +577,9 @@ local function PickPart(ui, part)
         SyncAuraSamples(ui, part)
         M.EditorPreview.SyncSampleLayers(box, part.key)
         box._msuf2SelectionBar.inspectedStatus = nil
-        M.PreviewSelectionBar.SetFrameSize(box, part.key == "Whole frame" and M.UnitFrameSize or false)
+        -- The frame's width and height belong to the Whole frame part, and in the home list to the Whole frame and Health bar homes.
+        local sized = part.key == "Whole frame" or ui.homeKey == "Whole frame" or ui.homeKey == "Health bar"
+        M.PreviewSelectionBar.SetFrameSize(box, sized and M.UnitFrameSize or false)
         local status = part.status or setting and setting.status
         local handle = status and box.statusHandles[MSUF.UFPreview.Model.NormalizeStatusPreviewId(status)]
         if handle and M.PreviewSelectionBar.InspectStatus(box, handle) then
@@ -584,6 +591,8 @@ local function PickPart(ui, part)
         -- SelectPart answers nil in combat as well, so a part without a route clears the selection only out of combat.
         local selected = M.EditorPreview.SelectPart(ui.scope, part.key, setting)
         if not selected and not M.EditorPreview.FocusBar(box, part.key) and part.key == "Whole frame" then M.EditorPreview.Fit(box) end
+        -- A home whose part has no mark on the preview names the home, never an empty selection.
+        if not selected and ui.homes then M.PreviewSelectionBar.NamePart(box, ui.homeKey) end
         local cleared = not selected and box._selectedHandle
             and not M.IsConfigCombatLocked() and M.PreviewSelectionBar.SelectHandle(box, nil)
         -- Clearing the selection already refreshed the bar.
@@ -621,7 +630,7 @@ local function ScopedActions(ui, part, scope)
     if part.key == "Health" and scope ~= "all frames" then
         return { { label = "Shared health colors", palette = true, header = true, click = function()
             if M.activeKey ~= ui.ctx.key or ui.scope ~= scope or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
-            local opts = M.EditorSpecs.Palette(part)({ unit = scope, ui = ui }).frame
+            local opts = M.EditorSpecs.Palette(part)({ unit = scope, ui = ui, shared = true }).frame
             local targets = opts.getTargets()
             local dark = opts.context().healthMode == "dark"
             local owner
@@ -632,6 +641,10 @@ local function ScopedActions(ui, part, scope)
                 owner = M.EditorPilot.Open("all frames", "Health")
             end
             if owner and owner.scope == "all frames" and #targets > 0 then M.Widgets.OpenContextColors(owner.inspectorPanel, opts, targets) end
+        -- The shared colors write All frames (general.*): a frame's dots never open them, its home links to them (route).
+        end, route = function() return true end, routeLabel = function()
+            local dark = M.EditorSpecs.Palette(part)({ unit = scope, ui = ui, shared = true }).frame.context().healthMode == "dark"
+            return dark and "Dark tone in All frames" or "Shared health colors in All frames"
         end } }
     end
     local tools = inspectorTools[part.key]
@@ -668,8 +681,10 @@ local function ScopedActions(ui, part, scope)
                 if opts.textSettings then return M.Widgets.OpenTextQuickSettings(button, opts) end
                 return M.Widgets.OpenContextColors(button, opts)
             end }
+            -- A home's dots can open these colors in one picker with the colors of the section they sit on.
+            if not opts.textSettings and opts.getTargets then actions[#actions].targets = opts.getTargets end
             if opts.textSettings then
-                actions[#actions + 1] = { label = "Set in Frame Defaults ›", click = function()
+                actions[#actions + 1] = { label = "Set in All frames ›", click = function()
                     return M.EditorPilot.RevealResult("opt_fonts", { controlId = "menu2.opt.fonts.global.font.family",
                         settingKey = "general.fontKey", prepareKind = "fontScope", prepareValue = "shared" })
                 end }
@@ -736,6 +751,7 @@ local function HasAnyFrameOverrides()
             return true
         end
         if isUnit and type(entry.healthBarTexture) == "string" and entry.healthBarTexture ~= "" then return true end
+        if isUnit and type(entry.healthBarColorR) == "number" then return true end
         if type(entry.barStyle) == "table" and next(entry.barStyle) ~= nil then return true end
         if type(entry.fontStyle) == "table" and next(entry.fontStyle) ~= nil then return true end
         return false
@@ -752,7 +768,7 @@ end
 local function ResetAllFrameOverrides(ui)
     if M.BlockCombatAction() or not HasAnyFrameOverrides() then return end
     M.ShowPrompt("MSUF2_RESET_ALL_FRAME_OVERRIDES", {
-        text = M.Tr("Reset the own bar and text values of all unit frames and group frames to Frame Defaults?"),
+        text = M.Tr("Reset the own bar and text values of all unit frames and group frames to All frames?"),
         onAccept = function()
             M.RunWithHistory(M.Tr("Reset bars and fonts"), "framedefaults:reset-all-overrides", function()
                 M.GlobalBarsParts.ResetScopeOverrides(ui.ctx)
@@ -802,11 +818,13 @@ function defaultsAdapter.HeaderAction(_, ui)
         label = "Reset bars and fonts",
         role = "reset",
         enabled = HasAnyFrameOverrides,
-        tip = { "Reset bars and fonts", "Resets the own bar and text values of all unit frames and group frames to Frame Defaults." },
+        tip = { "Reset bars and fonts", "Resets the own bar and text values of all unit frames and group frames to All frames." },
         click = function() ResetAllFrameOverrides(ui) end,
     }
 end
 
+-- The head shows the looks tab first (LooksPage); ScopeTabs stays the frame list, and Frame Defaults keeps its own head.
+function adapter.HeaderTabs() return M.LooksPage.Tabs("units", adapter.ScopeTabs()) end
 M.EditorShell.Register("unitframes", SPEC, adapter)
 M.EditorShell.Register("framedefaults", DEFAULTS_SPEC, defaultsAdapter)
 
@@ -831,7 +849,7 @@ function Editor.Attach(ctx, scope, part)
 end
 
 function Editor.AttachDefaults(ctx, part)
-    local ui = M.EditorShell.Attach(ctx, { module = "framedefaults", scope = "all frames", part = part, preview = Preview, title = "Frame Defaults" })
+    local ui = M.EditorShell.Attach(ctx, { module = "framedefaults", scope = "all frames", part = part, preview = Preview, title = "All frames" })
     BindRefresh(ctx, ui)
     return ui
 end

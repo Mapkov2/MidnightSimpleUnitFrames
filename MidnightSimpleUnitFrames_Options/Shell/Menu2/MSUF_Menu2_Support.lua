@@ -1157,6 +1157,14 @@ function M.CreateMenuPopupPanel(parent, opts)
         edge:SetColorTexture(border[1], border[2], border[3], border[4] or 0.80)
     end
     if theme.ApplyGlass then theme.ApplyGlass(panel, opts.glass or "popup") end
+    -- solid: a window over menu rows hides them; the glass and its panel art let their text show through.
+    if opts.solid then
+        local fill = PixelLayoutRegion(panel:CreateTexture(nil, "BACKGROUND", nil, -8))
+        fill:SetPoint("TOPLEFT", panel, "TOPLEFT", 2, -2)
+        fill:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -2, 2)
+        fill:SetColorTexture(bg[1], bg[2], bg[3], 1)
+        panel._msuf2SolidFill = fill
+    end
     if opts.priority ~= false then M.ApplyPopupFramePriority(panel) end
     if opts.mouse ~= false and panel.EnableMouse then panel:EnableMouse(true) end
     return panel

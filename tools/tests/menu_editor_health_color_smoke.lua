@@ -76,6 +76,18 @@ local function CheckPaint(scope, mode)
 end
 
 local function PickDropdown(widget, value)
+    -- The health bar home paints the mode as picture tiles (EditorTiles' choice face): the same values, one button each.
+    if widget._msuf2TileFace then
+        for _, tile in ipairs(widget.buttons) do
+            if tostring(tile._msuf2Value):lower() == value:lower() then
+                assert(tile:IsVisible() and tile:IsEnabled(), "hidden tile " .. value)
+                tile:Click("LeftButton")
+                menu:RunTimers()
+                return
+            end
+        end
+        error("missing color tile " .. value)
+    end
     local function FindRow(parent, depth)
         for _, child in ipairs({ parent:GetChildren() }) do
             if child._msuf2Item and child._msuf2Index and child:IsVisible()
@@ -214,9 +226,25 @@ end
 -- the next local Player hit while the Player's fill stays Dark.
 Select("player")
 local paletteButton
-for _, button in ipairs(ui.actionButtons) do
+-- A home shows its parts' actions in a strip at the top of the settings column; the parts list keeps them under the title.
+local function ActionButtons()
+    local strips = { { box = { buttons = ui.actionButtons or {} } } }
+    for key, strip in pairs(ui.homes and ui.currentRows.widgets or {}) do
+        if type(key) == "string" and key:find("^actions:") then strips[#strips + 1] = strip end
+    end
+    local out = {}
+    for _, strip in ipairs(strips) do
+        for _, button in ipairs(strip.box.buttons) do out[#out + 1] = button end
+    end
+    return out
+end
+for _, button in ipairs(ActionButtons()) do
     if button:IsVisible() and button.action.label == "Shared health colors" then paletteButton = button end
 end
+-- A home has no text button for colors (Widgets_ContextColors' rule): a Dark frame's Color section keeps the shared palette's
+-- route to the dark tone as a quiet link, which opens that palette in All frames as the button did.
+local route = ui.homes and ui.currentRows.widgets["route:Health"]
+if route and route:IsVisible() then paletteButton = route end
 local picker, ember = M.Widgets.OpenColorContextPicker
 M.Widgets.OpenColorContextPicker = function(_, owners)
     for _, owner in ipairs(owners) do
@@ -244,7 +272,11 @@ local original, textColors = M.Widgets.OpenContextColors, {}
 M.Widgets.OpenContextColors = function(_, _, targets)
     for _, target in ipairs(targets) do textColors[target._msuf2ContextColorId or target.label] = target end
 end
-menuWorld.FireScript(ui.headerPalette, "OnClick", "LeftButton")
+local headerPalette = ui.headerPalette
+for _, button in ipairs(ui.homes and ui.homeDotButtons or {}) do
+    if button:IsVisible() and button.dots.part.key == "Whole frame" then headerPalette = button end
+end
+menuWorld.FireScript(headerPalette, "OnClick", "LeftButton")
 M.Widgets.OpenContextColors = original
 for _, id in ipairs({ "health.gradient.low", "health.gradient.mid", "health.gradient.high" }) do assert(textColors[id], id) end
 local name = assert(textColors["Custom name color"])
@@ -265,6 +297,6 @@ local originalTexture, textureItems = db.general.barTexture, M.StatusBarTextureI
 db.general.barTexture = "Flat"
 M.StatusBarTextureItems = function() error("displaying the default rebuilt the full texture picker") end
 texture:SetValue("")
-assert(texture._msuf2Label:GetText() == M.Format("Same as Frame Defaults (%s)", "Flat"))
+assert(texture._msuf2Label:GetText() == M.Format("Same as All frames (%s)", "Flat"))
 M.StatusBarTextureItems, db.general.barTexture = textureItems, originalTexture
 print("PASS " .. client .. " " .. fixture .. ": painted health colors and texture follow frame defaults and individual overrides")

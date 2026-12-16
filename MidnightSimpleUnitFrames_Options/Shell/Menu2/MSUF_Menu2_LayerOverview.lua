@@ -363,11 +363,11 @@ local AURA_LANES = {
 
 --- The Buff / Debuff lane rows of one unit scope: layer and strata share one enabled state.
 local function AuraLaneRows(sink, auras, scope, unitEnabled)
-    local shared = type(auras.shared) == "table" and auras.shared or {}
     for j = 1, #AURA_LANES do
         local lane = AURA_LANES[j]
         local maxIcons = EffectiveAuraValue(auras, scope, lane.max, lane.defaultMax)
-        local enabled = unitEnabled and shared[lane.show] ~= false and Number(maxIcons, lane.defaultMax) > 0
+        -- The frame's own show flag first (a sensor a Dispel display turned on saves both lanes off there).
+        local enabled = unitEnabled and EffectiveAuraValue(auras, scope, lane.show, true) ~= false and Number(maxIcons, lane.defaultMax) > 0
         local function Emit(kind, key, default)
             local value, inherited = EffectiveAuraValue(auras, scope, key, default)
             sink[kind](sink, {
@@ -385,8 +385,9 @@ local function AuraLaneRows(sink, auras, scope, unitEnabled)
     end
 end
 
---- The four custom container slots of one unit scope, each with its full-frame effect block.
-local function AuraCustomRows(sink, auras, scope, unitEnabled)
+--- The four custom container slots of one unit scope, each with its full-frame effect block. A container runs on its own
+--- switch alone: neither the frame's Aura sensor (showFocus and the like) nor the Auras master gates it.
+local function AuraCustomRows(sink, auras, scope)
     local customRoot = type(auras.customContainers) == "table" and auras.customContainers or nil
     local customPerUnit = customRoot and type(customRoot.perUnit) == "table" and customRoot.perUnit or nil
     local record = customPerUnit and customPerUnit[scope.key]
@@ -399,7 +400,7 @@ local function AuraCustomRows(sink, auras, scope, unitEnabled)
             and (scope.key == "player" and "Defensive Buffs" or "Dots on target")
             or M.Format("Custom %d", index)
         local label = tostring(present and item.name or fallback)
-        local enabled = present and unitEnabled and item.enabled == true
+        local enabled = present and item.enabled == true
         local frame = present and type(item.frame) == "table" and item.frame or nil
         local frameEnabled = enabled == true and frame ~= nil and frame.type ~= nil and frame.type ~= "none"
         local frameLabel = string.format(Tr("%s Full-Frame Effect"), Tr(label))
@@ -428,7 +429,7 @@ Overview.RegisterProvider("unit-auras", function(sink)
         local scope = UNIT_AURA_SCOPES[i]
         local unitEnabled = rootEnabled and BoolValue(auras[scope.flag], scope.flagDefault)
         AuraLaneRows(sink, auras, scope, unitEnabled)
-        AuraCustomRows(sink, auras, scope, unitEnabled)
+        AuraCustomRows(sink, auras, scope)
     end
 end)
 
@@ -725,8 +726,7 @@ local function WriteBarOutlineScope(scope, key, value)
         local conf = EnsureChild(db, keys[i])
         if conf then
             if not MSUF.UF.BarKeyOwned(conf, key) or conf[key] ~= value then changed = true end
-            if M.GlobalPage.UNIT_SCOPE_KEYS[scope] then M.GlobalPage.SetBarKeyOwner(conf, key, true)
-            else conf.hlOverride = true end
+            M.GlobalPage.SetBarKeyOwner(conf, key, true)
             conf[key] = value
         end
     end
@@ -979,7 +979,7 @@ local function CurrentLayerContext()
         end
     end
     if key == "frame_defaults" then
-        return { key = key, label = "Frame Defaults",
+        return { key = key, label = "All frames",
             areas = { ["Global Bars"] = true, ["Class Resources"] = true, ["Group Bars"] = true, ["Unit Auras"] = true, ["Group Auras"] = true },
             order = AREA_ORDER.bars }
     end

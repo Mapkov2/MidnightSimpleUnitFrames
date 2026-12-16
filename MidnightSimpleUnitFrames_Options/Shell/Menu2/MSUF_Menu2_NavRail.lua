@@ -1,9 +1,8 @@
 --- Menu2 navigation rail builder.
 ---
---- Builds the left rail search field, collapsible page groups, and undo/redo
---- controls. Page routing remains owned by `MSUF_Menu2_Window.lua`; this module
---- only creates and reflows navigation widgets against the existing Menu2
---- theme and state APIs.
+--- Builds the left rail's collapsible page groups, and fills the undo/redo strip that the window chrome places under the page area. Page
+--- routing remains owned by `MSUF_Menu2_Window.lua`; this module only creates
+--- and reflows navigation widgets against the existing Menu2 theme and state APIs.
 local _, MSUF = ...
 MSUF = MSUF or {}
 local M = MSUF.MSUF2 or {}
@@ -12,7 +11,6 @@ local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Shell/Menu2/MS
 local C_Timer = M.MenuTimer or C_Timer
 local T = M.Theme
 local NAV = M.navItems or {}
-local SearchBridge = M.SearchBridge or {}
 local floor = math.floor
 local max = math.max
 local abs = math.abs
@@ -28,17 +26,12 @@ local NAV_PILL_REFERENCE_LABEL = "Status & Indicators"
 local NAV_PILL_MIN_W = 152
 local NAV_PILL_MAX_W = 164
 local NAV_TEXT_BUMP = 3
-local NAV_SEARCH_TEXT_BUMP = 2
 --- Rail font string styled with the shared navigation text bump.
 local function NavFont(parent, template, text, color)
     local fs = T.Font(parent, template, text, color)
     T.StyleFontString(fs, color, NAV_TEXT_BUMP)
     return fs
 end
-local UpdateSearchPlaceholder = SearchBridge.UpdateSearchPlaceholder
-local ScheduleSearchInputQuery = SearchBridge.ScheduleSearchInputQuery
-local RunSearchInputQuery = SearchBridge.RunSearchInputQuery
-local BumpSearchInputSerial = SearchBridge.BumpSearchInputSerial
 local function IsAdvancedNavHidden()
     local g = M.GetGeneralDB and M.GetGeneralDB()
     if type(g) ~= "table" then return true end
@@ -113,12 +106,6 @@ function M.SetNavGroupOpen(id, open)
     ReflowNavRail(true)
     return true, M.navHeaderState[id]
 end
-function M.SetSearchIntroSeen(seen, keepVisible)
-    seen = seen and true or false
-    M.SetMenuStateValue("searchIntroSeen", seen)
-    if seen and not keepVisible and type(M.HideNavSearchIntro) == "function" then M.HideNavSearchIntro() end
-    return true
-end
 local function NavTooltipTitle(btn) return btn._msuf2RawLabel end
 local function NavTooltipBody(btn)
     if btn._msuf2NavOff then return btn._msuf2NavOffReason or "Unavailable" end
@@ -151,7 +138,7 @@ local function PaintNavFold(driver)
         elseif frame:IsShown() then
             frame:Hide()
         end
-        if item.kind ~= "history" then frame:EnableMouse(opacity.target > 0) end
+        frame:EnableMouse(opacity.target > 0)
         item.displayY = y.value
     end
     list:SetHeight(driver.height.value)
@@ -227,7 +214,7 @@ local function FinalizeNavMotion(parent, list, rows)
             for i = 1, #rows do
                 local item, frame = rows[i], rows[i].button or rows[i].frame
                 frame:SetAlpha(frame._msuf2NavOff and 0.4 or 1)
-                if item.kind ~= "history" then frame:EnableMouse(frame:IsShown()) end
+                frame:EnableMouse(frame:IsShown())
             end
             M.Widgets.RefreshSelectionMotion(list, true)
         end
@@ -380,6 +367,9 @@ local function AttachHistoryTooltip(btn, getTitle, getText)
     M.AddTooltip(btn, getTitle, getText, { hook = true, titleAsLine = true, bodyColor = { 0.72, 0.78, 0.92 } })
 end
 M.AttachHistoryTooltip = AttachHistoryTooltip
+-- Changes remain, no step is left to undo and the byte budget dropped one of them: only Undo all brings the opening state
+-- back, so the strip says why Undo is off. (An undone change of an earlier session is no such case: Redo takes it back.)
+local OLDER_CHANGES = "Older changes can only be undone with Undo all"
 -- The history state is read inline at each use: every slider commit refreshes
 -- the controls and every hover rebuilds the tooltip.
 local function HistoryTooltipText(kind)
@@ -391,6 +381,8 @@ local function HistoryTooltipText(kind)
     local text
     if canUse and label then
         text = M.Format("%s\nUndo: %d   Redo: %d", ShortLabel(label, 36), undoCount, redoCount)
+    elseif kind == "undo" and s.canResetAll and s.stepsDropped then
+        return M.Tr(OLDER_CHANGES)
     else
         text = M.Format(kind == "undo" and "Nothing to undo since the MSUF menu was opened.\nUndo: %d   Redo: %d"
             or "Nothing to redo since the MSUF menu was opened.\nUndo: %d   Redo: %d", undoCount, redoCount)
@@ -400,13 +392,16 @@ local function HistoryTooltipText(kind)
     end
     return text
 end
--- Shift-click on Undo: every change of the open session is undone and the
--- history is cleared, so it asks first and says how many steps go.
+-- The changes since the menu opened, also those whose steps the history no longer holds.
+local function SessionChangeCount(s)
+    return tonumber(s.sessionUndoCount) or tonumber(s.undoCount) or 0
+end
+-- Undo all (and Shift-click on Undo): every change of the open session is undone
+-- and the history is cleared, so it asks first and says how many steps go.
 local function ConfirmResetHistorySession()
     local s = M.GetHistoryState and M.GetHistoryState() or {}
     if not (s.canResetAll and M.ResetHistorySession) then return end
-    local count = tonumber(s.sessionUndoCount)
-    if not count or count <= 0 then count = tonumber(s.undoCount) or 0 end
+    local count = SessionChangeCount(s)
     M.ShowPrompt("MSUF2_RESET_HISTORY_SESSION_CONFIRM", {
         text = M.Format("Undo all changes made since the MSUF menu was opened?\n\nChanges undone: %d. Undo and redo are cleared afterwards.",
             count),
@@ -434,19 +429,31 @@ local function StyleHistoryButton(btn, label, texture)
     btn._msuf2HistoryIcon = icon
     return icon
 end
-local function HistorySummaryText(label, count)
-    if not label then return "" end
-    count = tonumber(count) or 0
-    return (count > 1 and ("[" .. tostring(count) .. "] ") or "") .. ShortLabel(label, count > 1 and 15 or 18)
+-- The strip reads left to right: Undo, Redo, the last change, then the session
+-- count and Undo all on the right. A narrow window shortens the last change
+-- first and then drops the count; the buttons keep their size.
+local HISTORY_PAD, HISTORY_GAP, HISTORY_BUTTON_W, HISTORY_LABEL_MIN_W = 8, 12, 88, 120
+local HISTORY_LABEL_X = HISTORY_PAD + 2 * HISTORY_BUTTON_W + HISTORY_PAD + HISTORY_GAP
+local function LayoutHistoryStrip(row)
+    local session = row.undoAll:IsShown()
+    local room = (tonumber(row:GetWidth()) or 0) - HISTORY_LABEL_X
+        - (session and (row.undoAll:GetWidth() + HISTORY_PAD + HISTORY_GAP) or HISTORY_PAD)
+    local count = row.count
+    local countW = session and (tonumber((count.GetUnboundedStringWidth or count.GetStringWidth)(count)) or 0) or 0
+    local showCount = countW > 0 and room - countW - HISTORY_GAP >= HISTORY_LABEL_MIN_W
+    count:SetShown(showCount)
+    row.label:SetWidth(max(1, showCount and (room - countW - HISTORY_GAP) or room))
 end
 local function InstallHistoryFeedback(row, feedback, feedbackIcon)
-    -- The fade-out runs on a MenuTimer task; when the menu quiesces (or the
-    -- task is refused in combat) the message is cleared at once instead.
+    -- The message stands in the last-change slot while it shows. The fade-out
+    -- runs on a MenuTimer task; when the menu quiesces (or the task is refused
+    -- in combat) the message is cleared at once instead.
     local function ClearHistoryFeedback()
         row._msuf2FeedbackSerial = (row._msuf2FeedbackSerial or 0) + 1
         feedback:SetText("")
         feedback:SetAlpha(0)
         feedbackIcon:SetAlpha(0)
+        row.label:SetAlpha(1)
     end
     M.MenuRuntime:SetQuiesceSettler("history-feedback", function()
         if M.historyControls == row then ClearHistoryFeedback() end
@@ -463,6 +470,7 @@ local function InstallHistoryFeedback(row, feedback, feedbackIcon)
         message:SetTextColor(T.colors.ok[1], T.colors.ok[2], T.colors.ok[3], 1)
         message:SetAlpha(1)
         icon:SetAlpha(1)
+        controls.label:SetAlpha(0)
         if T.PlayMotion then
             T.PlayMotion(message, "controlFocusIn", { fromAlpha = 0.25, toAlpha = 1, duration = 0.10 })
             T.PlayMotion(icon, "controlFocusIn", { fromAlpha = 0.25, toAlpha = 1, duration = 0.10 })
@@ -474,6 +482,7 @@ local function InstallHistoryFeedback(row, feedback, feedbackIcon)
                 message:SetText("")
                 message:SetAlpha(0)
                 icon:SetAlpha(0)
+                controls.label:SetAlpha(1)
             end
             if T.PlayMotion then
                 T.PlayMotion(icon, "controlFocusOut", {
@@ -494,14 +503,17 @@ local function InstallHistoryFeedback(row, feedback, feedbackIcon)
         if not fade and controls == row then ClearHistoryFeedback() end
     end
 end
-local function CreateHistoryButton(row, kind, label, texture, buttonW, relativeTo, relativePoint, dx, set, onClick)
-    local btn = T.Button(row, "", buttonW, T.controlHeights.button)
+local function CreateHistoryButton(row, kind, label, texture, relativeTo, relativePoint, set, onClick)
+    local btn = T.Button(row, "", HISTORY_BUTTON_W, T.controlHeights.button)
     btn._msuf2SkipHistoryCheckpoint = true
     btn._msuf2HistorySource = "history:" .. kind
     btn._msuf2HistoryLabel = label
-    btn:SetPoint("TOPLEFT", relativeTo, relativePoint, dx, 0)
+    btn:SetPoint("LEFT", relativeTo, relativePoint, HISTORY_PAD, 0)
     StyleHistoryButton(btn, label, texture)
     btn:SetScript("OnClick", onClick)
+    -- A click can disable the button under the mouse (the last step undone or redone); a disabled button runs no OnLeave
+    -- unless told to, and its tooltip would stay up.
+    if btn.SetMotionScriptsWhileDisabled then btn:SetMotionScriptsWhileDisabled(true) end
     if M.RegisterMenuChromeControl then
         M.RegisterMenuChromeControl(btn, "history." .. kind, label, "action", {
             actionKey = "menu_history_" .. kind,
@@ -510,21 +522,33 @@ local function CreateHistoryButton(row, kind, label, texture, buttonW, relativeT
     end
     return btn
 end
-local function CreateHistorySummary(row, x, width)
-    local summary = T.Font(row, "GameFontDisableSmall", "", T.colors.muted)
-    summary:SetPoint("TOPLEFT", row, "TOPLEFT", x, -(T.controlHeights.button + T.spacing.xs))
-    summary:SetSize(width, 13)
-    summary:SetJustifyH("LEFT")
-    if summary.SetWordWrap then summary:SetWordWrap(false) end
-    return summary
+local function CreateHistoryTexts(row, redo, undoAll)
+    local label = T.Font(row, "GameFontHighlightSmall", "", T.colors.text)
+    label:SetPoint("LEFT", redo, "RIGHT", HISTORY_GAP, 0)
+    label:SetJustifyH("LEFT")
+    if label.SetWordWrap then label:SetWordWrap(false) end
+    local count = T.Font(row, "GameFontDisableSmall", "", T.colors.muted)
+    count:SetPoint("RIGHT", undoAll, "LEFT", -HISTORY_GAP, 0)
+    count:SetJustifyH("RIGHT")
+    if count.SetWordWrap then count:SetWordWrap(false) end
+    local feedbackIcon = PixelLayoutRegion(row:CreateTexture(nil, "ARTWORK", nil, 5))
+    feedbackIcon:SetTexture(T.media.checkTickMedium)
+    feedbackIcon:SetSize(9, 9)
+    feedbackIcon:SetPoint("LEFT", label, "LEFT", 0, 0)
+    feedbackIcon:SetVertexColor(T.colors.ok[1], T.colors.ok[2], T.colors.ok[3], 1)
+    feedbackIcon:SetAlpha(0)
+    local feedback = T.Font(row, "GameFontDisableSmall", "", T.colors.ok)
+    feedback:SetPoint("LEFT", feedbackIcon, "RIGHT", 4, 0)
+    feedback:SetPoint("RIGHT", label, "RIGHT", 0, 0)
+    feedback:SetJustifyH("LEFT")
+    if feedback.SetWordWrap then feedback:SetWordWrap(false) end
+    feedback:SetAlpha(0)
+    row.label, row.count, row.feedback, row.feedbackIcon = label, count, feedback, feedbackIcon
+    return feedback, feedbackIcon
 end
-local function CreateHistoryControls(parent)
-    local row = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
-    local rowW = NavItemWidth(0)
-    row:SetSize(rowW, 60)
-    local buttonGap = 8
-    local buttonW = floor((rowW - buttonGap) * 0.5)
-    local undo = CreateHistoryButton(row, "undo", "Undo", T.media.historyUndo, buttonW, row, "TOPLEFT", 0,
+--- Fills the strip the window chrome places under the page area (MSUF_Menu2_Window_Chrome).
+local function BuildHistoryStrip(row)
+    local undo = CreateHistoryButton(row, "undo", "Undo", T.media.historyUndo, row, "LEFT",
         function() return M.Undo and M.Undo() or false end,
         function()
             if IsShiftKeyDown and IsShiftKeyDown() then
@@ -533,7 +557,7 @@ local function CreateHistoryControls(parent)
                 M.Undo()
             end
         end)
-    local redo = CreateHistoryButton(row, "redo", "Redo", T.media.historyRedo, buttonW, undo, "TOPRIGHT", buttonGap,
+    local redo = CreateHistoryButton(row, "redo", "Redo", T.media.historyRedo, undo, "RIGHT",
         function() return M.Redo and M.Redo() or false end,
         function() M.Redo() end)
     AttachHistoryTooltip(undo, function()
@@ -544,29 +568,19 @@ local function CreateHistoryControls(parent)
         local s = M.GetHistoryState and M.GetHistoryState() or {}
         return s.redoLabel and M.Format("Redo: %s", ShortLabel(s.redoLabel, 28)) or "Redo"
     end, function() return HistoryTooltipText("redo") end)
-    local undoSummary = CreateHistorySummary(row, 3, buttonW - 6)
-    local redoSummary = CreateHistorySummary(row, buttonW + buttonGap + 3, buttonW - 6)
-    local feedbackIcon = PixelLayoutRegion(row:CreateTexture(nil, "ARTWORK", nil, 5))
-    feedbackIcon:SetTexture(T.media.checkTickMedium)
-    feedbackIcon:SetSize(9, 9)
-    feedbackIcon:SetPoint("TOPLEFT", row, "TOPLEFT", 3, -44)
-    feedbackIcon:SetVertexColor(T.colors.ok[1], T.colors.ok[2], T.colors.ok[3], 1)
-    feedbackIcon:SetAlpha(0)
-    local feedback = T.Font(row, "GameFontDisableSmall", "", T.colors.ok)
-    feedback:SetPoint("LEFT", feedbackIcon, "RIGHT", 4, 0)
-    feedback:SetPoint("RIGHT", row, "RIGHT", -2, 0)
-    feedback:SetJustifyH("LEFT")
-    if feedback.SetWordWrap then feedback:SetWordWrap(false) end
-    feedback:SetAlpha(0)
-    row.undo = undo
-    row.redo = redo
-    row.undoSummary = undoSummary
-    row.redoSummary = redoSummary
-    row.feedback = feedback
-    row.feedbackIcon = feedbackIcon
+    local undoAll = T.Button(row, "", 80, T.controlHeights.button)
+    undoAll._msuf2SkipHistoryCheckpoint = true
+    undoAll:SetPoint("RIGHT", row, "RIGHT", -HISTORY_PAD, 0)
+    T.CenterButtonLabel(undoAll)
+    T.SetTranslatedText(undoAll._msuf2Label, M.Tr("Undo all"))
+    T.FitButtonWidth(undoAll, 80)
+    undoAll:SetScript("OnClick", ConfirmResetHistorySession)
+    row.undo, row.redo, row.undoAll = undo, redo, undoAll
+    local feedback, feedbackIcon = CreateHistoryTexts(row, redo, undoAll)
     M.historyControls = row
     InstallHistoryFeedback(row, feedback, feedbackIcon)
-    -- Repaints both sides (undo and redo): summary line, enabled state and icon
+    row:HookScript("OnSizeChanged", LayoutHistoryStrip)
+    -- Repaints the strip: last change, session count, enabled state and icon
     -- tint. Every slider commit lands here, so both sides are written out inline.
     function M.RefreshHistoryControls()
         local controls = M.historyControls
@@ -576,74 +590,30 @@ local function CreateHistoryControls(parent)
         local canRedo = s.canRedo and true or false
         local canResetAll = s.canResetAll and true or false
         local colors = T.colors
-        local undoSummary, redoSummary, undoButton, redoButton = controls.undoSummary, controls.redoSummary, controls.undo, controls.redo
-        if undoSummary then
-            T.SetTranslatedText(undoSummary, HistorySummaryText(s.undoLabel, s.undoCount))
-            local color = canUndo and colors.muted or colors.dim
-            undoSummary:SetTextColor(color[1], color[2], color[3], canUndo and 0.96 or 0.52)
-        end
-        if redoSummary then
-            T.SetTranslatedText(redoSummary, HistorySummaryText(s.redoLabel, s.redoCount))
-            local color = canRedo and colors.muted or colors.dim
-            redoSummary:SetTextColor(color[1], color[2], color[3], canRedo and 0.96 or 0.52)
-        end
-        if undoButton and undoButton.SetEnabled then undoButton:SetEnabled(canUndo or canResetAll) end
-        if redoButton and redoButton.SetEnabled then redoButton:SetEnabled(canRedo) end
+        local undoButton, redoButton = controls.undo, controls.redo
+        local label = canUndo and s.undoLabel and M.Format("Last change: %s", ShortLabel(s.undoLabel, 60))
+            or not canUndo and canResetAll and s.stepsDropped and M.Tr(OLDER_CHANGES) or ""
+        T.SetTranslatedText(controls.label, label)
+        local count = canResetAll and SessionChangeCount(s) or 0
+        T.SetTranslatedText(controls.count, count > 0 and M.Format(count == 1 and "%d change since you opened the menu"
+            or "%d changes since you opened the menu", count) or "")
+        controls.undoAll:SetShown(canResetAll)
+        LayoutHistoryStrip(controls)
+        undoButton:SetEnabled(canUndo)
+        redoButton:SetEnabled(canRedo)
         M.RefreshOwnedTooltip(undoButton)
         M.RefreshOwnedTooltip(redoButton)
-        local undoIcon = undoButton and undoButton._msuf2HistoryIcon
-        if undoIcon then
-            local color, alpha = colors.dim, 0.42
-            if canUndo then
-                color, alpha = colors.accent, 0.96
-            elseif canResetAll then
-                color, alpha = colors.muted, 0.88
-            end
-            undoIcon:SetVertexColor(color[1], color[2], color[3], alpha)
-        end
-        local redoIcon = redoButton and redoButton._msuf2HistoryIcon
-        if redoIcon then
-            local color, alpha = colors.dim, 0.42
-            if canRedo then color, alpha = colors.accent, 0.96 end
-            redoIcon:SetVertexColor(color[1], color[2], color[3], alpha)
-        end
+        local color, alpha = colors.dim, 0.42
+        if canUndo then color, alpha = colors.accent, 0.96 end
+        undoButton._msuf2HistoryIcon:SetVertexColor(color[1], color[2], color[3], alpha)
+        color, alpha = colors.dim, 0.42
+        if canRedo then color, alpha = colors.accent, 0.96 end
+        redoButton._msuf2HistoryIcon:SetVertexColor(color[1], color[2], color[3], alpha)
     end
     M.RefreshHistoryControls()
     return row
 end
--- The one-time search intro closes from its close button, its dismiss command
--- and a menu quiesce: the 10 second auto-hide is a MenuTimer task, which a
--- quiesce cancels, so the intro would otherwise stay open for the next visit.
-local function InstallSearchIntroHider(parent)
-    local function HideSearchIntro()
-        local intro = parent._msuf2SearchIntro
-        if intro and intro.Hide then intro:Hide() end
-    end
-    M.MenuRuntime:SetQuiesceSettler("search-intro", HideSearchIntro)
-    if M.RegisterVirtualRuntimeControl then
-        M.RegisterVirtualRuntimeControl({
-            controlId = "menu2.menu-chrome.search-intro-dismiss",
-            identityKey = "menu-chrome.search-intro-dismiss",
-            controlPath = "menu-chrome/search-intro-dismiss",
-            pageKey = "menu_chrome",
-            kind = "button",
-            label = "Dismiss search help",
-            classification = "action",
-            actionKey = "set_nav_search_intro",
-            historyMode = "none",
-            help = "Dismisses the one-time settings-search introduction.",
-            command = {
-                kind = "button",
-                historyMode = "none",
-                set = function()
-                    HideSearchIntro()
-                    return true
-                end,
-            },
-        }, "menu-chrome-lazy")
-    end
-    return HideSearchIntro
-end
+M.BuildHistoryStrip = BuildHistoryStrip
 local function CreateNavBrand(parent)
     local brandIconFrame = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
     brandIconFrame:SetSize(24, 24)
@@ -684,209 +654,6 @@ local function CreateNavBrand(parent)
     parent._msuf2BrandIcon = brandIcon
     parent._msuf2BrandTitle = brand
 end
-local function CreateNavSearchBox(parent)
-    -- The visual template supplies a bright native search atlas that covers the
-    -- dark MSUF input surface. Keep its keyboard scripts without its artwork.
-    local search = PixelLayoutRegion(CreateFrame("EditBox", nil, parent, "InputBoxScriptTemplate"))
-    search:SetFontObject(ChatFontNormal or GameFontHighlightSmall)
-    search:SetPoint("TOPLEFT", parent, "TOPLEFT", 12, -40)
-    search:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -12, -40)
-    search:SetHeight(28)
-    search:SetFrameLevel((parent.GetFrameLevel and parent:GetFrameLevel() or 1) + 20)
-    search:EnableMouse(true)
-    search:SetAutoFocus(false)
-    search:SetMaxLetters(120)
-    search:SetTextInsets(6, 22, 0, 0)
-    T.SkinEditBox(search)
-    T.StyleFontString(search, T.colors.text, NAV_SEARCH_TEXT_BUMP)
-    if T.CreateSuperellipseLayers then
-        local fill, edge = T.CreateSuperellipseLayers(search, "_msuf2SearchEdit", 2, "BACKGROUND", "BORDER")
-        search._msuf2RoundedEditFill = fill
-        search._msuf2RoundedEditEdge = edge
-        local c = T.colors.coreShadow or { 0.006, 0.016, 0.032 }
-        search._msuf2RoundedEditColor = { c[1], c[2], c[3], 0.96 }
-        if search._msuf2PaintEditBox then search:_msuf2PaintEditBox(false) end
-    end
-    local placeholder = search.Instructions
-    if not (placeholder and placeholder.SetText and placeholder.SetPoint) then
-        placeholder = PixelLayoutRegion(search:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"))
-    elseif placeholder.ClearAllPoints then
-        placeholder:ClearAllPoints()
-    end
-    placeholder:SetPoint("LEFT", search, "LEFT", 8, 0)
-    placeholder:SetPoint("RIGHT", search, "RIGHT", -24, 0)
-    if placeholder.SetJustifyH then placeholder:SetJustifyH("LEFT") end
-    if placeholder.SetJustifyV then placeholder:SetJustifyV("MIDDLE") end
-    if placeholder.SetWordWrap then placeholder:SetWordWrap(false) end
-    if placeholder.SetNonSpaceWrap then placeholder:SetNonSpaceWrap(false) end
-    T.StyleFontString(placeholder, T.colors.searchPlaceholder or T.colors.muted, NAV_TEXT_BUMP)
-    if placeholder.SetAlpha then placeholder:SetAlpha(0.94) end
-    search._msuf2SearchPlaceholder = placeholder
-    UpdateSearchPlaceholder(search)
-    parent.searchBox = search
-    return search
-end
-local function InstallNavSearchIntro(parent, search)
-    local HideSearchIntro = InstallSearchIntroHider(parent)
-    local function EnsureSearchIntro()
-        local intro = parent._msuf2SearchIntro
-        if intro then return intro end
-        local introBg = T.colors.glassPopup or { 0.006, 0.016, 0.032, 0.980 }
-        intro = T.Panel(parent, nil, introBg, T.colors.accent)
-        T.ApplySurface(intro, { bg = introBg, border = T.colors.accent, glass = "popup" })
-        intro:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -8)
-        intro:SetPoint("TOPRIGHT", search, "BOTTOMRIGHT", 0, -8)
-        intro:SetHeight(96)
-        intro:SetFrameLevel(search:GetFrameLevel() + 6)
-        intro:EnableMouse(true)
-        intro:Hide()
-        local title = NavFont(intro, "GameFontNormalSmall", "Search or ask a question", T.colors.text)
-        title:SetPoint("TOPLEFT", intro, "TOPLEFT", 12, -12)
-        title:SetPoint("TOPRIGHT", intro, "TOPRIGHT", -28, -12)
-        title:SetJustifyH("LEFT")
-        local body = NavFont(intro, "GameFontDisableSmall", "Try \"raid auras\" or \"how do I make text bigger?\"", T.colors.muted)
-        body:SetPoint("TOPLEFT", intro, "TOPLEFT", 12, -32)
-        body:SetPoint("TOPRIGHT", intro, "TOPRIGHT", -12, -32)
-        body:SetWordWrap(true)
-        body:SetJustifyH("LEFT")
-        local foot = NavFont(intro, "GameFontDisableSmall", "Matches appear while you type. Enter opens the selected result.", T.colors.dim)
-        foot:SetPoint("BOTTOMLEFT", intro, "BOTTOMLEFT", 12, 12)
-        foot:SetPoint("BOTTOMRIGHT", intro, "BOTTOMRIGHT", -12, 12)
-        foot:SetJustifyH("LEFT")
-        local close = PixelLayoutRegion(CreateFrame("Button", nil, intro))
-        close:SetSize(20, 20)
-        close:SetPoint("TOPRIGHT", intro, "TOPRIGHT", -4, -4)
-        local closeText = NavFont(close, "GameFontDisableSmall", "x", T.colors.dim)
-        closeText:SetPoint("CENTER", close, "CENTER", 0, 0)
-        close:SetScript("OnEnter", function() closeText:SetTextColor(1, 1, 1, 0.95) end)
-        close:SetScript("OnLeave", function() T.StyleFontString(closeText, T.colors.dim, NAV_TEXT_BUMP) end)
-        close:SetScript("OnClick", HideSearchIntro)
-        if M.RegisterMenuChromeControl then
-            M.RegisterMenuChromeControl(close, "search.intro-dismiss", "Dismiss search help", "action", {
-                actionKey = "set_nav_search_intro",
-                historyMode = "none",
-                help = "Dismisses the one-time settings-search introduction.",
-            })
-        end
-        parent._msuf2SearchIntro = intro
-        return intro
-    end
-    local function ShowSearchIntro()
-        if M.searchIntroSeen == true then return end
-        local intro = EnsureSearchIntro()
-        intro:Show()
-        M.SetSearchIntroSeen(true, true)
-        C_Timer.After(10, function()
-            if intro and intro.Hide then intro:Hide() end
-        end)
-    end
-    M.HideNavSearchIntro = HideSearchIntro
-    M.ShowNavSearchIntro = ShowSearchIntro
-    return HideSearchIntro, ShowSearchIntro
-end
-local function InstallNavSearchScripts(search, searchPalette, HideSearchIntro, ShowSearchIntro)
-    local function SchedulePaletteQuery(searchBox, query)
-        ScheduleSearchInputQuery(searchBox, query, false, function(latest)
-            if searchPalette then searchPalette:Refresh(latest, false) end
-        end)
-        if searchPalette then searchPalette:Refresh(query, M.searchResultsPending == true) end
-    end
-    search:SetScript("OnMouseDown", function(self, button)
-        if button == "LeftButton" then self:SetFocus() end
-    end)
-    search:HookScript("OnEditFocusGained", function(self)
-        if self.HighlightText then self:HighlightText() end
-        UpdateSearchPlaceholder(self)
-        if SearchBridge.WarmSearchIndex then SearchBridge.WarmSearchIndex() end
-        local query = TrimText(self:GetText() or "")
-        if query == "" then
-            if not (searchPalette and searchPalette:ShowRecent()) then ShowSearchIntro() end
-        elseif searchPalette then
-            SchedulePaletteQuery(self, query)
-        end
-    end)
-    search:HookScript("OnEditFocusLost", function(self)
-        if self.HighlightText then self:HighlightText(0, 0) end
-        UpdateSearchPlaceholder(self)
-        -- Leaving the field with matches on screen finishes that search too.
-        local query = TrimText(self:GetText() or "")
-        if query ~= "" and M.searchResultsQuery == query and #(M.searchResults or {}) > 0 then
-            SearchBridge.RememberSearchQuery(query)
-        end
-    end)
-    search:SetScript("OnTextChanged", function(self)
-        UpdateSearchPlaceholder(self)
-        if self._msuf2SearchInternal then return end
-        local query = TrimText(self:GetText() or "")
-        if query ~= "" then HideSearchIntro() end
-        SchedulePaletteQuery(self, query)
-        if query == "" and searchPalette and self:HasFocus() then searchPalette:ShowRecent() end
-    end)
-    search:SetScript("OnArrowPressed", function(_, key)
-        if not searchPalette then return end
-        if key == "UP" then searchPalette:MoveSelection(-1)
-        elseif key == "DOWN" then searchPalette:MoveSelection(1) end
-    end)
-    search:SetScript("OnEnterPressed", function(self)
-        HideSearchIntro()
-        local query = TrimText(self:GetText() or "")
-        if query == "" then
-            if searchPalette and searchPalette:SubmitRecent() then return end
-            self:ClearFocus()
-            return
-        end
-        if searchPalette then searchPalette:Submit(query)
-        else
-            SearchBridge.RememberSearchQuery(query)
-            RunSearchInputQuery(query, true)
-        end
-    end)
-    search:SetScript("OnEscapePressed", function(self)
-        HideSearchIntro()
-        self._msuf2SearchInternal = true
-        self:SetText("")
-        self._msuf2SearchInternal = nil
-        if searchPalette then searchPalette:Hide() end
-        self:ClearFocus()
-        BumpSearchInputSerial()
-        RunSearchInputQuery("", true)
-    end)
-end
-local function InstallNavSearchClear(parent, search, searchPalette, HideSearchIntro)
-    local clear = PixelLayoutRegion(CreateFrame("Button", nil, parent))
-    clear:SetSize(16, 16)
-    clear:SetFrameLevel(search:GetFrameLevel() + 1)
-    clear:SetPoint("RIGHT", search, "RIGHT", -3, 0)
-    local clearText = NavFont(clear, "GameFontDisableSmall", "x", T.colors.dim)
-    clearText:SetPoint("CENTER", clear, "CENTER", 0, 0)
-    clear:Hide()
-    local function ClearSearchInput()
-        HideSearchIntro()
-        search._msuf2SearchInternal = true
-        search:SetText("")
-        search._msuf2SearchInternal = nil
-        if searchPalette then searchPalette:Hide() end
-        BumpSearchInputSerial()
-        RunSearchInputQuery("", true)
-        clear:Hide()
-        search:SetFocus()
-        return true
-    end
-    clear:SetScript("OnClick", ClearSearchInput)
-    if M.RegisterMenuChromeControl then
-        M.RegisterMenuChromeControl(clear, "search.clear", "Clear menu search", "action", {
-            actionKey = "menu_search_clear",
-            historyMode = "none",
-            help = "Clears the current settings search.",
-        })
-    end
-    search:HookScript("OnTextChanged", function(self)
-        clear:SetShown(TrimText(self:GetText() or "") ~= "")
-    end)
-    parent:HookScript("OnHide", function()
-        if searchPalette then searchPalette:Hide() end
-    end)
-end
 local function InstallNavReflow(parent, listScroll, list, created)
     -- A group title without visible pages stays hidden: Combat and Interface
     -- without the Suite, or a group whose Suite addons are not installed.
@@ -916,12 +683,6 @@ local function InstallNavReflow(parent, listScroll, list, created)
                 frame:SetPoint("TOPLEFT", list, "TOPLEFT", NAV_ITEM_X + 2, y)
                 ApplyNavHeaderVisual(frame, M.navHeaderState[item.id] ~= false)
                 y = y - 20
-            elseif item.kind == "history" then
-                local frame = item.frame
-                frame:Show()
-                frame:ClearAllPoints()
-                frame:SetPoint("TOPLEFT", list, "TOPLEFT", NAV_ITEM_X, y - 2)
-                y = y - 66
             elseif item.kind == "page" and btn._msuf2NavHidden then
                 btn:Hide()
             elseif not item.group or M.navHeaderState[item.group] ~= false then
@@ -937,21 +698,12 @@ local function InstallNavReflow(parent, listScroll, list, created)
         local contentH = max(abs(y) + 8, (listScroll.GetHeight and listScroll:GetHeight()) or 1)
         list:SetSize(NAV_W - NAV_SCROLL_GUTTER, contentH)
         if listScroll._msuf2RefreshScrollBar then listScroll:_msuf2RefreshScrollBar() end
-        M.RefreshHistoryControls()
     end
 end
 local function CreateNavList(parent)
-    local historyDock = CreateHistoryControls(parent)
-    historyDock:ClearAllPoints()
-    historyDock:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", NAV_ITEM_X, 6)
-    local divider = PixelLayoutRegion(parent:CreateTexture(nil, "ARTWORK"))
-    divider:SetHeight(1)
-    divider:SetPoint("BOTTOMLEFT", historyDock, "TOPLEFT", 0, 5)
-    divider:SetPoint("BOTTOMRIGHT", historyDock, "TOPRIGHT", 0, 5)
-    divider:SetColorTexture(T.colors.borderSoft[1], T.colors.borderSoft[2], T.colors.borderSoft[3], 0.45)
     local listScroll = PixelLayoutRegion(CreateFrame("ScrollFrame", nil, parent))
-    listScroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -76)
-    listScroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -NAV_SCROLL_GUTTER, 76)
+    listScroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -40)
+    listScroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -NAV_SCROLL_GUTTER, 6)
     local list = PixelLayoutRegion(CreateFrame("Frame", nil, listScroll))
     list:SetSize(NAV_W - NAV_SCROLL_GUTTER, 1)
     listScroll:SetScrollChild(list)
@@ -1009,11 +761,6 @@ local function BuildNavRail(parent)
     M.navGroupForKey = {}
     M.navHeaderState = M.navHeaderState or {}
     CreateNavBrand(parent)
-    local search = CreateNavSearchBox(parent)
-    local searchPalette = M.CreateNavSearchPalette(parent, search)
-    local HideSearchIntro, ShowSearchIntro = InstallNavSearchIntro(parent, search)
-    InstallNavSearchScripts(search, searchPalette, HideSearchIntro, ShowSearchIntro)
-    InstallNavSearchClear(parent, search, searchPalette, HideSearchIntro)
     CreateNavList(parent)
 end
 M.BuildNavRail = BuildNavRail

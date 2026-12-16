@@ -56,11 +56,15 @@
     <Script file="MSUF_Menu2_UnitEditorReset.lua"/>
     <Script file="MSUF_Menu2_UnitFrameSize.lua"/>
     <Script file="MSUF_Menu2_SharedFrameSample.lua"/>
+    <Script file="MSUF_Menu2_FramePicture.lua"/>
     <Script file="MSUF_Menu2_UnitEditorSections.lua"/>
     <Script file="MSUF_Menu2_UnitEditor.lua"/>
+    <Script file="MSUF_Menu2_UnitEditorHomesData.lua"/>
+    <Script file="MSUF_Menu2_UnitEditorHomes.lua"/>
     <Script file="MSUF_Menu2_EditorPilot.lua"/>
     <Script file="MSUF_Menu2_EditorSpecs.lua"/>
     <Script file="MSUF_Menu2_EditorSpecRows.lua"/>
+    <Script file="MSUF_Menu2_EditorTiles.lua"/>
     <Script file="Specs\MSUF_Menu2_Specs_Alpha.lua"/>
     <Script file="Specs\MSUF_Menu2_Specs_Presence.lua"/>
     <Script file="Specs\MSUF_Menu2_Specs_Visibility.lua"/>

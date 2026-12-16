@@ -188,17 +188,30 @@ end
 -- N7: a row whose one home is a Frame Defaults switch greys elsewhere and links there; the row line reads "Set in Frame Defaults ›"
 -- (UnitEditorRows.NeedsText, marker "home"). label is that switch as Frame Defaults lists it.
 function Specs.SetInFrameDefaults(label)
-    return function() return M.Format("Set in %s ›", M.Tr("Frame Defaults")), label, "home" end
+    return function() return M.Format("Set in %s ›", M.Tr("All frames")), label, "home" end
 end
 -- The enabled rule of such a row: it never changes here.
 function Specs.Never() return false end
 
--- write() is a click on the page switch: one undo step labelled and sourced like the page control's.
-local function WriteStep(entry)
+-- The frame an editor scope names, translated, as the inspector title shows it; nil for a scope without a label.
+function Specs.ScopeLabel(mod, scope)
+    local labels = mod and mod.spec.scopeLabels
+    local label = labels and labels[scope]
+    return label and M.Tr(label) or nil
+end
+-- A spec scope is a unit editor scope or "gf_<group>".
+local function ScopePlace(scope)
+    local group = scope:match("^gf_(.+)$")
+    return Specs.ScopeLabel(M.EditorShell.Module(group and "groupframes" or "unitframes"), group or scope)
+end
+-- write() is a click on the page switch: one undo step sourced like the page control's and labelled as its change
+-- (a switch reads On or Off, a number as it is; another value only names the setting, never a saved key).
+local function WriteStep(entry, scope)
     return function(value)
         local label, command = M.Tr(entry.declaration.labelKey), entry.command
-        return M.CaptureHistory(label, command.sourceFn(label), function() return entry.set(value) end,
-            command.historyScope ~= false and command.settingKey or nil)
+        local shown = type(value) == "boolean" and M.Tr(value and "On" or "Off") or type(value) == "number" and value or nil
+        return M.CaptureHistory(M.HistoryStepLabel(function() return ScopePlace(scope) end, label, shown), command.sourceFn(label),
+            function() return entry.set(value) end, command.historyScope ~= false and command.settingKey or nil)
     end
 end
 
@@ -219,7 +232,7 @@ function Specs.Access(setting, scope)
         local get, set = Schema.Access(declaration)
         entry = { ctx = ctx, kind = kind, declaration = declaration, get = get, set = set }
         entry.command = M.NewCommandAction(ctx, { _msuf2ControlKind = kind }, kind, get, set, declaration.meta)
-        entry.write = WriteStep(entry)
+        entry.write = WriteStep(entry, scope)
         byScope[scope] = entry
     end
     return entry
@@ -271,7 +284,7 @@ function Specs.RowAccess(setting, scope)
             function entry.set(...) return Specs.RunWrite(decl, set, ...) end
             function entry.enabled() return Specs.Gate(decl, unit) end
             entry.command = M.NewCommandAction(ctx, { _msuf2ControlKind = kind }, kind, entry.get, entry.set, declaration.meta)
-            entry.write = WriteStep(entry)
+            entry.write = WriteStep(entry, scope)
         end
         byScope[scope] = entry
     end

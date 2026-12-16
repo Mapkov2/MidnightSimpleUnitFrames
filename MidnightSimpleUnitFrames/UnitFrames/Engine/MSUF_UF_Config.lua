@@ -1498,6 +1498,12 @@ local function PetFrameColorEnabled(general)
     and type(general.petFrameColorB) == "number"
 end
 
+-- A frame's own One color: all three channels set. Unset, the frame follows the All frames color (general.unifiedBar*).
+local function OwnHealthColor(conf)
+  return type(conf.healthBarColorR) == "number" and type(conf.healthBarColorG) == "number"
+    and type(conf.healthBarColorB) == "number"
+end
+
 local function CompileUnitHealth(out, db, conf, general, bars, gloss)
   local health = out.health or {}
   out.health = health
@@ -1540,7 +1546,9 @@ local function CompileUnitHealth(out, db, conf, general, bars, gloss)
   else
     health.petPlayerClassR, health.petPlayerClassG, health.petPlayerClassB = nil, nil, nil
   end
-  if health.mode == "unified" then
+  if health.mode == "unified" and OwnHealthColor(conf) then
+    CopyColor(health, conf.healthBarColorR, conf.healthBarColorG, conf.healthBarColorB, 1)
+  elseif health.mode == "unified" then
     CopyColor(health, general.unifiedBarR or 0.1, general.unifiedBarG or 0.6, general.unifiedBarB or 0.9, 1)
   elseif health.mode == "dark" then
     ResolveDarkColor(general, health)

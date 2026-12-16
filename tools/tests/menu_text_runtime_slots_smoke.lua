@@ -21,8 +21,16 @@ local text = core.UFText
 -- forward the suffix to the font string without testing or caching its value.
 if Secrets then
     local function RestrictedText() return Secrets.New("string") end
+    local function Wrap(text, prefix, suffix)
+        assert(Secrets.IsSecret(text) and prefix == " + " and suffix == "", "Party lost the + Value prefix")
+        return RestrictedText()
+    end
+    local function Truncate(value)
+        assert(not Secrets.IsSecret(value) and type(value) == "number", "TruncateWhenZero expects a public number")
+        return value == 0 and "" or tostring(value)
+    end
     local env = setmetatable({ issecretvalue = Secrets.IsSecret,
-        C_StringUtil = { TruncateWhenZero = RestrictedText, WrapString = RestrictedText } }, { __index = mw.env })
+        C_StringUtil = { TruncateWhenZero = Truncate, WrapString = Wrap } }, { __index = mw.env })
     local isolated = { UFText = setmetatable({ BreakUpLargeNumbers = function(value)
         if Secrets.IsSecret(value) then return RestrictedText() end
         return tostring(value)
@@ -31,19 +39,88 @@ if Secrets then
     local path = folder .. "MSUF_UF_Text_Format.lua"
     setfenv(assert(loadfile(folder .. "MSUF_UF_Text_SlotCompile.lua")), env)("MSUF", isolated)
     setfenv(assert(loadfile(path)), env)("MSUF", isolated)
-    local slots, writes = {}, 0
+    core.GF.EnsureDB()
+    local party, bars = core.GF.GetConf("party"), M.GroupBarsParts
+    party.showHPText, party.textCenter, party.hpFullValueShort = true, "CURRENT", false
+    local center = bars.TextSlotSpecs(bars.TextValueTabs[1]).center
+    assert(bars.SetAbsorb("party", center, "value") == "CURRENTABSORB", "Party + Value did not select combined health")
+    core.GF.InvalidateCompiledSpecs("party")
+    local spec = core.GF.GetCompiledSpec("party")
+    local writes = 0
     local fs = { SetFormattedText = function(_, _, _, suffix)
         assert(Secrets.IsSecret(suffix), "restricted absorb suffix was lost")
         writes = writes + 1
     end }
-    isolated.UFText.AddTextSlot(slots, 1, fs, "CURRENTABSORB", " ", false, false, 0, false)
+    function fs:IsShown() return true end
+    local rt = isolated.UFText.CompileTextRuntime({ hpTextCenter = fs }, spec, spec.text)
+    assert(rt.healthCombinedAbsorbSlotCount == 1 and not rt.healthSlots[1].absorbIcon, "Party + Value did not compile")
     local stop = Secrets.Watch(path, { strict = true })
     for i = 1, 2 do
-        slots[1].writer(slots[1], 50, 100, nil, false, { healthAbsorb = Secrets.New("number") })
+        rt.healthAbsorb = Secrets.New("number")
+        isolated.UFText.UpdateTextSlotsSecret(rt.healthSlots, rt.healthValueSlotCount, 50, nil, "party1", nil, false, rt)
     end
     local violations = stop()
     assert(#violations == 0, table.concat(violations, "\n"))
     assert(writes == 2 and not Secrets.IsSecret(fs._aFmtS), "restricted absorb was cached")
+
+    local function PartyHealth(absorb)
+        return isolated.UFText.FormatHealthString("CURRENTABSORB", 50, nil, " ", "party1", false, false, absorb, false, 0, "GROUP")
+    end
+    assert(PartyHealth(nil) == "50" and PartyHealth(0) == "50", "missing or zero absorb left a suffix")
+    assert(PartyHealth(25) == "50 + 25", "Party + Value lost a public absorb with no maximum")
+
+    -- A restricted number still has type number. Only the native doubles know its magnitude.
+    local amount, visible
+    local function Number(value)
+        if Secrets.IsSecret(value) then return amount == 0 and "0" or "1,250" end
+        return tostring(value)
+    end
+    local function Short(value)
+        if Secrets.IsSecret(value) then return amount == 0 and "0" or "1.25k" end
+        return tostring(value)
+    end
+    env.C_StringUtil = {
+        TruncateWhenZero = function(value)
+            assert(Secrets.IsSecret(value), "expected a restricted absorb")
+            return amount == 0 and "" or tostring(amount)
+        end,
+        WrapString = function(body, left, right)
+            if body == "" then return "" end
+            return (left or "") .. body .. (right or "")
+        end,
+    }
+    local numeric = { UFText = setmetatable({
+        type = function(value) return Secrets.IsSecret(value) and "number" or type(value) end,
+        BreakUpLargeNumbers = Number, AbbreviateNumbers = Short,
+    }, { __index = text }) }
+    setfenv(assert(loadfile(folder .. "MSUF_UF_Text_SlotCompile.lua")), env)("MSUF", numeric)
+    setfenv(assert(loadfile(path)), env)("MSUF", numeric)
+    local function Render(s) return (s:gsub("|H.-|h(.-)|h", "%1")) end
+    function fs:SetFormattedText(pattern, ...) visible = Render(string.format(pattern, ...)) end
+    stop = Secrets.Watch(path, { strict = true })
+    for _, mode in ipairs({ "value", "icon" }) do
+        local icon = mode == "icon"
+        local prefix = icon and "|TInterface\\Icons\\INV_Shield_06:0|t " or ""
+        party.hpFullValueShort = icon
+        bars.SetAbsorb("party", center, mode)
+        core.GF.InvalidateCompiledSpecs("party")
+        spec = core.GF.GetCompiledSpec("party")
+        rt = numeric.UFText.CompileTextRuntime({ hpTextCenter = fs }, spec, spec.text)
+        for _, n in ipairs({ 1250, 0 }) do
+            amount, visible = n, nil
+            rt.healthAbsorb = Secrets.New("number")
+            local solo = n == 0 and "" or prefix .. (icon and "1.25k" or "1,250")
+            local expected = n == 0 and "50" or "50 + " .. solo
+            numeric.UFText.UpdateTextSlotsSecret(rt.healthSlots, rt.healthValueSlotCount, 50, nil, "party1", nil, false, rt)
+            assert(visible == expected, mode .. " absorb rendered " .. tostring(visible))
+            local function Group(modeKey)
+                return Render(numeric.UFText.FormatHealthString(modeKey, 50, nil, " ", "party1", false, icon, rt.healthAbsorb, icon, 0, "GROUP"))
+            end
+            assert(Group("CURRENTABSORB") == expected and Group("ABSORB") == solo, mode .. " group absorb mismatch")
+        end
+    end
+    violations = stop()
+    assert(#violations == 0, table.concat(violations, "\n"))
 
     -- A protected color component cannot participate in a brightness calculation.
     local bar = { _msufR = 1, _msufG = Secrets.New("number"), _msufB = 0 }

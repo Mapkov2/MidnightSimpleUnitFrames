@@ -1010,7 +1010,7 @@ function W.ScopeOverrideBar(ctx, section, opts)
     return bar
 end
 function W.ScopeOverrideTooltipBody(button)
-    return button and button._msuf2ScopeOverride and "Has its own settings" or "Same as Frame Defaults"
+    return button and button._msuf2ScopeOverride and "Has its own settings" or "Same as All frames"
 end
 
 local function IsNumericLayerControl(label, minValue, maxValue)

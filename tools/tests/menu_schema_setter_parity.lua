@@ -343,16 +343,17 @@ do
     local divert, divertCatalog = M.RegisterRuntimeControl, M.RuntimeControlCatalog.Register
     local function NoRegister() return nil, "parity-extra" end
     local seen = {}
-    local function Bind(scope, row)
+    local function Bind(scope, row, record)
         if seen[row.control] then return end
         seen[row.control] = true
         if specRecords.owned[row.control] then editorWhy[row.control] = "generated" return end
-        local setting = { page = row.page, control = row.control, prepareKind = row.prepareKind, prepareValue = row.prepareValue }
+        local setting = record or { page = row.page, control = row.control, prepareKind = row.prepareKind, prepareValue = row.prepareValue }
         local resolve = Specs.Row(setting, scope)
         if not resolve then editorWhy[row.control] = "editor row has no spec" return end
         local ctx = { key = row.page, refreshers = {} }
         local ok, why = pcall(function()
-            local decl = Specs.Resolve(resolve, { ctx = ctx, unit = Specs.UnitOf(setting, scope), width = 300, setting = setting })
+            local decl = Specs.Resolve(resolve, { ctx = ctx, unit = Specs.UnitOf(setting, scope), width = 300,
+                setting = setting, scope = record and scope })
             -- A decl.spec row binds a declaration its page builds itself (bars, aura rows); there is no spec-side Schema row to replay.
             if not decl.row or decl.spec or decl.kind == "button" or decl.kind == "tool" or decl.kind == "custom" then
                 local why = "spec " .. tostring(decl.kind) .. " row"
@@ -387,6 +388,17 @@ do
     extraBuilding = true
     for _, unit in ipairs(editors.Scopes("Unit frames")) do Walk("Unit frames", unit, unit) end
     for _, group in ipairs(editors.Scopes("Party/Raid")) do Walk("Party/Raid", group, "gf_" .. group) end
+    -- Swing list switches and preview axes use Schema.Access directly, outside the unit and group catalogs.
+    if mw.core.Client.IsForever then
+        local adapter = assert(M.cache.swingtimers.editorUI).mod.adapter
+        for _, hand in ipairs({ "main", "off", "ranged" }) do
+            for _, part in ipairs(adapter.Parts(hand)) do
+                for _, setting in ipairs(part.settings) do
+                    if setting.savedKey then Bind(hand, setting, setting) end
+                end
+            end
+        end
+    end
     extraBuilding = false
     M.RegisterRuntimeControl, M.RuntimeControlCatalog.Register = divert, divertCatalog
 end

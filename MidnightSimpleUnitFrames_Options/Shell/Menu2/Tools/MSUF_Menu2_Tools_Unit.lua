@@ -1,4 +1,4 @@
--- Unit editor tools with UI: the Copy to all prompt and the search registration of unit controls. The Boss and Arena page
+-- Unit editor tools with UI: the search registration of unit controls. The Boss and Arena page
 -- previews are MSUF_Menu2_PagePreviews.lua's.
 local _, MSUF = ...
 local M = MSUF.MSUF2
@@ -22,18 +22,12 @@ M.RegisterSearchProvider("unit-health-textures", function()
         rows[#rows + 1] = { pageKey = page, kind = "dropdown", label = M.Tr("Health bar texture"), section = section,
             hint = frame .. " > " .. section, keywords = { data.unit, "Health bar texture" },
             settingKey = data.unit .. ".healthBarTexture", controlId = "menu2." .. page .. ".unit.basics.health_texture" }
+        rows[#rows + 1] = { pageKey = page, kind = "color", label = M.Tr("Health bar color"), section = section,
+            hint = frame .. " > " .. section, keywords = { data.unit, "Health bar color", "One color" },
+            settingKey = data.unit .. ".healthBarColorR", controlId = "menu2." .. page .. ".unit.basics.health_color" }
     end
     return rows
 end)
-local function ConfirmCopyToAll(callback)
-    if type(callback) ~= "function" then return end
-    M.ShowPrompt("MSUF2_COPY_TO_ALL_CONFIRM", {
-        text = M.Tr("Copy these settings to ALL unitframes?\n\nThis will overwrite existing settings on Player/Target/Focus/Boss/Pet/Target of " ..
-            "Target/Focus Target/Arena/Pet Target."),
-        onAccept = callback,
-    })
-end
 M.Assign(UnitPage, {
     RegisterControl = RegisterUnitControl,
-    ConfirmCopyToAll = ConfirmCopyToAll,
 })

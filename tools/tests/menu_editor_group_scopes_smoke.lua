@@ -70,8 +70,39 @@ ui.body:SetSize(1250, 540)
 ui.inspectorPanel:SetSize(380, 470)
 ui:Layout()
 ui:RefreshSelection()
--- A multi-icon row can be built without switching to Full list.
-for _, name in ipairs({ "Buffs", "Debuffs", "Externals", "Portrait" }) do
+-- A multi-icon row can be built without switching to Full list. In a home: every layout row and timer switch is in a section of
+-- the part's home, a reveal opens it with its control (or the preview takes a size), and the count sits right after the maximum.
+local function HomeLayout(name)
+    local part, adapter = assert(ui.partByKey[name], name), ui.mod.adapter
+    local by = {}
+    for _, s in ipairs(part.settings) do
+        local key = s.savedKey and s.savedKey:match("([^.]+)$")
+        if key and not s.editorTwin and adapter.IsAvailable(s, ui.scope) then by[key] = by[key] or s end
+    end
+    local need = name == "Portrait" and { "portraitWidth", "portraitHeight" }
+        or { "max", "perRow", "growth", "anchor", "spacing", "showStacks", "showCooldown" }
+    for _, key in ipairs(need) do
+        local s = assert(by[key], name .. " has no " .. key .. " row")
+        if not (s.geometry and adapter.PreviewField(ui, part, s)) then
+            assert(M.UnitEditorHomes.SectionOf(ui.homes, part, s), name .. ": " .. key .. " has no home section")
+            assert(ui:Reveal(ui.scope, part.key, s), name .. ": the reveal of " .. key .. " failed")
+            w:RunTimers()
+            local widget = ui.unitEditorWidgets[s.key]
+            assert(widget and widget:IsVisible(), name .. ": " .. key .. " has no visible control in its home")
+        end
+    end
+    if name ~= "Portrait" then
+        assert(ui:Reveal(ui.scope, part.key, by.max))
+        w:RunTimers()
+        local pos = {}
+        for i, entry in ipairs(ui.entries) do
+            if entry.setting then pos[entry.setting.savedKey:match("([^.]+)$")] = pos[entry.setting.savedKey:match("([^.]+)$")] or i end
+        end
+        assert(pos.max and pos.perRow == pos.max + 1, "incomplete layout " .. name)
+    end
+end
+for _, name in ipairs(ui.homes and { "Buffs", "Debuffs", "Externals", "Portrait" } or {}) do HomeLayout(name) end
+for _, name in ipairs(ui.homes and {} or { "Buffs", "Debuffs", "Externals", "Portrait" }) do
     assert(ui:SelectPart(name, false, nil, "basics"))
     local pos = {}
     for i, entry in ipairs(ui.entries) do
@@ -95,7 +126,14 @@ local function Scope(scope)
             assert(owner.presence and M.UnitEditorRows.PartField(owner, field), field .. " missing from " .. part)
         end
         local overview = assert(ui.partByKey["Status icons"])
-        assert(overview.utility and M.UnitEditorRows.PartField(overview, "roleIcon"), "lost the status section shortcut")
+        if ui.homes then
+            -- The shortcut is the Status icons home: one tile per indicator, Role Icon's among them (its switch as the tile).
+            local home, found = assert(ui.homes.byKey["Status icons"], "no Status icons home"), false
+            for _, part in ipairs(home.statusParts) do found = found or part.key == "Role Icon" end
+            assert(overview.utility and found, "lost the status section shortcut")
+        else
+            assert(overview.utility and M.UnitEditorRows.PartField(overview, "roleIcon"), "lost the status section shortcut")
+        end
         CheckOwner("Role Icon", "roleIconShowTank")
         CheckOwner("Role Icon", "roleIconShowHealer")
         CheckOwner("Role Icon", "roleIconShowDPS")
@@ -107,7 +145,10 @@ local function Scope(scope)
     end
     -- UX12 D2: the toolbar's Edit Mode Off/On is the one way into Edit Mode; Whole group offers no second one.
     assert(ui:SelectPart("Whole group", false))
-    for _, button in ipairs(ui.actionButtons) do
+    -- A home shows its actions in its strip (homeActionButtons), the parts list in its action row.
+    local buttons = ui.homes and ui.homeActionButtons or ui.actionButtons
+    assert(buttons or ui.homes, "Whole group shows no actions for " .. scope)
+    for _, button in ipairs(buttons or {}) do
         assert(not (button:IsShown() and button.action.label == "Move on screen"), "Whole group still offers Move on screen for " .. scope)
     end
 end
@@ -224,7 +265,10 @@ local function Width(scope)
             ui.search:SetText(name)
             World.FireScript(ui.search, "OnTextChanged", true)
             local found
-            for _, hit in ipairs(ui.matches) do if hit.part == part and not hit.setting then found = true end end
+            -- With homes the hit is the home that holds the part (its row names the home).
+            for _, hit in ipairs(ui.matches) do
+                if (hit.part == part or hit.home and hit.home.partSet[part]) and not hit.setting then found = true end
+            end
             assert(found, "priority frame dimensions missing from search for " .. name)
         end
         ui.search:SetText("")
@@ -257,10 +301,18 @@ local function WalkList(scope, visit)
         for _, row in ipairs(ui.listRows) do
             local hit, label = row:IsVisible() and row.hit, row._msuf2Label
             if hit and not hit.setting then
-                local c, off = label.msufTextColor, adapter.Presence(hit.part, scope, hit.switch) == false
+                -- A home row without a switch of its own (hit.noSwitch) reads its frame's state only; a counted one (Status
+                -- icons) is muted also while nothing in it is on. A label never tinted keeps the text colour.
+                local c = label.msufTextColor
+                local off = not hit.noSwitch and adapter.Presence(hit.part, scope, hit.switch) == false
                 local reads = off or gated and hit.part ~= ui.partByKey["Whole group"]
-                assert(c and (c[1] == muted[1] and c[2] == muted[2] and c[3] == muted[3]) == reads,
-                    "list label colour does not follow the switch: " .. tostring(hit.text) .. " " .. scope)
+                local isMuted = c ~= nil and c[1] == muted[1] and c[2] == muted[2] and c[3] == muted[3]
+                if hit.home and hit.home.count then
+                    assert(isMuted or not reads, "a counted home of a turned-off group is not muted: " .. hit.home.key .. " " .. scope)
+                else
+                    assert((c or hit.home) and isMuted == reads,
+                        "list label colour does not follow the switch: " .. tostring(hit.text or hit.home and hit.home.key) .. " " .. scope)
+                end
                 if off then offRows = offRows + 1 end
                 if row.presence and row.presence:IsShown() then visit(hit.part.key, row.presence) end
             end
@@ -271,7 +323,35 @@ local function WalkList(scope, visit)
     return offRows
 end
 -- Owner 2026-12-06: every parts-list group starts closed when a scope opens; a part picked another way opens just its own group.
-do
+-- With homes the list lists homes, no groups: a part picked another way shows its home, and a scope switch keeps that home.
+local function HomesList()
+    local sawHome = 0
+    for _, scope in ipairs(scopes) do
+        Scope(scope)
+        for _, hit in ipairs(ui.listEntries) do
+            assert(not hit.heading and hit.home, "the " .. scope .. " list shows a parts-list entry")
+            sawHome = sawHome + 1
+        end
+    end
+    assert(sawHome > #scopes * 5, "the group scopes list too few homes")
+    Scope("party")
+    local target
+    for _, part in ipairs(ui.parts) do
+        local home = ui.homes.primary[part]
+        if not target and home and home.key ~= ui.homeKey and not part.utility and part ~= home.switchPart then target = part end
+    end
+    assert(target and ui:SelectPart(target.key) ~= false)
+    local home = ui.homes.primary[target]
+    assert(ui.homeKey == home.key, "a part pick of " .. target.key .. " showed " .. tostring(ui.homeKey))
+    -- (Scope() picks Whole group itself: the switch here is the scope tab's alone.)
+    assert(ui:SetScope("raid")) w:RunTimers()
+    assert(ui:SetScope("party")) w:RunTimers()
+    assert(ui.homeKey == home.key and ui.inspectedKey == target.key,
+        "a scope switch lost the home of " .. target.key .. ": " .. tostring(ui.homeKey) .. " / " .. tostring(ui.inspectedKey))
+end
+-- Party and the raids list homes (Pets and Allied bosses keep their parts list).
+local groupHomes = ui.mod.adapter.Homes and ui.mod.adapter.Homes("party") ~= nil
+if groupHomes then HomesList() else do
     local sawGroup = false
     for _, scope in ipairs(scopes) do
         Scope(scope)
@@ -322,7 +402,7 @@ do
             assert(not hit.heading or hit.folded, "a scope switch kept group " .. tostring(hit.heading) .. " open")
         end
     end
-end
+end end
 local previous, previousScope
 for _, scope in ipairs(scopes) do
     Scope(scope)
@@ -348,17 +428,35 @@ for _, scope in ipairs(scopes) do
             greyed[key] = said
         end)
         assert(offRows > 0, "no off part in the " .. scope .. " list")
-        assert(greyed.Opacity == frameReason, "disabled group list switch lost the frame reason " .. scope)
-        local switch = assert(ui.unitEditorWidgets[master.key])
+        -- The parts list had an Opacity row; a home row with a switch of its own (Buffs, Power bar, ...) carries the reason now.
+        local covered = 0
+        for key, reason in pairs(greyed) do
+            assert(reason == frameReason, "disabled group list switch " .. key .. " lost the frame reason " .. scope)
+            covered = covered + 1
+        end
+        assert(covered > 0 and (groupHomes or greyed.Opacity == frameReason), "disabled group list switch lost the frame reason " .. scope)
+        -- A home's own switch is its list row's, the pooled row that shows Whole group now (the list is back at its top).
+        local switch = ui.unitEditorWidgets[master.key]
+        if groupHomes then
+            switch = nil
+            for _, row in ipairs(ui.listRows) do
+                -- The row of the home whose switch it is: a home with no switch of its own (Borders and highlights) also names Whole group.
+                if row:IsVisible() and row.hit and row.hit.part.key == "Whole group" and not row.hit.noSwitch then switch = row.presence end
+            end
+        end
+        assert(switch, "no Whole group switch for " .. scope)
         Click(switch)
         assert(db["gf_" .. scope].enabled == true)
         WalkList(scope, function(key, check)
             local cover = check:GetParent().frameCover
             assert(not (cover and cover:IsShown()), "enabled group kept the frame cover on " .. key .. " " .. scope)
-            if key == "Opacity" then assert(check:IsEnabled(), "enabled group left Opacity greyed " .. scope) end
+            if key == "Opacity" or groupHomes then assert(check:IsEnabled(), "enabled group left " .. key .. " greyed " .. scope) end
         end)
         local step = assert(M.historyUndo[#M.historyUndo])
-        assert(step.source == "group:" .. scope .. ":gf_layout:toggle:" .. step.label, "wrong Undo scope: " .. tostring(step.source))
+        -- The source names the switch; the label the group, that switch and its new value.
+        local name = tostring(step.source):match("^group:" .. scope .. ":gf_layout:toggle:(.+)$")
+        assert(name, "wrong Undo scope: " .. tostring(step.source))
+        assert(step.label == M.EditorSpecs.ScopeLabel(ui.mod, scope) .. ", " .. name .. ": " .. M.Tr("On"), "wrong Undo label: " .. step.label)
     elseif not enabled then assert(ui.mod.adapter.SetPresence(ui.partByKey["Whole group"], scope, true)) end
     if scope ~= "priority" then
         local conf = db["gf_" .. scope]
@@ -493,7 +591,8 @@ for _, scope in ipairs(scopes) do
     end
     assert(ui:SelectPart("Whole group"))
     local sizeLink
-    for _, button in ipairs(ui.actionButtons) do
+    -- A home shows the shortcut in its action strip.
+    for _, button in ipairs(ui.homes and ui.homeActionButtons or ui.actionButtons) do
         if button:IsShown() and button.action.label == "Width & height" then sizeLink = button end
     end
     local bar = ui.groupBox and ui.groupBox._msuf2SelectionBar
@@ -507,7 +606,13 @@ for _, scope in ipairs(scopes) do
             editor.HighlightText = function(self) marked = self end
         end
     end
-    Click(assert(sizeLink, "missing group size shortcut on " .. scope))
+    if groupHomes then
+        -- A home has no size link: the size is the preview's, a pick of the member frame there focuses its W field.
+        assert(not sizeLink and ui:SelectPart("Member frame", false))
+        if scope ~= "priority" then M.PreviewSelectionBar.FocusFrameSize(ui.groupBox) end
+    else
+        Click(assert(sizeLink, "missing group size shortcut on " .. scope))
+    end
     assert(ui.inspectedKey == "Member frame")
     if scope == "priority" then
         local widthRow = assert(M.UnitEditorRows.PartField(ui.partByKey["Member frame"], "width"))
@@ -588,7 +693,32 @@ for _, scope in ipairs(scopes) do
             if id == "container-selector" or id == "tool-selector" then twins[#twins + 1] = row end
         end
         assert(#twins == 4, "the aura-list tool rows changed on " .. scope .. ": " .. #twins)
-        for _, mode in ipairs({ "basics", "all" }) do
+        if groupHomes then
+            -- The homes: the part is the Buffs home's My spells tab. Its sections hold every row of the page's cards, each once and
+            -- none of the tool rows, and no action leads away.
+            assert(ui:SelectPart("Spell indicators", true) and ui.inspectedKey == "Spell indicators", "no My spells tab on " .. scope)
+            w:RunTimers()
+            World.OpenSections(ui)
+            local seen = {}
+            for _, entry in ipairs(ui.entries) do
+                for _, twin in ipairs(twins) do assert(entry.setting ~= twin, "a tool row is listed on " .. scope) end
+                -- A section's switch sits in its heading.
+                local row = entry.setting or entry.switch
+                local id = row and row.control:match("%.(spell%..+)$")
+                if id then
+                    assert(not seen[id], id .. " is listed twice in My spells on " .. scope)
+                    seen[id] = true
+                end
+            end
+            for _, id in ipairs(SPELL_CARDS) do
+                assert(not id:find("^spell%.") or seen[id], id .. " is not in the My spells tab on " .. scope)
+            end
+            for _, button in ipairs(ui.homeActionButtons or {}) do
+                assert(not (button:IsVisible() and button.action.label:find(M.Tr("Edit list"), 1, true)),
+                    "Spell indicators still leaves the preview through Edit list on " .. scope)
+            end
+        end
+        for _, mode in ipairs(groupHomes and {} or { "basics", "all" }) do
             assert(ui:SelectPart("Spell indicators", true, nil, mode))
             assert(not ui.basicButton:IsShown() and not ui.allButton:IsShown(), "Spell indicators still splits its editor on " .. scope)
             local cards = ui.currentRows.openDetails
@@ -650,26 +780,32 @@ for _, scope in ipairs(scopes) do
         ui.currentRows.openDetails["Edit Spell"] = false
         ui:RefreshSelection()
         local tile = assert(SpellRow("spell.tile.slot.1"), "no spell tiles on " .. scope)._tiles[1]
-        assert(not SpellRow("spell.selected.enabled"), "the closed Edit Spell card lists its rows on " .. scope)
+        -- The homes list the spell's rows in the open Spells section: a pick shows there as the spell the rows edit.
+        local function Edits()
+            if not groupHomes then return SpellRow("spell.selected.enabled") end
+            -- A pick opens the picked spell's rows (the click's Edit Spell reveal); before any pick the chooser already names the first spell.
+            return ui.currentRows.openDetails["Edit Spell"] or nil
+        end
+        assert(not Edits(), "the closed Edit Spell card lists its rows on " .. scope)
         assert(tile and not tile._isAddTile, "no spell tile to select on " .. scope)
         -- A release the grid drops (the end of a drag, a suppressed click) picks no spell, and no click does while the indicators are
         -- off: the card stays closed.
         for _, dropped in ipairs({ "_dragged", "_suppressNextClick" }) do
             tile[dropped] = true
             tile:Click("LeftButton")
-            assert(not SpellRow("spell.selected.enabled"), "a dropped release (" .. dropped .. ") opened Edit Spell on " .. scope)
+            assert(not Edits(), "a dropped release (" .. dropped .. ") opened Edit Spell on " .. scope)
             tile[dropped] = nil
         end
         conf.spellIndicators.enabled = false
         ui:RefreshSelection()
         SpellRow("spell.tile.slot.1")._tiles[1]:Click("LeftButton")
-        assert(not SpellRow("spell.selected.enabled"), "a click opened Edit Spell while the indicators are off on " .. scope)
+        assert(not Edits(), "a click opened Edit Spell while the indicators are off on " .. scope)
         conf.spellIndicators.enabled = true
         ui:RefreshSelection()
         tile = SpellRow("spell.tile.slot.1")._tiles[1]
         assert(not tile._isAddTile, "the spell tiles left with the switch on " .. scope)
         tile:Click("LeftButton")
-        assert(SpellRow("spell.selected.enabled"), "selecting a spell tile did not open Edit Spell on " .. scope)
+        assert(Edits() and SpellRow("spell.selected.enabled"), "selecting a spell tile did not open Edit Spell on " .. scope)
         chooser = assert(SpellRow("spell.selected_aura"))
         assert(chooser:IsEnabled() and chooser:GetValue() ~= "", "Choose spell stayed locked on " .. scope)
         -- The shared hint is the All specs entry's: a list of one spec hides it, a multi-spec list set to All specs shows it (on the
@@ -703,7 +839,8 @@ for _, scope in ipairs(scopes) do
         local listed
         for _, entry in ipairs(ui.entries) do if entry.setting == twins[1] then listed = true end end
         assert(ui.inspectedKey == "Spell indicators" and listed, "the Container hit did not reveal its row on " .. scope)
-        assert(not ui.basicButton:IsShown() and ui.entries[1].setting == twins[1] and ui.entries[2].heading == "Choose Spells",
+        -- The homes list the revealed twin in the first section its rule names, under the tab strip.
+        assert(not ui.basicButton:IsShown() and (groupHomes or ui.entries[1].setting == twins[1] and ui.entries[2].heading == "Choose Spells"),
             "the revealed Container row split the editor or left its cards on " .. scope)
         ui.search:SetText("")
         World.FireScript(ui.search, "OnTextChanged", true)
@@ -873,6 +1010,13 @@ do
     conf.showHPText, conf.textLeft, conf.textCenter, conf.textRight = true, "NONE", "NONE", "CURRENT"
     local function CheckValueRows(percent)
         assert(ui:SelectPart("Health text", false))
+        -- The homes keep each position in a section of its own: all of them opened.
+        if groupHomes then
+            World.OpenSections(ui)
+            -- Tall enough that every row is painted (a row out of view writes nothing).
+            ui.inspectorPanel:SetSize(380, 2400)
+            ui:Layout()
+        end
         local count = 0
         for _, entry in ipairs(ui.entries) do
             local row = entry.setting
@@ -899,6 +1043,13 @@ do
     assert(conf.textRight == "PERCENT")
     CheckValueRows(true)
     conf.showHPText, conf.textLeft, conf.textCenter, conf.textRight = show, left, center, right
+    ui.inspectorPanel:SetSize(380, 470)
+    ui:Layout()
+end
+-- The homes list a slot's section beside the others: a column tall enough paints every row of it.
+if groupHomes then
+    ui.inspectorPanel:SetSize(380, 2400)
+    ui:Layout()
 end
 for _, kind in ipairs({ "hp", "power" }) do
     for _, slot in ipairs({ "Left", "Center", "Right" }) do
@@ -906,12 +1057,27 @@ for _, kind in ipairs({ "hp", "power" }) do
         assert(M.EditorPreview.Open(box, handle, "click"))
         local row = ui.inspectedSetting
         assert(row and row.savedKey == "gf_party." .. kind .. "Text" .. slot .. "FontSize", "wrong group slot " .. kind .. slot)
-        local first
-        for _, entry in ipairs(ui.entries) do if entry.setting then first = entry.setting break end end
-        assert(first == row and ui.partTitle:GetText():find(M.Tr(slot), 1, true), "group slot not first or missing from title")
-        local partner
-        for i, entry in ipairs(ui.entries) do
-            if entry.setting == row then partner = ui.entries[i + 1] and ui.entries[i + 1].setting break end
+        local first, partner
+        if groupHomes then
+            -- The homes open the slot's own section (its heading names the slot): the row and its value dropdown are its rows.
+            local heading, rows = nil, {}
+            for _, entry in ipairs(ui.entries) do
+                if entry.heading then
+                    if first then break end
+                    heading, rows = entry, {}
+                elseif entry.setting then
+                    rows[#rows + 1] = entry.setting
+                    first = first or entry.setting == row and row or nil
+                end
+            end
+            assert(first and heading and heading.expanded and heading.label == slot, "group slot not in its open section " .. slot)
+            for _, s in ipairs(rows) do if s.textSlot == row.textSlot and s.control:match("%.slot%.mode$") then partner = s end end
+        else
+            for _, entry in ipairs(ui.entries) do if entry.setting then first = entry.setting break end end
+            assert(first == row and ui.partTitle:GetText():find(M.Tr(slot), 1, true), "group slot not first or missing from title")
+            for i, entry in ipairs(ui.entries) do
+                if entry.setting == row then partner = ui.entries[i + 1] and ui.entries[i + 1].setting break end
+            end
         end
         assert(partner and partner.textSlot == row.textSlot and partner.control:match("%.slot%.mode$"),
             "the selected preview text lost its matching value dropdown")
@@ -920,14 +1086,30 @@ for _, kind in ipairs({ "hp", "power" }) do
             "slot title was lost when the dropdown painted its current value")
         assert(partner.label:find(M.Tr("None"), 1, true), "missing choice to clear just this slot")
         local hit = assert(M.EditorShellPanels.List.ShowPart(ui, ui.partByKey[ui.inspectedKey]))
-        assert(hit.presence and hit.presence.allText and hit.presence.allText:IsShown()
-            and hit.presence.allText:GetText() == M.Tr("All"), "text master must identify all positions")
-        local direct = 0
-        for _, item in ipairs(ui.listEntries) do
-            if item.heading then break end
-            if item.part == ui.partByKey.Opacity then direct = direct + 1 end
+        if groupHomes then
+            -- A home row is the text's home with its switch (as in the unit editor); its sections name the positions it turns on.
+            assert(hit.presence and hit.presence:IsShown(), "the text home row has no switch")
+            local named = {}
+            for _, section in ipairs(ui.homes.byKey[ui.homeKey].sections) do named[section.label] = true end
+            assert(named[M.Tr("Left")] and named[M.Tr("Center")] and named[M.Tr("Right")], "text master must identify all positions")
+        else
+            assert(hit.presence and hit.presence.allText and hit.presence.allText:IsShown()
+                and hit.presence.allText:GetText() == M.Tr("All"), "text master must identify all positions")
         end
-        assert(direct == 1, "bar opacity needs one direct row outside the folds")
+        if groupHomes then
+            -- The homes list no Opacity row: the bar's opacity is a section of the Health bar home.
+            local alpha
+            for _, s in ipairs(ui.partByKey.Opacity.settings) do if s.savedKey == "gf_party.hpBarAlpha" then alpha = s end end
+            local section = alpha and M.UnitEditorHomes.SectionOf(ui.homes, ui.partByKey.Opacity, alpha)
+            assert(section and section.id == "Health bar//Opacity", "bar opacity is not in the Health bar home's Opacity section")
+        else
+            local direct = 0
+            for _, item in ipairs(ui.listEntries) do
+                if item.heading then break end
+                if item.part == ui.partByKey.Opacity then direct = direct + 1 end
+            end
+            assert(direct == 1, "bar opacity needs one direct row outside the folds")
+        end
         assert(row.label:find(M.Tr("Font size"), 1, true), "ambiguous size label")
         if slot == "Right" then
             local left = box._textHandles[kind .. "Left"]
@@ -938,6 +1120,8 @@ for _, kind in ipairs({ "hp", "power" }) do
         end
     end
 end
+ui.inspectorPanel:SetSize(380, 470)
+ui:Layout()
 -- Group movement still edits the glyph under the pointer. The rendered rect can differ from raw frame coordinates.
 do
     local conf, group = db.gf_party, box._textHandles.hpGroup
@@ -1091,7 +1275,8 @@ do
     ui.listScroll:SetVerticalScroll(0)
     World.FireScript(ui.listScroll, "OnVerticalScroll", 0)
     local function PartySwitch()
-        if ui.pinned:IsVisible() and ui.pinned.hit.part == ui.partByKey.party then return assert(ui.pinned.presence) end
+        -- An editor opened on its homes builds no pinned row (a homes list has none): the pets list then has none either.
+        if ui.pinned and ui.pinned:IsVisible() and ui.pinned.hit.part == ui.partByKey.party then return assert(ui.pinned.presence) end
         for _, row in ipairs(ui.listRows) do
             if row:IsVisible() and row.hit.part == ui.partByKey.party and not row.hit.setting then return assert(row.presence) end
         end
@@ -1239,7 +1424,13 @@ do
     end
     local preview = assert(ui.prioritySample:Refresh())
     assert(preview._msufGFSpec.border.thickness == 0 and preview._msufGFSpec.border.b == .4)
-    local swatch = assert(ui.actionButtons[1])
+    -- The homes keep the part's actions in the home's action strip.
+    local swatch = assert((ui.homes and ui.homeActionButtons or ui.actionButtons)[1])
+    if ui.homes then
+        for _, b in ipairs(ui.homeActionButtons) do
+            if b:IsVisible() and b.action and b.action.label == "Reset to default" then swatch = b break end
+        end
+    end
     assert(swatch.action.label == "Reset to default")
     swatch:Click("LeftButton")
     assert(priority.barOutlineColor == nil and priority.barOutlineThickness == 0 and priority.barOutlineClassColor == false)
@@ -1294,15 +1485,31 @@ do
     src.barBgColorOverride, src.gfBarMode, src.width = nil, nil, 127
     dst.width = 93
     assert(M.SyncExternalHistoryState())
-    ui.mod.adapter.HeaderAction("party", ui).click(ui.body)
-    local popup = assert(ui.groupCopy.GetPopup())
-    assert(not popup._runBtn:IsEnabled(), "Copy is enabled before choosing a destination")
-    Click(popup._targetBtns.raid)
-    assert(popup._runBtn:IsEnabled(), "Cannot confirm a selected destination")
-    assert(popup:IsShown() and dst.width == 93, "Destination should not already copy")
-    Click(popup._runBtn)
+    ui.mod.adapter.HeaderAction("party", ui).click(ui.headerAction)
+    local popup = assert(ui.copyPopup.GetPopup())
+    Click(popup.to)
     w:RunTimers()
-    assert(not popup:IsShown() and ui.scope == "raid" and dst.width == 127, "Review copied group")
+    assert(not popup.run:IsEnabled(), "Copy is enabled before choosing a destination")
+    for _, card in ipairs(popup.cards) do
+        if card:IsShown() and card.scope == "raid" then Click(card) end
+    end
+    w:RunTimers()
+    -- Raid is smaller than Party: it gets the colors on its own; the frame's size and these parts are ticked by hand.
+    for _, id in ipairs({ "layout", "status", "dstripe", "features" }) do
+        local ticked = false
+        for _, chip in ipairs(popup.chips) do
+            if chip:IsShown() and chip.chip.id == id then
+                if not chip.on then Click(chip) end
+                ticked = true
+            end
+        end
+        assert(ticked, "the Copy window offers no " .. id .. " part")
+    end
+    assert(popup.run:IsEnabled(), "Cannot confirm a selected destination")
+    assert(popup:IsShown() and dst.width == 93, "Destination should not already copy")
+    Click(popup.run)
+    w:RunTimers()
+    assert(not popup:IsShown() and dst.width == 127, "Review copied group")
     assert(dst.barBgColorOverride == nil and dst.gfBarMode == nil, "Stale overrides must clear on inherit")
     assert(dst.enabled == false and dst.offsetX == 77 and dst.anchorToFrame == "player", "Copy changed position or enabled state")
     assert(dst.tier40Position and dst.tier40X == 314, "Copy changed tier placement")
@@ -1316,7 +1523,11 @@ do
 end
 assert(M.SelectPage("home"))
 assert(not M.editorGroupScope, "group scope leaked after closing")
-assert(#w.world.reported == 0, table.concat(w.world.reported, "\n"))
+-- A group copy and its Undo refresh the group auras, which the world cannot load (no Blizzard_AuraContainer; the same
+-- copy run directly reports it on the old tree too). The old copy popup's own refresh order happened not to reach it.
+for _, message in ipairs(w.world.reported) do
+    assert(message == "MSUF Auras3: Blizzard_AuraContainer is not loaded: MISSING", table.concat(w.world.reported, "\n"))
+end
 -- Use the real codec in isolated login graphs. Reload with fresh tables so source
 -- and destination cannot appear equal through shared references in the fixture.
 do
@@ -1343,6 +1554,34 @@ do
     assert(data.barOutlineThickness == 0 and data.barOutlineColorA == 0 and data.barOutlineClassColor == false)
     assert(data.powerBarTexture == "Blizzard" and data.barOutlineColor[3] == .6)
     assert(data.barTexture == nil and data.barOutlineTexture == nil and data.barBackgroundTexture == nil)
+end
+-- The Status icons home: every row stands under its own indicator's tile (a Role icon's DPS / Healer / Tank switches, Group Number
+-- of its own), a tile click puts that indicator in focus (reset and preview follow), and a focus from elsewhere selects its tile.
+if groupHomes then
+    db.gf_party.enabled = true
+    core.GF.InvalidateConfCache()
+    assert(ui:SetScope("party") and M.UnitEditorHomes.Open(ui, "Status icons"))
+    ui.inspectorPanel:SetSize(390, 2400)
+    ui:RefreshSelection()
+    w:RunTimers()
+    local holder
+    for _, widget in pairs(ui.currentRows.widgets) do if type(widget) == "table" and widget.partOf then holder = widget end end
+    assert(holder, "the Status icons home has no indicator tiles")
+    local tileOf, dps = {}, nil
+    for _, entry in ipairs(holder.entries) do
+        assert(entry.status, entry.setting.label .. " stands under every indicator")
+        if entry.body then tileOf[assert(holder.partOf[entry.status], "a tile without its part").key] = entry end
+        if (entry.setting.savedKey or ""):find("roleIconShowDPS", 1, true) then dps = entry end
+    end
+    assert(tileOf["Group Number"] and tileOf.Assist and tileOf["Role Icon"] and dps, "an indicator lost its tile")
+    Click(tileOf.Assist.body)
+    w:RunTimers()
+    assert(ui.inspectedKey == "Assist", "the Assist tile left " .. tostring(ui.inspectedKey) .. " in focus")
+    assert(not dps.frame:IsShown(), "the Role icon's DPS switch stands under Assist")
+    M.UnitEditorHomes.Focus(ui, ui.partByKey["Role Icon"])
+    w:RunTimers()
+    assert(holder.partOf[holder.selected].key == "Role Icon" and dps.frame:IsShown(), "a focus from the preview left the Assist tile selected")
+    ui.inspectorPanel:SetSize(390, 470)
 end
 dofile(root .. "/tools/tests/menu_editor_scope_palette_cases.lua")(World, w)
 print("Group editor settings, scoped palettes, native preview and character pins passed (" .. client .. ")")

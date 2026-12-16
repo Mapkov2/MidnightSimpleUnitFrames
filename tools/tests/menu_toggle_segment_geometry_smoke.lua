@@ -366,7 +366,13 @@ do
         widthOnShow, heightOnShow = self:GetSize()
     end)
     local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    -- A turned-off Party frame greys its home's rows (the test world leaves the groups off).
+    env.MSUF_DB.gf_party.enabled = true
+    mw.core.GF.InvalidateConfCache()
     local mode = Rows.Show(mw, "party", "gf_party.gfBarMode")
+    -- The Party home shows the bar color mode as tiles (EditorTiles' color style): its Scale mode dropdown stands in for it.
+    if mode._msuf2TileHolder then mode = Rows.Show(mw, "party", "gf_party.frameScaleMode") end
+    assert(mode._msuf2ControlKind == "dropdown" and not mode._msuf2TileHolder, "the Party editor shows no dropdown to open")
     M.scrollFrame.GetLeft, M.scrollFrame.GetRight = function() return 0 end, function() return 1300 end
     M.scrollFrame.GetTop, M.scrollFrame.GetBottom = function() return 740 end, function() return 0 end
     mode.GetLeft, mode.GetRight = function() return 40 end, function() return 40 + mode:GetWidth() end

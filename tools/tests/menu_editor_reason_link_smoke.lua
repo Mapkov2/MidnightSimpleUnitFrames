@@ -33,12 +33,15 @@ local flashed = {}
 M.Theme.PlayNeonFlash = function(frame) flashed[#flashed + 1] = frame end
 -- The test tags the entries itself, so each case is independent of the parts' block tables (menu_editor_blocks_smoke covers those).
 local tags
-local Entries = M.UnitEditorSections.Entries
-function M.UnitEditorSections.Entries(...)
-    local entries = Entries(...)
+local function Tag(entries)
     for _, entry in ipairs(entries) do entry.block = tags and entry.setting and tags[entry.setting.label] or nil end
     return entries
 end
+local Entries = M.UnitEditorSections.Entries
+function M.UnitEditorSections.Entries(...) return Tag(Entries(...)) end
+-- A unit frame lists a home's entries (UnitEditorHomes), tagged the same way.
+local HomeEntries = M.UnitEditorHomes and M.UnitEditorHomes.Entries
+if HomeEntries then function M.UnitEditorHomes.Entries(...) return Tag(HomeEntries(...)) end end
 
 local function Show(scope, part)
     assert(ui:SetScope(scope) and ui:SelectPart(part, true, nil, "all"))
@@ -134,7 +137,7 @@ defaults:Layout()
 assert(M.EditorPilot.Open("player"))
 Show("player", "Health")
 local cut = assert(Line("Cut direction"), "Cut direction names no switch")
-assert(cut.needs == "Needs Slanted bars (Frame Defaults) ›", "unexpected reason: " .. tostring(cut.needs))
+assert(cut.needs == "Needs Slanted bars (All frames) ›", "unexpected reason: " .. tostring(cut.needs))
 flashed = {}
 Click(cut)
 assert(M.activeKey == "frame_defaults" and defaults.scope == "all frames" and defaults.inspectedKey == "Frame shape",

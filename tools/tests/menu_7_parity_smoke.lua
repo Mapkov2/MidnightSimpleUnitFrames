@@ -274,6 +274,29 @@ local function ReadKeptPages()
             Read()
             mw:OpenNativePage(key)
             Read()
+            -- A kept page built on the editor shell (Swing Timers) builds the rows of the part that is open: every part of
+            -- every scope tab, opened as a click on it does.
+            -- Its parts are filed as "<page>:<scope tab>" for the part routes of exceptions.tsv.
+            local ui, at = M.cache[key] and M.cache[key].editorUI, "page:" .. key
+            for _, tab in ipairs(ui and ui.mod.adapter.ScopeTabs() or {}) do
+                if not tab.page and (ui.scope == tab.value or ui:SetScope(tab.value)) then
+                    for _, part in ipairs(ui.mod.adapter.Parts(tab.value)) do
+                        local filed = key .. ":" .. tab.value
+                        Member(filed, part.key)
+                        for _, s in ipairs(part.settings) do
+                            if s.control and (s.ephemeral or s.kind == "tool" or Specs.Row(s, Specs.ScopeOf(ui, s)) ~= nil) then
+                                Member(filed, part.key, s.control)
+                                Offer(at, s.control, s.label, "page")
+                                Writes(at, s.savedKey, s)
+                            end
+                        end
+                        if not part.utility and ui:SelectPart(part.key, true, nil, "all") then
+                            if ui.entries and ui.currentRows then World.OpenSections(ui) end
+                            Read()
+                        end
+                    end
+                end
+            end
         end
     end
     -- Colors shows one category at a time, each with its own preview.
@@ -435,7 +458,7 @@ function Proofs.header(scope)
     if not (button and button:IsShown() and button.action) then return false end
     button:GetScript("OnClick")(button)
     Settle()
-    local popup = ui.copyPopup or ui.groupCopy
+    local popup = ui.copyPopup
     local shown = popup ~= nil and popup.GetPopup() ~= nil and popup.GetPopup():IsShown()
     if popup then popup.Hide() end
     return shown

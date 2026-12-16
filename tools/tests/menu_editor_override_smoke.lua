@@ -26,20 +26,23 @@ ui.body:SetSize(1250, 540)
 ui.inspectorPanel:SetSize(380, 470)
 ui:Layout()
 
--- R3 U3: a frame opens on its Health part ("Health bar" in the list).
-assert(ui.inspectedKey == "Health" and ui.partTitle:GetText() == "Target  ›  Health bar", "Target did not open on its Health part")
+-- R3 U3: a frame opens on its Health part, in the Health bar home: the settings column is titled with the home.
+assert(ui.inspectedKey == "Health" and ui.homeKey == "Health bar" and ui.partTitle:GetText() == "Health bar",
+    "Target did not open on its Health part")
 local function CheckUnitHeader(scope)
     local expected = {}
     for _, unit in ipairs({ "player", "target", "targettarget", "focus", "focustarget", "pet", "pettarget", "boss", "arena" }) do
         if M.SupportsFrameScope(unit) and M.editorSources["uf_" .. unit] then expected[#expected + 1] = unit end
     end
-    assert(#expected == #ui.selector.values, "Unitframes bar must list only real unit scopes (no Frame Defaults tab)")
-    for i, unit in ipairs(expected) do assert(ui.selector.values[i].value == unit) end
+    -- The first tab is All frames (the looks page, LooksPage.Tabs); then only real unit scopes (no Frame Defaults tab).
+    local looks = ui.selector.values[1]
+    assert(looks.page == "looks_units" and looks.text == "All frames", "Unitframes bar lost its All frames tab")
+    assert(#expected + 1 == #ui.selector.values, "Unitframes bar must list only real unit scopes (no Frame Defaults tab)")
+    for i, unit in ipairs(expected) do assert(ui.selector.values[i + 1].value == unit) end
     assert(ui.headerAction:IsShown() and ui.headerAction:GetParent() == ui.head)
-    assert(ui.pinned.hit.part.key == "Whole frame")
-    local first
-    for _, hit in ipairs(ui.listEntries) do if hit.heading then first = hit.heading break end end
-    assert(first == "Frame", "unexpected first accordion: " .. tostring(first))
+    -- The list is the frame's homes, flat, Whole frame first: no pinned row and no groups.
+    assert(not (ui.pinned and ui.pinned:IsShown()) and ui.listEntries[1].home == ui.homes.byKey["Whole frame"])
+    for _, hit in ipairs(ui.listEntries) do assert(not hit.heading, "unexpected accordion in the homes list: " .. tostring(hit.heading)) end
     assert(ui.columns.inspectorX > 0 and ui.columns.previewX > ui.columns.inspectorX)
 end
 CheckUnitHeader("target")
@@ -59,7 +62,7 @@ assert(not copyPopup:IsShown(), "Target copy popup remained interactive after sw
 assert(M.activeKey == "frame_defaults" and defaultsUI.scope == "all frames")
 assert(defaultsUI.headerSubtitle and defaultsUI.headerSubtitle:GetText() == M.Tr("Unit Frames and Group Frames"))
 assert(defaultsUI.headerAction and defaultsUI.headerAction:IsShown() and defaultsUI.headerAction._msuf2Label:GetText() == M.Tr("Reset bars and fonts"))
-assert(defaultsUI.inspectedKey == "Health" and defaultsUI.partTitle:GetText() == "Frame Defaults  ›  Bar look and textures")
+assert(defaultsUI.inspectedKey == "Health" and defaultsUI.partTitle:GetText() == "All frames  ›  Bar look and textures")
 assert(M.EditorPilot.Open("target") == ui and ui.inspectedKey == "Health")
 
 local function FindOn(editor, id)
@@ -80,6 +83,18 @@ local function RevealOn(editor, id)
     return widget, setting
 end
 local function Reveal(id) return RevealOn(ui, id) end
+-- A row's frame: its own in the column, or the one inside the tile group that paints its section (UnitEditorHomes' styled sections).
+local function RowFrame(editor, record)
+    local cache = editor.currentRows
+    if cache.widgets[record.key] then return cache.widgets[record.key] end
+    -- A color's thin row for its All frames link (UnitEditorHomes' OwnColorRow).
+    if cache.widgets["own:" .. record.key] then return cache.widgets["own:" .. record.key] end
+    for _, holder in pairs(cache.widgets) do
+        for _, entry in ipairs(holder and holder.entries or {}) do
+            if entry.setting == record then return entry.frame end
+        end
+    end
+end
 
 -- Per-field text overrides on Unitframes: no greyed-out master switch gate; editing one field sets fontStyle[field]
 -- and surfaces Use Frame Defaults / Copy to… / Set as Frame Default right below the row.
@@ -91,25 +106,31 @@ assert(math.abs(opacityWidget._msuf2CommandAction.get() - 0.85) < 1e-6, "inherit
 local legacyFont, legacyFontRec = Find("menu2.opt.fonts.global.scope.override.enabled")
 assert(not legacyFontRec.basics and not legacyFontRec.overrideSwitch and legacyFontRec.label == "Use saved text style")
 -- A row locked behind the master switch names it as its Full list row reads.
-assert(M.UnitEditorOverrides.Locked({ page = "opt_fonts" }) == M.Format("Set in Frame Defaults. Turn on \"%s\" to change it here.",
+assert(M.UnitEditorOverrides.Locked({ page = "opt_fonts" }) == M.Format("Set in All frames. Turn on \"%s\" to change it here.",
     M.Tr("Use saved text style")), "the locked text row names a switch the player does not see")
 opacityWidget, opacityRec = Reveal("menu2.opt.fonts.global.text.style.opacity")
 local methods = mw.world.widgets.Methods
 local unbounded = methods.GetUnboundedStringWidth
-local widths = { ["Use Frame Defaults"] = 147, ["Copy to…"] = 87, ["Set as Frame Default"] = 173 }
+local widths = { ["All frames"] = 61, ["Copy to…"] = 87, ["Set in All frames"] = 173 }
 methods.GetUnboundedStringWidth = function(label)
     return widths[label:GetText()] or (unbounded and unbounded(label)) or label:GetStringWidth()
 end
 opacityWidget._msuf2CommandAction.set(0.70)
 mw:RunTimers()
-methods.GetUnboundedStringWidth = unbounded
 assert(db.target.fontStyle and db.target.fontStyle.fontTextAlpha == true and math.abs(db.target.fontTextAlpha - 0.70) < 1e-6
     and db.target.fontOverride == false, "per-field text write must own fontStyle without flipping fontOverride")
 local textRow = assert(ui.currentRows.widgets[opacityRec.key])
+-- The unit editor's homes show one All frames link (a click: Use Frame Defaults); its right-click shows Copy to… and Set as
+-- Frame Default below it.
+assert(textRow.styleDefault:IsVisible() and not textRow.styleCopy:IsShown() and not textRow.styleApplyAll:IsShown(),
+    "customized text row must expose the All frames link alone")
+World.FireScript(textRow.styleDefault, "OnClick", "RightButton")
+mw:RunTimers()
+methods.GetUnboundedStringWidth = unbounded
 assert(textRow.styleDefault:IsVisible() and textRow.styleCopy:IsVisible() and textRow.styleApplyAll:IsVisible(),
-    "customized text row must expose Use Frame Defaults, Copy to… and Set as Frame Default")
-assert(textRow.styleDefault._msuf2Label:GetText() == "Use Frame Defaults" and textRow.styleApplyAll._msuf2Label:GetText() == "Set as Frame Default",
-    "the override bar does not read Use Frame Defaults / Set as Frame Default")
+    "the All frames link's right-click must expose Copy to… and Set in All frames")
+assert(textRow.styleDefault._msuf2Label:GetText() == "All frames" and textRow.styleApplyAll._msuf2Label:GetText() == "Set in All frames",
+    "the override bar does not read All frames / Set in All frames")
 for _, btn in ipairs({ textRow.styleDefault, textRow.styleCopy, textRow.styleApplyAll }) do
     local caption = btn._msuf2Label:GetText()
     assert(btn:GetWidth() >= widths[caption] + 24 and btn:GetWidth() <= textRow:GetWidth(),
@@ -177,11 +198,16 @@ local texture, texRecord = Reveal("menu2.uf_target.unit.basics.health_texture")
 local binding = texture._msuf2CommandAction
 db.target.healthBarTexture = ""
 ui:RefreshSelection()
-assert(not ui.currentRows.widgets[texRecord.key].styleActionsShown, "inheritance exposed a custom texture copy action")
-assert(texture:IsEnabled() and binding.get() == "" and texture.values()[1].text == "Same as Frame Defaults (Blizzard)")
+assert(not RowFrame(ui, texRecord).styleActionsShown, "inheritance exposed a custom texture copy action")
+assert(texture:IsEnabled() and binding.get() == "" and texture.values()[1].text == "Same as All frames (Blizzard)")
 binding.set("Flat")
 mw:RunTimers()
-local texRow = ui.currentRows.widgets[texRecord.key]
+local texRow = assert(RowFrame(ui, texRecord))
+-- Copy to… stands behind the All frames link's right-click in the unit editor's homes.
+local function ShowMore(row)
+    if not row.styleCopy:IsShown() then World.FireScript(row.styleDefault, "OnClick", "RightButton") mw:RunTimers() end
+end
+ShowMore(texRow)
 assert(db.target.healthBarTexture == "Flat" and db.target.hlOverride == false and texRow.styleCopy:IsVisible())
 db.general.barTexture = "RaidHP"
 db.bars.barOutlineThickness = 4
@@ -236,6 +262,118 @@ db.target.healthBarTexture = "Addon texture not installed"
 assert(UF.Config.CompileSpec("target", {}).health.texture == spec.texture and db.target.healthBarTexture == "Addon texture not installed")
 db.target.healthBarTexture = nil
 
+-- A frame's own One color (owner 2026-12-16): the row reads All frames until this frame has its own color, writes only this
+-- frame, and Use Frame Defaults, Copy to (unit frames only), Set as Frame Default, Undo and the frame reset carry it.
+local g, CompileHealth = db.general, function(unit) return UF.Config.CompileSpec(unit, {}).health end
+local function Painted(unit, r, gg, b)
+    local h = CompileHealth(unit)
+    return math.abs(h.r - r) + math.abs(h.g - gg) + math.abs(h.b - b) < 1e-6
+end
+local savedColors = { g.barMode, g.unifiedBarR, g.unifiedBarG, g.unifiedBarB }
+g.barMode, g.unifiedBarR, g.unifiedBarG, g.unifiedBarB = "unified", .2, .3, .4
+db.target.healthColorMode, db.player.healthColorMode, db[second].healthColorMode = nil, nil, nil
+-- These writes reach the settings cache and the editor as a saved write's apply does: the color group shows the mode in force.
+UF.Config.RefreshSettingsCache()
+ui:RefreshSelection()
+-- A home's color sits behind the dots of its section (Widgets_ContextColors' rule): the reveal ends on them, and their picker
+-- hands over the color's owner, which writes as the row's swatch did, one undo step per pick.
+local _, ownRecord = Find("menu2.uf_target.unit.basics.health_color")
+local function DotsOwner(record)
+    assert(ui:Reveal(ui.scope, "Health", record))
+    mw:RunTimers()
+    local dots = assert(ui.colorDots and ui.colorDots[record], "no dots for " .. record.label)
+    local label = M.EditorSpecs.RowAccess(record, ui.scope).decl.colorLabel or record.label
+    local open, owners = M.Widgets.OpenColorContextPicker, nil
+    M.Widgets.OpenColorContextPicker = function(_, list) owners = list end
+    World.FireScript(dots, "OnClick", "LeftButton")
+    M.Widgets.OpenColorContextPicker = open
+    for _, owner in ipairs(owners or {}) do if owner._msuf2ColorLabel == label then return owner end end
+end
+local function Pick(owner, r, gg, b)
+    owner:_msuf2BeginColorInteraction()
+    owner._msuf2OnColorChanged(r, gg, b)
+    owner:_msuf2CommitColorInteraction()
+end
+local ownColor = assert(DotsOwner(ownRecord), "the dots do not offer the own health color")
+local r0, g0, b0 = ownColor:GetRGB()
+assert(ownRecord.barField == "healthBarColor" and ownColor:IsEnabled() and r0 == .2 and g0 == .3 and b0 == .4,
+    "an unset own color must show the All frames color")
+local function OwnRowShown() local row = RowFrame(ui, ownRecord) return row ~= nil and row:IsVisible() end
+assert(not OwnRowShown(), "an inherited own color has a row")
+M.ClearHistory()
+Pick(ownColor, .7, .1, .5)
+mw:RunTimers()
+-- The frame's own value brings the thin row with its All frames link; the color itself stays behind the dots.
+local ownRow = assert(OwnRowShown() and RowFrame(ui, ownRecord), "a frame's own color has no All frames row")
+assert(not ownRow.ownWidget:IsShown(), "the All frames row shows a swatch")
+assert(db.target.healthBarColorR == .7 and db.target.healthBarColorG == .1 and db.target.healthBarColorB == .5, "own color not saved")
+assert(db.player.healthBarColorR == nil and g.unifiedBarR == .2 and Painted("target", .7, .1, .5) and Painted("player", .2, .3, .4),
+    "the own color reached another frame or the shared color")
+local function Shown(r, gg, b)
+    local fr, fg, fb = ui.unitBox._unitScene:Frame().hpBar:GetStatusBarColor()
+    return math.abs(fr - r) + math.abs(fg - gg) + math.abs(fb - b) < 1e-6
+end
+assert(Shown(.7, .1, .5), "the preview did not paint the own color")
+-- In the unit editor's homes Copy to waits behind the All frames link's right-click, as for the texture above.
+if ownRow.styleDefault:IsVisible() and not ownRow.styleCopy:IsShown() then World.FireScript(ownRow.styleDefault, "OnClick", "RightButton") mw:RunTimers() end
+assert(ownRow.styleDefault:IsVisible() and ownRow.styleCopy:IsVisible(), "an own color offered no Use Frame Defaults / Copy to")
+assert(M.Undo() and db.target.healthBarColorR == nil and Painted("target", .2, .3, .4), "Undo kept the own color")
+assert(M.Redo() and db.target.healthBarColorR == .7, "Redo lost the own color")
+ui:RefreshSelection()
+db.player.enabled, db[second].enabled, db.gf_party.enabled = true, true, true
+M.SyncExternalHistoryState()
+World.FireScript(ownRow.styleCopy, "OnClick", "LeftButton")
+picker = assert(ui.styleCopy.popup.GetPopup())
+for i, category in ipairs(ui.styleCopy.categories) do
+    local check = picker._checks[i]
+    if category.key == "gf_party" then assert(not check:IsEnabled() or check._msuf2AppliedEnabled == false, "group frames took a unit color") end
+    if category.key == "player" then
+        check:SetChecked(true)
+        World.FireScript(check, "OnClick", "LeftButton")
+    end
+end
+World.FireScript(picker._runBtn, "OnClick", "LeftButton")
+assert(db.player.healthBarColorR == .7 and db.player.healthBarColorB == .5 and db[second].healthBarColorR == nil
+    and db.gf_party.healthBarColorR == nil and Painted("player", .7, .1, .5), "Copy to did not carry the own color to Player only")
+assert(M.Undo() and db.player.healthBarColorR == nil and Painted("player", .2, .3, .4), "Undo did not revert the copied color")
+ui:RefreshSelection()
+World.FireScript(ownRow.styleApplyAll, "OnClick", "LeftButton")
+mw:RunTimers()
+assert(g.unifiedBarR == .7 and g.unifiedBarG == .1 and g.unifiedBarB == .5 and db.target.healthBarColorR == nil
+    and Painted(second, .7, .1, .5) and Shown(.7, .1, .5), "Set as Frame Default did not make the own color the All frames color")
+assert(M.Undo() and g.unifiedBarR == .2 and db.target.healthBarColorR == .7, "Undo did not restore the shared and own colors")
+ui:RefreshSelection()
+mw:RunTimers()
+-- The own value is back, and with it the row (listed anew).
+ownRow = assert(OwnRowShown() and RowFrame(ui, ownRecord), "the own color's All frames row did not come back with Undo")
+World.FireScript(ownRow.styleDefault, "OnClick", "LeftButton")
+mw:RunTimers()
+assert(db.target.healthBarColorR == nil and db.target.healthBarColorB == nil and Painted("target", .2, .3, .4)
+    and Shown(.2, .3, .4), "Use Frame Defaults kept the own color")
+-- The row and its actions leave with the own value.
+assert(not OwnRowShown(), "the All frames row stayed after All frames ›")
+assert(M.Undo() and db.target.healthBarColorR == .7, "Undo did not bring the own color back")
+-- The frame's palette edits its own color; the Shared health colors action keeps the All frames one.
+local frameColors = M.EditorSpecs.Palette(ui.partByKey.Health)({ unit = "target", ui = ui }).frame.getTargets()
+local sharedColors = M.EditorSpecs.Palette(ui.partByKey.Health)({ unit = "target", ui = ui, shared = true }).frame.getTargets()
+assert(frameColors[1].label == "Health bar color" and sharedColors[1].label == "Unified health bar", "palettes edit the wrong One color")
+frameColors[1].setRGB(.3, .6, .9)
+assert(db.target.healthBarColorR == .3 and g.unifiedBarR == .2 and Painted("target", .3, .6, .9), "the frame palette missed the own color")
+-- The row is offered while the frame's scheme is Unified.
+db.target.healthColorMode = "DARK"
+ui:RefreshSelection()
+assert(not ownColor:IsEnabled() and not Painted("target", .3, .6, .9), "a Dark frame offered or painted its own color")
+db.target.healthColorMode = nil
+-- Reset bars and fonts (Frame Defaults) clears every own color in one Undo step. Reset this frame replaces the whole unit
+-- record (ReplaceRootTable); this world has no factory profile for it.
+M.RunWithHistory("Reset bars and fonts", "framedefaults:reset-all-overrides", function() M.GlobalBarsParts.ResetScopeOverrides(ui.ctx) end)
+mw:RunTimers()
+assert(db.target.healthBarColorR == nil and db.target.healthBarColorB == nil and Painted("target", .2, .3, .4),
+    "Reset bars and fonts kept the own color")
+assert(M.Undo() and db.target.healthBarColorR == .3, "Reset bars and fonts has no undo for the own color")
+db.target.healthBarColorR, db.target.healthBarColorG, db.target.healthBarColorB = nil, nil, nil
+g.barMode, g.unifiedBarR, g.unifiedBarG, g.unifiedBarB = unpack(savedColors, 1, 4)
+
 -- A migrated profile could use local Health strength for Power. A one-setting copy preserves that visible Power value.
 local gb, xu = M.GlobalBarsParts, M.EditorSpecs.Bars.Invoker
 db.general.enableGradient, db.general.gradientStrength, db.general.powerGradientStrength = true, .4, .2
@@ -249,6 +387,7 @@ local clean = db.player
 clean.hlOverride, clean.gradientOverride, clean.gradientOverrideVersion, clean.gradientOverrideKeys = true, false, nil, nil
 clean.gradientStrength, clean.barStyle = .36, nil
 local styleRow = ui.currentRows.widgets[strengthRecord.key]
+ShowMore(styleRow)
 World.FireScript(styleRow.styleCopy, "OnClick", "LeftButton")
 assert(not clean.gradientOverride and clean.gradientOverrideKeys == nil and clean.barStyle == nil, "opening Copy changed an unselected legacy frame")
 picker = ui.styleCopy.popup.GetPopup()
@@ -286,7 +425,7 @@ local master = "menu2.opt.bars.global.slanted.enabled"
 local shape = "menu2.opt.bars.global.rounded.rounded.class.resources"
 db.target.frameBarShape, db.target.slantedBarDirection = "SLANTED", "LEFT_UP"
     for _, tab in ipairs(ui.selector.values) do
-        ui:SetScope(tab.value)
+        if not tab.page then ui:SetScope(tab.value) end
         for _, part in ipairs(ui.parts) do
             for _, setting in ipairs(part.settings) do
                 if setting.control == master or setting.control == shape then
@@ -313,19 +452,34 @@ mw:RunTimers()
 local scheme = ui.unitEditorWidgets[color.key]
 assert(scheme:IsEnabled())
 db.general.barMode = "unified"
-local inheritedChoice = scheme.values()[1]
-assert(inheritedChoice.value == "GLOBAL" and inheritedChoice.text == M.Format("Same as Frame Defaults (%s)", M.Tr("Unified Color")))
+-- A mode drawn as tiles keeps the row's choices: one tile is the inherited one, and the row offers it first, under the shared mode's name.
+local offered = scheme.values
+if scheme._msuf2TileFace then
+    local inherited
+    for _, tile in ipairs(scheme.buttons) do inherited = inherited or tile._msuf2Value == "GLOBAL" end
+    assert(inherited, "the mode tiles offer no inherited choice")
+    local decl = assert(M.EditorSpecs.RowAccess(color, "target")).decl
+    offered = decl.values or decl.row[4][2]
+end
+local inheritedChoice = (type(offered) == "function" and offered() or offered)[1]
+assert(inheritedChoice.value == "GLOBAL" and inheritedChoice.text == M.Format("Same as All frames (%s)", M.Tr("Unified Color")))
 -- R3 U5: the sentence under the part is gone; the switch row names the source instead.
 assert(not ui.actionsNote or not ui.actionsNote:IsShown(), "the old inheritance sentence came back")
 local _, ownLook = Find("menu2.opt.bars.global.scope.override.enabled")
 assert(not ownLook.basics and not ownLook.overrideSwitch and ownLook.label == "Use saved bar style")
--- ownlook: the tab that lists every row no longer reads like the Frame Defaults scope.
-assert(ui.allButton:IsShown() and ui.allButton._msuf2Label:GetText() == M.Tr("Full list"), "tab label")
+-- The unit editor's homes have no Basics or Full list tabs: a home shows all its settings.
+assert(not ui.allButton:IsShown() and not ui.basicButton:IsShown(), "tab label")
 db.general.barMode, db.target.healthColorMode = "class", "DARK"
+-- A home lists its rows anew after a write: the Dark mode is written as its tile would (the link below follows it).
+assert(M.EditorSpecs.RowAccess(color, "target")).set("DARK")
+-- The spec writes the lower-case form; the cases below read the saved form the fixture set.
+db.target.healthColorMode = "DARK"
 local openPalette
-for _, button in ipairs(ui.actionButtons) do
-    if button:IsShown() and button.action.label == "Shared health colors" then openPalette = button end
-end
+-- A Dark frame's Color section keeps the shared palette's route to the dark tone as a quiet link (UnitEditorHomes' RouteRow).
+ui:RefreshSelection()
+mw:RunTimers()
+local route = ui.currentRows.widgets["route:Health"]
+if route and route:IsVisible() then openPalette = route end
 assert(openPalette, "missing shared health palette")
 local picker, palette = M.Widgets.OpenColorContextPicker
 M.Widgets.OpenColorContextPicker = function(_, owners) palette = owners end
@@ -420,7 +574,7 @@ for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do
     assert(group:Reveal(tab.value, "Text settings", fontRec))
     mw:RunTimers()
     local fontWidget = assert(group.unitEditorWidgets[fontRec.key])
-    assert(M.Widgets.DisabledReasonText(fontWidget) == "Set in Frame Defaults. Every frame uses the same font.",
+    assert(M.Widgets.DisabledReasonText(fontWidget) == "Set in All frames. Every frame uses the same font.",
         tab.value .. " font hover: " .. tostring(M.Widgets.DisabledReasonText(fontWidget)))
 end
 
@@ -436,6 +590,8 @@ mw:RunTimers()
 assert(db.gf_party.healthGlossEnabled == true and db.gf_party.barStyle and db.gf_party.barStyle.healthGlossEnabled == true
     and db.gf_party.hlOverride == false, "Party per-field bar override failed")
 local pRow = assert(party.currentRows.widgets[pGlossRec.key])
+-- In a home the row shows its link to All frames; a right-click on it offers Copy to and Set in All frames (as on the unit rows).
+if pRow.styleDefault:IsVisible() and not pRow.styleCopy:IsShown() then World.FireScript(pRow.styleDefault, "OnClick", "RightButton") mw:RunTimers() end
 assert(pRow.styleDefault:IsVisible() and pRow.styleCopy:IsVisible() and pRow.styleApplyAll:IsVisible())
 
 -- Frame Defaults header "Reset all own values" clears barStyle & fontStyle across Unitframes + Party/Raid in 1 Undo step.
@@ -475,7 +631,8 @@ if #(M.GroupSpecs.SCOPE_VALUES or {}) > 1 then
     party = assert(M.GroupEditor.Open("party", "Whole group"))
     mw:RunTimers()
     local syncBtn
-    for _, btn in ipairs(party.actionButtons or {}) do
+    -- A home's actions are its strip's buttons (EditorPilot.ActionButton reads them the same way).
+    for _, btn in ipairs(party.homes and party.homeActionButtons or party.actionButtons or {}) do
         if btn:IsShown() and btn.action and btn.action.label == "Sync look to all groups" then syncBtn = btn break end
     end
     assert(syncBtn, "missing Sync look to all groups action on Whole group")

@@ -19,6 +19,7 @@
     <Script file="Model\MSUF_Menu2_Model_GroupPriority.lua"/>
     <Script file="Tools\MSUF_Menu2_Tools_GroupPriority.lua"/>
     <Script file="MSUF_Menu2_GroupEditorSections.lua"/>
+    <Script file="MSUF_Menu2_GroupEditorHomesData.lua"/>
     <Script file="MSUF_Menu2_GroupEditor.lua"/>
     <Script file="MSUF_Menu2_SettingsWorkspace.lua"/>
     <Script file="Model\MSUF_Menu2_Model_Advanced.lua"/>
@@ -71,4 +72,8 @@
     <Script file="Tools\MSUF_Menu2_Tools_AuraLists.lua"/>
     <Script file="Tools\MSUF_Menu2_Tools_AuraLists_Blacklists.lua"/>
     <Script file="Tools\MSUF_Menu2_Tools_AuraLists_Containers.lua"/>
+    <Script file="Model\MSUF_Menu2_Model_CopyPlan.lua"/>
+    <Script file="MSUF_Menu2_CopyWindow.lua"/>
+    <Script file="MSUF_Menu2_LooksPreview.lua"/>
+    <Script file="MSUF_Menu2_LooksPage.lua"/>
 </Ui>

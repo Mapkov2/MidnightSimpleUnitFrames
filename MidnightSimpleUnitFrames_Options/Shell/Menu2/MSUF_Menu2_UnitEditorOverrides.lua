@@ -21,7 +21,7 @@ Overrides.MASTER_CONTROLS = { [families[1].control] = true, [families[2].control
 -- Names the master switch as its Full list row reads (MarkLegacyMaster).
 function Overrides.Locked(setting)
     local family = byFlag[setting.ownerFlag or setting.page == "opt_fonts" and "fontOverride" or "hlOverride"]
-    return M.Format("Set in Frame Defaults. Turn on \"%s\" to change it here.", M.Tr(family.legacyLabel))
+    return M.Format("Set in All frames. Turn on \"%s\" to change it here.", M.Tr(family.legacyLabel))
 end
 
 local NON_STYLE_CONTROLS = {
@@ -39,7 +39,7 @@ local function MarkLegacyMaster(setting, family)
     setting.ownerFlag = nil
     setting.label = family.legacyLabel
     setting.basics, setting.basicRank = false, nil
-    setting.detailGroup = "Frame Defaults"
+    setting.detailGroup = "All frames"
     setting.tip = { setting.label, family.legacyTip, TIP }
 end
 
@@ -128,6 +128,7 @@ local BAR_COMPANIONS = {
     hlPrioEnabled = { "hlPrioEnabled", "highlightPrioEnabled" },
     highlightBorderThickness = { "highlightBorderThickness", "hlAggroSize" },
     tempMaxHealthColor = { "tempMaxHealthColorR", "tempMaxHealthColorG", "tempMaxHealthColorB" },
+    healthBarColor = { "healthBarColorR", "healthBarColorG", "healthBarColorB" },
     tempMaxHealthColorR = { "tempMaxHealthColorR", "tempMaxHealthColorG", "tempMaxHealthColorB" },
     barOutlineColorA = { "barOutlineColorR", "barOutlineColorG", "barOutlineColorB", "barOutlineColorA", "barOutlineColorMode" },
     barOutlineColor = { "barOutlineColorR", "barOutlineColorG", "barOutlineColorB", "barOutlineColorA", "barOutlineColorMode" },
@@ -163,12 +164,15 @@ local function ScopeConf(scope)
     if IsGroupScope(scope) then return M.GroupPage.Conf(scope:sub(4)) end
     return M.UnitPage.GetConf(scope)
 end
-local function NaturalBarKey(key) return key == "healthBarTexture" or key == "slantedBarDirection" end
+-- A unit's own One color (Specs_Health): plain keys, set = own, unset = the All frames color general.unifiedBar*.
+local OWN_HEALTH_COLOR = { healthBarColorR = "unifiedBarR", healthBarColorG = "unifiedBarG", healthBarColorB = "unifiedBarB" }
+local function NaturalBarKey(key) return key == "healthBarTexture" or key == "slantedBarDirection" or OWN_HEALTH_COLOR[key] ~= nil end
 local function BarTextureField(field) return field == "healthBarTexture" or field == "barTexture" end
 
 local function OwnsBarKey(conf, key)
     local value = conf[key]
     if value == nil then return false end
+    if OWN_HEALTH_COLOR[key] then return type(value) == "number" end
     if NaturalBarKey(key) then
         return type(value) == "string" and value ~= "" and (key ~= "slantedBarDirection" or value ~= "DEFAULT")
     end
@@ -207,6 +211,12 @@ local function Customized(scope, conf, kind, field)
     return false
 end
 
+-- Whether a frame has its own value for a bar or text setting (a home keeps such a color's All frames link as a thin row).
+function Overrides.Customized(setting, scope)
+    local kind = setting.barField and "bar" or setting.fontField and "font" or nil
+    return kind ~= nil and Customized(scope, ScopeConf(scope), kind, setting.barField or setting.fontField)
+end
+
 local function RefreshTargetScope(scope, kind, field)
     if IsGroupScope(scope) then
         local group = scope:sub(4)
@@ -227,11 +237,33 @@ local function RefreshTargetScope(scope, kind, field)
         M.RequestUnitDomains(scope, "MSUF2_UNIT_FONT_STYLE", { text = true, fonts = true, preview = true })
         return
     end
+    -- A reset or copy that turns the Dispel border on gives the frame its Aura sensor before the refresh.
+    if field == "dispelOutlineMode" then M.GlobalBarsParts.EnsureUnitFrameAuraSensorsForScope(scope) end
     M.RequestUnitDomains(scope, "MSUF2_UNIT_BAR_STYLE", { applyUnit = true, preview = true })
     if field == "dispelOutlineMode" or field == "dispelBorderTrigger" or field == "dispelBorderShowOn" or field == "purgeOutlineMode" then
         M.RequestGeneralDomains("MSUF2_UNIT_BAR_STYLE", { barsScope = scope, dispelPurgeBorder = true })
     elseif field == "slantedBarDirection" then
         M.RequestGeneralDomains("MSUF2_UNIT_BAR_STYLE", { barsScope = scope, roundedBars = true })
+    end
+end
+
+-- One refresh after a copy of many settings: what RefreshTargetScope asks per field, each domain once.
+local function RefreshCopied(scope, font, bar)
+    if IsGroupScope(scope) then
+        local group = scope:sub(4)
+        if font then M.GroupPage.QueueGF(group, "font") end
+        if bar then
+            M.GroupPage.QueueGF(group, "visual")
+            M.RequestGeneralDomains("MSUF2_GROUP_BAR_STYLE", { barsScope = scope, barOutline = true, dispelPurgeBorder = true,
+                roundedBars = true, preview = true, applyAll = false })
+        end
+        M.GroupPage.RefreshGFPreview(group)
+        return
+    end
+    if font then RefreshTargetScope(scope, "font") end
+    if bar then
+        M.RequestUnitDomains(scope, "MSUF2_UNIT_BAR_STYLE", { applyUnit = true, preview = true })
+        M.RequestGeneralDomains("MSUF2_UNIT_BAR_STYLE", { barsScope = scope, dispelPurgeBorder = true, roundedBars = true })
     end
 end
 
@@ -341,14 +373,13 @@ local function ResetFontField(scope, dest, field)
     end
 end
 
-local function TransferFont(destScope, sourceScope, source, field)
-    local dest = ScopeConf(destScope)
-    if not source then
+local function TransferFont(destScope, sourceScope, source, field, into)
+    local dest = into or ScopeConf(destScope)
+    -- These read the source's raw keys as a whole value; a source that inherits them gives an inheriting destination.
+    local bundle = OUTLINE_FONT_FIELDS[field] or NAME_FORMAT_FIELDS[field] or field == "nameColorMode" or field == "nameClassColor"
+    if not source or bundle and not Customized(sourceScope, source, "font", field) then
         ResetFontField(destScope, dest, field)
-        RefreshTargetScope(destScope, "font", field)
-        return
-    end
-    if OUTLINE_FONT_FIELDS[field] then
+    elseif OUTLINE_FONT_FIELDS[field] then
         WriteOutlineValue(destScope, dest, ReadOutlineValue(sourceScope, source))
     elseif NAME_FORMAT_FIELDS[field] then
         WriteNameFormatBundle(destScope, dest, ReadNameFormatBundle(sourceScope, source))
@@ -378,18 +409,19 @@ local function TransferFont(destScope, sourceScope, source, field)
             end
         end
     end
-    RefreshTargetScope(destScope, "font", field)
+    if not into then RefreshTargetScope(destScope, "font", field) end
 end
 
-local function Transfer(destScope, sourceScope, source, kind, field)
-    if kind == "font" then return TransferFont(destScope, sourceScope, source, field) end
-    local dest = ScopeConf(destScope)
+-- into: the destination's conf in a private profile (the Copy window's count and picture): written there, nothing refreshed.
+local function Transfer(destScope, sourceScope, source, kind, field, into)
+    if kind == "font" then return TransferFont(destScope, sourceScope, source, field, into) end
+    local dest = into or ScopeConf(destScope)
     if BarTextureField(field) then
         TransferBarTexture(destScope, dest, sourceScope, source)
-        RefreshTargetScope(destScope, "bar", field)
+        if not into then RefreshTargetScope(destScope, "bar", field) end
         return
     end
-    if field == "gradientStrength" or field == "gradientDirUp" then
+    if not into and (field == "gradientStrength" or field == "gradientDirUp") then
         M.EditorSpecs.Bars.Invoker(destScope)(M.GlobalBarsParts.FreezePowerGradientScope, field == "gradientStrength" and "strength" or "direction")
     end
     local keys = BAR_COMPANIONS[field]
@@ -398,7 +430,7 @@ local function Transfer(destScope, sourceScope, source, kind, field)
     else
         TransferBarKey(dest, source, field)
     end
-    RefreshTargetScope(destScope, "bar", field)
+    if not into then RefreshTargetScope(destScope, "bar", field) end
 end
 
 -- Promotes one frame's customized bar or text setting directly into Frame Defaults
@@ -452,17 +484,21 @@ local function PromoteToDefault(sourceScope, kind, field)
         for _, key in ipairs(keys) do
             if OwnsBarKey(source, key) then
                 local shared = BARS_TABLE_FIELDS[key] and bars or g
-                shared[key] = M.DeepCopy(source[key])
+                shared[OWN_HEALTH_COLOR[key] or key] = M.DeepCopy(source[key])
             end
         end
         for _, key in ipairs(keys) do ResetBarField(source, key) end
     end
+    -- Every frame that follows All frames and now shows the Dispel border gets its Aura sensor.
+    if field == "dispelOutlineMode" then M.GlobalBarsParts.EnsureUnitFrameAuraSensorsForScope("shared") end
     M.RequestGeneralDomains("MSUF2_APPLY_DEFAULT_BAR", {
         preview = true, applyAll = false, bars = true, barOutline = true,
         roundedBars = field == "slantedBarDirection",
         dispelPurgeBorder = field == "dispelOutlineMode" or field == "dispelBorderTrigger" or field == "dispelBorderShowOn" or field == "purgeOutlineMode",
         barsScope = "shared",
     })
+    -- The All frames One color repaints every frame that follows it, as its own row does (ModeColor).
+    if field == "healthBarColor" then M.ColorsPage.ApplyUnitframeColorWithReload() end
     M.GroupPage.QueueGF(nil, "visual")
     M.GroupPage.RefreshGFPreview()
 end
@@ -482,25 +518,80 @@ local function BuildCopyCategories()
     return categories
 end
 
+-- Whether target (a unit scope or "gf_<group>") has this bar or text setting of another frame; declarations caches the
+-- resolved row per target. A frame that is off still has its settings (the single-setting copy greys it on its own).
+local function TakesSetting(setting, kind, field, target, declarations)
+    if BarTextureField(field) then return true end
+    if field == "barBackgroundTexture" then return IsGroupScope(target) end
+    if field == "purgeOutlineMode" then return target == "target" or target == "focus" end
+    if field == "npcNameRed" or field == "nameNpcClassColor" then return not IsGroupScope(target) end
+    -- Group frames keep their own One color (gfUnified*).
+    if field == "healthBarColor" then return not IsGroupScope(target) end
+    if kind == "font" and (OUTLINE_FONT_FIELDS[field] or NAME_FORMAT_FIELDS[field]
+        or field == "nameColorMode" or field == "nameClassColor") then return true end
+    local decl = declarations[target]
+    if decl == nil then
+        local resolve = M.EditorSpecs.Row(setting, target)
+        decl = resolve and M.EditorSpecs.Resolve(resolve, { ctx = { key = setting.page, refreshers = {} },
+            unit = target, scope = target, setting = setting, width = 280 }) or false
+        declarations[target] = decl
+    end
+    return decl and M.EditorSpecs.Gate(decl, target, nil, true)
+end
+
+-- The Copy window between a unit frame and a group (Party, Raid, Mythic raid): the bar and text settings this file moves
+-- between frames, one by one. Gradient strength and direction stay out: moving them re-links the destination's power
+-- gradient in the saved profile (FreezePowerGradientScope), which a private profile cannot follow.
+local CROSS_SKIP = { gradientStrength = true, gradientDirUp = true }
+local crossFields = {}
+--- Every bar ("bar") and text ("font") setting of scope ("player", "gf_party", ...) as { setting, kind, field }.
+function Overrides.CrossFields(scope)
+    local list = crossFields[scope]
+    if list then return list end
+    list = {}
+    local group = IsGroupScope(scope)
+    local mod = M.EditorShell.Module(group and "groupframes" or "unitframes")
+    local seen = {}
+    for _, part in ipairs(mod.adapter.Parts(group and scope:sub(4) or scope)) do
+        for _, setting in ipairs(part.settings) do
+            local kind = setting.barField and "bar" or setting.fontField and "font" or nil
+            local field = setting.barField or setting.fontField
+            if kind and not CROSS_SKIP[field] and not seen[kind .. field] then
+                seen[kind .. field] = true
+                list[#list + 1] = { setting = setting, kind = kind, field = field }
+            end
+        end
+    end
+    crossFields[scope] = list
+    return list
+end
+--- Moves the settings of kinds ({ bar = true, font = true }) from sourceScope to destScope that destScope has. into: the
+--- destination's conf in a private profile (nothing refreshed); nil writes the saved one. declarations: the caller's
+--- cache of resolved rows (setting -> target -> row). Returns how many it moved. The saved copy refreshes the
+--- destination once at the end, not per setting; settle() runs after the writes, before that refresh.
+function Overrides.CrossCopy(sourceScope, destScope, kinds, into, declarations, settle)
+    local source, moved = ScopeConf(sourceScope), 0
+    local dest, font, bar = into or ScopeConf(destScope), false, false
+    for _, item in ipairs(Overrides.CrossFields(sourceScope)) do
+        local known = declarations[item.setting]
+        if not known then
+            known = {}
+            declarations[item.setting] = known
+        end
+        if kinds[item.kind] and TakesSetting(item.setting, item.kind, item.field, destScope, known) then
+            Transfer(destScope, sourceScope, source, item.kind, item.field, dest)
+            moved = moved + 1
+            if item.kind == "font" then font = true else bar = true end
+        end
+    end
+    if settle then settle() end
+    if not into and moved > 0 then RefreshCopied(destScope, font, bar) end
+    return moved
+end
+
 local function CreateStyleCopy(ui)
     local state = { selected = {}, categories = BuildCopyCategories(), declarations = {} }
-    local function Takes(target)
-        local field = state.field
-        if BarTextureField(field) then return true end
-        if field == "barBackgroundTexture" then return IsGroupScope(target) end
-        if field == "purgeOutlineMode" then return target == "target" or target == "focus" end
-        if field == "npcNameRed" or field == "nameNpcClassColor" then return not IsGroupScope(target) end
-        if state.kind == "font" and (OUTLINE_FONT_FIELDS[field] or NAME_FORMAT_FIELDS[field]
-            or field == "nameColorMode" or field == "nameClassColor") then return true end
-        local decl = state.declarations[target]
-        if decl == nil then
-            local resolve = M.EditorSpecs.Row(state.setting, target)
-            decl = resolve and M.EditorSpecs.Resolve(resolve, { ctx = { key = state.setting.page, refreshers = {} },
-                unit = target, scope = target, setting = state.setting, width = 280 }) or false
-            state.declarations[target] = decl
-        end
-        return decl and M.EditorSpecs.Gate(decl, target)
-    end
+    local function Takes(target) return TakesSetting(state.setting, state.kind, state.field, target, state.declarations) end
     -- Whether a destination can take the copy, and the reason it greys when it cannot (UX12 C8-29).
     local function Available(target)
         if target == state.scope then return false, M.Tr("Copies from this frame.") end
@@ -549,19 +640,49 @@ local function OpenStyleCopy(ui, anchor, setting, scope, kind, field, allowed)
     state.popup.Show(anchor)
 end
 
+local ORANGE = { 0.98, 0.74, 0.26, 0.95 }
+-- The unit editor's homes show one link where the parts list showed three buttons: a click takes the Frame Defaults value back,
+-- a right-click shows Set as Frame Default and Copy to below it.
+local function BuildAllFramesLink(holder, UseDefaults, Relayout)
+    local T = M.Theme
+    local link = CreateFrame("Button", nil, holder)
+    link:SetHeight(Heights.buttonCompact)
+    link:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    local icon = link:CreateTexture(nil, "ARTWORK")
+    icon:SetTexture(T.media.historyUndo)
+    icon:SetDesaturated(true)
+    icon:SetVertexColor(ORANGE[1], ORANGE[2], ORANGE[3], 1)
+    icon:SetSize(12, 12)
+    icon:SetPoint("LEFT", link, "LEFT", 0, 0)
+    local caption = T.Font(link, "GameFontHighlightSmall", "", ORANGE, "control")
+    caption:SetPoint("LEFT", icon, "RIGHT", 3, 0)
+    T.SetTranslatedText(caption, "All frames")
+    link._msuf2Label, link._msuf2IconWidth = caption, 15
+    link:SetScript("OnClick", function(_, button)
+        if button ~= "RightButton" then return UseDefaults() end
+        holder.styleMore = not holder.styleMore
+        Relayout()
+    end)
+    link:SetScript("OnEnter", function() caption:SetTextColor(1, 1, 1, 1) end)
+    link:SetScript("OnLeave", function() caption:SetTextColor(ORANGE[1], ORANGE[2], ORANGE[3], ORANGE[4]) end)
+    M.AddTooltip(link, "All frames", "Click: this frame follows All frames again. Right-click: Set in All frames or Copy to…",
+        { hook = true })
+    return link
+end
+
 -- Actions appear directly below any customized bar or text setting. Inherited rows keep ordinary height.
 function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled)
     local kind = setting.barField and "bar" or setting.fontField and "font" or nil
     local field = setting.barField or setting.fontField
     if not kind or not field or field == "bossTargetHighlightEnabled" or field == "aggroMode" or holder:GetHeight() <= 1 then return end
-    local height = holder:GetHeight()
+    local height, homes = holder:GetHeight(), ui.homes ~= nil
     local function Available() return Customized(scope, ScopeConf(scope), kind, field) and enabled() end
     local function LayoutButtons()
         local w, x, y = holder:GetWidth(), 0, 0
         local function Place(button)
             local label = button._msuf2Label
             -- Regular buttons have 12px insets on each side, tabs have 10.
-            local width = math.min(w, M.Theme.MeasureTabWidth(label:GetText(), 0, label) + 4)
+            local width = math.min(w, M.Theme.MeasureTabWidth(label:GetText(), 0, label) + 4 + (button._msuf2IconWidth or 0))
             if x > 0 and x + width > w then x, y = 0, y + ACTION_LINE end
             label:SetWordWrap(false)
             button:SetWidth(width)
@@ -570,20 +691,33 @@ function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled)
             x = x + width + Space.xs
         end
         Place(holder.styleDefault)
+        -- The All frames link stands alone until its right-click asks for the other two actions, on the line below.
+        if homes and not holder.styleMore then return y + ACTION_LINE end
+        if homes then x, y = 0, y + ACTION_LINE end
         Place(holder.styleCopy)
         Place(holder.styleApplyAll)
         return y + ACTION_LINE
     end
+    local function UseDefaults()
+        if M.BlockCombatAction() or not Available() then return end
+        -- The Dispel border also switches the Aura sensor (another profile root): one whole-profile undo step, as its dropdown.
+        M.RunWithHistory(M.Tr("Use All frames"), "style-default:" .. scope .. ":" .. field, function()
+            Transfer(scope, nil, nil, kind, field)
+        end, field ~= "dispelOutlineMode" and scope or nil)
+        ui:RefreshSelection()
+    end
     local function Build()
         local T = M.Theme
-        local reset = T.Button(holder, "Use Frame Defaults", 120, Heights.buttonCompact, { history = false, noSearch = true })
+        local reset = homes and BuildAllFramesLink(holder, UseDefaults, function()
+            if holder.RefreshStyleActions(true) then ui:RefreshSelection() end
+        end) or T.Button(holder, "Use All frames", 120, Heights.buttonCompact, { history = false, noSearch = true })
         local copy = T.Button(holder, "Copy to…", 80, Heights.buttonCompact, { history = false, noSearch = true })
-        local applyAll = T.Button(holder, "Set as Frame Default", 120, Heights.buttonCompact, { history = false, noSearch = true })
-        M.AddTooltip(applyAll, "Set as Frame Default",
-            "Promotes this value to Frame Defaults for all frames that follow defaults. Press Undo to revert.", { hook = true })
+        local applyAll = T.Button(holder, "Set in All frames", 120, Heights.buttonCompact, { history = false, noSearch = true })
+        M.AddTooltip(applyAll, "Set in All frames",
+            "Promotes this value to All frames for all frames that follow defaults. Press Undo to revert.", { hook = true })
         local mark = holder.CreateTexture and holder:CreateTexture(nil, "OVERLAY")
         if mark then
-            mark:SetColorTexture(0.98, 0.74, 0.26, 0.95)
+            mark:SetColorTexture(ORANGE[1], ORANGE[2], ORANGE[3], ORANGE[4])
             mark:SetWidth(2)
             -- In the row's own left inset: further left it stood outside the list, where the scroll area cuts.
             mark:SetPoint("TOPLEFT", holder, "TOPLEFT", -Row.inset, -Row.pad)
@@ -592,23 +726,17 @@ function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled)
         M.MarkRuntimeControlComponent(reset, widget)
         M.MarkRuntimeControlComponent(copy, widget)
         M.MarkRuntimeControlComponent(applyAll, widget)
-        reset:SetScript("OnClick", function()
-            if M.BlockCombatAction() or not Available() then return end
-            M.RunWithHistory(M.Tr("Use Frame Defaults"), "style-default:" .. scope .. ":" .. field, function()
-                Transfer(scope, nil, nil, kind, field)
-            end, scope)
-            ui:RefreshSelection()
-        end)
+        if not homes then reset:SetScript("OnClick", UseDefaults) end
         copy:SetScript("OnClick", function()
             if Available() and not M.BlockCombatAction() then OpenStyleCopy(ui, copy, setting, scope, kind, field, Available) end
         end)
         applyAll:SetScript("OnClick", function()
             if M.BlockCombatAction() or not Available() then return end
-            M.RunWithHistory(M.Format("Set %s as Frame Default", M.Tr(setting.label)), "style-apply-all:" .. scope .. ":" .. field, function()
+            M.RunWithHistory(M.Format("Set %s in All frames", M.Tr(setting.label)), "style-apply-all:" .. scope .. ":" .. field, function()
                 PromoteToDefault(scope, kind, field)
             end)
             if M.ShowStatusFeedback then
-                M.ShowStatusFeedback(M.Format("Saved %s as Frame Default (Undo available)", M.Tr(setting.label)), "ok", 2.0, true)
+                M.ShowStatusFeedback(M.Format("Saved %s in All frames (Undo available)", M.Tr(setting.label)), "ok", 2.0, true)
             end
             ui:RefreshSelection()
         end)
@@ -617,14 +745,16 @@ function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled)
         end)
         holder.styleDefault, holder.styleCopy, holder.styleApplyAll, holder.styleCustomMark = reset, copy, applyAll, mark
     end
-    function holder.RefreshStyleActions()
+    -- relayout: the right-click on the All frames link showed or hid its two actions.
+    function holder.RefreshStyleActions(relayout)
         local show = Available() == true
-        if show == (holder.styleActionsShown == true) then return false end
+        if show == (holder.styleActionsShown == true) and not (relayout and show) then return false end
         if show and not holder.styleCopy then Build() end
         holder.styleActionsShown = show
+        local more = show and (not homes or holder.styleMore) or false
         holder.styleDefault:SetShown(show)
-        holder.styleCopy:SetShown(show)
-        holder.styleApplyAll:SetShown(show)
+        holder.styleCopy:SetShown(more)
+        holder.styleApplyAll:SetShown(more)
         if holder.styleCustomMark then holder.styleCustomMark:SetShown(show) end
         local extra = show and LayoutButtons() or 0
         -- A reason link on a line of its own (UnitEditorRows) keeps the room it took.

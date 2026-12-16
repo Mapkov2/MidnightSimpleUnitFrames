@@ -18,7 +18,7 @@ local function choose(scope, key, value)
     button:Click()
     assert(M.Widgets.IsDropdownOpen(button), "list not opened")
     for _, row in ipairs(mw.world.widgets.frames) do
-        if row._msuf2Owner == button and row._msuf2Value == value and row:IsShown() then row:Click() settle() return end
+        if row._msuf2Owner == button and row._msuf2Value == value and row:IsShown() then row:Click() settle() return button end
     end
     error("missing " .. value)
 end
@@ -31,7 +31,7 @@ local function typeIn(input, value)
 end
 
 -- Build each dropdown once. Renaming a field must leave its selected
--- value visible, and the same field name should describe the undo step.
+-- value visible, and the undo step names the frame, the same field name and the choice the field shows.
 do
     local feedback, previous = nil, M.ShowHistoryFeedback
     M.ShowHistoryFeedback = function(label) feedback = label end
@@ -43,6 +43,9 @@ do
         local prefix = group and "gf_raid." or "player."
         local function field(key, label, expected)
             local _, row = Rows.Find(ui, function(s) return s.savedKey == prefix .. key and s.kind == "dropdown" end)
+            -- A group's Anchor rows sit in the Whole group home's closed Position section: the reveal opens it, as a search pick does.
+            assert(ui:Reveal(scope, "Anchor", row))
+            settle()
             local button = assert(ui.unitEditorWidgets[row.key])
             assert(button._msuf2Title:GetText() == M.Tr(label) and button._msuf2Label:GetText() == M.Tr(expected),
                 scope .. " " .. label .. " lost its initial choice: " .. button._msuf2Label:GetText())
@@ -51,12 +54,15 @@ do
         local topLeft = group and client ~= "Mainline"
         field(group and "anchorPoint" or "point", "Anchor", topLeft and "Top left" or "Center")
         M.ClearHistory()
-        choose(scope, prefix .. (group and "anchorToFrame" or "anchorToUnitframe"), group and "player" or "UIParent")
-        assert(feedback == M.Tr("Attach to"), "wrong target history label: " .. tostring(feedback))
+        local function Named(label, button)
+            return M.ShortenUtf8(M.Tr(group and "Raid" or "Player") .. ", " .. M.Tr(label) .. ": " .. button._msuf2Label:GetText(), 30)
+        end
+        local target = choose(scope, prefix .. (group and "anchorToFrame" or "anchorToUnitframe"), group and "player" or "UIParent")
+        assert(feedback == Named("Attach to", target), "wrong target history label: " .. tostring(feedback))
         assert(M.Undo())
         settle()
-        choose(scope, prefix .. (group and "anchorPoint" or "point"), topLeft and "CENTER" or "TOPLEFT")
-        assert(feedback == M.Tr("Anchor"), "wrong anchor history label: " .. tostring(feedback))
+        local anchor = choose(scope, prefix .. (group and "anchorPoint" or "point"), topLeft and "CENTER" or "TOPLEFT")
+        assert(feedback == Named("Anchor", anchor), "wrong anchor history label: " .. tostring(feedback))
         assert(M.Undo())
         settle()
     end

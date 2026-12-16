@@ -57,11 +57,17 @@ end
 -- Result rules. Each reads the reveal state EditorPilot.RevealResult hands over (page, scope, control, kind and the exact target, plus
 -- id, view and key: the control id, view value and saved key its row match looks for) and either lands the result and returns its
 -- outcome, or rewrites the state and returns nil to leave the row match to RevealResult.
-local function RevealOpacityColor(scope, kind)
+local function RevealOpacityColor(scope, kind, control)
     local ui = Pilot.Open(scope)
+    local heading = kind == "health" and "Health bar" or "Power bar"
+    -- A unit frame's home shows the link in the action strip of its bar's home.
+    if ui and ui.homes then
+        if not M.UnitEditorHomes.Open(ui, heading, ui.partByKey.Opacity) then return false end
+        ui.inspectorPanel:SetVerticalScroll(0)
+        return Flash(Pilot.ActionButton(ui, control))
+    end
     if not ui or not ui:SelectPart("Opacity", true, nil, "basics") then return false end
     ui.inspectorPanel:SetVerticalScroll(0)
-    local heading = kind == "health" and "Health bar" or "Power bar"
     local link = ui.headingActions and ui.headingActions[heading]
     return Flash(link)
 end
@@ -82,7 +88,7 @@ local function RevealUnitResult(state)
             return
         end
         local color = control:match("^menu2%." .. page .. "%.section%.transparency%.colors%.(%a+)$")
-        if color == "health" or color == "resource" then return RevealOpacityColor(scope, color) end
+        if color == "health" or color == "resource" then return RevealOpacityColor(scope, color, control) end
     end
     if kind == "unitAuraWorkspace" then
         local lane = (exact.prepareValue or ""):match("^(%a+)_blacklist$")
@@ -133,11 +139,10 @@ local function RevealCastbarAction(part, control, selector)
     if selector or control == "menu2.opt.castbar.global.timers.preview" then
         return Flash(ui.castPreview and ui.castPreview.typeButton)
     end
-    for _, button in ipairs(ui.actionButtons or {}) do
-        if button:IsShown() and button.action and button.action.control == control then
-            ui.inspectorPanel:SetVerticalScroll(0)
-            return Flash(button)
-        end
+    local button = Pilot.ActionButton(ui, control)
+    if button then
+        ui.inspectorPanel:SetVerticalScroll(0)
+        return Flash(button)
     end
     if ui.body:GetWidth() < 200 then return false, "layout" end
     return false

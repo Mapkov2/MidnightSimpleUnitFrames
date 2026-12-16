@@ -322,7 +322,7 @@ local TIMER_OFFSET_ROWS = {
 local function BuildGameplayTimer(env, timer, stacked)
     local controls = {}
     AttachTextShortcut(timer, "Combat Timer Text Settings", "Combat timer color", "menu:gameplay-timer-color",
-        "gameplay_timer", { "gameplay.timer" }, "Combat Timer Color", "Combat Timer text follows Frame Defaults.")
+        "gameplay_timer", { "gameplay.timer" }, "Combat Timer Color", "Combat Timer text follows All frames.")
     local geo = SectionGeometry(env.ctx, timer, 300)
     local x1, _, w = Columns(stacked, geo)
     AddCards(timer, geo.cardW, stacked and { -38, 306, -360, 238 } or { -38, 180, -232, 150 })
@@ -348,7 +348,7 @@ local function BuildGameplayState(env, state, stacked)
     local controls = {}
     AttachTextShortcut(state, "Combat State Text Settings", "Combat state colors", "menu:gameplay-state-colors",
         "gameplay_state", { "gameplay.enter", "gameplay.leave" }, "Combat State Colors",
-        "Combat Enter/Leave text follows Frame Defaults.")
+        "Combat Enter/Leave text follows All frames.")
     local geo = SectionGeometry(env.ctx, state, 260)
     local x1, x2, w = Columns(stacked, geo)
     AddCards(state, geo.cardW, stacked and { -38, 196, -250, 282 } or { -38, 136, -144, 154 })

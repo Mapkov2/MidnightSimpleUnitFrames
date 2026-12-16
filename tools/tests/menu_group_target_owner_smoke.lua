@@ -185,12 +185,17 @@ Check(not HasOutlineWarning(ui, 3), "the scope switch kept the party warning")
 ui:SetScope("party")
 ui:SelectPart("Target Highlight")
 Check(HasOutlineWarning(ui, 3), "switching back to the party scope lost the warning")
-ui:SelectPart("Whole group")
+-- With homes, the Whole group list row opens its home; its part alone is also listed in Target Highlight's home.
+if ui.homes then M.UnitEditorHomes.Open(ui, "Whole group") else ui:SelectPart("Whole group") end
 Check(not HasOutlineWarning(ui, 3), "another part shows the Target Highlight warning")
 ui:SelectPart("Target Highlight")
 Check(HasOutlineWarning(ui, 3), "selecting Target Highlight again lost the warning")
 -- The warning's button writes the layer it names, in one undo step, and the warning goes.
-local fix = ui.actionButtons[1]
+-- A home lists the actions of all its parts in its strip (homeActionButtons): the warning's button is the one that names the layer.
+local fix = ui.actionButtons and ui.actionButtons[1]
+for _, button in ipairs(ui.homes and ui.homeActionButtons or {}) do
+    if button:IsShown() and button._msuf2Label:GetText() == "Set layer to 3" then fix = button end
+end
 Check(fix and fix:IsShown() and fix._msuf2Label:GetText() == "Set layer to 3", "the warning has no Set layer button")
 party.targetIndicatorLayer = nil
 World.FireScript(fix, "OnClick", "LeftButton")

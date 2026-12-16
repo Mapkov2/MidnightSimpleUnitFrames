@@ -182,7 +182,7 @@ Specs.Late(function()
                     M.RequestUnitDomains("player", "MSUF2_BARS_REALTIME_POWER", { preview = true, power = true, text = true })
                 end }, --[[schema setter: GlobalBars.19]]
                 tip = "Updates the Player power text on every power tick instead of the regular update rate. Only the Player frame "
-                    .. "uses it; set it in Frame Defaults.", tipOpts = "power" } }
+                    .. "uses it; set it in All frames.", tipOpts = "power" } }
     end)
 
     -- The editor shows the "Editing:" scope bar as a tool row (its own header already holds the scope selector).

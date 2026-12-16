@@ -1,6 +1,7 @@
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
-local mw = MenuWorld.Open(root, flavor)
+-- An empty client slash hash: no other addon owns "/rl", so the core registers it.
+local mw = MenuWorld.Open(root, flavor, { beforeCore = function(world) world.env.hash_SlashCmdList = {} end })
 local M, env = mw.M, mw.env
 local dialog, clicks, messages, said = nil, 0, 0, nil
 local show = M.ShowPrompt
@@ -46,5 +47,21 @@ for _, open in ipairs({
     assert(dialog.fixtureKeyboard == true, "Escape does not reach the reload prompt")
     dialog:GetScript("OnKeyDown")(dialog, "ESCAPE")
     assert(not dialog:IsShown() and clicks == before + 1, "Escape reloaded or kept the prompt")
+end
+-- Typed reloads refuse in combat the same way; the client would block the call.
+local typed = 0
+env.ReloadUI = function() typed = typed + 1 end
+local slashReload = assert(env.SlashCmdList.MSUFRELOADUI, "/rl is not registered")
+local dispatch = mw.world.core.SlashCommands.Dispatch
+for _, run in ipairs({ slashReload, function() dispatch("reload") end }) do
+    local warned = messages
+    mw.world.widgets:EnterCombat()
+    run()
+    assert(typed == 0 and messages > warned and tostring(said):find("Not available in combat.", 1, true),
+        "a typed reload ran in combat: " .. tostring(said))
+    mw.world.widgets:LeaveCombat()
+    run()
+    assert(typed == 1, "a typed reload did not run out of combat")
+    typed = 0
 end
 print("Reload clicks retain their dialog through combat and a returning native call: " .. flavor)

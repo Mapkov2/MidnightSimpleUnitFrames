@@ -306,7 +306,7 @@ function Shared.MakeScopeCopyPopup(anchorButton, opts)
         end
         if not popup then
             local rowsPerColumn, categoryTopY, categoryRowHeight, popupHeight = CopyPopupCategoryLayout(opts, #categories)
-            popup = M.CreateMenuPopupPanel(UIParent)
+            popup = M.CreateMenuPopupPanel(UIParent, { solid = true })
             popup:SetSize(opts.width or 420, popupHeight)
             if opts.onlyCategories then popup:SetClampedToScreen(true) end
             PopulateCopyPopup(popup, opts, api, scopes, categories, targets, TargetWidth, RefreshTargets, SetAll,
@@ -314,6 +314,8 @@ function Shared.MakeScopeCopyPopup(anchorButton, opts)
         end
         api.Refresh()
         M.ApplyPopupFramePriority(popup)
+        -- On UIParent, at the menu's scale (as the Copy window).
+        if M.frame then popup:SetScale(M.frame:GetEffectiveScale() / UIParent:GetEffectiveScale()) end
         popup:ClearAllPoints()
         popup:SetPoint("TOPRIGHT", anchor or anchorButton, "BOTTOMRIGHT", 0, -8)
         popup:Show()

@@ -291,14 +291,14 @@ local layerGradient = { { head = "gradientenabled", rows = "gradient_direction.u
 local blocks = {
     Castbar = { { title = "Colors", head = "playerCastbarOverrideEnabled", rows = "playerCastbarOverrideMode playerCastbarOverrideB" } },
     Health = {
-        { title = "Color and fill", rows = "healthColorMode healthBarTexture verticalFillBars slantedBarDirection healthTenths" },
+        { title = "Color and fill", rows = "healthColorMode healthBarColor healthBarTexture verticalFillBars slantedBarDirection healthTenths" },
         { title = "Health change", rows = "healthLossStyle healthGainStyle healthEdgeStyle" },
         { title = "Gradient and gloss", head = "enableGradient", promote = true,
             rows = "gradientStrength gradientDirUp gradientDirLeft gradientDirRight gradientDirDown" },
         { title = "Gradient and gloss", head = "healthGlossEnabled", rows = "healthGlossStrength" },
         { title = "Maximum-health loss", head = "tempMaxHealthEnabled",
             rows = "tempMaxHealthTexture tempMaxHealthOpacity tempMaxHealthBackgroundOpacity tempMaxHealthColor" },
-        { title = "Frame Defaults", rows = "hlOverride" },
+        { title = "All frames", rows = "hlOverride" },
     },
     Power = {
         { head = "powerBarDetached", rows = "" },
@@ -419,6 +419,10 @@ local function BlockOf(part)
         part.blockOf, part.blockListed = of, listed
     end
     return of
+end
+-- The block of each row of a part with blocks (nil for a part without): the unit editor's homes order a section's rows by it.
+function Sections.BlockOf(part)
+    if blocks[part.key] then return BlockOf(part) end
 end
 -- Lead (unlisted Basics rows), blocked (in block order) and rest (unlisted others); then what Basics shows and what only
 -- the full list shows. A Basics row stays in Basics, so does every row of a promoting block.
@@ -568,6 +572,9 @@ local function Govern(ui, part, entries)
     end
     return entries
 end
+-- The unit and group editors' homes lead a section's rows the same way: Governs says whether a part has such a switch here.
+function Sections.Governs(ui, part) return governed[ui.ctx.key .. "/" .. part.key] ~= nil end
+Sections.Govern = Govern
 local timerGroups = {
     hideBlizzard = "Visibility", showUnderNumbers = "Visibility", ownSize = "Size", width = "Size", height = "Size",
     lowWarning = "Low timer warning", warningPercent = "Low timer warning", labelPosition = "Label", labelSize = "Label",

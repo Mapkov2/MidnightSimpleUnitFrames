@@ -373,6 +373,8 @@ local function InterruptedDrag(ui, preview, part, driver, from, to, prefix)
     preview:GetScript("OnEvent")(preview, "PLAYER_REGEN_DISABLED")
     assert(not driver._handle and not M.IsHistoryCapturing(), from .. " drag entered combat")
     combatLocked = false
+    -- Combat ends as in the client: the runtime apply the cut drag queued runs now.
+    mw.world.widgets:FireEvent("PLAYER_REGEN_ENABLED")
     M.FlushDeferredHistory()
     Release()
     Undo()
@@ -592,6 +594,33 @@ end
 group = Rows.Open(mw, "raid").groupBox
 Settle()
 ExerciseQuickControls(group)
+
+-- Escape closes a preview popup only, from its first opening on: a new frame is already shown, and the
+-- client reads key propagation after the key handler.
+do
+    local helpers, create = M.PreviewHelpers, M.CreateMenuPopupPanel
+    local propagate, keyboard
+    M.CreateMenuPopupPanel = function(...)
+        local frame = create(...)
+        MenuWorld.FireVisibilityScripts(frame)
+        frame.SetPropagateKeyboardInput = function(_, value) propagate = value end
+        frame.EnableKeyboard = function(_, value) keyboard = value end
+        return frame
+    end
+    helpers._previewControlsHelpPopup = nil
+    local popup = helpers.ShowPreviewControlsHelp(group)
+    M.CreateMenuPopupPanel = create
+    assert(popup:IsShown() and keyboard == true and propagate == true, "a new preview popup does not listen for Escape")
+    popup:GetScript("OnKeyDown")(popup, "A")
+    assert(popup:IsShown() and propagate == true, "preview popup kept a game key")
+    popup:GetScript("OnKeyDown")(popup, "ESCAPE")
+    assert(not popup:IsShown() and propagate == false, "Escape on a preview popup also closes the menu")
+    combatLocked, propagate = true, nil
+    popup:Show()
+    assert(keyboard == false and propagate == nil, "preview popup changed key propagation in combat")
+    combatLocked = false
+    popup:Hide()
+end
 
 local schema = M.EnsureDB()
 local marker = schema.player.nameOffsetX

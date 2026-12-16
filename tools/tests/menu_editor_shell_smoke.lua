@@ -493,6 +493,241 @@ do
 end
 print(("PASS editor shell %s: 400 settings, %d rows built, zero setting writes"):format(client or "Mainline", builds))
 
+-- Independent inventory of the former Swing Timers controls, including colors that used to live in palettes.
+if client ~= "Forever" then
+    assert(not M.PageDescriptor("swingtimers") and not M.SwingTimerPreview and not mw.core.SwingTimer)
+else
+    assert(M.SelectPage("swingtimers"))
+    mw:RunTimers()
+    local ui = assert(M.cache.swingtimers.editorUI, "Swing Timers must use the editor shell")
+    ui.body:SetSize(1350, 620)
+    ui:Layout()
+    local fields = {
+        ["Whole bar"] = "display fill direction opacity width height scale x y", ["When shown"] = "enabled visibility",
+        Bar = "texture color", Background = "backgroundTexture backgroundColor backgroundOpacity", Border = "borderColor borderSize",
+        Name = "title", Time = "time font fontSize outline textAlign textX textY textColor", ["Out of range"] = "reachCheck reachOpacity reachColor",
+    }
+    local expected, seen, total = { ["swingTimers.enabled"] = "Whole bar" }, {}, 0
+    for _, hand in ipairs({ "main", "off", "ranged" }) do
+        assert(ui:SetScope(hand))
+        local function Expect(home, keys)
+            for key in keys:gmatch("%S+") do expected["swingTimers." .. hand .. "." .. key] = home end
+        end
+        for home, keys in pairs(fields) do Expect(home, keys) end
+        if hand == "main" then
+            Expect("Whole bar", "offhandLane")
+            Expect("Next swing", "nextSwingCue nextSwingColor nextSwingText nextSwingAttackColors")
+            for _, id in ipairs({ 78, 845, 6807, 2973 }) do Expect("Next swing", "nextSwingLabel" .. id .. " nextSwingColor" .. id) end
+        end
+        local inHand = {}
+        assert(#ui.homes == (hand == "main" and 9 or 8))
+        for _, home in ipairs(ui.homes) do
+            assert(M.UnitEditorHomes.Open(ui, home.key))
+            for _, item in ipairs(M.UnitEditorHomes.Settings(ui, home)) do
+                local setting = item.setting
+                local path = setting.savedKey
+                if path then
+                    assert(not inHand[path], "duplicate in " .. hand .. ": " .. path)
+                    inHand[path] = true
+                    assert(expected[path] == home.key, path .. " in " .. home.key)
+                    assert(not seen[path] or path == "swingTimers.enabled" and seen[path] == setting, "duplicate " .. path)
+                    if not seen[path] then total = total + 1 end
+                    seen[path] = setting
+                    assert(ui:Reveal(hand, item.part.key, setting), "failed reveal " .. path)
+                    -- A color sits behind its part's color dots (no row): the reveal ends on them.
+                    local dots = ui.colorDots and ui.colorDots[setting]
+                    if dots then
+                        assert(dots:IsVisible() and not ui.unitEditorWidgets[setting.key], "hidden dots " .. path)
+                    else
+                        local widget = assert(ui.unitEditorWidgets[setting.key], "unbuilt " .. path)
+                        assert(widget:IsVisible(), "hidden " .. path)
+                        assert(widget._msuf2CommandAction.settingKey == path, "wrong binding " .. path)
+                    end
+                    assert(ui.homeKey == home.key, "wrong landing " .. path)
+                end
+            end
+        end
+    end
+    for path in pairs(expected) do assert(seen[path], "lost " .. path) end
+    assert(total == 104, total)
+    local view = M.GetPersistentMenuStateTable("editorView")
+    local saved = view.order
+    for _, order in ipairs({ "right", "center", "first", "settingsPreviewParts", "previewPartsSettings", "previewSettingsParts" }) do
+        view.order = order
+        ui:Layout()
+        assert(ui.columns.order == order and not ui.columns.stacked and ui.homeKey == "Out of range")
+    end
+    ui.body:SetSize(600, 900)
+    ui:Layout()
+    assert(ui.columns.stacked and ui.scope == "ranged" and ui.homeKey == "Out of range")
+    view.order = saved
+    ui.body:SetSize(1350, 620)
+    ui:Layout()
+    local preview, swing = ui.preview, mw.core.SwingTimer
+    local function Click(button)
+        assert(button:IsVisible())
+        World.FireScript(button, "OnClick", "LeftButton")
+        mw:RunTimers()
+    end
+    local function Find(hand, key)
+        local path = "swingTimers." .. hand .. "." .. key
+        local _, opened, focused, exact = M.SearchBridge.OpenSearchTarget("swingtimers", key, nil, nil, nil,
+            { pageKey = "swingtimers", settingKey = path, controlId = seen[path].control })
+        assert(opened and focused and exact and ui.scope == hand and ui.homeKey == expected[path], path)
+        return assert(ui.unitEditorWidgets[seen[path].key])
+    end
+    local initial = swing.Get("off", "width")
+    local width = Find("off", "width")
+    World.FireScript(width, "OnEditFocusGained")
+    width:SetText("1200")
+    World.FireScript(width, "OnEnterPressed")
+    assert(swing.Get("off", "width") == 1200, "four-digit entry failed")
+    World.FireScript(width, "OnEditFocusGained")
+    width:SetText("8")
+    World.FireScript(width, "OnEscapePressed")
+    assert(swing.Get("off", "width") == 1200, "Escape saved an edit")
+    Click(preview.bar.resetButton)
+    Click(preview.axes.width.plusButton)
+    assert(swing.Get("off", "width") == initial + 1)
+    Click(preview.bar.resetButton)
+    assert(swing.Get("off", "width") == swing.Default("off", "width"))
+    Click(preview.samples.ranged.selectButton)
+    assert(ui.scope == "ranged" and preview.selected == "ranged")
+    for i, scene in ipairs({ "Fighting", "Next swing", "Out of range", "Waiting" }) do
+        Click(preview.sceneButtons[i])
+        assert(preview.scene == scene)
+        if i == 2 then assert(preview.samples.main.Cue:IsShown()) end
+        if i == 3 then assert(preview.samples.ranged.Bar:GetValue() > 0, "missing ranged fill") end
+        if i == 4 then assert(preview.samples.main.Bar:GetValue() == 0) end
+    end
+    Click(preview.samples.main.selectButton)
+    assert(ui.scope == "main")
+    for key, value in pairs({ backgroundOpacity = 37, borderSize = 6 }) do
+        local command = Find("main", key)._msuf2CommandAction
+        command.set(value)
+        local part = ui.partByKey[expected["swingTimers.main." .. key]]
+        assert(ui:Reveal("main", part.key, part.presence))
+        local switch = ui.unitEditorWidgets[part.presence.key]
+        Click(switch)
+        assert(swing.Get("main", key) == 0, key)
+        Click(switch)
+        assert(swing.Get("main", key) == value, key)
+        command.set(value - 1)
+        command.set(0)
+        Click(switch)
+        assert(swing.Get("main", key) == value - 1, "slider lost " .. key)
+    end
+    local style = Find("main", "display")
+    assert(style._msuf2TileFace and #style.buttons == 2)
+    assert(ui.homesHint:GetParent() == preview.canvas)
+    Click(style.buttons[2])
+    assert(swing.Get("main", "display") == "text" and not preview.samples.main.Bar:IsShown())
+    Click(style.buttons[1])
+    assert(swing.Get("main", "display") == "bar" and preview.samples.main.Bar:IsShown())
+    local palette = ui.unitEditorWidgets[preview.fields.main.palette.key]
+    assert(palette._msuf2TileFace and #palette.buttons == 6)
+    local original = swing.Get("main", "color")
+    local originalBack = swing.Get("main", "backgroundColor")
+    local originalEdge = swing.Get("main", "borderColor")
+    local function IsOriginal()
+        return mw.core.ProfileFields.Equal(original, swing.Get("main", "color"))
+            and mw.core.ProfileFields.Equal(originalBack, swing.Get("main", "backgroundColor"))
+            and mw.core.ProfileFields.Equal(originalEdge, swing.Get("main", "borderColor"))
+    end
+    Click(palette.buttons[2])
+    assert(palette._msuf2CommandAction.get() == "Midnight Blue")
+    assert(M.Undo() and IsOriginal(), "palette did not undo all three colors together")
+    assert(M.Redo() and palette._msuf2CommandAction.get() == "Midnight Blue", "palette redo")
+    Click(palette.buttons[6])
+    assert(IsOriginal(), "lost custom colors")
+    Click(ui.headerAction)
+    local popup = assert(ui.copyPopup.GetPopup())
+    Click(popup._runBtn)
+    assert(swing.Get("off", "borderSize") == 5 and not popup:IsShown())
+    local oldPrompt, accept = M.ShowPrompt
+    M.ShowPrompt = function(_, opts) accept = opts.onAccept end
+    Click(ui.headerSecondaryAction)
+    M.ShowPrompt = oldPrompt
+    assert(accept() and swing.Get("main", "borderSize") == swing.Default("main", "borderSize"))
+    assert(swing.Get("off", "borderSize") == 5, "reset changed another hand")
+    -- One reset restyles the live bars once; a confirmation answered after the menu closed resets nothing.
+    local applies, apply = 0, swing.Apply
+    swing.Apply = function(...) applies = applies + 1 return apply(...) end
+    M.ShowPrompt = function(_, opts) accept = opts.onAccept end
+    Click(ui.headerSecondaryAction)
+    assert(accept())
+    swing.Apply = apply
+    assert(applies == 1, "reset applied the module " .. applies .. " times")
+    swing.Set("main", "width", 503)
+    Click(ui.headerSecondaryAction)
+    M.ShowPrompt = oldPrompt
+    M.frame:Hide()
+    assert(not accept() and swing.Get("main", "width") == 503, "reset ran after the menu closed")
+    M.frame:Show()
+    assert(M.SelectPage("swingtimers"))
+    mw:RunTimers()
+    -- "Only the number" always shows the time: Time reads on there and its rows stay open.
+    local timePart, adapter = ui.partByKey.Time, ui.mod.adapter
+    swing.Set("main", "time", false)
+    Click(style.buttons[2])
+    assert(adapter.Presence(timePart, "main") == true and not adapter.CanToggle(timePart, "main"), "number-only time reads off")
+    Click(style.buttons[1])
+    assert(adapter.Presence(timePart, "main") == false and adapter.CanToggle(timePart, "main"))
+    swing.Set("main", "time", true)
+    -- Next swing off shows no queued attack; a number-only ranged bar keeps its number; no Snap that dragging ignores.
+    swing.Set("main", "nextSwingCue", false)
+    preview.ShowScene("Next swing")
+    assert(not preview.samples.main.Cue:IsShown(), "queued attack shown while Next swing is off")
+    swing.Set("main", "nextSwingCue", true)
+    preview.ShowScene("Fighting")
+    swing.Set("ranged", "display", "text")
+    preview.Paint()
+    assert(preview.samples.ranged.Time:IsShown() and preview.samples.ranged.Time:GetText() ~= "", "number-only ranged vanished")
+    swing.Set("ranged", "display", "bar")
+    assert(not preview.bar.snap, "Snap does not reach Swing Timer dragging")
+    -- What a switch and My colors bring back belongs to the profile it was seen in.
+    local db = M.EnsureDB()
+    local profileA = db.swingTimers
+    local border = ui.partByKey.Border
+    Find("main", "borderSize")._msuf2CommandAction.set(7)
+    assert(ui:Reveal("main", "Border", border.presence))
+    local borderSwitch = ui.unitEditorWidgets[border.presence.key]
+    Click(borderSwitch)
+    local mine = { 0.1, 0.2, 0.3 }
+    swing.Set("main", "color", mine)
+    Click(palette.buttons[2])
+    db.swingTimers = { enabled = profileA.enabled }
+    assert(swing.Get("main", "borderSize") == swing.Default("main", "borderSize"), "second profile not in use")
+    M.Refresh()
+    mw:RunTimers()
+    Find("main", "borderSize")._msuf2CommandAction.set(3)
+    assert(ui:Reveal("main", "Border", border.presence))
+    Click(borderSwitch)
+    swing.Set("main", "color", { 0.9, 0.9, 0.1 })
+    Click(palette.buttons[3])
+    db.swingTimers = profileA
+    M.Refresh()
+    mw:RunTimers()
+    assert(ui:Reveal("main", "Border", border.presence))
+    Click(borderSwitch)
+    assert(swing.Get("main", "borderSize") == 7, "border came back with another profile's thickness")
+    Click(palette.buttons[6])
+    assert(mw.core.ProfileFields.Equal(swing.Get("main", "color"), mine), "My colors lost this profile's colors")
+    assert(M.SelectPage("home"))
+    mw:RunTimers()
+    assert(M.activeKey == "home")
+    local paints, originalPaint = 0, swing.PaintMenuPreview
+    swing.PaintMenuPreview = function(...) paints = paints + 1 return originalPaint(...) end
+    preview.Paint()
+    assert(paints == 0, "hidden preview painted")
+    assert(M.SelectPage("swingtimers"))
+    mw:RunTimers()
+    assert(paints > 0 and preview.samples.main:IsVisible(), "preview did not reopen")
+    swing.PaintMenuPreview = originalPaint
+    assert(M.SelectPage("home"))
+    print("PASS Swing Timers: 104 settings, three hands, all six orders and stacked")
+end
+
 -- The vertical preview docks are independent of every horizontal editor order.
 if client == "Forever" then
     local view = M.GetPersistentMenuStateTable("editorView")
@@ -501,8 +736,13 @@ if client == "Forever" then
         assert(#items == 2)
         choose, checked = callback, current
     end
+    M.RegisterPage("dock_contract", { title = "Preview", build = function(ctx)
+        local builder = M.Widgets.PageBuilder(ctx)
+        local _, toolbar, record = M.Widgets.FixedPreviewSection(ctx, builder, { title = "Preview", height = 180 })
+        M.EditorShell.DockLayout(toolbar, record, toolbar)
+    end })
     local function Dock(below)
-        assert(M.SelectPage("swingtimers"))
+        assert(M.SelectPage("dock_contract"))
         mw:RunTimers()
         local dock = assert(M.scrollFrame._msuf2StickyPageHeaders[1])
         assert(dock.active and dock.section:IsShown())

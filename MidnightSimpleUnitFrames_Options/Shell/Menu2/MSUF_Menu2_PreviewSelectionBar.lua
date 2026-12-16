@@ -327,6 +327,39 @@ local function PaintLabel(box, bar, text, color)
     end
 end
 
+-- A frame-size provider with Reset (the unit frame) makes the frame's bar a size bar: Width, Height and Reset size in the slot X/Y
+-- leave free; the bar still names what is selected (a region mark's title).
+local function SizeCaption(box, controls, text)
+    controls.title:SetText(Tr(box, text))
+    local w = math.max(8, math.ceil(controls.title:GetStringWidth()) + 2)
+    controls.titleHolder:SetWidth(w)
+    controls:SetWidth(controls.baseWidth + w - 8)
+end
+local function PaintSizeBar(box, bar, frame, enabled)
+    local on = frame ~= nil and frame.Reset ~= nil
+    local reset = bar.resetButton
+    if bar.sizeLook ~= on then
+        bar.sizeLook = on
+        for _, controls in ipairs({ bar.axisW, bar.axisH }) do controls.baseWidth = controls.baseWidth or controls:GetWidth() end
+        SizeCaption(box, bar.axisW, on and "Width" or "W")
+        SizeCaption(box, bar.axisH, on and "Height" or "H")
+        local T = Theme(box)
+        if reset and T then
+            T.SetTranslatedText(reset._msuf2Label, on and "Reset size" or "Reset position")
+            if T.FitButtonWidth then T.FitButtonWidth(reset, 60, 160) end
+        end
+        bar:LayoutFields()
+    end
+    if not on then return end
+    if reset then
+        local want = enabled == true and not ConfigLocked()
+        reset:Show()
+        -- A part switch paints the bar again: a button that keeps its state is not repainted.
+        if reset:IsEnabled() ~= want then reset:SetEnabled(want) end
+        reset:SetAlpha(1)
+    end
+end
+
 function SB.Refresh(box)
     local bar = box and box._msuf2SelectionBar
     if not bar then return end
@@ -363,7 +396,7 @@ function SB.Refresh(box)
         bar.editX:SetText(movable and tostring(Round(box, x)) or "")
         bar.editY:SetText(movable and tostring(Round(box, y)) or "")
     end
-    bar:MSUF2SetEnabled(handle ~= nil and not ConfigLocked(), frame ~= nil)
+    bar:MSUF2SetEnabled(handle ~= nil and not ConfigLocked(), frame ~= nil, bar.axisW ~= nil and frame ~= nil and frame.Reset ~= nil)
     if handle and not movable then bar:MSUF2SetAxesEnabled(false) end
     if bar.axisW then
         ShowFrameAxis(bar.axisW, frame, width, frameEnabled, editing)
@@ -386,6 +419,7 @@ function SB.Refresh(box)
         end
         if text then sample:SetEnabled(not ConfigLocked()) end
     end
+    if bar.axisW and (frame ~= nil and frame.Reset ~= nil or bar.sizeLook) then PaintSizeBar(box, bar, frame, frameEnabled) end
     RefreshQuick(box, bar.quick, handle)
     bar:MSUF2SetSelected(movable)
     if movable and handle ~= bar._msuf2AttentionHandle then bar:MSUF2PulseAxes() end
@@ -530,7 +564,7 @@ function SB.BindNumberSelection(edit)
     edit:HookScript("OnEditFocusGained", SelectValue)
     edit:HookScript("OnMouseUp", FinishSelection)
 end
-local function BuildAxis(box, bar, axis, caption, anchor, gap)
+local function BuildAxis(box, bar, axis, caption, anchor, gap, provider)
     local T = Theme(box)
     local colors = (T and T.colors) or {}
     local controls = PixelLayoutLeaf(CreateFrame("Frame", nil, bar))
@@ -548,7 +582,9 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap)
         btn.fs:SetText(glyph)
         -- Same control role as the axis value and checkbox labels.
         if T and T.ApplyMenuFont then T.ApplyMenuFont(btn.fs, 0, "control") end
-        btn:SetScript("OnClick", function() StepAxis(box, axis, delta) end)
+        btn:SetScript("OnClick", function()
+            if provider then provider.Step(axis, delta) else StepAxis(box, axis, delta) end
+        end)
         return btn
     end
 
@@ -570,7 +606,7 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap)
     edit:SetJustifyH("RIGHT")
     edit.isSize = axis ~= "x" and axis ~= "y"
     if edit.isSize then edit:SetNumeric(true) end
-    edit:SetMaxLetters(edit.isSize and 3 or 6)
+    edit:SetMaxLetters(provider and 6 or edit.isSize and 3 or 6)
     -- Slim insets keep a signed/fractional offset ("-123.5") inside the 44 box.
     if edit.SetTextInsets then edit:SetTextInsets(2, 3, 0, 0) end
     if T and T.SkinEditBox then T.SkinEditBox(edit) end
@@ -584,9 +620,11 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap)
     SB.BindNumberSelection(edit)
     local function FinishAxis(self, submit)
         if not self._msuf2Focused then return end
-        local valid = submit and MatchesAxisTarget(box, self)
+        local valid = submit and (provider and self.unit == box.key and self.profile == MSUF_DB and box:IsVisible()
+            or not provider and MatchesAxisTarget(box, self))
         self._msuf2Focused, self.profile, self.handle = nil, nil, nil
-        if valid then CommitAxis(box, axis, self:GetText()) else SB.Refresh(box) end
+        if provider then provider.Commit(axis, valid and self:GetText() or nil)
+        elseif valid then CommitAxis(box, axis, self:GetText()) else SB.Refresh(box) end
     end
     edit:SetScript("OnEscapePressed", function(self)
         FinishAxis(self, false)
@@ -598,6 +636,12 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap)
     end)
     edit:SetScript("OnEditFocusLost", function(self) FinishAxis(self, true) end)
     edit:SetScript("OnTabPressed", function(self)
+        if provider then
+            FinishAxis(self, true)
+            self:ClearFocus()
+            provider.Tab(axis, IsShiftKeyDown())
+            return
+        end
         local valid, handle, back = MatchesAxisTarget(box, self), self.handle, IsShiftKeyDown()
         FinishAxis(self, true)
         self:ClearFocus()
@@ -638,6 +682,9 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap)
     if axis == "x" or axis == "y" then AddPulse(controls, T) end
     return edit, controls
 end
+
+SB.BuildAxis = BuildAxis
+SB.ShowValue = ShowValue
 
 local function QuickButton(box, parent, text, width)
     local theme = Theme(box)
@@ -806,7 +853,9 @@ end
 
 local function AttachBarTooltips(box, bar, resetBtn, editX, editY)
     if not M.AddTooltip then return end
-    M.AddTooltip(resetBtn, "Reset position", "Puts the selected part back to its default position.", { hook = true })
+    M.AddTooltip(resetBtn, function() return bar.sizeLook and "Reset size" or "Reset position" end, function()
+        return bar.sizeLook and "Puts this frame back to its default width and height." or "Puts the selected part back to its default position."
+    end, { hook = true })
     M.AddTooltip(editX, "X", "Moves the selected part left or right. Positive values move right. Arrow keys and dragging move it too.",
         { hook = true })
     M.AddTooltip(editY, "Y", "Moves the selected part up or down. Positive values move up. Arrow keys and dragging move it too.",
@@ -827,6 +876,15 @@ local function ResetSelectedOffset(box)
         Call(box, "WriteOffsets", box, handle, dx, dy or 0, "PREVIEW_RESET_OFFSET")
     end
     Call(box, "UpdateHint", box, handle)
+    SB.Refresh(box)
+end
+
+-- The size bar's Reset puts the frame's width and height back; otherwise Reset puts the selected part's offset back.
+local function ResetClicked(box, bar)
+    local frame = bar.sizeLook and FrameProvider(box)
+    if not frame then return ResetSelectedOffset(box) end
+    if ConfigLocked() then return end
+    frame.Reset(box)
     SB.Refresh(box)
 end
 
@@ -888,7 +946,7 @@ function SB.Create(box, deps)
             self.axisW:ClearAllPoints()
             if wrapFrame then self.axisW:SetPoint("TOPLEFT", self, "TOPLEFT", 10, -52)
             -- Past X/Y's slot, not Y's edge: X/Y grow with a selected element and W/H stay put.
-            else self.axisW:SetPoint("LEFT", self.axisX, "LEFT", AXIS_PAIR_WIDTH, 0) end
+            else self.axisW:SetPoint("LEFT", self.axisX, "LEFT", self.sizeLook and 0 or AXIS_PAIR_WIDTH, 0) end
         end
         if self.axisSize then
             self.axisSize:ClearAllPoints()
@@ -909,7 +967,7 @@ function SB.Create(box, deps)
     if T and T.FitButtonWidth then T.FitButtonWidth(resetBtn, 60, 160) end
     if openBtn and openBtn:IsShown() then resetBtn:SetPoint("RIGHT", openBtn, "LEFT", -6, 0)
     else resetBtn:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -8, -3) end
-    resetBtn:SetScript("OnClick", function() ResetSelectedOffset(box) end)
+    resetBtn:SetScript("OnClick", function() ResetClicked(box, bar) end)
     bar.openButton, bar.resetButton = openBtn, resetBtn
     AttachBarTooltips(box, bar, resetBtn, editX, editY)
     -- A surface with no position to go back to passes ResetOffsets = false (the castbar grips): the button stays hidden.
@@ -931,16 +989,19 @@ function SB.Create(box, deps)
         ShadeAxis(stepY, enabled)
     end
 
-    -- frameSelected: the frame provider answers, so no element offset is there to reset.
-    function bar:MSUF2SetEnabled(enabled, frameSelected)
+    -- frameSelected: the frame provider answers, so no element offset is there to reset. sizeBar: the frame's size bar shows its
+    -- Reset size button (PaintSizeBar), so it is left as it is, not greyed and hidden first.
+    function bar:MSUF2SetEnabled(enabled, frameSelected, sizeBar)
         enabled = enabled == true
         if self.openButton then Shade(self.openButton, enabled) end
-        if self.resetButton then
+        if self.resetButton and not sizeBar then
             Shade(self.resetButton, enabled)
             self.resetButton:SetShown(not frameSelected)
         end
-        if self.positionHint and self.positionHint:IsShown() ~= (frameSelected == true) then
-            self.positionHint:SetShown(frameSelected == true)
+        -- The size bar's W/H take the hint's place; X/Y follow the selection on their own (a size bar hid the hint, not X/Y).
+        local hint = frameSelected == true and not sizeBar
+        if self.positionHint and self.positionHint:IsShown() ~= hint then self.positionHint:SetShown(hint) end
+        if self.positionHint and self.axisX:IsShown() == (frameSelected == true) then
             self.axisX:SetShown(not frameSelected)
             self.axisY:SetShown(not frameSelected)
         end
@@ -990,8 +1051,8 @@ function SB.SetFrameSize(box, provider)
         hint:SetWordWrap(false)
         local theme = Theme(box)
         if theme and theme.StyleFontString then theme.StyleFontString(hint, theme.colors.muted, 0) end
-        hint:SetText(Tr(box, "X/Y in Edit Mode (top right)"))
-        if hint:GetStringWidth() > AXIS_PAIR_WIDTH - 12 then hint:SetText("X/Y  ›  " .. Tr(box, "Edit Mode")) end
+        hint:SetText(Tr(box, "X/Y: Move things on my screen (top right)"))
+        if hint:GetStringWidth() > AXIS_PAIR_WIDTH - 12 then hint:SetText("X/Y  ›  " .. Tr(box, "Move things on my screen")) end
         hint:SetWidth(AXIS_PAIR_WIDTH - 12)
         hint:Hide()
         bar.positionHint = hint

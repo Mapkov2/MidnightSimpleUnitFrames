@@ -330,6 +330,11 @@ local function CheckNameFormat(ui, scope, key)
     ui.inspectorPanel:SetSize(310, 430)
     ui:Layout()
     mw:RunTimers()
+    -- A home lists a closed section's rows once it opens.
+    if ui.homes then
+        World.OpenSections(ui)
+        mw:RunTimers()
+    end
     local rows = {}
     local prefix = "menu2.opt.fonts.global.name.shortening."
     for _, row in ipairs(ui.partByKey[key].settings) do

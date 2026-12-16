@@ -68,6 +68,11 @@ end
 local function Row(ui, label)
     for _, entry in ipairs(ui.entries) do
         if entry.setting and entry.setting.label == label then return ui.currentRows.widgets[entry.setting.key], entry.setting end
+        -- In the unit editor's homes a styled section's rows are its tile group's.
+        local holder = entry.custom and ui.currentRows.widgets[entry.custom.key]
+        for _, tile in ipairs(holder and holder.entries or {}) do
+            if tile.setting.label == label then return tile.frame, tile.setting end
+        end
     end
     error("no row labelled " .. label .. " in " .. ui.scope .. " > " .. ui.inspectedKey)
 end
@@ -82,6 +87,13 @@ do
     local Entries = M.UnitEditorSections.Entries
     M.UnitEditorSections.Entries = function(...)
         local entries = Entries(...)
+        for _, entry in ipairs(entries) do entry.block = nil end
+        return entries
+    end
+    -- A unit frame lists a home's entries (UnitEditorHomes), cleared the same way.
+    local HomeEntries = M.UnitEditorHomes.Entries
+    M.UnitEditorHomes.Entries = function(...)
+        local entries = HomeEntries(...)
         for _, entry in ipairs(entries) do entry.block = nil end
         return entries
     end
@@ -107,7 +119,7 @@ do
     core.Translate = Translate
     Show(ui, "player", "Health")
     assert(Row(ui, "Health strength").needsLine.needs == "Needs Health gradient ›", "the English line did not come back")
-    M.UnitEditorSections.Entries = Entries
+    M.UnitEditorSections.Entries, M.UnitEditorHomes.Entries = Entries, HomeEntries
     db.player.hlOverride = false
 end
 
@@ -265,7 +277,9 @@ do
             assert(mode.savedKey == "gf_" .. scope .. ".gfBarMode")
             group.unitEditorWidgets[mode.key]._msuf2CommandAction.set("dark")
             mw:RunTimers()
-            local swatch = group.inPalette[color]
+            -- A home lists no part palette: the color is its own row, enabled once the mode allows it.
+            if group.homes then assert(group.unitEditorWidgets[color.key]:IsEnabled(), "the color row stays grey after changing mode") end
+            local swatch = (group.inPalette or M.EditorRows.InPalette(group, { color }))[color]
             assert(swatch and swatch.enabled() and conf.gfBarMode == "dark", "color missing from palette after changing mode")
             swatch.set(.23, .42, .61)
             assert(conf.gfDarkR == .23 and other.gfBarMode == oldMode and other.gfDarkR == oldRed, "group color leaked")
@@ -283,7 +297,7 @@ do
         -- UX12 C8-04: the one shared Animate new icons greys on each lane and links to its home in Frame Defaults.
         Show(group, "raid", "Buffs")
         local holder, animate = Row(group, "Animate new icons")
-        local home = M.Format("Set in %s ›", M.Tr("Frame Defaults"))
+        local home = M.Format("Set in %s ›", M.Tr("All frames"))
         local why = W.DisabledReasonText(group.unitEditorWidgets[animate.key])
         assert(why == home, "a lane's Animate new icons does not say it is set in Frame Defaults: " .. tostring(why))
         local line = holder.needsLine
@@ -337,23 +351,16 @@ Allow("any one of the Show on castbar switches unlocks them, so there is " .. NO
     "Anchor|Indicator style|Indicator size|Auto-size to castbar height|Interrupt availability markers"
     .. "|Shade cast time after interrupts recover|X offset|Y offset", "all frames")
 Allow("the Offline Members switch or Fade offline members unlocks it, so there is " .. NO_SINGLE, "Opacity", "Offline", "mythicraid|party|raid")
-Allow("the castbar the colors page's Editing selector names gates it, a selector outside this part", "Castbar", "Target text color")
 Allow("the selected indicator's own switch lives in the indicator list, not in this part", "Status icons",
     "Preview status icons (advanced)|Raid group style|Color by level difficulty|Color by threat|Background|DPS|Healer|Tank")
 -- (UX12 C8-05: the Corner indicators Custom spell rows name the selected slot and its Custom choice, so they need no rule here.)
-Allow("it needs a resource mark (Add resource mark) and that mark's mode, so there is " .. NO_SINGLE, "Resource marks",
-    "Mark and threshold color|Resource value|Spell ID, link or name")
+-- (The Resource marks color sits behind its section's dots, whose grey state says why; its other rows say "Add a resource mark first.")
 -- Does not apply to this frame. (UX12 C8-06 / C8-11: the boss target border, the group threat roles and the purge border are no rows
 -- where they can never apply, so they need no rule here.)
 Allow("these units list no Dispel switch, so the preview has nothing to turn on", "Dispel|Dispel Symbol",
     "Preview dispel highlight|Preview dispel icons (drag)", "focustarget|pet|pettarget|targettarget")
-Allow("preserved raid groups are a Raid and Mythic Raid layout", "Whole group", "Preserve raid groups|Collapse empty preserved raid groups", "party")
-Allow("raid size overrides are a Raid and Mythic Raid layout", "Scaling", "Use raid size overrides", "party")
-Allow("role sorting across the raid is a Raid and Mythic Raid option", "Sorting", "Alphabetize names within roles|Sort roles across entire raid", "party")
-Allow("the Party layout options are for Party", "Whole group", "Center party frames while solo|Use Party layout for raids up to 5 players",
-    "mythicraid|raid")
-Allow("groups 5-8 hide in Mythic raids only", "Visibility", "Hide groups 5–8 in Mythic raids", "party|raid")
-Allow("the group already shows MSUF frames, so there is nothing to hand over", "Whole group", "Use MSUF", "mythicraid|party|raid")
+-- (The group layout rows of another frame kind say which frames they are for, and Use MSUF says the group uses MSUF, so they need
+-- no rule here.)
 
 -- The override switches on, every other switch of every part at `value` (a write the frame switch would answer by greying the scope is undone).
 local function Flip(ui, value)
@@ -392,6 +399,8 @@ local function Judge(ui, part, entry, control, state, what)
     greyed = greyed + 1
     local s = entry.setting
     local label = tostring(s.label)
+    -- A home lists the rows of several parts: each row is judged as a row of its own part.
+    part = ui.homes and ui.homeRowPart and ui.homeRowPart[s] or part
     if W.DisabledReasonText(control) then spoke = spoke + 1
     elseif entry.block == "row" or not Overrides.CanEdit(Specs.ScopeOf(ui, s), s) or Allowed(ui, part, label, state) then exempt = exempt + 1
     else problems[#problems + 1] = ("%s/%s/%s%s (%s, %s)"):format(ui.scope, part.key, label, what or "", state, tostring(s.savedKey)) end
@@ -434,7 +443,7 @@ end
 -- The group runtime of the test world restyles frames it never built when every group switch is on, so a group editor skips that state.
 local function Sweep(ui, name, states)
     local scopes = {}
-    for _, tab in ipairs(ui.selector.values) do scopes[#scopes + 1] = tab.value end
+    for _, tab in ipairs(ui.selector.values) do if not tab.page then scopes[#scopes + 1] = tab.value end end
     assert(#scopes > 0, name .. " lists no scope")
     for _, state in ipairs(states) do
         for _, scope in ipairs(scopes) do

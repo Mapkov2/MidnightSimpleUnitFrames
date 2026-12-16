@@ -149,7 +149,8 @@ function Rows.CanTurnOn(ui, part)
 end
 -- A row no page reason speaks for waits for its part's own switch (the list checkbox) while that switch is off.
 function Rows.PartSwitchReason(ui, scope, setting)
-    local part = ui.partByKey[ui.inspectedKey]
+    -- A home lists rows of several parts: each waits for its own part's switch.
+    local part = ui.homeRowPart and ui.homeRowPart[setting] or ui.partByKey[ui.inspectedKey]
     local switch = part.presence
     if not switch or switch == setting or not Rows.PartOff(ui, part) then return end
     -- The switch is on the part in the sidebar. Its catalog name ("Visible", "Enable", ...)
@@ -225,7 +226,7 @@ local function SwitchNamed(ui, label, framesOnly, valueGate)
 end
 -- Where the switch is when it is not in the row's own part: "(All frames)", or the part of this scope.
 local function Where(ui, goal)
-    if goal.scope ~= ui.scope then return M.Tr("Frame Defaults") end
+    if goal.scope ~= ui.scope then return M.Tr("All frames") end
     if goal.part ~= ui.inspectedKey then
         local label = ui.mod.adapter.PartLabel
         return M.Tr(label and label(ui.partByKey[goal.part], ui.scope) or goal.part)
@@ -249,7 +250,7 @@ function Rows.NeedsText(ui, setting, old, invoke)
     -- A row set in Frame Defaults (Specs.SetInFrameDefaults) links to its switch there.
     if label and off == "home" then
         local goal = ui.scope ~= "all frames" and SwitchNamed(ui, M.Tr(label), true)
-        if goal then return M.Format("Set in %s", M.Tr("Frame Defaults")) .. " ›", goal end
+        if goal then return M.Format("Set in %s", M.Tr("All frames")) .. " ›", goal end
         return reason
     end
     -- The page words the unit/group scope lock as "Use custom settings for this scope": the editor's override switch.
@@ -514,6 +515,8 @@ function Rows.PlainSwitchLabel(widget, setting)
         widget._msuf2EditorHistoryWidget = { _msuf2Label = { GetText = function() return full end } }
     end
     M.Theme.SetTranslatedText(label, M.Tr(setting.label))
+    -- A swatch's picker names the color as its row does (the dead tint is not a second "Background color").
+    if widget._msuf2ColorLabel then widget._msuf2ColorLabel = setting.label end
 end
 
 -- Every row is built once from its spec (Specs/MSUF_Menu2_Specs_*.lua); a setting without a spec is a missing spec, not a fallback.

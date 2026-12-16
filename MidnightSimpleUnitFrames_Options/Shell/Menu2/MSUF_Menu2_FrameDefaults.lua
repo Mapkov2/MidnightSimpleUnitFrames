@@ -528,7 +528,7 @@ function Defaults.Origin(setting)
     end
     local field = Field(setting)
     if not field or values[field.id] == nil then return end
-    local label = M.Tr("Frame Defaults") .. " ›"
+    local label = M.Tr("All frames") .. " ›"
     if Different(db, field, setting.savedKey, values[field.id]) then label = M.Tr("Custom") .. " - " .. label end
     if not field.destination then field.destination = { scope = "all frames", part = field.part, key = field.key } end
     return label, field.destination
@@ -598,13 +598,13 @@ function Defaults.LocalAction(ui, part, actions)
     if not items then return actions end
     local out = {}
     for k,v in pairs(actions or {}) do out[k] = v end
-    out[#out+1] = { label = "Use Frame Defaults", click = function(button)
+    out[#out+1] = { label = "Use All frames", click = function(button)
         local scope, db = ui.scope, M.EnsureDB()
         M.Widgets.OpenDropdown(button, items, nil, function(index)
             local choice = items[index]
             if not choice or scope ~= ui.scope or ui.inspectedKey ~= part.key or db ~= M.EnsureDB()
                 or not ui.body:IsVisible() or M.BlockCombatAction() then return end
-            M.RunWithHistory(M.Tr("Use Frame Defaults"), "framedefaults:inherit:" .. choice.field.id, function()
+            M.RunWithHistory(M.Tr("Use All frames"), "framedefaults:inherit:" .. choice.field.id, function()
                 Project(choice.field, Read(choice.field), true, choice.key)
             end)
             ui:RefreshSelection()

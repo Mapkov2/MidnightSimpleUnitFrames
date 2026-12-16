@@ -343,8 +343,18 @@ if only == nil or only == 5 then
             for _, row in ipairs(ui.listRows) do
                 if row:IsVisible() and row.hit.part == part and not row.hit.setting then button = row.presence break end
             end
+            if not (button and button:IsVisible()) and ui.homes then
+                -- In the unit editor's homes a part that is not its home's own switches in its home (a section heading or a row):
+                -- the player opens that home first.
+                button = part.presence and ui.unitEditorWidgets[part.presence.key]
+                if not (button and button:IsVisible()) then
+                    ui:SelectPart(part.key) mw:RunTimers()
+                    button = part.presence and ui.unitEditorWidgets[part.presence.key]
+                end
+            end
             if ui.mod.adapter.Presence(part, scope) ~= enabled then
-                if turnOn then button = assert(ui.turnOnButton) end
+                -- The homes have no Turn on button: the part's own switch is on show in its home.
+                if turnOn and not ui.homes then button = assert(ui.turnOnButton) end
                 assert(button and button:IsVisible() and button:IsEnabled(), "unavailable switch " .. key)
                 World.FireScript(button, "OnClick", "LeftButton")
                 assert(ui.mod.adapter.Presence(part, scope) == enabled, "switch did not apply " .. key)
@@ -402,11 +412,21 @@ if only == nil or only == 5 then
             -- Both layers are at the same TOP anchor. WoW delivers the press to layer 2.
             local first = box.texLayerHandles[1]
             local part = ui.partByKey["Texture layer"]
-            M.EditorShellPanels.List.ShowPart(ui, part)
-            for _, row in ipairs(ui.listRows) do
-                if row:IsVisible() and row.hit.part == part and not row.hit.setting then
-                    World.FireScript(row, "OnClick", "LeftButton")
-                    break
+            if ui.homes then
+                -- In the unit editor's homes the first texture is the Texture 1 tab of the Extra textures home.
+                M.UnitEditorHomes.Open(ui, "Extra textures") mw:RunTimers()
+                local clicked
+                for _, b in ipairs(ui.currentRows.widgets["tabs:Extra textures"].buttons) do
+                    if b.tab.parts[1] == part then World.FireScript(b, "OnClick", "LeftButton") clicked = true end
+                end
+                assert(clicked, "no Texture 1 tab")
+            else
+                M.EditorShellPanels.List.ShowPart(ui, part)
+                for _, row in ipairs(ui.listRows) do
+                    if row:IsVisible() and row.hit.part == part and not row.hit.setting then
+                        World.FireScript(row, "OnClick", "LeftButton")
+                        break
+                    end
                 end
             end
             mw:RunTimers()

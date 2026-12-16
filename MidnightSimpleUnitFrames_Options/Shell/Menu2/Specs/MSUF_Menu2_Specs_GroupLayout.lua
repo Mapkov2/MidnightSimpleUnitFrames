@@ -18,6 +18,7 @@ local function GP() return M.GroupPage end
 local function Flag(key, default) return function(scope) return GP().Bool(scope:sub(4), key, default) end end
 local function Is(group) return function(scope) return scope == group end end
 local function Not(group) return function(scope) return scope ~= group end end
+local NOT_PARTY, PARTY_ONLY, MYTHIC_ONLY = Not("gf_party"), Is("gf_party"), Is("gf_mythicraid")
 local function Mode(group)
     local conf = GP().Conf(group)
     return conf.sortMode or conf.sortByRole and "ROLE" or "INDEX"
@@ -64,7 +65,7 @@ end
 local FADE_LAYERS, SCALE_MODES
 -- { kind, key, default, label, [min, max, step], domain = , enabled = , values = , tip = , family = }
 -- A greyed row names what it waits for: needs = the label of its switch, or value = { dropdown label, choice } for a row a dropdown
--- choice gates. applies = the frames the rule is for: a frame the row is not for (Party has no raid sorting) says nothing.
+-- choice gates. applies = the frames the row is for: on other frames it is greyed with only (default "Raid frames only").
 local PLAIN = {
     { "toggle", "showPlayer", true, "Show player", domain = "rebuild" },
     { "toggle", "showSolo", false, "Show while solo", domain = "rebuild" },
@@ -82,21 +83,24 @@ local PLAIN = {
     { "toggle", "oocFadeEnabled", false, "Fade frame out of combat", domain = "visual" },
     { "slider", "unitsPerColumn", 5, "Units per column", 1, 40, 1, domain = "rebuild" },
     { "slider", "maxColumns", 8, "Max columns", 1, 8, 1, domain = "rebuild" },
-    { "toggle", "preserveRaidGroups", false, "Preserve raid groups", domain = "rebuild", enabled = Not("gf_party") },
+    { "toggle", "preserveRaidGroups", false, "Preserve raid groups", domain = "rebuild", enabled = NOT_PARTY, applies = NOT_PARTY },
     { "toggle", "collapseEmptyGroups", false, "Collapse empty preserved raid groups", domain = "rebuild", enabled = Preserved,
-        needs = "Preserve raid groups", applies = Not("gf_party") },
-    { "toggle", "hideMythicGroupsFiveToEight", false, "Hide groups 5–8 in Mythic raids", domain = "rebuild", enabled = Is("gf_mythicraid") },
-    { "toggle", "centerSolo", false, "Center party frames while solo", domain = "rebuild", enabled = Is("gf_party") },
-    { "toggle", "smallRaidAsParty", false, "Use Party layout for raids up to 5 players", domain = "rebuild", enabled = Is("gf_party") },
+        needs = "Preserve raid groups", applies = NOT_PARTY },
+    { "toggle", "hideMythicGroupsFiveToEight", false, "Hide groups 5–8 in Mythic raids", domain = "rebuild", enabled = MYTHIC_ONLY,
+        applies = MYTHIC_ONLY, only = "Mythic Raid frames only" },
+    { "toggle", "centerSolo", false, "Center party frames while solo", domain = "rebuild", enabled = PARTY_ONLY, applies = PARTY_ONLY,
+        only = "Party frames only" },
+    { "toggle", "smallRaidAsParty", false, "Use Party layout for raids up to 5 players", domain = "rebuild", enabled = PARTY_ONLY,
+        applies = PARTY_ONLY, only = "Party frames only" },
     { "toggle", "showPartyInRaid", false, "Show Party Frames in Raid", domain = "rebuild", family = "gf_party.showPartyInRaid",
         tip = "Shows your own subgroup in the Party layout alongside the raid frames, including raids of up to 5 players." },
     { "toggle", "playerFirstInRole", false, "Player first in role", domain = "rebuild", enabled = UsesRoles, value = { "Sort mode", "By Role" } },
     { "toggle", "sortRolesAcrossRaid", false, "Sort roles across entire raid", domain = "rebuild", enabled = RaidRoles,
-        value = { "Sort mode", "By Role" }, applies = Not("gf_party"),
+        value = { "Sort mode", "By Role" }, applies = NOT_PARTY,
         tip = "Orders tanks, healers, and damage dealers across the whole raid instead of within each raid group. Raid and "
             .. "Mythic Raid only: applies to By Role together with Preserve raid groups, and to Group + Role." },
     { "toggle", "sortAlphabeticalWithinRole", false, "Alphabetize names within roles", domain = "rebuild", enabled = RaidRoles,
-        value = { "Sort mode", "By Role" }, applies = Not("gf_party"),
+        value = { "Sort mode", "By Role" }, applies = NOT_PARTY,
         tip = "Sorts names alphabetically after role priority. Works within each raid group or across the entire raid, "
             .. "according to the role sorting options above. Raid and Mythic Raid only." },
     { "toggle", "sortClassPriority", false, "Use class priority", domain = "rebuild" },
@@ -143,8 +147,10 @@ local SIZING = {
     end },
     { "slider", "frameScaleManual", 100, "Manual scale (%)", 50, 150, 5, domain = "rebuild", enabled = ScaleMode("manual"),
         value = { "Scale mode", "Manual" } },
-    { "toggle", "layoutTiersEnabled", false, "Use raid size overrides", domain = "rebuild", switch = true, enabled = Not("gf_party") },
-    { "toggle", "excludeHiddenGroups", false, "Exclude hidden groups from group size", domain = "rebuild", enabled = Not("gf_party") },
+    { "toggle", "layoutTiersEnabled", false, "Use raid size overrides", domain = "rebuild", switch = true, enabled = NOT_PARTY,
+        applies = NOT_PARTY },
+    { "toggle", "excludeHiddenGroups", false, "Exclude hidden groups from group size", domain = "rebuild", enabled = NOT_PARTY,
+        applies = NOT_PARTY },
     { "toggle", "autoScaleIndicatorsOnResize", false, "Scale indicators with frame dimensions", domain = "rebuild" },
     { "toggle", "autoScaleAurasOnResize", false, "Scale auras with frame dimensions", domain = "rebuild" },
     { "toggle", "autoScaleTrackedOnResize", false, "Scale tracked buffs with frame dimensions", domain = "rebuild" },
@@ -160,7 +166,6 @@ local SIZING = {
 -- The four raid size overrides: frame size, growth and an own position, each editable once the overrides are on.
 local TIER_GROWTH = { { value = "INHERIT", text = "Same as the base layout" }, { value = "DOWN", text = "Down" }, { value = "UP", text = "Up" },
     { value = "LEFT", text = "Left" }, { value = "RIGHT", text = "Right" } }
-local NOT_PARTY = Not("gf_party")
 for _, tier in ipairs({ "tier10", "tier20", "tier25", "tier40" }) do
     local function Placed(scope) return Tiers(scope) and GP().Bool(scope:sub(4), tier .. "Position", false) end
     local function PlacedReason(scope)
@@ -228,6 +233,8 @@ local function Row(env, e)
         elseif e.needs then
             decl.reason = M.Widgets.TurnOnReason(e.needs, function() return e.enabled(env.unit) end)
         end
+    else
+        decl.reason = function() return M.Tr(e.only or "Raid frames only") end
     end
     if e.meta then
         decl.spec = function(ctx)
@@ -326,6 +333,7 @@ Specs.AddRow(ID .. "scope.use_msuf_now", function(env)
     local label = "Use MSUF"
     return { kind = "button", alwaysOn = true, outsideFrame = true, row = { "button", "scope.use_msuf_now", nil, { label } },
         enabled = function(scope) return GP().FrameProvider(scope:sub(4)) ~= "MSUF" end,
+        reason = function() return M.Tr("This group already uses MSUF frames.") end,
         spec = function(ctx)
             local meta = GP().ControlMeta(ctx, "scope.use_msuf_now", "setting")
             return { id = meta.controlId, kind = "button", labelKey = label, scope = "group", applyDomain = "rebuild",
