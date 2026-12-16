@@ -128,16 +128,6 @@ local function ScopeHasOverride(scope, flag)
     end
     return false
 end
-local function ScopeSetOverride(scope, flag, enabled)
-    local keys = ScopeDBKeys(scope)
-    if not keys then return end
-    local db = DB()
-    for i = 1, #keys do
-        local key = keys[i]
-        db[key] = db[key] or {}
-        db[key][flag] = enabled and true or false
-    end
-end
 local function SetBarKeyOwner(entry, key, own)
     local overrides = entry.barStyle
     if type(overrides) ~= "table" then
@@ -206,19 +196,289 @@ local function ScopeRead(scope, flag, sharedTable, key, default)
     if value == nil then return default end
     return value
 end
-local function ScopeWrite(scope, flag, sharedTable, key, value)
+-- Group texture ownership, read the way GF.ResolveBarTexture does
+-- (GroupFrames/MSUF_GroupFrames_DB_Textures.lua): a per-field barStyle entry wins,
+-- then an explicit barTextureOverride, then the legacy Custom settings switch (hlOverride).
+local GROUP_TEXTURE_KEYS = M.KeySetFromWords "barTexture barBackgroundTexture barBgTexture"
+local function GroupEntryOwnsTextures(entry, key)
+    if not entry then return false end
+    local keys = key and entry.barStyle
+    if type(keys) == "table" and keys[key] ~= nil then return keys[key] == true end
+    if entry.barTextureOverride ~= nil then return entry.barTextureOverride == true end
+    return entry.hlOverride == true
+end
+-- Only a group override created by this edit can return to inheritance. A saved override
+-- stays local even if its new value happens to match the shared setting.
+local barEdits = setmetatable({}, { __mode = "k" })
+local function WriteBarField(entry, key, value, inherited)
+    local style = entry.barStyle
+    local edits = barEdits[style]
+    local edit = edits and edits[key]
+    if edit and (style[key] ~= true or entry[key] ~= edit.last or entry.hlOverride) then
+        edits[key], edit = nil, nil
+    end
+    if edit and value == edit.initial and value == inherited then
+        edits[key], entry[key] = nil, edit.saved
+        SetBarKeyOwner(entry, key, edit.owner)
+        return
+    end
+    -- The picker compares the whole outline before writing. Never borrow or release an individual RGB channel.
+    local owns = GROUP_TEXTURE_KEYS[key] and GroupEntryOwnsTextures or MSUF.UF.BarKeyOwned
+    if not edit and not entry.hlOverride and not owns(entry, key) and not key:find("^barOutlineColor[RGB]$") then
+        if value == inherited then return end
+        edit = { initial = inherited, saved = entry[key], owner = style and style[key] }
+    end
+    SetBarKeyOwner(entry, key, true)
+    entry[key] = value
+    if edit then
+        if not edits then edits = {} barEdits[entry.barStyle] = edits end
+        edit.last, edits[key] = value, edit
+    end
+end
+-- Only edits that began on an inherited result may give it back. The records travel with undo, never with a profile.
+local borrowedBarKeys = setmetatable({}, { __mode = "k" })
+local weakValues = { __mode = "v" }
+local function BarBorrows(entry)
+    local record = borrowedBarKeys[entry]
+    if record then
+        if entry.barStyle == record.style and MSUF.ProfileRuntime.IsCurrentIdentity(record.profile) then return record.keys end
+        borrowedBarKeys[entry] = nil
+    end
+end
+local function TrackBarBorrows(entry, keys)
+    if not keys or not next(keys) then borrowedBarKeys[entry] = nil return end
+    -- A strong identity.db would keep the weak frame key alive through its profile.
+    local profile = setmetatable(MSUF.ProfileRuntime.Identity(), weakValues)
+    borrowedBarKeys[entry] = { style = entry.barStyle, profile = profile, keys = keys }
+end
+local DIRECTION_FIELDS = {
+    gradientDirection = M.WordList "gradientDirLeft gradientDirRight gradientDirUp gradientDirDown gradientDirection",
+    powerGradientDirection = M.WordList "powerGradientDirLeft powerGradientDirRight powerGradientDirUp powerGradientDirDown powerGradientDirection",
+}
+local BAR_GROUP = { highlightPrioOrder = "hlPrioOrder", highlightPrioEnabled = "hlPrioEnabled" }
+for key, fields in pairs(DIRECTION_FIELDS) do
+    for _, field in ipairs(fields) do BAR_GROUP[field] = key end
+end
+local function SameBarValue(a, b)
+    return a == b or type(a) == "number" and type(b) == "number" and math.abs(a - b) < 0.0001
+end
+local UF = MSUF.UF
+-- Return the drawn value and whether a frame choice supplied it, even when that choice equals the shared value.
+local function CompileBar(entry, shared, key, default)
+    if key == "hlPrioOrder" or key == "hlPrioEnabled" then
+        local enabled, order = UF.CompileBorderPriority(entry, shared)
+        local alias = key == "hlPrioOrder" and "highlightPrioOrder" or "highlightPrioEnabled"
+        local own = UF.ConfigScopedValue(entry, nil, key) ~= nil or UF.ConfigScopedValue(entry, nil, alias) ~= nil
+        if key == "hlPrioOrder" then return table.concat(order, ","), own end
+        return enabled, own
+    end
+    local fields = DIRECTION_FIELDS[key]
+    if fields then
+        local power = key == "powerGradientDirection"
+        local gradient = UF.ResolveBarGradient(entry, shared, power and "enablePowerGradient" or "enableGradient")
+        local mask = (gradient.left and 1 or 0) + (gradient.right and 2 or 0) + (gradient.up and 4 or 0) + (gradient.down and 8 or 0)
+        for _, field in ipairs(fields) do
+            if UF.GradientScopedValue(entry, nil, field) ~= nil then return mask, true end
+        end
+        if power then
+            local _, _, linked = UF.PowerDirectionSource(entry, shared)
+            return mask, linked == true
+        end
+        return mask, false
+    end
+    if key:find("[gG]radient") then
+        local legacy = key == "powerGradientStrength" and "gradientStrength" or nil
+        local own = UF.GradientScopedValue(entry, nil, key, nil, legacy) ~= nil
+        if key == "gradientStrength" or legacy then
+            return UF.ResolveBarGradient(entry, shared, legacy and "enablePowerGradient" or "enableGradient").strength, own
+        end
+        return UF.GradientScopedValue(entry, shared, key, default), own
+    end
+    local value = UF.ConfigScopedValue(entry, nil, key)
+    local own = value ~= nil
+    if key == "purgeOutlineMode" then
+        local fallback = shared.purgeBorderEnabled == true or shared.hlPurgeBorderEnabled == true
+        return UF.Shared.OutlineModeEnabled(UF.ConfigScopedValue(entry, shared, key), fallback) and 1 or 0, own
+    end
+    if key == "highlightBorderThickness" or key == "hlAggroSize" then
+        -- Both slider writes inherit the same highlight thickness, including the frame's own outline.
+        local bars = Bars()
+        local outline = UF.ConfigScopedValue(entry, bars, "barOutlineThickness", shared.useBarBorder == false and 0 or 1)
+        local thickness = value or shared.highlightBorderThickness or bars.highlightBorderThickness
+        return math.max(1, UF.NumberWithFallback(thickness, UF.NumberWithFallback(outline, 1))), own
+    end
+    if key == "absorbBarTexture" or key == "healAbsorbBarTexture" or key == "healPredictionBarTexture" then
+        -- An absent texture and the empty selection both follow the foreground.
+        return UF.ConfigScopedValue(entry, shared, key, ""), own
+    end
+    if key:find("Gloss") then
+        local gloss = UF.ResolveBarGloss(entry, shared, key:find("^power") and "power" or "health")
+        if key:find("Enabled$") then return gloss.enabled, own end
+        return gloss.strength, own
+    end
+    if key:find("BarHeight$") or key:find("BarOffsetY$") then
+        local value = UF.NumberWithFallback(UF.ConfigScopedValue(entry, shared, key, 0), 0)
+        return math.max(key:find("Height$") and 0 or -100, math.min(100, value)), own
+    end
+    return UF.ConfigScopedValue(entry, shared, key, default), own
+end
+local function RestoreBarEdit(entry, key, mark)
+    local fields = DIRECTION_FIELDS[key]
+    if not fields then
+        entry[key] = mark.raw
+        SetBarKeyOwner(entry, key, mark.owner)
+        return
+    end
+    for _, field in ipairs(fields) do
+        entry[field] = mark.raw[field]
+        SetBarKeyOwner(entry, field, mark.owner[field])
+    end
+end
+-- Recompile with the original fields in today's style. A saved style can expose a dormant choice in that view.
+local function ResolveBarEdit(entry, key, mark, shared)
+    local current, own = CompileBar(entry, shared, key, mark.default)
+    if not own then return false end
+    -- Keep neighbouring fields when the fallback depends on them.
+    local prior = { hlOverride = entry.hlOverride }
+    if key == "hlPrioOrder" or key == "hlPrioEnabled" or key:find("[gG]radient")
+        or key == "highlightBorderThickness" or key == "hlAggroSize" then
+        M.Assign(prior, entry)
+        prior.barStyle = M.Assign({}, entry.barStyle)
+    end
+    RestoreBarEdit(prior, key, mark)
+    local without, explicit = CompileBar(prior, shared, key, mark.default)
+    return not explicit, not explicit and SameBarValue(current, without) and SameBarValue(without, mark.inherited)
+end
+local function ResumeBarEdits(entry, keys)
+    if keys then
+        for key, mark in pairs(keys) do
+            if not ResolveBarEdit(entry, key, mark, mark.bars and Bars() or G()) then keys[key] = nil end
+        end
+    end
+    TrackBarBorrows(entry, keys)
+end
+-- A copy without Frame size puts these fields and their owner marks back before the runtime refresh.
+local function KeepBarGeometry(entry, geometric)
+    local keys = BarBorrows(entry)
+    if not keys then return end
+    local kept = {}
+    for key, mark in pairs(keys) do if geometric(key) then kept[key] = mark end end
+    return kept
+end
+local function RestoreBarGeometry(entry, kept)
+    if not kept then return end
+    local keys = BarBorrows(entry) or {}
+    ResumeBarEdits(entry, M.Assign(keys, kept))
+end
+local barEditScopes = M.Assign(M.Assign({}, UNIT_SCOPE_KEYS), groupEditorScopes)
+MSUF.History.RegisterHistoryProvider("menu:barKeys", function()
+    local saved = {}
+    if next(borrowedBarKeys) then
+        local db = DB()
+        for scope in pairs(barEditScopes) do
+            local keys = BarBorrows(db[scope])
+            if keys and next(keys) then saved[scope] = keys end
+        end
+    end
+    return saved
+end, function(saved)
+    local db = DB()
+    for scope in pairs(barEditScopes) do
+        local entry = db[scope]
+        if entry then
+            ResumeBarEdits(entry, saved[scope])
+        end
+    end
+    return true
+end)
+local function ScopeSetOverride(scope, flag, enabled)
+    local keys = ScopeDBKeys(scope)
+    if not keys then return end
+    local db = DB()
+    -- A unit frame reads only an own bar switch that is on: turned off, it stores nothing, as before it was turned on.
+    local off = false
+    if flag == "hlOverride" and UNIT_SCOPE_KEYS[NormalizeScopeKey(scope)] then off = nil end
+    for i = 1, #keys do
+        local key = keys[i]
+        db[key] = db[key] or {}
+        db[key][flag] = enabled and true or off
+        if flag == "hlOverride" and barEditScopes[key] then ResumeBarEdits(db[key], BarBorrows(db[key])) end
+    end
+end
+-- A row reset or copy replaces just its setting, including aliases and every arrow on a pad.
+local function ReplaceBarKeyOwner(entry, key, own)
+    local keys = BarBorrows(entry)
+    if keys then
+        keys[BAR_GROUP[key] or key] = nil
+        if not next(keys) then borrowedBarKeys[entry] = nil end
+    end
+    SetBarKeyOwner(entry, key, own)
+end
+local function WriteFrameBarKey(scope, shared, field, value, default)
+    local db = DB()
+    local entry = db[scope]
+    if not entry then entry = {} db[scope] = entry end
+    local key = BAR_GROUP[field] or field
+    local fields = DIRECTION_FIELDS[key]
+    local keys = BarBorrows(entry)
+    local mark = keys and keys[key]
+    -- Colour channels stay together. The picker owns all channels, including unchanged ones.
+    if not mark and not (groupEditorScopes[scope] and entry.hlOverride) and not key:find("%l[RGBA]$") then
+        local inherited, explicit = CompileBar(entry, shared, key, default)
+        if not explicit then
+            mark = { inherited = inherited, default = default, bars = shared == db.bars }
+            if fields then
+                mark.raw, mark.owner = {}, CaptureBarOwners(entry, fields)
+                for _, name in ipairs(fields) do mark.raw[name] = entry[name] end
+            else
+                mark.raw = entry[key]
+                if entry.barStyle then mark.owner = entry.barStyle[key] end
+            end
+        end
+    end
+    if fields and type(value) == "table" then
+        for name, state in pairs(value) do
+            SetBarKeyOwner(entry, name, true)
+            entry[name] = state
+        end
+    else
+        local name = fields and field or key
+        SetBarKeyOwner(entry, name, true)
+        entry[name] = value
+    end
+    if not mark then return end
+    local active, release = ResolveBarEdit(entry, key, mark, shared)
+    if release then RestoreBarEdit(entry, key, mark) end
+    if not active or release then
+        if keys then
+            keys[key] = nil
+            if not next(keys) then borrowedBarKeys[entry] = nil end
+        end
+    elseif not keys then
+        TrackBarBorrows(entry, { [key] = mark })
+    else
+        keys[key] = mark
+    end
+end
+local function ScopeWrite(scope, flag, sharedTable, key, value, default)
     scope = NormalizeScopeKey(scope)
     if scope == "shared" then
         sharedTable[key] = value
         return
     end
+    if flag == "hlOverride" and UNIT_SCOPE_KEYS[scope] then return WriteFrameBarKey(scope, sharedTable, key, value, default) end
     local db, keys = DB(), ScopeDBKeys(scope)
-    if IsFrameScope(scope) and flag == "hlOverride" then
+    if flag == "hlOverride" and IsGFScope(scope) then
+        local inherited = sharedTable[key]
+        if inherited == nil and (key == "absorbBarTexture" or key == "healAbsorbBarTexture") then inherited = "" end
+        -- A direction is a set. Compare the rendered result as a whole, including legacy Power fallbacks.
+        local visual = key:find("Gloss") or DIRECTION_FIELDS[key] or key == "enableGradient" or key == "enablePowerGradient"
+            or key == "gradientStrength" or key == "powerGradientStrength"
         for i = 1, #(keys or {}) do
             local entryKey = keys[i]
             db[entryKey] = db[entryKey] or {}
-            SetBarKeyOwner(db[entryKey], key, true)
-            db[entryKey][key] = value
+            if visual then WriteFrameBarKey(entryKey, sharedTable, key, value, default)
+            else WriteBarField(db[entryKey], key, value, inherited) end
         end
         return
     end
@@ -293,18 +553,15 @@ local function GradientScopeHasExplicit(key, legacyOnly)
     local _, found = GradientScopeEntryValue(scope, key, legacyOnly)
     return found
 end
-local function GradientScopeSet(key, value)
+-- The writer arguments of BarScopeSet; the gradient runtime is applied by the caller.
+local function GradientScopeSet(key, value, _, _, default)
     local scope = CurrentBarsScope()
-    if scope == "shared" then
-        G()[key] = value
-        return
-    end
+    if scope == "shared" or IsFrameScope(scope) then return ScopeWrite(scope, "hlOverride", G(), key, value, default) end
     local db, keys = DB(), ScopeDBKeys(scope)
     for i = 1, #(keys or {}) do
         local entryKey = keys[i]
         db[entryKey] = db[entryKey] or {}
-        if IsFrameScope(entryKey) then SetBarKeyOwner(db[entryKey], key, true)
-        else MarkGradientKey(db[entryKey], key) end
+        MarkGradientKey(db[entryKey], key)
         db[entryKey][key] = value
     end
 end
@@ -332,10 +589,6 @@ local function BarsFlagForKey(scope, key)
     if IsTextScopeKey(key) and not IsGFScope(scope) then return "hpPowerTextOverride" end
     return "hlOverride"
 end
--- Group texture ownership, read the way GF.ResolveBarTexture does
--- (GroupFrames/MSUF_GroupFrames_DB_Textures.lua): a per-field barStyle entry wins,
--- then an explicit barTextureOverride, then the legacy Custom settings switch (hlOverride).
-local GROUP_TEXTURE_KEYS = M.KeySetFromWords "barTexture barBackgroundTexture barBgTexture"
 -- ScopeDBKeys of the group scopes, kept static: page refreshes ask per scope value,
 -- and the selector and current-scope values are already canonical.
 local GROUP_TEXTURE_SCOPES = { gf_party = { "gf_party" }, gf_raid = { "gf_raid", "gf_mythicraid" } }
@@ -344,13 +597,6 @@ local function GroupTextureScopeKeys(scope)
     local keys = GROUP_TEXTURE_SCOPES[scope]
     if keys or scope == "shared" or UNIT_SCOPE_KEYS[scope] then return keys end
     return GROUP_TEXTURE_SCOPES[NormalizeScopeKey(scope)]
-end
-local function GroupEntryOwnsTextures(entry, key)
-    if not entry then return false end
-    local keys = key and entry.barStyle
-    if type(keys) == "table" and keys[key] ~= nil then return keys[key] == true end
-    if entry.barTextureOverride ~= nil then return entry.barTextureOverride == true end
-    return entry.hlOverride == true
 end
 local function GroupTexturesOwned(scope, key)
     local keys = GroupTextureScopeKeys(scope)
@@ -410,32 +656,31 @@ local function FontOverrideGetFor(scope)
     scope = NormalizeScopeKey(scope)
     return scope ~= "shared" and ScopeHasOverride(scope, "fontOverride")
 end
-local function SeedGFFontOverride(scope)
-    if not IsGFScope(scope) then return end
-    local db, general = DB(), G()
-    local enabled = db.shortenNames == true
-    local side = general.shortenNameClipSide or "LEFT"
-    local maxChars = tonumber(general.shortenNameMaxChars) or 6
-    local noEllipsis = general.shortenNameShowDots == false
-    local keys = ScopeDBKeys(scope)
-    for i = 1, #(keys or {}) do
-        local scopeKey = keys[i]
-        db[scopeKey] = db[scopeKey] or {}
-        local entry = db[scopeKey]
-        if entry.nameShortenEnabled == nil then entry.nameShortenEnabled = enabled end
-        if entry.nameClipSide == nil then entry.nameClipSide = side end
-        if entry.nameNoEllipsis == nil then entry.nameNoEllipsis = noEllipsis end
-        if (tonumber(entry.nameMaxChars) or 0) <= 0 then entry.nameMaxChars = maxChars end
-        entry.nameShortenOverride = nil
-        entry._msufGFNameTruncationOverride = nil
+local function SeedGFFontOverride(entry, enabled)
+    local general = G()
+    local function Detail(key, value, inherited)
+        if not enabled or (inherited or entry[key] == nil) and not MSUF.UF.FontKeyOwned(entry, key) then
+            M.ControlSchema.Companion(entry, key, enabled, value)
+        end
     end
+    -- Group defaults materialize zero and false even while the name follows the shared format.
+    local inherited = (tonumber(entry.nameMaxChars) or 0) <= 0
+    Detail("nameShortenEnabled", DB().shortenNames == true)
+    Detail("nameClipSide", general.shortenNameClipSide or "LEFT")
+    Detail("nameNoEllipsis", general.shortenNameShowDots == false, inherited and entry.nameNoEllipsis == false)
+    Detail("nameMaxChars", tonumber(general.shortenNameMaxChars) or 6, inherited)
 end
 local function FontOverrideSetFor(scope, enabled, reason)
     scope = NormalizeScopeKey(scope)
     if scope == "shared" then return false end
     enabled = enabled and true or false
-    ScopeSetOverride(scope, "fontOverride", enabled)
-    if enabled then SeedGFFontOverride(scope) end
+    local db = DB()
+    for _, key in ipairs(ScopeDBKeys(scope) or {}) do
+        db[key] = db[key] or {}
+        local entry = db[key]
+        if IsGFScope(scope) then SeedGFFontOverride(entry, enabled) end
+        entry.fontOverride = M.ControlSchema.ProjectedValue(entry, "fontOverride", enabled, enabled, entry.fontOverride ~= nil)
+    end
     ApplyFontsFor(scope, reason or "MSUF2_FONT_OVERRIDE")
     return enabled
 end
@@ -568,12 +813,16 @@ local function FontScopeSet(key, value, reason, rootKey)
 end
 local function BarScopeGet(key, default)
     local scope = CurrentBarsScope()
+    if UNIT_SCOPE_KEYS[scope] and (key == "highlightBorderThickness" or key == "purgeOutlineMode") and UF.ConfigScopedValue then
+        return (CompileBar(DB()[scope], G(), key, default))
+    end
     return ScopeRead(scope, BarsFlagForKey(scope, key), G(), key, default)
 end
-local function BarScopeSet(key, value, reason, suppressApply)
+-- default: what the row reads while neither the frame nor All frames stores the key.
+local function BarScopeSet(key, value, reason, suppressApply, default)
     local scope = CurrentBarsScope()
     if GROUP_TEXTURE_KEYS[key] and not M.editorBarsScope then SetGroupTextureOwner(scope, true) end
-    ScopeWrite(scope, BarsFlagForKey(scope, key), G(), key, value)
+    ScopeWrite(scope, BarsFlagForKey(scope, key), G(), key, value, default)
     if suppressApply ~= true then
         M.RequestGeneralDomains(reason or "MSUF2_BARS_SCOPE_VALUE", { preview = true, applyAll = false, bars = true, barsScope = scope })
     end
@@ -581,9 +830,9 @@ end
 local function BarScopeGetBars(key, default)
     return ScopeRead(CurrentBarsScope(), "hlOverride", Bars(), key, default)
 end
-local function BarScopeSetBars(key, value, reason, suppressApply)
+local function BarScopeSetBars(key, value, reason, suppressApply, default)
     local scope = CurrentBarsScope()
-    ScopeWrite(scope, "hlOverride", Bars(), key, value)
+    ScopeWrite(scope, "hlOverride", Bars(), key, value, default)
     if suppressApply ~= true then
         M.RequestGeneralDomains(reason or "MSUF2_BARS_SCOPE_BAR_VALUE", { preview = true, applyAll = false, bars = true, barsScope = scope })
     end
@@ -768,6 +1017,11 @@ local function NormalizePriorityKey(key)
     return PRIORITY_KEY_ALIAS[key] or key
 end
 local function PriorityOrder()
+    local scope = CurrentBarsScope()
+    if UNIT_SCOPE_KEYS[scope] and UF.CompileBorderPriority then
+        local _, order = UF.CompileBorderPriority(DB()[scope], G())
+        return order
+    end
     local defaults = PRIORITY_SINGLE
     local raw = BarScopeGet("hlPrioOrder", nil)
     if type(raw) ~= "table" then raw = BarScopeGet("highlightPrioOrder", nil) end
@@ -820,7 +1074,8 @@ M.Assign(GlobalPage, {
     DB = DB, G = G, Bars = Bars,
     ReadG = ReadG, Targeted = Targeted, SetG = SetG, ReadGBool = ReadGBool, SetGBool = SetGBool,
     ReadB = ReadB, NormalizeScopeKey = NormalizeScopeKey, ScopeDBKeys = ScopeDBKeys,
-    SetBarKeyOwner = SetBarKeyOwner, CaptureBarOwners = CaptureBarOwners, RestoreBarOwners = RestoreBarOwners,
+    KeepBarGeometry = KeepBarGeometry, RestoreBarGeometry = RestoreBarGeometry,
+    SetBarKeyOwner = ReplaceBarKeyOwner, CaptureBarOwners = CaptureBarOwners, RestoreBarOwners = RestoreBarOwners,
     SetFontKeyOwner = SetFontKeyOwner, CaptureFontOwners = CaptureFontOwners, RestoreFontOwners = RestoreFontOwners,
     ScopeHasOverride = ScopeHasOverride, ScopeSetOverride = ScopeSetOverride, ScopeRead = ScopeRead, ScopeWrite = ScopeWrite,
     GradientKeyActive = GradientKeyActive, MarkGradientKey = MarkGradientKey,

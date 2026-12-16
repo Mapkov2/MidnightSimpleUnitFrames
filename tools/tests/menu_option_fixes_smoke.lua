@@ -5,7 +5,8 @@
 --   4. the resource mark rows are greyed with a reason while there is no mark, the spell box while the mode is not Spell; the
 --      Class Resource width and its undo reach a detached power bar;
 --   5. the group layout rows of another frame kind and the spell indicator colours name why they are greyed;
---      Party Hide permanent is greyed under MSUF Highlights, which leaves it out.
+--      Party Hide permanent is greyed under MSUF Highlights, which leaves it out;
+--   6. every bar row of every unit frame set to another value and back again leaves the whole profile as it was.
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local MW = dofile(root .. "/tools/tests/menu_core_world.lua")
@@ -139,6 +140,25 @@ local function Row(ui, scope, partKey, control)
             ui.controlRevision = (ui.controlRevision or 0) + 1
             assert(ui:Reveal(scope, part.key, setting), "the row did not open: " .. control)
             mw:RunTimers()
+            -- A bar color now opens from its section's dots. Check the actual picker when the color is available.
+            if ui.homes and control:find("^menu2%.opt%.bars%.") and M.Widgets.IsDetailColor(setting) then
+                local dots = assert(ui.colorDots[setting], "no color button for " .. control)
+                assert(dots:IsVisible(), "hidden color button for " .. control)
+                local access = assert(M.EditorSpecs.RowAccess(setting, scope))
+                if not access.enabled() then
+                    assert(not dots.dots.offered[setting] and (dots:IsEnabled() or dots.reason), "wrong color gate for " .. control)
+                    return dots
+                end
+                assert(dots:IsEnabled() and dots.dots.offered[setting], "missing color for " .. control)
+                local open, owners = M.Widgets.OpenColorContextPicker
+                M.Widgets.OpenColorContextPicker = function(_, list) owners = list end
+                MW.FireScript(dots, "OnClick", "LeftButton")
+                M.Widgets.OpenColorContextPicker = open
+                for _, owner in ipairs(owners or {}) do
+                    if owner._msuf2ColorLabel == (access.decl.colorLabel or setting.label) then return owner end
+                end
+                error("the picker does not list " .. control)
+            end
             return assert(ui.unitEditorWidgets[(setting.revealAs or setting).key], "the inspector does not list " .. control)
         end
     end
@@ -277,6 +297,766 @@ end
 local raid = OpenGroup("raid")
 if raid then
     Greyed(Row(raid, "raid", "Whole group", LAYOUT .. "centersolo"), "Party frames only", "Raid centersolo")
+end
+
+-- 6. Every bar row of every unit frame set to another value and back again leaves the whole profile as it was: a value
+--    written back to what the frame inherits hands the key back to All frames.
+local function Diff(a, b, path)
+    if type(a) ~= "table" or type(b) ~= "table" then return a ~= b and path .. "=" .. tostring(b) or nil end
+    for key, value in pairs(a) do
+        local found = Diff(value, b[key], path .. "." .. tostring(key))
+        if found then return found end
+    end
+    for key, value in pairs(b) do
+        if a[key] == nil then return path .. "." .. tostring(key) .. "=" .. tostring(value) end
+    end
+end
+local function Choices(widget)
+    local values, out = widget.values, {}
+    if type(values) == "function" then values = values() end
+    for _, item in ipairs(type(values) == "table" and values or {}) do
+        local value = type(item) ~= "table" and item or not (item.header or item.disabled) and (item.value or item.key or item[1])
+        if value ~= nil and value ~= false then out[#out + 1] = value end
+    end
+    return out
+end
+-- The value a row reads now and another one it can take, then the write of one value as a player makes it.
+local SWEEP = {
+    toggle = { read = function(w) return w:GetChecked() and true or false end, other = function(_, v) return not v end,
+        set = function(w, v) if (w:GetChecked() and true or false) ~= v then w:Click("LeftButton") end end },
+    slider = { read = function(w) return w:GetValue() end,
+        other = function(w, v) local low, high = w:GetMinMaxValues() return v > (low + high) / 2 and low or high end,
+        set = function(w, v)
+            MW.FireScript(w, "OnMouseDown", "LeftButton")
+            w:SetValue(v)
+            MW.FireScript(w, "OnValueChanged", v)
+            MW.FireScript(w, "OnMouseUp", "LeftButton")
+        end },
+    dropdown = { read = function(w) return w:GetValue() end,
+        other = function(w, v) for _, value in ipairs(Choices(w)) do if value ~= v then return value end end end,
+        set = function(w, v) w._msuf2OnValueChanged(v) end },
+    color = { read = function(w) return { w:GetRGB() } end, other = function(_, v) return { v[1] > 0.5 and 0.1 or 0.9, 0.4, 0.6, v[4] } end,
+        set = function(w, v) w._msuf2OnColorChanged(v[1], v[2], v[3], v[4]) end },
+}
+local Config, RUNTIME_UNIT = core.UF.Config, { boss = "boss1", arena = "arena1" }
+local function Same(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then return a == b or type(a) == "function" and type(b) == "function" end
+    for key, value in pairs(a) do if not Same(value, b[key]) then return false end end
+    for key in pairs(b) do if a[key] == nil then return false end end
+    return true
+end
+local function Compiled(profile, scope) return Config.CompileSpec(RUNTIME_UNIT[scope] or scope, {}, false, M.DeepCopy(profile)) end
+local handedBack = {}
+local predictionTextures = { absorbBarTexture = "absorbTexture", healAbsorbBarTexture = "healAbsorbTexture", healPredictionBarTexture = "texture" }
+local function CheckHandBack(scope, control, before, mid, old)
+    local owned = type(before[scope].barStyle) == "table" and before[scope].barStyle or {}
+    for key, own in pairs(type(mid[scope].barStyle) == "table" and mid[scope].barStyle or {}) do
+        if own == true and owned[key] ~= true and DB.general[key] == nil and (DB.bars or {})[key] == nil then
+            local name = scope .. " " .. control .. ": " .. key
+            Check(not core.UF.BarKeyOwned(DB[scope], key), name .. " stayed own")
+            handedBack[key] = true
+            local own = M.DeepCopy(DB)
+            own[scope].barStyle = own[scope].barStyle or {}
+            own[scope].barStyle[key], own[scope][key] = true, old
+            local drawn = Compiled(DB, scope)
+            Check(Same(drawn, Compiled(before, scope)), name .. " changed the original drawing")
+            local pinned, texture = Compiled(own, scope), predictionTextures[key]
+            if texture and old == "" then
+                -- The prediction painter uses the foreground for both an empty selection and an absent texture.
+                Check(pinned.prediction[texture] == "", name .. " lost the explicit foreground selection")
+                if drawn.prediction[texture] == nil then drawn.prediction[texture] = drawn.texture end
+                pinned.prediction[texture] = pinned.texture
+            end
+            Check(Same(drawn, pinned), name .. " handed back changes the look")
+        end
+    end
+end
+-- Exercise the row declarations too, including sliders and dropdowns behind switches. Batch the rows of one
+-- frame into each history step so the sweep uses the real copy and history engines without hundreds of restores.
+local GB, UF = M.GlobalBarsParts, core.UF
+local function BarRow(scope, setting, widget)
+    local key = setting.savedKey:match("([^.]+)$")
+    if setting.ephemeral or key == "hlOverride" or key == "bossTargetOutlineMode" then return end
+    local access = M.EditorSpecs.RowAccess(setting, scope)
+    if key == "hlPrioOrder" then
+        local invoke, order = M.EditorSpecs.Bars.Invoker(scope), GB.HighlightOrderCommand
+        return { key = key, get = function() return invoke(order.get) end, set = function(v) invoke(order.set, v) end,
+            old = "dispel,aggro,purge,bossTarget", other = "aggro,dispel,purge,bossTarget" }
+    end
+    local gradient = setting.control:match("gradient%.(%w+)%.direction%.up$")
+    if gradient then
+        local invoke = M.EditorSpecs.Bars.Invoker(scope)
+        return { key = key, direction = true, old = false, other = true,
+            get = function() return invoke(GB.CurrentGradientDirectionsForScope, gradient).UP end,
+            set = function(v)
+                if invoke(GB.CurrentGradientDirectionsForScope, gradient).UP ~= v then
+                    invoke(GB.ToggleGradientDirectionForScope, gradient, "UP")
+                end
+            end }
+    end
+    assert(access, "unhandled bar row " .. setting.control)
+    if access.kind == "color" then
+        local prefix = key:gsub("ColorA$", "Color")
+        return { key = prefix, group = true, get = function() return { access.get() } end,
+            set = function(v) access.set(unpack(v)) end, old = { 0.1, 0.2, 0.3 }, other = { 0.8, 0.7, 0.3 } }
+    end
+    if key == "highlightPrioEnabled" then key = "hlPrioEnabled" end
+    if key == "absorbTextMode" then key = "enableAbsorbBar" end
+    local old = access.get()
+    if key == "hlPrioEnabled" then old = true end
+    if key == "slantedBarDirection" then old = "DEFAULT" end
+    local other = assert(SWEEP[access.kind], setting.control).other(widget, old)
+    assert(other ~= nil and old ~= nil and other ~= old, "no alternative for " .. setting.control)
+    return { key = key, old = old, other = other, get = access.get, set = access.set }
+end
+local function PutBar(profile, scope, row, value)
+    local key = row.key
+    local entry = scope and profile[scope] or (key:find("^barOutline") and not row.group or key == "slantedBarDirection")
+        and profile.bars or profile.general
+    local function Put(field, raw)
+        entry[field] = raw
+        if scope and field ~= "slantedBarDirection" then
+            entry.barStyle = entry.barStyle or {}
+            entry.barStyle[field] = true
+        end
+    end
+    if type(value) == "table" then
+        for i, channel in ipairs({ "R", "G", "B" }) do Put(key .. channel, value[i]) end
+    elseif key == "hlPrioOrder" then
+        local order = {}
+        for item in value:gmatch("[^,]+") do order[#order + 1] = item end
+        Put(key, order)
+    elseif key == "hlPrioEnabled" and not scope then Put(key, value and 1 or 0)
+    elseif key:find("GlossStrength$") then Put(key, value / 100)
+    elseif key == "slantedBarDirection" and value == "DEFAULT" then
+        if scope then entry[key] = nil else entry[key] = "LEFT_UP" end
+    else
+        Put(key, value)
+        if key == "enableAbsorbBar" then Put("absorbTextMode", value and 2 or 1) end
+        if key == "highlightBorderThickness" then Put("hlAggroSize", value) end
+        if row.direction then Put(key:gsub("Up$", "Right"), true) end
+    end
+end
+local function ExerciseBars(scope, rows)
+    local src = scope == "target" and "player" or "target"
+    local saved = M.DeepCopy(DB)
+    local function Shared(which)
+        for _, row in ipairs(rows) do PutBar(DB, nil, row, row[which]) end
+    end
+    local function Write(which)
+        for _, row in ipairs(rows) do row.set(row[which]) end
+    end
+    -- Independently pin every expected value in the reference spec, including companion fields and menu conversions.
+    local function Verify(step, which, explicit, grouped)
+        local expected = M.DeepCopy(DB)
+        for _, row in ipairs(rows) do
+            local key, want = row.key, row[which]
+            if grouped and row.group then want = row[grouped] end
+            if key == "slantedBarDirection" and not explicit then want = "DEFAULT" end
+            local got = row.get()
+            local name = scope .. " " .. step .. " " .. key
+            Check(Same(got, want), name .. " menu reads " .. tostring(got) .. " instead of " .. tostring(want))
+            PutBar(expected, scope, row, want)
+            local field = type(want) == "table" and key .. "R" or key
+            if key ~= "slantedBarDirection" then
+                Check(UF.BarKeyOwned(DB[scope], field) == (explicit or grouped ~= nil and row.group == true), name .. " ownership")
+            end
+        end
+        Check(Same(Compiled(DB, scope), Compiled(expected, scope)), scope .. " " .. step .. " drawing differs from the menu")
+    end
+    local function Change(which)
+        M.RunWithHistory("Bar rows", "test:bars", function() Write(which) end)
+    end
+    local frame = DB[scope]
+    frame.barStyle, frame.hlOverride, frame.slantedBarDirection = nil, nil, nil
+    Shared("old")
+    M.ClearHistory()
+    Verify("initial", "old", false)
+    Change("other")
+    Verify("set", "other", true)
+    Change("old")
+    Verify("back", "old", false, "old")
+    assert(M.Undo())
+    Verify("undo back", "other", true)
+    assert(M.Redo())
+    Verify("redo back", "old", false, "old")
+    Shared("other")
+    Verify("later shared", "other", false, "old")
+    Shared("old")
+    Write("other")
+    Verify("second set", "other", true)
+    Write("old")
+    Verify("second back", "old", false, "old")
+    for _, row in ipairs(rows) do PutBar(DB, src, row, row.other) end
+    local copy = M.DeepCopy(health)
+    copy.size = true
+    M.ClearHistory()
+    assert(M.CopyPlan.Run({ { src, scope } }, copy, "Copy bars") == 1)
+    Verify("copy", "other", true)
+    assert(M.Undo())
+    Verify("undo copy", "old", false, "old")
+    assert(M.Redo())
+    Verify("redo copy", "other", true)
+    Write("old")
+    Verify("copied back", "old", true)
+    Shared("other")
+    Verify("copied choice", "old", true)
+    Shared("old")
+    for _, row in ipairs(rows) do PutBar(DB, scope, row, row.other) end
+    frame.barStyle, frame.hlOverride, frame.gradientOverride, frame.gradientOverrideVersion = nil, true, true, nil
+    GB.ScopeSetOverride(scope, "hlOverride", false)
+    frame.slantedBarDirection = nil
+    Verify("saved off", "old", false)
+    Write("other")
+    GB.ScopeSetOverride(scope, "hlOverride", true)
+    Verify("saved on", "other", true)
+    Write("old")
+    Verify("restored edit", "old", true)
+    Shared("other")
+    Verify("saved edit", "old", true)
+    for key in pairs(DB) do DB[key] = saved[key] end
+    for key, value in pairs(saved) do DB[key] = value end
+    GF.InvalidateConfCache(true)
+    M.ClearHistory()
+end
+-- Drag the second item onto the first through the real list, including its scope and history callbacks.
+local function ExerciseBarOwnership(scope)
+    local saved, invoke = M.DeepCopy(DB), M.EditorSpecs.Bars.Invoker(scope)
+    local frame, general = DB[scope], DB.general
+    local source = scope == "target" and "player" or "target"
+    local function Draw() return Compiled(DB, scope) end
+    local function Gloss(on) invoke(GB.BarScopeSet, "healthGlossEnabled", on, nil, true, false) end
+    local function CheckGloss(want, step)
+        Check(Draw().health.barGloss.enabled == want and invoke(GB.BarScopeGet, "healthGlossEnabled", false) == want, scope .. " " .. step)
+    end
+    frame.barStyle, frame.healthGlossEnabled, general.healthGlossEnabled = nil, nil, false
+    GB.ScopeSetOverride(scope, "hlOverride", true)
+    Gloss(true)
+    CheckGloss(true, "missing saved gloss on")
+    Gloss(false)
+    CheckGloss(false, "missing saved gloss back")
+    general.healthGlossEnabled = true
+    CheckGloss(true, "empty saved style blocked shared gloss")
+    GB.ScopeSetOverride(scope, "hlOverride", false)
+    CheckGloss(true, "disabled empty style blocked shared gloss")
+
+    local function Height(value) invoke(GB.BarScopeSet, "absorbBarHeight", value, nil, true, 0) end
+    local function CheckHeight(want, step)
+        Check(Draw().prediction.absorbHeight == want and invoke(GB.BarScopeGet, "absorbBarHeight", 0) == want, scope .. " " .. step)
+    end
+    general.absorbBarHeight, frame.absorbBarHeight = 0, nil
+    DB[source].barStyle = { absorbBarHeight = true, healthGlossEnabled = true }
+    DB[source].absorbBarHeight, DB[source].healthGlossEnabled = 24, false
+    Height(6)
+    Gloss(false)
+    M.ClearHistory()
+    assert(M.CopyPlan.Run({ { source, scope } }, health, "Copy without size") == 1)
+    CheckHeight(6, "copy replaced retained height")
+    CheckGloss(false, "copy missed gloss")
+    Height(0)
+    general.absorbBarHeight = 8
+    CheckHeight(8, "copy detached retained height before undo")
+    general.absorbBarHeight = 0
+    Height(6)
+    assert(M.Undo() and M.Redo())
+    CheckHeight(6, "redo replaced retained height")
+    Height(0)
+    Gloss(true)
+    CheckHeight(0, "height back after copy")
+    general.absorbBarHeight, general.healthGlossEnabled = 8, false
+    CheckHeight(8, "copy detached retained height")
+    CheckGloss(true, "copy released replaced gloss")
+
+    general.hlPrioEnabled, general.hlPrioOrder = 1, { "dispel", "aggro", "purge", "bossTarget" }
+    frame.barStyle, frame.hlOverride, frame.hlPrioOrder, frame.highlightPrioOrder = nil, nil, nil, nil
+    local list, refresh = GB.BuildHighlightOrder(env.UIParent, 0, 0, 220, invoke, function() return true end)
+    local function Order(first, step)
+        refresh()
+        local border = Draw().border
+        Check(border.prioEnabled and border.prioOrder[1] == first and list.rows[1].key == first,
+            scope .. " " .. step .. " enabled=" .. tostring(border.prioEnabled) .. " drawn=" .. border.prioOrder[1] .. " list=" .. list.rows[1].key)
+    end
+    local function Drag()
+        refresh()
+        local row = list.rows[2].frame
+        MW.FireScript(row, "OnDragStart")
+        local center = row.GetCenter
+        row.GetCenter = function() return 0, (list:GetTop() or 0) - 11 end
+        MW.FireScript(row, "OnDragStop")
+        row.GetCenter = center
+    end
+    Drag()
+    Order("aggro", "drag")
+    Drag()
+    Order("dispel", "drag back")
+    general.hlPrioOrder = { "purge" }
+    Order("purge", "inherited order after drag")
+    general.hlPrioOrder = { "dispel" }
+    if M.SupportsFrameScope("party") then
+        local party = DB.gf_party
+        assert(party == M.GroupPage.Conf("party"))
+        party.hlOverride, party.barStyle, party.hlPrioOrder = true, nil, nil
+        party.highlightPrioOrder, party.hlPrioEnabled = { "Aggro", "Dispel" }, true
+        assert(M.CopyPlan.Run({ { "party", scope } }, health, "Copy old order") == 1)
+        Check(not frame.hlOverride and frame.highlightPrioOrder and UF.BarKeyOwned(frame, "highlightPrioOrder"), scope .. " missing alias")
+        Order("aggro", "copied alias")
+        Drag()
+        Order("dispel", "drag over copied alias")
+        general.hlPrioOrder = { "purge" }
+        Order("dispel", "explicit order after drag")
+    end
+    list:Hide()
+    for _, kind in ipairs({ "health", "power" }) do
+        local prefix = kind == "health" and "gradientDir" or "powerGradientDir"
+        local enabled = kind == "health" and "enableGradient" or "enablePowerGradient"
+        frame.barStyle, frame.hlOverride, general[enabled] = nil, nil, true
+        for _, suffix in ipairs({ "Left", "Right", "Up", "Down" }) do general[prefix .. suffix] = suffix == "Right" end
+        local function Toggle(dir) invoke(GB.ToggleGradientDirectionForScope, kind, dir) end
+        local function Directions(up, left, step)
+            local drawn, menu = Draw()[kind].barGradient, invoke(GB.CurrentGradientDirectionsForScope, kind)
+            Check(drawn.enabled and drawn.right and drawn.up == up and drawn.left == left and not drawn.down
+                and menu.RIGHT and menu.UP == up and menu.LEFT == left and not menu.DOWN, scope .. " " .. kind .. " " .. step)
+        end
+        Toggle("UP")
+        Toggle("LEFT")
+        Toggle("UP")
+        Directions(false, true, "partial return")
+        general[prefix .. "Up"] = true
+        Directions(false, true, "partial return lost the set")
+        general[prefix .. "Up"] = false
+        Toggle("LEFT")
+        Directions(false, false, "full return")
+        general[prefix .. "Up"] = true
+        Directions(true, false, "full return blocked shared directions")
+    end
+    for key in pairs(DB) do DB[key] = saved[key] end
+    for key, value in pairs(saved) do DB[key] = value end
+    GF.InvalidateConfCache(true)
+    M.ClearHistory()
+end
+local barRows = {}
+local function CheckBarWidgets()
+    local swept = 0
+    for _, scope in ipairs({ "player", "target", "focus", "pet", "targettarget", "focustarget", "pettarget", "boss", "arena" }) do
+        if M.SupportsFrameScope(scope) then
+            local ui = Size(assert(M.EditorPilot.Open(scope), "the " .. scope .. " editor did not open"))
+            local rows = {}
+            barRows[scope] = rows
+            for _, part in ipairs(ui.parts) do
+                for _, setting in ipairs(part.settings or {}) do
+                    local control = setting.control
+                    if type(control) == "string" and control:find("^menu2%.opt%.bars%.") then
+                        local widget = Row(ui, scope, part.key, control)
+                        rows[#rows + 1] = BarRow(scope, setting, widget)
+                        local action = widget._msuf2CommandAction
+                        local sweep = action and SWEEP[action.kind]
+                        if sweep and widget:IsEnabled() then
+                            local old = sweep.read(widget)
+                            local other = sweep.other(widget, old)
+                            if other ~= nil then
+                                local before = M.DeepCopy(DB)
+                                sweep.set(widget, other)
+                                mw:RunTimers()
+                                local mid = M.DeepCopy(DB)
+                                sweep.set(widget, old)
+                                mw:RunTimers()
+                                swept = swept + 1
+                                CheckHandBack(scope, control, before, mid, old)
+                                -- A Dispel border turned on switches its frame's aura sensor on, which stays on (part 2 and
+                                -- menu_dispel_sensor_contract_smoke.lua): the sensor keys are left out of this check.
+                                if control:find("dispel", 1, true) then before.auras3 = DB.auras3 end
+                                local left = Diff(before, DB, "DB")
+                                Check(not left, scope .. " " .. control .. " set and set back left " .. tostring(left))
+                                if left then
+                                    for key in pairs(DB) do DB[key] = before[key] end
+                                    for key, value in pairs(before) do DB[key] = value end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    Check(swept > 100, "the bar row sweep reached only " .. swept .. " rows")
+    for _, key in ipairs({ "absorbBarTexture", "healAbsorbBarTexture", "healPredictionBarTexture",
+        "highlightBorderThickness", "hlAggroSize", "hlPrioEnabled", "purgeOutlineMode" }) do
+        Check(handedBack[key], "the sweep never reached " .. key)
+    end
+    local names = {}
+    for key in pairs(handedBack) do names[#names + 1] = key end
+    table.sort(names)
+    print("bar keys handed back to the runtime default: " .. table.concat(names, " "))
+end
+CheckBarWidgets()
+do
+    local saved = M.DeepCopy(DB)
+    -- Stage the factory fixture from part 5 before the edits below change its live source.
+    assert(M.Looks.Stage("default"))
+    local function Setting(scope, key)
+        for _, row in ipairs(barRows[scope]) do if row.key == key then return row end end
+        error("missing " .. scope .. " bar row " .. key)
+    end
+    local function Border(scope, key, field, initial, other, later)
+        local row = Setting(scope, key)
+        local function Draw() return Compiled(DB, scope).border[field] end
+        Check(Draw() == initial and row.get() == initial, key .. " did not start at the inherited value")
+        row.set(other)
+        Check(Draw() == other, key .. " did not change")
+        row.set(initial)
+        Check(Draw() == initial and not UF.BarKeyOwned(DB[scope], key), key .. " kept the fallback")
+        PutBar(DB, nil, row, later)
+        Check(Draw() == later and row.get() == later, key .. " blocked a later All frames change")
+    end
+    local general = DB.general
+    general.hlPrioEnabled, general.highlightPrioEnabled = nil, nil
+    Border("player", "hlPrioEnabled", "prioEnabled", false, true, true)
+    general.highlightBorderThickness, general.hlAggroSize, DB.bars.highlightBorderThickness = nil, nil, nil
+    DB.bars.barOutlineThickness = 4
+    Border("player", "highlightBorderThickness", "highlightThickness", 4, 7, 6)
+    Check(not UF.BarKeyOwned(DB.player, "hlAggroSize"), "the thickness companion stayed own")
+    local function PlayerBorder() return Compiled(DB, "player").border end
+    general.highlightBorderThickness, general.hlAggroSize = nil, nil
+    local width, highlight = Setting("player", "barOutlineThickness"), Setting("player", "highlightBorderThickness")
+    width.set(0)
+    Check(PlayerBorder().thickness == 0 and highlight.get() == 1, "hidden outline missed the minimum highlight thickness")
+    highlight.set(4)
+    Check(PlayerBorder().highlightThickness == 4, "hidden outline blocked a highlight edit")
+    highlight.set(1)
+    Check(not UF.BarKeyOwned(DB.player, highlight.key) and not UF.BarKeyOwned(DB.player, "hlAggroSize"),
+        "hidden outline retained a highlight thickness key")
+    PutBar(DB, nil, highlight, 6)
+    Check(PlayerBorder().highlightThickness == 6 and highlight.get() == 6, "hidden outline blocked later All frames highlights")
+    width.set(4)
+    local ui = Size(assert(M.EditorPilot.Open("player")))
+    local gear = Row(ui, "player", "Borders and highlights", "menu2.opt.bars.global.outline.thickness")._msuf2OutlineGear
+    DB.bars.barOutlineThickness, general.useBarBorder = nil, true
+    gear:Click("LeftButton")
+    local outline
+    for _, panel in ipairs(mw.world.widgets.frames) do
+        if panel.anchor == gear and panel.rows then outline = panel.rows["core.frame.player"] end
+    end
+    assert(outline and outline.getWidth() == 1, "missing Player outline width fallback")
+    outline.setWidth(3)
+    Check(PlayerBorder().thickness == 3, "overview width did not change")
+    outline.setWidth(1)
+    PutBar(DB, nil, width, 5)
+    Check(PlayerBorder().thickness == 5, "overview width fallback blocked later All frames outlines")
+    M.CloseOutlineOverview()
+
+    local function OverviewRow(rows, key)
+        for _, row in ipairs(rows) do if row.id == "bars.player." .. key then return row end end
+        error("missing Player overview row " .. key)
+    end
+    local layer = Setting("player", "barOutlineLayer")
+    PutBar(DB, nil, layer, 0)
+    layer.set(4)
+    local row = OverviewRow(M.CollectLayerOverviewRows(), layer.key)
+    Check(row.layer == 4 and PlayerBorder().layer == 4, "Layer Overview missed the editor change")
+    M.LayerOverview.SetLayerValue(row, row.layer)
+    layer.set(0)
+    PutBar(DB, nil, layer, 7)
+    Check(PlayerBorder().layer == 7 and layer.get() == 7, "unchanged Layer Overview entry blocked later All frames layers")
+    local function OverviewEdit(key, field, collect, write, initial, other, later)
+        DB.bars[key] = initial
+        write(OverviewRow(collect(), key), other)
+        Check(PlayerBorder()[field] == other, key .. " overview edit did not apply")
+        write(OverviewRow(collect(), key), initial)
+        DB.bars[key] = later
+        Check(PlayerBorder()[field] == later, key .. " overview edit blocked a later All frames change")
+    end
+    OverviewEdit(layer.key, "layer", M.CollectLayerOverviewRows, M.LayerOverview.SetLayerValue, 0, 3, 8)
+    OverviewEdit("barOutlineStrata", "strata", M.CollectFrameStrataRows, M.LayerOverview.SetStrataValue, "AUTO", "HIGH", "LOW")
+
+    local color = Setting("player", "barOutlineColor")
+    PutBar(DB, nil, color, color.old)
+    color.set(color.get())
+    PutBar(DB, nil, color, color.other)
+    Check(PlayerBorder().r == color.other[1] and PlayerBorder().g == color.other[2], "unchanged outline color blocked All frames")
+    local party, previousScope = DB.gf_party, M.editorBarsScope
+    party.barStyle, party.hlOverride = { barOutlineLayer = false }, nil
+    for _, item in ipairs(M.CollectLayerOverviewRows()) do
+        if item.id == "bars.gf_party.barOutlineLayer" then M.LayerOverview.SetLayerValue(item, 5) end
+    end
+    Check(UF.ConfigScopedValue(party, DB.bars, layer.key) == 5 and not party.hlOverride,
+        "group layer edit failed to override just the selected field")
+    M.editorBarsScope = "gf_party"
+    party.barStyle, party.hlOverride, party.barTextureOverride = nil, nil, nil
+    general.barBackgroundTexture = "shared"
+    GB.SetBarBackgroundTextureForScope("shared")
+    general.barBackgroundTexture = "later"
+    Check(GB.BarBackgroundTextureForScope() == "later", "unchanged background texture blocked All frames")
+    Check(GB.SetBarBackgroundTextureForScope("custom") and party.barBackgroundTexture == "custom" and party.barBgTexture == "custom",
+        "group background edit missed a texture alias")
+    M.editorBarsScope = previousScope
+    local purge = Setting("target", "purgeOutlineMode")
+    for _, enabled in ipairs({ false, true }) do
+        general.purgeOutlineMode, general.purgeBorderEnabled, general.hlPurgeBorderEnabled = nil, nil, enabled
+        local function Draw() return Compiled(DB, "target").border.purge end
+        local initial, other = enabled and 1 or 0, enabled and 0 or 1
+        Check(Draw() == enabled and purge.get() == initial, "Purge border missed the legacy fallback")
+        purge.set(other)
+        Check(Draw() ~= enabled, "Purge border did not change")
+        purge.set(initial)
+        Check(Draw() == enabled and not UF.BarKeyOwned(DB.target, purge.key), "Purge border kept the fallback")
+        PutBar(DB, nil, purge, other)
+        Check(Draw() ~= enabled and purge.get() == other, "Purge border blocked a later All frames change")
+    end
+
+    ui = Size(assert(M.EditorPilot.Open("player")))
+    local function Reset(kind)
+        local control = "menu2.opt.bars.global.gloss." .. kind .. ".enabled"
+        for _, part in ipairs(ui.parts) do
+            for _, setting in ipairs(part.settings or {}) do
+                if setting.control == control then
+                    local holder = Row(ui, "player", part.key, control)
+                    while holder and not holder.styleDefault do holder = holder.parent end
+                    assert(holder and holder.styleDefault:IsShown(), "missing reset for " .. kind)
+                    holder.styleDefault:Click("LeftButton")
+                    mw:RunTimers()
+                    return
+                end
+            end
+        end
+        error("missing " .. control)
+    end
+    local hp, power = Setting("player", "healthGlossEnabled"), Setting("player", "powerGlossEnabled")
+    local function Gloss(kind) return Compiled(DB, "player")[kind].barGloss.enabled end
+    general.healthGlossEnabled, general.powerGlossEnabled = false, false
+    hp.set(true)
+    power.set(true)
+    M.ClearHistory()
+    Reset("health")
+    Reset("power")
+    Check(not Gloss("health") and not Gloss("power"), "two resets did not clear both gloss settings")
+    assert(M.Undo())
+    Check(not Gloss("health") and Gloss("power"), "undo did not restore just Power gloss")
+    power.set(false)
+    Check(not Gloss("power"), "Power gloss stayed on after undo and edit")
+    PutBar(DB, nil, power, true)
+    Check(Gloss("power"), "undo of the second reset blocked later All frames Power gloss")
+
+    hp.set(true)
+    M.ClearHistory()
+    for i = 1, 2 do
+        assert(M.Looks.Apply("default", "units"))
+        Check(not Gloss("health"), "default look kept Health gloss")
+        assert(M.Looks.Apply("current", "units"))
+        Check(Gloss("health"), "Current look lost Health gloss")
+        hp.set(false)
+        Check(not Gloss("health"), "Health gloss stayed on after Current look and edit")
+        PutBar(DB, nil, hp, true)
+        Check(Gloss("health"), "Current look blocked later All frames Health gloss on pick " .. i)
+    end
+    for key in pairs(DB) do DB[key] = saved[key] end
+    for key, value in pairs(saved) do DB[key] = value end
+    GF.InvalidateConfCache(true)
+    M.ClearHistory()
+end
+-- A frame's own choice made before All frames took the same value stays its own: All frames turned off again leaves it on.
+do
+    local GLOSS, ui, home = "menu2.opt.bars.global.gloss.health.enabled", Size(assert(M.EditorPilot.Open("player"))), nil
+    for _, part in ipairs(ui.parts) do
+        for _, setting in ipairs(part.settings or {}) do if setting.control == GLOSS then home = part.key end end
+    end
+    local function Click() Row(ui, "player", assert(home, "no Health gloss row"), GLOSS):Click("LeftButton") mw:RunTimers() end
+    DB.general.healthGlossEnabled = false
+    Click()
+    DB.general.healthGlossEnabled = true
+    Click()
+    Click()
+    DB.general.healthGlossEnabled = false
+    Check(DB.player.healthGlossEnabled == true and core.UF.BarKeyOwned(DB.player, "healthGlossEnabled"),
+        "the Player gloss chosen before All frames turned it on went back to All frames")
+end
+-- A hand back restores what the frame held before it took the key over, and only a whole setting goes back.
+do
+    local GB, P, G = M.GlobalBarsParts, DB.player, DB.general
+    M.editorBarsScope = "player"
+    -- The Power strength handed back keeps skipping the older Health strength the frame's saved style holds.
+    G.powerGradientStrength, P.hlOverride, P.gradientStrength, P.powerGradientStrength = 0.25, true, 0.8, nil
+    P.barStyle = { powerGradientStrength = false }
+    GB.GradientScopeSet("powerGradientStrength", 0.5)
+    GB.GradientScopeSet("powerGradientStrength", 0.25)
+    Check(GB.GradientScopeGet("powerGradientStrength", 0.45, "gradientStrength") == 0.25,
+        "the Power strength handed back reads the older Health strength")
+    Check(type(P.barStyle) == "table" and P.barStyle.powerGradientStrength == false, "the Power strength hand back lost its own mark")
+    P.hlOverride, P.gradientStrength, P.barStyle = nil, nil, nil
+    -- One channel of a colour never goes back alone: Player red stays red when All frames turns blue.
+    G.tempMaxHealthColorR, G.tempMaxHealthColorG, G.tempMaxHealthColorB = 0, 0, 0
+    for channel, value in pairs({ R = 1, G = 0, B = 0 }) do GB.BarScopeSet("tempMaxHealthColor" .. channel, value, nil, true) end
+    G.tempMaxHealthColorB = 1
+    Check(GB.BarScopeGet("tempMaxHealthColorR", 0) == 1 and GB.BarScopeGet("tempMaxHealthColorB", 1) == 0,
+        "a Player colour lost a channel to All frames")
+    -- The priority switch turned off stays off under the older All frames switch (highlightPrioEnabled = 1).
+    G.hlPrioEnabled, G.highlightPrioEnabled = nil, 1
+    GB.BarScopeSet("hlPrioEnabled", false, nil, true, false)
+    Check(core.UF.CompileBorderPriority(P, G) == false, "the Player priority switch could not be turned off")
+    G.highlightPrioEnabled = nil
+    -- A saved style switched off keeps its own Aggro border Off through a borrow and hand back.
+    P.hlOverride, P.aggroOutlineMode, G.aggroOutlineMode, P.barStyle = true, 0, 1, nil
+    GB.ScopeSetOverride("player", "hlOverride", false)
+    GB.BarScopeSet("aggroOutlineMode", 0, nil, true, 1)
+    GB.BarScopeSet("aggroOutlineMode", 1, nil, true, 1)
+    GB.ScopeSetOverride("player", "hlOverride", true)
+    Check(P.aggroOutlineMode == 0, "the saved style lost its Aggro border Off")
+    P.hlOverride, P.aggroOutlineMode = nil, nil
+    -- Undo the hand-back through the real history, including its non-profile state.
+    G.healthGlossEnabled, P.barStyle, P.healthGlossEnabled = false, nil, nil
+    GB.BarScopeSet("healthGlossEnabled", true, nil, true, false)
+    local function Off() GB.BarScopeSet("healthGlossEnabled", false, nil, true, false) end
+    M.ClearHistory()
+    M.RunWithHistory("Gloss", "test:gloss", Off)
+    assert(M.Undo() and DB.player == P and P.healthGlossEnabled and core.UF.BarKeyOwned(P, "healthGlossEnabled"))
+    Off()
+    Check(not core.UF.BarKeyOwned(P, "healthGlossEnabled"), "after an undo the Player gloss no longer goes back to All frames")
+    -- Redo must restore the borrow too, even when the previous hand-back removed the owner table.
+    M.ClearHistory()
+    M.RunWithHistory("Gloss", "test:gloss", function() GB.BarScopeSet("healthGlossEnabled", true, nil, true, false) end)
+    assert(M.Undo() and M.Redo() and P.healthGlossEnabled)
+    Off()
+    Check(not UF.BarKeyOwned(P, "healthGlossEnabled"), "redo lost the gloss borrow")
+    -- A formerly dormant style must not replace the click that returns to the shared value.
+    P.healthGlossEnabled, P.hlOverride = true, true
+    GB.ScopeSetOverride("player", "hlOverride", false)
+    GB.BarScopeSet("healthGlossEnabled", true, nil, true, false)
+    GB.ScopeSetOverride("player", "hlOverride", true)
+    Off()
+    Check(GB.BarScopeGet("healthGlossEnabled", false) == false, "restoring the saved style swallowed the gloss click")
+    P.hlOverride, P.barStyle = nil, nil
+    for _, on in ipairs({ true, false }) do
+        G.hlPrioEnabled = on and 1 or 0
+        GB.BarScopeSet("hlPrioEnabled", not on, nil, true, false)
+        GB.BarScopeSet("hlPrioEnabled", on, nil, true, false)
+        G.hlPrioEnabled = on and 0 or 1
+        Check(core.UF.CompileBorderPriority(P, G) == not on, "priority stayed own after returning to " .. tostring(on))
+        P.barStyle, P.hlPrioEnabled = nil, nil
+    end
+    -- Power also reads a shared profile that stores only the older Health strength.
+    G.powerGradientStrength, G.gradientStrength = nil, 0.35
+    P.powerGradientStrength = nil
+    GB.GradientScopeSet("powerGradientStrength", 0.8)
+    GB.GradientScopeSet("powerGradientStrength", 0.35)
+    G.gradientStrength = 0.6
+    Check(GB.GradientScopeGet("powerGradientStrength", 0.45, "gradientStrength") == 0.6, "Power kept the older shared strength")
+    local opacity = "tempMaxHealthBackgroundOpacity"
+    G[opacity] = 0.6500000357627869
+    GB.BarScopeSet(opacity, 0.8, nil, true, 0.65)
+    GB.BarScopeSet(opacity, 0.65, nil, true, 0.65)
+    Check(not core.UF.BarKeyOwned(P, opacity), "65% left an invisible override")
+    P.barStyle = nil
+    GB.BarScopeSet(opacity, 0.8, nil, true, 0.65)
+    G[opacity] = 0.65
+    GB.BarScopeSet(opacity, 0.65, nil, true, 0.65)
+    Check(not core.UF.BarKeyOwned(P, opacity), "the recorded opacity was compared exactly")
+    M.editorBarsScope = "focus"
+    GB.BarScopeSet("healthGlossEnabled", true, nil, true, false)
+    Off()
+    DB.target.barStyle, DB.target.healthGlossEnabled = { healthGlossEnabled = true }, true
+    assert(M.CopyPlan.Run({ { "target", "focus" } }, health, "Copy gloss") == 1)
+    Off()
+    G.healthGlossEnabled = true
+    Check(GB.BarScopeGet("healthGlossEnabled", false) == false, "the previous borrow released copied Focus gloss")
+    -- Copy over an outstanding edit with the same value. Undo must revive only the previous borrow.
+    local function Borrow()
+        G.healthGlossEnabled, DB.focus.barStyle, DB.focus.healthGlossEnabled = false, nil, nil
+        GB.BarScopeSet("healthGlossEnabled", true, nil, true, false)
+        M.ClearHistory()
+    end
+    Borrow()
+    assert(M.CopyPlan.Run({ { "target", "focus" } }, health, "Copy over edit") == 1)
+    assert(M.Undo())
+    Off()
+    Check(not UF.BarKeyOwned(DB.focus, "healthGlossEnabled"), "undo copy lost the previous borrow")
+    Borrow()
+    assert(M.CopyPlan.Run({ { "target", "focus" } }, health, "Copy over edit") == 1)
+    assert(M.Undo() and M.Redo())
+    Off()
+    Check(UF.BarKeyOwned(DB.focus, "healthGlossEnabled"), "redo copy revived a stale borrow")
+    Borrow()
+    M.GlobalPage.SetBarKeyOwner(DB.focus, "healthGlossEnabled", false)
+    M.GlobalPage.SetBarKeyOwner(DB.focus, "healthGlossEnabled", true)
+    Off()
+    Check(UF.BarKeyOwned(DB.focus, "healthGlossEnabled"), "a field reset retained its borrow")
+    Borrow()
+    DB.focus = M.DeepCopy(DB.focus)
+    Off()
+    Check(UF.BarKeyOwned(DB.focus, "healthGlossEnabled"), "a frame reset retained its borrow")
+    Borrow()
+    core.ProfileRuntime.BeforeMutation()
+    Off()
+    Check(UF.BarKeyOwned(DB.focus, "healthGlossEnabled"), "a profile replacement retained its borrow")
+    M.editorBarsScope = nil
+    M.ClearHistory()
+end
+-- A second click gives the entire gradient direction back, even after undo and redo of the first click.
+do
+    local saved = M.DeepCopy(DB)
+    for _, scope in ipairs({ "gf_party", "gf_raid", "gf_mythicraid" }) do
+        local invoke = M.EditorSpecs.Bars.Invoker(scope)
+        for _, kind in ipairs({ "health", "power" }) do
+            DB[scope] = {}
+            local prefix = kind == "health" and "gradientDir" or "powerGradientDir"
+            local function Draw() return invoke(GB.CurrentGradientDirectionsForScope, kind) end
+            local function Toggle() invoke(GB.ToggleGradientDirectionForScope, kind, "UP") end
+            for _, dir in ipairs({ "Left", "Right", "Up", "Down" }) do DB.general[prefix .. dir] = dir == "Right" end
+            M.ClearHistory()
+            M.RunWithHistory("Gradient", "test:direction", Toggle)
+            Check(Draw().UP and Draw().RIGHT, scope .. " missing first direction")
+            Check(M.Undo() and not Draw().UP and M.Redo() and Draw().UP, scope .. " direction history")
+            Toggle()
+            Check(not Draw().UP and Draw().RIGHT and not DB[scope].barStyle, scope .. " retained a direction override")
+            DB.general[prefix .. "Left"] = true
+            Check(Draw().LEFT, scope .. " stopped following " .. kind .. " direction")
+        end
+    end
+    for key in pairs(DB) do DB[key] = saved[key] end
+    for key, value in pairs(saved) do DB[key] = value end
+    core.GF.InvalidateConfCache(true)
+    M.ClearHistory()
+end
+-- Missing shared values still have visible defaults. Returning to them must release a new group edit only.
+do
+    local general = DB.general
+    for _, scope in ipairs({ "gf_party", "gf_raid", "gf_mythicraid" }) do
+        local invoke, saved = M.EditorSpecs.Bars.Invoker(scope), DB[scope]
+        for _, kind in ipairs({ "health", "power" }) do
+            local function Verify(key, initial, other, setter, read)
+                local old = general[key]
+                general[key] = nil
+                local entry = {}
+                DB[scope] = entry
+                local function Write(v) invoke(setter, key, v, nil, true, initial) end
+                local tag = scope .. "." .. key
+                Write(other)
+                Check(read(entry) == other and entry[key] == other, tag .. " missed first edit")
+                Write(initial)
+                Check(entry[key] == nil and entry.barStyle == nil, tag .. " left an override")
+                general[key] = other
+                Check(read(entry) == other, tag .. " ignored a later shared edit")
+                entry[key], entry.barStyle, general[key] = initial, { [key] = true }, nil
+                Write(other)
+                Write(initial)
+                general[key] = other
+                Check(read(entry) == initial and entry[key] == initial, tag .. " dropped a saved override")
+                general[key] = old
+            end
+            local gradient = kind == "health" and "enableGradient" or "enablePowerGradient"
+            Verify(gradient, false, true, GB.GradientScopeSet, function(e) return UF.ResolveBarGradient(e, general, gradient).enabled end)
+            local strength = kind == "health" and "gradientStrength" or "powerGradientStrength"
+            local fallback = kind == "power" and general.gradientStrength or nil
+            Verify(strength, fallback or .45, .73, GB.GradientScopeSet, function(e) return UF.ResolveBarGradient(e, general, gradient).strength end)
+            Verify(kind .. "GlossEnabled", false, true, GB.BarScopeSet, function(e) return UF.ResolveBarGloss(e, general, kind).enabled end)
+            Verify(kind .. "GlossStrength", .5, .8, GB.BarScopeSet, function(e) return UF.ResolveBarGloss(e, general, kind).strength end)
+        end
+        DB[scope] = saved
+    end
+end
+for scope, rows in pairs(barRows) do
+    assert(#rows > 30, "too few bar rows on " .. scope)
+    ExerciseBars(scope, rows)
+    ExerciseBarOwnership(scope)
+    print(scope .. " bar rows checked: " .. #rows)
 end
 assert(#failures == 0, "menu option fixes smoke failed (" .. flavor .. "):\n  " .. table.concat(failures, "\n  "))
 print("menu option fixes smoke passed (" .. flavor .. ")")

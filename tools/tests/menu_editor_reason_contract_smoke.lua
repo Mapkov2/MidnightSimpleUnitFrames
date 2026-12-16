@@ -271,17 +271,22 @@ do
             Show(group, scope, "Health")
             local mode = select(2, Row(group, "Bar Color Mode"))
             assert(group.unitEditorWidgets[mode.key]._msuf2CommandAction.get() == "CLASS" and conf.gfBarMode == "class")
-            local holder, color = Row(group, "Health bar color")
-            local line = holder.needsLine
-            assert(line and line.goal and line.goal.key == mode.key and line.goal.scope == scope, "missing local color mode link")
+            local color
+            for _, row in ipairs(group.partByKey.Health.settings) do if row.label == "Health bar color" then color = row end end
+            assert(group:Reveal(scope, "Health", assert(color)))
+            local dots = assert(group.colorDots[color])
+            local section = M.UnitEditorHomes.SectionOf(group.homes, group.partByKey.Health, mode)
+            assert(dots == group.headingActions[section.id] and dots:IsVisible() and not dots:IsEnabled() and not dots.dots.offered[color])
+            assert(dots.reason == "Needs Bar Color Mode: Dark Mode / Unified Color / Custom Color", "wrong gate: " .. tostring(dots.reason))
+            assert(group.scope == scope and group.unitEditorWidgets[mode.key]:IsVisible(), "missing local color mode beside dots")
             assert(mode.savedKey == "gf_" .. scope .. ".gfBarMode")
             group.unitEditorWidgets[mode.key]._msuf2CommandAction.set("dark")
             mw:RunTimers()
-            -- A home lists no part palette: the color is its own row, enabled once the mode allows it.
-            if group.homes then assert(group.unitEditorWidgets[color.key]:IsEnabled(), "the color row stays grey after changing mode") end
-            local swatch = (group.inPalette or M.EditorRows.InPalette(group, { color }))[color]
-            assert(swatch and swatch.enabled() and conf.gfBarMode == "dark", "color missing from palette after changing mode")
-            swatch.set(.23, .42, .61)
+            dots = assert(group.colorDots[color])
+            assert(dots:IsEnabled() and not dots.reason and dots.dots.offered[color] and conf.gfBarMode == "dark", "mode did not unlock color")
+            local _, _, target = dots.dots.own.targets(color)
+            assert(target and target.isEnabled() and target.label == color.label, "color missing from picker after changing mode")
+            target.setRGB(.23, .42, .61)
             assert(conf.gfDarkR == .23 and other.gfBarMode == oldMode and other.gfDarkR == oldRed, "group color leaked")
         end
         db.gf_raid.spellIndicators = { enabled = true, spec = "auto" }

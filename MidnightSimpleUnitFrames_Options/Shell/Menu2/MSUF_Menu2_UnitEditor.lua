@@ -576,7 +576,9 @@ local function PickPart(ui, part)
         local box, setting = ui.unitBox, ui.inspectedSetting
         SyncAuraSamples(ui, part)
         M.EditorPreview.SyncSampleLayers(box, part.key)
-        box._msuf2SelectionBar.inspectedStatus = nil
+        local bar = box._msuf2SelectionBar
+        local previous = not bar.inspectedStatus and not box._selectedHandle and bar.frameSize
+        bar.inspectedStatus = nil
         -- The frame's width and height belong to the Whole frame part, and in the home list to the Whole frame and Health bar homes.
         local sized = part.key == "Whole frame" or ui.homeKey == "Whole frame" or ui.homeKey == "Health bar"
         M.PreviewSelectionBar.SetFrameSize(box, sized and M.UnitFrameSize or false)
@@ -589,14 +591,23 @@ local function PickPart(ui, part)
         -- The renders the pick asks for are queued before the zoom, so the zoom runs them first (EditorPreview.Focus).
         M.ResourceExtrasPreview.PartChanged(ui, part)
         -- SelectPart answers nil in combat as well, so a part without a route clears the selection only out of combat.
-        local selected = M.EditorPreview.SelectPart(ui.scope, part.key, setting)
+        local selected = M.EditorPreview.SelectPart(ui.scope, part.key, setting, ui.homes ~= nil)
         if not selected and not M.EditorPreview.FocusBar(box, part.key) and part.key == "Whole frame" then M.EditorPreview.Fit(box) end
         -- A home whose part has no mark on the preview names the home, never an empty selection.
         if not selected and ui.homes then M.PreviewSelectionBar.NamePart(box, ui.homeKey) end
         local cleared = not selected and box._selectedHandle
             and not M.IsConfigCombatLocked() and M.PreviewSelectionBar.SelectHandle(box, nil)
         -- Clearing the selection already refreshed the bar.
-        if not cleared then M.PreviewSelectionBar.Refresh(box) end
+        if not cleared then
+            if previous and previous == bar.frameSize and not selected and not box._selectedHandle and bar.lastPick == ui.controlRevision
+                and bar.lastScope == ui.scope and not M.IsConfigCombatLocked() then
+                -- Only the name and region changed. The frame dimensions still belong to the same selection.
+                M.EditorPreview.RefreshMark(box)
+            else
+                M.PreviewSelectionBar.Refresh(box)
+            end
+        end
+        bar.lastPick, bar.lastScope = ui.controlRevision, ui.scope
     end
 end
 function adapter.Select(ui, part)
@@ -626,7 +637,7 @@ local function WholeFramePalette(ui, scope, part)
         return M.Widgets.OpenEditorPalette(button, "Colors", sources, M.Tr(labels[scope]), "menu:unit-frame-colors")
     end }
 end
-local function ScopedActions(ui, part, scope)
+local function ScopedActions(ui, part, scope, home)
     if part.key == "Health" and scope ~= "all frames" then
         return { { label = "Shared health colors", palette = true, header = true, click = function()
             if M.activeKey ~= ui.ctx.key or ui.scope ~= scope or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
@@ -647,6 +658,8 @@ local function ScopedActions(ui, part, scope)
             return dark and "Dark tone in All frames" or "Shared health colors in All frames"
         end } }
     end
+    -- Opacity has a palette for each bar, neither belongs in a different home that borrows a fade setting.
+    if part.key == "Opacity" and home and home ~= "Health bar" and home ~= "Power bar" then return end
     local tools = inspectorTools[part.key]
     if not tools or scope == "all frames" then return end
     -- The part's palette spec names its color options (a unit without a castbar has none).
@@ -694,9 +707,9 @@ local function ScopedActions(ui, part, scope)
     return actions
 end
 
-function adapter.Actions(part, scope, ui)
+function adapter.Actions(part, scope, ui, home)
     if ui.screenPreviewPart and ui.screenPreviewPart ~= part.key then M.GlobalPage.CloseEditorCastbarPreview(ui) end
-    local actions = ScopedActions(ui, part, scope)
+    local actions = ScopedActions(ui, part, scope, home)
     local indicator = part.status and M.UnitPage.FindStatusSpec(scope, part.status)
     if indicator and (indicator.textIndicator or indicator.inlineName or indicator.statusTextState) then
         local control = "menu2.uf_" .. scope .. ".unit.status.selected.text_settings"
@@ -716,7 +729,7 @@ function adapter.Actions(part, scope, ui)
         end
     end
     if part.appearanceKind then actions = M.UnitEditorAuraRows.AppearanceActions(ui, part) end
-    if MSUF.Client.IsRetail and (part.key == "Buffs" or part.key == "Debuffs" or part.key == "Bar animation") then
+    if MSUF.Client.IsRetail and (scope == "all frames" or not ui.homes) and (part.key == "Buffs" or part.key == "Debuffs" or part.key == "Bar animation") then
         local replay = scope == "all frames"
         actions = actions or {}
         actions[#actions + 1] = {

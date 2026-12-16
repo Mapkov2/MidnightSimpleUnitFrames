@@ -39,15 +39,15 @@ local function ShowSetting(ui, scope, id, key)
                 -- A color the part's palette sets has no row (EditorRows.InPalette): it is edited on the palette's button, where the reveal ends.
                 local widget = ui.inPalette and ui.inPalette[row] and ui.headerPalette
                     or row.previewSize and ui.unitBox._msuf2SelectionBar.editSize or ui.unitEditorWidgets and ui.unitEditorWidgets[row.key]
-                -- A color that waits for a switch has no row either: it sits behind the dots and is not editable now.
-                local dots = not widget and ui.colorDots and ui.colorDots[row]
+                local dots = ui.colorDots and ui.colorDots[row]
                 if dots then
-                    assert(dots:IsVisible() and (dots:IsEnabled() or dots.reason), "the dots of " .. id .. " are hidden or give no reason")
-                    return { waiting = dots, IsEnabled = function() return false end }, ui
+                    assert(dots:IsVisible() and dots._msuf2ThreeDotTextures[3]:IsShown(), "hidden dots for " .. id)
+                    assert(dots:IsEnabled() or dots.reason and dots.reason ~= "", "unexplained disabled dots for " .. id)
+                    widget = dots
                 end
                 assert(widget and widget:IsVisible(), "inspector did not display " .. id)
                 assert(not widget._msuf2EditorTool, "expected a native editor binding for " .. id)
-                return widget, ui
+                return widget, ui, row
             end
         end
     end
@@ -150,8 +150,16 @@ local function CheckBarLook(ui)
     Click(toggle)
     assert(g.enableHealthGradient and target.healthColorMode == nil)
     local function Control(suffix)
-        local widget = ShowSetting(ui, "all frames", prefix .. suffix)
-        if widget == ui.headerPalette or widget.waiting then return widget end
+        local widget, owner, row = ShowSetting(ui, "all frames", prefix .. suffix)
+        -- Other owners can keep shared dots enabled. Check this color's actual membership as well as its gate.
+        if owner.colorDots and owner.colorDots[row] == widget then
+            local offered = owner.inPalette and owner.inPalette[row]
+            local access = assert(M.EditorSpecs.RowAccess(row, owner.scope))
+            assert((offered ~= nil) == access.enabled(), "palette disagrees with " .. suffix)
+            assert(not offered or widget:IsEnabled(), "disabled palette for " .. suffix)
+            return widget, offered ~= nil
+        end
+        if widget == owner.headerPalette then return widget, widget:IsEnabled() end
         local holder = widget:GetParent()
         if not holder._menuCoreWorldVisibility then
             World.FireVisibilityScripts(holder)
@@ -159,21 +167,25 @@ local function CheckBarLook(ui)
         end
         return widget
     end
-    for _, stop in ipairs({ "low", "mid", "high" }) do assert(Control("general.health.gradient." .. stop):IsEnabled()) end
+    local function ColorEnabled(suffix)
+        local widget, offered = Control(suffix)
+        if offered ~= nil then return offered end
+        return widget:IsEnabled()
+    end
+    for _, stop in ipairs({ "low", "mid", "high" }) do assert(ColorEnabled("general.health.gradient." .. stop)) end
     assert(Control("appearance.gradient.strength"):IsEnabled())
     toggle = Control("appearance.gradient.enabled")
     Click(toggle)
     assert(not Control("appearance.gradient.strength"):IsEnabled(), "disabled gradient left its strength editable")
-    assert(not Control("general.health.gradient.low"):IsEnabled())
+    assert(not ColorEnabled("general.health.gradient.low"))
     mode = Control("appearance.bar.mode")
     Choose("unified")
     assert(g.barMode == "unified", "Unified click left bar mode " .. tostring(g.barMode))
-    local unified = Control("general.unified.bar")
-    assert(unified:IsEnabled(), "Unified bar color did not enable")
+    assert(ColorEnabled("general.unified.bar"), "Unified bar color did not enable")
     assert(not Control("appearance.dark.mode.tone"):IsEnabled(), "Dark tone stayed enabled in Unified mode")
     mode = Control("appearance.bar.mode")
     Choose("dark")
-    assert(Control("appearance.dark.mode.tone"):IsEnabled() and not Control("general.unified.bar"):IsEnabled())
+    assert(Control("appearance.dark.mode.tone"):IsEnabled() and not ColorEnabled("general.unified.bar"))
     toggle = HealthGradient()
     assert(not toggle._msuf2CommandAction.get() and target.healthColorMode == nil)
     Click(toggle)
@@ -391,7 +403,9 @@ local function CheckPilot()
         assert(M.Undo())
         lane = db.auras3.perUnit.target
         assert(not lane.filters.buffs.onlyMine and lane.filters.buffs.enabled == enabled)
-        assert(lane.blacklist and lane.overrideBlacklist and lane.filters.debuffs.nonPlayer == false)
+        -- The rows' reads of the blacklist write nothing: on Classic overrideBlacklist would swap the frame's list in.
+        assert(not lane.blacklist and lane.overrideBlacklist == nil and lane.filters.debuffs.nonPlayer == false,
+            "a read of the target blacklist wrote overrideBlacklist or a list")
         assert(M.Redo() and db.auras3.perUnit.target.filters.buffs.onlyMine)
     end
 end

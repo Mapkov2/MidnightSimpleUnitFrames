@@ -637,7 +637,7 @@ local CLASS_RESOURCE_ROWS = {
 
 --- Outline value of a bar scope: its own override when set, else the shared bars value.
 local function BarOutlineValue(bars, scope, conf, key)
-    if scope.key == "shared" then return bars[key], false end
+    if scope == "shared" then return bars[key], false end
     if MSUF.UF.BarKeyOwned(conf, key) and conf[key] ~= nil then return conf[key], false end
     return bars[key], true
 end
@@ -662,7 +662,7 @@ Overview.RegisterProvider("class-resources", function(sink)
         local conf = type(db[scope.key]) == "table" and db[scope.key] or nil
         local settingScope = scope.key == "shared" and "bars" or scope.key
         local function Emit(kind, key, default, edit)
-            local value, inherited = BarOutlineValue(bars, scope, conf, key)
+            local value, inherited = BarOutlineValue(bars, scope.key, conf, key)
             sink[kind](sink, {
                 id = "bars." .. scope.key .. "." .. key,
                 area = "Global Bars", scope = scope.label, label = "Frame Outline",
@@ -697,40 +697,6 @@ local function WriteNested(root, path, value)
     if target[key] == value then return false end
     target[key] = value
     return true
-end
-
-local function BarOutlineScopeKeys(scope)
-    local globalPage = M.GlobalPage
-    if globalPage and type(globalPage.ScopeDBKeys) == "function" then
-        local keys = globalPage.ScopeDBKeys(scope)
-        if type(keys) == "table" and #keys > 0 then return keys end
-    end
-    if scope == "gf_raid" or scope == "gf_mythicraid" then
-        return { "gf_raid", "gf_mythicraid" }
-    end
-    return { scope }
-end
-
-local function WriteBarOutlineScope(scope, key, value)
-    local db = DB()
-    if scope == "shared" then
-        local bars = EnsureChild(db, "bars")
-        if not bars or bars[key] == value then return false end
-        bars[key] = value
-        return true
-    end
-
-    local changed = false
-    local keys = BarOutlineScopeKeys(scope)
-    for i = 1, #keys do
-        local conf = EnsureChild(db, keys[i])
-        if conf then
-            if not MSUF.UF.BarKeyOwned(conf, key) or conf[key] ~= value then changed = true end
-            M.GlobalPage.SetBarKeyOwner(conf, key, true)
-            conf[key] = value
-        end
-    end
-    return changed
 end
 
 local function BarOutlineApplyScope(scope)
@@ -784,8 +750,13 @@ end
 
 --- Writes a bar outline layer or strata for its scope and queues the bars apply.
 local function WriteBarOutline(row, edit, key, value, reason, fieldLabel)
+    local db = DB()
+    local current = BarOutlineValue(db.bars or {}, edit.scope, db[edit.scope], key)
+    local shown = key == "barOutlineLayer" and Layer(current, 0) or Strata(current)
+    if shown == value then return row.inherited == true end
     return RunLayerHistory(row, function()
-        if not WriteBarOutlineScope(edit.scope, key, value) then return false end
+        local default = key == "barOutlineLayer" and 0 or "AUTO"
+        M.GlobalPage.ScopeWrite(edit.scope, "hlOverride", M.GlobalPage.Bars(), key, value, default)
         if type(M.RequestGeneralDomains) == "function" then
             M.RequestGeneralDomains(reason, {
                 preview = true, applyAll = false, bars = true,
@@ -830,7 +801,7 @@ function Overview.SetLayerValue(row, value)
         return row.edit.set(row.edit, value) == true
     end
     value = Layer(value, row.layer)
-    if row.inherited and value == row.layer then return true end
+    if row.inherited and value == row.layer and row.edit.kind ~= "bar-outline" then return true end
     local edit = row.edit
     local reason = "MSUF2_LAYER_OVERVIEW_EDIT"
 
@@ -1250,6 +1221,8 @@ local function AcquireVisualRow(popup, index)
     edit:SetMaxLetters(2)
     edit:SetJustifyH("CENTER")
     if edit.SetTextInsets then edit:SetTextInsets(2, 2, 0, 0) end
+    -- The row paints the layer number in the success color: the menu skin's focus repaint keeps it.
+    edit._msuf2OwnTextColor = true
     if T.SkinEditBox then T.SkinEditBox(edit) end
     if T.ApplyMenuFont then T.ApplyMenuFont(edit, 0, "control") end
     edit:SetScript("OnTextChanged", function(self, userInput)

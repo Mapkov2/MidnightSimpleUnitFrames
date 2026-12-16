@@ -241,19 +241,59 @@ end
 local function Lower(value) return type(value) == "string" and value:lower() or value end
 local function Color(scope)
     local ui = Open(scope)
+    local grouped = ui.mod.id == "groupframes"
     local list = Collect(ui, function(s)
         local key = s.savedKey or ""
+        if grouped then return key:find("%.gfBarMode$") or key:find("%.healthColorMode$") end
         return key:find("healthColorMode$") or key:find("%.barMode$") or key:find("unifiedBar") or key:find("darkBarGray$")
             or key:find("healthGradient%a+R$") or key:find("healthBarColor")
     end)
     local mode
-    for _, s in ipairs(list) do if (s.savedKey or ""):find("ColorMode$") or (s.savedKey or ""):find("barMode$") then mode = s end end
+    for _, s in ipairs(list) do
+        if s.savedKey:find("[bB]arMode$") or not grouped and s.savedKey:find("ColorMode$") then mode = s end
+    end
     assert(mode, client .. " " .. scope .. ": no health color mode")
     for _, width in ipairs(WIDTHS) do Geometry(Build(ui, list, width, "color"), width, client .. " " .. scope .. " color " .. width) end
     local holder = Build(ui, list, 290, "color")
     Covers(holder, list, scope .. " color")
     local widget = holder.widgets[mode.key]
     assert(widget._msuf2TileFace and #widget.buttons >= 4, scope .. ": the color mode is no tile choice")
+    if grouped then
+        local link, localMode, samples = nil, nil, 0
+        for _, tile in ipairs(widget.buttons) do
+            if tile._msuf2Value == "GLOBAL" then link = tile
+            else
+                assert(tile.sample and not tile._msuf2IsLink, scope .. ": missing mode sample")
+                samples = samples + 1
+                localMode = localMode or tile
+            end
+        end
+        assert(link and link._msuf2IsLink and not link.sample and samples >= 4, scope .. ": expected an inheritance link and mode tiles")
+        if link._msuf2LinkOn then
+            localMode:Click("LeftButton")
+            mw:RunTimers()
+            holder:RefreshEditorRow()
+            -- The Health bar picture marks a local choice with a reset link. Its edge disappears on inheritance.
+            assert(not link._msuf2LinkOn and link.edge:IsShown() and link._msuf2Label:GetText() == "↺ All frames")
+            Same(ui, holder, function() link:Click("LeftButton") end, mode, scope .. " inherit", "GLOBAL")
+            assert(link._msuf2LinkOn and not link.edge:IsShown() and link._msuf2Label:GetText() == "Same as All frames")
+            Restore(holder)
+            Restore(holder)
+        end
+        assert(M.UnitEditorHomes.Open(ui, "Health bar"))
+        mw:RunTimers()
+        local color
+        for _, row in ipairs(ui.partByKey.Health.settings) do if row.label == "Health bar color" then color = row end end
+        assert(ui:Reveal(scope, "Health", assert(color)))
+        local dots = assert(ui.colorDots[color])
+        assert(dots:IsVisible() and dots.dots.part == ui.partByKey.Health and not holder.widgets[color.key])
+        for _, entry in ipairs(ui.entries) do
+            local frame = entry.custom and ui.currentRows.widgets[entry.custom.key]
+            if frame and frame.style == "color" then
+                assert(frame.widgets[mode.key] and not frame.widgets[color.key], "the mode tiles contain a color control")
+            end
+        end
+    end
     local unifiedRow
     for _, entry in ipairs(holder.entries) do if entry.mode == "unified" then unifiedRow = entry end end
     for _, tile in ipairs(widget.buttons) do
@@ -261,7 +301,8 @@ local function Color(scope)
         if Lower(value) ~= Lower(Access(ui, mode).get()) then
             local where = client .. " " .. scope .. " color " .. tostring(value)
             Same(ui, holder, function() tile:Click("LeftButton") end, mode, where, value)
-            assert(tile._msuf2Active, where .. ": the tile does not show the saved mode")
+            if tile._msuf2IsLink then assert(tile._msuf2LinkOn, where .. ": inheritance is not selected")
+            else assert(tile._msuf2Active, where .. ": the tile does not show the saved mode") end
             local effective = Lower(value)
             if effective == "global" then effective = core.UF.Config.GetSettingsCache().barMode end
             if unifiedRow then assert(unifiedRow.frame:IsShown() == (effective == "unified"), where .. ": Pick color does not follow the mode") end
@@ -379,7 +420,7 @@ local function Icons(scope)
                 end
             end
             Geometry(holder, 290, where)
-            if entry.status == "leader" then
+            if entry.status == "assist" or holder.alias and holder.alias.assist == entry.status then
                 local matched = 0
                 for _, s in ipairs(list) do
                     if s.status == "assist" and (s.control:find("%.selected%.anchor$") or s.control:find("_status_layer$")) then
@@ -400,13 +441,37 @@ local function Icons(scope)
         end
     end
     assert(tiles > 0, scope .. ": no status tiles")
+    -- The detail rows under the heading that names the indicator: no "Leader Icon - Reset selected" bar or "... - Custom icon" label.
+    for _, entry in ipairs(holder.entries) do
+        local control = entry.status and not entry.body and entry.setting.control or ""
+        local reset, icon = control:find("%.selected%.reset$"), control:find("%.selected%.customicon$")
+        local text = reset and entry.widget:GetText() or icon and entry.widget._msuf2Title and entry.widget._msuf2Title:GetText()
+        if text then
+            assert(not text:find(" - ", 1, true), scope .. ": old-style detail label " .. text)
+            assert(not reset or entry.widget:GetWidth() < 200, scope .. ": " .. text .. " is a full-width bar")
+        end
+    end
     -- One saved switch is one tile: two tiles that write one key (a unit's Leader and Assist icon) turn each other on and off.
     local switchOf = {}
     for _, entry in ipairs(holder.entries) do
         local key = entry.body and entry.setting.savedKey
         if key then
-            assert(not switchOf[key], scope .. ": tiles " .. tostring(switchOf[key]) .. " and " .. tostring(entry.setting.label) .. " both write " .. key)
-            switchOf[key] = entry.setting.label
+            assert(not switchOf[key], scope .. ": duplicate visibility switch " .. key)
+            switchOf[key] = entry
+        end
+    end
+    if scope == "player" or scope == "target" then
+        local function Widget(marker, field)
+            for _, s in ipairs(list) do
+                if s.status == marker and s.control:match("%.selected%." .. field .. "$") then return assert(holder.widgets[s.key]) end
+            end
+            error("missing " .. marker .. " " .. field)
+        end
+        assert(Widget("leader", "enabled") == Widget("assist", "enabled"), scope .. ": two visibility controls")
+        for _, field in ipairs({ "customicon", "reset" }) do
+            local leader, assist = Widget("leader", field), Widget("assist", field)
+            assert(leader ~= assist, scope .. ": merged " .. field)
+            assert((leader._msuf2Title or leader):GetText() ~= (assist._msuf2Title or assist):GetText(), scope .. ": ambiguous " .. field)
         end
     end
     -- A search hit on an indicator's setting selects its tile.
@@ -554,6 +619,7 @@ local function Run(name, ran) if not ran then skipped[#skipped + 1] = name end e
 Run("Color player", Color("player"))
 Run("Color target", Color("target"))
 Run("Color all frames", Color("all frames"))
+Run("Color party", Color("party"))
 Run("Pick player show as", Pick("player", function(s) return (s.control or ""):find("lane%.buff%.layout%.show%-as%-bars$") end, "show as"))
 Run("Pick player fill direction", Pick("player", function(s) return (s.control or ""):find("unit%.basics%.fill_direction$") end, "fill direction"))
 Run("Pick party show as", Pick("party", function(s) return (s.control or ""):find("lane%.buff%.layout%.show%-as%-bars$") end, "group show as"))

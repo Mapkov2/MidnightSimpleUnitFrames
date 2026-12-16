@@ -265,8 +265,15 @@ local function Saved(home)
     state[key] = state[key] or {}
     return state[key]
 end
--- A section of colors only is its heading with the color dots (UnitEditorHomes' SectionEntries): it holds no row and does not fold.
-local function DotsOnly(entry) return entry.dots ~= nil and entry.first == nil and entry.switch == nil and not entry.disclosure end
+-- A palette or Target's single fill switch lives entirely on its heading. Neither may offer an empty fold.
+local function HeadingOnly(entry)
+    if entry.heading == "Castbar//Bar" and ui.scope == "target" then
+        assert(entry.switch and entry.switch.savedKey == "general.castbarOpositeDirectionTarget"
+            and not entry.first and not entry.disclosure and entry.expanded, "Target's fill switch must have no empty fold")
+        return true
+    end
+    return entry.dots ~= nil and entry.first == nil and entry.switch == nil and not entry.disclosure
+end
 -- The rows each section of the shown home holds, every section opened; the player's folds stay as they were.
 local function Held(home)
     local saved, was = Saved(home), {}
@@ -275,7 +282,7 @@ local function Held(home)
     local held, name = {}, nil
     for _, entry in ipairs(ui.entries) do
         if entry.heading then
-            name = entry.section and not DotsOnly(entry) and entry.heading or nil
+            name = entry.section and not HeadingOnly(entry) and entry.heading or nil
             if name then held[name] = 0 end
         elseif name then held[name] = held[name] + 1 end
     end
@@ -300,7 +307,7 @@ end
 -- How a home starts while nothing of it is set: its lead sections open, with no caret; every other section folded.
 local function Default(where)
     for _, entry in ipairs(ui.entries) do
-        if entry.section and not DotsOnly(entry) then
+        if entry.section and not HeadingOnly(entry) then
             local lead = entry.homeSection.open and true or false
             assert(entry.disclosure == not lead and entry.expanded == lead,
                 ("%s: the section %s starts %s"):format(where, entry.heading, entry.expanded and "open" or "folded"))
@@ -325,9 +332,9 @@ assert(Entry(gain) and Shown(gain), "an open section hides its rows")
 local index, tops = At(OPENED), ui.entryTops
 local above, below = change._msuf2AtY - tops[index + 1], tops[index + 2] - change._msuf2AtY - change:GetHeight()
 assert(change.folds and change.arrow:IsShown() and PointX(change.arrow, "LEFT") == PointX(group.arrow, "LEFT")
-    and PointX(change.title, "LEFT") == PointX(group.title, "LEFT") and change:GetHeight() == 24 and group:GetHeight() == 24
+    and PointX(change.title, "LEFT") == PointX(group.title, "LEFT") and change:GetHeight() == 40 and group:GetHeight() == 24
     and Near(above, 6) and Near(below, 2) and Near(listAbove, 8) and Near(listBelow, 0),
-    ("a section does not have the parts list's heading anatomy (%s above, %s below; list %s, %s)"):format(above, below, listAbove, listBelow))
+    ("wrong 48-pixel section spacing (%s above, %s below; list %s, %s)"):format(above, below, listAbove, listBelow))
 -- Folding: the rows stay listed until the fold has shut, then they leave the list.
 local refreshes = built.refresh
 World.FireScript(change, "OnClick")
@@ -474,7 +481,7 @@ local lone = Into(SINGLE)
 local single = ui.entries[At(SINGLE)]
 assert(lone.section and single.disclosure and lone.folds and lone.arrow and lone.arrow:IsShown() and lone:IsMouseEnabled()
     and PointX(lone.arrow, "LEFT") == PointX(group.arrow, "LEFT")
-    and PointX(lone.title, "LEFT") == PointX(group.title, "LEFT") and Near(lone:GetHeight(), group:GetHeight()),
+    and PointX(lone.title, "LEFT") == PointX(group.title, "LEFT") and Near(lone:GetHeight(), change:GetHeight()),
     "a one-row section does not have folding section anatomy")
 local wasOpen = single.expanded
 World.FireScript(lone, "OnClick")
@@ -498,7 +505,7 @@ mw:RunTimers()
 -- A caption keeps a plain label's anatomy (no caret, no count, the label's slot); a section under it is a folding heading.
 ScrollTo(ui.entryTops[At(CAPTION) + 1])
 local label = assert(ui.currentRows.headers[CAPTION], HOME .. " has no caption " .. CAPTION)
-assert(label:IsShown() and not label.folds and not label.section and label:GetHeight() == 16 and PointX(label.title, "LEFT") == 2
+assert(label:IsShown() and not label.folds and not label.section and label:GetHeight() == 40 and PointX(label.title, "LEFT") == 2
     and not label.count, "a caption took the anatomy of a section")
 assert(Section(SHARED).folds, "the section under the caption does not fold")
 

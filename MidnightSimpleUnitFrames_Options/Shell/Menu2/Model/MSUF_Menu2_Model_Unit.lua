@@ -384,8 +384,25 @@ function UnitPage.ReadBool(unit, key, default)
     if value == nil then return default and true or false end
     return value and true or false
 end
-function UnitPage.SetBool(unit, key, value, reason, opts)
-    M.SetUnitValue(unit, key, value and true or false, reason, opts)
+local statusColors = { levelIndicatorDifficultyColor = "levelIndicatorColorR", threatIndicatorColorCurve = "threatIndicatorColorR" }
+local function InheritedStatusBool(conf, key, default)
+    local g = GetGeneral()
+    if g[key] ~= nil then return not not g[key] end
+    local color = statusColors[key]
+    if color then return conf[color] == nil and g[color] == nil end
+    return not not default
+end
+function UnitPage.SetBool(unit, key, value, reason, opts, read)
+    value = not not value
+    if read then
+        local conf = GetConf(unit)
+        if statusColors[key] then
+            value = MSUF.ProfileFields.SwitchValue(conf, key, value, InheritedStatusBool(conf, key))
+        else
+            value = MSUF.ProfileFields.SwitchValue(conf, key, value, false, read)
+        end
+    end
+    return M.SetUnitValue(unit, key, value, reason, opts)
 end
 function UnitPage.ReadNumber(unit, key, default)
     local conf = GetConf(unit)
@@ -455,11 +472,8 @@ function UnitPage.CurrentStatusSpec(unit)
 end
 function UnitPage.ReadStatusBool(unit, key, default)
     local conf = GetConf(unit)
-    local g = GetGeneral()
-    local value = conf[key]
-    if value == nil then value = g[key] end
-    if value == nil then return default and true or false end
-    return value and true or false
+    if conf[key] ~= nil then return not not conf[key] end
+    return InheritedStatusBool(conf, key, default)
 end
 function UnitPage.ReadStatusNumber(unit, key, default, legacyKey)
     local conf = GetConf(unit)
@@ -557,6 +571,7 @@ function UnitPage.NormalizePortrait(unit)
     return value
 end
 function UnitPage.SetPortraitValue(unit, key, value, reason)
+    if key == "portraitMode" then value = MSUF.ProfileFields.SwitchValue(GetConf(unit), key, value, "OFF") end
     local mask = { preview = true }
     if unit == "player" then
         local a3 = MSUF and MSUF.MSUF_Auras3

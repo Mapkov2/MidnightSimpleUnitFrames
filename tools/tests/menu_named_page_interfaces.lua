@@ -157,10 +157,11 @@ if observe then print("GROUP_DRAWING " .. flavor .. " " .. #drawing .. " " .. st
 -- handles skip a redundant fade. The selection bar owns Reset visibility.
 -- Cell:Show now prepares the sample before its first paint, skipping the
 -- duplicate RefreshData pass. Classic also paints the native spell sample,
--- including the configured icon shape on TBC and Mists.
+-- including the configured icon shape on TBC and Mists. The selection bar caches its
+-- label tint, saving one SetTextColor per refresh and animation in each scope.
 local drawingPins = {
-    Mainline = { 1042, 3724732825 }, Vanilla = { 1120, 1995288862 }, TBC = { 1148, 4245977216 },
-    Mists = { 1140, 1050679848 }, Forever = { 1066, 3841218789 },
+    Mainline = { 1038, 1531012441 }, Vanilla = { 1116, 1365191902 }, TBC = { 1144, 2854679601 },
+    Mists = { 1136, 3443234265 }, Forever = { 1062, 3296187542 },
 }
 if not observe then
     local pin = assert(drawingPins[flavor], "missing positional drawing receipt")

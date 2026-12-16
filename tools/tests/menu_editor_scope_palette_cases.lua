@@ -12,20 +12,12 @@ return function(world, w)
     local function Header(ui)
         if ui.homes then
             local found
-            if ui.mod.id == "groupframes" then
-                -- A group home shows its parts' palettes as labelled buttons in the action strip at the top of the settings column.
-                for key, strip in pairs(ui.currentRows.widgets) do
-                    for _, b in ipairs(type(key) == "string" and key:find("^actions:") and strip.box.buttons or {}) do
-                        if b:IsVisible() and b.action.header and (b.part.key == ui.inspectedKey or not found and b.part.key == ui.homeKey) then found = b end
-                    end
-                end
-            end
-            -- A unit home shows them as the dots of a heading (Widgets_ContextColors' rule).
             for _, b in ipairs(ui.homeDotButtons or {}) do
                 if b:IsVisible() and b.dots.part.key == ui.inspectedKey then found = found or b end
             end
             assert(not ui.colorButton)
-            return assert(found, "the home shows no palette of " .. tostring(ui.inspectedKey))
+            assert(found and found._msuf2ThreeDotTextures[3]:IsShown(), "the home shows no dots for " .. tostring(ui.inspectedKey))
+            return found
         end
         local button = assert(ui.headerPalette)
         assert(button:GetParent() == ui.inspector and button:IsVisible() and button._msuf2ThreeDotTextures[3]:IsShown())
@@ -39,13 +31,19 @@ return function(world, w)
         M.Widgets.OpenContextColors = original
         return assert(targets, "the current section did not open a color picker")
     end
-    -- The dots that set the Buffs part's color with this label, revealed in its home; a group home's color row.
+    -- Reveal a color and check its actual section button, including when its picker is waiting on a switch.
+    local function SectionDots(ui, row)
+        local button = assert(ui.colorDots and ui.colorDots[row], "no dots for " .. row.label)
+        local widget = ui.unitEditorWidgets[row.key]
+        assert(button:IsVisible() and button._msuf2ThreeDotTextures[3]:IsShown() and not (widget and widget:IsVisible()), row.label)
+        assert(button:IsEnabled() or button.reason and button.reason ~= "", row.label .. " is grey without a reason")
+        return button
+    end
     local function ColorRow(ui, label)
         for _, row in ipairs(ui.partByKey.Buffs.settings) do
             if row.label == label and ui:Reveal(ui.scope, "Buffs", row) then
                 w:RunTimers()
-                if ui.mod.id == "groupframes" then return assert(ui.unitEditorWidgets[row.key], "no swatch for " .. label) end
-                return assert(ui.colorDots and ui.colorDots[row], "no dots for " .. label)
+                return SectionDots(ui, row)
             end
         end
         error("no color row " .. label)
@@ -106,18 +104,12 @@ return function(world, w)
         assert(M.GetHistoryState().undoCount == count, "Cancel created an Undo step")
         if record then assert(record.spells == "12345" and record.r == .21 and record.g == nil and record.b == 0) end
     end
-    -- The group editor's homes have no palette: each color is a row of its home's section, and its swatch opens the same native
-    -- picker on that one color. The picker edits what its row writes: the corner slot and the group it was opened for.
-    local function Swatch(ui, partKey, label)
+    -- A reveal picks the requested owner in its section, including when the section has several colors.
+    local function ColorDots(ui, partKey, label)
         for _, row in ipairs(ui.partByKey[partKey].settings) do
             if row.color and row.label == label and ui:Reveal(ui.scope, partKey, row) then
                 w:RunTimers()
-                local widget = assert(ui.unitEditorWidgets[row.key], "no swatch for " .. label)
-                -- A swatch, or the row's painter button (the bars' outline) that opens the picker on its colors.
-                local action = widget._msuf2CommandAction
-                assert(widget:IsVisible() and (action and action.kind == "color" or widget._msuf2ThreeDotTextures),
-                    label .. " is no color row of its home")
-                return widget
+                return SectionDots(ui, row)
             end
         end
         local seen = {}
@@ -125,15 +117,16 @@ return function(world, w)
         error(ui.scope .. ": no color row " .. label .. " in " .. partKey .. " (" .. table.concat(seen, ", ") .. ")")
     end
     local function Picked(ui, partKey, label, target)
-        local picker = OpenPicker(Swatch(ui, partKey, label))
-        picker:SetOwner(target and ByLabel(picker.owners, target) or assert(picker.owners[1], "the picker of " .. label .. " has no color"))
+        local picker = OpenPicker(ColorDots(ui, partKey, label))
+        local owner = ByLabel(picker.owners, target or label)
+        assert(picker.owner == owner, "the reveal opened the wrong color for " .. label)
         return picker
     end
     local function CancelSwatch(record)
         party.ciCustomTL = record
         M.ClearHistory() -- the fixture installed this sparse profile outside Menu2
         local count = M.GetHistoryState().undoCount
-        local picker = Picked(group, "Corner indicators", "Custom Color")
+        local picker = Picked(group, "Corner indicators", "Custom Color", "Custom spell color")
         picker:Apply(.12, .34, .56)
         assert(party.ciCustomTL and party.ciCustomTL.r == .12, "native picker did not edit the selected Party corner")
         picker:Finish(true)
@@ -145,14 +138,14 @@ return function(world, w)
         db.menu2ColorPicker = nil
         CancelSwatch(nil)
         assert(db.menu2ColorPicker == nil, "opening and cancelling created picker preferences")
-        -- Every color of the part is a row of its home, the picker's targets with it.
+        -- Every available corner color belongs to the same section picker.
         local colors = 0
         for _, row in ipairs(group.partByKey["Corner indicators"].settings) do
             if row.color and group.mod.adapter.IsAvailable(row, "party") then
                 assert(group:Reveal("party", "Corner indicators", row))
                 w:RunTimers()
-                local widget = group.unitEditorWidgets[row.key]
-                assert(widget and widget:IsVisible() and widget._msuf2CommandAction.kind == "color", row.control .. " has no row in its home")
+                local dots = SectionDots(group, row)
+                assert(dots == Header(group) and dots.dots.offered[row], row.control .. " is missing from corner colors")
                 colors = colors + 1
             end
         end
@@ -165,7 +158,7 @@ return function(world, w)
         aggro:Apply(.62, .51, .42)
         aggro:Finish(false)
         assert(party.ciAggroColorR == .62 and raid.ciAggroColorR == priorRaid, "the aggro color left the Party profile")
-        local picker = Picked(group, "Corner indicators", "Custom Color")
+        local picker = Picked(group, "Corner indicators", "Custom Color", "Custom spell color")
         local other, slotTR = party.ciCustomTR, party.ciSlotTR
         M.SetMenuStateValue("gfCornerSlotSelection", "TR")
         party.ciSlotTR = "custom"
@@ -178,7 +171,7 @@ return function(world, w)
         w.core.GF.InvalidateConfCache()
         M.SetMenuStateValue("gfCornerSlotSelection", "TL")
         -- A picker of Party left open while the editor shows Raid writes neither group.
-        picker = Picked(group, "Corner indicators", "Custom Color")
+        picker = Picked(group, "Corner indicators", "Custom Color", "Custom spell color")
         Open(group, "raid", "Whole group")
         local raidCorner = raid.ciCustomTL
         picker:Apply(.98, .36, .51)
@@ -196,16 +189,17 @@ return function(world, w)
             paint:Finish(false)
         end
         assert(raid.gfDarkR == .56 and raid.barOutlineColorR == .39 and party.gfDarkR == oldPartyDark and party.barOutlineColorR == oldPartyOutline,
-            "a Raid color row wrote another group")
-        -- The one health color row follows every mode with a color of its own: Dark, One color and Custom (no tile hides it).
+            "a Raid color picker wrote another group")
+        -- The health color picker follows every mode with a color of its own: Dark, One color and Custom (no tile hides it).
         for _, barMode in ipairs({ "unified", "CUSTOM" }) do
             raid.gfBarMode = barMode
             w.core.GF.InvalidateConfCache()
             group:RefreshSelection()
             -- Shown all the way up: the tile section hides a row of another mode through its frame.
-            local frame = Swatch(group, "Health", "Health bar color")
+            local frame = ColorDots(group, "Health", "Health bar color")
+            assert(frame:IsEnabled() and ByLabel(Palette(group), "Health bar color"))
             while frame and frame ~= group.inspectorPanel do
-                assert(frame:IsShown(), "the health color row hides in " .. barMode)
+                assert(frame:IsShown(), "the health color button hides in " .. barMode)
                 frame = frame:GetParent()
             end
         end
@@ -304,46 +298,34 @@ return function(world, w)
     if w.core.Client.IsRetail then
         -- Both fields replace one style table. Cancel must also restore the
         -- renderer and layout inheritance, even when both colors were edited.
-        local function CancelBars(ui, scope, lane, key, player)
+        local function EnableBuffs(ui, scope)
             Open(ui, scope, "Buffs")
-            if ui.partOffNow then
-                -- A home turns on from its list row's switch (no Turn on button).
-                if ui.homes then
-                    ui.listScroll:SetSize(220, 2000)
-                    ui:Layout()
-                end
-                local on = ui.homes and assert(ui.visibleByKey[ui.homeKey], "no list row").presence or assert(ui.turnOnButton)
-                world.FireScript(on, "OnClick", "LeftButton")
+            local part = ui.partByKey.Buffs
+            if ui.mod.adapter.Presence(part, scope) == false then
+                ui.listScroll:SetSize(220, 2000)
+                ui:Layout()
+                local on = ui.homes and assert(ui.visibleByKey[ui.homeKey]).presence or ui.turnOnButton
+                assert(on:IsVisible() and on:IsEnabled(), scope .. ": Buffs switch unavailable")
+                on:Click("LeftButton")
                 w:RunTimers()
             end
+            assert(ui.mod.adapter.Presence(part, scope), scope .. ": Buffs stayed off")
+        end
+        local function CancelBars(ui, scope, lane, key, player)
+            EnableBuffs(ui, scope)
             if player then player.overrideSharedLayout = false end
             local old = lane[key]
             M.ClearHistory()
             local button
-            if ui.homes and ui.mod.id == "groupframes" then
-                -- A group home has no palette: the two colors are rows of the Buffs home, under the same gates as their neighbours
-                -- (the shared picker's Cancel stays covered by the group editor's palette above). Revealing them writes nothing.
-                for _, label in ipairs({ "Aura Bar Fill Color", "Outline Color" }) do
-                    local swatch = ColorRow(ui, label)
-                    assert(swatch._msuf2AppliedEnabled ~= false or M.Widgets.DisabledReasonText(swatch), label .. " is grey without a reason")
-                end
-                assert(lane[key] == old and M.GetHistoryState().undoCount == 0, "revealing the aura bar colors wrote a value")
-                return
-            elseif ui.homes then
-                -- A unit home has the two colors behind the dots of their section (Widgets_ContextColors' rule): the reveal ends on them,
-                -- writes nothing, and the dots open the same picker with the same Cancel.
+            if ui.homes then
+                -- Both colors share one picker and one Cancel.
                 button = ColorRow(ui, "Aura Bar Fill Color")
                 assert(ColorRow(ui, "Outline Color") == button, "the aura bar colors sit behind two buttons")
                 assert(lane[key] == old and M.GetHistoryState().undoCount == 0, "revealing the aura bar colors wrote a value")
-                -- Waiting for their lane's bars, as their rows did: the dots are grey and say why.
-                if not button:IsEnabled() then
-                    assert(button.reason, "the aura bar colors are grey without a reason")
-                    return
-                end
             else
                 button = Header(ui)
             end
-            assert(button:IsEnabled())
+            assert(button:IsEnabled(), scope .. ": " .. tostring(button.reason))
             local picker = OpenPicker(button)
             picker:SetOwner(ByLabel(picker.owners, "Aura Bar Fill Color"))
             picker:Apply(.21, .22, .23)
@@ -363,30 +345,22 @@ return function(world, w)
         CancelBars(M.EditorPilot.Open("player", "Buffs"), "player", player.layoutShared, "buffAuraBarStyle", player)
         assert(player.overrideSharedLayout == false)
         local pet = M.EditorPilot.Open("pet", "Buffs")
-        Open(pet, "pet", "Buffs")
-        if pet.partOffNow then
-            if pet.homes then
-                pet.listScroll:SetSize(220, 2000)
-                pet:Layout()
-            end
-            local on = pet.homes and assert(pet.visibleByKey[pet.homeKey], "no list row").presence or assert(pet.turnOnButton)
-            world.FireScript(on, "OnClick", "LeftButton")
-            w:RunTimers()
-        end
+        EnableBuffs(pet, "pet")
         db.auras3.perUnit.pet = nil
+        pet:RefreshSelection()
         M.ClearHistory()
-        if pet.homes then
-            ColorRow(pet, "Outline Color")
-            assert(not db.auras3.perUnit.pet and M.GetHistoryState().undoCount == 0, "revealing the pet's outline color made an override")
-        else
-            local picker = OpenPicker(Header(pet))
-            picker:SetOwner(ByLabel(picker.owners, "Outline Color"))
-            picker:Apply(.31, .32, .33)
-            assert(db.auras3.perUnit.pet.layoutShared.buffAuraBarStyle.outlineColor[1] == .31)
-            picker:Finish(true)
-            w:RunTimers()
-            assert(not db.auras3.perUnit.pet and M.GetHistoryState().undoCount == 0, "Cancel created a pet override")
-        end
+        local button = pet.homes and ColorRow(pet, "Outline Color") or Header(pet)
+        assert(button:IsEnabled(), tostring(button.reason))
+        assert(not db.auras3.perUnit.pet and M.GetHistoryState().undoCount == 0, "revealing the pet's outline color made an override")
+        local picker = OpenPicker(button)
+        local outline = ByLabel(picker.owners, "Outline Color")
+        if pet.homes then assert(picker.owner == outline, "the pet picker opened on the wrong color") end
+        picker:SetOwner(outline)
+        picker:Apply(.31, .32, .33)
+        assert(db.auras3.perUnit.pet.layoutShared.buffAuraBarStyle.outlineColor[1] == .31)
+        picker:Finish(true)
+        w:RunTimers()
+        assert(not db.auras3.perUnit.pet and M.GetHistoryState().undoCount == 0, "Cancel created a pet override")
     end
     -- The member frame palette owns the ordinary bar background. Changing a
     -- swatch must update the rendered mode, and Cancel restores sparse fields.
@@ -411,30 +385,31 @@ return function(world, w)
             if entry.setting then order[entry.setting.savedKey] = index end
         end
         assert(order["gf_party.barBgFillMode"] < order[mode.savedKey] and order[mode.savedKey] < order["gf_party.deadBgEnabled"]
-            and (group.homes and order["gf_party.bgR"] > order[mode.savedKey] or not order["gf_party.bgR"]),
-            "member frame should lead with normal backgrounds and keep the palette (a home lists the color under its mode)")
+            and not order["gf_party.bgR"], "member frame should lead with normal backgrounds and keep the color behind dots")
         local function Swatch()
             if group.homes then
-                -- A home lists the color as a row under its mode (the dropdown's shortcut chip stays hidden): that row's swatch.
                 local color = fields["gf_party.bgR"]
                 assert(group:Reveal("party", "Member frame", color))
                 w:RunTimers()
-                local chip = assert(group.unitEditorWidgets[color.key], "missing background color row")
-                assert(chip:IsVisible() and not group.unitEditorWidgets[mode.key].backgroundSwatch:IsVisible())
-                return chip
+                local button = SectionDots(group, color)
+                assert(button:IsEnabled() and not group.unitEditorWidgets[mode.key].backgroundSwatch:IsVisible())
+                return button
             end
             local dropdown = group.unitEditorWidgets[mode.key]
             local chip = assert(dropdown.backgroundSwatch, "missing inline background swatch")
             assert(chip:IsVisible() and chip:IsEnabled() and chip:GetWidth() + dropdown:GetWidth() + 6 <= dropdown:GetParent():GetWidth())
             return chip
         end
+        local function BackgroundRGB()
+            if not group.homes then return Swatch():GetRGB() end
+            return ByLabel(Swatch().dots.own.targets(), "Background Color").getRGB()
+        end
         assert(group.unitEditorWidgets[mode.key]:GetValue() == "GLOBAL")
         local base = w.core.PublicGlobals.MSUF_GetBarBackgroundTintRGBA()
-        assert(Swatch():GetRGB() == base)
+        assert(BackgroundRGB() == base)
         local other = M.EnsureDB().gf_raid
         local oldR, oldMode, oldOverride = other.bgR, other.barBgColorMode, other.barBgColorOverride
         local function Pick()
-            -- A home has the color as a row of its own, the Whole group palette holds the group's other colors.
             local picker = OpenPicker(group.homes and Swatch() or Header(group))
             local owner = ByLabel(picker.owners, "Background Color")
             picker:SetOwner(owner)
@@ -455,11 +430,11 @@ return function(world, w)
         local picker = Pick()
         picker:Apply(.21, .32, .43)
         Changed(current)
-        assert(Swatch():GetRGB() == .21, "live palette changes left a stale inline background")
+        assert(BackgroundRGB() == .21, "live palette changes left a stale inline background")
         picker:Finish(true)
         w:RunTimers()
         Inherited(current)
-        assert(Swatch():GetRGB() == base, "swatch ignored Cancel")
+        assert(BackgroundRGB() == base, "swatch ignored Cancel")
         -- The pick showed Custom in the mode row; the cancel puts the mode back, and the row shows it.
         assert(group.unitEditorWidgets[mode.key]:GetValue() == "GLOBAL",
             "background mode shows " .. tostring(group.unitEditorWidgets[mode.key]:GetValue()) .. " after Cancel")
@@ -474,7 +449,7 @@ return function(world, w)
         w:RunTimers()
         Changed(current)
         assert(group.unitEditorWidgets[mode.key]:GetValue() == "custom", "background mode still displays Frame Defaults")
-        assert(Swatch():GetRGB() == .21, "swatch did not follow picker")
+        assert(BackgroundRGB() == .21, "swatch did not follow picker")
         local spec = w.core.GF.GetCompiledSpec("party")
         local r, g, b = w.core.PublicGlobals.MSUF_GetEffectiveHealthBarBackgroundTintRGBA({ MSUFSpec = spec })
         assert(r == .21 and g == .32 and b == .43, "rendered group background differs from the picker")
@@ -486,7 +461,7 @@ return function(world, w)
         assert(M.Undo())
         w:RunTimers()
         Inherited(M.EnsureDB().gf_party, .13, .18)
-        assert(Swatch():GetRGB() == base, "swatch ignored Undo")
+        assert(BackgroundRGB() == base, "swatch ignored Undo")
         assert(M.Redo())
         w:RunTimers()
         current = M.EnsureDB().gf_party
@@ -509,7 +484,7 @@ return function(world, w)
         choose.set("custom")
         w:RunTimers()
         Changed(current)
-        assert(Swatch():GetRGB() == .21, "switching to Custom tint lost the local swatch")
+        assert(BackgroundRGB() == .21, "switching to Custom tint lost the local swatch")
         for _, advanced in ipairs({ false, true }) do
             local typed = Pick()
             typed:SetAdvanced(advanced)
@@ -569,14 +544,14 @@ return function(world, w)
             "disabled dead tint masquerades as the ordinary background")
         group.unitEditorWidgets[toggle.key]._msuf2CommandAction.set(true)
         w:RunTimers()
-        -- A home lists the switched-on dead tint as a row of its own; a parts list adds it to the header palette.
+        -- The enabled dead tint joins the ordinary background in its picker.
         assert(group.homes or group.inPalette[dead] and ByLabel(Palette(group), "Dead / Offline Background"))
         local function DeadSwatch()
             assert(group:Reveal("party", "Member frame", dead))
             w:RunTimers()
-            local chip = group.unitEditorWidgets[dead.key]
-            assert(chip and chip:IsVisible(), "the switched-on dead tint has no row in its home")
-            return chip
+            local button = SectionDots(group, dead)
+            assert(button == group.colorDots[fields["gf_party.bgR"]] and button.dots.offered[dead], "dead tint missed the background dots")
+            return button
         end
         if group.homes then DeadSwatch() else assert(group:Reveal("party", "Member frame", dead)) end
         picker = OpenPicker(Swatch())
@@ -591,7 +566,7 @@ return function(world, w)
         group.unitEditorWidgets[toggle.key]._msuf2CommandAction.set(false)
         w:RunTimers()
         if group.homes then
-            assert(not group:Reveal("party", "Member frame", dead) and Swatch(), "the switched-off dead tint kept its row")
+            assert(not group:Reveal("party", "Member frame", dead) and not Swatch().dots.offered[dead], "disabled dead tint stayed in the picker")
         else
             assert(not group.inPalette[dead] and ByLabel(Palette(group), "Background Color"))
         end
@@ -660,7 +635,7 @@ return function(world, w)
         picker = Pick("Whole frame")
         local wasClass = M.PowerBarColorByClass.get()
         local power = M.ResolveContextColorReferences("power.current", { unit = "player" })[1]
-        picker:SetOwner(ByLabel(picker.owners, power.label))
+        picker:SetOwner(ByLabel(picker.owners, power.label .. " (all frames)"))
         assert(picker.colorMode:IsVisible() and picker.colorMode:GetText():find("Power bar color by class", 1, true))
         picker.colorMode:Click()
         assert(M.PowerBarColorByClass.get() ~= wasClass and player.barBgColorOverride)
@@ -714,13 +689,30 @@ return function(world, w)
         end
         local function Swatch()
             local control = Dropdown()
+            if grouped then
+                local button = Header(ui)
+                assert(button:IsEnabled() and not control.nameSwatch and button:GetWidth() <= ui.inspectWidth, key .. ": name dots inaccessible")
+                return button
+            end
             local chip = assert(control.nameSwatch, key .. ": Custom name color offers no picker")
             assert(chip:IsVisible() and chip:IsEnabled(), key .. ": name swatch inaccessible")
             assert(chip:GetWidth() + control:GetWidth() + 6 <= control:GetParent():GetWidth())
             return chip
         end
+        local function NameRGB()
+            if not grouped then return Swatch():GetRGB() end
+            local panel = OpenPicker(Swatch())
+            local red = panel.owner:GetRGB()
+            panel:Finish(true)
+            return red
+        end
+        local function Inactive()
+            if not grouped then return not Dropdown().nameSwatch:IsVisible() end
+            local dots = Header(ui)
+            return not Dropdown().nameSwatch and not dots:IsEnabled() and dots.reason and dots.reason ~= ""
+        end
         if not defaults then
-            assert(Dropdown():GetValue() == "CUSTOM" and Swatch():GetRGB() == .24, key .. ": inherited custom tint hidden")
+            assert(Dropdown():GetValue() == "CUSTOM" and NameRGB() == .24, key .. ": inherited custom tint hidden")
             local inherited = OpenPicker(Swatch())
             inherited:Apply(.31, .12, .53)
             assert(conf.nameColorR == .31 and conf.nameColorMode == "CUSTOM" and conf.fontStyle.nameColorMode)
@@ -728,10 +720,10 @@ return function(world, w)
             inherited:Finish(true)
             w:RunTimers()
             assert(conf.nameColorMode == "DEFAULT" and conf.nameColorR == .16 and conf.fontStyle.nameColorMode == false)
-            assert(Swatch():GetRGB() == .24)
+            assert(NameRGB() == .24)
         end
         Choose("CLASS")
-        assert(not Dropdown().nameSwatch:IsVisible())
+        assert(Inactive())
         Choose("CUSTOM")
         Swatch()
         local oldOverride = conf.fontOverride
@@ -750,7 +742,7 @@ return function(world, w)
         M.ClearHistory()
         local picker = OpenPicker(Swatch())
         picker:Apply(.21, .32, .43)
-        assert(conf.nameColorR == .21 and Swatch():GetRGB() == .21, key .. ": picker does not repaint the chip")
+        assert(conf.nameColorR == .21 and (grouped and picker.owner:GetRGB() or Swatch():GetRGB()) == .21, key .. ": stale picker color")
         picker:Finish(true)
         w:RunTimers()
         Original(conf)
@@ -764,7 +756,7 @@ return function(world, w)
         picker:Apply(.47, .58, .69)
         picker:Finish(false)
         w:RunTimers()
-        assert(conf.nameColorR == .47 and conf.nameColorG == .58 and conf.nameColorB == .69 and Swatch():GetRGB() == .47)
+        assert(conf.nameColorR == .47 and conf.nameColorG == .58 and conf.nameColorB == .69 and NameRGB() == .47)
         assert(conf.fontOverride == oldOverride and (defaults or current.general.nameColorR == .24))
         assert(sibling.nameColorR == .91, key .. ": changed a sibling's color")
         if grouped then
@@ -774,15 +766,15 @@ return function(world, w)
         assert(M.GetHistoryState().undoCount == 1 and M.Undo())
         w:RunTimers()
         Original(M.EnsureDB()[key], .13, .18)
-        assert(Swatch():GetRGB() == .13)
+        assert(NameRGB() == .13)
         assert(M.Redo())
         w:RunTimers()
-        assert(M.EnsureDB()[key].nameColorR == .47 and Swatch():GetRGB() == .47)
+        assert(M.EnsureDB()[key].nameColorR == .47 and NameRGB() == .47)
         picker = OpenPicker(Swatch())
         local owner = picker.owner
         picker:Finish(true)
         Choose("DEFAULT")
-        assert(not Dropdown().nameSwatch:IsVisible())
+        assert(Inactive())
         owner._msuf2OnColorChanged(.12, .24, .36)
         assert(not owner:IsEnabled() and M.EnsureDB()[key].nameColorR == .47, key .. ": inactive swatch accepted input")
     end
@@ -840,26 +832,37 @@ return function(world, w)
     end
     local unit = M.EditorPilot.Open("player", "Defensive Buffs")
     Open(unit, "player", "Defensive Buffs")
-    -- A home has its colors behind the dots of their section (Widgets_ContextColors' rule): a reveal ends on them.
-    assert(unit.homes or Header(unit) and #Palette(unit) >= 1)
-    local part = unit.partByKey["Defensive Buffs"]
+    local part, checked = unit.partByKey["Defensive Buffs"], 0
     for _, row in ipairs(part.settings) do
-        if row.color and unit.homes then
+        if row.color then
             assert(unit:Reveal("player", part.key, row))
             w:RunTimers()
-            assert(unit.colorDots and unit.colorDots[row] and unit.colorDots[row]:IsVisible(), "Defensive Buffs did not show its color")
-            return
-        end
-        if row.color then
-            assert(unit:Reveal("player", part.key, row) and unit.inspectorMode == "all" and Header(unit))
-            if not unit.inPalette[row] then
-                -- A waiting color no longer opens a disclosure or shows a disabled row.
-                local widget, dots = unit.unitEditorWidgets[row.key], Header(unit)
-                assert(not (widget and widget:IsVisible()), "a waiting color kept its row")
-                assert(unit.inPalette[1] or not dots:IsEnabled() and dots.reason and dots.reason ~= "", "unexplained waiting color")
-            end
-            return
+            assert(unit.homeKey == "Buffs" and M.UnitEditorHomes.Tab(unit, unit.homes.byKey.Buffs).label == "Defensive")
+            local dots = SectionDots(unit, row)
+            assert(dots:IsEnabled(), row.label .. ": " .. tostring(dots.reason))
+            local access = assert(dots.dots.offered[row], row.label)
+            local r, g, b = access.get()
+            local count = M.GetHistoryState().undoCount
+            local picker = OpenPicker(dots)
+            assert(picker.owner == ByLabel(picker.owners, access.decl.colorLabel or row.label), row.label)
+            picker:Apply(.12, .34, .56)
+            assert(access.get() == .12, row.label .. " did not apply")
+            picker:Finish(true)
+            w:RunTimers()
+            local red, green, blue = access.get()
+            assert(red == r and green == g and blue == b, row.label .. " failed to restore RGB")
+            assert(M.GetHistoryState().undoCount == count, row.label .. " created an undo step on Cancel")
+            picker = OpenPicker(ColorDots(unit, part.key, row.label))
+            picker:Apply(.17, .29, .41)
+            picker:Apply(.27, .39, .51)
+            picker:Finish(false)
+            assert(access.get() == .27 and M.GetHistoryState().undoCount == count + 1, row.label .. " was not one Undo step")
+            assert(M.Undo())
+            w:RunTimers()
+            red, green, blue = access.get()
+            assert(red == r and green == g and blue == b and M.GetHistoryState().undoCount == count, row.label .. " Undo lost RGB")
+            checked = checked + 1
         end
     end
-    error("Defensive Buffs lost its color")
+    assert(checked > 0, "Defensive Buffs lost its color")
 end

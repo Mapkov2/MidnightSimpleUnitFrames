@@ -87,47 +87,6 @@ if unitHomes then
     World.FireScript(ui.search, "OnTextChanged")
     assert(#Groups() == 0 and #ui.listEntries == #ui.homes, "clearing the search did not bring the home rows back")
 end
-local picked = assert(ui.partByKey["Class resource"] or ui.partByKey.Buffs, "no part in another group")
-if not unitHomes then
-AssertAllClosed("player first open")
-assert(OpenGroups() == "", "a group was open on the first open")
--- The player opens a group: it stays open through repaints and part picks inside it, and nothing else opens.
-ClickGroup("Bars")
-assert(OpenGroups() == "Bars", "the clicked group did not open")
-ui:RefreshSelection()
-assert(ui:SelectPart("Power") ~= false)
-assert(OpenGroups() == "Bars", "a repaint or a pick inside the group changed the fold: " .. OpenGroups())
--- A pick elsewhere (preview click, jump) opens just that part's group; the player's open group stays.
-assert(ui:SelectPart(picked.key) ~= false)
-assert(OpenGroups():find("Bars", 1, true) and OpenGroups():find(ui.mod.adapter.PartGroup(picked, ui.scope), 1, true)
-    and not OpenGroups():find("Castbar", 1, true), "a part pick opened more than its own group: " .. OpenGroups())
--- A search still lists the hits inside closed groups, and clearing it returns to the folds.
-ClickGroup("Bars")
-assert(ui.partByKey.Health and not OpenGroups():find("Bars", 1, true))
-ui.search:SetText("health")
-World.FireScript(ui.search, "OnTextChanged")
-assert(#ui.matches > 0 and ui.matches[1].part.key ~= nil, "the search skipped the closed groups")
-ui.search:SetText("")
-World.FireScript(ui.search, "OnTextChanged")
-assert(not OpenGroups():find("Bars", 1, true), "clearing the search reopened a closed group")
--- A scope switch and an editor open keep the group opened last by hand and the one that shows the row of the part the
--- inspector still shows; a group opened for a pick closes again once the inspector shows another part.
-ClickGroup("Bars")
-local both = OpenGroups()
-assert(both ~= "Bars", "the picked part's group is not open any more")
-assert(ui:SetScope("target") and ui.scope == "target")
-AssertAllClosed("target scope switch")
-assert(ui:SetScope("player"))
-assert(ui.inspectedKey == picked.key and OpenGroups() == both, "a scope switch back shows " .. OpenGroups() .. " of " .. both)
-assert(ui:SelectPart("Health") ~= false and OpenGroups() == both)
-World.FireScript(ui.body, "OnHide")
-World.FireScript(ui.body, "OnShow")
-assert(OpenGroups() == "Bars", "an editor reopen did not keep just the group opened last: " .. OpenGroups())
--- A group the player closes again is not remembered.
-ClickGroup("Bars")
-assert(ui:SetScope("target") and ui:SetScope("player"))
-AssertAllClosed("player after its last group was closed")
-end
 local defaultsUI = assert(M.EditorPilot.Open("all frames"))
 defaultsUI.body:SetSize(1250, 540)
 defaultsUI.inspectorPanel:SetSize(380, 470)
@@ -156,12 +115,57 @@ local function SwitchScope(scope)
 end
 SwitchScope("all frames")
 assert(ui.scope == "all frames" and ui.sharedSample)
-AssertAllClosed("all frames")
+do
+local picked = assert(ui.partByKey.Name, "no part in Text")
+ui.listScroll:SetHeight(900)
+ui:Layout()
+AssertAllClosed("Frame Defaults first open")
+assert(OpenGroups() == "", "a group was open on the first open")
+-- The player opens a group: it stays open through repaints and part picks inside it, and nothing else opens.
+ClickGroup("Bars")
+assert(OpenGroups() == "Bars", "the clicked group did not open")
+ui:RefreshSelection()
+assert(ui:SelectPart("Frame shape") ~= false)
+assert(OpenGroups() == "Bars", "a repaint or a pick inside the group changed the fold: " .. OpenGroups())
+-- A pick elsewhere (preview click, jump) opens just that part's group; the player's open group stays.
+assert(ui:SelectPart(picked.key) ~= false)
+assert(OpenGroups():find("Bars", 1, true) and OpenGroups():find(ui.mod.adapter.PartGroup(picked, ui.scope), 1, true)
+    and not OpenGroups():find("Castbar", 1, true), "a part pick opened more than its own group: " .. OpenGroups())
+-- A search still lists the hits inside closed groups, and clearing it returns to the folds.
+ClickGroup("Bars")
+assert(ui.partByKey.Health and not OpenGroups():find("Bars", 1, true))
+ui.search:SetText("health")
+World.FireScript(ui.search, "OnTextChanged")
+assert(#ui.matches > 0 and ui.matches[1].part.key ~= nil, "the search skipped the closed groups")
+ui.search:SetText("")
+World.FireScript(ui.search, "OnTextChanged")
+assert(not OpenGroups():find("Bars", 1, true), "clearing the search reopened a closed group")
+-- A scope switch and an editor open keep the group opened last by hand and the one that shows the row of the part the
+-- inspector still shows; a group opened for a pick closes again once the inspector shows another part.
+ClickGroup("Bars")
+local both = OpenGroups()
+assert(both ~= "Bars", "the picked part's group is not open any more")
+SwitchScope("player")
+assert(ui.scope == "player" and #Groups() == 0, "Frame Defaults folds leaked into Player")
+SwitchScope("all frames")
+assert(ui.inspectedKey == picked.key and OpenGroups() == both, "a scope switch back shows " .. OpenGroups() .. " of " .. both)
+assert(ui:SelectPart("Health") ~= false and OpenGroups() == both)
+World.FireScript(ui.body, "OnHide")
+World.FireScript(ui.body, "OnShow")
+assert(OpenGroups() == "Bars", "an editor reopen did not keep just the group opened last: " .. OpenGroups())
+-- A group the player closes again is not remembered.
+ClickGroup("Bars")
+SwitchScope("player")
+SwitchScope("all frames")
+AssertAllClosed("Frame Defaults after its last group was closed")
 ClickGroup("Bars")
 SwitchScope("player")
 SwitchScope("all frames")
 assert(OpenGroups() == "Bars", "All frames did not keep just the group opened last: " .. OpenGroups())
 ClickGroup("Bars")
+ui.listScroll:SetHeight(310)
+ui:Layout()
+end
 -- Owner 2026-12-06: All frames has the same "Search this page" parts search as the unit scopes. The header with its All / On
 -- filter and the search box show above the list there, and the search narrows the shared parts and clears again.
 for _, scope in ipairs({ "player", "all frames" }) do
@@ -573,7 +577,7 @@ for _, tab in ipairs(ui.selector.values) do
                 -- A home names itself for a part with no mark on the preview, and its Whole frame and Health bar homes size the frame.
                 local home = ui.homes and ui.homes.byKey[ui.homeKey]
                 local shown = bar.label:GetText()
-                assert(shown == M.Tr(key) or home and shown == M.Tr(home.label),
+                assert(bar.sizeLook and shown == M.Tr("Size") or not bar.sizeLook and (shown == M.Tr(key) or home and shown == M.Tr(home.label)),
                     "wrong selection bar name on " .. key)
                 local frame = home and (home.key == "Whole frame" or home.key == "Health bar") or not home and key == "Whole frame"
                 assert(bar.axisW:IsShown() == frame and bar.axisH:IsShown() == frame and bar.axisW.title:GetText() == (frame and "Width" or "W")
@@ -1242,7 +1246,8 @@ for _, kind in ipairs({ "buff", "debuff" }) do
     end
 end
 local motion = "menu2.auras3_styling.auras.style.appearance."
-assert(not M.EditorPilot.RevealResult("auras3_styling", {controlId=motion .. "debuff.animate-new-icons", prepareKind="auraStyleContainer", prepareValue="buff"}))
+assert(not M.EditorPilot.RevealResult("auras3_styling", {controlId=motion .. "debuff.animate-new-icons",
+    prepareKind="auraStyleContainer", prepareValue="buff"}))
 if client == "Mainline" then
     assert(M.EditorPilot.RevealResult("auras3_styling", {controlId=motion .. "externals.animate-new-icons"}))
     assert(ui.inspectedSetting.savedKey == "auras3.shared.animateNewIcons")
@@ -1269,7 +1274,9 @@ if unitHomes then
     -- The homes have no Turn on button and no links to related parts: the part's switch turns it on again as one undo step.
     local steps = M.GetHistoryState().undoCount
     LeftSwitch(opacity, opacity.presence):Click("LeftButton")
-    assert(cfg.opacityEnabled == true and M.GetHistoryState().undoCount == steps + 1, "the switch is not one undo step")
+    assert(ui.mod.adapter.Presence(opacity, "player") == true, "the switch did not restore opacity")
+    CompareAlpha(true)
+    assert(M.GetHistoryState().undoCount == steps + 1, "the switch is not one undo step")
     assert(M.Undo() and cfg.opacityEnabled == false, "undo did not turn the switch off again")
 else
     assert(ui.headingActions["Health bar"] == ui.actionButtons[1] and ui.headingActions["Power bar"] == ui.actionButtons[2])
@@ -1286,7 +1293,7 @@ else
 end
 LeftSwitch(opacity, opacity.presence):Click("LeftButton")
 CompareAlpha(true)
-assert(unitHomes or ui.actionsHeight == 0, "opacity colors added a separate button row")
+assert(ui.actionsHeight == 0, "opacity colors added a separate button row")
 do
     for _, key in ipairs({ "hpBgAlpha", "powerBarBgAlpha" }) do
         local row
@@ -1320,25 +1327,35 @@ local function CheckOpacityLinks(scope)
             assert(link:IsVisible() and M.UnitEditorHomes.DotsHas(link, id) and link._msuf2ThreeDotTextures[3]:IsShown())
             local source
             for _, s in ipairs(link.dots.sources) do if s.control == id then source = s end end
+            assert(source and ui.homeKey == spec[2] and ui.actionsHeight == 0, "opacity color outside its bar heading: " .. id)
+            for _, button in ipairs(ui.homeActionButtons or {}) do
+                assert(not (button:IsVisible() and (button.action.control == id or M.Widgets.IsColorAction(button.action))),
+                    "opacity colors added a separate button row: " .. id)
+            end
             if link.dots.sources[2] then
                 opened, given = nil, nil
                 link:Click("LeftButton")
+                assert(opened and opened.historySource == "editor:colors:" .. scope .. ":" .. link.dots.part.key, "wrong combined history: " .. id)
                 local labels = {}
                 for _, target in ipairs(given or {}) do labels[target.label] = true end
                 for _, target in ipairs(source.targets()) do assert(labels[target.label], id .. " lost " .. tostring(target.label)) end
-                link = nil
+                -- Combined dots supply their own title and history. Exercise the contributing link's options as well.
+                opened = nil
+                M.UnitEditorHomes.Focus(ui, ui.partByKey.Opacity)
+                source.click(link)
+            else
+                opened = nil
+                link:Click("LeftButton")
             end
         else
             link = assert(ui.headingActions[spec[2]])
             assert(link:IsVisible() and link._msuf2ThreeDotTextures[3]:IsShown() and not link._msuf2Label:IsShown())
             assert(link.action.control == id and link:GetPoint(1) == "TOPRIGHT" and ui.actionsHeight == 0)
-        end
-        opened = nil
-        if link then
+            opened = nil
             link:Click("LeftButton")
-            assert(opened and opened.historySource == "menu:unit-alpha-" .. spec[1] .. "-colors" and opened.context().unit == scope)
-            assert(#opened.getTargets() > 0)
         end
+        assert(opened and opened.historySource == "menu:unit-alpha-" .. spec[1] .. "-colors" and opened.context().unit == scope, id)
+        assert(#opened.getTargets() > 0, id)
     end
     M.Widgets.OpenContextColors = picker
 end
@@ -1348,7 +1365,10 @@ local function CheckWholePalette(scope)
     SwitchScope(scope)
     assert(ui:SelectPart("Whole frame"))
     local sizeHint = ui.previewFootHint:IsShown() and ui.previewFootHint:GetText() == M.Tr("Width (W) and height (H) below the preview.")
-    assert(sizeHint == (scope ~= "all frames" and M.UnitPage.FrameEnabled(scope)), "frame dimensions hint " .. scope)
+    assert(not sizeHint, "redundant frame dimensions hint " .. scope)
+    if ui.homes and M.UnitPage.FrameEnabled(scope) then
+        assert(ui.unitBox._msuf2SelectionBar.frameSize == M.UnitFrameSize, "missing size controls " .. scope)
+    end
     local palette
     if ui.homes then
         -- A home shows the frame's palette as the dots of a heading of its Whole frame home.

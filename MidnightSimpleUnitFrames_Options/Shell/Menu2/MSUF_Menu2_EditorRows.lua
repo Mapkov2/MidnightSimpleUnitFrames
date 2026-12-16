@@ -162,9 +162,49 @@ function Rows.InPalette(ui, colors, dots)
     end
     return rows
 end
+-- Keep the scope for the entire edit, including the repaint after Cancel.
+local function GradientTarget(scope, lane, fields)
+    local invoke = M.EditorSpecs.Bars.Invoker(scope)
+    local target = invoke(M.ResolveContextColorReferences, "gradient." .. lane, { gradientFields = fields })[1]
+    local get, set, capture, restore = target.getRGB, target.setRGB, target.captureState, target.restoreState
+    function target.getRGB() return invoke(get) end
+    function target.setRGB(...) return invoke(set, ...) end
+    function target.captureState() return invoke(capture) end
+    function target.restoreState(state) return invoke(restore, state) end
+    return target
+end
+
+function Rows.FrameGradient(scope, lane)
+    local conf, UF = M.EnsureDB()[scope], MSUF.UF
+    local own, shared = {}, {}
+    for _, channel in ipairs({ "R", "G", "B" }) do
+        local key = lane .. "BarGradientColor" .. channel
+        local fields = (UF.GradientKeyActive(conf, key) or UF.BarKeyOwned(conf, key)) and own or shared
+        fields[#fields + 1] = key
+    end
+    if not own[1] then return GradientTarget("shared", lane) end
+    if not shared[1] then return GradientTarget(scope, lane) end
+
+    -- A partially customized color reads the compiled mix, but writes and restores only each owner's channels.
+    local target, other = GradientTarget(scope, lane, own), GradientTarget("shared", lane, shared)
+    local set, capture, restore = target.setRGB, target.captureState, target.restoreState
+    target.sharedColor = true
+    function target.setRGB(...) set(...) other.setRGB(...) end
+    function target.captureState() return { capture(), other.captureState() } end
+    function target.restoreState(state) restore(state[1]) other.restoreState(state[2]) end
+    return target
+end
+
 local function PaletteTarget(ui, part, setting, access, covers)
     local scope, db, page, Specs = ui.scope, MSUF_DB, M.activeKey, M.EditorSpecs
-    local contextKey = access.decl.contextKey
+    local decl = access.decl
+    local contextKey, follows = decl.contextKey, decl.follows
+    local repaint = decl.row and (decl.row.inheritGradient and ui._msuf2RepaintGradientTile or decl.row[2] == "health" and ui.repaintHealth)
+    local function Changed(before)
+        if not (follows or repaint) or M.activeKey ~= page or not ui.body:IsVisible() then return end
+        if follows and follows() ~= before then ui:RefreshSelection() end
+        if repaint and ui.homeKey == "Health bar" then repaint() end
+    end
     local context = contextKey and contextKey()
     -- A Cancel puts the captured state back; it names its own corner and was written while the row was on, so the slot and the
     -- row's gate no longer apply: the same profile and scope, out of combat.
@@ -175,17 +215,34 @@ local function PaletteTarget(ui, part, setting, access, covers)
         if not Restorable() or M.activeKey ~= page or not focused or contextKey and contextKey() ~= context then return false end
         return PaletteAccess(ui, setting) ~= nil
     end
-    local _, _, _, alpha = access.get()
     -- The undo step keeps the name the color's row gave it: "<frame>, <color>" (EditorSpecRows historyPlace).
     local place = Specs.ScopeLabel(ui.mod, scope)
-    local target = { label = access.decl.colorLabel or setting.label, getRGB = access.get, hasOpacity = type(alpha) == "number",
+    local label = access.decl.colorLabel or setting.label
+    local gradient
+    if ui.mod.id == "unitframes" and scope ~= "all frames" then
+        local key, control = setting.savedKey or "", setting.control or ""
+        local shared = key:find("^general%.") or key:find("^general%.", 1, true)
+            or control:find("%.class%.power%.full%.resource%.color$") or control:find("%.castbar%.text%.color%.")
+            or control:find("%.portrait%.%a+%.color$")
+        local lane = control:match("%.bar%.gradient%.(%a+)%.color$")
+        if lane then
+            gradient = Rows.FrameGradient(scope, lane)
+            shared = gradient.sharedColor
+        end
+        if shared then label = label .. " (all frames)" end
+    end
+    local get = gradient and gradient.getRGB or access.get
+    local _, _, _, alpha = get()
+    local target = { label = label, getRGB = get, hasOpacity = type(alpha) == "number",
         isEnabled = Enabled, historyLabel = M.HistoryStepLabel(function() return place end,
             setting.localizedLabel and setting.label or M.Tr(setting.label)) }
-    function target.getOpacity() return select(4, access.get()) end
+    function target.getOpacity() return select(4, get()) end
     function target.setRGB(r, g, b, a)
         if not Enabled() then return end
         if a == nil and target.hasOpacity then a = target.getOpacity() end
-        access.set(r, g, b, a)
+        local before = follows and follows()
+        if gradient then gradient.setRGB(r, g, b) else access.set(r, g, b, a) end
+        Changed(before)
         -- Mirror a live drag on the active row without repainting the panel.
         local swatches = ui.currentRows and ui.currentRows.paletteSwatches
         local swatch = swatches and swatches[setting.savedKey]
@@ -193,22 +250,28 @@ local function PaletteTarget(ui, part, setting, access, covers)
         if ui.sharedSample then ui.sharedSample:RequestRefresh() end
         if ui.prioritySample and ui.prioritySample:IsVisible() then ui.prioritySample:Refresh() end
     end
-    local decl = access.decl
     local painted = decl.painter and decl.painter.getTargets()[1]
-    if painted then
+    if gradient then
+        target.captureState = gradient.captureState
+        function target.restoreState(state) if Restorable() then gradient.restoreState(state) end end
+    elseif painted then
         -- A painter hands the picker its own capture and restores it in the row's scope, as the page's palette does.
         function target.captureState() return Specs.Run(decl, painted.captureState) end
         function target.restoreState(state) if Restorable() then Specs.RunWrite(decl, painted.restoreState, state) end end
     elseif decl.state then
         function target.captureState() return Specs.CaptureColor(decl) end
-        function target.restoreState(state) if Restorable() then Specs.RestoreColor(decl, state) end end
+        function target.restoreState(state)
+            if not Restorable() then return end
+            local before = follows and follows()
+            Specs.RestoreColor(decl, state)
+            Changed(before)
+        end
     end
     return target
 end
--- own: the part's own rows among the settings of a palette that also sets colors of other parts. The inspector asks only for
--- those (the action's `colors`); the other parts' colors are asked when the palette opens.
--- covers: the parts whose colors the palette carries; it opens with any of them in focus (a home keeps its focus: Homes ActionClick).
-function Rows.PartPalette(ui, part, settings, own, covers)
+-- A section can show a color catalogued on another part without moving the user's reset focus.
+function Rows.PartPalette(ui, part, settings)
+    local covers = part.colorFocus
     local adapter = ui.mod.adapter
     local colors = {}
     for _, setting in ipairs(settings or part.settings or {}) do
@@ -234,7 +297,7 @@ function Rows.PartPalette(ui, part, settings, own, covers)
         end
         return targets, note, initial
     end
-    return { label = "Colors", header = true, palette = true, colors = own or colors, covers = covers, targets = Targets, click = function(button, requested)
+    return { label = "Colors", header = true, palette = true, colors = colors, covers = covers, targets = Targets, click = function(button, requested)
         local focused = ui.inspectedKey == part.key or covers and covers[ui.inspectedKey]
         if ui.scope ~= scope or not focused or M.IsConfigCombatLocked() then return end
         local targets, note, initial = Targets(requested)

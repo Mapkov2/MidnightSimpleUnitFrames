@@ -1520,7 +1520,8 @@ local function BuildEditModeToggle(state)
         M.profileIncludeBlizzardEM = not (M.profileIncludeBlizzardEM == true)
         SyncBlizzEMFlag()
     end)
-    SyncBlizzEMFlag()
+    -- Every width has its own page tree: a restored one reads the shared value again.
+    M.TrackRefresh(state.ctx, SyncBlizzEMFlag)
 end
 -- The mode switch repaints the import button and the help line.
 local function TrackImportMode(state, importModeHelp)
@@ -1708,7 +1709,7 @@ function ProfilesPage.UnitToggles(state, section, labels, rows)
         { "Choose which frames to include when exporting Selected unit frames.",
         20, -44, max(220, state.contentW - 40), T.colors.muted } })
     M.profileExportUnits = M.profileExportUnits or { player = true }
-    local index = 0
+    local index, toggles = 0, {}
     for i = 1, #labels do
         local unit, label = labels[i].value, labels[i].text
         if not MSUF.Client.SupportsUnit or MSUF.Client.SupportsUnit(unit) then
@@ -1719,7 +1720,7 @@ function ProfilesPage.UnitToggles(state, section, labels, rows)
                 { label, 20 + column * (width + 20), -92 - row * 28, width },
                 bind = AP.NativeInput })
             RegisterControl(toggle, ProfilesMeta("export.unit." .. unit, "ephemeral"), label, "toggle")
-            toggle:SetChecked(M.profileExportUnits[unit] == true)
+            toggles[unit] = toggle
             toggle:SetScript("OnClick", function(self)
                 M.profileExportUnits[unit] = self:GetChecked() == true
                 M.SetMenuStateValue("profileExportKind", "unitselection")
@@ -1727,6 +1728,10 @@ function ProfilesPage.UnitToggles(state, section, labels, rows)
             index = index + 1
         end
     end
+    -- The selection is shared by the page trees of every width: a restored one reads it again.
+    M.TrackRefresh(state.ctx, function()
+        for unit, toggle in pairs(toggles) do toggle:SetChecked(M.profileExportUnits[unit] == true) end
+    end)
     AP.Row(nil, section, { "text", "advancedprofiles.text.33", nil,
         { "Includes each frame's own settings, auras and castbar. Shared appearance settings stay unchanged.",
         20, -102 - rows * 28, max(220, state.contentW - 40), T.colors.muted } })

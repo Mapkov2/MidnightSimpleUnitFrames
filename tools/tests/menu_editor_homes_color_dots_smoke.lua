@@ -1,6 +1,6 @@
 -- menu_editor_homes_color_dots_smoke.lua <root> <client>
 --
--- Check the color rule in the unit editor, Swing Timers, All frames and Icon Skins. Open each home with every tab and section.
+-- Check the color rule in the unit and group editors, Swing Timers, All frames and Icon Skins. Open each home with every tab and section.
 -- No home shows a color as a row, a tile or a text button. No visible strip
 -- button is a color action or names a color, no visible row or tile is a color value (a frame's own color keeps only its All frames
 -- row, swatch hidden), greyed dots say why. Then every color every part offers is still reached: a reveal ends on its dots.
@@ -112,11 +112,11 @@ local function CheckEditor(ui, scopes)
         for _, part in ipairs(ui.parts) do
             for _, s in ipairs(part.settings or {}) do
                 if W.IsDetailColor(s) and not s.editorTwin and ui.mod.adapter.IsAvailable(s, ui.scope) and ui.homes.primary[part] then
-                    flashed = nil
+                    flashed, picked = nil, nil
                     local where = client .. " " .. scope .. " > " .. part.key .. " > " .. tostring(s.label)
                     assert(ui:Reveal(ui.scope, part.key, s), where .. ": no reveal")
                     local dots = ui.colorDots and ui.colorDots[s]
-                    assert(dots and flashed == dots and dots:IsVisible(), where .. ": the reveal did not end on its dots")
+                    assert(dots and flashed == dots and dots:IsVisible() and not picked, where .. ": the reveal did not end on its dots")
                     totals.reached = totals.reached + 1
                 end
             end
@@ -208,10 +208,7 @@ local function CheckSkins()
     assert(dots:IsEnabled() and not dots.reason, "the skin gate did not clear")
 end
 
--- A single frame's health pick changes that frame only: in One color, no color its Health bar dots open writes the shared All
--- frames values (general.*; the frame's own unit color, unit.<scope>, is kept there). shortcut: health only; the power, class
--- resource, castbar text and gradient colors of a frame's palettes still write general.* (owner question; the health gradient color
--- follows the frame's Saved bar style scope, shared while that is off).
+-- Exercise the picker setters against the saved data, including shared colors offered inside a frame.
 local function Text(value, out)
     if type(value) ~= "table" then out[#out + 1] = tostring(value) return end
     local keys = {}
@@ -228,47 +225,127 @@ local function General()
     return table.concat(out, ";")
 end
 local function CheckOwnWrites(ui, scopes)
-    local writes = 0
+    local writes, shared, failures, gradients, portraits = 0, 0, {}, {}, 0
+    local function CheckButton(home, button)
+        picked = nil
+        if button:IsVisible() and button:IsEnabled() then World.FireScript(button, "OnClick", "LeftButton") end
+        for _, target in ipairs(picked or {}) do
+            if target._msuf2OnColorChanged and (not target.IsEnabled or target:IsEnabled()) then
+                local r, g, b = target:GetRGB()
+                local state = target._msuf2CaptureColorState and target:_msuf2CaptureColorState()
+                local before = General()
+                target._msuf2OnColorChanged(r == .123 and .321 or .123, .456, .789)
+                local changed = General() ~= before
+                local label = target._msuf2ColorLabel
+                if home.key == "Portrait" and changed then portraits = portraits + 1 end
+                if home.key == "Health bar" and label:lower():find("gradient") then
+                    local own = M.EnsureDB()[ui.scope].hlOverride == true
+                    assert(own ~= changed, ui.scope .. ": health gradient ignored Saved bar style")
+                    gradients[own] = true
+                end
+                if changed then shared = shared + 1 end
+                if changed ~= (label:sub(-13) == " (all frames)") then
+                    failures[ui.scope .. '/' .. home.key .. "/" .. label .. " general=" .. tostring(changed)] = true
+                end
+                if state and target._msuf2RestoreColorState then target:_msuf2RestoreColorState(state)
+                else target._msuf2OnColorChanged(r, g, b) end
+                writes = writes + 1
+            end
+        end
+    end
+    local function CheckHome(home)
+        local all = {}
+        for _, button in ipairs(ui.homeDotButtons or {}) do all[#all + 1] = button end
+        if ui.homeStatusDots then all[#all + 1] = ui.homeStatusDots end
+        for _, button in ipairs(all) do CheckButton(home, button) end
+    end
     for _, scope in ipairs(scopes) do
         assert(ui:SetScope(scope) or ui.scope == scope, "no scope " .. scope)
         mw:RunTimers()
         local conf = M.EnsureDB()[scope]
-        local mode = conf and conf.healthColorMode
-        if conf then conf.healthColorMode = "unified" end
+        local mode, style = conf.healthColorMode, conf.hlOverride
+        conf.healthColorMode, conf.hlOverride = "unified", false
         ui.refreshEditorControls = true
         for _, home in ipairs(ui.homes) do
-            for _, tab in ipairs(home.key == "Health bar" and (home.tabs or { false }) or {}) do
+            local portrait = home.key == "Portrait" and home.switchPart
+            local was = portrait and ui.mod.adapter.Presence(portrait, scope)
+            if portrait and not was then ui.mod.adapter.SetPresence(portrait, scope, true) end
+            for _, tab in ipairs(home.tabs or { false }) do
                 local part = tab and tab.parts and tab.parts[1]
                 if part then assert(ui:SelectPart(part.key, true)) else assert(Homes.Open(ui, home.key)) end
                 mw:RunTimers()
-                local all = {}
-                for _, button in ipairs(ui.homeDotButtons or {}) do all[#all + 1] = button end
-                if ui.homeStatusDots then all[#all + 1] = ui.homeStatusDots end
-                for _, button in ipairs(all) do
-                    for _, source in ipairs(button:IsVisible() and button.dots.sources or {}) do
-                        for _, target in ipairs(source.targets and source.targets() or {}) do
-                            if target.setRGB and target.getRGB and target._msuf2ContextColorId ~= "unit." .. scope
-                                and target.label ~= "Health gradient color" then
-                                local before, r, g, b = General(), target.getRGB()
-                                target.setRGB(.123, .456, .789)
-                                assert(General() == before, ("%s %s > %s: %s writes the All frames colors"):format(client, scope, home.key,
-                                    tostring(target.label)))
-                                target.setRGB(r, g, b)
-                                writes = writes + 1
-                            end
-                        end
-                    end
+                World.OpenSections(ui)
+                CheckHome(home)
+                if home.key == "Health bar" then
+                    conf.hlOverride = true
+                    CheckHome(home)
+                    conf.hlOverride = false
                 end
             end
+            if portrait and not was then ui.mod.adapter.SetPresence(portrait, scope, false) end
+            for _, status in ipairs(home.statusParts) do
+                assert(ui:SelectPart(status.key, true))
+                mw:RunTimers()
+                if ui.homeStatusDots then CheckButton(home, ui.homeStatusDots) end
+            end
         end
-        if conf then conf.healthColorMode = mode end
+        conf.healthColorMode, conf.hlOverride = mode, style
     end
-    assert(writes > 0, client .. ": no frame color was written")
+    assert(gradients[false] and gradients[true], client .. ": the health gradient needs both saved style states")
+    assert(portraits > 0, client .. ": no shared portrait color was reached")
+    local errors = {}
+    for failure in pairs(failures) do errors[#errors + 1] = failure end
+    table.sort(errors)
+    assert(#errors == 0, client .. ": wrong color scope\n" .. table.concat(errors, "\n"))
+    assert(shared > 0, client .. ": no shared color was written")
+    assert(writes > shared, client .. ": no frame color was written")
 end
 local unit = assert(M.EditorPilot.Open("player"))
 local scopes = {}
 for _, tab in ipairs(unit.selector.values) do if not tab.page and tab.value ~= "all frames" then scopes[#scopes + 1] = tab.value end end
 CheckEditor(unit, scopes)
+local groups = assert(M.GroupEditor.Open("party"))
+local groupScopes = {}
+for _, item in ipairs(M.GroupSpecs.SCOPE_VALUES) do
+    groupScopes[#groupScopes + 1] = item.value
+    M.EnsureDB()["gf_" .. item.value].enabled = true
+end
+groupScopes[#groupScopes + 1] = "priority"
+M.EnsureDB().gf_priority.enabled = true
+mw.core.GF.InvalidateConfCache()
+CheckEditor(groups, groupScopes)
+
+-- The selected text owns the caption dots. Switching back to an icon retires them without changing the count.
+local function CheckStatus(scope)
+    local conf = M.EnsureDB()["gf_" .. scope]
+    conf.levelTextDifficultyColor = true
+    local level = groups.mod.adapter.Homes(scope).partByKey["Level Text"]
+    assert(groups:SetScope(scope) and groups:SelectPart(level.key))
+    if not groups.mod.adapter.Presence(level, scope) then assert(groups.mod.adapter.SetPresence(level, scope, true)) end
+    mw.core.GF.InvalidateConfCache()
+    groups.listScroll:SetSize(240, 2400)
+    groups:Layout()
+    groups:RefreshSelection()
+    mw:RunTimers()
+    local row = assert(groups.visibleByKey["Status icons"])
+    local seen, count = {}, 0
+    for _, part in ipairs(groups.homes.byKey["Status icons"].statusParts) do
+        local key = part.presence and part.presence.savedKey or part
+        if not seen[key] and groups.mod.adapter.Presence(part, scope) then count = count + 1 end
+        seen[key] = true
+    end
+    assert(count > 0 and row.countText:IsShown() and row.countText:GetText() == count .. " on", scope .. ": wrong status count")
+    local dots = assert(groups.homeStatusDots, scope .. ": no selected text dots")
+    assert(dots:IsVisible() and dots:IsEnabled() and dots.dots.part == level and #groups.homeDotButtons == 0)
+    picked = nil
+    World.FireScript(dots, "OnClick", "LeftButton")
+    assert(picked and #picked == 5, scope .. ": missing level colors")
+    for _, owner in ipairs(picked) do assert(owner._msuf2ColorLabel:match(" %(all frames%)$"), owner._msuf2ColorLabel) end
+    assert(groups:SelectPart("Role Icon"))
+    mw:RunTimers()
+    assert(not dots:IsShown() and not groups.homeStatusDots and row.countText:GetText() == count .. " on")
+end
+for _, item in ipairs(M.GroupSpecs.SCOPE_VALUES) do CheckStatus(item.value) end
 if M.PageDescriptor("swingtimers") then
     assert(M.SelectPage("swingtimers"))
     mw:RunTimers()
@@ -280,6 +357,87 @@ end
 CheckDefaults()
 CheckSkins()
 CheckOwnWrites(assert(M.EditorPilot.Open("player")), scopes)
+do
+    local db, UF = M.EnsureDB(), mw.core.UF
+    local function Compiled(scope, lane)
+        return UF.CompileBarMaterials({}, db[scope], db.general, lane).barGradient
+    end
+    local function Pick(scope, lane) return M.EditorRows.FrameGradient(scope, lane) end
+    local player = db.player
+    local key = "healthBarGradientColorR"
+    db.general[key], player.hlOverride = .24, true
+    Pick("player", "health").setRGB(.81, .63, .52)
+    player.hlOverride = false
+    local owned = Pick("player", "health")
+    assert(owned.getRGB() == .81 and not owned.sharedColor, "saved style off hid the owned gradient")
+    owned.setRGB(.44, .54, .64)
+    assert(Compiled("player", "health").r == .44 and db.general[key] == .24, "the owned color leaked to other frames")
+
+    local green = "healthBarGradientColorG"
+    player.hlOverride, player.barStyle[green], db.general[green] = true, false, .17
+    local mixed = Pick("player", "health")
+    local state = mixed.captureState()
+    mixed.setRGB(.71, .72, .73)
+    local result = Compiled("player", "health")
+    assert(mixed.sharedColor and result.r == .71 and result.g == .72 and result.b == .73, "mixed channel ownership")
+    assert(db.general[key] == .24 and db.general[green] == .72 and player[green] == .54, "explicit shared channel was claimed")
+    mixed.restoreState(state)
+    assert(Compiled("player", "health").g == .17 and player.barStyle[green] == false, "mixed Cancel changed ownership")
+
+    local apply, last = M.AdvancedColorsParts.CurrentApplyService()
+    local request = apply.RequestBarGradients
+    apply.RequestBarGradients = function(reason, scope)
+        last = scope
+        return request(reason, scope)
+    end
+    db.general.hpPowerTextSelectedKey, player.barStyle[green] = "target", true
+    local cancel = Pick("player", "health")
+    state = cancel.captureState()
+    cancel.setRGB(.31, .32, .33)
+    mw:RunTimers()
+    assert(last == "player" and Compiled("player", "health").r == .31, "drag applied outside Player")
+    last = nil
+    cancel.restoreState(state)
+    mw:RunTimers()
+    assert(last == "player" and Compiled("player", "health").r == .44, "Cancel did not repaint Player")
+    apply.RequestBarGradients = request
+
+    if M.SupportsFrameScope("arena") then
+        local arena = assert(M.EditorPilot.Open("arena"))
+        db.arena.enabled, db.arena.hlOverride = true, true
+        db.general.hpPowerTextSelectedKey, db.general.powerBarGradientColorR = "shared", .35
+        Pick("arena", "health").setRGB(.81, .56, .41)
+        Pick("arena", "power").setRGB(.82, .57, .42)
+        db.arena.hlOverride = false
+        mw:RunTimers()
+        arena.body:SetSize(1250, 540)
+        arena.inspectorPanel:SetSize(380, 6000)
+        arena:Layout()
+        local function Reset()
+            local part = assert(arena.partByKey.Health)
+            for _, row in ipairs(part.settings) do
+                if row.control:find("%.bar%.gradient%.reset$") then
+                    assert(arena:Reveal("arena", part.key, row))
+                    local button = assert(arena.unitEditorWidgets[row.key])
+                    assert(button:IsVisible() and button:IsEnabled(), "Arena gradient reset is unavailable")
+                    World.FireScript(button, "OnClick", "LeftButton")
+                    mw:RunTimers()
+                    return
+                end
+            end
+            error("missing Arena gradient reset")
+        end
+        Reset()
+        assert(Compiled("arena", "health").r == 0 and Compiled("arena", "power").r == 0, "Arena reset missed a lane")
+        assert(db.general[key] == .24 and db.general.powerBarGradientColorR == .35, "Arena reset overwrote shared colors")
+        db.arena.barStyle.powerBarGradientColorR = false
+        Pick("arena", "health").setRGB(.75, .76, .77)
+        db.general.hpPowerTextSelectedKey = "target"
+        Reset()
+        assert(Compiled("arena", "health").r == 0 and Compiled("arena", "power").r == 0, "reset ignored the separate owners")
+        assert(db.general[key] == .24 and db.general.powerBarGradientColorR == 0, "reset crossed lanes")
+    end
+end
 assert(totals.dots > 0 and totals.reached > 0, client .. ": the walk met no color dots")
 print(("OK homes color dots %s: %d homes, %d dots (%d greyed with a reason), %d colors reached, %d All frames rows"):format(client,
     totals.homes, totals.dots, totals.greyed, totals.reached, totals.own))

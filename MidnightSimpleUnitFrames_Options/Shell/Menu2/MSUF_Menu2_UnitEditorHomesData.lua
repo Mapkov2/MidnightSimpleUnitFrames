@@ -23,8 +23,8 @@ Data.homes = {
     },
     {
         key = "Health bar", sub = "Absorbs, heal prediction, opacity",
-        sections = { "+Color", "+Texture", "~More", "Fill direction and segments", "Health change", "Gradient and gloss", "Maximum-health loss",
-            "Absorbs", "Heal absorbs", "Heal prediction", "Opacity", "Saved bar style" },
+        sections = { "+Color", "+Texture", "~More", "Fill direction and segments", "Health change", "Absorbs", "Heal absorbs", "Heal prediction",
+            "Gradient and gloss", "Maximum-health loss", "Opacity", "Saved bar style" },
         switches = { ["Absorbs"] = "positive.enabled", ["Heal absorbs"] = "negative.enabled", ["Heal prediction"] = "prediction.enabled",
             ["Maximum-health loss"] = "tempMaxHealthEnabled" },
         styles = { ["Color"] = "color", ["Texture"] = "texture" },
@@ -71,13 +71,9 @@ Data.homes = {
         styles = { ["Show as"] = "pick", ["Show only"] = "chips" },
     },
     {
-        key = "Debuffs", sub = "Dispel highlight, border, icon", switch = "Debuffs",
-        sections = { "Dispel border" },
+        key = "Debuffs", sub = "Which debuffs, my dots", switch = "Debuffs",
         tabs = {
             { label = "Debuffs", parts = { "Debuffs" }, sections = sections2,
-            },
-            { label = "Dispel", parts = { "Dispel", "Dispel Symbol" },
-                sections = { "+Dispel highlight", "Dispel icon" },
             },
             { label = "My dots", parts = { "Dots on target" }, sections = sections2,
             },
@@ -86,9 +82,16 @@ Data.homes = {
         styles = { ["Show as"] = "pick", ["Show only"] = "chips" },
     },
     {
+        -- The highlight and the icon have a switch each and there is no key for both: the row counts what is on. The highlight
+        -- comes first so the row opens on the Dispel part, not on the border part that lends its Dispel border section.
+        key = "Dispel", sub = "Highlight, border, icon", count = "dispel",
+        sections = { "+Dispel highlight", "Dispel border", "Dispel icon" },
+    },
+    {
         key = "Castbar", sub = "Icon, spell name, time, target", switch = "Castbar",
-        sections = { "+Bar", "+Color", "Size and place", "Interrupt", "~On the bar", "Icon", "Spell name", "Time", "Target name", "~Focus",
-            "Focus interrupt icon" },
+        sections = { "Bar", "Castbar glow", "+Color", "Size and place", "Interrupt", "~On the bar", "Icon", "Spell name", "Time",
+            "Target name", "~Focus", "Focus interrupt icon" },
+        switches = { Bar = "castbarOpositeDirectionTarget" },
     },
     {
         key = "Class resource", sub = "Alt mana, extra health, marks", switch = "Class resource",
@@ -173,7 +176,7 @@ rules["Borders and highlights"] = {
         .. "unit.boss_target_highlight.bosstargetindicatordirection unit.boss_target_highlight.bosstargetindicatorlayout "
         .. "unit.boss_target_highlight.bosstargetindicatoroffsetx unit.boss_target_highlight.bosstargetindicatoroffsety "
         .. "unit.boss_target_highlight.bosstargetindicatorsize unit.boss_target_highlight.multiple_only unit.boss_target_highlight.style",
-    ["Debuffs/Dispel border"] = "opt.bars.global.highlight.@border.mode.dispel.outline.mode border.mode.purge.outline.mode dispel.show.on "
+    ["Dispel/Dispel border"] = "opt.bars.global.highlight.@border.mode.dispel.outline.mode border.mode.purge.outline.mode dispel.show.on "
         .. "dispel.trigger preview.dispel preview.purge",
     ["Whole frame/Outline"] = "opt.bars.global.outline.@class.color color inside layer texture thickness",
     ["Power bar/Border"] = "unit.power.@powerbarborderenabled powerbarborderthickness",
@@ -208,8 +211,8 @@ rules["Cast target text"] = {
         .. "detail.msuf2_castbar_target_name_size show_target_name",
 }
 rules["Castbar"] = {
-    ["Castbar/Bar"] = "opt.castbar.global.behavior.castbar.oposite.direction.target unit.castbar.detail.msuf2_castbar_glow_mode "
-        .. "unit.castbar.enabled unit.castbar.provider",
+    ["Castbar/Bar"] = "opt.castbar.global.behavior.castbar.oposite.direction.target unit.castbar.enabled unit.castbar.provider",
+    ["Castbar/Castbar glow"] = "unit.castbar.detail.msuf2_castbar_glow_mode",
     ["Castbar/Interrupt"] = "opt.castbar.global.interrupt.ready.kick.ready.show.arena opt.castbar.global.interrupt.ready.kick.ready.show.boss "
         .. "opt.castbar.global.interrupt.ready.kick.ready.show.focus opt.castbar.global.interrupt.ready.kick.ready.show.target "
         .. "opt.colors.advanced.castbar.focus.override.custom.color unit.castbar.show_interrupt unit.castbar.show_interrupt_source",
@@ -390,11 +393,11 @@ rules["Defensive Buffs"] = {
     ["Buffs/Never show"] = "auras.custom-container.filters.hide-permanent",
 }
 rules["Dispel"] = {
-    ["Debuffs/Dispel highlight"] = "unit.dispel.overlay.@enabled preview unitdispeloverlayalpha unitdispeloverlayonhealth unitdispeloverlaystyle "
+    ["Dispel/Dispel highlight"] = "unit.dispel.overlay.@enabled preview unitdispeloverlayalpha unitdispeloverlayonhealth unitdispeloverlaystyle "
         .. "unitdispeloverlaytrigger",
 }
 rules["Dispel Symbol"] = {
-    ["Debuffs/Dispel icon"] = "unit.dispel.symbol.enabled unit.dispel.symbol.preview unit.dispel.symbol.unitdispelsymbolalpha "
+    ["Dispel/Dispel icon"] = "unit.dispel.symbol.enabled unit.dispel.symbol.preview unit.dispel.symbol.unitdispelsymbolalpha "
         .. "unit.dispel.symbol.unitdispelsymbolanchor unit.dispel.symbol.unitdispelsymbolgrowth unit.dispel.symbol.unitdispelsymbollayer "
         .. "unit.dispel.symbol.unitdispelsymbolmode unit.dispel.symbol.unitdispelsymbolsize unit.dispel.symbol.unitdispelsymbolspacing "
         .. "unit.dispel.symbol.unitdispelsymbolstrata unit.dispel.symbol.unitdispelsymbolstyle unit.dispel.symbol.unitdispelsymboltrigger "

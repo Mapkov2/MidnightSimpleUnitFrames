@@ -57,8 +57,34 @@ function Pilot.PartOpened(part)
     if part.key == "Class resource" then M.ClassPowerPageParts.MaybeOfferQuickSetup() end
 end
 
-local function Flash(widget, kind)
+-- Measure in scroll-child coordinates. A control can sit inside a tile or on a caption beside the tile's detail rows.
+local function AnchorY(frame, point)
+    if point:find("TOP") then return 0 end
+    return point:find("BOTTOM") and frame:GetHeight() or frame:GetHeight() / 2
+end
+local function CenterHit(ui, widget)
+    local scroll, child = ui.inspectorPanel, ui.inspectorChild
+    -- Painting newly visible rows can replace estimated heights above the hit.
+    for pass = 1, 3 do
+        local frame, middle = widget, widget:GetHeight() / 2
+        while frame ~= child do
+            local point, relative, anchor, _, y = frame:GetPoint(1)
+            if not relative or type(anchor) ~= "string" then return end
+            middle = middle - AnchorY(frame, point) - y + AnchorY(relative, anchor)
+            frame = relative
+        end
+        local height = scroll:GetHeight()
+        local offset = math.max(0, math.min(middle - height / 2, child:GetHeight() - height))
+        if math.abs(offset - scroll:GetVerticalScroll()) < 1 then return end
+        scroll:_msuf2RefreshScrollBar()
+        scroll:SetVerticalScroll(offset)
+        M.EditorShellPanels.Inspector.PaintRows(ui)
+    end
+end
+
+local function Flash(widget, kind, ui)
     if not widget or not widget.IsVisible or not widget:IsVisible() then return false end
+    if ui and ui.homes then CenterHit(ui, widget) end
     if M.Theme.PlayNeonFlash then M.Theme.PlayNeonFlash(widget, kind or "info", { beacon = true }) end
     return true
 end
@@ -80,10 +106,11 @@ function Pilot.ActionButton(ui, control)
         if status and status:IsVisible() and M.UnitEditorHomes.DotsHas(status, control) then return status end
         -- The strip closes the home's Color section (UnitEditorHomes' Build): scroll it into view, so it is painted with the actions
         -- offered now.
-        local top, tops = 0, ui.entryTops
+        local top, tops = nil, ui.entryTops
         for index, entry in ipairs(ui.entries or {}) do
-            if entry.custom and entry.custom.key:sub(1, 8) == "actions:" then top = tops and tops[index + 1] or 0 break end
+            if entry.custom and entry.custom.key:sub(1, 8) == "actions:" then top = tops and tops[index + 1] break end
         end
+        if not top then return end
         local scroll = ui.inspectorPanel
         scroll:SetVerticalScroll(math.min(top, math.max(0, ui.inspectorChild:GetHeight() - scroll:GetHeight())))
         M.EditorShellPanels.Inspector.PaintRows(ui)
@@ -95,6 +122,58 @@ function Pilot.ActionButton(ui, control)
         end
     end
     return first
+end
+
+-- Status tiles share a single entry. Their caption is a font string, so give the beacon a frame over it on first use.
+local function StatusHeading(ui)
+    for _, entry in ipairs(ui.entries) do
+        local key = entry.custom and entry.custom.key
+        if key and key:sub(1, 6) == "tiles:" then
+            ui.revealSetting = key
+            M.EditorShellPanels.Inspector.PaintRows(ui)
+            local holder = ui.currentRows.widgets[key]
+            local captions = holder and holder.captions
+            if not captions then return end
+            local caption = captions.icons:IsShown() and captions.icons or captions.texts
+            local mark = holder.searchHeading
+            if not mark then
+                mark = CreateFrame("Frame", nil, holder)
+                holder.searchHeading = mark
+            end
+            mark:ClearAllPoints()
+            mark:SetPoint("TOPLEFT", caption, "TOPLEFT", 0, 0)
+            mark:SetSize(caption:GetWidth(), caption:GetHeight())
+            return mark
+        end
+    end
+end
+
+local function ShowSettingHit(ui, setting, widget)
+    -- A list card is itself the search target. Only clicking its button opens the full editor.
+    if widget and widget._msuf2EditorTool and not setting.listPart then
+        if not widget:IsVisible() then return false end
+        return Pilot.OpenTool(ui, setting)
+    end
+    return Flash(widget, nil, ui)
+end
+
+-- A cold editor has no rows until its first layout. A later selection or closing the page cancels that jump.
+function Pilot.ShowHit(ui, action, heading)
+    if not ui.columns then
+        ui.pendingSearchHit = function() Pilot.ShowHit(ui, action, heading) end
+        return true
+    end
+    local setting, widget = ui.inspectedSetting
+    if action then widget = Pilot.ActionButton(ui, action)
+    elseif heading == "Status icons" then widget = StatusHeading(ui)
+    elseif heading then widget = ui.currentRows.disclosures and ui.currentRows.disclosures[heading]
+    elseif setting then
+        widget = ui.colorDots and ui.colorDots[setting]
+        if not widget then return ShowSettingHit(ui, setting, ui.unitEditorWidgets and ui.unitEditorWidgets[setting.key]) end
+        ui.revealSetting = nil
+        M.UnitEditorHomes.ShowDots(ui, widget)
+    end
+    return Flash(widget, nil, ui)
 end
 
 function Pilot.CreateToolFrame(ui, onBack)
@@ -233,18 +312,24 @@ local function RevealStatusRoute(scope, control, kind, exact)
         local ui = Pilot.Open(scope, "status:" .. spec.value)
         local part = ui and ui.partByKey[ui.inspectedKey]
         if not part or part.status ~= spec.value or not part.presence then return false end
-        ui:Reveal(scope, part.key, part.presence)
-        ui.inspectorPanel:SetVerticalScroll(0)
-        local button = Pilot.ActionButton(ui, control)
-        if button then return Flash(button) end
-        -- A cold menu paints the selected indicator's actions in its first layout.
-        return ui.body:GetWidth() < 200 and ui.inspectedSetting == part.presence
+        return ui:Reveal(scope, part.key, part.presence) and Pilot.ShowHit(ui, control)
     end
     if control == "menu2.uf_" .. scope .. ".unit.status.selector" and kind == "menuTab" and not exact.settingKey then
         local first = M.UnitPage.StatusValues(scope)[1]
         local ui = first and Pilot.Open(scope, "status:" .. first.value)
-        return ui and ui.inspectedKey == "status:" .. first.value or false
+        local part = ui and ui.partByKey["status:" .. first.value]
+        if not part or not part.presence then return false end
+        return ui:Reveal(scope, part.key, part.presence) and Pilot.ShowHit(ui)
     end
+end
+
+local function RevealSection(ui, part, row)
+    if not ui or not ui.homes then return ui and true or false end
+    local section = M.UnitEditorHomes.SectionOf(ui.homes, part, row)
+    if not section then return true end
+    ui.revealSetting = section.id
+    ui:SelectPart(part.key, true, row, "all")
+    return Pilot.ShowHit(ui, nil, section.status and "Status icons" or section.id)
 end
 
 -- Resolve the stored owner before navigation. A compound control can keep its native exact route,
@@ -277,6 +362,10 @@ local function RevealResult(page, exact)
     if landed ~= nil then return landed, reason end
     page, scope, kind = state.page, state.scope, state.kind
     local requestedId, viewValue, requestedKey = state.id, state.view, state.key
+    -- The search record names the first channel of the editor's combined color.
+    if requestedId == "menu2.uf_" .. scope .. ".unit.basics.health_color" and requestedKey == scope .. ".healthBarColorR" then
+        requestedKey = scope .. ".healthBarColor"
+    end
     local mod = M.EditorShell.Module(groups[scope] and "groupframes" or scope == "all frames" and "framedefaults" or "unitframes")
     if not mod then return false end
     local companion = groups[scope] and exact.controlId ~= "menu2.aura_lists.card"
@@ -347,7 +436,7 @@ local function RevealResult(page, exact)
             for _, row in ipairs(part.pending or part.settings) do
                 if row.page == page and row.section == exact.sectionId then
                     local ui = groups[scope] and M.GroupEditor.Open(tab, part.key) or Pilot.Open(tab, part.key)
-                    return ui and true or false
+                    return RevealSection(ui, part, row)
                 end
             end
         end
@@ -365,13 +454,11 @@ local function RevealResult(page, exact)
     if ui.inPalette and ui.inPalette[found] then return ui.headerPalette ~= nil and ui.headerPalette:IsVisible() end
     if ui.colorDots and ui.colorDots[found] then return ui.colorDots[found]:IsVisible() end
     if ui.mod.adapter.PreviewField and ui.mod.adapter.PreviewField(ui, owner, found) then return true end
+    if ui.homes and not ui.columns then return Pilot.ShowHit(ui) end
+    local widget = ui.unitEditorWidgets and ui.unitEditorWidgets[found.key]
+    if widget and widget:IsVisible() then return ShowSettingHit(ui, found, widget) end
     if control:find(".status.indicator.", 1, true) and ui.inspectedSetting == found then return true end
     if not ui.unitEditorWidgets and ui.body:GetWidth() < 200 then return false, "layout" end
-    local widget = ui.unitEditorWidgets and ui.unitEditorWidgets[found.key]
-    if widget and widget:IsVisible() then
-        if widget._msuf2EditorTool then return Pilot.OpenTool(ui, found) end
-        return true
-    end
     if found == owner.presence then return true end
     return false
 end

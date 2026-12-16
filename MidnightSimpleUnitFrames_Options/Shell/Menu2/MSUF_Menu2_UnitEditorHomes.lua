@@ -16,31 +16,56 @@ local adapter = M.EditorShell.Module("unitframes").adapter
 local FOLDED = { ["Extra textures"] = true, ["More settings"] = true }
 
 -- token -> "Home/Section" of one part, read once from the rules (see the data file for the token form).
+-- Decode a part's rules once, sharing both its home weights and the lookup table across scopes.
 local ruleMaps = setmetatable({}, { __mode = "k" })
-local function RuleMap(data, key)
+local function Rules(data, key)
     local maps = ruleMaps[data]
     if not maps then maps = {} ruleMaps[data] = maps end
-    local map = maps[key]
-    if map == nil then
-        map = false
-        local spec = data.rules[key]
-        if spec then
-            map = {}
-            for path, text in pairs(spec) do
-                local prefix, rest = text:match("^([^ @]-)@(.*)$")
-                for token in (rest or text):gmatch("%S+") do map[(prefix or "") .. token] = path end
-            end
+    local rules = maps[key]
+    if not rules then
+        rules = {}
+        for path, text in pairs(data.rules[key] or {}) do
+            local home = path:match("^([^/]+)/")
+            rules[home] = (rules[home] or 0) + #text
         end
-        maps[key] = map
+        maps[key] = rules
     end
-    return map or nil
+    return rules
+end
+local function Tokens(data, key)
+    local rules = Rules(data, key)
+    if rules.tokens then return rules.tokens end
+    local map = {}
+    for path, text in pairs(data.rules[key] or {}) do
+        local prefix, rest = text:match("^([^ @]-)@(.*)$")
+        for token in (rest or text):gmatch("%S+") do
+            local name = (prefix or "") .. token
+            local base = name:match("^([^|]+)|")
+            if base then
+                local fields = map[base]
+                if type(fields) ~= "table" then fields = { fallback = fields } map[base] = fields end
+                fields[name:sub(#base + 2)] = path
+            elseif type(map[name]) == "table" then map[name].fallback = path
+            else map[name] = path end
+        end
+    end
+    rules.tokens = map
+    return map
 end
 local function PathOf(part, setting, list)
-    local map = RuleMap(list.data, part.key)
-    if not map then return end
-    local suffix = (setting.control or ""):gsub("^menu2%.", "", 1):gsub("^uf_" .. list.scope .. "%.", "", 1)
-    local field = (setting.savedKey or ""):match("([^.]+)$") or ""
-    return map[suffix .. "|" .. field] or map[suffix]
+    local map = list.tokens[part]
+    if not map then
+        map = Tokens(list.data, part.key)
+        list.tokens[part] = map
+    end
+    local control = setting.control or ""
+    local start = control:find("menu2.", 1, true) == 1 and 7 or 1
+    local prefix = list.unitPrefix
+    if control:find(prefix, start, true) == start then start = start + #prefix end
+    local suffix = control:sub(start)
+    local path = map[suffix]
+    if type(path) == "table" then return path[(setting.savedKey or ""):match("([^.]+)$")] or path.fallback end
+    return path
 end
 
 -- Whether a part has a setting for this frame (path: one its rules place in that "Home/Section").
@@ -63,11 +88,18 @@ local function AddSections(owner, names, spec, extra)
             local name = open and raw:sub(2) or raw
             if open then caption = nil end
             local tab = owner.tab
-            local section = { name = name, label = extra and extra[name] or spec.labels and spec.labels[name] or name,
+            local label = extra and extra[name] or spec.labels and spec.labels[name] or name
+            local section = { name = name, label = name == "Rows and place" and "Rows and growth" or label,
                 open = open or nil, caption = caption,
                 home = owner.home, tab = tab, style = spec.styles and spec.styles[name], switch = spec.switches and spec.switches[name],
                 id = owner.home.key .. "/" .. (tab and tab.label or "") .. "/" .. name }
-            owner.sections[#owner.sections + 1], owner.byName[name] = section, section
+            local byName = owner.byName
+            if name == "Blacklist" then section.parent = byName["Never show"]
+            elseif name == "Saved bar style" then section.parent = byName["Gradient and gloss"]
+            elseif name == "Set up" and caption == "All auras" then section.parent = byName["Rows and place"]
+            elseif name:find("^Bars: ") then section.parent, section.barOnly = byName["Icon look"], true
+            elseif name == "Absorbs" or name == "Heal absorbs" or name == "Heal prediction" then section.parent = byName["Health change"] end
+            owner.sections[#owner.sections + 1], byName[name] = section, section
         end
     end
 end
@@ -100,13 +132,8 @@ local function BuildHome(list, spec, parts)
     -- A home is the owner of its own sections (those outside a tab).
     home.sections, home.byName, home.home = {}, {}, home
     for _, part in ipairs(parts) do
-        local spec2 = list.data.rules[part.key]
-        if spec2 then
-            for path in pairs(spec2) do
-                if path:sub(1, #spec.key + 1) == spec.key .. "/" and not home.partSet[part] then
-                    home.parts[#home.parts + 1], home.partSet[part] = part, true
-                end
-            end
+        if list.weights[part][spec.key] then
+            home.parts[#home.parts + 1], home.partSet[part] = part, true
         end
     end
     if #home.parts == 0 then return end
@@ -137,14 +164,14 @@ local function BuildHome(list, spec, parts)
 end
 -- The first section (in list order) each part has a rule for, so a preview pick or a list pick opens where that part starts.
 local function FirstSections(home, list)
-    local seen, data = {}, list.data
+    local seen, data = home.firstSection, list.data
     local function Walk(owner)
         for _, section in ipairs(owner.sections) do
+            local path = home.key .. "/" .. section.name
             for _, part in ipairs(home.parts) do
                 local rules = data.rules[part.key]
-                local path = home.key .. "/" .. section.name
                 if not seen[part] and rules and rules[path] and (home.tabOf[part.key] or home) == (owner.tab or home) then
-                    seen[part], home.firstSection[part] = true, section
+                    seen[part] = section
                     -- A home without a switch or tabs opens on the part of its first section (Health bar on Health), one with a
                     -- setting there for this frame.
                     if owner == home and not home.focusPart and Offered(part, list, path) then home.focusPart = part end
@@ -180,7 +207,10 @@ function Homes.For(scope, owner, data)
     local list = built[parts]
     if list then return list end
     list = { scope = scope, adapter = owner, data = data, byKey = {}, primary = {}, switchOf = {}, partByKey = {} }
-    for _, part in ipairs(parts) do list.partByKey[part.key] = part end
+    list.unitPrefix, list.tokens, list.weights = "uf_" .. scope .. ".", {}, {}
+    for _, part in ipairs(parts) do
+        list.partByKey[part.key], list.weights[part] = part, Rules(data, part.key)
+    end
     for _, spec in ipairs(data.homes) do
         local home = BuildHome(list, spec, parts)
         if home then
@@ -193,12 +223,9 @@ function Homes.For(scope, owner, data)
     -- with nothing to set here (Aura lists: its tool opens from the list cards) gets none.
     for _, part in ipairs(parts) do
         local best, most = nil, 0
-        local rules = data.rules[part.key]
+        local weights = list.weights[part]
         for _, home in ipairs(list) do
-            local count = 0
-            for path, text in pairs(rules or {}) do
-                if home.partSet[part] and path:sub(1, #home.key + 1) == home.key .. "/" then count = count + #text end
-            end
+            local count = weights[home.key] or 0
             if count > most then best, most = home, count end
         end
         if not best and Offered(part, list) then
@@ -245,39 +272,76 @@ function Homes.SectionOf(list, part, setting)
 end
 -- Every setting of the home, in the parts' order, with the section it is shown in. A twin (a second row of one saved value) goes
 -- with the row it repeats and shows only when a reveal asks for it. Read again when a part gained settings.
-function Homes.Settings(ui, home)
-    local list, size = ui.homes, 0
-    for _, part in ipairs(home.parts) do size = size + #part.settings end
-    if home.assigned and home.assignedSize == size then return home.assigned end
-    local out = {}
-    for _, part in ipairs(home.parts) do
-        local bySaved = {}
-        for _, s in ipairs(part.settings) do
-            local twin = s.editorTwin and true or nil
-            local section = Homes.SectionOf(list, part, s)
-            if not section and twin then section = bySaved[s.savedKey] end
-            if section then
-                if not twin and s.savedKey then bySaved[s.savedKey] = bySaved[s.savedKey] or section end
-                if section.home == home then out[#out + 1] = { setting = s, part = part, section = section, twin = twin } end
-            elseif list.primary[part] == home then
-                local tab = home.tabOf[part.key]
-                out[#out + 1] = { setting = s, part = part, section = More(tab and tab.owner or home), twin = twin }
+-- Only numeric ranks are needed during insertion, and each part starts a new sorted run.
+local ranks = {}
+local function Assign(list, home, part, out)
+    local of = M.UnitEditorSections.BlockOf(part)
+    local start, bySaved, sections = #out, nil, out.section
+    for _, s in ipairs(part.settings) do
+        local twin = s.editorTwin and true or nil
+        local section = Homes.SectionOf(list, part, s)
+        if not section and twin then
+            -- Only an unnamed twin needs the first matching setting.
+            if not bySaved then
+                bySaved = {}
+                for _, other in ipairs(part.settings) do
+                    if other == s then break end
+                    if not other.editorTwin and other.savedKey and not bySaved[other.savedKey] then
+                        bySaved[other.savedKey] = Homes.SectionOf(list, part, other)
+                    end
+                end
             end
+            section = bySaved[s.savedKey]
+        end
+        if bySaved and not twin and s.savedKey and section then bySaved[s.savedKey] = bySaved[s.savedKey] or section end
+        if not section and list.primary[part] == home then
+            local tab = home.tabOf[part.key]
+            section = More(tab and tab.owner or home)
+        end
+        if section and section.home == home then
+            -- Stable insertion within this part only. Most settings are already in order.
+            local block = of and of[s]
+            local rank = not of and (s.basicRank or 1000) or block and 1 + block.pos or s.basicRank ~= nil and 0 or 100000
+            local n = #out
+            while n > start and ranks[n] > rank do
+                out[n + 1], ranks[n + 1], sections[n + 1] = out[n], ranks[n], sections[n]
+                n = n - 1
+            end
+            out[n + 1], ranks[n + 1], sections[n + 1] = s, rank, section
+            out.part[s] = part
         end
     end
-    -- A part's rows keep its block order, as in the parts list: unlisted Basics rows, then each switch with the rows it gates,
-    -- then the rest (UnitEditorSections blocks); a part without blocks keeps its own order. Parts stay in the home's order.
-    local key, partAt = {}, {}
-    for index, part in ipairs(home.parts) do partAt[part] = index end
-    for index, item in ipairs(out) do
-        local of = M.UnitEditorSections.BlockOf(item.part)
-        local block = of and of[item.setting]
-        local rank = not of and (item.setting.basicRank or 1000) or block and 1 + block.pos or item.setting.basicRank ~= nil and 0 or 100000
-        key[item] = (partAt[item.part] or 0) * 1e6 + rank + index / 1e5
+end
+local function Assigned(ui, home, tab)
+    local list, size, owner = ui.homes, 0, tab or home
+    local parts = home.parts
+    if tab then
+        if not tab.viewParts then
+            tab.viewParts = {}
+            for _, part in ipairs(parts) do
+                local of = home.tabOf[part.key]
+                if not of or of == tab then tab.viewParts[#tab.viewParts + 1] = part end
+            end
+        end
+        parts = tab.viewParts
     end
-    table.sort(out, function(a, b) return key[a] < key[b] end)
-    home.assigned, home.assignedSize = out, size
+    for _, part in ipairs(parts) do size = size + #part.settings end
+    if owner.assigned and owner.assignedSize == size then return owner.assigned end
+    local out = { part = {}, section = {} }
+    for _, part in ipairs(parts) do Assign(list, home, part, out) end
+    owner.assigned, owner.assignedSize = out, size
     return out
+end
+-- Only callers enumerating the full home need a record for each setting. The view uses the settings directly.
+function Homes.Settings(ui, home)
+    local rows = Assigned(ui, home)
+    if rows.records then return rows.records end
+    local records = {}
+    for i, s in ipairs(rows) do
+        records[i] = { setting = s, part = rows.part[s], section = rows.section[i], twin = s.editorTwin and true or nil }
+    end
+    rows.records = records
+    return records
 end
 
 -- The saved settings' write stamp (ApplyService.NoteWrite, as the preview scene reads it), one number with the profile table it was
@@ -315,7 +379,14 @@ end
 local function OpenState(ui, home)
     local saved = StateTable("editorSections")
     local key = ui.ctx.key .. "/home:" .. home.key
-    saved[key] = saved[key] or {}
+    if not saved[key] then
+        saved[key] = {}
+        if home.tabs then
+            for _, section in ipairs(home.tabs[1].owner.sections) do
+                if section.style == "chips" then saved[key][section.id] = true end
+            end
+        end
+    end
     return saved[key]
 end
 Homes.OpenState = OpenState
@@ -349,7 +420,7 @@ end
 -- else the open home when it holds the part, the home whose switch is that part's, the part's primary home. Its tab follows the
 -- part; a setting opens its section. A part picked from outside its open home, on the preview or by a route (`asked`: SelectPart's
 -- show was given) opens the first section it has and shows it; the list row of the open home leaves the column where it is.
--- Returns true when the home changed.
+-- Returns true when the inspector should start at the top.
 function Homes.Place(ui, part, setting, asked)
     local list = ui.homes
     local saved, key = Remembered(ui)
@@ -381,9 +452,16 @@ function Homes.Place(ui, part, setting, asked)
         if not first.open and not open[first.id] then open[first.id], ui.homeOpened = true, true end
         if not ui.revealSetting then ui.revealSetting, ui.revealSoft = first.id, first.id end
     end
+    local parent = (section or first) and (section or first).parent
+    if parent and not open[parent.id] then open[parent.id], ui.homeOpened = true, true end
     saved[key], ui.homeKey = home.key, home.key
     -- A folded home that is picked shows its row: the fold opens.
     if FOLDED[home.key] and not ui.morePartsOpen then ui.morePartsOpen, ui.matchesDirty = true, true end
+    -- Keep the warning above the player castbar provider in view. A short inspector can still scroll to the selector.
+    if setting and setting.savedKey == "general.castbarPlayerBackend" and ui.revealSetting == setting.key then
+        ui.revealSoft = setting.key
+        return true
+    end
     return home ~= current
 end
 -- A list row asks for its home: the part in focus becomes the first part of its open tab, else the home's switch part, else the
@@ -419,28 +497,14 @@ end
 ------------------------------------------------------------------ the parts list
 -- A home row is a name and a switch (or a count); its words are its tooltip. The homes FOLDED names sit in one closed fold at
 -- the end of the list, "More parts", whose row carries a grey line of what it holds.
-local HOME_ROW, FOLD_LABEL = 32, "More parts"
-local foldMeasure
+local HOME_ROW, FOLD_LABEL = 43, "More parts"
 local function FoldText(fold)
     local words = {}
-    for _, home in ipairs(fold.members) do
-        words[#words + 1] = home.sub and M.Format("%s (%s)", Tr(home.label), Tr(home.sub):lower()) or Tr(home.label)
-    end
+    for _, home in ipairs(fold.members) do words[#words + 1] = Tr(home.label) end
     return table.concat(words, ", ")
 end
-function Homes.RowHeight(ui, hit, width)
-    local fold = hit.home.fold and hit.home
-    if not fold then return HOME_ROW end
-    if not foldMeasure then
-        foldMeasure = T.Font(ui.elementPanel, "GameFontDisableSmall", "", T.colors.muted, "control")
-        -- Off the panel and unseen, as the list's own measurers (EditorShellPanels' Measurer).
-        foldMeasure:SetPoint("TOPLEFT", ui.elementPanel, "TOPLEFT", -20000, 0)
-        foldMeasure:SetAlpha(0)
-        foldMeasure:SetJustifyH("LEFT")
-    end
-    foldMeasure:SetWidth(math.max(40, width - 30))
-    T.SetTranslatedText(foldMeasure, FoldText(fold))
-    return HOME_ROW + math.ceil(foldMeasure:GetStringHeight() or 0) + Space.sm
+function Homes.RowHeight(ui, hit)
+    return hit.home.fold and HOME_ROW + 24 or HOME_ROW
 end
 -- The rows of the list: one per home, no groups or filters, the folded homes under the "More parts" row while it is open. Search
 -- hits (Panels' scoring) are listed under their home. The rows are the same tables while the frame's homes and the fold are.
@@ -507,7 +571,13 @@ function Homes.GroupHits(ui, hits)
     return hits, entries
 end
 local function RowTip(row) return row.hit and row.hit.home and Tr(row.hit.home.label) end
-local function RowTipBody(row) return row.hit and row.hit.home and row.hit.home.sub and Tr(row.hit.home.sub) end
+local function RowTipBody(row)
+    local home = row.hit and row.hit.home
+    if home and home.sub then
+        local text = Tr(home.sub)
+        return row.statusCount and text .. " · " .. row.statusCount or text
+    end
+end
 -- What a home without a switch has on (Status icons): "3 on", or "none".
 local function CountText(ui, home)
     if type(home.count) == "function" then return home.count(ui.scope) end
@@ -515,7 +585,7 @@ local function CountText(ui, home)
     if home.count == "status" then
         local seen = {}
         for _, part in ipairs(home.statusParts) do
-            local key = part.presence and part.presence.savedKey or part
+            local key = part.presence and part.presence.savedKey or part.status or part
             if not seen[key] and adapter.Presence(part, ui.scope) then on = on + 1 end
             seen[key] = true
         end
@@ -532,7 +602,7 @@ end
 -- A home row: its name and switch, the count of what is on for a home without one (Status icons), the caret and grey line of the
 -- fold row.
 local function PaintHomeRow(ui, row, hit, home, label)
-    row.homeShown = home
+    row.homeShown, row.countHome, row.statusCount = home, nil, nil
     local switch = home and home.switchPart and home.switchPart.presence
     if switch and switch.switchTip and row.presence and not row.hasSwitchTip then
         row.hasSwitchTip = true
@@ -549,13 +619,13 @@ local function PaintHomeRow(ui, row, hit, home, label)
     if fold and not row.foldArrow then
         row.foldArrow = row:CreateTexture(nil, "OVERLAY")
         row.foldArrow:SetSize(10, 10)
-        row.foldArrow:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -11)
+        row.foldArrow:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -16)
         row.foldArrow:SetTexture(T.media.collapseArrow)
         row.foldNote = T.Font(row, "GameFontDisableSmall", "", T.colors.muted, "control")
         row.foldNote:SetPoint("TOPLEFT", row, "TOPLEFT", 22, -HOME_ROW + 6)
         row.foldNote:SetPoint("RIGHT", row, "RIGHT", -8, 0)
         row.foldNote:SetJustifyH("LEFT")
-        row.foldNote:SetWordWrap(true)
+        row.foldNote:SetWordWrap(false)
     end
     if row.foldArrow then
         row.foldArrow:SetShown(fold == true)
@@ -566,7 +636,7 @@ local function PaintHomeRow(ui, row, hit, home, label)
         end
     end
     label:ClearAllPoints()
-    if fold then label:SetPoint("TOPLEFT", row, "TOPLEFT", 22, -9)
+    if fold then label:SetPoint("TOPLEFT", row, "TOPLEFT", 22, -12)
     else label:SetPoint("LEFT", row, "LEFT", 8, 0) end
     local counted = home and home.count and not fold
     if counted and not row.countText then
@@ -584,6 +654,7 @@ function Homes.PaintListRow(ui, row, hit)
     if row.countStamp ~= ui.controlRevision and not SameWrite(ui, row.countWrite) or row.countScope ~= ui.scope or row.countHome ~= home then
         row.countStamp, row.countScope, row.countHome, row.countWrite = ui.controlRevision, ui.scope, home, ui.homeWrite
         local text, any = CountText(ui, home)
+        if home.count == "status" and ui.mod.id == "unitframes" then row.statusCount, text = text, "›" end
         T.SetTranslatedText(row.countText, text)
         row.countOn = any
     end
@@ -607,7 +678,7 @@ function Homes.ListChrome(ui)
         local parent = ui.preview and ui.preview.hintParent
         local hint
         if parent then
-            hint = T.Font(parent, "GameFontNormal", Tr("Click a part to change it"), T.colors.text, "body")
+            hint = T.Font(parent, "GameFontNormal", Tr("Click a part to change it"), T.colors.text, "editorSection")
             hint:SetPoint("TOPLEFT", parent, "TOPLEFT", Space.md, -Space.md)
         else
             -- The unit preview is built later inside the column and would cover a hint on the column: a chip above it.
@@ -618,9 +689,9 @@ function Homes.ListChrome(ui)
             local back = chip:CreateTexture(nil, "BACKGROUND")
             back:SetAllPoints(chip)
             back:SetColorTexture(0, 0, 0, 0.6)
-            hint = T.Font(chip, "GameFontNormal", Tr("Click a part to change it"), T.colors.text, "body")
+            hint = T.Font(chip, "GameFontNormal", Tr("Click a part to change it"), T.colors.text, "editorSection")
             hint:SetPoint("LEFT", chip, "LEFT", Space.sm, 0)
-            chip:SetSize(math.ceil(hint:GetStringWidth() or 0) + 2 * Space.sm, 28)
+            chip:SetSize(math.ceil(hint:GetStringWidth() or 0) + 2 * Space.sm, 40)
             ui.homesHintChip = chip
         end
         hint:SetJustifyH("LEFT")
@@ -645,9 +716,30 @@ end
 function Homes.ValueText(ui, setting)
     if setting.valueText then return setting.valueText(ui.scope) end
     local specs = M.EditorSpecs
-    local access = specs.RowAccess(setting, specs.ScopeOf(ui, setting))
-    if not access or setting.kind == "button" or setting.kind == "tool" then return end
-    local value, kind, decl = access.get(), access.kind, access.decl
+    if setting.kind == "button" or setting.kind == "tool" then return end
+    local scope = specs.ScopeOf(ui, setting)
+    local summaries = ui.homeSummaries
+    if not summaries then summaries = {} ui.homeSummaries = summaries end
+    local access = specs.rowAccess[setting] and specs.rowAccess[setting][scope]
+    local decl = summaries[setting]
+    if not access and (not decl or decl.summaryScope ~= scope) then
+        local resolve = specs.Row(setting, scope)
+        if not resolve then return end
+        local unit = specs.UnitOf(setting, scope)
+        local ctx = { key = setting.page, refreshers = {} }
+        decl = specs.Resolve(resolve, { ctx = ctx, unit = unit, width = 280, setting = setting, scope = scope, summary = true })
+        if not decl.reader and not decl.painter and not decl.group then
+            local spec = decl.spec and decl.spec(ctx) or decl.row
+            decl.reader = spec and spec.get
+        end
+        if decl.reader then
+            decl.summaryScope, summaries[setting] = scope, decl
+        else access = specs.RowAccess(setting, scope) end
+    end
+    local value, kind
+    if access then value, kind, decl = access.get(), access.kind, access.decl
+    elseif decl and decl.reader then value, kind = specs.Run(decl, decl.reader), decl.kind
+    else return end
     local args = decl.row and decl.row[4]
     if kind == "toggle" then return Tr(value and "On" or "Off") end
     if kind == "slider" and type(value) == "number" then
@@ -661,38 +753,67 @@ function Homes.ValueText(ui, setting)
     end
 end
 -- A section's switch: the one the data names (switches), else the switch of a part whose own section this is.
-local function SwitchOf(section, items, home)
+local function SwitchOf(section, items, home, parts)
     if section.open then return end
     local token = section.switch
-    for index, item in ipairs(items) do
-        local s = item.setting
-        if token and s.kind == "toggle" and ((s.control or ""):sub(-#token) == token or (s.savedKey or ""):match("([^.]+)$") == token) then
-            return index
+    if token then
+        for index, s in ipairs(items) do
+            if s.kind == "toggle" and ((s.control or ""):sub(-#token) == token or (s.savedKey or ""):match("([^.]+)$") == token) then
+                return index
+            end
         end
     end
-    for index, item in ipairs(items) do
-        local s = item.setting
-        if s == item.part.presence and item.part ~= home.switchPart and s.kind == "toggle" then return index end
+    for index, s in ipairs(items) do
+        local part = parts[s]
+        if part and s == part.presence and part ~= home.switchPart and s.kind == "toggle" then return index end
     end
 end
-local function Decorate(frame, entry, ui)
+local function SummaryText(ui, entry)
+    local text = entry.first and Homes.ValueText(ui, entry.first)
+    local section = entry.homeSection
+    if ui.mod.id == "groupframes" and section.name == "Never show" and section.tab
+        and (section.tab.label == "Buffs" or section.tab.label == "Debuffs") then
+        local lane = section.tab.label == "Buffs" and "buff" or "debuff"
+        local model = M.AurasParts.Model
+        local count = model.GroupBlacklistCount(ui.scope, lane)
+        if count and count > 0 then text = M.Format(count == 1 and "%d spell" or "%d spells", count) end
+    elseif text and section.name == "Rows and place" and (entry.first.control or ""):find("%.per%-?row$") then
+        text = M.Format("%s per row", text)
+    elseif section.name == "Icon look" and (text == "100%" or text == "100" or text == "0%") then
+        text = Tr("Normal")
+    end
+    if text == "Left to Right" then text = "Left to right" end
+    if text == "None" and section.name == "Glow effect" then text = Tr("Off") end
+    return text
+end
+local function Decorate(frame, entry, ui, restoring)
     local switch, check = entry.switch, frame.presence
+    -- A pooled heading can now show another switch or a value. Retire only its own old search targets.
+    local old, widgets = frame.switchShown, ui.unitEditorWidgets
+    if old and old ~= switch and widgets then
+        if widgets[old.key] == check then widgets[old.key] = nil end
+        if widgets[old.control] == check then widgets[old.control] = nil end
+    end
+    frame.switchShown = switch
     if switch then
         frame._msuf2Label = frame.title
         frame.hit = frame.hit or {}
         -- The part's own switch toggles like its list switch (the preview shows the part again); another one is a sub-switch.
         frame.hit.part, frame.hit.switch = entry.focusPart, switch ~= entry.focusPart.presence and switch or nil
-        frame.switchShown = switch
         check = check or Panels.ListSwitch(frame)
-        if check.boundTo ~= switch then
-            check.boundTo = switch
-            local scope = ui.scope
-            -- A group switch is bound in its group's spec scope ("gf_party"), a unit frame's in its frame.
-            M.EditorSpecs.BindPresence(switch, M.EditorSpecs.ScopeOf(ui, switch), check, function()
-                return M.activeKey == ui.ctx.key and ui.scope == scope and check:IsVisible() and frame.switchShown == switch
-            end)
+        if check.boundTo ~= switch or check.boundScope ~= ui.scope then
+            check.boundTo, check.boundScope = switch, ui.scope
+            -- Each cached entry always uses the same slot. Restore its binding without rebuilding the command on every pick.
+            check._msuf2CommandAction, check._msuf2ControlSchema = entry.switchAction, entry.switchSchema
+            if not entry.switchAction then
+                local scope = ui.scope
+                M.EditorSpecs.BindPresence(switch, M.EditorSpecs.ScopeOf(ui, switch), check, function()
+                    return M.activeKey == ui.ctx.key and ui.scope == scope and check:IsVisible() and frame.switchShown == switch
+                end)
+            end
         end
-        local map = ui.unitEditorWidgets or {}
+        entry.switchAction, entry.switchSchema = check._msuf2CommandAction, check._msuf2ControlSchema
+        local map = widgets or {}
         ui.unitEditorWidgets = map
         map[switch.key], map[switch.control] = check, check
         -- A turned-off frame locks this switch as it locks the list's; the cover leads to the frame's switch.
@@ -716,28 +837,33 @@ local function Decorate(frame, entry, ui)
         check:Hide()
         if frame.coverOn then M.UnitEditorRows.FrameCover(frame, check, ui, false) end
     end
-    local text = not switch and entry.first and frame.valueRevision ~= ui.controlRevision and Homes.ValueText(ui, entry.first)
-    if not switch and not frame.value then
+    -- A single condition cannot summarize a set of independent visibility or highlight switches.
+    local name = entry.homeSection.name
+    local aggregate = name == "Hide when" or name == "Aggro and highlights" or name == "On and off"
+    local showValue = not aggregate and not switch
+    if showValue and not frame.value then
         frame.value = T.Font(frame, "GameFontDisableSmall", "", T.colors.muted, "control")
         frame.value:SetPoint("RIGHT", frame, "RIGHT", -4, 1)
         frame.value:SetJustifyH("RIGHT")
     end
     if frame.value then
-        if not switch and frame.valueRevision ~= ui.controlRevision then
+        if showValue and frame.valueRevision ~= ui.controlRevision then
             frame.valueRevision = ui.controlRevision
+            local text = restoring and entry.value or SummaryText(ui, entry)
             frame.value:SetText(text or "")
         end
-        frame.value:SetShown(not switch)
+        frame.value:SetShown(showValue)
     end
-    local room = switch and 42 or frame.value and math.min(140, math.ceil(frame.value:GetStringWidth() or 0) + 12) or 4
+    local room = switch and 42 or showValue and math.min(140, math.ceil(frame.value:GetStringWidth() or 0) + 12) or 4
     if frame.titleRoom ~= room then
         frame.titleRoom = room
-        frame.title:SetPoint("RIGHT", frame, "RIGHT", -room, 1)
+        if not frame.sharedFold then frame.title:SetPoint("RIGHT", frame, "RIGHT", -room, 1) end
     end
 end
 Homes.Decorate = Decorate
 
--- The tab strip of a home with tabs; a tab shows the sections of its own part.
+-- The tab strip of a home with two or more tabs (a lone tab is no choice: the home shows no strip); a tab shows the sections of its
+-- own part.
 local function TabStrip(ui, home)
     local key = "tabs:" .. home.key
     local function Build(child, _, width)
@@ -766,76 +892,86 @@ local function TabStrip(ui, home)
     end
     return { custom = { key = key, height = Heights.tab + Space.xs, build = Build, onPaint = Paint } }
 end
--- The actions of the home's parts (palettes, links, presets) as one line of buttons: a click puts the focus on the button's part
--- first, which every action checks.
+-- Strip actions operate on their own part. Section colors keep their focus in DotsClick.
 local function ActionClick(button)
-    local action, ui = button.action, button.ui
+    -- Section links are native heading buttons. Keep the same input and combat checks as a themed button.
+    if button.rule then
+        if M.BlockCombatAction() then return end
+        T.CommitFocusedInput()
+    end
+    local action = button.action
     if not action then return end
-    -- A palette that carries the part in focus (Priority's outline color in Borders and highlights) keeps that focus and its Reset.
-    if not (action.covers and action.covers[ui.inspectedKey]) then Homes.Focus(ui, button.part) end
+    Homes.Focus(button.ui, button.part)
     action.click(button)
 end
 local function ActionText(action) return action.localizedLabel and action.label or Tr(action.label) end
-local function LayoutActions(frame, ui, items, width)
+local function LayoutActions(frame, ui, items, width, links)
     local x, y = 0, 0
     frame.buttons = frame.buttons or {}
     for index, item in ipairs(items) do
         local button = frame.buttons[index]
         if not button then
-            button = Panels.Button(frame, "", ActionClick)
+            if links then button, frame.linkHeight = Panels.HomeLink(frame)
+            else button = T.Button(frame, "", 68, 24, { history = false, noSearch = true, tab = true }) end
+            button:SetScript("OnClick", ActionClick)
             frame.buttons[index] = button
         end
         local action = item.action
         button.ui, button.part, button.action = ui, item.part, action
+        Panels.ActionTooltip(button)
         local text = item.text or ActionText(action)
-        if button.labelOf ~= text then
-            button.labelOf = text
+        local font = button._msuf2Label._msuf2AppliedFontKey
+        if button.labelOf ~= text or button.labelFont ~= font or button.available ~= width then
+            button.labelOf, button.labelFont, button.available = text, font, width
             T.SetTranslatedText(button._msuf2Label, text)
+            button.measured = links and width or T.MeasureButtonWidth(button, 44, width)
+            button:SetWidth(button.measured)
         end
-        local w = T.MeasureButtonWidth(button, 44, width)
-        button:SetWidth(w)
-        if x > 0 and x + w > width then x, y = 0, y + Heights.tab + Space.xs end
-        button:ClearAllPoints()
-        button:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -y)
+        local w = button.measured
+        if links then x, y = 0, (index - 1) * frame.linkHeight
+        elseif x > 0 and x + w > width then x, y = 0, y + Heights.tab + Space.xs end
+        if button.atX ~= x or button.atY ~= y then
+            button.atX, button.atY = x, y
+            button:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -y)
+        end
         -- The part's whole palette waits for the part's switch, as in the parts list's header; its other actions do not.
         local waits = action.header and item.part.presence and M.UnitEditorRows.PartOff(ui, item.part)
-        -- A turned-off frame locks every action, as in the parts list: its cover leads to the frame's switch.
-        local locked = ui.partOffNow or false
+        -- Global actions remain available when this frame is off.
+        local locked = ui.partOffNow and not action.outsideFrame or false
         local enabled = not (waits or locked) and action.enabled ~= false and (type(action.enabled) ~= "function" or action.enabled()) and true or false
         if button._msuf2Enabled ~= enabled then button:SetEnabled(enabled) end
         if locked ~= (button.coverOn or false) then M.UnitEditorRows.FrameCover(button, button, ui, locked) end
         local active = action.active and action.active() or false
-        if button._msuf2Active ~= active then button:SetActive(active) end
+        if not links and button._msuf2Active ~= active then button:SetActive(active) end
         button:Show()
         x = x + w + Space.xs
     end
     for index = #items + 1, #frame.buttons do frame.buttons[index]:Hide() end
-    frame:SetHeight(y + Heights.tab + Space.xs)
+    frame:SetHeight(y + (frame.linkHeight or Heights.tab + Space.xs))
 end
-local labelCount = {}
+local labelCount, empty = {}, {}
 -- The strip's actions, the parts' notes and their tone, and the palettes the color dots carry (W.IsColorAction: never a text button).
--- Unit frame homes keep their colors behind the dots; group frame homes keep color rows and palette buttons until their own pass.
-local function Dotted(ui) return ui.mod.id ~= "groupframes" end
-local function CollectActions(ui, parts, homeKey)
-    local items, notes, tone, palettes = {}, nil, nil, {}
-    local dotted = Dotted(ui)
+-- Only a view build collects palettes. Strip refreshes can skip the other indicators entirely.
+local function CollectActions(ui, parts, homeKey, palettes)
+    local items, notes, tone, reserve = {}
+    local active = ui.mod.adapter
     for _, part in ipairs(parts) do
-        local active = ui.mod.adapter
         -- A status indicator's strip actions show while it is the one in focus, as its tile's rows do; its colors stay on its dots.
-        local other = part.key:find("^status:") and part.key ~= ui.inspectedKey
-        local actions = active.Actions and active.Actions(part, ui.scope, ui) or nil
+        local other = (part.status or part.presence and part.presence.status or part.key:find("^status:")) and part.key ~= ui.inspectedKey
+        local actions = (palettes or not other) and active.Actions and active.Actions(part, ui.scope, ui, homeKey) or nil
         -- Unit and group frames both offer "Use All frames" for a value set apart from the shared default (the parts list's rule).
         if not other and ui.scope ~= "all frames" and (ui.mod.id == "unitframes" or ui.mod.id == "groupframes") then
             actions = M.FrameDefaults.LocalAction(ui, part, actions)
         end
-        for _, action in ipairs(actions or {}) do
+        for _, action in ipairs(actions or empty) do
             -- A link to one bar's colors (Opacity's) is offered in that bar's home only, not in every home Opacity is part of.
-            local color = dotted and M.Widgets.IsColorAction(action)
-            if (color or not other) and (not action.heading or action.heading == homeKey) then
-                local list = color and palettes or items
+            local color = M.Widgets.IsColorAction(action)
+            local list = color and palettes or not color and not other and items
+            if list and (not action.heading or action.heading == homeKey) then
                 list[#list + 1] = { part = part, action = action }
             end
         end
+        if part.presence and part ~= ui.frameWhole then reserve = true end
         if not other and actions and actions.note then
             notes, tone = (notes and notes .. "\n" or "") .. Tr(actions.note), tone or actions.tone
         -- The part in focus that is off says so once, as the parts list's note does (its rows wait for its switch).
@@ -851,19 +987,14 @@ local function CollectActions(ui, parts, homeKey)
         if count[action.label] > 1 then item.text = Tr(ui.mod.adapter.PartLabel(item.part, ui.scope)) .. ": " .. ActionText(action) end
     end
     for label in pairs(count) do count[label] = nil end
-    return items, notes, tone, palettes
+    return items, notes, tone, reserve
 end
-local function ActionStrip(ui, parts, homeKey, items, notes, tone)
+local function ActionStrip(ui, parts, homeKey, items, notes, tone, reserve)
     local stamp, rev, focus = ui.controlRevision, M._msuf2MenuDataRevision, ui.inspectedKey
     local written = ui.homeWrite
     local function Build(child, _, width)
         local frame = CreateFrame("Frame", nil, child)
         frame:SetWidth(width)
-        frame.note = T.Font(frame, "GameFontHighlightSmall", "", T.colors.muted, "control")
-        frame.note:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-        frame.note:SetWidth(width)
-        frame.note:SetJustifyH("LEFT")
-        frame.note:SetWordWrap(true)
         frame.box = CreateFrame("Frame", nil, frame)
         frame.box:SetWidth(width)
         frame.box.buttons = {}
@@ -882,18 +1013,32 @@ local function ActionStrip(ui, parts, homeKey, items, notes, tone)
         end
         -- The note is the inspector's note, as the parts list's is (a warning keeps its tone, e.g. Target highlight's); Homes.Entries
         -- names it again when the view comes back without a paint of this row.
+        if notes and not frame.note then
+            frame.note = T.Font(frame, "GameFontHighlightSmall", "", T.colors.muted, "control")
+            frame.note:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+            frame.note:SetWidth(frame:GetWidth())
+            frame.note:SetJustifyH("LEFT")
+            frame.note:SetWordWrap(true)
+        end
         strip.note = notes and frame.note or nil
         ui.actionsNote = strip.note
-        frame.note:SetShown(notes ~= nil)
+        if frame.note then frame.note:SetShown(notes ~= nil) end
         if frame.painted == items and frame.locked == ui.partOffNow then return end
         frame.painted, frame.locked = items, ui.partOffNow
-        local c = tone and T.colors[tone] or T.colors.muted
-        frame.note:SetTextColor(c[1], c[2], c[3], c[4] or 1)
-        frame.note:SetText(notes or "")
+        if notes then
+            local c = tone and T.colors[tone] or T.colors.muted
+            frame.note:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+            frame.note:SetText(notes)
+        end
         local top = notes and math.ceil(frame.note:GetStringHeight() or 0) + Space.xs or 0
-        frame.box:ClearAllPoints()
-        frame.box:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -top)
-        LayoutActions(frame.box, ui, items, frame:GetWidth())
+        if reserve then top = math.max(top, Heights.tab) end
+        if frame.noteHeight ~= top then
+            frame.noteHeight = top
+            frame.box:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -top)
+        end
+        -- Both homes offer navigation links. The shared heading avoids building a tab skin for each destination.
+        local links = ui.mod.id == "unitframes" and ui.scope ~= "all frames" and (homeKey == "Castbar" or homeKey == "Whole frame")
+        LayoutActions(frame.box, ui, items, frame:GetWidth(), links)
         frame:SetHeight(top + (items[1] and frame.box:GetHeight() or 0))
     end
     strip = { key = "actions:" .. parts[1].key, height = Heights.tab + Space.xs, build = Build, onPaint = Paint, actions = true }
@@ -913,6 +1058,13 @@ local function DotsState(d)
         if source ~= d.own and enabled ~= false and (type(enabled) ~= "function" or enabled()) then return true end
     end
     if d.offered and d.offered[1] then return true end
+    if d.colors and #d.colors == 1 and ui.mod.id == "groupframes" then
+        local s = d.colors[1]
+        local access = M.EditorSpecs.RowAccess(s, M.EditorSpecs.ScopeOf(ui, s))
+        if access and not M.EditorSpecs.FrameOn(access.unit) then return false, M.EditorSpecs.FrameReason(access.unit) end
+        local decl = access and access.decl
+        if decl and type(decl.reason) == "function" then return false, M.EditorSpecs.Run(decl, decl.reason) or NOT_IN_USE end
+    end
     return false, NOT_IN_USE
 end
 -- The colors whose outline gear sits beside the dots: those usable now, else all of them (a waiting color kept its row's gear).
@@ -929,7 +1081,12 @@ local function GearRows(d)
     return rows
 end
 -- Read when the heading is painted again (a write, a refresh): the colors usable now, the state and the outline gear beside it.
+local function DotsTipBody(button) return button.reason and Tr(button.reason) end
 local function SyncDots(button)
+    if not button.synced then
+        M.Widgets.StyleColorActionButton(button)
+        M.AddTooltip(button, "Colors", DotsTipBody, { hook = true })
+    end
     local d = button.dots
     local ui, rev = d.ui, M._msuf2MenuDataRevision
     -- A part switch paints the kept heads again: unchanged saved state keeps the state read last time (as the strip does).
@@ -938,7 +1095,11 @@ local function SyncDots(button)
     d.offered = d.colors and M.EditorRows.InPalette(ui, d.colors) or nil
     local on, reason = DotsState(d)
     button.reason = reason
-    if button._msuf2Enabled ~= on then button:SetEnabled(on) end
+    if button._msuf2Enabled ~= on then
+        button._msuf2Enabled = on
+        button:SetEnabled(on)
+        button:SetAlpha(on and 1 or 0.45)
+    end
     if d.colors or button._msuf2OutlineGear then M.PaletteOutlineGear(button, GearRows(d)) end
 end
 -- One source opens its own picker, as its button did before; several open their colors together.
@@ -946,7 +1107,8 @@ local function DotsClick(button)
     local d = button.dots
     if not d or M.BlockCombatAction() then return end
     local ui, sources = d.ui, d.sources
-    Homes.Focus(ui, d.part)
+    local covers = sources[1].covers
+    if not (covers and covers[ui.inspectedKey]) then Homes.Focus(ui, d.part) end
     if not sources[2] then return sources[1].click(button) end
     local targets, seen, note = {}, {}, nil
     for _, source in ipairs(sources) do
@@ -964,16 +1126,16 @@ local function DotsClick(button)
     return M.Widgets.OpenContextColors(button, { title = d.title, maxTargets = #targets, note = note,
         historySource = "editor:colors:" .. ui.scope .. ":" .. d.part.key }, targets)
 end
-local function DotsTipBody(button) return button.reason and Tr(button.reason) end
 local function DotsButton(ui, owner, parent)
     local pool = ui.homeDots
     if not pool then pool = setmetatable({}, { __mode = "k" }) ui.homeDots = pool end
     local button = pool[owner]
     if button then return button end
-    button = Panels.Button(parent or ui.inspectorChild, "", DotsClick)
-    M.Widgets.StyleColorActionButton(button)
-    button:SetWidth(36)
-    M.AddTooltip(button, "Colors", DotsTipBody, { hook = true })
+    button = CreateFrame("Button", nil, parent or ui.inspectorChild)
+    button:SetSize(36, 24)
+    button:SetScript("OnMouseDown", T.CommitFocusedInput)
+    button:SetScript("OnClick", DotsClick)
+    button._msuf2Enabled = true
     button:Hide()
     pool[owner] = button
     return button
@@ -988,12 +1150,12 @@ local function Covers(list, colors)
 end
 -- The section a part's palette sits on: a bar's palette (Opacity's, action.heading) on the home's Color section, else its first open
 -- one; a part's own on its Color section, else its first section with rows; else the view's first section.
-local function PaletteSection(order, byId, dots, part, action, after)
+local function PaletteSection(order, byId, dots, part, action, after, parts)
     if action.heading and after then return after end
     local first, any
     for _, section in ipairs(order) do
         local has = dots[section] ~= nil and dots[section].part == part
-        for _, item in ipairs(byId[section] or {}) do has = has or item.part == part end
+        for _, item in ipairs(byId[section] or empty) do has = has or parts[item] == part end
         any = any or (byId[section] or dots[section]) and not section.status and section
         if has and not section.status then
             if section.name == "Color" or section.name == "Colors" then return section end
@@ -1004,13 +1166,32 @@ local function PaletteSection(order, byId, dots, part, action, after)
 end
 -- The dots of a view: each section's own colors (the first part's; another part's keep their rows), then the parts' palettes.
 -- Returns the dots by section and the maps the shell and the reveal read (headings, colors, buttons).
+-- Some frame catalogs have no separate color row for these shared settings.
+local function FrameColorDots(ui, home, dots, byId)
+    local portrait = home.key == "Portrait"
+    local lane = home.key == "Health bar" and "health" or home.key == "Power bar" and "power"
+    if not (portrait or lane) then return end
+    local section = home.byName[portrait and "Background and opacity" or "Gradient and gloss"]
+    if not section or dots[section] or not byId[section] then return end
+    local part, scope = ui.homeRowPart[byId[section][1]], ui.scope
+    local function Targets()
+        if portrait then return M.ResolveContextColorReferences({ "portrait.background", "portrait.border" }) end
+        return { M.EditorRows.FrameGradient(scope, lane) }
+    end
+    local function Click(button)
+        if ui.scope ~= scope or ui.homeKey ~= home.key or M.activeKey ~= ui.ctx.key then return end
+        return M.Widgets.OpenContextColors(button, { title = home.label, historySource = "editor:colors:" .. scope .. ":" .. part.key }, Targets())
+    end
+    dots[section] = { ui = ui, part = part, title = home.label, sources = { { click = Click, targets = Targets } } }
+end
+
 local function SectionDots(ui, home, order, byId, colorsOf, palettes, after)
-    local dots, out = {}, { headings = {}, colors = {}, buttons = {}, routes = {} }
+    local dots, out = {}, { headings = {}, colors = {}, buttons = {}, routes = {}, parts = ui.homeRowPart }
     for _, section in ipairs(order) do
         local items = colorsOf[section]
-        local part, colors = items and items[1].part, {}
-        for _, item in ipairs(items or {}) do
-            if item.part == part then colors[#colors + 1] = item.setting
+        local part, colors = items and ui.homeRowPart[items[1]], items and {}
+        for _, item in ipairs(items or empty) do
+            if ui.homeRowPart[item] == part then colors[#colors + 1] = item
             else byId[section] = byId[section] or {} table.insert(byId[section], item) end
         end
         local own = part and M.EditorRows.PartPalette(ui, part, colors)
@@ -1020,14 +1201,16 @@ local function SectionDots(ui, home, order, byId, colorsOf, palettes, after)
             for _, item in ipairs(items) do table.insert(byId[section], item) end
         end
     end
+    if ui.mod.id == "unitframes" then FrameColorDots(ui, home, dots, byId) end
     local status = {}
     for _, item in ipairs(palettes) do
         local part, action = item.part, item.action
-        local section = not part.status and PaletteSection(order, byId, dots, part, action, after)
+        local indicator = part.status or part.presence and part.presence.status
+        local section = not indicator and PaletteSection(order, byId, dots, part, action, after, ui.homeRowPart)
         local d = section and dots[section]
         local routed = section and action.route and action.route()
         if routed then out.routes[section] = item
-        elseif part.status then status[part] = action
+        elseif indicator then status[part] = action
         elseif section and not d then dots[section] = { ui = ui, part = part, sources = { action }, title = action.label }
         elseif d and d.own and action.colors and Covers(action.colors, d.colors) then d.sources[1], d.own = action, nil
         elseif d then d.sources[#d.sources + 1], d.title = action, home.label end
@@ -1041,20 +1224,20 @@ local function SectionDots(ui, home, order, byId, colorsOf, palettes, after)
             button.dots = d
             out.headings[section.id], out.buttons[#out.buttons + 1] = button, button
             for _, source in ipairs(d.sources) do
-                for _, s in ipairs(source.colors or {}) do out.colors[s] = out.colors[s] or button end
+                for _, s in ipairs(source.colors or empty) do out.colors[s] = out.colors[s] or button end
             end
         end
     end
     for _, section in ipairs(order) do
         local d = dots[section]
-        for _, s in ipairs(d and d.colors or {}) do out.colors[s] = out.headings[section.id] end
+        for _, s in ipairs(d and d.colors or empty) do out.colors[s] = out.headings[section.id] end
     end
     return dots, out, status
 end
 -- The selected status tile's caption carries its text colors (EditorTiles' icons style asks through holder.onHeading).
 local function StatusDots(holder, status)
     local ui = holder.ui
-    local part = ui.partByKey["status:" .. tostring(status)]
+    local part = holder.partOf[status]
     local action = part and holder.statusDots and holder.statusDots[part]
     local button = holder.dotsButton
     ui.homeStatusDots = action and button or nil
@@ -1076,9 +1259,9 @@ local function StatusDots(holder, status)
     button:Show()
 end
 -- A styled section paints one entry through the tile builder; its controls are the editor's widgets for those settings.
-local function TileGroup(ui, section, items)
-    local settings, keys = {}, {}
-    for _, item in ipairs(items) do settings[#settings + 1], keys[item.setting.key] = item.setting, true end
+local function TileGroup(ui, section, settings)
+    local keys = {}
+    for _, setting in ipairs(settings) do keys[setting.key] = true end
     local style = section.style
     local function Register(holder)
         local map = ui.unitEditorWidgets or {}
@@ -1089,11 +1272,12 @@ local function TileGroup(ui, section, items)
             if widget and s.control then map[s.control] = widget end
         end
         -- The color tiles shown now are the ones a gradient stop repaints (EditorTiles STYLES.color), not the last ones built.
-        if holder.repaintGradient then ui._msuf2RepaintGradientTile = holder.repaintGradient end
+        if holder.repaintGradient then
+            ui._msuf2RepaintGradientTile, ui.repaintHealth = holder.repaintGradient, holder.repaintHealth
+        end
     end
     local function Build(child, _, width)
         local holder = M.EditorTiles.BuildGroup(child, ui, settings, width, style)
-        if holder then Register(holder) end
         if holder and section.statusDots then
             holder.statusDots, holder.onHeading = section.statusDots, StatusDots
             if holder.selected then StatusDots(holder, holder.selected) end
@@ -1114,19 +1298,22 @@ local function TileGroup(ui, section, items)
     end
     return { custom = { key = "tiles:" .. section.id .. ":" .. #settings, keys = keys, height = 120, build = Build, onPaint = Paint } }
 end
-Homes.TileGroup = TileGroup
+function Homes.TileGroup(ui, section, items)
+    local settings = {}
+    for i, item in ipairs(items) do settings[i] = item.setting end
+    return TileGroup(ui, section, settings)
+end
 
 -- While a home's entries are built: each geometry setting asked about with the preview's answer (part, setting, placed, ...), so a
 -- view picked again can tell whether the preview still places the same ones (Homes.Entries).
 local geoProbe
 -- Whether a setting is a row of the home now: available, not on the preview, not the list row's switch, not a layer of an aura lane
 -- (the layer button), a twin only when a reveal asks for it.
-local function Shown(ui, home, item)
+local function Shown(ui, home, part, s)
     local adapter = ui.mod.adapter
-    local s, part = item.setting, item.part
     local presence = part.presence
     if s == presence and part == home.switchPart and not part.sidebarParent then return false end
-    local duplicate = item.twin or presence and s.savedKey == presence.savedKey and (s.control or ""):match("%.enable_now$")
+    local duplicate = s.editorTwin or presence and s.savedKey == presence.savedKey and (s.control or ""):match("%.enable_now$")
     if duplicate and ui.revealSetting ~= s.key and ui.inspectedSetting ~= s then return false end
     if (part.auraLane or part.lane) and s.layer then return false end
     if not adapter.IsAvailable(s, ui.scope) then return false end
@@ -1153,52 +1340,61 @@ end
 -- The sections of the shown view (the open tab's, then the home's own) with the shown settings of each, and apart from them the
 -- colors of each (the section's dots set them: SectionDots).
 local function Buckets(ui, home, tab)
-    local byId, colorsOf, rowPart = {}, {}, ui.homeRowPart or {}
-    ui.homeRowPart = rowPart
-    local IsColor, Customized, dotted = M.Widgets.IsDetailColor, M.UnitEditorOverrides.Customized, Dotted(ui)
-    for _, item in ipairs(Homes.Settings(ui, home)) do
-        local section, s = item.section, item.setting
-        if (section.tab == nil or section.tab == tab) and Shown(ui, home, item) then
-            local color = dotted and IsColor(s) and not section.status
+    local byId, colorsOf = {}, {}
+    local IsColor, Customized = M.Widgets.IsDetailColor, M.UnitEditorOverrides.Customized
+    local rows = Assigned(ui, home, tab)
+    ui.homeRowPart = rows.part
+    for i, s in ipairs(rows) do
+        local section, part = rows.section[i], rows.part[s]
+        if (section.tab == nil or section.tab == tab) and Shown(ui, home, part, s) then
+            local color = IsColor(s) and not section.status
             local store = color and colorsOf or byId
             local bucket = store[section]
             if not bucket then bucket = {} store[section] = bucket end
-            bucket[#bucket + 1] = item
-            rowPart[s] = item.part
+            bucket[#bucket + 1] = s
             -- A color the frame set for itself keeps a thin row for its All frames link (OwnColorRow).
-            if color and (s.barField or s.fontField) and Customized(s, ui.scope) then
+            if color and (s.barField or s.fontField) and Customized(s, M.EditorSpecs.ScopeOf(ui, s)) then
                 bucket = byId[section] or {}
-                byId[section], bucket[#bucket + 1] = bucket, { setting = s, part = item.part, section = section, ownLink = true }
+                byId[section], bucket[#bucket + 1] = bucket, s
+                bucket.ownLinks = bucket.ownLinks or {}
+                bucket.ownLinks[#bucket] = true
             end
         end
     end
-    local order = {}
+    local order, open = {}, Homes.OpenState(ui, home)
     for _, owner in ipairs({ tab and tab.owner or false, home }) do
-        if owner then for _, section in ipairs(owner.sections) do order[#order + 1] = section end end
+        if owner then
+            local byName, icons = owner.byName
+            local show = byId[byName["Show as"]]
+            if show and byName["Icon look"] then
+                local specs, setting = M.EditorSpecs, show[1]
+                local access = specs.RowAccess(setting, specs.ScopeOf(ui, setting))
+                icons = access and not access.get()
+            end
+            for _, section in ipairs(owner.sections) do
+                local parent = (icons or not section.barOnly) and section.parent
+                if not parent or not byId[parent] or parent.open or open[parent.id] then order[#order + 1] = section end
+            end
+        end
     end
     return order, byId, colorsOf
 end
 -- The part a row waits for: its own, while that part is off. The part's own switch row never waits for itself.
 local function OffPart(ui, item)
-    local part = item.part
-    if not part.presence or item.setting == part.presence then return nil end
+    local part = ui.homeRowPart[item]
+    if not part.presence or item == part.presence then return nil end
     return M.UnitEditorRows.PartOff(ui, part) and part or nil
 end
 -- A color the frame set for itself: its row without the swatch (the dots set the color), kept for the All frames link and the
 -- right-click's Set in All frames and Copy to (UnitEditorOverrides.StyleActions, shown while the frame has its own value).
-local function OwnColorFace(row, kind, label, traits, width, invoke, Active)
-    if kind ~= "color" then return end
-    local swatch = M.EditorRows.factories.color(row, label, traits, width, invoke, Active)
-    swatch:Hide()
-    swatch:HookScript("OnShow", swatch.Hide)
-    swatch._msuf2OwnColorLink = true
-    return swatch
-end
 local function OwnColorRow(ui, setting)
     local function Build(child, _, width)
-        local widget, holder = M.UnitEditorRows.ScopedInvoker("editorRowFace", OwnColorFace)(ui.mod.adapter.BuildRow, child, setting, ui, width)
+        local widget, holder = ui.mod.adapter.BuildRow(child, setting, ui, width)
         local frame = holder or widget
-        if frame then frame.ownWidget = widget end
+        -- Both color swatches and painter buttons leave just their label and override actions.
+        widget:Hide()
+        widget:HookScript("OnShow", widget.Hide)
+        frame.ownWidget = widget
         return frame
     end
     local function Paint(frame)
@@ -1232,13 +1428,21 @@ local function RouteRow(ui, part, action)
 end
 -- A heading with dots reads their state when it is painted again; a closed one shows its switch or value too.
 local function DecorateHead(frame, entry, ui)
-    if entry.disclosure then Decorate(frame, entry, ui) end
+    if entry.disclosure or entry.switch then Decorate(frame, entry, ui) end
     if entry.dots then SyncDots(entry.dots) end
 end
 local function SectionEntries(ui, home, section, items, entries, open, dots)
-    local index = SwitchOf(section, items, home)
+    local parts = ui.homeRowPart
+    local index = SwitchOf(section, items, home, parts)
     local switch = index and items[index]
     local first = items[index == 1 and 2 or 1]
+    local summary = section.name == "Rows and place" and "%.per%-?row$" or section.name == "Order" and "sort%-method$"
+        or section.name == "Icon look" and "iconzoom$" or section.name == "Glow effect" and "%.type$"
+    if summary then
+        for _, item in ipairs(items) do
+            if (item.control or ""):find(summary) then first = item break end
+        end
+    end
     if not first and not switch then
         -- A section of colors only is its heading with the dots: nothing to fold.
         if dots then entries[#entries + 1] = { heading = section.id, label = section.label, section = true, homeSection = section,
@@ -1247,20 +1451,26 @@ local function SectionEntries(ui, home, section, items, entries, open, dots)
     end
     local reveal, revealed = ui.revealSetting, false
     -- Only a reveal under way opens the section (Place opened it already): one the player closed after it stays closed.
-    for _, item in ipairs(items) do revealed = revealed or item.setting.key == reveal end
+    if reveal then
+        for _, item in ipairs(items) do if item.key == reveal then revealed = true break end end
+    end
     if revealed and not section.open then open[section.id] = true end
     local expanded = section.open or open[section.id] == true
     local moving = ui.sectionFold
     local head = { heading = section.id, label = section.label, section = true, disclosure = not section.open, expanded = expanded,
-        listed = expanded or moving ~= nil and moving.heading == section.id, homeSection = section,
-        switch = switch and switch.setting, focusPart = (switch or first).part, first = first and first.setting, dots = dots,
+        homeSection = section,
+        switch = switch, focusPart = parts[switch or first], first = first, dots = dots,
         decorate = (dots or not section.open) and DecorateHead or nil }
+    if switch and not first and switch.savedKey == "general.castbarOpositeDirectionTarget" then
+        -- Target has just its fill switch here. Player has a provider to disclose.
+        head.label, head.disclosure, head.expanded = "Use opposite fill direction", false, true
+    end
     entries[#entries + 1] = head
-    if not head.listed then return end
+    if not expanded and not (moving and moving.heading == section.id) then return end
     if section.style and M.EditorTiles then
         local rows, own, off = {}, {}, nil
         for i, item in ipairs(items) do
-            if item.ownLink then own[#own + 1] = OwnColorRow(ui, item.setting)
+            if items.ownLinks and items.ownLinks[i] then own[#own + 1] = OwnColorRow(ui, item)
             elseif i ~= index then rows[#rows + 1], off = item, off or OffPart(ui, item) end
         end
         -- The tiles of an off lane (Show as, Which buffs) wait for its switch as its rows do.
@@ -1269,21 +1479,22 @@ local function SectionEntries(ui, home, section, items, entries, open, dots)
             group.offPart = off
             entries[#entries + 1] = group
         end
-        for _, entry in ipairs(own) do entries[#entries + 1] = entry end        return
+        for _, entry in ipairs(own) do entries[#entries + 1] = entry end
+        return
     end
     -- The rows a switch of their own part gates sit under it as in the parts list (UnitEditorSections' block marks).
     local owner, current, headed, governs
     local first = #entries + 1
     for i, item in ipairs(items) do
-        if item.ownLink then entries[#entries + 1] = OwnColorRow(ui, item.setting)
+        if items.ownLinks and items.ownLinks[i] then entries[#entries + 1] = OwnColorRow(ui, item)
         elseif i ~= index then
-            local entry = { setting = item.setting, offPart = OffPart(ui, item) }
-            if item.part ~= owner then
-                owner, current, headed = item.part, nil, nil
+            local entry = { setting = item, offPart = OffPart(ui, item) }
+            if parts[item] ~= owner then
+                owner, current, headed = parts[item], nil, nil
                 if M.UnitEditorSections.Governs(ui, owner) then governs = governs or {} governs[#governs + 1] = owner end
             end
-            local of = M.UnitEditorSections.BlockOf(item.part)
-            local info = of and of[item.setting]
+            local of = M.UnitEditorSections.BlockOf(owner)
+            local info = of and of[item]
             if info then
                 if info.block ~= current then current, headed = info.block, info.under and headed or nil end
                 if info.head then entry.block, headed = "head", true
@@ -1303,7 +1514,7 @@ end
 local function StatusTiles(ui, home, order, byId, entries, status)
     local items = {}
     for _, section in ipairs(order) do
-        if section.status then for _, item in ipairs(byId[section] or {}) do items[#items + 1] = item end end
+        if section.status then for _, item in ipairs(byId[section] or empty) do items[#items + 1] = item end end
     end
     if items[1] then entries[#entries + 1] = TileGroup(ui, { id = home.key .. "/icons", style = home.style, statusDots = status }, items) end
 end
@@ -1321,18 +1532,22 @@ end
 -- The entries of the settings column for a home (EditorShellPanels' row painter reads them): the tabs, then the sections in order,
 -- each under its caption. The actions of its parts (links, presets) are one quiet row at the end of its Color section, never a
 -- button row on top; their colors are the dots on the headings (SectionDots).
-local NO_ITEMS = {}
 local function Build(ui, home, cache, tab)
     local order, byId, colorsOf = Buckets(ui, home, tab)
     local entries, open, caption, tail = {}, cache.openDetails, nil, nil
-    if home.tabs then entries[1] = TabStrip(ui, home) end
+    local stripped = home.tabs and home.tabs[2] and true or false
+    if stripped then entries[1] = TabStrip(ui, home) end
     local parts = tab and tab.parts or home.parts
-    local actions, notes, tone, palettes = CollectActions(ui, parts, home.key)
-    -- The cached status view needs its strip even when the first indicator has no actions. Paint follows the next pick.
-    local strip = (actions[1] or notes or home.count == "status") and ActionStrip(ui, parts, home.key, actions, notes, tone) or nil
-    -- A note (a part that is off, a warning) heads the view, as a group home's strip does; a unit home's buttons wait until after
-    -- the first section (ActionsAfter).
-    if strip and (notes or not Dotted(ui)) then entries[#entries + 1], strip = strip, nil end
+    local palettes = {}
+    local actions, notes, tone, reserve = CollectActions(ui, parts, home.key, palettes)
+    -- A switch can add an off note on the next paint. Keep its slot and strip position even while the part is on.
+    local tiles = home.style and M.EditorTiles
+    local group = ui.mod.id == "groupframes"
+    local strip
+    if actions[1] or notes or reserve or home.count == "status" then
+        strip = ActionStrip(ui, parts, home.key, actions, notes, tone, reserve)
+        if group or home.key == "Castbar" and ui.scope == "player" then entries[#entries + 1], strip = strip, nil end
+    end
     -- Read once per home view: a section that came out empty since only moves the actions to the end (below).
     local cached = home.actionsAfter or {}
     home.actionsAfter = cached
@@ -1342,10 +1557,12 @@ local function Build(ui, home, cache, tab)
         cached[tab or home] = after
     end
     local dots, shown, status = SectionDots(ui, home, order, byId, colorsOf, palettes, after or nil)
-    local tiles = home.style and M.EditorTiles
-    if tiles then StatusTiles(ui, home, order, byId, entries, status) end
+    if tiles then
+        StatusTiles(ui, home, order, byId, entries, status)
+        if strip then entries[#entries + 1], strip = strip, nil end
+    end
     for _, section in ipairs(order) do
-        local items = byId[section] or dots[section] and NO_ITEMS
+        local items = byId[section] or dots[section] and empty
         if items and not (tiles and section.status) then
             if section.caption ~= caption then
                 caption = section.caption
@@ -1368,11 +1585,12 @@ local function Build(ui, home, cache, tab)
         end
     end
     -- No open Color section took them: they close the last open section, never sit under a folded heading.
-    if strip then table.insert(entries, (tail or (home.tabs and 1 or 0)) + 1, strip) end
+    if strip then table.insert(entries, (tail or (stripped and 1 or 0)) + 1, strip) end
     return entries, shown
 end
 -- The shell places a heading's dots (ui.headingActions); a reveal of a color ends on its dots (ui.colorDots, the shell host).
 local function UseDots(ui, shown)
+    ui.homeRowPart = shown.parts
     ui.headingActions, ui.colorDots, ui.homeDotButtons = shown.headings, shown.colors, shown.buttons
 end
 -- Whether the dots open an action of that control (a search route, EditorPilot.ActionButton).
@@ -1389,6 +1607,7 @@ function Homes.ShowDots(ui, button)
         if entry.dots == button then
             local scroll = ui.inspectorPanel
             local top = tops and tops[index + 1] or 0
+            scroll:_msuf2RefreshScrollBar()
             scroll:SetVerticalScroll(math.min(top, math.max(0, ui.inspectorChild:GetHeight() - scroll:GetHeight())))
             Panels.Inspector.PaintRows(ui)
             return
@@ -1416,14 +1635,14 @@ local function NoteOf(entries)
     end
 end
 -- The entries of a home's view, and the inspector's note: its action strip's, none without one.
-function Homes.Entries(ui, home, cache)
-    local entries = Homes.ViewEntries(ui, home, cache)
+function Homes.Entries(ui, home, cache, view, tab)
+    local entries = Homes.ViewEntries(ui, home, cache, view, tab)
     ui.actionsNote = NoteOf(entries)
     return entries
 end
-function Homes.ViewEntries(ui, home, cache)
-    local tab = Homes.Tab(ui, home)
-    local view, open = Homes.View(ui, home), cache.openDetails
+function Homes.ViewEntries(ui, home, cache, view, tab)
+    if not view then view, tab = Homes.View(ui, home) end
+    local open = cache.openDetails
     -- Every editor refresh moves the entries epoch (a write, a reopen): no row can change while both stay.
     local epoch, rev = ui.entriesEpoch or 0, M._msuf2MenuDataRevision
     -- A soft reveal (a pick's section) names a section, which lists no other rows.
@@ -1458,7 +1677,11 @@ end
 -- The rows on show: a frame switch with the same home open builds that frame's rows.
 function Homes.View(ui, home)
     local tab = Homes.Tab(ui, home)
-    return ui.scope .. "/" .. home.key .. "/" .. (tab and tab.label or "")
+    local owner = tab or home
+    if owner.viewScope ~= ui.scope then
+        owner.viewScope, owner.viewKey = ui.scope, ui.scope .. "/" .. home.key .. "/" .. (tab and tab.label or "")
+    end
+    return owner.viewKey, tab
 end
 -- A click on a covered row of a part that is off leads to that part's own switch: in a section heading, a row of the column, else the
 -- list row. A sub-switch of the part (Duration bar of Buffs) is not the one its rows wait for.

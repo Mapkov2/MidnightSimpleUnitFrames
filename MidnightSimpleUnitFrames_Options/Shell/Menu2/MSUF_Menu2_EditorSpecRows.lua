@@ -148,6 +148,72 @@ local function ToolRow(parent, setting, ui, width)
     return M.EditorPilot.ToolRow(parent, setting, width, ui)
 end
 
+-- The visibility rules have one gate (the frame) and one hit target per line. Their labels and checks share that
+-- target. The writer and its companion fields come from the same spec as reset and search.
+local function RefreshCondition(button)
+    local ui = button.ui
+    if ui.scope ~= button.scope then return end
+    button:SetChecked(button._msuf2CommandAction.get())
+    local enabled = M.EditorSpecs.FrameOn(button.scope, ui)
+    if button._msuf2DesiredEnabled ~= enabled then
+        W.SetControlEnabled(button, enabled)
+        if not enabled then W.SetControlDisabledReason(button, M.EditorSpecs.FrameReason(button.scope))
+        elseif button._msuf2DisabledReason then W.SetControlDisabledReason(button, nil) end
+        M.UnitEditorRows.FrameCover(button, button, ui, not enabled, false, button.scope)
+    end
+    button.editorControlRevision = ui.controlRevision
+end
+local function Condition(parent, setting, ui, width, ctx, scope, decl)
+    local button = CreateFrame("CheckButton", nil, parent)
+    M.EditorRows.MarkRow(button, parent)
+    button:SetSize(width, SINGLE)
+    button:SetScript("OnMouseDown", M.Theme.CommitFocusedInput)
+    button._msuf2ControlKind, button.ui, button.scope = "toggle", ui, scope
+    local row = decl.row
+    if button.SetNormalFontObject then button:SetNormalFontObject("GameFontHighlightSmall") end
+    button:SetText(M.TranslateText(row[4][1]))
+    local label = button.GetFontString and button:GetFontString()
+    if label then
+        label:ClearAllPoints()
+        label:SetPoint("LEFT", button, "LEFT", 36, 0)
+        label:SetJustifyH("LEFT")
+        label:SetWidth(width - 36)
+        M.Theme.StyleFontString(label, M.Theme.colors.text, 1, "control", button)
+    end
+    button._msuf2Label = label or button
+    local media = M.Theme.media
+    button:SetNormalTexture(media.checkBoxEdge)
+    button:SetCheckedTexture(media.checkTickMedium or media.checkTick)
+    local edge, tick = button:GetNormalTexture(), button:GetCheckedTexture()
+    if edge then
+        edge:ClearAllPoints()
+        edge:SetSize(23, 23)
+        edge:SetPoint("LEFT", button, "LEFT", 2, 0)
+        local color = M.Theme.colors.checkInactiveEdge or M.Theme.colors.muted
+        edge:SetVertexColor(color[1], color[2], color[3], 1)
+    end
+    if tick then
+        tick:ClearAllPoints()
+        tick:SetSize(15, 15)
+        tick:SetPoint("LEFT", button, "LEFT", 6, 0)
+    end
+    local spec = M.EditorSpecs.Declaration(ctx, decl)
+    local get, set = Schema.Access(spec)
+    button._msuf2ControlSchema = spec
+    local function Set(value)
+        if M.activeKey ~= ui.ctx.key or ui.scope ~= scope or not button:IsVisible() or not M.EditorSpecs.FrameOn(scope, ui) then return end
+        set(value and true or false)
+        if decl.dependents then ui:RefreshSelection()
+        elseif setting.scalarReset and ui.RefreshPartReset then ui:RefreshPartReset() end
+    end
+    M.BindToggle(ctx, button, get, Set, row.meta)
+    if row.tip then M.AddTooltip(button, unpack(row.tip)) end
+    button.RefreshEditorRow = RefreshCondition
+    button:SetScript("OnShow", RefreshCondition)
+    RefreshCondition(button)
+    return button, button
+end
+
 function SpecRows.Build(parent, setting, ui, width, scope, resolve)
     local Rows, Specs = M.UnitEditorRows, M.EditorSpecs
     -- The tile builder names its face for the one row it builds (Rows.ScopedInvoker "editorRowFace").
@@ -158,6 +224,9 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
     local ctx = { key = setting.page, refreshers = {}, historyPlace = Specs.ScopeLabel(ui.mod, editorScope) }
     local unit = Specs.UnitOf(setting, scope)
     local decl = Specs.Resolve(resolve, { ctx = ctx, unit = unit, width = width, setting = setting, ui = ui, scope = scope })
+    if decl.condition and not face and not setting.ownerFlag and not M.FrameDefaults.Origin(setting) then
+        return Condition(parent, setting, ui, width, ctx, scope, decl)
+    end
     local building, holder = true
     local function Active()
         return building or (M.activeKey == editorPage and ui.scope == editorScope and holder and holder:IsVisible())

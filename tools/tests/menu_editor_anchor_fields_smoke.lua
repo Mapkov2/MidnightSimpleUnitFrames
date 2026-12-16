@@ -297,7 +297,7 @@ do
         ui:SelectPart("Member frame", true)
         settle()
         assert(bar.editW:IsEnabled() == enabled and bar.editH:IsEnabled() == enabled)
-        assert(ui.previewFootHint:IsShown() == enabled, "member frame hint disagrees with W/H availability")
+        assert(not ui.previewFootHint:IsShown() and bar.axisW:IsShown() and bar.axisH:IsShown(), "member dimensions need no duplicate hint")
     end
 end
 for _, name in ipairs({ "Texture layer", "Texture 2", "Texture 3" }) do

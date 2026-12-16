@@ -171,8 +171,12 @@ local function OpenButtons(ui, locked, what)
         if b:IsShown() and b.action then
             sawOpen = sawOpen + 1
             local covered = b.frameCover ~= nil and b.frameCover:IsShown()
-            assert(covered == locked and (not locked or b._msuf2Enabled == false),
-                what .. ": button " .. tostring(b.action.label) .. (locked and " is not locked" or " is still locked"))
+            if b.action.label == "Reset all groups" then
+                assert(not covered and b:IsEnabled(), what .. ": the global reset must stay available")
+            else
+                assert(covered == locked and (not locked or b._msuf2Enabled == false),
+                    what .. ": button " .. tostring(b.action.label) .. (locked and " is not locked" or " is still locked"))
+            end
         end
     end
 end
@@ -224,7 +228,7 @@ local function Sweep(name, page, start, scope, whole)
     OpenButtons(ui, true, name .. " open part")
 
     -- 1. Greyed: every part switch but the whole one, the list switches as painted, every inspector row, every row's cover.
-    local live, saved = {}, Saved()
+    local live, saved, resetAll = {}, Saved(), nil
     for _, part in ipairs(ui.parts) do
         if not part.utility then
             if part.presence and part ~= wholePart then
@@ -243,7 +247,17 @@ local function Sweep(name, page, start, scope, whole)
             end
             Show(ui, part)
             for _, b in ipairs(Buttons(ui)) do
-                if b:IsShown() and b.action then LockedButton(b, part.key .. " / button " .. tostring(b.action.label), live) end
+                if scope == "party" and b.action.label == "Reset all groups" then
+                    assert(b:IsEnabled() and not (b.frameCover and b.frameCover:IsShown()), "Party off locked Reset all groups")
+                    if part == wholePart then resetAll = b end
+                    local confirm, called = M.ShowPageResetConfirm
+                    M.ShowPageResetConfirm = function(page) called = page end
+                    World.FireScript(b, "OnClick", "LeftButton")
+                    M.ShowPageResetConfirm = confirm
+                    assert(called == "gf_editor", "Reset all groups did not open the confirmation")
+                elseif b:IsShown() and b.action then
+                    LockedButton(b, part.key .. " / button " .. tostring(b.action.label), live)
+                end
             end
             if ui.resetPart and ui.resetPart:IsShown() then live[#live + 1] = part.key .. " / Reset" end
             local turnOn = ui.turnOnButton
@@ -317,6 +331,7 @@ local function Sweep(name, page, start, scope, whole)
             if api then assert(not api.Prompt(ui, part), name .. ": " .. part.key .. " offers a reset") end
         end
     end
+    assert(scope ~= "party" or resetAll, "Party off hid Reset all groups")
     assert(Saved() == saved, name .. ": a greyed row or switch wrote to the profile")
     assert(not Specs.FrameOn(scopeName), name .. ": something turned the frame on")
 
@@ -351,7 +366,9 @@ local function Sweep(name, page, start, scope, whole)
     Hover(row.frameCover, name .. " part switch")
     Show(ui, target)
     for _, b in ipairs(Buttons(ui)) do
-        if b:IsShown() and b.action then
+        if b.action.label == "Reset all groups" then
+            assert(b:IsEnabled() and not (b.frameCover and b.frameCover:IsShown()), "the global reset has a frame cover")
+        elseif b:IsShown() and b.action then
             Hover(b.frameCover, name .. " button " .. tostring(b.action.label))
             flashed = {}
             World.FireScript(b.frameCover, "OnClick", "LeftButton")

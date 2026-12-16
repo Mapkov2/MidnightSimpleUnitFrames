@@ -57,10 +57,11 @@ return {
                 end]====] },
     ["Group.8"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Pages/MSUF_Menu2_Group_Order.lua",
         noWriteTable = {
-            reason = "the growth tiles are editor button rows; a click writes the same Set(scope, growth) in one action",
+            reason = "the growth segment writes the active group's growth through the geometry group binding",
+            successor = "Schema.Group",
             evidence = {
                 { "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupLayout.lua",
-                    [[action = function() GP().Set(GP().CurrentScope(), "growth", info.value, "geometry") end]] },
+                    [[{ "segment", "growth", "DOWN", "Growth", domain = "geometry", values = function()]] },
             },
         },
         source = [====[set = function(value)

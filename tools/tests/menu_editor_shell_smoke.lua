@@ -777,3 +777,42 @@ if client == "Forever" then
     assert(M.SelectPage("home"))
     assert(not M.Widgets.IsDropdownOpen(), "layout dropdown outlived its preview")
 end
+
+-- Setting the scroll offset can fire OnVerticalScroll before the new scope has
+-- swapped in its rows. Boss controls cannot resolve against the Player scope.
+do
+    local source = M.SupportsFrameScope("boss") and "boss" or "target"
+    assert(M.Open("uf_" .. source))
+    mw:RunTimers()
+    local editor = M.cache.uf_editor.editorUI
+    assert(editor.scope == source)
+    editor.body:SetSize(1220, 530)
+    editor.inspectorPanel:SetSize(402, 240)
+    editor:Layout()
+    assert(M.UnitEditorHomes.Open(editor, "Buffs"))
+    mw:RunTimers()
+    local scroll, old = editor.inspectorPanel, assert(editor.currentRows)
+    local raw, resets = scroll._msuf2RawSetVerticalScroll, 0
+    raw(scroll, 420)
+    World.FireScript(scroll, "OnVerticalScroll", 420)
+    -- Model a scrolled-in view whose off-screen Show as tile has not yet been built.
+    for _, entry in ipairs(editor.entries) do
+        if entry.custom and entry.custom.key:find("/Show as:", 1, true) then old.widgets[entry.custom.key] = nil end
+    end
+    assert(scroll:GetVerticalScroll() > 0)
+    scroll._msuf2RawSetVerticalScroll = function(self, offset)
+        raw(self, offset)
+        if editor.scope == "player" and editor.currentRows == old and offset == 0 then
+            resets = resets + 1
+            local visible = old.visible
+            World.FireScript(self, "OnVerticalScroll", offset)
+            assert(old.visible == visible, "scroll reset repainted the previous scope under Player")
+        end
+    end
+    assert(editor:SetScope("player"))
+    scroll._msuf2RawSetVerticalScroll = raw
+    mw:RunTimers()
+    assert(resets == 1 and editor.scope == "player" and editor.currentRows ~= old, "scope switch did not swap inspector rows")
+    assert(next(editor.currentRows.visible) and not next(old.visible), "Player must replace the previous controls")
+    assert(editor:SetScope(source) and editor.currentRows == old and next(old.visible), "returning to the previous scope lost its rows")
+end

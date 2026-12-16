@@ -65,7 +65,7 @@
 -- Plain Lua 5.1. Pass "report" to print every measurement next to its budget.
 
 local root = assert(arg and arg[1], "repository root required"):gsub("\\", "/"):gsub("/$", "")
-local flavor = assert(arg[2], "flavor required (Mainline or Forever)")
+local flavor = assert(arg[2], "flavor required (Mainline, Forever or Vanilla)")
 local mode = arg[3]
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 
@@ -83,7 +83,88 @@ local ROWS = { "coldOpen", "fresh.reopen", "fresh.partCold", "fresh.partSwitch",
     "browsed.toggle", "browsed.scopeSwitch", "browsed.repaint" }
 
 -- Budgets per flavor and scope: { thousand instructions, KB } per row. Filled by the "budgets" mode.
+-- Vanilla has no Focus or Boss. Its first pins use the same Lua 5.1 measurements and 2% margin as the other clients.
 local BUDGETS = {
+    Vanilla = {
+        ["all frames"] = {
+            ["coldOpen"] = { 607.7, 2582.2 },
+            ["fresh.reopen"] = { 115.8, 66.9 },
+            ["fresh.partCold"] = { 56.7, 228.4 },
+            ["fresh.partSwitch"] = { 4.3, 2.7 },
+            ["fresh.toggle"] = { 1468.7, 1276.5 },
+            ["fresh.scopeSwitch"] = { 0.0, 0.0 },
+            ["fresh.repaint"] = { 0.7, 0.0 },
+            ["browsed.reopen"] = { 123.6, 63.7 },
+            ["browsed.partSwitch"] = { 4.5, 2.7 },
+            ["browsed.toggle"] = { 1470.6, 1276.7 },
+            ["browsed.scopeSwitch"] = { 0.0, 0.0 },
+            ["browsed.repaint"] = { 0.8, 0.0 },
+        },
+        ["player"] = {
+            ["coldOpen"] = { 1144.9, 5612.8 },
+            ["fresh.reopen"] = { 32.5, 34.2 },
+            ["fresh.partCold"] = { 7.5, 29.5 },
+            ["fresh.partSwitch"] = { 5.1, 2.5 },
+            ["fresh.handleClick"] = { 21.4, 11.9 },
+            ["fresh.toggle"] = { 980.1, 786.7 },
+            ["fresh.scopeSwitch"] = { 205.7, 123.0 },
+            ["fresh.repaint"] = { 0.5, 0.0 },
+            ["browsed.reopen"] = { 32.7, 29.9 },
+            ["browsed.partSwitch"] = { 5.3, 2.4 },
+            ["browsed.handleClick"] = { 21.5, 11.9 },
+            ["browsed.toggle"] = { 980.2, 782.8 },
+            ["browsed.scopeSwitch"] = { 202.0, 114.8 },
+            ["browsed.repaint"] = { 0.5, 0.0 },
+        },
+        ["target"] = {
+            ["coldOpen"] = { 1031.1, 4747.6 },
+            ["fresh.reopen"] = { 32.6, 34.0 },
+            ["fresh.partCold"] = { 49.3, 147.7 },
+            ["fresh.partSwitch"] = { 7.6, 4.6 },
+            ["fresh.handleClick"] = { 22.5, 11.9 },
+            ["fresh.toggle"] = { 979.5, 783.1 },
+            ["fresh.scopeSwitch"] = { 221.8, 152.6 },
+            ["fresh.repaint"] = { 0.5, 0.0 },
+            ["browsed.reopen"] = { 32.8, 29.8 },
+            ["browsed.partSwitch"] = { 7.5, 4.2 },
+            ["browsed.handleClick"] = { 22.6, 11.9 },
+            ["browsed.toggle"] = { 979.9, 779.8 },
+            ["browsed.scopeSwitch"] = { 202.1, 114.4 },
+            ["browsed.repaint"] = { 0.5, 0.0 },
+        },
+        ["party"] = {
+            ["coldOpen"] = { 1060.1, 5221.8 },
+            ["fresh.reopen"] = { 133.5, 106.8 },
+            ["fresh.partCold"] = { 105.0, 545.1 },
+            ["fresh.partSwitch"] = { 9.6, 0.1 },
+            ["fresh.handleClick"] = { 9.4, 5.8 },
+            ["fresh.toggle"] = { 1268.0, 1094.9 },
+            ["fresh.scopeSwitch"] = { 251.0, 223.8 },
+            ["fresh.repaint"] = { 0.5, 0.0 },
+            ["browsed.reopen"] = { 134.2, 103.6 },
+            ["browsed.partSwitch"] = { 9.8, 0.0 },
+            ["browsed.handleClick"] = { 9.4, 5.8 },
+            ["browsed.toggle"] = { 1278.2, 1104.4 },
+            ["browsed.scopeSwitch"] = { 250.5, 210.0 },
+            ["browsed.repaint"] = { 0.6, 0.0 },
+        },
+        ["raid"] = {
+            ["coldOpen"] = { 1112.6, 5557.3 },
+            ["fresh.reopen"] = { 133.4, 99.1 },
+            ["fresh.partCold"] = { 6.5, 7.3 },
+            ["fresh.partSwitch"] = { 11.4, 1.8 },
+            ["fresh.handleClick"] = { 9.5, 5.8 },
+            ["fresh.toggle"] = { 1286.2, 1123.4 },
+            ["fresh.scopeSwitch"] = { 250.9, 212.2 },
+            ["fresh.repaint"] = { 0.5, 0.0 },
+            ["browsed.reopen"] = { 134.0, 104.9 },
+            ["browsed.partSwitch"] = { 12.3, 1.7 },
+            ["browsed.handleClick"] = { 9.5, 5.8 },
+            ["browsed.toggle"] = { 1292.3, 1138.8 },
+            ["browsed.scopeSwitch"] = { 251.0, 219.8 },
+            ["browsed.repaint"] = { 0.6, 0.0 },
+        },
+    },
     Mainline = {
         ["all frames"] = {
             ["coldOpen"] = { 690.0, 2863.9 },
@@ -386,8 +467,8 @@ local function PlacedHandle(box, group)
 end
 
 -- One scope in a fresh world. coldOnly stops after the cold open (the second run of that row). groupOn: the group is on from the start.
-local function Measure(scope, coldOnly, groupOn)
-    local mw = Boot()
+local function Measure(scope, coldOnly, groupOn, mw)
+    mw = mw or Boot()
     local M = mw.M
     if groupOn then mw.env.MSUF_DB["gf_" .. scope.name].enabled = true end
 
@@ -498,9 +579,24 @@ end
 local function Up(x) return math.max(0, math.ceil(x * 1.02 * 10 - 1e-9)) / 10 end
 
 local failures, lines = {}, {}
-local pins = BUDGETS[flavor] or {}
-for _, scope in ipairs(SCOPES) do
-    local result = Measure(scope)
+local pins = assert(BUDGETS[flavor], "missing editor budgets for " .. flavor)
+local function SupportedScopes(mw)
+    local scopes = {}
+    for _, scope in ipairs(SCOPES) do
+        if scope.group or scope.name == "all frames" or mw.core.Client.SupportsUnit(scope.name) then
+            scopes[#scopes + 1] = scope
+        else
+            assert(not pins[scope.name], scope.name .. ": a budgeted scope is no longer supported")
+            assert(not mw.M.EditorPilot.Open(scope.name), scope.name .. ": unsupported editor opened")
+        end
+    end
+    return scopes
+end
+local firstWorld = Boot()
+local scopes = SupportedScopes(firstWorld)
+for _, scope in ipairs(scopes) do
+    local result = Measure(scope, false, false, firstWorld)
+    firstWorld = nil
     result.coldOpen = Min(result.coldOpen, Measure(scope, true).coldOpen)
     if scope.group then
         -- A turned-off group has no live setting to toggle (menu_editor_frame_off_smoke): its toggle rows run in a world with the group on.
@@ -533,5 +629,5 @@ if mode == "report" or mode == "budgets" then print(table.concat(lines, "\n")) e
 if #failures > 0 then
     error("menu_editor_ops_budget_smoke: " .. flavor .. " editor operation cost regressed:\n  " .. table.concat(failures, "\n  "), 0)
 end
-print(string.format("menu_editor_ops_budget_smoke: ok (%s, %d scopes: cold open, reopen, scope and part switch, handle click, toggle and repaint within budget)",
-    flavor, #SCOPES))
+print(string.format("menu_editor_ops_budget_smoke: ok (%s, %d scopes: cold open, reopen, scope and part switch, "
+    .. "handle click, toggle and repaint within budget)", flavor, #scopes))

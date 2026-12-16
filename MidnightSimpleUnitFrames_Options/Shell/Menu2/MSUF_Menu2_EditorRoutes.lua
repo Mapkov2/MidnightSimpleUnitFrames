@@ -63,8 +63,7 @@ local function RevealOpacityColor(scope, kind, control)
     -- A unit frame's home shows the link in the action strip of its bar's home.
     if ui and ui.homes then
         if not M.UnitEditorHomes.Open(ui, heading, ui.partByKey.Opacity) then return false end
-        ui.inspectorPanel:SetVerticalScroll(0)
-        return Flash(Pilot.ActionButton(ui, control))
+        return Pilot.ShowHit(ui, control)
     end
     if not ui or not ui:SelectPart("Opacity", true, nil, "basics") then return false end
     ui.inspectorPanel:SetVerticalScroll(0)
@@ -243,7 +242,7 @@ function Routes.Reveal(state)
         or state.control == "menu2.gf_indicators.group.status.section." .. state.scope) then
         local editor = GROUPS[state.scope] and M.GroupEditor or Pilot
         local ui = editor.Open(state.scope, "Status icons")
-        return ui and ui.inspectedKey == "Status icons" or false
+        return ui and ui.inspectedKey == "Status icons" and (not ui.homes or Pilot.ShowHit(ui, nil, "Status icons")) or false
     end
     local results = Routes.Results(state.page)
     local rule = results and results.reveal

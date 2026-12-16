@@ -77,11 +77,16 @@ local function Change(edit, path, current, factory, fallback, sibling)
             return false
         end
         if custom and current ~= nil then
+            if edit.reset then
+                if excluded then M.ControlSchema.Companion(excluded, path, false) end
+                return false
+            end
             if not excluded then
                 excluded = {}
                 edit.exceptions, edit.db.general.frameDefaultOverrides = excluded, excluded
             end
-            excluded[path] = true
+            if edit.project then M.ControlSchema.Companion(excluded, path, true, true)
+            else excluded[path] = true end
             return false
         end
     end
@@ -107,6 +112,12 @@ local function Portrait(edit, scope, conf, base)
     end
 end
 
+local function IndicatorValue(edit, conf, key, factory)
+    if not edit.project then return edit.value end
+    local value = edit.value
+    if edit.reset then value = factory end
+    return M.ControlSchema.ProjectedValue(conf, key, not edit.reset, value, not edit.first)
+end
 local function GroupChange(edit, scope, key, fallback)
     local conf = edit.inspect and (edit.db["gf_" .. scope] or {}) or M.GroupPage.Conf(scope)
     local factory = edit.factory["gf_" .. scope]
@@ -117,9 +128,10 @@ local function GroupChange(edit, scope, key, fallback)
         if factory then base = MSUF.GF.IsPowerTextEnabled(scope, factory) end
     end
     if not Change(edit, "gf_" .. scope .. "." .. key, current, base, fallback) then return end
-    if key == "showPower" then MSUF.GF.SetPowerTextEnabled(scope, edit.value)
-    elseif key == "roleIcon" then M.GroupPage.SetRoleIcon(conf, edit.value)
-    else conf[key] = edit.value end
+    local value = IndicatorValue(edit, conf, key, base)
+    if key == "showPower" then MSUF.GF.SetPowerTextEnabled(scope, value)
+    elseif key == "roleIcon" then M.GroupPage.SetRoleIcon(conf, value)
+    else conf[key] = value end
     M.GroupPage.QueueGF(scope, "visual")
 end
 
@@ -134,7 +146,8 @@ local function FrameChange(edit, field)
             if conf and key == "portraitMode" then Portrait(edit, scope, conf, factory and factory[key])
             elseif conf and Change(edit, scope .. "." .. key, old, factory and factory[key], field.fallback) then
                 if spec then
-                    M.SetUnitValue(scope, key, edit.value, "MSUF2_STATUS_INDICATOR", { preview = true, text = true })
+                    local value = IndicatorValue(edit, conf, key, factory and factory[key])
+                    M.SetUnitValue(scope, key, value, "MSUF2_STATUS_INDICATOR", { preview = true, text = true })
                     M.UnitPage.RefreshStatusRuntime(scope, spec, true)
                 elseif field.part == "Portrait" then
                     M.UnitPage.SetPortraitValue(scope, key, edit.value)
@@ -286,13 +299,31 @@ local function Project(field, value, force, only, inspect)
     local edit = { value = value, inspect = inspect, old = Read(field), db = db, force = force, only = only,
         exceptions = general.frameDefaultOverrides,
         first = not general.frameDefaults or general.frameDefaults[field.id] == nil }
-    edit.factory = edit.first and M.UnitSectionsShared.FactoryProfile() or {}
+    -- Only a previously absent shared key can release its recipients back to their own defaults.
+    local defaults = general.frameDefaults or {}
+    edit.project = field.indicator and (field.kind == "slider" or field.kind == "toggle") and not force and not only and not inspect
+        and not (edit.first and value == field.initial)
+    if edit.project then
+        edit.reset = value == field.initial and M.ControlSchema.OriginalValue(defaults, field.id) == nil
+        M.ControlSchema.ProjectedValue(defaults, field.id, not edit.reset, value, not edit.first)
+    elseif not inspect then
+        M.ControlSchema.ForgetProjection(defaults, field.id)
+    end
+    edit.factory = (edit.first or edit.reset) and M.UnitSectionsShared.FactoryProfile() or {}
     if auraKeys[field.id] then Auras(edit, field)
     elseif castKeys[field.id] then Castbars(edit, field)
     else Frames(edit, field) end
     if inspect then return end
-    general.frameDefaults = general.frameDefaults or {}
-    general.frameDefaults[field.id] = value
+    if edit.reset then
+        if general.frameDefaults then
+            general.frameDefaults[field.id] = nil
+            if not next(general.frameDefaults) then general.frameDefaults = nil end
+        end
+        if edit.exceptions and not next(edit.exceptions) then general.frameDefaultOverrides = nil end
+        return
+    end
+    general.frameDefaults = defaults
+    defaults[field.id] = value
 end
 
 local function Resolve(env)

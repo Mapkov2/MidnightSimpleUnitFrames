@@ -290,7 +290,11 @@ function M.AttachOutlineOverview(control, focus, placement, describe)
     local title = control._msuf2Title or control._msuf2Label
     if not (placement or title) then return end
     local parent = placement and control or control:GetParent()
-    gear = T.Button(parent, "", 20, T.controlHeights.buttonMini, { noSearch = true })
+    if control.dots then
+        gear = CreateFrame("Button", nil, parent)
+        gear:SetSize(20, T.controlHeights.buttonMini)
+        gear:SetScript("OnMouseDown", T.CommitFocusedInput)
+    else gear = T.Button(parent, "", 20, T.controlHeights.buttonMini, { noSearch = true }) end
     gear._msuf2HeightRole = "buttonMini"
     control._msuf2OutlineGear = gear
     gear._msuf2OutlineFocus, gear._msuf2OutlineDescribe = focus, describe
@@ -480,9 +484,12 @@ function M.PaletteOutlineGear(button, rows)
             local access = rows[row]
             local key = paletteOutline[access]
             if key == nil then
-                local schema = access.declaration
-                local writes = schema.writes or schema.setting and M.ControlSchema.Writes(schema.setting)
-                key = writes and writes.keys[1] or false
+                key = access.decl and access.decl.paletteKey
+                if not key then
+                    local schema = access.declaration
+                    local writes = schema.writes or schema.setting and M.ControlSchema.Writes(schema.setting)
+                    key = writes and writes.keys[1] or false
+                end
             end
             local provider = key and EDITOR_PROVIDER[key:match("([%w_]+)$")]
             local shown = key and M.ConsiderOutlineColorShortcut(button, key, row.label, function()

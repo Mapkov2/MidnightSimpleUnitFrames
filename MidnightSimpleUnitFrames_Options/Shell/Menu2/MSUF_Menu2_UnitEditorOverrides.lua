@@ -412,6 +412,40 @@ local function TransferFont(destScope, sourceScope, source, field, into)
     if not into then RefreshTargetScope(destScope, "font", field) end
 end
 
+-- Match the border compilers. Only groups read the legacy highlight, after the shared primary key.
+local function BorderValues(scope, conf, finalOutline)
+    local general, bars = M.GlobalPage.G(), M.GlobalPage.Bars()
+    local scoped = MSUF.UF.ConfigScopedValue
+    local group = IsGroupScope(scope)
+    local outline = tonumber(scoped(conf, bars, "barOutlineThickness")) or (group and 2 or general.useBarBorder == false and 0 or 1)
+    if group then outline = math.max(0, math.min(8, math.floor(outline + 0.5))) end
+    local highlight = scoped(conf, general, "highlightBorderThickness")
+    if highlight == nil then
+        if group then highlight = scoped(conf, general, "hlAggroSize") else highlight = bars.highlightBorderThickness end
+    end
+    return outline, tonumber(highlight) or finalOutline or outline
+end
+Overrides.BorderValues = BorderValues
+
+local function StoreThickness(dest, key, value, inherited)
+    local own = value ~= inherited
+    dest[key] = own and value or nil
+    M.GlobalPage.SetBarKeyOwner(dest, key, own or nil)
+end
+
+-- Resolve inheritance against the final outline. A zero fallback still needs a local highlight of one.
+function Overrides.SetBorders(scope, dest, outline, highlight)
+    if outline then outline = math.max(0, math.min(8, math.floor(outline + 0.5))) end
+    local finalOutline = outline or BorderValues(scope, dest)
+    local inherited, fallback = BorderValues(scope, nil, finalOutline)
+    if outline then StoreThickness(dest, "barOutlineThickness", outline, inherited) end
+    if not highlight then return end
+    highlight = math.max(1, math.min(30, math.floor(highlight + 0.5)))
+    for _, key in ipairs(BAR_COMPANIONS.highlightBorderThickness) do
+        StoreThickness(dest, key, highlight, fallback)
+    end
+end
+
 -- into: the destination's conf in a private profile (the Copy window's count and picture): written there, nothing refreshed.
 local function Transfer(destScope, sourceScope, source, kind, field, into)
     if kind == "font" then return TransferFont(destScope, sourceScope, source, field, into) end
@@ -425,7 +459,10 @@ local function Transfer(destScope, sourceScope, source, kind, field, into)
         M.EditorSpecs.Bars.Invoker(destScope)(M.GlobalBarsParts.FreezePowerGradientScope, field == "gradientStrength" and "strength" or "direction")
     end
     local keys = BAR_COMPANIONS[field]
-    if keys then
+    if source and (field == "highlightBorderThickness" or field == "barOutlineThickness") then
+        local outline, highlight = BorderValues(sourceScope, source)
+        Overrides.SetBorders(destScope, dest, field == "barOutlineThickness" and outline, field == "highlightBorderThickness" and highlight)
+    elseif keys then
         for _, key in ipairs(keys) do TransferBarKey(dest, source, key) end
     else
         TransferBarKey(dest, source, field)
@@ -542,7 +579,8 @@ end
 -- The Copy window between a unit frame and a group (Party, Raid, Mythic raid): the bar and text settings this file moves
 -- between frames, one by one. Gradient strength and direction stay out: moving them re-links the destination's power
 -- gradient in the saved profile (FreezePowerGradientScope), which a private profile cannot follow.
-local CROSS_SKIP = { gradientStrength = true, gradientDirUp = true }
+-- CopyPlan settles both thicknesses once, after all selected fields have moved.
+local CROSS_SKIP = { gradientStrength = true, gradientDirUp = true, barOutlineThickness = true, highlightBorderThickness = true }
 local crossFields = {}
 --- Every bar ("bar") and text ("font") setting of scope ("player", "gf_party", ...) as { setting, kind, field }.
 function Overrides.CrossFields(scope)
@@ -700,10 +738,10 @@ function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled)
     end
     local function UseDefaults()
         if M.BlockCombatAction() or not Available() then return end
-        -- The Dispel border also switches the Aura sensor (another profile root): one whole-profile undo step, as its dropdown.
+        -- Bar resets change the inheritance provider and can also switch the Aura sensor.
         M.RunWithHistory(M.Tr("Use All frames"), "style-default:" .. scope .. ":" .. field, function()
             Transfer(scope, nil, nil, kind, field)
-        end, field ~= "dispelOutlineMode" and scope or nil)
+        end, kind == "font" and scope or nil)
         ui:RefreshSelection()
     end
     local function Build()

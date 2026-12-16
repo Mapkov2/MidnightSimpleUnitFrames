@@ -46,6 +46,31 @@ local function CheckUnitHeader(scope)
     assert(ui.columns.inspectorX > 0 and ui.columns.previewX > ui.columns.inspectorX)
 end
 CheckUnitHeader("target")
+do
+    local tabs = ui.selector.values
+    -- TBC has Arena but no Boss frames: Arena is a plain last tab there, and its click opens it.
+    if tabs[#tabs].value == "arena" and not mw.core.Client.SupportsUnit("boss1") then
+        assert(tabs[#tabs - 1].value ~= "boss" and tabs[#tabs].text == "Arena", "Arena lost its own tab without Boss frames")
+        World.FireScript(ui.selector.buttons[#tabs], "OnClick", "LeftButton")
+        mw:RunTimers()
+        assert(ui.scope == "arena", "the Arena tab did not open Arena")
+        assert(ui:SetScope("target"))
+        mw:RunTimers()
+    elseif tabs[#tabs].value == "arena" then
+        local open, selectScope = M.Widgets.OpenDropdown
+        M.Widgets.OpenDropdown = function(_, choices, selected, pick)
+            assert(choices[1].value == "boss" and choices[2].value == "arena" and selected == "target")
+            selectScope = pick
+        end
+        World.FireScript(ui.selector.buttons[#tabs], "OnClick", "LeftButton")
+        M.Widgets.OpenDropdown = open
+        assert(selectScope, "the menu beside Boss lost Arena")("arena")
+        mw:RunTimers()
+        assert(ui.scope == "arena", "the overflow did not open Arena")
+        assert(ui:SetScope("target"))
+        mw:RunTimers()
+    end
+end
 World.FireScript(ui.headerAction, "OnClick", "LeftButton")
 assert(ui.copyPopup, "header button did not open the native copy popup")
 local copyPopup = assert(ui.copyPopup.GetPopup())

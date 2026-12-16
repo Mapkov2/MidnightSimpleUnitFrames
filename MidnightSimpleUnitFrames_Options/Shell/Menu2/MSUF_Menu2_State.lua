@@ -64,7 +64,7 @@ local function MigrateMenuState(state, oldVersion)
             end
         end
     end
-    -- The last selected menu page is intentionally session-only.
+    -- Discard legacy page names from before the current navigation scheme.
     if oldVersion < 4 then state.lastPage = nil end
     if oldVersion < 6 then
         state.auraStylePreviewScope = nil

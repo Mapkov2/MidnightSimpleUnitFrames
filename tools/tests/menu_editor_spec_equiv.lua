@@ -111,6 +111,7 @@ local GROUP_STATES = { default = true, ["frame off"] = true, ["frame on"] = true
     ["font override on"] = true, ["font slug"] = true, ["font shadow off"] = true, ["name format cut"] = true,
     ["colors group custom, dead background"] = true }
 local function Fits(state, scope)
+    if state.name == "group gradients on" then return GROUPS[scope] == true end
     if state.name == "frame on" then return GROUPS[scope] or SHIPS_OFF[scope] end
     return not GROUPS[scope] or GROUP_STATES[state.name]
 end
@@ -605,6 +606,12 @@ local STATES = {
         mw:RunTimers()
         conf.hlOverride = true
     end },
+    -- The group may be disabled by default. Exercise both percentage inputs with their frame and gradients on together.
+    { name = "group gradients on", match = "opt%.bars%.global%.gradient%.%a+%.strength$", set = function(conf)
+        conf.enabled, conf.hlOverride, conf.enableGradient, conf.enablePowerGradient = true, true, true, true
+        conf.gradientOverride, conf.gradientOverrideVersion = true, 2
+        conf.gradientOverrideKeys = { enableGradient = true, enablePowerGradient = true }
+    end },
     { name = "bars on", match = "opt%.bars", set = function(conf, db)
         conf.hlOverride, conf.enableGradient, conf.tempMaxHealthEnabled, conf.healPredEnabled = true, true, true, true
         conf.hlPrioEnabled = true
@@ -1095,14 +1102,14 @@ local function CheckPreviewSwitch(setting, out)
         "the preview switch's row spec must name its label and identity: " .. Canon(out))
     taken.previewSwitch = taken.previewSwitch + 1
 end
--- A row whose click, pick or drop writes one named saved key: an enabled row's write must carry it. The growth tiles, the custom anchor's
+-- A row whose click, pick or drop writes one named saved key: an enabled row's write must carry it. The growth segment, the custom anchor's
 -- Clear, the class and role priority rows and the Use MSUF switch of a group are tiles, buttons and drag rows; the class power rows are
 -- swatches and a mode whose saved key is a pattern.
 local OWED = { ["menu2.classpower.class-power-preview.animation.toggle"] = "general.classPowerPreviewAnimate",
     ["menu2.opt.colors.advanced.class.power.editor.background.color"] = "classPowerBgColorOverrides",
     ["menu2.opt.colors.advanced.class.power.full.resource.color"] = "classPowerColorOverrides",
     ["menu2.opt.colors.advanced.class.power.resource.slots.mode"] = "classPowerSlotColorModes" }
-local OWED_ROWS = { { "%.field%.growth%.option%.", "growth" }, { "%.anchor%.custom%.clear$", "anchorToFrame" },
+local OWED_ROWS = { { "%.field%.growth$", ".growth", group = true }, { "%.anchor%.custom%.clear$", "anchorToFrame" },
     { "%.class_priority%.row%.", "classOrder" }, { "%.role_priority%.row%.", "roleOrder" },
     { "%.scope%.use_msuf_now$", ".enabled", group = true } }
 local function Owed(control)
@@ -1130,7 +1137,8 @@ end
 -- The group editor's needs line (Rows.NeedsText, shared with the unit editor): a greyed group spec row that shows one names the switch or
 -- selector its own reason gives, "Needs <switch>[ off][ (<where>)]" or "Needs <control>: <choice>", and a target it can reveal ends in " ›".
 -- menu_editor_reason_link_smoke checks the names and where a link leads.
-local function CheckNeeds(out)
+local function CheckNeeds(out, setting)
+    local id = setting.control
     if not GROUPS[SCOPE] or out.needs == nil then return end
     local reason = out.reason
     local on = reason and reason:match('^Turn on "(.+)" to change this%.$')
@@ -1143,7 +1151,34 @@ local function CheckNeeds(out)
         and name and (name == "Name format ›" or name:match("^Name format %(.+%) ›$"))
     local missingSpell = reason == "No spells for current spec" and name == "Spec ›"
         and out.needsKey and out.needsKey:find("menu2.gf_auras.group.spell.spec", 1, true) == 1
-    local ok = nameLimit or missingSpell or home and out.needs:match("^Set in ")
+    -- A row specific to a different frame has no local switch to reveal.
+    local scopeOnly = out.enabled == false and out.needs == reason and out.needsKey == nil
+        and ((SCOPE == "party" and reason == "Raid frames only")
+            or (SCOPE ~= "party" and reason == "Party frames only")
+            or (SCOPE ~= "mythicraid" and reason == "Mythic Raid frames only"))
+    -- These explanations do not describe an on/off switch. Verify the affected control and the precise destination.
+    local plain = out.needs == reason and out.needsKey == nil and out.enabled == false
+    local provider = plain and id == "menu2.gf_layout.group.scope.use_msuf_now"
+        and reason == "This group already uses MSUF frames." and M.GroupPage.FrameProvider(SCOPE) == "MSUF"
+    local highlights = false
+    if plain and reason == "MSUF Highlights ignores this option." then
+        local prefix = "menu2.gf_auras.auras.group-workspace.lane.buff.filters."
+        local settings = M.AuraGroupSettings
+        local lane = settings.GFReadGroup(SCOPE, "buff")
+        highlights = (id == prefix .. "hide-permanent" or id == prefix .. "max-duration")
+            and settings.CanonicalGroupFilterValue(lane.filterToken or "ALL", "buff") == "MSUF_GROUP_HIGHLIGHTS_V1"
+    end
+    local slot = id:match("^menu2%.gf_layout%.group%.text%.(%a+)%.slot%.size$")
+    local side = setting.textSlot
+    local suffix = side == "left" and "/Left" or side == "right" and "/Right" or ""
+    local empty = slot and side and reason == "This position is empty. Choose what to display to enable font size."
+        and out.needs == "Choose text first ›" and out.needsKey
+        and out.needsKey:find(id:gsub("%.size$", ".mode") .. "\31gf_" .. SCOPE .. ".", 1, true) == 1
+        and out.needsKey:sub(-#slot - #suffix - 1) == "\31" .. slot .. suffix
+    local border = reason == "Needs Border" and id:find("menu2.gf_layout.group.portrait.portrait", 1, true) == 1
+        and name == "Border (Portrait) ›"
+        and out.needsKey == "menu2.gf_layout.group.portrait.portraitborderstyle\31gf_" .. SCOPE .. ".portraitBorderStyle\31border"
+    local ok = provider or highlights or empty or border or scopeOnly or nameLimit or missingSpell or home and out.needs:match("^Set in ")
         or val and name ~= nil
         or (on or off) and name and (not off) == (name:find(" off", 1, true) == nil)
     assert(ok, "a greyed group spec row must show its reason as its needs line: " .. Canon(out))
@@ -1299,7 +1334,7 @@ local function CheckDescribed(setting, out, hiddenByShape, state)
     assert(out.applied == nil or out.applied == out.enabled, "the row's gate and its widget disagree: " .. id .. " " .. Canon(out))
     assert(out.needs == nil or out.enabled == false, "a row with a Needs line is not greyed: " .. id)
     CheckGroupButton(setting, out)
-    CheckNeeds(out)
+    CheckNeeds(out, setting)
     CheckInlineList(setting, out)
     CheckPreviewSwitch(setting, out)
     if hiddenByShape then

@@ -366,6 +366,9 @@ end)
 -- it repaints its neighbours.
 for control, name in pairs({ anchor_to = "anchorTo", anchor_point = "point", cooldown_manager = "cooldown" }) do
     Specs.AddRow("unit.anchoring." .. control, function(env)
+        if env.summary and name == "anchorTo" then
+            return { kind = "dropdown", reader = UnitAnchor.ValueFor(env.unit), values = UnitAnchor.ValuesFor(env.unit) }
+        end
         local row = UnitAnchor.Rows(env.ctx, env.unit, env.width)[name]
         return { kind = row[1] == "switch" and "toggle" or "dropdown", values = row[4][2],
             dependents = true, row = row }

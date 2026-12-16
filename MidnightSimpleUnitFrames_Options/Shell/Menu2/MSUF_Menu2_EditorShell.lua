@@ -48,6 +48,31 @@ function Shared.DefaultMode() return View().mode == "all" and "all" or "basics" 
 function Shared.RememberMode(mode)
     if mode == "all" or mode == "basics" then View().mode = mode end
 end
+function Shared.BindTab(selector, i, selectTab)
+    local tab, entry = selector.buttons[i], selector.values[i]
+    tab._msuf2Picture = true
+    if tab._msuf2Active then tab:SetActive(true) end
+    if entry.choices and not tab._msuf2TabChevron then
+        local chevron = tab:CreateTexture(nil, "OVERLAY")
+        chevron:SetTexture(M.Theme.media.dropdownChevron)
+        chevron:SetSize(12, 12)
+        chevron:SetPoint("CENTER", tab, "CENTER", 0, 0)
+        local muted = M.Theme.colors.muted
+        chevron:SetVertexColor(muted[1], muted[2], muted[3], 0.95)
+        tab._msuf2TabChevron = chevron
+    end
+    if tab._msuf2TabChevron then tab._msuf2TabChevron:SetShown(entry.choices ~= nil) end
+    if entry.choices then
+        M.AddTooltip(tab, M.Tr(entry.choices[1].text) .. " / " .. M.Tr(entry.choices[2].text))
+        tab:SetScript("OnClick", function()
+            M.Widgets.OpenDropdown(tab, entry.choices, selector:GetValue(), selectTab)
+        end)
+    else
+        tab:SetScript("OnClick", function() selectTab(entry.value) end)
+        if entry.compactText then M.AddTooltip(tab, entry.text) end
+    end
+end
+
 function Shared.MoreButton(parent, click)
     return M.EditorShellPanels.Button(parent, "More in Full list", click, 128)
 end
@@ -485,6 +510,7 @@ local function SetScope(mod, ui, scope)
     if held then held._stopPress(held._handle) end
     mod.scope = scope
     if ui then ui.scope = scope end
+    if ui and ui.ctx.key == M.activeKey then M._persistentMenuState.lastScope = scope end
     local onScope = mod.adapter.OnScope
     if onScope then onScope(scope, ui) end
     -- ScopeChanged selects the scope's part, which paints the list and the inspector once.

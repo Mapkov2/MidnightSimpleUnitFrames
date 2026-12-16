@@ -90,14 +90,6 @@ function UP.StatusEnabled(unit, spec)
     return spec.defaultShow and true or false
 end
 
--- Level Text and Threat % color by a curve unless the frame carries its own color (the compile default in MSUF_UF_Config).
-local function ColorCurveEnabled(unit, key, colorKey)
-    local conf, g = GetConf(unit), GetGeneral()
-    local custom = conf and conf[colorKey]
-    if custom == nil then custom = g and g[colorKey] end
-    return ReadStatusBool(unit, key, custom == nil)
-end
-
 -- The text quick settings of the selected status indicator (its header palette in the editor).
 function UP.EditorStatusTextOptions(unit, indicator)
     return {
@@ -117,11 +109,11 @@ function UP.EditorStatusTextOptions(unit, indicator)
             -- instead of a color the frame is not currently using.
             colorReferences = function()
                 local spec = indicator or CurrentStatusSpec(unit)
-                if spec and spec.value == "level" and ColorCurveEnabled(unit, "levelIndicatorDifficultyColor", "levelIndicatorColorR")
+                if spec and spec.value == "level" and ReadStatusBool(unit, "levelIndicatorDifficultyColor")
                     and M._levelDifficultyColorReferences then
                     return M._levelDifficultyColorReferences
                 end
-                if spec and spec.value == "statusThreat" and ColorCurveEnabled(unit, "threatIndicatorColorCurve", "threatIndicatorColorR")
+                if spec and spec.value == "statusThreat" and ReadStatusBool(unit, "threatIndicatorColorCurve")
                     and M._threatCurveColorReferences and #M._threatCurveColorReferences > 0 then
                     return M._threatCurveColorReferences
                 end

@@ -31,6 +31,9 @@ function Specs.Resolve(resolve, env)
     -- All frames has no frame; a caller that names no scope keeps the spec's word.
     if env.scope and env.scope ~= "all frames" then decl.alwaysOn = decl.frameSwitch or decl.outsideFrame end
     if not decl.invoke and setting.page:find("^gf_") then decl.invoke = Specs.GroupInvoker(env.unit) end
+    if setting.page == "gf_auras" then
+        decl.invokeWrite = M.AuraGroupSettings.EditorWrite(env.unit:sub(4), decl.invokeWrite or decl.invoke)
+    end
     return decl
 end
 -- A spec that reads a table a later-loaded module owns registers itself when a lookup first asks for its family: the first two
@@ -77,7 +80,8 @@ end
 -- control id.
 local function Find(list, setting, kind)
     local key = setting.control:gsub("^menu2%.uf_%a+%.", "")
-    local prefix = key:match("^[^.]+%.[^.]+")
+    -- A family can acquire another late block even after this exact row was registered.
+    local prefix = Prefix(key)
     if waiting[kind][prefix] then
         RunFamily(kind, prefix)
         RunFamily(kind, key:match("^[^.]+%.[^.]+%.[^.]+"))
@@ -254,10 +258,21 @@ function Specs.BindPresence(setting, scope, check, Active)
     return check
 end
 
--- The read, write and command of a row spec without its widget (the part reset and the colors palette use it):
--- the declaration the bound control would carry, resolved once per setting and scope. Nil for a row without a
--- saved value (a button, a tool row); a painter row (a context-color shortcut) answers as the color its one target reads and
--- writes. get and set run inside decl.invoke; write() is one undo step like a click.
+local function FinishAccess(entry, scope, declaration)
+    entry.declaration = declaration
+    entry.command = M.NewCommandAction(entry.ctx, { _msuf2ControlKind = entry.kind }, entry.kind, entry.get, entry.set, declaration.meta)
+    entry.write = WriteStep(entry, scope)
+end
+-- Some painters already name the key their gear needs. Only a command, reset or schema consumer needs the full list of scopes.
+local painterAccess = { __index = function(entry, key)
+    if key ~= "declaration" and key ~= "command" and key ~= "write" then return end
+    setmetatable(entry, nil)
+    FinishAccess(entry, entry.scope, Specs.Declaration(entry.ctx, entry.decl))
+    return entry[key]
+end }
+
+-- The read, write and command of a row spec without its widget. Resolved once per setting and scope. A painter
+-- answers as the color its one target reads and writes. Button and tool rows without saved values return nil.
 function Specs.RowAccess(setting, scope)
     local resolve = Specs.Row(setting, scope)
     if not resolve then return end
@@ -270,7 +285,9 @@ function Specs.RowAccess(setting, scope)
         local unit = Specs.UnitOf(setting, scope)
         local decl = Specs.Resolve(resolve, { ctx = ctx, unit = unit, width = 280, setting = setting, scope = scope })
         local kind, get, set = decl.kind
-        local declaration = (decl.painter or (decl.row or decl.spec) and kind ~= "button" and kind ~= "tool" and kind ~= "custom")
+        -- A palette can use a painter directly. Its full write contract is only needed by a row or reset.
+        local direct = decl.painter and decl.paletteKey
+        local declaration = not direct and (decl.painter or (decl.row or decl.spec) and kind ~= "button" and kind ~= "tool" and kind ~= "custom")
             and Specs.Declaration(ctx, decl)
         if decl.painter then
             local target = decl.painter.getTargets()[1]
@@ -278,13 +295,15 @@ function Specs.RowAccess(setting, scope)
         elseif declaration then
             get, set = Schema.Access(declaration)
         end
-        if declaration then
-            entry = { ctx = ctx, kind = kind, decl = decl, declaration = declaration, unit = unit }
+        if direct or declaration then
+            entry = { ctx = ctx, kind = kind, decl = decl, unit = unit }
             function entry.get(...) return Specs.Run(decl, get, ...) end
             function entry.set(...) return Specs.RunWrite(decl, set, ...) end
             function entry.enabled() return Specs.Gate(decl, unit) end
-            entry.command = M.NewCommandAction(ctx, { _msuf2ControlKind = kind }, kind, entry.get, entry.set, declaration.meta)
-            entry.write = WriteStep(entry, scope)
+            if direct then
+                entry.scope = scope
+                setmetatable(entry, painterAccess)
+            else FinishAccess(entry, scope, declaration) end
         end
         byScope[scope] = entry
     end

@@ -605,6 +605,28 @@ do
     db.player.powerBarDetached, db.player.showPowerText = true, false
     ui:RefreshSelection()
     assert(Power("bars.detachedPowerBarOutline"):IsEnabled())
+    db.player.showPowerBar, db.player.powerBarBorderEnabled, db.player.powerBarBorderThickness = true, false, 1
+    db.bars.detachedPowerBarOutline = 0
+    M.ClearHistory()
+    -- A pending unit edit must not absorb the next switch's second profile root.
+    local smooth = not db.player.powerSmoothFill
+    M.SetUnitValue("player", "powerSmoothFill", smooth)
+    local steps = M.GetHistoryState().undoCount
+    assert(steps == 1)
+    ui:RefreshSelection()
+    local rows = dofile(root .. "/tools/tests/menu_editor_unit_rows.lua")
+    local border = rows.Show(mw, "player", "player.powerBarBorderEnabled")
+    assert(border:IsEnabled())
+    border:Click("LeftButton")
+    mw:RunTimers()
+    assert(db.player.powerBarBorderEnabled and db.bars.detachedPowerBarOutline == 1, "outline switch did not sync")
+    assert(M.GetHistoryState().undoCount == steps + 1 and M.Undo(), "outline switch needs one undo step")
+    mw:RunTimers()
+    assert(db.player.powerBarBorderEnabled == false and db.bars.detachedPowerBarOutline == 0, "undo left a detached outline")
+    assert(db.player.powerSmoothFill == smooth and M.GetHistoryState().undoCount == steps, "undo also reverted the previous edit")
+    assert(M.Redo() and db.player.powerBarBorderEnabled and db.bars.detachedPowerBarOutline == 1)
+    assert(M.Undo())
+    mw:RunTimers()
     local _, link = Power("player.powerTextCenterHidePercentSymbol")
     assert(link and link:IsVisible() and link.goal and link.goal.part == "Power" and link.goal.name == "Power text",
         "percent toggle sent the user to a locked slot while power text was off")

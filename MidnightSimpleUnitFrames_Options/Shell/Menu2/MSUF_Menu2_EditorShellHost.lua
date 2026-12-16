@@ -122,12 +122,10 @@ function host.EditorTopBar.Header(ctx, builder, mod, opts)
         if head.title then head.title:Hide() end
         -- Changing editor tabs is navigation and must never checkpoint a profile.
         ui.selector = W.ScopeOverrideBar(ctx, head, selector)
-        for i, tab in ipairs(ui.selector.buttons) do
-            local entry = values[i]
-            tab:SetScript("OnClick", function()
-                if entry.page then M.SelectPage(entry.page) else M.NavigateMenu(ui.SetScope, ui, entry.value) end
+        for i, entry in ipairs(values) do
+            M.EditorShell.BindTab(ui.selector, i, function(value)
+                if entry.page then M.SelectPage(entry.page) else M.NavigateMenu(ui.SetScope, ui, value) end
             end)
-            if entry.compactText then M.AddTooltip(tab, entry.text) end
         end
     end
     ui.head = head
@@ -176,7 +174,9 @@ function host.ScopeChanged(ui)
     ui.inspectedSetting, ui.revealSetting = nil, nil
     panels.Inspector.Invalidate(ui)
     panels.List.Enter(ui)
+    local hadHomes = ui.homes ~= nil
     SetParts(ui)
+    if ui.ctx.key == "gf_editor" and hadHomes ~= (ui.homes ~= nil) and M.RefreshToolbarPageReset then M.RefreshToolbarPageReset() end
     if ui.inspectorPanel then M.Theme.ScrollToTop(ui.inspectorPanel) end
     HeaderAction(ui)
     if not ui:SelectPart(ui.inspectedKey, nil, nil, nil, true) then ui:Paint() end
@@ -201,6 +201,7 @@ function host.InitEditor(ui, spec, setScope)
     function ui:SelectPart(key, show, setting, mode, keepFilter)
         local part = self.partByKey[key]
         if not part then return false end
+        self.pendingSearchHit = nil
         if self.auraListEntry then M.AuraLists.Hide(self) end
         if not keepFilter and not panels.List.AllowsPart(self, part, setting) then
             self.onOnly, self.matchesDirty = false, true
@@ -212,10 +213,15 @@ function host.InitEditor(ui, spec, setScope)
         if not setting then self.revealSetting = nil end
         if self.inspectedSetting ~= setting then self.refreshEditorControls = true end
         self.inspectedKey, self.inspectedSetting, self.partForScope[self.scope] = key, setting, key
+        if part.companion and self.ctx.key == M.activeKey then M._persistentMenuState.lastCompanionOwner = part.owner end
         -- A home keeps its place while the focus moves between its parts; only another home starts at the top.
         if self.homes then changed = M.UnitEditorHomes.Place(self, part, setting, show ~= nil and not self.switchSelect) end
         if changed and self.scope == "all frames" and self.headerSecondaryAction then
             W.SetControlEnabled(self.headerSecondaryAction, part.hasDefaults == true)
+        end
+        local box = self.unitBox or self.groupBox
+        if box and (box._msuf2AuraSize or part.key == "Buffs" or part.key == "Debuffs") then
+            M.PreviewSelectionBar.BindAuraSize(box, self, part)
         end
         if self._msuf2OnPartSelected then self._msuf2OnPartSelected() end
         if show ~= false and self.mod.adapter.Select then self.mod.adapter.Select(self, part, true) end
@@ -258,7 +264,7 @@ function host.InitEditor(ui, spec, setScope)
         if dots then
             self.revealSetting = nil
             M.UnitEditorHomes.ShowDots(self, dots)
-            M.EditorPilot.Flash(dots)
+            M.EditorPilot.Flash(dots, nil, self)
             return true
         end
         local landing = self.partByKey[key]
@@ -284,6 +290,7 @@ function host.Activate(ui)
     local mod, adapter = ui.mod, ui.mod.adapter
     local body = ui.body
     body:HookScript("OnHide", function()
+        ui.pendingSearchHit = nil
         -- A resize or a re-layout hides the page with no page active and shows it again (Window.lua's RebuildActivePageForResize);
         -- a page rebuild hides an invalidated entry; a minimized window (the button, Edit Mode parking it) hides with its page and
         -- comes back to it. Every other hide leaves the editor.

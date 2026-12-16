@@ -86,10 +86,10 @@ Borders and highlights	opt.bars.global.outline.class.color	barOutlineClassColor	
 Borders and highlights	opt.bars.global.outline.color	barOutlineColorA	Whole frame		Outline	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Borders and highlights	opt.bars.global.outline.layer	barOutlineLayer	Whole frame		Outline	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Borders and highlights	opt.bars.global.outline.texture	barOutlineTexture	Whole frame		Outline	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
-Borders and highlights	opt.bars.global.highlight.dispel.show.on	dispelBorderShowOn	Debuffs		Dispel border	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
-Borders and highlights	opt.bars.global.highlight.border.mode.dispel.outline.mode	dispelOutlineMode	Debuffs		Dispel border	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
-Borders and highlights	opt.bars.global.highlight.preview.dispel	dispelBorderTest	Debuffs		Dispel border	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
-Borders and highlights	opt.bars.global.highlight.dispel.trigger	dispelBorderTrigger	Debuffs		Dispel border	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Borders and highlights	opt.bars.global.highlight.dispel.show.on	dispelBorderShowOn	Dispel		Dispel border	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Borders and highlights	opt.bars.global.highlight.border.mode.dispel.outline.mode	dispelOutlineMode	Dispel		Dispel border	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Borders and highlights	opt.bars.global.highlight.preview.dispel	dispelBorderTest	Dispel		Dispel border	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Borders and highlights	opt.bars.global.highlight.dispel.trigger	dispelBorderTrigger	Dispel		Dispel border	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Buffs	auras.unit-workspace.lane.buff.filters.includenameplateonly	includeNameplateOnly	Buffs	Buffs	Show only	1 2 3 4 8 9 10 11 12 13 17
 Buffs	auras.unit-workspace.lane.buff.filters.enabled	enabled	Buffs	Buffs	Show only	1 2 3 4 8 9 10 11 12 13 17
 Buffs	auras.unit-workspace.lane.buff.filters.hide-permanent	hidePermanent	Buffs	Buffs	Never show	1 2 3 4 8 9 10 11 12 13 17 18 19 20 21 25 26 27 28 29 30 34 35 36 37
@@ -169,7 +169,7 @@ Castbar	unit.castbar.show_interrupt	showInterrupt	Castbar		Interrupt	1 2 3 8 9 1
 Castbar	unit.castbar.show_interrupt_source	showInterruptSource	Castbar		Interrupt	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
 Castbar	unit.castbar.provider	castbarPlayerBackend	Castbar		Bar	1 10 18 27 35
 Castbar	opt.colors.advanced.castbar.player.override.mode	playerCastbarOverrideMode	Castbar		Color	1 10 18 27 35
-Castbar	unit.castbar.detail.msuf2_castbar_glow_mode	castbarPlayerGlowMode	Castbar		Bar	1 10 18 27 35
+Castbar	unit.castbar.detail.msuf2_castbar_glow_mode	castbarPlayerGlowMode	Castbar		Castbar glow	1 10 18 27 35
 Castbar	opt.colors.advanced.castbar.player.override.custom.color	playerCastbarOverrideB	Castbar		Color	1 10 18 27 35
 Castbar	unit.castbar.frame_layer	castbarPlayerFrameLevelOffset	Castbar		Size and place	1 10 18 27 35
 Castbar	unit.castbar.utility_anchor	castbarPlayerAnchorToUtility	Castbar		Size and place	1 10
@@ -603,26 +603,26 @@ Defensive Buffs	auras.custom-container.player-defensives.portrait-position-when-
 Defensive Buffs	auras.custom-container.player-defensives.portrait-cooldown-text	portraitCooldownText	Buffs	Defensive	Set up	1 10 18 27 35
 Defensive Buffs	aura_lists.card	auraLists	Buffs	Defensive	Spells	1 10 18 27 35
 Defensive Buffs	auras.unit-workspace.open-aura-style	auraLinks	Buffs	Defensive	Icon look	1 10 18 27 35
-Dispel	unit.dispel.overlay.enabled	unitDispelOverlayEnabled	Debuffs	Dispel	Dispel highlight	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
-Dispel	unit.dispel.overlay.unitdispeloverlaytrigger	unitDispelOverlayTrigger	Debuffs	Dispel	Dispel highlight	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
-Dispel	unit.dispel.overlay.unitdispeloverlaystyle	unitDispelOverlayStyle	Debuffs	Dispel	Dispel highlight	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
-Dispel	unit.dispel.overlay.unitdispeloverlayonhealth	unitDispelOverlayOnHealth	Debuffs	Dispel	Dispel highlight	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
-Dispel	unit.dispel.overlay.unitdispeloverlayalpha	unitDispelOverlayAlpha	Debuffs	Dispel	Dispel highlight	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
-Dispel	unit.dispel.overlay.preview	dispelOverlayPreview	Debuffs	Dispel	Dispel highlight	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
-Dispel Symbol	unit.dispel.symbol.enabled	unitDispelSymbolEnabled	Debuffs	Dispel	Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
-Dispel Symbol	unit.dispel.symbol.unitdispelsymbolgrowth	unitDispelSymbolGrowth	Debuffs	Dispel	Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
-Dispel Symbol	unit.dispel.symbol.unitdispelsymbolmode	unitDispelSymbolMode	Debuffs	Dispel	Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
-Dispel Symbol	unit.dispel.symbol.unitdispelsymboltrigger	unitDispelSymbolTrigger	Debuffs	Dispel	Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
-Dispel Symbol	unit.dispel.symbol.unitdispelsymbolstyle	unitDispelSymbolStyle	Debuffs	Dispel	Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
-Dispel Symbol	unit.dispel.symbol.unitdispelsymbolstrata	unitDispelSymbolStrata	Debuffs	Dispel	Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
-Dispel Symbol	unit.preview.selection.dispel_symbol_offset_x	unitDispelSymbolX	Debuffs	Dispel	Dispel icon	1 10 18 27 35
-Dispel Symbol	unit.preview.selection.dispel_symbol_offset_y	unitDispelSymbolY	Debuffs	Dispel	Dispel icon	1 10 18 27 35
-Dispel Symbol	unit.dispel.symbol.unitdispelsymbolalpha	unitDispelSymbolAlpha	Debuffs	Dispel	Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
-Dispel Symbol	unit.dispel.symbol.unitdispelsymbollayer	unitDispelSymbolLayer	Debuffs	Dispel	Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
-Dispel Symbol	unit.dispel.symbol.unitdispelsymbolanchor	unitDispelSymbolAnchor	Debuffs	Dispel	Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
-Dispel Symbol	unit.dispel.symbol.unitdispelsymbolsize	unitDispelSymbolSize	Debuffs	Dispel	Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
-Dispel Symbol	unit.dispel.symbol.unitdispelsymbolspacing	unitDispelSymbolSpacing	Debuffs	Dispel	Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
-Dispel Symbol	unit.dispel.symbol.preview	dispelSymbolPreview	Debuffs	Dispel	Dispel icon	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Dispel	unit.dispel.overlay.enabled	unitDispelOverlayEnabled	Dispel		Dispel highlight	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
+Dispel	unit.dispel.overlay.unitdispeloverlaytrigger	unitDispelOverlayTrigger	Dispel		Dispel highlight	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
+Dispel	unit.dispel.overlay.unitdispeloverlaystyle	unitDispelOverlayStyle	Dispel		Dispel highlight	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
+Dispel	unit.dispel.overlay.unitdispeloverlayonhealth	unitDispelOverlayOnHealth	Dispel		Dispel highlight	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
+Dispel	unit.dispel.overlay.unitdispeloverlayalpha	unitDispelOverlayAlpha	Dispel		Dispel highlight	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
+Dispel	unit.dispel.overlay.preview	dispelOverlayPreview	Dispel		Dispel highlight	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Dispel Symbol	unit.dispel.symbol.enabled	unitDispelSymbolEnabled	Dispel		Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
+Dispel Symbol	unit.dispel.symbol.unitdispelsymbolgrowth	unitDispelSymbolGrowth	Dispel		Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
+Dispel Symbol	unit.dispel.symbol.unitdispelsymbolmode	unitDispelSymbolMode	Dispel		Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
+Dispel Symbol	unit.dispel.symbol.unitdispelsymboltrigger	unitDispelSymbolTrigger	Dispel		Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
+Dispel Symbol	unit.dispel.symbol.unitdispelsymbolstyle	unitDispelSymbolStyle	Dispel		Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
+Dispel Symbol	unit.dispel.symbol.unitdispelsymbolstrata	unitDispelSymbolStrata	Dispel		Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
+Dispel Symbol	unit.preview.selection.dispel_symbol_offset_x	unitDispelSymbolX	Dispel		Dispel icon	1 10 18 27 35
+Dispel Symbol	unit.preview.selection.dispel_symbol_offset_y	unitDispelSymbolY	Dispel		Dispel icon	1 10 18 27 35
+Dispel Symbol	unit.dispel.symbol.unitdispelsymbolalpha	unitDispelSymbolAlpha	Dispel		Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
+Dispel Symbol	unit.dispel.symbol.unitdispelsymbollayer	unitDispelSymbolLayer	Dispel		Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
+Dispel Symbol	unit.dispel.symbol.unitdispelsymbolanchor	unitDispelSymbolAnchor	Dispel		Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
+Dispel Symbol	unit.dispel.symbol.unitdispelsymbolsize	unitDispelSymbolSize	Dispel		Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
+Dispel Symbol	unit.dispel.symbol.unitdispelsymbolspacing	unitDispelSymbolSpacing	Dispel		Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
+Dispel Symbol	unit.dispel.symbol.preview	dispelSymbolPreview	Dispel		Dispel icon	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Extra health bar	classpower.advanced.player.hp.enabled	playerHPBarEnabled	Class resource	Extra health	Hide when	1 10 18 27 35
 Extra health bar	classpower.advanced.player.hp.visibility.out.of.combat	playerHPBarHideOOC	Class resource	Extra health	Hide when	1 10 18 27 35
 Extra health bar	classpower.advanced.player.hp.visibility.when.empty	playerHPBarHideWhenEmpty	Class resource	Extra health	Hide when	1 10 18 27 35
@@ -1040,8 +1040,8 @@ Text settings	unit.inline_text.separator	totInlineSeparator	Whole frame		Font	2 
 Text settings	unit.inline_text.color	totInlineColorMode	Whole frame		Font	2 11 19 28 36
 Text settings	unit.inline_text.show_target_of_target	showToTInTargetName	Whole frame		Font	2 11 19 28 36
 Text settings	opt.fonts.global.text.style.outline	boldText	Whole frame		Font	2 3 4 5 6 7 8 9 11 12 13 14 15 16 17 19 20 21 22 23 24 25 26 28 29 30 31 32 33 34 36 37 38 39
-Borders and highlights	opt.bars.global.highlight.border.mode.purge.outline.mode	purgeOutlineMode	Debuffs		Dispel border	2 3 11 12 19 20 28 29 36
-Borders and highlights	opt.bars.global.highlight.preview.purge	purgeBorderTest	Debuffs		Dispel border	2 3 11 12 19 20 28 29 36
+Borders and highlights	opt.bars.global.highlight.border.mode.purge.outline.mode	purgeOutlineMode	Dispel		Dispel border	2 3 11 12 19 20 28 29 36
+Borders and highlights	opt.bars.global.highlight.preview.purge	purgeBorderTest	Dispel		Dispel border	2 3 11 12 19 20 28 29 36
 Buffs	auras.style.lane.buff.showstealable	buffShowStealable	Buffs	Buffs	Icon look	2 3 4 8 9 11 12 13 17 19 20 21 25 26 28 29 30 34 36 37
 Buffs	auras.style.lane.buff.auras3-stealable-marker-style	buffStealableStyle	Buffs	Buffs	Icon look	2 3 4 8 9 11 12 13 17 19 20 21 25 26 28 29 30 34 36 37
 Cast target text	unit.castbar.show_target_name	castbarTargetShowTargetName	Castbar		Target name	2 11 19 28 36
@@ -1051,7 +1051,7 @@ Cast target text	unit.castbar.detail.msuf2_castbar_target_name_size	castbarTarge
 Castbar	opt.castbar.global.interrupt.ready.kick.ready.show.target	kickReadyShowTarget	Castbar		Interrupt	2 11 19 28 36
 Castbar	unit.castbar.enabled	castbarTargetBackend	Castbar		Bar	2 11 19 28 36
 Castbar	opt.castbar.global.behavior.castbar.oposite.direction.target	castbarOpositeDirectionTarget	Castbar		Bar	2 11 19 28 36
-Castbar	unit.castbar.detail.msuf2_castbar_glow_mode	castbarTargetGlowMode	Castbar		Bar	2 11 19 28 36
+Castbar	unit.castbar.detail.msuf2_castbar_glow_mode	castbarTargetGlowMode	Castbar		Castbar glow	2 11 19 28 36
 Castbar	opt.colors.advanced.api.set.castbar.target.name.color	castbarTargetNameB	Castbar		Color	2 11 19 28 36
 Castbar	unit.castbar.frame_layer	castbarTargetFrameLevelOffset	Castbar		Size and place	2 11 19 28 36
 Castbar	unit.castbar.height	castbarTargetBarHeight	Castbar		Size and place	2 11 19 28 36
@@ -1152,7 +1152,7 @@ Cast target text	unit.castbar.detail.msuf2_castbar_target_name_size	castbarFocus
 Castbar	opt.colors.advanced.castbar.focus.override.enabled	focusCastbarOverrideEnabled	Castbar		Color	3 12 20 29
 Castbar	opt.castbar.global.interrupt.ready.kick.ready.show.focus	kickReadyShowFocus	Castbar		Interrupt	3 12 20 29
 Castbar	unit.castbar.enabled	castbarFocusBackend	Castbar		Bar	3 12 20 29
-Castbar	unit.castbar.detail.msuf2_castbar_glow_mode	castbarFocusGlowMode	Castbar		Bar	3 12 20 29
+Castbar	unit.castbar.detail.msuf2_castbar_glow_mode	castbarFocusGlowMode	Castbar		Castbar glow	3 12 20 29
 Castbar	opt.colors.advanced.castbar.focus.override.custom.color	focusCastbarOverrideColor	Castbar		Interrupt	3 12 20 29
 Castbar	unit.castbar.frame_layer	castbarFocusFrameLevelOffset	Castbar		Size and place	3 12 20 29
 Castbar	unit.castbar.height	castbarFocusBarHeight	Castbar		Size and place	3 12 20 29
@@ -1210,7 +1210,7 @@ Cast target text	unit.castbar.detail.msuf2_castbar_target_name_position	bossCast
 Cast target text	unit.castbar.detail.msuf2_castbar_target_name_size	bossCastTargetNameFontSize	Castbar		Target name	8 17 25
 Castbar	opt.castbar.global.interrupt.ready.kick.ready.show.boss	kickReadyShowBoss	Castbar		Interrupt	8 17 25
 Castbar	unit.castbar.enabled	bossCastbarBackend	Castbar		Bar	8 17 25
-Castbar	unit.castbar.detail.msuf2_castbar_glow_mode	bossCastGlowMode	Castbar		Bar	8 17 25
+Castbar	unit.castbar.detail.msuf2_castbar_glow_mode	bossCastGlowMode	Castbar		Castbar glow	8 17 25
 Castbar	unit.castbar.frame_layer	bossCastFrameLevelOffset	Castbar		Size and place	8 17 25
 Castbar	unit.castbar.height	bossCastbarHeight	Castbar		Size and place	8 17 25
 Castbar	unit.castbar.manual_width	bossCastbarWidth	Castbar		Size and place	8 17 25
@@ -1249,7 +1249,7 @@ Cast target text	unit.castbar.detail.msuf2_castbar_target_name_position	arenaCas
 Cast target text	unit.castbar.detail.msuf2_castbar_target_name_size	arenaCastTargetNameFontSize	Castbar		Target name	9 26 34
 Castbar	opt.castbar.global.interrupt.ready.kick.ready.show.arena	kickReadyShowArena	Castbar		Interrupt	9 26 34
 Castbar	unit.castbar.enabled	arenaCastbarBackend	Castbar		Bar	9 26 34
-Castbar	unit.castbar.detail.msuf2_castbar_glow_mode	arenaCastGlowMode	Castbar		Bar	9 26 34
+Castbar	unit.castbar.detail.msuf2_castbar_glow_mode	arenaCastGlowMode	Castbar		Castbar glow	9 26 34
 Castbar	opt.colors.advanced.castbar.text.color.time	arenaCastTimeColorB	Castbar		Color	9 26 34
 Castbar	opt.colors.advanced.castbar.text.color.reset	arenaCastSpellNameColorB	Castbar		Color	9 26 34
 Castbar	opt.colors.advanced.castbar.text.color.spell.name	arenaCastSpellNameColorB	Castbar		Color	9 26 34

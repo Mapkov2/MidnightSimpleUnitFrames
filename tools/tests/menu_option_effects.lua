@@ -14,7 +14,8 @@
 local root, client, scope, mode, fileA, fileB = ...
 assert(root and client and scope, "usage: menu_option_effects.lua <root> <client> <scope> [record [out] | compare <recorded> [out]]")
 mode = mode or "record"
-assert(mode == "record" or mode == "compare" and fileA, "the mode is record [out] or compare <recorded> [out]")
+local selected = type(mode) == "table" and mode
+assert(selected or mode == "record" or mode == "compare" and fileA, "the mode is record [out] or compare <recorded> [out]")
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw = World.Open(root, client, {
     beforeCore = function(world)
@@ -109,7 +110,7 @@ local function Diff(a, b, path, out)
             if value ~= b[key] then Diff(value, b[key], path .. "." .. tostring(key), out) end
         end
         for key in pairs(b) do if a[key] == nil then Diff(nil, b[key], path .. "." .. tostring(key), out) end end
-    elseif a ~= b and not path:find("_msufA3LocalStyleFromShared_v1", 1, true) and not path:find("general._fontScopeKey", 1, true) then
+    elseif a ~= b and (selected or not path:find("_msufA3LocalStyleFromShared_v1", 1, true) and not path:find("general._fontScopeKey", 1, true)) then
         out[#out + 1] = path .. "=" .. Canon(a) .. ">" .. Canon(b)
     end
     return out
@@ -385,6 +386,7 @@ if scope == "pets" or scope == "friendlyBoss" then
         end
     end
 end
+if selected and not isGroup and scope ~= "all frames" and not M.SupportsUnitPage("uf_" .. scope) then return {} end
 OpenEditor()
 local adapter = ui.mod.adapter
 
@@ -743,6 +745,19 @@ local function Clean(value) return (tostring(value == nil and "" or value):gsub(
 
 -- One option, start to end. Fills row; raises on a Lua error (the caller's coroutine records it).
 local function RunOption(setting, part, row, wanted)
+    -- Some saved anchors are selectable only while the unit name is on.
+    if selected and setting.control:match("%.status%.selected%.anchor$") and DB[scope].showName == false then
+        for _, owner in ipairs(ui.parts) do
+            for _, item in ipairs(owner.settings) do
+                if item.savedKey == scope .. ".showName" then
+                    if owner.presence == item then Gates.SwitchOn(owner)
+                    else Set(assert(Locate.Find(item, owner)), "toggle", true) end
+                    break
+                end
+            end
+        end
+        assert(DB[scope].showName == true, "cannot select name anchors")
+    end
     local widget, holder, via
     local isList = part.presence == setting and not part.companion
     if isList then via = "list switch" else widget, holder, via = Locate.Find(setting, part) end
@@ -774,7 +789,7 @@ local function RunOption(setting, part, row, wanted)
     end
     if setting.opens then row.to = "opens" return end
     -- The fingerprint first: a group compile may seed defaults into the saved records.
-    local fp0 = Fingerprint()
+    local fp0 = not selected and Fingerprint()
     local base = Copy(DB)
     local kind = isList and "toggle" or Kind(widget)
     row.kind = kind
@@ -803,8 +818,7 @@ local function RunOption(setting, part, row, wanted)
     row.write = Sorted(Diff(base, DB, "DB", {}))
     row.apply = ApplySig(applyLog)
     applyLog = nil
-    local fp1 = Fingerprint()
-    row.effects = Effects(fp0, fp1)
+    if not selected then row.effects = Effects(fp0, Fingerprint()) end
     if not isList and not (M.frame and M.frame:IsShown()) then OpenEditor() end
     -- Back: the same control to the old value; a control without a value of its own by Undo.
     if isList then
@@ -821,6 +835,11 @@ local function RunOption(setting, part, row, wanted)
     end
     -- "explicit": the old value is back, but saved where the key was absent before (nil > its default).
     local left = Sorted(Diff(base, DB, "DB", {}))
+    if selected then
+        row.left = left
+        if setting.control:match("%.layout%.visible$") then row.dispel = M.AurasParts.UnitDispelRequested(scope) end
+        return
+    end
     local explicit = #left > 0
     for _, entry in ipairs(left) do explicit = explicit and entry:find("=nil>", 1, true) ~= nil end
     row.back = #row.write == 0 and "" or #left == 0 and (VALUE_KINDS[kind] and "ok" or "undo ok")
@@ -903,6 +922,76 @@ end
 mw:RunTimers()
 ui:RefreshSelection()
 mw:RunTimers()
+-- Module mode for the set-back smoke. Exercise the same controls without sampling the rendered frames.
+if selected then
+    local results = {}
+    local function Tile(part, token)
+        for _, other in ipairs(part.settings) do
+            if other.control:match("%.filters%.native%.(.+)$") == token then
+                local tile = assert(Locate.Find(other, part))
+                assert(tile:IsEnabled(), token)
+                tile:Click("LeftButton")
+                mw:RunTimers()
+                return
+            end
+        end
+        error("missing tile " .. token)
+    end
+    -- A filter is a single choice. Select the old tile to return, including after a by-me switch.
+    local function Filter(setting, part, row, token)
+        Gates.SwitchOn(FramePart())
+        Gates.SwitchOn(part)
+        local lane = assert(setting.control:match("%.lane%.(%a+)%."))
+        local function Current()
+            return M.AuraCatalogToken(M.AuraGroupSettings.GFReadGroup(scope, lane).filterToken)
+        end
+        local base, old = Copy(DB), Current()
+        local target = old == token and "all" or token
+        if old == target then target = "raid" end
+        if lane == "buff" and target:match("player$") then
+            Tile(part, target == "player" and "all" or target:gsub("player$", ""))
+        end
+        Tile(part, target)
+        assert(Current() == target, row.id .. " picked " .. tostring(Current()))
+        row.write, row.to = Diff(base, DB, "DB", {}), target
+        if target == "player" or lane == "buff" and target:match("player$") then Tile(part, target) end
+        if Current() ~= old then Tile(part, old) end
+        assert(Current() == old, row.id .. " did not return to " .. old)
+        row.left = Diff(base, DB, "DB", {})
+    end
+    for _, item in ipairs(Settings()) do
+        local id = item.part.key .. "|" .. tostring(item.setting.control)
+        if selected[id] and not results[id] then
+            local before, reported = Copy(DB), #world.reported
+            if type(selected[id]) == "function" then
+                selected[id](mw, function(value)
+                    local widget = assert(Locate.Find(item.setting, item.part))
+                    Set(widget, Kind(widget), value)
+                end)
+            end
+            local row = { id = id }
+            local token = item.setting.control:match("%.filters%.native%.(.+)$")
+            if token then Filter(item.setting, item.part, row, token) else RunOption(item.setting, item.part, row) end
+            assert(#world.reported == reported, world.reported[reported + 1])
+            results[id] = row
+            if #Diff(before, DB, "DB", {}) > 0 then Resync(before) end
+        end
+    end
+    local function Change(control, value)
+        for _, item in ipairs(Settings()) do
+            if item.setting.control == control then
+                Gates.SwitchOn(FramePart())
+                Gates.SwitchOn(item.part)
+                local widget = assert(Locate.Find(item.setting, item.part))
+                assert(widget:IsEnabled(), control)
+                Set(widget, Kind(widget), value)
+                return
+            end
+        end
+        error("missing " .. control)
+    end
+    return results, DB, Change
+end
 -- Noise: what changes with no setting changed (two refreshes in a row) is no effect of any option.
 do
     local a = Fingerprint()

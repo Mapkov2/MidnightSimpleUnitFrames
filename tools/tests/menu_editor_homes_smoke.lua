@@ -148,13 +148,14 @@ local function HeadingFrame(ui, entry)
     local cache = ui.currentRows
     return (entry.section and cache.disclosures or cache.headers)[entry.heading]
 end
-local sections, rowsBuilt, switches, tabsOpened, ownSwitches = 0, 0, 0, 0, 0
+local sections, rowsBuilt, switches, tabsOpened, ownSwitches, loneTabs = 0, 0, 0, 0, 0, 0
 local function OpenEverySection(ui, home, where)
     local open = Homes.OpenState(ui, home)
     for _, entry in ipairs(ui.entries) do
         if entry.disclosure then open[entry.heading] = true end
     end
     Refresh(ui)
+    World.OpenSections(ui) -- Also expand the nested prediction and aura controls.
     for _, entry in ipairs(ui.entries) do
         if entry.section then
             sections = sections + 1
@@ -209,6 +210,59 @@ local function ListRow(ui, home)
 end
 local FOLDED = { ["Extra textures"] = true, ["More settings"] = true }
 
+-- Switching a part twice must leave the settings under the mouse, including while its off note is visible.
+local function CheckPortrait(ui, scope)
+    local home = ui.homes.byKey.Portrait
+    local part = home.switchPart
+    assert(Homes.Open(ui, home.key))
+    mw:RunTimers()
+    local function Top()
+        for i, entry in ipairs(ui.entries) do
+            if entry.heading == "Portrait//Picture" then return ui.entryTops[i + 1] end
+        end
+    end
+    local top, was = assert(Top()), ui.mod.adapter.Presence(part, scope)
+    for n = 1, 2 do
+        World.FireScript(ListRow(ui, home).presence, "OnClick", "LeftButton")
+        mw:RunTimers()
+        local on = ui.mod.adapter.Presence(part, scope)
+        assert((on ~= was) == (n == 1), scope .. ": portrait switch did not toggle")
+        assert(Top() == top, scope .. ": the off note shifted Picture after click " .. n)
+        assert((ui.actionsNote and ui.actionsNote:IsShown() or false) == not on, scope .. ": wrong portrait note")
+    end
+end
+
+local function CheckCastbar(ui, scope)
+    local fill, glow, links = nil, nil, {}
+    for _, entry in ipairs(ui.entries) do
+        if entry.switch and entry.switch.savedKey == "general.castbarOpositeDirectionTarget" then fill = entry end
+        if entry.first and entry.first.control:find("msuf2_castbar_glow_mode", 1, true) then glow = entry end
+    end
+    assert(glow and glow.disclosure and not glow.expanded and glow.label == "Castbar glow", scope .. ": glow needs a closed fold")
+    if scope == "target" then
+        assert(fill and fill ~= glow and not fill.disclosure, "target: fill direction needs its own switch")
+        local check = assert(HeadingFrame(ui, fill).presence)
+        assert(check:IsShown() and check:IsEnabled(), "target: fill direction is not live")
+        local before, undo = check:GetChecked(), M.GetHistoryState().undoCount
+        check:Click("LeftButton")
+        mw:RunTimers()
+        assert(check:GetChecked() ~= before and M.GetHistoryState().undoCount == undo + 1, "target: expected one fill direction change")
+        assert(M.Undo())
+        mw:RunTimers()
+        assert(check:GetChecked() == before, "target: undo did not restore the fill direction")
+    end
+    for _, button in ipairs(ui.homeActionButtons or {}) do
+        if button:IsVisible() and button.action.label:find("›", 1, true) then
+            assert(button.rule and button.title and button:GetWidth() == ui.inspectWidth, scope .. ": cramped " .. button.action.label)
+            assert(not links[button.atY], scope .. ": two castbar links share a row")
+            links[button.atY] = true
+            links[button.part.key] = true
+        end
+    end
+    assert(links.Castbar and links["Castbar text"] and links["Castbar time"], scope .. ": missing castbar links")
+    if ui.partByKey["Cast target text"] then assert(links["Cast target text"], scope .. ": missing cast target link") end
+end
+
 local function OpenEveryHome(ui, scope, owner)
     assert(ui.homes and ui.homes == owner.adapter.Homes(scope), scope .. ": the editor does not list homes")
     assert(ui.partsTitle:GetText() == M.TranslateText(owner.spec.scopeLabels[scope]), scope .. ": the list is not titled with the frame")
@@ -225,12 +279,20 @@ local function OpenEveryHome(ui, scope, owner)
     for _, home in ipairs(ui.homes) do
         local where = client .. " " .. scope .. " " .. home.key
         assert(ListRow(ui, home), where .. ": no list row")
+        -- OpenEverySection on the previous frame left the shared fold state open.
+        if home.key == "Castbar" then Homes.OpenState(ui, home)["Castbar//Castbar glow"] = nil end
         assert(Homes.Open(ui, home.key) and ui.homeKey == home.key, where .. ": the home did not open")
         mw:RunTimers()
+        if home.key == "Castbar" and (scope == "target" or scope == "focus" or scope == "boss") then CheckCastbar(ui, scope) end
         assert(ui.partTitle:GetText() == M.TranslateText(home.label), where .. ": the settings column is not titled with the home")
         assert(not ui.basicButton:IsShown() and not ui.allButton:IsShown(), where .. ": Basics and Full list still show")
         for _, tab in ipairs(home.tabs or { false }) do
-            if tab then
+            if tab and not home.tabs[2] then
+                -- A lone tab (Group Debuffs, or a client without the other tabs) is no choice: the home shows no tab strip.
+                assert(not ui.currentRows.widgets["tabs:" .. home.key], where .. ": the lone tab " .. tab.label .. " shows a tab strip")
+                assert(Homes.Tab(ui, home) == tab and ui.inspectedKey == tab.parts[1].key, where .. ": the lone tab " .. tab.label .. " is not open")
+                loneTabs = loneTabs + 1
+            elseif tab then
                 local strip = ui.currentRows.widgets["tabs:" .. home.key]
                 local button
                 for _, b in ipairs(strip and strip.buttons or {}) do if b.tab == tab then button = b end end
@@ -245,9 +307,107 @@ local function OpenEveryHome(ui, scope, owner)
         end
     end
 end
+-- Dispel is a home of its own, right below Debuffs (owner 2026-12-16: the Dispel settings hid on a tab of Debuffs). Its parts, sections and
+-- settings are the old Dispel tab's, the list row counts what is on (the highlight, the icon and the others have a switch each and no key
+-- for all of them), and a preview pick, the list row and a search hit open it.
+local DISPEL_PARTS = { "Dispel", "Dispel Symbol", "Dispel Overlay", "Debuff Stripe" }
+local DISPEL_SECTIONS = { unitframes = { "Dispel highlight", "Dispel border", "Dispel icon" },
+    groupframes = { "Dispel border", "Dispel color on the bar", "Dispel icon", "Debuff stripe" } }
+local dispelHomes, dispelPicks, dispelHits = 0, 0, 0
+local function CheckDispelHome(ui, scope, owner)
+    local list, api, where = ui.homes, owner.adapter, client .. " " .. scope .. ": "
+    local home, debuffs = list.byKey.Dispel, list.byKey.Debuffs
+    for _, tab in ipairs(debuffs and debuffs.tabs or {}) do assert(tab.label ~= "Dispel", where .. "Debuffs still has a Dispel tab") end
+    local offered = {}
+    for _, key in ipairs(DISPEL_PARTS) do
+        local part = ui.partByKey[key]
+        if part then
+            assert(not (debuffs and debuffs.partSet[part]), where .. "Debuffs still holds the part " .. key)
+            for _, s in ipairs(part.settings) do
+                local section = not s.editorTwin and api.IsAvailable(s, scope) and Homes.SectionOf(list, part, s)
+                if section then
+                    assert(home and section.home == home and not section.tab, where .. key .. " " .. tostring(s.savedKey) .. " is not a setting of the Dispel home")
+                    offered[section.name] = (offered[section.name] or 0) + 1
+                end
+            end
+        end
+    end
+    if not home then
+        assert(next(offered) == nil, where .. "settings of the Dispel parts and no Dispel home")
+        return
+    end
+    -- Every Dispel section is there, in one place: no tab, no switch of its own (the row counts), directly below Debuffs.
+    assert(not home.tabs and not home.switchPart and home.count and #home.parts > 0, where .. "the Dispel home is not a plain counted home")
+    for _, name in ipairs(DISPEL_SECTIONS[owner.id]) do assert(home.byName[name], where .. "the Dispel home has no section " .. name) end
+    assert(#home.sections == #DISPEL_SECTIONS[owner.id], where .. "the Dispel home has " .. #home.sections .. " sections")
+    for index, other in ipairs(list) do
+        if other == debuffs then assert(list[index + 1] == home, where .. "the Dispel home is not directly below Debuffs") end
+    end
+    local row = assert(ListRow(ui, home), where .. "no Dispel list row")
+    for index, entry in ipairs(ui.listEntries) do
+        if entry.home == debuffs then assert(ui.listEntries[index + 1].home == home, where .. "the Dispel row is not directly below Debuffs") end
+    end
+    -- The row counts the switches that are on, as the Status icons and Extra textures rows do.
+    local function Expected()
+        local on = 0
+        for _, part in ipairs(home.parts) do
+            if part.presence and api.Presence(part, scope) then on = on + 1 end
+        end
+        return on > 0 and M.Format("%d on", on) or M.TranslateText("none")
+    end
+    assert(row.countText and row.countText:IsShown() and row.countText:GetText() == Expected(), where .. "the Dispel row reads '"
+        .. tostring(row.countText and row.countText:GetText()) .. "', not '" .. Expected() .. "'")
+    -- A preview pick and a route of each Dispel part land on the Dispel home from another home and open the part's first section.
+    for _, key in ipairs(DISPEL_PARTS) do
+        local part = ui.partByKey[key]
+        if part and list.primary[part] then
+            assert(list.primary[part] == home and not list.switchOf[part], where .. key .. " is not the Dispel home's part")
+            Homes.Open(ui, list[1].key)
+            mw:RunTimers()
+            assert(ui:SelectPart(key), where .. key .. " could not be picked")
+            mw:RunTimers()
+            assert(ui.homeKey == "Dispel" and ui.inspectedKey == key, where .. "a pick of " .. key .. " opened " .. tostring(ui.homeKey))
+            local first = home.firstSection[part]
+            if first and not first.open then assert(Homes.OpenState(ui, home)[first.id], where .. "a pick of " .. key .. " did not open " .. first.id) end
+            dispelPicks = dispelPicks + 1
+        end
+    end
+    -- A search hit on a setting of each part opens the Dispel home, its section and the row.
+    for _, key in ipairs(DISPEL_PARTS) do
+        local part, pick = ui.partByKey[key], nil
+        for _, s in ipairs(part and part.settings or {}) do
+            if not pick and s.kind == "dropdown" and not s.editorTwin and api.IsAvailable(s, scope) and Homes.SectionOf(list, part, s) then pick = s end
+        end
+        if pick then
+            Homes.Open(ui, list[1].key)
+            mw:RunTimers()
+            ui.search:SetText(pick.label)
+            World.FireScript(ui.search, "OnTextChanged", true)
+            mw:RunTimers()
+            local found
+            for i, hit in ipairs(ui.matches) do if hit.setting == pick then found = i end end
+            assert(found, where .. "a search for " .. pick.label .. " has no hit for " .. tostring(pick.savedKey))
+            ui.cursor = found
+            World.FireScript(ui.search, "OnEnterPressed")
+            mw:RunTimers()
+            local section = Homes.SectionOf(list, part, pick)
+            assert(ui.homeKey == "Dispel" and section.home == home, where .. "the hit " .. tostring(pick.savedKey) .. " opened " .. tostring(ui.homeKey))
+            assert(section.open or Homes.OpenState(ui, home)[section.id], where .. "the hit " .. tostring(pick.savedKey) .. " did not open " .. section.id)
+            local widget = ui.unitEditorWidgets[pick.key]
+            assert(widget and widget:IsVisible(), where .. "the hit " .. tostring(pick.savedKey) .. " shows no row")
+            dispelHits = dispelHits + 1
+        end
+    end
+    ui.search:SetText("")
+    World.FireScript(ui.search, "OnTextChanged", true)
+    mw:RunTimers()
+    dispelHomes = dispelHomes + 1
+end
 for _, scope in ipairs(scopes) do
     local ui = Open(scope)
+    if scope == "target" then CheckPortrait(ui, scope) end
     OpenEveryHome(ui, scope, mod)
+    CheckDispelHome(ui, scope, mod)
     -- A list switch writes what the part's own switch writes, and back.
     local castbar = ui.homes.byKey.Castbar
     local row = castbar and ListRow(ui, castbar)
@@ -514,7 +674,9 @@ do
             for _, entry in ipairs(holder.entries) do
                 if entry.body and entry.widget:GetChecked() then checked = checked + 1 end
             end
-            local count = assert(ListRow(ui, status)).countText:GetText()
+            local row = assert(ListRow(ui, status))
+            assert(row.countText:GetText() == "›", "player: Status icons needs a navigation arrow")
+            local count = assert(row.statusCount)
             assert(count == M.Format("%d on", checked), "player: Status icons shows " .. count .. " for " .. checked .. " checked tiles")
         else
             local entry = EntryOf(first.id)
@@ -757,6 +919,22 @@ local function ColumnOrders(ui, box, where)
     mw:RunTimers()
 end
 ColumnOrders(ui, ui.unitBox, "player")
+do
+    local view = M.GetPersistentMenuStateTable("editorView")
+    local saved = view.order
+    view.order, view.explicitOrder = "right", nil
+    ui:Layout()
+    assert(ui:SetScope("target") and Homes.Open(ui, "Health bar"))
+    assert(ui:SetScope("player") and Homes.Open(ui, "Status icons"))
+    mw:RunTimers()
+    assert(ui.columns.order == "right" and ui.columns.previewX > ui.columns.inspectorX, "Status icons ignored the saved order")
+    assert(ui:SetScope("target"))
+    mw:RunTimers()
+    assert(ui.homeKey == "Health bar" and ui.columns.order == "right", "a remembered home lost the column order")
+    assert(ui:SetScope("player"))
+    view.order = saved
+    ui:Layout()
+end
 
 ------------------------------------------------------------------ Group Frames
 local db = mw.env.MSUF_DB
@@ -765,7 +943,10 @@ local groupSections, groupSwitches = sections, switches
 for _, scope in ipairs(gscopes) do db["gf_" .. scope].enabled = true end
 mw.core.GF.InvalidateConfCache()
 for _, scope in ipairs(gscopes) do
-    OpenEveryHome(Open(scope), scope, gmod)
+    local editor = Open(scope)
+    if scope == "party" then CheckPortrait(editor, scope) end
+    OpenEveryHome(editor, scope, gmod)
+    CheckDispelHome(editor, scope, gmod)
 end
 groupSections, groupSwitches = sections - groupSections, switches - groupSwitches
 assert(groupSwitches >= #gscopes, "only " .. groupSwitches .. " group section switches could be clicked")
@@ -919,9 +1100,36 @@ do
     end
     assert(tried > 0, "player: no status indicator to focus")
 end
+-- The status tiles keep their places while a tile's check turns its indicator off and on: the "is off." note of the indicator in
+-- focus comes and goes under them, never above them (a second click on the same spot hits the same check).
+do
+    local editor = Open("target")
+    assert(Homes.Open(editor, "Status icons"))
+    mw:RunTimers()
+    local function Grid()
+        for i, entry in ipairs(editor.entries) do
+            local key = entry.custom and entry.custom.key
+            if key and key:find("^tiles:") then return editor.currentRows.widgets[key], editor.entryTops[i + 1] end
+        end
+    end
+    local holder, top = Grid()
+    assert(holder and holder.selected, "target: Status icons shows no tile group")
+    local tile
+    for _, entry in ipairs(holder.entries) do if entry.tile and entry.status == holder.selected then tile = entry end end
+    local was = tile.widget:GetChecked()
+    for n = 1, 2 do
+        tile.widget:Click()
+        mw:RunTimers()
+        local now, at = Grid()
+        assert(now == holder and at == top, "target: the status tiles moved from " .. top .. " to " .. tostring(at) .. " after click " .. n)
+    end
+    assert(tile.widget:GetChecked() == was, "target: the second click did not turn the indicator back")
+end
 
+assert(loneTabs > 0, "no home with a lone tab was opened (Group Debuffs)")
 print(("PASS editor homes %s: %d unit settings in %d frames, %d group settings in %d groups, %d homes, %d tabs, %d sections"
     .. " (%d of groups), %d rows, %d switches (%d of groups, %d own switches of off parts free), %d list switches, %d picks,"
-    .. " %d search hits, the player's clicks, tile seam, buff filter, %d column orders and the stacked layout")
+    .. " %d search hits, the player's clicks, tile seam, buff filter, %d column orders and the stacked layout, %d Dispel homes"
+    .. " (%d picks, %d search hits), %d homes with a lone tab and no tab strip")
     :format(client, unitChecked, #scopes, checked - unitChecked, #gscopes, homesSeen, tabsOpened, sections, groupSections, rowsBuilt,
-    switches, groupSwitches, ownSwitches, listSwitches, picks, hits, layouts))
+    switches, groupSwitches, ownSwitches, listSwitches, picks, hits, layouts, dispelHomes, dispelPicks, dispelHits, loneTabs))

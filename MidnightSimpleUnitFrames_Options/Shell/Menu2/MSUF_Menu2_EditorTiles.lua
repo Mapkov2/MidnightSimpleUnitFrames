@@ -14,7 +14,7 @@ local Tiles = {}
 M.EditorTiles = Tiles
 
 local GAP, PAD, SINGLE = Space.xs, Row.pad, Row.single
-local TILE_H, TEXT_TILE_H, CHIP_H, ICON_TILE_H, ART_H = 56, 34, 26, 60, 14
+local TILE_H, TEXT_TILE_H, CHIP_H, ICON_TILE_H, ART_H = 76, 36, 34, 70, 24
 local WHITE = "Interface\\Buttons\\WHITE8x8"
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 
@@ -27,9 +27,10 @@ local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 local LINK_H = 18
 local function LinkActive(self, on)
     if self._msuf2LinkOn == on then return end
-    self._msuf2LinkOn = on
+    self._msuf2LinkOn, self._msuf2Active = on, on
     T.SetTranslatedText(self._msuf2Label, on and self._msuf2LinkName or self._msuf2LinkText)
-    local c = on and T.colors.muted or T.colors.accent
+    local c = on and T.colors.muted or T.colors.warning
+    self.edge:SetShown(not on)
     self._msuf2Label:SetTextColor(c[1], c[2], c[3], c[4] or 1)
 end
 local function LinkText(self) return self._msuf2LinkName end
@@ -39,11 +40,20 @@ local function Link(parent, text, name)
     link._msuf2Label:SetPoint("RIGHT", link, "RIGHT", 0, 0)
     link._msuf2Label:SetJustifyH("RIGHT")
     link._msuf2LinkText, link._msuf2LinkName = text, name
+    local edge = parent:CreateTexture(nil, "OVERLAY")
+    edge:SetPoint("TOPLEFT", parent, "TOPLEFT", -5, 44)
+    edge:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", -5, 0)
+    edge:SetWidth(3)
+    local c = T.colors.warning
+    edge:SetColorTexture(c[1], c[2], c[3], 1)
+    link.edge = edge
     link.SetActive, link.GetText = LinkActive, LinkText
     return link
 end
 local function Tile(parent, text, height)
-    local tile = T.Button(parent, text or "", 80, height, { history = false, noSearch = true, tab = true, fontRole = "control" })
+    local role = height == CHIP_H and "control" or "editorTile"
+    local tile = T.Button(parent, text or "", 80, height, { history = false, noSearch = true, tab = true, fontRole = role })
+    tile._msuf2Picture = true
     local label = tile._msuf2Label
     label:ClearAllPoints()
     label:SetPoint("BOTTOMLEFT", tile, "BOTTOMLEFT", Space.xs, Space.sm)
@@ -74,12 +84,23 @@ local function Texture(parent, layer)
     return tex
 end
 -- A row of spell icons centred on the tile's top (the group preview's own icon lookup).
+local ICON_PATHS = {
+    [871] = "Ability_Warrior_ShieldWall", [6673] = "Ability_Warrior_BattleShout", [1126] = "Spell_Nature_Regeneration",
+    [21562] = "Spell_Holy_WordFortitude", [642] = "Spell_Holy_DivineIntervention", [102342] = "Spell_Nature_StoneClawTotem",
+    [33206] = "Spell_Holy_PainSupression", [2825] = "Spell_Nature_BloodLust", [774] = "Spell_Nature_Rejuvenation",
+    [6940] = "Spell_Holy_SealOfSacrifice", [47788] = "Spell_Holy_GuardianSpirit", [10060] = "Spell_Holy_PowerInfusion",
+    [589] = "Spell_Shadow_ShadowWordPain", [172] = "Spell_Shadow_AbominationExplosion", [118] = "Spell_Nature_Polymorph",
+    [8122] = "Spell_Shadow_PsychicScream", [980] = "Spell_Shadow_CurseOfSargeras", [853] = "Spell_Holy_SealOfMight",
+    [6788] = "Spell_Holy_AshesToAshes",
+}
 local function SpellIcons(tile, spells, size, anchor, x, y)
     local total = #spells * size + (#spells - 1) * 2
     for i, spell in ipairs(spells) do
         local icon = tile:CreateTexture(nil, "ARTWORK")
         icon:SetSize(size, size)
-        icon:SetTexture(spell and M.GroupPreviewModel.MockSpellTexture(spell) or QUESTION)
+        local art = spell and M.GroupPreviewModel.MockSpellTexture(spell)
+        if (not art or art == QUESTION or art == 134400) and ICON_PATHS[spell] then art = "Interface\\Icons\\" .. ICON_PATHS[spell] end
+        icon:SetTexture(art or QUESTION)
         icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         local left = anchor == "TOP" and -total / 2 or 0
         icon:SetPoint(anchor == "TOP" and "TOPLEFT" or "LEFT", tile, anchor, left + x + (i - 1) * (size + 2), y)
@@ -96,7 +117,7 @@ local function Place(frame, holder, x, y, w, h)
     frame:SetSize(w, h)
 end
 local function Caption(holder, text)
-    local fs = T.Font(holder, "GameFontHighlightSmall", text, T.colors.muted, "control")
+    local fs = T.Font(holder, "GameFontHighlightSmall", text, T.colors.title, "editorSection")
     fs:SetJustifyH("LEFT")
     return fs
 end
@@ -106,7 +127,7 @@ end
 -- ---------------------------------------------------------------------------------------------------------------
 
 -- One of N values as tiles: the bound segment or dropdown. opts: order (values first and in this order; any other value of the
--- control follows, so every saved value stays reachable), names, cols, wide (a value whose tile takes the whole width), height,
+-- control follows, so every saved value stays reachable), names, cols, link, height,
 -- paint(tile, value) for the picture.
 local function ChoiceFace(opts)
     return function(row, kind, label, traits, width, invoke)
@@ -153,28 +174,31 @@ local function ChoiceFace(opts)
             end
         end
         function widget:SetValue(value)
+            -- The sample can change while the choice stays put. Repaint only the selection surfaces that changed.
+            local first = self.value == nil
+            local inherited = opts.link and Key(value) == "global" and MSUF.UF.Config.GetSettingsCache().barMode
             self.value = value
             for _, tile in ipairs(self.buttons) do
-                tile:SetActive(tile._msuf2Value == value)
+                local active = tile._msuf2Value == value
+                if inherited and not tile._msuf2IsLink then active = Key(tile._msuf2Value) == inherited end
+                if first or tile._msuf2Active ~= active then tile:SetActive(active) end
                 if opts.paint and not tile._msuf2IsLink then opts.paint(tile, tile._msuf2Value, self) end
             end
         end
-        -- Two columns of tiles (opts.cols), a wide value on a line of its own.
+        -- Two columns of tiles (opts.cols) below the optional link.
         local cols, cell = Columns(width, 0, opts.cols or 2)
         cell = (width - GAP * (cols - 1)) / cols
         local x, y = 0, 0
         for _, tile in ipairs(widget.buttons) do
             if tile._msuf2IsLink then
-                Place(tile, widget, 0, 0, width, LINK_H)
-                y = LINK_H
+                Place(tile, widget, math.max(0, width - 196), -39, math.min(144, width - 44), LINK_H)
             end
         end
         for _, tile in ipairs(widget.buttons) do
             if not tile._msuf2IsLink then
-                local wide = opts.wide and opts.wide[tile._msuf2Value]
-                if x > 0 and (wide or x + cell > width + 0.5) then x, y = 0, y + height + GAP end
-                Place(tile, widget, x, y, wide and width or cell, height)
-                if wide then x, y = 0, y + height + GAP else x = x + cell + GAP end
+                if x > 0 and x + cell > width + 0.5 then x, y = 0, y + height + GAP end
+                Place(tile, widget, x, y, cell, height)
+                x = x + cell + GAP
             end
         end
         local tall = (x > 0 and y + height or y - GAP)
@@ -195,11 +219,11 @@ local function PairFace(pair)
         local cell = (width - GAP) / 2
         for i, state in ipairs({ false, true }) do
             local side = state and pair.on or pair.off
-            local tile = Tile(widget, side[1], TILE_H)
+            local tile = Tile(widget, side[1], 90)
             tile._msuf2Value = state
             Part(tile, widget)
             if side[2] then side[2](tile) end
-            Place(tile, widget, (i - 1) * (cell + GAP), 0, cell, TILE_H)
+            Place(tile, widget, (i - 1) * (cell + GAP), 0, cell, 90)
             tile:SetScript("OnClick", function(self)
                 if self._msuf2Value ~= (widget:GetChecked() == true) then widget:Click() end
             end)
@@ -212,8 +236,8 @@ local function PairFace(pair)
         end
         function widget:GetChecked() return self.checked end
         widget:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -PAD)
-        widget:SetSize(width, TILE_H)
-        row:SetHeight(TILE_H + 2 * PAD)
+        widget:SetSize(width, 90)
+        row:SetHeight(90 + 2 * PAD)
         return widget
     end
 end
@@ -524,17 +548,14 @@ local function PaintMode(tile, value, widget)
         s.fill:SetVertexColor(CLASS_SAMPLE[1], CLASS_SAMPLE[2], CLASS_SAMPLE[3], 1)
     end
 end
-local MODE_FACE = ChoiceFace({ order = MODE_ORDER, names = MODE_NAMES, link = { GLOBAL = "Use All frames" }, paint = PaintMode })
--- A group home keeps Same as All frames as a wide tile with its sample until its own pass to the link.
-local GROUP_MODE_FACE = ChoiceFace({ order = MODE_ORDER, names = MODE_NAMES, wide = { GLOBAL = true }, paint = PaintMode })
--- The samples a color of ModeOf's kind shows in; a write repaints only those (and Same as All frames when it resolves to one). A
--- group's health color is the color of whichever of its modes is picked (GROUP_COLOR_MODES). The All frames link has no sample.
+local MODE_FACE = ChoiceFace({ order = MODE_ORDER, names = MODE_NAMES, link = { GLOBAL = "↺ All frames" }, paint = PaintMode })
+local GROUP_MODE_FACE = ChoiceFace({ order = MODE_ORDER, names = MODE_NAMES, link = { GLOBAL = "↺ All frames" }, paint = PaintMode })
+-- Repaint only the samples that use the changed color. The All frames link has no sample.
 local REPAINTS = { gradient = { gradient = true }, group = GROUP_COLOR_MODES, dark = { dark = true }, unified = { unified = true, custom = true } }
 local function RepaintMode(face, kind)
     local wanted = REPAINTS[kind]
     for _, tile in ipairs(face.buttons or {}) do
         local value = Lower(tile._msuf2Value)
-        if value == "global" then value = Lower(SharedMode()) end
         if wanted and wanted[value] and not tile._msuf2IsLink then PaintMode(tile, tile._msuf2Value, face) end
     end
 end
@@ -556,6 +577,7 @@ function STYLES.color(holder, settings, width)
                 local face = mode.widget
                 if face then
                     holder.repaintGradient = function() RepaintMode(face, "gradient") end
+                    holder.repaintHealth = function() RepaintMode(face, "group") end
                     holder.ui._msuf2RepaintGradientTile = holder.repaintGradient
                 end
             end
@@ -644,10 +666,11 @@ local function PaintTextureField(ui, field)
     end
 end
 -- The bar texture as one tall field under the section's name: the field is the bound dropdown, its title only names the step.
-local TEXTURE_FIELD_H = 36
+local TEXTURE_FIELD_H = 46
 local function TextureFace(row, kind, label, traits, width, invoke, Active)
     if kind ~= "dropdown" then return end
     local field = M.EditorRows.factories.dropdown(row, label, traits, width, invoke, Active)
+    T.ApplyMenuFont(field._msuf2Label, nil, "editorTile")
     field._msuf2Title:Hide()
     field._msuf2Title._msuf2AlwaysHidden = true
     field:ClearAllPoints()
@@ -676,7 +699,7 @@ end
 -- ---------------------------------------------------------------------------------------------------------------
 
 local AURA_ICONS = { 871, 6673, 1126, 21562 }
-local function PaintIcons(tile) SpellIcons(tile, AURA_ICONS, 22, "TOP", 0, -Space.sm) end
+local function PaintIcons(tile) SpellIcons(tile, AURA_ICONS, 30, "TOP", 0, -Space.sm) end
 local function PaintBars(tile)
     for i, fill in ipairs({ 0.85, 0.5 }) do
         local back, bar = Texture(tile, "BACKGROUND"), Texture(tile)
@@ -726,7 +749,7 @@ end
 
 local CHIP_FACE, CHIP_LEAST = ChipFace(CHIP_H), 86
 local function ChipLayout(holder, chips, width, y)
-    local cols, cell = Columns(width, CHIP_LEAST)
+    local cols, cell = Columns(width, CHIP_LEAST, 3)
     local col, line = 0, 0
     for _, entry in ipairs(chips) do
         local label = entry.widget._msuf2Label
@@ -796,13 +819,15 @@ local function StatusField(setting)
     if type(status) == "string" then return status end
     return (setting.savedKey or ""):match("([^.]+)$")
 end
--- Two names of one shared tile: "Leader Icon" and "Assist Icon" read "Leader / Assist Icon".
-local function SharedName(a, b)
-    local head, tail = a:match("^(.-) (%S+)$")
-    if tail and b:sub(-#tail - 1) == " " .. tail then return head .. " / " .. b end
-    return a .. " / " .. b
-end
+local STATUS_LABELS = {
+    leader = "Leader", assist = "Assist", raidmarker = "Raid marker", statusCombat = "Combat", statusResting = "Rested",
+    statusIncomingRes = "Incoming rez", statusPvp = "PvP flag", level = "Level", raceText = "Race", classText = "Class",
+    raidgroupname = "Raid group", statusText = "Dead / offline", statusGhostText = "Ghost", statusAFKText = "AFK",
+    statusAFKTimer = "AFK timer", statusDNDText = "DND", stance = "Stance",
+}
 local function StatusName(holder, presence)
+    local short = STATUS_LABELS[StatusField(presence)]
+    if short then return short end
     local ui = holder.ui
     local part = type(presence.status) == "string" and ui.partByKey and ui.partByKey["status:" .. presence.status]
     local label = part and ui.mod.adapter.PartLabel and ui.mod.adapter.PartLabel(part, ui.scope)
@@ -813,7 +838,7 @@ local function PaintStatus(tile, field)
     local art = STATUS_ART[field]
     if art then
         local icon = tile:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(20, 20)
+        icon:SetSize(26, 26)
         icon:SetPoint("TOP", tile, "TOP", 0, -Space.sm)
         icon:SetTexture(art[1])
         if art[2] then icon:SetTexCoord(art[2], art[3], art[4], art[5]) end
@@ -883,6 +908,83 @@ local function StatusParts(ui, settings)
     end
     return partOf, owner
 end
+local anchorOrder = { "topleft", "top", "topright", "left", "center", "right", "bottomleft", "bottom", "bottomright" }
+local function AnchorGrid(row, kind, label, traits, width, invoke)
+    local values = traits.values
+    if type(values) == "function" then values = invoke and invoke(values) or values() end
+    if type(values) ~= "table" or #values ~= 9 then return end
+    local points = {}
+    for _, item in ipairs(values) do points[item.value] = item end
+    local names = {}
+    for _, point in ipairs(anchorOrder) do
+        if not points[point:upper()] or points[point:upper()].disabled then return end
+        names[point] = "•"
+    end
+    local grid = ChoiceFace({ cols = 3, height = 28, order = anchorOrder, names = names })(row, kind, label, { values = values }, 96)
+    grid:ClearAllPoints()
+    grid:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, -PAD)
+    for _, button in ipairs(grid.buttons) do M.AddTooltip(button, points[button._msuf2Value].text) end
+    local title = T.Font(row, "GameFontHighlight", "Anchor", T.colors.text, "editorLabel")
+    title:SetPoint("LEFT", row, "LEFT", 0, 0)
+    return grid
+end
+
+local function LayerStepper(row, kind, label, traits, width)
+    local slider = M.EditorRows.factories.slider(row, "Layer", traits, width)
+    slider:EnableMouse(false)
+    slider:SetAlpha(0)
+    return slider
+end
+
+local function CrownIcon(row, kind, label, traits, width, invoke, active)
+    local values = traits.values
+    traits.values = function()
+        local items = type(values) == "function" and values() or values
+        local choices = {}
+        for i, item in ipairs(items or {}) do
+            if item.value == "" then
+                local copy = {}
+                for key, value in pairs(item) do copy[key] = value end
+                copy.text = M.Tr("Crown")
+                item = copy
+            end
+            choices[i] = item
+        end
+        return choices
+    end
+    return M.EditorRows.factories.dropdown(row, "Icon", traits, width, invoke, active)
+end
+
+local function StatusAliases(settings, owner, switch)
+    local first, alias, merged = {}, {}, {}
+    for _, setting in ipairs(settings) do
+        local status, key = StatusKey(setting) or owner[setting], setting.savedKey
+        if key and switch(setting, status) then
+            local lead = first[key]
+            if lead and lead ~= status then
+                alias[status], merged[lead] = lead, true
+            else
+                first[key] = status
+            end
+        end
+    end
+    return alias, merged
+end
+
+-- The heading names the selected indicator, so its rows drop the page's "Raid Marker - Custom icon" label: the icon row reads
+-- "Icon". A merged tile (Leader / Assist) keeps each marker's icon and Reset: they name the marker ("Leader icon"), and Reset is a
+-- compact button, not a full-width bar.
+local function DetailRow(entry, setting, id, merged)
+    local marker = merged and setting.label:match("^(.-) %- ")
+    marker = marker and marker:sub(1, 1) .. marker:sub(2):lower()
+    if id:match("%.selected%.customicon$") and entry.widget._msuf2Title then
+        T.SetTranslatedText(entry.widget._msuf2Title, marker or M.Tr("Icon"))
+    elseif marker and id:match("%.selected%.reset$") then
+        entry.widget:SetText(M.Format("Reset %s", marker:lower()))
+        T.FitButtonWidth(entry.widget, 88)
+    end
+end
+
 function STYLES.icons(holder, settings, width)
     holder.rest = {}
     local tiles, byStatus, order = {}, {}, {}
@@ -894,27 +996,18 @@ function STYLES.icons(holder, settings, width)
     end
     -- Indicators that share one saved switch (a unit's Leader and Assist icon: one icon, showLeaderIcon) are one tile; the later
     -- ones are aliases of the first (alias[status]), their rows under it.
-    local first, alias, names = {}, {}, {}
-    for _, setting in ipairs(settings) do
-        local status = StatusKey(setting) or owner[setting]
-        if Switch(setting, status) and setting.savedKey and status ~= first[setting.savedKey] then
-            local lead = first[setting.savedKey]
-            if lead then alias[status] = lead
-            else first[setting.savedKey] = status end
-            names[lead or status] = names[lead or status] and SharedName(names[lead or status], StatusName(holder, setting))
-                or StatusName(holder, setting)
-        end
-    end
+    local alias, merged = StatusAliases(settings, owner, Switch)
     holder.alias = alias
     for _, setting in ipairs(settings) do
         local status = StatusKey(setting) or owner[setting]
         if Switch(setting, status) and not byStatus[status] and not alias[status] then
             local entry = Add(holder, setting, 20, CheckFace, true)
             if entry.tile then
-                entry.status, byStatus[status] = status, { entry = entry, rows = {}, name = names[status] }
+                local name = merged[status] and "Leader / Assist" or StatusName(holder, setting)
+                entry.status, byStatus[status] = status, { entry = entry, rows = {}, name = name }
                 order[#order + 1] = status
                 -- A tile names the indicator without its note in brackets ("PvP flag (War Mode/PvP)"): two lines would run under the check.
-                StatusTile(holder, entry, ((names[status] or StatusName(holder, setting)):gsub("%s*%b()", "")))
+                StatusTile(holder, entry, (name:gsub("%s*%b()", "")))
                 tiles[#tiles + 1] = entry
             end
         end
@@ -934,9 +1027,18 @@ function STYLES.icons(holder, settings, width)
             and group.rowOf[setting.savedKey .. "\031" .. tostring(setting.kind)]
         if same and not holder.built[setting] then holder.built[setting], holder.widgets[setting.key] = true, same.widget end
         if group and not holder.built[setting] then
-            local entry = Add(holder, setting, width)
+            local id = setting.control or ""
+            local face = id:match("%.selected%.anchor$") and AnchorGrid or setting.layer and setting.kind == "slider" and LayerStepper
+                or setting.status == "leader" and id:match("%.selected%.customicon$") and CrownIcon
+            local entry = Add(holder, setting, width, face)
+            DetailRow(entry, setting, id, merged[status])
+            if not merged[status] and id:match("%.selected%.reset$") then
+                entry.widget:SetText(M.Tr("Reset"))
+                entry.widget:SetWidth(88)
+                group.reset = entry
+            end
             entry.status = status
-            group.rows[#group.rows + 1] = entry
+            if entry ~= group.reset then group.rows[#group.rows + 1] = entry end
             if setting.savedKey then
                 group.rowOf = group.rowOf or {}
                 group.rowOf[setting.savedKey .. "\031" .. tostring(setting.kind)] = entry
@@ -977,6 +1079,8 @@ function STYLES.icons(holder, settings, width)
         for status, group in pairs(byStatus) do
             local on = status == self.selected
             group.entry.body:SetActive(on)
+            group.entry.body:SetAlpha(group.entry.widget:GetChecked() and 1 or 0.45)
+            if group.reset then group.reset.frame:SetShown(on) end
             for _, entry in ipairs(group.rows) do entry.frame:SetShown(on) end
             if on then T.SetTranslatedText(self.heading, group.name or StatusName(self, group.entry.setting)) end
         end
@@ -1007,7 +1111,15 @@ function STYLES.icons(holder, settings, width)
             Place(self.heading, self, 0, y, width, Row.text)
             -- The caption of the selected tile carries what its owner puts at its right (a home's color dots).
             if self.onHeading then self:onHeading(self.selected) end
-            y = Stack(self, y + Row.text + GAP, group.rows)
+            local height = Row.text
+            if group.reset then
+                local reset = group.reset.frame
+                reset:ClearAllPoints()
+                reset:SetPoint("TOPLEFT", self, "TOPLEFT", width - (self.ui.homeStatusDots and 132 or 88), -y)
+                reset:SetWidth(88)
+                height = math.max(height, reset:GetHeight())
+            end
+            y = Stack(self, y + height + GAP, group.rows)
         end
         local note = QuietTiles(self)
         if note > 0 then
@@ -1064,8 +1176,14 @@ local function PaintFilter(value, lane, large)
             sub:SetJustifyH("LEFT")
             return
         end
-        SpellIcons(tile, spells, 20, "TOP", 0, -Space.sm)
+        SpellIcons(tile, spells, 24, "TOP", 0, -Space.sm)
     end
+end
+-- The "Only cast by me" switch of a kind that is not the picked one waits; its note says why ("Not with MSUF Highlights").
+local PICK_GATE = "groupFilterPick"
+local function PickReason(control, linkOnly)
+    local text = not linkOnly and control._msuf2TileNote and control._msuf2TileNote:GetText()
+    if text and text ~= "" then return text end
 end
 -- Is a filter's own value the saved one, and press that switch as a click on its old row did. A pressed tile stays: a tile is
 -- no off switch. The read is the row's own (Specs.RowAccess): the bound read answers nil while its row hides.
@@ -1114,7 +1232,7 @@ local function FilterLane(holder, lane, list, width)
             state.switches[#state.switches + 1] = entry
         else
             local large, name = value == HIGHLIGHTS, value == HIGHLIGHTS and "MSUF Highlights" or names[value] or setting.label
-            entry = Add(holder, setting, width, ChipFace(large and 48 or TILE_H, PaintFilter(value, lane, large), name), true)
+            entry = Add(holder, setting, width, ChipFace(large and 64 or TILE_H, PaintFilter(value, lane, large), name), true)
             -- The tile keeps its picture's name; the hidden label keeps the row's for its undo step.
             if entry.tile then T.SetTranslatedText(entry.widget._msuf2Label, name) end
             entry.large = large
@@ -1185,10 +1303,9 @@ local function UpdateLane(holder, state)
     end
     for _, entry in ipairs(state.switches) do
         entry.frame:SetShown(entry == shown)
-        if entry == shown then
-            entry.widget._msuf2TileNote:SetText(reason or "")
-            if reason then W.SetControlEnabled(entry.widget, false) end
-        end
+        if entry == shown then entry.widget._msuf2TileNote:SetText(reason or "") end
+        -- A gate of its own: the row refresh of a switch that just came into view runs after this and would make it live again.
+        W.SetControlGateEnabled(entry.widget, PICK_GATE, entry ~= shown or not reason)
     end
 end
 local function LayoutLane(holder, state, width, y)
@@ -1198,9 +1315,9 @@ local function LayoutLane(holder, state, width, y)
         local frame = entry.body or entry.frame
         if entry.large then
             if col > 0 then col, y = 0, y + TILE_H + GAP end
-            Place(frame, holder, 0, y, width, 48)
-            Place(entry.widget, frame, 0, 0, width, 48)
-            y = y + 48 + GAP
+            Place(frame, holder, 0, y, width, 64)
+            Place(entry.widget, frame, 0, 0, width, 64)
+            y = y + 64 + GAP
         else
             if col == cols then col, y = 0, y + TILE_H + GAP end
             Place(frame, holder, col * (cell + GAP), y, cell, TILE_H)
@@ -1213,6 +1330,7 @@ local function LayoutLane(holder, state, width, y)
 end
 
 function STYLES.groupfilter(holder, settings, width)
+    W.SetGateDisabledReason(PICK_GATE, PickReason)
     holder.rest = {}
     local lanes, order = {}, {}
     for index, setting in ipairs(settings) do

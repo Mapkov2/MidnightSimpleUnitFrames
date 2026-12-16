@@ -282,13 +282,6 @@ Same(AfterHead(absorb, "healPredEnabled"), "healPredAllHealers healPredictionBar
     .. " healPredictionBarHeight healPredictionBarOffsetY", "heal prediction block")
 Expect(Tokens("Absorb and heal prediction", "basics"),
     "absorbTextMode:head healAbsorbEnabled:head healPredEnabled:head healPredAllHealers:row", "Absorb Basics")
--- Texture layers: the gradient switch leads its arrows in every slot.
-for slot, part in ipairs({ "Texture layer", "Texture 2", "Texture 3" }) do
-    if ui.partByKey[part] then
-        local head = "texLayer" .. (slot > 1 and slot or "") .. "GradientEnabled"
-        Same(AfterHead(Tokens(part, "all"), head), "texLayerGradientDir", part .. " gradient block")
-    end
-end
 end
 -- The entries of the view that shows a part: its home's in the unit editor's homes (the part's tab, its sections open).
 local function View(name)
@@ -299,8 +292,41 @@ local function View(name)
     return Tokens(name, nil, true)
 end
 
+for slot, part in ipairs({ "Texture layer", "Texture 2", "Texture 3" }) do
+    local head = "texLayer" .. (slot > 1 and slot or "") .. "GradientEnabled"
+    Same(AfterHead(View(part), head), "texLayerGradientDir", part .. " gradient block")
+end
+if ui.homes then
+    local health = Flat(View("Health"))
+    -- The off note has a permanent slot after the shared color link, including while Opacity is on.
+    local tiles = "== Health bar//Color [tiles:Health bar//Color:1] [route:Health] [actions:Opacity]"
+        .. " == Health bar//Texture [tiles:Health bar//Texture:1]"
+    assert(health:sub(1, #tiles) == tiles, "health color and texture order: " .. health)
+    local expected = "== Health bar//Fill direction and segments verticalFillBars slantedBarDirection healthTenths"
+        .. " == Health bar//Health change healthLossStyle healthGainStyle healthEdgeStyle"
+    assert(health:find(expected, 1, true), "health fill and change order: " .. health)
+    local tail = "== Health bar//Gradient and gloss enableGradient:head gradientStrength:row gradientDir:row"
+        .. " healthGlossEnabled:head healthGlossStrength:row == Health bar//Maximum-health loss"
+        .. " tempMaxHealthTexture tempMaxHealthOpacity tempMaxHealthBackgroundOpacity"
+        .. " == Health bar//Opacity hpBarAlpha hpBgAlpha == Health bar//Saved bar style hlOverride"
+    assert(health:sub(-#tail) == tail, "health gradient, loss and saved style order: " .. health)
+    local power = View("Power")
+    Same(AfterHead(power, "enablePowerGradient"), "powerGradientStrength powerGradientDir", "power gradient block")
+    Same(AfterHead(power, "powerGlossEnabled"), "powerGlossStrength", "power gloss block")
+    local detached = Flat(power)
+    local shape = "== Power bar//Detached: shape and place powerBarDetached:head detachedPowerBarShape:row detachedPowerBarSyncClassPower:row "
+    local first = assert(detached:find(shape, 1, true), "detach switch and shape order: " .. detached)
+    local text = assert(detached:find("== Power bar//Detached: text detachedPowerBarTextOnBar ", 1, true), detached)
+    local hide = assert(detached:find("== Power bar//Detached: hide when playerPowerHideOOC ", 1, true), detached)
+    assert(first < text and text < hide and select(2, detached:gsub("detachedPowerBarShape", "")) == 1, "detached section order: " .. detached)
+    ui.currentRows.openDetails["Power bar//Detached: text"] = false
+    ui:RefreshSelection()
+    for _, entry in ipairs(ui.entries) do
+        assert(not (entry.setting and Name(entry.setting) == "detachedPowerBarTextOnBar"), "folded detached text lists its rows")
+    end
+end
 -- The left, right and down arrows are stub rows behind the pad's up arrow: hidden, but a reveal by their ids builds them.
-for _, name in ipairs({ "Health", "Power", "Texture layer" }) do
+for _, name in ipairs({ "Health", "Power", "Texture layer", "Texture 2", "Texture 3" }) do
     local shown = {}
     for _, item in ipairs(View(name)) do if item.token:find("Dir$") then shown[#shown + 1] = item.token end end
     assert(#shown == 1, name .. ": " .. #shown .. " gradient pad rows listed")

@@ -5,12 +5,12 @@ local Specs, Schema = M.EditorSpecs, M.ControlSchema
 -- The Visibility part: load conditions and Range Fade. Rows are the Schema rows the 7.0 page bound, minus their card
 -- position; tools/tests/menu_editor_spec_equiv.lua holds each to its control.
 
-local function LoadCondition(ctx, unit, key, label, tip)
+local function LoadCondition(ctx, unit, key, label, tip, read)
     local UP = M.UnitPage
     return { "toggle", key, false, { label },
         meta = UP.SettingMeta(ctx, "load_condition." .. tostring(key), unit, key), tip = tip,
         scope = unit, domain = "loadCondition", companionWrites = { unit .. ".loadCondActive" },
-        get = function() return UP.ReadBool(unit, key, false) end,
+        get = read,
         write = { source = function() return UP.GetConf(unit) end, boolean = true, after = function()
             UP.UpdateLoadActive(unit)
             M.RequestUnitDomains(unit, "MSUF2_LOAD_CONDITION", { preview = true })
@@ -18,7 +18,10 @@ local function LoadCondition(ctx, unit, key, label, tip)
 end
 local function AddLoadCondition(key, label, tip)
     Specs.AddRow(("unit.load_condition." .. key):lower(), function(env)
-        return { kind = "toggle", row = LoadCondition(env.ctx, env.unit, key, label, tip) }
+        local unit = env.unit
+        local function Read() return M.UnitPage.ReadBool(unit, key, false) end
+        if env.summary then return { kind = "toggle", reader = Read } end
+        return { kind = "toggle", condition = true, row = LoadCondition(env.ctx, unit, key, label, tip, Read) }
     end)
 end
 -- The conditions are the page's own list (UnitPage owns it, so the rows register on first lookup); the injured
@@ -47,7 +50,7 @@ Specs.AddRow("unit.range_fade.enabled", function(env)
     local UP = M.UnitPage
     local row = RangeRow(env.ctx, env.unit, "range_fade.enabled", "rangeFadeEnabled", "flowToggle", { "Enable Range Fade" }, "range", "MSUF2_RANGE_FADE")
     row.get = function() return UP.ReadBool(env.unit, row[2], row[3]) end
-    return { kind = "toggle", row = row, dependents = true }
+    return { kind = "toggle", condition = true, row = row, dependents = true }
 end)
 Specs.AddRow("unit.range_fade.alpha", function(env)
     local UP = M.UnitPage
