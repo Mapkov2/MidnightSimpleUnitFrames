@@ -8,6 +8,30 @@ local w = World.Open(root, client, {
         env.GetCursorPosition = function() return 360, 240 end
         env.IsControlKeyDown = function() return false end
         env.IsShiftKeyDown = function() return false end
+        do
+            -- Group copy and Undo rebuild empty native lanes. Only the container receives the native methods.
+            local create = env.CreateFrame
+            local function Noop() end
+            env.CreateFrame = function(kind, ...)
+                local frame = create(kind, ...)
+                if kind == "AuraContainer" then
+                    for _, method in ipairs({
+                        "AddAuraGroup", "SetAuraGroupFilterString", "SetAuraGroupLayout", "SetAuraGroupMaxFrameCount",
+                        "SetAuraGroupCandidateFilters", "SetAuraGroupSortMethod", "AddAuraSlot", "SetAuraSlotFilterString",
+                        "SetAuraSlotCandidateFilters", "SetAuraSlotSortMethod", "AddItemEnchantment", "SetFlowLayoutAnchorPoint",
+                        "SetFlowLayoutGrowthDirection", "SetFlowLayoutMaximumLineSize",
+                    }) do frame[method] = Noop end
+                    function frame:SetUnit(unit) self.unit = unit end
+                    function frame:GetUnit() return self.unit end
+                end
+                return frame
+            end
+            local loaded = env.C_AddOns.IsAddOnLoaded
+            env.C_AddOns.IsAddOnLoaded = function(name, ...)
+                if name == "Blizzard_AuraContainer" then return true end
+                return loaded(name, ...)
+            end
+        end
     end,
     clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
 })
@@ -682,6 +706,17 @@ local function SpellRow(tail)
         if entry.setting and entry.setting.control:sub(-#tail) == tail then return ui.unitEditorWidgets[entry.setting.key] end
     end
 end
+-- The chooser and the grid can be a viewport apart. Reveal the tested row before inspecting its widget.
+local function RevealSpellRow(scope, tail)
+    for _, entry in ipairs(ui.entries) do
+        local row = entry.setting
+        if row and row.control:sub(-#tail) == tail then
+            assert(ui:Reveal(scope, "Spell indicators", row), "could not reveal " .. tail .. " on " .. scope)
+            return assert(SpellRow(tail), "no widget for " .. tail .. " on " .. scope)
+        end
+    end
+    error("no row for " .. tail .. " on " .. scope)
+end
 local LANE_PART = { ["container-selector"] = "Auras", ["buff.tool-selector"] = "Buffs", ["debuff.tool-selector"] = "Debuffs",
     ["externals.tool-selector"] = "Externals" }
 for _, scope in ipairs(scopes) do
@@ -766,7 +801,7 @@ for _, scope in ipairs(scopes) do
         local trackable = registry.TrackableAuras[spec]
         registry.TrackableAuras[spec] = {}
         ui:RefreshSelection()
-        local chooser = assert(SpellRow("spell.selected_aura"))
+        local chooser = RevealSpellRow(scope, "spell.selected_aura")
         assert(chooser:GetValue() == "" and not chooser:IsEnabled(), "Choose spell opens an empty list on " .. scope)
         local line = assert(chooser:GetParent().needsLine, "no Spec link on " .. scope)
         assert(line:IsShown() and line.goal and line.goal.key:find(".spell.spec", 1, true), "missing Spec link on " .. scope)
@@ -779,7 +814,7 @@ for _, scope in ipairs(scopes) do
         conf.spellIndicators.enabled = true
         ui.currentRows.openDetails["Edit Spell"] = false
         ui:RefreshSelection()
-        local tile = assert(SpellRow("spell.tile.slot.1"), "no spell tiles on " .. scope)._tiles[1]
+        local tile = RevealSpellRow(scope, "spell.tile.slot.1")._tiles[1]
         -- The homes list the spell's rows in the open Spells section: a pick shows there as the spell the rows edit.
         local function Edits()
             if not groupHomes then return SpellRow("spell.selected.enabled") end
@@ -975,8 +1010,8 @@ box:SetSize(420, 540)
 World.FireScript(box, "OnSizeChanged", 420, 540)
 assert(not box._msuf2LayersButton and not box._layers and not box._hint:IsVisible())
 assert(box._zoomInButton:IsVisible() and box._msuf2SelectionBar:IsVisible())
-assert(not (box._zoomBar:IsVisible() or box._previewAnimationButton:IsVisible() or box._previewRoleButton:IsVisible()),
-    "the group editor kept the preview tools")
+assert(not box._zoomBar:IsVisible() and not box._previewRoleButton:IsVisible() and box._previewAnimationButton:IsVisible(),
+    "the compact group editor must keep only Animate from the old preview toolbar")
 assert(box._msuf2SelectionBar.openButton == nil and box._msuf2ElementPicker == nil,
     "the group editor kept Open settings or the element picker")
 local offsets = box._msuf2SelectionBar
@@ -1347,6 +1382,14 @@ local function AppearanceField(scope, partKey, field)
         if row.savedKey == "gf_" .. scope .. "." .. field then
             assert(M.EditorPilot.RevealResult(row.page, { controlId = row.control, settingKey = row.savedKey }))
             -- A color the part's palette sets has no row (EditorRows.InPalette): the reveal ends on the palette, which writes it.
+            if ui.homes and row.color then
+                local dots = assert(ui.colorDots[row], row.savedKey)
+                assert(ui.scope == scope and ui.inspectedKey == partKey and dots:IsVisible() and dots:IsEnabled(), row.savedKey)
+                assert(not (ui.unitEditorWidgets[row.key] and ui.unitEditorWidgets[row.key]:IsVisible()), row.savedKey)
+                local _, _, target = dots.dots.own.targets(row)
+                assert(target and target.isEnabled() and target.label == row.label, row.savedKey)
+                return { get = target.getRGB, set = function(...) target.setRGB(...) ui:RefreshSelection() end }
+            end
             local offered = ui.inPalette and ui.inPalette[row]
             if offered then
                 assert(ui.scope == scope and ui.inspectedKey == partKey and ui.headerPalette:IsVisible(), row.savedKey)
@@ -1523,11 +1566,7 @@ do
 end
 assert(M.SelectPage("home"))
 assert(not M.editorGroupScope, "group scope leaked after closing")
--- A group copy and its Undo refresh the group auras, which the world cannot load (no Blizzard_AuraContainer; the same
--- copy run directly reports it on the old tree too). The old copy popup's own refresh order happened not to reach it.
-for _, message in ipairs(w.world.reported) do
-    assert(message == "MSUF Auras3: Blizzard_AuraContainer is not loaded: MISSING", table.concat(w.world.reported, "\n"))
-end
+assert(#w.world.reported == 0, table.concat(w.world.reported, "\n"))
 -- Use the real codec in isolated login graphs. Reload with fresh tables so source
 -- and destination cannot appear equal through shared references in the fixture.
 do

@@ -17,7 +17,7 @@ byScope.priority = "Priority frames"
 for _, id in ipairs({ "pets", "friendlyBoss" }) do
     if id == "pets" or MSUF.Client.SupportsUnit("boss1") then
         scopes[#scopes + 1], byScope[id] = id, Sections.Titles[id]
-        tabs[#tabs + 1] = { value = id, text = Sections.Titles[id] }
+        tabs[#tabs + 1] = { value = id, text = id == "pets" and "Pets" or "Friendly boss" }
     end
 end
 
@@ -166,6 +166,19 @@ local function MarkCardTwins(auras)
         if s.control == "menu2.aura_lists.card" then s.editorTwin = true end
     end
 end
+local function StatusFields(scope, prefix)
+    local statusFields = {}
+    if scope ~= "priority" then
+        for _, status in ipairs(M.GroupSpecs.GF_STATUS_ICON_SPECS) do
+            for _, field in ipairs({ "enabled", "iconStyle", "size", "anchor", "x", "y", "layer", "customIcon" }) do
+                if status[field] then statusFields[prefix .. status[field]] = status end
+            end
+        end
+    end
+    return statusFields
+end
+-- Keep the reset target when a section carries a color catalogued on another part.
+local colorFocus = { ["Whole group"] = { ["Target Highlight"] = true }, ["Member frame"] = { ["Whole group"] = true } }
 local function Parts(scope)
     if cachedParts[scope] then return cachedParts[scope] end
     if Sections.Titles[scope] then
@@ -177,7 +190,7 @@ local function Parts(scope)
     local function Part(key, section)
         local part = lookup[key]
         if not part then
-            part = { key = key, label = key, category = section, settings = {} }
+            part = { key = key, label = key, category = section, settings = {}, colorFocus = colorFocus[key] }
             if scope == "priority" and key == "Member frame" then
                 part.label, part.searchAlias = "Width & height", key
             end
@@ -188,18 +201,21 @@ local function Parts(scope)
     local prefix = "gf_" .. scope .. "."
     local prefixSub = #prefix + 1
     local groupNumberSizeKey, deadTintKey = prefix .. "groupNumberSize", prefix .. "deadBgR"
-    local statusFields = {}
-    if scope ~= "priority" then
-        for _, status in ipairs(M.GroupSpecs.GF_STATUS_ICON_SPECS) do
-            for _, field in ipairs({ "enabled", "iconStyle", "size", "anchor", "x", "y", "layer", "customIcon" }) do
-                if status[field] then statusFields[prefix .. status[field]] = status end
-            end
-        end
-    end
+    local statusFields = StatusFields(scope, prefix)
     local SwitchLabel, AddTextSlots = M.UnitEditorRows.SwitchLabel, M.UnitEditorRows.AddTextSlots
     local BorderTestSetting = M.EditorSpecs.BorderTestSetting
     local Destination = Sections.Destination
+    local growth, growthKey = nil, prefix .. "growth"
     local function Add(part, row, status)
+        -- The catalog and old search hits name each direction. All four open the same group-scoped segment.
+        if row.key == growthKey and row.page == "gf_layout" then
+            if growth then
+                growth.aliases[#growth.aliases + 1] = row.control
+                return
+            end
+            growth, row.aliases = row, { row.control }
+            row.control, row.kind, row.label = "menu2.gf_layout.group.field.growth", "segment", "Growth"
+        end
         local control, savedKey, prepVal = row.control, row.key, row.prepareValue
         local id = control .. "\031" .. savedKey .. "\031" .. (prepVal or "")
         if seen[id] then return end
@@ -555,7 +571,11 @@ function adapter.BindPresence(ui, part, check)
     for _, alias in ipairs(setting.aliases or {}) do ui.unitEditorWidgets[alias] = check end
     return check
 end
-local paletteParts = { "Whole group", "Health", "Frame Outline" }
+local sharedHealth = {
+    dark = "menu2.opt.colors.advanced.appearance.dark.mode.tone",
+    unified = "menu2.opt.colors.advanced.general.unified.bar",
+    gradient = "menu2.opt.colors.advanced.general.health.gradient.low",
+}
 -- Painted again with every control write, so the action is made once per scope.
 local syncLookActions, resetGroupActions, textColorActions = {}, {}, {}
 local function ResetSingleGroupScope(scope)
@@ -603,42 +623,40 @@ function GroupFrameSize.Read(box)
     if not conf then return nil end
     return tonumber(conf.width) or 120, tonumber(conf.height) or 46, conf.enabled ~= false
 end
--- Edit Mode's bounds (GroupPopup.ClampWidth/ClampHeight); the Width/Height rows take the same.
-function GroupFrameSize.Limits(axis)
-    if axis == "w" then return 40, 400 end
-    return 16, 200
-end
-function GroupFrameSize.Write(box, axis, value)
+GroupFrameSize.Limits = M.GroupPage.FrameSizeLimits
+-- changes: field -> value, written as one undo step named label.
+local function ApplyGroupFrameSize(changes, label)
     local scope = Editor.CurrentScope()
     if not (scope and IsGroupOwner(scope)) then return end
-    local field = axis == "w" and "width" or "height"
-    local label = M.Tr(axis == "w" and "Width" or "Height")
     M.CaptureHistory(label, "gf_" .. scope .. ":frame_size:" .. label, function()
         local gf = M.GroupPage.GF()
         local conf = gf and gf.GetConf and gf.GetConf(scope)
         if not conf then return end
-        conf[field] = value
+        for field, value in pairs(changes) do conf[field] = value end
         M.GroupPage.QueueGF(scope, "geometry")
         M.GroupPage.RefreshGFPreview()
     end)
 end
+function GroupFrameSize.Write(box, axis, value)
+    ApplyGroupFrameSize({ [axis == "w" and "width" or "height"] = value }, M.Tr(axis == "w" and "Width" or "Height"))
+end
+-- With a Reset the bar is the size bar the unit homes show (Width, Height, Reset size), not the X/Y hint with W and H.
+function GroupFrameSize.Reset(box)
+    local gf, scope = M.GroupPage.GF(), Editor.CurrentScope()
+    if not (gf and scope) then return end
+    ApplyGroupFrameSize({ width = tonumber(gf.GetDefault(scope, "width")) or 120, height = tonumber(gf.GetDefault(scope, "height")) or 46 },
+        M.Tr("Reset size"))
+end
+Editor.ResetAllTip = { "Reset all groups", "Resets every group (Party, Raid, Mythic Raid, Priority) after you confirm and keeps your Priority pins." }
+local resetAll = {
+    label = Editor.ResetAllTip[1], tip = Editor.ResetAllTip, outsideFrame = true,
+    click = function()
+        if M.activeKey == PAGE and not M.BlockCombatAction() then M.ShowPageResetConfirm(PAGE) end
+    end,
+}
 function adapter.Actions(part, scope, ui)
     if part.key == "Whole group" then
-        -- The palette also sets the health and outline colors, rows of their own parts: this part's list leaves out its own rows only.
-        local colors, own, covers = {}, {}, {}
-        for _, name in ipairs(paletteParts) do
-            for _, row in ipairs(ui.partByKey[name] and ui.partByKey[name].settings or {}) do
-                if row.color and (name == "Whole group" or row.control == "menu2.opt.colors.advanced.group.frame.health.color"
-                    or name == "Frame Outline") then
-                    colors[#colors + 1] = row
-                    covers[name] = true
-                    -- The target color is a Whole group row a home shows under Target Highlight: that focus stays too.
-                    if row.control == "menu2.opt.colors.advanced.group.frame.color.target" then covers["Target Highlight"] = true end
-                    if name == part.key then own[#own + 1] = row end
-                end
-            end
-        end
-        local actions = { M.EditorRows.PartPalette(ui, part, colors, own, covers) }
+        local actions = {}
         if IsGroupOwner(scope) and #(M.GroupSpecs.SCOPE_VALUES or {}) > 1 then
             local sync = syncLookActions[scope]
             if not sync then
@@ -666,7 +684,28 @@ function adapter.Actions(part, scope, ui)
             end
             actions[#actions + 1] = sync
         end
+        if ui.homes and M.PageHasReset and M.PageHasReset(PAGE) then
+            actions[#actions + 1] = resetAll
+        end
         return actions
+    end
+    if part.key == "Name" and ui.homes then
+        for _, setting in ipairs(part.settings) do
+            if setting.control == "menu2.opt.fonts.global.colors.player.name" then
+                return { M.EditorSpecs.NamePalette(ui, setting) }
+            end
+        end
+    end
+    if part.key == "Health" and IsGroupOwner(scope) then
+        return { { label = "Shared health colors", palette = true, heading = "Health bar", route = function() return true end,
+            routeLabel = function()
+                return MSUF.UF.Config.GetSettingsCache().barMode == "dark" and "Dark tone in All frames" or "Shared health colors in All frames"
+            end,
+            click = function()
+                if M.activeKey ~= PAGE or ui.scope ~= scope or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
+                local control = sharedHealth[MSUF.UF.Config.GetSettingsCache().barMode] or "menu2.opt.colors.advanced.appearance.bar.mode"
+                return M.UnitEditorOverrides.RevealShared(ui, control)
+            end } }
     end
     if scope == "priority" and part.key == "Frame Outline" and MSUF.GF.GetPriorityConf().barOutlineColor ~= nil then
         return { { label = "Reset to default", click = function()
@@ -708,7 +747,7 @@ function adapter.Actions(part, scope, ui)
     end } }
 end
 function adapter.HeaderAction(scope, ui)
-    if scope == "priority" or Sections.Titles[scope] then return end
+    if Sections.Titles[scope] then return end
     ui.copyAction = ui.copyAction or { label = "Copy…", click = function(button)
         ui.copyPopup = M.CopyWindow.api
         M.CopyWindow.Toggle(button, ui, ui.scope)
@@ -720,7 +759,7 @@ function adapter.HeaderSecondaryAction(scope)
     local reset = resetGroupActions[scope]
     if not reset then
         reset = {
-            label = "Reset this group",
+            label = "Reset " .. byScope[scope],
             role = "reset",
             minWidth = 96,
             tip = { "Reset this group", "Resets only this group to defaults. The other groups stay unchanged." },
@@ -811,6 +850,7 @@ local function BuildPreview(ui)
     if ShownEditor() ~= ui or not IsGroupOwner(ui.scope) then return end
     CreateBox(ui)
     ShowPreview(ui)
+    if ui.inspectedKey then adapter.SyncSample(ui, ui.partByKey[ui.inspectedKey]) end
 end
 function ShowPreview(ui)
     if not ui.groupHost then return end
@@ -899,6 +939,66 @@ function adapter.FocusSetting(ui, part, setting)
     if input:IsVisible() and input:IsEnabled() then input:SetFocus() end
     return true
 end
+local MEMBERS = {
+    { "Newtank", "WARRIOR", "TANK", 0.72, 0.78, 0.61, 0.43 },
+    { "Newhealer", "PALADIN", "HEALER", 0.86, 0.96, 0.55, 0.73 },
+    { "Newmage", "MAGE", "DAMAGER", 0.64, 0.25, 0.78, 0.92 },
+    { "Newhunter", "HUNTER", "DAMAGER", 0.94, 0.67, 0.83, 0.45 },
+    { "Newrogue", "ROGUE", "DAMAGER", 0.45, 1, 0.96, 0.41 },
+}
+local function SelectMember(button)
+    local box, member = button.box, button.member
+    if not box:IsVisible() or M.IsConfigCombatLocked() then return end
+    local scope = box._msuf2MemberScope
+    box._msuf2Member, box._msuf2MemberByScope[scope] = member, member
+    M.GroupPreviewModel.SetPreviewRole(scope, member[3])
+    for _, row in ipairs(box._msuf2Members) do row:SetAlpha(row == button and 1 or 0.48) end
+    box:RequestRefresh("GROUP_PREVIEW_ROLE")
+end
+local function MemberPicker(box, scope, shown)
+    if shown and not box._msuf2Members then
+        local stage = box._stage
+        box._msuf2Members, box._msuf2MemberByScope = {}, {}
+        for i, member in ipairs(MEMBERS) do
+            local row = CreateFrame("Button", nil, stage)
+            row:SetSize(94, 18)
+            row:SetPoint("BOTTOMLEFT", stage, "BOTTOMLEFT", 18, 18 + (#MEMBERS - i) * 22)
+            row:SetFrameLevel(stage:GetFrameLevel() + 100)
+            local fill = row:CreateTexture(nil, "ARTWORK")
+            fill:SetAllPoints(row)
+            fill:SetColorTexture(member[5], member[6], member[7], 1)
+            row:SetScript("OnClick", SelectMember)
+            row.box, row.member = box, member
+            box._msuf2Members[i] = row
+            M.AddTooltip(row, member[1], M.GroupPreviewModel.GF_PREVIEW_ROLE_LABELS[member[3]])
+        end
+    end
+    if not box._msuf2Members then return end
+    local chosen = box._msuf2MemberByScope[scope]
+    local role = M.GroupPreviewModel.PreviewRole(scope)
+    if not chosen or chosen[3] ~= role then
+        chosen = MEMBERS[role == "TANK" and 1 or role == "DAMAGER" and 3 or 2]
+        box._msuf2MemberByScope[scope] = chosen
+    end
+    box._msuf2Member = chosen
+    for _, row in ipairs(box._msuf2Members) do
+        row:SetShown(shown)
+        row:SetAlpha(row.member == chosen and 1 or 0.48)
+    end
+end
+
+function adapter.SyncSample(ui, part)
+    local box = ui.groupBox
+    if not box or not IsGroupOwner(ui.scope) then return end
+    local auraHome = part.lane == "buff" or part.lane == "debuff"
+    if box._msuf2AuraHome ~= auraHome or box._msuf2MemberScope ~= ui.scope then
+        box._msuf2AuraHome, box._msuf2MemberScope = auraHome, ui.scope
+        MemberPicker(box, ui.scope, auraHome)
+        box:RequestRefresh("MSUF2_EDITOR_SAMPLE_LAYER")
+    end
+    M.EditorPreview.SyncSampleLayers(box, part.key)
+end
+
 function adapter.Select(ui, part)
     if ui.scope == "priority" then return ShowPreview(ui) end
     if part.companion then return ShowCompanion(ui, part.companion, part.owner) end
@@ -910,7 +1010,7 @@ function adapter.Select(ui, part)
     -- What the pick replaces goes in combat as well (nothing follows then): the mark of the part before, the sample layer of the part
     -- before, and the selection the list tool left held (SuspendSelection), unless it is that element's own part (Back from the tool).
     M.EditorPreview.ClearMark(box)
-    M.EditorPreview.SyncSampleLayers(box, part.key)
+    adapter.SyncSample(ui, part)
     local status = part.presence and part.presence.status
     local key = status and "status_" .. status.value or part.key == "Group Number" and "status_showGroupNumber"
         or part.lane == "externals" and "external" or part.lane
@@ -1005,4 +1105,8 @@ end
 
 function Editor.Open(scope, part)
     return M.NavigateMenu(Open, scope, part)
+end
+function Editor.Restore(scope, owner)
+    if Sections.Titles[scope] and IsGroupOwner(owner) then lastOwner = owner end
+    return Editor.Open(scope)
 end

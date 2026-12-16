@@ -23,7 +23,7 @@ Data.homes = {
         key = "Health bar", sub = "Absorbs, heal prediction, opacity",
         sections = { "+Color", "+Texture", "~Shown on the bar", "Absorbs", "Heal absorbs", "Heal prediction", "Maximum-health loss", "~How it fills",
             "Health change", "Gradient and gloss", "Opacity" },
-        switches = { ["Maximum-health loss"] = "tempMaxHealthEnabled" },
+        -- The switch is the only row left in Maximum-health loss. Its color is on the heading.
         styles = { ["Color"] = "color" },
     },
     {
@@ -71,22 +71,24 @@ Data.homes = {
         },
         switches = { ["Cooldown"] = "showcooldownswipe", ["Stack count"] = "showstacks", ["Duration bar"] = "showdurationbar" },
         styles = { ["Show as"] = "pick", ["Show only"] = "groupfilter" },
-        labels = { ["Show only"] = "Which buffs", ["Cooldown"] = "Cooldown swipe" },
+        labels = { ["Show only"] = "Which buffs" },
     },
     {
-        key = "Debuffs", sub = "Dispel border, color, icon", switch = "Debuffs",
+        key = "Debuffs", sub = "Which debuffs, order, icon look", switch = "Debuffs",
         tabs = {
             { label = "Debuffs", parts = { "Debuffs", "Auras" },
                 sections = { "+Show as", "+Show only", "Never show", "Blacklist", "Order", "~On the icon", "Cooldown", "Stack count", "Duration bar",
                     "~How they look", "Rows and place", "Icon look", "Bars: shape and icon" },
             },
-            { label = "Dispel", parts = { "Dispel", "Dispel Symbol", "Dispel Overlay", "Debuff Stripe" },
-                sections = { "+Dispel border", "Dispel color on the bar", "Dispel icon", "Debuff stripe" },
-            },
         },
         switches = { ["Cooldown"] = "showcooldownswipe", ["Stack count"] = "showstacks", ["Duration bar"] = "showdurationbar" },
         styles = { ["Show as"] = "pick", ["Show only"] = "groupfilter" },
-        labels = { ["Show only"] = "Which debuffs", ["Cooldown"] = "Cooldown swipe" },
+        labels = { ["Show only"] = "Which debuffs" },
+    },
+    {
+        -- Several independent switches (border, bar color, icon, stripe) and no key for all of them: the row counts what is on.
+        key = "Dispel", sub = "Border, color, icon, stripe", count = "dispel",
+        sections = { "+Dispel border", "Dispel color on the bar", "Dispel icon", "Debuff stripe" },
     },
     {
         key = "Status icons", sub = "Role, leader, ready check, AFK …", count = "status", style = "icons",
@@ -104,8 +106,7 @@ rules["Whole group"] = {
         .. "gf_layout.group.field.smallraidasparty gf_layout.group.scope.use_msuf_now gf_priority.group.overview.enabled "
         .. "gf_priority.group.selection.auto_tanks",
     ["Whole group/Rows and growth"] = "gf_layout.group.field.centersolo gf_layout.group.field.collapseemptygroups "
-        .. "gf_layout.group.field.growth.option.down gf_layout.group.field.growth.option.left gf_layout.group.field.growth.option.right "
-        .. "gf_layout.group.field.growth.option.up gf_layout.group.field.maxcolumns gf_layout.group.field.preserveraidgroups "
+        .. "gf_layout.group.field.growth gf_layout.group.field.maxcolumns gf_layout.group.field.preserveraidgroups "
         .. "gf_layout.group.field.reversefill gf_layout.group.field.spacing gf_layout.group.field.unitspercolumn "
         .. "gf_layout.group.sorting.class_priority.row.evoker gf_priority.group.placement.attach_gap gf_priority.group.placement.attach_offset "
         .. "gf_priority.group.placement.growth gf_priority.group.placement.mode gf_priority.group.placement.spacing "
@@ -263,20 +264,20 @@ rules["Corner indicators"] = {
         .. "gf_indicators.group.field.cilayer gf_indicators.group.field.cisize opt.colors.advanced.group.frame.color.ci.aggro.color",
 }
 rules["Debuff Stripe"] = {
-    ["Debuffs/Debuff stripe"] = "gf_bars.group.field.debuffstripeedge gf_bars.group.field.debuffstripeenabled "
+    ["Dispel/Debuff stripe"] = "gf_bars.group.field.debuffstripeedge gf_bars.group.field.debuffstripeenabled "
         .. "gf_bars.group.field.debuffstripeheight opt.colors.advanced.group.frame.alpha.debuff.stripe.alpha "
         .. "opt.colors.advanced.group.frame.color.debuff.stripe.color",
 }
 rules["Dispel Overlay"] = {
-    ["Debuffs/Dispel color on the bar"] = "gf_bars.group.field.@dispeloverlayalpha dispeloverlayenabled dispeloverlaylayer dispeloverlayonhealth "
+    ["Dispel/Dispel color on the bar"] = "gf_bars.group.field.@dispeloverlayalpha dispeloverlayenabled dispeloverlaylayer dispeloverlayonhealth "
         .. "dispeloverlaypreview dispeloverlaystyle dispeloverlaytrigger",
 }
 rules["Dispel Symbol"] = {
-    ["Debuffs/Dispel icon"] = "gf_bars.group.field.@dispelsymbolalpha dispelsymbolanchor dispelsymbolenabled dispelsymbolgrowth dispelsymbollayer "
+    ["Dispel/Dispel icon"] = "gf_bars.group.field.@dispelsymbolalpha dispelsymbolanchor dispelsymbolenabled dispelsymbolgrowth dispelsymbollayer "
         .. "dispelsymbolmode dispelsymbolsize dispelsymbolspacing dispelsymbolstyle dispelsymboltrigger",
 }
 rules["Dispel"] = {
-    ["Debuffs/Dispel border"] = "gf_auras.auras.group-style.lane.debuff.dispel-border-mode "
+    ["Dispel/Dispel border"] = "gf_auras.auras.group-style.lane.debuff.dispel-border-mode "
         .. "opt.bars.global.highlight.border.mode.dispel.outline.mode opt.bars.global.highlight.dispel.show.on "
         .. "opt.bars.global.highlight.dispel.trigger opt.bars.global.highlight.preview.dispel",
 }
@@ -353,7 +354,7 @@ rules["Text settings"] = {
 rules["Member frame"] = {
     ["Whole group/Size"] = "gf_layout.group.field.height gf_layout.group.field.width gf_priority.group.placement.height "
         .. "gf_priority.group.placement.width",
-    ["Whole group/Background"] = "opt.colors.advanced.group.frame.@alpha.dead.bg.a background.color.mode background.fill.mode color.bg "
+    ["Whole group/Background"] = "opt.colors.advanced.group.frame.@alpha.dead.bg.a background.color.mode background.fill.mode color.bg color.dead.bg "
         .. "state.dead.offline.enabled state.dead.offline.include.offline",
 }
 rules["Name"] = {

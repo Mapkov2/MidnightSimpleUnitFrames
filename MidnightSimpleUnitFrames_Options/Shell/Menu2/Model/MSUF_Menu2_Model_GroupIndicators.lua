@@ -353,17 +353,18 @@ end
 --- Profiles saved before the per-indicator split still store "DEFAULT"; resolve it through
 --- the runtime so the dropdown shows the style that is actually drawn rather than an entry
 --- the list no longer offers.
-function StatusIcons.CurrentIconStyle()
+local function ResolveStyle(inherit)
     local spec = CurrentGFStatusSpec()
     local key = spec and spec.iconStyle
     local resolved
-    local stored = key and Val(CurrentScope(), key, "DEFAULT") or "DEFAULT"
+    local stored = not inherit and key and Val(CurrentScope(), key, "DEFAULT") or "DEFAULT"
     if type(stored) == "string" and stored ~= "" and stored ~= "DEFAULT" then
         resolved = stored
     else
         local gf = GF()
         if spec and gf and type(gf.GetIndicatorIconStyle) == "function" then
-            local style, midnight = gf.GetIndicatorIconStyle(CurrentScope(), spec.value)
+            -- Without an indicator key the runtime resolves the inherited pack and its variant.
+            local style, midnight = gf.GetIndicatorIconStyle(CurrentScope(), not inherit and spec.value or nil)
             if type(style) == "string" and style ~= "" then
                 resolved = (midnight and type(gf.JoinIconStyle) == "function")
                     and gf.JoinIconStyle(style, true) or style
@@ -380,10 +381,16 @@ function StatusIcons.CurrentIconStyle()
     end
     return "BLIZZARD"
 end
+function StatusIcons.CurrentIconStyle() return ResolveStyle(false) end
 -- Status declarations share the selected-field binder with their own GP readers.
+local function WriteStatus(kind, key, value, ...)
+    local spec = CurrentGFStatusSpec()
+    if spec and key == spec.iconStyle and value == ResolveStyle(true) then value = "DEFAULT" end
+    return Set(kind, key, value, ...)
+end
 local STATUS_ROW_OPTIONS = Schema.GroupSelectedOptions({
     selected = CurrentGFStatusSpec, specs = GF_STATUS_ICON_SPECS, scope = CurrentScope, default = StatusIcons.SpecDefault,
-    bool = Bool, number = Num, value = Val, write = Set,
+    bool = Bool, number = Num, value = Val, write = WriteStatus,
     path = "status.selected.", meta = ControlMeta, stepMeta = StepMeta,
 })
 StatusIcons.RowOptions = STATUS_ROW_OPTIONS

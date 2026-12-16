@@ -1,4 +1,4 @@
--- The group editor keeps what 7.0's group pages offered: the toolbar Reset page that resets every group, the search hit that
+-- The group editor keeps what 7.0's group pages offered: the page reset that resets every group, the search hit that
 -- lands on the "+" tile of the Spell Icons workspace, and the warning colour of the Target Highlight outline note.
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
@@ -37,7 +37,7 @@ local fields = core.ProfileFields
 local factory = assert(fields.CopySnapshot(M.EnsureDB()))
 core.MSUF_CreateFactoryDefaultProfile = function() return assert(fields.CopySnapshot(factory)) end
 
--- 1. Reset page: one toolbar button, one confirmation, one undo step, every group back to defaults, the character's pins kept.
+-- 1. Reset page: one button, one confirmation, one undo step, every group back to defaults, the character's pins kept.
 local db = M.EnsureDB()
 local char = assert(core.Require("MSUF_GetCharKey", "group editor parity smoke")())
 local global = env.MSUF_GlobalDB
@@ -90,9 +90,22 @@ M.SyncExternalHistoryState()
 local ui = M.GroupEditor.Open("party")
 Check(ui and M.activeKey == "gf_editor", "Group Frames editor did not open")
 Fit(ui)
-local button = M.frame.status.resetPageButton
-Check(M.PageHasReset("gf_editor") and button:IsShown(), "the group editor offers no Reset page")
--- The toolbar tooltip says what the page reset covers; the breadcrumb would only name the page.
+-- The picture keeps only the scope reset in the header. Whole group now owns the page reset on homes.
+local toolbar = M.frame.status.resetPageButton
+local function HomeReset()
+    Check(M.PageHasReset("gf_editor") and ui.homes and not toolbar:IsShown(), "expected the reset in Whole group only")
+    local found
+    for _, b in ipairs(ui.homeActionButtons or {}) do
+        if b:IsVisible() and b._msuf2Label:GetText() == "Reset all groups" then
+            Check(not found and b:IsEnabled() and b.part.key == "Whole group", "duplicate, disabled or misplaced group reset")
+            found = b
+        end
+    end
+    Check(found, ui.scope .. " offers no Reset all groups")
+    return found
+end
+local button = HomeReset()
+-- The tooltip still says what the page reset covers.
 local shown, tooltip = {}, env.GameTooltip
 function tooltip:SetOwner() end
 function tooltip:SetText(text) shown[#shown + 1] = text end
@@ -101,12 +114,13 @@ function tooltip:Show() end
 World.FireScript(button, "OnEnter")
 Check(shown[2] == "Resets every group (Party, Raid, Mythic Raid, Priority) after you confirm and keeps your Priority pins.",
     "the Reset page tooltip does not say what the group reset covers: " .. table.concat(shown, " | "))
--- The header resets one group, so the toolbar names all of them; other pages keep "Reset page".
+-- The header resets one group, so this action names all of them. Other pages keep "Reset page".
 Check(button._msuf2Label:GetText() == "Reset all groups" and shown[1] == "Reset all groups",
-    "the group editor's toolbar reset does not say Reset all groups: " .. tostring(button._msuf2Label:GetText()))
+    "the group editor's reset does not say Reset all groups: " .. tostring(button._msuf2Label:GetText()))
 -- The reset belongs to the whole of Group Frames: another scope's tab and a part of the priority frames keep the button.
-Check(ui:SetScope("priority") and button:IsShown(), "the Priority frames lost the Reset page")
-Check(ui:SetScope("raid") and button:IsShown(), "the Raid scope lost the Reset page")
+Check(ui:SetScope("priority") and HomeReset(), "the Priority frames lost the Reset page")
+Check(ui:SetScope("raid"), "the Raid scope did not open")
+button = HomeReset()
 Check(not ui.resetPart or not ui.resetPart:IsShown(), "a part that holds no changed value offers a per-part reset")
 local prompt
 M.ShowPrompt = function(name, notice) prompt = { name = name, notice = notice } return true end
@@ -134,7 +148,7 @@ CheckAll(AllDefault, "the reset left a group setting changed")
 Check(#pins == 2 and pins[1].name == "Alpha-Realm" and pins[2].guid == "Player-2" and global.char[char].priorityFrames.pins == pins,
     "the reset touched the character's Priority pins")
 Check(global.char.OtherCharacter.priorityFrames.pins[1].name == "Separate-Realm", "the reset touched another character's pins")
-Check(M.activeKey == "gf_editor" and M.cache.gf_editor.editorUI.body:IsVisible() and button:IsShown(), "the reset left the group editor")
+Check(M.activeKey == "gf_editor" and M.cache.gf_editor.editorUI.body:IsVisible() and HomeReset(), "the reset left the group editor")
 Check(M.Undo(), "the reset has no undo step")
 Settle()
 CheckAll(AllEdited, "one Undo did not bring back every group")
@@ -213,6 +227,7 @@ Check(note and note:IsShown() and note:GetText():find("The frame outline can cov
 Check(Painted(note, warning), "the Target Highlight outline note is not drawn in the warning colour")
 -- The note label is pooled: a plain note on the next part must not keep the warning colour.
 ui:SetScope("pets")
+Check(toolbar:IsVisible() and toolbar:IsEnabled() and toolbar._msuf2Label:GetText() == "Reset all groups", "Pets lost the toolbar reset")
 core.GF.GetConf("party").enabled = false
 ui:SelectPart("party")
 Fit(ui)
@@ -223,6 +238,7 @@ Check(plain and plain:IsShown() and plain:GetText() == M.Tr("Enable the group to
 Check(not Painted(plain, warning), "the plain group note kept the warning colour")
 party.enabled = true
 ui:SetScope("party")
+Check(not toolbar:IsShown(), "the Pets toolbar reset stayed on Party")
 ui:SelectPart("Target Highlight")
 Fit(ui)
 Check(Painted(ui.actionsNote, warning), "the warning colour did not come back with the outline note")

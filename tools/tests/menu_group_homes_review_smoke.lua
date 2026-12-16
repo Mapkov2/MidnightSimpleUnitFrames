@@ -7,7 +7,7 @@
 --  5 a search on a status icon's setting scrolls to that row inside the tiles;
 --  6 a search on another kind's "by me" filter keeps the picked kind's own "Only cast by me" switch;
 --  7 another status icon in focus drops the last one's off note and measures the tiles again;
---  8 the Cooldown section switch says what it switches (the swipe);
+--  8 the Cooldown heading carries the swipe switch;
 --  10 the health color tiles paint the group's own colors.
 -- (9, the first visit of Member targets, is menu_editor_ops_budget_smoke's partCold.)
 local root, client = ...
@@ -157,16 +157,19 @@ do
     checked = checked + 1
 end
 
--- 8 The Cooldown switch in the Buffs and Debuffs sections names the swipe it switches.
+-- 8 The Party picture calls the section Cooldown. Its switch still controls the swipe alone.
 do
     for _, key in ipairs({ "Buffs", "Debuffs" }) do
         Homes.Open(ui, key)
         mw:RunTimers()
         local label
         for _, entry in ipairs(ui.entries) do
-            if entry.section and entry.switch and (entry.switch.savedKey or ""):find("showCooldownSwipe$") then label = entry.label end
+            if entry.section and entry.switch and (entry.switch.savedKey or ""):find("showCooldownSwipe$") then
+                assert(not label and entry.focusPart.key == key, "party " .. key .. ": duplicate or misplaced swipe switch")
+                label = entry.label
+            end
         end
-        assert(label == "Cooldown swipe", "party " .. key .. ": the swipe's section switch is labelled " .. tostring(label))
+        assert(label == "Cooldown", "party " .. key .. ": the swipe's section switch is labelled " .. tostring(label))
     end
     checked = checked + 1
 end
@@ -212,17 +215,42 @@ if status and status.style and M.EditorTiles then
             local note = ui.actionsNote
             return note and Visible(note) and note:GetText() or ""
         end
+        local grid = assert(TileHolder("tiles:Status icons/icons:"))
+        local top = assert(grid._msuf2AtY)
         assert(Note():find("Assist", 1, true), "party: Assist off in focus says no off note (" .. Note() .. ")")
         Homes.Focus(ui, role)
         mw:RunTimers()
         local text = Note()
         assert(not text:find("Assist", 1, true), "party: Role Icon in focus still says " .. text)
         local holder = TileHolder("tiles:Status icons/icons:")
+        assert(holder == grid and holder._msuf2AtY == top, "party: the off note shifted the status tiles")
         local bottom = (holder._msuf2AtY or 0) + holder:GetHeight()
         assert(ui.inspectorChild:GetHeight() + 1 >= bottom,
             ("party: the column is %d tall, its tiles end at %d"):format(ui.inspectorChild:GetHeight(), bottom))
         gadapter.SetPresence(assist, "party", wasAssist)
         gadapter.SetPresence(role, "party", wasRole)
+        mw:RunTimers()
+        checked = checked + 1
+    end
+    -- 25 The check on a group indicator's tile reads the editor again (the home's count, the rows that wait for it), as the
+    -- indicator's list switch does: every group row's write ends in the group editor's AfterWrite.
+    if role and role.presence then
+        Homes.Open(ui, "Status icons")
+        mw:RunTimers()
+        local holder, tile = assert(TileHolder("tiles:Status icons/icons:"), "party: no indicator tiles"), nil
+        for _, entry in ipairs(holder.entries) do
+            if entry.body and holder.partOf[entry.status] == role then tile = entry end
+        end
+        local check, was = assert(tile, "party: no Role icon tile").widget, gadapter.Presence(role, "party")
+        local refresh, refreshed = ui.RefreshSelection, 0
+        ui.RefreshSelection = function(...) refreshed = refreshed + 1 return refresh(...) end
+        check:Click("LeftButton")
+        mw:RunTimers()
+        ui.RefreshSelection = refresh
+        assert(gadapter.Presence(role, "party") ~= was, "party: the Role icon tile's check did not write")
+        assert(refreshed > 0, "party: the Role icon tile's check left the editor unread")
+        gadapter.SetPresence(role, "party", was)
+        ui:RefreshSelection()
         mw:RunTimers()
         checked = checked + 1
     end
@@ -318,23 +346,27 @@ local function OpenPicker(button)
     M.Widgets.OpenColorContextPicker = open
     return assert(panel, "the color picker did not open")
 end
--- A color row of the open editor, revealed: its swatch.
-local function SwatchOf(editor, match, where)
+-- A reveal selects the requested color behind its section dots.
+local function DotsOf(editor, match, where)
     for _, part in ipairs(editor.parts) do
         local s = Setting(part, match)
         if s and editor:Reveal(editor.scope, part.key, s) then
             mw:RunTimers()
-            return assert(editor.unitEditorWidgets[s.key], where .. ": no swatch"), s
+            local dots = assert(editor.colorDots[s], where .. ": no dots")
+            assert(Visible(dots) and dots:IsEnabled() and dots.dots.offered[s], where .. ": inaccessible picker")
+            assert(not (editor.unitEditorWidgets[s.key] and Visible(editor.unitEditorWidgets[s.key])), where .. ": stray color row")
+            return dots, s
         end
     end
     error(where .. ": no color row")
 end
 -- Cancel on a color the group inherits keeps its fields absent and leaves no Undo step.
-local function CancelKeepsAbsent(swatch, conf, keys, where)
+local function CancelKeepsAbsent(dots, conf, keys, where)
     M.ClearHistory()
     local count = M.GetHistoryState().undoCount
-    local picker = OpenPicker(swatch)
-    picker:SetOwner(assert(picker.owners[1], where .. ": the picker has no color"))
+    local picker = OpenPicker(dots)
+    local row = assert(dots.dots.ui.inspectedSetting)
+    assert(picker.owner and picker.owner._msuf2ColorLabel == row.label, where .. ": wrong initial color")
     picker:Apply(.12, .34, .56)
     picker:Finish(true)
     for _, key in ipairs(keys) do assert(conf[key] == nil, where .. ": Cancel wrote " .. key .. " = " .. tostring(conf[key])) end
@@ -348,24 +380,23 @@ do
     conf.gfBarMode, conf.gfUnifiedR, conf.gfUnifiedG, conf.gfUnifiedB = "unified", nil, nil, nil
     mw.core.GF.InvalidateConfCache()
     Refresh()
-    local swatch = SwatchOf(ui, function(s) return s.label == "Health bar color" end, "party health color")
-    CancelKeepsAbsent(swatch, conf, { "gfUnifiedR", "gfUnifiedG", "gfUnifiedB" }, "party health color")
+    local dots = DotsOf(ui, function(s) return s.label == "Health bar color" end, "party health color")
+    CancelKeepsAbsent(dots, conf, { "gfUnifiedR", "gfUnifiedG", "gfUnifiedB" }, "party health color")
 end
 
 -- 16 A color confirmed in the picker repaints its mode's tile at once, with no other refresh.
 do
     local conf = db.gf_party
-    local swatch = SwatchOf(ui, function(s) return s.label == "Health bar color" end, "party health color")
-    local holder = swatch
-    while holder and holder.style ~= "color" do holder = holder:GetParent() end
+    local dots = DotsOf(ui, function(s) return s.label == "Health bar color" end, "party health color")
+    local holder = TileHolder("tiles:Health bar//Color:")
     local tile
-    for _, e in ipairs(assert(holder, "party: the health color swatch is in no tile group").entries) do
+    for _, e in ipairs(assert(holder, "party: no health color mode tiles").entries) do
         for _, button in ipairs(e.widget and e.widget.buttons or {}) do
             if type(button._msuf2Value) == "string" and button._msuf2Value:lower() == conf.gfBarMode then tile = button end
         end
     end
-    local picker = OpenPicker(swatch)
-    picker:SetOwner(assert(picker.owners[1], "party health color: the picker has no color"))
+    local picker = OpenPicker(dots)
+    assert(picker.owner and picker.owner._msuf2ColorLabel == "Health bar color")
     picker:Apply(1, 0, 1)
     picker:Finish(false)
     local r, g, b = assert(tile, "party: no tile for " .. tostring(conf.gfBarMode)).sample.fill:GetVertexColor()
@@ -402,13 +433,13 @@ do
     end
     assert(tile, "party: no By health tile")
     local function Low(s) return (s.control or ""):find("group%.frame%.color%.health%.gradient%.low$") ~= nil end
-    local swatch = SwatchOf(ui, Low, "party gradient low")
-    CancelKeepsAbsent(swatch, conf, { "healthGradientLowR", "healthGradientLowG", "healthGradientLowB" }, "party gradient low")
+    local dots = DotsOf(ui, Low, "party gradient low")
+    CancelKeepsAbsent(dots, conf, { "healthGradientLowR", "healthGradientLowG", "healthGradientLowB" }, "party gradient low")
     local low, seen = tile.sample.low, nil
     local paint = low.SetGradient
     low.SetGradient = function(self, orientation, a, z) seen = a return paint(self, orientation, a, z) end
-    local picker = OpenPicker(swatch)
-    picker:SetOwner(assert(picker.owners[1], "party gradient low: the picker has no color"))
+    local picker = OpenPicker(dots)
+    assert(#picker.owners == 3 and picker.owner._msuf2ColorLabel == "Low", "gradient dots missed the Low stop")
     picker:Apply(0, 0, 1)
     picker:Finish(false)
     low.SetGradient = paint
@@ -429,8 +460,10 @@ do
     mw.core.GF.InvalidateConfCache()
     ui:RefreshSelection()
     mw:RunTimers()
-    local swatch = SwatchOf(ui, function(s) return s.label == "Health bar color" end, "party dark color")
-    local r, g, b = swatch._msuf2CommandAction.get()
+    local dots = DotsOf(ui, function(s) return s.label == "Health bar color" end, "party dark color")
+    local picker = OpenPicker(dots)
+    local r, g, b = picker.owner:GetRGB()
+    picker:Finish(true)
     assert(math.abs(r - 0.31) < 0.01 and math.abs(g - 0.42) < 0.01 and math.abs(b - 0.53) < 0.01,
         ("party: the Dark color picker reads %.2f %.2f %.2f, not the shared 0.31 0.42 0.53"):format(r, g, b))
     checked = checked + 1
@@ -446,10 +479,12 @@ local outlineColor = function(s) return (s.control or ""):find("appearance%.baro
 do
     local conf = mw.core.GF.GetPriorityConf()
     conf.barOutlineColor = nil
-    local swatch = SwatchOf(priority, outlineColor, "priority outline color")
-    CancelKeepsAbsent(swatch, conf, { "barOutlineColor" }, "priority outline color")
-    -- 13 Its swatch is a color, not an opacity: the Opacity row next to it sets that (a fourth channel had no writer).
-    assert(select(4, swatch._msuf2CommandAction.get()) == nil, "priority outline color: the swatch reads an opacity it cannot write")
+    local dots = DotsOf(priority, outlineColor, "priority outline color")
+    CancelKeepsAbsent(dots, conf, { "barOutlineColor" }, "priority outline color")
+    -- Opacity has a separate row. The picker must not offer a fourth channel.
+    local picker = OpenPicker(dots)
+    assert(not picker.owner._msuf2ColorHasOpacity and not picker.owner._msuf2GetColorOpacity, "Priority offers an unwritable opacity")
+    picker:Finish(true)
     checked = checked + 1
 end
 -- 14 Borders and highlights on Priority (no Target Highlight there) focuses its outline, not the Whole group's spacing.
@@ -462,11 +497,9 @@ do
 end
 -- 19 Its Colors button, opened and cancelled, keeps that focus: Reset stays the outline's.
 do
-    local button
-    for _, b in ipairs(priority.homeActionButtons or {}) do
-        if b.action and b.action.palette then button = b end
-    end
-    local picker = OpenPicker(assert(button, "priority: Borders and highlights has no Colors button"))
+    local button = assert(priority.homeDotButtons[1], "priority: no outline dots")
+    assert(button.dots.part.key == "Frame Outline" and Visible(button))
+    local picker = OpenPicker(button)
     picker:Finish(true)
     mw:RunTimers()
     assert(priority.inspectedKey == "Frame Outline", "priority: Colors moved the focus to " .. tostring(priority.inspectedKey))
@@ -482,15 +515,21 @@ for _, scope in ipairs({ "party", "raid", "mythicraid" }) do
         editor.inspectorPanel:SetSize(380, 2400)
         assert(Homes.Open(editor, "Borders and highlights"))
         mw:RunTimers()
-        local focus, button = editor.inspectedKey, nil
-        for _, b in ipairs(editor.homeActionButtons or {}) do if b.action and b.action.palette then button = b end end
-        if button then
+        local function CancelAt(part, focus)
+            assert(editor.inspectedKey == focus, scope .. ": wrong focus before Colors")
+            local button
+            for _, b in ipairs(editor.homeDotButtons) do if b.dots.part.key == part then button = b end end
+            assert(button and Visible(button) and button:IsEnabled(), scope .. ": missing dots for " .. part)
             local picker = OpenPicker(button)
             picker:Finish(true)
             mw:RunTimers()
-            assert(editor.inspectedKey == focus, scope .. ": Colors moved the focus from " .. tostring(focus) .. " to " .. tostring(editor.inspectedKey))
+            assert(editor.inspectedKey == focus, scope .. ": Colors moved the focus from " .. focus .. " to " .. tostring(editor.inspectedKey))
             checked = checked + 1
         end
+        CancelAt("Whole group", "Target Highlight")
+        assert(Homes.Open(editor, "Whole group"))
+        mw:RunTimers()
+        CancelAt("Member frame", "Whole group")
     end
 end
 
@@ -518,9 +557,9 @@ local function Gradients(tile, act)
     return count, last
 end
 local function PickLow(editor, r, g, b)
-    local swatch = SwatchOf(editor, function(s) return (s.control or ""):find("group%.frame%.color%.health%.gradient%.low$") ~= nil end, "low stop")
-    local picker = OpenPicker(swatch)
-    picker:SetOwner(assert(picker.owners[1], "low stop: the picker has no color"))
+    local dots = DotsOf(editor, function(s) return (s.control or ""):find("group%.frame%.color%.health%.gradient%.low$") ~= nil end, "low stop")
+    local picker = OpenPicker(dots)
+    assert(#picker.owners == 3 and picker.owner._msuf2ColorLabel == "Low", "wrong gradient stop")
     picker:Apply(r, g, b)
     picker:Finish(false)
 end
@@ -549,7 +588,7 @@ do
     checked = checked + 1
 end
 
--- 23 Same as All frames on By health: Party's Low stop repaints that tile too.
+-- 23 Inherited By health still repaints its sample. The inheritance link carries no duplicate sample.
 do
     db.gf_party.gfBarMode = nil
     db.general.barMode = "gradient"
@@ -558,7 +597,9 @@ do
     local party = Rows.Open(mw, "party")
     party:RefreshSelection()
     mw:RunTimers()
-    local tile = assert(ModeTile(party, "global"), "party: no Same as All frames tile")
+    local link = assert(ModeTile(party, "global"), "party: no inheritance link")
+    assert(link._msuf2IsLink and link._msuf2LinkOn and not link.sample, "party: inherited mode is still a sample tile")
+    local tile = assert(ModeTile(party, "gradient"), "party: no By health sample")
     local count, first = Gradients(tile, function() PickLow(party, 1, 0, 1) end)
     assert(count > 0, "party: Same as All frames keeps the old gradient")
     local r, g, b = RGB(first)
@@ -576,14 +617,141 @@ do
     party:RefreshSelection()
     mw:RunTimers()
     local tile = assert(ModeTile(party, "gradient"), "party: no By health tile")
-    local swatch = SwatchOf(party, function(s) return s.label == "Health bar color" end, "party health color")
+    local dots = DotsOf(party, function(s) return s.label == "Health bar color" end, "party health color")
     local count = Gradients(tile, function()
-        local picker = OpenPicker(swatch)
-        picker:SetOwner(assert(picker.owners[1], "party health color: the picker has no color"))
+        local picker = OpenPicker(dots)
+        assert(picker.owner and picker.owner._msuf2ColorLabel == "Health bar color")
         for i = 1, 10 do picker:Apply(i / 10, .5, .5) end
         picker:Finish(false)
     end)
     assert(count == 0, "party: ten One color drags repainted the By health sample " .. count .. " times")
+    checked = checked + 1
+end
+
+-- Both outline shortcuts sit to the left of the dots, outside the heading switch's hit area.
+do
+    local party = Rows.Open(mw, "party")
+    assert(Homes.Open(party, "Borders and highlights"))
+    mw:RunTimers()
+    local wanted = { ["Focus highlight"] = true, ["Border around the group"] = true }
+    for _, entry in ipairs(party.entries) do
+        if wanted[entry.label] then
+            local head = assert(party.currentRows.disclosures[entry.heading])
+            local dots, switch = assert(entry.dots), assert(head.presence)
+            local gear = assert(dots._msuf2OutlineGear)
+            assert(Visible(gear) and Visible(switch), entry.label .. ": hidden gear or switch")
+            local _, anchor, _, offset = gear:GetPoint(1)
+            assert(anchor == dots and offset < 0)
+            local left = party.inspectWidth - dots:GetWidth() + offset - gear:GetWidth()
+            local right = head:GetWidth() + select(4, switch:GetPoint(1))
+            assert(left > right, ("%s: gear overlaps switch by %d px"):format(entry.label, right - left))
+            wanted[entry.label] = nil
+        end
+    end
+    assert(not next(wanted), "missing outline headings")
+    checked = checked + 1
+end
+
+-- A saved Party color has one picker and a separate link for reset, copy and promotion.
+local function CheckOverride(label, domain, name)
+    local party = Rows.Open(mw, "party")
+    local dots, setting = DotsOf(party, function(s) return s.label == label end, label)
+    local function Color() return mw.core.GF.GetCompiledSpec("party")[domain] end
+    local before = Color()
+    local r, g, b = before.r, before.g, before.b
+    local picker = OpenPicker(dots)
+    assert(picker.owner._msuf2ColorLabel == name, label .. ": wrong picker")
+    picker:Apply(.21, .43, .65)
+    picker:Finish(false)
+    mw:RunTimers()
+    local color = Color()
+    assert(color.r == .21 and color.g == .43 and color.b == .65, label .. ": wrong compiled color")
+    local row = assert(party.currentRows.widgets["own:" .. setting.key], label .. ": missing All frames row")
+    assert(Visible(row.styleDefault) and not row.ownWidget:IsShown(), label .. ": hidden link or duplicate picker")
+    World.FireScript(row.styleDefault, "OnClick", "RightButton")
+    mw:RunTimers()
+    assert(Visible(row.styleCopy) and Visible(row.styleApplyAll), label .. ": missing override actions")
+    World.FireScript(row.styleDefault, "OnClick", "LeftButton")
+    mw:RunTimers()
+    color = Color()
+    assert(color.r == r and color.g == g and color.b == b and not Visible(row), label .. ": reset failed")
+    checked = checked + 1
+end
+CheckOverride("Frame Outline Color", "border", "Outline color")
+CheckOverride("Maximum Health Loss Color", "tempMaxHealth", "Loss color")
+
+-- A Level Text pick, including Cancel, belongs to exactly one raid.
+local function CheckLevel(scope, other)
+    local conf, sibling = db["gf_" .. scope], db["gf_" .. other]
+    for _, group in ipairs({ conf, sibling }) do
+        group.enabled, group.levelTextDifficultyColor = true, false
+        group.fontOverride, group.useGlobalFontColor, group.fontStyle = true, false, nil
+        group.fontG, group.fontB = .35, .46
+    end
+    conf.fontR, sibling.fontR = .73, .28
+    mw.core.GF.InvalidateConfCache()
+    mw.core.GF.InvalidateCompiledSpecs()
+    local editor = Rows.Open(mw, scope, "Level Text")
+    local part = assert(editor.partByKey["Level Text"])
+    if not gadapter.Presence(part, scope) then assert(gadapter.SetPresence(part, scope, true)) end
+    editor:RefreshSelection()
+    mw:RunTimers()
+    local picker = OpenPicker(assert(editor.homeStatusDots))
+    assert(picker.owner._msuf2ColorLabel == "Group font color" and picker.owner:GetRGB() == .73, scope .. ": wrong Level Text color")
+    local function Red(kind) return mw.core.GF.GetCompiledSpec(kind).textColor.r end
+    picker:Apply(.51, .62, .83)
+    mw:RunTimers()
+    assert(Red(scope) == .51 and Red(other) == .28 and sibling.fontR == .28, scope .. ": crossed raid scopes")
+    sibling.fontR = .19
+    mw.core.GF.InvalidateConfCache()
+    mw.core.GF.InvalidateCompiledSpecs(other)
+    picker:Finish(true)
+    mw:RunTimers()
+    assert(Red(scope) == .73 and Red(other) == .19 and sibling.fontR == .19, scope .. ": Cancel restored the wrong raid")
+    checked = checked + 1
+end
+if mw.world.flavor == "Mainline" then CheckLevel("mythicraid", "raid") end
+CheckLevel("raid", "mythicraid")
+
+-- Returning to All frames releases the local fixed color in the same history step as the mode.
+do
+    local conf, general = db.gf_party, db.general
+    general.barMode, general.unifiedBarR, general.unifiedBarG, general.unifiedBarB = "unified", .31, .42, .53
+    conf.gfBarMode, conf.gfUnifiedR, conf.gfUnifiedG, conf.gfUnifiedB = "unified", .76, .64, .29
+    conf.gfDarkR, conf.gfDarkG, conf.gfDarkB = .72, .56, .34
+    mw.core.UF.Config.RefreshSettingsCache()
+    mw.core.GF.InvalidateConfCache()
+    local party = Rows.Open(mw, "party", "Health")
+    party:RefreshSelection()
+    mw:RunTimers()
+    local function CheckHealth(r, g, b)
+        local health = mw.core.GF.GetCompiledSpec("party").health
+        assert(health.mode == "unified" and health.r == r and health.g == g and health.b == b,
+            ("party: expected %.2f %.2f %.2f, compiled %s %.2f %.2f %.2f"):format(r, g, b, health.mode, health.r, health.g, health.b))
+    end
+    CheckHealth(.76, .64, .29)
+    M.ClearHistory()
+    local link = assert(ModeTile(party, "global"))
+    assert(not link._msuf2LinkOn)
+    link:Click("LeftButton")
+    mw:RunTimers()
+    assert(link._msuf2LinkOn and db.gf_party.gfBarMode == nil)
+    CheckHealth(.31, .42, .53)
+    assert(M.GetHistoryState().undoCount == 1 and M.Undo(), "party: inheritance was not one step")
+    mw:RunTimers()
+    assert(db.gf_party.gfBarMode == "unified")
+    CheckHealth(.76, .64, .29)
+    assert(M.Redo())
+    mw:RunTimers()
+    CheckHealth(.31, .42, .53)
+    -- Inheritance follows subsequent shared changes, including a change to the other fixed mode.
+    general = db.general
+    general.barMode, general.darkBarR, general.darkBarG, general.darkBarB = "dark", .11, .13, .15
+    mw.core.UF.Config.RefreshSettingsCache()
+    mw.core.GF.InvalidateCompiledSpecs()
+    local health = mw.core.GF.GetCompiledSpec("party").health
+    assert(health.mode == "dark" and health.r == .11 and health.g == .13 and health.b == .15, "party: inherited mode kept local Dark")
+    assert(db.gf_party.gfUnifiedR == .76 and db.gf_party.gfDarkR == .72, "party: inheritance lost the local swatches")
     checked = checked + 1
 end
 

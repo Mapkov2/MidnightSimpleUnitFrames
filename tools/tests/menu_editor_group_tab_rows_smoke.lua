@@ -1,4 +1,4 @@
--- Every group tab holds the buttons and drag rows of the group page, as the page showed them for every group: the four growth tiles, the
+-- Every group tab holds the buttons and drag rows of the group page, as the page showed them for every group: the four growth choices, the
 -- class and role priority rows, the custom anchor's Pick and Clear, and Use MSUF. Each writes the saved key of the group its tab shows and
 -- nothing else. The catalog generator once gave each of them one home, the tab whose key sorts first: Mythic raid, a tab only Mainline has.
 local root, client = ...
@@ -70,8 +70,24 @@ for _, name in ipairs(groups) do
     conf.enabled, conf.sortMode, conf.sortClassPriority = true, "ROLE", true
     for _, value in ipairs({ "DOWN", "UP", "RIGHT", "LEFT" }) do
         Set("growth", value == "DOWN" and "UP" or "DOWN")
-        local tail = "field.growth.option." .. value:lower()
-        assert(Writes("growth", tail, Click("Whole group", tail)) == value, tail .. " set another direction on " .. group)
+        local tail = "field.growth"
+        local segment = Row("Whole group", tail)
+        assert(segment._msuf2ControlKind == "segment" and #segment.buttons == 4, group .. ": expected four growth choices")
+        local alias = "menu2.gf_layout.group.field.growth.option." .. value:lower()
+        assert(M.EditorPilot.RevealResult("gf_layout", { controlId = alias, settingKey = "gf_" .. group .. ".growth" }))
+        w:RunTimers()
+        assert(ui.scope == group and ui.unitEditorWidgets[alias] == segment and segment:IsVisible(), group .. ": missing growth route " .. alias)
+        local function Choose()
+            for _, button in ipairs(segment.buttons) do
+                if button._msuf2Value == value then
+                    assert(button:IsVisible() and button:IsEnabled(), group .. ": hidden growth choice " .. value)
+                    return button:Click("LeftButton")
+                end
+            end
+        end
+        local history = M.GetHistoryState().undoCount
+        assert(Writes("growth", tail, Choose) == value, tail .. " set another direction on " .. group)
+        assert(M.GetHistoryState().undoCount == history + 1, group .. ": one direction must be one undo step")
     end
     local listed = {}
     for _, part in ipairs(ui.parts) do

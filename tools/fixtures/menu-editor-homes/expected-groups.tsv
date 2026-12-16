@@ -7,10 +7,7 @@ Whole group	gf_layout.group.field.centersolo	centerSolo	Whole group		Rows and gr
 Whole group	gf_layout.group.field.collapseemptygroups	collapseEmptyGroups	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
 Whole group	opt.bars.global.slanted.direction	slantedBarDirection	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
 Whole group	gf_layout.group.basics.frame_provider	blizzardFallbackMode	Whole group		On and off	1 2 3 5 6 8 9 11 12 14 15
-Whole group	gf_layout.group.field.growth.option.down	growth	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
-Whole group	gf_layout.group.field.growth.option.left	growth	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
-Whole group	gf_layout.group.field.growth.option.right	growth	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
-Whole group	gf_layout.group.field.growth.option.up	growth	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
+Whole group	gf_layout.group.field.growth	growth	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
 Whole group	gf_layout.group.field.maxcolumns	maxColumns	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
 Whole group	gf_layout.group.field.preserveraidgroups	preserveRaidGroups	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
 Whole group	gf_layout.group.field.reversefill	reverseFill	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
@@ -366,33 +363,33 @@ Corner indicators	gf_indicators.group.corner.alpha	ciAlpha	Buffs	Corners	Corner 
 Corner indicators	opt.colors.advanced.group.frame.color.ci.aggro.color	ciAggroColorR	Buffs	Corners	Corner icons	1 2 3 5 6 8 9 11 12 14 15
 Corner indicators	gf_indicators.group.field.cilayer	ciLayer	Buffs	Corners	Corner icons	1 2 3 5 6 8 9 11 12 14 15
 Corner indicators	gf_indicators.group.field.cisize	ciSize	Buffs	Corners	Corner icons	1 2 3 5 6 8 9 11 12 14 15
-Debuff Stripe	gf_bars.group.field.debuffstripeenabled	debuffStripeEnabled	Debuffs	Dispel	Debuff stripe	1 2 3 5 6 8 9 11 12 14 15
-Debuff Stripe	gf_bars.group.field.debuffstripeedge	debuffStripeEdge	Debuffs	Dispel	Debuff stripe	1 2 3 5 6 8 9 11 12 14 15
-Debuff Stripe	opt.colors.advanced.group.frame.color.debuff.stripe.color	debuffStripeColorR	Debuffs	Dispel	Debuff stripe	1 2 3 5 6 8 9 11 12 14 15
-Debuff Stripe	opt.colors.advanced.group.frame.alpha.debuff.stripe.alpha	debuffStripeAlpha	Debuffs	Dispel	Debuff stripe	1 2 3 5 6 8 9 11 12 14 15
-Debuff Stripe	gf_bars.group.field.debuffstripeheight	debuffStripeHeight	Debuffs	Dispel	Debuff stripe	1 2 3 5 6 8 9 11 12 14 15
-Dispel Overlay	gf_bars.group.field.dispeloverlayenabled	dispelOverlayEnabled	Debuffs	Dispel	Dispel color on the bar	1 2 3 5 6 8 9 11 12 14 15
-Dispel Overlay	gf_bars.group.field.dispeloverlaytrigger	dispelOverlayTrigger	Debuffs	Dispel	Dispel color on the bar	1 2 3 5 6 8 9 11 12 14 15
-Dispel Overlay	gf_bars.group.field.dispeloverlaystyle	dispelOverlayStyle	Debuffs	Dispel	Dispel color on the bar	1 2 3 5 6 8 9 11 12 14 15
-Dispel Overlay	gf_bars.group.field.dispeloverlaypreview	dispelOverlayPreview	Debuffs	Dispel	Dispel color on the bar	1 2 3 5 6 8 9 11 12 14 15
-Dispel Overlay	gf_bars.group.field.dispeloverlayonhealth	dispelOverlayOnHealth	Debuffs	Dispel	Dispel color on the bar	1 2 3 5 6 8 9 11 12 14 15
-Dispel Overlay	gf_bars.group.field.dispeloverlayalpha	dispelOverlayAlpha	Debuffs	Dispel	Dispel color on the bar	1 2 3 5 6 8 9 11 12 14 15
-Dispel Overlay	gf_bars.group.field.dispeloverlaylayer	dispelOverlayLayer	Debuffs	Dispel	Dispel color on the bar	1 2 3 5 6 8 9 11 12 14 15
-Dispel Symbol	gf_bars.group.field.dispelsymbolenabled	dispelSymbolEnabled	Debuffs	Dispel	Dispel icon	1 2 3 5 6 8 9 11 12 14 15
-Dispel Symbol	gf_bars.group.field.dispelsymbolgrowth	dispelSymbolGrowth	Debuffs	Dispel	Dispel icon	1 2 3 5 6 8 9 11 12 14 15
-Dispel Symbol	gf_bars.group.field.dispelsymbolmode	dispelSymbolMode	Debuffs	Dispel	Dispel icon	1 2 3 5 6 8 9 11 12 14 15
-Dispel Symbol	gf_bars.group.field.dispelsymboltrigger	dispelSymbolTrigger	Debuffs	Dispel	Dispel icon	1 2 3 5 6 8 9 11 12 14 15
-Dispel Symbol	gf_bars.group.field.dispelsymbolstyle	dispelSymbolStyle	Debuffs	Dispel	Dispel icon	1 2 3 5 6 8 9 11 12 14 15
-Dispel Symbol	gf_bars.group.field.dispelsymbolalpha	dispelSymbolAlpha	Debuffs	Dispel	Dispel icon	1 2 3 5 6 8 9 11 12 14 15
-Dispel Symbol	gf_bars.group.field.dispelsymbollayer	dispelSymbolLayer	Debuffs	Dispel	Dispel icon	1 2 3 5 6 8 9 11 12 14 15
-Dispel Symbol	gf_bars.group.field.dispelsymbolanchor	dispelSymbolAnchor	Debuffs	Dispel	Dispel icon	1 2 3 5 6 8 9 11 12 14 15
-Dispel Symbol	gf_bars.group.field.dispelsymbolsize	dispelSymbolSize	Debuffs	Dispel	Dispel icon	1 2 3 5 6 8 9 11 12 14 15
-Dispel Symbol	gf_bars.group.field.dispelsymbolspacing	dispelSymbolSpacing	Debuffs	Dispel	Dispel icon	1 2 3 5 6 8 9 11 12 14 15
-Dispel	opt.bars.global.highlight.dispel.show.on	dispelBorderShowOn	Debuffs	Dispel	Dispel border	1 2 3 5 6 8 9 11 12 14 15
-Dispel	opt.bars.global.highlight.border.mode.dispel.outline.mode	dispelOutlineMode	Debuffs	Dispel	Dispel border	1 2 3 5 6 8 9 11 12 14 15
-Dispel	opt.bars.global.highlight.preview.dispel	dispelBorderTest	Debuffs	Dispel	Dispel border	1 2 3 5 6 8 9 11 12 14 15
-Dispel	opt.bars.global.highlight.dispel.trigger	dispelBorderTrigger	Debuffs	Dispel	Dispel border	1 2 3 5 6 8 9 11 12 14 15
-Dispel	gf_auras.auras.group-style.lane.debuff.dispel-border-mode	dispelBorderMode	Debuffs	Dispel	Dispel border	1 2 3 5 6 8 9 11 12 14 15
+Debuff Stripe	gf_bars.group.field.debuffstripeenabled	debuffStripeEnabled	Dispel		Debuff stripe	1 2 3 5 6 8 9 11 12 14 15
+Debuff Stripe	gf_bars.group.field.debuffstripeedge	debuffStripeEdge	Dispel		Debuff stripe	1 2 3 5 6 8 9 11 12 14 15
+Debuff Stripe	opt.colors.advanced.group.frame.color.debuff.stripe.color	debuffStripeColorR	Dispel		Debuff stripe	1 2 3 5 6 8 9 11 12 14 15
+Debuff Stripe	opt.colors.advanced.group.frame.alpha.debuff.stripe.alpha	debuffStripeAlpha	Dispel		Debuff stripe	1 2 3 5 6 8 9 11 12 14 15
+Debuff Stripe	gf_bars.group.field.debuffstripeheight	debuffStripeHeight	Dispel		Debuff stripe	1 2 3 5 6 8 9 11 12 14 15
+Dispel Overlay	gf_bars.group.field.dispeloverlayenabled	dispelOverlayEnabled	Dispel		Dispel color on the bar	1 2 3 5 6 8 9 11 12 14 15
+Dispel Overlay	gf_bars.group.field.dispeloverlaytrigger	dispelOverlayTrigger	Dispel		Dispel color on the bar	1 2 3 5 6 8 9 11 12 14 15
+Dispel Overlay	gf_bars.group.field.dispeloverlaystyle	dispelOverlayStyle	Dispel		Dispel color on the bar	1 2 3 5 6 8 9 11 12 14 15
+Dispel Overlay	gf_bars.group.field.dispeloverlaypreview	dispelOverlayPreview	Dispel		Dispel color on the bar	1 2 3 5 6 8 9 11 12 14 15
+Dispel Overlay	gf_bars.group.field.dispeloverlayonhealth	dispelOverlayOnHealth	Dispel		Dispel color on the bar	1 2 3 5 6 8 9 11 12 14 15
+Dispel Overlay	gf_bars.group.field.dispeloverlayalpha	dispelOverlayAlpha	Dispel		Dispel color on the bar	1 2 3 5 6 8 9 11 12 14 15
+Dispel Overlay	gf_bars.group.field.dispeloverlaylayer	dispelOverlayLayer	Dispel		Dispel color on the bar	1 2 3 5 6 8 9 11 12 14 15
+Dispel Symbol	gf_bars.group.field.dispelsymbolenabled	dispelSymbolEnabled	Dispel		Dispel icon	1 2 3 5 6 8 9 11 12 14 15
+Dispel Symbol	gf_bars.group.field.dispelsymbolgrowth	dispelSymbolGrowth	Dispel		Dispel icon	1 2 3 5 6 8 9 11 12 14 15
+Dispel Symbol	gf_bars.group.field.dispelsymbolmode	dispelSymbolMode	Dispel		Dispel icon	1 2 3 5 6 8 9 11 12 14 15
+Dispel Symbol	gf_bars.group.field.dispelsymboltrigger	dispelSymbolTrigger	Dispel		Dispel icon	1 2 3 5 6 8 9 11 12 14 15
+Dispel Symbol	gf_bars.group.field.dispelsymbolstyle	dispelSymbolStyle	Dispel		Dispel icon	1 2 3 5 6 8 9 11 12 14 15
+Dispel Symbol	gf_bars.group.field.dispelsymbolalpha	dispelSymbolAlpha	Dispel		Dispel icon	1 2 3 5 6 8 9 11 12 14 15
+Dispel Symbol	gf_bars.group.field.dispelsymbollayer	dispelSymbolLayer	Dispel		Dispel icon	1 2 3 5 6 8 9 11 12 14 15
+Dispel Symbol	gf_bars.group.field.dispelsymbolanchor	dispelSymbolAnchor	Dispel		Dispel icon	1 2 3 5 6 8 9 11 12 14 15
+Dispel Symbol	gf_bars.group.field.dispelsymbolsize	dispelSymbolSize	Dispel		Dispel icon	1 2 3 5 6 8 9 11 12 14 15
+Dispel Symbol	gf_bars.group.field.dispelsymbolspacing	dispelSymbolSpacing	Dispel		Dispel icon	1 2 3 5 6 8 9 11 12 14 15
+Dispel	opt.bars.global.highlight.dispel.show.on	dispelBorderShowOn	Dispel		Dispel border	1 2 3 5 6 8 9 11 12 14 15
+Dispel	opt.bars.global.highlight.border.mode.dispel.outline.mode	dispelOutlineMode	Dispel		Dispel border	1 2 3 5 6 8 9 11 12 14 15
+Dispel	opt.bars.global.highlight.preview.dispel	dispelBorderTest	Dispel		Dispel border	1 2 3 5 6 8 9 11 12 14 15
+Dispel	opt.bars.global.highlight.dispel.trigger	dispelBorderTrigger	Dispel		Dispel border	1 2 3 5 6 8 9 11 12 14 15
+Dispel	gf_auras.auras.group-style.lane.debuff.dispel-border-mode	dispelBorderMode	Dispel		Dispel border	1 2 3 5 6 8 9 11 12 14 15
 Heal Prediction	opt.bars.global.absorb.heal.prediction.enabled	healPredEnabled	Health bar		Heal prediction	1 2 3 5 6 8 9 11 12 14 15
 Heal Prediction	opt.bars.global.absorb.heal.prediction.all.healers	healPredAllHealers	Health bar		Heal prediction	1 2 3 5 6 8 9 11 12 14 15
 Heal Prediction	opt.bars.global.absorb.heal.prediction.opacity	healPredictionBarOpacity	Health bar		Heal prediction	1 2 3 5 6 8 9 11 12 14 15

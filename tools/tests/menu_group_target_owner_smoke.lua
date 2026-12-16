@@ -232,8 +232,13 @@ Check(raid.targetIndicatorSize == 5 and raid.targetIndicatorLayer == 3, "copied 
 party.targetIndicatorSize, party.targetIndicatorLayer = nil, nil
 Check(M.GroupPage.CopyGroupSettings("party", "raid", { highlight = true }), "could not copy defaults from a sparse group profile")
 Check(not raid.targetIndicatorSize and not raid.targetIndicatorLayer, "copying defaults did not clear the destination values")
-raid.hlOverride, raid.borderEnabled, raid.targetIndicator = false, true, true
+raid.borderEnabled, raid.targetIndicator = true, true
 db.bars.barOutlineLayer = 4
+-- Highlight-only copy preserves Raid's master flag and marks Party's individual outline overrides instead.
+Check(raid.hlOverride == false and raid.barStyle and raid.barStyle.barOutlineLayer == true and raid.barStyle.barOutlineColorA == true
+    and HasOutlineWarning(select(2, Reopen("raid")), 3), "copied outline should keep Party's layer and alpha")
+M.GlobalPage.SetBarKeyOwner(raid, "barOutlineLayer", nil)
+M.GlobalPage.SetBarKeyOwner(raid, "barOutlineColorA", nil)
 Check(HasOutlineWarning(select(2, Reopen("raid")), 4), "raid warning should use the inherited layer")
 raid.borderEnabled = false
 Check(not HasOutlineWarning(select(2, Reopen("raid")), 4), "disabled outline should not warn")

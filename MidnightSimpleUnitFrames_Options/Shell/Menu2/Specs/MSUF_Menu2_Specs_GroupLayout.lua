@@ -81,6 +81,9 @@ local PLAIN = {
     { "toggle", "alphaExcludeTextPortrait", false, "Keep text and portrait visible", domain = "visual" },
     { "toggle", "alphaExcludePredictionBars", false, "Keep absorbs and prediction visible", domain = "visual" },
     { "toggle", "oocFadeEnabled", false, "Fade frame out of combat", domain = "visual" },
+    { "segment", "growth", "DOWN", "Growth", domain = "geometry", values = function()
+        return M.ValueTextList("DOWN", "Down", "UP", "Up", "RIGHT", "Right", "LEFT", "Left")
+    end },
     { "slider", "unitsPerColumn", 5, "Units per column", 1, 40, 1, domain = "rebuild" },
     { "slider", "maxColumns", 8, "Max columns", 1, 8, 1, domain = "rebuild" },
     { "toggle", "preserveRaidGroups", false, "Preserve raid groups", domain = "rebuild", enabled = NOT_PARTY, applies = NOT_PARTY },
@@ -440,7 +443,9 @@ Specs.AddRow(ID .. "field.powerbardetached", function(env)
             get = function() return gp.Bool(group, "powerBarDetached", false) end,
             set = function(value)
                 local conf = gp.Conf(group)
-                if value and not ((tonumber(conf.detachedPowerBarWidth) or 0) > 0) then conf.detachedPowerBarWidth = tonumber(conf.width) or 80 end
+                if not value or (tonumber(conf.detachedPowerBarWidth) or 0) <= 0 then
+                    Schema.Companion(conf, "detachedPowerBarWidth", value, tonumber(conf.width) or 80)
+                end
                 gp.Set(group, "powerBarDetached", value and true or false, "geometry")
             end,
             meta = gp.ControlMeta(env.ctx, "field.powerBarDetached") } }
@@ -592,10 +597,6 @@ local function Priority(env, list, key, path)
             meta = gp.ControlMeta(env.ctx, path) } }
 end
 
--- The growth tiles of the group: the directions a click sets.
-local GROWTH_TILES = {
-    { value = "DOWN", text = "Down" }, { value = "UP", text = "Up" }, { value = "RIGHT", text = "Right" }, { value = "LEFT", text = "Left" },
-}
 Specs.GroupLayout = { Row = Row, Flag = Flag }
 Specs.Late(function()
     for _, row in ipairs(M.GroupFrameAppearance.rows) do
@@ -614,25 +615,6 @@ Specs.Late(function()
     end
     for _, e in ipairs(ALPHA) do Specs.AddRow(ID .. "field." .. e[1]:lower(), function(env) return Alpha(env, e) end) end
     Specs.AddRow(ID .. "anchor.custom.value", AnchorBox)
-    -- The growth tiles: a click sets the group's growth direction (the page's tile command). The click runs inside the row's group,
-    -- so its write names the group through the ambient scope: the frozen setter Group.8 holds this exact text as its evidence.
-    for _, info in ipairs(GROWTH_TILES) do
-        local path = "field.growth.option." .. info.value:lower()
-        Specs.AddRow(ID .. path, function()
-            local label = M.Format("Growth: %s", M.Tr(info.text))
-            return { kind = "button", row = { "button", path, nil, { label } },
-                spec = function(ctx)
-                    local meta = GP().ControlMeta(ctx, path, "setting")
-                    return { id = meta.controlId, kind = "button", labelKey = label, scope = "group", applyDomain = "geometry",
-                        setting = Schema.GroupKeys("growth"), meta = meta }
-                end,
-                selected = function()
-                    local gp = GP()
-                    return (gp.Conf(gp.CurrentScope()).growth or "DOWN") == info.value
-                end,
-                action = function() GP().Set(GP().CurrentScope(), "growth", info.value, "geometry") end }
-        end)
-    end
     for token in M.GroupLayoutParts.ClassPriorityTokens:gmatch("[^,]+") do
         local path = "sorting.class_priority.row." .. token:lower()
         Specs.AddRow(ID .. path, function(env) return Priority(env, ClassPriority, token, path) end)
