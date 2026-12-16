@@ -46,6 +46,7 @@ local RANGE_INTERVAL = 0.2
 local DUEL_DISTANCE = 3
 local CheckInteractDistance = CheckInteractDistance
 local NewTicker = C_Timer and C_Timer.NewTicker
+local nativeRange = C_SwingTimer and C_SwingTimer.EnableRangeCheck and C_SwingTimer.IsTargetWithinSwingRange and C_SwingTimer
 local meleeRangeUnavailable
 -- Same equipped-weapon shots as Blizzard's Forever hostile targeting bar.
 local AUTO_SHOT = 75
@@ -318,10 +319,13 @@ local function RestoreNative()
         frame:SetAlpha(alpha)
     end
 end
+local function NativeBar(hand)
+    return _G["SwingTimer" .. NAMES[hand] .. "Frame"]
+end
 local function SuppressNative()
     if GetCVarBool("showSwingTimer") then SetCVar("showSwingTimer", "0") end
     for i = 1, #HANDS do
-        local frame = _G["SwingTimer" .. NAMES[HANDS[i]] .. "Frame"]
+        local frame = NativeBar(HANDS[i])
         if frame then
             if not nativeHooked[frame] then
                 nativeHooked[frame] = true
@@ -521,8 +525,8 @@ end
 PollRanges = function()
     for i = 1, #HANDS do
         local frame = frames[HANDS[i]]
-        if frame.rangeFallback then
-            UpdateNativeReach(frame, C_SwingTimer.IsTargetWithinSwingRange(Enum.PlayerSwingType[NAMES[frame.hand]]))
+        if nativeRange and frame.rangeFallback then
+            UpdateNativeReach(frame, nativeRange.IsTargetWithinSwingRange(Enum.PlayerSwingType[NAMES[frame.hand]]))
         end
     end
     SampleFallbackRanges()
@@ -530,6 +534,35 @@ end
 
 -- C_SwingTimer.EnableRangeCheck is one switch per hand shared with Blizzard's
 -- bars, which turn it off when their CVar drops: force re-asserts it.
+-- The target frame can need events even with every swing bar disabled.
+-- Never use its request to change bar visibility or start a bar fallback timer.
+local targetChecks = {}
+local function SetTargetHand(hand, wanted)
+    if wanted == (targetChecks[hand] == true) then return end
+    targetChecks[hand] = wanted
+    if frames[hand] and frames[hand].rangeEnabled then return end
+    local name = NAMES[hand]
+    if not wanted and not active then
+        local bar = NativeBar(hand)
+        if bar and bar.IsRangeCheckEnabled and bar:IsRangeCheckEnabled() then return end
+    end
+    nativeRange.EnableRangeCheck(Enum.PlayerSwingType[name], wanted)
+end
+function Swing.SetTargetRangeChecks(main, ranged)
+    if not nativeRange then return end
+    SetTargetHand("main", main)
+    SetTargetHand("ranged", ranged)
+end
+
+-- Blizzard may turn a hand off after its own visibility or weapon changes.
+-- Run after all handlers for that edge, only for hands still in demand.
+function Swing.RestoreTargetRangeChecks()
+    if not nativeRange then return end
+    for hand, wanted in pairs(targetChecks) do
+        if wanted then nativeRange.EnableRangeCheck(Enum.PlayerSwingType[NAMES[hand]], true) end
+    end
+end
+
 local function SyncRanges(force)
     meleeRangeUnavailable = nil
     for i = 1, #HANDS do
@@ -539,9 +572,9 @@ local function SyncRanges(force)
         local swingType = Enum.PlayerSwingType[NAMES[frame.hand]]
         if force or enabled ~= frame.rangeEnabled then
             frame.rangeEnabled = enabled
-            C_SwingTimer.EnableRangeCheck(swingType, enabled)
+            if nativeRange then nativeRange.EnableRangeCheck(swingType, enabled or targetChecks[frame.hand] == true) end
         end
-        local range = enabled and C_SwingTimer.IsTargetWithinSwingRange(swingType)
+        local range = enabled and nativeRange and nativeRange.IsTargetWithinSwingRange(swingType)
         UpdateNativeReach(frame, range)
     end
     SampleFallbackRanges()
@@ -939,7 +972,9 @@ local function Disable()
         Stop(frame)
         frame:Hide()
         frame:EnableMouse(false)
-        if frame.rangeEnabled then C_SwingTimer.EnableRangeCheck(Enum.PlayerSwingType[NAMES[frame.hand]], false) end
+        if nativeRange and frame.rangeEnabled and not targetChecks[frame.hand] then
+            nativeRange.EnableRangeCheck(Enum.PlayerSwingType[NAMES[frame.hand]], false)
+        end
         frame.rangeEnabled, frame.rangeFallback, frame.outside, frame.reachShown = false, false, false, nil
         if frame.Lane then frame.Lane:Hide() end
     end

@@ -59,6 +59,7 @@ local DRIVER_EVENT_PET_BIT = 8
 local DRIVER_EVENT_BOSS_BIT = 16
 local DRIVER_EVENT_TARGET_SPELL_BIT = 32
 local DRIVER_EVENT_ARENA_BIT = 64
+local DRIVER_EVENT_TARGET_SWING_BIT = 128
 
 local UNIT_EVENTS = {
   "UNIT_IN_RANGE_UPDATE", "UNIT_PHASE", "UNIT_CTR_OPTIONS", "UNIT_OTHER_PARTY_CHANGED",
@@ -200,7 +201,7 @@ local function BuildDriverUnitLists(activeUnits)
   return unitCount, targetCount, unitMask, targetMask
 end
 
-local function RegisterDriver(activeUnits, activeCount, targetSpellEvents)
+local function RegisterDriver(activeUnits, activeCount, targetSpellEvents, targetSwingEvents)
   local f = EnsureDriver()
   if not f then return end
   local unitCount, targetCount, unitMask, targetMask = BuildDriverUnitLists(activeUnits)
@@ -230,6 +231,8 @@ local function RegisterDriver(activeUnits, activeCount, targetSpellEvents)
   if bossActive then eventMask = eventMask + DRIVER_EVENT_BOSS_BIT end
   if arenaActive then eventMask = eventMask + DRIVER_EVENT_ARENA_BIT end
   if targetActive and targetSpellEvents then eventMask = eventMask + DRIVER_EVENT_TARGET_SPELL_BIT end
+
+  if targetActive and targetSwingEvents then eventMask = eventMask + DRIVER_EVENT_TARGET_SWING_BIT end
 
   if driverRegistered
     and driverUnitMask == unitMask
@@ -315,6 +318,23 @@ local function RegisterDriver(activeUnits, activeCount, targetSpellEvents)
     DriverMaskHas(oldEventMask, DRIVER_EVENT_TARGET_SPELL_BIT)
   )
 
+  if targetSwingEvents then
+    local hadTarget = DriverMaskHas(oldEventMask, DRIVER_EVENT_TARGET_SWING_BIT)
+    SetDriverEventRegistered(f, "PLAYER_SWING_RANGE_UPDATE", targetActive, hadTarget)
+    SetDriverEventRegistered(f, "PLAYER_EQUIPMENT_CHANGED", targetActive, hadTarget)
+    SetDriverEventRegistered(f, "WEAPON_SLOT_CHANGED", targetActive, hadTarget)
+    SetDriverEventRegistered(f, "CVAR_UPDATE", targetActive, hadTarget)
+    if targetActive ~= hadTarget then
+      if targetActive then
+        f:RegisterUnitEvent("UNIT_FACTION", "target")
+        f:RegisterUnitEvent("UNIT_FLAGS", "target")
+      else
+        f:UnregisterEvent("UNIT_FACTION")
+        f:UnregisterEvent("UNIT_FLAGS")
+      end
+    end
+  end
+
   driverRegistered = true
   driverUnitMask = unitMask
   driverTargetMask = targetMask
@@ -337,7 +357,7 @@ local function UnregisterDriver()
 end
 
 --- The catalog and the subscription entry points of the range runtime.
---- Register(activeUnits, activeCount, targetSpellEvents) reconciles every
+--- Register(activeUnits, activeCount, targetSpellEvents, targetSwingEvents) reconciles every
 --- driver subscription with the active units; Unregister drops them all.
 Range.Driver = {
   SUPPORTED_UNITS = SUPPORTED_UNITS,

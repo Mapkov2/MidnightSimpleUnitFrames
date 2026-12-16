@@ -289,7 +289,13 @@ assert(swing.Set("ranged","enabled",true))
 assert(ranged:IsShown())
 -- Native Forever range can be unavailable with a valid idle target.
 assert(swing.Set("ranged","reachOpacity",25))
+swing.SetTargetRangeChecks(true, true)
+assert(nativeRangeChecks[0] and nativeRangeChecks[2] and not nativeRangeChecks[1], "target-only range checks")
+swing.Apply()
+assert(nativeRangeChecks[0] and nativeRangeChecks[2], "a bar refresh must preserve target checks")
 assert(swing.Set("ranged","reachCheck",true))
+swing.SetTargetRangeChecks(false, false)
+assert(not nativeRangeChecks[0] and nativeRangeChecks[2], "the active ranged bar retains its check")
 assert(nativeRangeChecks[2] and ranged.alpha == 0.25 and ranged.Time.text == "0.0",
     "an idle ranged bar fades when the equipped Shoot spell is out of range")
 assert(rangeTicker and not rangeTicker.cancelled, "track movement with an unknown native swing range")
