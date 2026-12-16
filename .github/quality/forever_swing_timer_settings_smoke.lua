@@ -740,157 +740,107 @@ do
     swing.RefreshSettings()
     print("PASS Swing cue colors: common fallback by default, opt-in per-attack colors, secret-neutral queued state, old profiles unchanged")
 end
-local controls,sections,shortcuts={}, {}, {}
-local function bind(_,widget,get,set,meta)
-    widget.get,widget.set=get,set
-    controls[meta.path]=widget
-end
-local W={}
-function W.PageBuilder()
-    return { width=800,y=-100, RequestRelayoutCollapsibles=noop, CollapsibleSection=function(_,id,title)
-        local section=object(); sections[id]=section
-        local entry={outer=object(),body=section,header=object()}
-        entry.header._msuf2RuntimeControlRecord={controlId="menu2.swingtimers.section."..id..".expanded",
-            kind="toggle",label=(title or id).." section",command={get=function() return entry.open==true end,
-                set=function(value) entry.open=value end}}
-        section._msuf2CollapsibleEntry=entry
-        return section
-    end, LazyCollapsibleSection=function(self,id,title,_,_,build,opts)
-        local section=self:CollapsibleSection(id,title)
-        opts.shell(section,section._msuf2CollapsibleEntry)
-        build(section,section._msuf2CollapsibleEntry)
-        return section
-    end }
-end
-function W.Toggle() return object() end
-W.SectionSwitch=W.Toggle
-function W.Segment() local widget=object();widget._msuf2Title=object();return widget end
-function W.FixedPreviewSection() return object(), object() end
-function W.Slider(_, _, min, max, step)
-    local widget = object()
-    widget.min, widget.max, widget.step = min, max, step
-    return widget
-end
-function W.Dropdown(_,_,values) local widget=object(); widget.values=values; return widget end
-function W.TextInput(parent,label,width)
-    local widget=object(nil,parent)
-    widget.label=label
-    widget:SetWidth(width)
-    return widget
-end
-function W.MoveWidget(widget,parent,x,y,width)
-    widget:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y)
-    if width then widget:SetWidth(width) end
-    return widget
-end
-function W.Color() error("inline swing color widgets must not be allocated") end
-function W.AttachContextColorShortcut(section,options) shortcuts[section]=options end
-local page
-local menuCombatLocked=false
-local kernelRequire=ns.Require
-ns.Require=function(name,...)
-    if name=="MSUF_NormalizeProfileDefaults" then
-        return function() error("Swing defaults must remain owned by SwingTimer") end
-    end
-    -- ClassPower/MSUF_CP_ExtraAuras.lua requires the font owner's getters
-    -- (Runtime/MSUF_Fonts.lua, loaded above).
-    if name=="MSUF_GetFontPath" or name=="MSUF_GetFontFlags" then return kernelRequire(name,...) end
-    assert(name=="MSUF_PixelLayoutRegion")
-    return function(region) return region end
-end
-ns.MSUF2={
-    Widgets=W, Theme={colors={accent={0.2,0.5,1}}, Button=function() return object() end,
-        Font=function(parent) return parent:CreateFontString() end},
-    Tr=function(label) return label end,
-    AlphaLabel=function(label) return label end,
-    PreviewHelpers={
-        LayerChipButtonOpts=function(_,_,_,opts) return opts end,
-        PreviewChromePalette=function() return {} end,
-        CreateLayerButton=function() local chip=object(); chip.Refresh=noop; return chip end,
-        FlowLayerChips=function() return 24 end,
-        ApplyPreviewChrome=noop,
-        ApplyPreviewLayerRail=noop,
-        StylePreviewPillButton=function(button) button.MSUF2RefreshPreviewPill=noop end,
-    },
-    UnitSectionsShared={MakeScopeCopyPopup=function() return {Show=noop,Hide=noop} end},
-    AdvancedPage={MoveWidget=noop, RegisterControl=noop, ControlMeta=function(_,_,path,classification,options)
-        return {path=path,controlId="menu2.swingtimers.swing."..path, classification=classification, settingKey=options.settingKey}
-    end},
-    RegisterControlMetadata=noop,
-    BlockCombatAction=function() return menuCombatLocked end,
-    StatusBarTextureItems=ns.UI.StatusBarTextureItems,
-    GlobalPage={FontValues=function() return {} end},
-    ValueTextList=function(...) local list={}; local args={...}; for i=1,#args,2 do list[#list+1]={value=args[i],text=args[i+1]} end; return list end,
-    BindBoolWidget=bind,BindDropdownWidget=bind,BindSegment=bind,
-    BindTextInput=function(ctx,widget,get,set,commitOnBlur,meta)
-        widget.commitOnBlur=commitOnBlur
-        bind(ctx,widget,get,set,meta)
-    end,
-    BindDropdownAt=function(ctx,parent,label,x,y,values,width,get,set,meta)
-        local widget=W.Dropdown(parent,label,values,width)
-        bind(ctx,widget,get,set,meta)
-        return widget
-    end,
-    TrackRefresh=function(ctx,refresh)
-        ctx.refreshers[#ctx.refreshers + 1] = refresh
-        refresh()
-    end,
-    BindTextInputAt=function(ctx,parent,label,x,y,width,get,set,commitOnBlur,meta)
-        local widget=object(nil,parent);widget.label,widget.commitOnBlur=label,commitOnBlur
-        widget:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y);widget:SetWidth(width)
-        bind(ctx,widget,get,set,meta);return widget
-    end,
-    BindNumberWidget=function(ctx,widget,get,set,_,meta) bind(ctx,widget,get,set,meta) end,
-    Format=function(text,...) return string.format(text,...) end,
-    RegisterPage=function(key,spec) assert(key=="swingtimers"); page=spec end,
-    Refresh=function(ctx)
-        for _, refresh in ipairs(ctx.refreshers) do refresh() end
-    end,
-}
--- Partial standalone fixtures load the production owners rather than inventing defaults/adapters.
-assert(loadfile(root.."/MidnightSimpleUnitFrames/ClassPower/MSUF_CP_ExtraAuras.lua"))("MSUF",ns)
-local Slice=assert(loadfile(root.."/.github/scripts/msuf_source_slice.lua"))()
-local supportPath=root.."/MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Support.lua"
-local supportFile=assert(io.open(supportPath,"rb"))
-local supportSource=supportFile:read("*a") supportFile:close()
-assert(loadstring("local M=...\n"..Slice.Function(supportSource,"function M.BindTextInputWidget",supportPath)))(ns.MSUF2)
-assert(loadfile(root.."/MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_ControlSchema.lua"))("MSUF",ns)
-assert(loadfile(root.."/MidnightSimpleUnitFrames_Options/Shell/Menu2/Preview/MSUF_Menu2_SwingTimersPreview.lua"))("MSUF",ns)
-assert(loadfile(root.."/MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_SwingTimers.lua"))("MSUF",ns)
+-- Exercise the client-loaded editor against the live Swing module above. Use the menu world's native
+-- regions for its samples and keep the runtime fixture's exact media catalog and spell names.
+local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local menuCombatLocked = false
+local mw = World.Open(root, "Forever", { clientScriptBindings = true, nativeButtonLifecycle = true,
+    beforeOptions = function(world)
+        local create = world.core.SwingTimer.CreateMenuPreview
+        swing.CreateMenuPreview = function(parent, hand)
+            local sample = create(parent, hand)
+            sample.Bar.SetOrientation = methods.SetOrientation
+            return sample
+        end
+        world.core.SwingTimer = swing
+        world.core.Public.IsConfigCombatLocked = function() return menuCombatLocked end
+    end })
+local M = mw.M
+M.StatusBarTextureItems = ns.UI.StatusBarTextureItems
 assert(swing.SetEnabled(false))
-local swingContext = { SetContentHeight = noop, refreshers = {}, entry = { sections = sections } }
-page.build(swingContext)
-local swingPreview = assert(swingContext._msuf2SwingTimerPreview)
-assert(sections.swing_main and sections.swing_next and not sections.swing_off and not sections.swing_ranged,
+mw.env.MSUF_DB.swingTimers = _G.MSUF_DB.swingTimers
+assert(M.Open("swingtimers"))
+mw:RunTimers()
+local editor = assert(M.cache.swingtimers.editorUI)
+editor.body:SetSize(1350, 620)
+editor:Layout()
+local swingPreview = editor.preview
+swingPreview.frame:SetSize(540, 620)
+swingPreview.Paint()
+assert(editor.scope == "main" and editor.rowCaches.main and not editor.rowCaches.off and not editor.rowCaches.ranged,
     "only the selected hand builds with the page")
-local function AssertAccordionAlpha(expected)
-    for id, section in pairs(sections) do
-        local alpha = section._msuf2CollapsibleEntry.outer.alpha or 1
-        assert(alpha == (id == "swing_module" and 1 or expected), id .. " follows the module's accordion opacity")
-    end
-    assert((swingPreview.section.alpha or 1) == 1, "the preview stays at full opacity")
+local function SelectHand(hand)
+    assert(editor:SetScope(hand))
+    swingPreview.Paint()
 end
-AssertAccordionAlpha(0.48)
-controls.enabled.set(true)
+local function Control(hand, key)
+    local path = hand and "swingTimers." .. hand .. "." .. key or "swingTimers.enabled"
+    for _, part in ipairs(editor.parts) do
+        for _, setting in ipairs(part.settings) do
+            if setting.savedKey == path then
+                assert(editor:Reveal(editor.scope, part.key, setting), path)
+                local dots = editor.colorDots and editor.colorDots[setting]
+                if dots then
+                    -- Detail colors sit behind the part's color dots: the picker target carries the write.
+                    assert(dots:IsVisible() and not editor.unitEditorWidgets[setting.key], path)
+                    if not dots:IsEnabled() then
+                        -- Greyed dots (the color waits for a switch) say why; the color's spec still saves it.
+                        assert(type(dots.reason) == "string" and dots.reason ~= "", path .. " greyed dots give no reason")
+                        local access = assert(M.EditorSpecs.RowAccess(setting, editor.scope), path)
+                        return { get = access.get, set = access.set, widget = dots, label = setting.label }
+                    end
+                    for _, source in ipairs(dots.dots.sources) do
+                        for _, target in ipairs((source.targets())) do
+                            if target.label == setting.label then
+                                return { get = target.getRGB, set = target.setRGB, widget = dots, label = setting.label }
+                            end
+                        end
+                    end
+                    error("no picker target " .. path)
+                end
+                local widget = assert(editor.unitEditorWidgets[setting.key], path)
+                local command = assert(widget._msuf2CommandAction, path)
+                assert(widget:IsVisible() and command.settingKey == path, path)
+                local spec = assert(widget._msuf2ControlSchema)
+                local range = spec.range or {}
+                return { get = command.get, set = command.set, min = range[1], max = range[2], step = range[3],
+                    label = spec.labelKey, commitOnBlur = widget._msuf2CommitOnBlur, values = widget.values, widget = widget }
+            end
+        end
+    end
+    error("unreachable " .. path)
+end
+local function AssertEditorAlpha(expected)
+    assert(editor.inspector:GetAlpha() == expected, "the inspector follows module opacity")
+    assert(swingPreview.frame:GetAlpha() == 1 and editor.elementPanel:GetAlpha() == 1, "preview and module switch stay at full opacity")
+end
+AssertEditorAlpha(0.48)
+Control(nil).set(true)
 assert(swing.GetEnabled())
-AssertAccordionAlpha(1)
-controls.enabled.set(false)
-AssertAccordionAlpha(0.48)
-menuCombatLocked=true
-assert(not swingPreview.SelectHand("off") and not sections.swing_off and swingPreview.selected == "main",
-    "a hand not built yet is refused in combat and the selection stays")
-menuCombatLocked=false
-assert(swingPreview.SelectHand("off"))
-AssertAccordionAlpha(0.48)
-controls.enabled.set(true)
-AssertAccordionAlpha(1)
-local resolved = swingContext.entry._msuf2ResolveMissingSection("swing_ranged_text")
-assert(resolved and resolved == sections.swing_ranged_text and swingPreview.selected == "ranged",
-    "a search or Edit Mode link builds and selects the hand of its section")
-AssertAccordionAlpha(1)
+AssertEditorAlpha(1)
+Control(nil).set(false)
+AssertEditorAlpha(0.48)
+menuCombatLocked = true
+assert(not M.PageDescriptor("swingtimers").revealSetting(editor, { settingKey = "swingTimers.off.width" })
+    and not editor.rowCaches.off and editor.scope == "main", "cold navigation is refused in combat")
+menuCombatLocked = false
+SelectHand("off")
+AssertEditorAlpha(0.48)
+Control(nil).set(true)
+AssertEditorAlpha(1)
+local resolved = editor.ctx.entry._msuf2ResolveMissingSection("swing_ranged_text")
+assert(resolved == editor.inspector and editor.scope == "ranged" and editor.homeKey == "Time", "legacy section resolves to the hand and home")
+AssertEditorAlpha(1)
+do
+    local request = { pageKey = "swingtimers", sectionId = "swing_off_reach", explicit = true }
+    mw.core.PublicGlobals.MSUF_EM2_MenuFocusRequest = request
+    assert(M.FocusRequestedSection("swingtimers") and request.consumed, "legacy request was not consumed")
+    assert(editor.scope == "off" and editor.homeKey == "Out of range")
+    mw.core.PublicGlobals.MSUF_EM2_MenuFocusRequest = nil
+end
 for _, hand in ipairs({ "main", "off", "ranged" }) do
-    assert(swingPreview.SelectHand(hand))
-    local width, height = controls[hand .. ".width"], controls[hand .. ".height"]
+    SelectHand(hand)
+    local width, height = Control(hand, "width"), Control(hand, "height")
     assert(width.min == 4 and width.max == 1200 and width.step == 1, hand .. " width slider range")
     assert(height.min == 4 and height.max == 400 and height.step == 1, hand .. " height slider range")
 
@@ -902,8 +852,8 @@ for _, hand in ipairs({ "main", "off", "ranged" }) do
     local live, sample = named["MSUF_SwingTimer_" .. hand], swingPreview.samples[hand]
     assert(width.get() == 4 and height.get() == 400, hand .. " saves a tall, narrow bar")
     assert(live.width == 4 and live.height == 400 and live.Bar.orientation == "VERTICAL")
-    assert(sample.width == 4 and sample.height == 400 and sample.Bar.orientation == "VERTICAL")
-    assert(sample:GetScale() > 0 and sample.height * sample:GetScale() <= swingPreview.canvasHeight,
+    assert(sample:GetWidth() == 4 and sample:GetHeight() == 400 and sample.Bar.orientation == "VERTICAL")
+    assert(sample:GetScale() > 0 and sample:GetHeight() * sample:GetScale() <= swingPreview.canvasHeight,
         hand .. " preview fits a tall bar")
     assert(not swing.Set(hand, "width", 3) and not swing.Set(hand, "height", 401))
     assert(width.get() == 4 and height.get() == 400, "out-of-range settings preserve saved dimensions")
@@ -924,13 +874,9 @@ for _, hand in ipairs({ "main", "off", "ranged" }) do
     height.set(oldHeight)
     assert(swing.Set(hand, "direction", oldDirection))
 end
-swingPreview.SelectHand("main")
-local copyButton
-for _, widget in ipairs(objects) do
-    local spec = widget._msuf2ControlSchema
-    if spec and spec.id == "menu2.swingtimers.swing.copy.button" then copyButton = widget break end
-end
-assert(copyButton, "minimal fixture lost actual Copy To owner")
+SelectHand("main")
+local copyButton = assert(editor.headerAction)
+assert(copyButton._msuf2ControlSchema.id == "menu2.swingtimers.swing.copy.button")
 assert(copyButton._msuf2ControlSchema.owner == copyButton, "Copy To action must have its real button owner")
 local copyHooks = 0
 copyButton:HookScript("OnClick", function(self) assert(self == copyButton); copyHooks = copyHooks + 1 end)
@@ -939,55 +885,63 @@ local copySelf, copyMouse, copyDown = copyButton._msuf2ControlSchema.action({}, 
 assert(copySelf == copyButton and copyMouse == "RightButton" and copyDown == true and copyHooks == 1,
     "minimal current native action lost owner, inputs, returns or separate hook")
 for _,hand in ipairs({"main","off","ranged"}) do
-    local targets=shortcuts[sections["swing_"..hand.."_appearance"]].getTargets()
-    assert(#targets==3, "appearance context owns bar, background and border colors")
-    assert(#shortcuts[sections["swing_"..hand.."_text"]].getTargets()==1, "text context owns text color")
-    assert(#shortcuts[sections["swing_"..hand.."_reach"]].getTargets()==1, "reach context owns warning color")
-    targets[1].setRGB(.2,.4,.6)
-    assert(swing.Get(hand,"color")[2]==.4)
-    assert(targets[1].getRGB()==.2, "context color roundtrip")
-    local texture=controls[hand..".texture"]
+    SelectHand(hand)
+    local color = Control(hand, "color")
+    color.set(.2,.4,.6)
+    assert(swing.Get(hand,"color")[2]==.4 and color.get()==.2, "bar color roundtrip")
+    for _, key in ipairs({ "backgroundColor", "borderColor", "textColor", "reachColor" }) do
+        local swatch = Control(hand, key)
+        swatch.set(.2, .4, .6)
+        assert(swing.Get(hand, key)[2] == .4 and swatch.get() == .2, hand .. " " .. key)
+    end
+    local texture = Control(hand, "texture")
     for _,item in ipairs(texture.values()) do
         assert(item.value==item.texturePreview, "selected texture is the exact preview asset")
         texture.set(item.value)
         assert(texture.get()==item.value and swing.ResolveTexture(swing.Get(hand,"texture"))==item.texturePreview)
         assert(named["MSUF_SwingTimer_"..hand].Bar.texture==item.texturePreview, "menu selection reaches the live surface")
     end
-    local background=controls[hand..".backgroundTexture"]
+    local background=Control(hand, "backgroundTexture")
     assert(background.values()[1].value=="", "foreground-follow choice is retained")
-    assert(controls[hand..".display"] and controls[hand..".direction"] and controls[hand..".textAlign"])
+    assert(Control(hand,"display") and Control(hand,"direction") and Control(hand,"textAlign"))
 end
+SelectHand("main")
 for _,key in ipairs({"offhandLane","nextSwingCue"}) do
-    local control=assert(controls["main."..key], key .. " control missing")
+    local control=assert(Control("main", key), key .. " control missing")
     control.set(false);assert(control.get()==false and swing.Get("main",key)==false, key .. " roundtrip")
     control.set(true);assert(control.get()==true, key .. " roundtrip")
 end
 for _,hand in ipairs({"main","off","ranged"}) do
+    SelectHand(hand)
     for _,key in ipairs({"reachCheck","reachOpacity"}) do
-        assert(controls[hand.."."..key], hand .. " " .. key .. " control missing")
+        assert(Control(hand, key), hand .. " " .. key .. " control missing")
     end
 end
 -- The cue text switch and one text per next-swing attack, labelled with the
 -- client's spell name (the attack's spell ID where the client has no name).
-local cueText=assert(controls["main.nextSwingText"], "the cue text switch is missing")
+SelectHand("main")
+local cueText=assert(Control("main", "nextSwingText"), "the cue text switch is missing")
 cueText.set(true);assert(cueText.get()==true and swing.Get("main","nextSwingText")==true, "cue text switch roundtrip")
 cueText.set(false)
 for id,name in pairs({[78]="Heroic Strike",[845]="Cleave",[6807]="Maul",[2973]="2973"}) do
-    local input=assert(controls["main.nextSwingLabel"..id], "the cue text for "..id.." is missing")
+    local input=assert(Control("main", "nextSwingLabel"..id), "the cue text for "..id.." is missing")
     assert(input.label:find(name,1,true) and input.commitOnBlur==true, "the cue text for "..id.." is not labelled with its attack")
     input.set("Go");assert(input.get()=="Go" and swing.Get("main","nextSwingLabel"..id)=="Go", "cue text roundtrip "..id)
     input.set("");assert(swing.Get("main","nextSwingLabel"..id)=="", "clearing a cue text "..id)
 end
-local cueTargets=shortcuts[sections.swing_next].getTargets()
-assert(#cueTargets==5, "main-hand cue context owns its common color and one color per queued attack")
-assert(cueTargets[1].getRGB()==swing.Get("main","nextSwingColor")[1], "the first cue target is the common cue color")
-assert(cueTargets[3].label:find("Cleave",1,true), "the attack cue colors are labelled with their attacks")
-cueTargets[3].setRGB(.3,.6,.9)
-assert(swing.Get("main","nextSwingColor845")[2]==.6 and select(2,cueTargets[3].getRGB())==.6, "attack cue color roundtrip")
-local perAttack=assert(controls["main.nextSwingAttackColors"], "the per-attack cue color switch is missing")
+local common = Control("main", "nextSwingColor")
+assert(common.get() == swing.Get("main", "nextSwingColor")[1])
+for _, id in ipairs({78, 845, 6807, 2973}) do
+    local key = "nextSwingColor" .. id
+    local color = Control("main", key)
+    if id == 845 then assert(color.label:find("Cleave", 1, true)) end
+    color.set(.3,.6,.9)
+    assert(swing.Get("main", key)[2] == .6 and select(2, color.get()) == .6, "attack cue color roundtrip")
+end
+local perAttack=assert(Control("main","nextSwingAttackColors"), "the per-attack cue color switch is missing")
 perAttack.set(true);assert(perAttack.get()==true and swing.Get("main","nextSwingAttackColors")==true, "per-attack switch roundtrip")
 perAttack.set(false);assert(swing.Get("main","nextSwingAttackColors")==false)
-print("PASS Swing menu: scoped appearance, text, reach and main-hand cue color menus, real shared media paths, number-only/direction, off-hand lane, reach, next-swing and per-attack cue text controls")
+print("PASS Swing menu: appearance, text, range, cue colors, media, display, direction, lane and per-attack text")
 
 local function CheckSizeHistory()
     local statePath = root .. "/MidnightSimpleUnitFrames/State/"
@@ -1014,20 +968,20 @@ local function CheckSizeHistory()
     end)
     assert(history.StartHistorySession("menu"))
     for _, hand in ipairs({ "main", "off", "ranged" }) do
-        assert(swingPreview.SelectHand(hand))
+        SelectHand(hand)
         local live = named["MSUF_SwingTimer_" .. hand]
         local sample = swingPreview.samples[hand]
         for _, key in ipairs({ "width", "height" }) do
-            local control = controls[hand .. "." .. key]
+            local control = Control(hand, key)
             local original, changed = control.get(), control.min
             history.CaptureHistory(key, "swingtimers:slider:" .. key, function()
                 return control.set(changed)
             end, "swingTimers." .. hand .. "." .. key)
-            assert(live[key] == changed and sample[key] == changed, hand .. " menu resize: " .. key)
-            assert(history.Undo() and control.get() == original and sample[key] == original,
+            assert(live[key] == changed and (key == "height" and sample:GetHeight() or sample:GetWidth()) == changed, hand .. " menu resize: " .. key)
+            assert(history.Undo() and control.get() == original and (key == "height" and sample:GetHeight() or sample:GetWidth()) == original,
                 hand .. " saved setting and preview undo: " .. key)
             assert(live[key] == original, hand .. " runtime undo: " .. key)
-            assert(history.Redo() and control.get() == changed and sample[key] == changed,
+            assert(history.Redo() and control.get() == changed and (key == "height" and sample:GetHeight() or sample:GetWidth()) == changed,
                 hand .. " saved setting and preview redo: " .. key)
             assert(live[key] == changed, hand .. " runtime redo: " .. key)
         end

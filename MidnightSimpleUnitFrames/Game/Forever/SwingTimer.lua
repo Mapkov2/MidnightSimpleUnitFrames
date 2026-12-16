@@ -90,6 +90,12 @@ local function Copy(value)
     return { value[1], value[2], value[3] }
 end
 
+-- The editor resets only the selected hand, using the same defaults as a fresh profile.
+function Swing.Default(hand, key)
+    if key == "y" then return DEFAULTS.y - (hand == "off" and 26 or hand == "ranged" and 52 or 0) end
+    if key == "enabled" then return hand ~= "ranged" end
+    return Copy(DEFAULTS[key])
+end
 local function ProfileDB()
     return MSUF_DB
 end
@@ -107,12 +113,8 @@ local function DB()
         local bar = cfg[hand]
         if bar.direction == nil then bar.direction = bar.reverse and "LEFT" or "RIGHT" end
         if bar.queuedAttack ~= nil or bar.combineOffhand ~= nil or bar.rangeWarning ~= nil then CarryFormer(bar) end
-        for key, value in pairs(DEFAULTS) do
-            if bar[key] == nil then
-                if key == "y" then bar[key] = value - (i - 1) * 26
-                elseif key == "enabled" then bar[key] = hand ~= "ranged"
-                else bar[key] = Copy(value) end
-            end
+        for key in pairs(DEFAULTS) do
+            if bar[key] == nil then bar[key] = Swing.Default(hand, key) end
         end
     end
     return cfg
@@ -960,7 +962,8 @@ function Swing.SetEnabled(value)
     MSUF.MSUF_ApplyModules()
     return true
 end
-function Swing.Set(hand, key, value)
+-- One validated write without restyling: a batch of writes (a reset, a copy, a color set) applies once at its end.
+function Swing.Store(hand, key, value)
     local cfg = DB()
     if not cfg or not NAMES[hand] or DEFAULTS[key] == nil then return false end
     local limit = LIMITS[key]
@@ -985,6 +988,10 @@ function Swing.Set(hand, key, value)
     if key == "textAlign" and value ~= "AUTO" and value ~= "LEFT" and value ~= "CENTER" and value ~= "RIGHT" then return false end
     if key == "outline" and value ~= "" and value ~= "OUTLINE" and value ~= "THICKOUTLINE" then return false end
     cfg[hand][key] = value
+    return true
+end
+function Swing.Set(hand, key, value)
+    if not Swing.Store(hand, key, value) then return false end
     Swing.Apply()
     return true
 end
