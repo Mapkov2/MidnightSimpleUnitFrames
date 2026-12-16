@@ -234,6 +234,8 @@ local function FormatBreadcrumbBase(rec, Tr)
         end
         if key == "uf_editor" then return Tr("Frames") .. " > " .. Tr("Unit Frames") end
         local base = Tr("Frames") .. " > " .. Tr("Unit Frames") .. " > " .. Tr("All frames")
+        -- Both All frames pages are called All frames: the detailed editor opens from this button of the looks page.
+        if key == "frame_defaults" and rec.kind == "page" then return base .. " > " .. Tr("Customize every detail") end
         local sub = BREADCRUMB_DEFAULTS_SUBS[key]
         return sub and (base .. " > " .. Tr(sub)) or base
     end

@@ -113,6 +113,7 @@ if locale == "enUS" then
         { "undo", "home", "How do I undo a change?" },
         { "breath", "opt_castbar", "How do I change the breath, fatigue, or other timer bars?" },
         { "class color", "opt_colors", "How do I change health, power, or class colors?" },
+        { "unlock", "home", "How do I unlock or move frames?" },
     }) do
         local results = api.SearchPages(example[1])
         Check(Find(results, example[2], M.Tr(example[3]), 1), example[1] .. " does not lead with its FAQ: " .. Describe(results))
@@ -124,6 +125,12 @@ if locale == "enUS" then
     local portrait = api.SearchPages("remove portrait")
     Check(portrait[1] and portrait[1].labelNorm == "portrait" and portrait[1].kind == "toggle",
         "remove portrait does not lead with the portrait switch: " .. Describe(portrait))
+    -- The timer FAQ opens the Breath timer part, not the general Castbar part. It leaves the Dashboard, so it runs last.
+    local breath = api.SearchPages("breath")[1]
+    local opened = breath and api.OpenSearchTarget(breath.key, "breath", breath.anchorFallback, nil, breath.route, breath.exactTarget)
+    Drain()
+    local ui = M.activeKey == "frame_defaults" and M.cache.frame_defaults.editorUI
+    Check(opened and ui and ui.inspectedKey == "timer:breath", "the timer FAQ opened " .. tostring(ui and ui.inspectedKey))
 elseif locale == "deDE" then
     local target = api.SearchPages("Zielstufe")
     Check(Find(target, "uf_target", levelText, 6), "Zielstufe does not find the target level text: " .. Describe(target))

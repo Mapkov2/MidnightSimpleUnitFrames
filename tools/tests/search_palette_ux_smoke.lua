@@ -148,11 +148,21 @@ assert(M.Search.FormatBreadcrumb({ key = "uf_target" })
 assert(M.Search.FormatBreadcrumb({ key = "opt_fonts" }) == M.Tr("Style") .. " > " .. M.Tr("Global Font"))
 assert(M.Search.FormatBreadcrumb({ key = "gf_layout", exactTarget = { prepareKind = "groupScope", prepareValue = "party" } })
     == M.Tr("Frames") .. " > " .. M.Tr("Group Frames") .. " > " .. M.Tr("Party"))
+-- The looks page and the detailed editor are both pages called All frames: their places read apart.
+local allFramesCrumbs, allFramesPages = {}, 0
+for _, rec in ipairs(api.SearchPages("all frames")) do
+    if rec.kind == "page" and rec.label == M.Tr("All frames") then
+        local crumb = M.Search.FormatBreadcrumb(rec)
+        assert(not allFramesCrumbs[crumb], "two All frames pages read the same place: " .. crumb)
+        allFramesCrumbs[crumb], allFramesPages = true, allFramesPages + 1
+    end
+end
+assert(allFramesPages >= 2, "all frames lost a page result")
 
 local forbidden = {
     "Boss > Frame Basics", "Boss Layout", "Dashboard > MSUF Edit Mode",
     "Style > Fonts", "Frames > Cast Bars", "Frames > Party/Raid Frames",
-    "Frames > Bars", "Frame Basics", "6.x",
+    "Frames > Bars", "Frame Basics", "Frame Defaults", "6.x",
 }
 for _, rec in ipairs(records) do
     if rec.faq then

@@ -58,11 +58,14 @@ if type(Data.RegisterFAQProvider) == "function" then
             },
             {
                 l = "How do I change the breath, fatigue, or other timer bars?",
-                a = "Open Frames > Frame Defaults > Castbar. Breath, Fatigue, Feign Death, and Battle Start each have" ..
-                    " their own timer bar with size, texture, label, and a switch to hide Blizzard's bar.",
+                a = "Open Frames > Unit Frames > All frames > Customize every detail. Breath, Fatigue, Feign Death, and" ..
+                    " Battle Start each have their own part with size, texture, label, and a switch to hide Blizzard's bar.",
                 p = "opt_castbar",
-                t = "Opens: Frames > Frame Defaults > Castbar",
+                t = "Opens: Frames > Unit Frames > All frames > Customize every detail > Breath",
                 x = "Breath Fatigue Feign Death Battle Start Timer bar",
+                -- The Changelog's Timer Bars link: the Breath part, not the general Castbar part.
+                e = { pageKey = "opt_castbar", sectionId = "timer_bars", controlId = "menu2.opt.castbar.global.timers.breath.enabled",
+                    settingKey = "general.castbarTimers.breath.enabled", prepareKind = "menuTab", prepareValue = "breath" },
                 k = SearchKeywordList(
                     "breath|breath bar|underwater|mirror timer|fatigue|feign death|battle start|timer bar|timer bars",
                     "atem|atemleiste|erschoepfung"

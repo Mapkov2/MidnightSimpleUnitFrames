@@ -139,6 +139,18 @@ for _, case in ipairs(routes) do
 end
 local colorRow = assert(Find("target race text color", "uf_target"))
 local ui = assert(M.cache.uf_editor.editorUI)
+if locale == "enUS" then
+    local query, play, flash = "Player Level Text Color", M.Theme.PlayNeonFlash
+    local row = assert(api.SearchPages(query)[1])
+    M.Theme.PlayNeonFlash = function(frame) flash = frame end
+    assert(not ui.columns and api.OpenSearchTarget(row.key, query, row.label, nil, row.route, row.exactTarget))
+    ui.body:SetSize(1250, 540)
+    ui.inspectorPanel:SetSize(380, 360)
+    ui:Layout()
+    Ready()
+    M.Theme.PlayNeonFlash = play
+    Check(flash and flash == ui.homeStatusDots and ui.inspectorPanel:GetVerticalScroll() > 0, "first layout missed " .. query)
+end
 ui.body:SetSize(1250, 540)
 ui.inspectorPanel:SetSize(380, 470)
 ui:Layout()
@@ -203,6 +215,142 @@ local castRow = api.SearchPages(castQuery)[1]
 Check(castRow and index.TargetField(castRow, "settingKey") == "general.castbarTargetTimePosition",
     "target cast time did not rank the position control first")
 
+-- The fixture stores anchors but does not clip children. Resolve the actual flash relative to the scroll child.
+local function Edge(point, low, high, size)
+    if point:find(low) then return 0 end
+    return point:find(high) and size or size / 2
+end
+local function Position(frame, child)
+    if frame == child then return 0, 0 end
+    local point, parent, relative, x, y = frame:GetPoint(1)
+    assert(point and parent and relative, "flash outside the inspector")
+    local left, top = Position(parent, child)
+    return left + x + Edge(relative, "LEFT", "RIGHT", parent:GetWidth()) - Edge(point, "LEFT", "RIGHT", frame:GetWidth()),
+        top - y + Edge(relative, "TOP", "BOTTOM", parent:GetHeight()) - Edge(point, "TOP", "BOTTOM", frame:GetHeight())
+end
+local function Visible(editor, frame, where)
+    local panel, child = editor.inspectorPanel, editor.inspectorChild
+    local left, top = Position(frame, child)
+    local width, height, offset = frame:GetWidth(), frame:GetHeight(), panel:GetVerticalScroll()
+    local view = panel:GetHeight()
+    Check(frame:IsVisible() and width > 0 and height > 0 and left >= 0 and left + width <= panel:GetWidth()
+        and top >= offset and top + height <= offset + view,
+        where .. " flash " .. top .. ".." .. (top + height) .. " outside " .. offset .. ".." .. (offset + view))
+    local center = math.max(0, math.min(top + (height - view) / 2, child:GetHeight() - view))
+    Check(math.abs(offset - center) < 1, where .. " expected scroll " .. center .. ", got " .. offset)
+end
+local function FirstJump(query)
+    assert(M.SelectPage("home"))
+    M.InvalidatePage("uf_editor")
+    Ready()
+    local row = assert(api.SearchPages(query)[1], query)
+    local play, flash = M.Theme.PlayNeonFlash
+    M.Theme.PlayNeonFlash = function(frame) flash = frame end
+    local opened, _, matched = api.OpenSearchTarget(row.key, query, row.label, nil, row.route, row.exactTarget)
+    local editor = assert(M.cache.uf_editor.editorUI)
+    assert(not editor.columns, query .. " already laid out")
+    editor.body:SetSize(1250, 540)
+    editor.inspectorPanel:SetSize(380, 360)
+    editor:Layout()
+    Ready()
+    M.Theme.PlayNeonFlash = play
+    Check(opened and matched and M.activeKey == "uf_editor" and editor.scope == "player", query .. " missed player")
+    return editor, flash
+end
+local function FirstJumps()
+    local editor, flash = FirstJump("Player Add buff custom 1")
+    Check(editor.auraListLane == "custom1" and editor.auraListEntry and editor.auraListEntry.wrapper:IsVisible()
+        and flash and flash:IsVisible() and flash._msuf2RuntimeControlId == "menu2.aura_lists.auras.custom-container.custom1.whitelist.add",
+        "first tool search missed the add button in the list editor")
+    if editor.auraListEntry then editor.auraListTool.back:Click("LeftButton") end
+
+    editor, flash = FirstJump("Player Health Bar Color")
+    local setting = editor.inspectedSetting
+    Check(setting and setting.savedKey == "player.healthBarColor" and flash and flash == editor.colorDots[setting], "first color search missed dots")
+    if flash then Visible(editor, flash, "first health color") end
+    Check(not editor.revealSetting, "first color search left a reveal pending")
+    local child, writes = editor.inspectorChild, 0
+    local setHeight = child.SetHeight
+    function child:SetHeight(height)
+        writes = writes + 1
+        setHeight(self, height)
+    end
+    for i = 1, 3 do M.EditorShellPanels.Inspector.PaintRows(editor) end
+    child.SetHeight = setHeight
+    Check(writes == 0, "unchanged color repaints recalculated child height " .. writes .. " times")
+end
+local function Jumps(height)
+    local group = assert(M.GroupEditor.Open("party"))
+    local unit = assert(M.EditorPilot.Open("player"))
+    local flash, play = nil, M.Theme.PlayNeonFlash
+    for _, editor in ipairs({ group, unit }) do
+        editor.body:SetSize(1250, height + 100)
+        editor.inspectorPanel:SetSize(380, height)
+        editor:Layout()
+    end
+    Ready()
+    for _, case in ipairs({
+        { "Player Level Text Color", unit, "player", "Status icons", "status:level" },
+        { "Player Status Indicator Selector", unit, "player", "Status icons", "player.showLeaderIcon" },
+        { "Player Buff Blacklist", unit, "player", "Buffs", "menu.auraLists" },
+        { "Target Race Text", unit, "target", "Status icons", "target.showRaceIndicator" },
+        { "Party Role Icon", group, "party", "Status icons", "gf_party.roleIcon" },
+        { "Player Status Icons", unit, "player", "Status icons", "icons" },
+        { "Party Status Icons", group, "party", "Status icons", "icons" },
+        { "Raid Role Icon DPS", group, "raid", "Status icons", "gf_raid.roleIconShowDPS" },
+        { "Raid Debuff Size", group, "raid", "Debuffs", "gf_raid.auras.debuff.size", "Debuffs/Debuffs/Rows and place" },
+        { "Party Health Gradient", group, "party", "Health bar", "gf_party.enableGradient", "Health bar//Gradient and gloss" },
+        { "Target Health Gloss Strength", unit, "target", "Health bar", "target.healthGlossStrength", "Health bar//Gradient and gloss" },
+        { "Player Maximum Health Loss Color", unit, "player", "Health bar", "player.tempMaxHealthColor", "Health bar//Maximum-health loss" },
+        { "Player Health Bar Color", unit, "player", "Health bar", "player.healthBarColor" },
+        { "Player Heal Prediction", unit, "player", "Health bar", "player.healPredEnabled", "Health bar//Heal prediction" },
+        { "Maximum-health loss", unit, "player", "Health bar", "heading", "Health bar//Maximum-health loss" },
+    }) do
+        local query, editor, scope, home, key, fold = unpack(case)
+        local where = query .. " at " .. height
+        if fold then
+            assert(editor:SetScope(scope))
+            local state = M.UnitEditorHomes.OpenState(editor, editor.homes.byKey[home])
+            state[fold] = false
+            editor:RefreshSelection()
+        end
+        local row = key == "heading" and { key = "opt_bars", exactTarget = { editorScope = scope, sectionId = "bars_temp_max_health" } }
+            or assert(api.SearchPages(query)[1], where)
+        flash = nil
+        M.Theme.PlayNeonFlash = function(frame) flash = frame end
+        local opened, _, matched = api.OpenSearchTarget(row.key, query, row.label, nil, row.route, row.exactTarget)
+        Ready()
+        M.Theme.PlayNeonFlash = play
+        Check(opened and matched and M.cache[M.activeKey].editorUI == editor and editor.scope == scope and editor.homeKey == home, where .. " wrong home")
+        Check(editor.inspectorPanel:GetHeight() == height, where .. " wrong inspector height")
+        if fold then Check(editor.currentRows.openDetails[fold], where .. " section stayed folded") end
+        local setting, target = editor.inspectedSetting
+        if key == "heading" then target = editor.currentRows.disclosures[fold]
+        elseif key == "icons" then
+            local holder = flash and flash:GetParent()
+            if holder and holder.captions and select(2, flash:GetPoint(1)) == holder.captions.icons then target = flash end
+        elseif key == "status:level" then
+            Check(editor.inspectedKey == key, where .. " wrong status")
+            target = editor.homeStatusDots
+        elseif setting and setting.savedKey == key then
+            target = editor.colorDots and editor.colorDots[setting] or editor.unitEditorWidgets[setting.key]
+        end
+        Check(flash and flash == target, where .. " missed flash target")
+        if flash and flash == target then Visible(editor, flash, where) end
+        if key == "menu.auraLists" then
+            Check(not editor.auraListEntry and setting.listPart == "Buffs", where .. " did not land on the card")
+            target:Click("LeftButton")
+            Check(editor.auraListLane == "buff" and editor.auraListTool.frame:IsVisible(), where .. " card did not open the full list")
+            editor.auraListTool.back:Click("LeftButton")
+            Ready()
+        end
+    end
+end
+if locale == "enUS" then
+    Jumps(360)
+    Jumps(700)
+    FirstJumps()
+end
 Check(not illegalSizeHook, "the preview size command was skinned as a native slider")
 for _, failure in ipairs(failures) do print("FAIL: " .. failure) end
 assert(#failures == 0, #failures .. " search regressions")

@@ -192,6 +192,7 @@ SearchIndexBuild.PHASES = {
                 rec.target = faq.target
                 rec.anchorFallback = faq.anchorText or faq.label
                 rec.route = faq.route
+                rec.exactTarget = faq.exactTarget
                 rec.priority = tonumber(faq.priority) or 0
                 rec.faq = true
             end

@@ -38,7 +38,7 @@ if type(Data.RegisterFAQProvider) == "function" then
                 y = 20,
             },
             {
-                l = "How do I move frames?",
+                l = "How do I unlock or move frames?",
                 a = "Click Move things on my screen (Edit Mode, top right), select a frame, and drag it. Use Frames > Unit Frames >" ..
                     " Anchor only for exact anchor and X/Y fine-tuning.",
                 p = "home",

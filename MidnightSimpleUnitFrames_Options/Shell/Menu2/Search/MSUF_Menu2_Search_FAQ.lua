@@ -22,6 +22,7 @@ local FAQ_COMPACT_FIELDS = {
     k = "keywords",
     r = "route",
     y = "priority",
+    e = "exactTarget",
 }
 local FAQ_ARRAY_FIELDS = M.WordList "label answer pageKey target anchorText keywords priority route"
 

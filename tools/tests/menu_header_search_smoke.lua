@@ -136,6 +136,28 @@ MenuWorld.FireScript(view.rows[1].button, "OnClick")
 Drain()
 assert(M.activeKey ~= "search" and box:GetText() == "", "a hit opened from the results page kept the typed words")
 
+-- A shared settings hit from Party or All groups is a Unit Frames visit. Only Customize carries the group origin.
+for _, page in ipairs({ "gf_editor", "looks_groups" }) do
+    if page == "gf_editor" then assert(M.GroupEditor.Open("party")) else assert(M.LooksPage.Open("groups")) end
+    Drain()
+    box:SetFocus()
+    Type("all frames")
+    local hit
+    for i, result in ipairs(palette.visibleResults) do
+        if result.key == "frame_defaults" then hit = i break end
+    end
+    assert(hit, "missing shared frame settings result")
+    for i = 2, hit do MenuWorld.FireScript(box, "OnArrowPressed", "DOWN") end
+    MenuWorld.FireScript(box, "OnEnterPressed")
+    Drain()
+    assert(M.activeKey == "frame_defaults" and M.navButtons.uf_player._msuf2Active and not M.navButtons.gf_layout._msuf2Active,
+        "shared settings search kept the Group Frames rail from " .. page)
+    assert(flavor == "Forever" or M.frame._msuf2TitleKey:find("Unit Frames", 1, true), "wrong shared settings title")
+    MenuWorld.FireScript(M.cache.frame_defaults.editorUI.looksButton, "OnClick", "LeftButton")
+    Drain()
+    assert(M.activeKey == "looks_units", "Looks returned to the wrong tab after search from " .. page)
+end
+
 -- Escape: first clears (the recent searches show), then closes the list and lets go; the next Escape closes the menu.
 box:SetFocus()
 Type("castbar")

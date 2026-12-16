@@ -107,7 +107,7 @@ end
 function Bridge.BumpSearchInputSerial()
     SearchCall("BumpInputSerial")
 end
---- After a hit opened: the field shows its hint again, without the typing path. The search stays in the recent list.
+--- After a hit opened: the field shows its hint again, without the typing path, and the search ends. It stays in the recent list.
 function Bridge.EmptySearchField()
     local searchBox = M.nav and M.nav.searchBox
     if not searchBox then return end
@@ -116,6 +116,7 @@ function Bridge.EmptySearchField()
     searchBox._msuf2SearchInternal = nil
     if searchBox._msuf2SyncClearButton then searchBox._msuf2SyncClearButton() end
     Bridge.UpdateSearchPlaceholder(searchBox)
+    Bridge.RunSearchInputQuery("", false)
 end
 
 -- Session search history: the searches a reader finished (opened a result,
