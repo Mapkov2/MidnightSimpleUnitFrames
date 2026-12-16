@@ -4,8 +4,8 @@ local SELF = "Shell/Menu2/Model/MSUF_Menu2_Model_UnitCopy.lua"
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 
--- The unit Copy To engine: the copy categories, the field lists each category copies and UnitPage.CopyUnitSettings.
--- UI-free: the Copy to all prompt (UnitPage.ConfirmCopyToAll) and the copy popup are tools.
+-- The unit copy engine: the copy categories, the field lists each category copies, UnitPage.CopyUnitSettings (the active
+-- profile) and UnitPage.CopyUnitInto (a private profile: the Copy window counts and pictures a copy before it runs). UI-free.
 local WL, KSW, VTP = M.WordList, M.KeySetFromWords, M.ValueTextPairs
 local DeepCopy = M.DeepCopy
 local UnitPage = M.UnitPage
@@ -106,9 +106,11 @@ local COPY_STATUSICON_FIELDS = M.CopyFieldsFromSpecs(STATUS_CONTROLS,
 --- are the deliberate exception: they are copied with Frame settings but stay owned by
 --- the source/destination units regardless of the Bars override. powerSmoothFill is
 --- owned by the Power Bar category, hpPowerTextOverride by Text.
+--- The frame's own on/off switch never travels: copying a look never turns a frame on or off. The text switches
+--- (showName, showHP, showPower) belong to Text only: a smaller frame takes Health bar and keeps its own texts.
 local COPY_FRAME_BASIC_FIELDS = WL [[
-    enabled showName showHP showPower reverseFillBars verticalFillBars smoothFill chunkedFill healthColorMode healthBarTexture barStyle frameBarShape
-    slantedBarDirection
+    reverseFillBars verticalFillBars smoothFill chunkedFill healthColorMode healthBarTexture barStyle frameBarShape
+    slantedBarDirection healthBarColorR healthBarColorG healthBarColorB
     healthLossStyle healthGainStyle healthEdgeStyle healthTenths emberFill healFlash hlOverride barTexture barBackgroundTexture barBgTexture
     barOutlineThickness barOutlineLayer barOutlineStrata barOutlineTexture barOutlineClassColor barOutlineInside
     barOutlineColorR barOutlineColorG barOutlineColorB barOutlineColorA
@@ -227,8 +229,8 @@ local PB_HIDDEN_BY_DEFAULT = { targettarget = true, focustarget = true, pettarge
 local function ConfBool(value) if value ~= nil then return true, value ~= false end end
 local function ConfTrue(value) if value ~= nil then return true, value == true end end
 local function ConfNumber(value) if type(value) == "number" then return true, value end end
-local function BarsDB()
-    return M.EnsureDB().bars
+local function BarsDB(db)
+    return (db or M.EnsureDB()).bars
 end
 local POWER_COPY_OVERRIDES = {
     { key = "showPowerBar", fn = "MSUF_ReadUnitPowerBarEnabled", read = ConfBool, fallback = function(unitKey)
@@ -270,14 +272,14 @@ local function ReadPowerCopyValue(conf, unitKey, spec)
     if ok then return value end
     return spec.fallback(unitKey)
 end
-local function CopyPowerBarFields(dst, src, srcKey, dstKey)
+local function CopyPowerBarFields(db, dst, src, srcKey, dstKey)
     CopyFields(dst, src, COPY_POWER_BAR_FIELDS)
     for i = 1, #POWER_COPY_OVERRIDES do
         local spec = POWER_COPY_OVERRIDES[i]
         dst[spec.key] = ReadPowerCopyValue(src, srcKey, spec)
     end
     if dstKey == "player" then
-        local bars = BarsDB()
+        local bars = BarsDB(db)
         if bars then
             local thickness = tonumber(dst.powerBarBorderThickness) or 1
             bars.detachedPowerBarOutline = dst.powerBarBorderEnabled == true and thickness or 0
@@ -356,16 +358,16 @@ local function ApplyAuras3Unit(unit)
 end
 local AURA_COPY_DEFAULTS = { enabled = true, showPlayer = false, showPet = true, showTarget = true, showFocus = true,
     showBoss = true, showArena = true }
-local function EnsureAuras3CopyDB()
+-- live false: the aura model reads the private profile it was pointed at (editorReadProfile) or db itself.
+local function EnsureAuras3CopyDB(db, live)
     local a3 = MSUF and MSUF.MSUF_Auras3
     local model = a3 and a3.MenuModel
     local auras
     if model and type(model.EnsureDB) == "function" then
         auras = model.EnsureDB()
-    elseif a3 and type(a3.EnsureDB) == "function" then
+    elseif live and a3 and type(a3.EnsureDB) == "function" then
         auras = a3.EnsureDB()
     else
-        local db = M.EnsureDB()
         if type(db) ~= "table" then return nil end
         if type(db.auras3) ~= "table" then db.auras3 = {} end
         auras = db.auras3
@@ -377,10 +379,10 @@ local function EnsureAuras3CopyDB()
     if type(auras.perUnit) ~= "table" then auras.perUnit = {} end
     return auras
 end
-local function CopyAuras3UnitSettings(src, dst)
+local function CopyAuras3UnitSettings(db, src, dst, live)
     src, dst = CanonUnitKey(src), CanonUnitKey(dst)
     if not AURA_COPY_UNITS[src] or not AURA_COPY_UNITS[dst] then return false end
-    local auras = EnsureAuras3CopyDB()
+    local auras = EnsureAuras3CopyDB(db, live)
     if type(auras) ~= "table" then return false end
 
     local a3 = MSUF and MSUF.MSUF_Auras3
@@ -430,19 +432,32 @@ local function CopyAuras3UnitSettings(src, dst)
     if destinationStyle and type(model.ApplyUnitStyleSnapshot) == "function" then
         model.ApplyUnitStyleSnapshot(dst, destinationStyle)
     end
-    ApplyAuras3Unit(dst)
+    if live then ApplyAuras3Unit(dst) end
     return true
 end
-local function CopyAuras3UnitStyle(src, dst)
+local function CopyAuras3UnitStyle(src, dst, live)
     src, dst = CanonUnitKey(src), CanonUnitKey(dst)
     if not AURA_COPY_UNITS[src] or not AURA_COPY_UNITS[dst] then return false end
     local a3 = MSUF and MSUF.MSUF_Auras3
     local model = a3 and a3.MenuModel
     if not (model and type(model.CopyUnitStyle) == "function") then return false end
     if model.CopyUnitStyle(src, dst) ~= true then return false end
-    ApplyAuras3Unit(dst)
+    if live then ApplyAuras3Unit(dst) end
     return true
 end
+-- The aura copies of a private profile: the aura model reads db for the call. The row guard heals a raise half way
+-- (UnitEditorAuraRows.Heal clears the read profile on the next frame).
+local function CopyAurasInto(db, copy, src, dst)
+    local model = MSUF.MSUF_Auras3 and MSUF.MSUF_Auras3.MenuModel
+    if not model then return copy(db, src, dst, false) end
+    local prior, guard = model.editorReadProfile, M.UnitEditorRows.Guard
+    model.editorReadProfile = db
+    if not guard.on then guard.Watch() end
+    local copied = copy(db, src, dst, false)
+    model.editorReadProfile = prior
+    return copied
+end
+local function CopyAuraStyleWith(_, src, dst, live) return CopyAuras3UnitStyle(src, dst, live) end
 local AURA_COPY_SCOPE_KEYS = { auras = true, aurastyle = true }
 local function SelectedCopyScopeState(scopes)
     local anySelected, nonAuraSelected, nonCastbarSelected = false, false, false
@@ -458,164 +473,134 @@ local function SelectedCopyScopeState(scopes)
     end
     return anySelected, nonAuraSelected, nonCastbarSelected
 end
-local function CompleteUnitCopy(callback, applied, result)
-    if type(callback) == "function" then callback(applied == true, result) end
-    return applied == true, result
-end
 local SupportsPVPFactionBadge = MSUF.UF.Config.Status.SupportsPVPFactionBadge
-function UnitPage.CopyUnitSettings(unit, target, scopes, onComplete, allConfirmed)
-    local profileDB = M.EnsureDB()
-    profileDB.general = profileDB.general or {}
-    local g = profileDB.general
-    local src, srcKey = EnsureUnitDB(unit)
-    if not src or not srcKey then
-        return CompleteUnitCopy(onComplete, false, { reason = "invalid_source", source = unit, destination = target })
-    end
-    target = (type(target) == "string") and target:lower() or DefaultCopyTarget(srcKey)
-    scopes = (type(scopes) == "table") and scopes or NewCopyScopeDefaults()
+-- Copies the chosen categories of src (srcKey) to dstKey inside db. live: db is the active profile, so the copy also
+-- asks the runtime to apply it; a private profile changes nothing outside its own tables. settle: runs after the writes,
+-- before anything is applied. Returns applied, result.
+local function CopyOne(db, src, srcKey, toKey, scopes, live, settle)
+    local g = db.general
     local anySelected, nonAuraSelected, nonCastbarSelected = SelectedCopyScopeState(scopes)
+    local dst, dstKey = EnsureUnitDB(toKey, db)
+    local result = {
+        source = srcKey,
+        destination = dstKey or toKey,
+        anySelected = anySelected,
+        nonAuraSelected = nonAuraSelected,
+        auraOptionsRequested = scopes.auras == true,
+        auraStyleRequested = scopes.aurastyle == true,
+        castbarRequested = scopes.castbar == true,
+    }
     if not anySelected then
-        return CompleteUnitCopy(onComplete, false, {
-            reason = "no_categories", source = srcKey, destination = target,
-            anySelected = false, nonAuraSelected = false,
-        })
+        result.reason = "no_categories"
+        return false, result
     end
-    local function CopyOne(toKey)
-        local dst, dstKey = EnsureUnitDB(toKey)
-        local result = {
-            source = srcKey,
-            destination = dstKey or toKey,
-            anySelected = anySelected,
-            nonAuraSelected = nonAuraSelected,
-            auraOptionsRequested = scopes.auras == true,
-            auraStyleRequested = scopes.aurastyle == true,
-            castbarRequested = scopes.castbar == true,
-        }
-        if not dst or not dstKey then
-            result.reason = "invalid_destination"
-            return false, result
+    if not dst or not dstKey then
+        result.reason = "invalid_destination"
+        return false, result
+    end
+    if dstKey == srcKey then
+        result.reason = "same_destination"
+        return false, result
+    end
+    result.castbarSupported = CASTBAR_FIELDS[srcKey] ~= nil and CASTBAR_FIELDS[dstKey] ~= nil
+    result.castbarSkipped = result.castbarRequested and not result.castbarSupported
+    if scopes.basics then CopyFields(dst, src, COPY_FRAME_BASIC_FIELDS) end
+    --- The override gate flags travel with their values on purpose. Clearing them
+    --- here would leave the destination showing the copied values on the frame while
+    --- the Global pages still report the shared ones for that scope.
+    if scopes.text then CopyFields(dst, src, COPY_TEXT_FIELDS) end
+    if scopes.portrait then CopyFields(dst, src, COPY_PORTRAIT_FIELDS) end
+    if scopes.power then CopyPowerBarFields(db, dst, src, srcKey, dstKey) end
+    local copiedAuraOptions, copiedAuraStyle = false, false
+    if live then
+        copiedAuraOptions = scopes.auras and CopyAuras3UnitSettings(db, srcKey, dstKey, true) or false
+        copiedAuraStyle = scopes.aurastyle and CopyAuras3UnitStyle(srcKey, dstKey, true) or false
+    else
+        copiedAuraOptions = scopes.auras and CopyAurasInto(db, CopyAuras3UnitSettings, srcKey, dstKey) or false
+        copiedAuraStyle = scopes.aurastyle and CopyAurasInto(db, CopyAuraStyleWith, srcKey, dstKey) or false
+    end
+    local copiedAuras = copiedAuraOptions or copiedAuraStyle
+    result.auraOptionsApplied = copiedAuraOptions == true
+    result.auraStyleApplied = copiedAuraStyle == true
+    result.auraSupported = AURA_COPY_UNITS[srcKey] == true and AURA_COPY_UNITS[dstKey] == true
+    result.auraSkipped = (result.auraOptionsRequested and not result.auraOptionsApplied)
+        or (result.auraStyleRequested and not result.auraStyleApplied)
+    local copiedAny = nonCastbarSelected
+        or (result.castbarRequested and result.castbarSupported)
+        or copiedAuras
+    if not copiedAny then
+        if result.castbarSkipped then
+            result.reason = "unsupported_castbar_scope"
+        else
+            result.reason = result.auraSupported and "aura_copy_unavailable" or "unsupported_aura_scope"
         end
-        if dstKey == srcKey then
-            result.reason = "same_destination"
-            return false, result
+        return false, result
+    end
+    if scopes.status then
+        CopyFields(dst, src, COPY_INDICATOR_FIELDS)
+        CopyFields(dst, src, COPY_STATUSICON_FIELDS)
+        if SupportsPVPFactionBadge(srcKey) and SupportsPVPFactionBadge(dstKey) then
+            dst.pvpIndicatorShowOpenWorldFaction = src.pvpIndicatorShowOpenWorldFaction
         end
-        result.castbarSupported = CASTBAR_FIELDS[srcKey] ~= nil and CASTBAR_FIELDS[dstKey] ~= nil
-        result.castbarSkipped = result.castbarRequested and not result.castbarSupported
-        if scopes.basics then CopyFields(dst, src, COPY_FRAME_BASIC_FIELDS) end
-        --- The override gate flags travel with their values on purpose. Clearing them
-        --- here would leave the destination showing the copied values on the frame while
-        --- the Global pages still report the shared ones for that scope.
-        if scopes.text then CopyFields(dst, src, COPY_TEXT_FIELDS) end
-        if scopes.portrait then CopyFields(dst, src, COPY_PORTRAIT_FIELDS) end
-        if scopes.power then CopyPowerBarFields(dst, src, srcKey, dstKey) end
-        local copiedAuraOptions = scopes.auras and CopyAuras3UnitSettings(srcKey, dstKey) or false
-        local copiedAuraStyle = scopes.aurastyle and CopyAuras3UnitStyle(srcKey, dstKey) or false
-        local copiedAuras = copiedAuraOptions or copiedAuraStyle
-        result.auraOptionsApplied = copiedAuraOptions == true
-        result.auraStyleApplied = copiedAuraStyle == true
-        result.auraSupported = AURA_COPY_UNITS[srcKey] == true and AURA_COPY_UNITS[dstKey] == true
-        result.auraSkipped = (result.auraOptionsRequested and not result.auraOptionsApplied)
-            or (result.auraStyleRequested and not result.auraStyleApplied)
-        local copiedAny = nonCastbarSelected
-            or (result.castbarRequested and result.castbarSupported)
-            or copiedAuras
-        if not copiedAny then
-            if result.castbarSkipped then
-                result.reason = "unsupported_castbar_scope"
-            else
-                result.reason = result.auraSupported and "aura_copy_unavailable" or "unsupported_aura_scope"
-            end
-            return false, result
-        end
-        if scopes.status then
-            CopyFields(dst, src, COPY_INDICATOR_FIELDS)
-            CopyFields(dst, src, COPY_STATUSICON_FIELDS)
-            if SupportsPVPFactionBadge(srcKey) and SupportsPVPFactionBadge(dstKey) then
-                dst.pvpIndicatorShowOpenWorldFaction = src.pvpIndicatorShowOpenWorldFaction
-            end
-        end
-        if result.castbarRequested and result.castbarSupported then
-            dst.showInterrupt = src.showInterrupt
-            dst.showInterruptSource = src.showInterruptSource
-            MSUF.Castbars.Config.Invalidate()
-            if CopyCastbar(g, srcKey, dstKey) then
-                result.castbarApplied = true
-                MSUF.Castbars.Config.Invalidate()
-                MSUF.Require("MSUF_UpdateCastbarWidthSourceSync", SELF)(g, dstKey)
-            end
-        end
-        if scopes.load then CopyFields(dst, src, COPY_LOAD_CONDITION_FIELDS) end
-        if scopes.transparency then CopyFields(dst, src, COPY_TRANSPARENCY_FIELDS) end
-        if scopes.texlayer then CopyFields(dst, src, COPY_TEXLAYER_FIELDS) end
-        if scopes.layout then CopyFields(dst, src, COPY_LAYOUT_FIELDS) end
+    end
+    if result.castbarRequested and result.castbarSupported then
+        dst.showInterrupt = src.showInterrupt
+        dst.showInterruptSource = src.showInterruptSource
+        if live then MSUF.Castbars.Config.Invalidate() end
+        if CopyCastbar(g, srcKey, dstKey) then result.castbarApplied = true end
+    end
+    if scopes.load then CopyFields(dst, src, COPY_LOAD_CONDITION_FIELDS) end
+    if scopes.transparency then CopyFields(dst, src, COPY_TRANSPARENCY_FIELDS) end
+    if scopes.texlayer then CopyFields(dst, src, COPY_TEXLAYER_FIELDS) end
+    if scopes.layout then CopyFields(dst, src, COPY_LAYOUT_FIELDS) end
+    if settle then settle() end
+    if live and result.castbarApplied then
+        MSUF.Castbars.Config.Invalidate()
+        MSUF.Require("MSUF_UpdateCastbarWidthSourceSync", SELF)(g, dstKey)
+    end
+    if live then
         M.RequestUnitDomains(dstKey, "MSUF2_COPY_UNIT", {
             preview = true,
             text = scopes.text or scopes.status,
             power = scopes.power,
             alpha = scopes.transparency,
             castbar = result.castbarApplied == true,
-            auras = copiedAuras,
+            -- Basics carries the Dispel border, overlay and symbol, which the aura runtime draws (and may turn the sensor on).
+            auras = copiedAuras or scopes.basics == true,
             --- Text carries this unit's font override scope, which needs the font runtime
             --- rebuilt for the destination rather than a plain layout pass.
             fonts = scopes.text,
         })
-        result.applied = true
-        return true, result
+        if scopes.status then MSUF.Require("MSUF_RefreshStatusIndicators", SELF)(dstKey, "MSUF2_COPY_UNIT_STATUS") end
     end
-    local function FinishCopy(statusUnit)
-        if scopes.status then
-            MSUF.Require("MSUF_RefreshStatusIndicators", SELF)(statusUnit, "MSUF2_COPY_UNIT_STATUS")
-        end
+    result.applied = true
+    return true, result
+end
+local function CopyBetween(db, unit, target, scopes, live, settle)
+    db.general = db.general or {}
+    local src, srcKey = EnsureUnitDB(unit, db)
+    if not src or not srcKey then
+        return false, { reason = "invalid_source", source = unit, destination = target }
     end
-    if target == "all" then
-        local function CopyAll()
-            local summary = {
-                source = srcKey, destination = "all", anySelected = anySelected,
-                nonAuraSelected = nonAuraSelected, targets = {}, appliedTargets = 0,
-                auraOptionsRequested = scopes.auras == true,
-                auraStyleRequested = scopes.aurastyle == true,
-                castbarRequested = scopes.castbar == true,
-            }
-            for i = 1, #UNIT_COPY_TARGETS do
-                local value = UNIT_COPY_TARGETS[i].value
-                if value ~= srcKey then
-                    local applied, result = CopyOne(value)
-                    summary.targets[value] = result
-                    if applied then summary.appliedTargets = summary.appliedTargets + 1 end
-                    if result and result.auraSkipped then summary.auraSkipped = true end
-                    if result and result.castbarSkipped then summary.castbarSkipped = true end
-                end
-            end
-            if summary.appliedTargets > 0 then FinishCopy() end
-            summary.applied = summary.appliedTargets > 0
-            if not summary.applied then
-                if summary.castbarRequested and summary.castbarSkipped then
-                    summary.reason = "unsupported_castbar_scope"
-                else
-                    summary.reason = (summary.auraOptionsRequested or summary.auraStyleRequested)
-                        and "unsupported_aura_scope" or "nothing_copied"
-                end
-            end
-            return CompleteUnitCopy(onComplete, summary.applied, summary)
-        end
-        if allConfirmed == true then return CopyAll() end
-        UnitPage.ConfirmCopyToAll(CopyAll)
-        return nil, { pending = true, source = srcKey, destination = "all" }
-    end
-    target = CanonUnitKey(target)
-    if not target or target == srcKey then
-        return CompleteUnitCopy(onComplete, false, {
-            reason = target == srcKey and "same_destination" or "invalid_destination",
-            source = srcKey, destination = target,
-        })
-    end
-    local applied, result = CopyOne(target)
-    if applied then FinishCopy(target) end
-    return CompleteUnitCopy(onComplete, applied, result)
+    target = CanonUnitKey(type(target) == "string" and target:lower() or DefaultCopyTarget(srcKey))
+    if not target then return false, { reason = "invalid_destination", source = srcKey } end
+    return CopyOne(db, src, srcKey, target, type(scopes) == "table" and scopes or NewCopyScopeDefaults(), live, settle)
+end
+--- Copies the chosen categories (scopes; nil: the default ones) from unit to target in the active profile and asks the
+--- runtime to apply them. onComplete(applied, result) runs with the result; settle() after the writes, before the apply.
+function UnitPage.CopyUnitSettings(unit, target, scopes, onComplete, settle)
+    local applied, result = CopyBetween(M.EnsureDB(), unit, target, scopes, true, settle)
+    if type(onComplete) == "function" then onComplete(applied == true, result) end
+    return applied == true, result
+end
+--- The same copy inside db, a private profile table: nothing else changes and nothing is applied.
+function UnitPage.CopyUnitInto(db, unit, target, scopes, settle)
+    return CopyBetween(db, unit, target, scopes, false, settle)
 end
 
 M.Assign(UnitPage, {
     UF_COPY_CATEGORIES = UF_COPY_CATEGORIES,
+    AURA_COPY_UNITS = AURA_COPY_UNITS,
     DefaultCopyTarget = DefaultCopyTarget,
     NewCopyScopeDefaults = NewCopyScopeDefaults,
 })
