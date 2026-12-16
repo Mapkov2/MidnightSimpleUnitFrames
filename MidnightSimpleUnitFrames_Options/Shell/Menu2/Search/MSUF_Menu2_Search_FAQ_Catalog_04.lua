@@ -44,6 +44,31 @@ if type(Data.RegisterFAQProvider) == "function" then
                 ),
                 y = 85,
             },
+            {
+                l = "How do I undo a change?",
+                a = "Use Undo and Redo in the strip under every page. Shift-click Undo, or click Undo all, to take back" ..
+                    " every change made since the MSUF menu was opened.",
+                p = "home",
+                t = "Undo and Redo sit under every page",
+                x = "Undo Redo Undo all",
+                k = SearchKeywordList(
+                    "undo|redo|undo all|revert|revert changes|take back|go back a step|ctrl z|rueckgaengig|zuruecknehmen"
+                ),
+                y = 300,
+            },
+            {
+                l = "How do I change the breath, fatigue, or other timer bars?",
+                a = "Open Frames > Frame Defaults > Castbar. Breath, Fatigue, Feign Death, and Battle Start each have" ..
+                    " their own timer bar with size, texture, label, and a switch to hide Blizzard's bar.",
+                p = "opt_castbar",
+                t = "Opens: Frames > Frame Defaults > Castbar",
+                x = "Breath Fatigue Feign Death Battle Start Timer bar",
+                k = SearchKeywordList(
+                    "breath|breath bar|underwater|mirror timer|fatigue|feign death|battle start|timer bar|timer bars",
+                    "atem|atemleiste|erschoepfung"
+                ),
+                y = 300,
+            },
         })
     end)
 end

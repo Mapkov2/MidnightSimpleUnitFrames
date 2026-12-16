@@ -27,7 +27,7 @@ if type(Data.RegisterFAQProvider) == "function" then
             {
                 l = "Why are boss frames not visible?",
                 a = "Boss frames normally appear only during boss encounters. Enable Boss in Frames > Unit Frames and use" ..
-                    " toolbar Edit Mode to test or position them outside combat.",
+                    " Move things on my screen (Edit Mode, top right) to test or position them outside combat.",
                 p = "uf_boss",
                 t = "Opens: Frames > Unit Frames > Boss",
                 x = "Enable Boss Whole frame Visibility Edit Mode",
@@ -39,10 +39,10 @@ if type(Data.RegisterFAQProvider) == "function" then
             },
             {
                 l = "How do I move frames?",
-                a = "Click Edit Mode in the menu toolbar, select a frame, and drag it. Use Frames > Unit Frames >" ..
+                a = "Click Move things on my screen (Edit Mode, top right), select a frame, and drag it. Use Frames > Unit Frames >" ..
                     " Anchor only for exact anchor and X/Y fine-tuning.",
                 p = "home",
-                t = "Opens: Dashboard (use toolbar Edit Mode to move frames)",
+                t = "Opens: Dashboard (use Move things on my screen, top right, to move frames)",
                 x = "Edit Mode move frames drag position x offset y offset Anchor",
                 k = SearchKeywordList(
                     "where do i move my unitframe|how to move unitframe|how to move a unitframe",
@@ -50,7 +50,8 @@ if type(Data.RegisterFAQProvider) == "function" then
                     "verschieben|frames bewegen|edit mode|x offset|y offset|unitframe position|move player unitframe",
                     "move target unitframe|move focus unitframe|move pet unitframe|move boss unitframe",
                     "how do i move the player frame|move player frame|move target frame|move focus frame",
-                    "move pet frame|move boss frame|drag player frame|drag target frame|player frame position"
+                    "move pet frame|move boss frame|drag player frame|drag target frame|player frame position",
+                    "unlock|unlock frames|lock frames|frames locked|entsperren"
                 ),
                 y = 320,
             },
@@ -70,10 +71,10 @@ if type(Data.RegisterFAQProvider) == "function" then
             },
             {
                 l = "How do I change castbars?",
-                a = "Use Frames > Unit Frames for per-unit castbars and Frames > Frame Defaults > Castbar for shared" ..
+                a = "Use Frames > Unit Frames for per-unit castbars and Frames > Unit Frames > All frames > Castbar for shared" ..
                     " textures, fill direction, ticks, and interrupt options.",
                 p = "opt_castbar",
-                t = "Opens: Frames > Frame Defaults > Castbar",
+                t = "Opens: Frames > Unit Frames > All frames > Castbar",
                 x = "Castbar Interrupt and latency Channel ticks Empowered Casts",
                 k = SearchKeywordList(
                     "castbar|cast bar|interrupt|focus kick|channel ticks|zauberleiste|castbar texture",

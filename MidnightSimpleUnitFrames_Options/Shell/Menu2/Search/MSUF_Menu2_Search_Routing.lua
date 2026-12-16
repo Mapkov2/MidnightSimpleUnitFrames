@@ -106,6 +106,10 @@ local function ResolveExactSearchAnchor(pageKey, exactTarget)
     if settingKey == "" then
         -- A section identity is sufficient for section/color results. Virtual
         -- sections may resolve to their owning feature row through the page.
+        if declaredSection and declaredSection._msuf2PrepareExactSearchTarget then
+            local anchor = declaredSection:_msuf2PrepareExactSearchTarget(exactTarget)
+            if anchor and anchor ~= true then return anchor, true, true end
+        end
         if sectionId ~= "" then return declaredSection, declaredSection ~= nil, true end
         return nil, false, false
     end
@@ -855,6 +859,12 @@ local function OpenSearchTarget(pageKey, query, fallback, preferredAnchor, route
     end
     if SearchCombatLocked() or (not (M.frame and M.frame.IsShown and M.frame:IsShown())) then return false, false, false end
     if M.nav and M.nav.searchBox then M.nav.searchBox:ClearFocus() end
+    local page = M.pages[pageKey]
+    if exactTarget and page and page.revealSetting then
+        local opened = M.SelectPage(pageKey) ~= false and M.activeKey == pageKey
+        local matched = opened and page.revealSetting(M.cache[pageKey].editorUI, exactTarget) == true
+        return opened, matched, matched
+    end
     if M.editorSources[pageKey] then
         if not exactTarget then
             local opened = M.EditorPilot.Navigate(pageKey)

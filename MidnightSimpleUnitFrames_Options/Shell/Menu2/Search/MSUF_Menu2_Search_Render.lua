@@ -107,7 +107,9 @@ local function OpenResultRow(row)
         return
     end
     local exact = row.rec and row.rec.exactTarget
-    OpenSearchTarget(row.pageKey, row.query, row.fallback, row.anchor, row.route, exact)
+    if OpenSearchTarget(row.pageKey, row.query, row.fallback, row.anchor, row.route, exact) then
+        M.SearchBridge.EmptySearchField()
+    end
 end
 local function EnsureResultRow(view, index)
     local row = view.rows[index]

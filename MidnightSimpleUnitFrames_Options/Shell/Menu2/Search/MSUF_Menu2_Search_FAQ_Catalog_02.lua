@@ -43,7 +43,7 @@ if type(Data.RegisterFAQProvider) == "function" then
                     "health color|hp color|power color|mana color|class color|bar color|reaction color|npc color",
                     "color by class|farbe|farben"
                 ),
-                y = 35,
+                y = 200,
             },
             {
                 l = "How do I change fonts and text?",
@@ -86,10 +86,10 @@ if type(Data.RegisterFAQProvider) == "function" then
             },
             {
                 l = "How do I change bar textures, gradients, or outlines?",
-                a = "Open Frames > Frame Defaults. Bar look and textures, Gradients, and Outline and borders control" ..
+                a = "Open Frames > Unit Frames > All frames. Bar look and textures, Gradients, and Outline and borders control" ..
                     " shared bar styling, or customize per frame in Unit Frames.",
                 p = "opt_bars",
-                t = "Opens: Frames > Frame Defaults > Bar look and textures",
+                t = "Opens: Frames > Unit Frames > All frames > Bar look and textures",
                 x = "Bar look and textures Gradients Outline and borders texture gradient outline border",
                 k = SearchKeywordList(
                     "bar texture|health texture|power texture|change texture|gradient|outline|border|bar border",

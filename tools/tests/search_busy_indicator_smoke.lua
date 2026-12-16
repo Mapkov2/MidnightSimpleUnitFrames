@@ -210,13 +210,9 @@ local function EnterOpensSelection(input, suggestions)
         and hit.label == (selected.anchorFallback or selected.label or selected.title),
         "Enter did not open the selected result exactly once")
 end
+-- The header field is the only search field: the Dashboard's own field went with the one search on top.
 EnterOpensSelection(box, palette)
-local dashboard
-for _, item in ipairs(palettes) do
-    if item.searchBox ~= box then dashboard = item end
-end
-assert(dashboard, "dashboard suggestions were not created")
-EnterOpensSelection(dashboard.searchBox, dashboard)
+assert(#palettes == 1, "a second search field was created")
 
 local debounce, after = 0.10, M.MenuTimer.After
 local waits = 0
@@ -240,7 +236,7 @@ Type("font")
 MenuWorld.FireScript(box, "OnEnterPressed")
 Type("group size")
 Drain()
-assert(#opened == 2 and M.searchResultsQuery == "group size", "replacing the input opened a cancelled selection")
+assert(#opened == 1 and M.searchResultsQuery == "group size", "replacing the input opened a cancelled selection")
 M.MenuTimer.After = after
 
 local changed, label = false, "ExactZZSearch Old"
@@ -256,7 +252,7 @@ assert(rows[1] and rows[1].label == label, "provider search fixture did not matc
 label, changed = "ExactZZSearch New", true
 MenuWorld.FireScript(box, "OnEnterPressed")
 Drain()
-assert(#opened == 2 and palette.visibleResults[1] and palette.visibleResults[1].label == label,
+assert(#opened == 1 and palette.visibleResults[1] and palette.visibleResults[1].label == label,
     "provider changes replaced the selected result without confirmation")
 M.RegisterSearchProvider("search-submit-test", nil)
 M.HideSlashMenuAndMinibar(M.frame)

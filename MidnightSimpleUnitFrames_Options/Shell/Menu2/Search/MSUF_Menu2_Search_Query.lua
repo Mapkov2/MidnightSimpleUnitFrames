@@ -1202,5 +1202,6 @@ Parts.SearchKeywordList = SearchKeywordList
 Parts.SearchLooksLikeControlQuestion = SearchLooksLikeControlQuestion
 Parts.SearchLooksLikeSupportQuestion = SearchLooksLikeSupportQuestion
 Parts.SearchResultSpecificityBoost = SearchResultSpecificityBoost
+Parts.SearchSoftStopWord = function(word) return SEARCH_QUERY_SOFT_STOP_WORDS[word] end
 Parts.SearchSupportQuestionBoost = SearchSupportQuestionBoost
 Parts.SearchTypoDistance = SearchTypoDistance

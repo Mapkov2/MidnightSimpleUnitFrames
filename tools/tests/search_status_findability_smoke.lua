@@ -144,11 +144,9 @@ ui.inspectorPanel:SetSize(380, 470)
 ui:Layout()
 local _, _, exact = api.OpenSearchTarget(colorRow.key, "target race text color", colorRow.label, nil, colorRow.route, colorRow.exactTarget)
 Check(exact, "laid out target color action did not receive focus")
-local colorButton
-for _, button in ipairs(ui.actionButtons or {}) do
-    if button:IsVisible() and button.action and button.action.control == index.TargetField(colorRow, "controlId") then colorButton = button end
-end
-assert(colorButton, "missing Race Text color button")
+-- The inspector's action row, or the action strip of a unit frame's home.
+local colorButton = M.EditorPilot.ActionButton(ui, index.TargetField(colorRow, "controlId"))
+assert(colorButton and colorButton:IsVisible(), "missing Race Text color button")
 local picker, owners = M.Widgets.OpenColorContextPicker
 M.Widgets.OpenColorContextPicker = function(_, items) owners = items end
 colorButton:Click("LeftButton")

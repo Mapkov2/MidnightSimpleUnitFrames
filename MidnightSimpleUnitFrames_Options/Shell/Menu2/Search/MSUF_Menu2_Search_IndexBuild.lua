@@ -62,7 +62,8 @@ local T = Parts.T
 local TrimText = Parts.TrimText
 local UpdateSearchPlaceholder = Parts.UpdateSearchPlaceholder
 local W = Parts.W
-local SearchIndexBuild = { SLICE_MS = 2 }
+-- TYPED_SLICE_MS: while a query the player typed waits on "Searching…", a quarter of the frames finish the build.
+local SearchIndexBuild = { SLICE_MS = 2, TYPED_SLICE_MS = 8 }
 function SearchIndexBuild.Due(deadline)
     return deadline ~= nil and debugprofilestop() >= deadline
 end
@@ -362,12 +363,14 @@ function SearchIndexBuild.Pump()
     SEARCH_STATE.sliceTask = nil
     SEARCH_STATE.sliceQueued = nil
     if SearchCombatLocked() or SearchMenuClosed() then CancelSearchBackgroundIndex() return end
-    local deadline = debugprofilestop() + SearchIndexBuild.SLICE_MS
+    local request = SEARCH_STATE.request
+    local typed = request and request.box and M.searchResultsPending
+    local deadline = debugprofilestop() + (typed and SearchIndexBuild.TYPED_SLICE_MS or SearchIndexBuild.SLICE_MS)
     if not SearchIndexBuild.Advance(deadline) then SearchIndexBuild.Queue() return end
     local callbacks = SEARCH_STATE.readyCallbacks
     SEARCH_STATE.readyCallbacks = nil
     for i = 1, #(callbacks or EMPTY_SEARCH_RECORDS) do callbacks[i]() end
-    local request = SEARCH_STATE.request
+    request = SEARCH_STATE.request
     if not request or not request.debounced then return end
     if request.serial ~= SEARCH_STATE.inputSerial or (request.box and TrimText(request.box:GetText() or "") ~= request.query) then
         CancelSearchBackgroundIndex()
@@ -926,7 +929,19 @@ function SearchIndexBuild.QueryContext(query, caption)
             end
         end
     end
-    return { normalized = normalized, clauses = clauses, exactQueryTarget = exactQueryTarget,
+    -- "hide", "show", "disable" leave no clause of their own; a label that names one still fits the query better.
+    local actionWords
+    for word in normalized:gmatch("%S+") do
+        local clauseWord = false
+        for i = 1, #clauses do
+            if clauses[i].word == word or clauses[i].literal == word then clauseWord = true break end
+        end
+        if not clauseWord and Parts.SearchSoftStopWord(word) then
+            actionWords = actionWords or {}
+            actionWords[#actionWords + 1] = word
+        end
+    end
+    return { normalized = normalized, clauses = clauses, exactQueryTarget = exactQueryTarget, actionWords = actionWords,
         frameScope = frameScope, scopeClauses = scopeClauses, rawSettingKey = rawSettingKey,
         frameTargetCache = frameScope and {} or nil,
         colorRequested = colorRequested, hasFuzzyClause = hasFuzzyClause,
@@ -1170,6 +1185,10 @@ local function RankSearchRecord(rec, context, currentPageKey, namedPageKey, fuzz
         if QueryPhraseShown(rec, normalized, context.equivalentQuery, haystack) then score = score + 80 end
         if kind == "section" then score = score + 70 end
         if kind == "faq" then score = score + 55 end
+        local actionWords = context.actionWords
+        for i = 1, actionWords and #actionWords or 0 do
+            if NamesWholeWord(labelNorm, actionWords[i]) then score = score + 200 end
+        end
         if supportQuestion and not genericLocationQuestion then score = score + SearchSupportQuestionBoost(rec, clauses) end
         if genericLocationQuestion then
             score = score + SearchGenericLocationBoost(rec, genericLocationClauses, matchedClauses, missedClauses, normalized)

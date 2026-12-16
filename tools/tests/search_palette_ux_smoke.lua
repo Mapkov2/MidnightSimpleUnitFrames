@@ -142,7 +142,7 @@ local routeTotem = M.SearchBridge.RouteForExactTarget("gameplay", "totem", "tote
 assert(routeTotem and routeTotem.accordion and routeTotem.accordion["gameplay:gameplay_class_specific"] == true,
     "totem did not route to gameplay_class_specific")
 
-assert(M.Search.FormatBreadcrumb({ key = "opt_bars" }) == M.Tr("Frames") .. " > " .. M.Tr("Frame Defaults"))
+assert(M.Search.FormatBreadcrumb({ key = "opt_bars" }) == M.Tr("Frames") .. " > " .. M.Tr("Unit Frames") .. " > " .. M.Tr("All frames"))
 assert(M.Search.FormatBreadcrumb({ key = "uf_target" })
     == M.Tr("Frames") .. " > " .. M.Tr("Unit Frames") .. " > " .. M.Tr("Target"))
 assert(M.Search.FormatBreadcrumb({ key = "opt_fonts" }) == M.Tr("Style") .. " > " .. M.Tr("Global Font"))
@@ -202,16 +202,11 @@ assert(view.activeFilter == "suite" and view.rows[1].button:IsShown() and not vi
 assert((view.rows[1].button._msuf2Label:GetText() or ""):find(M.Tr("Suite"), 1, true),
     "Suite result row missing Suite badge")
 
--- Dashboard search parity: 120 max letters, inline clear button (NavRail already owns its own clear button).
-local dashPalette
-for _, item in ipairs(palettes) do
-    if item.searchBox ~= box then dashPalette = item break end
-end
-assert(dashPalette and dashPalette.searchBox, "missing dashboard search box")
-assert(not box._msuf2ClearButton, "NavRail search box must not duplicate InstallNavSearchClear")
-assert(dashPalette.searchBox._msuf2ClearButton, "missing inline clear button on dashboard search box")
-assert(dashPalette.searchBox.maxLetters == 120 or (dashPalette.searchBox.GetMaxLetters and dashPalette.searchBox:GetMaxLetters() == 120),
-    "Dashboard search box max letters not upgraded to 120")
+-- One search field (the header's): 120 max letters and one inline clear button.
+assert(#palettes == 1, "more than one search field was built")
+assert(box._msuf2ClearButton, "missing inline clear button on the header search field")
+assert(box.maxLetters == 120 or (box.GetMaxLetters and box:GetMaxLetters() == 120),
+    "header search field max letters not 120")
 
 -- 7. 4-char transposition typos, vowel-drop fuzzy, multi-word compounds & natural intent targets.
 local fnotRows = api.SearchPages("fnot")

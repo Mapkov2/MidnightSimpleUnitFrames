@@ -107,6 +107,23 @@ if locale == "enUS" then
     end
     -- A split that matches nothing keeps the query as typed.
     Check(#api.SearchPages("afkempower") == 0, "a split into unrelated words found results")
+
+    -- Short player questions lead with the help or the setting they mean.
+    for _, example in ipairs({
+        { "undo", "home", "How do I undo a change?" },
+        { "breath", "opt_castbar", "How do I change the breath, fatigue, or other timer bars?" },
+        { "class color", "opt_colors", "How do I change health, power, or class colors?" },
+    }) do
+        local results = api.SearchPages(example[1])
+        Check(Find(results, example[2], M.Tr(example[3]), 1), example[1] .. " does not lead with its FAQ: " .. Describe(results))
+    end
+    -- "hide" and "remove" leave no clause, yet a label that names the verb fits best.
+    local hide = api.SearchPages("hide buffs")
+    Check(hide[1] and hide[1].labelNorm:find("^hide ") and hide[1].labelNorm:find("buff", 1, true),
+        "hide buffs does not lead with a hide switch: " .. Describe(hide))
+    local portrait = api.SearchPages("remove portrait")
+    Check(portrait[1] and portrait[1].labelNorm == "portrait" and portrait[1].kind == "toggle",
+        "remove portrait does not lead with the portrait switch: " .. Describe(portrait))
 elseif locale == "deDE" then
     local target = api.SearchPages("Zielstufe")
     Check(Find(target, "uf_target", levelText, 6), "Zielstufe does not find the target level text: " .. Describe(target))

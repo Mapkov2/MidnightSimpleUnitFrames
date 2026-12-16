@@ -1,4 +1,4 @@
---- Lazy in-place search suggestions for the Menu2 navigation rail.
+--- The menu's one search field in the window header and its lazy suggestion list.
 ---
 --- The palette is presentation-only. Query/index ownership stays in Search_IndexQuery,
 --- and exact navigation stays in Search_Routing through the late-bound SearchBridge.
@@ -10,7 +10,6 @@ local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Shell/Menu2/MS
 
 local T = M.Theme
 local MAX_VISIBLE_RESULTS = 6
-local PALETTE_W = 432
 local ROW_H = 42
 local HEADER_H = 28
 local FOOTER_H = 34
@@ -46,6 +45,26 @@ local function QueryReady(query)
     return #TrimText(query) >= 2
 end
 
+-- A hit's place in plain words: the rail's group titles and the Unit or Group Frames page in front of a
+-- frame name tell a player nothing ("Frames > Unit Frames > Target > Castbar" reads "Target › Castbar").
+local whereParts, whereSkip = {}, nil
+local function PlainWhere(crumb)
+    if not whereSkip then
+        whereSkip = { [Tr("Unit Frames")] = true, [Tr("Group Frames")] = true }
+        for _, item in ipairs(M.navItems or {}) do
+            if item.title then whereSkip[Tr(item.title)] = true end
+        end
+    end
+    local count = 0
+    for part in (crumb .. " > "):gmatch("(.-) > ") do
+        count = count + 1
+        whereParts[count] = part
+    end
+    local first = 1
+    while first < count and whereSkip[whereParts[first]] do first = first + 1 end
+    return table.concat(whereParts, " \226\128\186 ", first, count)
+end
+
 local function ResultBreadcrumb(rec)
     if type(rec) ~= "table" then return "" end
     local format = M.Search and M.Search.FormatBreadcrumb
@@ -63,6 +82,7 @@ local function ResultBreadcrumb(rec)
             else base = title ~= "" and title or group end
         end
     end
+    base = PlainWhere(base)
     if rec.faq or rec.kind == "faq" or rec.kind == "easteregg" or (rec.answer and rec.answer ~= "") then
         local snippet = TrimText(rec.answer and Tr(rec.answer) or "")
         if snippet ~= "" then return base ~= "" and (base .. " - " .. snippet) or snippet end
@@ -232,6 +252,7 @@ function M.CreateSearchBusyIndicator(parent)
     return indicator
 end
 
+-- The list hangs under the field and is as wide as it, so it stays inside the window.
 local function EnsurePalette(self, parent, searchBox)
     if self.frame then return self.frame end
     local popupParent = M.frame or parent
@@ -239,7 +260,7 @@ local function EnsurePalette(self, parent, searchBox)
     local palette = T.Panel(popupParent, nil, bg, T.colors.accent)
     T.ApplySurface(palette, { bg = bg, border = T.colors.accent, glass = "popup" })
     palette:SetPoint("TOPLEFT", searchBox, "BOTTOMLEFT", 0, -6)
-    palette:SetWidth(PALETTE_W)
+    palette:SetPoint("TOPRIGHT", searchBox, "BOTTOMRIGHT", 0, -6)
     palette:SetHeight(HEADER_H + ROW_H + FOOTER_H + PANEL_PAD * 2)
     M.ApplyMenuPopupFramePriority(palette)
     palette:SetClampedToScreen(true)
@@ -317,7 +338,7 @@ local function EnsurePalette(self, parent, searchBox)
         self.rows[i] = row
     end
 
-    local moreResults = T.Button(palette, "More", PALETTE_W - PANEL_PAD * 2, 24)
+    local moreResults = T.Button(palette, "More", 200, 24)
     moreResults:SetPoint("BOTTOMLEFT", palette, "BOTTOMLEFT", PANEL_PAD, 7)
     moreResults:SetPoint("BOTTOMRIGHT", palette, "BOTTOMRIGHT", -PANEL_PAD, 7)
     moreResults:SetScript("OnClick", function()
@@ -401,9 +422,8 @@ local function SubmitRecent(self)
     return rec ~= nil and UseRecent(self, rec)
 end
 
--- The window hides the navigation palette when it closes. A standalone palette
--- (the Dashboard search field) hides with its own owner and leaves that hook alone.
-local function CreatePaletteController(parent, searchBox, standalone)
+-- The window hides the palette when it closes (and a menu quiesce hides it too).
+local function CreatePaletteController(parent, searchBox)
     if not (parent and searchBox and T) then return nil end
 
     local controller = {
@@ -450,7 +470,9 @@ local function CreatePaletteController(parent, searchBox, standalone)
         if not bridge.OpenSearchTarget then return false end
         local called, opened = bridge.OpenSearchTarget(rec.key, query, rec.anchorFallback or rec.label or rec.title,
             rec.anchor, rec.route, rec.exactTarget)
-        return called and opened ~= false
+        if not (called and opened ~= false) then return false end
+        bridge.EmptySearchField()
+        return true
     end
 
     function controller:Submit(query)
@@ -532,7 +554,7 @@ local function CreatePaletteController(parent, searchBox, standalone)
 
     controller.UseRecent, controller.ShowRecent, controller.SubmitRecent = UseRecent, ShowRecent, SubmitRecent
     M.MenuRuntime:SetQuiesceSettler(controller, function() controller:Hide() end)
-    if not standalone then M.HideNavSearchPalette = function() controller:Hide() end end
+    M.HideNavSearchPalette = function() controller:Hide() end
     return controller
 end
 
@@ -569,4 +591,129 @@ function M.AttachSearchClearButton(searchBox, onClear)
     searchBox._msuf2SyncClearButton = Sync
     Sync()
     return clear
+end
+
+-- The header field. Its scripts keep the rail field's behaviour: matches while typing, recent searches on an
+-- empty field, arrows and Enter pick, Escape clears first and then closes the list and lets go of the keyboard,
+-- so the next Escape closes the menu. It never takes the keyboard by itself.
+local HEADER_FIELD_TEXT_BUMP = 3
+local function CreateHeaderField(parent)
+    -- The template's bright native search art would cover the dark MSUF surface: keep its key scripts only.
+    local field = PixelLayoutRegion(CreateFrame("EditBox", nil, parent, "InputBoxScriptTemplate"))
+    field:SetFontObject(ChatFontNormal or GameFontHighlightSmall)
+    field:SetFrameLevel(parent:GetFrameLevel() + 20)
+    field:EnableMouse(true)
+    field:SetAutoFocus(false)
+    field:SetMaxLetters(120)
+    field:SetTextInsets(34, 26, 0, 0)
+    T.SkinEditBox(field)
+    T.StyleFontString(field, T.colors.text, HEADER_FIELD_TEXT_BUMP)
+    field._msuf2RoundedEditFill, field._msuf2RoundedEditEdge =
+        T.CreateSuperellipseLayers(field, "_msuf2SearchEdit", 2, "BACKGROUND", "BORDER")
+    local c = T.colors.coreShadow
+    field._msuf2RoundedEditColor = { c[1], c[2], c[3], 0.96 }
+    field:_msuf2PaintEditBox(false)
+    local icon = PixelLayoutRegion(field:CreateTexture(nil, "OVERLAY"))
+    icon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+    icon:SetSize(16, 16)
+    icon:SetPoint("LEFT", field, "LEFT", 12, 0)
+    local placeholder = field.Instructions
+    if placeholder then
+        placeholder:ClearAllPoints()
+    else
+        placeholder = PixelLayoutRegion(field:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"))
+    end
+    placeholder:SetPoint("LEFT", field, "LEFT", 34, 0)
+    placeholder:SetPoint("RIGHT", field, "RIGHT", -26, 0)
+    placeholder:SetJustifyH("LEFT")
+    placeholder:SetWordWrap(false)
+    T.StyleFontString(placeholder, T.colors.searchPlaceholder or T.colors.muted, HEADER_FIELD_TEXT_BUMP)
+    field._msuf2SearchPlaceholder = placeholder
+    SearchBridge().UpdateSearchPlaceholder(field)
+    return field
+end
+
+-- Empties the field without the typing path, and leaves the results page as Escape always did.
+local function ResetHeaderField(field)
+    local bridge = SearchBridge()
+    field._msuf2SearchInternal = true
+    field:SetText("")
+    field._msuf2SearchInternal = nil
+    field._msuf2SyncClearButton()
+    bridge.UpdateSearchPlaceholder(field)
+    bridge.BumpSearchInputSerial()
+    bridge.RunSearchInputQuery("", true)
+end
+
+local function InstallHeaderFieldScripts(field, palette)
+    local bridge = SearchBridge()
+    local function ShowMatches(query)
+        bridge.ScheduleSearchInputQuery(field, query, false, function(latest) palette:Refresh(latest, false) end)
+        palette:Refresh(query, M.searchResultsPending == true)
+    end
+    field:SetScript("OnMouseDown", function(self, button)
+        if button == "LeftButton" then self:SetFocus() end
+    end)
+    field:HookScript("OnEditFocusGained", function(self)
+        self:HighlightText()
+        bridge.UpdateSearchPlaceholder(self)
+        bridge.WarmSearchIndex()
+        local query = TrimText(self:GetText() or "")
+        if query == "" then palette:ShowRecent() else ShowMatches(query) end
+    end)
+    field:HookScript("OnEditFocusLost", function(self)
+        self:HighlightText(0, 0)
+        bridge.UpdateSearchPlaceholder(self)
+        -- Leaving the field with matches on screen finishes that search too.
+        local query = TrimText(self:GetText() or "")
+        if query ~= "" and M.searchResultsQuery == query and #(M.searchResults or {}) > 0 then
+            bridge.RememberSearchQuery(query)
+        end
+    end)
+    field:SetScript("OnTextChanged", function(self)
+        bridge.UpdateSearchPlaceholder(self)
+        self._msuf2SyncClearButton()
+        if self._msuf2SearchInternal then return end
+        local query = TrimText(self:GetText() or "")
+        ShowMatches(query)
+        if query == "" and self:HasFocus() then palette:ShowRecent() end
+    end)
+    field:SetScript("OnArrowPressed", function(_, key)
+        if key == "UP" then palette:MoveSelection(-1)
+        elseif key == "DOWN" then palette:MoveSelection(1) end
+    end)
+    field:SetScript("OnEnterPressed", function(self)
+        local query = TrimText(self:GetText() or "")
+        if query ~= "" then return palette:Submit(query) end
+        if not palette:SubmitRecent() then self:ClearFocus() end
+    end)
+    field:SetScript("OnEscapePressed", function(self)
+        if TrimText(self:GetText() or "") ~= "" then
+            ResetHeaderField(self)
+            palette:ShowRecent()
+            return
+        end
+        palette:Hide()
+        self:ClearFocus()
+    end)
+end
+
+--- Builds the header search field on `parent` (the window's status header) and returns it. The window
+--- places it; the suggestion list hangs under it.
+function M.BuildHeaderSearch(parent)
+    local field = CreateHeaderField(parent)
+    local palette = M.CreateNavSearchPalette(parent, field)
+    local clear = M.AttachSearchClearButton(field, function(box)
+        ResetHeaderField(box)
+        if box:HasFocus() then palette:ShowRecent() end
+    end)
+    M.RegisterMenuChromeControl(clear, "search.clear", "Clear menu search", "action", {
+        actionKey = "menu_search_clear",
+        historyMode = "none",
+        help = "Clears the current settings search.",
+    })
+    InstallHeaderFieldScripts(field, palette)
+    parent:HookScript("OnHide", function() palette:Hide() end)
+    field._msuf2SearchPalette = palette
+    return field
 end

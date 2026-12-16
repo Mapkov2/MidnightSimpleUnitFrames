@@ -56,5 +56,5 @@ Data.QUERY_SOFT_STOP_WORDS = WordSet [[
     activate activated adjust button checkbox choose chosen decrease disable disabled dropdown enable enabled hide hidden increase input off open
     select selected slider switch toggle turn value visible aktivieren aktiviere aktiviert anpassen anzeigen ausblenden ausschalten auswahl auswaehlen
     deaktivieren deaktiviere deaktiviert einschalten menu menue regler schalter umschalter choisir activer desactiver seleccionar activar desactivar
-    selezionare attivare disattivare ativar desativar
+    selezionare attivare disattivare ativar desativar remove entfernen
 ]]

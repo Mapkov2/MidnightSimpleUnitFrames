@@ -84,7 +84,7 @@ assert(max < 4, "a build callback exceeded 4 ms: " .. max)
 if arg[3] == "--real" then assert(wallMax < 4, "real callback exceeded 4 ms: " .. wallMax) end
 assert(faqBuilds == 1, "first search did not build the FAQ exactly once")
 local faq = api.GetFAQRecords()
-assert(#faq == 15 and api.GetFAQRecords() == faq, "FAQ catalog content/count or reuse changed")
+assert(#faq == 17 and api.GetFAQRecords() == faq, "FAQ catalog content/count or reuse changed")
 local expected = Signature(M.searchResults)
 assert(Signature(api.SearchPages("castbar")) == expected, "query result changes after ready")
 if arg[4] then
@@ -267,20 +267,18 @@ M.SearchData.QUERY_ALIASES["e3 unique alias"] = nil
 M.InvalidateSearchLexicon()
 api.OpenSearchResults("castbar")
 Drain()
--- Both suggestion palettes must release row records, including standalone Dashboard ones.
+-- The suggestion palette must release row records.
 local static = M.Search.StaticIndex
 local weak = setmetatable({ store = getmetatable(static.GetRecords()[1]) }, { __mode = "v" })
 local nav = M.CreateNavSearchPalette(M.frame, M.nav.searchBox)
-local dashboard = M.CreateNavSearchPalette(M.frame, M.nav.searchBox, true)
 nav:Refresh("castbar", false)
-dashboard:Refresh("castbar", false)
 assert(nav.rows[1]._msuf2PaletteResult, "palette did not exercise a result row")
 M.HideSlashMenuAndMinibar(M.frame)
 Drain()
 collectgarbage("collect")
 assert(not M.Search.StaticIndex.IsDecoded() and M.Search._RenderContext.SEARCH_STATE.records == nil, "closed menu retains search records")
 assert(M.MenuRuntime:PendingTaskCount() == 0, "closed menu has tasks")
-assert(nav.rows[1]._msuf2PaletteResult == nil and dashboard.rows[1]._msuf2PaletteResult == nil, "hidden palette retains records")
+assert(nav.rows[1]._msuf2PaletteResult == nil, "hidden palette retains records")
 assert(weak.store == nil, "closed menu retains the entire column store")
 assert(M.Open("search") ~= false)
 Drain()

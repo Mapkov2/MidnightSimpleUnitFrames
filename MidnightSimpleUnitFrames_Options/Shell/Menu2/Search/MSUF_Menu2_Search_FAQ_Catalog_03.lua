@@ -22,10 +22,10 @@ if type(Data.RegisterFAQProvider) == "function" then
         return Data.FAQRows({
             {
                 l = "Where are absorb bars or heal prediction?",
-                a = "Shared absorb and heal prediction settings live in Frames > Frame Defaults > Absorb and heal" ..
+                a = "Shared absorb and heal prediction settings live in Frames > Unit Frames > All frames > Absorb and heal" ..
                     " prediction. For Party or Raid frames, open Frames > Group Frames.",
                 p = "opt_bars",
-                t = "Opens: Frames > Frame Defaults > Health",
+                t = "Opens: Frames > Unit Frames > All frames > Health",
                 x = "Absorb and heal prediction absorbs heal prediction incoming heals group frames",
                 k = SearchKeywordList(
                     "absorb|absorbs|absorb bar|absorb texture|heal prediction|incoming heals|healing prediction",

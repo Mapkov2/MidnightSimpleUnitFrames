@@ -217,7 +217,8 @@ local function FormatBreadcrumbBase(rec, Tr)
     then
         local unit = BreadcrumbUnitScope(key, exact)
         if unit and BREADCRUMB_UNIT_KEYS[unit] then
-            local unitLabel = (M.navSubpageLabels and M.navSubpageLabels["uf_" .. unit]) or unit
+            -- The frame's tab name ("Target of target"); the page label translates to "Target's Target" in English.
+            local unitLabel = M.EditorShell.Module("unitframes").spec.scopeLabels[unit] or unit
             local base = Tr("Frames") .. " > " .. Tr("Unit Frames") .. " > " .. Tr(unitLabel)
             if key == "classpower" then return base .. " > " .. Tr("Class resource") end
             local pageSub = M.navSubpageLabels and (key == "auras3_filters" or key == "auras3_custom")
@@ -232,7 +233,7 @@ local function FormatBreadcrumbBase(rec, Tr)
                 .. Tr(M.navSubpageLabels[key])
         end
         if key == "uf_editor" then return Tr("Frames") .. " > " .. Tr("Unit Frames") end
-        local base = Tr("Frames") .. " > " .. Tr("Frame Defaults")
+        local base = Tr("Frames") .. " > " .. Tr("Unit Frames") .. " > " .. Tr("All frames")
         local sub = BREADCRUMB_DEFAULTS_SUBS[key]
         return sub and (base .. " > " .. Tr(sub)) or base
     end

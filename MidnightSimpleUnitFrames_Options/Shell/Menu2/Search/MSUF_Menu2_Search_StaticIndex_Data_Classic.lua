@@ -10,7 +10,7 @@ local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 local Search = M.Search or {}
 M.Search = Search
-Search.StaticIndexSourceSha256 = "FF2114F1443F975D2E3366B8F4D8CEC324A7707529B25AC3F43252DE0E39CB53"
+Search.StaticIndexSourceSha256 = "9810A9395E72015D9FF3835BE48F3AB969C649719C88700DF6D152D870DDF6B8"
 Search.StaticIndexRecordCount = 4747
 Search.StaticIndexClientMasks = "||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||ll|ll|||||||||||||||||||||||||||l||||||||||p|||||||||||||||||||||||||||||||||||||||||||||||pppppp|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||llllll|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||llllllllllll|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l|||||||l|||||||||||||||||||||||||||||||||||||||||||||||||||||ll||||||||||||||||||||||||||||||||||||||||||||||||||p||||||||||||||||||p||||||||||||||||||||||p||||||||||||p||||||||||||||||||||||p||||||||||||||||||||||||||||||||||l||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||p||||||||p|||||||||p|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||x|||p||||x||||xx|||||||||||||||||||||||||||||||||||||||p|||||||||||||||||||||||||||||||||||||||||||||||||||||||p||||x|||||||||||||||||||||||||||||||||x||||||||x|||||||||||||||||||||||x||||||||||||x||||xpx||||||x||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||x|||||x||||||x||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l|||||||l|||l||l||||||||||||||||||||||||||||l|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxpxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxhhhxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||ddddd||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||lll||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||p|||||||||||||||||||||||||||l|||||||||||||||l||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||"
 Search.StaticIndexContextBlob = [==[auras3_buffs
@@ -9283,6 +9283,7 @@ Paste the full profile string here, or use Export to create a string to copy.
 Opens Profile Management. Profile switching is blocked during combat.
 Choose a sync group
 Choose a variant
+Mark each 10%25 with a line or split the health bar into ten sections with gaps.
 Marks every 10%25 without changing the fill. Combo points and runes keep their own count.
 Whole
 Always displays the gold dragon as decoration, independent of the unit's classification.
@@ -9973,14 +9974,15 @@ io review changes selective review changes the current profile turn off new prof
 opens profile management profile switching is blocked during combat655
 choose a sync group656
 choose a variant657
-frame marks every 10 without changing the fill combo points and runes keep their own count658
+frame mark each 10 with a line or split the health bar into ten sections with gaps658
+frame marks every 10 without changing the fill combo points and runes keep their own count659
 icons enabled
 containers per unit
 icons state
-whole hp659,137
+whole hp660,137
 arena cast left center right53,54,55
-always displays the gold dragon as decoration independent of the unit s classification660
-where the name is pinned on the frame and how it aligns dragging it in preview offsets it from this point661
+always displays the gold dragon as decoration independent of the unit s classification661
+where the name is pinned on the frame and how it aligns dragging it in preview offsets it from this point662
 top left top top right left center right bottom left bottom bottom right50,51,52,53,54,55,56,57,58
 pvp right left top bottom55,53,51,57
 top left top top right left center right bottom left bottom bottom right64,51,65,53,54,55,66,57,67
@@ -9988,42 +9990,42 @@ per
 aura per unit layout shared text
 aura per unit layout shared count
 boss
-unitframe global anchor screen player frame target frame target of target frame focus target frame focus frame pet frame662,140,663,664,665,666,667,668
-containers per unit hides this scope s selected dot spell ids from the same unitframe s normal debuff container while dots on target is enabled blizzard s blacklist is spellid based so the same spell cast by another player is hidden there too669
+unitframe global anchor screen player frame target frame target of target frame focus target frame focus frame pet frame663,140,664,665,666,667,668,669
+containers per unit hides this scope s selected dot spell ids from the same unitframe s normal debuff container while dots on target is enabled blizzard s blacklist is spellid based so the same spell cast by another player is hidden there too670
 hp bg alpha
 power bar bg alpha
-bg mode custom uses the portrait background color class color tints players npcs keep the custom color670
+bg mode custom uses the portrait background color class color tints players npcs keep the custom color671
 bg alpha
 aura style 1
 aura style 1 duration
-arena cast none dark castbar border color38,671,672
+arena cast none dark castbar border color38,672,673
 arena cast
 castbar
-arena cast global on off673,308,68
+arena cast global on off674,308,68
 font size of the slot picked in text slots only slots you never resize keep the normal text size27
-what the slot picked in text slots shows none leaves the slot empty choices with several values are joined by the delimiter674
-shows the percent as a bare number 63 instead of 63 in the slot picked in text slots only available when that slot s value includes a percent675
-uses a separate texture opacity below the hp threshold the normal opacity from setup remains active above it676
+what the slot picked in text slots shows none leaves the slot empty choices with several values are joined by the delimiter675
+shows the percent as a bare number 63 instead of 63 in the slot picked in text slots only available when that slot s value includes a percent676
+uses a separate texture opacity below the hp threshold the normal opacity from setup remains active above it677
 bar fill
 icons show
 anchor frame name
-aura 1 turns every reminder slot into a cast button clicking it casts that slot s spell at this frame s unit whether the aura is missing or already running so re applying a poison or flask works the binding is written once outside combat and never changes afterwards so this costs no timer no event and no aura read only spells work food flasks and other items cannot be triggered this way677
+aura 1 turns every reminder slot into a cast button clicking it casts that slot s spell at this frame s unit whether the aura is missing or already running so re applying a poison or flask works the binding is written once outside combat and never changes afterwards so this costs no timer no event and no aura read only spells work food flasks and other items cannot be triggered this way678
 aura style 1 full frame
-with hp gradient selected choose what the texture uses after it passes the threshold678
-single color uses this layer s configured tint hp gradient follows the shared low mid and high hp colors679
+with hp gradient selected choose what the texture uses after it passes the threshold679
+single color uses this layer s configured tint hp gradient follows the shared low mid and high hp colors680
 aura frame basics per unit layout shared show
-containers per unit shows the tracked dot s remaining duration over its portrait icon blizzard updates the duration natively680
+containers per unit shows the tracked dot s remaining duration over its portrait icon blizzard updates the duration natively681
 name
-health shows hp percent with one decimal for example 63 4 instead of 63 in every hp slot that shows a percent681
-symbol placed between values that share one slot like current and percent used by all slots of this text682
+health shows hp percent with one decimal for example 63 4 instead of 63 in every hp slot that shows a percent682
+symbol placed between values that share one slot like current and percent used by all slots of this text683
 frame level offset
 trigger same as dispel border dispellable by me dispellable by group any dispel type90,91,92,93
 dispel icon95
 aura style 4 frame basics
 aura frame basics per unit layout shared
 aura per unit layout shared bar only hides the aura icon icon bar keeps the icon and draws the duration bar on it71
-containers per unit replaces the normal dot lane with portrait sized icons the first icon exactly follows this frame s portrait width height and shape683
-layer places the dragon in front of or behind the art on the frame it shares the portrait image at level 0 the gold ring at level 1 from level 2 on the dragon has a frame of its own above the ring684
+containers per unit replaces the normal dot lane with portrait sized icons the first icon exactly follows this frame s portrait width height and shape684
+layer places the dragon in front of or behind the art on the frame it shares the portrait image at level 0 the gold ring at level 1 from level 2 on the dragon has a frame of its own above the ring685
 x
 scale
 y
@@ -10033,39 +10035,39 @@ frame
 frame enable176
 show arena cast
 show arena cast name
-arena backend before hide enable castbar685
-containers per unit tracks your selected harmful auras on this unitframe s unit boss frames use their own boss1 through boss5 unit token686
-how long the text takes to fully appear once your mouse enters the unit frame 0 shows it instantly687
-how long the text takes to fully fade away after your mouse leaves the unit frame 0 hides it instantly688
+arena backend before hide enable castbar686
+containers per unit tracks your selected harmful auras on this unitframe s unit boss frames use their own boss1 through boss5 unit token687
+how long the text takes to fully appear once your mouse enters the unit frame 0 shows it instantly688
+how long the text takes to fully fade away after your mouse leaves the unit frame 0 hides it instantly689
 aura per unit layout shared remaining shrinks as the aura expires elapsed grows until the aura expires72
-frame vertical bars axis and direction the health and power bars fill vertical options fill bottom to top or top to bottom combines with smooth fill689
+frame vertical bars axis and direction the health and power bars fill vertical options fill bottom to top or top to bottom combines with smooth fill690
 frame a short accent on the fill edge whenever health changes for damage and heals alike177
-use turning an msuf unit frame off hides it completely blizzard s frame stays hidden by default turn this on to keep blizzard s native frame active alone or alongside msuf a ui reload is required690
+use turning an msuf unit frame off hides it completely blizzard s frame stays hidden by default turn this on to keep blizzard s native frame active alone or alongside msuf a ui reload is required691
 hp bar alpha
 power bar alpha
 arena cast remaining elapsed elapsed total remaining total409,410,411,412
-aura 1 draws a missing aura s icon without color so it reads at a glance turn this off to keep the spell s own colors and separate the two states by opacity or tint alone691
+aura 1 draws a missing aura s icon without color so it reads at a glance turn this off to keep the spell s own colors and separate the two states by opacity or tint alone692
 growth right left up down55,53,96,97
 per shared x
-runs even at full health off restores this slot s static texture and placement692
-frame how health shows healing works with every loss style693
-frame same as frame defaults or a color scheme for this frame only694
+runs even at full health off restores this slot s static texture and placement693
+frame how health shows healing works with every loss style694
+frame same as frame defaults or a color scheme for this frame only695
 frame how health shows damage open the list to watch each style the button on this card sets the colors the styles use199
 aura duration bar per unit
 arena
-always excludes auras without a duration it remains active when token filters are disabled695
+always excludes auras without a duration it remains active when token filters are disabled696
 per always excludes auras without a duration75
 conditions cond hide in
 aura style 1 frame basics
 aura frame basics per unit
 style blizzard symbol blizzard ring symbol blizzard ring msuf letters msuf shapes msuf glyphs msuf minimal98,99,100,101,102,103,104
 conditions cond hide
-inner darkens the inner edges of square portraits696
+inner darkens the inner edges of square portraits697
 dragon
 aura 1 frame basics
-hp higher numbers draw this text in front portrait aura and status icon layers use the same 0 30 scale set it above whatever covers the text697
-name higher numbers draw this text in front portrait aura and status icon layers use the same 0 30 scale set it above whatever covers the text697
-power higher numbers draw this text in front portrait aura and status icon layers use the same 0 30 scale set it above whatever covers the text697
+hp higher numbers draw this text in front portrait aura and status icon layers use the same 0 30 scale set it above whatever covers the text698
+name higher numbers draw this text in front portrait aura and status icon layers use the same 0 30 scale set it above whatever covers the text698
+power higher numbers draw this text in front portrait aura and status icon layers use the same 0 30 scale set it above whatever covers the text698
 pvp
 arena cast level offset
 arena cast frame level offset
@@ -10073,220 +10075,220 @@ icons indicator red far above your level white at your level gray when trivial t
 arena cast name max
 per shared buffs
 per shared debuffs
-containers per unit limits simultaneous dot icons at the portrait from 1 to 8 additional icons grow outward using this dot lane s configured growth direction698
-off shows auras of any duration otherwise auras whose total duration exceeds this number of seconds are hidden699
+containers per unit limits simultaneous dot icons at the portrait from 1 to 8 additional icons grow outward using this dot lane s configured growth direction699
+off shows auras of any duration otherwise auras whose total duration exceeds this number of seconds are hidden700
 per only auras applied by the player76
 per only debuffs applied by the player77
-keeps this text hidden until your mouse is over the unit frame name hp and power text each have their own switch700
-aura 1 hides every whitelisted spell this character cannot cast without leaving a gap one whitelist can then serve all your characters the mage keeps arcane intellect the rogue keeps the poisons nothing reports which class owns a spell id so a flask buff looks exactly like a foreign class ability here protect those with a bound item or with always show on the row in the whitelist msuf re checks this only when your spellbook or talents actually change never during combat701
+keeps this text hidden until your mouse is over the unit frame name hp and power text each have their own switch701
+aura 1 hides every whitelisted spell this character cannot cast without leaving a gap one whitelist can then serve all your characters the mage keeps arcane intellect the rogue keeps the poisons nothing reports which class owns a spell id so a flask buff looks exactly like a foreign class ability here protect those with a bound item or with always show on the row in the whitelist msuf re checks this only when your spellbook or talents actually change never during combat702
 containers per unit reverse reversed flips the complete priority order78
 per unit layout shared reverse reversed flips the complete priority order78
 shared
-aura 1 how strongly the icon of a missing aura is drawn lower values keep the frame calm the running aura always covers it completely either way702
+aura 1 how strongly the icon of a missing aura is drawn lower values keep the frame calm the running aura always covers it completely either way703
 aura 1
 aura per unit layout shared places the duration bar at the top or bottom edge of the aura slot79
-arena cast left right inside left inside right53,55,703,704
+arena cast left right inside left inside right53,55,704,705
 arena cast name left center right above below53,54,55,407,408
 arena cast left center right above below53,54,55,407,408
 icons
 icons name
-mirrors the hp text left and right slots swap sides and multi value choices flip so current percent becomes percent current705
-frame in combat right click this unit frame to set that unit as your focus out of combat right click opens the context menu706
-icons indicator centers the level on a dark round medallion with a gold rim on every supported wow version707
+mirrors the hp text left and right slots swap sides and multi value choices flip so current percent becomes percent current706
+frame in combat right click this unit frame to set that unit as your focus out of combat right click opens the context menu707
+icons indicator centers the level on a dark round medallion with a gold rim on every supported wow version708
 square circle rounded diamond blizzard ring209,210,211,212,100
-abbreviates large hp numbers absorb included instead of printing the full value available while a slot shows a number708
+abbreviates large hp numbers absorb included instead of printing the full value available while a slot shows a number709
 mode highest priority only one per dispel type107,108
-turns every hp text slot on this frame on or off the health bar is not affected and your slot setup is kept709
-turns this frame s name text on or off its anchor size and color stay saved while it is off710
-turns every power text slot on this frame on or off the power bar is not affected and your slot setup is kept711
-shows each opponent s pvp trinket and its cooldown next to the arena frame the arena frame preview of this page and edit mode shows it too712
-below threshold hides this texture until the unit reaches the configured hp threshold713
+turns every hp text slot on this frame on or off the health bar is not affected and your slot setup is kept710
+turns this frame s name text on or off its anchor size and color stay saved while it is off711
+turns every power text slot on this frame on or off the power bar is not affected and your slot setup is kept712
+shows each opponent s pvp trinket and its cooldown next to the arena frame the arena frame preview of this page and edit mode shows it too713
+below threshold hides this texture until the unit reaches the configured hp threshold714
 aura style 1 cooldown remaining time below this value uses one decimal place timers show unitless seconds below 1 minute and localized minutes above it set 0 for whole seconds only83
 aura cooldown per unit layout shared decimal remaining time below this value uses one decimal place timers show unitless seconds below 1 minute and localized minutes above it set 0 for whole seconds only83
-conditions cond when injured show this frame only when its unit is below full health at full health it is transparent even in combat or with a target replaces the out of combat no target and out of combat and no target rules other hide conditions still apply edit mode keeps the frame visible for editing the transparent frame can still receive mouse clicks714
-show power bar715
+conditions cond when injured show this frame only when its unit is below full health at full health it is transparent even in combat or with a target replaces the out of combat no target and out of combat and no target rules other hide conditions still apply edit mode keeps the frame visible for editing the transparent frame can still receive mouse clicks715
+show power bar716
 aura frame basics per unit layout shared cooldown text
 font
 per group
-arena cast 0 same as the castbar height716
-arena cast name font 0 default size717
+arena cast 0 same as the castbar height717
+arena cast name font 0 default size718
 arena cast font
-arena cast font 0 same as the spell text size718
-containers per unit custom priority packs active tracked auras into the configured order inactive entries leave no gap drag the spell rows in setup to change their priority719
-per unit layout shared only relevant sorting methods are shown for buffs and debuffs720
+arena cast font 0 same as the spell text size719
+containers per unit custom priority packs active tracked auras into the configured order inactive entries leave no gap drag the spell rows in setup to change their priority720
+per unit layout shared only relevant sorting methods are shown for buffs and debuffs721
 icons use
-automatic background low medium high dialog165,721,722,723,724,725
-full frame top fade bottom fade left fade right fade111,726,727,728,729
+automatic background low medium high dialog165,722,723,724,725,726
+full frame top fade bottom fade left fade right fade111,727,728,729,730
 aura style 1 cooldown
 aura per unit layout shared reverse reverses only the swipe overlay icon size and position stay unchanged87
 aura cooldown per unit
 aura stack per unit
 aura style 1 frame basics controls this aura lane independently always out of combat modifier never under general miscellaneous unit frame tooltips affect only unit and group frames auras only reuse the selected blizzard msuf look and cursor placement82
 aura frame basics per unit layout shared show controls this aura lane independently always out of combat modifier never under general miscellaneous unit frame tooltips affect only unit and group frames auras only reuse the selected blizzard msuf look and cursor placement82
-containers per unit keeps the configured portrait size position and shape as an invisible anchor for tracked dots while the portrait itself is disabled730
+containers per unit keeps the configured portrait size position and shape as an invisible anchor for tracked dots while the portrait itself is disabled731
 per shared show buffs
 per shared show debuffs
-arena cast name truncate auto fit manual width no width limit731,732,733
-arena match manual width auto unit frame auto essential cooldowns auto utility cooldowns732,734,735,736
+arena cast name truncate auto fit manual width no width limit732,733,734
+arena match manual width auto unit frame auto essential cooldowns auto utility cooldowns733,735,736,737
 aura cooldown per unit text offset
 aura stack per unit text offset
 boss cast left center right53,54,55
 indicator right left up down55,53,96,97
-boss cast none dark castbar border color38,671,672
+boss cast none dark castbar border color38,672,673
 boss cast
-boss cast global on off673,308,68
+boss cast global on off674,308,68
 icons show icon
 show boss cast
 show boss cast name
-boss backend before hide enable castbar685
+boss backend before hide enable castbar686
 boss cast remaining elapsed elapsed total remaining total409,410,411,412
-off border arrow double arrow triple arrow diamond cross border and arrow68,69,737,738,739,212,740,741
+off border arrow double arrow triple arrow diamond cross border and arrow68,69,738,739,740,212,741,742
 boss cast level offset
 boss cast frame level offset
 boss cast name max
 indicator offset
 indicator left right top bottom center top left top right bottom left bottom right53,55,51,57,54,50,52,56,58
-indicator single marker both sides frame742,743,744
+indicator single marker both sides frame743,744,745
 indicator
 per only mine
-requires at least two existing boss units not two bosses taking damage updates during combat previews remain visible745
-boss cast left right inside left inside right53,55,703,704
+requires at least two existing boss units not two bosses taking damage updates during combat previews remain visible746
+boss cast left right inside left inside right53,55,704,705
 boss cast name left center right above below53,54,55,407,408
 boss cast left center right above below53,54,55,407,408
-boss cast 0 same as the castbar height716
-boss cast name font 0 default size717
+boss cast 0 same as the castbar height717
+boss cast name font 0 default size718
 boss cast font
-boss cast font 0 same as the spell text size718
-0 standard a check every 0 75 to 2 seconds higher values check the visible boss frames that many times per second and cost more cpu746
-boss cast name truncate auto fit manual width no width limit731,732,733
-boss match manual width auto unit frame auto essential cooldowns auto utility cooldowns732,734,735,736
+boss cast font 0 same as the spell text size719
+0 standard a check every 0 75 to 2 seconds higher values check the visible boss frames that many times per second and cost more cpu747
+boss cast name truncate auto fit manual width no width limit732,733,734
+boss match manual width auto unit frame auto essential cooldowns auto utility cooldowns733,735,736,737
 focus left center right53,54,55
-unitframe global anchor screen player frame target frame target of target frame focus target frame pet frame662,140,663,664,665,666,668
-focus none dark castbar border color38,671,672
+unitframe global anchor screen player frame target frame target of target frame focus target frame pet frame663,140,664,665,666,667,669
+focus none dark castbar border color38,672,673
 focus
-focus global on off673,308,68
+focus global on off674,308,68
 focus show
 focus show spell name
 show focus cast
-focus backend before hide enable castbar685
+focus backend before hide enable castbar686
 focus remaining elapsed elapsed total remaining total409,410,411,412
 focus bar
 focus level offset
 focus frame level offset
 focus name max
-focus left right inside left inside right53,55,703,704
+focus left right inside left inside right53,55,704,705
 focus name left center right above below53,54,55,407,408
 focus left center right above below53,54,55,407,408
 icons show in name
-focus 0 same as the castbar height716
-focus name font 0 default size717
+focus 0 same as the castbar height717
+focus name font 0 default size718
 focus font
-focus font 0 same as the spell text size718
+focus font 0 same as the spell text size719
 icons indicator a dark plate behind the number keeps it readable on any bar color red enemy bars included114
 icons indicator green at low threat yellow at half pink at 100 when you have aggro turn off to use the status text color instead121
-focus name truncate auto fit manual width no width limit731,732,733
-focus match manual width auto unit frame auto essential cooldowns auto utility cooldowns732,734,735,736
-always displays the gold dragon as decoration independent of the unit s classification always show dragon artwork660,747
-top left top center top right left center right where the name is pinned on the frame and how it aligns dragging it in preview offsets it from this point anchor64,139,65,53,54,55,661,748
-unitframe global anchor screen player frame target frame target of target frame focus frame pet frame662,140,663,664,665,667,668
-bg mode custom color class color reaction color custom uses the portrait background color class color tints players npcs keep the custom color background color146,147,148,670,439
-health shows hp percent with one decimal for example 63 4 instead of 63 in every hp slot that shows a percent decimal percent681,749
-space symbol placed between values that share one slot like current and percent used by all slots of this text delimiter750,751,752,753,754,755,756,757,758,682,759
-layer background border artwork overlay places the dragon in front of or behind the art on the frame it shares the portrait image at level 0 the gold ring at level 1 from level 2 on the dragon has a frame of its own above the ring dragon draw order721,69,760,761,684,762
-how long the text takes to fully appear once your mouse enters the unit frame 0 shows it instantly fade in seconds687,763
-how long the text takes to fully fade away after your mouse leaves the unit frame 0 hides it instantly fade out seconds688,764
-frame vertical bars left to right right to left bottom to top top to bottom axis and direction the health and power bars fill vertical options fill bottom to top or top to bottom combines with smooth fill fill direction765,766,767,768,689,769
-frame none the fill edge stays plain flare the fill edge flares briefly on every health change splash a liquid wave runs along the fill edge on every health change a short accent on the fill edge whenever health changes for damage and heals alike fill edge38,770,771,772,773,774,177,775
-use turning an msuf unit frame off hides it completely blizzard s frame stays hidden by default turn this on to keep blizzard s native frame active alone or alongside msuf a ui reload is required blizzard focus target is a child of blizzard focus so both native frames must remain active force blizzard frame on776,777
-frame none heals move the fill without an extra effect golden glow the healed part lights up gold for a moment green flash the healed part flashes green briefly light sweep a band of light runs through the healed part heal preview the new health shows pale at once and the fill glides into it the fill always glides with this style how health shows healing works with every loss style heal38,778,779,780,781,782,783,784,785,786,693,787
-frame same as frame defaults class reaction class reaction health gradient unified color dark mode same as frame defaults or a color scheme for this frame only health color scheme788,789,443,442,441,694,790
-frame instant health jumps to its new value smooth health glides to its new value chunked health drops at once the lost part stays lit for a moment then fades smooth with trail health glides down the lost part stays lit behind it then fades trailing health drops at once the lost part waits half a second then slides after it ember health glides down the lost part glows like embers slides after it and burns out liquid health glides down the lost part drains after it like liquid its surface rolling falling health drops at once the lost part breaks off and falls out of the bar flash health drops at once the lost part flashes bright and fades quickly sparks health drops at once sparks fly out of the lost part while it fades how health shows damage open the list to watch each style the button on this card sets the colors the styles use health loss791,792,164,793,794,795,796,797,798,799,599,800,801,802,803,804,805,806,807,808,199,809
-inner darkens the inner edges of square portraits inset shadow strength696,810
-hp higher numbers draw this text in front portrait aura and status icon layers use the same 0 30 scale set it above whatever covers the text layer 0 30697,811
-name higher numbers draw this text in front portrait aura and status icon layers use the same 0 30 scale set it above whatever covers the text layer 0 30697,811
-power higher numbers draw this text in front portrait aura and status icon layers use the same 0 30 scale set it above whatever covers the text layer 0 30697,811
-keeps this text hidden until your mouse is over the unit frame name hp and power text each have their own switch only show on mouseover700,812
-mirrors the hp text left and right slots swap sides and multi value choices flip so current percent becomes percent current reverse order705,813
-abbreviates large hp numbers absorb included instead of printing the full value available while a slot shows a number short numbers708,814
-turns every hp text slot on this frame on or off the health bar is not affected and your slot setup is kept show hp text709,815
-turns this frame s name text on or off its anchor size and color stay saved while it is off show name710,816
-turns every power text slot on this frame on or off the power bar is not affected and your slot setup is kept show power text711,817
-conditions cond when injured show this frame only when its unit is below full health at full health it is transparent even in combat or with a target replaces the out of combat no target and out of combat and no target rules other hide conditions still apply edit mode keeps the frame visible for editing the transparent frame can still receive mouse clicks show only below 100 health show this frame only when its unit is below full health at full health it is transparent even in combat or with a target replaces the out of combat no target and out of combat and no target rules other hide conditions still apply edit mode keeps the frame visible for editing the transparent frame can still receive mous714,818
-unitframe global anchor screen player frame target frame target of target frame unitframe global anchor screen player frame target frame target of target frame focus target frame focus frame662,140,663,664,665,666,667
+focus name truncate auto fit manual width no width limit732,733,734
+focus match manual width auto unit frame auto essential cooldowns auto utility cooldowns733,735,736,737
+always displays the gold dragon as decoration independent of the unit s classification always show dragon artwork661,748
+top left top center top right left center right where the name is pinned on the frame and how it aligns dragging it in preview offsets it from this point anchor64,139,65,53,54,55,662,749
+unitframe global anchor screen player frame target frame target of target frame focus frame pet frame663,140,664,665,666,668,669
+bg mode custom color class color reaction color custom uses the portrait background color class color tints players npcs keep the custom color background color146,147,148,671,439
+health shows hp percent with one decimal for example 63 4 instead of 63 in every hp slot that shows a percent decimal percent682,750
+space symbol placed between values that share one slot like current and percent used by all slots of this text delimiter751,752,753,754,755,756,757,758,759,683,760
+layer background border artwork overlay places the dragon in front of or behind the art on the frame it shares the portrait image at level 0 the gold ring at level 1 from level 2 on the dragon has a frame of its own above the ring dragon draw order722,69,761,762,685,763
+how long the text takes to fully appear once your mouse enters the unit frame 0 shows it instantly fade in seconds688,764
+how long the text takes to fully fade away after your mouse leaves the unit frame 0 hides it instantly fade out seconds689,765
+frame vertical bars left to right right to left bottom to top top to bottom axis and direction the health and power bars fill vertical options fill bottom to top or top to bottom combines with smooth fill fill direction766,767,768,769,690,770
+frame none the fill edge stays plain flare the fill edge flares briefly on every health change splash a liquid wave runs along the fill edge on every health change a short accent on the fill edge whenever health changes for damage and heals alike fill edge38,771,772,773,774,775,177,776
+use turning an msuf unit frame off hides it completely blizzard s frame stays hidden by default turn this on to keep blizzard s native frame active alone or alongside msuf a ui reload is required blizzard focus target is a child of blizzard focus so both native frames must remain active force blizzard frame on777,778
+frame none heals move the fill without an extra effect golden glow the healed part lights up gold for a moment green flash the healed part flashes green briefly light sweep a band of light runs through the healed part heal preview the new health shows pale at once and the fill glides into it the fill always glides with this style how health shows healing works with every loss style heal38,779,780,781,782,783,784,785,786,787,694,788
+frame same as frame defaults class reaction class reaction health gradient unified color dark mode same as frame defaults or a color scheme for this frame only health color scheme789,790,443,442,441,695,791
+frame instant health jumps to its new value smooth health glides to its new value chunked health drops at once the lost part stays lit for a moment then fades smooth with trail health glides down the lost part stays lit behind it then fades trailing health drops at once the lost part waits half a second then slides after it ember health glides down the lost part glows like embers slides after it and burns out liquid health glides down the lost part drains after it like liquid its surface rolling falling health drops at once the lost part breaks off and falls out of the bar flash health drops at once the lost part flashes bright and fades quickly sparks health drops at once sparks fly out of the lost part while it fades how health shows damage open the list to watch each style the button on this card sets the colors the styles use health loss792,793,164,794,795,796,797,798,799,800,599,801,802,803,804,805,806,807,808,809,199,810
+inner darkens the inner edges of square portraits inset shadow strength697,811
+hp higher numbers draw this text in front portrait aura and status icon layers use the same 0 30 scale set it above whatever covers the text layer 0 30698,812
+name higher numbers draw this text in front portrait aura and status icon layers use the same 0 30 scale set it above whatever covers the text layer 0 30698,812
+power higher numbers draw this text in front portrait aura and status icon layers use the same 0 30 scale set it above whatever covers the text layer 0 30698,812
+keeps this text hidden until your mouse is over the unit frame name hp and power text each have their own switch only show on mouseover701,813
+mirrors the hp text left and right slots swap sides and multi value choices flip so current percent becomes percent current reverse order706,814
+abbreviates large hp numbers absorb included instead of printing the full value available while a slot shows a number short numbers709,815
+turns every hp text slot on this frame on or off the health bar is not affected and your slot setup is kept show hp text710,816
+turns this frame s name text on or off its anchor size and color stay saved while it is off show name711,817
+turns every power text slot on this frame on or off the power bar is not affected and your slot setup is kept show power text712,818
+conditions cond when injured show this frame only when its unit is below full health at full health it is transparent even in combat or with a target replaces the out of combat no target and out of combat and no target rules other hide conditions still apply edit mode keeps the frame visible for editing the transparent frame can still receive mouse clicks show only below 100 health show this frame only when its unit is below full health at full health it is transparent even in combat or with a target replaces the out of combat no target and out of combat and no target rules other hide conditions still apply edit mode keeps the frame visible for editing the transparent frame can still receive mous715,819
+unitframe global anchor screen player frame target frame target of target frame unitframe global anchor screen player frame target frame target of target frame focus target frame focus frame663,140,664,665,666,667,668
 ho ts
-frame pet colors the pet health bar with your class color while its health color scheme is class reaction819
+frame pet colors the pet health bar with your class color while its health color scheme is class reaction820
 ho ts enabled
-unitframe global anchor screen player frame target frame target of target frame pet frame unitframe global anchor screen player frame target frame target of target frame focus target frame focus frame pet frame662,140,663,664,665,668,666,667
+unitframe global anchor screen player frame target frame target of target frame pet frame unitframe global anchor screen player frame target frame target of target frame focus target frame focus frame pet frame663,140,664,665,666,669,667,668
 player left center right53,54,55
 bar detached
 icons show leader
-unitframe global anchor screen target frame target of target frame pet frame unitframe global anchor screen target frame target of target frame focus target frame focus frame pet frame662,140,664,665,668,666,667
-containers per unit while the defensive bar or portrait icon is enabled hides every enabled tracked defensive from the normal player buffs lane disabled defensive entries remain visible there820
-player none dark castbar border color38,671,672
-containers per unit optional presentation mode the defensive buffs feature itself does not require a portrait with an enabled portrait the first icon occupies it when the portrait is off enable the position option below to keep the icons there otherwise msuf safely falls back to the normal defensive bar821
-player global on off673,308,68
-player backend msuf castbar blizzard castbar force off822,823,824
+unitframe global anchor screen target frame target of target frame pet frame unitframe global anchor screen target frame target of target frame focus target frame focus frame pet frame663,140,665,666,669,667,668
+containers per unit while the defensive bar or portrait icon is enabled hides every enabled tracked defensive from the normal player buffs lane disabled defensive entries remain visible there821
+player none dark castbar border color38,672,673
+containers per unit optional presentation mode the defensive buffs feature itself does not require a portrait with an enabled portrait the first icon occupies it when the portrait is off enable the position option below to keep the icons there otherwise msuf safely falls back to the normal defensive bar822
+player global on off674,308,68
+player backend msuf castbar blizzard castbar force off823,824,825
 icons show state
-containers per unit shows the active defensive buff s remaining duration over its portrait icon blizzard updates the text natively825
+containers per unit shows the active defensive buff s remaining duration over its portrait icon blizzard updates the text natively826
 manual width for the detached player power bar available while width mode is manual dragging it releases sync width to class resource because that sync would otherwise win unset the bar inherits the player frame width28
-bar changes only player power class resources keep their own shape setting round and crystal fill horizontally orb fills bottom to top826
+bar changes only player power class resources keep their own shape setting round and crystal fill horizontally orb fills bottom to top827
 player show
 player show spell name
 show player cast
-player backend before hide enable castbar685
-containers per unit core feature enabled by default for new profiles and once for existing profiles it works as a normal defensive buff bar without an enabled portrait turn this off to disable both bar and portrait position display827
-aura enchants 1 sets the swipe s full duration because blizzard exposes only the remaining time oils normally use 60 minutes change this for stones or poisons with a different duration828
+player backend before hide enable castbar686
+containers per unit core feature enabled by default for new profiles and once for existing profiles it works as a normal defensive buff bar without an enabled portrait turn this off to disable both bar and portrait position display828
+aura enchants 1 sets the swipe s full duration because blizzard exposes only the remaining time oils normally use 60 minutes change this for stones or poisons with a different duration829
 player remaining elapsed elapsed total remaining total409,410,411,412
 player bar
 icons show res
 player level offset
 player frame level offset
-bar automatic preserves the current profile behavior for the active class and specialization including maelstrom insanity and ebon might hand offs mana explicitly keeps mana on the player power bar vehicles always use their native resource classes without a mana pool keep their normal resource while the preference stays saved829
+bar automatic preserves the current profile behavior for the active class and specialization including maelstrom insanity and ebon might hand offs mana explicitly keeps mana on the player power bar vehicles always use their native resource classes without a mana pool keep their normal resource while the preference stays saved830
 player name max
-containers per unit limits the number of simultaneous defensive icons at the portrait from 1 to 8 existing profiles remain at 1 until this value is changed830
-player left right inside left inside right53,55,703,704
+containers per unit limits the number of simultaneous defensive icons at the portrait from 1 to 8 existing profiles remain at 1 until this value is changed831
+player left right inside left inside right53,55,704,705
 player name left center right above below53,54,55,407,408
 player left center right above below53,54,55,407,408
 icons show resting
-player 0 same as the castbar height716
-player name font 0 default size717
+player 0 same as the castbar height717
+player name font 0 default size718
 player font
-player font 0 same as the spell text size718
-containers per unit only relevant sorting methods are shown for buffs and debuffs720
-aura enchants 1 adds a reminder slot for the temporary enchant on your main hand a weapon oil a stone or a weapon applied poison unlike an aura this state is plainly readable so the icon lights up while the enchant runs and dims when it is gone in every kind of content831
-aura enchants 1 same slot for your off hand both hands share the consumable set below which is what you normally want832
-containers per unit keeps the configured portrait size and position as an invisible anchor so the defensive icon can remain there while the portrait itself is disabled833
-player name truncate auto fit manual width no width limit731,732,733
-player match manual width auto unit frame auto essential cooldowns auto utility cooldowns732,734,735,736
+player font 0 same as the spell text size719
+containers per unit only relevant sorting methods are shown for buffs and debuffs721
+aura enchants 1 adds a reminder slot for the temporary enchant on your main hand a weapon oil a stone or a weapon applied poison unlike an aura this state is plainly readable so the icon lights up while the enchant runs and dims when it is gone in every kind of content832
+aura enchants 1 same slot for your off hand both hands share the consumable set below which is what you normally want833
+containers per unit keeps the configured portrait size and position as an invisible anchor so the defensive icon can remain there while the portrait itself is disabled834
+player name truncate auto fit manual width no width limit732,733,734
+player match manual width auto unit frame auto essential cooldowns auto utility cooldowns733,735,736,737
 left center right53,54,55
-unitframe global anchor screen player frame target of target frame pet frame unitframe global anchor screen player frame target of target frame focus target frame focus frame pet frame662,140,663,665,668,666,667
-target none dark castbar border color38,671,672
+unitframe global anchor screen player frame target of target frame pet frame unitframe global anchor screen player frame target of target frame focus target frame focus frame pet frame663,140,664,666,669,667,668
+target none dark castbar border color38,672,673
 target
-target global on off673,308,68
+target global on off674,308,68
 tot
 target show
 target show spell name
 show target cast
-target backend before hide enable castbar685
+target backend before hide enable castbar686
 target remaining elapsed elapsed total remaining total409,410,411,412
 target bar
-tot mode auto target of target name color target name color npc type color default font color834,835,836,837,557
-tot space custom750,751,752,753,754,755,756,757,758,490
+tot mode auto target of target name color target name color npc type color default font color835,836,837,838,557
+tot space custom751,752,753,754,755,756,757,758,759,490
 target level offset
 target frame level offset
 target name max
-target left right inside left inside right53,55,703,704
+target left right inside left inside right53,55,704,705
 target name left center right above below53,54,55,407,408
 left center right above below53,54,55,407,408
 target left center right above below53,54,55,407,408
 to t in name
-target 0 same as the castbar height716
-target name font 0 default size717
-target font 0 same as the spell text size718
-target name truncate auto fit manual width no width limit731,732,733
-target match manual width auto unit frame auto essential cooldowns auto utility cooldowns732,734,735,736
-unitframe global anchor screen player frame target frame pet frame unitframe global anchor screen player frame target frame focus target frame focus frame pet frame662,140,663,664,668,666,667
-use turning an msuf unit frame off hides it completely blizzard s frame stays hidden by default turn this on to keep blizzard s native frame active alone or alongside msuf a ui reload is required blizzard target of target is a child of blizzard target so both native frames must remain active force blizzard frame on838,777]==]
+target 0 same as the castbar height717
+target name font 0 default size718
+target font 0 same as the spell text size719
+target name truncate auto fit manual width no width limit732,733,734
+target match manual width auto unit frame auto essential cooldowns auto utility cooldowns733,735,736,737
+unitframe global anchor screen player frame target frame pet frame unitframe global anchor screen player frame target frame focus target frame focus frame pet frame663,140,664,665,669,667,668
+use turning an msuf unit frame off hides it completely blizzard s frame stays hidden by default turn this on to keep blizzard s native frame active alone or alongside msuf a ui reload is required blizzard target of target is a child of blizzard target so both native frames must remain active force blizzard frame on839,778]==]
 Search.StaticIndexBlob = [==[
 @1	@2	@3	auras3.shared.hideBlizzardBuffFrame			@4	@5:appearance%2Eblizzard-aura-frames%2Ehide-buffs				@6,7,8,9,10,11,12,13,14,7,14,11,15,16,3,6,17,18|@1
 @1	@19	@3	auras3.shared.hideBlizzardDebuffFrame			@20	@5:appearance%2Eblizzard-aura-frames%2Ehide-debuffs				@6,7,8,9,10,11,12,13,14,21,14,11,22,16,3,6,17,23|@1
@@ -11890,15 +11892,15 @@ Search.StaticIndexBlob = [==[
 @3244	@5052	@32				@5053	@5054:6				@5001,5055,3171,4950,3192,3244,32|@507
 @3244	@5056	@25			@4972	@5057	@4975:sync%2Egroup%2Eselect	@4974			@3244,3244,418,418,55,3214,25|@508
 @3244	@5058	@25			@4977	@4982	@4980:variant%2Eselect	@4979			@3244,3244,4981,4982,3214,25|@509
-@5059	@5060	@3	arena.healthTenths		@3609	@5061	@5063:health_tenths	@5062			@5064,3252,3295,2270,150,5065,150,151,2429,147,5066,3,3252,5067|@510
-@5059	@5068	@3	arena.powerTenths		@215	@5068	@5063:power_tenths	@5062			@5064,3252,3295,2270,157,5065,157,151,2429,157,5066,3,3252,5069|@510
+@5059	@5060	@25	arena.healthTenths		@3609	@5061	@5063:health_tenths	@5062			@5064,3252,3295,2270,150,5065,150,151,2429,147,5066,25,3252,5067|@510
+@5059	@5068	@3	arena.powerTenths		@215	@5068	@5063:power_tenths	@5062			@5064,3252,3295,2270,157,5065,157,151,2429,157,5066,3,3252,5069|@511
 @5059	@2177	@62	arena.portraitModelRotation		@1126	@2178	@5071:portraitmodelrotation	@1128	@2059	@5070	@3295,1128,2181,2182,2183,5064,3252,62,3252,2181|@156
-@5059	@763	@3	arena.statusAFKTextEnabled		@763	@765	@5075:indicator%2Estatusafktext	@5072	@5073	@5074	@5064,3252,3295,768,833,1984,770,138,3,3252,772|@511
-@5059	@788	@3	arena.statusAFKTimerEnabled		@788	@789	@5075:indicator%2Estatusafktimer	@5072	@5073	@5076	@5064,3252,3295,768,833,1987,770,791,3,3252,792|@511
-@5059	@5077	@32	auras3.customContainers.perUnit.arena.items.4		@5078	@5079	@5082:custom4%2Edots%2Ecustom-id%2Eadd	@8	@5080	@5081	@5064,3252,8,51,1569,5083,3273,51,1403,127,3273,43,635,127,51,1403,32,6,5084,5085,3252,5086,3121|@512
-@5059	@5087	@32	auras3.customContainers.perUnit.arena.items.1		@5088	@5089	@5082:custom1%2Ewhitelist%2Eadd	@8	@5080	@5090	@5064,3252,8,51,1569,5091,5092,127,51,1569,226,127,15,32,6,5084,5085,3252,5086,226|@512
-@5059	@5087	@32	auras3.customContainers.perUnit.arena.items.2		@5093	@5089	@5082:custom2%2Ewhitelist%2Eadd	@8	@5080	@5094	@5064,3252,8,51,1569,5095,5092,127,51,1569,3119,127,15,32,6,5084,5085,3252,5086,3119|@512
-@5059	@5087	@32	auras3.customContainers.perUnit.arena.items.3		@5096	@5089	@5082:custom3%2Ewhitelist%2Eadd	@8	@5080	@5097	@5064,3252,8,51,1569,5098,5092,127,51,1569,3120,127,15,32,6,5084,5085,3252,5086,3120|@512
+@5059	@763	@3	arena.statusAFKTextEnabled		@763	@765	@5075:indicator%2Estatusafktext	@5072	@5073	@5074	@5064,3252,3295,768,833,1984,770,138,3,3252,772|@512
+@5059	@788	@3	arena.statusAFKTimerEnabled		@788	@789	@5075:indicator%2Estatusafktimer	@5072	@5073	@5076	@5064,3252,3295,768,833,1987,770,791,3,3252,792|@512
+@5059	@5077	@32	auras3.customContainers.perUnit.arena.items.4		@5078	@5079	@5082:custom4%2Edots%2Ecustom-id%2Eadd	@8	@5080	@5081	@5064,3252,8,51,1569,5083,3273,51,1403,127,3273,43,635,127,51,1403,32,6,5084,5085,3252,5086,3121|@513
+@5059	@5087	@32	auras3.customContainers.perUnit.arena.items.1		@5088	@5089	@5082:custom1%2Ewhitelist%2Eadd	@8	@5080	@5090	@5064,3252,8,51,1569,5091,5092,127,51,1569,226,127,15,32,6,5084,5085,3252,5086,226|@513
+@5059	@5087	@32	auras3.customContainers.perUnit.arena.items.2		@5093	@5089	@5082:custom2%2Ewhitelist%2Eadd	@8	@5080	@5094	@5064,3252,8,51,1569,5095,5092,127,51,1569,3119,127,15,32,6,5084,5085,3252,5086,3119|@513
+@5059	@5087	@32	auras3.customContainers.perUnit.arena.items.3		@5096	@5089	@5082:custom3%2Ewhitelist%2Eadd	@8	@5080	@5097	@5064,3252,8,51,1569,5098,5092,127,51,1569,3120,127,15,32,6,5084,5085,3252,5086,3120|@513
 @5059	@1513	@32		aura_blacklist_add_spell	@5099	@1515	@5101:lane%2Ebuff%2Eblacklist%2Eadd-manual	@8	@5080	@5100	@5064,3252,8,3295,1519,27,15,1522,127,273,12,1563,127,51,15,32,12,1522,127,1310|@1
 @5059	@5102	@32		aura_blacklist_add_spell	@5099	@5103	@5101:lane%2Edebuff%2Eblacklist%2Eadd-manual	@8	@5080	@5104	@5064,3252,8,3295,1519,27,22,1522,127,273,12,1563,127,3855,22,32,12,1522,127,1310|@1
 @5059	@5105	@32		aura_blacklist_add_preset	@5099	@5106	@5101:lane%2Ebuff%2Eblacklist%2Eadd-preset-set	@8	@5080	@5100	@5064,3252,8,3295,1519,27,15,1522,127,588,1557,12,1563,127,2943,1557,32,12,1522,127,588|@1
@@ -11906,266 +11908,266 @@ Search.StaticIndexBlob = [==[
 @5059	@1534	@32		aura_blacklist_add_spell	@5099	@1535	@5101:lane%2Ebuff%2Eblacklist%2Eadd-preset-spell	@8	@5080	@5100	@5064,3252,8,3295,1519,27,15,1522,127,588,1310,12,1563,127,1310,32,12,1522,127,1310|@1
 @5059	@1534	@32		aura_blacklist_add_spell	@5099	@1535	@5101:lane%2Edebuff%2Eblacklist%2Eadd-preset-spell	@8	@5080	@5104	@5064,3252,8,3295,1519,27,22,1522,127,588,1310,12,1563,127,1310,32,12,1522,127,1310|@1
 @5059	@5107	@3			@5108	@5109	@5113:blendmode	@5110	@5111	@5112	@5064,3252,3295,184,238,5114,184,226,5115,507,3|@1
-@5059	@5116	@3	arena.stateIconsTestMode		@5117	@5118	@5075:preview%2Emsuf2_status_adv_test	@5072	@2059	@5119	@5064,3252,3295,768,163,5120,768,5121,5122,768,5123,123,768,833,5122,339,3,3252,5124|@513
-@5059	@2200	@563	arena.rangeFadeLayerMode		@2533	@2202	@5126:layer_mode	@5125			@3295,1448,2206,238,339,397,2202,5064,3252,563,3252,2205|@514
-@5059	@131	@25	general.arenaCastTargetNameAlign		@5127	@133	@5129:detail%2Emsuf2_castbar_target_name_align	@854	@2059	@5128	@3295,854,5130,5120,854,635,975,5131,853,635,138,133,5064,3252,25,166,5132|@515
-@5059	@5133	@3	arena.portraitDragonArtwork		@1126	@5134	@5071:portraitdragonartwork	@1128	@5135	@5136	@3295,1128,5137,3624,830,5138,3637,5064,3252,3,3252,5137|@516
+@5059	@5116	@3	arena.stateIconsTestMode		@5117	@5118	@5075:preview%2Emsuf2_status_adv_test	@5072	@2059	@5119	@5064,3252,3295,768,163,5120,768,5121,5122,768,5123,123,768,833,5122,339,3,3252,5124|@514
+@5059	@2200	@563	arena.rangeFadeLayerMode		@2533	@2202	@5126:layer_mode	@5125			@3295,1448,2206,238,339,397,2202,5064,3252,563,3252,2205|@515
+@5059	@131	@25	general.arenaCastTargetNameAlign		@5127	@133	@5129:detail%2Emsuf2_castbar_target_name_align	@854	@2059	@5128	@3295,854,5130,5120,854,635,975,5131,853,635,138,133,5064,3252,25,166,5132|@516
+@5059	@5133	@3	arena.portraitDragonArtwork		@1126	@5134	@5071:portraitdragonartwork	@1128	@5135	@5136	@3295,1128,5137,3624,830,5138,3637,5064,3252,3,3252,5137|@517
 @5059	@142	@25			@5088	@139	@5082:layout%2Eanchor	@8	@5080	@5139	@5064,3252,8,51,1569,148,139,51,1569,226,25|@1
 @5059	@142	@25			@5108	@139	@5113:anchor	@5110	@5111	@5140	@5064,3252,3295,184,238,139,184,226,25|@1
-@5059	@142	@25	arena.nameTextAnchor		@5141	@139	@5143:name%2Eanchor	@138	@2059	@5142	@3295,138,975,139,975,2594,326,112,5064,3252,25,3252,5144|@517
-@5059	@142	@25	arena.point		@142	@139	@5146:anchor_point	@5145			@3295,5145,139,259,5064,3252,25,3252,259|@518
-@5059	@142	@25	arena.trinketAnchor		@5117	@139	@5148:anchor	@5147			@3295,3296,139,768,5123,5064,3252,25,3252,5149|@519
-@5059	@142	@25	arena.unitDispelSymbolAnchor		@1929	@139	@5151:symbol%2Eunitdispelsymbolanchor	@5150			@3295,1624,377,5152,1624,28,139,5064,3252,25,3252,5152|@520
-@5059	@142	@25	auras3.perUnit.arena1.layout.buffAnchor		@1514	@139	@5101:lane%2Ebuff%2Elayout%2Eanchor	@8	@5080	@5153	@5064,3252,8,3295,1519,27,15,148,139,7,25,6,5085,5154,148,5155|@521
-@5059	@142	@25	auras3.perUnit.arena1.layout.debuffAnchor		@1536	@139	@5101:lane%2Edebuff%2Elayout%2Eanchor	@8	@5080	@5156	@5064,3252,8,3295,1519,27,22,148,139,21,25,6,5085,5154,148,5157|@521
-@5059	@142	@25	auras3.perUnit.arena1.layoutShared.buffCooldownTextAnchor		@1514	@139	@5160:lane%2Ebuff%2Eauras3-cooldown-anchor	@5158	@5080	@5159	@5064,3252,8,9,27,15,6,904,139,7,25,6,5085,5154,5161,5162|@522
-@5059	@142	@25	auras3.perUnit.arena1.layoutShared.buffStackCountAnchor		@1514	@139	@5160:lane%2Ebuff%2Estack-anchor	@5163	@5080	@5164	@5064,3252,8,9,27,15,1314,139,7,25,6,5085,5154,5161,5165|@523
-@5059	@142	@25	auras3.perUnit.arena1.layoutShared.debuffCooldownTextAnchor		@1536	@139	@5160:lane%2Edebuff%2Eauras3-cooldown-anchor	@5166	@5080	@5167	@5064,3252,8,9,27,22,6,904,139,21,25,6,5085,5154,5161,5168|@522
-@5059	@142	@25	auras3.perUnit.arena1.layoutShared.debuffStackCountAnchor		@1536	@139	@5160:lane%2Edebuff%2Estack-anchor	@5169	@5080	@5170	@5064,3252,8,9,27,22,1314,139,21,25,6,5085,5154,5161,5171|@523
+@5059	@142	@25	arena.nameTextAnchor		@5141	@139	@5143:name%2Eanchor	@138	@2059	@5142	@3295,138,975,139,975,2594,326,112,5064,3252,25,3252,5144|@518
+@5059	@142	@25	arena.point		@142	@139	@5146:anchor_point	@5145			@3295,5145,139,259,5064,3252,25,3252,259|@519
+@5059	@142	@25	arena.trinketAnchor		@5117	@139	@5148:anchor	@5147			@3295,3296,139,768,5123,5064,3252,25,3252,5149|@520
+@5059	@142	@25	arena.unitDispelSymbolAnchor		@1929	@139	@5151:symbol%2Eunitdispelsymbolanchor	@5150			@3295,1624,377,5152,1624,28,139,5064,3252,25,3252,5152|@521
+@5059	@142	@25	auras3.perUnit.arena1.layout.buffAnchor		@1514	@139	@5101:lane%2Ebuff%2Elayout%2Eanchor	@8	@5080	@5153	@5064,3252,8,3295,1519,27,15,148,139,7,25,6,5085,5154,148,5155|@522
+@5059	@142	@25	auras3.perUnit.arena1.layout.debuffAnchor		@1536	@139	@5101:lane%2Edebuff%2Elayout%2Eanchor	@8	@5080	@5156	@5064,3252,8,3295,1519,27,22,148,139,21,25,6,5085,5154,148,5157|@522
+@5059	@142	@25	auras3.perUnit.arena1.layoutShared.buffCooldownTextAnchor		@1514	@139	@5160:lane%2Ebuff%2Eauras3-cooldown-anchor	@5158	@5080	@5159	@5064,3252,8,9,27,15,6,904,139,7,25,6,5085,5154,5161,5162|@523
+@5059	@142	@25	auras3.perUnit.arena1.layoutShared.buffStackCountAnchor		@1514	@139	@5160:lane%2Ebuff%2Estack-anchor	@5163	@5080	@5164	@5064,3252,8,9,27,15,1314,139,7,25,6,5085,5154,5161,5165|@524
+@5059	@142	@25	auras3.perUnit.arena1.layoutShared.debuffCooldownTextAnchor		@1536	@139	@5160:lane%2Edebuff%2Eauras3-cooldown-anchor	@5166	@5080	@5167	@5064,3252,8,9,27,22,6,904,139,21,25,6,5085,5154,5161,5168|@523
+@5059	@142	@25	auras3.perUnit.arena1.layoutShared.debuffStackCountAnchor		@1536	@139	@5160:lane%2Edebuff%2Estack-anchor	@5169	@5080	@5170	@5064,3252,8,9,27,22,1314,139,21,25,6,5085,5154,5161,5171|@524
 @5059	@2220	@1395	arena.offsetX		@142	@2221	@5146:offsetx	@5145			@5064,3252,3295,5145,2223,139,139,524,1395,3252,2223|@80
 @5059	@2224	@1395	arena.offsetY		@142	@2225	@5146:offsety	@5145			@5064,3252,3295,5145,2227,139,139,532,1395,3252,2227|@80
 @5059	@5172	@25			@5108	@5173	@5113:anchortarget	@5110	@5111	@5174	@5064,3252,3295,184,238,5175,184,226,139,158,25|@1
 @5059	@5176	@62			@5108	@5177	@5113:motionspeed	@5110	@5111	@5178	@5064,3252,3295,184,238,5179,184,226,164,5180,62|@1
 @5059	@5181	@3			@5088	@5182	@5082:filters%2Edispellableany	@8	@5080	@5183	@5064,3252,8,51,1569,1690,5184,51,1569,226,5185,5186,252,3|@1
-@5059	@5187	@563	arena.bossLayoutMode		@5188	@5189	@5191:mode	@5190			@5064,3252,3295,3252,148,339,2192,16,3252,16,148,563,3252,5192|@524
+@5059	@5187	@563	arena.bossLayoutMode		@5188	@5189	@5191:mode	@5190			@5064,3252,3295,3252,148,339,2192,16,3252,16,148,563,3252,5192|@525
 @5059	@5193	@62	arena.spacing		@5194	@5195	@5191:spacing	@5190			@3295,3252,148,1661,1314,1661,3252,1661,5064,3252,62|@1
-@5059	@2228	@25	arena.anchorToUnitframe		@142	@2229	@5146:anchor_to	@5145			@3295,5145,139,158,2232,158,5064,3252,25,3252,5196|@525
+@5059	@2228	@25	arena.anchorToUnitframe		@142	@2229	@5146:anchor_to	@5145			@3295,5145,139,158,2232,158,5064,3252,25,3252,5196|@526
 @5059	@2233	@25	arena.portraitDetachedTo		@1126	@2234	@5071:portraitdetachedto	@1128	@2059	@5197	@3295,1128,2236,2232,158,16,259,5064,3252,25,3252,2236|@162
 @5059	@5198	@25			@5088	@5199	@5082:setup%2Eaura-type	@8	@5080	@5200	@5064,3252,8,51,1569,620,12,252,51,1569,226,25|@1
-@5059	@5201	@3	auras3.customContainers.perUnit.arena.items.4.autoBlacklistDebuffs		@5078	@5202	@5082:target-dots%2Eauto-blacklist-debuffs	@8	@5080	@5203	@5064,3252,8,51,1569,635,3273,1551,1522,21,3273,43,635,1551,1522,1465,21,3,6,5084,5085,3252,5086,3121,5204|@526
-@5059	@2004	@62	arena.hpBgAlpha		@5205	@183	@5208:hpbgalpha	@2245	@5206	@5207	@3295,2245,2248,151,171,183,5064,3252,62,3252,2248|@527
-@5059	@2004	@62	arena.powerBarBgAlpha		@5205	@183	@5208:powerbarbgalpha	@2245	@5206	@5209	@3295,2245,5210,151,171,183,5064,3252,62,3252,5210|@528
-@5059	@2249	@25	arena.portraitBgColorMode		@1126	@2250	@5071:portraitbgcolormode	@1128	@2059	@5211	@3295,1128,2252,183,224,5064,3252,25,3252,2252|@529
-@5059	@2253	@62	arena.portraitBgAlpha		@1126	@2254	@5071:portraitbgalpha	@1128	@2059	@5212	@3295,1128,5213,183,171,5064,3252,62,3252,5213|@530
-@5059	@5214	@25			@5088	@5215	@5082:appearance%2Eduration-display	@5216	@5080	@5217	@5064,3252,8,51,1569,10,1454,486,51,1569,226,151,486,25|@531
-@5059	@5218	@25			@5088	@5219	@5082:appearance%2Eduration-direction	@5216	@5080	@5220	@5064,3252,8,51,1569,10,1454,732,51,1569,226,151,315,25|@531
-@5059	@5221	@62			@5088	@5222	@5082:appearance%2Edurationbarheight	@5216	@5080	@5223	@5064,3252,8,51,1569,10,1680,51,1569,226,151,288,62|@532
-@5059	@5224	@25			@5088	@5225	@5082:appearance%2Eduration-position	@5216	@5080	@5226	@5064,3252,8,51,1569,10,1454,569,51,1569,226,151,569,25|@531
+@5059	@5201	@3	auras3.customContainers.perUnit.arena.items.4.autoBlacklistDebuffs		@5078	@5202	@5082:target-dots%2Eauto-blacklist-debuffs	@8	@5080	@5203	@5064,3252,8,51,1569,635,3273,1551,1522,21,3273,43,635,1551,1522,1465,21,3,6,5084,5085,3252,5086,3121,5204|@527
+@5059	@2004	@62	arena.hpBgAlpha		@5205	@183	@5208:hpbgalpha	@2245	@5206	@5207	@3295,2245,2248,151,171,183,5064,3252,62,3252,2248|@528
+@5059	@2004	@62	arena.powerBarBgAlpha		@5205	@183	@5208:powerbarbgalpha	@2245	@5206	@5209	@3295,2245,5210,151,171,183,5064,3252,62,3252,5210|@529
+@5059	@2249	@25	arena.portraitBgColorMode		@1126	@2250	@5071:portraitbgcolormode	@1128	@2059	@5211	@3295,1128,2252,183,224,5064,3252,25,3252,2252|@530
+@5059	@2253	@62	arena.portraitBgAlpha		@1126	@2254	@5071:portraitbgalpha	@1128	@2059	@5212	@3295,1128,5213,183,171,5064,3252,62,3252,5213|@531
+@5059	@5214	@25			@5088	@5215	@5082:appearance%2Eduration-display	@5216	@5080	@5217	@5064,3252,8,51,1569,10,1454,486,51,1569,226,151,486,25|@532
+@5059	@5218	@25			@5088	@5219	@5082:appearance%2Eduration-direction	@5216	@5080	@5220	@5064,3252,8,51,1569,10,1454,732,51,1569,226,151,315,25|@532
+@5059	@5221	@62			@5088	@5222	@5082:appearance%2Edurationbarheight	@5216	@5080	@5223	@5064,3252,8,51,1569,10,1680,51,1569,226,151,288,62|@533
+@5059	@5224	@25			@5088	@5225	@5082:appearance%2Eduration-position	@5216	@5080	@5226	@5064,3252,8,51,1569,10,1454,569,51,1569,226,151,569,25|@532
 @5059	@5227	@3			@5088	@5228	@5082:filters%2Ebigdefensive	@8	@5080	@5229	@5064,3252,8,51,1569,1690,5230,51,1569,226,5231,5232,3|@1
 @5059	@5233	@563	arena.portraitBlizzardDirection		@1126	@5234	@5071:portraitblizzarddirection	@1128	@5135	@5235	@5064,3252,3295,1128,5236,11,1128,5237,16,732,5238,1995,2170,2024,317,316,472,563,3252,5236|@1
 @5059	@2272	@25	arena.portraitBorderStyle		@1126	@71	@5071:portraitborderstyle	@1128	@2059	@5239	@3295,1128,2274,71,5064,3252,25,3252,2274|@170
 @5059	@2275	@25	arena.portraitBorderArt		@1126	@2276	@5071:portraitborderart	@1128	@2059	@5240	@3295,1128,2278,71,2279,5064,3252,25,3252,2278|@171
 @5059	@2280	@25	arena.portraitBorderDirection		@1126	@2281	@5071:portraitborderdirection	@1128	@2059	@5241	@3295,1128,2283,71,732,5064,3252,25,3252,2283|@172
-@5059	@3262	@25	general.arenaCastIconBorderStyle		@5242	@74	@5129:detail%2Emsuf2_castbar_icon_border_style	@854	@2059	@5243	@3295,854,5130,5120,854,28,71,9,5064,3252,25,166,5244|@533
+@5059	@3262	@25	general.arenaCastIconBorderStyle		@5242	@74	@5129:detail%2Emsuf2_castbar_icon_border_style	@854	@2059	@5243	@3295,854,5130,5120,854,28,71,9,5064,3252,25,166,5244|@534
 @5059	@2011	@62	arena.portraitBorderThickness		@1126	@78	@5071:portraitborderthickness	@1128	@2059	@5245	@3295,1128,2288,71,81,5064,3252,62,3252,2288|@1
 @5059	@2011	@62	arena.powerBarBorderThickness		@5246	@78	@5248:powerbarborderthickness	@5247			@3295,157,2286,3392,2594,3523,71,81,5064,3252,62,3252,2286|@20
-@5059	@2011	@62	general.arenaCastIconBorderThickness		@5242	@78	@5129:detail%2Emsuf2_castbar_icon_border_thickness	@854	@2059	@5249	@3295,854,5130,5120,854,28,71,81,5064,3252,62,166,5250|@534
+@5059	@2011	@62	general.arenaCastIconBorderThickness		@5242	@78	@5129:detail%2Emsuf2_castbar_icon_border_thickness	@854	@2059	@5249	@3295,854,5130,5120,854,28,71,81,5064,3252,62,166,5250|@535
 @5059	@1560	@32	menu.auraLists		@1514	@1561	@5251:card				@12,1563,1564,7,15,1522,5064,3252,32,56,1565|@1
 @5059	@5252	@3			@5088	@5253	@5082:filters%2Ecancelable	@8	@5080	@5254	@5064,3252,8,51,1569,1690,5253,51,1569,226,3|@1
 @5059	@5255	@3	arena.portraitCastSpellIcon		@5242	@5256	@5129:portrait_cast_icon	@854	@2059	@5257	@5064,3252,3295,854,1128,853,28,854,28,853,1310,28,1174,1128,3,3252,2894|@1
-@5059	@5255	@3	arena.portraitCastSpellIcon		@5242	@5256	@5071:portraitcastspellicon	@854	@2059	@5257	@5064,3252,3295,1128,2894,854,28,853,1310,28,1174,1128,3,3252,2894|@535
-@5059	@5258	@25	general.arenaCastGlowMode		@851	@5259	@5129:detail%2Emsuf2_castbar_glow_mode	@854	@2059	@5260	@3295,854,5130,5120,854,507,339,5064,3252,25,166,5261|@536
+@5059	@5255	@3	arena.portraitCastSpellIcon		@5242	@5256	@5071:portraitcastspellicon	@854	@2059	@5257	@5064,3252,3295,1128,2894,854,28,853,1310,28,1174,1128,3,3252,2894|@536
+@5059	@5258	@25	general.arenaCastGlowMode		@851	@5259	@5129:detail%2Emsuf2_castbar_glow_mode	@854	@2059	@5260	@3295,854,5130,5120,854,507,339,5064,3252,25,166,5261|@537
 @5059	@5262	@563			@857	@5263	@5143:hp%2Eslot%2Eabsorb	@138	@2059	@5264	@5064,3252,3295,138,147,213,2197,150,138,212,2197,563|@1
-@5059	@859	@62			@857	@860	@5143:hp%2Eslot%2Esize	@138	@2059	@5265	@5064,3252,3295,138,147,213,112,150,138,212,326,112,62|@537
-@5059	@859	@62			@5266	@860	@5143:power%2Eslot%2Esize	@138	@2059	@5267	@5064,3252,3295,138,157,213,112,157,138,212,326,112,62|@537
-@5059	@5268	@25			@857	@5269	@5143:hp%2Eslot%2Emode	@138	@2059	@5270	@5064,3252,3295,138,147,213,339,150,138,212,147,653,5271,25|@538
-@5059	@5272	@3			@857	@5273	@5143:hp%2Eslot%2Ehide_percent	@138	@2059	@5274	@5064,3252,3295,138,147,213,14,376,150,138,212,14,378,3|@539
-@5059	@5272	@3			@5266	@5273	@5143:power%2Eslot%2Ehide_percent	@138	@2059	@5275	@5064,3252,3295,138,157,213,14,376,157,138,212,14,378,3|@539
-@5059	@5276	@25			@5266	@5277	@5143:power%2Eslot%2Emode	@138	@2059	@5278	@5064,3252,3295,138,157,213,339,157,138,212,157,653,5271,25|@538
-@5059	@5279	@3			@5108	@5280	@5113:healthlowalphaenabled	@5110	@5111	@5281	@5064,3252,3295,184,238,5282,184,226,223,171,1284,222,3|@540
-@5059	@2296	@3	arena.powerChunkedFill		@215	@2297	@5248:powerchunkedfill	@5247			@3295,157,2299,157,151,2300,157,2301,5064,3252,3,3252,2299|@541
-@5059	@866	@3	arena.showClassTextIndicator		@866	@867	@5075:indicator%2Eclasstext	@5072	@5073	@5283	@5064,3252,3295,768,833,5284,140,138,3,3252,868|@542
+@5059	@859	@62			@857	@860	@5143:hp%2Eslot%2Esize	@138	@2059	@5265	@5064,3252,3295,138,147,213,112,150,138,212,326,112,62|@538
+@5059	@859	@62			@5266	@860	@5143:power%2Eslot%2Esize	@138	@2059	@5267	@5064,3252,3295,138,157,213,112,157,138,212,326,112,62|@538
+@5059	@5268	@25			@857	@5269	@5143:hp%2Eslot%2Emode	@138	@2059	@5270	@5064,3252,3295,138,147,213,339,150,138,212,147,653,5271,25|@539
+@5059	@5272	@3			@857	@5273	@5143:hp%2Eslot%2Ehide_percent	@138	@2059	@5274	@5064,3252,3295,138,147,213,14,376,150,138,212,14,378,3|@540
+@5059	@5272	@3			@5266	@5273	@5143:power%2Eslot%2Ehide_percent	@138	@2059	@5275	@5064,3252,3295,138,157,213,14,376,157,138,212,14,378,3|@540
+@5059	@5276	@25			@5266	@5277	@5143:power%2Eslot%2Emode	@138	@2059	@5278	@5064,3252,3295,138,157,213,339,157,138,212,157,653,5271,25|@539
+@5059	@5279	@3			@5108	@5280	@5113:healthlowalphaenabled	@5110	@5111	@5281	@5064,3252,3295,184,238,5282,184,226,223,171,1284,222,3|@541
+@5059	@2296	@3	arena.powerChunkedFill		@215	@2297	@5248:powerchunkedfill	@5247			@3295,157,2299,157,151,2300,157,2301,5064,3252,3,3252,2299|@542
+@5059	@866	@3	arena.showClassTextIndicator		@866	@867	@5075:indicator%2Eclasstext	@5072	@5073	@5283	@5064,3252,3295,768,833,5284,140,138,3,3252,868|@543
 @5059	@2302	@25	arena.portraitClassStyle		@1126	@2303	@5071:portraitclassstyle	@1128	@2059	@5285	@3295,1128,2305,140,1128,9,5064,3252,25,3252,2305|@175
-@5059	@2306	@32	arena.anchorFrameName		@142	@2307	@5146:custom%2Eclear	@5145			@5064,3252,3295,5145,51,2307,139,32,3252,5286|@543
-@5059	@5287	@3			@5088	@5288	@5082:reminder%2Eclick-cast	@5289	@5080	@5290	@5064,3252,8,51,1569,5291,1409,853,51,1569,226,1409,2908,28,158,853,2908,1310,3|@544
+@5059	@2306	@32	arena.anchorFrameName		@142	@2307	@5146:custom%2Eclear	@5145			@5064,3252,3295,5145,51,2307,139,32,3252,5286|@544
+@5059	@5287	@3			@5088	@5288	@5082:reminder%2Eclick-cast	@5289	@5080	@5290	@5064,3252,8,51,1569,5291,1409,853,51,1569,226,1409,2908,28,158,853,2908,1310,3|@545
 @5059	@2315	@3	arena.portraitClickable		@1126	@2316	@5071:portraitclickable	@1128	@5135	@5292	@3295,1128,2318,2319,1128,5064,3252,3,3252,2318|@1
 @5059	@5293	@3			@5108	@5294	@5113:roundedclip	@5110	@5111	@5295	@5064,3252,3295,184,238,5296,184,226,5297,158,3430,16,3|@1
-@5059	@4146	@224			@5088	@224	@5082:effect%2Ecolor	@5298	@5080	@5299	@5064,3252,8,51,1569,614,224,51,1569,226|@545
-@5059	@5300	@25			@5108	@5301	@5113:healthabovemode	@5110	@5111	@5302	@5064,3252,3295,184,238,5303,184,226,224,2907,222,25|@546
-@5059	@5304	@25			@5108	@5305	@5113:colormode	@5110	@5111	@5306	@5064,3252,3295,184,238,5307,184,226,224,339,25|@547
+@5059	@4146	@224			@5088	@224	@5082:effect%2Ecolor	@5298	@5080	@5299	@5064,3252,8,51,1569,614,224,51,1569,226|@546
+@5059	@5300	@25			@5108	@5301	@5113:healthabovemode	@5110	@5111	@5302	@5064,3252,3295,184,238,5303,184,226,224,2907,222,25|@547
+@5059	@5304	@25			@5108	@5305	@5113:colormode	@5110	@5111	@5306	@5064,3252,3295,184,238,5307,184,226,224,339,25|@548
 @5059	@5308	@25			@5108	@5309	@5113:combat_state	@5110	@5111	@5310	@5064,3252,3295,184,238,400,301,184,226,25|@1
 @5059	@5311	@1395			@5088	@5312	@5082:setup%2Ename	@8	@5080	@5313	@5064,3252,8,51,1569,620,975,51,1569,226,1569,975,1395|@1
-@5059	@1580	@3	auras3.perUnit.arena1.layoutShared.buffShowCooldownSwipe		@1514	@1581	@5160:lane%2Ebuff%2Eshowcooldownswipe	@5314	@5080	@5315	@5064,3252,8,9,27,15,1583,7,904,1584,3,6,5085,5154,5161,5316|@548
-@5059	@1580	@3	auras3.perUnit.arena1.layoutShared.debuffShowCooldownSwipe		@1536	@1581	@5160:lane%2Edebuff%2Eshowcooldownswipe	@5317	@5080	@5318	@5064,3252,8,9,27,22,1583,21,904,1584,3,6,5085,5154,5161,5319|@548
-@5059	@1588	@62			@5088	@1589	@5082:appearance%2Ecooldownx	@5320	@5080	@5321	@5064,3252,8,51,1569,10,1593,51,1569,226,904,524,62|@531
-@5059	@1599	@62			@5088	@1600	@5082:appearance%2Ecooldowny	@5320	@5080	@5322	@5064,3252,8,51,1569,10,1602,51,1569,226,904,532,62|@531
-@5059	@901	@25			@5088	@903	@5082:appearance%2Ecooldown-anchor	@5320	@5080	@5323	@5064,3252,8,51,1569,10,904,139,51,1569,226,25|@531
-@5059	@5324	@62			@5088	@5325	@5082:appearance%2Ecooldownsize	@5320	@5080	@5326	@5064,3252,8,51,1569,10,1579,51,1569,226,904,112,62|@531
-@5059	@5327	@3			@5088	@1581	@5082:appearance%2Ecooldown-swipe	@5320	@5080	@5328	@5064,3252,8,51,1569,10,904,1584,51,1569,226,3|@531
-@5059	@5329	@3	auras3.customContainers.perUnit.arena.items.4.portraitCooldownText		@5078	@5330	@5082:target-dots%2Eportrait-cooldown-text	@8	@5080	@5331	@5064,3252,8,51,1569,635,3273,1128,904,138,3273,43,635,904,138,43,1128,3,6,5084,5085,3252,5086,3121,5332|@549
+@5059	@1580	@3	auras3.perUnit.arena1.layoutShared.buffShowCooldownSwipe		@1514	@1581	@5160:lane%2Ebuff%2Eshowcooldownswipe	@5314	@5080	@5315	@5064,3252,8,9,27,15,1583,7,904,1584,3,6,5085,5154,5161,5316|@549
+@5059	@1580	@3	auras3.perUnit.arena1.layoutShared.debuffShowCooldownSwipe		@1536	@1581	@5160:lane%2Edebuff%2Eshowcooldownswipe	@5317	@5080	@5318	@5064,3252,8,9,27,22,1583,21,904,1584,3,6,5085,5154,5161,5319|@549
+@5059	@1588	@62			@5088	@1589	@5082:appearance%2Ecooldownx	@5320	@5080	@5321	@5064,3252,8,51,1569,10,1593,51,1569,226,904,524,62|@532
+@5059	@1599	@62			@5088	@1600	@5082:appearance%2Ecooldowny	@5320	@5080	@5322	@5064,3252,8,51,1569,10,1602,51,1569,226,904,532,62|@532
+@5059	@901	@25			@5088	@903	@5082:appearance%2Ecooldown-anchor	@5320	@5080	@5323	@5064,3252,8,51,1569,10,904,139,51,1569,226,25|@532
+@5059	@5324	@62			@5088	@5325	@5082:appearance%2Ecooldownsize	@5320	@5080	@5326	@5064,3252,8,51,1569,10,1579,51,1569,226,904,112,62|@532
+@5059	@5327	@3			@5088	@1581	@5082:appearance%2Ecooldown-swipe	@5320	@5080	@5328	@5064,3252,8,51,1569,10,904,1584,51,1569,226,3|@532
+@5059	@5329	@3	auras3.customContainers.perUnit.arena.items.4.portraitCooldownText		@5078	@5330	@5082:target-dots%2Eportrait-cooldown-text	@8	@5080	@5331	@5064,3252,8,51,1569,635,3273,1128,904,138,3273,43,635,904,138,43,1128,3,6,5084,5085,3252,5086,3121,5332|@550
 @5059	@5333	@32			@5334	@5335	@5336:open				@3462,5064,3252,3295,1617,35,1617,158,1618,32|@1
 @5059	@5337	@3			@5088	@5338	@5082:filters%2Ecrowdcontrol	@8	@5080	@5339	@5064,3252,8,51,1569,1690,5340,51,1569,226,5341,5342,3|@1
 @5059	@5343	@3			@5108	@5344	@5113:current_target_only	@5110	@5111	@5345	@5064,3252,3295,184,238,1961,635,1234,184,226,3|@1
-@5059	@2327	@1395	arena.anchorFrameName		@142	@2328	@5146:custom%2Evalue	@5145			@5064,3252,3295,5145,51,653,139,51,139,16,1395,3252,5286|@550
+@5059	@2327	@1395	arena.anchorFrameName		@142	@2328	@5146:custom%2Evalue	@5145			@5064,3252,3295,5145,51,653,139,51,139,16,1395,3252,5286|@551
 @5059	@5346	@1395			@5108	@5347	@5113:customtexturepath	@5110	@5111	@5348	@5064,3252,3295,184,238,5349,184,226,51,184,5350,1395|@1
-@5059	@909	@3	arena.statusDNDTextEnabled		@909	@910	@5075:indicator%2Estatusdndtext	@5072	@5073	@5351	@5064,3252,3295,768,833,2055,912,138,3,3252,913|@511
-@5059	@929	@3	arena.statusDeadTextEnabled		@929	@930	@5075:indicator%2Estatustext	@5072	@5073	@5352	@5064,3252,3295,768,833,2065,931,932,138,3,3252,933|@511
-@5059	@949	@3	arena.healthTextDecimals		@857	@950	@5143:hp%2Edecimals	@138	@2059	@5353	@3295,138,147,951,150,138,952,376,5064,3252,3,3252,953|@551
-@5059	@275	@25	arena.hpTextSeparator		@857	@276	@5143:hp%2Eseparator	@138	@2059	@5354	@3295,138,147,673,150,138,276,5064,3252,25,3252,5355|@552
-@5059	@275	@25	arena.powerTextSeparator		@5266	@276	@5143:power%2Eseparator	@138	@2059	@5356	@3295,138,157,673,157,138,276,5064,3252,25,3252,283|@552
+@5059	@909	@3	arena.statusDNDTextEnabled		@909	@910	@5075:indicator%2Estatusdndtext	@5072	@5073	@5351	@5064,3252,3295,768,833,2055,912,138,3,3252,913|@512
+@5059	@929	@3	arena.statusDeadTextEnabled		@929	@930	@5075:indicator%2Estatustext	@5072	@5073	@5352	@5064,3252,3295,768,833,2065,931,932,138,3,3252,933|@512
+@5059	@949	@3	arena.healthTextDecimals		@857	@950	@5143:hp%2Edecimals	@138	@2059	@5353	@3295,138,147,951,150,138,952,376,5064,3252,3,3252,953|@552
+@5059	@275	@25	arena.hpTextSeparator		@857	@276	@5143:hp%2Eseparator	@138	@2059	@5354	@3295,138,147,673,150,138,276,5064,3252,25,3252,5355|@553
+@5059	@275	@25	arena.powerTextSeparator		@5266	@276	@5143:power%2Eseparator	@138	@2059	@5356	@3295,138,157,673,157,138,276,5064,3252,25,3252,283|@553
 @5059	@2354	@3	arena.powerBarDetached		@215	@2355	@5248:detached	@5247			@3295,157,156,157,151,2357,1465,16,5064,3252,3,3252,293|@20
 @5059	@2358	@62	arena.detachedPowerBarHeight		@215	@2359	@5248:detachedpowerbarheight	@5247			@3295,157,289,157,151,156,151,288,5064,3252,62,3252,289|@1
-@5059	@2361	@62	arena.detachedPowerBarFrameLevelOffset		@215	@2362	@5248:detachedpowerbarframeleveloffset	@5247			@3295,157,557,157,151,156,151,238,1650,1651,5064,3252,62,3252,557|@553
+@5059	@2361	@62	arena.detachedPowerBarFrameLevelOffset		@215	@2362	@5248:detachedpowerbarframeleveloffset	@5247			@3295,157,557,157,151,156,151,238,1650,1651,5064,3252,62,3252,557|@554
 @5059	@2364	@62	arena.detachedPowerBarWidth		@215	@2365	@5248:detachedpowerbarwidth	@5247			@3295,157,606,157,151,156,151,269,5064,3252,62,3252,606|@1
-@5059	@1917	@25	arena.unitDispelOverlayTrigger		@1925	@1919	@5151:overlay%2Eunitdispeloverlaytrigger	@5357			@3295,1624,1922,5358,1624,1678,1919,5064,3252,25,3252,5358|@554
-@5059	@1917	@25	arena.unitDispelSymbolTrigger		@1929	@1919	@5151:symbol%2Eunitdispelsymboltrigger	@5150			@3295,1624,377,5359,1624,28,1919,5064,3252,25,3252,5359|@554
+@5059	@1917	@25	arena.unitDispelOverlayTrigger		@1925	@1919	@5151:overlay%2Eunitdispeloverlaytrigger	@5357			@3295,1624,1922,5358,1624,1678,1919,5064,3252,25,3252,5358|@555
+@5059	@1917	@25	arena.unitDispelSymbolTrigger		@1929	@1919	@5151:symbol%2Eunitdispelsymboltrigger	@5150			@3295,1624,377,5359,1624,28,1919,5064,3252,25,3252,5359|@555
 @5059	@1925	@3	arena.unitDispelOverlayEnabled		@1925	@1926	@5151:overlay%2Eenabled	@5357			@3295,1624,1922,232,1624,1678,5064,3252,3,3252,5360|@132
-@5059	@1929	@3	arena.unitDispelSymbolEnabled		@1929	@1930	@5151:symbol%2Eenabled	@5150			@3295,1624,377,232,1624,28,5064,3252,3,3252,5361|@555
-@5059	@1619	@25			@5078	@1621	@5082:appearance%2Edispel-type-border	@5362	@5080	@5363	@5064,3252,8,51,1569,10,1624,252,71,3273,43,635,25|@556
-@5059	@1619	@25	auras3.perUnit.arena1.layoutShared.debuffTypeBorderMode		@1536	@1621	@5160:lane%2Edebuff%2Eauras3-debuff-type-border-mode	@5317	@5080	@5364	@5064,3252,8,9,27,22,6,22,252,71,339,21,1624,252,71,25,6,5085,5154,5161,5365|@557
+@5059	@1929	@3	arena.unitDispelSymbolEnabled		@1929	@1930	@5151:symbol%2Eenabled	@5150			@3295,1624,377,232,1624,28,5064,3252,3,3252,5361|@556
+@5059	@1619	@25			@5078	@1621	@5082:appearance%2Edispel-type-border	@5362	@5080	@5363	@5064,3252,8,51,1569,10,1624,252,71,3273,43,635,25|@557
+@5059	@1619	@25	auras3.perUnit.arena1.layoutShared.debuffTypeBorderMode		@1536	@1621	@5160:lane%2Edebuff%2Eauras3-debuff-type-border-mode	@5317	@5080	@5364	@5064,3252,8,9,27,22,6,22,252,71,339,21,1624,252,71,25,6,5085,5154,5161,5365|@558
 @5059	@1625	@25			@5088	@486	@5082:reminder%2Eenabled	@8	@5080	@5366	@5064,3252,8,51,1569,5291,232,51,1569,226,486,25|@1
-@5059	@1625	@25	auras3.perUnit.arena1.layoutShared.buffDurationBarDisplay		@1514	@486	@5160:lane%2Ebuff%2Eauras3-duration-bar-display	@5367	@5080	@5368	@5064,3252,8,9,27,15,6,1454,151,486,7,25,6,5085,5154,5161,5369|@558
-@5059	@1625	@25	auras3.perUnit.arena1.layoutShared.debuffDurationBarDisplay		@1536	@486	@5160:lane%2Edebuff%2Eauras3-duration-bar-display	@5370	@5080	@5371	@5064,3252,8,9,27,22,6,1454,151,486,21,25,6,5085,5154,5161,5372|@558
-@5059	@5373	@3	auras3.customContainers.perUnit.arena.items.4.portraitIcon		@5078	@5374	@5082:target-dots%2Eportrait-icon	@8	@5080	@5375	@5064,3252,8,51,1569,635,3273,1128,28,3273,43,635,3273,225,1128,569,3,6,5084,5085,3252,5086,3121,5376|@559
+@5059	@1625	@25	auras3.perUnit.arena1.layoutShared.buffDurationBarDisplay		@1514	@486	@5160:lane%2Ebuff%2Eauras3-duration-bar-display	@5367	@5080	@5368	@5064,3252,8,9,27,15,6,1454,151,486,7,25,6,5085,5154,5161,5369|@559
+@5059	@1625	@25	auras3.perUnit.arena1.layoutShared.debuffDurationBarDisplay		@1536	@486	@5160:lane%2Edebuff%2Eauras3-duration-bar-display	@5370	@5080	@5371	@5064,3252,8,9,27,22,6,1454,151,486,21,25,6,5085,5154,5161,5372|@559
+@5059	@5373	@3	auras3.customContainers.perUnit.arena.items.4.portraitIcon		@5078	@5374	@5082:target-dots%2Eportrait-icon	@8	@5080	@5375	@5064,3252,8,51,1569,635,3273,1128,28,3273,43,635,3273,225,1128,569,3,6,5084,5085,3252,5086,3121,5376|@560
 @5059	@3456	@32			@5108	@2496	@5113:gradient_direction%2Edown	@5110	@5111	@5377	@5064,3252,3295,184,238,3457,732,2496,184,226,32|@1
-@5059	@5378	@25	arena.portraitDragonLayer		@1126	@5379	@5071:portraitdragonlayer	@1128	@5135	@5380	@3295,1128,5381,5138,5382,657,5064,3252,25,3252,5381|@560
-@5059	@5383	@62	arena.portraitDragonX		@1126	@5384	@5071:portraitdragonx	@1128	@5135	@5385	@3295,1128,5386,5138,2560,3044,5064,3252,62,3252,5386|@561
+@5059	@5378	@25	arena.portraitDragonLayer		@1126	@5379	@5071:portraitdragonlayer	@1128	@5135	@5380	@3295,1128,5381,5138,5382,657,5064,3252,25,3252,5381|@561
+@5059	@5383	@62	arena.portraitDragonX		@1126	@5384	@5071:portraitdragonx	@1128	@5135	@5385	@3295,1128,5386,5138,2560,3044,5064,3252,62,3252,5386|@562
 @5059	@5387	@62	arena.portraitDragonLevel		@1126	@5388	@5071:portraitdragonlevel	@1128	@5135	@5389	@3295,1128,5390,5138,237,2907,1128,5064,3252,62,3252,5390|@1
-@5059	@5391	@62	arena.portraitDragonScale		@1126	@5392	@5071:portraitdragonscale	@1128	@5135	@5393	@3295,1128,5394,5138,112,5064,3252,62,3252,5394|@562
-@5059	@5395	@62	arena.portraitDragonY		@1126	@5396	@5071:portraitdragony	@1128	@5135	@5397	@3295,1128,5398,5138,2999,3044,5064,3252,62,3252,5398|@563
-@5059	@1637	@3	auras3.perUnit.arena1.layoutShared.buffShowDurationBar		@1514	@1638	@5160:lane%2Ebuff%2Eshowdurationbar	@5367	@5080	@5399	@5064,3252,8,9,27,15,1640,7,1454,151,3,6,5085,5154,5161,5400|@564
-@5059	@1637	@3	auras3.perUnit.arena1.layoutShared.debuffShowDurationBar		@1536	@1638	@5160:lane%2Edebuff%2Eshowdurationbar	@5370	@5080	@5401	@5064,3252,8,9,27,22,1640,21,1454,151,3,6,5085,5154,5161,5402|@564
-@5059	@5403	@3			@5088	@1638	@5082:appearance%2Eduration-bar	@5216	@5080	@5404	@5064,3252,8,51,1569,10,1454,151,51,1569,226,3|@531
+@5059	@5391	@62	arena.portraitDragonScale		@1126	@5392	@5071:portraitdragonscale	@1128	@5135	@5393	@3295,1128,5394,5138,112,5064,3252,62,3252,5394|@563
+@5059	@5395	@62	arena.portraitDragonY		@1126	@5396	@5071:portraitdragony	@1128	@5135	@5397	@3295,1128,5398,5138,2999,3044,5064,3252,62,3252,5398|@564
+@5059	@1637	@3	auras3.perUnit.arena1.layoutShared.buffShowDurationBar		@1514	@1638	@5160:lane%2Ebuff%2Eshowdurationbar	@5367	@5080	@5399	@5064,3252,8,9,27,15,1640,7,1454,151,3,6,5085,5154,5161,5400|@565
+@5059	@1637	@3	auras3.perUnit.arena1.layoutShared.debuffShowDurationBar		@1536	@1638	@5160:lane%2Edebuff%2Eshowdurationbar	@5370	@5080	@5401	@5064,3252,8,9,27,22,1640,21,1454,151,3,6,5085,5154,5161,5402|@565
+@5059	@5403	@3			@5088	@1638	@5082:appearance%2Eduration-bar	@5216	@5080	@5404	@5064,3252,8,51,1569,10,1454,151,51,1569,226,3|@532
 @5059	@5405	@62			@5108	@5406	@5113:edgesoftness	@5110	@5111	@5407	@5064,3252,3295,184,238,5408,184,226,1971,2783,62|@1
-@5059	@1647	@25			@5088	@614	@5082:effect%2Etype	@5298	@5080	@5409	@5064,3252,8,51,1569,614,252,51,1569,226,25|@545
+@5059	@1647	@25			@5088	@614	@5082:effect%2Etype	@5298	@5080	@5409	@5064,3252,8,51,1569,614,252,51,1569,226,25|@546
 @5059	@5410	@62			@5108	@5411	@5113:motionstrength	@5110	@5111	@5412	@5064,3252,3295,184,238,5413,184,226,614,3288,62|@1
-@5059	@5414	@3	arena.portraitBlizzardElite		@1126	@5415	@5071:portraitblizzardelite	@1128	@5135	@5416	@3295,1128,5417,956,2594,957,5138,5064,3252,3,3252,5417|@565
+@5059	@5414	@3	arena.portraitBlizzardElite		@1126	@5415	@5071:portraitblizzardelite	@1128	@5135	@5416	@3295,1128,5417,956,2594,957,5138,5064,3252,3,3252,5417|@566
 @5059	@2368	@3	arena.embedPowerBarIntoHealth		@215	@2369	@5248:embedpowerbarintohealth	@5247			@3295,157,2371,157,151,2372,2373,150,5064,3252,3,3252,2371|@20
-@5059	@2374	@32	arena.enabled		@5188	@1447	@5063:enable_now	@5062			@5064,3252,3295,2270,1447,2979,2192,16,32,3252,232|@566
-@5059	@2374	@3	arena.enabled		@5188	@1447	@5063:enabled	@5062			@3295,2270,232,2192,16,1447,5064,3252,3,3252,232|@567
-@5059	@2374	@3	general.showArenaCastIcon		@5242	@1447	@5129:feature%2Emsuf2_castbar_icon	@854	@2059	@5418	@3295,854,5419,5120,854,28,1447,5064,3252,3,166,5420|@568
-@5059	@2374	@3	general.showArenaCastName		@3645	@1447	@5129:feature%2Emsuf2_castbar_text	@854	@2059	@5421	@3295,854,5419,5120,854,138,1447,5064,3252,3,166,5422|@569
-@5059	@2374	@3	general.showArenaCastTargetName		@5127	@1447	@5129:show_target_name	@854	@2059	@5423	@3295,854,830,635,975,853,635,138,1447,5064,3252,3,166,5424|@534
-@5059	@2374	@3	general.showArenaCastTime		@3648	@1447	@5129:feature%2Emsuf2_castbar_time	@854	@2059	@5425	@3295,854,5419,5120,854,669,1447,5064,3252,3,166,5426|@568
-@5059	@5427	@3	general.arenaCastbarBackendBeforeHide		@851	@5428	@5129:enabled	@854	@3407	@5429	@3295,854,232,1447,854,5064,3252,3,166,5430|@570
+@5059	@2374	@32	arena.enabled		@5188	@1447	@5063:enable_now	@5062			@5064,3252,3295,2270,1447,2979,2192,16,32,3252,232|@567
+@5059	@2374	@3	arena.enabled		@5188	@1447	@5063:enabled	@5062			@3295,2270,232,2192,16,1447,5064,3252,3,3252,232|@568
+@5059	@2374	@3	general.showArenaCastIcon		@5242	@1447	@5129:feature%2Emsuf2_castbar_icon	@854	@2059	@5418	@3295,854,5419,5120,854,28,1447,5064,3252,3,166,5420|@569
+@5059	@2374	@3	general.showArenaCastName		@3645	@1447	@5129:feature%2Emsuf2_castbar_text	@854	@2059	@5421	@3295,854,5419,5120,854,138,1447,5064,3252,3,166,5422|@570
+@5059	@2374	@3	general.showArenaCastTargetName		@5127	@1447	@5129:show_target_name	@854	@2059	@5423	@3295,854,830,635,975,853,635,138,1447,5064,3252,3,166,5424|@535
+@5059	@2374	@3	general.showArenaCastTime		@3648	@1447	@5129:feature%2Emsuf2_castbar_time	@854	@2059	@5425	@3295,854,5419,5120,854,669,1447,5064,3252,3,166,5426|@569
+@5059	@5427	@3	general.arenaCastbarBackendBeforeHide		@851	@5428	@5129:enabled	@854	@3407	@5429	@3295,854,232,1447,854,5064,3252,3,166,5430|@571
 @5059	@5431	@3	arena.rangeFadeEnabled		@2533	@5432	@5126:enabled	@5125			@3295,1448,2206,232,397,1447,1448,2206,5064,3252,3,3252,2825|@1
 @5059	@5433	@3			@5088	@232	@5082:setup%2Eenabled	@8	@5080	@5434	@5064,3252,8,51,1569,620,232,51,1569,226,3|@1
-@5059	@5433	@3	auras3.customContainers.perUnit.arena.items.4.enabled		@5078	@232	@5082:target-dots%2Eenabled	@8	@5080	@5435	@5064,3252,8,51,1569,635,3273,232,3273,43,635,3,6,5084,5085,3252,5086,3121,232|@571
+@5059	@5433	@3	auras3.customContainers.perUnit.arena.items.4.enabled		@5078	@232	@5082:target-dots%2Eenabled	@8	@5080	@5435	@5064,3252,8,51,1569,635,3273,232,3273,43,635,3,6,5084,5085,3252,5086,3121,232|@572
 @5059	@5436	@3			@5088	@5437	@5082:filters%2Eexternaldefensive	@8	@5080	@5438	@5064,3252,8,51,1569,1690,5439,51,1569,226,2658,5232,3|@1
 @5059	@2398	@3	arena.oocFadeEnabled		@5205	@2399	@5208:ooc_fade_enabled	@2245	@5206	@5440	@3295,2245,419,2206,232,151,171,2206,16,398,399,400,5064,3252,3,3252,2401|@1
-@5059	@5441	@62	arena.hpTextMouseoverFadeIn		@857	@5442	@5143:hp%2Emouseover%2Efadein	@138	@2059	@5443	@3295,138,147,3522,5444,150,138,2206,1174,1283,5064,3252,62,3252,5445|@572
-@5059	@5441	@62	arena.nameTextMouseoverFadeIn		@5141	@5442	@5143:name%2Emouseover%2Efadein	@138	@2059	@5446	@3295,138,975,3522,5444,975,2594,326,112,2206,1174,1283,5064,3252,62,3252,5447|@572
-@5059	@5441	@62	arena.powerTextMouseoverFadeIn		@5266	@5442	@5143:power%2Emouseover%2Efadein	@138	@2059	@5448	@3295,138,157,3522,5444,157,138,2206,1174,1283,5064,3252,62,3252,5449|@572
+@5059	@5441	@62	arena.hpTextMouseoverFadeIn		@857	@5442	@5143:hp%2Emouseover%2Efadein	@138	@2059	@5443	@3295,138,147,3522,5444,150,138,2206,1174,1283,5064,3252,62,3252,5445|@573
+@5059	@5441	@62	arena.nameTextMouseoverFadeIn		@5141	@5442	@5143:name%2Emouseover%2Efadein	@138	@2059	@5446	@3295,138,975,3522,5444,975,2594,326,112,2206,1174,1283,5064,3252,62,3252,5447|@573
+@5059	@5441	@62	arena.powerTextMouseoverFadeIn		@5266	@5442	@5143:power%2Emouseover%2Efadein	@138	@2059	@5448	@3295,138,157,3522,5444,157,138,2206,1174,1283,5064,3252,62,3252,5449|@573
 @5059	@2402	@3	arena.fadeInOnShow		@5205	@2403	@5208:fade_in_on_show	@2245	@5206	@5450	@3295,2245,2206,1174,43,830,151,171,2206,1174,431,2133,5064,3252,3,3252,2405|@1
-@5059	@5451	@62	arena.hpTextMouseoverFadeOut		@857	@5452	@5143:hp%2Emouseover%2Efadeout	@138	@2059	@5453	@3295,138,147,3522,5454,150,138,2206,398,1283,5064,3252,62,3252,5455|@573
-@5059	@5451	@62	arena.nameTextMouseoverFadeOut		@5141	@5452	@5143:name%2Emouseover%2Efadeout	@138	@2059	@5456	@3295,138,975,3522,5454,975,2594,326,112,2206,398,1283,5064,3252,62,3252,5457|@573
-@5059	@5451	@62	arena.powerTextMouseoverFadeOut		@5266	@5452	@5143:power%2Emouseover%2Efadeout	@138	@2059	@5458	@3295,138,157,3522,5454,157,138,2206,398,1283,5064,3252,62,3252,5459|@573
-@5059	@1652	@25	auras3.perUnit.arena1.layoutShared.buffDurationBarDirection		@1514	@1653	@5160:lane%2Ebuff%2Eauras3-duration-bar-direction	@5367	@5080	@5460	@5064,3252,8,9,27,15,6,1454,151,732,7,315,339,25,6,5085,5154,5161,5461|@574
-@5059	@1652	@25	auras3.perUnit.arena1.layoutShared.debuffDurationBarDirection		@1536	@1653	@5160:lane%2Edebuff%2Eauras3-duration-bar-direction	@5370	@5080	@5462	@5064,3252,8,9,27,22,6,1454,151,732,21,315,339,25,6,5085,5154,5161,5463|@574
+@5059	@5451	@62	arena.hpTextMouseoverFadeOut		@857	@5452	@5143:hp%2Emouseover%2Efadeout	@138	@2059	@5453	@3295,138,147,3522,5454,150,138,2206,398,1283,5064,3252,62,3252,5455|@574
+@5059	@5451	@62	arena.nameTextMouseoverFadeOut		@5141	@5452	@5143:name%2Emouseover%2Efadeout	@138	@2059	@5456	@3295,138,975,3522,5454,975,2594,326,112,2206,398,1283,5064,3252,62,3252,5457|@574
+@5059	@5451	@62	arena.powerTextMouseoverFadeOut		@5266	@5452	@5143:power%2Emouseover%2Efadeout	@138	@2059	@5458	@3295,138,157,3522,5454,157,138,2206,398,1283,5064,3252,62,3252,5459|@574
+@5059	@1652	@25	auras3.perUnit.arena1.layoutShared.buffDurationBarDirection		@1514	@1653	@5160:lane%2Ebuff%2Eauras3-duration-bar-direction	@5367	@5080	@5460	@5064,3252,8,9,27,15,6,1454,151,732,7,315,339,25,6,5085,5154,5161,5461|@575
+@5059	@1652	@25	auras3.perUnit.arena1.layoutShared.debuffDurationBarDirection		@1536	@1653	@5160:lane%2Edebuff%2Eauras3-duration-bar-direction	@5370	@5080	@5462	@5064,3252,8,9,27,22,6,1454,151,732,21,315,339,25,6,5085,5154,5161,5463|@575
 @5059	@2411	@3	arena.portraitFillBorder		@1126	@2412	@5071:portraitfillborder	@1128	@2059	@5464	@3295,1128,2414,315,71,2373,16,346,5064,3252,3,3252,2414|@1
-@5059	@5465	@25	arena.verticalFillBars		@3609	@5466	@5063:fill_direction	@5062			@3295,2270,315,732,150,151,5064,3252,25,3252,5467|@575
-@5059	@2415	@25	arena.healthEdgeStyle		@3609	@2417	@5063:health_edge_style	@5062			@3295,2270,150,1971,9,150,151,315,1971,5064,3252,25,3252,2419|@576
+@5059	@5465	@25	arena.verticalFillBars		@3609	@5466	@5063:fill_direction	@5062			@3295,2270,315,732,150,151,5064,3252,25,3252,5467|@576
+@5059	@2415	@25	arena.healthEdgeStyle		@3609	@2417	@5063:health_edge_style	@5062			@3295,2270,150,1971,9,150,151,315,1971,5064,3252,25,3252,2419|@577
 @5059	@5468	@3			@5088	@1690	@5082:filters%2Eenabled	@8	@5080	@5469	@5064,3252,8,51,1569,1690,232,51,1569,226,3|@1
 @5059	@5470	@3	arena.portraitDragonFlip		@1126	@5471	@5071:portraitdragonflip	@1128	@5135	@5472	@3295,1128,5473,5474,5138,317,158,316,5064,3252,3,3252,5473|@1
 @5059	@5475	@3	arena.portraitFlip		@1126	@5476	@5071:portraitflip	@1128	@5135	@5477	@3295,1128,5478,5474,1128,317,158,316,5064,3252,3,3252,5478|@1
 @5059	@5479	@3			@5108	@5480	@5113:followframealpha	@5110	@5111	@5481	@5064,3252,3295,184,238,5482,184,226,4286,16,2245,3|@1
-@5059	@5483	@3	arena.useBlizzardFrame		@5188	@5484	@5063:force_blizzard_frame	@5062			@3295,2270,5485,11,16,2192,16,5485,11,16,43,5064,3252,3,3252,5486|@577
-@5059	@2420	@62	arena.hpBarAlpha		@5205	@332	@5208:hpbaralpha	@2245	@5206	@5487	@3295,2245,2422,151,171,332,5064,3252,62,3252,2422|@578
-@5059	@2420	@62	arena.powerBarAlpha		@5205	@332	@5208:powerbaralpha	@2245	@5206	@5488	@3295,2245,5489,151,171,332,5064,3252,62,3252,5489|@579
-@5059	@336	@25	general.arenaCastTimeFormat		@3648	@337	@5129:detail%2Emsuf2_castbar_time_format	@854	@2059	@5490	@3295,854,5130,5120,854,669,337,5064,3252,25,166,5491|@580
+@5059	@5483	@3	arena.useBlizzardFrame		@5188	@5484	@5063:force_blizzard_frame	@5062			@3295,2270,5485,11,16,2192,16,5485,11,16,43,5064,3252,3,3252,5486|@578
+@5059	@2420	@62	arena.hpBarAlpha		@5205	@332	@5208:hpbaralpha	@2245	@5206	@5487	@3295,2245,2422,151,171,332,5064,3252,62,3252,2422|@579
+@5059	@2420	@62	arena.powerBarAlpha		@5205	@332	@5208:powerbaralpha	@2245	@5206	@5488	@3295,2245,5489,151,171,332,5064,3252,62,3252,5489|@580
+@5059	@336	@25	general.arenaCastTimeFormat		@3648	@337	@5129:detail%2Emsuf2_castbar_time_format	@854	@2059	@5490	@3295,854,5130,5120,854,669,337,5064,3252,25,166,5491|@581
 @5059	@345	@62			@5088	@346	@5082:layout%2Espacing	@8	@5080	@5492	@5064,3252,8,51,1569,148,1661,51,1569,226,346,62|@1
-@5059	@345	@62	auras3.perUnit.arena1.layout.buffSpacing		@1514	@346	@5101:lane%2Ebuff%2Elayout%2Espacing	@8	@5080	@5493	@5064,3252,8,3295,1519,27,15,148,1661,7,346,62,6,5085,5154,148,5494|@521
-@5059	@345	@62	auras3.perUnit.arena1.layout.debuffSpacing		@1536	@346	@5101:lane%2Edebuff%2Elayout%2Espacing	@8	@5080	@5495	@5064,3252,8,3295,1519,27,22,148,1661,21,346,62,6,5085,5154,148,5496|@521
-@5059	@977	@3	arena.statusGhostTextEnabled		@977	@978	@5075:indicator%2Estatusghosttext	@5072	@5073	@5497	@5064,3252,3295,768,833,2073,979,138,3,3252,980|@511
+@5059	@345	@62	auras3.perUnit.arena1.layout.buffSpacing		@1514	@346	@5101:lane%2Ebuff%2Elayout%2Espacing	@8	@5080	@5493	@5064,3252,8,3295,1519,27,15,148,1661,7,346,62,6,5085,5154,148,5494|@522
+@5059	@345	@62	auras3.perUnit.arena1.layout.debuffSpacing		@1536	@346	@5101:lane%2Edebuff%2Elayout%2Espacing	@8	@5080	@5495	@5064,3252,8,3295,1519,27,22,148,1661,21,346,62,6,5085,5154,148,5496|@522
+@5059	@977	@3	arena.statusGhostTextEnabled		@977	@978	@5075:indicator%2Estatusghosttext	@5072	@5073	@5497	@5064,3252,3295,768,833,2073,979,138,3,3252,980|@512
 @5059	@1664	@32	menu.auraLinks		@1514	@1665	@5101:open-aura-style				@5064,3252,8,3295,1519,35,12,9,7,1666,12,10,32,56,57|@107
-@5059	@5498	@3	arena.portraitBlizzardCorner		@1126	@5499	@5071:portraitblizzardcorner	@1128	@5135	@5500	@3295,1128,5501,5502,1995,5503,5064,3252,3,3252,5501|@565
+@5059	@5498	@3	arena.portraitBlizzardCorner		@1126	@5499	@5071:portraitblizzardcorner	@1128	@5135	@5500	@3295,1128,5501,5502,1995,5503,5064,3252,3,3252,5501|@566
 @5059	@5504	@3			@5108	@3457	@5113:gradientenabled	@5110	@5111	@5505	@5064,3252,3295,184,238,5506,184,226,3457,3|@1
-@5059	@5507	@3			@5088	@5508	@5082:reminder%2Edesaturate	@5289	@5080	@5509	@5064,3252,8,51,1569,5291,5510,51,1569,226,5511,398,5512,3|@581
-@5059	@1933	@25	arena.unitDispelSymbolGrowth		@1929	@1934	@5151:symbol%2Eunitdispelsymbolgrowth	@5150			@3295,1624,377,5513,1624,28,1934,5064,3252,25,3252,5513|@582
+@5059	@5507	@3			@5088	@5508	@5082:reminder%2Edesaturate	@5289	@5080	@5509	@5064,3252,8,51,1569,5291,5510,51,1569,226,5511,398,5512,3|@582
+@5059	@1933	@25	arena.unitDispelSymbolGrowth		@1929	@1934	@5151:symbol%2Eunitdispelsymbolgrowth	@5150			@3295,1624,377,5513,1624,28,1934,5064,3252,25,3252,5513|@583
 @5059	@1671	@25			@5088	@1672	@5082:layout%2Egrowth	@8	@5080	@5514	@5064,3252,8,51,1569,148,1672,51,1569,226,25|@1
-@5059	@1671	@25	auras3.perUnit.arena1.layoutShared.buffGrowthX		@1514	@1672	@5101:lane%2Ebuff%2Elayout%2Egrowth	@8	@5080	@5515	@5064,3252,8,3295,1519,27,15,148,1672,7,25,6,5085,5154,5161,5516|@583
-@5059	@1671	@25	auras3.perUnit.arena1.layoutShared.debuffGrowthX		@1536	@1672	@5101:lane%2Edebuff%2Elayout%2Egrowth	@8	@5080	@5517	@5064,3252,8,3295,1519,27,22,148,1672,21,25,6,5085,5154,5161,5518|@583
-@5059	@5519	@25			@5108	@5520	@5113:motion	@5110	@5111	@5521	@5064,3252,3295,184,238,4843,184,226,147,151,164,25|@584
+@5059	@1671	@25	auras3.perUnit.arena1.layoutShared.buffGrowthX		@1514	@1672	@5101:lane%2Ebuff%2Elayout%2Egrowth	@8	@5080	@5515	@5064,3252,8,3295,1519,27,15,148,1672,7,25,6,5085,5154,5161,5516|@584
+@5059	@1671	@25	auras3.perUnit.arena1.layoutShared.debuffGrowthX		@1536	@1672	@5101:lane%2Edebuff%2Elayout%2Egrowth	@8	@5080	@5517	@5064,3252,8,3295,1519,27,22,148,1672,21,25,6,5085,5154,5161,5518|@584
+@5059	@5519	@25			@5108	@5520	@5113:motion	@5110	@5111	@5521	@5064,3252,3295,184,238,4843,184,226,147,151,164,25|@585
 @5059	@5522	@62			@5108	@5523	@5113:healththreshold	@5110	@5111	@5524	@5064,3252,3295,184,238,5525,184,226,147,222,62|@1
-@5059	@2507	@25	arena.healthGainStyle		@3609	@2508	@5063:health_gain_style	@5062			@3295,2270,150,491,9,150,151,2508,5064,3252,25,3252,2510|@585
-@5059	@5526	@25	arena.healthBarTexture		@3609	@5527	@5063:health_texture	@5062			@5064,3252,3295,2270,150,184,150,151,150,151,184,25,3252,5528|@566
-@5059	@5529	@25	arena.healthColorMode		@3609	@5530	@5063:health_color_mode	@5062			@3295,2270,150,224,339,150,151,150,224,5531,5064,3252,25,3252,4350|@586
-@5059	@2513	@25	arena.healthLossStyle		@3609	@2514	@5063:health_loss_style	@5062			@3295,2270,150,2301,9,150,151,5064,3252,25,3252,2516|@587
-@5059	@366	@62	auras3.perUnit.arena1.layout.buffDurationBarHeight		@1514	@288	@5160:lane%2Ebuff%2Edurationbarheight	@5367	@5080	@5532	@5064,3252,8,9,27,15,1680,7,288,62,6,5085,5154,148,5533|@588
-@5059	@366	@62	auras3.perUnit.arena1.layout.debuffDurationBarHeight		@1536	@288	@5160:lane%2Edebuff%2Edurationbarheight	@5370	@5080	@5534	@5064,3252,8,9,27,22,1680,21,288,62,6,5085,5154,148,5535|@588
-@5059	@366	@62	general.arenaCastbarHeight		@851	@288	@5129:height	@854	@2059	@5536	@3295,854,288,5064,3252,62,166,5537|@589
+@5059	@2507	@25	arena.healthGainStyle		@3609	@2508	@5063:health_gain_style	@5062			@3295,2270,150,491,9,150,151,2508,5064,3252,25,3252,2510|@586
+@5059	@5526	@25	arena.healthBarTexture		@3609	@5527	@5063:health_texture	@5062			@5064,3252,3295,2270,150,184,150,151,150,151,184,25,3252,5528|@567
+@5059	@5529	@25	arena.healthColorMode		@3609	@5530	@5063:health_color_mode	@5062			@3295,2270,150,224,339,150,151,150,224,5531,5064,3252,25,3252,4350|@587
+@5059	@2513	@25	arena.healthLossStyle		@3609	@2514	@5063:health_loss_style	@5062			@3295,2270,150,2301,9,150,151,5064,3252,25,3252,2516|@588
+@5059	@366	@62	auras3.perUnit.arena1.layout.buffDurationBarHeight		@1514	@288	@5160:lane%2Ebuff%2Edurationbarheight	@5367	@5080	@5532	@5064,3252,8,9,27,15,1680,7,288,62,6,5085,5154,148,5533|@589
+@5059	@366	@62	auras3.perUnit.arena1.layout.debuffDurationBarHeight		@1536	@288	@5160:lane%2Edebuff%2Edurationbarheight	@5370	@5080	@5534	@5064,3252,8,9,27,22,1680,21,288,62,6,5085,5154,148,5535|@589
+@5059	@366	@62	general.arenaCastbarHeight		@851	@288	@5129:height	@854	@2059	@5536	@3295,854,288,5064,3252,62,166,5537|@590
 @5059	@5538	@62			@5108	@5539	@5113:height	@5110	@5111	@5540	@5064,3252,3295,184,238,288,184,226,288,1650,1551,62|@1
 @5059	@2526	@62	arena.portraitHeight		@1126	@2527	@5071:portraitheight	@1128	@2059	@5541	@3295,1128,2529,288,1306,5064,3252,62,3252,2529|@1
-@5059	@1687	@3			@5088	@1688	@5082:filters%2Ehide-permanent	@8	@5080	@5542	@5064,3252,8,51,1569,1690,14,1691,51,1569,226,3|@590
-@5059	@1687	@3	auras3.perUnit.arena1.blacklist.buffs.hidePermanent		@1514	@1688	@5101:lane%2Ebuff%2Efilters%2Ehide-permanent	@8	@5080	@5543	@5064,3252,8,3295,1519,27,15,1690,14,1691,7,3,6,5085,5154,1522,7,5544|@591
-@5059	@1687	@3	auras3.perUnit.arena1.blacklist.debuffs.hidePermanent		@1536	@1688	@5101:lane%2Edebuff%2Efilters%2Ehide-permanent	@8	@5080	@5545	@5064,3252,8,3295,1519,27,22,1690,14,1691,21,3,6,5085,5154,1522,21,5544|@591
+@5059	@1687	@3			@5088	@1688	@5082:filters%2Ehide-permanent	@8	@5080	@5542	@5064,3252,8,51,1569,1690,14,1691,51,1569,226,3|@591
+@5059	@1687	@3	auras3.perUnit.arena1.blacklist.buffs.hidePermanent		@1514	@1688	@5101:lane%2Ebuff%2Efilters%2Ehide-permanent	@8	@5080	@5543	@5064,3252,8,3295,1519,27,15,1690,14,1691,7,3,6,5085,5154,1522,7,5544|@592
+@5059	@1687	@3	auras3.perUnit.arena1.blacklist.debuffs.hidePermanent		@1536	@1688	@5101:lane%2Edebuff%2Efilters%2Ehide-permanent	@8	@5080	@5545	@5064,3252,8,3295,1519,27,22,1690,14,1691,21,3,6,5085,5154,1522,21,5544|@592
 @5059	@5546	@3	arena.powerHideMissingResource		@215	@5547	@5248:powerhidemissingresource	@5247			@3295,157,5548,157,151,14,431,124,4915,5549,5064,3252,3,3252,5548|@20
-@5059	@5550	@3	arena.loadCondHideInHousing		@2533	@2543	@5552:loadcondhideinhousing	@5551			@3295,3170,5049,5553,397,2543,5064,3252,3,3252,5553|@592
-@5059	@1704	@62			@5088	@1705	@5082:appearance%2Eicon-zoom	@5554	@5080	@5555	@5064,3252,8,51,1569,10,28,1707,51,1569,226,62|@593
-@5059	@1704	@62	auras3.perUnit.arena1.layout.buffIconZoom		@1514	@1705	@5160:lane%2Ebuff%2Eiconzoom	@5314	@5080	@5556	@5064,3252,8,9,27,15,1711,7,28,1707,62,6,5085,5154,148,5557|@594
-@5059	@1704	@62	auras3.perUnit.arena1.layout.debuffIconZoom		@1536	@1705	@5160:lane%2Edebuff%2Eiconzoom	@5317	@5080	@5558	@5064,3252,8,9,27,22,1711,21,28,1707,62,6,5085,5154,148,5559|@594
-@5059	@5560	@62	auras3.perUnit.arena1.layout.buffIconHeightPercent		@1514	@5561	@5101:lane%2Ebuff%2Elayout%2Eicon-height	@8	@5080	@5562	@5064,3252,8,3295,1519,27,15,148,28,288,7,28,288,376,62,6,5085,5154,148,5563|@521
-@5059	@5560	@62	auras3.perUnit.arena1.layout.debuffIconHeightPercent		@1536	@5561	@5101:lane%2Edebuff%2Elayout%2Eicon-height	@8	@5080	@5564	@5064,3252,8,3295,1519,27,22,148,28,288,21,28,288,376,62,6,5085,5154,148,5565|@521
-@5059	@5566	@62	auras3.perUnit.arena1.layout.buffIconOpacityPercent		@1514	@5567	@5101:lane%2Ebuff%2Elayout%2Eicon-opacity	@8	@5080	@5568	@5064,3252,8,3295,1519,27,15,148,28,171,7,28,171,376,62,6,5085,5154,148,5569|@521
-@5059	@5566	@62	auras3.perUnit.arena1.layout.debuffIconOpacityPercent		@1536	@5567	@5101:lane%2Edebuff%2Elayout%2Eicon-opacity	@8	@5080	@5570	@5064,3252,8,3295,1519,27,22,148,28,171,21,28,171,376,62,6,5085,5154,148,5571|@521
-@5059	@1937	@25	arena.unitDispelSymbolStyle		@1929	@1938	@5151:symbol%2Eunitdispelsymbolstyle	@5150			@3295,1624,377,5572,1624,28,28,1557,5064,3252,25,3252,5572|@595
-@5059	@1708	@62	general.arenaCastIconZoom		@5242	@1705	@5129:detail%2Emsuf2_castbar_icon_zoom	@854	@2059	@5573	@3295,854,5130,5120,854,28,1707,5064,3252,62,166,5574|@534
+@5059	@5550	@3	arena.loadCondHideInHousing		@2533	@2543	@5552:loadcondhideinhousing	@5551			@3295,3170,5049,5553,397,2543,5064,3252,3,3252,5553|@593
+@5059	@1704	@62			@5088	@1705	@5082:appearance%2Eicon-zoom	@5554	@5080	@5555	@5064,3252,8,51,1569,10,28,1707,51,1569,226,62|@594
+@5059	@1704	@62	auras3.perUnit.arena1.layout.buffIconZoom		@1514	@1705	@5160:lane%2Ebuff%2Eiconzoom	@5314	@5080	@5556	@5064,3252,8,9,27,15,1711,7,28,1707,62,6,5085,5154,148,5557|@595
+@5059	@1704	@62	auras3.perUnit.arena1.layout.debuffIconZoom		@1536	@1705	@5160:lane%2Edebuff%2Eiconzoom	@5317	@5080	@5558	@5064,3252,8,9,27,22,1711,21,28,1707,62,6,5085,5154,148,5559|@595
+@5059	@5560	@62	auras3.perUnit.arena1.layout.buffIconHeightPercent		@1514	@5561	@5101:lane%2Ebuff%2Elayout%2Eicon-height	@8	@5080	@5562	@5064,3252,8,3295,1519,27,15,148,28,288,7,28,288,376,62,6,5085,5154,148,5563|@522
+@5059	@5560	@62	auras3.perUnit.arena1.layout.debuffIconHeightPercent		@1536	@5561	@5101:lane%2Edebuff%2Elayout%2Eicon-height	@8	@5080	@5564	@5064,3252,8,3295,1519,27,22,148,28,288,21,28,288,376,62,6,5085,5154,148,5565|@522
+@5059	@5566	@62	auras3.perUnit.arena1.layout.buffIconOpacityPercent		@1514	@5567	@5101:lane%2Ebuff%2Elayout%2Eicon-opacity	@8	@5080	@5568	@5064,3252,8,3295,1519,27,15,148,28,171,7,28,171,376,62,6,5085,5154,148,5569|@522
+@5059	@5566	@62	auras3.perUnit.arena1.layout.debuffIconOpacityPercent		@1536	@5567	@5101:lane%2Edebuff%2Elayout%2Eicon-opacity	@8	@5080	@5570	@5064,3252,8,3295,1519,27,22,148,28,171,21,28,171,376,62,6,5085,5154,148,5571|@522
+@5059	@1937	@25	arena.unitDispelSymbolStyle		@1929	@1938	@5151:symbol%2Eunitdispelsymbolstyle	@5150			@3295,1624,377,5572,1624,28,28,1557,5064,3252,25,3252,5572|@596
+@5059	@1708	@62	general.arenaCastIconZoom		@5242	@1705	@5129:detail%2Emsuf2_castbar_icon_zoom	@854	@2059	@5573	@3295,854,5130,5120,854,28,1707,5064,3252,62,166,5574|@535
 @5059	@5575	@3			@5088	@5576	@5082:filters%2Eonlyimportant	@8	@5080	@5577	@5064,3252,8,51,1569,1690,5578,51,1569,226,5576,3|@1
-@5059	@5579	@3	arena.loadCondHideInCombat		@2533	@5580	@5552:loadcondhideincombat	@5551			@3295,3170,5049,5581,397,1174,400,5064,3252,3,3252,5581|@596
-@5059	@5582	@3	arena.loadCondHideInGroup		@2533	@5583	@5552:loadcondhideingroup	@5551			@3295,3170,5049,5584,397,1174,55,5064,3252,3,3252,5584|@596
-@5059	@5585	@3	arena.loadCondHideInInstance		@2533	@5586	@5552:loadcondhideininstance	@5551			@3295,3170,5049,5587,397,1174,5588,5064,3252,3,3252,5587|@596
-@5059	@5589	@3	arena.loadCondHideInVehicle		@2533	@5590	@5552:loadcondhideinvehicle	@5551			@3295,3170,5049,5591,397,1174,5592,5064,3252,3,3252,5591|@596
-@5059	@5593	@62	arena.portraitInnerShadow		@1126	@5594	@5071:portraitinnershadow	@1128	@5135	@5595	@3295,1128,5596,5597,93,3288,5064,3252,62,3252,5596|@597
+@5059	@5579	@3	arena.loadCondHideInCombat		@2533	@5580	@5552:loadcondhideincombat	@5551			@3295,3170,5049,5581,397,1174,400,5064,3252,3,3252,5581|@597
+@5059	@5582	@3	arena.loadCondHideInGroup		@2533	@5583	@5552:loadcondhideingroup	@5551			@3295,3170,5049,5584,397,1174,55,5064,3252,3,3252,5584|@597
+@5059	@5585	@3	arena.loadCondHideInInstance		@2533	@5586	@5552:loadcondhideininstance	@5551			@3295,3170,5049,5587,397,1174,5588,5064,3252,3,3252,5587|@597
+@5059	@5589	@3	arena.loadCondHideInVehicle		@2533	@5590	@5552:loadcondhideinvehicle	@5551			@3295,3170,5049,5591,397,1174,5592,5064,3252,3,3252,5591|@597
+@5059	@5593	@62	arena.portraitInnerShadow		@1126	@5594	@5071:portraitinnershadow	@1128	@5135	@5595	@3295,1128,5596,5597,93,3288,5064,3252,62,3252,5596|@598
 @5059	@2589	@3	arena.alphaExcludePredictionBars		@5205	@2590	@5208:alpha_exclude_prediction_bars	@2245	@5206	@5598	@3295,2245,70,2396,642,129,151,171,2587,2593,2594,642,1899,5064,3252,3,3252,2592|@1
-@5059	@5599	@3	arena.portraitDragonInInstances		@1126	@5600	@5071:portraitdragonininstances	@1128	@5135	@5601	@3295,1128,5602,2587,3855,5603,1174,5604,5064,3252,3,3252,5602|@598
+@5059	@5599	@3	arena.portraitDragonInInstances		@1126	@5600	@5071:portraitdragonininstances	@1128	@5135	@5601	@3295,1128,5602,2587,3855,5603,1174,5604,5064,3252,3,3252,5602|@599
 @5059	@2595	@3	arena.alphaExcludeTextPortrait		@5205	@2596	@5208:alpha_exclude_text_portrait	@2245	@5206	@5605	@3295,2245,70,2396,138,1128,151,171,2587,138,2594,1128,1899,5064,3252,3,3252,2598|@1
-@5059	@5606	@62			@5088	@5607	@5082:appearance%2Estyle-padding	@5554	@5080	@5608	@5064,3252,8,51,1569,10,9,5609,51,1569,226,27,5609,62|@599
-@5059	@5606	@62	auras3.perUnit.arena1.layout.buffStylePadding		@1514	@5607	@5160:lane%2Ebuff%2Estylepadding	@5314	@5080	@5610	@5064,3252,8,9,27,15,5611,7,27,5609,62,6,5085,5154,148,5612|@594
-@5059	@5606	@62	auras3.perUnit.arena1.layout.debuffStylePadding		@1536	@5607	@5160:lane%2Edebuff%2Estylepadding	@5317	@5080	@5613	@5064,3252,8,9,27,22,5611,21,27,5609,62,6,5085,5154,148,5614|@594
-@5059	@1715	@62			@5088	@1716	@5082:effect%2Elayer	@5298	@5080	@5615	@5064,3252,8,51,1569,614,238,51,1569,226,238,1650,1651,62|@545
+@5059	@5606	@62			@5088	@5607	@5082:appearance%2Estyle-padding	@5554	@5080	@5608	@5064,3252,8,51,1569,10,9,5609,51,1569,226,27,5609,62|@600
+@5059	@5606	@62	auras3.perUnit.arena1.layout.buffStylePadding		@1514	@5607	@5160:lane%2Ebuff%2Estylepadding	@5314	@5080	@5610	@5064,3252,8,9,27,15,5611,7,27,5609,62,6,5085,5154,148,5612|@595
+@5059	@5606	@62	auras3.perUnit.arena1.layout.debuffStylePadding		@1536	@5607	@5160:lane%2Edebuff%2Estylepadding	@5317	@5080	@5613	@5064,3252,8,9,27,22,5611,21,27,5609,62,6,5085,5154,148,5614|@595
+@5059	@1715	@62			@5088	@1716	@5082:effect%2Elayer	@5298	@5080	@5615	@5064,3252,8,51,1569,614,238,51,1569,226,238,1650,1651,62|@546
 @5059	@1715	@62			@5088	@1716	@5082:layout%2Elayer	@8	@5080	@5616	@5064,3252,8,51,1569,148,238,51,1569,226,238,1650,1651,62|@1
 @5059	@1715	@62			@5108	@1716	@5113:level	@5110	@5111	@5617	@5064,3252,3295,184,238,237,184,226,238,1650,1651,62|@1
-@5059	@1715	@62	arena.hpTextLayer		@857	@1716	@5143:advanced%2Ehptextlayer	@138	@2059	@5618	@3295,138,123,5619,150,138,238,1650,1651,5064,3252,62,3252,5619|@600
-@5059	@1715	@62	arena.nameTextLayer		@5141	@1716	@5143:advanced%2Enametextlayer	@138	@2059	@5620	@3295,138,123,2602,975,2594,326,112,238,1650,1651,5064,3252,62,3252,2602|@601
+@5059	@1715	@62	arena.hpTextLayer		@857	@1716	@5143:advanced%2Ehptextlayer	@138	@2059	@5618	@3295,138,123,5619,150,138,238,1650,1651,5064,3252,62,3252,5619|@601
+@5059	@1715	@62	arena.nameTextLayer		@5141	@1716	@5143:advanced%2Enametextlayer	@138	@2059	@5620	@3295,138,123,2602,975,2594,326,112,238,1650,1651,5064,3252,62,3252,2602|@602
 @5059	@1715	@62	arena.portraitLevelOffset		@1126	@1716	@5071:portraitleveloffset	@1128	@2059	@5621	@3295,1128,2605,238,1650,1651,5064,3252,62,3252,2605|@194
-@5059	@1715	@62	arena.powerTextLayer		@5266	@1716	@5143:advanced%2Epowertextlayer	@138	@2059	@5622	@3295,138,123,561,157,138,238,1650,1651,5064,3252,62,3252,561|@602
-@5059	@1715	@62	arena.trinketLayer		@5117	@1716	@5148:layer	@5147			@3295,3296,238,768,5123,238,1650,1651,5064,3252,62,3252,5623|@603
+@5059	@1715	@62	arena.powerTextLayer		@5266	@1716	@5143:advanced%2Epowertextlayer	@138	@2059	@5622	@3295,138,123,561,157,138,238,1650,1651,5064,3252,62,3252,561|@603
+@5059	@1715	@62	arena.trinketLayer		@5117	@1716	@5148:layer	@5147			@3295,3296,238,768,5123,238,1650,1651,5064,3252,62,3252,5623|@604
 @5059	@1715	@62	arena.unitDispelSymbolLayer		@1929	@1716	@5151:symbol%2Eunitdispelsymbollayer	@5150			@3295,1624,377,5624,1624,28,238,1650,1651,5064,3252,62,3252,5624|@1
-@5059	@1715	@62	auras3.perUnit.arena1.layout.buffLayer		@1514	@1716	@5101:lane%2Ebuff%2Elayout%2Elayer	@8	@5080	@5625	@5064,3252,8,3295,1519,27,15,148,238,7,238,1650,1651,62,6,5085,5154,148,5626|@521
-@5059	@1715	@62	auras3.perUnit.arena1.layout.debuffLayer		@1536	@1716	@5101:lane%2Edebuff%2Elayout%2Elayer	@8	@5080	@5627	@5064,3252,8,3295,1519,27,22,148,238,21,238,1650,1651,62,6,5085,5154,148,5628|@521
-@5059	@1715	@62	general.arenaCastFrameLevelOffset		@851	@1716	@5129:frame_layer	@854	@2059	@5629	@3295,854,16,238,238,1650,1651,5064,3252,62,166,5630|@604
-@5059	@1715	@62	general.arenaCastIconFrameLevelOffset		@5242	@1716	@5129:detail%2Emsuf2_castbar_icon_layer	@854	@2059	@5631	@3295,854,5130,5120,854,28,238,238,1650,1651,5064,3252,62,166,5632|@605
+@5059	@1715	@62	auras3.perUnit.arena1.layout.buffLayer		@1514	@1716	@5101:lane%2Ebuff%2Elayout%2Elayer	@8	@5080	@5625	@5064,3252,8,3295,1519,27,15,148,238,7,238,1650,1651,62,6,5085,5154,148,5626|@522
+@5059	@1715	@62	auras3.perUnit.arena1.layout.debuffLayer		@1536	@1716	@5101:lane%2Edebuff%2Elayout%2Elayer	@8	@5080	@5627	@5064,3252,8,3295,1519,27,22,148,238,21,238,1650,1651,62,6,5085,5154,148,5628|@522
+@5059	@1715	@62	general.arenaCastFrameLevelOffset		@851	@1716	@5129:frame_layer	@854	@2059	@5629	@3295,854,16,238,238,1650,1651,5064,3252,62,166,5630|@605
+@5059	@1715	@62	general.arenaCastIconFrameLevelOffset		@5242	@1716	@5129:detail%2Emsuf2_castbar_icon_layer	@854	@2059	@5631	@3295,854,5130,5120,854,28,238,238,1650,1651,5064,3252,62,166,5632|@606
 @5059	@1040	@32			@5108	@317	@5113:gradient_direction%2Eleft	@5110	@5111	@5633	@5064,3252,3295,184,238,3457,732,317,184,226,32|@1
-@5059	@5634	@3	arena.levelIndicatorDifficultyColor		@1049	@5635	@5075:level%2Edifficulty_color	@5072	@2059	@5636	@5064,3252,3295,768,237,2037,224,237,138,237,2037,260,3,3252,5637|@606
-@5059	@1049	@3	arena.showLevelIndicator		@1049	@1050	@5075:indicator%2Elevel	@5072	@5073	@5638	@5064,3252,3295,768,833,237,237,138,3,3252,1051|@542
-@5059	@5639	@62	general.arenaCastSpellNameMaxWidth		@3645	@5640	@5129:spell_text_manual_width	@854	@2059	@5641	@3295,854,1310,138,273,269,854,138,273,138,269,5064,3252,62,166,5642|@607
-@5059	@5643	@62	general.arenaCastbarWidth		@851	@5644	@5129:manual_width	@854	@2059	@5645	@3295,854,273,269,5064,3252,62,166,5646|@589
-@5059	@5647	@3	auras3.perUnit.arena1.layoutShared.buffShowStealable		@1514	@5648	@5160:lane%2Ebuff%2Eshowstealable	@5314	@5080	@5649	@5064,3252,8,9,27,15,5650,7,128,5651,7,3,6,5085,5154,5161,5652|@548
+@5059	@5634	@3	arena.levelIndicatorDifficultyColor		@1049	@5635	@5075:level%2Edifficulty_color	@5072	@2059	@5636	@5064,3252,3295,768,237,2037,224,237,138,237,2037,260,3,3252,5637|@607
+@5059	@1049	@3	arena.showLevelIndicator		@1049	@1050	@5075:indicator%2Elevel	@5072	@5073	@5638	@5064,3252,3295,768,833,237,237,138,3,3252,1051|@543
+@5059	@5639	@62	general.arenaCastSpellNameMaxWidth		@3645	@5640	@5129:spell_text_manual_width	@854	@2059	@5641	@3295,854,1310,138,273,269,854,138,273,138,269,5064,3252,62,166,5642|@608
+@5059	@5643	@62	general.arenaCastbarWidth		@851	@5644	@5129:manual_width	@854	@2059	@5645	@3295,854,273,269,5064,3252,62,166,5646|@590
+@5059	@5647	@3	auras3.perUnit.arena1.layoutShared.buffShowStealable		@1514	@5648	@5160:lane%2Ebuff%2Eshowstealable	@5314	@5080	@5649	@5064,3252,8,9,27,15,5650,7,128,5651,7,3,6,5085,5154,5161,5652|@549
 @5059	@1720	@62			@5088	@1721	@5082:layout%2Emax	@8	@5080	@5653	@5064,3252,8,51,1569,148,1721,51,1569,226,62|@1
-@5059	@1720	@62	auras3.perUnit.arena1.layoutShared.maxBuffs		@1514	@1721	@5101:lane%2Ebuff%2Elayout%2Emax-icons	@8	@5080	@5654	@5064,3252,8,3295,1519,27,15,148,1721,811,7,62,6,5085,5154,5161,5655|@608
-@5059	@1720	@62	auras3.perUnit.arena1.layoutShared.maxDebuffs		@1536	@1721	@5101:lane%2Edebuff%2Elayout%2Emax-icons	@8	@5080	@5656	@5064,3252,8,3295,1519,27,22,148,1721,811,21,62,6,5085,5154,5161,5657|@609
-@5059	@5658	@62	auras3.customContainers.perUnit.arena.items.4.portraitMaxIcons		@5078	@5659	@5082:target-dots%2Eportrait-max-icons	@8	@5080	@5660	@5064,3252,8,51,1569,635,3273,1128,1721,811,3273,43,635,1721,1128,811,62,6,5084,5085,3252,5086,3121,5661|@610
-@5059	@5662	@62			@5088	@5663	@5082:filters%2Emax-duration	@8	@5080	@5664	@5064,3252,8,51,1569,1690,1721,1454,51,1569,226,3516,1454,62|@611
+@5059	@1720	@62	auras3.perUnit.arena1.layoutShared.maxBuffs		@1514	@1721	@5101:lane%2Ebuff%2Elayout%2Emax-icons	@8	@5080	@5654	@5064,3252,8,3295,1519,27,15,148,1721,811,7,62,6,5085,5154,5161,5655|@609
+@5059	@1720	@62	auras3.perUnit.arena1.layoutShared.maxDebuffs		@1536	@1721	@5101:lane%2Edebuff%2Elayout%2Emax-icons	@8	@5080	@5656	@5064,3252,8,3295,1519,27,22,148,1721,811,21,62,6,5085,5154,5161,5657|@610
+@5059	@5658	@62	auras3.customContainers.perUnit.arena.items.4.portraitMaxIcons		@5078	@5659	@5082:target-dots%2Eportrait-max-icons	@8	@5080	@5660	@5064,3252,8,51,1569,635,3273,1128,1721,811,3273,43,635,1721,1128,811,62,6,5084,5085,3252,5086,3121,5661|@611
+@5059	@5662	@62			@5088	@5663	@5082:filters%2Emax-duration	@8	@5080	@5664	@5064,3252,8,51,1569,1690,1721,1454,51,1569,226,3516,1454,62|@612
 @5059	@5665	@3			@5108	@5666	@5113:mirrorh	@5110	@5111	@5667	@5064,3252,3295,184,238,5668,184,226,5238,5669,3|@1
 @5059	@5670	@3			@5108	@5671	@5113:mirrorv	@5110	@5111	@5672	@5064,3252,3295,184,238,5673,184,226,5238,5674,3|@1
-@5059	@5675	@3	arena.loadCondHideMounted		@2533	@5676	@5552:loadcondhidemounted	@5551			@3295,3170,5049,5677,397,5676,5064,3252,3,3252,5677|@596
+@5059	@5675	@3	arena.loadCondHideMounted		@2533	@5676	@5552:loadcondhidemounted	@5551			@3295,3170,5049,5677,397,5676,5064,3252,3,3252,5677|@597
 @5059	@5678	@3			@5088	@5679	@5082:filters%2Eincludenameplateonly	@8	@5080	@5680	@5064,3252,8,51,1569,1690,5681,51,1569,226,5682,1234,3|@1
-@5059	@5683	@3	arena.loadCondHideNoTarget		@2533	@5684	@5552:loadcondhidenotarget	@5551			@3295,3170,5049,5685,397,4724,635,5064,3252,3,3252,5685|@596
-@5059	@1729	@3	auras3.perUnit.arena4.filters.debuffs.nonPlayer		@1536	@1730	@5101:lane%2Edebuff%2Efilters%2Enon-player	@8	@5080	@5686	@5064,3252,8,3295,1519,27,22,1690,1732,44,21,1732,44,8,3,6,5085,5687,1690,21,5688|@521
+@5059	@5683	@3	arena.loadCondHideNoTarget		@2533	@5684	@5552:loadcondhidenotarget	@5551			@3295,3170,5049,5685,397,4724,635,5064,3252,3,3252,5685|@597
+@5059	@1729	@3	auras3.perUnit.arena4.filters.debuffs.nonPlayer		@1536	@1730	@5101:lane%2Edebuff%2Efilters%2Enon-player	@8	@5080	@5686	@5064,3252,8,3295,1519,27,22,1690,1732,44,21,1732,44,8,3,6,5085,5687,1690,21,5688|@522
 @5059	@5689	@3			@5088	@5690	@5082:filters%2Enotcancelable	@8	@5080	@5691	@5064,3252,8,51,1569,1690,5692,51,1569,226,3107,5253,3|@1
 @5059	@1733	@3			@5088	@1734	@5082:filters%2Eonlymine	@8	@5080	@5693	@5064,3252,8,51,1569,1690,5694,51,1569,226,1234,1736,3|@1
-@5059	@1733	@3	auras3.perUnit.arena1.filters.buffs.onlyMine		@1514	@1734	@5101:lane%2Ebuff%2Efilters%2Eonly-mine	@8	@5080	@5695	@5064,3252,8,3295,1519,27,15,1690,1234,1736,7,3,6,5085,5154,1690,7,5694|@612
-@5059	@1733	@3	auras3.perUnit.arena1.filters.debuffs.onlyMine		@1536	@1734	@5101:lane%2Edebuff%2Efilters%2Eonly-mine	@8	@5080	@5696	@5064,3252,8,3295,1519,27,22,1690,1234,1736,21,3,6,5085,5154,1690,21,5694|@613
+@5059	@1733	@3	auras3.perUnit.arena1.filters.buffs.onlyMine		@1514	@1734	@5101:lane%2Ebuff%2Efilters%2Eonly-mine	@8	@5080	@5695	@5064,3252,8,3295,1519,27,15,1690,1234,1736,7,3,6,5085,5154,1690,7,5694|@613
+@5059	@1733	@3	auras3.perUnit.arena1.filters.debuffs.onlyMine		@1536	@1734	@5101:lane%2Edebuff%2Efilters%2Eonly-mine	@8	@5080	@5696	@5064,3252,8,3295,1519,27,22,1690,1234,1736,21,3,6,5085,5154,1690,21,5694|@614
 @5059	@5697	@3			@5108	@5698	@5113:motionclip	@5110	@5111	@5699	@5064,3252,3295,184,238,5700,184,226,1234,43,320,147,3|@1
-@5059	@5701	@3	arena.hpTextMouseover		@857	@5702	@5143:hp%2Emouseover	@138	@2059	@5703	@3295,138,147,3522,150,138,1234,830,43,3522,5064,3252,3,3252,5704|@614
-@5059	@5701	@3	arena.nameTextMouseover		@5141	@5702	@5143:name%2Emouseover	@138	@2059	@5705	@3295,138,975,3522,975,2594,326,112,1234,830,43,3522,5064,3252,3,3252,5706|@614
-@5059	@5701	@3	arena.powerTextMouseover		@5266	@5702	@5143:power%2Emouseover	@138	@2059	@5707	@3295,138,157,3522,157,138,1234,830,43,3522,5064,3252,3,3252,5708|@614
-@5059	@5709	@3			@5088	@5710	@5082:reminder%2Eonly-castable	@5289	@5080	@5711	@5064,3252,8,51,1569,5291,1234,5712,51,1569,226,1234,830,5713,5714,5715,1783,5716,3|@615
-@5059	@1741	@62			@5088	@171	@5082:appearance%2Eopacity	@5554	@5080	@5717	@5064,3252,8,51,1569,10,171,51,1569,226,62|@593
-@5059	@1741	@62			@5088	@171	@5082:effect%2Eopacity	@5298	@5080	@5718	@5064,3252,8,51,1569,614,171,51,1569,226,62|@545
+@5059	@5701	@3	arena.hpTextMouseover		@857	@5702	@5143:hp%2Emouseover	@138	@2059	@5703	@3295,138,147,3522,150,138,1234,830,43,3522,5064,3252,3,3252,5704|@615
+@5059	@5701	@3	arena.nameTextMouseover		@5141	@5702	@5143:name%2Emouseover	@138	@2059	@5705	@3295,138,975,3522,975,2594,326,112,1234,830,43,3522,5064,3252,3,3252,5706|@615
+@5059	@5701	@3	arena.powerTextMouseover		@5266	@5702	@5143:power%2Emouseover	@138	@2059	@5707	@3295,138,157,3522,157,138,1234,830,43,3522,5064,3252,3,3252,5708|@615
+@5059	@5709	@3			@5088	@5710	@5082:reminder%2Eonly-castable	@5289	@5080	@5711	@5064,3252,8,51,1569,5291,1234,5712,51,1569,226,1234,830,5713,5714,5715,1783,5716,3|@616
+@5059	@1741	@62			@5088	@171	@5082:appearance%2Eopacity	@5554	@5080	@5717	@5064,3252,8,51,1569,10,171,51,1569,226,62|@594
+@5059	@1741	@62			@5088	@171	@5082:effect%2Eopacity	@5298	@5080	@5718	@5064,3252,8,51,1569,614,171,51,1569,226,62|@546
 @5059	@1741	@62			@5108	@171	@5113:alpha	@5110	@5111	@5719	@5064,3252,3295,184,238,70,184,226,171,62|@1
 @5059	@1741	@3	arena.opacityEnabled		@5205	@171	@5208:enabled	@2245			@3295,2245,232,151,171,5064,3252,3,3252,2636|@1
 @5059	@1945	@62	arena.unitDispelOverlayAlpha		@1925	@171	@5151:overlay%2Eunitdispeloverlayalpha	@5357			@3295,1624,1922,5720,1624,1678,171,5064,3252,62,3252,5720|@201
 @5059	@1945	@62	arena.unitDispelSymbolAlpha		@1929	@171	@5151:symbol%2Eunitdispelsymbolalpha	@5150			@3295,1624,377,5721,1624,28,171,5064,3252,62,3252,5721|@201
 @5059	@5722	@62			@5108	@5723	@5113:healthlowalpha	@5110	@5111	@5724	@5064,3252,3295,184,238,5725,184,226,171,1284,222,62|@1
 @5059	@5726	@32			@5117	@5727	@5728:handle%2Earenatrinket%2Eopen_settings				@5064,3252,3295,163,2640,5729,35,1618,768,5123,35,1133,3296,1618,32|@1
-@5059	@1743	@25	auras3.customContainers.perUnit.arena.items.1.placed.sortReverse		@5088	@657	@5082:custom1%2Eordering%2Esort-direction	@8	@5080	@5730	@5064,3252,8,51,1569,5091,1745,1746,732,51,1569,226,657,25,6,5084,5085,3252,5086,226,1543,5731|@616
-@5059	@1743	@25	auras3.customContainers.perUnit.arena.items.2.placed.sortReverse		@5093	@657	@5082:custom2%2Eordering%2Esort-direction	@8	@5080	@5732	@5064,3252,8,51,1569,5095,1745,1746,732,51,1569,3119,657,25,6,5084,5085,3252,5086,3119,1543,5731|@616
-@5059	@1743	@25	auras3.customContainers.perUnit.arena.items.3.placed.sortReverse		@5096	@657	@5082:custom3%2Eordering%2Esort-direction	@8	@5080	@5733	@5064,3252,8,51,1569,5098,1745,1746,732,51,1569,3120,657,25,6,5084,5085,3252,5086,3120,1543,5731|@616
-@5059	@1743	@25	auras3.customContainers.perUnit.arena.items.4.placed.sortReverse		@5078	@657	@5082:custom4%2Eordering%2Esort-direction	@8	@5080	@5734	@5064,3252,8,51,1569,5083,1745,1746,732,3273,43,635,657,25,6,5084,5085,3252,5086,3121,1543,5731|@616
-@5059	@1743	@25	auras3.perUnit.arena1.layoutShared.buffSortReverse		@1514	@657	@5160:lane%2Ebuff%2Eauras3-sort-direction	@8	@5080	@5735	@5064,3252,8,9,27,15,6,1746,732,7,657,25,6,5085,5154,5161,5736|@617
-@5059	@1743	@25	auras3.perUnit.arena1.layoutShared.debuffSortReverse		@1536	@657	@5160:lane%2Edebuff%2Eauras3-sort-direction	@8	@5080	@5737	@5064,3252,8,9,27,22,6,1746,732,21,657,25,6,5085,5154,5161,5738|@617
-@5059	@5739	@3	arena.loadCondHideOutOfCombat		@2533	@5740	@5552:loadcondhideoutofcombat	@5551			@3295,3170,5049,5741,397,398,399,400,5064,3252,3,3252,5741|@596
-@5059	@5742	@3	arena.loadCondHideOutOfCombatNoTarget		@2533	@5743	@5552:loadcondhideoutofcombatnotarget	@5551			@3295,3170,5049,5744,397,398,399,400,2594,4724,635,5064,3252,3,3252,5744|@596
+@5059	@1743	@25	auras3.customContainers.perUnit.arena.items.1.placed.sortReverse		@5088	@657	@5082:custom1%2Eordering%2Esort-direction	@8	@5080	@5730	@5064,3252,8,51,1569,5091,1745,1746,732,51,1569,226,657,25,6,5084,5085,3252,5086,226,1543,5731|@617
+@5059	@1743	@25	auras3.customContainers.perUnit.arena.items.2.placed.sortReverse		@5093	@657	@5082:custom2%2Eordering%2Esort-direction	@8	@5080	@5732	@5064,3252,8,51,1569,5095,1745,1746,732,51,1569,3119,657,25,6,5084,5085,3252,5086,3119,1543,5731|@617
+@5059	@1743	@25	auras3.customContainers.perUnit.arena.items.3.placed.sortReverse		@5096	@657	@5082:custom3%2Eordering%2Esort-direction	@8	@5080	@5733	@5064,3252,8,51,1569,5098,1745,1746,732,51,1569,3120,657,25,6,5084,5085,3252,5086,3120,1543,5731|@617
+@5059	@1743	@25	auras3.customContainers.perUnit.arena.items.4.placed.sortReverse		@5078	@657	@5082:custom4%2Eordering%2Esort-direction	@8	@5080	@5734	@5064,3252,8,51,1569,5083,1745,1746,732,3273,43,635,657,25,6,5084,5085,3252,5086,3121,1543,5731|@617
+@5059	@1743	@25	auras3.perUnit.arena1.layoutShared.buffSortReverse		@1514	@657	@5160:lane%2Ebuff%2Eauras3-sort-direction	@8	@5080	@5735	@5064,3252,8,9,27,15,6,1746,732,7,657,25,6,5085,5154,5161,5736|@618
+@5059	@1743	@25	auras3.perUnit.arena1.layoutShared.debuffSortReverse		@1536	@657	@5160:lane%2Edebuff%2Eauras3-sort-direction	@8	@5080	@5737	@5064,3252,8,9,27,22,6,1746,732,21,657,25,6,5085,5154,5161,5738|@618
+@5059	@5739	@3	arena.loadCondHideOutOfCombat		@2533	@5740	@5552:loadcondhideoutofcombat	@5551			@3295,3170,5049,5741,397,398,399,400,5064,3252,3,3252,5741|@597
+@5059	@5742	@3	arena.loadCondHideOutOfCombatNoTarget		@2533	@5743	@5552:loadcondhideoutofcombatnotarget	@5551			@3295,3170,5049,5744,397,398,399,400,2594,4724,635,5064,3252,3,3252,5744|@597
 @5059	@2717	@62	arena.oocFadeAlpha		@5205	@2718	@5208:ooc_fade_alpha	@2245	@5206	@5745	@3295,2245,419,2206,70,151,171,398,399,400,171,5064,3252,62,3252,2720|@1
 @5059	@2721	@62	arena.rangeFadeAlpha		@2533	@2722	@5126:alpha	@5125			@3295,1448,2206,70,397,398,399,1448,5064,3252,62,3252,2724|@1
 @5059	@2725	@25	arena.portraitOverlayAlign		@1126	@2726	@5071:portraitoverlayalign	@1128	@2059	@5746	@3295,1128,2728,1922,133,5064,3252,25,3252,2728|@195
 @5059	@1749	@62			@5088	@1750	@5082:layout%2Eperrow	@8	@5080	@5747	@5064,3252,8,51,1569,148,1752,51,1569,226,670,1753,62|@1
-@5059	@1749	@62	auras3.perUnit.arena1.layoutShared.buffPerRow		@1514	@1750	@5101:lane%2Ebuff%2Elayout%2Eper-row	@8	@5080	@5748	@5064,3252,8,3295,1519,27,15,148,670,1753,7,62,6,5085,5154,5161,5749|@618
-@5059	@1749	@62	auras3.perUnit.arena1.layoutShared.debuffPerRow		@1536	@1750	@5101:lane%2Edebuff%2Elayout%2Eper-row	@8	@5080	@5750	@5064,3252,8,3295,1519,27,22,148,670,1753,21,62,6,5085,5154,5161,5751|@618
-@5059	@2754	@32	arena.anchorFrameName		@142	@2755	@5146:custom%2Epick	@5145			@5064,3252,3295,5145,51,2755,139,32,3252,5286|@543
-@5059	@5752	@62			@5088	@5753	@5082:reminder%2Eopacity	@5289	@5080	@5754	@5064,3252,8,51,1569,5291,171,51,1569,226,5755,171,62|@619
-@5059	@5756	@224			@5088	@5757	@5082:reminder%2Ecolor	@5289	@5080	@5758	@5064,3252,8,51,1569,5291,224,51,1569,226,5755,1891|@620
+@5059	@1749	@62	auras3.perUnit.arena1.layoutShared.buffPerRow		@1514	@1750	@5101:lane%2Ebuff%2Elayout%2Eper-row	@8	@5080	@5748	@5064,3252,8,3295,1519,27,15,148,670,1753,7,62,6,5085,5154,5161,5749|@619
+@5059	@1749	@62	auras3.perUnit.arena1.layoutShared.debuffPerRow		@1536	@1750	@5101:lane%2Edebuff%2Elayout%2Eper-row	@8	@5080	@5750	@5064,3252,8,3295,1519,27,22,148,670,1753,21,62,6,5085,5154,5161,5751|@619
+@5059	@2754	@32	arena.anchorFrameName		@142	@2755	@5146:custom%2Epick	@5145			@5064,3252,3295,5145,51,2755,139,32,3252,5286|@544
+@5059	@5752	@62			@5088	@5753	@5082:reminder%2Eopacity	@5289	@5080	@5754	@5064,3252,8,51,1569,5291,171,51,1569,226,5755,171,62|@620
+@5059	@5756	@224			@5088	@5757	@5082:reminder%2Ecolor	@5289	@5080	@5758	@5064,3252,8,51,1569,5291,224,51,1569,226,5755,1891|@621
 @5059	@2756	@25	arena.portraitPlacement		@1126	@2757	@5071:portraitplacement	@1128	@2059	@5759	@3295,1128,2759,2757,5064,3252,25,3252,2759|@196
 @5059	@5760	@25	arena.relativePoint		@142	@5761	@5146:relative_point	@5145			@5064,3252,3295,5145,5762,259,139,259,43,139,25,3252,5763|@1
 @5059	@1126	@3	arena.portraitMode		@1126	@1128	@5071:enabled	@1128			@5064,3252,3295,1128,232,3,3252,1297|@422
@@ -12174,162 +12176,162 @@ Search.StaticIndexBlob = [==[
 @5059	@2779	@62	arena.portraitEdgeSoftness		@1126	@2780	@5071:portraitedgesoftness	@1128	@5135	@5766	@3295,1128,2782,1128,1971,2783,5064,3252,62,3252,2782|@1
 @5059	@2784	@62	arena.portraitAlpha		@1126	@2785	@5071:portraitalpha	@1128	@2059	@5767	@3295,1128,2787,1128,171,5064,3252,62,3252,2787|@201
 @5059	@2788	@62	arena.portraitZoom		@1126	@2789	@5071:portraitzoom	@1128	@2059	@5768	@3295,1128,2791,1128,1707,5064,3252,62,3252,2791|@1
-@5059	@568	@25	auras3.perUnit.arena1.layoutShared.buffDurationBarPosition		@1514	@569	@5160:lane%2Ebuff%2Eauras3-duration-bar-position	@5367	@5080	@5769	@5064,3252,8,9,27,15,6,1454,151,569,7,25,6,5085,5154,5161,5770|@621
-@5059	@568	@25	auras3.perUnit.arena1.layoutShared.debuffDurationBarPosition		@1536	@569	@5160:lane%2Edebuff%2Eauras3-duration-bar-position	@5370	@5080	@5771	@5064,3252,8,9,27,22,6,1454,151,569,21,25,6,5085,5154,5161,5772|@621
-@5059	@568	@25	general.arenaCastIconPosition		@5242	@569	@5129:detail%2Emsuf2_castbar_icon_position	@854	@2059	@5773	@3295,854,5130,5120,854,28,569,5064,3252,25,166,5774|@622
+@5059	@568	@25	auras3.perUnit.arena1.layoutShared.buffDurationBarPosition		@1514	@569	@5160:lane%2Ebuff%2Eauras3-duration-bar-position	@5367	@5080	@5769	@5064,3252,8,9,27,15,6,1454,151,569,7,25,6,5085,5154,5161,5770|@622
+@5059	@568	@25	auras3.perUnit.arena1.layoutShared.debuffDurationBarPosition		@1536	@569	@5160:lane%2Edebuff%2Eauras3-duration-bar-position	@5370	@5080	@5771	@5064,3252,8,9,27,22,6,1454,151,569,21,25,6,5085,5154,5161,5772|@622
+@5059	@568	@25	general.arenaCastIconPosition		@5242	@569	@5129:detail%2Emsuf2_castbar_icon_position	@854	@2059	@5773	@3295,854,5130,5120,854,28,569,5064,3252,25,166,5774|@623
 @5059	@568	@563	arena.portraitMode		@1126	@569	@5071:position	@1128	@2059	@5775	@3295,1128,569,5064,3252,563,3252,1297|@202
-@5059	@5776	@25	general.arenaCastSpellNamePosition		@3645	@5777	@5129:detail%2Emsuf2_castbar_spell_position	@854	@2059	@5778	@3295,854,5130,5120,854,1310,569,854,138,569,588,5064,3252,25,166,5779|@623
-@5059	@5776	@25	general.arenaCastTargetNamePosition		@5127	@5777	@5129:detail%2Emsuf2_castbar_target_name_position	@854	@2059	@5780	@3295,854,5130,5120,854,635,975,569,853,635,138,569,588,5064,3252,25,166,5781|@624
-@5059	@5776	@25	general.arenaCastTimePosition		@3648	@5777	@5129:detail%2Emsuf2_castbar_time_position	@854	@2059	@5782	@3295,854,5130,5120,854,669,569,569,588,5064,3252,25,166,5783|@624
+@5059	@5776	@25	general.arenaCastSpellNamePosition		@3645	@5777	@5129:detail%2Emsuf2_castbar_spell_position	@854	@2059	@5778	@3295,854,5130,5120,854,1310,569,854,138,569,588,5064,3252,25,166,5779|@624
+@5059	@5776	@25	general.arenaCastTargetNamePosition		@5127	@5777	@5129:detail%2Emsuf2_castbar_target_name_position	@854	@2059	@5780	@3295,854,5130,5120,854,635,975,569,853,635,138,569,588,5064,3252,25,166,5781|@625
+@5059	@5776	@25	general.arenaCastTimePosition		@3648	@5777	@5129:detail%2Emsuf2_castbar_time_position	@854	@2059	@5782	@3295,854,5130,5120,854,669,569,569,588,5064,3252,25,166,5783|@625
 @5059	@2800	@3	arena.powerBarBorderEnabled		@5246	@2801	@5248:powerbarborderenabled	@5247			@3295,157,2803,3392,2594,3523,157,151,71,5064,3252,3,3252,2803|@38
 @5059	@5784	@62	arena.powerBarHeight		@215	@5785	@5248:powerbarheight	@5247			@3295,157,5786,157,151,157,151,288,5064,3252,62,3252,5786|@1
 @5059	@1761	@25				@588	@5101:lane%2Ebuff%2Eblacklist%2Epreset-selection				@5064,3252,8,3295,1519,27,15,1522,588,1762,25|@1
 @5059	@1761	@25				@588	@5101:lane%2Edebuff%2Eblacklist%2Epreset-selection				@5064,3252,8,3295,1519,27,22,1522,588,1762,25|@1
 @5059	@1950	@3	arena.dispelOverlayPreview		@1925	@1951	@5151:overlay%2Epreview	@5357			@5064,3252,3295,1624,1922,163,1624,1678,3,3252,1953|@1
 @5059	@5787	@3	arena.dispelSymbolPreview		@1929	@5788	@5151:symbol%2Epreview	@5150			@5064,3252,3295,1624,377,163,1624,28,163,1624,811,1411,3,3252,5789|@1
-@5059	@1768	@62			@5088	@1769	@5082:effect%2Epriority	@5298	@5080	@5790	@5064,3252,8,51,1569,614,1769,51,1569,226,62|@545
-@5059	@1152	@3	arena.showRaceIndicator		@1152	@1153	@5075:indicator%2Eracetext	@5072	@5073	@5791	@5064,3252,3295,768,833,5792,1154,138,3,3252,1155|@542
+@5059	@1768	@62			@5088	@1769	@5082:effect%2Epriority	@5298	@5080	@5790	@5064,3252,8,51,1569,614,1769,51,1569,226,62|@546
+@5059	@1152	@3	arena.showRaceIndicator		@1152	@1153	@5075:indicator%2Eracetext	@5072	@5073	@5791	@5064,3252,3295,768,833,5792,1154,138,3,3252,1155|@543
 @5059	@5793	@3			@5088	@1173	@5082:filters%2Eraid	@8	@5080	@5794	@5064,3252,8,51,1569,1690,1173,51,1569,226,3|@1
-@5059	@1191	@3			@1191	@1192	@5075:selected%2Eenabled	@5072	@5073	@5795	@5064,3252,3295,768,1546,232,1173,1193,3|@625
-@5059	@1191	@3	arena.showRaidMarker		@1191	@1192	@5075:indicator%2Eraidmarker	@5072	@5073	@5796	@5064,3252,3295,768,833,2118,1173,1193,3,3252,1194|@542
-@5059	@1195	@25			@1191	@1196	@5075:selected%2Eanchor	@5072	@5797	@5798	@5064,3252,3295,768,1546,139,1173,1193,1173,1193,139,25|@625
-@5059	@5799	@25	arena.raidMarkerCustomIcon		@1191	@5800	@5075:selected%2Ecustomicon	@5072	@5797	@5801	@5064,3252,3295,768,1546,2050,1173,1193,1173,1193,51,28,25,3252,5802|@625
-@5059	@5803	@62			@1191	@5804	@5075:placement%2Emsuf2_status_adv_layer	@5072	@5797	@5805	@5064,3252,3295,768,2757,5120,768,5121,238,1173,1193,1173,1193,238,1650,1651,62|@625
-@5059	@5803	@62			@1191	@5804	@5075:placement%2Emsuf2_status_layer	@5072	@5797	@5806	@5064,3252,3295,768,2757,5120,768,238,1173,1193,1173,1193,238,1650,1651,62|@625
-@5059	@5807	@32			@1191	@5808	@5075:advanced%2Ereset	@5072	@5797	@5809	@5064,3252,3295,768,123,1483,1173,1193,1173,1193,1483,1546,32|@625
-@5059	@5807	@32			@1191	@5808	@5075:selected%2Ereset	@5072	@5797	@5810	@5064,3252,3295,768,1546,1483,1173,1193,1173,1193,1483,1546,32|@625
-@5059	@1201	@62			@1191	@1202	@5075:selected%2Esize	@5072	@5073	@5811	@5064,3252,3295,768,1546,112,1173,1193,1173,1193,112,62|@625
+@5059	@1191	@3			@1191	@1192	@5075:selected%2Eenabled	@5072	@5073	@5795	@5064,3252,3295,768,1546,232,1173,1193,3|@626
+@5059	@1191	@3	arena.showRaidMarker		@1191	@1192	@5075:indicator%2Eraidmarker	@5072	@5073	@5796	@5064,3252,3295,768,833,2118,1173,1193,3,3252,1194|@543
+@5059	@1195	@25			@1191	@1196	@5075:selected%2Eanchor	@5072	@5797	@5798	@5064,3252,3295,768,1546,139,1173,1193,1173,1193,139,25|@626
+@5059	@5799	@25	arena.raidMarkerCustomIcon		@1191	@5800	@5075:selected%2Ecustomicon	@5072	@5797	@5801	@5064,3252,3295,768,1546,2050,1173,1193,1173,1193,51,28,25,3252,5802|@626
+@5059	@5803	@62			@1191	@5804	@5075:placement%2Emsuf2_status_adv_layer	@5072	@5797	@5805	@5064,3252,3295,768,2757,5120,768,5121,238,1173,1193,1173,1193,238,1650,1651,62|@626
+@5059	@5803	@62			@1191	@5804	@5075:placement%2Emsuf2_status_layer	@5072	@5797	@5806	@5064,3252,3295,768,2757,5120,768,238,1173,1193,1173,1193,238,1650,1651,62|@626
+@5059	@5807	@32			@1191	@5808	@5075:advanced%2Ereset	@5072	@5797	@5809	@5064,3252,3295,768,123,1483,1173,1193,1173,1193,1483,1546,32|@626
+@5059	@5807	@32			@1191	@5808	@5075:selected%2Ereset	@5072	@5797	@5810	@5064,3252,3295,768,1546,1483,1173,1193,1173,1193,1483,1546,32|@626
+@5059	@1201	@62			@1191	@1202	@5075:selected%2Esize	@5072	@5073	@5811	@5064,3252,3295,768,1546,112,1173,1193,1173,1193,112,62|@626
 @5059	@5812	@3			@5088	@5813	@5082:filters%2Eraidincombat	@8	@5080	@5814	@5064,3252,8,51,1569,1690,5815,51,1569,226,1173,400,3|@1
-@5059	@5816	@25	arena.raidGroupNameStyle		@5117	@5817	@5075:raid_group%2Estyle	@5072	@2059	@5818	@5064,3252,3295,768,1173,55,9,768,5123,25,3252,5819|@626
+@5059	@5816	@25	arena.raidGroupNameStyle		@5117	@5817	@5075:raid_group%2Estyle	@5072	@2059	@5818	@5064,3252,3295,768,1173,55,9,768,5123,25,3252,5819|@627
 @5059	@5820	@3			@5088	@5821	@5082:filters%2Eincludedispellable	@8	@5080	@5822	@5064,3252,8,51,1569,1690,5823,51,1569,226,5186,251,55,3|@1
 @5059	@2826	@25	arena.portraitRender		@1126	@1129	@5071:portraitrender	@1128	@2059	@5824	@3295,1128,1130,1129,5064,3252,25,3252,1130|@205
-@5059	@4528	@32	auras3.customContainers.perUnit.arena.items.1		@5088	@1483	@5082:custom1%2Esetup%2Ereset	@8	@5080	@5825	@5064,3252,8,51,1569,5091,620,1483,51,1569,226,32,6,5084,5085,3252,5086,226|@512
-@5059	@4528	@32	auras3.customContainers.perUnit.arena.items.2		@5093	@1483	@5082:custom2%2Esetup%2Ereset	@8	@5080	@5826	@5064,3252,8,51,1569,5095,620,1483,51,1569,3119,32,6,5084,5085,3252,5086,3119|@512
-@5059	@4528	@32	auras3.customContainers.perUnit.arena.items.3		@5096	@1483	@5082:custom3%2Esetup%2Ereset	@8	@5080	@5827	@5064,3252,8,51,1569,5098,620,1483,51,1569,3120,32,6,5084,5085,3252,5086,3120|@512
-@5059	@4528	@32	auras3.customContainers.perUnit.arena.items.4		@5078	@1483	@5082:custom4%2Esetup%2Ereset	@8	@5080	@5828	@5064,3252,8,51,1569,5083,620,1483,3273,43,635,32,6,5084,5085,3252,5086,3121|@512
-@5059	@5829	@3	arena.loadCondHideResting		@2533	@1232	@5552:loadcondhideresting	@5551			@3295,3170,5049,5830,397,1232,5064,3252,3,3252,5830|@596
+@5059	@4528	@32	auras3.customContainers.perUnit.arena.items.1		@5088	@1483	@5082:custom1%2Esetup%2Ereset	@8	@5080	@5825	@5064,3252,8,51,1569,5091,620,1483,51,1569,226,32,6,5084,5085,3252,5086,226|@513
+@5059	@4528	@32	auras3.customContainers.perUnit.arena.items.2		@5093	@1483	@5082:custom2%2Esetup%2Ereset	@8	@5080	@5826	@5064,3252,8,51,1569,5095,620,1483,51,1569,3119,32,6,5084,5085,3252,5086,3119|@513
+@5059	@4528	@32	auras3.customContainers.perUnit.arena.items.3		@5096	@1483	@5082:custom3%2Esetup%2Ereset	@8	@5080	@5827	@5064,3252,8,51,1569,5098,620,1483,51,1569,3120,32,6,5084,5085,3252,5086,3120|@513
+@5059	@4528	@32	auras3.customContainers.perUnit.arena.items.4		@5078	@1483	@5082:custom4%2Esetup%2Ereset	@8	@5080	@5828	@5064,3252,8,51,1569,5083,620,1483,3273,43,635,32,6,5084,5085,3252,5086,3121|@513
+@5059	@5829	@3	arena.loadCondHideResting		@2533	@1232	@5552:loadcondhideresting	@5551			@3295,3170,5049,5830,397,1232,5064,3252,3,3252,5830|@597
 @5059	@5831	@3			@5108	@314	@5113:motionreverse	@5110	@5111	@5832	@5064,3252,3295,184,238,5833,184,226,314,3|@1
-@5059	@654	@3	arena.hpTextReverse		@857	@655	@5143:hp%2Ereverse	@138	@2059	@5834	@3295,138,147,314,150,138,314,657,5064,3252,3,3252,2836|@627
+@5059	@654	@3	arena.hpTextReverse		@857	@655	@5143:hp%2Ereverse	@138	@2059	@5834	@3295,138,147,314,150,138,314,657,5064,3252,3,3252,2836|@628
 @5059	@1251	@32			@5108	@316	@5113:gradient_direction%2Eright	@5110	@5111	@5835	@5064,3252,3295,184,238,3457,732,316,184,226,32|@1
-@5059	@5836	@3	arena.rightClickFocusInCombat		@5188	@5837	@5063:right_click_focus_in_combat	@5062			@3295,2270,316,1409,2015,1174,400,2192,16,5064,3252,3,3252,5838|@628
-@5059	@5839	@3	arena.levelIndicatorForeverBadge		@1049	@5840	@5075:level%2Eforever_badge	@5072	@5073	@5841	@5064,3252,3295,768,237,5842,5843,237,138,5844,237,5843,3,3252,5845|@629
-@5059	@1279	@25	arena.portraitShape		@1126	@29	@5071:portraitshape	@1128	@2059	@5846	@3295,1128,1280,29,5064,3252,25,3252,1280|@630
-@5059	@2863	@3	arena.hpFullValueShort		@857	@2864	@5143:hp%2Efull_value_short	@138	@2059	@5847	@3295,138,147,442,653,2867,150,138,2867,2868,5064,3252,3,3252,2866|@631
+@5059	@5836	@3	arena.rightClickFocusInCombat		@5188	@5837	@5063:right_click_focus_in_combat	@5062			@3295,2270,316,1409,2015,1174,400,2192,16,5064,3252,3,3252,5838|@629
+@5059	@5839	@3	arena.levelIndicatorForeverBadge		@1049	@5840	@5075:level%2Eforever_badge	@5072	@5073	@5841	@5064,3252,3295,768,237,5842,5843,237,138,5844,237,5843,3,3252,5845|@630
+@5059	@1279	@25	arena.portraitShape		@1126	@29	@5071:portraitshape	@1128	@2059	@5846	@3295,1128,1280,29,5064,3252,25,3252,1280|@631
+@5059	@2863	@3	arena.hpFullValueShort		@857	@2864	@5143:hp%2Efull_value_short	@138	@2059	@5847	@3295,138,147,442,653,2867,150,138,2867,2868,5064,3252,3,3252,2866|@632
 @5059	@2863	@3	arena.powerFullValueShort		@5266	@2864	@5143:power%2Efull_value_short	@138	@2059	@5848	@3295,138,157,442,653,2867,157,138,2867,2868,5064,3252,3,3252,5849|@1
-@5059	@1954	@25	arena.unitDispelSymbolMode		@1929	@830	@5151:symbol%2Eunitdispelsymbolmode	@5150			@3295,1624,377,5850,1624,28,830,5064,3252,25,3252,5850|@632
-@5059	@2870	@3	arena.showHP		@857	@2871	@5143:hp%2Eshow	@138	@2059	@5851	@3295,138,147,830,150,138,830,147,138,5064,3252,3,3252,1288|@633
-@5059	@2879	@3	arena.showName		@5141	@1293	@5143:name%2Eshow	@138	@2059	@5852	@3295,138,975,830,975,2594,326,112,5064,3252,3,3252,1294|@634
+@5059	@1954	@25	arena.unitDispelSymbolMode		@1929	@830	@5151:symbol%2Eunitdispelsymbolmode	@5150			@3295,1624,377,5850,1624,28,830,5064,3252,25,3252,5850|@633
+@5059	@2870	@3	arena.showHP		@857	@2871	@5143:hp%2Eshow	@138	@2059	@5851	@3295,138,147,830,150,138,830,147,138,5064,3252,3,3252,1288|@634
+@5059	@2879	@3	arena.showName		@5141	@1293	@5143:name%2Eshow	@138	@2059	@5852	@3295,138,975,830,975,2594,326,112,5064,3252,3,3252,1294|@635
 @5059	@5853	@32	arena.showPowerBar		@215	@5854	@5248:enable_now	@5247			@5064,3252,3295,157,1447,2979,157,151,830,157,32,3252,5855|@20
-@5059	@2889	@3	arena.showPowerText		@5266	@1299	@5143:power%2Eshow	@138	@2059	@5856	@3295,138,157,830,157,138,5064,3252,3,3252,1300|@635
-@5059	@5857	@3	arena.showTrinket		@5117	@5858	@5148:show	@5147			@3295,3296,830,768,5123,830,1133,3296,5064,3252,3,3252,5859|@636
-@5059	@5860	@25			@5108	@5861	@5113:healthcondition	@5110	@5111	@5862	@5064,3252,3295,184,238,5863,184,226,830,251,150,25|@637
-@5059	@1281	@62			@5088	@1282	@5082:appearance%2Ecooldowndecimalseconds	@5320	@5080	@5864	@5064,3252,8,51,1569,10,1285,51,1569,226,830,951,1284,1283,62|@638
-@5059	@1281	@62	auras3.perUnit.arena1.layoutShared.buffCooldownDecimalSeconds		@1514	@1282	@5160:lane%2Ebuff%2Ecooldowndecimalseconds	@5158	@5080	@5865	@5064,3252,8,9,27,15,1285,7,830,951,1284,1283,62,6,5085,5154,5161,5866|@639
-@5059	@1281	@62	auras3.perUnit.arena1.layoutShared.debuffCooldownDecimalSeconds		@1536	@1282	@5160:lane%2Edebuff%2Ecooldowndecimalseconds	@5166	@5080	@5867	@5064,3252,8,9,27,22,1285,21,830,951,1284,1283,62,6,5085,5154,5161,5868|@639
+@5059	@2889	@3	arena.showPowerText		@5266	@1299	@5143:power%2Eshow	@138	@2059	@5856	@3295,138,157,830,157,138,5064,3252,3,3252,1300|@636
+@5059	@5857	@3	arena.showTrinket		@5117	@5858	@5148:show	@5147			@3295,3296,830,768,5123,830,1133,3296,5064,3252,3,3252,5859|@637
+@5059	@5860	@25			@5108	@5861	@5113:healthcondition	@5110	@5111	@5862	@5064,3252,3295,184,238,5863,184,226,830,251,150,25|@638
+@5059	@1281	@62			@5088	@1282	@5082:appearance%2Ecooldowndecimalseconds	@5320	@5080	@5864	@5064,3252,8,51,1569,10,1285,51,1569,226,830,951,1284,1283,62|@639
+@5059	@1281	@62	auras3.perUnit.arena1.layoutShared.buffCooldownDecimalSeconds		@1514	@1282	@5160:lane%2Ebuff%2Ecooldowndecimalseconds	@5158	@5080	@5865	@5064,3252,8,9,27,15,1285,7,830,951,1284,1283,62,6,5085,5154,5161,5866|@640
+@5059	@1281	@62	auras3.perUnit.arena1.layoutShared.debuffCooldownDecimalSeconds		@1536	@1282	@5160:lane%2Edebuff%2Ecooldowndecimalseconds	@5166	@5080	@5867	@5064,3252,8,9,27,22,1285,21,830,951,1284,1283,62,6,5085,5154,5161,5868|@640
 @5059	@5869	@3	arena.showInterrupt		@851	@5870	@5129:show_interrupt	@854	@2059	@5871	@3295,854,830,3628,5064,3252,3,3252,5872|@1
 @5059	@5873	@3	arena.showInterruptSource		@851	@5874	@5129:show_interrupt_source	@854	@5875	@5876	@3295,854,830,3628,471,830,5877,975,5064,3252,3,3252,5878|@1
 @5059	@1957	@3	arena.unitDispelOverlayOnHealth		@1925	@1958	@5151:overlay%2Eunitdispeloverlayonhealth	@5357			@3295,1624,1922,5879,1624,1678,830,43,1961,150,1234,5064,3252,3,3252,5879|@1
-@5059	@5880	@3	arena.loadCondShowWhenInjured		@2533	@5881	@5552:loadcondshowwheninjured	@5551			@3295,3170,5049,5882,397,830,1234,1284,5883,150,5064,3252,3,3252,5882|@640
-@5059	@5884	@3	arena.showPowerBar		@215	@2886	@5248:show	@5247			@3295,157,830,157,151,5064,3252,3,3252,5855|@641
-@5059	@1301	@3			@5088	@1302	@5082:appearance%2Ecooldown-text	@5320	@5080	@5885	@5064,3252,8,51,1569,10,904,138,51,1569,226,830,1303,669,3|@531
-@5059	@1301	@3	auras3.perUnit.arena1.layoutShared.buffShowCooldownText		@1514	@1302	@5160:lane%2Ebuff%2Eshowcooldowntext	@5314	@5080	@5886	@5064,3252,8,9,27,15,1304,7,830,1303,669,3,6,5085,5154,5161,5887|@642
-@5059	@1301	@3	auras3.perUnit.arena1.layoutShared.debuffShowCooldownText		@1536	@1302	@5160:lane%2Edebuff%2Eshowcooldowntext	@5317	@5080	@5888	@5064,3252,8,9,27,22,1304,21,830,1303,669,3,6,5085,5154,5161,5889|@642
+@5059	@5880	@3	arena.loadCondShowWhenInjured		@2533	@5881	@5552:loadcondshowwheninjured	@5551			@3295,3170,5049,5882,397,830,1234,1284,5883,150,5064,3252,3,3252,5882|@641
+@5059	@5884	@3	arena.showPowerBar		@215	@2886	@5248:show	@5247			@3295,157,830,157,151,5064,3252,3,3252,5855|@642
+@5059	@1301	@3			@5088	@1302	@5082:appearance%2Ecooldown-text	@5320	@5080	@5885	@5064,3252,8,51,1569,10,904,138,51,1569,226,830,1303,669,3|@532
+@5059	@1301	@3	auras3.perUnit.arena1.layoutShared.buffShowCooldownText		@1514	@1302	@5160:lane%2Ebuff%2Eshowcooldowntext	@5314	@5080	@5886	@5064,3252,8,9,27,15,1304,7,830,1303,669,3,6,5085,5154,5161,5887|@643
+@5059	@1301	@3	auras3.perUnit.arena1.layoutShared.debuffShowCooldownText		@1536	@1302	@5160:lane%2Edebuff%2Eshowcooldowntext	@5317	@5080	@5888	@5064,3252,8,9,27,22,1304,21,830,1303,669,3,6,5085,5154,5161,5889|@643
 @5059	@1305	@62			@5088	@112	@5082:layout%2Esize	@8	@5080	@5890	@5064,3252,8,51,1569,148,112,51,1569,226,62|@1
-@5059	@1305	@62	arena.nameFontSize		@5141	@112	@5143:name%2Esize	@138	@2059	@5891	@3295,138,975,112,975,2594,326,112,5064,3252,62,3252,976|@643
-@5059	@1305	@62	arena.trinketSize		@5117	@112	@5148:size	@5147			@3295,3296,112,768,5123,5064,3252,62,3252,5892|@603
+@5059	@1305	@62	arena.nameFontSize		@5141	@112	@5143:name%2Esize	@138	@2059	@5891	@3295,138,975,112,975,2594,326,112,5064,3252,62,3252,976|@644
+@5059	@1305	@62	arena.trinketSize		@5117	@112	@5148:size	@5147			@3295,3296,112,768,5123,5064,3252,62,3252,5892|@604
 @5059	@1305	@62	arena.unitDispelSymbolSize		@1929	@112	@5151:symbol%2Eunitdispelsymbolsize	@5150			@3295,1624,377,5893,1624,28,112,5064,3252,62,3252,5893|@1
-@5059	@1305	@62	auras3.perUnit.arena1.layout.buffGroupIconSize		@1514	@112	@5101:lane%2Ebuff%2Elayout%2Eicon-size	@8	@5080	@5894	@5064,3252,8,3295,1519,27,15,148,28,112,7,62,6,5085,5154,148,5895|@644
-@5059	@1305	@62	auras3.perUnit.arena1.layout.debuffGroupIconSize		@1536	@112	@5101:lane%2Edebuff%2Elayout%2Eicon-size	@8	@5080	@5896	@5064,3252,8,3295,1519,27,22,148,28,112,21,62,6,5085,5154,148,5897|@644
-@5059	@1305	@62	general.arenaCastIconSize		@5242	@112	@5129:detail%2Emsuf2_castbar_icon_size	@854	@2059	@5898	@3295,854,5130,5120,854,28,112,5064,3252,62,166,5899|@645
-@5059	@1305	@62	general.arenaCastSpellNameFontSize		@3645	@112	@5129:detail%2Emsuf2_castbar_spell_size	@854	@2059	@5900	@3295,854,5130,5120,854,1310,112,854,138,5064,3252,62,166,5901|@646
-@5059	@1305	@62	general.arenaCastTargetNameFontSize		@5127	@112	@5129:detail%2Emsuf2_castbar_target_name_size	@854	@2059	@5902	@3295,854,5130,5120,854,635,975,112,853,635,138,5064,3252,62,166,5903|@647
-@5059	@1305	@62	general.arenaCastTimeFontSize		@3648	@112	@5129:detail%2Emsuf2_castbar_time_size	@854	@2059	@5904	@3295,854,5130,5120,854,669,112,5064,3252,62,166,5905|@648
+@5059	@1305	@62	auras3.perUnit.arena1.layout.buffGroupIconSize		@1514	@112	@5101:lane%2Ebuff%2Elayout%2Eicon-size	@8	@5080	@5894	@5064,3252,8,3295,1519,27,15,148,28,112,7,62,6,5085,5154,148,5895|@645
+@5059	@1305	@62	auras3.perUnit.arena1.layout.debuffGroupIconSize		@1536	@112	@5101:lane%2Edebuff%2Elayout%2Eicon-size	@8	@5080	@5896	@5064,3252,8,3295,1519,27,22,148,28,112,21,62,6,5085,5154,148,5897|@645
+@5059	@1305	@62	general.arenaCastIconSize		@5242	@112	@5129:detail%2Emsuf2_castbar_icon_size	@854	@2059	@5898	@3295,854,5130,5120,854,28,112,5064,3252,62,166,5899|@646
+@5059	@1305	@62	general.arenaCastSpellNameFontSize		@3645	@112	@5129:detail%2Emsuf2_castbar_spell_size	@854	@2059	@5900	@3295,854,5130,5120,854,1310,112,854,138,5064,3252,62,166,5901|@647
+@5059	@1305	@62	general.arenaCastTargetNameFontSize		@5127	@112	@5129:detail%2Emsuf2_castbar_target_name_size	@854	@2059	@5902	@3295,854,5130,5120,854,635,975,112,853,635,138,5064,3252,62,166,5903|@648
+@5059	@1305	@62	general.arenaCastTimeFontSize		@3648	@112	@5129:detail%2Emsuf2_castbar_time_size	@854	@2059	@5904	@3295,854,5130,5120,854,669,112,5064,3252,62,166,5905|@649
 @5059	@2922	@563	arena.portraitSizeMode		@1126	@2923	@5071:portraitsizemode	@1128	@5135	@5906	@3295,1128,2925,112,339,5064,3252,563,3252,2925|@212
 @5059	@2926	@62	arena.portraitSizeOverride		@1126	@2927	@5071:portraitsizeoverride	@1128	@2059	@5907	@3295,1128,1307,112,1306,5064,3252,62,3252,1307|@1
 @5059	@688	@3	arena.powerSmoothFill		@215	@689	@5248:powersmoothfill	@5247			@3295,157,699,157,151,692,315,5064,3252,3,3252,699|@20
-@5059	@5908	@3	arena.loadCondHideSolo		@2533	@2295	@5552:loadcondhidesolo	@5551			@3295,3170,5049,5909,397,2295,5064,3252,3,3252,5909|@596
-@5059	@5910	@25	auras3.customContainers.perUnit.arena.items.1.placed.sortMethod		@5088	@1826	@5082:custom1%2Eordering%2Ebuff-sort-method	@8	@5080	@5911	@5064,3252,8,51,1569,5091,1745,15,1746,1828,51,1569,226,1746,251,25,6,5084,5085,3252,5086,226,1543,5912|@649
-@5059	@5910	@25	auras3.customContainers.perUnit.arena.items.1.placed.sortMethod		@5088	@1826	@5082:custom1%2Eordering%2Edebuff-sort-method	@8	@5080	@5911	@5064,3252,8,51,1569,5091,1745,22,1746,1828,51,1569,226,1746,251,25,6,5084,5085,3252,5086,226,1543,5912|@649
-@5059	@5910	@25	auras3.customContainers.perUnit.arena.items.2.placed.sortMethod		@5093	@1826	@5082:custom2%2Eordering%2Ebuff-sort-method	@8	@5080	@5913	@5064,3252,8,51,1569,5095,1745,15,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,3252,5086,3119,1543,5912|@649
-@5059	@5910	@25	auras3.customContainers.perUnit.arena.items.2.placed.sortMethod		@5093	@1826	@5082:custom2%2Eordering%2Edebuff-sort-method	@8	@5080	@5913	@5064,3252,8,51,1569,5095,1745,22,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,3252,5086,3119,1543,5912|@649
-@5059	@5910	@25	auras3.customContainers.perUnit.arena.items.3.placed.sortMethod		@5096	@1826	@5082:custom3%2Eordering%2Ebuff-sort-method	@8	@5080	@5914	@5064,3252,8,51,1569,5098,1745,15,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,3252,5086,3120,1543,5912|@649
-@5059	@5910	@25	auras3.customContainers.perUnit.arena.items.3.placed.sortMethod		@5096	@1826	@5082:custom3%2Eordering%2Edebuff-sort-method	@8	@5080	@5914	@5064,3252,8,51,1569,5098,1745,22,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,3252,5086,3120,1543,5912|@649
-@5059	@5910	@25	auras3.customContainers.perUnit.arena.items.4.placed.sortMethod		@5078	@1826	@5082:custom4%2Eordering%2Edebuff-sort-method	@8	@5080	@5915	@5064,3252,8,51,1569,5083,1745,22,1746,1828,3273,43,635,1746,251,25,6,5084,5085,3252,5086,3121,1543,5912|@649
-@5059	@5910	@25	auras3.perUnit.arena1.layoutShared.buffSortMethod		@1514	@1826	@5160:lane%2Ebuff%2Eauras3-sort-method	@8	@5080	@5916	@5064,3252,8,9,27,15,6,1746,1828,7,1746,251,25,6,5085,5154,5161,5917|@650
-@5059	@5910	@25	auras3.perUnit.arena1.layoutShared.debuffSortMethod		@1536	@1826	@5160:lane%2Edebuff%2Eauras3-sort-method	@8	@5080	@5918	@5064,3252,8,9,27,22,6,1746,1828,21,1746,251,25,6,5085,5154,5161,5919|@650
+@5059	@5908	@3	arena.loadCondHideSolo		@2533	@2295	@5552:loadcondhidesolo	@5551			@3295,3170,5049,5909,397,2295,5064,3252,3,3252,5909|@597
+@5059	@5910	@25	auras3.customContainers.perUnit.arena.items.1.placed.sortMethod		@5088	@1826	@5082:custom1%2Eordering%2Ebuff-sort-method	@8	@5080	@5911	@5064,3252,8,51,1569,5091,1745,15,1746,1828,51,1569,226,1746,251,25,6,5084,5085,3252,5086,226,1543,5912|@650
+@5059	@5910	@25	auras3.customContainers.perUnit.arena.items.1.placed.sortMethod		@5088	@1826	@5082:custom1%2Eordering%2Edebuff-sort-method	@8	@5080	@5911	@5064,3252,8,51,1569,5091,1745,22,1746,1828,51,1569,226,1746,251,25,6,5084,5085,3252,5086,226,1543,5912|@650
+@5059	@5910	@25	auras3.customContainers.perUnit.arena.items.2.placed.sortMethod		@5093	@1826	@5082:custom2%2Eordering%2Ebuff-sort-method	@8	@5080	@5913	@5064,3252,8,51,1569,5095,1745,15,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,3252,5086,3119,1543,5912|@650
+@5059	@5910	@25	auras3.customContainers.perUnit.arena.items.2.placed.sortMethod		@5093	@1826	@5082:custom2%2Eordering%2Edebuff-sort-method	@8	@5080	@5913	@5064,3252,8,51,1569,5095,1745,22,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,3252,5086,3119,1543,5912|@650
+@5059	@5910	@25	auras3.customContainers.perUnit.arena.items.3.placed.sortMethod		@5096	@1826	@5082:custom3%2Eordering%2Ebuff-sort-method	@8	@5080	@5914	@5064,3252,8,51,1569,5098,1745,15,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,3252,5086,3120,1543,5912|@650
+@5059	@5910	@25	auras3.customContainers.perUnit.arena.items.3.placed.sortMethod		@5096	@1826	@5082:custom3%2Eordering%2Edebuff-sort-method	@8	@5080	@5914	@5064,3252,8,51,1569,5098,1745,22,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,3252,5086,3120,1543,5912|@650
+@5059	@5910	@25	auras3.customContainers.perUnit.arena.items.4.placed.sortMethod		@5078	@1826	@5082:custom4%2Eordering%2Edebuff-sort-method	@8	@5080	@5915	@5064,3252,8,51,1569,5083,1745,22,1746,1828,3273,43,635,1746,251,25,6,5084,5085,3252,5086,3121,1543,5912|@650
+@5059	@5910	@25	auras3.perUnit.arena1.layoutShared.buffSortMethod		@1514	@1826	@5160:lane%2Ebuff%2Eauras3-sort-method	@8	@5080	@5916	@5064,3252,8,9,27,15,6,1746,1828,7,1746,251,25,6,5085,5154,5161,5917|@651
+@5059	@5910	@25	auras3.perUnit.arena1.layoutShared.debuffSortMethod		@1536	@1826	@5160:lane%2Edebuff%2Eauras3-sort-method	@8	@5080	@5918	@5064,3252,8,9,27,22,6,1746,1828,21,1746,251,25,6,5085,5154,5161,5919|@651
 @5059	@5920	@25			@5108	@5921	@5113:colortreatment	@5110	@5111	@5922	@5064,3252,3295,184,238,5923,184,226,471,224,25|@1
 @5059	@1964	@62	arena.unitDispelSymbolSpacing		@1929	@1661	@5151:symbol%2Eunitdispelsymbolspacing	@5150			@3295,1624,377,5924,1624,28,1661,5064,3252,62,3252,5924|@1
-@5059	@1964	@62	general.arenaCastIconSpacing		@5242	@1661	@5129:detail%2Emsuf2_castbar_icon_spacing	@854	@2059	@5925	@3295,854,5130,5120,854,28,1661,5064,3252,62,166,5926|@534
-@5059	@1839	@3	auras3.perUnit.arena1.layoutShared.buffShowStackCount		@1514	@1313	@5160:lane%2Ebuff%2Eshowstackcount	@5163	@5080	@5927	@5064,3252,8,9,27,15,1316,7,1314,1315,3,6,5085,5154,5161,5928|@564
-@5059	@1839	@3	auras3.perUnit.arena1.layoutShared.debuffShowStackCount		@1536	@1313	@5160:lane%2Edebuff%2Eshowstackcount	@5169	@5080	@5929	@5064,3252,8,9,27,22,1316,21,1314,1315,3,6,5085,5154,5161,5930|@564
-@5059	@1845	@62			@5088	@1846	@5082:appearance%2Estackx	@5931	@5080	@5932	@5064,3252,8,51,1569,10,1848,51,1569,226,1314,524,62|@531
-@5059	@1852	@62			@5088	@1853	@5082:appearance%2Estacky	@5931	@5080	@5933	@5064,3252,8,51,1569,10,1855,51,1569,226,1314,532,62|@531
-@5059	@1859	@25			@5088	@1836	@5082:appearance%2Estack-anchor	@5931	@5080	@5934	@5064,3252,8,51,1569,10,1314,139,51,1569,226,25|@531
-@5059	@1312	@3			@5088	@1313	@5082:appearance%2Estack-count	@5931	@5080	@5935	@5064,3252,8,51,1569,10,1314,1315,51,1569,226,3|@531
-@5059	@5936	@62			@5088	@5937	@5082:appearance%2Estacksize	@5931	@5080	@5938	@5064,3252,8,51,1569,10,1844,51,1569,226,1314,112,62|@531
+@5059	@1964	@62	general.arenaCastIconSpacing		@5242	@1661	@5129:detail%2Emsuf2_castbar_icon_spacing	@854	@2059	@5925	@3295,854,5130,5120,854,28,1661,5064,3252,62,166,5926|@535
+@5059	@1839	@3	auras3.perUnit.arena1.layoutShared.buffShowStackCount		@1514	@1313	@5160:lane%2Ebuff%2Eshowstackcount	@5163	@5080	@5927	@5064,3252,8,9,27,15,1316,7,1314,1315,3,6,5085,5154,5161,5928|@565
+@5059	@1839	@3	auras3.perUnit.arena1.layoutShared.debuffShowStackCount		@1536	@1313	@5160:lane%2Edebuff%2Eshowstackcount	@5169	@5080	@5929	@5064,3252,8,9,27,22,1316,21,1314,1315,3,6,5085,5154,5161,5930|@565
+@5059	@1845	@62			@5088	@1846	@5082:appearance%2Estackx	@5931	@5080	@5932	@5064,3252,8,51,1569,10,1848,51,1569,226,1314,524,62|@532
+@5059	@1852	@62			@5088	@1853	@5082:appearance%2Estacky	@5931	@5080	@5933	@5064,3252,8,51,1569,10,1855,51,1569,226,1314,532,62|@532
+@5059	@1859	@25			@5088	@1836	@5082:appearance%2Estack-anchor	@5931	@5080	@5934	@5064,3252,8,51,1569,10,1314,139,51,1569,226,25|@532
+@5059	@1312	@3			@5088	@1313	@5082:appearance%2Estack-count	@5931	@5080	@5935	@5064,3252,8,51,1569,10,1314,1315,51,1569,226,3|@532
+@5059	@5936	@62			@5088	@5937	@5082:appearance%2Estacksize	@5931	@5080	@5938	@5064,3252,8,51,1569,10,1844,51,1569,226,1314,112,62|@532
 @5059	@809	@1416			@809	@2150	@5075:section	@5072			@5064,3252,3295,768,1416,768,811|@1
 @5059	@5939	@25			@5940	@5941	@5075:selector	@768	@2059	@5942	@5064,3252,3295,768,1571,768,1530,768,833,1571,25|@1
-@5059	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@5075:midnight_style	@5072	@2059	@5945	@5064,3252,3295,768,5946,9,768,811,768,833,9,3,166,5947|@651
-@5059	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@5948:midnight_style	@5072	@2059	@5945	@5064,831,3295,768,5946,9,768,811,768,833,9,5064,3252,3,166,5947|@651
-@5059	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@5949:midnight_style	@5072	@2059	@5945	@5064,2015,3295,768,5946,9,768,811,768,833,9,5064,3252,3,166,5947|@651
-@5059	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@5950:midnight_style	@5072	@2059	@5945	@5064,5951,3295,768,5946,9,768,811,768,833,9,5064,3252,3,166,5947|@651
-@5059	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@5952:midnight_style	@5072	@2059	@5945	@5064,1069,3295,768,5946,9,768,811,768,833,9,5064,3252,3,166,5947|@651
-@5059	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@5953:midnight_style	@5072	@2059	@5945	@5064,5954,3295,768,5946,9,768,811,768,833,9,5064,3252,3,166,5947|@651
-@5059	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@5955:midnight_style	@5072	@2059	@5945	@5064,44,3295,768,5946,9,768,811,768,833,9,5064,3252,3,166,5947|@651
-@5059	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@5956:midnight_style	@5072	@2059	@5945	@5064,635,3295,768,5946,9,768,811,768,833,9,5064,3252,3,166,5947|@651
-@5059	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@5957:midnight_style	@5072	@2059	@5945	@5064,5958,3295,768,5946,9,768,811,768,833,9,5064,3252,3,166,5947|@651
-@5059	@5959	@3	arena.stateIconsTestMode		@5117	@5960	@5075:preview%2Emsuf2_status_test	@5072	@2059	@5961	@5064,3252,3295,768,163,5120,768,5122,768,5123,768,833,5122,339,3,3252,5124|@513
+@5059	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@5075:midnight_style	@5072	@2059	@5945	@5064,3252,3295,768,5946,9,768,811,768,833,9,3,166,5947|@652
+@5059	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@5948:midnight_style	@5072	@2059	@5945	@5064,831,3295,768,5946,9,768,811,768,833,9,5064,3252,3,166,5947|@652
+@5059	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@5949:midnight_style	@5072	@2059	@5945	@5064,2015,3295,768,5946,9,768,811,768,833,9,5064,3252,3,166,5947|@652
+@5059	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@5950:midnight_style	@5072	@2059	@5945	@5064,5951,3295,768,5946,9,768,811,768,833,9,5064,3252,3,166,5947|@652
+@5059	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@5952:midnight_style	@5072	@2059	@5945	@5064,1069,3295,768,5946,9,768,811,768,833,9,5064,3252,3,166,5947|@652
+@5059	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@5953:midnight_style	@5072	@2059	@5945	@5064,5954,3295,768,5946,9,768,811,768,833,9,5064,3252,3,166,5947|@652
+@5059	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@5955:midnight_style	@5072	@2059	@5945	@5064,44,3295,768,5946,9,768,811,768,833,9,5064,3252,3,166,5947|@652
+@5059	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@5956:midnight_style	@5072	@2059	@5945	@5064,635,3295,768,5946,9,768,811,768,833,9,5064,3252,3,166,5947|@652
+@5059	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@5957:midnight_style	@5072	@2059	@5945	@5064,5958,3295,768,5946,9,768,811,768,833,9,5064,3252,3,166,5947|@652
+@5059	@5959	@3	arena.stateIconsTestMode		@5117	@5960	@5075:preview%2Emsuf2_status_test	@5072	@2059	@5961	@5064,3252,3295,768,163,5120,768,5122,768,5123,768,833,5122,339,3,3252,5124|@514
 @5059	@5962	@32			@5940	@5963	@5075:selected%2Etext_settings	@768	@5073	@5964	@5064,3252,3295,768,1546,138,1618,768,1530,768,138,1618,32|@1
-@5059	@5965	@25	auras3.perUnit.arena1.layoutShared.buffStealableStyle		@1514	@5966	@5160:lane%2Ebuff%2Eauras3-stealable-marker-style	@5314	@5080	@5967	@5064,3252,8,9,27,15,6,5651,1193,9,7,25,6,5085,5154,5161,5968|@557
-@5059	@5969	@3	arena.loadCondHideStealthed		@2533	@5970	@5552:loadcondhidestealthed	@5551			@3295,3170,5049,5971,397,5970,5064,3252,3,3252,5971|@596
-@5059	@5972	@25	arena.unitDispelSymbolStrata		@1929	@3085	@5151:symbol%2Eunitdispelsymbolstrata	@5150			@3295,1624,377,5973,1624,28,3085,5064,3252,25,3252,5973|@652
-@5059	@1976	@25	arena.unitDispelOverlayStyle		@1925	@9	@5151:overlay%2Eunitdispeloverlaystyle	@5357			@3295,1624,1922,5974,1624,1678,9,5064,3252,25,3252,5974|@653
-@5059	@5975	@25			@5088	@1584	@5082:appearance%2Eswipe-direction	@5320	@5080	@5976	@5064,3252,8,51,1569,10,1584,732,51,1569,226,25|@654
-@5059	@1866	@25	auras3.perUnit.arena1.layoutShared.buffCooldownSwipeReverse		@1514	@1867	@5160:lane%2Ebuff%2Eauras3-cooldown-swipe-direction	@5158	@5080	@5977	@5064,3252,8,9,27,15,6,904,1584,732,7,25,6,5085,5154,5161,5978|@655
-@5059	@1866	@25	auras3.perUnit.arena1.layoutShared.debuffCooldownSwipeReverse		@1536	@1867	@5160:lane%2Edebuff%2Eauras3-cooldown-swipe-direction	@5166	@5080	@5979	@5064,3252,8,9,27,22,6,904,1584,732,21,25,6,5085,5154,5161,5980|@655
-@5059	@5981	@62	auras3.perUnit.arena1.layout.buffCooldownTextSize		@1514	@724	@5160:lane%2Ebuff%2Ecooldowntextsize	@5158	@5080	@5982	@5064,3252,8,9,27,15,908,7,138,112,62,6,5085,5154,148,5983|@656
-@5059	@5981	@62	auras3.perUnit.arena1.layout.buffStackTextSize		@1514	@724	@5160:lane%2Ebuff%2Estacktextsize	@5163	@5080	@5984	@5064,3252,8,9,27,15,1319,7,138,112,62,6,5085,5154,148,5985|@657
-@5059	@5981	@62	auras3.perUnit.arena1.layout.debuffCooldownTextSize		@1536	@724	@5160:lane%2Edebuff%2Ecooldowntextsize	@5166	@5080	@5986	@5064,3252,8,9,27,22,908,21,138,112,62,6,5085,5154,148,5987|@656
-@5059	@5981	@62	auras3.perUnit.arena1.layout.debuffStackTextSize		@1536	@724	@5160:lane%2Edebuff%2Estacktextsize	@5169	@5080	@5988	@5064,3252,8,9,27,22,1319,21,138,112,62,6,5085,5154,148,5989|@657
+@5059	@5965	@25	auras3.perUnit.arena1.layoutShared.buffStealableStyle		@1514	@5966	@5160:lane%2Ebuff%2Eauras3-stealable-marker-style	@5314	@5080	@5967	@5064,3252,8,9,27,15,6,5651,1193,9,7,25,6,5085,5154,5161,5968|@558
+@5059	@5969	@3	arena.loadCondHideStealthed		@2533	@5970	@5552:loadcondhidestealthed	@5551			@3295,3170,5049,5971,397,5970,5064,3252,3,3252,5971|@597
+@5059	@5972	@25	arena.unitDispelSymbolStrata		@1929	@3085	@5151:symbol%2Eunitdispelsymbolstrata	@5150			@3295,1624,377,5973,1624,28,3085,5064,3252,25,3252,5973|@653
+@5059	@1976	@25	arena.unitDispelOverlayStyle		@1925	@9	@5151:overlay%2Eunitdispeloverlaystyle	@5357			@3295,1624,1922,5974,1624,1678,9,5064,3252,25,3252,5974|@654
+@5059	@5975	@25			@5088	@1584	@5082:appearance%2Eswipe-direction	@5320	@5080	@5976	@5064,3252,8,51,1569,10,1584,732,51,1569,226,25|@655
+@5059	@1866	@25	auras3.perUnit.arena1.layoutShared.buffCooldownSwipeReverse		@1514	@1867	@5160:lane%2Ebuff%2Eauras3-cooldown-swipe-direction	@5158	@5080	@5977	@5064,3252,8,9,27,15,6,904,1584,732,7,25,6,5085,5154,5161,5978|@656
+@5059	@1866	@25	auras3.perUnit.arena1.layoutShared.debuffCooldownSwipeReverse		@1536	@1867	@5160:lane%2Edebuff%2Eauras3-cooldown-swipe-direction	@5166	@5080	@5979	@5064,3252,8,9,27,22,6,904,1584,732,21,25,6,5085,5154,5161,5980|@656
+@5059	@5981	@62	auras3.perUnit.arena1.layout.buffCooldownTextSize		@1514	@724	@5160:lane%2Ebuff%2Ecooldowntextsize	@5158	@5080	@5982	@5064,3252,8,9,27,15,908,7,138,112,62,6,5085,5154,148,5983|@657
+@5059	@5981	@62	auras3.perUnit.arena1.layout.buffStackTextSize		@1514	@724	@5160:lane%2Ebuff%2Estacktextsize	@5163	@5080	@5984	@5064,3252,8,9,27,15,1319,7,138,112,62,6,5085,5154,148,5985|@658
+@5059	@5981	@62	auras3.perUnit.arena1.layout.debuffCooldownTextSize		@1536	@724	@5160:lane%2Edebuff%2Ecooldowntextsize	@5166	@5080	@5986	@5064,3252,8,9,27,22,908,21,138,112,62,6,5085,5154,148,5987|@657
+@5059	@5981	@62	auras3.perUnit.arena1.layout.debuffStackTextSize		@1536	@724	@5160:lane%2Edebuff%2Estacktextsize	@5169	@5080	@5988	@5064,3252,8,9,27,22,1319,21,138,112,62,6,5085,5154,148,5989|@658
 @5059	@2958	@3	arena.detachedPowerBarTextOnBar		@215	@2959	@5248:detachedpowerbartextonbar	@5247			@3295,157,595,157,151,138,43,156,151,5064,3252,3,3252,595|@1
 @5059	@5990	@25			@5108	@5991	@5113:texture	@5110	@5111	@5992	@5064,3252,3295,184,238,184,184,226,184,3422,25|@1
 @5059	@5993	@3			@5108	@5994	@5113:enabled	@5110	@5111	@5995	@5064,3252,3295,184,238,232,184,226,3|@1
 @5059	@5996	@25			@5108	@5997	@5113:cropmode	@5110	@5111	@5998	@5064,3252,3295,184,238,5999,184,226,184,6000,25|@1
-@5059	@6001	@62			@5088	@81	@5082:effect%2Ethickness	@5298	@5080	@6002	@5064,3252,8,51,1569,614,81,51,1569,226,62|@545
-@5059	@1892	@3			@5088	@1814	@5082:appearance%2Etooltip	@5554	@5080	@6003	@5064,3252,8,51,1569,10,1814,51,1569,226,3|@658
-@5059	@1892	@3	auras3.perUnit.arena1.layoutShared.buffShowTooltip		@1514	@1814	@5160:lane%2Ebuff%2Eshowtooltip	@5314	@5080	@6004	@5064,3252,8,9,27,15,1813,7,1814,3,6,5085,5154,5161,6005|@659
-@5059	@1892	@3	auras3.perUnit.arena1.layoutShared.debuffShowTooltip		@1536	@1814	@5160:lane%2Edebuff%2Eshowtooltip	@5317	@5080	@6006	@5064,3252,8,9,27,22,1813,21,1814,3,6,5085,5154,5161,6007|@659
-@5059	@6008	@32	auras3.customContainers.perUnit.arena.items.4		@5078	@6009	@5082:custom4%2Edots%2Eadd	@8	@5080	@5081	@5064,3252,8,51,1569,5083,3273,127,3273,43,635,1897,6010,32,6,5084,5085,3252,5086,3121|@512
+@5059	@6001	@62			@5088	@81	@5082:effect%2Ethickness	@5298	@5080	@6002	@5064,3252,8,51,1569,614,81,51,1569,226,62|@546
+@5059	@1892	@3			@5088	@1814	@5082:appearance%2Etooltip	@5554	@5080	@6003	@5064,3252,8,51,1569,10,1814,51,1569,226,3|@659
+@5059	@1892	@3	auras3.perUnit.arena1.layoutShared.buffShowTooltip		@1514	@1814	@5160:lane%2Ebuff%2Eshowtooltip	@5314	@5080	@6004	@5064,3252,8,9,27,15,1813,7,1814,3,6,5085,5154,5161,6005|@660
+@5059	@1892	@3	auras3.perUnit.arena1.layoutShared.debuffShowTooltip		@1536	@1814	@5160:lane%2Edebuff%2Eshowtooltip	@5317	@5080	@6006	@5064,3252,8,9,27,22,1813,21,1814,3,6,5085,5154,5161,6007|@660
+@5059	@6008	@32	auras3.customContainers.perUnit.arena.items.4		@5078	@6009	@5082:custom4%2Edots%2Eadd	@8	@5080	@5081	@5064,3252,8,51,1569,5083,3273,127,3273,43,635,1897,6010,32,6,5084,5085,3252,5086,3121|@513
 @5059	@3605	@32			@5108	@2503	@5113:gradient_direction%2Eup	@5110	@5111	@6011	@5064,3252,3295,184,238,3457,732,2503,184,226,32|@1
 @5059	@2975	@32	general.enableArenaCastbar		@851	@2976	@5129:use_msuf	@854	@2059	@6012	@5064,3252,3295,854,736,2978,32,166,6013|@90
-@5059	@6014	@3	auras3.customContainers.perUnit.arena.items.4.portraitPositionWhenDisabled		@5078	@6015	@5082:target-dots%2Eportrait-position-when-disabled	@8	@5080	@6016	@5064,3252,8,51,1569,635,3273,1128,569,431,6017,3273,43,635,736,1128,569,2294,1128,4915,3213,3,6,5084,5085,3252,5086,3121,6018|@660
-@5059	@1898	@3	auras3.perUnit.arena1.layoutShared.showBuffs		@1514	@1899	@5101:lane%2Ebuff%2Elayout%2Evisible	@8	@5080	@6019	@5064,3252,8,3295,1519,27,15,148,1899,7,3,6,5085,5154,5161,6020|@661
-@5059	@1898	@3	auras3.perUnit.arena1.layoutShared.showDebuffs		@1536	@1899	@5101:lane%2Edebuff%2Elayout%2Evisible	@8	@5080	@6021	@5064,3252,8,3295,1519,27,22,148,1899,21,3,6,5085,5154,5161,6022|@662
+@5059	@6014	@3	auras3.customContainers.perUnit.arena.items.4.portraitPositionWhenDisabled		@5078	@6015	@5082:target-dots%2Eportrait-position-when-disabled	@8	@5080	@6016	@5064,3252,8,51,1569,635,3273,1128,569,431,6017,3273,43,635,736,1128,569,2294,1128,4915,3213,3,6,5084,5085,3252,5086,3121,6018|@661
+@5059	@1898	@3	auras3.perUnit.arena1.layoutShared.showBuffs		@1514	@1899	@5101:lane%2Ebuff%2Elayout%2Evisible	@8	@5080	@6019	@5064,3252,8,3295,1519,27,15,148,1899,7,3,6,5085,5154,5161,6020|@662
+@5059	@1898	@3	auras3.perUnit.arena1.layoutShared.showDebuffs		@1536	@1899	@5101:lane%2Edebuff%2Elayout%2Evisible	@8	@5080	@6021	@5064,3252,8,3295,1519,27,22,148,1899,21,3,6,5085,5154,5161,6022|@663
 @5059	@741	@62			@5108	@269	@5113:width	@5110	@5111	@6023	@5064,3252,3295,184,238,269,184,226,62|@1
-@5059	@6024	@25	general.arenaCastSpellNameTruncate		@3645	@6025	@5129:spell_text_width_mode	@854	@2059	@6026	@3295,854,1310,138,269,339,854,138,269,313,5064,3252,25,166,6027|@663
-@5059	@744	@25	general.arenaCastbarMatchWidth		@851	@745	@5129:width_mode	@854	@2059	@6028	@3295,854,269,339,5064,3252,25,166,6029|@664
+@5059	@6024	@25	general.arenaCastSpellNameTruncate		@3645	@6025	@5129:spell_text_width_mode	@854	@2059	@6026	@3295,854,1310,138,269,339,854,138,269,313,5064,3252,25,166,6027|@664
+@5059	@744	@25	general.arenaCastbarMatchWidth		@851	@745	@5129:width_mode	@854	@2059	@6028	@3295,854,269,339,5064,3252,25,166,6029|@665
 @5059	@3027	@62	arena.portraitWidth		@1126	@3028	@5071:portraitwidth	@1128	@2059	@6030	@3295,1128,3030,269,1306,5064,3252,62,3252,3030|@1
-@5059	@1501	@62	arena.trinketOffsetX		@5117	@524	@5148:offset_x	@5147			@3295,3296,525,524,768,5123,5064,3252,62,3252,6031|@603
-@5059	@1501	@62	auras3.perUnit.arena1.layout.buffCooldownTextOffsetX		@1514	@524	@5160:lane%2Ebuff%2Ecooldowntextoffsetx	@5158	@5080	@6032	@5064,3252,8,9,27,15,6033,7,524,62,6,5085,5154,148,6034|@665
-@5059	@1501	@62	auras3.perUnit.arena1.layout.buffStackTextOffsetX		@1514	@524	@5160:lane%2Ebuff%2Estacktextoffsetx	@5163	@5080	@6035	@5064,3252,8,9,27,15,6036,7,524,62,6,5085,5154,148,6037|@666
-@5059	@1501	@62	auras3.perUnit.arena1.layout.debuffCooldownTextOffsetX		@1536	@524	@5160:lane%2Edebuff%2Ecooldowntextoffsetx	@5166	@5080	@6038	@5064,3252,8,9,27,22,6033,21,524,62,6,5085,5154,148,6039|@665
-@5059	@1501	@62	auras3.perUnit.arena1.layout.debuffStackTextOffsetX		@1536	@524	@5160:lane%2Edebuff%2Estacktextoffsetx	@5169	@5080	@6040	@5064,3252,8,9,27,22,6036,21,524,62,6,5085,5154,148,6041|@666
-@5059	@1508	@62	arena.trinketOffsetY		@5117	@532	@5148:offset_y	@5147			@3295,3296,525,532,768,5123,5064,3252,62,3252,6042|@603
-@5059	@1508	@62	auras3.perUnit.arena1.layout.buffCooldownTextOffsetY		@1514	@532	@5160:lane%2Ebuff%2Ecooldowntextoffsety	@5158	@5080	@6043	@5064,3252,8,9,27,15,6044,7,532,62,6,5085,5154,148,6045|@665
-@5059	@1508	@62	auras3.perUnit.arena1.layout.buffStackTextOffsetY		@1514	@532	@5160:lane%2Ebuff%2Estacktextoffsety	@5163	@5080	@6046	@5064,3252,8,9,27,15,6047,7,532,62,6,5085,5154,148,6048|@666
-@5059	@1508	@62	auras3.perUnit.arena1.layout.debuffCooldownTextOffsetY		@1536	@532	@5160:lane%2Edebuff%2Ecooldowntextoffsety	@5166	@5080	@6049	@5064,3252,8,9,27,22,6044,21,532,62,6,5085,5154,148,6050|@665
-@5059	@1508	@62	auras3.perUnit.arena1.layout.debuffStackTextOffsetY		@1536	@532	@5160:lane%2Edebuff%2Estacktextoffsety	@5169	@5080	@6051	@5064,3252,8,9,27,22,6047,21,532,62,6,5085,5154,148,6052|@666
+@5059	@1501	@62	arena.trinketOffsetX		@5117	@524	@5148:offset_x	@5147			@3295,3296,525,524,768,5123,5064,3252,62,3252,6031|@604
+@5059	@1501	@62	auras3.perUnit.arena1.layout.buffCooldownTextOffsetX		@1514	@524	@5160:lane%2Ebuff%2Ecooldowntextoffsetx	@5158	@5080	@6032	@5064,3252,8,9,27,15,6033,7,524,62,6,5085,5154,148,6034|@666
+@5059	@1501	@62	auras3.perUnit.arena1.layout.buffStackTextOffsetX		@1514	@524	@5160:lane%2Ebuff%2Estacktextoffsetx	@5163	@5080	@6035	@5064,3252,8,9,27,15,6036,7,524,62,6,5085,5154,148,6037|@667
+@5059	@1501	@62	auras3.perUnit.arena1.layout.debuffCooldownTextOffsetX		@1536	@524	@5160:lane%2Edebuff%2Ecooldowntextoffsetx	@5166	@5080	@6038	@5064,3252,8,9,27,22,6033,21,524,62,6,5085,5154,148,6039|@666
+@5059	@1501	@62	auras3.perUnit.arena1.layout.debuffStackTextOffsetX		@1536	@524	@5160:lane%2Edebuff%2Estacktextoffsetx	@5169	@5080	@6040	@5064,3252,8,9,27,22,6036,21,524,62,6,5085,5154,148,6041|@667
+@5059	@1508	@62	arena.trinketOffsetY		@5117	@532	@5148:offset_y	@5147			@3295,3296,525,532,768,5123,5064,3252,62,3252,6042|@604
+@5059	@1508	@62	auras3.perUnit.arena1.layout.buffCooldownTextOffsetY		@1514	@532	@5160:lane%2Ebuff%2Ecooldowntextoffsety	@5158	@5080	@6043	@5064,3252,8,9,27,15,6044,7,532,62,6,5085,5154,148,6045|@666
+@5059	@1508	@62	auras3.perUnit.arena1.layout.buffStackTextOffsetY		@1514	@532	@5160:lane%2Ebuff%2Estacktextoffsety	@5163	@5080	@6046	@5064,3252,8,9,27,15,6047,7,532,62,6,5085,5154,148,6048|@667
+@5059	@1508	@62	auras3.perUnit.arena1.layout.debuffCooldownTextOffsetY		@1536	@532	@5160:lane%2Edebuff%2Ecooldowntextoffsety	@5166	@5080	@6049	@5064,3252,8,9,27,22,6044,21,532,62,6,5085,5154,148,6050|@666
+@5059	@1508	@62	auras3.perUnit.arena1.layout.debuffStackTextOffsetY		@1536	@532	@5160:lane%2Edebuff%2Estacktextoffsety	@5169	@5080	@6051	@5064,3252,8,9,27,22,6047,21,532,62,6,5085,5154,148,6052|@667
 @5059	@3031	@62	arena.portraitPanX		@1126	@3032	@5071:portraitpanx	@1128	@2059	@6053	@3295,1128,3034,1707,212,524,5064,3252,62,3252,3034|@216
 @5059	@3035	@62	arena.portraitPanY		@1126	@3036	@5071:portraitpany	@1128	@2059	@6054	@3295,1128,3038,1707,212,532,5064,3252,62,3252,3038|@216
-@6055	@5060	@3	boss.healthTenths		@3609	@5061	@6056:health_tenths	@5062			@5064,831,3295,2270,150,5065,150,151,2429,147,5066,3,831,5067|@510
-@6055	@5068	@3	boss.powerTenths		@215	@5068	@6056:power_tenths	@5062			@5064,831,3295,2270,157,5065,157,151,2429,157,5066,3,831,5069|@510
+@6055	@5060	@25	boss.healthTenths		@3609	@5061	@6056:health_tenths	@5062			@5064,831,3295,2270,150,5065,150,151,2429,147,5066,25,831,5067|@510
+@6055	@5068	@3	boss.powerTenths		@215	@5068	@6056:power_tenths	@5062			@5064,831,3295,2270,157,5065,157,151,2429,157,5066,3,831,5069|@511
 @6055	@2177	@62	boss.portraitModelRotation		@1126	@2178	@6058:portraitmodelrotation	@1128	@2059	@6057	@3295,1128,2181,2182,2183,5064,831,62,831,2181|@156
-@6055	@763	@3	boss.statusAFKTextEnabled		@763	@765	@6060:indicator%2Estatusafktext	@5072	@5073	@6059	@5064,831,3295,768,833,1984,770,138,3,831,772|@511
-@6055	@788	@3	boss.statusAFKTimerEnabled		@788	@789	@6060:indicator%2Estatusafktimer	@5072	@5073	@6061	@5064,831,3295,768,833,1987,770,791,3,831,792|@511
-@6055	@5077	@32	auras3.customContainers.perUnit.boss.items.4		@5078	@5079	@6063:custom4%2Edots%2Ecustom-id%2Eadd	@8	@5080	@6062	@5064,831,8,51,1569,5083,3273,51,1403,127,3273,43,635,127,51,1403,32,6,5084,5085,831,5086,3121|@512
-@6055	@5087	@32	auras3.customContainers.perUnit.boss.items.1		@5088	@5089	@6063:custom1%2Ewhitelist%2Eadd	@8	@5080	@6064	@5064,831,8,51,1569,5091,5092,127,51,1569,226,127,15,32,6,5084,5085,831,5086,226|@512
-@6055	@5087	@32	auras3.customContainers.perUnit.boss.items.2		@5093	@5089	@6063:custom2%2Ewhitelist%2Eadd	@8	@5080	@6065	@5064,831,8,51,1569,5095,5092,127,51,1569,3119,127,15,32,6,5084,5085,831,5086,3119|@512
-@6055	@5087	@32	auras3.customContainers.perUnit.boss.items.3		@5096	@5089	@6063:custom3%2Ewhitelist%2Eadd	@8	@5080	@6066	@5064,831,8,51,1569,5098,5092,127,51,1569,3120,127,15,32,6,5084,5085,831,5086,3120|@512
+@6055	@763	@3	boss.statusAFKTextEnabled		@763	@765	@6060:indicator%2Estatusafktext	@5072	@5073	@6059	@5064,831,3295,768,833,1984,770,138,3,831,772|@512
+@6055	@788	@3	boss.statusAFKTimerEnabled		@788	@789	@6060:indicator%2Estatusafktimer	@5072	@5073	@6061	@5064,831,3295,768,833,1987,770,791,3,831,792|@512
+@6055	@5077	@32	auras3.customContainers.perUnit.boss.items.4		@5078	@5079	@6063:custom4%2Edots%2Ecustom-id%2Eadd	@8	@5080	@6062	@5064,831,8,51,1569,5083,3273,51,1403,127,3273,43,635,127,51,1403,32,6,5084,5085,831,5086,3121|@513
+@6055	@5087	@32	auras3.customContainers.perUnit.boss.items.1		@5088	@5089	@6063:custom1%2Ewhitelist%2Eadd	@8	@5080	@6064	@5064,831,8,51,1569,5091,5092,127,51,1569,226,127,15,32,6,5084,5085,831,5086,226|@513
+@6055	@5087	@32	auras3.customContainers.perUnit.boss.items.2		@5093	@5089	@6063:custom2%2Ewhitelist%2Eadd	@8	@5080	@6065	@5064,831,8,51,1569,5095,5092,127,51,1569,3119,127,15,32,6,5084,5085,831,5086,3119|@513
+@6055	@5087	@32	auras3.customContainers.perUnit.boss.items.3		@5096	@5089	@6063:custom3%2Ewhitelist%2Eadd	@8	@5080	@6066	@5064,831,8,51,1569,5098,5092,127,51,1569,3120,127,15,32,6,5084,5085,831,5086,3120|@513
 @6055	@1513	@32		aura_blacklist_add_spell	@5099	@1515	@6067:lane%2Ebuff%2Eblacklist%2Eadd-manual	@8	@5080	@5100	@5064,831,8,3295,1519,27,15,1522,127,273,12,1563,127,51,15,32,12,1522,127,1310|@1
 @6055	@5102	@32		aura_blacklist_add_spell	@5099	@5103	@6067:lane%2Edebuff%2Eblacklist%2Eadd-manual	@8	@5080	@5104	@5064,831,8,3295,1519,27,22,1522,127,273,12,1563,127,3855,22,32,12,1522,127,1310|@1
 @6055	@5105	@32		aura_blacklist_add_preset	@5099	@5106	@6067:lane%2Ebuff%2Eblacklist%2Eadd-preset-set	@8	@5080	@5100	@5064,831,8,3295,1519,27,15,1522,127,588,1557,12,1563,127,2943,1557,32,12,1522,127,588|@1
@@ -12337,273 +12339,273 @@ Search.StaticIndexBlob = [==[
 @6055	@1534	@32		aura_blacklist_add_spell	@5099	@1535	@6067:lane%2Ebuff%2Eblacklist%2Eadd-preset-spell	@8	@5080	@5100	@5064,831,8,3295,1519,27,15,1522,127,588,1310,12,1563,127,1310,32,12,1522,127,1310|@1
 @6055	@1534	@32		aura_blacklist_add_spell	@5099	@1535	@6067:lane%2Edebuff%2Eblacklist%2Eadd-preset-spell	@8	@5080	@5104	@5064,831,8,3295,1519,27,22,1522,127,588,1310,12,1563,127,1310,32,12,1522,127,1310|@1
 @6055	@5107	@3			@5108	@5109	@6069:blendmode	@5110	@5111	@6068	@5064,831,3295,184,238,5114,184,226,5115,507,3|@1
-@6055	@5116	@3	boss.stateIconsTestMode		@5117	@5118	@6060:preview%2Emsuf2_status_adv_test	@5072	@2059	@6070	@5064,831,3295,768,163,5120,768,5121,5122,768,5123,123,768,833,5122,339,3,831,5124|@513
-@6055	@2200	@563	boss.rangeFadeLayerMode		@2533	@2202	@6071:layer_mode	@5125			@3295,1448,2206,238,339,397,2202,5064,831,563,831,2205|@514
-@6055	@131	@25	general.bossCastTargetNameAlign		@5127	@133	@6073:detail%2Emsuf2_castbar_target_name_align	@854	@2059	@6072	@3295,854,5130,5120,854,635,975,5131,853,635,138,133,5064,831,25,166,6074|@667
-@6055	@5133	@3	boss.portraitDragonArtwork		@1126	@5134	@6058:portraitdragonartwork	@1128	@5135	@6075	@3295,1128,5137,3624,830,5138,3637,5064,831,3,831,5137|@516
+@6055	@5116	@3	boss.stateIconsTestMode		@5117	@5118	@6060:preview%2Emsuf2_status_adv_test	@5072	@2059	@6070	@5064,831,3295,768,163,5120,768,5121,5122,768,5123,123,768,833,5122,339,3,831,5124|@514
+@6055	@2200	@563	boss.rangeFadeLayerMode		@2533	@2202	@6071:layer_mode	@5125			@3295,1448,2206,238,339,397,2202,5064,831,563,831,2205|@515
+@6055	@131	@25	general.bossCastTargetNameAlign		@5127	@133	@6073:detail%2Emsuf2_castbar_target_name_align	@854	@2059	@6072	@3295,854,5130,5120,854,635,975,5131,853,635,138,133,5064,831,25,166,6074|@668
+@6055	@5133	@3	boss.portraitDragonArtwork		@1126	@5134	@6058:portraitdragonartwork	@1128	@5135	@6075	@3295,1128,5137,3624,830,5138,3637,5064,831,3,831,5137|@517
 @6055	@142	@25			@5088	@139	@6063:layout%2Eanchor	@8	@5080	@6076	@5064,831,8,51,1569,148,139,51,1569,226,25|@1
 @6055	@142	@25			@5108	@139	@6069:anchor	@5110	@5111	@6077	@5064,831,3295,184,238,139,184,226,25|@1
-@6055	@142	@25	auras3.perUnit.boss1.layout.buffAnchor		@1514	@139	@6067:lane%2Ebuff%2Elayout%2Eanchor	@8	@5080	@6078	@5064,831,8,3295,1519,27,15,148,139,7,25,6,5085,6079,148,5155|@521
-@6055	@142	@25	auras3.perUnit.boss1.layout.debuffAnchor		@1536	@139	@6067:lane%2Edebuff%2Elayout%2Eanchor	@8	@5080	@6080	@5064,831,8,3295,1519,27,22,148,139,21,25,6,5085,6079,148,5157|@521
-@6055	@142	@25	auras3.perUnit.boss1.layoutShared.buffCooldownTextAnchor		@1514	@139	@6083:lane%2Ebuff%2Eauras3-cooldown-anchor	@6081	@5080	@6082	@5064,831,8,9,27,15,6,904,139,7,25,6,5085,6079,5161,5162|@522
-@6055	@142	@25	auras3.perUnit.boss1.layoutShared.buffStackCountAnchor		@1514	@139	@6083:lane%2Ebuff%2Estack-anchor	@6084	@5080	@6085	@5064,831,8,9,27,15,1314,139,7,25,6,5085,6079,5161,5165|@523
-@6055	@142	@25	auras3.perUnit.boss1.layoutShared.debuffCooldownTextAnchor		@1536	@139	@6083:lane%2Edebuff%2Eauras3-cooldown-anchor	@6086	@5080	@6087	@5064,831,8,9,27,22,6,904,139,21,25,6,5085,6079,5161,5168|@522
-@6055	@142	@25	auras3.perUnit.boss1.layoutShared.debuffStackCountAnchor		@1536	@139	@6083:lane%2Edebuff%2Estack-anchor	@6088	@5080	@6089	@5064,831,8,9,27,22,1314,139,21,25,6,5085,6079,5161,5171|@523
-@6055	@142	@25	boss.nameTextAnchor		@5141	@139	@6091:name%2Eanchor	@138	@2059	@6090	@3295,138,975,139,975,2594,326,112,5064,831,25,831,5144|@517
-@6055	@142	@25	boss.point		@142	@139	@6092:anchor_point	@5145			@3295,5145,139,259,5064,831,25,831,259|@518
-@6055	@142	@25	boss.unitDispelSymbolAnchor		@1929	@139	@6093:symbol%2Eunitdispelsymbolanchor	@5150			@3295,1624,377,5152,1624,28,139,5064,831,25,831,5152|@520
+@6055	@142	@25	auras3.perUnit.boss1.layout.buffAnchor		@1514	@139	@6067:lane%2Ebuff%2Elayout%2Eanchor	@8	@5080	@6078	@5064,831,8,3295,1519,27,15,148,139,7,25,6,5085,6079,148,5155|@522
+@6055	@142	@25	auras3.perUnit.boss1.layout.debuffAnchor		@1536	@139	@6067:lane%2Edebuff%2Elayout%2Eanchor	@8	@5080	@6080	@5064,831,8,3295,1519,27,22,148,139,21,25,6,5085,6079,148,5157|@522
+@6055	@142	@25	auras3.perUnit.boss1.layoutShared.buffCooldownTextAnchor		@1514	@139	@6083:lane%2Ebuff%2Eauras3-cooldown-anchor	@6081	@5080	@6082	@5064,831,8,9,27,15,6,904,139,7,25,6,5085,6079,5161,5162|@523
+@6055	@142	@25	auras3.perUnit.boss1.layoutShared.buffStackCountAnchor		@1514	@139	@6083:lane%2Ebuff%2Estack-anchor	@6084	@5080	@6085	@5064,831,8,9,27,15,1314,139,7,25,6,5085,6079,5161,5165|@524
+@6055	@142	@25	auras3.perUnit.boss1.layoutShared.debuffCooldownTextAnchor		@1536	@139	@6083:lane%2Edebuff%2Eauras3-cooldown-anchor	@6086	@5080	@6087	@5064,831,8,9,27,22,6,904,139,21,25,6,5085,6079,5161,5168|@523
+@6055	@142	@25	auras3.perUnit.boss1.layoutShared.debuffStackCountAnchor		@1536	@139	@6083:lane%2Edebuff%2Estack-anchor	@6088	@5080	@6089	@5064,831,8,9,27,22,1314,139,21,25,6,5085,6079,5161,5171|@524
+@6055	@142	@25	boss.nameTextAnchor		@5141	@139	@6091:name%2Eanchor	@138	@2059	@6090	@3295,138,975,139,975,2594,326,112,5064,831,25,831,5144|@518
+@6055	@142	@25	boss.point		@142	@139	@6092:anchor_point	@5145			@3295,5145,139,259,5064,831,25,831,259|@519
+@6055	@142	@25	boss.unitDispelSymbolAnchor		@1929	@139	@6093:symbol%2Eunitdispelsymbolanchor	@5150			@3295,1624,377,5152,1624,28,139,5064,831,25,831,5152|@521
 @6055	@2220	@1395	boss.offsetX		@142	@2221	@6092:offsetx	@5145			@5064,831,3295,5145,2223,139,139,524,1395,831,2223|@80
 @6055	@2224	@1395	boss.offsetY		@142	@2225	@6092:offsety	@5145			@5064,831,3295,5145,2227,139,139,532,1395,831,2227|@80
 @6055	@5172	@25			@5108	@5173	@6069:anchortarget	@5110	@5111	@6094	@5064,831,3295,184,238,5175,184,226,139,158,25|@1
 @6055	@5176	@62			@5108	@5177	@6069:motionspeed	@5110	@5111	@6095	@5064,831,3295,184,238,5179,184,226,164,5180,62|@1
 @6055	@5181	@3			@5088	@5182	@6063:filters%2Edispellableany	@8	@5080	@6096	@5064,831,8,51,1569,1690,5184,51,1569,226,5185,5186,252,3|@1
-@6055	@6097	@25	boss.bossTargetIndicatorDirection		@5246	@6098	@6100:bosstargetindicatordirection	@6099			@3295,831,635,1678,6101,3392,2594,3523,6102,732,5064,831,25,831,6101|@668
-@6055	@2228	@25	boss.anchorToUnitframe		@142	@2229	@6092:anchor_to	@5145			@3295,5145,139,158,2232,158,5064,831,25,831,5196|@525
+@6055	@6097	@25	boss.bossTargetIndicatorDirection		@5246	@6098	@6100:bosstargetindicatordirection	@6099			@3295,831,635,1678,6101,3392,2594,3523,6102,732,5064,831,25,831,6101|@669
+@6055	@2228	@25	boss.anchorToUnitframe		@142	@2229	@6092:anchor_to	@5145			@3295,5145,139,158,2232,158,5064,831,25,831,5196|@526
 @6055	@2233	@25	boss.portraitDetachedTo		@1126	@2234	@6058:portraitdetachedto	@1128	@2059	@6103	@3295,1128,2236,2232,158,16,259,5064,831,25,831,2236|@162
 @6055	@5198	@25			@5088	@5199	@6063:setup%2Eaura-type	@8	@5080	@6104	@5064,831,8,51,1569,620,12,252,51,1569,226,25|@1
-@6055	@5201	@3	auras3.customContainers.perUnit.boss.items.4.autoBlacklistDebuffs		@5078	@5202	@6063:target-dots%2Eauto-blacklist-debuffs	@8	@5080	@6105	@5064,831,8,51,1569,635,3273,1551,1522,21,3273,43,635,1551,1522,1465,21,3,6,5084,5085,831,5086,3121,5204|@526
-@6055	@2004	@62	boss.hpBgAlpha		@5205	@183	@6107:hpbgalpha	@2245	@5206	@6106	@3295,2245,2248,151,171,183,5064,831,62,831,2248|@527
-@6055	@2004	@62	boss.powerBarBgAlpha		@5205	@183	@6107:powerbarbgalpha	@2245	@5206	@6108	@3295,2245,5210,151,171,183,5064,831,62,831,5210|@528
-@6055	@2249	@25	boss.portraitBgColorMode		@1126	@2250	@6058:portraitbgcolormode	@1128	@2059	@6109	@3295,1128,2252,183,224,5064,831,25,831,2252|@529
-@6055	@2253	@62	boss.portraitBgAlpha		@1126	@2254	@6058:portraitbgalpha	@1128	@2059	@6110	@3295,1128,5213,183,171,5064,831,62,831,5213|@530
-@6055	@5214	@25			@5088	@5215	@6063:appearance%2Eduration-display	@5216	@5080	@6111	@5064,831,8,51,1569,10,1454,486,51,1569,226,151,486,25|@531
-@6055	@5218	@25			@5088	@5219	@6063:appearance%2Eduration-direction	@5216	@5080	@6112	@5064,831,8,51,1569,10,1454,732,51,1569,226,151,315,25|@531
-@6055	@5221	@62			@5088	@5222	@6063:appearance%2Edurationbarheight	@5216	@5080	@6113	@5064,831,8,51,1569,10,1680,51,1569,226,151,288,62|@532
-@6055	@5224	@25			@5088	@5225	@6063:appearance%2Eduration-position	@5216	@5080	@6114	@5064,831,8,51,1569,10,1454,569,51,1569,226,151,569,25|@531
+@6055	@5201	@3	auras3.customContainers.perUnit.boss.items.4.autoBlacklistDebuffs		@5078	@5202	@6063:target-dots%2Eauto-blacklist-debuffs	@8	@5080	@6105	@5064,831,8,51,1569,635,3273,1551,1522,21,3273,43,635,1551,1522,1465,21,3,6,5084,5085,831,5086,3121,5204|@527
+@6055	@2004	@62	boss.hpBgAlpha		@5205	@183	@6107:hpbgalpha	@2245	@5206	@6106	@3295,2245,2248,151,171,183,5064,831,62,831,2248|@528
+@6055	@2004	@62	boss.powerBarBgAlpha		@5205	@183	@6107:powerbarbgalpha	@2245	@5206	@6108	@3295,2245,5210,151,171,183,5064,831,62,831,5210|@529
+@6055	@2249	@25	boss.portraitBgColorMode		@1126	@2250	@6058:portraitbgcolormode	@1128	@2059	@6109	@3295,1128,2252,183,224,5064,831,25,831,2252|@530
+@6055	@2253	@62	boss.portraitBgAlpha		@1126	@2254	@6058:portraitbgalpha	@1128	@2059	@6110	@3295,1128,5213,183,171,5064,831,62,831,5213|@531
+@6055	@5214	@25			@5088	@5215	@6063:appearance%2Eduration-display	@5216	@5080	@6111	@5064,831,8,51,1569,10,1454,486,51,1569,226,151,486,25|@532
+@6055	@5218	@25			@5088	@5219	@6063:appearance%2Eduration-direction	@5216	@5080	@6112	@5064,831,8,51,1569,10,1454,732,51,1569,226,151,315,25|@532
+@6055	@5221	@62			@5088	@5222	@6063:appearance%2Edurationbarheight	@5216	@5080	@6113	@5064,831,8,51,1569,10,1680,51,1569,226,151,288,62|@533
+@6055	@5224	@25			@5088	@5225	@6063:appearance%2Eduration-position	@5216	@5080	@6114	@5064,831,8,51,1569,10,1454,569,51,1569,226,151,569,25|@532
 @6055	@5227	@3			@5088	@5228	@6063:filters%2Ebigdefensive	@8	@5080	@6115	@5064,831,8,51,1569,1690,5230,51,1569,226,5231,5232,3|@1
 @6055	@5233	@563	boss.portraitBlizzardDirection		@1126	@5234	@6058:portraitblizzarddirection	@1128	@5135	@6116	@5064,831,3295,1128,5236,11,1128,5237,16,732,5238,1995,2170,2024,317,316,472,563,831,5236|@1
 @6055	@2272	@25	boss.portraitBorderStyle		@1126	@71	@6058:portraitborderstyle	@1128	@2059	@6117	@3295,1128,2274,71,5064,831,25,831,2274|@170
 @6055	@2275	@25	boss.portraitBorderArt		@1126	@2276	@6058:portraitborderart	@1128	@2059	@6118	@3295,1128,2278,71,2279,5064,831,25,831,2278|@171
 @6055	@2280	@25	boss.portraitBorderDirection		@1126	@2281	@6058:portraitborderdirection	@1128	@2059	@6119	@3295,1128,2283,71,732,5064,831,25,831,2283|@172
-@6055	@3262	@25	general.bossCastIconBorderStyle		@5242	@74	@6073:detail%2Emsuf2_castbar_icon_border_style	@854	@2059	@6120	@3295,854,5130,5120,854,28,71,9,5064,831,25,166,6121|@669
+@6055	@3262	@25	general.bossCastIconBorderStyle		@5242	@74	@6073:detail%2Emsuf2_castbar_icon_border_style	@854	@2059	@6120	@3295,854,5130,5120,854,28,71,9,5064,831,25,166,6121|@670
 @6055	@2011	@62	boss.portraitBorderThickness		@1126	@78	@6058:portraitborderthickness	@1128	@2059	@6122	@3295,1128,2288,71,81,5064,831,62,831,2288|@1
 @6055	@2011	@62	boss.powerBarBorderThickness		@5246	@78	@6123:powerbarborderthickness	@5247			@3295,157,2286,3392,2594,3523,71,81,5064,831,62,831,2286|@20
-@6055	@2011	@62	general.bossCastIconBorderThickness		@5242	@78	@6073:detail%2Emsuf2_castbar_icon_border_thickness	@854	@2059	@6124	@3295,854,5130,5120,854,28,71,81,5064,831,62,166,6125|@670
-@6055	@828	@3	boss.showBossNumberIndicator		@828	@829	@6060:indicator%2Ebossnumber	@5072	@5073	@6126	@5064,831,3295,768,833,6127,831,832,3,831,834|@542
+@6055	@2011	@62	general.bossCastIconBorderThickness		@5242	@78	@6073:detail%2Emsuf2_castbar_icon_border_thickness	@854	@2059	@6124	@3295,854,5130,5120,854,28,71,81,5064,831,62,166,6125|@671
+@6055	@828	@3	boss.showBossNumberIndicator		@828	@829	@6060:indicator%2Ebossnumber	@5072	@5073	@6126	@5064,831,3295,768,833,6127,831,832,3,831,834|@543
 @6055	@6128	@563	boss.bossLayoutMode		@5188	@6129	@6131:mode	@6130			@5064,831,3295,831,148,339,2192,16,831,16,148,563,831,5192|@1
 @6055	@6132	@62	boss.spacing		@5194	@6133	@6131:spacing	@6130			@3295,831,148,1661,1314,1661,831,1661,5064,831,62|@1
 @6055	@1560	@32	menu.auraLists		@1514	@1561	@6134:card				@12,1563,1564,7,15,1522,5064,831,32,56,1565|@1
 @6055	@5252	@3			@5088	@5253	@6063:filters%2Ecancelable	@8	@5080	@6135	@5064,831,8,51,1569,1690,5253,51,1569,226,3|@1
 @6055	@5255	@3	boss.portraitCastSpellIcon		@5242	@5256	@6073:portrait_cast_icon	@854	@2059	@6136	@5064,831,3295,854,1128,853,28,854,28,853,1310,28,1174,1128,3,831,2894|@1
-@6055	@5255	@3	boss.portraitCastSpellIcon		@5242	@5256	@6058:portraitcastspellicon	@854	@2059	@6136	@5064,831,3295,1128,2894,854,28,853,1310,28,1174,1128,3,831,2894|@535
-@6055	@5258	@25	general.bossCastGlowMode		@851	@5259	@6073:detail%2Emsuf2_castbar_glow_mode	@854	@2059	@6137	@3295,854,5130,5120,854,507,339,5064,831,25,166,6138|@671
+@6055	@5255	@3	boss.portraitCastSpellIcon		@5242	@5256	@6058:portraitcastspellicon	@854	@2059	@6136	@5064,831,3295,1128,2894,854,28,853,1310,28,1174,1128,3,831,2894|@536
+@6055	@5258	@25	general.bossCastGlowMode		@851	@5259	@6073:detail%2Emsuf2_castbar_glow_mode	@854	@2059	@6137	@3295,854,5130,5120,854,507,339,5064,831,25,166,6138|@672
 @6055	@5262	@563			@857	@5263	@6091:hp%2Eslot%2Eabsorb	@138	@2059	@6139	@5064,831,3295,138,147,213,2197,150,138,212,2197,563|@1
-@6055	@859	@62			@857	@860	@6091:hp%2Eslot%2Esize	@138	@2059	@6140	@5064,831,3295,138,147,213,112,150,138,212,326,112,62|@537
-@6055	@859	@62			@5266	@860	@6091:power%2Eslot%2Esize	@138	@2059	@6141	@5064,831,3295,138,157,213,112,157,138,212,326,112,62|@537
-@6055	@5268	@25			@857	@5269	@6091:hp%2Eslot%2Emode	@138	@2059	@6142	@5064,831,3295,138,147,213,339,150,138,212,147,653,5271,25|@538
-@6055	@5272	@3			@857	@5273	@6091:hp%2Eslot%2Ehide_percent	@138	@2059	@6143	@5064,831,3295,138,147,213,14,376,150,138,212,14,378,3|@539
-@6055	@5272	@3			@5266	@5273	@6091:power%2Eslot%2Ehide_percent	@138	@2059	@6144	@5064,831,3295,138,157,213,14,376,157,138,212,14,378,3|@539
-@6055	@5276	@25			@5266	@5277	@6091:power%2Eslot%2Emode	@138	@2059	@6145	@5064,831,3295,138,157,213,339,157,138,212,157,653,5271,25|@538
-@6055	@5279	@3			@5108	@5280	@6069:healthlowalphaenabled	@5110	@5111	@6146	@5064,831,3295,184,238,5282,184,226,223,171,1284,222,3|@540
-@6055	@2296	@3	boss.powerChunkedFill		@215	@2297	@6123:powerchunkedfill	@5247			@3295,157,2299,157,151,2300,157,2301,5064,831,3,831,2299|@541
-@6055	@866	@3	boss.showClassTextIndicator		@866	@867	@6060:indicator%2Eclasstext	@5072	@5073	@6147	@5064,831,3295,768,833,5284,140,138,3,831,868|@542
+@6055	@859	@62			@857	@860	@6091:hp%2Eslot%2Esize	@138	@2059	@6140	@5064,831,3295,138,147,213,112,150,138,212,326,112,62|@538
+@6055	@859	@62			@5266	@860	@6091:power%2Eslot%2Esize	@138	@2059	@6141	@5064,831,3295,138,157,213,112,157,138,212,326,112,62|@538
+@6055	@5268	@25			@857	@5269	@6091:hp%2Eslot%2Emode	@138	@2059	@6142	@5064,831,3295,138,147,213,339,150,138,212,147,653,5271,25|@539
+@6055	@5272	@3			@857	@5273	@6091:hp%2Eslot%2Ehide_percent	@138	@2059	@6143	@5064,831,3295,138,147,213,14,376,150,138,212,14,378,3|@540
+@6055	@5272	@3			@5266	@5273	@6091:power%2Eslot%2Ehide_percent	@138	@2059	@6144	@5064,831,3295,138,157,213,14,376,157,138,212,14,378,3|@540
+@6055	@5276	@25			@5266	@5277	@6091:power%2Eslot%2Emode	@138	@2059	@6145	@5064,831,3295,138,157,213,339,157,138,212,157,653,5271,25|@539
+@6055	@5279	@3			@5108	@5280	@6069:healthlowalphaenabled	@5110	@5111	@6146	@5064,831,3295,184,238,5282,184,226,223,171,1284,222,3|@541
+@6055	@2296	@3	boss.powerChunkedFill		@215	@2297	@6123:powerchunkedfill	@5247			@3295,157,2299,157,151,2300,157,2301,5064,831,3,831,2299|@542
+@6055	@866	@3	boss.showClassTextIndicator		@866	@867	@6060:indicator%2Eclasstext	@5072	@5073	@6147	@5064,831,3295,768,833,5284,140,138,3,831,868|@543
 @6055	@2302	@25	boss.portraitClassStyle		@1126	@2303	@6058:portraitclassstyle	@1128	@2059	@6148	@3295,1128,2305,140,1128,9,5064,831,25,831,2305|@175
-@6055	@2306	@32	boss.anchorFrameName		@142	@2307	@6092:custom%2Eclear	@5145			@5064,831,3295,5145,51,2307,139,32,831,5286|@543
-@6055	@5287	@3			@5088	@5288	@6063:reminder%2Eclick-cast	@5289	@5080	@6149	@5064,831,8,51,1569,5291,1409,853,51,1569,226,1409,2908,28,158,853,2908,1310,3|@544
+@6055	@2306	@32	boss.anchorFrameName		@142	@2307	@6092:custom%2Eclear	@5145			@5064,831,3295,5145,51,2307,139,32,831,5286|@544
+@6055	@5287	@3			@5088	@5288	@6063:reminder%2Eclick-cast	@5289	@5080	@6149	@5064,831,8,51,1569,5291,1409,853,51,1569,226,1409,2908,28,158,853,2908,1310,3|@545
 @6055	@2315	@3	boss.portraitClickable		@1126	@2316	@6058:portraitclickable	@1128	@5135	@6150	@3295,1128,2318,2319,1128,5064,831,3,831,2318|@1
 @6055	@5293	@3			@5108	@5294	@6069:roundedclip	@5110	@5111	@6151	@5064,831,3295,184,238,5296,184,226,5297,158,3430,16,3|@1
-@6055	@4146	@224			@5088	@224	@6063:effect%2Ecolor	@5298	@5080	@6152	@5064,831,8,51,1569,614,224,51,1569,226|@545
-@6055	@5300	@25			@5108	@5301	@6069:healthabovemode	@5110	@5111	@6153	@5064,831,3295,184,238,5303,184,226,224,2907,222,25|@546
-@6055	@5304	@25			@5108	@5305	@6069:colormode	@5110	@5111	@6154	@5064,831,3295,184,238,5307,184,226,224,339,25|@547
+@6055	@4146	@224			@5088	@224	@6063:effect%2Ecolor	@5298	@5080	@6152	@5064,831,8,51,1569,614,224,51,1569,226|@546
+@6055	@5300	@25			@5108	@5301	@6069:healthabovemode	@5110	@5111	@6153	@5064,831,3295,184,238,5303,184,226,224,2907,222,25|@547
+@6055	@5304	@25			@5108	@5305	@6069:colormode	@5110	@5111	@6154	@5064,831,3295,184,238,5307,184,226,224,339,25|@548
 @6055	@5308	@25			@5108	@5309	@6069:combat_state	@5110	@5111	@6155	@5064,831,3295,184,238,400,301,184,226,25|@1
 @6055	@5311	@1395			@5088	@5312	@6063:setup%2Ename	@8	@5080	@6156	@5064,831,8,51,1569,620,975,51,1569,226,1569,975,1395|@1
-@6055	@1580	@3	auras3.perUnit.boss1.layoutShared.buffShowCooldownSwipe		@1514	@1581	@6083:lane%2Ebuff%2Eshowcooldownswipe	@6157	@5080	@6158	@5064,831,8,9,27,15,1583,7,904,1584,3,6,5085,6079,5161,5316|@548
-@6055	@1580	@3	auras3.perUnit.boss1.layoutShared.debuffShowCooldownSwipe		@1536	@1581	@6083:lane%2Edebuff%2Eshowcooldownswipe	@6159	@5080	@6160	@5064,831,8,9,27,22,1583,21,904,1584,3,6,5085,6079,5161,5319|@548
-@6055	@1588	@62			@5088	@1589	@6063:appearance%2Ecooldownx	@5320	@5080	@6161	@5064,831,8,51,1569,10,1593,51,1569,226,904,524,62|@531
-@6055	@1599	@62			@5088	@1600	@6063:appearance%2Ecooldowny	@5320	@5080	@6162	@5064,831,8,51,1569,10,1602,51,1569,226,904,532,62|@531
-@6055	@901	@25			@5088	@903	@6063:appearance%2Ecooldown-anchor	@5320	@5080	@6163	@5064,831,8,51,1569,10,904,139,51,1569,226,25|@531
-@6055	@5324	@62			@5088	@5325	@6063:appearance%2Ecooldownsize	@5320	@5080	@6164	@5064,831,8,51,1569,10,1579,51,1569,226,904,112,62|@531
-@6055	@5327	@3			@5088	@1581	@6063:appearance%2Ecooldown-swipe	@5320	@5080	@6165	@5064,831,8,51,1569,10,904,1584,51,1569,226,3|@531
-@6055	@5329	@3	auras3.customContainers.perUnit.boss.items.4.portraitCooldownText		@5078	@5330	@6063:target-dots%2Eportrait-cooldown-text	@8	@5080	@6166	@5064,831,8,51,1569,635,3273,1128,904,138,3273,43,635,904,138,43,1128,3,6,5084,5085,831,5086,3121,5332|@549
+@6055	@1580	@3	auras3.perUnit.boss1.layoutShared.buffShowCooldownSwipe		@1514	@1581	@6083:lane%2Ebuff%2Eshowcooldownswipe	@6157	@5080	@6158	@5064,831,8,9,27,15,1583,7,904,1584,3,6,5085,6079,5161,5316|@549
+@6055	@1580	@3	auras3.perUnit.boss1.layoutShared.debuffShowCooldownSwipe		@1536	@1581	@6083:lane%2Edebuff%2Eshowcooldownswipe	@6159	@5080	@6160	@5064,831,8,9,27,22,1583,21,904,1584,3,6,5085,6079,5161,5319|@549
+@6055	@1588	@62			@5088	@1589	@6063:appearance%2Ecooldownx	@5320	@5080	@6161	@5064,831,8,51,1569,10,1593,51,1569,226,904,524,62|@532
+@6055	@1599	@62			@5088	@1600	@6063:appearance%2Ecooldowny	@5320	@5080	@6162	@5064,831,8,51,1569,10,1602,51,1569,226,904,532,62|@532
+@6055	@901	@25			@5088	@903	@6063:appearance%2Ecooldown-anchor	@5320	@5080	@6163	@5064,831,8,51,1569,10,904,139,51,1569,226,25|@532
+@6055	@5324	@62			@5088	@5325	@6063:appearance%2Ecooldownsize	@5320	@5080	@6164	@5064,831,8,51,1569,10,1579,51,1569,226,904,112,62|@532
+@6055	@5327	@3			@5088	@1581	@6063:appearance%2Ecooldown-swipe	@5320	@5080	@6165	@5064,831,8,51,1569,10,904,1584,51,1569,226,3|@532
+@6055	@5329	@3	auras3.customContainers.perUnit.boss.items.4.portraitCooldownText		@5078	@5330	@6063:target-dots%2Eportrait-cooldown-text	@8	@5080	@6166	@5064,831,8,51,1569,635,3273,1128,904,138,3273,43,635,904,138,43,1128,3,6,5084,5085,831,5086,3121,5332|@550
 @6055	@5333	@32			@5334	@5335	@6167:open				@3462,5064,831,3295,1617,35,1617,158,1618,32|@1
 @6055	@5337	@3			@5088	@5338	@6063:filters%2Ecrowdcontrol	@8	@5080	@6168	@5064,831,8,51,1569,1690,5340,51,1569,226,5341,5342,3|@1
 @6055	@5343	@3			@5108	@5344	@6069:current_target_only	@5110	@5111	@6169	@5064,831,3295,184,238,1961,635,1234,184,226,3|@1
-@6055	@2327	@1395	boss.anchorFrameName		@142	@2328	@6092:custom%2Evalue	@5145			@5064,831,3295,5145,51,653,139,51,139,16,1395,831,5286|@550
+@6055	@2327	@1395	boss.anchorFrameName		@142	@2328	@6092:custom%2Evalue	@5145			@5064,831,3295,5145,51,653,139,51,139,16,1395,831,5286|@551
 @6055	@5346	@1395			@5108	@5347	@6069:customtexturepath	@5110	@5111	@6170	@5064,831,3295,184,238,5349,184,226,51,184,5350,1395|@1
-@6055	@909	@3	boss.statusDNDTextEnabled		@909	@910	@6060:indicator%2Estatusdndtext	@5072	@5073	@6171	@5064,831,3295,768,833,2055,912,138,3,831,913|@511
-@6055	@929	@3	boss.statusDeadTextEnabled		@929	@930	@6060:indicator%2Estatustext	@5072	@5073	@6172	@5064,831,3295,768,833,2065,931,932,138,3,831,933|@511
-@6055	@949	@3	boss.healthTextDecimals		@857	@950	@6091:hp%2Edecimals	@138	@2059	@6173	@3295,138,147,951,150,138,952,376,5064,831,3,831,953|@551
-@6055	@275	@25	boss.hpTextSeparator		@857	@276	@6091:hp%2Eseparator	@138	@2059	@6174	@3295,138,147,673,150,138,276,5064,831,25,831,5355|@552
-@6055	@275	@25	boss.powerTextSeparator		@5266	@276	@6091:power%2Eseparator	@138	@2059	@6175	@3295,138,157,673,157,138,276,5064,831,25,831,283|@552
+@6055	@909	@3	boss.statusDNDTextEnabled		@909	@910	@6060:indicator%2Estatusdndtext	@5072	@5073	@6171	@5064,831,3295,768,833,2055,912,138,3,831,913|@512
+@6055	@929	@3	boss.statusDeadTextEnabled		@929	@930	@6060:indicator%2Estatustext	@5072	@5073	@6172	@5064,831,3295,768,833,2065,931,932,138,3,831,933|@512
+@6055	@949	@3	boss.healthTextDecimals		@857	@950	@6091:hp%2Edecimals	@138	@2059	@6173	@3295,138,147,951,150,138,952,376,5064,831,3,831,953|@552
+@6055	@275	@25	boss.hpTextSeparator		@857	@276	@6091:hp%2Eseparator	@138	@2059	@6174	@3295,138,147,673,150,138,276,5064,831,25,831,5355|@553
+@6055	@275	@25	boss.powerTextSeparator		@5266	@276	@6091:power%2Eseparator	@138	@2059	@6175	@3295,138,157,673,157,138,276,5064,831,25,831,283|@553
 @6055	@2354	@3	boss.powerBarDetached		@215	@2355	@6123:detached	@5247			@3295,157,156,157,151,2357,1465,16,5064,831,3,831,293|@20
 @6055	@2358	@62	boss.detachedPowerBarHeight		@215	@2359	@6123:detachedpowerbarheight	@5247			@3295,157,289,157,151,156,151,288,5064,831,62,831,289|@1
-@6055	@2361	@62	boss.detachedPowerBarFrameLevelOffset		@215	@2362	@6123:detachedpowerbarframeleveloffset	@5247			@3295,157,557,157,151,156,151,238,1650,1651,5064,831,62,831,557|@553
+@6055	@2361	@62	boss.detachedPowerBarFrameLevelOffset		@215	@2362	@6123:detachedpowerbarframeleveloffset	@5247			@3295,157,557,157,151,156,151,238,1650,1651,5064,831,62,831,557|@554
 @6055	@2364	@62	boss.detachedPowerBarWidth		@215	@2365	@6123:detachedpowerbarwidth	@5247			@3295,157,606,157,151,156,151,269,5064,831,62,831,606|@1
-@6055	@1917	@25	boss.unitDispelOverlayTrigger		@1925	@1919	@6093:overlay%2Eunitdispeloverlaytrigger	@5357			@3295,1624,1922,5358,1624,1678,1919,5064,831,25,831,5358|@554
-@6055	@1917	@25	boss.unitDispelSymbolTrigger		@1929	@1919	@6093:symbol%2Eunitdispelsymboltrigger	@5150			@3295,1624,377,5359,1624,28,1919,5064,831,25,831,5359|@554
+@6055	@1917	@25	boss.unitDispelOverlayTrigger		@1925	@1919	@6093:overlay%2Eunitdispeloverlaytrigger	@5357			@3295,1624,1922,5358,1624,1678,1919,5064,831,25,831,5358|@555
+@6055	@1917	@25	boss.unitDispelSymbolTrigger		@1929	@1919	@6093:symbol%2Eunitdispelsymboltrigger	@5150			@3295,1624,377,5359,1624,28,1919,5064,831,25,831,5359|@555
 @6055	@1925	@3	boss.unitDispelOverlayEnabled		@1925	@1926	@6093:overlay%2Eenabled	@5357			@3295,1624,1922,232,1624,1678,5064,831,3,831,5360|@132
-@6055	@1929	@3	boss.unitDispelSymbolEnabled		@1929	@1930	@6093:symbol%2Eenabled	@5150			@3295,1624,377,232,1624,28,5064,831,3,831,5361|@555
-@6055	@1619	@25			@5078	@1621	@6063:appearance%2Edispel-type-border	@5362	@5080	@6176	@5064,831,8,51,1569,10,1624,252,71,3273,43,635,25|@556
-@6055	@1619	@25	auras3.perUnit.boss1.layoutShared.debuffTypeBorderMode		@1536	@1621	@6083:lane%2Edebuff%2Eauras3-debuff-type-border-mode	@6159	@5080	@6177	@5064,831,8,9,27,22,6,22,252,71,339,21,1624,252,71,25,6,5085,6079,5161,5365|@557
+@6055	@1929	@3	boss.unitDispelSymbolEnabled		@1929	@1930	@6093:symbol%2Eenabled	@5150			@3295,1624,377,232,1624,28,5064,831,3,831,5361|@556
+@6055	@1619	@25			@5078	@1621	@6063:appearance%2Edispel-type-border	@5362	@5080	@6176	@5064,831,8,51,1569,10,1624,252,71,3273,43,635,25|@557
+@6055	@1619	@25	auras3.perUnit.boss1.layoutShared.debuffTypeBorderMode		@1536	@1621	@6083:lane%2Edebuff%2Eauras3-debuff-type-border-mode	@6159	@5080	@6177	@5064,831,8,9,27,22,6,22,252,71,339,21,1624,252,71,25,6,5085,6079,5161,5365|@558
 @6055	@1625	@25			@5088	@486	@6063:reminder%2Eenabled	@8	@5080	@6178	@5064,831,8,51,1569,5291,232,51,1569,226,486,25|@1
-@6055	@1625	@25	auras3.perUnit.boss1.layoutShared.buffDurationBarDisplay		@1514	@486	@6083:lane%2Ebuff%2Eauras3-duration-bar-display	@6179	@5080	@6180	@5064,831,8,9,27,15,6,1454,151,486,7,25,6,5085,6079,5161,5369|@558
-@6055	@1625	@25	auras3.perUnit.boss1.layoutShared.debuffDurationBarDisplay		@1536	@486	@6083:lane%2Edebuff%2Eauras3-duration-bar-display	@6181	@5080	@6182	@5064,831,8,9,27,22,6,1454,151,486,21,25,6,5085,6079,5161,5372|@558
-@6055	@5373	@3	auras3.customContainers.perUnit.boss.items.4.portraitIcon		@5078	@5374	@6063:target-dots%2Eportrait-icon	@8	@5080	@6183	@5064,831,8,51,1569,635,3273,1128,28,3273,43,635,3273,225,1128,569,3,6,5084,5085,831,5086,3121,5376|@559
+@6055	@1625	@25	auras3.perUnit.boss1.layoutShared.buffDurationBarDisplay		@1514	@486	@6083:lane%2Ebuff%2Eauras3-duration-bar-display	@6179	@5080	@6180	@5064,831,8,9,27,15,6,1454,151,486,7,25,6,5085,6079,5161,5369|@559
+@6055	@1625	@25	auras3.perUnit.boss1.layoutShared.debuffDurationBarDisplay		@1536	@486	@6083:lane%2Edebuff%2Eauras3-duration-bar-display	@6181	@5080	@6182	@5064,831,8,9,27,22,6,1454,151,486,21,25,6,5085,6079,5161,5372|@559
+@6055	@5373	@3	auras3.customContainers.perUnit.boss.items.4.portraitIcon		@5078	@5374	@6063:target-dots%2Eportrait-icon	@8	@5080	@6183	@5064,831,8,51,1569,635,3273,1128,28,3273,43,635,3273,225,1128,569,3,6,5084,5085,831,5086,3121,5376|@560
 @6055	@3456	@32			@5108	@2496	@6069:gradient_direction%2Edown	@5110	@5111	@6184	@5064,831,3295,184,238,3457,732,2496,184,226,32|@1
-@6055	@5378	@25	boss.portraitDragonLayer		@1126	@5379	@6058:portraitdragonlayer	@1128	@5135	@6185	@3295,1128,5381,5138,5382,657,5064,831,25,831,5381|@560
-@6055	@5383	@62	boss.portraitDragonX		@1126	@5384	@6058:portraitdragonx	@1128	@5135	@6186	@3295,1128,5386,5138,2560,3044,5064,831,62,831,5386|@561
+@6055	@5378	@25	boss.portraitDragonLayer		@1126	@5379	@6058:portraitdragonlayer	@1128	@5135	@6185	@3295,1128,5381,5138,5382,657,5064,831,25,831,5381|@561
+@6055	@5383	@62	boss.portraitDragonX		@1126	@5384	@6058:portraitdragonx	@1128	@5135	@6186	@3295,1128,5386,5138,2560,3044,5064,831,62,831,5386|@562
 @6055	@5387	@62	boss.portraitDragonLevel		@1126	@5388	@6058:portraitdragonlevel	@1128	@5135	@6187	@3295,1128,5390,5138,237,2907,1128,5064,831,62,831,5390|@1
-@6055	@5391	@62	boss.portraitDragonScale		@1126	@5392	@6058:portraitdragonscale	@1128	@5135	@6188	@3295,1128,5394,5138,112,5064,831,62,831,5394|@562
-@6055	@5395	@62	boss.portraitDragonY		@1126	@5396	@6058:portraitdragony	@1128	@5135	@6189	@3295,1128,5398,5138,2999,3044,5064,831,62,831,5398|@563
-@6055	@1637	@3	auras3.perUnit.boss1.layoutShared.buffShowDurationBar		@1514	@1638	@6083:lane%2Ebuff%2Eshowdurationbar	@6179	@5080	@6190	@5064,831,8,9,27,15,1640,7,1454,151,3,6,5085,6079,5161,5400|@564
-@6055	@1637	@3	auras3.perUnit.boss1.layoutShared.debuffShowDurationBar		@1536	@1638	@6083:lane%2Edebuff%2Eshowdurationbar	@6181	@5080	@6191	@5064,831,8,9,27,22,1640,21,1454,151,3,6,5085,6079,5161,5402|@564
-@6055	@5403	@3			@5088	@1638	@6063:appearance%2Eduration-bar	@5216	@5080	@6192	@5064,831,8,51,1569,10,1454,151,51,1569,226,3|@531
+@6055	@5391	@62	boss.portraitDragonScale		@1126	@5392	@6058:portraitdragonscale	@1128	@5135	@6188	@3295,1128,5394,5138,112,5064,831,62,831,5394|@563
+@6055	@5395	@62	boss.portraitDragonY		@1126	@5396	@6058:portraitdragony	@1128	@5135	@6189	@3295,1128,5398,5138,2999,3044,5064,831,62,831,5398|@564
+@6055	@1637	@3	auras3.perUnit.boss1.layoutShared.buffShowDurationBar		@1514	@1638	@6083:lane%2Ebuff%2Eshowdurationbar	@6179	@5080	@6190	@5064,831,8,9,27,15,1640,7,1454,151,3,6,5085,6079,5161,5400|@565
+@6055	@1637	@3	auras3.perUnit.boss1.layoutShared.debuffShowDurationBar		@1536	@1638	@6083:lane%2Edebuff%2Eshowdurationbar	@6181	@5080	@6191	@5064,831,8,9,27,22,1640,21,1454,151,3,6,5085,6079,5161,5402|@565
+@6055	@5403	@3			@5088	@1638	@6063:appearance%2Eduration-bar	@5216	@5080	@6192	@5064,831,8,51,1569,10,1454,151,51,1569,226,3|@532
 @6055	@5405	@62			@5108	@5406	@6069:edgesoftness	@5110	@5111	@6193	@5064,831,3295,184,238,5408,184,226,1971,2783,62|@1
-@6055	@1647	@25			@5088	@614	@6063:effect%2Etype	@5298	@5080	@6194	@5064,831,8,51,1569,614,252,51,1569,226,25|@545
+@6055	@1647	@25			@5088	@614	@6063:effect%2Etype	@5298	@5080	@6194	@5064,831,8,51,1569,614,252,51,1569,226,25|@546
 @6055	@5410	@62			@5108	@5411	@6069:motionstrength	@5110	@5111	@6195	@5064,831,3295,184,238,5413,184,226,614,3288,62|@1
-@6055	@954	@3	boss.showEliteIcon		@954	@955	@6060:indicator%2Eeliteicon	@5072	@5073	@6196	@5064,831,3295,768,833,6197,956,957,3,831,958|@672
-@6055	@5414	@3	boss.portraitBlizzardElite		@1126	@5415	@6058:portraitblizzardelite	@1128	@5135	@6198	@3295,1128,5417,956,2594,957,5138,5064,831,3,831,5417|@565
+@6055	@954	@3	boss.showEliteIcon		@954	@955	@6060:indicator%2Eeliteicon	@5072	@5073	@6196	@5064,831,3295,768,833,6197,956,957,3,831,958|@673
+@6055	@5414	@3	boss.portraitBlizzardElite		@1126	@5415	@6058:portraitblizzardelite	@1128	@5135	@6198	@3295,1128,5417,956,2594,957,5138,5064,831,3,831,5417|@566
 @6055	@2368	@3	boss.embedPowerBarIntoHealth		@215	@2369	@6123:embedpowerbarintohealth	@5247			@3295,157,2371,157,151,2372,2373,150,5064,831,3,831,2371|@20
-@6055	@2374	@32	boss.enabled		@5188	@1447	@6056:enable_now	@5062			@5064,831,3295,2270,1447,2979,2192,16,32,831,232|@566
-@6055	@2374	@3	boss.enabled		@5188	@1447	@6056:enabled	@5062			@3295,2270,232,2192,16,1447,5064,831,3,831,232|@567
-@6055	@2374	@3	general.showBossCastIcon		@5242	@1447	@6073:feature%2Emsuf2_castbar_icon	@854	@2059	@6199	@3295,854,5419,5120,854,28,1447,5064,831,3,166,6200|@673
-@6055	@2374	@3	general.showBossCastName		@3645	@1447	@6073:feature%2Emsuf2_castbar_text	@854	@2059	@6201	@3295,854,5419,5120,854,138,1447,5064,831,3,166,6202|@674
-@6055	@2374	@3	general.showBossCastTargetName		@5127	@1447	@6073:show_target_name	@854	@2059	@6203	@3295,854,830,635,975,853,635,138,1447,5064,831,3,166,6204|@670
-@6055	@2374	@3	general.showBossCastTime		@3648	@1447	@6073:feature%2Emsuf2_castbar_time	@854	@2059	@6205	@3295,854,5419,5120,854,669,1447,5064,831,3,166,6206|@673
-@6055	@5427	@3	general.bossCastbarBackendBeforeHide		@851	@5428	@6073:enabled	@854	@3407	@6207	@3295,854,232,1447,854,5064,831,3,166,6208|@675
+@6055	@2374	@32	boss.enabled		@5188	@1447	@6056:enable_now	@5062			@5064,831,3295,2270,1447,2979,2192,16,32,831,232|@567
+@6055	@2374	@3	boss.enabled		@5188	@1447	@6056:enabled	@5062			@3295,2270,232,2192,16,1447,5064,831,3,831,232|@568
+@6055	@2374	@3	general.showBossCastIcon		@5242	@1447	@6073:feature%2Emsuf2_castbar_icon	@854	@2059	@6199	@3295,854,5419,5120,854,28,1447,5064,831,3,166,6200|@674
+@6055	@2374	@3	general.showBossCastName		@3645	@1447	@6073:feature%2Emsuf2_castbar_text	@854	@2059	@6201	@3295,854,5419,5120,854,138,1447,5064,831,3,166,6202|@675
+@6055	@2374	@3	general.showBossCastTargetName		@5127	@1447	@6073:show_target_name	@854	@2059	@6203	@3295,854,830,635,975,853,635,138,1447,5064,831,3,166,6204|@671
+@6055	@2374	@3	general.showBossCastTime		@3648	@1447	@6073:feature%2Emsuf2_castbar_time	@854	@2059	@6205	@3295,854,5419,5120,854,669,1447,5064,831,3,166,6206|@674
+@6055	@5427	@3	general.bossCastbarBackendBeforeHide		@851	@5428	@6073:enabled	@854	@3407	@6207	@3295,854,232,1447,854,5064,831,3,166,6208|@676
 @6055	@5431	@3	boss.rangeFadeEnabled		@2533	@5432	@6071:enabled	@5125			@3295,1448,2206,232,397,1447,1448,2206,5064,831,3,831,2825|@1
 @6055	@5433	@3			@5088	@232	@6063:setup%2Eenabled	@8	@5080	@6209	@5064,831,8,51,1569,620,232,51,1569,226,3|@1
-@6055	@5433	@3	auras3.customContainers.perUnit.boss.items.4.enabled		@5078	@232	@6063:target-dots%2Eenabled	@8	@5080	@6210	@5064,831,8,51,1569,635,3273,232,3273,43,635,3,6,5084,5085,831,5086,3121,232|@571
+@6055	@5433	@3	auras3.customContainers.perUnit.boss.items.4.enabled		@5078	@232	@6063:target-dots%2Eenabled	@8	@5080	@6210	@5064,831,8,51,1569,635,3273,232,3273,43,635,3,6,5084,5085,831,5086,3121,232|@572
 @6055	@5436	@3			@5088	@5437	@6063:filters%2Eexternaldefensive	@8	@5080	@6211	@5064,831,8,51,1569,1690,5439,51,1569,226,2658,5232,3|@1
 @6055	@2398	@3	boss.oocFadeEnabled		@5205	@2399	@6107:ooc_fade_enabled	@2245	@5206	@6212	@3295,2245,419,2206,232,151,171,2206,16,398,399,400,5064,831,3,831,2401|@1
-@6055	@5441	@62	boss.hpTextMouseoverFadeIn		@857	@5442	@6091:hp%2Emouseover%2Efadein	@138	@2059	@6213	@3295,138,147,3522,5444,150,138,2206,1174,1283,5064,831,62,831,5445|@572
-@6055	@5441	@62	boss.nameTextMouseoverFadeIn		@5141	@5442	@6091:name%2Emouseover%2Efadein	@138	@2059	@6214	@3295,138,975,3522,5444,975,2594,326,112,2206,1174,1283,5064,831,62,831,5447|@572
-@6055	@5441	@62	boss.powerTextMouseoverFadeIn		@5266	@5442	@6091:power%2Emouseover%2Efadein	@138	@2059	@6215	@3295,138,157,3522,5444,157,138,2206,1174,1283,5064,831,62,831,5449|@572
+@6055	@5441	@62	boss.hpTextMouseoverFadeIn		@857	@5442	@6091:hp%2Emouseover%2Efadein	@138	@2059	@6213	@3295,138,147,3522,5444,150,138,2206,1174,1283,5064,831,62,831,5445|@573
+@6055	@5441	@62	boss.nameTextMouseoverFadeIn		@5141	@5442	@6091:name%2Emouseover%2Efadein	@138	@2059	@6214	@3295,138,975,3522,5444,975,2594,326,112,2206,1174,1283,5064,831,62,831,5447|@573
+@6055	@5441	@62	boss.powerTextMouseoverFadeIn		@5266	@5442	@6091:power%2Emouseover%2Efadein	@138	@2059	@6215	@3295,138,157,3522,5444,157,138,2206,1174,1283,5064,831,62,831,5449|@573
 @6055	@2402	@3	boss.fadeInOnShow		@5205	@2403	@6107:fade_in_on_show	@2245	@5206	@6216	@3295,2245,2206,1174,43,830,151,171,2206,1174,431,2133,5064,831,3,831,2405|@1
-@6055	@5451	@62	boss.hpTextMouseoverFadeOut		@857	@5452	@6091:hp%2Emouseover%2Efadeout	@138	@2059	@6217	@3295,138,147,3522,5454,150,138,2206,398,1283,5064,831,62,831,5455|@573
-@6055	@5451	@62	boss.nameTextMouseoverFadeOut		@5141	@5452	@6091:name%2Emouseover%2Efadeout	@138	@2059	@6218	@3295,138,975,3522,5454,975,2594,326,112,2206,398,1283,5064,831,62,831,5457|@573
-@6055	@5451	@62	boss.powerTextMouseoverFadeOut		@5266	@5452	@6091:power%2Emouseover%2Efadeout	@138	@2059	@6219	@3295,138,157,3522,5454,157,138,2206,398,1283,5064,831,62,831,5459|@573
-@6055	@1652	@25	auras3.perUnit.boss1.layoutShared.buffDurationBarDirection		@1514	@1653	@6083:lane%2Ebuff%2Eauras3-duration-bar-direction	@6179	@5080	@6220	@5064,831,8,9,27,15,6,1454,151,732,7,315,339,25,6,5085,6079,5161,5461|@574
-@6055	@1652	@25	auras3.perUnit.boss1.layoutShared.debuffDurationBarDirection		@1536	@1653	@6083:lane%2Edebuff%2Eauras3-duration-bar-direction	@6181	@5080	@6221	@5064,831,8,9,27,22,6,1454,151,732,21,315,339,25,6,5085,6079,5161,5463|@574
+@6055	@5451	@62	boss.hpTextMouseoverFadeOut		@857	@5452	@6091:hp%2Emouseover%2Efadeout	@138	@2059	@6217	@3295,138,147,3522,5454,150,138,2206,398,1283,5064,831,62,831,5455|@574
+@6055	@5451	@62	boss.nameTextMouseoverFadeOut		@5141	@5452	@6091:name%2Emouseover%2Efadeout	@138	@2059	@6218	@3295,138,975,3522,5454,975,2594,326,112,2206,398,1283,5064,831,62,831,5457|@574
+@6055	@5451	@62	boss.powerTextMouseoverFadeOut		@5266	@5452	@6091:power%2Emouseover%2Efadeout	@138	@2059	@6219	@3295,138,157,3522,5454,157,138,2206,398,1283,5064,831,62,831,5459|@574
+@6055	@1652	@25	auras3.perUnit.boss1.layoutShared.buffDurationBarDirection		@1514	@1653	@6083:lane%2Ebuff%2Eauras3-duration-bar-direction	@6179	@5080	@6220	@5064,831,8,9,27,15,6,1454,151,732,7,315,339,25,6,5085,6079,5161,5461|@575
+@6055	@1652	@25	auras3.perUnit.boss1.layoutShared.debuffDurationBarDirection		@1536	@1653	@6083:lane%2Edebuff%2Eauras3-duration-bar-direction	@6181	@5080	@6221	@5064,831,8,9,27,22,6,1454,151,732,21,315,339,25,6,5085,6079,5161,5463|@575
 @6055	@2411	@3	boss.portraitFillBorder		@1126	@2412	@6058:portraitfillborder	@1128	@2059	@6222	@3295,1128,2414,315,71,2373,16,346,5064,831,3,831,2414|@1
-@6055	@5465	@25	boss.verticalFillBars		@3609	@5466	@6056:fill_direction	@5062			@3295,2270,315,732,150,151,5064,831,25,831,5467|@575
-@6055	@2415	@25	boss.healthEdgeStyle		@3609	@2417	@6056:health_edge_style	@5062			@3295,2270,150,1971,9,150,151,315,1971,5064,831,25,831,2419|@576
+@6055	@5465	@25	boss.verticalFillBars		@3609	@5466	@6056:fill_direction	@5062			@3295,2270,315,732,150,151,5064,831,25,831,5467|@576
+@6055	@2415	@25	boss.healthEdgeStyle		@3609	@2417	@6056:health_edge_style	@5062			@3295,2270,150,1971,9,150,151,315,1971,5064,831,25,831,2419|@577
 @6055	@5468	@3			@5088	@1690	@6063:filters%2Eenabled	@8	@5080	@6223	@5064,831,8,51,1569,1690,232,51,1569,226,3|@1
 @6055	@5470	@3	boss.portraitDragonFlip		@1126	@5471	@6058:portraitdragonflip	@1128	@5135	@6224	@3295,1128,5473,5474,5138,317,158,316,5064,831,3,831,5473|@1
 @6055	@5475	@3	boss.portraitFlip		@1126	@5476	@6058:portraitflip	@1128	@5135	@6225	@3295,1128,5478,5474,1128,317,158,316,5064,831,3,831,5478|@1
 @6055	@5479	@3			@5108	@5480	@6069:followframealpha	@5110	@5111	@6226	@5064,831,3295,184,238,5482,184,226,4286,16,2245,3|@1
-@6055	@5483	@3	boss.useBlizzardFrame		@5188	@5484	@6056:force_blizzard_frame	@5062			@3295,2270,5485,11,16,2192,16,5485,11,16,43,5064,831,3,831,5486|@577
-@6055	@2420	@62	boss.hpBarAlpha		@5205	@332	@6107:hpbaralpha	@2245	@5206	@6227	@3295,2245,2422,151,171,332,5064,831,62,831,2422|@578
-@6055	@2420	@62	boss.powerBarAlpha		@5205	@332	@6107:powerbaralpha	@2245	@5206	@6228	@3295,2245,5489,151,171,332,5064,831,62,831,5489|@579
-@6055	@336	@25	general.bossCastTimeFormat		@3648	@337	@6073:detail%2Emsuf2_castbar_time_format	@854	@2059	@6229	@3295,854,5130,5120,854,669,337,5064,831,25,166,6230|@676
+@6055	@5483	@3	boss.useBlizzardFrame		@5188	@5484	@6056:force_blizzard_frame	@5062			@3295,2270,5485,11,16,2192,16,5485,11,16,43,5064,831,3,831,5486|@578
+@6055	@2420	@62	boss.hpBarAlpha		@5205	@332	@6107:hpbaralpha	@2245	@5206	@6227	@3295,2245,2422,151,171,332,5064,831,62,831,2422|@579
+@6055	@2420	@62	boss.powerBarAlpha		@5205	@332	@6107:powerbaralpha	@2245	@5206	@6228	@3295,2245,5489,151,171,332,5064,831,62,831,5489|@580
+@6055	@336	@25	general.bossCastTimeFormat		@3648	@337	@6073:detail%2Emsuf2_castbar_time_format	@854	@2059	@6229	@3295,854,5130,5120,854,669,337,5064,831,25,166,6230|@677
 @6055	@345	@62			@5088	@346	@6063:layout%2Espacing	@8	@5080	@6231	@5064,831,8,51,1569,148,1661,51,1569,226,346,62|@1
-@6055	@345	@62	auras3.perUnit.boss1.layout.buffSpacing		@1514	@346	@6067:lane%2Ebuff%2Elayout%2Espacing	@8	@5080	@6232	@5064,831,8,3295,1519,27,15,148,1661,7,346,62,6,5085,6079,148,5494|@521
-@6055	@345	@62	auras3.perUnit.boss1.layout.debuffSpacing		@1536	@346	@6067:lane%2Edebuff%2Elayout%2Espacing	@8	@5080	@6233	@5064,831,8,3295,1519,27,22,148,1661,21,346,62,6,5085,6079,148,5496|@521
-@6055	@977	@3	boss.statusGhostTextEnabled		@977	@978	@6060:indicator%2Estatusghosttext	@5072	@5073	@6234	@5064,831,3295,768,833,2073,979,138,3,831,980|@511
+@6055	@345	@62	auras3.perUnit.boss1.layout.buffSpacing		@1514	@346	@6067:lane%2Ebuff%2Elayout%2Espacing	@8	@5080	@6232	@5064,831,8,3295,1519,27,15,148,1661,7,346,62,6,5085,6079,148,5494|@522
+@6055	@345	@62	auras3.perUnit.boss1.layout.debuffSpacing		@1536	@346	@6067:lane%2Edebuff%2Elayout%2Espacing	@8	@5080	@6233	@5064,831,8,3295,1519,27,22,148,1661,21,346,62,6,5085,6079,148,5496|@522
+@6055	@977	@3	boss.statusGhostTextEnabled		@977	@978	@6060:indicator%2Estatusghosttext	@5072	@5073	@6234	@5064,831,3295,768,833,2073,979,138,3,831,980|@512
 @6055	@1664	@32	menu.auraLinks		@1514	@1665	@6067:open-aura-style				@5064,831,8,3295,1519,35,12,9,7,1666,12,10,32,56,57|@107
-@6055	@5498	@3	boss.portraitBlizzardCorner		@1126	@5499	@6058:portraitblizzardcorner	@1128	@5135	@6235	@3295,1128,5501,5502,1995,5503,5064,831,3,831,5501|@565
+@6055	@5498	@3	boss.portraitBlizzardCorner		@1126	@5499	@6058:portraitblizzardcorner	@1128	@5135	@6235	@3295,1128,5501,5502,1995,5503,5064,831,3,831,5501|@566
 @6055	@5504	@3			@5108	@3457	@6069:gradientenabled	@5110	@5111	@6236	@5064,831,3295,184,238,5506,184,226,3457,3|@1
-@6055	@5507	@3			@5088	@5508	@6063:reminder%2Edesaturate	@5289	@5080	@6237	@5064,831,8,51,1569,5291,5510,51,1569,226,5511,398,5512,3|@581
-@6055	@1933	@25	boss.unitDispelSymbolGrowth		@1929	@1934	@6093:symbol%2Eunitdispelsymbolgrowth	@5150			@3295,1624,377,5513,1624,28,1934,5064,831,25,831,5513|@582
+@6055	@5507	@3			@5088	@5508	@6063:reminder%2Edesaturate	@5289	@5080	@6237	@5064,831,8,51,1569,5291,5510,51,1569,226,5511,398,5512,3|@582
+@6055	@1933	@25	boss.unitDispelSymbolGrowth		@1929	@1934	@6093:symbol%2Eunitdispelsymbolgrowth	@5150			@3295,1624,377,5513,1624,28,1934,5064,831,25,831,5513|@583
 @6055	@1671	@25			@5088	@1672	@6063:layout%2Egrowth	@8	@5080	@6238	@5064,831,8,51,1569,148,1672,51,1569,226,25|@1
-@6055	@1671	@25	auras3.perUnit.boss1.layoutShared.buffGrowthX		@1514	@1672	@6067:lane%2Ebuff%2Elayout%2Egrowth	@8	@5080	@6239	@5064,831,8,3295,1519,27,15,148,1672,7,25,6,5085,6079,5161,5516|@583
-@6055	@1671	@25	auras3.perUnit.boss1.layoutShared.debuffGrowthX		@1536	@1672	@6067:lane%2Edebuff%2Elayout%2Egrowth	@8	@5080	@6240	@5064,831,8,3295,1519,27,22,148,1672,21,25,6,5085,6079,5161,5518|@583
-@6055	@5519	@25			@5108	@5520	@6069:motion	@5110	@5111	@6241	@5064,831,3295,184,238,4843,184,226,147,151,164,25|@584
+@6055	@1671	@25	auras3.perUnit.boss1.layoutShared.buffGrowthX		@1514	@1672	@6067:lane%2Ebuff%2Elayout%2Egrowth	@8	@5080	@6239	@5064,831,8,3295,1519,27,15,148,1672,7,25,6,5085,6079,5161,5516|@584
+@6055	@1671	@25	auras3.perUnit.boss1.layoutShared.debuffGrowthX		@1536	@1672	@6067:lane%2Edebuff%2Elayout%2Egrowth	@8	@5080	@6240	@5064,831,8,3295,1519,27,22,148,1672,21,25,6,5085,6079,5161,5518|@584
+@6055	@5519	@25			@5108	@5520	@6069:motion	@5110	@5111	@6241	@5064,831,3295,184,238,4843,184,226,147,151,164,25|@585
 @6055	@5522	@62			@5108	@5523	@6069:healththreshold	@5110	@5111	@6242	@5064,831,3295,184,238,5525,184,226,147,222,62|@1
-@6055	@2507	@25	boss.healthGainStyle		@3609	@2508	@6056:health_gain_style	@5062			@3295,2270,150,491,9,150,151,2508,5064,831,25,831,2510|@585
-@6055	@5526	@25	boss.healthBarTexture		@3609	@5527	@6056:health_texture	@5062			@5064,831,3295,2270,150,184,150,151,150,151,184,25,831,5528|@566
-@6055	@5529	@25	boss.healthColorMode		@3609	@5530	@6056:health_color_mode	@5062			@3295,2270,150,224,339,150,151,150,224,5531,5064,831,25,831,4350|@586
-@6055	@2513	@25	boss.healthLossStyle		@3609	@2514	@6056:health_loss_style	@5062			@3295,2270,150,2301,9,150,151,5064,831,25,831,2516|@587
-@6055	@366	@62	auras3.perUnit.boss1.layout.buffDurationBarHeight		@1514	@288	@6083:lane%2Ebuff%2Edurationbarheight	@6179	@5080	@6243	@5064,831,8,9,27,15,1680,7,288,62,6,5085,6079,148,5533|@588
-@6055	@366	@62	auras3.perUnit.boss1.layout.debuffDurationBarHeight		@1536	@288	@6083:lane%2Edebuff%2Edurationbarheight	@6181	@5080	@6244	@5064,831,8,9,27,22,1680,21,288,62,6,5085,6079,148,5535|@588
-@6055	@366	@62	general.bossCastbarHeight		@851	@288	@6073:height	@854	@2059	@6245	@3295,854,288,5064,831,62,166,6246|@524
+@6055	@2507	@25	boss.healthGainStyle		@3609	@2508	@6056:health_gain_style	@5062			@3295,2270,150,491,9,150,151,2508,5064,831,25,831,2510|@586
+@6055	@5526	@25	boss.healthBarTexture		@3609	@5527	@6056:health_texture	@5062			@5064,831,3295,2270,150,184,150,151,150,151,184,25,831,5528|@567
+@6055	@5529	@25	boss.healthColorMode		@3609	@5530	@6056:health_color_mode	@5062			@3295,2270,150,224,339,150,151,150,224,5531,5064,831,25,831,4350|@587
+@6055	@2513	@25	boss.healthLossStyle		@3609	@2514	@6056:health_loss_style	@5062			@3295,2270,150,2301,9,150,151,5064,831,25,831,2516|@588
+@6055	@366	@62	auras3.perUnit.boss1.layout.buffDurationBarHeight		@1514	@288	@6083:lane%2Ebuff%2Edurationbarheight	@6179	@5080	@6243	@5064,831,8,9,27,15,1680,7,288,62,6,5085,6079,148,5533|@589
+@6055	@366	@62	auras3.perUnit.boss1.layout.debuffDurationBarHeight		@1536	@288	@6083:lane%2Edebuff%2Edurationbarheight	@6181	@5080	@6244	@5064,831,8,9,27,22,1680,21,288,62,6,5085,6079,148,5535|@589
+@6055	@366	@62	general.bossCastbarHeight		@851	@288	@6073:height	@854	@2059	@6245	@3295,854,288,5064,831,62,166,6246|@525
 @6055	@5538	@62			@5108	@5539	@6069:height	@5110	@5111	@6247	@5064,831,3295,184,238,288,184,226,288,1650,1551,62|@1
 @6055	@2526	@62	boss.portraitHeight		@1126	@2527	@6058:portraitheight	@1128	@2059	@6248	@3295,1128,2529,288,1306,5064,831,62,831,2529|@1
-@6055	@1687	@3			@5088	@1688	@6063:filters%2Ehide-permanent	@8	@5080	@6249	@5064,831,8,51,1569,1690,14,1691,51,1569,226,3|@590
-@6055	@1687	@3	auras3.perUnit.boss1.blacklist.buffs.hidePermanent		@1514	@1688	@6067:lane%2Ebuff%2Efilters%2Ehide-permanent	@8	@5080	@6250	@5064,831,8,3295,1519,27,15,1690,14,1691,7,3,6,5085,6079,1522,7,5544|@591
-@6055	@1687	@3	auras3.perUnit.boss1.blacklist.debuffs.hidePermanent		@1536	@1688	@6067:lane%2Edebuff%2Efilters%2Ehide-permanent	@8	@5080	@6251	@5064,831,8,3295,1519,27,22,1690,14,1691,21,3,6,5085,6079,1522,21,5544|@591
+@6055	@1687	@3			@5088	@1688	@6063:filters%2Ehide-permanent	@8	@5080	@6249	@5064,831,8,51,1569,1690,14,1691,51,1569,226,3|@591
+@6055	@1687	@3	auras3.perUnit.boss1.blacklist.buffs.hidePermanent		@1514	@1688	@6067:lane%2Ebuff%2Efilters%2Ehide-permanent	@8	@5080	@6250	@5064,831,8,3295,1519,27,15,1690,14,1691,7,3,6,5085,6079,1522,7,5544|@592
+@6055	@1687	@3	auras3.perUnit.boss1.blacklist.debuffs.hidePermanent		@1536	@1688	@6067:lane%2Edebuff%2Efilters%2Ehide-permanent	@8	@5080	@6251	@5064,831,8,3295,1519,27,22,1690,14,1691,21,3,6,5085,6079,1522,21,5544|@592
 @6055	@5546	@3	boss.powerHideMissingResource		@215	@5547	@6123:powerhidemissingresource	@5247			@3295,157,5548,157,151,14,431,124,4915,5549,5064,831,3,831,5548|@20
-@6055	@6252	@25	general.bossTargetHighlightStyle		@5246	@6253	@6100:style	@6099			@3295,831,635,1678,9,3392,2594,3523,5064,831,25,166,6254|@677
-@6055	@5550	@3	boss.loadCondHideInHousing		@2533	@2543	@6255:loadcondhideinhousing	@5551			@3295,3170,5049,5553,397,2543,5064,831,3,831,5553|@592
-@6055	@1704	@62			@5088	@1705	@6063:appearance%2Eicon-zoom	@5554	@5080	@6256	@5064,831,8,51,1569,10,28,1707,51,1569,226,62|@593
-@6055	@1704	@62	auras3.perUnit.boss1.layout.buffIconZoom		@1514	@1705	@6083:lane%2Ebuff%2Eiconzoom	@6157	@5080	@6257	@5064,831,8,9,27,15,1711,7,28,1707,62,6,5085,6079,148,5557|@594
-@6055	@1704	@62	auras3.perUnit.boss1.layout.debuffIconZoom		@1536	@1705	@6083:lane%2Edebuff%2Eiconzoom	@6159	@5080	@6258	@5064,831,8,9,27,22,1711,21,28,1707,62,6,5085,6079,148,5559|@594
-@6055	@5560	@62	auras3.perUnit.boss1.layout.buffIconHeightPercent		@1514	@5561	@6067:lane%2Ebuff%2Elayout%2Eicon-height	@8	@5080	@6259	@5064,831,8,3295,1519,27,15,148,28,288,7,28,288,376,62,6,5085,6079,148,5563|@521
-@6055	@5560	@62	auras3.perUnit.boss1.layout.debuffIconHeightPercent		@1536	@5561	@6067:lane%2Edebuff%2Elayout%2Eicon-height	@8	@5080	@6260	@5064,831,8,3295,1519,27,22,148,28,288,21,28,288,376,62,6,5085,6079,148,5565|@521
-@6055	@5566	@62	auras3.perUnit.boss1.layout.buffIconOpacityPercent		@1514	@5567	@6067:lane%2Ebuff%2Elayout%2Eicon-opacity	@8	@5080	@6261	@5064,831,8,3295,1519,27,15,148,28,171,7,28,171,376,62,6,5085,6079,148,5569|@521
-@6055	@5566	@62	auras3.perUnit.boss1.layout.debuffIconOpacityPercent		@1536	@5567	@6067:lane%2Edebuff%2Elayout%2Eicon-opacity	@8	@5080	@6262	@5064,831,8,3295,1519,27,22,148,28,171,21,28,171,376,62,6,5085,6079,148,5571|@521
-@6055	@1937	@25	boss.unitDispelSymbolStyle		@1929	@1938	@6093:symbol%2Eunitdispelsymbolstyle	@5150			@3295,1624,377,5572,1624,28,28,1557,5064,831,25,831,5572|@595
-@6055	@1708	@62	general.bossCastIconZoom		@5242	@1705	@6073:detail%2Emsuf2_castbar_icon_zoom	@854	@2059	@6263	@3295,854,5130,5120,854,28,1707,5064,831,62,166,6264|@670
+@6055	@6252	@25	general.bossTargetHighlightStyle		@5246	@6253	@6100:style	@6099			@3295,831,635,1678,9,3392,2594,3523,5064,831,25,166,6254|@678
+@6055	@5550	@3	boss.loadCondHideInHousing		@2533	@2543	@6255:loadcondhideinhousing	@5551			@3295,3170,5049,5553,397,2543,5064,831,3,831,5553|@593
+@6055	@1704	@62			@5088	@1705	@6063:appearance%2Eicon-zoom	@5554	@5080	@6256	@5064,831,8,51,1569,10,28,1707,51,1569,226,62|@594
+@6055	@1704	@62	auras3.perUnit.boss1.layout.buffIconZoom		@1514	@1705	@6083:lane%2Ebuff%2Eiconzoom	@6157	@5080	@6257	@5064,831,8,9,27,15,1711,7,28,1707,62,6,5085,6079,148,5557|@595
+@6055	@1704	@62	auras3.perUnit.boss1.layout.debuffIconZoom		@1536	@1705	@6083:lane%2Edebuff%2Eiconzoom	@6159	@5080	@6258	@5064,831,8,9,27,22,1711,21,28,1707,62,6,5085,6079,148,5559|@595
+@6055	@5560	@62	auras3.perUnit.boss1.layout.buffIconHeightPercent		@1514	@5561	@6067:lane%2Ebuff%2Elayout%2Eicon-height	@8	@5080	@6259	@5064,831,8,3295,1519,27,15,148,28,288,7,28,288,376,62,6,5085,6079,148,5563|@522
+@6055	@5560	@62	auras3.perUnit.boss1.layout.debuffIconHeightPercent		@1536	@5561	@6067:lane%2Edebuff%2Elayout%2Eicon-height	@8	@5080	@6260	@5064,831,8,3295,1519,27,22,148,28,288,21,28,288,376,62,6,5085,6079,148,5565|@522
+@6055	@5566	@62	auras3.perUnit.boss1.layout.buffIconOpacityPercent		@1514	@5567	@6067:lane%2Ebuff%2Elayout%2Eicon-opacity	@8	@5080	@6261	@5064,831,8,3295,1519,27,15,148,28,171,7,28,171,376,62,6,5085,6079,148,5569|@522
+@6055	@5566	@62	auras3.perUnit.boss1.layout.debuffIconOpacityPercent		@1536	@5567	@6067:lane%2Edebuff%2Elayout%2Eicon-opacity	@8	@5080	@6262	@5064,831,8,3295,1519,27,22,148,28,171,21,28,171,376,62,6,5085,6079,148,5571|@522
+@6055	@1937	@25	boss.unitDispelSymbolStyle		@1929	@1938	@6093:symbol%2Eunitdispelsymbolstyle	@5150			@3295,1624,377,5572,1624,28,28,1557,5064,831,25,831,5572|@596
+@6055	@1708	@62	general.bossCastIconZoom		@5242	@1705	@6073:detail%2Emsuf2_castbar_icon_zoom	@854	@2059	@6263	@3295,854,5130,5120,854,28,1707,5064,831,62,166,6264|@671
 @6055	@5575	@3			@5088	@5576	@6063:filters%2Eonlyimportant	@8	@5080	@6265	@5064,831,8,51,1569,1690,5578,51,1569,226,5576,3|@1
-@6055	@5579	@3	boss.loadCondHideInCombat		@2533	@5580	@6255:loadcondhideincombat	@5551			@3295,3170,5049,5581,397,1174,400,5064,831,3,831,5581|@596
-@6055	@5582	@3	boss.loadCondHideInGroup		@2533	@5583	@6255:loadcondhideingroup	@5551			@3295,3170,5049,5584,397,1174,55,5064,831,3,831,5584|@596
-@6055	@5585	@3	boss.loadCondHideInInstance		@2533	@5586	@6255:loadcondhideininstance	@5551			@3295,3170,5049,5587,397,1174,5588,5064,831,3,831,5587|@596
-@6055	@5589	@3	boss.loadCondHideInVehicle		@2533	@5590	@6255:loadcondhideinvehicle	@5551			@3295,3170,5049,5591,397,1174,5592,5064,831,3,831,5591|@596
-@6055	@5593	@62	boss.portraitInnerShadow		@1126	@5594	@6058:portraitinnershadow	@1128	@5135	@6266	@3295,1128,5596,5597,93,3288,5064,831,62,831,5596|@597
+@6055	@5579	@3	boss.loadCondHideInCombat		@2533	@5580	@6255:loadcondhideincombat	@5551			@3295,3170,5049,5581,397,1174,400,5064,831,3,831,5581|@597
+@6055	@5582	@3	boss.loadCondHideInGroup		@2533	@5583	@6255:loadcondhideingroup	@5551			@3295,3170,5049,5584,397,1174,55,5064,831,3,831,5584|@597
+@6055	@5585	@3	boss.loadCondHideInInstance		@2533	@5586	@6255:loadcondhideininstance	@5551			@3295,3170,5049,5587,397,1174,5588,5064,831,3,831,5587|@597
+@6055	@5589	@3	boss.loadCondHideInVehicle		@2533	@5590	@6255:loadcondhideinvehicle	@5551			@3295,3170,5049,5591,397,1174,5592,5064,831,3,831,5591|@597
+@6055	@5593	@62	boss.portraitInnerShadow		@1126	@5594	@6058:portraitinnershadow	@1128	@5135	@6266	@3295,1128,5596,5597,93,3288,5064,831,62,831,5596|@598
 @6055	@2589	@3	boss.alphaExcludePredictionBars		@5205	@2590	@6107:alpha_exclude_prediction_bars	@2245	@5206	@6267	@3295,2245,70,2396,642,129,151,171,2587,2593,2594,642,1899,5064,831,3,831,2592|@1
-@6055	@5599	@3	boss.portraitDragonInInstances		@1126	@5600	@6058:portraitdragonininstances	@1128	@5135	@6268	@3295,1128,5602,2587,3855,5603,1174,5604,5064,831,3,831,5602|@598
+@6055	@5599	@3	boss.portraitDragonInInstances		@1126	@5600	@6058:portraitdragonininstances	@1128	@5135	@6268	@3295,1128,5602,2587,3855,5603,1174,5604,5064,831,3,831,5602|@599
 @6055	@2595	@3	boss.alphaExcludeTextPortrait		@5205	@2596	@6107:alpha_exclude_text_portrait	@2245	@5206	@6269	@3295,2245,70,2396,138,1128,151,171,2587,138,2594,1128,1899,5064,831,3,831,2598|@1
-@6055	@5606	@62			@5088	@5607	@6063:appearance%2Estyle-padding	@5554	@5080	@6270	@5064,831,8,51,1569,10,9,5609,51,1569,226,27,5609,62|@599
-@6055	@5606	@62	auras3.perUnit.boss1.layout.buffStylePadding		@1514	@5607	@6083:lane%2Ebuff%2Estylepadding	@6157	@5080	@6271	@5064,831,8,9,27,15,5611,7,27,5609,62,6,5085,6079,148,5612|@594
-@6055	@5606	@62	auras3.perUnit.boss1.layout.debuffStylePadding		@1536	@5607	@6083:lane%2Edebuff%2Estylepadding	@6159	@5080	@6272	@5064,831,8,9,27,22,5611,21,27,5609,62,6,5085,6079,148,5614|@594
-@6055	@1715	@62			@5088	@1716	@6063:effect%2Elayer	@5298	@5080	@6273	@5064,831,8,51,1569,614,238,51,1569,226,238,1650,1651,62|@545
+@6055	@5606	@62			@5088	@5607	@6063:appearance%2Estyle-padding	@5554	@5080	@6270	@5064,831,8,51,1569,10,9,5609,51,1569,226,27,5609,62|@600
+@6055	@5606	@62	auras3.perUnit.boss1.layout.buffStylePadding		@1514	@5607	@6083:lane%2Ebuff%2Estylepadding	@6157	@5080	@6271	@5064,831,8,9,27,15,5611,7,27,5609,62,6,5085,6079,148,5612|@595
+@6055	@5606	@62	auras3.perUnit.boss1.layout.debuffStylePadding		@1536	@5607	@6083:lane%2Edebuff%2Estylepadding	@6159	@5080	@6272	@5064,831,8,9,27,22,5611,21,27,5609,62,6,5085,6079,148,5614|@595
+@6055	@1715	@62			@5088	@1716	@6063:effect%2Elayer	@5298	@5080	@6273	@5064,831,8,51,1569,614,238,51,1569,226,238,1650,1651,62|@546
 @6055	@1715	@62			@5088	@1716	@6063:layout%2Elayer	@8	@5080	@6274	@5064,831,8,51,1569,148,238,51,1569,226,238,1650,1651,62|@1
 @6055	@1715	@62			@5108	@1716	@6069:level	@5110	@5111	@6275	@5064,831,3295,184,238,237,184,226,238,1650,1651,62|@1
-@6055	@1715	@62	auras3.perUnit.boss1.layout.buffLayer		@1514	@1716	@6067:lane%2Ebuff%2Elayout%2Elayer	@8	@5080	@6276	@5064,831,8,3295,1519,27,15,148,238,7,238,1650,1651,62,6,5085,6079,148,5626|@521
-@6055	@1715	@62	auras3.perUnit.boss1.layout.debuffLayer		@1536	@1716	@6067:lane%2Edebuff%2Elayout%2Elayer	@8	@5080	@6277	@5064,831,8,3295,1519,27,22,148,238,21,238,1650,1651,62,6,5085,6079,148,5628|@521
-@6055	@1715	@62	boss.hpTextLayer		@857	@1716	@6091:advanced%2Ehptextlayer	@138	@2059	@6278	@3295,138,123,5619,150,138,238,1650,1651,5064,831,62,831,5619|@600
-@6055	@1715	@62	boss.nameTextLayer		@5141	@1716	@6091:advanced%2Enametextlayer	@138	@2059	@6279	@3295,138,123,2602,975,2594,326,112,238,1650,1651,5064,831,62,831,2602|@601
+@6055	@1715	@62	auras3.perUnit.boss1.layout.buffLayer		@1514	@1716	@6067:lane%2Ebuff%2Elayout%2Elayer	@8	@5080	@6276	@5064,831,8,3295,1519,27,15,148,238,7,238,1650,1651,62,6,5085,6079,148,5626|@522
+@6055	@1715	@62	auras3.perUnit.boss1.layout.debuffLayer		@1536	@1716	@6067:lane%2Edebuff%2Elayout%2Elayer	@8	@5080	@6277	@5064,831,8,3295,1519,27,22,148,238,21,238,1650,1651,62,6,5085,6079,148,5628|@522
+@6055	@1715	@62	boss.hpTextLayer		@857	@1716	@6091:advanced%2Ehptextlayer	@138	@2059	@6278	@3295,138,123,5619,150,138,238,1650,1651,5064,831,62,831,5619|@601
+@6055	@1715	@62	boss.nameTextLayer		@5141	@1716	@6091:advanced%2Enametextlayer	@138	@2059	@6279	@3295,138,123,2602,975,2594,326,112,238,1650,1651,5064,831,62,831,2602|@602
 @6055	@1715	@62	boss.portraitLevelOffset		@1126	@1716	@6058:portraitleveloffset	@1128	@2059	@6280	@3295,1128,2605,238,1650,1651,5064,831,62,831,2605|@194
-@6055	@1715	@62	boss.powerTextLayer		@5266	@1716	@6091:advanced%2Epowertextlayer	@138	@2059	@6281	@3295,138,123,561,157,138,238,1650,1651,5064,831,62,831,561|@602
+@6055	@1715	@62	boss.powerTextLayer		@5266	@1716	@6091:advanced%2Epowertextlayer	@138	@2059	@6281	@3295,138,123,561,157,138,238,1650,1651,5064,831,62,831,561|@603
 @6055	@1715	@62	boss.unitDispelSymbolLayer		@1929	@1716	@6093:symbol%2Eunitdispelsymbollayer	@5150			@3295,1624,377,5624,1624,28,238,1650,1651,5064,831,62,831,5624|@1
-@6055	@1715	@62	general.bossCastFrameLevelOffset		@851	@1716	@6073:frame_layer	@854	@2059	@6282	@3295,854,16,238,238,1650,1651,5064,831,62,166,6283|@678
-@6055	@1715	@62	general.bossCastIconFrameLevelOffset		@5242	@1716	@6073:detail%2Emsuf2_castbar_icon_layer	@854	@2059	@6284	@3295,854,5130,5120,854,28,238,238,1650,1651,5064,831,62,166,6285|@679
+@6055	@1715	@62	general.bossCastFrameLevelOffset		@851	@1716	@6073:frame_layer	@854	@2059	@6282	@3295,854,16,238,238,1650,1651,5064,831,62,166,6283|@679
+@6055	@1715	@62	general.bossCastIconFrameLevelOffset		@5242	@1716	@6073:detail%2Emsuf2_castbar_icon_layer	@854	@2059	@6284	@3295,854,5130,5120,854,28,238,238,1650,1651,5064,831,62,166,6285|@680
 @6055	@1040	@32			@5108	@317	@6069:gradient_direction%2Eleft	@5110	@5111	@6286	@5064,831,3295,184,238,3457,732,317,184,226,32|@1
-@6055	@5634	@3	boss.levelIndicatorDifficultyColor		@1049	@5635	@6060:level%2Edifficulty_color	@5072	@2059	@6287	@5064,831,3295,768,237,2037,224,237,138,237,2037,260,3,831,5637|@606
-@6055	@1049	@3	boss.showLevelIndicator		@1049	@1050	@6060:indicator%2Elevel	@5072	@5073	@6288	@5064,831,3295,768,833,237,237,138,3,831,1051|@542
-@6055	@5639	@62	general.bossCastSpellNameMaxWidth		@3645	@5640	@6073:spell_text_manual_width	@854	@2059	@6289	@3295,854,1310,138,273,269,854,138,273,138,269,5064,831,62,166,6290|@680
-@6055	@5643	@62	general.bossCastbarWidth		@851	@5644	@6073:manual_width	@854	@2059	@6291	@3295,854,273,269,5064,831,62,166,6292|@524
-@6055	@5647	@3	auras3.perUnit.boss1.layoutShared.buffShowStealable		@1514	@5648	@6083:lane%2Ebuff%2Eshowstealable	@6157	@5080	@6293	@5064,831,8,9,27,15,5650,7,128,5651,7,3,6,5085,6079,5161,5652|@548
-@6055	@6294	@62	boss.bossTargetIndicatorOffsetX		@5246	@6295	@6100:bosstargetindicatoroffsetx	@6099			@3295,831,635,1678,6296,3392,2594,3523,1193,524,5064,831,62,831,6296|@681
-@6055	@6297	@62	boss.bossTargetIndicatorOffsetY		@5246	@6298	@6100:bosstargetindicatoroffsety	@6099			@3295,831,635,1678,6299,3392,2594,3523,1193,532,5064,831,62,831,6299|@681
-@6055	@6300	@25	boss.bossTargetIndicatorAnchor		@5246	@6301	@6100:bosstargetindicatoranchor	@6099			@3295,831,635,1678,6302,3392,2594,3523,1193,139,5064,831,25,831,6302|@682
-@6055	@6303	@25	boss.bossTargetIndicatorLayout		@5246	@6304	@6100:bosstargetindicatorlayout	@6099			@3295,831,635,1678,6305,3392,2594,3523,1193,148,5064,831,25,831,6305|@683
-@6055	@6306	@62	boss.bossTargetIndicatorSize		@5246	@6307	@6100:bosstargetindicatorsize	@6099			@3295,831,635,1678,6308,3392,2594,3523,1193,112,5064,831,62,831,6308|@684
+@6055	@5634	@3	boss.levelIndicatorDifficultyColor		@1049	@5635	@6060:level%2Edifficulty_color	@5072	@2059	@6287	@5064,831,3295,768,237,2037,224,237,138,237,2037,260,3,831,5637|@607
+@6055	@1049	@3	boss.showLevelIndicator		@1049	@1050	@6060:indicator%2Elevel	@5072	@5073	@6288	@5064,831,3295,768,833,237,237,138,3,831,1051|@543
+@6055	@5639	@62	general.bossCastSpellNameMaxWidth		@3645	@5640	@6073:spell_text_manual_width	@854	@2059	@6289	@3295,854,1310,138,273,269,854,138,273,138,269,5064,831,62,166,6290|@681
+@6055	@5643	@62	general.bossCastbarWidth		@851	@5644	@6073:manual_width	@854	@2059	@6291	@3295,854,273,269,5064,831,62,166,6292|@525
+@6055	@5647	@3	auras3.perUnit.boss1.layoutShared.buffShowStealable		@1514	@5648	@6083:lane%2Ebuff%2Eshowstealable	@6157	@5080	@6293	@5064,831,8,9,27,15,5650,7,128,5651,7,3,6,5085,6079,5161,5652|@549
+@6055	@6294	@62	boss.bossTargetIndicatorOffsetX		@5246	@6295	@6100:bosstargetindicatoroffsetx	@6099			@3295,831,635,1678,6296,3392,2594,3523,1193,524,5064,831,62,831,6296|@682
+@6055	@6297	@62	boss.bossTargetIndicatorOffsetY		@5246	@6298	@6100:bosstargetindicatoroffsety	@6099			@3295,831,635,1678,6299,3392,2594,3523,1193,532,5064,831,62,831,6299|@682
+@6055	@6300	@25	boss.bossTargetIndicatorAnchor		@5246	@6301	@6100:bosstargetindicatoranchor	@6099			@3295,831,635,1678,6302,3392,2594,3523,1193,139,5064,831,25,831,6302|@683
+@6055	@6303	@25	boss.bossTargetIndicatorLayout		@5246	@6304	@6100:bosstargetindicatorlayout	@6099			@3295,831,635,1678,6305,3392,2594,3523,1193,148,5064,831,25,831,6305|@684
+@6055	@6306	@62	boss.bossTargetIndicatorSize		@5246	@6307	@6100:bosstargetindicatorsize	@6099			@3295,831,635,1678,6308,3392,2594,3523,1193,112,5064,831,62,831,6308|@685
 @6055	@1720	@62			@5088	@1721	@6063:layout%2Emax	@8	@5080	@6309	@5064,831,8,51,1569,148,1721,51,1569,226,62|@1
-@6055	@1720	@62	auras3.perUnit.boss1.layoutShared.maxBuffs		@1514	@1721	@6067:lane%2Ebuff%2Elayout%2Emax-icons	@8	@5080	@6310	@5064,831,8,3295,1519,27,15,148,1721,811,7,62,6,5085,6079,5161,5655|@608
-@6055	@1720	@62	auras3.perUnit.boss1.layoutShared.maxDebuffs		@1536	@1721	@6067:lane%2Edebuff%2Elayout%2Emax-icons	@8	@5080	@6311	@5064,831,8,3295,1519,27,22,148,1721,811,21,62,6,5085,6079,5161,5657|@609
-@6055	@5658	@62	auras3.customContainers.perUnit.boss.items.4.portraitMaxIcons		@5078	@5659	@6063:target-dots%2Eportrait-max-icons	@8	@5080	@6312	@5064,831,8,51,1569,635,3273,1128,1721,811,3273,43,635,1721,1128,811,62,6,5084,5085,831,5086,3121,5661|@610
-@6055	@5662	@62			@5088	@5663	@6063:filters%2Emax-duration	@8	@5080	@6313	@5064,831,8,51,1569,1690,1721,1454,51,1569,226,3516,1454,62|@611
+@6055	@1720	@62	auras3.perUnit.boss1.layoutShared.maxBuffs		@1514	@1721	@6067:lane%2Ebuff%2Elayout%2Emax-icons	@8	@5080	@6310	@5064,831,8,3295,1519,27,15,148,1721,811,7,62,6,5085,6079,5161,5655|@609
+@6055	@1720	@62	auras3.perUnit.boss1.layoutShared.maxDebuffs		@1536	@1721	@6067:lane%2Edebuff%2Elayout%2Emax-icons	@8	@5080	@6311	@5064,831,8,3295,1519,27,22,148,1721,811,21,62,6,5085,6079,5161,5657|@610
+@6055	@5658	@62	auras3.customContainers.perUnit.boss.items.4.portraitMaxIcons		@5078	@5659	@6063:target-dots%2Eportrait-max-icons	@8	@5080	@6312	@5064,831,8,51,1569,635,3273,1128,1721,811,3273,43,635,1721,1128,811,62,6,5084,5085,831,5086,3121,5661|@611
+@6055	@5662	@62			@5088	@5663	@6063:filters%2Emax-duration	@8	@5080	@6313	@5064,831,8,51,1569,1690,1721,1454,51,1569,226,3516,1454,62|@612
 @6055	@5665	@3			@5108	@5666	@6069:mirrorh	@5110	@5111	@6314	@5064,831,3295,184,238,5668,184,226,5238,5669,3|@1
 @6055	@5670	@3			@5108	@5671	@6069:mirrorv	@5110	@5111	@6315	@5064,831,3295,184,238,5673,184,226,5238,5674,3|@1
-@6055	@5675	@3	boss.loadCondHideMounted		@2533	@5676	@6255:loadcondhidemounted	@5551			@3295,3170,5049,5677,397,5676,5064,831,3,831,5677|@596
+@6055	@5675	@3	boss.loadCondHideMounted		@2533	@5676	@6255:loadcondhidemounted	@5551			@3295,3170,5049,5677,397,5676,5064,831,3,831,5677|@597
 @6055	@5678	@3			@5088	@5679	@6063:filters%2Eincludenameplateonly	@8	@5080	@6316	@5064,831,8,51,1569,1690,5681,51,1569,226,5682,1234,3|@1
-@6055	@5683	@3	boss.loadCondHideNoTarget		@2533	@5684	@6255:loadcondhidenotarget	@5551			@3295,3170,5049,5685,397,4724,635,5064,831,3,831,5685|@596
-@6055	@1729	@3	auras3.perUnit.boss1.filters.debuffs.onlyMine		@1536	@1730	@6067:lane%2Edebuff%2Efilters%2Enon-player	@8	@5080	@6317	@5064,831,8,3295,1519,27,22,1690,1732,44,21,1732,44,8,3,6,5085,6079,1690,21,5694|@685
+@6055	@5683	@3	boss.loadCondHideNoTarget		@2533	@5684	@6255:loadcondhidenotarget	@5551			@3295,3170,5049,5685,397,4724,635,5064,831,3,831,5685|@597
+@6055	@1729	@3	auras3.perUnit.boss1.filters.debuffs.onlyMine		@1536	@1730	@6067:lane%2Edebuff%2Efilters%2Enon-player	@8	@5080	@6317	@5064,831,8,3295,1519,27,22,1690,1732,44,21,1732,44,8,3,6,5085,6079,1690,21,5694|@686
 @6055	@5689	@3			@5088	@5690	@6063:filters%2Enotcancelable	@8	@5080	@6318	@5064,831,8,51,1569,1690,5692,51,1569,226,3107,5253,3|@1
-@6055	@6319	@3	boss.bossTargetMultipleOnly		@5246	@6320	@6100:multiple_only	@6099			@3295,831,635,1678,6321,1234,3392,2594,3523,1234,1678,420,6321,831,13,5064,831,3,831,6322|@686
+@6055	@6319	@3	boss.bossTargetMultipleOnly		@5246	@6320	@6100:multiple_only	@6099			@3295,831,635,1678,6321,1234,3392,2594,3523,1234,1678,420,6321,831,13,5064,831,3,831,6322|@687
 @6055	@1733	@3			@5088	@1734	@6063:filters%2Eonlymine	@8	@5080	@6323	@5064,831,8,51,1569,1690,5694,51,1569,226,1234,1736,3|@1
-@6055	@1733	@3	auras3.perUnit.boss1.filters.buffs.onlyMine		@1514	@1734	@6067:lane%2Ebuff%2Efilters%2Eonly-mine	@8	@5080	@6324	@5064,831,8,3295,1519,27,15,1690,1234,1736,7,3,6,5085,6079,1690,7,5694|@612
-@6055	@1733	@3	auras3.perUnit.boss1.filters.debuffs.onlyMine		@1536	@1734	@6067:lane%2Edebuff%2Efilters%2Eonly-mine	@8	@5080	@6317	@5064,831,8,3295,1519,27,22,1690,1234,1736,21,3,6,5085,6079,1690,21,5694|@613
+@6055	@1733	@3	auras3.perUnit.boss1.filters.buffs.onlyMine		@1514	@1734	@6067:lane%2Ebuff%2Efilters%2Eonly-mine	@8	@5080	@6324	@5064,831,8,3295,1519,27,15,1690,1234,1736,7,3,6,5085,6079,1690,7,5694|@613
+@6055	@1733	@3	auras3.perUnit.boss1.filters.debuffs.onlyMine		@1536	@1734	@6067:lane%2Edebuff%2Efilters%2Eonly-mine	@8	@5080	@6317	@5064,831,8,3295,1519,27,22,1690,1234,1736,21,3,6,5085,6079,1690,21,5694|@614
 @6055	@5697	@3			@5108	@5698	@6069:motionclip	@5110	@5111	@6325	@5064,831,3295,184,238,5700,184,226,1234,43,320,147,3|@1
-@6055	@5701	@3	boss.hpTextMouseover		@857	@5702	@6091:hp%2Emouseover	@138	@2059	@6326	@3295,138,147,3522,150,138,1234,830,43,3522,5064,831,3,831,5704|@614
-@6055	@5701	@3	boss.nameTextMouseover		@5141	@5702	@6091:name%2Emouseover	@138	@2059	@6327	@3295,138,975,3522,975,2594,326,112,1234,830,43,3522,5064,831,3,831,5706|@614
-@6055	@5701	@3	boss.powerTextMouseover		@5266	@5702	@6091:power%2Emouseover	@138	@2059	@6328	@3295,138,157,3522,157,138,1234,830,43,3522,5064,831,3,831,5708|@614
-@6055	@5709	@3			@5088	@5710	@6063:reminder%2Eonly-castable	@5289	@5080	@6329	@5064,831,8,51,1569,5291,1234,5712,51,1569,226,1234,830,5713,5714,5715,1783,5716,3|@615
-@6055	@1741	@62			@5088	@171	@6063:appearance%2Eopacity	@5554	@5080	@6330	@5064,831,8,51,1569,10,171,51,1569,226,62|@593
-@6055	@1741	@62			@5088	@171	@6063:effect%2Eopacity	@5298	@5080	@6331	@5064,831,8,51,1569,614,171,51,1569,226,62|@545
+@6055	@5701	@3	boss.hpTextMouseover		@857	@5702	@6091:hp%2Emouseover	@138	@2059	@6326	@3295,138,147,3522,150,138,1234,830,43,3522,5064,831,3,831,5704|@615
+@6055	@5701	@3	boss.nameTextMouseover		@5141	@5702	@6091:name%2Emouseover	@138	@2059	@6327	@3295,138,975,3522,975,2594,326,112,1234,830,43,3522,5064,831,3,831,5706|@615
+@6055	@5701	@3	boss.powerTextMouseover		@5266	@5702	@6091:power%2Emouseover	@138	@2059	@6328	@3295,138,157,3522,157,138,1234,830,43,3522,5064,831,3,831,5708|@615
+@6055	@5709	@3			@5088	@5710	@6063:reminder%2Eonly-castable	@5289	@5080	@6329	@5064,831,8,51,1569,5291,1234,5712,51,1569,226,1234,830,5713,5714,5715,1783,5716,3|@616
+@6055	@1741	@62			@5088	@171	@6063:appearance%2Eopacity	@5554	@5080	@6330	@5064,831,8,51,1569,10,171,51,1569,226,62|@594
+@6055	@1741	@62			@5088	@171	@6063:effect%2Eopacity	@5298	@5080	@6331	@5064,831,8,51,1569,614,171,51,1569,226,62|@546
 @6055	@1741	@62			@5108	@171	@6069:alpha	@5110	@5111	@6332	@5064,831,3295,184,238,70,184,226,171,62|@1
 @6055	@1741	@3	boss.opacityEnabled		@5205	@171	@6107:enabled	@2245			@3295,2245,232,151,171,5064,831,3,831,2636|@1
 @6055	@1945	@62	boss.unitDispelOverlayAlpha		@1925	@171	@6093:overlay%2Eunitdispeloverlayalpha	@5357			@3295,1624,1922,5720,1624,1678,171,5064,831,62,831,5720|@201
 @6055	@1945	@62	boss.unitDispelSymbolAlpha		@1929	@171	@6093:symbol%2Eunitdispelsymbolalpha	@5150			@3295,1624,377,5721,1624,28,171,5064,831,62,831,5721|@201
 @6055	@5722	@62			@5108	@5723	@6069:healthlowalpha	@5110	@5111	@6333	@5064,831,3295,184,238,5725,184,226,171,1284,222,62|@1
-@6055	@1743	@25	auras3.customContainers.perUnit.boss.items.1.placed.sortReverse		@5088	@657	@6063:custom1%2Eordering%2Esort-direction	@8	@5080	@6334	@5064,831,8,51,1569,5091,1745,1746,732,51,1569,226,657,25,6,5084,5085,831,5086,226,1543,5731|@616
-@6055	@1743	@25	auras3.customContainers.perUnit.boss.items.2.placed.sortReverse		@5093	@657	@6063:custom2%2Eordering%2Esort-direction	@8	@5080	@6335	@5064,831,8,51,1569,5095,1745,1746,732,51,1569,3119,657,25,6,5084,5085,831,5086,3119,1543,5731|@616
-@6055	@1743	@25	auras3.customContainers.perUnit.boss.items.3.placed.sortReverse		@5096	@657	@6063:custom3%2Eordering%2Esort-direction	@8	@5080	@6336	@5064,831,8,51,1569,5098,1745,1746,732,51,1569,3120,657,25,6,5084,5085,831,5086,3120,1543,5731|@616
-@6055	@1743	@25	auras3.customContainers.perUnit.boss.items.4.placed.sortReverse		@5078	@657	@6063:custom4%2Eordering%2Esort-direction	@8	@5080	@6337	@5064,831,8,51,1569,5083,1745,1746,732,3273,43,635,657,25,6,5084,5085,831,5086,3121,1543,5731|@616
-@6055	@1743	@25	auras3.perUnit.boss1.layoutShared.buffSortReverse		@1514	@657	@6083:lane%2Ebuff%2Eauras3-sort-direction	@8	@5080	@6338	@5064,831,8,9,27,15,6,1746,732,7,657,25,6,5085,6079,5161,5736|@617
-@6055	@1743	@25	auras3.perUnit.boss1.layoutShared.debuffSortReverse		@1536	@657	@6083:lane%2Edebuff%2Eauras3-sort-direction	@8	@5080	@6339	@5064,831,8,9,27,22,6,1746,732,21,657,25,6,5085,6079,5161,5738|@617
-@6055	@5739	@3	boss.loadCondHideOutOfCombat		@2533	@5740	@6255:loadcondhideoutofcombat	@5551			@3295,3170,5049,5741,397,398,399,400,5064,831,3,831,5741|@596
-@6055	@5742	@3	boss.loadCondHideOutOfCombatNoTarget		@2533	@5743	@6255:loadcondhideoutofcombatnotarget	@5551			@3295,3170,5049,5744,397,398,399,400,2594,4724,635,5064,831,3,831,5744|@596
+@6055	@1743	@25	auras3.customContainers.perUnit.boss.items.1.placed.sortReverse		@5088	@657	@6063:custom1%2Eordering%2Esort-direction	@8	@5080	@6334	@5064,831,8,51,1569,5091,1745,1746,732,51,1569,226,657,25,6,5084,5085,831,5086,226,1543,5731|@617
+@6055	@1743	@25	auras3.customContainers.perUnit.boss.items.2.placed.sortReverse		@5093	@657	@6063:custom2%2Eordering%2Esort-direction	@8	@5080	@6335	@5064,831,8,51,1569,5095,1745,1746,732,51,1569,3119,657,25,6,5084,5085,831,5086,3119,1543,5731|@617
+@6055	@1743	@25	auras3.customContainers.perUnit.boss.items.3.placed.sortReverse		@5096	@657	@6063:custom3%2Eordering%2Esort-direction	@8	@5080	@6336	@5064,831,8,51,1569,5098,1745,1746,732,51,1569,3120,657,25,6,5084,5085,831,5086,3120,1543,5731|@617
+@6055	@1743	@25	auras3.customContainers.perUnit.boss.items.4.placed.sortReverse		@5078	@657	@6063:custom4%2Eordering%2Esort-direction	@8	@5080	@6337	@5064,831,8,51,1569,5083,1745,1746,732,3273,43,635,657,25,6,5084,5085,831,5086,3121,1543,5731|@617
+@6055	@1743	@25	auras3.perUnit.boss1.layoutShared.buffSortReverse		@1514	@657	@6083:lane%2Ebuff%2Eauras3-sort-direction	@8	@5080	@6338	@5064,831,8,9,27,15,6,1746,732,7,657,25,6,5085,6079,5161,5736|@618
+@6055	@1743	@25	auras3.perUnit.boss1.layoutShared.debuffSortReverse		@1536	@657	@6083:lane%2Edebuff%2Eauras3-sort-direction	@8	@5080	@6339	@5064,831,8,9,27,22,6,1746,732,21,657,25,6,5085,6079,5161,5738|@618
+@6055	@5739	@3	boss.loadCondHideOutOfCombat		@2533	@5740	@6255:loadcondhideoutofcombat	@5551			@3295,3170,5049,5741,397,398,399,400,5064,831,3,831,5741|@597
+@6055	@5742	@3	boss.loadCondHideOutOfCombatNoTarget		@2533	@5743	@6255:loadcondhideoutofcombatnotarget	@5551			@3295,3170,5049,5744,397,398,399,400,2594,4724,635,5064,831,3,831,5744|@597
 @6055	@2717	@62	boss.oocFadeAlpha		@5205	@2718	@6107:ooc_fade_alpha	@2245	@5206	@6340	@3295,2245,419,2206,70,151,171,398,399,400,171,5064,831,62,831,2720|@1
 @6055	@2721	@62	boss.rangeFadeAlpha		@2533	@2722	@6071:alpha	@5125			@3295,1448,2206,70,397,398,399,1448,5064,831,62,831,2724|@1
 @6055	@2725	@25	boss.portraitOverlayAlign		@1126	@2726	@6058:portraitoverlayalign	@1128	@2059	@6341	@3295,1128,2728,1922,133,5064,831,25,831,2728|@195
 @6055	@1749	@62			@5088	@1750	@6063:layout%2Eperrow	@8	@5080	@6342	@5064,831,8,51,1569,148,1752,51,1569,226,670,1753,62|@1
-@6055	@1749	@62	auras3.perUnit.boss1.layoutShared.buffPerRow		@1514	@1750	@6067:lane%2Ebuff%2Elayout%2Eper-row	@8	@5080	@6343	@5064,831,8,3295,1519,27,15,148,670,1753,7,62,6,5085,6079,5161,5749|@618
-@6055	@1749	@62	auras3.perUnit.boss1.layoutShared.debuffPerRow		@1536	@1750	@6067:lane%2Edebuff%2Elayout%2Eper-row	@8	@5080	@6344	@5064,831,8,3295,1519,27,22,148,670,1753,21,62,6,5085,6079,5161,5751|@618
-@6055	@2754	@32	boss.anchorFrameName		@142	@2755	@6092:custom%2Epick	@5145			@5064,831,3295,5145,51,2755,139,32,831,5286|@543
-@6055	@5752	@62			@5088	@5753	@6063:reminder%2Eopacity	@5289	@5080	@6345	@5064,831,8,51,1569,5291,171,51,1569,226,5755,171,62|@619
-@6055	@5756	@224			@5088	@5757	@6063:reminder%2Ecolor	@5289	@5080	@6346	@5064,831,8,51,1569,5291,224,51,1569,226,5755,1891|@620
+@6055	@1749	@62	auras3.perUnit.boss1.layoutShared.buffPerRow		@1514	@1750	@6067:lane%2Ebuff%2Elayout%2Eper-row	@8	@5080	@6343	@5064,831,8,3295,1519,27,15,148,670,1753,7,62,6,5085,6079,5161,5749|@619
+@6055	@1749	@62	auras3.perUnit.boss1.layoutShared.debuffPerRow		@1536	@1750	@6067:lane%2Edebuff%2Elayout%2Eper-row	@8	@5080	@6344	@5064,831,8,3295,1519,27,22,148,670,1753,21,62,6,5085,6079,5161,5751|@619
+@6055	@2754	@32	boss.anchorFrameName		@142	@2755	@6092:custom%2Epick	@5145			@5064,831,3295,5145,51,2755,139,32,831,5286|@544
+@6055	@5752	@62			@5088	@5753	@6063:reminder%2Eopacity	@5289	@5080	@6345	@5064,831,8,51,1569,5291,171,51,1569,226,5755,171,62|@620
+@6055	@5756	@224			@5088	@5757	@6063:reminder%2Ecolor	@5289	@5080	@6346	@5064,831,8,51,1569,5291,224,51,1569,226,5755,1891|@621
 @6055	@2756	@25	boss.portraitPlacement		@1126	@2757	@6058:portraitplacement	@1128	@2059	@6347	@3295,1128,2759,2757,5064,831,25,831,2759|@196
 @6055	@5760	@25	boss.relativePoint		@142	@5761	@6092:relative_point	@5145			@5064,831,3295,5145,5762,259,139,259,43,139,25,831,5763|@1
 @6055	@1126	@3	boss.portraitMode		@1126	@1128	@6058:enabled	@1128			@5064,831,3295,1128,232,3,831,1297|@422
@@ -12612,150 +12614,150 @@ Search.StaticIndexBlob = [==[
 @6055	@2779	@62	boss.portraitEdgeSoftness		@1126	@2780	@6058:portraitedgesoftness	@1128	@5135	@6350	@3295,1128,2782,1128,1971,2783,5064,831,62,831,2782|@1
 @6055	@2784	@62	boss.portraitAlpha		@1126	@2785	@6058:portraitalpha	@1128	@2059	@6351	@3295,1128,2787,1128,171,5064,831,62,831,2787|@201
 @6055	@2788	@62	boss.portraitZoom		@1126	@2789	@6058:portraitzoom	@1128	@2059	@6352	@3295,1128,2791,1128,1707,5064,831,62,831,2791|@1
-@6055	@568	@25	auras3.perUnit.boss1.layoutShared.buffDurationBarPosition		@1514	@569	@6083:lane%2Ebuff%2Eauras3-duration-bar-position	@6179	@5080	@6353	@5064,831,8,9,27,15,6,1454,151,569,7,25,6,5085,6079,5161,5770|@621
-@6055	@568	@25	auras3.perUnit.boss1.layoutShared.debuffDurationBarPosition		@1536	@569	@6083:lane%2Edebuff%2Eauras3-duration-bar-position	@6181	@5080	@6354	@5064,831,8,9,27,22,6,1454,151,569,21,25,6,5085,6079,5161,5772|@621
-@6055	@568	@25	general.bossCastIconPosition		@5242	@569	@6073:detail%2Emsuf2_castbar_icon_position	@854	@2059	@6355	@3295,854,5130,5120,854,28,569,5064,831,25,166,6356|@687
+@6055	@568	@25	auras3.perUnit.boss1.layoutShared.buffDurationBarPosition		@1514	@569	@6083:lane%2Ebuff%2Eauras3-duration-bar-position	@6179	@5080	@6353	@5064,831,8,9,27,15,6,1454,151,569,7,25,6,5085,6079,5161,5770|@622
+@6055	@568	@25	auras3.perUnit.boss1.layoutShared.debuffDurationBarPosition		@1536	@569	@6083:lane%2Edebuff%2Eauras3-duration-bar-position	@6181	@5080	@6354	@5064,831,8,9,27,22,6,1454,151,569,21,25,6,5085,6079,5161,5772|@622
+@6055	@568	@25	general.bossCastIconPosition		@5242	@569	@6073:detail%2Emsuf2_castbar_icon_position	@854	@2059	@6355	@3295,854,5130,5120,854,28,569,5064,831,25,166,6356|@688
 @6055	@568	@563	boss.portraitMode		@1126	@569	@6058:position	@1128	@2059	@6357	@3295,1128,569,5064,831,563,831,1297|@202
-@6055	@5776	@25	general.bossCastSpellNamePosition		@3645	@5777	@6073:detail%2Emsuf2_castbar_spell_position	@854	@2059	@6358	@3295,854,5130,5120,854,1310,569,854,138,569,588,5064,831,25,166,6359|@688
-@6055	@5776	@25	general.bossCastTargetNamePosition		@5127	@5777	@6073:detail%2Emsuf2_castbar_target_name_position	@854	@2059	@6360	@3295,854,5130,5120,854,635,975,569,853,635,138,569,588,5064,831,25,166,6361|@689
-@6055	@5776	@25	general.bossCastTimePosition		@3648	@5777	@6073:detail%2Emsuf2_castbar_time_position	@854	@2059	@6362	@3295,854,5130,5120,854,669,569,569,588,5064,831,25,166,6363|@689
+@6055	@5776	@25	general.bossCastSpellNamePosition		@3645	@5777	@6073:detail%2Emsuf2_castbar_spell_position	@854	@2059	@6358	@3295,854,5130,5120,854,1310,569,854,138,569,588,5064,831,25,166,6359|@689
+@6055	@5776	@25	general.bossCastTargetNamePosition		@5127	@5777	@6073:detail%2Emsuf2_castbar_target_name_position	@854	@2059	@6360	@3295,854,5130,5120,854,635,975,569,853,635,138,569,588,5064,831,25,166,6361|@690
+@6055	@5776	@25	general.bossCastTimePosition		@3648	@5777	@6073:detail%2Emsuf2_castbar_time_position	@854	@2059	@6362	@3295,854,5130,5120,854,669,569,569,588,5064,831,25,166,6363|@690
 @6055	@2800	@3	boss.powerBarBorderEnabled		@5246	@2801	@6123:powerbarborderenabled	@5247			@3295,157,2803,3392,2594,3523,157,151,71,5064,831,3,831,2803|@38
 @6055	@5784	@62	boss.powerBarHeight		@215	@5785	@6123:powerbarheight	@5247			@3295,157,5786,157,151,157,151,288,5064,831,62,831,5786|@1
 @6055	@1761	@25				@588	@6067:lane%2Ebuff%2Eblacklist%2Epreset-selection				@5064,831,8,3295,1519,27,15,1522,588,1762,25|@1
 @6055	@1761	@25				@588	@6067:lane%2Edebuff%2Eblacklist%2Epreset-selection				@5064,831,8,3295,1519,27,22,1522,588,1762,25|@1
 @6055	@1950	@3	boss.dispelOverlayPreview		@1925	@1951	@6093:overlay%2Epreview	@5357			@5064,831,3295,1624,1922,163,1624,1678,3,831,1953|@1
 @6055	@5787	@3	boss.dispelSymbolPreview		@1929	@5788	@6093:symbol%2Epreview	@5150			@5064,831,3295,1624,377,163,1624,28,163,1624,811,1411,3,831,5789|@1
-@6055	@1768	@62			@5088	@1769	@6063:effect%2Epriority	@5298	@5080	@6364	@5064,831,8,51,1569,614,1769,51,1569,226,62|@545
-@6055	@1152	@3	boss.showRaceIndicator		@1152	@1153	@6060:indicator%2Eracetext	@5072	@5073	@6365	@5064,831,3295,768,833,5792,1154,138,3,831,1155|@542
+@6055	@1768	@62			@5088	@1769	@6063:effect%2Epriority	@5298	@5080	@6364	@5064,831,8,51,1569,614,1769,51,1569,226,62|@546
+@6055	@1152	@3	boss.showRaceIndicator		@1152	@1153	@6060:indicator%2Eracetext	@5072	@5073	@6365	@5064,831,3295,768,833,5792,1154,138,3,831,1155|@543
 @6055	@5793	@3			@5088	@1173	@6063:filters%2Eraid	@8	@5080	@6366	@5064,831,8,51,1569,1690,1173,51,1569,226,3|@1
-@6055	@1191	@3			@1191	@1192	@6060:selected%2Eenabled	@5072	@5073	@6367	@5064,831,3295,768,1546,232,1173,1193,3|@625
-@6055	@1191	@3	boss.showRaidMarker		@1191	@1192	@6060:indicator%2Eraidmarker	@5072	@5073	@6368	@5064,831,3295,768,833,2118,1173,1193,3,831,1194|@542
-@6055	@1195	@25			@1191	@1196	@6060:selected%2Eanchor	@5072	@5797	@6369	@5064,831,3295,768,1546,139,1173,1193,1173,1193,139,25|@625
-@6055	@5799	@25			@1191	@5800	@6060:selected%2Ecustomicon	@5072	@5797	@6370	@5064,831,3295,768,1546,2050,1173,1193,1173,1193,51,28,25|@625
-@6055	@5803	@62			@1191	@5804	@6060:placement%2Emsuf2_status_adv_layer	@5072	@5797	@6371	@5064,831,3295,768,2757,5120,768,5121,238,1173,1193,1173,1193,238,1650,1651,62|@625
-@6055	@5803	@62			@1191	@5804	@6060:placement%2Emsuf2_status_layer	@5072	@5797	@6372	@5064,831,3295,768,2757,5120,768,238,1173,1193,1173,1193,238,1650,1651,62|@625
-@6055	@5807	@32			@1191	@5808	@6060:advanced%2Ereset	@5072	@5797	@6373	@5064,831,3295,768,123,1483,1173,1193,1173,1193,1483,1546,32|@625
-@6055	@5807	@32			@1191	@5808	@6060:selected%2Ereset	@5072	@5797	@6374	@5064,831,3295,768,1546,1483,1173,1193,1173,1193,1483,1546,32|@625
-@6055	@1201	@62			@1191	@1202	@6060:selected%2Esize	@5072	@5073	@6375	@5064,831,3295,768,1546,112,1173,1193,1173,1193,112,62|@625
+@6055	@1191	@3			@1191	@1192	@6060:selected%2Eenabled	@5072	@5073	@6367	@5064,831,3295,768,1546,232,1173,1193,3|@626
+@6055	@1191	@3	boss.showRaidMarker		@1191	@1192	@6060:indicator%2Eraidmarker	@5072	@5073	@6368	@5064,831,3295,768,833,2118,1173,1193,3,831,1194|@543
+@6055	@1195	@25			@1191	@1196	@6060:selected%2Eanchor	@5072	@5797	@6369	@5064,831,3295,768,1546,139,1173,1193,1173,1193,139,25|@626
+@6055	@5799	@25			@1191	@5800	@6060:selected%2Ecustomicon	@5072	@5797	@6370	@5064,831,3295,768,1546,2050,1173,1193,1173,1193,51,28,25|@626
+@6055	@5803	@62			@1191	@5804	@6060:placement%2Emsuf2_status_adv_layer	@5072	@5797	@6371	@5064,831,3295,768,2757,5120,768,5121,238,1173,1193,1173,1193,238,1650,1651,62|@626
+@6055	@5803	@62			@1191	@5804	@6060:placement%2Emsuf2_status_layer	@5072	@5797	@6372	@5064,831,3295,768,2757,5120,768,238,1173,1193,1173,1193,238,1650,1651,62|@626
+@6055	@5807	@32			@1191	@5808	@6060:advanced%2Ereset	@5072	@5797	@6373	@5064,831,3295,768,123,1483,1173,1193,1173,1193,1483,1546,32|@626
+@6055	@5807	@32			@1191	@5808	@6060:selected%2Ereset	@5072	@5797	@6374	@5064,831,3295,768,1546,1483,1173,1193,1173,1193,1483,1546,32|@626
+@6055	@1201	@62			@1191	@1202	@6060:selected%2Esize	@5072	@5073	@6375	@5064,831,3295,768,1546,112,1173,1193,1173,1193,112,62|@626
 @6055	@5812	@3			@5088	@5813	@6063:filters%2Eraidincombat	@8	@5080	@6376	@5064,831,8,51,1569,1690,5815,51,1569,226,1173,400,3|@1
-@6055	@5816	@25	boss.raidGroupNameStyle		@5117	@5817	@6060:raid_group%2Estyle	@5072	@2059	@6377	@5064,831,3295,768,1173,55,9,768,5123,25,831,5819|@626
+@6055	@5816	@25	boss.raidGroupNameStyle		@5117	@5817	@6060:raid_group%2Estyle	@5072	@2059	@6377	@5064,831,3295,768,1173,55,9,768,5123,25,831,5819|@627
 @6055	@5820	@3			@5088	@5821	@6063:filters%2Eincludedispellable	@8	@5080	@6378	@5064,831,8,51,1569,1690,5823,51,1569,226,5186,251,55,3|@1
 @6055	@2826	@25	boss.portraitRender		@1126	@1129	@6058:portraitrender	@1128	@2059	@6379	@3295,1128,1130,1129,5064,831,25,831,1130|@205
-@6055	@4528	@32	auras3.customContainers.perUnit.boss.items.1		@5088	@1483	@6063:custom1%2Esetup%2Ereset	@8	@5080	@6380	@5064,831,8,51,1569,5091,620,1483,51,1569,226,32,6,5084,5085,831,5086,226|@512
-@6055	@4528	@32	auras3.customContainers.perUnit.boss.items.2		@5093	@1483	@6063:custom2%2Esetup%2Ereset	@8	@5080	@6381	@5064,831,8,51,1569,5095,620,1483,51,1569,3119,32,6,5084,5085,831,5086,3119|@512
-@6055	@4528	@32	auras3.customContainers.perUnit.boss.items.3		@5096	@1483	@6063:custom3%2Esetup%2Ereset	@8	@5080	@6382	@5064,831,8,51,1569,5098,620,1483,51,1569,3120,32,6,5084,5085,831,5086,3120|@512
-@6055	@4528	@32	auras3.customContainers.perUnit.boss.items.4		@5078	@1483	@6063:custom4%2Esetup%2Ereset	@8	@5080	@6383	@5064,831,8,51,1569,5083,620,1483,3273,43,635,32,6,5084,5085,831,5086,3121|@512
-@6055	@5829	@3	boss.loadCondHideResting		@2533	@1232	@6255:loadcondhideresting	@5551			@3295,3170,5049,5830,397,1232,5064,831,3,831,5830|@596
+@6055	@4528	@32	auras3.customContainers.perUnit.boss.items.1		@5088	@1483	@6063:custom1%2Esetup%2Ereset	@8	@5080	@6380	@5064,831,8,51,1569,5091,620,1483,51,1569,226,32,6,5084,5085,831,5086,226|@513
+@6055	@4528	@32	auras3.customContainers.perUnit.boss.items.2		@5093	@1483	@6063:custom2%2Esetup%2Ereset	@8	@5080	@6381	@5064,831,8,51,1569,5095,620,1483,51,1569,3119,32,6,5084,5085,831,5086,3119|@513
+@6055	@4528	@32	auras3.customContainers.perUnit.boss.items.3		@5096	@1483	@6063:custom3%2Esetup%2Ereset	@8	@5080	@6382	@5064,831,8,51,1569,5098,620,1483,51,1569,3120,32,6,5084,5085,831,5086,3120|@513
+@6055	@4528	@32	auras3.customContainers.perUnit.boss.items.4		@5078	@1483	@6063:custom4%2Esetup%2Ereset	@8	@5080	@6383	@5064,831,8,51,1569,5083,620,1483,3273,43,635,32,6,5084,5085,831,5086,3121|@513
+@6055	@5829	@3	boss.loadCondHideResting		@2533	@1232	@6255:loadcondhideresting	@5551			@3295,3170,5049,5830,397,1232,5064,831,3,831,5830|@597
 @6055	@5831	@3			@5108	@314	@6069:motionreverse	@5110	@5111	@6384	@5064,831,3295,184,238,5833,184,226,314,3|@1
-@6055	@654	@3	boss.hpTextReverse		@857	@655	@6091:hp%2Ereverse	@138	@2059	@6385	@3295,138,147,314,150,138,314,657,5064,831,3,831,2836|@627
+@6055	@654	@3	boss.hpTextReverse		@857	@655	@6091:hp%2Ereverse	@138	@2059	@6385	@3295,138,147,314,150,138,314,657,5064,831,3,831,2836|@628
 @6055	@1251	@32			@5108	@316	@6069:gradient_direction%2Eright	@5110	@5111	@6386	@5064,831,3295,184,238,3457,732,316,184,226,32|@1
-@6055	@5836	@3	boss.rightClickFocusInCombat		@5188	@5837	@6056:right_click_focus_in_combat	@5062			@3295,2270,316,1409,2015,1174,400,2192,16,5064,831,3,831,5838|@628
-@6055	@5839	@3	boss.levelIndicatorForeverBadge		@1049	@5840	@6060:level%2Eforever_badge	@5072	@5073	@6387	@5064,831,3295,768,237,5842,5843,237,138,5844,237,5843,3,831,5845|@629
-@6055	@1279	@25	boss.portraitShape		@1126	@29	@6058:portraitshape	@1128	@2059	@6388	@3295,1128,1280,29,5064,831,25,831,1280|@630
-@6055	@2863	@3	boss.hpFullValueShort		@857	@2864	@6091:hp%2Efull_value_short	@138	@2059	@6389	@3295,138,147,442,653,2867,150,138,2867,2868,5064,831,3,831,2866|@631
+@6055	@5836	@3	boss.rightClickFocusInCombat		@5188	@5837	@6056:right_click_focus_in_combat	@5062			@3295,2270,316,1409,2015,1174,400,2192,16,5064,831,3,831,5838|@629
+@6055	@5839	@3	boss.levelIndicatorForeverBadge		@1049	@5840	@6060:level%2Eforever_badge	@5072	@5073	@6387	@5064,831,3295,768,237,5842,5843,237,138,5844,237,5843,3,831,5845|@630
+@6055	@1279	@25	boss.portraitShape		@1126	@29	@6058:portraitshape	@1128	@2059	@6388	@3295,1128,1280,29,5064,831,25,831,1280|@631
+@6055	@2863	@3	boss.hpFullValueShort		@857	@2864	@6091:hp%2Efull_value_short	@138	@2059	@6389	@3295,138,147,442,653,2867,150,138,2867,2868,5064,831,3,831,2866|@632
 @6055	@2863	@3	boss.powerFullValueShort		@5266	@2864	@6091:power%2Efull_value_short	@138	@2059	@6390	@3295,138,157,442,653,2867,157,138,2867,2868,5064,831,3,831,5849|@1
-@6055	@1954	@25	boss.unitDispelSymbolMode		@1929	@830	@6093:symbol%2Eunitdispelsymbolmode	@5150			@3295,1624,377,5850,1624,28,830,5064,831,25,831,5850|@632
-@6055	@2870	@3	boss.showHP		@857	@2871	@6091:hp%2Eshow	@138	@2059	@6391	@3295,138,147,830,150,138,830,147,138,5064,831,3,831,1288|@633
-@6055	@2879	@3	boss.showName		@5141	@1293	@6091:name%2Eshow	@138	@2059	@6392	@3295,138,975,830,975,2594,326,112,5064,831,3,831,1294|@634
+@6055	@1954	@25	boss.unitDispelSymbolMode		@1929	@830	@6093:symbol%2Eunitdispelsymbolmode	@5150			@3295,1624,377,5850,1624,28,830,5064,831,25,831,5850|@633
+@6055	@2870	@3	boss.showHP		@857	@2871	@6091:hp%2Eshow	@138	@2059	@6391	@3295,138,147,830,150,138,830,147,138,5064,831,3,831,1288|@634
+@6055	@2879	@3	boss.showName		@5141	@1293	@6091:name%2Eshow	@138	@2059	@6392	@3295,138,975,830,975,2594,326,112,5064,831,3,831,1294|@635
 @6055	@5853	@32	boss.showPowerBar		@215	@5854	@6123:enable_now	@5247			@5064,831,3295,157,1447,2979,157,151,830,157,32,831,5855|@20
-@6055	@2889	@3	boss.showPowerText		@5266	@1299	@6091:power%2Eshow	@138	@2059	@6393	@3295,138,157,830,157,138,5064,831,3,831,1300|@635
-@6055	@5860	@25			@5108	@5861	@6069:healthcondition	@5110	@5111	@6394	@5064,831,3295,184,238,5863,184,226,830,251,150,25|@637
-@6055	@1281	@62			@5088	@1282	@6063:appearance%2Ecooldowndecimalseconds	@5320	@5080	@6395	@5064,831,8,51,1569,10,1285,51,1569,226,830,951,1284,1283,62|@638
-@6055	@1281	@62	auras3.perUnit.boss1.layoutShared.buffCooldownDecimalSeconds		@1514	@1282	@6083:lane%2Ebuff%2Ecooldowndecimalseconds	@6081	@5080	@6396	@5064,831,8,9,27,15,1285,7,830,951,1284,1283,62,6,5085,6079,5161,5866|@639
-@6055	@1281	@62	auras3.perUnit.boss1.layoutShared.debuffCooldownDecimalSeconds		@1536	@1282	@6083:lane%2Edebuff%2Ecooldowndecimalseconds	@6086	@5080	@6397	@5064,831,8,9,27,22,1285,21,830,951,1284,1283,62,6,5085,6079,5161,5868|@639
+@6055	@2889	@3	boss.showPowerText		@5266	@1299	@6091:power%2Eshow	@138	@2059	@6393	@3295,138,157,830,157,138,5064,831,3,831,1300|@636
+@6055	@5860	@25			@5108	@5861	@6069:healthcondition	@5110	@5111	@6394	@5064,831,3295,184,238,5863,184,226,830,251,150,25|@638
+@6055	@1281	@62			@5088	@1282	@6063:appearance%2Ecooldowndecimalseconds	@5320	@5080	@6395	@5064,831,8,51,1569,10,1285,51,1569,226,830,951,1284,1283,62|@639
+@6055	@1281	@62	auras3.perUnit.boss1.layoutShared.buffCooldownDecimalSeconds		@1514	@1282	@6083:lane%2Ebuff%2Ecooldowndecimalseconds	@6081	@5080	@6396	@5064,831,8,9,27,15,1285,7,830,951,1284,1283,62,6,5085,6079,5161,5866|@640
+@6055	@1281	@62	auras3.perUnit.boss1.layoutShared.debuffCooldownDecimalSeconds		@1536	@1282	@6083:lane%2Edebuff%2Ecooldowndecimalseconds	@6086	@5080	@6397	@5064,831,8,9,27,22,1285,21,830,951,1284,1283,62,6,5085,6079,5161,5868|@640
 @6055	@5869	@3	boss.showInterrupt		@851	@5870	@6073:show_interrupt	@854	@2059	@6398	@3295,854,830,3628,5064,831,3,831,5872|@1
 @6055	@5873	@3	boss.showInterruptSource		@851	@5874	@6073:show_interrupt_source	@854	@5875	@6399	@3295,854,830,3628,471,830,5877,975,5064,831,3,831,5878|@1
 @6055	@1957	@3	boss.unitDispelOverlayOnHealth		@1925	@1958	@6093:overlay%2Eunitdispeloverlayonhealth	@5357			@3295,1624,1922,5879,1624,1678,830,43,1961,150,1234,5064,831,3,831,5879|@1
-@6055	@5880	@3	boss.loadCondShowWhenInjured		@2533	@5881	@6255:loadcondshowwheninjured	@5551			@3295,3170,5049,5882,397,830,1234,1284,5883,150,5064,831,3,831,5882|@640
-@6055	@5884	@3	boss.showPowerBar		@215	@2886	@6123:show	@5247			@3295,157,830,157,151,5064,831,3,831,5855|@641
-@6055	@1301	@3			@5088	@1302	@6063:appearance%2Ecooldown-text	@5320	@5080	@6400	@5064,831,8,51,1569,10,904,138,51,1569,226,830,1303,669,3|@531
-@6055	@1301	@3	auras3.perUnit.boss1.layoutShared.buffShowCooldownText		@1514	@1302	@6083:lane%2Ebuff%2Eshowcooldowntext	@6157	@5080	@6401	@5064,831,8,9,27,15,1304,7,830,1303,669,3,6,5085,6079,5161,5887|@642
-@6055	@1301	@3	auras3.perUnit.boss1.layoutShared.debuffShowCooldownText		@1536	@1302	@6083:lane%2Edebuff%2Eshowcooldowntext	@6159	@5080	@6402	@5064,831,8,9,27,22,1304,21,830,1303,669,3,6,5085,6079,5161,5889|@642
+@6055	@5880	@3	boss.loadCondShowWhenInjured		@2533	@5881	@6255:loadcondshowwheninjured	@5551			@3295,3170,5049,5882,397,830,1234,1284,5883,150,5064,831,3,831,5882|@641
+@6055	@5884	@3	boss.showPowerBar		@215	@2886	@6123:show	@5247			@3295,157,830,157,151,5064,831,3,831,5855|@642
+@6055	@1301	@3			@5088	@1302	@6063:appearance%2Ecooldown-text	@5320	@5080	@6400	@5064,831,8,51,1569,10,904,138,51,1569,226,830,1303,669,3|@532
+@6055	@1301	@3	auras3.perUnit.boss1.layoutShared.buffShowCooldownText		@1514	@1302	@6083:lane%2Ebuff%2Eshowcooldowntext	@6157	@5080	@6401	@5064,831,8,9,27,15,1304,7,830,1303,669,3,6,5085,6079,5161,5887|@643
+@6055	@1301	@3	auras3.perUnit.boss1.layoutShared.debuffShowCooldownText		@1536	@1302	@6083:lane%2Edebuff%2Eshowcooldowntext	@6159	@5080	@6402	@5064,831,8,9,27,22,1304,21,830,1303,669,3,6,5085,6079,5161,5889|@643
 @6055	@1305	@62			@5088	@112	@6063:layout%2Esize	@8	@5080	@6403	@5064,831,8,51,1569,148,112,51,1569,226,62|@1
-@6055	@1305	@62	auras3.perUnit.boss1.layout.buffGroupIconSize		@1514	@112	@6067:lane%2Ebuff%2Elayout%2Eicon-size	@8	@5080	@6404	@5064,831,8,3295,1519,27,15,148,28,112,7,62,6,5085,6079,148,5895|@644
-@6055	@1305	@62	auras3.perUnit.boss1.layout.debuffGroupIconSize		@1536	@112	@6067:lane%2Edebuff%2Elayout%2Eicon-size	@8	@5080	@6405	@5064,831,8,3295,1519,27,22,148,28,112,21,62,6,5085,6079,148,5897|@644
-@6055	@1305	@62	boss.nameFontSize		@5141	@112	@6091:name%2Esize	@138	@2059	@6406	@3295,138,975,112,975,2594,326,112,5064,831,62,831,976|@643
+@6055	@1305	@62	auras3.perUnit.boss1.layout.buffGroupIconSize		@1514	@112	@6067:lane%2Ebuff%2Elayout%2Eicon-size	@8	@5080	@6404	@5064,831,8,3295,1519,27,15,148,28,112,7,62,6,5085,6079,148,5895|@645
+@6055	@1305	@62	auras3.perUnit.boss1.layout.debuffGroupIconSize		@1536	@112	@6067:lane%2Edebuff%2Elayout%2Eicon-size	@8	@5080	@6405	@5064,831,8,3295,1519,27,22,148,28,112,21,62,6,5085,6079,148,5897|@645
+@6055	@1305	@62	boss.nameFontSize		@5141	@112	@6091:name%2Esize	@138	@2059	@6406	@3295,138,975,112,975,2594,326,112,5064,831,62,831,976|@644
 @6055	@1305	@62	boss.unitDispelSymbolSize		@1929	@112	@6093:symbol%2Eunitdispelsymbolsize	@5150			@3295,1624,377,5893,1624,28,112,5064,831,62,831,5893|@1
-@6055	@1305	@62	general.bossCastIconSize		@5242	@112	@6073:detail%2Emsuf2_castbar_icon_size	@854	@2059	@6407	@3295,854,5130,5120,854,28,112,5064,831,62,166,6408|@690
-@6055	@1305	@62	general.bossCastSpellNameFontSize		@3645	@112	@6073:detail%2Emsuf2_castbar_spell_size	@854	@2059	@6409	@3295,854,5130,5120,854,1310,112,854,138,5064,831,62,166,6410|@691
-@6055	@1305	@62	general.bossCastTargetNameFontSize		@5127	@112	@6073:detail%2Emsuf2_castbar_target_name_size	@854	@2059	@6411	@3295,854,5130,5120,854,635,975,112,853,635,138,5064,831,62,166,6412|@692
-@6055	@1305	@62	general.bossCastTimeFontSize		@3648	@112	@6073:detail%2Emsuf2_castbar_time_size	@854	@2059	@6413	@3295,854,5130,5120,854,669,112,5064,831,62,166,6414|@693
+@6055	@1305	@62	general.bossCastIconSize		@5242	@112	@6073:detail%2Emsuf2_castbar_icon_size	@854	@2059	@6407	@3295,854,5130,5120,854,28,112,5064,831,62,166,6408|@691
+@6055	@1305	@62	general.bossCastSpellNameFontSize		@3645	@112	@6073:detail%2Emsuf2_castbar_spell_size	@854	@2059	@6409	@3295,854,5130,5120,854,1310,112,854,138,5064,831,62,166,6410|@692
+@6055	@1305	@62	general.bossCastTargetNameFontSize		@5127	@112	@6073:detail%2Emsuf2_castbar_target_name_size	@854	@2059	@6411	@3295,854,5130,5120,854,635,975,112,853,635,138,5064,831,62,166,6412|@693
+@6055	@1305	@62	general.bossCastTimeFontSize		@3648	@112	@6073:detail%2Emsuf2_castbar_time_size	@854	@2059	@6413	@3295,854,5130,5120,854,669,112,5064,831,62,166,6414|@694
 @6055	@2922	@563	boss.portraitSizeMode		@1126	@2923	@6058:portraitsizemode	@1128	@5135	@6415	@3295,1128,2925,112,339,5064,831,563,831,2925|@212
 @6055	@2926	@62	boss.portraitSizeOverride		@1126	@2927	@6058:portraitsizeoverride	@1128	@2059	@6416	@3295,1128,1307,112,1306,5064,831,62,831,1307|@1
 @6055	@688	@3	boss.powerSmoothFill		@215	@689	@6123:powersmoothfill	@5247			@3295,157,699,157,151,692,315,5064,831,3,831,699|@20
-@6055	@5908	@3	boss.loadCondHideSolo		@2533	@2295	@6255:loadcondhidesolo	@5551			@3295,3170,5049,5909,397,2295,5064,831,3,831,5909|@596
-@6055	@5910	@25	auras3.customContainers.perUnit.boss.items.1.placed.sortMethod		@5088	@1826	@6063:custom1%2Eordering%2Ebuff-sort-method	@8	@5080	@6417	@5064,831,8,51,1569,5091,1745,15,1746,1828,51,1569,226,1746,251,25,6,5084,5085,831,5086,226,1543,5912|@649
-@6055	@5910	@25	auras3.customContainers.perUnit.boss.items.1.placed.sortMethod		@5088	@1826	@6063:custom1%2Eordering%2Edebuff-sort-method	@8	@5080	@6417	@5064,831,8,51,1569,5091,1745,22,1746,1828,51,1569,226,1746,251,25,6,5084,5085,831,5086,226,1543,5912|@649
-@6055	@5910	@25	auras3.customContainers.perUnit.boss.items.2.placed.sortMethod		@5093	@1826	@6063:custom2%2Eordering%2Ebuff-sort-method	@8	@5080	@6418	@5064,831,8,51,1569,5095,1745,15,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,831,5086,3119,1543,5912|@649
-@6055	@5910	@25	auras3.customContainers.perUnit.boss.items.2.placed.sortMethod		@5093	@1826	@6063:custom2%2Eordering%2Edebuff-sort-method	@8	@5080	@6418	@5064,831,8,51,1569,5095,1745,22,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,831,5086,3119,1543,5912|@649
-@6055	@5910	@25	auras3.customContainers.perUnit.boss.items.3.placed.sortMethod		@5096	@1826	@6063:custom3%2Eordering%2Ebuff-sort-method	@8	@5080	@6419	@5064,831,8,51,1569,5098,1745,15,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,831,5086,3120,1543,5912|@649
-@6055	@5910	@25	auras3.customContainers.perUnit.boss.items.3.placed.sortMethod		@5096	@1826	@6063:custom3%2Eordering%2Edebuff-sort-method	@8	@5080	@6419	@5064,831,8,51,1569,5098,1745,22,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,831,5086,3120,1543,5912|@649
-@6055	@5910	@25	auras3.customContainers.perUnit.boss.items.4.placed.sortMethod		@5078	@1826	@6063:custom4%2Eordering%2Edebuff-sort-method	@8	@5080	@6420	@5064,831,8,51,1569,5083,1745,22,1746,1828,3273,43,635,1746,251,25,6,5084,5085,831,5086,3121,1543,5912|@649
-@6055	@5910	@25	auras3.perUnit.boss1.layoutShared.buffSortMethod		@1514	@1826	@6083:lane%2Ebuff%2Eauras3-sort-method	@8	@5080	@6421	@5064,831,8,9,27,15,6,1746,1828,7,1746,251,25,6,5085,6079,5161,5917|@650
-@6055	@5910	@25	auras3.perUnit.boss1.layoutShared.debuffSortMethod		@1536	@1826	@6083:lane%2Edebuff%2Eauras3-sort-method	@8	@5080	@6422	@5064,831,8,9,27,22,6,1746,1828,21,1746,251,25,6,5085,6079,5161,5919|@650
+@6055	@5908	@3	boss.loadCondHideSolo		@2533	@2295	@6255:loadcondhidesolo	@5551			@3295,3170,5049,5909,397,2295,5064,831,3,831,5909|@597
+@6055	@5910	@25	auras3.customContainers.perUnit.boss.items.1.placed.sortMethod		@5088	@1826	@6063:custom1%2Eordering%2Ebuff-sort-method	@8	@5080	@6417	@5064,831,8,51,1569,5091,1745,15,1746,1828,51,1569,226,1746,251,25,6,5084,5085,831,5086,226,1543,5912|@650
+@6055	@5910	@25	auras3.customContainers.perUnit.boss.items.1.placed.sortMethod		@5088	@1826	@6063:custom1%2Eordering%2Edebuff-sort-method	@8	@5080	@6417	@5064,831,8,51,1569,5091,1745,22,1746,1828,51,1569,226,1746,251,25,6,5084,5085,831,5086,226,1543,5912|@650
+@6055	@5910	@25	auras3.customContainers.perUnit.boss.items.2.placed.sortMethod		@5093	@1826	@6063:custom2%2Eordering%2Ebuff-sort-method	@8	@5080	@6418	@5064,831,8,51,1569,5095,1745,15,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,831,5086,3119,1543,5912|@650
+@6055	@5910	@25	auras3.customContainers.perUnit.boss.items.2.placed.sortMethod		@5093	@1826	@6063:custom2%2Eordering%2Edebuff-sort-method	@8	@5080	@6418	@5064,831,8,51,1569,5095,1745,22,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,831,5086,3119,1543,5912|@650
+@6055	@5910	@25	auras3.customContainers.perUnit.boss.items.3.placed.sortMethod		@5096	@1826	@6063:custom3%2Eordering%2Ebuff-sort-method	@8	@5080	@6419	@5064,831,8,51,1569,5098,1745,15,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,831,5086,3120,1543,5912|@650
+@6055	@5910	@25	auras3.customContainers.perUnit.boss.items.3.placed.sortMethod		@5096	@1826	@6063:custom3%2Eordering%2Edebuff-sort-method	@8	@5080	@6419	@5064,831,8,51,1569,5098,1745,22,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,831,5086,3120,1543,5912|@650
+@6055	@5910	@25	auras3.customContainers.perUnit.boss.items.4.placed.sortMethod		@5078	@1826	@6063:custom4%2Eordering%2Edebuff-sort-method	@8	@5080	@6420	@5064,831,8,51,1569,5083,1745,22,1746,1828,3273,43,635,1746,251,25,6,5084,5085,831,5086,3121,1543,5912|@650
+@6055	@5910	@25	auras3.perUnit.boss1.layoutShared.buffSortMethod		@1514	@1826	@6083:lane%2Ebuff%2Eauras3-sort-method	@8	@5080	@6421	@5064,831,8,9,27,15,6,1746,1828,7,1746,251,25,6,5085,6079,5161,5917|@651
+@6055	@5910	@25	auras3.perUnit.boss1.layoutShared.debuffSortMethod		@1536	@1826	@6083:lane%2Edebuff%2Eauras3-sort-method	@8	@5080	@6422	@5064,831,8,9,27,22,6,1746,1828,21,1746,251,25,6,5085,6079,5161,5919|@651
 @6055	@5920	@25			@5108	@5921	@6069:colortreatment	@5110	@5111	@6423	@5064,831,3295,184,238,5923,184,226,471,224,25|@1
 @6055	@1964	@62	boss.unitDispelSymbolSpacing		@1929	@1661	@6093:symbol%2Eunitdispelsymbolspacing	@5150			@3295,1624,377,5924,1624,28,1661,5064,831,62,831,5924|@1
-@6055	@1964	@62	general.bossCastIconSpacing		@5242	@1661	@6073:detail%2Emsuf2_castbar_icon_spacing	@854	@2059	@6424	@3295,854,5130,5120,854,28,1661,5064,831,62,166,6425|@670
-@6055	@1839	@3	auras3.perUnit.boss1.layoutShared.buffShowStackCount		@1514	@1313	@6083:lane%2Ebuff%2Eshowstackcount	@6084	@5080	@6426	@5064,831,8,9,27,15,1316,7,1314,1315,3,6,5085,6079,5161,5928|@564
-@6055	@1839	@3	auras3.perUnit.boss1.layoutShared.debuffShowStackCount		@1536	@1313	@6083:lane%2Edebuff%2Eshowstackcount	@6088	@5080	@6427	@5064,831,8,9,27,22,1316,21,1314,1315,3,6,5085,6079,5161,5930|@564
-@6055	@1845	@62			@5088	@1846	@6063:appearance%2Estackx	@5931	@5080	@6428	@5064,831,8,51,1569,10,1848,51,1569,226,1314,524,62|@531
-@6055	@1852	@62			@5088	@1853	@6063:appearance%2Estacky	@5931	@5080	@6429	@5064,831,8,51,1569,10,1855,51,1569,226,1314,532,62|@531
-@6055	@1859	@25			@5088	@1836	@6063:appearance%2Estack-anchor	@5931	@5080	@6430	@5064,831,8,51,1569,10,1314,139,51,1569,226,25|@531
-@6055	@1312	@3			@5088	@1313	@6063:appearance%2Estack-count	@5931	@5080	@6431	@5064,831,8,51,1569,10,1314,1315,51,1569,226,3|@531
-@6055	@5936	@62			@5088	@5937	@6063:appearance%2Estacksize	@5931	@5080	@6432	@5064,831,8,51,1569,10,1844,51,1569,226,1314,112,62|@531
+@6055	@1964	@62	general.bossCastIconSpacing		@5242	@1661	@6073:detail%2Emsuf2_castbar_icon_spacing	@854	@2059	@6424	@3295,854,5130,5120,854,28,1661,5064,831,62,166,6425|@671
+@6055	@1839	@3	auras3.perUnit.boss1.layoutShared.buffShowStackCount		@1514	@1313	@6083:lane%2Ebuff%2Eshowstackcount	@6084	@5080	@6426	@5064,831,8,9,27,15,1316,7,1314,1315,3,6,5085,6079,5161,5928|@565
+@6055	@1839	@3	auras3.perUnit.boss1.layoutShared.debuffShowStackCount		@1536	@1313	@6083:lane%2Edebuff%2Eshowstackcount	@6088	@5080	@6427	@5064,831,8,9,27,22,1316,21,1314,1315,3,6,5085,6079,5161,5930|@565
+@6055	@1845	@62			@5088	@1846	@6063:appearance%2Estackx	@5931	@5080	@6428	@5064,831,8,51,1569,10,1848,51,1569,226,1314,524,62|@532
+@6055	@1852	@62			@5088	@1853	@6063:appearance%2Estacky	@5931	@5080	@6429	@5064,831,8,51,1569,10,1855,51,1569,226,1314,532,62|@532
+@6055	@1859	@25			@5088	@1836	@6063:appearance%2Estack-anchor	@5931	@5080	@6430	@5064,831,8,51,1569,10,1314,139,51,1569,226,25|@532
+@6055	@1312	@3			@5088	@1313	@6063:appearance%2Estack-count	@5931	@5080	@6431	@5064,831,8,51,1569,10,1314,1315,51,1569,226,3|@532
+@6055	@5936	@62			@5088	@5937	@6063:appearance%2Estacksize	@5931	@5080	@6432	@5064,831,8,51,1569,10,1844,51,1569,226,1314,112,62|@532
 @6055	@809	@1416			@809	@2150	@6060:section	@5072			@5064,831,3295,768,1416,768,811|@1
 @6055	@5939	@25			@5940	@5941	@6060:selector	@768	@2059	@5942	@5064,831,3295,768,1571,768,1530,768,833,1571,25|@1
-@6055	@5959	@3	boss.stateIconsTestMode		@5117	@5960	@6060:preview%2Emsuf2_status_test	@5072	@2059	@6433	@5064,831,3295,768,163,5120,768,5122,768,5123,768,833,5122,339,3,831,5124|@513
+@6055	@5959	@3	boss.stateIconsTestMode		@5117	@5960	@6060:preview%2Emsuf2_status_test	@5072	@2059	@6433	@5064,831,3295,768,163,5120,768,5122,768,5123,768,833,5122,339,3,831,5124|@514
 @6055	@5962	@32			@5940	@5963	@6060:selected%2Etext_settings	@768	@5073	@5964	@5064,831,3295,768,1546,138,1618,768,1530,768,138,1618,32|@1
-@6055	@5965	@25	auras3.perUnit.boss1.layoutShared.buffStealableStyle		@1514	@5966	@6083:lane%2Ebuff%2Eauras3-stealable-marker-style	@6157	@5080	@6434	@5064,831,8,9,27,15,6,5651,1193,9,7,25,6,5085,6079,5161,5968|@557
-@6055	@5969	@3	boss.loadCondHideStealthed		@2533	@5970	@6255:loadcondhidestealthed	@5551			@3295,3170,5049,5971,397,5970,5064,831,3,831,5971|@596
-@6055	@5972	@25	boss.unitDispelSymbolStrata		@1929	@3085	@6093:symbol%2Eunitdispelsymbolstrata	@5150			@3295,1624,377,5973,1624,28,3085,5064,831,25,831,5973|@652
-@6055	@1976	@25	boss.unitDispelOverlayStyle		@1925	@9	@6093:overlay%2Eunitdispeloverlaystyle	@5357			@3295,1624,1922,5974,1624,1678,9,5064,831,25,831,5974|@653
-@6055	@5975	@25			@5088	@1584	@6063:appearance%2Eswipe-direction	@5320	@5080	@6435	@5064,831,8,51,1569,10,1584,732,51,1569,226,25|@654
-@6055	@1866	@25	auras3.perUnit.boss1.layoutShared.buffCooldownSwipeReverse		@1514	@1867	@6083:lane%2Ebuff%2Eauras3-cooldown-swipe-direction	@6081	@5080	@6436	@5064,831,8,9,27,15,6,904,1584,732,7,25,6,5085,6079,5161,5978|@655
-@6055	@1866	@25	auras3.perUnit.boss1.layoutShared.debuffCooldownSwipeReverse		@1536	@1867	@6083:lane%2Edebuff%2Eauras3-cooldown-swipe-direction	@6086	@5080	@6437	@5064,831,8,9,27,22,6,904,1584,732,21,25,6,5085,6079,5161,5980|@655
-@6055	@5981	@62	auras3.perUnit.boss1.layout.buffCooldownTextSize		@1514	@724	@6083:lane%2Ebuff%2Ecooldowntextsize	@6081	@5080	@6438	@5064,831,8,9,27,15,908,7,138,112,62,6,5085,6079,148,5983|@656
-@6055	@5981	@62	auras3.perUnit.boss1.layout.buffStackTextSize		@1514	@724	@6083:lane%2Ebuff%2Estacktextsize	@6084	@5080	@6439	@5064,831,8,9,27,15,1319,7,138,112,62,6,5085,6079,148,5985|@657
-@6055	@5981	@62	auras3.perUnit.boss1.layout.debuffCooldownTextSize		@1536	@724	@6083:lane%2Edebuff%2Ecooldowntextsize	@6086	@5080	@6440	@5064,831,8,9,27,22,908,21,138,112,62,6,5085,6079,148,5987|@656
-@6055	@5981	@62	auras3.perUnit.boss1.layout.debuffStackTextSize		@1536	@724	@6083:lane%2Edebuff%2Estacktextsize	@6088	@5080	@6441	@5064,831,8,9,27,22,1319,21,138,112,62,6,5085,6079,148,5989|@657
+@6055	@5965	@25	auras3.perUnit.boss1.layoutShared.buffStealableStyle		@1514	@5966	@6083:lane%2Ebuff%2Eauras3-stealable-marker-style	@6157	@5080	@6434	@5064,831,8,9,27,15,6,5651,1193,9,7,25,6,5085,6079,5161,5968|@558
+@6055	@5969	@3	boss.loadCondHideStealthed		@2533	@5970	@6255:loadcondhidestealthed	@5551			@3295,3170,5049,5971,397,5970,5064,831,3,831,5971|@597
+@6055	@5972	@25	boss.unitDispelSymbolStrata		@1929	@3085	@6093:symbol%2Eunitdispelsymbolstrata	@5150			@3295,1624,377,5973,1624,28,3085,5064,831,25,831,5973|@653
+@6055	@1976	@25	boss.unitDispelOverlayStyle		@1925	@9	@6093:overlay%2Eunitdispeloverlaystyle	@5357			@3295,1624,1922,5974,1624,1678,9,5064,831,25,831,5974|@654
+@6055	@5975	@25			@5088	@1584	@6063:appearance%2Eswipe-direction	@5320	@5080	@6435	@5064,831,8,51,1569,10,1584,732,51,1569,226,25|@655
+@6055	@1866	@25	auras3.perUnit.boss1.layoutShared.buffCooldownSwipeReverse		@1514	@1867	@6083:lane%2Ebuff%2Eauras3-cooldown-swipe-direction	@6081	@5080	@6436	@5064,831,8,9,27,15,6,904,1584,732,7,25,6,5085,6079,5161,5978|@656
+@6055	@1866	@25	auras3.perUnit.boss1.layoutShared.debuffCooldownSwipeReverse		@1536	@1867	@6083:lane%2Edebuff%2Eauras3-cooldown-swipe-direction	@6086	@5080	@6437	@5064,831,8,9,27,22,6,904,1584,732,21,25,6,5085,6079,5161,5980|@656
+@6055	@5981	@62	auras3.perUnit.boss1.layout.buffCooldownTextSize		@1514	@724	@6083:lane%2Ebuff%2Ecooldowntextsize	@6081	@5080	@6438	@5064,831,8,9,27,15,908,7,138,112,62,6,5085,6079,148,5983|@657
+@6055	@5981	@62	auras3.perUnit.boss1.layout.buffStackTextSize		@1514	@724	@6083:lane%2Ebuff%2Estacktextsize	@6084	@5080	@6439	@5064,831,8,9,27,15,1319,7,138,112,62,6,5085,6079,148,5985|@658
+@6055	@5981	@62	auras3.perUnit.boss1.layout.debuffCooldownTextSize		@1536	@724	@6083:lane%2Edebuff%2Ecooldowntextsize	@6086	@5080	@6440	@5064,831,8,9,27,22,908,21,138,112,62,6,5085,6079,148,5987|@657
+@6055	@5981	@62	auras3.perUnit.boss1.layout.debuffStackTextSize		@1536	@724	@6083:lane%2Edebuff%2Estacktextsize	@6088	@5080	@6441	@5064,831,8,9,27,22,1319,21,138,112,62,6,5085,6079,148,5989|@658
 @6055	@2958	@3	boss.detachedPowerBarTextOnBar		@215	@2959	@6123:detachedpowerbartextonbar	@5247			@3295,157,595,157,151,138,43,156,151,5064,831,3,831,595|@1
 @6055	@5990	@25			@5108	@5991	@6069:texture	@5110	@5111	@6442	@5064,831,3295,184,238,184,184,226,184,3422,25|@1
 @6055	@5993	@3			@5108	@5994	@6069:enabled	@5110	@5111	@6443	@5064,831,3295,184,238,232,184,226,3|@1
 @6055	@5996	@25			@5108	@5997	@6069:cropmode	@5110	@5111	@6444	@5064,831,3295,184,238,5999,184,226,184,6000,25|@1
-@6055	@6001	@62			@5088	@81	@6063:effect%2Ethickness	@5298	@5080	@6445	@5064,831,8,51,1569,614,81,51,1569,226,62|@545
-@6055	@1892	@3			@5088	@1814	@6063:appearance%2Etooltip	@5554	@5080	@6446	@5064,831,8,51,1569,10,1814,51,1569,226,3|@658
-@6055	@1892	@3	auras3.perUnit.boss1.layoutShared.buffShowTooltip		@1514	@1814	@6083:lane%2Ebuff%2Eshowtooltip	@6157	@5080	@6447	@5064,831,8,9,27,15,1813,7,1814,3,6,5085,6079,5161,6005|@659
-@6055	@1892	@3	auras3.perUnit.boss1.layoutShared.debuffShowTooltip		@1536	@1814	@6083:lane%2Edebuff%2Eshowtooltip	@6159	@5080	@6448	@5064,831,8,9,27,22,1813,21,1814,3,6,5085,6079,5161,6007|@659
-@6055	@6008	@32	auras3.customContainers.perUnit.boss.items.4		@5078	@6009	@6063:custom4%2Edots%2Eadd	@8	@5080	@6062	@5064,831,8,51,1569,5083,3273,127,3273,43,635,1897,6010,32,6,5084,5085,831,5086,3121|@512
+@6055	@6001	@62			@5088	@81	@6063:effect%2Ethickness	@5298	@5080	@6445	@5064,831,8,51,1569,614,81,51,1569,226,62|@546
+@6055	@1892	@3			@5088	@1814	@6063:appearance%2Etooltip	@5554	@5080	@6446	@5064,831,8,51,1569,10,1814,51,1569,226,3|@659
+@6055	@1892	@3	auras3.perUnit.boss1.layoutShared.buffShowTooltip		@1514	@1814	@6083:lane%2Ebuff%2Eshowtooltip	@6157	@5080	@6447	@5064,831,8,9,27,15,1813,7,1814,3,6,5085,6079,5161,6005|@660
+@6055	@1892	@3	auras3.perUnit.boss1.layoutShared.debuffShowTooltip		@1536	@1814	@6083:lane%2Edebuff%2Eshowtooltip	@6159	@5080	@6448	@5064,831,8,9,27,22,1813,21,1814,3,6,5085,6079,5161,6007|@660
+@6055	@6008	@32	auras3.customContainers.perUnit.boss.items.4		@5078	@6009	@6063:custom4%2Edots%2Eadd	@8	@5080	@6062	@5064,831,8,51,1569,5083,3273,127,3273,43,635,1897,6010,32,6,5084,5085,831,5086,3121|@513
 @6055	@3605	@32			@5108	@2503	@6069:gradient_direction%2Eup	@5110	@5111	@6449	@5064,831,3295,184,238,3457,732,2503,184,226,32|@1
-@6055	@6450	@62	boss.rangeFadeUpdateRate		@2533	@6451	@6071:update_rate	@5125			@3295,1448,2206,6452,6453,397,6454,670,6455,5064,831,62,831,6456|@694
+@6055	@6450	@62	boss.rangeFadeUpdateRate		@2533	@6451	@6071:update_rate	@5125			@3295,1448,2206,6452,6453,397,6454,670,6455,5064,831,62,831,6456|@695
 @6055	@2975	@32	general.enableBossCastbar		@851	@2976	@6073:use_msuf	@854	@2059	@6457	@5064,831,3295,854,736,2978,32,166,6458|@90
-@6055	@6014	@3	auras3.customContainers.perUnit.boss.items.4.portraitPositionWhenDisabled		@5078	@6015	@6063:target-dots%2Eportrait-position-when-disabled	@8	@5080	@6459	@5064,831,8,51,1569,635,3273,1128,569,431,6017,3273,43,635,736,1128,569,2294,1128,4915,3213,3,6,5084,5085,831,5086,3121,6018|@660
-@6055	@1898	@3	auras3.perUnit.boss1.layoutShared.showBuffs		@1514	@1899	@6067:lane%2Ebuff%2Elayout%2Evisible	@8	@5080	@6460	@5064,831,8,3295,1519,27,15,148,1899,7,3,6,5085,6079,5161,6020|@661
-@6055	@1898	@3	auras3.perUnit.boss1.layoutShared.showDebuffs		@1536	@1899	@6067:lane%2Edebuff%2Elayout%2Evisible	@8	@5080	@6461	@5064,831,8,3295,1519,27,22,148,1899,21,3,6,5085,6079,5161,6022|@662
+@6055	@6014	@3	auras3.customContainers.perUnit.boss.items.4.portraitPositionWhenDisabled		@5078	@6015	@6063:target-dots%2Eportrait-position-when-disabled	@8	@5080	@6459	@5064,831,8,51,1569,635,3273,1128,569,431,6017,3273,43,635,736,1128,569,2294,1128,4915,3213,3,6,5084,5085,831,5086,3121,6018|@661
+@6055	@1898	@3	auras3.perUnit.boss1.layoutShared.showBuffs		@1514	@1899	@6067:lane%2Ebuff%2Elayout%2Evisible	@8	@5080	@6460	@5064,831,8,3295,1519,27,15,148,1899,7,3,6,5085,6079,5161,6020|@662
+@6055	@1898	@3	auras3.perUnit.boss1.layoutShared.showDebuffs		@1536	@1899	@6067:lane%2Edebuff%2Elayout%2Evisible	@8	@5080	@6461	@5064,831,8,3295,1519,27,22,148,1899,21,3,6,5085,6079,5161,6022|@663
 @6055	@741	@62			@5108	@269	@6069:width	@5110	@5111	@6462	@5064,831,3295,184,238,269,184,226,62|@1
-@6055	@6024	@25	general.bossCastSpellNameTruncate		@3645	@6025	@6073:spell_text_width_mode	@854	@2059	@6463	@3295,854,1310,138,269,339,854,138,269,313,5064,831,25,166,6464|@695
-@6055	@744	@25	general.bossCastbarMatchWidth		@851	@745	@6073:width_mode	@854	@2059	@6465	@3295,854,269,339,5064,831,25,166,6466|@696
+@6055	@6024	@25	general.bossCastSpellNameTruncate		@3645	@6025	@6073:spell_text_width_mode	@854	@2059	@6463	@3295,854,1310,138,269,339,854,138,269,313,5064,831,25,166,6464|@696
+@6055	@744	@25	general.bossCastbarMatchWidth		@851	@745	@6073:width_mode	@854	@2059	@6465	@3295,854,269,339,5064,831,25,166,6466|@697
 @6055	@3027	@62	boss.portraitWidth		@1126	@3028	@6058:portraitwidth	@1128	@2059	@6467	@3295,1128,3030,269,1306,5064,831,62,831,3030|@1
-@6055	@1501	@62	auras3.perUnit.boss1.layout.buffCooldownTextOffsetX		@1514	@524	@6083:lane%2Ebuff%2Ecooldowntextoffsetx	@6081	@5080	@6468	@5064,831,8,9,27,15,6033,7,524,62,6,5085,6079,148,6034|@665
-@6055	@1501	@62	auras3.perUnit.boss1.layout.buffStackTextOffsetX		@1514	@524	@6083:lane%2Ebuff%2Estacktextoffsetx	@6084	@5080	@6469	@5064,831,8,9,27,15,6036,7,524,62,6,5085,6079,148,6037|@666
-@6055	@1501	@62	auras3.perUnit.boss1.layout.debuffCooldownTextOffsetX		@1536	@524	@6083:lane%2Edebuff%2Ecooldowntextoffsetx	@6086	@5080	@6470	@5064,831,8,9,27,22,6033,21,524,62,6,5085,6079,148,6039|@665
-@6055	@1501	@62	auras3.perUnit.boss1.layout.debuffStackTextOffsetX		@1536	@524	@6083:lane%2Edebuff%2Estacktextoffsetx	@6088	@5080	@6471	@5064,831,8,9,27,22,6036,21,524,62,6,5085,6079,148,6041|@666
-@6055	@1508	@62	auras3.perUnit.boss1.layout.buffCooldownTextOffsetY		@1514	@532	@6083:lane%2Ebuff%2Ecooldowntextoffsety	@6081	@5080	@6472	@5064,831,8,9,27,15,6044,7,532,62,6,5085,6079,148,6045|@665
-@6055	@1508	@62	auras3.perUnit.boss1.layout.buffStackTextOffsetY		@1514	@532	@6083:lane%2Ebuff%2Estacktextoffsety	@6084	@5080	@6473	@5064,831,8,9,27,15,6047,7,532,62,6,5085,6079,148,6048|@666
-@6055	@1508	@62	auras3.perUnit.boss1.layout.debuffCooldownTextOffsetY		@1536	@532	@6083:lane%2Edebuff%2Ecooldowntextoffsety	@6086	@5080	@6474	@5064,831,8,9,27,22,6044,21,532,62,6,5085,6079,148,6050|@665
-@6055	@1508	@62	auras3.perUnit.boss1.layout.debuffStackTextOffsetY		@1536	@532	@6083:lane%2Edebuff%2Estacktextoffsety	@6088	@5080	@6475	@5064,831,8,9,27,22,6047,21,532,62,6,5085,6079,148,6052|@666
+@6055	@1501	@62	auras3.perUnit.boss1.layout.buffCooldownTextOffsetX		@1514	@524	@6083:lane%2Ebuff%2Ecooldowntextoffsetx	@6081	@5080	@6468	@5064,831,8,9,27,15,6033,7,524,62,6,5085,6079,148,6034|@666
+@6055	@1501	@62	auras3.perUnit.boss1.layout.buffStackTextOffsetX		@1514	@524	@6083:lane%2Ebuff%2Estacktextoffsetx	@6084	@5080	@6469	@5064,831,8,9,27,15,6036,7,524,62,6,5085,6079,148,6037|@667
+@6055	@1501	@62	auras3.perUnit.boss1.layout.debuffCooldownTextOffsetX		@1536	@524	@6083:lane%2Edebuff%2Ecooldowntextoffsetx	@6086	@5080	@6470	@5064,831,8,9,27,22,6033,21,524,62,6,5085,6079,148,6039|@666
+@6055	@1501	@62	auras3.perUnit.boss1.layout.debuffStackTextOffsetX		@1536	@524	@6083:lane%2Edebuff%2Estacktextoffsetx	@6088	@5080	@6471	@5064,831,8,9,27,22,6036,21,524,62,6,5085,6079,148,6041|@667
+@6055	@1508	@62	auras3.perUnit.boss1.layout.buffCooldownTextOffsetY		@1514	@532	@6083:lane%2Ebuff%2Ecooldowntextoffsety	@6081	@5080	@6472	@5064,831,8,9,27,15,6044,7,532,62,6,5085,6079,148,6045|@666
+@6055	@1508	@62	auras3.perUnit.boss1.layout.buffStackTextOffsetY		@1514	@532	@6083:lane%2Ebuff%2Estacktextoffsety	@6084	@5080	@6473	@5064,831,8,9,27,15,6047,7,532,62,6,5085,6079,148,6048|@667
+@6055	@1508	@62	auras3.perUnit.boss1.layout.debuffCooldownTextOffsetY		@1536	@532	@6083:lane%2Edebuff%2Ecooldowntextoffsety	@6086	@5080	@6474	@5064,831,8,9,27,22,6044,21,532,62,6,5085,6079,148,6050|@666
+@6055	@1508	@62	auras3.perUnit.boss1.layout.debuffStackTextOffsetY		@1536	@532	@6083:lane%2Edebuff%2Estacktextoffsety	@6088	@5080	@6475	@5064,831,8,9,27,22,6047,21,532,62,6,5085,6079,148,6052|@667
 @6055	@3031	@62	boss.portraitPanX		@1126	@3032	@6058:portraitpanx	@1128	@2059	@6476	@3295,1128,3034,1707,212,524,5064,831,62,831,3034|@216
 @6055	@3035	@62	boss.portraitPanY		@1126	@3036	@6058:portraitpany	@1128	@2059	@6477	@3295,1128,3038,1707,212,532,5064,831,62,831,3038|@216
-@6478	@5060	@3	focus.healthTenths		@3609	@5061	@6479:health_tenths	@5062			@5064,2015,3295,2270,150,5065,150,151,2429,147,5066,3,2015,5067|@510
-@6478	@5068	@3	focus.powerTenths		@215	@5068	@6479:power_tenths	@5062			@5064,2015,3295,2270,157,5065,157,151,2429,157,5066,3,2015,5069|@510
+@6478	@5060	@25	focus.healthTenths		@3609	@5061	@6479:health_tenths	@5062			@5064,2015,3295,2270,150,5065,150,151,2429,147,5066,25,2015,5067|@510
+@6478	@5068	@3	focus.powerTenths		@215	@5068	@6479:power_tenths	@5062			@5064,2015,3295,2270,157,5065,157,151,2429,157,5066,3,2015,5069|@511
 @6478	@2177	@62	focus.portraitModelRotation		@1126	@2178	@6481:portraitmodelrotation	@1128	@2059	@6480	@3295,1128,2181,2182,2183,5064,2015,62,2015,2181|@156
-@6478	@763	@3	focus.statusAFKTextEnabled		@763	@765	@6483:indicator%2Estatusafktext	@5072	@5073	@6482	@5064,2015,3295,768,833,1984,770,138,3,2015,772|@511
-@6478	@788	@3	focus.statusAFKTimerEnabled		@788	@789	@6483:indicator%2Estatusafktimer	@5072	@5073	@6484	@5064,2015,3295,768,833,1987,770,791,3,2015,792|@511
-@6478	@5077	@32	auras3.customContainers.perUnit.focus.items.4		@5078	@5079	@6486:custom4%2Edots%2Ecustom-id%2Eadd	@8	@5080	@6485	@5064,2015,8,51,1569,5083,3273,51,1403,127,3273,43,635,127,51,1403,32,6,5084,5085,2015,5086,3121|@512
-@6478	@5087	@32	auras3.customContainers.perUnit.focus.items.1		@5088	@5089	@6486:custom1%2Ewhitelist%2Eadd	@8	@5080	@6487	@5064,2015,8,51,1569,5091,5092,127,51,1569,226,127,15,32,6,5084,5085,2015,5086,226|@512
-@6478	@5087	@32	auras3.customContainers.perUnit.focus.items.2		@5093	@5089	@6486:custom2%2Ewhitelist%2Eadd	@8	@5080	@6488	@5064,2015,8,51,1569,5095,5092,127,51,1569,3119,127,15,32,6,5084,5085,2015,5086,3119|@512
-@6478	@5087	@32	auras3.customContainers.perUnit.focus.items.3		@5096	@5089	@6486:custom3%2Ewhitelist%2Eadd	@8	@5080	@6489	@5064,2015,8,51,1569,5098,5092,127,51,1569,3120,127,15,32,6,5084,5085,2015,5086,3120|@512
+@6478	@763	@3	focus.statusAFKTextEnabled		@763	@765	@6483:indicator%2Estatusafktext	@5072	@5073	@6482	@5064,2015,3295,768,833,1984,770,138,3,2015,772|@512
+@6478	@788	@3	focus.statusAFKTimerEnabled		@788	@789	@6483:indicator%2Estatusafktimer	@5072	@5073	@6484	@5064,2015,3295,768,833,1987,770,791,3,2015,792|@512
+@6478	@5077	@32	auras3.customContainers.perUnit.focus.items.4		@5078	@5079	@6486:custom4%2Edots%2Ecustom-id%2Eadd	@8	@5080	@6485	@5064,2015,8,51,1569,5083,3273,51,1403,127,3273,43,635,127,51,1403,32,6,5084,5085,2015,5086,3121|@513
+@6478	@5087	@32	auras3.customContainers.perUnit.focus.items.1		@5088	@5089	@6486:custom1%2Ewhitelist%2Eadd	@8	@5080	@6487	@5064,2015,8,51,1569,5091,5092,127,51,1569,226,127,15,32,6,5084,5085,2015,5086,226|@513
+@6478	@5087	@32	auras3.customContainers.perUnit.focus.items.2		@5093	@5089	@6486:custom2%2Ewhitelist%2Eadd	@8	@5080	@6488	@5064,2015,8,51,1569,5095,5092,127,51,1569,3119,127,15,32,6,5084,5085,2015,5086,3119|@513
+@6478	@5087	@32	auras3.customContainers.perUnit.focus.items.3		@5096	@5089	@6486:custom3%2Ewhitelist%2Eadd	@8	@5080	@6489	@5064,2015,8,51,1569,5098,5092,127,51,1569,3120,127,15,32,6,5084,5085,2015,5086,3120|@513
 @6478	@1513	@32		aura_blacklist_add_spell	@5099	@1515	@6490:lane%2Ebuff%2Eblacklist%2Eadd-manual	@8	@5080	@5100	@5064,2015,8,3295,1519,27,15,1522,127,273,12,1563,127,51,15,32,12,1522,127,1310|@1
 @6478	@5102	@32		aura_blacklist_add_spell	@5099	@5103	@6490:lane%2Edebuff%2Eblacklist%2Eadd-manual	@8	@5080	@5104	@5064,2015,8,3295,1519,27,22,1522,127,273,12,1563,127,3855,22,32,12,1522,127,1310|@1
 @6478	@5105	@32		aura_blacklist_add_preset	@5099	@5106	@6490:lane%2Ebuff%2Eblacklist%2Eadd-preset-set	@8	@5080	@5100	@5064,2015,8,3295,1519,27,15,1522,127,588,1557,12,1563,127,2943,1557,32,12,1522,127,588|@1
@@ -12763,262 +12765,262 @@ Search.StaticIndexBlob = [==[
 @6478	@1534	@32		aura_blacklist_add_spell	@5099	@1535	@6490:lane%2Ebuff%2Eblacklist%2Eadd-preset-spell	@8	@5080	@5100	@5064,2015,8,3295,1519,27,15,1522,127,588,1310,12,1563,127,1310,32,12,1522,127,1310|@1
 @6478	@1534	@32		aura_blacklist_add_spell	@5099	@1535	@6490:lane%2Edebuff%2Eblacklist%2Eadd-preset-spell	@8	@5080	@5104	@5064,2015,8,3295,1519,27,22,1522,127,588,1310,12,1563,127,1310,32,12,1522,127,1310|@1
 @6478	@5107	@3			@5108	@5109	@6492:blendmode	@5110	@5111	@6491	@5064,2015,3295,184,238,5114,184,226,5115,507,3|@1
-@6478	@5116	@3	focus.stateIconsTestMode		@5117	@5118	@6483:preview%2Emsuf2_status_adv_test	@5072	@2059	@6493	@5064,2015,3295,768,163,5120,768,5121,5122,768,5123,123,768,833,5122,339,3,2015,5124|@513
-@6478	@2200	@563	focus.rangeFadeLayerMode		@2533	@2202	@6494:layer_mode	@5125			@3295,1448,2206,238,339,397,2202,5064,2015,563,2015,2205|@514
-@6478	@131	@25	general.castbarFocusTargetNameAlign		@5127	@133	@6496:detail%2Emsuf2_castbar_target_name_align	@854	@2059	@6495	@3295,854,5130,5120,854,635,975,5131,853,635,138,133,5064,2015,25,166,6497|@697
-@6478	@5133	@3	focus.portraitDragonArtwork		@1126	@5134	@6481:portraitdragonartwork	@1128	@5135	@6498	@3295,1128,5137,3624,830,5138,3637,5064,2015,3,2015,5137|@516
+@6478	@5116	@3	focus.stateIconsTestMode		@5117	@5118	@6483:preview%2Emsuf2_status_adv_test	@5072	@2059	@6493	@5064,2015,3295,768,163,5120,768,5121,5122,768,5123,123,768,833,5122,339,3,2015,5124|@514
+@6478	@2200	@563	focus.rangeFadeLayerMode		@2533	@2202	@6494:layer_mode	@5125			@3295,1448,2206,238,339,397,2202,5064,2015,563,2015,2205|@515
+@6478	@131	@25	general.castbarFocusTargetNameAlign		@5127	@133	@6496:detail%2Emsuf2_castbar_target_name_align	@854	@2059	@6495	@3295,854,5130,5120,854,635,975,5131,853,635,138,133,5064,2015,25,166,6497|@698
+@6478	@5133	@3	focus.portraitDragonArtwork		@1126	@5134	@6481:portraitdragonartwork	@1128	@5135	@6498	@3295,1128,5137,3624,830,5138,3637,5064,2015,3,2015,5137|@517
 @6478	@142	@25			@5088	@139	@6486:layout%2Eanchor	@8	@5080	@6499	@5064,2015,8,51,1569,148,139,51,1569,226,25|@1
 @6478	@142	@25			@5108	@139	@6492:anchor	@5110	@5111	@6500	@5064,2015,3295,184,238,139,184,226,25|@1
-@6478	@142	@25	auras3.perUnit.focus.layout.buffAnchor		@1514	@139	@6490:lane%2Ebuff%2Elayout%2Eanchor	@8	@5080	@6501	@5064,2015,8,3295,1519,27,15,148,139,7,25,6,5085,2015,148,5155|@521
-@6478	@142	@25	auras3.perUnit.focus.layout.debuffAnchor		@1536	@139	@6490:lane%2Edebuff%2Elayout%2Eanchor	@8	@5080	@6502	@5064,2015,8,3295,1519,27,22,148,139,21,25,6,5085,2015,148,5157|@521
-@6478	@142	@25	auras3.perUnit.focus.layoutShared.buffCooldownTextAnchor		@1514	@139	@6505:lane%2Ebuff%2Eauras3-cooldown-anchor	@6503	@5080	@6504	@5064,2015,8,9,27,15,6,904,139,7,25,6,5085,2015,5161,5162|@522
-@6478	@142	@25	auras3.perUnit.focus.layoutShared.buffStackCountAnchor		@1514	@139	@6505:lane%2Ebuff%2Estack-anchor	@6506	@5080	@6507	@5064,2015,8,9,27,15,1314,139,7,25,6,5085,2015,5161,5165|@523
-@6478	@142	@25	auras3.perUnit.focus.layoutShared.debuffCooldownTextAnchor		@1536	@139	@6505:lane%2Edebuff%2Eauras3-cooldown-anchor	@6508	@5080	@6509	@5064,2015,8,9,27,22,6,904,139,21,25,6,5085,2015,5161,5168|@522
-@6478	@142	@25	auras3.perUnit.focus.layoutShared.debuffStackCountAnchor		@1536	@139	@6505:lane%2Edebuff%2Estack-anchor	@6510	@5080	@6511	@5064,2015,8,9,27,22,1314,139,21,25,6,5085,2015,5161,5171|@523
-@6478	@142	@25	focus.nameTextAnchor		@5141	@139	@6513:name%2Eanchor	@138	@2059	@6512	@3295,138,975,139,975,2594,326,112,5064,2015,25,2015,5144|@517
-@6478	@142	@25	focus.point		@142	@139	@6514:anchor_point	@5145			@3295,5145,139,259,5064,2015,25,2015,259|@518
-@6478	@142	@25	focus.unitDispelSymbolAnchor		@1929	@139	@6515:symbol%2Eunitdispelsymbolanchor	@5150			@3295,1624,377,5152,1624,28,139,5064,2015,25,2015,5152|@520
+@6478	@142	@25	auras3.perUnit.focus.layout.buffAnchor		@1514	@139	@6490:lane%2Ebuff%2Elayout%2Eanchor	@8	@5080	@6501	@5064,2015,8,3295,1519,27,15,148,139,7,25,6,5085,2015,148,5155|@522
+@6478	@142	@25	auras3.perUnit.focus.layout.debuffAnchor		@1536	@139	@6490:lane%2Edebuff%2Elayout%2Eanchor	@8	@5080	@6502	@5064,2015,8,3295,1519,27,22,148,139,21,25,6,5085,2015,148,5157|@522
+@6478	@142	@25	auras3.perUnit.focus.layoutShared.buffCooldownTextAnchor		@1514	@139	@6505:lane%2Ebuff%2Eauras3-cooldown-anchor	@6503	@5080	@6504	@5064,2015,8,9,27,15,6,904,139,7,25,6,5085,2015,5161,5162|@523
+@6478	@142	@25	auras3.perUnit.focus.layoutShared.buffStackCountAnchor		@1514	@139	@6505:lane%2Ebuff%2Estack-anchor	@6506	@5080	@6507	@5064,2015,8,9,27,15,1314,139,7,25,6,5085,2015,5161,5165|@524
+@6478	@142	@25	auras3.perUnit.focus.layoutShared.debuffCooldownTextAnchor		@1536	@139	@6505:lane%2Edebuff%2Eauras3-cooldown-anchor	@6508	@5080	@6509	@5064,2015,8,9,27,22,6,904,139,21,25,6,5085,2015,5161,5168|@523
+@6478	@142	@25	auras3.perUnit.focus.layoutShared.debuffStackCountAnchor		@1536	@139	@6505:lane%2Edebuff%2Estack-anchor	@6510	@5080	@6511	@5064,2015,8,9,27,22,1314,139,21,25,6,5085,2015,5161,5171|@524
+@6478	@142	@25	focus.nameTextAnchor		@5141	@139	@6513:name%2Eanchor	@138	@2059	@6512	@3295,138,975,139,975,2594,326,112,5064,2015,25,2015,5144|@518
+@6478	@142	@25	focus.point		@142	@139	@6514:anchor_point	@5145			@3295,5145,139,259,5064,2015,25,2015,259|@519
+@6478	@142	@25	focus.unitDispelSymbolAnchor		@1929	@139	@6515:symbol%2Eunitdispelsymbolanchor	@5150			@3295,1624,377,5152,1624,28,139,5064,2015,25,2015,5152|@521
 @6478	@2220	@1395	focus.offsetX		@142	@2221	@6514:offsetx	@5145			@5064,2015,3295,5145,2223,139,139,524,1395,2015,2223|@80
 @6478	@2224	@1395	focus.offsetY		@142	@2225	@6514:offsety	@5145			@5064,2015,3295,5145,2227,139,139,532,1395,2015,2227|@80
 @6478	@5172	@25			@5108	@5173	@6492:anchortarget	@5110	@5111	@6516	@5064,2015,3295,184,238,5175,184,226,139,158,25|@1
 @6478	@5176	@62			@5108	@5177	@6492:motionspeed	@5110	@5111	@6517	@5064,2015,3295,184,238,5179,184,226,164,5180,62|@1
 @6478	@5181	@3			@5088	@5182	@6486:filters%2Edispellableany	@8	@5080	@6518	@5064,2015,8,51,1569,1690,5184,51,1569,226,5185,5186,252,3|@1
-@6478	@2228	@25	focus.anchorToUnitframe		@142	@2229	@6514:anchor_to	@5145			@3295,5145,139,158,2232,158,5064,2015,25,2015,5196|@698
+@6478	@2228	@25	focus.anchorToUnitframe		@142	@2229	@6514:anchor_to	@5145			@3295,5145,139,158,2232,158,5064,2015,25,2015,5196|@699
 @6478	@2233	@25	focus.portraitDetachedTo		@1126	@2234	@6481:portraitdetachedto	@1128	@2059	@6519	@3295,1128,2236,2232,158,16,259,5064,2015,25,2015,2236|@162
 @6478	@5198	@25			@5088	@5199	@6486:setup%2Eaura-type	@8	@5080	@6520	@5064,2015,8,51,1569,620,12,252,51,1569,226,25|@1
-@6478	@5201	@3	auras3.customContainers.perUnit.focus.items.4.autoBlacklistDebuffs		@5078	@5202	@6486:target-dots%2Eauto-blacklist-debuffs	@8	@5080	@6521	@5064,2015,8,51,1569,635,3273,1551,1522,21,3273,43,635,1551,1522,1465,21,3,6,5084,5085,2015,5086,3121,5204|@526
-@6478	@2004	@62	focus.hpBgAlpha		@5205	@183	@6523:hpbgalpha	@2245	@5206	@6522	@3295,2245,2248,151,171,183,5064,2015,62,2015,2248|@527
-@6478	@2004	@62	focus.powerBarBgAlpha		@5205	@183	@6523:powerbarbgalpha	@2245	@5206	@6524	@3295,2245,5210,151,171,183,5064,2015,62,2015,5210|@528
-@6478	@2249	@25	focus.portraitBgColorMode		@1126	@2250	@6481:portraitbgcolormode	@1128	@2059	@6525	@3295,1128,2252,183,224,5064,2015,25,2015,2252|@529
-@6478	@2253	@62	focus.portraitBgAlpha		@1126	@2254	@6481:portraitbgalpha	@1128	@2059	@6526	@3295,1128,5213,183,171,5064,2015,62,2015,5213|@530
-@6478	@5214	@25			@5088	@5215	@6486:appearance%2Eduration-display	@5216	@5080	@6527	@5064,2015,8,51,1569,10,1454,486,51,1569,226,151,486,25|@531
-@6478	@5218	@25			@5088	@5219	@6486:appearance%2Eduration-direction	@5216	@5080	@6528	@5064,2015,8,51,1569,10,1454,732,51,1569,226,151,315,25|@531
-@6478	@5221	@62			@5088	@5222	@6486:appearance%2Edurationbarheight	@5216	@5080	@6529	@5064,2015,8,51,1569,10,1680,51,1569,226,151,288,62|@532
-@6478	@5224	@25			@5088	@5225	@6486:appearance%2Eduration-position	@5216	@5080	@6530	@5064,2015,8,51,1569,10,1454,569,51,1569,226,151,569,25|@531
+@6478	@5201	@3	auras3.customContainers.perUnit.focus.items.4.autoBlacklistDebuffs		@5078	@5202	@6486:target-dots%2Eauto-blacklist-debuffs	@8	@5080	@6521	@5064,2015,8,51,1569,635,3273,1551,1522,21,3273,43,635,1551,1522,1465,21,3,6,5084,5085,2015,5086,3121,5204|@527
+@6478	@2004	@62	focus.hpBgAlpha		@5205	@183	@6523:hpbgalpha	@2245	@5206	@6522	@3295,2245,2248,151,171,183,5064,2015,62,2015,2248|@528
+@6478	@2004	@62	focus.powerBarBgAlpha		@5205	@183	@6523:powerbarbgalpha	@2245	@5206	@6524	@3295,2245,5210,151,171,183,5064,2015,62,2015,5210|@529
+@6478	@2249	@25	focus.portraitBgColorMode		@1126	@2250	@6481:portraitbgcolormode	@1128	@2059	@6525	@3295,1128,2252,183,224,5064,2015,25,2015,2252|@530
+@6478	@2253	@62	focus.portraitBgAlpha		@1126	@2254	@6481:portraitbgalpha	@1128	@2059	@6526	@3295,1128,5213,183,171,5064,2015,62,2015,5213|@531
+@6478	@5214	@25			@5088	@5215	@6486:appearance%2Eduration-display	@5216	@5080	@6527	@5064,2015,8,51,1569,10,1454,486,51,1569,226,151,486,25|@532
+@6478	@5218	@25			@5088	@5219	@6486:appearance%2Eduration-direction	@5216	@5080	@6528	@5064,2015,8,51,1569,10,1454,732,51,1569,226,151,315,25|@532
+@6478	@5221	@62			@5088	@5222	@6486:appearance%2Edurationbarheight	@5216	@5080	@6529	@5064,2015,8,51,1569,10,1680,51,1569,226,151,288,62|@533
+@6478	@5224	@25			@5088	@5225	@6486:appearance%2Eduration-position	@5216	@5080	@6530	@5064,2015,8,51,1569,10,1454,569,51,1569,226,151,569,25|@532
 @6478	@5227	@3			@5088	@5228	@6486:filters%2Ebigdefensive	@8	@5080	@6531	@5064,2015,8,51,1569,1690,5230,51,1569,226,5231,5232,3|@1
 @6478	@5233	@563	focus.portraitBlizzardDirection		@1126	@5234	@6481:portraitblizzarddirection	@1128	@5135	@6532	@5064,2015,3295,1128,5236,11,1128,5237,16,732,5238,1995,2170,2024,317,316,472,563,2015,5236|@1
 @6478	@2272	@25	focus.portraitBorderStyle		@1126	@71	@6481:portraitborderstyle	@1128	@2059	@6533	@3295,1128,2274,71,5064,2015,25,2015,2274|@170
 @6478	@2275	@25	focus.portraitBorderArt		@1126	@2276	@6481:portraitborderart	@1128	@2059	@6534	@3295,1128,2278,71,2279,5064,2015,25,2015,2278|@171
 @6478	@2280	@25	focus.portraitBorderDirection		@1126	@2281	@6481:portraitborderdirection	@1128	@2059	@6535	@3295,1128,2283,71,732,5064,2015,25,2015,2283|@172
-@6478	@3262	@25	general.castbarFocusIconBorderStyle		@5242	@74	@6496:detail%2Emsuf2_castbar_icon_border_style	@854	@2059	@6536	@3295,854,5130,5120,854,28,71,9,5064,2015,25,166,6537|@699
+@6478	@3262	@25	general.castbarFocusIconBorderStyle		@5242	@74	@6496:detail%2Emsuf2_castbar_icon_border_style	@854	@2059	@6536	@3295,854,5130,5120,854,28,71,9,5064,2015,25,166,6537|@700
 @6478	@2011	@62	focus.portraitBorderThickness		@1126	@78	@6481:portraitborderthickness	@1128	@2059	@6538	@3295,1128,2288,71,81,5064,2015,62,2015,2288|@1
 @6478	@2011	@62	focus.powerBarBorderThickness		@5246	@78	@6539:powerbarborderthickness	@5247			@3295,157,2286,3392,2594,3523,71,81,5064,2015,62,2015,2286|@20
-@6478	@2011	@62	general.castbarFocusIconBorderThickness		@5242	@78	@6496:detail%2Emsuf2_castbar_icon_border_thickness	@854	@2059	@6540	@3295,854,5130,5120,854,28,71,81,5064,2015,62,166,6541|@700
+@6478	@2011	@62	general.castbarFocusIconBorderThickness		@5242	@78	@6496:detail%2Emsuf2_castbar_icon_border_thickness	@854	@2059	@6540	@3295,854,5130,5120,854,28,71,81,5064,2015,62,166,6541|@701
 @6478	@1560	@32	menu.auraLists		@1514	@1561	@6542:card				@12,1563,1564,7,15,1522,5064,2015,32,56,1565|@1
 @6478	@5252	@3			@5088	@5253	@6486:filters%2Ecancelable	@8	@5080	@6543	@5064,2015,8,51,1569,1690,5253,51,1569,226,3|@1
 @6478	@5255	@3	focus.portraitCastSpellIcon		@5242	@5256	@6496:portrait_cast_icon	@854	@2059	@6544	@5064,2015,3295,854,1128,853,28,854,28,853,1310,28,1174,1128,3,2015,2894|@1
-@6478	@5255	@3	focus.portraitCastSpellIcon		@5242	@5256	@6481:portraitcastspellicon	@854	@2059	@6544	@5064,2015,3295,1128,2894,854,28,853,1310,28,1174,1128,3,2015,2894|@535
-@6478	@5258	@25	general.castbarFocusGlowMode		@851	@5259	@6496:detail%2Emsuf2_castbar_glow_mode	@854	@2059	@6545	@3295,854,5130,5120,854,507,339,5064,2015,25,166,6546|@701
+@6478	@5255	@3	focus.portraitCastSpellIcon		@5242	@5256	@6481:portraitcastspellicon	@854	@2059	@6544	@5064,2015,3295,1128,2894,854,28,853,1310,28,1174,1128,3,2015,2894|@536
+@6478	@5258	@25	general.castbarFocusGlowMode		@851	@5259	@6496:detail%2Emsuf2_castbar_glow_mode	@854	@2059	@6545	@3295,854,5130,5120,854,507,339,5064,2015,25,166,6546|@702
 @6478	@5262	@563			@857	@5263	@6513:hp%2Eslot%2Eabsorb	@138	@2059	@6547	@5064,2015,3295,138,147,213,2197,150,138,212,2197,563|@1
-@6478	@859	@62			@857	@860	@6513:hp%2Eslot%2Esize	@138	@2059	@6548	@5064,2015,3295,138,147,213,112,150,138,212,326,112,62|@537
-@6478	@859	@62			@5266	@860	@6513:power%2Eslot%2Esize	@138	@2059	@6549	@5064,2015,3295,138,157,213,112,157,138,212,326,112,62|@537
-@6478	@5268	@25			@857	@5269	@6513:hp%2Eslot%2Emode	@138	@2059	@6550	@5064,2015,3295,138,147,213,339,150,138,212,147,653,5271,25|@538
-@6478	@5272	@3			@857	@5273	@6513:hp%2Eslot%2Ehide_percent	@138	@2059	@6551	@5064,2015,3295,138,147,213,14,376,150,138,212,14,378,3|@539
-@6478	@5272	@3			@5266	@5273	@6513:power%2Eslot%2Ehide_percent	@138	@2059	@6552	@5064,2015,3295,138,157,213,14,376,157,138,212,14,378,3|@539
-@6478	@5276	@25			@5266	@5277	@6513:power%2Eslot%2Emode	@138	@2059	@6553	@5064,2015,3295,138,157,213,339,157,138,212,157,653,5271,25|@538
-@6478	@5279	@3			@5108	@5280	@6492:healthlowalphaenabled	@5110	@5111	@6554	@5064,2015,3295,184,238,5282,184,226,223,171,1284,222,3|@540
-@6478	@2296	@3	focus.powerChunkedFill		@215	@2297	@6539:powerchunkedfill	@5247			@3295,157,2299,157,151,2300,157,2301,5064,2015,3,2015,2299|@541
-@6478	@866	@3	focus.showClassTextIndicator		@866	@867	@6483:indicator%2Eclasstext	@5072	@5073	@6555	@5064,2015,3295,768,833,5284,140,138,3,2015,868|@542
+@6478	@859	@62			@857	@860	@6513:hp%2Eslot%2Esize	@138	@2059	@6548	@5064,2015,3295,138,147,213,112,150,138,212,326,112,62|@538
+@6478	@859	@62			@5266	@860	@6513:power%2Eslot%2Esize	@138	@2059	@6549	@5064,2015,3295,138,157,213,112,157,138,212,326,112,62|@538
+@6478	@5268	@25			@857	@5269	@6513:hp%2Eslot%2Emode	@138	@2059	@6550	@5064,2015,3295,138,147,213,339,150,138,212,147,653,5271,25|@539
+@6478	@5272	@3			@857	@5273	@6513:hp%2Eslot%2Ehide_percent	@138	@2059	@6551	@5064,2015,3295,138,147,213,14,376,150,138,212,14,378,3|@540
+@6478	@5272	@3			@5266	@5273	@6513:power%2Eslot%2Ehide_percent	@138	@2059	@6552	@5064,2015,3295,138,157,213,14,376,157,138,212,14,378,3|@540
+@6478	@5276	@25			@5266	@5277	@6513:power%2Eslot%2Emode	@138	@2059	@6553	@5064,2015,3295,138,157,213,339,157,138,212,157,653,5271,25|@539
+@6478	@5279	@3			@5108	@5280	@6492:healthlowalphaenabled	@5110	@5111	@6554	@5064,2015,3295,184,238,5282,184,226,223,171,1284,222,3|@541
+@6478	@2296	@3	focus.powerChunkedFill		@215	@2297	@6539:powerchunkedfill	@5247			@3295,157,2299,157,151,2300,157,2301,5064,2015,3,2015,2299|@542
+@6478	@866	@3	focus.showClassTextIndicator		@866	@867	@6483:indicator%2Eclasstext	@5072	@5073	@6555	@5064,2015,3295,768,833,5284,140,138,3,2015,868|@543
 @6478	@2302	@25	focus.portraitClassStyle		@1126	@2303	@6481:portraitclassstyle	@1128	@2059	@6556	@3295,1128,2305,140,1128,9,5064,2015,25,2015,2305|@175
-@6478	@2306	@32	focus.anchorFrameName		@142	@2307	@6514:custom%2Eclear	@5145			@5064,2015,3295,5145,51,2307,139,32,2015,5286|@543
-@6478	@5287	@3			@5088	@5288	@6486:reminder%2Eclick-cast	@5289	@5080	@6557	@5064,2015,8,51,1569,5291,1409,853,51,1569,226,1409,2908,28,158,853,2908,1310,3|@544
+@6478	@2306	@32	focus.anchorFrameName		@142	@2307	@6514:custom%2Eclear	@5145			@5064,2015,3295,5145,51,2307,139,32,2015,5286|@544
+@6478	@5287	@3			@5088	@5288	@6486:reminder%2Eclick-cast	@5289	@5080	@6557	@5064,2015,8,51,1569,5291,1409,853,51,1569,226,1409,2908,28,158,853,2908,1310,3|@545
 @6478	@2315	@3	focus.portraitClickable		@1126	@2316	@6481:portraitclickable	@1128	@5135	@6558	@3295,1128,2318,2319,1128,5064,2015,3,2015,2318|@1
 @6478	@5293	@3			@5108	@5294	@6492:roundedclip	@5110	@5111	@6559	@5064,2015,3295,184,238,5296,184,226,5297,158,3430,16,3|@1
-@6478	@4146	@224			@5088	@224	@6486:effect%2Ecolor	@5298	@5080	@6560	@5064,2015,8,51,1569,614,224,51,1569,226|@545
-@6478	@5300	@25			@5108	@5301	@6492:healthabovemode	@5110	@5111	@6561	@5064,2015,3295,184,238,5303,184,226,224,2907,222,25|@546
-@6478	@5304	@25			@5108	@5305	@6492:colormode	@5110	@5111	@6562	@5064,2015,3295,184,238,5307,184,226,224,339,25|@547
+@6478	@4146	@224			@5088	@224	@6486:effect%2Ecolor	@5298	@5080	@6560	@5064,2015,8,51,1569,614,224,51,1569,226|@546
+@6478	@5300	@25			@5108	@5301	@6492:healthabovemode	@5110	@5111	@6561	@5064,2015,3295,184,238,5303,184,226,224,2907,222,25|@547
+@6478	@5304	@25			@5108	@5305	@6492:colormode	@5110	@5111	@6562	@5064,2015,3295,184,238,5307,184,226,224,339,25|@548
 @6478	@5308	@25			@5108	@5309	@6492:combat_state	@5110	@5111	@6563	@5064,2015,3295,184,238,400,301,184,226,25|@1
 @6478	@5311	@1395			@5088	@5312	@6486:setup%2Ename	@8	@5080	@6564	@5064,2015,8,51,1569,620,975,51,1569,226,1569,975,1395|@1
-@6478	@1580	@3	auras3.perUnit.focus.layoutShared.buffShowCooldownSwipe		@1514	@1581	@6505:lane%2Ebuff%2Eshowcooldownswipe	@6565	@5080	@6566	@5064,2015,8,9,27,15,1583,7,904,1584,3,6,5085,2015,5161,5316|@548
-@6478	@1580	@3	auras3.perUnit.focus.layoutShared.debuffShowCooldownSwipe		@1536	@1581	@6505:lane%2Edebuff%2Eshowcooldownswipe	@6567	@5080	@6568	@5064,2015,8,9,27,22,1583,21,904,1584,3,6,5085,2015,5161,5319|@548
-@6478	@1588	@62			@5088	@1589	@6486:appearance%2Ecooldownx	@5320	@5080	@6569	@5064,2015,8,51,1569,10,1593,51,1569,226,904,524,62|@531
-@6478	@1599	@62			@5088	@1600	@6486:appearance%2Ecooldowny	@5320	@5080	@6570	@5064,2015,8,51,1569,10,1602,51,1569,226,904,532,62|@531
-@6478	@901	@25			@5088	@903	@6486:appearance%2Ecooldown-anchor	@5320	@5080	@6571	@5064,2015,8,51,1569,10,904,139,51,1569,226,25|@531
-@6478	@5324	@62			@5088	@5325	@6486:appearance%2Ecooldownsize	@5320	@5080	@6572	@5064,2015,8,51,1569,10,1579,51,1569,226,904,112,62|@531
-@6478	@5327	@3			@5088	@1581	@6486:appearance%2Ecooldown-swipe	@5320	@5080	@6573	@5064,2015,8,51,1569,10,904,1584,51,1569,226,3|@531
-@6478	@5329	@3	auras3.customContainers.perUnit.focus.items.4.portraitCooldownText		@5078	@5330	@6486:target-dots%2Eportrait-cooldown-text	@8	@5080	@6574	@5064,2015,8,51,1569,635,3273,1128,904,138,3273,43,635,904,138,43,1128,3,6,5084,5085,2015,5086,3121,5332|@549
+@6478	@1580	@3	auras3.perUnit.focus.layoutShared.buffShowCooldownSwipe		@1514	@1581	@6505:lane%2Ebuff%2Eshowcooldownswipe	@6565	@5080	@6566	@5064,2015,8,9,27,15,1583,7,904,1584,3,6,5085,2015,5161,5316|@549
+@6478	@1580	@3	auras3.perUnit.focus.layoutShared.debuffShowCooldownSwipe		@1536	@1581	@6505:lane%2Edebuff%2Eshowcooldownswipe	@6567	@5080	@6568	@5064,2015,8,9,27,22,1583,21,904,1584,3,6,5085,2015,5161,5319|@549
+@6478	@1588	@62			@5088	@1589	@6486:appearance%2Ecooldownx	@5320	@5080	@6569	@5064,2015,8,51,1569,10,1593,51,1569,226,904,524,62|@532
+@6478	@1599	@62			@5088	@1600	@6486:appearance%2Ecooldowny	@5320	@5080	@6570	@5064,2015,8,51,1569,10,1602,51,1569,226,904,532,62|@532
+@6478	@901	@25			@5088	@903	@6486:appearance%2Ecooldown-anchor	@5320	@5080	@6571	@5064,2015,8,51,1569,10,904,139,51,1569,226,25|@532
+@6478	@5324	@62			@5088	@5325	@6486:appearance%2Ecooldownsize	@5320	@5080	@6572	@5064,2015,8,51,1569,10,1579,51,1569,226,904,112,62|@532
+@6478	@5327	@3			@5088	@1581	@6486:appearance%2Ecooldown-swipe	@5320	@5080	@6573	@5064,2015,8,51,1569,10,904,1584,51,1569,226,3|@532
+@6478	@5329	@3	auras3.customContainers.perUnit.focus.items.4.portraitCooldownText		@5078	@5330	@6486:target-dots%2Eportrait-cooldown-text	@8	@5080	@6574	@5064,2015,8,51,1569,635,3273,1128,904,138,3273,43,635,904,138,43,1128,3,6,5084,5085,2015,5086,3121,5332|@550
 @6478	@5333	@32			@5334	@5335	@6575:open				@3462,5064,2015,3295,1617,35,1617,158,1618,32|@1
 @6478	@5337	@3			@5088	@5338	@6486:filters%2Ecrowdcontrol	@8	@5080	@6576	@5064,2015,8,51,1569,1690,5340,51,1569,226,5341,5342,3|@1
 @6478	@5343	@3			@5108	@5344	@6492:current_target_only	@5110	@5111	@6577	@5064,2015,3295,184,238,1961,635,1234,184,226,3|@1
-@6478	@2327	@1395	focus.anchorFrameName		@142	@2328	@6514:custom%2Evalue	@5145			@5064,2015,3295,5145,51,653,139,51,139,16,1395,2015,5286|@550
+@6478	@2327	@1395	focus.anchorFrameName		@142	@2328	@6514:custom%2Evalue	@5145			@5064,2015,3295,5145,51,653,139,51,139,16,1395,2015,5286|@551
 @6478	@5346	@1395			@5108	@5347	@6492:customtexturepath	@5110	@5111	@6578	@5064,2015,3295,184,238,5349,184,226,51,184,5350,1395|@1
-@6478	@909	@3	focus.statusDNDTextEnabled		@909	@910	@6483:indicator%2Estatusdndtext	@5072	@5073	@6579	@5064,2015,3295,768,833,2055,912,138,3,2015,913|@511
-@6478	@929	@3	focus.statusDeadTextEnabled		@929	@930	@6483:indicator%2Estatustext	@5072	@5073	@6580	@5064,2015,3295,768,833,2065,931,932,138,3,2015,933|@511
-@6478	@949	@3	focus.healthTextDecimals		@857	@950	@6513:hp%2Edecimals	@138	@2059	@6581	@3295,138,147,951,150,138,952,376,5064,2015,3,2015,953|@551
-@6478	@275	@25	focus.hpTextSeparator		@857	@276	@6513:hp%2Eseparator	@138	@2059	@6582	@3295,138,147,673,150,138,276,5064,2015,25,2015,5355|@552
-@6478	@275	@25	focus.powerTextSeparator		@5266	@276	@6513:power%2Eseparator	@138	@2059	@6583	@3295,138,157,673,157,138,276,5064,2015,25,2015,283|@552
+@6478	@909	@3	focus.statusDNDTextEnabled		@909	@910	@6483:indicator%2Estatusdndtext	@5072	@5073	@6579	@5064,2015,3295,768,833,2055,912,138,3,2015,913|@512
+@6478	@929	@3	focus.statusDeadTextEnabled		@929	@930	@6483:indicator%2Estatustext	@5072	@5073	@6580	@5064,2015,3295,768,833,2065,931,932,138,3,2015,933|@512
+@6478	@949	@3	focus.healthTextDecimals		@857	@950	@6513:hp%2Edecimals	@138	@2059	@6581	@3295,138,147,951,150,138,952,376,5064,2015,3,2015,953|@552
+@6478	@275	@25	focus.hpTextSeparator		@857	@276	@6513:hp%2Eseparator	@138	@2059	@6582	@3295,138,147,673,150,138,276,5064,2015,25,2015,5355|@553
+@6478	@275	@25	focus.powerTextSeparator		@5266	@276	@6513:power%2Eseparator	@138	@2059	@6583	@3295,138,157,673,157,138,276,5064,2015,25,2015,283|@553
 @6478	@2354	@3	focus.powerBarDetached		@215	@2355	@6539:detached	@5247			@3295,157,156,157,151,2357,1465,16,5064,2015,3,2015,293|@20
 @6478	@2358	@62	focus.detachedPowerBarHeight		@215	@2359	@6539:detachedpowerbarheight	@5247			@3295,157,289,157,151,156,151,288,5064,2015,62,2015,289|@1
-@6478	@2361	@62	focus.detachedPowerBarFrameLevelOffset		@215	@2362	@6539:detachedpowerbarframeleveloffset	@5247			@3295,157,557,157,151,156,151,238,1650,1651,5064,2015,62,2015,557|@553
+@6478	@2361	@62	focus.detachedPowerBarFrameLevelOffset		@215	@2362	@6539:detachedpowerbarframeleveloffset	@5247			@3295,157,557,157,151,156,151,238,1650,1651,5064,2015,62,2015,557|@554
 @6478	@2364	@62	focus.detachedPowerBarWidth		@215	@2365	@6539:detachedpowerbarwidth	@5247			@3295,157,606,157,151,156,151,269,5064,2015,62,2015,606|@1
-@6478	@1917	@25	focus.unitDispelOverlayTrigger		@1925	@1919	@6515:overlay%2Eunitdispeloverlaytrigger	@5357			@3295,1624,1922,5358,1624,1678,1919,5064,2015,25,2015,5358|@554
-@6478	@1917	@25	focus.unitDispelSymbolTrigger		@1929	@1919	@6515:symbol%2Eunitdispelsymboltrigger	@5150			@3295,1624,377,5359,1624,28,1919,5064,2015,25,2015,5359|@554
+@6478	@1917	@25	focus.unitDispelOverlayTrigger		@1925	@1919	@6515:overlay%2Eunitdispeloverlaytrigger	@5357			@3295,1624,1922,5358,1624,1678,1919,5064,2015,25,2015,5358|@555
+@6478	@1917	@25	focus.unitDispelSymbolTrigger		@1929	@1919	@6515:symbol%2Eunitdispelsymboltrigger	@5150			@3295,1624,377,5359,1624,28,1919,5064,2015,25,2015,5359|@555
 @6478	@1925	@3	focus.unitDispelOverlayEnabled		@1925	@1926	@6515:overlay%2Eenabled	@5357			@3295,1624,1922,232,1624,1678,5064,2015,3,2015,5360|@132
-@6478	@1929	@3	focus.unitDispelSymbolEnabled		@1929	@1930	@6515:symbol%2Eenabled	@5150			@3295,1624,377,232,1624,28,5064,2015,3,2015,5361|@555
-@6478	@1619	@25			@5078	@1621	@6486:appearance%2Edispel-type-border	@5362	@5080	@6584	@5064,2015,8,51,1569,10,1624,252,71,3273,43,635,25|@556
-@6478	@1619	@25	auras3.perUnit.focus.layoutShared.debuffTypeBorderMode		@1536	@1621	@6505:lane%2Edebuff%2Eauras3-debuff-type-border-mode	@6567	@5080	@6585	@5064,2015,8,9,27,22,6,22,252,71,339,21,1624,252,71,25,6,5085,2015,5161,5365|@557
+@6478	@1929	@3	focus.unitDispelSymbolEnabled		@1929	@1930	@6515:symbol%2Eenabled	@5150			@3295,1624,377,232,1624,28,5064,2015,3,2015,5361|@556
+@6478	@1619	@25			@5078	@1621	@6486:appearance%2Edispel-type-border	@5362	@5080	@6584	@5064,2015,8,51,1569,10,1624,252,71,3273,43,635,25|@557
+@6478	@1619	@25	auras3.perUnit.focus.layoutShared.debuffTypeBorderMode		@1536	@1621	@6505:lane%2Edebuff%2Eauras3-debuff-type-border-mode	@6567	@5080	@6585	@5064,2015,8,9,27,22,6,22,252,71,339,21,1624,252,71,25,6,5085,2015,5161,5365|@558
 @6478	@1625	@25			@5088	@486	@6486:reminder%2Eenabled	@8	@5080	@6586	@5064,2015,8,51,1569,5291,232,51,1569,226,486,25|@1
-@6478	@1625	@25	auras3.perUnit.focus.layoutShared.buffDurationBarDisplay		@1514	@486	@6505:lane%2Ebuff%2Eauras3-duration-bar-display	@6587	@5080	@6588	@5064,2015,8,9,27,15,6,1454,151,486,7,25,6,5085,2015,5161,5369|@558
-@6478	@1625	@25	auras3.perUnit.focus.layoutShared.debuffDurationBarDisplay		@1536	@486	@6505:lane%2Edebuff%2Eauras3-duration-bar-display	@6589	@5080	@6590	@5064,2015,8,9,27,22,6,1454,151,486,21,25,6,5085,2015,5161,5372|@558
-@6478	@5373	@3	auras3.customContainers.perUnit.focus.items.4.portraitIcon		@5078	@5374	@6486:target-dots%2Eportrait-icon	@8	@5080	@6591	@5064,2015,8,51,1569,635,3273,1128,28,3273,43,635,3273,225,1128,569,3,6,5084,5085,2015,5086,3121,5376|@559
+@6478	@1625	@25	auras3.perUnit.focus.layoutShared.buffDurationBarDisplay		@1514	@486	@6505:lane%2Ebuff%2Eauras3-duration-bar-display	@6587	@5080	@6588	@5064,2015,8,9,27,15,6,1454,151,486,7,25,6,5085,2015,5161,5369|@559
+@6478	@1625	@25	auras3.perUnit.focus.layoutShared.debuffDurationBarDisplay		@1536	@486	@6505:lane%2Edebuff%2Eauras3-duration-bar-display	@6589	@5080	@6590	@5064,2015,8,9,27,22,6,1454,151,486,21,25,6,5085,2015,5161,5372|@559
+@6478	@5373	@3	auras3.customContainers.perUnit.focus.items.4.portraitIcon		@5078	@5374	@6486:target-dots%2Eportrait-icon	@8	@5080	@6591	@5064,2015,8,51,1569,635,3273,1128,28,3273,43,635,3273,225,1128,569,3,6,5084,5085,2015,5086,3121,5376|@560
 @6478	@3456	@32			@5108	@2496	@6492:gradient_direction%2Edown	@5110	@5111	@6592	@5064,2015,3295,184,238,3457,732,2496,184,226,32|@1
-@6478	@5378	@25	focus.portraitDragonLayer		@1126	@5379	@6481:portraitdragonlayer	@1128	@5135	@6593	@3295,1128,5381,5138,5382,657,5064,2015,25,2015,5381|@560
-@6478	@5383	@62	focus.portraitDragonX		@1126	@5384	@6481:portraitdragonx	@1128	@5135	@6594	@3295,1128,5386,5138,2560,3044,5064,2015,62,2015,5386|@561
+@6478	@5378	@25	focus.portraitDragonLayer		@1126	@5379	@6481:portraitdragonlayer	@1128	@5135	@6593	@3295,1128,5381,5138,5382,657,5064,2015,25,2015,5381|@561
+@6478	@5383	@62	focus.portraitDragonX		@1126	@5384	@6481:portraitdragonx	@1128	@5135	@6594	@3295,1128,5386,5138,2560,3044,5064,2015,62,2015,5386|@562
 @6478	@5387	@62	focus.portraitDragonLevel		@1126	@5388	@6481:portraitdragonlevel	@1128	@5135	@6595	@3295,1128,5390,5138,237,2907,1128,5064,2015,62,2015,5390|@1
-@6478	@5391	@62	focus.portraitDragonScale		@1126	@5392	@6481:portraitdragonscale	@1128	@5135	@6596	@3295,1128,5394,5138,112,5064,2015,62,2015,5394|@562
-@6478	@5395	@62	focus.portraitDragonY		@1126	@5396	@6481:portraitdragony	@1128	@5135	@6597	@3295,1128,5398,5138,2999,3044,5064,2015,62,2015,5398|@563
-@6478	@1637	@3	auras3.perUnit.focus.layoutShared.buffShowDurationBar		@1514	@1638	@6505:lane%2Ebuff%2Eshowdurationbar	@6587	@5080	@6598	@5064,2015,8,9,27,15,1640,7,1454,151,3,6,5085,2015,5161,5400|@564
-@6478	@1637	@3	auras3.perUnit.focus.layoutShared.debuffShowDurationBar		@1536	@1638	@6505:lane%2Edebuff%2Eshowdurationbar	@6589	@5080	@6599	@5064,2015,8,9,27,22,1640,21,1454,151,3,6,5085,2015,5161,5402|@564
-@6478	@5403	@3			@5088	@1638	@6486:appearance%2Eduration-bar	@5216	@5080	@6600	@5064,2015,8,51,1569,10,1454,151,51,1569,226,3|@531
+@6478	@5391	@62	focus.portraitDragonScale		@1126	@5392	@6481:portraitdragonscale	@1128	@5135	@6596	@3295,1128,5394,5138,112,5064,2015,62,2015,5394|@563
+@6478	@5395	@62	focus.portraitDragonY		@1126	@5396	@6481:portraitdragony	@1128	@5135	@6597	@3295,1128,5398,5138,2999,3044,5064,2015,62,2015,5398|@564
+@6478	@1637	@3	auras3.perUnit.focus.layoutShared.buffShowDurationBar		@1514	@1638	@6505:lane%2Ebuff%2Eshowdurationbar	@6587	@5080	@6598	@5064,2015,8,9,27,15,1640,7,1454,151,3,6,5085,2015,5161,5400|@565
+@6478	@1637	@3	auras3.perUnit.focus.layoutShared.debuffShowDurationBar		@1536	@1638	@6505:lane%2Edebuff%2Eshowdurationbar	@6589	@5080	@6599	@5064,2015,8,9,27,22,1640,21,1454,151,3,6,5085,2015,5161,5402|@565
+@6478	@5403	@3			@5088	@1638	@6486:appearance%2Eduration-bar	@5216	@5080	@6600	@5064,2015,8,51,1569,10,1454,151,51,1569,226,3|@532
 @6478	@5405	@62			@5108	@5406	@6492:edgesoftness	@5110	@5111	@6601	@5064,2015,3295,184,238,5408,184,226,1971,2783,62|@1
-@6478	@1647	@25			@5088	@614	@6486:effect%2Etype	@5298	@5080	@6602	@5064,2015,8,51,1569,614,252,51,1569,226,25|@545
+@6478	@1647	@25			@5088	@614	@6486:effect%2Etype	@5298	@5080	@6602	@5064,2015,8,51,1569,614,252,51,1569,226,25|@546
 @6478	@5410	@62			@5108	@5411	@6492:motionstrength	@5110	@5111	@6603	@5064,2015,3295,184,238,5413,184,226,614,3288,62|@1
-@6478	@954	@3	focus.showEliteIcon		@954	@955	@6483:indicator%2Eeliteicon	@5072	@5073	@6604	@5064,2015,3295,768,833,6197,956,957,3,2015,958|@672
-@6478	@5414	@3	focus.portraitBlizzardElite		@1126	@5415	@6481:portraitblizzardelite	@1128	@5135	@6605	@3295,1128,5417,956,2594,957,5138,5064,2015,3,2015,5417|@565
+@6478	@954	@3	focus.showEliteIcon		@954	@955	@6483:indicator%2Eeliteicon	@5072	@5073	@6604	@5064,2015,3295,768,833,6197,956,957,3,2015,958|@673
+@6478	@5414	@3	focus.portraitBlizzardElite		@1126	@5415	@6481:portraitblizzardelite	@1128	@5135	@6605	@3295,1128,5417,956,2594,957,5138,5064,2015,3,2015,5417|@566
 @6478	@2368	@3	focus.embedPowerBarIntoHealth		@215	@2369	@6539:embedpowerbarintohealth	@5247			@3295,157,2371,157,151,2372,2373,150,5064,2015,3,2015,2371|@20
-@6478	@2374	@32	focus.enabled		@5188	@1447	@6479:enable_now	@5062			@5064,2015,3295,2270,1447,2979,2192,16,32,2015,232|@566
-@6478	@2374	@3	focus.enabled		@5188	@1447	@6479:enabled	@5062			@3295,2270,232,2192,16,1447,5064,2015,3,2015,232|@567
-@6478	@2374	@3	general.castbarFocusShowIcon		@5242	@1447	@6496:feature%2Emsuf2_castbar_icon	@854	@2059	@6606	@3295,854,5419,5120,854,28,1447,5064,2015,3,166,6607|@702
-@6478	@2374	@3	general.castbarFocusShowSpellName		@3645	@1447	@6496:feature%2Emsuf2_castbar_text	@854	@2059	@6608	@3295,854,5419,5120,854,138,1447,5064,2015,3,166,6609|@703
-@6478	@2374	@3	general.castbarFocusShowTargetName		@5127	@1447	@6496:show_target_name	@854	@2059	@6610	@3295,854,830,635,975,853,635,138,1447,5064,2015,3,166,6611|@700
-@6478	@2374	@3	general.showFocusCastTime		@3648	@1447	@6496:feature%2Emsuf2_castbar_time	@854	@2059	@6612	@3295,854,5419,5120,854,669,1447,5064,2015,3,166,6613|@704
-@6478	@5427	@3	general.castbarFocusBackendBeforeHide		@851	@5428	@6496:enabled	@854	@3407	@6614	@3295,854,232,1447,854,5064,2015,3,166,6615|@705
+@6478	@2374	@32	focus.enabled		@5188	@1447	@6479:enable_now	@5062			@5064,2015,3295,2270,1447,2979,2192,16,32,2015,232|@567
+@6478	@2374	@3	focus.enabled		@5188	@1447	@6479:enabled	@5062			@3295,2270,232,2192,16,1447,5064,2015,3,2015,232|@568
+@6478	@2374	@3	general.castbarFocusShowIcon		@5242	@1447	@6496:feature%2Emsuf2_castbar_icon	@854	@2059	@6606	@3295,854,5419,5120,854,28,1447,5064,2015,3,166,6607|@703
+@6478	@2374	@3	general.castbarFocusShowSpellName		@3645	@1447	@6496:feature%2Emsuf2_castbar_text	@854	@2059	@6608	@3295,854,5419,5120,854,138,1447,5064,2015,3,166,6609|@704
+@6478	@2374	@3	general.castbarFocusShowTargetName		@5127	@1447	@6496:show_target_name	@854	@2059	@6610	@3295,854,830,635,975,853,635,138,1447,5064,2015,3,166,6611|@701
+@6478	@2374	@3	general.showFocusCastTime		@3648	@1447	@6496:feature%2Emsuf2_castbar_time	@854	@2059	@6612	@3295,854,5419,5120,854,669,1447,5064,2015,3,166,6613|@705
+@6478	@5427	@3	general.castbarFocusBackendBeforeHide		@851	@5428	@6496:enabled	@854	@3407	@6614	@3295,854,232,1447,854,5064,2015,3,166,6615|@706
 @6478	@5431	@3	focus.rangeFadeEnabled		@2533	@5432	@6494:enabled	@5125			@3295,1448,2206,232,397,1447,1448,2206,5064,2015,3,2015,2825|@1
 @6478	@5433	@3			@5088	@232	@6486:setup%2Eenabled	@8	@5080	@6616	@5064,2015,8,51,1569,620,232,51,1569,226,3|@1
-@6478	@5433	@3	auras3.customContainers.perUnit.focus.items.4.enabled		@5078	@232	@6486:target-dots%2Eenabled	@8	@5080	@6617	@5064,2015,8,51,1569,635,3273,232,3273,43,635,3,6,5084,5085,2015,5086,3121,232|@571
+@6478	@5433	@3	auras3.customContainers.perUnit.focus.items.4.enabled		@5078	@232	@6486:target-dots%2Eenabled	@8	@5080	@6617	@5064,2015,8,51,1569,635,3273,232,3273,43,635,3,6,5084,5085,2015,5086,3121,232|@572
 @6478	@5436	@3			@5088	@5437	@6486:filters%2Eexternaldefensive	@8	@5080	@6618	@5064,2015,8,51,1569,1690,5439,51,1569,226,2658,5232,3|@1
 @6478	@2398	@3	focus.oocFadeEnabled		@5205	@2399	@6523:ooc_fade_enabled	@2245	@5206	@6619	@3295,2245,419,2206,232,151,171,2206,16,398,399,400,5064,2015,3,2015,2401|@1
-@6478	@5441	@62	focus.hpTextMouseoverFadeIn		@857	@5442	@6513:hp%2Emouseover%2Efadein	@138	@2059	@6620	@3295,138,147,3522,5444,150,138,2206,1174,1283,5064,2015,62,2015,5445|@572
-@6478	@5441	@62	focus.nameTextMouseoverFadeIn		@5141	@5442	@6513:name%2Emouseover%2Efadein	@138	@2059	@6621	@3295,138,975,3522,5444,975,2594,326,112,2206,1174,1283,5064,2015,62,2015,5447|@572
-@6478	@5441	@62	focus.powerTextMouseoverFadeIn		@5266	@5442	@6513:power%2Emouseover%2Efadein	@138	@2059	@6622	@3295,138,157,3522,5444,157,138,2206,1174,1283,5064,2015,62,2015,5449|@572
+@6478	@5441	@62	focus.hpTextMouseoverFadeIn		@857	@5442	@6513:hp%2Emouseover%2Efadein	@138	@2059	@6620	@3295,138,147,3522,5444,150,138,2206,1174,1283,5064,2015,62,2015,5445|@573
+@6478	@5441	@62	focus.nameTextMouseoverFadeIn		@5141	@5442	@6513:name%2Emouseover%2Efadein	@138	@2059	@6621	@3295,138,975,3522,5444,975,2594,326,112,2206,1174,1283,5064,2015,62,2015,5447|@573
+@6478	@5441	@62	focus.powerTextMouseoverFadeIn		@5266	@5442	@6513:power%2Emouseover%2Efadein	@138	@2059	@6622	@3295,138,157,3522,5444,157,138,2206,1174,1283,5064,2015,62,2015,5449|@573
 @6478	@2402	@3	focus.fadeInOnShow		@5205	@2403	@6523:fade_in_on_show	@2245	@5206	@6623	@3295,2245,2206,1174,43,830,151,171,2206,1174,431,2133,5064,2015,3,2015,2405|@1
-@6478	@5451	@62	focus.hpTextMouseoverFadeOut		@857	@5452	@6513:hp%2Emouseover%2Efadeout	@138	@2059	@6624	@3295,138,147,3522,5454,150,138,2206,398,1283,5064,2015,62,2015,5455|@573
-@6478	@5451	@62	focus.nameTextMouseoverFadeOut		@5141	@5452	@6513:name%2Emouseover%2Efadeout	@138	@2059	@6625	@3295,138,975,3522,5454,975,2594,326,112,2206,398,1283,5064,2015,62,2015,5457|@573
-@6478	@5451	@62	focus.powerTextMouseoverFadeOut		@5266	@5452	@6513:power%2Emouseover%2Efadeout	@138	@2059	@6626	@3295,138,157,3522,5454,157,138,2206,398,1283,5064,2015,62,2015,5459|@573
-@6478	@1652	@25	auras3.perUnit.focus.layoutShared.buffDurationBarDirection		@1514	@1653	@6505:lane%2Ebuff%2Eauras3-duration-bar-direction	@6587	@5080	@6627	@5064,2015,8,9,27,15,6,1454,151,732,7,315,339,25,6,5085,2015,5161,5461|@574
-@6478	@1652	@25	auras3.perUnit.focus.layoutShared.debuffDurationBarDirection		@1536	@1653	@6505:lane%2Edebuff%2Eauras3-duration-bar-direction	@6589	@5080	@6628	@5064,2015,8,9,27,22,6,1454,151,732,21,315,339,25,6,5085,2015,5161,5463|@574
+@6478	@5451	@62	focus.hpTextMouseoverFadeOut		@857	@5452	@6513:hp%2Emouseover%2Efadeout	@138	@2059	@6624	@3295,138,147,3522,5454,150,138,2206,398,1283,5064,2015,62,2015,5455|@574
+@6478	@5451	@62	focus.nameTextMouseoverFadeOut		@5141	@5452	@6513:name%2Emouseover%2Efadeout	@138	@2059	@6625	@3295,138,975,3522,5454,975,2594,326,112,2206,398,1283,5064,2015,62,2015,5457|@574
+@6478	@5451	@62	focus.powerTextMouseoverFadeOut		@5266	@5452	@6513:power%2Emouseover%2Efadeout	@138	@2059	@6626	@3295,138,157,3522,5454,157,138,2206,398,1283,5064,2015,62,2015,5459|@574
+@6478	@1652	@25	auras3.perUnit.focus.layoutShared.buffDurationBarDirection		@1514	@1653	@6505:lane%2Ebuff%2Eauras3-duration-bar-direction	@6587	@5080	@6627	@5064,2015,8,9,27,15,6,1454,151,732,7,315,339,25,6,5085,2015,5161,5461|@575
+@6478	@1652	@25	auras3.perUnit.focus.layoutShared.debuffDurationBarDirection		@1536	@1653	@6505:lane%2Edebuff%2Eauras3-duration-bar-direction	@6589	@5080	@6628	@5064,2015,8,9,27,22,6,1454,151,732,21,315,339,25,6,5085,2015,5161,5463|@575
 @6478	@2411	@3	focus.portraitFillBorder		@1126	@2412	@6481:portraitfillborder	@1128	@2059	@6629	@3295,1128,2414,315,71,2373,16,346,5064,2015,3,2015,2414|@1
-@6478	@5465	@25	focus.verticalFillBars		@3609	@5466	@6479:fill_direction	@5062			@3295,2270,315,732,150,151,5064,2015,25,2015,5467|@575
-@6478	@2415	@25	focus.healthEdgeStyle		@3609	@2417	@6479:health_edge_style	@5062			@3295,2270,150,1971,9,150,151,315,1971,5064,2015,25,2015,2419|@576
+@6478	@5465	@25	focus.verticalFillBars		@3609	@5466	@6479:fill_direction	@5062			@3295,2270,315,732,150,151,5064,2015,25,2015,5467|@576
+@6478	@2415	@25	focus.healthEdgeStyle		@3609	@2417	@6479:health_edge_style	@5062			@3295,2270,150,1971,9,150,151,315,1971,5064,2015,25,2015,2419|@577
 @6478	@5468	@3			@5088	@1690	@6486:filters%2Eenabled	@8	@5080	@6630	@5064,2015,8,51,1569,1690,232,51,1569,226,3|@1
 @6478	@5470	@3	focus.portraitDragonFlip		@1126	@5471	@6481:portraitdragonflip	@1128	@5135	@6631	@3295,1128,5473,5474,5138,317,158,316,5064,2015,3,2015,5473|@1
 @6478	@5475	@3	focus.portraitFlip		@1126	@5476	@6481:portraitflip	@1128	@5135	@6632	@3295,1128,5478,5474,1128,317,158,316,5064,2015,3,2015,5478|@1
 @6478	@5479	@3			@5108	@5480	@6492:followframealpha	@5110	@5111	@6633	@5064,2015,3295,184,238,5482,184,226,4286,16,2245,3|@1
-@6478	@5483	@3	focus.useBlizzardFrame		@5188	@5484	@6479:force_blizzard_frame	@5062			@3295,2270,5485,11,16,2192,16,5485,11,16,43,5064,2015,3,2015,5486|@577
-@6478	@2420	@62	focus.hpBarAlpha		@5205	@332	@6523:hpbaralpha	@2245	@5206	@6634	@3295,2245,2422,151,171,332,5064,2015,62,2015,2422|@578
-@6478	@2420	@62	focus.powerBarAlpha		@5205	@332	@6523:powerbaralpha	@2245	@5206	@6635	@3295,2245,5489,151,171,332,5064,2015,62,2015,5489|@579
-@6478	@336	@25	general.castbarFocusTimeFormat		@3648	@337	@6496:detail%2Emsuf2_castbar_time_format	@854	@2059	@6636	@3295,854,5130,5120,854,669,337,5064,2015,25,166,6637|@706
+@6478	@5483	@3	focus.useBlizzardFrame		@5188	@5484	@6479:force_blizzard_frame	@5062			@3295,2270,5485,11,16,2192,16,5485,11,16,43,5064,2015,3,2015,5486|@578
+@6478	@2420	@62	focus.hpBarAlpha		@5205	@332	@6523:hpbaralpha	@2245	@5206	@6634	@3295,2245,2422,151,171,332,5064,2015,62,2015,2422|@579
+@6478	@2420	@62	focus.powerBarAlpha		@5205	@332	@6523:powerbaralpha	@2245	@5206	@6635	@3295,2245,5489,151,171,332,5064,2015,62,2015,5489|@580
+@6478	@336	@25	general.castbarFocusTimeFormat		@3648	@337	@6496:detail%2Emsuf2_castbar_time_format	@854	@2059	@6636	@3295,854,5130,5120,854,669,337,5064,2015,25,166,6637|@707
 @6478	@345	@62			@5088	@346	@6486:layout%2Espacing	@8	@5080	@6638	@5064,2015,8,51,1569,148,1661,51,1569,226,346,62|@1
-@6478	@345	@62	auras3.perUnit.focus.layout.buffSpacing		@1514	@346	@6490:lane%2Ebuff%2Elayout%2Espacing	@8	@5080	@6639	@5064,2015,8,3295,1519,27,15,148,1661,7,346,62,6,5085,2015,148,5494|@521
-@6478	@345	@62	auras3.perUnit.focus.layout.debuffSpacing		@1536	@346	@6490:lane%2Edebuff%2Elayout%2Espacing	@8	@5080	@6640	@5064,2015,8,3295,1519,27,22,148,1661,21,346,62,6,5085,2015,148,5496|@521
-@6478	@977	@3	focus.statusGhostTextEnabled		@977	@978	@6483:indicator%2Estatusghosttext	@5072	@5073	@6641	@5064,2015,3295,768,833,2073,979,138,3,2015,980|@511
+@6478	@345	@62	auras3.perUnit.focus.layout.buffSpacing		@1514	@346	@6490:lane%2Ebuff%2Elayout%2Espacing	@8	@5080	@6639	@5064,2015,8,3295,1519,27,15,148,1661,7,346,62,6,5085,2015,148,5494|@522
+@6478	@345	@62	auras3.perUnit.focus.layout.debuffSpacing		@1536	@346	@6490:lane%2Edebuff%2Elayout%2Espacing	@8	@5080	@6640	@5064,2015,8,3295,1519,27,22,148,1661,21,346,62,6,5085,2015,148,5496|@522
+@6478	@977	@3	focus.statusGhostTextEnabled		@977	@978	@6483:indicator%2Estatusghosttext	@5072	@5073	@6641	@5064,2015,3295,768,833,2073,979,138,3,2015,980|@512
 @6478	@1664	@32	menu.auraLinks		@1514	@1665	@6490:open-aura-style				@5064,2015,8,3295,1519,35,12,9,7,1666,12,10,32,56,57|@107
-@6478	@5498	@3	focus.portraitBlizzardCorner		@1126	@5499	@6481:portraitblizzardcorner	@1128	@5135	@6642	@3295,1128,5501,5502,1995,5503,5064,2015,3,2015,5501|@565
+@6478	@5498	@3	focus.portraitBlizzardCorner		@1126	@5499	@6481:portraitblizzardcorner	@1128	@5135	@6642	@3295,1128,5501,5502,1995,5503,5064,2015,3,2015,5501|@566
 @6478	@5504	@3			@5108	@3457	@6492:gradientenabled	@5110	@5111	@6643	@5064,2015,3295,184,238,5506,184,226,3457,3|@1
-@6478	@5507	@3			@5088	@5508	@6486:reminder%2Edesaturate	@5289	@5080	@6644	@5064,2015,8,51,1569,5291,5510,51,1569,226,5511,398,5512,3|@581
-@6478	@1933	@25	focus.unitDispelSymbolGrowth		@1929	@1934	@6515:symbol%2Eunitdispelsymbolgrowth	@5150			@3295,1624,377,5513,1624,28,1934,5064,2015,25,2015,5513|@582
+@6478	@5507	@3			@5088	@5508	@6486:reminder%2Edesaturate	@5289	@5080	@6644	@5064,2015,8,51,1569,5291,5510,51,1569,226,5511,398,5512,3|@582
+@6478	@1933	@25	focus.unitDispelSymbolGrowth		@1929	@1934	@6515:symbol%2Eunitdispelsymbolgrowth	@5150			@3295,1624,377,5513,1624,28,1934,5064,2015,25,2015,5513|@583
 @6478	@1671	@25			@5088	@1672	@6486:layout%2Egrowth	@8	@5080	@6645	@5064,2015,8,51,1569,148,1672,51,1569,226,25|@1
-@6478	@1671	@25	auras3.perUnit.focus.layoutShared.buffGrowthX		@1514	@1672	@6490:lane%2Ebuff%2Elayout%2Egrowth	@8	@5080	@6646	@5064,2015,8,3295,1519,27,15,148,1672,7,25,6,5085,2015,5161,5516|@583
-@6478	@1671	@25	auras3.perUnit.focus.layoutShared.debuffGrowthX		@1536	@1672	@6490:lane%2Edebuff%2Elayout%2Egrowth	@8	@5080	@6647	@5064,2015,8,3295,1519,27,22,148,1672,21,25,6,5085,2015,5161,5518|@583
-@6478	@5519	@25			@5108	@5520	@6492:motion	@5110	@5111	@6648	@5064,2015,3295,184,238,4843,184,226,147,151,164,25|@584
+@6478	@1671	@25	auras3.perUnit.focus.layoutShared.buffGrowthX		@1514	@1672	@6490:lane%2Ebuff%2Elayout%2Egrowth	@8	@5080	@6646	@5064,2015,8,3295,1519,27,15,148,1672,7,25,6,5085,2015,5161,5516|@584
+@6478	@1671	@25	auras3.perUnit.focus.layoutShared.debuffGrowthX		@1536	@1672	@6490:lane%2Edebuff%2Elayout%2Egrowth	@8	@5080	@6647	@5064,2015,8,3295,1519,27,22,148,1672,21,25,6,5085,2015,5161,5518|@584
+@6478	@5519	@25			@5108	@5520	@6492:motion	@5110	@5111	@6648	@5064,2015,3295,184,238,4843,184,226,147,151,164,25|@585
 @6478	@5522	@62			@5108	@5523	@6492:healththreshold	@5110	@5111	@6649	@5064,2015,3295,184,238,5525,184,226,147,222,62|@1
-@6478	@2507	@25	focus.healthGainStyle		@3609	@2508	@6479:health_gain_style	@5062			@3295,2270,150,491,9,150,151,2508,5064,2015,25,2015,2510|@585
-@6478	@5526	@25	focus.healthBarTexture		@3609	@5527	@6479:health_texture	@5062			@5064,2015,3295,2270,150,184,150,151,150,151,184,25,2015,5528|@566
-@6478	@5529	@25	focus.healthColorMode		@3609	@5530	@6479:health_color_mode	@5062			@3295,2270,150,224,339,150,151,150,224,5531,5064,2015,25,2015,4350|@586
-@6478	@2513	@25	focus.healthLossStyle		@3609	@2514	@6479:health_loss_style	@5062			@3295,2270,150,2301,9,150,151,5064,2015,25,2015,2516|@587
-@6478	@366	@62	auras3.perUnit.focus.layout.buffDurationBarHeight		@1514	@288	@6505:lane%2Ebuff%2Edurationbarheight	@6587	@5080	@6650	@5064,2015,8,9,27,15,1680,7,288,62,6,5085,2015,148,5533|@588
-@6478	@366	@62	auras3.perUnit.focus.layout.debuffDurationBarHeight		@1536	@288	@6505:lane%2Edebuff%2Edurationbarheight	@6589	@5080	@6651	@5064,2015,8,9,27,22,1680,21,288,62,6,5085,2015,148,5535|@588
-@6478	@366	@62	general.castbarFocusBarHeight		@851	@288	@6496:height	@854	@2059	@6652	@3295,854,288,5064,2015,62,166,6653|@707
+@6478	@2507	@25	focus.healthGainStyle		@3609	@2508	@6479:health_gain_style	@5062			@3295,2270,150,491,9,150,151,2508,5064,2015,25,2015,2510|@586
+@6478	@5526	@25	focus.healthBarTexture		@3609	@5527	@6479:health_texture	@5062			@5064,2015,3295,2270,150,184,150,151,150,151,184,25,2015,5528|@567
+@6478	@5529	@25	focus.healthColorMode		@3609	@5530	@6479:health_color_mode	@5062			@3295,2270,150,224,339,150,151,150,224,5531,5064,2015,25,2015,4350|@587
+@6478	@2513	@25	focus.healthLossStyle		@3609	@2514	@6479:health_loss_style	@5062			@3295,2270,150,2301,9,150,151,5064,2015,25,2015,2516|@588
+@6478	@366	@62	auras3.perUnit.focus.layout.buffDurationBarHeight		@1514	@288	@6505:lane%2Ebuff%2Edurationbarheight	@6587	@5080	@6650	@5064,2015,8,9,27,15,1680,7,288,62,6,5085,2015,148,5533|@589
+@6478	@366	@62	auras3.perUnit.focus.layout.debuffDurationBarHeight		@1536	@288	@6505:lane%2Edebuff%2Edurationbarheight	@6589	@5080	@6651	@5064,2015,8,9,27,22,1680,21,288,62,6,5085,2015,148,5535|@589
+@6478	@366	@62	general.castbarFocusBarHeight		@851	@288	@6496:height	@854	@2059	@6652	@3295,854,288,5064,2015,62,166,6653|@708
 @6478	@5538	@62			@5108	@5539	@6492:height	@5110	@5111	@6654	@5064,2015,3295,184,238,288,184,226,288,1650,1551,62|@1
 @6478	@2526	@62	focus.portraitHeight		@1126	@2527	@6481:portraitheight	@1128	@2059	@6655	@3295,1128,2529,288,1306,5064,2015,62,2015,2529|@1
-@6478	@1687	@3			@5088	@1688	@6486:filters%2Ehide-permanent	@8	@5080	@6656	@5064,2015,8,51,1569,1690,14,1691,51,1569,226,3|@590
-@6478	@1687	@3	auras3.perUnit.focus.blacklist.buffs.hidePermanent		@1514	@1688	@6490:lane%2Ebuff%2Efilters%2Ehide-permanent	@8	@5080	@6657	@5064,2015,8,3295,1519,27,15,1690,14,1691,7,3,6,5085,2015,1522,7,5544|@591
-@6478	@1687	@3	auras3.perUnit.focus.blacklist.debuffs.hidePermanent		@1536	@1688	@6490:lane%2Edebuff%2Efilters%2Ehide-permanent	@8	@5080	@6658	@5064,2015,8,3295,1519,27,22,1690,14,1691,21,3,6,5085,2015,1522,21,5544|@591
+@6478	@1687	@3			@5088	@1688	@6486:filters%2Ehide-permanent	@8	@5080	@6656	@5064,2015,8,51,1569,1690,14,1691,51,1569,226,3|@591
+@6478	@1687	@3	auras3.perUnit.focus.blacklist.buffs.hidePermanent		@1514	@1688	@6490:lane%2Ebuff%2Efilters%2Ehide-permanent	@8	@5080	@6657	@5064,2015,8,3295,1519,27,15,1690,14,1691,7,3,6,5085,2015,1522,7,5544|@592
+@6478	@1687	@3	auras3.perUnit.focus.blacklist.debuffs.hidePermanent		@1536	@1688	@6490:lane%2Edebuff%2Efilters%2Ehide-permanent	@8	@5080	@6658	@5064,2015,8,3295,1519,27,22,1690,14,1691,21,3,6,5085,2015,1522,21,5544|@592
 @6478	@5546	@3	focus.powerHideMissingResource		@215	@5547	@6539:powerhidemissingresource	@5247			@3295,157,5548,157,151,14,431,124,4915,5549,5064,2015,3,2015,5548|@20
-@6478	@5550	@3	focus.loadCondHideInHousing		@2533	@2543	@6659:loadcondhideinhousing	@5551			@3295,3170,5049,5553,397,2543,5064,2015,3,2015,5553|@592
-@6478	@1704	@62			@5088	@1705	@6486:appearance%2Eicon-zoom	@5554	@5080	@6660	@5064,2015,8,51,1569,10,28,1707,51,1569,226,62|@593
-@6478	@1704	@62	auras3.perUnit.focus.layout.buffIconZoom		@1514	@1705	@6505:lane%2Ebuff%2Eiconzoom	@6565	@5080	@6661	@5064,2015,8,9,27,15,1711,7,28,1707,62,6,5085,2015,148,5557|@594
-@6478	@1704	@62	auras3.perUnit.focus.layout.debuffIconZoom		@1536	@1705	@6505:lane%2Edebuff%2Eiconzoom	@6567	@5080	@6662	@5064,2015,8,9,27,22,1711,21,28,1707,62,6,5085,2015,148,5559|@594
-@6478	@5560	@62	auras3.perUnit.focus.layout.buffIconHeightPercent		@1514	@5561	@6490:lane%2Ebuff%2Elayout%2Eicon-height	@8	@5080	@6663	@5064,2015,8,3295,1519,27,15,148,28,288,7,28,288,376,62,6,5085,2015,148,5563|@521
-@6478	@5560	@62	auras3.perUnit.focus.layout.debuffIconHeightPercent		@1536	@5561	@6490:lane%2Edebuff%2Elayout%2Eicon-height	@8	@5080	@6664	@5064,2015,8,3295,1519,27,22,148,28,288,21,28,288,376,62,6,5085,2015,148,5565|@521
-@6478	@5566	@62	auras3.perUnit.focus.layout.buffIconOpacityPercent		@1514	@5567	@6490:lane%2Ebuff%2Elayout%2Eicon-opacity	@8	@5080	@6665	@5064,2015,8,3295,1519,27,15,148,28,171,7,28,171,376,62,6,5085,2015,148,5569|@521
-@6478	@5566	@62	auras3.perUnit.focus.layout.debuffIconOpacityPercent		@1536	@5567	@6490:lane%2Edebuff%2Elayout%2Eicon-opacity	@8	@5080	@6666	@5064,2015,8,3295,1519,27,22,148,28,171,21,28,171,376,62,6,5085,2015,148,5571|@521
-@6478	@1937	@25	focus.unitDispelSymbolStyle		@1929	@1938	@6515:symbol%2Eunitdispelsymbolstyle	@5150			@3295,1624,377,5572,1624,28,28,1557,5064,2015,25,2015,5572|@595
-@6478	@1708	@62	general.castbarFocusIconZoom		@5242	@1705	@6496:detail%2Emsuf2_castbar_icon_zoom	@854	@2059	@6667	@3295,854,5130,5120,854,28,1707,5064,2015,62,166,6668|@700
+@6478	@5550	@3	focus.loadCondHideInHousing		@2533	@2543	@6659:loadcondhideinhousing	@5551			@3295,3170,5049,5553,397,2543,5064,2015,3,2015,5553|@593
+@6478	@1704	@62			@5088	@1705	@6486:appearance%2Eicon-zoom	@5554	@5080	@6660	@5064,2015,8,51,1569,10,28,1707,51,1569,226,62|@594
+@6478	@1704	@62	auras3.perUnit.focus.layout.buffIconZoom		@1514	@1705	@6505:lane%2Ebuff%2Eiconzoom	@6565	@5080	@6661	@5064,2015,8,9,27,15,1711,7,28,1707,62,6,5085,2015,148,5557|@595
+@6478	@1704	@62	auras3.perUnit.focus.layout.debuffIconZoom		@1536	@1705	@6505:lane%2Edebuff%2Eiconzoom	@6567	@5080	@6662	@5064,2015,8,9,27,22,1711,21,28,1707,62,6,5085,2015,148,5559|@595
+@6478	@5560	@62	auras3.perUnit.focus.layout.buffIconHeightPercent		@1514	@5561	@6490:lane%2Ebuff%2Elayout%2Eicon-height	@8	@5080	@6663	@5064,2015,8,3295,1519,27,15,148,28,288,7,28,288,376,62,6,5085,2015,148,5563|@522
+@6478	@5560	@62	auras3.perUnit.focus.layout.debuffIconHeightPercent		@1536	@5561	@6490:lane%2Edebuff%2Elayout%2Eicon-height	@8	@5080	@6664	@5064,2015,8,3295,1519,27,22,148,28,288,21,28,288,376,62,6,5085,2015,148,5565|@522
+@6478	@5566	@62	auras3.perUnit.focus.layout.buffIconOpacityPercent		@1514	@5567	@6490:lane%2Ebuff%2Elayout%2Eicon-opacity	@8	@5080	@6665	@5064,2015,8,3295,1519,27,15,148,28,171,7,28,171,376,62,6,5085,2015,148,5569|@522
+@6478	@5566	@62	auras3.perUnit.focus.layout.debuffIconOpacityPercent		@1536	@5567	@6490:lane%2Edebuff%2Elayout%2Eicon-opacity	@8	@5080	@6666	@5064,2015,8,3295,1519,27,22,148,28,171,21,28,171,376,62,6,5085,2015,148,5571|@522
+@6478	@1937	@25	focus.unitDispelSymbolStyle		@1929	@1938	@6515:symbol%2Eunitdispelsymbolstyle	@5150			@3295,1624,377,5572,1624,28,28,1557,5064,2015,25,2015,5572|@596
+@6478	@1708	@62	general.castbarFocusIconZoom		@5242	@1705	@6496:detail%2Emsuf2_castbar_icon_zoom	@854	@2059	@6667	@3295,854,5130,5120,854,28,1707,5064,2015,62,166,6668|@701
 @6478	@5575	@3			@5088	@5576	@6486:filters%2Eonlyimportant	@8	@5080	@6669	@5064,2015,8,51,1569,1690,5578,51,1569,226,5576,3|@1
-@6478	@5579	@3	focus.loadCondHideInCombat		@2533	@5580	@6659:loadcondhideincombat	@5551			@3295,3170,5049,5581,397,1174,400,5064,2015,3,2015,5581|@596
-@6478	@5582	@3	focus.loadCondHideInGroup		@2533	@5583	@6659:loadcondhideingroup	@5551			@3295,3170,5049,5584,397,1174,55,5064,2015,3,2015,5584|@596
-@6478	@5585	@3	focus.loadCondHideInInstance		@2533	@5586	@6659:loadcondhideininstance	@5551			@3295,3170,5049,5587,397,1174,5588,5064,2015,3,2015,5587|@596
-@6478	@5589	@3	focus.loadCondHideInVehicle		@2533	@5590	@6659:loadcondhideinvehicle	@5551			@3295,3170,5049,5591,397,1174,5592,5064,2015,3,2015,5591|@596
-@6478	@5593	@62	focus.portraitInnerShadow		@1126	@5594	@6481:portraitinnershadow	@1128	@5135	@6670	@3295,1128,5596,5597,93,3288,5064,2015,62,2015,5596|@597
+@6478	@5579	@3	focus.loadCondHideInCombat		@2533	@5580	@6659:loadcondhideincombat	@5551			@3295,3170,5049,5581,397,1174,400,5064,2015,3,2015,5581|@597
+@6478	@5582	@3	focus.loadCondHideInGroup		@2533	@5583	@6659:loadcondhideingroup	@5551			@3295,3170,5049,5584,397,1174,55,5064,2015,3,2015,5584|@597
+@6478	@5585	@3	focus.loadCondHideInInstance		@2533	@5586	@6659:loadcondhideininstance	@5551			@3295,3170,5049,5587,397,1174,5588,5064,2015,3,2015,5587|@597
+@6478	@5589	@3	focus.loadCondHideInVehicle		@2533	@5590	@6659:loadcondhideinvehicle	@5551			@3295,3170,5049,5591,397,1174,5592,5064,2015,3,2015,5591|@597
+@6478	@5593	@62	focus.portraitInnerShadow		@1126	@5594	@6481:portraitinnershadow	@1128	@5135	@6670	@3295,1128,5596,5597,93,3288,5064,2015,62,2015,5596|@598
 @6478	@2589	@3	focus.alphaExcludePredictionBars		@5205	@2590	@6523:alpha_exclude_prediction_bars	@2245	@5206	@6671	@3295,2245,70,2396,642,129,151,171,2587,2593,2594,642,1899,5064,2015,3,2015,2592|@1
-@6478	@5599	@3	focus.portraitDragonInInstances		@1126	@5600	@6481:portraitdragonininstances	@1128	@5135	@6672	@3295,1128,5602,2587,3855,5603,1174,5604,5064,2015,3,2015,5602|@598
+@6478	@5599	@3	focus.portraitDragonInInstances		@1126	@5600	@6481:portraitdragonininstances	@1128	@5135	@6672	@3295,1128,5602,2587,3855,5603,1174,5604,5064,2015,3,2015,5602|@599
 @6478	@2595	@3	focus.alphaExcludeTextPortrait		@5205	@2596	@6523:alpha_exclude_text_portrait	@2245	@5206	@6673	@3295,2245,70,2396,138,1128,151,171,2587,138,2594,1128,1899,5064,2015,3,2015,2598|@1
-@6478	@5606	@62			@5088	@5607	@6486:appearance%2Estyle-padding	@5554	@5080	@6674	@5064,2015,8,51,1569,10,9,5609,51,1569,226,27,5609,62|@599
-@6478	@5606	@62	auras3.perUnit.focus.layout.buffStylePadding		@1514	@5607	@6505:lane%2Ebuff%2Estylepadding	@6565	@5080	@6675	@5064,2015,8,9,27,15,5611,7,27,5609,62,6,5085,2015,148,5612|@594
-@6478	@5606	@62	auras3.perUnit.focus.layout.debuffStylePadding		@1536	@5607	@6505:lane%2Edebuff%2Estylepadding	@6567	@5080	@6676	@5064,2015,8,9,27,22,5611,21,27,5609,62,6,5085,2015,148,5614|@594
-@6478	@1715	@62			@5088	@1716	@6486:effect%2Elayer	@5298	@5080	@6677	@5064,2015,8,51,1569,614,238,51,1569,226,238,1650,1651,62|@545
+@6478	@5606	@62			@5088	@5607	@6486:appearance%2Estyle-padding	@5554	@5080	@6674	@5064,2015,8,51,1569,10,9,5609,51,1569,226,27,5609,62|@600
+@6478	@5606	@62	auras3.perUnit.focus.layout.buffStylePadding		@1514	@5607	@6505:lane%2Ebuff%2Estylepadding	@6565	@5080	@6675	@5064,2015,8,9,27,15,5611,7,27,5609,62,6,5085,2015,148,5612|@595
+@6478	@5606	@62	auras3.perUnit.focus.layout.debuffStylePadding		@1536	@5607	@6505:lane%2Edebuff%2Estylepadding	@6567	@5080	@6676	@5064,2015,8,9,27,22,5611,21,27,5609,62,6,5085,2015,148,5614|@595
+@6478	@1715	@62			@5088	@1716	@6486:effect%2Elayer	@5298	@5080	@6677	@5064,2015,8,51,1569,614,238,51,1569,226,238,1650,1651,62|@546
 @6478	@1715	@62			@5088	@1716	@6486:layout%2Elayer	@8	@5080	@6678	@5064,2015,8,51,1569,148,238,51,1569,226,238,1650,1651,62|@1
 @6478	@1715	@62			@5108	@1716	@6492:level	@5110	@5111	@6679	@5064,2015,3295,184,238,237,184,226,238,1650,1651,62|@1
-@6478	@1715	@62	auras3.perUnit.focus.layout.buffLayer		@1514	@1716	@6490:lane%2Ebuff%2Elayout%2Elayer	@8	@5080	@6680	@5064,2015,8,3295,1519,27,15,148,238,7,238,1650,1651,62,6,5085,2015,148,5626|@521
-@6478	@1715	@62	auras3.perUnit.focus.layout.debuffLayer		@1536	@1716	@6490:lane%2Edebuff%2Elayout%2Elayer	@8	@5080	@6681	@5064,2015,8,3295,1519,27,22,148,238,21,238,1650,1651,62,6,5085,2015,148,5628|@521
-@6478	@1715	@62	focus.hpTextLayer		@857	@1716	@6513:advanced%2Ehptextlayer	@138	@2059	@6682	@3295,138,123,5619,150,138,238,1650,1651,5064,2015,62,2015,5619|@600
-@6478	@1715	@62	focus.nameTextLayer		@5141	@1716	@6513:advanced%2Enametextlayer	@138	@2059	@6683	@3295,138,123,2602,975,2594,326,112,238,1650,1651,5064,2015,62,2015,2602|@601
+@6478	@1715	@62	auras3.perUnit.focus.layout.buffLayer		@1514	@1716	@6490:lane%2Ebuff%2Elayout%2Elayer	@8	@5080	@6680	@5064,2015,8,3295,1519,27,15,148,238,7,238,1650,1651,62,6,5085,2015,148,5626|@522
+@6478	@1715	@62	auras3.perUnit.focus.layout.debuffLayer		@1536	@1716	@6490:lane%2Edebuff%2Elayout%2Elayer	@8	@5080	@6681	@5064,2015,8,3295,1519,27,22,148,238,21,238,1650,1651,62,6,5085,2015,148,5628|@522
+@6478	@1715	@62	focus.hpTextLayer		@857	@1716	@6513:advanced%2Ehptextlayer	@138	@2059	@6682	@3295,138,123,5619,150,138,238,1650,1651,5064,2015,62,2015,5619|@601
+@6478	@1715	@62	focus.nameTextLayer		@5141	@1716	@6513:advanced%2Enametextlayer	@138	@2059	@6683	@3295,138,123,2602,975,2594,326,112,238,1650,1651,5064,2015,62,2015,2602|@602
 @6478	@1715	@62	focus.portraitLevelOffset		@1126	@1716	@6481:portraitleveloffset	@1128	@2059	@6684	@3295,1128,2605,238,1650,1651,5064,2015,62,2015,2605|@194
-@6478	@1715	@62	focus.powerTextLayer		@5266	@1716	@6513:advanced%2Epowertextlayer	@138	@2059	@6685	@3295,138,123,561,157,138,238,1650,1651,5064,2015,62,2015,561|@602
+@6478	@1715	@62	focus.powerTextLayer		@5266	@1716	@6513:advanced%2Epowertextlayer	@138	@2059	@6685	@3295,138,123,561,157,138,238,1650,1651,5064,2015,62,2015,561|@603
 @6478	@1715	@62	focus.unitDispelSymbolLayer		@1929	@1716	@6515:symbol%2Eunitdispelsymbollayer	@5150			@3295,1624,377,5624,1624,28,238,1650,1651,5064,2015,62,2015,5624|@1
-@6478	@1715	@62	general.castbarFocusFrameLevelOffset		@851	@1716	@6496:frame_layer	@854	@2059	@6686	@3295,854,16,238,238,1650,1651,5064,2015,62,166,6687|@708
-@6478	@1715	@62	general.castbarFocusIconFrameLevelOffset		@5242	@1716	@6496:detail%2Emsuf2_castbar_icon_layer	@854	@2059	@6688	@3295,854,5130,5120,854,28,238,238,1650,1651,5064,2015,62,166,6689|@709
+@6478	@1715	@62	general.castbarFocusFrameLevelOffset		@851	@1716	@6496:frame_layer	@854	@2059	@6686	@3295,854,16,238,238,1650,1651,5064,2015,62,166,6687|@709
+@6478	@1715	@62	general.castbarFocusIconFrameLevelOffset		@5242	@1716	@6496:detail%2Emsuf2_castbar_icon_layer	@854	@2059	@6688	@3295,854,5130,5120,854,28,238,238,1650,1651,5064,2015,62,166,6689|@710
 @6478	@1040	@32			@5108	@317	@6492:gradient_direction%2Eleft	@5110	@5111	@6690	@5064,2015,3295,184,238,3457,732,317,184,226,32|@1
-@6478	@5634	@3	focus.levelIndicatorDifficultyColor		@1049	@5635	@6483:level%2Edifficulty_color	@5072	@2059	@6691	@5064,2015,3295,768,237,2037,224,237,138,237,2037,260,3,2015,5637|@606
-@6478	@1049	@3	focus.showLevelIndicator		@1049	@1050	@6483:indicator%2Elevel	@5072	@5073	@6692	@5064,2015,3295,768,833,237,237,138,3,2015,1051|@542
-@6478	@5639	@62	general.castbarFocusSpellNameMaxWidth		@3645	@5640	@6496:spell_text_manual_width	@854	@2059	@6693	@3295,854,1310,138,273,269,854,138,273,138,269,5064,2015,62,166,6694|@710
-@6478	@5643	@62	general.castbarFocusBarWidth		@851	@5644	@6496:manual_width	@854	@2059	@6695	@3295,854,273,269,5064,2015,62,166,6696|@707
-@6478	@5647	@3	auras3.perUnit.focus.layoutShared.buffShowStealable		@1514	@5648	@6505:lane%2Ebuff%2Eshowstealable	@6565	@5080	@6697	@5064,2015,8,9,27,15,5650,7,128,5651,7,3,6,5085,2015,5161,5652|@548
+@6478	@5634	@3	focus.levelIndicatorDifficultyColor		@1049	@5635	@6483:level%2Edifficulty_color	@5072	@2059	@6691	@5064,2015,3295,768,237,2037,224,237,138,237,2037,260,3,2015,5637|@607
+@6478	@1049	@3	focus.showLevelIndicator		@1049	@1050	@6483:indicator%2Elevel	@5072	@5073	@6692	@5064,2015,3295,768,833,237,237,138,3,2015,1051|@543
+@6478	@5639	@62	general.castbarFocusSpellNameMaxWidth		@3645	@5640	@6496:spell_text_manual_width	@854	@2059	@6693	@3295,854,1310,138,273,269,854,138,273,138,269,5064,2015,62,166,6694|@711
+@6478	@5643	@62	general.castbarFocusBarWidth		@851	@5644	@6496:manual_width	@854	@2059	@6695	@3295,854,273,269,5064,2015,62,166,6696|@708
+@6478	@5647	@3	auras3.perUnit.focus.layoutShared.buffShowStealable		@1514	@5648	@6505:lane%2Ebuff%2Eshowstealable	@6565	@5080	@6697	@5064,2015,8,9,27,15,5650,7,128,5651,7,3,6,5085,2015,5161,5652|@549
 @6478	@1720	@62			@5088	@1721	@6486:layout%2Emax	@8	@5080	@6698	@5064,2015,8,51,1569,148,1721,51,1569,226,62|@1
-@6478	@1720	@62	auras3.perUnit.focus.layoutShared.maxBuffs		@1514	@1721	@6490:lane%2Ebuff%2Elayout%2Emax-icons	@8	@5080	@6699	@5064,2015,8,3295,1519,27,15,148,1721,811,7,62,6,5085,2015,5161,5655|@608
-@6478	@1720	@62	auras3.perUnit.focus.layoutShared.maxDebuffs		@1536	@1721	@6490:lane%2Edebuff%2Elayout%2Emax-icons	@8	@5080	@6700	@5064,2015,8,3295,1519,27,22,148,1721,811,21,62,6,5085,2015,5161,5657|@609
-@6478	@5658	@62	auras3.customContainers.perUnit.focus.items.4.portraitMaxIcons		@5078	@5659	@6486:target-dots%2Eportrait-max-icons	@8	@5080	@6701	@5064,2015,8,51,1569,635,3273,1128,1721,811,3273,43,635,1721,1128,811,62,6,5084,5085,2015,5086,3121,5661|@610
-@6478	@5662	@62			@5088	@5663	@6486:filters%2Emax-duration	@8	@5080	@6702	@5064,2015,8,51,1569,1690,1721,1454,51,1569,226,3516,1454,62|@611
+@6478	@1720	@62	auras3.perUnit.focus.layoutShared.maxBuffs		@1514	@1721	@6490:lane%2Ebuff%2Elayout%2Emax-icons	@8	@5080	@6699	@5064,2015,8,3295,1519,27,15,148,1721,811,7,62,6,5085,2015,5161,5655|@609
+@6478	@1720	@62	auras3.perUnit.focus.layoutShared.maxDebuffs		@1536	@1721	@6490:lane%2Edebuff%2Elayout%2Emax-icons	@8	@5080	@6700	@5064,2015,8,3295,1519,27,22,148,1721,811,21,62,6,5085,2015,5161,5657|@610
+@6478	@5658	@62	auras3.customContainers.perUnit.focus.items.4.portraitMaxIcons		@5078	@5659	@6486:target-dots%2Eportrait-max-icons	@8	@5080	@6701	@5064,2015,8,51,1569,635,3273,1128,1721,811,3273,43,635,1721,1128,811,62,6,5084,5085,2015,5086,3121,5661|@611
+@6478	@5662	@62			@5088	@5663	@6486:filters%2Emax-duration	@8	@5080	@6702	@5064,2015,8,51,1569,1690,1721,1454,51,1569,226,3516,1454,62|@612
 @6478	@5665	@3			@5108	@5666	@6492:mirrorh	@5110	@5111	@6703	@5064,2015,3295,184,238,5668,184,226,5238,5669,3|@1
 @6478	@5670	@3			@5108	@5671	@6492:mirrorv	@5110	@5111	@6704	@5064,2015,3295,184,238,5673,184,226,5238,5674,3|@1
-@6478	@5675	@3	focus.loadCondHideMounted		@2533	@5676	@6659:loadcondhidemounted	@5551			@3295,3170,5049,5677,397,5676,5064,2015,3,2015,5677|@596
+@6478	@5675	@3	focus.loadCondHideMounted		@2533	@5676	@6659:loadcondhidemounted	@5551			@3295,3170,5049,5677,397,5676,5064,2015,3,2015,5677|@597
 @6478	@5678	@3			@5088	@5679	@6486:filters%2Eincludenameplateonly	@8	@5080	@6705	@5064,2015,8,51,1569,1690,5681,51,1569,226,5682,1234,3|@1
-@6478	@5683	@3	focus.loadCondHideNoTarget		@2533	@5684	@6659:loadcondhidenotarget	@5551			@3295,3170,5049,5685,397,4724,635,5064,2015,3,2015,5685|@596
-@6478	@1729	@3	auras3.perUnit.focus.filters.debuffs.onlyMine		@1536	@1730	@6490:lane%2Edebuff%2Efilters%2Enon-player	@8	@5080	@6706	@5064,2015,8,3295,1519,27,22,1690,1732,44,21,1732,44,8,3,6,5085,2015,1690,21,5694|@685
+@6478	@5683	@3	focus.loadCondHideNoTarget		@2533	@5684	@6659:loadcondhidenotarget	@5551			@3295,3170,5049,5685,397,4724,635,5064,2015,3,2015,5685|@597
+@6478	@1729	@3	auras3.perUnit.focus.filters.debuffs.onlyMine		@1536	@1730	@6490:lane%2Edebuff%2Efilters%2Enon-player	@8	@5080	@6706	@5064,2015,8,3295,1519,27,22,1690,1732,44,21,1732,44,8,3,6,5085,2015,1690,21,5694|@686
 @6478	@5689	@3			@5088	@5690	@6486:filters%2Enotcancelable	@8	@5080	@6707	@5064,2015,8,51,1569,1690,5692,51,1569,226,3107,5253,3|@1
 @6478	@1733	@3			@5088	@1734	@6486:filters%2Eonlymine	@8	@5080	@6708	@5064,2015,8,51,1569,1690,5694,51,1569,226,1234,1736,3|@1
-@6478	@1733	@3	auras3.perUnit.focus.filters.buffs.onlyMine		@1514	@1734	@6490:lane%2Ebuff%2Efilters%2Eonly-mine	@8	@5080	@6709	@5064,2015,8,3295,1519,27,15,1690,1234,1736,7,3,6,5085,2015,1690,7,5694|@612
-@6478	@1733	@3	auras3.perUnit.focus.filters.debuffs.onlyMine		@1536	@1734	@6490:lane%2Edebuff%2Efilters%2Eonly-mine	@8	@5080	@6706	@5064,2015,8,3295,1519,27,22,1690,1234,1736,21,3,6,5085,2015,1690,21,5694|@613
+@6478	@1733	@3	auras3.perUnit.focus.filters.buffs.onlyMine		@1514	@1734	@6490:lane%2Ebuff%2Efilters%2Eonly-mine	@8	@5080	@6709	@5064,2015,8,3295,1519,27,15,1690,1234,1736,7,3,6,5085,2015,1690,7,5694|@613
+@6478	@1733	@3	auras3.perUnit.focus.filters.debuffs.onlyMine		@1536	@1734	@6490:lane%2Edebuff%2Efilters%2Eonly-mine	@8	@5080	@6706	@5064,2015,8,3295,1519,27,22,1690,1234,1736,21,3,6,5085,2015,1690,21,5694|@614
 @6478	@5697	@3			@5108	@5698	@6492:motionclip	@5110	@5111	@6710	@5064,2015,3295,184,238,5700,184,226,1234,43,320,147,3|@1
-@6478	@5701	@3	focus.hpTextMouseover		@857	@5702	@6513:hp%2Emouseover	@138	@2059	@6711	@3295,138,147,3522,150,138,1234,830,43,3522,5064,2015,3,2015,5704|@614
-@6478	@5701	@3	focus.nameTextMouseover		@5141	@5702	@6513:name%2Emouseover	@138	@2059	@6712	@3295,138,975,3522,975,2594,326,112,1234,830,43,3522,5064,2015,3,2015,5706|@614
-@6478	@5701	@3	focus.powerTextMouseover		@5266	@5702	@6513:power%2Emouseover	@138	@2059	@6713	@3295,138,157,3522,157,138,1234,830,43,3522,5064,2015,3,2015,5708|@614
-@6478	@5709	@3			@5088	@5710	@6486:reminder%2Eonly-castable	@5289	@5080	@6714	@5064,2015,8,51,1569,5291,1234,5712,51,1569,226,1234,830,5713,5714,5715,1783,5716,3|@615
-@6478	@1741	@62			@5088	@171	@6486:appearance%2Eopacity	@5554	@5080	@6715	@5064,2015,8,51,1569,10,171,51,1569,226,62|@593
-@6478	@1741	@62			@5088	@171	@6486:effect%2Eopacity	@5298	@5080	@6716	@5064,2015,8,51,1569,614,171,51,1569,226,62|@545
+@6478	@5701	@3	focus.hpTextMouseover		@857	@5702	@6513:hp%2Emouseover	@138	@2059	@6711	@3295,138,147,3522,150,138,1234,830,43,3522,5064,2015,3,2015,5704|@615
+@6478	@5701	@3	focus.nameTextMouseover		@5141	@5702	@6513:name%2Emouseover	@138	@2059	@6712	@3295,138,975,3522,975,2594,326,112,1234,830,43,3522,5064,2015,3,2015,5706|@615
+@6478	@5701	@3	focus.powerTextMouseover		@5266	@5702	@6513:power%2Emouseover	@138	@2059	@6713	@3295,138,157,3522,157,138,1234,830,43,3522,5064,2015,3,2015,5708|@615
+@6478	@5709	@3			@5088	@5710	@6486:reminder%2Eonly-castable	@5289	@5080	@6714	@5064,2015,8,51,1569,5291,1234,5712,51,1569,226,1234,830,5713,5714,5715,1783,5716,3|@616
+@6478	@1741	@62			@5088	@171	@6486:appearance%2Eopacity	@5554	@5080	@6715	@5064,2015,8,51,1569,10,171,51,1569,226,62|@594
+@6478	@1741	@62			@5088	@171	@6486:effect%2Eopacity	@5298	@5080	@6716	@5064,2015,8,51,1569,614,171,51,1569,226,62|@546
 @6478	@1741	@62			@5108	@171	@6492:alpha	@5110	@5111	@6717	@5064,2015,3295,184,238,70,184,226,171,62|@1
 @6478	@1741	@3	focus.opacityEnabled		@5205	@171	@6523:enabled	@2245			@3295,2245,232,151,171,5064,2015,3,2015,2636|@1
 @6478	@1945	@62	focus.unitDispelOverlayAlpha		@1925	@171	@6515:overlay%2Eunitdispeloverlayalpha	@5357			@3295,1624,1922,5720,1624,1678,171,5064,2015,62,2015,5720|@201
 @6478	@1945	@62	focus.unitDispelSymbolAlpha		@1929	@171	@6515:symbol%2Eunitdispelsymbolalpha	@5150			@3295,1624,377,5721,1624,28,171,5064,2015,62,2015,5721|@201
 @6478	@5722	@62			@5108	@5723	@6492:healthlowalpha	@5110	@5111	@6718	@5064,2015,3295,184,238,5725,184,226,171,1284,222,62|@1
-@6478	@1743	@25	auras3.customContainers.perUnit.focus.items.1.placed.sortReverse		@5088	@657	@6486:custom1%2Eordering%2Esort-direction	@8	@5080	@6719	@5064,2015,8,51,1569,5091,1745,1746,732,51,1569,226,657,25,6,5084,5085,2015,5086,226,1543,5731|@616
-@6478	@1743	@25	auras3.customContainers.perUnit.focus.items.2.placed.sortReverse		@5093	@657	@6486:custom2%2Eordering%2Esort-direction	@8	@5080	@6720	@5064,2015,8,51,1569,5095,1745,1746,732,51,1569,3119,657,25,6,5084,5085,2015,5086,3119,1543,5731|@616
-@6478	@1743	@25	auras3.customContainers.perUnit.focus.items.3.placed.sortReverse		@5096	@657	@6486:custom3%2Eordering%2Esort-direction	@8	@5080	@6721	@5064,2015,8,51,1569,5098,1745,1746,732,51,1569,3120,657,25,6,5084,5085,2015,5086,3120,1543,5731|@616
-@6478	@1743	@25	auras3.customContainers.perUnit.focus.items.4.placed.sortReverse		@5078	@657	@6486:custom4%2Eordering%2Esort-direction	@8	@5080	@6722	@5064,2015,8,51,1569,5083,1745,1746,732,3273,43,635,657,25,6,5084,5085,2015,5086,3121,1543,5731|@616
-@6478	@1743	@25	auras3.perUnit.focus.layoutShared.buffSortReverse		@1514	@657	@6505:lane%2Ebuff%2Eauras3-sort-direction	@8	@5080	@6723	@5064,2015,8,9,27,15,6,1746,732,7,657,25,6,5085,2015,5161,5736|@617
-@6478	@1743	@25	auras3.perUnit.focus.layoutShared.debuffSortReverse		@1536	@657	@6505:lane%2Edebuff%2Eauras3-sort-direction	@8	@5080	@6724	@5064,2015,8,9,27,22,6,1746,732,21,657,25,6,5085,2015,5161,5738|@617
-@6478	@5739	@3	focus.loadCondHideOutOfCombat		@2533	@5740	@6659:loadcondhideoutofcombat	@5551			@3295,3170,5049,5741,397,398,399,400,5064,2015,3,2015,5741|@596
-@6478	@5742	@3	focus.loadCondHideOutOfCombatNoTarget		@2533	@5743	@6659:loadcondhideoutofcombatnotarget	@5551			@3295,3170,5049,5744,397,398,399,400,2594,4724,635,5064,2015,3,2015,5744|@596
+@6478	@1743	@25	auras3.customContainers.perUnit.focus.items.1.placed.sortReverse		@5088	@657	@6486:custom1%2Eordering%2Esort-direction	@8	@5080	@6719	@5064,2015,8,51,1569,5091,1745,1746,732,51,1569,226,657,25,6,5084,5085,2015,5086,226,1543,5731|@617
+@6478	@1743	@25	auras3.customContainers.perUnit.focus.items.2.placed.sortReverse		@5093	@657	@6486:custom2%2Eordering%2Esort-direction	@8	@5080	@6720	@5064,2015,8,51,1569,5095,1745,1746,732,51,1569,3119,657,25,6,5084,5085,2015,5086,3119,1543,5731|@617
+@6478	@1743	@25	auras3.customContainers.perUnit.focus.items.3.placed.sortReverse		@5096	@657	@6486:custom3%2Eordering%2Esort-direction	@8	@5080	@6721	@5064,2015,8,51,1569,5098,1745,1746,732,51,1569,3120,657,25,6,5084,5085,2015,5086,3120,1543,5731|@617
+@6478	@1743	@25	auras3.customContainers.perUnit.focus.items.4.placed.sortReverse		@5078	@657	@6486:custom4%2Eordering%2Esort-direction	@8	@5080	@6722	@5064,2015,8,51,1569,5083,1745,1746,732,3273,43,635,657,25,6,5084,5085,2015,5086,3121,1543,5731|@617
+@6478	@1743	@25	auras3.perUnit.focus.layoutShared.buffSortReverse		@1514	@657	@6505:lane%2Ebuff%2Eauras3-sort-direction	@8	@5080	@6723	@5064,2015,8,9,27,15,6,1746,732,7,657,25,6,5085,2015,5161,5736|@618
+@6478	@1743	@25	auras3.perUnit.focus.layoutShared.debuffSortReverse		@1536	@657	@6505:lane%2Edebuff%2Eauras3-sort-direction	@8	@5080	@6724	@5064,2015,8,9,27,22,6,1746,732,21,657,25,6,5085,2015,5161,5738|@618
+@6478	@5739	@3	focus.loadCondHideOutOfCombat		@2533	@5740	@6659:loadcondhideoutofcombat	@5551			@3295,3170,5049,5741,397,398,399,400,5064,2015,3,2015,5741|@597
+@6478	@5742	@3	focus.loadCondHideOutOfCombatNoTarget		@2533	@5743	@6659:loadcondhideoutofcombatnotarget	@5551			@3295,3170,5049,5744,397,398,399,400,2594,4724,635,5064,2015,3,2015,5744|@597
 @6478	@2717	@62	focus.oocFadeAlpha		@5205	@2718	@6523:ooc_fade_alpha	@2245	@5206	@6725	@3295,2245,419,2206,70,151,171,398,399,400,171,5064,2015,62,2015,2720|@1
 @6478	@2721	@62	focus.rangeFadeAlpha		@2533	@2722	@6494:alpha	@5125			@3295,1448,2206,70,397,398,399,1448,5064,2015,62,2015,2724|@1
 @6478	@2725	@25	focus.portraitOverlayAlign		@1126	@2726	@6481:portraitoverlayalign	@1128	@2059	@6726	@3295,1128,2728,1922,133,5064,2015,25,2015,2728|@195
 @6478	@1749	@62			@5088	@1750	@6486:layout%2Eperrow	@8	@5080	@6727	@5064,2015,8,51,1569,148,1752,51,1569,226,670,1753,62|@1
-@6478	@1749	@62	auras3.perUnit.focus.layoutShared.buffPerRow		@1514	@1750	@6490:lane%2Ebuff%2Elayout%2Eper-row	@8	@5080	@6728	@5064,2015,8,3295,1519,27,15,148,670,1753,7,62,6,5085,2015,5161,5749|@618
-@6478	@1749	@62	auras3.perUnit.focus.layoutShared.debuffPerRow		@1536	@1750	@6490:lane%2Edebuff%2Elayout%2Eper-row	@8	@5080	@6729	@5064,2015,8,3295,1519,27,22,148,670,1753,21,62,6,5085,2015,5161,5751|@618
-@6478	@2754	@32	focus.anchorFrameName		@142	@2755	@6514:custom%2Epick	@5145			@5064,2015,3295,5145,51,2755,139,32,2015,5286|@543
-@6478	@5752	@62			@5088	@5753	@6486:reminder%2Eopacity	@5289	@5080	@6730	@5064,2015,8,51,1569,5291,171,51,1569,226,5755,171,62|@619
-@6478	@5756	@224			@5088	@5757	@6486:reminder%2Ecolor	@5289	@5080	@6731	@5064,2015,8,51,1569,5291,224,51,1569,226,5755,1891|@620
+@6478	@1749	@62	auras3.perUnit.focus.layoutShared.buffPerRow		@1514	@1750	@6490:lane%2Ebuff%2Elayout%2Eper-row	@8	@5080	@6728	@5064,2015,8,3295,1519,27,15,148,670,1753,7,62,6,5085,2015,5161,5749|@619
+@6478	@1749	@62	auras3.perUnit.focus.layoutShared.debuffPerRow		@1536	@1750	@6490:lane%2Edebuff%2Elayout%2Eper-row	@8	@5080	@6729	@5064,2015,8,3295,1519,27,22,148,670,1753,21,62,6,5085,2015,5161,5751|@619
+@6478	@2754	@32	focus.anchorFrameName		@142	@2755	@6514:custom%2Epick	@5145			@5064,2015,3295,5145,51,2755,139,32,2015,5286|@544
+@6478	@5752	@62			@5088	@5753	@6486:reminder%2Eopacity	@5289	@5080	@6730	@5064,2015,8,51,1569,5291,171,51,1569,226,5755,171,62|@620
+@6478	@5756	@224			@5088	@5757	@6486:reminder%2Ecolor	@5289	@5080	@6731	@5064,2015,8,51,1569,5291,224,51,1569,226,5755,1891|@621
 @6478	@2756	@25	focus.portraitPlacement		@1126	@2757	@6481:portraitplacement	@1128	@2059	@6732	@3295,1128,2759,2757,5064,2015,25,2015,2759|@196
 @6478	@5760	@25	focus.relativePoint		@142	@5761	@6514:relative_point	@5145			@5064,2015,3295,5145,5762,259,139,259,43,139,25,2015,5763|@1
 @6478	@1126	@3	focus.portraitMode		@1126	@1128	@6481:enabled	@1128			@5064,2015,3295,1128,232,3,2015,1297|@422
@@ -13027,166 +13029,166 @@ Search.StaticIndexBlob = [==[
 @6478	@2779	@62	focus.portraitEdgeSoftness		@1126	@2780	@6481:portraitedgesoftness	@1128	@5135	@6735	@3295,1128,2782,1128,1971,2783,5064,2015,62,2015,2782|@1
 @6478	@2784	@62	focus.portraitAlpha		@1126	@2785	@6481:portraitalpha	@1128	@2059	@6736	@3295,1128,2787,1128,171,5064,2015,62,2015,2787|@201
 @6478	@2788	@62	focus.portraitZoom		@1126	@2789	@6481:portraitzoom	@1128	@2059	@6737	@3295,1128,2791,1128,1707,5064,2015,62,2015,2791|@1
-@6478	@568	@25	auras3.perUnit.focus.layoutShared.buffDurationBarPosition		@1514	@569	@6505:lane%2Ebuff%2Eauras3-duration-bar-position	@6587	@5080	@6738	@5064,2015,8,9,27,15,6,1454,151,569,7,25,6,5085,2015,5161,5770|@621
-@6478	@568	@25	auras3.perUnit.focus.layoutShared.debuffDurationBarPosition		@1536	@569	@6505:lane%2Edebuff%2Eauras3-duration-bar-position	@6589	@5080	@6739	@5064,2015,8,9,27,22,6,1454,151,569,21,25,6,5085,2015,5161,5772|@621
-@6478	@568	@25	general.castbarFocusIconPosition		@5242	@569	@6496:detail%2Emsuf2_castbar_icon_position	@854	@2059	@6740	@3295,854,5130,5120,854,28,569,5064,2015,25,166,6741|@711
+@6478	@568	@25	auras3.perUnit.focus.layoutShared.buffDurationBarPosition		@1514	@569	@6505:lane%2Ebuff%2Eauras3-duration-bar-position	@6587	@5080	@6738	@5064,2015,8,9,27,15,6,1454,151,569,7,25,6,5085,2015,5161,5770|@622
+@6478	@568	@25	auras3.perUnit.focus.layoutShared.debuffDurationBarPosition		@1536	@569	@6505:lane%2Edebuff%2Eauras3-duration-bar-position	@6589	@5080	@6739	@5064,2015,8,9,27,22,6,1454,151,569,21,25,6,5085,2015,5161,5772|@622
+@6478	@568	@25	general.castbarFocusIconPosition		@5242	@569	@6496:detail%2Emsuf2_castbar_icon_position	@854	@2059	@6740	@3295,854,5130,5120,854,28,569,5064,2015,25,166,6741|@712
 @6478	@568	@563	focus.portraitMode		@1126	@569	@6481:position	@1128	@2059	@6742	@3295,1128,569,5064,2015,563,2015,1297|@202
-@6478	@5776	@25	general.castbarFocusSpellNamePosition		@3645	@5777	@6496:detail%2Emsuf2_castbar_spell_position	@854	@2059	@6743	@3295,854,5130,5120,854,1310,569,854,138,569,588,5064,2015,25,166,6744|@712
-@6478	@5776	@25	general.castbarFocusTargetNamePosition		@5127	@5777	@6496:detail%2Emsuf2_castbar_target_name_position	@854	@2059	@6745	@3295,854,5130,5120,854,635,975,569,853,635,138,569,588,5064,2015,25,166,6746|@713
-@6478	@5776	@25	general.castbarFocusTimePosition		@3648	@5777	@6496:detail%2Emsuf2_castbar_time_position	@854	@2059	@6747	@3295,854,5130,5120,854,669,569,569,588,5064,2015,25,166,6748|@713
+@6478	@5776	@25	general.castbarFocusSpellNamePosition		@3645	@5777	@6496:detail%2Emsuf2_castbar_spell_position	@854	@2059	@6743	@3295,854,5130,5120,854,1310,569,854,138,569,588,5064,2015,25,166,6744|@713
+@6478	@5776	@25	general.castbarFocusTargetNamePosition		@5127	@5777	@6496:detail%2Emsuf2_castbar_target_name_position	@854	@2059	@6745	@3295,854,5130,5120,854,635,975,569,853,635,138,569,588,5064,2015,25,166,6746|@714
+@6478	@5776	@25	general.castbarFocusTimePosition		@3648	@5777	@6496:detail%2Emsuf2_castbar_time_position	@854	@2059	@6747	@3295,854,5130,5120,854,669,569,569,588,5064,2015,25,166,6748|@714
 @6478	@2800	@3	focus.powerBarBorderEnabled		@5246	@2801	@6539:powerbarborderenabled	@5247			@3295,157,2803,3392,2594,3523,157,151,71,5064,2015,3,2015,2803|@38
 @6478	@5784	@62	focus.powerBarHeight		@215	@5785	@6539:powerbarheight	@5247			@3295,157,5786,157,151,157,151,288,5064,2015,62,2015,5786|@1
 @6478	@1761	@25				@588	@6490:lane%2Ebuff%2Eblacklist%2Epreset-selection				@5064,2015,8,3295,1519,27,15,1522,588,1762,25|@1
 @6478	@1761	@25				@588	@6490:lane%2Edebuff%2Eblacklist%2Epreset-selection				@5064,2015,8,3295,1519,27,22,1522,588,1762,25|@1
 @6478	@1950	@3	focus.dispelOverlayPreview		@1925	@1951	@6515:overlay%2Epreview	@5357			@5064,2015,3295,1624,1922,163,1624,1678,3,2015,1953|@1
 @6478	@5787	@3	focus.dispelSymbolPreview		@1929	@5788	@6515:symbol%2Epreview	@5150			@5064,2015,3295,1624,377,163,1624,28,163,1624,811,1411,3,2015,5789|@1
-@6478	@1768	@62			@5088	@1769	@6486:effect%2Epriority	@5298	@5080	@6749	@5064,2015,8,51,1569,614,1769,51,1569,226,62|@545
-@6478	@1131	@3	focus.showPvpIndicator		@1131	@1132	@6483:indicator%2Estatuspvp	@5072	@5073	@6750	@5064,2015,3295,768,833,6751,1133,1134,1135,339,1133,3,2015,1136|@542
-@6478	@1152	@3	focus.showRaceIndicator		@1152	@1153	@6483:indicator%2Eracetext	@5072	@5073	@6752	@5064,2015,3295,768,833,5792,1154,138,3,2015,1155|@542
+@6478	@1768	@62			@5088	@1769	@6486:effect%2Epriority	@5298	@5080	@6749	@5064,2015,8,51,1569,614,1769,51,1569,226,62|@546
+@6478	@1131	@3	focus.showPvpIndicator		@1131	@1132	@6483:indicator%2Estatuspvp	@5072	@5073	@6750	@5064,2015,3295,768,833,6751,1133,1134,1135,339,1133,3,2015,1136|@543
+@6478	@1152	@3	focus.showRaceIndicator		@1152	@1153	@6483:indicator%2Eracetext	@5072	@5073	@6752	@5064,2015,3295,768,833,5792,1154,138,3,2015,1155|@543
 @6478	@5793	@3			@5088	@1173	@6486:filters%2Eraid	@8	@5080	@6753	@5064,2015,8,51,1569,1690,1173,51,1569,226,3|@1
-@6478	@1171	@3	focus.showRaidGroupInName		@1171	@1172	@6483:indicator%2Eraidgroupname	@5072	@5073	@6754	@5064,2015,3295,768,833,6755,1173,55,3,2015,1175|@714
-@6478	@1191	@3			@1191	@1192	@6483:selected%2Eenabled	@5072	@5073	@6756	@5064,2015,3295,768,1546,232,1173,1193,3|@625
-@6478	@1191	@3	focus.showRaidMarker		@1191	@1192	@6483:indicator%2Eraidmarker	@5072	@5073	@6757	@5064,2015,3295,768,833,2118,1173,1193,3,2015,1194|@542
-@6478	@1195	@25			@1191	@1196	@6483:selected%2Eanchor	@5072	@5797	@6758	@5064,2015,3295,768,1546,139,1173,1193,1173,1193,139,25|@625
-@6478	@5799	@25			@1191	@5800	@6483:selected%2Ecustomicon	@5072	@5797	@6759	@5064,2015,3295,768,1546,2050,1173,1193,1173,1193,51,28,25|@625
-@6478	@5803	@62			@1191	@5804	@6483:placement%2Emsuf2_status_adv_layer	@5072	@5797	@6760	@5064,2015,3295,768,2757,5120,768,5121,238,1173,1193,1173,1193,238,1650,1651,62|@625
-@6478	@5803	@62			@1191	@5804	@6483:placement%2Emsuf2_status_layer	@5072	@5797	@6761	@5064,2015,3295,768,2757,5120,768,238,1173,1193,1173,1193,238,1650,1651,62|@625
-@6478	@5807	@32			@1191	@5808	@6483:advanced%2Ereset	@5072	@5797	@6762	@5064,2015,3295,768,123,1483,1173,1193,1173,1193,1483,1546,32|@625
-@6478	@5807	@32			@1191	@5808	@6483:selected%2Ereset	@5072	@5797	@6763	@5064,2015,3295,768,1546,1483,1173,1193,1173,1193,1483,1546,32|@625
-@6478	@1201	@62			@1191	@1202	@6483:selected%2Esize	@5072	@5073	@6764	@5064,2015,3295,768,1546,112,1173,1193,1173,1193,112,62|@625
+@6478	@1171	@3	focus.showRaidGroupInName		@1171	@1172	@6483:indicator%2Eraidgroupname	@5072	@5073	@6754	@5064,2015,3295,768,833,6755,1173,55,3,2015,1175|@715
+@6478	@1191	@3			@1191	@1192	@6483:selected%2Eenabled	@5072	@5073	@6756	@5064,2015,3295,768,1546,232,1173,1193,3|@626
+@6478	@1191	@3	focus.showRaidMarker		@1191	@1192	@6483:indicator%2Eraidmarker	@5072	@5073	@6757	@5064,2015,3295,768,833,2118,1173,1193,3,2015,1194|@543
+@6478	@1195	@25			@1191	@1196	@6483:selected%2Eanchor	@5072	@5797	@6758	@5064,2015,3295,768,1546,139,1173,1193,1173,1193,139,25|@626
+@6478	@5799	@25			@1191	@5800	@6483:selected%2Ecustomicon	@5072	@5797	@6759	@5064,2015,3295,768,1546,2050,1173,1193,1173,1193,51,28,25|@626
+@6478	@5803	@62			@1191	@5804	@6483:placement%2Emsuf2_status_adv_layer	@5072	@5797	@6760	@5064,2015,3295,768,2757,5120,768,5121,238,1173,1193,1173,1193,238,1650,1651,62|@626
+@6478	@5803	@62			@1191	@5804	@6483:placement%2Emsuf2_status_layer	@5072	@5797	@6761	@5064,2015,3295,768,2757,5120,768,238,1173,1193,1173,1193,238,1650,1651,62|@626
+@6478	@5807	@32			@1191	@5808	@6483:advanced%2Ereset	@5072	@5797	@6762	@5064,2015,3295,768,123,1483,1173,1193,1173,1193,1483,1546,32|@626
+@6478	@5807	@32			@1191	@5808	@6483:selected%2Ereset	@5072	@5797	@6763	@5064,2015,3295,768,1546,1483,1173,1193,1173,1193,1483,1546,32|@626
+@6478	@1201	@62			@1191	@1202	@6483:selected%2Esize	@5072	@5073	@6764	@5064,2015,3295,768,1546,112,1173,1193,1173,1193,112,62|@626
 @6478	@5812	@3			@5088	@5813	@6486:filters%2Eraidincombat	@8	@5080	@6765	@5064,2015,8,51,1569,1690,5815,51,1569,226,1173,400,3|@1
-@6478	@5816	@25	focus.raidGroupNameStyle		@1171	@5817	@6483:raid_group%2Estyle	@5072	@2059	@6766	@5064,2015,3295,768,1173,55,9,25,2015,5819|@626
+@6478	@5816	@25	focus.raidGroupNameStyle		@1171	@5817	@6483:raid_group%2Estyle	@5072	@2059	@6766	@5064,2015,3295,768,1173,55,9,25,2015,5819|@627
 @6478	@5820	@3			@5088	@5821	@6486:filters%2Eincludedispellable	@8	@5080	@6767	@5064,2015,8,51,1569,1690,5823,51,1569,226,5186,251,55,3|@1
 @6478	@2826	@25	focus.portraitRender		@1126	@1129	@6481:portraitrender	@1128	@2059	@6768	@3295,1128,1130,1129,5064,2015,25,2015,1130|@205
-@6478	@4528	@32	auras3.customContainers.perUnit.focus.items.1		@5088	@1483	@6486:custom1%2Esetup%2Ereset	@8	@5080	@6769	@5064,2015,8,51,1569,5091,620,1483,51,1569,226,32,6,5084,5085,2015,5086,226|@512
-@6478	@4528	@32	auras3.customContainers.perUnit.focus.items.2		@5093	@1483	@6486:custom2%2Esetup%2Ereset	@8	@5080	@6770	@5064,2015,8,51,1569,5095,620,1483,51,1569,3119,32,6,5084,5085,2015,5086,3119|@512
-@6478	@4528	@32	auras3.customContainers.perUnit.focus.items.3		@5096	@1483	@6486:custom3%2Esetup%2Ereset	@8	@5080	@6771	@5064,2015,8,51,1569,5098,620,1483,51,1569,3120,32,6,5084,5085,2015,5086,3120|@512
-@6478	@4528	@32	auras3.customContainers.perUnit.focus.items.4		@5078	@1483	@6486:custom4%2Esetup%2Ereset	@8	@5080	@6772	@5064,2015,8,51,1569,5083,620,1483,3273,43,635,32,6,5084,5085,2015,5086,3121|@512
-@6478	@5829	@3	focus.loadCondHideResting		@2533	@1232	@6659:loadcondhideresting	@5551			@3295,3170,5049,5830,397,1232,5064,2015,3,2015,5830|@596
+@6478	@4528	@32	auras3.customContainers.perUnit.focus.items.1		@5088	@1483	@6486:custom1%2Esetup%2Ereset	@8	@5080	@6769	@5064,2015,8,51,1569,5091,620,1483,51,1569,226,32,6,5084,5085,2015,5086,226|@513
+@6478	@4528	@32	auras3.customContainers.perUnit.focus.items.2		@5093	@1483	@6486:custom2%2Esetup%2Ereset	@8	@5080	@6770	@5064,2015,8,51,1569,5095,620,1483,51,1569,3119,32,6,5084,5085,2015,5086,3119|@513
+@6478	@4528	@32	auras3.customContainers.perUnit.focus.items.3		@5096	@1483	@6486:custom3%2Esetup%2Ereset	@8	@5080	@6771	@5064,2015,8,51,1569,5098,620,1483,51,1569,3120,32,6,5084,5085,2015,5086,3120|@513
+@6478	@4528	@32	auras3.customContainers.perUnit.focus.items.4		@5078	@1483	@6486:custom4%2Esetup%2Ereset	@8	@5080	@6772	@5064,2015,8,51,1569,5083,620,1483,3273,43,635,32,6,5084,5085,2015,5086,3121|@513
+@6478	@5829	@3	focus.loadCondHideResting		@2533	@1232	@6659:loadcondhideresting	@5551			@3295,3170,5049,5830,397,1232,5064,2015,3,2015,5830|@597
 @6478	@5831	@3			@5108	@314	@6492:motionreverse	@5110	@5111	@6773	@5064,2015,3295,184,238,5833,184,226,314,3|@1
-@6478	@654	@3	focus.hpTextReverse		@857	@655	@6513:hp%2Ereverse	@138	@2059	@6774	@3295,138,147,314,150,138,314,657,5064,2015,3,2015,2836|@627
+@6478	@654	@3	focus.hpTextReverse		@857	@655	@6513:hp%2Ereverse	@138	@2059	@6774	@3295,138,147,314,150,138,314,657,5064,2015,3,2015,2836|@628
 @6478	@1251	@32			@5108	@316	@6492:gradient_direction%2Eright	@5110	@5111	@6775	@5064,2015,3295,184,238,3457,732,316,184,226,32|@1
-@6478	@5839	@3	focus.levelIndicatorForeverBadge		@1049	@5840	@6483:level%2Eforever_badge	@5072	@5073	@6776	@5064,2015,3295,768,237,5842,5843,237,138,5844,237,5843,3,2015,5845|@629
-@6478	@1279	@25	focus.portraitShape		@1126	@29	@6481:portraitshape	@1128	@2059	@6777	@3295,1128,1280,29,5064,2015,25,2015,1280|@630
-@6478	@2863	@3	focus.hpFullValueShort		@857	@2864	@6513:hp%2Efull_value_short	@138	@2059	@6778	@3295,138,147,442,653,2867,150,138,2867,2868,5064,2015,3,2015,2866|@631
+@6478	@5839	@3	focus.levelIndicatorForeverBadge		@1049	@5840	@6483:level%2Eforever_badge	@5072	@5073	@6776	@5064,2015,3295,768,237,5842,5843,237,138,5844,237,5843,3,2015,5845|@630
+@6478	@1279	@25	focus.portraitShape		@1126	@29	@6481:portraitshape	@1128	@2059	@6777	@3295,1128,1280,29,5064,2015,25,2015,1280|@631
+@6478	@2863	@3	focus.hpFullValueShort		@857	@2864	@6513:hp%2Efull_value_short	@138	@2059	@6778	@3295,138,147,442,653,2867,150,138,2867,2868,5064,2015,3,2015,2866|@632
 @6478	@2863	@3	focus.powerFullValueShort		@5266	@2864	@6513:power%2Efull_value_short	@138	@2059	@6779	@3295,138,157,442,653,2867,157,138,2867,2868,5064,2015,3,2015,5849|@1
-@6478	@1954	@25	focus.unitDispelSymbolMode		@1929	@830	@6515:symbol%2Eunitdispelsymbolmode	@5150			@3295,1624,377,5850,1624,28,830,5064,2015,25,2015,5850|@632
-@6478	@2870	@3	focus.showHP		@857	@2871	@6513:hp%2Eshow	@138	@2059	@6780	@3295,138,147,830,150,138,830,147,138,5064,2015,3,2015,1288|@633
-@6478	@2879	@3	focus.showName		@5141	@1293	@6513:name%2Eshow	@138	@2059	@6781	@3295,138,975,830,975,2594,326,112,5064,2015,3,2015,1294|@634
+@6478	@1954	@25	focus.unitDispelSymbolMode		@1929	@830	@6515:symbol%2Eunitdispelsymbolmode	@5150			@3295,1624,377,5850,1624,28,830,5064,2015,25,2015,5850|@633
+@6478	@2870	@3	focus.showHP		@857	@2871	@6513:hp%2Eshow	@138	@2059	@6780	@3295,138,147,830,150,138,830,147,138,5064,2015,3,2015,1288|@634
+@6478	@2879	@3	focus.showName		@5141	@1293	@6513:name%2Eshow	@138	@2059	@6781	@3295,138,975,830,975,2594,326,112,5064,2015,3,2015,1294|@635
 @6478	@5853	@32	focus.showPowerBar		@215	@5854	@6539:enable_now	@5247			@5064,2015,3295,157,1447,2979,157,151,830,157,32,2015,5855|@20
-@6478	@2889	@3	focus.showPowerText		@5266	@1299	@6513:power%2Eshow	@138	@2059	@6782	@3295,138,157,830,157,138,5064,2015,3,2015,1300|@635
-@6478	@5860	@25			@5108	@5861	@6492:healthcondition	@5110	@5111	@6783	@5064,2015,3295,184,238,5863,184,226,830,251,150,25|@637
-@6478	@1281	@62			@5088	@1282	@6486:appearance%2Ecooldowndecimalseconds	@5320	@5080	@6784	@5064,2015,8,51,1569,10,1285,51,1569,226,830,951,1284,1283,62|@638
-@6478	@1281	@62	auras3.perUnit.focus.layoutShared.buffCooldownDecimalSeconds		@1514	@1282	@6505:lane%2Ebuff%2Ecooldowndecimalseconds	@6503	@5080	@6785	@5064,2015,8,9,27,15,1285,7,830,951,1284,1283,62,6,5085,2015,5161,5866|@639
-@6478	@1281	@62	auras3.perUnit.focus.layoutShared.debuffCooldownDecimalSeconds		@1536	@1282	@6505:lane%2Edebuff%2Ecooldowndecimalseconds	@6508	@5080	@6786	@5064,2015,8,9,27,22,1285,21,830,951,1284,1283,62,6,5085,2015,5161,5868|@639
+@6478	@2889	@3	focus.showPowerText		@5266	@1299	@6513:power%2Eshow	@138	@2059	@6782	@3295,138,157,830,157,138,5064,2015,3,2015,1300|@636
+@6478	@5860	@25			@5108	@5861	@6492:healthcondition	@5110	@5111	@6783	@5064,2015,3295,184,238,5863,184,226,830,251,150,25|@638
+@6478	@1281	@62			@5088	@1282	@6486:appearance%2Ecooldowndecimalseconds	@5320	@5080	@6784	@5064,2015,8,51,1569,10,1285,51,1569,226,830,951,1284,1283,62|@639
+@6478	@1281	@62	auras3.perUnit.focus.layoutShared.buffCooldownDecimalSeconds		@1514	@1282	@6505:lane%2Ebuff%2Ecooldowndecimalseconds	@6503	@5080	@6785	@5064,2015,8,9,27,15,1285,7,830,951,1284,1283,62,6,5085,2015,5161,5866|@640
+@6478	@1281	@62	auras3.perUnit.focus.layoutShared.debuffCooldownDecimalSeconds		@1536	@1282	@6505:lane%2Edebuff%2Ecooldowndecimalseconds	@6508	@5080	@6786	@5064,2015,8,9,27,22,1285,21,830,951,1284,1283,62,6,5085,2015,5161,5868|@640
 @6478	@5869	@3	focus.showInterrupt		@851	@5870	@6496:show_interrupt	@854	@2059	@6787	@3295,854,830,3628,5064,2015,3,2015,5872|@1
 @6478	@5873	@3	focus.showInterruptSource		@851	@5874	@6496:show_interrupt_source	@854	@5875	@6788	@3295,854,830,3628,471,830,5877,975,5064,2015,3,2015,5878|@1
 @6478	@1957	@3	focus.unitDispelOverlayOnHealth		@1925	@1958	@6515:overlay%2Eunitdispeloverlayonhealth	@5357			@3295,1624,1922,5879,1624,1678,830,43,1961,150,1234,5064,2015,3,2015,5879|@1
-@6478	@5880	@3	focus.loadCondShowWhenInjured		@2533	@5881	@6659:loadcondshowwheninjured	@5551			@3295,3170,5049,5882,397,830,1234,1284,5883,150,5064,2015,3,2015,5882|@640
-@6478	@5884	@3	focus.showPowerBar		@215	@2886	@6539:show	@5247			@3295,157,830,157,151,5064,2015,3,2015,5855|@641
-@6478	@1301	@3			@5088	@1302	@6486:appearance%2Ecooldown-text	@5320	@5080	@6789	@5064,2015,8,51,1569,10,904,138,51,1569,226,830,1303,669,3|@531
-@6478	@1301	@3	auras3.perUnit.focus.layoutShared.buffShowCooldownText		@1514	@1302	@6505:lane%2Ebuff%2Eshowcooldowntext	@6565	@5080	@6790	@5064,2015,8,9,27,15,1304,7,830,1303,669,3,6,5085,2015,5161,5887|@642
-@6478	@1301	@3	auras3.perUnit.focus.layoutShared.debuffShowCooldownText		@1536	@1302	@6505:lane%2Edebuff%2Eshowcooldowntext	@6567	@5080	@6791	@5064,2015,8,9,27,22,1304,21,830,1303,669,3,6,5085,2015,5161,5889|@642
+@6478	@5880	@3	focus.loadCondShowWhenInjured		@2533	@5881	@6659:loadcondshowwheninjured	@5551			@3295,3170,5049,5882,397,830,1234,1284,5883,150,5064,2015,3,2015,5882|@641
+@6478	@5884	@3	focus.showPowerBar		@215	@2886	@6539:show	@5247			@3295,157,830,157,151,5064,2015,3,2015,5855|@642
+@6478	@1301	@3			@5088	@1302	@6486:appearance%2Ecooldown-text	@5320	@5080	@6789	@5064,2015,8,51,1569,10,904,138,51,1569,226,830,1303,669,3|@532
+@6478	@1301	@3	auras3.perUnit.focus.layoutShared.buffShowCooldownText		@1514	@1302	@6505:lane%2Ebuff%2Eshowcooldowntext	@6565	@5080	@6790	@5064,2015,8,9,27,15,1304,7,830,1303,669,3,6,5085,2015,5161,5887|@643
+@6478	@1301	@3	auras3.perUnit.focus.layoutShared.debuffShowCooldownText		@1536	@1302	@6505:lane%2Edebuff%2Eshowcooldowntext	@6567	@5080	@6791	@5064,2015,8,9,27,22,1304,21,830,1303,669,3,6,5085,2015,5161,5889|@643
 @6478	@1305	@62			@5088	@112	@6486:layout%2Esize	@8	@5080	@6792	@5064,2015,8,51,1569,148,112,51,1569,226,62|@1
-@6478	@1305	@62	auras3.perUnit.focus.layout.buffGroupIconSize		@1514	@112	@6490:lane%2Ebuff%2Elayout%2Eicon-size	@8	@5080	@6793	@5064,2015,8,3295,1519,27,15,148,28,112,7,62,6,5085,2015,148,5895|@644
-@6478	@1305	@62	auras3.perUnit.focus.layout.debuffGroupIconSize		@1536	@112	@6490:lane%2Edebuff%2Elayout%2Eicon-size	@8	@5080	@6794	@5064,2015,8,3295,1519,27,22,148,28,112,21,62,6,5085,2015,148,5897|@644
-@6478	@1305	@62	focus.nameFontSize		@5141	@112	@6513:name%2Esize	@138	@2059	@6795	@3295,138,975,112,975,2594,326,112,5064,2015,62,2015,976|@643
+@6478	@1305	@62	auras3.perUnit.focus.layout.buffGroupIconSize		@1514	@112	@6490:lane%2Ebuff%2Elayout%2Eicon-size	@8	@5080	@6793	@5064,2015,8,3295,1519,27,15,148,28,112,7,62,6,5085,2015,148,5895|@645
+@6478	@1305	@62	auras3.perUnit.focus.layout.debuffGroupIconSize		@1536	@112	@6490:lane%2Edebuff%2Elayout%2Eicon-size	@8	@5080	@6794	@5064,2015,8,3295,1519,27,22,148,28,112,21,62,6,5085,2015,148,5897|@645
+@6478	@1305	@62	focus.nameFontSize		@5141	@112	@6513:name%2Esize	@138	@2059	@6795	@3295,138,975,112,975,2594,326,112,5064,2015,62,2015,976|@644
 @6478	@1305	@62	focus.unitDispelSymbolSize		@1929	@112	@6515:symbol%2Eunitdispelsymbolsize	@5150			@3295,1624,377,5893,1624,28,112,5064,2015,62,2015,5893|@1
-@6478	@1305	@62	general.castbarFocusIconSize		@5242	@112	@6496:detail%2Emsuf2_castbar_icon_size	@854	@2059	@6796	@3295,854,5130,5120,854,28,112,5064,2015,62,166,6797|@715
-@6478	@1305	@62	general.castbarFocusSpellNameFontSize		@3645	@112	@6496:detail%2Emsuf2_castbar_spell_size	@854	@2059	@6798	@3295,854,5130,5120,854,1310,112,854,138,5064,2015,62,166,6799|@716
-@6478	@1305	@62	general.castbarFocusTargetNameFontSize		@5127	@112	@6496:detail%2Emsuf2_castbar_target_name_size	@854	@2059	@6800	@3295,854,5130,5120,854,635,975,112,853,635,138,5064,2015,62,166,6801|@717
-@6478	@1305	@62	general.castbarFocusTimeFontSize		@3648	@112	@6496:detail%2Emsuf2_castbar_time_size	@854	@2059	@6802	@3295,854,5130,5120,854,669,112,5064,2015,62,166,6803|@718
+@6478	@1305	@62	general.castbarFocusIconSize		@5242	@112	@6496:detail%2Emsuf2_castbar_icon_size	@854	@2059	@6796	@3295,854,5130,5120,854,28,112,5064,2015,62,166,6797|@716
+@6478	@1305	@62	general.castbarFocusSpellNameFontSize		@3645	@112	@6496:detail%2Emsuf2_castbar_spell_size	@854	@2059	@6798	@3295,854,5130,5120,854,1310,112,854,138,5064,2015,62,166,6799|@717
+@6478	@1305	@62	general.castbarFocusTargetNameFontSize		@5127	@112	@6496:detail%2Emsuf2_castbar_target_name_size	@854	@2059	@6800	@3295,854,5130,5120,854,635,975,112,853,635,138,5064,2015,62,166,6801|@718
+@6478	@1305	@62	general.castbarFocusTimeFontSize		@3648	@112	@6496:detail%2Emsuf2_castbar_time_size	@854	@2059	@6802	@3295,854,5130,5120,854,669,112,5064,2015,62,166,6803|@719
 @6478	@2922	@563	focus.portraitSizeMode		@1126	@2923	@6481:portraitsizemode	@1128	@5135	@6804	@3295,1128,2925,112,339,5064,2015,563,2015,2925|@212
 @6478	@2926	@62	focus.portraitSizeOverride		@1126	@2927	@6481:portraitsizeoverride	@1128	@2059	@6805	@3295,1128,1307,112,1306,5064,2015,62,2015,1307|@1
 @6478	@688	@3	focus.powerSmoothFill		@215	@689	@6539:powersmoothfill	@5247			@3295,157,699,157,151,692,315,5064,2015,3,2015,699|@20
-@6478	@5908	@3	focus.loadCondHideSolo		@2533	@2295	@6659:loadcondhidesolo	@5551			@3295,3170,5049,5909,397,2295,5064,2015,3,2015,5909|@596
-@6478	@5910	@25	auras3.customContainers.perUnit.focus.items.1.placed.sortMethod		@5088	@1826	@6486:custom1%2Eordering%2Ebuff-sort-method	@8	@5080	@6806	@5064,2015,8,51,1569,5091,1745,15,1746,1828,51,1569,226,1746,251,25,6,5084,5085,2015,5086,226,1543,5912|@649
-@6478	@5910	@25	auras3.customContainers.perUnit.focus.items.1.placed.sortMethod		@5088	@1826	@6486:custom1%2Eordering%2Edebuff-sort-method	@8	@5080	@6806	@5064,2015,8,51,1569,5091,1745,22,1746,1828,51,1569,226,1746,251,25,6,5084,5085,2015,5086,226,1543,5912|@649
-@6478	@5910	@25	auras3.customContainers.perUnit.focus.items.2.placed.sortMethod		@5093	@1826	@6486:custom2%2Eordering%2Ebuff-sort-method	@8	@5080	@6807	@5064,2015,8,51,1569,5095,1745,15,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,2015,5086,3119,1543,5912|@649
-@6478	@5910	@25	auras3.customContainers.perUnit.focus.items.2.placed.sortMethod		@5093	@1826	@6486:custom2%2Eordering%2Edebuff-sort-method	@8	@5080	@6807	@5064,2015,8,51,1569,5095,1745,22,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,2015,5086,3119,1543,5912|@649
-@6478	@5910	@25	auras3.customContainers.perUnit.focus.items.3.placed.sortMethod		@5096	@1826	@6486:custom3%2Eordering%2Ebuff-sort-method	@8	@5080	@6808	@5064,2015,8,51,1569,5098,1745,15,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,2015,5086,3120,1543,5912|@649
-@6478	@5910	@25	auras3.customContainers.perUnit.focus.items.3.placed.sortMethod		@5096	@1826	@6486:custom3%2Eordering%2Edebuff-sort-method	@8	@5080	@6808	@5064,2015,8,51,1569,5098,1745,22,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,2015,5086,3120,1543,5912|@649
-@6478	@5910	@25	auras3.customContainers.perUnit.focus.items.4.placed.sortMethod		@5078	@1826	@6486:custom4%2Eordering%2Edebuff-sort-method	@8	@5080	@6809	@5064,2015,8,51,1569,5083,1745,22,1746,1828,3273,43,635,1746,251,25,6,5084,5085,2015,5086,3121,1543,5912|@649
-@6478	@5910	@25	auras3.perUnit.focus.layoutShared.buffSortMethod		@1514	@1826	@6505:lane%2Ebuff%2Eauras3-sort-method	@8	@5080	@6810	@5064,2015,8,9,27,15,6,1746,1828,7,1746,251,25,6,5085,2015,5161,5917|@650
-@6478	@5910	@25	auras3.perUnit.focus.layoutShared.debuffSortMethod		@1536	@1826	@6505:lane%2Edebuff%2Eauras3-sort-method	@8	@5080	@6811	@5064,2015,8,9,27,22,6,1746,1828,21,1746,251,25,6,5085,2015,5161,5919|@650
+@6478	@5908	@3	focus.loadCondHideSolo		@2533	@2295	@6659:loadcondhidesolo	@5551			@3295,3170,5049,5909,397,2295,5064,2015,3,2015,5909|@597
+@6478	@5910	@25	auras3.customContainers.perUnit.focus.items.1.placed.sortMethod		@5088	@1826	@6486:custom1%2Eordering%2Ebuff-sort-method	@8	@5080	@6806	@5064,2015,8,51,1569,5091,1745,15,1746,1828,51,1569,226,1746,251,25,6,5084,5085,2015,5086,226,1543,5912|@650
+@6478	@5910	@25	auras3.customContainers.perUnit.focus.items.1.placed.sortMethod		@5088	@1826	@6486:custom1%2Eordering%2Edebuff-sort-method	@8	@5080	@6806	@5064,2015,8,51,1569,5091,1745,22,1746,1828,51,1569,226,1746,251,25,6,5084,5085,2015,5086,226,1543,5912|@650
+@6478	@5910	@25	auras3.customContainers.perUnit.focus.items.2.placed.sortMethod		@5093	@1826	@6486:custom2%2Eordering%2Ebuff-sort-method	@8	@5080	@6807	@5064,2015,8,51,1569,5095,1745,15,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,2015,5086,3119,1543,5912|@650
+@6478	@5910	@25	auras3.customContainers.perUnit.focus.items.2.placed.sortMethod		@5093	@1826	@6486:custom2%2Eordering%2Edebuff-sort-method	@8	@5080	@6807	@5064,2015,8,51,1569,5095,1745,22,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,2015,5086,3119,1543,5912|@650
+@6478	@5910	@25	auras3.customContainers.perUnit.focus.items.3.placed.sortMethod		@5096	@1826	@6486:custom3%2Eordering%2Ebuff-sort-method	@8	@5080	@6808	@5064,2015,8,51,1569,5098,1745,15,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,2015,5086,3120,1543,5912|@650
+@6478	@5910	@25	auras3.customContainers.perUnit.focus.items.3.placed.sortMethod		@5096	@1826	@6486:custom3%2Eordering%2Edebuff-sort-method	@8	@5080	@6808	@5064,2015,8,51,1569,5098,1745,22,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,2015,5086,3120,1543,5912|@650
+@6478	@5910	@25	auras3.customContainers.perUnit.focus.items.4.placed.sortMethod		@5078	@1826	@6486:custom4%2Eordering%2Edebuff-sort-method	@8	@5080	@6809	@5064,2015,8,51,1569,5083,1745,22,1746,1828,3273,43,635,1746,251,25,6,5084,5085,2015,5086,3121,1543,5912|@650
+@6478	@5910	@25	auras3.perUnit.focus.layoutShared.buffSortMethod		@1514	@1826	@6505:lane%2Ebuff%2Eauras3-sort-method	@8	@5080	@6810	@5064,2015,8,9,27,15,6,1746,1828,7,1746,251,25,6,5085,2015,5161,5917|@651
+@6478	@5910	@25	auras3.perUnit.focus.layoutShared.debuffSortMethod		@1536	@1826	@6505:lane%2Edebuff%2Eauras3-sort-method	@8	@5080	@6811	@5064,2015,8,9,27,22,6,1746,1828,21,1746,251,25,6,5085,2015,5161,5919|@651
 @6478	@5920	@25			@5108	@5921	@6492:colortreatment	@5110	@5111	@6812	@5064,2015,3295,184,238,5923,184,226,471,224,25|@1
 @6478	@1964	@62	focus.unitDispelSymbolSpacing		@1929	@1661	@6515:symbol%2Eunitdispelsymbolspacing	@5150			@3295,1624,377,5924,1624,28,1661,5064,2015,62,2015,5924|@1
-@6478	@1964	@62	general.castbarFocusIconSpacing		@5242	@1661	@6496:detail%2Emsuf2_castbar_icon_spacing	@854	@2059	@6813	@3295,854,5130,5120,854,28,1661,5064,2015,62,166,6814|@700
-@6478	@1839	@3	auras3.perUnit.focus.layoutShared.buffShowStackCount		@1514	@1313	@6505:lane%2Ebuff%2Eshowstackcount	@6506	@5080	@6815	@5064,2015,8,9,27,15,1316,7,1314,1315,3,6,5085,2015,5161,5928|@564
-@6478	@1839	@3	auras3.perUnit.focus.layoutShared.debuffShowStackCount		@1536	@1313	@6505:lane%2Edebuff%2Eshowstackcount	@6510	@5080	@6816	@5064,2015,8,9,27,22,1316,21,1314,1315,3,6,5085,2015,5161,5930|@564
-@6478	@1845	@62			@5088	@1846	@6486:appearance%2Estackx	@5931	@5080	@6817	@5064,2015,8,51,1569,10,1848,51,1569,226,1314,524,62|@531
-@6478	@1852	@62			@5088	@1853	@6486:appearance%2Estacky	@5931	@5080	@6818	@5064,2015,8,51,1569,10,1855,51,1569,226,1314,532,62|@531
-@6478	@1859	@25			@5088	@1836	@6486:appearance%2Estack-anchor	@5931	@5080	@6819	@5064,2015,8,51,1569,10,1314,139,51,1569,226,25|@531
-@6478	@1312	@3			@5088	@1313	@6486:appearance%2Estack-count	@5931	@5080	@6820	@5064,2015,8,51,1569,10,1314,1315,51,1569,226,3|@531
-@6478	@5936	@62			@5088	@5937	@6486:appearance%2Estacksize	@5931	@5080	@6821	@5064,2015,8,51,1569,10,1844,51,1569,226,1314,112,62|@531
+@6478	@1964	@62	general.castbarFocusIconSpacing		@5242	@1661	@6496:detail%2Emsuf2_castbar_icon_spacing	@854	@2059	@6813	@3295,854,5130,5120,854,28,1661,5064,2015,62,166,6814|@701
+@6478	@1839	@3	auras3.perUnit.focus.layoutShared.buffShowStackCount		@1514	@1313	@6505:lane%2Ebuff%2Eshowstackcount	@6506	@5080	@6815	@5064,2015,8,9,27,15,1316,7,1314,1315,3,6,5085,2015,5161,5928|@565
+@6478	@1839	@3	auras3.perUnit.focus.layoutShared.debuffShowStackCount		@1536	@1313	@6505:lane%2Edebuff%2Eshowstackcount	@6510	@5080	@6816	@5064,2015,8,9,27,22,1316,21,1314,1315,3,6,5085,2015,5161,5930|@565
+@6478	@1845	@62			@5088	@1846	@6486:appearance%2Estackx	@5931	@5080	@6817	@5064,2015,8,51,1569,10,1848,51,1569,226,1314,524,62|@532
+@6478	@1852	@62			@5088	@1853	@6486:appearance%2Estacky	@5931	@5080	@6818	@5064,2015,8,51,1569,10,1855,51,1569,226,1314,532,62|@532
+@6478	@1859	@25			@5088	@1836	@6486:appearance%2Estack-anchor	@5931	@5080	@6819	@5064,2015,8,51,1569,10,1314,139,51,1569,226,25|@532
+@6478	@1312	@3			@5088	@1313	@6486:appearance%2Estack-count	@5931	@5080	@6820	@5064,2015,8,51,1569,10,1314,1315,51,1569,226,3|@532
+@6478	@5936	@62			@5088	@5937	@6486:appearance%2Estacksize	@5931	@5080	@6821	@5064,2015,8,51,1569,10,1844,51,1569,226,1314,112,62|@532
 @6478	@809	@1416			@809	@2150	@6483:section	@5072			@5064,2015,3295,768,1416,768,811|@1
 @6478	@5939	@25			@5940	@5941	@6483:selector	@768	@2059	@5942	@5064,2015,3295,768,1571,768,1530,768,833,1571,25|@1
-@6478	@5959	@3	focus.stateIconsTestMode		@5117	@5960	@6483:preview%2Emsuf2_status_test	@5072	@2059	@6822	@5064,2015,3295,768,163,5120,768,5122,768,5123,768,833,5122,339,3,2015,5124|@513
+@6478	@5959	@3	focus.stateIconsTestMode		@5117	@5960	@6483:preview%2Emsuf2_status_test	@5072	@2059	@6822	@5064,2015,3295,768,163,5120,768,5122,768,5123,768,833,5122,339,3,2015,5124|@514
 @6478	@5962	@32			@5940	@5963	@6483:selected%2Etext_settings	@768	@5073	@5964	@5064,2015,3295,768,1546,138,1618,768,1530,768,138,1618,32|@1
-@6478	@5965	@25	auras3.perUnit.focus.layoutShared.buffStealableStyle		@1514	@5966	@6505:lane%2Ebuff%2Eauras3-stealable-marker-style	@6565	@5080	@6823	@5064,2015,8,9,27,15,6,5651,1193,9,7,25,6,5085,2015,5161,5968|@557
-@6478	@5969	@3	focus.loadCondHideStealthed		@2533	@5970	@6659:loadcondhidestealthed	@5551			@3295,3170,5049,5971,397,5970,5064,2015,3,2015,5971|@596
-@6478	@5972	@25	focus.unitDispelSymbolStrata		@1929	@3085	@6515:symbol%2Eunitdispelsymbolstrata	@5150			@3295,1624,377,5973,1624,28,3085,5064,2015,25,2015,5973|@652
-@6478	@1976	@25	focus.unitDispelOverlayStyle		@1925	@9	@6515:overlay%2Eunitdispeloverlaystyle	@5357			@3295,1624,1922,5974,1624,1678,9,5064,2015,25,2015,5974|@653
-@6478	@5975	@25			@5088	@1584	@6486:appearance%2Eswipe-direction	@5320	@5080	@6824	@5064,2015,8,51,1569,10,1584,732,51,1569,226,25|@654
-@6478	@1866	@25	auras3.perUnit.focus.layoutShared.buffCooldownSwipeReverse		@1514	@1867	@6505:lane%2Ebuff%2Eauras3-cooldown-swipe-direction	@6503	@5080	@6825	@5064,2015,8,9,27,15,6,904,1584,732,7,25,6,5085,2015,5161,5978|@655
-@6478	@1866	@25	auras3.perUnit.focus.layoutShared.debuffCooldownSwipeReverse		@1536	@1867	@6505:lane%2Edebuff%2Eauras3-cooldown-swipe-direction	@6508	@5080	@6826	@5064,2015,8,9,27,22,6,904,1584,732,21,25,6,5085,2015,5161,5980|@655
-@6478	@5981	@62	auras3.perUnit.focus.layout.buffCooldownTextSize		@1514	@724	@6505:lane%2Ebuff%2Ecooldowntextsize	@6503	@5080	@6827	@5064,2015,8,9,27,15,908,7,138,112,62,6,5085,2015,148,5983|@656
-@6478	@5981	@62	auras3.perUnit.focus.layout.buffStackTextSize		@1514	@724	@6505:lane%2Ebuff%2Estacktextsize	@6506	@5080	@6828	@5064,2015,8,9,27,15,1319,7,138,112,62,6,5085,2015,148,5985|@657
-@6478	@5981	@62	auras3.perUnit.focus.layout.debuffCooldownTextSize		@1536	@724	@6505:lane%2Edebuff%2Ecooldowntextsize	@6508	@5080	@6829	@5064,2015,8,9,27,22,908,21,138,112,62,6,5085,2015,148,5987|@656
-@6478	@5981	@62	auras3.perUnit.focus.layout.debuffStackTextSize		@1536	@724	@6505:lane%2Edebuff%2Estacktextsize	@6510	@5080	@6830	@5064,2015,8,9,27,22,1319,21,138,112,62,6,5085,2015,148,5989|@657
+@6478	@5965	@25	auras3.perUnit.focus.layoutShared.buffStealableStyle		@1514	@5966	@6505:lane%2Ebuff%2Eauras3-stealable-marker-style	@6565	@5080	@6823	@5064,2015,8,9,27,15,6,5651,1193,9,7,25,6,5085,2015,5161,5968|@558
+@6478	@5969	@3	focus.loadCondHideStealthed		@2533	@5970	@6659:loadcondhidestealthed	@5551			@3295,3170,5049,5971,397,5970,5064,2015,3,2015,5971|@597
+@6478	@5972	@25	focus.unitDispelSymbolStrata		@1929	@3085	@6515:symbol%2Eunitdispelsymbolstrata	@5150			@3295,1624,377,5973,1624,28,3085,5064,2015,25,2015,5973|@653
+@6478	@1976	@25	focus.unitDispelOverlayStyle		@1925	@9	@6515:overlay%2Eunitdispeloverlaystyle	@5357			@3295,1624,1922,5974,1624,1678,9,5064,2015,25,2015,5974|@654
+@6478	@5975	@25			@5088	@1584	@6486:appearance%2Eswipe-direction	@5320	@5080	@6824	@5064,2015,8,51,1569,10,1584,732,51,1569,226,25|@655
+@6478	@1866	@25	auras3.perUnit.focus.layoutShared.buffCooldownSwipeReverse		@1514	@1867	@6505:lane%2Ebuff%2Eauras3-cooldown-swipe-direction	@6503	@5080	@6825	@5064,2015,8,9,27,15,6,904,1584,732,7,25,6,5085,2015,5161,5978|@656
+@6478	@1866	@25	auras3.perUnit.focus.layoutShared.debuffCooldownSwipeReverse		@1536	@1867	@6505:lane%2Edebuff%2Eauras3-cooldown-swipe-direction	@6508	@5080	@6826	@5064,2015,8,9,27,22,6,904,1584,732,21,25,6,5085,2015,5161,5980|@656
+@6478	@5981	@62	auras3.perUnit.focus.layout.buffCooldownTextSize		@1514	@724	@6505:lane%2Ebuff%2Ecooldowntextsize	@6503	@5080	@6827	@5064,2015,8,9,27,15,908,7,138,112,62,6,5085,2015,148,5983|@657
+@6478	@5981	@62	auras3.perUnit.focus.layout.buffStackTextSize		@1514	@724	@6505:lane%2Ebuff%2Estacktextsize	@6506	@5080	@6828	@5064,2015,8,9,27,15,1319,7,138,112,62,6,5085,2015,148,5985|@658
+@6478	@5981	@62	auras3.perUnit.focus.layout.debuffCooldownTextSize		@1536	@724	@6505:lane%2Edebuff%2Ecooldowntextsize	@6508	@5080	@6829	@5064,2015,8,9,27,22,908,21,138,112,62,6,5085,2015,148,5987|@657
+@6478	@5981	@62	auras3.perUnit.focus.layout.debuffStackTextSize		@1536	@724	@6505:lane%2Edebuff%2Estacktextsize	@6510	@5080	@6830	@5064,2015,8,9,27,22,1319,21,138,112,62,6,5085,2015,148,5989|@658
 @6478	@2958	@3	focus.detachedPowerBarTextOnBar		@215	@2959	@6539:detachedpowerbartextonbar	@5247			@3295,157,595,157,151,138,43,156,151,5064,2015,3,2015,595|@1
 @6478	@5990	@25			@5108	@5991	@6492:texture	@5110	@5111	@6831	@5064,2015,3295,184,238,184,184,226,184,3422,25|@1
 @6478	@5993	@3			@5108	@5994	@6492:enabled	@5110	@5111	@6832	@5064,2015,3295,184,238,232,184,226,3|@1
 @6478	@5996	@25			@5108	@5997	@6492:cropmode	@5110	@5111	@6833	@5064,2015,3295,184,238,5999,184,226,184,6000,25|@1
-@6478	@6001	@62			@5088	@81	@6486:effect%2Ethickness	@5298	@5080	@6834	@5064,2015,8,51,1569,614,81,51,1569,226,62|@545
-@6478	@1356	@3	focus.showThreatIndicator		@1356	@1357	@6483:indicator%2Ethreat	@5072	@6835	@6836	@5064,2015,3295,768,833,1357,3,2015,1358|@542
-@6478	@6837	@3	focus.threatIndicatorBackground		@1356	@6838	@6483:threat%2Ebackground	@5072	@5073	@6839	@5064,2015,3295,768,1357,183,3,2015,6840|@719
-@6478	@6841	@3	focus.threatIndicatorColorCurve		@1356	@6842	@6483:threat%2Ecolor_curve	@5072	@5073	@6843	@5064,2015,3295,768,1357,224,4376,1357,260,3,2015,6844|@720
-@6478	@1892	@3			@5088	@1814	@6486:appearance%2Etooltip	@5554	@5080	@6845	@5064,2015,8,51,1569,10,1814,51,1569,226,3|@658
-@6478	@1892	@3	auras3.perUnit.focus.layoutShared.buffShowTooltip		@1514	@1814	@6505:lane%2Ebuff%2Eshowtooltip	@6565	@5080	@6846	@5064,2015,8,9,27,15,1813,7,1814,3,6,5085,2015,5161,6005|@659
-@6478	@1892	@3	auras3.perUnit.focus.layoutShared.debuffShowTooltip		@1536	@1814	@6505:lane%2Edebuff%2Eshowtooltip	@6567	@5080	@6847	@5064,2015,8,9,27,22,1813,21,1814,3,6,5085,2015,5161,6007|@659
-@6478	@6008	@32	auras3.customContainers.perUnit.focus.items.4		@5078	@6009	@6486:custom4%2Edots%2Eadd	@8	@5080	@6485	@5064,2015,8,51,1569,5083,3273,127,3273,43,635,1897,6010,32,6,5084,5085,2015,5086,3121|@512
+@6478	@6001	@62			@5088	@81	@6486:effect%2Ethickness	@5298	@5080	@6834	@5064,2015,8,51,1569,614,81,51,1569,226,62|@546
+@6478	@1356	@3	focus.showThreatIndicator		@1356	@1357	@6483:indicator%2Ethreat	@5072	@6835	@6836	@5064,2015,3295,768,833,1357,3,2015,1358|@543
+@6478	@6837	@3	focus.threatIndicatorBackground		@1356	@6838	@6483:threat%2Ebackground	@5072	@5073	@6839	@5064,2015,3295,768,1357,183,3,2015,6840|@720
+@6478	@6841	@3	focus.threatIndicatorColorCurve		@1356	@6842	@6483:threat%2Ecolor_curve	@5072	@5073	@6843	@5064,2015,3295,768,1357,224,4376,1357,260,3,2015,6844|@721
+@6478	@1892	@3			@5088	@1814	@6486:appearance%2Etooltip	@5554	@5080	@6845	@5064,2015,8,51,1569,10,1814,51,1569,226,3|@659
+@6478	@1892	@3	auras3.perUnit.focus.layoutShared.buffShowTooltip		@1514	@1814	@6505:lane%2Ebuff%2Eshowtooltip	@6565	@5080	@6846	@5064,2015,8,9,27,15,1813,7,1814,3,6,5085,2015,5161,6005|@660
+@6478	@1892	@3	auras3.perUnit.focus.layoutShared.debuffShowTooltip		@1536	@1814	@6505:lane%2Edebuff%2Eshowtooltip	@6567	@5080	@6847	@5064,2015,8,9,27,22,1813,21,1814,3,6,5085,2015,5161,6007|@660
+@6478	@6008	@32	auras3.customContainers.perUnit.focus.items.4		@5078	@6009	@6486:custom4%2Edots%2Eadd	@8	@5080	@6485	@5064,2015,8,51,1569,5083,3273,127,3273,43,635,1897,6010,32,6,5084,5085,2015,5086,3121|@513
 @6478	@3605	@32			@5108	@2503	@6492:gradient_direction%2Eup	@5110	@5111	@6848	@5064,2015,3295,184,238,3457,732,2503,184,226,32|@1
 @6478	@2975	@32	general.enableFocusCastbar		@851	@2976	@6496:use_msuf	@854	@2059	@6849	@5064,2015,3295,854,736,2978,32,166,6850|@90
-@6478	@6014	@3	auras3.customContainers.perUnit.focus.items.4.portraitPositionWhenDisabled		@5078	@6015	@6486:target-dots%2Eportrait-position-when-disabled	@8	@5080	@6851	@5064,2015,8,51,1569,635,3273,1128,569,431,6017,3273,43,635,736,1128,569,2294,1128,4915,3213,3,6,5084,5085,2015,5086,3121,6018|@660
-@6478	@1898	@3	auras3.perUnit.focus.layoutShared.showBuffs		@1514	@1899	@6490:lane%2Ebuff%2Elayout%2Evisible	@8	@5080	@6852	@5064,2015,8,3295,1519,27,15,148,1899,7,3,6,5085,2015,5161,6020|@661
-@6478	@1898	@3	auras3.perUnit.focus.layoutShared.showDebuffs		@1536	@1899	@6490:lane%2Edebuff%2Elayout%2Evisible	@8	@5080	@6853	@5064,2015,8,3295,1519,27,22,148,1899,21,3,6,5085,2015,5161,6022|@662
+@6478	@6014	@3	auras3.customContainers.perUnit.focus.items.4.portraitPositionWhenDisabled		@5078	@6015	@6486:target-dots%2Eportrait-position-when-disabled	@8	@5080	@6851	@5064,2015,8,51,1569,635,3273,1128,569,431,6017,3273,43,635,736,1128,569,2294,1128,4915,3213,3,6,5084,5085,2015,5086,3121,6018|@661
+@6478	@1898	@3	auras3.perUnit.focus.layoutShared.showBuffs		@1514	@1899	@6490:lane%2Ebuff%2Elayout%2Evisible	@8	@5080	@6852	@5064,2015,8,3295,1519,27,15,148,1899,7,3,6,5085,2015,5161,6020|@662
+@6478	@1898	@3	auras3.perUnit.focus.layoutShared.showDebuffs		@1536	@1899	@6490:lane%2Edebuff%2Elayout%2Evisible	@8	@5080	@6853	@5064,2015,8,3295,1519,27,22,148,1899,21,3,6,5085,2015,5161,6022|@663
 @6478	@741	@62			@5108	@269	@6492:width	@5110	@5111	@6854	@5064,2015,3295,184,238,269,184,226,62|@1
-@6478	@6024	@25	general.castbarFocusSpellNameTruncate		@3645	@6025	@6496:spell_text_width_mode	@854	@2059	@6855	@3295,854,1310,138,269,339,854,138,269,313,5064,2015,25,166,6856|@721
-@6478	@744	@25	general.castbarFocusMatchWidth		@851	@745	@6496:width_mode	@854	@2059	@6857	@3295,854,269,339,5064,2015,25,166,6858|@722
+@6478	@6024	@25	general.castbarFocusSpellNameTruncate		@3645	@6025	@6496:spell_text_width_mode	@854	@2059	@6855	@3295,854,1310,138,269,339,854,138,269,313,5064,2015,25,166,6856|@722
+@6478	@744	@25	general.castbarFocusMatchWidth		@851	@745	@6496:width_mode	@854	@2059	@6857	@3295,854,269,339,5064,2015,25,166,6858|@723
 @6478	@3027	@62	focus.portraitWidth		@1126	@3028	@6481:portraitwidth	@1128	@2059	@6859	@3295,1128,3030,269,1306,5064,2015,62,2015,3030|@1
-@6478	@1501	@62	auras3.perUnit.focus.layout.buffCooldownTextOffsetX		@1514	@524	@6505:lane%2Ebuff%2Ecooldowntextoffsetx	@6503	@5080	@6860	@5064,2015,8,9,27,15,6033,7,524,62,6,5085,2015,148,6034|@665
-@6478	@1501	@62	auras3.perUnit.focus.layout.buffStackTextOffsetX		@1514	@524	@6505:lane%2Ebuff%2Estacktextoffsetx	@6506	@5080	@6861	@5064,2015,8,9,27,15,6036,7,524,62,6,5085,2015,148,6037|@666
-@6478	@1501	@62	auras3.perUnit.focus.layout.debuffCooldownTextOffsetX		@1536	@524	@6505:lane%2Edebuff%2Ecooldowntextoffsetx	@6508	@5080	@6862	@5064,2015,8,9,27,22,6033,21,524,62,6,5085,2015,148,6039|@665
-@6478	@1501	@62	auras3.perUnit.focus.layout.debuffStackTextOffsetX		@1536	@524	@6505:lane%2Edebuff%2Estacktextoffsetx	@6510	@5080	@6863	@5064,2015,8,9,27,22,6036,21,524,62,6,5085,2015,148,6041|@666
-@6478	@1508	@62	auras3.perUnit.focus.layout.buffCooldownTextOffsetY		@1514	@532	@6505:lane%2Ebuff%2Ecooldowntextoffsety	@6503	@5080	@6864	@5064,2015,8,9,27,15,6044,7,532,62,6,5085,2015,148,6045|@665
-@6478	@1508	@62	auras3.perUnit.focus.layout.buffStackTextOffsetY		@1514	@532	@6505:lane%2Ebuff%2Estacktextoffsety	@6506	@5080	@6865	@5064,2015,8,9,27,15,6047,7,532,62,6,5085,2015,148,6048|@666
-@6478	@1508	@62	auras3.perUnit.focus.layout.debuffCooldownTextOffsetY		@1536	@532	@6505:lane%2Edebuff%2Ecooldowntextoffsety	@6508	@5080	@6866	@5064,2015,8,9,27,22,6044,21,532,62,6,5085,2015,148,6050|@665
-@6478	@1508	@62	auras3.perUnit.focus.layout.debuffStackTextOffsetY		@1536	@532	@6505:lane%2Edebuff%2Estacktextoffsety	@6510	@5080	@6867	@5064,2015,8,9,27,22,6047,21,532,62,6,5085,2015,148,6052|@666
+@6478	@1501	@62	auras3.perUnit.focus.layout.buffCooldownTextOffsetX		@1514	@524	@6505:lane%2Ebuff%2Ecooldowntextoffsetx	@6503	@5080	@6860	@5064,2015,8,9,27,15,6033,7,524,62,6,5085,2015,148,6034|@666
+@6478	@1501	@62	auras3.perUnit.focus.layout.buffStackTextOffsetX		@1514	@524	@6505:lane%2Ebuff%2Estacktextoffsetx	@6506	@5080	@6861	@5064,2015,8,9,27,15,6036,7,524,62,6,5085,2015,148,6037|@667
+@6478	@1501	@62	auras3.perUnit.focus.layout.debuffCooldownTextOffsetX		@1536	@524	@6505:lane%2Edebuff%2Ecooldowntextoffsetx	@6508	@5080	@6862	@5064,2015,8,9,27,22,6033,21,524,62,6,5085,2015,148,6039|@666
+@6478	@1501	@62	auras3.perUnit.focus.layout.debuffStackTextOffsetX		@1536	@524	@6505:lane%2Edebuff%2Estacktextoffsetx	@6510	@5080	@6863	@5064,2015,8,9,27,22,6036,21,524,62,6,5085,2015,148,6041|@667
+@6478	@1508	@62	auras3.perUnit.focus.layout.buffCooldownTextOffsetY		@1514	@532	@6505:lane%2Ebuff%2Ecooldowntextoffsety	@6503	@5080	@6864	@5064,2015,8,9,27,15,6044,7,532,62,6,5085,2015,148,6045|@666
+@6478	@1508	@62	auras3.perUnit.focus.layout.buffStackTextOffsetY		@1514	@532	@6505:lane%2Ebuff%2Estacktextoffsety	@6506	@5080	@6865	@5064,2015,8,9,27,15,6047,7,532,62,6,5085,2015,148,6048|@667
+@6478	@1508	@62	auras3.perUnit.focus.layout.debuffCooldownTextOffsetY		@1536	@532	@6505:lane%2Edebuff%2Ecooldowntextoffsety	@6508	@5080	@6866	@5064,2015,8,9,27,22,6044,21,532,62,6,5085,2015,148,6050|@666
+@6478	@1508	@62	auras3.perUnit.focus.layout.debuffStackTextOffsetY		@1536	@532	@6505:lane%2Edebuff%2Estacktextoffsety	@6510	@5080	@6867	@5064,2015,8,9,27,22,6047,21,532,62,6,5085,2015,148,6052|@667
 @6478	@3031	@62	focus.portraitPanX		@1126	@3032	@6481:portraitpanx	@1128	@2059	@6868	@3295,1128,3034,1707,212,524,5064,2015,62,2015,3034|@216
 @6478	@3035	@62	focus.portraitPanY		@1126	@3036	@6481:portraitpany	@1128	@2059	@6869	@3295,1128,3038,1707,212,532,5064,2015,62,2015,3038|@216
-@6870	@5060	@3	focustarget.healthTenths		@3609	@5061	@6871:health_tenths	@5062			@5064,5951,3295,2270,150,5065,150,151,2429,147,5066,3,5951,5067|@510
-@6870	@5068	@3	focustarget.powerTenths		@215	@5068	@6871:power_tenths	@5062			@5064,5951,3295,2270,157,5065,157,151,2429,157,5066,3,5951,5069|@510
+@6870	@5060	@25	focustarget.healthTenths		@3609	@5061	@6871:health_tenths	@5062			@5064,5951,3295,2270,150,5065,150,151,2429,147,5066,25,5951,5067|@510
+@6870	@5068	@3	focustarget.powerTenths		@215	@5068	@6871:power_tenths	@5062			@5064,5951,3295,2270,157,5065,157,151,2429,157,5066,3,5951,5069|@511
 @6870	@2177	@62	focustarget.portraitModelRotation		@1126	@2178	@6873:portraitmodelrotation	@1128	@2059	@6872	@3295,1128,2181,2182,2183,5064,5951,62,5951,2181|@156
-@6870	@763	@3	focustarget.statusAFKTextEnabled		@763	@765	@6875:indicator%2Estatusafktext	@5072	@5073	@6874	@5064,5951,3295,768,833,1984,770,138,3,5951,772|@511
-@6870	@788	@3	focustarget.statusAFKTimerEnabled		@788	@789	@6875:indicator%2Estatusafktimer	@5072	@5073	@6876	@5064,5951,3295,768,833,1987,770,791,3,5951,792|@511
+@6870	@763	@3	focustarget.statusAFKTextEnabled		@763	@765	@6875:indicator%2Estatusafktext	@5072	@5073	@6874	@5064,5951,3295,768,833,1984,770,138,3,5951,772|@512
+@6870	@788	@3	focustarget.statusAFKTimerEnabled		@788	@789	@6875:indicator%2Estatusafktimer	@5072	@5073	@6876	@5064,5951,3295,768,833,1987,770,791,3,5951,792|@512
 @6870	@5107	@3			@5108	@5109	@6878:blendmode	@5110	@5111	@6877	@5064,5951,3295,184,238,5114,184,226,5115,507,3|@1
-@6870	@5116	@3	focustarget.stateIconsTestMode		@5117	@5118	@6875:preview%2Emsuf2_status_adv_test	@5072	@2059	@6879	@5064,5951,3295,768,163,5120,768,5121,5122,768,5123,123,768,833,5122,339,3,5951,5124|@513
-@6870	@2200	@563	focustarget.rangeFadeLayerMode		@2533	@2202	@6880:layer_mode	@5125			@3295,1448,2206,238,339,397,2202,5064,5951,563,5951,2205|@514
-@6870	@5133	@3	focustarget.portraitDragonArtwork		@1126	@5134	@6873:portraitdragonartwork	@1128	@5135	@6881	@3295,1128,5137,3624,830,5138,3637,5064,5951,3,5951,5137|@723
+@6870	@5116	@3	focustarget.stateIconsTestMode		@5117	@5118	@6875:preview%2Emsuf2_status_adv_test	@5072	@2059	@6879	@5064,5951,3295,768,163,5120,768,5121,5122,768,5123,123,768,833,5122,339,3,5951,5124|@514
+@6870	@2200	@563	focustarget.rangeFadeLayerMode		@2533	@2202	@6880:layer_mode	@5125			@3295,1448,2206,238,339,397,2202,5064,5951,563,5951,2205|@515
+@6870	@5133	@3	focustarget.portraitDragonArtwork		@1126	@5134	@6873:portraitdragonartwork	@1128	@5135	@6881	@3295,1128,5137,3624,830,5138,3637,5064,5951,3,5951,5137|@724
 @6870	@142	@25			@5108	@139	@6878:anchor	@5110	@5111	@6882	@5064,5951,3295,184,238,139,184,226,25|@1
-@6870	@142	@25	focustarget.nameTextAnchor		@5141	@139	@6884:name%2Eanchor	@138	@2059	@6883	@3295,138,975,139,975,2594,326,112,5064,5951,25,5951,5144|@724
-@6870	@142	@25	focustarget.point		@142	@139	@6885:anchor_point	@5145			@3295,5145,139,259,5064,5951,25,5951,259|@518
+@6870	@142	@25	focustarget.nameTextAnchor		@5141	@139	@6884:name%2Eanchor	@138	@2059	@6883	@3295,138,975,139,975,2594,326,112,5064,5951,25,5951,5144|@725
+@6870	@142	@25	focustarget.point		@142	@139	@6885:anchor_point	@5145			@3295,5145,139,259,5064,5951,25,5951,259|@519
 @6870	@2220	@1395	focustarget.offsetX		@142	@2221	@6885:offsetx	@5145			@5064,5951,3295,5145,2223,139,139,524,1395,5951,2223|@80
 @6870	@2224	@1395	focustarget.offsetY		@142	@2225	@6885:offsety	@5145			@5064,5951,3295,5145,2227,139,139,532,1395,5951,2227|@80
 @6870	@5172	@25			@5108	@5173	@6878:anchortarget	@5110	@5111	@6886	@5064,5951,3295,184,238,5175,184,226,139,158,25|@1
 @6870	@5176	@62			@5108	@5177	@6878:motionspeed	@5110	@5111	@6887	@5064,5951,3295,184,238,5179,184,226,164,5180,62|@1
-@6870	@2228	@25	focustarget.anchorToUnitframe		@142	@2229	@6885:anchor_to	@5145			@3295,5145,139,158,2232,158,5064,5951,25,5951,5196|@725
+@6870	@2228	@25	focustarget.anchorToUnitframe		@142	@2229	@6885:anchor_to	@5145			@3295,5145,139,158,2232,158,5064,5951,25,5951,5196|@726
 @6870	@2233	@25	focustarget.portraitDetachedTo		@1126	@2234	@6873:portraitdetachedto	@1128	@2059	@6888	@3295,1128,2236,2232,158,16,259,5064,5951,25,5951,2236|@162
-@6870	@2004	@62	focustarget.hpBgAlpha		@5205	@183	@6890:hpbgalpha	@2245	@5206	@6889	@3295,2245,2248,151,171,183,5064,5951,62,5951,2248|@527
-@6870	@2004	@62	focustarget.powerBarBgAlpha		@5205	@183	@6890:powerbarbgalpha	@2245	@5206	@6891	@3295,2245,5210,151,171,183,5064,5951,62,5951,5210|@528
-@6870	@2249	@25	focustarget.portraitBgColorMode		@1126	@2250	@6873:portraitbgcolormode	@1128	@2059	@6892	@3295,1128,2252,183,224,5064,5951,25,5951,2252|@726
-@6870	@2253	@62	focustarget.portraitBgAlpha		@1126	@2254	@6873:portraitbgalpha	@1128	@2059	@6893	@3295,1128,5213,183,171,5064,5951,62,5951,5213|@530
+@6870	@2004	@62	focustarget.hpBgAlpha		@5205	@183	@6890:hpbgalpha	@2245	@5206	@6889	@3295,2245,2248,151,171,183,5064,5951,62,5951,2248|@528
+@6870	@2004	@62	focustarget.powerBarBgAlpha		@5205	@183	@6890:powerbarbgalpha	@2245	@5206	@6891	@3295,2245,5210,151,171,183,5064,5951,62,5951,5210|@529
+@6870	@2249	@25	focustarget.portraitBgColorMode		@1126	@2250	@6873:portraitbgcolormode	@1128	@2059	@6892	@3295,1128,2252,183,224,5064,5951,25,5951,2252|@727
+@6870	@2253	@62	focustarget.portraitBgAlpha		@1126	@2254	@6873:portraitbgalpha	@1128	@2059	@6893	@3295,1128,5213,183,171,5064,5951,62,5951,5213|@531
 @6870	@5233	@563	focustarget.portraitBlizzardDirection		@1126	@5234	@6873:portraitblizzarddirection	@1128	@5135	@6894	@5064,5951,3295,1128,5236,11,1128,5237,16,732,5238,1995,2170,2024,317,316,472,563,5951,5236|@1
 @6870	@2272	@25	focustarget.portraitBorderStyle		@1126	@71	@6873:portraitborderstyle	@1128	@2059	@6895	@3295,1128,2274,71,5064,5951,25,5951,2274|@170
 @6870	@2275	@25	focustarget.portraitBorderArt		@1126	@2276	@6873:portraitborderart	@1128	@2059	@6896	@3295,1128,2278,71,2279,5064,5951,25,5951,2278|@171
@@ -13194,112 +13196,112 @@ Search.StaticIndexBlob = [==[
 @6870	@2011	@62	focustarget.portraitBorderThickness		@1126	@78	@6873:portraitborderthickness	@1128	@2059	@6898	@3295,1128,2288,71,81,5064,5951,62,5951,2288|@1
 @6870	@2011	@62	focustarget.powerBarBorderThickness		@5246	@78	@6899:powerbarborderthickness	@5247			@3295,157,2286,3392,2594,3523,71,81,5064,5951,62,5951,2286|@20
 @6870	@5262	@563			@857	@5263	@6884:hp%2Eslot%2Eabsorb	@138	@2059	@6900	@5064,5951,3295,138,147,213,2197,150,138,212,2197,563|@1
-@6870	@859	@62			@857	@860	@6884:hp%2Eslot%2Esize	@138	@2059	@6901	@5064,5951,3295,138,147,213,112,150,138,212,326,112,62|@537
-@6870	@859	@62			@5266	@860	@6884:power%2Eslot%2Esize	@138	@2059	@6902	@5064,5951,3295,138,157,213,112,157,138,212,326,112,62|@537
-@6870	@5268	@25			@857	@5269	@6884:hp%2Eslot%2Emode	@138	@2059	@6903	@5064,5951,3295,138,147,213,339,150,138,212,147,653,5271,25|@538
-@6870	@5272	@3			@857	@5273	@6884:hp%2Eslot%2Ehide_percent	@138	@2059	@6904	@5064,5951,3295,138,147,213,14,376,150,138,212,14,378,3|@539
-@6870	@5272	@3			@5266	@5273	@6884:power%2Eslot%2Ehide_percent	@138	@2059	@6905	@5064,5951,3295,138,157,213,14,376,157,138,212,14,378,3|@539
-@6870	@5276	@25			@5266	@5277	@6884:power%2Eslot%2Emode	@138	@2059	@6906	@5064,5951,3295,138,157,213,339,157,138,212,157,653,5271,25|@538
-@6870	@5279	@3			@5108	@5280	@6878:healthlowalphaenabled	@5110	@5111	@6907	@5064,5951,3295,184,238,5282,184,226,223,171,1284,222,3|@540
-@6870	@2296	@3	focustarget.powerChunkedFill		@215	@2297	@6899:powerchunkedfill	@5247			@3295,157,2299,157,151,2300,157,2301,5064,5951,3,5951,2299|@541
-@6870	@866	@3	focustarget.showClassTextIndicator		@866	@867	@6875:indicator%2Eclasstext	@5072	@5073	@6908	@5064,5951,3295,768,833,5284,140,138,3,5951,868|@542
+@6870	@859	@62			@857	@860	@6884:hp%2Eslot%2Esize	@138	@2059	@6901	@5064,5951,3295,138,147,213,112,150,138,212,326,112,62|@538
+@6870	@859	@62			@5266	@860	@6884:power%2Eslot%2Esize	@138	@2059	@6902	@5064,5951,3295,138,157,213,112,157,138,212,326,112,62|@538
+@6870	@5268	@25			@857	@5269	@6884:hp%2Eslot%2Emode	@138	@2059	@6903	@5064,5951,3295,138,147,213,339,150,138,212,147,653,5271,25|@539
+@6870	@5272	@3			@857	@5273	@6884:hp%2Eslot%2Ehide_percent	@138	@2059	@6904	@5064,5951,3295,138,147,213,14,376,150,138,212,14,378,3|@540
+@6870	@5272	@3			@5266	@5273	@6884:power%2Eslot%2Ehide_percent	@138	@2059	@6905	@5064,5951,3295,138,157,213,14,376,157,138,212,14,378,3|@540
+@6870	@5276	@25			@5266	@5277	@6884:power%2Eslot%2Emode	@138	@2059	@6906	@5064,5951,3295,138,157,213,339,157,138,212,157,653,5271,25|@539
+@6870	@5279	@3			@5108	@5280	@6878:healthlowalphaenabled	@5110	@5111	@6907	@5064,5951,3295,184,238,5282,184,226,223,171,1284,222,3|@541
+@6870	@2296	@3	focustarget.powerChunkedFill		@215	@2297	@6899:powerchunkedfill	@5247			@3295,157,2299,157,151,2300,157,2301,5064,5951,3,5951,2299|@542
+@6870	@866	@3	focustarget.showClassTextIndicator		@866	@867	@6875:indicator%2Eclasstext	@5072	@5073	@6908	@5064,5951,3295,768,833,5284,140,138,3,5951,868|@543
 @6870	@2302	@25	focustarget.portraitClassStyle		@1126	@2303	@6873:portraitclassstyle	@1128	@2059	@6909	@3295,1128,2305,140,1128,9,5064,5951,25,5951,2305|@175
-@6870	@2306	@32	focustarget.anchorFrameName		@142	@2307	@6885:custom%2Eclear	@5145			@5064,5951,3295,5145,51,2307,139,32,5951,5286|@543
+@6870	@2306	@32	focustarget.anchorFrameName		@142	@2307	@6885:custom%2Eclear	@5145			@5064,5951,3295,5145,51,2307,139,32,5951,5286|@544
 @6870	@2315	@3	focustarget.portraitClickable		@1126	@2316	@6873:portraitclickable	@1128	@5135	@6910	@3295,1128,2318,2319,1128,5064,5951,3,5951,2318|@1
 @6870	@5293	@3			@5108	@5294	@6878:roundedclip	@5110	@5111	@6911	@5064,5951,3295,184,238,5296,184,226,5297,158,3430,16,3|@1
-@6870	@5300	@25			@5108	@5301	@6878:healthabovemode	@5110	@5111	@6912	@5064,5951,3295,184,238,5303,184,226,224,2907,222,25|@546
-@6870	@5304	@25			@5108	@5305	@6878:colormode	@5110	@5111	@6913	@5064,5951,3295,184,238,5307,184,226,224,339,25|@547
+@6870	@5300	@25			@5108	@5301	@6878:healthabovemode	@5110	@5111	@6912	@5064,5951,3295,184,238,5303,184,226,224,2907,222,25|@547
+@6870	@5304	@25			@5108	@5305	@6878:colormode	@5110	@5111	@6913	@5064,5951,3295,184,238,5307,184,226,224,339,25|@548
 @6870	@5308	@25			@5108	@5309	@6878:combat_state	@5110	@5111	@6914	@5064,5951,3295,184,238,400,301,184,226,25|@1
 @6870	@5333	@32			@5334	@5335	@6915:open				@3462,5064,5951,3295,1617,35,1617,158,1618,32|@1
 @6870	@5343	@3			@5108	@5344	@6878:current_target_only	@5110	@5111	@6916	@5064,5951,3295,184,238,1961,635,1234,184,226,3|@1
-@6870	@2327	@1395	focustarget.anchorFrameName		@142	@2328	@6885:custom%2Evalue	@5145			@5064,5951,3295,5145,51,653,139,51,139,16,1395,5951,5286|@550
+@6870	@2327	@1395	focustarget.anchorFrameName		@142	@2328	@6885:custom%2Evalue	@5145			@5064,5951,3295,5145,51,653,139,51,139,16,1395,5951,5286|@551
 @6870	@5346	@1395			@5108	@5347	@6878:customtexturepath	@5110	@5111	@6917	@5064,5951,3295,184,238,5349,184,226,51,184,5350,1395|@1
-@6870	@909	@3	focustarget.statusDNDTextEnabled		@909	@910	@6875:indicator%2Estatusdndtext	@5072	@5073	@6918	@5064,5951,3295,768,833,2055,912,138,3,5951,913|@511
-@6870	@929	@3	focustarget.statusDeadTextEnabled		@929	@930	@6875:indicator%2Estatustext	@5072	@5073	@6919	@5064,5951,3295,768,833,2065,931,932,138,3,5951,933|@511
-@6870	@949	@3	focustarget.healthTextDecimals		@857	@950	@6884:hp%2Edecimals	@138	@2059	@6920	@3295,138,147,951,150,138,952,376,5064,5951,3,5951,953|@727
-@6870	@275	@25	focustarget.hpTextSeparator		@857	@276	@6884:hp%2Eseparator	@138	@2059	@6921	@3295,138,147,673,150,138,276,5064,5951,25,5951,5355|@728
-@6870	@275	@25	focustarget.powerTextSeparator		@5266	@276	@6884:power%2Eseparator	@138	@2059	@6922	@3295,138,157,673,157,138,276,5064,5951,25,5951,283|@728
+@6870	@909	@3	focustarget.statusDNDTextEnabled		@909	@910	@6875:indicator%2Estatusdndtext	@5072	@5073	@6918	@5064,5951,3295,768,833,2055,912,138,3,5951,913|@512
+@6870	@929	@3	focustarget.statusDeadTextEnabled		@929	@930	@6875:indicator%2Estatustext	@5072	@5073	@6919	@5064,5951,3295,768,833,2065,931,932,138,3,5951,933|@512
+@6870	@949	@3	focustarget.healthTextDecimals		@857	@950	@6884:hp%2Edecimals	@138	@2059	@6920	@3295,138,147,951,150,138,952,376,5064,5951,3,5951,953|@728
+@6870	@275	@25	focustarget.hpTextSeparator		@857	@276	@6884:hp%2Eseparator	@138	@2059	@6921	@3295,138,147,673,150,138,276,5064,5951,25,5951,5355|@729
+@6870	@275	@25	focustarget.powerTextSeparator		@5266	@276	@6884:power%2Eseparator	@138	@2059	@6922	@3295,138,157,673,157,138,276,5064,5951,25,5951,283|@729
 @6870	@2354	@3	focustarget.powerBarDetached		@215	@2355	@6899:detached	@5247			@3295,157,156,157,151,2357,1465,16,5064,5951,3,5951,293|@20
 @6870	@2358	@62	focustarget.detachedPowerBarHeight		@215	@2359	@6899:detachedpowerbarheight	@5247			@3295,157,289,157,151,156,151,288,5064,5951,62,5951,289|@1
-@6870	@2361	@62	focustarget.detachedPowerBarFrameLevelOffset		@215	@2362	@6899:detachedpowerbarframeleveloffset	@5247			@3295,157,557,157,151,156,151,238,1650,1651,5064,5951,62,5951,557|@553
+@6870	@2361	@62	focustarget.detachedPowerBarFrameLevelOffset		@215	@2362	@6899:detachedpowerbarframeleveloffset	@5247			@3295,157,557,157,151,156,151,238,1650,1651,5064,5951,62,5951,557|@554
 @6870	@2364	@62	focustarget.detachedPowerBarWidth		@215	@2365	@6899:detachedpowerbarwidth	@5247			@3295,157,606,157,151,156,151,269,5064,5951,62,5951,606|@1
 @6870	@3456	@32			@5108	@2496	@6878:gradient_direction%2Edown	@5110	@5111	@6923	@5064,5951,3295,184,238,3457,732,2496,184,226,32|@1
-@6870	@5378	@25	focustarget.portraitDragonLayer		@1126	@5379	@6873:portraitdragonlayer	@1128	@5135	@6924	@3295,1128,5381,5138,5382,657,5064,5951,25,5951,5381|@729
-@6870	@5383	@62	focustarget.portraitDragonX		@1126	@5384	@6873:portraitdragonx	@1128	@5135	@6925	@3295,1128,5386,5138,2560,3044,5064,5951,62,5951,5386|@561
+@6870	@5378	@25	focustarget.portraitDragonLayer		@1126	@5379	@6873:portraitdragonlayer	@1128	@5135	@6924	@3295,1128,5381,5138,5382,657,5064,5951,25,5951,5381|@730
+@6870	@5383	@62	focustarget.portraitDragonX		@1126	@5384	@6873:portraitdragonx	@1128	@5135	@6925	@3295,1128,5386,5138,2560,3044,5064,5951,62,5951,5386|@562
 @6870	@5387	@62	focustarget.portraitDragonLevel		@1126	@5388	@6873:portraitdragonlevel	@1128	@5135	@6926	@3295,1128,5390,5138,237,2907,1128,5064,5951,62,5951,5390|@1
-@6870	@5391	@62	focustarget.portraitDragonScale		@1126	@5392	@6873:portraitdragonscale	@1128	@5135	@6927	@3295,1128,5394,5138,112,5064,5951,62,5951,5394|@562
-@6870	@5395	@62	focustarget.portraitDragonY		@1126	@5396	@6873:portraitdragony	@1128	@5135	@6928	@3295,1128,5398,5138,2999,3044,5064,5951,62,5951,5398|@563
+@6870	@5391	@62	focustarget.portraitDragonScale		@1126	@5392	@6873:portraitdragonscale	@1128	@5135	@6927	@3295,1128,5394,5138,112,5064,5951,62,5951,5394|@563
+@6870	@5395	@62	focustarget.portraitDragonY		@1126	@5396	@6873:portraitdragony	@1128	@5135	@6928	@3295,1128,5398,5138,2999,3044,5064,5951,62,5951,5398|@564
 @6870	@5405	@62			@5108	@5406	@6878:edgesoftness	@5110	@5111	@6929	@5064,5951,3295,184,238,5408,184,226,1971,2783,62|@1
 @6870	@5410	@62			@5108	@5411	@6878:motionstrength	@5110	@5111	@6930	@5064,5951,3295,184,238,5413,184,226,614,3288,62|@1
-@6870	@954	@3	focustarget.showEliteIcon		@954	@955	@6875:indicator%2Eeliteicon	@5072	@5073	@6931	@5064,5951,3295,768,833,6197,956,957,3,5951,958|@672
-@6870	@5414	@3	focustarget.portraitBlizzardElite		@1126	@5415	@6873:portraitblizzardelite	@1128	@5135	@6932	@3295,1128,5417,956,2594,957,5138,5064,5951,3,5951,5417|@565
+@6870	@954	@3	focustarget.showEliteIcon		@954	@955	@6875:indicator%2Eeliteicon	@5072	@5073	@6931	@5064,5951,3295,768,833,6197,956,957,3,5951,958|@673
+@6870	@5414	@3	focustarget.portraitBlizzardElite		@1126	@5415	@6873:portraitblizzardelite	@1128	@5135	@6932	@3295,1128,5417,956,2594,957,5138,5064,5951,3,5951,5417|@566
 @6870	@2368	@3	focustarget.embedPowerBarIntoHealth		@215	@2369	@6899:embedpowerbarintohealth	@5247			@3295,157,2371,157,151,2372,2373,150,5064,5951,3,5951,2371|@20
-@6870	@2374	@3	focustarget.enabled		@5188	@1447	@6871:enabled	@5062			@3295,2270,232,2192,16,1447,5064,5951,3,5951,232|@567
-@6870	@6933	@32	focus.enabled		@5188	@6934	@6871:enable_now	@5062			@5064,5951,3295,2270,1447,2979,2192,16,1447,2015,32,2015,232|@566
+@6870	@2374	@3	focustarget.enabled		@5188	@1447	@6871:enabled	@5062			@3295,2270,232,2192,16,1447,5064,5951,3,5951,232|@568
+@6870	@6933	@32	focus.enabled		@5188	@6934	@6871:enable_now	@5062			@5064,5951,3295,2270,1447,2979,2192,16,1447,2015,32,2015,232|@567
 @6870	@5431	@3	focustarget.rangeFadeEnabled		@2533	@5432	@6880:enabled	@5125			@3295,1448,2206,232,397,1447,1448,2206,5064,5951,3,5951,2825|@1
 @6870	@2398	@3	focustarget.oocFadeEnabled		@5205	@2399	@6890:ooc_fade_enabled	@2245	@5206	@6935	@3295,2245,419,2206,232,151,171,2206,16,398,399,400,5064,5951,3,5951,2401|@1
-@6870	@5441	@62	focustarget.hpTextMouseoverFadeIn		@857	@5442	@6884:hp%2Emouseover%2Efadein	@138	@2059	@6936	@3295,138,147,3522,5444,150,138,2206,1174,1283,5064,5951,62,5951,5445|@730
-@6870	@5441	@62	focustarget.nameTextMouseoverFadeIn		@5141	@5442	@6884:name%2Emouseover%2Efadein	@138	@2059	@6937	@3295,138,975,3522,5444,975,2594,326,112,2206,1174,1283,5064,5951,62,5951,5447|@730
-@6870	@5441	@62	focustarget.powerTextMouseoverFadeIn		@5266	@5442	@6884:power%2Emouseover%2Efadein	@138	@2059	@6938	@3295,138,157,3522,5444,157,138,2206,1174,1283,5064,5951,62,5951,5449|@730
+@6870	@5441	@62	focustarget.hpTextMouseoverFadeIn		@857	@5442	@6884:hp%2Emouseover%2Efadein	@138	@2059	@6936	@3295,138,147,3522,5444,150,138,2206,1174,1283,5064,5951,62,5951,5445|@731
+@6870	@5441	@62	focustarget.nameTextMouseoverFadeIn		@5141	@5442	@6884:name%2Emouseover%2Efadein	@138	@2059	@6937	@3295,138,975,3522,5444,975,2594,326,112,2206,1174,1283,5064,5951,62,5951,5447|@731
+@6870	@5441	@62	focustarget.powerTextMouseoverFadeIn		@5266	@5442	@6884:power%2Emouseover%2Efadein	@138	@2059	@6938	@3295,138,157,3522,5444,157,138,2206,1174,1283,5064,5951,62,5951,5449|@731
 @6870	@2402	@3	focustarget.fadeInOnShow		@5205	@2403	@6890:fade_in_on_show	@2245	@5206	@6939	@3295,2245,2206,1174,43,830,151,171,2206,1174,431,2133,5064,5951,3,5951,2405|@1
-@6870	@5451	@62	focustarget.hpTextMouseoverFadeOut		@857	@5452	@6884:hp%2Emouseover%2Efadeout	@138	@2059	@6940	@3295,138,147,3522,5454,150,138,2206,398,1283,5064,5951,62,5951,5455|@731
-@6870	@5451	@62	focustarget.nameTextMouseoverFadeOut		@5141	@5452	@6884:name%2Emouseover%2Efadeout	@138	@2059	@6941	@3295,138,975,3522,5454,975,2594,326,112,2206,398,1283,5064,5951,62,5951,5457|@731
-@6870	@5451	@62	focustarget.powerTextMouseoverFadeOut		@5266	@5452	@6884:power%2Emouseover%2Efadeout	@138	@2059	@6942	@3295,138,157,3522,5454,157,138,2206,398,1283,5064,5951,62,5951,5459|@731
+@6870	@5451	@62	focustarget.hpTextMouseoverFadeOut		@857	@5452	@6884:hp%2Emouseover%2Efadeout	@138	@2059	@6940	@3295,138,147,3522,5454,150,138,2206,398,1283,5064,5951,62,5951,5455|@732
+@6870	@5451	@62	focustarget.nameTextMouseoverFadeOut		@5141	@5452	@6884:name%2Emouseover%2Efadeout	@138	@2059	@6941	@3295,138,975,3522,5454,975,2594,326,112,2206,398,1283,5064,5951,62,5951,5457|@732
+@6870	@5451	@62	focustarget.powerTextMouseoverFadeOut		@5266	@5452	@6884:power%2Emouseover%2Efadeout	@138	@2059	@6942	@3295,138,157,3522,5454,157,138,2206,398,1283,5064,5951,62,5951,5459|@732
 @6870	@2411	@3	focustarget.portraitFillBorder		@1126	@2412	@6873:portraitfillborder	@1128	@2059	@6943	@3295,1128,2414,315,71,2373,16,346,5064,5951,3,5951,2414|@1
-@6870	@5465	@25	focustarget.verticalFillBars		@3609	@5466	@6871:fill_direction	@5062			@3295,2270,315,732,150,151,5064,5951,25,5951,5467|@732
-@6870	@2415	@25	focustarget.healthEdgeStyle		@3609	@2417	@6871:health_edge_style	@5062			@3295,2270,150,1971,9,150,151,315,1971,5064,5951,25,5951,2419|@733
+@6870	@5465	@25	focustarget.verticalFillBars		@3609	@5466	@6871:fill_direction	@5062			@3295,2270,315,732,150,151,5064,5951,25,5951,5467|@733
+@6870	@2415	@25	focustarget.healthEdgeStyle		@3609	@2417	@6871:health_edge_style	@5062			@3295,2270,150,1971,9,150,151,315,1971,5064,5951,25,5951,2419|@734
 @6870	@5470	@3	focustarget.portraitDragonFlip		@1126	@5471	@6873:portraitdragonflip	@1128	@5135	@6944	@3295,1128,5473,5474,5138,317,158,316,5064,5951,3,5951,5473|@1
 @6870	@5475	@3	focustarget.portraitFlip		@1126	@5476	@6873:portraitflip	@1128	@5135	@6945	@3295,1128,5478,5474,1128,317,158,316,5064,5951,3,5951,5478|@1
 @6870	@5479	@3			@5108	@5480	@6878:followframealpha	@5110	@5111	@6946	@5064,5951,3295,184,238,5482,184,226,4286,16,2245,3|@1
-@6870	@5483	@3	focustarget.useBlizzardFrame		@5188	@5484	@6871:force_blizzard_frame	@5062			@3295,2270,5485,11,16,2192,16,5485,11,16,43,5064,5951,3,5951,5486|@734
-@6870	@2420	@62	focustarget.hpBarAlpha		@5205	@332	@6890:hpbaralpha	@2245	@5206	@6947	@3295,2245,2422,151,171,332,5064,5951,62,5951,2422|@578
-@6870	@2420	@62	focustarget.powerBarAlpha		@5205	@332	@6890:powerbaralpha	@2245	@5206	@6948	@3295,2245,5489,151,171,332,5064,5951,62,5951,5489|@579
-@6870	@977	@3	focustarget.statusGhostTextEnabled		@977	@978	@6875:indicator%2Estatusghosttext	@5072	@5073	@6949	@5064,5951,3295,768,833,2073,979,138,3,5951,980|@511
-@6870	@5498	@3	focustarget.portraitBlizzardCorner		@1126	@5499	@6873:portraitblizzardcorner	@1128	@5135	@6950	@3295,1128,5501,5502,1995,5503,5064,5951,3,5951,5501|@565
+@6870	@5483	@3	focustarget.useBlizzardFrame		@5188	@5484	@6871:force_blizzard_frame	@5062			@3295,2270,5485,11,16,2192,16,5485,11,16,43,5064,5951,3,5951,5486|@735
+@6870	@2420	@62	focustarget.hpBarAlpha		@5205	@332	@6890:hpbaralpha	@2245	@5206	@6947	@3295,2245,2422,151,171,332,5064,5951,62,5951,2422|@579
+@6870	@2420	@62	focustarget.powerBarAlpha		@5205	@332	@6890:powerbaralpha	@2245	@5206	@6948	@3295,2245,5489,151,171,332,5064,5951,62,5951,5489|@580
+@6870	@977	@3	focustarget.statusGhostTextEnabled		@977	@978	@6875:indicator%2Estatusghosttext	@5072	@5073	@6949	@5064,5951,3295,768,833,2073,979,138,3,5951,980|@512
+@6870	@5498	@3	focustarget.portraitBlizzardCorner		@1126	@5499	@6873:portraitblizzardcorner	@1128	@5135	@6950	@3295,1128,5501,5502,1995,5503,5064,5951,3,5951,5501|@566
 @6870	@5504	@3			@5108	@3457	@6878:gradientenabled	@5110	@5111	@6951	@5064,5951,3295,184,238,5506,184,226,3457,3|@1
-@6870	@5519	@25			@5108	@5520	@6878:motion	@5110	@5111	@6952	@5064,5951,3295,184,238,4843,184,226,147,151,164,25|@584
+@6870	@5519	@25			@5108	@5520	@6878:motion	@5110	@5111	@6952	@5064,5951,3295,184,238,4843,184,226,147,151,164,25|@585
 @6870	@5522	@62			@5108	@5523	@6878:healththreshold	@5110	@5111	@6953	@5064,5951,3295,184,238,5525,184,226,147,222,62|@1
-@6870	@2507	@25	focustarget.healthGainStyle		@3609	@2508	@6871:health_gain_style	@5062			@3295,2270,150,491,9,150,151,2508,5064,5951,25,5951,2510|@735
-@6870	@5526	@25	focustarget.healthBarTexture		@3609	@5527	@6871:health_texture	@5062			@5064,5951,3295,2270,150,184,150,151,150,151,184,25,5951,5528|@566
-@6870	@5529	@25	focustarget.healthColorMode		@3609	@5530	@6871:health_color_mode	@5062			@3295,2270,150,224,339,150,151,150,224,5531,5064,5951,25,5951,4350|@736
-@6870	@2513	@25	focustarget.healthLossStyle		@3609	@2514	@6871:health_loss_style	@5062			@3295,2270,150,2301,9,150,151,5064,5951,25,5951,2516|@737
+@6870	@2507	@25	focustarget.healthGainStyle		@3609	@2508	@6871:health_gain_style	@5062			@3295,2270,150,491,9,150,151,2508,5064,5951,25,5951,2510|@736
+@6870	@5526	@25	focustarget.healthBarTexture		@3609	@5527	@6871:health_texture	@5062			@5064,5951,3295,2270,150,184,150,151,150,151,184,25,5951,5528|@567
+@6870	@5529	@25	focustarget.healthColorMode		@3609	@5530	@6871:health_color_mode	@5062			@3295,2270,150,224,339,150,151,150,224,5531,5064,5951,25,5951,4350|@737
+@6870	@2513	@25	focustarget.healthLossStyle		@3609	@2514	@6871:health_loss_style	@5062			@3295,2270,150,2301,9,150,151,5064,5951,25,5951,2516|@738
 @6870	@5538	@62			@5108	@5539	@6878:height	@5110	@5111	@6954	@5064,5951,3295,184,238,288,184,226,288,1650,1551,62|@1
 @6870	@2526	@62	focustarget.portraitHeight		@1126	@2527	@6873:portraitheight	@1128	@2059	@6955	@3295,1128,2529,288,1306,5064,5951,62,5951,2529|@1
 @6870	@5546	@3	focustarget.powerHideMissingResource		@215	@5547	@6899:powerhidemissingresource	@5247			@3295,157,5548,157,151,14,431,124,4915,5549,5064,5951,3,5951,5548|@20
-@6870	@5550	@3	focustarget.loadCondHideInHousing		@2533	@2543	@6956:loadcondhideinhousing	@5551			@3295,3170,5049,5553,397,2543,5064,5951,3,5951,5553|@592
-@6870	@5579	@3	focustarget.loadCondHideInCombat		@2533	@5580	@6956:loadcondhideincombat	@5551			@3295,3170,5049,5581,397,1174,400,5064,5951,3,5951,5581|@596
-@6870	@5582	@3	focustarget.loadCondHideInGroup		@2533	@5583	@6956:loadcondhideingroup	@5551			@3295,3170,5049,5584,397,1174,55,5064,5951,3,5951,5584|@596
-@6870	@5585	@3	focustarget.loadCondHideInInstance		@2533	@5586	@6956:loadcondhideininstance	@5551			@3295,3170,5049,5587,397,1174,5588,5064,5951,3,5951,5587|@596
-@6870	@5589	@3	focustarget.loadCondHideInVehicle		@2533	@5590	@6956:loadcondhideinvehicle	@5551			@3295,3170,5049,5591,397,1174,5592,5064,5951,3,5951,5591|@596
-@6870	@5593	@62	focustarget.portraitInnerShadow		@1126	@5594	@6873:portraitinnershadow	@1128	@5135	@6957	@3295,1128,5596,5597,93,3288,5064,5951,62,5951,5596|@738
+@6870	@5550	@3	focustarget.loadCondHideInHousing		@2533	@2543	@6956:loadcondhideinhousing	@5551			@3295,3170,5049,5553,397,2543,5064,5951,3,5951,5553|@593
+@6870	@5579	@3	focustarget.loadCondHideInCombat		@2533	@5580	@6956:loadcondhideincombat	@5551			@3295,3170,5049,5581,397,1174,400,5064,5951,3,5951,5581|@597
+@6870	@5582	@3	focustarget.loadCondHideInGroup		@2533	@5583	@6956:loadcondhideingroup	@5551			@3295,3170,5049,5584,397,1174,55,5064,5951,3,5951,5584|@597
+@6870	@5585	@3	focustarget.loadCondHideInInstance		@2533	@5586	@6956:loadcondhideininstance	@5551			@3295,3170,5049,5587,397,1174,5588,5064,5951,3,5951,5587|@597
+@6870	@5589	@3	focustarget.loadCondHideInVehicle		@2533	@5590	@6956:loadcondhideinvehicle	@5551			@3295,3170,5049,5591,397,1174,5592,5064,5951,3,5951,5591|@597
+@6870	@5593	@62	focustarget.portraitInnerShadow		@1126	@5594	@6873:portraitinnershadow	@1128	@5135	@6957	@3295,1128,5596,5597,93,3288,5064,5951,62,5951,5596|@739
 @6870	@2589	@3	focustarget.alphaExcludePredictionBars		@5205	@2590	@6890:alpha_exclude_prediction_bars	@2245	@5206	@6958	@3295,2245,70,2396,642,129,151,171,2587,2593,2594,642,1899,5064,5951,3,5951,2592|@1
-@6870	@5599	@3	focustarget.portraitDragonInInstances		@1126	@5600	@6873:portraitdragonininstances	@1128	@5135	@6959	@3295,1128,5602,2587,3855,5603,1174,5604,5064,5951,3,5951,5602|@598
+@6870	@5599	@3	focustarget.portraitDragonInInstances		@1126	@5600	@6873:portraitdragonininstances	@1128	@5135	@6959	@3295,1128,5602,2587,3855,5603,1174,5604,5064,5951,3,5951,5602|@599
 @6870	@2595	@3	focustarget.alphaExcludeTextPortrait		@5205	@2596	@6890:alpha_exclude_text_portrait	@2245	@5206	@6960	@3295,2245,70,2396,138,1128,151,171,2587,138,2594,1128,1899,5064,5951,3,5951,2598|@1
 @6870	@1715	@62			@5108	@1716	@6878:level	@5110	@5111	@6961	@5064,5951,3295,184,238,237,184,226,238,1650,1651,62|@1
-@6870	@1715	@62	focustarget.hpTextLayer		@857	@1716	@6884:advanced%2Ehptextlayer	@138	@2059	@6962	@3295,138,123,5619,150,138,238,1650,1651,5064,5951,62,5951,5619|@739
-@6870	@1715	@62	focustarget.nameTextLayer		@5141	@1716	@6884:advanced%2Enametextlayer	@138	@2059	@6963	@3295,138,123,2602,975,2594,326,112,238,1650,1651,5064,5951,62,5951,2602|@740
+@6870	@1715	@62	focustarget.hpTextLayer		@857	@1716	@6884:advanced%2Ehptextlayer	@138	@2059	@6962	@3295,138,123,5619,150,138,238,1650,1651,5064,5951,62,5951,5619|@740
+@6870	@1715	@62	focustarget.nameTextLayer		@5141	@1716	@6884:advanced%2Enametextlayer	@138	@2059	@6963	@3295,138,123,2602,975,2594,326,112,238,1650,1651,5064,5951,62,5951,2602|@741
 @6870	@1715	@62	focustarget.portraitLevelOffset		@1126	@1716	@6873:portraitleveloffset	@1128	@2059	@6964	@3295,1128,2605,238,1650,1651,5064,5951,62,5951,2605|@194
-@6870	@1715	@62	focustarget.powerTextLayer		@5266	@1716	@6884:advanced%2Epowertextlayer	@138	@2059	@6965	@3295,138,123,561,157,138,238,1650,1651,5064,5951,62,5951,561|@741
+@6870	@1715	@62	focustarget.powerTextLayer		@5266	@1716	@6884:advanced%2Epowertextlayer	@138	@2059	@6965	@3295,138,123,561,157,138,238,1650,1651,5064,5951,62,5951,561|@742
 @6870	@1040	@32			@5108	@317	@6878:gradient_direction%2Eleft	@5110	@5111	@6966	@5064,5951,3295,184,238,3457,732,317,184,226,32|@1
-@6870	@5634	@3	focustarget.levelIndicatorDifficultyColor		@1049	@5635	@6875:level%2Edifficulty_color	@5072	@2059	@6967	@5064,5951,3295,768,237,2037,224,237,138,237,2037,260,3,5951,5637|@606
-@6870	@1049	@3	focustarget.showLevelIndicator		@1049	@1050	@6875:indicator%2Elevel	@5072	@5073	@6968	@5064,5951,3295,768,833,237,237,138,3,5951,1051|@542
+@6870	@5634	@3	focustarget.levelIndicatorDifficultyColor		@1049	@5635	@6875:level%2Edifficulty_color	@5072	@2059	@6967	@5064,5951,3295,768,237,2037,224,237,138,237,2037,260,3,5951,5637|@607
+@6870	@1049	@3	focustarget.showLevelIndicator		@1049	@1050	@6875:indicator%2Elevel	@5072	@5073	@6968	@5064,5951,3295,768,833,237,237,138,3,5951,1051|@543
 @6870	@5665	@3			@5108	@5666	@6878:mirrorh	@5110	@5111	@6969	@5064,5951,3295,184,238,5668,184,226,5238,5669,3|@1
 @6870	@5670	@3			@5108	@5671	@6878:mirrorv	@5110	@5111	@6970	@5064,5951,3295,184,238,5673,184,226,5238,5674,3|@1
-@6870	@5675	@3	focustarget.loadCondHideMounted		@2533	@5676	@6956:loadcondhidemounted	@5551			@3295,3170,5049,5677,397,5676,5064,5951,3,5951,5677|@596
-@6870	@5683	@3	focustarget.loadCondHideNoTarget		@2533	@5684	@6956:loadcondhidenotarget	@5551			@3295,3170,5049,5685,397,4724,635,5064,5951,3,5951,5685|@596
+@6870	@5675	@3	focustarget.loadCondHideMounted		@2533	@5676	@6956:loadcondhidemounted	@5551			@3295,3170,5049,5677,397,5676,5064,5951,3,5951,5677|@597
+@6870	@5683	@3	focustarget.loadCondHideNoTarget		@2533	@5684	@6956:loadcondhidenotarget	@5551			@3295,3170,5049,5685,397,4724,635,5064,5951,3,5951,5685|@597
 @6870	@5697	@3			@5108	@5698	@6878:motionclip	@5110	@5111	@6971	@5064,5951,3295,184,238,5700,184,226,1234,43,320,147,3|@1
-@6870	@5701	@3	focustarget.hpTextMouseover		@857	@5702	@6884:hp%2Emouseover	@138	@2059	@6972	@3295,138,147,3522,150,138,1234,830,43,3522,5064,5951,3,5951,5704|@742
-@6870	@5701	@3	focustarget.nameTextMouseover		@5141	@5702	@6884:name%2Emouseover	@138	@2059	@6973	@3295,138,975,3522,975,2594,326,112,1234,830,43,3522,5064,5951,3,5951,5706|@742
-@6870	@5701	@3	focustarget.powerTextMouseover		@5266	@5702	@6884:power%2Emouseover	@138	@2059	@6974	@3295,138,157,3522,157,138,1234,830,43,3522,5064,5951,3,5951,5708|@742
+@6870	@5701	@3	focustarget.hpTextMouseover		@857	@5702	@6884:hp%2Emouseover	@138	@2059	@6972	@3295,138,147,3522,150,138,1234,830,43,3522,5064,5951,3,5951,5704|@743
+@6870	@5701	@3	focustarget.nameTextMouseover		@5141	@5702	@6884:name%2Emouseover	@138	@2059	@6973	@3295,138,975,3522,975,2594,326,112,1234,830,43,3522,5064,5951,3,5951,5706|@743
+@6870	@5701	@3	focustarget.powerTextMouseover		@5266	@5702	@6884:power%2Emouseover	@138	@2059	@6974	@3295,138,157,3522,157,138,1234,830,43,3522,5064,5951,3,5951,5708|@743
 @6870	@1741	@62			@5108	@171	@6878:alpha	@5110	@5111	@6975	@5064,5951,3295,184,238,70,184,226,171,62|@1
 @6870	@1741	@3	focustarget.opacityEnabled		@5205	@171	@6890:enabled	@2245			@3295,2245,232,151,171,5064,5951,3,5951,2636|@1
 @6870	@5722	@62			@5108	@5723	@6878:healthlowalpha	@5110	@5111	@6976	@5064,5951,3295,184,238,5725,184,226,171,1284,222,62|@1
-@6870	@5739	@3	focustarget.loadCondHideOutOfCombat		@2533	@5740	@6956:loadcondhideoutofcombat	@5551			@3295,3170,5049,5741,397,398,399,400,5064,5951,3,5951,5741|@596
-@6870	@5742	@3	focustarget.loadCondHideOutOfCombatNoTarget		@2533	@5743	@6956:loadcondhideoutofcombatnotarget	@5551			@3295,3170,5049,5744,397,398,399,400,2594,4724,635,5064,5951,3,5951,5744|@596
+@6870	@5739	@3	focustarget.loadCondHideOutOfCombat		@2533	@5740	@6956:loadcondhideoutofcombat	@5551			@3295,3170,5049,5741,397,398,399,400,5064,5951,3,5951,5741|@597
+@6870	@5742	@3	focustarget.loadCondHideOutOfCombatNoTarget		@2533	@5743	@6956:loadcondhideoutofcombatnotarget	@5551			@3295,3170,5049,5744,397,398,399,400,2594,4724,635,5064,5951,3,5951,5744|@597
 @6870	@2717	@62	focustarget.oocFadeAlpha		@5205	@2718	@6890:ooc_fade_alpha	@2245	@5206	@6977	@3295,2245,419,2206,70,151,171,398,399,400,171,5064,5951,62,5951,2720|@1
 @6870	@2721	@62	focustarget.rangeFadeAlpha		@2533	@2722	@6880:alpha	@5125			@3295,1448,2206,70,397,398,399,1448,5064,5951,62,5951,2724|@1
 @6870	@2725	@25	focustarget.portraitOverlayAlign		@1126	@2726	@6873:portraitoverlayalign	@1128	@2059	@6978	@3295,1128,2728,1922,133,5064,5951,25,5951,2728|@195
-@6870	@2754	@32	focustarget.anchorFrameName		@142	@2755	@6885:custom%2Epick	@5145			@5064,5951,3295,5145,51,2755,139,32,5951,5286|@543
+@6870	@2754	@32	focustarget.anchorFrameName		@142	@2755	@6885:custom%2Epick	@5145			@5064,5951,3295,5145,51,2755,139,32,5951,5286|@544
 @6870	@2756	@25	focustarget.portraitPlacement		@1126	@2757	@6873:portraitplacement	@1128	@2059	@6979	@3295,1128,2759,2757,5064,5951,25,5951,2759|@196
 @6870	@5760	@25	focustarget.relativePoint		@142	@5761	@6885:relative_point	@5145			@5064,5951,3295,5145,5762,259,139,259,43,139,25,5951,5763|@1
 @6870	@1126	@3	focustarget.portraitMode		@1126	@1128	@6873:enabled	@1128			@5064,5951,3295,1128,232,3,5951,1297|@422
@@ -13313,47 +13315,47 @@ Search.StaticIndexBlob = [==[
 @6870	@5784	@62	focustarget.powerBarHeight		@215	@5785	@6899:powerbarheight	@5247			@3295,157,5786,157,151,157,151,288,5064,5951,62,5951,5786|@1
 @6870	@1950	@3	focustarget.dispelOverlayPreview		@1925	@1951	@6986:overlay%2Epreview	@5357			@5064,5951,3295,1624,1922,163,1624,1678,3,5951,1953|@1
 @6870	@5787	@3	focustarget.dispelSymbolPreview		@1929	@5788	@6986:symbol%2Epreview	@5150			@5064,5951,3295,1624,377,163,1624,28,163,1624,811,1411,3,5951,5789|@1
-@6870	@1131	@3	focustarget.showPvpIndicator		@1131	@1132	@6875:indicator%2Estatuspvp	@5072	@5073	@6987	@5064,5951,3295,768,833,6751,1133,1134,1135,339,1133,3,5951,1136|@542
-@6870	@1152	@3	focustarget.showRaceIndicator		@1152	@1153	@6875:indicator%2Eracetext	@5072	@5073	@6988	@5064,5951,3295,768,833,5792,1154,138,3,5951,1155|@542
-@6870	@1171	@3	focustarget.showRaidGroupInName		@1171	@1172	@6875:indicator%2Eraidgroupname	@5072	@5073	@6989	@5064,5951,3295,768,833,6755,1173,55,3,5951,1175|@714
-@6870	@1191	@3			@1191	@1192	@6875:selected%2Eenabled	@5072	@5073	@6990	@5064,5951,3295,768,1546,232,1173,1193,3|@625
-@6870	@1191	@3	focustarget.showRaidMarker		@1191	@1192	@6875:indicator%2Eraidmarker	@5072	@5073	@6991	@5064,5951,3295,768,833,2118,1173,1193,3,5951,1194|@542
-@6870	@1195	@25			@1191	@1196	@6875:selected%2Eanchor	@5072	@5797	@6992	@5064,5951,3295,768,1546,139,1173,1193,1173,1193,139,25|@625
-@6870	@5799	@25			@1191	@5800	@6875:selected%2Ecustomicon	@5072	@5797	@6993	@5064,5951,3295,768,1546,2050,1173,1193,1173,1193,51,28,25|@625
-@6870	@5803	@62			@1191	@5804	@6875:placement%2Emsuf2_status_adv_layer	@5072	@5797	@6994	@5064,5951,3295,768,2757,5120,768,5121,238,1173,1193,1173,1193,238,1650,1651,62|@625
-@6870	@5803	@62			@1191	@5804	@6875:placement%2Emsuf2_status_layer	@5072	@5797	@6995	@5064,5951,3295,768,2757,5120,768,238,1173,1193,1173,1193,238,1650,1651,62|@625
-@6870	@5807	@32			@1191	@5808	@6875:advanced%2Ereset	@5072	@5797	@6996	@5064,5951,3295,768,123,1483,1173,1193,1173,1193,1483,1546,32|@625
-@6870	@5807	@32			@1191	@5808	@6875:selected%2Ereset	@5072	@5797	@6997	@5064,5951,3295,768,1546,1483,1173,1193,1173,1193,1483,1546,32|@625
-@6870	@1201	@62			@1191	@1202	@6875:selected%2Esize	@5072	@5073	@6998	@5064,5951,3295,768,1546,112,1173,1193,1173,1193,112,62|@625
-@6870	@5816	@25	focustarget.raidGroupNameStyle		@1171	@5817	@6875:raid_group%2Estyle	@5072	@2059	@6999	@5064,5951,3295,768,1173,55,9,25,5951,5819|@626
+@6870	@1131	@3	focustarget.showPvpIndicator		@1131	@1132	@6875:indicator%2Estatuspvp	@5072	@5073	@6987	@5064,5951,3295,768,833,6751,1133,1134,1135,339,1133,3,5951,1136|@543
+@6870	@1152	@3	focustarget.showRaceIndicator		@1152	@1153	@6875:indicator%2Eracetext	@5072	@5073	@6988	@5064,5951,3295,768,833,5792,1154,138,3,5951,1155|@543
+@6870	@1171	@3	focustarget.showRaidGroupInName		@1171	@1172	@6875:indicator%2Eraidgroupname	@5072	@5073	@6989	@5064,5951,3295,768,833,6755,1173,55,3,5951,1175|@715
+@6870	@1191	@3			@1191	@1192	@6875:selected%2Eenabled	@5072	@5073	@6990	@5064,5951,3295,768,1546,232,1173,1193,3|@626
+@6870	@1191	@3	focustarget.showRaidMarker		@1191	@1192	@6875:indicator%2Eraidmarker	@5072	@5073	@6991	@5064,5951,3295,768,833,2118,1173,1193,3,5951,1194|@543
+@6870	@1195	@25			@1191	@1196	@6875:selected%2Eanchor	@5072	@5797	@6992	@5064,5951,3295,768,1546,139,1173,1193,1173,1193,139,25|@626
+@6870	@5799	@25			@1191	@5800	@6875:selected%2Ecustomicon	@5072	@5797	@6993	@5064,5951,3295,768,1546,2050,1173,1193,1173,1193,51,28,25|@626
+@6870	@5803	@62			@1191	@5804	@6875:placement%2Emsuf2_status_adv_layer	@5072	@5797	@6994	@5064,5951,3295,768,2757,5120,768,5121,238,1173,1193,1173,1193,238,1650,1651,62|@626
+@6870	@5803	@62			@1191	@5804	@6875:placement%2Emsuf2_status_layer	@5072	@5797	@6995	@5064,5951,3295,768,2757,5120,768,238,1173,1193,1173,1193,238,1650,1651,62|@626
+@6870	@5807	@32			@1191	@5808	@6875:advanced%2Ereset	@5072	@5797	@6996	@5064,5951,3295,768,123,1483,1173,1193,1173,1193,1483,1546,32|@626
+@6870	@5807	@32			@1191	@5808	@6875:selected%2Ereset	@5072	@5797	@6997	@5064,5951,3295,768,1546,1483,1173,1193,1173,1193,1483,1546,32|@626
+@6870	@1201	@62			@1191	@1202	@6875:selected%2Esize	@5072	@5073	@6998	@5064,5951,3295,768,1546,112,1173,1193,1173,1193,112,62|@626
+@6870	@5816	@25	focustarget.raidGroupNameStyle		@1171	@5817	@6875:raid_group%2Estyle	@5072	@2059	@6999	@5064,5951,3295,768,1173,55,9,25,5951,5819|@627
 @6870	@2826	@25	focustarget.portraitRender		@1126	@1129	@6873:portraitrender	@1128	@2059	@7000	@3295,1128,1130,1129,5064,5951,25,5951,1130|@205
-@6870	@5829	@3	focustarget.loadCondHideResting		@2533	@1232	@6956:loadcondhideresting	@5551			@3295,3170,5049,5830,397,1232,5064,5951,3,5951,5830|@596
+@6870	@5829	@3	focustarget.loadCondHideResting		@2533	@1232	@6956:loadcondhideresting	@5551			@3295,3170,5049,5830,397,1232,5064,5951,3,5951,5830|@597
 @6870	@5831	@3			@5108	@314	@6878:motionreverse	@5110	@5111	@7001	@5064,5951,3295,184,238,5833,184,226,314,3|@1
-@6870	@654	@3	focustarget.hpTextReverse		@857	@655	@6884:hp%2Ereverse	@138	@2059	@7002	@3295,138,147,314,150,138,314,657,5064,5951,3,5951,2836|@743
+@6870	@654	@3	focustarget.hpTextReverse		@857	@655	@6884:hp%2Ereverse	@138	@2059	@7002	@3295,138,147,314,150,138,314,657,5064,5951,3,5951,2836|@744
 @6870	@1251	@32			@5108	@316	@6878:gradient_direction%2Eright	@5110	@5111	@7003	@5064,5951,3295,184,238,3457,732,316,184,226,32|@1
-@6870	@5839	@3	focustarget.levelIndicatorForeverBadge		@1049	@5840	@6875:level%2Eforever_badge	@5072	@5073	@7004	@5064,5951,3295,768,237,5842,5843,237,138,5844,237,5843,3,5951,5845|@629
-@6870	@1279	@25	focustarget.portraitShape		@1126	@29	@6873:portraitshape	@1128	@2059	@7005	@3295,1128,1280,29,5064,5951,25,5951,1280|@630
-@6870	@2863	@3	focustarget.hpFullValueShort		@857	@2864	@6884:hp%2Efull_value_short	@138	@2059	@7006	@3295,138,147,442,653,2867,150,138,2867,2868,5064,5951,3,5951,2866|@744
+@6870	@5839	@3	focustarget.levelIndicatorForeverBadge		@1049	@5840	@6875:level%2Eforever_badge	@5072	@5073	@7004	@5064,5951,3295,768,237,5842,5843,237,138,5844,237,5843,3,5951,5845|@630
+@6870	@1279	@25	focustarget.portraitShape		@1126	@29	@6873:portraitshape	@1128	@2059	@7005	@3295,1128,1280,29,5064,5951,25,5951,1280|@631
+@6870	@2863	@3	focustarget.hpFullValueShort		@857	@2864	@6884:hp%2Efull_value_short	@138	@2059	@7006	@3295,138,147,442,653,2867,150,138,2867,2868,5064,5951,3,5951,2866|@745
 @6870	@2863	@3	focustarget.powerFullValueShort		@5266	@2864	@6884:power%2Efull_value_short	@138	@2059	@7007	@3295,138,157,442,653,2867,157,138,2867,2868,5064,5951,3,5951,5849|@1
-@6870	@2870	@3	focustarget.showHP		@857	@2871	@6884:hp%2Eshow	@138	@2059	@7008	@3295,138,147,830,150,138,830,147,138,5064,5951,3,5951,1288|@745
-@6870	@2879	@3	focustarget.showName		@5141	@1293	@6884:name%2Eshow	@138	@2059	@7009	@3295,138,975,830,975,2594,326,112,5064,5951,3,5951,1294|@746
+@6870	@2870	@3	focustarget.showHP		@857	@2871	@6884:hp%2Eshow	@138	@2059	@7008	@3295,138,147,830,150,138,830,147,138,5064,5951,3,5951,1288|@746
+@6870	@2879	@3	focustarget.showName		@5141	@1293	@6884:name%2Eshow	@138	@2059	@7009	@3295,138,975,830,975,2594,326,112,5064,5951,3,5951,1294|@747
 @6870	@5853	@32	focustarget.showPowerBar		@215	@5854	@6899:enable_now	@5247			@5064,5951,3295,157,1447,2979,157,151,830,157,32,5951,5855|@20
-@6870	@2889	@3	focustarget.showPowerText		@5266	@1299	@6884:power%2Eshow	@138	@2059	@7010	@3295,138,157,830,157,138,5064,5951,3,5951,1300|@747
-@6870	@5860	@25			@5108	@5861	@6878:healthcondition	@5110	@5111	@7011	@5064,5951,3295,184,238,5863,184,226,830,251,150,25|@637
+@6870	@2889	@3	focustarget.showPowerText		@5266	@1299	@6884:power%2Eshow	@138	@2059	@7010	@3295,138,157,830,157,138,5064,5951,3,5951,1300|@748
+@6870	@5860	@25			@5108	@5861	@6878:healthcondition	@5110	@5111	@7011	@5064,5951,3295,184,238,5863,184,226,830,251,150,25|@638
 @6870	@2891	@3	focustarget.portraitCastSpellIcon		@1126	@2892	@6873:portraitcastspellicon	@1128	@2059	@7012	@3295,1128,2894,830,853,1310,28,1174,1128,5064,5951,3,5951,2894|@1
-@6870	@5880	@3	focustarget.loadCondShowWhenInjured		@2533	@5881	@6956:loadcondshowwheninjured	@5551			@3295,3170,5049,5882,397,830,1234,1284,5883,150,5064,5951,3,5951,5882|@748
-@6870	@5884	@3	focustarget.showPowerBar		@215	@2886	@6899:show	@5247			@3295,157,830,157,151,5064,5951,3,5951,5855|@641
-@6870	@1305	@62	focustarget.nameFontSize		@5141	@112	@6884:name%2Esize	@138	@2059	@7013	@3295,138,975,112,975,2594,326,112,5064,5951,62,5951,976|@643
+@6870	@5880	@3	focustarget.loadCondShowWhenInjured		@2533	@5881	@6956:loadcondshowwheninjured	@5551			@3295,3170,5049,5882,397,830,1234,1284,5883,150,5064,5951,3,5951,5882|@749
+@6870	@5884	@3	focustarget.showPowerBar		@215	@2886	@6899:show	@5247			@3295,157,830,157,151,5064,5951,3,5951,5855|@642
+@6870	@1305	@62	focustarget.nameFontSize		@5141	@112	@6884:name%2Esize	@138	@2059	@7013	@3295,138,975,112,975,2594,326,112,5064,5951,62,5951,976|@644
 @6870	@2922	@563	focustarget.portraitSizeMode		@1126	@2923	@6873:portraitsizemode	@1128	@5135	@7014	@3295,1128,2925,112,339,5064,5951,563,5951,2925|@212
 @6870	@2926	@62	focustarget.portraitSizeOverride		@1126	@2927	@6873:portraitsizeoverride	@1128	@2059	@7015	@3295,1128,1307,112,1306,5064,5951,62,5951,1307|@1
 @6870	@688	@3	focustarget.powerSmoothFill		@215	@689	@6899:powersmoothfill	@5247			@3295,157,699,157,151,692,315,5064,5951,3,5951,699|@20
-@6870	@5908	@3	focustarget.loadCondHideSolo		@2533	@2295	@6956:loadcondhidesolo	@5551			@3295,3170,5049,5909,397,2295,5064,5951,3,5951,5909|@596
+@6870	@5908	@3	focustarget.loadCondHideSolo		@2533	@2295	@6956:loadcondhidesolo	@5551			@3295,3170,5049,5909,397,2295,5064,5951,3,5951,5909|@597
 @6870	@5920	@25			@5108	@5921	@6878:colortreatment	@5110	@5111	@7016	@5064,5951,3295,184,238,5923,184,226,471,224,25|@1
 @6870	@809	@1416			@809	@2150	@6875:section	@5072			@5064,5951,3295,768,1416,768,811|@1
 @6870	@5939	@25			@5940	@5941	@6875:selector	@768	@2059	@5942	@5064,5951,3295,768,1571,768,1530,768,833,1571,25|@1
-@6870	@5959	@3	focustarget.stateIconsTestMode		@5117	@5960	@6875:preview%2Emsuf2_status_test	@5072	@2059	@7017	@5064,5951,3295,768,163,5120,768,5122,768,5123,768,833,5122,339,3,5951,5124|@513
+@6870	@5959	@3	focustarget.stateIconsTestMode		@5117	@5960	@6875:preview%2Emsuf2_status_test	@5072	@2059	@7017	@5064,5951,3295,768,163,5120,768,5122,768,5123,768,833,5122,339,3,5951,5124|@514
 @6870	@5962	@32			@5940	@5963	@6875:selected%2Etext_settings	@768	@5073	@5964	@5064,5951,3295,768,1546,138,1618,768,1530,768,138,1618,32|@1
-@6870	@5969	@3	focustarget.loadCondHideStealthed		@2533	@5970	@6956:loadcondhidestealthed	@5551			@3295,3170,5049,5971,397,5970,5064,5951,3,5951,5971|@596
+@6870	@5969	@3	focustarget.loadCondHideStealthed		@2533	@5970	@6956:loadcondhidestealthed	@5551			@3295,3170,5049,5971,397,5970,5064,5951,3,5951,5971|@597
 @6870	@2958	@3	focustarget.detachedPowerBarTextOnBar		@215	@2959	@6899:detachedpowerbartextonbar	@5247			@3295,157,595,157,151,138,43,156,151,5064,5951,3,5951,595|@1
 @6870	@5990	@25			@5108	@5991	@6878:texture	@5110	@5111	@7018	@5064,5951,3295,184,238,184,184,226,184,3422,25|@1
 @6870	@5993	@3			@5108	@5994	@6878:enabled	@5110	@5111	@7019	@5064,5951,3295,184,238,232,184,226,3|@1
@@ -13363,14 +13365,14 @@ Search.StaticIndexBlob = [==[
 @6870	@3027	@62	focustarget.portraitWidth		@1126	@3028	@6873:portraitwidth	@1128	@2059	@7023	@3295,1128,3030,269,1306,5064,5951,62,5951,3030|@1
 @6870	@3031	@62	focustarget.portraitPanX		@1126	@3032	@6873:portraitpanx	@1128	@2059	@7024	@3295,1128,3034,1707,212,524,5064,5951,62,5951,3034|@216
 @6870	@3035	@62	focustarget.portraitPanY		@1126	@3036	@6873:portraitpany	@1128	@2059	@7025	@3295,1128,3038,1707,212,532,5064,5951,62,5951,3038|@216
-@7026	@5060	@3	pet.healthTenths		@3609	@5061	@7027:health_tenths	@5062			@5064,1069,3295,2270,150,5065,150,151,2429,147,5066,3,1069,5067|@510
-@7026	@5068	@3	pet.powerTenths		@215	@5068	@7027:power_tenths	@5062			@5064,1069,3295,2270,157,5065,157,151,2429,157,5066,3,1069,5069|@510
+@7026	@5060	@25	pet.healthTenths		@3609	@5061	@7027:health_tenths	@5062			@5064,1069,3295,2270,150,5065,150,151,2429,147,5066,25,1069,5067|@510
+@7026	@5068	@3	pet.powerTenths		@215	@5068	@7027:power_tenths	@5062			@5064,1069,3295,2270,157,5065,157,151,2429,157,5066,3,1069,5069|@511
 @7026	@2177	@62	pet.portraitModelRotation		@1126	@2178	@7029:portraitmodelrotation	@1128	@2059	@7028	@3295,1128,2181,2182,2183,5064,1069,62,1069,2181|@156
-@7026	@763	@3	pet.statusAFKTextEnabled		@763	@765	@7031:indicator%2Estatusafktext	@5072	@5073	@7030	@5064,1069,3295,768,833,1984,770,138,3,1069,772|@511
-@7026	@788	@3	pet.statusAFKTimerEnabled		@788	@789	@7031:indicator%2Estatusafktimer	@5072	@5073	@7032	@5064,1069,3295,768,833,1987,770,791,3,1069,792|@511
-@7026	@5087	@32	auras3.customContainers.perUnit.pet.items.1		@5088	@5089	@7034:custom1%2Ewhitelist%2Eadd	@8	@5080	@7033	@5064,1069,8,51,1569,5091,5092,127,51,1569,226,127,15,32,6,5084,5085,1069,5086,226|@512
-@7026	@5087	@32	auras3.customContainers.perUnit.pet.items.2		@5093	@5089	@7034:custom2%2Ewhitelist%2Eadd	@8	@5080	@7035	@5064,1069,8,51,1569,5095,5092,127,51,1569,3119,127,15,32,6,5084,5085,1069,5086,3119|@512
-@7026	@5087	@32	auras3.customContainers.perUnit.pet.items.3		@5096	@5089	@7034:custom3%2Ewhitelist%2Eadd	@8	@5080	@7036	@5064,1069,8,51,1569,5098,5092,127,51,1569,3120,127,15,32,6,5084,5085,1069,5086,3120|@512
+@7026	@763	@3	pet.statusAFKTextEnabled		@763	@765	@7031:indicator%2Estatusafktext	@5072	@5073	@7030	@5064,1069,3295,768,833,1984,770,138,3,1069,772|@512
+@7026	@788	@3	pet.statusAFKTimerEnabled		@788	@789	@7031:indicator%2Estatusafktimer	@5072	@5073	@7032	@5064,1069,3295,768,833,1987,770,791,3,1069,792|@512
+@7026	@5087	@32	auras3.customContainers.perUnit.pet.items.1		@5088	@5089	@7034:custom1%2Ewhitelist%2Eadd	@8	@5080	@7033	@5064,1069,8,51,1569,5091,5092,127,51,1569,226,127,15,32,6,5084,5085,1069,5086,226|@513
+@7026	@5087	@32	auras3.customContainers.perUnit.pet.items.2		@5093	@5089	@7034:custom2%2Ewhitelist%2Eadd	@8	@5080	@7035	@5064,1069,8,51,1569,5095,5092,127,51,1569,3119,127,15,32,6,5084,5085,1069,5086,3119|@513
+@7026	@5087	@32	auras3.customContainers.perUnit.pet.items.3		@5096	@5089	@7034:custom3%2Ewhitelist%2Eadd	@8	@5080	@7036	@5064,1069,8,51,1569,5098,5092,127,51,1569,3120,127,15,32,6,5084,5085,1069,5086,3120|@513
 @7026	@1513	@32		aura_blacklist_add_spell	@5099	@1515	@7037:lane%2Ebuff%2Eblacklist%2Eadd-manual	@8	@5080	@5100	@5064,1069,8,3295,1519,27,15,1522,127,273,12,1563,127,51,15,32,12,1522,127,1310|@1
 @7026	@5102	@32		aura_blacklist_add_spell	@5099	@5103	@7037:lane%2Edebuff%2Eblacklist%2Eadd-manual	@8	@5080	@5104	@5064,1069,8,3295,1519,27,22,1522,127,273,12,1563,127,3855,22,32,12,1522,127,1310|@1
 @7026	@5105	@32		aura_blacklist_add_preset	@5099	@5106	@7037:lane%2Ebuff%2Eblacklist%2Eadd-preset-set	@8	@5080	@5100	@5064,1069,8,3295,1519,27,15,1522,127,588,1557,12,1563,127,2943,1557,32,12,1522,127,588|@1
@@ -13378,35 +13380,35 @@ Search.StaticIndexBlob = [==[
 @7026	@1534	@32		aura_blacklist_add_spell	@5099	@1535	@7037:lane%2Ebuff%2Eblacklist%2Eadd-preset-spell	@8	@5080	@5100	@5064,1069,8,3295,1519,27,15,1522,127,588,1310,12,1563,127,1310,32,12,1522,127,1310|@1
 @7026	@1534	@32		aura_blacklist_add_spell	@5099	@1535	@7037:lane%2Edebuff%2Eblacklist%2Eadd-preset-spell	@8	@5080	@5104	@5064,1069,8,3295,1519,27,22,1522,127,588,1310,12,1563,127,1310,32,12,1522,127,1310|@1
 @7026	@5107	@3			@5108	@5109	@7039:blendmode	@5110	@5111	@7038	@5064,1069,3295,184,238,5114,184,226,5115,507,3|@1
-@7026	@5116	@3	pet.stateIconsTestMode		@5117	@5118	@7031:preview%2Emsuf2_status_adv_test	@5072	@2059	@7040	@5064,1069,3295,768,163,5120,768,5121,5122,768,5123,123,768,833,5122,339,3,1069,5124|@513
-@7026	@2200	@563	pet.rangeFadeLayerMode		@2533	@2202	@7041:layer_mode	@5125			@3295,1448,2206,238,339,397,2202,5064,1069,563,1069,2205|@514
-@7026	@5133	@3	pet.portraitDragonArtwork		@1126	@5134	@7029:portraitdragonartwork	@1128	@5135	@7042	@3295,1128,5137,3624,830,5138,3637,5064,1069,3,1069,5137|@516
+@7026	@5116	@3	pet.stateIconsTestMode		@5117	@5118	@7031:preview%2Emsuf2_status_adv_test	@5072	@2059	@7040	@5064,1069,3295,768,163,5120,768,5121,5122,768,5123,123,768,833,5122,339,3,1069,5124|@514
+@7026	@2200	@563	pet.rangeFadeLayerMode		@2533	@2202	@7041:layer_mode	@5125			@3295,1448,2206,238,339,397,2202,5064,1069,563,1069,2205|@515
+@7026	@5133	@3	pet.portraitDragonArtwork		@1126	@5134	@7029:portraitdragonartwork	@1128	@5135	@7042	@3295,1128,5137,3624,830,5138,3637,5064,1069,3,1069,5137|@517
 @7026	@142	@25			@5088	@139	@7034:layout%2Eanchor	@8	@5080	@7043	@5064,1069,8,51,1569,148,139,51,1569,226,25|@1
 @7026	@142	@25			@5108	@139	@7039:anchor	@5110	@5111	@7044	@5064,1069,3295,184,238,139,184,226,25|@1
-@7026	@142	@25	auras3.perUnit.pet.layout.buffAnchor		@1514	@139	@7037:lane%2Ebuff%2Elayout%2Eanchor	@8	@5080	@7045	@5064,1069,8,3295,1519,27,15,148,139,7,25,6,5085,1069,148,5155|@521
-@7026	@142	@25	auras3.perUnit.pet.layout.debuffAnchor		@1536	@139	@7037:lane%2Edebuff%2Elayout%2Eanchor	@8	@5080	@7046	@5064,1069,8,3295,1519,27,22,148,139,21,25,6,5085,1069,148,5157|@521
-@7026	@142	@25	auras3.perUnit.pet.layoutShared.buffCooldownTextAnchor		@1514	@139	@7049:lane%2Ebuff%2Eauras3-cooldown-anchor	@7047	@5080	@7048	@5064,1069,8,9,27,15,6,904,139,7,25,6,5085,1069,5161,5162|@522
-@7026	@142	@25	auras3.perUnit.pet.layoutShared.buffStackCountAnchor		@1514	@139	@7049:lane%2Ebuff%2Estack-anchor	@7050	@5080	@7051	@5064,1069,8,9,27,15,1314,139,7,25,6,5085,1069,5161,5165|@523
-@7026	@142	@25	auras3.perUnit.pet.layoutShared.debuffCooldownTextAnchor		@1536	@139	@7049:lane%2Edebuff%2Eauras3-cooldown-anchor	@7052	@5080	@7053	@5064,1069,8,9,27,22,6,904,139,21,25,6,5085,1069,5161,5168|@522
-@7026	@142	@25	auras3.perUnit.pet.layoutShared.debuffStackCountAnchor		@1536	@139	@7049:lane%2Edebuff%2Estack-anchor	@7054	@5080	@7055	@5064,1069,8,9,27,22,1314,139,21,25,6,5085,1069,5161,5171|@523
-@7026	@142	@25	pet.nameTextAnchor		@5141	@139	@7057:name%2Eanchor	@138	@2059	@7056	@3295,138,975,139,975,2594,326,112,5064,1069,25,1069,5144|@517
-@7026	@142	@25	pet.point		@142	@139	@7058:anchor_point	@5145			@3295,5145,139,259,5064,1069,25,1069,259|@518
+@7026	@142	@25	auras3.perUnit.pet.layout.buffAnchor		@1514	@139	@7037:lane%2Ebuff%2Elayout%2Eanchor	@8	@5080	@7045	@5064,1069,8,3295,1519,27,15,148,139,7,25,6,5085,1069,148,5155|@522
+@7026	@142	@25	auras3.perUnit.pet.layout.debuffAnchor		@1536	@139	@7037:lane%2Edebuff%2Elayout%2Eanchor	@8	@5080	@7046	@5064,1069,8,3295,1519,27,22,148,139,21,25,6,5085,1069,148,5157|@522
+@7026	@142	@25	auras3.perUnit.pet.layoutShared.buffCooldownTextAnchor		@1514	@139	@7049:lane%2Ebuff%2Eauras3-cooldown-anchor	@7047	@5080	@7048	@5064,1069,8,9,27,15,6,904,139,7,25,6,5085,1069,5161,5162|@523
+@7026	@142	@25	auras3.perUnit.pet.layoutShared.buffStackCountAnchor		@1514	@139	@7049:lane%2Ebuff%2Estack-anchor	@7050	@5080	@7051	@5064,1069,8,9,27,15,1314,139,7,25,6,5085,1069,5161,5165|@524
+@7026	@142	@25	auras3.perUnit.pet.layoutShared.debuffCooldownTextAnchor		@1536	@139	@7049:lane%2Edebuff%2Eauras3-cooldown-anchor	@7052	@5080	@7053	@5064,1069,8,9,27,22,6,904,139,21,25,6,5085,1069,5161,5168|@523
+@7026	@142	@25	auras3.perUnit.pet.layoutShared.debuffStackCountAnchor		@1536	@139	@7049:lane%2Edebuff%2Estack-anchor	@7054	@5080	@7055	@5064,1069,8,9,27,22,1314,139,21,25,6,5085,1069,5161,5171|@524
+@7026	@142	@25	pet.nameTextAnchor		@5141	@139	@7057:name%2Eanchor	@138	@2059	@7056	@3295,138,975,139,975,2594,326,112,5064,1069,25,1069,5144|@518
+@7026	@142	@25	pet.point		@142	@139	@7058:anchor_point	@5145			@3295,5145,139,259,5064,1069,25,1069,259|@519
 @7026	@2220	@1395	pet.offsetX		@142	@2221	@7058:offsetx	@5145			@5064,1069,3295,5145,2223,139,139,524,1395,1069,2223|@80
 @7026	@2224	@1395	pet.offsetY		@142	@2225	@7058:offsety	@5145			@5064,1069,3295,5145,2227,139,139,532,1395,1069,2227|@80
 @7026	@5172	@25			@5108	@5173	@7039:anchortarget	@5110	@5111	@7059	@5064,1069,3295,184,238,5175,184,226,139,158,25|@1
 @7026	@5176	@62			@5108	@5177	@7039:motionspeed	@5110	@5111	@7060	@5064,1069,3295,184,238,5179,184,226,164,5180,62|@1
 @7026	@5181	@3			@5088	@5182	@7034:filters%2Edispellableany	@8	@5080	@7061	@5064,1069,8,51,1569,1690,5184,51,1569,226,5185,5186,252,3|@1
-@7026	@2228	@25	pet.anchorToUnitframe		@142	@2229	@7058:anchor_to	@5145			@3295,5145,139,158,2232,158,5064,1069,25,1069,5196|@749
+@7026	@2228	@25	pet.anchorToUnitframe		@142	@2229	@7058:anchor_to	@5145			@3295,5145,139,158,2232,158,5064,1069,25,1069,5196|@750
 @7026	@2233	@25	pet.portraitDetachedTo		@1126	@2234	@7029:portraitdetachedto	@1128	@2059	@7062	@3295,1128,2236,2232,158,16,259,5064,1069,25,1069,2236|@162
 @7026	@5198	@25			@5088	@5199	@7034:setup%2Eaura-type	@8	@5080	@7063	@5064,1069,8,51,1569,620,12,252,51,1569,226,25|@1
-@7026	@2004	@62	pet.hpBgAlpha		@5205	@183	@7065:hpbgalpha	@2245	@5206	@7064	@3295,2245,2248,151,171,183,5064,1069,62,1069,2248|@527
-@7026	@2004	@62	pet.powerBarBgAlpha		@5205	@183	@7065:powerbarbgalpha	@2245	@5206	@7066	@3295,2245,5210,151,171,183,5064,1069,62,1069,5210|@528
-@7026	@2249	@25	pet.portraitBgColorMode		@1126	@2250	@7029:portraitbgcolormode	@1128	@2059	@7067	@3295,1128,2252,183,224,5064,1069,25,1069,2252|@529
-@7026	@2253	@62	pet.portraitBgAlpha		@1126	@2254	@7029:portraitbgalpha	@1128	@2059	@7068	@3295,1128,5213,183,171,5064,1069,62,1069,5213|@530
-@7026	@5214	@25			@5088	@5215	@7034:appearance%2Eduration-display	@5216	@5080	@7069	@5064,1069,8,51,1569,10,1454,486,51,1569,226,151,486,25|@531
-@7026	@5218	@25			@5088	@5219	@7034:appearance%2Eduration-direction	@5216	@5080	@7070	@5064,1069,8,51,1569,10,1454,732,51,1569,226,151,315,25|@531
-@7026	@5221	@62			@5088	@5222	@7034:appearance%2Edurationbarheight	@5216	@5080	@7071	@5064,1069,8,51,1569,10,1680,51,1569,226,151,288,62|@532
-@7026	@5224	@25			@5088	@5225	@7034:appearance%2Eduration-position	@5216	@5080	@7072	@5064,1069,8,51,1569,10,1454,569,51,1569,226,151,569,25|@531
+@7026	@2004	@62	pet.hpBgAlpha		@5205	@183	@7065:hpbgalpha	@2245	@5206	@7064	@3295,2245,2248,151,171,183,5064,1069,62,1069,2248|@528
+@7026	@2004	@62	pet.powerBarBgAlpha		@5205	@183	@7065:powerbarbgalpha	@2245	@5206	@7066	@3295,2245,5210,151,171,183,5064,1069,62,1069,5210|@529
+@7026	@2249	@25	pet.portraitBgColorMode		@1126	@2250	@7029:portraitbgcolormode	@1128	@2059	@7067	@3295,1128,2252,183,224,5064,1069,25,1069,2252|@530
+@7026	@2253	@62	pet.portraitBgAlpha		@1126	@2254	@7029:portraitbgalpha	@1128	@2059	@7068	@3295,1128,5213,183,171,5064,1069,62,1069,5213|@531
+@7026	@5214	@25			@5088	@5215	@7034:appearance%2Eduration-display	@5216	@5080	@7069	@5064,1069,8,51,1569,10,1454,486,51,1569,226,151,486,25|@532
+@7026	@5218	@25			@5088	@5219	@7034:appearance%2Eduration-direction	@5216	@5080	@7070	@5064,1069,8,51,1569,10,1454,732,51,1569,226,151,315,25|@532
+@7026	@5221	@62			@5088	@5222	@7034:appearance%2Edurationbarheight	@5216	@5080	@7071	@5064,1069,8,51,1569,10,1680,51,1569,226,151,288,62|@533
+@7026	@5224	@25			@5088	@5225	@7034:appearance%2Eduration-position	@5216	@5080	@7072	@5064,1069,8,51,1569,10,1454,569,51,1569,226,151,569,25|@532
 @7026	@5227	@3			@5088	@5228	@7034:filters%2Ebigdefensive	@8	@5080	@7073	@5064,1069,8,51,1569,1690,5230,51,1569,226,5231,5232,3|@1
 @7026	@5233	@563	pet.portraitBlizzardDirection		@1126	@5234	@7029:portraitblizzarddirection	@1128	@5135	@7074	@5064,1069,3295,1128,5236,11,1128,5237,16,732,5238,1995,2170,2024,317,316,472,563,1069,5236|@1
 @7026	@2272	@25	pet.portraitBorderStyle		@1126	@71	@7029:portraitborderstyle	@1128	@2059	@7075	@3295,1128,2274,71,5064,1069,25,1069,2274|@170
@@ -13417,193 +13419,193 @@ Search.StaticIndexBlob = [==[
 @7026	@1560	@32	menu.auraLists		@1514	@1561	@7080:card				@12,1563,1564,7,15,1522,5064,1069,32,56,1565|@1
 @7026	@5252	@3			@5088	@5253	@7034:filters%2Ecancelable	@8	@5080	@7081	@5064,1069,8,51,1569,1690,5253,51,1569,226,3|@1
 @7026	@5262	@563			@857	@5263	@7057:hp%2Eslot%2Eabsorb	@138	@2059	@7082	@5064,1069,3295,138,147,213,2197,150,138,212,2197,563|@1
-@7026	@859	@62			@857	@860	@7057:hp%2Eslot%2Esize	@138	@2059	@7083	@5064,1069,3295,138,147,213,112,150,138,212,326,112,62|@537
-@7026	@859	@62			@5266	@860	@7057:power%2Eslot%2Esize	@138	@2059	@7084	@5064,1069,3295,138,157,213,112,157,138,212,326,112,62|@537
-@7026	@5268	@25			@857	@5269	@7057:hp%2Eslot%2Emode	@138	@2059	@7085	@5064,1069,3295,138,147,213,339,150,138,212,147,653,5271,25|@538
-@7026	@5272	@3			@857	@5273	@7057:hp%2Eslot%2Ehide_percent	@138	@2059	@7086	@5064,1069,3295,138,147,213,14,376,150,138,212,14,378,3|@539
-@7026	@5272	@3			@5266	@5273	@7057:power%2Eslot%2Ehide_percent	@138	@2059	@7087	@5064,1069,3295,138,157,213,14,376,157,138,212,14,378,3|@539
-@7026	@5276	@25			@5266	@5277	@7057:power%2Eslot%2Emode	@138	@2059	@7088	@5064,1069,3295,138,157,213,339,157,138,212,157,653,5271,25|@538
-@7026	@5279	@3			@5108	@5280	@7039:healthlowalphaenabled	@5110	@5111	@7089	@5064,1069,3295,184,238,5282,184,226,223,171,1284,222,3|@540
-@7026	@2296	@3	pet.powerChunkedFill		@215	@2297	@7079:powerchunkedfill	@5247			@3295,157,2299,157,151,2300,157,2301,5064,1069,3,1069,2299|@541
-@7026	@866	@3	pet.showClassTextIndicator		@866	@867	@7031:indicator%2Eclasstext	@5072	@5073	@7090	@5064,1069,3295,768,833,5284,140,138,3,1069,868|@542
+@7026	@859	@62			@857	@860	@7057:hp%2Eslot%2Esize	@138	@2059	@7083	@5064,1069,3295,138,147,213,112,150,138,212,326,112,62|@538
+@7026	@859	@62			@5266	@860	@7057:power%2Eslot%2Esize	@138	@2059	@7084	@5064,1069,3295,138,157,213,112,157,138,212,326,112,62|@538
+@7026	@5268	@25			@857	@5269	@7057:hp%2Eslot%2Emode	@138	@2059	@7085	@5064,1069,3295,138,147,213,339,150,138,212,147,653,5271,25|@539
+@7026	@5272	@3			@857	@5273	@7057:hp%2Eslot%2Ehide_percent	@138	@2059	@7086	@5064,1069,3295,138,147,213,14,376,150,138,212,14,378,3|@540
+@7026	@5272	@3			@5266	@5273	@7057:power%2Eslot%2Ehide_percent	@138	@2059	@7087	@5064,1069,3295,138,157,213,14,376,157,138,212,14,378,3|@540
+@7026	@5276	@25			@5266	@5277	@7057:power%2Eslot%2Emode	@138	@2059	@7088	@5064,1069,3295,138,157,213,339,157,138,212,157,653,5271,25|@539
+@7026	@5279	@3			@5108	@5280	@7039:healthlowalphaenabled	@5110	@5111	@7089	@5064,1069,3295,184,238,5282,184,226,223,171,1284,222,3|@541
+@7026	@2296	@3	pet.powerChunkedFill		@215	@2297	@7079:powerchunkedfill	@5247			@3295,157,2299,157,151,2300,157,2301,5064,1069,3,1069,2299|@542
+@7026	@866	@3	pet.showClassTextIndicator		@866	@867	@7031:indicator%2Eclasstext	@5072	@5073	@7090	@5064,1069,3295,768,833,5284,140,138,3,1069,868|@543
 @7026	@2302	@25	pet.portraitClassStyle		@1126	@2303	@7029:portraitclassstyle	@1128	@2059	@7091	@3295,1128,2305,140,1128,9,5064,1069,25,1069,2305|@175
-@7026	@2306	@32	pet.anchorFrameName		@142	@2307	@7058:custom%2Eclear	@5145			@5064,1069,3295,5145,51,2307,139,32,1069,5286|@543
-@7026	@5287	@3			@5088	@5288	@7034:reminder%2Eclick-cast	@5289	@5080	@7092	@5064,1069,8,51,1569,5291,1409,853,51,1569,226,1409,2908,28,158,853,2908,1310,3|@544
+@7026	@2306	@32	pet.anchorFrameName		@142	@2307	@7058:custom%2Eclear	@5145			@5064,1069,3295,5145,51,2307,139,32,1069,5286|@544
+@7026	@5287	@3			@5088	@5288	@7034:reminder%2Eclick-cast	@5289	@5080	@7092	@5064,1069,8,51,1569,5291,1409,853,51,1569,226,1409,2908,28,158,853,2908,1310,3|@545
 @7026	@2315	@3	pet.portraitClickable		@1126	@2316	@7029:portraitclickable	@1128	@5135	@7093	@3295,1128,2318,2319,1128,5064,1069,3,1069,2318|@1
 @7026	@5293	@3			@5108	@5294	@7039:roundedclip	@5110	@5111	@7094	@5064,1069,3295,184,238,5296,184,226,5297,158,3430,16,3|@1
-@7026	@4146	@224			@5088	@224	@7034:effect%2Ecolor	@5298	@5080	@7095	@5064,1069,8,51,1569,614,224,51,1569,226|@545
-@7026	@5300	@25			@5108	@5301	@7039:healthabovemode	@5110	@5111	@7096	@5064,1069,3295,184,238,5303,184,226,224,2907,222,25|@546
-@7026	@5304	@25			@5108	@5305	@7039:colormode	@5110	@5111	@7097	@5064,1069,3295,184,238,5307,184,226,224,339,25|@547
+@7026	@4146	@224			@5088	@224	@7034:effect%2Ecolor	@5298	@5080	@7095	@5064,1069,8,51,1569,614,224,51,1569,226|@546
+@7026	@5300	@25			@5108	@5301	@7039:healthabovemode	@5110	@5111	@7096	@5064,1069,3295,184,238,5303,184,226,224,2907,222,25|@547
+@7026	@5304	@25			@5108	@5305	@7039:colormode	@5110	@5111	@7097	@5064,1069,3295,184,238,5307,184,226,224,339,25|@548
 @7026	@5308	@25			@5108	@5309	@7039:combat_state	@5110	@5111	@7098	@5064,1069,3295,184,238,400,301,184,226,25|@1
 @7026	@5311	@1395			@5088	@5312	@7034:setup%2Ename	@8	@5080	@7099	@5064,1069,8,51,1569,620,975,51,1569,226,1569,975,1395|@1
-@7026	@1580	@3	auras3.perUnit.pet.layoutShared.buffShowCooldownSwipe		@1514	@1581	@7049:lane%2Ebuff%2Eshowcooldownswipe	@7100	@5080	@7101	@5064,1069,8,9,27,15,1583,7,904,1584,3,6,5085,1069,5161,5316|@548
-@7026	@1580	@3	auras3.perUnit.pet.layoutShared.debuffShowCooldownSwipe		@1536	@1581	@7049:lane%2Edebuff%2Eshowcooldownswipe	@7102	@5080	@7103	@5064,1069,8,9,27,22,1583,21,904,1584,3,6,5085,1069,5161,5319|@548
-@7026	@1588	@62			@5088	@1589	@7034:appearance%2Ecooldownx	@5320	@5080	@7104	@5064,1069,8,51,1569,10,1593,51,1569,226,904,524,62|@531
-@7026	@1599	@62			@5088	@1600	@7034:appearance%2Ecooldowny	@5320	@5080	@7105	@5064,1069,8,51,1569,10,1602,51,1569,226,904,532,62|@531
-@7026	@901	@25			@5088	@903	@7034:appearance%2Ecooldown-anchor	@5320	@5080	@7106	@5064,1069,8,51,1569,10,904,139,51,1569,226,25|@531
-@7026	@5324	@62			@5088	@5325	@7034:appearance%2Ecooldownsize	@5320	@5080	@7107	@5064,1069,8,51,1569,10,1579,51,1569,226,904,112,62|@531
-@7026	@5327	@3			@5088	@1581	@7034:appearance%2Ecooldown-swipe	@5320	@5080	@7108	@5064,1069,8,51,1569,10,904,1584,51,1569,226,3|@531
+@7026	@1580	@3	auras3.perUnit.pet.layoutShared.buffShowCooldownSwipe		@1514	@1581	@7049:lane%2Ebuff%2Eshowcooldownswipe	@7100	@5080	@7101	@5064,1069,8,9,27,15,1583,7,904,1584,3,6,5085,1069,5161,5316|@549
+@7026	@1580	@3	auras3.perUnit.pet.layoutShared.debuffShowCooldownSwipe		@1536	@1581	@7049:lane%2Edebuff%2Eshowcooldownswipe	@7102	@5080	@7103	@5064,1069,8,9,27,22,1583,21,904,1584,3,6,5085,1069,5161,5319|@549
+@7026	@1588	@62			@5088	@1589	@7034:appearance%2Ecooldownx	@5320	@5080	@7104	@5064,1069,8,51,1569,10,1593,51,1569,226,904,524,62|@532
+@7026	@1599	@62			@5088	@1600	@7034:appearance%2Ecooldowny	@5320	@5080	@7105	@5064,1069,8,51,1569,10,1602,51,1569,226,904,532,62|@532
+@7026	@901	@25			@5088	@903	@7034:appearance%2Ecooldown-anchor	@5320	@5080	@7106	@5064,1069,8,51,1569,10,904,139,51,1569,226,25|@532
+@7026	@5324	@62			@5088	@5325	@7034:appearance%2Ecooldownsize	@5320	@5080	@7107	@5064,1069,8,51,1569,10,1579,51,1569,226,904,112,62|@532
+@7026	@5327	@3			@5088	@1581	@7034:appearance%2Ecooldown-swipe	@5320	@5080	@7108	@5064,1069,8,51,1569,10,904,1584,51,1569,226,3|@532
 @7026	@5333	@32			@5334	@5335	@7109:open				@3462,5064,1069,3295,1617,35,1617,158,1618,32|@1
 @7026	@5337	@3			@5088	@5338	@7034:filters%2Ecrowdcontrol	@8	@5080	@7110	@5064,1069,8,51,1569,1690,5340,51,1569,226,5341,5342,3|@1
 @7026	@5343	@3			@5108	@5344	@7039:current_target_only	@5110	@5111	@7111	@5064,1069,3295,184,238,1961,635,1234,184,226,3|@1
-@7026	@2327	@1395	pet.anchorFrameName		@142	@2328	@7058:custom%2Evalue	@5145			@5064,1069,3295,5145,51,653,139,51,139,16,1395,1069,5286|@550
+@7026	@2327	@1395	pet.anchorFrameName		@142	@2328	@7058:custom%2Evalue	@5145			@5064,1069,3295,5145,51,653,139,51,139,16,1395,1069,5286|@551
 @7026	@5346	@1395			@5108	@5347	@7039:customtexturepath	@5110	@5111	@7112	@5064,1069,3295,184,238,5349,184,226,51,184,5350,1395|@1
-@7026	@909	@3	pet.statusDNDTextEnabled		@909	@910	@7031:indicator%2Estatusdndtext	@5072	@5073	@7113	@5064,1069,3295,768,833,2055,912,138,3,1069,913|@511
-@7026	@929	@3	pet.statusDeadTextEnabled		@929	@930	@7031:indicator%2Estatustext	@5072	@5073	@7114	@5064,1069,3295,768,833,2065,931,932,138,3,1069,933|@511
-@7026	@949	@3	pet.healthTextDecimals		@857	@950	@7057:hp%2Edecimals	@138	@2059	@7115	@3295,138,147,951,150,138,952,376,5064,1069,3,1069,953|@551
-@7026	@275	@25	pet.hpTextSeparator		@857	@276	@7057:hp%2Eseparator	@138	@2059	@7116	@3295,138,147,673,150,138,276,5064,1069,25,1069,5355|@552
-@7026	@275	@25	pet.powerTextSeparator		@5266	@276	@7057:power%2Eseparator	@138	@2059	@7117	@3295,138,157,673,157,138,276,5064,1069,25,1069,283|@552
+@7026	@909	@3	pet.statusDNDTextEnabled		@909	@910	@7031:indicator%2Estatusdndtext	@5072	@5073	@7113	@5064,1069,3295,768,833,2055,912,138,3,1069,913|@512
+@7026	@929	@3	pet.statusDeadTextEnabled		@929	@930	@7031:indicator%2Estatustext	@5072	@5073	@7114	@5064,1069,3295,768,833,2065,931,932,138,3,1069,933|@512
+@7026	@949	@3	pet.healthTextDecimals		@857	@950	@7057:hp%2Edecimals	@138	@2059	@7115	@3295,138,147,951,150,138,952,376,5064,1069,3,1069,953|@552
+@7026	@275	@25	pet.hpTextSeparator		@857	@276	@7057:hp%2Eseparator	@138	@2059	@7116	@3295,138,147,673,150,138,276,5064,1069,25,1069,5355|@553
+@7026	@275	@25	pet.powerTextSeparator		@5266	@276	@7057:power%2Eseparator	@138	@2059	@7117	@3295,138,157,673,157,138,276,5064,1069,25,1069,283|@553
 @7026	@2354	@3	pet.powerBarDetached		@215	@2355	@7079:detached	@5247			@3295,157,156,157,151,2357,1465,16,5064,1069,3,1069,293|@20
 @7026	@2358	@62	pet.detachedPowerBarHeight		@215	@2359	@7079:detachedpowerbarheight	@5247			@3295,157,289,157,151,156,151,288,5064,1069,62,1069,289|@1
-@7026	@2361	@62	pet.detachedPowerBarFrameLevelOffset		@215	@2362	@7079:detachedpowerbarframeleveloffset	@5247			@3295,157,557,157,151,156,151,238,1650,1651,5064,1069,62,1069,557|@553
+@7026	@2361	@62	pet.detachedPowerBarFrameLevelOffset		@215	@2362	@7079:detachedpowerbarframeleveloffset	@5247			@3295,157,557,157,151,156,151,238,1650,1651,5064,1069,62,1069,557|@554
 @7026	@2364	@62	pet.detachedPowerBarWidth		@215	@2365	@7079:detachedpowerbarwidth	@5247			@3295,157,606,157,151,156,151,269,5064,1069,62,1069,606|@1
-@7026	@1619	@25	auras3.perUnit.pet.layoutShared.debuffTypeBorderMode		@1536	@1621	@7049:lane%2Edebuff%2Eauras3-debuff-type-border-mode	@7102	@5080	@7118	@5064,1069,8,9,27,22,6,22,252,71,339,21,1624,252,71,25,6,5085,1069,5161,5365|@557
+@7026	@1619	@25	auras3.perUnit.pet.layoutShared.debuffTypeBorderMode		@1536	@1621	@7049:lane%2Edebuff%2Eauras3-debuff-type-border-mode	@7102	@5080	@7118	@5064,1069,8,9,27,22,6,22,252,71,339,21,1624,252,71,25,6,5085,1069,5161,5365|@558
 @7026	@1625	@25			@5088	@486	@7034:reminder%2Eenabled	@8	@5080	@7119	@5064,1069,8,51,1569,5291,232,51,1569,226,486,25|@1
-@7026	@1625	@25	auras3.perUnit.pet.layoutShared.buffDurationBarDisplay		@1514	@486	@7049:lane%2Ebuff%2Eauras3-duration-bar-display	@7120	@5080	@7121	@5064,1069,8,9,27,15,6,1454,151,486,7,25,6,5085,1069,5161,5369|@558
-@7026	@1625	@25	auras3.perUnit.pet.layoutShared.debuffDurationBarDisplay		@1536	@486	@7049:lane%2Edebuff%2Eauras3-duration-bar-display	@7122	@5080	@7123	@5064,1069,8,9,27,22,6,1454,151,486,21,25,6,5085,1069,5161,5372|@558
+@7026	@1625	@25	auras3.perUnit.pet.layoutShared.buffDurationBarDisplay		@1514	@486	@7049:lane%2Ebuff%2Eauras3-duration-bar-display	@7120	@5080	@7121	@5064,1069,8,9,27,15,6,1454,151,486,7,25,6,5085,1069,5161,5369|@559
+@7026	@1625	@25	auras3.perUnit.pet.layoutShared.debuffDurationBarDisplay		@1536	@486	@7049:lane%2Edebuff%2Eauras3-duration-bar-display	@7122	@5080	@7123	@5064,1069,8,9,27,22,6,1454,151,486,21,25,6,5085,1069,5161,5372|@559
 @7026	@3456	@32			@5108	@2496	@7039:gradient_direction%2Edown	@5110	@5111	@7124	@5064,1069,3295,184,238,3457,732,2496,184,226,32|@1
-@7026	@5378	@25	pet.portraitDragonLayer		@1126	@5379	@7029:portraitdragonlayer	@1128	@5135	@7125	@3295,1128,5381,5138,5382,657,5064,1069,25,1069,5381|@560
-@7026	@5383	@62	pet.portraitDragonX		@1126	@5384	@7029:portraitdragonx	@1128	@5135	@7126	@3295,1128,5386,5138,2560,3044,5064,1069,62,1069,5386|@561
+@7026	@5378	@25	pet.portraitDragonLayer		@1126	@5379	@7029:portraitdragonlayer	@1128	@5135	@7125	@3295,1128,5381,5138,5382,657,5064,1069,25,1069,5381|@561
+@7026	@5383	@62	pet.portraitDragonX		@1126	@5384	@7029:portraitdragonx	@1128	@5135	@7126	@3295,1128,5386,5138,2560,3044,5064,1069,62,1069,5386|@562
 @7026	@5387	@62	pet.portraitDragonLevel		@1126	@5388	@7029:portraitdragonlevel	@1128	@5135	@7127	@3295,1128,5390,5138,237,2907,1128,5064,1069,62,1069,5390|@1
-@7026	@5391	@62	pet.portraitDragonScale		@1126	@5392	@7029:portraitdragonscale	@1128	@5135	@7128	@3295,1128,5394,5138,112,5064,1069,62,1069,5394|@562
-@7026	@5395	@62	pet.portraitDragonY		@1126	@5396	@7029:portraitdragony	@1128	@5135	@7129	@3295,1128,5398,5138,2999,3044,5064,1069,62,1069,5398|@563
-@7026	@1637	@3	auras3.perUnit.pet.layoutShared.buffShowDurationBar		@1514	@1638	@7049:lane%2Ebuff%2Eshowdurationbar	@7120	@5080	@7130	@5064,1069,8,9,27,15,1640,7,1454,151,3,6,5085,1069,5161,5400|@564
-@7026	@1637	@3	auras3.perUnit.pet.layoutShared.debuffShowDurationBar		@1536	@1638	@7049:lane%2Edebuff%2Eshowdurationbar	@7122	@5080	@7131	@5064,1069,8,9,27,22,1640,21,1454,151,3,6,5085,1069,5161,5402|@564
-@7026	@5403	@3			@5088	@1638	@7034:appearance%2Eduration-bar	@5216	@5080	@7132	@5064,1069,8,51,1569,10,1454,151,51,1569,226,3|@531
+@7026	@5391	@62	pet.portraitDragonScale		@1126	@5392	@7029:portraitdragonscale	@1128	@5135	@7128	@3295,1128,5394,5138,112,5064,1069,62,1069,5394|@563
+@7026	@5395	@62	pet.portraitDragonY		@1126	@5396	@7029:portraitdragony	@1128	@5135	@7129	@3295,1128,5398,5138,2999,3044,5064,1069,62,1069,5398|@564
+@7026	@1637	@3	auras3.perUnit.pet.layoutShared.buffShowDurationBar		@1514	@1638	@7049:lane%2Ebuff%2Eshowdurationbar	@7120	@5080	@7130	@5064,1069,8,9,27,15,1640,7,1454,151,3,6,5085,1069,5161,5400|@565
+@7026	@1637	@3	auras3.perUnit.pet.layoutShared.debuffShowDurationBar		@1536	@1638	@7049:lane%2Edebuff%2Eshowdurationbar	@7122	@5080	@7131	@5064,1069,8,9,27,22,1640,21,1454,151,3,6,5085,1069,5161,5402|@565
+@7026	@5403	@3			@5088	@1638	@7034:appearance%2Eduration-bar	@5216	@5080	@7132	@5064,1069,8,51,1569,10,1454,151,51,1569,226,3|@532
 @7026	@5405	@62			@5108	@5406	@7039:edgesoftness	@5110	@5111	@7133	@5064,1069,3295,184,238,5408,184,226,1971,2783,62|@1
-@7026	@1647	@25			@5088	@614	@7034:effect%2Etype	@5298	@5080	@7134	@5064,1069,8,51,1569,614,252,51,1569,226,25|@545
+@7026	@1647	@25			@5088	@614	@7034:effect%2Etype	@5298	@5080	@7134	@5064,1069,8,51,1569,614,252,51,1569,226,25|@546
 @7026	@5410	@62			@5108	@5411	@7039:motionstrength	@5110	@5111	@7135	@5064,1069,3295,184,238,5413,184,226,614,3288,62|@1
-@7026	@5414	@3	pet.portraitBlizzardElite		@1126	@5415	@7029:portraitblizzardelite	@1128	@5135	@7136	@3295,1128,5417,956,2594,957,5138,5064,1069,3,1069,5417|@565
+@7026	@5414	@3	pet.portraitBlizzardElite		@1126	@5415	@7029:portraitblizzardelite	@1128	@5135	@7136	@3295,1128,5417,956,2594,957,5138,5064,1069,3,1069,5417|@566
 @7026	@2368	@3	pet.embedPowerBarIntoHealth		@215	@2369	@7079:embedpowerbarintohealth	@5247			@3295,157,2371,157,151,2372,2373,150,5064,1069,3,1069,2371|@20
-@7026	@2374	@32	pet.enabled		@5188	@1447	@7027:enable_now	@5062			@5064,1069,3295,2270,1447,2979,2192,16,32,1069,232|@566
-@7026	@2374	@3	pet.enabled		@5188	@1447	@7027:enabled	@5062			@3295,2270,232,2192,16,1447,5064,1069,3,1069,232|@567
+@7026	@2374	@32	pet.enabled		@5188	@1447	@7027:enable_now	@5062			@5064,1069,3295,2270,1447,2979,2192,16,32,1069,232|@567
+@7026	@2374	@3	pet.enabled		@5188	@1447	@7027:enabled	@5062			@3295,2270,232,2192,16,1447,5064,1069,3,1069,232|@568
 @7026	@5431	@3	pet.rangeFadeEnabled		@2533	@5432	@7041:enabled	@5125			@3295,1448,2206,232,397,1447,1448,2206,5064,1069,3,1069,2825|@1
 @7026	@5433	@3			@5088	@232	@7034:setup%2Eenabled	@8	@5080	@7137	@5064,1069,8,51,1569,620,232,51,1569,226,3|@1
 @7026	@5436	@3			@5088	@5437	@7034:filters%2Eexternaldefensive	@8	@5080	@7138	@5064,1069,8,51,1569,1690,5439,51,1569,226,2658,5232,3|@1
 @7026	@2398	@3	pet.oocFadeEnabled		@5205	@2399	@7065:ooc_fade_enabled	@2245	@5206	@7139	@3295,2245,419,2206,232,151,171,2206,16,398,399,400,5064,1069,3,1069,2401|@1
-@7026	@5441	@62	pet.hpTextMouseoverFadeIn		@857	@5442	@7057:hp%2Emouseover%2Efadein	@138	@2059	@7140	@3295,138,147,3522,5444,150,138,2206,1174,1283,5064,1069,62,1069,5445|@572
-@7026	@5441	@62	pet.nameTextMouseoverFadeIn		@5141	@5442	@7057:name%2Emouseover%2Efadein	@138	@2059	@7141	@3295,138,975,3522,5444,975,2594,326,112,2206,1174,1283,5064,1069,62,1069,5447|@572
-@7026	@5441	@62	pet.powerTextMouseoverFadeIn		@5266	@5442	@7057:power%2Emouseover%2Efadein	@138	@2059	@7142	@3295,138,157,3522,5444,157,138,2206,1174,1283,5064,1069,62,1069,5449|@572
+@7026	@5441	@62	pet.hpTextMouseoverFadeIn		@857	@5442	@7057:hp%2Emouseover%2Efadein	@138	@2059	@7140	@3295,138,147,3522,5444,150,138,2206,1174,1283,5064,1069,62,1069,5445|@573
+@7026	@5441	@62	pet.nameTextMouseoverFadeIn		@5141	@5442	@7057:name%2Emouseover%2Efadein	@138	@2059	@7141	@3295,138,975,3522,5444,975,2594,326,112,2206,1174,1283,5064,1069,62,1069,5447|@573
+@7026	@5441	@62	pet.powerTextMouseoverFadeIn		@5266	@5442	@7057:power%2Emouseover%2Efadein	@138	@2059	@7142	@3295,138,157,3522,5444,157,138,2206,1174,1283,5064,1069,62,1069,5449|@573
 @7026	@2402	@3	pet.fadeInOnShow		@5205	@2403	@7065:fade_in_on_show	@2245	@5206	@7143	@3295,2245,2206,1174,43,830,151,171,2206,1174,431,2133,5064,1069,3,1069,2405|@1
-@7026	@5451	@62	pet.hpTextMouseoverFadeOut		@857	@5452	@7057:hp%2Emouseover%2Efadeout	@138	@2059	@7144	@3295,138,147,3522,5454,150,138,2206,398,1283,5064,1069,62,1069,5455|@573
-@7026	@5451	@62	pet.nameTextMouseoverFadeOut		@5141	@5452	@7057:name%2Emouseover%2Efadeout	@138	@2059	@7145	@3295,138,975,3522,5454,975,2594,326,112,2206,398,1283,5064,1069,62,1069,5457|@573
-@7026	@5451	@62	pet.powerTextMouseoverFadeOut		@5266	@5452	@7057:power%2Emouseover%2Efadeout	@138	@2059	@7146	@3295,138,157,3522,5454,157,138,2206,398,1283,5064,1069,62,1069,5459|@573
-@7026	@1652	@25	auras3.perUnit.pet.layoutShared.buffDurationBarDirection		@1514	@1653	@7049:lane%2Ebuff%2Eauras3-duration-bar-direction	@7120	@5080	@7147	@5064,1069,8,9,27,15,6,1454,151,732,7,315,339,25,6,5085,1069,5161,5461|@574
-@7026	@1652	@25	auras3.perUnit.pet.layoutShared.debuffDurationBarDirection		@1536	@1653	@7049:lane%2Edebuff%2Eauras3-duration-bar-direction	@7122	@5080	@7148	@5064,1069,8,9,27,22,6,1454,151,732,21,315,339,25,6,5085,1069,5161,5463|@574
+@7026	@5451	@62	pet.hpTextMouseoverFadeOut		@857	@5452	@7057:hp%2Emouseover%2Efadeout	@138	@2059	@7144	@3295,138,147,3522,5454,150,138,2206,398,1283,5064,1069,62,1069,5455|@574
+@7026	@5451	@62	pet.nameTextMouseoverFadeOut		@5141	@5452	@7057:name%2Emouseover%2Efadeout	@138	@2059	@7145	@3295,138,975,3522,5454,975,2594,326,112,2206,398,1283,5064,1069,62,1069,5457|@574
+@7026	@5451	@62	pet.powerTextMouseoverFadeOut		@5266	@5452	@7057:power%2Emouseover%2Efadeout	@138	@2059	@7146	@3295,138,157,3522,5454,157,138,2206,398,1283,5064,1069,62,1069,5459|@574
+@7026	@1652	@25	auras3.perUnit.pet.layoutShared.buffDurationBarDirection		@1514	@1653	@7049:lane%2Ebuff%2Eauras3-duration-bar-direction	@7120	@5080	@7147	@5064,1069,8,9,27,15,6,1454,151,732,7,315,339,25,6,5085,1069,5161,5461|@575
+@7026	@1652	@25	auras3.perUnit.pet.layoutShared.debuffDurationBarDirection		@1536	@1653	@7049:lane%2Edebuff%2Eauras3-duration-bar-direction	@7122	@5080	@7148	@5064,1069,8,9,27,22,6,1454,151,732,21,315,339,25,6,5085,1069,5161,5463|@575
 @7026	@2411	@3	pet.portraitFillBorder		@1126	@2412	@7029:portraitfillborder	@1128	@2059	@7149	@3295,1128,2414,315,71,2373,16,346,5064,1069,3,1069,2414|@1
-@7026	@5465	@25	pet.verticalFillBars		@3609	@5466	@7027:fill_direction	@5062			@3295,2270,315,732,150,151,5064,1069,25,1069,5467|@575
-@7026	@2415	@25	pet.healthEdgeStyle		@3609	@2417	@7027:health_edge_style	@5062			@3295,2270,150,1971,9,150,151,315,1971,5064,1069,25,1069,2419|@576
+@7026	@5465	@25	pet.verticalFillBars		@3609	@5466	@7027:fill_direction	@5062			@3295,2270,315,732,150,151,5064,1069,25,1069,5467|@576
+@7026	@2415	@25	pet.healthEdgeStyle		@3609	@2417	@7027:health_edge_style	@5062			@3295,2270,150,1971,9,150,151,315,1971,5064,1069,25,1069,2419|@577
 @7026	@5468	@3			@5088	@1690	@7034:filters%2Eenabled	@8	@5080	@7150	@5064,1069,8,51,1569,1690,232,51,1569,226,3|@1
 @7026	@5470	@3	pet.portraitDragonFlip		@1126	@5471	@7029:portraitdragonflip	@1128	@5135	@7151	@3295,1128,5473,5474,5138,317,158,316,5064,1069,3,1069,5473|@1
 @7026	@5475	@3	pet.portraitFlip		@1126	@5476	@7029:portraitflip	@1128	@5135	@7152	@3295,1128,5478,5474,1128,317,158,316,5064,1069,3,1069,5478|@1
 @7026	@5479	@3			@5108	@5480	@7039:followframealpha	@5110	@5111	@7153	@5064,1069,3295,184,238,5482,184,226,4286,16,2245,3|@1
-@7026	@5483	@3	pet.useBlizzardFrame		@5188	@5484	@7027:force_blizzard_frame	@5062			@3295,2270,5485,11,16,2192,16,5485,11,16,43,5064,1069,3,1069,5486|@577
-@7026	@2420	@62	pet.hpBarAlpha		@5205	@332	@7065:hpbaralpha	@2245	@5206	@7154	@3295,2245,2422,151,171,332,5064,1069,62,1069,2422|@578
-@7026	@2420	@62	pet.powerBarAlpha		@5205	@332	@7065:powerbaralpha	@2245	@5206	@7155	@3295,2245,5489,151,171,332,5064,1069,62,1069,5489|@579
+@7026	@5483	@3	pet.useBlizzardFrame		@5188	@5484	@7027:force_blizzard_frame	@5062			@3295,2270,5485,11,16,2192,16,5485,11,16,43,5064,1069,3,1069,5486|@578
+@7026	@2420	@62	pet.hpBarAlpha		@5205	@332	@7065:hpbaralpha	@2245	@5206	@7154	@3295,2245,2422,151,171,332,5064,1069,62,1069,2422|@579
+@7026	@2420	@62	pet.powerBarAlpha		@5205	@332	@7065:powerbaralpha	@2245	@5206	@7155	@3295,2245,5489,151,171,332,5064,1069,62,1069,5489|@580
 @7026	@345	@62			@5088	@346	@7034:layout%2Espacing	@8	@5080	@7156	@5064,1069,8,51,1569,148,1661,51,1569,226,346,62|@1
-@7026	@345	@62	auras3.perUnit.pet.layout.buffSpacing		@1514	@346	@7037:lane%2Ebuff%2Elayout%2Espacing	@8	@5080	@7157	@5064,1069,8,3295,1519,27,15,148,1661,7,346,62,6,5085,1069,148,5494|@521
-@7026	@345	@62	auras3.perUnit.pet.layout.debuffSpacing		@1536	@346	@7037:lane%2Edebuff%2Elayout%2Espacing	@8	@5080	@7158	@5064,1069,8,3295,1519,27,22,148,1661,21,346,62,6,5085,1069,148,5496|@521
-@7026	@977	@3	pet.statusGhostTextEnabled		@977	@978	@7031:indicator%2Estatusghosttext	@5072	@5073	@7159	@5064,1069,3295,768,833,2073,979,138,3,1069,980|@511
+@7026	@345	@62	auras3.perUnit.pet.layout.buffSpacing		@1514	@346	@7037:lane%2Ebuff%2Elayout%2Espacing	@8	@5080	@7157	@5064,1069,8,3295,1519,27,15,148,1661,7,346,62,6,5085,1069,148,5494|@522
+@7026	@345	@62	auras3.perUnit.pet.layout.debuffSpacing		@1536	@346	@7037:lane%2Edebuff%2Elayout%2Espacing	@8	@5080	@7158	@5064,1069,8,3295,1519,27,22,148,1661,21,346,62,6,5085,1069,148,5496|@522
+@7026	@977	@3	pet.statusGhostTextEnabled		@977	@978	@7031:indicator%2Estatusghosttext	@5072	@5073	@7159	@5064,1069,3295,768,833,2073,979,138,3,1069,980|@512
 @7026	@1664	@32	menu.auraLinks		@1514	@1665	@7037:open-aura-style				@5064,1069,8,3295,1519,35,12,9,7,1666,12,10,32,56,57|@107
-@7026	@5498	@3	pet.portraitBlizzardCorner		@1126	@5499	@7029:portraitblizzardcorner	@1128	@5135	@7160	@3295,1128,5501,5502,1995,5503,5064,1069,3,1069,5501|@565
+@7026	@5498	@3	pet.portraitBlizzardCorner		@1126	@5499	@7029:portraitblizzardcorner	@1128	@5135	@7160	@3295,1128,5501,5502,1995,5503,5064,1069,3,1069,5501|@566
 @7026	@5504	@3			@5108	@3457	@7039:gradientenabled	@5110	@5111	@7161	@5064,1069,3295,184,238,5506,184,226,3457,3|@1
-@7026	@5507	@3			@5088	@5508	@7034:reminder%2Edesaturate	@5289	@5080	@7162	@5064,1069,8,51,1569,5291,5510,51,1569,226,5511,398,5512,3|@581
+@7026	@5507	@3			@5088	@5508	@7034:reminder%2Edesaturate	@5289	@5080	@7162	@5064,1069,8,51,1569,5291,5510,51,1569,226,5511,398,5512,3|@582
 @7026	@1671	@25			@5088	@1672	@7034:layout%2Egrowth	@8	@5080	@7163	@5064,1069,8,51,1569,148,1672,51,1569,226,25|@1
-@7026	@1671	@25	auras3.perUnit.pet.layoutShared.buffGrowthX		@1514	@1672	@7037:lane%2Ebuff%2Elayout%2Egrowth	@8	@5080	@7164	@5064,1069,8,3295,1519,27,15,148,1672,7,25,6,5085,1069,5161,5516|@583
-@7026	@1671	@25	auras3.perUnit.pet.layoutShared.debuffGrowthX		@1536	@1672	@7037:lane%2Edebuff%2Elayout%2Egrowth	@8	@5080	@7165	@5064,1069,8,3295,1519,27,22,148,1672,21,25,6,5085,1069,5161,5518|@583
-@7026	@5519	@25			@5108	@5520	@7039:motion	@5110	@5111	@7166	@5064,1069,3295,184,238,4843,184,226,147,151,164,25|@584
+@7026	@1671	@25	auras3.perUnit.pet.layoutShared.buffGrowthX		@1514	@1672	@7037:lane%2Ebuff%2Elayout%2Egrowth	@8	@5080	@7164	@5064,1069,8,3295,1519,27,15,148,1672,7,25,6,5085,1069,5161,5516|@584
+@7026	@1671	@25	auras3.perUnit.pet.layoutShared.debuffGrowthX		@1536	@1672	@7037:lane%2Edebuff%2Elayout%2Egrowth	@8	@5080	@7165	@5064,1069,8,3295,1519,27,22,148,1672,21,25,6,5085,1069,5161,5518|@584
+@7026	@5519	@25			@5108	@5520	@7039:motion	@5110	@5111	@7166	@5064,1069,3295,184,238,4843,184,226,147,151,164,25|@585
 @7026	@5522	@62			@5108	@5523	@7039:healththreshold	@5110	@5111	@7167	@5064,1069,3295,184,238,5525,184,226,147,222,62|@1
-@7026	@2507	@25	pet.healthGainStyle		@3609	@2508	@7027:health_gain_style	@5062			@3295,2270,150,491,9,150,151,2508,5064,1069,25,1069,2510|@585
-@7026	@5526	@25	pet.healthBarTexture		@3609	@5527	@7027:health_texture	@5062			@5064,1069,3295,2270,150,184,150,151,150,151,184,25,1069,5528|@566
-@7026	@5529	@25	pet.healthColorMode		@3609	@5530	@7027:health_color_mode	@5062			@3295,2270,150,224,339,150,151,150,224,5531,5064,1069,25,1069,4350|@586
-@7026	@2513	@25	pet.healthLossStyle		@3609	@2514	@7027:health_loss_style	@5062			@3295,2270,150,2301,9,150,151,5064,1069,25,1069,2516|@587
-@7026	@366	@62	auras3.perUnit.pet.layout.buffDurationBarHeight		@1514	@288	@7049:lane%2Ebuff%2Edurationbarheight	@7120	@5080	@7168	@5064,1069,8,9,27,15,1680,7,288,62,6,5085,1069,148,5533|@588
-@7026	@366	@62	auras3.perUnit.pet.layout.debuffDurationBarHeight		@1536	@288	@7049:lane%2Edebuff%2Edurationbarheight	@7122	@5080	@7169	@5064,1069,8,9,27,22,1680,21,288,62,6,5085,1069,148,5535|@588
+@7026	@2507	@25	pet.healthGainStyle		@3609	@2508	@7027:health_gain_style	@5062			@3295,2270,150,491,9,150,151,2508,5064,1069,25,1069,2510|@586
+@7026	@5526	@25	pet.healthBarTexture		@3609	@5527	@7027:health_texture	@5062			@5064,1069,3295,2270,150,184,150,151,150,151,184,25,1069,5528|@567
+@7026	@5529	@25	pet.healthColorMode		@3609	@5530	@7027:health_color_mode	@5062			@3295,2270,150,224,339,150,151,150,224,5531,5064,1069,25,1069,4350|@587
+@7026	@2513	@25	pet.healthLossStyle		@3609	@2514	@7027:health_loss_style	@5062			@3295,2270,150,2301,9,150,151,5064,1069,25,1069,2516|@588
+@7026	@366	@62	auras3.perUnit.pet.layout.buffDurationBarHeight		@1514	@288	@7049:lane%2Ebuff%2Edurationbarheight	@7120	@5080	@7168	@5064,1069,8,9,27,15,1680,7,288,62,6,5085,1069,148,5533|@589
+@7026	@366	@62	auras3.perUnit.pet.layout.debuffDurationBarHeight		@1536	@288	@7049:lane%2Edebuff%2Edurationbarheight	@7122	@5080	@7169	@5064,1069,8,9,27,22,1680,21,288,62,6,5085,1069,148,5535|@589
 @7026	@5538	@62			@5108	@5539	@7039:height	@5110	@5111	@7170	@5064,1069,3295,184,238,288,184,226,288,1650,1551,62|@1
 @7026	@2526	@62	pet.portraitHeight		@1126	@2527	@7029:portraitheight	@1128	@2059	@7171	@3295,1128,2529,288,1306,5064,1069,62,1069,2529|@1
-@7026	@1687	@3			@5088	@1688	@7034:filters%2Ehide-permanent	@8	@5080	@7172	@5064,1069,8,51,1569,1690,14,1691,51,1569,226,3|@590
-@7026	@1687	@3	auras3.perUnit.pet.blacklist.buffs.hidePermanent		@1514	@1688	@7037:lane%2Ebuff%2Efilters%2Ehide-permanent	@8	@5080	@7173	@5064,1069,8,3295,1519,27,15,1690,14,1691,7,3,6,5085,1069,1522,7,5544|@591
-@7026	@1687	@3	auras3.perUnit.pet.blacklist.debuffs.hidePermanent		@1536	@1688	@7037:lane%2Edebuff%2Efilters%2Ehide-permanent	@8	@5080	@7174	@5064,1069,8,3295,1519,27,22,1690,14,1691,21,3,6,5085,1069,1522,21,5544|@591
+@7026	@1687	@3			@5088	@1688	@7034:filters%2Ehide-permanent	@8	@5080	@7172	@5064,1069,8,51,1569,1690,14,1691,51,1569,226,3|@591
+@7026	@1687	@3	auras3.perUnit.pet.blacklist.buffs.hidePermanent		@1514	@1688	@7037:lane%2Ebuff%2Efilters%2Ehide-permanent	@8	@5080	@7173	@5064,1069,8,3295,1519,27,15,1690,14,1691,7,3,6,5085,1069,1522,7,5544|@592
+@7026	@1687	@3	auras3.perUnit.pet.blacklist.debuffs.hidePermanent		@1536	@1688	@7037:lane%2Edebuff%2Efilters%2Ehide-permanent	@8	@5080	@7174	@5064,1069,8,3295,1519,27,22,1690,14,1691,21,3,6,5085,1069,1522,21,5544|@592
 @7026	@5546	@3	pet.powerHideMissingResource		@215	@5547	@7079:powerhidemissingresource	@5247			@3295,157,5548,157,151,14,431,124,4915,5549,5064,1069,3,1069,5548|@20
-@7026	@5550	@3	pet.loadCondHideInHousing		@2533	@2543	@7175:loadcondhideinhousing	@5551			@3295,3170,5049,5553,397,2543,5064,1069,3,1069,5553|@592
-@7026	@1704	@62			@5088	@1705	@7034:appearance%2Eicon-zoom	@5554	@5080	@7176	@5064,1069,8,51,1569,10,28,1707,51,1569,226,62|@593
-@7026	@1704	@62	auras3.perUnit.pet.layout.buffIconZoom		@1514	@1705	@7049:lane%2Ebuff%2Eiconzoom	@7100	@5080	@7177	@5064,1069,8,9,27,15,1711,7,28,1707,62,6,5085,1069,148,5557|@594
-@7026	@1704	@62	auras3.perUnit.pet.layout.debuffIconZoom		@1536	@1705	@7049:lane%2Edebuff%2Eiconzoom	@7102	@5080	@7178	@5064,1069,8,9,27,22,1711,21,28,1707,62,6,5085,1069,148,5559|@594
-@7026	@5560	@62	auras3.perUnit.pet.layout.buffIconHeightPercent		@1514	@5561	@7037:lane%2Ebuff%2Elayout%2Eicon-height	@8	@5080	@7179	@5064,1069,8,3295,1519,27,15,148,28,288,7,28,288,376,62,6,5085,1069,148,5563|@521
-@7026	@5560	@62	auras3.perUnit.pet.layout.debuffIconHeightPercent		@1536	@5561	@7037:lane%2Edebuff%2Elayout%2Eicon-height	@8	@5080	@7180	@5064,1069,8,3295,1519,27,22,148,28,288,21,28,288,376,62,6,5085,1069,148,5565|@521
-@7026	@5566	@62	auras3.perUnit.pet.layout.buffIconOpacityPercent		@1514	@5567	@7037:lane%2Ebuff%2Elayout%2Eicon-opacity	@8	@5080	@7181	@5064,1069,8,3295,1519,27,15,148,28,171,7,28,171,376,62,6,5085,1069,148,5569|@521
-@7026	@5566	@62	auras3.perUnit.pet.layout.debuffIconOpacityPercent		@1536	@5567	@7037:lane%2Edebuff%2Elayout%2Eicon-opacity	@8	@5080	@7182	@5064,1069,8,3295,1519,27,22,148,28,171,21,28,171,376,62,6,5085,1069,148,5571|@521
+@7026	@5550	@3	pet.loadCondHideInHousing		@2533	@2543	@7175:loadcondhideinhousing	@5551			@3295,3170,5049,5553,397,2543,5064,1069,3,1069,5553|@593
+@7026	@1704	@62			@5088	@1705	@7034:appearance%2Eicon-zoom	@5554	@5080	@7176	@5064,1069,8,51,1569,10,28,1707,51,1569,226,62|@594
+@7026	@1704	@62	auras3.perUnit.pet.layout.buffIconZoom		@1514	@1705	@7049:lane%2Ebuff%2Eiconzoom	@7100	@5080	@7177	@5064,1069,8,9,27,15,1711,7,28,1707,62,6,5085,1069,148,5557|@595
+@7026	@1704	@62	auras3.perUnit.pet.layout.debuffIconZoom		@1536	@1705	@7049:lane%2Edebuff%2Eiconzoom	@7102	@5080	@7178	@5064,1069,8,9,27,22,1711,21,28,1707,62,6,5085,1069,148,5559|@595
+@7026	@5560	@62	auras3.perUnit.pet.layout.buffIconHeightPercent		@1514	@5561	@7037:lane%2Ebuff%2Elayout%2Eicon-height	@8	@5080	@7179	@5064,1069,8,3295,1519,27,15,148,28,288,7,28,288,376,62,6,5085,1069,148,5563|@522
+@7026	@5560	@62	auras3.perUnit.pet.layout.debuffIconHeightPercent		@1536	@5561	@7037:lane%2Edebuff%2Elayout%2Eicon-height	@8	@5080	@7180	@5064,1069,8,3295,1519,27,22,148,28,288,21,28,288,376,62,6,5085,1069,148,5565|@522
+@7026	@5566	@62	auras3.perUnit.pet.layout.buffIconOpacityPercent		@1514	@5567	@7037:lane%2Ebuff%2Elayout%2Eicon-opacity	@8	@5080	@7181	@5064,1069,8,3295,1519,27,15,148,28,171,7,28,171,376,62,6,5085,1069,148,5569|@522
+@7026	@5566	@62	auras3.perUnit.pet.layout.debuffIconOpacityPercent		@1536	@5567	@7037:lane%2Edebuff%2Elayout%2Eicon-opacity	@8	@5080	@7182	@5064,1069,8,3295,1519,27,22,148,28,171,21,28,171,376,62,6,5085,1069,148,5571|@522
 @7026	@5575	@3			@5088	@5576	@7034:filters%2Eonlyimportant	@8	@5080	@7183	@5064,1069,8,51,1569,1690,5578,51,1569,226,5576,3|@1
-@7026	@5579	@3	pet.loadCondHideInCombat		@2533	@5580	@7175:loadcondhideincombat	@5551			@3295,3170,5049,5581,397,1174,400,5064,1069,3,1069,5581|@596
-@7026	@5582	@3	pet.loadCondHideInGroup		@2533	@5583	@7175:loadcondhideingroup	@5551			@3295,3170,5049,5584,397,1174,55,5064,1069,3,1069,5584|@596
-@7026	@5585	@3	pet.loadCondHideInInstance		@2533	@5586	@7175:loadcondhideininstance	@5551			@3295,3170,5049,5587,397,1174,5588,5064,1069,3,1069,5587|@596
-@7026	@5589	@3	pet.loadCondHideInVehicle		@2533	@5590	@7175:loadcondhideinvehicle	@5551			@3295,3170,5049,5591,397,1174,5592,5064,1069,3,1069,5591|@596
-@7026	@5593	@62	pet.portraitInnerShadow		@1126	@5594	@7029:portraitinnershadow	@1128	@5135	@7184	@3295,1128,5596,5597,93,3288,5064,1069,62,1069,5596|@597
+@7026	@5579	@3	pet.loadCondHideInCombat		@2533	@5580	@7175:loadcondhideincombat	@5551			@3295,3170,5049,5581,397,1174,400,5064,1069,3,1069,5581|@597
+@7026	@5582	@3	pet.loadCondHideInGroup		@2533	@5583	@7175:loadcondhideingroup	@5551			@3295,3170,5049,5584,397,1174,55,5064,1069,3,1069,5584|@597
+@7026	@5585	@3	pet.loadCondHideInInstance		@2533	@5586	@7175:loadcondhideininstance	@5551			@3295,3170,5049,5587,397,1174,5588,5064,1069,3,1069,5587|@597
+@7026	@5589	@3	pet.loadCondHideInVehicle		@2533	@5590	@7175:loadcondhideinvehicle	@5551			@3295,3170,5049,5591,397,1174,5592,5064,1069,3,1069,5591|@597
+@7026	@5593	@62	pet.portraitInnerShadow		@1126	@5594	@7029:portraitinnershadow	@1128	@5135	@7184	@3295,1128,5596,5597,93,3288,5064,1069,62,1069,5596|@598
 @7026	@2589	@3	pet.alphaExcludePredictionBars		@5205	@2590	@7065:alpha_exclude_prediction_bars	@2245	@5206	@7185	@3295,2245,70,2396,642,129,151,171,2587,2593,2594,642,1899,5064,1069,3,1069,2592|@1
-@7026	@5599	@3	pet.portraitDragonInInstances		@1126	@5600	@7029:portraitdragonininstances	@1128	@5135	@7186	@3295,1128,5602,2587,3855,5603,1174,5604,5064,1069,3,1069,5602|@598
+@7026	@5599	@3	pet.portraitDragonInInstances		@1126	@5600	@7029:portraitdragonininstances	@1128	@5135	@7186	@3295,1128,5602,2587,3855,5603,1174,5604,5064,1069,3,1069,5602|@599
 @7026	@2595	@3	pet.alphaExcludeTextPortrait		@5205	@2596	@7065:alpha_exclude_text_portrait	@2245	@5206	@7187	@3295,2245,70,2396,138,1128,151,171,2587,138,2594,1128,1899,5064,1069,3,1069,2598|@1
-@7026	@5606	@62			@5088	@5607	@7034:appearance%2Estyle-padding	@5554	@5080	@7188	@5064,1069,8,51,1569,10,9,5609,51,1569,226,27,5609,62|@599
-@7026	@5606	@62	auras3.perUnit.pet.layout.buffStylePadding		@1514	@5607	@7049:lane%2Ebuff%2Estylepadding	@7100	@5080	@7189	@5064,1069,8,9,27,15,5611,7,27,5609,62,6,5085,1069,148,5612|@594
-@7026	@5606	@62	auras3.perUnit.pet.layout.debuffStylePadding		@1536	@5607	@7049:lane%2Edebuff%2Estylepadding	@7102	@5080	@7190	@5064,1069,8,9,27,22,5611,21,27,5609,62,6,5085,1069,148,5614|@594
-@7026	@1715	@62			@5088	@1716	@7034:effect%2Elayer	@5298	@5080	@7191	@5064,1069,8,51,1569,614,238,51,1569,226,238,1650,1651,62|@545
+@7026	@5606	@62			@5088	@5607	@7034:appearance%2Estyle-padding	@5554	@5080	@7188	@5064,1069,8,51,1569,10,9,5609,51,1569,226,27,5609,62|@600
+@7026	@5606	@62	auras3.perUnit.pet.layout.buffStylePadding		@1514	@5607	@7049:lane%2Ebuff%2Estylepadding	@7100	@5080	@7189	@5064,1069,8,9,27,15,5611,7,27,5609,62,6,5085,1069,148,5612|@595
+@7026	@5606	@62	auras3.perUnit.pet.layout.debuffStylePadding		@1536	@5607	@7049:lane%2Edebuff%2Estylepadding	@7102	@5080	@7190	@5064,1069,8,9,27,22,5611,21,27,5609,62,6,5085,1069,148,5614|@595
+@7026	@1715	@62			@5088	@1716	@7034:effect%2Elayer	@5298	@5080	@7191	@5064,1069,8,51,1569,614,238,51,1569,226,238,1650,1651,62|@546
 @7026	@1715	@62			@5088	@1716	@7034:layout%2Elayer	@8	@5080	@7192	@5064,1069,8,51,1569,148,238,51,1569,226,238,1650,1651,62|@1
 @7026	@1715	@62			@5108	@1716	@7039:level	@5110	@5111	@7193	@5064,1069,3295,184,238,237,184,226,238,1650,1651,62|@1
-@7026	@1715	@62	auras3.perUnit.pet.layout.buffLayer		@1514	@1716	@7037:lane%2Ebuff%2Elayout%2Elayer	@8	@5080	@7194	@5064,1069,8,3295,1519,27,15,148,238,7,238,1650,1651,62,6,5085,1069,148,5626|@521
-@7026	@1715	@62	auras3.perUnit.pet.layout.debuffLayer		@1536	@1716	@7037:lane%2Edebuff%2Elayout%2Elayer	@8	@5080	@7195	@5064,1069,8,3295,1519,27,22,148,238,21,238,1650,1651,62,6,5085,1069,148,5628|@521
-@7026	@1715	@62	pet.hpTextLayer		@857	@1716	@7057:advanced%2Ehptextlayer	@138	@2059	@7196	@3295,138,123,5619,150,138,238,1650,1651,5064,1069,62,1069,5619|@600
-@7026	@1715	@62	pet.nameTextLayer		@5141	@1716	@7057:advanced%2Enametextlayer	@138	@2059	@7197	@3295,138,123,2602,975,2594,326,112,238,1650,1651,5064,1069,62,1069,2602|@601
+@7026	@1715	@62	auras3.perUnit.pet.layout.buffLayer		@1514	@1716	@7037:lane%2Ebuff%2Elayout%2Elayer	@8	@5080	@7194	@5064,1069,8,3295,1519,27,15,148,238,7,238,1650,1651,62,6,5085,1069,148,5626|@522
+@7026	@1715	@62	auras3.perUnit.pet.layout.debuffLayer		@1536	@1716	@7037:lane%2Edebuff%2Elayout%2Elayer	@8	@5080	@7195	@5064,1069,8,3295,1519,27,22,148,238,21,238,1650,1651,62,6,5085,1069,148,5628|@522
+@7026	@1715	@62	pet.hpTextLayer		@857	@1716	@7057:advanced%2Ehptextlayer	@138	@2059	@7196	@3295,138,123,5619,150,138,238,1650,1651,5064,1069,62,1069,5619|@601
+@7026	@1715	@62	pet.nameTextLayer		@5141	@1716	@7057:advanced%2Enametextlayer	@138	@2059	@7197	@3295,138,123,2602,975,2594,326,112,238,1650,1651,5064,1069,62,1069,2602|@602
 @7026	@1715	@62	pet.portraitLevelOffset		@1126	@1716	@7029:portraitleveloffset	@1128	@2059	@7198	@3295,1128,2605,238,1650,1651,5064,1069,62,1069,2605|@194
-@7026	@1715	@62	pet.powerTextLayer		@5266	@1716	@7057:advanced%2Epowertextlayer	@138	@2059	@7199	@3295,138,123,561,157,138,238,1650,1651,5064,1069,62,1069,561|@602
+@7026	@1715	@62	pet.powerTextLayer		@5266	@1716	@7057:advanced%2Epowertextlayer	@138	@2059	@7199	@3295,138,123,561,157,138,238,1650,1651,5064,1069,62,1069,561|@603
 @7026	@1040	@32			@5108	@317	@7039:gradient_direction%2Eleft	@5110	@5111	@7200	@5064,1069,3295,184,238,3457,732,317,184,226,32|@1
-@7026	@5634	@3	pet.levelIndicatorDifficultyColor		@1049	@5635	@7031:level%2Edifficulty_color	@5072	@2059	@7201	@5064,1069,3295,768,237,2037,224,237,138,237,2037,260,3,1069,5637|@606
-@7026	@1049	@3	pet.showLevelIndicator		@1049	@1050	@7031:indicator%2Elevel	@5072	@5073	@7202	@5064,1069,3295,768,833,237,237,138,3,1069,1051|@542
-@7026	@5647	@3	auras3.perUnit.pet.layoutShared.buffShowStealable		@1514	@5648	@7049:lane%2Ebuff%2Eshowstealable	@7100	@5080	@7203	@5064,1069,8,9,27,15,5650,7,128,5651,7,3,6,5085,1069,5161,5652|@548
+@7026	@5634	@3	pet.levelIndicatorDifficultyColor		@1049	@5635	@7031:level%2Edifficulty_color	@5072	@2059	@7201	@5064,1069,3295,768,237,2037,224,237,138,237,2037,260,3,1069,5637|@607
+@7026	@1049	@3	pet.showLevelIndicator		@1049	@1050	@7031:indicator%2Elevel	@5072	@5073	@7202	@5064,1069,3295,768,833,237,237,138,3,1069,1051|@543
+@7026	@5647	@3	auras3.perUnit.pet.layoutShared.buffShowStealable		@1514	@5648	@7049:lane%2Ebuff%2Eshowstealable	@7100	@5080	@7203	@5064,1069,8,9,27,15,5650,7,128,5651,7,3,6,5085,1069,5161,5652|@549
 @7026	@1720	@62			@5088	@1721	@7034:layout%2Emax	@8	@5080	@7204	@5064,1069,8,51,1569,148,1721,51,1569,226,62|@1
-@7026	@1720	@62	auras3.perUnit.pet.layoutShared.maxBuffs		@1514	@1721	@7037:lane%2Ebuff%2Elayout%2Emax-icons	@8	@5080	@7205	@5064,1069,8,3295,1519,27,15,148,1721,811,7,62,6,5085,1069,5161,5655|@608
-@7026	@1720	@62	auras3.perUnit.pet.layoutShared.maxDebuffs		@1536	@1721	@7037:lane%2Edebuff%2Elayout%2Emax-icons	@8	@5080	@7206	@5064,1069,8,3295,1519,27,22,148,1721,811,21,62,6,5085,1069,5161,5657|@609
-@7026	@5662	@62			@5088	@5663	@7034:filters%2Emax-duration	@8	@5080	@7207	@5064,1069,8,51,1569,1690,1721,1454,51,1569,226,3516,1454,62|@611
+@7026	@1720	@62	auras3.perUnit.pet.layoutShared.maxBuffs		@1514	@1721	@7037:lane%2Ebuff%2Elayout%2Emax-icons	@8	@5080	@7205	@5064,1069,8,3295,1519,27,15,148,1721,811,7,62,6,5085,1069,5161,5655|@609
+@7026	@1720	@62	auras3.perUnit.pet.layoutShared.maxDebuffs		@1536	@1721	@7037:lane%2Edebuff%2Elayout%2Emax-icons	@8	@5080	@7206	@5064,1069,8,3295,1519,27,22,148,1721,811,21,62,6,5085,1069,5161,5657|@610
+@7026	@5662	@62			@5088	@5663	@7034:filters%2Emax-duration	@8	@5080	@7207	@5064,1069,8,51,1569,1690,1721,1454,51,1569,226,3516,1454,62|@612
 @7026	@5665	@3			@5108	@5666	@7039:mirrorh	@5110	@5111	@7208	@5064,1069,3295,184,238,5668,184,226,5238,5669,3|@1
 @7026	@5670	@3			@5108	@5671	@7039:mirrorv	@5110	@5111	@7209	@5064,1069,3295,184,238,5673,184,226,5238,5674,3|@1
-@7026	@5675	@3	pet.loadCondHideMounted		@2533	@5676	@7175:loadcondhidemounted	@5551			@3295,3170,5049,5677,397,5676,5064,1069,3,1069,5677|@596
+@7026	@5675	@3	pet.loadCondHideMounted		@2533	@5676	@7175:loadcondhidemounted	@5551			@3295,3170,5049,5677,397,5676,5064,1069,3,1069,5677|@597
 @7026	@5678	@3			@5088	@5679	@7034:filters%2Eincludenameplateonly	@8	@5080	@7210	@5064,1069,8,51,1569,1690,5681,51,1569,226,5682,1234,3|@1
-@7026	@5683	@3	pet.loadCondHideNoTarget		@2533	@5684	@7175:loadcondhidenotarget	@5551			@3295,3170,5049,5685,397,4724,635,5064,1069,3,1069,5685|@596
-@7026	@1729	@3	auras3.perUnit.pet.filters.debuffs.onlyMine		@1536	@1730	@7037:lane%2Edebuff%2Efilters%2Enon-player	@8	@5080	@7211	@5064,1069,8,3295,1519,27,22,1690,1732,44,21,1732,44,8,3,6,5085,1069,1690,21,5694|@685
+@7026	@5683	@3	pet.loadCondHideNoTarget		@2533	@5684	@7175:loadcondhidenotarget	@5551			@3295,3170,5049,5685,397,4724,635,5064,1069,3,1069,5685|@597
+@7026	@1729	@3	auras3.perUnit.pet.filters.debuffs.onlyMine		@1536	@1730	@7037:lane%2Edebuff%2Efilters%2Enon-player	@8	@5080	@7211	@5064,1069,8,3295,1519,27,22,1690,1732,44,21,1732,44,8,3,6,5085,1069,1690,21,5694|@686
 @7026	@5689	@3			@5088	@5690	@7034:filters%2Enotcancelable	@8	@5080	@7212	@5064,1069,8,51,1569,1690,5692,51,1569,226,3107,5253,3|@1
 @7026	@1733	@3			@5088	@1734	@7034:filters%2Eonlymine	@8	@5080	@7213	@5064,1069,8,51,1569,1690,5694,51,1569,226,1234,1736,3|@1
-@7026	@1733	@3	auras3.perUnit.pet.filters.buffs.onlyMine		@1514	@1734	@7037:lane%2Ebuff%2Efilters%2Eonly-mine	@8	@5080	@7214	@5064,1069,8,3295,1519,27,15,1690,1234,1736,7,3,6,5085,1069,1690,7,5694|@612
-@7026	@1733	@3	auras3.perUnit.pet.filters.debuffs.onlyMine		@1536	@1734	@7037:lane%2Edebuff%2Efilters%2Eonly-mine	@8	@5080	@7211	@5064,1069,8,3295,1519,27,22,1690,1234,1736,21,3,6,5085,1069,1690,21,5694|@613
-@7026	@1733	@3	pet.petHoTsOnlyMine		@1514	@1734	@7216:hots_only_mine	@7215			@3295,1069,13,2878,1234,1736,7,5064,1069,3,1069,7217|@750
+@7026	@1733	@3	auras3.perUnit.pet.filters.buffs.onlyMine		@1514	@1734	@7037:lane%2Ebuff%2Efilters%2Eonly-mine	@8	@5080	@7214	@5064,1069,8,3295,1519,27,15,1690,1234,1736,7,3,6,5085,1069,1690,7,5694|@613
+@7026	@1733	@3	auras3.perUnit.pet.filters.debuffs.onlyMine		@1536	@1734	@7037:lane%2Edebuff%2Efilters%2Eonly-mine	@8	@5080	@7211	@5064,1069,8,3295,1519,27,22,1690,1234,1736,21,3,6,5085,1069,1690,21,5694|@614
+@7026	@1733	@3	pet.petHoTsOnlyMine		@1514	@1734	@7216:hots_only_mine	@7215			@3295,1069,13,2878,1234,1736,7,5064,1069,3,1069,7217|@751
 @7026	@5697	@3			@5108	@5698	@7039:motionclip	@5110	@5111	@7218	@5064,1069,3295,184,238,5700,184,226,1234,43,320,147,3|@1
-@7026	@5701	@3	pet.hpTextMouseover		@857	@5702	@7057:hp%2Emouseover	@138	@2059	@7219	@3295,138,147,3522,150,138,1234,830,43,3522,5064,1069,3,1069,5704|@614
-@7026	@5701	@3	pet.nameTextMouseover		@5141	@5702	@7057:name%2Emouseover	@138	@2059	@7220	@3295,138,975,3522,975,2594,326,112,1234,830,43,3522,5064,1069,3,1069,5706|@614
-@7026	@5701	@3	pet.powerTextMouseover		@5266	@5702	@7057:power%2Emouseover	@138	@2059	@7221	@3295,138,157,3522,157,138,1234,830,43,3522,5064,1069,3,1069,5708|@614
-@7026	@5709	@3			@5088	@5710	@7034:reminder%2Eonly-castable	@5289	@5080	@7222	@5064,1069,8,51,1569,5291,1234,5712,51,1569,226,1234,830,5713,5714,5715,1783,5716,3|@615
-@7026	@1741	@62			@5088	@171	@7034:appearance%2Eopacity	@5554	@5080	@7223	@5064,1069,8,51,1569,10,171,51,1569,226,62|@593
-@7026	@1741	@62			@5088	@171	@7034:effect%2Eopacity	@5298	@5080	@7224	@5064,1069,8,51,1569,614,171,51,1569,226,62|@545
+@7026	@5701	@3	pet.hpTextMouseover		@857	@5702	@7057:hp%2Emouseover	@138	@2059	@7219	@3295,138,147,3522,150,138,1234,830,43,3522,5064,1069,3,1069,5704|@615
+@7026	@5701	@3	pet.nameTextMouseover		@5141	@5702	@7057:name%2Emouseover	@138	@2059	@7220	@3295,138,975,3522,975,2594,326,112,1234,830,43,3522,5064,1069,3,1069,5706|@615
+@7026	@5701	@3	pet.powerTextMouseover		@5266	@5702	@7057:power%2Emouseover	@138	@2059	@7221	@3295,138,157,3522,157,138,1234,830,43,3522,5064,1069,3,1069,5708|@615
+@7026	@5709	@3			@5088	@5710	@7034:reminder%2Eonly-castable	@5289	@5080	@7222	@5064,1069,8,51,1569,5291,1234,5712,51,1569,226,1234,830,5713,5714,5715,1783,5716,3|@616
+@7026	@1741	@62			@5088	@171	@7034:appearance%2Eopacity	@5554	@5080	@7223	@5064,1069,8,51,1569,10,171,51,1569,226,62|@594
+@7026	@1741	@62			@5088	@171	@7034:effect%2Eopacity	@5298	@5080	@7224	@5064,1069,8,51,1569,614,171,51,1569,226,62|@546
 @7026	@1741	@62			@5108	@171	@7039:alpha	@5110	@5111	@7225	@5064,1069,3295,184,238,70,184,226,171,62|@1
 @7026	@1741	@3	pet.opacityEnabled		@5205	@171	@7065:enabled	@2245			@3295,2245,232,151,171,5064,1069,3,1069,2636|@1
 @7026	@5722	@62			@5108	@5723	@7039:healthlowalpha	@5110	@5111	@7226	@5064,1069,3295,184,238,5725,184,226,171,1284,222,62|@1
-@7026	@1743	@25	auras3.customContainers.perUnit.pet.items.1.placed.sortReverse		@5088	@657	@7034:custom1%2Eordering%2Esort-direction	@8	@5080	@7227	@5064,1069,8,51,1569,5091,1745,1746,732,51,1569,226,657,25,6,5084,5085,1069,5086,226,1543,5731|@616
-@7026	@1743	@25	auras3.customContainers.perUnit.pet.items.2.placed.sortReverse		@5093	@657	@7034:custom2%2Eordering%2Esort-direction	@8	@5080	@7228	@5064,1069,8,51,1569,5095,1745,1746,732,51,1569,3119,657,25,6,5084,5085,1069,5086,3119,1543,5731|@616
-@7026	@1743	@25	auras3.customContainers.perUnit.pet.items.3.placed.sortReverse		@5096	@657	@7034:custom3%2Eordering%2Esort-direction	@8	@5080	@7229	@5064,1069,8,51,1569,5098,1745,1746,732,51,1569,3120,657,25,6,5084,5085,1069,5086,3120,1543,5731|@616
-@7026	@1743	@25	auras3.perUnit.pet.layoutShared.buffSortReverse		@1514	@657	@7049:lane%2Ebuff%2Eauras3-sort-direction	@8	@5080	@7230	@5064,1069,8,9,27,15,6,1746,732,7,657,25,6,5085,1069,5161,5736|@617
-@7026	@1743	@25	auras3.perUnit.pet.layoutShared.debuffSortReverse		@1536	@657	@7049:lane%2Edebuff%2Eauras3-sort-direction	@8	@5080	@7231	@5064,1069,8,9,27,22,6,1746,732,21,657,25,6,5085,1069,5161,5738|@617
-@7026	@5739	@3	pet.loadCondHideOutOfCombat		@2533	@5740	@7175:loadcondhideoutofcombat	@5551			@3295,3170,5049,5741,397,398,399,400,5064,1069,3,1069,5741|@596
-@7026	@5742	@3	pet.loadCondHideOutOfCombatNoTarget		@2533	@5743	@7175:loadcondhideoutofcombatnotarget	@5551			@3295,3170,5049,5744,397,398,399,400,2594,4724,635,5064,1069,3,1069,5744|@596
+@7026	@1743	@25	auras3.customContainers.perUnit.pet.items.1.placed.sortReverse		@5088	@657	@7034:custom1%2Eordering%2Esort-direction	@8	@5080	@7227	@5064,1069,8,51,1569,5091,1745,1746,732,51,1569,226,657,25,6,5084,5085,1069,5086,226,1543,5731|@617
+@7026	@1743	@25	auras3.customContainers.perUnit.pet.items.2.placed.sortReverse		@5093	@657	@7034:custom2%2Eordering%2Esort-direction	@8	@5080	@7228	@5064,1069,8,51,1569,5095,1745,1746,732,51,1569,3119,657,25,6,5084,5085,1069,5086,3119,1543,5731|@617
+@7026	@1743	@25	auras3.customContainers.perUnit.pet.items.3.placed.sortReverse		@5096	@657	@7034:custom3%2Eordering%2Esort-direction	@8	@5080	@7229	@5064,1069,8,51,1569,5098,1745,1746,732,51,1569,3120,657,25,6,5084,5085,1069,5086,3120,1543,5731|@617
+@7026	@1743	@25	auras3.perUnit.pet.layoutShared.buffSortReverse		@1514	@657	@7049:lane%2Ebuff%2Eauras3-sort-direction	@8	@5080	@7230	@5064,1069,8,9,27,15,6,1746,732,7,657,25,6,5085,1069,5161,5736|@618
+@7026	@1743	@25	auras3.perUnit.pet.layoutShared.debuffSortReverse		@1536	@657	@7049:lane%2Edebuff%2Eauras3-sort-direction	@8	@5080	@7231	@5064,1069,8,9,27,22,6,1746,732,21,657,25,6,5085,1069,5161,5738|@618
+@7026	@5739	@3	pet.loadCondHideOutOfCombat		@2533	@5740	@7175:loadcondhideoutofcombat	@5551			@3295,3170,5049,5741,397,398,399,400,5064,1069,3,1069,5741|@597
+@7026	@5742	@3	pet.loadCondHideOutOfCombatNoTarget		@2533	@5743	@7175:loadcondhideoutofcombatnotarget	@5551			@3295,3170,5049,5744,397,398,399,400,2594,4724,635,5064,1069,3,1069,5744|@597
 @7026	@2717	@62	pet.oocFadeAlpha		@5205	@2718	@7065:ooc_fade_alpha	@2245	@5206	@7232	@3295,2245,419,2206,70,151,171,398,399,400,171,5064,1069,62,1069,2720|@1
 @7026	@2721	@62	pet.rangeFadeAlpha		@2533	@2722	@7041:alpha	@5125			@3295,1448,2206,70,397,398,399,1448,5064,1069,62,1069,2724|@1
 @7026	@2725	@25	pet.portraitOverlayAlign		@1126	@2726	@7029:portraitoverlayalign	@1128	@2059	@7233	@3295,1128,2728,1922,133,5064,1069,25,1069,2728|@195
 @7026	@1749	@62			@5088	@1750	@7034:layout%2Eperrow	@8	@5080	@7234	@5064,1069,8,51,1569,148,1752,51,1569,226,670,1753,62|@1
-@7026	@1749	@62	auras3.perUnit.pet.layoutShared.buffPerRow		@1514	@1750	@7037:lane%2Ebuff%2Elayout%2Eper-row	@8	@5080	@7235	@5064,1069,8,3295,1519,27,15,148,670,1753,7,62,6,5085,1069,5161,5749|@618
-@7026	@1749	@62	auras3.perUnit.pet.layoutShared.debuffPerRow		@1536	@1750	@7037:lane%2Edebuff%2Elayout%2Eper-row	@8	@5080	@7236	@5064,1069,8,3295,1519,27,22,148,670,1753,21,62,6,5085,1069,5161,5751|@618
-@7026	@1067	@3	pet.showPetHappinessIndicator		@1067	@1068	@7031:indicator%2Epet_happiness	@5072	@6835	@7237	@5064,1069,3295,768,833,1069,1070,3,1069,1071|@542
-@7026	@1087	@3	pet.showPetXPBar		@1087	@1088	@7031:indicator%2Epet_xp	@5072	@6835	@7238	@5064,1069,3295,768,833,1069,1090,1069,1090,151,3,1069,1091|@542
-@7026	@7239	@62	pet.petXPBarWidth		@1087	@7240	@7031:placement%2Emsuf2_pet_xp_width	@5072	@5073	@7241	@5064,1069,3295,768,2757,5120,1069,1090,269,1069,1090,151,1069,1090,151,151,269,62,1069,7242|@625
-@7026	@2754	@32	pet.anchorFrameName		@142	@2755	@7058:custom%2Epick	@5145			@5064,1069,3295,5145,51,2755,139,32,1069,5286|@543
-@7026	@5752	@62			@5088	@5753	@7034:reminder%2Eopacity	@5289	@5080	@7243	@5064,1069,8,51,1569,5291,171,51,1569,226,5755,171,62|@619
-@7026	@5756	@224			@5088	@5757	@7034:reminder%2Ecolor	@5289	@5080	@7244	@5064,1069,8,51,1569,5291,224,51,1569,226,5755,1891|@620
+@7026	@1749	@62	auras3.perUnit.pet.layoutShared.buffPerRow		@1514	@1750	@7037:lane%2Ebuff%2Elayout%2Eper-row	@8	@5080	@7235	@5064,1069,8,3295,1519,27,15,148,670,1753,7,62,6,5085,1069,5161,5749|@619
+@7026	@1749	@62	auras3.perUnit.pet.layoutShared.debuffPerRow		@1536	@1750	@7037:lane%2Edebuff%2Elayout%2Eper-row	@8	@5080	@7236	@5064,1069,8,3295,1519,27,22,148,670,1753,21,62,6,5085,1069,5161,5751|@619
+@7026	@1067	@3	pet.showPetHappinessIndicator		@1067	@1068	@7031:indicator%2Epet_happiness	@5072	@6835	@7237	@5064,1069,3295,768,833,1069,1070,3,1069,1071|@543
+@7026	@1087	@3	pet.showPetXPBar		@1087	@1088	@7031:indicator%2Epet_xp	@5072	@6835	@7238	@5064,1069,3295,768,833,1069,1090,1069,1090,151,3,1069,1091|@543
+@7026	@7239	@62	pet.petXPBarWidth		@1087	@7240	@7031:placement%2Emsuf2_pet_xp_width	@5072	@5073	@7241	@5064,1069,3295,768,2757,5120,1069,1090,269,1069,1090,151,1069,1090,151,151,269,62,1069,7242|@626
+@7026	@2754	@32	pet.anchorFrameName		@142	@2755	@7058:custom%2Epick	@5145			@5064,1069,3295,5145,51,2755,139,32,1069,5286|@544
+@7026	@5752	@62			@5088	@5753	@7034:reminder%2Eopacity	@5289	@5080	@7243	@5064,1069,8,51,1569,5291,171,51,1569,226,5755,171,62|@620
+@7026	@5756	@224			@5088	@5757	@7034:reminder%2Ecolor	@5289	@5080	@7244	@5064,1069,8,51,1569,5291,224,51,1569,226,5755,1891|@621
 @7026	@2756	@25	pet.portraitPlacement		@1126	@2757	@7029:portraitplacement	@1128	@2059	@7245	@3295,1128,2759,2757,5064,1069,25,1069,2759|@196
-@7026	@7246	@3	general.petFrameUsePlayerClassColor		@3609	@7247	@7027:use_player_class_color	@5062			@3295,2270,736,44,140,224,150,151,5064,1069,3,166,4682|@751
+@7026	@7246	@3	general.petFrameUsePlayerClassColor		@3609	@7247	@7027:use_player_class_color	@5062			@3295,2270,736,44,140,224,150,151,5064,1069,3,166,4682|@752
 @7026	@5760	@25	pet.relativePoint		@142	@5761	@7058:relative_point	@5145			@5064,1069,3295,5145,5762,259,139,259,43,139,25,1069,5763|@1
 @7026	@1126	@3	pet.portraitMode		@1126	@1128	@7029:enabled	@1128			@5064,1069,3295,1128,232,3,1069,1297|@422
 @7026	@2766	@25	pet.portraitDetachedPoint		@1126	@2767	@7029:portraitdetachedpoint	@1128	@2059	@7248	@3295,1128,2769,1128,139,259,5064,1069,25,1069,2769|@162
@@ -13611,8 +13613,8 @@ Search.StaticIndexBlob = [==[
 @7026	@2779	@62	pet.portraitEdgeSoftness		@1126	@2780	@7029:portraitedgesoftness	@1128	@5135	@7250	@3295,1128,2782,1128,1971,2783,5064,1069,62,1069,2782|@1
 @7026	@2784	@62	pet.portraitAlpha		@1126	@2785	@7029:portraitalpha	@1128	@2059	@7251	@3295,1128,2787,1128,171,5064,1069,62,1069,2787|@201
 @7026	@2788	@62	pet.portraitZoom		@1126	@2789	@7029:portraitzoom	@1128	@2059	@7252	@3295,1128,2791,1128,1707,5064,1069,62,1069,2791|@1
-@7026	@568	@25	auras3.perUnit.pet.layoutShared.buffDurationBarPosition		@1514	@569	@7049:lane%2Ebuff%2Eauras3-duration-bar-position	@7120	@5080	@7253	@5064,1069,8,9,27,15,6,1454,151,569,7,25,6,5085,1069,5161,5770|@621
-@7026	@568	@25	auras3.perUnit.pet.layoutShared.debuffDurationBarPosition		@1536	@569	@7049:lane%2Edebuff%2Eauras3-duration-bar-position	@7122	@5080	@7254	@5064,1069,8,9,27,22,6,1454,151,569,21,25,6,5085,1069,5161,5772|@621
+@7026	@568	@25	auras3.perUnit.pet.layoutShared.buffDurationBarPosition		@1514	@569	@7049:lane%2Ebuff%2Eauras3-duration-bar-position	@7120	@5080	@7253	@5064,1069,8,9,27,15,6,1454,151,569,7,25,6,5085,1069,5161,5770|@622
+@7026	@568	@25	auras3.perUnit.pet.layoutShared.debuffDurationBarPosition		@1536	@569	@7049:lane%2Edebuff%2Eauras3-duration-bar-position	@7122	@5080	@7254	@5064,1069,8,9,27,22,6,1454,151,569,21,25,6,5085,1069,5161,5772|@622
 @7026	@568	@563	pet.portraitMode		@1126	@569	@7029:position	@1128	@2059	@7255	@3295,1128,569,5064,1069,563,1069,1297|@202
 @7026	@2800	@3	pet.powerBarBorderEnabled		@5246	@2801	@7079:powerbarborderenabled	@5247			@3295,157,2803,3392,2594,3523,157,151,71,5064,1069,3,1069,2803|@38
 @7026	@5784	@62	pet.powerBarHeight		@215	@5785	@7079:powerbarheight	@5247			@3295,157,5786,157,151,157,151,288,5064,1069,62,1069,5786|@1
@@ -13620,135 +13622,135 @@ Search.StaticIndexBlob = [==[
 @7026	@1761	@25				@588	@7037:lane%2Edebuff%2Eblacklist%2Epreset-selection				@5064,1069,8,3295,1519,27,22,1522,588,1762,25|@1
 @7026	@1950	@3	pet.dispelOverlayPreview		@1925	@1951	@7256:overlay%2Epreview	@5357			@5064,1069,3295,1624,1922,163,1624,1678,3,1069,1953|@1
 @7026	@5787	@3	pet.dispelSymbolPreview		@1929	@5788	@7256:symbol%2Epreview	@5150			@5064,1069,3295,1624,377,163,1624,28,163,1624,811,1411,3,1069,5789|@1
-@7026	@1768	@62			@5088	@1769	@7034:effect%2Epriority	@5298	@5080	@7257	@5064,1069,8,51,1569,614,1769,51,1569,226,62|@545
-@7026	@1152	@3	pet.showRaceIndicator		@1152	@1153	@7031:indicator%2Eracetext	@5072	@5073	@7258	@5064,1069,3295,768,833,5792,1154,138,3,1069,1155|@542
+@7026	@1768	@62			@5088	@1769	@7034:effect%2Epriority	@5298	@5080	@7257	@5064,1069,8,51,1569,614,1769,51,1569,226,62|@546
+@7026	@1152	@3	pet.showRaceIndicator		@1152	@1153	@7031:indicator%2Eracetext	@5072	@5073	@7258	@5064,1069,3295,768,833,5792,1154,138,3,1069,1155|@543
 @7026	@5793	@3			@5088	@1173	@7034:filters%2Eraid	@8	@5080	@7259	@5064,1069,8,51,1569,1690,1173,51,1569,226,3|@1
-@7026	@1191	@3			@1191	@1192	@7031:selected%2Eenabled	@5072	@5073	@7260	@5064,1069,3295,768,1546,232,1173,1193,3|@625
-@7026	@1191	@3	pet.showRaidMarker		@1191	@1192	@7031:indicator%2Eraidmarker	@5072	@5073	@7261	@5064,1069,3295,768,833,2118,1173,1193,3,1069,1194|@542
-@7026	@1195	@25			@1191	@1196	@7031:selected%2Eanchor	@5072	@5797	@7262	@5064,1069,3295,768,1546,139,1173,1193,1173,1193,139,25|@625
-@7026	@5799	@25	pet.raidMarkerCustomIcon		@1191	@5800	@7031:selected%2Ecustomicon	@5072	@5797	@7263	@5064,1069,3295,768,1546,2050,1173,1193,1173,1193,51,28,25,1069,5802|@625
-@7026	@5803	@62			@1191	@5804	@7031:placement%2Emsuf2_status_adv_layer	@5072	@5797	@7264	@5064,1069,3295,768,2757,5120,768,5121,238,1173,1193,1173,1193,238,1650,1651,62|@625
-@7026	@5803	@62			@1191	@5804	@7031:placement%2Emsuf2_status_layer	@5072	@5797	@7265	@5064,1069,3295,768,2757,5120,768,238,1173,1193,1173,1193,238,1650,1651,62|@625
-@7026	@5807	@32			@1191	@5808	@7031:advanced%2Ereset	@5072	@5797	@7266	@5064,1069,3295,768,123,1483,1173,1193,1173,1193,1483,1546,32|@625
-@7026	@5807	@32			@1191	@5808	@7031:selected%2Ereset	@5072	@5797	@7267	@5064,1069,3295,768,1546,1483,1173,1193,1173,1193,1483,1546,32|@625
-@7026	@1201	@62			@1191	@1202	@7031:selected%2Esize	@5072	@5073	@7268	@5064,1069,3295,768,1546,112,1173,1193,1173,1193,112,62|@625
+@7026	@1191	@3			@1191	@1192	@7031:selected%2Eenabled	@5072	@5073	@7260	@5064,1069,3295,768,1546,232,1173,1193,3|@626
+@7026	@1191	@3	pet.showRaidMarker		@1191	@1192	@7031:indicator%2Eraidmarker	@5072	@5073	@7261	@5064,1069,3295,768,833,2118,1173,1193,3,1069,1194|@543
+@7026	@1195	@25			@1191	@1196	@7031:selected%2Eanchor	@5072	@5797	@7262	@5064,1069,3295,768,1546,139,1173,1193,1173,1193,139,25|@626
+@7026	@5799	@25	pet.raidMarkerCustomIcon		@1191	@5800	@7031:selected%2Ecustomicon	@5072	@5797	@7263	@5064,1069,3295,768,1546,2050,1173,1193,1173,1193,51,28,25,1069,5802|@626
+@7026	@5803	@62			@1191	@5804	@7031:placement%2Emsuf2_status_adv_layer	@5072	@5797	@7264	@5064,1069,3295,768,2757,5120,768,5121,238,1173,1193,1173,1193,238,1650,1651,62|@626
+@7026	@5803	@62			@1191	@5804	@7031:placement%2Emsuf2_status_layer	@5072	@5797	@7265	@5064,1069,3295,768,2757,5120,768,238,1173,1193,1173,1193,238,1650,1651,62|@626
+@7026	@5807	@32			@1191	@5808	@7031:advanced%2Ereset	@5072	@5797	@7266	@5064,1069,3295,768,123,1483,1173,1193,1173,1193,1483,1546,32|@626
+@7026	@5807	@32			@1191	@5808	@7031:selected%2Ereset	@5072	@5797	@7267	@5064,1069,3295,768,1546,1483,1173,1193,1173,1193,1483,1546,32|@626
+@7026	@1201	@62			@1191	@1202	@7031:selected%2Esize	@5072	@5073	@7268	@5064,1069,3295,768,1546,112,1173,1193,1173,1193,112,62|@626
 @7026	@5812	@3			@5088	@5813	@7034:filters%2Eraidincombat	@8	@5080	@7269	@5064,1069,8,51,1569,1690,5815,51,1569,226,1173,400,3|@1
-@7026	@5816	@25	pet.raidGroupNameStyle		@5117	@5817	@7031:raid_group%2Estyle	@5072	@2059	@7270	@5064,1069,3295,768,1173,55,9,768,5123,25,1069,5819|@626
+@7026	@5816	@25	pet.raidGroupNameStyle		@5117	@5817	@7031:raid_group%2Estyle	@5072	@2059	@7270	@5064,1069,3295,768,1173,55,9,768,5123,25,1069,5819|@627
 @7026	@5820	@3			@5088	@5821	@7034:filters%2Eincludedispellable	@8	@5080	@7271	@5064,1069,8,51,1569,1690,5823,51,1569,226,5186,251,55,3|@1
 @7026	@2826	@25	pet.portraitRender		@1126	@1129	@7029:portraitrender	@1128	@2059	@7272	@3295,1128,1130,1129,5064,1069,25,1069,1130|@205
-@7026	@4528	@32	auras3.customContainers.perUnit.pet.items.1		@5088	@1483	@7034:custom1%2Esetup%2Ereset	@8	@5080	@7273	@5064,1069,8,51,1569,5091,620,1483,51,1569,226,32,6,5084,5085,1069,5086,226|@512
-@7026	@4528	@32	auras3.customContainers.perUnit.pet.items.2		@5093	@1483	@7034:custom2%2Esetup%2Ereset	@8	@5080	@7274	@5064,1069,8,51,1569,5095,620,1483,51,1569,3119,32,6,5084,5085,1069,5086,3119|@512
-@7026	@4528	@32	auras3.customContainers.perUnit.pet.items.3		@5096	@1483	@7034:custom3%2Esetup%2Ereset	@8	@5080	@7275	@5064,1069,8,51,1569,5098,620,1483,51,1569,3120,32,6,5084,5085,1069,5086,3120|@512
-@7026	@5829	@3	pet.loadCondHideResting		@2533	@1232	@7175:loadcondhideresting	@5551			@3295,3170,5049,5830,397,1232,5064,1069,3,1069,5830|@596
+@7026	@4528	@32	auras3.customContainers.perUnit.pet.items.1		@5088	@1483	@7034:custom1%2Esetup%2Ereset	@8	@5080	@7273	@5064,1069,8,51,1569,5091,620,1483,51,1569,226,32,6,5084,5085,1069,5086,226|@513
+@7026	@4528	@32	auras3.customContainers.perUnit.pet.items.2		@5093	@1483	@7034:custom2%2Esetup%2Ereset	@8	@5080	@7274	@5064,1069,8,51,1569,5095,620,1483,51,1569,3119,32,6,5084,5085,1069,5086,3119|@513
+@7026	@4528	@32	auras3.customContainers.perUnit.pet.items.3		@5096	@1483	@7034:custom3%2Esetup%2Ereset	@8	@5080	@7275	@5064,1069,8,51,1569,5098,620,1483,51,1569,3120,32,6,5084,5085,1069,5086,3120|@513
+@7026	@5829	@3	pet.loadCondHideResting		@2533	@1232	@7175:loadcondhideresting	@5551			@3295,3170,5049,5830,397,1232,5064,1069,3,1069,5830|@597
 @7026	@5831	@3			@5108	@314	@7039:motionreverse	@5110	@5111	@7276	@5064,1069,3295,184,238,5833,184,226,314,3|@1
-@7026	@654	@3	pet.hpTextReverse		@857	@655	@7057:hp%2Ereverse	@138	@2059	@7277	@3295,138,147,314,150,138,314,657,5064,1069,3,1069,2836|@627
+@7026	@654	@3	pet.hpTextReverse		@857	@655	@7057:hp%2Ereverse	@138	@2059	@7277	@3295,138,147,314,150,138,314,657,5064,1069,3,1069,2836|@628
 @7026	@1251	@32			@5108	@316	@7039:gradient_direction%2Eright	@5110	@5111	@7278	@5064,1069,3295,184,238,3457,732,316,184,226,32|@1
-@7026	@5839	@3	pet.levelIndicatorForeverBadge		@1049	@5840	@7031:level%2Eforever_badge	@5072	@5073	@7279	@5064,1069,3295,768,237,5842,5843,237,138,5844,237,5843,3,1069,5845|@629
-@7026	@1279	@25	pet.portraitShape		@1126	@29	@7029:portraitshape	@1128	@2059	@7280	@3295,1128,1280,29,5064,1069,25,1069,1280|@630
-@7026	@2863	@3	pet.hpFullValueShort		@857	@2864	@7057:hp%2Efull_value_short	@138	@2059	@7281	@3295,138,147,442,653,2867,150,138,2867,2868,5064,1069,3,1069,2866|@631
+@7026	@5839	@3	pet.levelIndicatorForeverBadge		@1049	@5840	@7031:level%2Eforever_badge	@5072	@5073	@7279	@5064,1069,3295,768,237,5842,5843,237,138,5844,237,5843,3,1069,5845|@630
+@7026	@1279	@25	pet.portraitShape		@1126	@29	@7029:portraitshape	@1128	@2059	@7280	@3295,1128,1280,29,5064,1069,25,1069,1280|@631
+@7026	@2863	@3	pet.hpFullValueShort		@857	@2864	@7057:hp%2Efull_value_short	@138	@2059	@7281	@3295,138,147,442,653,2867,150,138,2867,2868,5064,1069,3,1069,2866|@632
 @7026	@2863	@3	pet.powerFullValueShort		@5266	@2864	@7057:power%2Efull_value_short	@138	@2059	@7282	@3295,138,157,442,653,2867,157,138,2867,2868,5064,1069,3,1069,5849|@1
-@7026	@2870	@3	pet.showHP		@857	@2871	@7057:hp%2Eshow	@138	@2059	@7283	@3295,138,147,830,150,138,830,147,138,5064,1069,3,1069,1288|@633
-@7026	@2874	@3	pet.petHoTsEnabled		@1514	@2875	@7216:hots	@7215			@3295,1069,13,2878,7,830,2878,5064,1069,3,1069,7284|@752
-@7026	@2879	@3	pet.showName		@5141	@1293	@7057:name%2Eshow	@138	@2059	@7285	@3295,138,975,830,975,2594,326,112,5064,1069,3,1069,1294|@634
+@7026	@2870	@3	pet.showHP		@857	@2871	@7057:hp%2Eshow	@138	@2059	@7283	@3295,138,147,830,150,138,830,147,138,5064,1069,3,1069,1288|@634
+@7026	@2874	@3	pet.petHoTsEnabled		@1514	@2875	@7216:hots	@7215			@3295,1069,13,2878,7,830,2878,5064,1069,3,1069,7284|@753
+@7026	@2879	@3	pet.showName		@5141	@1293	@7057:name%2Eshow	@138	@2059	@7285	@3295,138,975,830,975,2594,326,112,5064,1069,3,1069,1294|@635
 @7026	@5853	@32	pet.showPowerBar		@215	@5854	@7079:enable_now	@5247			@5064,1069,3295,157,1447,2979,157,151,830,157,32,1069,5855|@20
-@7026	@2889	@3	pet.showPowerText		@5266	@1299	@7057:power%2Eshow	@138	@2059	@7286	@3295,138,157,830,157,138,5064,1069,3,1069,1300|@635
-@7026	@5860	@25			@5108	@5861	@7039:healthcondition	@5110	@5111	@7287	@5064,1069,3295,184,238,5863,184,226,830,251,150,25|@637
+@7026	@2889	@3	pet.showPowerText		@5266	@1299	@7057:power%2Eshow	@138	@2059	@7286	@3295,138,157,830,157,138,5064,1069,3,1069,1300|@636
+@7026	@5860	@25			@5108	@5861	@7039:healthcondition	@5110	@5111	@7287	@5064,1069,3295,184,238,5863,184,226,830,251,150,25|@638
 @7026	@2891	@3	pet.portraitCastSpellIcon		@1126	@2892	@7029:portraitcastspellicon	@1128	@2059	@7288	@3295,1128,2894,830,853,1310,28,1174,1128,5064,1069,3,1069,2894|@1
-@7026	@1281	@62			@5088	@1282	@7034:appearance%2Ecooldowndecimalseconds	@5320	@5080	@7289	@5064,1069,8,51,1569,10,1285,51,1569,226,830,951,1284,1283,62|@638
-@7026	@1281	@62	auras3.perUnit.pet.layoutShared.buffCooldownDecimalSeconds		@1514	@1282	@7049:lane%2Ebuff%2Ecooldowndecimalseconds	@7047	@5080	@7290	@5064,1069,8,9,27,15,1285,7,830,951,1284,1283,62,6,5085,1069,5161,5866|@639
-@7026	@1281	@62	auras3.perUnit.pet.layoutShared.debuffCooldownDecimalSeconds		@1536	@1282	@7049:lane%2Edebuff%2Ecooldowndecimalseconds	@7052	@5080	@7291	@5064,1069,8,9,27,22,1285,21,830,951,1284,1283,62,6,5085,1069,5161,5868|@639
-@7026	@5880	@3	pet.loadCondShowWhenInjured		@2533	@5881	@7175:loadcondshowwheninjured	@5551			@3295,3170,5049,5882,397,830,1234,1284,5883,150,5064,1069,3,1069,5882|@640
-@7026	@5884	@3	pet.showPowerBar		@215	@2886	@7079:show	@5247			@3295,157,830,157,151,5064,1069,3,1069,5855|@641
-@7026	@1301	@3			@5088	@1302	@7034:appearance%2Ecooldown-text	@5320	@5080	@7292	@5064,1069,8,51,1569,10,904,138,51,1569,226,830,1303,669,3|@531
-@7026	@1301	@3	auras3.perUnit.pet.layoutShared.buffShowCooldownText		@1514	@1302	@7049:lane%2Ebuff%2Eshowcooldowntext	@7100	@5080	@7293	@5064,1069,8,9,27,15,1304,7,830,1303,669,3,6,5085,1069,5161,5887|@642
-@7026	@1301	@3	auras3.perUnit.pet.layoutShared.debuffShowCooldownText		@1536	@1302	@7049:lane%2Edebuff%2Eshowcooldowntext	@7102	@5080	@7294	@5064,1069,8,9,27,22,1304,21,830,1303,669,3,6,5085,1069,5161,5889|@642
+@7026	@1281	@62			@5088	@1282	@7034:appearance%2Ecooldowndecimalseconds	@5320	@5080	@7289	@5064,1069,8,51,1569,10,1285,51,1569,226,830,951,1284,1283,62|@639
+@7026	@1281	@62	auras3.perUnit.pet.layoutShared.buffCooldownDecimalSeconds		@1514	@1282	@7049:lane%2Ebuff%2Ecooldowndecimalseconds	@7047	@5080	@7290	@5064,1069,8,9,27,15,1285,7,830,951,1284,1283,62,6,5085,1069,5161,5866|@640
+@7026	@1281	@62	auras3.perUnit.pet.layoutShared.debuffCooldownDecimalSeconds		@1536	@1282	@7049:lane%2Edebuff%2Ecooldowndecimalseconds	@7052	@5080	@7291	@5064,1069,8,9,27,22,1285,21,830,951,1284,1283,62,6,5085,1069,5161,5868|@640
+@7026	@5880	@3	pet.loadCondShowWhenInjured		@2533	@5881	@7175:loadcondshowwheninjured	@5551			@3295,3170,5049,5882,397,830,1234,1284,5883,150,5064,1069,3,1069,5882|@641
+@7026	@5884	@3	pet.showPowerBar		@215	@2886	@7079:show	@5247			@3295,157,830,157,151,5064,1069,3,1069,5855|@642
+@7026	@1301	@3			@5088	@1302	@7034:appearance%2Ecooldown-text	@5320	@5080	@7292	@5064,1069,8,51,1569,10,904,138,51,1569,226,830,1303,669,3|@532
+@7026	@1301	@3	auras3.perUnit.pet.layoutShared.buffShowCooldownText		@1514	@1302	@7049:lane%2Ebuff%2Eshowcooldowntext	@7100	@5080	@7293	@5064,1069,8,9,27,15,1304,7,830,1303,669,3,6,5085,1069,5161,5887|@643
+@7026	@1301	@3	auras3.perUnit.pet.layoutShared.debuffShowCooldownText		@1536	@1302	@7049:lane%2Edebuff%2Eshowcooldowntext	@7102	@5080	@7294	@5064,1069,8,9,27,22,1304,21,830,1303,669,3,6,5085,1069,5161,5889|@643
 @7026	@1305	@62			@5088	@112	@7034:layout%2Esize	@8	@5080	@7295	@5064,1069,8,51,1569,148,112,51,1569,226,62|@1
-@7026	@1305	@62	auras3.perUnit.pet.layout.buffGroupIconSize		@1514	@112	@7037:lane%2Ebuff%2Elayout%2Eicon-size	@8	@5080	@7296	@5064,1069,8,3295,1519,27,15,148,28,112,7,62,6,5085,1069,148,5895|@644
-@7026	@1305	@62	auras3.perUnit.pet.layout.debuffGroupIconSize		@1536	@112	@7037:lane%2Edebuff%2Elayout%2Eicon-size	@8	@5080	@7297	@5064,1069,8,3295,1519,27,22,148,28,112,21,62,6,5085,1069,148,5897|@644
-@7026	@1305	@62	pet.nameFontSize		@5141	@112	@7057:name%2Esize	@138	@2059	@7298	@3295,138,975,112,975,2594,326,112,5064,1069,62,1069,976|@643
+@7026	@1305	@62	auras3.perUnit.pet.layout.buffGroupIconSize		@1514	@112	@7037:lane%2Ebuff%2Elayout%2Eicon-size	@8	@5080	@7296	@5064,1069,8,3295,1519,27,15,148,28,112,7,62,6,5085,1069,148,5895|@645
+@7026	@1305	@62	auras3.perUnit.pet.layout.debuffGroupIconSize		@1536	@112	@7037:lane%2Edebuff%2Elayout%2Eicon-size	@8	@5080	@7297	@5064,1069,8,3295,1519,27,22,148,28,112,21,62,6,5085,1069,148,5897|@645
+@7026	@1305	@62	pet.nameFontSize		@5141	@112	@7057:name%2Esize	@138	@2059	@7298	@3295,138,975,112,975,2594,326,112,5064,1069,62,1069,976|@644
 @7026	@2922	@563	pet.portraitSizeMode		@1126	@2923	@7029:portraitsizemode	@1128	@5135	@7299	@3295,1128,2925,112,339,5064,1069,563,1069,2925|@212
 @7026	@2926	@62	pet.portraitSizeOverride		@1126	@2927	@7029:portraitsizeoverride	@1128	@2059	@7300	@3295,1128,1307,112,1306,5064,1069,62,1069,1307|@1
 @7026	@688	@3	pet.powerSmoothFill		@215	@689	@7079:powersmoothfill	@5247			@3295,157,699,157,151,692,315,5064,1069,3,1069,699|@20
-@7026	@5908	@3	pet.loadCondHideSolo		@2533	@2295	@7175:loadcondhidesolo	@5551			@3295,3170,5049,5909,397,2295,5064,1069,3,1069,5909|@596
-@7026	@5910	@25	auras3.customContainers.perUnit.pet.items.1.placed.sortMethod		@5088	@1826	@7034:custom1%2Eordering%2Ebuff-sort-method	@8	@5080	@7301	@5064,1069,8,51,1569,5091,1745,15,1746,1828,51,1569,226,1746,251,25,6,5084,5085,1069,5086,226,1543,5912|@649
-@7026	@5910	@25	auras3.customContainers.perUnit.pet.items.1.placed.sortMethod		@5088	@1826	@7034:custom1%2Eordering%2Edebuff-sort-method	@8	@5080	@7301	@5064,1069,8,51,1569,5091,1745,22,1746,1828,51,1569,226,1746,251,25,6,5084,5085,1069,5086,226,1543,5912|@649
-@7026	@5910	@25	auras3.customContainers.perUnit.pet.items.2.placed.sortMethod		@5093	@1826	@7034:custom2%2Eordering%2Ebuff-sort-method	@8	@5080	@7302	@5064,1069,8,51,1569,5095,1745,15,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,1069,5086,3119,1543,5912|@649
-@7026	@5910	@25	auras3.customContainers.perUnit.pet.items.2.placed.sortMethod		@5093	@1826	@7034:custom2%2Eordering%2Edebuff-sort-method	@8	@5080	@7302	@5064,1069,8,51,1569,5095,1745,22,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,1069,5086,3119,1543,5912|@649
-@7026	@5910	@25	auras3.customContainers.perUnit.pet.items.3.placed.sortMethod		@5096	@1826	@7034:custom3%2Eordering%2Ebuff-sort-method	@8	@5080	@7303	@5064,1069,8,51,1569,5098,1745,15,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,1069,5086,3120,1543,5912|@649
-@7026	@5910	@25	auras3.customContainers.perUnit.pet.items.3.placed.sortMethod		@5096	@1826	@7034:custom3%2Eordering%2Edebuff-sort-method	@8	@5080	@7303	@5064,1069,8,51,1569,5098,1745,22,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,1069,5086,3120,1543,5912|@649
-@7026	@5910	@25	auras3.perUnit.pet.layoutShared.buffSortMethod		@1514	@1826	@7049:lane%2Ebuff%2Eauras3-sort-method	@8	@5080	@7304	@5064,1069,8,9,27,15,6,1746,1828,7,1746,251,25,6,5085,1069,5161,5917|@650
-@7026	@5910	@25	auras3.perUnit.pet.layoutShared.debuffSortMethod		@1536	@1826	@7049:lane%2Edebuff%2Eauras3-sort-method	@8	@5080	@7305	@5064,1069,8,9,27,22,6,1746,1828,21,1746,251,25,6,5085,1069,5161,5919|@650
+@7026	@5908	@3	pet.loadCondHideSolo		@2533	@2295	@7175:loadcondhidesolo	@5551			@3295,3170,5049,5909,397,2295,5064,1069,3,1069,5909|@597
+@7026	@5910	@25	auras3.customContainers.perUnit.pet.items.1.placed.sortMethod		@5088	@1826	@7034:custom1%2Eordering%2Ebuff-sort-method	@8	@5080	@7301	@5064,1069,8,51,1569,5091,1745,15,1746,1828,51,1569,226,1746,251,25,6,5084,5085,1069,5086,226,1543,5912|@650
+@7026	@5910	@25	auras3.customContainers.perUnit.pet.items.1.placed.sortMethod		@5088	@1826	@7034:custom1%2Eordering%2Edebuff-sort-method	@8	@5080	@7301	@5064,1069,8,51,1569,5091,1745,22,1746,1828,51,1569,226,1746,251,25,6,5084,5085,1069,5086,226,1543,5912|@650
+@7026	@5910	@25	auras3.customContainers.perUnit.pet.items.2.placed.sortMethod		@5093	@1826	@7034:custom2%2Eordering%2Ebuff-sort-method	@8	@5080	@7302	@5064,1069,8,51,1569,5095,1745,15,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,1069,5086,3119,1543,5912|@650
+@7026	@5910	@25	auras3.customContainers.perUnit.pet.items.2.placed.sortMethod		@5093	@1826	@7034:custom2%2Eordering%2Edebuff-sort-method	@8	@5080	@7302	@5064,1069,8,51,1569,5095,1745,22,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,1069,5086,3119,1543,5912|@650
+@7026	@5910	@25	auras3.customContainers.perUnit.pet.items.3.placed.sortMethod		@5096	@1826	@7034:custom3%2Eordering%2Ebuff-sort-method	@8	@5080	@7303	@5064,1069,8,51,1569,5098,1745,15,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,1069,5086,3120,1543,5912|@650
+@7026	@5910	@25	auras3.customContainers.perUnit.pet.items.3.placed.sortMethod		@5096	@1826	@7034:custom3%2Eordering%2Edebuff-sort-method	@8	@5080	@7303	@5064,1069,8,51,1569,5098,1745,22,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,1069,5086,3120,1543,5912|@650
+@7026	@5910	@25	auras3.perUnit.pet.layoutShared.buffSortMethod		@1514	@1826	@7049:lane%2Ebuff%2Eauras3-sort-method	@8	@5080	@7304	@5064,1069,8,9,27,15,6,1746,1828,7,1746,251,25,6,5085,1069,5161,5917|@651
+@7026	@5910	@25	auras3.perUnit.pet.layoutShared.debuffSortMethod		@1536	@1826	@7049:lane%2Edebuff%2Eauras3-sort-method	@8	@5080	@7305	@5064,1069,8,9,27,22,6,1746,1828,21,1746,251,25,6,5085,1069,5161,5919|@651
 @7026	@5920	@25			@5108	@5921	@7039:colortreatment	@5110	@5111	@7306	@5064,1069,3295,184,238,5923,184,226,471,224,25|@1
-@7026	@1839	@3	auras3.perUnit.pet.layoutShared.buffShowStackCount		@1514	@1313	@7049:lane%2Ebuff%2Eshowstackcount	@7050	@5080	@7307	@5064,1069,8,9,27,15,1316,7,1314,1315,3,6,5085,1069,5161,5928|@564
-@7026	@1839	@3	auras3.perUnit.pet.layoutShared.debuffShowStackCount		@1536	@1313	@7049:lane%2Edebuff%2Eshowstackcount	@7054	@5080	@7308	@5064,1069,8,9,27,22,1316,21,1314,1315,3,6,5085,1069,5161,5930|@564
-@7026	@1845	@62			@5088	@1846	@7034:appearance%2Estackx	@5931	@5080	@7309	@5064,1069,8,51,1569,10,1848,51,1569,226,1314,524,62|@531
-@7026	@1852	@62			@5088	@1853	@7034:appearance%2Estacky	@5931	@5080	@7310	@5064,1069,8,51,1569,10,1855,51,1569,226,1314,532,62|@531
-@7026	@1859	@25			@5088	@1836	@7034:appearance%2Estack-anchor	@5931	@5080	@7311	@5064,1069,8,51,1569,10,1314,139,51,1569,226,25|@531
-@7026	@1312	@3			@5088	@1313	@7034:appearance%2Estack-count	@5931	@5080	@7312	@5064,1069,8,51,1569,10,1314,1315,51,1569,226,3|@531
-@7026	@5936	@62			@5088	@5937	@7034:appearance%2Estacksize	@5931	@5080	@7313	@5064,1069,8,51,1569,10,1844,51,1569,226,1314,112,62|@531
+@7026	@1839	@3	auras3.perUnit.pet.layoutShared.buffShowStackCount		@1514	@1313	@7049:lane%2Ebuff%2Eshowstackcount	@7050	@5080	@7307	@5064,1069,8,9,27,15,1316,7,1314,1315,3,6,5085,1069,5161,5928|@565
+@7026	@1839	@3	auras3.perUnit.pet.layoutShared.debuffShowStackCount		@1536	@1313	@7049:lane%2Edebuff%2Eshowstackcount	@7054	@5080	@7308	@5064,1069,8,9,27,22,1316,21,1314,1315,3,6,5085,1069,5161,5930|@565
+@7026	@1845	@62			@5088	@1846	@7034:appearance%2Estackx	@5931	@5080	@7309	@5064,1069,8,51,1569,10,1848,51,1569,226,1314,524,62|@532
+@7026	@1852	@62			@5088	@1853	@7034:appearance%2Estacky	@5931	@5080	@7310	@5064,1069,8,51,1569,10,1855,51,1569,226,1314,532,62|@532
+@7026	@1859	@25			@5088	@1836	@7034:appearance%2Estack-anchor	@5931	@5080	@7311	@5064,1069,8,51,1569,10,1314,139,51,1569,226,25|@532
+@7026	@1312	@3			@5088	@1313	@7034:appearance%2Estack-count	@5931	@5080	@7312	@5064,1069,8,51,1569,10,1314,1315,51,1569,226,3|@532
+@7026	@5936	@62			@5088	@5937	@7034:appearance%2Estacksize	@5931	@5080	@7313	@5064,1069,8,51,1569,10,1844,51,1569,226,1314,112,62|@532
 @7026	@809	@1416			@809	@2150	@7031:section	@5072			@5064,1069,3295,768,1416,768,811|@1
 @7026	@5939	@25			@5940	@5941	@7031:selector	@768	@2059	@5942	@5064,1069,3295,768,1571,768,1530,768,833,1571,25|@1
-@7026	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@7031:midnight_style	@5072	@2059	@5945	@5064,1069,3295,768,5946,9,768,811,768,833,9,3,166,5947|@651
-@7026	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@7314:midnight_style	@5072	@2059	@5945	@5064,5954,3295,768,5946,9,768,811,768,833,9,5064,1069,3,166,5947|@651
-@7026	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@7315:midnight_style	@5072	@2059	@5945	@5064,44,3295,768,5946,9,768,811,768,833,9,5064,1069,3,166,5947|@651
-@7026	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@7316:midnight_style	@5072	@2059	@5945	@5064,635,3295,768,5946,9,768,811,768,833,9,5064,1069,3,166,5947|@651
-@7026	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@7317:midnight_style	@5072	@2059	@5945	@5064,5958,3295,768,5946,9,768,811,768,833,9,5064,1069,3,166,5947|@651
-@7026	@5959	@3	pet.stateIconsTestMode		@5117	@5960	@7031:preview%2Emsuf2_status_test	@5072	@2059	@7318	@5064,1069,3295,768,163,5120,768,5122,768,5123,768,833,5122,339,3,1069,5124|@513
+@7026	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@7031:midnight_style	@5072	@2059	@5945	@5064,1069,3295,768,5946,9,768,811,768,833,9,3,166,5947|@652
+@7026	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@7314:midnight_style	@5072	@2059	@5945	@5064,5954,3295,768,5946,9,768,811,768,833,9,5064,1069,3,166,5947|@652
+@7026	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@7315:midnight_style	@5072	@2059	@5945	@5064,44,3295,768,5946,9,768,811,768,833,9,5064,1069,3,166,5947|@652
+@7026	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@7316:midnight_style	@5072	@2059	@5945	@5064,635,3295,768,5946,9,768,811,768,833,9,5064,1069,3,166,5947|@652
+@7026	@5943	@3	general.statusIconsUseMidnightStyle		@809	@5944	@7317:midnight_style	@5072	@2059	@5945	@5064,5958,3295,768,5946,9,768,811,768,833,9,5064,1069,3,166,5947|@652
+@7026	@5959	@3	pet.stateIconsTestMode		@5117	@5960	@7031:preview%2Emsuf2_status_test	@5072	@2059	@7318	@5064,1069,3295,768,163,5120,768,5122,768,5123,768,833,5122,339,3,1069,5124|@514
 @7026	@5962	@32			@5940	@5963	@7031:selected%2Etext_settings	@768	@5073	@5964	@5064,1069,3295,768,1546,138,1618,768,1530,768,138,1618,32|@1
-@7026	@5965	@25	auras3.perUnit.pet.layoutShared.buffStealableStyle		@1514	@5966	@7049:lane%2Ebuff%2Eauras3-stealable-marker-style	@7100	@5080	@7319	@5064,1069,8,9,27,15,6,5651,1193,9,7,25,6,5085,1069,5161,5968|@557
-@7026	@5969	@3	pet.loadCondHideStealthed		@2533	@5970	@7175:loadcondhidestealthed	@5551			@3295,3170,5049,5971,397,5970,5064,1069,3,1069,5971|@596
-@7026	@5975	@25			@5088	@1584	@7034:appearance%2Eswipe-direction	@5320	@5080	@7320	@5064,1069,8,51,1569,10,1584,732,51,1569,226,25|@654
-@7026	@1866	@25	auras3.perUnit.pet.layoutShared.buffCooldownSwipeReverse		@1514	@1867	@7049:lane%2Ebuff%2Eauras3-cooldown-swipe-direction	@7047	@5080	@7321	@5064,1069,8,9,27,15,6,904,1584,732,7,25,6,5085,1069,5161,5978|@655
-@7026	@1866	@25	auras3.perUnit.pet.layoutShared.debuffCooldownSwipeReverse		@1536	@1867	@7049:lane%2Edebuff%2Eauras3-cooldown-swipe-direction	@7052	@5080	@7322	@5064,1069,8,9,27,22,6,904,1584,732,21,25,6,5085,1069,5161,5980|@655
-@7026	@5981	@62	auras3.perUnit.pet.layout.buffCooldownTextSize		@1514	@724	@7049:lane%2Ebuff%2Ecooldowntextsize	@7047	@5080	@7323	@5064,1069,8,9,27,15,908,7,138,112,62,6,5085,1069,148,5983|@656
-@7026	@5981	@62	auras3.perUnit.pet.layout.buffStackTextSize		@1514	@724	@7049:lane%2Ebuff%2Estacktextsize	@7050	@5080	@7324	@5064,1069,8,9,27,15,1319,7,138,112,62,6,5085,1069,148,5985|@657
-@7026	@5981	@62	auras3.perUnit.pet.layout.debuffCooldownTextSize		@1536	@724	@7049:lane%2Edebuff%2Ecooldowntextsize	@7052	@5080	@7325	@5064,1069,8,9,27,22,908,21,138,112,62,6,5085,1069,148,5987|@656
-@7026	@5981	@62	auras3.perUnit.pet.layout.debuffStackTextSize		@1536	@724	@7049:lane%2Edebuff%2Estacktextsize	@7054	@5080	@7326	@5064,1069,8,9,27,22,1319,21,138,112,62,6,5085,1069,148,5989|@657
+@7026	@5965	@25	auras3.perUnit.pet.layoutShared.buffStealableStyle		@1514	@5966	@7049:lane%2Ebuff%2Eauras3-stealable-marker-style	@7100	@5080	@7319	@5064,1069,8,9,27,15,6,5651,1193,9,7,25,6,5085,1069,5161,5968|@558
+@7026	@5969	@3	pet.loadCondHideStealthed		@2533	@5970	@7175:loadcondhidestealthed	@5551			@3295,3170,5049,5971,397,5970,5064,1069,3,1069,5971|@597
+@7026	@5975	@25			@5088	@1584	@7034:appearance%2Eswipe-direction	@5320	@5080	@7320	@5064,1069,8,51,1569,10,1584,732,51,1569,226,25|@655
+@7026	@1866	@25	auras3.perUnit.pet.layoutShared.buffCooldownSwipeReverse		@1514	@1867	@7049:lane%2Ebuff%2Eauras3-cooldown-swipe-direction	@7047	@5080	@7321	@5064,1069,8,9,27,15,6,904,1584,732,7,25,6,5085,1069,5161,5978|@656
+@7026	@1866	@25	auras3.perUnit.pet.layoutShared.debuffCooldownSwipeReverse		@1536	@1867	@7049:lane%2Edebuff%2Eauras3-cooldown-swipe-direction	@7052	@5080	@7322	@5064,1069,8,9,27,22,6,904,1584,732,21,25,6,5085,1069,5161,5980|@656
+@7026	@5981	@62	auras3.perUnit.pet.layout.buffCooldownTextSize		@1514	@724	@7049:lane%2Ebuff%2Ecooldowntextsize	@7047	@5080	@7323	@5064,1069,8,9,27,15,908,7,138,112,62,6,5085,1069,148,5983|@657
+@7026	@5981	@62	auras3.perUnit.pet.layout.buffStackTextSize		@1514	@724	@7049:lane%2Ebuff%2Estacktextsize	@7050	@5080	@7324	@5064,1069,8,9,27,15,1319,7,138,112,62,6,5085,1069,148,5985|@658
+@7026	@5981	@62	auras3.perUnit.pet.layout.debuffCooldownTextSize		@1536	@724	@7049:lane%2Edebuff%2Ecooldowntextsize	@7052	@5080	@7325	@5064,1069,8,9,27,22,908,21,138,112,62,6,5085,1069,148,5987|@657
+@7026	@5981	@62	auras3.perUnit.pet.layout.debuffStackTextSize		@1536	@724	@7049:lane%2Edebuff%2Estacktextsize	@7054	@5080	@7326	@5064,1069,8,9,27,22,1319,21,138,112,62,6,5085,1069,148,5989|@658
 @7026	@2958	@3	pet.detachedPowerBarTextOnBar		@215	@2959	@7079:detachedpowerbartextonbar	@5247			@3295,157,595,157,151,138,43,156,151,5064,1069,3,1069,595|@1
 @7026	@5990	@25			@5108	@5991	@7039:texture	@5110	@5111	@7327	@5064,1069,3295,184,238,184,184,226,184,3422,25|@1
 @7026	@5993	@3			@5108	@5994	@7039:enabled	@5110	@5111	@7328	@5064,1069,3295,184,238,232,184,226,3|@1
 @7026	@5996	@25			@5108	@5997	@7039:cropmode	@5110	@5111	@7329	@5064,1069,3295,184,238,5999,184,226,184,6000,25|@1
-@7026	@6001	@62			@5088	@81	@7034:effect%2Ethickness	@5298	@5080	@7330	@5064,1069,8,51,1569,614,81,51,1569,226,62|@545
-@7026	@1892	@3			@5088	@1814	@7034:appearance%2Etooltip	@5554	@5080	@7331	@5064,1069,8,51,1569,10,1814,51,1569,226,3|@658
-@7026	@1892	@3	auras3.perUnit.pet.layoutShared.buffShowTooltip		@1514	@1814	@7049:lane%2Ebuff%2Eshowtooltip	@7100	@5080	@7332	@5064,1069,8,9,27,15,1813,7,1814,3,6,5085,1069,5161,6005|@659
-@7026	@1892	@3	auras3.perUnit.pet.layoutShared.debuffShowTooltip		@1536	@1814	@7049:lane%2Edebuff%2Eshowtooltip	@7102	@5080	@7333	@5064,1069,8,9,27,22,1813,21,1814,3,6,5085,1069,5161,6007|@659
+@7026	@6001	@62			@5088	@81	@7034:effect%2Ethickness	@5298	@5080	@7330	@5064,1069,8,51,1569,614,81,51,1569,226,62|@546
+@7026	@1892	@3			@5088	@1814	@7034:appearance%2Etooltip	@5554	@5080	@7331	@5064,1069,8,51,1569,10,1814,51,1569,226,3|@659
+@7026	@1892	@3	auras3.perUnit.pet.layoutShared.buffShowTooltip		@1514	@1814	@7049:lane%2Ebuff%2Eshowtooltip	@7100	@5080	@7332	@5064,1069,8,9,27,15,1813,7,1814,3,6,5085,1069,5161,6005|@660
+@7026	@1892	@3	auras3.perUnit.pet.layoutShared.debuffShowTooltip		@1536	@1814	@7049:lane%2Edebuff%2Eshowtooltip	@7102	@5080	@7333	@5064,1069,8,9,27,22,1813,21,1814,3,6,5085,1069,5161,6007|@660
 @7026	@3605	@32			@5108	@2503	@7039:gradient_direction%2Eup	@5110	@5111	@7334	@5064,1069,3295,184,238,3457,732,2503,184,226,32|@1
-@7026	@1898	@3	auras3.perUnit.pet.layoutShared.showBuffs		@1514	@1899	@7037:lane%2Ebuff%2Elayout%2Evisible	@8	@5080	@7335	@5064,1069,8,3295,1519,27,15,148,1899,7,3,6,5085,1069,5161,6020|@661
-@7026	@1898	@3	auras3.perUnit.pet.layoutShared.showDebuffs		@1536	@1899	@7037:lane%2Edebuff%2Elayout%2Evisible	@8	@5080	@7336	@5064,1069,8,3295,1519,27,22,148,1899,21,3,6,5085,1069,5161,6022|@662
+@7026	@1898	@3	auras3.perUnit.pet.layoutShared.showBuffs		@1514	@1899	@7037:lane%2Ebuff%2Elayout%2Evisible	@8	@5080	@7335	@5064,1069,8,3295,1519,27,15,148,1899,7,3,6,5085,1069,5161,6020|@662
+@7026	@1898	@3	auras3.perUnit.pet.layoutShared.showDebuffs		@1536	@1899	@7037:lane%2Edebuff%2Elayout%2Evisible	@8	@5080	@7336	@5064,1069,8,3295,1519,27,22,148,1899,21,3,6,5085,1069,5161,6022|@663
 @7026	@741	@62			@5108	@269	@7039:width	@5110	@5111	@7337	@5064,1069,3295,184,238,269,184,226,62|@1
 @7026	@3027	@62	pet.portraitWidth		@1126	@3028	@7029:portraitwidth	@1128	@2059	@7338	@3295,1128,3030,269,1306,5064,1069,62,1069,3030|@1
-@7026	@1501	@62	auras3.perUnit.pet.layout.buffCooldownTextOffsetX		@1514	@524	@7049:lane%2Ebuff%2Ecooldowntextoffsetx	@7047	@5080	@7339	@5064,1069,8,9,27,15,6033,7,524,62,6,5085,1069,148,6034|@665
-@7026	@1501	@62	auras3.perUnit.pet.layout.buffStackTextOffsetX		@1514	@524	@7049:lane%2Ebuff%2Estacktextoffsetx	@7050	@5080	@7340	@5064,1069,8,9,27,15,6036,7,524,62,6,5085,1069,148,6037|@666
-@7026	@1501	@62	auras3.perUnit.pet.layout.debuffCooldownTextOffsetX		@1536	@524	@7049:lane%2Edebuff%2Ecooldowntextoffsetx	@7052	@5080	@7341	@5064,1069,8,9,27,22,6033,21,524,62,6,5085,1069,148,6039|@665
-@7026	@1501	@62	auras3.perUnit.pet.layout.debuffStackTextOffsetX		@1536	@524	@7049:lane%2Edebuff%2Estacktextoffsetx	@7054	@5080	@7342	@5064,1069,8,9,27,22,6036,21,524,62,6,5085,1069,148,6041|@666
-@7026	@1508	@62	auras3.perUnit.pet.layout.buffCooldownTextOffsetY		@1514	@532	@7049:lane%2Ebuff%2Ecooldowntextoffsety	@7047	@5080	@7343	@5064,1069,8,9,27,15,6044,7,532,62,6,5085,1069,148,6045|@665
-@7026	@1508	@62	auras3.perUnit.pet.layout.buffStackTextOffsetY		@1514	@532	@7049:lane%2Ebuff%2Estacktextoffsety	@7050	@5080	@7344	@5064,1069,8,9,27,15,6047,7,532,62,6,5085,1069,148,6048|@666
-@7026	@1508	@62	auras3.perUnit.pet.layout.debuffCooldownTextOffsetY		@1536	@532	@7049:lane%2Edebuff%2Ecooldowntextoffsety	@7052	@5080	@7345	@5064,1069,8,9,27,22,6044,21,532,62,6,5085,1069,148,6050|@665
-@7026	@1508	@62	auras3.perUnit.pet.layout.debuffStackTextOffsetY		@1536	@532	@7049:lane%2Edebuff%2Estacktextoffsety	@7054	@5080	@7346	@5064,1069,8,9,27,22,6047,21,532,62,6,5085,1069,148,6052|@666
+@7026	@1501	@62	auras3.perUnit.pet.layout.buffCooldownTextOffsetX		@1514	@524	@7049:lane%2Ebuff%2Ecooldowntextoffsetx	@7047	@5080	@7339	@5064,1069,8,9,27,15,6033,7,524,62,6,5085,1069,148,6034|@666
+@7026	@1501	@62	auras3.perUnit.pet.layout.buffStackTextOffsetX		@1514	@524	@7049:lane%2Ebuff%2Estacktextoffsetx	@7050	@5080	@7340	@5064,1069,8,9,27,15,6036,7,524,62,6,5085,1069,148,6037|@667
+@7026	@1501	@62	auras3.perUnit.pet.layout.debuffCooldownTextOffsetX		@1536	@524	@7049:lane%2Edebuff%2Ecooldowntextoffsetx	@7052	@5080	@7341	@5064,1069,8,9,27,22,6033,21,524,62,6,5085,1069,148,6039|@666
+@7026	@1501	@62	auras3.perUnit.pet.layout.debuffStackTextOffsetX		@1536	@524	@7049:lane%2Edebuff%2Estacktextoffsetx	@7054	@5080	@7342	@5064,1069,8,9,27,22,6036,21,524,62,6,5085,1069,148,6041|@667
+@7026	@1508	@62	auras3.perUnit.pet.layout.buffCooldownTextOffsetY		@1514	@532	@7049:lane%2Ebuff%2Ecooldowntextoffsety	@7047	@5080	@7343	@5064,1069,8,9,27,15,6044,7,532,62,6,5085,1069,148,6045|@666
+@7026	@1508	@62	auras3.perUnit.pet.layout.buffStackTextOffsetY		@1514	@532	@7049:lane%2Ebuff%2Estacktextoffsety	@7050	@5080	@7344	@5064,1069,8,9,27,15,6047,7,532,62,6,5085,1069,148,6048|@667
+@7026	@1508	@62	auras3.perUnit.pet.layout.debuffCooldownTextOffsetY		@1536	@532	@7049:lane%2Edebuff%2Ecooldowntextoffsety	@7052	@5080	@7345	@5064,1069,8,9,27,22,6044,21,532,62,6,5085,1069,148,6050|@666
+@7026	@1508	@62	auras3.perUnit.pet.layout.debuffStackTextOffsetY		@1536	@532	@7049:lane%2Edebuff%2Estacktextoffsety	@7054	@5080	@7346	@5064,1069,8,9,27,22,6047,21,532,62,6,5085,1069,148,6052|@667
 @7026	@3031	@62	pet.portraitPanX		@1126	@3032	@7029:portraitpanx	@1128	@2059	@7347	@3295,1128,3034,1707,212,524,5064,1069,62,1069,3034|@216
 @7026	@3035	@62	pet.portraitPanY		@1126	@3036	@7029:portraitpany	@1128	@2059	@7348	@3295,1128,3038,1707,212,532,5064,1069,62,1069,3038|@216
-@7349	@5060	@3	pettarget.healthTenths		@3609	@5061	@7350:health_tenths	@5062			@5064,5954,3295,2270,150,5065,150,151,2429,147,5066,3,5954,5067|@510
-@7349	@5068	@3	pettarget.powerTenths		@215	@5068	@7350:power_tenths	@5062			@5064,5954,3295,2270,157,5065,157,151,2429,157,5066,3,5954,5069|@510
+@7349	@5060	@25	pettarget.healthTenths		@3609	@5061	@7350:health_tenths	@5062			@5064,5954,3295,2270,150,5065,150,151,2429,147,5066,25,5954,5067|@510
+@7349	@5068	@3	pettarget.powerTenths		@215	@5068	@7350:power_tenths	@5062			@5064,5954,3295,2270,157,5065,157,151,2429,157,5066,3,5954,5069|@511
 @7349	@2177	@62	pettarget.portraitModelRotation		@1126	@2178	@7352:portraitmodelrotation	@1128	@2059	@7351	@3295,1128,2181,2182,2183,5064,5954,62,5954,2181|@156
-@7349	@763	@3	pettarget.statusAFKTextEnabled		@763	@765	@7354:indicator%2Estatusafktext	@5072	@5073	@7353	@5064,5954,3295,768,833,1984,770,138,3,5954,772|@511
-@7349	@788	@3	pettarget.statusAFKTimerEnabled		@788	@789	@7354:indicator%2Estatusafktimer	@5072	@5073	@7355	@5064,5954,3295,768,833,1987,770,791,3,5954,792|@511
+@7349	@763	@3	pettarget.statusAFKTextEnabled		@763	@765	@7354:indicator%2Estatusafktext	@5072	@5073	@7353	@5064,5954,3295,768,833,1984,770,138,3,5954,772|@512
+@7349	@788	@3	pettarget.statusAFKTimerEnabled		@788	@789	@7354:indicator%2Estatusafktimer	@5072	@5073	@7355	@5064,5954,3295,768,833,1987,770,791,3,5954,792|@512
 @7349	@5107	@3			@5108	@5109	@7357:blendmode	@5110	@5111	@7356	@5064,5954,3295,184,238,5114,184,226,5115,507,3|@1
-@7349	@5116	@3	pettarget.stateIconsTestMode		@5117	@5118	@7354:preview%2Emsuf2_status_adv_test	@5072	@2059	@7358	@5064,5954,3295,768,163,5120,768,5121,5122,768,5123,123,768,833,5122,339,3,5954,5124|@513
-@7349	@2200	@563	pettarget.rangeFadeLayerMode		@2533	@2202	@7359:layer_mode	@5125			@3295,1448,2206,238,339,397,2202,5064,5954,563,5954,2205|@514
-@7349	@5133	@3	pettarget.portraitDragonArtwork		@1126	@5134	@7352:portraitdragonartwork	@1128	@5135	@7360	@3295,1128,5137,3624,830,5138,3637,5064,5954,3,5954,5137|@723
+@7349	@5116	@3	pettarget.stateIconsTestMode		@5117	@5118	@7354:preview%2Emsuf2_status_adv_test	@5072	@2059	@7358	@5064,5954,3295,768,163,5120,768,5121,5122,768,5123,123,768,833,5122,339,3,5954,5124|@514
+@7349	@2200	@563	pettarget.rangeFadeLayerMode		@2533	@2202	@7359:layer_mode	@5125			@3295,1448,2206,238,339,397,2202,5064,5954,563,5954,2205|@515
+@7349	@5133	@3	pettarget.portraitDragonArtwork		@1126	@5134	@7352:portraitdragonartwork	@1128	@5135	@7360	@3295,1128,5137,3624,830,5138,3637,5064,5954,3,5954,5137|@724
 @7349	@142	@25			@5108	@139	@7357:anchor	@5110	@5111	@7361	@5064,5954,3295,184,238,139,184,226,25|@1
-@7349	@142	@25	pettarget.nameTextAnchor		@5141	@139	@7363:name%2Eanchor	@138	@2059	@7362	@3295,138,975,139,975,2594,326,112,5064,5954,25,5954,5144|@724
-@7349	@142	@25	pettarget.point		@142	@139	@7364:anchor_point	@5145			@3295,5145,139,259,5064,5954,25,5954,259|@518
+@7349	@142	@25	pettarget.nameTextAnchor		@5141	@139	@7363:name%2Eanchor	@138	@2059	@7362	@3295,138,975,139,975,2594,326,112,5064,5954,25,5954,5144|@725
+@7349	@142	@25	pettarget.point		@142	@139	@7364:anchor_point	@5145			@3295,5145,139,259,5064,5954,25,5954,259|@519
 @7349	@2220	@1395	pettarget.offsetX		@142	@2221	@7364:offsetx	@5145			@5064,5954,3295,5145,2223,139,139,524,1395,5954,2223|@80
 @7349	@2224	@1395	pettarget.offsetY		@142	@2225	@7364:offsety	@5145			@5064,5954,3295,5145,2227,139,139,532,1395,5954,2227|@80
 @7349	@5172	@25			@5108	@5173	@7357:anchortarget	@5110	@5111	@7365	@5064,5954,3295,184,238,5175,184,226,139,158,25|@1
 @7349	@5176	@62			@5108	@5177	@7357:motionspeed	@5110	@5111	@7366	@5064,5954,3295,184,238,5179,184,226,164,5180,62|@1
-@7349	@2228	@25	pettarget.anchorToUnitframe		@142	@2229	@7364:anchor_to	@5145			@3295,5145,139,158,2232,158,5064,5954,25,5954,5196|@753
+@7349	@2228	@25	pettarget.anchorToUnitframe		@142	@2229	@7364:anchor_to	@5145			@3295,5145,139,158,2232,158,5064,5954,25,5954,5196|@754
 @7349	@2233	@25	pettarget.portraitDetachedTo		@1126	@2234	@7352:portraitdetachedto	@1128	@2059	@7367	@3295,1128,2236,2232,158,16,259,5064,5954,25,5954,2236|@162
-@7349	@2004	@62	pettarget.hpBgAlpha		@5205	@183	@7369:hpbgalpha	@2245	@5206	@7368	@3295,2245,2248,151,171,183,5064,5954,62,5954,2248|@527
-@7349	@2004	@62	pettarget.powerBarBgAlpha		@5205	@183	@7369:powerbarbgalpha	@2245	@5206	@7370	@3295,2245,5210,151,171,183,5064,5954,62,5954,5210|@528
-@7349	@2249	@25	pettarget.portraitBgColorMode		@1126	@2250	@7352:portraitbgcolormode	@1128	@2059	@7371	@3295,1128,2252,183,224,5064,5954,25,5954,2252|@726
-@7349	@2253	@62	pettarget.portraitBgAlpha		@1126	@2254	@7352:portraitbgalpha	@1128	@2059	@7372	@3295,1128,5213,183,171,5064,5954,62,5954,5213|@530
+@7349	@2004	@62	pettarget.hpBgAlpha		@5205	@183	@7369:hpbgalpha	@2245	@5206	@7368	@3295,2245,2248,151,171,183,5064,5954,62,5954,2248|@528
+@7349	@2004	@62	pettarget.powerBarBgAlpha		@5205	@183	@7369:powerbarbgalpha	@2245	@5206	@7370	@3295,2245,5210,151,171,183,5064,5954,62,5954,5210|@529
+@7349	@2249	@25	pettarget.portraitBgColorMode		@1126	@2250	@7352:portraitbgcolormode	@1128	@2059	@7371	@3295,1128,2252,183,224,5064,5954,25,5954,2252|@727
+@7349	@2253	@62	pettarget.portraitBgAlpha		@1126	@2254	@7352:portraitbgalpha	@1128	@2059	@7372	@3295,1128,5213,183,171,5064,5954,62,5954,5213|@531
 @7349	@5233	@563	pettarget.portraitBlizzardDirection		@1126	@5234	@7352:portraitblizzarddirection	@1128	@5135	@7373	@5064,5954,3295,1128,5236,11,1128,5237,16,732,5238,1995,2170,2024,317,316,472,563,5954,5236|@1
 @7349	@2272	@25	pettarget.portraitBorderStyle		@1126	@71	@7352:portraitborderstyle	@1128	@2059	@7374	@3295,1128,2274,71,5064,5954,25,5954,2274|@170
 @7349	@2275	@25	pettarget.portraitBorderArt		@1126	@2276	@7352:portraitborderart	@1128	@2059	@7375	@3295,1128,2278,71,2279,5064,5954,25,5954,2278|@171
@@ -13756,111 +13758,111 @@ Search.StaticIndexBlob = [==[
 @7349	@2011	@62	pettarget.portraitBorderThickness		@1126	@78	@7352:portraitborderthickness	@1128	@2059	@7377	@3295,1128,2288,71,81,5064,5954,62,5954,2288|@1
 @7349	@2011	@62	pettarget.powerBarBorderThickness		@5246	@78	@7378:powerbarborderthickness	@5247			@3295,157,2286,3392,2594,3523,71,81,5064,5954,62,5954,2286|@20
 @7349	@5262	@563			@857	@5263	@7363:hp%2Eslot%2Eabsorb	@138	@2059	@7379	@5064,5954,3295,138,147,213,2197,150,138,212,2197,563|@1
-@7349	@859	@62			@857	@860	@7363:hp%2Eslot%2Esize	@138	@2059	@7380	@5064,5954,3295,138,147,213,112,150,138,212,326,112,62|@537
-@7349	@859	@62			@5266	@860	@7363:power%2Eslot%2Esize	@138	@2059	@7381	@5064,5954,3295,138,157,213,112,157,138,212,326,112,62|@537
-@7349	@5268	@25			@857	@5269	@7363:hp%2Eslot%2Emode	@138	@2059	@7382	@5064,5954,3295,138,147,213,339,150,138,212,147,653,5271,25|@538
-@7349	@5272	@3			@857	@5273	@7363:hp%2Eslot%2Ehide_percent	@138	@2059	@7383	@5064,5954,3295,138,147,213,14,376,150,138,212,14,378,3|@539
-@7349	@5272	@3			@5266	@5273	@7363:power%2Eslot%2Ehide_percent	@138	@2059	@7384	@5064,5954,3295,138,157,213,14,376,157,138,212,14,378,3|@539
-@7349	@5276	@25			@5266	@5277	@7363:power%2Eslot%2Emode	@138	@2059	@7385	@5064,5954,3295,138,157,213,339,157,138,212,157,653,5271,25|@538
-@7349	@5279	@3			@5108	@5280	@7357:healthlowalphaenabled	@5110	@5111	@7386	@5064,5954,3295,184,238,5282,184,226,223,171,1284,222,3|@540
-@7349	@2296	@3	pettarget.powerChunkedFill		@215	@2297	@7378:powerchunkedfill	@5247			@3295,157,2299,157,151,2300,157,2301,5064,5954,3,5954,2299|@541
-@7349	@866	@3	pettarget.showClassTextIndicator		@866	@867	@7354:indicator%2Eclasstext	@5072	@5073	@7387	@5064,5954,3295,768,833,5284,140,138,3,5954,868|@542
+@7349	@859	@62			@857	@860	@7363:hp%2Eslot%2Esize	@138	@2059	@7380	@5064,5954,3295,138,147,213,112,150,138,212,326,112,62|@538
+@7349	@859	@62			@5266	@860	@7363:power%2Eslot%2Esize	@138	@2059	@7381	@5064,5954,3295,138,157,213,112,157,138,212,326,112,62|@538
+@7349	@5268	@25			@857	@5269	@7363:hp%2Eslot%2Emode	@138	@2059	@7382	@5064,5954,3295,138,147,213,339,150,138,212,147,653,5271,25|@539
+@7349	@5272	@3			@857	@5273	@7363:hp%2Eslot%2Ehide_percent	@138	@2059	@7383	@5064,5954,3295,138,147,213,14,376,150,138,212,14,378,3|@540
+@7349	@5272	@3			@5266	@5273	@7363:power%2Eslot%2Ehide_percent	@138	@2059	@7384	@5064,5954,3295,138,157,213,14,376,157,138,212,14,378,3|@540
+@7349	@5276	@25			@5266	@5277	@7363:power%2Eslot%2Emode	@138	@2059	@7385	@5064,5954,3295,138,157,213,339,157,138,212,157,653,5271,25|@539
+@7349	@5279	@3			@5108	@5280	@7357:healthlowalphaenabled	@5110	@5111	@7386	@5064,5954,3295,184,238,5282,184,226,223,171,1284,222,3|@541
+@7349	@2296	@3	pettarget.powerChunkedFill		@215	@2297	@7378:powerchunkedfill	@5247			@3295,157,2299,157,151,2300,157,2301,5064,5954,3,5954,2299|@542
+@7349	@866	@3	pettarget.showClassTextIndicator		@866	@867	@7354:indicator%2Eclasstext	@5072	@5073	@7387	@5064,5954,3295,768,833,5284,140,138,3,5954,868|@543
 @7349	@2302	@25	pettarget.portraitClassStyle		@1126	@2303	@7352:portraitclassstyle	@1128	@2059	@7388	@3295,1128,2305,140,1128,9,5064,5954,25,5954,2305|@175
-@7349	@2306	@32	pettarget.anchorFrameName		@142	@2307	@7364:custom%2Eclear	@5145			@5064,5954,3295,5145,51,2307,139,32,5954,5286|@543
+@7349	@2306	@32	pettarget.anchorFrameName		@142	@2307	@7364:custom%2Eclear	@5145			@5064,5954,3295,5145,51,2307,139,32,5954,5286|@544
 @7349	@2315	@3	pettarget.portraitClickable		@1126	@2316	@7352:portraitclickable	@1128	@5135	@7389	@3295,1128,2318,2319,1128,5064,5954,3,5954,2318|@1
 @7349	@5293	@3			@5108	@5294	@7357:roundedclip	@5110	@5111	@7390	@5064,5954,3295,184,238,5296,184,226,5297,158,3430,16,3|@1
-@7349	@5300	@25			@5108	@5301	@7357:healthabovemode	@5110	@5111	@7391	@5064,5954,3295,184,238,5303,184,226,224,2907,222,25|@546
-@7349	@5304	@25			@5108	@5305	@7357:colormode	@5110	@5111	@7392	@5064,5954,3295,184,238,5307,184,226,224,339,25|@547
+@7349	@5300	@25			@5108	@5301	@7357:healthabovemode	@5110	@5111	@7391	@5064,5954,3295,184,238,5303,184,226,224,2907,222,25|@547
+@7349	@5304	@25			@5108	@5305	@7357:colormode	@5110	@5111	@7392	@5064,5954,3295,184,238,5307,184,226,224,339,25|@548
 @7349	@5308	@25			@5108	@5309	@7357:combat_state	@5110	@5111	@7393	@5064,5954,3295,184,238,400,301,184,226,25|@1
 @7349	@5333	@32			@5334	@5335	@7394:open				@3462,5064,5954,3295,1617,35,1617,158,1618,32|@1
 @7349	@5343	@3			@5108	@5344	@7357:current_target_only	@5110	@5111	@7395	@5064,5954,3295,184,238,1961,635,1234,184,226,3|@1
-@7349	@2327	@1395	pettarget.anchorFrameName		@142	@2328	@7364:custom%2Evalue	@5145			@5064,5954,3295,5145,51,653,139,51,139,16,1395,5954,5286|@550
+@7349	@2327	@1395	pettarget.anchorFrameName		@142	@2328	@7364:custom%2Evalue	@5145			@5064,5954,3295,5145,51,653,139,51,139,16,1395,5954,5286|@551
 @7349	@5346	@1395			@5108	@5347	@7357:customtexturepath	@5110	@5111	@7396	@5064,5954,3295,184,238,5349,184,226,51,184,5350,1395|@1
-@7349	@909	@3	pettarget.statusDNDTextEnabled		@909	@910	@7354:indicator%2Estatusdndtext	@5072	@5073	@7397	@5064,5954,3295,768,833,2055,912,138,3,5954,913|@511
-@7349	@929	@3	pettarget.statusDeadTextEnabled		@929	@930	@7354:indicator%2Estatustext	@5072	@5073	@7398	@5064,5954,3295,768,833,2065,931,932,138,3,5954,933|@511
-@7349	@949	@3	pettarget.healthTextDecimals		@857	@950	@7363:hp%2Edecimals	@138	@2059	@7399	@3295,138,147,951,150,138,952,376,5064,5954,3,5954,953|@727
-@7349	@275	@25	pettarget.hpTextSeparator		@857	@276	@7363:hp%2Eseparator	@138	@2059	@7400	@3295,138,147,673,150,138,276,5064,5954,25,5954,5355|@728
-@7349	@275	@25	pettarget.powerTextSeparator		@5266	@276	@7363:power%2Eseparator	@138	@2059	@7401	@3295,138,157,673,157,138,276,5064,5954,25,5954,283|@728
+@7349	@909	@3	pettarget.statusDNDTextEnabled		@909	@910	@7354:indicator%2Estatusdndtext	@5072	@5073	@7397	@5064,5954,3295,768,833,2055,912,138,3,5954,913|@512
+@7349	@929	@3	pettarget.statusDeadTextEnabled		@929	@930	@7354:indicator%2Estatustext	@5072	@5073	@7398	@5064,5954,3295,768,833,2065,931,932,138,3,5954,933|@512
+@7349	@949	@3	pettarget.healthTextDecimals		@857	@950	@7363:hp%2Edecimals	@138	@2059	@7399	@3295,138,147,951,150,138,952,376,5064,5954,3,5954,953|@728
+@7349	@275	@25	pettarget.hpTextSeparator		@857	@276	@7363:hp%2Eseparator	@138	@2059	@7400	@3295,138,147,673,150,138,276,5064,5954,25,5954,5355|@729
+@7349	@275	@25	pettarget.powerTextSeparator		@5266	@276	@7363:power%2Eseparator	@138	@2059	@7401	@3295,138,157,673,157,138,276,5064,5954,25,5954,283|@729
 @7349	@2354	@3	pettarget.powerBarDetached		@215	@2355	@7378:detached	@5247			@3295,157,156,157,151,2357,1465,16,5064,5954,3,5954,293|@20
 @7349	@2358	@62	pettarget.detachedPowerBarHeight		@215	@2359	@7378:detachedpowerbarheight	@5247			@3295,157,289,157,151,156,151,288,5064,5954,62,5954,289|@1
-@7349	@2361	@62	pettarget.detachedPowerBarFrameLevelOffset		@215	@2362	@7378:detachedpowerbarframeleveloffset	@5247			@3295,157,557,157,151,156,151,238,1650,1651,5064,5954,62,5954,557|@553
+@7349	@2361	@62	pettarget.detachedPowerBarFrameLevelOffset		@215	@2362	@7378:detachedpowerbarframeleveloffset	@5247			@3295,157,557,157,151,156,151,238,1650,1651,5064,5954,62,5954,557|@554
 @7349	@2364	@62	pettarget.detachedPowerBarWidth		@215	@2365	@7378:detachedpowerbarwidth	@5247			@3295,157,606,157,151,156,151,269,5064,5954,62,5954,606|@1
 @7349	@3456	@32			@5108	@2496	@7357:gradient_direction%2Edown	@5110	@5111	@7402	@5064,5954,3295,184,238,3457,732,2496,184,226,32|@1
-@7349	@5378	@25	pettarget.portraitDragonLayer		@1126	@5379	@7352:portraitdragonlayer	@1128	@5135	@7403	@3295,1128,5381,5138,5382,657,5064,5954,25,5954,5381|@729
-@7349	@5383	@62	pettarget.portraitDragonX		@1126	@5384	@7352:portraitdragonx	@1128	@5135	@7404	@3295,1128,5386,5138,2560,3044,5064,5954,62,5954,5386|@561
+@7349	@5378	@25	pettarget.portraitDragonLayer		@1126	@5379	@7352:portraitdragonlayer	@1128	@5135	@7403	@3295,1128,5381,5138,5382,657,5064,5954,25,5954,5381|@730
+@7349	@5383	@62	pettarget.portraitDragonX		@1126	@5384	@7352:portraitdragonx	@1128	@5135	@7404	@3295,1128,5386,5138,2560,3044,5064,5954,62,5954,5386|@562
 @7349	@5387	@62	pettarget.portraitDragonLevel		@1126	@5388	@7352:portraitdragonlevel	@1128	@5135	@7405	@3295,1128,5390,5138,237,2907,1128,5064,5954,62,5954,5390|@1
-@7349	@5391	@62	pettarget.portraitDragonScale		@1126	@5392	@7352:portraitdragonscale	@1128	@5135	@7406	@3295,1128,5394,5138,112,5064,5954,62,5954,5394|@562
-@7349	@5395	@62	pettarget.portraitDragonY		@1126	@5396	@7352:portraitdragony	@1128	@5135	@7407	@3295,1128,5398,5138,2999,3044,5064,5954,62,5954,5398|@563
+@7349	@5391	@62	pettarget.portraitDragonScale		@1126	@5392	@7352:portraitdragonscale	@1128	@5135	@7406	@3295,1128,5394,5138,112,5064,5954,62,5954,5394|@563
+@7349	@5395	@62	pettarget.portraitDragonY		@1126	@5396	@7352:portraitdragony	@1128	@5135	@7407	@3295,1128,5398,5138,2999,3044,5064,5954,62,5954,5398|@564
 @7349	@5405	@62			@5108	@5406	@7357:edgesoftness	@5110	@5111	@7408	@5064,5954,3295,184,238,5408,184,226,1971,2783,62|@1
 @7349	@5410	@62			@5108	@5411	@7357:motionstrength	@5110	@5111	@7409	@5064,5954,3295,184,238,5413,184,226,614,3288,62|@1
-@7349	@954	@3	pettarget.showEliteIcon		@954	@955	@7354:indicator%2Eeliteicon	@5072	@5073	@7410	@5064,5954,3295,768,833,6197,956,957,3,5954,958|@672
-@7349	@5414	@3	pettarget.portraitBlizzardElite		@1126	@5415	@7352:portraitblizzardelite	@1128	@5135	@7411	@3295,1128,5417,956,2594,957,5138,5064,5954,3,5954,5417|@565
+@7349	@954	@3	pettarget.showEliteIcon		@954	@955	@7354:indicator%2Eeliteicon	@5072	@5073	@7410	@5064,5954,3295,768,833,6197,956,957,3,5954,958|@673
+@7349	@5414	@3	pettarget.portraitBlizzardElite		@1126	@5415	@7352:portraitblizzardelite	@1128	@5135	@7411	@3295,1128,5417,956,2594,957,5138,5064,5954,3,5954,5417|@566
 @7349	@2368	@3	pettarget.embedPowerBarIntoHealth		@215	@2369	@7378:embedpowerbarintohealth	@5247			@3295,157,2371,157,151,2372,2373,150,5064,5954,3,5954,2371|@20
-@7349	@2374	@32	pettarget.enabled		@5188	@1447	@7350:enable_now	@5062			@5064,5954,3295,2270,1447,2979,2192,16,32,5954,232|@566
-@7349	@2374	@3	pettarget.enabled		@5188	@1447	@7350:enabled	@5062			@3295,2270,232,2192,16,1447,5064,5954,3,5954,232|@567
+@7349	@2374	@32	pettarget.enabled		@5188	@1447	@7350:enable_now	@5062			@5064,5954,3295,2270,1447,2979,2192,16,32,5954,232|@567
+@7349	@2374	@3	pettarget.enabled		@5188	@1447	@7350:enabled	@5062			@3295,2270,232,2192,16,1447,5064,5954,3,5954,232|@568
 @7349	@5431	@3	pettarget.rangeFadeEnabled		@2533	@5432	@7359:enabled	@5125			@3295,1448,2206,232,397,1447,1448,2206,5064,5954,3,5954,2825|@1
 @7349	@2398	@3	pettarget.oocFadeEnabled		@5205	@2399	@7369:ooc_fade_enabled	@2245	@5206	@7412	@3295,2245,419,2206,232,151,171,2206,16,398,399,400,5064,5954,3,5954,2401|@1
-@7349	@5441	@62	pettarget.hpTextMouseoverFadeIn		@857	@5442	@7363:hp%2Emouseover%2Efadein	@138	@2059	@7413	@3295,138,147,3522,5444,150,138,2206,1174,1283,5064,5954,62,5954,5445|@730
-@7349	@5441	@62	pettarget.nameTextMouseoverFadeIn		@5141	@5442	@7363:name%2Emouseover%2Efadein	@138	@2059	@7414	@3295,138,975,3522,5444,975,2594,326,112,2206,1174,1283,5064,5954,62,5954,5447|@730
-@7349	@5441	@62	pettarget.powerTextMouseoverFadeIn		@5266	@5442	@7363:power%2Emouseover%2Efadein	@138	@2059	@7415	@3295,138,157,3522,5444,157,138,2206,1174,1283,5064,5954,62,5954,5449|@730
+@7349	@5441	@62	pettarget.hpTextMouseoverFadeIn		@857	@5442	@7363:hp%2Emouseover%2Efadein	@138	@2059	@7413	@3295,138,147,3522,5444,150,138,2206,1174,1283,5064,5954,62,5954,5445|@731
+@7349	@5441	@62	pettarget.nameTextMouseoverFadeIn		@5141	@5442	@7363:name%2Emouseover%2Efadein	@138	@2059	@7414	@3295,138,975,3522,5444,975,2594,326,112,2206,1174,1283,5064,5954,62,5954,5447|@731
+@7349	@5441	@62	pettarget.powerTextMouseoverFadeIn		@5266	@5442	@7363:power%2Emouseover%2Efadein	@138	@2059	@7415	@3295,138,157,3522,5444,157,138,2206,1174,1283,5064,5954,62,5954,5449|@731
 @7349	@2402	@3	pettarget.fadeInOnShow		@5205	@2403	@7369:fade_in_on_show	@2245	@5206	@7416	@3295,2245,2206,1174,43,830,151,171,2206,1174,431,2133,5064,5954,3,5954,2405|@1
-@7349	@5451	@62	pettarget.hpTextMouseoverFadeOut		@857	@5452	@7363:hp%2Emouseover%2Efadeout	@138	@2059	@7417	@3295,138,147,3522,5454,150,138,2206,398,1283,5064,5954,62,5954,5455|@731
-@7349	@5451	@62	pettarget.nameTextMouseoverFadeOut		@5141	@5452	@7363:name%2Emouseover%2Efadeout	@138	@2059	@7418	@3295,138,975,3522,5454,975,2594,326,112,2206,398,1283,5064,5954,62,5954,5457|@731
-@7349	@5451	@62	pettarget.powerTextMouseoverFadeOut		@5266	@5452	@7363:power%2Emouseover%2Efadeout	@138	@2059	@7419	@3295,138,157,3522,5454,157,138,2206,398,1283,5064,5954,62,5954,5459|@731
+@7349	@5451	@62	pettarget.hpTextMouseoverFadeOut		@857	@5452	@7363:hp%2Emouseover%2Efadeout	@138	@2059	@7417	@3295,138,147,3522,5454,150,138,2206,398,1283,5064,5954,62,5954,5455|@732
+@7349	@5451	@62	pettarget.nameTextMouseoverFadeOut		@5141	@5452	@7363:name%2Emouseover%2Efadeout	@138	@2059	@7418	@3295,138,975,3522,5454,975,2594,326,112,2206,398,1283,5064,5954,62,5954,5457|@732
+@7349	@5451	@62	pettarget.powerTextMouseoverFadeOut		@5266	@5452	@7363:power%2Emouseover%2Efadeout	@138	@2059	@7419	@3295,138,157,3522,5454,157,138,2206,398,1283,5064,5954,62,5954,5459|@732
 @7349	@2411	@3	pettarget.portraitFillBorder		@1126	@2412	@7352:portraitfillborder	@1128	@2059	@7420	@3295,1128,2414,315,71,2373,16,346,5064,5954,3,5954,2414|@1
-@7349	@5465	@25	pettarget.verticalFillBars		@3609	@5466	@7350:fill_direction	@5062			@3295,2270,315,732,150,151,5064,5954,25,5954,5467|@732
-@7349	@2415	@25	pettarget.healthEdgeStyle		@3609	@2417	@7350:health_edge_style	@5062			@3295,2270,150,1971,9,150,151,315,1971,5064,5954,25,5954,2419|@733
+@7349	@5465	@25	pettarget.verticalFillBars		@3609	@5466	@7350:fill_direction	@5062			@3295,2270,315,732,150,151,5064,5954,25,5954,5467|@733
+@7349	@2415	@25	pettarget.healthEdgeStyle		@3609	@2417	@7350:health_edge_style	@5062			@3295,2270,150,1971,9,150,151,315,1971,5064,5954,25,5954,2419|@734
 @7349	@5470	@3	pettarget.portraitDragonFlip		@1126	@5471	@7352:portraitdragonflip	@1128	@5135	@7421	@3295,1128,5473,5474,5138,317,158,316,5064,5954,3,5954,5473|@1
 @7349	@5475	@3	pettarget.portraitFlip		@1126	@5476	@7352:portraitflip	@1128	@5135	@7422	@3295,1128,5478,5474,1128,317,158,316,5064,5954,3,5954,5478|@1
 @7349	@5479	@3			@5108	@5480	@7357:followframealpha	@5110	@5111	@7423	@5064,5954,3295,184,238,5482,184,226,4286,16,2245,3|@1
-@7349	@2420	@62	pettarget.hpBarAlpha		@5205	@332	@7369:hpbaralpha	@2245	@5206	@7424	@3295,2245,2422,151,171,332,5064,5954,62,5954,2422|@578
-@7349	@2420	@62	pettarget.powerBarAlpha		@5205	@332	@7369:powerbaralpha	@2245	@5206	@7425	@3295,2245,5489,151,171,332,5064,5954,62,5954,5489|@579
-@7349	@977	@3	pettarget.statusGhostTextEnabled		@977	@978	@7354:indicator%2Estatusghosttext	@5072	@5073	@7426	@5064,5954,3295,768,833,2073,979,138,3,5954,980|@511
-@7349	@5498	@3	pettarget.portraitBlizzardCorner		@1126	@5499	@7352:portraitblizzardcorner	@1128	@5135	@7427	@3295,1128,5501,5502,1995,5503,5064,5954,3,5954,5501|@565
+@7349	@2420	@62	pettarget.hpBarAlpha		@5205	@332	@7369:hpbaralpha	@2245	@5206	@7424	@3295,2245,2422,151,171,332,5064,5954,62,5954,2422|@579
+@7349	@2420	@62	pettarget.powerBarAlpha		@5205	@332	@7369:powerbaralpha	@2245	@5206	@7425	@3295,2245,5489,151,171,332,5064,5954,62,5954,5489|@580
+@7349	@977	@3	pettarget.statusGhostTextEnabled		@977	@978	@7354:indicator%2Estatusghosttext	@5072	@5073	@7426	@5064,5954,3295,768,833,2073,979,138,3,5954,980|@512
+@7349	@5498	@3	pettarget.portraitBlizzardCorner		@1126	@5499	@7352:portraitblizzardcorner	@1128	@5135	@7427	@3295,1128,5501,5502,1995,5503,5064,5954,3,5954,5501|@566
 @7349	@5504	@3			@5108	@3457	@7357:gradientenabled	@5110	@5111	@7428	@5064,5954,3295,184,238,5506,184,226,3457,3|@1
-@7349	@5519	@25			@5108	@5520	@7357:motion	@5110	@5111	@7429	@5064,5954,3295,184,238,4843,184,226,147,151,164,25|@584
+@7349	@5519	@25			@5108	@5520	@7357:motion	@5110	@5111	@7429	@5064,5954,3295,184,238,4843,184,226,147,151,164,25|@585
 @7349	@5522	@62			@5108	@5523	@7357:healththreshold	@5110	@5111	@7430	@5064,5954,3295,184,238,5525,184,226,147,222,62|@1
-@7349	@2507	@25	pettarget.healthGainStyle		@3609	@2508	@7350:health_gain_style	@5062			@3295,2270,150,491,9,150,151,2508,5064,5954,25,5954,2510|@735
-@7349	@5526	@25	pettarget.healthBarTexture		@3609	@5527	@7350:health_texture	@5062			@5064,5954,3295,2270,150,184,150,151,150,151,184,25,5954,5528|@566
-@7349	@5529	@25	pettarget.healthColorMode		@3609	@5530	@7350:health_color_mode	@5062			@3295,2270,150,224,339,150,151,150,224,5531,5064,5954,25,5954,4350|@736
-@7349	@2513	@25	pettarget.healthLossStyle		@3609	@2514	@7350:health_loss_style	@5062			@3295,2270,150,2301,9,150,151,5064,5954,25,5954,2516|@737
+@7349	@2507	@25	pettarget.healthGainStyle		@3609	@2508	@7350:health_gain_style	@5062			@3295,2270,150,491,9,150,151,2508,5064,5954,25,5954,2510|@736
+@7349	@5526	@25	pettarget.healthBarTexture		@3609	@5527	@7350:health_texture	@5062			@5064,5954,3295,2270,150,184,150,151,150,151,184,25,5954,5528|@567
+@7349	@5529	@25	pettarget.healthColorMode		@3609	@5530	@7350:health_color_mode	@5062			@3295,2270,150,224,339,150,151,150,224,5531,5064,5954,25,5954,4350|@737
+@7349	@2513	@25	pettarget.healthLossStyle		@3609	@2514	@7350:health_loss_style	@5062			@3295,2270,150,2301,9,150,151,5064,5954,25,5954,2516|@738
 @7349	@5538	@62			@5108	@5539	@7357:height	@5110	@5111	@7431	@5064,5954,3295,184,238,288,184,226,288,1650,1551,62|@1
 @7349	@2526	@62	pettarget.portraitHeight		@1126	@2527	@7352:portraitheight	@1128	@2059	@7432	@3295,1128,2529,288,1306,5064,5954,62,5954,2529|@1
 @7349	@5546	@3	pettarget.powerHideMissingResource		@215	@5547	@7378:powerhidemissingresource	@5247			@3295,157,5548,157,151,14,431,124,4915,5549,5064,5954,3,5954,5548|@20
-@7349	@5550	@3	pettarget.loadCondHideInHousing		@2533	@2543	@7433:loadcondhideinhousing	@5551			@3295,3170,5049,5553,397,2543,5064,5954,3,5954,5553|@592
-@7349	@5579	@3	pettarget.loadCondHideInCombat		@2533	@5580	@7433:loadcondhideincombat	@5551			@3295,3170,5049,5581,397,1174,400,5064,5954,3,5954,5581|@596
-@7349	@5582	@3	pettarget.loadCondHideInGroup		@2533	@5583	@7433:loadcondhideingroup	@5551			@3295,3170,5049,5584,397,1174,55,5064,5954,3,5954,5584|@596
-@7349	@5585	@3	pettarget.loadCondHideInInstance		@2533	@5586	@7433:loadcondhideininstance	@5551			@3295,3170,5049,5587,397,1174,5588,5064,5954,3,5954,5587|@596
-@7349	@5589	@3	pettarget.loadCondHideInVehicle		@2533	@5590	@7433:loadcondhideinvehicle	@5551			@3295,3170,5049,5591,397,1174,5592,5064,5954,3,5954,5591|@596
-@7349	@5593	@62	pettarget.portraitInnerShadow		@1126	@5594	@7352:portraitinnershadow	@1128	@5135	@7434	@3295,1128,5596,5597,93,3288,5064,5954,62,5954,5596|@738
+@7349	@5550	@3	pettarget.loadCondHideInHousing		@2533	@2543	@7433:loadcondhideinhousing	@5551			@3295,3170,5049,5553,397,2543,5064,5954,3,5954,5553|@593
+@7349	@5579	@3	pettarget.loadCondHideInCombat		@2533	@5580	@7433:loadcondhideincombat	@5551			@3295,3170,5049,5581,397,1174,400,5064,5954,3,5954,5581|@597
+@7349	@5582	@3	pettarget.loadCondHideInGroup		@2533	@5583	@7433:loadcondhideingroup	@5551			@3295,3170,5049,5584,397,1174,55,5064,5954,3,5954,5584|@597
+@7349	@5585	@3	pettarget.loadCondHideInInstance		@2533	@5586	@7433:loadcondhideininstance	@5551			@3295,3170,5049,5587,397,1174,5588,5064,5954,3,5954,5587|@597
+@7349	@5589	@3	pettarget.loadCondHideInVehicle		@2533	@5590	@7433:loadcondhideinvehicle	@5551			@3295,3170,5049,5591,397,1174,5592,5064,5954,3,5954,5591|@597
+@7349	@5593	@62	pettarget.portraitInnerShadow		@1126	@5594	@7352:portraitinnershadow	@1128	@5135	@7434	@3295,1128,5596,5597,93,3288,5064,5954,62,5954,5596|@739
 @7349	@2589	@3	pettarget.alphaExcludePredictionBars		@5205	@2590	@7369:alpha_exclude_prediction_bars	@2245	@5206	@7435	@3295,2245,70,2396,642,129,151,171,2587,2593,2594,642,1899,5064,5954,3,5954,2592|@1
-@7349	@5599	@3	pettarget.portraitDragonInInstances		@1126	@5600	@7352:portraitdragonininstances	@1128	@5135	@7436	@3295,1128,5602,2587,3855,5603,1174,5604,5064,5954,3,5954,5602|@598
+@7349	@5599	@3	pettarget.portraitDragonInInstances		@1126	@5600	@7352:portraitdragonininstances	@1128	@5135	@7436	@3295,1128,5602,2587,3855,5603,1174,5604,5064,5954,3,5954,5602|@599
 @7349	@2595	@3	pettarget.alphaExcludeTextPortrait		@5205	@2596	@7369:alpha_exclude_text_portrait	@2245	@5206	@7437	@3295,2245,70,2396,138,1128,151,171,2587,138,2594,1128,1899,5064,5954,3,5954,2598|@1
 @7349	@1715	@62			@5108	@1716	@7357:level	@5110	@5111	@7438	@5064,5954,3295,184,238,237,184,226,238,1650,1651,62|@1
-@7349	@1715	@62	pettarget.hpTextLayer		@857	@1716	@7363:advanced%2Ehptextlayer	@138	@2059	@7439	@3295,138,123,5619,150,138,238,1650,1651,5064,5954,62,5954,5619|@739
-@7349	@1715	@62	pettarget.nameTextLayer		@5141	@1716	@7363:advanced%2Enametextlayer	@138	@2059	@7440	@3295,138,123,2602,975,2594,326,112,238,1650,1651,5064,5954,62,5954,2602|@740
+@7349	@1715	@62	pettarget.hpTextLayer		@857	@1716	@7363:advanced%2Ehptextlayer	@138	@2059	@7439	@3295,138,123,5619,150,138,238,1650,1651,5064,5954,62,5954,5619|@740
+@7349	@1715	@62	pettarget.nameTextLayer		@5141	@1716	@7363:advanced%2Enametextlayer	@138	@2059	@7440	@3295,138,123,2602,975,2594,326,112,238,1650,1651,5064,5954,62,5954,2602|@741
 @7349	@1715	@62	pettarget.portraitLevelOffset		@1126	@1716	@7352:portraitleveloffset	@1128	@2059	@7441	@3295,1128,2605,238,1650,1651,5064,5954,62,5954,2605|@194
-@7349	@1715	@62	pettarget.powerTextLayer		@5266	@1716	@7363:advanced%2Epowertextlayer	@138	@2059	@7442	@3295,138,123,561,157,138,238,1650,1651,5064,5954,62,5954,561|@741
+@7349	@1715	@62	pettarget.powerTextLayer		@5266	@1716	@7363:advanced%2Epowertextlayer	@138	@2059	@7442	@3295,138,123,561,157,138,238,1650,1651,5064,5954,62,5954,561|@742
 @7349	@1040	@32			@5108	@317	@7357:gradient_direction%2Eleft	@5110	@5111	@7443	@5064,5954,3295,184,238,3457,732,317,184,226,32|@1
-@7349	@5634	@3	pettarget.levelIndicatorDifficultyColor		@1049	@5635	@7354:level%2Edifficulty_color	@5072	@2059	@7444	@5064,5954,3295,768,237,2037,224,237,138,237,2037,260,3,5954,5637|@606
-@7349	@1049	@3	pettarget.showLevelIndicator		@1049	@1050	@7354:indicator%2Elevel	@5072	@5073	@7445	@5064,5954,3295,768,833,237,237,138,3,5954,1051|@542
+@7349	@5634	@3	pettarget.levelIndicatorDifficultyColor		@1049	@5635	@7354:level%2Edifficulty_color	@5072	@2059	@7444	@5064,5954,3295,768,237,2037,224,237,138,237,2037,260,3,5954,5637|@607
+@7349	@1049	@3	pettarget.showLevelIndicator		@1049	@1050	@7354:indicator%2Elevel	@5072	@5073	@7445	@5064,5954,3295,768,833,237,237,138,3,5954,1051|@543
 @7349	@5665	@3			@5108	@5666	@7357:mirrorh	@5110	@5111	@7446	@5064,5954,3295,184,238,5668,184,226,5238,5669,3|@1
 @7349	@5670	@3			@5108	@5671	@7357:mirrorv	@5110	@5111	@7447	@5064,5954,3295,184,238,5673,184,226,5238,5674,3|@1
-@7349	@5675	@3	pettarget.loadCondHideMounted		@2533	@5676	@7433:loadcondhidemounted	@5551			@3295,3170,5049,5677,397,5676,5064,5954,3,5954,5677|@596
-@7349	@5683	@3	pettarget.loadCondHideNoTarget		@2533	@5684	@7433:loadcondhidenotarget	@5551			@3295,3170,5049,5685,397,4724,635,5064,5954,3,5954,5685|@596
+@7349	@5675	@3	pettarget.loadCondHideMounted		@2533	@5676	@7433:loadcondhidemounted	@5551			@3295,3170,5049,5677,397,5676,5064,5954,3,5954,5677|@597
+@7349	@5683	@3	pettarget.loadCondHideNoTarget		@2533	@5684	@7433:loadcondhidenotarget	@5551			@3295,3170,5049,5685,397,4724,635,5064,5954,3,5954,5685|@597
 @7349	@5697	@3			@5108	@5698	@7357:motionclip	@5110	@5111	@7448	@5064,5954,3295,184,238,5700,184,226,1234,43,320,147,3|@1
-@7349	@5701	@3	pettarget.hpTextMouseover		@857	@5702	@7363:hp%2Emouseover	@138	@2059	@7449	@3295,138,147,3522,150,138,1234,830,43,3522,5064,5954,3,5954,5704|@742
-@7349	@5701	@3	pettarget.nameTextMouseover		@5141	@5702	@7363:name%2Emouseover	@138	@2059	@7450	@3295,138,975,3522,975,2594,326,112,1234,830,43,3522,5064,5954,3,5954,5706|@742
-@7349	@5701	@3	pettarget.powerTextMouseover		@5266	@5702	@7363:power%2Emouseover	@138	@2059	@7451	@3295,138,157,3522,157,138,1234,830,43,3522,5064,5954,3,5954,5708|@742
+@7349	@5701	@3	pettarget.hpTextMouseover		@857	@5702	@7363:hp%2Emouseover	@138	@2059	@7449	@3295,138,147,3522,150,138,1234,830,43,3522,5064,5954,3,5954,5704|@743
+@7349	@5701	@3	pettarget.nameTextMouseover		@5141	@5702	@7363:name%2Emouseover	@138	@2059	@7450	@3295,138,975,3522,975,2594,326,112,1234,830,43,3522,5064,5954,3,5954,5706|@743
+@7349	@5701	@3	pettarget.powerTextMouseover		@5266	@5702	@7363:power%2Emouseover	@138	@2059	@7451	@3295,138,157,3522,157,138,1234,830,43,3522,5064,5954,3,5954,5708|@743
 @7349	@1741	@62			@5108	@171	@7357:alpha	@5110	@5111	@7452	@5064,5954,3295,184,238,70,184,226,171,62|@1
 @7349	@1741	@3	pettarget.opacityEnabled		@5205	@171	@7369:enabled	@2245			@3295,2245,232,151,171,5064,5954,3,5954,2636|@1
 @7349	@5722	@62			@5108	@5723	@7357:healthlowalpha	@5110	@5111	@7453	@5064,5954,3295,184,238,5725,184,226,171,1284,222,62|@1
-@7349	@5739	@3	pettarget.loadCondHideOutOfCombat		@2533	@5740	@7433:loadcondhideoutofcombat	@5551			@3295,3170,5049,5741,397,398,399,400,5064,5954,3,5954,5741|@596
-@7349	@5742	@3	pettarget.loadCondHideOutOfCombatNoTarget		@2533	@5743	@7433:loadcondhideoutofcombatnotarget	@5551			@3295,3170,5049,5744,397,398,399,400,2594,4724,635,5064,5954,3,5954,5744|@596
+@7349	@5739	@3	pettarget.loadCondHideOutOfCombat		@2533	@5740	@7433:loadcondhideoutofcombat	@5551			@3295,3170,5049,5741,397,398,399,400,5064,5954,3,5954,5741|@597
+@7349	@5742	@3	pettarget.loadCondHideOutOfCombatNoTarget		@2533	@5743	@7433:loadcondhideoutofcombatnotarget	@5551			@3295,3170,5049,5744,397,398,399,400,2594,4724,635,5064,5954,3,5954,5744|@597
 @7349	@2717	@62	pettarget.oocFadeAlpha		@5205	@2718	@7369:ooc_fade_alpha	@2245	@5206	@7454	@3295,2245,419,2206,70,151,171,398,399,400,171,5064,5954,62,5954,2720|@1
 @7349	@2721	@62	pettarget.rangeFadeAlpha		@2533	@2722	@7359:alpha	@5125			@3295,1448,2206,70,397,398,399,1448,5064,5954,62,5954,2724|@1
 @7349	@2725	@25	pettarget.portraitOverlayAlign		@1126	@2726	@7352:portraitoverlayalign	@1128	@2059	@7455	@3295,1128,2728,1922,133,5064,5954,25,5954,2728|@195
-@7349	@2754	@32	pettarget.anchorFrameName		@142	@2755	@7364:custom%2Epick	@5145			@5064,5954,3295,5145,51,2755,139,32,5954,5286|@543
+@7349	@2754	@32	pettarget.anchorFrameName		@142	@2755	@7364:custom%2Epick	@5145			@5064,5954,3295,5145,51,2755,139,32,5954,5286|@544
 @7349	@2756	@25	pettarget.portraitPlacement		@1126	@2757	@7352:portraitplacement	@1128	@2059	@7456	@3295,1128,2759,2757,5064,5954,25,5954,2759|@196
 @7349	@5760	@25	pettarget.relativePoint		@142	@5761	@7364:relative_point	@5145			@5064,5954,3295,5145,5762,259,139,259,43,139,25,5954,5763|@1
 @7349	@1126	@3	pettarget.portraitMode		@1126	@1128	@7352:enabled	@1128			@5064,5954,3295,1128,232,3,5954,1297|@422
@@ -13874,47 +13876,47 @@ Search.StaticIndexBlob = [==[
 @7349	@5784	@62	pettarget.powerBarHeight		@215	@5785	@7378:powerbarheight	@5247			@3295,157,5786,157,151,157,151,288,5064,5954,62,5954,5786|@1
 @7349	@1950	@3	pettarget.dispelOverlayPreview		@1925	@1951	@7463:overlay%2Epreview	@5357			@5064,5954,3295,1624,1922,163,1624,1678,3,5954,1953|@1
 @7349	@5787	@3	pettarget.dispelSymbolPreview		@1929	@5788	@7463:symbol%2Epreview	@5150			@5064,5954,3295,1624,377,163,1624,28,163,1624,811,1411,3,5954,5789|@1
-@7349	@1131	@3	pettarget.showPvpIndicator		@1131	@1132	@7354:indicator%2Estatuspvp	@5072	@5073	@7464	@5064,5954,3295,768,833,6751,1133,1134,1135,339,1133,3,5954,1136|@542
-@7349	@1152	@3	pettarget.showRaceIndicator		@1152	@1153	@7354:indicator%2Eracetext	@5072	@5073	@7465	@5064,5954,3295,768,833,5792,1154,138,3,5954,1155|@542
-@7349	@1171	@3	pettarget.showRaidGroupInName		@1171	@1172	@7354:indicator%2Eraidgroupname	@5072	@5073	@7466	@5064,5954,3295,768,833,6755,1173,55,3,5954,1175|@714
-@7349	@1191	@3			@1191	@1192	@7354:selected%2Eenabled	@5072	@5073	@7467	@5064,5954,3295,768,1546,232,1173,1193,3|@625
-@7349	@1191	@3	pettarget.showRaidMarker		@1191	@1192	@7354:indicator%2Eraidmarker	@5072	@5073	@7468	@5064,5954,3295,768,833,2118,1173,1193,3,5954,1194|@542
-@7349	@1195	@25			@1191	@1196	@7354:selected%2Eanchor	@5072	@5797	@7469	@5064,5954,3295,768,1546,139,1173,1193,1173,1193,139,25|@625
-@7349	@5799	@25			@1191	@5800	@7354:selected%2Ecustomicon	@5072	@5797	@7470	@5064,5954,3295,768,1546,2050,1173,1193,1173,1193,51,28,25|@625
-@7349	@5803	@62			@1191	@5804	@7354:placement%2Emsuf2_status_adv_layer	@5072	@5797	@7471	@5064,5954,3295,768,2757,5120,768,5121,238,1173,1193,1173,1193,238,1650,1651,62|@625
-@7349	@5803	@62			@1191	@5804	@7354:placement%2Emsuf2_status_layer	@5072	@5797	@7472	@5064,5954,3295,768,2757,5120,768,238,1173,1193,1173,1193,238,1650,1651,62|@625
-@7349	@5807	@32			@1191	@5808	@7354:advanced%2Ereset	@5072	@5797	@7473	@5064,5954,3295,768,123,1483,1173,1193,1173,1193,1483,1546,32|@625
-@7349	@5807	@32			@1191	@5808	@7354:selected%2Ereset	@5072	@5797	@7474	@5064,5954,3295,768,1546,1483,1173,1193,1173,1193,1483,1546,32|@625
-@7349	@1201	@62			@1191	@1202	@7354:selected%2Esize	@5072	@5073	@7475	@5064,5954,3295,768,1546,112,1173,1193,1173,1193,112,62|@625
-@7349	@5816	@25	pettarget.raidGroupNameStyle		@1171	@5817	@7354:raid_group%2Estyle	@5072	@2059	@7476	@5064,5954,3295,768,1173,55,9,25,5954,5819|@626
+@7349	@1131	@3	pettarget.showPvpIndicator		@1131	@1132	@7354:indicator%2Estatuspvp	@5072	@5073	@7464	@5064,5954,3295,768,833,6751,1133,1134,1135,339,1133,3,5954,1136|@543
+@7349	@1152	@3	pettarget.showRaceIndicator		@1152	@1153	@7354:indicator%2Eracetext	@5072	@5073	@7465	@5064,5954,3295,768,833,5792,1154,138,3,5954,1155|@543
+@7349	@1171	@3	pettarget.showRaidGroupInName		@1171	@1172	@7354:indicator%2Eraidgroupname	@5072	@5073	@7466	@5064,5954,3295,768,833,6755,1173,55,3,5954,1175|@715
+@7349	@1191	@3			@1191	@1192	@7354:selected%2Eenabled	@5072	@5073	@7467	@5064,5954,3295,768,1546,232,1173,1193,3|@626
+@7349	@1191	@3	pettarget.showRaidMarker		@1191	@1192	@7354:indicator%2Eraidmarker	@5072	@5073	@7468	@5064,5954,3295,768,833,2118,1173,1193,3,5954,1194|@543
+@7349	@1195	@25			@1191	@1196	@7354:selected%2Eanchor	@5072	@5797	@7469	@5064,5954,3295,768,1546,139,1173,1193,1173,1193,139,25|@626
+@7349	@5799	@25			@1191	@5800	@7354:selected%2Ecustomicon	@5072	@5797	@7470	@5064,5954,3295,768,1546,2050,1173,1193,1173,1193,51,28,25|@626
+@7349	@5803	@62			@1191	@5804	@7354:placement%2Emsuf2_status_adv_layer	@5072	@5797	@7471	@5064,5954,3295,768,2757,5120,768,5121,238,1173,1193,1173,1193,238,1650,1651,62|@626
+@7349	@5803	@62			@1191	@5804	@7354:placement%2Emsuf2_status_layer	@5072	@5797	@7472	@5064,5954,3295,768,2757,5120,768,238,1173,1193,1173,1193,238,1650,1651,62|@626
+@7349	@5807	@32			@1191	@5808	@7354:advanced%2Ereset	@5072	@5797	@7473	@5064,5954,3295,768,123,1483,1173,1193,1173,1193,1483,1546,32|@626
+@7349	@5807	@32			@1191	@5808	@7354:selected%2Ereset	@5072	@5797	@7474	@5064,5954,3295,768,1546,1483,1173,1193,1173,1193,1483,1546,32|@626
+@7349	@1201	@62			@1191	@1202	@7354:selected%2Esize	@5072	@5073	@7475	@5064,5954,3295,768,1546,112,1173,1193,1173,1193,112,62|@626
+@7349	@5816	@25	pettarget.raidGroupNameStyle		@1171	@5817	@7354:raid_group%2Estyle	@5072	@2059	@7476	@5064,5954,3295,768,1173,55,9,25,5954,5819|@627
 @7349	@2826	@25	pettarget.portraitRender		@1126	@1129	@7352:portraitrender	@1128	@2059	@7477	@3295,1128,1130,1129,5064,5954,25,5954,1130|@205
-@7349	@5829	@3	pettarget.loadCondHideResting		@2533	@1232	@7433:loadcondhideresting	@5551			@3295,3170,5049,5830,397,1232,5064,5954,3,5954,5830|@596
+@7349	@5829	@3	pettarget.loadCondHideResting		@2533	@1232	@7433:loadcondhideresting	@5551			@3295,3170,5049,5830,397,1232,5064,5954,3,5954,5830|@597
 @7349	@5831	@3			@5108	@314	@7357:motionreverse	@5110	@5111	@7478	@5064,5954,3295,184,238,5833,184,226,314,3|@1
-@7349	@654	@3	pettarget.hpTextReverse		@857	@655	@7363:hp%2Ereverse	@138	@2059	@7479	@3295,138,147,314,150,138,314,657,5064,5954,3,5954,2836|@743
+@7349	@654	@3	pettarget.hpTextReverse		@857	@655	@7363:hp%2Ereverse	@138	@2059	@7479	@3295,138,147,314,150,138,314,657,5064,5954,3,5954,2836|@744
 @7349	@1251	@32			@5108	@316	@7357:gradient_direction%2Eright	@5110	@5111	@7480	@5064,5954,3295,184,238,3457,732,316,184,226,32|@1
-@7349	@5839	@3	pettarget.levelIndicatorForeverBadge		@1049	@5840	@7354:level%2Eforever_badge	@5072	@5073	@7481	@5064,5954,3295,768,237,5842,5843,237,138,5844,237,5843,3,5954,5845|@629
-@7349	@1279	@25	pettarget.portraitShape		@1126	@29	@7352:portraitshape	@1128	@2059	@7482	@3295,1128,1280,29,5064,5954,25,5954,1280|@630
-@7349	@2863	@3	pettarget.hpFullValueShort		@857	@2864	@7363:hp%2Efull_value_short	@138	@2059	@7483	@3295,138,147,442,653,2867,150,138,2867,2868,5064,5954,3,5954,2866|@744
+@7349	@5839	@3	pettarget.levelIndicatorForeverBadge		@1049	@5840	@7354:level%2Eforever_badge	@5072	@5073	@7481	@5064,5954,3295,768,237,5842,5843,237,138,5844,237,5843,3,5954,5845|@630
+@7349	@1279	@25	pettarget.portraitShape		@1126	@29	@7352:portraitshape	@1128	@2059	@7482	@3295,1128,1280,29,5064,5954,25,5954,1280|@631
+@7349	@2863	@3	pettarget.hpFullValueShort		@857	@2864	@7363:hp%2Efull_value_short	@138	@2059	@7483	@3295,138,147,442,653,2867,150,138,2867,2868,5064,5954,3,5954,2866|@745
 @7349	@2863	@3	pettarget.powerFullValueShort		@5266	@2864	@7363:power%2Efull_value_short	@138	@2059	@7484	@3295,138,157,442,653,2867,157,138,2867,2868,5064,5954,3,5954,5849|@1
-@7349	@2870	@3	pettarget.showHP		@857	@2871	@7363:hp%2Eshow	@138	@2059	@7485	@3295,138,147,830,150,138,830,147,138,5064,5954,3,5954,1288|@745
-@7349	@2879	@3	pettarget.showName		@5141	@1293	@7363:name%2Eshow	@138	@2059	@7486	@3295,138,975,830,975,2594,326,112,5064,5954,3,5954,1294|@746
+@7349	@2870	@3	pettarget.showHP		@857	@2871	@7363:hp%2Eshow	@138	@2059	@7485	@3295,138,147,830,150,138,830,147,138,5064,5954,3,5954,1288|@746
+@7349	@2879	@3	pettarget.showName		@5141	@1293	@7363:name%2Eshow	@138	@2059	@7486	@3295,138,975,830,975,2594,326,112,5064,5954,3,5954,1294|@747
 @7349	@5853	@32	pettarget.showPowerBar		@215	@5854	@7378:enable_now	@5247			@5064,5954,3295,157,1447,2979,157,151,830,157,32,5954,5855|@20
-@7349	@2889	@3	pettarget.showPowerText		@5266	@1299	@7363:power%2Eshow	@138	@2059	@7487	@3295,138,157,830,157,138,5064,5954,3,5954,1300|@747
-@7349	@5860	@25			@5108	@5861	@7357:healthcondition	@5110	@5111	@7488	@5064,5954,3295,184,238,5863,184,226,830,251,150,25|@637
+@7349	@2889	@3	pettarget.showPowerText		@5266	@1299	@7363:power%2Eshow	@138	@2059	@7487	@3295,138,157,830,157,138,5064,5954,3,5954,1300|@748
+@7349	@5860	@25			@5108	@5861	@7357:healthcondition	@5110	@5111	@7488	@5064,5954,3295,184,238,5863,184,226,830,251,150,25|@638
 @7349	@2891	@3	pettarget.portraitCastSpellIcon		@1126	@2892	@7352:portraitcastspellicon	@1128	@2059	@7489	@3295,1128,2894,830,853,1310,28,1174,1128,5064,5954,3,5954,2894|@1
-@7349	@5880	@3	pettarget.loadCondShowWhenInjured		@2533	@5881	@7433:loadcondshowwheninjured	@5551			@3295,3170,5049,5882,397,830,1234,1284,5883,150,5064,5954,3,5954,5882|@748
-@7349	@5884	@3	pettarget.showPowerBar		@215	@2886	@7378:show	@5247			@3295,157,830,157,151,5064,5954,3,5954,5855|@641
-@7349	@1305	@62	pettarget.nameFontSize		@5141	@112	@7363:name%2Esize	@138	@2059	@7490	@3295,138,975,112,975,2594,326,112,5064,5954,62,5954,976|@643
+@7349	@5880	@3	pettarget.loadCondShowWhenInjured		@2533	@5881	@7433:loadcondshowwheninjured	@5551			@3295,3170,5049,5882,397,830,1234,1284,5883,150,5064,5954,3,5954,5882|@749
+@7349	@5884	@3	pettarget.showPowerBar		@215	@2886	@7378:show	@5247			@3295,157,830,157,151,5064,5954,3,5954,5855|@642
+@7349	@1305	@62	pettarget.nameFontSize		@5141	@112	@7363:name%2Esize	@138	@2059	@7490	@3295,138,975,112,975,2594,326,112,5064,5954,62,5954,976|@644
 @7349	@2922	@563	pettarget.portraitSizeMode		@1126	@2923	@7352:portraitsizemode	@1128	@5135	@7491	@3295,1128,2925,112,339,5064,5954,563,5954,2925|@212
 @7349	@2926	@62	pettarget.portraitSizeOverride		@1126	@2927	@7352:portraitsizeoverride	@1128	@2059	@7492	@3295,1128,1307,112,1306,5064,5954,62,5954,1307|@1
 @7349	@688	@3	pettarget.powerSmoothFill		@215	@689	@7378:powersmoothfill	@5247			@3295,157,699,157,151,692,315,5064,5954,3,5954,699|@20
-@7349	@5908	@3	pettarget.loadCondHideSolo		@2533	@2295	@7433:loadcondhidesolo	@5551			@3295,3170,5049,5909,397,2295,5064,5954,3,5954,5909|@596
+@7349	@5908	@3	pettarget.loadCondHideSolo		@2533	@2295	@7433:loadcondhidesolo	@5551			@3295,3170,5049,5909,397,2295,5064,5954,3,5954,5909|@597
 @7349	@5920	@25			@5108	@5921	@7357:colortreatment	@5110	@5111	@7493	@5064,5954,3295,184,238,5923,184,226,471,224,25|@1
 @7349	@809	@1416			@809	@2150	@7354:section	@5072			@5064,5954,3295,768,1416,768,811|@1
 @7349	@5939	@25			@5940	@5941	@7354:selector	@768	@2059	@5942	@5064,5954,3295,768,1571,768,1530,768,833,1571,25|@1
-@7349	@5959	@3	pettarget.stateIconsTestMode		@5117	@5960	@7354:preview%2Emsuf2_status_test	@5072	@2059	@7494	@5064,5954,3295,768,163,5120,768,5122,768,5123,768,833,5122,339,3,5954,5124|@513
+@7349	@5959	@3	pettarget.stateIconsTestMode		@5117	@5960	@7354:preview%2Emsuf2_status_test	@5072	@2059	@7494	@5064,5954,3295,768,163,5120,768,5122,768,5123,768,833,5122,339,3,5954,5124|@514
 @7349	@5962	@32			@5940	@5963	@7354:selected%2Etext_settings	@768	@5073	@5964	@5064,5954,3295,768,1546,138,1618,768,1530,768,138,1618,32|@1
-@7349	@5969	@3	pettarget.loadCondHideStealthed		@2533	@5970	@7433:loadcondhidestealthed	@5551			@3295,3170,5049,5971,397,5970,5064,5954,3,5954,5971|@596
+@7349	@5969	@3	pettarget.loadCondHideStealthed		@2533	@5970	@7433:loadcondhidestealthed	@5551			@3295,3170,5049,5971,397,5970,5064,5954,3,5954,5971|@597
 @7349	@2958	@3	pettarget.detachedPowerBarTextOnBar		@215	@2959	@7378:detachedpowerbartextonbar	@5247			@3295,157,595,157,151,138,43,156,151,5064,5954,3,5954,595|@1
 @7349	@5990	@25			@5108	@5991	@7357:texture	@5110	@5111	@7495	@5064,5954,3295,184,238,184,184,226,184,3422,25|@1
 @7349	@5993	@3			@5108	@5994	@7357:enabled	@5110	@5111	@7496	@5064,5954,3295,184,238,232,184,226,3|@1
@@ -13924,276 +13926,276 @@ Search.StaticIndexBlob = [==[
 @7349	@3027	@62	pettarget.portraitWidth		@1126	@3028	@7352:portraitwidth	@1128	@2059	@7500	@3295,1128,3030,269,1306,5064,5954,62,5954,3030|@1
 @7349	@3031	@62	pettarget.portraitPanX		@1126	@3032	@7352:portraitpanx	@1128	@2059	@7501	@3295,1128,3034,1707,212,524,5064,5954,62,5954,3034|@216
 @7349	@3035	@62	pettarget.portraitPanY		@1126	@3036	@7352:portraitpany	@1128	@2059	@7502	@3295,1128,3038,1707,212,532,5064,5954,62,5954,3038|@216
-@7503	@5060	@3	player.healthTenths		@3609	@5061	@7504:health_tenths	@5062			@5064,44,3295,2270,150,5065,150,151,2429,147,5066,3,44,5067|@510
-@7503	@5068	@3	player.powerTenths		@215	@5068	@7504:power_tenths	@5062			@5064,44,3295,2270,157,5065,157,151,2429,157,5066,3,44,5069|@510
-@7503	@7505	@3	player.resourceTenths		@132	@7505	@7504:resource_tenths	@5062			@5064,44,3295,2270,124,5065,140,124,2429,124,5066,3,44,7506|@510
+@7503	@5060	@25	player.healthTenths		@3609	@5061	@7504:health_tenths	@5062			@5064,44,3295,2270,150,5065,150,151,2429,147,5066,25,44,5067|@510
+@7503	@5068	@3	player.powerTenths		@215	@5068	@7504:power_tenths	@5062			@5064,44,3295,2270,157,5065,157,151,2429,157,5066,3,44,5069|@511
+@7503	@7505	@3	player.resourceTenths		@132	@7505	@7504:resource_tenths	@5062			@5064,44,3295,2270,124,5065,140,124,2429,124,5066,3,44,7506|@511
 @7503	@2177	@62	player.portraitModelRotation		@1126	@2178	@7508:portraitmodelrotation	@1128	@2059	@7507	@3295,1128,2181,2182,2183,5064,44,62,44,2181|@156
-@7503	@763	@3	player.statusAFKTextEnabled		@763	@765	@7510:indicator%2Estatusafktext	@5072	@5073	@7509	@5064,44,3295,768,833,1984,770,138,3,44,772|@511
-@7503	@788	@3	player.statusAFKTimerEnabled		@788	@789	@7510:indicator%2Estatusafktimer	@5072	@5073	@7511	@5064,44,3295,768,833,1987,770,791,3,44,792|@511
-@7503	@5087	@32	auras3.customContainers.perUnit.player.items.1		@5088	@5089	@7513:custom1%2Ewhitelist%2Eadd	@8	@5080	@7512	@5064,44,8,51,1569,5091,5092,127,51,1569,226,127,15,32,6,5084,5085,44,5086,226|@512
-@7503	@5087	@32	auras3.customContainers.perUnit.player.items.2		@5093	@5089	@7513:custom2%2Ewhitelist%2Eadd	@8	@5080	@7514	@5064,44,8,51,1569,5095,5092,127,51,1569,3119,127,15,32,6,5084,5085,44,5086,3119|@512
-@7503	@5087	@32	auras3.customContainers.perUnit.player.items.3		@5096	@5089	@7513:custom3%2Ewhitelist%2Eadd	@8	@5080	@7515	@5064,44,8,51,1569,5098,5092,127,51,1569,3120,127,15,32,6,5084,5085,44,5086,3120|@512
-@7503	@5087	@32	auras3.customContainers.perUnit.player.items.4		@7516	@5089	@7513:custom4%2Edefensives%2Ecustom-id%2Eadd	@8	@5080	@7517	@5064,44,8,51,1569,5083,3276,51,1403,127,5232,7,127,15,32,6,5084,5085,44,5086,3121|@512
+@7503	@763	@3	player.statusAFKTextEnabled		@763	@765	@7510:indicator%2Estatusafktext	@5072	@5073	@7509	@5064,44,3295,768,833,1984,770,138,3,44,772|@512
+@7503	@788	@3	player.statusAFKTimerEnabled		@788	@789	@7510:indicator%2Estatusafktimer	@5072	@5073	@7511	@5064,44,3295,768,833,1987,770,791,3,44,792|@512
+@7503	@5087	@32	auras3.customContainers.perUnit.player.items.1		@5088	@5089	@7513:custom1%2Ewhitelist%2Eadd	@8	@5080	@7512	@5064,44,8,51,1569,5091,5092,127,51,1569,226,127,15,32,6,5084,5085,44,5086,226|@513
+@7503	@5087	@32	auras3.customContainers.perUnit.player.items.2		@5093	@5089	@7513:custom2%2Ewhitelist%2Eadd	@8	@5080	@7514	@5064,44,8,51,1569,5095,5092,127,51,1569,3119,127,15,32,6,5084,5085,44,5086,3119|@513
+@7503	@5087	@32	auras3.customContainers.perUnit.player.items.3		@5096	@5089	@7513:custom3%2Ewhitelist%2Eadd	@8	@5080	@7515	@5064,44,8,51,1569,5098,5092,127,51,1569,3120,127,15,32,6,5084,5085,44,5086,3120|@513
+@7503	@5087	@32	auras3.customContainers.perUnit.player.items.4		@7516	@5089	@7513:custom4%2Edefensives%2Ecustom-id%2Eadd	@8	@5080	@7517	@5064,44,8,51,1569,5083,3276,51,1403,127,5232,7,127,15,32,6,5084,5085,44,5086,3121|@513
 @7503	@1513	@32		aura_blacklist_add_spell	@5099	@1515	@7518:lane%2Ebuff%2Eblacklist%2Eadd-manual	@8	@5080	@5100	@5064,44,8,3295,1519,27,15,1522,127,273,12,1563,127,51,15,32,12,1522,127,1310|@1
 @7503	@5105	@32		aura_blacklist_add_preset	@5099	@5106	@7518:lane%2Ebuff%2Eblacklist%2Eadd-preset-set	@8	@5080	@5100	@5064,44,8,3295,1519,27,15,1522,127,588,1557,12,1563,127,2943,1557,32,12,1522,127,588|@1
 @7503	@5105	@32		aura_blacklist_add_preset	@5099	@5106	@7518:lane%2Edebuff%2Eblacklist%2Eadd-preset-set	@8	@5080	@5104	@5064,44,8,3295,1519,27,22,1522,127,588,1557,12,1563,127,2943,1557,32,12,1522,127,588|@1
 @7503	@1534	@32		aura_blacklist_add_spell	@5099	@1535	@7518:lane%2Ebuff%2Eblacklist%2Eadd-preset-spell	@8	@5080	@5100	@5064,44,8,3295,1519,27,15,1522,127,588,1310,12,1563,127,1310,32,12,1522,127,1310|@1
 @7503	@1534	@32		aura_blacklist_add_spell	@5099	@1535	@7518:lane%2Edebuff%2Eblacklist%2Eadd-preset-spell	@8	@5080	@5104	@5064,44,8,3295,1519,27,22,1522,127,588,1310,12,1563,127,1310,32,12,1522,127,1310|@1
 @7503	@5107	@3			@5108	@5109	@7520:blendmode	@5110	@5111	@7519	@5064,44,3295,184,238,5114,184,226,5115,507,3|@1
-@7503	@5116	@3	player.stateIconsTestMode		@5117	@5118	@7510:preview%2Emsuf2_status_adv_test	@5072	@2059	@7521	@5064,44,3295,768,163,5120,768,5121,5122,768,5123,123,768,833,5122,339,3,44,5124|@513
-@7503	@131	@25	general.castbarPlayerTargetNameAlign		@5127	@133	@7523:detail%2Emsuf2_castbar_target_name_align	@854	@2059	@7522	@3295,854,5130,5120,854,635,975,5131,853,635,138,133,5064,44,25,166,7524|@754
-@7503	@5133	@3	player.portraitDragonArtwork		@1126	@5134	@7508:portraitdragonartwork	@1128	@5135	@7525	@3295,1128,5137,3624,830,5138,3637,5064,44,3,44,5137|@516
+@7503	@5116	@3	player.stateIconsTestMode		@5117	@5118	@7510:preview%2Emsuf2_status_adv_test	@5072	@2059	@7521	@5064,44,3295,768,163,5120,768,5121,5122,768,5123,123,768,833,5122,339,3,44,5124|@514
+@7503	@131	@25	general.castbarPlayerTargetNameAlign		@5127	@133	@7523:detail%2Emsuf2_castbar_target_name_align	@854	@2059	@7522	@3295,854,5130,5120,854,635,975,5131,853,635,138,133,5064,44,25,166,7524|@755
+@7503	@5133	@3	player.portraitDragonArtwork		@1126	@5134	@7508:portraitdragonartwork	@1128	@5135	@7525	@3295,1128,5137,3624,830,5138,3637,5064,44,3,44,5137|@517
 @7503	@142	@25			@5088	@139	@7513:layout%2Eanchor	@8	@5080	@7526	@5064,44,8,51,1569,148,139,51,1569,226,25|@1
 @7503	@142	@25			@5108	@139	@7520:anchor	@5110	@5111	@7527	@5064,44,3295,184,238,139,184,226,25|@1
-@7503	@142	@25	auras3.perUnit.player.layout.buffAnchor		@1514	@139	@7518:lane%2Ebuff%2Elayout%2Eanchor	@8	@5080	@7528	@5064,44,8,3295,1519,27,15,148,139,7,25,6,5085,44,148,5155|@521
-@7503	@142	@25	auras3.perUnit.player.layout.debuffAnchor		@1536	@139	@7518:lane%2Edebuff%2Elayout%2Eanchor	@8	@5080	@7529	@5064,44,8,3295,1519,27,22,148,139,21,25,6,5085,44,148,5157|@521
-@7503	@142	@25	auras3.perUnit.player.layoutShared.buffCooldownTextAnchor		@1514	@139	@7532:lane%2Ebuff%2Eauras3-cooldown-anchor	@7530	@5080	@7531	@5064,44,8,9,27,15,6,904,139,7,25,6,5085,44,5161,5162|@522
-@7503	@142	@25	auras3.perUnit.player.layoutShared.buffStackCountAnchor		@1514	@139	@7532:lane%2Ebuff%2Estack-anchor	@7533	@5080	@7534	@5064,44,8,9,27,15,1314,139,7,25,6,5085,44,5161,5165|@523
-@7503	@142	@25	auras3.perUnit.player.layoutShared.debuffCooldownTextAnchor		@1536	@139	@7532:lane%2Edebuff%2Eauras3-cooldown-anchor	@7535	@5080	@7536	@5064,44,8,9,27,22,6,904,139,21,25,6,5085,44,5161,5168|@522
-@7503	@142	@25	auras3.perUnit.player.layoutShared.debuffStackCountAnchor		@1536	@139	@7532:lane%2Edebuff%2Estack-anchor	@7537	@5080	@7538	@5064,44,8,9,27,22,1314,139,21,25,6,5085,44,5161,5171|@523
-@7503	@142	@25	player.nameTextAnchor		@5141	@139	@7540:name%2Eanchor	@138	@2059	@7539	@3295,138,975,139,975,2594,326,112,5064,44,25,44,5144|@517
-@7503	@142	@25	player.point		@142	@139	@7541:anchor_point	@5145			@3295,5145,139,259,5064,44,25,44,259|@518
-@7503	@142	@25	player.unitDispelSymbolAnchor		@1929	@139	@7542:symbol%2Eunitdispelsymbolanchor	@5150			@3295,1624,377,5152,1624,28,139,5064,44,25,44,5152|@520
+@7503	@142	@25	auras3.perUnit.player.layout.buffAnchor		@1514	@139	@7518:lane%2Ebuff%2Elayout%2Eanchor	@8	@5080	@7528	@5064,44,8,3295,1519,27,15,148,139,7,25,6,5085,44,148,5155|@522
+@7503	@142	@25	auras3.perUnit.player.layout.debuffAnchor		@1536	@139	@7518:lane%2Edebuff%2Elayout%2Eanchor	@8	@5080	@7529	@5064,44,8,3295,1519,27,22,148,139,21,25,6,5085,44,148,5157|@522
+@7503	@142	@25	auras3.perUnit.player.layoutShared.buffCooldownTextAnchor		@1514	@139	@7532:lane%2Ebuff%2Eauras3-cooldown-anchor	@7530	@5080	@7531	@5064,44,8,9,27,15,6,904,139,7,25,6,5085,44,5161,5162|@523
+@7503	@142	@25	auras3.perUnit.player.layoutShared.buffStackCountAnchor		@1514	@139	@7532:lane%2Ebuff%2Estack-anchor	@7533	@5080	@7534	@5064,44,8,9,27,15,1314,139,7,25,6,5085,44,5161,5165|@524
+@7503	@142	@25	auras3.perUnit.player.layoutShared.debuffCooldownTextAnchor		@1536	@139	@7532:lane%2Edebuff%2Eauras3-cooldown-anchor	@7535	@5080	@7536	@5064,44,8,9,27,22,6,904,139,21,25,6,5085,44,5161,5168|@523
+@7503	@142	@25	auras3.perUnit.player.layoutShared.debuffStackCountAnchor		@1536	@139	@7532:lane%2Edebuff%2Estack-anchor	@7537	@5080	@7538	@5064,44,8,9,27,22,1314,139,21,25,6,5085,44,5161,5171|@524
+@7503	@142	@25	player.nameTextAnchor		@5141	@139	@7540:name%2Eanchor	@138	@2059	@7539	@3295,138,975,139,975,2594,326,112,5064,44,25,44,5144|@518
+@7503	@142	@25	player.point		@142	@139	@7541:anchor_point	@5145			@3295,5145,139,259,5064,44,25,44,259|@519
+@7503	@142	@25	player.unitDispelSymbolAnchor		@1929	@139	@7542:symbol%2Eunitdispelsymbolanchor	@5150			@3295,1624,377,5152,1624,28,139,5064,44,25,44,5152|@521
 @7503	@2220	@1395	player.offsetX		@142	@2221	@7541:offsetx	@5145			@5064,44,3295,5145,2223,139,139,524,1395,44,2223|@80
 @7503	@2224	@1395	player.offsetY		@142	@2225	@7541:offsety	@5145			@5064,44,3295,5145,2227,139,139,532,1395,44,2227|@80
 @7503	@5172	@25			@5108	@5173	@7520:anchortarget	@5110	@5111	@7543	@5064,44,3295,184,238,5175,184,226,139,158,25|@1
 @7503	@153	@3	player.detachedPowerBarAnchorToClassPower		@215	@154	@7544:power%2Elayout%2Eanchor	@5247			@115,123,156,157,148,139,157,151,139,158,140,124,5064,44,3,44,159|@20
-@7503	@153	@3	player.detachedPowerBarAnchorToClassPower		@215	@154	@7545:detachedpowerbaranchortoclasspower	@5247			@3295,157,159,157,151,139,158,140,124,5064,44,3,44,159|@755
+@7503	@153	@3	player.detachedPowerBarAnchorToClassPower		@215	@154	@7545:detachedpowerbaranchortoclasspower	@5247			@3295,157,159,157,151,139,158,140,124,5064,44,3,44,159|@756
 @7503	@5176	@62			@5108	@5177	@7520:motionspeed	@5110	@5111	@7546	@5064,44,3295,184,238,5179,184,226,164,5180,62|@1
 @7503	@5181	@3			@5088	@5182	@7513:filters%2Edispellableany	@8	@5080	@7547	@5064,44,8,51,1569,1690,5184,51,1569,226,5185,5186,252,3|@1
-@7503	@7548	@3	player.showLeaderIcon		@7548	@7549	@7510:indicator%2Eassist	@5072	@5073	@7550	@5064,44,3295,768,833,810,810,28,3,44,1024|@756
-@7503	@2228	@25	player.anchorToUnitframe		@142	@2229	@7541:anchor_to	@5145			@3295,5145,139,158,2232,158,5064,44,25,44,5196|@757
+@7503	@7548	@3	player.showLeaderIcon		@7548	@7549	@7510:indicator%2Eassist	@5072	@5073	@7550	@5064,44,3295,768,833,810,810,28,3,44,1024|@757
+@7503	@2228	@25	player.anchorToUnitframe		@142	@2229	@7541:anchor_to	@5145			@3295,5145,139,158,2232,158,5064,44,25,44,5196|@758
 @7503	@2233	@25	player.portraitDetachedTo		@1126	@2234	@7508:portraitdetachedto	@1128	@2059	@7551	@3295,1128,2236,2232,158,16,259,5064,44,25,44,2236|@162
 @7503	@5198	@25			@5088	@5199	@7513:setup%2Eaura-type	@8	@5080	@7552	@5064,44,8,51,1569,620,12,252,51,1569,226,25|@1
-@7503	@7553	@3	auras3.customContainers.perUnit.player.items.4.autoBlacklistPlayerBuffs		@7516	@7554	@7513:player-defensives%2Eauto-blacklist	@8	@5080	@7555	@5064,44,8,51,1569,44,3276,1551,1522,5232,7,1551,1522,1465,44,7,3,6,5084,5085,44,5086,3121,7556|@758
-@7503	@2004	@62	player.hpBgAlpha		@5205	@183	@7558:hpbgalpha	@2245	@5206	@7557	@3295,2245,2248,151,171,183,5064,44,62,44,2248|@527
-@7503	@2004	@62	player.powerBarBgAlpha		@5205	@183	@7558:powerbarbgalpha	@2245	@5206	@7559	@3295,2245,5210,151,171,183,5064,44,62,44,5210|@528
-@7503	@2249	@25	player.portraitBgColorMode		@1126	@2250	@7508:portraitbgcolormode	@1128	@2059	@7560	@3295,1128,2252,183,224,5064,44,25,44,2252|@529
-@7503	@2253	@62	player.portraitBgAlpha		@1126	@2254	@7508:portraitbgalpha	@1128	@2059	@7561	@3295,1128,5213,183,171,5064,44,62,44,5213|@530
-@7503	@5214	@25			@5088	@5215	@7513:appearance%2Eduration-display	@5216	@5080	@7562	@5064,44,8,51,1569,10,1454,486,51,1569,226,151,486,25|@531
-@7503	@5218	@25			@5088	@5219	@7513:appearance%2Eduration-direction	@5216	@5080	@7563	@5064,44,8,51,1569,10,1454,732,51,1569,226,151,315,25|@531
-@7503	@5221	@62			@5088	@5222	@7513:appearance%2Edurationbarheight	@5216	@5080	@7564	@5064,44,8,51,1569,10,1680,51,1569,226,151,288,62|@532
-@7503	@5224	@25			@5088	@5225	@7513:appearance%2Eduration-position	@5216	@5080	@7565	@5064,44,8,51,1569,10,1454,569,51,1569,226,151,569,25|@531
+@7503	@7553	@3	auras3.customContainers.perUnit.player.items.4.autoBlacklistPlayerBuffs		@7516	@7554	@7513:player-defensives%2Eauto-blacklist	@8	@5080	@7555	@5064,44,8,51,1569,44,3276,1551,1522,5232,7,1551,1522,1465,44,7,3,6,5084,5085,44,5086,3121,7556|@759
+@7503	@2004	@62	player.hpBgAlpha		@5205	@183	@7558:hpbgalpha	@2245	@5206	@7557	@3295,2245,2248,151,171,183,5064,44,62,44,2248|@528
+@7503	@2004	@62	player.powerBarBgAlpha		@5205	@183	@7558:powerbarbgalpha	@2245	@5206	@7559	@3295,2245,5210,151,171,183,5064,44,62,44,5210|@529
+@7503	@2249	@25	player.portraitBgColorMode		@1126	@2250	@7508:portraitbgcolormode	@1128	@2059	@7560	@3295,1128,2252,183,224,5064,44,25,44,2252|@530
+@7503	@2253	@62	player.portraitBgAlpha		@1126	@2254	@7508:portraitbgalpha	@1128	@2059	@7561	@3295,1128,5213,183,171,5064,44,62,44,5213|@531
+@7503	@5214	@25			@5088	@5215	@7513:appearance%2Eduration-display	@5216	@5080	@7562	@5064,44,8,51,1569,10,1454,486,51,1569,226,151,486,25|@532
+@7503	@5218	@25			@5088	@5219	@7513:appearance%2Eduration-direction	@5216	@5080	@7563	@5064,44,8,51,1569,10,1454,732,51,1569,226,151,315,25|@532
+@7503	@5221	@62			@5088	@5222	@7513:appearance%2Edurationbarheight	@5216	@5080	@7564	@5064,44,8,51,1569,10,1680,51,1569,226,151,288,62|@533
+@7503	@5224	@25			@5088	@5225	@7513:appearance%2Eduration-position	@5216	@5080	@7565	@5064,44,8,51,1569,10,1454,569,51,1569,226,151,569,25|@532
 @7503	@5227	@3			@5088	@5228	@7513:filters%2Ebigdefensive	@8	@5080	@7566	@5064,44,8,51,1569,1690,5230,51,1569,226,5231,5232,3|@1
-@7503	@7567	@32	auras3.customContainers.perUnit.player.items.1.reminderEnchantItem			@7568	@7513:custom1%2Ereminder%2Eenchant-item%2Eset				@5064,44,8,51,1569,5091,5291,7569,7570,1557,7571,7570,32,6,5084,5085,44,5086,226,7572|@512
-@7503	@7567	@32	auras3.customContainers.perUnit.player.items.2.reminderEnchantItem			@7568	@7513:custom2%2Ereminder%2Eenchant-item%2Eset				@5064,44,8,51,1569,5095,5291,7569,7570,1557,7571,7570,32,6,5084,5085,44,5086,3119,7572|@512
-@7503	@7567	@32	auras3.customContainers.perUnit.player.items.3.reminderEnchantItem			@7568	@7513:custom3%2Ereminder%2Eenchant-item%2Eset				@5064,44,8,51,1569,5098,5291,7569,7570,1557,7571,7570,32,6,5084,5085,44,5086,3120,7572|@512
+@7503	@7567	@32	auras3.customContainers.perUnit.player.items.1.reminderEnchantItem			@7568	@7513:custom1%2Ereminder%2Eenchant-item%2Eset				@5064,44,8,51,1569,5091,5291,7569,7570,1557,7571,7570,32,6,5084,5085,44,5086,226,7572|@513
+@7503	@7567	@32	auras3.customContainers.perUnit.player.items.2.reminderEnchantItem			@7568	@7513:custom2%2Ereminder%2Eenchant-item%2Eset				@5064,44,8,51,1569,5095,5291,7569,7570,1557,7571,7570,32,6,5084,5085,44,5086,3119,7572|@513
+@7503	@7567	@32	auras3.customContainers.perUnit.player.items.3.reminderEnchantItem			@7568	@7513:custom3%2Ereminder%2Eenchant-item%2Eset				@5064,44,8,51,1569,5098,5291,7569,7570,1557,7571,7570,32,6,5084,5085,44,5086,3120,7572|@513
 @7503	@5233	@563	player.portraitBlizzardDirection		@1126	@5234	@7508:portraitblizzarddirection	@1128	@5135	@7573	@5064,44,3295,1128,5236,11,1128,5237,16,732,5238,1995,2170,2024,317,316,472,563,44,5236|@1
 @7503	@2272	@25	player.portraitBorderStyle		@1126	@71	@7508:portraitborderstyle	@1128	@2059	@7574	@3295,1128,2274,71,5064,44,25,44,2274|@170
 @7503	@2275	@25	player.portraitBorderArt		@1126	@2276	@7508:portraitborderart	@1128	@2059	@7575	@3295,1128,2278,71,2279,5064,44,25,44,2278|@171
 @7503	@2280	@25	player.portraitBorderDirection		@1126	@2281	@7508:portraitborderdirection	@1128	@2059	@7576	@3295,1128,2283,71,732,5064,44,25,44,2283|@172
-@7503	@3262	@25	general.castbarPlayerIconBorderStyle		@5242	@74	@7523:detail%2Emsuf2_castbar_icon_border_style	@854	@2059	@7577	@3295,854,5130,5120,854,28,71,9,5064,44,25,166,7578|@759
+@7503	@3262	@25	general.castbarPlayerIconBorderStyle		@5242	@74	@7523:detail%2Emsuf2_castbar_icon_border_style	@854	@2059	@7577	@3295,854,5130,5120,854,28,71,9,5064,44,25,166,7578|@760
 @7503	@2011	@62	general.castbarPlayerIconBorderThickness		@5242	@78	@7523:detail%2Emsuf2_castbar_icon_border_thickness	@854	@2059	@7579	@3295,854,5130,5120,854,28,71,81,5064,44,62,166,7580|@49
 @7503	@2011	@62	player.portraitBorderThickness		@1126	@78	@7508:portraitborderthickness	@1128	@2059	@7581	@3295,1128,2288,71,81,5064,44,62,44,2288|@1
 @7503	@2011	@62	player.powerBarBorderThickness		@5246	@78	@7545:powerbarborderthickness	@5247			@3295,157,2286,3392,2594,3523,71,81,5064,44,62,44,2286|@20
 @7503	@1560	@32	menu.auraLists		@1514	@1561	@7582:card				@12,1563,1564,7,15,1522,5064,44,32,56,1565|@1
-@7503	@7583	@3	auras3.customContainers.perUnit.player.items.4.portraitIcon		@7516	@7584	@7513:player-defensives%2Eportrait-icon	@8	@5080	@7585	@5064,44,8,51,1569,44,3276,1128,28,5232,7,7,225,1128,569,3,6,5084,5085,44,5086,3121,5376|@760
+@7503	@7583	@3	auras3.customContainers.perUnit.player.items.4.portraitIcon		@7516	@7584	@7513:player-defensives%2Eportrait-icon	@8	@5080	@7585	@5064,44,8,51,1569,44,3276,1128,28,5232,7,7,225,1128,569,3,6,5084,5085,44,5086,3121,5376|@761
 @7503	@5252	@3			@5088	@5253	@7513:filters%2Ecancelable	@8	@5080	@7586	@5064,44,8,51,1569,1690,5253,51,1569,226,3|@1
 @7503	@5255	@3	player.portraitCastSpellIcon		@5242	@5256	@7523:portrait_cast_icon	@854	@2059	@7587	@5064,44,3295,854,1128,853,28,854,28,853,1310,28,1174,1128,3,44,2894|@1
-@7503	@5255	@3	player.portraitCastSpellIcon		@5242	@5256	@7508:portraitcastspellicon	@854	@2059	@7587	@5064,44,3295,1128,2894,854,28,853,1310,28,1174,1128,3,44,2894|@535
-@7503	@5258	@25	general.castbarPlayerGlowMode		@851	@5259	@7523:detail%2Emsuf2_castbar_glow_mode	@854	@2059	@7588	@3295,854,5130,5120,854,507,339,5064,44,25,166,7589|@761
-@7503	@7590	@25	general.castbarPlayerBackend		@851	@7591	@7523:provider	@854	@5875	@7592	@3295,854,2467,5064,44,25,166,7593|@762
+@7503	@5255	@3	player.portraitCastSpellIcon		@5242	@5256	@7508:portraitcastspellicon	@854	@2059	@7587	@5064,44,3295,1128,2894,854,28,853,1310,28,1174,1128,3,44,2894|@536
+@7503	@5258	@25	general.castbarPlayerGlowMode		@851	@5259	@7523:detail%2Emsuf2_castbar_glow_mode	@854	@2059	@7588	@3295,854,5130,5120,854,507,339,5064,44,25,166,7589|@762
+@7503	@7590	@25	general.castbarPlayerBackend		@851	@7591	@7523:provider	@854	@5875	@7592	@3295,854,2467,5064,44,25,166,7593|@763
 @7503	@5262	@563			@857	@5263	@7540:hp%2Eslot%2Eabsorb	@138	@2059	@7594	@5064,44,3295,138,147,213,2197,150,138,212,2197,563|@1
-@7503	@859	@62			@857	@860	@7540:hp%2Eslot%2Esize	@138	@2059	@7595	@5064,44,3295,138,147,213,112,150,138,212,326,112,62|@537
-@7503	@859	@62			@5266	@860	@7540:power%2Eslot%2Esize	@138	@2059	@7596	@5064,44,3295,138,157,213,112,157,138,212,326,112,62|@537
-@7503	@5268	@25			@857	@5269	@7540:hp%2Eslot%2Emode	@138	@2059	@7597	@5064,44,3295,138,147,213,339,150,138,212,147,653,5271,25|@538
-@7503	@5272	@3			@857	@5273	@7540:hp%2Eslot%2Ehide_percent	@138	@2059	@7598	@5064,44,3295,138,147,213,14,376,150,138,212,14,378,3|@539
-@7503	@5272	@3			@5266	@5273	@7540:power%2Eslot%2Ehide_percent	@138	@2059	@7599	@5064,44,3295,138,157,213,14,376,157,138,212,14,378,3|@539
-@7503	@5276	@25			@5266	@5277	@7540:power%2Eslot%2Emode	@138	@2059	@7600	@5064,44,3295,138,157,213,339,157,138,212,157,653,5271,25|@538
-@7503	@5279	@3			@5108	@5280	@7520:healthlowalphaenabled	@5110	@5111	@7601	@5064,44,3295,184,238,5282,184,226,223,171,1284,222,3|@540
-@7503	@2296	@3	player.powerChunkedFill		@215	@2297	@7545:powerchunkedfill	@5247			@3295,157,2299,157,151,2300,157,2301,5064,44,3,44,2299|@541
-@7503	@866	@3	player.showClassTextIndicator		@866	@867	@7510:indicator%2Eclasstext	@5072	@5073	@7602	@5064,44,3295,768,833,5284,140,138,3,44,868|@542
+@7503	@859	@62			@857	@860	@7540:hp%2Eslot%2Esize	@138	@2059	@7595	@5064,44,3295,138,147,213,112,150,138,212,326,112,62|@538
+@7503	@859	@62			@5266	@860	@7540:power%2Eslot%2Esize	@138	@2059	@7596	@5064,44,3295,138,157,213,112,157,138,212,326,112,62|@538
+@7503	@5268	@25			@857	@5269	@7540:hp%2Eslot%2Emode	@138	@2059	@7597	@5064,44,3295,138,147,213,339,150,138,212,147,653,5271,25|@539
+@7503	@5272	@3			@857	@5273	@7540:hp%2Eslot%2Ehide_percent	@138	@2059	@7598	@5064,44,3295,138,147,213,14,376,150,138,212,14,378,3|@540
+@7503	@5272	@3			@5266	@5273	@7540:power%2Eslot%2Ehide_percent	@138	@2059	@7599	@5064,44,3295,138,157,213,14,376,157,138,212,14,378,3|@540
+@7503	@5276	@25			@5266	@5277	@7540:power%2Eslot%2Emode	@138	@2059	@7600	@5064,44,3295,138,157,213,339,157,138,212,157,653,5271,25|@539
+@7503	@5279	@3			@5108	@5280	@7520:healthlowalphaenabled	@5110	@5111	@7601	@5064,44,3295,184,238,5282,184,226,223,171,1284,222,3|@541
+@7503	@2296	@3	player.powerChunkedFill		@215	@2297	@7545:powerchunkedfill	@5247			@3295,157,2299,157,151,2300,157,2301,5064,44,3,44,2299|@542
+@7503	@866	@3	player.showClassTextIndicator		@866	@867	@7510:indicator%2Eclasstext	@5072	@5073	@7602	@5064,44,3295,768,833,5284,140,138,3,44,868|@543
 @7503	@2302	@25	player.portraitClassStyle		@1126	@2303	@7508:portraitclassstyle	@1128	@2059	@7603	@3295,1128,2305,140,1128,9,5064,44,25,44,2305|@175
-@7503	@2306	@32	player.anchorFrameName		@142	@2307	@7541:custom%2Eclear	@5145			@5064,44,3295,5145,51,2307,139,32,44,5286|@543
-@7503	@5287	@3			@5088	@5288	@7513:reminder%2Eclick-cast	@5289	@5080	@7604	@5064,44,8,51,1569,5291,1409,853,51,1569,226,1409,2908,28,158,853,2908,1310,3|@544
+@7503	@2306	@32	player.anchorFrameName		@142	@2307	@7541:custom%2Eclear	@5145			@5064,44,3295,5145,51,2307,139,32,44,5286|@544
+@7503	@5287	@3			@5088	@5288	@7513:reminder%2Eclick-cast	@5289	@5080	@7604	@5064,44,8,51,1569,5291,1409,853,51,1569,226,1409,2908,28,158,853,2908,1310,3|@545
 @7503	@2315	@3	player.portraitClickable		@1126	@2316	@7508:portraitclickable	@1128	@5135	@7605	@3295,1128,2318,2319,1128,5064,44,3,44,2318|@1
 @7503	@5293	@3			@5108	@5294	@7520:roundedclip	@5110	@5111	@7606	@5064,44,3295,184,238,5296,184,226,5297,158,3430,16,3|@1
-@7503	@4146	@224			@5088	@224	@7513:effect%2Ecolor	@5298	@5080	@7607	@5064,44,8,51,1569,614,224,51,1569,226|@545
-@7503	@5300	@25			@5108	@5301	@7520:healthabovemode	@5110	@5111	@7608	@5064,44,3295,184,238,5303,184,226,224,2907,222,25|@546
-@7503	@5304	@25			@5108	@5305	@7520:colormode	@5110	@5111	@7609	@5064,44,3295,184,238,5307,184,226,224,339,25|@547
-@7503	@884	@3	player.showCombatStateIndicator		@884	@400	@7510:indicator%2Estatuscombat	@5072	@5073	@7610	@5064,44,3295,768,833,7611,400,3,44,885|@763
-@7503	@7612	@25			@884	@7613	@7510:selected%2Esymbol	@5072	@5797	@7614	@5064,44,3295,768,1546,377,400,400,377,25|@625
+@7503	@4146	@224			@5088	@224	@7513:effect%2Ecolor	@5298	@5080	@7607	@5064,44,8,51,1569,614,224,51,1569,226|@546
+@7503	@5300	@25			@5108	@5301	@7520:healthabovemode	@5110	@5111	@7608	@5064,44,3295,184,238,5303,184,226,224,2907,222,25|@547
+@7503	@5304	@25			@5108	@5305	@7520:colormode	@5110	@5111	@7609	@5064,44,3295,184,238,5307,184,226,224,339,25|@548
+@7503	@884	@3	player.showCombatStateIndicator		@884	@400	@7510:indicator%2Estatuscombat	@5072	@5073	@7610	@5064,44,3295,768,833,7611,400,3,44,885|@764
+@7503	@7612	@25			@884	@7613	@7510:selected%2Esymbol	@5072	@5797	@7614	@5064,44,3295,768,1546,377,400,400,377,25|@626
 @7503	@5308	@25			@5108	@5309	@7520:combat_state	@5110	@5111	@7615	@5064,44,3295,184,238,400,301,184,226,25|@1
 @7503	@5311	@1395			@5088	@5312	@7513:setup%2Ename	@8	@5080	@7616	@5064,44,8,51,1569,620,975,51,1569,226,1569,975,1395|@1
-@7503	@1580	@3	auras3.perUnit.player.layoutShared.buffShowCooldownSwipe		@1514	@1581	@7532:lane%2Ebuff%2Eshowcooldownswipe	@7617	@5080	@7618	@5064,44,8,9,27,15,1583,7,904,1584,3,6,5085,44,5161,5316|@548
-@7503	@1580	@3	auras3.perUnit.player.layoutShared.debuffShowCooldownSwipe		@1536	@1581	@7532:lane%2Edebuff%2Eshowcooldownswipe	@7619	@5080	@7620	@5064,44,8,9,27,22,1583,21,904,1584,3,6,5085,44,5161,5319|@548
-@7503	@1588	@62			@5088	@1589	@7513:appearance%2Ecooldownx	@5320	@5080	@7621	@5064,44,8,51,1569,10,1593,51,1569,226,904,524,62|@531
-@7503	@1599	@62			@5088	@1600	@7513:appearance%2Ecooldowny	@5320	@5080	@7622	@5064,44,8,51,1569,10,1602,51,1569,226,904,532,62|@531
-@7503	@901	@25			@5088	@903	@7513:appearance%2Ecooldown-anchor	@5320	@5080	@7623	@5064,44,8,51,1569,10,904,139,51,1569,226,25|@531
-@7503	@5324	@62			@5088	@5325	@7513:appearance%2Ecooldownsize	@5320	@5080	@7624	@5064,44,8,51,1569,10,1579,51,1569,226,904,112,62|@531
-@7503	@5327	@3			@5088	@1581	@7513:appearance%2Ecooldown-swipe	@5320	@5080	@7625	@5064,44,8,51,1569,10,904,1584,51,1569,226,3|@531
-@7503	@5329	@3	auras3.customContainers.perUnit.player.items.4.portraitCooldownText		@7516	@5330	@7513:player-defensives%2Eportrait-cooldown-text	@8	@5080	@7626	@5064,44,8,51,1569,44,3276,1128,904,138,5232,7,904,138,43,1128,3,6,5084,5085,44,5086,3121,5332|@764
+@7503	@1580	@3	auras3.perUnit.player.layoutShared.buffShowCooldownSwipe		@1514	@1581	@7532:lane%2Ebuff%2Eshowcooldownswipe	@7617	@5080	@7618	@5064,44,8,9,27,15,1583,7,904,1584,3,6,5085,44,5161,5316|@549
+@7503	@1580	@3	auras3.perUnit.player.layoutShared.debuffShowCooldownSwipe		@1536	@1581	@7532:lane%2Edebuff%2Eshowcooldownswipe	@7619	@5080	@7620	@5064,44,8,9,27,22,1583,21,904,1584,3,6,5085,44,5161,5319|@549
+@7503	@1588	@62			@5088	@1589	@7513:appearance%2Ecooldownx	@5320	@5080	@7621	@5064,44,8,51,1569,10,1593,51,1569,226,904,524,62|@532
+@7503	@1599	@62			@5088	@1600	@7513:appearance%2Ecooldowny	@5320	@5080	@7622	@5064,44,8,51,1569,10,1602,51,1569,226,904,532,62|@532
+@7503	@901	@25			@5088	@903	@7513:appearance%2Ecooldown-anchor	@5320	@5080	@7623	@5064,44,8,51,1569,10,904,139,51,1569,226,25|@532
+@7503	@5324	@62			@5088	@5325	@7513:appearance%2Ecooldownsize	@5320	@5080	@7624	@5064,44,8,51,1569,10,1579,51,1569,226,904,112,62|@532
+@7503	@5327	@3			@5088	@1581	@7513:appearance%2Ecooldown-swipe	@5320	@5080	@7625	@5064,44,8,51,1569,10,904,1584,51,1569,226,3|@532
+@7503	@5329	@3	auras3.customContainers.perUnit.player.items.4.portraitCooldownText		@7516	@5330	@7513:player-defensives%2Eportrait-cooldown-text	@8	@5080	@7626	@5064,44,8,51,1569,44,3276,1128,904,138,5232,7,904,138,43,1128,3,6,5084,5085,44,5086,3121,5332|@765
 @7503	@5333	@32			@5334	@5335	@7627:open				@3462,5064,44,3295,1617,35,1617,158,1618,32|@1
 @7503	@5337	@3			@5088	@5338	@7513:filters%2Ecrowdcontrol	@8	@5080	@7628	@5064,44,8,51,1569,1690,5340,51,1569,226,5341,5342,3|@1
 @7503	@5343	@3			@5108	@5344	@7520:current_target_only	@5110	@5111	@7629	@5064,44,3295,184,238,1961,635,1234,184,226,3|@1
-@7503	@2327	@1395	player.anchorFrameName		@142	@2328	@7541:custom%2Evalue	@5145			@5064,44,3295,5145,51,653,139,51,139,16,1395,44,5286|@550
+@7503	@2327	@1395	player.anchorFrameName		@142	@2328	@7541:custom%2Evalue	@5145			@5064,44,3295,5145,51,653,139,51,139,16,1395,44,5286|@551
 @7503	@5346	@1395			@5108	@5347	@7520:customtexturepath	@5110	@5111	@7630	@5064,44,3295,184,238,5349,184,226,51,184,5350,1395|@1
-@7503	@909	@3	player.statusDNDTextEnabled		@909	@910	@7510:indicator%2Estatusdndtext	@5072	@5073	@7631	@5064,44,3295,768,833,2055,912,138,3,44,913|@511
-@7503	@929	@3	player.statusDeadTextEnabled		@929	@930	@7510:indicator%2Estatustext	@5072	@5073	@7632	@5064,44,3295,768,833,2065,931,932,138,3,44,933|@511
-@7503	@949	@3	player.healthTextDecimals		@857	@950	@7540:hp%2Edecimals	@138	@2059	@7633	@3295,138,147,951,150,138,952,376,5064,44,3,44,953|@551
-@7503	@275	@25	player.hpTextSeparator		@857	@276	@7540:hp%2Eseparator	@138	@2059	@7634	@3295,138,147,673,150,138,276,5064,44,25,44,5355|@552
+@7503	@909	@3	player.statusDNDTextEnabled		@909	@910	@7510:indicator%2Estatusdndtext	@5072	@5073	@7631	@5064,44,3295,768,833,2055,912,138,3,44,913|@512
+@7503	@929	@3	player.statusDeadTextEnabled		@929	@930	@7510:indicator%2Estatustext	@5072	@5073	@7632	@5064,44,3295,768,833,2065,931,932,138,3,44,933|@512
+@7503	@949	@3	player.healthTextDecimals		@857	@950	@7540:hp%2Edecimals	@138	@2059	@7633	@3295,138,147,951,150,138,952,376,5064,44,3,44,953|@552
+@7503	@275	@25	player.hpTextSeparator		@857	@276	@7540:hp%2Eseparator	@138	@2059	@7634	@3295,138,147,673,150,138,276,5064,44,25,44,5355|@553
 @7503	@275	@25	player.powerTextSeparator		@5266	@276	@7544:power%2Etext%2Esep	@138	@2059	@7635	@115,123,156,157,138,279,276,5064,44,25,44,283|@33
-@7503	@275	@25	player.powerTextSeparator		@5266	@276	@7540:power%2Eseparator	@138	@2059	@7635	@3295,138,157,673,157,138,276,5064,44,25,44,283|@552
+@7503	@275	@25	player.powerTextSeparator		@5266	@276	@7540:power%2Eseparator	@138	@2059	@7635	@3295,138,157,673,157,138,276,5064,44,25,44,283|@553
 @7503	@7636	@3	general.castbarPlayerDetached		@851	@7637	@7523:detached	@854			@5064,44,3295,854,156,2357,854,1465,3295,16,3,166,7638|@1
 @7503	@2354	@3	player.powerBarDetached		@215	@2355	@7545:detached	@5247			@3295,157,156,157,151,2357,1465,16,5064,44,3,44,293|@20
 @7503	@2358	@62	player.detachedPowerBarHeight		@215	@2359	@7545:detachedpowerbarheight	@5247			@3295,157,289,157,151,156,151,288,5064,44,62,44,289|@1
-@7503	@2361	@62	player.detachedPowerBarFrameLevelOffset		@215	@2362	@7545:detachedpowerbarframeleveloffset	@5247			@3295,157,557,157,151,156,151,238,1650,1651,5064,44,62,44,557|@553
-@7503	@2364	@62	player.detachedPowerBarWidth		@215	@2365	@7545:detachedpowerbarwidth	@5247			@3295,157,606,157,151,156,151,269,5064,44,62,44,606|@765
-@7503	@7639	@25	player.detachedPowerBarShape		@215	@7640	@7545:detached_shape	@5247			@3295,157,156,29,157,151,5064,44,25,44,611|@766
-@7503	@1917	@25	player.unitDispelOverlayTrigger		@1925	@1919	@7542:overlay%2Eunitdispeloverlaytrigger	@5357			@3295,1624,1922,5358,1624,1678,1919,5064,44,25,44,5358|@554
-@7503	@1917	@25	player.unitDispelSymbolTrigger		@1929	@1919	@7542:symbol%2Eunitdispelsymboltrigger	@5150			@3295,1624,377,5359,1624,28,1919,5064,44,25,44,5359|@554
+@7503	@2361	@62	player.detachedPowerBarFrameLevelOffset		@215	@2362	@7545:detachedpowerbarframeleveloffset	@5247			@3295,157,557,157,151,156,151,238,1650,1651,5064,44,62,44,557|@554
+@7503	@2364	@62	player.detachedPowerBarWidth		@215	@2365	@7545:detachedpowerbarwidth	@5247			@3295,157,606,157,151,156,151,269,5064,44,62,44,606|@766
+@7503	@7639	@25	player.detachedPowerBarShape		@215	@7640	@7545:detached_shape	@5247			@3295,157,156,29,157,151,5064,44,25,44,611|@767
+@7503	@1917	@25	player.unitDispelOverlayTrigger		@1925	@1919	@7542:overlay%2Eunitdispeloverlaytrigger	@5357			@3295,1624,1922,5358,1624,1678,1919,5064,44,25,44,5358|@555
+@7503	@1917	@25	player.unitDispelSymbolTrigger		@1929	@1919	@7542:symbol%2Eunitdispelsymboltrigger	@5150			@3295,1624,377,5359,1624,28,1919,5064,44,25,44,5359|@555
 @7503	@1925	@3	player.unitDispelOverlayEnabled		@1925	@1926	@7542:overlay%2Eenabled	@5357			@3295,1624,1922,232,1624,1678,5064,44,3,44,5360|@132
-@7503	@1929	@3	player.unitDispelSymbolEnabled		@1929	@1930	@7542:symbol%2Eenabled	@5150			@3295,1624,377,232,1624,28,5064,44,3,44,5361|@555
-@7503	@1619	@25	auras3.perUnit.player.layoutShared.debuffTypeBorderMode		@1536	@1621	@7532:lane%2Edebuff%2Eauras3-debuff-type-border-mode	@7619	@5080	@7641	@5064,44,8,9,27,22,6,22,252,71,339,21,1624,252,71,25,6,5085,44,5161,5365|@557
+@7503	@1929	@3	player.unitDispelSymbolEnabled		@1929	@1930	@7542:symbol%2Eenabled	@5150			@3295,1624,377,232,1624,28,5064,44,3,44,5361|@556
+@7503	@1619	@25	auras3.perUnit.player.layoutShared.debuffTypeBorderMode		@1536	@1621	@7532:lane%2Edebuff%2Eauras3-debuff-type-border-mode	@7619	@5080	@7641	@5064,44,8,9,27,22,6,22,252,71,339,21,1624,252,71,25,6,5085,44,5161,5365|@558
 @7503	@1625	@25			@5088	@486	@7513:reminder%2Eenabled	@8	@5080	@7642	@5064,44,8,51,1569,5291,232,51,1569,226,486,25|@1
-@7503	@1625	@25	auras3.perUnit.player.layoutShared.buffDurationBarDisplay		@1514	@486	@7532:lane%2Ebuff%2Eauras3-duration-bar-display	@7643	@5080	@7644	@5064,44,8,9,27,15,6,1454,151,486,7,25,6,5085,44,5161,5369|@558
-@7503	@1625	@25	auras3.perUnit.player.layoutShared.debuffDurationBarDisplay		@1536	@486	@7532:lane%2Edebuff%2Eauras3-duration-bar-display	@7645	@5080	@7646	@5064,44,8,9,27,22,6,1454,151,486,21,25,6,5085,44,5161,5372|@558
+@7503	@1625	@25	auras3.perUnit.player.layoutShared.buffDurationBarDisplay		@1514	@486	@7532:lane%2Ebuff%2Eauras3-duration-bar-display	@7643	@5080	@7644	@5064,44,8,9,27,15,6,1454,151,486,7,25,6,5085,44,5161,5369|@559
+@7503	@1625	@25	auras3.perUnit.player.layoutShared.debuffDurationBarDisplay		@1536	@486	@7532:lane%2Edebuff%2Eauras3-duration-bar-display	@7645	@5080	@7646	@5064,44,8,9,27,22,6,1454,151,486,21,25,6,5085,44,5161,5372|@559
 @7503	@3456	@32			@5108	@2496	@7520:gradient_direction%2Edown	@5110	@5111	@7647	@5064,44,3295,184,238,3457,732,2496,184,226,32|@1
-@7503	@5378	@25	player.portraitDragonLayer		@1126	@5379	@7508:portraitdragonlayer	@1128	@5135	@7648	@3295,1128,5381,5138,5382,657,5064,44,25,44,5381|@560
-@7503	@5383	@62	player.portraitDragonX		@1126	@5384	@7508:portraitdragonx	@1128	@5135	@7649	@3295,1128,5386,5138,2560,3044,5064,44,62,44,5386|@561
+@7503	@5378	@25	player.portraitDragonLayer		@1126	@5379	@7508:portraitdragonlayer	@1128	@5135	@7648	@3295,1128,5381,5138,5382,657,5064,44,25,44,5381|@561
+@7503	@5383	@62	player.portraitDragonX		@1126	@5384	@7508:portraitdragonx	@1128	@5135	@7649	@3295,1128,5386,5138,2560,3044,5064,44,62,44,5386|@562
 @7503	@5387	@62	player.portraitDragonLevel		@1126	@5388	@7508:portraitdragonlevel	@1128	@5135	@7650	@3295,1128,5390,5138,237,2907,1128,5064,44,62,44,5390|@1
-@7503	@5391	@62	player.portraitDragonScale		@1126	@5392	@7508:portraitdragonscale	@1128	@5135	@7651	@3295,1128,5394,5138,112,5064,44,62,44,5394|@562
-@7503	@5395	@62	player.portraitDragonY		@1126	@5396	@7508:portraitdragony	@1128	@5135	@7652	@3295,1128,5398,5138,2999,3044,5064,44,62,44,5398|@563
-@7503	@1637	@3	auras3.perUnit.player.layoutShared.buffShowDurationBar		@1514	@1638	@7532:lane%2Ebuff%2Eshowdurationbar	@7643	@5080	@7653	@5064,44,8,9,27,15,1640,7,1454,151,3,6,5085,44,5161,5400|@564
-@7503	@1637	@3	auras3.perUnit.player.layoutShared.debuffShowDurationBar		@1536	@1638	@7532:lane%2Edebuff%2Eshowdurationbar	@7645	@5080	@7654	@5064,44,8,9,27,22,1640,21,1454,151,3,6,5085,44,5161,5402|@564
-@7503	@5403	@3			@5088	@1638	@7513:appearance%2Eduration-bar	@5216	@5080	@7655	@5064,44,8,51,1569,10,1454,151,51,1569,226,3|@531
+@7503	@5391	@62	player.portraitDragonScale		@1126	@5392	@7508:portraitdragonscale	@1128	@5135	@7651	@3295,1128,5394,5138,112,5064,44,62,44,5394|@563
+@7503	@5395	@62	player.portraitDragonY		@1126	@5396	@7508:portraitdragony	@1128	@5135	@7652	@3295,1128,5398,5138,2999,3044,5064,44,62,44,5398|@564
+@7503	@1637	@3	auras3.perUnit.player.layoutShared.buffShowDurationBar		@1514	@1638	@7532:lane%2Ebuff%2Eshowdurationbar	@7643	@5080	@7653	@5064,44,8,9,27,15,1640,7,1454,151,3,6,5085,44,5161,5400|@565
+@7503	@1637	@3	auras3.perUnit.player.layoutShared.debuffShowDurationBar		@1536	@1638	@7532:lane%2Edebuff%2Eshowdurationbar	@7645	@5080	@7654	@5064,44,8,9,27,22,1640,21,1454,151,3,6,5085,44,5161,5402|@565
+@7503	@5403	@3			@5088	@1638	@7513:appearance%2Eduration-bar	@5216	@5080	@7655	@5064,44,8,51,1569,10,1454,151,51,1569,226,3|@532
 @7503	@5405	@62			@5108	@5406	@7520:edgesoftness	@5110	@5111	@7656	@5064,44,3295,184,238,5408,184,226,1971,2783,62|@1
-@7503	@1647	@25			@5088	@614	@7513:effect%2Etype	@5298	@5080	@7657	@5064,44,8,51,1569,614,252,51,1569,226,25|@545
+@7503	@1647	@25			@5088	@614	@7513:effect%2Etype	@5298	@5080	@7657	@5064,44,8,51,1569,614,252,51,1569,226,25|@546
 @7503	@5410	@62			@5108	@5411	@7520:motionstrength	@5110	@5111	@7658	@5064,44,3295,184,238,5413,184,226,614,3288,62|@1
-@7503	@5414	@3	player.portraitBlizzardElite		@1126	@5415	@7508:portraitblizzardelite	@1128	@5135	@7659	@3295,1128,5417,956,2594,957,5138,5064,44,3,44,5417|@565
+@7503	@5414	@3	player.portraitBlizzardElite		@1126	@5415	@7508:portraitblizzardelite	@1128	@5135	@7659	@3295,1128,5417,956,2594,957,5138,5064,44,3,44,5417|@566
 @7503	@2368	@3	player.embedPowerBarIntoHealth		@215	@2369	@7545:embedpowerbarintohealth	@5247			@3295,157,2371,157,151,2372,2373,150,5064,44,3,44,2371|@20
-@7503	@2374	@32	player.enabled		@5188	@1447	@7504:enable_now	@5062			@5064,44,3295,2270,1447,2979,2192,16,32,44,232|@566
-@7503	@2374	@3	general.castbarPlayerShowIcon		@5242	@1447	@7523:feature%2Emsuf2_castbar_icon	@854	@2059	@7660	@3295,854,5419,5120,854,28,1447,5064,44,3,166,7661|@767
-@7503	@2374	@3	general.castbarPlayerShowSpellName		@3645	@1447	@7523:feature%2Emsuf2_castbar_text	@854	@2059	@7662	@3295,854,5419,5120,854,138,1447,5064,44,3,166,7663|@768
+@7503	@2374	@32	player.enabled		@5188	@1447	@7504:enable_now	@5062			@5064,44,3295,2270,1447,2979,2192,16,32,44,232|@567
+@7503	@2374	@3	general.castbarPlayerShowIcon		@5242	@1447	@7523:feature%2Emsuf2_castbar_icon	@854	@2059	@7660	@3295,854,5419,5120,854,28,1447,5064,44,3,166,7661|@768
+@7503	@2374	@3	general.castbarPlayerShowSpellName		@3645	@1447	@7523:feature%2Emsuf2_castbar_text	@854	@2059	@7662	@3295,854,5419,5120,854,138,1447,5064,44,3,166,7663|@769
 @7503	@2374	@3	general.castbarPlayerShowTargetName		@5127	@1447	@7523:show_target_name	@854	@2059	@7664	@3295,854,830,635,975,853,635,138,1447,5064,44,3,166,7665|@49
-@7503	@2374	@3	general.showPlayerCastTime		@3648	@1447	@7523:feature%2Emsuf2_castbar_time	@854	@2059	@7666	@3295,854,5419,5120,854,669,1447,5064,44,3,166,7667|@769
-@7503	@2374	@3	player.enabled		@5188	@1447	@7504:enabled	@5062			@3295,2270,232,2192,16,1447,5064,44,3,44,232|@567
-@7503	@5427	@3	general.castbarPlayerBackendBeforeHide		@851	@5428	@7523:enabled	@854			@3295,854,232,1447,854,5064,44,3,166,7668|@770
+@7503	@2374	@3	general.showPlayerCastTime		@3648	@1447	@7523:feature%2Emsuf2_castbar_time	@854	@2059	@7666	@3295,854,5419,5120,854,669,1447,5064,44,3,166,7667|@770
+@7503	@2374	@3	player.enabled		@5188	@1447	@7504:enabled	@5062			@3295,2270,232,2192,16,1447,5064,44,3,44,232|@568
+@7503	@5427	@3	general.castbarPlayerBackendBeforeHide		@851	@5428	@7523:enabled	@854			@3295,854,232,1447,854,5064,44,3,166,7668|@771
 @7503	@5433	@3			@5088	@232	@7513:setup%2Eenabled	@8	@5080	@7669	@5064,44,8,51,1569,620,232,51,1569,226,3|@1
-@7503	@5433	@3	auras3.customContainers.perUnit.player.items.4.enabled		@7516	@232	@7513:player-defensives%2Eenabled	@8	@5080	@7670	@5064,44,8,51,1569,44,3276,232,5232,7,3,6,5084,5085,44,5086,3121,232|@771
-@7503	@7671	@62			@5088	@7672	@7513:reminder%2Eenchant-duration	@7673	@5080	@7674	@5064,44,8,51,1569,5291,7569,1454,51,1569,226,7569,1454,3709,62|@772
+@7503	@5433	@3	auras3.customContainers.perUnit.player.items.4.enabled		@7516	@232	@7513:player-defensives%2Eenabled	@8	@5080	@7670	@5064,44,8,51,1569,44,3276,232,5232,7,3,6,5084,5085,44,5086,3121,232|@772
+@7503	@7671	@62			@5088	@7672	@7513:reminder%2Eenchant-duration	@7673	@5080	@7674	@5064,44,8,51,1569,5291,7569,1454,51,1569,226,7569,1454,3709,62|@773
 @7503	@5436	@3			@5088	@5437	@7513:filters%2Eexternaldefensive	@8	@5080	@7675	@5064,44,8,51,1569,1690,5439,51,1569,226,2658,5232,3|@1
 @7503	@2398	@3	player.oocFadeEnabled		@5205	@2399	@7558:ooc_fade_enabled	@2245	@5206	@7676	@3295,2245,419,2206,232,151,171,2206,16,398,399,400,5064,44,3,44,2401|@1
-@7503	@5441	@62	player.hpTextMouseoverFadeIn		@857	@5442	@7540:hp%2Emouseover%2Efadein	@138	@2059	@7677	@3295,138,147,3522,5444,150,138,2206,1174,1283,5064,44,62,44,5445|@572
-@7503	@5441	@62	player.nameTextMouseoverFadeIn		@5141	@5442	@7540:name%2Emouseover%2Efadein	@138	@2059	@7678	@3295,138,975,3522,5444,975,2594,326,112,2206,1174,1283,5064,44,62,44,5447|@572
-@7503	@5441	@62	player.powerTextMouseoverFadeIn		@5266	@5442	@7540:power%2Emouseover%2Efadein	@138	@2059	@7679	@3295,138,157,3522,5444,157,138,2206,1174,1283,5064,44,62,44,5449|@572
+@7503	@5441	@62	player.hpTextMouseoverFadeIn		@857	@5442	@7540:hp%2Emouseover%2Efadein	@138	@2059	@7677	@3295,138,147,3522,5444,150,138,2206,1174,1283,5064,44,62,44,5445|@573
+@7503	@5441	@62	player.nameTextMouseoverFadeIn		@5141	@5442	@7540:name%2Emouseover%2Efadein	@138	@2059	@7678	@3295,138,975,3522,5444,975,2594,326,112,2206,1174,1283,5064,44,62,44,5447|@573
+@7503	@5441	@62	player.powerTextMouseoverFadeIn		@5266	@5442	@7540:power%2Emouseover%2Efadein	@138	@2059	@7679	@3295,138,157,3522,5444,157,138,2206,1174,1283,5064,44,62,44,5449|@573
 @7503	@2402	@3	player.fadeInOnShow		@5205	@2403	@7558:fade_in_on_show	@2245	@5206	@7680	@3295,2245,2206,1174,43,830,151,171,2206,1174,431,2133,5064,44,3,44,2405|@1
-@7503	@5451	@62	player.hpTextMouseoverFadeOut		@857	@5452	@7540:hp%2Emouseover%2Efadeout	@138	@2059	@7681	@3295,138,147,3522,5454,150,138,2206,398,1283,5064,44,62,44,5455|@573
-@7503	@5451	@62	player.nameTextMouseoverFadeOut		@5141	@5452	@7540:name%2Emouseover%2Efadeout	@138	@2059	@7682	@3295,138,975,3522,5454,975,2594,326,112,2206,398,1283,5064,44,62,44,5457|@573
-@7503	@5451	@62	player.powerTextMouseoverFadeOut		@5266	@5452	@7540:power%2Emouseover%2Efadeout	@138	@2059	@7683	@3295,138,157,3522,5454,157,138,2206,398,1283,5064,44,62,44,5459|@573
-@7503	@1652	@25	auras3.perUnit.player.layoutShared.buffDurationBarDirection		@1514	@1653	@7532:lane%2Ebuff%2Eauras3-duration-bar-direction	@7643	@5080	@7684	@5064,44,8,9,27,15,6,1454,151,732,7,315,339,25,6,5085,44,5161,5461|@574
-@7503	@1652	@25	auras3.perUnit.player.layoutShared.debuffDurationBarDirection		@1536	@1653	@7532:lane%2Edebuff%2Eauras3-duration-bar-direction	@7645	@5080	@7685	@5064,44,8,9,27,22,6,1454,151,732,21,315,339,25,6,5085,44,5161,5463|@574
+@7503	@5451	@62	player.hpTextMouseoverFadeOut		@857	@5452	@7540:hp%2Emouseover%2Efadeout	@138	@2059	@7681	@3295,138,147,3522,5454,150,138,2206,398,1283,5064,44,62,44,5455|@574
+@7503	@5451	@62	player.nameTextMouseoverFadeOut		@5141	@5452	@7540:name%2Emouseover%2Efadeout	@138	@2059	@7682	@3295,138,975,3522,5454,975,2594,326,112,2206,398,1283,5064,44,62,44,5457|@574
+@7503	@5451	@62	player.powerTextMouseoverFadeOut		@5266	@5452	@7540:power%2Emouseover%2Efadeout	@138	@2059	@7683	@3295,138,157,3522,5454,157,138,2206,398,1283,5064,44,62,44,5459|@574
+@7503	@1652	@25	auras3.perUnit.player.layoutShared.buffDurationBarDirection		@1514	@1653	@7532:lane%2Ebuff%2Eauras3-duration-bar-direction	@7643	@5080	@7684	@5064,44,8,9,27,15,6,1454,151,732,7,315,339,25,6,5085,44,5161,5461|@575
+@7503	@1652	@25	auras3.perUnit.player.layoutShared.debuffDurationBarDirection		@1536	@1653	@7532:lane%2Edebuff%2Eauras3-duration-bar-direction	@7645	@5080	@7685	@5064,44,8,9,27,22,6,1454,151,732,21,315,339,25,6,5085,44,5161,5463|@575
 @7503	@2411	@3	player.portraitFillBorder		@1126	@2412	@7508:portraitfillborder	@1128	@2059	@7686	@3295,1128,2414,315,71,2373,16,346,5064,44,3,44,2414|@1
-@7503	@5465	@25	player.verticalFillBars		@3609	@5466	@7504:fill_direction	@5062			@3295,2270,315,732,150,151,5064,44,25,44,5467|@575
-@7503	@2415	@25	player.healthEdgeStyle		@3609	@2417	@7504:health_edge_style	@5062			@3295,2270,150,1971,9,150,151,315,1971,5064,44,25,44,2419|@576
+@7503	@5465	@25	player.verticalFillBars		@3609	@5466	@7504:fill_direction	@5062			@3295,2270,315,732,150,151,5064,44,25,44,5467|@576
+@7503	@2415	@25	player.healthEdgeStyle		@3609	@2417	@7504:health_edge_style	@5062			@3295,2270,150,1971,9,150,151,315,1971,5064,44,25,44,2419|@577
 @7503	@5468	@3			@5088	@1690	@7513:filters%2Eenabled	@8	@5080	@7687	@5064,44,8,51,1569,1690,232,51,1569,226,3|@1
 @7503	@5470	@3	player.portraitDragonFlip		@1126	@5471	@7508:portraitdragonflip	@1128	@5135	@7688	@3295,1128,5473,5474,5138,317,158,316,5064,44,3,44,5473|@1
 @7503	@5475	@3	player.portraitFlip		@1126	@5476	@7508:portraitflip	@1128	@5135	@7689	@3295,1128,5478,5474,1128,317,158,316,5064,44,3,44,5478|@1
 @7503	@5479	@3			@5108	@5480	@7520:followframealpha	@5110	@5111	@7690	@5064,44,3295,184,238,5482,184,226,4286,16,2245,3|@1
-@7503	@5483	@3	player.useBlizzardFrame		@5188	@5484	@7504:force_blizzard_frame	@5062			@3295,2270,5485,11,16,2192,16,5485,11,16,43,5064,44,3,44,5486|@577
-@7503	@2420	@62	player.hpBarAlpha		@5205	@332	@7558:hpbaralpha	@2245	@5206	@7691	@3295,2245,2422,151,171,332,5064,44,62,44,2422|@578
-@7503	@2420	@62	player.powerBarAlpha		@5205	@332	@7558:powerbaralpha	@2245	@5206	@7692	@3295,2245,5489,151,171,332,5064,44,62,44,5489|@579
-@7503	@336	@25	general.castbarPlayerTimeFormat		@3648	@337	@7523:detail%2Emsuf2_castbar_time_format	@854	@2059	@7693	@3295,854,5130,5120,854,669,337,5064,44,25,166,7694|@773
+@7503	@5483	@3	player.useBlizzardFrame		@5188	@5484	@7504:force_blizzard_frame	@5062			@3295,2270,5485,11,16,2192,16,5485,11,16,43,5064,44,3,44,5486|@578
+@7503	@2420	@62	player.hpBarAlpha		@5205	@332	@7558:hpbaralpha	@2245	@5206	@7691	@3295,2245,2422,151,171,332,5064,44,62,44,2422|@579
+@7503	@2420	@62	player.powerBarAlpha		@5205	@332	@7558:powerbaralpha	@2245	@5206	@7692	@3295,2245,5489,151,171,332,5064,44,62,44,5489|@580
+@7503	@336	@25	general.castbarPlayerTimeFormat		@3648	@337	@7523:detail%2Emsuf2_castbar_time_format	@854	@2059	@7693	@3295,854,5130,5120,854,669,337,5064,44,25,166,7694|@774
 @7503	@345	@62			@5088	@346	@7513:layout%2Espacing	@8	@5080	@7695	@5064,44,8,51,1569,148,1661,51,1569,226,346,62|@1
-@7503	@345	@62	auras3.perUnit.player.layout.buffSpacing		@1514	@346	@7518:lane%2Ebuff%2Elayout%2Espacing	@8	@5080	@7696	@5064,44,8,3295,1519,27,15,148,1661,7,346,62,6,5085,44,148,5494|@521
-@7503	@345	@62	auras3.perUnit.player.layout.debuffSpacing		@1536	@346	@7518:lane%2Edebuff%2Elayout%2Espacing	@8	@5080	@7697	@5064,44,8,3295,1519,27,22,148,1661,21,346,62,6,5085,44,148,5496|@521
-@7503	@977	@3	player.statusGhostTextEnabled		@977	@978	@7510:indicator%2Estatusghosttext	@5072	@5073	@7698	@5064,44,3295,768,833,2073,979,138,3,44,980|@511
+@7503	@345	@62	auras3.perUnit.player.layout.buffSpacing		@1514	@346	@7518:lane%2Ebuff%2Elayout%2Espacing	@8	@5080	@7696	@5064,44,8,3295,1519,27,15,148,1661,7,346,62,6,5085,44,148,5494|@522
+@7503	@345	@62	auras3.perUnit.player.layout.debuffSpacing		@1536	@346	@7518:lane%2Edebuff%2Elayout%2Espacing	@8	@5080	@7697	@5064,44,8,3295,1519,27,22,148,1661,21,346,62,6,5085,44,148,5496|@522
+@7503	@977	@3	player.statusGhostTextEnabled		@977	@978	@7510:indicator%2Estatusghosttext	@5072	@5073	@7698	@5064,44,3295,768,833,2073,979,138,3,44,980|@512
 @7503	@1664	@32	menu.auraLinks		@1514	@1665	@7518:open-aura-style				@5064,44,8,3295,1519,35,12,9,7,1666,12,10,32,56,57|@107
-@7503	@5498	@3	player.portraitBlizzardCorner		@1126	@5499	@7508:portraitblizzardcorner	@1128	@5135	@7699	@3295,1128,5501,5502,1995,5503,5064,44,3,44,5501|@565
+@7503	@5498	@3	player.portraitBlizzardCorner		@1126	@5499	@7508:portraitblizzardcorner	@1128	@5135	@7699	@3295,1128,5501,5502,1995,5503,5064,44,3,44,5501|@566
 @7503	@5504	@3			@5108	@3457	@7520:gradientenabled	@5110	@5111	@7700	@5064,44,3295,184,238,5506,184,226,3457,3|@1
-@7503	@5507	@3			@5088	@5508	@7513:reminder%2Edesaturate	@5289	@5080	@7701	@5064,44,8,51,1569,5291,5510,51,1569,226,5511,398,5512,3|@581
-@7503	@1933	@25	player.unitDispelSymbolGrowth		@1929	@1934	@7542:symbol%2Eunitdispelsymbolgrowth	@5150			@3295,1624,377,5513,1624,28,1934,5064,44,25,44,5513|@582
+@7503	@5507	@3			@5088	@5508	@7513:reminder%2Edesaturate	@5289	@5080	@7701	@5064,44,8,51,1569,5291,5510,51,1569,226,5511,398,5512,3|@582
+@7503	@1933	@25	player.unitDispelSymbolGrowth		@1929	@1934	@7542:symbol%2Eunitdispelsymbolgrowth	@5150			@3295,1624,377,5513,1624,28,1934,5064,44,25,44,5513|@583
 @7503	@1671	@25			@5088	@1672	@7513:layout%2Egrowth	@8	@5080	@7702	@5064,44,8,51,1569,148,1672,51,1569,226,25|@1
-@7503	@1671	@25	auras3.perUnit.player.layoutShared.buffGrowthX		@1514	@1672	@7518:lane%2Ebuff%2Elayout%2Egrowth	@8	@5080	@7703	@5064,44,8,3295,1519,27,15,148,1672,7,25,6,5085,44,5161,5516|@583
-@7503	@1671	@25	auras3.perUnit.player.layoutShared.debuffGrowthX		@1536	@1672	@7518:lane%2Edebuff%2Elayout%2Egrowth	@8	@5080	@7704	@5064,44,8,3295,1519,27,22,148,1672,21,25,6,5085,44,5161,5518|@583
-@7503	@5519	@25			@5108	@5520	@7520:motion	@5110	@5111	@7705	@5064,44,3295,184,238,4843,184,226,147,151,164,25|@584
+@7503	@1671	@25	auras3.perUnit.player.layoutShared.buffGrowthX		@1514	@1672	@7518:lane%2Ebuff%2Elayout%2Egrowth	@8	@5080	@7703	@5064,44,8,3295,1519,27,15,148,1672,7,25,6,5085,44,5161,5516|@584
+@7503	@1671	@25	auras3.perUnit.player.layoutShared.debuffGrowthX		@1536	@1672	@7518:lane%2Edebuff%2Elayout%2Egrowth	@8	@5080	@7704	@5064,44,8,3295,1519,27,22,148,1672,21,25,6,5085,44,5161,5518|@584
+@7503	@5519	@25			@5108	@5520	@7520:motion	@5110	@5111	@7705	@5064,44,3295,184,238,4843,184,226,147,151,164,25|@585
 @7503	@5522	@62			@5108	@5523	@7520:healththreshold	@5110	@5111	@7706	@5064,44,3295,184,238,5525,184,226,147,222,62|@1
-@7503	@2507	@25	player.healthGainStyle		@3609	@2508	@7504:health_gain_style	@5062			@3295,2270,150,491,9,150,151,2508,5064,44,25,44,2510|@585
-@7503	@5526	@25	player.healthBarTexture		@3609	@5527	@7504:health_texture	@5062			@5064,44,3295,2270,150,184,150,151,150,151,184,25,44,5528|@566
-@7503	@5529	@25	player.healthColorMode		@3609	@5530	@7504:health_color_mode	@5062			@3295,2270,150,224,339,150,151,150,224,5531,5064,44,25,44,4350|@586
-@7503	@2513	@25	player.healthLossStyle		@3609	@2514	@7504:health_loss_style	@5062			@3295,2270,150,2301,9,150,151,5064,44,25,44,2516|@587
-@7503	@366	@62	auras3.perUnit.player.layout.buffDurationBarHeight		@1514	@288	@7532:lane%2Ebuff%2Edurationbarheight	@7643	@5080	@7707	@5064,44,8,9,27,15,1680,7,288,62,6,5085,44,148,5533|@588
-@7503	@366	@62	auras3.perUnit.player.layout.debuffDurationBarHeight		@1536	@288	@7532:lane%2Edebuff%2Edurationbarheight	@7645	@5080	@7708	@5064,44,8,9,27,22,1680,21,288,62,6,5085,44,148,5535|@588
-@7503	@366	@62	general.castbarPlayerBarHeight		@851	@288	@7523:height	@854	@2059	@7709	@3295,854,288,5064,44,62,166,7710|@774
+@7503	@2507	@25	player.healthGainStyle		@3609	@2508	@7504:health_gain_style	@5062			@3295,2270,150,491,9,150,151,2508,5064,44,25,44,2510|@586
+@7503	@5526	@25	player.healthBarTexture		@3609	@5527	@7504:health_texture	@5062			@5064,44,3295,2270,150,184,150,151,150,151,184,25,44,5528|@567
+@7503	@5529	@25	player.healthColorMode		@3609	@5530	@7504:health_color_mode	@5062			@3295,2270,150,224,339,150,151,150,224,5531,5064,44,25,44,4350|@587
+@7503	@2513	@25	player.healthLossStyle		@3609	@2514	@7504:health_loss_style	@5062			@3295,2270,150,2301,9,150,151,5064,44,25,44,2516|@588
+@7503	@366	@62	auras3.perUnit.player.layout.buffDurationBarHeight		@1514	@288	@7532:lane%2Ebuff%2Edurationbarheight	@7643	@5080	@7707	@5064,44,8,9,27,15,1680,7,288,62,6,5085,44,148,5533|@589
+@7503	@366	@62	auras3.perUnit.player.layout.debuffDurationBarHeight		@1536	@288	@7532:lane%2Edebuff%2Edurationbarheight	@7645	@5080	@7708	@5064,44,8,9,27,22,1680,21,288,62,6,5085,44,148,5535|@589
+@7503	@366	@62	general.castbarPlayerBarHeight		@851	@288	@7523:height	@854	@2059	@7709	@3295,854,288,5064,44,62,166,7710|@775
 @7503	@5538	@62			@5108	@5539	@7520:height	@5110	@5111	@7711	@5064,44,3295,184,238,288,184,226,288,1650,1551,62|@1
 @7503	@2526	@62	player.portraitHeight		@1126	@2527	@7508:portraitheight	@1128	@2059	@7712	@3295,1128,2529,288,1306,5064,44,62,44,2529|@1
-@7503	@1687	@3			@5088	@1688	@7513:filters%2Ehide-permanent	@8	@5080	@7713	@5064,44,8,51,1569,1690,14,1691,51,1569,226,3|@590
-@7503	@1687	@3	auras3.perUnit.player.blacklist.buffs.hidePermanent		@1514	@1688	@7518:lane%2Ebuff%2Efilters%2Ehide-permanent	@8	@5080	@7714	@5064,44,8,3295,1519,27,15,1690,14,1691,7,3,6,5085,44,1522,7,5544|@591
-@7503	@1687	@3	auras3.perUnit.player.blacklist.debuffs.hidePermanent		@1536	@1688	@7518:lane%2Edebuff%2Efilters%2Ehide-permanent	@8	@5080	@7715	@5064,44,8,3295,1519,27,22,1690,14,1691,21,3,6,5085,44,1522,21,5544|@591
+@7503	@1687	@3			@5088	@1688	@7513:filters%2Ehide-permanent	@8	@5080	@7713	@5064,44,8,51,1569,1690,14,1691,51,1569,226,3|@591
+@7503	@1687	@3	auras3.perUnit.player.blacklist.buffs.hidePermanent		@1514	@1688	@7518:lane%2Ebuff%2Efilters%2Ehide-permanent	@8	@5080	@7714	@5064,44,8,3295,1519,27,15,1690,14,1691,7,3,6,5085,44,1522,7,5544|@592
+@7503	@1687	@3	auras3.perUnit.player.blacklist.debuffs.hidePermanent		@1536	@1688	@7518:lane%2Edebuff%2Efilters%2Ehide-permanent	@8	@5080	@7715	@5064,44,8,3295,1519,27,22,1690,14,1691,21,3,6,5085,44,1522,21,5544|@592
 @7503	@5546	@3	player.powerHideMissingResource		@215	@5547	@7545:powerhidemissingresource	@5247			@3295,157,5548,157,151,14,431,124,4915,5549,5064,44,3,44,5548|@20
-@7503	@5550	@3	player.loadCondHideInHousing		@2533	@2543	@7716:loadcondhideinhousing	@5551			@3295,3170,5049,5553,397,2543,5064,44,3,44,5553|@592
-@7503	@1704	@62			@5088	@1705	@7513:appearance%2Eicon-zoom	@5554	@5080	@7717	@5064,44,8,51,1569,10,28,1707,51,1569,226,62|@593
-@7503	@1704	@62	auras3.perUnit.player.layout.buffIconZoom		@1514	@1705	@7532:lane%2Ebuff%2Eiconzoom	@7617	@5080	@7718	@5064,44,8,9,27,15,1711,7,28,1707,62,6,5085,44,148,5557|@594
-@7503	@1704	@62	auras3.perUnit.player.layout.debuffIconZoom		@1536	@1705	@7532:lane%2Edebuff%2Eiconzoom	@7619	@5080	@7719	@5064,44,8,9,27,22,1711,21,28,1707,62,6,5085,44,148,5559|@594
-@7503	@5560	@62	auras3.perUnit.player.layout.buffIconHeightPercent		@1514	@5561	@7518:lane%2Ebuff%2Elayout%2Eicon-height	@8	@5080	@7720	@5064,44,8,3295,1519,27,15,148,28,288,7,28,288,376,62,6,5085,44,148,5563|@521
-@7503	@5560	@62	auras3.perUnit.player.layout.debuffIconHeightPercent		@1536	@5561	@7518:lane%2Edebuff%2Elayout%2Eicon-height	@8	@5080	@7721	@5064,44,8,3295,1519,27,22,148,28,288,21,28,288,376,62,6,5085,44,148,5565|@521
-@7503	@5566	@62	auras3.perUnit.player.layout.buffIconOpacityPercent		@1514	@5567	@7518:lane%2Ebuff%2Elayout%2Eicon-opacity	@8	@5080	@7722	@5064,44,8,3295,1519,27,15,148,28,171,7,28,171,376,62,6,5085,44,148,5569|@521
-@7503	@5566	@62	auras3.perUnit.player.layout.debuffIconOpacityPercent		@1536	@5567	@7518:lane%2Edebuff%2Elayout%2Eicon-opacity	@8	@5080	@7723	@5064,44,8,3295,1519,27,22,148,28,171,21,28,171,376,62,6,5085,44,148,5571|@521
-@7503	@1937	@25	player.unitDispelSymbolStyle		@1929	@1938	@7542:symbol%2Eunitdispelsymbolstyle	@5150			@3295,1624,377,5572,1624,28,28,1557,5064,44,25,44,5572|@595
+@7503	@5550	@3	player.loadCondHideInHousing		@2533	@2543	@7716:loadcondhideinhousing	@5551			@3295,3170,5049,5553,397,2543,5064,44,3,44,5553|@593
+@7503	@1704	@62			@5088	@1705	@7513:appearance%2Eicon-zoom	@5554	@5080	@7717	@5064,44,8,51,1569,10,28,1707,51,1569,226,62|@594
+@7503	@1704	@62	auras3.perUnit.player.layout.buffIconZoom		@1514	@1705	@7532:lane%2Ebuff%2Eiconzoom	@7617	@5080	@7718	@5064,44,8,9,27,15,1711,7,28,1707,62,6,5085,44,148,5557|@595
+@7503	@1704	@62	auras3.perUnit.player.layout.debuffIconZoom		@1536	@1705	@7532:lane%2Edebuff%2Eiconzoom	@7619	@5080	@7719	@5064,44,8,9,27,22,1711,21,28,1707,62,6,5085,44,148,5559|@595
+@7503	@5560	@62	auras3.perUnit.player.layout.buffIconHeightPercent		@1514	@5561	@7518:lane%2Ebuff%2Elayout%2Eicon-height	@8	@5080	@7720	@5064,44,8,3295,1519,27,15,148,28,288,7,28,288,376,62,6,5085,44,148,5563|@522
+@7503	@5560	@62	auras3.perUnit.player.layout.debuffIconHeightPercent		@1536	@5561	@7518:lane%2Edebuff%2Elayout%2Eicon-height	@8	@5080	@7721	@5064,44,8,3295,1519,27,22,148,28,288,21,28,288,376,62,6,5085,44,148,5565|@522
+@7503	@5566	@62	auras3.perUnit.player.layout.buffIconOpacityPercent		@1514	@5567	@7518:lane%2Ebuff%2Elayout%2Eicon-opacity	@8	@5080	@7722	@5064,44,8,3295,1519,27,15,148,28,171,7,28,171,376,62,6,5085,44,148,5569|@522
+@7503	@5566	@62	auras3.perUnit.player.layout.debuffIconOpacityPercent		@1536	@5567	@7518:lane%2Edebuff%2Elayout%2Eicon-opacity	@8	@5080	@7723	@5064,44,8,3295,1519,27,22,148,28,171,21,28,171,376,62,6,5085,44,148,5571|@522
+@7503	@1937	@25	player.unitDispelSymbolStyle		@1929	@1938	@7542:symbol%2Eunitdispelsymbolstyle	@5150			@3295,1624,377,5572,1624,28,28,1557,5064,44,25,44,5572|@596
 @7503	@1708	@62	general.castbarPlayerIconZoom		@5242	@1705	@7523:detail%2Emsuf2_castbar_icon_zoom	@854	@2059	@7724	@3295,854,5130,5120,854,28,1707,5064,44,62,166,7725|@49
 @7503	@5575	@3			@5088	@5576	@7513:filters%2Eonlyimportant	@8	@5080	@7726	@5064,44,8,51,1569,1690,5578,51,1569,226,5576,3|@1
-@7503	@5579	@3	player.loadCondHideInCombat		@2533	@5580	@7716:loadcondhideincombat	@5551			@3295,3170,5049,5581,397,1174,400,5064,44,3,44,5581|@596
-@7503	@5582	@3	player.loadCondHideInGroup		@2533	@5583	@7716:loadcondhideingroup	@5551			@3295,3170,5049,5584,397,1174,55,5064,44,3,44,5584|@596
-@7503	@5585	@3	player.loadCondHideInInstance		@2533	@5586	@7716:loadcondhideininstance	@5551			@3295,3170,5049,5587,397,1174,5588,5064,44,3,44,5587|@596
-@7503	@5589	@3	player.loadCondHideInVehicle		@2533	@5590	@7716:loadcondhideinvehicle	@5551			@3295,3170,5049,5591,397,1174,5592,5064,44,3,44,5591|@596
-@7503	@1000	@3	player.showIncomingResIndicator		@1000	@1001	@7510:indicator%2Estatusincomingres	@5072	@5073	@7727	@5064,44,3295,768,833,7728,1002,1004,3,44,1005|@775
-@7503	@5593	@62	player.portraitInnerShadow		@1126	@5594	@7508:portraitinnershadow	@1128	@5135	@7729	@3295,1128,5596,5597,93,3288,5064,44,62,44,5596|@597
+@7503	@5579	@3	player.loadCondHideInCombat		@2533	@5580	@7716:loadcondhideincombat	@5551			@3295,3170,5049,5581,397,1174,400,5064,44,3,44,5581|@597
+@7503	@5582	@3	player.loadCondHideInGroup		@2533	@5583	@7716:loadcondhideingroup	@5551			@3295,3170,5049,5584,397,1174,55,5064,44,3,44,5584|@597
+@7503	@5585	@3	player.loadCondHideInInstance		@2533	@5586	@7716:loadcondhideininstance	@5551			@3295,3170,5049,5587,397,1174,5588,5064,44,3,44,5587|@597
+@7503	@5589	@3	player.loadCondHideInVehicle		@2533	@5590	@7716:loadcondhideinvehicle	@5551			@3295,3170,5049,5591,397,1174,5592,5064,44,3,44,5591|@597
+@7503	@1000	@3	player.showIncomingResIndicator		@1000	@1001	@7510:indicator%2Estatusincomingres	@5072	@5073	@7727	@5064,44,3295,768,833,7728,1002,1004,3,44,1005|@776
+@7503	@5593	@62	player.portraitInnerShadow		@1126	@5594	@7508:portraitinnershadow	@1128	@5135	@7729	@3295,1128,5596,5597,93,3288,5064,44,62,44,5596|@598
 @7503	@2589	@3	player.alphaExcludePredictionBars		@5205	@2590	@7558:alpha_exclude_prediction_bars	@2245	@5206	@7730	@3295,2245,70,2396,642,129,151,171,2587,2593,2594,642,1899,5064,44,3,44,2592|@1
-@7503	@5599	@3	player.portraitDragonInInstances		@1126	@5600	@7508:portraitdragonininstances	@1128	@5135	@7731	@3295,1128,5602,2587,3855,5603,1174,5604,5064,44,3,44,5602|@598
+@7503	@5599	@3	player.portraitDragonInInstances		@1126	@5600	@7508:portraitdragonininstances	@1128	@5135	@7731	@3295,1128,5602,2587,3855,5603,1174,5604,5064,44,3,44,5602|@599
 @7503	@2595	@3	player.alphaExcludeTextPortrait		@5205	@2596	@7558:alpha_exclude_text_portrait	@2245	@5206	@7732	@3295,2245,70,2396,138,1128,151,171,2587,138,2594,1128,1899,5064,44,3,44,2598|@1
-@7503	@5606	@62			@5088	@5607	@7513:appearance%2Estyle-padding	@5554	@5080	@7733	@5064,44,8,51,1569,10,9,5609,51,1569,226,27,5609,62|@599
-@7503	@5606	@62	auras3.perUnit.player.layout.buffStylePadding		@1514	@5607	@7532:lane%2Ebuff%2Estylepadding	@7617	@5080	@7734	@5064,44,8,9,27,15,5611,7,27,5609,62,6,5085,44,148,5612|@594
-@7503	@5606	@62	auras3.perUnit.player.layout.debuffStylePadding		@1536	@5607	@7532:lane%2Edebuff%2Estylepadding	@7619	@5080	@7735	@5064,44,8,9,27,22,5611,21,27,5609,62,6,5085,44,148,5614|@594
-@7503	@1715	@62			@5088	@1716	@7513:effect%2Elayer	@5298	@5080	@7736	@5064,44,8,51,1569,614,238,51,1569,226,238,1650,1651,62|@545
+@7503	@5606	@62			@5088	@5607	@7513:appearance%2Estyle-padding	@5554	@5080	@7733	@5064,44,8,51,1569,10,9,5609,51,1569,226,27,5609,62|@600
+@7503	@5606	@62	auras3.perUnit.player.layout.buffStylePadding		@1514	@5607	@7532:lane%2Ebuff%2Estylepadding	@7617	@5080	@7734	@5064,44,8,9,27,15,5611,7,27,5609,62,6,5085,44,148,5612|@595
+@7503	@5606	@62	auras3.perUnit.player.layout.debuffStylePadding		@1536	@5607	@7532:lane%2Edebuff%2Estylepadding	@7619	@5080	@7735	@5064,44,8,9,27,22,5611,21,27,5609,62,6,5085,44,148,5614|@595
+@7503	@1715	@62			@5088	@1716	@7513:effect%2Elayer	@5298	@5080	@7736	@5064,44,8,51,1569,614,238,51,1569,226,238,1650,1651,62|@546
 @7503	@1715	@62			@5088	@1716	@7513:layout%2Elayer	@8	@5080	@7737	@5064,44,8,51,1569,148,238,51,1569,226,238,1650,1651,62|@1
 @7503	@1715	@62			@5108	@1716	@7520:level	@5110	@5111	@7738	@5064,44,3295,184,238,237,184,226,238,1650,1651,62|@1
-@7503	@1715	@62	auras3.perUnit.player.layout.buffLayer		@1514	@1716	@7518:lane%2Ebuff%2Elayout%2Elayer	@8	@5080	@7739	@5064,44,8,3295,1519,27,15,148,238,7,238,1650,1651,62,6,5085,44,148,5626|@521
-@7503	@1715	@62	auras3.perUnit.player.layout.debuffLayer		@1536	@1716	@7518:lane%2Edebuff%2Elayout%2Elayer	@8	@5080	@7740	@5064,44,8,3295,1519,27,22,148,238,21,238,1650,1651,62,6,5085,44,148,5628|@521
-@7503	@1715	@62	general.castbarPlayerFrameLevelOffset		@851	@1716	@7523:frame_layer	@854	@2059	@7741	@3295,854,16,238,238,1650,1651,5064,44,62,166,7742|@776
-@7503	@1715	@62	general.castbarPlayerIconFrameLevelOffset		@5242	@1716	@7523:detail%2Emsuf2_castbar_icon_layer	@854	@2059	@7743	@3295,854,5130,5120,854,28,238,238,1650,1651,5064,44,62,166,7744|@777
-@7503	@1715	@62	player.hpTextLayer		@857	@1716	@7540:advanced%2Ehptextlayer	@138	@2059	@7745	@3295,138,123,5619,150,138,238,1650,1651,5064,44,62,44,5619|@600
-@7503	@1715	@62	player.nameTextLayer		@5141	@1716	@7540:advanced%2Enametextlayer	@138	@2059	@7746	@3295,138,123,2602,975,2594,326,112,238,1650,1651,5064,44,62,44,2602|@601
+@7503	@1715	@62	auras3.perUnit.player.layout.buffLayer		@1514	@1716	@7518:lane%2Ebuff%2Elayout%2Elayer	@8	@5080	@7739	@5064,44,8,3295,1519,27,15,148,238,7,238,1650,1651,62,6,5085,44,148,5626|@522
+@7503	@1715	@62	auras3.perUnit.player.layout.debuffLayer		@1536	@1716	@7518:lane%2Edebuff%2Elayout%2Elayer	@8	@5080	@7740	@5064,44,8,3295,1519,27,22,148,238,21,238,1650,1651,62,6,5085,44,148,5628|@522
+@7503	@1715	@62	general.castbarPlayerFrameLevelOffset		@851	@1716	@7523:frame_layer	@854	@2059	@7741	@3295,854,16,238,238,1650,1651,5064,44,62,166,7742|@777
+@7503	@1715	@62	general.castbarPlayerIconFrameLevelOffset		@5242	@1716	@7523:detail%2Emsuf2_castbar_icon_layer	@854	@2059	@7743	@3295,854,5130,5120,854,28,238,238,1650,1651,5064,44,62,166,7744|@778
+@7503	@1715	@62	player.hpTextLayer		@857	@1716	@7540:advanced%2Ehptextlayer	@138	@2059	@7745	@3295,138,123,5619,150,138,238,1650,1651,5064,44,62,44,5619|@601
+@7503	@1715	@62	player.nameTextLayer		@5141	@1716	@7540:advanced%2Enametextlayer	@138	@2059	@7746	@3295,138,123,2602,975,2594,326,112,238,1650,1651,5064,44,62,44,2602|@602
 @7503	@1715	@62	player.portraitLevelOffset		@1126	@1716	@7508:portraitleveloffset	@1128	@2059	@7747	@3295,1128,2605,238,1650,1651,5064,44,62,44,2605|@194
-@7503	@1715	@62	player.powerTextLayer		@5266	@1716	@7540:advanced%2Epowertextlayer	@138	@2059	@7748	@3295,138,123,561,157,138,238,1650,1651,5064,44,62,44,561|@602
+@7503	@1715	@62	player.powerTextLayer		@5266	@1716	@7540:advanced%2Epowertextlayer	@138	@2059	@7748	@3295,138,123,561,157,138,238,1650,1651,5064,44,62,44,561|@603
 @7503	@1715	@62	player.unitDispelSymbolLayer		@1929	@1716	@7542:symbol%2Eunitdispelsymbollayer	@5150			@3295,1624,377,5624,1624,28,238,1650,1651,5064,44,62,44,5624|@1
-@7503	@1021	@3			@1021	@1022	@7510:selected%2Eenabled	@5072	@5073	@7749	@5064,44,3295,768,1546,232,1023,28,3|@625
-@7503	@1021	@3	player.showLeaderIcon		@1021	@1022	@7510:indicator%2Eleader	@5072	@5073	@7750	@5064,44,3295,768,833,1023,1023,28,3,44,1024|@542
-@7503	@1025	@25			@1021	@1026	@7510:selected%2Eanchor	@5072	@5797	@7751	@5064,44,3295,768,1546,139,1023,28,1023,28,139,25|@625
-@7503	@7752	@25			@1021	@7753	@7510:selected%2Ecustomicon	@5072	@5797	@7754	@5064,44,3295,768,1546,2050,1023,28,1023,28,51,28,25|@625
-@7503	@7755	@62			@1021	@7756	@7510:placement%2Emsuf2_status_adv_layer	@5072	@5797	@7757	@5064,44,3295,768,2757,5120,768,5121,238,1023,28,1023,28,238,1650,1651,62|@625
-@7503	@7755	@62			@1021	@7756	@7510:placement%2Emsuf2_status_layer	@5072	@5797	@7758	@5064,44,3295,768,2757,5120,768,238,1023,28,1023,28,238,1650,1651,62|@625
-@7503	@7759	@32			@1021	@7760	@7510:advanced%2Ereset	@5072	@5797	@7761	@5064,44,3295,768,123,1483,1023,28,1023,28,1483,1546,32|@625
-@7503	@7759	@32			@1021	@7760	@7510:selected%2Ereset	@5072	@5797	@7762	@5064,44,3295,768,1546,1483,1023,28,1023,28,1483,1546,32|@625
-@7503	@1031	@62			@1021	@1032	@7510:selected%2Esize	@5072	@5073	@7763	@5064,44,3295,768,1546,112,1023,28,1023,28,112,62|@625
+@7503	@1021	@3			@1021	@1022	@7510:selected%2Eenabled	@5072	@5073	@7749	@5064,44,3295,768,1546,232,1023,28,3|@626
+@7503	@1021	@3	player.showLeaderIcon		@1021	@1022	@7510:indicator%2Eleader	@5072	@5073	@7750	@5064,44,3295,768,833,1023,1023,28,3,44,1024|@543
+@7503	@1025	@25			@1021	@1026	@7510:selected%2Eanchor	@5072	@5797	@7751	@5064,44,3295,768,1546,139,1023,28,1023,28,139,25|@626
+@7503	@7752	@25			@1021	@7753	@7510:selected%2Ecustomicon	@5072	@5797	@7754	@5064,44,3295,768,1546,2050,1023,28,1023,28,51,28,25|@626
+@7503	@7755	@62			@1021	@7756	@7510:placement%2Emsuf2_status_adv_layer	@5072	@5797	@7757	@5064,44,3295,768,2757,5120,768,5121,238,1023,28,1023,28,238,1650,1651,62|@626
+@7503	@7755	@62			@1021	@7756	@7510:placement%2Emsuf2_status_layer	@5072	@5797	@7758	@5064,44,3295,768,2757,5120,768,238,1023,28,1023,28,238,1650,1651,62|@626
+@7503	@7759	@32			@1021	@7760	@7510:advanced%2Ereset	@5072	@5797	@7761	@5064,44,3295,768,123,1483,1023,28,1023,28,1483,1546,32|@626
+@7503	@7759	@32			@1021	@7760	@7510:selected%2Ereset	@5072	@5797	@7762	@5064,44,3295,768,1546,1483,1023,28,1023,28,1483,1546,32|@626
+@7503	@1031	@62			@1021	@1032	@7510:selected%2Esize	@5072	@5073	@7763	@5064,44,3295,768,1546,112,1023,28,1023,28,112,62|@626
 @7503	@1040	@32			@5108	@317	@7520:gradient_direction%2Eleft	@5110	@5111	@7764	@5064,44,3295,184,238,3457,732,317,184,226,32|@1
-@7503	@5634	@3	player.levelIndicatorDifficultyColor		@1049	@5635	@7510:level%2Edifficulty_color	@5072	@2059	@7765	@5064,44,3295,768,237,2037,224,237,138,237,2037,260,3,44,5637|@606
-@7503	@1049	@3	player.showLevelIndicator		@1049	@1050	@7510:indicator%2Elevel	@5072	@5073	@7766	@5064,44,3295,768,833,237,237,138,3,44,1051|@542
+@7503	@5634	@3	player.levelIndicatorDifficultyColor		@1049	@5635	@7510:level%2Edifficulty_color	@5072	@2059	@7765	@5064,44,3295,768,237,2037,224,237,138,237,2037,260,3,44,5637|@607
+@7503	@1049	@3	player.showLevelIndicator		@1049	@1050	@7510:indicator%2Elevel	@5072	@5073	@7766	@5064,44,3295,768,833,237,237,138,3,44,1051|@543
 @7503	@469	@25	player.playerPowerSource		@215	@470	@7544:power%2Elayout%2Eresource%2Esource	@5247			@115,123,156,157,148,124,471,157,151,268,472,473,124,5064,44,25,44,474|@20
-@7503	@469	@25	player.playerPowerSource		@215	@470	@7545:resource_source	@5247			@3295,157,124,471,157,151,268,472,473,124,5064,44,25,44,474|@778
-@7503	@5639	@62	general.castbarPlayerSpellNameMaxWidth		@3645	@5640	@7523:spell_text_manual_width	@854	@2059	@7767	@3295,854,1310,138,273,269,854,138,273,138,269,5064,44,62,166,7768|@779
-@7503	@5643	@62	general.castbarPlayerBarWidth		@851	@5644	@7523:manual_width	@854	@2059	@7769	@3295,854,273,269,5064,44,62,166,7770|@774
+@7503	@469	@25	player.playerPowerSource		@215	@470	@7545:resource_source	@5247			@3295,157,124,471,157,151,268,472,473,124,5064,44,25,44,474|@779
+@7503	@5639	@62	general.castbarPlayerSpellNameMaxWidth		@3645	@5640	@7523:spell_text_manual_width	@854	@2059	@7767	@3295,854,1310,138,273,269,854,138,273,138,269,5064,44,62,166,7768|@780
+@7503	@5643	@62	general.castbarPlayerBarWidth		@851	@5644	@7523:manual_width	@854	@2059	@7769	@3295,854,273,269,5064,44,62,166,7770|@775
 @7503	@1720	@62			@5088	@1721	@7513:layout%2Emax	@8	@5080	@7771	@5064,44,8,51,1569,148,1721,51,1569,226,62|@1
-@7503	@1720	@62	auras3.perUnit.player.layoutShared.maxBuffs		@1514	@1721	@7518:lane%2Ebuff%2Elayout%2Emax-icons	@8	@5080	@7772	@5064,44,8,3295,1519,27,15,148,1721,811,7,62,6,5085,44,5161,5655|@608
-@7503	@1720	@62	auras3.perUnit.player.layoutShared.maxDebuffs		@1536	@1721	@7518:lane%2Edebuff%2Elayout%2Emax-icons	@8	@5080	@7773	@5064,44,8,3295,1519,27,22,148,1721,811,21,62,6,5085,44,5161,5657|@609
-@7503	@5658	@62	auras3.customContainers.perUnit.player.items.4.portraitMaxIcons		@7516	@5659	@7513:player-defensives%2Eportrait-max-icons	@8	@5080	@7774	@5064,44,8,51,1569,44,3276,1128,1721,811,5232,7,1721,1128,811,62,6,5084,5085,44,5086,3121,5661|@780
-@7503	@5662	@62			@5088	@5663	@7513:filters%2Emax-duration	@8	@5080	@7775	@5064,44,8,51,1569,1690,1721,1454,51,1569,226,3516,1454,62|@611
+@7503	@1720	@62	auras3.perUnit.player.layoutShared.maxBuffs		@1514	@1721	@7518:lane%2Ebuff%2Elayout%2Emax-icons	@8	@5080	@7772	@5064,44,8,3295,1519,27,15,148,1721,811,7,62,6,5085,44,5161,5655|@609
+@7503	@1720	@62	auras3.perUnit.player.layoutShared.maxDebuffs		@1536	@1721	@7518:lane%2Edebuff%2Elayout%2Emax-icons	@8	@5080	@7773	@5064,44,8,3295,1519,27,22,148,1721,811,21,62,6,5085,44,5161,5657|@610
+@7503	@5658	@62	auras3.customContainers.perUnit.player.items.4.portraitMaxIcons		@7516	@5659	@7513:player-defensives%2Eportrait-max-icons	@8	@5080	@7774	@5064,44,8,51,1569,44,3276,1128,1721,811,5232,7,1721,1128,811,62,6,5084,5085,44,5086,3121,5661|@781
+@7503	@5662	@62			@5088	@5663	@7513:filters%2Emax-duration	@8	@5080	@7775	@5064,44,8,51,1569,1690,1721,1454,51,1569,226,3516,1454,62|@612
 @7503	@5665	@3			@5108	@5666	@7520:mirrorh	@5110	@5111	@7776	@5064,44,3295,184,238,5668,184,226,5238,5669,3|@1
 @7503	@5670	@3			@5108	@5671	@7520:mirrorv	@5110	@5111	@7777	@5064,44,3295,184,238,5673,184,226,5238,5674,3|@1
-@7503	@5675	@3	player.loadCondHideMounted		@2533	@5676	@7716:loadcondhidemounted	@5551			@3295,3170,5049,5677,397,5676,5064,44,3,44,5677|@596
+@7503	@5675	@3	player.loadCondHideMounted		@2533	@5676	@7716:loadcondhidemounted	@5551			@3295,3170,5049,5677,397,5676,5064,44,3,44,5677|@597
 @7503	@5678	@3			@5088	@5679	@7513:filters%2Eincludenameplateonly	@8	@5080	@7778	@5064,44,8,51,1569,1690,5681,51,1569,226,5682,1234,3|@1
-@7503	@5683	@3	player.loadCondHideNoTarget		@2533	@5684	@7716:loadcondhidenotarget	@5551			@3295,3170,5049,5685,397,4724,635,5064,44,3,44,5685|@596
-@7503	@1729	@3	auras3.perUnit.player.filters.debuffs.onlyMine		@1536	@1730	@7518:lane%2Edebuff%2Efilters%2Enon-player	@8	@5080	@7779	@5064,44,8,3295,1519,27,22,1690,1732,44,21,1732,44,8,3,6,5085,44,1690,21,5694|@685
+@7503	@5683	@3	player.loadCondHideNoTarget		@2533	@5684	@7716:loadcondhidenotarget	@5551			@3295,3170,5049,5685,397,4724,635,5064,44,3,44,5685|@597
+@7503	@1729	@3	auras3.perUnit.player.filters.debuffs.onlyMine		@1536	@1730	@7518:lane%2Edebuff%2Efilters%2Enon-player	@8	@5080	@7779	@5064,44,8,3295,1519,27,22,1690,1732,44,21,1732,44,8,3,6,5085,44,1690,21,5694|@686
 @7503	@5689	@3			@5088	@5690	@7513:filters%2Enotcancelable	@8	@5080	@7780	@5064,44,8,51,1569,1690,5692,51,1569,226,3107,5253,3|@1
 @7503	@1733	@3			@5088	@1734	@7513:filters%2Eonlymine	@8	@5080	@7781	@5064,44,8,51,1569,1690,5694,51,1569,226,1234,1736,3|@1
-@7503	@1733	@3	auras3.perUnit.player.filters.buffs.onlyMine		@1514	@1734	@7518:lane%2Ebuff%2Efilters%2Eonly-mine	@8	@5080	@7782	@5064,44,8,3295,1519,27,15,1690,1234,1736,7,3,6,5085,44,1690,7,5694|@612
-@7503	@1733	@3	auras3.perUnit.player.filters.debuffs.onlyMine		@1536	@1734	@7518:lane%2Edebuff%2Efilters%2Eonly-mine	@8	@5080	@7779	@5064,44,8,3295,1519,27,22,1690,1234,1736,21,3,6,5085,44,1690,21,5694|@613
+@7503	@1733	@3	auras3.perUnit.player.filters.buffs.onlyMine		@1514	@1734	@7518:lane%2Ebuff%2Efilters%2Eonly-mine	@8	@5080	@7782	@5064,44,8,3295,1519,27,15,1690,1234,1736,7,3,6,5085,44,1690,7,5694|@613
+@7503	@1733	@3	auras3.perUnit.player.filters.debuffs.onlyMine		@1536	@1734	@7518:lane%2Edebuff%2Efilters%2Eonly-mine	@8	@5080	@7779	@5064,44,8,3295,1519,27,22,1690,1234,1736,21,3,6,5085,44,1690,21,5694|@614
 @7503	@5697	@3			@5108	@5698	@7520:motionclip	@5110	@5111	@7783	@5064,44,3295,184,238,5700,184,226,1234,43,320,147,3|@1
-@7503	@5701	@3	player.hpTextMouseover		@857	@5702	@7540:hp%2Emouseover	@138	@2059	@7784	@3295,138,147,3522,150,138,1234,830,43,3522,5064,44,3,44,5704|@614
-@7503	@5701	@3	player.nameTextMouseover		@5141	@5702	@7540:name%2Emouseover	@138	@2059	@7785	@3295,138,975,3522,975,2594,326,112,1234,830,43,3522,5064,44,3,44,5706|@614
-@7503	@5701	@3	player.powerTextMouseover		@5266	@5702	@7540:power%2Emouseover	@138	@2059	@7786	@3295,138,157,3522,157,138,1234,830,43,3522,5064,44,3,44,5708|@614
-@7503	@5709	@3			@5088	@5710	@7513:reminder%2Eonly-castable	@5289	@5080	@7787	@5064,44,8,51,1569,5291,1234,5712,51,1569,226,1234,830,5713,5714,5715,1783,5716,3|@615
-@7503	@1741	@62			@5088	@171	@7513:appearance%2Eopacity	@5554	@5080	@7788	@5064,44,8,51,1569,10,171,51,1569,226,62|@593
-@7503	@1741	@62			@5088	@171	@7513:effect%2Eopacity	@5298	@5080	@7789	@5064,44,8,51,1569,614,171,51,1569,226,62|@545
+@7503	@5701	@3	player.hpTextMouseover		@857	@5702	@7540:hp%2Emouseover	@138	@2059	@7784	@3295,138,147,3522,150,138,1234,830,43,3522,5064,44,3,44,5704|@615
+@7503	@5701	@3	player.nameTextMouseover		@5141	@5702	@7540:name%2Emouseover	@138	@2059	@7785	@3295,138,975,3522,975,2594,326,112,1234,830,43,3522,5064,44,3,44,5706|@615
+@7503	@5701	@3	player.powerTextMouseover		@5266	@5702	@7540:power%2Emouseover	@138	@2059	@7786	@3295,138,157,3522,157,138,1234,830,43,3522,5064,44,3,44,5708|@615
+@7503	@5709	@3			@5088	@5710	@7513:reminder%2Eonly-castable	@5289	@5080	@7787	@5064,44,8,51,1569,5291,1234,5712,51,1569,226,1234,830,5713,5714,5715,1783,5716,3|@616
+@7503	@1741	@62			@5088	@171	@7513:appearance%2Eopacity	@5554	@5080	@7788	@5064,44,8,51,1569,10,171,51,1569,226,62|@594
+@7503	@1741	@62			@5088	@171	@7513:effect%2Eopacity	@5298	@5080	@7789	@5064,44,8,51,1569,614,171,51,1569,226,62|@546
 @7503	@1741	@62			@5108	@171	@7520:alpha	@5110	@5111	@7790	@5064,44,3295,184,238,70,184,226,171,62|@1
 @7503	@1741	@3	player.opacityEnabled		@5205	@171	@7558:enabled	@2245			@3295,2245,232,151,171,5064,44,3,44,2636|@1
 @7503	@1945	@62	player.unitDispelOverlayAlpha		@1925	@171	@7542:overlay%2Eunitdispeloverlayalpha	@5357			@3295,1624,1922,5720,1624,1678,171,5064,44,62,44,5720|@201
@@ -14201,23 +14203,23 @@ Search.StaticIndexBlob = [==[
 @7503	@5722	@62			@5108	@5723	@7520:healthlowalpha	@5110	@5111	@7791	@5064,44,3295,184,238,5725,184,226,171,1284,222,62|@1
 @7503	@7792	@32			@132	@7793	@7794:handle%2Eclasspower%2Eopen_settings				@5064,44,3295,163,2640,115,35,1618,140,124,35,140,124,1618,32|@1
 @7503	@536	@62	player.detachedPowerOrbSize		@215	@537	@7544:power%2Elayout%2Eorb%2Esize	@5247			@115,123,156,157,148,539,112,157,151,5064,44,62,44,541|@20
-@7503	@536	@62	player.detachedPowerOrbSize		@215	@537	@7545:detachedpowerorbsize	@5247			@3295,157,541,157,151,539,112,5064,44,62,44,541|@755
-@7503	@1743	@25	auras3.customContainers.perUnit.player.items.1.placed.sortReverse		@5088	@657	@7513:custom1%2Eordering%2Esort-direction	@8	@5080	@7795	@5064,44,8,51,1569,5091,1745,1746,732,51,1569,226,657,25,6,5084,5085,44,5086,226,1543,5731|@616
-@7503	@1743	@25	auras3.customContainers.perUnit.player.items.2.placed.sortReverse		@5093	@657	@7513:custom2%2Eordering%2Esort-direction	@8	@5080	@7796	@5064,44,8,51,1569,5095,1745,1746,732,51,1569,3119,657,25,6,5084,5085,44,5086,3119,1543,5731|@616
-@7503	@1743	@25	auras3.customContainers.perUnit.player.items.3.placed.sortReverse		@5096	@657	@7513:custom3%2Eordering%2Esort-direction	@8	@5080	@7797	@5064,44,8,51,1569,5098,1745,1746,732,51,1569,3120,657,25,6,5084,5085,44,5086,3120,1543,5731|@616
-@7503	@1743	@25	auras3.customContainers.perUnit.player.items.4.placed.sortReverse		@7516	@657	@7513:custom4%2Eordering%2Esort-direction	@8	@5080	@7798	@5064,44,8,51,1569,5083,1745,1746,732,5232,7,657,25,6,5084,5085,44,5086,3121,1543,5731|@616
-@7503	@1743	@25	auras3.perUnit.player.layoutShared.buffSortReverse		@1514	@657	@7532:lane%2Ebuff%2Eauras3-sort-direction	@8	@5080	@7799	@5064,44,8,9,27,15,6,1746,732,7,657,25,6,5085,44,5161,5736|@617
-@7503	@1743	@25	auras3.perUnit.player.layoutShared.debuffSortReverse		@1536	@657	@7532:lane%2Edebuff%2Eauras3-sort-direction	@8	@5080	@7800	@5064,44,8,9,27,22,6,1746,732,21,657,25,6,5085,44,5161,5738|@617
-@7503	@5739	@3	player.loadCondHideOutOfCombat		@2533	@5740	@7716:loadcondhideoutofcombat	@5551			@3295,3170,5049,5741,397,398,399,400,5064,44,3,44,5741|@596
-@7503	@5742	@3	player.loadCondHideOutOfCombatNoTarget		@2533	@5743	@7716:loadcondhideoutofcombatnotarget	@5551			@3295,3170,5049,5744,397,398,399,400,2594,4724,635,5064,44,3,44,5744|@596
+@7503	@536	@62	player.detachedPowerOrbSize		@215	@537	@7545:detachedpowerorbsize	@5247			@3295,157,541,157,151,539,112,5064,44,62,44,541|@756
+@7503	@1743	@25	auras3.customContainers.perUnit.player.items.1.placed.sortReverse		@5088	@657	@7513:custom1%2Eordering%2Esort-direction	@8	@5080	@7795	@5064,44,8,51,1569,5091,1745,1746,732,51,1569,226,657,25,6,5084,5085,44,5086,226,1543,5731|@617
+@7503	@1743	@25	auras3.customContainers.perUnit.player.items.2.placed.sortReverse		@5093	@657	@7513:custom2%2Eordering%2Esort-direction	@8	@5080	@7796	@5064,44,8,51,1569,5095,1745,1746,732,51,1569,3119,657,25,6,5084,5085,44,5086,3119,1543,5731|@617
+@7503	@1743	@25	auras3.customContainers.perUnit.player.items.3.placed.sortReverse		@5096	@657	@7513:custom3%2Eordering%2Esort-direction	@8	@5080	@7797	@5064,44,8,51,1569,5098,1745,1746,732,51,1569,3120,657,25,6,5084,5085,44,5086,3120,1543,5731|@617
+@7503	@1743	@25	auras3.customContainers.perUnit.player.items.4.placed.sortReverse		@7516	@657	@7513:custom4%2Eordering%2Esort-direction	@8	@5080	@7798	@5064,44,8,51,1569,5083,1745,1746,732,5232,7,657,25,6,5084,5085,44,5086,3121,1543,5731|@617
+@7503	@1743	@25	auras3.perUnit.player.layoutShared.buffSortReverse		@1514	@657	@7532:lane%2Ebuff%2Eauras3-sort-direction	@8	@5080	@7799	@5064,44,8,9,27,15,6,1746,732,7,657,25,6,5085,44,5161,5736|@618
+@7503	@1743	@25	auras3.perUnit.player.layoutShared.debuffSortReverse		@1536	@657	@7532:lane%2Edebuff%2Eauras3-sort-direction	@8	@5080	@7800	@5064,44,8,9,27,22,6,1746,732,21,657,25,6,5085,44,5161,5738|@618
+@7503	@5739	@3	player.loadCondHideOutOfCombat		@2533	@5740	@7716:loadcondhideoutofcombat	@5551			@3295,3170,5049,5741,397,398,399,400,5064,44,3,44,5741|@597
+@7503	@5742	@3	player.loadCondHideOutOfCombatNoTarget		@2533	@5743	@7716:loadcondhideoutofcombatnotarget	@5551			@3295,3170,5049,5744,397,398,399,400,2594,4724,635,5064,44,3,44,5744|@597
 @7503	@2717	@62	player.oocFadeAlpha		@5205	@2718	@7558:ooc_fade_alpha	@2245	@5206	@7801	@3295,2245,419,2206,70,151,171,398,399,400,171,5064,44,62,44,2720|@1
 @7503	@2725	@25	player.portraitOverlayAlign		@1126	@2726	@7508:portraitoverlayalign	@1128	@2059	@7802	@3295,1128,2728,1922,133,5064,44,25,44,2728|@195
 @7503	@1749	@62			@5088	@1750	@7513:layout%2Eperrow	@8	@5080	@7803	@5064,44,8,51,1569,148,1752,51,1569,226,670,1753,62|@1
-@7503	@1749	@62	auras3.perUnit.player.layoutShared.buffPerRow		@1514	@1750	@7518:lane%2Ebuff%2Elayout%2Eper-row	@8	@5080	@7804	@5064,44,8,3295,1519,27,15,148,670,1753,7,62,6,5085,44,5161,5749|@618
-@7503	@1749	@62	auras3.perUnit.player.layoutShared.debuffPerRow		@1536	@1750	@7518:lane%2Edebuff%2Elayout%2Eper-row	@8	@5080	@7805	@5064,44,8,3295,1519,27,22,148,670,1753,21,62,6,5085,44,5161,5751|@618
-@7503	@2754	@32	player.anchorFrameName		@142	@2755	@7541:custom%2Epick	@5145			@5064,44,3295,5145,51,2755,139,32,44,5286|@543
-@7503	@5752	@62			@5088	@5753	@7513:reminder%2Eopacity	@5289	@5080	@7806	@5064,44,8,51,1569,5291,171,51,1569,226,5755,171,62|@619
-@7503	@5756	@224			@5088	@5757	@7513:reminder%2Ecolor	@5289	@5080	@7807	@5064,44,8,51,1569,5291,224,51,1569,226,5755,1891|@620
+@7503	@1749	@62	auras3.perUnit.player.layoutShared.buffPerRow		@1514	@1750	@7518:lane%2Ebuff%2Elayout%2Eper-row	@8	@5080	@7804	@5064,44,8,3295,1519,27,15,148,670,1753,7,62,6,5085,44,5161,5749|@619
+@7503	@1749	@62	auras3.perUnit.player.layoutShared.debuffPerRow		@1536	@1750	@7518:lane%2Edebuff%2Elayout%2Eper-row	@8	@5080	@7805	@5064,44,8,3295,1519,27,22,148,670,1753,21,62,6,5085,44,5161,5751|@619
+@7503	@2754	@32	player.anchorFrameName		@142	@2755	@7541:custom%2Epick	@5145			@5064,44,3295,5145,51,2755,139,32,44,5286|@544
+@7503	@5752	@62			@5088	@5753	@7513:reminder%2Eopacity	@5289	@5080	@7806	@5064,44,8,51,1569,5291,171,51,1569,226,5755,171,62|@620
+@7503	@5756	@224			@5088	@5757	@7513:reminder%2Ecolor	@5289	@5080	@7807	@5064,44,8,51,1569,5291,224,51,1569,226,5755,1891|@621
 @7503	@2756	@25	player.portraitPlacement		@1126	@2757	@7508:portraitplacement	@1128	@2059	@7808	@3295,1128,2759,2757,5064,44,25,44,2759|@196
 @7503	@5760	@25	player.relativePoint		@142	@5761	@7541:relative_point	@5145			@5064,44,3295,5145,5762,259,139,259,43,139,25,44,5763|@1
 @7503	@1126	@3	player.portraitMode		@1126	@1128	@7508:enabled	@1128			@5064,44,3295,1128,232,3,44,1297|@422
@@ -14226,149 +14228,149 @@ Search.StaticIndexBlob = [==[
 @7503	@2779	@62	player.portraitEdgeSoftness		@1126	@2780	@7508:portraitedgesoftness	@1128	@5135	@7811	@3295,1128,2782,1128,1971,2783,5064,44,62,44,2782|@1
 @7503	@2784	@62	player.portraitAlpha		@1126	@2785	@7508:portraitalpha	@1128	@2059	@7812	@3295,1128,2787,1128,171,5064,44,62,44,2787|@201
 @7503	@2788	@62	player.portraitZoom		@1126	@2789	@7508:portraitzoom	@1128	@2059	@7813	@3295,1128,2791,1128,1707,5064,44,62,44,2791|@1
-@7503	@568	@25	auras3.perUnit.player.layoutShared.buffDurationBarPosition		@1514	@569	@7532:lane%2Ebuff%2Eauras3-duration-bar-position	@7643	@5080	@7814	@5064,44,8,9,27,15,6,1454,151,569,7,25,6,5085,44,5161,5770|@621
-@7503	@568	@25	auras3.perUnit.player.layoutShared.debuffDurationBarPosition		@1536	@569	@7532:lane%2Edebuff%2Eauras3-duration-bar-position	@7645	@5080	@7815	@5064,44,8,9,27,22,6,1454,151,569,21,25,6,5085,44,5161,5772|@621
-@7503	@568	@25	general.castbarPlayerIconPosition		@5242	@569	@7523:detail%2Emsuf2_castbar_icon_position	@854	@2059	@7816	@3295,854,5130,5120,854,28,569,5064,44,25,166,7817|@781
+@7503	@568	@25	auras3.perUnit.player.layoutShared.buffDurationBarPosition		@1514	@569	@7532:lane%2Ebuff%2Eauras3-duration-bar-position	@7643	@5080	@7814	@5064,44,8,9,27,15,6,1454,151,569,7,25,6,5085,44,5161,5770|@622
+@7503	@568	@25	auras3.perUnit.player.layoutShared.debuffDurationBarPosition		@1536	@569	@7532:lane%2Edebuff%2Eauras3-duration-bar-position	@7645	@5080	@7815	@5064,44,8,9,27,22,6,1454,151,569,21,25,6,5085,44,5161,5772|@622
+@7503	@568	@25	general.castbarPlayerIconPosition		@5242	@569	@7523:detail%2Emsuf2_castbar_icon_position	@854	@2059	@7816	@3295,854,5130,5120,854,28,569,5064,44,25,166,7817|@782
 @7503	@568	@563	player.portraitMode		@1126	@569	@7508:position	@1128	@2059	@7818	@3295,1128,569,5064,44,563,44,1297|@202
-@7503	@5776	@25	general.castbarPlayerSpellNamePosition		@3645	@5777	@7523:detail%2Emsuf2_castbar_spell_position	@854	@2059	@7819	@3295,854,5130,5120,854,1310,569,854,138,569,588,5064,44,25,166,7820|@782
-@7503	@5776	@25	general.castbarPlayerTargetNamePosition		@5127	@5777	@7523:detail%2Emsuf2_castbar_target_name_position	@854	@2059	@7821	@3295,854,5130,5120,854,635,975,569,853,635,138,569,588,5064,44,25,166,7822|@783
-@7503	@5776	@25	general.castbarPlayerTimePosition		@3648	@5777	@7523:detail%2Emsuf2_castbar_time_position	@854	@2059	@7823	@3295,854,5130,5120,854,669,569,569,588,5064,44,25,166,7824|@783
+@7503	@5776	@25	general.castbarPlayerSpellNamePosition		@3645	@5777	@7523:detail%2Emsuf2_castbar_spell_position	@854	@2059	@7819	@3295,854,5130,5120,854,1310,569,854,138,569,588,5064,44,25,166,7820|@783
+@7503	@5776	@25	general.castbarPlayerTargetNamePosition		@5127	@5777	@7523:detail%2Emsuf2_castbar_target_name_position	@854	@2059	@7821	@3295,854,5130,5120,854,635,975,569,853,635,138,569,588,5064,44,25,166,7822|@784
+@7503	@5776	@25	general.castbarPlayerTimePosition		@3648	@5777	@7523:detail%2Emsuf2_castbar_time_position	@854	@2059	@7823	@3295,854,5130,5120,854,669,569,569,588,5064,44,25,166,7824|@784
 @7503	@2800	@3	player.powerBarBorderEnabled		@5246	@2801	@7545:powerbarborderenabled	@5247			@3295,157,2803,3392,2594,3523,157,151,71,5064,44,3,44,2803|@38
 @7503	@5784	@62	player.powerBarHeight		@215	@5785	@7545:powerbarheight	@5247			@3295,157,5786,157,151,157,151,288,5064,44,62,44,5786|@1
 @7503	@1761	@25				@588	@7518:lane%2Ebuff%2Eblacklist%2Epreset-selection				@5064,44,8,3295,1519,27,15,1522,588,1762,25|@1
 @7503	@1761	@25				@588	@7518:lane%2Edebuff%2Eblacklist%2Epreset-selection				@5064,44,8,3295,1519,27,22,1522,588,1762,25|@1
 @7503	@1950	@3	player.dispelOverlayPreview		@1925	@1951	@7542:overlay%2Epreview	@5357			@5064,44,3295,1624,1922,163,1624,1678,3,44,1953|@1
 @7503	@5787	@3	player.dispelSymbolPreview		@1929	@5788	@7542:symbol%2Epreview	@5150			@5064,44,3295,1624,377,163,1624,28,163,1624,811,1411,3,44,5789|@1
-@7503	@1768	@62			@5088	@1769	@7513:effect%2Epriority	@5298	@5080	@7825	@5064,44,8,51,1569,614,1769,51,1569,226,62|@545
-@7503	@1131	@3	player.showPvpIndicator		@1131	@1132	@7510:indicator%2Estatuspvp	@5072	@5073	@7826	@5064,44,3295,768,833,6751,1133,1134,1135,339,1133,3,44,1136|@542
-@7503	@1152	@3	player.showRaceIndicator		@1152	@1153	@7510:indicator%2Eracetext	@5072	@5073	@7827	@5064,44,3295,768,833,5792,1154,138,3,44,1155|@542
+@7503	@1768	@62			@5088	@1769	@7513:effect%2Epriority	@5298	@5080	@7825	@5064,44,8,51,1569,614,1769,51,1569,226,62|@546
+@7503	@1131	@3	player.showPvpIndicator		@1131	@1132	@7510:indicator%2Estatuspvp	@5072	@5073	@7826	@5064,44,3295,768,833,6751,1133,1134,1135,339,1133,3,44,1136|@543
+@7503	@1152	@3	player.showRaceIndicator		@1152	@1153	@7510:indicator%2Eracetext	@5072	@5073	@7827	@5064,44,3295,768,833,5792,1154,138,3,44,1155|@543
 @7503	@5793	@3			@5088	@1173	@7513:filters%2Eraid	@8	@5080	@7828	@5064,44,8,51,1569,1690,1173,51,1569,226,3|@1
-@7503	@1171	@3	player.showRaidGroupInName		@1171	@1172	@7510:indicator%2Eraidgroupname	@5072	@5073	@7829	@5064,44,3295,768,833,6755,1173,55,3,44,1175|@714
-@7503	@1191	@3	player.showRaidMarker		@1191	@1192	@7510:indicator%2Eraidmarker	@5072	@5073	@7830	@5064,44,3295,768,833,2118,1173,1193,3,44,1194|@542
+@7503	@1171	@3	player.showRaidGroupInName		@1171	@1172	@7510:indicator%2Eraidgroupname	@5072	@5073	@7829	@5064,44,3295,768,833,6755,1173,55,3,44,1175|@715
+@7503	@1191	@3	player.showRaidMarker		@1191	@1192	@7510:indicator%2Eraidmarker	@5072	@5073	@7830	@5064,44,3295,768,833,2118,1173,1193,3,44,1194|@543
 @7503	@5812	@3			@5088	@5813	@7513:filters%2Eraidincombat	@8	@5080	@7831	@5064,44,8,51,1569,1690,5815,51,1569,226,1173,400,3|@1
-@7503	@5816	@25	player.raidGroupNameStyle		@1171	@5817	@7510:raid_group%2Estyle	@5072	@2059	@7832	@5064,44,3295,768,1173,55,9,25,44,5819|@626
+@7503	@5816	@25	player.raidGroupNameStyle		@1171	@5817	@7510:raid_group%2Estyle	@5072	@2059	@7832	@5064,44,3295,768,1173,55,9,25,44,5819|@627
 @7503	@5820	@3			@5088	@5821	@7513:filters%2Eincludedispellable	@8	@5080	@7833	@5064,44,8,51,1569,1690,5823,51,1569,226,5186,251,55,3|@1
 @7503	@2826	@25	player.portraitRender		@1126	@1129	@7508:portraitrender	@1128	@2059	@7834	@3295,1128,1130,1129,5064,44,25,44,1130|@205
-@7503	@4528	@32	auras3.customContainers.perUnit.player.items.1		@5088	@1483	@7513:custom1%2Esetup%2Ereset	@8	@5080	@7835	@5064,44,8,51,1569,5091,620,1483,51,1569,226,32,6,5084,5085,44,5086,226|@512
-@7503	@4528	@32	auras3.customContainers.perUnit.player.items.2		@5093	@1483	@7513:custom2%2Esetup%2Ereset	@8	@5080	@7836	@5064,44,8,51,1569,5095,620,1483,51,1569,3119,32,6,5084,5085,44,5086,3119|@512
-@7503	@4528	@32	auras3.customContainers.perUnit.player.items.3		@5096	@1483	@7513:custom3%2Esetup%2Ereset	@8	@5080	@7837	@5064,44,8,51,1569,5098,620,1483,51,1569,3120,32,6,5084,5085,44,5086,3120|@512
-@7503	@4528	@32	auras3.customContainers.perUnit.player.items.4		@7516	@1483	@7513:custom4%2Esetup%2Ereset	@8	@5080	@7838	@5064,44,8,51,1569,5083,620,1483,5232,7,32,6,5084,5085,44,5086,3121|@512
-@7503	@1230	@3	player.showRestingIndicator		@1230	@1231	@7510:indicator%2Estatusresting	@5072	@5073	@7839	@5064,44,3295,768,833,7840,1233,44,1234,3,44,1235|@784
-@7503	@5829	@3	player.loadCondHideResting		@2533	@1232	@7716:loadcondhideresting	@5551			@3295,3170,5049,5830,397,1232,5064,44,3,44,5830|@596
+@7503	@4528	@32	auras3.customContainers.perUnit.player.items.1		@5088	@1483	@7513:custom1%2Esetup%2Ereset	@8	@5080	@7835	@5064,44,8,51,1569,5091,620,1483,51,1569,226,32,6,5084,5085,44,5086,226|@513
+@7503	@4528	@32	auras3.customContainers.perUnit.player.items.2		@5093	@1483	@7513:custom2%2Esetup%2Ereset	@8	@5080	@7836	@5064,44,8,51,1569,5095,620,1483,51,1569,3119,32,6,5084,5085,44,5086,3119|@513
+@7503	@4528	@32	auras3.customContainers.perUnit.player.items.3		@5096	@1483	@7513:custom3%2Esetup%2Ereset	@8	@5080	@7837	@5064,44,8,51,1569,5098,620,1483,51,1569,3120,32,6,5084,5085,44,5086,3120|@513
+@7503	@4528	@32	auras3.customContainers.perUnit.player.items.4		@7516	@1483	@7513:custom4%2Esetup%2Ereset	@8	@5080	@7838	@5064,44,8,51,1569,5083,620,1483,5232,7,32,6,5084,5085,44,5086,3121|@513
+@7503	@1230	@3	player.showRestingIndicator		@1230	@1231	@7510:indicator%2Estatusresting	@5072	@5073	@7839	@5064,44,3295,768,833,7840,1233,44,1234,3,44,1235|@785
+@7503	@5829	@3	player.loadCondHideResting		@2533	@1232	@7716:loadcondhideresting	@5551			@3295,3170,5049,5830,397,1232,5064,44,3,44,5830|@597
 @7503	@5831	@3			@5108	@314	@7520:motionreverse	@5110	@5111	@7841	@5064,44,3295,184,238,5833,184,226,314,3|@1
-@7503	@654	@3	player.hpTextReverse		@857	@655	@7540:hp%2Ereverse	@138	@2059	@7842	@3295,138,147,314,150,138,314,657,5064,44,3,44,2836|@627
+@7503	@654	@3	player.hpTextReverse		@857	@655	@7540:hp%2Ereverse	@138	@2059	@7842	@3295,138,147,314,150,138,314,657,5064,44,3,44,2836|@628
 @7503	@1251	@32			@5108	@316	@7520:gradient_direction%2Eright	@5110	@5111	@7843	@5064,44,3295,184,238,3457,732,316,184,226,32|@1
-@7503	@5839	@3	player.levelIndicatorForeverBadge		@1049	@5840	@7510:level%2Eforever_badge	@5072	@5073	@7844	@5064,44,3295,768,237,5842,5843,237,138,5844,237,5843,3,44,5845|@629
-@7503	@1279	@25	player.portraitShape		@1126	@29	@7508:portraitshape	@1128	@2059	@7845	@3295,1128,1280,29,5064,44,25,44,1280|@630
-@7503	@2863	@3	player.hpFullValueShort		@857	@2864	@7540:hp%2Efull_value_short	@138	@2059	@7846	@3295,138,147,442,653,2867,150,138,2867,2868,5064,44,3,44,2866|@631
+@7503	@5839	@3	player.levelIndicatorForeverBadge		@1049	@5840	@7510:level%2Eforever_badge	@5072	@5073	@7844	@5064,44,3295,768,237,5842,5843,237,138,5844,237,5843,3,44,5845|@630
+@7503	@1279	@25	player.portraitShape		@1126	@29	@7508:portraitshape	@1128	@2059	@7845	@3295,1128,1280,29,5064,44,25,44,1280|@631
+@7503	@2863	@3	player.hpFullValueShort		@857	@2864	@7540:hp%2Efull_value_short	@138	@2059	@7846	@3295,138,147,442,653,2867,150,138,2867,2868,5064,44,3,44,2866|@632
 @7503	@2863	@3	player.powerFullValueShort		@5266	@2864	@7540:power%2Efull_value_short	@138	@2059	@7847	@3295,138,157,442,653,2867,157,138,2867,2868,5064,44,3,44,5849|@1
-@7503	@1954	@25	player.unitDispelSymbolMode		@1929	@830	@7542:symbol%2Eunitdispelsymbolmode	@5150			@3295,1624,377,5850,1624,28,830,5064,44,25,44,5850|@632
-@7503	@2870	@3	player.showHP		@857	@2871	@7540:hp%2Eshow	@138	@2059	@7848	@3295,138,147,830,150,138,830,147,138,5064,44,3,44,1288|@633
-@7503	@2879	@3	player.showName		@5141	@1293	@7540:name%2Eshow	@138	@2059	@7849	@3295,138,975,830,975,2594,326,112,5064,44,3,44,1294|@634
+@7503	@1954	@25	player.unitDispelSymbolMode		@1929	@830	@7542:symbol%2Eunitdispelsymbolmode	@5150			@3295,1624,377,5850,1624,28,830,5064,44,25,44,5850|@633
+@7503	@2870	@3	player.showHP		@857	@2871	@7540:hp%2Eshow	@138	@2059	@7848	@3295,138,147,830,150,138,830,147,138,5064,44,3,44,1288|@634
+@7503	@2879	@3	player.showName		@5141	@1293	@7540:name%2Eshow	@138	@2059	@7849	@3295,138,975,830,975,2594,326,112,5064,44,3,44,1294|@635
 @7503	@5853	@32	player.showPowerBar		@215	@5854	@7545:enable_now	@5247			@5064,44,3295,157,1447,2979,157,151,830,157,32,44,5855|@20
-@7503	@2889	@3	player.showPowerText		@5266	@1299	@7540:power%2Eshow	@138	@2059	@7850	@3295,138,157,830,157,138,5064,44,3,44,1300|@635
-@7503	@5860	@25			@5108	@5861	@7520:healthcondition	@5110	@5111	@7851	@5064,44,3295,184,238,5863,184,226,830,251,150,25|@637
-@7503	@1281	@62			@5088	@1282	@7513:appearance%2Ecooldowndecimalseconds	@5320	@5080	@7852	@5064,44,8,51,1569,10,1285,51,1569,226,830,951,1284,1283,62|@638
-@7503	@1281	@62	auras3.perUnit.player.layoutShared.buffCooldownDecimalSeconds		@1514	@1282	@7532:lane%2Ebuff%2Ecooldowndecimalseconds	@7530	@5080	@7853	@5064,44,8,9,27,15,1285,7,830,951,1284,1283,62,6,5085,44,5161,5866|@639
-@7503	@1281	@62	auras3.perUnit.player.layoutShared.debuffCooldownDecimalSeconds		@1536	@1282	@7532:lane%2Edebuff%2Ecooldowndecimalseconds	@7535	@5080	@7854	@5064,44,8,9,27,22,1285,21,830,951,1284,1283,62,6,5085,44,5161,5868|@639
+@7503	@2889	@3	player.showPowerText		@5266	@1299	@7540:power%2Eshow	@138	@2059	@7850	@3295,138,157,830,157,138,5064,44,3,44,1300|@636
+@7503	@5860	@25			@5108	@5861	@7520:healthcondition	@5110	@5111	@7851	@5064,44,3295,184,238,5863,184,226,830,251,150,25|@638
+@7503	@1281	@62			@5088	@1282	@7513:appearance%2Ecooldowndecimalseconds	@5320	@5080	@7852	@5064,44,8,51,1569,10,1285,51,1569,226,830,951,1284,1283,62|@639
+@7503	@1281	@62	auras3.perUnit.player.layoutShared.buffCooldownDecimalSeconds		@1514	@1282	@7532:lane%2Ebuff%2Ecooldowndecimalseconds	@7530	@5080	@7853	@5064,44,8,9,27,15,1285,7,830,951,1284,1283,62,6,5085,44,5161,5866|@640
+@7503	@1281	@62	auras3.perUnit.player.layoutShared.debuffCooldownDecimalSeconds		@1536	@1282	@7532:lane%2Edebuff%2Ecooldowndecimalseconds	@7535	@5080	@7854	@5064,44,8,9,27,22,1285,21,830,951,1284,1283,62,6,5085,44,5161,5868|@640
 @7503	@5869	@3	player.showInterrupt		@851	@5870	@7523:show_interrupt	@854	@2059	@7855	@3295,854,830,3628,5064,44,3,44,5872|@1
 @7503	@5873	@3	player.showInterruptSource		@851	@5874	@7523:show_interrupt_source	@854	@5875	@7856	@3295,854,830,3628,471,830,5877,975,5064,44,3,44,5878|@1
 @7503	@1957	@3	player.unitDispelOverlayOnHealth		@1925	@1958	@7542:overlay%2Eunitdispeloverlayonhealth	@5357			@3295,1624,1922,5879,1624,1678,830,43,1961,150,1234,5064,44,3,44,5879|@1
-@7503	@5880	@3	player.loadCondShowWhenInjured		@2533	@5881	@7716:loadcondshowwheninjured	@5551			@3295,3170,5049,5882,397,830,1234,1284,5883,150,5064,44,3,44,5882|@640
-@7503	@5884	@3	player.showPowerBar		@215	@2886	@7545:show	@5247			@3295,157,830,157,151,5064,44,3,44,5855|@641
-@7503	@1301	@3			@5088	@1302	@7513:appearance%2Ecooldown-text	@5320	@5080	@7857	@5064,44,8,51,1569,10,904,138,51,1569,226,830,1303,669,3|@531
-@7503	@1301	@3	auras3.perUnit.player.layoutShared.buffShowCooldownText		@1514	@1302	@7532:lane%2Ebuff%2Eshowcooldowntext	@7617	@5080	@7858	@5064,44,8,9,27,15,1304,7,830,1303,669,3,6,5085,44,5161,5887|@642
-@7503	@1301	@3	auras3.perUnit.player.layoutShared.debuffShowCooldownText		@1536	@1302	@7532:lane%2Edebuff%2Eshowcooldowntext	@7619	@5080	@7859	@5064,44,8,9,27,22,1304,21,830,1303,669,3,6,5085,44,5161,5889|@642
+@7503	@5880	@3	player.loadCondShowWhenInjured		@2533	@5881	@7716:loadcondshowwheninjured	@5551			@3295,3170,5049,5882,397,830,1234,1284,5883,150,5064,44,3,44,5882|@641
+@7503	@5884	@3	player.showPowerBar		@215	@2886	@7545:show	@5247			@3295,157,830,157,151,5064,44,3,44,5855|@642
+@7503	@1301	@3			@5088	@1302	@7513:appearance%2Ecooldown-text	@5320	@5080	@7857	@5064,44,8,51,1569,10,904,138,51,1569,226,830,1303,669,3|@532
+@7503	@1301	@3	auras3.perUnit.player.layoutShared.buffShowCooldownText		@1514	@1302	@7532:lane%2Ebuff%2Eshowcooldowntext	@7617	@5080	@7858	@5064,44,8,9,27,15,1304,7,830,1303,669,3,6,5085,44,5161,5887|@643
+@7503	@1301	@3	auras3.perUnit.player.layoutShared.debuffShowCooldownText		@1536	@1302	@7532:lane%2Edebuff%2Eshowcooldowntext	@7619	@5080	@7859	@5064,44,8,9,27,22,1304,21,830,1303,669,3,6,5085,44,5161,5889|@643
 @7503	@7860	@3	general.castbarPlayerShowSpellRank		@3645	@7861	@7523:show_spell_rank	@854	@2059	@7862	@3295,854,830,1310,7863,854,138,5064,44,3,166,7864|@49
 @7503	@1305	@62			@5088	@112	@7513:layout%2Esize	@8	@5080	@7865	@5064,44,8,51,1569,148,112,51,1569,226,62|@1
-@7503	@1305	@62	auras3.perUnit.player.layout.buffGroupIconSize		@1514	@112	@7518:lane%2Ebuff%2Elayout%2Eicon-size	@8	@5080	@7866	@5064,44,8,3295,1519,27,15,148,28,112,7,62,6,5085,44,148,5895|@644
-@7503	@1305	@62	auras3.perUnit.player.layout.debuffGroupIconSize		@1536	@112	@7518:lane%2Edebuff%2Elayout%2Eicon-size	@8	@5080	@7867	@5064,44,8,3295,1519,27,22,148,28,112,21,62,6,5085,44,148,5897|@644
-@7503	@1305	@62	general.castbarPlayerIconSize		@5242	@112	@7523:detail%2Emsuf2_castbar_icon_size	@854	@2059	@7868	@3295,854,5130,5120,854,28,112,5064,44,62,166,7869|@785
-@7503	@1305	@62	general.castbarPlayerSpellNameFontSize		@3645	@112	@7523:detail%2Emsuf2_castbar_spell_size	@854	@2059	@7870	@3295,854,5130,5120,854,1310,112,854,138,5064,44,62,166,7871|@786
-@7503	@1305	@62	general.castbarPlayerTargetNameFontSize		@5127	@112	@7523:detail%2Emsuf2_castbar_target_name_size	@854	@2059	@7872	@3295,854,5130,5120,854,635,975,112,853,635,138,5064,44,62,166,7873|@787
-@7503	@1305	@62	general.castbarPlayerTimeFontSize		@3648	@112	@7523:detail%2Emsuf2_castbar_time_size	@854	@2059	@7874	@3295,854,5130,5120,854,669,112,5064,44,62,166,7875|@788
-@7503	@1305	@62	player.nameFontSize		@5141	@112	@7540:name%2Esize	@138	@2059	@7876	@3295,138,975,112,975,2594,326,112,5064,44,62,44,976|@643
+@7503	@1305	@62	auras3.perUnit.player.layout.buffGroupIconSize		@1514	@112	@7518:lane%2Ebuff%2Elayout%2Eicon-size	@8	@5080	@7866	@5064,44,8,3295,1519,27,15,148,28,112,7,62,6,5085,44,148,5895|@645
+@7503	@1305	@62	auras3.perUnit.player.layout.debuffGroupIconSize		@1536	@112	@7518:lane%2Edebuff%2Elayout%2Eicon-size	@8	@5080	@7867	@5064,44,8,3295,1519,27,22,148,28,112,21,62,6,5085,44,148,5897|@645
+@7503	@1305	@62	general.castbarPlayerIconSize		@5242	@112	@7523:detail%2Emsuf2_castbar_icon_size	@854	@2059	@7868	@3295,854,5130,5120,854,28,112,5064,44,62,166,7869|@786
+@7503	@1305	@62	general.castbarPlayerSpellNameFontSize		@3645	@112	@7523:detail%2Emsuf2_castbar_spell_size	@854	@2059	@7870	@3295,854,5130,5120,854,1310,112,854,138,5064,44,62,166,7871|@787
+@7503	@1305	@62	general.castbarPlayerTargetNameFontSize		@5127	@112	@7523:detail%2Emsuf2_castbar_target_name_size	@854	@2059	@7872	@3295,854,5130,5120,854,635,975,112,853,635,138,5064,44,62,166,7873|@788
+@7503	@1305	@62	general.castbarPlayerTimeFontSize		@3648	@112	@7523:detail%2Emsuf2_castbar_time_size	@854	@2059	@7874	@3295,854,5130,5120,854,669,112,5064,44,62,166,7875|@789
+@7503	@1305	@62	player.nameFontSize		@5141	@112	@7540:name%2Esize	@138	@2059	@7876	@3295,138,975,112,975,2594,326,112,5064,44,62,44,976|@644
 @7503	@1305	@62	player.unitDispelSymbolSize		@1929	@112	@7542:symbol%2Eunitdispelsymbolsize	@5150			@3295,1624,377,5893,1624,28,112,5064,44,62,44,5893|@1
 @7503	@2922	@563	player.portraitSizeMode		@1126	@2923	@7508:portraitsizemode	@1128	@5135	@7877	@3295,1128,2925,112,339,5064,44,563,44,2925|@212
 @7503	@2926	@62	player.portraitSizeOverride		@1126	@2927	@7508:portraitsizeoverride	@1128	@2059	@7878	@3295,1128,1307,112,1306,5064,44,62,44,1307|@1
 @7503	@688	@3	player.powerSmoothFill		@215	@689	@7545:powersmoothfill	@5247			@3295,157,699,157,151,692,315,5064,44,3,44,699|@20
-@7503	@5908	@3	player.loadCondHideSolo		@2533	@2295	@7716:loadcondhidesolo	@5551			@3295,3170,5049,5909,397,2295,5064,44,3,44,5909|@596
-@7503	@5910	@25	auras3.customContainers.perUnit.player.items.1.placed.sortMethod		@5088	@1826	@7513:custom1%2Eordering%2Ebuff-sort-method	@8	@5080	@7879	@5064,44,8,51,1569,5091,1745,15,1746,1828,51,1569,226,1746,251,25,6,5084,5085,44,5086,226,1543,5912|@649
-@7503	@5910	@25	auras3.customContainers.perUnit.player.items.1.placed.sortMethod		@5088	@1826	@7513:custom1%2Eordering%2Edebuff-sort-method	@8	@5080	@7879	@5064,44,8,51,1569,5091,1745,22,1746,1828,51,1569,226,1746,251,25,6,5084,5085,44,5086,226,1543,5912|@649
-@7503	@5910	@25	auras3.customContainers.perUnit.player.items.2.placed.sortMethod		@5093	@1826	@7513:custom2%2Eordering%2Ebuff-sort-method	@8	@5080	@7880	@5064,44,8,51,1569,5095,1745,15,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,44,5086,3119,1543,5912|@649
-@7503	@5910	@25	auras3.customContainers.perUnit.player.items.2.placed.sortMethod		@5093	@1826	@7513:custom2%2Eordering%2Edebuff-sort-method	@8	@5080	@7880	@5064,44,8,51,1569,5095,1745,22,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,44,5086,3119,1543,5912|@649
-@7503	@5910	@25	auras3.customContainers.perUnit.player.items.3.placed.sortMethod		@5096	@1826	@7513:custom3%2Eordering%2Ebuff-sort-method	@8	@5080	@7881	@5064,44,8,51,1569,5098,1745,15,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,44,5086,3120,1543,5912|@649
-@7503	@5910	@25	auras3.customContainers.perUnit.player.items.3.placed.sortMethod		@5096	@1826	@7513:custom3%2Eordering%2Edebuff-sort-method	@8	@5080	@7881	@5064,44,8,51,1569,5098,1745,22,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,44,5086,3120,1543,5912|@649
-@7503	@5910	@25	auras3.customContainers.perUnit.player.items.4.placed.sortMethod		@7516	@1826	@7513:custom4%2Eordering%2Ebuff-sort-method	@8	@5080	@7882	@5064,44,8,51,1569,5083,1745,15,1746,1828,5232,7,1746,251,25,6,5084,5085,44,5086,3121,1543,5912|@789
-@7503	@5910	@25	auras3.perUnit.player.layoutShared.buffSortMethod		@1514	@1826	@7532:lane%2Ebuff%2Eauras3-sort-method	@8	@5080	@7883	@5064,44,8,9,27,15,6,1746,1828,7,1746,251,25,6,5085,44,5161,5917|@650
-@7503	@5910	@25	auras3.perUnit.player.layoutShared.debuffSortMethod		@1536	@1826	@7532:lane%2Edebuff%2Eauras3-sort-method	@8	@5080	@7884	@5064,44,8,9,27,22,6,1746,1828,21,1746,251,25,6,5085,44,5161,5919|@650
+@7503	@5908	@3	player.loadCondHideSolo		@2533	@2295	@7716:loadcondhidesolo	@5551			@3295,3170,5049,5909,397,2295,5064,44,3,44,5909|@597
+@7503	@5910	@25	auras3.customContainers.perUnit.player.items.1.placed.sortMethod		@5088	@1826	@7513:custom1%2Eordering%2Ebuff-sort-method	@8	@5080	@7879	@5064,44,8,51,1569,5091,1745,15,1746,1828,51,1569,226,1746,251,25,6,5084,5085,44,5086,226,1543,5912|@650
+@7503	@5910	@25	auras3.customContainers.perUnit.player.items.1.placed.sortMethod		@5088	@1826	@7513:custom1%2Eordering%2Edebuff-sort-method	@8	@5080	@7879	@5064,44,8,51,1569,5091,1745,22,1746,1828,51,1569,226,1746,251,25,6,5084,5085,44,5086,226,1543,5912|@650
+@7503	@5910	@25	auras3.customContainers.perUnit.player.items.2.placed.sortMethod		@5093	@1826	@7513:custom2%2Eordering%2Ebuff-sort-method	@8	@5080	@7880	@5064,44,8,51,1569,5095,1745,15,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,44,5086,3119,1543,5912|@650
+@7503	@5910	@25	auras3.customContainers.perUnit.player.items.2.placed.sortMethod		@5093	@1826	@7513:custom2%2Eordering%2Edebuff-sort-method	@8	@5080	@7880	@5064,44,8,51,1569,5095,1745,22,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,44,5086,3119,1543,5912|@650
+@7503	@5910	@25	auras3.customContainers.perUnit.player.items.3.placed.sortMethod		@5096	@1826	@7513:custom3%2Eordering%2Ebuff-sort-method	@8	@5080	@7881	@5064,44,8,51,1569,5098,1745,15,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,44,5086,3120,1543,5912|@650
+@7503	@5910	@25	auras3.customContainers.perUnit.player.items.3.placed.sortMethod		@5096	@1826	@7513:custom3%2Eordering%2Edebuff-sort-method	@8	@5080	@7881	@5064,44,8,51,1569,5098,1745,22,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,44,5086,3120,1543,5912|@650
+@7503	@5910	@25	auras3.customContainers.perUnit.player.items.4.placed.sortMethod		@7516	@1826	@7513:custom4%2Eordering%2Ebuff-sort-method	@8	@5080	@7882	@5064,44,8,51,1569,5083,1745,15,1746,1828,5232,7,1746,251,25,6,5084,5085,44,5086,3121,1543,5912|@790
+@7503	@5910	@25	auras3.perUnit.player.layoutShared.buffSortMethod		@1514	@1826	@7532:lane%2Ebuff%2Eauras3-sort-method	@8	@5080	@7883	@5064,44,8,9,27,15,6,1746,1828,7,1746,251,25,6,5085,44,5161,5917|@651
+@7503	@5910	@25	auras3.perUnit.player.layoutShared.debuffSortMethod		@1536	@1826	@7532:lane%2Edebuff%2Eauras3-sort-method	@8	@5080	@7884	@5064,44,8,9,27,22,6,1746,1828,21,1746,251,25,6,5085,44,5161,5919|@651
 @7503	@5920	@25			@5108	@5921	@7520:colortreatment	@5110	@5111	@7885	@5064,44,3295,184,238,5923,184,226,471,224,25|@1
 @7503	@1964	@62	general.castbarPlayerIconSpacing		@5242	@1661	@7523:detail%2Emsuf2_castbar_icon_spacing	@854	@2059	@7886	@3295,854,5130,5120,854,28,1661,5064,44,62,166,7887|@49
 @7503	@1964	@62	player.unitDispelSymbolSpacing		@1929	@1661	@7542:symbol%2Eunitdispelsymbolspacing	@5150			@3295,1624,377,5924,1624,28,1661,5064,44,62,44,5924|@1
-@7503	@1839	@3	auras3.perUnit.player.layoutShared.buffShowStackCount		@1514	@1313	@7532:lane%2Ebuff%2Eshowstackcount	@7533	@5080	@7888	@5064,44,8,9,27,15,1316,7,1314,1315,3,6,5085,44,5161,5928|@564
-@7503	@1839	@3	auras3.perUnit.player.layoutShared.debuffShowStackCount		@1536	@1313	@7532:lane%2Edebuff%2Eshowstackcount	@7537	@5080	@7889	@5064,44,8,9,27,22,1316,21,1314,1315,3,6,5085,44,5161,5930|@564
-@7503	@1845	@62			@5088	@1846	@7513:appearance%2Estackx	@5931	@5080	@7890	@5064,44,8,51,1569,10,1848,51,1569,226,1314,524,62|@531
-@7503	@1852	@62			@5088	@1853	@7513:appearance%2Estacky	@5931	@5080	@7891	@5064,44,8,51,1569,10,1855,51,1569,226,1314,532,62|@531
-@7503	@1859	@25			@5088	@1836	@7513:appearance%2Estack-anchor	@5931	@5080	@7892	@5064,44,8,51,1569,10,1314,139,51,1569,226,25|@531
-@7503	@1312	@3			@5088	@1313	@7513:appearance%2Estack-count	@5931	@5080	@7893	@5064,44,8,51,1569,10,1314,1315,51,1569,226,3|@531
-@7503	@5936	@62			@5088	@5937	@7513:appearance%2Estacksize	@5931	@5080	@7894	@5064,44,8,51,1569,10,1844,51,1569,226,1314,112,62|@531
-@7503	@1320	@3	player.showStanceIndicator		@1320	@1321	@7510:indicator%2Estance	@5072	@5073	@7895	@5064,44,3295,768,833,1321,3,44,1322|@542
+@7503	@1839	@3	auras3.perUnit.player.layoutShared.buffShowStackCount		@1514	@1313	@7532:lane%2Ebuff%2Eshowstackcount	@7533	@5080	@7888	@5064,44,8,9,27,15,1316,7,1314,1315,3,6,5085,44,5161,5928|@565
+@7503	@1839	@3	auras3.perUnit.player.layoutShared.debuffShowStackCount		@1536	@1313	@7532:lane%2Edebuff%2Eshowstackcount	@7537	@5080	@7889	@5064,44,8,9,27,22,1316,21,1314,1315,3,6,5085,44,5161,5930|@565
+@7503	@1845	@62			@5088	@1846	@7513:appearance%2Estackx	@5931	@5080	@7890	@5064,44,8,51,1569,10,1848,51,1569,226,1314,524,62|@532
+@7503	@1852	@62			@5088	@1853	@7513:appearance%2Estacky	@5931	@5080	@7891	@5064,44,8,51,1569,10,1855,51,1569,226,1314,532,62|@532
+@7503	@1859	@25			@5088	@1836	@7513:appearance%2Estack-anchor	@5931	@5080	@7892	@5064,44,8,51,1569,10,1314,139,51,1569,226,25|@532
+@7503	@1312	@3			@5088	@1313	@7513:appearance%2Estack-count	@5931	@5080	@7893	@5064,44,8,51,1569,10,1314,1315,51,1569,226,3|@532
+@7503	@5936	@62			@5088	@5937	@7513:appearance%2Estacksize	@5931	@5080	@7894	@5064,44,8,51,1569,10,1844,51,1569,226,1314,112,62|@532
+@7503	@1320	@3	player.showStanceIndicator		@1320	@1321	@7510:indicator%2Estance	@5072	@5073	@7895	@5064,44,3295,768,833,1321,3,44,1322|@543
 @7503	@809	@1416			@809	@2150	@7510:section	@5072			@5064,44,3295,768,1416,768,811|@1
 @7503	@5939	@25			@5940	@5941	@7510:selector	@768	@2059	@5942	@5064,44,3295,768,1571,768,1530,768,833,1571,25|@1
-@7503	@5959	@3	player.stateIconsTestMode		@5117	@5960	@7510:preview%2Emsuf2_status_test	@5072	@2059	@7896	@5064,44,3295,768,163,5120,768,5122,768,5123,768,833,5122,339,3,44,5124|@513
+@7503	@5959	@3	player.stateIconsTestMode		@5117	@5960	@7510:preview%2Emsuf2_status_test	@5072	@2059	@7896	@5064,44,3295,768,163,5120,768,5122,768,5123,768,833,5122,339,3,44,5124|@514
 @7503	@5962	@32			@5940	@5963	@7510:selected%2Etext_settings	@768	@5073	@5964	@5064,44,3295,768,1546,138,1618,768,1530,768,138,1618,32|@1
-@7503	@5969	@3	player.loadCondHideStealthed		@2533	@5970	@7716:loadcondhidestealthed	@5551			@3295,3170,5049,5971,397,5970,5064,44,3,44,5971|@596
-@7503	@5972	@25	player.unitDispelSymbolStrata		@1929	@3085	@7542:symbol%2Eunitdispelsymbolstrata	@5150			@3295,1624,377,5973,1624,28,3085,5064,44,25,44,5973|@652
-@7503	@1976	@25	player.unitDispelOverlayStyle		@1925	@9	@7542:overlay%2Eunitdispeloverlaystyle	@5357			@3295,1624,1922,5974,1624,1678,9,5064,44,25,44,5974|@653
-@7503	@5975	@25			@5088	@1584	@7513:appearance%2Eswipe-direction	@5320	@5080	@7897	@5064,44,8,51,1569,10,1584,732,51,1569,226,25|@654
-@7503	@1866	@25	auras3.perUnit.player.layoutShared.buffCooldownSwipeReverse		@1514	@1867	@7532:lane%2Ebuff%2Eauras3-cooldown-swipe-direction	@7530	@5080	@7898	@5064,44,8,9,27,15,6,904,1584,732,7,25,6,5085,44,5161,5978|@655
-@7503	@1866	@25	auras3.perUnit.player.layoutShared.debuffCooldownSwipeReverse		@1536	@1867	@7532:lane%2Edebuff%2Eauras3-cooldown-swipe-direction	@7535	@5080	@7899	@5064,44,8,9,27,22,6,904,1584,732,21,25,6,5085,44,5161,5980|@655
+@7503	@5969	@3	player.loadCondHideStealthed		@2533	@5970	@7716:loadcondhidestealthed	@5551			@3295,3170,5049,5971,397,5970,5064,44,3,44,5971|@597
+@7503	@5972	@25	player.unitDispelSymbolStrata		@1929	@3085	@7542:symbol%2Eunitdispelsymbolstrata	@5150			@3295,1624,377,5973,1624,28,3085,5064,44,25,44,5973|@653
+@7503	@1976	@25	player.unitDispelOverlayStyle		@1925	@9	@7542:overlay%2Eunitdispeloverlaystyle	@5357			@3295,1624,1922,5974,1624,1678,9,5064,44,25,44,5974|@654
+@7503	@5975	@25			@5088	@1584	@7513:appearance%2Eswipe-direction	@5320	@5080	@7897	@5064,44,8,51,1569,10,1584,732,51,1569,226,25|@655
+@7503	@1866	@25	auras3.perUnit.player.layoutShared.buffCooldownSwipeReverse		@1514	@1867	@7532:lane%2Ebuff%2Eauras3-cooldown-swipe-direction	@7530	@5080	@7898	@5064,44,8,9,27,15,6,904,1584,732,7,25,6,5085,44,5161,5978|@656
+@7503	@1866	@25	auras3.perUnit.player.layoutShared.debuffCooldownSwipeReverse		@1536	@1867	@7532:lane%2Edebuff%2Eauras3-cooldown-swipe-direction	@7535	@5080	@7899	@5064,44,8,9,27,22,6,904,1584,732,21,25,6,5085,44,5161,5980|@656
 @7503	@700	@3	player.detachedPowerBarSyncClassPower		@215	@701	@7544:power%2Elayout%2Esync	@5247			@115,123,156,157,148,418,157,151,418,269,158,140,124,5064,44,3,44,702|@20
-@7503	@700	@3	player.detachedPowerBarSyncClassPower		@215	@701	@7545:detachedpowerbarsyncclasspower	@5247			@3295,157,702,157,151,418,269,158,140,124,5064,44,3,44,702|@755
-@7503	@5981	@62	auras3.perUnit.player.layout.buffCooldownTextSize		@1514	@724	@7532:lane%2Ebuff%2Ecooldowntextsize	@7530	@5080	@7900	@5064,44,8,9,27,15,908,7,138,112,62,6,5085,44,148,5983|@656
-@7503	@5981	@62	auras3.perUnit.player.layout.buffStackTextSize		@1514	@724	@7532:lane%2Ebuff%2Estacktextsize	@7533	@5080	@7901	@5064,44,8,9,27,15,1319,7,138,112,62,6,5085,44,148,5985|@657
-@7503	@5981	@62	auras3.perUnit.player.layout.debuffCooldownTextSize		@1536	@724	@7532:lane%2Edebuff%2Ecooldowntextsize	@7535	@5080	@7902	@5064,44,8,9,27,22,908,21,138,112,62,6,5085,44,148,5987|@656
-@7503	@5981	@62	auras3.perUnit.player.layout.debuffStackTextSize		@1536	@724	@7532:lane%2Edebuff%2Estacktextsize	@7537	@5080	@7903	@5064,44,8,9,27,22,1319,21,138,112,62,6,5085,44,148,5989|@657
+@7503	@700	@3	player.detachedPowerBarSyncClassPower		@215	@701	@7545:detachedpowerbarsyncclasspower	@5247			@3295,157,702,157,151,418,269,158,140,124,5064,44,3,44,702|@756
+@7503	@5981	@62	auras3.perUnit.player.layout.buffCooldownTextSize		@1514	@724	@7532:lane%2Ebuff%2Ecooldowntextsize	@7530	@5080	@7900	@5064,44,8,9,27,15,908,7,138,112,62,6,5085,44,148,5983|@657
+@7503	@5981	@62	auras3.perUnit.player.layout.buffStackTextSize		@1514	@724	@7532:lane%2Ebuff%2Estacktextsize	@7533	@5080	@7901	@5064,44,8,9,27,15,1319,7,138,112,62,6,5085,44,148,5985|@658
+@7503	@5981	@62	auras3.perUnit.player.layout.debuffCooldownTextSize		@1536	@724	@7532:lane%2Edebuff%2Ecooldowntextsize	@7535	@5080	@7902	@5064,44,8,9,27,22,908,21,138,112,62,6,5085,44,148,5987|@657
+@7503	@5981	@62	auras3.perUnit.player.layout.debuffStackTextSize		@1536	@724	@7532:lane%2Edebuff%2Estacktextsize	@7537	@5080	@7903	@5064,44,8,9,27,22,1319,21,138,112,62,6,5085,44,148,5989|@658
 @7503	@2958	@3	player.detachedPowerBarTextOnBar		@215	@2959	@7545:detachedpowerbartextonbar	@5247			@3295,157,595,157,151,138,43,156,151,5064,44,3,44,595|@1
 @7503	@5990	@25			@5108	@5991	@7520:texture	@5110	@5111	@7904	@5064,44,3295,184,238,184,184,226,184,3422,25|@1
 @7503	@5993	@3			@5108	@5994	@7520:enabled	@5110	@5111	@7905	@5064,44,3295,184,238,232,184,226,3|@1
 @7503	@5996	@25			@5108	@5997	@7520:cropmode	@5110	@5111	@7906	@5064,44,3295,184,238,5999,184,226,184,6000,25|@1
-@7503	@6001	@62			@5088	@81	@7513:effect%2Ethickness	@5298	@5080	@7907	@5064,44,8,51,1569,614,81,51,1569,226,62|@545
-@7503	@1892	@3			@5088	@1814	@7513:appearance%2Etooltip	@5554	@5080	@7908	@5064,44,8,51,1569,10,1814,51,1569,226,3|@658
-@7503	@1892	@3	auras3.perUnit.player.layoutShared.buffShowTooltip		@1514	@1814	@7532:lane%2Ebuff%2Eshowtooltip	@7617	@5080	@7909	@5064,44,8,9,27,15,1813,7,1814,3,6,5085,44,5161,6005|@659
-@7503	@1892	@3	auras3.perUnit.player.layoutShared.debuffShowTooltip		@1536	@1814	@7532:lane%2Edebuff%2Eshowtooltip	@7619	@5080	@7910	@5064,44,8,9,27,22,1813,21,1814,3,6,5085,44,5161,6007|@659
-@7503	@7911	@3			@5088	@7912	@7513:reminder%2Eenchant-main-hand	@7673	@5080	@7913	@5064,44,8,51,1569,5291,7569,7914,7915,51,1569,226,1897,2908,7914,7915,7569,3|@790
-@7503	@7916	@3			@5088	@7917	@7513:reminder%2Eenchant-off-hand	@7673	@5080	@7918	@5064,44,8,51,1569,5291,7569,3213,7915,51,1569,226,1897,2908,3213,7915,7569,3|@791
+@7503	@6001	@62			@5088	@81	@7513:effect%2Ethickness	@5298	@5080	@7907	@5064,44,8,51,1569,614,81,51,1569,226,62|@546
+@7503	@1892	@3			@5088	@1814	@7513:appearance%2Etooltip	@5554	@5080	@7908	@5064,44,8,51,1569,10,1814,51,1569,226,3|@659
+@7503	@1892	@3	auras3.perUnit.player.layoutShared.buffShowTooltip		@1514	@1814	@7532:lane%2Ebuff%2Eshowtooltip	@7617	@5080	@7909	@5064,44,8,9,27,15,1813,7,1814,3,6,5085,44,5161,6005|@660
+@7503	@1892	@3	auras3.perUnit.player.layoutShared.debuffShowTooltip		@1536	@1814	@7532:lane%2Edebuff%2Eshowtooltip	@7619	@5080	@7910	@5064,44,8,9,27,22,1813,21,1814,3,6,5085,44,5161,6007|@660
+@7503	@7911	@3			@5088	@7912	@7513:reminder%2Eenchant-main-hand	@7673	@5080	@7913	@5064,44,8,51,1569,5291,7569,7914,7915,51,1569,226,1897,2908,7914,7915,7569,3|@791
+@7503	@7916	@3			@5088	@7917	@7513:reminder%2Eenchant-off-hand	@7673	@5080	@7918	@5064,44,8,51,1569,5291,7569,3213,7915,51,1569,226,1897,2908,3213,7915,7569,3|@792
 @7503	@7919	@1395	player.unitDispelSymbolX		@1929	@7920	@7794:selection%2Edispel_symbol_offset_x				@5064,44,3295,163,1762,1624,377,525,524,1624,28,4573,1624,377,525,524,1395,44,7921|@1
 @7503	@7922	@1395	player.unitDispelSymbolY		@1929	@7923	@7794:selection%2Edispel_symbol_offset_y				@5064,44,3295,163,1762,1624,377,525,532,1624,28,4573,1624,377,525,532,1395,44,7924|@1
 @7503	@3605	@32			@5108	@2503	@7520:gradient_direction%2Eup	@5110	@5111	@7925	@5064,44,3295,184,238,3457,732,2503,184,226,32|@1
 @7503	@2975	@32	general.enablePlayerCastbar		@851	@2976	@7523:use_msuf	@854	@2059	@7926	@5064,44,3295,854,736,2978,32,166,7927|@90
-@7503	@6014	@3	auras3.customContainers.perUnit.player.items.4.portraitPositionWhenDisabled		@7516	@6015	@7513:player-defensives%2Eportrait-position-when-disabled	@8	@5080	@7928	@5064,44,8,51,1569,44,3276,1128,569,431,6017,5232,7,736,1128,569,2294,1128,4915,3213,3,6,5084,5085,44,5086,3121,6018|@792
-@7503	@1898	@3	auras3.perUnit.player.layoutShared.showBuffs		@1514	@1899	@7518:lane%2Ebuff%2Elayout%2Evisible	@8	@5080	@7929	@5064,44,8,3295,1519,27,15,148,1899,7,3,6,5085,44,5161,6020|@661
-@7503	@1898	@3	auras3.perUnit.player.layoutShared.showDebuffs		@1536	@1899	@7518:lane%2Edebuff%2Elayout%2Evisible	@8	@5080	@7930	@5064,44,8,3295,1519,27,22,148,1899,21,3,6,5085,44,5161,6022|@662
+@7503	@6014	@3	auras3.customContainers.perUnit.player.items.4.portraitPositionWhenDisabled		@7516	@6015	@7513:player-defensives%2Eportrait-position-when-disabled	@8	@5080	@7928	@5064,44,8,51,1569,44,3276,1128,569,431,6017,5232,7,736,1128,569,2294,1128,4915,3213,3,6,5084,5085,44,5086,3121,6018|@793
+@7503	@1898	@3	auras3.perUnit.player.layoutShared.showBuffs		@1514	@1899	@7518:lane%2Ebuff%2Elayout%2Evisible	@8	@5080	@7929	@5064,44,8,3295,1519,27,15,148,1899,7,3,6,5085,44,5161,6020|@662
+@7503	@1898	@3	auras3.perUnit.player.layoutShared.showDebuffs		@1536	@1899	@7518:lane%2Edebuff%2Elayout%2Evisible	@8	@5080	@7930	@5064,44,8,3295,1519,27,22,148,1899,21,3,6,5085,44,5161,6022|@663
 @7503	@741	@62			@5108	@269	@7520:width	@5110	@5111	@7931	@5064,44,3295,184,238,269,184,226,62|@1
-@7503	@6024	@25	general.castbarPlayerSpellNameTruncate		@3645	@6025	@7523:spell_text_width_mode	@854	@2059	@7932	@3295,854,1310,138,269,339,854,138,269,313,5064,44,25,166,7933|@793
-@7503	@744	@25	general.castbarPlayerMatchWidth		@851	@745	@7523:width_mode	@854	@2059	@7934	@3295,854,269,339,5064,44,25,166,7935|@794
+@7503	@6024	@25	general.castbarPlayerSpellNameTruncate		@3645	@6025	@7523:spell_text_width_mode	@854	@2059	@7932	@3295,854,1310,138,269,339,854,138,269,313,5064,44,25,166,7933|@794
+@7503	@744	@25	general.castbarPlayerMatchWidth		@851	@745	@7523:width_mode	@854	@2059	@7934	@3295,854,269,339,5064,44,25,166,7935|@795
 @7503	@3027	@62	player.portraitWidth		@1126	@3028	@7508:portraitwidth	@1128	@2059	@7936	@3295,1128,3030,269,1306,5064,44,62,44,3030|@1
-@7503	@1501	@62	auras3.perUnit.player.layout.buffCooldownTextOffsetX		@1514	@524	@7532:lane%2Ebuff%2Ecooldowntextoffsetx	@7530	@5080	@7937	@5064,44,8,9,27,15,6033,7,524,62,6,5085,44,148,6034|@665
-@7503	@1501	@62	auras3.perUnit.player.layout.buffStackTextOffsetX		@1514	@524	@7532:lane%2Ebuff%2Estacktextoffsetx	@7533	@5080	@7938	@5064,44,8,9,27,15,6036,7,524,62,6,5085,44,148,6037|@666
-@7503	@1501	@62	auras3.perUnit.player.layout.debuffCooldownTextOffsetX		@1536	@524	@7532:lane%2Edebuff%2Ecooldowntextoffsetx	@7535	@5080	@7939	@5064,44,8,9,27,22,6033,21,524,62,6,5085,44,148,6039|@665
-@7503	@1501	@62	auras3.perUnit.player.layout.debuffStackTextOffsetX		@1536	@524	@7532:lane%2Edebuff%2Estacktextoffsetx	@7537	@5080	@7940	@5064,44,8,9,27,22,6036,21,524,62,6,5085,44,148,6041|@666
-@7503	@1508	@62	auras3.perUnit.player.layout.buffCooldownTextOffsetY		@1514	@532	@7532:lane%2Ebuff%2Ecooldowntextoffsety	@7530	@5080	@7941	@5064,44,8,9,27,15,6044,7,532,62,6,5085,44,148,6045|@665
-@7503	@1508	@62	auras3.perUnit.player.layout.buffStackTextOffsetY		@1514	@532	@7532:lane%2Ebuff%2Estacktextoffsety	@7533	@5080	@7942	@5064,44,8,9,27,15,6047,7,532,62,6,5085,44,148,6048|@666
-@7503	@1508	@62	auras3.perUnit.player.layout.debuffCooldownTextOffsetY		@1536	@532	@7532:lane%2Edebuff%2Ecooldowntextoffsety	@7535	@5080	@7943	@5064,44,8,9,27,22,6044,21,532,62,6,5085,44,148,6050|@665
-@7503	@1508	@62	auras3.perUnit.player.layout.debuffStackTextOffsetY		@1536	@532	@7532:lane%2Edebuff%2Estacktextoffsety	@7537	@5080	@7944	@5064,44,8,9,27,22,6047,21,532,62,6,5085,44,148,6052|@666
+@7503	@1501	@62	auras3.perUnit.player.layout.buffCooldownTextOffsetX		@1514	@524	@7532:lane%2Ebuff%2Ecooldowntextoffsetx	@7530	@5080	@7937	@5064,44,8,9,27,15,6033,7,524,62,6,5085,44,148,6034|@666
+@7503	@1501	@62	auras3.perUnit.player.layout.buffStackTextOffsetX		@1514	@524	@7532:lane%2Ebuff%2Estacktextoffsetx	@7533	@5080	@7938	@5064,44,8,9,27,15,6036,7,524,62,6,5085,44,148,6037|@667
+@7503	@1501	@62	auras3.perUnit.player.layout.debuffCooldownTextOffsetX		@1536	@524	@7532:lane%2Edebuff%2Ecooldowntextoffsetx	@7535	@5080	@7939	@5064,44,8,9,27,22,6033,21,524,62,6,5085,44,148,6039|@666
+@7503	@1501	@62	auras3.perUnit.player.layout.debuffStackTextOffsetX		@1536	@524	@7532:lane%2Edebuff%2Estacktextoffsetx	@7537	@5080	@7940	@5064,44,8,9,27,22,6036,21,524,62,6,5085,44,148,6041|@667
+@7503	@1508	@62	auras3.perUnit.player.layout.buffCooldownTextOffsetY		@1514	@532	@7532:lane%2Ebuff%2Ecooldowntextoffsety	@7530	@5080	@7941	@5064,44,8,9,27,15,6044,7,532,62,6,5085,44,148,6045|@666
+@7503	@1508	@62	auras3.perUnit.player.layout.buffStackTextOffsetY		@1514	@532	@7532:lane%2Ebuff%2Estacktextoffsety	@7533	@5080	@7942	@5064,44,8,9,27,15,6047,7,532,62,6,5085,44,148,6048|@667
+@7503	@1508	@62	auras3.perUnit.player.layout.debuffCooldownTextOffsetY		@1536	@532	@7532:lane%2Edebuff%2Ecooldowntextoffsety	@7535	@5080	@7943	@5064,44,8,9,27,22,6044,21,532,62,6,5085,44,148,6050|@666
+@7503	@1508	@62	auras3.perUnit.player.layout.debuffStackTextOffsetY		@1536	@532	@7532:lane%2Edebuff%2Estacktextoffsety	@7537	@5080	@7944	@5064,44,8,9,27,22,6047,21,532,62,6,5085,44,148,6052|@667
 @7503	@3031	@62	player.portraitPanX		@1126	@3032	@7508:portraitpanx	@1128	@2059	@7945	@3295,1128,3034,1707,212,524,5064,44,62,44,3034|@216
 @7503	@3035	@62	player.portraitPanY		@1126	@3036	@7508:portraitpany	@1128	@2059	@7946	@3295,1128,3038,1707,212,532,5064,44,62,44,3038|@216
-@7947	@5060	@3	target.healthTenths		@3609	@5061	@7948:health_tenths	@5062			@5064,635,3295,2270,150,5065,150,151,2429,147,5066,3,635,5067|@510
-@7947	@5068	@3	target.powerTenths		@215	@5068	@7948:power_tenths	@5062			@5064,635,3295,2270,157,5065,157,151,2429,157,5066,3,635,5069|@510
+@7947	@5060	@25	target.healthTenths		@3609	@5061	@7948:health_tenths	@5062			@5064,635,3295,2270,150,5065,150,151,2429,147,5066,25,635,5067|@510
+@7947	@5068	@3	target.powerTenths		@215	@5068	@7948:power_tenths	@5062			@5064,635,3295,2270,157,5065,157,151,2429,157,5066,3,635,5069|@511
 @7947	@2177	@62	target.portraitModelRotation		@1126	@2178	@7950:portraitmodelrotation	@1128	@2059	@7949	@3295,1128,2181,2182,2183,5064,635,62,635,2181|@156
-@7947	@763	@3	target.statusAFKTextEnabled		@763	@765	@7952:indicator%2Estatusafktext	@5072	@5073	@7951	@5064,635,3295,768,833,1984,770,138,3,635,772|@511
-@7947	@788	@3	target.statusAFKTimerEnabled		@788	@789	@7952:indicator%2Estatusafktimer	@5072	@5073	@7953	@5064,635,3295,768,833,1987,770,791,3,635,792|@511
-@7947	@5077	@32	auras3.customContainers.perUnit.target.items.4		@5078	@5079	@7955:custom4%2Edots%2Ecustom-id%2Eadd	@8	@5080	@7954	@5064,635,8,51,1569,5083,3273,51,1403,127,3273,43,635,127,51,1403,32,6,5084,5085,635,5086,3121|@512
-@7947	@5087	@32	auras3.customContainers.perUnit.target.items.1		@5088	@5089	@7955:custom1%2Ewhitelist%2Eadd	@8	@5080	@7956	@5064,635,8,51,1569,5091,5092,127,51,1569,226,127,15,32,6,5084,5085,635,5086,226|@512
-@7947	@5087	@32	auras3.customContainers.perUnit.target.items.2		@5093	@5089	@7955:custom2%2Ewhitelist%2Eadd	@8	@5080	@7957	@5064,635,8,51,1569,5095,5092,127,51,1569,3119,127,15,32,6,5084,5085,635,5086,3119|@512
-@7947	@5087	@32	auras3.customContainers.perUnit.target.items.3		@5096	@5089	@7955:custom3%2Ewhitelist%2Eadd	@8	@5080	@7958	@5064,635,8,51,1569,5098,5092,127,51,1569,3120,127,15,32,6,5084,5085,635,5086,3120|@512
+@7947	@763	@3	target.statusAFKTextEnabled		@763	@765	@7952:indicator%2Estatusafktext	@5072	@5073	@7951	@5064,635,3295,768,833,1984,770,138,3,635,772|@512
+@7947	@788	@3	target.statusAFKTimerEnabled		@788	@789	@7952:indicator%2Estatusafktimer	@5072	@5073	@7953	@5064,635,3295,768,833,1987,770,791,3,635,792|@512
+@7947	@5077	@32	auras3.customContainers.perUnit.target.items.4		@5078	@5079	@7955:custom4%2Edots%2Ecustom-id%2Eadd	@8	@5080	@7954	@5064,635,8,51,1569,5083,3273,51,1403,127,3273,43,635,127,51,1403,32,6,5084,5085,635,5086,3121|@513
+@7947	@5087	@32	auras3.customContainers.perUnit.target.items.1		@5088	@5089	@7955:custom1%2Ewhitelist%2Eadd	@8	@5080	@7956	@5064,635,8,51,1569,5091,5092,127,51,1569,226,127,15,32,6,5084,5085,635,5086,226|@513
+@7947	@5087	@32	auras3.customContainers.perUnit.target.items.2		@5093	@5089	@7955:custom2%2Ewhitelist%2Eadd	@8	@5080	@7957	@5064,635,8,51,1569,5095,5092,127,51,1569,3119,127,15,32,6,5084,5085,635,5086,3119|@513
+@7947	@5087	@32	auras3.customContainers.perUnit.target.items.3		@5096	@5089	@7955:custom3%2Ewhitelist%2Eadd	@8	@5080	@7958	@5064,635,8,51,1569,5098,5092,127,51,1569,3120,127,15,32,6,5084,5085,635,5086,3120|@513
 @7947	@1513	@32		aura_blacklist_add_spell	@5099	@1515	@7959:lane%2Ebuff%2Eblacklist%2Eadd-manual	@8	@5080	@5100	@5064,635,8,3295,1519,27,15,1522,127,273,12,1563,127,51,15,32,12,1522,127,1310|@1
 @7947	@5102	@32		aura_blacklist_add_spell	@5099	@5103	@7959:lane%2Edebuff%2Eblacklist%2Eadd-manual	@8	@5080	@5104	@5064,635,8,3295,1519,27,22,1522,127,273,12,1563,127,3855,22,32,12,1522,127,1310|@1
 @7947	@5105	@32		aura_blacklist_add_preset	@5099	@5106	@7959:lane%2Ebuff%2Eblacklist%2Eadd-preset-set	@8	@5080	@5100	@5064,635,8,3295,1519,27,15,1522,127,588,1557,12,1563,127,2943,1557,32,12,1522,127,588|@1
@@ -14376,278 +14378,278 @@ Search.StaticIndexBlob = [==[
 @7947	@1534	@32		aura_blacklist_add_spell	@5099	@1535	@7959:lane%2Ebuff%2Eblacklist%2Eadd-preset-spell	@8	@5080	@5100	@5064,635,8,3295,1519,27,15,1522,127,588,1310,12,1563,127,1310,32,12,1522,127,1310|@1
 @7947	@1534	@32		aura_blacklist_add_spell	@5099	@1535	@7959:lane%2Edebuff%2Eblacklist%2Eadd-preset-spell	@8	@5080	@5104	@5064,635,8,3295,1519,27,22,1522,127,588,1310,12,1563,127,1310,32,12,1522,127,1310|@1
 @7947	@5107	@3			@5108	@5109	@7961:blendmode	@5110	@5111	@7960	@5064,635,3295,184,238,5114,184,226,5115,507,3|@1
-@7947	@5116	@3	target.stateIconsTestMode		@5117	@5118	@7952:preview%2Emsuf2_status_adv_test	@5072	@2059	@7962	@5064,635,3295,768,163,5120,768,5121,5122,768,5123,123,768,833,5122,339,3,635,5124|@513
-@7947	@2200	@563	target.rangeFadeLayerMode		@2533	@2202	@7963:layer_mode	@5125			@3295,1448,2206,238,339,397,2202,5064,635,563,635,2205|@514
-@7947	@131	@25	general.castbarTargetTargetNameAlign		@5127	@133	@7965:detail%2Emsuf2_castbar_target_name_align	@854	@2059	@7964	@3295,854,5130,5120,854,635,975,5131,853,635,138,133,5064,635,25,166,7966|@795
-@7947	@5133	@3	target.portraitDragonArtwork		@1126	@5134	@7950:portraitdragonartwork	@1128	@5135	@7967	@3295,1128,5137,3624,830,5138,3637,5064,635,3,635,5137|@516
+@7947	@5116	@3	target.stateIconsTestMode		@5117	@5118	@7952:preview%2Emsuf2_status_adv_test	@5072	@2059	@7962	@5064,635,3295,768,163,5120,768,5121,5122,768,5123,123,768,833,5122,339,3,635,5124|@514
+@7947	@2200	@563	target.rangeFadeLayerMode		@2533	@2202	@7963:layer_mode	@5125			@3295,1448,2206,238,339,397,2202,5064,635,563,635,2205|@515
+@7947	@131	@25	general.castbarTargetTargetNameAlign		@5127	@133	@7965:detail%2Emsuf2_castbar_target_name_align	@854	@2059	@7964	@3295,854,5130,5120,854,635,975,5131,853,635,138,133,5064,635,25,166,7966|@796
+@7947	@5133	@3	target.portraitDragonArtwork		@1126	@5134	@7950:portraitdragonartwork	@1128	@5135	@7967	@3295,1128,5137,3624,830,5138,3637,5064,635,3,635,5137|@517
 @7947	@142	@25			@5088	@139	@7955:layout%2Eanchor	@8	@5080	@7968	@5064,635,8,51,1569,148,139,51,1569,226,25|@1
 @7947	@142	@25			@5108	@139	@7961:anchor	@5110	@5111	@7969	@5064,635,3295,184,238,139,184,226,25|@1
-@7947	@142	@25	auras3.perUnit.target.layout.buffAnchor		@1514	@139	@7959:lane%2Ebuff%2Elayout%2Eanchor	@8	@5080	@7970	@5064,635,8,3295,1519,27,15,148,139,7,25,6,5085,635,148,5155|@521
-@7947	@142	@25	auras3.perUnit.target.layout.debuffAnchor		@1536	@139	@7959:lane%2Edebuff%2Elayout%2Eanchor	@8	@5080	@7971	@5064,635,8,3295,1519,27,22,148,139,21,25,6,5085,635,148,5157|@521
-@7947	@142	@25	auras3.perUnit.target.layoutShared.buffCooldownTextAnchor		@1514	@139	@7974:lane%2Ebuff%2Eauras3-cooldown-anchor	@7972	@5080	@7973	@5064,635,8,9,27,15,6,904,139,7,25,6,5085,635,5161,5162|@522
-@7947	@142	@25	auras3.perUnit.target.layoutShared.buffStackCountAnchor		@1514	@139	@7974:lane%2Ebuff%2Estack-anchor	@7975	@5080	@7976	@5064,635,8,9,27,15,1314,139,7,25,6,5085,635,5161,5165|@523
-@7947	@142	@25	auras3.perUnit.target.layoutShared.debuffCooldownTextAnchor		@1536	@139	@7974:lane%2Edebuff%2Eauras3-cooldown-anchor	@7977	@5080	@7978	@5064,635,8,9,27,22,6,904,139,21,25,6,5085,635,5161,5168|@522
-@7947	@142	@25	auras3.perUnit.target.layoutShared.debuffStackCountAnchor		@1536	@139	@7974:lane%2Edebuff%2Estack-anchor	@7979	@5080	@7980	@5064,635,8,9,27,22,1314,139,21,25,6,5085,635,5161,5171|@523
-@7947	@142	@25	target.nameTextAnchor		@5141	@139	@7982:name%2Eanchor	@138	@2059	@7981	@3295,138,975,139,975,2594,326,112,5064,635,25,635,5144|@517
-@7947	@142	@25	target.point		@142	@139	@7983:anchor_point	@5145			@3295,5145,139,259,5064,635,25,635,259|@518
-@7947	@142	@25	target.unitDispelSymbolAnchor		@1929	@139	@7984:symbol%2Eunitdispelsymbolanchor	@5150			@3295,1624,377,5152,1624,28,139,5064,635,25,635,5152|@520
+@7947	@142	@25	auras3.perUnit.target.layout.buffAnchor		@1514	@139	@7959:lane%2Ebuff%2Elayout%2Eanchor	@8	@5080	@7970	@5064,635,8,3295,1519,27,15,148,139,7,25,6,5085,635,148,5155|@522
+@7947	@142	@25	auras3.perUnit.target.layout.debuffAnchor		@1536	@139	@7959:lane%2Edebuff%2Elayout%2Eanchor	@8	@5080	@7971	@5064,635,8,3295,1519,27,22,148,139,21,25,6,5085,635,148,5157|@522
+@7947	@142	@25	auras3.perUnit.target.layoutShared.buffCooldownTextAnchor		@1514	@139	@7974:lane%2Ebuff%2Eauras3-cooldown-anchor	@7972	@5080	@7973	@5064,635,8,9,27,15,6,904,139,7,25,6,5085,635,5161,5162|@523
+@7947	@142	@25	auras3.perUnit.target.layoutShared.buffStackCountAnchor		@1514	@139	@7974:lane%2Ebuff%2Estack-anchor	@7975	@5080	@7976	@5064,635,8,9,27,15,1314,139,7,25,6,5085,635,5161,5165|@524
+@7947	@142	@25	auras3.perUnit.target.layoutShared.debuffCooldownTextAnchor		@1536	@139	@7974:lane%2Edebuff%2Eauras3-cooldown-anchor	@7977	@5080	@7978	@5064,635,8,9,27,22,6,904,139,21,25,6,5085,635,5161,5168|@523
+@7947	@142	@25	auras3.perUnit.target.layoutShared.debuffStackCountAnchor		@1536	@139	@7974:lane%2Edebuff%2Estack-anchor	@7979	@5080	@7980	@5064,635,8,9,27,22,1314,139,21,25,6,5085,635,5161,5171|@524
+@7947	@142	@25	target.nameTextAnchor		@5141	@139	@7982:name%2Eanchor	@138	@2059	@7981	@3295,138,975,139,975,2594,326,112,5064,635,25,635,5144|@518
+@7947	@142	@25	target.point		@142	@139	@7983:anchor_point	@5145			@3295,5145,139,259,5064,635,25,635,259|@519
+@7947	@142	@25	target.unitDispelSymbolAnchor		@1929	@139	@7984:symbol%2Eunitdispelsymbolanchor	@5150			@3295,1624,377,5152,1624,28,139,5064,635,25,635,5152|@521
 @7947	@2220	@1395	target.offsetX		@142	@2221	@7983:offsetx	@5145			@5064,635,3295,5145,2223,139,139,524,1395,635,2223|@80
 @7947	@2224	@1395	target.offsetY		@142	@2225	@7983:offsety	@5145			@5064,635,3295,5145,2227,139,139,532,1395,635,2227|@80
 @7947	@5172	@25			@5108	@5173	@7961:anchortarget	@5110	@5111	@7985	@5064,635,3295,184,238,5175,184,226,139,158,25|@1
 @7947	@5176	@62			@5108	@5177	@7961:motionspeed	@5110	@5111	@7986	@5064,635,3295,184,238,5179,184,226,164,5180,62|@1
 @7947	@5181	@3			@5088	@5182	@7955:filters%2Edispellableany	@8	@5080	@7987	@5064,635,8,51,1569,1690,5184,51,1569,226,5185,5186,252,3|@1
-@7947	@7548	@3	target.showLeaderIcon		@7548	@7549	@7952:indicator%2Eassist	@5072	@5073	@7988	@5064,635,3295,768,833,810,810,28,3,635,1024|@756
-@7947	@2228	@25	target.anchorToUnitframe		@142	@2229	@7983:anchor_to	@5145			@3295,5145,139,158,2232,158,5064,635,25,635,5196|@796
+@7947	@7548	@3	target.showLeaderIcon		@7548	@7549	@7952:indicator%2Eassist	@5072	@5073	@7988	@5064,635,3295,768,833,810,810,28,3,635,1024|@757
+@7947	@2228	@25	target.anchorToUnitframe		@142	@2229	@7983:anchor_to	@5145			@3295,5145,139,158,2232,158,5064,635,25,635,5196|@797
 @7947	@2233	@25	target.portraitDetachedTo		@1126	@2234	@7950:portraitdetachedto	@1128	@2059	@7989	@3295,1128,2236,2232,158,16,259,5064,635,25,635,2236|@162
 @7947	@5198	@25			@5088	@5199	@7955:setup%2Eaura-type	@8	@5080	@7990	@5064,635,8,51,1569,620,12,252,51,1569,226,25|@1
-@7947	@5201	@3	auras3.customContainers.perUnit.target.items.4.autoBlacklistDebuffs		@5078	@5202	@7955:target-dots%2Eauto-blacklist-debuffs	@8	@5080	@7991	@5064,635,8,51,1569,635,3273,1551,1522,21,3273,43,635,1551,1522,1465,21,3,6,5084,5085,635,5086,3121,5204|@526
-@7947	@2004	@62	target.hpBgAlpha		@5205	@183	@7993:hpbgalpha	@2245	@5206	@7992	@3295,2245,2248,151,171,183,5064,635,62,635,2248|@527
-@7947	@2004	@62	target.powerBarBgAlpha		@5205	@183	@7993:powerbarbgalpha	@2245	@5206	@7994	@3295,2245,5210,151,171,183,5064,635,62,635,5210|@528
-@7947	@2249	@25	target.portraitBgColorMode		@1126	@2250	@7950:portraitbgcolormode	@1128	@2059	@7995	@3295,1128,2252,183,224,5064,635,25,635,2252|@529
-@7947	@2253	@62	target.portraitBgAlpha		@1126	@2254	@7950:portraitbgalpha	@1128	@2059	@7996	@3295,1128,5213,183,171,5064,635,62,635,5213|@530
-@7947	@5214	@25			@5088	@5215	@7955:appearance%2Eduration-display	@5216	@5080	@7997	@5064,635,8,51,1569,10,1454,486,51,1569,226,151,486,25|@531
-@7947	@5218	@25			@5088	@5219	@7955:appearance%2Eduration-direction	@5216	@5080	@7998	@5064,635,8,51,1569,10,1454,732,51,1569,226,151,315,25|@531
-@7947	@5221	@62			@5088	@5222	@7955:appearance%2Edurationbarheight	@5216	@5080	@7999	@5064,635,8,51,1569,10,1680,51,1569,226,151,288,62|@532
-@7947	@5224	@25			@5088	@5225	@7955:appearance%2Eduration-position	@5216	@5080	@8000	@5064,635,8,51,1569,10,1454,569,51,1569,226,151,569,25|@531
+@7947	@5201	@3	auras3.customContainers.perUnit.target.items.4.autoBlacklistDebuffs		@5078	@5202	@7955:target-dots%2Eauto-blacklist-debuffs	@8	@5080	@7991	@5064,635,8,51,1569,635,3273,1551,1522,21,3273,43,635,1551,1522,1465,21,3,6,5084,5085,635,5086,3121,5204|@527
+@7947	@2004	@62	target.hpBgAlpha		@5205	@183	@7993:hpbgalpha	@2245	@5206	@7992	@3295,2245,2248,151,171,183,5064,635,62,635,2248|@528
+@7947	@2004	@62	target.powerBarBgAlpha		@5205	@183	@7993:powerbarbgalpha	@2245	@5206	@7994	@3295,2245,5210,151,171,183,5064,635,62,635,5210|@529
+@7947	@2249	@25	target.portraitBgColorMode		@1126	@2250	@7950:portraitbgcolormode	@1128	@2059	@7995	@3295,1128,2252,183,224,5064,635,25,635,2252|@530
+@7947	@2253	@62	target.portraitBgAlpha		@1126	@2254	@7950:portraitbgalpha	@1128	@2059	@7996	@3295,1128,5213,183,171,5064,635,62,635,5213|@531
+@7947	@5214	@25			@5088	@5215	@7955:appearance%2Eduration-display	@5216	@5080	@7997	@5064,635,8,51,1569,10,1454,486,51,1569,226,151,486,25|@532
+@7947	@5218	@25			@5088	@5219	@7955:appearance%2Eduration-direction	@5216	@5080	@7998	@5064,635,8,51,1569,10,1454,732,51,1569,226,151,315,25|@532
+@7947	@5221	@62			@5088	@5222	@7955:appearance%2Edurationbarheight	@5216	@5080	@7999	@5064,635,8,51,1569,10,1680,51,1569,226,151,288,62|@533
+@7947	@5224	@25			@5088	@5225	@7955:appearance%2Eduration-position	@5216	@5080	@8000	@5064,635,8,51,1569,10,1454,569,51,1569,226,151,569,25|@532
 @7947	@5227	@3			@5088	@5228	@7955:filters%2Ebigdefensive	@8	@5080	@8001	@5064,635,8,51,1569,1690,5230,51,1569,226,5231,5232,3|@1
 @7947	@5233	@563	target.portraitBlizzardDirection		@1126	@5234	@7950:portraitblizzarddirection	@1128	@5135	@8002	@5064,635,3295,1128,5236,11,1128,5237,16,732,5238,1995,2170,2024,317,316,472,563,635,5236|@1
 @7947	@2272	@25	target.portraitBorderStyle		@1126	@71	@7950:portraitborderstyle	@1128	@2059	@8003	@3295,1128,2274,71,5064,635,25,635,2274|@170
 @7947	@2275	@25	target.portraitBorderArt		@1126	@2276	@7950:portraitborderart	@1128	@2059	@8004	@3295,1128,2278,71,2279,5064,635,25,635,2278|@171
 @7947	@2280	@25	target.portraitBorderDirection		@1126	@2281	@7950:portraitborderdirection	@1128	@2059	@8005	@3295,1128,2283,71,732,5064,635,25,635,2283|@172
-@7947	@3262	@25	general.castbarTargetIconBorderStyle		@5242	@74	@7965:detail%2Emsuf2_castbar_icon_border_style	@854	@2059	@8006	@3295,854,5130,5120,854,28,71,9,5064,635,25,166,8007|@797
-@7947	@2011	@62	general.castbarTargetIconBorderThickness		@5242	@78	@7965:detail%2Emsuf2_castbar_icon_border_thickness	@854	@2059	@8008	@3295,854,5130,5120,854,28,71,81,5064,635,62,166,8009|@798
+@7947	@3262	@25	general.castbarTargetIconBorderStyle		@5242	@74	@7965:detail%2Emsuf2_castbar_icon_border_style	@854	@2059	@8006	@3295,854,5130,5120,854,28,71,9,5064,635,25,166,8007|@798
+@7947	@2011	@62	general.castbarTargetIconBorderThickness		@5242	@78	@7965:detail%2Emsuf2_castbar_icon_border_thickness	@854	@2059	@8008	@3295,854,5130,5120,854,28,71,81,5064,635,62,166,8009|@799
 @7947	@2011	@62	target.portraitBorderThickness		@1126	@78	@7950:portraitborderthickness	@1128	@2059	@8010	@3295,1128,2288,71,81,5064,635,62,635,2288|@1
 @7947	@2011	@62	target.powerBarBorderThickness		@5246	@78	@8011:powerbarborderthickness	@5247			@3295,157,2286,3392,2594,3523,71,81,5064,635,62,635,2286|@20
 @7947	@1560	@32	menu.auraLists		@1514	@1561	@8012:card				@12,1563,1564,7,15,1522,5064,635,32,56,1565|@1
 @7947	@5252	@3			@5088	@5253	@7955:filters%2Ecancelable	@8	@5080	@8013	@5064,635,8,51,1569,1690,5253,51,1569,226,3|@1
 @7947	@5255	@3	target.portraitCastSpellIcon		@5242	@5256	@7965:portrait_cast_icon	@854	@2059	@8014	@5064,635,3295,854,1128,853,28,854,28,853,1310,28,1174,1128,3,635,2894|@1
-@7947	@5255	@3	target.portraitCastSpellIcon		@5242	@5256	@7950:portraitcastspellicon	@854	@2059	@8014	@5064,635,3295,1128,2894,854,28,853,1310,28,1174,1128,3,635,2894|@535
-@7947	@5258	@25	general.castbarTargetGlowMode		@851	@5259	@7965:detail%2Emsuf2_castbar_glow_mode	@854	@2059	@8015	@3295,854,5130,5120,854,507,339,5064,635,25,166,8016|@799
+@7947	@5255	@3	target.portraitCastSpellIcon		@5242	@5256	@7950:portraitcastspellicon	@854	@2059	@8014	@5064,635,3295,1128,2894,854,28,853,1310,28,1174,1128,3,635,2894|@536
+@7947	@5258	@25	general.castbarTargetGlowMode		@851	@5259	@7965:detail%2Emsuf2_castbar_glow_mode	@854	@2059	@8015	@3295,854,5130,5120,854,507,339,5064,635,25,166,8016|@800
 @7947	@5262	@563			@857	@5263	@7982:hp%2Eslot%2Eabsorb	@138	@2059	@8017	@5064,635,3295,138,147,213,2197,150,138,212,2197,563|@1
-@7947	@859	@62			@857	@860	@7982:hp%2Eslot%2Esize	@138	@2059	@8018	@5064,635,3295,138,147,213,112,150,138,212,326,112,62|@537
-@7947	@859	@62			@5266	@860	@7982:power%2Eslot%2Esize	@138	@2059	@8019	@5064,635,3295,138,157,213,112,157,138,212,326,112,62|@537
-@7947	@5268	@25			@857	@5269	@7982:hp%2Eslot%2Emode	@138	@2059	@8020	@5064,635,3295,138,147,213,339,150,138,212,147,653,5271,25|@538
-@7947	@5272	@3			@857	@5273	@7982:hp%2Eslot%2Ehide_percent	@138	@2059	@8021	@5064,635,3295,138,147,213,14,376,150,138,212,14,378,3|@539
-@7947	@5272	@3			@5266	@5273	@7982:power%2Eslot%2Ehide_percent	@138	@2059	@8022	@5064,635,3295,138,157,213,14,376,157,138,212,14,378,3|@539
-@7947	@5276	@25			@5266	@5277	@7982:power%2Eslot%2Emode	@138	@2059	@8023	@5064,635,3295,138,157,213,339,157,138,212,157,653,5271,25|@538
-@7947	@5279	@3			@5108	@5280	@7961:healthlowalphaenabled	@5110	@5111	@8024	@5064,635,3295,184,238,5282,184,226,223,171,1284,222,3|@540
-@7947	@2296	@3	target.powerChunkedFill		@215	@2297	@8011:powerchunkedfill	@5247			@3295,157,2299,157,151,2300,157,2301,5064,635,3,635,2299|@541
-@7947	@866	@3	target.showClassTextIndicator		@866	@867	@7952:indicator%2Eclasstext	@5072	@5073	@8025	@5064,635,3295,768,833,5284,140,138,3,635,868|@542
+@7947	@859	@62			@857	@860	@7982:hp%2Eslot%2Esize	@138	@2059	@8018	@5064,635,3295,138,147,213,112,150,138,212,326,112,62|@538
+@7947	@859	@62			@5266	@860	@7982:power%2Eslot%2Esize	@138	@2059	@8019	@5064,635,3295,138,157,213,112,157,138,212,326,112,62|@538
+@7947	@5268	@25			@857	@5269	@7982:hp%2Eslot%2Emode	@138	@2059	@8020	@5064,635,3295,138,147,213,339,150,138,212,147,653,5271,25|@539
+@7947	@5272	@3			@857	@5273	@7982:hp%2Eslot%2Ehide_percent	@138	@2059	@8021	@5064,635,3295,138,147,213,14,376,150,138,212,14,378,3|@540
+@7947	@5272	@3			@5266	@5273	@7982:power%2Eslot%2Ehide_percent	@138	@2059	@8022	@5064,635,3295,138,157,213,14,376,157,138,212,14,378,3|@540
+@7947	@5276	@25			@5266	@5277	@7982:power%2Eslot%2Emode	@138	@2059	@8023	@5064,635,3295,138,157,213,339,157,138,212,157,653,5271,25|@539
+@7947	@5279	@3			@5108	@5280	@7961:healthlowalphaenabled	@5110	@5111	@8024	@5064,635,3295,184,238,5282,184,226,223,171,1284,222,3|@541
+@7947	@2296	@3	target.powerChunkedFill		@215	@2297	@8011:powerchunkedfill	@5247			@3295,157,2299,157,151,2300,157,2301,5064,635,3,635,2299|@542
+@7947	@866	@3	target.showClassTextIndicator		@866	@867	@7952:indicator%2Eclasstext	@5072	@5073	@8025	@5064,635,3295,768,833,5284,140,138,3,635,868|@543
 @7947	@2302	@25	target.portraitClassStyle		@1126	@2303	@7950:portraitclassstyle	@1128	@2059	@8026	@3295,1128,2305,140,1128,9,5064,635,25,635,2305|@175
-@7947	@2306	@32	target.anchorFrameName		@142	@2307	@7983:custom%2Eclear	@5145			@5064,635,3295,5145,51,2307,139,32,635,5286|@543
-@7947	@5287	@3			@5088	@5288	@7955:reminder%2Eclick-cast	@5289	@5080	@8027	@5064,635,8,51,1569,5291,1409,853,51,1569,226,1409,2908,28,158,853,2908,1310,3|@544
+@7947	@2306	@32	target.anchorFrameName		@142	@2307	@7983:custom%2Eclear	@5145			@5064,635,3295,5145,51,2307,139,32,635,5286|@544
+@7947	@5287	@3			@5088	@5288	@7955:reminder%2Eclick-cast	@5289	@5080	@8027	@5064,635,8,51,1569,5291,1409,853,51,1569,226,1409,2908,28,158,853,2908,1310,3|@545
 @7947	@2315	@3	target.portraitClickable		@1126	@2316	@7950:portraitclickable	@1128	@5135	@8028	@3295,1128,2318,2319,1128,5064,635,3,635,2318|@1
 @7947	@5293	@3			@5108	@5294	@7961:roundedclip	@5110	@5111	@8029	@5064,635,3295,184,238,5296,184,226,5297,158,3430,16,3|@1
-@7947	@4146	@224			@5088	@224	@7955:effect%2Ecolor	@5298	@5080	@8030	@5064,635,8,51,1569,614,224,51,1569,226|@545
-@7947	@5300	@25			@5108	@5301	@7961:healthabovemode	@5110	@5111	@8031	@5064,635,3295,184,238,5303,184,226,224,2907,222,25|@546
-@7947	@5304	@25			@5108	@5305	@7961:colormode	@5110	@5111	@8032	@5064,635,3295,184,238,5307,184,226,224,339,25|@547
-@7947	@884	@3	target.showCombatStateIndicator		@884	@400	@7952:indicator%2Estatuscombat	@5072	@5073	@8033	@5064,635,3295,768,833,7611,400,3,635,885|@763
-@7947	@7612	@25			@884	@7613	@7952:selected%2Esymbol	@5072	@5797	@8034	@5064,635,3295,768,1546,377,400,400,377,25|@625
+@7947	@4146	@224			@5088	@224	@7955:effect%2Ecolor	@5298	@5080	@8030	@5064,635,8,51,1569,614,224,51,1569,226|@546
+@7947	@5300	@25			@5108	@5301	@7961:healthabovemode	@5110	@5111	@8031	@5064,635,3295,184,238,5303,184,226,224,2907,222,25|@547
+@7947	@5304	@25			@5108	@5305	@7961:colormode	@5110	@5111	@8032	@5064,635,3295,184,238,5307,184,226,224,339,25|@548
+@7947	@884	@3	target.showCombatStateIndicator		@884	@400	@7952:indicator%2Estatuscombat	@5072	@5073	@8033	@5064,635,3295,768,833,7611,400,3,635,885|@764
+@7947	@7612	@25			@884	@7613	@7952:selected%2Esymbol	@5072	@5797	@8034	@5064,635,3295,768,1546,377,400,400,377,25|@626
 @7947	@5308	@25			@5108	@5309	@7961:combat_state	@5110	@5111	@8035	@5064,635,3295,184,238,400,301,184,226,25|@1
 @7947	@5311	@1395			@5088	@5312	@7955:setup%2Ename	@8	@5080	@8036	@5064,635,8,51,1569,620,975,51,1569,226,1569,975,1395|@1
-@7947	@1580	@3	auras3.perUnit.target.layoutShared.buffShowCooldownSwipe		@1514	@1581	@7974:lane%2Ebuff%2Eshowcooldownswipe	@8037	@5080	@8038	@5064,635,8,9,27,15,1583,7,904,1584,3,6,5085,635,5161,5316|@548
-@7947	@1580	@3	auras3.perUnit.target.layoutShared.debuffShowCooldownSwipe		@1536	@1581	@7974:lane%2Edebuff%2Eshowcooldownswipe	@8039	@5080	@8040	@5064,635,8,9,27,22,1583,21,904,1584,3,6,5085,635,5161,5319|@548
-@7947	@1588	@62			@5088	@1589	@7955:appearance%2Ecooldownx	@5320	@5080	@8041	@5064,635,8,51,1569,10,1593,51,1569,226,904,524,62|@531
-@7947	@1599	@62			@5088	@1600	@7955:appearance%2Ecooldowny	@5320	@5080	@8042	@5064,635,8,51,1569,10,1602,51,1569,226,904,532,62|@531
-@7947	@901	@25			@5088	@903	@7955:appearance%2Ecooldown-anchor	@5320	@5080	@8043	@5064,635,8,51,1569,10,904,139,51,1569,226,25|@531
-@7947	@5324	@62			@5088	@5325	@7955:appearance%2Ecooldownsize	@5320	@5080	@8044	@5064,635,8,51,1569,10,1579,51,1569,226,904,112,62|@531
-@7947	@5327	@3			@5088	@1581	@7955:appearance%2Ecooldown-swipe	@5320	@5080	@8045	@5064,635,8,51,1569,10,904,1584,51,1569,226,3|@531
-@7947	@5329	@3	auras3.customContainers.perUnit.target.items.4.portraitCooldownText		@5078	@5330	@7955:target-dots%2Eportrait-cooldown-text	@8	@5080	@8046	@5064,635,8,51,1569,635,3273,1128,904,138,3273,43,635,904,138,43,1128,3,6,5084,5085,635,5086,3121,5332|@549
+@7947	@1580	@3	auras3.perUnit.target.layoutShared.buffShowCooldownSwipe		@1514	@1581	@7974:lane%2Ebuff%2Eshowcooldownswipe	@8037	@5080	@8038	@5064,635,8,9,27,15,1583,7,904,1584,3,6,5085,635,5161,5316|@549
+@7947	@1580	@3	auras3.perUnit.target.layoutShared.debuffShowCooldownSwipe		@1536	@1581	@7974:lane%2Edebuff%2Eshowcooldownswipe	@8039	@5080	@8040	@5064,635,8,9,27,22,1583,21,904,1584,3,6,5085,635,5161,5319|@549
+@7947	@1588	@62			@5088	@1589	@7955:appearance%2Ecooldownx	@5320	@5080	@8041	@5064,635,8,51,1569,10,1593,51,1569,226,904,524,62|@532
+@7947	@1599	@62			@5088	@1600	@7955:appearance%2Ecooldowny	@5320	@5080	@8042	@5064,635,8,51,1569,10,1602,51,1569,226,904,532,62|@532
+@7947	@901	@25			@5088	@903	@7955:appearance%2Ecooldown-anchor	@5320	@5080	@8043	@5064,635,8,51,1569,10,904,139,51,1569,226,25|@532
+@7947	@5324	@62			@5088	@5325	@7955:appearance%2Ecooldownsize	@5320	@5080	@8044	@5064,635,8,51,1569,10,1579,51,1569,226,904,112,62|@532
+@7947	@5327	@3			@5088	@1581	@7955:appearance%2Ecooldown-swipe	@5320	@5080	@8045	@5064,635,8,51,1569,10,904,1584,51,1569,226,3|@532
+@7947	@5329	@3	auras3.customContainers.perUnit.target.items.4.portraitCooldownText		@5078	@5330	@7955:target-dots%2Eportrait-cooldown-text	@8	@5080	@8046	@5064,635,8,51,1569,635,3273,1128,904,138,3273,43,635,904,138,43,1128,3,6,5084,5085,635,5086,3121,5332|@550
 @7947	@5333	@32			@5334	@5335	@8047:open				@3462,5064,635,3295,1617,35,1617,158,1618,32|@1
 @7947	@5337	@3			@5088	@5338	@7955:filters%2Ecrowdcontrol	@8	@5080	@8048	@5064,635,8,51,1569,1690,5340,51,1569,226,5341,5342,3|@1
 @7947	@5343	@3			@5108	@5344	@7961:current_target_only	@5110	@5111	@8049	@5064,635,3295,184,238,1961,635,1234,184,226,3|@1
-@7947	@2327	@1395	target.anchorFrameName		@142	@2328	@7983:custom%2Evalue	@5145			@5064,635,3295,5145,51,653,139,51,139,16,1395,635,5286|@550
-@7947	@8050	@1395	targettarget.totInlineCustomSeparator		@564	@8051	@8053:custom_separator	@8052			@3295,8054,138,51,673,138,9,5064,635,1395,5958,8055|@800
+@7947	@2327	@1395	target.anchorFrameName		@142	@2328	@7983:custom%2Evalue	@5145			@5064,635,3295,5145,51,653,139,51,139,16,1395,635,5286|@551
+@7947	@8050	@1395	targettarget.totInlineCustomSeparator		@564	@8051	@8053:custom_separator	@8052			@3295,8054,138,51,673,138,9,5064,635,1395,5958,8055|@801
 @7947	@5346	@1395			@5108	@5347	@7961:customtexturepath	@5110	@5111	@8056	@5064,635,3295,184,238,5349,184,226,51,184,5350,1395|@1
-@7947	@909	@3	target.statusDNDTextEnabled		@909	@910	@7952:indicator%2Estatusdndtext	@5072	@5073	@8057	@5064,635,3295,768,833,2055,912,138,3,635,913|@511
-@7947	@929	@3	target.statusDeadTextEnabled		@929	@930	@7952:indicator%2Estatustext	@5072	@5073	@8058	@5064,635,3295,768,833,2065,931,932,138,3,635,933|@511
-@7947	@949	@3	target.healthTextDecimals		@857	@950	@7982:hp%2Edecimals	@138	@2059	@8059	@3295,138,147,951,150,138,952,376,5064,635,3,635,953|@551
-@7947	@275	@25	target.hpTextSeparator		@857	@276	@7982:hp%2Eseparator	@138	@2059	@8060	@3295,138,147,673,150,138,276,5064,635,25,635,5355|@552
-@7947	@275	@25	target.powerTextSeparator		@5266	@276	@7982:power%2Eseparator	@138	@2059	@8061	@3295,138,157,673,157,138,276,5064,635,25,635,283|@552
+@7947	@909	@3	target.statusDNDTextEnabled		@909	@910	@7952:indicator%2Estatusdndtext	@5072	@5073	@8057	@5064,635,3295,768,833,2055,912,138,3,635,913|@512
+@7947	@929	@3	target.statusDeadTextEnabled		@929	@930	@7952:indicator%2Estatustext	@5072	@5073	@8058	@5064,635,3295,768,833,2065,931,932,138,3,635,933|@512
+@7947	@949	@3	target.healthTextDecimals		@857	@950	@7982:hp%2Edecimals	@138	@2059	@8059	@3295,138,147,951,150,138,952,376,5064,635,3,635,953|@552
+@7947	@275	@25	target.hpTextSeparator		@857	@276	@7982:hp%2Eseparator	@138	@2059	@8060	@3295,138,147,673,150,138,276,5064,635,25,635,5355|@553
+@7947	@275	@25	target.powerTextSeparator		@5266	@276	@7982:power%2Eseparator	@138	@2059	@8061	@3295,138,157,673,157,138,276,5064,635,25,635,283|@553
 @7947	@2354	@3	target.powerBarDetached		@215	@2355	@8011:detached	@5247			@3295,157,156,157,151,2357,1465,16,5064,635,3,635,293|@20
 @7947	@2358	@62	target.detachedPowerBarHeight		@215	@2359	@8011:detachedpowerbarheight	@5247			@3295,157,289,157,151,156,151,288,5064,635,62,635,289|@1
-@7947	@2361	@62	target.detachedPowerBarFrameLevelOffset		@215	@2362	@8011:detachedpowerbarframeleveloffset	@5247			@3295,157,557,157,151,156,151,238,1650,1651,5064,635,62,635,557|@553
+@7947	@2361	@62	target.detachedPowerBarFrameLevelOffset		@215	@2362	@8011:detachedpowerbarframeleveloffset	@5247			@3295,157,557,157,151,156,151,238,1650,1651,5064,635,62,635,557|@554
 @7947	@2364	@62	target.detachedPowerBarWidth		@215	@2365	@8011:detachedpowerbarwidth	@5247			@3295,157,606,157,151,156,151,269,5064,635,62,635,606|@1
-@7947	@1917	@25	target.unitDispelOverlayTrigger		@1925	@1919	@7984:overlay%2Eunitdispeloverlaytrigger	@5357			@3295,1624,1922,5358,1624,1678,1919,5064,635,25,635,5358|@554
-@7947	@1917	@25	target.unitDispelSymbolTrigger		@1929	@1919	@7984:symbol%2Eunitdispelsymboltrigger	@5150			@3295,1624,377,5359,1624,28,1919,5064,635,25,635,5359|@554
+@7947	@1917	@25	target.unitDispelOverlayTrigger		@1925	@1919	@7984:overlay%2Eunitdispeloverlaytrigger	@5357			@3295,1624,1922,5358,1624,1678,1919,5064,635,25,635,5358|@555
+@7947	@1917	@25	target.unitDispelSymbolTrigger		@1929	@1919	@7984:symbol%2Eunitdispelsymboltrigger	@5150			@3295,1624,377,5359,1624,28,1919,5064,635,25,635,5359|@555
 @7947	@1925	@3	target.unitDispelOverlayEnabled		@1925	@1926	@7984:overlay%2Eenabled	@5357			@3295,1624,1922,232,1624,1678,5064,635,3,635,5360|@132
-@7947	@1929	@3	target.unitDispelSymbolEnabled		@1929	@1930	@7984:symbol%2Eenabled	@5150			@3295,1624,377,232,1624,28,5064,635,3,635,5361|@555
-@7947	@1619	@25			@5078	@1621	@7955:appearance%2Edispel-type-border	@5362	@5080	@8062	@5064,635,8,51,1569,10,1624,252,71,3273,43,635,25|@556
-@7947	@1619	@25	auras3.perUnit.target.layoutShared.debuffTypeBorderMode		@1536	@1621	@7974:lane%2Edebuff%2Eauras3-debuff-type-border-mode	@8039	@5080	@8063	@5064,635,8,9,27,22,6,22,252,71,339,21,1624,252,71,25,6,5085,635,5161,5365|@557
+@7947	@1929	@3	target.unitDispelSymbolEnabled		@1929	@1930	@7984:symbol%2Eenabled	@5150			@3295,1624,377,232,1624,28,5064,635,3,635,5361|@556
+@7947	@1619	@25			@5078	@1621	@7955:appearance%2Edispel-type-border	@5362	@5080	@8062	@5064,635,8,51,1569,10,1624,252,71,3273,43,635,25|@557
+@7947	@1619	@25	auras3.perUnit.target.layoutShared.debuffTypeBorderMode		@1536	@1621	@7974:lane%2Edebuff%2Eauras3-debuff-type-border-mode	@8039	@5080	@8063	@5064,635,8,9,27,22,6,22,252,71,339,21,1624,252,71,25,6,5085,635,5161,5365|@558
 @7947	@1625	@25			@5088	@486	@7955:reminder%2Eenabled	@8	@5080	@8064	@5064,635,8,51,1569,5291,232,51,1569,226,486,25|@1
-@7947	@1625	@25	auras3.perUnit.target.layoutShared.buffDurationBarDisplay		@1514	@486	@7974:lane%2Ebuff%2Eauras3-duration-bar-display	@8065	@5080	@8066	@5064,635,8,9,27,15,6,1454,151,486,7,25,6,5085,635,5161,5369|@558
-@7947	@1625	@25	auras3.perUnit.target.layoutShared.debuffDurationBarDisplay		@1536	@486	@7974:lane%2Edebuff%2Eauras3-duration-bar-display	@8067	@5080	@8068	@5064,635,8,9,27,22,6,1454,151,486,21,25,6,5085,635,5161,5372|@558
-@7947	@5373	@3	auras3.customContainers.perUnit.target.items.4.portraitIcon		@5078	@5374	@7955:target-dots%2Eportrait-icon	@8	@5080	@8069	@5064,635,8,51,1569,635,3273,1128,28,3273,43,635,3273,225,1128,569,3,6,5084,5085,635,5086,3121,5376|@559
+@7947	@1625	@25	auras3.perUnit.target.layoutShared.buffDurationBarDisplay		@1514	@486	@7974:lane%2Ebuff%2Eauras3-duration-bar-display	@8065	@5080	@8066	@5064,635,8,9,27,15,6,1454,151,486,7,25,6,5085,635,5161,5369|@559
+@7947	@1625	@25	auras3.perUnit.target.layoutShared.debuffDurationBarDisplay		@1536	@486	@7974:lane%2Edebuff%2Eauras3-duration-bar-display	@8067	@5080	@8068	@5064,635,8,9,27,22,6,1454,151,486,21,25,6,5085,635,5161,5372|@559
+@7947	@5373	@3	auras3.customContainers.perUnit.target.items.4.portraitIcon		@5078	@5374	@7955:target-dots%2Eportrait-icon	@8	@5080	@8069	@5064,635,8,51,1569,635,3273,1128,28,3273,43,635,3273,225,1128,569,3,6,5084,5085,635,5086,3121,5376|@560
 @7947	@3456	@32			@5108	@2496	@7961:gradient_direction%2Edown	@5110	@5111	@8070	@5064,635,3295,184,238,3457,732,2496,184,226,32|@1
-@7947	@5378	@25	target.portraitDragonLayer		@1126	@5379	@7950:portraitdragonlayer	@1128	@5135	@8071	@3295,1128,5381,5138,5382,657,5064,635,25,635,5381|@560
-@7947	@5383	@62	target.portraitDragonX		@1126	@5384	@7950:portraitdragonx	@1128	@5135	@8072	@3295,1128,5386,5138,2560,3044,5064,635,62,635,5386|@561
+@7947	@5378	@25	target.portraitDragonLayer		@1126	@5379	@7950:portraitdragonlayer	@1128	@5135	@8071	@3295,1128,5381,5138,5382,657,5064,635,25,635,5381|@561
+@7947	@5383	@62	target.portraitDragonX		@1126	@5384	@7950:portraitdragonx	@1128	@5135	@8072	@3295,1128,5386,5138,2560,3044,5064,635,62,635,5386|@562
 @7947	@5387	@62	target.portraitDragonLevel		@1126	@5388	@7950:portraitdragonlevel	@1128	@5135	@8073	@3295,1128,5390,5138,237,2907,1128,5064,635,62,635,5390|@1
-@7947	@5391	@62	target.portraitDragonScale		@1126	@5392	@7950:portraitdragonscale	@1128	@5135	@8074	@3295,1128,5394,5138,112,5064,635,62,635,5394|@562
-@7947	@5395	@62	target.portraitDragonY		@1126	@5396	@7950:portraitdragony	@1128	@5135	@8075	@3295,1128,5398,5138,2999,3044,5064,635,62,635,5398|@563
-@7947	@1637	@3	auras3.perUnit.target.layoutShared.buffShowDurationBar		@1514	@1638	@7974:lane%2Ebuff%2Eshowdurationbar	@8065	@5080	@8076	@5064,635,8,9,27,15,1640,7,1454,151,3,6,5085,635,5161,5400|@564
-@7947	@1637	@3	auras3.perUnit.target.layoutShared.debuffShowDurationBar		@1536	@1638	@7974:lane%2Edebuff%2Eshowdurationbar	@8067	@5080	@8077	@5064,635,8,9,27,22,1640,21,1454,151,3,6,5085,635,5161,5402|@564
-@7947	@5403	@3			@5088	@1638	@7955:appearance%2Eduration-bar	@5216	@5080	@8078	@5064,635,8,51,1569,10,1454,151,51,1569,226,3|@531
+@7947	@5391	@62	target.portraitDragonScale		@1126	@5392	@7950:portraitdragonscale	@1128	@5135	@8074	@3295,1128,5394,5138,112,5064,635,62,635,5394|@563
+@7947	@5395	@62	target.portraitDragonY		@1126	@5396	@7950:portraitdragony	@1128	@5135	@8075	@3295,1128,5398,5138,2999,3044,5064,635,62,635,5398|@564
+@7947	@1637	@3	auras3.perUnit.target.layoutShared.buffShowDurationBar		@1514	@1638	@7974:lane%2Ebuff%2Eshowdurationbar	@8065	@5080	@8076	@5064,635,8,9,27,15,1640,7,1454,151,3,6,5085,635,5161,5400|@565
+@7947	@1637	@3	auras3.perUnit.target.layoutShared.debuffShowDurationBar		@1536	@1638	@7974:lane%2Edebuff%2Eshowdurationbar	@8067	@5080	@8077	@5064,635,8,9,27,22,1640,21,1454,151,3,6,5085,635,5161,5402|@565
+@7947	@5403	@3			@5088	@1638	@7955:appearance%2Eduration-bar	@5216	@5080	@8078	@5064,635,8,51,1569,10,1454,151,51,1569,226,3|@532
 @7947	@5405	@62			@5108	@5406	@7961:edgesoftness	@5110	@5111	@8079	@5064,635,3295,184,238,5408,184,226,1971,2783,62|@1
-@7947	@1647	@25			@5088	@614	@7955:effect%2Etype	@5298	@5080	@8080	@5064,635,8,51,1569,614,252,51,1569,226,25|@545
+@7947	@1647	@25			@5088	@614	@7955:effect%2Etype	@5298	@5080	@8080	@5064,635,8,51,1569,614,252,51,1569,226,25|@546
 @7947	@5410	@62			@5108	@5411	@7961:motionstrength	@5110	@5111	@8081	@5064,635,3295,184,238,5413,184,226,614,3288,62|@1
-@7947	@954	@3	target.showEliteIcon		@954	@955	@7952:indicator%2Eeliteicon	@5072	@5073	@8082	@5064,635,3295,768,833,6197,956,957,3,635,958|@672
-@7947	@5414	@3	target.portraitBlizzardElite		@1126	@5415	@7950:portraitblizzardelite	@1128	@5135	@8083	@3295,1128,5417,956,2594,957,5138,5064,635,3,635,5417|@565
+@7947	@954	@3	target.showEliteIcon		@954	@955	@7952:indicator%2Eeliteicon	@5072	@5073	@8082	@5064,635,3295,768,833,6197,956,957,3,635,958|@673
+@7947	@5414	@3	target.portraitBlizzardElite		@1126	@5415	@7950:portraitblizzardelite	@1128	@5135	@8083	@3295,1128,5417,956,2594,957,5138,5064,635,3,635,5417|@566
 @7947	@2368	@3	target.embedPowerBarIntoHealth		@215	@2369	@8011:embedpowerbarintohealth	@5247			@3295,157,2371,157,151,2372,2373,150,5064,635,3,635,2371|@20
-@7947	@2374	@32	target.enabled		@5188	@1447	@7948:enable_now	@5062			@5064,635,3295,2270,1447,2979,2192,16,32,635,232|@566
-@7947	@2374	@3	general.castbarTargetShowIcon		@5242	@1447	@7965:feature%2Emsuf2_castbar_icon	@854	@2059	@8084	@3295,854,5419,5120,854,28,1447,5064,635,3,166,8085|@801
-@7947	@2374	@3	general.castbarTargetShowSpellName		@3645	@1447	@7965:feature%2Emsuf2_castbar_text	@854	@2059	@8086	@3295,854,5419,5120,854,138,1447,5064,635,3,166,8087|@802
+@7947	@2374	@32	target.enabled		@5188	@1447	@7948:enable_now	@5062			@5064,635,3295,2270,1447,2979,2192,16,32,635,232|@567
+@7947	@2374	@3	general.castbarTargetShowIcon		@5242	@1447	@7965:feature%2Emsuf2_castbar_icon	@854	@2059	@8084	@3295,854,5419,5120,854,28,1447,5064,635,3,166,8085|@802
+@7947	@2374	@3	general.castbarTargetShowSpellName		@3645	@1447	@7965:feature%2Emsuf2_castbar_text	@854	@2059	@8086	@3295,854,5419,5120,854,138,1447,5064,635,3,166,8087|@803
 @7947	@2374	@3	general.castbarTargetShowTargetName		@5127	@1447	@7965:show_target_name	@854	@2059	@8088	@3295,854,830,635,975,853,635,138,1447,5064,635,3,166,8089|@1
-@7947	@2374	@3	general.showTargetCastTime		@3648	@1447	@7965:feature%2Emsuf2_castbar_time	@854	@2059	@8090	@3295,854,5419,5120,854,669,1447,5064,635,3,166,8091|@803
-@7947	@2374	@3	target.enabled		@5188	@1447	@7948:enabled	@5062			@3295,2270,232,2192,16,1447,5064,635,3,635,232|@567
-@7947	@5427	@3	general.castbarTargetBackendBeforeHide		@851	@5428	@7965:enabled	@854	@3407	@8092	@3295,854,232,1447,854,5064,635,3,166,8093|@804
+@7947	@2374	@3	general.showTargetCastTime		@3648	@1447	@7965:feature%2Emsuf2_castbar_time	@854	@2059	@8090	@3295,854,5419,5120,854,669,1447,5064,635,3,166,8091|@804
+@7947	@2374	@3	target.enabled		@5188	@1447	@7948:enabled	@5062			@3295,2270,232,2192,16,1447,5064,635,3,635,232|@568
+@7947	@5427	@3	general.castbarTargetBackendBeforeHide		@851	@5428	@7965:enabled	@854	@3407	@8092	@3295,854,232,1447,854,5064,635,3,166,8093|@805
 @7947	@5431	@3	target.rangeFadeEnabled		@2533	@5432	@7963:enabled	@5125			@3295,1448,2206,232,397,1447,1448,2206,5064,635,3,635,2825|@1
 @7947	@5433	@3			@5088	@232	@7955:setup%2Eenabled	@8	@5080	@8094	@5064,635,8,51,1569,620,232,51,1569,226,3|@1
-@7947	@5433	@3	auras3.customContainers.perUnit.target.items.4.enabled		@5078	@232	@7955:target-dots%2Eenabled	@8	@5080	@8095	@5064,635,8,51,1569,635,3273,232,3273,43,635,3,6,5084,5085,635,5086,3121,232|@571
+@7947	@5433	@3	auras3.customContainers.perUnit.target.items.4.enabled		@5078	@232	@7955:target-dots%2Eenabled	@8	@5080	@8095	@5064,635,8,51,1569,635,3273,232,3273,43,635,3,6,5084,5085,635,5086,3121,232|@572
 @7947	@5436	@3			@5088	@5437	@7955:filters%2Eexternaldefensive	@8	@5080	@8096	@5064,635,8,51,1569,1690,5439,51,1569,226,2658,5232,3|@1
 @7947	@2398	@3	target.oocFadeEnabled		@5205	@2399	@7993:ooc_fade_enabled	@2245	@5206	@8097	@3295,2245,419,2206,232,151,171,2206,16,398,399,400,5064,635,3,635,2401|@1
-@7947	@5441	@62	target.hpTextMouseoverFadeIn		@857	@5442	@7982:hp%2Emouseover%2Efadein	@138	@2059	@8098	@3295,138,147,3522,5444,150,138,2206,1174,1283,5064,635,62,635,5445|@572
-@7947	@5441	@62	target.nameTextMouseoverFadeIn		@5141	@5442	@7982:name%2Emouseover%2Efadein	@138	@2059	@8099	@3295,138,975,3522,5444,975,2594,326,112,2206,1174,1283,5064,635,62,635,5447|@572
-@7947	@5441	@62	target.powerTextMouseoverFadeIn		@5266	@5442	@7982:power%2Emouseover%2Efadein	@138	@2059	@8100	@3295,138,157,3522,5444,157,138,2206,1174,1283,5064,635,62,635,5449|@572
+@7947	@5441	@62	target.hpTextMouseoverFadeIn		@857	@5442	@7982:hp%2Emouseover%2Efadein	@138	@2059	@8098	@3295,138,147,3522,5444,150,138,2206,1174,1283,5064,635,62,635,5445|@573
+@7947	@5441	@62	target.nameTextMouseoverFadeIn		@5141	@5442	@7982:name%2Emouseover%2Efadein	@138	@2059	@8099	@3295,138,975,3522,5444,975,2594,326,112,2206,1174,1283,5064,635,62,635,5447|@573
+@7947	@5441	@62	target.powerTextMouseoverFadeIn		@5266	@5442	@7982:power%2Emouseover%2Efadein	@138	@2059	@8100	@3295,138,157,3522,5444,157,138,2206,1174,1283,5064,635,62,635,5449|@573
 @7947	@2402	@3	target.fadeInOnShow		@5205	@2403	@7993:fade_in_on_show	@2245	@5206	@8101	@3295,2245,2206,1174,43,830,151,171,2206,1174,431,2133,5064,635,3,635,2405|@1
-@7947	@5451	@62	target.hpTextMouseoverFadeOut		@857	@5452	@7982:hp%2Emouseover%2Efadeout	@138	@2059	@8102	@3295,138,147,3522,5454,150,138,2206,398,1283,5064,635,62,635,5455|@573
-@7947	@5451	@62	target.nameTextMouseoverFadeOut		@5141	@5452	@7982:name%2Emouseover%2Efadeout	@138	@2059	@8103	@3295,138,975,3522,5454,975,2594,326,112,2206,398,1283,5064,635,62,635,5457|@573
-@7947	@5451	@62	target.powerTextMouseoverFadeOut		@5266	@5452	@7982:power%2Emouseover%2Efadeout	@138	@2059	@8104	@3295,138,157,3522,5454,157,138,2206,398,1283,5064,635,62,635,5459|@573
-@7947	@1652	@25	auras3.perUnit.target.layoutShared.buffDurationBarDirection		@1514	@1653	@7974:lane%2Ebuff%2Eauras3-duration-bar-direction	@8065	@5080	@8105	@5064,635,8,9,27,15,6,1454,151,732,7,315,339,25,6,5085,635,5161,5461|@574
-@7947	@1652	@25	auras3.perUnit.target.layoutShared.debuffDurationBarDirection		@1536	@1653	@7974:lane%2Edebuff%2Eauras3-duration-bar-direction	@8067	@5080	@8106	@5064,635,8,9,27,22,6,1454,151,732,21,315,339,25,6,5085,635,5161,5463|@574
+@7947	@5451	@62	target.hpTextMouseoverFadeOut		@857	@5452	@7982:hp%2Emouseover%2Efadeout	@138	@2059	@8102	@3295,138,147,3522,5454,150,138,2206,398,1283,5064,635,62,635,5455|@574
+@7947	@5451	@62	target.nameTextMouseoverFadeOut		@5141	@5452	@7982:name%2Emouseover%2Efadeout	@138	@2059	@8103	@3295,138,975,3522,5454,975,2594,326,112,2206,398,1283,5064,635,62,635,5457|@574
+@7947	@5451	@62	target.powerTextMouseoverFadeOut		@5266	@5452	@7982:power%2Emouseover%2Efadeout	@138	@2059	@8104	@3295,138,157,3522,5454,157,138,2206,398,1283,5064,635,62,635,5459|@574
+@7947	@1652	@25	auras3.perUnit.target.layoutShared.buffDurationBarDirection		@1514	@1653	@7974:lane%2Ebuff%2Eauras3-duration-bar-direction	@8065	@5080	@8105	@5064,635,8,9,27,15,6,1454,151,732,7,315,339,25,6,5085,635,5161,5461|@575
+@7947	@1652	@25	auras3.perUnit.target.layoutShared.debuffDurationBarDirection		@1536	@1653	@7974:lane%2Edebuff%2Eauras3-duration-bar-direction	@8067	@5080	@8106	@5064,635,8,9,27,22,6,1454,151,732,21,315,339,25,6,5085,635,5161,5463|@575
 @7947	@2411	@3	target.portraitFillBorder		@1126	@2412	@7950:portraitfillborder	@1128	@2059	@8107	@3295,1128,2414,315,71,2373,16,346,5064,635,3,635,2414|@1
-@7947	@5465	@25	target.verticalFillBars		@3609	@5466	@7948:fill_direction	@5062			@3295,2270,315,732,150,151,5064,635,25,635,5467|@575
-@7947	@2415	@25	target.healthEdgeStyle		@3609	@2417	@7948:health_edge_style	@5062			@3295,2270,150,1971,9,150,151,315,1971,5064,635,25,635,2419|@576
+@7947	@5465	@25	target.verticalFillBars		@3609	@5466	@7948:fill_direction	@5062			@3295,2270,315,732,150,151,5064,635,25,635,5467|@576
+@7947	@2415	@25	target.healthEdgeStyle		@3609	@2417	@7948:health_edge_style	@5062			@3295,2270,150,1971,9,150,151,315,1971,5064,635,25,635,2419|@577
 @7947	@5468	@3			@5088	@1690	@7955:filters%2Eenabled	@8	@5080	@8108	@5064,635,8,51,1569,1690,232,51,1569,226,3|@1
 @7947	@5470	@3	target.portraitDragonFlip		@1126	@5471	@7950:portraitdragonflip	@1128	@5135	@8109	@3295,1128,5473,5474,5138,317,158,316,5064,635,3,635,5473|@1
 @7947	@5475	@3	target.portraitFlip		@1126	@5476	@7950:portraitflip	@1128	@5135	@8110	@3295,1128,5478,5474,1128,317,158,316,5064,635,3,635,5478|@1
 @7947	@5479	@3			@5108	@5480	@7961:followframealpha	@5110	@5111	@8111	@5064,635,3295,184,238,5482,184,226,4286,16,2245,3|@1
-@7947	@5483	@3	target.useBlizzardFrame		@5188	@5484	@7948:force_blizzard_frame	@5062			@3295,2270,5485,11,16,2192,16,5485,11,16,43,5064,635,3,635,5486|@577
-@7947	@2420	@62	target.hpBarAlpha		@5205	@332	@7993:hpbaralpha	@2245	@5206	@8112	@3295,2245,2422,151,171,332,5064,635,62,635,2422|@578
-@7947	@2420	@62	target.powerBarAlpha		@5205	@332	@7993:powerbaralpha	@2245	@5206	@8113	@3295,2245,5489,151,171,332,5064,635,62,635,5489|@579
-@7947	@336	@25	general.castbarTargetTimeFormat		@3648	@337	@7965:detail%2Emsuf2_castbar_time_format	@854	@2059	@8114	@3295,854,5130,5120,854,669,337,5064,635,25,166,8115|@805
+@7947	@5483	@3	target.useBlizzardFrame		@5188	@5484	@7948:force_blizzard_frame	@5062			@3295,2270,5485,11,16,2192,16,5485,11,16,43,5064,635,3,635,5486|@578
+@7947	@2420	@62	target.hpBarAlpha		@5205	@332	@7993:hpbaralpha	@2245	@5206	@8112	@3295,2245,2422,151,171,332,5064,635,62,635,2422|@579
+@7947	@2420	@62	target.powerBarAlpha		@5205	@332	@7993:powerbaralpha	@2245	@5206	@8113	@3295,2245,5489,151,171,332,5064,635,62,635,5489|@580
+@7947	@336	@25	general.castbarTargetTimeFormat		@3648	@337	@7965:detail%2Emsuf2_castbar_time_format	@854	@2059	@8114	@3295,854,5130,5120,854,669,337,5064,635,25,166,8115|@806
 @7947	@345	@62			@5088	@346	@7955:layout%2Espacing	@8	@5080	@8116	@5064,635,8,51,1569,148,1661,51,1569,226,346,62|@1
-@7947	@345	@62	auras3.perUnit.target.layout.buffSpacing		@1514	@346	@7959:lane%2Ebuff%2Elayout%2Espacing	@8	@5080	@8117	@5064,635,8,3295,1519,27,15,148,1661,7,346,62,6,5085,635,148,5494|@521
-@7947	@345	@62	auras3.perUnit.target.layout.debuffSpacing		@1536	@346	@7959:lane%2Edebuff%2Elayout%2Espacing	@8	@5080	@8118	@5064,635,8,3295,1519,27,22,148,1661,21,346,62,6,5085,635,148,5496|@521
-@7947	@977	@3	target.statusGhostTextEnabled		@977	@978	@7952:indicator%2Estatusghosttext	@5072	@5073	@8119	@5064,635,3295,768,833,2073,979,138,3,635,980|@511
+@7947	@345	@62	auras3.perUnit.target.layout.buffSpacing		@1514	@346	@7959:lane%2Ebuff%2Elayout%2Espacing	@8	@5080	@8117	@5064,635,8,3295,1519,27,15,148,1661,7,346,62,6,5085,635,148,5494|@522
+@7947	@345	@62	auras3.perUnit.target.layout.debuffSpacing		@1536	@346	@7959:lane%2Edebuff%2Elayout%2Espacing	@8	@5080	@8118	@5064,635,8,3295,1519,27,22,148,1661,21,346,62,6,5085,635,148,5496|@522
+@7947	@977	@3	target.statusGhostTextEnabled		@977	@978	@7952:indicator%2Estatusghosttext	@5072	@5073	@8119	@5064,635,3295,768,833,2073,979,138,3,635,980|@512
 @7947	@1664	@32	menu.auraLinks		@1514	@1665	@7959:open-aura-style				@5064,635,8,3295,1519,35,12,9,7,1666,12,10,32,56,57|@107
-@7947	@5498	@3	target.portraitBlizzardCorner		@1126	@5499	@7950:portraitblizzardcorner	@1128	@5135	@8120	@3295,1128,5501,5502,1995,5503,5064,635,3,635,5501|@565
+@7947	@5498	@3	target.portraitBlizzardCorner		@1126	@5499	@7950:portraitblizzardcorner	@1128	@5135	@8120	@3295,1128,5501,5502,1995,5503,5064,635,3,635,5501|@566
 @7947	@5504	@3			@5108	@3457	@7961:gradientenabled	@5110	@5111	@8121	@5064,635,3295,184,238,5506,184,226,3457,3|@1
-@7947	@5507	@3			@5088	@5508	@7955:reminder%2Edesaturate	@5289	@5080	@8122	@5064,635,8,51,1569,5291,5510,51,1569,226,5511,398,5512,3|@581
-@7947	@1933	@25	target.unitDispelSymbolGrowth		@1929	@1934	@7984:symbol%2Eunitdispelsymbolgrowth	@5150			@3295,1624,377,5513,1624,28,1934,5064,635,25,635,5513|@582
+@7947	@5507	@3			@5088	@5508	@7955:reminder%2Edesaturate	@5289	@5080	@8122	@5064,635,8,51,1569,5291,5510,51,1569,226,5511,398,5512,3|@582
+@7947	@1933	@25	target.unitDispelSymbolGrowth		@1929	@1934	@7984:symbol%2Eunitdispelsymbolgrowth	@5150			@3295,1624,377,5513,1624,28,1934,5064,635,25,635,5513|@583
 @7947	@1671	@25			@5088	@1672	@7955:layout%2Egrowth	@8	@5080	@8123	@5064,635,8,51,1569,148,1672,51,1569,226,25|@1
-@7947	@1671	@25	auras3.perUnit.target.layoutShared.buffGrowthX		@1514	@1672	@7959:lane%2Ebuff%2Elayout%2Egrowth	@8	@5080	@8124	@5064,635,8,3295,1519,27,15,148,1672,7,25,6,5085,635,5161,5516|@583
-@7947	@1671	@25	auras3.perUnit.target.layoutShared.debuffGrowthX		@1536	@1672	@7959:lane%2Edebuff%2Elayout%2Egrowth	@8	@5080	@8125	@5064,635,8,3295,1519,27,22,148,1672,21,25,6,5085,635,5161,5518|@583
-@7947	@5519	@25			@5108	@5520	@7961:motion	@5110	@5111	@8126	@5064,635,3295,184,238,4843,184,226,147,151,164,25|@584
+@7947	@1671	@25	auras3.perUnit.target.layoutShared.buffGrowthX		@1514	@1672	@7959:lane%2Ebuff%2Elayout%2Egrowth	@8	@5080	@8124	@5064,635,8,3295,1519,27,15,148,1672,7,25,6,5085,635,5161,5516|@584
+@7947	@1671	@25	auras3.perUnit.target.layoutShared.debuffGrowthX		@1536	@1672	@7959:lane%2Edebuff%2Elayout%2Egrowth	@8	@5080	@8125	@5064,635,8,3295,1519,27,22,148,1672,21,25,6,5085,635,5161,5518|@584
+@7947	@5519	@25			@5108	@5520	@7961:motion	@5110	@5111	@8126	@5064,635,3295,184,238,4843,184,226,147,151,164,25|@585
 @7947	@5522	@62			@5108	@5523	@7961:healththreshold	@5110	@5111	@8127	@5064,635,3295,184,238,5525,184,226,147,222,62|@1
-@7947	@2507	@25	target.healthGainStyle		@3609	@2508	@7948:health_gain_style	@5062			@3295,2270,150,491,9,150,151,2508,5064,635,25,635,2510|@585
-@7947	@5526	@25	target.healthBarTexture		@3609	@5527	@7948:health_texture	@5062			@5064,635,3295,2270,150,184,150,151,150,151,184,25,635,5528|@566
-@7947	@5529	@25	target.healthColorMode		@3609	@5530	@7948:health_color_mode	@5062			@3295,2270,150,224,339,150,151,150,224,5531,5064,635,25,635,4350|@586
-@7947	@2513	@25	target.healthLossStyle		@3609	@2514	@7948:health_loss_style	@5062			@3295,2270,150,2301,9,150,151,5064,635,25,635,2516|@587
-@7947	@366	@62	auras3.perUnit.target.layout.buffDurationBarHeight		@1514	@288	@7974:lane%2Ebuff%2Edurationbarheight	@8065	@5080	@8128	@5064,635,8,9,27,15,1680,7,288,62,6,5085,635,148,5533|@588
-@7947	@366	@62	auras3.perUnit.target.layout.debuffDurationBarHeight		@1536	@288	@7974:lane%2Edebuff%2Edurationbarheight	@8067	@5080	@8129	@5064,635,8,9,27,22,1680,21,288,62,6,5085,635,148,5535|@588
-@7947	@366	@62	general.castbarTargetBarHeight		@851	@288	@7965:height	@854	@2059	@8130	@3295,854,288,5064,635,62,166,8131|@806
+@7947	@2507	@25	target.healthGainStyle		@3609	@2508	@7948:health_gain_style	@5062			@3295,2270,150,491,9,150,151,2508,5064,635,25,635,2510|@586
+@7947	@5526	@25	target.healthBarTexture		@3609	@5527	@7948:health_texture	@5062			@5064,635,3295,2270,150,184,150,151,150,151,184,25,635,5528|@567
+@7947	@5529	@25	target.healthColorMode		@3609	@5530	@7948:health_color_mode	@5062			@3295,2270,150,224,339,150,151,150,224,5531,5064,635,25,635,4350|@587
+@7947	@2513	@25	target.healthLossStyle		@3609	@2514	@7948:health_loss_style	@5062			@3295,2270,150,2301,9,150,151,5064,635,25,635,2516|@588
+@7947	@366	@62	auras3.perUnit.target.layout.buffDurationBarHeight		@1514	@288	@7974:lane%2Ebuff%2Edurationbarheight	@8065	@5080	@8128	@5064,635,8,9,27,15,1680,7,288,62,6,5085,635,148,5533|@589
+@7947	@366	@62	auras3.perUnit.target.layout.debuffDurationBarHeight		@1536	@288	@7974:lane%2Edebuff%2Edurationbarheight	@8067	@5080	@8129	@5064,635,8,9,27,22,1680,21,288,62,6,5085,635,148,5535|@589
+@7947	@366	@62	general.castbarTargetBarHeight		@851	@288	@7965:height	@854	@2059	@8130	@3295,854,288,5064,635,62,166,8131|@807
 @7947	@5538	@62			@5108	@5539	@7961:height	@5110	@5111	@8132	@5064,635,3295,184,238,288,184,226,288,1650,1551,62|@1
 @7947	@2526	@62	target.portraitHeight		@1126	@2527	@7950:portraitheight	@1128	@2059	@8133	@3295,1128,2529,288,1306,5064,635,62,635,2529|@1
-@7947	@1687	@3			@5088	@1688	@7955:filters%2Ehide-permanent	@8	@5080	@8134	@5064,635,8,51,1569,1690,14,1691,51,1569,226,3|@590
-@7947	@1687	@3	auras3.perUnit.target.blacklist.buffs.hidePermanent		@1514	@1688	@7959:lane%2Ebuff%2Efilters%2Ehide-permanent	@8	@5080	@8135	@5064,635,8,3295,1519,27,15,1690,14,1691,7,3,6,5085,635,1522,7,5544|@591
-@7947	@1687	@3	auras3.perUnit.target.blacklist.debuffs.hidePermanent		@1536	@1688	@7959:lane%2Edebuff%2Efilters%2Ehide-permanent	@8	@5080	@8136	@5064,635,8,3295,1519,27,22,1690,14,1691,21,3,6,5085,635,1522,21,5544|@591
+@7947	@1687	@3			@5088	@1688	@7955:filters%2Ehide-permanent	@8	@5080	@8134	@5064,635,8,51,1569,1690,14,1691,51,1569,226,3|@591
+@7947	@1687	@3	auras3.perUnit.target.blacklist.buffs.hidePermanent		@1514	@1688	@7959:lane%2Ebuff%2Efilters%2Ehide-permanent	@8	@5080	@8135	@5064,635,8,3295,1519,27,15,1690,14,1691,7,3,6,5085,635,1522,7,5544|@592
+@7947	@1687	@3	auras3.perUnit.target.blacklist.debuffs.hidePermanent		@1536	@1688	@7959:lane%2Edebuff%2Efilters%2Ehide-permanent	@8	@5080	@8136	@5064,635,8,3295,1519,27,22,1690,14,1691,21,3,6,5085,635,1522,21,5544|@592
 @7947	@5546	@3	target.powerHideMissingResource		@215	@5547	@8011:powerhidemissingresource	@5247			@3295,157,5548,157,151,14,431,124,4915,5549,5064,635,3,635,5548|@20
-@7947	@5550	@3	target.loadCondHideInHousing		@2533	@2543	@8137:loadcondhideinhousing	@5551			@3295,3170,5049,5553,397,2543,5064,635,3,635,5553|@592
-@7947	@1704	@62			@5088	@1705	@7955:appearance%2Eicon-zoom	@5554	@5080	@8138	@5064,635,8,51,1569,10,28,1707,51,1569,226,62|@593
-@7947	@1704	@62	auras3.perUnit.target.layout.buffIconZoom		@1514	@1705	@7974:lane%2Ebuff%2Eiconzoom	@8037	@5080	@8139	@5064,635,8,9,27,15,1711,7,28,1707,62,6,5085,635,148,5557|@594
-@7947	@1704	@62	auras3.perUnit.target.layout.debuffIconZoom		@1536	@1705	@7974:lane%2Edebuff%2Eiconzoom	@8039	@5080	@8140	@5064,635,8,9,27,22,1711,21,28,1707,62,6,5085,635,148,5559|@594
-@7947	@5560	@62	auras3.perUnit.target.layout.buffIconHeightPercent		@1514	@5561	@7959:lane%2Ebuff%2Elayout%2Eicon-height	@8	@5080	@8141	@5064,635,8,3295,1519,27,15,148,28,288,7,28,288,376,62,6,5085,635,148,5563|@521
-@7947	@5560	@62	auras3.perUnit.target.layout.debuffIconHeightPercent		@1536	@5561	@7959:lane%2Edebuff%2Elayout%2Eicon-height	@8	@5080	@8142	@5064,635,8,3295,1519,27,22,148,28,288,21,28,288,376,62,6,5085,635,148,5565|@521
-@7947	@5566	@62	auras3.perUnit.target.layout.buffIconOpacityPercent		@1514	@5567	@7959:lane%2Ebuff%2Elayout%2Eicon-opacity	@8	@5080	@8143	@5064,635,8,3295,1519,27,15,148,28,171,7,28,171,376,62,6,5085,635,148,5569|@521
-@7947	@5566	@62	auras3.perUnit.target.layout.debuffIconOpacityPercent		@1536	@5567	@7959:lane%2Edebuff%2Elayout%2Eicon-opacity	@8	@5080	@8144	@5064,635,8,3295,1519,27,22,148,28,171,21,28,171,376,62,6,5085,635,148,5571|@521
-@7947	@1937	@25	target.unitDispelSymbolStyle		@1929	@1938	@7984:symbol%2Eunitdispelsymbolstyle	@5150			@3295,1624,377,5572,1624,28,28,1557,5064,635,25,635,5572|@595
-@7947	@1708	@62	general.castbarTargetIconZoom		@5242	@1705	@7965:detail%2Emsuf2_castbar_icon_zoom	@854	@2059	@8145	@3295,854,5130,5120,854,28,1707,5064,635,62,166,8146|@798
+@7947	@5550	@3	target.loadCondHideInHousing		@2533	@2543	@8137:loadcondhideinhousing	@5551			@3295,3170,5049,5553,397,2543,5064,635,3,635,5553|@593
+@7947	@1704	@62			@5088	@1705	@7955:appearance%2Eicon-zoom	@5554	@5080	@8138	@5064,635,8,51,1569,10,28,1707,51,1569,226,62|@594
+@7947	@1704	@62	auras3.perUnit.target.layout.buffIconZoom		@1514	@1705	@7974:lane%2Ebuff%2Eiconzoom	@8037	@5080	@8139	@5064,635,8,9,27,15,1711,7,28,1707,62,6,5085,635,148,5557|@595
+@7947	@1704	@62	auras3.perUnit.target.layout.debuffIconZoom		@1536	@1705	@7974:lane%2Edebuff%2Eiconzoom	@8039	@5080	@8140	@5064,635,8,9,27,22,1711,21,28,1707,62,6,5085,635,148,5559|@595
+@7947	@5560	@62	auras3.perUnit.target.layout.buffIconHeightPercent		@1514	@5561	@7959:lane%2Ebuff%2Elayout%2Eicon-height	@8	@5080	@8141	@5064,635,8,3295,1519,27,15,148,28,288,7,28,288,376,62,6,5085,635,148,5563|@522
+@7947	@5560	@62	auras3.perUnit.target.layout.debuffIconHeightPercent		@1536	@5561	@7959:lane%2Edebuff%2Elayout%2Eicon-height	@8	@5080	@8142	@5064,635,8,3295,1519,27,22,148,28,288,21,28,288,376,62,6,5085,635,148,5565|@522
+@7947	@5566	@62	auras3.perUnit.target.layout.buffIconOpacityPercent		@1514	@5567	@7959:lane%2Ebuff%2Elayout%2Eicon-opacity	@8	@5080	@8143	@5064,635,8,3295,1519,27,15,148,28,171,7,28,171,376,62,6,5085,635,148,5569|@522
+@7947	@5566	@62	auras3.perUnit.target.layout.debuffIconOpacityPercent		@1536	@5567	@7959:lane%2Edebuff%2Elayout%2Eicon-opacity	@8	@5080	@8144	@5064,635,8,3295,1519,27,22,148,28,171,21,28,171,376,62,6,5085,635,148,5571|@522
+@7947	@1937	@25	target.unitDispelSymbolStyle		@1929	@1938	@7984:symbol%2Eunitdispelsymbolstyle	@5150			@3295,1624,377,5572,1624,28,28,1557,5064,635,25,635,5572|@596
+@7947	@1708	@62	general.castbarTargetIconZoom		@5242	@1705	@7965:detail%2Emsuf2_castbar_icon_zoom	@854	@2059	@8145	@3295,854,5130,5120,854,28,1707,5064,635,62,166,8146|@799
 @7947	@5575	@3			@5088	@5576	@7955:filters%2Eonlyimportant	@8	@5080	@8147	@5064,635,8,51,1569,1690,5578,51,1569,226,5576,3|@1
-@7947	@5579	@3	target.loadCondHideInCombat		@2533	@5580	@8137:loadcondhideincombat	@5551			@3295,3170,5049,5581,397,1174,400,5064,635,3,635,5581|@596
-@7947	@5582	@3	target.loadCondHideInGroup		@2533	@5583	@8137:loadcondhideingroup	@5551			@3295,3170,5049,5584,397,1174,55,5064,635,3,635,5584|@596
-@7947	@5585	@3	target.loadCondHideInInstance		@2533	@5586	@8137:loadcondhideininstance	@5551			@3295,3170,5049,5587,397,1174,5588,5064,635,3,635,5587|@596
-@7947	@5589	@3	target.loadCondHideInVehicle		@2533	@5590	@8137:loadcondhideinvehicle	@5551			@3295,3170,5049,5591,397,1174,5592,5064,635,3,635,5591|@596
-@7947	@1000	@3	target.showIncomingResIndicator		@1000	@1001	@7952:indicator%2Estatusincomingres	@5072	@5073	@8148	@5064,635,3295,768,833,7728,1002,1004,3,635,1005|@775
-@7947	@8149	@25	targettarget.totInlineColorMode		@564	@8150	@8053:color	@8052			@3295,8054,138,224,138,9,8054,224,5064,635,25,5958,8151|@807
-@7947	@8152	@25	targettarget.totInlineSeparator		@564	@8153	@8053:separator	@8052			@3295,8054,138,673,138,9,8054,673,5064,635,25,5958,8154|@808
-@7947	@5593	@62	target.portraitInnerShadow		@1126	@5594	@7950:portraitinnershadow	@1128	@5135	@8155	@3295,1128,5596,5597,93,3288,5064,635,62,635,5596|@597
+@7947	@5579	@3	target.loadCondHideInCombat		@2533	@5580	@8137:loadcondhideincombat	@5551			@3295,3170,5049,5581,397,1174,400,5064,635,3,635,5581|@597
+@7947	@5582	@3	target.loadCondHideInGroup		@2533	@5583	@8137:loadcondhideingroup	@5551			@3295,3170,5049,5584,397,1174,55,5064,635,3,635,5584|@597
+@7947	@5585	@3	target.loadCondHideInInstance		@2533	@5586	@8137:loadcondhideininstance	@5551			@3295,3170,5049,5587,397,1174,5588,5064,635,3,635,5587|@597
+@7947	@5589	@3	target.loadCondHideInVehicle		@2533	@5590	@8137:loadcondhideinvehicle	@5551			@3295,3170,5049,5591,397,1174,5592,5064,635,3,635,5591|@597
+@7947	@1000	@3	target.showIncomingResIndicator		@1000	@1001	@7952:indicator%2Estatusincomingres	@5072	@5073	@8148	@5064,635,3295,768,833,7728,1002,1004,3,635,1005|@776
+@7947	@8149	@25	targettarget.totInlineColorMode		@564	@8150	@8053:color	@8052			@3295,8054,138,224,138,9,8054,224,5064,635,25,5958,8151|@808
+@7947	@8152	@25	targettarget.totInlineSeparator		@564	@8153	@8053:separator	@8052			@3295,8054,138,673,138,9,8054,673,5064,635,25,5958,8154|@809
+@7947	@5593	@62	target.portraitInnerShadow		@1126	@5594	@7950:portraitinnershadow	@1128	@5135	@8155	@3295,1128,5596,5597,93,3288,5064,635,62,635,5596|@598
 @7947	@2589	@3	target.alphaExcludePredictionBars		@5205	@2590	@7993:alpha_exclude_prediction_bars	@2245	@5206	@8156	@3295,2245,70,2396,642,129,151,171,2587,2593,2594,642,1899,5064,635,3,635,2592|@1
-@7947	@5599	@3	target.portraitDragonInInstances		@1126	@5600	@7950:portraitdragonininstances	@1128	@5135	@8157	@3295,1128,5602,2587,3855,5603,1174,5604,5064,635,3,635,5602|@598
+@7947	@5599	@3	target.portraitDragonInInstances		@1126	@5600	@7950:portraitdragonininstances	@1128	@5135	@8157	@3295,1128,5602,2587,3855,5603,1174,5604,5064,635,3,635,5602|@599
 @7947	@2595	@3	target.alphaExcludeTextPortrait		@5205	@2596	@7993:alpha_exclude_text_portrait	@2245	@5206	@8158	@3295,2245,70,2396,138,1128,151,171,2587,138,2594,1128,1899,5064,635,3,635,2598|@1
-@7947	@5606	@62			@5088	@5607	@7955:appearance%2Estyle-padding	@5554	@5080	@8159	@5064,635,8,51,1569,10,9,5609,51,1569,226,27,5609,62|@599
-@7947	@5606	@62	auras3.perUnit.target.layout.buffStylePadding		@1514	@5607	@7974:lane%2Ebuff%2Estylepadding	@8037	@5080	@8160	@5064,635,8,9,27,15,5611,7,27,5609,62,6,5085,635,148,5612|@594
-@7947	@5606	@62	auras3.perUnit.target.layout.debuffStylePadding		@1536	@5607	@7974:lane%2Edebuff%2Estylepadding	@8039	@5080	@8161	@5064,635,8,9,27,22,5611,21,27,5609,62,6,5085,635,148,5614|@594
-@7947	@1715	@62			@5088	@1716	@7955:effect%2Elayer	@5298	@5080	@8162	@5064,635,8,51,1569,614,238,51,1569,226,238,1650,1651,62|@545
+@7947	@5606	@62			@5088	@5607	@7955:appearance%2Estyle-padding	@5554	@5080	@8159	@5064,635,8,51,1569,10,9,5609,51,1569,226,27,5609,62|@600
+@7947	@5606	@62	auras3.perUnit.target.layout.buffStylePadding		@1514	@5607	@7974:lane%2Ebuff%2Estylepadding	@8037	@5080	@8160	@5064,635,8,9,27,15,5611,7,27,5609,62,6,5085,635,148,5612|@595
+@7947	@5606	@62	auras3.perUnit.target.layout.debuffStylePadding		@1536	@5607	@7974:lane%2Edebuff%2Estylepadding	@8039	@5080	@8161	@5064,635,8,9,27,22,5611,21,27,5609,62,6,5085,635,148,5614|@595
+@7947	@1715	@62			@5088	@1716	@7955:effect%2Elayer	@5298	@5080	@8162	@5064,635,8,51,1569,614,238,51,1569,226,238,1650,1651,62|@546
 @7947	@1715	@62			@5088	@1716	@7955:layout%2Elayer	@8	@5080	@8163	@5064,635,8,51,1569,148,238,51,1569,226,238,1650,1651,62|@1
 @7947	@1715	@62			@5108	@1716	@7961:level	@5110	@5111	@8164	@5064,635,3295,184,238,237,184,226,238,1650,1651,62|@1
-@7947	@1715	@62	auras3.perUnit.target.layout.buffLayer		@1514	@1716	@7959:lane%2Ebuff%2Elayout%2Elayer	@8	@5080	@8165	@5064,635,8,3295,1519,27,15,148,238,7,238,1650,1651,62,6,5085,635,148,5626|@521
-@7947	@1715	@62	auras3.perUnit.target.layout.debuffLayer		@1536	@1716	@7959:lane%2Edebuff%2Elayout%2Elayer	@8	@5080	@8166	@5064,635,8,3295,1519,27,22,148,238,21,238,1650,1651,62,6,5085,635,148,5628|@521
-@7947	@1715	@62	general.castbarTargetFrameLevelOffset		@851	@1716	@7965:frame_layer	@854	@2059	@8167	@3295,854,16,238,238,1650,1651,5064,635,62,166,8168|@809
-@7947	@1715	@62	general.castbarTargetIconFrameLevelOffset		@5242	@1716	@7965:detail%2Emsuf2_castbar_icon_layer	@854	@2059	@8169	@3295,854,5130,5120,854,28,238,238,1650,1651,5064,635,62,166,8170|@810
-@7947	@1715	@62	target.hpTextLayer		@857	@1716	@7982:advanced%2Ehptextlayer	@138	@2059	@8171	@3295,138,123,5619,150,138,238,1650,1651,5064,635,62,635,5619|@600
-@7947	@1715	@62	target.nameTextLayer		@5141	@1716	@7982:advanced%2Enametextlayer	@138	@2059	@8172	@3295,138,123,2602,975,2594,326,112,238,1650,1651,5064,635,62,635,2602|@601
+@7947	@1715	@62	auras3.perUnit.target.layout.buffLayer		@1514	@1716	@7959:lane%2Ebuff%2Elayout%2Elayer	@8	@5080	@8165	@5064,635,8,3295,1519,27,15,148,238,7,238,1650,1651,62,6,5085,635,148,5626|@522
+@7947	@1715	@62	auras3.perUnit.target.layout.debuffLayer		@1536	@1716	@7959:lane%2Edebuff%2Elayout%2Elayer	@8	@5080	@8166	@5064,635,8,3295,1519,27,22,148,238,21,238,1650,1651,62,6,5085,635,148,5628|@522
+@7947	@1715	@62	general.castbarTargetFrameLevelOffset		@851	@1716	@7965:frame_layer	@854	@2059	@8167	@3295,854,16,238,238,1650,1651,5064,635,62,166,8168|@810
+@7947	@1715	@62	general.castbarTargetIconFrameLevelOffset		@5242	@1716	@7965:detail%2Emsuf2_castbar_icon_layer	@854	@2059	@8169	@3295,854,5130,5120,854,28,238,238,1650,1651,5064,635,62,166,8170|@811
+@7947	@1715	@62	target.hpTextLayer		@857	@1716	@7982:advanced%2Ehptextlayer	@138	@2059	@8171	@3295,138,123,5619,150,138,238,1650,1651,5064,635,62,635,5619|@601
+@7947	@1715	@62	target.nameTextLayer		@5141	@1716	@7982:advanced%2Enametextlayer	@138	@2059	@8172	@3295,138,123,2602,975,2594,326,112,238,1650,1651,5064,635,62,635,2602|@602
 @7947	@1715	@62	target.portraitLevelOffset		@1126	@1716	@7950:portraitleveloffset	@1128	@2059	@8173	@3295,1128,2605,238,1650,1651,5064,635,62,635,2605|@194
-@7947	@1715	@62	target.powerTextLayer		@5266	@1716	@7982:advanced%2Epowertextlayer	@138	@2059	@8174	@3295,138,123,561,157,138,238,1650,1651,5064,635,62,635,561|@602
+@7947	@1715	@62	target.powerTextLayer		@5266	@1716	@7982:advanced%2Epowertextlayer	@138	@2059	@8174	@3295,138,123,561,157,138,238,1650,1651,5064,635,62,635,561|@603
 @7947	@1715	@62	target.unitDispelSymbolLayer		@1929	@1716	@7984:symbol%2Eunitdispelsymbollayer	@5150			@3295,1624,377,5624,1624,28,238,1650,1651,5064,635,62,635,5624|@1
-@7947	@1021	@3			@1021	@1022	@7952:selected%2Eenabled	@5072	@5073	@8175	@5064,635,3295,768,1546,232,1023,28,3|@625
-@7947	@1021	@3	target.showLeaderIcon		@1021	@1022	@7952:indicator%2Eleader	@5072	@5073	@8176	@5064,635,3295,768,833,1023,1023,28,3,635,1024|@542
-@7947	@1025	@25			@1021	@1026	@7952:selected%2Eanchor	@5072	@5797	@8177	@5064,635,3295,768,1546,139,1023,28,1023,28,139,25|@625
-@7947	@7752	@25			@1021	@7753	@7952:selected%2Ecustomicon	@5072	@5797	@8178	@5064,635,3295,768,1546,2050,1023,28,1023,28,51,28,25|@625
-@7947	@7755	@62			@1021	@7756	@7952:placement%2Emsuf2_status_adv_layer	@5072	@5797	@8179	@5064,635,3295,768,2757,5120,768,5121,238,1023,28,1023,28,238,1650,1651,62|@625
-@7947	@7755	@62			@1021	@7756	@7952:placement%2Emsuf2_status_layer	@5072	@5797	@8180	@5064,635,3295,768,2757,5120,768,238,1023,28,1023,28,238,1650,1651,62|@625
-@7947	@7759	@32			@1021	@7760	@7952:advanced%2Ereset	@5072	@5797	@8181	@5064,635,3295,768,123,1483,1023,28,1023,28,1483,1546,32|@625
-@7947	@7759	@32			@1021	@7760	@7952:selected%2Ereset	@5072	@5797	@8182	@5064,635,3295,768,1546,1483,1023,28,1023,28,1483,1546,32|@625
-@7947	@1031	@62			@1021	@1032	@7952:selected%2Esize	@5072	@5073	@8183	@5064,635,3295,768,1546,112,1023,28,1023,28,112,62|@625
+@7947	@1021	@3			@1021	@1022	@7952:selected%2Eenabled	@5072	@5073	@8175	@5064,635,3295,768,1546,232,1023,28,3|@626
+@7947	@1021	@3	target.showLeaderIcon		@1021	@1022	@7952:indicator%2Eleader	@5072	@5073	@8176	@5064,635,3295,768,833,1023,1023,28,3,635,1024|@543
+@7947	@1025	@25			@1021	@1026	@7952:selected%2Eanchor	@5072	@5797	@8177	@5064,635,3295,768,1546,139,1023,28,1023,28,139,25|@626
+@7947	@7752	@25			@1021	@7753	@7952:selected%2Ecustomicon	@5072	@5797	@8178	@5064,635,3295,768,1546,2050,1023,28,1023,28,51,28,25|@626
+@7947	@7755	@62			@1021	@7756	@7952:placement%2Emsuf2_status_adv_layer	@5072	@5797	@8179	@5064,635,3295,768,2757,5120,768,5121,238,1023,28,1023,28,238,1650,1651,62|@626
+@7947	@7755	@62			@1021	@7756	@7952:placement%2Emsuf2_status_layer	@5072	@5797	@8180	@5064,635,3295,768,2757,5120,768,238,1023,28,1023,28,238,1650,1651,62|@626
+@7947	@7759	@32			@1021	@7760	@7952:advanced%2Ereset	@5072	@5797	@8181	@5064,635,3295,768,123,1483,1023,28,1023,28,1483,1546,32|@626
+@7947	@7759	@32			@1021	@7760	@7952:selected%2Ereset	@5072	@5797	@8182	@5064,635,3295,768,1546,1483,1023,28,1023,28,1483,1546,32|@626
+@7947	@1031	@62			@1021	@1032	@7952:selected%2Esize	@5072	@5073	@8183	@5064,635,3295,768,1546,112,1023,28,1023,28,112,62|@626
 @7947	@1040	@32			@5108	@317	@7961:gradient_direction%2Eleft	@5110	@5111	@8184	@5064,635,3295,184,238,3457,732,317,184,226,32|@1
-@7947	@5634	@3	target.levelIndicatorDifficultyColor		@1049	@5635	@7952:level%2Edifficulty_color	@5072	@2059	@8185	@5064,635,3295,768,237,2037,224,237,138,237,2037,260,3,635,5637|@606
-@7947	@1049	@3	target.showLevelIndicator		@1049	@1050	@7952:indicator%2Elevel	@5072	@5073	@8186	@5064,635,3295,768,833,237,237,138,3,635,1051|@542
-@7947	@5639	@62	general.castbarTargetSpellNameMaxWidth		@3645	@5640	@7965:spell_text_manual_width	@854	@2059	@8187	@3295,854,1310,138,273,269,854,138,273,138,269,5064,635,62,166,8188|@811
-@7947	@5643	@62	general.castbarTargetBarWidth		@851	@5644	@7965:manual_width	@854	@2059	@8189	@3295,854,273,269,5064,635,62,166,8190|@806
-@7947	@5647	@3	auras3.perUnit.target.layoutShared.buffShowStealable		@1514	@5648	@7974:lane%2Ebuff%2Eshowstealable	@8037	@5080	@8191	@5064,635,8,9,27,15,5650,7,128,5651,7,3,6,5085,635,5161,5652|@548
+@7947	@5634	@3	target.levelIndicatorDifficultyColor		@1049	@5635	@7952:level%2Edifficulty_color	@5072	@2059	@8185	@5064,635,3295,768,237,2037,224,237,138,237,2037,260,3,635,5637|@607
+@7947	@1049	@3	target.showLevelIndicator		@1049	@1050	@7952:indicator%2Elevel	@5072	@5073	@8186	@5064,635,3295,768,833,237,237,138,3,635,1051|@543
+@7947	@5639	@62	general.castbarTargetSpellNameMaxWidth		@3645	@5640	@7965:spell_text_manual_width	@854	@2059	@8187	@3295,854,1310,138,273,269,854,138,273,138,269,5064,635,62,166,8188|@812
+@7947	@5643	@62	general.castbarTargetBarWidth		@851	@5644	@7965:manual_width	@854	@2059	@8189	@3295,854,273,269,5064,635,62,166,8190|@807
+@7947	@5647	@3	auras3.perUnit.target.layoutShared.buffShowStealable		@1514	@5648	@7974:lane%2Ebuff%2Eshowstealable	@8037	@5080	@8191	@5064,635,8,9,27,15,5650,7,128,5651,7,3,6,5085,635,5161,5652|@549
 @7947	@1720	@62			@5088	@1721	@7955:layout%2Emax	@8	@5080	@8192	@5064,635,8,51,1569,148,1721,51,1569,226,62|@1
-@7947	@1720	@62	auras3.perUnit.target.layoutShared.maxBuffs		@1514	@1721	@7959:lane%2Ebuff%2Elayout%2Emax-icons	@8	@5080	@8193	@5064,635,8,3295,1519,27,15,148,1721,811,7,62,6,5085,635,5161,5655|@608
-@7947	@1720	@62	auras3.perUnit.target.layoutShared.maxDebuffs		@1536	@1721	@7959:lane%2Edebuff%2Elayout%2Emax-icons	@8	@5080	@8194	@5064,635,8,3295,1519,27,22,148,1721,811,21,62,6,5085,635,5161,5657|@609
-@7947	@5658	@62	auras3.customContainers.perUnit.target.items.4.portraitMaxIcons		@5078	@5659	@7955:target-dots%2Eportrait-max-icons	@8	@5080	@8195	@5064,635,8,51,1569,635,3273,1128,1721,811,3273,43,635,1721,1128,811,62,6,5084,5085,635,5086,3121,5661|@610
-@7947	@5662	@62			@5088	@5663	@7955:filters%2Emax-duration	@8	@5080	@8196	@5064,635,8,51,1569,1690,1721,1454,51,1569,226,3516,1454,62|@611
+@7947	@1720	@62	auras3.perUnit.target.layoutShared.maxBuffs		@1514	@1721	@7959:lane%2Ebuff%2Elayout%2Emax-icons	@8	@5080	@8193	@5064,635,8,3295,1519,27,15,148,1721,811,7,62,6,5085,635,5161,5655|@609
+@7947	@1720	@62	auras3.perUnit.target.layoutShared.maxDebuffs		@1536	@1721	@7959:lane%2Edebuff%2Elayout%2Emax-icons	@8	@5080	@8194	@5064,635,8,3295,1519,27,22,148,1721,811,21,62,6,5085,635,5161,5657|@610
+@7947	@5658	@62	auras3.customContainers.perUnit.target.items.4.portraitMaxIcons		@5078	@5659	@7955:target-dots%2Eportrait-max-icons	@8	@5080	@8195	@5064,635,8,51,1569,635,3273,1128,1721,811,3273,43,635,1721,1128,811,62,6,5084,5085,635,5086,3121,5661|@611
+@7947	@5662	@62			@5088	@5663	@7955:filters%2Emax-duration	@8	@5080	@8196	@5064,635,8,51,1569,1690,1721,1454,51,1569,226,3516,1454,62|@612
 @7947	@5665	@3			@5108	@5666	@7961:mirrorh	@5110	@5111	@8197	@5064,635,3295,184,238,5668,184,226,5238,5669,3|@1
 @7947	@5670	@3			@5108	@5671	@7961:mirrorv	@5110	@5111	@8198	@5064,635,3295,184,238,5673,184,226,5238,5674,3|@1
-@7947	@5675	@3	target.loadCondHideMounted		@2533	@5676	@8137:loadcondhidemounted	@5551			@3295,3170,5049,5677,397,5676,5064,635,3,635,5677|@596
+@7947	@5675	@3	target.loadCondHideMounted		@2533	@5676	@8137:loadcondhidemounted	@5551			@3295,3170,5049,5677,397,5676,5064,635,3,635,5677|@597
 @7947	@5678	@3			@5088	@5679	@7955:filters%2Eincludenameplateonly	@8	@5080	@8199	@5064,635,8,51,1569,1690,5681,51,1569,226,5682,1234,3|@1
-@7947	@5683	@3	target.loadCondHideNoTarget		@2533	@5684	@8137:loadcondhidenotarget	@5551			@3295,3170,5049,5685,397,4724,635,5064,635,3,635,5685|@596
-@7947	@1729	@3	auras3.perUnit.target.filters.debuffs.onlyMine		@1536	@1730	@7959:lane%2Edebuff%2Efilters%2Enon-player	@8	@5080	@8200	@5064,635,8,3295,1519,27,22,1690,1732,44,21,1732,44,8,3,6,5085,635,1690,21,5694|@685
+@7947	@5683	@3	target.loadCondHideNoTarget		@2533	@5684	@8137:loadcondhidenotarget	@5551			@3295,3170,5049,5685,397,4724,635,5064,635,3,635,5685|@597
+@7947	@1729	@3	auras3.perUnit.target.filters.debuffs.onlyMine		@1536	@1730	@7959:lane%2Edebuff%2Efilters%2Enon-player	@8	@5080	@8200	@5064,635,8,3295,1519,27,22,1690,1732,44,21,1732,44,8,3,6,5085,635,1690,21,5694|@686
 @7947	@5689	@3			@5088	@5690	@7955:filters%2Enotcancelable	@8	@5080	@8201	@5064,635,8,51,1569,1690,5692,51,1569,226,3107,5253,3|@1
 @7947	@1733	@3			@5088	@1734	@7955:filters%2Eonlymine	@8	@5080	@8202	@5064,635,8,51,1569,1690,5694,51,1569,226,1234,1736,3|@1
-@7947	@1733	@3	auras3.perUnit.target.filters.buffs.onlyMine		@1514	@1734	@7959:lane%2Ebuff%2Efilters%2Eonly-mine	@8	@5080	@8203	@5064,635,8,3295,1519,27,15,1690,1234,1736,7,3,6,5085,635,1690,7,5694|@612
-@7947	@1733	@3	auras3.perUnit.target.filters.debuffs.onlyMine		@1536	@1734	@7959:lane%2Edebuff%2Efilters%2Eonly-mine	@8	@5080	@8200	@5064,635,8,3295,1519,27,22,1690,1234,1736,21,3,6,5085,635,1690,21,5694|@613
+@7947	@1733	@3	auras3.perUnit.target.filters.buffs.onlyMine		@1514	@1734	@7959:lane%2Ebuff%2Efilters%2Eonly-mine	@8	@5080	@8203	@5064,635,8,3295,1519,27,15,1690,1234,1736,7,3,6,5085,635,1690,7,5694|@613
+@7947	@1733	@3	auras3.perUnit.target.filters.debuffs.onlyMine		@1536	@1734	@7959:lane%2Edebuff%2Efilters%2Eonly-mine	@8	@5080	@8200	@5064,635,8,3295,1519,27,22,1690,1234,1736,21,3,6,5085,635,1690,21,5694|@614
 @7947	@5697	@3			@5108	@5698	@7961:motionclip	@5110	@5111	@8204	@5064,635,3295,184,238,5700,184,226,1234,43,320,147,3|@1
-@7947	@5701	@3	target.hpTextMouseover		@857	@5702	@7982:hp%2Emouseover	@138	@2059	@8205	@3295,138,147,3522,150,138,1234,830,43,3522,5064,635,3,635,5704|@614
-@7947	@5701	@3	target.nameTextMouseover		@5141	@5702	@7982:name%2Emouseover	@138	@2059	@8206	@3295,138,975,3522,975,2594,326,112,1234,830,43,3522,5064,635,3,635,5706|@614
-@7947	@5701	@3	target.powerTextMouseover		@5266	@5702	@7982:power%2Emouseover	@138	@2059	@8207	@3295,138,157,3522,157,138,1234,830,43,3522,5064,635,3,635,5708|@614
-@7947	@5709	@3			@5088	@5710	@7955:reminder%2Eonly-castable	@5289	@5080	@8208	@5064,635,8,51,1569,5291,1234,5712,51,1569,226,1234,830,5713,5714,5715,1783,5716,3|@615
-@7947	@1741	@62			@5088	@171	@7955:appearance%2Eopacity	@5554	@5080	@8209	@5064,635,8,51,1569,10,171,51,1569,226,62|@593
-@7947	@1741	@62			@5088	@171	@7955:effect%2Eopacity	@5298	@5080	@8210	@5064,635,8,51,1569,614,171,51,1569,226,62|@545
+@7947	@5701	@3	target.hpTextMouseover		@857	@5702	@7982:hp%2Emouseover	@138	@2059	@8205	@3295,138,147,3522,150,138,1234,830,43,3522,5064,635,3,635,5704|@615
+@7947	@5701	@3	target.nameTextMouseover		@5141	@5702	@7982:name%2Emouseover	@138	@2059	@8206	@3295,138,975,3522,975,2594,326,112,1234,830,43,3522,5064,635,3,635,5706|@615
+@7947	@5701	@3	target.powerTextMouseover		@5266	@5702	@7982:power%2Emouseover	@138	@2059	@8207	@3295,138,157,3522,157,138,1234,830,43,3522,5064,635,3,635,5708|@615
+@7947	@5709	@3			@5088	@5710	@7955:reminder%2Eonly-castable	@5289	@5080	@8208	@5064,635,8,51,1569,5291,1234,5712,51,1569,226,1234,830,5713,5714,5715,1783,5716,3|@616
+@7947	@1741	@62			@5088	@171	@7955:appearance%2Eopacity	@5554	@5080	@8209	@5064,635,8,51,1569,10,171,51,1569,226,62|@594
+@7947	@1741	@62			@5088	@171	@7955:effect%2Eopacity	@5298	@5080	@8210	@5064,635,8,51,1569,614,171,51,1569,226,62|@546
 @7947	@1741	@62			@5108	@171	@7961:alpha	@5110	@5111	@8211	@5064,635,3295,184,238,70,184,226,171,62|@1
 @7947	@1741	@3	target.opacityEnabled		@5205	@171	@7993:enabled	@2245			@3295,2245,232,151,171,5064,635,3,635,2636|@1
 @7947	@1945	@62	target.unitDispelOverlayAlpha		@1925	@171	@7984:overlay%2Eunitdispeloverlayalpha	@5357			@3295,1624,1922,5720,1624,1678,171,5064,635,62,635,5720|@201
 @7947	@1945	@62	target.unitDispelSymbolAlpha		@1929	@171	@7984:symbol%2Eunitdispelsymbolalpha	@5150			@3295,1624,377,5721,1624,28,171,5064,635,62,635,5721|@201
 @7947	@5722	@62			@5108	@5723	@7961:healthlowalpha	@5110	@5111	@8212	@5064,635,3295,184,238,5725,184,226,171,1284,222,62|@1
-@7947	@1743	@25	auras3.customContainers.perUnit.target.items.1.placed.sortReverse		@5088	@657	@7955:custom1%2Eordering%2Esort-direction	@8	@5080	@8213	@5064,635,8,51,1569,5091,1745,1746,732,51,1569,226,657,25,6,5084,5085,635,5086,226,1543,5731|@616
-@7947	@1743	@25	auras3.customContainers.perUnit.target.items.2.placed.sortReverse		@5093	@657	@7955:custom2%2Eordering%2Esort-direction	@8	@5080	@8214	@5064,635,8,51,1569,5095,1745,1746,732,51,1569,3119,657,25,6,5084,5085,635,5086,3119,1543,5731|@616
-@7947	@1743	@25	auras3.customContainers.perUnit.target.items.3.placed.sortReverse		@5096	@657	@7955:custom3%2Eordering%2Esort-direction	@8	@5080	@8215	@5064,635,8,51,1569,5098,1745,1746,732,51,1569,3120,657,25,6,5084,5085,635,5086,3120,1543,5731|@616
-@7947	@1743	@25	auras3.customContainers.perUnit.target.items.4.placed.sortReverse		@5078	@657	@7955:custom4%2Eordering%2Esort-direction	@8	@5080	@8216	@5064,635,8,51,1569,5083,1745,1746,732,3273,43,635,657,25,6,5084,5085,635,5086,3121,1543,5731|@616
-@7947	@1743	@25	auras3.perUnit.target.layoutShared.buffSortReverse		@1514	@657	@7974:lane%2Ebuff%2Eauras3-sort-direction	@8	@5080	@8217	@5064,635,8,9,27,15,6,1746,732,7,657,25,6,5085,635,5161,5736|@617
-@7947	@1743	@25	auras3.perUnit.target.layoutShared.debuffSortReverse		@1536	@657	@7974:lane%2Edebuff%2Eauras3-sort-direction	@8	@5080	@8218	@5064,635,8,9,27,22,6,1746,732,21,657,25,6,5085,635,5161,5738|@617
-@7947	@5739	@3	target.loadCondHideOutOfCombat		@2533	@5740	@8137:loadcondhideoutofcombat	@5551			@3295,3170,5049,5741,397,398,399,400,5064,635,3,635,5741|@596
-@7947	@5742	@3	target.loadCondHideOutOfCombatNoTarget		@2533	@5743	@8137:loadcondhideoutofcombatnotarget	@5551			@3295,3170,5049,5744,397,398,399,400,2594,4724,635,5064,635,3,635,5744|@596
+@7947	@1743	@25	auras3.customContainers.perUnit.target.items.1.placed.sortReverse		@5088	@657	@7955:custom1%2Eordering%2Esort-direction	@8	@5080	@8213	@5064,635,8,51,1569,5091,1745,1746,732,51,1569,226,657,25,6,5084,5085,635,5086,226,1543,5731|@617
+@7947	@1743	@25	auras3.customContainers.perUnit.target.items.2.placed.sortReverse		@5093	@657	@7955:custom2%2Eordering%2Esort-direction	@8	@5080	@8214	@5064,635,8,51,1569,5095,1745,1746,732,51,1569,3119,657,25,6,5084,5085,635,5086,3119,1543,5731|@617
+@7947	@1743	@25	auras3.customContainers.perUnit.target.items.3.placed.sortReverse		@5096	@657	@7955:custom3%2Eordering%2Esort-direction	@8	@5080	@8215	@5064,635,8,51,1569,5098,1745,1746,732,51,1569,3120,657,25,6,5084,5085,635,5086,3120,1543,5731|@617
+@7947	@1743	@25	auras3.customContainers.perUnit.target.items.4.placed.sortReverse		@5078	@657	@7955:custom4%2Eordering%2Esort-direction	@8	@5080	@8216	@5064,635,8,51,1569,5083,1745,1746,732,3273,43,635,657,25,6,5084,5085,635,5086,3121,1543,5731|@617
+@7947	@1743	@25	auras3.perUnit.target.layoutShared.buffSortReverse		@1514	@657	@7974:lane%2Ebuff%2Eauras3-sort-direction	@8	@5080	@8217	@5064,635,8,9,27,15,6,1746,732,7,657,25,6,5085,635,5161,5736|@618
+@7947	@1743	@25	auras3.perUnit.target.layoutShared.debuffSortReverse		@1536	@657	@7974:lane%2Edebuff%2Eauras3-sort-direction	@8	@5080	@8218	@5064,635,8,9,27,22,6,1746,732,21,657,25,6,5085,635,5161,5738|@618
+@7947	@5739	@3	target.loadCondHideOutOfCombat		@2533	@5740	@8137:loadcondhideoutofcombat	@5551			@3295,3170,5049,5741,397,398,399,400,5064,635,3,635,5741|@597
+@7947	@5742	@3	target.loadCondHideOutOfCombatNoTarget		@2533	@5743	@8137:loadcondhideoutofcombatnotarget	@5551			@3295,3170,5049,5744,397,398,399,400,2594,4724,635,5064,635,3,635,5744|@597
 @7947	@2717	@62	target.oocFadeAlpha		@5205	@2718	@7993:ooc_fade_alpha	@2245	@5206	@8219	@3295,2245,419,2206,70,151,171,398,399,400,171,5064,635,62,635,2720|@1
 @7947	@2721	@62	target.rangeFadeAlpha		@2533	@2722	@7963:alpha	@5125			@3295,1448,2206,70,397,398,399,1448,5064,635,62,635,2724|@1
 @7947	@2725	@25	target.portraitOverlayAlign		@1126	@2726	@7950:portraitoverlayalign	@1128	@2059	@8220	@3295,1128,2728,1922,133,5064,635,25,635,2728|@195
 @7947	@1749	@62			@5088	@1750	@7955:layout%2Eperrow	@8	@5080	@8221	@5064,635,8,51,1569,148,1752,51,1569,226,670,1753,62|@1
-@7947	@1749	@62	auras3.perUnit.target.layoutShared.buffPerRow		@1514	@1750	@7959:lane%2Ebuff%2Elayout%2Eper-row	@8	@5080	@8222	@5064,635,8,3295,1519,27,15,148,670,1753,7,62,6,5085,635,5161,5749|@618
-@7947	@1749	@62	auras3.perUnit.target.layoutShared.debuffPerRow		@1536	@1750	@7959:lane%2Edebuff%2Elayout%2Eper-row	@8	@5080	@8223	@5064,635,8,3295,1519,27,22,148,670,1753,21,62,6,5085,635,5161,5751|@618
-@7947	@2754	@32	target.anchorFrameName		@142	@2755	@7983:custom%2Epick	@5145			@5064,635,3295,5145,51,2755,139,32,635,5286|@543
-@7947	@5752	@62			@5088	@5753	@7955:reminder%2Eopacity	@5289	@5080	@8224	@5064,635,8,51,1569,5291,171,51,1569,226,5755,171,62|@619
-@7947	@5756	@224			@5088	@5757	@7955:reminder%2Ecolor	@5289	@5080	@8225	@5064,635,8,51,1569,5291,224,51,1569,226,5755,1891|@620
+@7947	@1749	@62	auras3.perUnit.target.layoutShared.buffPerRow		@1514	@1750	@7959:lane%2Ebuff%2Elayout%2Eper-row	@8	@5080	@8222	@5064,635,8,3295,1519,27,15,148,670,1753,7,62,6,5085,635,5161,5749|@619
+@7947	@1749	@62	auras3.perUnit.target.layoutShared.debuffPerRow		@1536	@1750	@7959:lane%2Edebuff%2Elayout%2Eper-row	@8	@5080	@8223	@5064,635,8,3295,1519,27,22,148,670,1753,21,62,6,5085,635,5161,5751|@619
+@7947	@2754	@32	target.anchorFrameName		@142	@2755	@7983:custom%2Epick	@5145			@5064,635,3295,5145,51,2755,139,32,635,5286|@544
+@7947	@5752	@62			@5088	@5753	@7955:reminder%2Eopacity	@5289	@5080	@8224	@5064,635,8,51,1569,5291,171,51,1569,226,5755,171,62|@620
+@7947	@5756	@224			@5088	@5757	@7955:reminder%2Ecolor	@5289	@5080	@8225	@5064,635,8,51,1569,5291,224,51,1569,226,5755,1891|@621
 @7947	@2756	@25	target.portraitPlacement		@1126	@2757	@7950:portraitplacement	@1128	@2059	@8226	@3295,1128,2759,2757,5064,635,25,635,2759|@196
 @7947	@5760	@25	target.relativePoint		@142	@5761	@7983:relative_point	@5145			@5064,635,3295,5145,5762,259,139,259,43,139,25,635,5763|@1
 @7947	@1126	@3	target.portraitMode		@1126	@1128	@7950:enabled	@1128			@5064,635,3295,1128,232,3,635,1297|@422
@@ -14656,159 +14658,159 @@ Search.StaticIndexBlob = [==[
 @7947	@2779	@62	target.portraitEdgeSoftness		@1126	@2780	@7950:portraitedgesoftness	@1128	@5135	@8229	@3295,1128,2782,1128,1971,2783,5064,635,62,635,2782|@1
 @7947	@2784	@62	target.portraitAlpha		@1126	@2785	@7950:portraitalpha	@1128	@2059	@8230	@3295,1128,2787,1128,171,5064,635,62,635,2787|@201
 @7947	@2788	@62	target.portraitZoom		@1126	@2789	@7950:portraitzoom	@1128	@2059	@8231	@3295,1128,2791,1128,1707,5064,635,62,635,2791|@1
-@7947	@568	@25	auras3.perUnit.target.layoutShared.buffDurationBarPosition		@1514	@569	@7974:lane%2Ebuff%2Eauras3-duration-bar-position	@8065	@5080	@8232	@5064,635,8,9,27,15,6,1454,151,569,7,25,6,5085,635,5161,5770|@621
-@7947	@568	@25	auras3.perUnit.target.layoutShared.debuffDurationBarPosition		@1536	@569	@7974:lane%2Edebuff%2Eauras3-duration-bar-position	@8067	@5080	@8233	@5064,635,8,9,27,22,6,1454,151,569,21,25,6,5085,635,5161,5772|@621
-@7947	@568	@25	general.castbarTargetIconPosition		@5242	@569	@7965:detail%2Emsuf2_castbar_icon_position	@854	@2059	@8234	@3295,854,5130,5120,854,28,569,5064,635,25,166,8235|@812
+@7947	@568	@25	auras3.perUnit.target.layoutShared.buffDurationBarPosition		@1514	@569	@7974:lane%2Ebuff%2Eauras3-duration-bar-position	@8065	@5080	@8232	@5064,635,8,9,27,15,6,1454,151,569,7,25,6,5085,635,5161,5770|@622
+@7947	@568	@25	auras3.perUnit.target.layoutShared.debuffDurationBarPosition		@1536	@569	@7974:lane%2Edebuff%2Eauras3-duration-bar-position	@8067	@5080	@8233	@5064,635,8,9,27,22,6,1454,151,569,21,25,6,5085,635,5161,5772|@622
+@7947	@568	@25	general.castbarTargetIconPosition		@5242	@569	@7965:detail%2Emsuf2_castbar_icon_position	@854	@2059	@8234	@3295,854,5130,5120,854,28,569,5064,635,25,166,8235|@813
 @7947	@568	@563	target.portraitMode		@1126	@569	@7950:position	@1128	@2059	@8236	@3295,1128,569,5064,635,563,635,1297|@202
-@7947	@5776	@25	general.castbarTargetSpellNamePosition		@3645	@5777	@7965:detail%2Emsuf2_castbar_spell_position	@854	@2059	@8237	@3295,854,5130,5120,854,1310,569,854,138,569,588,5064,635,25,166,8238|@813
-@7947	@5776	@25	general.castbarTargetTargetNamePosition		@5127	@5777	@7965:detail%2Emsuf2_castbar_target_name_position	@854	@2059	@8239	@3295,854,5130,5120,854,635,975,569,853,635,138,569,588,5064,635,25,166,8240|@814
-@7947	@5776	@25	general.castbarTargetTimePosition		@3648	@5777	@7965:detail%2Emsuf2_castbar_time_position	@854	@2059	@8241	@3295,854,5130,5120,854,669,569,569,588,5064,635,25,166,8242|@815
+@7947	@5776	@25	general.castbarTargetSpellNamePosition		@3645	@5777	@7965:detail%2Emsuf2_castbar_spell_position	@854	@2059	@8237	@3295,854,5130,5120,854,1310,569,854,138,569,588,5064,635,25,166,8238|@814
+@7947	@5776	@25	general.castbarTargetTargetNamePosition		@5127	@5777	@7965:detail%2Emsuf2_castbar_target_name_position	@854	@2059	@8239	@3295,854,5130,5120,854,635,975,569,853,635,138,569,588,5064,635,25,166,8240|@815
+@7947	@5776	@25	general.castbarTargetTimePosition		@3648	@5777	@7965:detail%2Emsuf2_castbar_time_position	@854	@2059	@8241	@3295,854,5130,5120,854,669,569,569,588,5064,635,25,166,8242|@816
 @7947	@2800	@3	target.powerBarBorderEnabled		@5246	@2801	@8011:powerbarborderenabled	@5247			@3295,157,2803,3392,2594,3523,157,151,71,5064,635,3,635,2803|@38
 @7947	@5784	@62	target.powerBarHeight		@215	@5785	@8011:powerbarheight	@5247			@3295,157,5786,157,151,157,151,288,5064,635,62,635,5786|@1
 @7947	@1761	@25				@588	@7959:lane%2Ebuff%2Eblacklist%2Epreset-selection				@5064,635,8,3295,1519,27,15,1522,588,1762,25|@1
 @7947	@1761	@25				@588	@7959:lane%2Edebuff%2Eblacklist%2Epreset-selection				@5064,635,8,3295,1519,27,22,1522,588,1762,25|@1
 @7947	@1950	@3	target.dispelOverlayPreview		@1925	@1951	@7984:overlay%2Epreview	@5357			@5064,635,3295,1624,1922,163,1624,1678,3,635,1953|@1
 @7947	@5787	@3	target.dispelSymbolPreview		@1929	@5788	@7984:symbol%2Epreview	@5150			@5064,635,3295,1624,377,163,1624,28,163,1624,811,1411,3,635,5789|@1
-@7947	@1768	@62			@5088	@1769	@7955:effect%2Epriority	@5298	@5080	@8243	@5064,635,8,51,1569,614,1769,51,1569,226,62|@545
-@7947	@1131	@3	target.showPvpIndicator		@1131	@1132	@7952:indicator%2Estatuspvp	@5072	@5073	@8244	@5064,635,3295,768,833,6751,1133,1134,1135,339,1133,3,635,1136|@542
-@7947	@1152	@3	target.showRaceIndicator		@1152	@1153	@7952:indicator%2Eracetext	@5072	@5073	@8245	@5064,635,3295,768,833,5792,1154,138,3,635,1155|@542
+@7947	@1768	@62			@5088	@1769	@7955:effect%2Epriority	@5298	@5080	@8243	@5064,635,8,51,1569,614,1769,51,1569,226,62|@546
+@7947	@1131	@3	target.showPvpIndicator		@1131	@1132	@7952:indicator%2Estatuspvp	@5072	@5073	@8244	@5064,635,3295,768,833,6751,1133,1134,1135,339,1133,3,635,1136|@543
+@7947	@1152	@3	target.showRaceIndicator		@1152	@1153	@7952:indicator%2Eracetext	@5072	@5073	@8245	@5064,635,3295,768,833,5792,1154,138,3,635,1155|@543
 @7947	@5793	@3			@5088	@1173	@7955:filters%2Eraid	@8	@5080	@8246	@5064,635,8,51,1569,1690,1173,51,1569,226,3|@1
-@7947	@1171	@3	target.showRaidGroupInName		@1171	@1172	@7952:indicator%2Eraidgroupname	@5072	@5073	@8247	@5064,635,3295,768,833,6755,1173,55,3,635,1175|@714
-@7947	@1191	@3	target.showRaidMarker		@1191	@1192	@7952:indicator%2Eraidmarker	@5072	@5073	@8248	@5064,635,3295,768,833,2118,1173,1193,3,635,1194|@542
+@7947	@1171	@3	target.showRaidGroupInName		@1171	@1172	@7952:indicator%2Eraidgroupname	@5072	@5073	@8247	@5064,635,3295,768,833,6755,1173,55,3,635,1175|@715
+@7947	@1191	@3	target.showRaidMarker		@1191	@1192	@7952:indicator%2Eraidmarker	@5072	@5073	@8248	@5064,635,3295,768,833,2118,1173,1193,3,635,1194|@543
 @7947	@5812	@3			@5088	@5813	@7955:filters%2Eraidincombat	@8	@5080	@8249	@5064,635,8,51,1569,1690,5815,51,1569,226,1173,400,3|@1
-@7947	@5816	@25	target.raidGroupNameStyle		@1171	@5817	@7952:raid_group%2Estyle	@5072	@2059	@8250	@5064,635,3295,768,1173,55,9,25,635,5819|@626
+@7947	@5816	@25	target.raidGroupNameStyle		@1171	@5817	@7952:raid_group%2Estyle	@5072	@2059	@8250	@5064,635,3295,768,1173,55,9,25,635,5819|@627
 @7947	@5820	@3			@5088	@5821	@7955:filters%2Eincludedispellable	@8	@5080	@8251	@5064,635,8,51,1569,1690,5823,51,1569,226,5186,251,55,3|@1
 @7947	@2826	@25	target.portraitRender		@1126	@1129	@7950:portraitrender	@1128	@2059	@8252	@3295,1128,1130,1129,5064,635,25,635,1130|@205
-@7947	@4528	@32	auras3.customContainers.perUnit.target.items.1		@5088	@1483	@7955:custom1%2Esetup%2Ereset	@8	@5080	@8253	@5064,635,8,51,1569,5091,620,1483,51,1569,226,32,6,5084,5085,635,5086,226|@512
-@7947	@4528	@32	auras3.customContainers.perUnit.target.items.2		@5093	@1483	@7955:custom2%2Esetup%2Ereset	@8	@5080	@8254	@5064,635,8,51,1569,5095,620,1483,51,1569,3119,32,6,5084,5085,635,5086,3119|@512
-@7947	@4528	@32	auras3.customContainers.perUnit.target.items.3		@5096	@1483	@7955:custom3%2Esetup%2Ereset	@8	@5080	@8255	@5064,635,8,51,1569,5098,620,1483,51,1569,3120,32,6,5084,5085,635,5086,3120|@512
-@7947	@4528	@32	auras3.customContainers.perUnit.target.items.4		@5078	@1483	@7955:custom4%2Esetup%2Ereset	@8	@5080	@8256	@5064,635,8,51,1569,5083,620,1483,3273,43,635,32,6,5084,5085,635,5086,3121|@512
-@7947	@5829	@3	target.loadCondHideResting		@2533	@1232	@8137:loadcondhideresting	@5551			@3295,3170,5049,5830,397,1232,5064,635,3,635,5830|@596
+@7947	@4528	@32	auras3.customContainers.perUnit.target.items.1		@5088	@1483	@7955:custom1%2Esetup%2Ereset	@8	@5080	@8253	@5064,635,8,51,1569,5091,620,1483,51,1569,226,32,6,5084,5085,635,5086,226|@513
+@7947	@4528	@32	auras3.customContainers.perUnit.target.items.2		@5093	@1483	@7955:custom2%2Esetup%2Ereset	@8	@5080	@8254	@5064,635,8,51,1569,5095,620,1483,51,1569,3119,32,6,5084,5085,635,5086,3119|@513
+@7947	@4528	@32	auras3.customContainers.perUnit.target.items.3		@5096	@1483	@7955:custom3%2Esetup%2Ereset	@8	@5080	@8255	@5064,635,8,51,1569,5098,620,1483,51,1569,3120,32,6,5084,5085,635,5086,3120|@513
+@7947	@4528	@32	auras3.customContainers.perUnit.target.items.4		@5078	@1483	@7955:custom4%2Esetup%2Ereset	@8	@5080	@8256	@5064,635,8,51,1569,5083,620,1483,3273,43,635,32,6,5084,5085,635,5086,3121|@513
+@7947	@5829	@3	target.loadCondHideResting		@2533	@1232	@8137:loadcondhideresting	@5551			@3295,3170,5049,5830,397,1232,5064,635,3,635,5830|@597
 @7947	@5831	@3			@5108	@314	@7961:motionreverse	@5110	@5111	@8257	@5064,635,3295,184,238,5833,184,226,314,3|@1
-@7947	@654	@3	target.hpTextReverse		@857	@655	@7982:hp%2Ereverse	@138	@2059	@8258	@3295,138,147,314,150,138,314,657,5064,635,3,635,2836|@627
+@7947	@654	@3	target.hpTextReverse		@857	@655	@7982:hp%2Ereverse	@138	@2059	@8258	@3295,138,147,314,150,138,314,657,5064,635,3,635,2836|@628
 @7947	@1251	@32			@5108	@316	@7961:gradient_direction%2Eright	@5110	@5111	@8259	@5064,635,3295,184,238,3457,732,316,184,226,32|@1
-@7947	@5839	@3	target.levelIndicatorForeverBadge		@1049	@5840	@7952:level%2Eforever_badge	@5072	@5073	@8260	@5064,635,3295,768,237,5842,5843,237,138,5844,237,5843,3,635,5845|@629
-@7947	@1279	@25	target.portraitShape		@1126	@29	@7950:portraitshape	@1128	@2059	@8261	@3295,1128,1280,29,5064,635,25,635,1280|@630
-@7947	@2863	@3	target.hpFullValueShort		@857	@2864	@7982:hp%2Efull_value_short	@138	@2059	@8262	@3295,138,147,442,653,2867,150,138,2867,2868,5064,635,3,635,2866|@631
+@7947	@5839	@3	target.levelIndicatorForeverBadge		@1049	@5840	@7952:level%2Eforever_badge	@5072	@5073	@8260	@5064,635,3295,768,237,5842,5843,237,138,5844,237,5843,3,635,5845|@630
+@7947	@1279	@25	target.portraitShape		@1126	@29	@7950:portraitshape	@1128	@2059	@8261	@3295,1128,1280,29,5064,635,25,635,1280|@631
+@7947	@2863	@3	target.hpFullValueShort		@857	@2864	@7982:hp%2Efull_value_short	@138	@2059	@8262	@3295,138,147,442,653,2867,150,138,2867,2868,5064,635,3,635,2866|@632
 @7947	@2863	@3	target.powerFullValueShort		@5266	@2864	@7982:power%2Efull_value_short	@138	@2059	@8263	@3295,138,157,442,653,2867,157,138,2867,2868,5064,635,3,635,5849|@1
-@7947	@1954	@25	target.unitDispelSymbolMode		@1929	@830	@7984:symbol%2Eunitdispelsymbolmode	@5150			@3295,1624,377,5850,1624,28,830,5064,635,25,635,5850|@632
-@7947	@2870	@3	target.showHP		@857	@2871	@7982:hp%2Eshow	@138	@2059	@8264	@3295,138,147,830,150,138,830,147,138,5064,635,3,635,1288|@633
-@7947	@2879	@3	target.showName		@5141	@1293	@7982:name%2Eshow	@138	@2059	@8265	@3295,138,975,830,975,2594,326,112,5064,635,3,635,1294|@634
+@7947	@1954	@25	target.unitDispelSymbolMode		@1929	@830	@7984:symbol%2Eunitdispelsymbolmode	@5150			@3295,1624,377,5850,1624,28,830,5064,635,25,635,5850|@633
+@7947	@2870	@3	target.showHP		@857	@2871	@7982:hp%2Eshow	@138	@2059	@8264	@3295,138,147,830,150,138,830,147,138,5064,635,3,635,1288|@634
+@7947	@2879	@3	target.showName		@5141	@1293	@7982:name%2Eshow	@138	@2059	@8265	@3295,138,975,830,975,2594,326,112,5064,635,3,635,1294|@635
 @7947	@5853	@32	target.showPowerBar		@215	@5854	@8011:enable_now	@5247			@5064,635,3295,157,1447,2979,157,151,830,157,32,635,5855|@20
-@7947	@2889	@3	target.showPowerText		@5266	@1299	@7982:power%2Eshow	@138	@2059	@8266	@3295,138,157,830,157,138,5064,635,3,635,1300|@635
-@7947	@8267	@3	targettarget.showToTInTargetName		@564	@8268	@8053:show_target_of_target	@8052			@3295,8054,138,830,635,399,635,138,9,830,635,399,635,138,8054,5064,635,3,5958,8269|@816
-@7947	@5860	@25			@5108	@5861	@7961:healthcondition	@5110	@5111	@8270	@5064,635,3295,184,238,5863,184,226,830,251,150,25|@637
-@7947	@1281	@62			@5088	@1282	@7955:appearance%2Ecooldowndecimalseconds	@5320	@5080	@8271	@5064,635,8,51,1569,10,1285,51,1569,226,830,951,1284,1283,62|@638
-@7947	@1281	@62	auras3.perUnit.target.layoutShared.buffCooldownDecimalSeconds		@1514	@1282	@7974:lane%2Ebuff%2Ecooldowndecimalseconds	@7972	@5080	@8272	@5064,635,8,9,27,15,1285,7,830,951,1284,1283,62,6,5085,635,5161,5866|@639
-@7947	@1281	@62	auras3.perUnit.target.layoutShared.debuffCooldownDecimalSeconds		@1536	@1282	@7974:lane%2Edebuff%2Ecooldowndecimalseconds	@7977	@5080	@8273	@5064,635,8,9,27,22,1285,21,830,951,1284,1283,62,6,5085,635,5161,5868|@639
+@7947	@2889	@3	target.showPowerText		@5266	@1299	@7982:power%2Eshow	@138	@2059	@8266	@3295,138,157,830,157,138,5064,635,3,635,1300|@636
+@7947	@8267	@3	targettarget.showToTInTargetName		@564	@8268	@8053:show_target_of_target	@8052			@3295,8054,138,830,635,399,635,138,9,830,635,399,635,138,8054,5064,635,3,5958,8269|@817
+@7947	@5860	@25			@5108	@5861	@7961:healthcondition	@5110	@5111	@8270	@5064,635,3295,184,238,5863,184,226,830,251,150,25|@638
+@7947	@1281	@62			@5088	@1282	@7955:appearance%2Ecooldowndecimalseconds	@5320	@5080	@8271	@5064,635,8,51,1569,10,1285,51,1569,226,830,951,1284,1283,62|@639
+@7947	@1281	@62	auras3.perUnit.target.layoutShared.buffCooldownDecimalSeconds		@1514	@1282	@7974:lane%2Ebuff%2Ecooldowndecimalseconds	@7972	@5080	@8272	@5064,635,8,9,27,15,1285,7,830,951,1284,1283,62,6,5085,635,5161,5866|@640
+@7947	@1281	@62	auras3.perUnit.target.layoutShared.debuffCooldownDecimalSeconds		@1536	@1282	@7974:lane%2Edebuff%2Ecooldowndecimalseconds	@7977	@5080	@8273	@5064,635,8,9,27,22,1285,21,830,951,1284,1283,62,6,5085,635,5161,5868|@640
 @7947	@5869	@3	target.showInterrupt		@851	@5870	@7965:show_interrupt	@854	@2059	@8274	@3295,854,830,3628,5064,635,3,635,5872|@1
 @7947	@5873	@3	target.showInterruptSource		@851	@5874	@7965:show_interrupt_source	@854	@5875	@8275	@3295,854,830,3628,471,830,5877,975,5064,635,3,635,5878|@1
 @7947	@1957	@3	target.unitDispelOverlayOnHealth		@1925	@1958	@7984:overlay%2Eunitdispeloverlayonhealth	@5357			@3295,1624,1922,5879,1624,1678,830,43,1961,150,1234,5064,635,3,635,5879|@1
-@7947	@5880	@3	target.loadCondShowWhenInjured		@2533	@5881	@8137:loadcondshowwheninjured	@5551			@3295,3170,5049,5882,397,830,1234,1284,5883,150,5064,635,3,635,5882|@640
-@7947	@5884	@3	target.showPowerBar		@215	@2886	@8011:show	@5247			@3295,157,830,157,151,5064,635,3,635,5855|@641
-@7947	@1301	@3			@5088	@1302	@7955:appearance%2Ecooldown-text	@5320	@5080	@8276	@5064,635,8,51,1569,10,904,138,51,1569,226,830,1303,669,3|@531
-@7947	@1301	@3	auras3.perUnit.target.layoutShared.buffShowCooldownText		@1514	@1302	@7974:lane%2Ebuff%2Eshowcooldowntext	@8037	@5080	@8277	@5064,635,8,9,27,15,1304,7,830,1303,669,3,6,5085,635,5161,5887|@642
-@7947	@1301	@3	auras3.perUnit.target.layoutShared.debuffShowCooldownText		@1536	@1302	@7974:lane%2Edebuff%2Eshowcooldowntext	@8039	@5080	@8278	@5064,635,8,9,27,22,1304,21,830,1303,669,3,6,5085,635,5161,5889|@642
+@7947	@5880	@3	target.loadCondShowWhenInjured		@2533	@5881	@8137:loadcondshowwheninjured	@5551			@3295,3170,5049,5882,397,830,1234,1284,5883,150,5064,635,3,635,5882|@641
+@7947	@5884	@3	target.showPowerBar		@215	@2886	@8011:show	@5247			@3295,157,830,157,151,5064,635,3,635,5855|@642
+@7947	@1301	@3			@5088	@1302	@7955:appearance%2Ecooldown-text	@5320	@5080	@8276	@5064,635,8,51,1569,10,904,138,51,1569,226,830,1303,669,3|@532
+@7947	@1301	@3	auras3.perUnit.target.layoutShared.buffShowCooldownText		@1514	@1302	@7974:lane%2Ebuff%2Eshowcooldowntext	@8037	@5080	@8277	@5064,635,8,9,27,15,1304,7,830,1303,669,3,6,5085,635,5161,5887|@643
+@7947	@1301	@3	auras3.perUnit.target.layoutShared.debuffShowCooldownText		@1536	@1302	@7974:lane%2Edebuff%2Eshowcooldowntext	@8039	@5080	@8278	@5064,635,8,9,27,22,1304,21,830,1303,669,3,6,5085,635,5161,5889|@643
 @7947	@1305	@62			@5088	@112	@7955:layout%2Esize	@8	@5080	@8279	@5064,635,8,51,1569,148,112,51,1569,226,62|@1
-@7947	@1305	@62	auras3.perUnit.target.layout.buffGroupIconSize		@1514	@112	@7959:lane%2Ebuff%2Elayout%2Eicon-size	@8	@5080	@8280	@5064,635,8,3295,1519,27,15,148,28,112,7,62,6,5085,635,148,5895|@644
-@7947	@1305	@62	auras3.perUnit.target.layout.debuffGroupIconSize		@1536	@112	@7959:lane%2Edebuff%2Elayout%2Eicon-size	@8	@5080	@8281	@5064,635,8,3295,1519,27,22,148,28,112,21,62,6,5085,635,148,5897|@644
-@7947	@1305	@62	general.castbarTargetIconSize		@5242	@112	@7965:detail%2Emsuf2_castbar_icon_size	@854	@2059	@8282	@3295,854,5130,5120,854,28,112,5064,635,62,166,8283|@817
-@7947	@1305	@62	general.castbarTargetSpellNameFontSize		@3645	@112	@7965:detail%2Emsuf2_castbar_spell_size	@854	@2059	@8284	@3295,854,5130,5120,854,1310,112,854,138,5064,635,62,166,8285|@818
-@7947	@1305	@62	general.castbarTargetTargetNameFontSize		@5127	@112	@7965:detail%2Emsuf2_castbar_target_name_size	@854	@2059	@8286	@3295,854,5130,5120,854,635,975,112,853,635,138,5064,635,62,166,8287|@643
-@7947	@1305	@62	general.castbarTargetTimeFontSize		@3648	@112	@7965:detail%2Emsuf2_castbar_time_size	@854	@2059	@8288	@3295,854,5130,5120,854,669,112,5064,635,62,166,8289|@819
-@7947	@1305	@62	target.nameFontSize		@5141	@112	@7982:name%2Esize	@138	@2059	@8290	@3295,138,975,112,975,2594,326,112,5064,635,62,635,976|@643
+@7947	@1305	@62	auras3.perUnit.target.layout.buffGroupIconSize		@1514	@112	@7959:lane%2Ebuff%2Elayout%2Eicon-size	@8	@5080	@8280	@5064,635,8,3295,1519,27,15,148,28,112,7,62,6,5085,635,148,5895|@645
+@7947	@1305	@62	auras3.perUnit.target.layout.debuffGroupIconSize		@1536	@112	@7959:lane%2Edebuff%2Elayout%2Eicon-size	@8	@5080	@8281	@5064,635,8,3295,1519,27,22,148,28,112,21,62,6,5085,635,148,5897|@645
+@7947	@1305	@62	general.castbarTargetIconSize		@5242	@112	@7965:detail%2Emsuf2_castbar_icon_size	@854	@2059	@8282	@3295,854,5130,5120,854,28,112,5064,635,62,166,8283|@818
+@7947	@1305	@62	general.castbarTargetSpellNameFontSize		@3645	@112	@7965:detail%2Emsuf2_castbar_spell_size	@854	@2059	@8284	@3295,854,5130,5120,854,1310,112,854,138,5064,635,62,166,8285|@819
+@7947	@1305	@62	general.castbarTargetTargetNameFontSize		@5127	@112	@7965:detail%2Emsuf2_castbar_target_name_size	@854	@2059	@8286	@3295,854,5130,5120,854,635,975,112,853,635,138,5064,635,62,166,8287|@644
+@7947	@1305	@62	general.castbarTargetTimeFontSize		@3648	@112	@7965:detail%2Emsuf2_castbar_time_size	@854	@2059	@8288	@3295,854,5130,5120,854,669,112,5064,635,62,166,8289|@820
+@7947	@1305	@62	target.nameFontSize		@5141	@112	@7982:name%2Esize	@138	@2059	@8290	@3295,138,975,112,975,2594,326,112,5064,635,62,635,976|@644
 @7947	@1305	@62	target.unitDispelSymbolSize		@1929	@112	@7984:symbol%2Eunitdispelsymbolsize	@5150			@3295,1624,377,5893,1624,28,112,5064,635,62,635,5893|@1
 @7947	@2922	@563	target.portraitSizeMode		@1126	@2923	@7950:portraitsizemode	@1128	@5135	@8291	@3295,1128,2925,112,339,5064,635,563,635,2925|@212
 @7947	@2926	@62	target.portraitSizeOverride		@1126	@2927	@7950:portraitsizeoverride	@1128	@2059	@8292	@3295,1128,1307,112,1306,5064,635,62,635,1307|@1
 @7947	@688	@3	target.powerSmoothFill		@215	@689	@8011:powersmoothfill	@5247			@3295,157,699,157,151,692,315,5064,635,3,635,699|@20
-@7947	@5908	@3	target.loadCondHideSolo		@2533	@2295	@8137:loadcondhidesolo	@5551			@3295,3170,5049,5909,397,2295,5064,635,3,635,5909|@596
-@7947	@5910	@25	auras3.customContainers.perUnit.target.items.1.placed.sortMethod		@5088	@1826	@7955:custom1%2Eordering%2Ebuff-sort-method	@8	@5080	@8293	@5064,635,8,51,1569,5091,1745,15,1746,1828,51,1569,226,1746,251,25,6,5084,5085,635,5086,226,1543,5912|@649
-@7947	@5910	@25	auras3.customContainers.perUnit.target.items.1.placed.sortMethod		@5088	@1826	@7955:custom1%2Eordering%2Edebuff-sort-method	@8	@5080	@8293	@5064,635,8,51,1569,5091,1745,22,1746,1828,51,1569,226,1746,251,25,6,5084,5085,635,5086,226,1543,5912|@649
-@7947	@5910	@25	auras3.customContainers.perUnit.target.items.2.placed.sortMethod		@5093	@1826	@7955:custom2%2Eordering%2Ebuff-sort-method	@8	@5080	@8294	@5064,635,8,51,1569,5095,1745,15,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,635,5086,3119,1543,5912|@649
-@7947	@5910	@25	auras3.customContainers.perUnit.target.items.2.placed.sortMethod		@5093	@1826	@7955:custom2%2Eordering%2Edebuff-sort-method	@8	@5080	@8294	@5064,635,8,51,1569,5095,1745,22,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,635,5086,3119,1543,5912|@649
-@7947	@5910	@25	auras3.customContainers.perUnit.target.items.3.placed.sortMethod		@5096	@1826	@7955:custom3%2Eordering%2Ebuff-sort-method	@8	@5080	@8295	@5064,635,8,51,1569,5098,1745,15,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,635,5086,3120,1543,5912|@649
-@7947	@5910	@25	auras3.customContainers.perUnit.target.items.3.placed.sortMethod		@5096	@1826	@7955:custom3%2Eordering%2Edebuff-sort-method	@8	@5080	@8295	@5064,635,8,51,1569,5098,1745,22,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,635,5086,3120,1543,5912|@649
-@7947	@5910	@25	auras3.customContainers.perUnit.target.items.4.placed.sortMethod		@5078	@1826	@7955:custom4%2Eordering%2Edebuff-sort-method	@8	@5080	@8296	@5064,635,8,51,1569,5083,1745,22,1746,1828,3273,43,635,1746,251,25,6,5084,5085,635,5086,3121,1543,5912|@649
-@7947	@5910	@25	auras3.perUnit.target.layoutShared.buffSortMethod		@1514	@1826	@7974:lane%2Ebuff%2Eauras3-sort-method	@8	@5080	@8297	@5064,635,8,9,27,15,6,1746,1828,7,1746,251,25,6,5085,635,5161,5917|@650
-@7947	@5910	@25	auras3.perUnit.target.layoutShared.debuffSortMethod		@1536	@1826	@7974:lane%2Edebuff%2Eauras3-sort-method	@8	@5080	@8298	@5064,635,8,9,27,22,6,1746,1828,21,1746,251,25,6,5085,635,5161,5919|@650
+@7947	@5908	@3	target.loadCondHideSolo		@2533	@2295	@8137:loadcondhidesolo	@5551			@3295,3170,5049,5909,397,2295,5064,635,3,635,5909|@597
+@7947	@5910	@25	auras3.customContainers.perUnit.target.items.1.placed.sortMethod		@5088	@1826	@7955:custom1%2Eordering%2Ebuff-sort-method	@8	@5080	@8293	@5064,635,8,51,1569,5091,1745,15,1746,1828,51,1569,226,1746,251,25,6,5084,5085,635,5086,226,1543,5912|@650
+@7947	@5910	@25	auras3.customContainers.perUnit.target.items.1.placed.sortMethod		@5088	@1826	@7955:custom1%2Eordering%2Edebuff-sort-method	@8	@5080	@8293	@5064,635,8,51,1569,5091,1745,22,1746,1828,51,1569,226,1746,251,25,6,5084,5085,635,5086,226,1543,5912|@650
+@7947	@5910	@25	auras3.customContainers.perUnit.target.items.2.placed.sortMethod		@5093	@1826	@7955:custom2%2Eordering%2Ebuff-sort-method	@8	@5080	@8294	@5064,635,8,51,1569,5095,1745,15,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,635,5086,3119,1543,5912|@650
+@7947	@5910	@25	auras3.customContainers.perUnit.target.items.2.placed.sortMethod		@5093	@1826	@7955:custom2%2Eordering%2Edebuff-sort-method	@8	@5080	@8294	@5064,635,8,51,1569,5095,1745,22,1746,1828,51,1569,3119,1746,251,25,6,5084,5085,635,5086,3119,1543,5912|@650
+@7947	@5910	@25	auras3.customContainers.perUnit.target.items.3.placed.sortMethod		@5096	@1826	@7955:custom3%2Eordering%2Ebuff-sort-method	@8	@5080	@8295	@5064,635,8,51,1569,5098,1745,15,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,635,5086,3120,1543,5912|@650
+@7947	@5910	@25	auras3.customContainers.perUnit.target.items.3.placed.sortMethod		@5096	@1826	@7955:custom3%2Eordering%2Edebuff-sort-method	@8	@5080	@8295	@5064,635,8,51,1569,5098,1745,22,1746,1828,51,1569,3120,1746,251,25,6,5084,5085,635,5086,3120,1543,5912|@650
+@7947	@5910	@25	auras3.customContainers.perUnit.target.items.4.placed.sortMethod		@5078	@1826	@7955:custom4%2Eordering%2Edebuff-sort-method	@8	@5080	@8296	@5064,635,8,51,1569,5083,1745,22,1746,1828,3273,43,635,1746,251,25,6,5084,5085,635,5086,3121,1543,5912|@650
+@7947	@5910	@25	auras3.perUnit.target.layoutShared.buffSortMethod		@1514	@1826	@7974:lane%2Ebuff%2Eauras3-sort-method	@8	@5080	@8297	@5064,635,8,9,27,15,6,1746,1828,7,1746,251,25,6,5085,635,5161,5917|@651
+@7947	@5910	@25	auras3.perUnit.target.layoutShared.debuffSortMethod		@1536	@1826	@7974:lane%2Edebuff%2Eauras3-sort-method	@8	@5080	@8298	@5064,635,8,9,27,22,6,1746,1828,21,1746,251,25,6,5085,635,5161,5919|@651
 @7947	@5920	@25			@5108	@5921	@7961:colortreatment	@5110	@5111	@8299	@5064,635,3295,184,238,5923,184,226,471,224,25|@1
-@7947	@1964	@62	general.castbarTargetIconSpacing		@5242	@1661	@7965:detail%2Emsuf2_castbar_icon_spacing	@854	@2059	@8300	@3295,854,5130,5120,854,28,1661,5064,635,62,166,8301|@798
+@7947	@1964	@62	general.castbarTargetIconSpacing		@5242	@1661	@7965:detail%2Emsuf2_castbar_icon_spacing	@854	@2059	@8300	@3295,854,5130,5120,854,28,1661,5064,635,62,166,8301|@799
 @7947	@1964	@62	target.unitDispelSymbolSpacing		@1929	@1661	@7984:symbol%2Eunitdispelsymbolspacing	@5150			@3295,1624,377,5924,1624,28,1661,5064,635,62,635,5924|@1
-@7947	@1839	@3	auras3.perUnit.target.layoutShared.buffShowStackCount		@1514	@1313	@7974:lane%2Ebuff%2Eshowstackcount	@7975	@5080	@8302	@5064,635,8,9,27,15,1316,7,1314,1315,3,6,5085,635,5161,5928|@564
-@7947	@1839	@3	auras3.perUnit.target.layoutShared.debuffShowStackCount		@1536	@1313	@7974:lane%2Edebuff%2Eshowstackcount	@7979	@5080	@8303	@5064,635,8,9,27,22,1316,21,1314,1315,3,6,5085,635,5161,5930|@564
-@7947	@1845	@62			@5088	@1846	@7955:appearance%2Estackx	@5931	@5080	@8304	@5064,635,8,51,1569,10,1848,51,1569,226,1314,524,62|@531
-@7947	@1852	@62			@5088	@1853	@7955:appearance%2Estacky	@5931	@5080	@8305	@5064,635,8,51,1569,10,1855,51,1569,226,1314,532,62|@531
-@7947	@1859	@25			@5088	@1836	@7955:appearance%2Estack-anchor	@5931	@5080	@8306	@5064,635,8,51,1569,10,1314,139,51,1569,226,25|@531
-@7947	@1312	@3			@5088	@1313	@7955:appearance%2Estack-count	@5931	@5080	@8307	@5064,635,8,51,1569,10,1314,1315,51,1569,226,3|@531
-@7947	@5936	@62			@5088	@5937	@7955:appearance%2Estacksize	@5931	@5080	@8308	@5064,635,8,51,1569,10,1844,51,1569,226,1314,112,62|@531
+@7947	@1839	@3	auras3.perUnit.target.layoutShared.buffShowStackCount		@1514	@1313	@7974:lane%2Ebuff%2Eshowstackcount	@7975	@5080	@8302	@5064,635,8,9,27,15,1316,7,1314,1315,3,6,5085,635,5161,5928|@565
+@7947	@1839	@3	auras3.perUnit.target.layoutShared.debuffShowStackCount		@1536	@1313	@7974:lane%2Edebuff%2Eshowstackcount	@7979	@5080	@8303	@5064,635,8,9,27,22,1316,21,1314,1315,3,6,5085,635,5161,5930|@565
+@7947	@1845	@62			@5088	@1846	@7955:appearance%2Estackx	@5931	@5080	@8304	@5064,635,8,51,1569,10,1848,51,1569,226,1314,524,62|@532
+@7947	@1852	@62			@5088	@1853	@7955:appearance%2Estacky	@5931	@5080	@8305	@5064,635,8,51,1569,10,1855,51,1569,226,1314,532,62|@532
+@7947	@1859	@25			@5088	@1836	@7955:appearance%2Estack-anchor	@5931	@5080	@8306	@5064,635,8,51,1569,10,1314,139,51,1569,226,25|@532
+@7947	@1312	@3			@5088	@1313	@7955:appearance%2Estack-count	@5931	@5080	@8307	@5064,635,8,51,1569,10,1314,1315,51,1569,226,3|@532
+@7947	@5936	@62			@5088	@5937	@7955:appearance%2Estacksize	@5931	@5080	@8308	@5064,635,8,51,1569,10,1844,51,1569,226,1314,112,62|@532
 @7947	@809	@1416			@809	@2150	@7952:section	@5072			@5064,635,3295,768,1416,768,811|@1
 @7947	@5939	@25			@5940	@5941	@7952:selector	@768	@2059	@5942	@5064,635,3295,768,1571,768,1530,768,833,1571,25|@1
-@7947	@5959	@3	target.stateIconsTestMode		@5117	@5960	@7952:preview%2Emsuf2_status_test	@5072	@2059	@8309	@5064,635,3295,768,163,5120,768,5122,768,5123,768,833,5122,339,3,635,5124|@513
+@7947	@5959	@3	target.stateIconsTestMode		@5117	@5960	@7952:preview%2Emsuf2_status_test	@5072	@2059	@8309	@5064,635,3295,768,163,5120,768,5122,768,5123,768,833,5122,339,3,635,5124|@514
 @7947	@5962	@32			@5940	@5963	@7952:selected%2Etext_settings	@768	@5073	@5964	@5064,635,3295,768,1546,138,1618,768,1530,768,138,1618,32|@1
-@7947	@5965	@25	auras3.perUnit.target.layoutShared.buffStealableStyle		@1514	@5966	@7974:lane%2Ebuff%2Eauras3-stealable-marker-style	@8037	@5080	@8310	@5064,635,8,9,27,15,6,5651,1193,9,7,25,6,5085,635,5161,5968|@557
-@7947	@5969	@3	target.loadCondHideStealthed		@2533	@5970	@8137:loadcondhidestealthed	@5551			@3295,3170,5049,5971,397,5970,5064,635,3,635,5971|@596
-@7947	@5972	@25	target.unitDispelSymbolStrata		@1929	@3085	@7984:symbol%2Eunitdispelsymbolstrata	@5150			@3295,1624,377,5973,1624,28,3085,5064,635,25,635,5973|@652
-@7947	@1976	@25	target.unitDispelOverlayStyle		@1925	@9	@7984:overlay%2Eunitdispeloverlaystyle	@5357			@3295,1624,1922,5974,1624,1678,9,5064,635,25,635,5974|@653
-@7947	@5975	@25			@5088	@1584	@7955:appearance%2Eswipe-direction	@5320	@5080	@8311	@5064,635,8,51,1569,10,1584,732,51,1569,226,25|@654
-@7947	@1866	@25	auras3.perUnit.target.layoutShared.buffCooldownSwipeReverse		@1514	@1867	@7974:lane%2Ebuff%2Eauras3-cooldown-swipe-direction	@7972	@5080	@8312	@5064,635,8,9,27,15,6,904,1584,732,7,25,6,5085,635,5161,5978|@655
-@7947	@1866	@25	auras3.perUnit.target.layoutShared.debuffCooldownSwipeReverse		@1536	@1867	@7974:lane%2Edebuff%2Eauras3-cooldown-swipe-direction	@7977	@5080	@8313	@5064,635,8,9,27,22,6,904,1584,732,21,25,6,5085,635,5161,5980|@655
-@7947	@5981	@62	auras3.perUnit.target.layout.buffCooldownTextSize		@1514	@724	@7974:lane%2Ebuff%2Ecooldowntextsize	@7972	@5080	@8314	@5064,635,8,9,27,15,908,7,138,112,62,6,5085,635,148,5983|@656
-@7947	@5981	@62	auras3.perUnit.target.layout.buffStackTextSize		@1514	@724	@7974:lane%2Ebuff%2Estacktextsize	@7975	@5080	@8315	@5064,635,8,9,27,15,1319,7,138,112,62,6,5085,635,148,5985|@657
-@7947	@5981	@62	auras3.perUnit.target.layout.debuffCooldownTextSize		@1536	@724	@7974:lane%2Edebuff%2Ecooldowntextsize	@7977	@5080	@8316	@5064,635,8,9,27,22,908,21,138,112,62,6,5085,635,148,5987|@656
-@7947	@5981	@62	auras3.perUnit.target.layout.debuffStackTextSize		@1536	@724	@7974:lane%2Edebuff%2Estacktextsize	@7979	@5080	@8317	@5064,635,8,9,27,22,1319,21,138,112,62,6,5085,635,148,5989|@657
+@7947	@5965	@25	auras3.perUnit.target.layoutShared.buffStealableStyle		@1514	@5966	@7974:lane%2Ebuff%2Eauras3-stealable-marker-style	@8037	@5080	@8310	@5064,635,8,9,27,15,6,5651,1193,9,7,25,6,5085,635,5161,5968|@558
+@7947	@5969	@3	target.loadCondHideStealthed		@2533	@5970	@8137:loadcondhidestealthed	@5551			@3295,3170,5049,5971,397,5970,5064,635,3,635,5971|@597
+@7947	@5972	@25	target.unitDispelSymbolStrata		@1929	@3085	@7984:symbol%2Eunitdispelsymbolstrata	@5150			@3295,1624,377,5973,1624,28,3085,5064,635,25,635,5973|@653
+@7947	@1976	@25	target.unitDispelOverlayStyle		@1925	@9	@7984:overlay%2Eunitdispeloverlaystyle	@5357			@3295,1624,1922,5974,1624,1678,9,5064,635,25,635,5974|@654
+@7947	@5975	@25			@5088	@1584	@7955:appearance%2Eswipe-direction	@5320	@5080	@8311	@5064,635,8,51,1569,10,1584,732,51,1569,226,25|@655
+@7947	@1866	@25	auras3.perUnit.target.layoutShared.buffCooldownSwipeReverse		@1514	@1867	@7974:lane%2Ebuff%2Eauras3-cooldown-swipe-direction	@7972	@5080	@8312	@5064,635,8,9,27,15,6,904,1584,732,7,25,6,5085,635,5161,5978|@656
+@7947	@1866	@25	auras3.perUnit.target.layoutShared.debuffCooldownSwipeReverse		@1536	@1867	@7974:lane%2Edebuff%2Eauras3-cooldown-swipe-direction	@7977	@5080	@8313	@5064,635,8,9,27,22,6,904,1584,732,21,25,6,5085,635,5161,5980|@656
+@7947	@5981	@62	auras3.perUnit.target.layout.buffCooldownTextSize		@1514	@724	@7974:lane%2Ebuff%2Ecooldowntextsize	@7972	@5080	@8314	@5064,635,8,9,27,15,908,7,138,112,62,6,5085,635,148,5983|@657
+@7947	@5981	@62	auras3.perUnit.target.layout.buffStackTextSize		@1514	@724	@7974:lane%2Ebuff%2Estacktextsize	@7975	@5080	@8315	@5064,635,8,9,27,15,1319,7,138,112,62,6,5085,635,148,5985|@658
+@7947	@5981	@62	auras3.perUnit.target.layout.debuffCooldownTextSize		@1536	@724	@7974:lane%2Edebuff%2Ecooldowntextsize	@7977	@5080	@8316	@5064,635,8,9,27,22,908,21,138,112,62,6,5085,635,148,5987|@657
+@7947	@5981	@62	auras3.perUnit.target.layout.debuffStackTextSize		@1536	@724	@7974:lane%2Edebuff%2Estacktextsize	@7979	@5080	@8317	@5064,635,8,9,27,22,1319,21,138,112,62,6,5085,635,148,5989|@658
 @7947	@2958	@3	target.detachedPowerBarTextOnBar		@215	@2959	@8011:detachedpowerbartextonbar	@5247			@3295,157,595,157,151,138,43,156,151,5064,635,3,635,595|@1
 @7947	@5990	@25			@5108	@5991	@7961:texture	@5110	@5111	@8318	@5064,635,3295,184,238,184,184,226,184,3422,25|@1
 @7947	@5993	@3			@5108	@5994	@7961:enabled	@5110	@5111	@8319	@5064,635,3295,184,238,232,184,226,3|@1
 @7947	@5996	@25			@5108	@5997	@7961:cropmode	@5110	@5111	@8320	@5064,635,3295,184,238,5999,184,226,184,6000,25|@1
-@7947	@6001	@62			@5088	@81	@7955:effect%2Ethickness	@5298	@5080	@8321	@5064,635,8,51,1569,614,81,51,1569,226,62|@545
-@7947	@1356	@3	target.showThreatIndicator		@1356	@1357	@7952:indicator%2Ethreat	@5072	@6835	@8322	@5064,635,3295,768,833,1357,3,635,1358|@542
-@7947	@6837	@3	target.threatIndicatorBackground		@1356	@6838	@7952:threat%2Ebackground	@5072	@5073	@8323	@5064,635,3295,768,1357,183,3,635,6840|@719
-@7947	@6841	@3	target.threatIndicatorColorCurve		@1356	@6842	@7952:threat%2Ecolor_curve	@5072	@5073	@8324	@5064,635,3295,768,1357,224,4376,1357,260,3,635,6844|@720
-@7947	@1892	@3			@5088	@1814	@7955:appearance%2Etooltip	@5554	@5080	@8325	@5064,635,8,51,1569,10,1814,51,1569,226,3|@658
-@7947	@1892	@3	auras3.perUnit.target.layoutShared.buffShowTooltip		@1514	@1814	@7974:lane%2Ebuff%2Eshowtooltip	@8037	@5080	@8326	@5064,635,8,9,27,15,1813,7,1814,3,6,5085,635,5161,6005|@659
-@7947	@1892	@3	auras3.perUnit.target.layoutShared.debuffShowTooltip		@1536	@1814	@7974:lane%2Edebuff%2Eshowtooltip	@8039	@5080	@8327	@5064,635,8,9,27,22,1813,21,1814,3,6,5085,635,5161,6007|@659
-@7947	@6008	@32	auras3.customContainers.perUnit.target.items.4		@5078	@6009	@7955:custom4%2Edots%2Eadd	@8	@5080	@7954	@5064,635,8,51,1569,5083,3273,127,3273,43,635,1897,6010,32,6,5084,5085,635,5086,3121|@512
+@7947	@6001	@62			@5088	@81	@7955:effect%2Ethickness	@5298	@5080	@8321	@5064,635,8,51,1569,614,81,51,1569,226,62|@546
+@7947	@1356	@3	target.showThreatIndicator		@1356	@1357	@7952:indicator%2Ethreat	@5072	@6835	@8322	@5064,635,3295,768,833,1357,3,635,1358|@543
+@7947	@6837	@3	target.threatIndicatorBackground		@1356	@6838	@7952:threat%2Ebackground	@5072	@5073	@8323	@5064,635,3295,768,1357,183,3,635,6840|@720
+@7947	@6841	@3	target.threatIndicatorColorCurve		@1356	@6842	@7952:threat%2Ecolor_curve	@5072	@5073	@8324	@5064,635,3295,768,1357,224,4376,1357,260,3,635,6844|@721
+@7947	@1892	@3			@5088	@1814	@7955:appearance%2Etooltip	@5554	@5080	@8325	@5064,635,8,51,1569,10,1814,51,1569,226,3|@659
+@7947	@1892	@3	auras3.perUnit.target.layoutShared.buffShowTooltip		@1514	@1814	@7974:lane%2Ebuff%2Eshowtooltip	@8037	@5080	@8326	@5064,635,8,9,27,15,1813,7,1814,3,6,5085,635,5161,6005|@660
+@7947	@1892	@3	auras3.perUnit.target.layoutShared.debuffShowTooltip		@1536	@1814	@7974:lane%2Edebuff%2Eshowtooltip	@8039	@5080	@8327	@5064,635,8,9,27,22,1813,21,1814,3,6,5085,635,5161,6007|@660
+@7947	@6008	@32	auras3.customContainers.perUnit.target.items.4		@5078	@6009	@7955:custom4%2Edots%2Eadd	@8	@5080	@7954	@5064,635,8,51,1569,5083,3273,127,3273,43,635,1897,6010,32,6,5084,5085,635,5086,3121|@513
 @7947	@3605	@32			@5108	@2503	@7961:gradient_direction%2Eup	@5110	@5111	@8328	@5064,635,3295,184,238,3457,732,2503,184,226,32|@1
 @7947	@2975	@32	general.enableTargetCastbar		@851	@2976	@7965:use_msuf	@854	@2059	@8329	@5064,635,3295,854,736,2978,32,166,8330|@90
-@7947	@6014	@3	auras3.customContainers.perUnit.target.items.4.portraitPositionWhenDisabled		@5078	@6015	@7955:target-dots%2Eportrait-position-when-disabled	@8	@5080	@8331	@5064,635,8,51,1569,635,3273,1128,569,431,6017,3273,43,635,736,1128,569,2294,1128,4915,3213,3,6,5084,5085,635,5086,3121,6018|@660
-@7947	@1898	@3	auras3.perUnit.target.layoutShared.showBuffs		@1514	@1899	@7959:lane%2Ebuff%2Elayout%2Evisible	@8	@5080	@8332	@5064,635,8,3295,1519,27,15,148,1899,7,3,6,5085,635,5161,6020|@661
-@7947	@1898	@3	auras3.perUnit.target.layoutShared.showDebuffs		@1536	@1899	@7959:lane%2Edebuff%2Elayout%2Evisible	@8	@5080	@8333	@5064,635,8,3295,1519,27,22,148,1899,21,3,6,5085,635,5161,6022|@662
+@7947	@6014	@3	auras3.customContainers.perUnit.target.items.4.portraitPositionWhenDisabled		@5078	@6015	@7955:target-dots%2Eportrait-position-when-disabled	@8	@5080	@8331	@5064,635,8,51,1569,635,3273,1128,569,431,6017,3273,43,635,736,1128,569,2294,1128,4915,3213,3,6,5084,5085,635,5086,3121,6018|@661
+@7947	@1898	@3	auras3.perUnit.target.layoutShared.showBuffs		@1514	@1899	@7959:lane%2Ebuff%2Elayout%2Evisible	@8	@5080	@8332	@5064,635,8,3295,1519,27,15,148,1899,7,3,6,5085,635,5161,6020|@662
+@7947	@1898	@3	auras3.perUnit.target.layoutShared.showDebuffs		@1536	@1899	@7959:lane%2Edebuff%2Elayout%2Evisible	@8	@5080	@8333	@5064,635,8,3295,1519,27,22,148,1899,21,3,6,5085,635,5161,6022|@663
 @7947	@741	@62			@5108	@269	@7961:width	@5110	@5111	@8334	@5064,635,3295,184,238,269,184,226,62|@1
-@7947	@6024	@25	general.castbarTargetSpellNameTruncate		@3645	@6025	@7965:spell_text_width_mode	@854	@2059	@8335	@3295,854,1310,138,269,339,854,138,269,313,5064,635,25,166,8336|@820
-@7947	@744	@25	general.castbarTargetMatchWidth		@851	@745	@7965:width_mode	@854	@2059	@8337	@3295,854,269,339,5064,635,25,166,8338|@821
+@7947	@6024	@25	general.castbarTargetSpellNameTruncate		@3645	@6025	@7965:spell_text_width_mode	@854	@2059	@8335	@3295,854,1310,138,269,339,854,138,269,313,5064,635,25,166,8336|@821
+@7947	@744	@25	general.castbarTargetMatchWidth		@851	@745	@7965:width_mode	@854	@2059	@8337	@3295,854,269,339,5064,635,25,166,8338|@822
 @7947	@3027	@62	target.portraitWidth		@1126	@3028	@7950:portraitwidth	@1128	@2059	@8339	@3295,1128,3030,269,1306,5064,635,62,635,3030|@1
-@7947	@1501	@62	auras3.perUnit.target.layout.buffCooldownTextOffsetX		@1514	@524	@7974:lane%2Ebuff%2Ecooldowntextoffsetx	@7972	@5080	@8340	@5064,635,8,9,27,15,6033,7,524,62,6,5085,635,148,6034|@665
-@7947	@1501	@62	auras3.perUnit.target.layout.buffStackTextOffsetX		@1514	@524	@7974:lane%2Ebuff%2Estacktextoffsetx	@7975	@5080	@8341	@5064,635,8,9,27,15,6036,7,524,62,6,5085,635,148,6037|@666
-@7947	@1501	@62	auras3.perUnit.target.layout.debuffCooldownTextOffsetX		@1536	@524	@7974:lane%2Edebuff%2Ecooldowntextoffsetx	@7977	@5080	@8342	@5064,635,8,9,27,22,6033,21,524,62,6,5085,635,148,6039|@665
-@7947	@1501	@62	auras3.perUnit.target.layout.debuffStackTextOffsetX		@1536	@524	@7974:lane%2Edebuff%2Estacktextoffsetx	@7979	@5080	@8343	@5064,635,8,9,27,22,6036,21,524,62,6,5085,635,148,6041|@666
-@7947	@1508	@62	auras3.perUnit.target.layout.buffCooldownTextOffsetY		@1514	@532	@7974:lane%2Ebuff%2Ecooldowntextoffsety	@7972	@5080	@8344	@5064,635,8,9,27,15,6044,7,532,62,6,5085,635,148,6045|@665
-@7947	@1508	@62	auras3.perUnit.target.layout.buffStackTextOffsetY		@1514	@532	@7974:lane%2Ebuff%2Estacktextoffsety	@7975	@5080	@8345	@5064,635,8,9,27,15,6047,7,532,62,6,5085,635,148,6048|@666
-@7947	@1508	@62	auras3.perUnit.target.layout.debuffCooldownTextOffsetY		@1536	@532	@7974:lane%2Edebuff%2Ecooldowntextoffsety	@7977	@5080	@8346	@5064,635,8,9,27,22,6044,21,532,62,6,5085,635,148,6050|@665
-@7947	@1508	@62	auras3.perUnit.target.layout.debuffStackTextOffsetY		@1536	@532	@7974:lane%2Edebuff%2Estacktextoffsety	@7979	@5080	@8347	@5064,635,8,9,27,22,6047,21,532,62,6,5085,635,148,6052|@666
+@7947	@1501	@62	auras3.perUnit.target.layout.buffCooldownTextOffsetX		@1514	@524	@7974:lane%2Ebuff%2Ecooldowntextoffsetx	@7972	@5080	@8340	@5064,635,8,9,27,15,6033,7,524,62,6,5085,635,148,6034|@666
+@7947	@1501	@62	auras3.perUnit.target.layout.buffStackTextOffsetX		@1514	@524	@7974:lane%2Ebuff%2Estacktextoffsetx	@7975	@5080	@8341	@5064,635,8,9,27,15,6036,7,524,62,6,5085,635,148,6037|@667
+@7947	@1501	@62	auras3.perUnit.target.layout.debuffCooldownTextOffsetX		@1536	@524	@7974:lane%2Edebuff%2Ecooldowntextoffsetx	@7977	@5080	@8342	@5064,635,8,9,27,22,6033,21,524,62,6,5085,635,148,6039|@666
+@7947	@1501	@62	auras3.perUnit.target.layout.debuffStackTextOffsetX		@1536	@524	@7974:lane%2Edebuff%2Estacktextoffsetx	@7979	@5080	@8343	@5064,635,8,9,27,22,6036,21,524,62,6,5085,635,148,6041|@667
+@7947	@1508	@62	auras3.perUnit.target.layout.buffCooldownTextOffsetY		@1514	@532	@7974:lane%2Ebuff%2Ecooldowntextoffsety	@7972	@5080	@8344	@5064,635,8,9,27,15,6044,7,532,62,6,5085,635,148,6045|@666
+@7947	@1508	@62	auras3.perUnit.target.layout.buffStackTextOffsetY		@1514	@532	@7974:lane%2Ebuff%2Estacktextoffsety	@7975	@5080	@8345	@5064,635,8,9,27,15,6047,7,532,62,6,5085,635,148,6048|@667
+@7947	@1508	@62	auras3.perUnit.target.layout.debuffCooldownTextOffsetY		@1536	@532	@7974:lane%2Edebuff%2Ecooldowntextoffsety	@7977	@5080	@8346	@5064,635,8,9,27,22,6044,21,532,62,6,5085,635,148,6050|@666
+@7947	@1508	@62	auras3.perUnit.target.layout.debuffStackTextOffsetY		@1536	@532	@7974:lane%2Edebuff%2Estacktextoffsety	@7979	@5080	@8347	@5064,635,8,9,27,22,6047,21,532,62,6,5085,635,148,6052|@667
 @7947	@3031	@62	target.portraitPanX		@1126	@3032	@7950:portraitpanx	@1128	@2059	@8348	@3295,1128,3034,1707,212,524,5064,635,62,635,3034|@216
 @7947	@3035	@62	target.portraitPanY		@1126	@3036	@7950:portraitpany	@1128	@2059	@8349	@3295,1128,3038,1707,212,532,5064,635,62,635,3038|@216
-@8350	@5060	@3	targettarget.healthTenths		@3609	@5061	@8351:health_tenths	@5062			@5064,5958,3295,2270,150,5065,150,151,2429,147,5066,3,5958,5067|@510
-@8350	@5068	@3	targettarget.powerTenths		@215	@5068	@8351:power_tenths	@5062			@5064,5958,3295,2270,157,5065,157,151,2429,157,5066,3,5958,5069|@510
+@8350	@5060	@25	targettarget.healthTenths		@3609	@5061	@8351:health_tenths	@5062			@5064,5958,3295,2270,150,5065,150,151,2429,147,5066,25,5958,5067|@510
+@8350	@5068	@3	targettarget.powerTenths		@215	@5068	@8351:power_tenths	@5062			@5064,5958,3295,2270,157,5065,157,151,2429,157,5066,3,5958,5069|@511
 @8350	@2177	@62	targettarget.portraitModelRotation		@1126	@2178	@8353:portraitmodelrotation	@1128	@2059	@8352	@3295,1128,2181,2182,2183,5064,5958,62,5958,2181|@156
-@8350	@763	@3	targettarget.statusAFKTextEnabled		@763	@765	@8355:indicator%2Estatusafktext	@5072	@5073	@8354	@5064,5958,3295,768,833,1984,770,138,3,5958,772|@511
-@8350	@788	@3	targettarget.statusAFKTimerEnabled		@788	@789	@8355:indicator%2Estatusafktimer	@5072	@5073	@8356	@5064,5958,3295,768,833,1987,770,791,3,5958,792|@511
+@8350	@763	@3	targettarget.statusAFKTextEnabled		@763	@765	@8355:indicator%2Estatusafktext	@5072	@5073	@8354	@5064,5958,3295,768,833,1984,770,138,3,5958,772|@512
+@8350	@788	@3	targettarget.statusAFKTimerEnabled		@788	@789	@8355:indicator%2Estatusafktimer	@5072	@5073	@8356	@5064,5958,3295,768,833,1987,770,791,3,5958,792|@512
 @8350	@5107	@3			@5108	@5109	@8358:blendmode	@5110	@5111	@8357	@5064,5958,3295,184,238,5114,184,226,5115,507,3|@1
-@8350	@5116	@3	targettarget.stateIconsTestMode		@5117	@5118	@8355:preview%2Emsuf2_status_adv_test	@5072	@2059	@8359	@5064,5958,3295,768,163,5120,768,5121,5122,768,5123,123,768,833,5122,339,3,5958,5124|@513
-@8350	@2200	@563	targettarget.rangeFadeLayerMode		@2533	@2202	@8360:layer_mode	@5125			@3295,1448,2206,238,339,397,2202,5064,5958,563,5958,2205|@514
-@8350	@5133	@3	targettarget.portraitDragonArtwork		@1126	@5134	@8353:portraitdragonartwork	@1128	@5135	@8361	@3295,1128,5137,3624,830,5138,3637,5064,5958,3,5958,5137|@723
+@8350	@5116	@3	targettarget.stateIconsTestMode		@5117	@5118	@8355:preview%2Emsuf2_status_adv_test	@5072	@2059	@8359	@5064,5958,3295,768,163,5120,768,5121,5122,768,5123,123,768,833,5122,339,3,5958,5124|@514
+@8350	@2200	@563	targettarget.rangeFadeLayerMode		@2533	@2202	@8360:layer_mode	@5125			@3295,1448,2206,238,339,397,2202,5064,5958,563,5958,2205|@515
+@8350	@5133	@3	targettarget.portraitDragonArtwork		@1126	@5134	@8353:portraitdragonartwork	@1128	@5135	@8361	@3295,1128,5137,3624,830,5138,3637,5064,5958,3,5958,5137|@724
 @8350	@142	@25			@5108	@139	@8358:anchor	@5110	@5111	@8362	@5064,5958,3295,184,238,139,184,226,25|@1
-@8350	@142	@25	targettarget.nameTextAnchor		@5141	@139	@8364:name%2Eanchor	@138	@2059	@8363	@3295,138,975,139,975,2594,326,112,5064,5958,25,5958,5144|@724
-@8350	@142	@25	targettarget.point		@142	@139	@8365:anchor_point	@5145			@3295,5145,139,259,5064,5958,25,5958,259|@518
+@8350	@142	@25	targettarget.nameTextAnchor		@5141	@139	@8364:name%2Eanchor	@138	@2059	@8363	@3295,138,975,139,975,2594,326,112,5064,5958,25,5958,5144|@725
+@8350	@142	@25	targettarget.point		@142	@139	@8365:anchor_point	@5145			@3295,5145,139,259,5064,5958,25,5958,259|@519
 @8350	@2220	@1395	targettarget.offsetX		@142	@2221	@8365:offsetx	@5145			@5064,5958,3295,5145,2223,139,139,524,1395,5958,2223|@80
 @8350	@2224	@1395	targettarget.offsetY		@142	@2225	@8365:offsety	@5145			@5064,5958,3295,5145,2227,139,139,532,1395,5958,2227|@80
 @8350	@5172	@25			@5108	@5173	@8358:anchortarget	@5110	@5111	@8366	@5064,5958,3295,184,238,5175,184,226,139,158,25|@1
 @8350	@5176	@62			@5108	@5177	@8358:motionspeed	@5110	@5111	@8367	@5064,5958,3295,184,238,5179,184,226,164,5180,62|@1
-@8350	@2228	@25	targettarget.anchorToUnitframe		@142	@2229	@8365:anchor_to	@5145			@3295,5145,139,158,2232,158,5064,5958,25,5958,5196|@822
+@8350	@2228	@25	targettarget.anchorToUnitframe		@142	@2229	@8365:anchor_to	@5145			@3295,5145,139,158,2232,158,5064,5958,25,5958,5196|@823
 @8350	@2233	@25	targettarget.portraitDetachedTo		@1126	@2234	@8353:portraitdetachedto	@1128	@2059	@8368	@3295,1128,2236,2232,158,16,259,5064,5958,25,5958,2236|@162
-@8350	@2004	@62	targettarget.hpBgAlpha		@5205	@183	@8370:hpbgalpha	@2245	@5206	@8369	@3295,2245,2248,151,171,183,5064,5958,62,5958,2248|@527
-@8350	@2004	@62	targettarget.powerBarBgAlpha		@5205	@183	@8370:powerbarbgalpha	@2245	@5206	@8371	@3295,2245,5210,151,171,183,5064,5958,62,5958,5210|@528
-@8350	@2249	@25	targettarget.portraitBgColorMode		@1126	@2250	@8353:portraitbgcolormode	@1128	@2059	@8372	@3295,1128,2252,183,224,5064,5958,25,5958,2252|@726
-@8350	@2253	@62	targettarget.portraitBgAlpha		@1126	@2254	@8353:portraitbgalpha	@1128	@2059	@8373	@3295,1128,5213,183,171,5064,5958,62,5958,5213|@530
+@8350	@2004	@62	targettarget.hpBgAlpha		@5205	@183	@8370:hpbgalpha	@2245	@5206	@8369	@3295,2245,2248,151,171,183,5064,5958,62,5958,2248|@528
+@8350	@2004	@62	targettarget.powerBarBgAlpha		@5205	@183	@8370:powerbarbgalpha	@2245	@5206	@8371	@3295,2245,5210,151,171,183,5064,5958,62,5958,5210|@529
+@8350	@2249	@25	targettarget.portraitBgColorMode		@1126	@2250	@8353:portraitbgcolormode	@1128	@2059	@8372	@3295,1128,2252,183,224,5064,5958,25,5958,2252|@727
+@8350	@2253	@62	targettarget.portraitBgAlpha		@1126	@2254	@8353:portraitbgalpha	@1128	@2059	@8373	@3295,1128,5213,183,171,5064,5958,62,5958,5213|@531
 @8350	@5233	@563	targettarget.portraitBlizzardDirection		@1126	@5234	@8353:portraitblizzarddirection	@1128	@5135	@8374	@5064,5958,3295,1128,5236,11,1128,5237,16,732,5238,1995,2170,2024,317,316,472,563,5958,5236|@1
 @8350	@2272	@25	targettarget.portraitBorderStyle		@1126	@71	@8353:portraitborderstyle	@1128	@2059	@8375	@3295,1128,2274,71,5064,5958,25,5958,2274|@170
 @8350	@2275	@25	targettarget.portraitBorderArt		@1126	@2276	@8353:portraitborderart	@1128	@2059	@8376	@3295,1128,2278,71,2279,5064,5958,25,5958,2278|@171
@@ -14816,103 +14818,103 @@ Search.StaticIndexBlob = [==[
 @8350	@2011	@62	targettarget.portraitBorderThickness		@1126	@78	@8353:portraitborderthickness	@1128	@2059	@8378	@3295,1128,2288,71,81,5064,5958,62,5958,2288|@1
 @8350	@2011	@62	targettarget.powerBarBorderThickness		@5246	@78	@8379:powerbarborderthickness	@5247			@3295,157,2286,3392,2594,3523,71,81,5064,5958,62,5958,2286|@20
 @8350	@5262	@563			@857	@5263	@8364:hp%2Eslot%2Eabsorb	@138	@2059	@8380	@5064,5958,3295,138,147,213,2197,150,138,212,2197,563|@1
-@8350	@859	@62			@857	@860	@8364:hp%2Eslot%2Esize	@138	@2059	@8381	@5064,5958,3295,138,147,213,112,150,138,212,326,112,62|@537
-@8350	@859	@62			@5266	@860	@8364:power%2Eslot%2Esize	@138	@2059	@8382	@5064,5958,3295,138,157,213,112,157,138,212,326,112,62|@537
-@8350	@5268	@25			@857	@5269	@8364:hp%2Eslot%2Emode	@138	@2059	@8383	@5064,5958,3295,138,147,213,339,150,138,212,147,653,5271,25|@538
-@8350	@5272	@3			@857	@5273	@8364:hp%2Eslot%2Ehide_percent	@138	@2059	@8384	@5064,5958,3295,138,147,213,14,376,150,138,212,14,378,3|@539
-@8350	@5272	@3			@5266	@5273	@8364:power%2Eslot%2Ehide_percent	@138	@2059	@8385	@5064,5958,3295,138,157,213,14,376,157,138,212,14,378,3|@539
-@8350	@5276	@25			@5266	@5277	@8364:power%2Eslot%2Emode	@138	@2059	@8386	@5064,5958,3295,138,157,213,339,157,138,212,157,653,5271,25|@538
-@8350	@5279	@3			@5108	@5280	@8358:healthlowalphaenabled	@5110	@5111	@8387	@5064,5958,3295,184,238,5282,184,226,223,171,1284,222,3|@540
-@8350	@2296	@3	targettarget.powerChunkedFill		@215	@2297	@8379:powerchunkedfill	@5247			@3295,157,2299,157,151,2300,157,2301,5064,5958,3,5958,2299|@541
-@8350	@866	@3	targettarget.showClassTextIndicator		@866	@867	@8355:indicator%2Eclasstext	@5072	@5073	@8388	@5064,5958,3295,768,833,5284,140,138,3,5958,868|@542
+@8350	@859	@62			@857	@860	@8364:hp%2Eslot%2Esize	@138	@2059	@8381	@5064,5958,3295,138,147,213,112,150,138,212,326,112,62|@538
+@8350	@859	@62			@5266	@860	@8364:power%2Eslot%2Esize	@138	@2059	@8382	@5064,5958,3295,138,157,213,112,157,138,212,326,112,62|@538
+@8350	@5268	@25			@857	@5269	@8364:hp%2Eslot%2Emode	@138	@2059	@8383	@5064,5958,3295,138,147,213,339,150,138,212,147,653,5271,25|@539
+@8350	@5272	@3			@857	@5273	@8364:hp%2Eslot%2Ehide_percent	@138	@2059	@8384	@5064,5958,3295,138,147,213,14,376,150,138,212,14,378,3|@540
+@8350	@5272	@3			@5266	@5273	@8364:power%2Eslot%2Ehide_percent	@138	@2059	@8385	@5064,5958,3295,138,157,213,14,376,157,138,212,14,378,3|@540
+@8350	@5276	@25			@5266	@5277	@8364:power%2Eslot%2Emode	@138	@2059	@8386	@5064,5958,3295,138,157,213,339,157,138,212,157,653,5271,25|@539
+@8350	@5279	@3			@5108	@5280	@8358:healthlowalphaenabled	@5110	@5111	@8387	@5064,5958,3295,184,238,5282,184,226,223,171,1284,222,3|@541
+@8350	@2296	@3	targettarget.powerChunkedFill		@215	@2297	@8379:powerchunkedfill	@5247			@3295,157,2299,157,151,2300,157,2301,5064,5958,3,5958,2299|@542
+@8350	@866	@3	targettarget.showClassTextIndicator		@866	@867	@8355:indicator%2Eclasstext	@5072	@5073	@8388	@5064,5958,3295,768,833,5284,140,138,3,5958,868|@543
 @8350	@2302	@25	targettarget.portraitClassStyle		@1126	@2303	@8353:portraitclassstyle	@1128	@2059	@8389	@3295,1128,2305,140,1128,9,5064,5958,25,5958,2305|@175
-@8350	@2306	@32	targettarget.anchorFrameName		@142	@2307	@8365:custom%2Eclear	@5145			@5064,5958,3295,5145,51,2307,139,32,5958,5286|@543
+@8350	@2306	@32	targettarget.anchorFrameName		@142	@2307	@8365:custom%2Eclear	@5145			@5064,5958,3295,5145,51,2307,139,32,5958,5286|@544
 @8350	@2315	@3	targettarget.portraitClickable		@1126	@2316	@8353:portraitclickable	@1128	@5135	@8390	@3295,1128,2318,2319,1128,5064,5958,3,5958,2318|@1
 @8350	@5293	@3			@5108	@5294	@8358:roundedclip	@5110	@5111	@8391	@5064,5958,3295,184,238,5296,184,226,5297,158,3430,16,3|@1
-@8350	@5300	@25			@5108	@5301	@8358:healthabovemode	@5110	@5111	@8392	@5064,5958,3295,184,238,5303,184,226,224,2907,222,25|@546
-@8350	@5304	@25			@5108	@5305	@8358:colormode	@5110	@5111	@8393	@5064,5958,3295,184,238,5307,184,226,224,339,25|@547
+@8350	@5300	@25			@5108	@5301	@8358:healthabovemode	@5110	@5111	@8392	@5064,5958,3295,184,238,5303,184,226,224,2907,222,25|@547
+@8350	@5304	@25			@5108	@5305	@8358:colormode	@5110	@5111	@8393	@5064,5958,3295,184,238,5307,184,226,224,339,25|@548
 @8350	@5308	@25			@5108	@5309	@8358:combat_state	@5110	@5111	@8394	@5064,5958,3295,184,238,400,301,184,226,25|@1
 @8350	@5333	@32			@5334	@5335	@8395:open				@3462,5064,5958,3295,1617,35,1617,158,1618,32|@1
 @8350	@5343	@3			@5108	@5344	@8358:current_target_only	@5110	@5111	@8396	@5064,5958,3295,184,238,1961,635,1234,184,226,3|@1
-@8350	@2327	@1395	targettarget.anchorFrameName		@142	@2328	@8365:custom%2Evalue	@5145			@5064,5958,3295,5145,51,653,139,51,139,16,1395,5958,5286|@550
+@8350	@2327	@1395	targettarget.anchorFrameName		@142	@2328	@8365:custom%2Evalue	@5145			@5064,5958,3295,5145,51,653,139,51,139,16,1395,5958,5286|@551
 @8350	@5346	@1395			@5108	@5347	@8358:customtexturepath	@5110	@5111	@8397	@5064,5958,3295,184,238,5349,184,226,51,184,5350,1395|@1
-@8350	@909	@3	targettarget.statusDNDTextEnabled		@909	@910	@8355:indicator%2Estatusdndtext	@5072	@5073	@8398	@5064,5958,3295,768,833,2055,912,138,3,5958,913|@511
-@8350	@929	@3	targettarget.statusDeadTextEnabled		@929	@930	@8355:indicator%2Estatustext	@5072	@5073	@8399	@5064,5958,3295,768,833,2065,931,932,138,3,5958,933|@511
-@8350	@949	@3	targettarget.healthTextDecimals		@857	@950	@8364:hp%2Edecimals	@138	@2059	@8400	@3295,138,147,951,150,138,952,376,5064,5958,3,5958,953|@727
-@8350	@275	@25	targettarget.hpTextSeparator		@857	@276	@8364:hp%2Eseparator	@138	@2059	@8401	@3295,138,147,673,150,138,276,5064,5958,25,5958,5355|@728
-@8350	@275	@25	targettarget.powerTextSeparator		@5266	@276	@8364:power%2Eseparator	@138	@2059	@8402	@3295,138,157,673,157,138,276,5064,5958,25,5958,283|@728
+@8350	@909	@3	targettarget.statusDNDTextEnabled		@909	@910	@8355:indicator%2Estatusdndtext	@5072	@5073	@8398	@5064,5958,3295,768,833,2055,912,138,3,5958,913|@512
+@8350	@929	@3	targettarget.statusDeadTextEnabled		@929	@930	@8355:indicator%2Estatustext	@5072	@5073	@8399	@5064,5958,3295,768,833,2065,931,932,138,3,5958,933|@512
+@8350	@949	@3	targettarget.healthTextDecimals		@857	@950	@8364:hp%2Edecimals	@138	@2059	@8400	@3295,138,147,951,150,138,952,376,5064,5958,3,5958,953|@728
+@8350	@275	@25	targettarget.hpTextSeparator		@857	@276	@8364:hp%2Eseparator	@138	@2059	@8401	@3295,138,147,673,150,138,276,5064,5958,25,5958,5355|@729
+@8350	@275	@25	targettarget.powerTextSeparator		@5266	@276	@8364:power%2Eseparator	@138	@2059	@8402	@3295,138,157,673,157,138,276,5064,5958,25,5958,283|@729
 @8350	@2354	@3	targettarget.powerBarDetached		@215	@2355	@8379:detached	@5247			@3295,157,156,157,151,2357,1465,16,5064,5958,3,5958,293|@20
 @8350	@2358	@62	targettarget.detachedPowerBarHeight		@215	@2359	@8379:detachedpowerbarheight	@5247			@3295,157,289,157,151,156,151,288,5064,5958,62,5958,289|@1
-@8350	@2361	@62	targettarget.detachedPowerBarFrameLevelOffset		@215	@2362	@8379:detachedpowerbarframeleveloffset	@5247			@3295,157,557,157,151,156,151,238,1650,1651,5064,5958,62,5958,557|@553
+@8350	@2361	@62	targettarget.detachedPowerBarFrameLevelOffset		@215	@2362	@8379:detachedpowerbarframeleveloffset	@5247			@3295,157,557,157,151,156,151,238,1650,1651,5064,5958,62,5958,557|@554
 @8350	@2364	@62	targettarget.detachedPowerBarWidth		@215	@2365	@8379:detachedpowerbarwidth	@5247			@3295,157,606,157,151,156,151,269,5064,5958,62,5958,606|@1
 @8350	@3456	@32			@5108	@2496	@8358:gradient_direction%2Edown	@5110	@5111	@8403	@5064,5958,3295,184,238,3457,732,2496,184,226,32|@1
-@8350	@5378	@25	targettarget.portraitDragonLayer		@1126	@5379	@8353:portraitdragonlayer	@1128	@5135	@8404	@3295,1128,5381,5138,5382,657,5064,5958,25,5958,5381|@729
-@8350	@5383	@62	targettarget.portraitDragonX		@1126	@5384	@8353:portraitdragonx	@1128	@5135	@8405	@3295,1128,5386,5138,2560,3044,5064,5958,62,5958,5386|@561
+@8350	@5378	@25	targettarget.portraitDragonLayer		@1126	@5379	@8353:portraitdragonlayer	@1128	@5135	@8404	@3295,1128,5381,5138,5382,657,5064,5958,25,5958,5381|@730
+@8350	@5383	@62	targettarget.portraitDragonX		@1126	@5384	@8353:portraitdragonx	@1128	@5135	@8405	@3295,1128,5386,5138,2560,3044,5064,5958,62,5958,5386|@562
 @8350	@5387	@62	targettarget.portraitDragonLevel		@1126	@5388	@8353:portraitdragonlevel	@1128	@5135	@8406	@3295,1128,5390,5138,237,2907,1128,5064,5958,62,5958,5390|@1
-@8350	@5391	@62	targettarget.portraitDragonScale		@1126	@5392	@8353:portraitdragonscale	@1128	@5135	@8407	@3295,1128,5394,5138,112,5064,5958,62,5958,5394|@562
-@8350	@5395	@62	targettarget.portraitDragonY		@1126	@5396	@8353:portraitdragony	@1128	@5135	@8408	@3295,1128,5398,5138,2999,3044,5064,5958,62,5958,5398|@563
+@8350	@5391	@62	targettarget.portraitDragonScale		@1126	@5392	@8353:portraitdragonscale	@1128	@5135	@8407	@3295,1128,5394,5138,112,5064,5958,62,5958,5394|@563
+@8350	@5395	@62	targettarget.portraitDragonY		@1126	@5396	@8353:portraitdragony	@1128	@5135	@8408	@3295,1128,5398,5138,2999,3044,5064,5958,62,5958,5398|@564
 @8350	@5405	@62			@5108	@5406	@8358:edgesoftness	@5110	@5111	@8409	@5064,5958,3295,184,238,5408,184,226,1971,2783,62|@1
 @8350	@5410	@62			@5108	@5411	@8358:motionstrength	@5110	@5111	@8410	@5064,5958,3295,184,238,5413,184,226,614,3288,62|@1
-@8350	@954	@3	targettarget.showEliteIcon		@954	@955	@8355:indicator%2Eeliteicon	@5072	@5073	@8411	@5064,5958,3295,768,833,6197,956,957,3,5958,958|@672
-@8350	@5414	@3	targettarget.portraitBlizzardElite		@1126	@5415	@8353:portraitblizzardelite	@1128	@5135	@8412	@3295,1128,5417,956,2594,957,5138,5064,5958,3,5958,5417|@565
+@8350	@954	@3	targettarget.showEliteIcon		@954	@955	@8355:indicator%2Eeliteicon	@5072	@5073	@8411	@5064,5958,3295,768,833,6197,956,957,3,5958,958|@673
+@8350	@5414	@3	targettarget.portraitBlizzardElite		@1126	@5415	@8353:portraitblizzardelite	@1128	@5135	@8412	@3295,1128,5417,956,2594,957,5138,5064,5958,3,5958,5417|@566
 @8350	@2368	@3	targettarget.embedPowerBarIntoHealth		@215	@2369	@8379:embedpowerbarintohealth	@5247			@3295,157,2371,157,151,2372,2373,150,5064,5958,3,5958,2371|@20
-@8350	@2374	@32	targettarget.enabled		@5188	@1447	@8351:enable_now	@5062			@5064,5958,3295,2270,1447,2979,2192,16,32,5958,232|@566
-@8350	@2374	@3	targettarget.enabled		@5188	@1447	@8351:enabled	@5062			@3295,2270,232,2192,16,1447,5064,5958,3,5958,232|@567
+@8350	@2374	@32	targettarget.enabled		@5188	@1447	@8351:enable_now	@5062			@5064,5958,3295,2270,1447,2979,2192,16,32,5958,232|@567
+@8350	@2374	@3	targettarget.enabled		@5188	@1447	@8351:enabled	@5062			@3295,2270,232,2192,16,1447,5064,5958,3,5958,232|@568
 @8350	@5431	@3	targettarget.rangeFadeEnabled		@2533	@5432	@8360:enabled	@5125			@3295,1448,2206,232,397,1447,1448,2206,5064,5958,3,5958,2825|@1
 @8350	@2398	@3	targettarget.oocFadeEnabled		@5205	@2399	@8370:ooc_fade_enabled	@2245	@5206	@8413	@3295,2245,419,2206,232,151,171,2206,16,398,399,400,5064,5958,3,5958,2401|@1
-@8350	@5441	@62	targettarget.hpTextMouseoverFadeIn		@857	@5442	@8364:hp%2Emouseover%2Efadein	@138	@2059	@8414	@3295,138,147,3522,5444,150,138,2206,1174,1283,5064,5958,62,5958,5445|@730
-@8350	@5441	@62	targettarget.nameTextMouseoverFadeIn		@5141	@5442	@8364:name%2Emouseover%2Efadein	@138	@2059	@8415	@3295,138,975,3522,5444,975,2594,326,112,2206,1174,1283,5064,5958,62,5958,5447|@730
-@8350	@5441	@62	targettarget.powerTextMouseoverFadeIn		@5266	@5442	@8364:power%2Emouseover%2Efadein	@138	@2059	@8416	@3295,138,157,3522,5444,157,138,2206,1174,1283,5064,5958,62,5958,5449|@730
+@8350	@5441	@62	targettarget.hpTextMouseoverFadeIn		@857	@5442	@8364:hp%2Emouseover%2Efadein	@138	@2059	@8414	@3295,138,147,3522,5444,150,138,2206,1174,1283,5064,5958,62,5958,5445|@731
+@8350	@5441	@62	targettarget.nameTextMouseoverFadeIn		@5141	@5442	@8364:name%2Emouseover%2Efadein	@138	@2059	@8415	@3295,138,975,3522,5444,975,2594,326,112,2206,1174,1283,5064,5958,62,5958,5447|@731
+@8350	@5441	@62	targettarget.powerTextMouseoverFadeIn		@5266	@5442	@8364:power%2Emouseover%2Efadein	@138	@2059	@8416	@3295,138,157,3522,5444,157,138,2206,1174,1283,5064,5958,62,5958,5449|@731
 @8350	@2402	@3	targettarget.fadeInOnShow		@5205	@2403	@8370:fade_in_on_show	@2245	@5206	@8417	@3295,2245,2206,1174,43,830,151,171,2206,1174,431,2133,5064,5958,3,5958,2405|@1
-@8350	@5451	@62	targettarget.hpTextMouseoverFadeOut		@857	@5452	@8364:hp%2Emouseover%2Efadeout	@138	@2059	@8418	@3295,138,147,3522,5454,150,138,2206,398,1283,5064,5958,62,5958,5455|@731
-@8350	@5451	@62	targettarget.nameTextMouseoverFadeOut		@5141	@5452	@8364:name%2Emouseover%2Efadeout	@138	@2059	@8419	@3295,138,975,3522,5454,975,2594,326,112,2206,398,1283,5064,5958,62,5958,5457|@731
-@8350	@5451	@62	targettarget.powerTextMouseoverFadeOut		@5266	@5452	@8364:power%2Emouseover%2Efadeout	@138	@2059	@8420	@3295,138,157,3522,5454,157,138,2206,398,1283,5064,5958,62,5958,5459|@731
+@8350	@5451	@62	targettarget.hpTextMouseoverFadeOut		@857	@5452	@8364:hp%2Emouseover%2Efadeout	@138	@2059	@8418	@3295,138,147,3522,5454,150,138,2206,398,1283,5064,5958,62,5958,5455|@732
+@8350	@5451	@62	targettarget.nameTextMouseoverFadeOut		@5141	@5452	@8364:name%2Emouseover%2Efadeout	@138	@2059	@8419	@3295,138,975,3522,5454,975,2594,326,112,2206,398,1283,5064,5958,62,5958,5457|@732
+@8350	@5451	@62	targettarget.powerTextMouseoverFadeOut		@5266	@5452	@8364:power%2Emouseover%2Efadeout	@138	@2059	@8420	@3295,138,157,3522,5454,157,138,2206,398,1283,5064,5958,62,5958,5459|@732
 @8350	@2411	@3	targettarget.portraitFillBorder		@1126	@2412	@8353:portraitfillborder	@1128	@2059	@8421	@3295,1128,2414,315,71,2373,16,346,5064,5958,3,5958,2414|@1
-@8350	@5465	@25	targettarget.verticalFillBars		@3609	@5466	@8351:fill_direction	@5062			@3295,2270,315,732,150,151,5064,5958,25,5958,5467|@732
-@8350	@2415	@25	targettarget.healthEdgeStyle		@3609	@2417	@8351:health_edge_style	@5062			@3295,2270,150,1971,9,150,151,315,1971,5064,5958,25,5958,2419|@733
+@8350	@5465	@25	targettarget.verticalFillBars		@3609	@5466	@8351:fill_direction	@5062			@3295,2270,315,732,150,151,5064,5958,25,5958,5467|@733
+@8350	@2415	@25	targettarget.healthEdgeStyle		@3609	@2417	@8351:health_edge_style	@5062			@3295,2270,150,1971,9,150,151,315,1971,5064,5958,25,5958,2419|@734
 @8350	@5470	@3	targettarget.portraitDragonFlip		@1126	@5471	@8353:portraitdragonflip	@1128	@5135	@8422	@3295,1128,5473,5474,5138,317,158,316,5064,5958,3,5958,5473|@1
 @8350	@5475	@3	targettarget.portraitFlip		@1126	@5476	@8353:portraitflip	@1128	@5135	@8423	@3295,1128,5478,5474,1128,317,158,316,5064,5958,3,5958,5478|@1
 @8350	@5479	@3			@5108	@5480	@8358:followframealpha	@5110	@5111	@8424	@5064,5958,3295,184,238,5482,184,226,4286,16,2245,3|@1
-@8350	@5483	@3	targettarget.useBlizzardFrame		@5188	@5484	@8351:force_blizzard_frame	@5062			@3295,2270,5485,11,16,2192,16,5485,11,16,43,5064,5958,3,5958,5486|@823
-@8350	@2420	@62	targettarget.hpBarAlpha		@5205	@332	@8370:hpbaralpha	@2245	@5206	@8425	@3295,2245,2422,151,171,332,5064,5958,62,5958,2422|@578
-@8350	@2420	@62	targettarget.powerBarAlpha		@5205	@332	@8370:powerbaralpha	@2245	@5206	@8426	@3295,2245,5489,151,171,332,5064,5958,62,5958,5489|@579
-@8350	@977	@3	targettarget.statusGhostTextEnabled		@977	@978	@8355:indicator%2Estatusghosttext	@5072	@5073	@8427	@5064,5958,3295,768,833,2073,979,138,3,5958,980|@511
-@8350	@5498	@3	targettarget.portraitBlizzardCorner		@1126	@5499	@8353:portraitblizzardcorner	@1128	@5135	@8428	@3295,1128,5501,5502,1995,5503,5064,5958,3,5958,5501|@565
+@8350	@5483	@3	targettarget.useBlizzardFrame		@5188	@5484	@8351:force_blizzard_frame	@5062			@3295,2270,5485,11,16,2192,16,5485,11,16,43,5064,5958,3,5958,5486|@824
+@8350	@2420	@62	targettarget.hpBarAlpha		@5205	@332	@8370:hpbaralpha	@2245	@5206	@8425	@3295,2245,2422,151,171,332,5064,5958,62,5958,2422|@579
+@8350	@2420	@62	targettarget.powerBarAlpha		@5205	@332	@8370:powerbaralpha	@2245	@5206	@8426	@3295,2245,5489,151,171,332,5064,5958,62,5958,5489|@580
+@8350	@977	@3	targettarget.statusGhostTextEnabled		@977	@978	@8355:indicator%2Estatusghosttext	@5072	@5073	@8427	@5064,5958,3295,768,833,2073,979,138,3,5958,980|@512
+@8350	@5498	@3	targettarget.portraitBlizzardCorner		@1126	@5499	@8353:portraitblizzardcorner	@1128	@5135	@8428	@3295,1128,5501,5502,1995,5503,5064,5958,3,5958,5501|@566
 @8350	@5504	@3			@5108	@3457	@8358:gradientenabled	@5110	@5111	@8429	@5064,5958,3295,184,238,5506,184,226,3457,3|@1
-@8350	@5519	@25			@5108	@5520	@8358:motion	@5110	@5111	@8430	@5064,5958,3295,184,238,4843,184,226,147,151,164,25|@584
+@8350	@5519	@25			@5108	@5520	@8358:motion	@5110	@5111	@8430	@5064,5958,3295,184,238,4843,184,226,147,151,164,25|@585
 @8350	@5522	@62			@5108	@5523	@8358:healththreshold	@5110	@5111	@8431	@5064,5958,3295,184,238,5525,184,226,147,222,62|@1
-@8350	@2507	@25	targettarget.healthGainStyle		@3609	@2508	@8351:health_gain_style	@5062			@3295,2270,150,491,9,150,151,2508,5064,5958,25,5958,2510|@735
-@8350	@5526	@25	targettarget.healthBarTexture		@3609	@5527	@8351:health_texture	@5062			@5064,5958,3295,2270,150,184,150,151,150,151,184,25,5958,5528|@566
-@8350	@5529	@25	targettarget.healthColorMode		@3609	@5530	@8351:health_color_mode	@5062			@3295,2270,150,224,339,150,151,150,224,5531,5064,5958,25,5958,4350|@736
-@8350	@2513	@25	targettarget.healthLossStyle		@3609	@2514	@8351:health_loss_style	@5062			@3295,2270,150,2301,9,150,151,5064,5958,25,5958,2516|@737
+@8350	@2507	@25	targettarget.healthGainStyle		@3609	@2508	@8351:health_gain_style	@5062			@3295,2270,150,491,9,150,151,2508,5064,5958,25,5958,2510|@736
+@8350	@5526	@25	targettarget.healthBarTexture		@3609	@5527	@8351:health_texture	@5062			@5064,5958,3295,2270,150,184,150,151,150,151,184,25,5958,5528|@567
+@8350	@5529	@25	targettarget.healthColorMode		@3609	@5530	@8351:health_color_mode	@5062			@3295,2270,150,224,339,150,151,150,224,5531,5064,5958,25,5958,4350|@737
+@8350	@2513	@25	targettarget.healthLossStyle		@3609	@2514	@8351:health_loss_style	@5062			@3295,2270,150,2301,9,150,151,5064,5958,25,5958,2516|@738
 @8350	@5538	@62			@5108	@5539	@8358:height	@5110	@5111	@8432	@5064,5958,3295,184,238,288,184,226,288,1650,1551,62|@1
 @8350	@2526	@62	targettarget.portraitHeight		@1126	@2527	@8353:portraitheight	@1128	@2059	@8433	@3295,1128,2529,288,1306,5064,5958,62,5958,2529|@1
 @8350	@5546	@3	targettarget.powerHideMissingResource		@215	@5547	@8379:powerhidemissingresource	@5247			@3295,157,5548,157,151,14,431,124,4915,5549,5064,5958,3,5958,5548|@20
-@8350	@5550	@3	targettarget.loadCondHideInHousing		@2533	@2543	@8434:loadcondhideinhousing	@5551			@3295,3170,5049,5553,397,2543,5064,5958,3,5958,5553|@592
-@8350	@5579	@3	targettarget.loadCondHideInCombat		@2533	@5580	@8434:loadcondhideincombat	@5551			@3295,3170,5049,5581,397,1174,400,5064,5958,3,5958,5581|@596
-@8350	@5582	@3	targettarget.loadCondHideInGroup		@2533	@5583	@8434:loadcondhideingroup	@5551			@3295,3170,5049,5584,397,1174,55,5064,5958,3,5958,5584|@596
-@8350	@5585	@3	targettarget.loadCondHideInInstance		@2533	@5586	@8434:loadcondhideininstance	@5551			@3295,3170,5049,5587,397,1174,5588,5064,5958,3,5958,5587|@596
-@8350	@5589	@3	targettarget.loadCondHideInVehicle		@2533	@5590	@8434:loadcondhideinvehicle	@5551			@3295,3170,5049,5591,397,1174,5592,5064,5958,3,5958,5591|@596
-@8350	@5593	@62	targettarget.portraitInnerShadow		@1126	@5594	@8353:portraitinnershadow	@1128	@5135	@8435	@3295,1128,5596,5597,93,3288,5064,5958,62,5958,5596|@738
+@8350	@5550	@3	targettarget.loadCondHideInHousing		@2533	@2543	@8434:loadcondhideinhousing	@5551			@3295,3170,5049,5553,397,2543,5064,5958,3,5958,5553|@593
+@8350	@5579	@3	targettarget.loadCondHideInCombat		@2533	@5580	@8434:loadcondhideincombat	@5551			@3295,3170,5049,5581,397,1174,400,5064,5958,3,5958,5581|@597
+@8350	@5582	@3	targettarget.loadCondHideInGroup		@2533	@5583	@8434:loadcondhideingroup	@5551			@3295,3170,5049,5584,397,1174,55,5064,5958,3,5958,5584|@597
+@8350	@5585	@3	targettarget.loadCondHideInInstance		@2533	@5586	@8434:loadcondhideininstance	@5551			@3295,3170,5049,5587,397,1174,5588,5064,5958,3,5958,5587|@597
+@8350	@5589	@3	targettarget.loadCondHideInVehicle		@2533	@5590	@8434:loadcondhideinvehicle	@5551			@3295,3170,5049,5591,397,1174,5592,5064,5958,3,5958,5591|@597
+@8350	@5593	@62	targettarget.portraitInnerShadow		@1126	@5594	@8353:portraitinnershadow	@1128	@5135	@8435	@3295,1128,5596,5597,93,3288,5064,5958,62,5958,5596|@739
 @8350	@2589	@3	targettarget.alphaExcludePredictionBars		@5205	@2590	@8370:alpha_exclude_prediction_bars	@2245	@5206	@8436	@3295,2245,70,2396,642,129,151,171,2587,2593,2594,642,1899,5064,5958,3,5958,2592|@1
-@8350	@5599	@3	targettarget.portraitDragonInInstances		@1126	@5600	@8353:portraitdragonininstances	@1128	@5135	@8437	@3295,1128,5602,2587,3855,5603,1174,5604,5064,5958,3,5958,5602|@598
+@8350	@5599	@3	targettarget.portraitDragonInInstances		@1126	@5600	@8353:portraitdragonininstances	@1128	@5135	@8437	@3295,1128,5602,2587,3855,5603,1174,5604,5064,5958,3,5958,5602|@599
 @8350	@2595	@3	targettarget.alphaExcludeTextPortrait		@5205	@2596	@8370:alpha_exclude_text_portrait	@2245	@5206	@8438	@3295,2245,70,2396,138,1128,151,171,2587,138,2594,1128,1899,5064,5958,3,5958,2598|@1
 @8350	@1715	@62			@5108	@1716	@8358:level	@5110	@5111	@8439	@5064,5958,3295,184,238,237,184,226,238,1650,1651,62|@1
-@8350	@1715	@62	targettarget.hpTextLayer		@857	@1716	@8364:advanced%2Ehptextlayer	@138	@2059	@8440	@3295,138,123,5619,150,138,238,1650,1651,5064,5958,62,5958,5619|@739
-@8350	@1715	@62	targettarget.nameTextLayer		@5141	@1716	@8364:advanced%2Enametextlayer	@138	@2059	@8441	@3295,138,123,2602,975,2594,326,112,238,1650,1651,5064,5958,62,5958,2602|@740
+@8350	@1715	@62	targettarget.hpTextLayer		@857	@1716	@8364:advanced%2Ehptextlayer	@138	@2059	@8440	@3295,138,123,5619,150,138,238,1650,1651,5064,5958,62,5958,5619|@740
+@8350	@1715	@62	targettarget.nameTextLayer		@5141	@1716	@8364:advanced%2Enametextlayer	@138	@2059	@8441	@3295,138,123,2602,975,2594,326,112,238,1650,1651,5064,5958,62,5958,2602|@741
 @8350	@1715	@62	targettarget.portraitLevelOffset		@1126	@1716	@8353:portraitleveloffset	@1128	@2059	@8442	@3295,1128,2605,238,1650,1651,5064,5958,62,5958,2605|@194
-@8350	@1715	@62	targettarget.powerTextLayer		@5266	@1716	@8364:advanced%2Epowertextlayer	@138	@2059	@8443	@3295,138,123,561,157,138,238,1650,1651,5064,5958,62,5958,561|@741
+@8350	@1715	@62	targettarget.powerTextLayer		@5266	@1716	@8364:advanced%2Epowertextlayer	@138	@2059	@8443	@3295,138,123,561,157,138,238,1650,1651,5064,5958,62,5958,561|@742
 @8350	@1040	@32			@5108	@317	@8358:gradient_direction%2Eleft	@5110	@5111	@8444	@5064,5958,3295,184,238,3457,732,317,184,226,32|@1
-@8350	@5634	@3	targettarget.levelIndicatorDifficultyColor		@1049	@5635	@8355:level%2Edifficulty_color	@5072	@2059	@8445	@5064,5958,3295,768,237,2037,224,237,138,237,2037,260,3,5958,5637|@606
-@8350	@1049	@3	targettarget.showLevelIndicator		@1049	@1050	@8355:indicator%2Elevel	@5072	@5073	@8446	@5064,5958,3295,768,833,237,237,138,3,5958,1051|@542
+@8350	@5634	@3	targettarget.levelIndicatorDifficultyColor		@1049	@5635	@8355:level%2Edifficulty_color	@5072	@2059	@8445	@5064,5958,3295,768,237,2037,224,237,138,237,2037,260,3,5958,5637|@607
+@8350	@1049	@3	targettarget.showLevelIndicator		@1049	@1050	@8355:indicator%2Elevel	@5072	@5073	@8446	@5064,5958,3295,768,833,237,237,138,3,5958,1051|@543
 @8350	@5665	@3			@5108	@5666	@8358:mirrorh	@5110	@5111	@8447	@5064,5958,3295,184,238,5668,184,226,5238,5669,3|@1
 @8350	@5670	@3			@5108	@5671	@8358:mirrorv	@5110	@5111	@8448	@5064,5958,3295,184,238,5673,184,226,5238,5674,3|@1
-@8350	@5675	@3	targettarget.loadCondHideMounted		@2533	@5676	@8434:loadcondhidemounted	@5551			@3295,3170,5049,5677,397,5676,5064,5958,3,5958,5677|@596
-@8350	@5683	@3	targettarget.loadCondHideNoTarget		@2533	@5684	@8434:loadcondhidenotarget	@5551			@3295,3170,5049,5685,397,4724,635,5064,5958,3,5958,5685|@596
+@8350	@5675	@3	targettarget.loadCondHideMounted		@2533	@5676	@8434:loadcondhidemounted	@5551			@3295,3170,5049,5677,397,5676,5064,5958,3,5958,5677|@597
+@8350	@5683	@3	targettarget.loadCondHideNoTarget		@2533	@5684	@8434:loadcondhidenotarget	@5551			@3295,3170,5049,5685,397,4724,635,5064,5958,3,5958,5685|@597
 @8350	@5697	@3			@5108	@5698	@8358:motionclip	@5110	@5111	@8449	@5064,5958,3295,184,238,5700,184,226,1234,43,320,147,3|@1
-@8350	@5701	@3	targettarget.hpTextMouseover		@857	@5702	@8364:hp%2Emouseover	@138	@2059	@8450	@3295,138,147,3522,150,138,1234,830,43,3522,5064,5958,3,5958,5704|@742
-@8350	@5701	@3	targettarget.nameTextMouseover		@5141	@5702	@8364:name%2Emouseover	@138	@2059	@8451	@3295,138,975,3522,975,2594,326,112,1234,830,43,3522,5064,5958,3,5958,5706|@742
-@8350	@5701	@3	targettarget.powerTextMouseover		@5266	@5702	@8364:power%2Emouseover	@138	@2059	@8452	@3295,138,157,3522,157,138,1234,830,43,3522,5064,5958,3,5958,5708|@742
+@8350	@5701	@3	targettarget.hpTextMouseover		@857	@5702	@8364:hp%2Emouseover	@138	@2059	@8450	@3295,138,147,3522,150,138,1234,830,43,3522,5064,5958,3,5958,5704|@743
+@8350	@5701	@3	targettarget.nameTextMouseover		@5141	@5702	@8364:name%2Emouseover	@138	@2059	@8451	@3295,138,975,3522,975,2594,326,112,1234,830,43,3522,5064,5958,3,5958,5706|@743
+@8350	@5701	@3	targettarget.powerTextMouseover		@5266	@5702	@8364:power%2Emouseover	@138	@2059	@8452	@3295,138,157,3522,157,138,1234,830,43,3522,5064,5958,3,5958,5708|@743
 @8350	@1741	@62			@5108	@171	@8358:alpha	@5110	@5111	@8453	@5064,5958,3295,184,238,70,184,226,171,62|@1
 @8350	@1741	@3	targettarget.opacityEnabled		@5205	@171	@8370:enabled	@2245			@3295,2245,232,151,171,5064,5958,3,5958,2636|@1
 @8350	@5722	@62			@5108	@5723	@8358:healthlowalpha	@5110	@5111	@8454	@5064,5958,3295,184,238,5725,184,226,171,1284,222,62|@1
@@ -14965,12 +14967,12 @@ Search.StaticIndexBlob = [==[
 @8350	@8558	@32				@8559	@8456:handle%2Etexlayer2%2Eopen_settings				@5064,5958,3295,163,2640,8560,35,1618,35,184,238,3119,1618,32|@1
 @8350	@8561	@32				@8562	@8456:handle%2Etexlayer3%2Eopen_settings				@5064,5958,3295,163,2640,8563,35,1618,35,184,238,3120,1618,32|@1
 @8350	@2715	@32				@2716	@8456:handle%2Estatusthreat%2Eopen_settings				@5064,5958,3295,163,2640,8564,35,1618,35,1357,1618,32|@1
-@8350	@5739	@3	targettarget.loadCondHideOutOfCombat		@2533	@5740	@8434:loadcondhideoutofcombat	@5551			@3295,3170,5049,5741,397,398,399,400,5064,5958,3,5958,5741|@596
-@8350	@5742	@3	targettarget.loadCondHideOutOfCombatNoTarget		@2533	@5743	@8434:loadcondhideoutofcombatnotarget	@5551			@3295,3170,5049,5744,397,398,399,400,2594,4724,635,5064,5958,3,5958,5744|@596
+@8350	@5739	@3	targettarget.loadCondHideOutOfCombat		@2533	@5740	@8434:loadcondhideoutofcombat	@5551			@3295,3170,5049,5741,397,398,399,400,5064,5958,3,5958,5741|@597
+@8350	@5742	@3	targettarget.loadCondHideOutOfCombatNoTarget		@2533	@5743	@8434:loadcondhideoutofcombatnotarget	@5551			@3295,3170,5049,5744,397,398,399,400,2594,4724,635,5064,5958,3,5958,5744|@597
 @8350	@2717	@62	targettarget.oocFadeAlpha		@5205	@2718	@8370:ooc_fade_alpha	@2245	@5206	@8565	@3295,2245,419,2206,70,151,171,398,399,400,171,5064,5958,62,5958,2720|@1
 @8350	@2721	@62	targettarget.rangeFadeAlpha		@2533	@2722	@8360:alpha	@5125			@3295,1448,2206,70,397,398,399,1448,5064,5958,62,5958,2724|@1
 @8350	@2725	@25	targettarget.portraitOverlayAlign		@1126	@2726	@8353:portraitoverlayalign	@1128	@2059	@8566	@3295,1128,2728,1922,133,5064,5958,25,5958,2728|@195
-@8350	@2754	@32	targettarget.anchorFrameName		@142	@2755	@8365:custom%2Epick	@5145			@5064,5958,3295,5145,51,2755,139,32,5958,5286|@543
+@8350	@2754	@32	targettarget.anchorFrameName		@142	@2755	@8365:custom%2Epick	@5145			@5064,5958,3295,5145,51,2755,139,32,5958,5286|@544
 @8350	@2756	@25	targettarget.portraitPlacement		@1126	@2757	@8353:portraitplacement	@1128	@2059	@8567	@3295,1128,2759,2757,5064,5958,25,5958,2759|@196
 @8350	@5760	@25	targettarget.relativePoint		@142	@5761	@8365:relative_point	@5145			@5064,5958,3295,5145,5762,259,139,259,43,139,25,5958,5763|@1
 @8350	@1126	@3	targettarget.portraitMode		@1126	@1128	@8353:enabled	@1128			@5064,5958,3295,1128,232,3,5958,1297|@422
@@ -14984,48 +14986,48 @@ Search.StaticIndexBlob = [==[
 @8350	@5784	@62	targettarget.powerBarHeight		@215	@5785	@8379:powerbarheight	@5247			@3295,157,5786,157,151,157,151,288,5064,5958,62,5958,5786|@1
 @8350	@1950	@3	targettarget.dispelOverlayPreview		@1925	@1951	@8574:overlay%2Epreview	@5357			@5064,5958,3295,1624,1922,163,1624,1678,3,5958,1953|@1
 @8350	@5787	@3	targettarget.dispelSymbolPreview		@1929	@5788	@8574:symbol%2Epreview	@5150			@5064,5958,3295,1624,377,163,1624,28,163,1624,811,1411,3,5958,5789|@1
-@8350	@1131	@3	targettarget.showPvpIndicator		@1131	@1132	@8355:indicator%2Estatuspvp	@5072	@5073	@8575	@5064,5958,3295,768,833,6751,1133,1134,1135,339,1133,3,5958,1136|@542
-@8350	@1152	@3	targettarget.showRaceIndicator		@1152	@1153	@8355:indicator%2Eracetext	@5072	@5073	@8576	@5064,5958,3295,768,833,5792,1154,138,3,5958,1155|@542
-@8350	@1171	@3	targettarget.showRaidGroupInName		@1171	@1172	@8355:indicator%2Eraidgroupname	@5072	@5073	@8577	@5064,5958,3295,768,833,6755,1173,55,3,5958,1175|@714
-@8350	@1191	@3			@1191	@1192	@8355:selected%2Eenabled	@5072	@5073	@8578	@5064,5958,3295,768,1546,232,1173,1193,3|@625
-@8350	@1191	@3	targettarget.showRaidMarker		@1191	@1192	@8355:indicator%2Eraidmarker	@5072	@5073	@8579	@5064,5958,3295,768,833,2118,1173,1193,3,5958,1194|@542
-@8350	@1195	@25			@1191	@1196	@8355:selected%2Eanchor	@5072	@5797	@8580	@5064,5958,3295,768,1546,139,1173,1193,1173,1193,139,25|@625
-@8350	@5799	@25			@1191	@5800	@8355:selected%2Ecustomicon	@5072	@5797	@8581	@5064,5958,3295,768,1546,2050,1173,1193,1173,1193,51,28,25|@625
-@8350	@5803	@62			@1191	@5804	@8355:placement%2Emsuf2_status_adv_layer	@5072	@5797	@8582	@5064,5958,3295,768,2757,5120,768,5121,238,1173,1193,1173,1193,238,1650,1651,62|@625
-@8350	@5803	@62			@1191	@5804	@8355:placement%2Emsuf2_status_layer	@5072	@5797	@8583	@5064,5958,3295,768,2757,5120,768,238,1173,1193,1173,1193,238,1650,1651,62|@625
-@8350	@5807	@32			@1191	@5808	@8355:advanced%2Ereset	@5072	@5797	@8584	@5064,5958,3295,768,123,1483,1173,1193,1173,1193,1483,1546,32|@625
-@8350	@5807	@32			@1191	@5808	@8355:selected%2Ereset	@5072	@5797	@8585	@5064,5958,3295,768,1546,1483,1173,1193,1173,1193,1483,1546,32|@625
-@8350	@1201	@62			@1191	@1202	@8355:selected%2Esize	@5072	@5073	@8586	@5064,5958,3295,768,1546,112,1173,1193,1173,1193,112,62|@625
-@8350	@5816	@25	targettarget.raidGroupNameStyle		@1171	@5817	@8355:raid_group%2Estyle	@5072	@2059	@8587	@5064,5958,3295,768,1173,55,9,25,5958,5819|@626
+@8350	@1131	@3	targettarget.showPvpIndicator		@1131	@1132	@8355:indicator%2Estatuspvp	@5072	@5073	@8575	@5064,5958,3295,768,833,6751,1133,1134,1135,339,1133,3,5958,1136|@543
+@8350	@1152	@3	targettarget.showRaceIndicator		@1152	@1153	@8355:indicator%2Eracetext	@5072	@5073	@8576	@5064,5958,3295,768,833,5792,1154,138,3,5958,1155|@543
+@8350	@1171	@3	targettarget.showRaidGroupInName		@1171	@1172	@8355:indicator%2Eraidgroupname	@5072	@5073	@8577	@5064,5958,3295,768,833,6755,1173,55,3,5958,1175|@715
+@8350	@1191	@3			@1191	@1192	@8355:selected%2Eenabled	@5072	@5073	@8578	@5064,5958,3295,768,1546,232,1173,1193,3|@626
+@8350	@1191	@3	targettarget.showRaidMarker		@1191	@1192	@8355:indicator%2Eraidmarker	@5072	@5073	@8579	@5064,5958,3295,768,833,2118,1173,1193,3,5958,1194|@543
+@8350	@1195	@25			@1191	@1196	@8355:selected%2Eanchor	@5072	@5797	@8580	@5064,5958,3295,768,1546,139,1173,1193,1173,1193,139,25|@626
+@8350	@5799	@25			@1191	@5800	@8355:selected%2Ecustomicon	@5072	@5797	@8581	@5064,5958,3295,768,1546,2050,1173,1193,1173,1193,51,28,25|@626
+@8350	@5803	@62			@1191	@5804	@8355:placement%2Emsuf2_status_adv_layer	@5072	@5797	@8582	@5064,5958,3295,768,2757,5120,768,5121,238,1173,1193,1173,1193,238,1650,1651,62|@626
+@8350	@5803	@62			@1191	@5804	@8355:placement%2Emsuf2_status_layer	@5072	@5797	@8583	@5064,5958,3295,768,2757,5120,768,238,1173,1193,1173,1193,238,1650,1651,62|@626
+@8350	@5807	@32			@1191	@5808	@8355:advanced%2Ereset	@5072	@5797	@8584	@5064,5958,3295,768,123,1483,1173,1193,1173,1193,1483,1546,32|@626
+@8350	@5807	@32			@1191	@5808	@8355:selected%2Ereset	@5072	@5797	@8585	@5064,5958,3295,768,1546,1483,1173,1193,1173,1193,1483,1546,32|@626
+@8350	@1201	@62			@1191	@1202	@8355:selected%2Esize	@5072	@5073	@8586	@5064,5958,3295,768,1546,112,1173,1193,1173,1193,112,62|@626
+@8350	@5816	@25	targettarget.raidGroupNameStyle		@1171	@5817	@8355:raid_group%2Estyle	@5072	@2059	@8587	@5064,5958,3295,768,1173,55,9,25,5958,5819|@627
 @8350	@2826	@25	targettarget.portraitRender		@1126	@1129	@8353:portraitrender	@1128	@2059	@8588	@3295,1128,1130,1129,5064,5958,25,5958,1130|@205
 @8350	@2828	@32				@2829	@8456:selection%2Ereset				@5064,5958,3295,163,1762,1483,1483,1546,163,2830,525,32|@1
-@8350	@5829	@3	targettarget.loadCondHideResting		@2533	@1232	@8434:loadcondhideresting	@5551			@3295,3170,5049,5830,397,1232,5064,5958,3,5958,5830|@596
+@8350	@5829	@3	targettarget.loadCondHideResting		@2533	@1232	@8434:loadcondhideresting	@5551			@3295,3170,5049,5830,397,1232,5064,5958,3,5958,5830|@597
 @8350	@5831	@3			@5108	@314	@8358:motionreverse	@5110	@5111	@8589	@5064,5958,3295,184,238,5833,184,226,314,3|@1
-@8350	@654	@3	targettarget.hpTextReverse		@857	@655	@8364:hp%2Ereverse	@138	@2059	@8590	@3295,138,147,314,150,138,314,657,5064,5958,3,5958,2836|@743
+@8350	@654	@3	targettarget.hpTextReverse		@857	@655	@8364:hp%2Ereverse	@138	@2059	@8590	@3295,138,147,314,150,138,314,657,5064,5958,3,5958,2836|@744
 @8350	@1251	@32			@5108	@316	@8358:gradient_direction%2Eright	@5110	@5111	@8591	@5064,5958,3295,184,238,3457,732,316,184,226,32|@1
-@8350	@5839	@3	targettarget.levelIndicatorForeverBadge		@1049	@5840	@8355:level%2Eforever_badge	@5072	@5073	@8592	@5064,5958,3295,768,237,5842,5843,237,138,5844,237,5843,3,5958,5845|@629
-@8350	@1279	@25	targettarget.portraitShape		@1126	@29	@8353:portraitshape	@1128	@2059	@8593	@3295,1128,1280,29,5064,5958,25,5958,1280|@630
-@8350	@2863	@3	targettarget.hpFullValueShort		@857	@2864	@8364:hp%2Efull_value_short	@138	@2059	@8594	@3295,138,147,442,653,2867,150,138,2867,2868,5064,5958,3,5958,2866|@744
+@8350	@5839	@3	targettarget.levelIndicatorForeverBadge		@1049	@5840	@8355:level%2Eforever_badge	@5072	@5073	@8592	@5064,5958,3295,768,237,5842,5843,237,138,5844,237,5843,3,5958,5845|@630
+@8350	@1279	@25	targettarget.portraitShape		@1126	@29	@8353:portraitshape	@1128	@2059	@8593	@3295,1128,1280,29,5064,5958,25,5958,1280|@631
+@8350	@2863	@3	targettarget.hpFullValueShort		@857	@2864	@8364:hp%2Efull_value_short	@138	@2059	@8594	@3295,138,147,442,653,2867,150,138,2867,2868,5064,5958,3,5958,2866|@745
 @8350	@2863	@3	targettarget.powerFullValueShort		@5266	@2864	@8364:power%2Efull_value_short	@138	@2059	@8595	@3295,138,157,442,653,2867,157,138,2867,2868,5064,5958,3,5958,5849|@1
-@8350	@2870	@3	targettarget.showHP		@857	@2871	@8364:hp%2Eshow	@138	@2059	@8596	@3295,138,147,830,150,138,830,147,138,5064,5958,3,5958,1288|@745
-@8350	@2879	@3	targettarget.showName		@5141	@1293	@8364:name%2Eshow	@138	@2059	@8597	@3295,138,975,830,975,2594,326,112,5064,5958,3,5958,1294|@746
+@8350	@2870	@3	targettarget.showHP		@857	@2871	@8364:hp%2Eshow	@138	@2059	@8596	@3295,138,147,830,150,138,830,147,138,5064,5958,3,5958,1288|@746
+@8350	@2879	@3	targettarget.showName		@5141	@1293	@8364:name%2Eshow	@138	@2059	@8597	@3295,138,975,830,975,2594,326,112,5064,5958,3,5958,1294|@747
 @8350	@5853	@32	targettarget.showPowerBar		@215	@5854	@8379:enable_now	@5247			@5064,5958,3295,157,1447,2979,157,151,830,157,32,5958,5855|@20
-@8350	@2889	@3	targettarget.showPowerText		@5266	@1299	@8364:power%2Eshow	@138	@2059	@8598	@3295,138,157,830,157,138,5064,5958,3,5958,1300|@747
-@8350	@5860	@25			@5108	@5861	@8358:healthcondition	@5110	@5111	@8599	@5064,5958,3295,184,238,5863,184,226,830,251,150,25|@637
+@8350	@2889	@3	targettarget.showPowerText		@5266	@1299	@8364:power%2Eshow	@138	@2059	@8598	@3295,138,157,830,157,138,5064,5958,3,5958,1300|@748
+@8350	@5860	@25			@5108	@5861	@8358:healthcondition	@5110	@5111	@8599	@5064,5958,3295,184,238,5863,184,226,830,251,150,25|@638
 @8350	@2891	@3	targettarget.portraitCastSpellIcon		@1126	@2892	@8353:portraitcastspellicon	@1128	@2059	@8600	@3295,1128,2894,830,853,1310,28,1174,1128,5064,5958,3,5958,2894|@1
-@8350	@5880	@3	targettarget.loadCondShowWhenInjured		@2533	@5881	@8434:loadcondshowwheninjured	@5551			@3295,3170,5049,5882,397,830,1234,1284,5883,150,5064,5958,3,5958,5882|@748
-@8350	@5884	@3	targettarget.showPowerBar		@215	@2886	@8379:show	@5247			@3295,157,830,157,151,5064,5958,3,5958,5855|@641
-@8350	@1305	@62	targettarget.nameFontSize		@5141	@112	@8364:name%2Esize	@138	@2059	@8601	@3295,138,975,112,975,2594,326,112,5064,5958,62,5958,976|@643
+@8350	@5880	@3	targettarget.loadCondShowWhenInjured		@2533	@5881	@8434:loadcondshowwheninjured	@5551			@3295,3170,5049,5882,397,830,1234,1284,5883,150,5064,5958,3,5958,5882|@749
+@8350	@5884	@3	targettarget.showPowerBar		@215	@2886	@8379:show	@5247			@3295,157,830,157,151,5064,5958,3,5958,5855|@642
+@8350	@1305	@62	targettarget.nameFontSize		@5141	@112	@8364:name%2Esize	@138	@2059	@8601	@3295,138,975,112,975,2594,326,112,5064,5958,62,5958,976|@644
 @8350	@2922	@563	targettarget.portraitSizeMode		@1126	@2923	@8353:portraitsizemode	@1128	@5135	@8602	@3295,1128,2925,112,339,5064,5958,563,5958,2925|@212
 @8350	@2926	@62	targettarget.portraitSizeOverride		@1126	@2927	@8353:portraitsizeoverride	@1128	@2059	@8603	@3295,1128,1307,112,1306,5064,5958,62,5958,1307|@1
 @8350	@688	@3	targettarget.powerSmoothFill		@215	@689	@8379:powersmoothfill	@5247			@3295,157,699,157,151,692,315,5064,5958,3,5958,699|@20
-@8350	@5908	@3	targettarget.loadCondHideSolo		@2533	@2295	@8434:loadcondhidesolo	@5551			@3295,3170,5049,5909,397,2295,5064,5958,3,5958,5909|@596
+@8350	@5908	@3	targettarget.loadCondHideSolo		@2533	@2295	@8434:loadcondhidesolo	@5551			@3295,3170,5049,5909,397,2295,5064,5958,3,5958,5909|@597
 @8350	@5920	@25			@5108	@5921	@8358:colortreatment	@5110	@5111	@8604	@5064,5958,3295,184,238,5923,184,226,471,224,25|@1
 @8350	@809	@1416			@809	@2150	@8355:section	@5072			@5064,5958,3295,768,1416,768,811|@1
 @8350	@5939	@25			@5940	@5941	@8355:selector	@768	@2059	@5942	@5064,5958,3295,768,1571,768,1530,768,833,1571,25|@1
-@8350	@5959	@3	targettarget.stateIconsTestMode		@5117	@5960	@8355:preview%2Emsuf2_status_test	@5072	@2059	@8605	@5064,5958,3295,768,163,5120,768,5122,768,5123,768,833,5122,339,3,5958,5124|@513
+@8350	@5959	@3	targettarget.stateIconsTestMode		@5117	@5960	@8355:preview%2Emsuf2_status_test	@5072	@2059	@8605	@5064,5958,3295,768,163,5120,768,5122,768,5123,768,833,5122,339,3,5958,5124|@514
 @8350	@5962	@32			@5940	@5963	@8355:selected%2Etext_settings	@768	@5073	@5964	@5064,5958,3295,768,1546,138,1618,768,1530,768,138,1618,32|@1
-@8350	@5969	@3	targettarget.loadCondHideStealthed		@2533	@5970	@8434:loadcondhidestealthed	@5551			@3295,3170,5049,5971,397,5970,5064,5958,3,5958,5971|@596
+@8350	@5969	@3	targettarget.loadCondHideStealthed		@2533	@5970	@8434:loadcondhidestealthed	@5551			@3295,3170,5049,5971,397,5970,5064,5958,3,5958,5971|@597
 @8350	@2958	@3	targettarget.detachedPowerBarTextOnBar		@215	@2959	@8379:detachedpowerbartextonbar	@5247			@3295,157,595,157,151,138,43,156,151,5064,5958,3,5958,595|@1
 @8350	@5990	@25			@5108	@5991	@8358:texture	@5110	@5111	@8606	@5064,5958,3295,184,238,184,184,226,184,3422,25|@1
 @8350	@5993	@3			@5108	@5994	@8358:enabled	@5110	@5111	@8607	@5064,5958,3295,184,238,232,184,226,3|@1

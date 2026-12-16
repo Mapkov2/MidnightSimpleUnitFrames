@@ -21,7 +21,7 @@ function Bridge.UpdateSearchPlaceholder(searchBox)
     local called = SearchCall("UpdateSearchPlaceholder", searchBox)
     if called then return end
     if searchBox and searchBox._msuf2SearchPlaceholder
-        and searchBox._msuf2SearchPlaceholder.SetText then searchBox._msuf2SearchPlaceholder:SetText(M.Tr("Search settings…")) end
+        and searchBox._msuf2SearchPlaceholder.SetText then searchBox._msuf2SearchPlaceholder:SetText(M.Tr("What do you want to change?")) end
 end
 function Bridge.MarkSearchIndexDirty()
     SearchCall("MarkIndexDirty")
@@ -106,6 +106,16 @@ function Bridge.OpenSearchTarget(pageKey, query, fallback, preferredAnchor, rout
 end
 function Bridge.BumpSearchInputSerial()
     SearchCall("BumpInputSerial")
+end
+--- After a hit opened: the field shows its hint again, without the typing path. The search stays in the recent list.
+function Bridge.EmptySearchField()
+    local searchBox = M.nav and M.nav.searchBox
+    if not searchBox then return end
+    searchBox._msuf2SearchInternal = true
+    searchBox:SetText("")
+    searchBox._msuf2SearchInternal = nil
+    if searchBox._msuf2SyncClearButton then searchBox._msuf2SyncClearButton() end
+    Bridge.UpdateSearchPlaceholder(searchBox)
 end
 
 -- Session search history: the searches a reader finished (opened a result,
