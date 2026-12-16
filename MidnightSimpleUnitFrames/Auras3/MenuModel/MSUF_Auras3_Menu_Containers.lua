@@ -410,10 +410,34 @@ function Factories.Containers(A3, Model, Schema, Common, Storage)
         return Model.CustomContainer(unit, index, create)
     end
 
-    function Model.CustomContainer(unit, index, create)
-        unit = NormalizeScope(unit)
-        if unit == "shared" then unit = "player" end
-        index = math_floor(ClampNumber(index, 1, 1, CUSTOM_CONTAINER_MAX))
+    -- A read normalizes what it reads (the migration marker, the special rows' pinned fields). The first read of a record, or of
+    -- one of its items, hands those writes to the history as read-time defaults: else the next undo step records them as its
+    -- own and its Undo deletes them, and with the marker gone the migration runs again. Settled reads are not compared again.
+    local settled = setmetatable({}, { __mode = "k" })
+    local function SettledRead(read, unit, index, create)
+        local perUnit, history = Model.EnsureDB().customContainers.perUnit, MSUF.History
+        local record = perUnit[unit]
+        -- Inside an undo step the writes are the step's (its Undo takes them back, the next read settles them again); a private
+        -- profile (Model.editorReadProfile: the copy window's trial) is no saved one; a read that creates nothing finds no record.
+        if not history or Model.editorReadProfile or history.IsHistoryCapturing() or type(record) ~= "table" and create ~= true then
+            return read(unit, index, create)
+        end
+        local done = type(record) == "table" and settled[record] or nil
+        local mark = done and done[index]
+        -- false: settled while the item was missing; it settles again once it exists.
+        if mark or mark == false and type(record.items[index]) ~= "table" then return read(unit, index, create) end
+        local result
+        history.MaterializeHistoryDefaults({ "auras3", "customContainers", "perUnit", unit }, function()
+            result = read(unit, index, create)
+        end)
+        record = perUnit[unit]
+        if type(record) == "table" then
+            done = settled[record] or {}
+            settled[record], done[index] = done, index == 0 or type(record.items[index]) == "table"
+        end
+        return result
+    end
+    local function ReadCustomContainer(unit, index, create)
         local record, auras = EnsureUnitCustomContainers(unit, create == true)
         if not record then return nil end
         local item = record.items[index]
@@ -429,10 +453,22 @@ function Factories.Containers(A3, Model, Schema, Common, Storage)
         if MigrateLegacySpecialStyle then MigrateLegacySpecialStyle(unit, index, item) end
         return item
     end
-
-    function Model.CustomContainers(unit, create)
+    local function ReadCustomContainers(unit, _, create)
         local record = EnsureUnitCustomContainers(unit, create == true)
         return record and record.items or {}
+    end
+    local function ContainerUnit(unit)
+        unit = NormalizeScope(unit)
+        return unit == "shared" and "player" or unit
+    end
+
+    function Model.CustomContainer(unit, index, create)
+        index = math_floor(ClampNumber(index, 1, 1, CUSTOM_CONTAINER_MAX))
+        return SettledRead(ReadCustomContainer, ContainerUnit(unit), index, create)
+    end
+
+    function Model.CustomContainers(unit, create)
+        return SettledRead(ReadCustomContainers, ContainerUnit(unit), 0, create)
     end
 
     local function SelectedCopy(source, keys)

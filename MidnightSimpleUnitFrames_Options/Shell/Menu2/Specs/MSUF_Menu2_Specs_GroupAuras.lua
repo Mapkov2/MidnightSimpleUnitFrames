@@ -429,11 +429,22 @@ end
 
 -- Lane > Filters (7.0: BuildCompactGroupAuraFilters). The blacklist reads and writes go through the group filter model.
 local function FilterToken(scope, lane) return Settings().CanonicalGroupFilterValue(Read(scope, lane).filterToken or "ALL", lane) end
+-- MSUF Highlights is its own complete buff list: the runtime leaves Hide permanent and Maximum duration out of it
+-- (MSUF_UF_Group_Config.lua, allowDurationless), so both rows wait while it is the buff filter.
+local HIGHLIGHTS = "MSUF_GROUP_HIGHLIGHTS_V1"
+local function DurationGate(scope, lane, r)
+    if lane ~= "buff" then return r end
+    function r.enabled() return FilterToken(scope, lane) ~= HIGHLIGHTS end
+    function r.reason()
+        if FilterToken(scope, lane) == HIGHLIGHTS then return M.Tr("MSUF Highlights ignores this option.") end
+    end
+    return r
+end
 
 local function HidePermanentRow(lane)
     Group("group-workspace.lane." .. lane .. ".filters.hide-permanent", function(scope)
         local reduced = Reduced()
-        return { kind = "toggle", label = "Hide permanent",
+        return DurationGate(scope, lane, { kind = "toggle", label = "Hide permanent",
             note = reduced and "Executes the existing composite command, conversion or selection-dependent policy." or NOTE,
             -- Raid and Mythic Raid share the blacklist; search knows it by the one Raid key.
             route = { searchSettingKeys = { (scope == "party" and "gf_party" or "gf_raid") .. ".auras." .. lane .. ".blacklist.hidePermanent" } },
@@ -442,18 +453,18 @@ local function HidePermanentRow(lane)
             get = function() return Model().ReadGroupBlacklistHidePermanent(scope, lane) == true end,
             set = function(value)
                 if Model().WriteGroupBlacklistHidePermanent(scope, lane, value) then Settings().QueueGroupScope(scope, reduced and "auras" or "visual") end
-            end }
+            end })
     end)
 end
 
 local function MaxDurationRow(lane)
     Group("group-workspace.lane." .. lane .. ".filters.max-duration", function(scope)
-        return { kind = "slider", label = "Maximum duration", min = 0, max = 180, note = NOTE, route = {},
+        return DurationGate(scope, lane, { kind = "slider", label = "Maximum duration", min = 0, max = 180, note = NOTE, route = {},
             beforeBind = M.AuraControls.ConfigureMaxDurationSlider,
             get = function() return Model().ReadGroupBlacklistMaxDuration(scope, lane) or 0 end,
             set = function(value)
                 if Model().WriteGroupBlacklistMaxDuration(scope, lane, value) then Settings().QueueGroupScope(scope, "visual") end
-            end }
+            end })
     end)
 end
 

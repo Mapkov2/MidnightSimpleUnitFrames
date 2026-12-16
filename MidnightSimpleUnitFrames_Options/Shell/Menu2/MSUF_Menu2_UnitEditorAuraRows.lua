@@ -226,11 +226,20 @@ function Aura.AppearanceActions(ui, part)
     local setting
     for _, s in ipairs(part.settings) do if s.section and s.section:match("_icon_style$") then setting = s break end end
     if not setting then return end
+    local palette = M.EditorRows.PartPalette(ui, part)
     local function Open(button)
         if ui.scope ~= "all frames" or M.activeKey ~= ui.ctx.key or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
-        return M.Widgets.OpenContextColors(button, M.AurasParts.IconStyleColorOptions(part.appearanceKind))
+        local options = M.AurasParts.IconStyleColorOptions(part.appearanceKind)
+        local targets = options.getTargets()
+        if palette then
+            local extra, _, initial = palette.targets()
+            for _, target in ipairs(extra) do targets[#targets + 1] = target end
+            options.initialTarget = initial
+        end
+        options.maxTargets = #targets
+        return M.Widgets.OpenContextColors(button, options, targets)
     end
-    return { { label = "Icon border and shadow colors", palette = true, header = true, click = Open } }
+    return { { label = "Icon border and shadow colors", palette = true, header = true, colors = palette and palette.colors, click = Open } }
 end
 
 local snapshot, stale, sourceProfile, sourceAuras, sourceGeneration

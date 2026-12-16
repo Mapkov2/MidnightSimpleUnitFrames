@@ -228,10 +228,18 @@ local function InsertSpellAt(siCfg, specKey, trackable, auraName, targetSlot)
         end
     end
     if not from then return end
-    targetSlot = max(1, min(#order, tonumber(targetSlot) or from))
-    if from == targetSlot then return end
+    -- The slot counts shown tiles; the order may also keep names no tile shows, so land beside the tile in that slot.
+    local shown = trackable or {}
+    local anchor = shown[max(1, min(#shown, tonumber(targetSlot) or 1))]
+    anchor = anchor and anchor.name
+    if not anchor or anchor == auraName then return end
+    local to
+    for i = 1, #order do
+        if order[i] == anchor then to = i break end
+    end
+    -- Up: before the anchor; down: after it, which after the removal is the same index.
     table.remove(order, from)
-    table.insert(order, targetSlot, auraName)
+    table.insert(order, to, auraName)
 end
 
 -- Explicit load-time exports for the following responsibility modules.

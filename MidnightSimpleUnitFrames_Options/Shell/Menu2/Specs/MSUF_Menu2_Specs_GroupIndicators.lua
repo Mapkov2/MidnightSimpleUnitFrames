@@ -645,13 +645,15 @@ local function SpellRows()
     Add(style, "spell.style.", { "dropdown", "durationBarDirection", "REMAINING", { "Fill mode", VT("REMAINING", "Remaining", "ELAPSED", "Elapsed") },
         enabled = duration, reason = durationReason })
     AddRows("gf_auras", rows)
+    -- The two color painters (SpellExtras) wait for the same spell and shape as the placed and frame rows.
+    return W.ReasonChain(MissingSpell, placedReason), W.ReasonChain(MissingSpell, frameReason)
 end
 
 -- The selected spell's color and the health bar highlight color: the page's context-color shortcuts, a painter button each. The
 -- targets read inside the row's group, as every read and write of the row does.
-local function Painter(path, label, options, record, enabled)
+local function Painter(path, label, options, record, enabled, reason)
     Specs.AddRow(Control("gf_auras", path), function(env)
-        local decl = { kind = "button", colorLabel = label, enabled = enabled, invoke = SpellInvoke(env) }
+        local decl = { kind = "button", colorLabel = label, enabled = enabled, reason = reason, invoke = SpellInvoke(env) }
         local painter = {}
         for key, value in pairs(options()) do painter[key] = value end
         local targets = painter.getTargets
@@ -746,14 +748,14 @@ local function Note(tail, Text, shown)
     end)
 end
 
-local function SpellExtras()
+local function SpellExtras(placedReason, frameReason)
     TileGrid()
     Note("shared", function() return "Shared entries apply to every spec." end, When("shared"))
     Note("icon_skin", function() return M.Format("%s - %s", M.NavPath("auras3_buffs"), M.Tr("Icon Skin")) end)
     Painter("spell.selected.color", "Selected Spell Color", P.SpellColorOptions, "gf_{scope}.spellIndicators.specs.{spec}.{spell}.color",
-        When("placedOn"))
+        When("placedOn"), placedReason)
     Painter("spell.frame.color", "Health bar highlight color", P.FrameColorOptions,
-        "gf_{scope}.spellIndicators.specs.{spec}.{spell}.frame.color", When("frameOn"))
+        "gf_{scope}.spellIndicators.specs.{spec}.{spell}.frame.color", When("frameOn"), frameReason)
     for tail, part in pairs(SEGMENTS) do
         Specs.AddRow("menu2.gf_auras.auras." .. tail, function()
             return { kind = "tool", open = function(ui) return ui:SelectPart(part, true) end }
@@ -787,6 +789,5 @@ Specs.Late(function()
     CornerRows()
     BarRows()
     StatusRows()
-    SpellRows()
-    SpellExtras()
+    SpellExtras(SpellRows())
 end, { rows = { "menu2.gf_auras.auras", "menu2.gf_auras.group", "menu2.gf_bars.group", "menu2.gf_indicators.group" } })

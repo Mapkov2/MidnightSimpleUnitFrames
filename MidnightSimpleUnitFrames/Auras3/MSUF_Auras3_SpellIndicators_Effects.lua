@@ -796,7 +796,8 @@ local function ApplyButtonFrameEffect(button, slot, parentFrame, nativePandemic,
             if clip then clip(parentFrame, tint, true) end
         else
             local kit = MSUF.RoundedSurfaceKit
-            if kit and kit.PrepareFrozenHealthMask and kit.RoundedFrameEnabled(parentFrame)
+            if kit and kit.PrepareFrozenHealthMask
+                and (kit.RoundedFrameEnabled(parentFrame) or kit.HealthGapPath(parentFrame))
                 and not kit.PrepareFrozenHealthMask(parentFrame, tint, root) then
                 tint:Hide()
                 if kit.IsCombatLocked() and not parentFrame._msufA3PendingTintMask then

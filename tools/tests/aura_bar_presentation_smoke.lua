@@ -683,6 +683,13 @@ local function AuraBarCommand(page, prefix, suffix, prepareKind, prepareValue, c
             widget = { _msuf2ControlSchema = access.declaration, _msuf2CommandAction = access.command }
         end
     end
+    -- A home's color sits behind the dots of its section (Widgets_ContextColors' rule): they write through the same declaration.
+    for row, dots in pairs(not widget and ui and ui.colorDots or {}) do
+        if row.control == id and dots:IsVisible() then
+            local access = menu.EditorSpecs.RowAccess(row, menu.EditorSpecs.ScopeOf(ui, row))
+            widget = access and { _msuf2ControlSchema = access.declaration, _msuf2CommandAction = access.command }
+        end
+    end
     assert(found and exact and widget, "missing aura bar control: " .. id)
     local schema = widget._msuf2ControlSchema
     assert(schema.write or (customSetter and schema.customSetReason), "aura write policy missing: " .. id)

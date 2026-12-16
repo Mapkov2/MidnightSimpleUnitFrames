@@ -121,8 +121,9 @@ local function UnitAuraSensorEnabled(unit)
     return Model.UnitEnabled(unit) == true
 end
 local ModeEnabled = MSUF.Require("MSUF_UF_OutlineModeEnabled", FILE)
-local function UnitDispelRequested(unit)
-    local db = EnsureDB()
+-- db: a profile to read instead of the one the aura model reads.
+local function UnitDispelRequested(unit, db)
+    db = db or Model.editorReadProfile or EnsureDB()
     local general = type(db) == "table" and type(db.general) == "table" and db.general or nil
     local conf = type(db) == "table" and type(db[unit]) == "table" and db[unit] or nil
     local overlay = conf and conf.unitDispelOverlayEnabled
@@ -140,9 +141,84 @@ local function ShowNoUnitAuraDispelWarning()
         M.ShowStatusFeedback(UNIT_AURA_DISPEL_WARNING, "warning", 3.0)
     end
 end
+-- The frames with an Aura sensor (boss and arena stand for boss1-5 and arena1-5) and their icon lanes.
+local SENSOR_UNITS, UNIT_LANES = { "player", "target", "focus", "pet", "boss", "arena" }, { "buff", "debuff" }
+local function SensorFlag(unit)
+    local flags = MSUF.MSUF_Auras3.LaneKeySchema.UNIT_FLAG
+    return flags[unit] or flags[unit .. "1"]
+end
+-- The unit's Aura sensor switched on for a lane or a Dispel display. The lanes read off while it was off (their own show flags
+-- default to on), so they are saved off and stay off. A sensor needs the aura master switch: turned on here, it would show the
+-- lanes of every other frame whose own flag is on, hidden by the master until now, so those lanes are saved off first.
+local function EnableUnitAuraSensor(unit)
+    if Model.UnitEnabled(unit) then return false end
+    local auras = Model.EnsureDB()
+    if type(auras) == "table" and auras.enabled ~= true then
+        for i = 1, #SENSOR_UNITS do
+            local other = SENSOR_UNITS[i]
+            local flag = SensorFlag(other)
+            if other ~= unit and flag and auras[flag] == true then
+                for j = 1, #UNIT_LANES do
+                    -- Each Boss and Arena member keeps its own lanes: one shown is enough, the write hides them all.
+                    local lane = UNIT_LANES[j]
+                    if MSUF.MSUF_Auras3.ForEachRuntimeUnit(other, Model.GroupShown, lane) then Model.SetGroupShown(other, lane, false) end
+                end
+            end
+        end
+    end
+    Model.SetUnitEnabled(unit, true)
+    for i = 1, #UNIT_LANES do Model.SetGroupShown(unit, UNIT_LANES[i], false) end
+    if M.UnitEditorAuraRows then M.UnitEditorAuraRows.Invalidate() end
+    return true
+end
+-- Whether unit's Aura sensor is on in the saved flags of db (nil: the saved profile; no such flag: nil). Not the aura model's
+-- read: on the Copy window's private profile that would copy the saved aura table into it (it copies what it is asked for),
+-- normalize and count it, for each counted pair. Not copied there yet, the copy left it as saved.
+local function UnitAuraSensorFlag(unit, db)
+    local flag = SensorFlag(unit)
+    if not flag then return nil end
+    local auras = db and rawget(db, "auras3") or EnsureDB().auras3
+    return type(auras) == "table" and auras.enabled == true and auras[flag] == true
+end
+-- A write that can turn a Dispel display on (a copy, a reset to All frames, an All frames value): a unit that now shows one
+-- gets its sensor. Turning a display off never touches the sensor: on with both lanes off it shows nothing (as 7.0 did).
+-- db: a private profile (the Copy window's trial) to settle instead of the saved one, read as the copy read it.
+local function EnsureUnitAuraSensor(unit, db)
+    local prior = Model.editorReadProfile
+    if db then
+        Model.editorReadProfile = db
+        -- A raise half way leaves the read profile set; the row guard clears it on the next frame (as UnitCopy CopyAurasInto).
+        if not M.UnitEditorRows.Guard.on then M.UnitEditorRows.Guard.Watch() end
+    end
+    local changed = UnitDispelRequested(unit) and not UnitAuraSensorFlag(unit, db) and EnableUnitAuraSensor(unit) or false
+    Model.editorReadProfile = prior
+    return changed
+end
+
+-- The saved sensor keys of auras (nil: the saved profile's) by path: the master switch ("enabled"), each frame's flag
+-- ("showTarget"), and per runtime unit whether its tables exist ("perUnit.target", "perUnit.target.layoutShared"), their
+-- override marks and the lanes' show keys ("perUnit.target.layoutShared.showBuffs").
+local LAYOUT_OVERRIDES, LANE_SHOW = { layout = "overrideLayout", layoutShared = "overrideSharedLayout" }, { "showBuffs", "showDebuffs" }
+local function SensorPaths(auras)
+    local out = {}
+    auras = auras or EnsureDB().auras3
+    if type(auras) ~= "table" then return out end
+    out.enabled = auras.enabled
+    for runtimeUnit, flag in pairs(MSUF.MSUF_Auras3.LaneKeySchema.UNIT_FLAG) do
+        local pu, path = type(auras.perUnit) == "table" and auras.perUnit[runtimeUnit] or nil, "perUnit." .. runtimeUnit
+        pu = type(pu) == "table" and pu or nil
+        out[flag], out[path] = auras[flag], pu and true or nil
+        for field, override in pairs(LAYOUT_OVERRIDES) do
+            local layout = pu and type(pu[field]) == "table" and pu[field] or nil
+            out[path .. "." .. field], out[path .. "." .. override] = layout and true or nil, pu and pu[override]
+            for i = 1, #LANE_SHOW do out[path .. "." .. field .. "." .. LANE_SHOW[i]] = layout and layout[LANE_SHOW[i]] end
+        end
+    end
+    return out
+end
 local function SetUnitLaneShown(ctx, unit, kind, shown, reason)
     if shown then
-        Model.SetUnitEnabled(unit, true)
+        EnableUnitAuraSensor(unit)
         Model.SetGroupShown(unit, kind, true)
     else
         Model.SetGroupShown(unit, kind, false)
@@ -385,7 +461,7 @@ function Parts.IconStyleColorOptions(kind)
     return {
         title = "Icon border and shadow colors",
         note = AURA_SHARED_COLOR_NOTE,
-        scopeTag = "Frame Defaults",
+        scopeTag = "All frames",
         historySource = "menu:auras-icon-style-color",
         getTargets = function()
             return {
@@ -503,6 +579,11 @@ Parts.QueueAurasPageRefresh = QueueAurasPageRefresh
 Parts.RequestAuraRuntime = RequestAuraRuntime
 Parts.RequestUFPreviewRefresh = RequestUFPreviewRefresh
 Parts.SetUnitLaneShown = SetUnitLaneShown
+Parts.EnableUnitAuraSensor = EnableUnitAuraSensor
+Parts.EnsureUnitAuraSensor = EnsureUnitAuraSensor
+Parts.UnitDispelRequested = UnitDispelRequested
+Parts.UnitAuraSensorFlag = UnitAuraSensorFlag
+Parts.SensorPaths = SensorPaths
 Parts.Tr = Tr
 Parts.UnitLaneShown = UnitLaneShown
 Parts.floor = floor
