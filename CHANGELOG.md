@@ -1,5 +1,30 @@
 # Midnight Simple Unit Frames Changelog
 
+## 8.0.0-alpha12 - 2026-12-16
+
+Changes since 8.0.0 Alpha 11.
+
+### Highlights
+
+- **Copy sizes separately.** Choose whether to transfer frame dimensions and positions when copying settings. Priority frames now account for the size of the group they inherit from.
+<!-- msuf-menu-link: none -->
+- **Keep the editor on screen.** The options window now limits its scale to the space available and brings the title bar back into view after a screen size change.
+<!-- msuf-menu-link: none -->
+- **Check range in WoW Forever.** Range fading now updates when you start or stop moving. Focus and other units use their own range checks, even when they share your target.
+<!-- msuf-menu-link: none -->
+
+### Frame settings
+
+- Adjust group frame width and height from the preview selection bar. Reset both dimensions in one step.
+- Find related unit settings together, with clearer color swatches, section links and reset controls.
+- Fixed cases where toggling a setting twice left a local override in place. Aura filters and shared colors now keep inherited values more reliably.
+
+### Fixes
+
+- Fixed compact health and power numbers on 12.2, including clients that use a decimal comma.
+- Improved opening Options from the game menu or a keybind when combat begins during loading.
+- Fixed target range checks dropping after swing timer bars refresh in WoW Forever.
+
 ## 8.0.0-alpha11 - 2026-12-16
 
 Changes since 8.0.0 Alpha 10. Restart WoW after updating to load the new artwork.

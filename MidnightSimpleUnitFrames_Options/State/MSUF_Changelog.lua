@@ -8,47 +8,47 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "C245EF5B42237597DADDA0388CC6F8D91D6497D17DA31A51BD8D20EACF7C5BCC",
-    currentVersion = "8.0.0-alpha11",
+    sourceSha256 = "4FA04298F01AF128D5874ED466DEBE451F8BF302E0C1E6BA3730C81AE35DC8A4",
+    currentVersion = "8.0.0-alpha12",
     historyFromVersion = "7.0.4",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-alpha11",
+    rangeLabel = "7.0.51 -> 8.0.0-alpha12",
     entries = {
         {
-            version = "8.0.0-alpha11",
+            version = "8.0.0-alpha12",
             date = "2026-12-16",
             sections = {
                 {
                     title = "Highlights",
                     bullets = {
                         {
-                            text = "Compare frame styles. Open Looks to preview styles for units and groups, including MSUF Default, Blizzard, Modern Dark, Wayfarer and Yulu.",
+                            text = "Copy sizes separately. Choose whether to transfer frame dimensions and positions when copying settings. Priority frames now account for the size of the group they inherit from.",
                             linkless = true,
                         },
                         {
-                            text = "Find settings by section. The unit and group editors now open with tiles that take you to related controls. Color swatches show your current choices.",
+                            text = "Keep the editor on screen. The options window now limits its scale to the space available and brings the title bar back into view after a screen size change.",
                             linkless = true,
                         },
                         {
-                            text = "Copy settings between frames. Choose which settings to transfer in the copy window. The raid editors also support paired copy and reset actions.",
+                            text = "Check range in WoW Forever. Range fading now updates when you start or stop moving. Focus and other units use their own range checks, even when they share your target.",
                             linkless = true,
                         },
                     },
                 },
                 {
-                    title = "Editing and appearance",
+                    title = "Frame settings",
                     bullets = {
-                        "Added segmented bar textures with horizontal and vertical variants. Updated how textures fit rounded frames.",
-                        "Refined color and opacity controls. History now gives edits clearer names and groups changes made while trying a look.",
-                        "Updated header search, translated search results and navigation to editor settings.",
+                        "Adjust group frame width and height from the preview selection bar. Reset both dimensions in one step.",
+                        "Find related unit settings together, with clearer color swatches, section links and reset controls.",
+                        "Fixed cases where toggling a setting twice left a local override in place. Aura filters and shared colors now keep inherited values more reliably.",
                     },
                 },
                 {
-                    title = "Frames and previews",
+                    title = "Fixes",
                     bullets = {
-                        "Adjusted Edit Mode popup placement and frame movement near screen edges.",
-                        "Updated player castbar previews, power text settings and spell indicator controls.",
-                        "Improved group member target handling in combat and updated the swing timer preview for WoW Forever.",
+                        "Fixed compact health and power numbers on 12.2, including clients that use a decimal comma.",
+                        "Improved opening Options from the game menu or a keybind when combat begins during loading.",
+                        "Fixed target range checks dropping after swing timer bars refresh in WoW Forever.",
                     },
                 },
             },
