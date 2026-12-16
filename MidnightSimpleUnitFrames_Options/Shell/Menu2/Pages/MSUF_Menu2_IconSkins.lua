@@ -27,11 +27,6 @@ local PAGE = "icon_skins"
 local CUSTOM, DEFAULT, RECTANGLE, FOLLOW_PORTRAIT = "CUSTOM", "DEFAULT", "RECTANGLE", "FOLLOW_PORTRAIT"
 local SKIN_COLOR_DEFAULT = { 0, 0, 0, 1 }
 local GLOSS_COLOR_DEFAULT = { 1, 1, 1, 0.12 }
-local GALLERY_ICON = "Interface\\Icons\\Spell_Holy_PowerWordShield"
-local TILE, TILE_STEP, SAMPLE = 32, 42, 36
--- Default skin body: the gallery starts below the intro line, its skin, family and name rows take GALLERY_HEAD above
--- the tiles, and the look rows start LOOK_GAP below the last tile row.
-local GALLERY_TOP, GALLERY_HEAD, LOOK_GAP, LOOK_HEIGHT = -40, 134, 16, 104
 local PRODUCTS = {
     { kind = "buff", label = "Buffs", icon = "Interface\\Icons\\Spell_Holy_WordFortitude" },
     { kind = "debuff", label = "Debuffs", icon = "Interface\\Icons\\Spell_Shadow_ShadowWordPain" },
@@ -75,7 +70,15 @@ local function Row(ctx, parent, row)
     row.customSetReason = row.customSetReason or "Writes appearance choices and synchronizes the dependent product shapes or registered provider areas."
     local meta = row.meta
     row[2], row.domain = meta.controlId, meta.classification == "ephemeral" and "menuState" or "iconSkins"
-    return Schema.Build(ctx, parent, { row }, ROW_OPTIONS)[row[2]]
+    local widget = Schema.Build(ctx, parent, { row }, ROW_OPTIONS)[row[2]]
+    -- Dropdowns and sliders carry a placement tuple. Switches take x and y after the label.
+    if parent.fields then
+        local pos, start = row[5] or row[4], row[5] and 1 or 2
+        local x, y = pos[start], pos[start + 1]
+        local field = { widget = widget, right = x > 24, y = y }
+        parent.fields[#parent.fields + 1] = field
+    end
+    return widget
 end
 local function BindSwitch(ctx, parent, label, x, y, width, get, set, meta)
     return Row(ctx, parent, { "switch", nil, nil, { label, x, y, width or 180 }, get = get, set = set, meta = meta })
@@ -345,10 +348,23 @@ end
 --  Sections
 -------------------------------------------------------------------------------
 
-local function NewIcon(parent, texture, size, x, y, button)
-    local icon = PixelLayoutRegion(CreateFrame(button and "Button" or "Frame", nil, parent))
+local ART = {
+    "Interface\\Icons\\Ability_Warrior_Charge", "Interface\\Icons\\Ability_Rogue_Eviscerate",
+    "Interface\\Icons\\Spell_Shadow_DemonBreath", "Interface\\Icons\\Ability_Warrior_SavageBlow",
+    "Interface\\Icons\\Spell_Fire_Immolation", "Interface\\Icons\\Ability_Warrior_ShieldWall",
+    "Interface\\Icons\\Ability_Warrior_DefensiveStance", "Interface\\Icons\\Ability_Warrior_Cleave",
+}
+local SHORT = { playerDefensives = "Defensives", targetDots = "Dots on target", externals = "Externals" }
+local SAMPLE, TILE, GAP = 48, 62, 8
+local function Place(frame, parent, x, y, width, height)
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+    frame:SetSize(width, height)
+end
+
+local function NewIcon(parent, texture, size)
+    local icon = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
     icon:SetSize(size, size)
-    icon:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     icon.tex = PixelLayoutRegion(icon:CreateTexture(nil, "ARTWORK"))
     icon.tex:SetAllPoints(icon)
     icon.tex:SetTexture(texture)
@@ -356,81 +372,97 @@ local function NewIcon(parent, texture, size, x, y, button)
     return icon
 end
 
-local function StripEntries()
-    local entries = {}
-    for i = 1, #PRODUCTS do entries[i] = { key = PRODUCTS[i].kind, label = PRODUCTS[i].label, icon = PRODUCTS[i].icon } end
-    for i = 1, #areas do
-        if areas[i].icon then entries[#entries + 1] = { key = areas[i].key, label = areas[i].label, icon = areas[i].icon } end
+local function SampleRow(P, row, texture, count, label)
+    local sample = CreateFrame("Button", nil, P.preview.scene)
+    M.SkipHistoryCheckpoint(sample)
+    sample.key, sample.icons = row.key, {}
+    sample.label = T.Font(sample, "GameFontNormal", label, T.colors.title, "body")
+    sample.label:SetJustifyH("LEFT")
+    sample.label:SetWordWrap(true)
+    sample.label:SetNonSpaceWrap(true)
+    sample.label:SetWidth(440)
+    sample.label:SetPoint("TOPLEFT", sample, "TOPLEFT", 0, 0)
+    for n = 1, count do
+        sample.icons[n] = NewIcon(sample, n == 1 and texture or ART[(n + #P.samples - 2) % #ART + 1], SAMPLE)
     end
-    return entries
+    sample:SetScript("OnClick", function() P.RevealArea(row) end)
+    M.AddTooltip(sample, label, function()
+        local own = Page.ProductSkin(row.key)
+        return own == DEFAULT and M.Tr("Same as default") or Page.SkinName(own)
+    end, { owner = "ANCHOR_BOTTOM" })
+    P.samples[#P.samples + 1] = sample
 end
 
-local function BuildStrip(P, b, section)
-    local entries = StripEntries()
+-- Keep the existing Your icons section toggle and its saved open state on the preview hint.
+local function WireStrip(P)
+    local view = P.preview
+    local id, key = "icon_skins_strip", "icon_skins:icon_skins_strip"
+    local hint = view.hint
+    local arrow = hint:CreateTexture(nil, "OVERLAY")
+    arrow:SetSize(10, 10)
+    arrow:SetTexture(M.Theme.media.collapseArrow)
+    arrow:SetPoint("LEFT", hint, "LEFT", 9, 0)
+    local message = view.hintText:GetText()
+    local entry = { header = hint, sectionId = id, pageKey = PAGE, stateKey = key, outer = view.host, body = view.scroll, arrow = arrow,
+        defaultOpen = true }
+    local function Display(open)
+        entry.open = open
+        view.scroll:SetShown(open)
+        view.hintText:SetText(open and message or M.Tr("Your icons"))
+        T.ApplyCollapseVisual(arrow, nil, open, true)
+        if open then view.Refresh() end
+    end
+    function entry.SetOpenImmediate(open)
+        open = open == true or open == 1
+        M.accordionState[key] = open
+        Display(open)
+        return true
+    end
+    hint._msuf2SkipHistoryCheckpoint = true
+    hint:SetScript("OnClick", function() entry.SetOpenImmediate(not entry.open) end)
+    W.RegisterSectionToggle(entry, P.ctx, "Your icons")
+    Display(M.accordionState[key] ~= false)
+    view.host._msuf2SectionId = id
+    view.host._msuf2CollapsibleEntry = entry
+    P.ctx.entry.sections[id] = view.host
+    local function Open()
+        P.Show("skins")
+        if not entry.open then entry.SetOpenImmediate(true) end
+        return hint
+    end
+    M.SetSectionEnsureVisible(entry, Open)
+    M.SetSearchTargetPrepare(view.host, Open)
+    M.SetSearchTargetPrepare(hint, Open)
+end
+
+local function BuildStrip(P)
     P.samples = {}
-    for i, entry in ipairs(entries) do
-        local icon = NewIcon(section, entry.icon, SAMPLE, 24, -16)
-        icon.kind = entry.key
-        icon.label = W.Text(section, entry.label, 0, 0, 120, T.colors.text)
-        icon.skin = W.Text(section, "", 0, 0, 120, T.colors.muted)
-        icon.label:SetWordWrap(true)
-        icon.label:SetNonSpaceWrap(true)
-        icon.skin:SetWordWrap(true)
-        icon.skin:SetNonSpaceWrap(true)
-        icon.label:ClearAllPoints()
-        icon.label:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", -8, -8)
-        icon.skin:ClearAllPoints()
-        icon.skin:SetPoint("TOPLEFT", icon.label, "BOTTOMLEFT", 0, -4)
-        P.samples[i] = icon
-    end
-
-    local ctx = P.ctx
-    local function LayoutStrip()
-        -- Skin changes can refresh cached views while another page owns the scroll area.
-        if not ctx._msuf2Building and (M.activeKey ~= PAGE or M.cache[PAGE] ~= ctx.entry) then return end
-        local usable = max(1, section._msuf2Width - 48)
-        local perRow = max(1, min(#P.samples, floor(usable / 120)))
-        local step = floor(usable / perRow)
-        local captionWidth = max(1, step - 8)
-        local y, rowHeight = -16, 0
-        for i, icon in ipairs(P.samples) do
-            local column = (i - 1) % perRow
-            if column == 0 and i > 1 then
-                y, rowHeight = y - rowHeight - 12, 0
+    local function Paint(view)
+        local y = 16
+        for _, sample in ipairs(P.samples) do
+            local top = max(16, ceil(sample.label:GetStringHeight())) + 10
+            Place(sample, view.scene, 20, y, 440, top + SAMPLE)
+            for n, icon in ipairs(sample.icons) do
+                Place(icon, sample, (n - 1) * (SAMPLE + GAP), top, SAMPLE, SAMPLE)
+                Page.PaintSample(icon, sample.key, SAMPLE)
             end
-            local x = 24 + column * step
-            local _, _, _, oldX, oldY = icon:GetPoint()
-            if oldX ~= x or oldY ~= y then
-                icon:ClearAllPoints()
-                icon:SetPoint("TOPLEFT", section, "TOPLEFT", x, y)
+            y = y + top + SAMPLE + 34
+        end
+        return 480, y
+    end
+    P.preview = M.LooksPreview.Create(P.body, PAGE, Paint, "Click a group to give it its own skin")
+    for g, group in ipairs(P.groups) do
+        for n, row in ipairs(group.rows) do
+            local spec = g == 1 and PRODUCTS[n] or areaByKey[row.key]
+            if spec.icon then
+                -- The group names where the icons are: "Auras (Buffs)" and "Player aura layout (Buffs)" read apart.
+                local label = (g == 1 or #group.rows > 1) and M.Format("%s (%s)", group.title, SHORT[row.key] or row.label)
+                    or group.title
+                SampleRow(P, row, spec.icon, n == 1 and 8 or n == 2 and 5 or 4, label)
             end
-            if icon.label:GetWidth() ~= captionWidth then icon.label:SetWidth(captionWidth) end
-            if icon.skin:GetWidth() ~= captionWidth then icon.skin:SetWidth(captionWidth) end
-            local titleHeight = max(12, ceil(icon.label:GetStringHeight()))
-            local skinHeight = max(12, ceil(icon.skin:GetStringHeight()))
-            rowHeight = max(rowHeight, SAMPLE + 12 + titleHeight + skinHeight)
-        end
-        local bottom = y - rowHeight
-        if section._msuf2CursorY ~= bottom then
-            section._msuf2CursorY = bottom
-            b:FinishSection(section, 14)
         end
     end
-
-    ctx:AddResizeCallback(LayoutStrip)
-    ctx.wrapper:HookScript("OnShow", LayoutStrip)
-    section._msuf2CollapsibleEntry._msuf2RefreshState = LayoutStrip
-    function P.RefreshStrip()
-        for i = 1, #P.samples do
-            local icon = P.samples[i]
-            Page.PaintSample(icon, icon.kind, SAMPLE)
-            local own = Page.ProductSkin(icon.kind)
-            local name = Page.SkinName(Page.EffectiveSkin(icon.kind))
-            T.SetTranslatedText(icon.skin, own == DEFAULT and M.Format("Same as default skin (%s)", name) or name)
-        end
-        LayoutStrip()
-    end
-    M.TrackRefresh(ctx, P.RefreshStrip)
+    WireStrip(P)
 end
 
 local function AlphaSlider(P, section, label, x, y, width, key, default, reason)
@@ -510,116 +542,131 @@ local function BuildLook(P, section, width, top)
             end,
         })
     end
-    return top - LOOK_HEIGHT -- Skin Alpha title, 24px label gap and 24px slider.
-end
-
-local function NewTile(P, section, item)
-    local tile = NewIcon(section, GALLERY_ICON, TILE, 0, 0, true)
-    tile.skinId, tile.skinText, tile.family = item.value, item.text, item.family
-    tile.translate = item.translate ~= false
-    local accent = T.colors.accent or { 1, 0.82, 0.2 }
-    tile.mark = PixelLayoutRegion(tile:CreateTexture(nil, "OVERLAY", nil, 7))
-    tile.mark:SetTexture("Interface\\Buttons\\WHITE8X8")
-    tile.mark:SetVertexColor(accent[1], accent[2], accent[3], 1)
-    tile.mark:SetPoint("TOPLEFT", tile, "BOTTOMLEFT", 0, -5)
-    tile.mark:SetPoint("TOPRIGHT", tile, "BOTTOMRIGHT", 0, -5)
-    tile.mark:SetHeight(2)
-    tile:SetScript("OnClick", function() P.Pick(tile.skinId) end)
-    tile:SetScript("OnEnter", function() P.ShowName(tile) end)
-    tile:SetScript("OnLeave", function() P.ShowName(nil) end)
-    return tile
-end
-
--- Tiles per row, the first tile row and the gallery bottom for `count` skins.
-local function GalleryGrid(width, top, count)
-    local perRow = max(6, floor((width - 56) / TILE_STEP))
-    local first = top - GALLERY_HEAD
-    return perRow, first, first - ceil(count / perRow) * TILE_STEP
-end
-
--- The Default skin body's bottom before the body exists: its height must be right while it waits for its frame.
-local function DefaultSkinBottom(width)
-    local _, _, galleryBottom = GalleryGrid(width, GALLERY_TOP, #Skins().List())
-    return galleryBottom - LOOK_GAP - LOOK_HEIGHT
-end
-
-local function BuildGallery(P, section, width, top)
-    local ctx, list = P.ctx, Skins().List()
-    local perRow, first, bottom = GalleryGrid(width, top, #list)
-    -- The gallery's keyboard route; search also finds every skin by its name.
-    P.skinDropdown = BindDropdown(ctx, section, "Skin", 24, top, function() return Skins().List() end, width - 48,
-        Page.DefaultSkin, Page.SelectDefault, Meta("default-skin.skin", nil, "auras3.shared.iconSkinDefault.styleSkin"),
-        { searchable = true })
-    -- A tile picks through the dropdown: one undo entry, the combat block and
-    -- the shown value, exactly as a pick from the list.
-    function P.Pick(id)
-        local pick = P.skinDropdown and P.skinDropdown._msuf2OnValueChanged
-        if pick then pick(id) else Page.SelectDefault(id) end
-    end
-    top = top - 56
-    local values = {}
-    for i = 1, #FAMILIES do
-        local family = FAMILIES[i]
-        values[i] = { value = family, text = family == "ALL" and "All" or family, width = 46 }
-    end
-    Row(ctx, section, { "segment", nil, nil, { "Family", values, width - 48 }, { 24, top, width - 48 },
-        get = function() return P.family end,
-        customSetReason = "Changes editor selection or input state rather than a fixed profile field.", set = function(value)
-            P.family = value
-            P.LayoutTiles()
-        end,
-        meta = Meta("default-skin.family", "ephemeral") })
-    P.name = W.Text(section, "", 24, top - 54, width - 48, T.colors.text)
-    P.tiles, P.perRow = {}, perRow
-    for i = 1, #list do P.tiles[i] = NewTile(P, section, list[i]) end
-    function P.LayoutTiles()
-        local n = 0
-        for i = 1, #P.tiles do
-            local tile = P.tiles[i]
-            local shown = P.family == "ALL" or tile.skinId == CUSTOM or tile.family == P.family
-            tile:SetShown(shown)
-            if shown then
-                local col, row = n % P.perRow, floor(n / P.perRow)
-                tile:ClearAllPoints()
-                tile:SetPoint("TOPLEFT", section, "TOPLEFT", 28 + col * TILE_STEP, first - row * TILE_STEP)
-                n = n + 1
-            end
-        end
-    end
-    function P.ShowName(tile)
-        if tile then
-            if tile.translate then P.name:SetText(M.Tr(tile.skinText or "")) else T.SetTranslatedText(P.name, tile.skinText or "") end
-            return
-        end
-        T.SetTranslatedText(P.name, M.Format("Default skin: %s", Page.SkinName(Page.DefaultSkin())))
-    end
-    function P.RefreshGallery()
-        if not (A3.IconShape and A3.ApplyIconStyleSkinned) then return P.ShowName(nil) end
-        local selected, look = Page.DefaultSkin(), Page.Look()
-        for i = 1, #P.tiles do
-            local tile = P.tiles[i]
-            local shape = Skins().ShapeOf(tile.skinId)
-            A3.IconShape.ApplyIconShape(tile, shape, nil, false, tile.tex)
-            local style = tile.skinId ~= CUSTOM and Skins().AttachPreview({}, { styleSkin = tile.skinId }, look) or nil
-            A3.ApplyIconStyleSkinned(tile, style, TILE, shape)
-            tile.mark:SetShown(tile.skinId == selected)
-        end
-        P.ShowName(nil)
-    end
-    P.LayoutTiles()
-    return bottom
+    return top - 104 -- Skin Alpha title, 24px label gap and 24px slider.
 end
 
 local function BuildDefault(P, b, section)
-    local width = section._msuf2Width or b.width or 720
-    W.Text(section, "Pick one skin for all your icons. Round, rounded and hex skins also set the icon shape.",
-        24, -16, width - 48, T.colors.muted)
-    local bottom = BuildGallery(P, section, width, GALLERY_TOP)
-    -- The body can be narrower than the page, so measure the actual gallery
-    -- and last control before the builder places the following section.
-    section._msuf2CursorY = BuildLook(P, section, width, bottom - LOOK_GAP)
+    local width = section._msuf2Width
+    -- Keep the searchable keyboard picker as the binding for every picture.
+    P.skinDropdown = BindDropdown(P.ctx, section, "Skin", 24, -18, function() return Skins().List() end, width - 48,
+        Page.DefaultSkin, Page.SelectDefault, Meta("default-skin.skin", nil, "auras3.shared.iconSkinDefault.styleSkin"),
+        { searchable = true })
+    section.fields[1].full = 48
+    section._msuf2CursorY = BuildLook(P, section, width, -80)
     b:FinishSection(section, 14)
-    M.TrackRefresh(P.ctx, P.RefreshGallery)
+end
+
+local function NearestRow(P)
+    return floor(P.galleryScroll:GetVerticalScroll() / P.rowStep + 0.5)
+end
+
+local function LayoutTiles(P, width, y, available)
+    P.grid:SetWidth(width)
+    local cols = max(1, floor((width + GAP) / (108 + GAP)))
+    local cell = floor((width + GAP) / cols) - GAP
+    local size, caption = width >= 680 and 74 or TILE, 0
+    for _, tile in ipairs(P.tiles) do
+        local shown = P.family == "ALL" or tile.skinId == CUSTOM or tile.family == P.family
+        tile:SetShown(shown)
+        if shown then
+            tile._msuf2Label:SetWidth(cell - 12)
+            tile.size = size
+            tile.icon:SetSize(size, size)
+            caption = max(caption, ceil(tile._msuf2Label:GetStringHeight()))
+        end
+    end
+    -- Share spare height between complete rows, with room for the tallest wrapped caption.
+    local content = size + 12 + caption
+    local minimum = max(132, content + 24) + GAP
+    local rows = max(1, floor((available + GAP) / minimum))
+    local step = max(minimum, floor((available + GAP) / rows))
+    local viewport = rows * step - GAP
+    local scroll = P.galleryScroll
+    local row = P.rowStep and P.rowStep ~= step and NearestRow(P)
+    Place(scroll, P.skins, 0, y, width, viewport)
+    local n, inset = 0, floor((step - GAP - content) / 2)
+    for _, tile in ipairs(P.tiles) do
+        if tile:IsShown() then
+            tile.offset = floor(n / cols) * step
+            Place(tile, P.grid, n % cols * (cell + GAP), tile.offset, cell, step - GAP)
+            tile.icon:SetPoint("TOP", tile, "TOP", 0, -inset)
+            n = n + 1
+        end
+    end
+    P.grid:SetHeight(max(1, ceil(n / cols) * step - GAP))
+    scroll:_msuf2RefreshScrollBar()
+    if row then scroll:SetVerticalScroll(row * step) end
+    P.rowStep = step
+    return viewport
+end
+
+local function BuildGallery(P)
+    local parent = P.skins
+    parent._msuf2SectionId = "icon_skins_default"
+    P.title = T.Font(parent, "GameFontNormalHuge", "Pick a frame for your icons", T.colors.title, "heading")
+    P.line = T.Font(parent, "GameFontHighlight", "One click changes the icons on all your bars and frames.", T.colors.muted, "body")
+    local values = {}
+    for i, family in ipairs(FAMILIES) do
+        values[i] = { value = family, text = family == "ALL" and "All" or family, width = 38 }
+    end
+    local width = parent:GetWidth() - 12
+    P.familyBar = Row(P.ctx, parent, { "segment", nil, nil, { "Family", values, width, { wrap = true } }, { 0, -26, width },
+        get = function() return P.family end,
+        customSetReason = "Changes only the gallery filter.", set = function(value)
+            P.family = value
+            P.Refresh()
+            P.galleryScroll:SetVerticalScroll(0)
+        end,
+        meta = Meta("default-skin.family", "ephemeral") })
+    P.familyBar._msuf2Title:Hide()
+    P.galleryScroll, P.grid = M.EditorShellPanels.ScrollPanel(parent, 0)
+    P.galleryScroll._msuf2SnapScroll = function(target, delta)
+        local round = delta < 0 and ceil or floor
+        return round(target / P.rowStep) * P.rowStep
+    end
+    local function SnapToRow()
+        if P.rowStep then P.galleryScroll:SetVerticalScroll(NearestRow(P) * P.rowStep) end
+    end
+    P.galleryScroll._msuf2ScrollBar:HookScript("OnMouseUp", SnapToRow)
+    P.galleryScroll:HookScript("OnShow", SnapToRow)
+    P.tiles = {}
+    local list = Skins().List()
+    for n = 1, #list do
+        local item = list[n % #list + 1] -- No skin is the first dropdown item and the last picture.
+        local name = item.value == CUSTOM and "No border" or item.text
+        local tile = M.EditorTiles.Picture(P.grid, name, 138)
+        tile.skinId, tile.family = item.value, item.family
+        tile.icon = NewIcon(tile, ART[(n - 1) % 6 + 1], TILE)
+        local label = tile._msuf2Label
+        label:ClearAllPoints()
+        label:SetPoint("TOP", tile.icon, "BOTTOM", 0, -12)
+        label:SetNonSpaceWrap(true)
+        label:SetJustifyH("CENTER")
+        M.MarkRuntimeControlComponent(tile, P.skinDropdown)
+        tile:SetScript("OnClick", function() P.skinDropdown._msuf2OnValueChanged(item.value) end)
+        P.tiles[n] = tile
+    end
+    P.where = T.Font(parent, "GameFontNormal", "Where do you want it?", T.colors.title, "section")
+    P.explain = T.Font(parent, "GameFontHighlightSmall", "Everything follows this skin until you give it its own.", T.colors.muted, "control")
+    P.customize = M.LooksPage.DetailButton(parent, "For all icon skins", "border size, color, shine, icon shape", function() P.Show("look") end)
+end
+
+-- A tile shows its own skin in the shared look: a pick only moves the highlight, a look change repaints the art.
+local function LookStamp()
+    local look = Page.Look()
+    local c, g = look.styleSkinColor, look.styleSkinGlossColor
+    return table.concat({ tostring(look.styleSkinColorOverride), tostring(look.styleSkinGloss),
+        c[1] or 0, c[2] or 0, c[3] or 0, c[4] or 1, g[1] or 0, g[2] or 0, g[3] or 0, g[4] or 1 }, ",")
+end
+local function RefreshGallery(P)
+    local selected, stamp = Page.DefaultSkin(), LookStamp()
+    for _, tile in ipairs(P.tiles) do
+        tile:SetActive(tile.skinId == selected)
+        if tile:IsShown() and (tile.paintedStamp ~= stamp or tile.paintedSize ~= tile.size) then
+            tile.paintedStamp, tile.paintedSize = stamp, tile.size
+            Page.PaintSample(tile.icon, nil, tile.size, tile.skinId)
+        end
+    end
 end
 
 --- The groups of "Where it applies": MSUF's aura types, then each module's
@@ -645,7 +692,7 @@ end
 local function BuildAreaRow(P, section, row, y, width)
     local key = row.key
     local dropdown = BindDropdown(P.ctx, section, row.label, 24, y, function() return Page.ProductValues(key) end,
-        max(260, width - 220), function() return Page.ProductSkin(key) end,
+        width - 48, function() return Page.ProductSkin(key) end,
         function(value) Page.SelectProduct(key, value) end, Meta("where-it-applies." .. key:lower(), nil,
             not areaByKey[key] and "auras3.shared.appearanceIconStyles." .. key .. ".styleSkin" or nil))
     if M.AuraControls.AddTooltip then
@@ -661,7 +708,8 @@ local function BuildAreaRow(P, section, row, y, width)
         end)
         M.TrackRefresh(P.ctx, function() W.SetControlEnabled(dropdown, (Page.AreaAvailable(key))) end)
     end
-    if M.SetSearchTargetPrepare then M.SetSearchTargetPrepare(dropdown, P.ClearAreaFilter) end
+    section.fields[#section.fields].full = 48
+    section.fields[#section.fields].y = nil
     return dropdown
 end
 
@@ -673,9 +721,10 @@ end
 
 local function AreaRowMatches(row, words)
     if #words == 0 then return true end
-    local dropdown = row.dropdown
-    local selected = dropdown and dropdown.GetText and dropdown:GetText() or ""
-    if selected == "" then selected = Page.SkinName(Page.EffectiveSkin(row.key)) end
+    -- The saved choice as its dropdown names it: the dropdown's own text may not have refreshed yet.
+    local own = Page.ProductSkin(row.key)
+    local selected = own == DEFAULT and M.Format("Same as default skin (%s)", Page.SkinName(Page.DefaultSkin()))
+        or Page.SkinName(own)
     local haystack = row.baseSearch
     if selected ~= "" then haystack = haystack .. " " .. NormalizeAreaFilter(selected) end
     for i = 1, #words do
@@ -798,13 +847,21 @@ local function BuildAreas(P, b, section)
     function P.ClearAreaFilter()
         if not P.areaSearch then return true end
         if (P.areaSearch:GetText() or "") ~= "" then P.areaSearch:SetText("") end
+        ApplyAreaFilter(P, b, section, groups, empty, footer, "")
         if P.areaSearch.HasFocus and P.areaSearch:HasFocus() then P.areaSearch:ClearFocus() end
         return true
     end
     P.areaSearch = CreateAreaSearchBox(section, width, function(text)
         ApplyAreaFilter(P, b, section, groups, empty, footer, text)
     end)
-    W.Text(section, "No skin keeps the icons' own border and shadow.", 24, -50, width - 48, T.colors.muted)
+    -- A skin picked since the filter ran changes which rows match it.
+    function P.RefilterAreas()
+        local text = P.areaSearch:GetText() or ""
+        if text == "" then return end
+        P.areaFilterNorm = nil
+        ApplyAreaFilter(P, b, section, groups, empty, footer, text)
+    end
+    local note = W.Text(section, "No skin keeps the icons' own border and shadow.", 24, -50, width - 48, T.colors.muted)
     empty = W.Text(section, "", 24, -76, width - 48, T.colors.muted)
     empty:Hide()
     local y = -76
@@ -821,6 +878,8 @@ local function BuildAreas(P, b, section)
         end
     end
     footer = W.Text(section, "Changes made in combat apply when combat ends.", 24, y, width - 48, T.colors.muted)
+    P.areaText = { note, empty, footer }
+    for _, group in ipairs(groups) do P.areaText[#P.areaText + 1] = group.header end
     ApplyAreaFilter(P, b, section, groups, empty, footer, "")
 end
 
@@ -832,7 +891,7 @@ local function NewPageState(ctx)
         P.pending = reason
         if P.timer then P.timer:Cancel() end
         P.timer = nil
-        if P.Refresh then P.Refresh() end
+        if P.preview then P.preview.Refresh() end
         if slider and slider._msuf2SliderActive then
             P.dragSlider = slider
             return
@@ -875,7 +934,9 @@ local function BuildTrinketShape(P, b, section)
     local meta = M.UnitPage.SettingMeta(P.ctx, "trinket_shape", "arena", "trinketShape")
     BindDropdown(P.ctx, section, "Icon shape", 24, -20, M.IconShapeValues(), max(260, (b.width or 720) - 220),
         function() return M.UnitPage.GetConf("arena").trinketShape or RECTANGLE end, SetShape, meta)
+    section.fields[1].full = 48
     local reset = W.Button(section, "Reset section", 150)
+    section.reset = reset
     W.MoveWidget(reset, section, 24, -78)
     reset:SetScript("OnClick", function() SetShape(RECTANGLE) end)
 end
@@ -922,6 +983,8 @@ local function BuildCastbarShapes(P, b, section)
             local dropdown = BindDropdown(P.ctx, section, row.label, 24, y, M.IconShapeValues(), max(140, width - 170),
                 function() return MSUF.Castbars.Visuals.IconShape(M.GetGeneralDB(), row.prefix) end, SetShape, meta)
             local reset = W.Button(section, "Reset", 90)
+            local field = section.fields[#section.fields]
+            field.full, field.reset = 170, reset
             W.MoveWidget(reset, section, max(176, width - 114), y - 18)
             reset:SetScript("OnClick", function() SetShape(RECTANGLE) end)
             W.SetControlsDisabledReason({ dropdown, reset }, function() return CastShapeReason(row) end)
@@ -944,7 +1007,9 @@ local function BuildFocusShape(P, b, section)
     meta.settingKey, meta.keywords = "general.focusKickIconShape", { "Focus interrupt tracker", "Icon Shape" }
     local dropdown = BindDropdown(P.ctx, section, "Icon shape", 24, -20, M.IconShapeValues(), max(140, (b.width or 720) - 220),
         function() return A3.IconShape.Resolve(M.GetGeneralDB().focusKickIconShape) end, SetShape, meta)
+    section.fields[1].full = 48
     local reset = W.Button(section, "Reset section", 140)
+    section.reset = reset
     W.MoveWidget(reset, section, 24, -78)
     reset:SetScript("OnClick", function() SetShape(RECTANGLE) end)
     local function Enabled() return M.GetGeneralDB().enableFocusKickIcon == true end
@@ -961,9 +1026,7 @@ local function BuildCustomLook(P, b, section)
     local col = max(140, floor((width - 68) / 2))
     local BORDER_DEFAULT = { 0, 0, 0, 1 }
     local SHADOW_DEFAULT = { 0, 0, 0, 0.8 }
-    W.Text(section, "Used when the default skin is No skin. Applies to all aura icons. Also in Frame Defaults › Auras.",
-        -- 32 less than the row: the section's color shortcut stands in its top right corner.
-        24, -16, width - 80, T.colors.muted)
+    section.note = W.Text(section, "No border uses your own border and shadow.", 24, -16, width - 48, T.colors.muted)
     local y = -50
     local shapeDrop = BindDropdown(ctx, section, "Icon shape (all icon types)", 24, y, M.AURA_ICON_SHAPE_VALUES, width - 48,
         function() return Model.ReadSharedAppearanceIconShape("buff") end,
@@ -976,6 +1039,7 @@ local function BuildCustomLook(P, b, section)
             Page.Apply("AURAS3_ICON_SHAPE")
         end,
         Meta("custom-look.icon-shape", nil, "auras3.shared.appearanceIconShapes.buff"))
+    section.fields[1].full = 48
     y = y - 58
     local borderOn = BindSwitch(ctx, section, "Icon border", 24, y, col,
         function() return Model.ReadSharedAppearanceBool("buff", "styleBorderEnabled", false) end,
@@ -1081,57 +1145,433 @@ local function BuildCustomLook(P, b, section)
         { controls = { shadowSize, shadowAlpha }, on = ShadowEnabled },
     }))
     if W.AttachContextColorShortcut and M.AurasParts and M.AurasParts.IconStyleColorOptions then
-        W.AttachContextColorShortcut(section, M.AurasParts.IconStyleColorOptions("all"))
+        local options = M.AurasParts.IconStyleColorOptions("all")
+        options.tooltipText = function(button) return button.reason or "Open the colors used in this area." end
+        W.AttachContextColorShortcut(section, options)
+        section.skinReason = SkinReason
     end
     section._msuf2CursorY = y - 50
     b:FinishSection(section, 14)
 end
 
-local function BuildIconSkins(ctx)
-    local b = W.PageBuilder(ctx)
-    b:GlobalStyleHeader("Icon Skins", #areas > 0 and "One look for all your icons. Each icon type follows it or keeps its own."
-        or "One look for your aura icons. Each aura type follows it or keeps its own.", 72)
-    local P = NewPageState(ctx)
-    P.groups = AreaGroups()
-    -- The click frame builds every header and the Your icons body only: each later open body builds in a visible
-    -- frame of its own after the page (under the Suite Skin's content fade when it runs), a closed body on its first
-    -- open. Each body paints its own icons with a refresher of its own.
-    local first, later = {}, { deferOpen = true }
-    local function Section(id, title, height, open, fill, opts)
-        b:LazyCollapsibleSection(id, title, height, open, function(body) fill(P, b, body) end, opts or later)
+-- A group of registered rows is one shortcut. A mixed group, like a row with an
+-- override, goes to its exact dropdown instead of overwriting individual choices.
+local function ChipState(chip)
+    local first, value, reason, own, mixed
+    for _, row in ipairs(chip.rows) do
+        local available, why = Page.AreaAvailable(row.key)
+        if available then
+            local current = Page.ProductSkin(row.key)
+            if not first then first, value = row, current end
+            if current ~= value then mixed = true end
+            if current ~= DEFAULT and current ~= CUSTOM then own = own or row end
+        else
+            reason = reason or why
+        end
     end
-    local function DefaultHeight(body)
-        body._msuf2CursorY = DefaultSkinBottom(body._msuf2Width or b.width or 720)
-        b:FinishSection(body, 14)
+    return first, value, reason, own or (mixed and first), mixed
+end
+
+local function ClickChip(P, chip)
+    if M.BlockCombatAction() then return end
+    local first, value, _, target = ChipState(chip)
+    if not first then return end
+    if target then return P.RevealArea(target) end
+    local pick = value == DEFAULT and CUSTOM or DEFAULT
+    if #chip.rows == 1 then return first.dropdown._msuf2OnValueChanged(pick) end
+    local asked
+    M.CaptureHistory(M.Tr(chip.name), "menu:icon-skins:" .. first.key, function()
+        local done = {}
+        for _, row in ipairs(chip.rows) do
+            if Page.AreaAvailable(row.key) then
+                -- false: the module asks the player first (a bar without icon border). One question at a time and the
+                -- group all or nothing: undo this click's rows and leave that row to its question.
+                if areaByKey[row.key].write(pick) == false then
+                    for i = #done, 1, -1 do areaByKey[done[i]].write(value) end
+                    asked, done = row, {}
+                    break
+                end
+                done[#done + 1] = row.key
+            end
+        end
+        if pick == DEFAULT then
+            for _, key in ipairs(done) do Page.MatchShape(key, Page.DefaultSkin()) end
+        end
+        Page.Apply("AURAS3_ICON_SKIN")
+    end)
+    if asked then P.RevealArea(asked) end
+end
+
+local function ChipTooltip(chip)
+    local first, value, _, _, mixed = ChipState(chip)
+    if not first then return end
+    if mixed then return M.Tr("Mixed") end
+    return value == DEFAULT and M.Tr("Same as default") or Page.SkinName(value)
+end
+
+local function BuildChips(P)
+    P.chips = {}
+    local function Add(name, rows)
+        local chip = T.Button(P.chipRow, name, 80, 30, { tab = true, noSearch = true, history = false, fontRole = "control" })
+        chip.name, chip.rows = name, rows
+        chip._msuf2Label:ClearAllPoints()
+        chip._msuf2Label:SetPoint("LEFT", chip, "LEFT", 29, 0)
+        chip._msuf2Label:SetWordWrap(true)
+        chip._msuf2Label:SetNonSpaceWrap(true)
+        chip._msuf2Label:SetJustifyH("LEFT")
+        chip.check = CreateFrame("Frame", nil, chip, T.Template())
+        chip.check:SetSize(14, 14)
+        chip.check:SetPoint("LEFT", chip, "LEFT", 9, 0)
+        chip.mark = chip.check:CreateTexture(nil, "ARTWORK")
+        chip.mark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+        chip.mark:SetAllPoints(chip.check)
+        chip.dash = T.PixelBarTexture(chip.check:CreateTexture(nil, "ARTWORK"))
+        chip.dash:SetSize(8, 2)
+        chip.dash:SetPoint("CENTER")
+        chip:SetScript("OnClick", function() ClickChip(P, chip) end)
+        M.AddTooltip(chip, name, ChipTooltip, { hook = true })
+        W.SetControlDisabledReason(chip, function() return chip.reason end)
+        P.chips[#P.chips + 1] = chip
     end
-    Section("icon_skins_strip", "Your icons", nil, true, BuildStrip, first)
-    Section("icon_skins_default", "Default skin", 120, true, BuildDefault, { deferOpen = true, shell = DefaultHeight })
-    Section("icon_skins_custom", "Custom border and shadow", 336, Page.DefaultSkin() == CUSTOM, BuildCustomLook)
-    Section("icon_skins_areas", "Where it applies", AreasHeight(P.groups), true, BuildAreas)
+    for n, group in ipairs(P.groups) do
+        if n == 1 then
+            for _, row in ipairs(group.rows) do Add(SHORT[row.key] or row.label, { row }) end
+        else
+            Add(group.title, group.rows)
+        end
+    end
+end
+
+local function LayoutChips(P, width)
+    local x, y, rowHeight = 0, 0, 0
+    for _, chip in ipairs(P.chips) do
+        local first, value, reason, target, mixed = ChipState(chip)
+        local active = first ~= nil and (value ~= CUSTOM or mixed == true)
+        local label = chip._msuf2Label
+        local text = M.Tr(chip.name)
+        if target and not mixed then text = M.Format("%s (%s)", text, Page.SkinName(value)) end
+        chip.reason = reason
+        T.SetTranslatedText(label, text)
+        W.SetControlEnabled(chip, first ~= nil)
+        chip:SetActive(active)
+        local checked = active and not mixed
+        chip.mark:SetShown(checked)
+        chip.dash:SetShown(mixed == true)
+        T.ApplyBackdrop(chip.check, checked and T.colors.accent or T.colors.panel, active and T.colors.accent or T.colors.border)
+        local w = min(width, T.MeasureTabWidth(text, 40, label) + 22)
+        if x > 0 and x + w > width then x, y, rowHeight = 0, y + rowHeight + 6, 0 end
+        label:SetWidth(w - 29 - 8)
+        local h = max(30, ceil(label:GetStringHeight()) + 8)
+        Place(chip, P.chipRow, x, y, w, h)
+        rowHeight = max(rowHeight, h)
+        M.RefreshOwnedTooltip(chip)
+        x = x + w + 6
+    end
+    return y + rowHeight
+end
+
+local function SizeText(label, parent, y, width, minimum)
+    label:ClearAllPoints()
+    label:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -y)
+    label:SetJustifyH("LEFT")
+    label:SetWidth(width)
+    return y + max(minimum, ceil(label:GetStringHeight()))
+end
+
+local function LayoutGallery(P, width, height)
+    local parent = P.skins
+    local y = SizeText(P.title, parent, 4, width, 24)
+    y = SizeText(P.line, parent, y + 4, width, 16)
+    W.MoveWidget(P.familyBar, parent, 0, -y - 8 + 24, width)
+    P.familyBar._msuf2Title:Hide()
+    y = y + 18 + P.familyBar:GetHeight()
+    local chips = LayoutChips(P, width)
+    local noteWidth = ceil(P.where:GetStringWidth()) + 10
+    local wrap = noteWidth + P.explain:GetStringWidth() > width
+    local note = wrap and 44 or 26
+    local reserved = y + 16 + note + chips + 86
+    local gridH = LayoutTiles(P, width - 12, y, height - reserved)
+    height = max(height, reserved + gridH)
+    local chipY = height - 86 - chips
+    P.where:ClearAllPoints()
+    P.where:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, note - chipY)
+    P.explain:ClearAllPoints()
+    P.explain:SetPoint("TOPLEFT", P.where, "TOPLEFT", wrap and 0 or noteWidth, wrap and -20 or -2)
+    Place(P.chipRow, parent, 0, chipY, width, chips)
+    Place(P.customize, parent, 0, height - 64, width, 64)
+    return height
+end
+
+-- Reposition the original bound controls, including their labels and slider inputs, on retained-page resize.
+local function SizeSection(section, width)
+    local entry = section._msuf2CollapsibleEntry
+    entry.outer:SetWidth(width)
+    width = min(width, M.formContentMaxWidth or 980)
+    section:SetWidth(width)
+    section._msuf2Width = width
+    local col = floor((width - 68) / 2)
+    for _, field in ipairs(section.fields) do
+        local x, w = field.right and 34 + col or 24, col
+        if field.full then w = width - field.full end
+        local widget = field.widget
+        if widget._msuf2ControlKind == "toggle" then w = w - widget:GetWidth() - 12 end
+        local y = field.y or widget._msuf2ContextLayoutY
+        W.MoveWidget(widget, section, x, y, w)
+        if field.reset then W.MoveWidget(field.reset, section, width - 114, y - 18) end
+    end
+    if section.note then section.note:SetWidth(width - 48) end
+end
+
+local function SizePanel(panel, width, height)
+    local w = width - 18
+    panel:SetSize(width, height)
+    Place(panel.scroll, panel, 0, 0, w, height)
+    panel.child:SetWidth(w)
+    panel.builder.width = w
+    for _, entry in ipairs(panel.builder.collapsibles) do SizeSection(entry.body, w) end
+    panel.scroll:_msuf2RefreshScrollBar()
+end
+
+local function Layout(P)
+    local ctx = P.ctx
+    if not ctx._msuf2Building and (M.activeKey ~= PAGE or M.cache[PAGE] ~= ctx.entry) then return end
+    -- Docking can raise the selection fill without changing the active tab.
+    W.RefreshSelectionMotion(P.selector)
+    local width = ctx.width - 24
+    local _, visible = M.GetContentMetrics()
+    local viewport = M.scrollFrame and M.scrollFrame:GetHeight() or 0
+    if viewport > 0 then visible = min(viewport, visible) end
+    local height = max(460, visible - 60)
+    local settings, preview, left, right = M.LooksPage.Split(width)
+    local stacked = M.EditorShell.Columns(width, true, nil, P.body).stacked or settings < 384
+    local band = stacked and 274 or 0
+    if stacked then settings, preview, left, right = width, width, 0, 0 end
+    P.stacked, P.previewFirst = stacked, M.EditorShell.PreviewFirst()
+    local panel = P[P.tab]
+    Place(panel, P.body, left, band, settings, height)
+    if P.tab == "skins" then
+        height = LayoutGallery(P, settings, height)
+        panel:SetHeight(height)
+    else
+        SizePanel(panel, settings, height)
+        if panel == P.areas then
+            local w = P.areaBody._msuf2Width - 48
+            P.areaSearch:SetWidth(w)
+            for _, line in ipairs(P.areaText) do line:SetWidth(w) end
+        end
+    end
+    Place(P.preview.host, P.body, right, 0, preview, stacked and band - 12 or height)
+    P.body:SetSize(width, height + band)
+    P.section:SetSize(ctx.width, height + band + 24)
+    ctx:SetContentHeight(height + band + 60)
+end
+
+local function NewPanel(P, width)
+    local panel = CreateFrame("Frame", nil, P.body)
+    panel.scroll, panel.child = M.EditorShellPanels.ScrollPanel(panel, 0)
+    panel.child:SetWidth(width)
+    panel.builder = W.PageBuilder(P.ctx, { parent = panel.child, width = width, contentX = 0, onContentHeight = function(height)
+        panel.child:SetHeight(height)
+        panel.scroll:_msuf2RefreshScrollBar()
+    end })
+    return panel
+end
+
+local function SetCustomRows(P, reveal)
+    local body = P.custom
+    local enabled = CustomBorderActive()
+    local shown = enabled or reveal == true
+    body.note:SetShown(shown)
+    local dots = body._msuf2ContextColorShortcut
+    if dots then
+        dots.reason = body.skinReason()
+        dots:SetEnabled(enabled)
+    end
+    for n, field in ipairs(body.fields) do
+        if n > 1 then W.SetControlShown(field.widget, shown) end
+    end
+    local shape = body.fields[1]
+    shape.y = shown and -50 or -16
+    W.MoveWidget(shape.widget, body, 24, shape.y, body._msuf2Width - 48)
+    local bottom = shown and P.customBottom or -70
+    if body._msuf2CursorY ~= bottom then
+        body._msuf2CursorY = bottom
+        P.look.builder:FinishSection(body, 14)
+    end
+end
+
+local function Show(P, tab)
+    if M.BlockCombatAction() then return end
+    if P.tab ~= tab then
+        P[P.tab]:Hide()
+        P.tab = tab
+        P[tab]:Show()
+        if P[tab].scroll then P[tab].scroll:SetVerticalScroll(0) end
+        P.selector:Refresh()
+        M.scrollFrame:SetVerticalScroll(0)
+    end
+    P.revealCustom = nil
+    if tab == "look" then SetCustomRows(P, false) end
+    if tab == "areas" then P.RefilterAreas() end
+    Layout(P)
+    if tab == "skins" then RefreshGallery(P) end
+end
+
+local function Reveal(P, panel, section, widget)
+    Show(P, panel == P.look and "look" or "areas")
+    if section == P.areaBody then P.ClearAreaFilter() end
+    if section == P.custom and widget ~= section.fields[1].widget then
+        P.revealCustom = true
+        SetCustomRows(P, true)
+    end
+    local entry = section._msuf2CollapsibleEntry
+    entry.SetOpenImmediate(true)
+    local _, _, _, _, y = entry.outer:GetPoint()
+    local offset = widget and widget._msuf2ContextLayoutY
+    panel.scroll:SetVerticalScroll(-y - (offset or 0) - 8)
+    return true
+end
+
+-- Keep the section shortcut reachable even when its rows are folded or a skin draws the border.
+local function HeaderColors(section, entry, open)
+    local button = section._msuf2ContextColorShortcut
+    if not button then return end
+    button:SetParent(entry.header)
+    button:ClearAllPoints()
+    button:SetPoint("RIGHT", entry.header, "RIGHT", -10, 0)
+    button:SetFrameLevel(entry.header:GetFrameLevel() + 3)
+    M.ReserveSectionActions(entry, button, button:GetWidth() + 8)
+    M.RefreshSectionLayout(entry)
+    local meta = Meta(entry.sectionId .. ".colors", "action")
+    meta.anchor, meta.sectionId = button, entry.sectionId
+    local default = entry.sectionId == "icon_skins_default"
+    meta.keywords = default and { "Skin Color", "Gloss Color" } or { "Icon Border Color", "Icon Shadow Color" }
+    M.RegisterControlMetadata(button, meta, button._msuf2ContextColorOptions.title, "button")
+    Schema.ContextColors(section, meta.controlId, "iconSkins")
+    M.SetSearchTargetPrepare(button, open)
+end
+
+local function BuildSections(P)
+    local function Section(panel, id, title, height, open, fill)
+        local b = panel.builder
+        local section = b:CollapsibleSection(id, title, height, open)
+        section.fields = {}
+        fill(P, b, section)
+        local entry = section._msuf2CollapsibleEntry
+        local function Open() return Reveal(P, panel, section) end
+        HeaderColors(section, entry, Open)
+        M.SetSectionEnsureVisible(entry, Open)
+        M.SetSearchTargetPrepare(entry.header, Open)
+        if section.reset then M.SetSearchTargetPrepare(section.reset, Open) end
+        M.SetSearchTargetPrepare(section, Open)
+        for _, field in ipairs(section.fields) do
+            local function Focus() return Reveal(P, panel, section, field.widget) end
+            M.SetSearchTargetPrepare(field.widget, Focus)
+            if field.reset then M.SetSearchTargetPrepare(field.reset, Focus) end
+        end
+        return section
+    end
+    P.look.builder.y = -44
+    local default = Section(P.look, "icon_skins_default", "Default skin", 200, true, BuildDefault)
+    P.custom = Section(P.look, "icon_skins_custom", "Icon shape, border and shadow", 336, true, BuildCustomLook)
+    P.customBottom = P.custom._msuf2CursorY
+    P.areaBody = Section(P.areas, "icon_skins_areas", "Where it applies", AreasHeight(P.groups), true, BuildAreas)
     if MSUF.Client.MaxArenaOpponents ~= 0 then
-        Section("icon_skins_trinket_shape", "PvP Trinket", 118, false, BuildTrinketShape)
+        Section(P.areas, "icon_skins_trinket_shape", "PvP Trinket", 118, false, BuildTrinketShape)
     end
-    Section("icon_skins_castbar_shapes", "Castbars", 52 + CastShapeCount() * 60, false, BuildCastbarShapes)
+    Section(P.areas, "icon_skins_castbar_shapes", "Castbars", 52 + CastShapeCount() * 60, false, BuildCastbarShapes)
     if MSUF.Client.SupportsUnit("focus") then
-        Section("icon_skins_focus_shape", "Focus interrupt tracker", 118, false, BuildFocusShape)
+        Section(P.areas, "icon_skins_focus_shape", "Focus interrupt tracker", 118, false, BuildFocusShape)
     end
+    function P.RevealArea(row)
+        Reveal(P, P.areas, P.areaBody, row.dropdown)
+    end
+    return default
+end
+
+local TABS = { { value = "skins", text = "Skins" }, { value = "areas", text = "Where it is used" } }
+local function BuildIconSkins(ctx)
+    local P, b = NewPageState(ctx), W.PageBuilder(ctx)
+    P.tab, P.groups = "skins", AreaGroups()
+    -- A link that builds the page focuses its section while it builds, before the section's tab reveal exists.
+    local link = MSUF.PublicGlobals.MSUF_EM2_MenuFocusRequest
+    link = type(link) == "table" and link.explicit == true and not link.consumed and (link.pageKey or PAGE) == PAGE
+        and link.sectionId and tostring(link.sectionId)
+    function P.Show(tab) Show(P, tab) end
+    function P.Layout() Layout(P) end
+    M.LooksPage.Header(ctx, b, P, "Icon Skins", TABS, function() return P.tab == "look" and "skins" or P.tab end,
+        P.Show, P.Layout, true)
+    P.section = b:Section("Icon Skins", 560)
+    P.section.title:Hide()
+    P.body = CreateFrame("Frame", nil, P.section)
+    P.body:SetPoint("TOPLEFT", P.section, "TOPLEFT", 12, -12)
+    local width = max(384, (M.LooksPage.Split(ctx.width - 24)))
+    P.skins = CreateFrame("Frame", nil, P.body)
+    P.skins:SetWidth(width)
+    P.chipRow = CreateFrame("Frame", nil, P.skins)
+    P.areas, P.look = NewPanel(P, width), NewPanel(P, width)
+    P.areas:Hide()
+    P.look:Hide()
+    P.back = M.EditorShellPanels.Button(P.look.child, "‹ Back to skins", function() P.Show("skins") end)
+    P.back:SetPoint("TOPLEFT", P.look.child, "TOPLEFT", 0, -6)
+    local default = BuildSections(P)
+    BuildGallery(P)
+    BuildChips(P)
+    BuildStrip(P)
+    -- Named search results share the original default section. Reveal the matching
+    -- picture without making a selection or changing the saved default.
+    local function Gallery(_, target)
+        P.Show("skins")
+        if target and target.label then
+            for _, tile in ipairs(P.tiles) do
+                if tile._msuf2Label:GetText() == target.label then
+                    if not tile:IsShown() then
+                        P.family = "ALL"
+                        P.familyBar:SetValue("ALL")
+                        Layout(P)
+                        RefreshGallery(P)
+                    end
+                    P.galleryScroll:SetVerticalScroll(tile.offset)
+                    return tile
+                end
+            end
+        end
+        return P.familyBar
+    end
+    M.SetSearchTargetPrepare(default, Gallery)
+    M.SetSearchTargetPrepare(P.familyBar, Gallery)
     function P.Refresh()
-        if P.RefreshStrip then P.RefreshStrip() end
-        if P.RefreshGallery then P.RefreshGallery() end
+        if M.activeKey ~= PAGE or M.cache[PAGE] ~= ctx.entry or not ctx.wrapper:IsVisible() then return end
+        Page.view = P
+        if P.tab == "look" then
+            if CustomBorderActive() then P.revealCustom = nil end
+            SetCustomRows(P, P.revealCustom)
+        elseif P.tab == "areas" then
+            P.RefilterAreas()
+        end
+        Layout(P)
+        P.preview.Refresh()
+        if P.tab == "skins" then RefreshGallery(P) end
     end
-    -- A change repaints the strip and gallery at once and resyncs the bound
-    -- controls (the skin and per-type dropdowns, gloss) with the next refresh.
     Page.OnChange(P, function()
+        if M.activeKey ~= PAGE or M.cache[PAGE] ~= ctx.entry or not ctx.wrapper:IsVisible() then return end
         P.Refresh()
         M.RequestRefresh(ctx, "icon-skins")
     end)
-    Page.view = P
+    ctx.entry.skinsUI = P
+    ctx:AddResizeCallback(function()
+        if M.cache[PAGE] ~= ctx.entry or M.activeKey ~= PAGE then return end
+        Layout(P)
+        if P.tab == "skins" then RefreshGallery(P) end
+    end)
+    M.TrackRefresh(ctx, P.Refresh)
     M.TrackRefresh(ctx, function() P.FlushStranded(false) end)
-    local wrapper = ctx.wrapper
-    if wrapper and wrapper.HookScript then
-        wrapper:HookScript("OnHide", function() P.FlushStranded(true) end)
-    end
-    ctx:SetContentHeight(math.abs(b.y) + 42)
+    ctx.wrapper:HookScript("OnHide", function() P.FlushStranded(true) end)
+    ctx.wrapper:HookScript("OnShow", P.Refresh)
+    local linked = link and ctx.entry.sections[link]
+    local entry = linked and linked._msuf2CollapsibleEntry
+    if entry and entry._msuf2EnsureVisible then entry._msuf2EnsureVisible(entry) end
+    Layout(P)
 end
 
 M.RegisterPage(PAGE, { title = "Icon Skins", build = BuildIconSkins, version = 1 })

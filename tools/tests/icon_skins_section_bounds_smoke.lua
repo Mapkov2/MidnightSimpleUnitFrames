@@ -1,200 +1,626 @@
--- The real Icon Skins page must contain its positioned controls at every width.
-local root = assert(arg[1], "repository root required"):gsub("\\", "/"):gsub("/$", "")
-local flavor = arg[2] or "Mainline"
-local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
-local mw = MenuWorld.Open(root, flavor, { page = "home", clientScriptBindings = true })
+-- Icon Skins: the original schema, client gates, exact routes and retained layout.
+local root, flavor = ...
+local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local mw = World.Open(root, flavor, { page = "home", clientScriptBindings = true, nativeButtonLifecycle = true, beforeCore = World.InstallNativeUnitInputs })
 local M = mw.M
-
--- Mirror the extra samples the Suite registers. Model fixed-width wrapped font
--- metrics because the shared stub reports a single line at every width.
+local Page, Catalog = M.IconSkinsPage, M.RuntimeControlCatalog
+local saved, enabled, refuse = {}, true, nil
 for i = 1, 5 do
-    assert(M.IconSkinsPage.RegisterArea({
-        key = "test_suite_icon_" .. i,
-        group = "Suite",
-        label = i == 1 and "Additional defensive cooldown icons" or "Suite icons",
+    local key = "test_suite_icon_" .. i
+    saved[key] = "DEFAULT"
+    assert(Page.RegisterArea({
+        key = key, group = "Suite", order = 6 - i,
+        label = i == 1 and "Additional defensive cooldown icons" or "Suite icons " .. i,
         icon = "Interface/Icons/Spell_Holy_PowerWordShield",
-        read = function() return "DEFAULT" end,
-        write = function() end,
+        read = function() return saved[key] end,
+        -- false: the module asks the player first and writes after the answer (the Suite's icon border question).
+        write = function(value)
+            if refuse == key then return false end
+            saved[key] = value
+        end,
+        available = function() return enabled, "Module off" end,
     }))
 end
 local methods = mw.world.widgets.Methods
-local originalStringHeight = methods.GetStringHeight
-local lineHeight = 13
+local originalStringHeight, lineHeight = methods.GetStringHeight, 13
 function methods:GetStringHeight()
-    if not self.parent or self.parent._msuf2SectionId ~= "icon_skins_strip" then
-        return originalStringHeight(self)
+    if self.parent and self.parent.skinId and self == self.parent._msuf2Label then
+        return lineHeight * math.ceil(#self:GetText() * 8 / math.max(1, self:GetWidth()))
     end
-    local width = self:GetWidth()
-    local lines, used = 1, 0
-    for word in (self:GetText() or ""):gmatch("%S+") do
-        local pixels = #word * 7
-        if used > 0 and used + 7 + pixels > width then
-            lines, used = lines + 1, 0
-        end
-        used = used == 0 and pixels or used + 7 + pixels
-    end
-    return lines * lineHeight
+    if not self.parent or self.parent.label ~= self or not self.parent.icons then return originalStringHeight(self) end
+    return lineHeight * math.ceil(#self:GetText() * 14 / self:GetWidth())
 end
 
 local function Settle()
     mw:RunTimers()
     M.Theme.StopAllMenuAnimations()
-    -- The harness runs no OnUpdate: build the open bodies the page defers to later frames.
-    local page = M.activeKey == "icon_skins" and M.cache.icon_skins
-    for _, body in pairs(page and page.sections or {}) do
-        if body._msuf2CollapsibleEntry.open then M.Widgets.EnsureSectionContent(body) end
-    end
 end
-
-local function CheckBounds(width)
-    local body = assert(M.cache.icon_skins.sections.icon_skins_default)
-    local sliders, toggles, tiles, family = 0, 0, 0
-    for _, frame in ipairs(mw.world.widgets.frames) do
-        if frame:GetParent() == body then
-            local point, relative, relativePoint, _, y = frame:GetPoint()
-            if point == "TOPLEFT" and relative == body and relativePoint == "TOPLEFT" then
-                local bottom = -y + frame:GetHeight()
-                assert(bottom + 14 <= body:GetHeight(), string.format(
-                    "%s width %d: %s bottom %.0f needs 14px padding inside section height %.0f",
-                    flavor, width, frame._msuf2ControlKind or "tile", bottom, body:GetHeight()))
-                if frame._msuf2ControlKind == "slider" then sliders = sliders + 1 end
-                if frame._msuf2ControlKind == "toggle" then toggles = toggles + 1 end
-                if frame._msuf2ControlKind == "segment" then family = frame end
-                if frame.skinId then tiles = tiles + 1 end
+local function Click(button)
+    assert(button:IsVisible(), "unreachable button")
+    button:Click()
+    Settle()
+end
+local function Open(width)
+    M.GetContentMetrics = function() return width, 700 end
+    assert(M.SelectPage("icon_skins"))
+    Settle()
+    return assert(M.cache.icon_skins.skinsUI, "Icon Skins needs the gallery and preview layout")
+end
+local function Offset(frame)
+    local _, _, _, x, y = frame:GetPoint()
+    return x, -y
+end
+local function Inside(frame, parent, pad)
+    local x, y = Offset(frame)
+    assert(x >= 0 and x + frame:GetWidth() <= parent:GetWidth() + 1, "control outside column")
+    assert(y >= 0 and y + frame:GetHeight() + (pad or 0) <= parent:GetHeight() + 1, "control outside measured height")
+end
+local function CheckStrip(P)
+    local bottom = 0
+    assert(#P.samples == 10, "one row for each of five products and five registered samples")
+    for _, sample in ipairs(P.samples) do
+        local _, y = Offset(sample)
+        assert(y >= bottom + 6, "next row overlaps wrapped caption or icons")
+        Inside(sample, P.preview.scene)
+        assert(sample.label:GetWidth() <= sample:GetWidth(), "label outside row")
+        for _, icon in ipairs(sample.icons) do
+            local _, top = Offset(icon)
+            assert(top >= sample.label:GetStringHeight() + 6, "wrapped title overlaps icons")
+            Inside(icon, sample)
+        end
+        bottom = y + sample:GetHeight()
+    end
+    assert(bottom + 12 <= P.preview.scene:GetHeight(), "last icons clipped")
+    local view = P.preview
+    assert(view.scroll and view.scroll:GetHeight() > 0, "sample rows need a viewport below the hint")
+    assert(view.child:GetHeight() >= bottom * view.host._mockScale, "last preview group unreachable")
+    assert(select(2, Offset(view.scroll)) >= select(2, Offset(view.hint)) + view.hint:GetHeight(), "hint overlaps preview")
+    return P.preview.scene:GetHeight()
+end
+local function ScrollOneRow(scroll)
+    scroll:SetVerticalScroll(0)
+    local shift, ctrl = mw.env.IsShiftKeyDown, mw.env.IsControlKeyDown
+    mw.env.IsShiftKeyDown = function() return false end
+    mw.env.IsControlKeyDown = mw.env.IsShiftKeyDown
+    assert(scroll:GetVerticalScroll() == 0, "gallery did not return to top")
+    World.FireScript(scroll, "OnMouseWheel", -1)
+    mw.env.IsShiftKeyDown, mw.env.IsControlKeyDown = shift, ctrl
+end
+local function CheckBounds(P)
+    local total, visible = 0, 0
+    local viewport, lastBottom, nextRow = P.galleryScroll:GetHeight(), 0, nil
+    local seen = {}
+    for _, tile in ipairs(P.tiles) do
+        assert(not seen[tile.skinId], "duplicate skin")
+        seen[tile.skinId] = true
+        if tile:IsShown() then
+            Inside(tile, P.grid)
+            local label = tile._msuf2Label
+            assert(label:GetWidth() > 0 and label:GetWidth() <= tile:GetWidth(), "caption outside tile")
+            local textBottom = select(2, Offset(tile.icon)) + tile.icon:GetHeight() + select(2, Offset(label)) + label:GetStringHeight()
+            assert(textBottom <= tile:GetHeight(), label:GetText() .. " clipped inside its tile")
+            local top = select(2, Offset(tile))
+            if top > 0 and not nextRow then nextRow = top end
+            if top < viewport then
+                lastBottom = top + tile:GetHeight()
+                assert(lastBottom <= viewport, label:GetText() .. " row ends at " .. lastBottom .. " in viewport " .. viewport)
             end
+            visible = visible + 1
         end
     end
-    assert(sliders == 2 and toggles == 1 and tiles > 40, "real look controls and complete skin gallery required")
-    assert(body._msuf2CollapsibleEntry.contentHeight == body:GetHeight(), "accordion height must match body")
-    local outer = body._msuf2CollapsibleEntry.outer
-    local nextOuter = M.cache.icon_skins.sections.icon_skins_areas._msuf2CollapsibleEntry.outer
-    local _, _, _, _, y = outer:GetPoint()
-    local _, _, _, _, nextY = nextOuter:GetPoint()
-    assert(nextY <= y - outer:GetHeight() - 8, "following section must start below the complete default section")
-    return body, assert(family, "family selector required")
-end
-
-local function StripOffset(region, body)
-    local point, parent, anchor, x, y = region:GetPoint()
-    assert(point == "TOPLEFT", "sample must have a top-left anchor")
-    if parent == body then return x, y end
-    local parentX, parentY = StripOffset(parent, body)
-    if anchor == "BOTTOMLEFT" then
-        parentY = parentY - (parent:GetObjectType() == "FontString" and parent:GetStringHeight() or parent:GetHeight())
+    for _, skin in ipairs(mw.core.MSUF_Auras3.IconSkins.List()) do
+        assert(seen[skin.value], "missing skin " .. skin.value)
+        total = total + 1
     end
-    return parentX + x, parentY + y
+    assert(total == #P.tiles and total > 40 and P.tiles[total].skinId == "CUSTOM")
+    Inside(P.galleryScroll, P.skins)
+    if P.grid:GetHeight() > viewport then
+        assert(lastBottom == viewport, "viewport does not end on a whole row")
+        local scroll = P.galleryScroll
+        ScrollOneRow(scroll)
+        local target = scroll._msuf2SmoothScrollTarget or scroll:GetVerticalScroll()
+        assert(target > 0 and target == nextRow, "wheel stopped at " .. target .. ", second row starts at " .. tostring(nextRow))
+        scroll:SetVerticalScroll(nextRow * 0.75)
+        World.FireScript(scroll._msuf2ScrollBar, "OnMouseUp", "LeftButton")
+        assert(scroll:GetVerticalScroll() == nextRow, "scrollbar left a partial row after release")
+        scroll:SetVerticalScroll(0)
+    end
+    Inside(P.chipRow, P.skins)
+    Inside(P.customize, P.skins)
+    for _, chip in ipairs(P.chips) do Inside(chip, P.chipRow) end
+    local _, y = Offset(P.galleryScroll)
+    assert(y + P.galleryScroll:GetHeight() + 14 < select(2, Offset(P.chipRow)), "gallery spills into chips")
+    assert(select(2, Offset(P.chipRow)) + P.chipRow:GetHeight() + 14 < select(2, Offset(P.customize)))
+    return visible
+end
+local function CheckPanel(panel)
+    local bottom = -8
+    for _, entry in ipairs(panel.builder.collapsibles) do
+        local _, y = Offset(entry.outer)
+        assert(y >= bottom + 8, "section overlaps previous section")
+        assert(entry.contentHeight == entry.body:GetHeight(), "accordion height mismatch")
+        if entry.open then
+            for _, field in ipairs(entry.body.fields) do
+                local widget = field.widget
+                if widget:IsShown() then
+                    Inside(widget, entry.body, 14)
+                    if widget._msuf2ControlKind == "toggle" then
+                        assert(Offset(widget) + widget:GetWidth() + 8 + widget._msuf2Label:GetWidth() <= entry.body:GetWidth(), "switch label clipped")
+                    end
+                end
+            end
+        end
+        bottom = y + entry.outer:GetHeight()
+    end
+    assert(bottom <= panel.child:GetHeight(), "last section clipped")
 end
 
-local function CheckStrip()
-    local page = M.cache.icon_skins
-    local body = page.sections.icon_skins_strip
-    local entry = body._msuf2CollapsibleEntry
-    local rowY, rowBottom
-    local count, rows = 0, 0
-    for _, icon in ipairs({ body:GetChildren() }) do
-        if icon.label and icon.skin then
-            count = count + 1
-            local _, y = StripOffset(icon, body)
-            if rowY ~= y then
-                assert(not rowBottom or y <= rowBottom - 6, "next icon row overlaps wrapped skin captions")
-                rowY, rowBottom, rows = y, y, rows + 1
-            end
-            local labelX, labelY = StripOffset(icon.label, body)
-            local skinX, skinY = StripOffset(icon.skin, body)
-            assert(labelY <= y - icon:GetHeight(), "icon overlaps title")
-            assert(skinY <= labelY - icon.label:GetStringHeight() - 2, "wrapped title overlaps skin caption")
-            assert(labelX + icon.label:GetWidth() <= body:GetWidth() - 8, "title exceeds the section width")
-            assert(skinX + icon.skin:GetWidth() <= body:GetWidth() - 8, "skin caption exceeds the section width")
-            rowBottom = math.min(rowBottom, skinY - icon.skin:GetStringHeight())
+-- Original control IDs and saved keys captured before the rebuild, independent of the new builders.
+local expected = {}
+local function Expect(id, key, tab, section)
+    expected["menu2.icon_skins." .. id] = { key = key, tab = tab, section = "icon_skins_" .. section }
+end
+local function Setting(id, key, tab, section) Expect("icon_skins." .. id, key, tab, section) end
+Setting("default-skin.family", nil, "skins", "default")
+for id, key in pairs({ skin = "styleSkin", gloss = "styleSkinGloss", ["own-color"] = "styleSkinColorOverride",
+    ["styleskincolor-alpha"] = "styleSkinColor", ["styleskinglosscolor-alpha"] = "styleSkinGlossColor" }) do
+    Setting("default-skin." .. id, "auras3.shared.iconSkinDefault." .. key, "look", "default")
+end
+Setting("custom-look.icon-shape", "auras3.shared.appearanceIconShapes.buff", "look", "custom")
+for id, key in pairs({ ["border-enabled"] = "styleBorderEnabled", ["border-style"] = "styleBorderStyle",
+    ["border-thickness"] = "styleBorderThickness", ["border-alpha"] = "styleBorderColor", ["shadow-enabled"] = "styleShadowEnabled",
+    ["shadow-size"] = "styleShadowSize", ["shadow-alpha"] = "styleShadowColor" }) do
+    Setting("custom-look." .. id, "auras3.shared.appearanceIconStyles.buff." .. key, "look", "custom")
+end
+for _, kind in ipairs({ "buff", "debuff", "playerDefensives", "targetDots", "externals" }) do
+    Setting("where-it-applies." .. kind:lower(), "auras3.shared.appearanceIconStyles." .. kind .. ".styleSkin", "areas", "areas")
+end
+for key in pairs(saved) do Setting("where-it-applies." .. key, nil, "areas", "areas") end
+local function Cast(unit, key) Setting("castbar_shape." .. unit, "general." .. key .. "IconShape", "areas", "castbar_shapes") end
+Cast("player", "castbarPlayer")
+Cast("target", "castbarTarget")
+if flavor ~= "Vanilla" then
+    Cast("focus", "castbarFocus")
+    Setting("focus_kick_shape", "general.focusKickIconShape", "areas", "focus_shape")
+    if flavor ~= "TBC" then Cast("boss", "bossCast") end
+    if flavor ~= "Forever" then
+        Cast("arena", "arenaCast")
+        Expect("unit.trinket_shape", "arena.trinketShape", "areas", "trinket_shape")
+    end
+end
+local function Search(target)
+    local ok, found, exact = M.Search.OpenTarget("icon_skins", "", "", nil, nil, target)
+    Settle()
+    assert(ok and found and exact, "failed search for " .. (target.controlId or target.sectionId))
+end
+local function Inventory(P)
+    local counts, total = {}, 0
+    local function Count(widget)
+        local record = assert(Catalog.GetForWidget(widget))
+        local id = record.controlId
+        local want = assert(expected[id], "unexpected control " .. id)
+        assert(record.settingKey == (want.key or "") and not record.collision, "binding drift " .. id)
+        counts[id] = (counts[id] or 0) + 1
+    end
+    Count(P.familyBar)
+    for _, panel in ipairs({ P.look, P.areas }) do
+        for _, entry in ipairs(panel.builder.collapsibles) do
+            for _, field in ipairs(entry.body.fields) do Count(field.widget) end
         end
     end
-    assert(count >= 9 and rows >= 2, "multi-row Suite icon strip required")
-    assert(-rowBottom + 12 <= body:GetHeight(), "last icon row exceeds the section height")
-    assert(entry.contentHeight == body:GetHeight(), "icons accordion must use the measured body height")
-    local nextOuter = page.sections.icon_skins_default._msuf2CollapsibleEntry.outer
-    local _, _, _, _, top = entry.outer:GetPoint()
-    local _, _, _, _, nextY = nextOuter:GetPoint()
-    assert(nextY <= top - entry.outer:GetHeight() - 8, "Default Skin starts inside the icons accordion")
-    return body, rows
+    for id, want in pairs(expected) do
+        assert(counts[id] == 1, "missing or repeated " .. id)
+        local target = { controlId = id, settingKey = want.key, sectionId = want.section }
+        Search(target)
+        local _, widget = Catalog.ResolveExactTarget("icon_skins", target)
+        assert(P.tab == want.tab and widget:IsVisible(), "hidden search target " .. id)
+        if want.tab ~= "skins" then CheckPanel(P[want.tab]) end
+        total = total + 1
+    end
+    return total
 end
 
 local homeHeight = M.scrollChild:GetHeight()
+local tips, titles, addTooltip = {}, {}, M.AddTooltip
+M.AddTooltip = function(widget, title, body, opts)
+    tips[widget], titles[widget] = body, title
+    return addTooltip(widget, title, body, opts)
+end
 local hidden = assert(M.BuildPageEntry("icon_skins", true))
 assert(hidden.hiddenBuild and hidden.sections.icon_skins_strip, "hidden search build must construct the icon strip")
-assert(M.scrollChild:GetHeight() == homeHeight, "hidden search build must preserve the current page's height")
-
-for _, width in ipairs({ 1000, 1500, 720 }) do
-    M.GetContentMetrics = function() return width, 700 end
-    M.InvalidatePage("icon_skins")
-    assert(M.SelectPage("icon_skins"))
-    Settle()
-    local strip, stripRows = CheckStrip()
-    local body, family = CheckBounds(width)
-    local height = body:GetHeight()
-    for _, value in ipairs({ "Shadow", "ALL" }) do
-        local button
-        for _, choice in ipairs(family.buttons) do
-            if choice._msuf2Value == value then button = choice end
-        end
-        assert(button, "real family button required"):Click()
-        Settle()
-        assert(CheckBounds(width):GetHeight() == height, "filtering must preserve room for look controls")
-    end
-    body._msuf2CollapsibleEntry.SetOpenImmediate(false)
-    Settle()
-    body._msuf2CollapsibleEntry.SetOpenImmediate(true)
-    Settle()
-    assert(CheckBounds(width):GetHeight() == height, "reopen must preserve the measured height")
-    assert(M.SelectPage("home"))
-    assert(M.SelectPage("icon_skins"))
-    Settle()
-    assert(CheckBounds(width) == body, "cached page must retain its correctly sized section")
-    assert(CheckStrip() == strip, "cached icon strip required")
-    if width == 1000 then
-        local height = strip:GetHeight()
-        lineHeight = 19
-        M.Refresh()
-        Settle()
-        CheckStrip()
-        assert(strip:GetHeight() > height, "taller captions must grow the open section")
-        lineHeight = 13
-        M.Refresh()
-        Settle()
-        assert(strip:GetHeight() == height, "shorter captions must shrink the open section")
-
-        M.GetContentMetrics = function() return 630, 700 end
-        assert(M.SelectPage("icon_skins"))
-        Settle()
-        local resized, rows = CheckStrip()
-        assert(resized == strip and rows > stripRows, "retained icon strip must reflow at narrower width")
-        MenuWorld.FireVisibilityScripts(M.cache.icon_skins.wrapper)
-        assert(M.SelectPage("home"))
-        M.GetContentMetrics = function() return width, 700 end
-        assert(M.SelectPage("icon_skins"))
-        local restored, restoredRows = CheckStrip()
-        assert(restored == strip and restoredRows == stripRows, "retained strip must reflow as soon as it is shown")
-        Settle()
-
-        local entry = strip._msuf2CollapsibleEntry
+assert(M.scrollChild:GetHeight() == homeHeight, "hidden search build changed another page's height")
+-- A link into the second tab that builds the page lands on that tab.
+mw.core.PublicGlobals.MSUF_EM2_MenuFocusRequest = { explicit = true, pageKey = "icon_skins", sectionId = "icon_skins_castbar_shapes" }
+local P = Open(1000)
+mw.core.PublicGlobals.MSUF_EM2_MenuFocusRequest = nil
+assert(P.tab == "areas" and M.cache.icon_skins.sections.icon_skins_castbar_shapes:IsVisible(), "first-open link stayed on Skins")
+local function CheckSelectedTab(index)
+    local tab = P.selector.buttons[index]
+    local label = tab._msuf2Label
+    local art = tab._msuf2SelectionMotion.driver.art
+    local name = P.selector.values[index].text
+    assert(tab._msuf2Active and label:IsVisible() and label:GetText() == name, name .. " selected label hidden")
+    local r, g, b, a = label:GetTextColor()
+    local fill = art._msuf2Fill._msuf2GradientTopColor
+    assert(a > 0 and (r ~= fill[1] or g ~= fill[2] or b ~= fill[3]), name .. " text matches selection fill")
+    local host = label:GetParent()
+    assert(host:GetFrameLevel() > art:GetFrameLevel(), name .. " label starts under its selection fill")
+    -- A retained sticky header can change frame levels without changing the selected value.
+    host:SetFrameLevel(41)
+    art:SetFrameLevel(42)
+    P.Layout()
+    assert(host:GetFrameLevel() > art:GetFrameLevel(), name .. " label covered after header layout")
+end
+CheckSelectedTab(2)
+-- Each sample card says where its icons are, by its group, and one plain line says where its skin comes from.
+local names = {}
+for _, sample in ipairs(P.samples) do
+    local name, tip = sample.label:GetText(), tips[sample]()
+    assert(not names[name], "two sample cards named " .. name)
+    names[name] = true
+    assert(name:find("^Auras ") or name:find("^Suite "), name .. " does not say where its icons are")
+    assert(tip == "Same as default" and Page.ProductSkin(sample.key) == "DEFAULT", sample.key .. " reads " .. tip)
+    local title = titles[sample]
+    if type(title) == "function" then title = title() end
+    assert(title == name, "the tooltip of " .. name .. " is titled " .. tostring(title))
+    assert(sample._msuf2TTOwner == "ANCHOR_BOTTOM", name .. " tooltip must open below the sample, clear of the zoom bar")
+end
+Click(P.selector.buttons[1])
+CheckSelectedTab(1)
+-- The mock does not propagate parent visibility events to the scroll frame.
+for _, fraction in ipairs({ 0.75, 0.25 }) do
+    local scroll = P.galleryScroll
+    ScrollOneRow(scroll)
+    local step = assert(scroll._msuf2SmoothScrollTarget, "expected a pending wheel scroll")
+    assert(step == P.rowStep, "expected a single row")
+    scroll:_msuf2RawSetVerticalScroll(step * fraction)
+    Click(P.selector.buttons[2])
+    World.FireScript(scroll, "OnHide")
+    assert(P.tab == "areas" and not P.skins:IsShown(), "second tab did not hide the gallery")
+    assert(not scroll._msuf2SmoothScrollTarget, "hidden gallery kept scrolling")
+    Click(P.selector.buttons[1])
+    World.FireScript(scroll, "OnShow")
+    local expected = fraction > 0.5 and step or 0
+    assert(scroll:GetVerticalScroll() == expected, "gallery reopened at " .. scroll:GetVerticalScroll() .. " instead of " .. expected)
+end
+-- Restoring the window's cached layout keeps the preview's default open state.
+assert(M.accordionState["icon_skins:icon_skins_strip"] == nil)
+M.RehydratePageAccordion(M.cache.icon_skins)
+assert(P.preview.scroll:IsShown() and M.accordionState["icon_skins:icon_skins_strip"] ~= false, "layout restore closed the preview")
+World.FireVisibilityScripts(M.cache.icon_skins.wrapper)
+local count = Inventory(P)
+local states = mw.core.MSUF_Auras3.IconSkins.states
+Click(P.selector.buttons[1])
+for _, width in ipairs({ 1000, 1500, 1650, 720, 630, 1000 }) do
+    assert(Open(width) == P, "resize discarded the retained page")
+    local height = CheckStrip(P)
+    local toggle = assert(Catalog.GetForWidget(P.preview.hint), "missing preview collapse control")
+    assert(toggle.controlId == "menu2.icon_skins.section.icon_skins_strip.expanded")
+    Click(P.preview.hint)
+    assert(not P.preview.scroll:IsShown() and M.accordionState["icon_skins:icon_skins_strip"] == false)
+    Click(P.preview.hint)
+    assert(P.preview.scroll:IsVisible() and CheckStrip(P) == height and M.accordionState["icon_skins:icon_skins_strip"])
+    assert(P.grid:GetWidth() == P.skins:GetWidth() - 12)
+    assert(P.skins:GetWidth() == (P.stacked and width - 56 or math.floor((width - 72) * 0.46)), "stale gallery width")
+    local total = CheckBounds(P)
+    assert(P.familyBar._msuf2WrapTabs, "family choices must wrap")
+    local gridH = P.grid:GetHeight()
+    Click(P.familyBar.buttons[2])
+    assert(P.family == "Shadow" and CheckBounds(P) < total and P.grid:GetHeight() < gridH)
+    Click(P.familyBar.buttons[1])
+    assert(CheckBounds(P) == total and P.grid:GetHeight() == gridH,
+        table.concat({width, total, CheckBounds(P), gridH, P.grid:GetHeight(), P.grid:GetWidth(), P.skins:GetWidth()}, " "))
+    Click(P.customize)
+    for _, entry in ipairs(P.look.builder.collapsibles) do
         entry.SetOpenImmediate(false)
-        Settle()
-        assert(not strip:IsShown(), "icon strip should hide while folded")
+        assert(not entry.body:IsShown())
         entry.SetOpenImmediate(true)
-        Settle()
-        assert(CheckStrip():GetHeight() == height, "reopening the strip must restore its measured height")
+        assert(entry.body:IsShown())
+    end
+    CheckPanel(P.look)
+    Click(P.back)
+    assert(CheckBounds(P) == total)
+    lineHeight = 24
+    M.Refresh()
+    Settle()
+    assert(CheckStrip(P) > height, "taller captions did not grow scene")
+    CheckBounds(P)
+    lineHeight = 13
+    M.Refresh()
+    Settle()
+    assert(CheckStrip(P) == height, "short captions did not shrink scene")
+    assert(P.stacked == (width < 900), "bad stacked mode")
+    assert(M.SelectPage("home"))
+    Settle()
+    local scrollHeight = M.scrollChild:GetHeight()
+    Page.SelectDefault("BORDERLESS")
+    Settle()
+    assert(M.scrollChild:GetHeight() == scrollHeight, "hidden icon strip changed another page's scroll height")
+    M.GetContentMetrics = function() return width, 700 end
+    assert(M.SelectPage("icon_skins"))
+    assert(M.cache.icon_skins.skinsUI == P and CheckStrip(P) == height, "cached return lost preview before settle")
+    Settle()
+    Page.SelectDefault("CUSTOM")
+    Settle()
+end
 
-        assert(M.SelectPage("home"))
-        Settle()
-        local scrollHeight = M.scrollChild:GetHeight()
-        M.IconSkinsPage.SelectDefault("BORDERLESS")
-        Settle()
-        assert(M.scrollChild:GetHeight() == scrollHeight, "hidden icon strip changed another page's scroll height")
-        assert(M.SelectPage("icon_skins"))
-        Settle()
-        assert(CheckStrip():GetHeight() < height, "shorter skin captions must shrink the strip on return")
-        M.IconSkinsPage.SelectDefault("CUSTOM")
-        Settle()
-        assert(CheckStrip():GetHeight() == height, "restoring the long skin captions must regrow the strip")
+local function ChooseLayout(index)
+    local choices, choose
+    local open = M.Widgets.OpenDropdown
+    M.Widgets.OpenDropdown = function(_, items, _, callback) choices, choose = items, callback end
+    Click(P.layoutButton)
+    M.Widgets.OpenDropdown = open
+    assert(#choices == 6)
+    local order = choices[index].value
+    choose(order)
+    local left = order == "center" or order == "previewPartsSettings" or order == "previewSettingsParts"
+    assert((M.GetPersistentMenuStateTable("editorView").order or "right") == order)
+    if not P.stacked then assert((Offset(P.preview.host) < Offset(P[P.tab])) == left, "wrong column order " .. order) end
+end
+for _, width in ipairs({ 1500, 630 }) do
+    Open(width)
+    for _, button in ipairs({ P.selector.buttons[1], P.customize, P.selector.buttons[2] }) do
+        Click(button)
+        for index = 1, 6 do ChooseLayout(index) end
     end
 end
-print("icon_skins_section_bounds_smoke " .. flavor .. ": strip and gallery bounds, wrapped text, resize and cached return pass")
+Open(1500)
+Click(P.preview.host.zoomFitButton)
+assert(P.preview.scene:GetHeight() * P.preview.host._mockScale <= P.preview.scroll:GetHeight() + 1, "Fit clipped the last sample")
+Click(P.preview.host.zoomOneButton)
+assert(P.preview.host._mockScale == 1, "real size zoom failed")
+-- Zoom in a narrow preview stops at the column width; Ctrl + wheel over the rows zooms instead of scrolling.
+Open(630)
+for _ = 1, 8 do Click(P.preview.host.zoomInButton) end
+assert(P.preview.scene:GetWidth() * P.preview.host._mockScale <= P.preview.scroll:GetWidth() + 1, "zoom cut icons off at the side")
+Click(P.preview.host.zoomFitButton)
+local fitScale, rowsScroll = P.preview.host._mockScale, P.preview.scroll:GetVerticalScroll()
+mw.env.IsControlKeyDown = function() return true end
+World.FireScript(P.preview.child, "OnMouseWheel", 1)
+mw.env.IsControlKeyDown = function() return false end
+Settle()
+assert(P.preview.host._mockScale > fitScale and P.preview.scroll:GetVerticalScroll() == rowsScroll, "Ctrl + wheel did not zoom the rows")
+Click(P.preview.host.zoomFitButton)
+Open(1500)
+Click(P.selector.buttons[1])
+M.ClearHistory()
+Click(P.tiles[1])
+assert(Page.DefaultSkin() == P.tiles[1].skinId and P.tiles[1]._msuf2Active, "tile did not select default")
+for _, tile in ipairs(P.tiles) do
+    if tile.skinId ~= "CUSTOM" then
+        local state = assert(states[tile.icon], "unpainted tile " .. tile.skinId)
+        assert(state.skin and state.skin.id == tile.skinId, "wrong tile painter " .. tile.skinId)
+    end
+end
+for _, row in ipairs(P.samples) do
+    for _, icon in ipairs(row.icons) do
+        assert(states[icon] and states[icon].skin.id == Page.DefaultSkin(), "wrong preview skin " .. row.key)
+    end
+end
+assert(M.GetHistoryState().undoCount == 1 and M.Undo(), "tile should write one undo step")
+Settle()
+-- A pick moves the highlight; the tiles keep their art until the look changes.
+local paint, tilePaints = Page.PaintSample, 0
+local tileIcons = {}
+for _, tile in ipairs(P.tiles) do tileIcons[tile.icon] = true end
+Page.PaintSample = function(icon, ...)
+    if tileIcons[icon] then tilePaints = tilePaints + 1 end
+    return paint(icon, ...)
+end
+Click(P.tiles[2])
+Page.PaintSample = paint
+assert(tilePaints == 0 and P.tiles[2]._msuf2Active, "a pick repainted " .. tilePaints .. " gallery tiles")
+assert(M.Undo())
+Settle()
+assert(Page.DefaultSkin() == "CUSTOM")
+Click(P.tiles[1])
+Click(P.customize)
+assert(P.tab == "look" and P.custom.fields[1].widget:IsVisible(), "shape must stay reachable")
+assert(not P.custom.fields[2].widget:IsVisible(), "custom border visible with a skin")
+Search({ sectionId = "icon_skins_custom", controlId = "menu2.icon_skins.icon_skins.custom-look.border-enabled" })
+assert(P.custom.fields[2].widget:IsVisible() and not P.custom.fields[2].widget:IsEnabled(), "search must explain the skin gate")
+Click(P.back)
+Click(P.familyBar.buttons[2])
+local named = P.tiles[#P.tiles - 1]
+Search({ sectionId = "icon_skins_default", label = named._msuf2Label:GetText() })
+assert(named:IsVisible() and P.family == "ALL" and P.galleryScroll:GetVerticalScroll() > 0, "skin search did not reveal tile")
+Click(P.tiles[#P.tiles])
+Click(P.customize)
+local default = M.cache.icon_skins.sections.icon_skins_default
+local colors = default._msuf2ContextColorShortcut._msuf2ContextColorOptions.getTargets()
+local customColors = P.custom._msuf2ContextColorShortcut._msuf2ContextColorOptions.getTargets()
+assert(#colors == 2 and #customColors == 2 and colors[1].label == "Skin Color" and colors[2].label == "Gloss Color")
+assert(customColors[1].label == "Icon Border Color" and customColors[2].label == "Icon Shadow Color")
+colors[1].setRGB(0.1, 0.2, 0.3)
+colors[2].setRGB(0.4, 0.5, 0.6)
+assert(Page.Look().styleSkinColor[1] == 0.1 and Page.Look().styleSkinGlossColor[3] == 0.6)
+local function Field(id)
+    return assert(Catalog.Get("menu2.icon_skins.icon_skins." .. id)).widget
+end
+local function Toggle(id)
+    local widget = Field(id)
+    local before = widget:GetChecked() == true
+    Click(widget)
+    assert((widget:GetChecked() == true) ~= before, "switch did not change " .. id)
+end
+Toggle("default-skin.own-color")
+for _, id in ipairs({ "custom-look.border-enabled", "custom-look.shadow-enabled" }) do
+    if not Field(id):GetChecked() then Toggle(id) end
+end
+local model = mw.core.MSUF_Auras3.MenuModel
+for id, item in pairs({ ["border-thickness"] = { "styleBorderThickness", 5 }, ["shadow-size"] = { "styleShadowSize", 9 },
+    ["border-alpha"] = { "styleBorderColor", 44 }, ["shadow-alpha"] = { "styleShadowColor", 51 } }) do
+    local widget = Field("custom-look." .. id)
+    assert(widget:IsEnabled() and widget:IsVisible())
+    World.FireScript(widget, "OnValueChanged", item[2])
+    Settle()
+    for _, kind in ipairs(model.ALL_APPEARANCE_KINDS) do
+        local value = model.ReadSharedAppearanceValue(kind, item[1])
+        if type(value) == "table" then value = math.floor(value[4] * 100 + 0.5) end
+        assert(value == item[2], "write missed " .. kind .. " " .. id)
+    end
+end
+local shape = Field("custom-look.icon-shape")
+shape._msuf2OnValueChanged("CIRCLE")
+Settle()
+for _, kind in ipairs(model.ALL_APPEARANCE_KINDS) do assert(Page.ProductShape(kind) == "CIRCLE", kind) end
+shape._msuf2OnValueChanged("RECTANGLE")
+Settle()
+local gloss = default.fields[2].widget
+for _, value in ipairs({ "ON", "OFF", "AUTO" }) do
+    gloss._msuf2OnValueChanged(value)
+    Settle()
+    assert(gloss:GetValue() == value, "gloss did not persist")
+end
+local slider = default.fields[3].widget
+slider._msuf2SliderActive = true
+World.FireScript(slider, "OnValueChanged", 37)
+assert(P.pending and not P.timer, "drag applied too soon")
+slider._msuf2SliderActive = nil
+World.FireScript(slider, "OnMouseUp", "LeftButton")
+assert(not P.pending and Page.Look().styleSkinGlossColor[4] == 0.37, "release did not flush")
+World.FireScript(slider, "OnValueChanged", 45)
+assert(P.pending and P.timer, "wheel did not queue")
+P.timer:Cancel()
+P.FlushStranded(false)
+assert(not P.pending, "cancelled timer stranded the apply")
+Click(P.back)
+assert(#P.chips == 6, "registered group needs a single chip")
+local tooltip = mw.env.GameTooltip
+function tooltip:SetOwner(owner) self.owner, self.body = owner, nil end
+function tooltip:GetOwner() return self.owner end
+function tooltip:AddLine(text) self.body = text end
+World.FireScript(P.chips[1], "OnEnter")
+assert(tooltip:IsShown() and tooltip:GetOwner() == P.chips[1] and tooltip.body == "Same as default", "missing default tooltip")
+Click(P.chips[1])
+assert(Page.ProductSkin("buff") == "CUSTOM")
+assert(tooltip:IsShown() and tooltip.body == Page.SkinName("CUSTOM"), "Buffs tooltip after click: " .. tostring(tooltip.body))
+Click(P.chips[1])
+assert(Page.ProductSkin("buff") == "DEFAULT")
+assert(tooltip:IsShown() and tooltip.body == "Same as default", "Buffs tooltip stayed off after restoring the default")
+World.FireScript(P.chips[1], "OnLeave")
+local function CheckDefaultChip(chip)
+    assert(chip.mark:IsVisible() and not (chip.dash and chip.dash:IsVisible()), "default chip needs a check mark")
+end
+CheckDefaultChip(P.chips[1])
+Page.SelectProduct("buff", P.tiles[2].skinId)
+Settle()
+local function CheckOverrideChip(chip, name, skinId)
+    local expected = M.Format("%s (%s)", name, Page.SkinName(skinId))
+    assert(chip:GetText() == expected, "expected " .. expected .. ", got " .. chip:GetText())
+    assert(chip._msuf2Active and chip.mark:IsVisible() and not chip.dash:IsVisible(), name .. " override needs a check mark")
+    assert(titles[chip] == name and tips[chip](chip) == Page.SkinName(skinId), name .. " tooltip lost its own skin")
+end
+CheckOverrideChip(P.chips[1], P.groups[1].rows[1].label, P.tiles[2].skinId)
+Click(P.chips[1])
+assert(P.tab == "areas" and P.areas:IsVisible() and Page.ProductSkin("buff") == P.tiles[2].skinId, "override must open the second tab unchanged")
+Click(P.selector.buttons[1])
+local group = P.chips[6]
+for key in pairs(saved) do saved[key] = P.tiles[1].skinId end
+M.Refresh()
+Settle()
+CheckOverrideChip(group, P.groups[2].title, P.tiles[1].skinId)
+-- Simulate a translated override wider than the entire column.
+local caption = group._msuf2Label
+function caption:GetUnboundedStringWidth() return P.chipRow:GetWidth() + 40 end
+function caption:GetStringHeight() return 18 * math.ceil(self:GetUnboundedStringWidth() / math.max(1, self:GetWidth())) end
+P.Layout()
+local gx, gy = Offset(group)
+assert(gx == 0 and gy >= select(2, Offset(P.chips[5])) + P.chips[5]:GetHeight(), "long chip did not start a new row")
+assert(caption:GetWidth() <= group:GetWidth() - 37 and caption:GetStringHeight() <= group:GetHeight(), "long override clipped")
+Inside(group, P.chipRow)
+Inside(P.chipRow, P.skins)
+caption.GetUnboundedStringWidth, caption.GetStringHeight = nil, nil
+for key in pairs(saved) do
+    if key ~= "test_suite_icon_1" then saved[key] = "DEFAULT" end
+end
+M.Refresh()
+Settle()
+assert(group:GetText() == P.groups[2].title and titles[group] == P.groups[2].title, "mixed group must keep its plain name")
+assert(group._msuf2Active and not group.mark:IsVisible() and group.dash:IsVisible(), "mixed group needs a dash")
+local mixedTip = tips[group](group)
+assert(mixedTip == M.Tr("Mixed"), "expected Mixed, got " .. tostring(mixedTip))
+Click(group)
+assert(P.tab == "areas" and saved.test_suite_icon_1 == P.tiles[1].skinId, "mixed group overwrote an override")
+saved.test_suite_icon_1 = "DEFAULT"
+Click(P.selector.buttons[1])
+CheckDefaultChip(group)
+assert(tips[group](group) == "Same as default", "cleared override left a stale skin in the tooltip")
+Click(group)
+for _, value in pairs(saved) do assert(value == "CUSTOM") end
+Click(group)
+for _, value in pairs(saved) do assert(value == "DEFAULT") end
+-- A row that asks first leaves its whole group as it was and opens that row: one question, nothing half applied.
+for key in pairs(saved) do saved[key] = "CUSTOM" end
+refuse = "test_suite_icon_3"
+M.Refresh()
+Settle()
+Click(group)
+for key, value in pairs(saved) do assert(value == "CUSTOM", "group half applied: " .. key) end
+assert(P.tab == "areas", "the asking row was not opened")
+refuse = nil
+Click(P.selector.buttons[1])
+Click(group)
+for _, value in pairs(saved) do assert(value == "DEFAULT") end
+-- A filter by a skin name follows a default skin picked on the other tab.
+local registered, pick = P.groups[2].rows[1], P.tiles[3]
+Click(P.selector.buttons[2])
+P.areaSearch:SetText(Page.SkinName(pick.skinId))
+World.FireScript(P.areaSearch, "OnTextChanged", true)
+assert(not registered.dropdown:IsVisible())
+Click(P.selector.buttons[1])
+Click(pick)
+Click(P.selector.buttons[2])
+assert(registered.dropdown:IsVisible(), "area filter kept the old skin name")
+P.areaSearch:SetText("")
+World.FireScript(P.areaSearch, "OnTextChanged", true)
+Click(P.selector.buttons[1])
+Click(P.tiles[#P.tiles])
+enabled = false
+M.Refresh()
+Settle()
+assert(not group:IsEnabled() and group.reason == "Module off")
+enabled = true
+M.Refresh()
+Settle()
+Click(P.selector.buttons[2])
+local row = P.groups[2].rows[5]
+P.areaSearch:SetText("no such area")
+World.FireScript(P.areaSearch, "OnTextChanged", true)
+assert(not row.dropdown:IsVisible())
+Click(P.samples[10])
+assert(row.dropdown:IsVisible() and P.areaSearch:GetText() == "" and P.areas.scroll:GetVerticalScroll() > 0, "sample did not reveal area")
+P.areaSearch:SetText("additional")
+World.FireScript(P.areaSearch, "OnTextChanged", true)
+assert(row.dropdown:IsVisible() and not P.groups[1].rows[1].dropdown:IsVisible())
+Search({ sectionId = "icon_skins_areas", controlId = "menu2.icon_skins.icon_skins.where-it-applies.buff" })
+assert(P.areaSearch:GetText() == "" and P.groups[1].rows[1].dropdown:IsVisible(), "exact target stayed filtered")
+Search({ sectionId = "icon_skins_castbar_shapes" })
+assert(P.tab == "areas" and M.cache.icon_skins.sections.icon_skins_castbar_shapes:IsVisible())
+for _, field in ipairs(M.cache.icon_skins.sections.icon_skins_castbar_shapes.fields) do
+    local widget = field.widget
+    assert(widget:IsEnabled() == field.reset:IsEnabled(), "castbar reset has the wrong gate")
+    if widget:IsEnabled() then
+        widget._msuf2OnValueChanged("CIRCLE")
+        Settle()
+        assert(widget:GetValue() == "CIRCLE")
+        Click(field.reset)
+        assert(widget:GetValue() == "RECTANGLE")
+    end
+end
+Click(P.preview.hint)
+Search({ sectionId = "icon_skins_strip" })
+assert(P.tab == "skins" and P.preview.scroll:IsVisible())
+Click(P.selector.buttons[2])
+Click(P.preview.hint)
+assert(M.Widgets.FocusCollapsibleSection(M.cache.icon_skins.sections.icon_skins_strip, { persist = true }), "direct preview link failed")
+Settle()
+assert(P.tab == "skins" and P.preview.scroll:IsVisible(), "direct preview link did not open the preview")
+Click(P.selector.buttons[2])
+Click(P.preview.hint)
+Search({ controlId = "menu2.icon_skins.section.icon_skins_strip.expanded", sectionId = "icon_skins_strip" })
+assert(P.tab == "skins" and P.preview.scroll:IsVisible(), "toggle search did not open the preview")
+assert(M.ResetPageToDefaults("icon_skins"))
+Settle()
+assert(Page.DefaultSkin() == "CUSTOM" and Page.ProductSkin("buff") == "DEFAULT")
+print("Icon Skins " .. flavor .. ": " .. count .. " controls once, including 5 registered areas. Layout, search, preview, writes and reset pass.")
