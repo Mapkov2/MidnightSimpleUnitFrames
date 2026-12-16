@@ -446,7 +446,7 @@ M.BuildPageEntry = BuildPageEntry
 local function SelectPage(key, restoring)
     local CONTENT_W, CONTENT_H = M.GetContentMetrics()
     if M.BlockCombatAction and M.BlockCombatAction() then return false end
-    EnsurePersistentMenuState()
+    local state = EnsurePersistentMenuState()
     if M.EditorRoutes.Unaliased(key) then return M.EditorPilot.Navigate(key) end
     key = ALIASES[key or ""] or key or "home"
     -- Unknown slash/deep-link targets must never hide the current page and
@@ -483,7 +483,6 @@ local function SelectPage(key, restoring)
     -- Reuse the fast path only after its retained layout has caught up.
     if key == M.activeKey and cached and cached.layoutWidth == CONTENT_W and cached.layoutHeight == CONTENT_H
         and EntryShowsCurrentView(cached, key, spec) then
-        M.sessionLastPage = key
         M.RememberPrimaryNavPage(key)
         M.SetActivePageHeader(cached)
         M.ReleasePinnedPreviews("SELECT_CACHED", key)
@@ -527,7 +526,11 @@ local function SelectPage(key, restoring)
     M.activeKey = key
     M.SetActivePageHeader(entry)
     M.RefreshLayerOverviewContext()
-    M.sessionLastPage = key
+    if key ~= "search" then
+        state.lastPage = key
+        state.lastScope = entry.editorUI and entry.editorUI.scope
+        state.lastCompanionOwner = key == "gf_editor" and M.GroupEditorSections.Titles[state.lastScope] and entry.editorUI.inspectedKey or nil
+    end
     if M.frame then M.frame._msufCurrentKey = key end
     if M.scrollChild then M.SetFrameHeightIfChanged(M.scrollChild, entry.height or CONTENT_H) end
     if M.scrollFrame then

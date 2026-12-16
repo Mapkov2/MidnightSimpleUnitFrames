@@ -1,0 +1,138 @@
+-- menu_window_scale_bounds_smoke.lua <root> <client>
+-- The menu scale slider and the window bounds:
+--  1 a 30 px drag on the Menu % slider moves the scale by at most one step (it used to jump 85% -> 145%);
+--  2 at the highest scale the slider reaches, the whole window, its footer and the scale control lie inside UIParent;
+--  3 Maximize at that scale fits the screen;
+--  4 a saved place off the screen is pulled back in on the first open (load or /reload).
+local root, client = assert(arg[1]):gsub("\\", "/"):gsub("/$", ""), arg[2] or "Mainline"
+local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local mw = World.Open(root, client, { clientScriptBindings = true, nativeButtonLifecycle = true })
+local M, env = mw.M, mw.env
+local UIParent = env.UIParent
+local win = assert(M.frame)
+local slider, control = assert(win.menuScaleSlider), assert(win.menuScaleControl)
+local general = M.GetGeneralDB()
+local savedScale, savedW, savedH = general.slashMenuScale, UIParent.width, UIParent.height
+local cursorX, buttonDown = 0, true
+local getCursor, buttonDownFn, reduced = env.GetCursorPosition, env.IsMouseButtonDown, M.Theme.ReducedMotionEnabled
+env.GetCursorPosition = function() return cursorX, 400 end
+env.IsMouseButtonDown = function() return buttonDown end
+M.Theme.ReducedMotionEnabled = function() return true end
+
+-- The harness lays nothing out: read the window's rect, in its own units, from its one anchor on UIParent.
+local function Scale(frame) return frame:GetEffectiveScale() / UIParent:GetEffectiveScale() end
+local function OwnRect(frame)
+    local point, relative, relativePoint, x, y = frame:GetPoint(1)
+    local s, w, h = Scale(frame), frame:GetWidth(), frame:GetHeight()
+    assert(relative == UIParent, "the window is not anchored on UIParent")
+    if point == "TOPLEFT" and relativePoint == "BOTTOMLEFT" then return x, y, w, h end
+    assert(point == "CENTER" and relativePoint == "CENTER", "unexpected window anchor " .. tostring(point))
+    return UIParent.width / s / 2 + x - w / 2, UIParent.height / s / 2 + y + h / 2, w, h
+end
+win.GetLeft = function(self) return (OwnRect(self)) end
+win.GetTop = function(self) return select(2, OwnRect(self)) end
+win.GetRight = function(self) local l, _, w = OwnRect(self) return l + w end
+win.GetBottom = function(self) local _, t, _, h = OwnRect(self) return t - h end
+
+local function Inside(what, left, right, top, bottom)
+    local sw, sh = UIParent.width, UIParent.height
+    assert(left >= -0.5 and bottom >= -0.5 and right <= sw + 0.5 and top <= sh + 0.5,
+        ("%s %s at %dx%d: %.1f..%.1f x %.1f..%.1f is not inside the screen"):format(client, what, sw, sh, left, right, bottom, top))
+end
+local function CheckOnScreen(label)
+    local s = Scale(win)
+    local left, top, w, h = OwnRect(win)
+    Inside(label .. ": window", left * s, (left + w) * s, top * s, (top - h) * s)
+    -- The footer band is the window's bottom edge; the scale control sits in it, anchored to the window's corner.
+    local point, relative, relativePoint, x, y = control:GetPoint(1)
+    assert(point == "BOTTOMRIGHT" and relative == win and relativePoint == "BOTTOMRIGHT", "scale control anchor moved")
+    local right, bottom = left + w + x, top - h + y
+    Inside(label .. ": scale control", (right - control:GetWidth()) * s, right * s, (bottom + control:GetHeight()) * s, bottom * s)
+end
+local function Drag(dx)
+    slider:GetScript("OnMouseDown")(slider, "LeftButton")
+    cursorX = cursorX + dx
+    local follow = slider:GetScript("OnUpdate")
+    if follow then follow(slider, 0.016) end
+    slider:GetScript("OnMouseUp")(slider, "LeftButton")
+end
+local function Percent() return general.slashMenuScale / 0.8 * 100 end
+
+local checked = 0
+for _, screen in ipairs({ { 1920, 1080 }, { 1366, 768 } }) do
+    UIParent.width, UIParent.height = screen[1], screen[2]
+    win:ClearAllPoints()
+    win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 100, screen[2] - 40)
+    general.slashMenuScale = 0.8 * 0.85
+    M.ApplyMenuFrameScale(win)
+    mw:RunTimers()
+    -- 1 Press on the bar where the thumb is (the old cursor-place mapping read it), then move 30 px.
+    slider.left, slider.width = 1500, 92
+    local sliderScale = slider:GetEffectiveScale()
+    cursorX = (1500 + 92 * (85 - 25) / 175) * sliderScale
+    local before = Percent()
+    Drag(30)
+    local moved = Percent() - before
+    assert(moved > 0 and moved <= 5 + 1e-6, ("%s: a 30 px drag moved the menu scale by %.1f%%"):format(client, moved))
+    checked = checked + 1
+    -- A native slider can deliver a track position before mouse-down or after the last update.
+    -- A quick release may have no update at all, so the cursor delta must win in both cases.
+    slider:SetValue(145)
+    slider:GetScript("OnMouseDown")(slider, "LeftButton")
+    cursorX = cursorX - 30
+    slider:SetValue(145)
+    slider:GetScript("OnMouseUp")(slider, "LeftButton")
+    assert(math.abs(Percent() - before) < 1e-6, "a quick release committed the track position")
+    assert(not slider:GetScript("OnUpdate"), "the scale control kept tracking after release")
+    checked = checked + 1
+    slider:GetScript("OnMouseDown")(slider, "LeftButton")
+    slider:SetValue(145)
+    buttonDown = false
+    slider:GetScript("OnUpdate")(slider, 0.016)
+    buttonDown = true
+    assert(math.abs(Percent() - before) < 1e-6, "a lost mouse-up changed the scale without motion")
+    assert(not slider:GetScript("OnUpdate"), "the scale control kept tracking after a lost release")
+    checked = checked + 1
+    -- 2 Drag far right: the slider stops at the highest scale that fits, and the window stays on screen.
+    for _ = 1, 3 do Drag(2000) end
+    mw:RunTimers()
+    assert(Percent() > 100, client .. ": the long drag did not raise the scale")
+    CheckOnScreen("highest scale")
+    assert(math.abs(slider:GetValue() - Percent()) < 0.01, "the slider does not show the applied scale")
+    -- The saved value at the slider's own maximum is still accepted; it must not push the window off either.
+    general.slashMenuScale = 0.8 * 2
+    M.ApplyMenuFrameScale(win)
+    mw:RunTimers()
+    CheckOnScreen("200%")
+    checked = checked + 1
+    -- 3 Maximize at that scale fits the screen; the second press restores.
+    win._msuf2WindowState = nil
+    assert(M.MaximizeSlashMenuWindow(win))
+    mw:RunTimers()
+    assert(win._msuf2WindowState == "maximized", "Maximize did not maximize")
+    CheckOnScreen("maximized")
+    M.MaximizeSlashMenuWindow(win)
+    mw:RunTimers()
+    checked = checked + 1
+end
+
+-- 4 A place saved on a larger screen: the first open (a load or /reload) pulls the window back in.
+do
+    UIParent.width, UIParent.height = 1366, 768
+    general.slashMenuScale = 0.8 * 1.2
+    M.HideSlashMenuAndMinibar(win)
+    mw:RunTimers()
+    local state = assert(M._persistentMenuState)
+    state.windowX, state.windowTop = 1800, 1400
+    M.activeKey = nil
+    assert(M.Open("home"))
+    mw:RunTimers()
+    CheckOnScreen("restored place")
+    checked = checked + 1
+end
+
+UIParent.width, UIParent.height = savedW, savedH
+general.slashMenuScale = savedScale
+M.ApplyMenuFrameScale(win)
+env.GetCursorPosition, env.IsMouseButtonDown, M.Theme.ReducedMotionEnabled = getCursor, buttonDownFn, reduced
+print(("menu_window_scale_bounds_smoke %s: ok (%d checks)"):format(client, checked))

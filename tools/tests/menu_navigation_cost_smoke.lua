@@ -122,8 +122,26 @@ local function Record(label, result)
     return result
 end
 Record('cold-keybind-load',coldLoad)
+-- The first keybind must finish building the hidden shell before the
+-- timer that captures the full profile and opens the first page.
+local function WaitForShell(world)
+    for i=1,1000 do
+        if world.M.frame or world:RunTimers(1)==0 then break end
+    end
+    assert(world.M.frame and not world.M.frame:IsShown() and not world.M.activeKey,
+        "first window build and OnShow history shared a single timer")
+end
+local captures=0
+assert(mw.core.History.RegisterHistoryProvider("launch-test",function()
+    captures=captures+1
+    return { color={0.85,0.81,0.71,0.8} }
+end,function() return true end))
+Record('cold-keybind-shell',Measure('cold-keybind-shell',function() WaitForShell(mw) end))
+assert(captures==0,"a hidden shell must not start a history session")
 Record('first-open',Measure('first-open',Settle))
 assert(M.frame and M.frame:IsShown(), 'deferred first open did not show the window')
+assert(captures==1,"the first show needs exactly one history baseline")
+mw.core.History.UnregisterHistoryProvider("launch-test")
 assert(not M.Search.StaticIndex.IsDecoded(), 'opening decoded the hidden search index')
 for key in pairs(M.cache) do assert(key=='home','opening built hidden page '..key) end
 mw.win=M.frame; MW.FireVisibilityScripts(mw.win)
@@ -208,5 +226,41 @@ WarmPrepared('warm-open-home', function() mw.env.MSUF_Keybind_ToggleOptions(); S
 if flavor=='Mainline' then
     assert(results.opt_misc.vm<68000 and results.opt_misc.kb<14,'cached Misc navigation regressed')
     assert(results.opt_colors.kb<80,'cached Colors target rebinding regressed')
+end
+-- Options may already be loaded when the launcher builds its first
+-- window. Combat in the gap cancels the link and its completion callback.
+do
+    local other=MW.Open(root,flavor,{open=false,clientScriptBindings=true,beforeCore=Install})
+    local core,menu=other.core,other.M
+    other.env.C_AddOns.IsAddOnLoaded=function() return true,true end
+    local completed=0
+    local function Done() completed=completed+1 end
+    core.ExportPublic("MSUF_EM2_MenuFocusRequest",{explicit=true,pageKey="home"})
+    assert(core.OpenOptionsFromLauncher("home",Done))
+    WaitForShell(other)
+    assert(core.Util.InCombat("PLAYER_REGEN_DISABLED"))
+    other:RunTimers()
+    assert(not menu.frame:IsShown() and not menu.activeKey and completed==0
+        and not core.PublicGlobals.MSUF_EM2_MenuFocusRequest,"combat leaked an open, page, callback or focus request")
+    core.Util.InCombat("PLAYER_REGEN_ENABLED")
+    core.OpenOptionsFromLauncher("home",Done)
+    assert(menu.frame:IsShown() and menu.activeKey=="home" and completed==1,"a prepared window must open immediately on retry")
+    other:RunTimers()
+    assert(completed==1,"a cancelled callback survived the retry")
+end
+-- A newer direct menu visit can arrive between shell creation and Show.
+-- Even if it closed again, the old launcher must not reopen over it.
+do
+    local other=MW.Open(root,flavor,{open=false,clientScriptBindings=true,beforeCore=Install})
+    local core,menu=other.core,other.M
+    other.env.C_AddOns.IsAddOnLoaded=function() return true,true end
+    local completed=0
+    local function Done() completed=completed+1 end
+    assert(core.OpenOptionsFromLauncher("home",Done))
+    WaitForShell(other)
+    assert(menu.Open("home"))
+    menu.HideSlashMenuAndMinibar(menu.frame)
+    other:RunTimers()
+    assert(not menu.frame:IsShown() and completed==0,"pending launcher revived a closed menu visit")
 end
 print('menu_navigation_cost_smoke: ok '..flavor)

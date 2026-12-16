@@ -22,13 +22,10 @@ local function HideAllCachedPages()
         if entry.wrapper and entry.wrapper.Hide then entry.wrapper:Hide() end
     end
 end
--- A page reached from two rail items names the one it came from (M.navPrimaryFrom[key](): a rail key, or nil for the
--- rail data's own). Back and Forward bring back the rail key the visit had (restoringPage, restoringRail).
-local restoringPage, restoringRail
+-- The shared editor keeps its origin through a rebuild and history navigation.
+local restoringPage, restoringRail, defaultsRail
 local function CameFrom(key)
-    if restoringPage == key then return restoringRail end
-    local from = M.navPrimaryFrom and M.navPrimaryFrom[key]
-    return from and from() or nil
+    if key == "frame_defaults" then return defaultsRail end
 end
 -- The window title is the rail breadcrumb (group > page > workspace tab), so
 -- it names the page exactly as the rail and search results do. Each part is
@@ -96,6 +93,9 @@ local function UpdateNav(key)
     if labelsDirty and M.nav and M.nav.searchBox then UpdateSearchPlaceholder(M.nav.searchBox) end
 end
 local function RememberPrimaryNavPage(key)
+    if key ~= "frame_defaults" then defaultsRail = nil
+    elseif restoringPage == key then defaultsRail = restoringRail
+    elseif M.frameDefaultsFromGroups then defaultsRail = "gf_layout" end
     local primary = M.navPrimaryForKey and M.navPrimaryForKey[key]
     -- Visited from another rail item, the page is no tab of its own item's memory.
     if type(primary) ~= "string" or primary == "" or CameFrom(key) then return end
@@ -176,7 +176,7 @@ local function Location()
     return loc
 end
 local function SameLocation(a, b)
-    return a and b and a.page == b.page and a.anchor == b.anchor and a.scope == b.scope and a.part == b.part
+    return a and b and a.page == b.page and a.rail == b.rail and a.anchor == b.anchor and a.scope == b.scope and a.part == b.part
         and a.mode == b.mode and a.setting == b.setting and a.lane == b.lane
         and a.source == b.source and a.release == b.release and a.category == b.category
 end

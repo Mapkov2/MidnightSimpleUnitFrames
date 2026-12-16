@@ -16,6 +16,7 @@ local IS_FOREVER = Parts.IS_FOREVER
 local InstallWindowInteractions = Parts.InstallWindowInteractions
 local InstallWindowLifecycle = Parts.InstallWindowLifecycle
 local InstallWindowStatusRuntime = Parts.InstallWindowStatusRuntime
+local KeepWindowOnScreen = Parts.KeepWindowOnScreen
 local MaximizeSlashMenuWindow = Parts.MaximizeSlashMenuWindow
 local MinimizeSlashMenuWindow = Parts.MinimizeSlashMenuWindow
 local PixelLayoutRegion = Parts.PixelLayoutRegion
@@ -286,6 +287,13 @@ local function BuildWindow()
     M.frame = f
     return f
 end
+-- Launcher preparation stops at the hidden shell. Only Open chooses a
+-- page and shows the frame, so history still captures the current profile.
+function M.PrepareLauncherWindow()
+    EnsurePersistentMenuState()
+    M.ApplyLocaleSelection()
+    BuildWindow()
+end
 M.Assign(M, {
     RefreshDashboardEditModeButton = RefreshDashboardEditModeButton,
     GetEffectiveMenuScale = EffectiveMenuScale, ApplyMenuFrameScale = ApplyMenuFrameScale,
@@ -299,7 +307,11 @@ for name, windowAction in pairs({
 end
 function M.Open(pageKey)
     if M.BlockCombatAction and M.BlockCombatAction() then return false end
-    EnsurePersistentMenuState()
+    local state = EnsurePersistentMenuState()
+    local firstOpen = not M.activeKey
+    local last = type(state.lastPage) == "string" and state.lastPage
+    local scope = type(state.lastScope) == "string" and state.lastScope
+    local x, y = tonumber(state.windowX), tonumber(state.windowTop)
     M.ApplyLocaleSelection()
     local f = BuildWindow()
     if not f:IsShown() then M.resumeUnitFrameSetupOnImport = nil end
@@ -310,6 +322,12 @@ function M.Open(pageKey)
     f._msuf2Minimized, f._msuf2EditModeParked, f._msuf2PreMinimizeLayout = nil, nil, nil
     if M.minimizedBar and M.minimizedBar.Hide then M.minimizedBar:Hide() end
     ApplyMenuFrameScale(f)
+    if firstOpen and x and y then
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+    end
+    -- A place saved on a larger screen or at another scale must not leave the footer or the scale control off-screen.
+    KeepWindowOnScreen(f)
     ApplyMenuFramePriority(f)
     -- Cached pages can outlive external model changes while the window is
     -- hidden, including specialization-driven profile switches. Advance the
@@ -317,16 +335,21 @@ function M.Open(pageKey)
     -- the visible page from the current MSUF_DB instead of reusing stale UI.
     M.MarkMenuDataDirty("menu-open")
     f:Show()
-    -- An unqualified open shows the one-time frame setup while it is pending.
-    -- Explicit deep links always keep their requested page.
-    if pageKey == nil then
-        local firstLoad = MSUF and MSUF.FirstLoad6
-        if firstLoad and type(firstLoad.ShouldShowDashboard) == "function" and firstLoad:ShouldShowDashboard() then
-            pageKey = "home"
+    -- Keep pending setup on an ordinary reopen, but let the first open resume a saved page.
+    if pageKey == nil and not (firstOpen and last) then
+        local firstLoad = MSUF.FirstLoad6
+        if firstLoad and firstLoad:ShouldShowDashboard() then pageKey = "home" end
+    end
+    -- A bare editor route would open the looks tab before the rail has any session history.
+    local page = pageKey or last or "home"
+    local opened = M.OpenEditModeEditor and M.OpenEditModeEditor(page)
+    if not opened and firstOpen and not pageKey and scope then
+        if page == "uf_editor" then opened = M.EditorPilot.Open(scope)
+        elseif page == "gf_editor" then opened = M.GroupEditor.Restore(scope, state.lastCompanionOwner)
+        elseif page == "swingtimers" and IS_FOREVER and M.EditorShell.Module(page).spec.scopeLabels[scope] then
+            M.swingTimerHand = scope
         end
     end
-    local page = pageKey or M.sessionLastPage or "home"
-    local opened = M.OpenEditModeEditor and M.OpenEditModeEditor(page)
     if not opened then
         local focus = MSUF.PublicGlobals.MSUF_EM2_MenuFocusRequest
         local exact = focus and not focus.consumed and focus.pageKey == page
@@ -334,6 +357,30 @@ function M.Open(pageKey)
     end
     RaiseForeverPadCursor()
     return true
+end
+-- Keep the history session alive while the picker borrows the window. Manual restore/close cancels the pick.
+function M.ShowAnchorPicker(picker)
+    picker:Show()
+    if not picker:IsShown() then return end
+    local frame, bar = M.frame, M.minimizedBar
+    if not (frame and bar and frame:IsShown()) or frame._msuf2Minimized or frame._msuf2Closing then return end
+    if not M.StartHistorySession("anchor-picker") then return end
+    MinimizeSlashMenuWindow(frame, true)
+    bar._anchorPicker = picker
+    picker._returnMenu = function()
+        bar._anchorPicker = nil
+        if frame._msuf2Minimized and bar:IsShown() and not frame._msuf2Closing and not M.IsConfigCombatLocked() then
+            RestoreMinimizedSlashMenu(frame, true)
+        end
+        M.EndHistorySession("anchor-picker")
+    end
+    -- The original writer checks that its editor row is visible. Restore before it validates and records the change.
+    local commit = picker._onPick
+    picker._onPick = function(name)
+        if bar._anchorPicker ~= picker then return end
+        picker:Hide()
+        if commit and frame:IsShown() and not M.IsConfigCombatLocked() then commit(name) end
+    end
 end
 function M.Toggle(pageKey)
     if M.BlockCombatAction and M.BlockCombatAction() then

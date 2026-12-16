@@ -49,8 +49,6 @@ RefreshLocaleCache()
 if type(MSUF.RegisterLocaleCallback) == "function" then MSUF.RegisterLocaleCallback("MSUF_Menu2_Window", RefreshLocaleCache) end
 local T = M.Theme
 local W = M.Widgets
--- Deliberately transient: reloads and new logins start from the Dashboard.
-M.sessionLastPage = nil
 M._msuf2LayoutVersion = M._msuf2LayoutVersion or 0
 local floor = math.floor
 local max = math.max
@@ -123,8 +121,20 @@ end
 local function MenuScaleValue(percent)
     return ClampScale(((tonumber(percent) or 100) / 100) * MENU_SCALE_REFERENCE)
 end
+-- The largest step at which the minimum window still fits UIParent inside the 16 px screen margins. Above it the
+-- footer and the scale control ran off the screen and Maximize could not bring them back.
+local function MenuScaleFitPercent()
+    local parent = UIParent
+    local w = tonumber(parent and parent.GetWidth and parent:GetWidth())
+    local h = tonumber(parent and parent.GetHeight and parent:GetHeight())
+    if not (w and h and w > 0 and h > 0) then return MENU_SCALE_MAX_PERCENT end
+    local fit = min((w - 32) / MIN_WINDOW_W, (h - 32) / MIN_WINDOW_H) / (MENU_SCALE_REFERENCE * MENU_BASE_SCALE)
+    local percent = floor(fit * 100 / MENU_SCALE_STEP_PERCENT) * MENU_SCALE_STEP_PERCENT
+    return max(MENU_SCALE_MIN_PERCENT, min(MENU_SCALE_MAX_PERCENT, percent))
+end
+-- The saved value stays as chosen; only the applied scale stops where the window fits this screen.
 local function EffectiveMenuScale(value)
-    return ClampScale(value) * MENU_BASE_SCALE
+    return min(ClampScale(value), MENU_SCALE_REFERENCE * MenuScaleFitPercent() / 100) * MENU_BASE_SCALE
 end
 -- A fresh install opens at a size that leaves room around the window. The
 -- 860-unit default fills a 768-unit screen (UI scale 100%) from edge to edge,
@@ -139,7 +149,7 @@ local function SeedMenuScaleForScreen()
     if not state or state.menuScaleSeeded or state.installKind ~= "fresh" or state.status ~= "pending" then return false end
     local g = M.GetGeneralDB()
     if math.abs((tonumber(g.slashMenuScale) or MENU_SCALE_REFERENCE) - MENU_SCALE_REFERENCE) > 0.001 then return false end
-    local fit = MENU_SEED_SCREEN_SHARE * UIParent:GetHeight() / (DEFAULT_WINDOW_H * EffectiveMenuScale(MENU_SCALE_REFERENCE))
+    local fit = MENU_SEED_SCREEN_SHARE * UIParent:GetHeight() / (DEFAULT_WINDOW_H * MENU_SCALE_REFERENCE * MENU_BASE_SCALE)
     local percent = floor(fit * 100 / MENU_SCALE_STEP_PERCENT) * MENU_SCALE_STEP_PERCENT
     if percent >= 100 then return false end
     g.slashMenuScale = MenuScaleValue(max(MENU_SEED_MIN_PERCENT, percent))
@@ -210,8 +220,14 @@ local function ReadSavedWindowSize()
     end
     return ClampWindowDims(savedW, savedH)
 end
+local function SaveWindowPosition(frame)
+    local state = M._persistentMenuState
+    local x, y = frame:GetLeft(), frame:GetTop()
+    if state and x and y then state.windowX, state.windowTop = x, y end
+end
 local function SaveWindowSize(frame)
     RefreshWindowMetrics(frame)
+    SaveWindowPosition(frame)
     local g = M.GetGeneralDB and M.GetGeneralDB()
     if type(g) ~= "table" then return end
     g.msuf2WindowW = WINDOW_W
@@ -240,6 +256,21 @@ local function WindowVisualScale(frame)
     local uiScale = parent:GetEffectiveScale() or 1
     if uiScale == 0 then uiScale = 1 end
     return (frame:GetEffectiveScale() or uiScale) / uiScale
+end
+-- Moves the window back inside UIParent, in its own units; a window taller than the screen keeps its title bar in view.
+local function KeepWindowOnScreen(frame)
+    local parent = UIParent
+    if not (frame and frame.GetLeft and parent and parent.GetWidth) then return false end
+    local left, top, w, h = frame:GetLeft(), frame:GetTop(), frame:GetWidth(), frame:GetHeight()
+    local scale = WindowVisualScale(frame)
+    if not (left and top and w and h) or scale <= 0 then return false end
+    local screenW, screenH = (parent:GetWidth() or 0) / scale, (parent:GetHeight() or 0) / scale
+    if screenW <= 0 or screenH <= 0 then return false end
+    local x, y = max(0, min(left, screenW - w)), min(screenH, max(top, h))
+    if math.abs(x - left) < 0.5 and math.abs(y - top) < 0.5 then return false end
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", x, y)
+    return true
 end
 local function FrameRectToUIParent(frame)
     local parent = UIParent
@@ -661,30 +692,6 @@ local function MinimizeSlashMenuWindow(frame, immediate)
     M.UpdateMenuCombatListener()
     return true
 end
--- Keep the history session alive while the picker borrows the window. Manual restore/close cancels the pick.
-function M.ShowAnchorPicker(picker)
-    picker:Show()
-    if not picker:IsShown() then return end
-    local frame, bar = M.frame, M.minimizedBar
-    if not (frame and bar and frame:IsShown()) or frame._msuf2Minimized or frame._msuf2Closing then return end
-    if not M.StartHistorySession("anchor-picker") then return end
-    MinimizeSlashMenuWindow(frame, true)
-    bar._anchorPicker = picker
-    picker._returnMenu = function()
-        bar._anchorPicker = nil
-        if frame._msuf2Minimized and bar:IsShown() and not frame._msuf2Closing and not M.IsConfigCombatLocked() then
-            RestoreMinimizedSlashMenu(frame, true)
-        end
-        M.EndHistorySession("anchor-picker")
-    end
-    -- The original writer checks that its editor row is visible. Restore before it validates and records the change.
-    local commit = picker._onPick
-    picker._onPick = function(name)
-        if bar._anchorPicker ~= picker then return end
-        picker:Hide()
-        if commit and frame:IsShown() and not M.IsConfigCombatLocked() then commit(name) end
-    end
-end
 local function GetSlashMenuSnapLayout(frame)
     if not (frame and IsSlashMenuSnapEnabled()) then return false end
     local parent = UIParent
@@ -757,7 +764,10 @@ end
 local function ApplySlashMenuSnap(frame)
     local layout = frame and frame._msuf2LastSnapLayout or nil
     if not layout then layout = GetSlashMenuSnapLayout(frame) end
-    if not layout then return false end
+    if not layout then
+        SaveWindowPosition(frame)
+        return false
+    end
     local start = CaptureFrameLayout(frame)
     if frame._msuf2WindowState == "maximized" then ResetWindowState(frame) end
     RefreshWindowControls(frame)
@@ -1101,6 +1111,7 @@ ApplyMenuFrameScale = function(frame)
     if frame.windowControls and frame.windowControls._msuf2CaptionGroup then RefreshWindowControls(frame) end
     ApplyWindowResizeBounds(frame)
     ClampWindowSize(frame)
+    KeepWindowOnScreen(frame)
     local currentW = frame.GetWidth and frame:GetWidth() or WINDOW_W
     local currentH = frame.GetHeight and frame:GetHeight() or WINDOW_H
     if (math.abs(currentW - previousW) >= 1 or math.abs(currentH - previousH) >= 1)
@@ -1110,7 +1121,11 @@ ApplyMenuFrameScale = function(frame)
         -- so cached responsive pages use the new content width immediately.
         RebuildActivePageForResize(frame, { source = "menu-scale" })
     end
-    if frame:GetScale() ~= previousScale then T.RefreshTabLayouts(true) end
+    if frame:GetScale() ~= previousScale then
+        T.RefreshTabLayouts(true)
+        -- The saved place is in the window's own units: a shown window keeps the place it has at the new scale after a reload.
+        if frame:IsShown() then SaveWindowPosition(frame) end
+    end
     if type(frame.RefreshMenuScaleControl) == "function" then frame:RefreshMenuScaleControl() end
 end
 
@@ -1135,6 +1150,8 @@ Parts.HISTORY_STRIP_H = HISTORY_STRIP_H
 Parts.HideSlashMenuAndMinibar = HideSlashMenuAndMinibar
 Parts.IS_FOREVER = IS_FOREVER
 Parts.InstallWindowInteractions = InstallWindowInteractions
+Parts.KeepWindowOnScreen = KeepWindowOnScreen
+Parts.MenuScaleFitPercent = MenuScaleFitPercent
 Parts.MENU_SCALE_MAX_PERCENT = MENU_SCALE_MAX_PERCENT
 Parts.MENU_SCALE_MIN_PERCENT = MENU_SCALE_MIN_PERCENT
 Parts.MENU_SCALE_REFERENCE = MENU_SCALE_REFERENCE

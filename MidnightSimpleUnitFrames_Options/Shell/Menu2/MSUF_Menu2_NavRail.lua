@@ -433,6 +433,7 @@ end
 -- count and Undo all on the right. A narrow window shortens the last change
 -- first and then drops the count; the buttons keep their size.
 local HISTORY_PAD, HISTORY_GAP, HISTORY_BUTTON_W, HISTORY_LABEL_MIN_W = 8, 12, 88, 120
+local HISTORY_REDO_OFF_ALPHA = 0.42 * 85 / 117
 local HISTORY_LABEL_X = HISTORY_PAD + 2 * HISTORY_BUTTON_W + HISTORY_PAD + HISTORY_GAP
 local function LayoutHistoryStrip(row)
     local session = row.undoAll:IsShown()
@@ -606,7 +607,9 @@ local function BuildHistoryStrip(row)
         local color, alpha = colors.dim, 0.42
         if canUndo then color, alpha = colors.accent, 0.96 end
         undoButton._msuf2HistoryIcon:SetVertexColor(color[1], color[2], color[3], alpha)
-        color, alpha = colors.dim, 0.42
+        -- Desaturated, the green Redo art is lighter than the red Undo art (luminance 117 to 85): an off Redo is drawn at the
+        -- matching lower alpha, else it looked on beside an off Undo (Forever's lighter dim color showed it most).
+        color, alpha = colors.dim, HISTORY_REDO_OFF_ALPHA
         if canRedo then color, alpha = colors.accent, 0.96 end
         redoButton._msuf2HistoryIcon:SetVertexColor(color[1], color[2], color[3], alpha)
     end

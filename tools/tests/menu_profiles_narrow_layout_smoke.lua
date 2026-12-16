@@ -161,11 +161,38 @@ local function CheckWidth(windowWidth, name)
     end
 end
 
+-- The switch of the page tree in `entry` that carries this label.
+local function Switch(entry, label)
+    local found
+    local function Walk(frame)
+        for _, child in ipairs({ frame:GetChildren() }) do
+            if not found and child.GetChecked and child._msuf2Label and child._msuf2Label:GetText() == label then found = child end
+            Walk(child)
+        end
+    end
+    Walk(entry.wrapper)
+    return assert(found, flavor .. ": no switch " .. label)
+end
+local SHARED_SWITCHES = { "Include Blizzard Edit Mode layout", "Target" }
+
 CheckWidth(1700, "regular window")
 local regular = M.cache.profiles
+for _, label in ipairs(SHARED_SWITCHES) do
+    assert(not Switch(regular, label):GetChecked(), flavor .. ": " .. label .. " starts on")
+end
 CheckWidth(1059, "narrow window")
 assert(M.cache.profiles ~= regular, flavor .. ": the narrow window kept the page built for the regular one")
+-- Switches the narrow page turns on are shared values: the regular page must show them when it comes back.
+for _, label in ipairs(SHARED_SWITCHES) do
+    local switch = Switch(M.cache.profiles, label)
+    switch:SetChecked(true)
+    switch:GetScript("OnClick")(switch)
+end
+assert(M.profileIncludeBlizzardEM == true and M.profileExportUnits.target == true, flavor .. ": the narrow switches did not turn on")
 CheckWidth(900, "smallest window")
 CheckWidth(1700, "regular window again")
 assert(M.cache.profiles == regular, flavor .. ": the regular window did not get its retained page back")
+for _, label in ipairs(SHARED_SWITCHES) do
+    assert(Switch(regular, label):GetChecked(), flavor .. ": the retained page shows " .. label .. " off while it is on")
+end
 print(("menu_profiles_narrow_layout_smoke: ok (%s)"):format(flavor))

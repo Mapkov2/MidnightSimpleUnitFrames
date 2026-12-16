@@ -29,6 +29,8 @@ local MENU_SCALE_MAX_PERCENT = Parts.MENU_SCALE_MAX_PERCENT
 local MENU_SCALE_MIN_PERCENT = Parts.MENU_SCALE_MIN_PERCENT
 local MENU_SCALE_REFERENCE = Parts.MENU_SCALE_REFERENCE
 local MENU_SCALE_STEP_PERCENT = Parts.MENU_SCALE_STEP_PERCENT
+local MENU_SCALE_DRAG_STEP_PX = 20
+local MenuScaleFitPercent = Parts.MenuScaleFitPercent
 local MaximizeSlashMenuWindow = Parts.MaximizeSlashMenuWindow
 local MenuRuntime = Parts.MenuRuntime
 local MenuScalePercent = Parts.MenuScalePercent
@@ -328,9 +330,9 @@ local function InstallMenuScaleControl(f)
     local control, label, slider = CreateMenuScaleControl(f)
 
     local function Percent(value)
-        local pct = tonumber(value) or 100
+        local pct, top = tonumber(value) or 100, MenuScaleFitPercent()
         if pct < MENU_SCALE_MIN_PERCENT then pct = MENU_SCALE_MIN_PERCENT
-        elseif pct > MENU_SCALE_MAX_PERCENT then pct = MENU_SCALE_MAX_PERCENT end
+        elseif pct > top then pct = top end
         return floor((pct / MENU_SCALE_STEP_PERCENT) + 0.5) * MENU_SCALE_STEP_PERCENT
     end
     local function UpdateVisual(value)
@@ -370,30 +372,37 @@ local function InstallMenuScaleControl(f)
         Refresh()
         return true
     end
+    -- The drag moves the value from where the press began, one step per MENU_SCALE_DRAG_STEP_PX of screen: the bar is
+    -- ~90 px for the whole range, so following the cursor's place on it jumped ~2 % per pixel.
+    local dragStartX, dragStartValue
+    local function CursorX()
+        if not GetCursorPosition then return nil end
+        local uiScale = UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1
+        if not uiScale or uiScale == 0 then uiScale = 1 end
+        return (tonumber((GetCursorPosition())) or 0) / uiScale
+    end
     local function SetValueFromCursor()
-        if not (GetCursorPosition and slider.GetLeft and slider.GetWidth) then return end
-        local left, width = slider:GetLeft(), slider:GetWidth()
-        if not left or not width or width <= 0 then return end
-        local cursorX = GetCursorPosition()
-        local effectiveScale = slider.GetEffectiveScale and slider:GetEffectiveScale() or 1
-        if not effectiveScale or effectiveScale == 0 then effectiveScale = 1 end
-        local fraction = ((cursorX / effectiveScale) - left) / width
-        if fraction < 0 then fraction = 0 elseif fraction > 1 then fraction = 1 end
-        local target = Percent(MENU_SCALE_MIN_PERCENT + ((MENU_SCALE_MAX_PERCENT - MENU_SCALE_MIN_PERCENT) * fraction))
+        local x = CursorX()
+        if not (x and dragStartX) then return end
+        local steps = (x - dragStartX) / MENU_SCALE_DRAG_STEP_PX
+        steps = steps >= 0 and floor(steps) or -floor(-steps)
+        local target = Percent(dragStartValue + steps * MENU_SCALE_STEP_PERCENT)
         if target ~= tonumber(slider:GetValue()) then slider:SetValue(target) end
     end
-    -- Same cursor-follow contract as W.Slider: the press keeps driving the
-    -- value until the button is released, not just on the down-click.
+    local function FinishDrag(self)
+        if not self._msuf2MenuScaleDragging then return end
+        SetValueFromCursor()
+        self._msuf2MenuScaleDragging = nil
+        self:SetScript("OnUpdate", nil)
+        Commit(self:GetValue())
+    end
     local function FollowScaleCursor(self)
         if not self._msuf2MenuScaleDragging then
             self:SetScript("OnUpdate", nil)
             return
         end
         if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then
-            self._msuf2MenuScaleDragging = nil
-            self:SetScript("OnUpdate", nil)
-            Commit(self:GetValue())
-            return
+            return FinishDrag(self)
         end
         SetValueFromCursor()
     end
@@ -403,15 +412,15 @@ local function InstallMenuScaleControl(f)
     end)
     slider:SetScript("OnMouseDown", function(self, button)
         if button and button ~= "LeftButton" then return end
+        -- A native track click may already have moved the thumb. Start from the applied percentage.
+        Refresh()
         self._msuf2MenuScaleDragging = true
-        SetValueFromCursor()
+        dragStartX, dragStartValue = CursorX(), Percent(self:GetValue())
         self:SetScript("OnUpdate", FollowScaleCursor)
     end)
     slider:SetScript("OnMouseUp", function(self, button)
         if button and button ~= "LeftButton" then return end
-        self._msuf2MenuScaleDragging = nil
-        self:SetScript("OnUpdate", nil)
-        Commit(self:GetValue())
+        FinishDrag(self)
     end)
     local function OnScaleWheel(_, delta)
         if not delta or delta == 0 then return end
@@ -427,7 +436,7 @@ local function InstallMenuScaleControl(f)
         self:SetScript("OnUpdate", nil)
     end)
 
-    local tooltip = "Scales only the MSUF menu. Drag the bar or use the mouse wheel; changes apply immediately."
+    local tooltip = "Scales only the MSUF menu. Drag and release the slider, or scroll to adjust the size."
     M.AddTooltip(control, "MSUF Menu Scale", tooltip, { hook = true, owner = "ANCHOR_TOP" })
     M.AddTooltip(slider, "MSUF Menu Scale", tooltip, { hook = true, owner = "ANCHOR_TOP" })
     M.RegisterMenuChromeControl(slider, "window.menu-scale", "MSUF Menu Scale", "setting", {
@@ -865,7 +874,7 @@ local function BuildWindowToolbar(state)
         if scoped then return scoped end
         -- The breadcrumb only names the page; the group editor's reset reaches every group scope.
         if key == "gf_editor" then
-            return M.Tr("Resets every group (Party, Raid, Mythic Raid, Priority) after you confirm and keeps your Priority pins.")
+            return M.Tr(M.GroupEditor.ResetAllTip[2])
         end
         if key == "profiles" then
             return M.Tr("Resets the entire active profile to the MSUF defaults after you confirm. This cannot be undone.")
@@ -891,7 +900,8 @@ local function BuildWindowToolbar(state)
     })
     local function RefreshToolbarPageReset()
         local key = M.activeKey
-        local shown = key and M.PageHasReset and M.PageHasReset(key)
+        local editor = key == "gf_editor" and M.cache[key] and M.cache[key].editorUI
+        local shown = key and not (editor and editor.homes) and M.PageHasReset and M.PageHasReset(key)
         toolbarReset:SetShown(shown and true or false)
         if toolbarReset.SetEnabled then toolbarReset:SetEnabled(shown and true or false) end
         local label = ToolbarResetLabel()
