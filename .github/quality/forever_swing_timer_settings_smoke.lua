@@ -289,7 +289,13 @@ assert(swing.Set("ranged","enabled",true))
 assert(ranged:IsShown())
 -- Native Forever range can be unavailable with a valid idle target.
 assert(swing.Set("ranged","reachOpacity",25))
+swing.SetTargetRangeChecks(true, true)
+assert(nativeRangeChecks[0] and nativeRangeChecks[2] and not nativeRangeChecks[1], "target-only range checks")
+swing.Apply()
+assert(nativeRangeChecks[0] and nativeRangeChecks[2], "a bar refresh must preserve target checks")
 assert(swing.Set("ranged","reachCheck",true))
+swing.SetTargetRangeChecks(false, false)
+assert(not nativeRangeChecks[0] and nativeRangeChecks[2], "the active ranged bar retains its check")
 assert(nativeRangeChecks[2] and ranged.alpha == 0.25 and ranged.Time.text == "0.0",
     "an idle ranged bar fades when the equipped Shoot spell is out of range")
 assert(rangeTicker and not rangeTicker.cancelled, "track movement with an unknown native swing range")
@@ -746,6 +752,11 @@ local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local menuCombatLocked = false
 local mw = World.Open(root, "Forever", { clientScriptBindings = true, nativeButtonLifecycle = true,
     beforeOptions = function(world)
+        local requireCore = world.core.Require
+        world.core.Require = function(name, ...)
+            assert(name ~= "MSUF_NormalizeProfileDefaults", "Swing defaults must remain owned by SwingTimer")
+            return requireCore(name, ...)
+        end
         local create = world.core.SwingTimer.CreateMenuPreview
         swing.CreateMenuPreview = function(parent, hand)
             local sample = create(parent, hand)
@@ -759,6 +770,7 @@ local M = mw.M
 M.StatusBarTextureItems = ns.UI.StatusBarTextureItems
 assert(swing.SetEnabled(false))
 mw.env.MSUF_DB.swingTimers = _G.MSUF_DB.swingTimers
+M.Widgets.Color = function() error("inline swing color widgets must not be allocated") end
 assert(M.Open("swingtimers"))
 mw:RunTimers()
 local editor = assert(M.cache.swingtimers.editorUI)
@@ -773,6 +785,19 @@ local function SelectHand(hand)
     assert(editor:SetScope(hand))
     swingPreview.Paint()
 end
+local function CheckColorHomes(hand)
+    local counts = { Bar = 0, Background = 0, Border = 0, Time = 0, ["Out of range"] = 0, ["Next swing"] = 0 }
+    for _, part in ipairs(editor.parts) do
+        for _, row in ipairs(part.settings) do
+            if M.Widgets.IsDetailColor(row) then
+                counts[part.key] = assert(counts[part.key], "unexpected swing color in " .. part.key) + 1
+            end
+        end
+    end
+    assert(counts.Bar == 1 and counts.Background == 1 and counts.Border == 1, hand .. " must have exactly three appearance colors")
+    assert(counts.Time == 1 and counts["Out of range"] == 1, hand .. " must have one text and one range color")
+    assert(counts["Next swing"] == (hand == "main" and 5 or 0), hand .. " cue color count")
+end
 local function Control(hand, key)
     local path = hand and "swingTimers." .. hand .. "." .. key or "swingTimers.enabled"
     for _, part in ipairs(editor.parts) do
@@ -780,20 +805,25 @@ local function Control(hand, key)
             if setting.savedKey == path then
                 assert(editor:Reveal(editor.scope, part.key, setting), path)
                 local dots = editor.colorDots and editor.colorDots[setting]
-                if dots then
-                    -- Detail colors sit behind the part's color dots: the picker target carries the write.
-                    assert(dots:IsVisible() and not editor.unitEditorWidgets[setting.key], path)
-                    if not dots:IsEnabled() then
-                        -- Greyed dots (the color waits for a switch) say why; the color's spec still saves it.
-                        assert(type(dots.reason) == "string" and dots.reason ~= "", path .. " greyed dots give no reason")
-                        local access = assert(M.EditorSpecs.RowAccess(setting, editor.scope), path)
-                        return { get = access.get, set = access.set, widget = dots, label = setting.label }
+                if M.Widgets.IsDetailColor(setting) then
+                    assert(dots and dots:IsVisible() and dots:IsEnabled() and not editor.unitEditorWidgets[setting.key], path)
+                    local open, owners, initial = M.Widgets.OpenColorContextPicker
+                    M.Widgets.OpenColorContextPicker = function(_, items, _, selected) owners, initial = items, selected end
+                    dots:Click("LeftButton")
+                    M.Widgets.OpenColorContextPicker = open
+                    assert(owners and initial and initial._msuf2ColorLabel == setting.label, "wrong picker owner " .. path)
+                    -- Appearance now spans three homes, one owner each. The four attack colors share the common cue's dots.
+                    local cue = key:match("^nextSwingColor")
+                    assert(#owners == (cue and 5 or 1), "wrong color owner count " .. path)
+                    if cue then
+                        assert(owners[1]._msuf2ColorLabel == "Next-swing cue color" and owners[3]._msuf2ColorLabel:find("Cleave", 1, true))
                     end
-                    for _, source in ipairs(dots.dots.sources) do
-                        for _, target in ipairs((source.targets())) do
-                            if target.label == setting.label then
-                                return { get = target.getRGB, set = target.setRGB, widget = dots, label = setting.label }
-                            end
+                    assert(#dots.dots.sources == 1, "extra color source " .. path)
+                    local targets = dots.dots.sources[1].targets()
+                    assert(#targets == #owners, "picker lost a color " .. path)
+                    for i, target in ipairs(targets) do
+                        if owners[i] == initial and target.label == setting.label then
+                            return { get = target.getRGB, set = target.setRGB, widget = dots, label = setting.label }
                         end
                     end
                     error("no picker target " .. path)
@@ -886,6 +916,18 @@ assert(copySelf == copyButton and copyMouse == "RightButton" and copyDown == tru
     "minimal current native action lost owner, inputs, returns or separate hook")
 for _,hand in ipairs({"main","off","ranged"}) do
     SelectHand(hand)
+    CheckColorHomes(hand)
+    local reach = Control(hand, "reachCheck")
+    local was = reach.get()
+    if not was then
+        local part = editor.partByKey["Out of range"]
+        local row
+        for _, setting in ipairs(part.settings) do if M.Widgets.IsDetailColor(setting) then row = setting end end
+        assert(editor:Reveal(hand, part.key, row))
+        local dots = assert(editor.colorDots[row])
+        assert(dots:IsVisible() and not dots:IsEnabled() and type(dots.reason) == "string" and dots.reason ~= "", hand .. " grey dots give no reason")
+        reach.set(true)
+    end
     local color = Control(hand, "color")
     color.set(.2,.4,.6)
     assert(swing.Get(hand,"color")[2]==.4 and color.get()==.2, "bar color roundtrip")
@@ -894,6 +936,7 @@ for _,hand in ipairs({"main","off","ranged"}) do
         swatch.set(.2, .4, .6)
         assert(swing.Get(hand, key)[2] == .4 and swatch.get() == .2, hand .. " " .. key)
     end
+    if not was then reach.set(false) end
     local texture = Control(hand, "texture")
     for _,item in ipairs(texture.values()) do
         assert(item.value==item.texturePreview, "selected texture is the exact preview asset")

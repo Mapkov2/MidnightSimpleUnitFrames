@@ -7,7 +7,7 @@ local FIRST_RETRY_WINDOW = .3
 local ALL_RETRIES_WINDOW = 2
 
 local function NewTarget(playerClass, known)
-    local state = { reads = 0, targetReads = 0, registered = {}, attackable = true, interacts = 0, swings = 0 }
+    local state = { reads = 0, targetReads = 0, registered = {}, hands = {}, units = {}, attackable = true, interacts = 0, swings = 0 }
     local world = World.New(root, {
         flavor = flavor,
         playerClass = playerClass,
@@ -16,11 +16,16 @@ local function NewTarget(playerClass, known)
             env.UnitCanAssist = function() return not state.attackable end
             env.UnitCanAttack = function() return state.attackable end
             env.C_Spell.GetOverrideSpell = function(id)
-                if state.override and id == 2974 then return state.override end
+                if state.override and id == (state.base or 2974) then return state.override end
+            end
+            env.C_SwingTimer.EnableRangeCheck = function(hand, on)
+                state.hands[hand] = on and true or nil
             end
             env.C_SwingTimer.IsTargetWithinSwingRange = function(hand)
-                assert(hand == env.Enum.PlayerSwingType.MainHand)
+                assert(forever, "native swing query outside Forever")
                 state.swings = state.swings + 1
+                if hand == env.Enum.PlayerSwingType.Ranged then return state.ranged end
+                assert(hand == env.Enum.PlayerSwingType.MainHand)
                 return state.swing
             end
             env.InCombatLockdown = function() return sim.combat end
@@ -30,7 +35,10 @@ local function NewTarget(playerClass, known)
                 state.interacts = state.interacts + 1
                 return state.near
             end
-            env.UnitInRange = function() return false, false end
+            env.UnitInRange = function(unit)
+                if state.group ~= nil then return state.group, true end
+                return false, false
+            end
             env.C_SpellBook.IsSpellKnownOrInSpellBook = function(id) return known[id] == true end
             env.C_Spell.EnableSpellRangeCheck = function(id, enable)
                 state.registered[id] = enable and true or nil
@@ -43,6 +51,7 @@ local function NewTarget(playerClass, known)
                 if state.targetArgCount == 0 or state.targetArg == "target" then
                     state.targetReads = state.targetReads + 1
                 end
+                if state.units[state.targetArg] then return state.units[state.targetArg][id] end
                 if type(state.result) == "table" then return state.result[id] end
                 return state.result
             end
@@ -121,7 +130,10 @@ local function Hunter()
     assert(world.core.UF.Range.RegisterFrame(frame, frame.MSUFSpec))
     assert(state.reads == reads and frame:GetAlpha() == OUT_ALPHA,
         "reapplying settings to the same target must preserve the checked range")
-    if not forever then return end
+    if not forever then
+        assert(not next(state.hands) and state.swings == 0, "no weapon changes on Mainline")
+        return
+    end
 
     reads = Acquire(world, state, nil)
     previousArms, previousCancels = arms, cancels
@@ -358,6 +370,10 @@ local function Overrides()
     assert(state.registered[2974] and not state.registered[14267] and frame:GetAlpha() == 1, "restore base spell")
 end
 
+local function SwingEvent(world, hand, value, checked)
+    world.base:FireEvent("PLAYER_SWING_RANGE_UPDATE", hand, value, checked)
+end
+
 local function CombatEdge()
     local world, frame, state = NewTarget("HUNTER", { [75] = true })
     Acquire(world, state, false)
@@ -382,6 +398,11 @@ local function CombatEdge()
     world.base:FireEvent("SPELL_RANGE_CHECK_UPDATE", 75, state.swing, true)
     world.base:FireEvent("SPELL_RANGE_CHECK_UPDATE", 75, true, state.swing)
     world.base:FireEvent("SPELL_RANGE_CHECK_UPDATE", world.Secrets.New("number"), true, true)
+    state.ranged = state.swing
+    SwingEvent(world, world.env.Enum.PlayerSwingType.Ranged, state.ranged, true)
+    SwingEvent(world, world.env.Enum.PlayerSwingType.MainHand, true, state.swing)
+    SwingEvent(world, world.Secrets.New("number"), true, true)
+    Acquire(world, state, false)
     local violations = stop()
     assert(#violations == 0, table.concat(violations, "\n"))
     assert(frame:GetAlpha() == OUT_ALPHA, "secret swing must not override a measured miss")
@@ -412,36 +433,255 @@ local function Unrelated()
     assert(state.reads == reads and frame:GetAlpha() == OUT_ALPHA, "learning a friendly spell must preserve Shadow Bolt")
 end
 
-local function Overlap()
-    local known = { [75] = true, [14267] = true, [2974] = true, [1513] = true, [14326] = true }
+local function NativeHunter()
+    local known = { [75] = true, [2973] = true, [1513] = true, [14326] = true }
     local world, frame, state = NewTarget("HUNTER", known)
+    local hands = world.env.Enum.PlayerSwingType
     world.combat = true
-    Acquire(world, state, { [75] = false, [14267] = false, [14326] = true })
-    assert(frame:GetAlpha() == 1 and not state.registered[2974] and not state.registered[1513], "highest short-range ranks")
-    RangeEvent(world, frame, 14326, false, OUT_ALPHA, false)
-    RangeEvent(world, frame, 14267, true, 1)
+    state.swing, state.ranged = false, false
+    Acquire(world, state, { [75] = false, [2973] = true, [14326] = true })
+    assert(frame:GetAlpha() == OUT_ALPHA, "next-swing or creature-only spells cannot pin a distant Hunter target")
+    assert(state.hands[hands.MainHand] and state.hands[hands.Ranged] and not state.hands[hands.OffHand])
+    assert(not state.registered[2973] and not state.registered[14326] and not state.registered[1513])
+    RangeEvent(world, frame, 75, true, OUT_ALPHA)
+    local reads = state.reads
+    state.ranged = true
+    SwingEvent(world, hands.Ranged, true, true)
+    assert(frame:GetAlpha() == 1, "ranged attack enters reach")
     RangeEvent(world, frame, 75, false, 1)
-    RangeEvent(world, frame, 14267, false, OUT_ALPHA)
-    known[19503] = true
-    state.result[19503] = true
+    state.ranged = false
+    SwingEvent(world, hands.Ranged, false, true)
+    assert(frame:GetAlpha() == OUT_ALPHA, "ranged attack exits reach")
+    state.swing = true
+    SwingEvent(world, hands.MainHand, true, true)
+    assert(frame:GetAlpha() == 1, "entering melee works without a melee spell")
+    state.swing = false
+    SwingEvent(world, hands.MainHand, false, true)
+    assert(frame:GetAlpha() == OUT_ALPHA and state.reads == reads, "native changes need no extra spell reads")
+    state.ranged = true
+    state.hands[hands.Ranged] = nil
+    world.base:FireEvent("PLAYER_EQUIPMENT_CHANGED", 18, true)
+    world:Advance(.1)
+    assert(state.hands[hands.Ranged], "rearm after losing the shared check on a weapon change")
+    state.hands[hands.MainHand] = nil
+    world.base:FireEvent("CVAR_UPDATE", "showSwingTimer", "0")
+    world:Advance(.1)
+    assert(state.hands[hands.MainHand], "rearm after Blizzard drops its checks")
+    assert(frame:GetAlpha() == 1, "equipping a ranged weapon refreshes reach")
+    state.ranged = false
+    world.base:FireEvent("PLAYER_STARTED_MOVING")
+    world.base:FireEvent("PLAYER_STOPPED_MOVING")
+    assert(frame:GetAlpha() == OUT_ALPHA, "movement must recover a missed range event")
+    world.dead.target = true
+    world.base:FireEvent("UNIT_FLAGS", "target")
+    RangeEvent(world, frame, 75, false, 1)
+    assert(not next(state.hands), "death without retargeting releases weapon checks")
+    world.dead.target = false
+    world.base:FireEvent("UNIT_FLAGS", "target")
+    assert(state.hands[hands.Ranged] and frame:GetAlpha() == OUT_ALPHA, "revival without retargeting")
+    state.ranged = nil
+    Acquire(world, state, true)
+    assert(frame:GetAlpha() == 1, "Auto Shot covers unavailable native range")
+    state.result = false
+    world.base:FireEvent("PLAYER_STOPPED_MOVING")
+    assert(frame:GetAlpha() == OUT_ALPHA, "settling rechecks the spell fallback if a range event went missing")
+    known[14267], known[2974] = true, true
     world.base:FireEvent("SPELLS_CHANGED")
-    assert(frame:GetAlpha() == 1 and state.registered[19503] and not state.registered[14326], "Scatter Shot covers the gap")
+    assert(state.registered[14267] and not state.registered[2974], "highest learned Wing Clip")
+    state.ranged = false
+    Acquire(world, state, { [75] = true, [14267] = true })
+    assert(frame:GetAlpha() == OUT_ALPHA, "checked native misses beat stale shot and melee positives")
+    state.swing = nil
+    Acquire(world, state, { [75] = false, [14267] = true })
+    assert(frame:GetAlpha() == 1, "Wing Clip can cover unknown melee")
+    known[19503] = true
+    state.swing, state.result[19503] = false, true
+    world.base:FireEvent("SPELLS_CHANGED")
+    assert(frame:GetAlpha() == 1 and state.registered[19503] and not state.registered[14267], "Scatter Shot covers the gap")
     frame:Hide()
     world:Advance(.1)
-    assert(not next(state.registered), "hidden target must drop range subscriptions")
+    assert(not next(state.registered) and not next(state.hands), "hidden target must drop range subscriptions")
+    frame:Show()
+    world:Advance(.1)
+    assert(state.hands[hands.Ranged] and state.hands[hands.MainHand])
+    world.exists.target = false
+    world.base:FireEvent("PLAYER_TARGET_CHANGED")
+    assert(not next(state.hands) and frame:GetAlpha() == 1, "clear old target checks")
+    assert(#world.errors == 0, table.concat(world.errors, "\n"))
+end
+
+local function CasterOverride()
+    local world, frame, state = NewTarget("MAGE", { [116] = true, [1459] = true })
+    state.base, state.override = 116, 10181
+    world.base:FireEvent("SPELLS_CHANGED")
+    Acquire(world, state, { [10181] = true, [1459] = false })
+    assert(state.registered[10181] and not state.registered[116], "only effective Frostbolt may be armed")
+    RangeEvent(world, frame, 10181, false, OUT_ALPHA)
+    local reads = state.reads
+    state.result[10181] = false
+    RangeEvent(world, frame, 10181, false, 1, false)
+    RangeEvent(world, frame, 10181, false, 1, false)
+    world:Advance(FIRST_RETRY_WINDOW)
+    assert(state.reads == reads + 1 and frame:GetAlpha() == OUT_ALPHA, "recover when a primary becomes unchecked")
+    RangeEvent(world, frame, 1459, true, OUT_ALPHA)
+    Acquire(world, state, { [1459] = false })
+    state.result[10181] = false
+    world:Advance(FIRST_RETRY_WINDOW)
+    assert(frame:GetAlpha() == OUT_ALPHA, "friendly checks must not cancel recovery on an enemy")
+    state.swing = true
+    Acquire(world, state, {})
+    state.result[10181], state.swing = false, false
+    SwingEvent(world, world.env.Enum.PlayerSwingType.MainHand, false, true)
+    world:Advance(FIRST_RETRY_WINDOW)
+    assert(frame:GetAlpha() == OUT_ALPHA, "short reach must not lose pending spell recovery")
+    state.override = nil
+    state.result[116] = true
+    world.base:FireEvent("SPELLS_CHANGED")
+    assert(state.registered[116] and not state.registered[10181] and frame:GetAlpha() == 1, "restore caster base")
+    RangeEvent(world, frame, 10181, false, 1)
+    assert(#world.errors == 0, table.concat(world.errors, "\n"))
+end
+
+local function UnitSpellChecks()
+    for _, row in ipairs({ { "WARRIOR", 11578, 355 }, { "WARLOCK", 11660, 686 } }) do
+        local class, primary, second = unpack(row)
+        local world, frame, state = NewTarget(class, { [primary] = true, [second] = true })
+        local uf = world.core.UF
+        local boss = world.env.CreateFrame("Button", nil, world.env.UIParent)
+        boss.MSUFUnitKey, boss.MSUFSpec = "boss1", frame.MSUFSpec
+        world.combat, world.exists.boss1, uf.frames.boss1 = true, true, boss
+        state.swing, state.ranged = true, true
+        state.units.boss1 = { [primary] = true, [second] = false }
+        assert(uf.Range.RegisterFrame(boss, boss.MSUFSpec))
+        assert(boss:GetAlpha() == 1 and state.targetArg == "boss1", "use highest known rank on a boss")
+        state.units.boss1 = { [primary] = false, [second] = false }
+        uf.Range.Refresh("boss1")
+        assert(boss:GetAlpha() == OUT_ALPHA, "a boss is not the target")
+        state.units.boss1[second] = true
+        uf.Range.Refresh("boss1")
+        assert(boss:GetAlpha() == (class == "WARRIOR" and 1 or OUT_ALPHA), "only a close check covers minimum range")
+        assert(#world.errors == 0, table.concat(world.errors, "\n"))
+    end
+end
+
+local function MissingPrimary()
+    local world, frame, state = NewTarget("HUNTER", { [75] = true, [2974] = true })
+    world.combat = true
+    state.swing = false
+    local reads = Acquire(world, state, { [2974] = true })
+    state.result[75] = false
+    world:Advance(FIRST_RETRY_WINDOW)
+    assert(state.reads == reads + 2 and frame:GetAlpha() == OUT_ALPHA, "stale Wing Clip blocked Auto Shot retry")
+    reads = Acquire(world, state, {})
+    RangeEvent(world, frame, 2974, true, 1)
+    state.result[75] = false
+    world:Advance(FIRST_RETRY_WINDOW)
+    assert(state.reads == reads + 2 and frame:GetAlpha() == OUT_ALPHA, "melee event canceled Auto Shot recovery")
+    state.ranged = false
+    reads = Acquire(world, state, {})
+    world:Advance(ALL_RETRIES_WINDOW)
+    assert(frame:GetAlpha() == OUT_ALPHA and state.reads == reads, "native ranged result needs no spell retry")
+end
+
+local function GroupRange()
+    local world, frame, state = NewTarget("MAGE", { [116] = true, [1459] = true })
+    state.swing = false
+    Acquire(world, state, false)
+    state.attackable, state.group = false, true
+    Acquire(world, state, {})
+    RangeEvent(world, frame, 116, false, 1)
+    state.group = false
+    world.base:FireEvent("UNIT_IN_RANGE_UPDATE", "target", false)
+    RangeEvent(world, frame, 1459, true, OUT_ALPHA)
+    assert(not next(state.hands) and #world.errors == 0, "friendly group range is authoritative")
+end
+
+local function OtherUnits()
+    local world, target, state = NewTarget("HUNTER", { [75] = true, [2974] = true, [2973] = true })
+    local uf = world.core.UF
+    world.combat = true
+    state.ranged, state.swing = true, false
+    Acquire(world, state, true)
+    local before = state.swings
+    for _, unit in ipairs({ "focus", "targettarget", "focustarget", "pettarget", "boss1", "boss2", "boss3", "boss4", "boss5" }) do
+        local frame = world.env.CreateFrame("Button", nil, world.env.UIParent)
+        frame.MSUFUnitKey = unit
+        frame.MSUFSpec = { alpha = target.MSUFSpec.alpha, range = { active = true, alpha = OUT_ALPHA, updateRate = 4 } }
+        world.exists[unit], uf.frames[unit] = true, frame
+        state.units[unit] = { [75] = false, [2974] = false, [2973] = true }
+        assert(uf.Range.RegisterFrame(frame, frame.MSUFSpec))
+        assert(state.targetArg == unit and frame:GetAlpha() == OUT_ALPHA, unit .. " must check its own distance")
+        state.units[unit][2974] = true
+        assert(uf.Range.RegisterFrame(frame, frame.MSUFSpec))
+        assert(frame:GetAlpha() == 1, unit .. " should stay visible in melee")
+    end
+    assert(state.swings == before, "no target-only swing reads for other units")
+    state.units.boss1[2974] = false
+    world:Advance(.35)
+    assert(uf.frames.boss1:GetAlpha() == OUT_ALPHA and uf.frames.boss2:GetAlpha() == 1, "boss poll isolation")
+    state.units.targettarget[2974] = false
+    world.base:FireEvent("UNIT_TARGET", "target")
+    assert(uf.frames.targettarget:GetAlpha() == OUT_ALPHA and target:GetAlpha() == 1, "ToT replacement")
+    state.units.focus[2974] = false
+    world.base:FireEvent("PLAYER_FOCUS_CHANGED")
+    assert(uf.frames.focus:GetAlpha() == OUT_ALPHA and uf.frames.focustarget:GetAlpha() == 1, "focus replacement")
+    uf.Range.UnregisterFrame(target)
+    assert(not next(state.hands), "boss-only consumers do not hold the target checks")
+    assert(#world.errors == 0, table.concat(world.errors, "\n"))
+end
+
+local function ClassRanges()
+    local spells = { WARRIOR = 11578, ROGUE = 2094, MAGE = 116, WARLOCK = 11660,
+        SHAMAN = 403, PRIEST = 585, PALADIN = 20271, DRUID = 5176 }
+    for class, id in pairs(spells) do
+        local world, frame, state = NewTarget(class, { [id] = true })
+        local hand = world.env.Enum.PlayerSwingType.MainHand
+        world.combat = true
+        state.swing, state.ranged = false, true
+        Acquire(world, state, false)
+        assert(state.registered[id] and frame:GetAlpha() == OUT_ALPHA, class .. " must check class reach")
+        assert(state.hands[hand] and not state.hands[world.env.Enum.PlayerSwingType.Ranged], class)
+        RangeEvent(world, frame, id, true, 1)
+        RangeEvent(world, frame, id, false, OUT_ALPHA)
+        state.swing = true
+        SwingEvent(world, hand, true, true)
+        assert(frame:GetAlpha() == 1, class .. " native melee")
+        state.swing = false
+        SwingEvent(world, hand, false, true)
+        assert(frame:GetAlpha() == OUT_ALPHA, class .. " leaving melee")
+        assert(#world.errors == 0, table.concat(world.errors, "\n"))
+    end
+    for _, class in ipairs({ "WARRIOR", "ROGUE", "HUNTER" }) do
+        local world, frame, state = NewTarget(class, { [78] = true, [2973] = true })
+        state.swing, state.ranged = false, false
+        Acquire(world, state, true)
+        assert(frame:GetAlpha() == OUT_ALPHA and not next(state.registered), class .. " without class probes")
+        state.swing = true
+        SwingEvent(world, world.env.Enum.PlayerSwingType.MainHand, true, true)
+        assert(frame:GetAlpha() == 1, class .. " no-spell native update")
+        state.attackable = false
+        Acquire(world, state, nil)
+        assert(not next(state.hands) and frame:GetAlpha() == 1, "friendly target releases weapon checks")
+    end
 end
 
 if forever then
+    MissingPrimary()
+    GroupRange()
+    CasterOverride()
+    NativeHunter()
     Overrides()
     CombatEdge()
     Recovery()
     Unrelated()
-    Overlap()
+    UnitSpellChecks()
+    OtherUnits()
+    ClassRanges()
 end
 Warrior()
 MinimumRange("WARRIOR", 100, 772)
 MinimumRange("HUNTER", 75, 2974)
-MinimumRange("HUNTER", 75, 2973)
+if not forever then MinimumRange("HUNTER", 75, 2973) end
 
 Hunter()
 Warlock()

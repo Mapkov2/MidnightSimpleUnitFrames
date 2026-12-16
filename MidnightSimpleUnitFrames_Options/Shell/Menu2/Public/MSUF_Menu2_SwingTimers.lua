@@ -140,6 +140,8 @@ local function ChooseColors(hand, value)
     local _, mine = Colors(hand)
     for _, choice in ipairs(palettes) do
         if choice.value == value then
+            -- "My colors" with nothing remembered are the colors in use, as its tile shows them.
+            if not choice.color and not mine.color then return end
             local source = choice.color and choice or mine
             for i = 1, 3 do
                 local key = COLORS[i][1]
