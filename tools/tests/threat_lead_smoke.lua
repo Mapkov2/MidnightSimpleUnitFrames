@@ -4,6 +4,34 @@ local path = "MidnightSimpleUnitFrames/Game/Shared/UnitFrames/MSUF_UF_ThreatText
 local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
 local Fixture = dofile(root .. "/tools/tests/require_fixture.lua")
 Secrets.Install()
+local function Run(clamps)
+local zero, low, minimum = Secrets.New(), Secrets.New(), Secrets.New()
+local created = 0
+function CreateFrame(kind)
+    if kind == "Frame" then return { RegisterEvent = function() end, SetScript = function() end } end
+    assert(kind == "StatusBar" and created == 0, "reuse the lead bar across updates")
+    created = created + 1
+    local bar = {}
+    function bar:Hide() self.hidden = true end
+    function bar:SetMinMaxValues(lo, hi) assert(self.hidden and lo == 100 and hi > 1251) end
+    function bar:SetValue(value)
+        if clamps and (rawequal(value, zero) or rawequal(value, low)) then
+            self.value = minimum
+        elseif clamps and not issecretvalue(value) and value < 100 then
+            self.value = 100
+        else
+            self.value = value
+        end
+    end
+    function bar:GetValue() return self.value end
+    return bar
+end
+local grouped, pet = true, false
+function IsInGroup() return grouped end
+function UnitExists(unit)
+    if unit == "pet" then return pet end
+    return true
+end
 
 local tank, scaled, lead, state = true, 100, 354.8, 3
 local reads, leads, states, writes = 0, 0, 0, 0
@@ -25,7 +53,10 @@ function UnitThreatSituation(unit, mob)
     return state
 end
 C_StringUtil = {
-    TruncateWhenZero = function(value) return value end,
+    TruncateWhenZero = function(value)
+        if rawequal(value, zero) then return "" end
+        return value
+    end,
     WrapString = function(value, prefix, suffix)
         assert(prefix == nil and suffix == "%")
         return value
@@ -113,6 +144,33 @@ update(frame)
 assert(rawequal(fs.text, lead) and fs._msufThreatValue == nil and states == before + 1)
 assert(fs._msufThreatColorStep == 100)
 assert(plate._msufThreatSample.text == "1000%" and rawequal(plate.value, lead))
+local restrictedLead = lead
+grouped, lead = false, zero
+update(frame)
+local fallback = scaled
+if clamps then fallback = minimum end
+assert(rawequal(fs.text, fallback) and rawequal(plate.value, fallback), "solo restricted zero blanked the tank")
+if clamps then
+    pet = true
+    update(frame)
+    assert(rawequal(fs.text, minimum), "idle pet blanked the tank")
+    grouped, pet, lead = true, false, low
+    update(frame)
+    assert(rawequal(fs.text, minimum) and rawequal(plate.value, minimum), "low restricted lead in a group")
+    grouped, lead = false, restrictedLead
+    update(frame)
+    assert(rawequal(fs.text, lead), "solo tank lost a valid restricted lead")
+end
+pet, lead = true, restrictedLead
+update(frame)
+assert(rawequal(fs.text, lead), "solo tank with a pet lost restricted lead")
+pet, lead = Secrets.New("boolean"), zero
+update(frame)
+assert(rawequal(fs.text, fallback), "unknown pet presence must not be used as a boolean")
+pet, lead = false, 214
+update(frame)
+assert(fs.text == "214%", "a readable lead is valid even while solo")
+grouped, lead = true, restrictedLead
 state, status.threat.colorCurve = 2, false
 update(frame)
 assert(rawequal(fs.text, lead))
@@ -131,4 +189,8 @@ update(frame)
 assert(fs.text == "214%")
 local violations = stop()
 assert(#violations == 0, table.concat(violations, "\n"))
+assert(created == 1)
+end
+Run(true)
+Run(false)
 print("threat_lead_smoke: ok")
