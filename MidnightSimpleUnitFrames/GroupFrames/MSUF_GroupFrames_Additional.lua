@@ -2,8 +2,8 @@
 --- Extra blocks of a group scope: the party members' targets, group pets,
 --- allied boss units and healer mana bars. The first three are small secure
 --- buttons outside the group headers; the mana bars are plain rows. With
---- "Attach to member frames" the targets are instead the target bars nested in
---- the party header's member buttons (MSUF_GroupFrames_Additional.xml).
+--- "Attach to member frames", ApplyAttached creates each target as a child
+--- of its party member button outside combat.
 ---
 --- Protected writes (attributes, unit watches, state drivers, points and the
 --- visibility of secure buttons and their holders) only happen out of combat; a
@@ -338,7 +338,7 @@ local function SyncTargetTicker()
 end
 local AttachedShown = SyncTargetTicker
 local AttachedHidden = SyncTargetTicker
--- The XML template names this function as its OnLoad handler. Its regions sit
+-- The XML template's OnLoad; ApplyAttached calls it for member target bars. Its regions sit
 -- on the health bar under parentKeys; the painters use them from the button.
 function GF.AdditionalUnitOnLoad(button)
     local health = button.Health
@@ -660,6 +660,8 @@ local function SuspendButtons(list)
         button.unit = nil
     end
 end
+local CHILD_KEYS = {}
+for i = 1, 40 do CHILD_KEYS[i] = "child" .. i end
 local attachOn, attachPlayer = false, false
 -- The secure side already shows the member's unit plus "target" (useparent-unit); the painters and the identity event
 -- follow the same member. The own row waits for "Include your own target"; its unit watch cannot change in combat, so
@@ -696,6 +698,23 @@ local function ApplyAttached(kind, conf, on)
         return
     end
     attachOn, attachPlayer = true, conf.targetsIncludePlayer == true
+    -- A secure roster update can create a member during lockdown. Its optional
+    -- target and all three click attributes belong to this out-of-combat pass.
+    local header = GF.headers and GF.headers.party
+    for i = 1, 40 do
+        local member = header and header:GetAttribute(CHILD_KEYS[i])
+        if not member then break end
+        if not member.MSUFTarget then
+            local bar = PixelLayoutRegion(CreateFrame("Button", nil, member, "MSUF_GroupMemberTargetTemplate"))
+            bar:Hide()
+            bar._msufMemberTarget = true
+            bar:SetAttribute("useparent-unit", true)
+            bar:SetAttribute("unitsuffix", "target")
+            bar:SetAttribute("type1", "target")
+            member.MSUFTarget = bar
+            GF.AdditionalUnitOnLoad(bar)
+        end
+    end
     local width, height, _, _, _, gap = Geometry(conf, "targets", 1)
     local side = AttachSide(conf)
     for i = 1, #attachedButtons do
@@ -760,8 +779,6 @@ local function PetHeader(key, name)
     end
     return header
 end
-local CHILD_KEYS = {}
-for i = 1, 40 do CHILD_KEYS[i] = "child" .. i end
 local function ClearPetHeader(header)
     if not header then return end
     header:Hide()

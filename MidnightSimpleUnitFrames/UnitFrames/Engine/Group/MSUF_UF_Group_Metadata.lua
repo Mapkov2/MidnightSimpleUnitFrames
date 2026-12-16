@@ -41,7 +41,8 @@ Metadata.MASK_COLOR = BuildNameSet({
   "StatusIndicators", "Prediction", "Alpha", "GroupVisuals", "GroupCornerIndicators",
   "Borders", "Portrait",
 })
-Metadata.MASK_BORDER = BuildNameSet({ "Borders", "GroupVisuals" })
+-- Power: its border takes the outline colour (Group_Config RefreshBorderDomain).
+Metadata.MASK_BORDER = BuildNameSet({ "Borders", "GroupVisuals", "Power" })
 Metadata.MASK_AGGRO = BuildNameSet({ "Borders", "GroupCornerIndicators" })
 Metadata.MASK_AURAS = BuildNameSet({ "Auras" })
 Metadata.MASK_VISUAL = BuildNameSet({

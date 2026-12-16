@@ -203,6 +203,13 @@ local MSUF = { MSUF_Auras3 = { MenuModel = {
     UnitEnabled = function(unit) return enabled[unit] == true end,
     SetUnitEnabled = function(unit, value) enabled[unit] = value; writes[#writes + 1] = unit end,
 } } }
+-- The enabler hands each unit to the aura model's sensor switch (Model_Auras EnsureUnitAuraSensor; every unit here shows a display).
+M.AurasParts = { EnsureUnitAuraSensor = function(unit)
+    local model = MSUF.MSUF_Auras3.MenuModel
+    if model.UnitEnabled(unit) then return false end
+    model.SetUnitEnabled(unit, true)
+    return true
+end }
 local function CurrentBarsScope() return scope end
 ]] .. dispelUnits .. "\n" .. supportedUnits .. scopeUnits .. ensureSensors .. [[
 return function(nextScope)
@@ -212,7 +219,7 @@ return function(nextScope)
 end
 ]], "Arena Dispel sensor harness")()
 AssertList(exerciseSensors("arena"), { "arena" }, "Arena-scoped Dispel sensor enable")
-AssertList(exerciseSensors("shared"), { "player", "target", "focus", "boss", "arena" },
+AssertList(exerciseSensors("shared"), { "player", "target", "focus", "pet", "boss", "arena" },
     "shared Dispel sensor enable")
 
 -- Aura Edit Mode popup ------------------------------------------------------

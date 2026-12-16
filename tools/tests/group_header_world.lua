@@ -367,6 +367,73 @@ function Harness.New(root, flavor, options)
         return nil
     end
 
+    -- options.xmlChildren: CreateFrame also builds what those templates declare, as the client does inside the
+    -- header's CreateFrame: inherited templates, the Health regions, nested parentKey buttons with their KeyValues
+    -- and Attributes, and each template's <OnLoad function>, which runs there as addon code (h.xmlOnLoads).
+    local xmlTemplates
+    local function XmlTemplates()
+        if xmlTemplates then return xmlTemplates end
+        xmlTemplates = {}
+        local file = assert(io.open(root .. "/MidnightSimpleUnitFrames/GroupFrames/MSUF_GroupFrames_Additional.xml", "rb"))
+        local xml = file:read("*a"):gsub("\r", "")
+        file:close()
+        for name, tag in xml:gmatch('\n  <Button name="([%w_]+)"([^>]-)/>') do
+            xmlTemplates[name] = { inherits = tag:match('inherits="([^"]+)"'), nested = {} }
+        end
+        for name, tag, body in xml:gmatch('\n  <Button name="([%w_]+)"([^>]-[^/])>(.-)\n  </Button>') do
+            local template = { inherits = tag:match('inherits="([^"]+)"'), nested = {} }
+            do
+                for open, inner in body:gmatch("<Button (parentKey=[^>]*)>(.-)</Button>") do
+                    local nested = { parentKey = open:match('parentKey="([%w_]+)"'), inherits = open:match('inherits="([^"]+)"'),
+                        hidden = open:find('hidden="true"', 1, true) ~= nil, values = {}, attributes = {} }
+                    for key, value, kind in inner:gmatch('<KeyValue key="([%w_]+)" value="([^"]*)" type="(%w+)"/>') do
+                        nested.values[key] = kind == "boolean" and value == "true" or value
+                    end
+                    for attribute in inner:gmatch("<Attribute%s[^>]*/>") do
+                        local value = attribute:match('value="([^"]*)"')
+                        if attribute:find('type="boolean"', 1, true) then value = value == "true" end
+                        nested.attributes[#nested.attributes + 1] = { attribute:match('name="([^"]+)"'), value }
+                    end
+                    template.nested[#template.nested + 1] = nested
+                end
+                local own = body:gsub("<Button parentKey=.-</Button>", "")
+                template.health = own:find('parentKey="Health"', 1, true) ~= nil
+                template.onLoad = own:match('<OnLoad function="([%w_]+)"')
+            end
+            xmlTemplates[name] = template
+        end
+        return xmlTemplates
+    end
+    h.xmlOnLoads = {}
+    local function BuildXml(frame, templates)
+        for name in tostring(templates or ""):gmatch("[^,%s]+") do
+            local template = XmlTemplates()[name]
+            if template then
+                BuildXml(frame, template.inherits)
+                if template.health and not frame.Health then
+                    frame.Health = widgets:CreateFrame("StatusBar", nil, frame)
+                    frame.Health.Background = frame.Health:CreateTexture()
+                    frame.Health.Name = frame.Health:CreateFontString()
+                end
+                for _, spec in ipairs(template.nested) do
+                    local nested = widgets:CreateFrame("Button", nil, frame, spec.inherits)
+                    nested.shown = not spec.hidden
+                    local clicks = TemplateClicks(spec.inherits)
+                    if clicks then nested.forClicks = { unpack(clicks) } end
+                    Protect(nested)
+                    for key, value in pairs(spec.values) do nested[key] = value end
+                    for _, pair in ipairs(spec.attributes) do nested:SetAttribute(pair[1], pair[2]) end
+                    frame[spec.parentKey] = nested
+                    BuildXml(nested, spec.inherits)
+                end
+                if template.onLoad then
+                    h.xmlOnLoads[#h.xmlOnLoads + 1] = { frame = frame, combat = env.InCombatLockdown() == true }
+                    RunInsecure(env[template.onLoad], frame)
+                end
+            end
+        end
+    end
+
     local function RunSnippet(code, owner)
         if type(code) ~= "string" then return end
         local chunk = assert(loadstring(code, "=initialConfigFunction"))
@@ -457,6 +524,7 @@ function Harness.New(root, flavor, options)
                     local clicks = TemplateClicks(attributes.template)
                     if clicks then child.forClicks = { unpack(clicks) } end
                     Protect(child)
+                    if options.xmlChildren then BuildXml(child, attributes.template) end
                     header[index] = child
                     if attributes.auraContainerTemplate then
                         child.AuraContainer = widgets:CreateFrame("AuraContainer", nil, child, attributes.auraContainerTemplate)
@@ -528,6 +596,15 @@ function Harness.New(root, flavor, options)
     env.CreateFrame = function(frameType, name, parent, template)
         if type(template) == "string" and template:find("SecureGroupHeaderTemplate", 1, true) then
             return NewHeader(frameType, name, parent, template)
+        end
+        if options.xmlChildren and template == "MSUF_GroupMemberTargetTemplate" then
+            Violation(parent, "CreateFrame member target")
+            local frame = createFrame(frameType, name, parent, template)
+            Protect(frame)
+            local clicks = TemplateClicks(template)
+            if clicks then frame.forClicks = { unpack(clicks) } end
+            BuildXml(frame, template)
+            return frame
         end
         if type(template) == "string" and template:find("Secure", 1, true) then
             local frame = createFrame(frameType, name, parent, template)
