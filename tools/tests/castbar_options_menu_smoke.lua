@@ -451,12 +451,19 @@ local function CheckEditorDetails()
             assert(ui:Reveal("player", "Castbar", mode))
             ui.unitEditorWidgets[mode.key]._msuf2OnValueChanged("CUSTOM")
             Settle()
-            assert(g.playerCastbarOverrideMode == "CUSTOM" and ColorRow():IsVisible() and M.EditorSpecs.RowAccess(color, "player").enabled(),
+            local dots = ColorRow()
+            assert(g.playerCastbarOverrideMode == "CUSTOM" and dots:IsVisible() and dots:IsEnabled() and M.EditorSpecs.RowAccess(color, "player").enabled(),
                 "mode changed but Custom color still waits for Custom color")
+            local old, opened, selected = M.Widgets.OpenColorContextPicker
+            M.Widgets.OpenColorContextPicker = function(_, items, _, owner) opened, selected = items, owner end
+            dots:Click("LeftButton")
+            M.Widgets.OpenColorContextPicker = old
+            assert(opened and #opened > 0 and selected and selected._msuf2ColorLabel == "Player cast override (all frames)",
+                "custom castbar color click missed the picker")
             assert(ui:Reveal("player", "Castbar", mode))
             ui.unitEditorWidgets[mode.key]._msuf2OnValueChanged("CLASS")
             Settle()
-            assert(not M.EditorSpecs.RowAccess(color, "player").enabled() and ColorRow())
+            assert(not M.EditorSpecs.RowAccess(color, "player").enabled() and not ColorRow().dots.offered[color], "Class mode still offers the Custom color")
         else
             dropdown._msuf2OnValueChanged("CUSTOM")
             Settle()

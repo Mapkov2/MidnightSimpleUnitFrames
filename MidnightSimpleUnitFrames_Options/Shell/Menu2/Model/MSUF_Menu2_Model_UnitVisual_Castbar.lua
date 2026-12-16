@@ -68,8 +68,9 @@ CASTBAR_BACKEND_VALUES[2].disabled = OrdinaryPlayerCastbarHidden
 -- (Specs/MSUF_Menu2_Specs_Castbar.lua, through CastbarSpecKit) read and write through it.
 local function NewBackendState(unit)
     local fields = CASTBAR_FIELDS[unit]
-    local providerMemoryKey = fields.providerMemory or (fields.backend and (fields.backend .. "BeforeHide") or nil)
     local canUseBlizzardProvider = unit == "player"
+    -- Only Player has a choice of provider to restore after hiding.
+    local providerMemoryKey = canUseBlizzardProvider and (fields.providerMemory or (fields.backend .. "BeforeHide"))
     local state = {}
     local fnNormalizeForUnit = MSUF.Require("MSUF_NormalizeCastbarBackendForUnit", FILE)
     local fnSetBackend = MSUF.Require("MSUF_SetCastbarBackend", FILE)

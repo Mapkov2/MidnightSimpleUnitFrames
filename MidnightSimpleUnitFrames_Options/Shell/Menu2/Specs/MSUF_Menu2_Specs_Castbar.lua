@@ -167,8 +167,12 @@ Specs.AddRow("unit.castbar.utility_anchor", function(env)
         write = { call = SetValue, keyOnly = true, args = { "MSUF2_CASTBAR_UTILITY_ANCHOR" },
             before = function(value)
                 local g = General()
-                if value == true and g[key] ~= true then g.castbarPlayerOffsetX, g.castbarPlayerOffsetY = 0, 0 end
-            end },
+                if not value or g[key] ~= true then
+                    M.ControlSchema.Companion(g, "castbarPlayerOffsetX", value, 0)
+                    M.ControlSchema.Companion(g, "castbarPlayerOffsetY", value, 0)
+                end
+            end,
+            convert = function(value) return value == true or nil end },
         scope = unit, meta = UP.SettingMeta(env.ctx, "castbar.utility_anchor", "general", key) } }
 end)
 
@@ -314,10 +318,11 @@ Specs.AddRow("unit.castbar.spell_text_width_mode", function(env)
             set = function(value)
                 local nextValue = tostring(value or "AUTO"):upper()
                 if nextValue ~= "CLIP" and nextValue ~= "NONE" then nextValue = "AUTO" end
-                SetValue(DetailKey(unit, "SpellNameTruncate"), nextValue, "MSUF2_CASTBAR_SPELL_TRUNCATE")
-                if nextValue == "CLIP" and ReadNumber(maxWidth, 0) <= 0 then
-                    SetNumber(maxWidth, DefaultSpellTextManualWidth(unit), "MSUF2_CASTBAR_SPELL_MAX_WIDTH")
+                local clip = nextValue == "CLIP"
+                if not clip or ReadNumber(maxWidth, 0) <= 0 then
+                    M.ControlSchema.Companion(General(), maxWidth, clip, clip and DefaultSpellTextManualWidth(unit))
                 end
+                SetValue(DetailKey(unit, "SpellNameTruncate"), nextValue, "MSUF2_CASTBAR_SPELL_TRUNCATE")
             end,
             scope = unit, meta = UP.SettingMeta(env.ctx, "castbar.spell_text_width_mode", "general", DetailKey(unit, "SpellNameTruncate")) } }
 end)
