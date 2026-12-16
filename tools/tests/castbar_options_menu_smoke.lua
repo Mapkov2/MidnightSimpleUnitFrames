@@ -247,11 +247,36 @@ local function CheckEditorDetails()
     ui.inspectorPanel:SetSize(380, 470)
     ui:Layout()
     local function Action(label, id)
-        for _, button in ipairs(ui.actionButtons or {}) do
+        -- A unit frame's home shows its parts' actions in one strip; the focused part's button is the one meant.
+        local first
+        if ui.homes then
+            -- The strip is the home's first entry: scroll to it, as the player does.
+            ui.inspectorPanel:SetVerticalScroll(0)
+            M.EditorShellPanels.Inspector.PaintRows(ui)
+        end
+        for _, button in ipairs(ui.homes and ui.homeActionButtons or ui.actionButtons or {}) do
             local action = button:IsVisible() and button.action
-            if action and (label and action.label == label or id and action.control == id) then return button end
+            if action and (label and action.label == label or id and action.control == id) then
+                if not ui.homes or button.part.key == ui.inspectedKey then return button end
+                first = first or button
+            end
+        end
+        if first then return first end
+        -- A color action is the dots on its section's heading (Widgets_ContextColors' rule): the source names the label.
+        for _, button in ipairs(ui.homes and ui.homeDotButtons or {}) do
+            for _, source in ipairs(button.dots.sources) do
+                if (label and source.label == label or id and source.control == id) then
+                    M.UnitEditorHomes.ShowDots(ui, button)
+                    if button:IsVisible() then return button end
+                end
+            end
         end
         error("Castbar action missing: " .. tostring(label or id))
+    end
+    -- An action's button or the dots that carry it.
+    local function Press(button)
+        if button.action then return button.action.click(button) end
+        return button:GetScript("OnClick")(button) ~= nil
     end
     local expected = {
         { "Castbar icon", "ShowIcon", "castbarIcon" }, { "Castbar text", "ShowSpellName", "castbarText", "cast.spell_text.current" },
@@ -275,7 +300,7 @@ local function CheckEditorDetails()
             MW.FireScript(Action(title[spec[1]]), "OnClick", "LeftButton")
             M.Widgets.OpenTextQuickSettings = show
             assert(opened and opened.unit == "player" and #opened.colorReferences == 1 and opened.colorReferences[1] == spec[4], spec[4])
-            MW.FireScript(Action("Set in Frame Defaults ›"), "OnClick", "LeftButton")
+            MW.FireScript(Action("Set in All frames ›"), "OnClick", "LeftButton")
             -- The link opens the Frame Defaults editor, a page of its own, at the shared font.
             local defaults = M.cache.frame_defaults.editorUI
             assert(M.activeKey == "frame_defaults" and defaults.scope == "all frames" and defaults.inspectedSetting.savedKey == "general.fontKey")
@@ -295,12 +320,24 @@ local function CheckEditorDetails()
     local border = Action("Castbar icon border color")
     local iconColors, dialog = nil, M.Widgets.OpenColorContextPicker
     M.Widgets.OpenColorContextPicker = function(_, items) iconColors = items end
-    assert(border.action.click(border) and #iconColors == 1, "Castbar border style failed to open the icon color")
+    assert(Press(border) and #iconColors == 1, "Castbar border style failed to open the icon color")
     M.Widgets.OpenColorContextPicker = dialog
+    -- A home's strip sits at its top: the style row is scrolled into view again before it is changed.
+    if ui.homes then assert(ui:Reveal("player", iconPart.key, borderStyle) and style:IsVisible()) end
     style._msuf2OnValueChanged("DARK")
-    for _, button in ipairs(ui.actionButtons) do
+    if ui.homes then
+        ui.inspectorPanel:SetVerticalScroll(0)
+        M.EditorShellPanels.Inspector.PaintRows(ui)
+    end
+    for _, button in ipairs(ui.homes and ui.homeActionButtons or ui.actionButtons) do
         assert(not (button:IsVisible() and button.action.label == "Castbar icon border color"), "stale icon color action")
     end
+    for _, button in ipairs(ui.homes and ui.homeDotButtons or {}) do
+        for _, source in ipairs(button.dots.sources) do
+            assert(not (button:IsVisible() and source.label == "Castbar icon border color"), "stale icon color dots")
+        end
+    end
+    if ui.homes then assert(ui:Reveal("player", iconPart.key, borderStyle)) end
     style._msuf2OnValueChanged(originalStyle)
     local function Native(id)
         for _, row in ipairs(ui.partByKey.Castbar.settings) do
@@ -329,13 +366,22 @@ local function CheckEditorDetails()
     local function WidthGate(part, modeId, widthId, locked, manual)
         ui:SelectPart(part, true, nil, "basics")
         local prefix = "menu2.uf_player.unit.castbar."
-        local mode, width = assert(ui.unitEditorWidgets[prefix .. modeId]), assert(ui.unitEditorWidgets[prefix .. widthId])
+        -- A home builds a section's rows when it is shown: each row is scrolled into view before it is used.
+        local function Widget(id)
+            if ui.homes then
+                local found
+                for _, row in ipairs(ui.partByKey[part].settings) do if row.control == prefix .. id then found = row end end
+                assert(found and ui:Reveal("player", part, found), id)
+            end
+            return assert(ui.unitEditorWidgets[prefix .. id])
+        end
+        local mode = Widget(modeId)
         local initial = mode._msuf2CommandAction.get()
         mode._msuf2OnValueChanged(locked)
-        assert(not width:IsEnabled(), "manual width stayed enabled for " .. modeId)
-        mode._msuf2OnValueChanged(manual)
-        assert(width:IsEnabled(), "manual width stayed locked for " .. modeId)
-        mode._msuf2OnValueChanged(initial)
+        assert(not Widget(widthId):IsEnabled(), "manual width stayed enabled for " .. modeId)
+        Widget(modeId)._msuf2OnValueChanged(manual)
+        assert(Widget(widthId):IsEnabled(), "manual width stayed locked for " .. modeId)
+        Widget(modeId)._msuf2OnValueChanged(initial)
     end
     WidthGate("Castbar text", "spell_text_width_mode", "spell_text_manual_width", "AUTO", "CLIP")
     WidthGate("Castbar", "width_mode", "manual_width", "unitframe", "manual")
@@ -395,26 +441,49 @@ local function CheckEditorDetails()
         dropdown._msuf2OnValueChanged("CLASS")
         Settle()
         assert(not (ui.inPalette and ui.inPalette[color]))
-        dropdown._msuf2OnValueChanged("CUSTOM")
-        Settle()
-        assert(g.playerCastbarOverrideMode == "CUSTOM" and ui.inPalette and ui.inPalette[color],
-            "mode changed but Custom color still waits for Custom color")
-        local chip = assert(ui.currentRows.paletteSwatches and ui.currentRows.paletteSwatches[color.savedKey],
-            "no color shortcut beside the mode")
-        assert(chip:IsVisible())
-        local old, opened = M.Widgets.OpenColorContextPicker
-        M.Widgets.OpenColorContextPicker = function(_, items) opened = items end
-        MW.FireScript(chip, "OnClick", "LeftButton")
-        M.Widgets.OpenColorContextPicker = old
-        assert(opened and #opened > 0, "custom castbar color click missed the picker")
-        dropdown._msuf2OnValueChanged("CLASS")
-        Settle()
-        assert(not chip:IsShown() and not ui.inPalette[color])
+        if ui.homes then
+            -- A home has the custom color behind the dots of its section (Widgets_ContextColors' rule), editable while the mode is Custom.
+            local function ColorRow()
+                assert(ui:Reveal("player", "Castbar", color))
+                return assert(ui.colorDots and ui.colorDots[color], "no dots for the custom castbar color")
+            end
+            assert(not M.EditorSpecs.RowAccess(color, "player").enabled(), "custom color editable outside Custom")
+            assert(ui:Reveal("player", "Castbar", mode))
+            ui.unitEditorWidgets[mode.key]._msuf2OnValueChanged("CUSTOM")
+            Settle()
+            assert(g.playerCastbarOverrideMode == "CUSTOM" and ColorRow():IsVisible() and M.EditorSpecs.RowAccess(color, "player").enabled(),
+                "mode changed but Custom color still waits for Custom color")
+            assert(ui:Reveal("player", "Castbar", mode))
+            ui.unitEditorWidgets[mode.key]._msuf2OnValueChanged("CLASS")
+            Settle()
+            assert(not M.EditorSpecs.RowAccess(color, "player").enabled() and ColorRow())
+        else
+            dropdown._msuf2OnValueChanged("CUSTOM")
+            Settle()
+            assert(g.playerCastbarOverrideMode == "CUSTOM" and ui.inPalette and ui.inPalette[color],
+                "mode changed but Custom color still waits for Custom color")
+            local chip = assert(ui.currentRows.paletteSwatches and ui.currentRows.paletteSwatches[color.savedKey],
+                "no color shortcut beside the mode")
+            assert(chip:IsVisible())
+            local old, opened = M.Widgets.OpenColorContextPicker
+            M.Widgets.OpenColorContextPicker = function(_, items) opened = items end
+            MW.FireScript(chip, "OnClick", "LeftButton")
+            M.Widgets.OpenColorContextPicker = old
+            assert(opened and #opened > 0, "custom castbar color click missed the picker")
+            dropdown._msuf2OnValueChanged("CLASS")
+            Settle()
+            assert(not chip:IsShown() and not ui.inPalette[color])
+        end
         local positions = {}
         for i, entry in ipairs(ui.entries) do
             if entry.setting then positions[entry.setting] = i end
         end
-        assert(positions[switch] + 1 == positions[mode] and positions[mode] + 1 == positions[color],
+        -- In a home the color's dots sit on the heading of the section that lists the switch and the mode.
+        local at
+        for i, entry in ipairs(ui.entries) do
+            if ui.homes and entry.heading and i < positions[switch] then at = entry.dots == ui.colorDots[color] and i or nil end
+        end
+        assert(positions[switch] + 1 == positions[mode] and (ui.homes and at or positions[mode] + 1 == positions[color]),
             "castbar color separated from its switch or mode")
     end
     local provider, restore = assert(Native("provider")), assert(Native("use_msuf"))

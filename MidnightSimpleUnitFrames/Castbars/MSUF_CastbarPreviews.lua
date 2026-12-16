@@ -247,7 +247,8 @@ local function StopPreviewTestCast(frame)
 end
 
 local function ClearPreviewTest(frame, unit)
-    if not frame then return end
+    -- A live castbar outside test mode may be showing a real cast.
+    if not frame or not (frame._msufIsPreview or frame.MSUF_testMode) then return end
 
     Fade.Cancel(frame)
     StopPreviewTestCast(frame)

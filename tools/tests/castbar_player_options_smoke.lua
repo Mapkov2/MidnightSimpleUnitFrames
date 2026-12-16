@@ -386,7 +386,21 @@ C.Config.Compile("style")
 C.Utils.RefreshCastbarSpellNameText(testPreview)
 Check(not ranked or testPreview.castText.text:find("Rank 4", 1, true), "running player test preview did not acquire rank")
 C.Previews.SetPlayerCastbarTestMode(false, true)
+Check(testPreview == player and testPreview.MSUF_testMode == nil, "a test on the live player castbar did not stop")
 env.MSUF_UnitEditModeActive = false
+-- Leaving Edit Mode during a real cast: the disable call must not paint the preview onto the live bar.
+g.castbarPlayerPreviewEnabled = false
+Cast("Cast-Exit", "Exit recipient")
+world:Advance(.06)
+local liveText, liveMin, liveMax = player.castText.text, player.statusBar:GetMinMaxValues()
+Check(player.MSUF_testMode == nil and liveText:find("Healing spell", 1, true), "exit fixture has no live cast")
+C.Previews.SetPlayerCastbarTestMode(false, true)
+local exitMin, exitMax = player.statusBar:GetMinMaxValues()
+Check(player.castText.text == liveText and exitMin == liveMin and exitMax == liveMax,
+    "leaving Edit Mode painted the preview onto a live cast: " .. tostring(player.castText.text))
+world.casting.player = nil
+world:Fire(player, "UNIT_SPELLCAST_STOP", "player", "Cast-Exit", 133, 101)
+world:Advance(.5)
 local violations = stopWatch()
 Check(#violations == 0, table.concat(violations, "\n"))
 Check(#world.errors == 0, table.concat(world.errors, "\n"))

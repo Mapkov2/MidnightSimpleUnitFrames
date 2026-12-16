@@ -120,6 +120,13 @@ end
 -- The Castbar part names Force Off in the note above its rows; it replaces the 7.0 red accordion header.
 local function ForceOffNoteShown()
     local note = ui.actionsNote
+    if ui.homes then
+        -- A unit frame's home shows the note at the top of its action strip.
+        note = nil
+        for key, widget in pairs(ui.currentRows and ui.currentRows.widgets or {}) do
+            if key:match("^actions:") and widget and widget:IsVisible() then note = widget.note end
+        end
+    end
     return note and note:IsShown() and note:GetText() == M.Tr(FORCE_OFF_WARNING) and note or nil
 end
 local function ExpectForceOff()

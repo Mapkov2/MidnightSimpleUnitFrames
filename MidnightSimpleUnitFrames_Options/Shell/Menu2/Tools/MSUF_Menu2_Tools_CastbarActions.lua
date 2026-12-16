@@ -77,7 +77,7 @@ local CASTBAR_COLOR_OPTIONS = {
                 kind = "cast",
                 colorReferences = { "cast.text" },
                 colorTitle = "Cast text color",
-                subtitle = "Castbar font style follows Frame Defaults.",
+                subtitle = "Castbar font style follows All frames.",
                 capabilities = { baseline = false },
             },
         }
@@ -93,7 +93,7 @@ local CASTBAR_COLOR_OPTIONS = {
                 kind = "cast",
                 colorReferences = { "font.global", "cast.kick_ready", "cast.kick_not_ready" },
                 colorTitle = "Focus interrupt tracker colors",
-                subtitle = "Focus interrupt tracker text follows Frame Defaults.",
+                subtitle = "Focus interrupt tracker text follows All frames.",
                 capabilities = { shadow = false, opacity = false, baseline = false },
             },
         }
@@ -114,22 +114,24 @@ function GP.CastbarColorOptions(sectionId)
     return build and build()
 end
 local editorColorSections = {
-    Castbar = { { "castbar_textures", "Castbar colors" }, { "castbar_name_shortening", "Cast text settings" } },
-    ["Interrupt and latency"] = { { "castbar_behavior", "Interrupt feedback color" }, { "castbar_interrupt_ready", "Interrupt ready colors" },
-        { "castbar_focus_kick", "Focus interrupt tracker text and colors" } },
+    Castbar = { "castbar_textures", "castbar_name_shortening" },
+    ["Interrupt and latency"] = { "castbar_behavior", "castbar_interrupt_ready", "castbar_focus_kick" },
 }
--- The color rows of the part that its palette sets as well, so the list leaves them out (EditorRows.InPalette). The interrupt
--- colors follow the indicator style and the focus kick texts, as the palette's own list does.
+-- A style changes which colors the indicator and focus references cover. Keep the remaining fields in the same picker.
 local function PaletteRows(ui, part)
     local fill = KickFill()
     local kick = not fill or M.SupportsFrameScope("focus")
-    local rows = {}
-    for _, s in ipairs(ui.partByKey[part].settings) do
-        local key = s.color and s.savedKey
-        if key and (part == "Castbar" or key:find("InterruptFeedback", 1, true) or fill and key:find("InterruptUnavailable", 1, true)
-            or kick and key:find("general.kick", 1, true)) then rows[#rows + 1] = s end
+    local rows, extra = {}, {}
+    local owner = ui.partByKey[part]
+    for _, s in ipairs(owner.settings) do
+        if W.IsDetailColor(s) and ui.mod.adapter.IsAvailable(s, ui.scope) then
+            rows[#rows + 1] = s
+            local key = s.savedKey
+            if part ~= "Castbar" and not (key:find("InterruptFeedback", 1, true) or fill and key:find("InterruptUnavailable", 1, true)
+                or kick and key:find("general.kick", 1, true)) then extra[#extra + 1] = s end
+        end
     end
-    return rows
+    return rows, M.EditorRows.PartPalette(ui, owner, extra)
 end
 function GP.EditorCastbarActionPart(control, timerId)
     if control == "menu2.opt.castbar.global.timers.preview" or control == "menu2.opt.castbar.global.timers.selected" then
@@ -159,19 +161,22 @@ function GP.EditorCastbarActions(ui, part, timer)
     end
     local sections = editorColorSections[part]
     if sections then
-        local Options = GP.CastbarColorOptions
-        actions[#actions + 1] = { label = "Castbar colors", palette = true, header = true, colors = PaletteRows(ui, part), click = function(button)
+        local rows, extra = PaletteRows(ui, part)
+        actions[#actions + 1] = { label = "Castbar colors", palette = true, header = true, colors = rows, click = function(button)
             if not Active() then return end
             local sources = {}
-            for _, item in ipairs(sections) do sources[#sources + 1] = Options(item[1]) end
+            for _, id in ipairs(sections) do sources[#sources + 1] = GP.CastbarColorOptions(id) end
+            if extra then sources[#sources + 1] = { getTargets = extra.targets } end
             local history = part == "Castbar" and "menu:castbars-texture-colors" or "menu:castbars-interrupt-colors"
-            return W.OpenEditorPalette(button, "Castbar colors", sources, M.Tr("Frame Defaults"), history)
+            return W.OpenEditorPalette(button, "Castbar colors", sources, M.Tr("All frames"), history)
         end }
-        local text = part == "Castbar" and sections[2] or M.SupportsFrameScope("focus") and sections[3]
+        -- The text settings stay a button of their own (font, outline, shadow); their colors are also behind the dots.
+        local text = part == "Castbar" and { "castbar_name_shortening", "Cast text settings" }
+            or M.SupportsFrameScope("focus") and { "castbar_focus_kick", "Focus interrupt tracker text" }
         if text then
             actions[#actions + 1] = { label = text[2], advancedOnly = true, click = function(button)
                 if not Active() then return end
-                local opts = Options(text[1])
+                local opts = GP.CastbarColorOptions(text[1])
                 if opts and opts.textSettings then return W.OpenTextQuickSettings(button, opts) end
             end }
         end
