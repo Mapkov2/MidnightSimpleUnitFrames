@@ -1134,6 +1134,19 @@ do
         for key, value in pairs(source) do
             Check(destination[key] == value, pageFile .. ": Copy To (status) does not copy " .. key)
         end
+        -- Color by threat reads on while neither the frame nor All frames has its own color (the compile default).
+        local function CurveOn() return page.ReadStatusBool("boss", "threatIndicatorColorCurve") end
+        menu.GetUnitDB = function(unit) return db[unit] end
+        menu.GetGeneralDB = function() return db.general end
+        db.boss = {}
+        Check(CurveOn() == true, pageFile .. ": Color by threat must read on without an own color")
+        db.boss.threatIndicatorColorR = 1
+        Check(CurveOn() == false, pageFile .. ": Color by threat must read off while the frame has its own color")
+        db.boss = {}
+        db.general.threatIndicatorColorR = 1
+        Check(CurveOn() == false, pageFile .. ": Color by threat must read off while All frames has its own color")
+        db.boss.threatIndicatorColorCurve = true
+        Check(CurveOn() == true, pageFile .. ": an explicit Color by threat must win over the own color")
     end
 end
 
@@ -1199,13 +1212,13 @@ do
         Check(render:find('statusThreat = "threatIndicatorHolder"', 1, true), "the Options handle must use the native threat holder")
         -- The Threat % toggles are Specs rows (StatusOption) on the statusThreat indicator, which the Unit page lists
         -- only with the client fact (checked above), so they exist only where the status spec does. Color by threat
-        -- reads on while no own color is set, and clearing the selected indicator resets both.
+        -- reads on while no own color is set (the shared status read, checked above), and clearing the selected
+        -- indicator resets both.
         local specs = Read(MENU .. "Specs/MSUF_Menu2_Specs_Text.lua")
         for _, contract in ipairs({
             'StatusOption("unit.status.threat.color_curve", "Color by threat",\n',
-            '    "threatIndicatorColorCurve", "MSUF2_STATUS_THREAT_COLOR_CURVE", "statusThreat", "Threat % Colors",\n'
-                .. '    function(unit, UP) return ColorUnset(unit, UP, "threatIndicatorColorR", "threatIndicatorColorCurve") end)\n',
-            '    return UP.ReadStatusBool(unit, key, custom == nil)\n',
+            '    "threatIndicatorColorCurve", "MSUF2_STATUS_THREAT_COLOR_CURVE", "statusThreat", "Threat % Colors")\n',
+            'get = get and function() return get(unit, UP) end or function() return UP.ReadStatusBool(unit, key, default) end,',
             'StatusOption("unit.status.threat.background", "Background",\n',
             '    "threatIndicatorBackground", "MSUF2_STATUS_THREAT_BACKGROUND", "statusThreat", "Threat % Background", nil, true)\n',
             'setting = unit .. "." .. key, enabled = function() return StatusIs(unit, indicator) end,',
@@ -1219,8 +1232,7 @@ do
         for _, contract in ipairs({
             '    if spec.value == "statusThreat" then\n'
                 .. '        conf.threatIndicatorColorCurve, conf.threatIndicatorBackground = nil, nil\n',
-            '                if spec and spec.value == "statusThreat" and ColorCurveEnabled(unit, "threatIndicatorColorCurve",'
-                .. ' "threatIndicatorColorR")\n'
+            '                if spec and spec.value == "statusThreat" and ReadStatusBool(unit, "threatIndicatorColorCurve")\n'
                 .. '                    and M._threatCurveColorReferences and #M._threatCurveColorReferences > 0 then\n'
                 .. '                    return M._threatCurveColorReferences\n',
         }) do

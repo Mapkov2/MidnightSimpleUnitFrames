@@ -19,11 +19,11 @@ local STAMPS_HP = { [DISPATCH_KEY.CURRENT] = true, [DISPATCH_KEY.CURRENT_MAX] = 
 local STAMPS_MAX = { [DISPATCH_KEY.MAX] = true, [DISPATCH_KEY.CURRENT_MAX] = true, [DISPATCH_KEY.PERCENT_MAX] = true }
 local STAMPS_PERCENT = { [DISPATCH_KEY.PERCENT] = true, [DISPATCH_KEY.PERCENT_MAX] = true }
 
-local NUM_OPTS = nil
+local NUM_OPTS, formatQuantity
 do
     local NumberFormat = MSUF.NumberFormat
     if NumberFormat and NumberFormat.Register then
-        NumberFormat.Register(function(options) NUM_OPTS = options end)
+        NumberFormat.Register(function(options, formatter) NUM_OPTS, formatQuantity = options, formatter end)
     end
 end
 
@@ -197,7 +197,7 @@ end
 
 local function ShortValue(value)
     value = tonumber(value) or 0
-    local abbrev = AbbreviateShortNumber or AbbreviateLargeNumbers
+    local abbrev = formatQuantity or AbbreviateShortNumber or AbbreviateLargeNumbers
     if type(abbrev) == "function" then
         local text = abbrev(value, NUM_OPTS)
         if text ~= nil then return text end

@@ -26,13 +26,18 @@ local AbbreviateShortNumber = Text.AbbreviateNumbers or AbbreviateNumbers
 local BreakUpLargeNumbers = Text.BreakUpLargeNumbers or BreakUpLargeNumbers
 local AbbreviateLargeNumber = Text.AbbreviateLargeNumbers or AbbreviateLargeNumbers or ShortenNumber
 local AbbreviateSecretNumber = AbbreviateShortNumber or AbbreviateLargeNumber
---- Global abbreviation style: nil lets the client decide (locale-dependent),
---- a table switches the C abbreviator to MSUF's locale-independent breakpoints.
+-- Keep short writers current even when their slots predate a style change.
+-- Long writers retain the native grouping function and never see these options.
 local NUM_OPTS = nil
 do
   local NumberFormat = MSUF.NumberFormat
   if NumberFormat and NumberFormat.Register then
-    NumberFormat.Register(function(options) NUM_OPTS = options end)
+    local defaultShort = AbbreviateShortNumber
+    NumberFormat.Register(function(options, formatQuantity)
+      NUM_OPTS = options
+      AbbreviateShortNumber = formatQuantity or defaultShort
+      AbbreviateSecretNumber = AbbreviateShortNumber or AbbreviateLargeNumber
+    end)
   end
 end
 local tonumber = Text.tonumber
@@ -701,7 +706,10 @@ local function SecretAbsorbText(value, text, prefix, formatted)
   if TruncateWhenZero and type(value) == "number" then
     local digits = TruncateWhenZero(value)
     if not WrapString then return digits end
-    if not formatted then return WrapString(digits, prefix, "") end
+    if not formatted then
+      if prefix then return WrapString(digits, prefix, "") end
+      return digits
+    end
     -- Empty digits suppress the entire link. Otherwise only its formatted body is visible.
     local body = WrapString(text, absorbLinkPrefix[prefix] or "|h", "|h")
     return WrapString(digits, "|Habsorb:", body)
@@ -909,66 +917,39 @@ local function CompileCurrentPercentWriter(slot)
   local baked = slot.secretBakedPattern
   local pattern = baked or slot.secretPattern
   local delimiter = slot.delimiter
-    if fn and abbreviates then
-      -- Bind the two frequent native formats without adding a dispatch/helper
-      -- call per write. Only values and the live number style vary at runtime.
-      if code == 6 then
-        -- hot path: kept whole (perf rule)
-        return function(_, cur, _, pct, _, _, curSecret, _, pctSecret)
-          if curSecret == nil then curSecret = issecretvalue(cur) == true end
-          if pctSecret == nil then pctSecret = issecretvalue(pct) == true end
-          cur = curSecret == true and fn(cur, NUM_OPTS) or fn(FiniteNumberOr(cur, 0), NUM_OPTS)
-          if pctSecret ~= true then pct = FiniteNumberOr(pct, 0) end
-          fs._aText, fs._aTextPlain, fs._aFmtP = nil, nil, nil
-          if baked then fs:SetFormattedText(pattern, cur, pct)
-          else fs:SetFormattedText(pattern, cur, delimiter, pct) end
-        end
-      end
-      -- hot path: kept whole (perf rule)
-      return function(_, cur, _, pct, _, _, curSecret, _, pctSecret)
-        if curSecret == nil then curSecret = issecretvalue(cur) == true end
-        if pctSecret == nil then pctSecret = issecretvalue(pct) == true end
-        cur = curSecret == true and fn(cur, NUM_OPTS) or fn(FiniteNumberOr(cur, 0), NUM_OPTS)
-        if pctSecret ~= true then pct = FiniteNumberOr(pct, 0) end
-        fs._aText, fs._aTextPlain, fs._aFmtP = nil, nil, nil
-        if baked then fs:SetFormattedText(pattern, pct, cur)
-        else fs:SetFormattedText(pattern, pct, delimiter, cur) end
-      end
+  -- The order and separator are fixed, but a profile switch can replace
+  -- the short formatter without rebuilding this slot.
+  local currentFirst = code == 6
+  return function(_, cur, _, pct, _, _, curSecret, _, pctSecret)
+    if curSecret == nil then curSecret = issecretvalue(cur) == true end
+    if pctSecret == nil then pctSecret = issecretvalue(pct) == true end
+    if curSecret ~= true then cur = FiniteNumberOr(cur, 0) end
+    if pctSecret ~= true then pct = FiniteNumberOr(pct, 0) end
+    if fn then
+      if abbreviates then cur = AbbreviateSecretNumber(cur, NUM_OPTS)
+      else cur = fn(cur) end
     end
-    -- Current + percent is a common two-value slot. Its maximum is unused, so
-    -- compile that fact instead of walking the general three-value dispatcher.
-    -- Number-style options stay live, as in the single-value writers above.
-    local currentFirst = code == 6
-    return function(_, cur, _, pct, _, _, curSecret, _, pctSecret)
-      if curSecret == nil then curSecret = issecretvalue(cur) == true end
-      if pctSecret == nil then pctSecret = issecretvalue(pct) == true end
-      if fn then
-        local opts = abbreviates and NUM_OPTS or nil
-        cur = curSecret == true and fn(cur, opts) or fn(FiniteNumberOr(cur, 0), opts)
-      elseif curSecret ~= true then
-        cur = FiniteNumberOr(cur, 0)
-      end
-      if pctSecret ~= true then pct = FiniteNumberOr(pct, 0) end
-      fs._aText, fs._aTextPlain, fs._aFmtP = nil, nil, nil
-      if baked then
-        if currentFirst then fs:SetFormattedText(pattern, cur, pct)
-        else fs:SetFormattedText(pattern, pct, cur) end
-      elseif currentFirst then fs:SetFormattedText(pattern, cur, delimiter, pct)
-      else fs:SetFormattedText(pattern, pct, delimiter, cur) end
-    end
+    fs._aText, fs._aTextPlain, fs._aFmtP = nil, nil, nil
+    if baked then
+      if currentFirst then fs:SetFormattedText(pattern, cur, pct)
+      else fs:SetFormattedText(pattern, pct, cur) end
+    elseif currentFirst then fs:SetFormattedText(pattern, cur, delimiter, pct)
+    else fs:SetFormattedText(pattern, pct, delimiter, cur) end
+  end
 end
 
 local function CompileDirectValueWriter(fs, fn, abbreviates, isMax)
   local lastNum, lastOpts, lastFormatted
   local function WriteValue(val, isSecret)
     if isSecret == nil then isSecret = issecretvalue(val) == true end
-    local opts = abbreviates and NUM_OPTS or nil
+    local opts, writeNumber = nil, fn
+    if abbreviates then opts, writeNumber = NUM_OPTS, AbbreviateSecretNumber end
     if isSecret ~= true then
       local num = FiniteNumberOr(val, 0)
       if fs._aTextPlain == true and fs._aText == lastFormatted and lastNum == num and lastOpts == opts then
         return
       end
-      val = fn(num, opts)
+      val = writeNumber(num, opts)
       if issecretvalue(val) ~= true then
         lastNum, lastOpts, lastFormatted = num, opts, val
         if fs._aTextPlain == true and fs._aText == val then return end
@@ -977,7 +958,7 @@ local function CompileDirectValueWriter(fs, fn, abbreviates, isMax)
         return
       end
     else
-      val = fn(val, opts)
+      val = writeNumber(val, opts)
     end
     lastNum, lastOpts, lastFormatted = nil, nil, nil
     fs._aText, fs._aTextPlain, fs._aFmtP = nil, nil, nil
@@ -1015,7 +996,9 @@ local function CompileSecretWriter(slot)
       if curSecret == nil then curSecret = issecretvalue(cur) == true end
       if fn then
         local opts = abbreviates and NUM_OPTS or nil
-        cur = curSecret == true and fn(cur, opts) or fn(FiniteNumberOr(cur, 0), opts)
+        local writeNumber = abbreviates and AbbreviateSecretNumber or fn
+        if curSecret ~= true then cur = FiniteNumberOr(cur, 0) end
+        cur = writeNumber(cur, opts)
       elseif curSecret ~= true then
         cur = FiniteNumberOr(cur, 0)
       end
@@ -1030,7 +1013,9 @@ local function CompileSecretWriter(slot)
       if maxSecret == nil then maxSecret = issecretvalue(maxValue) == true end
       if fn then
         local opts = abbreviates and NUM_OPTS or nil
-        maxValue = maxSecret == true and fn(maxValue, opts) or fn(FiniteNumberOr(maxValue, 0), opts)
+        local writeNumber = abbreviates and AbbreviateSecretNumber or fn
+        if maxSecret ~= true then maxValue = FiniteNumberOr(maxValue, 0) end
+        maxValue = writeNumber(maxValue, opts)
       elseif maxSecret ~= true then
         maxValue = FiniteNumberOr(maxValue, 0)
       end
@@ -1054,12 +1039,15 @@ local function CompileSecretWriter(slot)
     if needsMax and maxSecret == nil then maxSecret = issecretvalue(maxValue) == true end
     if needsPct and pctSecret == nil then pctSecret = issecretvalue(pct) == true end
     if fn then
-      local opts = abbreviates and NUM_OPTS or nil
+      local opts, writeNumber = nil, fn
+      if abbreviates then opts, writeNumber = NUM_OPTS, AbbreviateSecretNumber end
       if needsCur then
-        cur = curSecret == true and fn(cur, opts) or fn(FiniteNumberOr(cur, 0), opts)
+        if curSecret ~= true then cur = FiniteNumberOr(cur, 0) end
+        cur = writeNumber(cur, opts)
       end
       if needsMax then
-        maxValue = maxSecret == true and fn(maxValue, opts) or fn(FiniteNumberOr(maxValue, 0), opts)
+        if maxSecret ~= true then maxValue = FiniteNumberOr(maxValue, 0) end
+        maxValue = writeNumber(maxValue, opts)
       end
     else
       if needsCur and curSecret ~= true then cur = FiniteNumberOr(cur, 0) end

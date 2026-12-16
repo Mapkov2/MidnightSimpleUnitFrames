@@ -11,12 +11,8 @@
 --- GAME stays the default on purpose: CJK abbreviations are deliberately very
 --- different from the western ones and must not be overwritten unasked.
 ---
---- Perf contract: the options table is built once per style change on the cold
---- path and pushed into every consumer as an upvalue. The hot path stays a
---- single direct C call with one extra, constant argument - no table
---- allocation, no DB read, no pcall, no branch per formatted number. Secret
---- values are unaffected: options are argument 2 of the same C function, so
---- formatting never moves to the Lua side.
+--- Select the native formatter once per style change. Only health and power
+--- quantities use it. Percentages and durations keep their own text paths.
 
 local _, MSUF = ...
 
@@ -54,15 +50,13 @@ NF.COMPACT_BREAKPOINTS = COMPACT_BREAKPOINTS
 --- is the whole point of the COMPACT style.
 local COMPACT_LOCALE = "enUS"
 
---- Sample used to prove the client actually honors our options before any frame
---- text depends on them. 12345 must come out as "12.3K": three significant
---- digits, one letter, no whitespace.
-local PROBE_VALUE = 12345
+local restricted = MSUF.Client.RestrictsAbbreviationBreakpoints
 
 local sinks = NF.sinks or {}
 NF.sinks = sinks
 
 local activeStyle = STYLE_GAME
+local activeFormatter
 local activeOptions = nil --- nil means "let the client decide" (GAME)
 local compactOptions = nil
 local compactChecked = false
@@ -75,32 +69,44 @@ local function Abbreviator()
     return type(fn) == "function" and fn or nil
 end
 
---- One real call decides: a candidate only wins after it produced a space-free
---- string for the probe value. Runs once per style change and is cached.
-local function Accepts(fn, options)
-    local text = fn(PROBE_VALUE, options)
-
-    if type(text) ~= "string" or text == "" then return false end
-    if text:find("%s") then return false end
-    return true
+-- FormatNumber takes a Quantity on 12.2. Keep the opaque result in the
+-- native text path, and use only public constants to check the display.
+local function FormatQuantity(value, options)
+    return options.formatter:FormatNumber(value)
 end
 
---- Builds the COMPACT options once. Only the raw breakpointData form is used:
---- it is validated purely by the value the formatter returns, unlike
---- CreateAbbreviateConfig, which hard-errors behind a restricted-breakpoints
---- precondition and was dropped for that reason. The options table is built
---- once and cached, so the config object's caching advantage is moot.
+local function MatchesCompactStyle(options)
+    -- The object inherits the client's decimal separator. Keep the same
+    -- precision and suffixes for both period and comma locales.
+    local k = FormatQuantity(12345, options)
+    local m = FormatQuantity(1234567, options)
+    return (k == "12.3K" and m == "1.23M") or (k == "12,3K" and m == "1,23M")
+end
+
+-- The raw options and CreateAbbreviateConfig both require restricted
+-- breakpoints on 12.2. The numeric formatter accepts valid custom tiers.
 local function CompactOptions()
     if compactChecked then return compactOptions end
     compactChecked = true
     local fn = Abbreviator()
     if not fn then return nil end
+    if restricted then
+        local create = C_StringUtil and C_StringUtil.CreateAbbreviatedNumberFormatter
+        if not create then return nil end
+        local formatter = create()
+        if not (formatter and formatter.SetBreakpoints and formatter.FormatNumber) then return nil end
+        formatter:SetBreakpoints(COMPACT_BREAKPOINTS)
+        local options = { formatter = formatter }
+        if MatchesCompactStyle(options) then compactOptions = options end
+        return compactOptions
+    end
     local candidates = {
         { breakpointData = COMPACT_BREAKPOINTS, locale = COMPACT_LOCALE },
         { breakpointData = COMPACT_BREAKPOINTS },
     }
     for i = 1, #candidates do
-        if Accepts(fn, candidates[i]) then
+        local text = fn(12345, candidates[i])
+        if type(text) == "string" and text ~= "" and not text:find("%s") then
             compactOptions = candidates[i]
             return compactOptions
         end
@@ -146,8 +152,9 @@ function NF.Refresh(style)
     activeStyle = style
     if options == activeOptions then return activeStyle end
     activeOptions = options
+    activeFormatter = restricted and options and FormatQuantity or nil
     for i = 1, #sinks do
-        sinks[i](activeOptions)
+        sinks[i](activeOptions, activeFormatter)
     end
     return activeStyle
 end
@@ -158,7 +165,7 @@ end
 function NF.Register(sink)
     if type(sink) ~= "function" then return end
     sinks[#sinks + 1] = sink
-    sink(activeOptions)
+    sink(activeOptions, activeFormatter)
 end
 
 --- Cold-path formatter for menu previews: formats with an explicit style
@@ -170,8 +177,7 @@ function NF.FormatWith(value, style)
     if NF.NormalizeStyle(style) == STYLE_COMPACT then
         options = CompactOptions()
     end
-    -- Options here either passed the Accepts() probe or are nil (GAME style),
-    -- so the C call cannot reject them.
+    if restricted and options then fn = FormatQuantity end
     local text = fn(value, options)
     if type(text) == "string" and text ~= "" then return text end
     return tostring(value)

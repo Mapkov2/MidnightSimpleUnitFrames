@@ -122,6 +122,23 @@ if Secrets then
     violations = stop()
     assert(#violations == 0, table.concat(violations, "\n"))
 
+    -- A client with TruncateWhenZero and WrapString but no number formatter: a restricted absorb without an icon shows its
+    -- digits and never hands WrapString a nil prefix.
+    local bare = setmetatable({ issecretvalue = Secrets.IsSecret, BreakUpLargeNumbers = false, AbbreviateNumbers = false,
+        AbbreviateLargeNumbers = false, ShortenNumber = false, C_StringUtil = {
+            TruncateWhenZero = env.C_StringUtil.TruncateWhenZero,
+            WrapString = function(body, left, right)
+                assert(left ~= nil, "WrapString got a nil prefix")
+                return left .. body .. right
+            end } }, { __index = mw.env })
+    local plain = { UFText = setmetatable({ BreakUpLargeNumbers = false, AbbreviateNumbers = false, AbbreviateLargeNumbers = false },
+        { __index = numeric.UFText }) }
+    setfenv(assert(loadfile(folder .. "MSUF_UF_Text_SlotCompile.lua")), bare)("MSUF", plain)
+    setfenv(assert(loadfile(path)), bare)("MSUF", plain)
+    amount = 1250
+    local shown = plain.UFText.FormatHealthString("ABSORB", 50, nil, " ", "party1", false, false, Secrets.New("number"), false, 0, "GROUP")
+    assert(shown == "1250", "a restricted absorb without a formatter showed " .. tostring(shown))
+
     -- A protected color component cannot participate in a brightness calculation.
     local bar = { _msufR = 1, _msufG = Secrets.New("number"), _msufB = 0 }
     local slot = { _msufTextR = 1, _msufTextG = 1, _msufTextB = 1, _msufShadowA = 0,
@@ -217,8 +234,10 @@ player.hpTextSeparator, player.healthTextDecimals, player.hpTextRightHidePercent
 local right = Example("player", "player.textRight", "900 | 75%", "PERCENTCUR", "75% | 900")
 Rows.Show(mw, "player", "player.healthTextDecimals"):Click()
 mw:RunTimers()
-assert(player.healthTextDecimals and right._msuf2ValueSample:GetText() == "900 | 75.0%", "stale decimal example")
-Example("player", "player.textRight", "900 | 75.0%", "PERCENTCUR", "75.0% | 900")
+-- The decimals row's view hides the mode row; its own field shows the new example once it is back in view, without a reopen.
+assert(not right:GetParent():IsShown(), "the decimals row now shares the view of the mode row: check its example in place")
+assert(player.healthTextDecimals and Example("player", "player.textRight", "900 | 75.0%", "PERCENTCUR", "75.0% | 900") == right,
+    "stale decimal example")
 player.powerTextRightHidePercentSymbol = true
 Example("player", "player.powerTextRight", "900 / 1200 / 75", "CURPERCENT", "900 / 75")
 player.powerBarDetached, player.detachedPowerBarTextOnBar, player.showPower = true, true, true
