@@ -132,6 +132,16 @@ local ApplyAuraColors, GeneralRGB = Parts.ApplyAuraColors, Parts.GeneralRGB
 local min, max = Parts.min, Parts.max
 local GLOBAL_FONT_COLOR = Parts.ApiColorRows("fontColors", ApplyColors,
     { { "Default font color", "GetGlobalFontColor", "SetGlobalFontColor", 1, 1, 1 } })[1]
+local SetFontColor = GLOBAL_FONT_COLOR.set
+function GLOBAL_FONT_COLOR.set(r, g, b)
+    local colors = Parts.Opt.MSUF_FONT_COLORS
+    local color = colors and colors[(G().fontColor or "white"):lower()]
+    if r == (color and color[1] or 1) and g == (color and color[2] or 1) and b == (color and color[3] or 1) then
+        UseFontPalette()
+    else
+        SetFontColor(r, g, b)
+    end
+end
 local FONT_PALETTE = { path = "font.use_palette", label = "Use font palette", domain = "fontColors", action = UseFontPalette }
 -- The HP and Power text color modes of the shared font scope (HP reads the older true as Health Gradient).
 local HP_TEXT_MODE = { path = "font.text_mode.hp_text", kind = "dropdown", label = "Health text color", classification = "ephemeral",

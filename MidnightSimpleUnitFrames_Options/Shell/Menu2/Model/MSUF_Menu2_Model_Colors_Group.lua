@@ -105,12 +105,30 @@ local function SetGroupBackground(mode, r, g, b, scope)
     local changed, modeChanged = false, false
     for _, key in ipairs(EDITOR_KEYS[scope] or ColorRoots()) do
         local conf = GroupDBConf(key)
-        if conf.barBgColorMode ~= mode or conf.barBgColorOverride ~= override then
-            conf.barBgColorMode, conf.barBgColorOverride = mode, override
+        local nextMode, nextOverride, nr, ng, nb = mode, override, r, g, b
+        local originalMode = Schema.OriginalValue(conf, "barBgColorMode")
+        local originalOverride = Schema.OriginalValue(conf, "barBgColorOverride")
+        if r ~= nil and not originalOverride and (originalMode or M.ColorsBackgroundMode.GetColor()) == "custom" then
+            local dr, dg, db = CP.Req.MSUF_GetBarBackgroundTintRGBA()
+            local own = r ~= dr or g ~= dg or b ~= db
+            local function Project(field, value)
+                if not own then value = conf[field] end
+                return Schema.ProjectedValue(conf, field, own, value)
+            end
+            nextMode = Project("barBgColorMode", mode)
+            nextOverride = Project("barBgColorOverride", override)
+            nr, ng, nb = Project("bgR", r), Project("bgG", g), Project("bgB", b)
+        else
+            for _, field in ipairs({ "barBgColorMode", "barBgColorOverride", "bgR", "bgG", "bgB" }) do
+                Schema.ForgetProjection(conf, field)
+            end
+        end
+        if conf.barBgColorMode ~= nextMode or conf.barBgColorOverride ~= nextOverride then
+            conf.barBgColorMode, conf.barBgColorOverride = nextMode, nextOverride
             modeChanged = true
         end
-        if r ~= nil and (conf.bgR ~= r or conf.bgG ~= g or conf.bgB ~= b) then
-            conf.bgR, conf.bgG, conf.bgB = r, g, b
+        if r ~= nil and (conf.bgR ~= nr or conf.bgG ~= ng or conf.bgB ~= nb) then
+            conf.bgR, conf.bgG, conf.bgB = nr, ng, nb
             changed = true
         end
     end

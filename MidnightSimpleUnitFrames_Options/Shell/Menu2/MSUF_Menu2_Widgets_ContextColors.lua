@@ -211,7 +211,9 @@ function W.OpenContextColors(card, opts, resolvedTargets, onFinish)
     -- Keep the list order. A requested color may have become unavailable.
     local initial
     for i = 1, #targets do
-        local owner = ContextColorVirtualOwner(targets[i], opts)
+        local target = targets[i]
+        local owner = ContextColorVirtualOwner(target, opts)
+        if owner and card and card.dots and target.sharedColor then owner._msuf2ColorLabel = target.label .. " (all frames)" end
         if owner and (owner._msuf2ContextColorAllowDisabled == true
             or not owner.IsEnabled or owner:IsEnabled())
         then

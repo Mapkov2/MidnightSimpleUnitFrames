@@ -42,7 +42,8 @@ local GP = M.GlobalPage or {}
 local max = math.max
 local min = math.min
 local C_Timer = M.MenuTimer or C_Timer
-local G, ReadG, SetG, ReadGBool, SetGBool, MenuFontValues = GP.G, GP.ReadG, GP.SetG, GP.ReadGBool, GP.SetGBool, GP.MenuFontValues
+local ReadGBool = MSUF.Require("ReadGBool", FILE, GP)
+local G, ReadG, SetG, SetGBool, MenuFontValues = GP.G, GP.ReadG, GP.SetG, GP.SetGBool, GP.MenuFontValues
 local MenuFontKeyGet, MenuFontKeySet, ControlMeta = GP.MenuFontKeyGet, GP.MenuFontKeySet, GP.ControlMeta
 local SETTING_KEY_BY_PATH = {
     ["language.selection"] = "general.menuLocale",
@@ -159,12 +160,13 @@ end
 local MiscSection = {}
 function MiscSection.Binders(s)
     local ctx = s.ctx
-    local function BindMiscToggle(parent, label, key, default, reason, x, y, width, opts, afterSet)
+    local function BindMiscToggle(parent, label, key, default, reason, x, y, width, opts, afterSet, get)
+        local function ReadSetting() return ReadGBool(key, default) end
         local control = Schema.Build(ctx, parent, {
             { "flowToggle", key, default, { label },
             companionWrites = key == "showMinimapIcon"
                 and { "general.minimapIconDB.hide", "general.minimapIconDB.minimapPos" } or nil,
-            get = function() return ReadGBool(key, default) end,
+            get = get or ReadSetting,
             write = { call = SetGBool, keyOnly = true, args = { reason, opts or PREVIEW_FALSE }, after = afterSet }, --[[schema setter: GlobalMisc.1]]
             meta = Meta("setting." .. key), domain = "global" },
         }, ROW_OPTIONS)[key]
@@ -176,6 +178,8 @@ function MiscSection.Binders(s)
         local companions
         if path == "setting.menuAppearancePreset" then
             companions = { "general.menuAccent", "general.menuAccentTintSurfaces", "general.mapkoSkinMenus" }
+        elseif path == "setting.menuAccent" then
+            companions = { "general.mapkoSkinMenus" }
         elseif path == "tooltips.provider" or path == "tooltips.anchor" then
             companions = { "general.unitTooltipProvider", "general.unitTooltipAnchor",
                 "general.disableUnitInfoTooltips", "general.unitInfoTooltipStyle" }
@@ -350,35 +354,43 @@ local function AppearancePresetValues()
     return values
 end
 
+local function IsAccentMode(mode)
+    if mode == "class" or mode == "custom" then return true end
+    local presets = T.MENU_ACCENT_PRESETS
+    return type(presets) == "table" and presets[mode] ~= nil
+end
+local function ReadAccentMode()
+    local mode = ReadG("menuAccent", "midnight")
+    if IsAccentMode(mode) then return mode end
+    return "midnight"
+end
+local function UseCustomAccent(pickingColor)
+    -- An unset skin follows the accent. Only an explicit skin or a swatch edit needs a saved opt-out.
+    if ReadAccentMode() == "custom" and ReadGBool("mapkoSkinMenus", pickingColor == true) then
+        SetG("mapkoSkinMenus", false, "MSUF2_MENU_ACCENT", MENU_WRITE_OPTS)
+    end
+end
+local function AccentReloadCheck()
+    local applied = T._menuAccentApplied
+    local sig = type(T.MenuAccentSignature) == "function" and T.MenuAccentSignature(M.GetGeneralDB and M.GetGeneralDB()) or nil
+    local switching = MSUF.MenuSkin.IsActive() and not ReadGBool("mapkoSkinMenus", ReadAccentMode() ~= "custom")
+    if applied and sig and (sig ~= applied or switching) then
+        -- Re-showing an already-visible popup replays its open sound; guard
+        -- so live color-picker painting cannot spam it.
+        if not M.IsPromptShown("MSUF2_ACCENT_RELOAD_REQUIRED") then
+            M.ShowReloadPrompt("MSUF2_ACCENT_RELOAD_REQUIRED",
+                M.Tr("The menu accent color applies after a reload.\n\nReload now?"))
+        end
+    else
+        M.HidePrompt("MSUF2_ACCENT_RELOAD_REQUIRED")
+    end
+end
+
 function MiscSection.MenuAccent(s)
     local ctx, BindMiscToggle, BindMiscDropdown = s.ctx, s.BindMiscToggle, s.BindMiscDropdown
     local hasAppearancePresets, menuBehavior, menuBehaviorW = s.hasAppearancePresets, s.menuBehavior, s.menuBehaviorW
     local menuFontRightX, menuFontW = s.menuFontRightX, s.menuFontW
     local accentSwatch
-    local function IsAccentMode(mode)
-        if mode == "class" or mode == "custom" then return true end
-        local presets = T.MENU_ACCENT_PRESETS
-        return type(presets) == "table" and presets[mode] ~= nil
-    end
-    local function ReadAccentMode()
-        local mode = ReadG("menuAccent", "midnight")
-        if IsAccentMode(mode) then return mode end
-        return "midnight"
-    end
-    local function AccentReloadCheck()
-        local applied = T._menuAccentApplied
-        local sig = type(T.MenuAccentSignature) == "function" and T.MenuAccentSignature(M.GetGeneralDB and M.GetGeneralDB()) or nil
-        if applied and sig and sig ~= applied then
-            -- Re-showing an already-visible popup replays its open sound; guard
-            -- so live color-picker painting cannot spam it.
-            if not M.IsPromptShown("MSUF2_ACCENT_RELOAD_REQUIRED") then
-                M.ShowReloadPrompt("MSUF2_ACCENT_RELOAD_REQUIRED",
-                    M.Tr("The menu accent color applies after a reload.\n\nReload now?"))
-            end
-        else
-            M.HidePrompt("MSUF2_ACCENT_RELOAD_REQUIRED")
-        end
-    end
     local accentCheckTimer
     local function QueueAccentReloadCheck()
         if accentCheckTimer and accentCheckTimer.Cancel then accentCheckTimer:Cancel() end
@@ -403,11 +415,12 @@ function MiscSection.MenuAccent(s)
         ReadAccentMode,
         { write = { call = SetG, keyOnly = true, args = { "MSUF2_MENU_ACCENT", MENU_WRITE_OPTS },
             convert = function(value) return IsAccentMode(value) and value or "midnight" end,
-            after = function() RefreshAccentSwatchEnabled() AccentReloadCheck() end
+            after = function() UseCustomAccent() RefreshAccentSwatchEnabled() AccentReloadCheck() end
         } --[[schema setter: J5.Misc.Accent]] },
         "setting.menuAccent")
     accentSwatch = Schema.Build(ctx, menuBehavior, {
         { "color", "setting.menuAccentColor", nil, { "Custom accent color" },
+        companionWrites = { "general.mapkoSkinMenus" },
         get = function()
             local r, g2, b2 = T.MenuAccentHexToRGB(ReadG("menuAccentColor", "3b82f6"))
             if not r then r, g2, b2 = 0.231, 0.510, 0.965 end
@@ -415,10 +428,20 @@ function MiscSection.MenuAccent(s)
         end,
         customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.", set = function(r, g2, b2)
             SetG("menuAccentColor", T.MenuAccentRGBToHex(r, g2, b2), "MSUF2_MENU_ACCENT_COLOR", MENU_WRITE_OPTS)
+            UseCustomAccent(true)
             QueueAccentReloadCheck()
         end,
         meta = Meta("setting.menuAccentColor"), domain = "global" },
     }, ROW_OPTIONS)["setting.menuAccentColor"]
+    function accentSwatch:_msuf2CaptureColorState()
+        return { color = ReadG("menuAccentColor"), skin = ReadG("mapkoSkinMenus") }
+    end
+    function accentSwatch:_msuf2RestoreColorState(saved)
+        SetG("menuAccentColor", saved.color, "MSUF2_MENU_ACCENT_COLOR", MENU_WRITE_OPTS)
+        SetG("mapkoSkinMenus", saved.skin, "MSUF2_MENU_ACCENT", MENU_WRITE_OPTS)
+        self:SetRGB(self._msuf2CommandAction.get())
+        QueueAccentReloadCheck()
+    end
     if accentSwatch._msuf2Title then
         accentSwatch._msuf2Title:ClearAllPoints()
         accentSwatch._msuf2Title:SetPoint("TOPLEFT", menuBehavior, "TOPLEFT", menuFontRightX, hasAppearancePresets and -346 or -290)
@@ -455,8 +478,8 @@ function MiscSection.MenuAccent(s)
     if hasAppearancePresets then
         BindMiscDropdown(menuBehavior, "Menu appearance preset", AppearancePresetValues, 250, 14, -278,
             function()
-                if ReadGBool("mapkoSkinMenus", true) and MenuSkinAvailable() then return "mapkoSkin" end
                 local accent = ReadAccentMode()
+                if ReadGBool("mapkoSkinMenus", accent ~= "custom") and MenuSkinAvailable() then return "mapkoSkin" end
                 return accent ~= "midnight" and accent or T.GetMenuAppearancePreset(M.GetGeneralDB())
             end,
             function(value)
@@ -503,7 +526,7 @@ function MiscSection.MapkoSkin(s, mapkoSkin)
         function()
             if MSUF.MenuSkin then MSUF.MenuSkin.Refresh() end
             M.Refresh(ctx)
-        end)
+        end, function() return ReadGBool("mapkoSkinMenus", ReadG("menuAccent") ~= "custom") end)
     Schema.Build(ctx, mapkoSkin, {
         { "text", "menu2.opt_misc.mapkoSkin.mapkoSkinHelp", nil,
             { "Requires MapkoSkin API 2.1. Disabling restores the MSUF look; unit frames and profile colors are unchanged.",

@@ -135,6 +135,7 @@ focus=0.055,0.098,0.161,0.78
 warning=0.851,0.643,0.255,1.00
 previewLayerTitle=0.94,0.81,0.47,1.00
 ]]
+T.editorType = { editorHero = 28, editorTitle = 24, editorSection = 19, editorLabel = 17, editorTile = 15 }
 T.fontBump = T.fontBump or 1
 local function NavIconGrid(rows)
     local out = {}
@@ -516,24 +517,33 @@ local function EnforceSurfaceContrast(surfaceKey, backdropKey, textKey, floor, l
     if RatioAt(surface[1], surface[2], surface[3]) >= floor then return end
     SweepValueForContrast(surface, floor, RatioAt)
 end
--- Text on an accent-colored surface: here the *surface* moves instead. An active
--- pill is meant to carry a near-white label in every accent, and a bright pick
--- (gold class colors, jade) breaks that. Darkening the pill to a deeper shade of
--- the same accent preserves the design language; flipping the label to black
--- would not, and on a marginal failure it looks like a rendering bug.
 -- surface, backdrop it sits on, label drawn on it, minimum contrast, gradient lift of the fill's top.
 local SURFACE_CONTRAST_FLOORS = {
-    { "navPillActive", "panelNav", "navTextActive", 4.5, 0.16 },
-    { "pillActive", "panel", "pillTextActive", 4.5, 0.16 },
+    { "navPillActive", "panelNav", "navTextActive", 4.5, 0.24 },
+    { "pillActive", "panel", "pillTextActive", 4.5, 0.27 },
 }
-local function EnforceTextContrast()
+local function EnforceTextContrast(tones)
     for i = 1, #TEXT_CONTRAST_FLOORS do
         local row = TEXT_CONTRAST_FLOORS[i]
         EnforceContrast(row[1], row[2], row[3])
     end
+    -- A light selection needs dark ink even at the darker end of its gradient.
+    local light = tones and RelativeLuminance(tones[2]) >= 0.40
+    T._menuAccentLight = light
     for i = 1, #SURFACE_CONTRAST_FLOORS do
         local row = SURFACE_CONTRAST_FLOORS[i]
-        EnforceSurfaceContrast(row[1], row[2], row[3], row[4], row[5])
+        local fill, ink = T.colors[row[1]], T.colors[row[3]]
+        if tones then
+            -- A previous contrast pass can move these fills off the source ramp matched by SwapAccentDeep.
+            local tone = tones[light and 2 or 1]
+            fill[1], fill[2], fill[3] = tone[1], tone[2], tone[3]
+        end
+        if light then
+            fill[4] = 0.96
+            ink[1], ink[2], ink[3] = 0.03, 0.04, 0.05
+        else
+            EnforceSurfaceContrast(row[1], row[2], row[3], row[4], row[5])
+        end
     end
 end
 -- The structural midnight family is a blue-hue ramp. When surface tinting is
@@ -700,6 +710,7 @@ function T.ApplyMenuAccent()
         { r, gr, b },
         { r * brightScale, gr * brightScale, b * brightScale },
     }
+    T.editorAccent = { tones[3][1], tones[3][2], tones[3][3], 1 }
     for i = 1, #ACCENT_TOKEN_TABLES do SwapAccentDeep(T[ACCENT_TOKEN_TABLES[i]], tones, 1) end
     ApplyAccentNavHoverColors(tones)
     -- Optional second pass: rotate the structural midnight body onto the accent
@@ -718,7 +729,7 @@ function T.ApplyMenuAccent()
     -- Runs for every accent, tinted or not: the tone swap alone already repaints
     -- pill/nav backgrounds in the accent color, so a bright pick (amber class
     -- colors, jade) can leave near-white labels sitting on a light surface.
-    EnforceTextContrast()
+    EnforceTextContrast(tones)
     return sig
 end
 

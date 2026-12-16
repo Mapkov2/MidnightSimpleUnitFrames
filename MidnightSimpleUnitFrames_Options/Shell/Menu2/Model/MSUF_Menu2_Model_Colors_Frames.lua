@@ -112,8 +112,10 @@ local function SetDarkTone(v)
             g.darkBarR, g.darkBarG, g.darkBarB = nil, nil, nil
         end
     end
-    g.darkBarGray = gray
-    g.darkBarTone = nil
+    local inherited = ResolveDarkTone({ darkBgBrightness = g.darkBgBrightness }).r
+    local custom = gray ~= inherited or g.darkBarR ~= nil or g.darkBarG ~= nil or g.darkBarB ~= nil
+    g.darkBarGray = custom and gray or nil
+    M.ControlSchema.Companion(g, "darkBarTone", custom, nil)
     ApplyUnitframeColorWithReload()
 end
 -- An explicit global choice supersedes the individual modes carried by presets and the installer: it clears every frame's own
@@ -121,12 +123,20 @@ end
 local function SetGlobalBarMode(mode)
     local db = DB()
     local g = db.general
+    local forget = M.ControlSchema.ForgetProjection
+    forget(g, "enableHealthGradient")
+    forget(g, "barMode")
+    forget(g, "darkMode")
+    forget(g, "useClassColors")
     g.barMode = mode
     g.darkMode = (mode == "dark")
     g.useClassColors = (mode == "class")
     for unit in pairs(M.UNIT_KEYS) do
         local conf = db[unit]
-        if conf then conf.healthColorMode = nil end
+        if conf then
+            forget(conf, "healthColorMode")
+            conf.healthColorMode = nil
+        end
     end
     ApplyUnitframeColorWithReload()
     M.RequestRefresh(nil, "colors-bar-mode")
@@ -300,13 +310,23 @@ local function KeyRow(def)
 end
 local function SetHealthGradientSwitch(value)
     local on = value == true
-    G().enableHealthGradient = on
-    if on and CurrentBarMode() ~= "gradient" then
-        SetGlobalBarMode("gradient")
+    local db, seed = DB(), M.ControlSchema.Companion
+    local general = db.general
+    local _, temporary = M.ControlSchema.OriginalValue(general, "barMode")
+    if temporary or CurrentBarMode() ~= "gradient" then
+        seed(general, "enableHealthGradient", on, true)
+        seed(general, "barMode", on, "gradient")
+        seed(general, "darkMode", on, false)
+        seed(general, "useClassColors", on, false)
+        for unit in pairs(M.UNIT_KEYS) do
+            if db[unit] then seed(db[unit], "healthColorMode", on, nil) end
+        end
     else
-        ApplyUnitframeColorWithReload()
-        M.RequestRefresh(nil, "colors-health-gradient")
+        general.enableHealthGradient = M.ControlSchema.ProjectedValue(general, "enableHealthGradient", not on, on,
+            general.enableHealthGradient ~= nil)
     end
+    ApplyUnitframeColorWithReload()
+    M.RequestRefresh(nil, "colors-health-gradient")
 end
 local HEALTH_GRADIENT = { path = "appearance.gradient.enabled", kind = "toggle", label = "Health color gradient (HP%)", switch = true,
     dependents = true, wholeProfile = true, reapplySelection = true, scope = "colors", domain = "unitColors",
@@ -431,7 +451,7 @@ local function WritePlayerOverrideMode(record, key, value)
     end
 end
 local function WriteCastOverride(record, key, value)
-    record[key] = value and true or false
+    record[key] = MSUF.ProfileFields.SwitchValue(record, key, not not value, false)
     ApplyCastbarColors()
 end
 local PLAYER_OVERRIDE = { path = "castbar.player_override.enabled", label = "Player override", get = PlayerOverrideOn,

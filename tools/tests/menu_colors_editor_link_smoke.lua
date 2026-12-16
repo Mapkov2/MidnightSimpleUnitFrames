@@ -371,6 +371,55 @@ for _, side in ipairs({ "page", "editor" }) do
     UndoOne(side .. "'s Focus override")
     FocusAgrees(focusOld, "the Undo of the " .. side .. "'s switch")
 end
+-- The group link opens the shared setting without changing the saved group mode. Local dots edit only this group.
+local function CheckGroupHealth(scope)
+    local db = M.EnsureDB()
+    local conf = db["gf_" .. scope]
+    conf.enabled, conf.gfBarMode = true, "unified"
+    mw.core.GF.InvalidateConfCache()
+    local group = assert(M.GroupEditor.Open(scope, "Health"))
+    group.body:SetSize(1250, 540)
+    group.inspectorPanel:SetSize(380, 2400)
+    group:Layout()
+    local color
+    for _, row in ipairs(group.partByKey.Health.settings) do if row.label == "Health bar color" then color = row end end
+    assert(group:Reveal(scope, "Health", assert(color)))
+    local button = assert(group.colorDots[color])
+    assert(button:IsVisible() and button:IsEnabled() and not group.unitEditorWidgets[color.key])
+    picked = nil
+    World.FireScript(button, "OnClick", "LeftButton")
+    assert(picked and #picked == 1 and picked[1]._msuf2ColorLabel == color.label)
+    local shared = db.general.unifiedBarR
+    local owner = picked[1]
+    M.ClearHistory()
+    owner:_msuf2BeginColorInteraction()
+    owner._msuf2OnColorChanged(.123, .456, .789)
+    owner:_msuf2CommitColorInteraction()
+    OneStep(scope .. " health color")
+    assert(Is({ .123, .456, .789 }, SavedRGB("gf_" .. scope .. ".gfUnified")) and db.general.unifiedBarR == shared)
+    UndoOne(scope .. " health color")
+    for mode, field in pairs({ dark = "darkBarGray", unified = "unifiedBarB", gradient = "healthGradientLowB", class = "barMode" }) do
+        db = M.EnsureDB()
+        db.general.barMode, db.general.enableHealthGradient = mode, true
+        mw.core.UF.Config.RefreshSettingsCache()
+        group = assert(M.GroupEditor.Open(scope, "Health"))
+        group:RefreshSelection()
+        mw:RunTimers()
+        local route
+        for _, entry in ipairs(group.entries) do
+            if entry.custom and entry.custom.route then route = group.currentRows.widgets[entry.custom.key] end
+        end
+        local label = mode == "dark" and "Dark tone in All frames" or "Shared health colors in All frames"
+        assert(route and route:IsVisible() and route._msuf2Label:GetText() == label .. " ›", scope .. ": wrong route for " .. mode)
+        World.FireScript(route, "OnClick", "LeftButton")
+        mw:RunTimers()
+        local defaults = assert(M.cache.frame_defaults.editorUI)
+        assert(M.activeKey == "frame_defaults" and defaults.scope == "all frames" and defaults.inspectedSetting.savedKey == "general." .. field,
+            scope .. ": missed shared " .. field)
+        assert(db["gf_" .. scope].gfBarMode == "unified", "navigation changed the local mode")
+    end
+end
+for _, item in ipairs(M.GroupSpecs.SCOPE_VALUES) do CheckGroupHealth(item.value) end
 print("menu_colors_editor_link_smoke " .. client .. ": Health loss glow and Power background matches HP written on the page are read by the"
     .. " editor and written in the editor are read by the page, under the row's saved key in one undo step; the bar mode gate of "
     .. #gated .. " rows over " .. modes .. " modes frees each row in its 7.0 mode only, the dark tone also under a frame's own Dark"

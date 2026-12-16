@@ -40,7 +40,7 @@ local function ResolveMenuFontPath(key, size, flags, role)
     end
     path = CoreFont.ResolveSafe(path, size, flags, key)
     -- Navigation and Suite setting text keep the card weight at their own size.
-    local weightRole = (role == "navigation" or role == "settingCard") and "card" or role
+    local weightRole = (role == "navigation" or role == "settingCard" or T.editorType[role]) and "card" or role
     path = SharedUI.ResolveRoleFontPath(path, weightRole)
     if type(path) ~= "string" or path == "" then path = nil end
     menuFontCache[cacheKey] = path or NO_MENU_FONT

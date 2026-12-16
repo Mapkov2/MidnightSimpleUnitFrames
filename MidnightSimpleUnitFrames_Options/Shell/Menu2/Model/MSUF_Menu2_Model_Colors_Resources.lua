@@ -161,35 +161,50 @@ end
 local function ClassPowerSlotCount(resourceToken)
     return COLOR_CP_SLOT_COUNTS[resourceToken] or 0
 end
-local function GetClassPowerSlotMode(resourceToken)
+local Schema = M.ControlSchema
+local function GetClassPowerSlotMode(resourceToken, original)
     local bars = Bars()
     local modes = bars.classPowerSlotColorModes
-    local mode = type(modes) == "table" and modes[resourceToken] or nil
-    if mode == nil and resourceToken == "COMBO_POINTS" then mode = bars.classPowerComboPointColorMode end
+    local mode
+    if type(modes) == "table" then
+        mode = modes[resourceToken]
+        if original then mode = Schema.OriginalValue(modes, resourceToken) end
+    end
+    if mode == nil and resourceToken == "COMBO_POINTS" then
+        mode = bars.classPowerComboPointColorMode
+        if original then mode = Schema.OriginalValue(bars, "classPowerComboPointColorMode") end
+    end
     if mode ~= "ramp" and mode ~= "custom" then return "default" end
     return mode
 end
 local function SetClassPowerSlotMode(resourceToken, mode)
     local bars = Bars()
     if type(bars.classPowerSlotColorModes) ~= "table" then bars.classPowerSlotColorModes = {} end
+    Schema.ForgetProjection(bars.classPowerSlotColorModes, resourceToken)
+    if resourceToken == "COMBO_POINTS" then Schema.ForgetProjection(bars, "classPowerComboPointColorMode") end
+    local overrides = G().classPowerColorOverrides
+    if overrides then
+        for i = 1, ClassPowerSlotCount(resourceToken) do Schema.ForgetProjection(overrides, ClassPowerSlotToken(resourceToken, i)) end
+    end
     mode = (mode == "ramp" or mode == "custom") and mode or "default"
     bars.classPowerSlotColorModes[resourceToken] = mode ~= "default" and mode or nil
     if resourceToken == "COMBO_POINTS" then bars.classPowerComboPointColorMode = mode end
     ApplyClassPowerColors()
 end
-local function GetClassPowerSlotRGB(resourceToken, slot)
-    local token = ClassPowerSlotToken(resourceToken, slot)
-    local overrides = G().classPowerColorOverrides
-    if type(overrides) == "table" and type(overrides[token]) == "table" then
-        return TableRGB(overrides, token, 1, 1, 1)
-    end
-    if resourceToken ~= "COMBO_POINTS" and GetClassPowerSlotMode(resourceToken) ~= "ramp" then
+local function SlotFallback(resourceToken, slot, mode)
+    if mode == "default" or mode == "custom" and resourceToken ~= "COMBO_POINTS" then
         return GetClassPowerRGB(resourceToken)
     end
     local rampSlot = slot > 7 and 7 or slot
     local fallback = COLOR_CP_SLOT_DEFAULTS[COLOR_CP_SLOT_TOKENS[rampSlot]]
     if fallback then return fallback[1], fallback[2], fallback[3] end
     return GetClassPowerRGB(resourceToken)
+end
+local function GetClassPowerSlotRGB(resourceToken, slot)
+    local mode = GetClassPowerSlotMode(resourceToken)
+    local r, g, b = SlotFallback(resourceToken, slot, mode)
+    if mode ~= "custom" then return r, g, b end
+    return TableRGB(G().classPowerColorOverrides, ClassPowerSlotToken(resourceToken, slot), r, g, b)
 end
 local function ClassPowerFullColorToken(resourceToken)
     return tostring(resourceToken or "COMBO_POINTS") .. "_FULL"
@@ -228,12 +243,41 @@ local function RequestClassPowerEditorRefresh(ctx, reason)
     end
 end
 -- Writing a slot swatch or the full swatch turns its mode or switch on, so the section repaints.
-local function SetClassPowerSlotColor(ctx, slot, r, g, c)
-    local resourceToken = ClassPowerToken()
-    local custom = GetClassPowerSlotMode(resourceToken) == "custom"
-    if not custom then SetClassPowerSlotMode(resourceToken, "custom") end
-    SetClassPowerRGB(ClassPowerSlotToken(resourceToken, slot), r, g, c)
-    if not custom then RequestClassPowerEditorRefresh(ctx, "class-power-slot-color") end
+local function SetClassPowerSlotColor(ctx, resourceToken, slot, r, g, c)
+    local general, bars = G(), Bars()
+    local token = ClassPowerSlotToken(resourceToken, slot)
+    local overrides = general.classPowerColorOverrides or {}
+    local oldMode = GetClassPowerSlotMode(resourceToken)
+    local original = GetClassPowerSlotMode(resourceToken, true)
+    local dr, dg, db = SlotFallback(resourceToken, slot, original)
+    if original == "custom" then
+        local saved = Schema.OriginalValue(overrides, token)
+        if saved then dr, dg, db = TableRGB({ saved }, 1, dr, dg, db) end
+        Schema.Companion(overrides, token, r ~= dr or g ~= dg or c ~= db, { r, g, c })
+    else
+        -- Until every edited slot matches the old mode, custom slots must still render all picks.
+        Schema.Companion(overrides, token, true, { r, g, c })
+        local custom = false
+        for i = 1, ClassPowerSlotCount(resourceToken) do
+            local key = ClassPowerSlotToken(resourceToken, i)
+            local _, edited = Schema.OriginalValue(overrides, key)
+            if edited then
+                local rr, gg, bb = SlotFallback(resourceToken, i, original)
+                local rgb = overrides[key]
+                if rgb[1] ~= rr or rgb[2] ~= gg or rgb[3] ~= bb then custom = true break end
+            end
+        end
+        if not custom then
+            for i = 1, ClassPowerSlotCount(resourceToken) do Schema.Companion(overrides, ClassPowerSlotToken(resourceToken, i), false) end
+        end
+        local modes = bars.classPowerSlotColorModes or {}
+        Schema.Companion(modes, resourceToken, custom, "custom")
+        bars.classPowerSlotColorModes = next(modes) and modes or nil
+        if resourceToken == "COMBO_POINTS" then Schema.Companion(bars, "classPowerComboPointColorMode", custom, "custom") end
+    end
+    general.classPowerColorOverrides = next(overrides) and overrides or nil
+    ApplyClassPowerColors()
+    if GetClassPowerSlotMode(resourceToken) ~= oldMode then RequestClassPowerEditorRefresh(ctx, "class-power-slot-color") end
 end
 local function SetClassPowerFullColor(ctx, r, g, b)
     local resourceToken = ClassPowerToken()
@@ -281,7 +325,7 @@ local function SetSlotMode(mode) SetClassPowerSlotMode(ClassPowerToken(), mode) 
 local function ClassPowerSlotRow(ctx, slot)
     local row = ColorRow("class_power.resource_slots.slot." .. slot, tostring(slot), CP_COLORS, nil,
         function() return GetClassPowerSlotRGB(ClassPowerToken(), slot) end,
-        function(r, g, b) SetClassPowerSlotColor(ctx, slot, r, g, b) end)
+        function(r, g, b) SetClassPowerSlotColor(ctx, ClassPowerToken(), slot, r, g, b) end)
     row.enabled, row.dependents = function() return ClassPowerSlotCount(ClassPowerToken()) >= slot end, true
     return row
 end
@@ -331,6 +375,7 @@ CP.ClassPowerSlotCount = ClassPowerSlotCount
 CP.GetClassPowerSlotMode = GetClassPowerSlotMode
 CP.SetClassPowerSlotMode = SetClassPowerSlotMode
 CP.GetClassPowerSlotRGB = GetClassPowerSlotRGB
+CP.SetClassPowerSlotColor = SetClassPowerSlotColor
 CP.ClassPowerFullColorToken = ClassPowerFullColorToken
 CP.ClassPowerFullColorEnabled = ClassPowerFullColorEnabled
 CP.SetClassPowerFullColorEnabled = SetClassPowerFullColorEnabled

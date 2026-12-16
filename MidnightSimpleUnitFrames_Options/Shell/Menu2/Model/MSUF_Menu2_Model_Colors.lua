@@ -342,7 +342,12 @@ local function TableRGB(tbl, key, dr, dg, db)
 end
 local function SetTableRGB(tbl, key, r, g, b)
     if not tbl then return end
-    tbl[key] = { r, g, b }
+    local old = tbl[key]
+    if type(old) == "table" and old["1"] ~= nil and old[1] == nil then
+        tbl[key] = { ["1"] = r, ["2"] = g, ["3"] = b }
+    else
+        tbl[key] = { r, g, b }
+    end
 end
 local function ClearRGB(tbl, prefix)
     if tbl then tbl[prefix .. "R"], tbl[prefix .. "G"], tbl[prefix .. "B"] = nil, nil, nil end
@@ -363,7 +368,14 @@ local function HighlightRGB()
     return 1, 1, 1
 end
 local function SetHighlightRGB(r, g, b)
-    G().highlightColor = { r, g, b }
+    local general = G()
+    local colors = Opt.MSUF_FONT_COLORS
+    local white = colors and colors.white
+    if r == (white and white[1] or 1) and g == (white and white[2] or 1) and b == (white and white[3] or 1) then
+        general.highlightColor = "white"
+    else
+        general.highlightColor = { r, g, b }
+    end
     ApplyColors()
 end
 local function ResetNPCColors(apiName)

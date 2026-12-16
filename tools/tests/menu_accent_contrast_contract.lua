@@ -43,7 +43,7 @@ local function Reset()
     T._menuAccentApplied, T._menuAccentHue, T._menuAccentSatScale = nil, nil, nil
 end
 local ACCENTS = { { "midnight" }, { "class" }, { "ember" }, { "jade" }, { "violet" },
-    { "custom", "ffffff" }, { "custom", "111111" }, { "custom", "2c2c2c" } }
+    { "custom", "ffffff" }, { "custom", "ff0000" }, { "custom", "008080" }, { "custom", "111111" }, { "custom", "2c2c2c" } }
 local general = M.GetGeneralDB()
 local checked = 0
 for _, accent in ipairs(ACCENTS) do
@@ -54,6 +54,36 @@ for _, accent in ipairs(ACCENTS) do
         -- A translucent panel stands for the window behind it: its own color is the backdrop (as the theme measures).
         local c = T.colors
         local panel, nav = c.panel, c.panelNav
+        if accent[2] == "ffffff" then
+            local helpers, owner = M.PreviewHelpers, {}
+            local opts = helpers.LayerChipButtonOpts(M.Tr, c, helpers.PreviewChromePalette(T), {})
+            local chip = helpers.CreateLayerButton(env.UIParent, owner, { key = "bar", label = "Bar" }, 1, 80, opts)
+            chip:Refresh()
+            local enabled = { chip.fs:GetTextColor() }
+            owner._msuf2SelectedPreviewLayerKey = "bar"
+            chip:Refresh()
+            local selected = { chip.fs:GetTextColor() }
+            Check(Luminance(enabled) > 0.45 and Luminance(selected) < 0.02, "preview chip needs light text until selected")
+            checked = checked + 2
+            for _, key in ipairs({ "pillTextActive", "navTextActive" }) do
+                Check(Luminance(c[key]) < 0.02, key .. " needs dark ink on white")
+            end
+            for _, key in ipairs({ "pillActive", "navPillActive" }) do
+                Check(Luminance(c[key]) > 0.35, key .. " lost the light fill")
+            end
+            for label, style in pairs({ Changelog = {}, ["All frames"] = { tab = true }, ["Unit Frames"] = { nav = "item" } }) do
+                local button = T.Button(env.UIParent, label, 132, 24, style)
+                button:SetActive(true)
+                Check(Luminance({ button._msuf2Label:GetTextColor() }) < 0.02, label .. " needs dark ink")
+                if style.nav or not style.tab then
+                    button._msuf2HoverTextAccent = not style.nav
+                    World.FireScript(button, "OnEnter")
+                    Check(Luminance({ button._msuf2Label:GetTextColor() }) < 0.02, label .. " lost its dark label on hover")
+                end
+            end
+        elseif accent[1] == "midnight" or accent[2] == "008080" then
+            Check(Luminance(c.pillTextActive) > 0.65 and Luminance(c.navTextActive) > 0.65, "dark selections lost their light labels")
+        end
         local pairs_ = {
             { "selected tab, chip and tile", Over(Lighter(c.pillActive, 0.16), c.pillActive[4] or 1, panel), c.pillTextActive },
             { "selected rail item", Over(Lighter(c.navPillActive, 0.16), c.navPillActive[4] or 1, nav), c.navTextActive },
@@ -115,6 +145,32 @@ setfenv(assert(loadfile(root .. "/MidnightSimpleUnitFrames/Shell/UI/MSUF_MapkoSk
 onEvent(nil, "PLAYER_LOGIN")
 local Skin = bridge.MenuSkin
 Check(Skin.IsActive(), "the stub skin did not take the menu")
+-- A saved custom accent wins over the automatic skin. An explicit skin choice still owns the menu.
+for _, hex in ipairs({ "ff0000", "ffffff" }) do
+    Reset()
+    general.menuAccent, general.menuAccentColor = "custom", hex
+    T.ApplyMenuAccent()
+    skinEnv.MSUF_DB.general = general
+    general.mapkoSkinMenus = nil
+    Skin.Refresh(nil, "profile")
+    local colors = {}
+    for _, key in ipairs({ "accent", "pillEdgeActive", "navPillEdgeActive", "pillActive", "navPillActive" }) do
+        colors[key] = { unpack(T.colors[key]) }
+    end
+    Skin.BindColors(colors)
+    Skin.Refresh(nil, "color")
+    for key, color in pairs(colors) do
+        local other = hex == "ffffff" and color[1] or 0
+        Check(color[1] > 0.45 and color[2] == other and color[3] == other, key .. " lost " .. hex .. " under the automatic skin")
+    end
+    Check(not Skin.IsActive(), "the skin still owns custom buttons")
+end
+general.mapkoSkinMenus = true
+Skin.Refresh(nil, "profile")
+Check(Skin.IsActive(), "explicit skin choice was ignored")
+Reset()
+general.menuAccent, general.menuAccentColor = "midnight", nil
+T.ApplyMenuAccent()
 for _, case in ipairs(cases) do
     palette, snapshot = case.palette, case.look
     Skin.Refresh(nil, "color")
@@ -132,6 +188,21 @@ for _, case in ipairs(cases) do
             Check(ratio >= 4.5, string.format("skin %s: %s label on its %s fill at %.2f:1", name, kind, token, ratio))
             checked = checked + 1
         end
+    end
+end
+-- A field that paints its own text color (the layer overview's number) keeps it when it gains and loses the focus.
+do
+    local box, focused = env.CreateFrame("EditBox", nil, env.UIParent), false
+    box.HasFocus = function() return focused end
+    box._msuf2OwnTextColor = true
+    box:SetTextColor(0.2, 0.9, 0.3, 1)
+    for _, focus in ipairs({ true, false }) do
+        focused = focus
+        Skin.Surface(box, "input", function() end, focus, nil, 7)
+        local r, g, b = box:GetTextColor()
+        Check(math.abs(r - 0.2) < 0.01 and math.abs(g - 0.9) < 0.01 and math.abs(b - 0.3) < 0.01,
+            ("the skin repainted a field's own text color to %.2f %.2f %.2f"):format(r, g, b))
+        checked = checked + 1
     end
 end
 

@@ -207,8 +207,9 @@ function Skin.Surface(target, role, paint, a, b, rank)
         if record.focused ~= focused then
             client:SetActive(target, focused)
             record.focused = focused
-            -- A focused field takes the active fill: its typed text follows the label rule of active controls.
-            if target.SetTextColor then
+            -- A focused field takes the active fill: its typed text follows the label rule of active controls. A field that
+            -- paints its own text color (_msuf2OwnTextColor) keeps it.
+            if target.SetTextColor and not target._msuf2OwnTextColor then
                 if focused then target:SetTextColor(unpack(OnFillColor())) else target:SetTextColor(GetCachedColor("text")) end
             end
         end
@@ -377,7 +378,10 @@ function Skin.Refresh(_, domain, key)
         return
     end
     local wasActive = active
-    active = api:IsEnabled() and not (MSUF_DB and MSUF_DB.general and MSUF_DB.general.mapkoSkinMenus == false)
+    local general = MSUF_DB and MSUF_DB.general
+    -- Automatic ownership must not replace a saved custom palette. An explicit skin choice still wins.
+    active = api:IsEnabled() and not (general and (general.mapkoSkinMenus == false
+        or general.mapkoSkinMenus == nil and general.menuAccent == "custom"))
     appearance = api:GetAppearanceSnapshot()
     appearanceGen = appearanceGen + 1
     for k in pairs(tokenColors) do tokenColors[k] = nil end

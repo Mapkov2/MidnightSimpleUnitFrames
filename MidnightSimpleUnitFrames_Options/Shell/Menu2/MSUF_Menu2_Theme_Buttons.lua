@@ -419,7 +419,7 @@ local function PaintSelectedButton(btn, fill, edge, textOnlyHover, selected)
         br = selected and c.navTextActive or c.pillEdge
     end
     local tx = c.pillTextActive
-    if textOnlyHover then tx = c.navHeaderHover or tx end
+    if textOnlyHover and not T._menuAccentLight then tx = c.navHeaderHover or tx end
     PaintButtonParts(fill, edge, btn._msuf2Label, bg, br, tx, moving and 0.12 or 0.16, moving and -0.20 or -0.15, moving and 0.95 or 1)
     PaintStoredNavIcon(btn, 1.00)
 end
@@ -527,9 +527,11 @@ local function ButtonVisual(btn, active, hover)
         SetSuperellipsePartsShown(fill, false)
         SetSuperellipsePartsShown(edge, false)
         if active then
-            local bg = hover and c.navPillHover or c.navPillActive
+            -- A light selection keeps its contrasting label and fill while the rim responds to hover.
+            local hoverFill = hover and not T._menuAccentLight
+            local bg = hoverFill and c.navPillHover or c.navPillActive
             local br = hover and c.navPillEdgeHover or c.navPillEdgeActive
-            local tx = hover and (c.navHeaderHover or c.navTextActive) or c.navTextActive
+            local tx = hoverFill and c.navHeaderHover or c.navTextActive
             if SetNavPillArt(btn, "active", bg, hover and 0.20 or 0.17, -0.20) then
                 SetNavActiveFX(btn, false)
                 SetLabelColor(btn._msuf2Label, tx)
@@ -610,10 +612,44 @@ end
 local function ButtonGetText(self)
     return self._msuf2Label:GetText()
 end
+local EDGES = { { "TOPLEFT", "TOPRIGHT", nil, 2 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 2 },
+    { "TOPLEFT", "BOTTOMLEFT", 2 }, { "TOPRIGHT", "BOTTOMRIGHT", 2 } }
+function T.SelectionRing(owner, tint)
+    local ring = CreateFrame("Frame", nil, owner)
+    ring:SetAllPoints(owner)
+    ring:SetFrameLevel(owner:GetFrameLevel() + 20)
+    for i, edge in ipairs(EDGES) do
+        local texture = ring:CreateTexture(nil, "OVERLAY")
+        texture:SetPoint(edge[1])
+        texture:SetPoint(edge[2])
+        if edge[3] then texture:SetWidth(edge[3]) else texture:SetHeight(edge[4]) end
+        ring[i] = texture
+    end
+    ring.tint = ring:CreateTexture(nil, "ARTWORK")
+    ring.tint:SetAllPoints(ring)
+    function ring:Paint()
+        local c = T.editorAccent or T.colors.accent
+        for i = 1, #EDGES do self[i]:SetColorTexture(c[1], c[2], c[3], 1) end
+        self.tint:SetColorTexture(c[1], c[2], c[3], tint)
+    end
+    return ring
+end
+
 local function ButtonSetActive(self, active)
     active = active and true or false
     if self._msuf2Active ~= active then self._msuf2Active = active end
     ButtonVisual(self, self._msuf2Active, self._msuf2Hover)
+    if self._msuf2Picture then
+        local ring = self._msuf2Ring
+        if active and not ring then
+            ring = T.SelectionRing(self, 0.13)
+            self._msuf2Ring = ring
+        end
+        if ring then
+            if active then ring:Paint() end
+            ring:SetShown(active)
+        end
+    end
 end
 local function ButtonRefreshVisual(self)
     ButtonVisual(self, self._msuf2Active, self._msuf2Hover)

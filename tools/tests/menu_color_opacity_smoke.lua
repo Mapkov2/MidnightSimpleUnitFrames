@@ -38,6 +38,35 @@ for _, key in ipairs({ "player", "gf_party" }) do
     conf.hlOverride, conf.barStyle, conf[A] = nil, nil, nil
 end
 
+-- One unchanged channel still belongs to Party. Cancel returns all three owners, leaving opacity alone.
+do
+    local party = db.gf_party
+    party.barStyle = { barOutlineColorB = false }
+    party.barOutlineColorB = .8
+    Pick("shared", 0, 1, 0)
+    M.editorBarsScope = "gf_party"
+    local saved = outline.capture()
+    outline.set(1, 0, 0)
+    M.editorBarsScope = nil
+    Pick("shared", 0, 0, 1)
+    core.GF.InvalidateCompiledSpecs("party")
+    local border = core.GF.GetCompiledSpec("party").border
+    assert(border.r == 1 and border.g == 0 and border.b == 0, "Party's red outline inherited the shared blue channel")
+    assert(Effective("gf_party") == .5 and not core.UF.BarKeyOwned(party, A), "Party took over the outline opacity")
+    party[A], party.barStyle[A] = .35, true
+    outline.restore(saved)
+    assert(Effective("gf_party") == .35, "Cancelling the RGB pick reverted a separate opacity edit")
+    party[A], party.barStyle[A] = nil, nil
+    assert(party.barStyle.barOutlineColorR == nil and party.barStyle.barOutlineColorG == nil
+        and party.barStyle.barOutlineColorB == false and party.barOutlineColorB == .8, "Cancel lost Party's previous RGB owners or values")
+    general[A] = nil
+    Pick("gf_party", 1, 0, 0)
+    assert(general[A] == nil and party[A] == nil, "Party seeded an outline opacity")
+    Pick("shared", 0, 1, 0)
+    assert(general[A] == 1, "All frames did not seed the missing opacity")
+    general[A] = .5
+end
+
 local row = M.AdvancedColorsParts.BAR_COLORS.outline
 row.set(.2, .3, .4)
 assert(general.barOutlineColorR == .2 and general[A] == .5, flavor .. ": the Colors page outline colour reset its opacity")

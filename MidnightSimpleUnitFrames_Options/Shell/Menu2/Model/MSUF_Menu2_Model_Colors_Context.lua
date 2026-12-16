@@ -31,9 +31,7 @@ local GROUP_COLOR_DB_KEYS, GroupNum, GroupRGB, SetGroupRGB = CP.GROUP_COLOR_DB_K
 local SetGroupRGBA, GroupHealthBarRGB, SetGroupHealthBarRGB = CP.SetGroupRGBA, CP.GroupHealthBarRGB, CP.SetGroupHealthBarRGB
 local GetPowerOverrideRGB, SetPowerOverrideRGB, GetClassPowerRGB, SetClassPowerRGB =
     CP.GetPowerOverrideRGB, CP.SetPowerOverrideRGB, CP.GetClassPowerRGB, CP.SetClassPowerRGB
-local GetClassPowerBgRGB, SetClassPowerBgRGB, ClassPowerSlotToken, ClassPowerSlotCount =
-    CP.GetClassPowerBgRGB, CP.SetClassPowerBgRGB, CP.ClassPowerSlotToken, CP.ClassPowerSlotCount
-local GetClassPowerSlotMode, SetClassPowerSlotMode, GetClassPowerSlotRGB = CP.GetClassPowerSlotMode, CP.SetClassPowerSlotMode, CP.GetClassPowerSlotRGB
+local GetClassPowerBgRGB, SetClassPowerBgRGB, ClassPowerSlotCount = CP.GetClassPowerBgRGB, CP.SetClassPowerBgRGB, CP.ClassPowerSlotCount
 local ClassPowerFullColorToken, ClassPowerFullColorEnabled, SetClassPowerFullColorEnabled, GetClassPowerFullRGB =
     CP.ClassPowerFullColorToken, CP.ClassPowerFullColorEnabled, CP.SetClassPowerFullColorEnabled, CP.GetClassPowerFullRGB
 
@@ -45,6 +43,7 @@ local function ContextTarget(id, label, getRGB, setRGB, opts)
     opts = opts or {}
     return {
         _msuf2ContextColorId = id,
+        sharedColor = opts.sharedColor,
         label = label,
         getRGB = getRGB,
         setRGB = setRGB,
@@ -86,6 +85,7 @@ local function RestoreKeys(target, state)
 end
 local function ContextStoredState(getTable, keys, apply)
     return {
+        sharedColor = getTable == G,
         captureState = function() return CaptureKeys(getTable(), keys) end,
         restoreState = function(state)
             RestoreKeys(getTable(), state)
@@ -95,6 +95,7 @@ local function ContextStoredState(getTable, keys, apply)
 end
 local function ContextDBRowsState(rowKeys, keys, apply, barFields)
     return {
+        sharedColor = rowKeys[1] == "general",
         captureState = function()
             local db, state = DB(), {}
             for i = 1, #rowKeys do
@@ -126,6 +127,7 @@ end
 -- A state provider is also a valid ContextTarget opts table (captureState/restoreState);
 -- this installs one on a target a helper already built.
 local function ContextWithState(target, state)
+    target.sharedColor = state.sharedColor
     target.captureState, target.restoreState = state.captureState, state.restoreState
     return target
 end
@@ -1222,7 +1224,7 @@ local function RegisterPowerContextFactories()
         end
         local function ClassPowerTarget(id, label, getRGB, setRGB)
             return ContextTarget(id, label, getRGB, setRGB, {
-                captureState = CaptureClassPowerState,
+                sharedColor = true, captureState = CaptureClassPowerState,
                 restoreState = RestoreClassPowerState,
             })
         end
@@ -1242,11 +1244,8 @@ local function RegisterPowerContextFactories()
                     SetClassPowerRGB(ClassPowerFullColorToken(token), r, g, b)
                 end)
             targets[#targets + 1] = ClassPowerTarget("class_power.slot." .. token .. "." .. tostring(slot), token:gsub("_", " ") .. " slot " .. tostring(slot),
-                function() return GetClassPowerSlotRGB(token, slot) end,
-                function(r, g, b)
-                    if GetClassPowerSlotMode(token) ~= "custom" then SetClassPowerSlotMode(token, "custom") end
-                    SetClassPowerRGB(ClassPowerSlotToken(token, slot), r, g, b)
-                end)
+                function() return CP.GetClassPowerSlotRGB(token, slot) end,
+                function(r, g, b) CP.SetClassPowerSlotColor(nil, token, slot, r, g, b) end)
         end
         return targets
     end)
@@ -1263,7 +1262,8 @@ local function RegisterPowerContextFactories()
 end
 local function RegisterGradientContextFactories()
     local function ContextGradientFactory(id, label, prefix, reason)
-        FixedContextFactory(id, function()
+        ContextFactory(id, function(context)
+            local fields = context and context.gradientFields
             local scope = type(CurrentBarsScope) == "function" and CurrentBarsScope() or "shared"
             if type(NormalizeScopeKey) == "function" then scope = NormalizeScopeKey(scope) end
             local rows
@@ -1277,15 +1277,22 @@ local function RegisterGradientContextFactories()
                         tonumber(GradientScopeGet(prefix .. "B", 0)) or 0
                 end,
                 function(r, g, b)
-                    GradientScopeSet(prefix .. "R", r)
-                    GradientScopeSet(prefix .. "G", g)
-                    GradientScopeSet(prefix .. "B", b)
+                    if fields then
+                        for _, key in ipairs(fields) do
+                            local channel = key:sub(-1)
+                            GradientScopeSet(key, channel == "R" and r or channel == "G" and g or b)
+                        end
+                    else
+                        GradientScopeSet(prefix .. "R", r)
+                        GradientScopeSet(prefix .. "G", g)
+                        GradientScopeSet(prefix .. "B", b)
+                    end
                     ApplyScopedBarGradientColors(reason)
                 end,
-                ContextDBRowsState(rows, {
+                ContextDBRowsState(rows, fields or {
                     prefix .. "R", prefix .. "G", prefix .. "B", "hlOverride", "gradientOverride",
                     "gradientOverrideVersion", "gradientOverrideKeys",
-                }, function() ApplyScopedBarGradientColors(reason) end, { prefix .. "R", prefix .. "G", prefix .. "B" }))
+                }, function() ApplyScopedBarGradientColors(reason) end, fields or { prefix .. "R", prefix .. "G", prefix .. "B" }))
         end)
     end
     ContextGradientFactory("gradient.health", "Health bar gradient", "healthBarGradientColor", "MSUF2_HP_GRADIENT_COLOR")

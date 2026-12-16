@@ -13,6 +13,7 @@ T.SETTING_TEXT_SIZE = SETTING_TEXT_SIZE
 T.SETTING_CARD_ROLE = "settingCard"
 function T.FontSize(role, fallback)
     -- Menu-only readability floor; gameplay fonts keep their own sizing.
+    if T.editorType and T.editorType[role] then return T.editorType[role] end
     if role == "micro" then return 11 end
     if role == "navigation" then return 14 end
     if role == "caption" or role == "supporting" then return 12 end
