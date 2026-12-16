@@ -27,6 +27,10 @@ function Bars.Row(tail, build)
         local GB = M.GlobalBarsParts
         local def = build(GB, env)
         local row = def.row
+        if env.summary then
+            def.invoke, def.reader = Bars.Invoker(env.unit), GB.Rows.Reader(def.options, row, def.kind)
+            return def
+        end
         if type(row.tip) == "string" then row.tip = Specs.Tip(row[4][1], row.tip, GB.Rows.tipOpts[row.tipOpts or "label"]) end
         local spec = GB.Rows.Declaration(def.options, row, def.kind)
         local invoke, setting = Bars.Invoker(env.unit), spec.meta.setting
@@ -49,9 +53,10 @@ function Bars.Painter(tail, build)
     Specs.AddRow("menu2.opt.bars.global." .. tail, function(env)
         local GB = M.GlobalBarsParts
         local def = build(GB)
-        local meta = GB.Meta(def.path)
         return { kind = "button", painter = GB.BarsColorOptions(def), colorLabel = def.label, invoke = Bars.Invoker(env.unit),
+            paletteKey = def.paletteKey,
             spec = function()
+                local meta = GB.Meta(def.path)
                 return { id = meta.controlId, kind = "color", labelKey = def.title, scope = "bars", applyDomain = "contextColors",
                     meta = meta, setting = M.ControlSchema.FromMeta(meta) }
             end }
@@ -228,9 +233,9 @@ local function GlossOptions(GB)
             local value = GB.BarScopeGet(key, row.percent and 0.5 or fallback)
             return row.percent and GB.floor(GB.max(0, GB.min(1, tonumber(value) or 0.5)) * 100 + 0.5) or value
         end,
-        write = function(key, value, row)
-            if row.percent then value = GB.max(0, GB.min(100, value)) / 100 end
-            GB.BarScopeSet(key, value, row.reason, true)
+        write = function(key, value, row, default)
+            if row.percent then value, default = GB.max(0, GB.min(100, value)) / 100, default / 100 end
+            GB.BarScopeSet(key, value, row.reason, true, default)
         end,
         changed = function(row) GB.RequestApply("RequestBarGradients", row.reason, GB.CurrentBarsScope()) end,
     }

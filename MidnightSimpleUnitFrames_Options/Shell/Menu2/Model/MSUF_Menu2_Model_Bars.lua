@@ -258,15 +258,12 @@ end
 -- no wrapper hop. A constant default is used as is, without a default call.
 -- The declaration one row binds to its control: options is { read, write, changed, raw, direct }. The editor's Bars rows
 -- (Specs/MSUF_Menu2_Specs_Bars.lua) read and write through it.
-function Rows.Declaration(options, row, kind)
-    local read, write, changed, raw, direct = options.read, options.write, options.changed, options.raw, options.direct
+function Rows.Reader(options, row, kind)
+    local read, direct = options.read, options.direct
     local fallback = row[3]
     local defaultIsFunction = type(fallback) == "function"
     local readArg = row
     if direct then readArg = row.legacyKey end
-    local function Default()
-        return defaultIsFunction and fallback() or fallback
-    end
     -- Scalar row policy is fixed when the control is built; profile and
     -- scope values still resolve through the live reader on every refresh.
     local get, key = row.get, row[2]
@@ -284,6 +281,16 @@ function Rows.Declaration(options, row, kind)
         -- Texture defaults read the current general profile on every call.
         get = function() return read(key, fallback() or fallback, readArg) end
     end
+    return get
+end
+function Rows.Declaration(options, row, kind)
+    local write, changed, raw, direct = options.write, options.changed, options.raw, options.direct
+    local fallback = row[3]
+    local defaultIsFunction = type(fallback) == "function"
+    local get = Rows.Reader(options, row, kind)
+    local function Default()
+        return defaultIsFunction and fallback() or fallback
+    end
     local function Set(value)
         local default = fallback
         if defaultIsFunction then default = fallback() or fallback end
@@ -293,7 +300,8 @@ function Rows.Declaration(options, row, kind)
         else value = value or (row.writeDefault ~= nil and row.writeDefault or default) end
         if row.skipEqual and raw(row[2]) == value then return end
         if row.beforeWrite then row.beforeWrite(value) end
-        if direct then write(row[2], value, row.reason, true) else write(row[2], value, row) end
+        -- The default lets a value written back to what the frame inherits hand the key back to All frames.
+        if direct then write(row[2], value, row.reason, true, default) else write(row[2], value, row, default) end
         if row.afterWrite then row.afterWrite(value) end
         if changed then
             if direct then changed(row.reason, row.gradientKind) else changed(row, value) end
@@ -434,6 +442,11 @@ local function ScopedControls()
 end
 local function HighlightControls() return CurrentBarsScope() ~= nil end
 local function HighlightPriorityEnabled()
+    local scope = CurrentBarsScope()
+    if GP.UNIT_SCOPE_KEYS[scope] and MSUF.UF.CompileBorderPriority then
+        local enabled = MSUF.UF.CompileBorderPriority(DB()[scope], G())
+        return enabled
+    end
     local value = BarScopeGet("hlPrioEnabled", nil)
     if value == nil then value = BarScopeGet("highlightPrioEnabled", false) end
     return value == true or value == 1 or value == "1"
@@ -551,8 +564,8 @@ local function CurrentGradientDirectionsForScope(kind)
     local scope = CurrentBarsScope()
     local scopeKeys = GP.IsFrameScope(scope) and ScopeDBKeys(scope)
     local conf = scopeKeys and DB()[scopeKeys[1]]
-    if kind == "power" and conf then
-        local gradient = MSUF.UF.ResolveBarGradient(conf, G(), "enablePowerGradient")
+    if GP.UNIT_SCOPE_KEYS[scope] or kind == "power" and conf then
+        local gradient = MSUF.UF.ResolveBarGradient(conf, G(), kind == "power" and "enablePowerGradient" or "enableGradient")
         return { LEFT = gradient.left, RIGHT = gradient.right, UP = gradient.up, DOWN = gradient.down }
     end
     if kind == "power" then
@@ -576,6 +589,17 @@ local function CurrentGradientDirectionsForScope(kind)
     end
     return directions
 end
+local function SetGradientDirections(kind, directions, last)
+    local keys = GradientDirectionKeys(kind)
+    local key = kind == "power" and "powerGradientDirection" or "gradientDirection"
+    if GP.IsFrameScope(CurrentBarsScope()) then
+        local values = { [key] = last }
+        for direction, field in pairs(keys) do values[field] = directions[direction] == true end
+        return GradientScopeSet(key, values)
+    end
+    for direction, field in pairs(keys) do GradientScopeSet(field, directions[direction] == true) end
+    if last then GradientScopeSet(key, last) end
+end
 local function FreezePowerGradientScope(part)
     local scope = CurrentBarsScope()
     if GP.IsFrameScope(scope) then
@@ -593,7 +617,7 @@ local function FreezePowerGradientScope(part)
             local _, _, linked = MSUF.UF.PowerDirectionSource(conf, G())
             if linked then
                 local current = CurrentGradientDirectionsForScope("power")
-                for direction, key in pairs(POWER_GRADIENT_DIR_KEYS) do GradientScopeSet(key, current[direction]) end
+                SetGradientDirections("power", current)
             end
         end
         return
@@ -609,14 +633,12 @@ end
 local function ToggleGradientDirectionForScope(kind, direction)
     direction = GRADIENT_DIR_KEYS[direction] and direction or "RIGHT"
     if kind == "health" then FreezePowerGradientScope("direction") end
-    local keys = GradientDirectionKeys(kind)
     local directions = CurrentGradientDirectionsForScope(kind)
     directions[direction] = not directions[direction]
     local any = false
     for candidate in pairs(GRADIENT_DIR_KEYS) do any = any or directions[candidate] == true end
     if not any then directions[direction] = true end
-    for candidate, key in pairs(keys) do GradientScopeSet(key, directions[candidate] == true) end
-    GradientScopeSet(kind == "power" and "powerGradientDirection" or "gradientDirection", direction)
+    SetGradientDirections(kind, directions, direction)
 end
 -- The saved fields a gradient arrow of either pad edits: every direction and strength of the health and power gradients.
 -- The key list is the same on every call; each caller still gets a family of its own to hold.
@@ -720,43 +742,27 @@ end
 local TEMP_MAX_HEALTH_COLOR_STATE_FIELDS = {
     "hlOverride", "tempMaxHealthColorR", "tempMaxHealthColorG", "tempMaxHealthColorB",
 }
+local OUTLINE_RGB_FIELDS = { "barOutlineColorMode", "barOutlineColorR", "barOutlineColorG", "barOutlineColorB" }
 local OUTLINE_COLOR_STATE_FIELDS = {
     "hlOverride", "barOutlineColorMode", "barOutlineColorR", "barOutlineColorG", "barOutlineColorB", "barOutlineColorA",
 }
 
--- The opacity has its own row: a colour pick keeps it and seeds only a missing shared one (seedAlpha).
-local function SetOutlineRGB(entry, r, g, b, seedAlpha)
-    if entry.barOutlineColorR == r and entry.barOutlineColorG == g and entry.barOutlineColorB == b
-        and entry.barOutlineColorMode == nil then return false end
-    entry.barOutlineColorMode = nil
-    entry.barOutlineColorR, entry.barOutlineColorG, entry.barOutlineColorB = r, g, b
-    if seedAlpha and entry.barOutlineColorA == nil then entry.barOutlineColorA = 1 end
-    return true
-end
 local function SetOutlineColorForScope(r, g, b, scope)
     r, g, b = tonumber(r) or 0, tonumber(g) or 0, tonumber(b) or 0
     scope = scope or CurrentBarsScope()
-    local keys = ScopeDBKeys(scope)
-    if scope == "shared" or not keys then return SetOutlineRGB(G(), r, g, b, true) end
-    local db, changed = DB(), false
-    for i = 1, #keys do
-        local key = keys[i]
-        db[key] = db[key] or {}
-        local entry = db[key]
-        changed = SetOutlineRGB(entry, r, g, b) or changed
-        if GP.IsFrameScope(key) then
-            -- The last field, the opacity, keeps its owner: an inherited one stays inherited.
-            for j = 2, #OUTLINE_COLOR_STATE_FIELDS - 1 do
-                local field = OUTLINE_COLOR_STATE_FIELDS[j]
-                changed = not MSUF.UF.BarKeyOwned(entry, field) or changed
-                GP.SetBarKeyOwner(entry, field, true)
-            end
-        else
-            changed = not entry.hlOverride or changed
-            entry.hlOverride = true
-        end
-    end
-    return changed
+    local general = G()
+    -- Compare the whole color before claiming any channel. The opacity has its own row: a colour pick keeps it and seeds only
+    -- a missing shared one.
+    if GP.ScopeRead(scope, "hlOverride", general, "barOutlineColorR", general.barBorderR or 0) == r
+        and GP.ScopeRead(scope, "hlOverride", general, "barOutlineColorG", general.barBorderG or 0) == g
+        and GP.ScopeRead(scope, "hlOverride", general, "barOutlineColorB", general.barBorderB or 0) == b
+        and GP.ScopeRead(scope, "hlOverride", general, "barOutlineColorMode", nil) == nil then return false end
+    GP.ScopeWrite(scope, "hlOverride", general, "barOutlineColorMode", nil)
+    GP.ScopeWrite(scope, "hlOverride", general, "barOutlineColorR", r)
+    GP.ScopeWrite(scope, "hlOverride", general, "barOutlineColorG", g)
+    GP.ScopeWrite(scope, "hlOverride", general, "barOutlineColorB", b)
+    if (scope == "shared" or not ScopeDBKeys(scope)) and general.barOutlineColorA == nil then general.barOutlineColorA = 1 end
+    return true
 end
 -- The temp-max-health rows refresh the bar of the bars scope and the previews after each of their writes.
 local function RefreshTempMaxHealth(reason)
@@ -789,11 +795,14 @@ local function TempMaxHealthColor(refresh)
         end }
 end
 local function OutlineColor()
-    return { path = "outline.color", title = "Frame outline color", note = "Outline color for the selected Bars scope.",
+    return { paletteKey = "general." .. OUTLINE_COLOR_STATE_FIELDS[2],
+        path = "outline.color", title = "Frame outline color", note = "Outline color for the selected Bars scope.",
         label = "Outline color", source = "menu:bars-outline-color",
         get = function() return BarsRGB("barOutlineColor", 0, 0, 0) end,
         set = function(r, g, b) if SetOutlineColorForScope(r, g, b) then RequestOutlineRuntime() end end,
-        capture = function() return CaptureBarsScopeFields(OUTLINE_COLOR_STATE_FIELDS) end,
+        capture = function()
+            return CaptureBarsScopeFields(GP.IsFrameScope(CurrentBarsScope()) and OUTLINE_RGB_FIELDS or OUTLINE_COLOR_STATE_FIELDS)
+        end,
         restore = function(state)
             RestoreBarsScopeFields(state)
             RequestOutlineRuntime()
@@ -816,7 +825,7 @@ local function CollectFrameOutlines(rows)
             getWidth = GetWidth,
             setWidth = function(width)
                 if GetWidth() == width then return true end
-                GP.ScopeWrite(scope, "hlOverride", Bars(), "barOutlineThickness", width)
+                GP.ScopeWrite(scope, "hlOverride", Bars(), "barOutlineThickness", width, G().useBarBorder == false and 0 or 1)
                 RequestApply("RequestBarOutline", "MSUF2_BAR_OUTLINE", scope)
                 return true
             end,
@@ -874,18 +883,18 @@ local function SetBarBackgroundTextureForScope(value)
         general.barBackgroundTexture = value
         return true
     end
-    local db, changed = DB(), not GP.GroupTexturesOwned(scope, "barBackgroundTexture")
-    if not M.editorBarsScope then
-        GP.SetGroupTextureOwner(scope, true)
-        ScopeSetOverride(scope, "hlOverride", true)
+    if M.editorBarsScope then
+        if BarBackgroundTextureForScope() == value then return false end
+        GP.ScopeWrite(scope, "hlOverride", G(), "barBackgroundTexture", value)
+        GP.ScopeWrite(scope, "hlOverride", G(), "barBgTexture", value)
+        return true
     end
+    local db, changed = DB(), not GP.GroupTexturesOwned(scope, "barBackgroundTexture")
+    GP.SetGroupTextureOwner(scope, true)
+    ScopeSetOverride(scope, "hlOverride", true)
     for i = 1, #keys do
         db[keys[i]] = db[keys[i]] or {}
         local entry = db[keys[i]]
-        if M.editorBarsScope then
-            GP.SetBarKeyOwner(entry, "barBackgroundTexture", true)
-            GP.SetBarKeyOwner(entry, "barBgTexture", true)
-        end
         changed = entry.barBackgroundTexture ~= value or entry.barBgTexture ~= value or changed
         entry.barBackgroundTexture, entry.barBgTexture = value, value
     end

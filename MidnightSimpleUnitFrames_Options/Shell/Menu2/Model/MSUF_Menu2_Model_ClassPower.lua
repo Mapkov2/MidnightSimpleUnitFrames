@@ -532,8 +532,11 @@ local function NormalizeDetachedPowerTextPreset(player)
 end
 local function SetDetachedPowerTextPreset(value)
     value = tostring(value or "CURPERCENT"):upper()
-    if value == "CUSTOM" then return end
     local player = Player()
+    if value == "CUSTOM" then
+        SetPlayerPowerTextShown(player, true)
+        return
+    end
     if value == "OFF" then
         SetPlayerPowerTextShown(player, false)
         return

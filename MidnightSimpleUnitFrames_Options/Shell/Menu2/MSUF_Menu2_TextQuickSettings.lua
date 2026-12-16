@@ -234,7 +234,7 @@ local function SetDBColor(apiSetter, tableKey, key, r, g, b)
     ApplyTextColors()
 end
 
-local function GlobalFontTarget()
+local function GlobalFontTarget(shared)
     local function GetRGB()
         local configured = MSUF.MSUF_GetConfiguredFontColor or MSUF.Optional("MSUF_GetConfiguredFontColor")
         if type(configured) == "function" then
@@ -258,7 +258,7 @@ local function GlobalFontTarget()
         ApplyTextColors()
     end
     return {
-        label = "Default font color", getRGB = GetRGB, setRGB = SetRGB,
+        label = shared and "Default font color (all frames)" or "Default font color", getRGB = GetRGB, setRGB = SetRGB,
         captureState = function()
             local general = GeneralDB() or {}
             return {
@@ -446,13 +446,18 @@ local function CustomNameTarget(scope, editor)
 end
 
 -- A picker outlives the row's scoped callback. Retain per-key ownership and the exact raid scope for every write and Cancel.
-function W.EditorNameColorTarget(scope, invoke)
-    local target = CustomNameTarget(scope, true)
-    local set, capture, restore = target.setRGB, target.captureState, target.restoreState
-    function target.getRGB() return M.GlobalFontsParts.CustomNameColorRGB(scope) end
+local function EditorRGBTarget(target, invoke)
+    local get, set, capture, restore = target.getRGB, target.setRGB, target.captureState, target.restoreState
+    function target.getRGB() return invoke(get) end
     function target.setRGB(r, g, b) invoke(set, r, g, b) end
     function target.captureState() return invoke(capture) end
     function target.restoreState(state) invoke(restore, state) end
+    return target
+end
+
+function W.EditorNameColorTarget(scope, invoke)
+    local target = EditorRGBTarget(CustomNameTarget(scope, true), invoke)
+    function target.getRGB() return M.GlobalFontsParts.CustomNameColorRGB(scope) end
     return target
 end
 
@@ -477,16 +482,18 @@ function W.UnitFrameTextColorTargets(scope)
     return targets
 end
 
-local function DefaultFontTarget(scope, group)
+local function DefaultFontTarget(scope, group, invoke)
     local GP = GlobalPage()
     if group and type(GP.FontOverrideGetFor) == "function" and GP.FontOverrideGetFor(scope)
         and GP.FontScopeGetFor(scope, "useGlobalFontColor", true) == false
     then
-        return ScopedRGBTarget(scope, "Group font color", "fontR", "fontG", "fontB", {
+        local target = ScopedRGBTarget(scope, "Group font color", "fontR", "fontG", "fontB", {
             globalFlagKey = "useGlobalFontColor",
+            editor = invoke ~= nil,
         })
+        return invoke and EditorRGBTarget(target, invoke) or target
     end
-    return GlobalFontTarget()
+    return GlobalFontTarget(group and CurrentKind() == "status")
 end
 
 local function ResolveNPCPreviewKind(unit, data)
@@ -526,7 +533,17 @@ local function ResolveTextColorTargets()
         local resolver = M.ResolveContextColorReferences
         if type(resolver) ~= "function" then return {} end
         local context = Resolve(settings.colorContext, {})
-        return resolver(externalReferences, type(context) == "table" and context or {})
+        local targets = resolver(externalReferences, type(context) == "table" and context or {})
+        -- Group level difficulty bands and threat curves use the shared colors.
+        if settings.group and kind == "status" then
+            for _, target in ipairs(targets) do target.label = target.label .. " (all frames)" end
+        end
+        return targets
+    end
+    if settings.group and kind == "status" then
+        local exact = "gf_" .. settings.scope
+        local invoke = M.UnitEditorRows.ScopedInvoker("editorFontScope", exact)
+        return { invoke(DefaultFontTarget, exact, true, invoke) }
     end
     local group = IsGroupSettings(settings, scope)
     local mode = CurrentColorMode()
@@ -618,7 +635,7 @@ end
 
 local function OpenResolvedTextColors(anchor, options, targets, onClosed)
     if not (anchor and type(targets) == "table" and #targets > 0) then return false end
-    return W.OpenContextColors(anchor:GetParent(), TextColorPickerOptions(options, targets), targets, onClosed)
+    return W.OpenContextColors(anchor.dots and anchor or anchor:GetParent(), TextColorPickerOptions(options, targets), targets, onClosed)
 end
 
 local function RefreshPopup(self)

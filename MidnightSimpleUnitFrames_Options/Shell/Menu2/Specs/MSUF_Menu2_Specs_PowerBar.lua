@@ -303,7 +303,7 @@ local POWER_GRADIENT = {
         tip = "Adds the same fading shade to power bars, with its own direction arrows and strength.",
         get = function(GB) return GB.GradientScopeGet("enablePowerGradient", false) == true end,
         set = function(GB, value)
-            GB.GradientScopeSet("enablePowerGradient", value and true or false)
+            GB.GradientScopeSet("enablePowerGradient", value and true or false, nil, nil, false)
             GB.ApplyGradientRuntime("MSUF2_POWER_GRADIENT", "power")
         end },
     { path = "gradient.power.strength", meta = "gradient.power.strength", kind = "slider", key = "powerGradientStrength",

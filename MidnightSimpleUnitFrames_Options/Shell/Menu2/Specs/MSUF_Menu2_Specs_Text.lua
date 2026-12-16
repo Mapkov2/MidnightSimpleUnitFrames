@@ -441,7 +441,8 @@ end
 local function SetStatusShown(unit, key, value, reason)
     local UP = M.UnitPage
     local spec = UP.CurrentStatusSpec(unit)
-    UP.SetBool(unit, key, value, reason, { preview = true, text = true, fonts = spec and spec.value == "level" })
+    local opts = { preview = true, text = true, fonts = spec and spec.value == "level" }
+    UP.SetBool(unit, key, value, reason, opts, function() return UP.StatusEnabled(unit, spec) end)
 end
 
 -- The selected indicator: its switch, anchor, symbol, custom icon and layer.
@@ -564,23 +565,15 @@ local function StatusOption(control, label, help, key, reason, indicator, search
                 --[[schema setter: J5.UnitStatus.Option]] }
     end)
 end
-local function ColorUnset(unit, UP, colorKey, key)
-    local conf, g = UP.GetConf(unit), UP.GetGeneral()
-    local custom = conf and conf[colorKey]
-    if custom == nil then custom = g and g[colorKey] end
-    return UP.ReadStatusBool(unit, key, custom == nil)
-end
 StatusOption("unit.status.level.difficulty_color", "Color by level difficulty",
     "Red far above your level, white at your level, gray when trivial. Turn off to use the status text color instead.",
-    "levelIndicatorDifficultyColor", "MSUF2_STATUS_LEVEL_DIFFICULTY_COLOR", "level", "Level Difficulty Colors",
-    function(unit, UP) return ColorUnset(unit, UP, "levelIndicatorColorR", "levelIndicatorDifficultyColor") end)
+    "levelIndicatorDifficultyColor", "MSUF2_STATUS_LEVEL_DIFFICULTY_COLOR", "level", "Level Difficulty Colors")
 StatusOption("unit.status.level.forever_badge", "Round level badge",
     "Centers the level on a dark round medallion with a gold rim on every supported WoW version.",
     "levelIndicatorForeverBadge", "MSUF2_STATUS_LEVEL_FOREVER_BADGE", "level", "Round Level Badge", nil, false)
 StatusOption("unit.status.threat.color_curve", "Color by threat",
     "Green at low threat, yellow at half, pink at 100% when you have aggro. Turn off to use the status text color instead.",
-    "threatIndicatorColorCurve", "MSUF2_STATUS_THREAT_COLOR_CURVE", "statusThreat", "Threat % Colors",
-    function(unit, UP) return ColorUnset(unit, UP, "threatIndicatorColorR", "threatIndicatorColorCurve") end)
+    "threatIndicatorColorCurve", "MSUF2_STATUS_THREAT_COLOR_CURVE", "statusThreat", "Threat % Colors")
 StatusOption("unit.status.threat.background", "Background",
     "A dark plate behind the number keeps it readable on any bar color, red enemy bars included.",
     "threatIndicatorBackground", "MSUF2_STATUS_THREAT_BACKGROUND", "statusThreat", "Threat % Background", nil, true)
@@ -1152,8 +1145,12 @@ for _, info in ipairs({
     { "text.style.outline", "outline" }, { "text.style.rendering", "rendering", true }, { "text.style.shadow.enabled", "shadow", true },
     { "text.style.opacity", "opacity" },
 }) do
-    FontRow(info[1], function(P, Meta, scopeReason)
-        local decl = FontDecl(P, P.Rows[info[2]], Meta, scopeReason, nil, nil, info[2] == "rendering" and Specs.TipOpts.right or nil)
+    FontRow(info[1], function(P, Meta, scopeReason, _, env)
+        local def = P.Rows[info[2]]
+        if env.summary and def.get and def.kind == "segment" then
+            return { kind = def.kind, reader = def.get, values = def.values }
+        end
+        local decl = FontDecl(P, def, Meta, scopeReason, nil, nil, info[2] == "rendering" and Specs.TipOpts.right or nil)
         decl.dependents = info[3]
         return decl
     end)
@@ -1183,6 +1180,31 @@ FontRow("text.style.baseline", function(P, Meta, scopeReason)
     decl.beforeBind = function(control) control:SetValueFormatter(P.Rows.baseline.format) end
     return decl
 end)
+local function NameColor(ui, scope, decl, anchor, custom, chip)
+    local db, editorScope = MSUF_DB, ui.scope
+    local function Restorable() return MSUF_DB == db and ui.scope == editorScope and not M.IsConfigCombatLocked() end
+    local function Enabled() return Restorable() and anchor:IsVisible() and custom() end
+    if not Enabled() then return end
+    local target = M.Widgets.EditorNameColorTarget(scope, decl.invoke)
+    local set, restore = target.setRGB, target.restoreState
+    target.isEnabled = Enabled
+    function target.setRGB(r, g, b)
+        if not Enabled() then return end
+        set(r, g, b)
+        if chip then chip:SetRGB(r, g, b) end
+        if scope == "shared" and ui.sharedSample then ui.sharedSample:RequestRefresh() end
+    end
+    function target.restoreState(state) if Restorable() then restore(state) end end
+    M.Widgets.OpenContextColors(anchor, { title = decl.row[4][1], historySource = "editor:colors:" .. scope .. ":name" }, { target })
+end
+function Specs.NamePalette(ui, setting)
+    local scope = Specs.ScopeOf(ui, setting)
+    local access = Specs.RowAccess(setting, scope)
+    local function Custom() return access.enabled() and access.get() == "CUSTOM" end
+    return { label = "Custom name color", palette = true, enabled = Custom, click = function(button)
+        NameColor(ui, scope, access.decl, button, Custom)
+    end }
+end
 local function NameSwatch(env, decl, control)
     local ui, scope = env.ui, env.unit
     local function Custom()
@@ -1191,21 +1213,8 @@ local function NameSwatch(env, decl, control)
     local chip = Specs.InlineSwatch(env, control, Custom, function() return M.GlobalFontsParts.CustomNameColorRGB(scope) end)
     control.nameSwatch = chip
     chip:SetScript("OnClick", function()
-        local db, editorScope = MSUF_DB, ui.scope
-        local function Restorable() return MSUF_DB == db and ui.scope == editorScope and not M.IsConfigCombatLocked() end
-        local function Enabled() return Restorable() and chip:IsVisible() and control:IsEnabled() and Custom() end
-        if not Enabled() then return end
-        local target = M.Widgets.EditorNameColorTarget(scope, decl.invoke)
-        local set, restore = target.setRGB, target.restoreState
-        target.isEnabled = Enabled
-        function target.setRGB(r, g, b)
-            if not Enabled() then return end
-            set(r, g, b)
-            chip:SetRGB(r, g, b)
-            if scope == "shared" and ui.sharedSample then ui.sharedSample:RequestRefresh() end
-        end
-        function target.restoreState(state) if Restorable() then restore(state) end end
-        M.Widgets.OpenContextColors(chip, { title = decl.row[4][1], historySource = "editor:colors:" .. scope .. ":name" }, { target })
+        if not control:IsEnabled() then return end
+        NameColor(ui, scope, decl, chip, function() return control:IsEnabled() and Custom() end, chip)
     end)
 end
 for i, id in ipairs({ "colors.player.name", "colors.npc.name", "colors.color.health.text.by.health", "colors.color.power.text.by.type" }) do
@@ -1213,7 +1222,9 @@ for i, id in ipairs({ "colors.player.name", "colors.npc.name", "colors.color.hea
         local decl = FontDecl(P, P.Rows.colors[i], Meta, scopeReason)
         if i == 1 and env.ui then
             decl.dependents = true
-            function decl.beforeBind(control) NameSwatch(env, decl, control) end
+            if not (env.ui.homes and env.ui.mod.id == "groupframes") then
+                function decl.beforeBind(control) NameSwatch(env, decl, control) end
+            end
         end
         return decl
     end)

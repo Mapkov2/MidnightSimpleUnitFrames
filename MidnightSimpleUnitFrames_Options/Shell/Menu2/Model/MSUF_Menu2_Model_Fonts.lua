@@ -406,8 +406,8 @@ local function GFNameUsesLocalScope(key)
 end
 local NAME_LENGTH_PRESETS = { VERYSHORT = 4, SHORT = 10, MEDIUM = 15,
     ABBREV_VERYSHORT = 4, ABBREV_SHORT = 10, ABBREV_MEDIUM = 15 }
-local function NameFormatSelection(legacyEnabled)
-    local mode = FontScopeGet("nameFormat", "LEGACY")
+local function NameFormatSelection(legacyEnabled, mode)
+    mode = mode or FontScopeGet("nameFormat", "LEGACY")
     if mode == "FULL" or mode == "CUT" or mode == "ABBREV" or mode == "ABBREV_CUT" then return mode end
     if NAME_LENGTH_PRESETS[mode] then return mode:sub(1, 7) == "ABBREV_" and "ABBREV_CUT" or "CUT" end
     return legacyEnabled and "CUT" or "FULL"
@@ -418,13 +418,6 @@ local function NameFormatHasLimit(legacyEnabled)
 end
 local function NameFormatLimitReason()
     return M.Tr("Select a name format with a length limit to change this setting.")
-end
-local function SeedGFNameShorteningFromShared()
-    if not IsGFScope(CurrentFontScope()) then return end
-    if GFNameScopeGet("nameShortenEnabled", nil) == nil then GFNameScopeSet("nameShortenEnabled", SharedNameShorteningEnabled()) end
-    if GFNameScopeGet("nameClipSide", nil) == nil then GFNameScopeSet("nameClipSide", SharedNameShorteningSide()) end
-    if GFNameScopeGet("nameNoEllipsis", nil) == nil then GFNameScopeSet("nameNoEllipsis", SharedNameShorteningNoEllipsis()) end
-    if (tonumber(GFNameScopeGet("nameMaxChars", 0)) or 0) <= 0 then GFNameScopeSet("nameMaxChars", SharedNameShorteningMax()) end
 end
 local function SetFontAndApply(key, value, reason, sourceKey)
     FontScopeSet(key, value, reason, sourceKey)
@@ -481,14 +474,6 @@ local function FontScopeValues()
     end
     return scopeValues
 end
--- The fonts override of a scope: the Fonts page's toggle and the editor's row (Specs/MSUF_Menu2_Specs_Text.lua) both set it
--- here. A group scope also seeds its name shortening from the shared one when it turns on.
-local function SetFontOverride(key, value)
-    if key == "shared" then return end
-    ScopeSetOverride(key, "fontOverride", value)
-    if value and IsGFScope(key) then SeedGFNameShorteningFromShared() end
-    ApplyFonts("MSUF2_FONT_OVERRIDE")
-end
 -- Reset: every unit and group scope follows Shared again. The Fonts page's Reset button and the editor's row
 -- (Specs/MSUF_Menu2_Specs_ColorsGlobal.lua) both run it; `ctx` is the one to repaint, `scopeValues` the scopes to reset.
 local function ResetFontOverrides(ctx, scopeValues)
@@ -531,23 +516,54 @@ local function NameFormatEditor(getEnabled, getSide, getChars, getNoEllipsis)
         if IsGFScope(CurrentFontScope()) then GFNameScopeSet(groupKey or key, value)
         else ScopeWrite(CurrentFontScope(), "fontOverride", G(), key, value) end
     end
-    local function Commit(mode, chars, side, noEllipsis)
+    local function Commit(mode, chars, side, noEllipsis, detail, value)
         if not CurrentFontScopeCanEdit() then return end
-        if mode == "CUT" or mode == "ABBREV_CUT" then
-            Write("shortenNameMaxChars", chars, "nameMaxChars")
-            Write("shortenNameClipSide", side, "nameClipSide")
-            if IsGFScope(CurrentFontScope()) then GFNameScopeSet("nameNoEllipsis", noEllipsis)
-            else Write("shortenNameShowDots", not noEllipsis) end
+        local scope = CurrentFontScope()
+        if detail and IsGFScope(scope) and ScopeHasOverride(scope, "fontOverride") and not NAME_LENGTH_PRESETS[FontScopeGet("nameFormat")] then
+            -- Editing a single field must not claim the other temporary values as individual overrides.
+            GFNameScopeSet(detail, value)
+        else
+            if mode == "CUT" or mode == "ABBREV_CUT" then
+                Write("shortenNameMaxChars", chars, "nameMaxChars")
+                Write("shortenNameClipSide", side, "nameClipSide")
+                if IsGFScope(scope) then GFNameScopeSet("nameNoEllipsis", noEllipsis)
+                else Write("shortenNameShowDots", not noEllipsis) end
+            end
+            Write("nameFormat", mode)
         end
-        Write("nameFormat", mode)
         ApplyNameShortening("MSUF2_NAME_FORMAT")
         if editor.Refresh then editor.Refresh() end
         if editor.RefreshControls then editor.RefreshControls() end
     end
-    function editor.SetMode(mode) Commit(mode, editor.GetMax(), editor.GetSide(), editor.GetNoEllipsis()) end
-    function editor.SetMax(value) Commit(editor.GetMode(), value, editor.GetSide(), editor.GetNoEllipsis()) end
-    function editor.SetSide(value) Commit(editor.GetMode(), editor.GetMax(), value, editor.GetNoEllipsis()) end
-    function editor.SetNoEllipsis(value) Commit(editor.GetMode(), editor.GetMax(), editor.GetSide(), value) end
+    function editor.SetMode(mode)
+        local scope = CurrentFontScope()
+        if M.editorFontScope and IsGFScope(scope) and not ScopeHasOverride(scope, "fontOverride") then
+            local shared = NameFormatSelection(SharedNameShorteningEnabled(), G().nameFormat or "LEGACY")
+            local limit = mode == "CUT" or mode == "ABBREV_CUT"
+            local chars, side, dots = editor.GetMax(), editor.GetSide(), editor.GetNoEllipsis()
+            for _, name in ipairs(ScopeDBKeys(scope)) do
+                local entry = DB()[name]
+                local own = mode ~= shared
+                -- The runtime reads the local length, side and ellipsis together with a local format.
+                local function Detail(key, value)
+                    if not MSUF.UF.FontKeyOwned(entry, key) then M.ControlSchema.Companion(entry, key, own and limit, value) end
+                end
+                Detail("nameMaxChars", chars)
+                Detail("nameClipSide", side)
+                Detail("nameNoEllipsis", dots)
+                GP.SetFontKeyOwner(entry, "nameFormat", own or nil)
+                M.ControlSchema.Companion(entry, "nameFormat", own, mode)
+            end
+            ApplyNameShortening("MSUF2_NAME_FORMAT")
+            if editor.Refresh then editor.Refresh() end
+            if editor.RefreshControls then editor.RefreshControls() end
+            return
+        end
+        Commit(mode, editor.GetMax(), editor.GetSide(), editor.GetNoEllipsis())
+    end
+    function editor.SetMax(value) Commit(editor.GetMode(), value, editor.GetSide(), editor.GetNoEllipsis(), "nameMaxChars", value) end
+    function editor.SetSide(value) Commit(editor.GetMode(), editor.GetMax(), value, editor.GetNoEllipsis(), "nameClipSide", value) end
+    function editor.SetNoEllipsis(value) Commit(editor.GetMode(), editor.GetMax(), editor.GetSide(), value, "nameNoEllipsis", value) end
     return editor
 end
 -- What a unit scope shows for its names: the unit name keys of its font scope. The length starts at MIN.
@@ -726,5 +742,5 @@ M.GlobalFontsParts = {
     ApplyNameShortening = ApplyNameShortening, ConfiguredFontColorPreview = ConfiguredFontColorPreview, CustomNameColorRGB = CustomNameColorRGB,
     GFNameUsesLocalScope = GFNameUsesLocalScope, GFNameScopeGet = GFNameScopeGet, GFNameScopeSet = GFNameScopeSet,
     SharedNameShorteningEnabled = SharedNameShorteningEnabled, SharedNameShorteningMax = SharedNameShorteningMax,
-    FontScopeValues = FontScopeValues, ResetFontOverrides = ResetFontOverrides, SetFontOverride = SetFontOverride,
+    FontScopeValues = FontScopeValues, ResetFontOverrides = ResetFontOverrides, SetFontOverride = GP.FontOverrideSetFor,
 }

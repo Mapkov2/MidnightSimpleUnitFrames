@@ -108,9 +108,11 @@ local function BlizzardFrameTip(unit)
 end
 Specs.AddRow("unit.basics.force_blizzard_frame", function(env)
     local UP, unit = M.UnitPage, env.unit
+    local function Read() return UP.ReadBool(unit, "useBlizzardFrame", false) end
+    if env.summary then return { kind = "toggle", reader = Read } end
     local ReadBool, SetBool, label = UP.ReadBool, UP.SetBool, UP.UnitTopLabel(unit)
     local row = { "switch", "useBlizzardFrame", false, { "Force Blizzard frame on" },
-        get = function() return ReadBool(unit, "useBlizzardFrame", false) end,
+        get = Read,
         customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.", write = { call = SetBool,
             accept = function(v)
                 return unit ~= "pettarget" and ReadBool(unit, "useBlizzardFrame", false) ~= (v == true)
@@ -295,7 +297,9 @@ Specs.AddRow("unit.basics.use_player_class_color", function(env)
     return { kind = "toggle",
         row = { "toggle", "petFrameUsePlayerClassColor", false, { "Player Class Color" },
             get = function() return UP.GetGeneral().petFrameUsePlayerClassColor == true end,
-            write = { source = UP.GetGeneral, boolean = true, after = function()
+            write = { source = UP.GetGeneral, boolean = true,
+                call = function(record, key, value) record[key] = MSUF.ProfileFields.SwitchValue(record, key, value, false) end,
+                after = function()
                     M.RequestUnitDomains("pet", "MSUF2_PET_PLAYER_CLASS_COLOR", { preview = true })
                     if M.Refresh then M.Refresh(ctx) end
                 end } --[[schema setter: UnitSections.4]],
@@ -366,6 +370,12 @@ local function PowerOn(unit) return M.UnitPage.ReadBool(unit, "showPowerBar", tr
 local function PowerReason(unit)
     return W.TurnOnReason("Show power bar", function() return PowerOn(unit) end)
 end
+local function PowerBorderMeta(ctx, unit, key)
+    local meta = M.UnitPage.SettingMeta(ctx, "power." .. key, unit, key)
+    -- SetSynced writes both player and bars, so a player-only history step would lose the shared outline.
+    if unit == "player" then meta.historyScope = false end
+    return meta
+end
 
 Specs.AddRow("unit.power.powerbarborderenabled", function(env)
     local UP, ctx, unit = M.UnitPage, env.ctx, env.unit
@@ -377,7 +387,7 @@ Specs.AddRow("unit.power.powerbarborderenabled", function(env)
             companionWrites = { "bars.detachedPowerBarOutline", unit .. ".powerBarBorderThickness" },
             customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",
             set = function(value)
-                if unit ~= "player" then
+                if unit ~= "player" or UP.GetConf(unit).powerBarDetached ~= true then
                     UP.SetBool(unit, "powerBarBorderEnabled", value, "MSUF2_POWER_BORDER", POWER_OPTS)
                     return
                 end
@@ -388,7 +398,7 @@ Specs.AddRow("unit.power.powerbarborderenabled", function(env)
                 end
                 Border.SetSynced(unit, value and thickness or 0, "MSUF2_POWER_BORDER")
             end,
-            scope = unit, meta = UP.SettingMeta(ctx, "power.powerBarBorderEnabled", unit, "powerBarBorderEnabled") } }
+            scope = unit, meta = PowerBorderMeta(ctx, unit, "powerBarBorderEnabled") } }
 end)
 
 Specs.AddRow("unit.power.powerbarborderthickness", function(env)
@@ -405,7 +415,7 @@ Specs.AddRow("unit.power.powerbarborderthickness", function(env)
                 if unit == "player" then Border.SetSynced(unit, value, "MSUF2_POWER_BORDER_SIZE")
                 else UP.SetNumber(unit, "powerBarBorderThickness", value, "MSUF2_POWER_BORDER_SIZE", POWER_OPTS) end
             end,
-            scope = unit, meta = UP.SettingMeta(ctx, "power.powerBarBorderThickness", unit, "powerBarBorderThickness"),
+            scope = unit, meta = PowerBorderMeta(ctx, unit, "powerBarBorderThickness"),
             roundStep = true } }
 end)
 
@@ -508,7 +518,7 @@ local ABSORB_AFTER = {
     end,
 }
 
-for _, def in ipairs(ABSORB) do
+local function RegisterAbsorbRow(def)
     local tab, tail, kind, key, default, label, range, path, applyReason, tip = unpack(def)
     local isSwitch = ABSORB_SWITCHES[key] ~= nil
     BarsRow(tail, function(GB, env)
@@ -530,6 +540,7 @@ for _, def in ipairs(ABSORB) do
             reason = isSwitch and ScopeReason(GB) or rules.reason, enabled = not isSwitch and rules.enabled or GB.ScopedControls }
     end)
 end
+for _, def in ipairs(ABSORB) do RegisterAbsorbRow(def) end
 
 -- The positive tab's list switch is the absorbTextMode setting, whose page toggle is the Absorb switch: its presence reads that
 -- switch and is gated by the scope's own settings, so a list paint builds no Bars page (on All frames and groups too).
@@ -551,7 +562,7 @@ BarsRow("gradient.enable.gradient", function(GB, env)
             path = "gradient.enableGradient", reason = "MSUF2_HP_GRADIENT", gradientKind = "health",
             tip = "Adds a shade over the filled part of health bars that darkens toward the arrows you pick. The strength slider sets how dark it gets." },
         options = { read = function(key, fallback) return GB.GradientScopeGet(key, fallback) end,
-            write = function(key, value) GB.GradientScopeSet(key, value) end,
+            write = function(key, value, _, default) GB.GradientScopeSet(key, value, nil, nil, default) end,
             changed = function(row) GB.ApplyGradientRuntime(row.reason, row.gradientKind) end } }
 end)
 
@@ -574,7 +585,7 @@ local function TempMaxOptions(GB)
             if row.booleanFallback then return GB.BarScopeGet(key, GB.ReadGBool(key, fallback)) end
             return GB.BarScopeGet(key, GB.ReadG(key, fallback))
         end,
-        write = function(key, value, row) GB.BarScopeSet(key, value, row.reason, true) end,
+        write = function(key, value, row, default) GB.BarScopeSet(key, value, row.reason, true, default) end,
         changed = function(row) GB.RefreshTempMaxHealth(row.reason) end }
 end
 local function TempMaxOn(GB)
@@ -691,7 +702,7 @@ local function BorderModeSet(GB, def)
     return function(v)
         local value = tonumber(v) or def.default
         local previous = tonumber(GB.BarScopeGet(def.key, def.default)) or def.default
-        GB.BarScopeSet(def.key, value, def.applyReason, true)
+        GB.BarScopeSet(def.key, value, def.applyReason, true, def.default)
         if value == 1 and onEnabled then onEnabled() end
         GB.Rows.testModes[def.test].stop(value == 1)
         apply()
@@ -700,7 +711,7 @@ local function BorderModeSet(GB, def)
 end
 local function BorderOn(GB, key, default) return tonumber(GB.BarScopeGet(key, default)) == 1 end
 local function HighlightOptions(GB)
-    return { read = GB.BarScopeGet, write = function(key, value, row) GB.BarScopeSet(key, value, row.reason, true) end,
+    return { read = GB.BarScopeGet, write = function(key, value, row, default) GB.BarScopeSet(key, value, row.reason, true, default) end,
         changed = function(row) row.apply() end }
 end
 
@@ -736,13 +747,20 @@ BarsRow("highlight.border.thickness", function(GB, env)
     return { kind = "slider", options = HighlightOptions(GB), enabled = GB.HighlightControls,
         row = { "slider", "highlightBorderThickness", 2, { "Highlight border thickness", 1, 30, 1, env.width },
             path = "highlight.border_thickness", exact = { step = 1, roundStep = true },
-            get = function() return tonumber(GB.BarScopeGet("highlightBorderThickness", GB.BarScopeGet("hlAggroSize", 2))) or 2 end,
+            get = function()
+                local scope = GB.CurrentBarsScope()
+                if M.GlobalPage.IsFrameScope(scope) then
+                    local _, highlight = M.UnitEditorOverrides.BorderValues(scope, M.EnsureDB()[scope])
+                    return math.max(1, math.min(30, highlight))
+                end
+                return tonumber(GB.BarScopeGet("highlightBorderThickness", GB.BarScopeGet("hlAggroSize", 2))) or 2
+            end,
             customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",
             companionWrites = GB.Rows.Schema.ScopedFields({ "hlAggroSize" }, "general", "hlOverride").keys,
             set = function(v)
                 local n = math.floor((tonumber(v) or 2) + 0.5)
-                GB.BarScopeSet("highlightBorderThickness", n, "MSUF2_HIGHLIGHT_BORDER", true)
-                GB.BarScopeSet("hlAggroSize", n, "MSUF2_HIGHLIGHT_BORDER", true)
+                GB.BarScopeSet("highlightBorderThickness", n, "MSUF2_HIGHLIGHT_BORDER", true, 2)
+                GB.BarScopeSet("hlAggroSize", n, "MSUF2_HIGHLIGHT_BORDER", true, 2)
                 GB.RequestAllHighlightBorderRuntime()
             end } }
 end)
@@ -878,11 +896,12 @@ BarsRow("highlight.priority.enabled", function(GB, env)
             path = "highlight.priority.enabled", get = GB.HighlightPriorityEnabled,
             customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",
             set = function(v)
-                local on = v and true or false
-                GB.BarScopeSet("hlPrioEnabled", on, "MSUF2_HIGHLIGHT_PRIORITY", true)
+                local on = v == true or v == 1 or v == "1"
                 if GB.CurrentBarsScope() == "shared" then
                     GB.G().hlPrioEnabled = on and 1 or 0
                     GB.G().highlightPrioEnabled = on and 1 or 0
+                else
+                    GB.BarScopeSet("hlPrioEnabled", on, "MSUF2_HIGHLIGHT_PRIORITY", true, false)
                 end
                 GB.RequestHighlightPriorityRuntime()
             end,
@@ -937,7 +956,7 @@ local function StackedLayoutModeSpec(ctx, unit, def)
         set = function(v)
             local conf = UP.GetConf(unit)
             conf.bossLayoutMode = UP.NormalizeBossLayoutMode(v)
-            if def.legacyInvert then conf.invertBossOrder = nil end
+            if def.legacyInvert and conf.invertBossOrder then conf.invertBossOrder = nil end
             M.RequestUnitDomains(unit, def.modeReason, { preview = true })
         end,
     }
@@ -1077,19 +1096,20 @@ Specs.AddRow("menu2.opt.bars.global.scope.override.enabled", function(env)
 end)
 
 -- ---- Colors page swatches ----------------------------------------------------------------------------------------
--- The Boss target highlight and the two bar gradient swatches, with the gradient reset. The page's own definitions
--- (Model/MSUF_Menu2_Model_Colors*.lua) are bound as they stand; the gradient reads and writes the scope the Colors page
--- selects (the page's selector), as the row of the hidden page did.
+-- The editor shares the color definitions but always supplies its own bar scope.
 local COLORS = "menu2.opt.colors.advanced."
 for _, swatch in ipairs({ { "table.boss.target.highlight.color", "BossHighlightRow" },
     { "bar.gradient.health.color", "GradientColorRow", "health" }, { "bar.gradient.power.color", "GradientColorRow", "power" } }) do
-    Specs.AddRow(COLORS .. swatch[1], function()
+    local function ResolveSwatch(env)
         local C = M.AdvancedColorsParts
         local row = C[swatch[2]](swatch[3])
-        return { kind = "color", row = row, spec = function() return C.SchemaRowSpec(row, "color") end }
-    end)
+        return { kind = "color", row = row, invoke = swatch[3] and Specs.Bars.Invoker(env.unit),
+            spec = function() return C.SchemaRowSpec(row, "color") end }
+    end
+    Specs.AddRow(COLORS .. swatch[1], ResolveSwatch)
+    Specs.AddRow(COLORS .. swatch[1] .. "\031unit", ResolveSwatch)
 end
-Specs.AddRow(COLORS .. "bar.gradient.reset", function()
+Specs.AddRow(COLORS .. "bar.gradient.reset", function(env)
     local C = M.AdvancedColorsParts
     local meta = C.Meta(C.GRADIENT_RESET.path, "action")
     return { kind = "button", history = true,
@@ -1098,7 +1118,8 @@ Specs.AddRow(COLORS .. "bar.gradient.reset", function()
                 meta = meta, actionKey = meta.actionKey, setting = M.ControlSchema.FromMeta(meta), settingPath = meta.settingKey }
         end,
         action = function()
-            C.ResetGradientColors()
+            M.EditorRows.FrameGradient(env.unit, "health").setRGB(0, 0, 0)
+            M.EditorRows.FrameGradient(env.unit, "power").setRGB(0, 0, 0)
             M.RequestRefresh(nil, "advanced-colors-button")
         end }
 end)
