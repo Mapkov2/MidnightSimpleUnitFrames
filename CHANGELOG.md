@@ -1,5 +1,30 @@
 # Midnight Simple Unit Frames Changelog
 
+## 8.0.0-alpha11 - 2026-12-16
+
+Changes since 8.0.0 Alpha 10. Restart WoW after updating to load the new artwork.
+
+### Highlights
+
+- **Compare frame styles.** Open Looks to preview styles for units and groups, including MSUF Default, Blizzard, Modern Dark, Wayfarer and Yulu.
+<!-- msuf-menu-link: none -->
+- **Find settings by section.** The unit and group editors now open with tiles that take you to related controls. Color swatches show your current choices.
+<!-- msuf-menu-link: none -->
+- **Copy settings between frames.** Choose which settings to transfer in the copy window. The raid editors also support paired copy and reset actions.
+<!-- msuf-menu-link: none -->
+
+### Editing and appearance
+
+- Added segmented bar textures with horizontal and vertical variants. Updated how textures fit rounded frames.
+- Refined color and opacity controls. History now gives edits clearer names and groups changes made while trying a look.
+- Updated header search, translated search results and navigation to editor settings.
+
+### Frames and previews
+
+- Adjusted Edit Mode popup placement and frame movement near screen edges.
+- Updated player castbar previews, power text settings and spell indicator controls.
+- Improved group member target handling in combat and updated the swing timer preview for WoW Forever.
+
 ## 8.0.0-alpha10 - 2026-12-15
 
 Changes since 8.0.0 Alpha 9.

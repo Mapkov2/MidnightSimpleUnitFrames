@@ -8,36 +8,28 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "090DCC9576FC4AED7492D62F758D24FBDAB1BF9B88004B01ADBFC8DC4360ABC7",
-    currentVersion = "8.0.0-alpha10",
+    sourceSha256 = "C245EF5B42237597DADDA0388CC6F8D91D6497D17DA31A51BD8D20EACF7C5BCC",
+    currentVersion = "8.0.0-alpha11",
     historyFromVersion = "6.02",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-alpha10",
+    rangeLabel = "7.0.51 -> 8.0.0-alpha11",
     _hasEntries = true,
 }
 
 local payload = [==[
-E	8.0.0-alpha10	2026-12-15	
+E	8.0.0-alpha11	2026-12-16	
 S	Highlights
-L	Move the frame you are editing. Enter Edit Mode from the toolbar or Move on screen to minimize the menu and work on the selected frame or group. The menu returns when you finish, unless you took control of the window or entered combat.
-L	Edit anchors directly. Choose what to attach to, the attachment points and the X and Y offsets. Numeric fields accept a decimal point or comma. Align supported frames with the first cooldown row and adjust the global cooldown layout origin.
-L	Preview the whole group. While editing one member, a small grid shows how the group grows as you change spacing, row and column limits or raid size.
-S	Edit Mode and previews
-B	Improved selection and movement for hidden units, overlapping frames, group members and Priority Frames. A click without movement no longer starts a drag. Quick releases, interrupted drags and undo now follow the position you previewed.
-B	Adjusted popup placement and scaling near screen edges. Fixed old focus requests reopening the wrong setting after a canceled menu action.
-B	Previews follow the selected part after anchor edits and keep the whole castbar in view when selecting its icon, spell name or timer. Manual panning takes priority.
-B	Improved the size fields, zoom, selection handles and layer shortcuts. Shift-click switches between moving text together or separately.
-B	Group samples refresh after pending font and bar changes. Improved portrait, aura and background previews, including reuse of sample frames and returning from combat.
-S	Unit and group editors
-B	Updated Frame Defaults and per-frame overrides. The shared bar mode now warns that it resets individual modes. Empty text positions explain why font size is unavailable.
-B	Improved detached power text contrast on bright fills and kept text slots aligned when changing bar layout. Detaching a castbar preserves its screen position.
-B	Fixed name color swatches mixing local and inherited colors. Party, Raid and Mythic Raid editors use their own palettes, including health, power and dead or offline backgrounds where enabled.
-B	The search index uses less memory when it first opens. It now builds the full search text for each setting on demand.
-B	Updated status icon navigation and fixed spell indicator settings on first access. Refined aura controls, numeric labels, dropdown backgrounds, editor sections and search results.
-B	On Retail, Brewmasters can show Stagger as a percentage of maximum health when the game makes the values available.
-S	Setup and profiles
-B	With a compatible MSUF Suite installer, preview the selected frame preset before applying it. Returning to setup keeps your selection.
-B	Fixed stale profile variant selections after switching profiles. Updated all twelve locales and both search indexes.
+L	Compare frame styles. Open Looks to preview styles for units and groups, including MSUF Default, Blizzard, Modern Dark, Wayfarer and Yulu.
+L	Find settings by section. The unit and group editors now open with tiles that take you to related controls. Color swatches show your current choices.
+L	Copy settings between frames. Choose which settings to transfer in the copy window. The raid editors also support paired copy and reset actions.
+S	Editing and appearance
+B	Added segmented bar textures with horizontal and vertical variants. Updated how textures fit rounded frames.
+B	Refined color and opacity controls. History now gives edits clearer names and groups changes made while trying a look.
+B	Updated header search, translated search results and navigation to editor settings.
+S	Frames and previews
+B	Adjusted Edit Mode popup placement and frame movement near screen edges.
+B	Updated player castbar previews, power text settings and spell indicator controls.
+B	Improved group member target handling in combat and updated the swing timer preview for WoW Forever.
 E	7.0.51	2026-11-28	
 S	Fixes
 B	Fixed a thin gap between the health bar texture and the frame outline on rectangular unit frames and in party and raid previews on Retail and WoW Forever.
