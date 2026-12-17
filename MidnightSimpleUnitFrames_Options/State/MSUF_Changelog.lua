@@ -8,14 +8,14 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "52F46CF88EA89DDC9055620F7937C286578E21F4F624B75F021CD9606CFC8743",
-    currentVersion = "8.0.0-alpha13",
+    sourceSha256 = "19B794A58187538A6344A7D3CFC86EB41560987A2C366CBB73F7A3E37167F888",
+    currentVersion = "8.0.0-beta1",
     historyFromVersion = "7.0.4",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-alpha13",
+    rangeLabel = "7.0.51 -> 8.0.0-beta1",
     entries = {
         {
-            version = "8.0.0-alpha13",
+            version = "8.0.0-beta1",
             date = "2026-12-17",
             sections = {
                 {
@@ -51,6 +51,13 @@ local data = {
                         "Search understands more questions about frames and auras. You can also filter the settings list inside the editor.",
                         "Restore your previous global font after trying a new look. Improved dropdown placement and the fit of frame previews in narrow windows.",
                         "Fixed changes to destination status icon previews when copying settings and restored the preferred menu size after zooming out.",
+                    },
+                },
+                {
+                    title = "Unit frame text and translations",
+                    bullets = {
+                        "Reduced repeated checks when health and power text updates in combat, including compact numbers and percentages.",
+                        "Added translations for profile recovery, slash commands, frame settings and menu controls.",
                     },
                 },
             },

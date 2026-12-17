@@ -8,16 +8,16 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "52F46CF88EA89DDC9055620F7937C286578E21F4F624B75F021CD9606CFC8743",
-    currentVersion = "8.0.0-alpha13",
+    sourceSha256 = "19B794A58187538A6344A7D3CFC86EB41560987A2C366CBB73F7A3E37167F888",
+    currentVersion = "8.0.0-beta1",
     historyFromVersion = "6.02",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-alpha13",
+    rangeLabel = "7.0.51 -> 8.0.0-beta1",
     _hasEntries = true,
 }
 
 local payload = [==[
-E	8.0.0-alpha13	2026-12-17	
+E	8.0.0-beta1	2026-12-17	
 S	Highlights
 L	Show class resources on your target frame. Position and size a second view of your own resource. The player frame can stay hidden while the target display is active.
 L	Choose a health gradient. Fade from green or the unit's class color to red as health falls. Preview the result on unit and group frames.
@@ -32,6 +32,9 @@ B	Focus on a single mover in Edit Mode. Back and Forward remember more of your p
 B	Search understands more questions about frames and auras. You can also filter the settings list inside the editor.
 B	Restore your previous global font after trying a new look. Improved dropdown placement and the fit of frame previews in narrow windows.
 B	Fixed changes to destination status icon previews when copying settings and restored the preferred menu size after zooming out.
+S	Unit frame text and translations
+B	Reduced repeated checks when health and power text updates in combat, including compact numbers and percentages.
+B	Added translations for profile recovery, slash commands, frame settings and menu controls.
 E	7.0.51	2026-11-28	
 S	Fixes
 B	Fixed a thin gap between the health bar texture and the frame outline on rectangular unit frames and in party and raid previews on Retail and WoW Forever.
