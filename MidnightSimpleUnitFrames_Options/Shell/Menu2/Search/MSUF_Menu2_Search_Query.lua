@@ -643,6 +643,8 @@ end
 local function BuildSearchQueryClauses(query)
     EnsureSearchLexicon()
     local normalized = NormalizeSearchText(SearchText.Utf8BytePrefix(tostring(query or ""), 480))
+    -- The common extra L otherwise makes "Dispellable" outrank every Dispel control.
+    if normalized:find("dispell", 1, true) then normalized = normalized:gsub("%f[%w]dispell%f[%W]", "dispel") end
     if normalized == SEARCH_STATE.queryClauseCacheNorm and SEARCH_STATE.queryClauseCacheClauses then
         return normalized, SEARCH_STATE.queryClauseCacheClauses
     end

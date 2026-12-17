@@ -44,6 +44,10 @@ local function Sliced(query)
 end
 
 for _, example in ipairs({
+    { "Custom priority", "general.highlightPrioEnabled" }, { "Dispel priority", "general.highlightPrioEnabled" },
+    { "Dispel border thickness", "general.highlightBorderThickness" }, { "Cleanse border", "general.dispelOutlineMode" },
+    { "player dispell border", "player.dispelOutlineMode" }, { "Party dispel border", "gf_party.dispelOutlineMode" },
+    { "Party custom priority", "gf_party.highlightPrioEnabled" }, { "Raid Dispel-Rahmen", "gf_raid.dispelOutlineMode" },
     { "health numbers", "player.showHP" }, { "Lebensanzeige", "player.showHP" },
     { "show percentage", "player.textCenter" }, { "Lebenspunkte in Prozent", "player.textCenter" },
     { "make buffs bigger", "auras3.perUnit.player.layout.buffGroupIconSize" },

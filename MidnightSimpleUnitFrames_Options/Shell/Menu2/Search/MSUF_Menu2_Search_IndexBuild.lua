@@ -670,8 +670,7 @@ function SearchText.ScopedQuery(text)
     local normalized = NormalizeSearchText(SearchText.Utf8BytePrefix(tostring(text or ""), 480))
     local subjects = QuestionSubjects(normalized)
     local subject = subjects and subjects[0] or normalized
-    local _, clauses = BuildSearchQueryClauses(subject)
-    return subject, clauses
+    return BuildSearchQueryClauses(subject)
 end
 
 local function StatusTarget(text)

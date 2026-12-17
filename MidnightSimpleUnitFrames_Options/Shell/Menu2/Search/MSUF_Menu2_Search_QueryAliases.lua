@@ -686,6 +686,20 @@ local function Destination(key, phrases)
     local target = { settingKey = key }
     for phrase in phrases:gmatch("[^|]+") do Data.CONTROL_QUERY_TARGETS[phrase] = target end
 end
+-- Frame borders and aura icon borders share words. Match the frame control and its existing scope contract.
+local function HighlightTargets(scope, en, de)
+    local function Target(field, suffix, phrases)
+        local target = { pageKey = "opt_bars", controlSuffix = ".highlight." .. suffix, querySettingKey = scope .. "." .. field }
+        for _, phrase in ipairs(phrases) do Data.CONTROL_QUERY_TARGETS[phrase] = target end
+    end
+    Target("dispelOutlineMode", "border.mode.dispel.outline.mode", { en .. "dispel border", en .. "cleanse border", de .. "dispel rahmen" })
+    Target("highlightPrioEnabled", "priority.enabled", { en .. "custom priority", en .. "dispel priority", de .. "dispel priorität" })
+    Target("highlightBorderThickness", "border.thickness", { en .. "dispel border thickness", en .. "border highlight", de .. "dispel randdicke" })
+end
+HighlightTargets("general", "", "")
+HighlightTargets("gf_party", "party ", "gruppe ")
+HighlightTargets("gf_raid", "raid ", "raid ")
+HighlightTargets("gf_mythicraid", "mythic raid ", "mythischer schlachtzug ")
 -- Generic status searches should open an actual icon before listing its default size and offsets.
 Destination("gf_party.roleIcon", "role icon|role icons|rollensymbol|rollensymbole")
 Destination("gf_party.readyCheckIcon", "ready check|ready check icon|readycheck|bereitschaftscheck")
@@ -726,6 +740,7 @@ for _, unitSpec in ipairs({
     local target = { settingKey = unitSpec[1] .. ".enabled" }
     local en, de = unitSpec[2], unitSpec[3]
     local scope = unitSpec[1]
+    HighlightTargets(scope, en .. " ", de .. " ")
     Destination(scope .. ".textCenter", "show " .. en .. " health percentage|" .. en .. " health percentage|" ..
         en .. " percentage|" .. de .. " leben in prozent|" .. de .. " prozent anzeigen")
     Destination(scope .. ".showHP", en .. " health numbers|" .. de .. " lebenspunkte anzeigen")

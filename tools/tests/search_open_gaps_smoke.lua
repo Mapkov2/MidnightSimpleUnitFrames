@@ -138,6 +138,9 @@ if flavor == "Mainline" and locale == "enUS" then
 end
 if locale == "enUS" then
     local examples = {
+        { "player dispell border", "player", "player.dispelOutlineMode", "Dispel" },
+        { "party custom priority", "party", "gf_party.highlightPrioEnabled", "Borders and highlights" },
+        { "raid dispel border", "raid", "gf_raid.dispelOutlineMode", "Dispel" },
         { "target health gradient strength", "target", "target.gradientStrength" },
         { "target.gradientStrength", "target", "target.gradientStrength" },
     }
@@ -155,7 +158,9 @@ if locale == "enUS" then
         assert(result.exactTarget and result.exactTarget.settingKey == sample[3], "first hit: " .. sample[1])
         local opened, anchored, exact = api.OpenSearchTarget(result.key, sample[1], result.label, nil, result.route, result.exactTarget)
         Ready()
-        local editor = (sample[2] == "all frames" and M.cache.frame_defaults or M.cache.uf_editor).editorUI
+        local page = sample[3]:match("^gf_") and M.cache.gf_editor or sample[2] == "all frames" and M.cache.frame_defaults or M.cache.uf_editor
+        local editor = page.editorUI
+        if sample[4] then assert(editor.homeKey == sample[4], "wrong home for " .. sample[1] .. ": " .. tostring(editor.homeKey)) end
         assert(opened and anchored and exact and editor.scope == sample[2]
             and editor.inspectedSetting.savedKey == sample[3], "wrong editor control: " .. sample[1])
     end
