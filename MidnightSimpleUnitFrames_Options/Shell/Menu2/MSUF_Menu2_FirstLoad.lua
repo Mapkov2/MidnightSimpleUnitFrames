@@ -1,5 +1,4 @@
--- Menu2 frame setup scene: the one-time setup of a fresh install with the MSUF Suite installed, and the
--- Dashboard's "Frame presets" button on any install. Without the Suite it is a single step ending in "Done".
+-- Frame setup on first launch and from the Dashboard. Standalone installs apply the selected frame profile directly.
 --
 -- Install classification and lifecycle persistence stay in MSUF.FirstLoad6.
 local _, MSUF = ...
@@ -102,7 +101,7 @@ local function CreateFooterButton(parent, T, label, point, x, top, width, onClic
     return button
 end
 
-local setupRequested, chosenPreset, previewLayout = false, nil, nil
+local setupRequested, chosenPreset, previewLayout, suggested = false, nil, nil, false
 local unitStyle, groupStyle = "profile", "profile"
 -- The same choices and words as Suite Setup's health bar colors. Unified uses the profile's unified color.
 local STYLES = {
@@ -120,7 +119,7 @@ local GRADIENT = {
 }
 
 local function ResetChoices(preset)
-    chosenPreset, previewLayout, unitStyle, groupStyle = preset, nil, "profile", "profile"
+    chosenPreset, previewLayout, unitStyle, groupStyle, suggested = preset, nil, "profile", "profile", false
 end
 
 local function OpenProfileImport()
@@ -156,7 +155,7 @@ end
 
 function M.OpenUnitFrameSetup(presetName, layout)
     if BlockedByCombat() then return false end
-    if type(presetName) == "string" then chosenPreset, previewLayout = presetName, layout end
+    if type(presetName) == "string" then chosenPreset, previewLayout, suggested = presetName, layout, false end
     setupRequested = true
     M.resumeUnitFrameSetupOnImport = nil
     if M.frame and not M.frame:IsShown() then
@@ -182,20 +181,30 @@ local function SetupChoices()
         { value = "current", label = Tr("Current profile") .. "  -  " .. ActiveProfileName(), translate = false },
         { value = "default", label = "MSUF Default", name = "MSUF Default", translate = false },
     }
-    local recommended
-    for _, preset in ipairs(MSUF.SuiteLink.SetupFramePresets() or {}) do
-        if type(preset.compact) == "string" and preset.compact ~= "" then
-            if preset.recommended then recommended = preset.name end
-            choices[#choices + 1] = { value = preset.name, label = preset.name, name = preset.name,
-                compact = preset.compact, key = preset.key, translate = false }
+    local presets = MSUF.SuiteLink.SetupFramePresets()
+    local function AddPresets(list)
+        local recommended
+        for _, preset in ipairs(list) do
+            if type(preset.compact) == "string" and preset.compact ~= "" then
+                if preset.recommended or not recommended then recommended = preset.name end
+                choices[#choices + 1] = { value = preset.name, label = preset.name, name = preset.name,
+                    compact = preset.compact, key = preset.key, translate = false }
+            end
         end
+        return recommended
     end
-    if not chosenPreset then
+    local recommended = presets and AddPresets(presets)
+    -- Missing preset data in an installed Suite cannot drive its full preview.
+    local withSuite = MSUF.SuiteLink.CanContinueSetup() and (not presets or recommended ~= nil)
+    if not recommended then recommended = AddPresets(M.StandaloneFramePresets()) end
+    if not chosenPreset or suggested then
         local firstLoad = Lifecycle()
-        local fresh = firstLoad and firstLoad:GetInstallKind() == "fresh" and not firstLoad:IsTerminal()
-        chosenPreset = fresh and ActiveProfileName() == "Default" and recommended or "current"
+        local state = firstLoad and firstLoad:GetState()
+        suggested = state and state.installKind == "fresh" and state.status == "pending"
+            and ActiveProfileName() == "Default" and recommended ~= nil
+        chosenPreset = suggested and recommended or "current"
     end
-    return choices
+    return choices, withSuite
 end
 
 local function ApplySetupPreset(preset, copyCurrent)
@@ -279,7 +288,8 @@ local function ApplySetupChoices(choices)
             return true, preset.key
         end
     end
-    return true
+    M.ShowStatusFeedback(Tr("Import failed."), "danger", 3)
+    return false
 end
 
 local function CompleteSetup()
@@ -305,12 +315,6 @@ local function FinishUnitFrameSetup(choices, openSuite)
     if not openSuite then ReloadUI() end
 end
 
-local function ContinueUnitFrameSetup(choices)
-    FinishUnitFrameSetup(choices, MSUF.SuiteLink.CanContinueSetup() and function(presetKey)
-        return MSUF.SuiteLink.ContinueSetup(M.OpenUnitFrameSetup, presetKey)
-    end or nil)
-end
-
 local function PreviewFullLayout(choices)
     if BlockedByCombat() then return end
     for _, preset in ipairs(choices) do
@@ -327,6 +331,16 @@ local function PreviewFullLayout(choices)
             return
         end
     end
+end
+
+local function ContinueUnitFrameSetup(choices, withSuite)
+    -- Only an explicit frame choice should lock the frames on the Suite page.
+    if suggested and withSuite and MSUF.SuiteLink.CanPreviewSetup() then
+        return PreviewFullLayout(choices)
+    end
+    FinishUnitFrameSetup(choices, withSuite and function(presetKey)
+        return MSUF.SuiteLink.ContinueSetup(M.OpenUnitFrameSetup, presetKey)
+    end or nil)
 end
 
 local function LeaveUnitFrameSetup()
@@ -372,7 +386,7 @@ local function BuildUnitFrameSetup(ctx)
     local scene = T.Panel(ctx.wrapper, nil, T.colors.panel2, T.colors.borderSoft)
     scene:SetPoint("TOP", ctx.wrapper, "TOP", 0, -18)
     scene:SetWidth(width)
-    local withSuite = MSUF.SuiteLink.CanContinueSetup()
+    local choices, withSuite = SetupChoices()
     -- No step counter: the Suite Setup window that follows counts its own steps.
     Text(scene, T, "GameFontNormalLarge", "Set up your frames", T.colors.text, "TOPLEFT", 20, -18, width - 98, "LEFT")
     local body = Text(scene, T, "GameFontHighlight",
@@ -380,10 +394,9 @@ local function BuildUnitFrameSetup(ctx)
         T.colors.muted, "TOPLEFT", 20, -54, width - 40, "LEFT")
     local y = -64 - max(18, body:GetStringHeight() or 18)
     scene._msuf2ContentX, scene._msuf2CursorY = 20, y
-    local choices = SetupChoices()
     local picker = W.Dropdown(scene, "Preset", choices, min(360, width - 40))
     picker:SetValue(chosenPreset)
-    picker:SetOnValueChanged(function(value) chosenPreset, previewLayout = value, nil end)
+    picker:SetOnValueChanged(function(value) chosenPreset, previewLayout, suggested = value, nil, false end)
     -- Profiles can change while the setup card is cached.
     local shownProfile = ActiveProfileName()
     M.TrackRefresh(ctx, function()
@@ -418,7 +431,7 @@ local function BuildUnitFrameSetup(ctx)
         top = top - 40
     end
     local nextButton = CreateFooterButton(scene, T, withSuite and "Continue with these frames" or "Apply and reload",
-        "TOPRIGHT", width / 2 - 20, top, actionWidth, function() ContinueUnitFrameSetup(choices) end, "setup_continue")
+        "TOPRIGHT", width / 2 - 20, top, actionWidth, function() ContinueUnitFrameSetup(choices, withSuite) end, "setup_continue")
     nextButton:SetHeight(T.controlHeights.buttonHero)
     nextButton._msuf2HeightRole = "buttonHero"
     if T.ApplyNeonEdge then T.ApplyNeonEdge(primary or nextButton, "ambient", { variant = "card" }) end

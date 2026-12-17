@@ -435,6 +435,17 @@
       ]
     },
     {
+      "test": "tools/tests/setup_frame_presets_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/threat_text_smoke.lua",
       "phase": "menu",
       "clients": [

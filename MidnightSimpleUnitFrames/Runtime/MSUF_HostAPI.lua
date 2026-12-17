@@ -309,15 +309,32 @@ local function GetNameFormatter()
     return nameFormatter
 end
 
+-- FirstLoad is account-wide. Returning false on a new character tells the
+-- Suite to keep frames even when Default was only assigned automatically.
+local function OpenNewCharacterSetup()
+    if MSUF_ActiveProfile ~= "Default" or not MSUF.SuiteLink.CanOpenInstaller() then return false end
+    local key = MSUF.GetCharacterProfileKey()
+    local char = key and MSUF_GlobalDB.char[key]
+    if not char or not (MSUF_ProfileWasUnboundAtLogin or char.pendingFrameSetup) then return false end
+    if MSUF.Require("MSUF_GetDefaultProfileForNewCharacters", HOST_API_FILE)() then return false end
+    if MSUF.SuiteLink.OpenInstaller() ~= true then return false end
+    -- Closing without installing must survive a reload. A profile switch clears this.
+    char.pendingFrameSetup = true
+    return true
+end
+
 local function OpenUnitFrameSetup(freshOnly)
+    if PlayerInCombat() then return false end
     local firstLoad = MSUF.FirstLoad6
-    if freshOnly then
-        local state = firstLoad and firstLoad:GetState()
-        if not state or state.installKind ~= "fresh" or state.status ~= "pending" then return false end
+    local state = freshOnly and firstLoad and firstLoad:GetState()
+    if freshOnly and not (state and state.installKind == "fresh" and state.status == "pending") then
+        return OpenNewCharacterSetup()
     end
-    if PlayerInCombat() or not MSUF.OpenOptionsFromLauncher then return false end
+    if not MSUF.OpenOptionsFromLauncher then return false end
     -- The already loaded menu can open successfully without returning a value.
     local opened = MSUF.OpenOptionsFromLauncher("home", function() MSUF.MSUF2.OpenUnitFrameSetup() end)
+    -- The delayed first open must not reopen Core over the pending Suite preview.
+    if state and opened ~= false then firstLoad.NoteFirstOpen() end
     return opened ~= false
 end
 

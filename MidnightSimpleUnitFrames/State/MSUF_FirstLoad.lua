@@ -470,20 +470,21 @@ function FirstLoad.ArmProfileCheck()
     return true
 end
 
--- A fresh install with an installed Suite opens the menu once by itself, on its
--- one-time frame setup: the chat line alone gave a new player no first step, and
--- the Suite holds its own installer until that setup is answered. The open is
--- recorded, so closing the menu without a choice keeps the setup for the next
--- /msuf and nothing opens by itself again. Upgrades, installs without a Suite
--- and clients without onboarding scenes never get it.
+-- A fresh install opens the frame picker once on clients with onboarding.
+-- Closing it keeps setup available on /msuf. The Suite can open it before
+-- the delayed login callback, so both paths record the same first open.
 local FIRST_OPEN_KEY = "MSUF_FIRST_OPEN_70"
+function FirstLoad.NoteFirstOpen()
+    state.firstOpenAt = state.firstOpenAt or Now()
+end
+
 local function ShowFirstOpen()
     if state.firstOpenAt or state.installKind ~= "fresh" or not FirstLoad:ShouldShowDashboard() then return false end
     if MSUF.Util.InCombat() then
         MSUF.EventBus:Register("PLAYER_REGEN_ENABLED", FIRST_OPEN_KEY, ShowFirstOpen, nil, true)
         return false
     end
-    state.firstOpenAt = Now()
+    FirstLoad.NoteFirstOpen()
     return MSUF.OpenOptionsFromLauncher()
 end
 
