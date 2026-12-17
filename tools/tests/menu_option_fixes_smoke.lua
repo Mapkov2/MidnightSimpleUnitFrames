@@ -374,6 +374,35 @@ end
 -- Exercise the row declarations too, including sliders and dropdowns behind switches. Batch the rows of one
 -- frame into each history step so the sweep uses the real copy and history engines without hundreds of restores.
 local GB, UF = M.GlobalBarsParts, core.UF
+-- Restoring an inherited toggle and order should follow the next change to All frames.
+-- A group that explicitly chose the same values keeps its own choices.
+do
+    local general = DB.general
+    local enabled, order = general.hlPrioEnabled, general.hlPrioOrder
+    for _, scope in ipairs({ "gf_party", "gf_raid", "gf_mythicraid" }) do
+        local invoke, old = M.EditorSpecs.Bars.Invoker(scope), DB[scope]
+        for _, own in ipairs({ false, true }) do
+            general.hlPrioEnabled, general.hlPrioOrder = 1, { "dispel", "aggro", "purge", "bossTarget" }
+            local frame = {}
+            DB[scope] = frame
+            if own then
+                frame.barStyle = { hlPrioOrder = true, hlPrioEnabled = true }
+                frame.hlPrioEnabled, frame.hlPrioOrder = true, { "dispel", "aggro", "purge", "bossTarget" }
+            end
+            invoke(GB.BarScopeSet, "hlPrioEnabled", false, nil, true, false)
+            invoke(GB.BarScopeSet, "hlPrioOrder", { "aggro", "dispel", "purge", "bossTarget" }, nil, true)
+            assert(not invoke(GB.HighlightPriorityEnabled) and invoke(GB.PriorityOrder)[1] == "aggro")
+            invoke(GB.BarScopeSet, "hlPrioEnabled", true, nil, true, false)
+            invoke(GB.BarScopeSet, "hlPrioOrder", { "dispel", "aggro", "purge", "bossTarget" }, nil, true)
+            general.hlPrioEnabled, general.hlPrioOrder = 0, { "purge" }
+            local on, sorted = UF.CompileBorderPriority(frame, general)
+            assert(on == own and sorted[1] == (own and "dispel" or "purge"), scope .. ": restored priority changed ownership")
+            assert(invoke(GB.HighlightPriorityEnabled) == on and invoke(GB.PriorityOrder)[1] == sorted[1])
+        end
+        DB[scope] = old
+    end
+    general.hlPrioEnabled, general.hlPrioOrder = enabled, order
+end
 local function BarRow(scope, setting, widget)
     local key = setting.savedKey:match("([^.]+)$")
     if setting.ephemeral or key == "hlOverride" or key == "bossTargetOutlineMode" then return end
@@ -597,6 +626,15 @@ local function ExerciseBarOwnership(scope)
         assert(party == M.GroupPage.Conf("party"))
         party.hlOverride, party.barStyle, party.hlPrioOrder = true, nil, nil
         party.highlightPrioOrder, party.hlPrioEnabled = { "Aggro", "Dispel" }, true
+        -- Local legacy names must win over the modern All frames keys, just as on the drawn group.
+        local groupInvoke = M.EditorSpecs.Bars.Invoker("gf_party")
+        local saved = party.highlightPrioEnabled
+        party.hlPrioEnabled, party.highlightPrioEnabled = nil, false
+        local enabled, expected = UF.CompileBorderPriority(party, general)
+        assert(not enabled and expected[1] == "aggro")
+        assert(groupInvoke(GB.HighlightPriorityEnabled) == enabled, "Party switch shows All frames instead of its own priority")
+        assert(groupInvoke(GB.PriorityOrder)[1] == expected[1], "Party order shows All frames instead of its own priority")
+        party.hlPrioEnabled, party.highlightPrioEnabled = true, saved
         assert(M.CopyPlan.Run({ { "party", scope } }, health, "Copy old order") == 1)
         Check(not frame.hlOverride and frame.highlightPrioOrder and UF.BarKeyOwned(frame, "highlightPrioOrder"), scope .. " missing alias")
         Order("aggro", "copied alias")
@@ -782,6 +820,17 @@ do
         "group layer edit failed to override just the selected field")
     M.editorBarsScope = "gf_party"
     party.barStyle, party.hlOverride, party.barTextureOverride = nil, nil, nil
+    for _, key in ipairs({ "barOutlineClassColor", "barOutlineInside" }) do
+        local saved, localValue = DB.bars[key], party[key]
+        DB.bars[key], party[key] = nil, nil
+        GB.BarScopeSetBars(key, true, nil, true, false)
+        Check(GB.BarScopeGetBars(key, false), "group outline edit failed for " .. key)
+        GB.BarScopeSetBars(key, false, nil, true, false)
+        DB.bars[key] = true
+        Check(party[key] == nil and not (party.barStyle and party.barStyle[key]) and GB.BarScopeGetBars(key, false),
+            "group outline toggle stopped inheriting " .. key)
+        DB.bars[key], party[key] = saved, localValue
+    end
     general.barBackgroundTexture = "shared"
     GB.SetBarBackgroundTextureForScope("shared")
     general.barBackgroundTexture = "later"

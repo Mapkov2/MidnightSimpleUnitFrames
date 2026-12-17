@@ -443,7 +443,7 @@ end
 local function HighlightControls() return CurrentBarsScope() ~= nil end
 local function HighlightPriorityEnabled()
     local scope = CurrentBarsScope()
-    if GP.UNIT_SCOPE_KEYS[scope] and MSUF.UF.CompileBorderPriority then
+    if GP.IsFrameScope(scope) and MSUF.UF.CompileBorderPriority then
         local enabled = MSUF.UF.CompileBorderPriority(DB()[scope], G())
         return enabled
     end

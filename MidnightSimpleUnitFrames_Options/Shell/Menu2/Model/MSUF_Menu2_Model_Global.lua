@@ -470,9 +470,13 @@ local function ScopeWrite(scope, flag, sharedTable, key, value, default)
     local db, keys = DB(), ScopeDBKeys(scope)
     if flag == "hlOverride" and IsGFScope(scope) then
         local inherited = sharedTable[key]
+        -- Match ScopeRead when All frames leaves a setting at the row default, including false.
+        if inherited == nil then inherited = default end
         if inherited == nil and (key == "absorbBarTexture" or key == "healAbsorbBarTexture") then inherited = "" end
         -- A direction is a set. Compare the rendered result as a whole, including legacy Power fallbacks.
-        local visual = key:find("Gloss") or DIRECTION_FIELDS[key] or key == "enableGradient" or key == "enablePowerGradient"
+        -- Compare priority by its effective switch and ordered keys, including legacy names and numeric flags.
+        local visual = key == "hlPrioEnabled" or key == "hlPrioOrder"
+            or key:find("Gloss") or DIRECTION_FIELDS[key] or key == "enableGradient" or key == "enablePowerGradient"
             or key == "gradientStrength" or key == "powerGradientStrength"
         for i = 1, #(keys or {}) do
             local entryKey = keys[i]
@@ -1018,7 +1022,7 @@ local function NormalizePriorityKey(key)
 end
 local function PriorityOrder()
     local scope = CurrentBarsScope()
-    if UNIT_SCOPE_KEYS[scope] and UF.CompileBorderPriority then
+    if IsFrameScope(scope) and UF.CompileBorderPriority then
         local _, order = UF.CompileBorderPriority(DB()[scope], G())
         return order
     end
