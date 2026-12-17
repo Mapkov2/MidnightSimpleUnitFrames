@@ -253,12 +253,15 @@ env.C_AddOns.IsAddOnLoaded = function(name)
     local ready = name == "MidnightSimpleUnitFrames_Options" and core.OptionsLODReady == true
     return ready, ready
 end
+-- This fixture owns the launcher boundary. Check the hidden window preparation separately from opening.
+local prepared
+core.MSUF2.PrepareLauncherWindow = function() prepared = true end
 core.PublicGlobals.MSUF_OpenStandaloneOptionsWindow = function(page) editorPage = page end
 opened = nil
 Fire(aura.Hitbox, "OnMouseDown", "RightButton")
-assert(editorPage == nil and not menu and not opened, "aura right press opened before the click completed")
+assert(not prepared and editorPage == nil and not menu and not opened, "aura right press opened before the click completed")
 Fire(aura.Hitbox, "OnMouseUp", "RightButton")
-assert(editorPage == "uf_player" and not menu and not opened, "aura right click did not open the editor: " .. tostring(editorPage))
+assert(prepared and editorPage == "uf_player" and not menu and not opened, "aura right click did not open the editor: " .. tostring(editorPage))
 local request = core.PublicGlobals.MSUF_EM2_MenuFocusRequest
 assert(request and request.key == "player" and request.component == "auras" and request.slot == "buff"
     and request.pageKey == "uf_player", "editor did not open on the clicked aura lane")
