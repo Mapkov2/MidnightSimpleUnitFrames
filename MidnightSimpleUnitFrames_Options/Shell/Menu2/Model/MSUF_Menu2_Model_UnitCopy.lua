@@ -92,7 +92,7 @@ local COPY_TEXT_FIELDS = WL [[
 --- Mirrors DIRECT_TEXT_LAYOUTS in UnitFrames/Engine/MSUF_UF_Config.lua.
 AppendCombinedFields(COPY_TEXT_FIELDS, "direct", WL [[Name HealthLeft HealthCenter HealthRight PowerLeft PowerCenter PowerRight]],
     WL [[Point RelativePoint OffsetX OffsetY Color]])
-local COPY_STATUSICON_FIELDS = WL [[stateIconsTestMode statusIconsTestMode stateIconsAlpha statusIconsAlpha statusTextEnabled
+local COPY_STATUSICON_FIELDS = WL [[stateIconsAlpha statusIconsAlpha statusTextEnabled
     levelIndicatorDifficultyColor levelIndicatorForeverBadge]]
 local SCOPED_ICONS = {}
 for _, spec in ipairs(STATUS_CONTROLS) do

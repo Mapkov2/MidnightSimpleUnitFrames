@@ -1322,6 +1322,7 @@ do
     local initial, from, to = Snapshot(), db.player, db.target
     db.general.showEliteIcon = false
     from.showEliteIcon, from.eliteIconStyle, from.showRaidMarker = nil, nil, true
+    to.stateIconsTestMode, to.statusIconsTestMode = false, false
     to.showEliteIcon, to.eliteIconStyle, to.eliteIconLayer, to.showRaidMarker = true, "CUSTOM", 13, false
     Plan.Begin()
     local _, trial = Plan.Trial("player", "target", Only("status"))
@@ -1329,6 +1330,7 @@ do
     local elite = mw.core.UF.Config.CompileSpec("target", {}, false).status.elite
     Check(elite.enabled and elite.layer == 13 and to.showEliteIcon and to.eliteIconStyle == "CUSTOM" and to.showRaidMarker
         and Plan.Changes(trial) == 0, "Player status copy removed Target's elite icon")
+    Check(to.stateIconsTestMode == false and to.statusIconsTestMode == false, "Copy changed Target's preview mode")
     Restore(initial)
 end
 
