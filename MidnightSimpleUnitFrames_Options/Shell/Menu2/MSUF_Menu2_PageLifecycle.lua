@@ -443,6 +443,9 @@ end
 -- and caches the requested page's real controls so RuntimeControlCatalog stays
 -- the single executable source of truth.
 M.BuildPageEntry = BuildPageEntry
+local function CatchUpMenuFont(entry)
+    if entry.wrapper._msuf2PendingMenuFont then T.RefreshMenuFonts(entry.wrapper, false, true) end
+end
 local function SelectPage(key, restoring)
     local CONTENT_W, CONTENT_H = M.GetContentMetrics()
     if M.BlockCombatAction and M.BlockCombatAction() then return false end
@@ -465,7 +468,9 @@ local function SelectPage(key, restoring)
         and req.consumed ~= true
         and (not req.pageKey or tostring(req.pageKey) == tostring(key))
     if not hasPendingFocus and not restoring then M.CloseAutoFocusedSections(key) end
-    if key ~= "search" and M.activeKey == "search" then
+    -- Leaving the results page can leave a live query in the shared header.
+    local searchBox = M.nav and M.nav.searchBox
+    if key ~= "search" and M.activeKey == "search" and not (searchBox and M.Search.SearchBoxHasText(searchBox)) then
         BumpSearchInputSerial()
         CancelSearchBackgroundIndex()
         M.searchResultsPending = nil
@@ -484,6 +489,7 @@ local function SelectPage(key, restoring)
     if key == M.activeKey and cached and cached.layoutWidth == CONTENT_W and cached.layoutHeight == CONTENT_H
         and EntryShowsCurrentView(cached, key, spec) then
         M.RememberPrimaryNavPage(key)
+        CatchUpMenuFont(cached)
         M.SetActivePageHeader(cached)
         M.ReleasePinnedPreviews("SELECT_CACHED", key)
         M.ReleaseGFNativePreviews("SELECT_CACHED", key)
@@ -524,6 +530,7 @@ local function SelectPage(key, restoring)
         M.pageHistoryAnchor = nil
     end
     M.activeKey = key
+    CatchUpMenuFont(entry)
     M.SetActivePageHeader(entry)
     M.RefreshLayerOverviewContext()
     if key ~= "search" then

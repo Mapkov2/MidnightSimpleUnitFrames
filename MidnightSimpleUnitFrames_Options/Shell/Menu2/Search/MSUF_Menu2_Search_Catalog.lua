@@ -4,7 +4,6 @@ local Parts = MSUF.SearchIndexParts
 local AddControlQuestionSearchText = Parts.AddControlQuestionSearchText
 local AddSearchRecord = Parts.AddSearchRecord
 local AddSearchText = Parts.AddSearchText
-local AddToggleQuestionSearchText = Parts.AddToggleQuestionSearchText
 local BuildSearchPageInfoForKey = Parts.BuildSearchPageInfoForKey
 local CatalogSearchIdentity = Parts.CatalogSearchIdentity
 local DASHBOARD_ROUTE_CHANGELOG = Parts.DASHBOARD_ROUTE_CHANGELOG
@@ -325,7 +324,7 @@ function SearchProviders.Record(row, info)
     local parts = { label, hint, info.label, info.group, info.title }
     parts[#parts + 1] = help
     SearchProviders.Keywords(parts, row.keywords)
-    if kind == "toggle" then AddToggleQuestionSearchText(parts, label) end
+    -- The kind phrase already includes "toggle" for switches.
     AddControlQuestionSearchText(parts, label, kind, nil)
     local haystack = {}
     for i = 1, #parts do AddSearchText(haystack, parts[i]) end

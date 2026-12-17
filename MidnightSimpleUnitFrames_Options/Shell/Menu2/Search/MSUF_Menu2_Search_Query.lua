@@ -41,6 +41,7 @@ function M.InvalidateSearchLexicon()
     searchLexiconReady, LEXICON_SOURCES.job = false, nil
     SEARCH_STATE.recordsReady = false
     SEARCH_STATE.dirtySerial = SEARCH_STATE.dirtySerial + 1
+    if SEARCH_STATE.watched then Parts.SearchIndexBuild.WakeInput() end
 end
 LEXICON_SOURCES.watch = { __newindex = function(dictionary, key, value)
     rawset(dictionary, key, value)
@@ -588,6 +589,27 @@ rangeindicator|range distance|indicator;distancecheck|distance|check checker che
 playerframe|player|frame;targetframe|target|frame;focusframe|focus|frame;petframe|pet|frame;bossframes|boss|frame frames;
 arenaframes|arena|frame frames;partyframes|party|frame frames;raidframes|raid|frame frames
 ]])
+
+-- Correct only a unique familiar pair, never a stand-alone word, short
+-- abbreviation or a known alternative. Both words may contain a typo.
+function SearchText.CorrectPair(text)
+    local first, second = text:match("^(%a%a%a%a+) (%a%a%a%a+)$")
+    if not first then return end
+    local exact = SEARCH_CANONICAL_PAIRS[first]
+    if exact and exact[second] or SEARCH_QUERY_ALIASES[second] then return end
+    local found
+    for head, tails in pairs(SEARCH_CANONICAL_PAIRS) do
+        if head == first or not exact and not SEARCH_QUERY_ALIASES[first] and SearchEditDistanceWithin(head, first, 1) then
+            for tail in pairs(tails) do
+                if SearchEditDistanceWithin(tail, second, 1) then
+                    if found then return end
+                    found = head .. " " .. tail
+                end
+            end
+        end
+    end
+    return found
+end
 
 --- Also returns, by word position, the typed pair a canonical word replaced:
 --- labels that spell it out ("global cooldown", "Ko-fi") must still match.

@@ -101,7 +101,9 @@ local function HideField(owner, key)
 end
 
 local function OpenResultRow(row)
+    if M.searchResultsPending or not row.rec or row.query ~= M.searchResultsQuery or SearchCombatLocked() or not MenuShown() then return end
     M.SearchBridge.RememberSearchQuery(row.query, row.rec)
+    if row.rec.editKey then return Search.StartEdit(row.rec.editKey) end
     if row.noOpen then
         if M.nav and M.nav.searchBox then M.nav.searchBox:ClearFocus() end
         return
@@ -120,6 +122,7 @@ local function EnsureResultRow(view, index)
     return row
 end
 local function ResultRowText(rec, query)
+    if rec.editKey then return rec.label .. "  -  " .. rec.hint end
     local kind = CONTROL_KIND_LABEL[rec.kind or ""] or (rec.kind == "page" and "Page") or nil
     if kind then kind = M.Tr(kind) end
     local isSuite = Search.IsSuiteRecord and Search.IsSuiteRecord(rec)
@@ -161,7 +164,7 @@ local function PaintResultRow(view, index, rec, query, x, y, width)
     button._msuf2SearchText = text
     button._msuf2Label._msuf2SearchText = text
     T.SetTranslatedText(button._msuf2Label, text)
-    button:SetWidth(width)
+    button:SetWidth(width - Search.PaintSwitch(button, rec, query))
     button:ClearAllPoints()
     button:SetPoint("TOPLEFT", view.results, "TOPLEFT", x, y)
     button:Show()
@@ -198,6 +201,7 @@ local function HideResultRows(view, first)
     for i = first, #view.rows do
         local row = view.rows[i]
         row.button:Hide()
+        if row.button._msuf2SearchSwitch then Search.PaintSwitch(row.button) end
         row.rec = nil
         HideField(row, "answer")
         HideField(row, "target")
@@ -632,6 +636,7 @@ local function ReleaseResults()
         for _, row in ipairs(view and view.rows or {}) do
             row.rec, row.anchor, row.route = nil, nil, nil
             row.button:Hide()
+            if row.button._msuf2SearchSwitch then Search.PaintSwitch(row.button) end
         end
         if view then HideFilterChips(view) end
     end

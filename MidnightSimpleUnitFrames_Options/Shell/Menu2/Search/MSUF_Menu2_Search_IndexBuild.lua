@@ -166,7 +166,14 @@ SearchIndexBuild.PHASES = {
     -- The static decode is sliced; the row loop is one short step.
     function(job, deadline)
         local staticIndex = Search.StaticIndex
-        if deadline and staticIndex and staticIndex.Advance and not staticIndex.Advance(deadline) then return false end
+        if deadline and staticIndex and staticIndex.Advance then
+            -- The decoder caps each call at 1 ms. Use the remaining input
+            -- budget instead of waiting a whole frame between chunks.
+            local typed = SEARCH_STATE.request and SEARCH_STATE.request.box
+            while not staticIndex.Advance(deadline) do
+                if not typed or SearchIndexBuild.Due(deadline) or SearchCombatLocked() then return false end
+            end
+        end
         return AddStaticIndexSearchRecords(job, deadline)
     end,
     function(job, deadline)
@@ -284,21 +291,25 @@ end
 function SearchIndexBuild.WarmFlatColumns(job, deadline)
     local records = job.records
     local haystacks = job.haystacks
-    local labelNorms = job.labelNorms
+    local labelNorms, captions = job.labelNorms, job.captions
     if not haystacks then
-        haystacks, labelNorms = {}, {}
-        job.haystacks, job.labelNorms = haystacks, labelNorms
+        haystacks, labelNorms, captions = {}, {}, {}
+        job.haystacks, job.labelNorms, job.captions = haystacks, labelNorms, captions
     end
     for i = job.index, #records do
         local rec = records[i]
         haystacks[i] = rec.haystack or ""
-        labelNorms[i] = rec.labelNorm or ""
-        if deadline and SearchIndexBuild.Due(deadline) then
+        local label, source = rec.labelNorm or "", rec.sourceLabelNorm
+        labelNorms[i] = label
+        captions[label] = true
+        if source then captions[source] = true end
+        if deadline and i % 16 == 0 and SearchIndexBuild.Due(deadline) then
             job.index = i + 1
             return false
         end
     end
     SEARCH_STATE.haystacks, SEARCH_STATE.labelNorms = haystacks, labelNorms
+    SEARCH_STATE.captions, job.captions = captions, nil
     job.haystacks, job.labelNorms = nil, nil
     job.flatReady = records
     return true
@@ -360,11 +371,39 @@ function SearchIndexBuild.Advance(deadline)
     return true
 end
 
+-- Only an invalidation can wake a settled header search. Never poll for new
+-- rows, reopen a dismissed popup, or replay a submitted navigation callback.
+function SearchIndexBuild.WakeInput()
+    local request = SEARCH_STATE.watched
+    SEARCH_STATE.watched = nil
+    if not request or SEARCH_STATE.request or request.serial ~= SEARCH_STATE.inputSerial then return end
+    if SearchMenuClosed() or SearchCombatLocked() or TrimText(request.box:GetText()) ~= request.query then return end
+    request.sourcePage = M.activeKey == "search" and M.searchReturnKey or M.activeKey
+    request.refresh = true
+    SEARCH_STATE.request = request
+    M.searchResultsPending = true
+    SearchIndexBuild.Queue()
+end
+
+local function RefreshVisibleInput(request)
+    local box = request.box
+    local palette = box and box._msuf2SearchPalette
+    if palette and palette:IsShown() and palette.query == request.query then
+        palette:Refresh(request.query, M.searchResultsPending)
+    end
+end
+
 function SearchIndexBuild.Pump()
     SEARCH_STATE.sliceTask = nil
     SEARCH_STATE.sliceQueued = nil
     if SearchCombatLocked() or SearchMenuClosed() then CancelSearchBackgroundIndex() return end
     local request = SEARCH_STATE.request
+    if request and request.refresh then
+        request.refresh = nil
+        M.searchResults = EMPTY_SEARCH_RECORDS
+        if M.activeKey == "search" then Search._Render.ShowSearchPage() end
+        RefreshVisibleInput(request)
+    end
     local typed = request and request.box and M.searchResultsPending
     local deadline = debugprofilestop() + (typed and SearchIndexBuild.TYPED_SLICE_MS or SearchIndexBuild.SLICE_MS)
     if not SearchIndexBuild.Advance(deadline) then SearchIndexBuild.Queue() return end
@@ -388,14 +427,19 @@ function SearchIndexBuild.Pump()
     SEARCH_STATE.request = nil
     M.searchQuery, M.searchResultsPending = request.query, nil
     SetSearchResults(results, request.query)
-    request.job = nil
-    if request.openPage or M.activeKey == "search" then Search._Render.ShowSearchPage() end
-    if request.onComplete then request.onComplete(request.query) end
+    local callback, box = request.onComplete, request.box or (M.nav and M.nav.searchBox)
+    request.job, request.onComplete, request.submitted, request.openPage = nil, nil, nil, false
+    if box and TrimText(box:GetText()) == request.query then
+        request.box = box
+        SEARCH_STATE.watched = request
+    end
+    if M.activeKey == "search" then Search._Render.ShowSearchPage() end
+    if callback then callback(request.query) else RefreshVisibleInput(request) end
 end
 function SearchIndexBuild.Queue()
     if SEARCH_STATE.sliceQueued then return end
-    SEARCH_STATE.sliceQueued = true
     SEARCH_STATE.sliceTask = C_Timer.After(0, SearchIndexBuild.Pump)
+    SEARCH_STATE.sliceQueued = SEARCH_STATE.sliceTask and true or nil
 end
 
 -- An exact option in a visited dropdown can fill an empty palette slot.
@@ -560,7 +604,9 @@ end
 local exactQueryTargets, queryFrames, queryLocale
 -- These two sets of question frames have historically worked across menu languages.
 local COMMON_FRAMES = "could you #|could you show me #|can you #|can you show me #|please #|show me #|" ..
-    "where is #|where do I find #|where can I find #|how do I #|how do I change #|how can I change #|" ..
+    "where is #|where do I find #|where can I find #|where is the setting for #|where do I #|where can I #|" ..
+    "how do I #|how can I #|how to #|how do I change #|how can I change #|how do I change my #|I want to #|" ..
+    "can you please show me #|could you please show me #|wie kann ich #|wie kann ich # ändern|wo kann ich #|ich möchte #|" ..
     "kannst du #|könntest du #|bitte #|zeig mir #|zeige mir #|wo ist #|wo finde ich #|wie ändere ich #|wie stelle ich # ein"
 local COMMON_ARTICLES = "the|der|die|das|den|dem"
 local QUERY_TRAILING = { please = true, thanks = true, bitte = true, danke = true, setting = true,
@@ -600,11 +646,16 @@ local function PrepareQueryTargets(locale)
     for phrase, target in pairs(SearchData.CONTROL_QUERY_TARGETS or {}) do
         exactQueryTargets[NormalizeSearchText(phrase)] = target
     end
+    AddQuerySubjects("", "How do I hide the combat timer?", "hide combat timer")
+    AddQuerySubjects("", "Combat Timer", "show combat timer")
     AddQuerySubjects("", "Role Icon", "role icon")
     AddQuerySubjects("", "Ready Check", "ready check")
     local languages = SearchData.CONTROL_QUERY_LANGUAGES
     local language = languages and languages[locale]
     AddQueryFrames(queryFrames, COMMON_FRAMES)
+    for _, verb in ipairs({ M.Tr("Enable"), M.Tr("Disable") }) do
+        AddQueryFrames(queryFrames, verb .. " #|# " .. verb)
+    end
     local articles = COMMON_ARTICLES
     if language then
         AddQueryFrames(queryFrames, language.frames)
@@ -886,6 +937,18 @@ function SearchIndexBuild.QueryContext(query, caption)
         if stripped ~= "" then query = stripped end
         query = query:gsub("(%l)(%u)", "%1 %2")
     end
+    if not caption and not rawSettingKey then
+        local text = NormalizeSearchText(SearchText.Utf8BytePrefix(query, 480))
+        if not (SEARCH_STATE.captions and SEARCH_STATE.captions[text]) then
+            local request = text
+            if query:find("%", 1, true) or query:find("'", 1, true) or query:find("’", 1, true) then
+                -- Keep possessives and the percent sign out of label normalization.
+                request = SearchText.Utf8BytePrefix(query, 480):gsub("'[sS]%f[%A]", ""):gsub("’[sS]%f[%A]", "")
+                request = NormalizeSearchText((request:gsub("%%", " percent ")))
+            end
+            query = SearchData.RequestSubject(request) or SearchText.CorrectPair(text) or query
+        end
+    end
     local normalized, clauses = BuildSearchQueryClauses(query)
     if #clauses == 0 then return { empty = true } end
     if SearchCharCount(normalized) < MIN_SEARCH_QUERY_LEN then return { empty = true } end
@@ -896,6 +959,9 @@ function SearchIndexBuild.QueryContext(query, caption)
     local genericLocationSubject, genericLocationClauses = SearchGenericLocationSubjectClauses(query, normalized)
     local genericLocationQuestion = genericLocationSubject ~= nil and genericLocationClauses ~= nil
     local controlQuestion = SearchLooksLikeControlQuestion(query, normalized)
+    local switchRequested = normalized:find("turn on", 1, true) or normalized:find("turn off", 1, true)
+        or normalized:find("%f[%a]enable%f[%A]") or normalized:find("%f[%a]disable%f[%A]")
+        or normalized:find("aktivier", 1, true) or normalized:find("schalte", 1, true)
     local profileTransferQuestion = normalized:find("import", 1, true)
         or normalized:find("export", 1, true)
         or normalized:find("profile string", 1, true)
@@ -942,6 +1008,7 @@ function SearchIndexBuild.QueryContext(query, caption)
         end
     end
     return { normalized = normalized, clauses = clauses, exactQueryTarget = exactQueryTarget, actionWords = actionWords,
+        switchRequested = switchRequested,
         frameScope = frameScope, scopeClauses = scopeClauses, rawSettingKey = rawSettingKey,
         frameTargetCache = frameScope and {} or nil,
         colorRequested = colorRequested, hasFuzzyClause = hasFuzzyClause,
@@ -975,12 +1042,23 @@ end
 local function ResolveCaptionContext(context, records, job, deadline)
     local subjects, best, original = context.captionSubjects, context.bestCaption, context.normalized
     local subject = subjects[0]
-    if not context.checkedCaptions then
+    local captions = SEARCH_STATE.captions
+    if captions and not context.captionIndex then
+        if captions[original] then
+            context.captionSubjects = nil
+            return context
+        end
+        for i = 1, #subjects do
+            local candidate = subjects[i]
+            if captions[candidate] and (not best or #candidate > #best) then best = candidate end
+        end
+    end
+    if not best and not context.checkedCaptions then
         local length = SearchCharCount(subject)
         context.checkedCaptions = {}
         context.captionDistance = length >= 9 and 2 or length >= 3 and 1 or nil
     end
-    for i = context.captionIndex or 1, #records do
+    for i = best and (#records + 1) or context.captionIndex or 1, #records do
         local rec = records[i]
         local caption = rec.labelNorm
         -- A FAQ title can itself be a question. Keep its full caption ahead
@@ -1207,7 +1285,16 @@ local function RankSearchRecord(rec, context, currentPageKey, namedPageKey, fuzz
             and clauseCount >= 2 and missedClauses == 0 and matchedClauses == clauseCount)) then
             score = score + 1300
         end
+        if context.switchRequested and missedClauses == 0 and (kind == "toggle" or kind == "dropdown" or kind == "segment") then
+            score = score + 300
+        end
         local priority = RecordPriority(rec, clauses)
+        -- The general question and the setting that offers this mode precede
+        -- specialized switches (nameplates, chat, individual cooldown bars).
+        if normalized == "class color" and recKey == "opt_colors" then
+            if kind == "faq" and priority > 0 then priority = priority + 400
+            elseif Search.StaticIndex.TargetField(rec, "settingKey") == "general.barMode" then priority = priority + 550 end
+        end
         score = score + priority
         if profileTransferQuestion then
             if recKey == "profiles" then score = score + 520 end
@@ -1229,6 +1316,14 @@ function SearchIndexBuild.NeedsFuzzyPass(context, results)
     if not context.hasFuzzyClause then return false end
     local count = #results
     if count == 0 then return true end
+    -- An exact destination is authoritative. All literal and synonym matches
+    -- have already been collected. A second typo scan cannot improve it.
+    if context.exactQueryTarget or context.rawSettingKey or SEARCH_STATE.captions[context.normalized] then
+        for i = 1, count do
+            local row = results[i]
+            if row.exactQueryHit or row.labelNorm == context.normalized or row.sourceLabelNorm == context.normalized then return false end
+        end
+    end
     if context.supportQuestion or context.genericLocationQuestion then return count < 12 end
     local top = 0
     for i = 1, count do
@@ -1244,7 +1339,8 @@ function SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageK
     local haystacks, labelNorms = SEARCH_STATE.haystacks, SEARCH_STATE.labelNorms
     local normalized, clauses = context.normalized, context.clauses
     local scopeClauses = context.scopeClauses
-    local canFastReject = not context.rawSettingKey and not context.exactQueryTarget
+    local target = context.exactQueryTarget
+    local canFastReject = not context.rawSettingKey and (not target or target.settingKey ~= nil)
         and context.requiredMatches == #clauses and #clauses >= 1
     local c1Terms, c2Terms
     if canFastReject then
@@ -1290,7 +1386,8 @@ function SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageK
             end
             if skip then
                 local lbl = labelNorms and labelNorms[i] or rec.labelNorm
-                if lbl == normalized or rawget(rec, "choiceSet") then skip = false end
+                if lbl == normalized or rawget(rec, "choiceSet")
+                    or (target and Search.StaticIndex.TargetField(rec, "settingKey") == target.settingKey) then skip = false end
             end
         end
         if not skip then
@@ -1300,7 +1397,7 @@ function SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageK
                 if pass1Matched then pass1Matched[i] = true end
             end
         end
-        if deadline and SearchIndexBuild.Due(deadline) then
+        if deadline and i % 16 == 0 and SearchIndexBuild.Due(deadline) then
             job.index = i + 1
             return false
         end
@@ -1318,7 +1415,7 @@ function SearchIndexBuild.ScanFuzzy(records, context, currentPageKey, namedPageK
             local result = RankSearchRecord(rec, context, currentPageKey, namedPageKey, fuzzyDistanceCache, hay)
             if result then results[#results + 1] = result end
         end
-        if deadline and SearchIndexBuild.Due(deadline) then
+        if deadline and i % 8 == 0 and SearchIndexBuild.Due(deadline) then
             job.fuzzyIndex = i + 1
             return false
         end
@@ -1356,7 +1453,7 @@ function SearchPages(query, job, deadline)
     local context = job and job.context
     if not context then
         local cached = SearchIndexBuild.ReuseResults(input, currentPageKey)
-        if cached then return cached end
+        if cached then return Search.AddEditResult(input, cached, SEARCH_MAX_RESULTS) end
         context = SearchIndexBuild.QueryContext(query)
         if job then
             job.context = context
@@ -1367,7 +1464,7 @@ function SearchPages(query, job, deadline)
         context = ResolveCaptionContext(context, records, job, deadline)
         if not context then return nil end
     end
-    if context.empty then return EMPTY_SEARCH_RECORDS end
+    if context.empty then return Search.AddEditResult(input, EMPTY_SEARCH_RECORDS, SEARCH_MAX_RESULTS) end
     local normalized = context.normalized
     local results = job and job.results or {}
     local namedPageKey = SearchNaming.Page(normalized)
@@ -1414,8 +1511,14 @@ function SearchPages(query, job, deadline)
         RefreshProviderContexts()
         if job.serial ~= SEARCH_STATE.dirtySerial then return nil end
     end
+    -- A battle resurrection request is specific to the shared charge display.
+    -- Do not offer the combat clock or battleground fonts if it is unavailable.
+    local exact = context.exactQueryTarget
+    if exact and exact.settingKey == "msufsuite.battleRes.enabled" and not (curated[1] and curated[1].exactQueryHit) then
+        curated = {}
+    end
     SearchIndexBuild.RememberResults(input, currentPageKey, curated)
-    return curated
+    return Search.AddEditResult(input, curated, SEARCH_MAX_RESULTS)
 end
 
 SetSearchResults = function(results, query)
@@ -1441,6 +1544,9 @@ RunSearchInputQuery = function(query, openPage)
         return
     end
     query = TrimText(query)
+    if query == "" or SearchText.QueryLength(query) < MIN_SEARCH_QUERY_LEN then
+        CancelSearchBackgroundIndex()
+    end
     M.searchQuery = query
     M.searchResultsPending = nil
 
@@ -1472,13 +1578,20 @@ ScheduleSearchInputQuery = function(searchBox, query, openPage, onComplete, subm
     openPage = openPage == true
     local sourcePage = M.activeKey == "search" and M.searchReturnKey or M.activeKey
     local pending = SEARCH_STATE.request
-    if submitted and pending and pending.serial == SEARCH_STATE.inputSerial and pending.box == searchBox
+    if searchBox and pending and pending.serial == SEARCH_STATE.inputSerial and pending.box == searchBox
         and pending.query == query and pending.sourcePage == sourcePage and pending.openPage == openPage then
+        if not submitted then
+            pending.onComplete, pending.submitted = onComplete, nil
+            return
+        end
         if pending.submitted then return end
+        if pending.delay then pending.delay:Cancel() pending.delay = nil end
         pending.onComplete, pending.submitted, pending.debounced = onComplete, true, true
         SearchIndexBuild.Queue()
         return
     end
+    SEARCH_STATE.watched = nil
+    if pending and pending.delay then pending.delay:Cancel() end
     SEARCH_STATE.inputSerial = SEARCH_STATE.inputSerial + 1
     local serial = SEARCH_STATE.inputSerial
 
@@ -1501,9 +1614,10 @@ ScheduleSearchInputQuery = function(searchBox, query, openPage, onComplete, subm
     local request = { serial = serial, query = query, openPage = openPage, box = searchBox, onComplete = onComplete,
         sourcePage = sourcePage, submitted = submitted, debounced = ready }
     SEARCH_STATE.request = request
-    SearchIndexBuild.Queue()
+    if ready or not SEARCH_STATE.recordsReady then SearchIndexBuild.Queue() end
     if not ready then
-        C_Timer.After(SEARCH_INPUT_DEBOUNCE_SEC, function()
+        request.delay = C_Timer.After(SEARCH_INPUT_DEBOUNCE_SEC, function()
+            request.delay = nil
             if SEARCH_STATE.request ~= request or serial ~= SEARCH_STATE.inputSerial or request.debounced then return end
             request.debounced = true
             SearchIndexBuild.Queue()
@@ -1599,9 +1713,8 @@ if type(MSUF.RegisterLocaleCallback) == "function" then
     MSUF.RegisterLocaleCallback("MSUF2_Menu2_Search", function()
         SEARCH_STATE.localeKey = nil
         ClearSearchLocaleCaches()
-        CancelSearchBackgroundIndex()
         MarkSearchIndexDirty()
-        if M.activeKey == "search" then RefreshSearchResultsPage() end
+        if M.activeKey == "search" and not SEARCH_STATE.request then RefreshSearchResultsPage() end
     end)
 end
 
@@ -1609,7 +1722,7 @@ M.MenuRuntime:SetQuiesceSettler("search-cache", function()
     CancelSearchBackgroundIndex()
     ClearSearchLocaleCaches()
     SEARCH_STATE.records, SEARCH_STATE.pageNames = nil, nil
-    SEARCH_STATE.haystacks, SEARCH_STATE.labelNorms = nil, nil
+    SEARCH_STATE.haystacks, SEARCH_STATE.labelNorms, SEARCH_STATE.captions = nil, nil, nil
     SEARCH_STATE.searchableText, SEARCH_STATE.searchableTextCount = {}, 0
     SEARCH_STATE.aliasTypoCache, SEARCH_STATE.aliasTypoCount = {}, 0
     SEARCH_STATE.aliasTypoKeys, SEARCH_STATE.aliasTypoKeyLengths = nil, nil

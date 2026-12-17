@@ -2,7 +2,7 @@
 -- The menu has one search field, in the window header, on every page (Dashboard, MSUF pages, Suite pages). It never takes
 -- the keyboard by itself; Ctrl+F gives it the keyboard. Typing lists matches under it, as wide as the field; arrows move the
 -- pick, Enter opens it on the right page; Escape clears first, then closes the list and lets go of the keyboard, so the
--- next Escape closes the menu (UISpecialFrames). The header lays out without overlap from the smallest window (with long
+-- next Escape closes the menu directly. The header lays out without overlap from the smallest window (with long
 -- German-length labels, a long profile name and the page reset button) to a wide one. Opening a hit empties the field (the
 -- search stays recent); hits name frames as their tabs do. Closed, the menu keeps no work.
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
@@ -58,7 +58,24 @@ assert(#palettes == 1 and palettes[1].searchBox == box, "expected exactly one su
 local palette = palettes[1]
 assert(palette.frame == nil, "the suggestion list was built before anyone typed")
 assert(not M.Search.StaticIndex.IsDecoded(), "opening the menu decoded the search index")
-assert(box._msuf2SearchPlaceholder:GetText() == M.Tr("What do you want to change?"), "wrong placeholder")
+assert(box._msuf2SearchPlaceholder:GetText() == M.Tr("Search or ask a question"), "wrong placeholder")
+
+env.GetCurrentKeyBoardFocus = function() return nil end
+-- No Blizzard binding runs in this harness. The shell must finish the close itself.
+local function EscapeAndReopen(page)
+    local win = M.frame
+    local propagate, original = nil, win.SetPropagateKeyboardInput
+    win.SetPropagateKeyboardInput = function(_, value) propagate = value end
+    MenuWorld.FireScript(win, "OnKeyDown", "ESCAPE")
+    Drain()
+    assert(not win:IsShown(), "Escape left the MSUF window open on " .. page)
+    assert(propagate == false, "Escape leaked to the game menu")
+    assert(M.Open(page) ~= false)
+    Drain()
+    assert(win:IsShown() and propagate == true, "reopening the menu kept the keyboard captured")
+    win.SetPropagateKeyboardInput = original
+end
+EscapeAndReopen("home")
 
 -- One field on every page: the Dashboard, an MSUF page and a Suite page.
 M.RegisterPage("suite_header_search_test", { title = "Suite test page", build = function(ctx) ctx:SetContentHeight(40) end })
@@ -95,6 +112,9 @@ env.IsControlKeyDown = function() return true end
 MenuWorld.FireScript(M.frame, "OnKeyDown", "F")
 env.IsControlKeyDown = function() return false end
 assert(focused, "Ctrl+F did not focus the header search field")
+assert(box._msuf2SearchPlaceholder:IsShown() and box._msuf2SearchPlaceholder:GetText() == M.Tr("How do I hide the combat timer?"),
+    "an empty focused field did not show a usable example question")
+assert(not M.Search._RenderContext.SEARCH_STATE.sliceQueued, "focus alone started a search")
 
 -- Typing lists matches under the field, as wide as the field; arrows move the pick; Enter opens it.
 local function Type(text)
@@ -162,6 +182,8 @@ end
 box:SetFocus()
 Type("castbar")
 assert(palette:IsShown(), "no matches for castbar")
+MenuWorld.FireScript(M.frame, "OnKeyDown", "ESCAPE")
+assert(M.frame:IsShown() and focused, "the menu took Escape from the focused search field")
 MenuWorld.FireScript(box, "OnEscapePressed")
 assert(box:GetText() == "" and focused, "the first Escape did not clear the field and keep the keyboard")
 assert(palette:IsShown() and palette.recentMode, "the first Escape did not show the recent searches")
@@ -169,7 +191,23 @@ MenuWorld.FireScript(box, "OnEscapePressed")
 assert(not palette:IsShown() and not focused, "the second Escape did not close the list and let go of the keyboard")
 local special = false
 for _, name in ipairs(env.UISpecialFrames) do special = special or name == "MSUF2_Window" end
-assert(special, "Escape no longer closes the menu once the field let go")
+assert(special, "missing UISpecialFrames fallback")
+local popupOpen = M.Widgets.IsDropdownOpen
+M.Widgets.IsDropdownOpen = function() return true end
+MenuWorld.FireScript(M.frame, "OnKeyDown", "ESCAPE")
+assert(M.frame:IsShown(), "the menu took Escape from a dropdown")
+M.Widgets.IsDropdownOpen = popupOpen
+local promptOpen = mw.core.UI.HasOpenPrompt
+mw.core.UI.HasOpenPrompt = function() return true end
+MenuWorld.FireScript(M.frame, "OnKeyDown", "ESCAPE")
+assert(M.frame:IsShown(), "the menu took Escape from a prompt")
+mw.core.UI.HasOpenPrompt = promptOpen
+local anyDialog = env.StaticPopup_IsAnyDialogShown
+env.StaticPopup_IsAnyDialogShown = function() return true end
+MenuWorld.FireScript(M.frame, "OnKeyDown", "ESCAPE")
+assert(M.frame:IsShown(), "the menu took Escape from a Blizzard confirmation")
+env.StaticPopup_IsAnyDialogShown = anyDialog
+EscapeAndReopen(M.activeKey)
 
 -- Header layout: nothing overlaps or leaves the header.
 local function Rect(region)
@@ -219,6 +257,13 @@ local function CheckHeader(width, label)
             end
         end
     end
+    local back, forward = rects.back, rects.forward
+    assert(back.right == forward.left and back.bottom == forward.bottom and back.top == forward.top,
+        label .. ": history buttons do not meet at the divider")
+    assert(status.backButton.hitRectInsets.right == 0 and status.forwardButton.hitRectInsets.left == 0,
+        label .. ": history click targets overlap or leave a dead strip")
+    assert(forward.right - status.forwardButton.hitRectInsets.right < rects.field.left,
+        label .. ": forward steals clicks from the search field")
     assert(box:GetWidth() >= 220, label .. ": the field is narrower than 220")
     return rects
 end
@@ -226,6 +271,40 @@ end
 local wide = CheckHeader(1460, "wide")
 assert(box:GetWidth() == 690 and wide.field.left == 186, "wide: the field is not where the picture has it")
 assert(status.profileText:IsShown() and status.versionText:IsShown(), "wide: the profile or version line gave way")
+assert(M.ActiveEditUnitKey and status.editModeButton._msuf2Label:GetText() == M.Tr("Move & resize"), "shared Edit Mode label")
+-- Each half highlights independently. Our stubs leave the native enable/disable scripts to the caller.
+do
+    local back, forward = status.backButton, status.forwardButton
+    local tip = env.GameTooltip
+    local setOwner, addLine = tip.SetOwner, tip.AddLine
+    function tip:SetOwner(owner) self.owner = owner end
+    function tip:AddLine() end
+    local left, right = back._msuf2HistNavFill, forward._msuf2HistNavFill
+    local x1, x2 = left:GetTexCoord()
+    local x3, x4 = right:GetTexCoord()
+    assert(x1 == 0 and x2 == 0.5 and x3 == 0.5 and x4 == 1, "the two highlights must follow the outer caps")
+    for _, button in ipairs({ back, forward }) do
+        local fill = button._msuf2HistNavFill
+        local other = button == back and right or left
+        button:Enable()
+        MenuWorld.FireScript(button, "OnEnable")
+        MenuWorld.FireScript(button, "OnEnter")
+        assert(tip.owner == button and tip:IsShown(), "history tooltip did not follow its half")
+        local hover = fill:GetAlpha()
+        assert(hover > 0 and other:GetAlpha() == 0, "hover must light only the pointed half")
+        MenuWorld.FireScript(button, "OnMouseDown")
+        assert(fill:GetAlpha() > hover, "missing pressed state")
+        MenuWorld.FireScript(button, "OnMouseUp")
+        assert(fill:GetAlpha() == hover, "release lost the hover state")
+        button:Disable()
+        MenuWorld.FireScript(button, "OnDisable")
+        assert(fill:GetAlpha() == 0 and select(4, button._msuf2HistNavIcon:GetVertexColor()) < 1,
+            "disabled history arrow is still active")
+        MenuWorld.FireScript(button, "OnLeave")
+    end
+    tip.SetOwner, tip.AddLine, tip.owner = setOwner, addLine, nil
+    M.RefreshPageHistoryNav()
+end
 -- Smallest window, long labels (German is about 40 % longer), a long profile name and the reset button.
 local activeProfile = env.MSUF_ActiveProfile
 env.MSUF_ActiveProfile = "A very long profile name that a player typed once"
@@ -240,7 +319,7 @@ CheckHeader(smallest, "smallest")
 assert(status._msuf2HeaderStacked and not status.profileText:IsShown() and not status.versionText:IsShown(),
     "smallest: the profile and version lines did not give way")
 -- In between the field shrinks before the lines give way.
-Label(status.editModeButton, "Move things on my screen")
+Label(status.editModeButton, "Move & resize")
 Label(status.seeNewFeaturesButton, "Changelog")
 status.resetPageButton:Hide()
 CheckHeader(900, "medium")

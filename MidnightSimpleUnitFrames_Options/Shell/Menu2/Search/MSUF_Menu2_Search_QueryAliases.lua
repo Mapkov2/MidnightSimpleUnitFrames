@@ -358,7 +358,7 @@ manabar=mana|power bar|power
 color=colors|bar colors|unitframe colors|class colors
 colours=colors|color|bar colors
 farbe|farben=colors|color|bar colors|class colors
-klassfarbe|classcolor=class color|class colors|health color
+klassfarbe|klassenfarbe|klassenfarben|classcolour|classcolor=class color|class colors|health color
 reaction=reaction color|npc type colors|colors
 npc=npc type colors|reaction color|colors
 highlight=highlights|mouseover highlight|highlight borders|dispel highlight|aggro border|target border|focus highlight|highlight priority|colors|bars
@@ -718,7 +718,13 @@ Destination("player.hpBarAlpha", "durchsichtig|transparent health bar|health bar
 Destination("general.frameDefaults.cooldownDecimalSeconds",
     "remove decimals|hide decimals|no decimals|cooldown decimals|nachkommastellen ausblenden|ohne nachkommastellen")
 Destination("msufsuite.actionbars.bar1Size", "bigger buttons|make buttons bigger|larger buttons|größere buttons|buttons größer|aktionsleisten größer")
-Destination("gameplay.enableCombatTimer", "hide combat timer|kampfuhr ausblenden|kampfzeit ausblenden")
+Destination("msufsuite.battleRes.enabled", "battle res timer|combat res timer|brez timer|combat rest timer|kampfwiederbelebung")
+Destination("gameplay.enableCombatTimer", "hide combat timer|show combat timer|kampfuhr ausblenden|kampfzeit ausblenden|kampftimer")
+Data.CONTROL_QUERY_TARGETS["configure buffs and debuffs"] = { pageKey = "auras3_styling" }
+Destination("msufsuite.nameplates.classColors", "nameplate class colors")
+Destination("msufsuite.nameplates.enemySkinEnabled", "enable enemy nameplates")
+Destination("msufsuite.nameplates.friendlySkinEnabled", "enable friendly nameplates")
+Destination("msufsuite.nameplates.neutralSkinEnabled", "enable neutral nameplates")
 Destination("msufsuite.damageMeter.headerTimer", "hide damage timer|hide damage meter timer|damage meter timer ausblenden")
 for _, lane in ipairs({ "buff", "debuff" }) do
     local plural = lane .. "s"
@@ -726,54 +732,71 @@ for _, lane in ipairs({ "buff", "debuff" }) do
         "make " .. plural .. " bigger|" .. plural .. " bigger|" .. plural .. " größer|" .. plural .. " groesser|" .. plural .. " größer machen")
 end
 
-for _, unitSpec in ipairs({
-    { "player", "player", "spieler" },
-    { "target", "target", "ziel" },
-    { "targettarget", "target of target", "ziel des ziels" },
-    { "focus", "focus", "fokus" },
-    { "focustarget", "focus target", "fokusziel" },
-    { "pet", "pet", "begleiter" },
-    { "pettarget", "pet target", "begleiterziel" },
-    { "boss", "boss", "boss" },
-    { "arena", "arena", "arena" },
-}) do
-    local target = { settingKey = unitSpec[1] .. ".enabled" }
-    local en, de = unitSpec[2], unitSpec[3]
-    local scope = unitSpec[1]
-    HighlightTargets(scope, en .. " ", de .. " ")
-    Destination(scope .. ".textCenter", "show " .. en .. " health percentage|" .. en .. " health percentage|" ..
-        en .. " percentage|" .. de .. " leben in prozent|" .. de .. " prozent anzeigen")
-    Destination(scope .. ".showHP", en .. " health numbers|" .. de .. " lebenspunkte anzeigen")
-    if not scope:match(".target$") then
-        local unit = (scope == "arena" or scope == "boss") and scope .. "1" or scope
-        for _, lane in ipairs({ "buff", "debuff" }) do
-            local big, larger = lane .. "s bigger", lane .. "s größer"
-            Destination("auras3.perUnit." .. unit .. ".layout." .. lane .. "GroupIconSize",
-                "make " .. en .. " " .. big .. "|" .. en .. " " .. big .. "|" .. de .. " " .. larger ..
-                "|" .. larger .. " " .. de .. "|" .. larger .. " machen " .. de)
-        end
-    end
-    for _, phrase in ipairs({
-        "turn off " .. en .. " frame", "disable " .. en .. " frame", "hide " .. en .. " frame",
-        "enable " .. en .. " frame", "show " .. en .. " frame",
-        de .. " frame ausblenden", de .. " frame ausschalten", de .. " frame deaktivieren",
-        de .. " frame aktivieren", de .. " frame anzeigen",
+local requestUnits = { ziels = "target", spielers = "player", begleiters = "pet" }
+local function RegisterFrameRequests()
+    for _, unitSpec in ipairs({
+        { "player", "player", "spieler" },
+        { "target", "target", "ziel" },
+        { "targettarget", "target of target", "ziel des ziels" },
+        { "focus", "focus", "fokus" },
+        { "focustarget", "focus target", "fokusziel" },
+        { "pet", "pet", "begleiter" },
+        { "pettarget", "pet target", "begleiterziel" },
+        { "boss", "boss", "boss" },
+        { "arena", "arena", "arena" },
     }) do
-        Data.CONTROL_QUERY_TARGETS[phrase] = target
+        local target = { settingKey = unitSpec[1] .. ".enabled" }
+        local en, de = unitSpec[2], unitSpec[3]
+        local scope = unitSpec[1]
+        requestUnits[scope], requestUnits[de] = en, en
+        requestUnits[en .. "frame"], requestUnits[de .. "rahmen"] = en, en
+        Destination(scope .. ".portraitMode", en .. " portrait visibility")
+        Destination(scope .. ".nameFontSize", en .. " name size")
+        if scope == "player" or scope == "target" or scope == "focus" or scope == "boss" or scope == "arena" then
+            Data.CONTROL_QUERY_TARGETS[en .. " castbar visibility"] = { controlId = "menu2.uf_" .. scope .. ".unit.castbar.enabled" }
+        end
+        Destination(scope .. ".showPowerBar", en .. " mana bar visibility")
+        Destination(scope .. ".healthColorMode", en .. " health bar class color")
+        HighlightTargets(scope, en .. " ", de .. " ")
+        Destination(scope .. ".textCenter", "show " .. en .. " health percentage|" .. en .. " health percentage|" ..
+            en .. " percentage|" .. de .. " leben in prozent|" .. de .. " prozent anzeigen")
+        Destination(scope .. ".showHP", en .. " health numbers|" .. de .. " lebenspunkte anzeigen")
+        if not scope:match(".target$") then
+            local unit = (scope == "arena" or scope == "boss") and scope .. "1" or scope
+            for _, lane in ipairs({ "buff", "debuff" }) do
+                local big, larger = lane .. "s bigger", lane .. "s größer"
+                Destination("auras3.perUnit." .. unit .. ".layout." .. lane .. "GroupIconSize",
+                    "make " .. en .. " " .. big .. "|" .. en .. " " .. big .. "|" .. de .. " " .. larger ..
+                    "|" .. larger .. " " .. de .. "|" .. larger .. " machen " .. de)
+            end
+        end
+        for _, phrase in ipairs({
+            "turn off " .. en .. " frame", "disable " .. en .. " frame", "hide " .. en .. " frame",
+            "enable " .. en .. " frame", "show " .. en .. " frame",
+            de .. " frame ausblenden", de .. " frame ausschalten", de .. " frame deaktivieren",
+            de .. " frame aktivieren", de .. " frame anzeigen",
+        }) do
+            Data.CONTROL_QUERY_TARGETS[phrase] = target
+        end
     end
-end
 
-
-for _, scope in ipairs({ "party", "raid" }) do
-    for _, lane in ipairs({ "buff", "debuff" }) do
-        local target = { pageKey = "gf_auras", controlSuffix = ".lane." .. lane .. ".layout.size",
-            prepareKind = "groupAuraWorkspace", prepareValue = scope .. "_" .. lane .. "_layout" }
-        local subject = scope .. " " .. lane
-        for _, suffix in ipairs({ " size", "s size", " icon size", "s bigger", "s größer", "s groesser", " größe" }) do
-            Data.CONTROL_QUERY_TARGETS[subject .. suffix] = target
+    for _, scope in ipairs({ "party", "raid" }) do
+        for _, dimension in ipairs({ "width", "height" }) do
+            Data.CONTROL_QUERY_TARGETS[scope .. " frame " .. dimension] = { pageKey = "gf_layout",
+                controlSuffix = ".group.field." .. dimension, querySettingKey = "gf_" .. scope .. "." .. dimension }
+        end
+        for _, lane in ipairs({ "buff", "debuff" }) do
+            local target = { pageKey = "gf_auras", controlSuffix = ".lane." .. lane .. ".layout.size",
+                prepareKind = "groupAuraWorkspace", prepareValue = scope .. "_" .. lane .. "_layout" }
+            local subject = scope .. " " .. lane
+            for _, suffix in ipairs({ " size", "s size", " icon size", "s bigger", "s größer", "s groesser", " größe" }) do
+                Data.CONTROL_QUERY_TARGETS[subject .. suffix] = target
+            end
         end
     end
 end
+RegisterFrameRequests()
+
 -- A shape request without time or numbers belongs to the shared icon picker.
 local roundIcons = { settingKey = "auras3.shared.appearanceIconShapes.buff" }
 for _, shape in ipairs({ "round", "rounded", "runde", "abgerundete" }) do
@@ -1589,7 +1612,8 @@ local NATURAL_WORDS = {
     auraDetail = "filter|filters|swipe|glow|stack|stacks|timer|timers|border|borders",
     request = HUMAN_REQUEST_WORDS, detail = HUMAN_DETAIL_WORDS, other = HUMAN_OTHER_CONTEXT_WORDS,
     qualifier = HUMAN_QUALIFIER_WORDS, resource = HUMAN_RESOURCE_WORDS,
-    player = "player|playerframe|spieler|spielerframe|spielerbalken", target = "target|targetframe|ziel|zielframe|zielrahmen|zielbalken",
+    player = "player|playerframe|spieler|spielerframe|spielerbalken|spielerrahmen|character frame",
+    target = "target|targetframe|ziel|zielframe|zielrahmen|zielbalken",
     focus = "focus|focusframe|fokus|fokusframe", pet = "pet|petframe|begleiter", boss = "boss|bosses|bossframe", arena = "arena|arenaframe",
     focustarget = "focus target|fokusziel|fokus ziel|focustarget", targettarget = "target of target|ziel des ziels|targettarget",
     pettarget = "pet target|pettarget|begleiterziel",
@@ -1598,7 +1622,7 @@ local NATURAL_WORDS = {
     text = "text|font|schrift|schriftgroesse", numbers = "numbers|number|lebenszahl|lebenszahlen|zahlen",
     health = "health|healthbar|health bars|lebensbalken|hp|lebenszahl|lebenszahlen|lebenstext",
     name = "name|names|namen", move = "move|drag|verschieben|bewegen|positionieren",
-    missing = "missing|disappeared|invisible|not see|cant see|cannot see|nicht|verschwunden|unsichtbar",
+    missing = "missing|disappeared|invisible|not see|cant see|cannot see|can t i see|can i not see|nicht|verschwunden|unsichtbar",
     opacity = "opacity|transparent|transparency|durchsichtig|durchsichtigkeit",
     buff = "buff|buffs|aura|auras", debuff = "debuff|debuffs", icon = "icon|icons|symbol|symbols",
     hide = "hide|ausblenden", show = "show|anzeigen", horizontal = "side by side|nebeneinander|horizontal", vertical = "untereinander|vertical",
@@ -1799,6 +1823,101 @@ function Data.NaturalQueryTarget(normalized)
     if unit and not group and not text and not size and not Has("icon") and not Has("auraDetail") and (Has("buff") or Has("debuff")) then
         local lane = Has("debuff") and "debuff" or "buff"
         if Has("hide") or Has("show") then return { settingKey = "auras3." .. unit .. "." .. lane .. ".visible" } end
+    end
+end
+
+-- A request may put the unit before or after its subject. Reduce only a
+-- complete, unambiguous request to an existing search phrase. Extra details
+-- (such as "only in combat", "stacks" or "enemy nameplates") stay searchable.
+local requestFiller = KeySetFromWords [[
+    how can could would you please do does i me my want like to where find is are the a an for on of in as
+    frame frames rahmen setting settings einstellung einstellungen
+    wie wo kann koennte ich du bitte mir moechte will finde ist der den dem die das mein meine meinen meinem meiner meines beim auf im von am
+]]
+local requestActions = KeySetFromWords [[
+    show display hide remove enable disable turn switch off toggle see schalte blende zeige aktiviere deaktiviere
+    aus ein an ausblenden einblenden anzeigen einschalten ausschalten aktivieren deaktivieren
+]]
+local requestChanges = KeySetFromWords [[
+    change set make adjust use configure aendere aendern machen mache stelle einstellen benutzen verwenden konfiguriere konfigurieren
+]]
+local requestTerms = {}
+for meaning, words in pairs({
+    health = "hp health healthbar leben lebenspunkte gesundheit lebensbalken lebensbalkens gesundheitsbalken",
+    portrait = "portrait portraits portraet", name = "name namen", cast = "cast castbar zauberleiste zauberbalken",
+    party = "party partyframes gruppe gruppenrahmen", raid = "raid raidframes raidrahmen schlachtzug",
+    width = "width breite", height = "height hoehe",
+    percent = "percentage percent prozent prozentzahl", mana = "mana power manabar powerbar manaleiste manabalken ressourcenleiste",
+    timer = "timer time", combat = "combat kampf", clock = "kampfuhr kampftimer kampfzeit",
+    res = "res rez resurrection", battle = "battle", brez = "brez bres battleres battlerez combatres combatrez kampfwiederbelebung",
+    size = "bigger larger smaller size increase decrease groesser kleiner groesse vergroessern verkleinern",
+    buffs = "buff buffs", debuffs = "debuff debuffs", icons = "icon icons symbole",
+    class = "class klasse", color = "color colors colour colours farbe farben",
+    classcolor = "classcolor classcolour classcolors classcolours klassenfarbe klassenfarben klassfarbe",
+    bar = "bar bars balken leiste", both = "and und", frames = "unit unitframe unitframes",
+    plates = "nameplate nameplates namensplakette namensplaketten",
+    enemy = "enemy enemies feindliche feindlichen gegnerische gegnerischen",
+    friendly = "friendly freundliche freundlichen", neutral = "neutral neutrale neutralen",
+}) do
+    for word in words:gmatch("%S+") do requestTerms[word] = meaning end
+end
+
+function Data.RequestSubject(text)
+    local unit, action, change, count, terms = nil, false, false, 0, {}
+    if text:find("target", 1, true) or text:find("ziel", 1, true) then
+        text = text:gsub("target of target", "targettarget"):gsub("ziel des ziels", "targettarget")
+        text = text:gsub("focus target", "focustarget"):gsub("pet target", "pettarget")
+        text = text:gsub("zielzauberleiste", "ziel zauberleiste")
+    end
+    text = text:gsub("combat rest timer", "combat res timer")
+    for word in text:gmatch("%S+") do
+        local scope, term = requestUnits[word], requestTerms[word]
+        if scope then
+            if unit then return end
+            unit = scope
+        elseif term then
+            if not terms[term] then terms[term], count = true, count + 1 end
+        elseif requestActions[word] then action = true
+        elseif requestChanges[word] then change = true
+        elseif not requestFiller[word] then return end
+    end
+    if not unit and (terms.brez and count == (terms.timer and 2 or 1)
+        or terms.res and (terms.battle or terms.combat) and count == (terms.timer and 3 or 2)) then
+        return "battle res timer"
+    end
+    if not unit and (terms.clock and count == 1 or terms.combat and terms.timer and count == 2) then
+        return "show combat timer"
+    end
+    if not unit and count == 2 and (terms.party or terms.raid) and (terms.width or terms.height) then
+        return (terms.party and "party" or "raid") .. (terms.width and " frame width" or " frame height")
+    end
+    if not unit and change and terms.buffs and terms.debuffs and count == (terms.both and 3 or 2) then
+        return "configure buffs and debuffs"
+    end
+    if not unit and terms.plates and action and count == 2 then
+        local group = terms.enemy and "enemy" or terms.friendly and "friendly" or terms.neutral and "neutral"
+        if group then return "enable " .. group .. " nameplates" end
+    end
+    local scope = unit or "player"
+    if action and terms.cast and count == (terms.bar and 2 or 1) then return scope .. " castbar visibility" end
+    if action and terms.portrait and count == 1 then return scope .. " portrait visibility" end
+    if terms.name and terms.size and count == 2 then return scope .. " name size" end
+    if terms.health and action and not terms.bar and count == 1 then return scope .. " health numbers" end
+    if terms.mana and action and count == (terms.bar and 2 or 1) then return scope .. " mana bar visibility" end
+    if terms.health and terms.percent and count == (terms.bar and 3 or 2) then return scope .. " health percentage" end
+    if terms.size and (terms.buffs or terms.debuffs) and count == (terms.icons and 3 or 2) then
+        return scope .. (terms.buffs and " buffs bigger" or " debuffs bigger")
+    end
+    local colors = terms.classcolor and 1 or terms.class and terms.color and 2
+    if colors then
+        if terms.plates and not unit and count == colors + 1 then return "nameplate class colors" end
+        if count == colors and not unit then return "class color" end
+        if count == colors and unit and (action or change) then return scope .. " health bar class color" end
+        if terms.health and count == colors + (terms.bar and 2 or 1) then return scope .. " health bar class color" end
+    elseif terms.frames and terms.color and change and count == 2 and not unit then
+        return "unit frame colors"
+    elseif terms.health and terms.color and change and count == (terms.bar and 3 or 2) and not unit then
+        return "health bar color"
     end
 end
 

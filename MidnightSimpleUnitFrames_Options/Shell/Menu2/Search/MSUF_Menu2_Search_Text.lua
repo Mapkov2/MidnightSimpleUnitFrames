@@ -78,8 +78,8 @@ end
 local function SearchPlaceholderText()
     -- The placeholder is translated through Menu2, but always has an English fallback so the
     -- search box remains useful when locale data loads late.
-    local text = M.Tr("What do you want to change?")
-    if type(text) ~= "string" or text == "" then text = "What do you want to change?" end
+    local text = M.Tr("Search or ask a question")
+    if type(text) ~= "string" or text == "" then text = "Search or ask a question" end
     return text
 end
 local function SearchBoxHasText(searchBox)
@@ -89,7 +89,8 @@ end
 
 local function RefreshSearchPlaceholder(searchBox)
     if not searchBox then return end
-    local text = SearchPlaceholderText()
+    local focused = searchBox.HasFocus and searchBox:HasFocus()
+    local text = focused and M.Tr("How do I hide the combat timer?") or SearchPlaceholderText()
     if searchBox.Instructions and searchBox.Instructions.SetText then
         searchBox.Instructions:SetText(text)
     end
@@ -100,13 +101,12 @@ end
 
 local function UpdateSearchPlaceholder(searchBox)
     if not searchBox then return end
-    RefreshSearchPlaceholder(searchBox)
     local placeholder = searchBox._msuf2SearchPlaceholder
-    if not placeholder then return end
-    local focused = (searchBox.HasFocus and searchBox:HasFocus()) and true or false
-    if focused or SearchBoxHasText(searchBox) then
+    if not placeholder then return RefreshSearchPlaceholder(searchBox) end
+    if SearchBoxHasText(searchBox) then
         placeholder:Hide()
     else
+        RefreshSearchPlaceholder(searchBox)
         placeholder:Show()
     end
 end
@@ -166,19 +166,18 @@ local function NormalizeSearchText(text)
         for i = 1, #SEARCH_UTF_PUNCTUATION do text = text:gsub(SEARCH_UTF_PUNCTUATION[i], " ") end
         text = text:gsub("[\240-\244][\128-\191][\128-\191][\128-\191]", " ")
     end
-    text = text:gsub("[/\\_%-%.:;,%(%)]", " ")
     text = string.lower(text)
     -- Keep the common dungeon shorthand searchable as words on both queries
     -- and live companion controls (whose labels say "Mythic+").
     if text:find("+", 1, true) then
+        text = text:gsub("[/\\_%-%.:;,%(%)]", " ")
         text = text:gsub("%f[%w]myhtic%s*%+", "mythic plus ")
         text = text:gsub("%f[%w]mythic%s*%+", "mythic plus ")
         text = text:gsub("%f[%w]m%s*%+", "mythic plus ")
     end
-    text = text:gsub("[\001-\031\127]", " ")
-    --- Preserve non-ASCII letters so native localized FAQ keywords can match.
-    text = text:gsub("[!\"#$%%&'%*%+<=>%?%@%[%]%^`{|}~]+", " ")
-    text = text:gsub("%s+", " ")
+    -- One pass over provider text for ASCII separators. These byte ranges
+    -- leave digits, letters and every byte of a UTF-8 character intact.
+    text = text:gsub("[\001-\047\058-\064\091-\096\123-\127]+", " ")
     -- Every whitespace run is one space now, so trimming drops at most one
     -- space per end (TrimText's "%s$" probe scans the whole string).
     if string.byte(text, 1) == 32 then text = text:sub(2) end

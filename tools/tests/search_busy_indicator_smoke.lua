@@ -41,7 +41,7 @@ Type("castbar")
 local spinner = palette.busyIndicator
 Busy(spinner, true, "cold keystroke before timers")
 assert(M.searchResultsPending and not M.Search.StaticIndex.IsDecoded(), "test warmed the index before feedback")
-assert(palette.status:IsShown() and palette.status:GetText() == M.Tr("Searching settings…"), "pending label missing")
+assert(palette.status:IsShown() and palette.status:GetText() == M.Tr("Searching settings..."), "pending label missing")
 assert(spinner.animation.looping == "REPEAT", "loading animation must repeat")
 local rotation = spinner.animation.animations[1]
 assert(rotation.degrees == -360 and rotation.duration == 1, "loading circle must rotate continuously")
@@ -99,8 +99,14 @@ Busy(spinner, true, "navigation over full page")
 Busy(fullSpinner, true, "full page follows navigation")
 palette:Hide()
 Busy(spinner, false, "navigation click-off")
-Busy(fullSpinner, false, "full page click-off")
-assert(not view.status:IsShown(), "cancelled query still claims to be searching")
+Busy(fullSpinner, true, "full page keeps searching after click-off")
+Drain()
+assert(not palette:IsShown() and M.searchResultsQuery == "font" and #M.searchResults > 0, "click-off lost the search or reopened the popup")
+Busy(fullSpinner, false, "full page finished after click-off")
+local oldButton = view.rows[1].button
+M.Search.MarkIndexDirty()
+MenuWorld.FireScript(oldButton, "OnClick")
+assert(M.activeKey == "search" and box:GetText() == "font", "invalidation opened an obsolete full-page target")
 Drain()
 M.Search._CoreAPI.OpenSearchResults("castbar")
 Drain()
@@ -191,6 +197,100 @@ local fresh = Query("zzzxqvvzzz")
 assert(fresh ~= empty and fresh[1] and fresh[1].key == "opt_bars", "an index change did not invalidate the cached query")
 M.RegisterSearchProvider("search-cache-test", nil)
 
+-- No polling. A supplied result arriving after the empty result wakes the same query once.
+local late = "nurzzlate456"
+local function LateRows() return { { pageKey = "opt_bars", kind = "toggle", label = late } } end
+assert(#Query(late) == 0 and not state.sliceTask, "an idle miss kept polling")
+M.RegisterSearchProvider("late-result", LateRows)
+Drain()
+assert(M.searchResults[1] and M.searchResults[1].label == late and palette.visibleResults[1] == M.searchResults[1],
+    "a provider arriving after the last key did not update the open suggestions")
+palette:Hide()
+M.RegisterSearchProvider("late-result", nil)
+Drain()
+assert(not palette:IsShown() and M.searchResultsQuery == late and #M.searchResults == 0, "a hidden palette reopened or kept a removed target")
+Type("target health")
+for i = 1, 2000 do
+    mw:RunTimers(1)
+    if state.request and state.request.job and state.request.job.index > 1 then break end
+end
+local paused = assert(state.request and state.request.job, "did not enter sliced scoring")
+palette:Hide()
+MenuWorld.FireScript(box, "OnEditFocusGained")
+assert(state.request and state.request.job == paused, "restoring focus restarted the same search")
+Type(late)
+MenuWorld.FireScript(palette.clickOff, "OnEvent", "GLOBAL_MOUSE_DOWN")
+Drain()
+assert(not palette:IsShown() and M.searchResultsQuery == late and not state.request, "outside click cancelled unfinished input")
+-- Navigation away from More must not drop a live query or bring the page back.
+api.OpenSearchResults(late)
+assert(M.activeKey == "search")
+M.SelectPage("home")
+M.RegisterSearchProvider("late-result", LateRows)
+Drain()
+assert(M.activeKey == "home" and not palette:IsShown() and M.searchResults[1] and M.searchResults[1].label == late,
+    "leaving the results page cancelled the header search or pulled the user back")
+M.RegisterSearchProvider("late-result", nil)
+Drain()
+assert(#M.searchResults == 0 and not state.sliceTask, "background query retained the removed setting")
+Type("")
+M.RegisterSearchProvider("late-result", LateRows)
+Drain()
+assert(not state.request and not state.sliceQueued and M.searchResultsQuery == "", "cleared input came back")
+M.RegisterSearchProvider("late-result", nil)
+
+-- Quick switches are opt-in. The main row stays a normal navigation target.
+local gameplay = M.AdvancedPage.Gameplay()
+local timerBefore = gameplay.enableCombatTimer == true
+local function CheckTimerEdit(enabled)
+    local result = Query("move combat timer")[1]
+    assert((result and result.editKey == "external:msuf_gameplay:combat_timer" or false) == enabled,
+        "moving the timer used a stale enabled state")
+end
+CheckTimerEdit(timerBefore)
+Query("combat timer")
+local switch = assert(palette.rows[1]._msuf2SearchSwitch, "combat timer has no switch")
+assert(switch:IsShown() and (gameplay.enableCombatTimer == true) == timerBefore, "typing changed a setting")
+MenuWorld.FireScript(switch, "OnClick")
+assert((gameplay.enableCombatTimer == true) ~= timerBefore and M.activeKey == "home", "quick switch did not apply in place")
+Drain()
+CheckTimerEdit(not timerBefore)
+Query("combat timer")
+MenuWorld.FireScript(switch, "OnClick")
+Drain()
+assert((gameplay.enableCombatTimer == true) == timerBefore, "could not undo the switch with another click")
+Query("combat timer")
+Type("font")
+MenuWorld.FireScript(switch, "OnClick")
+Drain()
+assert((gameplay.enableCombatTimer == true) == timerBefore and not switch:IsShown(), "a stale button wrote into gameplay")
+api.OpenSearchResults("combat timer")
+Drain()
+local fullSwitch = assert(view.rows[1].button._msuf2SearchSwitch, "missing switch on all results")
+assert(fullSwitch:IsShown())
+Query("combat timer")
+MenuWorld.FireScript(switch, "OnClick")
+Drain()
+assert(fullSwitch._current == not timerBefore, "palette switch left the full page showing the wrong state")
+palette:Hide()
+MenuWorld.FireScript(fullSwitch, "OnClick")
+Drain()
+assert((gameplay.enableCombatTimer == true) == timerBefore, "full-page switch did not restore the timer")
+local previousLock = M.IsConfigCombatLocked
+M.IsConfigCombatLocked = function() return true end
+MenuWorld.FireScript(fullSwitch, "OnClick")
+M.IsConfigCombatLocked = previousLock
+assert((gameplay.enableCombatTimer == true) == timerBefore, "switch ignored the combat edge")
+MenuWorld.FireScript(fullSwitch, "OnClick")
+Drain()
+assert((gameplay.enableCombatTimer == true) ~= timerBefore, "full-page switch did not work")
+MenuWorld.FireScript(fullSwitch, "OnClick")
+Drain()
+assert((gameplay.enableCombatTimer == true) == timerBefore)
+M.SelectPage("home")
+Type("")
+Drain()
+
 local opened = {}
 M.SearchBridge.OpenSearchTarget = function(key, query, label, _, _, exactTarget)
     opened[#opened + 1] = { key = key, query = query, label = label, target = exactTarget }
@@ -214,7 +314,7 @@ end
 EnterOpensSelection(box, palette)
 assert(#palettes == 1, "a second search field was created")
 
-local debounce, after = 0.10, M.MenuTimer.After
+local debounce, after = 0.06, M.MenuTimer.After
 local waits = 0
 M.MenuTimer.After = function(delay, callback)
     if delay == debounce then waits = waits + 1 end
@@ -254,7 +354,37 @@ MenuWorld.FireScript(box, "OnEnterPressed")
 Drain()
 assert(#opened == 1 and palette.visibleResults[1] and palette.visibleResults[1].label == label,
     "provider changes replaced the selected result without confirmation")
+label = "ExactZZSearch Replacement"
+M.InvalidateSearchProvider("search-submit-test")
+mw:RunTimers(1)
+assert(palette.staleMode and M.searchResultsPending, "invalidated rows did not become stale")
+MenuWorld.FireScript(box, "OnEnterPressed")
+Drain()
+assert(#opened == 1 and palette.visibleResults[1].label == label, "Enter opened an unseen replacement target")
+Type("another typing delay")
+local delay = assert(state.request.delay)
+Type("yet another delay")
+assert(not delay.active, "the previous keystroke retained a timer")
 M.RegisterSearchProvider("search-submit-test", nil)
+Query("move target")
+local em = mw.core.EditModeController
+assert(not em.State.IsActive() and palette.visibleResults[1].editKey == "target")
+MenuWorld.FireScript(box, "OnEnterPressed")
+Drain()
+assert(em.State.IsActive() and em.State.GetUnitKey() == "target" and em.UnitPopup.IsOpen(),
+    "Enter did not open the target popup in MSUF Edit Mode")
+assert(M.frame._msuf2EditModeParked, "menu obscured Edit Mode")
+em.State.Exit("test")
+Drain()
+for _, target in ipairs({ { "move target auras", "aura_target", em.AuraPopup },
+    { "target castbar position", "castbar_target", em.CastPopup } }) do
+    Query(target[1])
+    MenuWorld.FireScript(palette.rows[1], "OnClick")
+    Drain()
+    assert(em.State.GetUnitKey() == target[2] and target[3].IsOpen(), target[1] .. " popup did not open")
+    em.State.Exit("test")
+    Drain()
+end
 M.HideSlashMenuAndMinibar(M.frame)
 Drain()
 print("search_busy_indicator_smoke " .. flavor .. ": pending/results/cancel/close/combat/reduced-motion passed")

@@ -44,6 +44,30 @@ local function Sliced(query)
 end
 
 for _, example in ipairs({
+    { "How do I make my target buffs bigger?", "auras3.perUnit.target.layout.buffGroupIconSize" },
+    { "Wie kann ich die Buffs auf meinem Ziel größer machen?", "auras3.perUnit.target.layout.buffGroupIconSize" },
+    { "How do I make the debuffs on my pet smaller?", "auras3.perUnit.pet.layout.debuffGroupIconSize" },
+    { "How can I hide the mana bar on my target?", "target.showPowerBar" },
+    { "Wie blende ich die Manaleiste beim Ziel aus?", "target.showPowerBar" },
+    { "Can you please show me how to display health as a percentage on the target?", "target.textCenter" },
+    { "Wie zeige ich das Leben meines Ziels in Prozent an?", "target.textCenter" },
+    { "Where do I turn off the combat timer?", "gameplay.enableCombatTimer" },
+    { "combat time", "gameplay.enableCombatTimer" }, { "Kampfzeit ausschalten", "gameplay.enableCombatTimer" },
+    { "Wie schalte ich den Kampftimer aus?", "gameplay.enableCombatTimer" },
+    { "How do I change my health bar to class colors?", "player.healthColorMode" },
+    { "How do I make my target’s buffs bigger?", "auras3.perUnit.target.layout.buffGroupIconSize" },
+    { "How do I hide my target's mana bar?", "target.showPowerBar" },
+    { "target hp %", "target.textCenter" },
+    { "How can I hide the mana bar on my target of target?", "targettarget.showPowerBar" },
+    { "Wie blende ich die Manaleiste beim Ziel des Ziels aus?", "targettarget.showPowerBar" },
+    { "How do I turn off the portrait?", "player.portraitMode" },
+    { "Can I turn on class colors for my target?", "target.healthColorMode" },
+    { "How do I make my name bigger?", "player.nameFontSize" },
+    { "Where do I change party frame width?", "gf_party.width" },
+    { "Wie ändere ich die Höhe der Raidframes?", "gf_raid.height" },
+    { M.Tr("How do I hide the combat timer?"), "gameplay.enableCombatTimer" },
+    { "Why can't I see my target frame?", "target.enabled" },
+    { "Can I turn off the target castbar?", "general.castbarTargetBackendBeforeHide" },
     { "Custom priority", "general.highlightPrioEnabled" }, { "Dispel priority", "general.highlightPrioEnabled" },
     { "Dispel border thickness", "general.highlightBorderThickness" }, { "Cleanse border", "general.dispelOutlineMode" },
     { "player dispell border", "player.dispelOutlineMode" }, { "Party dispel border", "gf_party.dispelOutlineMode" },
@@ -64,6 +88,38 @@ for _, example in ipairs({
         example[1] .. " missed " .. example[2] .. ": " .. Describe(results))
 end
 
+for _, query in ipairs({ "class color", "Class colours", "How do I change the class colors?",
+    "Wie kann ich die Klassenfarben ändern?", "class cloor", "clss colro" }) do
+    local results = Sliced(query)
+    Check(results[1] and results[1].key == "opt_colors", query .. " missed Colors: " .. Describe(results))
+end
+
+local frame = Sliced("How do I change the size of my target frame?")
+Check(frame[1] and frame[1].editKey == "target" and Find(frame, "uf_target", M.Tr("Target"), 6),
+    "target popup or normal frame editor missing: " .. Describe(frame))
+for _, pair in ipairs({
+    { "MSUF Edit Mode", "" }, { M.Tr("Edit Mode"), "" }, { "move player", "player" }, { "player sizing", "player" },
+    { "Wie kann ich die Größe des Zielrahmens ändern?", "target" },
+    { "Wie verschiebe ich den Zielrahmen?", "target" }, { "target of target position", "targettarget" },
+    { "Where do I move my target castbar?", "castbar_target" }, { "Größe der Spielerzauberleiste", "castbar_player" },
+    { "move target auras", "aura_target" }, { "move party frames", "gf_party" }, { "Raid positioning", "gf_raid" },
+}) do
+    local rows = Sliced(pair[1])
+    Check(rows[1] and rows[1].editKey == pair[2], pair[1] .. " missed " .. pair[2] .. ": " .. Describe(rows))
+end
+for _, input in ipairs({ "target name font size", "castbar text position", "class color", "move pet auras", "player target position" }) do
+    local rows = Sliced(input)
+    Check(not rows[1] or rows[1].editKey == nil, input .. " offered the wrong edit target")
+end
+local mythic = Sliced("move mythic raid")
+Check((mythic[1] and mythic[1].editKey == "gf_mythicraid" or false) == mw.core.Client.SupportsGroupKind("mythicraid"),
+    "Mythic Raid shortcut ignored the current client")
+local resource = mw.core.EditModeController.Registry.Get("classpower")
+if resource and not resource.getFrame() then
+    local absent = Sliced("position class resource")
+    Check(not absent[1] or not absent[1].editKey, "missing resource frame offered an empty popup")
+end
+Check(not mw.core.EditMode.IsActive(), "scoring started Edit Mode")
 for _, query in ipairs({ "health bar color", "Lebensbalkenfarbe" }) do
     local results = Sliced(query)
     Check(results[1] and results[1].key == "opt_colors", query .. " missed Colors: " .. Describe(results))
@@ -147,6 +203,33 @@ elseif locale == "deDE" then
     local leben = api.SearchPages("Leben")
     Check(Find(leben, "opt_bars", textureFAQ, 6) == nil, "Leben still leads with the texture FAQ: " .. Describe(leben))
 end
+
+-- A broad request belongs to the aura workspace, not a random nameplate lane.
+for _, query in ipairs({ "How do I configure buffs and debuffs?", "Wie konfiguriere ich Buffs und Debuffs?" }) do
+    local results = Sliced(query)
+    Check(results[1] and results[1].key == "auras3_styling", query .. " missed Aura Style: " .. Describe(results))
+end
+
+-- A switch on the entire plate competes with the much more literal interrupt switch.
+M.RegisterSearchProvider("test-plate-switches", function()
+    return {
+        { pageKey = "opt_bars", label = "Enable", kind = "toggle", hint = "Nameplates > Enemy > Whole nameplate",
+            settingKey = "msufsuite.nameplates.enemySkinEnabled" },
+        { pageKey = "opt_bars", label = "Player class colors", kind = "dropdown", hint = "Nameplates > Health bar",
+            settingKey = "msufsuite.nameplates.classColors" },
+    }
+end)
+for _, example in ipairs({
+    { "How do I disable enemy nameplates?", "enemySkinEnabled" },
+    { "Wie schalte ich die feindlichen Namensplaketten aus?", "enemySkinEnabled" },
+    { "Where is the setting for class colors on nameplates?", "classColors" },
+    { "Wie ändere ich die Klassenfarben der Namensplaketten?", "classColors" },
+}) do
+    local results = Sliced(example[1])
+    Check(results[1] and M.Search.StaticIndex.TargetField(results[1], "settingKey") == "msufsuite.nameplates." .. example[2],
+        example[1] .. " missed " .. example[2] .. ": " .. Describe(results))
+end
+M.RegisterSearchProvider("test-plate-switches", nil)
 
 if #failures > 0 then
     error(table.concat(failures, "\n"))

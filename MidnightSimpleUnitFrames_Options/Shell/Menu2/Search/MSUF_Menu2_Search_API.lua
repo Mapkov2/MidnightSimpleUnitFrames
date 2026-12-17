@@ -36,7 +36,7 @@ if type(Routing) == "table" then
     Search.ApplyRoute = Routing.ApplySearchRoute
 end
 
-if type(M.RegisterPage) == "function" and type(API.BuildSearchPage) == "function" then
+if M.RegisterPage and API.BuildSearchPage then
     M.RegisterPage("search", { title = "Search", build = API.BuildSearchPage, version = 1 })
 end
 
@@ -133,6 +133,271 @@ end
 
 local function Tr(text)
     return M.Tr and M.Tr(text) or text
+end
+
+-- Search actions are cold. Use the same session and popup router as the HUD.
+-- A request must describe a whole frame. "Target name font size" still belongs
+-- to the editor, and two unrelated unit names must never pick the first one.
+local editUnits = {
+    player = "Player", target = "Target", focus = "Focus", pet = "Pet", boss = "Boss", arena = "Arena",
+    targettarget = "Target of Target", focustarget = "Focus Target", pettarget = "Pet Target",
+    gf_party = "Party", gf_raid = "Raid", gf_mythicraid = "Mythic Raid",
+    classpower = "Class resource", timer = "Combat Timer", combatState = "Combat Enter/Leave",
+}
+local editVerbs = {
+    esES = "mover muevo redimensionar posicionar ajustar", frFR = "déplacer redimensionner agrandir",
+    ptBR = "mover redimensionar posicionar ajustar", itIT = "spostare ridimensionare sposta",
+    ruRU = "переместить передвинуть изменить расположение", koKR = "이동 위치 크기",
+    zhCN = "拖动 挪动 移动 缩放", zhTW = "拖曳 移動 縮放",
+}
+local editFiller = {
+    esES = "como puedo el la un una de del mi al marco marcos quisiera donde cambiar",
+    frFR = "comment puis je la le les l du des de mon ma cadre cadres changer",
+    ptBR = "como posso o a de do da meu minha quadro unidade alterar",
+    itIT = "come posso il la di del della mio riquadro dimensioni cambiare",
+    ruRU = "как можно мне рамку рамки фрейм фрейма цели игрока",
+    koKR = "의 을 를 은 는 프레임 어떻게 하나요 변경 조절 하고 싶어요",
+    zhCN = "我 如何 怎么 可以 调整 更改 的 框体 框架 单位", zhTW = "我 如何 怎麼 可以 調整 變更 的 框架 單位",
+}
+local editLexicon
+local function EditWords()
+    local locale = Search.Text.SearchEffectiveLocale()
+    if editLexicon and editLexicon.locale == locale then return editLexicon end
+    if locale == "esMX" then locale = "esES" end
+    local lex = { locale = Search.Text.SearchEffectiveLocale(), phrases = {}, compact = locale == "koKR" or locale:sub(1, 2) == "zh" }
+    local function Add(phrase, value)
+        local text = Search.Text.NormalizeSearchText(phrase)
+        if text == "" or lex[text] then return end
+        lex[text] = value
+        if lex.compact and text:find("[\128-\255]") or text:find(" ", 1, true) then
+            lex.phrases[#lex.phrases + 1] = text
+        end
+    end
+    local function Words(words, value)
+        for word in words:gmatch("%S+") do Add(word, value) end
+    end
+    local function Named(label, value)
+        Add(label, value)
+        Add(Tr(label), value)
+    end
+    Named("Edit Mode", "edit")
+    Named("MSUF Edit Mode", "edit")
+    for _, label in ipairs({ "Move", "Position", "Size", "Width", "Height" }) do Named(label, "move") end
+    Named("Castbar", "cast")
+    Named("Auras", "aura")
+    Add("cast bar", "cast")
+    Add("class power", "classpower")
+    Add("class resources", "classpower")
+    for key, label in pairs(editUnits) do
+        Named(label, key)
+        if key ~= "timer" and key ~= "combatState" then
+            Add(key, key)
+            Add(key .. "frame", key)
+        end
+    end
+    for de, key in pairs({ spieler = "player", ziel = "target", fokus = "focus", begleiter = "pet", gruppe = "gf_party",
+        gruppen = "gf_party", raid = "gf_raid", boss = "boss", fokusziel = "focustarget", begleiterziel = "pettarget" }) do
+        Add(de, key)
+        Add(de .. "rahmen", key)
+        Add(de .. "rahmens", key)
+        Add(de .. "zauberleiste", "castbar_" .. key)
+    end
+    Add("ziel des ziels", "targettarget")
+    Add("bearbeitungsmodus", "edit")
+    Words("editmode", "edit")
+    Words("resize sizing positioning reposition bigger smaller groesse groesser kleiner vergroessern verkleinern verschiebe", "move")
+    Words("verschieben bewegen positionieren positionierung breite hoehe", "move")
+    Words("zauberleiste zauberbalken", "cast")
+    Words("aura auren", "aura")
+    Words("partyframes", "gf_party")
+    Words("raidframes", "gf_raid")
+    Words("frame frames unitframe unitframes rahmen", "frame")
+    if locale == "ruRU" then Add("цели", "target") Add("игрока", "player") end
+    Words(editVerbs[locale] or "", "move")
+    Words("how do i can could you please show me change set make my a an the of for on where to open start msuf unit", "skip")
+    Words("wie kann ich bitte mir wo aendere aendern mache machen oeffne starten mein meine meinen der den des dem die das von im", "skip")
+    Words(editFiller[locale] or "", "skip")
+    table.sort(lex.phrases, function(a, b) return #a > #b end)
+    editLexicon = lex
+    return lex
+end
+
+local function EditSubject(text)
+    local lex = EditWords()
+    local action, scope, part, frame
+    local function Read(token)
+        if type(token) ~= "string" then return false end
+        if token == "edit" then action = "edit"
+        elseif token == "move" then action = action or token
+        elseif token == "frame" then frame = true
+        elseif token == "cast" or token == "aura" then
+            if part and part ~= token then return false end
+            part = token
+        elseif token ~= "skip" then
+            if not token or scope and scope ~= token then return false end
+            scope = token
+        end
+        return true
+    end
+    text = " " .. text .. " "
+    for i = 1, #lex.phrases do
+        local phrase = lex.phrases[i]
+        local pattern = lex.compact and phrase or " " .. phrase .. " "
+        local first, last = text:find(pattern, 1, true)
+        if first then
+            if not Read(lex[phrase]) then return end
+            text = text:sub(1, first - 1) .. " " .. text:sub(last + 1)
+        end
+    end
+    for word in text:gmatch("%S+") do if not Read(lex[word]) then return end end
+    if not action then return end
+    if not scope and not part then
+        if action == "edit" or frame then return "" end
+        return
+    end
+    if part then scope = (part == "cast" and "castbar_" or "aura_") .. (scope or "player") end
+    if scope == "timer" then return "external:msuf_gameplay:combat_timer" end
+    if scope == "combatState" then return "external:msuf_gameplay:combat_state" end
+    return scope
+end
+
+local function CanEdit(key)
+    local em = MSUF.EditModeController
+    if not (em and em.State and em.Popups) then return false end
+    if key == "" then return true end
+    if key:sub(1, 3) == "gf_" then
+        return MSUF.Client.SupportsGroupKind(key:sub(4)) and MSUF.Optional("MSUF_EM2_ShowGFPopup") ~= nil
+    end
+    local aura = key:match("^aura_(%a+)$")
+    if aura then
+        return aura ~= "pet" and em.Util.NormalizeSimpleUnit(aura, true) and M.SupportsUnitPage("uf_" .. aura)
+    end
+    local cfg = em.Registry.Get(key)
+    if not cfg then return false end
+    if cfg.popupType == "external" then return cfg.isEnabled and cfg.isEnabled() end
+    if cfg.popupType == "resource" then return cfg.getFrame and cfg.getFrame() ~= nil end
+    local unit = key:gsub("^castbar_", "")
+    return editUnits[unit] ~= nil and M.SupportsUnitPage("uf_" .. unit)
+end
+
+function Search.AddEditResult(input, rows, limit)
+    local key = EditSubject(Search.Text.NormalizeSearchText(input))
+    if not key or not CanEdit(key) then return rows end
+    local label = Tr("MSUF Edit Mode")
+    if key ~= "" then
+        local cfg = MSUF.EditModeController.Registry.Get(key)
+        local unit = key:match("^aura_(%a+)$") or key:match("^castbar_(%a+)$")
+        local name = editUnits[unit or key] or (cfg and cfg.label)
+        if not name then return rows end
+        label = label .. " - " .. Tr(name)
+        if unit then label = label .. " " .. Tr(key:sub(1, 5) == "aura_" and "Auras" or "Castbar") end
+    end
+    local rec = { editKey = key, label = label, key = "home", kind = "button", searchIdentity = "edit:" .. key,
+        hint = Tr("Position") .. " / " .. Tr("Size"), score = 0, labelNorm = Search.Text.NormalizeSearchText(label) }
+    local rank = rows[1] and rows[1].kind ~= "page" and rows[1].exactQueryHit and 2 or 1
+    -- Only the plain settings are cached. A mover can appear or disappear
+    -- between two searches without changing any indexed labels.
+    local combined = {}
+    for i = 1, math.min(#rows, limit - 1) do combined[i] = rows[i] end
+    table.insert(combined, rank, rec)
+    return combined
+end
+
+function Search.StartEdit(key)
+    local ctx = Search._RenderContext
+    if ctx.SearchCombatLocked() or not (M.frame and M.frame:IsShown()) or not CanEdit(key) then return false end
+    local em = MSUF.EditModeController
+    local state = em.State
+    if not state.Open(key ~= "" and key or nil) then return false end
+    if key ~= "" then
+        state.After("EditMode.SearchPopup", 0, function()
+            if ctx.SearchCombatLocked() or not state.IsActive() or state.GetProvider() ~= "msuf"
+                or state.GetUnitKey() ~= key or not CanEdit(key) then return end
+            em.Popups.Open(key, em.Movers.Get(key))
+        end)
+    end
+    M.SearchBridge.EmptySearchField()
+    M.ParkMenuForEditMode()
+    return true
+end
+
+-- Only a separate, clearly labelled button can change a setting. A normal
+-- result click or Enter still navigates. Do not infer writes from a DB path.
+local gameplaySwitches = {
+    ["gameplay.enableCombatTimer"] = "enableCombatTimer",
+    ["gameplay.enableCombatStateText"] = "enableCombatStateText",
+    ["gameplay.enableCombatCrosshair"] = "enableCombatCrosshair",
+}
+local function ReadOrSetSwitch(rec, value)
+    if not rec or rec.kind ~= "toggle" or Search._RenderContext.SearchCombatLocked() then return end
+    local provider = rec.providerRow
+    if provider and type(provider.searchSwitch) == "function" then return provider.searchSwitch(provider, value) end
+    if rec.key ~= "gameplay" or provider then return end
+    local key = gameplaySwitches[Search.StaticIndex.TargetField(rec, "settingKey")]
+    if not key then return end
+    local page = M.AdvancedPage
+    local settings = page.Gameplay()
+    if value ~= nil then
+        page.SetValue(settings, key, value, M.ApplyGameplay)
+        if M.activeKey == "gameplay" then M.RepaintPageAfterDataChange("gameplay", "search", { inPlace = true }) end
+    end
+    return settings[key] == true
+end
+
+local function SetSwitchLabel(button, value)
+    button._current = value
+    M.Theme.SetTranslatedText(button._msuf2Label, Tr(value and "Disable" or "Enable"))
+end
+
+local paintedSwitches = {}
+local function ClickSwitch(button)
+    local rec = button._result
+    if not rec or not button:IsVisible() or M.searchResultsPending or button._query ~= M.searchResultsQuery
+        or not M.searchResults
+        or not (M.frame and M.frame:IsShown()) or Search._RenderContext.SearchCombatLocked() then return end
+    -- A provider or profile may have changed since this button was painted.
+    for _, current in ipairs(M.searchResults) do
+        if current == rec then
+            local value = ReadOrSetSwitch(rec)
+            if value == nil then button:Hide() return end
+            if value == button._current then value = ReadOrSetSwitch(rec, not value) end
+            if value == nil then return end
+            local field = Search.StaticIndex.TargetField
+            local key = field(rec, "settingKey")
+            for other in pairs(paintedSwitches) do
+                if other._result == rec or key and field(other._result, "settingKey") == key then
+                    SetSwitchLabel(other, value)
+                end
+            end
+            return
+        end
+    end
+end
+
+function Search.PaintSwitch(parent, rec, query, inline)
+    local button = parent._msuf2SearchSwitch
+    local value = ReadOrSetSwitch(rec)
+    if type(value) ~= "boolean" then
+        if button then
+            paintedSwitches[button] = nil
+            button:Hide()
+            button._result, button._query = nil, nil
+        end
+        return 0
+    end
+    if not button then
+        button = M.Theme.Button(parent, "", 114, 22, { history = false, noSearch = true })
+        if inline then button:SetPoint("RIGHT", parent, "RIGHT", -6, 0)
+        else button:SetPoint("LEFT", parent, "RIGHT", 6, 0) end
+        button:SetFrameLevel(parent:GetFrameLevel() + 2)
+        button:SetScript("OnClick", ClickSwitch)
+        parent._msuf2SearchSwitch = button
+    end
+    paintedSwitches[button] = true
+    button._result, button._query = rec, query
+    SetSwitchLabel(button, value)
+    button:Show()
+    return 120
 end
 
 local function PageBreadcrumb(pageKey)

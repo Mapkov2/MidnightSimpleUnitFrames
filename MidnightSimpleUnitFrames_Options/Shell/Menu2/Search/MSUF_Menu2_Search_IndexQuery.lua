@@ -36,7 +36,7 @@ local SEARCH_KEYWORDS = SearchText.KEYWORDS or SearchData.KEYWORDS or {}
 
 local MIN_SEARCH_QUERY_LEN = 2
 local SEARCH_TEXT_MAX_LEN = 170
-local SEARCH_INPUT_DEBOUNCE_SEC = 0.10
+local SEARCH_INPUT_DEBOUNCE_SEC = 0.06
 local SEARCH_MAX_RESULTS = 48
 local SEARCH_VISIBLE_RESULTS = 12
 local SEARCH_MIN_RESULT_SCORE = 40
@@ -84,6 +84,7 @@ local function MarkSearchIndexDirty()
     SEARCH_STATE.recordsDirty = true
     SEARCH_STATE.recordsReady = false
     SEARCH_STATE.dirtySerial = SEARCH_STATE.dirtySerial + 1
+    if SEARCH_STATE.watched then Parts.SearchIndexBuild.WakeInput() end
 end
 
 local function ClearSearchLocaleCaches()
@@ -107,7 +108,8 @@ local function EnsureSearchLocaleFresh()
 end
 
 local function SearchCombatLocked()
-    return (_G.InCombatLockdown and _G.InCombatLockdown())
+    return (M.IsConfigCombatLocked and M.IsConfigCombatLocked())
+        or (_G.InCombatLockdown and _G.InCombatLockdown())
         or (_G.UnitAffectingCombat and _G.UnitAffectingCombat("player"))
 end
 
@@ -118,7 +120,9 @@ end
 local function CancelSearchBackgroundIndex()
     if SEARCH_STATE.sliceTask then SEARCH_STATE.sliceTask:Cancel() end
     SEARCH_STATE.sliceTask = nil
-    if SEARCH_STATE.request then SEARCH_STATE.request.job = nil end
+    local request = SEARCH_STATE.request
+    if request and request.delay then request.delay:Cancel() end
+    SEARCH_STATE.watched = nil
     SEARCH_STATE.inputSerial = SEARCH_STATE.inputSerial + 1
     -- A search cut off before it ran left an empty list labelled with its query.
     -- Forget the label, so the next paint searches again instead of showing
@@ -251,6 +255,9 @@ function Search.FormatBreadcrumb(rec)
     local base = FormatBreadcrumbBase(rec, Tr)
     local hint = TrimText(rec.hint)
     if hint == "" or rec.faq or rec.kind == "faq" or rec.kind == "page" then return base end
+    -- A provider may expose identically named controls on several tabs.
+    -- Keep its full path when it already identifies the destination page.
+    if Search.IsSuiteRecord(rec) and hint:find(base .. " > ", 1, true) == 1 then return hint end
     local tail = hint:match(" > ([^<>]+)$")
     if not tail or tail == "" then return base end
     tail = TrimText(tail)

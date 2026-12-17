@@ -174,6 +174,20 @@ local function BuildSearchPageInfos()
         local spec = M.pages[key]
         AddPageInfo(key, spec and spec.title or key, nil)
     end
+    -- The 8.0 editor owns destinations that no longer have a page body in
+    -- pageOrder. Expose just its navigable, client-supported descriptors.
+    local editors = {}
+    for key in pairs(M.editorSources or {}) do
+        if not seen[key] and M.SupportsUnitPage(key)
+            and (key:match("^uf_%a+$") or M.EditorRoutes.Target(key) or M.EditorRoutes.Workspace(key)) then
+            editors[#editors + 1] = key
+        end
+    end
+    table.sort(editors)
+    for _, key in ipairs(editors) do
+        local title = M.editorSources[key].title
+        if title then AddPageInfo(key, (M.Tr(title):gsub("^MSUF ", ""))) end
+    end
     return infos, navInfo
 end
 

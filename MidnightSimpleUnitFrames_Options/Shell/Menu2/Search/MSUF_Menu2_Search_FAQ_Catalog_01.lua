@@ -27,7 +27,7 @@ if type(Data.RegisterFAQProvider) == "function" then
             {
                 l = "Why are boss frames not visible?",
                 a = "Boss frames normally appear only during boss encounters. Enable Boss in Frames > Unit Frames and use" ..
-                    " Move things on my screen (Edit Mode, top right) to test or position them outside combat.",
+                    " Move & resize (Edit Mode, top right) to test or position them outside combat.",
                 p = "uf_boss",
                 t = "Opens: Frames > Unit Frames > Boss",
                 x = "Enable Boss Whole frame Visibility Edit Mode",
@@ -39,10 +39,10 @@ if type(Data.RegisterFAQProvider) == "function" then
             },
             {
                 l = "How do I unlock or move frames?",
-                a = "Click Move things on my screen (Edit Mode, top right), select a frame, and drag it. Use Frames > Unit Frames >" ..
+                a = "Click Move & resize (Edit Mode, top right), select a frame, and drag it. Use Frames > Unit Frames >" ..
                     " Anchor only for exact anchor and X/Y fine-tuning.",
                 p = "home",
-                t = "Opens: Dashboard (use Move things on my screen, top right, to move frames)",
+                t = "Opens: Dashboard (use Move & resize, top right, to move frames)",
                 x = "Edit Mode move frames drag position x offset y offset Anchor",
                 k = SearchKeywordList(
                     "where do i move my unitframe|how to move unitframe|how to move a unitframe",

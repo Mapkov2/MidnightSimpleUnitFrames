@@ -136,14 +136,20 @@ local function CheckCaptions(api, locale, targetField, displayedLocale)
             assert(bare and row and row.exactTarget and bare.exactTarget and bare.exactTarget.settingKey == key
                 and row.exactTarget.settingKey == key and not row.exactQueryHit, locale .. " caption missed: " .. record.label)
             if key == "general.fontKey" and locale == "deDE" then
-                -- Use another spelling to miss the raw-input cache. The normal
-                -- request scheduler must be able to interrupt a caption scan.
+                -- A known caption should go straight to scoring after query setup.
+                -- A misspelling still needs the interruptible caption scan.
                 local query = question:format(record.label) .. "?"
                 local job = { index = 1, results = {}, fuzzy = {} }
                 assert(not api.SearchPages(query, job, -1))
-                assert(not api.SearchPages(query, job, -1) and job.context.captionIndex > 1)
+                assert(not api.SearchPages(query, job, -1) and not job.context.captionIndex and job.index > 1)
                 local resumed = api.SearchPages(query, job)[1]
                 assert(resumed and resumed.exactTarget.settingKey == key and not resumed.exactQueryHit)
+                local typo = questionWithTypo .. "?"
+                job = { index = 1, results = {}, fuzzy = {} }
+                assert(not api.SearchPages(typo, job, -1))
+                assert(not api.SearchPages(typo, job, -1) and job.context.captionIndex > 1)
+                local corrected = api.SearchPages(typo, job)[1]
+                assert(corrected and targetField(corrected, "settingKey") == "general.castbarShakeStrength")
             end
             if found == 3 then break end
         end

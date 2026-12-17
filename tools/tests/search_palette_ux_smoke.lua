@@ -195,6 +195,15 @@ M.searchQuery, M.searchResultsQuery, M.searchResults, M.searchResultsPending = "
 assert(palette:Refresh("castbar", false))
 assert(not palette.staleMode and palette.rows[1]:GetAlpha() == 1, "Settled refresh did not restore full alpha")
 
+-- Two companion controls can have the same title and section, but different tabs.
+local savedPath = M.NavPath
+M.NavPath = function() return "Combat > Nameplates" end
+for _, scope in ipairs({ "Enemy", "Friendly" }) do
+    local path = "Combat > Nameplates > " .. scope .. " > Name > Colors"
+    assert(M.Search.FormatBreadcrumb({ key = "suite_nameplates", hint = path }) == path, "missing provider tab for " .. path)
+end
+M.NavPath = savedPath
+
 -- Full Search page filter chips appear for multi-category matches and filter rows cleanly.
 local mixed = {
     castRows[1],

@@ -42,7 +42,7 @@ local function ShortText(text, limit)
 end
 
 local function QueryReady(query)
-    return #TrimText(query) >= 2
+    return M.Search.Text.QueryLength(query) >= 2
 end
 
 -- A hit's place in plain words: the rail's group titles and the Unit or Group Frames page in front of a
@@ -66,6 +66,7 @@ local function PlainWhere(crumb)
 end
 
 local function ResultBreadcrumb(rec)
+    if rec.editKey then return rec.hint end
     if type(rec) ~= "table" then return "" end
     local format = M.Search and M.Search.FormatBreadcrumb
     local base = format and format(rec) or ""
@@ -144,6 +145,13 @@ local function PaintRow(row, rec, label, kind, breadcrumb, typed, query)
         row._msuf2PaletteLabel:SetText(label)
         row._msuf2PaletteBreadcrumb:SetText(breadcrumb)
     end
+    local reserve = M.Search.PaintSwitch(row, rec, query, true)
+    if reserve > 0 then kind = "" end
+    if reserve ~= (row._switchWidth or 0) then
+        row._switchWidth = reserve
+        row._msuf2PaletteLabel:SetPoint("TOPRIGHT", row, "TOPRIGHT", -math.max(104, reserve + 10), -6)
+        row._msuf2PaletteBreadcrumb:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -(reserve + 8), 6)
+    end
     if kind ~= "" then T.SetTranslatedText(row._msuf2PaletteKind, kind)
     else row._msuf2PaletteKind:SetText("") end
     if row.SetAlpha then row:SetAlpha(1) end
@@ -171,6 +179,7 @@ end
 
 local function HideRow(row)
     row._msuf2PaletteResult, row._msuf2PaletteHovered = nil, nil
+    if row._msuf2SearchSwitch then M.Search.PaintSwitch(row) end
     if row.SetAlpha then row:SetAlpha(1) end
     row:Hide()
 end
@@ -179,6 +188,7 @@ local function PaintPaletteRows(self, results, query, keepStale)
     if keepStale then
         for i = 1, #self.visibleResults do
             local row = self.rows[i]
+            if row and row._msuf2SearchSwitch then M.Search.PaintSwitch(row) end
             if row and row.SetAlpha then row:SetAlpha(0.48) end
         end
         for i = #self.visibleResults + 1, MAX_VISIBLE_RESULTS do
@@ -332,6 +342,7 @@ local function EnsurePalette(self, parent, searchBox)
             RefreshRowVisuals(self)
         end)
         row:SetScript("OnClick", function(button)
+            if self.staleMode or M.searchResultsPending then return end
             self:OpenResult(button._msuf2PaletteResult, TrimText(searchBox:GetText() or ""))
         end)
         row:Hide()
@@ -342,6 +353,7 @@ local function EnsurePalette(self, parent, searchBox)
     moreResults:SetPoint("BOTTOMLEFT", palette, "BOTTOMLEFT", PANEL_PAD, 7)
     moreResults:SetPoint("BOTTOMRIGHT", palette, "BOTTOMRIGHT", -PANEL_PAD, 7)
     moreResults:SetScript("OnClick", function()
+        if M.searchResultsPending then return end
         local query = TrimText(searchBox:GetText() or "")
         M.SearchBridge.RememberSearchQuery(query)
         self:Hide()
@@ -444,16 +456,14 @@ local function CreatePaletteController(parent, searchBox)
     function controller:Hide()
         if self.busyIndicator then self.busyIndicator:SetPending(false) end
         if self.frame then self.frame:Hide() end
-        self.query, self.visibleResults, self.recentMode, self.staleMode = nil, {}, nil, nil
+        self.query, self.paintedQuery, self.visibleResults, self.recentMode, self.staleMode = nil, nil, {}, nil, nil
         for _, row in ipairs(self.rows or {}) do
             row._msuf2PaletteResult = nil
+            if row._msuf2SearchSwitch then M.Search.PaintSwitch(row) end
             if row.SetAlpha then row:SetAlpha(1) end
         end
         self.selectedIndex = 1
-        local bridge = SearchBridge()
-        if type(bridge.CancelSearchBackgroundIndex) == "function" then
-            bridge.CancelSearchBackgroundIndex()
-        end
+        -- Dismissing suggestions leaves the header query alive. The menu owns teardown.
     end
 
     function controller:OpenResult(rec, query)
@@ -463,6 +473,7 @@ local function CreatePaletteController(parent, searchBox)
         self:Hide()
         if self.searchBox and self.searchBox.ClearFocus then self.searchBox:ClearFocus() end
         local bridge = SearchBridge()
+        if rec.editKey then return M.Search.StartEdit(rec.editKey) end
         if rec.noOpen then
             if bridge.RunSearchQuery then bridge.RunSearchQuery(query) end
             return true
@@ -478,8 +489,11 @@ local function CreatePaletteController(parent, searchBox)
     function controller:Submit(query)
         local bridge = SearchBridge()
         bridge.RememberSearchQuery(query)
-        local selected = self:IsShown() and not self.staleMode and self.query == query and self.visibleResults[self.selectedIndex]
+        -- On invalidation the old row is still the user's selection. Never
+        -- treat Enter on it as approval for a different, unseen destination.
+        local selected = self:IsShown() and self.paintedQuery == query and self.visibleResults[self.selectedIndex]
         bridge.ScheduleSearchInputQuery(self.searchBox, query, false, function(latest)
+            if not self:IsShown() or self.query ~= latest then return end
             self:Refresh(latest, false)
             if selected then
                 -- A provider may have changed while the Enter press was pending.
@@ -527,6 +541,7 @@ local function CreatePaletteController(parent, searchBox)
             and not self.recentMode and #self.visibleResults > 0
         self.recentMode = nil
         self.staleMode = keepStale or nil
+        if not keepStale then self.paintedQuery = query end
         self.heading:SetText("Best matches")
         PaintPaletteRows(self, results, query, keepStale)
 
@@ -541,7 +556,7 @@ local function CreatePaletteController(parent, searchBox)
         self.status:SetShown(showStatus)
         self.busyIndicator:SetPending(pending and showStatus)
         if showStatus then
-            self.status:SetText(pending and Tr("Searching settings…") or Tr("No setting matches."))
+            self.status:SetText(pending and Tr("Searching settings...") or Tr("Try fewer words or a different spelling."))
         end
 
         local showMore = not pending and visible > 0
@@ -647,8 +662,11 @@ end
 
 local function InstallHeaderFieldScripts(field, palette)
     local bridge = SearchBridge()
+    local function PaintMatches(latest)
+        if palette:IsShown() and palette.query == latest then palette:Refresh(latest, false) end
+    end
     local function ShowMatches(query)
-        bridge.ScheduleSearchInputQuery(field, query, false, function(latest) palette:Refresh(latest, false) end)
+        bridge.ScheduleSearchInputQuery(field, query, false, PaintMatches)
         palette:Refresh(query, M.searchResultsPending == true)
     end
     field:SetScript("OnMouseDown", function(self, button)
@@ -657,7 +675,6 @@ local function InstallHeaderFieldScripts(field, palette)
     field:HookScript("OnEditFocusGained", function(self)
         self:HighlightText()
         bridge.UpdateSearchPlaceholder(self)
-        bridge.WarmSearchIndex()
         local query = TrimText(self:GetText() or "")
         if query == "" then palette:ShowRecent() else ShowMatches(query) end
     end)
