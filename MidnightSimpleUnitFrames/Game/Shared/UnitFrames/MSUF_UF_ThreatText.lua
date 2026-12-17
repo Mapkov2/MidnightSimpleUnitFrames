@@ -31,6 +31,7 @@ local UnitDetailedThreatSituation = UnitDetailedThreatSituation
 local UnitThreatSituation = UnitThreatSituation
 local UnitThreatPercentageOfLead = UnitThreatPercentageOfLead
 local UnitExists = UnitExists
+local IsInGroup = IsInGroup
 local UnitCanAttack = UnitCanAttack
 local IsSecret = issecretvalue
 -- Both accept secret numbers from addon code (SecretArguments AllowedWhenTainted):
@@ -451,6 +452,33 @@ local function ThreatState(unit, mob)
     return state or 0
 end
 
+-- A zero lead (no runner-up) formats as empty. Test the native lower
+-- bound once with a public zero before sending any restricted numbers.
+local leadBar
+local function SecretLeadBar()
+    if leadBar == nil then
+        leadBar = false
+        if CreateFrame then
+            local bar = CreateFrame("StatusBar")
+            bar:Hide()
+            bar:SetMinMaxValues(100, 1e9)
+            bar:SetValue(0)
+            local probe = bar:GetValue()
+            if not (IsSecret and IsSecret(probe)) and probe == 100 then leadBar = bar end
+        end
+    end
+    return leadBar
+end
+
+-- If GetValue returns the original input, prefer pull progress when solo.
+local function CanShowSecretLead(unit)
+    if unit ~= "player" then return true end
+    local grouped = IsInGroup and IsInGroup()
+    if not (IsSecret and IsSecret(grouped)) and grouped then return true end
+    local pet = UnitExists and UnitExists("pet")
+    return not (IsSecret and IsSecret(pet)) and pet
+end
+
 -- Secret values go directly to the native formatters. Color by public state.
 local function ShowSecretValue(fs, percent, curve, unit, mob, state, isLead)
     fs._msufThreatValue = nil
@@ -647,11 +675,18 @@ Paint = function(frame)
     if tanking and UnitThreatPercentageOfLead then
         local lead = UnitThreatPercentageOfLead(unit, mob)
         if IsSecret and IsSecret(lead) then
-            ShowSecretValue(fs, lead, curve, unit, mob, state, true)
-            return
+            local bar = SecretLeadBar()
+            if bar then
+                bar:SetValue(lead)
+                ShowSecretValue(fs, bar:GetValue(), curve, unit, mob, state, true)
+                return
+            elseif CanShowSecretLead(unit) then
+                ShowSecretValue(fs, lead, curve, unit, mob, state, true)
+                return
+            end
+        elseif type(lead) == "number" and lead > 100 then
+            percent = lead
         end
-        -- No runner-up (solo) can yield nil or zero. Keep the pull percentage.
-        if type(lead) == "number" and lead > 100 then percent = lead end
     end
     if IsSecret and IsSecret(percent) then
         ShowSecretValue(fs, percent, curve, unit, mob, state)
