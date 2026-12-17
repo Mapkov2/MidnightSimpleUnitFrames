@@ -191,5 +191,69 @@ local portrait = tot.partByKey.Portrait
 Switch(tot, portrait, db.targettarget, "portraitMode")
 Switch(tot, portrait, db.targettarget, "portraitMode", "OFF")
 Switch(tot, portrait, db.targettarget, "portraitMode", "RIGHT")
+-- A part switch takes over its native lane only while the change lasts.
+local function CheckGroup(scope)
+    local key = "gf_" .. scope
+    db[key].enabled = true
+    local ui = assert(M.GroupEditor.Open(scope, "Buffs"))
+    mw:RunTimers()
+    if capabilities.IsForever then
+        local part = assert(ui.partByKey["Eating / Drinking Text"])
+        Switch({ scope = key }, part, db[key], "statusConsumptionText")
+        Switch({ scope = key }, part, db[key], "statusConsumptionText", false)
+        Switch({ scope = key }, part, db[key], "statusConsumptionText", true)
+    end
+    local tenths = Row(ui, ".field.powertenths")
+    db[key].powerHeight = 5
+    Switch({ scope = key }, tenths, db[key], "powerTenths")
+    Switch({ scope = key }, tenths, db[key], "powerTenths", false)
+    Switch({ scope = key }, tenths, db[key], "powerTenths", true)
+    local function Cycle(label, lane, native, enabled, own, old)
+        local state = M.GroupPage.AurasRoot(scope)
+        state.renderer, state.enabled = "NATIVE_12_1", enabled
+        state.blizzardTypes[native], state[lane].enabled = old, own
+        local before = M.DeepCopy(state)
+        local part = assert(ui.partByKey[label], label)
+        local setting = assert(part.presence, label)
+        local access = assert(M.EditorSpecs.Access(setting, key), label)
+        local was = access.get()
+        M.ClearHistory()
+        for step, value in ipairs({ not was, was }) do
+            assert(M.UnitEditorRows.SetPresence(setting, key, value), label)
+            mw:RunTimers()
+            Check(access.get() == value, key .. "." .. label .. " did not toggle")
+            Check(M.GetHistoryState().undoCount == step, key .. "." .. label .. " undo count")
+        end
+        local after = M.GroupPage.AurasRoot(scope)
+        Check(mw.core.ProfileFields.Equal(after, before), key .. "." .. label .. " failed to restore " .. tostring(old)
+            .. ", now " .. tostring(after.blizzardTypes[native]) .. " / " .. tostring(after.renderer))
+        assert(M.Undo(), "could not undo " .. label)
+        mw:RunTimers()
+        Check(access.get() == not was, key .. "." .. label .. " undo lost the first switch")
+        assert(M.Redo(), "could not redo " .. label)
+        mw:RunTimers()
+        -- History reloads the profile and fills missing buff fields from the factory.
+        if lane == "buff" and old == nil and own == nil then
+            before.buff.enabled, before.blizzardTypes.buffs = true, false
+        end
+        Check(mw.core.ProfileFields.Equal(M.GroupPage.AurasRoot(scope), before), key .. "." .. label .. " redo lost native state")
+        count = count + 1
+    end
+    Cycle("Debuffs", "debuff", "debuffs", true, true, true)
+    Cycle("Buffs", "buff", "buffs", true, true, false)
+    Cycle("Buffs", "buff", "buffs", true, nil, nil)
+    Cycle("Debuffs", "debuff", "debuffs", false, true, false)
+    local state = M.GroupPage.AurasRoot(scope)
+    local setting = ui.partByKey.Debuffs.presence
+    assert(M.UnitEditorRows.SetPresence(setting, key, true))
+    mw:RunTimers()
+    state.buff.size = 37
+    assert(M.UnitEditorRows.SetPresence(setting, key, false))
+    mw:RunTimers()
+    Check(state.enabled and state.buff.size == 37 and state.renderer == "CUSTOM", "overwrote a later buff edit in " .. scope)
+end
+CheckGroup("party")
+CheckGroup("raid")
+if client == "Mainline" then CheckGroup("mythicraid") end
 assert(#failures == 0, table.concat(failures, "\n"))
 print(client, count, "editor switch round trips passed")

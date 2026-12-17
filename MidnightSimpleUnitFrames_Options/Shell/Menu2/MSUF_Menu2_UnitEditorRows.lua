@@ -582,6 +582,7 @@ function Rows.ReadPresence(setting, scope)
     end
     local scoped = setting.page == "opt_bars" or setting.page == "opt_fonts"
     local composite = setting.control:match("%.castbar%.enabled$") or setting.control:match("%.lane%.%a+%.layout%.visible$")
+        or setting.page == "gf_auras" and setting.control:match("%.lane%.%a+%.enabled$")
     if type(value) == "boolean" and not scoped and not composite then return value end
     if setting.prepareKind == "unitTextureLayer" and setting.control:match("%.texture_layer%.enabled$") then return value == true end
     if not scoped and not composite and value == nil and type(setting.factoryValue) == "boolean" then return setting.factoryValue end

@@ -404,8 +404,8 @@ local function CheckPilot()
         lane = db.auras3.perUnit.target
         assert(not lane.filters.buffs.onlyMine and lane.filters.buffs.enabled == enabled)
         -- The rows' reads of the blacklist write nothing: on Classic overrideBlacklist would swap the frame's list in.
-        assert(not lane.blacklist and lane.overrideBlacklist == nil and lane.filters.debuffs.nonPlayer == false,
-            "a read of the target blacklist wrote overrideBlacklist or a list")
+        assert(not lane.blacklist and lane.overrideBlacklist == nil and lane.filters.debuffs.nonPlayer == nil,
+            "undo or a row read materialized a target filter or blacklist")
         assert(M.Redo() and db.auras3.perUnit.target.filters.buffs.onlyMine)
     end
 end

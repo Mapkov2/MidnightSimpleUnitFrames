@@ -388,22 +388,40 @@ local function LayoutRow(lane, def)
     end)
 end
 
--- The lane's Visible switch and the root switch stay editable while the lane is off; a lane that turns on also turns the
--- group renderer and the native lane off (7.0: BindAuraLaneEnabled, BindAuraRootEnabled).
+-- A temporary change of visibility takes over the native lane. Returning to the original state restores its
+-- previous ownership, including implicit defaults. Each profile and group has its own lane table.
+local switched = setmetatable({}, { __mode = "k" })
+local function SetVisible(scope, lane, on)
+    local root, group = GP().AurasRoot(scope), GP().AuraGroup(scope, lane)
+    local native = NATIVE_KEY[lane]
+    local prior = switched[group]
+    if prior and prior.on == on and root.enabled == true and group.enabled == not on
+        and root.blizzardTypes[native] == false and root.renderer == "CUSTOM"
+        and (not prior.snapshot or MSUF.ProfileFields.Equal(root, prior.snapshot)) then
+        group.enabled, root.blizzardTypes[native], root.enabled = prior.lane, prior.native, prior.root
+        switched[group] = nil
+    else
+        local state = { lane = group.enabled, native = root.blizzardTypes[native], root = root.enabled,
+            on = GP().AuraLaneEnabled(scope, lane) }
+        root.enabled, root.blizzardTypes[native], group.enabled = true, false, on
+        -- Never switch the whole group back off over a later edit to another lane.
+        if state.root ~= true then
+            state.snapshot = M.DeepCopy(root)
+            state.snapshot.renderer = "CUSTOM"
+        end
+        switched[group] = state
+    end
+    QueueLane(scope)
+end
+
+-- Both switches stay editable while the lane is off.
 local function SwitchRows()
     for _, lane in ipairs(LANES) do
         Group("group-workspace.lane." .. lane .. ".enabled", function(scope)
             return { layout = true, kind = "toggle", key = "laneEnabled", label = "Visible", alwaysOn = true,
                 route = Route(scope, ".auras." .. lane .. ".enabled"),
                 get = function() return GP().AuraLaneEnabled(scope, lane) end,
-                set = function(value)
-                    local root = GP().AurasRoot(scope)
-                    root.enabled = true
-                    root.blizzardTypes = root.blizzardTypes or {}
-                    root.blizzardTypes[NATIVE_KEY[lane]] = false
-                    GP().AuraGroup(scope, lane).enabled = value and true or false
-                    QueueLane(scope)
-                end }
+                set = function(value) SetVisible(scope, lane, value == true) end }
         end)
     end
     Group("group-workspace.root.enabled", function(scope)
