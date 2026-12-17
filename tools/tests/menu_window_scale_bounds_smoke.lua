@@ -116,6 +116,36 @@ for _, screen in ipairs({ { 1920, 1080 }, { 1366, 768 } }) do
     checked = checked + 1
 end
 
+-- A zoom round trip must restore the preferred size, including after closing at the screen limit.
+do
+    UIParent.width, UIParent.height = 1366, 768
+    for _, size in ipairs({ { 1700, 1000 }, { 1380, 770 } }) do
+        general.msuf2WindowW, general.msuf2WindowH = size[1], size[2]
+        general.slashMenuScale = 0.8 * 0.80
+        win:SetSize(size[1], size[2])
+        M.ApplyMenuFrameScale(win)
+        mw:RunTimers()
+        local w, h = win:GetWidth(), win:GetHeight()
+        assert(w == size[1] and h == size[2])
+        general.slashMenuScale = 0.8 * 1.45
+        M.ApplyMenuFrameScale(win)
+        mw:RunTimers()
+        CheckOnScreen("zoom limit")
+        assert(win:GetWidth() < w and win:GetHeight() < h)
+        assert(general.msuf2WindowW == w and general.msuf2WindowH == h, "zoom overwrote the preferred window size")
+        win:Hide()
+        M.Open()
+        mw:RunTimers()
+        CheckOnScreen("reopen at zoom limit")
+        general.slashMenuScale = 0.8 * 0.80
+        M.ApplyMenuFrameScale(win)
+        mw:RunTimers()
+        CheckOnScreen("zoom reset")
+        assert(win:GetWidth() == w and win:GetHeight() == h, "zoom reset kept the clamped size")
+        checked = checked + 1
+    end
+end
+
 -- 4 A place saved on a larger screen: the first open (a load or /reload) pulls the window back in.
 do
     UIParent.width, UIParent.height = 1366, 768

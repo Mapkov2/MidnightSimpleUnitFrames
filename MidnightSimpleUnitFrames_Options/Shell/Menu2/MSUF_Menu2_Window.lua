@@ -197,9 +197,9 @@ local function RefreshWindowMetrics(frame)
     local height = (frame and frame.GetHeight and frame:GetHeight()) or WINDOW_H
     SetWindowMetrics(width, height)
 end
-local function ClampWindowSize(frame)
+local function ClampWindowSize(frame, width, height)
     if not frame then return end
-    RefreshWindowMetrics(frame)
+    if width and height then SetWindowMetrics(width, height) else RefreshWindowMetrics(frame) end
     if frame.SetSize then frame:SetSize(WINDOW_W, WINDOW_H) end
     ApplyWindowResizeBounds(frame)
     if frame.SetClampedToScreen then frame:SetClampedToScreen(true) end
@@ -791,7 +791,8 @@ RebuildActivePageForResize = function(frame, options)
         and not activeExpander.disposed
         and (not activeExpander.pageKey or activeExpander.pageKey == key)
     local autoCompactIfNoFit = options.allowAutoCompact == true and options.shrinking == true
-    SaveWindowSize(frame)
+    -- A temporary screen limit must leave the preferred dimensions intact.
+    if options.source ~= "menu-scale" then SaveWindowSize(frame) end
     -- Page selection reflows the retained entry for the new metrics. Its
     -- discrete layout slot changes only when the page needs another structure.
     M._msuf2LayoutVersion = (M._msuf2LayoutVersion or 0) + 1
@@ -1110,7 +1111,11 @@ ApplyMenuFrameScale = function(frame)
     frame:SetScale(EffectiveMenuScale(g.slashMenuScale))
     if frame.windowControls and frame.windowControls._msuf2CaptionGroup then RefreshWindowControls(frame) end
     ApplyWindowResizeBounds(frame)
-    ClampWindowSize(frame)
+    if frame:GetScale() < previousScale then
+        ClampWindowSize(frame, ReadSavedWindowSize())
+    else
+        ClampWindowSize(frame)
+    end
     KeepWindowOnScreen(frame)
     local currentW = frame.GetWidth and frame:GetWidth() or WINDOW_W
     local currentH = frame.GetHeight and frame:GetHeight() or WINDOW_H
