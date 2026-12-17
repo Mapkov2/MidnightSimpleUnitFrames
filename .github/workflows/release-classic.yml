@@ -44,8 +44,8 @@ jobs:
           $release = & "./.github/scripts/resolve_classic_release_channel.ps1" -Tag $tag
           $version = $release.Version
 
-          # The 8.0 alpha has its own public release branch.
-          $branch = if ($tag -cmatch '^classic-v8\.0\.0-alpha[1-9][0-9]*$') { "8.0" } else { "main" }
+          # 8.0 alphas and betas use the public 8.0 branch.
+          $branch = if ($tag -cmatch '^classic-v8\.0\.0-(?:alpha|beta)[1-9][0-9]*$') { "8.0" } else { "main" }
           git fetch --no-tags origin "+refs/heads/${branch}:refs/remotes/origin/$branch"
           if ($LASTEXITCODE -ne 0) {
             throw "Could not fetch origin/$branch for release freshness validation."
