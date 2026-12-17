@@ -505,13 +505,17 @@ end
 -- nothing opens by itself again. Upgrades and clients without onboarding
 -- scenes never get it.
 local FIRST_OPEN_KEY = "MSUF_FIRST_OPEN_70"
+function FirstLoad.NoteFirstOpen()
+    state.firstOpenAt = state.firstOpenAt or Now()
+end
+
 local function ShowFirstOpen()
     if state.firstOpenAt or state.installKind ~= "fresh" or not FirstLoad:ShouldShowDashboard() then return false end
     if MSUF.Util.InCombat() then
         MSUF.EventBus:Register("PLAYER_REGEN_ENABLED", FIRST_OPEN_KEY, ShowFirstOpen, nil, true)
         return false
     end
-    state.firstOpenAt = Now()
+    FirstLoad.NoteFirstOpen()
     return MSUF.OpenOptionsFromLauncher()
 end
 

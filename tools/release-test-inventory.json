@@ -369,6 +369,17 @@
       ]
     },
     {
+      "test": "tools/tests/setup_frame_presets_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/menu_background_opacity_warning_smoke.lua",
       "phase": "menu",
       "clients": [

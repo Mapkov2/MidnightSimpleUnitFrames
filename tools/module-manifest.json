@@ -16885,6 +16885,17 @@
       ]
     },
     {
+      "path": "MidnightSimpleUnitFrames_Options/State/MSUF_SetupFramePresets.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/MSUF_OptionsLOD_Bootstrap.lua"
+    },
+    {
       "path": "MidnightSimpleUnitFrames_Options/State/MSUF_Defaults_ModernDark.lua",
       "clients": [
         "Mainline",

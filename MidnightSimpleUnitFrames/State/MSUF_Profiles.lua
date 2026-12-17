@@ -392,6 +392,7 @@ function MSUF_SwitchProfile(name)
     end
     local boundProfile = profiles[name]
     if MSUF.ProfileMigrations then boundProfile = MSUF.ProfileMigrations.PrepareBinding(boundProfile) end
+    char.pendingFrameSetup = nil
     char.activeProfile = name
     MSUF_ActiveProfile = name
     MSUF_DB = boundProfile

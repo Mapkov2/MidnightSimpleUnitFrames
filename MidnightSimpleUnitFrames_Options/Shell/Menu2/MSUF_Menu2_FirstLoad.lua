@@ -508,7 +508,7 @@ local function CreateFooterButtons(scene, T, contentWidth, footerTop, compact)
     return footerHeight
 end
 
-local setupRequested, chosenPreset = false, "current"
+local setupRequested, chosenPreset, suggested = false, nil, false
 
 function M.OpenUnitFrameSetup()
     if BlockedByCombat() then return false end
@@ -527,7 +527,7 @@ end
 
 function M.ResumeUnitFrameSetupAfterImport()
     if M.resumeUnitFrameSetupOnImport then
-        chosenPreset = "current"
+        chosenPreset, suggested = "current", false
         M.OpenUnitFrameSetup()
     end
 end
@@ -537,13 +537,30 @@ local function SetupChoices()
         { value = "current", label = Tr("Current profile") .. "  -  " .. ActiveProfileName(), translate = false },
         { value = "default", label = "MSUF Default", name = "MSUF Default", translate = false },
     }
-    for _, preset in ipairs(MSUF.SuiteLink.SetupFramePresets() or {}) do
-        if type(preset.compact) == "string" and preset.compact ~= "" then
-            choices[#choices + 1] = { value = preset.name, label = preset.name, name = preset.name,
-                compact = preset.compact, translate = false }
+    local presets = MSUF.SuiteLink.SetupFramePresets()
+    local function AddPresets(list)
+        local recommended
+        for _, preset in ipairs(list) do
+            if type(preset.compact) == "string" and preset.compact ~= "" then
+                if preset.recommended or not recommended then recommended = preset.name end
+                choices[#choices + 1] = { value = preset.name, label = preset.name, name = preset.name,
+                    compact = preset.compact, key = preset.key, translate = false }
+            end
         end
+        return recommended
     end
-    return choices
+    local recommended = presets and AddPresets(presets)
+    -- Missing preset data in an installed Suite cannot drive its full preview.
+    local withSuite = MSUF.SuiteLink.CanContinueSetup() and (not presets or recommended ~= nil)
+    if not recommended then recommended = AddPresets(M.StandaloneFramePresets()) end
+    if not chosenPreset or suggested then
+        local firstLoad = Lifecycle()
+        local state = firstLoad and firstLoad:GetState()
+        suggested = state and state.installKind == "fresh" and state.status == "pending"
+            and ActiveProfileName() == "Default" and recommended ~= nil
+        chosenPreset = suggested and recommended or "current"
+    end
+    return choices, withSuite
 end
 
 local function ApplySetupPreset(preset)
@@ -560,33 +577,54 @@ local function ApplySetupPreset(preset)
     return false
 end
 
-local function ContinueUnitFrameSetup(choices)
-    if BlockedByCombat() then return end
-    for _, preset in ipairs(choices) do
-        if preset.name and preset.value == chosenPreset and ApplySetupPreset(preset) ~= true then
-            M.ShowStatusFeedback(Tr("Import failed."), "danger", 3)
-            return
-        end
-    end
-    chosenPreset = "current"
+local function CompleteSetup()
+    chosenPreset, suggested = "current", false
     local firstLoad = Lifecycle()
     if firstLoad and not firstLoad:IsTerminal() then CallLifecycle(firstLoad, "Complete", "unitframes") end
-    if MSUF.SuiteLink.CanContinueSetup() then
-        if not MSUF.SuiteLink.ContinueSetup(M.OpenUnitFrameSetup) then
+end
+
+local function ContinueUnitFrameSetup(choices, withSuite)
+    if BlockedByCombat() then return end
+    local choice
+    for _, preset in ipairs(choices) do
+        if preset.value == chosenPreset then
+            choice = preset
+            break
+        end
+    end
+    if not choice then
+        M.ShowStatusFeedback(Tr("Import failed."), "danger", 3)
+        return
+    end
+    local link = MSUF.SuiteLink
+    -- A recommendation is provisional. The installer can still change the whole layout.
+    if suggested and withSuite and choice.key and link.CanPreviewSetup() then
+        if not link.OpenInstaller(choice.key, { onBack = M.OpenUnitFrameSetup, onInstall = CompleteSetup }) then
             M.ShowStatusFeedback(Tr("Suite setup unavailable"), "danger", 3)
             return
         end
-        setupRequested = false
-        InvalidateHomeCache()
-        CloseMenu()
-        return
+    else
+        if choice.name and ApplySetupPreset(choice) ~= true then
+            M.ShowStatusFeedback(Tr("Import failed."), "danger", 3)
+            return
+        end
+        CompleteSetup()
+        if withSuite and not link.ContinueSetup(M.OpenUnitFrameSetup, choice.key) then
+            M.ShowStatusFeedback(Tr("Suite setup unavailable"), "danger", 3)
+            return
+        end
     end
     setupRequested = false
-    InvalidateHome()
+    if withSuite then
+        InvalidateHomeCache()
+        CloseMenu()
+    else
+        InvalidateHome()
+    end
 end
 
 local function LeaveUnitFrameSetup()
-    setupRequested, chosenPreset = false, "current"
+    setupRequested, chosenPreset, suggested = false, nil, false
     local firstLoad = Lifecycle()
     if firstLoad and not firstLoad:IsTerminal() then CallLifecycle(firstLoad, "Dismiss", "full_settings") end
     InvalidateHome()
@@ -603,7 +641,7 @@ local function BuildUnitFrameSetup(ctx)
     local scene = T.Panel(ctx.wrapper, nil, T.colors.panel2, T.colors.borderSoft)
     scene:SetPoint("TOP", ctx.wrapper, "TOP", 0, -18)
     scene:SetWidth(width)
-    local withSuite = MSUF.SuiteLink.CanContinueSetup()
+    local choices, withSuite = SetupChoices()
     Text(scene, T, "GameFontNormalLarge", "Unitframes", T.colors.text, "TOPLEFT", 20, -18, width - 98, "LEFT")
     if withSuite then
         Text(scene, T, "GameFontHighlightSmall", "1 / 2", T.colors.muted, "TOPRIGHT", -20, -23, 58, "RIGHT")
@@ -612,10 +650,9 @@ local function BuildUnitFrameSetup(ctx)
         T.colors.muted, "TOPLEFT", 20, -54, width - 40, "LEFT")
     local y = -64 - max(18, body:GetStringHeight() or 18)
     scene._msuf2ContentX, scene._msuf2CursorY = 20, y
-    local choices = SetupChoices()
     local picker = W.Dropdown(scene, "Preset", choices, min(360, width - 40))
     picker:SetValue(chosenPreset)
-    picker:SetOnValueChanged(function(value) chosenPreset = value end)
+    picker:SetOnValueChanged(function(value) chosenPreset, suggested = value, false end)
 
     y = y - 54
     local hint = Text(scene, T, "GameFontHighlightSmall", "Presets are saved as new profiles.",
@@ -632,7 +669,7 @@ local function BuildUnitFrameSetup(ctx)
         LeaveUnitFrameSetup, "setup_leave")
     local nextButton = CreateFooterButton(scene, T, withSuite and "Continue to Suite" or "Done",
         "TOPRIGHT", width / 2 - 20, y - 86, min(270, width - 40),
-        function() ContinueUnitFrameSetup(choices) end, "setup_continue")
+        function() ContinueUnitFrameSetup(choices, withSuite) end, "setup_continue")
     nextButton:SetHeight(32)
     if T.ApplyNeonEdge then T.ApplyNeonEdge(nextButton, "ambient", { variant = "card" }) end
     local height = -y + 136
