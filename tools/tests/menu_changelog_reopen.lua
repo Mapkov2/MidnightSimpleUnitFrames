@@ -260,3 +260,166 @@ M.suiteChangelogSelectedVersion = "Suite older"
 assert(M.SelectPage("changelog"))
 button:Click()
 assert(M.suiteChangelogSelectedVersion == "Suite latest", "toolbar did not reopen the newest Suite notes without currentVersion")
+
+-- Reproduce the point where real SavedVariables replace the temporary defaults.
+-- A long-standing account can still have installKind = fresh from its first run.
+local function ReleaseWorld(saved, version, locale)
+    return dofile(root .. "/tools/tests/menu_core_world.lua").Open(root, arg[2] or "Mainline", {
+        open = false, clientScriptBindings = true, locale = locale or "deDE",
+        beforeOptions = function(world)
+            world.core.GetAddonVersion = function() return version or "7.1-beta4" end
+            world:LoadSavedVariables("MidnightSimpleUnitFrames", saved and { MSUF_GlobalDB = saved })
+        end,
+    })
+end
+local function Account()
+    return { profiles = { Default = { _msufProfileSchema = 600, general = {} } }, global = {
+        firstLoad6 = { revision = 1, status = "completed", installKind = "fresh", firstSeenVersion = "7.06.1" },
+    } }
+end
+local function CheckUpdates()
+    local fresh = ReleaseWorld()
+    local globals = fresh.env.MSUF_GlobalDB.global
+    assert(globals.updateHighlights71 == "baseline", "a fresh install must opt out even before loading Options")
+    fresh.core.FirstLoad6:Complete("defaults")
+    local nextLogin = Account()
+    nextLogin.global = globals
+    local second = ReleaseWorld(nextLogin, "7.10")
+    assert(second.M.Open())
+    second:RunTimers()
+    assert(not second.M.updateHighlightsPopup, "factory profile turned into an upgrade on relog")
+    assert(second.M.OpenSeeNewFeatures() and not second.M.cache.changelog.releaseHighlights, "new install saw upgrade highlights")
+    local saved = Account()
+    local existing = ReleaseWorld(saved)
+    local menu = existing.M
+    assert(saved.global.updateHighlights71 == "pending", "old first-run kind hid an existing profile")
+    assert(menu.Open("profiles"))
+    existing:RunTimers()
+    assert(menu.activeKey == "profiles" and saved.global.updateHighlights71 == "pending", "deep link consumed an upgrade")
+    menu.BuildPageEntry("home", true)
+    assert(saved.global.updateHighlights71 == "pending", "hidden build consumed an upgrade")
+    assert(menu.Open())
+    existing:RunTimers()
+    local card = assert(menu.updateHighlightsPopup, "missing 7.1 popup")
+    local veil = card:GetParent()
+    assert(veil:IsShown() and card:IsVisible() and saved.global.updateHighlights71 == "seen")
+    assert(veil:GetParent() == existing.env.UIParent and not menu.cache.home.releaseHighlights, "inline dashboard card")
+    assert(card.title:GetText() == menu.Tr("New in MSUF 7.1") and card.title:GetText() ~= "New in MSUF 7.1")
+    assert(#card.rows == 3, "missing Core-only HP preview")
+    local MW = dofile(root .. "/tools/tests/menu_core_world.lua")
+    local sample = card.rows[3].art
+    local layers = assert(sample._msufTexLayers)
+    local sweep = assert(layers[2].motion)
+    assert(layers[1].tex:GetTexture():find("WayfarerPlaque.tga", 1, true))
+    assert(sweep.style == "SWEEP" and sweep.region == sample.hpBar:GetStatusBarTexture())
+    assert(sweep.group:IsPlaying() and not layers[2]:GetScript("OnUpdate"))
+    MW.FireScript(layers[2], "OnHide")
+    assert(not sweep.group:IsPlaying(), "hidden preview kept animating")
+    MW.FireScript(layers[2], "OnShow")
+    assert(sweep.group:IsPlaying(), "visible preview did not start")
+    local profile = existing.env.MSUF_DB.player
+    local enabled, motion = profile.texLayer2Enabled, profile.texLayer2Motion
+    local original = existing.env.MSUF_DB.player.healthTenths
+    for i, buttonRow in ipairs(card.rows) do
+        -- Exercise every exit on the same popup fixture. Each click must dismiss it.
+        veil:Show()
+        if i == 2 then menu.SetMenuStateValue("gfScope", "raid") end
+        buttonRow:Click()
+        existing:RunTimers()
+        local link = buttonRow.releaseLink
+        local record = menu.RuntimeControlCatalog.Get(link.controlId)
+        assert(not veil:IsShown(), "feature click left the popup open")
+        assert(menu.activeKey == link.pageKey and record and record.widget:IsVisible(), "unreachable " .. link.controlId)
+        if i == 2 then assert(menu.GroupPage.CurrentScope() == "party", "party spacing opened the wrong scope") end
+        if i == 3 then
+            assert(menu.unitTexLayerSlot.player == 2 and menu.unitTexLayerTab.player == "setup", "link to disabled motion")
+            assert(profile.texLayer2Enabled == enabled and profile.texLayer2Motion == motion, "demo applied a layer")
+        end
+        assert(menu.SelectPage("home"))
+        existing:RunTimers()
+        assert(not veil:IsShown() and not menu.cache.home.releaseHighlights, "Back resurfaced update highlights")
+    end
+    assert(original == existing.env.MSUF_DB.player.healthTenths, "navigation changed a setting")
+    for _, exitButton in ipairs({ card.done, card.dismiss, veil }) do
+        veil:Show()
+        exitButton:Click()
+        assert(not veil:IsShown() and menu.frame:IsShown() and menu.activeKey == "home", "close changed menu state")
+    end
+    veil:Show()
+    assert(menu.Open("profiles") and not veil:IsShown() and menu.activeKey == "profiles", "deep link hidden behind popup")
+    veil:Show()
+    MW.FireScript(veil, "OnKeyDown", "W")
+    assert(veil:IsShown(), "ordinary key closed the popup")
+    MW.FireScript(veil, "OnKeyDown", "ESCAPE")
+    assert(not veil:IsShown() and menu.frame:IsShown(), "Escape should close only the popup")
+    veil:Show()
+    card.allChanges:Click()
+    existing:RunTimers()
+    assert(not veil:IsShown() and menu.activeKey == "changelog" and menu.changelogSource == "msuf")
+    assert(not menu.cache.changelog.releaseHighlights and menu.scrollFrame:GetVerticalScroll() == 0, "inline release card")
+    assert(menu.SelectPage("home") and menu.OpenSeeNewFeatures())
+    assert(not veil:IsShown(), "ordinary toolbar action repeated the popup")
+    local again = ReleaseWorld(saved, "7.10")
+    assert(again.M.Open())
+    again:RunTimers()
+    assert(not again.M.updateHighlightsPopup, "another 7.1 build replayed the same upgrade")
+    assert(again.M.OpenSeeNewFeatures() and not again.M.cache.changelog.releaseHighlights, "permanent release card")
+    local release = existing.env.MSUF_FullChangelog
+    if release.currentVersion == "7.1-beta3" then
+        local beta2, beta3 = release.entries[2], release.entries[1]
+        assert(beta2.version == "7.1-beta2" and release.previousVersion == "7.06.1", "cumulative beta or stable base missing")
+        for _, entry in ipairs({ beta2, beta3 }) do
+            for _, section in ipairs(entry.sections) do
+                for _, bullet in ipairs(section.bullets) do
+                    local originalText = menu.GetChangelogBullet(bullet)
+                    assert(menu.Tr(originalText) ~= originalText, "untranslated 7.1 note: " .. originalText)
+                end
+            end
+        end
+    end
+    local direct = ReleaseWorld(Account(), "7.10")
+    assert(direct.M.Open("changelog"))
+    direct:RunTimers()
+    assert(not direct.M.updateHighlightsPopup, "intercepted changelog link")
+    local width = 420
+    direct.M.GetContentMetrics = function() return width, 500 end
+    direct.M.ApplyScrollMetrics()
+    direct.M.SelectPage("changelog")
+    direct:RunTimers()
+    assert(not direct.M.cache.changelog.releaseHighlights, "narrow notes regained release card")
+    local setup = direct.M.IsUnitFrameSetupActive
+    direct.M.IsUnitFrameSetupActive = function() return true end
+    assert(direct.M.Open("home") and not direct.M.updateHighlightsPopup, "intercepted active setup")
+    direct.M.IsUnitFrameSetupActive = setup
+    direct.env.MSUF_DB.general.reduceMotion = true
+    direct.env.MSUF_DB.player.texLayer2Enabled = true
+    direct.M.sessionLastPage = "profiles"
+    assert(direct.M.Open())
+    assert(direct.M.activeKey == "profiles" and direct.M.updateHighlightsPopup, "popup replaced last page")
+    local reduced = direct.M.updateHighlightsPopup.rows[3].art._msufTexLayers
+    assert(reduced[1] and not reduced[2], "reduced motion should show the static plaque alone")
+    direct.M.updateHighlightsPopup.rows[3]:Click()
+    direct:RunTimers()
+    assert(direct.M.activeKey == "uf_player" and direct.M.unitTexLayerSlot.player == 2
+        and direct.M.unitTexLayerTab.player == "motion", "enabled layer missed the HP animation picker")
+    local bare = Account()
+    bare.global = {}
+    local upgrade = ReleaseWorld(bare, "7.10")
+    assert(upgrade.M.Open())
+    upgrade:RunTimers()
+    local oldCard = assert(upgrade.M.updateHighlightsPopup, "6.0 onboarding blocked an existing account")
+    assert(oldCard:GetParent():IsShown())
+    local win = upgrade.M.frame
+    MW.FireVisibilityScripts(win)
+    upgrade.M.HideSlashMenuAndMinibar(win)
+    upgrade:RunTimers()
+    assert(upgrade.M.Open())
+    upgrade:RunTimers()
+    assert(not oldCard:GetParent():IsShown() and upgrade.M.updateHighlightsPopup == oldCard, "popup repeated on reopen")
+    upgrade.core.UpgradeHighlights:ResetCurrent()
+    assert(upgrade.core.UpgradeHighlights:ShouldShow(), "explicit legacy replay unavailable")
+    local older = Account()
+    ReleaseWorld(older, "7.06.1")
+    assert(older.global.updateHighlights71 == nil, "7.1 activated on a different release")
+end
+CheckUpdates()

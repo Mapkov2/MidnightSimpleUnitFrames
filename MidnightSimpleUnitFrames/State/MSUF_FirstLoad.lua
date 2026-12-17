@@ -321,6 +321,32 @@ local function SettleProfileCheck()
     globalDB.global.profileCheck70 = { status = installEvidence.pre70Account and "pending" or "baseline" }
 end
 
+-- Decide before a clean install creates its first profile, even when Options
+-- never opens. firstLoad6.installKind describes the original installation,
+-- not the account arriving at this update. All 7.1 builds share one receipt.
+local function IsUpdate71()
+    -- As in VersionCheck, the minor is decimal: 7.1-beta3 becomes 7.10.
+    local minor = AddonVersion():match("^7%.(%d+)")
+    return minor == "1" or minor == "10" or minor == "100"
+end
+local function SettleUpdateHighlights()
+    local store = globalDB.global
+    if store.updateHighlights71 ~= nil or not IsUpdate71() then return end
+    -- An archived pre-6 profile alone cannot be used by the current menu.
+    local existing = installEvidence.hasProfile and not installEvidence.legacyProfile
+    store.updateHighlights71 = existing and "pending" or "baseline"
+    if not existing then return end
+    -- A valid profile without a first-run record must not get an old welcome
+    -- in front of this update. Leave active setup and explicit replays alone.
+    if state.installKind == "upgrade" and state.status == "pending" and state.installReason ~= "debug_forced_upgrade" then
+        state.status, state.step = "completed", "existing_profile"
+        state.completedAt = Now()
+    end
+    local tours = store.upgradeHighlights
+    local old = type(tours) == "table" and type(tours.releases) == "table" and tours.releases["6.0"]
+    if type(old) ~= "table" or old.status == "pending" then MSUF.UpgradeHighlights:BaselineKnownReleases() end
+end
+
 -- Settles on the addon's ADDON_LOADED in game (loadedNow). A caller that asks
 -- for the lifecycle before that event (a harness without it) gets a lifecycle
 -- from what existed when this file ran; the event, when it comes, settles again
@@ -355,10 +381,12 @@ local function SettleSavedVariables(loadedNow)
     ArchivePre6Profiles()
     SettleLifecycleState()
     SettleProfileCheck()
+    if loadedNow then SettleUpdateHighlights() end
 end
 
 local FirstLoad = MSUF.FirstLoad6 or {}
 MSUF.FirstLoad6 = FirstLoad
+FirstLoad.IsUpdate71 = IsUpdate71
 function FirstLoad.SettleSavedVariables(loadedNow)
     SettleSavedVariables(loadedNow)
     -- The legacy value remains private install/migration evidence. Consumers

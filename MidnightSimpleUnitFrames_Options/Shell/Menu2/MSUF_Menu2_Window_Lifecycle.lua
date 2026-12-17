@@ -297,6 +297,8 @@ function M.Open(pageKey)
     EnsurePersistentMenuState()
     M.ApplyLocaleSelection()
     local f = BuildWindow()
+    -- A new explicit route must not navigate behind the update popup.
+    if pageKey and M.updateHighlightsPopup then M.updateHighlightsPopup:Dismiss() end
     if not f:IsShown() then M.resumeUnitFrameSetupOnImport = nil end
     if M.minimizedBar and M.minimizedBar.Hide then M.minimizedBar:Hide() end
     f._msuf2Minimized = nil
@@ -323,6 +325,7 @@ function M.Open(pageKey)
         end
     end
     M.SelectPage(pageKey or M.sessionLastPage or "home")
+    if pageKey == nil or pageKey == "home" then M.ShowUpdateHighlights(f) end
     RaiseForeverPadCursor()
     return true
 end

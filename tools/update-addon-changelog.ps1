@@ -419,7 +419,8 @@ function Write-ChangelogLua {
     $previousVersionValue = if (-not [string]::IsNullOrWhiteSpace($PreviousVersionOverride)) {
         Convert-ToAsciiText $PreviousVersionOverride
     } elseif ($currentVersionIsPrerelease -and $Entries.Count -gt 1) {
-        $Entries[1].version
+        $previousStable = $Entries | Select-Object -Skip 1 | Where-Object { $_.version -match '^\d+(?:\.\d+)*$' } | Select-Object -First 1
+        if ($previousStable) { $previousStable.version } else { $Entries[1].version }
     } elseif ($Entries.Count -gt 1) {
         $Entries[$Entries.Count - 1].version
     } else {
@@ -556,7 +557,10 @@ if (-not [string]::IsNullOrWhiteSpace($effectiveFullOutputPath)) {
     }
     $allSelected = @()
     for ($i = $startIndex; $i -le $fullEndIndex; $i++) {
-        if ($i -eq $startIndex -or (Normalize-VersionKey $releases[$i].version) -match '^\d+(?:x\d+)*$') {
+        # Beta 2 includes Beta 1. Keep the 7.1 update history accessible when
+        # a later beta carries only fixes. Leave the compact stable range intact.
+        if ($i -eq $startIndex -or $releases[$i].version -match '^7\.1-beta[0-9]+$' -or
+            (Normalize-VersionKey $releases[$i].version) -match '^\d+(?:x\d+)*$') {
             $allSelected += $releases[$i]
         }
     }
