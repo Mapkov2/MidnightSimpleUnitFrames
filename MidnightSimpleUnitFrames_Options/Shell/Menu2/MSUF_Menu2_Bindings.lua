@@ -323,13 +323,14 @@ function M.RequestRefresh(ctx, reason)
     end
     local entry = ResolveRefreshEntry(ctx)
     if entry then
-        if TaskPending(entry._msuf2RefreshQueued) then return true end
         M.MarkMenuDataDirty(reason or "request-refresh")
+        if TaskPending(entry._msuf2RefreshQueued) then return true end
         -- Refreshers are entry-local and de-duplicated, so rebuilding one page does not force
         -- all Menu2 controls to resync.
         entry._msuf2RefreshQueued = MenuTimer.After(MENU_REFRESH_DELAY, function()
             entry._msuf2RefreshQueued = nil
-            if entry._msuf2Invalidated then return end
+            -- A page switch can beat the timer. Its dirty revision still refreshes it on return.
+            if entry._msuf2Invalidated or not MenuShown() or entry ~= ResolveRefreshEntry() then return end
             M.RunEntryRefreshers(entry)
         end)
         return true

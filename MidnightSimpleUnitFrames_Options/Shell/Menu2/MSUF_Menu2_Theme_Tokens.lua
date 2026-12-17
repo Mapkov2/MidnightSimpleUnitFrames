@@ -43,6 +43,8 @@ T.media = T.media or {
     historyUndo = ADDON_PATH .. "Media\\msuf_history_undo_red.png",
     historyRedo = ADDON_PATH .. "Media\\msuf_history_redo_green.png",
 }
+-- Keep the history pill round even when the Classic preset bevels ordinary buttons.
+T.media.historyPill = T.media.superellipse
 T.media.checkBoxFill = T.media.checkBoxFill or ADDON_PATH .. "Media\\msuf_checkbox_fill.tga"
 T.media.checkBoxEdge = T.media.checkBoxEdge or ADDON_PATH .. "Media\\msuf_checkbox_edge.tga"
 T.media.checkTickMedium = T.media.checkTickMedium or ADDON_PATH .. "Media\\msuf_check_tick_medium.tga"

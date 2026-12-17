@@ -27,11 +27,10 @@ T.Space = SharedUI.Space
 -- pill's track is drawn 20 high inside it); input: dropdown, segment, edit box and the steppers of a value field;
 -- compact: tools on the preview side, in section headers, beside a row's title, under a customized row and in the lines of a
 -- spell list; mini: steppers and glyph buttons of the preview bar and the gear beside a row's title; link: a reason link, a line
--- of small text that can be clicked. A - and + beside a value field are part of that field and as tall as it. Two sizes stand
--- apart, and their controls name them (_msuf2HeightRole): buttonHero, the entry actions of a head card (Profiles head, first
--- setup); toolbar, the page back and forward arrows of the status line, a 22 square around the chevron (the click target is larger).
+-- of small text that can be clicked. A - and + beside a value field are part of that field and as tall as it.
+-- buttonHero is for head card actions (Profiles, first setup); toolbar is the height of the Back/Forward pill.
 T.controlHeights = { switch = 28, switchTrack = 20, switchList = 16, slider = 24, input = 26, inputCompact = 18, tab = 24,
-    button = 24, buttonCompact = 20, buttonMini = 18, swatch = 18, link = 16, buttonHero = 32, toolbar = 22 }
+    button = 24, buttonCompact = 20, buttonMini = 18, swatch = 18, link = 16, buttonHero = 32, toolbar = 24 }
 -- The inspector's setting rows. A single-line row (switch, color, button) is one control line; a titled row is its title (one
 -- text line) with its field fieldTop under the title's top. A row's content stands `pad` inside its frame, above and below, and
 -- two frames stand `gap` apart, so the content of two rows is spacing.sm apart. inset: a row's x in its scroll area; indent: a

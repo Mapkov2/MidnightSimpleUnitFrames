@@ -133,7 +133,9 @@ local function CheckBarLook(ui)
     assert(mode.buttons[4]._msuf2Active and mode.buttons[4]._msuf2Label:GetText() == M.Tr("Gradient")
         and not mode._msuf2SelectionMotions, "the inspector selection obscures its caption")
     -- Choices too wide for their row are offered in a dropdown field that writes through the same segment.
-    local fits = mode:GetWidth()
+    -- With six choices the regular inspector can already be too narrow.
+    -- Exercise both layouts with explicit narrow and wide rows.
+    local fits = 840
     mode:SetWidth(60)
     World.FireScript(mode, "OnSizeChanged", 60, 26)
     local face = assert(mode._msuf2DropdownFace, "a segment too narrow for its choices has no dropdown")

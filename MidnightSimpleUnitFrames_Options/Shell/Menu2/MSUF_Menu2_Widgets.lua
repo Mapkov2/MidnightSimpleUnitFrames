@@ -161,6 +161,16 @@ local function AccordionOpenHighlightSetColors(self, fromColor, toColor)
     local tr, tg, tb, ta = toColor[1], toColor[2], toColor[3], toColor[4] or 1
     local backdrop = ThemeColor("panel2", { 0.055, 0.098, 0.161, 1 })
     local title = ThemeColor("text", { 0.933, 0.957, 1, 1 })
+    -- Hover and disclosure repaint the same gradient repeatedly. Tokens can
+    -- change in place, so compare the colour components, including contrast inputs.
+    if self.fr == fr and self.fg == fg and self.fb == fb and self.fa == fa
+        and self.tr == tr and self.tg == tg and self.tb == tb and self.ta == ta
+        and self.br == backdrop[1] and self.bg == backdrop[2] and self.bb == backdrop[3]
+        and self.lr == title[1] and self.lg == title[2] and self.lb == title[3] then return end
+    self.fr, self.fg, self.fb, self.fa = fr, fg, fb, fa
+    self.tr, self.tg, self.tb, self.ta = tr, tg, tb, ta
+    self.br, self.bg, self.bb = backdrop[1], backdrop[2], backdrop[3]
+    self.lr, self.lg, self.lb = title[1], title[2], title[3]
     local textLuminance = AccordionLuminance(title[1], title[2], title[3])
     local fromTone = AccordionReadableTone(fr, fg, fb, fa, backdrop, textLuminance)
     local toTone = AccordionReadableTone(tr, tg, tb, ta, backdrop, textLuminance)
@@ -185,8 +195,27 @@ local function AccordionOpenHighlightSetColors(self, fromColor, toColor)
     SetAccordionHighlightSide(self.leftCorners, self.left, safeFrom)
     SetAccordionHighlightSide(self.rightCorners, self.right, safeTo)
 end
+local function AccordionProgress(self, value)
+    if self.progress == value then return end
+    local radius, header = ACCORDION_OPEN_CORNER_SIZE, self.header
+    if value == 0 or value == 1 then
+        self.middle:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", -radius, 0)
+    else
+        local span = max(0.01, (header:GetWidth() - 2 * radius) * value)
+        self.middle:SetPoint("BOTTOMRIGHT", header, "BOTTOMLEFT", radius + span, 0)
+    end
+    if (self.progress or 0) == 0 or value == 0 then self:SetShown(value > 0) end
+    self.progress = value
+end
 local function CreateAccordionOpenHighlight(header, fromColor, toColor)
     local regions = CreateAccordionRoundedRegions(header, "BACKGROUND", 1)
+    -- The right cap follows the middle texture. Only one anchor moves per tick.
+    local radius = ACCORDION_OPEN_CORNER_SIZE
+    regions.right:SetPoint("TOPRIGHT", regions.middle, "TOPRIGHT", radius, -radius)
+    regions.right:SetPoint("BOTTOMRIGHT", regions.middle, "BOTTOMRIGHT", radius, radius)
+    regions.rightCorners[1]:SetPoint("TOPRIGHT", regions.middle, "TOPRIGHT", radius, 0)
+    regions.rightCorners[2]:SetPoint("BOTTOMRIGHT", regions.middle, "BOTTOMRIGHT", radius, 0)
+    regions.header, regions.SetProgress = header, AccordionProgress
     regions.SetColors = AccordionOpenHighlightSetColors
     regions:SetColors(fromColor, toColor)
     regions:SetShown(false)

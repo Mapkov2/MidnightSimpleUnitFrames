@@ -55,6 +55,17 @@ Settle()
 assert(M.Open("opt_misc"))
 Settle()
 assert(refreshes == 2, "reopen reused stale data")
+-- A delayed update must not run a page's refreshers after the user has left it.
+M.RequestRefresh(nil, "leave-before-refresh")
+Click("home")
+assert(refreshes == 2, "the previous page repainted in the background")
+Click("opt_misc")
+assert(refreshes == 3, "the skipped refresh did not run on return")
+M.RequestRefresh(nil, "first-change")
+M.RunEntryRefreshers(entry, { force = true })
+M.RequestRefresh(nil, "second-change")
+Settle()
+assert(refreshes == 5, "a second change was lost behind an immediate refresh")
 local metrics = M.GetContentMetrics
 local width, height = metrics()
 M.GetContentMetrics = function() return width + 64, height end
@@ -291,6 +302,67 @@ do
     Settle()
     assert(selection.selected == choices[2] and Outline(surface, true) == movingOutline, "tab switch replaced the outline")
     Outline(choices[2], false)
+    -- An unchanged layout or binding refresh must not restart or finish a moving tab.
+    local revision = choices[2]._msuf2VisualRev
+    tabs:SetValue("look")
+    assert(revision == choices[2]._msuf2VisualRev, "an unchanged segment repainted the selected button")
+    theme.ReducedMotionEnabled = function() return false end
+    tabs:SetValue("general")
+    local driver = selection.driver
+    M.Widgets.RefreshSelectionMotion(tabs, true)
+    assert(driver:GetScript("OnUpdate"), "a repeated layout snapped the tab selection")
+    Settle()
+
+    -- Editor headers paint the picture accent on the same moving surface.
+    choices[1]._msuf2Picture, choices[2]._msuf2Picture = true, true
+    choices[1]:SetActive(true)
+    local ring = assert(surface._msuf2Ring, "missing editor tab ring")
+    tabs:SetValue("look")
+    assert(surface._msuf2Ring == ring and not choices[2]._msuf2HighlightMotion, "two animations on one tab")
+    assert(ring:GetFrameLevel() < choices[2]._msuf2Label:GetParent():GetFrameLevel(), "ring covers the label")
+    Settle()
+
+    -- The inspector clips its row. The selection must stay below its own caption.
+    local segment = M.Widgets.Segment(owner, "Mode", tabs.values, 196, { staticSelection = true })
+    local left, right = segment.buttons[1], segment.buttons[2]
+    segment:SetValue("general")
+    assert(not left._msuf2HighlightMotion, "the initial selection animated")
+    segment:SetValue("look")
+    local function Step(button, seconds)
+        local motion = assert(button._msuf2HighlightMotion, "missing local selection motion")
+        motion:GetScript("OnUpdate")(motion, seconds)
+        return motion.channels[1].value
+    end
+    local old, new = Step(left, 0.02), Step(right, 0.02)
+    assert(old > 0 and new > 0 and math.abs(old + new - 1) < 0.001, "selection did not drain and fill together")
+    assert(left._msuf2Label:GetParent() == left and not segment._msuf2SelectionMotions, "local motion covered a label")
+    segment:SetValue("general")
+    assert(right._msuf2HighlightMotion.channels[1].value == new, "a reversal jumped")
+    theme.ReducedMotionEnabled = function() return true end
+    assert(Step(right, 0.01) == 0 and Step(left, 0.01) == 1, "reduced motion left a partial selection")
+    assert(not left._msuf2HighlightMotion:GetScript("OnUpdate"), "idle selection kept ticking")
+    theme.ReducedMotionEnabled = function() return false end
+    -- The glass atlas has a translucent center over a solid rim. Lighting
+    -- the whole rim early would cover the incoming sweep.
+    local atlas, alpha = theme.classicAtlas, theme.colors.pillActive[4]
+    theme.classicAtlas, theme.colors.pillActive[4] = true, 0.64
+    segment:SetValue("look")
+    Outline(right, false)
+    local fill = right._msuf2SelectionSweep.colorTexture
+    assert(fill[1] > theme.colors.pillActive[1], "the sweep lost the atlas rim under its glass fill")
+    theme.StopAllMenuAnimations()
+    Outline(right, true)
+    theme.classicAtlas, theme.colors.pillActive[4] = atlas, alpha
+    local previous, activeSurface = skin.Button
+    skin.Button = function(button, active)
+        if button == left then activeSurface = active end
+        return true
+    end
+    segment:SetValue("general")
+    assert(not activeSurface, "skin lit the entire button during the sweep")
+    theme.StopAllMenuAnimations()
+    assert(activeSurface, "skin did not take over at rest")
+    skin.Button = previous
     local menuScale, uiScale = mw.win:GetScale(), mw.env.UIParent:GetScale()
     mw.win:SetScale(0.57)
     mw.env.UIParent:SetScale(0.48)
@@ -327,6 +399,8 @@ do
             "section and chevron must use the same native 150 ms disclosure")
         Tick(driver, 0.25)
     end
+    local glow = assert(section.headerOpenHighlight)
+    assert(glow.progress == 0.75, "the section highlight did not follow its disclosure")
     local visibleHeight, angle = height.channels[1].value, arrow.channels[1].value
     section.contentHeight = section.contentHeight * 2
     section.builder:RelayoutCollapsibles()
@@ -338,12 +412,14 @@ do
         "rapid collapse must begin at the rendered position")
     Tick(height, 0.5)
     Tick(arrow, 0.5)
+    assert(glow.progress == 0.375, "closing section restarted the fill")
     assert(height.channels[1].value == visibleHeight * 0.5 and arrow.channels[1].value == angle * 0.5,
         "height and chevron progress diverged")
     M.Theme.ReducedMotionEnabled = function() return true end
     Tick(height, 0)
     assert(not height:GetScript("OnUpdate") and not arrow:GetScript("OnUpdate") and not section.body:IsShown(),
         "reduced motion must settle the geometry and arrow")
+    assert(glow.progress == 0, "a stopped section kept its highlight")
     M.Theme.ReducedMotionEnabled = reduced
 end
 print("menu_navigation_repaint_smoke: ok " .. flavor)

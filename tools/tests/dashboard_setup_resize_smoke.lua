@@ -202,6 +202,11 @@ width = 1480
 M.SetMenuStateValue("dashboardScalingOpen", true)
 M.SetMenuStateValue("dashboardChangelogOpen", true)
 local wide = SelectHome(true)
+do
+    local card = wide.wrapper._msuf2DashboardState.cards.dashboardChangelogOpen
+    local _, glow = debug.getupvalue(card.frame._msuf2DisclosureProgress, 1)
+    assert(card.open and glow.progress == 1 and glow.middle:IsShown(), "saved-open Changelog did not restore its fill")
+end
 width = 1040
 assert(SelectHome() == wide, "same width class must retain its Dashboard")
 CheckSearch()

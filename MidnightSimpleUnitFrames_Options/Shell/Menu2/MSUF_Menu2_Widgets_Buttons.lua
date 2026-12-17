@@ -327,7 +327,7 @@ do
     end
     local FOREGROUND_KEYS = { "_msuf2Label", "_msuf2NavIcon", "_msuf2NavArrow", "_msuf2NavOffBadge", "_msuf2NavTitleText" }
     local SURFACE_KEYS = { "_msuf2NavItem", "_msuf2NavPillVisualWidth", "_msuf2SegmentChoice", "_msuf2SolidPill",
-        "_msuf2Danger", "_msuf2Primary", "_msuf2Success", "_msuf2TopBg", "_msuf2TopBorder", "_msuf2TopText",
+        "_msuf2Picture", "_msuf2Danger", "_msuf2Primary", "_msuf2Success", "_msuf2TopBg", "_msuf2TopBorder", "_msuf2TopText",
         "_msuf2TopHoverBg", "_msuf2TopHoverBorder", "_msuf2TopActiveBg", "_msuf2TopActiveBorder", "_msuf2TopActiveText" }
     function W.RaiseSelectionText(button)
         local host = button._msuf2MotionForeground
@@ -375,6 +375,20 @@ do
         if button._msuf2TopBg then ApplyTopActionButtonVisual(surface)
         else surface:RefreshVisual() end
         surface._msuf2Label:Hide()
+        -- Editor tabs share the moving surface. Keep their accent on it so
+        -- switching scopes never animates two more frames over the same tab.
+        if driver.selection and button._msuf2Picture then
+            local ring = surface._msuf2Ring
+            if not ring then
+                ring = T.SelectionRing(surface, 0.13)
+                ring:SetFrameLevel(surface:GetFrameLevel())
+                surface._msuf2Ring = ring
+            end
+            ring:Paint()
+            ring:Show()
+        elseif surface._msuf2Ring then
+            surface._msuf2Ring:Hide()
+        end
     end
     local function PaintMotion(driver)
         -- A stale control driver rests under paint its owner already applied.
@@ -400,7 +414,9 @@ do
         driver.age = 0
         PaintMotion(driver)
     end
-    local function StopMotion(driver) SettleMotion(driver, driver.button ~= nil) end
+    local function StopMotion(driver)
+        if not driver.idle then SettleMotion(driver, driver.button ~= nil) end
+    end
     local function StepMotion(driver, elapsed)
         local selection = driver.selection
         if selection and (not selection.selected or not selection.selected._msuf2MotionSelected
@@ -604,6 +620,45 @@ do
         SyncSwitchChannels(driver, driver.owner, checked, snap)
         if snap then driver.dirty = nil else W.FinishControlMotion(driver) end
     end
+    -- Local fills stay in the button's own layers. A shared sliding frame would
+    -- cover artwork in picture tiles and cross clipped or recycled list rows.
+    local function PaintHighlight(driver)
+        if driver.idle then return end
+        local value = ColorValue(driver.channels[1])
+        local done = not driver:GetScript("OnUpdate")
+        driver.draw(driver.owner, value, done)
+        driver.idle = done
+    end
+    function W.HighlightMotion(owner, before, active, draw, immediate)
+        local driver = owner._msuf2HighlightMotion
+        local target = active and 1 or 0
+        -- A running driver already tracks visibility and reduced motion.
+        if driver and not driver.idle and not immediate and before ~= nil then
+            driver.age, driver.channels[1].target = 0, target
+            return
+        end
+        if immediate or before == nil or not MotionAllowed(owner) then
+            if driver and not driver.idle then
+                driver.channels[1].target = target
+                driver:Stop()
+            else
+                draw(owner, target, true)
+            end
+            return
+        end
+        if before == active then return end
+        if not driver then
+            driver = NewDriver(owner, PaintHighlight)
+            driver.owner, driver.draw, driver.rate, driver.duration = owner, draw, TAB_RATE, TAB_DURATION
+            driver.channels[1] = { value = 0, target = 0, velocity = 0 }
+            owner._msuf2HighlightMotion = driver
+        end
+        local channel = driver.channels[1]
+        channel.value, channel.velocity = before and 1 or 0, 0
+        driver.age, channel.target, driver.idle = 0, target, false
+        driver:SetScript("OnUpdate", StepMotion)
+        draw(owner, channel.value, false)
+    end
     local function PaintDisclosure(driver)
         driver.region:SetRotation(ColorValue(driver.channels[1]) * math.pi * 0.5)
     end
@@ -764,7 +819,9 @@ do
         -- The label stays above the sliding fill, whatever levels the bar's frames took since (a raised page header).
         local host, over = button._msuf2MotionForeground, driver.art:GetFrameLevel() + 1
         if host and host:GetFrameLevel() < over then host:SetFrameLevel(over) end
-        if changed or snap or restored or not selection.seeded then
+        -- Repeated layout notifications during a click must not finish the
+        -- spring. An actual resize, first reveal or reduced motion still snaps.
+        if changed or restored or not selection.seeded or (snap and T.ReducedMotionEnabled()) then
             StartMotion(driver, not restored and (snap or not selection.seeded))
         end
         selection.seeded = true

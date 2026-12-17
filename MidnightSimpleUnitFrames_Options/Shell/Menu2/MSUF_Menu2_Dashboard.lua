@@ -165,6 +165,14 @@ local function CreateDashboardAccordionTone(header, arrow)
     local headerActiveTo = { headerActiveDeep[1], headerActiveDeep[2], headerActiveDeep[3], 0.56 }
     local headerOpenHighlight = W.CreateAccordionOpenHighlight(header, headerActiveFrom, headerActiveTo)
     local PaintHeaderBorder = W.CreateAccordionBorder(header)
+    local function Progress(value)
+        if headerOpenHighlight.progress == value then return end
+        if not headerOpenHighlight.progress or (headerOpenHighlight.progress == 1) ~= (value == 1) then
+            headerBg:SetAlpha(value == 1 and 0 or 1)
+        end
+        headerOpenHighlight:SetProgress(value)
+    end
+    header:GetParent()._msuf2DisclosureProgress = Progress
     local function Refresh(open, hover)
         PaintHeaderBorder(open, hover)
         local headerSurface = ThemeColor("coreSurface", { 0.014, 0.038, 0.072, 1.00 })
@@ -174,8 +182,7 @@ local function CreateDashboardAccordionTone(header, arrow)
         headerActiveFrom[1], headerActiveFrom[2], headerActiveFrom[3] = headerActiveBlue[1], headerActiveBlue[2], headerActiveBlue[3]
         headerActiveTo[1], headerActiveTo[2], headerActiveTo[3] = headerActiveDeep[1], headerActiveDeep[2], headerActiveDeep[3]
         if headerOpenHighlight.SetColors then headerOpenHighlight:SetColors(headerActiveFrom, headerActiveTo) end
-        headerOpenHighlight:SetShown(open)
-        headerBg:SetAlpha(open and 0 or 1)
+        if not headerOpenHighlight.progress then Progress(open and 1 or 0) end
         T.ApplyCollapseVisual(arrow, nil, open, true)
         if open then arrow:SetVertexColor(1, 1, 1, 0.98) end
         local color = hover and headerRaised or headerSurface
@@ -392,7 +399,8 @@ local function BuildDashboardChangelog(parent, opts, ctx)
     local headerH = 44
     local contentTop = top - headerH - 12
     local bottom = opts.bottom or 72
-    local header, arrow, PaintHeaderTone, title = AccordionHead(parent, top, false, opts.title or "Changelog")
+    local open = msufEntries and M.dashboardChangelogOpen == true
+    local header, arrow, PaintHeaderTone, title = AccordionHead(parent, top, open, opts.title or "Changelog")
     title:SetPoint("RIGHT", header, "RIGHT", -94, 0)
     title:SetJustifyH("LEFT")
     local hint = T.Font(header, "GameFontDisableSmall", "", T.colors.muted, "caption")
@@ -407,7 +415,6 @@ local function BuildDashboardChangelog(parent, opts, ctx)
         parent._msuf2PaintDisclosure = PaintHeaderTone
         return
     end
-    local open = M.dashboardChangelogOpen == true
     RegisterDashboardControl(header, DashboardMeta("changelog.disclosure", "ephemeral", {
         help = "Shows or hides the bundled MSUF release notes.",
     }), opts.title or "Changelog", "button")
@@ -473,12 +480,13 @@ local function LayoutDashboardMotion(state, moving)
     for i = 1, #DISCLOSURE_KEYS do
         local card = state.cards[DISCLOSURE_KEYS[i]]
         local height = card.open and card.height or 42
+        local fraction = card.open and 1 or 0
         if moving and moving.card == card then
             height = max(42, min(card.height, moving.channels[1].value))
-            card.frame._msuf2DashboardArrow:SetRotation((height - 42) / (card.height - 42) * math.pi * 0.5)
-        else
-            card.frame._msuf2DashboardArrow:SetRotation(card.open and math.pi * 0.5 or 0)
+            fraction = (height - 42) / (card.height - 42)
         end
+        card.frame._msuf2DashboardArrow:SetRotation(fraction * math.pi * 0.5)
+        card.frame._msuf2DisclosureProgress(fraction)
         M.SetFrameHeightIfChanged(card.frame, height)
         AnchorCard(card.frame, state.root, state.x0, top)
         top = top - height - 10

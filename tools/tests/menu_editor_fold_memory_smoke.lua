@@ -170,6 +170,10 @@ local ui = Editor()
 -- The first open: the frame's Health part, in the Health bar home.
 assert(ui.inspectedKey == "Health" and ui.homeKey == "Health bar", "the first open shows " .. tostring(ui.homeKey))
 do
+    -- Health's preview tiles can push the disclosure outside the fixture's lazy viewport.
+    local previousHeight = ui.inspectorPanel:GetHeight()
+    ui.inspectorPanel:SetHeight(1600)
+    ui:Paint()
     local home = ui.homes.byKey["Health bar"]
     local open = Homes.OpenState(ui, home)
     local function ShiftClick()
@@ -189,9 +193,12 @@ do
     end
     ShiftClick()
     for _, section in ipairs(home.sections) do assert(not open[section.id], "Shift-click left " .. section.name .. " open") end
+    ui.inspectorPanel:SetHeight(previousHeight)
+    ui:Paint()
 end
 local state = OpenByHand(ui)
-assert(state:find("^Buffs | ") and state:find("Buffs/Buffs/Show only,", 1, true) and select(2, state:gsub(",", "")) == 1
+assert(ui.homes.byKey.Buffs.tabs[1].owner.byName["Show only"].open, "the main buff filter grid should always be open")
+assert(state:find("^Buffs | ") and not state:find("Buffs/Buffs/Show only", 1, true) and select(2, state:gsub(",", "")) == 0
     and select(2, state:gsub(" | ", "")) == 2, "the state " .. state)
 assert(not state:find(" | $"), "no section was opened by hand: " .. state)
 

@@ -214,6 +214,7 @@ function W.FocusCollapsibleSection(section, opts)
         if opts.flash ~= false then
             FlashCollapsibleHeader(entry)
         end
+        if opts.onFocus then opts.onFocus() end
     end
     -- Open sections still building one per frame move the target: scroll once they are done.
     local ctx = entry.builder and entry.builder.ctx
@@ -470,6 +471,11 @@ function PageBuilderStages.PaintAccordionMotion(driver)
     local entry = driver.entry
     if not entry._msuf2MotionActive then return end
     if not driver:GetScript("OnUpdate") then entry._msuf2MotionActive = nil end
+    local highlight = entry.headerOpenHighlight
+    if highlight then
+        highlight:SetProgress(driver.channels[2].value)
+        if not entry._msuf2MotionActive then entry.headerBg:SetAlpha(entry._msuf2OpenHighlightShown and 0 or 1) end
+    end
     entry.builder:RelayoutCollapsibles(entry._msuf2MotionActive and ACCORDION_MOTION_LAYOUT or nil)
 end
 function PageBuilderStages.PrepareAccordionMotion(entry, animated)
@@ -479,10 +485,12 @@ function PageBuilderStages.PrepareAccordionMotion(entry, animated)
             driver = W.CreateLayoutMotion(entry.outer, PageBuilderStages.PaintAccordionMotion)
             driver.entry = entry
             driver.channels[1] = { value = 0, velocity = 0, target = 0 }
+            driver.channels[2] = { value = 0, velocity = 0, target = 0 }
             entry._msuf2AccordionMotion = driver
         end
         if not entry._msuf2MotionActive then
             local channel = driver.channels[1]
+            driver.channels[2].value = entry._msuf2OpenHighlightShown and 1 or 0
             channel.value = max(0, entry.outer:GetHeight() - entry.headerHeight)
             channel.velocity = 0
         end
@@ -739,11 +747,15 @@ function PageBuilderStages.InstallHeaderTone(entry)
         local liveRaised = ThemeColor("coreRaised", { 0.026, 0.070, 0.110, 1.00 })
         local active = entry.open == true and entry.openHighlightEnabled == true
         local headerOpenHighlight = PageBuilderStages.PaintOpenHighlight(entry, active)
-        if entry._msuf2OpenHighlightShown ~= active then
-            entry._msuf2OpenHighlightShown = active
-            if headerOpenHighlight then headerOpenHighlight:SetShown(active) end
-            headerBg:SetAlpha(active and 0 or 1)
+        local target = active and 1 or 0
+        if entry._msuf2MotionActive then
+            entry._msuf2AccordionMotion.channels[2].target = target
+            if entry._msuf2OpenHighlightShown ~= active then headerBg:SetAlpha(1) end
+        elseif entry._msuf2OpenHighlightShown ~= active or (headerOpenHighlight and headerOpenHighlight.progress ~= target) then
+            if headerOpenHighlight then headerOpenHighlight:SetProgress(target) end
+            headerBg:SetAlpha(1 - target)
         end
+        entry._msuf2OpenHighlightShown = active
         if active then
             arrow:SetVertexColor(1, 1, 1, 0.98)
         elseif T.ApplyCollapseVisual then

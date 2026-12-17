@@ -166,18 +166,15 @@ ClickGroup("Bars")
 ui.listScroll:SetHeight(310)
 ui:Layout()
 end
--- Owner 2026-12-06: All frames has the same "Search this page" parts search as the unit scopes. The header with its All / On
--- filter and the search box show above the list there, and the search narrows the shared parts and clears again.
+-- Both lists have a local search. Only All frames has All / On filters above it.
 for _, scope in ipairs({ "player", "all frames" }) do
     SwitchScope(scope)
-    for name, widget in pairs({ title = ui.partsTitle, search = ui.search, all = ui.allFilter, on = ui.onFilter }) do
-        -- A unit frame's home list has nothing for the All and On filters to filter (UnitEditorHomes.ListChrome hides them), and
-        -- owner 2026-12-16 (approved picture): no search field of its own, the header search is the one search.
-        if ui.homes and name ~= "title" then assert(not widget:IsShown(), scope .. ": the home list shows its " .. name)
-        else assert(widget:IsShown(), scope .. ": the parts header lost its " .. name) end
-    end
-    local _, _, _, _, listY = ui.listScroll:GetPoint(1)
-    assert(listY and listY <= (ui.homes and -30 or -60), scope .. ": the list starts over the header at " .. tostring(listY))
+    assert(ui.partsTitle:IsShown() and ui.search:IsShown(), scope .. ": missing title or local search")
+    assert(ui.allFilter:IsShown() == (not ui.homes) and ui.onFilter:IsShown() == (not ui.homes), scope .. ": wrong filters")
+    local expected = ui.homes and M.TranslateText("Find in %s"):format(ui.partsTitle:GetText()) or M.TranslateText("Search this page")
+    assert(ui.searchHint:GetText() == expected, scope .. ": wrong search hint")
+    local _, _, _, _, fieldY = ui.search:GetPointByName("TOPLEFT")
+    assert(ui.listTop >= -fieldY + ui.search:GetHeight() + 8, scope .. ": the list overlaps the search field")
     local function Search(text)
         ui.search:SetText(text)
         World.FireScript(ui.search, "OnTextChanged", true)

@@ -62,13 +62,17 @@ function Shared.BindTab(selector, i, selectTab)
         tab._msuf2TabChevron = chevron
     end
     if tab._msuf2TabChevron then tab._msuf2TabChevron:SetShown(entry.choices ~= nil) end
+    local function Select(value)
+        M.Widgets.BeginSelectionMotion(selector, value)
+        selectTab(value)
+    end
     if entry.choices then
         M.AddTooltip(tab, M.Tr(entry.choices[1].text) .. " / " .. M.Tr(entry.choices[2].text))
         tab:SetScript("OnClick", function()
-            M.Widgets.OpenDropdown(tab, entry.choices, selector:GetValue(), selectTab)
+            M.Widgets.OpenDropdown(tab, entry.choices, selector:GetValue(), Select)
         end)
     else
-        tab:SetScript("OnClick", function() selectTab(entry.value) end)
+        tab:SetScript("OnClick", function() Select(entry.value) end)
         if entry.compactText then M.AddTooltip(tab, entry.text) end
     end
 end
@@ -89,7 +93,7 @@ function Shared.FoldLabel(button, any, room)
     end
     button:Show()
 end
-function Shared.LayoutWidth() return M.Theme.MeasureTabWidth(M.Tr("Layout"), 76) + 2 end
+function Shared.LayoutWidth() return M.Theme.MeasureTabWidth(M.Tr("Menu layout"), 76) + 2 end
 -- Older external editors use the original three choices and non-stacking columns. Keep their
 -- selection and geometry in sync without replacing the native editor's saved order.
 local LEGACY_ORDER = { settingsPreviewParts = "first", previewPartsSettings = "center", previewSettingsParts = "center" }
@@ -101,7 +105,7 @@ function Shared.PreviewFirst() return EditorOrder(true) == "center" end
 -- A full-width preview stays above its page unless the user explicitly docks it below.
 function Shared.DockBelow() return View().dockBelow == true end
 function Shared.LayoutButton(head, refresh, pair, dock, expanded)
-    local button = M.Widgets.RoleButton(head, M.Tr("Layout"), "normal", Shared.LayoutWidth(), 24)
+    local button = M.Widgets.RoleButton(head, M.Tr("Menu layout"), "normal", Shared.LayoutWidth(), 24)
     button._msuf2SkipHistoryCheckpoint = true
     button._msuf2DropdownPreferredWidth = 350
     button:SetScript("OnClick", function(self)

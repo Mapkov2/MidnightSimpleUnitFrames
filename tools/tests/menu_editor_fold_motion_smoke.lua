@@ -536,6 +536,110 @@ for _, entry in ipairs(ui.entries) do
 end
 assert(all > 25, "the opened Scale by raid size lost rows: " .. all)
 for id in pairs(Saved("Whole group")) do Saved("Whole group")[id] = nil end
+-- A normal click uses the same motion for headings with and without their own switch.
+local function CheckFold(id)
+    local header = Into(id)
+    assert(not header.entry.expanded, id .. " already open")
+    local before = #ui.entries
+    World.FireScript(header, "OnClick")
+    local fold = ui.sectionFold
+    assert(fold and fold.heading == id, ui.scope .. " snapped open " .. id)
+    Accordion(fold.driver, id)
+    Frame(fold.driver, 0.5, id)
+    local middle = ui.inspectorChild:GetHeight()
+    Settle()
+    assert(Section(id).entry.expanded and not fold.driver:GetScript("OnUpdate"), id .. " failed to settle open")
+    assert(ui.inspectorChild:GetHeight() > middle, id .. " skipped its intermediate height")
+    World.FireScript(Section(id), "OnClick")
+    Accordion(fold.driver, id)
+    Frame(fold.driver, 0.5, id)
+    Settle()
+    assert(not Section(id).entry.expanded and not fold.driver:GetScript("OnUpdate"), id .. " failed to settle closed")
+    assert(#ui.entries == before, id .. " left rows behind")
+end
+local function AuraFolds(editor)
+    ui = Sized(assert(editor))
+    for _, home in ipairs({ "Buffs", "Debuffs" }) do
+        Show(home)
+        for _, name in ipairs({ "Never show", "Cooldown", "Stack count", "Duration bar" }) do
+            local id = home .. "/" .. home .. "/" .. name
+            CheckFold(id)
+            Saved(home)[id] = nil
+        end
+        AtRest(ui.scope .. " " .. home)
+    end
+end
+AuraFolds(M.EditorPilot.Open("player"))
+AuraFolds(M.GroupEditor.Open("party"))
+-- Children can be separated from their parent by independent sections. Only the children fold with it.
+Show(HOME)
+do
+    local child = Id(HOME, "Saved bar style")
+    local sibling = Id(HOME, "Opacity")
+    ui.inspectorPanel:SetHeight(2200)
+    local function ShownHeader(id)
+        local frame = ui.currentRows.disclosures[id]
+        return frame and frame:IsShown()
+    end
+    local function Nested(parent, dependent, independent)
+        World.OpenSections(ui)
+        assert(Into(parent) and ShownHeader(dependent), "missing child " .. dependent)
+        World.FireScript(Into(parent), "OnClick")
+        local fold = ui.sectionFold
+        Frame(fold.driver, 0.001, parent)
+        assert(not ShownHeader(dependent), dependent .. " stays visible until its parent snaps shut")
+        if independent then assert(ShownHeader(independent), independent .. " folded with " .. parent) end
+        Settle()
+        World.FireScript(Into(parent), "OnClick")
+        assert(not ShownHeader(dependent), dependent .. " appeared before its parent opened")
+        Settle()
+        assert(ui.entries[At(dependent)].expanded, dependent .. " lost its open state")
+    end
+    local saved, was = Saved(HOME), {}
+    for id, value in pairs(saved) do was[id] = value end
+    Nested(OPENED, child, sibling)
+    Nested(SHARED, Id(HOME, "Absorbs"))
+    for id in pairs(saved) do saved[id] = was[id] end
+    ui.refreshEditorControls = true
+    ui:RefreshSelection()
+    ui.inspectorPanel:SetHeight(470)
+end
+-- The last group in the homes list uses the parts list's animation and scroll handling.
+ui = Sized(assert(M.EditorPilot.Open("player")))
+do
+    local function More()
+        for _, row in ipairs(ui.listRows) do
+            if row:IsShown() and row.hit.home and row.hit.home.fold then return row end
+        end
+        error("no More parts row")
+    end
+    ui.listScroll:SetHeight(1300)
+    Panels.List.Layout(ui.elementPanel)
+    local closed = ui.listChild:GetHeight()
+    World.FireScript(More(), "OnClick", "LeftButton")
+    local driver = assert(ui.listFold, "More parts snapped open").driver
+    Accordion(driver, "More parts")
+    Frame(driver, 0.5, "More parts")
+    local half = ui.listChild:GetHeight()
+    Settle()
+    assert(half > closed and half < ui.listChild:GetHeight(), "More parts skipped its intermediate height")
+    World.FireScript(More(), "OnClick", "LeftButton")
+    Frame(driver, 0.5, "More parts closing")
+    local member = More().hit.home.members[1]
+    assert(Homes.Open(ui, member.key))
+    Settle()
+    Panels.List.Layout(ui.elementPanel)
+    local row = ui.visibleByKey[member.key]
+    assert(row and row:IsShown() and ui.listChild:GetHeight() > half, "a closing group hid the selected home")
+    World.FireScript(More(), "OnClick", "LeftButton")
+    Settle()
+    assert(not driver:GetScript("OnUpdate") and Near(closed, ui.listChild:GetHeight()), "More parts kept its rows")
+    reduced = true
+    World.FireScript(More(), "OnClick", "LeftButton")
+    assert(not driver:GetScript("OnUpdate") and ui.listChild:GetHeight() > half, "More parts ignored reduced motion")
+    World.FireScript(More(), "OnClick", "LeftButton")
+    reduced = false
+end
 -- Every view of every home of every scope, as it first opens: its lead sections open, the rest folded while nothing of it is set,
 -- each section listed holds a row, no row is listed under a folded section, and every folding section takes the mouse and says
 -- what a click and a Shift-click do.

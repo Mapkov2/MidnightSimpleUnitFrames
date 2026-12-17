@@ -412,11 +412,11 @@ local function SetSkinnedSelectionCue(btn, active)
     cue.line:SetShown(not btn._msuf2SelectionMotion)
 end
 local function PaintSelectedButton(btn, fill, edge, textOnlyHover, selected)
-    local c, moving = T.colors, btn._msuf2SelectionMotion
+    local c, moving = T.colors, btn._msuf2SelectionMotion or btn._msuf2Filling
     local bg = moving and (btn._msuf2SolidPill and c.pillBaseSolid or c.pillBase) or c.pillActive
     local br = moving and c.pillEdge or c.pillEdgeActive
     if btn._msuf2SegmentChoice then
-        br = selected and c.navTextActive or c.pillEdge
+        br = selected and not btn._msuf2Filling and c.navTextActive or c.pillEdge
     end
     local tx = c.pillTextActive
     if textOnlyHover and not T._menuAccentLight then tx = c.navHeaderHover or tx end
@@ -465,7 +465,7 @@ local function AssignButtonRoleFlags(btn, role)
 end
 local function ButtonVisual(btn, active, hover)
     btn._msuf2VisualRev = (btn._msuf2VisualRev or 0) + 1
-    local skinned = MenuSkin.Button(btn, active, hover, ButtonVisual)
+    local skinned = MenuSkin.Button(btn, active and not btn._msuf2Filling, hover, ButtonVisual)
     local enabled = not (btn.IsEnabled and not btn:IsEnabled())
     local selected = enabled and active and not btn._msuf2SelectionMotion
         and (not btn._msuf2MotionSurface or btn._msuf2SelectionSurface)
@@ -635,21 +635,82 @@ function T.SelectionRing(owner, tint)
     return ring
 end
 
+local function PaintRing(owner, value, done)
+    local ring = owner._msuf2Ring
+    local tint = ring.tint
+    if done then
+        tint:SetPoint("BOTTOMRIGHT", ring, "BOTTOMRIGHT", 0, 0)
+        ring:SetAlpha(1)
+        ring:SetShown(value == 1)
+    else
+        tint:SetPoint("BOTTOMRIGHT", ring, "BOTTOMLEFT", math.max(0.01, ring:GetWidth() * value), 0)
+        ring:SetAlpha(value)
+        ring:Show()
+    end
+end
+-- Callers which skip an unchanged button must still seed the inactive
+-- siblings. Their first click then has a starting point without a repaint.
+function T.SelectTab(button, active)
+    active = active and true or false
+    if button._msuf2Active ~= active then button:SetActive(active)
+    else button._msuf2LastSelection = active end
+end
+function T.SelectRing(ring, active, before)
+    if active then ring:Paint() end
+    if before ~= active then
+        local owner = ring:GetParent()
+        owner._msuf2Ring = ring
+        M.Widgets.HighlightMotion(owner, before, active, PaintRing, owner.IsEnabled and not owner:IsEnabled())
+    end
+end
+local function PaintButtonSelection(btn, value, done)
+    local sweep = btn._msuf2SelectionSweep
+    if done then
+        if sweep then sweep:Hide() end
+        if btn._msuf2Filling then
+            btn._msuf2Filling = nil
+            if btn._msuf2Active then btn:RefreshVisual() end
+        end
+        return
+    end
+    if not sweep then
+        sweep = PixelLayoutLeaf(btn:CreateTexture(nil, "ARTWORK", nil, -8))
+        sweep:SetPoint("TOPLEFT", btn, "TOPLEFT", 3, -2)
+        sweep:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 3, 2)
+        btn._msuf2SelectionSweep = sweep
+    end
+    if not btn._msuf2Filling then
+        local c = T.colors.pillActive
+        if T.classicAtlas and not MenuSkin.IsActive() then
+            -- The atlas shows the solid rim through its translucent center.
+            -- Match the composite on the moving portion only.
+            local rim, a = T.colors.navTextActive, c[4] or 1
+            sweep:SetColorTexture(c[1] * a + rim[1] * (1 - a), c[2] * a + rim[2] * (1 - a),
+                c[3] * a + rim[3] * (1 - a), 1)
+        else
+            sweep:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
+        end
+        btn._msuf2Filling = true
+        sweep:Show()
+    end
+    sweep:SetWidth(math.max(0.01, (btn:GetWidth() - 6) * value))
+end
 local function ButtonSetActive(self, active)
     active = active and true or false
-    if self._msuf2Active ~= active then self._msuf2Active = active end
-    ButtonVisual(self, self._msuf2Active, self._msuf2Hover)
-    if self._msuf2Picture then
+    local before = self._msuf2LastSelection
+    self._msuf2LastSelection, self._msuf2Active = active, active
+    if self._msuf2Picture and not self._msuf2SelectionMotion then
         local ring = self._msuf2Ring
         if active and not ring then
             ring = T.SelectionRing(self, 0.13)
             self._msuf2Ring = ring
         end
-        if ring then
-            if active then ring:Paint() end
-            ring:SetShown(active)
-        end
+        if ring then T.SelectRing(ring, active, before) end
+    elseif before ~= nil and before ~= active and not self._msuf2SelectionMotion
+        and not self._msuf2MotionSurface and self._msuf2SegmentChoice then
+        M.Widgets.HighlightMotion(self, before, active, PaintButtonSelection, not self:IsEnabled())
     end
+    ButtonVisual(self, active, self._msuf2Hover)
 end
 local function ButtonRefreshVisual(self)
     ButtonVisual(self, self._msuf2Active, self._msuf2Hover)
@@ -723,6 +784,7 @@ local BUTTON_STYLE_HOOKS = {
     end,
     OnDisable = function(self)
         self._msuf2Enabled = false
+        if self._msuf2HighlightMotion then self._msuf2HighlightMotion:Stop() end
         ButtonRefreshVisual(self)
     end,
 }

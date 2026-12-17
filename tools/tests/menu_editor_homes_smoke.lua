@@ -202,6 +202,7 @@ local function ListRow(ui, home)
         for _, row in ipairs(ui.listRows) do
             if pass == 1 and row:IsShown() and row.hit and row.hit.home and row.hit.home.fold and not ui.morePartsOpen then
                 World.FireScript(row, "OnClick", "LeftButton")
+                M.Theme.StopAllMenuAnimations()
                 mw:RunTimers()
                 break
             end
@@ -267,15 +268,37 @@ local function OpenEveryHome(ui, scope, owner)
     assert(ui.homes and ui.homes == owner.adapter.Homes(scope), scope .. ": the editor does not list homes")
     assert(ui.partsTitle:GetText() == M.TranslateText(owner.spec.scopeLabels[scope]), scope .. ": the list is not titled with the frame")
     assert(not ui.allFilter:IsShown() and not ui.onFilter:IsShown(), scope .. ": the All and On filters still show")
-    -- Owner 2026-12-16 (approved picture): names and switches only, no search field of its own; Extra textures and More settings
-    -- sit in one closed "More parts" fold at the list's end.
     local folded = 0
     for _, home in ipairs(ui.homes) do if FOLDED[home.key] then folded = folded + 1 end end
     local rows = #ui.homes - folded + (folded > 0 and 1 or 0)
     assert(#ui.listEntries == rows, scope .. ": the list shows " .. #ui.listEntries .. " rows for " .. #ui.homes .. " homes")
     local last = ui.listEntries[#ui.listEntries].home
     assert(folded == 0 or last.fold and last.label == "More parts" and #last.members == folded, scope .. ": no closed More parts fold at the end")
-    assert(not ui.search:IsShown(), scope .. ": the home list shows a search field")
+    assert(ui.search:IsShown() and ui.searchHint:GetText() == M.TranslateText("Find in %s"):format(ui.partsTitle:GetText()),
+        scope .. ": missing frame search or wrong hint")
+    local _, _, _, _, fieldY = ui.search:GetPointByName("TOPLEFT")
+    -- The mock keeps previous anchors. The last TOPLEFT is the current one.
+    local listY
+    for i = 1, ui.listScroll:GetNumPoints() do
+        local point, _, _, _, y = ui.listScroll:GetPoint(i)
+        if point == "TOPLEFT" then listY = y end
+    end
+    assert(fieldY <= -54 and listY <= fieldY - ui.search:GetHeight() - 8, scope .. ": the field overlaps the title or the list")
+    if scope == "party" or scope == "player" or scope == "target" then
+        local focused, saved = false, ui.search.SetFocus
+        ui.search.SetFocus = function() focused = true end
+        mw.env.IsControlKeyDown = function() return true end
+        World.FireScript(ui.elementPanel, "OnKeyDown", "F")
+        mw.env.IsControlKeyDown = function() return false end
+        ui.search.SetFocus = saved
+        assert(focused, scope .. ": Ctrl+F did not focus the local search")
+        ui.search:SetText("health")
+        World.FireScript(ui.search, "OnTextChanged", true)
+        assert(#ui.matches > 0 and not ui.searchHint:IsShown(), scope .. ": no local health matches")
+        World.FireScript(ui.search, "OnEscapePressed")
+        World.FireScript(ui.search, "OnTextChanged", false)
+        assert(ui.searchHint:IsShown() and ui.query == "" and #ui.listEntries == rows, scope .. ": Escape missed the homes")
+    end
     for _, home in ipairs(ui.homes) do
         local where = client .. " " .. scope .. " " .. home.key
         assert(ListRow(ui, home), where .. ": no list row")
@@ -330,7 +353,8 @@ local function CheckDispelLinks(ui, scope)
         local s = assert(ui.inspectedSetting, scope .. ": link missed " .. key)
         assert(ui.scope == scope and ui.homeKey == destination.key and s.control == "menu2.opt.bars.global.highlight." .. control,
             scope .. ": " .. key .. " opened " .. tostring(ui.homeKey) .. " " .. tostring(s.control))
-        assert(ui.currentRows.widgets[s.key]:IsVisible() and Homes.SectionOf(ui.homes, ui.partByKey[ui.inspectedKey], s) == section)
+        local frame = ui.currentRows.widgets[s.key] or ui.currentRows.disclosures[section.id].presence
+        assert(frame and frame:IsVisible() and Homes.SectionOf(ui.homes, ui.partByKey[ui.inspectedKey], s) == section)
         return assert(ui.unitEditorWidgets[s.key])
     end
     local panel = ui.inspectorPanel
@@ -357,6 +381,10 @@ local function CheckDispelLinks(ui, scope)
         mw:RunTimers()
     end
     local priority = Follow("priority", borders, prio, "priority.enabled")
+    if ui.mod.id == "unitframes" then
+        local header = assert(ui.currentRows.disclosures[prio.id])
+        assert(header.presence == priority and priority:IsVisible(), scope .. ": no custom priority switch in the heading")
+    end
     assert(panel:GetVerticalScroll() == 0, scope .. ": priority scrolled past the return link")
     panel:SetHeight(oldHeight)
     panel.GetVerticalScrollRange = oldRange
@@ -624,6 +652,34 @@ end
 local function TabButton(home, tab)
     for _, b in ipairs(ui.currentRows.widgets["tabs:" .. home.key].buttons) do if b.tab == tab then return b end end
 end
+-- Whole frame's three links precede every section, including when a link opens a second section.
+do
+    Homes.Open(ui, "Whole frame")
+    mw:RunTimers()
+    local state = Homes.OpenState(ui, list.byKey["Whole frame"])
+    for id in pairs(state) do state[id] = nil end
+    Refresh(ui)
+    local function Links()
+        local strip = ui.entries[1].custom
+        assert(strip and strip.actions, "player: Whole frame links moved behind a section")
+        local buttons = ui.homeActionButtons
+        for i, label in ipairs({ "Health bar", "Text style", "Visibility" }) do
+            local button = buttons[i]
+            assert(button and button:IsShown() and button._msuf2Label:GetText() == label, "player: misplaced link " .. label)
+        end
+        return buttons
+    end
+    local position, font = "Whole frame//Position", "Whole frame//Font"
+    Links()
+    Click(HeadingFrame(ui, EntryOf(position)))
+    assert(EntryOf(position).expanded)
+    Click(Links()[2])
+    assert(EntryOf(font).expanded and EntryOf(position).expanded, "player: Text style should open Font alongside Position")
+    Links()
+    Click(HeadingFrame(ui, EntryOf(position)))
+    assert(not EntryOf(position).expanded and EntryOf(font).expanded)
+    Links()
+end
 -- A click on a closed section opens it, a second click closes it.
 do
     Homes.Open(ui, "Health bar")
@@ -672,7 +728,12 @@ do
     if second then
         Homes.Open(ui, "Buffs")
         mw:RunTimers()
+        Click(TabButton(buffs, buffs.tabs[1]))
+        local first = ui.inspectedKey
         Click(TabButton(buffs, second))
+        assert(M.GoBackPage() and M.activeKey == "uf_editor" and ui.homeKey == "Buffs"
+            and Homes.Tab(ui, buffs) == buffs.tabs[1] and ui.inspectedKey == first, "Back skipped the previous Buffs tab")
+        assert(M.GoForwardPage() and Homes.Tab(ui, buffs) == second, "Forward lost the second Buffs tab")
         Homes.Open(ui, "Name")
         mw:RunTimers()
         Homes.Open(ui, "Buffs")
@@ -1085,7 +1146,19 @@ do
             tiles = tiles + 1
         end
     end
-    assert(tiles > 0, "party: no buff filter tile could be clicked")
+    if Widget("all") then
+        assert(tiles > 0, "party: no buff filter tile could be clicked")
+    else
+        local own
+        for _, entry in ipairs(holder.entries) do
+            if entry.value == "Player" then own = entry end
+        end
+        assert(own and own.widget._msuf2TileName and not own.tile, "Classic needs one cast-by-me switch")
+        local before = own.access.get()
+        own.widget:Click("LeftButton")
+        mw:RunTimers()
+        assert(own.access.get() ~= before, "Classic ownership switch did not change the group filter")
+    end
     -- The native filter (Mainline, Forever): a tile writes its token, "Only cast by me" the kind's by-me token.
     local conf = db.gf_party.auras.buff
     if Widget("all") then
@@ -1143,6 +1216,13 @@ for _, scope in ipairs(gmod.registry.Scopes()) do
     end
 end
 assert(plainGroups > 0, "no group without homes could be opened after Party")
+-- An On filter from a parts list must not affect Party or its first search.
+World.FireScript(ui.onFilter, "OnClick", "LeftButton")
+ui.search:SetText("text")
+World.FireScript(ui.search, "OnTextChanged", true)
+assert(ui.onOnly and ui:SetScope("party"))
+assert(not ui.onOnly and ui.query == "" and #ui.matches == 0 and ui.listEntries[1].home,
+    "Party inherited the previous group's search or hidden On filter")
 
 -- Status icons with one indicator in focus: the action strip offers that indicator's actions only (a text's Status text color),
 -- not every text's.

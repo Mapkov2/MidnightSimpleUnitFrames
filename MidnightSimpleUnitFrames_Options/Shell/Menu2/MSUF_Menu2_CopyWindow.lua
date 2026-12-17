@@ -142,7 +142,7 @@ local function NewChip(index)
 end
 
 local function Tab(key, title)
-    local tab = Button(popup, (WIDTH - 2 * PAD - GAP) / 2, TAB_H)
+    local tab = T.StyleTabButton(Button(popup, (WIDTH - 2 * PAD - GAP) / 2, TAB_H))
     tab.title = Text(tab, "GameFontNormal", T.colors.title, "section")
     tab.title:SetPoint("TOPLEFT", tab, "TOPLEFT", 14, -7)
     tab.title:SetText(M.Tr(title))

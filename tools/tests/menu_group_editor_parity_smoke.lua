@@ -273,7 +273,7 @@ Check(ui.actionsNote and ui.actionsNote:IsShown() and ui.actionsNote:GetText():f
 Check(ui.mod.adapter.SetPresence(textPart, "party", true), "the status text switch did not turn on")
 ui:RefreshSelection()
 Check(not (ui.actionsNote and ui.actionsNote:IsShown()), "the status text kept its off note after it was switched on")
--- 5. A search with no match typed in Pets (a parts list with its field) does not follow into Party's homes, which hide the field.
+-- 5. A search with no match typed in Pets does not follow into Party's local search.
 ui = M.GroupEditor.Open("pets")
 Fit(ui)
 ui.search:SetText("zzzz no such part")
@@ -282,5 +282,6 @@ Settle()
 Check(#ui.listEntries == 0, "the Pets search for nothing still lists parts")
 Check(ui:SetScope("party") or ui.scope == "party", "no Party scope")
 Fit(ui)
-Check((ui.query or "") == "" and ui.search:GetText() == "" and #ui.listEntries > 0, "the hidden Pets search still filters Party's homes")
+Check(ui.search:IsShown() and (ui.query or "") == "" and ui.search:GetText() == "" and #ui.listEntries > 0,
+    "Party search missing or filtered by the Pets query")
 print("menu_group_editor_parity_smoke: " .. flavor .. " passed (" .. checks .. " checks)")
