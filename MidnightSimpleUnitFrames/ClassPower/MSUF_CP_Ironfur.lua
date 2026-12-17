@@ -92,6 +92,51 @@ local function CastGUIDSeen(guid)
     return false
 end
 
+local function PaintHash(pool, shown, bar, fraction, width, height)
+    local tex = pool[shown]
+    if not tex then
+        tex = PixelLayoutRegion(bar:CreateTexture(nil, "OVERLAY", nil, 7), true)
+        tex:SetTexture("Interface\\Buttons\\WHITE8x8")
+        tex:SetVertexColor(1, 1, 1, 0.9)
+        if tex.SetSnapToPixelGrid then tex:SetSnapToPixelGrid(false) end
+        if tex.SetTexelSnappingBias then tex:SetTexelSnappingBias(0) end
+        pool[shown] = tex
+    end
+    local x = fraction * width
+    if x > width - HASH_WIDTH then x = width - HASH_WIDTH end
+    tex:ClearAllPoints()
+    if tex._msufIronfurHeight ~= height then
+        tex._msufIronfurHeight = height
+        tex:SetSize(HASH_WIDTH, height)
+    end
+    tex:SetPoint("TOPLEFT", bar, "TOPLEFT", x, 0)
+    if not tex._msufIronfurShown then
+        tex._msufIronfurShown = true
+        tex:Show()
+    end
+end
+
+local function CopyHash(bar, shown, fraction)
+    local pool = bar._cpHashes
+    if not pool then
+        pool = {}
+        bar._cpHashes = pool
+    end
+    PaintHash(pool, shown, bar, fraction, bar._cpHashWidth, bar._cpHashHeight)
+end
+
+local function HideCopyHashes(view, from)
+    local bar = view and view.bars[1]
+    local pool = bar and bar._cpHashes
+    if not pool then return end
+    for i = from, #pool do
+        if pool[i]._msufIronfurShown then
+            pool[i]._msufIronfurShown = nil
+            pool[i]:Hide()
+        end
+    end
+end
+
 local function HideHashes(from)
     from = from or 1
     for i = from, visibleHashCount do
@@ -100,6 +145,10 @@ local function HideHashes(from)
             tex._msufIronfurShown = nil
             tex:Hide()
         end
+    end
+    if CP.outputs then
+        HideCopyHashes(CP.outputs.target, from)
+        HideCopyHashes(CP.outputs.plate, from)
     end
     if from <= visibleHashCount then visibleHashCount = from - 1 end
 end
@@ -129,16 +178,17 @@ local function ApplyState(bar, visual, count, force)
         local g = visual and visual.baseG or 0.49
         local b = visual and visual.baseB or 0.04
         bar:SetStatusBarColor(r, g, b, 1)
+        if bar._cpPaint then bar:_cpPaint("SetStatusBarColor", r, g, b, 1) end
         if bar._bg then
-            bar._bg:SetVertexColor(
-                visual and visual.bgR or 0,
-                visual and visual.bgG or 0,
-                visual and visual.bgB or 0,
-                visual and visual.bgAlpha or 0.3)
+            local br, bg, bb = visual and visual.bgR or 0, visual and visual.bgG or 0, visual and visual.bgB or 0
+            local ba = visual and visual.bgAlpha or 0.3
+            bar._bg:SetVertexColor(br, bg, bb, ba)
+            if bar._bg._cpPaint then bar._bg:_cpPaint("SetVertexColor", br, bg, bb, ba) end
         end
     end
-    bar:SetAlpha(count > 0 and (visual and visual.filledAlpha or 1)
-        or (visual and visual.emptyAlpha or 0.3))
+    local alpha = count > 0 and (visual and visual.filledAlpha or 1) or (visual and visual.emptyAlpha or 0.3)
+    bar:SetAlpha(alpha)
+    if bar._cpPaint then bar:_cpPaint("SetAlpha", alpha) end
 
     local text = CP.text
     if visual and visual.showText == true then
@@ -146,11 +196,15 @@ local function ApplyState(bar, visual, count, force)
         if not text and EnsureMainText then text, created = EnsureMainText() end
         if created and ApplyFont then ApplyFont() end
         if text then
-            text:SetText(count > 0 and tostring(count) or "")
+            local value = count > 0 and tostring(count) or ""
+            text:SetText(value)
+            if text._cpPaint then text:_cpPaint("SetText", value) end
             text:SetShown(count > 0)
+            if text._cpPaint then text:_cpPaint("SetShown", count > 0) end
         end
     elseif text then
         text:Hide()
+        if text._cpPaint then text:_cpPaint("Hide") end
     end
 
     if CP_CheckAutoHide then CP_CheckAutoHide(count > 0 and 1 or 0, 1) end
@@ -184,7 +238,9 @@ local function Update()
         staticDirty = false
         forceState = true
         bar:SetMinMaxValues(0, 1)
+        if bar._cpPaint then bar:_cpPaint("SetMinMaxValues", 0, 1) end
         bar:Show()
+        if bar._cpPaint then bar:_cpPaint("Show") end
         for barIndex = 2, CP.maxBars or 1 do
             if CP.bars[barIndex] then CP.bars[barIndex]:Hide() end
         end
@@ -216,27 +272,9 @@ local function Update()
         if fraction > maxFraction then maxFraction = fraction end
         if renderHashes then
             shown = shown + 1
-            local tex = hashes[shown]
-            if not tex then
-                tex = PixelLayoutRegion(bar:CreateTexture(nil, "OVERLAY", nil, 7), true)
-                tex:SetTexture("Interface\\Buttons\\WHITE8x8")
-                tex:SetVertexColor(1, 1, 1, 0.9)
-                if tex.SetSnapToPixelGrid then tex:SetSnapToPixelGrid(false) end
-                if tex.SetTexelSnappingBias then tex:SetTexelSnappingBias(0) end
-                hashes[shown] = tex
-            end
-            local x = fraction * width
-            if x > width - HASH_WIDTH then x = width - HASH_WIDTH end
-            tex:ClearAllPoints()
-            if tex._msufIronfurHeight ~= height then
-                tex._msufIronfurHeight = height
-                tex:SetSize(HASH_WIDTH, height)
-            end
-            tex:SetPoint("TOPLEFT", bar, "TOPLEFT", x, 0)
-            if not tex._msufIronfurShown then
-                tex._msufIronfurShown = true
-                tex:Show()
-            end
+            PaintHash(hashes, shown, bar, fraction, width, height)
+            if bar._cpTarget then CopyHash(bar._cpTarget, shown, fraction) end
+            if bar._cpPlate then CopyHash(bar._cpPlate, shown, fraction) end
         end
     end
     if shown < visibleHashCount then HideHashes(shown + 1) end
@@ -246,6 +284,7 @@ local function Update()
         ApplyState(bar, cachedVisual, tickCount, forceState)
     end
     bar:SetValue(maxFraction)
+    if bar._cpPaint then bar:_cpPaint("SetValue", maxFraction) end
     if tickCount == 0 then StopMotion() end
     return tickCount > 0
 end

@@ -121,6 +121,7 @@ end
 -- Player elements with no preview route of their own: the GCD bar and the resource bars (UnitPreview_Presentation RESOURCE_HANDLES).
 local PLAYER_PARTS = { gcdBar = "GCD bar", extraHealth = "Extra health bar", altMana = "Alt mana bar", resourceExtra = "Class resource" }
 function Sections.HandlePart(scope, part, section, key)
+    if scope == "target" and section == "classPower" then return "Class resource" end
     if scope == "player" and PLAYER_PARTS[section] then return PLAYER_PARTS[section] end
     if scope == "all frames" or not part or not key then return part end
     if section == "text" then
@@ -907,8 +908,9 @@ function Sections.Arrange(parts, scope)
         opacity.settings[#opacity.settings+1] = opacity.presence
     end
     -- The Class resource part hosts the example picker of the frame preview.
-    local class = scope == "player" and byKey["Class resource"]
-    if class then M.ResourceExtrasPreview.AddPicker(class) end
+    local class = byKey["Class resource"]
+    if class and scope == "player" then M.ResourceExtrasPreview.AddPicker(class) end
+    if class and scope == "target" then class.targetOutput = true end
     return result
 end
 

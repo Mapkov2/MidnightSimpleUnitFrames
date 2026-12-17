@@ -43,7 +43,8 @@ end
 local function Gates(A)
     local Bars, BoolValue, Page = A.Bars, A.BoolValue, A.Page
     local function Player() return M.EnsureDB().player end
-    local function CpOn() return BoolValue(Bars(), "showClassPower", true) end
+    local function PlayerOn() return BoolValue(Bars(), "showClassPower", true) end
+    local function CpOn() return PlayerOn() or MSUF.ClassPowerConfig.OutputEnabled(Bars()) end
     local function ClassBar() return A.NormalizeClassPowerShape(Bars().classPowerShape) == "BAR" end
     local function PlayerDetached()
         local player = Player()
@@ -65,8 +66,8 @@ local function Gates(A)
     local function AltTextOn() return AltOn() and BoolValue(Bars(), "altManaTextEnabled", false) end
     local function AltTextMode() return tostring(Bars().altManaTextMode or "PERCENT"):upper() end
     local gate = {
-        cp = CpOn,
-        cpWidth = function() return CpOn() and (Bars().classPowerWidthMode or "player") == "custom" end,
+        cp = CpOn, cpPlayer = PlayerOn,
+        cpWidth = function() return PlayerOn() and (Bars().classPowerWidthMode or "player") == "custom" end,
         cpBar = function() return CpOn() and ClassBar() end,
         cpNotBar = function() return CpOn() and not ClassBar() end,
         cpSync = function() return CpOn() and BoolValue(Bars(), "classPowerHideOOC", false) end,
@@ -117,7 +118,7 @@ end
 local function Reasons(A, gate)
     local W = M.Widgets
     local function Flag(key, default) return function() return A.BoolValue(A.Bars(), key, default) end end
-    local cp = W.TurnOnReason("Class Resource", Flag("showClassPower", true))
+    local cp = W.TurnOnReason("Class Resource", gate.cp)
     local ooc = W.TurnOnReason("Hide out of combat", Flag("classPowerHideOOC", false))
     local alt = W.TurnOnReason("Show mana bar (dual resource)", Flag("showAltMana", false))
     local text = W.TurnOnReason("Show power text", Flag("altManaTextEnabled", false))
@@ -126,7 +127,8 @@ local function Reasons(A, gate)
     local hpText = W.ReasonChain(hp, W.TurnOnReason("Show health text", Flag("playerHPBarTextEnabled", true)))
     local hpCustom = W.ReasonChain(hpText, W.TurnOffReason("Use player health text",
         function() return not Flag("playerHPBarUsePlayerText", true)() end))
-    return { cp = cp, alt = alt, hp = hp, hpText = hpText, hpCustom = hpCustom,
+    return { cp = cp, cpPlayer = W.TurnOnReason("Class Resource", gate.cpPlayer),
+        alt = alt, hp = hp, hpText = hpText, hpCustom = hpCustom,
         altText = W.ReasonChain(alt, text), sync = W.ReasonChain(cp, ooc),
         dpb = dpb, dpbText = W.ReasonChain(dpb, W.SetValueReason("Power text", nil, gate.dpbText)),
         anyDetached = W.TurnOnReason("Detach from frame", gate.anyDetached) }
@@ -241,15 +243,15 @@ local function RegisterClassResource(K)
     K.Controls("layout", "bars", A.ApplyClassPower, {
         { "dropdown", "shape", "BAR", { "Class Resource shape", SHAPES }, field = "classPowerShape", gate = "cp", dependents = true },
         -- The title follows the shape, the id label does not.
-        { "slider", "height", 4, nil, field = "classPowerHeight", gate = "cp", labelKey = "Height",
+        { "slider", "height", 4, nil, field = "classPowerHeight", gate = "cpPlayer", needs = "cpPlayer", labelKey = "Height",
             args = function() return { A.NormalizeClassPowerShape(A.Bars().classPowerShape) == "BAR" and "Height" or "Pip size", 1, 40, 1 } end },
         { "dropdown", "widthMode", "player", { "Width mode", WIDTH_MODES }, field = "classPowerWidthMode", apply = A.ApplyClassPowerSource,
             help = "Auto fit pips is active only for Circle, Diamond and Hex. It uses pip count x pip size plus gaps.",
-            gate = "cp", dependents = true },
+            gate = "cpPlayer", needs = "cpPlayer", dependents = true },
         { "slider", "width", 0, { "Width", 30, 800, 1 }, field = "classPowerWidth", gate = "cpWidth", needs = false,
             value = { "Width mode", "Custom" }, apply = A.ApplyClassPowerSource },
-        { "slider", "x", 0, { "X", -800, 800, 1 }, field = "classPowerOffsetX", gate = "cp" },
-        { "slider", "y", 0, { "Y", -800, 800, 1 }, field = "classPowerOffsetY", gate = "cp" },
+        { "slider", "x", 0, { "X", -800, 800, 1 }, field = "classPowerOffsetX", gate = "cpPlayer", needs = "cpPlayer" },
+        { "slider", "y", 0, { "Y", -800, 800, 1 }, field = "classPowerOffsetY", gate = "cpPlayer", needs = "cpPlayer" },
         { "slider", "level", 5, { "Layer (0-30)", 0, 30, 1 }, field = "classPowerFrameLevelOffset", gate = "cp",
             tip = Tip("Layer (0-30)", "Orders the class resource bar and pips. Their numbers, rune times and Ebon Might time "
                 .. "use Text layer (0-30) instead.") },
@@ -262,7 +264,7 @@ local function RegisterClassResource(K)
     end, { gate = "cpNotBar", needs = "cp", value = { "Class Resource shape", "Circle / Diamond / Hex" } })
 
     K.Controls("behavior", "bars", A.ApplyClassPower, {
-        { "flowToggle", "anchor", false, { "Anchor to Essential Cooldown" }, field = "classPowerAnchorToCooldown", gate = "cp" },
+        { "flowToggle", "anchor", false, { "Anchor to Essential Cooldown" }, field = "classPowerAnchorToCooldown", gate = "cpPlayer", needs = "cpPlayer" },
         { "flowToggle", "charged", true, { "Show empowered combo points" }, field = "showChargedComboPoints", gate = "cp" },
         { "flowToggle", "text", false, { "Show resource text" }, field = "classPowerShowText", gate = "cp" },
         { "flowToggle", "rune", true, { "Show rune time (per rune)" }, field = "runeShowTime", gate = "cp" },

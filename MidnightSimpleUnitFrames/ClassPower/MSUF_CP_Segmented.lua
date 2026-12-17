@@ -73,6 +73,7 @@ modeBuilders.SEGMENTED = function(E)
         local visualVersion = CP.visual and CP.visual.version or 0
         if bar._msufEssenceValue == value and bar._msufEssenceValueVersion == visualVersion then return end
         bar:SetValue(value)
+        if bar._cpPaint then bar:_cpPaint("SetValue", value) end
         bar._msufCPValue = nil
         bar._msufEssenceValue = value
         bar._msufEssenceValueVersion = visualVersion
@@ -296,14 +297,14 @@ modeBuilders.SEGMENTED = function(E)
 
     --- Main dispatcher
     -- hot path: kept whole (perf rule)
-    local function Update(powerType, maxPower)
+    local function Update(powerType, maxPower, sampled, cur)
         if powerType == PT.Essence then
             UpdateEssence(powerType, maxPower)
             return
         end
 
         if maxPower <= 0 then return end
-        local cur = UnitPower("player", powerType)
+        if not sampled then cur = UnitPower("player", powerType) end
         local comboPoints = powerType == PT.ComboPoints
         if not NotSecret(cur) then
             CP.paintedComboPoints = nil

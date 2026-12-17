@@ -54,7 +54,7 @@ end
 -- The Class Resources page offers its quick setup the first time it opens. The editor shows that part without building the
 -- page, so opening the part makes the same offer (MaybeOfferQuickSetup keeps the once-only flag).
 function Pilot.PartOpened(part)
-    if part.key == "Class resource" then M.ClassPowerPageParts.MaybeOfferQuickSetup() end
+    if part.key == "Class resource" and not part.targetOutput then M.ClassPowerPageParts.MaybeOfferQuickSetup() end
 end
 
 -- Measure in scroll-child coordinates. A control can sit inside a tile or on a caption beside the tile's detail rows.

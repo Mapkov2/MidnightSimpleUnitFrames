@@ -38,6 +38,7 @@ local function CP_StampAlpha(region, alpha)
     if not (region and alpha ~= nil) then return end
     if region._msufCPAlpha ~= alpha then
         region:SetAlpha(alpha)
+        if region._cpPaint then region:_cpPaint("SetAlpha", alpha) end
         region._msufCPAlpha = alpha
     end
 end
@@ -47,6 +48,7 @@ local function CP_StampShown(region, shown)
     shown = shown == true
     if region._msufCPShown == shown then return end
     region:SetShown(shown)
+    if region._cpPaint then region:_cpPaint("SetShown", shown) end
     region._msufCPShown = shown
 end
 
@@ -55,6 +57,7 @@ local function CP_StampStatusBarColor(bar, r, g, b, a)
     a = a or 1
     if bar._msufCPR ~= r or bar._msufCPG ~= g or bar._msufCPB ~= b or bar._msufCPA ~= a then
         bar:SetStatusBarColor(r, g, b, a)
+        if bar._cpPaint then bar:_cpPaint("SetStatusBarColor", r, g, b, a) end
         bar._msufCPR, bar._msufCPG, bar._msufCPB, bar._msufCPA = r, g, b, a
     end
 end
@@ -71,19 +74,16 @@ end
 local function CP_SetPowerValue(bar, value, smoothInterp, valueIsSecret)
     if valueIsSecret == true or (_issecretvalue and _issecretvalue(value) == true) then
         if bar._msufCPValue ~= nil then bar._msufCPValue = nil end
-        if smoothInterp then
-            bar:SetValue(value, smoothInterp)
-        else
-            bar:SetValue(value)
-        end
-        return
+    else
+        if bar._msufCPValue == value then return end
+        bar._msufCPValue = value
     end
-    if bar._msufCPValue == value then return end
-    bar._msufCPValue = value
     if smoothInterp then
         bar:SetValue(value, smoothInterp)
+        if bar._cpPaint then bar:_cpPaint("SetValue", value, smoothInterp) end
     else
         bar:SetValue(value)
+        if bar._cpPaint then bar:_cpPaint("SetValue", value) end
     end
 end
 
@@ -91,6 +91,7 @@ local function CP_StampText(txt, value)
     if not txt then return end
     if txt._msufCPText == value then return end
     txt:SetText(value)
+    if txt._cpPaint then txt:_cpPaint("SetText", value) end
     txt._msufCPText = value
 end
 
@@ -100,12 +101,14 @@ end
 local function CP_SetPassthroughText(txt, value)
     if not txt then return end
     txt:SetText(value)
+    if txt._cpPaint then txt:_cpPaint("SetText", value) end
     if txt._msufCPText ~= nil then txt._msufCPText = nil end
 end
 
 local function CP_SetPassthroughFormattedText(txt, format, ...)
     if not txt then return end
     txt:SetFormattedText(format, ...)
+    if txt._cpPaint then txt:_cpPaint("SetFormattedText", format, ...) end
     if txt._msufCPText ~= nil then txt._msufCPText = nil end
 end
 
@@ -185,6 +188,7 @@ local function CP_StampTextColor(txt, r, g, b, a)
     txt._msufCPTextColorR, txt._msufCPTextColorG = r, g
     txt._msufCPTextColorB, txt._msufCPTextColorA = b, a
     txt:SetTextColor(r, g, b, a)
+    if txt._cpPaint then txt:_cpPaint("SetTextColor", r, g, b, a) end
 end
 
 local function CP_StampVertexColor(tex, r, g, b, a)
@@ -192,6 +196,7 @@ local function CP_StampVertexColor(tex, r, g, b, a)
     a = a or 1
     if tex._msufCPR ~= r or tex._msufCPG ~= g or tex._msufCPB ~= b or tex._msufCPA ~= a then
         tex:SetVertexColor(r, g, b, a)
+        if tex._cpPaint then tex:_cpPaint("SetVertexColor", r, g, b, a) end
         tex._msufCPR, tex._msufCPG, tex._msufCPB, tex._msufCPA = r, g, b, a
     end
 end
@@ -201,11 +206,13 @@ end
 local function CP_PaintPip(bar, r, g, b, bgR, bgG, bgB, bgA)
     if bar._msufCPR ~= r or bar._msufCPG ~= g or bar._msufCPB ~= b or bar._msufCPA ~= 1 then
         bar:SetStatusBarColor(r, g, b, 1)
+        if bar._cpPaint then bar:_cpPaint("SetStatusBarColor", r, g, b, 1) end
         bar._msufCPR, bar._msufCPG, bar._msufCPB, bar._msufCPA = r, g, b, 1
     end
     local bg = bar._bg
     if bg and (bg._msufCPR ~= bgR or bg._msufCPG ~= bgG or bg._msufCPB ~= bgB or bg._msufCPA ~= bgA) then
         bg:SetVertexColor(bgR, bgG, bgB, bgA)
+        if bg._cpPaint then bg:_cpPaint("SetVertexColor", bgR, bgG, bgB, bgA) end
         bg._msufCPR, bg._msufCPG, bg._msufCPB, bg._msufCPA = bgR, bgG, bgB, bgA
     end
 end
@@ -231,6 +238,7 @@ local function CP_StampMinMax(bar, minValue, maxValue)
         bar._msufCPMin, bar._msufCPMax = nil, nil
     end
     bar:SetMinMaxValues(minValue, maxValue)
+    if bar._cpPaint then bar:_cpPaint("SetMinMaxValues", minValue, maxValue) end
 end
 
 --- A restricted range (a secret UnitHealthMax or UnitPowerMax) goes straight
@@ -240,6 +248,7 @@ local function CP_SetSecretMinMax(bar, minValue, maxValue)
     if not bar then return end
     bar._msufCPMin, bar._msufCPMax = nil, nil
     bar:SetMinMaxValues(minValue, maxValue)
+    if bar._cpPaint then bar:_cpPaint("SetMinMaxValues", minValue, maxValue) end
 end
 
 --- Native 12.1 duration plumbing shared by the timer-backed modes. Objects are
@@ -266,6 +275,10 @@ end
 
 --- Switch a duration text binding off and blank its FontString.
 local function DisableBinding(owner, key, fontString)
+    if fontString and fontString._cpPaint then
+        if owner._cpTarget then DisableBinding(owner._cpTarget, key, fontString._cpTarget) end
+        if owner._cpPlate then DisableBinding(owner._cpPlate, key, fontString._cpPlate) end
+    end
     local binding = owner and owner[key]
     local activeKey = key .. "Active"
     if binding then
@@ -320,6 +333,7 @@ local function CreateNativeTimerSupport(E)
         if not (bar and duration and immediate ~= nil and direction ~= nil
             and type(bar.SetTimerDuration) == "function") then return false end
         bar:SetTimerDuration(duration, immediate, direction)
+        if bar._cpPaint then bar:_cpPaint("SetTimerDuration", duration, immediate, direction) end
         bar._msufCPMin, bar._msufCPMax = nil, nil
         bar._msufCPValue = nil
         return true
@@ -341,6 +355,10 @@ local function CreateNativeTimerSupport(E)
 
     local function BindRemainingText(owner, key, fontString, duration, format)
         if not (owner and fontString and duration and type(createBinding) == "function") then return false end
+        if fontString._cpPaint then
+            if owner._cpTarget then BindRemainingText(owner._cpTarget, key, fontString._cpTarget, duration, format) end
+            if owner._cpPlate then BindRemainingText(owner._cpPlate, key, fontString._cpPlate, duration, format) end
+        end
         local components = EnsureFormatter()
         if not components then return false end
         local activeKey = key .. "Active"
@@ -556,6 +574,7 @@ modeBuilders.TIMER = function(E)
         if CP.container then
             CP.container._msufCPAlpha = 1
             CP.container:SetAlpha(1)
+            if CP.container._cpPaint then CP.container:_cpPaint("SetAlpha", 1) end
         end
         CP_CheckAutoHide(nil, nil)
         return false
@@ -587,6 +606,20 @@ end
 --- Secret-safe: UnitPower/UnitPowerMax return secret values in 12.0.
 --- C API (SetMinMaxValues, SetValue) accepts secrets natively for bar fill.
 
+local function ResolveContinuousSecret(bar, rawCur, rawMx, curSafe, mxSafe)
+    bar._msufContLastCur = nil
+    local cur, mx
+    if mxSafe then
+        mx = tonumber(rawMx) or 100
+        if mx <= 0 then mx = 100 end
+        CP_StampMinMax(bar, 0, mx)
+    else
+        CP_SetSecretMinMax(bar, 0, rawMx)
+    end
+    if curSafe then cur = tonumber(rawCur) or 0 end
+    return cur, mx
+end
+
 modeBuilders.CONTINUOUS = function(E)
     local tonumber = tonumber
     local CP = E.CP
@@ -595,20 +628,6 @@ modeBuilders.CONTINUOUS = function(E)
     local UnitPowerMax = E.UnitPowerMax
     local NotSecret = E.NotSecret
     local CP_CheckAutoHide = E.CP_CheckAutoHide
-
-    local function ResolveContinuousSecret(bar, rawCur, rawMx, curSafe, mxSafe)
-        bar._msufContLastCur = nil
-        local cur, mx
-        if mxSafe then
-            mx = tonumber(rawMx) or 100
-            if mx <= 0 then mx = 100 end
-            CP_StampMinMax(bar, 0, mx)
-        else
-            CP_SetSecretMinMax(bar, 0, rawMx)
-        end
-        if curSafe then cur = tonumber(rawCur) or 0 end
-        return cur, mx
-    end
 
     -- hot path: kept whole (perf rule)
     local function Update(powerType, maxPower)
@@ -720,6 +739,7 @@ modeBuilders.CONTINUOUS = function(E)
                         CP_ApplyConfiguredText(textMode, txt, cur, mx)
                     else
                         txt:SetFormattedText("%d / %d", cur, mx)
+                        if txt._cpPaint then txt:_cpPaint("SetFormattedText", "%d / %d", cur, mx) end
                         txt._msufCPText = nil
                     end
                     CP_StampShown(txt, true)
@@ -846,8 +866,10 @@ modeBuilders.STAGGER = function(E)
             elseif showText and curSafe then
                 if cur >= 1000 then
                     txt:SetFormattedText("%.1fK", cur / 1000)
+                    if txt._cpPaint then txt:_cpPaint("SetFormattedText", "%.1fK", cur / 1000) end
                 else
                     txt:SetFormattedText("%d", cur)
+                    if txt._cpPaint then txt:_cpPaint("SetFormattedText", "%d", cur) end
                 end
                 txt._msufCPText = nil
                 CP_StampShown(txt, true)

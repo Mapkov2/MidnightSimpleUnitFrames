@@ -400,6 +400,9 @@ local API = {
     OpenUnitFrameSetup = OpenUnitFrameSetup,
     ApplyUIScaleProfile = ApplyUIScaleProfile,
     SetResourceStack = SetResourceStack,
+    SetClassPowerPlate = function(parent, width, height, legacy)
+        MSUF.ClassPowerConfig.SetPlate(parent, width, height, legacy)
+    end,
     GetResourceStack = GetResourceStack,
     GetKickReady = GetKickReady,
     GetNameplateSettings = function() return MSUF.NameplateSettings end,

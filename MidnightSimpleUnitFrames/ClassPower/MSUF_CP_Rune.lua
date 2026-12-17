@@ -98,11 +98,20 @@ modeBuilders.RUNE = function(E)
         bar._runeTextQ = q
         if q <= 0 then
             rfs:SetText("")
-            if bar._runeTextVisible ~= false then rfs:Hide() end
+            if rfs._cpPaint then rfs:_cpPaint("SetText", "") end
+            if bar._runeTextVisible ~= false then
+                rfs:Hide()
+                if rfs._cpPaint then rfs:_cpPaint("Hide") end
+            end
             bar._runeTextVisible = false
         else
-            rfs:SetText(GetRuneTimeText(q))
-            if bar._runeTextVisible ~= true then rfs:Show() end
+            local value = GetRuneTimeText(q)
+            rfs:SetText(value)
+            if rfs._cpPaint then rfs:_cpPaint("SetText", value) end
+            if bar._runeTextVisible ~= true then
+                rfs:Show()
+                if rfs._cpPaint then rfs:_cpPaint("Show") end
+            end
             bar._runeTextVisible = true
         end
     end
@@ -116,6 +125,7 @@ modeBuilders.RUNE = function(E)
         if dur < 0 then dur = 0 end
         bar._runeDuration = dur
         bar:SetValue(dur)
+        if bar._cpPaint then bar:_cpPaint("SetValue", dur) end
         bar._msufCPValue = nil
 
         if total and total > 0 then
@@ -274,6 +284,7 @@ modeBuilders.RUNE = function(E)
                     else
                         CP_StampMinMax(bar, 0, duration)
                         bar:SetValue(runeDuration)
+                        if bar._cpPaint then bar:_cpPaint("SetValue", runeDuration) end
                         bar._msufCPValue = nil
                         bar._runeOUA = true
                         activeRuneOUA = activeRuneOUA + 1

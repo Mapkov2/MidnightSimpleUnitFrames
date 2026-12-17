@@ -100,7 +100,7 @@ function Stage.PlaceClassPowerTextHandle(st)
     if box._msuf2ReadOnlyPreview then return end
     local scene = box._cpScene
     local text = scene and scene.CP and scene.CP.text
-    if not (text and text:IsShown()) then
+    if st.key == "target" or not (text and text:IsShown()) then
         box.handleClassPowerText:Hide()
         return
     end
@@ -156,6 +156,7 @@ local function RenderClassPowerScene(st)
     CPPreview.SceneValues(sample, spec, animated and CPPreview.AnimatedValue(spec, elapsed) or nil, elapsed, animated)
     local opts = box._cpOpts
     opts.scale, opts.playerWidth, opts.playerHeight = st.scale, st.w, st.h
+    opts.outputWidth, opts.outputHeight = st.key == "target" and cpW or nil, cpH
     opts.levelBase, opts.centerX, opts.centerY = mock._body._msufPreviewLevelBase, st.cpProjX, st.cpProjY
     opts.frameLevel = mock.classPower:GetFrameLevel()
     opts.cooldowns = CPPreview.ProjectCooldowns(box._cpCooldowns)

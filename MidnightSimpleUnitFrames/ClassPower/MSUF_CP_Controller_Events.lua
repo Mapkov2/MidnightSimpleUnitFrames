@@ -225,7 +225,7 @@ local function CP_RefreshEventBindings()
     --- Keep only the power-type signal while waiting for a form-dependent bar.
     local bars = _cpDB.bars
     local watchForm = PLAYER_CLASS == "DRUID" and MSUF.Client.IsForever and bars
-        and (bars.showClassPower ~= false or bars.showAltMana == true)
+        and (bars.showClassPower ~= false or MSUF.ClassPowerConfig.OutputEnabled(bars) or bars.showAltMana == true)
 
     if not CP.visible and not AM.visible and not PHP.visible then
         local wantAugLifecycleRegen = CP.augLifecycleRetryPending == true
@@ -306,7 +306,7 @@ local function CP_RefreshEventBindings()
     local wantWarlockPred = CP.visible and profile.warlockPred == true
     local wantSpellSucceeded = CP.visible and profile.spellSucceeded == true
     local wantDisplayPower = CP.visible or AM.visible or watchForm
-    local wantRegen = CP.nativeAuraPending == true
+    local wantRegen = CP.nativeAuraPending == true or CP.outputPending == true
         or (CP.autoHideActive and CP.visible)
         or CP.ebonSensorRetryPending == true
         or CP.ebonTextLayerRetryPending == true

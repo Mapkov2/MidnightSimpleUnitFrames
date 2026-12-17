@@ -81,12 +81,16 @@ function Preview.ResolveUnitHandleSection(handle, unitOrPageKey)
     return fields.section
 end
 local function UnitPreviewHandleNavigationKey(handle, pageKey)
-    if Preview.ResolveUnitHandleSection(handle, pageKey) == "classPower" then return "classpower" end
+    if Preview.ResolveUnitHandleSection(handle, pageKey) == "classPower" then
+        if handle._preview and handle._preview.key == "target" then return "uf_target" end
+        return "classpower"
+    end
     return pageKey or M2.activeKey
 end
--- Class power and GCD bar belong to the Player preview, the PvP trinket to Arena.
+-- The target shares the resource handle. Text style and the GCD belong to Player.
 local function ExposesHandle(handle, previewUnitKey)
     local fields = handle._fields or {}
+    if previewUnitKey == "target" and handle._key == "classPower" then return true end
     return not (fields.classPower == true and previewUnitKey ~= "player")
         and not (fields.gcdBar == true and previewUnitKey ~= "player")
         and not (handle._key == "arenaTrinket" and previewUnitKey ~= "arena")
@@ -161,7 +165,7 @@ local function RegisterUnitPreviewRuntimeControls(box, pageKey)
     for i = 1, #(box.layerButtons or {}) do
         local button = box.layerButtons[i]
         -- Class power belongs to the Player preview, the PvP trinket to Arena.
-        if button and (button.key ~= "classPower" or previewUnitKey == "player")
+        if button and (button.key ~= "classPower" or previewUnitKey == "player" or previewUnitKey == "target")
             and (button.key ~= "trinket" or previewUnitKey == "arena") then
             Register(button, "layer." .. tostring(button.key),
                 M2.Format("%s preview layer", tostring((button.fs and button.fs.GetText and button.fs:GetText()) or button.key or "Preview layer")),
@@ -232,10 +236,16 @@ local function EnsureBarsDB()
     db.bars = db.bars or {}
     return db.bars
 end
+local function TargetResource(handle)
+    return handle and handle._key == "classPower" and handle._preview and handle._preview.key == "target"
+end
 local function ReadBarsHandleOffsets(handle)
     local fields = handle and handle._fields or {}
     local bars = EnsureDB().bars or {}
     local xKey, yKey = fields.barsX, fields.barsY
+    if TargetResource(handle) then
+        return bars.targetClassPowerOffsetX or 5, bars.targetClassPowerOffsetY or -8, "targetClassPowerOffsetX", "targetClassPowerOffsetY"
+    end
     local x = xKey and tonumber(bars[xKey]) or nil
     local y = yKey and tonumber(bars[yKey]) or nil
     if x == nil then x = tonumber(fields.defaultX) or 0 end
@@ -252,6 +262,14 @@ local function RefreshClassPowerRuntime(box, reason)
     ApplyPanelUnit(box and box._msufPanel, "player", reason or "UNIT_PREVIEW_CLASS_POWER_MOVE")
 end
 local function WriteBarsHandleOffsets(handle, x, y, reason)
+    if TargetResource(handle) then
+        local bars = EnsureBarsDB()
+        bars.targetClassPowerOffsetX = math.max(-800, math.min(800, RoundOffset(x)))
+        bars.targetClassPowerOffsetY = math.max(-800, math.min(800, RoundOffset(y)))
+        MSUF.ClassPowerConfig.PlaceTarget()
+        ApplyPanelUnit(handle._preview._msufPanel, "target", reason or "UNIT_PREVIEW_TARGET_RESOURCE_MOVE")
+        return true
+    end
     local fields = handle and handle._fields or {}
     local xKey, yKey = fields.barsX, fields.barsY
     if not xKey or not yKey then return false end
@@ -486,6 +504,7 @@ local function OpenAuraHandleSettings(handle, box, unit, fields, source)
     return selected
 end
 local function OpenClassPowerHandleSettings(handle, source)
+    if TargetResource(handle) then return M2.EditorPilot.Open("target", "Class resource") end
     if not M2.SelectPage then return false end
     local sectionId = "classpower_display"
     if handle._key == "classPowerText" then

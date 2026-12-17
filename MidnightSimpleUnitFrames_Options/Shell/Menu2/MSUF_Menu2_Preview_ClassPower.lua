@@ -136,3 +136,24 @@ function CP.SceneValues(out, spec, value, elapsed, animated)
     return out
 end
 CP.ResolveTexture = MSUF.ClassPowerConfig.ResolveTexture
+
+-- An embedded output (e.g. the Suite's selected-plate preview) uses the same
+-- sample resolver, presentation and mode painter as the unit-frame editor.
+function CP.PaintOutput(owner, width, height)
+    local spec = M.GetClassPowerPreviewSpec()
+    if not spec or spec.enabled == false or spec.mode == "none" then return false end
+    local root = owner.resourceSceneRoot
+    if not root then
+        root = MSUF.GF.NewPreviewScene(owner)
+        owner.resourceSceneRoot = root
+        owner.resourceSceneOptions = { sample = {}, centerX = 0, centerY = 0 }
+    end
+    local opts = owner.resourceSceneOptions
+    opts.outputWidth, opts.outputHeight = width, height
+    opts.playerWidth, opts.playerHeight = width, height
+    CP.SceneStatic(opts.sample, spec, M.ClassPowerPreviewClassTokenForSpec(spec))
+    CP.SceneValues(opts.sample, spec)
+    root:Activate()
+    owner.resourceScene = root:ClassPower(opts)
+    return true
+end

@@ -193,10 +193,11 @@ function Stage.ResolvePowerGeometry(st)
     local isPlayer = key == "player"
     local bars = EnsureDB().bars or {}
     -- The player's own class resource for the current spec and form (Model_ClassPower), on every part of the editor.
-    local classPowerPreviewSpec = isPlayer and MenuState.GetClassPowerPreviewSpec and MenuState.GetClassPowerPreviewSpec() or nil
+    local targetPower = key == "target" and bars.showTargetClassPower == true
+    local classPowerPreviewSpec = (isPlayer or targetPower) and MenuState.GetClassPowerPreviewSpec and MenuState.GetClassPowerPreviewSpec() or nil
     -- Read once per render: each read asks the live resolver.
     local cpClassToken = classPowerPreviewSpec and MenuState.ClassPowerPreviewClassTokenForSpec(classPowerPreviewSpec)
-    if classPowerPreviewSpec then
+    if isPlayer and classPowerPreviewSpec then
         local previewClass = cpClassToken or classPowerPreviewSpec.classToken or classPowerPreviewSpec.class
         if previewClass and data.class ~= previewClass then
             local copy = RefillTable(box._msufPreviewClassData or {}, data)
@@ -221,7 +222,7 @@ function Stage.ResolvePowerGeometry(st)
     local classPowerOn = isPlayer and runtimeClassPower and runtimeClassPower.enabled == true or false
     if isPlayer and runtimeClassPower == nil then classPowerOn = bars.showClassPower ~= false end
     if classPowerPreviewSpec then
-        classPowerOn = bars.showClassPower ~= false and classPowerPreviewSpec.enabled ~= false
+        classPowerOn = (targetPower or bars.showClassPower ~= false) and classPowerPreviewSpec.enabled ~= false
             and classPowerPreviewSpec.mode ~= "none"
     end
     local powerFrac = tonumber(data.power) or 1
@@ -231,7 +232,7 @@ function Stage.ResolvePowerGeometry(st)
     st.baseData, st.basePowerFrac = data, powerFrac
     local animState
     data, powerFrac, animState = AnimatedPreviewData(st, data, powerFrac)
-    local cpH = classPowerOn and (tonumber(bars.classPowerHeight) or 4) or 0
+    local cpH = targetPower and (bars.targetClassPowerHeight or 5) or classPowerOn and (tonumber(bars.classPowerHeight) or 4) or 0
     if cpH < 2 then cpH = 2 elseif cpH > 30 then cpH = 30 end
     local cpSpec = classPowerPreviewSpec or GENERIC_CLASS_POWER_SPEC
     local classPowerSegCount = CPPreview.SegmentCount(cpSpec)
@@ -239,8 +240,8 @@ function Stage.ResolvePowerGeometry(st)
         or (runtimePower == nil and conf.detachedPowerBarAnchorToClassPower == true))
     -- The live class resource container, projected onto the frame (nil x: no place yet). A resource on the Cooldown Manager is
     -- drawn there, and a class-anchored detached bar hangs from it even while the resource itself is hidden; the fit takes both in.
-    local onCooldowns = classPowerOn and bars.classPowerAnchorToCooldown == true
-    local cooldownWide = classPowerOn and (bars.classPowerWidthMode == "cooldown" or bars.classPowerWidthMode == "utility"
+    local onCooldowns = isPlayer and classPowerOn and bars.classPowerAnchorToCooldown == true
+    local cooldownWide = isPlayer and classPowerOn and (bars.classPowerWidthMode == "cooldown" or bars.classPowerWidthMode == "utility"
         or bars.classPowerWidthMode == "tracked_buffs")
     local live = isPlayer and (onCooldowns or cooldownWide or detachedPower and anchorClass) and st.R.LiveOffsetForPreviewKey
         and MSUF.Optional("MSUF_ClassPowerContainer")
@@ -253,7 +254,12 @@ function Stage.ResolvePowerGeometry(st)
     -- detached bar synced to the resource and the fit read it from here.
     local cooldownWidth = cooldownWide and liveX and live:GetWidth() * liveRatio
     if cooldownWidth and cooldownWidth <= 0 then cooldownWidth = nil end -- not laid out yet: the scene's own width
-    box._runtimeClassPowerW = classPowerOn and (cooldownWidth or PreviewClassPowerWidth(bars, w, cpH, classPowerSegCount)) or 0
+    box._runtimeClassPowerW = classPowerOn and (targetPower and (bars.targetClassPowerWidth or 114)
+        or cooldownWidth or PreviewClassPowerWidth(bars, w, cpH, classPowerSegCount)) or 0
+    if targetPower then
+        st.cpProjX = (bars.targetClassPowerOffsetX or 5) + (box._runtimeClassPowerW - w) / 2
+        st.cpProjY = (bars.targetClassPowerOffsetY or -8) - (st.h + cpH) / 2
+    end
     -- Augmentation no longer builds a composite surface: Ebon Might is rendered
     -- by the ordinary Player Power bar and Essence stays an ordinary Class
     -- Resource, so there is no second class row and no shared geometry. Only the

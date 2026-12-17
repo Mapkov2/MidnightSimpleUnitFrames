@@ -173,7 +173,18 @@ assert(S.Replace({{name="Resources",members={C=true,D=true},modules={resources=t
 c.bars.classPowerHeight=22; c.bars.arcaneWindowText=false; c.bars.manaGainPulse=false
 c.bars.resourceMarks[1]={value=3}; c.bars.powerBarHeight=9
 c.bars.showClassPower=false; c.bars.altManaHeight=8
+-- These five settings are written by Unit Frames > Target. The shared
+-- class resource appearance and the Player switch keep their own owner.
+local targetResource = { showTargetClassPower=true, targetClassPowerWidth=137, targetClassPowerHeight=6,
+    targetClassPowerOffsetX=11, targetClassPowerOffsetY=-16 }
+for key,value in pairs(targetResource) do
+    assert(unitFrames[key] and S.Owner({"bars",key})=="unitframes","missing Target setting: "..key)
+    c.bars[key]=value
+end
 assert(S.Flush())
+for key,value in pairs(targetResource) do
+    assert(e.bars[key]==value and d.bars[key]==nil,"wrong sync group for bars."..key)
+end
 assert(d.bars.classPowerHeight==22 and d.bars.arcaneWindowText==false and d.bars.manaGainPulse==false
     and type(d.bars.resourceMarks[1])=="table" and d.bars.resourceMarks[1].value==3,
     "the Class Resources module syncs the class resource keys in profile.bars")

@@ -261,7 +261,8 @@ function Surface.Paint(scene)
   local power, mode = Resolve(scene, cfg)
   local K = Constants()
   if scene.ironfur and mode ~= K.CPK.MODE.IRONFUR then scene.ironfur.SetActive(false) end
-  if not power or mode == K.CPK.MODE.NONE or b.showClassPower == false then
+  CP.output, CP.width = opts.outputWidth and "preview" or nil, opts.outputWidth
+  if not power or mode == K.CPK.MODE.NONE or (not CP.output and b.showClassPower == false) then
     CP.visible = false
     if CP.nativeAuras then CP.nativeAuras.Disable() end
     frame:Hide()
@@ -281,7 +282,7 @@ function Surface.Paint(scene)
   Modes(scene, scene.route.class)
   scene.colors.InvalidateCaches()
   scene.compileVisual(power, mode, slots)
-  scene.layout.CP_Layout(frame, slots, shared.ResolveHeight(b), power)
+  scene.layout.CP_Layout(frame, slots, CP.output and opts.outputHeight or shared.ResolveHeight(b), power)
   -- A class resource on the Cooldown Manager: the preview passes where the live container sits on the player frame.
   if opts.centerX then
     CP.container:ClearAllPoints()

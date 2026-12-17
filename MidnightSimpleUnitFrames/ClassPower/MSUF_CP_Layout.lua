@@ -61,8 +61,9 @@ builders.LAYOUT = function(E)
         pass.powerType = powerType
 
         local inLockdown = (InCombatLockdown and InCombatLockdown()) or false
+        if CP.output and not CP.scene then inLockdown = MSUF.Util.InCombat() end
         pass.inLockdown = inLockdown
-        if CP.container._msufLayoutInitialized == true
+        if (CP.output or CP.container._msufLayoutInitialized == true)
             and inLockdown and CP.container.IsProtected and CP.container:IsProtected()
         then
             --- The container is a plain child frame: insecure SetPoint/SetSize
@@ -542,8 +543,23 @@ builders.LAYOUT = function(E)
         if not CP.container or maxPower <= 0 then return end
         if not Layout.Gate(playerFrame, maxPower, height, powerType) then return end
         Layout.Prepare()
-        Layout.ResolveWidth()
-        Layout.Position()
+        if CP.output then
+            pass.widthPixels = math_max(maxPower, math_floor(CP.width / pass.pixel + 0.5))
+            pass.userW = pass.widthPixels * pass.pixel
+            CP.container:SetSize(pass.userW, height)
+            CP._layoutDirty = nil
+            if not CP.scene then
+                CP.container:ClearAllPoints()
+                if CP.output == "target" then
+                    CP.container:SetPoint("TOPLEFT", CP.parent, "BOTTOMLEFT", CP.x, CP.y)
+                else
+                    CP.container:SetPoint("TOP", CP.parent, "TOP", 0, 0)
+                end
+            end
+        else
+            Layout.ResolveWidth()
+            Layout.Position()
+        end
         Layout.Outline()
         Layout.Metrics()
         Layout.Surface()

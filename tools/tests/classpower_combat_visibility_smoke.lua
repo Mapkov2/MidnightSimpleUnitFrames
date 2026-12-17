@@ -15,6 +15,10 @@ bars.classPowerHideOOC = true
 local player = h.env.CreateFrame("Frame", nil, h.env.UIParent)
 player:SetSize(200, 30)
 h.UF.frames.player = player
+local warriorTarget = h.env.CreateFrame("Frame", nil, h.env.UIParent)
+warriorTarget:SetSize(200, 30)
+h.UF.frames.target = warriorTarget
+bars.showTargetClassPower = true
 local refresh = h.core.Require("MSUF_ClassPower_Refresh", "class resource test")
 refresh()
 assert(h.core.CPBuilders.ClassPowerType() == "WHIRLWIND", "fixture must select the Fury resource")
@@ -23,23 +27,31 @@ for _, frame in ipairs(h.widgets.frames) do
     if frame:GetName() == "MSUF_ClassPowerContainer" then container = frame break end
 end
 assert(container, "Whirlwind container was not built")
+local mirrored
+for _, frame in ipairs(h.widgets.frames) do
+    local parent = frame:GetParent()
+    if frame:GetObjectType() == "StatusBar" and parent and parent:GetParent() == warriorTarget then mirrored = parent break end
+end
+assert(mirrored and mirrored:IsShown() and mirrored:GetAlpha() == 0, "missing or visible Whirlwind on Target")
 assert(container:IsShown(), "class resource controller did not activate")
 assert(container:GetAlpha() == 0, "out-of-combat setting did not hide the resource")
 
 h:EnterCombat(function()
     assert(not h.env.InCombatLockdown(), "fixture must dispatch before lockdown")
     assert(container:GetAlpha() == 1, "Whirlwind stayed hidden at combat entry")
+    assert(mirrored:GetAlpha() == 1, "Target Whirlwind stayed hidden at combat entry")
     refresh()
     assert(container:GetAlpha() == 1, "same-frame settings refresh hid Whirlwind again")
 end)
 h:LeaveCombat()
+assert(mirrored:GetAlpha() == 0, "Target Whirlwind leaked after combat")
 assert(container:GetAlpha() == 0, "Whirlwind stayed visible at combat exit")
 print("PASS class resource combat visibility without a power event")
 
 -- Retail combo points must repaint on the native power event used by Blizzard's bar.
 local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
 Secrets.Install()
-local points, charged = 6, nil
+local points, charged, reads = 6, nil, 0
 local combo = Harness.New(root, "Mainline", { beforeBoot = function(h)
     MenuWorld.InstallNativeUnitInputs(h.world)
     local env = h.env
@@ -51,7 +63,7 @@ local combo = Harness.New(root, "Mainline", { beforeBoot = function(h)
     env.GetUnitChargedPowerPoints = function() return charged end
     local unitPower, unitPowerMax = env.UnitPower, env.UnitPowerMax
     env.UnitPower = function(unit, powerType, ...)
-        if unit == "player" and powerType == power.ComboPoints then return points end
+        if unit == "player" and powerType == power.ComboPoints then reads = reads + 1 return points end
         return unitPower(unit, powerType, ...)
     end
     env.UnitPowerMax = function(unit, powerType)
@@ -142,3 +154,181 @@ CheckComboPoints(2)
 CheckComboColor(1, green, black)
 CheckComboColor(2, gold, black)
 print("PASS Retail combo points use public charge colours and clear stale tint on restriction")
+
+-- The visual outputs stay hot when the player row is parked. Reattaching the
+-- single nameplate output must never go back to UnitPower for its first paint.
+combo:LeaveCombat()
+local target, plate = combo.env.CreateFrame("Frame", nil, combo.env.UIParent), combo.env.CreateFrame("Frame", nil, combo.env.UIParent)
+combo.UF.frames.target = target
+target:SetSize(250, 40)
+comboBars.showTargetClassPower = true
+comboBars.targetClassPowerWidth, comboBars.targetClassPowerHeight = 121, 9
+comboBars.targetClassPowerOffsetX, comboBars.targetClassPowerOffsetY = 3, -17
+local update = combo.core.Require("MSUF_ClassPower_Refresh", "mirror test")
+update()
+local function Output(parent)
+    local list = {}
+    for _, frame in ipairs(combo.widgets.frames) do
+        local container = frame:GetParent()
+        if frame:GetObjectType() == "StatusBar" and container and container:GetParent() == parent and container:IsShown()
+            and frame:IsShown() then list[#list + 1] = frame end
+    end
+    return list
+end
+local copies = Output(target)
+assert(#copies == 7, "Target did not receive the seven player pips")
+assert(copies[1]:GetParent():GetHeight() == 9)
+local setPlate = assert(combo.core.HostAPI.SetClassPowerPlate)
+setPlate(plate, 104, 7)
+local plateBars = Output(plate)
+assert(#plateBars == 7 and plateBars[1]:GetParent():GetHeight() == 7)
+local function VerifyMirrors(n)
+    points, reads = n, 0
+    combo.world:FireEvent("UNIT_POWER_FREQUENT", "player", "COMBO_POINTS")
+    assert(reads == 1, "extra resource reads: " .. reads)
+    for i, bar in ipairs(slots) do
+        for _, mirror in ipairs({ copies[i], plateBars[i] }) do
+            assert(rawequal(mirror:GetValue(), bar:GetValue()), "stale resource mirror at " .. i)
+            assert(mirror:GetAlpha() == bar:GetAlpha(), "alpha mismatch")
+            assert(mirror:GetStatusBarColor() == bar:GetStatusBarColor(), "fill mismatch")
+            assert(mirror:GetMinMaxValues() == bar:GetMinMaxValues(), "range mismatch")
+        end
+    end
+end
+VerifyMirrors(4)
+reads = 0
+setPlate(plate, 148, 8)
+assert(reads == 0 and plateBars[1]:GetParent():GetHeight() == 8)
+comboBars.showClassPower = false
+update()
+assert(not slots[1]:GetParent():IsShown(), "player row leaked")
+VerifyMirrors(3)
+local done = Secrets.Watch(root .. "/MidnightSimpleUnitFrames/ClassPower/MSUF_CP_Build.lua", { strict = true })
+VerifyMirrors(Secrets.New("number"))
+assert(#done() == 0, "mirror inspected a secret")
+comboBars.showTargetClassPower = false
+points = 1
+update()
+assert(#Output(target) == 0 and #Output(plate) == 7, "nameplate-only mode")
+setPlate(nil)
+assert(#Output(plate) == 0, "stale nameplate")
+print("PASS single class power read, target-only geometry and nameplate reuse")
+
+local legacy = { targetUnitFrameResource = true, targetUnitFrameResourceWidth = 149,
+    targetUnitFrameResourceHeight = 12, targetUnitFrameResourceY = -31 }
+comboBars.showTargetClassPower, comboBars.targetClassPowerWidth = nil, nil
+comboBars.targetClassPowerHeight, comboBars.targetClassPowerOffsetY = nil, nil
+setPlate(nil, nil, nil, legacy)
+assert(comboBars.showTargetClassPower and comboBars.targetClassPowerWidth == 149
+    and comboBars.targetClassPowerHeight == 12 and comboBars.targetClassPowerOffsetY == -31)
+assert(#Output(target) == 7, "target alone did not start")
+comboBars.showTargetClassPower = false
+update()
+setPlate(nil, nil, nil, legacy)
+assert(comboBars.showTargetClassPower == false and #Output(target) == 0, "disabled target was reimported")
+print("PASS migration and explicit Target opt-out")
+
+do
+    -- Forever combo points belong to the selected target. Energy and a target swap
+    -- both update the same three displays through the client power provider.
+    local calls, comboValue = 0, 3
+    local forever = Harness.New(root, "Forever", { beforeBoot = function(h)
+        MenuWorld.InstallNativeUnitInputs(h.world)
+        local e = h.env
+        e.UnitClass = function() return "Rogue", "ROGUE", 4 end
+        e.UnitPowerType = function() return 3, "ENERGY" end
+        e.UnitPowerMax = function(_, kind) return kind == 4 and 5 or 100 end
+        e.GetComboPoints = function(unit, selected)
+            assert(unit == "player" and selected == "target")
+            calls = calls + 1
+            return comboValue
+        end
+    end })
+    local fb = forever.UF.Config.GetDB().bars
+    fb.showClassPower, fb.showTargetClassPower = true, true
+    local function Frame()
+        local frame = forever.env.CreateFrame("Frame", nil, forever.env.UIParent)
+        frame:SetSize(200, 30)
+        return frame
+    end
+    local fplayer, ftarget, fplate = Frame(), Frame(), Frame()
+    forever.UF.frames.player, forever.UF.frames.target = fplayer, ftarget
+    forever.core.HostAPI.SetClassPowerPlate(fplate, 110, 6)
+    local function VerifyForever(event, value, ...)
+        comboValue, calls = value, 0
+        forever.world:FireEvent(event, ...)
+        assert(calls == 1, event .. " GetComboPoints reads: " .. calls)
+        local seen = {}
+        for _, frame in ipairs(forever.widgets.frames) do
+            local parent = frame:GetParent()
+            local owner = parent and parent:GetParent()
+            if (owner == fplayer or owner == ftarget or owner == fplate) and frame:GetObjectType() == "StatusBar"
+                and parent:IsShown() and frame:IsShown() then
+                local index = (seen[owner] or 0) + 1
+                seen[owner] = index
+                local lo, hi = frame:GetMinMaxValues()
+                local expected = value >= index and hi or lo
+                assert(frame:GetValue() == expected, event .. " stale slot " .. index)
+            end
+        end
+        assert(seen[fplayer] == 5 and seen[ftarget] == 5 and seen[fplate] == 5, "Forever output count")
+    end
+    VerifyForever("UNIT_POWER_FREQUENT", 4, "player", "ENERGY")
+    VerifyForever("PLAYER_TARGET_CHANGED", 1)
+    VerifyForever("UNIT_POWER_FREQUENT", 0, "player", "COMBO_POINTS")
+    print("PASS Forever target swaps, Energy and zero points with a single shared read")
+end
+
+do
+    local calls, spent = 0, 0
+    local dk = Harness.New(root, "Mainline", { beforeBoot = function(h)
+        MenuWorld.InstallNativeUnitInputs(h.world)
+        local e = h.env
+        e.UnitClass = function() return "Death Knight", "DEATHKNIGHT", 6 end
+        e.UnitPowerType = function() return 6, "RUNIC_POWER" end
+        e.UnitPowerMax = function(_, kind) return kind == 5 and 6 or 100 end
+        e.GetRuneCooldown = function(i)
+            calls = calls + 1
+            if i <= spent then return e.GetTime() - 3, 10, false end
+            return 0, 10, true
+        end
+        e.UnitHasVehicleUI = function() return false end
+    end })
+    local db = dk.UF.Config.GetDB().bars
+    db.showClassPower, db.runeShowTime = true, true
+    local function MakeFrame()
+        local frame = dk.env.CreateFrame("Frame", nil, dk.env.UIParent)
+        frame:SetSize(200, 30)
+        return frame
+    end
+    local p, t, n = MakeFrame(), MakeFrame(), MakeFrame()
+    dk.UF.frames.player, dk.UF.frames.target = p, t
+    local refresh = dk.core.Require("MSUF_ClassPower_Refresh", "rune test")
+    refresh()
+    local function Sample(value)
+        calls, spent = 0, value
+        dk.world:FireEvent("RUNE_POWER_UPDATE", 1, false)
+        return calls
+    end
+    local baseline = Sample(2)
+    db.showTargetClassPower = true
+    dk.core.HostAPI.SetClassPowerPlate(n, 100, 8)
+    local withOutputs = Sample(3)
+    assert(baseline == 6 and withOutputs == baseline, "rune reads " .. baseline .. "/" .. withOutputs)
+    local byOwner = { [p] = {}, [t] = {}, [n] = {} }
+    for _, frame in ipairs(dk.widgets.frames) do
+        local parent = frame:GetParent()
+        local out = parent and byOwner[parent:GetParent()]
+        if out and frame:GetObjectType() == "StatusBar" and parent:IsShown() and frame:IsShown() then
+            out[#out + 1] = frame
+        end
+    end
+    for _, out in pairs(byOwner) do
+        assert(#out == 6, "rune count " .. #out)
+        for i, bar in ipairs(out) do
+            assert(bar:GetValue() == byOwner[p][i]:GetValue(), "rune " .. i)
+            assert(bar:GetAlpha() == byOwner[p][i]:GetAlpha(), "rune alpha " .. i)
+        end
+    end
+    print("PASS six rune reads with one or three outputs")
+end

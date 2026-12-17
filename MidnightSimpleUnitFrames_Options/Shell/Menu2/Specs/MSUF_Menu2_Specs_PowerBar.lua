@@ -225,6 +225,56 @@ Specs.AddPresence("unit.power.show", {
     row = function(ctx, unit) return ShowRow(ctx, unit), "toggle" end,
 })
 
+-- Target is another view of the player's resource. The five fields below
+-- deliberately have no separate colour, resource-type or appearance state.
+local TARGET_RESOURCE = {
+    { "show", "showTargetClassPower", false, "Class resource" },
+    { "width", "targetClassPowerWidth", 114, "Width", 30, 800 },
+    { "height", "targetClassPowerHeight", 5, "Height", 2, 30 },
+    { "x", "targetClassPowerOffsetX", 5, "Offset X", -800, 800 },
+    { "y", "targetClassPowerOffsetY", -8, "Offset Y", -800, 800 },
+}
+
+function Specs.AddTargetResource(parts)
+    local part = { key = "Class resource", label = "Class resource", settings = {} }
+    for i, def in ipairs(TARGET_RESOURCE) do
+        local id = "menu2.uf_target.unit.resource." .. def[1]
+        local axis = (i == 4 or i == 5) and def[1] or nil
+        local row = { key = id, control = id, page = "uf_target", section = "resource", group = i == 1 and "shown" or "size",
+            label = def[4], savedKey = "bars." .. def[2], factoryValue = def[3], kind = i == 1 and "toggle" or "slider",
+            geometry = axis, handleField = axis and "handleClassPower" }
+        part.settings[i] = row
+    end
+    part.presence = part.settings[1]
+    parts[#parts + 1] = part
+end
+
+local function TargetResourceRow(ctx, def)
+    local name, key, fallback, label, low, high = unpack(def)
+    local A = M.ClassPowerPageParts
+    local function Read()
+        local value = A.Bars()[key]
+        if value == nil then return fallback end
+        return value
+    end
+    local function Apply()
+        if low then MSUF.ClassPowerConfig.PlaceTarget() else A.ApplyClassPower() end
+        M.RequestUnitDomains("target", "MSUF2_TARGET_RESOURCE", { preview = true, history = false })
+    end
+    return { low and "slider" or "sectionSwitch", key, fallback, { label, low, high, 1, 200 }, get = Read,
+        scope = "target", meta = M.UnitPage.SettingMeta(ctx, "resource." .. name, "bars", key), roundStep = low ~= nil,
+        write = { source = A.Bars, boolean = not low, after = Apply } }
+end
+for _, def in ipairs(TARGET_RESOURCE) do
+    Specs.AddRow("unit.resource." .. def[1], function(env)
+        return { kind = def[5] and "slider" or "toggle", row = TargetResourceRow(env.ctx, def), dependents = not def[5] }
+    end)
+end
+Specs.AddPresence("unit.resource.show", {
+    enabled = function(unit) return M.UnitPage.FrameEnabled(unit) end,
+    row = function(ctx) return TargetResourceRow(ctx, TARGET_RESOURCE[1]), "toggle" end,
+})
+
 -- The Player's displayed resource (a dropdown) and the detached shape (Player only).
 Specs.AddRow("unit.power.resource_source", function(env)
     local UP, unit = M.UnitPage, env.unit

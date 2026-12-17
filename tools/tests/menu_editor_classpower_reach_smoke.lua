@@ -1,6 +1,12 @@
 local root, client = ...
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
-local mw = World.Open(root, client, { beforeCore = World.InstallNativeUnitInputs,
+local mw = World.Open(root, client, { beforeCore = function(world)
+    World.InstallNativeUnitInputs(world)
+    local e = world.env
+    e.STAGGER_RED_TRANSITION, e.STAGGER_YELLOW_TRANSITION = 0.6, 0.3
+    e.SPEC_MAGE_ARCANE, e.SPEC_MONK_BREWMASTER, e.SPEC_MONK_WINDWALKER = 1, 1, 3
+    e.SPEC_DEMONHUNTER_VENGEANCE, e.SPEC_DEMONHUNTER_DEVOURER, e.SPEC_WARLOCK_DESTRUCTION = 2, 3, 3
+end,
     nativeButtonLifecycle = true, clientScriptBindings = true, tocMetadata = true })
 local M, bars = mw.M, mw.env.MSUF_DB.bars
 local prompts = {}
@@ -85,3 +91,71 @@ if client == "Forever" or client == "Vanilla" or client == "TBC" then
     assert(control:IsVisible() and not control._msuf2EditorTool, "supported regeneration option was lost")
 end
 print("PASS " .. client .. ": Player resource navigation and coupled profile writes")
+
+local targetUI = assert(M.EditorPilot.Open("target", "Class resource"))
+local targetPart = assert(targetUI.partByKey["Class resource"])
+assert(#targetPart.settings == 5 and targetPart.presence and targetPart.targetOutput)
+local wasPlayer = bars.showClassPower
+assert(M.UnitEditorRows.SetPresence(targetPart.presence, "target", true))
+assert(bars.showTargetClassPower and bars.showClassPower == wasPlayer, "Target switch changed Player")
+targetUI:RefreshSelection()
+local width = assert(M.EditorSpecs.RowAccess(targetPart.settings[2], "target"))
+width.set(139)
+assert(bars.targetClassPowerWidth == 139, "independent target width")
+local box = targetUI.unitBox
+bars.showClassPower = false
+box:RequestRefresh("TEST_TARGET_CLASS_POWER")
+mw:RunTimers()
+local handle = box.handleClassPower
+assert(handle:IsShown() and box._cpScene.CP.visible, "Target scene missing when Player is off")
+local tab, part = M.EditorPreview.PartForHandle(handle)
+assert(tab == "target" and part == "Class resource", "target handle has no destination")
+local oldX, oldY = bars.classPowerOffsetX, bars.classPowerOffsetY
+assert(handle._fields.writeOffsets(handle, 21, -22))
+assert(bars.targetClassPowerOffsetX == 21 and bars.targetClassPowerOffsetY == -22)
+assert(bars.classPowerOffsetX == oldX and bars.classPowerOffsetY == oldY, "target drag changed player")
+print("PASS Target editor, resource switch, width, preview and drag")
+
+local palette, route
+for _, entry in ipairs(targetUI.entries) do
+    if entry.dots and entry.dots:IsEnabled() then palette = entry.dots.dots.sources[1] end
+    if entry.custom and entry.custom.route then route = entry.custom.route end
+end
+assert(route and palette and #palette.targets() >= 2, "shared style and Colors links missing")
+for i = 2, 5 do
+    local widget = targetUI.unitEditorWidgets[targetPart.settings[i].key]
+    assert(widget and widget:IsVisible(), targetPart.settings[i].savedKey .. " has no visible control")
+end
+local height = targetUI.unitEditorWidgets[targetPart.settings[3].key]._msuf2CommandAction
+height.set(11)
+mw:RunTimers()
+assert(bars.targetClassPowerHeight == 11 and box._cpScene.CP.container:GetHeight() == 11, "height preview")
+
+-- Exercise all enabled samples through both host surfaces, including modes
+-- without a numeric UnitPower value (runes, native auras and partial fills).
+local owner = mw.env.CreateFrame("Frame", nil, mw.env.UIParent)
+owner:SetSize(125, 8)
+bars.showSweepingStrikes, bars.showGuardianIronfur, bars.showEleMaelstrom = true, true, true
+bars.showShadowMana, bars.showStagger = true, true
+local count = 0
+for key, spec in pairs(M.ClassPowerPreviewSpecs) do
+    if spec.enabled ~= false and spec.mode ~= "none" then
+        M._msuf2ClassPowerPreviewSpecKey = key
+        box:RequestRefresh("TEST_TARGET_CLASS_POWER")
+        mw:RunTimers()
+        assert(box._cpScene.CP.visible, key .. " missing on Target")
+        assert(M.ClassPowerPreview.PaintOutput(owner, 125, 8), key .. " plate")
+        local output = owner.resourceScene.CP
+        assert(output.visible and output.renderMode == box._cpScene.CP.renderMode, key .. " output mode")
+        assert(output.container:GetHeight() == 8 and output.container:GetWidth() == 125, key .. " output size")
+        count = count + 1
+    end
+end
+assert(count > 0)
+print("PASS " .. count .. " shared Target and nameplate preview samples")
+route.click()
+mw:RunTimers()
+local editor = M.cache.uf_editor.editorUI
+assert(editor.scope == "player" and editor.homeKey == "Class resource" and bars.showClassPower == false,
+    "shared settings link moved the switch")
+print("PASS visible geometry controls, shared colors and Player link")

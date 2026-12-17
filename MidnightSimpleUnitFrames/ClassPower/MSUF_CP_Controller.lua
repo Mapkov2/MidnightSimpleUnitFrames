@@ -440,14 +440,19 @@ function CP.RefreshDruidFormVisibility(editMode)
     CP.druidVisibilityMode = mode
     local barAlpha = (mode == 2 or mode == 4) and 0 or 1
     CP.druidVisual:SetAlpha(barAlpha)
+    if CP.druidVisual._cpPaint then CP.druidVisual:_cpPaint("SetAlpha", barAlpha) end
     if CP.druidMarkVisual then CP.druidMarkVisual:SetAlpha(barAlpha) end
-    if CP.textFrame then CP.textFrame:SetAlpha((mode == 3 or mode == 4) and 0 or 1) end
+    if CP.textFrame then
+        CP.textFrame:SetAlpha((mode == 3 or mode == 4) and 0 or 1)
+        if CP.textFrame._cpPaint then CP.textFrame:_cpPaint("SetAlpha", (mode == 3 or mode == 4) and 0 or 1) end
+    end
 end
 
 local function CP_SetContainerAlpha(alpha)
     local container = CP.container
     if container and container._msufCPAlpha ~= alpha then
         container:SetAlpha(alpha)
+        if container._cpPaint then container:_cpPaint("SetAlpha", alpha) end
         container._msufCPAlpha = alpha
     end
 end
@@ -470,7 +475,7 @@ local function CP_CheckAutoHide(cur, maxP)
     --- The combat event can arrive before lockdown. Aura-only resources such
     --- as Whirlwind may have no later power event to correct their visibility.
     if b.classPowerHideOOC and not InCombat() then
-        if b.classPowerSyncPlayerPowerOOC then CP_SyncPlayerPowerOOC(true)
+        if b.showClassPower ~= false and b.classPowerSyncPlayerPowerOOC then CP_SyncPlayerPowerOOC(true)
         elseif CP._playerPowerOocHidden then CP_SyncPlayerPowerOOC(false) end
         CP_SetContainerAlpha(0)
         return
@@ -761,7 +766,8 @@ function CP.SyncNativeAuras()
         end
     end
     if CP.nativeAuras then
-        CP.nativeAuras.Sync()
+        local maximum = CP.nativeAuras.Sync()
+        if CP.outputs.linked then CP.outputs.Native(maximum) end
         if CP_RefreshEventBindings then CP_RefreshEventBindings() end
     end
 end
@@ -780,13 +786,13 @@ local MODE_UPDATE_FN = CPConst.BindModeRunners({
     SignedContinuous = CP.UpdateSignedContinuous,
 })
 
-CP_RunActiveUpdate = function(powerType, maxP)
+CP_RunActiveUpdate = function(powerType, maxP, sampled, points)
     local updateFn = CP.updateFn
     if not updateFn then return false end
     if not CP.visual then
         CP_CompileVisual(powerType or CP.powerType, CP.renderMode, maxP or CP.currentMax)
     end
-    local timerActive = (updateFn(powerType or CP.powerType, maxP or CP.currentMax) == true)
+    local timerActive = (updateFn(powerType or CP.powerType, maxP or CP.currentMax, sampled, points) == true)
     CP_SyncRuntimeOnUpdates(timerActive)
     return timerActive
 end
@@ -838,6 +844,8 @@ do
 end
 
 --- Master show/hide + layout integration
+
+CP.outputs = MSUF.CPFactoryShared.Core.NewOutputs(CP, _cpDB, CPColors, PLAYER_CLASS, CPConst)
 
 local function GetPlayerFrame()
     return CoreUnitFrame("player") or nil
@@ -1138,6 +1146,7 @@ function Refresh.ShowClassPower(playerFrame, b, cpHeight, powerType, renderMode,
         CP_EnsureMainText()
     end
     CP_ApplyFont()
+    CP.outputs.Refresh()
 
     --- Mark the bar active before the first update: CP_CheckAutoHide gates on
     --- CP.visible, so the refresh that turns Class Power on (login, spec swap,
@@ -1152,6 +1161,7 @@ function Refresh.ShowClassPower(playerFrame, b, cpHeight, powerType, renderMode,
     --- Reset container alpha before update (auto-hide in updateFn may override)
     CP.container._msufCPAlpha = 1
     CP.container:SetAlpha(1)
+    if CP.container._cpPaint then CP.container:_cpPaint("SetAlpha", 1) end
     CP.RefreshDruidFormVisibility()
 
     if CP.ironfur and CP.ironfur.SetActive then
@@ -1162,7 +1172,7 @@ function Refresh.ShowClassPower(playerFrame, b, cpHeight, powerType, renderMode,
     CP_RunActiveUpdate(powerType, maxP)
 
     CP.container._msufAnchorOnly = nil
-    CP.container:Show()
+    CP.container:SetShown(b.showClassPower ~= false)
     CP.SyncNativeAuras()
     if CP.augCompositeActive == true then
         --- Keep-alive only. The host is the Player Power bar, so its
@@ -1190,6 +1200,7 @@ end
 --- The Aug exit (state -> sensor -> Power) has already run in ApplyAugLifecycle,
 --- so the sensor teardown here is unconditional.
 function Refresh.HideClassPower(playerFrame, cpHeight)
+    CP.outputs.Hide()
     if MSUF.ResourceVisibility then MSUF.ResourceVisibility.Unbind(CP.container) end
     if CP._playerPowerOocHidden then CP_SyncPlayerPowerOOC(false) end
     CP.SetEbonSensorActive(false)
@@ -1251,7 +1262,10 @@ end
 --- Texture refresh for every visible surface (settings apply and the live
 --- bar-texture hook share it).
 function Refresh.VisibleTextures()
-    if CP.visible then CP_RefreshTexture() end
+    if CP.visible then
+        CP_RefreshTexture()
+        CP.outputs.Style()
+    end
     if AM.visible then AM_RefreshTexture() end
     if PHP.visible then
         CP.PlayerHP.RefreshTextures(GetPlayerFrame())
@@ -1286,9 +1300,10 @@ local function FullRefresh()
 
     --- --- ClassPower ---
     local cpEnabled = (b.showClassPower ~= false)
+    local resourceNeeded = cpEnabled or MSUF.ClassPowerConfig.OutputEnabled(b)
     local amEnabled = (b.showAltMana == true)
     local powerType, renderMode, isAuraPower
-    if cpEnabled then
+    if resourceNeeded then
         powerType, renderMode, isAuraPower = CPConfig.GetClassPowerType()
     else
         renderMode = CPK.MODE.NONE
@@ -1325,7 +1340,7 @@ local function FullRefresh()
         return
     end
 
-    if cpEnabled and powerType and renderMode ~= CPK.MODE.NONE then
+    if resourceNeeded and powerType and renderMode ~= CPK.MODE.NONE then
         Refresh.ShowClassPower(playerFrame, b, cpHeight, powerType, renderMode, isAuraPower)
     else
         Refresh.HideClassPower(playerFrame, cpHeight)
@@ -1449,7 +1464,7 @@ do
             CP_Layout = CP_Layout,
             CP_CompileVisual = CP_CompileVisual,
             RefreshChargedPoints = RefreshChargedPoints,
-            RunActiveUpdate = function(powerType, maxP) return CP_RunActiveUpdate(powerType, maxP) end,
+            RunActiveUpdate = CP_RunActiveUpdate,
             RunAuraSegmentedUpdate = function()
                 if CP_UpdateValues_AuraSegmented then
                     return CP_UpdateValues_AuraSegmented(CP.powerType, CP.currentMax)
@@ -1533,6 +1548,10 @@ local function ClassPowerOnRareEvent(event, arg1)
     if event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_REGEN_DISABLED" then
         InCombat(event)
         if event == "PLAYER_REGEN_ENABLED" then
+            if CP.outputPending then
+                FullRefresh()
+                return
+            end
             if CP.nativeAuraPending then CP.SyncNativeAuras() end
             if CP.augLifecycleDisablePending == true and CP.DisableNow then
                 CP.DisableNow()
@@ -1816,6 +1835,22 @@ ExportPublic("MSUF_ClassPower_IsRuntimeActive", CP.IsRuntimeActive)
 if MSUF.CPBuilders then MSUF.CPBuilders.ClassPowerType, MSUF.CPBuilders.Spec = CPConfig.GetClassPowerType, GetSpec end
 
 --- Force full refresh (call after changing DB values)
+function MSUF.ClassPowerConfig.SetPlate(parent, width, height, legacy)
+    local config, b = MSUF.ClassPowerConfig, MSUF_DB and MSUF_DB.bars
+    -- Import once per profile. An explicit off in Core always wins.
+    local import = legacy and legacy.targetUnitFrameResource == true and b and b.showTargetClassPower == nil
+    if import then
+        b.showTargetClassPower = true
+        b.targetClassPowerWidth = b.targetClassPowerWidth or legacy.targetUnitFrameResourceWidth
+        b.targetClassPowerHeight = b.targetClassPowerHeight or legacy.targetUnitFrameResourceHeight
+        b.targetClassPowerOffsetY = b.targetClassPowerOffsetY or legacy.targetUnitFrameResourceY
+    end
+    if parent then CP.outputs.ResizePlate(width, height) end
+    if config.plate == parent and not import then return end
+    config.plate = parent
+    FullRefresh()
+end
+
 CP.RefreshPublic = function()
     CPColors.InvalidateCaches()
     FullRefresh()
@@ -1930,6 +1965,7 @@ end)
 
 --- Refresh class power text font (called from UpdateAllFonts)
 CP.ApplyFontsPublic = function()
+    CP.outputs.Style()
     CPConfig.RefreshConfig()
     if CP.visible then
         --- CP_ApplyFont re-applies on its own font-serial / apply-epoch stamps;
@@ -1954,6 +1990,7 @@ ExportPublic("MSUF_ClassPower_ApplyFonts", CP.ApplyFontsPublic)
 CP.RefreshVisualsPublic = function()
     CPConfig.RefreshConfig()
     CPColors.InvalidateCaches()
+    CP.outputs.Style()
     if CP.visible then
         CP_CompileVisual(CP.powerType, CP.renderMode, CP.currentMax)
         if CP_RefreshTexture then CP_RefreshTexture() end
@@ -2059,6 +2096,7 @@ do
         if active == true then
             CP.container._msufCPAlpha = 1
             CP.container:SetAlpha(1)
+            if CP.container._cpPaint then CP.container:_cpPaint("SetAlpha", 1) end
             if CP._playerPowerOocHidden then CP_SyncPlayerPowerOOC(false) end
         else
             CP_RunActiveUpdate(CP.powerType, CP.currentMax)
@@ -2081,6 +2119,7 @@ end
 --- once on PLAYER_REGEN_ENABLED. Clear every Player-power ownership flag before
 --- the refresh so no class-resource identity survives module shutdown.
 function CP.DisableNow()
+    CP.outputs.Hide()
     if CP._playerPowerOocHidden then CP_SyncPlayerPowerOOC(false) end
     CPConfig.RefreshConfig()
     CP.augLifecycleRetryPending = false

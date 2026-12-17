@@ -243,6 +243,7 @@ do
             --- The compiled visual knows the slots of the old maximum only: per-slot
             --- colours (ramp, custom) would leave the new pips white.
             CP_CompileVisual(CP.powerType, CP.renderMode, maxP)
+            if CP.outputs then CP.outputs.Refresh() end
         end
 
         if PLAYER_CLASS == "ROGUE"
@@ -384,6 +385,10 @@ do
             if painted ~= nil and UnitPower and CP.powerType == PT.ComboPoints then
                 local points = UnitPower("player", PT.ComboPoints)
                 if NotSecret(points) and points == painted then return end
+                -- Forward the sampled count, including restricted values. The
+                -- segmented painter must not read the changed points again.
+                RunActiveUpdate(CP.powerType, CP.currentMax, true, points)
+                return
             end
         end
 

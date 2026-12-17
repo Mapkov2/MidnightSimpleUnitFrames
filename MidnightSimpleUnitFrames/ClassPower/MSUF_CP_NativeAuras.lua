@@ -117,7 +117,9 @@ local function Ensure(key, maximum)
         state.proxy:Hide()
         states[key] = state
     end
-    state.sensor = A3.CreateClassPowerAuraSensor(state.proxy, "msuf_cp_" .. key,
+    local id = "msuf_cp_" .. key
+    if CP.output then id = id .. "_" .. CP.output end
+    state.sensor = A3.CreateClassPowerAuraSensor(state.proxy, id,
         { [spells[key]] = true }, function(button)
             state.button = button
             state.chrome:SetFrameLevel(button:GetFrameLevel() + 3)
@@ -146,16 +148,17 @@ local function Activate(state)
     state.active = true
 end
 
-local function Sync()
+local function Sync(sharedMaximum)
     pending = false
     local b = db.bars or {}
     local key = CP.visible and spells[CP.powerType] and CP.powerType or nil
     for name, state in pairs(states) do
         if name ~= key then Park(state) end
     end
+    local maximum
     if key then
-        local maximum = key == "WHIRLWIND" and 4 or 18
-        if key == "SWEEPING_STRIKES" and C_Spell.GetSpellMaxCumulativeAuraApplications then
+        maximum = sharedMaximum or (key == "WHIRLWIND" and 4 or 18)
+        if not sharedMaximum and key == "SWEEPING_STRIKES" and C_Spell.GetSpellMaxCumulativeAuraApplications then
             local n = C_Spell.GetSpellMaxCumulativeAuraApplications(spells[key])
             if not (issecretvalue and issecretvalue(n)) and type(n) == "number" and n > 0 then
                 maximum = math.min(64, math.floor(n))
@@ -200,6 +203,7 @@ local function Sync()
         end
     end
     CP.nativeAuraPending = pending
+    return maximum
 end
 
 local function Disable()

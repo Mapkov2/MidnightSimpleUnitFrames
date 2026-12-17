@@ -68,15 +68,15 @@ modeBuilders.AURA = function(E)
     --- only a Meta transition, a changed Collapsing Star cost or a relayout
     --- moves a notch.
     local fragCount
-    local function ApplyFragmentNotches(count)
-        local bar = CP.bars and CP.bars[1]
+    local function DrawNotches(surface, count)
+        local bar = surface.bars and surface.bars[1]
         if not (bar and type(bar.CreateTexture) == "function") then return end
-        fragCount = count
+        surface.notchCount = count
 
-        local pool = CP.fragNotches
+        local pool = surface.fragNotches
         if not pool then
             pool = {}
-            CP.fragNotches = pool
+            surface.fragNotches = pool
         end
 
         local b = _cpDB.bars or {}
@@ -106,7 +106,7 @@ modeBuilders.AURA = function(E)
                 notchW = base + math_floor(((gap * (maxNotchW - base)) / MAX_PIP_GAP) + 0.5)
                 --- Crisp like every other separator, but a scale that snaps a
                 --- hairline below one pixel must not erase the division.
-                local snapped = tonumber(Snap(CP.container or bar, notchW))
+                local snapped = tonumber(Snap(surface.container or bar, notchW))
                 if snapped and snapped >= 1 then notchW = snapped end
                 if notchW > maxNotchW then notchW = maxNotchW end
             end
@@ -138,6 +138,16 @@ modeBuilders.AURA = function(E)
             end
         end
         for i = shown + 1, #pool do pool[i]:Hide() end
+    end
+
+    local function ApplyFragmentNotches(count)
+        fragCount = count
+        DrawNotches(CP, count)
+        local outputs = CP.outputs
+        if not (outputs and outputs.linked) then return end
+        local t, p = outputs.target, outputs.plate
+        if t and t.visible then DrawNotches(t, count) end
+        if p and p.visible then DrawNotches(p, count) end
     end
 
     --- Passing false is how every other resource and every shape mode drops the
@@ -388,6 +398,7 @@ modeBuilders.AURA = function(E)
         fragCount = -1
         --- Layout owns the geometry, so it hands the new one straight back here
         --- instead of leaving the notches stale until the next aura event.
+        CP.DrawNotches = DrawNotches
         CP.RefreshFragmentNotches = RefreshFragmentNotches
     return API
 end

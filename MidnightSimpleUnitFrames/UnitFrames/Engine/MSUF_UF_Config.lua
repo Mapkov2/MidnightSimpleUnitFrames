@@ -1854,7 +1854,7 @@ local function CompileUnitTail(out, unit, key, conf, general, bars, barOnly)
   out.castbar.enabled = CastbarEnabled(unit, general)
 
   out.classPower = out.classPower or {}
-  out.classPower.enabled = key == "player" and bars.showClassPower ~= false or false
+  out.classPower.enabled = key == "player" and bars.showClassPower ~= false or key == "target" and bars.showTargetClassPower == true
 end
 
 --- ResolveUnit is the main DB-to-runtime-spec compiler for one unit token.

@@ -83,6 +83,10 @@ end
 end
 MSUF.ClassPowerConfig = { CreateCompiler = CreateConfigCompiler }
 
+function MSUF.ClassPowerConfig.OutputEnabled(b)
+    return b.showTargetClassPower == true or MSUF.ClassPowerConfig.plate ~= nil
+end
+
 local function CP_ConfigClassPowerEnabled()
     local b = _cpDB.bars
     if not b then
@@ -133,7 +137,7 @@ local function CP_ConfigAnyFeatureEnabled(playerManaEnabled)
     local db = MSUF_DB
     local b = db and db.bars
     local extrasWanted = MSUF.CPBuilders and MSUF.CPBuilders.ResourceExtrasWanted
-    return not b or b.showClassPower ~= false or b.showAltMana == true
+    return not b or b.showClassPower ~= false or MSUF.ClassPowerConfig.OutputEnabled(b) or b.showAltMana == true
         or (extrasWanted ~= nil and extrasWanted(b))
         or b.playerHPBarEnabled == true or playerManaEnabled == true
         or (playerManaEnabled == nil and CP_ConfigPlayerManaOverrideEnabled())
@@ -422,7 +426,7 @@ end
 --- Structural signature: cheap change detection for rare structural events.
 local function CP_ComputeStructuralSignature()
     local b = _cpDB.bars or {}
-    local cpEnabled = b.showClassPower ~= false
+    local cpEnabled = b.showClassPower ~= false or MSUF.ClassPowerConfig.OutputEnabled(b)
     local newPowerType, newRenderMode, newAuraPower
     if cpEnabled then
         newPowerType, newRenderMode, newAuraPower = GetClassPowerType()
@@ -431,7 +435,7 @@ local function CP_ComputeStructuralSignature()
     end
     local newVehicle = (cpEnabled and UnitHasVehicleUI and UnitHasVehicleUI("player")) or false
     local wantAugComposite = not MSUF.ClassPowerOwnership.playerManaOverride
-        and cpEnabled and newPowerType == PT.Essence
+        and b.showClassPower ~= false and newPowerType == PT.Essence
         and PLAYER_CLASS == "EVOKER"
         and GetSpec and GetSpec() == CPK.SPEC.EVOKER_AUG
         and b.showEbonMight ~= false

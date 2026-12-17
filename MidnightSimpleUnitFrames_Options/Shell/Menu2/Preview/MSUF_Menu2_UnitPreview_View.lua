@@ -329,7 +329,7 @@ function BoxBuild.LayerRail(box, s)
         self._msuf2LayerRailStale = nil
         for i = 1, #self.layerButtons do
             local button = self.layerButtons[i]
-            if button.key == "classPower" and button.SetShown then button:SetShown(self.key == "player") end
+            if button.key == "classPower" and button.SetShown then button:SetShown(self.key == "player" or self.key == "target") end
             if button.key == "trinket" and button.SetShown then button:SetShown(self.key == "arena") end
             if button.refresh then button:refresh() end
         end
