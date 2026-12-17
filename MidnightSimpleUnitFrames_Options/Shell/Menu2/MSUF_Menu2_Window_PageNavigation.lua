@@ -151,6 +151,20 @@ local function CurrentEditor(key)
     local entry = M.cache[key]
     return entry and entry.editorUI
 end
+-- A page supplied by another addon can contribute its own steps to the same
+-- Back/Forward stacks. Callbacks belong to the current build of the page.
+-- Capture returns a flat table of scalar identifiers and an optional offset.
+function M.PageNavigation(entry)
+    entry.navigation = entry.navigation or {}
+    return entry.navigation
+end
+local function SameView(a, b)
+    if a == b then return true end
+    if not a or not b then return false end
+    for key, value in pairs(a) do if b[key] ~= value then return false end end
+    for key in pairs(b) do if a[key] == nil then return false end end
+    return true
+end
 -- Keep only values, never a cached page, row or widget. An editor can have been
 -- rebuilt at a different width by the time the reader comes back.
 local function Location()
@@ -164,8 +178,11 @@ local function Location()
     elseif key == "opt_colors" then
         loc.category = M.colorsPainterCategory
     end
+    local nav = M.cache[key] and M.cache[key].navigation
+    if nav and nav.Capture then loc.view, loc.viewOffset = nav:Capture() end
     local ui = CurrentEditor(key)
     if ui then
+        loc.home = ui.homes and ui.homeKey
         loc.scope, loc.part, loc.mode = ui.scope, ui.inspectedKey, ui.inspectorMode
         loc.setting = ui.inspectedSetting and ui.inspectedSetting.key
         loc.list, loc.inspector = Offset(ui.listScroll), Offset(ui.inspectorPanel)
@@ -177,6 +194,7 @@ local function Location()
 end
 local function SameLocation(a, b)
     return a and b and a.page == b.page and a.rail == b.rail and a.anchor == b.anchor and a.scope == b.scope and a.part == b.part
+        and a.home == b.home and SameView(a.view, b.view)
         and a.mode == b.mode and a.setting == b.setting and a.lane == b.lane
         and a.source == b.source and a.release == b.release and a.category == b.category
 end
@@ -242,6 +260,7 @@ local function RestoreEditor(ui, loc)
     if loc.query and ui.search:GetText() ~= loc.query then ui.search:SetText(loc.query) end
     local setting = FindSetting(part, loc.setting)
     ui.revealSetting = nil
+    if ui.homes then ui.homeWanted = loc.home end
     if not ui:SelectPart(loc.part, true, setting, loc.mode) then return false end
     if loc.lane and M.AuraLists.Open(loc.scope, loc.part, loc.lane) and ui.auraListLane == loc.lane then
         SetOffset(ui.auraListTool.scroll, loc.tool)
@@ -268,6 +287,8 @@ local function RestoreLocation(loc)
         local ui = CurrentEditor(key)
         if not ui or not RestoreEditor(ui, loc) then return false end
     end
+    local nav = M.cache[key] and M.cache[key].navigation
+    if loc.view and nav and nav.Restore then nav:Restore(loc.view, loc.viewOffset) end
     M.pageHistoryAnchor = loc.anchor
     pageScrollRestoreSerial = pageScrollRestoreSerial + 1
     SetOffset(M.scrollFrame, loc.scroll)

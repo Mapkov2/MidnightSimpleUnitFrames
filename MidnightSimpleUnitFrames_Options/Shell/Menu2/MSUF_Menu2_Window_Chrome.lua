@@ -103,11 +103,15 @@ function M.ActiveEditUnitKey()
 end
 -- Edit Mode started from the toolbar or Move on screen parks the window in its
 -- minimized bar, so the frames are free to drag, and the window returns when Edit Mode ends.
-function M.ParkMenuForEditMode()
+function M.ParkMenuForEditMode(selected)
     local frame = M.frame
     if not (frame and frame:IsShown() and IsEditModeActive()) or frame._msuf2Minimized then return false end
     if not MinimizeSlashMenuWindow(frame) then return false end
     frame._msuf2EditModeParked = true
+    local edit = MSUF.PublicGlobals.MSUF_EM2
+    if (selected or M.ActiveEditUnitKey()) and edit and edit.Movers and edit.Movers.SetSelectionOnly then
+        edit.Movers.SetSelectionOnly(true)
+    end
     return true
 end
 -- A window the player restored, minimized again or closed in between is left
@@ -524,62 +528,90 @@ end
 -- Header geometry, used by BuildWindowChrome and LayoutWindowHeader (see there).
 local HEADER_PAD, HEADER_GAP, HEADER_BUTTON_GAP, HEADER_BUTTON_RIGHT, HEADER_PROFILE_X = 16, 16, 12, 24, 24
 local HEADER_FIELD_X, HEADER_FIELD_MIN_W, HEADER_FIELD_MAX_W, HEADER_FIELD_H, HEADER_STACKED_FIELD_H = 186, 220, 690, 36, 24
-local HEADER_ARROWS_RIGHT, HEADER_LINE_MIN_W = 64, 40
--- Drag, snap and resize share transient proxy state but no page/chrome state.
-local function HistoryNavButton(status, rotation, hitLeft, hitRight, onClick)
+local HISTORY_HALF_W = 30
+local HEADER_ARROWS_RIGHT, HEADER_LINE_MIN_W = HEADER_PROFILE_X + 2 * HISTORY_HALF_W, 40
+
+local function HistoryNavButton(status, isBack, onClick)
     local btn = PixelLayoutRegion(CreateFrame("Button", nil, status))
-    btn:SetSize(T.controlHeights.toolbar, T.controlHeights.toolbar)
+    btn:SetSize(HISTORY_HALF_W, T.controlHeights.toolbar)
     btn._msuf2HeightRole = "toolbar"
-    if btn.SetHitRectInsets then btn:SetHitRectInsets(hitLeft, hitRight, -5, -11) end
-    local fill, edge = T.CreateSuperellipseLayers(btn, "_msuf2HistNav", 1, "BACKGROUND", "BORDER")
+    -- Extend only the outside edges. The two targets meet exactly at the divider.
+    if btn.SetHitRectInsets then btn:SetHitRectInsets(isBack and -12 or 0, isBack and 0 or -14, -5, -11) end
+
+    local tint = PixelLayoutRegion(btn:CreateTexture(nil, "BACKGROUND"))
+    tint:SetTexture(T.media.historyPill)
+    tint:SetTexCoord(isBack and 0 or 0.5, isBack and 0.5 or 1, 0, 1)
+    tint:SetSize(HISTORY_HALF_W - 1, T.controlHeights.toolbar - 2)
+    local inner = isBack and "RIGHT" or "LEFT"
+    tint:SetPoint(inner, btn, inner, 0, 0)
+    local accent = T.colors.accent
+    tint:SetVertexColor(accent[1], accent[2], accent[3], 1)
+    btn._msuf2HistNavFill = tint
+
     local icon = PixelLayoutRegion(btn:CreateTexture(nil, "ARTWORK"))
     icon:SetTexture(T.media.dropdownChevron)
-    icon:SetSize(18, 18)
+    icon:SetSize(22, 22)
     icon:SetPoint("CENTER", 0, 0)
-    if icon.SetRotation then icon:SetRotation(rotation) end
+    if icon.SetRotation then icon:SetRotation((isBack and -0.5 or 0.5) * math.pi) end
     btn._msuf2HistNavIcon = icon
-    local CLEAR = { 0, 0, 0 }
-    local function Paint(self, hover, down)
-        local c = T.colors
-        local disabled = self.IsEnabled and not self:IsEnabled()
-        -- fill color/alpha, edge color/alpha, icon color/alpha for the resting state.
-        local fillC, fillA, edgeC, edgeA, iconC, iconA = CLEAR, 0, CLEAR, 0, c.muted, 0.96
-        if disabled then
-            iconC, iconA = c.disabled, 0.55
-        elseif down then
-            fillC, fillA, edgeC, edgeA, iconC, iconA = c.pillActive, 0.90, c.pillEdgeActive, 0.85, c.pillTextActive, 1
-        elseif hover then
-            fillC, fillA, edgeC, edgeA, iconC, iconA = c.pillHover, 0.92, c.pillEdgeHover, 0.80, c.text, 1
-        end
-        if fill then fill:SetVertexColor(fillC[1], fillC[2], fillC[3], fillA) end
-        if edge then edge:SetVertexColor(edgeC[1], edgeC[2], edgeC[3], edgeA) end
-        icon:SetVertexColor(iconC[1], iconC[2], iconC[3], iconA)
+
+    local function Paint(self)
+        local enabled = self:IsEnabled()
+        local color = enabled and T.colors.pillTextActive or T.colors.disabled
+        icon:SetVertexColor(color[1], color[2], color[3], enabled and 1 or 0.55)
+        tint:SetAlpha(enabled and (self._msuf2Down and 0.44 or self._msuf2Hover and 0.28) or 0)
+    end
+    local function Reset(self)
+        self._msuf2Hover, self._msuf2Down = nil, nil
+        Paint(self)
     end
     btn:SetScript("OnEnter", function(self)
         self._msuf2Hover = true
-        Paint(self, true, self._msuf2Down)
+        Paint(self)
     end)
-    btn:SetScript("OnLeave", function(self)
-        self._msuf2Hover = nil
-        self._msuf2Down = nil
-        Paint(self, false, false)
-    end)
+    btn:SetScript("OnLeave", Reset)
+    btn:SetScript("OnHide", Reset)
     btn:SetScript("OnMouseDown", function(self)
         self._msuf2Down = true
-        Paint(self, self._msuf2Hover, true)
+        Paint(self)
     end)
-    btn:SetScript("OnMouseUp", function(self)
+    local function Release(self)
         self._msuf2Down = nil
-        Paint(self, self._msuf2Hover, false)
-    end)
-    btn:SetScript("OnEnable", function(self) Paint(self, self._msuf2Hover, self._msuf2Down) end)
-    btn:SetScript("OnDisable", function(self) Paint(self, false, false) end)
+        Paint(self)
+    end
+    btn:SetScript("OnMouseUp", Release)
+    btn:SetScript("OnEnable", Paint)
+    btn:SetScript("OnDisable", Release)
     btn:SetScript("OnClick", onClick)
     -- Disabled arrows keep their tooltip so the affordance stays learnable.
     if btn.SetMotionScriptsWhileDisabled then btn:SetMotionScriptsWhileDisabled(true) end
-    Paint(btn, false, false)
+    Paint(btn)
     return btn
 end
+
+local function BuildHistoryPill(status)
+    local back = HistoryNavButton(status, true, function() M.GoBackPage() end)
+    local forward = HistoryNavButton(status, false, function() M.GoForwardPage() end)
+    forward:SetPoint("LEFT", back, "RIGHT", 0, 0)
+
+    -- One rim and inset surface span both buttons, including when the header stacks.
+    local function Layer(level, inset, color, alpha)
+        local tex = PixelLayoutRegion(status:CreateTexture(nil, "ARTWORK", nil, level))
+        tex:SetTexture(T.media.historyPill)
+        tex:SetPoint("TOPLEFT", back, "TOPLEFT", inset, -inset)
+        tex:SetPoint("BOTTOMRIGHT", forward, "BOTTOMRIGHT", -inset, inset)
+        tex:SetVertexColor(color[1], color[2], color[3], alpha)
+    end
+    Layer(1, 0, T.colors.pillEdge, 0.90)
+    Layer(2, 1, T.colors.pillBase, 0.90)
+    local line = PixelLayoutRegion(back:CreateTexture(nil, "OVERLAY"))
+    line:SetSize(1, 14)
+    line:SetPoint("RIGHT", back, "RIGHT", 0, 0)
+    local c = T.colors.muted
+    line:SetColorTexture(c[1], c[2], c[3], 0.35)
+    return back, forward
+end
+
 local function BuildWindowChrome(state)
     local f = state.frame
     local content = PixelLayoutRegion(CreateFrame("Frame", nil, f))
@@ -634,20 +666,7 @@ local function BuildWindowChrome(state)
         if alpha then fs:SetAlpha(alpha) end
         return fs
     end
-    -- Browser-style Back/Forward page navigation. The history stacks live next
-    -- to SelectPage; these two ghost buttons are their only visible surface.
-    -- Cold path by construction: state changes on page navigation only, no
-    -- OnUpdate, no events. All colors come from theme tokens so every menu
-    -- accent (midnight, class, presets, custom, +tint) restyles them for free.
-    -- The 22px art is a much smaller target than the empty strip around it, so
-    -- the hit rect grows well past the glyph: down to just above the bottom
-    -- divider, up to the text row, and outward to the side. The 2px gap between
-    -- the pair is split 1/1 so neither arrow ever steals the other's clicks.
-    -- Bottom-left of the strip, in line with the toolbar button row on the
-    -- right, under the profile line (LayoutWindowHeader places them).
-    local histBack = HistoryNavButton(status, -math.pi * 0.5, -12, -1, function() M.GoBackPage() end)
-    local histForward = HistoryNavButton(status, math.pi * 0.5, -1, -14, function() M.GoForwardPage() end)
-    histForward:SetPoint("LEFT", histBack, "RIGHT", 2, 0)
+    local histBack, histForward = BuildHistoryPill(status)
     M.pageHistoryBackButton = histBack
     M.pageHistoryForwardButton = histForward
     local function HistoryTargetTitle(field)
@@ -710,14 +729,14 @@ local function LayoutWindowHeader(status)
         left, fieldW = HEADER_ARROWS_RIGHT + HEADER_GAP, width - HEADER_ARROWS_RIGHT - HEADER_GAP - HEADER_PAD
         field:SetPoint("TOPLEFT", status, "TOPLEFT", left, -5)
         field:SetSize(fieldW, HEADER_STACKED_FIELD_H)
-        back:SetPoint("TOPLEFT", status, "TOPLEFT", 18, -6)
+        back:SetPoint("TOPLEFT", status, "TOPLEFT", HEADER_PROFILE_X, -5)
         edit:SetPoint("BOTTOMRIGHT", status, "BOTTOMRIGHT", -HEADER_BUTTON_RIGHT, 5)
         feedback:SetPoint("RIGHT", status, "RIGHT", -(buttonsW + HEADER_GAP), -13)
         feedback:SetWidth(max(1, width - buttonsW - HEADER_GAP - HEADER_PROFILE_X))
     else
         field:SetPoint("LEFT", status, "LEFT", left, 2)
         field:SetSize(fieldW, HEADER_FIELD_H)
-        back:SetPoint("BOTTOMLEFT", status, "BOTTOMLEFT", 18, 13)
+        back:SetPoint("BOTTOMLEFT", status, "BOTTOMLEFT", HEADER_PROFILE_X, 12)
         edit:SetPoint("BOTTOMRIGHT", status, "BOTTOMRIGHT", -HEADER_BUTTON_RIGHT, 12)
         feedback:SetPoint("RIGHT", status, "RIGHT", -HEADER_PAD, 15)
         feedback:SetWidth(max(1, width - HEADER_PAD - left - fieldW - HEADER_GAP))
@@ -804,7 +823,7 @@ local function BuildWindowToolbar(state)
         RefreshDashboardEditModeButton()
         if f.RefreshStatus then f:RefreshStatus() end
     end
-    local toolbarEdit = T.Button(status, "Move things on my screen", 152, 24)
+    local toolbarEdit = T.Button(status, "Move & resize", 152, 24)
     toolbarEdit:SetPoint("BOTTOMRIGHT", status, "BOTTOMRIGHT", -24, 12)
     T.CenterButtonLabel(toolbarEdit)
     T.FitButtonWidth(toolbarEdit, 152)
@@ -1002,6 +1021,14 @@ local function InstallWindowShortcuts(f)
         if InCombatLockdown and InCombatLockdown() then return end
         if GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus() then
             RestoreWindowKeyboardPropagation(self)
+            return
+        end
+        -- Keep Escape available to dialogs that rely on the game binding for cancellation.
+        if key == "ESCAPE" and not M.previewHandleDriver and not M.PreviewHelpers.PreviewPopupOpen()
+            and not MSUF.UI.HasOpenPrompt() and StaticPopup_IsAnyDialogShown() ~= true then
+            M.HideSlashMenuAndMinibar(self)
+            -- OnHide restores propagation. Consume this press afterwards, until OnShow resets it.
+            if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(false) end
             return
         end
         local ctrl = IsControlKeyDown and IsControlKeyDown()

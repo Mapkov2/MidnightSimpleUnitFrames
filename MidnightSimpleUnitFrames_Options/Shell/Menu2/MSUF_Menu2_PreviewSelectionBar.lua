@@ -1113,8 +1113,8 @@ function SB.SetFrameSize(box, provider)
         hint:SetWordWrap(false)
         local theme = Theme(box)
         if theme and theme.StyleFontString then theme.StyleFontString(hint, theme.colors.muted, 0) end
-        hint:SetText(Tr(box, "X/Y: Move things on my screen (top right)"))
-        if hint:GetStringWidth() > AXIS_PAIR_WIDTH - 12 then hint:SetText("X/Y  ›  " .. Tr(box, "Move things on my screen")) end
+        hint:SetText(Tr(box, "X/Y: Move & resize (top right)"))
+        if hint:GetStringWidth() > AXIS_PAIR_WIDTH - 12 then hint:SetText("X/Y  ›  " .. Tr(box, "Move & resize")) end
         hint:SetWidth(AXIS_PAIR_WIDTH - 12)
         hint:Hide()
         bar.positionHint = hint

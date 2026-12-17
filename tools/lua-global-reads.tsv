@@ -285,6 +285,7 @@ SmartNavigation	frame	Blizzard UI frame or font object; upstream/forever:Blizzar
 StaticPopupDialogs	namespace	Blizzard helper table/native namespace; upstream/live:Blizzard_StaticPopup/StaticPopup.lua:21 defines or uses this global
 StaticPopup_FindVisible	api	Blizzard client API
 StaticPopup_Hide	api	Blizzard client API
+StaticPopup_IsAnyDialogShown	api	StaticPopup.lua on all five clients, returns whether GetFirstShownDialog() found a dialog
 StaticPopup_ShowCustomGenericConfirmation	api	Blizzard client API
 StaticPopup_ShowCustomGenericInputBox	api	Blizzard client API
 TARGET	constant	Blizzard constant/shared value; upstream/live:Blizzard_UnitPopupShared/UnitPopupSharedButtonMixins.lua:299 defines or uses this global
