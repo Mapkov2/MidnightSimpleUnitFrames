@@ -549,8 +549,26 @@ local function ScopeTooltip(item)
     return text
 end
 
+-- A fresh profile can already have visible portraits before its first shared edit.
+-- Report only a difference in visibility. Changing sides alone is not a mismatch.
+local function PortraitNote(db, setting)
+    local shown, names = Read(setting), {}
+    local function Inspect(key, label)
+        local side = db[key] and db[key].portraitMode
+        local visible = side == "LEFT" or side == "RIGHT"
+        if db[key] and visible ~= shown then names[#names + 1] = M.Tr(label) end
+    end
+    for _, entry in ipairs(M.EditorShell.Module("unitframes").adapter.ScopeTabs()) do Inspect(entry.value, entry.text) end
+    Inspect("gf_party", "Party")
+    if #names == 0 then return end
+    local last = table.remove(names)
+    local list = #names > 0 and M.Format("%s and %s", table.concat(names, ", "), last) or last
+    return M.Format(shown and "Still off for %s" or "Still on for %s", "|cff67dfcf" .. list .. "|r")
+end
+
 function Defaults.Origin(setting)
     local db = MSUF_DB
+    if db and setting.frameDefault and setting.id == "portraitMode" then return PortraitNote(db, setting) end
     local values = db and db.general and db.general.frameDefaults
     if not values then return end
     if setting.frameDefault then
