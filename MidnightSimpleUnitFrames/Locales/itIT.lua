@@ -7902,7 +7902,7 @@ L["On"] = "Attivo"
 L["Custom GCD color"] = "Colore personalizzato del GCD"
 L["GCD color"] = "Colore del GCD"
 -- MSUF 7.1 update highlights.
-L["New in MSUF 7.1"] = "Novità di MSUF 7.1"
+L["New in MSUF 7.10"] = "Novità di MSUF 7.10"
 L["All changes"] = "Tutte le modifiche"
 L["Hide highlights"] = "Nascondi le novità"
 L["Divide your health bar"] = "Dividi la barra della salute"

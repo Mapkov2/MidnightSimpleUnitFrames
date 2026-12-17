@@ -331,7 +331,10 @@ local function IsUpdate71()
 end
 local function SettleUpdateHighlights()
     local store = globalDB.global
-    if store.updateHighlights71 ~= nil or not IsUpdate71() then return end
+    if not IsUpdate71() then return end
+    -- The beta saved "seen" on display, before the player could choose Got it.
+    if store.updateHighlights71 == "seen" then store.updateHighlights71 = "pending" end
+    if store.updateHighlights71 ~= nil then return end
     -- An archived pre-6 profile alone cannot be used by the current menu.
     local existing = installEvidence.hasProfile and not installEvidence.legacyProfile
     store.updateHighlights71 = existing and "pending" or "baseline"

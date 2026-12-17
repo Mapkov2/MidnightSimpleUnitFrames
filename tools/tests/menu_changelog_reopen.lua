@@ -267,7 +267,7 @@ local function ReleaseWorld(saved, version, locale)
     return dofile(root .. "/tools/tests/menu_core_world.lua").Open(root, arg[2] or "Mainline", {
         open = false, clientScriptBindings = true, locale = locale or "deDE",
         beforeOptions = function(world)
-            world.core.GetAddonVersion = function() return version or "7.1-beta4" end
+            world.core.GetAddonVersion = function() return version or "7.10" end
             world:LoadSavedVariables("MidnightSimpleUnitFrames", saved and { MSUF_GlobalDB = saved })
         end,
     })
@@ -302,9 +302,9 @@ local function CheckUpdates()
     existing:RunTimers()
     local card = assert(menu.updateHighlightsPopup, "missing 7.1 popup")
     local veil = card:GetParent()
-    assert(veil:IsShown() and card:IsVisible() and saved.global.updateHighlights71 == "seen")
+    assert(veil:IsShown() and card:IsVisible() and saved.global.updateHighlights71 == "pending", "showing the popup acknowledged it")
     assert(veil:GetParent() == existing.env.UIParent and not menu.cache.home.releaseHighlights, "inline dashboard card")
-    assert(card.title:GetText() == menu.Tr("New in MSUF 7.1") and card.title:GetText() ~= "New in MSUF 7.1")
+    assert(card.title:GetText() == menu.Tr("New in MSUF 7.10") and card.title:GetText() ~= "New in MSUF 7.10")
     assert(#card.rows == 3, "missing Core-only HP preview")
     local MW = dofile(root .. "/tools/tests/menu_core_world.lua")
     local sample = card.rows[3].art
@@ -321,8 +321,7 @@ local function CheckUpdates()
     local enabled, motion = profile.texLayer2Enabled, profile.texLayer2Motion
     local original = existing.env.MSUF_DB.player.healthTenths
     for i, buttonRow in ipairs(card.rows) do
-        -- Exercise every exit on the same popup fixture. Each click must dismiss it.
-        veil:Show()
+        assert(veil:IsShown() and menu.updateHighlightsPopup == card, "lost the pending popup")
         if i == 2 then menu.SetMenuStateValue("gfScope", "raid") end
         buttonRow:Click()
         existing:RunTimers()
@@ -337,10 +336,13 @@ local function CheckUpdates()
         end
         assert(menu.SelectPage("home"))
         existing:RunTimers()
-        assert(not veil:IsShown() and not menu.cache.home.releaseHighlights, "Back resurfaced update highlights")
+        assert(not veil:IsShown() and not menu.cache.home.releaseHighlights, "ordinary navigation interrupted")
+        assert(saved.global.updateHighlights71 == "pending", "a feature link acknowledged the popup")
+        menu.frame.status.seeNewFeaturesButton:Click()
+        assert(veil:IsShown() and menu.updateHighlightsPopup == card, "toolbar did not return to the same popup")
     end
     assert(original == existing.env.MSUF_DB.player.healthTenths, "navigation changed a setting")
-    for _, exitButton in ipairs({ card.done, card.dismiss, veil }) do
+    for _, exitButton in ipairs({ card.dismiss, veil }) do
         veil:Show()
         exitButton:Click()
         assert(not veil:IsShown() and menu.frame:IsShown() and menu.activeKey == "home", "close changed menu state")
@@ -358,7 +360,10 @@ local function CheckUpdates()
     assert(not veil:IsShown() and menu.activeKey == "changelog" and menu.changelogSource == "msuf")
     assert(not menu.cache.changelog.releaseHighlights and menu.scrollFrame:GetVerticalScroll() == 0, "inline release card")
     assert(menu.SelectPage("home") and menu.OpenSeeNewFeatures())
-    assert(not veil:IsShown(), "ordinary toolbar action repeated the popup")
+    assert(veil:IsShown() and saved.global.updateHighlights71 == "pending", "dismissal or notes confirmed highlights")
+    card.done:Click()
+    assert(not veil:IsShown() and saved.global.updateHighlights71 == "acknowledged", "Got it was not saved")
+    assert(menu.Open() and not veil:IsShown(), "confirmation was forgotten in the same session")
     local again = ReleaseWorld(saved, "7.10")
     assert(again.M.Open())
     again:RunTimers()
@@ -415,9 +420,27 @@ local function CheckUpdates()
     upgrade:RunTimers()
     assert(upgrade.M.Open())
     upgrade:RunTimers()
-    assert(not oldCard:GetParent():IsShown() and upgrade.M.updateHighlightsPopup == oldCard, "popup repeated on reopen")
+    assert(oldCard:GetParent():IsShown() and upgrade.M.updateHighlightsPopup == oldCard, "window close confirmed the popup")
+    oldCard.dismiss:Click()
     upgrade.core.UpgradeHighlights:ResetCurrent()
     assert(upgrade.core.UpgradeHighlights:ShouldShow(), "explicit legacy replay unavailable")
+    local beta = Account()
+    beta.global.updateHighlights71 = "seen"
+    local stable = ReleaseWorld(beta, "7.10")
+    assert(beta.global.updateHighlights71 == "pending" and stable.M.Open(), "beta viewing blocked release confirmation")
+    local popup = assert(stable.M.updateHighlightsPopup)
+    popup.rows[3]:Click()
+    stable:RunTimers()
+    assert(not popup:GetParent():IsShown() and beta.global.updateHighlights71 == "pending")
+    stable.env.MSUF_DB.player.texLayer2Enabled = true
+    assert(stable.M.Open() and stable.M.updateHighlightsPopup == popup and popup:IsVisible(), "feature click lost the popup")
+    popup.rows[3]:Click()
+    stable:RunTimers()
+    assert(stable.M.unitTexLayerTab.player == "motion", "reused popup kept a stale link after enabling a layer")
+    local resumed = ReleaseWorld(beta, "7.10")
+    assert(resumed.M.Open() and resumed.M.updateHighlightsPopup:IsVisible(), "reload confirmed a feature link")
+    resumed.M.updateHighlightsPopup.done:Click()
+    assert(beta.global.updateHighlights71 == "acknowledged")
     local older = Account()
     ReleaseWorld(older, "7.06.1")
     assert(older.global.updateHighlights71 == nil, "7.1 activated on a different release")

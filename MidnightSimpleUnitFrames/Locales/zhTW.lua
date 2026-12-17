@@ -7800,7 +7800,7 @@ L["On"] = "開啟"
 L["Custom GCD color"] = "自訂共用冷卻顏色"
 L["GCD color"] = "共用冷卻顏色"
 -- MSUF 7.1 update highlights.
-L["New in MSUF 7.1"] = "MSUF 7.1 新功能"
+L["New in MSUF 7.10"] = "MSUF 7.10 新功能"
 L["All changes"] = "所有變更"
 L["Hide highlights"] = "隱藏更新重點"
 L["Divide your health bar"] = "生命條分段"

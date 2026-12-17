@@ -167,6 +167,18 @@ local UPDATE_ROWS = {
 
 -- Wayfarer's plaque and warm sweep, scaled for the popup. Use the Core
 -- renderer with a fixed sample, without decoding or applying a profile.
+local function PaintHealthSample(sample)
+    MSUF.TextureLayer.PaintSample(sample, nil, 84, 100, nil, {
+        texLayerEnabled = true, texLayerSourceMode = "CUSTOM", texLayerColorMode = "CUSTOM",
+        texLayerCustomTexturePath = "Interface\\AddOns\\MidnightSimpleUnitFrames\\Media\\Presets\\WayfarerPlaque.tga",
+        texLayerSizeMode = "MANUAL", texLayerWidth = 80, texLayerHeight = 10,
+        texLayerAnchor = "TOP", texLayerOffsetY = 10, texLayerLevel = 2,
+        texLayer2Enabled = not T.ReducedMotionEnabled(), texLayer2Motion = "SWEEP", texLayer2Level = 3,
+        texLayer2MotionSpeed = 0.65, texLayer2MotionStrength = 0.48, texLayer2MotionClip = true,
+        texLayer2ColorMode = "CUSTOM", texLayer2ColorR = 1, texLayer2ColorG = 0.89, texLayer2ColorB = 0.68,
+    })
+end
+
 local function UpdateHealthSample(parent)
     local sample = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
     sample:SetSize(90, 14)
@@ -181,15 +193,6 @@ local function UpdateHealthSample(parent)
     bar:SetMinMaxValues(0, 100)
     bar:SetValue(84)
     sample.hpBar = bar
-    MSUF.TextureLayer.PaintSample(sample, nil, 84, 100, nil, {
-        texLayerEnabled = true, texLayerSourceMode = "CUSTOM", texLayerColorMode = "CUSTOM",
-        texLayerCustomTexturePath = "Interface\\AddOns\\MidnightSimpleUnitFrames\\Media\\Presets\\WayfarerPlaque.tga",
-        texLayerSizeMode = "MANUAL", texLayerWidth = 80, texLayerHeight = 10,
-        texLayerAnchor = "TOP", texLayerOffsetY = 10, texLayerLevel = 2,
-        texLayer2Enabled = not T.ReducedMotionEnabled(), texLayer2Motion = "SWEEP", texLayer2Level = 3,
-        texLayer2MotionSpeed = 0.65, texLayer2MotionStrength = 0.48, texLayer2MotionClip = true,
-        texLayer2ColorMode = "CUSTOM", texLayer2ColorR = 1, texLayer2ColorG = 0.89, texLayer2ColorB = 0.68,
-    })
     return sample
 end
 
@@ -234,25 +237,34 @@ local function UpdateRow(card, data, index, dismiss)
     arrow:SetSize(10, 10)
     arrow:SetTexture(T.media.collapseArrow)
     arrow:SetPoint("RIGHT", row, "RIGHT", -16, 0)
-    local link, hint = data.link
-    if data.enable and not (MSUF_DB.player and MSUF_DB.player.texLayer2Enabled) then
-        link = data.enable
-        hint = string.format(Tr("Enable this layer, then select %s."), Tr("Motion"))
+    local function Target()
+        if data.enable and not (MSUF_DB.player and MSUF_DB.player.texLayer2Enabled) then return data.enable end
+        return data.link
     end
-    row.releaseLink = link
+    local function EnableHint()
+        return string.format(Tr("Enable this layer, then select %s."), Tr("Motion"))
+    end
+    function row:Refresh()
+        self.releaseLink = Target()
+        if index == 3 then PaintHealthSample(self.art) end
+    end
     row.art = UpdateIcon(row, index)
     row.heading = T.Font(row, "GameFontNormal", data.title, T.colors.text, "card")
     row.summary = T.Font(row, "GameFontHighlightSmall", data.body, T.colors.muted, "body")
     row:SetScript("OnClick", function()
         if M.BlockCombatAction() then return end
+        local link = Target()
         dismiss()
         if not OpenMenuLink(link) then
             M.ShowStatusFeedback(Tr("Menu link unavailable"), "danger", 1.6, true)
-        elseif hint then
-            M.ShowStatusFeedback(hint, "info", 5, true)
+        elseif link == data.enable then
+            M.ShowStatusFeedback(EnableHint(), "info", 5, true)
         end
     end)
-    M.AddTooltip(row, link.label, hint or "Opens and highlights this feature's setting.", { hook = true })
+    M.AddTooltip(row, function() return Target().label end, function()
+        if Target() == data.enable then return EnableHint() end
+        return "Opens and highlights this feature's setting."
+    end, { hook = true })
     row:HookScript("OnHide", ReleaseTooltip)
     return row
 end
@@ -283,6 +295,7 @@ local function LayoutUpdatePopup(card, width)
     local allWidth = math.min(T.MeasureButtonWidth(all, 128), width - 36)
     done:SetWidth(doneWidth)
     all:SetWidth(allWidth)
+    all:ClearAllPoints()
     if doneWidth + allWidth + 48 > width then
         all:SetPoint("BOTTOMRIGHT", done, "TOPRIGHT", 0, 8)
         height = height + 38
@@ -294,16 +307,10 @@ end
 
 -- One transient surface per account update. It lives above the window, outside
 -- page caches, so neither the dashboard nor release history owns a copy.
-function M.ShowUpdateHighlights(window)
-    local store = SeenStore(false)
-    if not store or store.updateHighlights71 ~= "pending" or not MSUF.FirstLoad6.IsUpdate71() then return end
-    if not window:IsVisible() or MSUF.GuidedTour6:IsActive() or MSUF.FirstLoad6:ShouldShowDashboard()
-        or M.IsUnitFrameSetupActive() or MSUF.UpgradeHighlights:ShouldShow() or M.BlockCombatAction() then return end
+local function BuildUpdatePopup(window)
     local veil = PixelLayoutRegion(CreateFrame("Button", nil, UIParent))
     veil:Hide()
-    veil:SetScale(window:GetScale())
     veil:SetAllPoints(window)
-    M.ApplyMenuPopupFramePriority(veil)
     local dim = PixelLayoutRegion(veil:CreateTexture(nil, "BACKGROUND"))
     dim:SetAllPoints()
     dim:SetColorTexture(0.005, 0.008, 0.014, 0.64)
@@ -315,13 +322,12 @@ function M.ShowUpdateHighlights(window)
     veil:EnableMouseWheel(true)
     veil:SetScript("OnMouseWheel", M.Noop)
     veil:EnableKeyboard(true)
-    veil:SetPropagateKeyboardInput(true)
     veil:SetScript("OnKeyDown", function(self, key)
         if MSUF.Util.InCombat() then return end
         self:SetPropagateKeyboardInput(key ~= "ESCAPE")
         if key == "ESCAPE" then Dismiss() end
     end)
-    card.title = T.Font(card, "GameFontNormalLarge", "New in MSUF 7.1", T.colors.accent2, "title")
+    card.title = T.Font(card, "GameFontNormalLarge", "New in MSUF 7.10", T.colors.accent2, "title")
     card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 18, -16)
     local close = T.CloseButton(card)
     close:SetPoint("TOPRIGHT", card, "TOPRIGHT", -16, -16)
@@ -341,19 +347,37 @@ function M.ShowUpdateHighlights(window)
     T.CenterButtonLabel(done)
     T.SkinPrimaryButton(done)
     done:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -18, 16)
-    done:SetScript("OnClick", Dismiss)
+    done:SetScript("OnClick", function()
+        local store = SeenStore(false)
+        if store and store.updateHighlights71 == "pending" then store.updateHighlights71 = "acknowledged" end
+        Dismiss()
+    end)
     all:SetScript("OnClick", function()
         if M.BlockCombatAction() then return end
         Dismiss()
         M.OpenSeeNewFeatures("msuf")
     end)
     card.allChanges, card.done = all, done
-    LayoutUpdatePopup(card, math.min(576, max(260, window:GetWidth() - 48)))
     window:HookScript("OnHide", Dismiss)
     if MSUF.PadNavigation then MSUF.PadNavigation.Track(card, Dismiss) end
     M.updateHighlightsPopup = card
+    return card
+end
+
+function M.ShowUpdateHighlights(window)
+    local store = SeenStore(false)
+    if not store or store.updateHighlights71 ~= "pending" or not MSUF.FirstLoad6.IsUpdate71() then return end
+    if not window:IsVisible() or MSUF.GuidedTour6:IsActive() or MSUF.FirstLoad6:ShouldShowDashboard()
+        or M.IsUnitFrameSetupActive() or MSUF.UpgradeHighlights:ShouldShow() or M.BlockCombatAction() then return end
+    local card = M.updateHighlightsPopup or BuildUpdatePopup(window)
+    local veil = card:GetParent()
+    veil:SetScale(window:GetScale())
+    M.ApplyMenuPopupFramePriority(veil)
+    veil:SetPropagateKeyboardInput(true)
+    for _, row in ipairs(card.rows) do row:Refresh() end
+    LayoutUpdatePopup(card, math.min(576, max(260, window:GetWidth() - 48)))
     veil:Show()
-    if card:IsVisible() then store.updateHighlights71 = "seen" end
+    return card:IsVisible()
 end
 
 -- Reuse the same widgets while resizing, including the space above a selected
@@ -563,6 +587,8 @@ end
 
 function M.OpenSeeNewFeatures(requested)
     if M.BlockCombatAction() then return false end
+    -- The toolbar returns to unfinished highlights. All changes opens the notes directly.
+    if not requested and M.frame and M.ShowUpdateHighlights(M.frame) then return true end
     local source = (requested == "msuf" or HasUnseenSource("msuf")) and "msuf"
         or HasUnseenSource("suite") and "suite"
         or (M.changelogSource == "suite" and SuiteChangelogData() and "suite") or "msuf"

@@ -7800,7 +7800,7 @@ L["On"] = "켜기"
 L["Custom GCD color"] = "전역 재사용 대기시간 색상 직접 지정"
 L["GCD color"] = "전역 재사용 대기시간 색상"
 -- MSUF 7.1 update highlights.
-L["New in MSUF 7.1"] = "MSUF 7.1의 새로운 기능"
+L["New in MSUF 7.10"] = "MSUF 7.10의 새로운 기능"
 L["All changes"] = "모든 변경 사항"
 L["Hide highlights"] = "주요 변경 사항 숨기기"
 L["Divide your health bar"] = "생명력 바 나누기"

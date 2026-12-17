@@ -7833,7 +7833,7 @@ L["On"] = "Ligado"
 L["Custom GCD color"] = "Cor personalizada da recarga global"
 L["GCD color"] = "Cor da recarga global"
 -- MSUF 7.1 update highlights.
-L["New in MSUF 7.1"] = "Novidades do MSUF 7.1"
+L["New in MSUF 7.10"] = "Novidades do MSUF 7.10"
 L["All changes"] = "Todas as mudanças"
 L["Hide highlights"] = "Ocultar destaques"
 L["Divide your health bar"] = "Divida sua barra de vida"

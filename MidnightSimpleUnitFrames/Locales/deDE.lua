@@ -8008,7 +8008,7 @@ L["Effects"] = "Effekte"
 L["Custom GCD color"] = "Eigene GCD-Farbe"
 L["GCD color"] = "GCD-Farbe"
 -- MSUF 7.1 update highlights.
-L["New in MSUF 7.1"] = "Neu in MSUF 7.1"
+L["New in MSUF 7.10"] = "Neu in MSUF 7.10"
 L["All changes"] = "Alle Änderungen"
 L["Hide highlights"] = "Highlights ausblenden"
 L["Divide your health bar"] = "Lebensleiste unterteilen"

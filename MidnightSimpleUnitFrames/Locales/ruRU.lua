@@ -7827,7 +7827,7 @@ L["On"] = "Вкл."
 L["Custom GCD color"] = "Свой цвет ГКД"
 L["GCD color"] = "Цвет ГКД"
 -- MSUF 7.1 update highlights.
-L["New in MSUF 7.1"] = "Новое в MSUF 7.1"
+L["New in MSUF 7.10"] = "Новое в MSUF 7.10"
 L["All changes"] = "Все изменения"
 L["Hide highlights"] = "Скрыть новинки"
 L["Divide your health bar"] = "Деления на полосе здоровья"
