@@ -861,6 +861,8 @@ do
     local function Exercise(group)
         local conf = group and config.gf_party or config.target
         conf.enabled, conf.portraitMode, conf.portraitBorderStyle, conf.portraitShape = true, "LEFT", "SOLID", "CIRCLE"
+        -- A compact sample suppresses the stack beside the centered timer. Exercise two separate, visible targets.
+        if group then conf.auras.buff.size = 22 end
         core.GF.InvalidateConfCache()
         local editor = assert(group and menu.GroupEditor.Open("party") or menu.EditorPilot.Open("target"))
         editor.body:SetSize(1250, 540)
@@ -883,6 +885,7 @@ do
         Expect(editor, (group and "gf_party" or "target") .. ".portraitBorderStyle")
         local buffs = group and box._handles.buff or box.handleAuraBuffs
         local icon = frame._msufGFFrameAuraPreviews[1]
+        assert((icon._timer:GetText() or "") ~= "" and (icon._stack:GetText() or "") ~= "", "missing timer or stack text")
         Rect(buffs, 110, 85, 40, 30)
         Rect(icon._timer, 123, 89, 13, 16)
         Rect(icon._stack, 105, 82, 12, 11)

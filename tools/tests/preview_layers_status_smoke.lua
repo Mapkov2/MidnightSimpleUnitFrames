@@ -427,6 +427,36 @@ elseif mode == 'group_status' then
     editor:Refresh('SETTINGS'); settle()
     exerciseSmartStatus(editor, editor._stage, editor._textHandles.name, editor._handleList, 'status_raidMarker', 'status_leaderIcon')
     local cell = editor._msufGFRenderState.mock._cell
+    local function FirstBuff()
+        for _, icon in ipairs(cell._msufGFFrameAuraPreviews or {}) do
+            if shown(icon) and icon._sceneAuraLayoutHost == cell._msufGFFrameAuraPreviewHosts.buff then return icon end
+        end
+    end
+    local tiny = assert(FirstBuff())
+    check(tiny._timer:GetText():match('^%d$') and tiny._stack:GetText() == '', 'tiny group timer and stack read as a single number')
+    local lane = conf.auras.buff
+    local function Paint(size, timer)
+        lane.size, lane.showCooldown = size, timer
+        mw.core.GF.InvalidateCompiledSpecs('party')
+        editor:Refresh('SETTINGS'); settle()
+        return assert(FirstBuff())
+    end
+    local stack = Paint(14, false)
+    check(stack._stack:GetText() ~= '' and not shown(stack._timer), 'stack-only example missing on a small icon')
+    Paint(20, true)
+    local compact
+    for _, icon in ipairs(cell._msufGFFrameAuraPreviews or {}) do
+        if shown(icon) and icon._sceneAuraLayoutHost == cell._msufGFFrameAuraPreviewHosts.buff then
+            local timer, count = icon._timer:GetText(), icon._stack:GetText()
+            check(timer:match('^%d$') and count ~= '', 'small group example uses a short timer alongside its stack')
+            mw.core.GF.AnimateUnitFrameAuras(cell, 0.5)
+            mw.core.GF.AnimateUnitFrameAuras(cell, nil)
+            check(timer == icon._timer:GetText() and count == icon._stack:GetText(), 'animation restores short group example')
+            compact = true
+            break
+        end
+    end
+    check(compact, 'group editor shows its default buff example')
     for _, field in ipairs(fields) do
         check(shown(cell[field]) == (field ~= 'summonIcon'), 'group smart restore: ' .. field)
     end

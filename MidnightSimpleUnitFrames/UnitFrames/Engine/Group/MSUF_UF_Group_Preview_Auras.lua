@@ -204,8 +204,16 @@ local function ApplyFrameAuraPreview(frame, kind, visual, lane, descriptor, slot
   local textAlphas = sample and sample.auraTextAlpha
   local stateKind = (descriptor.key == "debuff" or lane.targetDots or (lane.nativeFilter and lane.nativeFilter:find("HARMFUL", 1, true)))
     and "debuff" or "buff"
-  -- The still icons show the animation's first frame: real timer words, and stacks only on stacked samples (not "8 2" on each).
-  local still = AuraPainter.AuraState(visual, stateKind, slot + 1, lane, 0)
+  -- Short examples leave room for stacks on small group icons. Use the normal timer formatter and saved anchors.
+  local duration = sample and sample.editorSample and size <= 20 and not barOnly and 10 or nil
+  -- A 14px buff with a 10px timer and count reads as one two-digit number. For that still, pick an unstacked
+  -- example. Keep the actual fonts and anchors, and show stacks normally when the timer is off or has room.
+  local compact = duration and lane.showCooldownText and lane.showStacks and size < 18 and slot == 0
+    and (lane.cooldownSize or 8) + (lane.stackSize or 10) > size
+    and lane.cooldownAnchor == "CENTER" and lane.stackAnchor == "BOTTOMRIGHT"
+    and (lane.stackX or 0) == 0 and (lane.stackY or 0) == 0
+    and (lane.cooldownX or 0) == 0 and (lane.cooldownY or 0) == 0
+  local still = AuraPainter.AuraState(visual, stateKind, compact and 2 or slot + 1, lane, 0, duration)
   local stillTimer, stillStacks = still.text, still.stacks
   swipe = PaintIconLayers(visual, lane, size, barOnly, PreviewLayerOn("auraText", scene),
     stillTimer, textAlphas and textAlphas[descriptor.key], sample and sample.font, stillStacks)
