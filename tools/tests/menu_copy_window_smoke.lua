@@ -1362,12 +1362,16 @@ do
         end
         for id, count in pairs(counts) do
             local button = Buttons()[id]
+            local _, _, _, x, y = button:GetPoint(1)
+            local w = button:GetWidth()
             World.FireScript(button, "OnClick", "LeftButton")
             FinishCounting()
             local buttons = Buttons()
             local n, trial = Plan.Trial(src, dst, manual)
             local what = src .. " to " .. dst .. " without " .. id
             Check(buttons[id] and not buttons[id].on, what .. ": unchecked chip vanished or rechecked")
+            local _, _, _, px, py = buttons[id]:GetPoint(1)
+            Check(px == x and py == y and buttons[id]:GetWidth() == w, what .. ": click moved the copy button")
             for other, expected in pairs(counts) do
                 if other ~= id then
                     local otherButton = buttons[other]

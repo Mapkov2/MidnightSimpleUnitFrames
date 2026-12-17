@@ -11,7 +11,7 @@ local Window = {}
 M.CopyWindow = Window
 
 local WIDTH, PAD, GAP = 760, 16, 8
-local TAB_H, CARD_H, PIC_H, RESULT_H, CHIP_H, BUTTON_H = 44, 104, 46, 64, 26, 26
+local TAB_H, CARD_H, PIC_H, RESULT_H, CHIP_H, BUTTON_H = 44, 104, 46, 64, 38, 26
 -- A frame's engine budget in plain unit copies; a picture costs 1, an engine run what CopyPlan says (an aura copy the
 -- whole frame).
 local RUNS_PER_FRAME = 3
@@ -133,9 +133,9 @@ local function NewChip(index)
     chip.mark = Mark(chip, false)
     chip.mark:SetPoint("LEFT", chip, "LEFT", 8, 0)
     chip.name = Text(chip, "GameFontHighlightSmall", T.colors.text, "control")
-    chip.name:SetPoint("LEFT", chip.mark, "RIGHT", 6, 0)
+    chip.name:SetPoint("TOPLEFT", chip, "TOPLEFT", 28, -3)
     chip.count = Text(chip, "GameFontHighlightSmall", T.colors.muted)
-    chip.count:SetPoint("LEFT", chip.name, "RIGHT", 6, 0)
+    chip.count:SetPoint("BOTTOMLEFT", chip, "BOTTOMLEFT", 28, 3)
     chip:SetScript("OnClick", function(self) Window.Tick(self.chip) end)
     popup.chips[index] = chip
     return chip
@@ -417,16 +417,23 @@ local function ChipStates(copies, parts)
                 end
             end
         end
-        -- A chip still being counted stays (its count is nil).
-        if offered and (chip.size or counting or potential ~= 0 or state.manual[chip.id] ~= nil) then
-            states[#states + 1] = { chip, on, not counting and (on and effective or potential) or nil, holder }
+        -- Keep the current selection in place while recounting. Append newly relevant parts after the existing ones.
+        local slots = state.slots
+        local slot = slots and slots[chip]
+        if offered and (slot or chip.size or not slots and counting or potential ~= 0 or state.manual[chip.id] ~= nil) then
+            if slots and not slot then
+                slots.count = slots.count + 1
+                slot, slots[chip] = slots.count, slots.count
+            end
+            states[slot or #states + 1] = { chip, on, not counting and (on and effective or potential) or nil, holder }
         end
     end
     return states
 end
 -- Lays the chips out in rows from y; returns the rows' height.
 local function PaintChips(states, y)
-    local x, rowY, limit = 0, 0, WIDTH - 2 * PAD
+    local width = math.floor((WIDTH - 2 * PAD - 12) / 3)
+    local x, rowY = 0, 0
     for i, item in ipairs(states) do
         local button = popup.chips[i] or NewChip(i)
         local chip, on, n, holder = item[1], item[2], item[3], item[4]
@@ -440,8 +447,8 @@ local function PaintChips(states, y)
         button.count:SetText(count)
         PaintMark(button.mark, on)
         button:SetActive(on)
-        local width = math.ceil(36 + button.name:GetStringWidth() + (counted and 6 + button.count:GetStringWidth() or 0))
-        if x > 0 and x + width > limit then x, rowY = 0, rowY + CHIP_H + 6 end
+        -- Count digits and the optional size hint must not move any button under the pointer.
+        if i > 1 and (i - 1) % 3 == 0 then x, rowY = 0, rowY + CHIP_H + 4 end
         button:SetWidth(width)
         button:ClearAllPoints()
         button:SetPoint("TOPLEFT", popup, "TOPLEFT", PAD + x, -(y + rowY))
@@ -603,15 +610,18 @@ function Window.Hide()
     if popup then popup:Hide() end
 end
 function Window.SetTab(key)
+    state.slots = nil
     state.tab = key
     Window.Paint()
 end
 --- A card click: the choice of Copy from…, a tick of Copy to….
 function Window.Pick(scope)
+    state.slots = nil
     if state.tab == "from" then state.choice[state.scope] = scope else state.picked[scope] = not state.picked[scope] or nil end
     Window.Paint()
 end
 function Window.PickAll()
+    state.slots = nil
     local list = Candidates()
     local all = true
     for _, dst in ipairs(list) do all = all and state.picked[dst] == true end
@@ -621,8 +631,12 @@ end
 --- A chip click: the player's own tick, for every frame of the copy.
 function Window.Tick(chip)
     local on
-    for _, button in ipairs(popup.chips) do
-        if button.chip == chip and button:IsShown() then on = button.on end
+    state.slots = { count = 0 }
+    for i, button in ipairs(popup.chips) do
+        if button:IsShown() then
+            state.slots[button.chip], state.slots.count = i, i
+            if button.chip == chip then on = button.on end
+        end
     end
     state.manual[chip.id] = not on
     state.shares = {}
@@ -669,7 +683,7 @@ function Window.Toggle(anchor, ui, scope)
         anchor:HookScript("OnHide", function() if state.anchor == anchor then Window.Hide() end end)
     end
     state.ui, state.anchor, state.scope, state.tab = ui, anchor, scope, "from"
-    state.manual, state.picked, state.shares = {}, {}, {}
+    state.manual, state.picked, state.shares, state.slots = {}, {}, {}, nil
     Plan.Begin()
     for _, card in ipairs(popup.cards) do card.picture.painted = nil end
     popup.now.painted, popup.after.painted = nil, nil
