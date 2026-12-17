@@ -231,23 +231,28 @@ local function DropdownBounds(owner)
     if left then return left, right, top, bottom end
     return Rect(UIParent)
 end
-local function DropdownOwnerVisible(owner)
-    if not owner then return false end
-    if owner.IsVisible and not owner:IsVisible() then return false end
+-- A scroll child starts at the top of the viewport. If its reported
+-- rectangle still starts there after scrolling, its descendants need the
+-- same offset for hit visibility, available space and popup placement.
+local function DropdownOwnerRect(owner)
     local left, right, top, bottom = Rect(owner)
-    if not left then return false end
+    if not left then return end
     local scroll = M.scrollFrame
     local child = M.scrollChild
     if scroll and child and IsDescendantOf(owner, child) then
         local sLeft, sRight, sTop, sBottom = Rect(scroll)
-        if not sLeft then return false end
-        if right < sLeft or left > sRight or top < sBottom or bottom > sTop then return false end
+        if not sLeft or right < sLeft or left > sRight then return end
+        local offset = scroll:GetVerticalScroll() or 0
+        local childTop = child:GetTop()
+        local adjust = offset > 0.5 and childTop and math.abs(childTop - sTop) < 0.5
+        if adjust then top, bottom = top + offset, bottom + offset end
+        if top < sBottom or bottom > sTop then return end
+        if adjust then return left, right, top, bottom, scroll, sLeft, sTop end
     end
-    return true
+    return left, right, top, bottom
 end
 local function DropdownAvailableSpace(owner)
-    local ownerTop = owner and owner.GetTop and owner:GetTop()
-    local ownerBottom = owner and owner.GetBottom and owner:GetBottom()
+    local _, _, ownerTop, ownerBottom = DropdownOwnerRect(owner)
     local _, _, boundaryTop, boundaryBottom = DropdownBounds(owner)
     if not (ownerTop and ownerBottom and boundaryTop and boundaryBottom) then return nil, nil end
     return max(0, ownerBottom - boundaryBottom - 10), max(0, boundaryTop - ownerTop - 10)
@@ -268,16 +273,13 @@ local function DropdownAnchorCoord(v)
 end
 local function PositionDropdown(owner)
     if not (dropdownFrame and owner) then return false end
-    if not DropdownOwnerVisible(owner) then
+    local ownerLeft, ownerRight, ownerTop, ownerBottom, viewport, vx, vy = DropdownOwnerRect(owner)
+    if not ownerLeft or (owner.IsVisible and not owner:IsVisible()) then
         CloseDropdown()
         return false
     end
     local frameH = dropdownFrame:GetHeight() or 0
     local frameW = dropdownFrame:GetWidth() or 0
-    local ownerLeft = owner.GetLeft and owner:GetLeft()
-    local ownerRight = owner.GetRight and owner:GetRight()
-    local ownerTop = owner.GetTop and owner:GetTop()
-    local ownerBottom = owner.GetBottom and owner:GetBottom()
     local boundaryLeft, boundaryRight, boundaryTop, boundaryBottom = DropdownBounds(owner)
     boundaryBottom = boundaryBottom or 0
     local openAbove = owner._msuf2DropdownOpenAbove
@@ -304,17 +306,22 @@ local function PositionDropdown(owner)
             xOff = xOff - (expectedRight - (boundaryRight - 8))
         end
     end
+    if viewport then
+        xOff = xOff + (anchorRight and ownerRight or ownerLeft) - vx
+        yOff = yOff + (openAbove and ownerTop or ownerBottom) - vy
+        relPoint = "TOPLEFT"
+    end
     local anchorKey = point .. ":" .. relPoint .. ":" ..
         DropdownAnchorCoord(ownerLeft) .. ":" .. DropdownAnchorCoord(ownerRight) .. ":" ..
         DropdownAnchorCoord(ownerTop) .. ":" .. DropdownAnchorCoord(ownerBottom) .. ":" ..
         DropdownAnchorCoord(frameW) .. ":" .. DropdownAnchorCoord(frameH) .. ":" ..
         DropdownAnchorCoord(boundaryLeft) .. ":" .. DropdownAnchorCoord(boundaryRight) .. ":" ..
         DropdownAnchorCoord(boundaryTop) .. ":" .. DropdownAnchorCoord(boundaryBottom) .. ":" ..
-        DropdownAnchorCoord(xOff)
+        DropdownAnchorCoord(xOff) .. ":" .. DropdownAnchorCoord(yOff)
     if dropdownFrame._msuf2AnchorKey ~= anchorKey then
         dropdownFrame._msuf2AnchorKey = anchorKey
         dropdownFrame:ClearAllPoints()
-        dropdownFrame:SetPoint(point, owner, relPoint, xOff, yOff)
+        dropdownFrame:SetPoint(point, viewport or owner, relPoint, xOff, yOff)
     end
     return true
 end
@@ -774,19 +781,17 @@ local function ConfigureHealthChangePreview(spec, lane)
     local style = lane.config.healthChange
     spec.width, spec.height = lane.width, HEALTH_PREVIEW_H
     local health = spec.health
-    health.reverse, health.vertical, health.topInset = false, false, 0
-    -- A row plays its own style with the frame's current picks of the other
-    -- two (style.others); without them heal and edge rows use a gliding fill.
-    local loss, gain, edge = style.loss, style.gain, style.edge
-    if style.others then
-        local currentLoss, currentGain, currentEdge = style.others()
-        loss, gain, edge = loss or currentLoss, gain or currentGain, edge or currentEdge
-    end
+    -- Each row replaces just its own effect, keeping the other picks and the edited bar's fill direction.
+    local loss, gain, edge, reverse, vertical
+    if style.read then loss, gain, edge, reverse, vertical = style.read() end
+    health.reverse, health.vertical, health.topInset = reverse == true, vertical == true, 0
     -- The core resolver sets the same flags a saved style would.
     local common = MSUF.UFBarTextCommon
     local conf = lane.styleConf or {}
     lane.styleConf = conf
-    conf.healthLossStyle, conf.healthGainStyle, conf.healthEdgeStyle = loss or "smooth", gain or "none", edge or "none"
+    conf.healthLossStyle = style.loss or loss or "smooth"
+    conf.healthGainStyle = style.gain or gain or "none"
+    conf.healthEdgeStyle = style.edge or edge or "none"
     if common and common.ResolveHealthChange then common.ResolveHealthChange(conf, health) end
     spec.power.enabled = false
     spec.border = nil

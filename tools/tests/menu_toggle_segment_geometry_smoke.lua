@@ -97,6 +97,33 @@ assert(choiceStart > iconStart + firstChoice._msuf2Icon:GetWidth(), "popup choic
 W.CloseDropdown()
 assert(not popup:IsShown())
 do
+    -- A row scrolled into view can still report its unscrolled rectangle.
+    local page, child = M.scrollFrame, M.scrollChild
+    local viewport = env.CreateFrame("ScrollFrame", nil, env.UIParent)
+    local offset, translated = 200, false
+    viewport.GetLeft, viewport.GetRight = function() return 0 end, function() return 220 end
+    viewport.GetBottom, viewport.GetTop = function() return 0 end, function() return 120 end
+    viewport.GetVerticalScroll = function() return offset end
+    local oldTop, low, high = section.GetTop, dropdown.GetBottom, dropdown.GetTop
+    section.GetTop = function() return 120 + (translated and offset or 0) end
+    dropdown.GetBottom = function() return 55 - 200 + (translated and offset or 0) end
+    dropdown.GetTop = function() return 81 - 200 + (translated and offset or 0) end
+    M.scrollFrame, M.scrollChild = viewport, section
+    dropdown:Click()
+    assert(popup:IsShown(), "list did not open on a scrolled page")
+    local _, origin, _, _, dy = popup:GetPoint(1)
+    assert(origin == viewport and dy == 55 - 120 - 2, "popup lost the visible field")
+    offset = 300
+    World.FireScript(popup, "OnUpdate", 0.3)
+    assert(not popup:IsShown(), "scrolling the field away left its list open")
+    offset, translated = 200, true
+    dropdown:Click()
+    assert(popup:IsShown() and select(2, popup:GetPoint(1)) == dropdown, "scroll was added twice")
+    W.CloseDropdown()
+    section.GetTop, dropdown.GetBottom, dropdown.GetTop = oldTop, low, high
+    M.scrollFrame, M.scrollChild = page, child
+end
+do
     local clamp = dropdown._msuf2DropdownClampFrame
     dropdown._msuf2DropdownClampFrame = nil
     dropdown:SetWidth(340)
@@ -287,6 +314,19 @@ mw.world.widgets.Methods.GetUnboundedStringWidth = function(self)
     local _, owner = self:GetPoint(1)
     local width = self:GetStringWidth()
     return owner and owner._msuf2SegmentChoice == true and width * menuTextScale or width
+end
+-- Changing from short to full captions replaces the probe text. Fit the
+-- visible label again at the actual menu scale before committing its width.
+do
+    local scopeBar = W.ScopeOverrideBar(ctx, stacked, { width = 210, compactWhenWrapped = true, labelWidth = 0, startX = 12,
+        values = { { value = "a", text = long, compactText = "P" }, { value = "b", text = "Blizzard player auras", compactText = "B" } } })
+    assert(scopeBar._msuf2Compact, "narrow scope bar did not use compact captions")
+    scopeBar:SetWidth(670)
+    resize[#resize]()
+    assert(not scopeBar._msuf2Compact, "wide scope bar kept compact captions")
+    for _, button in ipairs(scopeBar.buttons) do
+        assert(button:GetWidth() >= button._msuf2Label:GetUnboundedStringWidth() + 20, "expanded scope caption clipped")
+    end
 end
 local reminderTabs = W.SegmentTabs(ctx, section, { label = "", compact = true, wrap = true, width = 650,
     values = {

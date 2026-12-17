@@ -649,6 +649,7 @@ local function MeasureScopeRows(values, flow, compact, buttons)
     local x, y, rows = startX, flow.centerY, 1
     for i = 1, #values do
         local preferred = ScopeButtonWidth(values[i], flow.hasOverride, compact, buttons and buttons[i])
+        if buttons then buttons[i]._msuf2FullTabWidth = preferred end
         local width = math.min(math.max(1, maxRight - startX), preferred)
         if x > startX and x + width > maxRight then
             x = startX
@@ -723,6 +724,7 @@ local function ShiftBelowScopeBar(section, bar, bottomY, dy)
                 points[p] = { point, relative, relativePoint, x or 0, top and (y or 0) + dy or y or 0 }
             end
             if below then
+                if object._msuf2TabY then object._msuf2TabY = nil end
                 object:ClearAllPoints()
                 for p = 1, #points do
                     local anchor = points[p]
@@ -781,6 +783,7 @@ local function SetScopeBarCompact(bar, compact)
     bar._msuf2Compact = compact
     for i = 1, #bar.buttons do
         local btn = bar.buttons[i]
+        btn._msuf2FullTabWidth = nil -- remeasure the new visible label at the menu scale
         local text = Tr(ScopeItemText(bar.values[i], compact))
         if btn._msuf2ScopeText then btn._msuf2ScopeText = text end
         if btn._msuf2ScopeOverride then text = text .. " *" end
@@ -788,22 +791,32 @@ local function SetScopeBarCompact(bar, compact)
     end
 end
 local function PlaceScopeButtons(section, bar, startX, centerY, maxRight, rowStep, gap, hasOverride, compact, measure)
-    local x, y, rows = startX, centerY, 1
+    local x, y, rows, moved = startX, centerY, 1, false
     for i = 1, #bar.buttons do
         local btn = bar.buttons[i]
-        if measure then btn._msuf2BaseWidth = ScopeButtonWidth(bar.values[i], hasOverride, compact, btn) end
+        if measure then
+            -- The wrapping probe just measured the full caption at this scale.
+            btn._msuf2BaseWidth = not compact and btn._msuf2FullTabWidth or ScopeButtonWidth(bar.values[i], hasOverride, compact, btn)
+        end
         local buttonW = math.min(math.max(1, maxRight - startX), btn._msuf2BaseWidth)
-        btn:SetWidth(buttonW)
+        if btn:GetWidth() ~= buttonW then
+            btn:SetWidth(buttonW)
+            moved = true
+        end
         if x > startX and x + buttonW > maxRight then
             x = startX
             y = y - rowStep
             rows = rows + 1
         end
-        btn:ClearAllPoints()
-        btn:SetPoint("LEFT", section, "TOPLEFT", x, y)
+        if btn._msuf2TabX ~= x or btn._msuf2TabY ~= y then
+            btn._msuf2TabX, btn._msuf2TabY = x, y
+            btn:ClearAllPoints()
+            btn:SetPoint("LEFT", section, "TOPLEFT", x, y)
+            moved = true
+        end
         x = x + buttonW + gap
     end
-    return rows, y
+    return rows, y, moved
 end
 -- A retained page only reflows on a resize, so a scope bar wraps its buttons
 -- again for its new width, and its section grows or shrinks by the rows it
@@ -822,15 +835,15 @@ local function ReflowScopeBar(ctx, section, bar, layout, measure)
             SetScopeBarCompact(bar, compact)
         end
     end
-    local rows, y = PlaceScopeButtons(section, bar, startX, layout.centerY, maxRight, rowStep, gap,
+    local rows, y, moved = PlaceScopeButtons(section, bar, startX, layout.centerY, maxRight, rowStep, gap,
         layout.hasOverride, layout.compact, measure)
     local metrics, oldBottom, grow = layout.metrics, bar._msuf2BottomY, (rows - bar._msuf2Rows) * rowStep
     metrics.rows, metrics.lastRowCenterY = rows, y
     metrics.bottomY = y - math.floor(layout.buttonHeight * 0.5 + 0.5)
     metrics.sectionWidth, metrics.maxRight = width, maxRight
     bar._msuf2Rows, bar._msuf2BottomY, bar._msuf2LastRowCenterY = rows, metrics.bottomY, y
-    bar:SetHeight(math.abs(metrics.bottomY) + 6)
-    W.RefreshSelectionMotion(bar, true)
+    if grow ~= 0 then bar:SetHeight(math.abs(metrics.bottomY) + 6) end
+    if moved then W.RefreshSelectionMotion(bar, true) end
     if grow ~= 0 then
         ShiftBelowScopeBar(section, bar, oldBottom, -grow)
         GrowScopeSection(ctx, section, grow)
@@ -931,6 +944,7 @@ function W.ScopeOverrideBar(ctx, section, opts)
         btn:SetPoint("LEFT", section, "TOPLEFT", x, y)
         btn._msuf2Value = item.value
         btn._msuf2BaseWidth = preferred
+        btn._msuf2TabX, btn._msuf2TabY = x, y
         -- A scope switch the page stores in the profile stays undoable; a
         -- click on the scope already shown records nothing.
         btn:SetScript("OnClick", function(self)
@@ -1439,6 +1453,8 @@ local function LayoutSegment(holder)
     local count = #holder.buttons
     if count == 0 then return end
     local width, gap = holder:GetWidth(), 8
+    if holder._msuf2PlacedWidth == width then return end
+    holder._msuf2PlacedWidth = width
     if holder._msuf2WrapTabs then
         LayoutWrappedSegment(holder, width, gap)
         return
@@ -1463,7 +1479,10 @@ local function MeasureSegmentTabs(holder)
     local total = 0
     for i, button in ipairs(holder.buttons) do
         local preferred = T.MeasureTabWidth(button:GetText(), holder.values[i].width, button._msuf2Label)
-        button._msuf2TabPreferredWidth = preferred
+        if button._msuf2TabPreferredWidth ~= preferred then
+            button._msuf2TabPreferredWidth = preferred
+            holder._msuf2PlacedWidth = nil
+        end
         total = total + preferred
     end
     holder._msuf2TabNaturalWidth = total
@@ -1505,10 +1524,13 @@ function W.Segment(section, label, values, width, opts)
     holder:HookScript("OnShow", MeasureSegmentTabs)
     holder:HookScript("OnSizeChanged", LayoutSegment)
     function holder:SetValue(value)
+        local first = not self._msuf2SelectionPainted
+        self._msuf2SelectionPainted = true
         self.value = value
         for i = 1, #self.buttons do
             local btn = self.buttons[i]
-            btn:SetActive(btn._msuf2Value == value)
+            local active = btn._msuf2Value == value
+            if first or btn._msuf2Active ~= active then btn:SetActive(active) end
         end
     end
     function holder:GetValue()
