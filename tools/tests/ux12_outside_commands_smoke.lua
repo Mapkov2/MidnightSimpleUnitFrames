@@ -163,6 +163,9 @@ if core.Client.Family == "Mainline" then
     local choices = prompt.spec.choices
     assert(Has(prompt.spec.text, "CDMC arranges your Essential cooldowns.") and prompt.spec.accept == "Attach"
         and #choices == 3, "consent prompt lacks its question, choices or Attach")
+    assert(Has(prompt.spec.text, "row of icons for your main abilities") and Has(prompt.spec.text, "move with")
+        and Has(prompt.spec.text, "Cancel keeps") and Has(prompt.spec.text, "Edit Mode"),
+        "explain the bar, what follows it and how to defer when no icons are visible")
     assert(choices[1].label == "Above" and choices[2].label == "Centered on" and choices[3].label == "Below",
         "consent choices name CDM although the cooldown layout addon is CDMC")
     prompt.spec.onAccept()

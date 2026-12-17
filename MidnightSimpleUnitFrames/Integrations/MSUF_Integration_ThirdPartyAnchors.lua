@@ -348,9 +348,9 @@ end
 local function CooldownConsentText(providerLabel)
     return format(Tr("%s arranges your Essential cooldowns. Attach your unit frames to them?"), providerLabel)
         .. "\n\n"
-        .. Tr("Your unit frames then move with your cooldowns. Pick where they sit: above, centered on or below them.")
+        .. Tr("Your frames will move with the row of icons for your main abilities. Choose where they sit relative to that row.")
         .. "\n\n"
-        .. Tr("Cancel keeps them where they are. You can change this later in Edit Mode or under Whole frame in a unit frame's settings.")
+        .. Tr("Don't see the icons? Cancel keeps your current layout. You can attach your frames later in Edit Mode.")
 end
 
 --- The MSUF Suite lays its Essential row out for a class resource bar sitting
