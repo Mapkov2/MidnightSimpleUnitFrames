@@ -353,7 +353,7 @@ function Rows.NeedsLine(holder, link, text, goal, ui, widget)
     if link.room ~= room or link.left ~= left then
         link.room, link.left = room, left
         local need = link.need or 6
-        local own = left ~= nil and room < need
+        local own = left ~= nil and (holder.portraitNote or room < need)
         if link.own ~= own then
             link.own = own
             link:ClearAllPoints()
@@ -438,6 +438,7 @@ end
 -- scope puts a cover over the row that leads to the frame's switch, and so does a row that names its frame (ownFrame, decl.frame).
 function Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, old, invoke, frameScope, ownFrame)
     local needs
+    local portrait = setting.frameDefault and setting.id == "portraitMode"
     local function Refresh()
         if not Active() then return end
         for _, refresh in ipairs(ctx.refreshers) do refresh() end
@@ -450,14 +451,15 @@ function Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, old, 
         local text, goal
         if greyed and old then
             text, goal = Rows.NeedsText(ui, setting, old, invoke)
-        elseif not locked and not greyed and ui.scope ~= "all frames" and MSUF_DB.general.frameDefaults then
+        elseif not locked and not greyed and (portrait or ui.scope ~= "all frames" and MSUF_DB.general.frameDefaults) then
             text, goal = M.FrameDefaults.Origin(setting)
         end
         if text or needs then
+            holder.portraitNote = portrait
             needs = Rows.NeedsLine(holder, needs, text, goal, ui, widget)
             holder.needsLine = needs
         end
-        if goal and goal.scope == "all frames" and not holder.RefreshDefaultNote then
+        if (portrait or goal and goal.scope == "all frames") and not holder.RefreshDefaultNote then
             -- Only a changed label can change row height. Avoid rebuilding the inspector on every slider tick.
             holder.RefreshDefaultNote = function()
                 if not Active() or widget._msuf2AppliedEnabled == false then return end
@@ -589,6 +591,8 @@ function Rows.ReadPresence(setting, scope)
     local spec = M.EditorSpecs.PresenceFor(setting, scope)
     if spec and spec.read then return spec.read(M.EditorSpecs.UnitOf(setting, scope)) end
     local access = M.EditorSpecs.Access(setting, scope)
+    -- The aggro heading is a switch over the existing numeric Off/On command. Zero is truthy in Lua.
+    if access and setting.barField == "aggroOutlineMode" then return tonumber(access.get()) == 1 end
     return access and access.get()
 end
 
@@ -627,7 +631,9 @@ function Rows.SetPresence(setting, scope, enabled)
     end
     local access = M.EditorSpecs.Access(setting, scope)
     if not access or not Rows.PresenceEnabled(setting, scope) then return false end
-    if access.get() ~= enabled then access.write(enabled) end
+    local value = enabled
+    if setting.barField == "aggroOutlineMode" then value = enabled and 1 or 0 end
+    if access.get() ~= value then access.write(value) end
     local applied = Rows.ReadPresence(setting, scope) == enabled
     if applied and scope == "all frames" then
         local ui = M.cache[page].editorUI

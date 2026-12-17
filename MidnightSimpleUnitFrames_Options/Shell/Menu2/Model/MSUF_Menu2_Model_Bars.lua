@@ -498,10 +498,18 @@ function Rows.TestSetter(kind)
     end
     return setter
 end
-function Rows.StopRunning(kind)
+-- A test changes no profile value. The detached unit sample gets no config event, including when a hidden row stops it.
+function Rows.SetTest(kind, active, scope)
     local setter = Rows.TestSetter(kind)
-    if type(setter) == "function" then setter(false) end
+    if not setter then return end
+    setter(active, scope)
+    if kind ~= "aggro" then return end
+    local page = M.cache[M.activeKey]
+    local ui = page and page.editorUI
+    if ui and ui.unitBox then ui.unitBox:RequestRefresh("MSUF2_AGGRO_BORDER_PREVIEW")
+    elseif ui and ui.sharedSample then ui.sharedSample:RequestRefresh() end
 end
+function Rows.StopRunning(kind) Rows.SetTest(kind, false) end
 function Rows.RetargetTest(kind)
     local setter = Rows.TestSetter(kind)
     if type(setter) == "function" then setter(true, BorderTestScope()) end

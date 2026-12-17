@@ -25,6 +25,7 @@ Data.homes = {
         key = "Borders and highlights", sub = "Aggro, Dispel, outline",
         sections = { "Priority", "Aggro and highlights", "Outline" },
         labels = { Priority = "Border thickness and priority" },
+        switches = { Priority = "highlight.priority.enabled", ["Aggro and highlights"] = "aggroOutlineMode" },
     },
     {
         key = "Health bar", sub = "Absorbs, heal prediction, opacity",

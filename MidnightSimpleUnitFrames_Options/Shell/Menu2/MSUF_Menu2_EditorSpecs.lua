@@ -249,7 +249,13 @@ function Specs.BindPresence(setting, scope, check, Active)
     local action = {}
     for key, value in pairs(access.command) do action[key] = value end
     function action.get() if Active() then return access.get() end end
-    function action.set(value) if Active() then return M.UnitEditorRows.SetPresence(setting, scope, value == true) end end
+    function action.set(value)
+        if not Active() then return end
+        local numeric = setting.barField == "aggroOutlineMode"
+        local applied = M.UnitEditorRows.SetPresence(setting, scope, value == true or numeric and value == 1 or false)
+        if applied and numeric then check:GetParent().ui:RefreshSelection() end
+        return applied
+    end
     check._msuf2CommandAction = action
     local copy = {}
     for key, value in pairs(access.declaration) do copy[key] = value end

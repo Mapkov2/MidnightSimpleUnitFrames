@@ -122,6 +122,28 @@ do
     assert(under > 0, "the player's border part lists no dispel or purge test row")
 end
 
+-- The editor owns a detached unit scene. Check the actual paint, including a layout pass after the click.
+local function CheckAggroScene(ui, on)
+    local scene = ui.scope == "all frames" and ui.sharedSample.unit or ui.unitBox._unitScene
+    local body = scene:Frame()
+    local function Check()
+        local cfg = body.MSUFSpec.border
+        assert(body.MSUFUnitKey == nil, "preview retained a live unit")
+        if on then
+            assert(body._msufBorderVisualSource == "aggro" and body._msufBorderShown == true,
+                ui.scope .. ": no aggro border in the editor preview, got " .. tostring(body._msufBorderVisualSource))
+            assert(body._msufBorderVisualThickness == cfg.highlightThickness, "wrong preview thickness")
+            assert(body._msufBorderVisualR == cfg.aggroR and body._msufBorderVisualG == cfg.aggroG
+                and body._msufBorderVisualB == cfg.aggroB, "wrong preview color")
+        else
+            assert(body._msufBorderVisualSource ~= "aggro", ui.scope .. ": stale preview after test ended")
+        end
+    end
+    Check()
+    assert(scene:RefreshGeometry(true))
+    Check()
+end
+
 -- One row at work in one scope; `other` is the scope that takes the editor away from it. Returns whether the scope can run the test.
 local function Flat(value, prefix, out, seen)
     if type(value) ~= "table" then out[#out + 1] = prefix .. "=" .. tostring(value) return end
@@ -171,7 +193,10 @@ local function Behave(scope, other, kind, runs)
     local expected = kind.id == "boss_target" and "boss_target(true,nil)" or kind.id .. "(true," .. (scope == "all frames" and "shared" or scope) .. ")"
     assert(calls[1] == expected, name .. ": setter call " .. tostring(calls[1]) .. ", expected " .. expected)
     assert(History.GetHistoryState().undoCount == steps and Saved() == before, name .. ": the test wrote a value or an undo step")
+    local scene = kind.id == "aggro" and (ui.unitBox or ui.sharedSample)
+    if scene then CheckAggroScene(ui, true) end
     click.set(false) Settle()
+    if scene then CheckAggroScene(ui, false) end
     assert(not Running(kind) and click.get() == false, name .. ": the test did not stop")
 
     local function LeaveScope(target)
@@ -199,6 +224,7 @@ local function Behave(scope, other, kind, runs)
     assert(Running(kind), name .. ": the test did not start again")
     Mode().set(0) Settle()
     assert(not Running(kind), name .. ": the test runs on after its mode went off")
+    if scene then CheckAggroScene(ui, false) end
 
     -- The row hidden first (scrolled out, or off the Basics list) leaves the test running; leaving the part, the scope or the inspector
     -- then still ends it, though that row never hides again.
@@ -224,9 +250,97 @@ local function Behave(scope, other, kind, runs)
     return true
 end
 
+-- A cached heading can still have the opacity of the disabled view that last used it.
+-- Return through the pooled headings without a profile write or a menu restart.
+do
+    local ui = Rows.Open(mw, "target")
+    local homes, panel = M.UnitEditorHomes, ui.inspectorPanel
+    local height = panel:GetHeight()
+    panel:SetHeight(960)
+    local function Borders()
+        assert(homes.Open(ui, "Borders and highlights"))
+        World.OpenSections(ui)
+        Settle()
+        return ui.currentRows.disclosures
+    end
+    local id = "Borders and highlights//"
+    local heads = Borders()
+    assert(homes.Open(ui, "Health bar"))
+    Settle()
+    for _, key in ipairs({ "Priority", "Aggro and highlights", "Outline" }) do heads[id .. key]:SetAlpha(0.45) end
+    heads = Borders()
+    for _, key in ipairs({ "Outline", "Priority", "Aggro and highlights" }) do
+        assert(heads[id .. key]:GetAlpha() == 1, key .. " inherited a disabled heading")
+    end
+    local function Switch(name)
+        local header = ui.currentRows.disclosures[id .. name]
+        local check = assert(header.presence, "missing " .. name .. " switch")
+        assert(check:IsVisible() and check:IsEnabled(), name .. " switch is disabled")
+        return check
+    end
+    local function Click(name)
+        World.FireScript(Switch(name), "OnClick", "LeftButton")
+        Settle()
+    end
+    local _, mode = Find(ui, Control(BY_ID.aggro.mode))
+    local _, test = Find(ui, Control("highlight.preview.aggro"))
+    local _, width = Find(ui, Control("highlight.border.thickness"))
+    local access = M.EditorSpecs.RowAccess(mode, "target")
+    local widths = 0
+    for _, entry in ipairs(ui.entries) do
+        if entry.setting == width then widths = widths + 1 end
+    end
+    assert(widths == 1, "there must be one independent thickness slider")
+    local aggro = "Aggro and highlights"
+    if access.get() == 0 then Click(aggro) end
+    assert(Switch(aggro):GetChecked() and access.get() == 1)
+    local preview = ui.unitEditorWidgets[test.key]
+    World.FireScript(preview, "OnClick", "LeftButton")
+    Settle()
+    CheckAggroScene(ui, true)
+    Click(aggro)
+    assert(access.get() == 0 and not Switch(aggro):GetChecked() and not Running(BY_ID.aggro))
+    assert(ui.unitEditorWidgets[test.key]._msuf2AppliedEnabled == false)
+    CheckAggroScene(ui, false)
+    Click(aggro)
+    assert(access.get() == 1 and ui.unitEditorWidgets[test.key]._msuf2AppliedEnabled == true)
+    local enabled = Switch("Priority"):GetChecked()
+    if enabled then Click("Priority") end
+    assert(not Switch("Priority"):GetChecked() and Switch(aggro):GetChecked())
+    assert(ui.currentRows.disclosures[id .. "Outline"]:GetAlpha() == 1 and ui.unitEditorWidgets[width.key]._msuf2AppliedEnabled)
+    if enabled then Click("Priority") end
+    -- Undo the mode while its preview row is folded away. Redo enables the mode without starting a new test.
+    Click(aggro)
+    Click(aggro)
+    local widget = ui.unitEditorWidgets[test.key]
+    widget._msuf2CommandAction.set(true) Settle()
+    World.FireVisibilityScripts(widget) widget:Hide()
+    ui.currentRows.openDetails[id .. aggro] = false
+    ui:RefreshSelection()
+    assert(M.Undo()) Settle()
+    assert(access.get() == 0 and not Running(BY_ID.aggro), "Undo of hidden preview mode failed")
+    CheckAggroScene(ui, false)
+    assert(M.Redo()) Settle()
+    assert(access.get() == 1 and not Running(BY_ID.aggro))
+    Borders()
+    widget:Show()
+    -- The Dispel cross-link changes homes but keeps the same underlying part. Even a scrolled-out preview must end.
+    widget._msuf2CommandAction.set(true) Settle()
+    World.FireVisibilityScripts(widget) widget:Hide()
+    assert(Running(BY_ID.aggro), "scrolling cleared the aggro preview")
+    World.FireScript(assert(ui.currentRows.widgets["jump:dispel"]), "OnClick", "LeftButton")
+    Settle()
+    assert(ui.homeKey == "Dispel" and not Running(BY_ID.aggro), "aggro leaked into Dispel")
+    CheckAggroScene(ui, false)
+    Borders()
+    widget:Show()
+    panel:SetHeight(height)
+end
+
 local ran = 0
 for _, case in ipairs({ { "all frames", "player", "aggro" }, { "all frames", "player", "dispel" }, { "all frames", "player", "purge" },
-    { "all frames", "player", "boss_target" }, { "player", "target", "aggro" }, { "target", "player", "purge" }, { "party", "raid", "aggro" } }) do
+    { "all frames", "player", "boss_target" }, { "player", "target", "aggro" }, { "target", "player", "aggro" },
+    { "target", "player", "purge" }, { "party", "raid", "aggro" } }) do
     local scope, other, id = case[1], case[2], case[3]
     if Find(Rows.Open(mw, scope), Control("highlight.preview." .. id)) then
         assert(Behave(scope, other, BY_ID[id], true), scope .. " " .. id .. ": the scope refused the test")

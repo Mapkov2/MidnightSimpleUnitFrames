@@ -965,9 +965,8 @@ for _, def in ipairs(BORDER_TESTS) do
                 get = testMode.flag,
                 customSetReason = "Changes preview or editor selection state through its existing owner.",
                 set = function(value)
-                    local setter = GB.Rows.TestSetter(def.kind)
-                    if not setter or value and not On() then return end
-                    setter(value and true or false, not def.boss and GB.BorderTestScope() or nil)
+                    if value and not On() then return end
+                    GB.Rows.SetTest(def.kind, value and true or false, not def.boss and GB.BorderTestScope() or nil)
                 end } }
     end)
 end

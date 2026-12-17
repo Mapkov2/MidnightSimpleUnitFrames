@@ -197,8 +197,9 @@ end
 -- inspector hides (EditorShellPanels StopHiddenPreviews). The unit Dispel parts, the border tests and the group Bars part share it.
 function Specs.DispelPreviewLifecycle(control, env, isOn, stop)
     local ui, unit = env.ui, env.unit
-    local part, scope = ui.inspectedKey, ui.scope
-    local record = { part = part, scope = scope, stop = stop }
+    -- Borders and Dispel share a part. A jump between them leaves the preview, scrolling within one does not.
+    local part, scope, home = ui.inspectedKey, ui.scope, ui.homeKey
+    local record = { part = part, scope = scope, home = home, stop = stop, isOn = isOn, unit = unit }
     -- The table exists only while a preview is remembered: the shell asks for it at every row-cache swap.
     local function Forget()
         local hidden = ui.hiddenPreviews
@@ -206,7 +207,7 @@ function Specs.DispelPreviewLifecycle(control, env, isOn, stop)
     end
     control:HookScript("OnShow", Forget)
     control:HookScript("OnHide", function()
-        if ui.inspector:IsVisible() and ui.inspectedKey == part and ui.scope == scope then
+        if ui.inspector:IsVisible() and ui.inspectedKey == part and ui.scope == scope and ui.homeKey == home then
             ui.hiddenPreviews = ui.hiddenPreviews or {}
             ui.hiddenPreviews[control] = record
         else

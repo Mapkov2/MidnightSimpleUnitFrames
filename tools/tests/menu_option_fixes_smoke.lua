@@ -321,6 +321,12 @@ local function Choices(widget)
     return out
 end
 -- The value a row reads now and another one it can take, then the write of one value as a player makes it.
+-- The Aggro heading presents the numeric mode as a switch. Exercise real clicks and keep the runtime comparison numeric.
+local modeSwitch = {
+    read = function(w) return w:GetChecked() and 1 or 0 end,
+    other = function(_, v) return 1 - v end,
+    set = function(w, v) if (w:GetChecked() and 1 or 0) ~= v then w:Click("LeftButton") end end,
+}
 local SWEEP = {
     toggle = { read = function(w) return w:GetChecked() and true or false end, other = function(_, v) return not v end,
         set = function(w, v) if (w:GetChecked() and true or false) ~= v then w:Click("LeftButton") end end },
@@ -434,7 +440,8 @@ local function BarRow(scope, setting, widget)
     local old = access.get()
     if key == "hlPrioEnabled" then old = true end
     if key == "slantedBarDirection" then old = "DEFAULT" end
-    local other = assert(SWEEP[access.kind], setting.control).other(widget, old)
+    local sweep = key == "aggroOutlineMode" and modeSwitch or assert(SWEEP[access.kind], setting.control)
+    local other = sweep.other(widget, old)
     assert(other ~= nil and old ~= nil and other ~= old, "no alternative for " .. setting.control)
     return { key = key, old = old, other = other, get = access.get, set = access.set }
 end
@@ -687,7 +694,7 @@ local function CheckBarWidgets()
                         local widget = Row(ui, scope, part.key, control)
                         rows[#rows + 1] = BarRow(scope, setting, widget)
                         local action = widget._msuf2CommandAction
-                        local sweep = action and SWEEP[action.kind]
+                        local sweep = setting.barField == "aggroOutlineMode" and modeSwitch or action and SWEEP[action.kind]
                         if sweep and widget:IsEnabled() then
                             local old = sweep.read(widget)
                             local other = sweep.other(widget, old)

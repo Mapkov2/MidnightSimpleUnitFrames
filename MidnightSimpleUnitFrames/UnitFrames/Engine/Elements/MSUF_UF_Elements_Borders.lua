@@ -663,8 +663,8 @@ end
 
 IsBossUnit = UF.IsBossUnit
 
-function IsAggroBorderUnit(frame)
-  local unit = frame and frame.MSUFUnitKey
+function IsAggroBorderUnit(frame, sampleUnit)
+  local unit = sampleUnit or frame and frame.MSUFUnitKey
   if unit == "player" or unit == "target" or unit == "focus" or unit == "pet" or unit == "pettarget" then return true end
   return IsBossUnit(unit)
     or (frame and (frame._msufBorderRuntimeGroup == true
@@ -692,7 +692,7 @@ local function TestScopeApplies(frame, scope)
   elseif groupKind then
     return false
   elseif scope == "boss" then
-    return IsBossUnit(frame.MSUFUnitKey)
+    return IsBossUnit(frame.MSUFUnitKey or frame._msufSceneUnit)
   end
   return frame.MSUFUnitKey == scope or frame.configKey == scope or frame.unitKey == scope
 end
@@ -769,7 +769,8 @@ ExportPublic("MSUF_SetBossTargetBorderTestMode", SetBossTargetBorderTestMode)
 local function AggroTestApplies(frame)
   return PublicGlobals.MSUF_BorderTestModesActive == true
     and MSUF_AggroBorderTestMode == true
-    and IsAggroBorderUnit(frame)
+    -- A detached editor scene has no live unit during border layout. Only the test can use its sample identity.
+    and IsAggroBorderUnit(frame, frame and frame._msufSceneUnit)
     and TestScopeApplies(frame, MSUF_AggroBorderTestScope)
 end
 
@@ -1269,7 +1270,7 @@ function Borders.PaintScene(frame, unit)
   if BossIndicator then
     local marker = BossIndicator.Apply(frame, boss and cfg or nil, 1)
     if marker then marker:Show() end
-    if boss and BossIndicator.HasBorder(cfg) then
+    if boss and BossIndicator.HasBorder(cfg) and not AggroTestApplies(frame) then
       ApplyResolvedBorder(frame, cfg, "bossTarget", RuntimeHighlightBorderLevel(frame, cfg, "bossTarget"),
         frame._msufBorderRuntimeHighlightThickness, BossTargetColor(cfg))
     end
