@@ -1411,12 +1411,28 @@ local function PositionConfiguredText(frame, spec, text, inlineEnabled,
     LayoutText(frame.powerTextCenter, "CENTER", "CENTER", text.powerCenterX or 0, text.powerCenterY or 0, "CENTER", frame.targetPowerBar)
     LayoutText(frame.powerTextRight, "RIGHT", "RIGHT", -4 + (text.powerRightX or 0), text.powerRightY or 0, "RIGHT", frame.targetPowerBar)
   else
+    -- Reclaim padding only for the stock two-row stack on short frames.
+    -- Keep manual placement, a lone value and detached bars independent.
+    local powerRightY = text.powerRightY or 0
+    if spec.height and hpRightX == -9 and text.powerRightX == -13 and hpRightY == -7 and powerRightY == 4
+      and text.healthY == hpRightY and text.powerY == powerRightY
+      and spec.showHealthText ~= false and spec.showPowerText ~= false and frame.hpTextRight and frame.powerTextRight
+      and text.powerRight ~= "NONE" and select(3, ResolveHealthTextModes(text)) ~= "NONE" then
+      local size = (frame.hpTextRight._msufFontSize or 0) + (frame.powerTextRight._msufFontSize or 0)
+      local padding = powerRightY - hpRightY
+      local room = spec.height - size - 3
+      if room < padding then
+        room = math.max(0, room)
+        powerRightY = math.floor(room * powerRightY / padding + 0.5)
+        hpRightY = powerRightY - room
+      end
+    end
     LayoutText(frame.hpTextLeft, "TOPLEFT", "TOPLEFT", 4 + (hpLeftX or 0), hpLeftY or 0, "LEFT")
     LayoutText(frame.hpTextCenter, "TOP", "TOP", text.healthCenterX or 0, text.healthCenterY or 0, "CENTER")
     LayoutText(frame.hpTextRight, "TOPRIGHT", "TOPRIGHT", -4 + (hpRightX or 0), hpRightY or 0, "RIGHT")
     LayoutText(frame.powerTextLeft, "BOTTOMLEFT", "BOTTOMLEFT", 4 + (text.powerLeftX or 0), text.powerLeftY or 0, "LEFT")
     LayoutText(frame.powerTextCenter, "BOTTOM", "BOTTOM", text.powerCenterX or 0, text.powerCenterY or 0, "CENTER")
-    LayoutText(frame.powerTextRight, "BOTTOMRIGHT", "BOTTOMRIGHT", -4 + (text.powerRightX or 0), text.powerRightY or 0, "RIGHT")
+    LayoutText(frame.powerTextRight, "BOTTOMRIGHT", "BOTTOMRIGHT", -4 + (text.powerRightX or 0), powerRightY, "RIGHT")
   end
   SetTextLayer(frame.hpTextLeft, text.healthLayer)
   SetTextLayer(frame.hpTextCenter, text.healthLayer)

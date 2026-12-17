@@ -304,5 +304,25 @@ do
     conf.noOutline, g.noOutline = false, false
     fs = Paint()
     assert(fs._msufShadowA == 0 and fs._msufFontFlags:find("OUTLINE"), "outlined text received a second edge")
+    conf.powerBarDetached, conf.detachedPowerBarTextOnBar = false, false
+    conf.width, conf.height, conf.hpOffsetY, conf.powerOffsetY = 210, 34, -7, 4
+    conf.hpOffsetX, conf.powerOffsetX, conf.hpTextRightOffsetX, conf.powerTextRightOffsetX = -9, -13, 0, 0
+    conf.textRight, conf.powerTextRight, conf.hpTextReverse = "CURPERCENT", "CURRENT", false
+    conf.textCenter, conf.powerTextCenter = "NONE", "NONE"
+    conf.hpTextRightOffsetY, conf.powerTextRightOffsetY = 0, 0
+    conf.hpTextRightFontSize, conf.powerTextRightFontSize = 14, 12
+    Paint()
+    local hp, power = box.mock._body.hpTextRight, box.mock._body.powerTextRight
+    assert(34 + hp._msufY - power._msufY >= 14 + 12 + 2, "short frame overlaps the two right values")
+    assert(conf.hpOffsetY == -7 and conf.powerOffsetY == 4, "fitting values rewrote the offsets")
+    conf.height = 40
+    Paint()
+    assert(hp._msufY == -7 and power._msufY == 4, "full height did not restore the authored positions")
+    conf.height, conf.hpTextRightOffsetY = 34, 1
+    Paint()
+    assert(hp._msufY == -6 and power._msufY == 4, "slot placement was overridden")
+    conf.hpTextRightOffsetY, conf.powerTextRight = 0, "NONE"
+    Paint()
+    assert(hp._msufY == -7, "a hidden value displaced health")
 end
 print("menu_text_runtime_slots_smoke " .. flavor .. ": power formats and runtime writers passed")
