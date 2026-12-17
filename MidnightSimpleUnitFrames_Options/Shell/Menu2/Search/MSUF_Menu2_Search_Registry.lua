@@ -241,21 +241,23 @@ end
 -- Registration keeps a compact snapshot. Search-only fields are projected
 -- from it on demand; mutable metadata and value providers retain their exact
 -- registration-time semantics. Fully normalized search rows remain lazy.
+-- Keep each registration in one array. Named access still follows the same slots.
 local REGISTRY_METADATA_FIELDS = {
     values = 1, identityLabel = 2, identityKey = 3, controlPath = 4, sectionId = 5,
     classification = 6, searchPrepareKind = 7, searchPrepareValue = 8,
     ephemeral = 9, settingKey = 10, actionKey = 11, actionFixedArgs = 12,
     actionInputArg = 13, navigationKey = 14, confirmRequired = 15, keywords = 16, help = 17,
     controlId = 18, _rawValues = 19,
+    id = 20, widget = 21, pageKey = 22, label = 23, kind = 24, anchor = 25,
 }
 local REGISTRY_ENTRY_META = {
     __index = function(entry, key)
         local slot = REGISTRY_METADATA_FIELDS[key]
-        if slot then return entry._metadata[slot] end
+        if slot then return rawget(entry, slot) end
     end,
     __newindex = function(entry, key, value)
         local slot = REGISTRY_METADATA_FIELDS[key]
-        if slot then entry._metadata[slot] = value else rawset(entry, key, value) end
+        rawset(entry, slot or key, value)
     end,
 }
 local BuildRegistrySearchRecord
@@ -263,7 +265,7 @@ function M.RefreshSearchControlIdentity(widget, record)
     local id = widget._msuf2SearchRegistryId
     local entry = id and SEARCH_STATE.registry[id]
     if not entry then return end
-    local data = entry._metadata
+    local data = entry
     data[18], data[3], data[4] = record.controlId, record.identityKey, record.controlPath
     data[10], data[11], data[6] = record.settingKey, record.actionKey, record.classification
     SEARCH_STATE.registryRecords[id] = nil
@@ -470,7 +472,7 @@ function M.RegisterSearchWidget(widget, meta)
 
     local previous = SEARCH_STATE.registry[id]
     if previous then
-        local previousData = previous._metadata
+        local previousData = previous
         if previous.widget == widget
             and previous.pageKey == pageKey
             and previous.label == label
@@ -500,7 +502,7 @@ function M.RegisterSearchWidget(widget, meta)
     widget._msuf2SearchMeta = meta
     local values = CopyStaticSearchValues(rawValues)
     local entry = previous or movedEntry
-    local data = entry and entry._metadata
+    local data = entry
     if data then
         entry.id, entry.widget, entry.pageKey, entry.label, entry.kind, entry.anchor = id, widget, pageKey, label, kind, anchor
         data[18], data[19] = catalogId, rawValues
@@ -515,9 +517,9 @@ function M.RegisterSearchWidget(widget, meta)
         data = { values, meta.identityLabel or widget._msuf2SearchText or rawLabel,
             meta.identityKey, meta.controlPath, meta.sectionId, meta.classification or meta.controlType,
             meta.searchPrepareKind, meta.searchPrepareValue, meta.ephemeral, meta.settingKey, meta.actionKey,
-            meta.actionFixedArgs, meta.actionInputArg, meta.navigationKey, meta.confirmRequired, keywords, help, catalogId, rawValues }
-        entry = setmetatable({ id = id, widget = widget, pageKey = pageKey, label = label, kind = kind, anchor = anchor,
-            _metadata = data }, REGISTRY_ENTRY_META)
+            meta.actionFixedArgs, meta.actionInputArg, meta.navigationKey, meta.confirmRequired, keywords, help, catalogId, rawValues,
+            id, widget, pageKey, label, kind, anchor }
+        entry = setmetatable(data, REGISTRY_ENTRY_META)
     end
     SEARCH_STATE.registry[id] = entry
     SEARCH_STATE.registryRecords[id] = nil
@@ -642,7 +644,7 @@ end
 
 BuildRegistrySearchRecord = function(entry, pageInfos)
     if type(entry) ~= "table" then return nil end
-    local data = entry._metadata
+    local data = entry
     local widget = entry.widget
     local catalog = M.RuntimeControlCatalog.GetForWidget(widget)
     if catalog then

@@ -10,7 +10,7 @@ local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 local Search = M.Search or {}
 M.Search = Search
-Search.StaticIndexSourceSha256 = "4AA2BDBFE4AB5B422A3241599403B3DE4FA06A28513E2F8439DA036BD8725630"
+Search.StaticIndexSourceSha256 = "0B6654D383A80B816F0C5E1737CC0C912642497AD19D4E12CA230CDE787C090D"
 Search.StaticIndexRecordCount = 4403
 Search.StaticIndexContextBlob = [==[auras3_buffs
 Border Alpha (%)
