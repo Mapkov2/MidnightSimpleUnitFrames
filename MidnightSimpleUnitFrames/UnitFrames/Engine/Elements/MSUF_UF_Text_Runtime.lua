@@ -157,10 +157,6 @@ CancelDirtyTextFrame, DirtyTextFrameState, MarkGroupHealthTextDirty, MarkHealthT
   C_Timer, HealthPercent, HealthPercentAvailable, UF, nil, nil, issecretvalue, type, DirtyTextFrameVisible
 )
 
-local function IsFiniteNumber(value)
-  return type(value) == "number" and value == value and (value - value) == 0
-end
-
 local function MissingHealthFromValues(hp, hpMax, compatibility)
   -- Missing health is derived from API values that may become secret. Return nil in that case
   -- so callers can keep the previous safe display instead of doing math on protected values.
@@ -185,19 +181,13 @@ local function ReadMissingHealth(unit, hp, hpMax)
   return nil
 end
 
-local function NormalizePercentDecimals(decimals)
-  decimals = tonumber(decimals) or 0
-  return decimals >= 1 and 1 or 0
-end
-
 local function PercentCacheKeyFromValue(pct, decimals)
   if type(pct) ~= "number" then
     return pct or false
   end
-  if not IsFiniteNumber(pct) then
-    return false
-  end
-  if NormalizePercentDecimals(decimals) >= 1 then
+  if pct ~= pct or (pct - pct) ~= 0 then return false end
+  -- Slot compilation already normalized the precision to zero or one.
+  if decimals == 1 then
     return floor(pct * 10 + 0.5)
   end
   -- The zero-decimal writers use Lua's %d conversion, which truncates toward
@@ -206,10 +196,8 @@ local function PercentCacheKeyFromValue(pct, decimals)
   return pct >= 0 and floor(pct) or -floor(-pct)
 end
 
-local function PercentFromValues(cur, maxValue, compatibility)
-  if issecretvalue(cur) == true or issecretvalue(maxValue) == true then return nil end
-  -- Keep the same finite guards inline: rejected live inputs also retain their
-  -- instruction cost when the GROUP compatibility branch is not requested.
+-- Call only with this delivery's already classified public pair.
+local function PercentFromPlainValues(cur, maxValue, compatibility)
   if type(cur) == "number" and cur == cur and (cur - cur) == 0
     and type(maxValue) == "number" and maxValue == maxValue and (maxValue - maxValue) == 0 and maxValue > 0 then
     return (cur / maxValue) * 100
@@ -217,7 +205,10 @@ local function PercentFromValues(cur, maxValue, compatibility)
   if compatibility == "GROUP" and maxValue > 0 then return (cur / maxValue) * 100 end
   return nil
 end
-Text.PercentFromValues = PercentFromValues
+function Text.PercentFromValues(cur, maxValue, compatibility)
+  if issecretvalue(cur) == true or issecretvalue(maxValue) == true then return nil end
+  return PercentFromPlainValues(cur, maxValue, compatibility)
+end
 
 local function ConsumeDispatchPercent(rt, valueKey, readyKey)
   if rt and rt[readyKey] == true then
@@ -244,207 +235,87 @@ local function ClearGFHotPowerKeys(rt)
   rt._msufGFHotPowerPercent = nil
 end
 
-local function WriteGFHotSlot(slot, cur, maxValue, pct, pctKnown, rt, missing)
-  if not slot then return end
-  if missing ~= nil then
-    rt.healthMissing = missing
-  end
-  local curSecret = nativeSecrets and issecretvalue(cur) == true
-  local maxSecret = nativeSecrets and issecretvalue(maxValue) == true
-  local pctSecret = nativeSecrets and pctKnown == true and issecretvalue(pct) == true
-  local missingSecret = nativeSecrets and missing ~= nil and issecretvalue(missing) == true
-  if nativeSecrets and (curSecret or maxSecret or pctSecret or missingSecret) then
+-- The group reader classifies each input before choosing the cache key.
+-- Carry the flags only to this synchronous write, never across a reread.
+local function WriteGFHotSlot(slot, cur, maxValue, pct, pctKnown, rt, curSecret, maxSecret, pctSecret, missingSecret)
+  if curSecret or maxSecret or pctSecret or missingSecret then
     local writer = slot.secretWriter or slot.writer
     if writer then writer(slot, cur, maxValue, pct, true, rt, curSecret, maxSecret, pctSecret) end
-    return
+  else
+    local writer = slot.plainWriter or slot.writer
+    if writer then writer(slot, cur, maxValue, pct, pctKnown, rt) end
   end
-  local writer = slot.plainWriter or slot.writer
-  if writer then writer(slot, cur, maxValue, pct, pctKnown == true, rt) end
 end
 
-local function GFHotHealthNeedsUpdate(frame, rt, unit, hp, hpMax)
-  local pct, pctKnown = nil, false
-  if nativeSecrets and (issecretvalue(hp) == true or issecretvalue(hpMax) == true) then
-    if rt.healthNeedsPercent == true then
-      pct = HealthPercent(unit)
-      pctKnown = issecretvalue(pct) == true or pct ~= nil
-    end
-    ClearGFHotHealthKeys(rt)
-    return true, pct, pctKnown, nil
-  end
-  if hp == nil or hpMax == nil then
-    if rt.healthNeedsPercent == true then
-      pct = HealthPercent(unit)
-      pctKnown = issecretvalue(pct) == true or pct ~= nil
-    end
-    ClearGFHotHealthKeys(rt)
-    return true, pct, pctKnown, nil
-  end
-
-  local keyMissing = false
-  local missing
-  if rt.healthNeedsMissing == true then
+local function GFHotHealthNeedsUpdate(rt, unit, hp, hpMax, secret, partial)
+  local pct, pctKnown, pctSecret = nil, false, false
+  local missing, keyMissing, keyPercent = nil, false, false
+  if not secret and rt.healthNeedsMissing == true then
     missing = ReadMissingHealth(unit, hp, hpMax)
     if issecretvalue(missing) == true then
       ClearGFHotHealthKeys(rt)
-      return true, nil, false, missing
+      return true, nil, false, false, missing, true
     end
     keyMissing = missing or false
   end
-
-  local keyPercent = false
   if rt.healthNeedsPercent == true then
-    pct = PercentFromValues(hp, hpMax) or HealthPercent(unit)
-    pctKnown = issecretvalue(pct) == true or pct ~= nil
-    if issecretvalue(pct) == true then
-      ClearGFHotHealthKeys(rt)
-      return true, pct, true, missing
+    if partial then
+      pct, pctKnown = ConsumeDispatchPercent(rt, "_dispatchHealthPercent", "_dispatchHealthPercentReady")
+    elseif not secret then
+      pct = PercentFromPlainValues(hp, hpMax)
+      pctKnown = pct ~= nil
     end
-    keyPercent = PercentCacheKeyFromValue(pct, rt.healthPercentDecimals)
-    if keyPercent == false then
-      ClearGFHotHealthKeys(rt)
-      return true, pct, pctKnown, missing
+    if not pctKnown then pct = HealthPercent(unit) end
+    if partial or not pctKnown then
+      pctSecret = issecretvalue(pct) == true
+      pctKnown = pctKnown or pctSecret or pct ~= nil
     end
+    if not pctSecret and not secret then keyPercent = PercentCacheKeyFromValue(pct, rt.healthPercentDecimals) end
   end
-
+  if secret or pctSecret or (rt.healthNeedsPercent and keyPercent == false) then
+    ClearGFHotHealthKeys(rt)
+    return true, pct, pctKnown, pctSecret, missing
+  end
   local keyHP = rt.healthNeedsCurrent == true and hp or false
   local keyMax = rt.healthNeedsMax == true and hpMax or false
-
-  if rt._msufGFHotHealthHP == keyHP
-    and rt._msufGFHotHealthMax == keyMax
-    and rt._msufGFHotHealthPercent == keyPercent
-    and rt._msufGFHotHealthMissing == keyMissing then
-    return false, pct, pctKnown, missing
+  if rt._msufGFHotHealthHP == keyHP and rt._msufGFHotHealthMax == keyMax
+    and rt._msufGFHotHealthPercent == keyPercent and rt._msufGFHotHealthMissing == keyMissing then
+    return false
   end
-  rt._msufGFHotHealthHP = keyHP
-  rt._msufGFHotHealthMax = keyMax
-  rt._msufGFHotHealthPercent = keyPercent
-  rt._msufGFHotHealthMissing = keyMissing
-  return true, pct, pctKnown, missing
+  rt._msufGFHotHealthHP, rt._msufGFHotHealthMax = keyHP, keyMax
+  rt._msufGFHotHealthPercent, rt._msufGFHotHealthMissing = keyPercent, keyMissing
+  return true, pct, pctKnown, false, missing
 end
 
-local function GFHotPowerNeedsUpdate(rt, unit, power, powerMax)
-  local pct, pctKnown = nil, false
-  if nativeSecrets and (issecretvalue(power) == true or issecretvalue(powerMax) == true) then
-    if rt.powerNeedsPercent == true then
-      pct = PowerPercent(unit)
-      pctKnown = issecretvalue(pct) == true or pct ~= nil
-    end
-    ClearGFHotPowerKeys(rt)
-    return true, pct, pctKnown
-  end
-  if power == nil or powerMax == nil then
-    if rt.powerNeedsPercent == true then
-      pct = PowerPercent(unit)
-      pctKnown = issecretvalue(pct) == true or pct ~= nil
-    end
-    ClearGFHotPowerKeys(rt)
-    return true, pct, pctKnown
-  end
-
+local function GFHotPowerNeedsUpdate(rt, unit, power, powerMax, secret, partial)
+  local pct, pctKnown, pctSecret = nil, false, false
   local keyPercent = false
   if rt.powerNeedsPercent == true then
-    pct = PercentFromValues(power, powerMax) or PowerPercent(unit)
-    pctKnown = issecretvalue(pct) == true or pct ~= nil
-    if issecretvalue(pct) == true then
-      ClearGFHotPowerKeys(rt)
-      return true, pct, true
+    if partial then
+      pct, pctKnown = ConsumeDispatchPercent(rt, "_dispatchPowerPercent", "_dispatchPowerPercentReady")
+    elseif not secret then
+      pct = PercentFromPlainValues(power, powerMax)
+      pctKnown = pct ~= nil
     end
-    keyPercent = PercentCacheKeyFromValue(pct, 0)
-    if keyPercent == false then
-      ClearGFHotPowerKeys(rt)
-      return true, pct, pctKnown
+    if not pctKnown then pct = PowerPercent(unit) end
+    if partial or not pctKnown then
+      pctSecret = issecretvalue(pct) == true
+      pctKnown = pctKnown or pctSecret or pct ~= nil
     end
+    if not pctSecret and not secret then keyPercent = PercentCacheKeyFromValue(pct, 0) end
   end
-
+  if secret or pctSecret or (rt.powerNeedsPercent and keyPercent == false) then
+    ClearGFHotPowerKeys(rt)
+    return true, pct, pctKnown, pctSecret
+  end
   local keyPower = rt.powerNeedsCurrent == true and power or false
   local keyMax = rt.powerNeedsMax == true and powerMax or false
-
-  if rt._msufGFHotPower == keyPower
-    and rt._msufGFHotPowerMax == keyMax
+  if rt._msufGFHotPower == keyPower and rt._msufGFHotPowerMax == keyMax
     and rt._msufGFHotPowerPercent == keyPercent then
-    return false, pct, pctKnown
+    return false
   end
-  rt._msufGFHotPower = keyPower
-  rt._msufGFHotPowerMax = keyMax
-  rt._msufGFHotPowerPercent = keyPercent
-  return true, pct, pctKnown
-end
-
-local function GFHotHealthCurrentNeedsUpdate(rt, unit, hp)
-  local hpSecret = issecretvalue(hp) == true
-  local pct, pctKnown = nil, false
-  local keyPercent = false
-  if rt.healthNeedsPercent == true then
-    pct, pctKnown = ConsumeDispatchPercent(rt, "_dispatchHealthPercent", "_dispatchHealthPercentReady")
-    if pctKnown ~= true then
-      pct = HealthPercent(unit)
-      pctKnown = issecretvalue(pct) == true or pct ~= nil
-    end
-  end
-  if hpSecret or (pctKnown == true and issecretvalue(pct) == true) then
-    ClearGFHotHealthKeys(rt)
-    return true, pct, pctKnown
-  end
-  if hp == nil then
-    ClearGFHotHealthKeys(rt)
-    return true, pct, pctKnown
-  end
-  if rt.healthNeedsPercent == true then
-    keyPercent = PercentCacheKeyFromValue(pct, rt.healthPercentDecimals)
-    if keyPercent == false then
-      ClearGFHotHealthKeys(rt)
-      return true, pct, pctKnown
-    end
-  end
-  if rt._msufGFHotHealthHP == hp
-    and rt._msufGFHotHealthMax == false
-    and rt._msufGFHotHealthPercent == keyPercent
-    and rt._msufGFHotHealthMissing == false then
-    return false, pct, pctKnown
-  end
-  rt._msufGFHotHealthHP = hp
-  rt._msufGFHotHealthMax = false
-  rt._msufGFHotHealthPercent = keyPercent
-  rt._msufGFHotHealthMissing = false
-  return true, pct, pctKnown
-end
-
-local function GFHotPowerCurrentNeedsUpdate(rt, unit, power)
-  local powerSecret = issecretvalue(power) == true
-  local pct, pctKnown = nil, false
-  local keyPercent = false
-  if rt.powerNeedsPercent == true then
-    pct, pctKnown = ConsumeDispatchPercent(rt, "_dispatchPowerPercent", "_dispatchPowerPercentReady")
-    if pctKnown ~= true then
-      pct = PowerPercent(unit)
-      pctKnown = issecretvalue(pct) == true or pct ~= nil
-    end
-  end
-  if powerSecret or (pctKnown == true and issecretvalue(pct) == true) then
-    ClearGFHotPowerKeys(rt)
-    return true, pct, pctKnown
-  end
-  if power == nil then
-    ClearGFHotPowerKeys(rt)
-    return true, pct, pctKnown
-  end
-  if rt.powerNeedsPercent == true then
-    keyPercent = PercentCacheKeyFromValue(pct, 0)
-    if keyPercent == false then
-      ClearGFHotPowerKeys(rt)
-      return true, pct, pctKnown
-    end
-  end
-  if rt._msufGFHotPower == power
-    and rt._msufGFHotPowerMax == false
-    and rt._msufGFHotPowerPercent == keyPercent then
-    return false, pct, pctKnown
-  end
-  rt._msufGFHotPower = power
-  rt._msufGFHotPowerMax = false
-  rt._msufGFHotPowerPercent = keyPercent
-  return true, pct, pctKnown
+  rt._msufGFHotPower, rt._msufGFHotPowerMax, rt._msufGFHotPowerPercent = keyPower, keyMax, keyPercent
+  return true, pct, pctKnown, false
 end
 
 local function RegionShown(region)
@@ -642,7 +513,8 @@ local function ReadHealthValuesCached(frame, unit)
   local cacheUnit = unit
   local hpUnit = bar._msufHealthValueUnit
   local maxUnit = bar._msufHealthMaxUnit
-  local hp = cacheUnit ~= nil and hpUnit == cacheUnit and bar._msufHealthValue or nil
+  local hp
+  if cacheUnit ~= nil and hpUnit == cacheUnit then hp = bar._msufHealthValue end
   local hpMax
   if bar._msufHealthMaxReady == true
     and cacheUnit ~= nil
@@ -652,31 +524,25 @@ local function ReadHealthValuesCached(frame, unit)
   return hp, hpMax
 end
 
-local function SeedCachedHealthMax(frame, unit, hpMax, event)
-  if not frame then return false end
-  if event == "UNIT_HEALTH"
-    and frame._msufTextHealthMaxReady == true
-    and frame._msufTextHealthMaxUnit == unit then
-    return true
-  end
-  local secret = issecretvalue(hpMax) == true
-  if not secret and hpMax == nil then return false end
+local function SeedCachedHealthMax(frame, unit, hpMax, secret)
+  if not frame or (not secret and hpMax == nil) then return end
   frame._msufTextHealthMax = hpMax
   frame._msufTextHealthMaxUnit = unit
   frame._msufTextHealthMaxReady = true
-  return true
 end
 
 local function ReadHealthMaxCached(frame, unit, event)
   local sameUnit = frame and unit ~= nil and frame._msufTextHealthMaxUnit == unit
   if not frame or frame._msufTextHealthMaxReady ~= true or not sameUnit or event ~= "UNIT_HEALTH" then
     local hpMax = UnitHealthMax(unit)
-    SeedCachedHealthMax(frame, unit, hpMax)
-    return hpMax
+    local secret = issecretvalue(hpMax) == true
+    SeedCachedHealthMax(frame, unit, hpMax, secret)
+    return hpMax, secret
   end
   -- This may be a secret value. It is an opaque native payload owned by the
   -- last UNIT_MAXHEALTH/identity refresh and must not be inspected here.
-  return frame._msufTextHealthMax
+  local hpMax = frame._msufTextHealthMax
+  return hpMax, issecretvalue(hpMax) == true
 end
 
 local function UpdateRuntimeHealthTextColor(frame, rt, unit, hp, hpMax, pct, pctReady)
@@ -939,34 +805,32 @@ local function UpdateHealthRuntime(frame, event, unit, hp, hpMax)
   if needsPercent or colorNeedsPercent then
     pctOverride, pctOverrideSet = ConsumeDispatchPercent(rt, "_dispatchHealthPercent", "_dispatchHealthPercentReady")
   end
-  SeedCachedHealthMax(frame, unit, hpMax, event)
-  if rt.healthPlain == true then
-    -- Reclassify only values filled here; never nil-test an unchecked secret.
-    local hpMissing = needHPValue and not hpSecret and hp == nil
-    local maxMissing = needMaxValue and not hpMaxSecret and hpMax == nil
-    if hpMissing or maxMissing then
-      local cachedHP, cachedMax = ReadHealthValuesCached(frame, unit)
-      if hpMissing then
-        hp = cachedHP
-        hpSecret = issecretvalue(hp) == true
-        hpMissing = not hpSecret and hp == nil
-      end
-      if maxMissing then
-        hpMax = cachedMax
-        hpMaxSecret = issecretvalue(hpMax) == true
-        maxMissing = not hpMaxSecret and hpMax == nil
-      end
-    end
+  if not healthTick or frame._msufTextHealthMaxReady ~= true or frame._msufTextHealthMaxUnit ~= unit then
+    SeedCachedHealthMax(frame, unit, hpMax, hpMaxSecret)
+  end
+  -- Share the read path. Only replacements from the bar or the client need
+  -- a new secret check, and none of these flags survive the current event.
+  local hpMissing = needHPValue and not hpSecret and hp == nil
+  local maxMissing = needMaxValue and not hpMaxSecret and hpMax == nil
+  if hpMissing or maxMissing then
+    local cachedHP, cachedMax = ReadHealthValuesCached(frame, unit)
     if hpMissing then
-      hp = UnitHealth(unit)
+      hp = cachedHP
       hpSecret = issecretvalue(hp) == true
-      hpMissing = not hpSecret and hp == nil
+      if not hpSecret and hp == nil then
+        hp = UnitHealth(unit)
+        hpSecret = issecretvalue(hp) == true
+      end
     end
     if maxMissing then
-      hpMax = ReadHealthMaxCached(frame, unit, event)
+      hpMax = cachedMax
       hpMaxSecret = issecretvalue(hpMax) == true
-      maxMissing = not hpMaxSecret and hpMax == nil
+      if not hpMaxSecret and hpMax == nil then
+        hpMax, hpMaxSecret = ReadHealthMaxCached(frame, unit, event)
+      end
     end
+  end
+  if rt.healthPlain == true then
     if rt.healthNeedsMissing == true then
       if healthTick and rt._dispatchHealthMissingReady == true then
         rt.healthMissing = rt._dispatchHealthMissing
@@ -977,11 +841,11 @@ local function UpdateHealthRuntime(frame, event, unit, hp, hpMax)
       rt.healthMissing = nil
     end
     rt._dispatchHealthMissingReady, rt._dispatchHealthMissing = nil, nil
-    if hpMissing then hp = 0 end
-    if maxMissing then hpMax = 1 end
+    if hpMissing and not hpSecret and hp == nil then hp = 0 end
+    if maxMissing and not hpMaxSecret and hpMax == nil then hpMax = 1 end
     local secretValues = nativeSecrets and (hpSecret or hpMaxSecret or issecretvalue(rt.healthMissing) == true)
     if not secretValues and (needsPercent or colorNeedsPercent) and pctOverrideSet ~= true then
-      pctOverride = PercentFromValues(hp, hpMax)
+      pctOverride = PercentFromPlainValues(hp, hpMax)
       pctOverrideSet = pctOverride ~= nil
       if pctOverrideSet ~= true and HealthPercentAvailable then
         pctOverride = HealthPercent(unit)
@@ -1035,44 +899,26 @@ local function UpdateHealthRuntime(frame, event, unit, hp, hpMax)
     return
   end
 
-  -- The incoming pair was already classified above; reclassify replacements.
-  if (needHPValue and not hpSecret and hp == nil) or (needMaxValue and not hpMaxSecret and hpMax == nil) then
-    local cachedHP, cachedMax = ReadHealthValuesCached(frame, unit)
-    if needHPValue and not hpSecret and hp == nil then
-      hp = cachedHP
-      hpSecret = issecretvalue(hp) == true
-    end
-    if needMaxValue and not hpMaxSecret and hpMax == nil then
-      hpMax = cachedMax
-      hpMaxSecret = issecretvalue(hpMax) == true
-    end
-  end
-  if needHPValue and not hpSecret and hp == nil then
-    hp = UnitHealth(unit)
-    hpSecret = issecretvalue(hp) == true
-  end
-  if needMaxValue and not hpMaxSecret and hpMax == nil then
-    hpMax = ReadHealthMaxCached(frame, unit, event)
-    hpMaxSecret = issecretvalue(hpMax) == true
-  end
-
   rt._lastHpRaw, rt._lastHpMaxRaw = hp, hpMax
   if rt.healthNeedsMissing == true then
     rt.healthMissing = ReadMissingHealth(unit, hp, hpMax)
   else
     rt.healthMissing = nil
   end
+  local pctSecret
   if (needsPercent or colorNeedsPercent) and pctOverrideSet ~= true then
-    if not hpSecret and not hpMaxSecret then pctOverride = PercentFromValues(hp, hpMax) end
-    pctOverrideSet = pctOverride ~= nil
-    if pctOverrideSet ~= true and HealthPercentAvailable then
+    if not hpSecret and not hpMaxSecret then pctOverride = PercentFromPlainValues(hp, hpMax) end
+    if pctOverride ~= nil then
+      pctOverrideSet, pctSecret = true, false
+    elseif HealthPercentAvailable then
       pctOverride = HealthPercent(unit)
-      pctOverrideSet = issecretvalue(pctOverride) == true or pctOverride ~= nil
+      pctSecret = issecretvalue(pctOverride) == true
+      pctOverrideSet = pctSecret or pctOverride ~= nil
     end
   end
   UpdateRuntimeHealthTextColor(frame, rt, unit, hp, hpMax, pctOverride, pctOverrideSet)
   UpdateTextSlotsSecret(rt.healthSlots, rt.healthValueSlotCount or rt.healthSlotCount, hp, hpMax, unit, HealthPercent, rt.healthNeedsPercent, rt,
-    pctOverride, pctOverrideSet, hpSecret, hpMaxSecret)
+    pctOverride, pctOverrideSet, hpSecret, hpMaxSecret, pctSecret)
 end
 
 local function UpdateAbsorbRuntime(frame, event, unit, skipCombinedRefresh)
@@ -1130,37 +976,28 @@ local function WritePowerValueSlots(frame, event, unit, rt, power, powerMax, nee
 
   rt._lastPowerRaw, rt._lastPowerMaxRaw = power, powerMax
 
-  local pctOverride, pctOverrideSet
-  if needsPercent then
-    pctOverride, pctOverrideSet = ConsumeDispatchPercent(rt, "_dispatchPowerPercent", "_dispatchPowerPercentReady")
-    if pctOverrideSet ~= true then
-      if not powerSecret and not powerMaxSecret then pctOverride = PercentFromValues(power, powerMax) end
-      pctOverrideSet = pctOverride ~= nil
-      if pctOverrideSet ~= true and PowerPercentAvailable then
-        pctOverride = percentFn(unit)
-        pctOverrideSet = issecretvalue(pctOverride) == true or pctOverride ~= nil
+  local slots, count = rt.powerSlots, rt.powerSlotCount
+  if not slots or not count or count <= 0 then return end
+  local powerPercent, powerPercentSecret, powerPercentKnown = nil, false, false
+  if needsPercent and percentFn then
+    local ready
+    powerPercent, ready = ConsumeDispatchPercent(rt, "_dispatchPowerPercent", "_dispatchPowerPercentReady")
+    if ready then
+      powerPercentSecret = issecretvalue(powerPercent) == true
+    else
+      if not powerSecret and not powerMaxSecret then powerPercent = PercentFromPlainValues(power, powerMax) end
+      if powerPercent == nil then
+        powerPercent = percentFn(unit)
+        powerPercentSecret = issecretvalue(powerPercent) == true
+        -- A rejected native sample gets the same retry as the general writer.
+        if PowerPercentAvailable and not powerPercentSecret and powerPercent == nil then
+          powerPercent = percentFn(unit)
+          powerPercentSecret = issecretvalue(powerPercent) == true
+        end
       end
     end
+    powerPercentKnown = powerPercentSecret or powerPercent ~= nil
   end
-  local slots, count = rt.powerSlots, rt.powerSlotCount
-  if not slots or not count or count <= 0 then
-    return
-  end
-  local powerPercent
-  if needsPercent == true and percentFn then
-    if pctOverrideSet == true then
-      powerPercent = pctOverride
-    else
-      powerPercent = percentFn(unit)
-    end
-  end
-  -- Runtime readers can pass the classification of these exact values. It is
-  -- local to this synchronous write, never retained across events or rereads.
-  -- Standalone slot callers still classify their own inputs once here.
-  if powerSecret == nil then powerSecret = issecretvalue(power) == true end
-  if powerMaxSecret == nil then powerMaxSecret = issecretvalue(powerMax) == true end
-  local powerPercentSecret = needsPercent == true and issecretvalue(powerPercent) == true or false
-  local powerPercentKnown = needsPercent == true and (powerPercentSecret or powerPercent ~= nil)
   for i = 1, count do
     local slot = slots[i]
     if slot then
@@ -1280,7 +1117,7 @@ local function UpdatePowerRuntime(frame, event, unit, power, powerMax, powerType
       return
     end
     if needsPercent and pctOverrideSet ~= true then
-      pctOverride = PercentFromValues(power, powerMax)
+      pctOverride = PercentFromPlainValues(power, powerMax)
       pctOverrideSet = pctOverride ~= nil
       if pctOverrideSet ~= true and PowerPercentAvailable then
         pctOverride = PowerPercent(unit)
@@ -1335,8 +1172,11 @@ end
 local function DrainHealthCurrentText(frame, unit, pct, percentReady)
   local rt = frame._msufTextRuntime
   local bar = frame.hpBar or frame.Health
-  local hp = bar and bar._msufHealthValueUnit == unit and bar._msufHealthValue or nil
-  local hpSecret = issecretvalue(hp) == true
+  local hp, hpSecret
+  if bar and bar._msufHealthValueUnit == unit then
+    hp = bar._msufHealthValue
+    hpSecret = issecretvalue(hp) == true
+  end
   if not hpSecret and hp == nil then
     hp = UnitHealth(unit)
     hpSecret = issecretvalue(hp) == true
@@ -1550,26 +1390,6 @@ local function InlineEnabled(frame, spec)
   return frame and frame.MSUFUnitKey == "target" and spec and spec.showName ~= false and inline and inline.enabled == true
 end
 
-local function GFHotHealthPercentNeedsUpdate(rt, pct)
-  local pctSecret = issecretvalue(pct) == true
-  if pctSecret then
-    ClearGFHotHealthKeys(rt)
-    return true, true
-  end
-  local keyHP = PercentCacheKeyFromValue(pct, rt.healthPercentDecimals)
-  if keyHP == false then
-    ClearGFHotHealthKeys(rt)
-    return true, pct ~= nil
-  end
-  if rt._msufGFHotHealthHP == keyHP and rt._msufGFHotHealthMax == false then
-    return false, pct ~= nil
-  end
-  rt._msufGFHotHealthHP = keyHP
-  rt._msufGFHotHealthMax = false
-  rt._msufGFHotHealthMissing = false
-  return true, pct ~= nil
-end
-
 local function BuildGFHotHealthTextFromPercent(frame, rt)
   if not (rt
     and (rt.healthCombinedAbsorbSlotCount or 0) == 0
@@ -1586,12 +1406,20 @@ local function BuildGFHotHealthTextFromPercent(frame, rt)
     return nil
   end
   ClearGFHotHealthKeys(rt)
-  return function(frame, event, unit, pct)
-    local update, pctKnown = GFHotHealthPercentNeedsUpdate(rt, pct)
-    if not update then return end
+  return function(frame, event, unit, pct, pctSecret)
+    if pctSecret == nil then pctSecret = issecretvalue(pct) == true end
+    local key = not pctSecret and PercentCacheKeyFromValue(pct, rt.healthPercentDecimals)
+    if key == false then
+      ClearGFHotHealthKeys(rt)
+    elseif rt._msufGFHotHealthHP == key and rt._msufGFHotHealthMax == false then
+      return
+    else
+      rt._msufGFHotHealthHP = key
+      rt._msufGFHotHealthMax, rt._msufGFHotHealthMissing = false, false
+    end
     rt.healthMissing = nil
     rt._lastHpRaw, rt._lastHpMaxRaw = nil, nil
-    WriteGFHotSlot(slot, nil, nil, pct, pctKnown, rt)
+    WriteGFHotSlot(slot, nil, nil, pct, pctSecret or pct ~= nil, rt, false, false, pctSecret)
   end
 end
 
@@ -1611,26 +1439,15 @@ local function BuildGFHotHealthText(frame, rt)
   return function(frame, event, unit, hp, hpMax)
     local hpSecret = issecretvalue(hp) == true
     local maxSecret = issecretvalue(hpMax) == true
-    if not maxSecret and hpMax == nil then
-      if partialCurrent and (hpSecret or hp ~= nil) then
-        local update, pct, pctKnown = GFHotHealthCurrentNeedsUpdate(rt, unit, hp)
-        if not update then return end
-        rt.healthMissing = nil
-        rt._lastHpRaw, rt._lastHpMaxRaw = hp, nil
-        return WriteGFHotSlot(slot, hp, nil, pct, pctKnown, rt)
-      end
+    local partial = not maxSecret and hpMax == nil
+    if (partial and not partialCurrent) or (not hpSecret and hp == nil) then
       return UpdateHealthRuntime(frame, event, unit, hp, hpMax)
     end
-    if not hpSecret and hp == nil then return UpdateHealthRuntime(frame, event, unit, hp, hpMax) end
-    local update, pct, pctKnown, missing = GFHotHealthNeedsUpdate(frame, rt, unit, hp, hpMax)
+    local update, pct, known, pctSecret, missing, missingSecret =
+      GFHotHealthNeedsUpdate(rt, unit, hp, hpMax, hpSecret or maxSecret, partial)
     if not update then return end
-    rt._lastHpRaw, rt._lastHpMaxRaw = hp, hpMax
-    if rt.healthNeedsMissing == true then
-      rt.healthMissing = missing
-    else
-      rt.healthMissing = nil
-    end
-    WriteGFHotSlot(slot, hp, hpMax, pct, pctKnown, rt, missing)
+    rt._lastHpRaw, rt._lastHpMaxRaw, rt.healthMissing = hp, hpMax, missing
+    WriteGFHotSlot(slot, hp, hpMax, pct, known, rt, hpSecret, maxSecret, pctSecret, missingSecret)
   end
 end
 
@@ -1647,41 +1464,15 @@ local function BuildGFHotPowerText(frame, rt)
   return function(frame, event, unit, power, powerMax, powerType, powerToken, powerMetaChanged)
     local powerSecret = issecretvalue(power) == true
     local maxSecret = issecretvalue(powerMax) == true
-    if not maxSecret and powerMax == nil then
-      if partialCurrent and (powerSecret or power ~= nil) then
-        local update, pct, pctKnown = GFHotPowerCurrentNeedsUpdate(rt, unit, power)
-        if not update then return end
-        rt._lastPowerRaw, rt._lastPowerMaxRaw = power, nil
-        return WriteGFHotSlot(slot, power, nil, pct, pctKnown, rt)
-      end
+    local partial = not maxSecret and powerMax == nil
+    if (partial and not partialCurrent) or (not powerSecret and power == nil) then
       return UpdatePowerRuntime(frame, event, unit, power, powerMax, powerType, powerToken, powerMetaChanged)
     end
-    if not powerSecret and power == nil then
-      return UpdatePowerRuntime(frame, event, unit, power, powerMax, powerType, powerToken, powerMetaChanged)
-    end
-    local update, pct, pctKnown = GFHotPowerNeedsUpdate(rt, unit, power, powerMax)
+    local update, pct, known, pctSecret = GFHotPowerNeedsUpdate(rt, unit, power, powerMax, powerSecret or maxSecret, partial)
     if not update then return end
     rt._lastPowerRaw, rt._lastPowerMaxRaw = power, powerMax
-    WriteGFHotSlot(slot, power, powerMax, pct, pctKnown, rt)
+    WriteGFHotSlot(slot, power, powerMax, pct, known, rt, powerSecret, maxSecret, pctSecret)
   end
-end
-
-local function GFHotPowerPercentNeedsUpdate(rt, pct)
-  if issecretvalue(pct) == true then
-    ClearGFHotPowerKeys(rt)
-    return true, true
-  end
-  local keyPower = PercentCacheKeyFromValue(pct, 0)
-  if keyPower == false then
-    ClearGFHotPowerKeys(rt)
-    return true, pct ~= nil
-  end
-  if rt._msufGFHotPower == keyPower and rt._msufGFHotPowerMax == false then
-    return false, pct ~= nil
-  end
-  rt._msufGFHotPower = keyPower
-  rt._msufGFHotPowerMax = false
-  return true, pct ~= nil
 end
 
 local function BuildGFHotPowerTextFromPercent(frame, rt)
@@ -1698,11 +1489,19 @@ local function BuildGFHotPowerTextFromPercent(frame, rt)
     return nil
   end
   ClearGFHotPowerKeys(rt)
-  return function(frame, event, unit, pct)
-    local update, pctKnown = GFHotPowerPercentNeedsUpdate(rt, pct)
-    if not update then return end
+  return function(frame, event, unit, pct, pctSecret)
+    if pctSecret == nil then pctSecret = issecretvalue(pct) == true end
+    local key = not pctSecret and PercentCacheKeyFromValue(pct, 0)
+    if key == false then
+      ClearGFHotPowerKeys(rt)
+    elseif rt._msufGFHotPower == key and rt._msufGFHotPowerMax == false then
+      return
+    else
+      rt._msufGFHotPower = key
+      rt._msufGFHotPowerMax = false
+    end
     rt._lastPowerRaw, rt._lastPowerMaxRaw = nil, nil
-    WriteGFHotSlot(slot, nil, nil, pct, pctKnown, rt)
+    WriteGFHotSlot(slot, nil, nil, pct, pctSecret or pct ~= nil, rt, false, false, pctSecret)
   end
 end
 
@@ -1878,15 +1677,13 @@ UpdateHealthTextValues = function(frame, event, unit, hp, hpMax)
   end
   local percentFn = rt and rt.healthHotFromPercent
   if percentFn then
-    local pct, pctReady
-    if hp ~= nil and hpMax == nil then
-      pct, pctReady = hp, true
-    elseif rt._dispatchHealthPercentReady == true then
-      pct, pctReady = rt._dispatchHealthPercent, true
-      rt._dispatchHealthPercent = nil
-      rt._dispatchHealthPercentReady = nil
+    local secret = issecretvalue(hp) == true
+    if (secret or hp ~= nil) and issecretvalue(hpMax) ~= true and hpMax == nil then
+      return percentFn(frame, event, unit or frame.MSUFUnitKey, hp, secret)
     end
-    if pctReady == true then
+    if rt._dispatchHealthPercentReady == true then
+      local pct = rt._dispatchHealthPercent
+      rt._dispatchHealthPercent, rt._dispatchHealthPercentReady = nil, nil
       return percentFn(frame, event, unit or frame.MSUFUnitKey, pct)
     end
   end
@@ -1996,15 +1793,13 @@ UpdatePowerTextValues = function(frame, event, unit, power, powerMax, powerType,
   local rt = frame and frame._msufTextRuntime
   local percentFn = rt and rt.powerHotFromPercent
   if percentFn then
-    local pct, pctReady
-    if power ~= nil and powerMax == nil then
-      pct, pctReady = power, true
-    elseif rt._dispatchPowerPercentReady == true then
-      pct, pctReady = rt._dispatchPowerPercent, true
-      rt._dispatchPowerPercent = nil
-      rt._dispatchPowerPercentReady = nil
+    local secret = issecretvalue(power) == true
+    if (secret or power ~= nil) and issecretvalue(powerMax) ~= true and powerMax == nil then
+      return percentFn(frame, event, unit or frame.MSUFUnitKey, power, secret)
     end
-    if pctReady == true then
+    if rt._dispatchPowerPercentReady == true then
+      local pct = rt._dispatchPowerPercent
+      rt._dispatchPowerPercent, rt._dispatchPowerPercentReady = nil, nil
       return percentFn(frame, event, unit or frame.MSUFUnitKey, pct)
     end
   end

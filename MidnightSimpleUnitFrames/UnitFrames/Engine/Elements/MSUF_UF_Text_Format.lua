@@ -940,7 +940,8 @@ end
 
 local function CompileDirectValueWriter(fs, fn, abbreviates, isMax)
   local lastNum, lastOpts, lastFormatted
-  local function WriteValue(val, isSecret)
+  return function(_, val, maxValue, _, _, _, isSecret, maxSecret)
+    if isMax then val, isSecret = maxValue, maxSecret end
     if isSecret == nil then isSecret = issecretvalue(val) == true end
     local opts, writeNumber = nil, fn
     if abbreviates then opts, writeNumber = NUM_OPTS, AbbreviateSecretNumber end
@@ -964,10 +965,6 @@ local function CompileDirectValueWriter(fs, fn, abbreviates, isMax)
     fs._aText, fs._aTextPlain, fs._aFmtP = nil, nil, nil
     fs:SetText(val)
   end
-  if isMax then
-    return function(_, _, maxValue, _, _, _, _, maxSecret) WriteValue(maxValue, maxSecret) end
-  end
-  return function(_, cur, _, _, _, _, curSecret) WriteValue(cur, curSecret) end
 end
 
 local function CompileSecretWriter(slot)
@@ -1227,7 +1224,7 @@ local function UpdateTextSlotsPlain(slots, count, cur, max, unit, percentFn, nee
   end
 end
 
-UpdateTextSlotsSecret = function(slots, count, cur, max, unit, percentFn, needsPercent, rt, pctOverride, pctOverrideSet, curSecret, maxSecret)
+UpdateTextSlotsSecret = function(slots, count, cur, max, unit, percentFn, needsPercent, rt, pctOverride, pctOverrideSet, curSecret, maxSecret, pctSecret)
   if not slots or not count or count <= 0 then
     return
   end
@@ -1235,17 +1232,19 @@ UpdateTextSlotsSecret = function(slots, count, cur, max, unit, percentFn, needsP
   if needsPercent == true and percentFn then
     if pctOverrideSet == true then
       pct = pctOverride
+      if pctSecret == nil then pctSecret = issecretvalue(pct) == true end
     else
       pct = percentFn(unit)
+      pctSecret = issecretvalue(pct) == true
     end
+  else
+    pctSecret = false
   end
   -- Runtime readers can pass the classification of these exact values. It is
   -- local to this synchronous write, never retained across events or rereads.
   -- Standalone slot callers still classify their own inputs once here.
   if curSecret == nil then curSecret = issecretvalue(cur) == true end
   if maxSecret == nil then maxSecret = issecretvalue(max) == true end
-  local pctSecret = needsPercent == true and issecretvalue(pct) == true or false
-  local pctKnown = needsPercent == true and (pctSecret or pct ~= nil)
   for i = 1, count do
     local slot = slots[i]
     if slot then
@@ -1255,7 +1254,7 @@ UpdateTextSlotsSecret = function(slots, count, cur, max, unit, percentFn, needsP
       else
         writer = slot.writer
         if writer then
-          writer(slot, cur, max, pct, pctKnown, rt)
+          writer(slot, cur, max, pct, pctSecret or pct ~= nil, rt)
         end
       end
     end

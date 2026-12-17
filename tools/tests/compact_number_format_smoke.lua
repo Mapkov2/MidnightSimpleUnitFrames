@@ -9,7 +9,7 @@ local elements = addon .. "UnitFrames/Engine/Elements/MSUF_UF_Text_"
 local format = elements .. "Format.lua"
 local samples = { [123] = "123", [123456] = "123K", [12345678] = "12.3M", [1234567890] = "1.23B",
     [9999] = "9999", [12345] = "12.3K", [1234567] = "1.23M", [123456789] = "123M" }
-local function Load(restricted, support)
+local function Load(restricted, support, runtime)
     local log = { created = 0, raw = 0, compact = 0 }
     local function Default(value, options)
         if options then
@@ -62,8 +62,14 @@ local function Load(restricted, support)
     end
     local ns = { ExportPublic = function() end,
         UFText = { tonumber = tonumber, format = string.format, floor = math.floor, max = math.max } }
+    if runtime then runtime(ns, env) end
     for _, file in ipairs({ addon .. "Game/Shared/Initialize.lua", numbers, elements .. "SlotCompile.lua", format }) do
         setfenv(assert(loadfile(file)), env)("MidnightSimpleUnitFrames", ns)
+    end
+    if runtime then
+        for _, name in ipairs({ "Drain", "Name", "Runtime" }) do
+            setfenv(assert(loadfile(elements .. name .. ".lua")), env)("MidnightSimpleUnitFrames", ns)
+        end
     end
     return ns.NumberFormat, ns.UFText, log, env.MSUF_DB.general, env
 end
@@ -125,6 +131,99 @@ assert(nf.Refresh() == "COMPACT" and Paint(7, 12345, 1234567) == "12.3K / 1.23M"
 local legacy, _, calls = Load(false)
 assert(legacy.Refresh() == "COMPACT" and legacy.FormatWith(12345, "COMPACT") == "12.3K")
 assert(calls.raw > 0 and calls.created == 0)
+
+-- Count the runtime's secret predicates, excluding native formatter and
+-- FontString stand-ins. Reuse classifications only within one delivery.
+local function CheckRuntime()
+    local checks, writes, reads, percentage = 0, 0, 0, 50
+    local function Percent() reads = reads + 1 return percentage end
+    local registered = {}
+    local function Bind(ns, env)
+        env.issecretvalue = function(value) checks = checks + 1 return Secrets.IsSecret(value) end
+        ns.UF = { RegisterElement = function(name, element) registered[name] = element end }
+        ns.Apply = { Text = function(region, value) region:SetText(value) end }
+        ns.UFText.UnitHealthPercent, ns.UFText.UnitPowerPercent, ns.UFText.SCALE_100 = Percent, Percent, 1
+        ns.UFText.SetPowerTextColor = function() end
+    end
+    local provider, t, calls = Load(true, nil, Bind)
+    assert(provider.Refresh("COMPACT") == "COMPACT")
+    local region = { IsShown = function() return true end }
+    function region:SetText(value) self.value = value writes = writes + 1 end
+    function region:SetFormattedText(pattern, ...)
+        writes = writes + 1
+        fs.SetFormattedText(self, pattern, ...)
+    end
+    local function Compile(group, mode)
+        local frame = { MSUFUnitKey = group and "raid2" or "target", hpTextCenter = region, powerTextCenter = region }
+        local rt = t.CompileTextRuntime(frame, { scope = group and "group" or "unit" }, {
+            healthCenter = mode, powerCenter = mode, healthShortNumbers = true, shortNumbers = true,
+            healthDelimiter = " / ", powerDelimiter = " / ", directLayout = true })
+        return frame, rt
+    end
+    local function Check(limit, label)
+        assert(checks <= limit, label .. " secret checks: " .. checks .. " > " .. limit)
+        checks = 0
+    end
+    local watched = { numbers, format, elements .. "Runtime.lua" }
+    for _, group in ipairs({ true, false }) do
+        local frame, rt = Compile(group, "PERCENT")
+        local stopWatch = Secrets.Watch(watched, { strict = true })
+        checks = 0
+        rt.healthHotFromPercent(frame, "UNIT_HEALTH", frame.MSUFUnitKey, secret)
+        Check(1, "percent HP")
+        assert(Secrets.IsSecret(region.value))
+        rt.powerHotFromPercent(frame, "UNIT_POWER_UPDATE", frame.MSUFUnitKey, secret)
+        Check(1, "percent power")
+        local errors = stopWatch()
+        assert(#errors == 0, table.concat(errors, "\n"))
+        if group then
+            local spec = { scope = "group" }
+            for _, hp in ipairs({ true, false }) do
+                local element = hp and registered.HealthText or registered.PowerText
+                local event = hp and "UNIT_HEALTH" or "UNIT_POWER_UPDATE"
+                local update = element.SelectEventUpdate(frame, spec, event, element.Update)
+                stopWatch = Secrets.Watch(watched, { strict = true })
+                checks = 0
+                update(frame, event, frame.MSUFUnitKey, secret)
+                errors = stopWatch()
+                assert(#errors == 0, table.concat(errors, "\n"))
+                Check(2, "group event percent")
+                assert(Secrets.IsSecret(region.value))
+            end
+        end
+        local before = writes
+        for _, p in ipairs({ 49.6, 49.9, 50 }) do rt.healthHotFromPercent(frame, "UNIT_HEALTH", frame.MSUFUnitKey, p) end
+        assert(region.value == "50%" and writes == before + 2, "percent display or dedupe changed")
+        frame, rt = Compile(group, "CURPERCENT")
+        for _, hp in ipairs({ true, false }) do
+            local paint = hp and rt.healthHot or rt.powerHot
+            local event = hp and "UNIT_HEALTH" or "UNIT_POWER_UPDATE"
+            percentage, reads, checks = secret, 0, 0
+            stopWatch = Secrets.Watch(watched, { strict = true })
+            paint(frame, event, frame.MSUFUnitKey, secret, secret)
+            errors = stopWatch()
+            assert(#errors == 0, table.concat(errors, "\n"))
+            assert(reads == 1 and Secrets.IsSecret(region.value))
+            if group then Check(hp and 4 or 5, "group value and percent")
+            else Check(hp and 4 or 7, "unit value and percent") end
+            percentage, reads, checks = 50, 0, 0
+            paint(frame, event, frame.MSUFUnitKey, 12345, 24690)
+            assert(region.value == "12.3K / 50%" and reads == 0)
+            if group then Check(2, "public group pair") end
+            local key = hp and "_dispatchHealthPercent" or "_dispatchPowerPercent"
+            rt[key], rt[key .. "Ready"] = secret, true
+            stopWatch = Secrets.Watch(watched, { strict = true })
+            paint(frame, event, frame.MSUFUnitKey, 12345, nil)
+            errors = stopWatch()
+            assert(#errors == 0, table.concat(errors, "\n"))
+            assert(reads == 0 and Secrets.IsSecret(region.value) and not rt[key .. "Ready"])
+            paint(frame, event, frame.MSUFUnitKey, 12345, 24690)
+            assert(region.value == "12.3K / 50%", "protected percent poisoned the following public write")
+        end
+    end
+    assert(calls.created == 1 and calls.raw == 0)
+end
+CheckRuntime()
 
 -- Drive the actual Misc control and its preview, not just the provider.
 local MW = dofile(root .. "/tools/tests/menu_core_world.lua")
