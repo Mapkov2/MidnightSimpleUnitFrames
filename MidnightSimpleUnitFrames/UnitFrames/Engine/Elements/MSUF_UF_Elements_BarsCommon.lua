@@ -1316,7 +1316,7 @@ end
 local function HealthModeNeedsIdentity(spec)
   local health = spec and spec.health
   local mode = health and health.mode
-  return mode ~= "dark" and mode ~= "unified" and mode ~= "gradient"
+  return mode ~= "dark" and mode ~= "unified" and (mode ~= "gradient" or health.gradientPreset == "classred")
 end
 
 local IDENTITY_STABLE_HEALTH_EVENTS = {
@@ -1705,6 +1705,39 @@ local function HealthGradientCurve(health)
   return healthGradientCurve, healthGradientChannels
 end
 
+-- Foreground presets have independent curves. Never write class stops to a shared
+-- raid spec or replace the configured gradient used by text and backgrounds.
+local healthPalettes = {
+  classic = { gradientLowR = 1, gradientLowG = 0, gradientLowB = 0, gradientMidR = 1, gradientMidG = 1, gradientMidB = 0,
+    gradientHighR = 0, gradientHighG = 1, gradientHighB = 0 },
+}
+function Common.HealthBarPalette(preset, class)
+  if preset == "classred" and issecretvalue(class) ~= true then
+    local r, g, b = ClassColorForToken(class, true)
+    if r then
+      local palette = healthPalettes[class]
+      if not palette then
+        palette = { gradientLowR = 1, gradientLowG = 0, gradientLowB = 0 }
+        healthPalettes[class] = palette
+      end
+      if palette.gradientHighR ~= r or palette.gradientHighG ~= g or palette.gradientHighB ~= b then
+        -- A red class (including custom colors) would barely change on a straight fade.
+        if r > g * 2 and r > b * 2 then
+          palette.gradientMidR, palette.gradientMidG, palette.gradientMidB = 1, 1, 0
+        else
+          palette.gradientMidR, palette.gradientMidG, palette.gradientMidB = (1 + r) * .5, g * .5, b * .5
+        end
+        palette.gradientHighR, palette.gradientHighG, palette.gradientHighB = r, g, b
+        HealthGradientCurve(palette)
+      end
+      return palette
+    end
+  end
+  local classicHealth = healthPalettes.classic
+  if classicHealth._msufGradientCurve == nil then HealthGradientCurve(classicHealth) end
+  return classicHealth
+end
+
 local function GradientFromValues(health, hp, maxHP)
   if issecretvalue(hp) == true or issecretvalue(maxHP) == true then
     return nil
@@ -1729,13 +1762,15 @@ local function GradientFromValues(health, hp, maxHP)
   return mr + (hr - mr) * t, mg + (hg - mg) * t, mb + (hb - mb) * t, true
 end
 
-local function GradientColor(unit, calc, frame, hp, maxHP, event, percentReady)
+local function GradientColor(unit, calc, frame, hp, maxHP, event, percentReady, palette)
   -- Health.Apply seeds this for health-gradient frames. Text-only gradient
   -- consumers seed it on their first update. The spec apply path clears or
   -- replaces it, so the hot event path does not need nine stop comparisons.
   local curve = frame and frame._msufHealthGradientCurve
   local channels = frame and frame._msufHealthGradientChannels
-  if curve == nil then
+  if palette then
+    curve, channels = palette._msufGradientCurve, palette._msufGradientChannels
+  elseif curve == nil then
     local spec = frame and frame.MSUFSpec
     curve, channels = HealthGradientCurve(spec and spec.health)
     if frame then
@@ -1791,11 +1826,19 @@ local function GradientColor(unit, calc, frame, hp, maxHP, event, percentReady)
       return r, g, b, true
     end
   end
+  if palette then
+    if issecretvalue(hp) ~= true and hp == nil and IsUnitToken(unit) and UnitHealth and UnitHealthMax then
+      hp, maxHP = UnitHealth(unit), UnitHealthMax(unit)
+    end
+    local r, g, b, raw = GradientFromValues(palette, hp, maxHP)
+    if raw then return r, g, b, raw end
+  end
   return 0.2, 0.8, 0.2, false
 end
 
-local function PreviewHealthGradientColor(health, pct)
+local function PreviewHealthGradientColor(health, pct, preset, class)
   pct = Clamp01(pct, 1)
+  if preset then return GradientFromValues(Common.HealthBarPalette(preset, class), pct, 1) end
   local curve = HealthGradientCurve(health)
   if curve and curve.EvaluateUnpacked then
     local r, g, b = curve:EvaluateUnpacked(pct)
@@ -1996,6 +2039,14 @@ local function HealthColor(frame, unit, hp, maxHP, calc, event, percentReady)
   if health.mode == "dark" or health.mode == "unified" then
     return health.r or 1, health.g or 1, health.b or 1
   elseif health.mode == "gradient" then
+    if health.gradientPreset then
+      local class
+      if health.gradientPreset == "classred" and state and state.isPlayer then
+        local _, token = ReadUnitClassCached(frame, unit)
+        class = token
+      end
+      return GradientColor(unit, calc, frame, hp, maxHP, event, percentReady, Common.HealthBarPalette(health.gradientPreset, class))
+    end
     return GradientColor(unit, calc, frame, hp, maxHP, event, percentReady)
   end
 
@@ -2092,7 +2143,9 @@ local function ApplyHealthStatusColor(bar, frame, unit, hp, maxHP, calc, event, 
       ApplyStatusColor(bar, r, g, b)
     end
     frame._msufGradStashR, frame._msufGradStashG, frame._msufGradStashB = r, g, b
-    frame._msufGradStashAt = GetTime and GetTime() or 0
+    -- Only the custom foreground shares its result with independent gradient consumers.
+    if health.gradientPreset then frame._msufGradStashAt = nil
+    else frame._msufGradStashAt = GetTime and GetTime() or 0 end
     return true
   end
   ApplyStatusColor(bar, r, g, b)

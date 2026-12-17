@@ -107,7 +107,7 @@ local function PreviewHealthColor(frame, class, hpPct)
   if mode == "gradient" then
     local common = MSUF and MSUF.UFBarTextCommon
     if common and type(common.PreviewHealthGradientColor) == "function" then
-      local r, g, b = common.PreviewHealthGradientColor(health, hpPct)
+      local r, g, b = common.PreviewHealthGradientColor(health, hpPct, health.gradientPreset, class)
       if r ~= nil then return r, g, b end
     end
     local p = max(0, min(1, tonumber(hpPct) or 0.72))

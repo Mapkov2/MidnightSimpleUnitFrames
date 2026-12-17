@@ -58,10 +58,25 @@ local function CheckPaint(scope, mode)
     local frame = scene:Frame()
     local bar = assert(frame.hpBar)
     assert(frame:IsVisible() and bar:IsVisible() and bar:GetStatusBarTexture():IsVisible(), scope .. " hidden fill")
-    assert(frame.MSUFSpec.health.mode == mode, scope .. " " .. mode)
+    local preset = mode == "healthclassic" or mode == "classred"
+    assert(frame.MSUFSpec.health.mode == (preset and "gradient" or mode), scope .. " " .. mode)
+    assert(frame.MSUFSpec.health.gradientPreset == (preset and mode or nil), "stale health preset")
     local r, g, b = bar:GetStatusBarColor()
     local wantR, wantG, wantB
-    if mode == "class" then
+    if preset then
+        local pct = bar:GetValue() / bar._msufMinMax
+        local hr, hg, hb = 0, 1, 0
+        if mode == "classred" then hr, hg, hb = world.core.UFBarTextCommon.ClassColorForToken(scene.sample.class) end
+        if mode == "healthclassic" or hr > hg * 2 and hr > hb * 2 then
+            wantR, wantG, wantB = 1, pct * 2, 0
+            if pct > .5 then
+                local t = 2 * pct - 1
+                wantR, wantG, wantB = 1 + (hr - 1) * t, 1 + (hg - 1) * t, hb * t
+            end
+        else
+            wantR, wantG, wantB = 1 + (hr - 1) * pct, hg * pct, hb * pct
+        end
+    elseif mode == "class" then
         assert(scene.sample.player, scope .. " must have a player-class sample")
         wantR, wantG, wantB = world.core.UFBarTextCommon.ClassColorForToken(scene.sample.class)
     elseif mode == "dark" then
@@ -115,6 +130,14 @@ end
 
 local function ChooseShared(value)
     local widget = Select("all frames")
+    local face = widget._msuf2DropdownFace
+    if face and face:IsVisible() then
+        assert(face:IsEnabled())
+        PickDropdown(face, value)
+        assert(db.general.barMode == value)
+        CheckPaint("all frames", value)
+        return
+    end
     for _, button in ipairs(widget.buttons) do
         if button._msuf2Value == value then
             assert(button:IsVisible() and button:IsEnabled())
@@ -128,6 +151,16 @@ local function ChooseShared(value)
     error("missing shared color mode " .. value)
 end
 
+local savedStop = db.general.healthGradientHighR
+db.general.healthGradientHighR = .414
+ChooseShared("healthclassic")
+Select("player")
+CheckPaint("player", "healthclassic")
+ChooseUnit("player", "CLASSRED")
+ChooseShared("classred")
+ChooseUnit("player", "HEALTHCLASSIC")
+assert(db.general.healthGradientHighR == .414, "preset changed custom colors")
+db.general.healthGradientHighR = savedStop
 ChooseUnit("player", "DARK")
 ChooseUnit("target", "DARK")
 ChooseUnit("targettarget", "CLASS")

@@ -6,7 +6,7 @@ local Specs = M.EditorSpecs
 -- its picker with, resolved when the header is built or clicked, so no page is built for it. Each part answers a table of
 -- option sets: Opacity (health, resource), Health and Whole frame (frame, resource), the Castbar parts (general, surface,
 -- icon, spell, target, time). tools/tests/menu_editor_spec_equiv.lua holds each to the options the 7.0 pages registered.
-local MODES = { class = true, gradient = true, unified = true, dark = true }
+local MODES = { class = true, gradient = true, healthclassic = true, classred = true, unified = true, dark = true }
 
 -- The undo state of a context-color swatch (decl.state): the provider the picker captures and restores, resolved when it asks.
 function Specs.ContextState(reference) return function() return M.ResolveContextColorReferences(reference)[1] end end

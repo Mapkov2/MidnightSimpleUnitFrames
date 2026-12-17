@@ -257,7 +257,11 @@ local function Color(scope)
     local holder = Build(ui, list, 290, "color")
     Covers(holder, list, scope .. " color")
     local widget = holder.widgets[mode.key]
-    assert(widget._msuf2TileFace and #widget.buttons >= 4, scope .. ": the color mode is no tile choice")
+    assert(widget._msuf2TileFace and #widget.buttons >= 6, scope .. ": missing health color tiles")
+    for i, key in ipairs({ "healthclassic", "classred" }) do
+        local tile = widget.buttons[4 + i]
+        assert(Lower(tile._msuf2Value) == key and tile.sample.low:IsShown() and tile.sample.high:IsShown(), scope .. ": " .. key)
+    end
     if grouped then
         local link, localMode, samples = nil, nil, 0
         for _, tile in ipairs(widget.buttons) do
@@ -395,6 +399,58 @@ local function Chips(scope)
         Restore(holder)
     end
     FrameGate(ui, holder, client .. " " .. scope .. " chips")
+    return true
+end
+
+local function UnitFilter(scope, lane)
+    local ui = Open(scope)
+    local partKey = lane == "buff" and "Buffs" or "Debuffs"
+    local where = client .. " " .. scope .. " " .. lane
+    local master, durations = nil, {}
+    local list = Collect(ui, function(s, part)
+        if part.key ~= partKey or not s.control:find("%.lane%." .. lane .. "%.filters%.") then return end
+        if s.control:find("%.enabled$") then master = s return end
+        if s.control:find("hide%-permanent$") or s.control:find("max%-duration$") then durations[#durations + 1] = s return end
+        return s.kind == "toggle"
+    end)
+    assert(#list > 0, where .. ": no filters")
+    LaneGate(ui, list, "unitfilter", lane, where)
+    if master then TurnOn(ui, "lane%." .. lane .. "%.filters%.enabled$") end
+    for _, width in ipairs(WIDTHS) do Geometry(Build(ui, list, width, "unitfilter"), width, where) end
+    local holder = Build(ui, list, 290, "unitfilter")
+    Covers(holder, list, where)
+    local mine, highlights, all
+    for _, child in ipairs({ holder:GetChildren() }) do if child._msuf2TileAll == lane then all = child end end
+    for _, entry in ipairs(holder.entries) do
+        if entry.value == "Player" then mine = entry end
+        if entry.value == "MSUF_GROUP_HIGHLIGHTS_V1" then highlights = entry end
+    end
+    assert(all and mine and not mine.tile and mine.widget._msuf2TileName, where .. ": All tile or single ownership switch missing")
+    assert((highlights ~= nil) == (lane == "buff" and not core.Client.IsClassic), where .. ": wrong Highlights availability")
+    if not all._msuf2Active then
+        all:Click("LeftButton")
+        mw:RunTimers()
+        holder:RefreshEditorRow()
+    end
+    for _, entry in ipairs(holder.entries) do
+        if entry.tile then
+            local name = where .. " " .. entry.value
+            Same(ui, holder, function() entry.widget:Click("LeftButton") end, entry.setting, name, true)
+            assert(entry.widget._msuf2Active and not all._msuf2Active, name .. ": wrong tile selected")
+            if entry == highlights or entry.value == "NonPlayer" then
+                assert(mine.widget._msuf2AppliedEnabled == false and mine.widget._msuf2TileNote:GetText() ~= "", name .. ": ownership is active")
+            end
+            if entry == highlights then
+                for _, s in ipairs(durations) do assert(Access(ui, s).enabled() == false, name .. ": duration is active") end
+            end
+            Restore(holder)
+        end
+    end
+    assert(all._msuf2Active, where .. ": not back on All")
+    local on = mine.access.get()
+    Same(ui, holder, function() mine.widget:Click("LeftButton") end, mine.setting, where .. " mine", not on)
+    Restore(holder)
+    FrameGate(ui, holder, where)
     return true
 end
 
@@ -623,6 +679,8 @@ Run("Color party", Color("party"))
 Run("Pick player show as", Pick("player", function(s) return (s.control or ""):find("lane%.buff%.layout%.show%-as%-bars$") end, "show as"))
 Run("Pick player fill direction", Pick("player", function(s) return (s.control or ""):find("unit%.basics%.fill_direction$") end, "fill direction"))
 Run("Pick party show as", Pick("party", function(s) return (s.control or ""):find("lane%.buff%.layout%.show%-as%-bars$") end, "group show as"))
+Run("Unit buff tiles", UnitFilter("player", "buff"))
+Run("Unit debuff tiles", UnitFilter("target", "debuff"))
 Run("Chips player", Chips("player"))
 Run("Chips target", Chips("target"))
 Run("Icons player", Icons("player"))

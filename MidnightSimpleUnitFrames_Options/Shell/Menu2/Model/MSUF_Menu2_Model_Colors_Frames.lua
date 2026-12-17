@@ -145,7 +145,8 @@ end
 local function CurrentBarMode()
     local g = G()
     local mode = g.barMode
-    if mode ~= "dark" and mode ~= "class" and mode ~= "unified" and mode ~= "gradient" then mode = (g.useClassColors and "class") or "dark" end
+    if mode ~= "dark" and mode ~= "class" and mode ~= "unified" and mode ~= "gradient"
+      and mode ~= "healthclassic" and mode ~= "classred" then mode = (g.useClassColors and "class") or "dark" end
     return mode
 end
 local BAR_MODE_CARDS = {
@@ -153,6 +154,8 @@ local BAR_MODE_CARDS = {
     { mode = "class", title = "Class Colors", desc = "Health bars use Blizzard class colors." },
     { mode = "unified", title = "Unified", desc = "One custom color for all health bars." },
     { mode = "gradient", title = "Gradient", desc = "Bar color follows health percent (low / mid / high)." },
+    { mode = "healthclassic", title = "Green to red", desc = "Green at full health, yellow at half, red at zero." },
+    { mode = "classred", title = "Class to red", desc = "Class color fades to red. Red classes pass through yellow." },
 }
 local function ResetHealthGradientStops()
     local g = G()
@@ -265,7 +268,8 @@ function BAR_MODE.currentLabel()
         local own = db[unit] and db[unit].healthColorMode
         if type(own) == "string" then
             local mode = own:lower()
-            if mode == "class" or mode == "gradient" or mode == "dark" or mode == "unified" then
+            if mode == "class" or mode == "gradient" or mode == "dark" or mode == "unified"
+                or mode == "healthclassic" or mode == "classred" then
                 return "Bar mode (resets per-unit modes)"
             end
         end

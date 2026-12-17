@@ -91,7 +91,13 @@ local ICON_PATHS = {
     [6940] = "Spell_Holy_SealOfSacrifice", [47788] = "Spell_Holy_GuardianSpirit", [10060] = "Spell_Holy_PowerInfusion",
     [589] = "Spell_Shadow_ShadowWordPain", [172] = "Spell_Shadow_AbominationExplosion", [118] = "Spell_Nature_Polymorph",
     [8122] = "Spell_Shadow_PsychicScream", [980] = "Spell_Shadow_CurseOfSargeras", [853] = "Spell_Holy_SealOfMight",
-    [6788] = "Spell_Holy_AshesToAshes",
+    [6788] = "Spell_Holy_AshesToAshes", [740] = "Spell_Nature_Tranquility", [12042] = "Spell_Nature_Lightning",
+    [1459] = "Spell_Holy_MagicalSentry", [1022] = "Spell_Holy_SealOfProtection", [22812] = "Spell_Nature_StoneClawTotem",
+    [527] = "Spell_Holy_DispelMagic", [4987] = "Spell_Holy_Renew", [88423] = "Spell_Nature_RemoveCurse",
+    [2782] = "Spell_Nature_NullifyPoison", [475] = "Spell_Nature_RemoveCurse", [370] = "Spell_Nature_Purge",
+    [30449] = "Spell_Arcane_Arcane02", [17] = "Spell_Holy_PowerWordShield", [139] = "Spell_Holy_Renew",
+    [526] = "Spell_Nature_NullifyPoison", [77130] = "Spell_Nature_RemoveCurse", [115450] = "Spell_Holy_DispelMagic",
+    [360823] = "Spell_Nature_RemoveCurse", [19740] = "Spell_Holy_FistOfJustice",
 }
 local function SpellIcons(tile, spells, size, anchor, x, y)
     local total = #spells * size + (#spells - 1) * 2
@@ -465,11 +471,12 @@ local function RestLayout(holder, y)
 end
 
 -- ---------------------------------------------------------------------------------------------------------------
--- color: the health color mode as four tiles with a sample, then the color the mode uses.
+-- color: the health color mode as tiles with a sample, then the color the mode uses.
 -- ---------------------------------------------------------------------------------------------------------------
 
-local MODE_NAMES = { class = "Class color", unified = "One color", dark = "Dark", gradient = "By health", GLOBAL = "Same as All frames" }
-local MODE_ORDER = { "class", "unified", "dark", "gradient" }
+local MODE_NAMES = { class = "Class color", unified = "One color", dark = "Dark", gradient = "By health",
+    healthclassic = "Green to red", classred = "Class to red", GLOBAL = "Same as All frames" }
+local MODE_ORDER = { "class", "unified", "dark", "gradient", "healthclassic", "classred" }
 -- The class color the picture draws (Warrior): a sample, never a frame's color.
 local CLASS_SAMPLE = { 0.78, 0.61, 0.43 }
 local function Lower(value) return type(value) == "string" and value:lower() or value end
@@ -522,12 +529,18 @@ local function PaintMode(tile, value, widget, cache)
     local s = SampleBars(tile)
     local holder = widget and widget._msuf2TileHolder
     local conf = holder and holder.ui.mod.id == "groupframes" and MSUF_DB and MSUF_DB["gf_" .. tostring(holder.ui.scope)] or nil
-    local gradient = mode == "gradient"
+    local preset = mode == "healthclassic" or mode == "classred"
+    local gradient = preset or mode == "gradient"
     s.fill:SetShown(not gradient)
     s.rest:SetShown(mode == "dark")
     s.low:SetShown(gradient)
     s.high:SetShown(gradient)
-    if gradient then
+    if preset then
+        local p = MSUF.UFBarTextCommon.HealthBarPalette(mode, "WARRIOR")
+        local mid = CreateColor(p.gradientMidR, p.gradientMidG, p.gradientMidB, 1)
+        s.low:SetGradient("HORIZONTAL", CreateColor(p.gradientLowR, p.gradientLowG, p.gradientLowB, 1), mid)
+        s.high:SetGradient("HORIZONTAL", mid, CreateColor(p.gradientHighR, p.gradientHighG, p.gradientHighB, 1))
+    elseif gradient then
         local function C(stop)
             local key = "healthGradient" .. stop
             return CreateColor(Stop(conf, cache, key .. "R"), Stop(conf, cache, key .. "G"), Stop(conf, cache, key .. "B"), 1)
@@ -1137,19 +1150,84 @@ function STYLES.icons(holder, settings, width)
 end
 
 -- ---------------------------------------------------------------------------------------------------------------
--- groupfilter: the group buff and debuff filter (filterToken, one of its values) as picture tiles, MSUF Highlights first and
+-- Unit and group aura filters share pictures and layout. Groups store a token, units store flags. MSUF Highlights first and
 -- large, plus "Only cast by me" for the kinds that have a by-me value. Every value keeps its own bound switch and write.
 -- ---------------------------------------------------------------------------------------------------------------
 
 local HIGHLIGHTS = "MSUF_GROUP_HIGHLIGHTS_V1"
-local BY_ME = { buff = { ALL = "Player", BigDefensive = "BigDefensivePlayer", ExternalDefensive = "ExternalDefensivePlayer", Raid = "RaidPlayer" },
-    debuff = { ALL = "Player" } }
-local FILTER_NAMES = { buff = { ALL = "All buffs", Raid = "I can cast", RaidInCombat = "Raid in combat", BigDefensive = "Big defensive",
-    ExternalDefensive = "External defensive", Player = "Only mine" }, debuff = { ALL = "All debuffs", Player = "Only mine" } }
-local FILTER_SPELLS = { [HIGHLIGHTS] = { 102342, 33206, 6940, 47788, 10060 }, ALL = { 871, 6673, 1126, 21562 }, BigDefensive = { 871, 642 },
-    ExternalDefensive = { 102342, 33206 }, Raid = { 21562 }, RaidInCombat = { 2825, 6673 }, Player = { 774 },
-    debuff = { ALL = { 589, 172 }, Raid = { 118 }, RaidInCombat = { 8122 }, RAID_PLAYER_DISPELLABLE = { 980 }, DISPELLABLE = { 118, 980 },
-        CROWD_CONTROL = { 118, 853 }, NonPlayer = { 6788 }, Player = { 589 } } }
+local BY_ME = {
+    buff = { ALL = "Player", BigDefensive = "BigDefensivePlayer", ExternalDefensive = "ExternalDefensivePlayer", Raid = "RaidPlayer",
+        IMPORTANT = "ImportantPlayer", RaidInCombat = "RaidInCombatPlayer" },
+    debuff = { ALL = "Player", IMPORTANT = "ImportantPlayer", RaidInCombat = "RaidInCombatPlayer", CROWD_CONTROL = "CrowdControlPlayer" },
+}
+local FILTER_NAMES = {
+    buff = { ALL = "All buffs", Raid = "Applicable by me", RaidInCombat = "Raid combat", BigDefensive = "Big defensive",
+        ExternalDefensive = "External defensive", RAID_PLAYER_DISPELLABLE = "Dispellable by group", DISPELLABLE = "Any dispel / steal type" },
+    debuff = { ALL = "All debuffs", Raid = "Dispellable by me", RaidInCombat = "Raid combat", CROWD_CONTROL = "Crowd control",
+        RAID_PLAYER_DISPELLABLE = "Dispellable by group", DISPELLABLE = "Any dispel type", NonPlayer = "Non-player auras" },
+}
+local UNIT_FILTER = {
+    highlights = HIGHLIGHTS, onlymine = "Player", onlyimportant = "IMPORTANT", raid = "Raid", raidincombat = "RaidInCombat",
+    includedispellable = "RAID_PLAYER_DISPELLABLE", dispellableany = "DISPELLABLE", externaldefensive = "ExternalDefensive",
+    bigdefensive = "BigDefensive", cancelable = "Cancelable", notcancelable = "NotCancelable", crowdcontrol = "CROWD_CONTROL",
+    nonplayer = "NonPlayer", ["only-mine"] = "Player", ["non-player"] = "NonPlayer",
+}
+local FILTER_ORDER = { buff = { HIGHLIGHTS, "ALL", "IMPORTANT", "Raid", "BigDefensive", "ExternalDefensive", "RaidInCombat",
+    "RAID_PLAYER_DISPELLABLE", "DISPELLABLE", "Cancelable", "NotCancelable" },
+    debuff = { "ALL", "IMPORTANT", "CROWD_CONTROL", "Raid", "RAID_PLAYER_DISPELLABLE", "DISPELLABLE", "NonPlayer", "RaidInCombat" } }
+local function FilterRank(lane, value)
+    for i, key in ipairs(FILTER_ORDER[lane]) do if key == value then return i end end
+    return 99
+end
+
+-- These examples illustrate the filter, not the current unit. Keep Highlights examples in the client's own catalog.
+local forever = MSUF.Client.IsForever
+local class = UnitClass and select(2, UnitClass("player")) or "WARRIOR"
+local BUFF_EXAMPLE = { MAGE = 1459, WARRIOR = 6673, PRIEST = 21562, DRUID = 1126, PALADIN = forever and 19740 or 1022 }
+local DISPEL_EXAMPLE = { PRIEST = 527, PALADIN = 4987, DRUID = forever and 2782 or 88423, MAGE = 475,
+    MONK = 115450, EVOKER = 360823, SHAMAN = forever and 526 or 77130 }
+local FILTER_SPELLS = {
+    [HIGHLIGHTS] = forever and { 871, 740, 12042, 6940, 10060 } or { 871, 102342, 33206, 47788, 10060 },
+    ALL = { 6673, 1126, 21562 }, IMPORTANT = { 642, 10060 }, BigDefensive = { 871, 642 },
+    ExternalDefensive = forever and { 1022, 6940 } or { 102342, 33206 }, Raid = { BUFF_EXAMPLE[class] },
+    RaidInCombat = { 774, 139 }, RAID_PLAYER_DISPELLABLE = forever and { 370, 527 } or { 370, 30449 },
+    DISPELLABLE = { 17, 1459 }, Cancelable = { 1459 },
+    debuff = { ALL = { 589, 172 }, IMPORTANT = { 8122, 853 }, Raid = { DISPEL_EXAMPLE[class] },
+        RaidInCombat = { 8122 }, RAID_PLAYER_DISPELLABLE = { 527, 4987, forever and 2782 or 88423 },
+        CROWD_CONTROL = { 118, 853 } },
+}
+local function FilterArt(tile, lane, value)
+    if lane == "debuff" and value == "DISPELLABLE" then
+        for i, kind in ipairs({ "Magic", "Curse", "Poison", "Disease" }) do
+            local mark = tile:CreateTexture(nil, "ARTWORK")
+            mark:SetAtlas("RaidFrame-Icon-Debuff" .. kind, false)
+            mark:SetSize(20, 20)
+            mark:SetPoint("TOP", tile, "TOP", (i - 2.5) * 21, -Space.sm - 2)
+        end
+    elseif value == "NonPlayer" or value == "NotCancelable" then
+        local mark = tile:CreateTexture(nil, "ARTWORK")
+        mark:SetTexture(value == "NonPlayer" and "Interface\\TargetingFrame\\UI-TargetingFrame-Skull" or "Interface\\Buttons\\LockButton-Locked-Up")
+        if value == "NotCancelable" then mark:SetTexCoord(0.23, 0.77, 0.23, 0.77) end
+        mark:SetSize(24, 24)
+        mark:SetPoint("TOP", tile, "TOP", 0, -Space.sm)
+    else
+        local spells = (lane == "debuff" and FILTER_SPELLS.debuff or FILTER_SPELLS)[value]
+        if value == "Raid" and not spells[1] then
+            local mark = tile:CreateTexture(nil, "ARTWORK")
+            mark:SetAtlas("classicon-" .. class:lower(), false)
+            mark:SetSize(24, 24)
+            mark:SetPoint("TOP", tile, "TOP", 0, -Space.sm)
+            return
+        end
+        SpellIcons(tile, spells, 24, "TOP", 0, -Space.sm)
+        if value == "Cancelable" then
+            local mark = tile:CreateTexture(nil, "OVERLAY")
+            mark:SetTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
+            mark:SetSize(18, 18)
+            mark:SetPoint("TOP", tile, "TOP", 12, -Space.sm - 10)
+        end
+    end
+end
 -- The value a filter switch stands for: a native filter (filters.native.<token>) or a Classic ownership filter.
 local OWNERSHIP = { ["only-mine"] = "Player", ["non-player"] = "NonPlayer" }
 local function FilterValue(setting)
@@ -1167,12 +1245,13 @@ local function FilterValue(setting)
     if own then return lane, own end
 end
 local function PaintFilter(value, lane, large)
-    local spells = lane == "debuff" and FILTER_SPELLS.debuff[value] or FILTER_SPELLS[value] or { false }
+    local spells = FILTER_SPELLS[HIGHLIGHTS]
     return function(tile)
         if large then
-            SpellIcons(tile, spells, 24, "LEFT", Space.sm, 0)
-            local label, sub = tile._msuf2Label, T.Font(tile, "GameFontHighlightSmall", "The important cooldowns, picked by us", T.colors.muted, "control")
-            local left = Space.sm + #spells * 26 + Space.sm
+            local size = tile:GetParent():GetParent():GetWidth() < 340 and 18 or 24
+            SpellIcons(tile, spells, size, "LEFT", Space.sm, 0)
+            local label, sub = tile._msuf2Label, T.Font(tile, "GameFontHighlightSmall", "Major cooldowns", T.colors.muted, "control")
+            local left = Space.sm + #spells * (size + 2) + Space.sm
             label:ClearAllPoints()
             label:SetPoint("TOPLEFT", tile, "TOPLEFT", left, -Space.sm)
             label:SetPoint("RIGHT", tile, "RIGHT", -Space.xs, 0)
@@ -1182,7 +1261,7 @@ local function PaintFilter(value, lane, large)
             sub:SetJustifyH("LEFT")
             return
         end
-        SpellIcons(tile, spells, 24, "TOP", 0, -Space.sm)
+        FilterArt(tile, lane, value)
     end
 end
 -- The "Only cast by me" switch of a kind that is not the picked one waits; its note says why ("Not with MSUF Highlights").
@@ -1205,6 +1284,27 @@ local function Press(holder, entry)
     if entry.widget:IsEnabled() then entry.bound(entry.widget, "LeftButton") end
     holder:RefreshEditorRow()
 end
+local FILTER_H = 84 -- icon, padding and a two-line caption
+-- Anchor a real text width. On small grids the font can clip long single lines even with word wrap on.
+local function FilterCaption(tile, text, width)
+    local label = tile._msuf2Label
+    local usable = width - 2 * Space.xs
+    label:ClearAllPoints()
+    label:SetPoint("BOTTOM", tile, "BOTTOM", 0, Space.xs)
+    label:SetSize(usable, 40)
+    label:SetJustifyV("BOTTOM")
+    label:SetWordWrap(true)
+    if label.SetNonSpaceWrap then label:SetNonSpaceWrap(true) end
+    T.SetTranslatedText(label, text)
+    if T.MeasureTabWidth(text, 0, label) <= width then return end
+    local split, best
+    for at in text:gmatch("() ") do
+        local score = math.abs(#text + 1 - 2 * at)
+        if not best or score < best then split, best = at, score end
+    end
+    if split then T.SetTranslatedText(label, text:sub(1, split - 1) .. "\n" .. text:sub(split + 1)) end
+end
+
 -- The switches of one lane. Classic has no All switch (only ownership filters): All is a tile that turns the picked one off.
 local function FilterLane(holder, lane, list, width)
     local state = { lane = lane, tiles = {}, switches = {}, byValue = {}, variants = {} }
@@ -1215,32 +1315,40 @@ local function FilterLane(holder, lane, list, width)
         if offered[base] and offered[variant] then state.variants[variant] = base end
     end
     local names = FILTER_NAMES[lane] or {}
+    local _, cell = Columns(width, 92, 3)
     if state.virtual then
-        local all = Tile(holder, names.ALL or "All", TILE_H)
+        local all = Tile(holder, names.ALL or "All", FILTER_H)
         all._msuf2TileAll = lane
         PaintFilter("ALL", lane)(all)
+        FilterCaption(all, M.Tr(names.ALL), cell)
         all:SetScript("OnClick", function()
             for _, entry in pairs(state.byValue) do
-                if Saved(entry) and entry.widget:IsEnabled() then entry.bound(entry.widget, "LeftButton") end
+                if (entry.tile or holder.style == "groupfilter") and Saved(entry) and entry.widget:IsEnabled() then
+                    entry.bound(entry.widget, "LeftButton")
+                end
             end
         end)
         state.tiles[1] = { value = "ALL", body = all, virtual = true }
     end
-    local function Rank(value) return value == HIGHLIGHTS and 0 or value == "ALL" and 1 or 2 end
+    local function Rank(value) return FilterRank(lane, value) end
     table.sort(list, function(a, b)
         if Rank(a.value) ~= Rank(b.value) then return Rank(a.value) < Rank(b.value) end
         return a.index < b.index
     end)
     for _, item in ipairs(list) do
         local value, setting, entry = item.value, item.setting, nil
-        if state.variants[value] then
+        if state.variants[value] or state.virtual and value == "Player" then
             entry = Add(holder, setting, width, SwitchFace)
             state.switches[#state.switches + 1] = entry
         else
             local large, name = value == HIGHLIGHTS, value == HIGHLIGHTS and "MSUF Highlights" or names[value] or setting.label
-            entry = Add(holder, setting, width, ChipFace(large and 64 or TILE_H, PaintFilter(value, lane, large), name), true)
+            entry = Add(holder, setting, width, ChipFace(large and 64 or FILTER_H, PaintFilter(value, lane, large), name), true)
             -- The tile keeps its picture's name; the hidden label keeps the row's for its undo step.
-            if entry.tile then T.SetTranslatedText(entry.widget._msuf2Label, name) end
+            if entry.tile then
+                entry.caption = M.Tr(name)
+                if large then T.SetTranslatedText(entry.widget._msuf2Label, entry.caption)
+                else FilterCaption(entry.widget, entry.caption, cell) end
+            end
             entry.large = large
             state.tiles[#state.tiles + 1] = entry
         end
@@ -1258,6 +1366,11 @@ local function FilterLane(holder, lane, list, width)
             end)
         end
     end
+    if state.virtual then
+        -- Unit and Classic ownership switches already write their own value. Keep the original bound click.
+        if offered[HIGHLIGHTS] then table.insert(state.tiles, 2, table.remove(state.tiles, 1)) end
+        return state
+    end
     -- The switch turns the picked kind's by-me value on, or back to the kind itself.
     for _, entry in ipairs(state.switches) do
         entry.widget:SetScript("OnClick", function(self)
@@ -1270,19 +1383,36 @@ local function FilterLane(holder, lane, list, width)
     return state
 end
 -- Which kind is picked, and whether its by-me value is: read from the filters' own saved state.
+local function UpdateIndependent(holder, state)
+    local selected, first, all
+    for _, entry in ipairs(state.tiles) do
+        if entry.virtual then all = entry.body
+        else
+            first = first or entry.widget
+            if Saved(entry) then selected = entry end
+        end
+    end
+    local mine = state.byValue.Player
+    local reason
+    if mine then
+        if selected and (selected.value == HIGHLIGHTS or selected.value == "NonPlayer") then
+            reason = M.Format("Not with %s", selected.caption)
+        end
+        mine.widget._msuf2TileNote:SetText(reason or "")
+        W.SetControlGateEnabled(mine.widget, PICK_GATE, not reason)
+        first = first or mine.widget
+    end
+    all:SetActive(not selected and (holder.style == "unitfilter" or not mine or not Saved(mine)))
+    W.SetControlEnabled(all, not first or first._msuf2AppliedEnabled ~= false)
+end
 local function UpdateLane(holder, state)
+    if state.virtual then return UpdateIndependent(holder, state) end
     state.byMe, state.base = false, nil
     for value, entry in pairs(state.byValue) do
         if Saved(entry) then state.base, state.byMe = state.variants[value] or value, state.variants[value] ~= nil end
     end
-    local first = next(state.byValue)
     for _, entry in ipairs(state.tiles) do
-        if entry.virtual then
-            entry.body:SetActive(state.base == nil)
-            W.SetControlEnabled(entry.body, not first or state.byValue[first].widget._msuf2AppliedEnabled ~= false)
-        elseif entry.tile then
-            entry.widget:SetActive(entry.value == state.base)
-        end
+        if entry.tile then entry.widget:SetActive(entry.value == state.base) end
     end
     -- One switch shows: the one a search lands on, the picked kind's, else All's, greyed with the reason.
     local reveal, shown, reason, own = holder.ui.revealSetting, nil, nil, nil
@@ -1300,12 +1430,12 @@ local function UpdateLane(holder, state)
             T.PlayNeonFlash(searched.widget)
         end
         if own then shown = own
-        elseif picked and picked.tile then reason = M.Format("Not with %s", picked.widget._msuf2Label:GetText()) end
+        elseif picked and picked.tile then reason = M.Format("Not with %s", picked.caption) end
     end
     shown = shown or own
     if not shown and #state.switches > 0 then
         shown = state.byValue[BY_ME[state.lane].ALL] or state.switches[1]
-        if picked and picked.tile then reason = M.Format("Not with %s", picked.widget._msuf2Label:GetText()) end
+        if picked and picked.tile then reason = M.Format("Not with %s", picked.caption) end
     end
     for _, entry in ipairs(state.switches) do
         entry.frame:SetShown(entry == shown)
@@ -1315,32 +1445,39 @@ local function UpdateLane(holder, state)
     end
 end
 local function LayoutLane(holder, state, width, y)
-    local cols, cell = Columns(width, 86, 3)
+    local cols, cell = Columns(width, 92, 3)
     local col = 0
     for _, entry in ipairs(state.tiles) do
         local frame = entry.body or entry.frame
         if entry.large then
-            if col > 0 then col, y = 0, y + TILE_H + GAP end
+            if col > 0 then col, y = 0, y + FILTER_H + GAP end
             Place(frame, holder, 0, y, width, 64)
             Place(entry.widget, frame, 0, 0, width, 64)
             y = y + 64 + GAP
         else
-            if col == cols then col, y = 0, y + TILE_H + GAP end
-            Place(frame, holder, col * (cell + GAP), y, cell, TILE_H)
-            if not entry.virtual then Place(entry.widget, frame, 0, 0, cell, TILE_H) end
+            if col == cols then col, y = 0, y + FILTER_H + GAP end
+            Place(frame, holder, col * (cell + GAP), y, cell, FILTER_H)
+            if not entry.virtual then Place(entry.widget, frame, 0, 0, cell, FILTER_H) end
             col = col + 1
         end
     end
-    if col > 0 then y = y + TILE_H + GAP end
+    if col > 0 then y = y + FILTER_H + GAP end
     return Stack(holder, y, state.switches)
 end
 
-function STYLES.groupfilter(holder, settings, width)
+local function FilterTiles(holder, settings, width)
     W.SetGateDisabledReason(PICK_GATE, PickReason)
     holder.rest = {}
     local lanes, order = {}, {}
     for index, setting in ipairs(settings) do
-        local lane, value = FilterValue(setting)
+        local lane, value
+        if holder.style == "unitfilter" then
+            local field
+            lane, field = setting.control:match("%.lane%.(%a+)%.filters%.([%a%-]+)$")
+            value = UNIT_FILTER[field]
+        else
+            lane, value = FilterValue(setting)
+        end
         if lane and value and setting.kind == "toggle" then
             if not lanes[lane] then lanes[lane], order[#order + 1] = {}, lane end
             table.insert(lanes[lane], { value = value, setting = setting, index = index })
@@ -1362,3 +1499,5 @@ function STYLES.groupfilter(holder, settings, width)
         RestLayout(self, y)
     end
 end
+STYLES.groupfilter = FilterTiles
+STYLES.unitfilter = FilterTiles

@@ -23,11 +23,13 @@ local EDITOR_KEYS = { gf_party = { "gf_party" }, gf_raid = { "gf_raid" }, gf_myt
 local function ColorRoots() return EDITOR_KEYS[M.editorGroupColorScope] or GROUP_COLOR_DB_KEYS end
 local GROUP_COLOR_KINDS = { "party", "raid", "mythicraid" }
 local GROUP_BAR_MODES = (M.GroupSpecs and M.GroupSpecs.GF_BAR_MODES)
-    or ValueTextPairs "GLOBAL=Same as All frames|CLASS=Class Color|dark=Dark Mode|unified=Unified Color|GRADIENT=Health Gradient|CUSTOM=Custom Color"
+    or ValueTextPairs("GLOBAL=Same as All frames|CLASS=Class Color|dark=Dark Mode|unified=Unified Color|GRADIENT=Health Gradient|" ..
+        "HEALTHCLASSIC=Green to red|CLASSRED=Class to red|CUSTOM=Custom Color")
 -- Shipped profiles use both spellings accepted by the runtime. Display a
 -- valid option without rewriting the profile when the editor opens.
 local GROUP_HEALTH_MODES = ValueTextPairs "CLASS=Class|GRADIENT=Gradient|CUSTOM=Custom|DARK=Dark Mode|UNIFIED=Unified Color"
-local BAR_MODE_ALIASES = { class = "CLASS", gradient = "GRADIENT", custom = "CUSTOM", DARK = "dark", UNIFIED = "unified" }
+local BAR_MODE_ALIASES = { healthclassic = "HEALTHCLASSIC", classred = "CLASSRED",
+    class = "CLASS", gradient = "GRADIENT", custom = "CUSTOM", DARK = "dark", UNIFIED = "unified" }
 local function GroupDBConf(dbKey)
     local db = DB()
     db[dbKey] = db[dbKey] or {}

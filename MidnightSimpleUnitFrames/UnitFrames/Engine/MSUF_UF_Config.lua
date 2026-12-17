@@ -336,7 +336,8 @@ local function ResolveBarMode(general)
   if type(mode) == "string" then
     mode = mode:lower()
   end
-  if mode ~= "dark" and mode ~= "class" and mode ~= "unified" and mode ~= "gradient" then
+  if mode ~= "dark" and mode ~= "class" and mode ~= "unified" and mode ~= "gradient"
+      and mode ~= "healthclassic" and mode ~= "classred" then
     if general and general.useClassColors == true then
       mode = "class"
     elseif general and general.darkMode == true then
@@ -354,6 +355,8 @@ end
 local HEALTH_MODE_ALIASES = {
   CLASS = "class", class = "class",
   GRADIENT = "gradient", gradient = "gradient",
+  HEALTHCLASSIC = "healthclassic", healthclassic = "healthclassic",
+  CLASSRED = "classred", classred = "classred",
   DARK = "dark", dark = "dark",
   UNIFIED = "unified", unified = "unified",
 }
@@ -1521,7 +1524,9 @@ local function CompileUnitHealth(out, db, conf, general, bars, gloss)
   health.lossR = Clamp01(general.healthLossColorR, 1)
   health.lossG = Clamp01(general.healthLossColorG, 0.55)
   health.lossB = Clamp01(general.healthLossColorB, 0.08)
-  health.mode = ResolveUnitBarMode(conf, general)
+  local mode = ResolveUnitBarMode(conf, general)
+  health.gradientPreset = (mode == "healthclassic" or mode == "classred") and mode or nil
+  health.mode = health.gradientPreset and "gradient" or mode
   health.gradient = general.enableHealthGradient ~= false
   health.gradientLowR = Number(general.healthGradientLowR, 1)
   health.gradientLowG = Number(general.healthGradientLowG, 0)

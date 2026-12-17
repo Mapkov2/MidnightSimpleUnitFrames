@@ -80,7 +80,7 @@ local function ResolvePreviewHealthColor(frame, pct, classToken)
   elseif mode == "gradient" then
     local common = MSUF and MSUF.UFBarTextCommon
     local resolveGradient = common and common.PreviewHealthGradientColor
-    local r, g, b = resolveGradient(health, pct)
+    local r, g, b = resolveGradient(health, pct, health.gradientPreset, classToken)
     if r ~= nil then return r, g, b, 1 end
   end
 

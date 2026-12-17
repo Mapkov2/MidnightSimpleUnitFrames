@@ -683,7 +683,8 @@ end
 
 local function UpdateTextureLayerHealthState(update, frame, unit, hp, maxHP)
   if frame._msufSurfaceHealthColor
-    and frame._msufHealthRuntimeGradient == true and frame._msufHealthStatusGone ~= true then
+    and frame._msufHealthRuntimeGradient == true and frame._msufHealthStatusGone ~= true
+    and frame._msufGradStashAt ~= nil then
     return update(frame, unit, hp, maxHP,
       frame._msufGradStashR, frame._msufGradStashG, frame._msufGradStashB)
   end
@@ -1252,10 +1253,13 @@ function Health.PaintSample(frame, unit, hp, hpMax, animate)
   Health.PaintSampleBackgroundValue(frame, hp / hpMax, animateValue)
   local health = frame.MSUFSpec and frame.MSUFSpec.health
   if frame._msufHealthRuntimeGradient == true and health then
-    local r, g, b = C.PreviewHealthGradientColor(health, hp / hpMax)
+    local state = frame._msufUnitState
+    local class = state and state.isPlayer and state.classToken
+    local r, g, b = C.PreviewHealthGradientColor(health, hp / hpMax, health.gradientPreset, class)
     C.ApplyStatusColor(bar, r, g, b)
     frame._msufGradStashR, frame._msufGradStashG, frame._msufGradStashB = r, g, b
-    frame._msufGradStashAt = GetTime and GetTime() or 0
+    if health.gradientPreset then frame._msufGradStashAt = nil
+    else frame._msufGradStashAt = GetTime and GetTime() or 0 end
   else
     -- The background is painted from the sample below: its live refresh reads the unit's own health.
     ApplyRuntimeColor(frame, "MSUF_SAMPLE", unit, hp, hpMax, true, true, true)

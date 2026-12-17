@@ -330,6 +330,31 @@ for _, scope in ipairs({ "party", "raid" }) do
   Fire("UNIT_HEALTH")
   CheckColor(frame, green, member .. " replacement NPC reaction")
   CheckSteadyHealth("replacement NPC")
+
+  -- A class-dependent gradient must follow the occupant, including a restricted
+  -- class token. Use the existing party/raid bindings and the real group compiler.
+  local bars = h.core.UFBarTextCommon
+  conf.gfBarMode = "CLASSRED"
+  h.GF.InvalidateCompiledSpecs(scope)
+  local spec = h.GF.CompileSpec(scope, frame, member)
+  assert(spec.health.mode == "gradient" and spec.health.gradientPreset == "classred")
+  local gradientFrame = { MSUFSpec = spec, MSUFUnitKey = member }
+  local function CheckGradient(token, pct, r, g, b)
+    class, misread = token, false
+    local rr, gg, bb = bars.PreviewHealthGradientColor(spec.health, pct, spec.health.gradientPreset, token)
+    assert(math.abs(rr - r) + math.abs(gg - g) + math.abs(bb - b) < .001, member .. " wrong class gradient")
+  end
+  CheckGradient("SHAMAN", 1, 0, .44, .87)
+  CheckGradient("MAGE", .5, .62, .39, .45)
+  CheckGradient("SHAMAN", 0, 1, 0, 0)
+  local stop = Secrets.Watch(root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/MSUF_UF_Elements_BarsCommon.lua", { strict = true })
+  CheckGradient(secretClass, 1, 0, 1, 0)
+  bars.ApplyHealthStatusColor(frame.hpBar, gradientFrame, member, 50, 100, nil, "UNIT_NAME_UPDATE", true)
+  local violations = stop()
+  assert(#violations == 0, table.concat(violations, "\n"))
+  conf.gfBarMode, class, misread = "class", "MAGE", true
+  h.GF.InvalidateCompiledSpecs(scope)
+  h.GF.CompileSpec(scope, frame, member)
 end
 -- Loading screens and seamless zone changes must select the same health
 -- updater. Count calls on the real registered group frame on both sides.

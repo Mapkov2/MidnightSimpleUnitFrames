@@ -129,9 +129,10 @@ Specs.AddRow("unit.basics.force_blizzard_frame", function(env)
 end)
 
 -- Health Color Scheme: All frames follows the shared scheme (the choice names the scheme in force), or the frame picks one.
-local HEALTH_COLOR = { labels = { class = "Class / Reaction", gradient = "Health Gradient", unified = "Unified Color", dark = "Dark Mode" },
+local HEALTH_COLOR = { labels = { class = "Class / Reaction", gradient = "Health Gradient",
+    healthclassic = "Green to red", classred = "Class to red", unified = "Unified Color", dark = "Dark Mode" },
     aliases = {}, options = { { value = "GLOBAL", text = "Use Global" } } }
-for _, mode in ipairs({ "class", "gradient", "unified", "dark" }) do
+for _, mode in ipairs({ "class", "gradient", "unified", "dark", "healthclassic", "classred" }) do
     HEALTH_COLOR.aliases[mode], HEALTH_COLOR.aliases[mode:upper()] = mode, mode
     HEALTH_COLOR.options[#HEALTH_COLOR.options + 1] = { value = mode, text = HEALTH_COLOR.labels[mode] }
 end

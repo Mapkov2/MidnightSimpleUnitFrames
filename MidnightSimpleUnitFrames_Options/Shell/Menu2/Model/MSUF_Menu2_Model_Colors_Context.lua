@@ -438,13 +438,14 @@ end
 local function ContextGlobalHealthMode()
     local general = G()
     local mode = general.barMode
-    if mode ~= "dark" and mode ~= "class" and mode ~= "unified" and mode ~= "gradient" then
+    if mode ~= "dark" and mode ~= "class" and mode ~= "unified" and mode ~= "gradient"
+      and mode ~= "healthclassic" and mode ~= "classred" then
         mode = general.useClassColors and "class" or "dark"
     end
     if mode == "gradient" and general.enableHealthGradient == false then mode = "class" end
     return mode
 end
-local CONTEXT_HEALTH_MODES = { GRADIENT = "gradient", UNIFIED = "unified", CLASS = "class" }
+local CONTEXT_HEALTH_MODES = { HEALTHCLASSIC = "healthclassic", CLASSRED = "classred", GRADIENT = "gradient", UNIFIED = "unified", CLASS = "class" }
 local function ContextHealthMode(context)
     local mode = ContextValue(context and context.healthMode, context)
     if mode == nil then
@@ -730,6 +731,7 @@ local function RegisterBarContextFactories()
     ContextFactory("health.current", function(context)
         local mode = ContextHealthMode(context)
         if mode == "gradient" then return ContextHealthGradient(context) end
+        if mode == "healthclassic" or mode == "classred" then return end
         if mode == "unified" and context and context.unit and not context.group and context.scope ~= "shared" then
             return CONTEXT_COLOR_FACTORIES["health.own"](context)
         end

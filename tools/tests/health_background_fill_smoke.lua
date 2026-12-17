@@ -7,8 +7,23 @@ local absoluteOnly = arg[3] == "absolute"
 assert(arg[3] == nil or (absoluteOnly and not restrictedHealth), "expected an optional Classic absolute mode")
 
 local World = dofile(root .. "/tools/tests/health_tick_world.lua")
+local class, installed
 local world = World.New(root, flavor, {
     beforeFile = function(_, env)
+        if not installed then
+            installed = true
+            local priorClass, priorPlayer = env.UnitClass, env.UnitIsPlayer
+            env.UnitClass = function(unit)
+                if class and unit == "raid1" then return class, class end
+                return priorClass(unit)
+            end
+            env.UnitIsPlayer = function(unit)
+                if class and unit == "raid1" then return true end
+                if priorPlayer then return priorPlayer(unit) end
+            end
+            env.RAID_CLASS_COLORS = { WARRIOR = { r = .78, g = .61, b = .43 },
+                DEATHKNIGHT = { r = .77, g = .12, b = .23 }, MAGE = { r = .4, g = .8, b = 1 } }
+        end
         if absoluteOnly then
             -- Exercise the public absolute fallback without native percent curves.
             env.UnitHealthPercent, env.CurveConstants = false, false
@@ -259,5 +274,53 @@ assert(UF.ApplySpec(targetTarget, targetSpec, "MSUF_APPLY", { Health = true, Pre
 assert(not targetTarget.hpBar:DoesClipChildren() and targetTarget.incomingHealBar:GetParent() == targetTarget.hpBar,
     "a fixed-position prediction acquired clipping")
 CheckPredictionClip(targetTarget, targetSpec)
+
+-- The shared preset must ignore stored custom stops, while an independent
+-- gradient background keeps those stops. Class changes cannot leak across frames.
+general.barMode, general.enableHealthGradient, target.healthColorMode = "healthclassic", false, nil
+raid.gfBarMode, raid.barBgColorMode = nil, "health_gradient"
+raid.healthGradientMidR, raid.healthGradientMidG, raid.healthGradientMidB = .3, .4, .5
+class, world.S.pct = "MAGE", .5
+ApplyProfiles()
+local function CheckBar(frame, unit, pct, r, g, b)
+    world.S.pct = pct
+    world:Fire(frame, unit, "UNIT_HEALTH")
+    local rr, gg, bb = frame.hpBar:GetStatusBarColor()
+    Near(rr, r, unit .. " preset red")
+    Near(gg, g, unit .. " preset green")
+    Near(bb, b, unit .. " preset blue")
+end
+CheckBar(world.single, "target", 1, 0, 1, 0)
+CheckBar(world.group, "raid1", .5, 1, 1, 0)
+if not absoluteOnly then
+    local r, g, b = world.group.hpBarBG:GetVertexColor()
+    Near(r, .3, "independent gradient red")
+    Near(g, .4, "independent gradient green")
+    Near(b, .5, "independent gradient blue")
+end
+raid.gfBarMode = "CLASSRED"
+ApplyProfiles()
+CheckBar(world.group, "raid1", 1, .4, .8, 1)
+CheckBar(world.group, "raid1", .5, .7, .4, .5)
+class = "DEATHKNIGHT"
+world:Fire(world.group, "raid1", "UNIT_NAME_UPDATE")
+CheckBar(world.group, "raid1", 1, .77, .12, .23)
+CheckBar(world.group, "raid1", .5, 1, 1, 0)
+CheckBar(world.group, "raid1", .1, 1, .2, 0)
+-- A red override on a normally blue class needs the same contrast as a DK.
+db.classColors = db.classColors or {}
+db.classColors.MAGE = { r = .85, g = .1, b = .15 }
+class = "MAGE"
+ApplyProfiles()
+CheckBar(world.group, "raid1", 1, .85, .1, .15)
+CheckBar(world.group, "raid1", .5, 1, 1, 0)
+if restrictedHealth then
+    world.S.secret = true
+    local stop = world.Secrets.Watch(root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/MSUF_UF_Elements_BarsCommon.lua", { strict = true })
+    world:Fire(world.group, "raid1", "UNIT_HEALTH")
+    local violations = stop()
+    assert(#violations == 0, table.concat(violations, "\n"))
+    assert(world.Secrets.IsSecret(world.group.hpBar:GetStatusBarColor()), "restricted HP bypassed native gradient")
+end
 
 print(flavor .. (absoluteOnly and " absolute" or "") .. " single and group missing-health background render paths passed")

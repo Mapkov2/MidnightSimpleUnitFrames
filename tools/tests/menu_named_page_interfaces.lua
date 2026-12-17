@@ -161,9 +161,11 @@ if observe then print("GROUP_DRAWING " .. flavor .. " " .. #drawing .. " " .. st
 -- label tint, saving one SetTextColor per refresh and animation in each scope.
 -- Still auras use the animation's starting values. The same 16 SetText calls change on each client:
 -- eight timers from 8 to 1m, four from 8 to 15 and four stacks from 2 to 1. No drawing calls moved.
+-- Numeric class colors replace placeholder objects in four SetStatusBarColor
+-- calls. The other arguments, call count and order match the previous trace.
 local drawingPins = {
-    Mainline = { 1038, 3102435645 }, Vanilla = { 1116, 3517067458 }, TBC = { 1144, 2350250005 },
-    Mists = { 1136, 3015743933 }, Forever = { 1062, 1234294906 },
+    Mainline = { 1038, 3277090351 }, Vanilla = { 1116, 2782475700 }, TBC = { 1144, 697236743 },
+    Mists = { 1136, 1284218543 }, Forever = { 1062, 1039261036 },
 }
 if not observe then
     local pin = assert(drawingPins[flavor], "missing positional drawing receipt")

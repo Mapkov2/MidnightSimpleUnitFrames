@@ -73,7 +73,8 @@ local Specs = {
     ANCHORS = VTP "TOPLEFT=Top Left|TOP=Top Center|TOPRIGHT=Top Right|LEFT=Left|CENTER=Center|RIGHT=Right",
     AURA_ANCHORS = VTP "TOPLEFT=Top Left|TOPRIGHT=Top Right|BOTTOMLEFT=Bottom Left|BOTTOMRIGHT=Bottom Right",
     SORT_MODES = VTP "INDEX=Index (Default)|ROLE=By Role|GROUP=By Raid Group|GROUP_ROLE=Group + Role|NAME=Alphabetical",
-    GF_BAR_MODES = VTP "GLOBAL=Same as All frames|CLASS=Class Color|dark=Dark Mode|unified=Unified Color|GRADIENT=Health Gradient|CUSTOM=Custom Color",
+    GF_BAR_MODES = VTP("GLOBAL=Same as All frames|CLASS=Class Color|dark=Dark Mode|unified=Unified Color|GRADIENT=Health Gradient|" ..
+        "HEALTHCLASSIC=Green to red|CLASSRED=Class to red|CUSTOM=Custom Color"),
     GF_ANCHOR_TO = VTP "FREE=Screen|player=Player Frame|target=Target Frame|targettarget=Target of Target|focustarget=Focus Target|focus=Focus Frame",
     GF_ANCHOR_POINTS = M.UnitSectionsShared.PointValues(),
     STATUS_ICON_ANCHORS = VTP("TOPLEFT=Top Left|TOPRIGHT=Top Right|BOTTOMLEFT=Bottom Left|BOTTOMRIGHT=Bottom Right|CENTER=Center|" ..

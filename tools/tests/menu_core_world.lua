@@ -246,6 +246,17 @@ function MenuWorld.ApplyCoreTocMetadata(world, sourceRoot)
     env.C_AddOns.GetAddOnMetadata, env.GetAddOnMetadata = GetMetadata, GetMetadata
 end
 
+-- Class swatches also render on menu pages without live unit frames.
+local function InstallClassColors(env)
+    if rawget(env, "RAID_CLASS_COLORS") == nil then
+        env.RAID_CLASS_COLORS = {}
+        for index, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGHT", "SHAMAN",
+            "MAGE", "WARLOCK", "MONK", "DRUID", "DEMONHUNTER", "EVOKER" }) do
+            env.RAID_CLASS_COLORS[class] = { r = index / 20, g = 1 - index / 20, b = 0.5 }
+        end
+    end
+end
+
 -- A world that spawns real unit frames reads native inputs client_world leaves opaque: the idle Warrior's
 -- power API, the numeric formatters the text writers capture at load, the class colours and the totem
 -- frame. These are the same inputs the schema smokes give their worlds (menu_portrait_schema_smoke.lua);
@@ -281,13 +292,7 @@ function MenuWorld.InstallNativeUnitInputs(world)
     end
     env.AbbreviateNumbers, env.AbbreviateLargeNumbers = Abbreviate, Abbreviate
     env.BreakUpLargeNumbers = function(value) return string.format("%d", math.floor(Number(value))) end
-    if rawget(env, "RAID_CLASS_COLORS") == nil then
-        env.RAID_CLASS_COLORS = {}
-        for index, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGHT", "SHAMAN",
-            "MAGE", "WARLOCK", "MONK", "DRUID", "DEMONHUNTER", "EVOKER" }) do
-            env.RAID_CLASS_COLORS[class] = { r = index / 20, g = 1 - index / 20, b = 0.5 }
-        end
-    end
+    InstallClassColors(env)
     env.TotemFrame = env.CreateFrame("Frame", nil, env.UIParent)
 end
 
@@ -352,6 +357,7 @@ function MenuWorld.Open(root, flavor, options)
         end
         return loadFile(self, path, addonName, namespace)
     end
+    InstallClassColors(world.env)
     -- Runs before anything loads, e.g. to take a client capability away.
     if type(options.beforeCore) == "function" then options.beforeCore(world) end
     local Methods = world.widgets.Methods

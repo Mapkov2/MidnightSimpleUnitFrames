@@ -181,7 +181,8 @@ function barColorStages.Modes(profileDB, g)
         end
     end
     --- Normalize Bar mode (supports: dark / class / unified / gradient) and keep legacy flags in sync
-    if g.barMode ~= "dark" and g.barMode ~= "class" and g.barMode ~= "unified" and g.barMode ~= "gradient" then
+    if g.barMode ~= "dark" and g.barMode ~= "class" and g.barMode ~= "unified" and g.barMode ~= "gradient"
+      and g.barMode ~= "healthclassic" and g.barMode ~= "classred" then
         g.barMode = (g.useClassColors and "class") or (g.darkMode and "dark") or "dark"
     end
     if g.barMode == "dark" then

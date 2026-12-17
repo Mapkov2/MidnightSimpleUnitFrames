@@ -158,6 +158,8 @@ local NormalizeLegacyDispelBorderMode = MSUF.Require("MSUF_NormalizeLegacyDispel
 
 local HEALTH_MODE_ALIASES = {
   GRADIENT = "gradient", gradient = "gradient",
+  HEALTHCLASSIC = "healthclassic", healthclassic = "healthclassic",
+  CLASSRED = "classred", classred = "classred",
   CUSTOM = "custom", custom = "custom",
   DARK = "dark", dark = "dark",
   UNIFIED = "unified", unified = "unified",
@@ -225,7 +227,8 @@ local function ResolveHealthVisual(conf, out)
   local backgroundColorMode = BackgroundColorMode(conf, cache, general)
 
   out = out or {}
-  out.mode = mode == "custom" and "unified" or mode
+  out.gradientPreset = (mode == "healthclassic" or mode == "classred") and mode or nil
+  out.mode = out.gradientPreset and "gradient" or mode == "custom" and "unified" or mode
   out.r = Num(conf.healthCustomR, 0.2)
   out.g = Num(conf.healthCustomG, 0.8)
   out.b = Num(conf.healthCustomB, 0.2)
@@ -248,7 +251,7 @@ local function ResolveHealthVisual(conf, out)
   out.gradientHighB = Num(conf.healthGradientHighB or gradient.healthGradientHighB, 0)
   if mode == "dark" or mode == "unified" then
     ApplyFixedBarColor(out, fixed, cache, general, mode)
-  elseif mode == "gradient" or mode == "class" then
+  elseif out.mode == "gradient" or mode == "class" then
     out.r = Num(cache and cache.unifiedBarR or general and general.unifiedBarR, out.r)
     out.g = Num(cache and cache.unifiedBarG or general and general.unifiedBarG, out.g)
     out.b = Num(cache and cache.unifiedBarB or general and general.unifiedBarB, out.b)
@@ -1790,6 +1793,7 @@ local function CompileSpecUncached(kind, frame, unit, conf)
     health = MSUF.UFBarTextCommon.ResolveHealthChange(conf, CompileBarMaterials({
       topInset = group.nameBarEnabled and group.nameBarHeight or 0,
       mode = healthVisual.mode,
+      gradientPreset = healthVisual.gradientPreset,
       r = healthVisual.r,
       g = healthVisual.g,
       b = healthVisual.b,

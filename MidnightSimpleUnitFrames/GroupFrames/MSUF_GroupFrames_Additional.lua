@@ -89,7 +89,8 @@ local function PaintColors(button, kind, prefix, class, pct, unit, hp, maxHP, ev
         common.ApplyHealthStatusColor(button.Health, button, health.mode == "class" and colorUnit or unit, hp, maxHP, nil, event)
         r, g, b = button.Health:GetStatusBarColor()
     elseif health.mode == "gradient" and common and common.PreviewHealthGradientColor then
-        r, g, b = common.PreviewHealthGradientColor(health, pct or .7)
+        local sampleClass = prefix == "targets" and class or nil
+        r, g, b = common.PreviewHealthGradientColor(health, pct or .7, health.gradientPreset, sampleClass)
     elseif health.mode == "unified" or health.mode == "custom" or health.mode == "dark" then
         r, g, b = health.r, health.g, health.b
     elseif prefix ~= "friendlyBoss" and class and common and common.ClassColorForToken then r, g, b = common.ClassColorForToken(class)
