@@ -116,9 +116,14 @@ end
 -- Both families add five bar fields per unit, four group fields and two icon color actions.
 -- The old intro close action is gone. The ten former Swing Timers section buttons on the main client
 -- have been replaced by color dots in the editor. Its provider resolves the individual color keys.
+-- Target class resources add five fields to both indexes. The main family
+-- also includes seven group aura choices and six unit highlight toggles.
+-- 2026-12-17: "Move things on my screen" became "Move & resize" for menu2.menu-chrome.toolbar-edit-mode.
+-- Only fields 2, 7 and 12 changed in Mainline row 1233 and Classic row 1058. All identities and the row order match.
+-- Restoring the previous label and search terms reproduces Adler-32 2086232987 and 1452470313 respectively.
 local indexes = {
-    { "", 5469, 2251989330 },
-    { "_Classic", 4797, 3101313182 },
+    { "", 5487, 1017271815 },
+    { "_Classic", 4802, 268821141 },
 }
 local moved = {
     { "opt_colors", "workbench_accessibility", "accessibility", "preview review" },
