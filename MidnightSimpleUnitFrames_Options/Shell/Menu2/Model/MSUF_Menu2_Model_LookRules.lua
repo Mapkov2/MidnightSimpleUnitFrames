@@ -89,7 +89,7 @@ keep ^targetsIncludePlayer$
 look ^petsTextSize$ ^friendlyBossTextSize$
 keep ^pets ^friendlyBoss
 look ^opacityEnabled$ ^ci ^buffCoverage ^targets ^portrait ^health ^hp ^power ^detachedPowerBar ^embedPowerBar ^name ^text ^font ^heal ^absorb
-look ^overAbsorb ^tempMaxHealth ^bar ^bg[RGBA]$ ^border ^groupBorder ^frameBarShape$ ^slanted ^reverseFill$ ^smoothFill$
+look ^overAbsorb ^tempMaxHealth ^bar ^bg[RGBA]$ ^border ^groupBorder ^frameBarShape$ ^slanted ^reverseFill$ ^verticalFillBars$ ^smoothFill$
 look ^chunkedFill$ ^gfBarMode$ ^gfDark ^gfUnified[RGB]$ ^alphaExclude ^aggro ^debuffStripe ^deadBg ^hlFocus ^target[RGB]$
 look ^targetIndicator$ ^oocFade ^rangeFade ^offline ^fadeInOnShow$ ^show ^hideNameOnDeadOffline$ ^iconStyle$ ^useMidnightIcons$
 look ^useGlobalFontColor$ ^colorHealthText ^healerMana ^status ^threatText ^layerStatusText ^levelText ^groupNumber

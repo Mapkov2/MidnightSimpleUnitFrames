@@ -212,11 +212,7 @@ local function Parts(scope)
                     end
                     if suffix == "unit.texture_layer.enabled" then M.EditorSpecs.AddTextureMotionRows(part, setting, scope) end
                     if suffix == "unit.basics.health_color_mode" and scope ~= "all frames" then
-                        M.EditorSpecs.AddBarDivisions(part, scope)
-                        local id = "menu2.uf_" .. scope .. ".unit.basics.health_texture"
-                        part.settings[#part.settings + 1] = { key = id, control = id, page = "uf_" .. scope,
-                            savedKey = scope .. ".healthBarTexture", group = "look", section = setting.section,
-                            kind = "dropdown", label = "Health bar texture", barField = "healthBarTexture" }
+                        M.EditorSpecs.AddBarSettings(part, scope, setting.section)
                         local own = "menu2.uf_" .. scope .. ".unit.basics.health_color"
                         part.settings[#part.settings + 1] = { key = own, control = own, page = "uf_" .. scope,
                             savedKey = scope .. ".healthBarColor", group = "look", section = setting.section,
@@ -764,6 +760,7 @@ local function HasAnyFrameOverrides()
             return true
         end
         if isUnit and type(entry.healthBarTexture) == "string" and entry.healthBarTexture ~= "" then return true end
+        if isUnit and entry.healthBarBackgroundTexture then return true end
         if isUnit and type(entry.healthBarColorR) == "number" then return true end
         if type(entry.barStyle) == "table" and next(entry.barStyle) ~= nil then return true end
         if type(entry.fontStyle) == "table" and next(entry.fontStyle) ~= nil then return true end

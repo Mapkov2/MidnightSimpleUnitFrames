@@ -32,7 +32,7 @@ local CASTBAR_TARGET_NAME_COPY_SUFFIXES = WL [[
     TargetNameColorG TargetNameColorB]]
 local COPY_POWER_BAR_FIELDS = WL [[
     showPowerBar powerBarHeight embedPowerBarIntoHealth powerHideMissingResource powerBarBorderEnabled powerBarBorderThickness
-    powerBarBorderColorR powerBarBorderColorG powerBarBorderColorB powerSmoothFill powerChunkedFill powerTenths
+    powerBarBorderColorR powerBarBorderColorG powerBarBorderColorB powerSmoothFill powerChunkedFill powerTenths powerFillDirection
     powerBarDetached detachedPowerBarShape detachedPowerOrbSize detachedPowerBarWidth detachedPowerBarHeight
     detachedPowerBarOffsetX detachedPowerBarOffsetY detachedPowerBarAnchorMode detachedPowerBarFrameLevelOffset
     detachedPowerBarTextOnBar detachedPowerBarSyncClassPower detachedPowerBarAnchorToClassPower powerBarTexture
@@ -111,7 +111,7 @@ end
 --- The frame's own on/off switch never travels: copying a look never turns a frame on or off. The text switches
 --- (showName, showHP, showPower) belong to Text only: a smaller frame takes Health bar and keeps its own texts.
 local COPY_FRAME_BASIC_FIELDS = WL [[
-    reverseFillBars verticalFillBars smoothFill chunkedFill healthColorMode healthBarTexture barStyle frameBarShape
+    reverseFillBars verticalFillBars smoothFill chunkedFill healthColorMode healthBarTexture healthBarBackgroundTexture barStyle frameBarShape
     slantedBarDirection healthBarColorR healthBarColorG healthBarColorB
     healthLossStyle healthGainStyle healthEdgeStyle healthTenths emberFill healFlash hlOverride barTexture barBackgroundTexture barBgTexture
     barOutlineThickness barOutlineLayer barOutlineStrata barOutlineTexture barOutlineClassColor barOutlineInside

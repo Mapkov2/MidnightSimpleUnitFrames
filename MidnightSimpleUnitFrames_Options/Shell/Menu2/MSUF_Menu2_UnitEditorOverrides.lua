@@ -168,7 +168,9 @@ local function ScopeConf(scope)
 end
 -- A unit's own One color (Specs_Health): plain keys, set = own, unset = the All frames color general.unifiedBar*.
 local OWN_HEALTH_COLOR = { healthBarColorR = "unifiedBarR", healthBarColorG = "unifiedBarG", healthBarColorB = "unifiedBarB" }
-local function NaturalBarKey(key) return key == "healthBarTexture" or key == "slantedBarDirection" or OWN_HEALTH_COLOR[key] ~= nil end
+local function NaturalBarKey(key)
+    return key == "healthBarTexture" or key == "healthBarBackgroundTexture" or key == "slantedBarDirection" or OWN_HEALTH_COLOR[key] ~= nil
+end
 local function BarTextureField(field) return field == "healthBarTexture" or field == "barTexture" end
 
 local function OwnsBarKey(conf, key)
@@ -523,7 +525,7 @@ local function PromoteToDefault(sourceScope, kind, field)
         for _, key in ipairs(keys) do
             if OwnsBarKey(source, key) then
                 local shared = BARS_TABLE_FIELDS[key] and bars or g
-                shared[OWN_HEALTH_COLOR[key] or key] = M.DeepCopy(source[key])
+                shared[OWN_HEALTH_COLOR[key] or key == "healthBarBackgroundTexture" and "barBackgroundTexture" or key] = M.DeepCopy(source[key])
             end
         end
         for _, key in ipairs(keys) do ResetBarField(source, key) end
@@ -562,6 +564,7 @@ end
 local function TakesSetting(setting, kind, field, target, declarations)
     if BarTextureField(field) then return true end
     if field == "barBackgroundTexture" then return IsGroupScope(target) end
+    if field == "healthBarBackgroundTexture" then return not IsGroupScope(target) end
     if field == "purgeOutlineMode" then return target == "target" or target == "focus" end
     if field == "npcNameRed" or field == "nameNpcClassColor" then return not IsGroupScope(target) end
     -- Group frames keep their own One color (gfUnified*).

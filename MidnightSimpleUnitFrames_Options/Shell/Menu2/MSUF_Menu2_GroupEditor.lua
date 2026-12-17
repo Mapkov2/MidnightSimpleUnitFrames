@@ -179,6 +179,22 @@ local function StatusFields(scope, prefix)
 end
 -- Keep the reset target when a section carries a color catalogued on another part.
 local colorFocus = { ["Whole group"] = { ["Target Highlight"] = true }, ["Member frame"] = { ["Whole group"] = true } }
+local function AddGroupEditorRows(scope, prefix, lookup, Part, Add)
+    AddGroupStatusMarkerParts(scope, prefix, Part, Add)
+    local function AddBar(name, row) Add(Part(name), row) end
+    M.GroupFrameAppearance.Add(scope, AddBar)
+    M.EditorSpecs.AddGroupBarSettings(scope, AddBar)
+    AddBlizzardHiddenRow(lookup.Debuffs, prefix, Add)
+    if lookup.Anchor then M.EditorSpecs.AddAnchorFields(lookup.Anchor, "gf_" .. scope) end
+    local opacity = lookup.Opacity
+    if opacity then
+        Add(opacity, { control = "menu2.gf_layout.group.field.opacityenabled", key = prefix .. "opacityEnabled",
+            page = "gf_layout", section = "transparency", label = "Opacity", kind = "toggle", group = "shown" })
+        opacity.presence.factoryValue = true
+        for _, row in ipairs(opacity.settings) do row.opacityControl = row ~= opacity.presence end
+    end
+end
+
 local function Parts(scope)
     if cachedParts[scope] then return cachedParts[scope] end
     if Sections.Titles[scope] then
@@ -306,17 +322,7 @@ local function Parts(scope)
             end
         end
     end
-    AddGroupStatusMarkerParts(scope, prefix, Part, Add)
-    M.GroupFrameAppearance.Add(scope, function(name, row) Add(Part(name), row) end)
-    AddBlizzardHiddenRow(lookup.Debuffs, prefix, Add)
-    if lookup.Anchor then M.EditorSpecs.AddAnchorFields(lookup.Anchor, "gf_" .. scope) end
-    local opacity = lookup.Opacity
-    if opacity then
-        Add(opacity, { control = "menu2.gf_layout.group.field.opacityenabled", key = prefix .. "opacityEnabled",
-            page = "gf_layout", section = "transparency", label = "Opacity", kind = "toggle", group = "shown" })
-        opacity.presence.factoryValue = true
-        for _, row in ipairs(opacity.settings) do row.opacityControl = row ~= opacity.presence end
-    end
+    AddGroupEditorRows(scope, prefix, lookup, Part, Add)
     for index = #parts, 1, -1 do
         local part = parts[index]
         if Sections.TakeCompanion(part, scope) then table.remove(parts, index) end

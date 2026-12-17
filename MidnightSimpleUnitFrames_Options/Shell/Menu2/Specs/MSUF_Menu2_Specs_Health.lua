@@ -169,27 +169,58 @@ local function HealthColorRow(ctx, unit, width)
             Specs.TipOpts.right),
         meta = UP.SettingMeta(ctx, "basics.health_color_mode", unit, "healthColorMode"), scope = unit }
 end
-local function DefaultHealthTextureChoice()
-    local shared = M.GlobalPage.ReadG("barTexture", "Blizzard")
-    if type(shared) ~= "string" or shared == "" then shared = "Blizzard" end
-    return { value = "", text = M.Format("Same as All frames (%s)", shared) }
+-- Power textures use the factory profile's empty string. Pet target and
+-- health textures inherit through an absent key.
+local function TextureDefault(unit, item)
+    if unit ~= "pettarget" and item[4] == "Power" then return "" end
 end
-local function HealthTextureChoices()
-    return M.StatusBarTextureItems(DefaultHealthTextureChoice().text)
-end
-local function HealthTextureRow(ctx, unit, width)
-    local UP = M.UnitPage
-    return { "dropdown", "healthBarTexture", "", { "Health bar texture", HealthTextureChoices, width },
-        beforeBind = function(widget) widget._msuf2EmptyChoice = DefaultHealthTextureChoice end,
-        get = function() return UP.GetConf(unit).healthBarTexture or "" end,
+-- The empty choice follows shared media. The HP background inherits the local
+-- foreground if All frames has no background texture of its own.
+local function TextureRow(env, item)
+    local UP, unit = M.UnitPage, env.unit
+    local field, path, title = item[1], "basics." .. item[2], item[3]
+    local function DefaultChoice()
+        local general, bars = UP.GetGeneral(), UP.GetBars()
+        local foreground = general.barTexture
+        local background = general.barBackgroundTexture or general.barBgTexture
+        local shared = foreground
+        if field == "healthBarBackgroundTexture" then
+            shared = background
+            if not shared or shared == "" then shared = UP.GetConf(unit).healthBarTexture or foreground end
+        elseif field == "powerBarTexture" then
+            shared = bars.powerBarTexture
+            if not shared or shared == "" then shared = foreground end
+        elseif field == "powerBarBgTexture" then
+            shared = bars.powerBarBgTexture
+            if not shared or shared == "" then shared = background end
+            if not shared or shared == "" then shared = foreground end
+        end
+        if type(shared) ~= "string" or shared == "" then shared = "Blizzard" end
+        return { value = "", text = M.Format("Same as All frames (%s)", shared) }
+    end
+    local function Choices() return M.StatusBarTextureItems(DefaultChoice().text) end
+    local row = { "dropdown", field, "", { title, Choices, env.width },
+        get = function() return UP.GetConf(unit)[field] or "" end,
         set = function(value)
-            local conf = UP.GetConf(unit)
-            conf.healthBarTexture = value ~= "" and value or nil
-            M.RequestUnitDomains(unit, "MSUF2_HEALTH_TEXTURE", { preview = true, applyUnit = true })
+            UP.GetConf(unit)[field] = value ~= "" and value or TextureDefault(unit, item)
+            M.RequestUnitDomains(unit, "MSUF2_HEALTH_TEXTURE", { preview = true, applyUnit = true, power = item[4] == "Power" })
         end,
-        customSetReason = "An empty media choice restores the shared health texture.",
-        meta = UP.SettingMeta(ctx, "basics.health_texture", unit, "healthBarTexture"), scope = unit }
+        customSetReason = "An empty media choice restores the shared texture.",
+        meta = UP.SettingMeta(env.ctx, path, unit, field), scope = unit }
+    return { kind = "dropdown", row = row, values = Choices, enabled = item[4] == "Power" and Specs.UnitPowerOn or nil, reason = true,
+        beforeBind = function(widget) widget._msuf2EmptyChoice = DefaultChoice end }
 end
+
+local MEDIA = {
+    { "healthBarTexture", "health_texture", "Health bar texture", "Health" },
+    { "healthBarBackgroundTexture", "health_background_texture", "Background texture", "Health" },
+    { "powerBarTexture", "power_texture", "Power bar texture", "Power" },
+    { "powerBarBgTexture", "power_background_texture", "Power background texture", "Power" },
+}
+for _, item in ipairs(MEDIA) do
+    Specs.AddRow("unit.basics." .. item[2], function(env) return TextureRow(env, item) end)
+end
+
 -- Fill Direction merges the fill axis (verticalFillBars) with the in-axis direction (reverseFillBars) into one control. Compiled
 -- by CompileUnitHealth/CompileUnitPower (MSUF_UF_Config.lua) and applied via the SetOrientation + SetReverseFill blocks in the
 -- Health/Power elements.
@@ -199,39 +230,72 @@ local FILL_DIRECTION = {
     state = { lr = { reverse = false, vertical = false }, rl = { reverse = true, vertical = false },
         bt = { reverse = false, vertical = true }, tb = { reverse = true, vertical = true } },
 }
-local function FillDirectionRow(ctx, unit, width)
-    local UP = M.UnitPage
-    return { "dropdown", "verticalFillBars", "lr", { "Fill direction", FILL_DIRECTION.options, width },
+local function HealthDirection(conf, reverseKey)
+    if conf.verticalFillBars then return conf[reverseKey] and "tb" or "bt" end
+    return conf[reverseKey] and "rl" or "lr"
+end
+local function DirectionRow(env, group, power)
+    local unit, ctx = env.unit, env.ctx
+    local kind = group and unit:sub(4)
+    local function Conf()
+        if group then return M.GroupPage.Conf(kind) end
+        return M.UnitPage.GetConf(unit)
+    end
+    local reverse = group and "reverseFill" or "reverseFillBars"
+    local key = power and "powerFillDirection" or group and reverse or "verticalFillBars"
+    local path = power and "basics.power_fill_direction" or "basics.fill_direction"
+    local function Choices()
+        local direction = HealthDirection(Conf(), reverse)
+        local choices = { { value = "health", text = M.Tr("Same as Health bar") } }
+        for _, option in ipairs(FILL_DIRECTION.options) do
+            if option.value == direction then choices[1].text = M.Format("Same as Health bar (%s)", M.Tr(option.text)) end
+            choices[#choices + 1] = option
+        end
+        return choices
+    end
+    local values = power and Choices or FILL_DIRECTION.options
+    local row = { "dropdown", key, power and "health" or "lr", { "Fill direction", values, env.width },
+        scope = group and "group" or unit, domain = group and "visual" or nil,
+        meta = group and M.GroupPage.ControlMeta(ctx, "field." .. key) or M.UnitPage.SettingMeta(ctx, path, unit, key),
         get = function()
-            local reverse, vertical = UP.ReadBool(unit, "reverseFillBars", false), UP.ReadBool(unit, "verticalFillBars", false)
-            if vertical then return reverse and "tb" or "bt" end
-            return reverse and "rl" or "lr"
+            local conf = Conf()
+            if power then return FILL_DIRECTION.state[conf[key]] and conf[key] or "health" end
+            return HealthDirection(conf, reverse)
         end,
-        customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",
-        companionWrites = { unit .. ".reverseFillBars" },
-        set = function(v)
-            local state = FILL_DIRECTION.state[v] or FILL_DIRECTION.state.lr
-            -- Write both booleans, then a single apply/preview (mirrors the Health Color Scheme setter) so a 4-way change never
-            -- double-applies.
-            local conf = UP.GetConf(unit)
-            conf.reverseFillBars = state.reverse
-            conf.verticalFillBars = state.vertical
-            M.RequestUnitDomains(unit, "MSUF2_FILL_DIRECTION", { preview = true })
+        customSetReason = "Apply both direction flags together or clear the independent power direction.",
+        set = function(value)
+            local conf, state = Conf(), FILL_DIRECTION.state[value]
+            if power then
+                conf[key] = state and value or nil
+            elseif state then
+                conf.verticalFillBars, conf[reverse] = state.vertical, state.reverse
+            else
+                return false
+            end
+            if group then
+                M.GroupPage.QueueGF(kind, "visual")
+            else
+                M.RequestUnitDomains(unit, "MSUF2_FILL_DIRECTION", { preview = true, power = true, applyUnit = true })
+            end
             M.Refresh(ctx)
-        end,
-        tip = Specs.Tip("Fill direction",
-            "Axis and direction the Health and Power bars fill. Vertical options fill bottom-to-top or top-to-bottom; combines with Smooth fill.",
-            Specs.TipOpts.right),
-        meta = UP.SettingMeta(ctx, "basics.fill_direction", unit, "verticalFillBars"), scope = unit }
+        end }
+    if not power then
+        row.companionWrites = group and Schema.GroupKeys("verticalFillBars").keys or { unit .. ".reverseFillBars" }
+    end
+    local gate = power and (group and Specs.GroupPowerOn or Specs.UnitPowerOn) or nil
+    row.meta.keywords = power and "power fill direction mana energy resource" or "hp fill direction health reverse fill direction"
+    row.tip = Specs.Tip("Fill direction", power and "Power bar fill direction" or "Health bar fill direction", Specs.TipOpts.right)
+    return { kind = "dropdown", values = values, row = row, reason = true, enabled = gate }
 end
--- A turned-off frame locks the Basics rows with the page's frame reason alone (the page's basicsDependentControls).
-for _, item in ipairs({ { "health_color_mode", HealthColorRow }, { "health_texture", HealthTextureRow }, { "fill_direction", FillDirectionRow } }) do
-    local Row = item[2]
-    Specs.AddRow("unit.basics." .. item[1], function(env)
-        local row = Row(env.ctx, env.unit, env.width)
-        return { kind = "dropdown", values = row[4][2], row = row, beforeBind = row.beforeBind, reason = true }
-    end)
-end
+local GROUP_FIELD = "menu2.gf_layout.group.field."
+Specs.AddRow("unit.basics.fill_direction", function(env) return DirectionRow(env, false, false) end)
+Specs.AddRow("unit.basics.power_fill_direction", function(env) return DirectionRow(env, false, true) end)
+Specs.AddRow(GROUP_FIELD .. "reversefill", function(env) return DirectionRow(env, true, false) end)
+Specs.AddRow(GROUP_FIELD .. "powerfilldirection", function(env) return DirectionRow(env, true, true) end)
+Specs.AddRow("unit.basics.health_color_mode", function(env)
+    local row = HealthColorRow(env.ctx, env.unit, env.width)
+    return { kind = "dropdown", values = row[4][2], row = row, beforeBind = row.beforeBind, reason = true }
+end)
 
 local HP_DIVISIONS = {
     { value = "off", text = "Off" }, { value = "marks", text = "10% marks" },
@@ -247,28 +311,57 @@ local TENTHS = {
     { "powerTenths", "power_tenths", "10 power segments", "Power" },
     { "resourceTenths", "resource_tenths", "10 resource segments", "Class resource" },
 }
-function Specs.AddBarDivisions(part, unit)
+local function AddBarSetting(part, unit, item, kind, section)
+    local id = "menu2.uf_" .. unit .. ".unit.basics." .. item[2]
+    part.settings[#part.settings + 1] = { key = id, control = id, page = "uf_" .. unit,
+        kind = kind, savedKey = unit .. "." .. item[1], group = "look", section = section or "frame_basics",
+        label = item[3], divisionPart = item[4], scalarReset = section ~= nil or item[1] == "powerFillDirection" or item[1] == "powerTenths",
+        factoryValue = section and TextureDefault(unit, item),
+        barField = section and item[4] == "Health" and item[1] or nil }
+end
+function Specs.AddBarSettings(part, unit, section)
     for _, option in ipairs(TENTHS) do
         if option[1] ~= "resourceTenths" or unit == "player" then
-            local id = "menu2.uf_" .. unit .. ".unit.basics." .. option[2]
-            part.settings[#part.settings + 1] = { key = id, control = id, page = "uf_" .. unit,
-                kind = option[1] == "healthTenths" and "dropdown" or "toggle",
-                savedKey = unit .. "." .. option[1], group = "look", section = "frame_basics",
-                label = option[3], divisionPart = option[4] }
+            AddBarSetting(part, unit, option, option[1] == "healthTenths" and "dropdown" or "toggle")
         end
     end
+    AddBarSetting(part, unit, { "powerFillDirection", "power_fill_direction", "Fill direction", "Power" }, "dropdown")
+    for _, item in ipairs(MEDIA) do AddBarSetting(part, unit, item, "dropdown", section) end
 end
+local function ReadDivisions(mode)
+    if mode == "split" or mode == "wide" then return mode end
+    return mode == true and "marks" or "off"
+end
+function Specs.AddGroupBarSettings(scope, add)
+    if scope == "priority" then return end
+    local function Field(part, key, label, kind)
+        add(part, { key = "gf_" .. scope .. "." .. key, control = GROUP_FIELD .. key:lower(),
+            page = "gf_layout", section = "layout", kind = kind, label = label, group = "look" })
+    end
+    Field("Health", "healthTenths", "10 HP segments", "dropdown")
+    Field("Power", "powerFillDirection", "Fill direction", "dropdown")
+    Field("Power", "powerTenths", "10 power segments", "toggle")
+end
+Specs.AddRow(GROUP_FIELD .. "healthtenths", function(env)
+    local group, gp = env.unit:sub(4), M.GroupPage
+    return { kind = "dropdown", values = HP_DIVISIONS,
+        row = { "dropdown", "healthTenths", "off", { "10 HP segments", HP_DIVISIONS, env.width },
+            scope = "group", domain = "visual", meta = gp.ControlMeta(env.ctx, "field.healthTenths"),
+            get = function() return ReadDivisions(gp.Conf(group).healthTenths) end,
+            customSetReason = "Keep the same boolean marks and gap modes as unit frames.",
+            set = function(value)
+                gp.Conf(group).healthTenths = HealthDivision(value)
+                gp.QueueGF(group, "visual")
+                MSUF.RoundedSurfaceKit.RefreshHealthDivisions(env.unit)
+            end } }
+end)
 for _, option in ipairs(TENTHS) do
     local key, path, title = option[1], "basics." .. option[2], option[3]
     Specs.AddRow("unit." .. path, function(env)
         local unit, UP = env.unit, M.UnitPage
         if key == "healthTenths" then
             local row = { "dropdown", key, "off", { title, HP_DIVISIONS, env.width },
-                get = function()
-                    local mode = UP.GetConf(unit).healthTenths
-                    if mode == "split" or mode == "wide" then return mode end
-                    return mode == true and "marks" or "off"
-                end,
+                get = function() return ReadDivisions(UP.GetConf(unit).healthTenths) end,
                 write = { call = M.SetUnitValue, convert = HealthDivision, args = { "MSUF2_BAR_TENTHS", { preview = true } },
                     after = function() MSUF.RoundedSurfaceKit.RefreshHealthDivisions(unit) end },
                 tip = Specs.Tip(title, "Mark each 10% with a line or split the health bar into ten sections with gaps.", Specs.TipOpts.right),
@@ -286,7 +379,7 @@ for _, option in ipairs(TENTHS) do
             end },
             tip = Specs.Tip(title, "Marks every 10% without changing the fill. Combo points and runes keep their own count.", Specs.TipOpts.right),
             meta = UP.SettingMeta(env.ctx, path, unit, key), scope = unit }
-        return { kind = "toggle", row = row, reason = true }
+        return { kind = "toggle", row = row, reason = true, enabled = key == "powerTenths" and Specs.UnitPowerOn or nil }
     end)
 end
 

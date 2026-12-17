@@ -75,6 +75,17 @@ function Shared.ResolveUnitHealthTexture(conf, fallback)
   return key and MSUF.Media.ResolveTextureCandidate(key) or fallback
 end
 
+-- An unset or unknown override follows both axes of the health bar.
+function Shared.ResolvePowerFill(power, direction, vertical, reverse)
+  power.fillOverride = direction == "lr" or direction == "rl" or direction == "bt" or direction == "tb"
+  if power.fillOverride then
+    power.vertical = direction == "bt" or direction == "tb"
+    power.reverse = direction == "rl" or direction == "tb"
+  else
+    power.vertical, power.reverse = vertical == true, reverse == true
+  end
+end
+
 function Shared.ResolveTextSlotHidePercentSymbol(conf, general, key)
   if conf and conf[key] ~= nil then
     return conf[key] == true

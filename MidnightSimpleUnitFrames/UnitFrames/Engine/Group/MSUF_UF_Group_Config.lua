@@ -1457,6 +1457,7 @@ local function FillPowerVisualDomain(power, conf, general, texture, bgTexture)
   if powerBackground == nil then powerBackground = bars and bars.powerBarBgTexture end
   power.texture = ResolveStatusbarTextureKey(powerTexture, texture)
   power.backgroundTexture = ResolveStatusbarTextureKey(powerBackground, bgTexture)
+  power.powerTenths = conf.powerTenths
   power.background = CompileBarBackground(conf)
   power.backgroundMatchHealth = visual.backgroundMatchHealth
   power.mode = visual.mode
@@ -1464,8 +1465,7 @@ local function FillPowerVisualDomain(power, conf, general, texture, bgTexture)
   power.lossR, power.lossG, power.lossB = visual.lossR, visual.lossG, visual.lossB
   power.colors = CompilePowerColorOverrides(power.colors)
   CompileBarMaterials(power, conf, general, "power")
-  -- Mirrors CompileUnitPower: the power bar follows the health fill direction.
-  power.reverse = conf.reverseFill == true
+  Shared.ResolvePowerFill(power, conf.powerFillDirection, conf.verticalFillBars, conf.reverseFill)
   CompilePowerBorder(power, conf, general)
   return power
 end
@@ -1814,6 +1814,8 @@ local function CompileSpecUncached(kind, frame, unit, conf)
       backgroundClassColor = healthVisual.backgroundClassColor == true,
       npcClassColorBar = healthVisual.npcClassColorBar == true,
       reverse = conf.reverseFill == true,
+      vertical = conf.verticalFillBars == true,
+      healthTenths = conf.healthTenths,
     }, conf, general, "health"), general),
     power = FillPowerGeometry(FillPowerVisualDomain({
       enabled = powerHeight > 0,
@@ -1898,6 +1900,8 @@ local function RefreshColorDomain(kind, base, conf)
   health.topInset = conf.nameBarEnabled == true and math.min(Num(conf.nameBarHeight, 14), math.max(1, base.height - 5)) or 0
   health.texture = texture
   health.backgroundTexture = backgroundTexture
+  health.vertical, health.reverse = conf.verticalFillBars == true, conf.reverseFill == true
+  health.healthTenths = conf.healthTenths
   health.background = CompileBarBackground(conf)
   CompileBarMaterials(health, conf, general, "health")
 

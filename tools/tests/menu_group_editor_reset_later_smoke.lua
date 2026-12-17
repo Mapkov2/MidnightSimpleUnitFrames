@@ -36,7 +36,7 @@ local function Boot()
         for key, value in pairs(factory[group]) do db[group][key] = mw.M.DeepCopy(value) end
     end
     local party, raid, base = db.gf_party, db.gf_raid, factory.gf_party
-    party.reverseFill, party.maxColumns, party.spacing, party.centerSolo = not base.reverseFill, base.maxColumns + 1, base.spacing + 3, true
+    party.clickCastEnabled, party.maxColumns, party.spacing, party.centerSolo = not base.clickCastEnabled, base.maxColumns + 1, base.spacing + 3, true
     party.targetsEnabled, party.targetsColumns = true, party.targetsColumns + 1
     raid.maxColumns, raid.spacing = factory.gf_raid.maxColumns + 1, factory.gf_raid.spacing + 3
     mw.M.SyncExternalHistoryState()

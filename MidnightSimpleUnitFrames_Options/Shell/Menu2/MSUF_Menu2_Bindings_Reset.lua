@@ -109,6 +109,7 @@ local BARS_GENERAL_KEYS = KSW [[
 local BARS_SCOPE_KEYS = KSW [[
     healthGlossEnabled healthGlossStrength powerGlossEnabled powerGlossStrength
     healthBarColorR healthBarColorG healthBarColorB
+    healthBarBackgroundTexture powerBarTexture powerBarBgTexture powerFillDirection verticalFillBars reverseFillBars reverseFill healthTenths powerTenths
     hlOverride barStyle healthBarTexture hpPowerTextOverride barTextureOverride barTexture barBackgroundTexture barBgTexture
     enableAbsorbBar absorbTextMode absorbAnchorMode
     absorbBarHeight absorbBarOffsetY healAbsorbEnabled healAbsorbAnchorMode healAbsorbBarHeight healAbsorbBarOffsetY

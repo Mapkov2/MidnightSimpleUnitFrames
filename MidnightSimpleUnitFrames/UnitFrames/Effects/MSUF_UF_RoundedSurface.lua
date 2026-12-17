@@ -137,7 +137,7 @@ local function IsConfiguredEnabled(includeHealthGaps)
   end
   for _, key in ipairs(GROUP_SHAPE_KEYS) do
     local conf = db[key]
-    if conf and (conf.frameBarShape == "ROUNDED" or (slantedBarsEnabled and slantedGroupFramesEnabled
+    if conf and ((includeHealthGaps and SplitMode(conf)) or conf.frameBarShape == "ROUNDED" or (slantedBarsEnabled and slantedGroupFramesEnabled
       and conf.frameBarShape == "SLANTED")) then return true end
   end
   return false
@@ -281,12 +281,12 @@ local function SharedHealthShape(f)
 end
 
 local function HealthGapAnchor(f)
-  if f.hpBar._msufOrientation ~= "VERTICAL" and SharedHealthShape(f) then return f end
+  if f.hpBar._msufOrientation ~= "VERTICAL" and SharedHealthShape(f) then return f.barGroup or f end
   return f.hpBar
 end
 
 local function HealthGapPath(f, conf)
-  if not (f and f.hpBar) or FrameIsGroup(f) then return end
+  if not (f and f.hpBar) then return end
   conf = conf or FrameConfig(f)
   local mode = SplitMode(conf)
   if not mode then return end
@@ -317,7 +317,7 @@ local function AppendDispelScope(parts, key, group)
   frame._msufIsGroupFrame, frame.configKey = group, key
   frame._msufGFKind = group and key:sub(4) or nil
   local style = forceDisabled and "SQUARE" or ResolveFrameStyle(frame, conf)
-  local split = not group and SplitMode(conf)
+  local split = SplitMode(conf)
   if split then parts[#parts + 1] = key .. ":" .. split .. ":" .. tostring(conf.verticalFillBars == true) end
   if style == "SQUARE" then return split and true or false end
   parts[#parts + 1] = key .. ":" .. style .. ":" .. tostring(RoundedPowerBarsEnabled(frame))
@@ -631,6 +631,9 @@ local function ClearGroupMasks(f)
 end
 
 local function MaskGroupTexture(f, tex, anchor, maskPath)
+  if f and f._msufHealthGap and anchor == f.hpBar and not maskPath then
+    maskPath, anchor = f._msufHealthGap, f._msufHealthGapAnchor
+  end
   MaskTextureWith(f, tex, "_msufRGF_Mask", "_msufRGF_MaskedTextures", anchor or (f and (f.barGroup or f) or nil), maskPath or SurfaceMaskPath(f))
 end
 

@@ -67,7 +67,8 @@ function Sections.Destination(scope, key, field, row)
     if row.section == "transparency" or field == "oocFadeEnabled" or field == "offlineAlpha" or field == "offlineFadeEnabled" then return "Opacity" end
     if key == "Status icons" and statusOwners[field] then return statusOwners[field] end
     if visibility[field] then return "Visibility" end
-    if field == "gfBarMode" then return "Health" end
+    if field == "reverseFill" then row.kind, row.label = "dropdown", "Fill direction" end
+    if field == "gfBarMode" or field == "reverseFill" or field == "slantedBarDirection" then return "Health" end
     if field == "width" or field == "height" then return "Member frame" end
     if field == "spacing" then return "Whole group" end
     if row.section == "sorting" or row.section == "scaling" then return row.section == "sorting" and "Sorting" or "Scaling" end
@@ -90,8 +91,8 @@ local common = {
     Anchor = "anchorToFrame anchorPoint offsetX offsetY",
     Sorting = "sortMode sortByRole playerFirstInRole sortAlphabeticalWithinRole",
     Scaling = "frameScaleMode frameScaleManual layoutTiersEnabled",
-    Health = "gfBarMode barTexture enableGradient healthLossStyle",
-    Power = "powerBarDetached powerHeight powerShowHealer powerShowTank powerShowDamager",
+    Health = "gfBarMode barTexture enableGradient healthLossStyle reverseFill slantedBarDirection healthTenths",
+    Power = "powerFillDirection powerBarDetached powerHeight powerShowHealer powerShowTank powerShowDamager",
     Name = "nameFontSize nameAnchor shortening.format max.length nameColorMode hideNameOnDeadOffline",
     ["Name bar"] = "nameBarHeight nameBarAlpha",
     ["Health text"] = "textLeft hpTextLeftFontSize textCenter hpTextCenterFontSize textRight hpTextRightFontSize healthTextDecimals hpFullValueShort",

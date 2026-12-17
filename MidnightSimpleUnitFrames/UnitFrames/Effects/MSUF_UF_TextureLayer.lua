@@ -1290,6 +1290,15 @@ local function PaintTenths(bar, enabled, vertical, slant)
   return grid
 end
 
+-- Group bars are compiled per scope and do not enter the unit texture-layer driver.
+function TextureLayer.PaintGroupTenths(frame, bar, enabled, vertical)
+  local kit = MSUF.RoundedSurfaceKit
+  local shaped = enabled and kit.RoundedFrameEnabled(frame) and (bar ~= frame.targetPowerBar or kit.RoundedPowerBarsEnabled(frame))
+  local direction = shaped and kit.SlantedDirection(frame)
+  local slant = direction and kit.SurfaceMaskPath(frame) == kit.SLANTED_MASK_PATHS[direction] and direction
+  PaintTenths(bar, enabled, vertical, slant)
+end
+
 -- Reuse the surface owner's anchors and mask lifecycle. Detached power
 -- shapes have their own silhouette even on otherwise square unit frames.
 local function PaintBarTenths(frame, conf, fromShape)

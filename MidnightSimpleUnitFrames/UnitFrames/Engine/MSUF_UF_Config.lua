@@ -1510,7 +1510,8 @@ local function CompileUnitHealth(out, db, conf, general, bars, gloss)
   -- A unit health texture is independent of the shared art used by its other bars.
   health.texture = Shared.ResolveUnitHealthTexture(conf, out.texture)
   local backgroundKey = general.barBackgroundTexture or general.barBgTexture
-  health.backgroundTexture = conf.healthBarTexture and (backgroundKey == nil or backgroundKey == "") and health.texture or out.backgroundTexture
+  local fallback = conf.healthBarTexture and (backgroundKey == nil or backgroundKey == "") and health.texture or out.backgroundTexture
+  health.backgroundTexture = conf.healthBarBackgroundTexture and MSUF.Media.ResolveTextureCandidate(conf.healthBarBackgroundTexture) or fallback
   health.reverse = conf.reverseFillBars == true
   health.vertical = conf.verticalFillBars == true
   -- Loss, heal and edge style with the legacy fill switches as fallback, and
@@ -1669,8 +1670,7 @@ local function CompileUnitPower(out, unit, key, conf, general, bars, health, glo
   power.background = ResolvePowerBackground(general, bars, health, power.background or {}, conf)
   power.backgroundMatchHealth = general.powerBarBgMatchBarColor == true or bars.powerBarBgMatchBarColor == true
   CompileBarMaterials(power, conf, general, "power", gloss)
-  power.reverse = health.reverse == true
-  power.vertical = health.vertical == true
+  Shared.ResolvePowerFill(power, conf.powerFillDirection, health.vertical, health.reverse)
   power.lossR = Clamp01(general.powerLossColorR, 0.70)
   power.lossG = Clamp01(general.powerLossColorG, 0.90)
   power.lossB = Clamp01(general.powerLossColorB, 1)

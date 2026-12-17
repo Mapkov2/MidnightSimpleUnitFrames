@@ -1226,7 +1226,7 @@ function Kit.ApplyHealthClip(f, region, enabled)
     return true
   end
   if f._msufHealthGap and not region._msufStaticDecoration then
-    MaskTexture(f, region, f.hpBar)
+    if group then MaskGroupTexture(f, region, f.hpBar) else MaskTexture(f, region, f.hpBar) end
     return true
   end
   if not RoundedFrameEnabled(f) then
@@ -1335,17 +1335,7 @@ local function MaskUnitHealth(f, sharedFrameMaskAnchor)
   end
 end
 
-local function ApplyToUnitFrame(f)
-  if not f then return end
-  if MSUF.Util.InCombat() then
-    DeferApply()
-    return
-  end
-
-  local enabled = RoundedFrameEnabled(f)
-  local roundPower = RoundedPowerBarsEnabled(f)
-
-  SE_ApplyShellVisuals(f, enabled)
+local function UpdateHealthGap(f)
   f._msufHealthGap = Kit.HealthGapPath(f)
   f._msufHealthGapAnchor = f._msufHealthGap and Kit.HealthGapAnchor(f) or nil
   -- With a shared outer silhouette the full HP background must end at
@@ -1361,6 +1351,20 @@ local function ApplyToUnitFrame(f)
       bg._msufSplitTrack = track
     end
   end
+end
+
+local function ApplyToUnitFrame(f)
+  if not f then return end
+  if MSUF.Util.InCombat() then
+    DeferApply()
+    return
+  end
+
+  local enabled = RoundedFrameEnabled(f)
+  local roundPower = RoundedPowerBarsEnabled(f)
+
+  SE_ApplyShellVisuals(f, enabled)
+  UpdateHealthGap(f)
 
   if not enabled then
     f._msufRUF_SuppressMouseover = nil
@@ -1435,6 +1439,30 @@ end
 
 Kit.ApplyUnitShape = ApplyToUnitFrame
 
+-- Group HP, its prediction overlays and background share the same track.
+-- Keep power on the outer silhouette even when both bars are embedded.
+local function MaskGroupHealth(f, shared)
+  local anchor = shared or f.health or f.barGroup or f
+  if f.healthBg then MaskGroupTexture(f, f.healthBg, anchor) end
+  if f.health and f.health._msufTenths then MaskGroupTexture(f, f.health._msufTenths, anchor) end
+  MaskStatusBarFill(f, f.health, true, shared)
+  MaskLossTrailPool(f, f.healthLossTrail, true, shared)
+  MaskHealthFx(f, true, anchor)
+  if f.tempMaxHealthBackground then MaskGroupTexture(f, f.tempMaxHealthBackground, shared or f.tempMaxHealthBar or f.health) end
+  MaskStatusBarsAt(f, true, shared, f.tempMaxHealthBar, f.incomingHealBar, f.absorbBar, f.healAbsorbBar)
+  MaskStatusBarFill(f, f.overAbsorbGlowBar, true, anchor)
+  MaskOverlayList(f, f._msufGFDispelOverlayPreviews, true, shared)
+  local stripe = f.MSUFGFDebuffStripe or f._msufGFDebuffStripe
+  if stripe then MaskGroupTexture(f, stripe, anchor) end
+  MaskGFGradientTable(f, f.health, shared)
+  if f.hpGloss then MaskGlossTable(f, f.hpGloss, anchor, true) end
+  if f._msufRUF_ClipRequests then
+    for region, active in pairs(f._msufRUF_ClipRequests) do
+      if active then MaskGroupTexture(f, region, anchor) else f._msufRUF_ClipRequests[region] = nil end
+    end
+  end
+end
+
 ApplyToGroupFrame = function(f, kind)
   if not IsGroupFrame(f) then return end
   if IsCombatLocked() then
@@ -1445,11 +1473,18 @@ ApplyToGroupFrame = function(f, kind)
   local enabled = RoundedFrameEnabled(f)
   local roundPower = RoundedPowerBarsEnabled(f)
   kind = ResolveGroupKind(f, kind)
+  UpdateHealthGap(f)
 
   if not enabled then
     f._msufRUF_SuppressGFHover = nil
     local hadRounded = f._msufRGF_Background or f._msufRGF_Edge or f._msufRoundedGFShell or f._msufRGF_MaskedTextures
-    ClearGroupMasks(f)
+    if f._msufHealthGap then
+      BeginMaskRefresh(f, "_msufRGF_MaskedTextures")
+      MaskGroupHealth(f, f.hpBar)
+      EndMaskRefresh(f, "_msufRGF_Mask", "_msufRGF_MaskedTextures")
+    else
+      ClearGroupMasks(f)
+    end
     ApplyGroupRoundedEdge(f, false)
     ApplyGroupRoundedHoverEdge(f, false)
     ApplyPowerRoundedEdge(f, false)
@@ -1502,37 +1537,15 @@ ApplyToGroupFrame = function(f, kind)
   local embeddedPower = roundPower and PowerIsEmbedded(f)
   local sharedFrameMaskAnchor = embeddedPower and (f.barGroup or f) or nil
   if f._msufRGF_Background then MaskGroupTexture(f, f._msufRGF_Background, f.barGroup) end
-  if f.healthBg then MaskGroupTexture(f, f.healthBg, sharedFrameMaskAnchor or f.health or f.healthBg) end
-  if roundPower and f.powerBg then MaskGroupTexture(f, f.powerBg, sharedFrameMaskAnchor or f.power or f.powerBg) end
+  MaskGroupHealth(f, f._msufHealthGap and f.hpBar or sharedFrameMaskAnchor)
   if f._msufBehindBarBg then MaskGroupTexture(f, f._msufBehindBarBg, f.barGroup) end
-
-  MaskStatusBarFill(f, f.health, true, sharedFrameMaskAnchor)
-  MaskLossTrailPool(f, f.healthLossTrail, true, sharedFrameMaskAnchor)
-  MaskHealthFx(f, true, sharedFrameMaskAnchor or f.health)
-  if roundPower then MaskStatusBarFill(f, f.power, true, sharedFrameMaskAnchor) end
-  if roundPower then MaskLossTrailPool(f, f.powerLossTrail, true, sharedFrameMaskAnchor) end
-  if f.tempMaxHealthBackground then
-    MaskGroupTexture(f, f.tempMaxHealthBackground, sharedFrameMaskAnchor or f.tempMaxHealthBar or f.health)
-  end
-  MaskStatusBarsAt(f, true, sharedFrameMaskAnchor,
-    f.tempMaxHealthBar, f.incomingHealBar, f.absorbBar, f.healAbsorbBar)
-  MaskStatusBarFill(f, f.overAbsorbGlowBar, true, sharedFrameMaskAnchor or f.health)
-  MaskOverlayList(f, f._msufGFDispelOverlayPreviews, true, sharedFrameMaskAnchor)
-  local debuffStripe = f.MSUFGFDebuffStripe or f._msufGFDebuffStripe
-  if debuffStripe then
-    MaskGroupTexture(f, debuffStripe, sharedFrameMaskAnchor or f.health or f.barGroup or f)
-  end
-
-  MaskGFGradientTable(f, f.health, sharedFrameMaskAnchor)
-  if f.hpGloss then MaskGlossTable(f, f.hpGloss, sharedFrameMaskAnchor or f.health, true) end
-  if roundPower then MaskGFGradientTable(f, f.power, sharedFrameMaskAnchor) end
-  if roundPower and f.powerGloss then MaskGlossTable(f, f.powerGloss, sharedFrameMaskAnchor or f.power, true) end
-  local clipRequests = f._msufRUF_ClipRequests
-  if clipRequests then
-    local clipAnchor = sharedFrameMaskAnchor or f.health or f.barGroup or f
-    for region, enabled in pairs(clipRequests) do
-      if enabled then MaskGroupTexture(f, region, clipAnchor) else clipRequests[region] = nil end
-    end
+  if roundPower then
+    if f.powerBg then MaskGroupTexture(f, f.powerBg, sharedFrameMaskAnchor or f.power or f.powerBg) end
+    MaskStatusBarFill(f, f.power, true, sharedFrameMaskAnchor)
+    MaskLossTrailPool(f, f.powerLossTrail, true, sharedFrameMaskAnchor)
+    MaskGFGradientTable(f, f.power, sharedFrameMaskAnchor)
+    if f.powerGloss then MaskGlossTable(f, f.powerGloss, sharedFrameMaskAnchor or f.power, true) end
+    if f.power and f.power._msufTenths then MaskGroupTexture(f, f.power._msufTenths, sharedFrameMaskAnchor or f.power) end
   end
   EndMaskRefresh(f, "_msufRGF_Mask", "_msufRGF_MaskedTextures")
 end
@@ -1673,14 +1686,16 @@ local function ApplyAll()
   end
 end
 
--- A gaps-only setup has no changes for other units, groups or resources
--- to replay on leaving combat. Revisit only affected HP surfaces.
+-- With gaps alone, revisit only affected HP surfaces when leaving combat.
 local function ApplyDeferredSurfaces()
   if Kit.IsEnabled() or not IsEnabled() then return ApplyAll() end
   if MSUF.Util.InCombat() then DeferApply() return end
   MSUF.__msufRoundedPending = nil
   ForEachUnitFrame(function(f)
-    if f._msufHealthGap or Kit.HealthGapPath(f) then ApplyToUnitFrame(f) end
+    if not IsGroupFrame(f) and (f._msufHealthGap or Kit.HealthGapPath(f)) then ApplyToUnitFrame(f) end
+  end)
+  ForEachGroupFrame(function(f, kind)
+    if f._msufHealthGap or Kit.HealthGapPath(f) then ApplyToGroupFrame(f, kind) end
   end)
 end
 
@@ -1738,7 +1753,7 @@ local function HookOnce()
   end)
   ExportPublic("MSUF_RoundedUF_OnPowerBorderChanged", function(frame)
     if not frame then return false end
-    ApplyToUnitFrame(frame)
+    if IsGroupFrame(frame) then ApplyToGroupFrame(frame) else ApplyToUnitFrame(frame) end
     return true
   end)
   ExportPublic("MSUF_RoundedUF_PrepareDispelOverlay", function(frame, region, owner)
@@ -1860,7 +1875,14 @@ function Kit.RefreshHealthDivisions(unit)
   SetRoundedCallbacksActive(enabled)
   roundedSurfaceActive = enabled
   ExportPublic("MSUF_RoundedUF_Active", enabled and true or nil)
-  MSUF.TextureLayer.Refresh(unit)
+  if unit and unit:sub(1, 3) == "gf_" then
+    local scope = unit:sub(4)
+    ForEachGroupFrame(function(f, kind)
+      if ResolveGroupKind(f, kind) == scope then ApplyToGroupFrame(f, scope) end
+    end)
+  else
+    MSUF.TextureLayer.Refresh(unit)
+  end
   RefreshFrozenDispelOverlayMasks()
   if not enabled then MSUF.__msufRoundedEventFrame:UnregisterEvent("PLAYER_REGEN_ENABLED") end
 end
@@ -1991,7 +2013,7 @@ RoundedDecorator.Visuals.healthFx = RoundedDecorator.Visuals.barGloss
 -- Synthetic preview frames only: apply the active shape, or release a reused frame's leftover shape.
 RoundedDecorator.ApplyGroupScene = function(frame, kind)
   if not frame then return end
-  if roundedSurfaceActive then
+  if roundedSurfaceActive or Kit.HealthGapPath(frame) then
     if IsCombatLocked() then
       DeferApply()
       return

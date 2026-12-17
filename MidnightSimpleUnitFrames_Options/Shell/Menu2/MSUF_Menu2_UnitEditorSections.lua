@@ -225,7 +225,7 @@ local common = {
     ["Name and texts"] = "nameFontSize nameTextAnchor nameClassColor shortening.format max.length",
     ["Text settings"] = "outline fontTextAlpha textBackdrop fontMonochrome",
     Portrait = "portraitRender portraitPlacement portraitMode portraitShape portraitSizeMode portraitSizeOverride portraitWidth portraitHeight",
-    Power = "powerBarDetached powerBarHeight playerPowerSource embedPowerBarIntoHealth",
+    Power = "powerFillDirection powerBarDetached powerBarHeight playerPowerSource embedPowerBarIntoHealth",
     ["Class resource"] = "classPowerHeight classPowerWidthMode classPowerWidth classPowerAnchorToCooldown classPowerShape classPowerTexture"
         .. " classPowerShowText classPowerHideOOC",
     ["Alt mana bar"] = "altManaHeight altManaWidthMode altManaWidth altManaTextAnchor",
@@ -291,7 +291,8 @@ local layerGradient = { { head = "gradientenabled", rows = "gradient_direction.u
 local blocks = {
     Castbar = { { title = "Colors", head = "playerCastbarOverrideEnabled", rows = "playerCastbarOverrideMode playerCastbarOverrideB" } },
     Health = {
-        { title = "Color and fill", rows = "healthColorMode healthBarColor healthBarTexture verticalFillBars slantedBarDirection healthTenths" },
+        { title = "Color and fill", rows = "healthColorMode healthBarColor healthBarTexture healthBarBackgroundTexture"
+            .. " verticalFillBars slantedBarDirection healthTenths" },
         { title = "Health change", rows = "healthLossStyle healthGainStyle healthEdgeStyle" },
         { title = "Gradient and gloss", head = "enableGradient", promote = true,
             rows = "gradientStrength gradientDirUp gradientDirLeft gradientDirRight gradientDirDown" },
@@ -301,6 +302,8 @@ local blocks = {
         { title = "All frames", rows = "hlOverride" },
     },
     Power = {
+        { title = "How it fills", rows = "powerFillDirection powerSmoothFill powerChunkedFill powerTenths" },
+        { title = "Texture", rows = "powerBarTexture powerBarBgTexture" },
         { head = "powerBarDetached", rows = "" },
         { title = "Detached bar size", under = true, rows = "detachedPowerBarShape detachedPowerBarSyncClassPower"
             .. " detachedPowerBarAnchorToClassPower detachedPowerBarWidthMode detachedPowerBarWidth detachedPowerBarHeight"

@@ -49,6 +49,7 @@ local function PowerBar(group)
     return conf.powerBarEnabled ~= false and (tonumber(conf.powerHeight) or 1) > 0
 end
 local function PowerOn(scope) return PowerBar(scope:sub(4)) end
+Specs.GroupPowerOn = PowerOn
 local PowerDetachedOn = Flag("powerBarDetached", false)
 local function PowerAttached(scope) return PowerOn(scope) and not PowerDetachedOn(scope) end
 local function PowerDetached(scope) return PowerOn(scope) and PowerDetachedOn(scope) end
@@ -70,7 +71,7 @@ local PLAIN = {
     { "toggle", "showPlayer", true, "Show player", domain = "rebuild" },
     { "toggle", "showSolo", false, "Show while solo", domain = "rebuild" },
     { "toggle", "hideInHousing", false, "Hide in Housing", domain = "visual" },
-    { "toggle", "reverseFill", false, "Reverse fill direction", domain = "visual" },
+    { "toggle", "powerTenths", false, "10 power segments", domain = "visual", enabled = PowerOn, needs = "Show power bar" },
     { "toggle", "hideInClientScene", true, "Hide during client scene", domain = "visual" },
     { "toggle", "clickCastEnabled", true, "Click casting / Clique", domain = "rebuild" },
     { "switch", "hideOfflineEnabled", false, "Offline Members", domain = "visual" },

@@ -585,10 +585,14 @@ local function ApplyShapeMedia(frame, power, texture)
     bar._msufPowerShapeActive = true
     bar._msufGlossMaskPath = media.fill
     if bar.SetOrientation then
-      local orientation = media.vertical and "VERTICAL" or "HORIZONTAL"
+      -- Preserve a shape's native axis until the user picks a power direction.
+      local vertical = media.vertical
+      if power.fillOverride then vertical = power.vertical end
+      local orientation = vertical and "VERTICAL" or "HORIZONTAL"
       if bar._msufPowerOrientation ~= orientation then
         bar:SetOrientation(orientation)
         bar._msufPowerOrientation = orientation
+        bar._msufReverseFill = nil
       end
     end
     local edge = bar._msufDetachedShapeEdge
@@ -621,10 +625,6 @@ local function ApplyShapeMedia(frame, power, texture)
 
   bar._msufPowerShapeActive = nil
   bar._msufGlossMaskPath = nil
-  if bar.SetOrientation and bar._msufPowerOrientation ~= "HORIZONTAL" then
-    bar:SetOrientation("HORIZONTAL")
-    bar._msufPowerOrientation = "HORIZONTAL"
-  end
   local edge = bar._msufDetachedShapeEdge
   if edge then SetRegionShown(edge, false) end
   return texture or WHITE
@@ -1013,9 +1013,7 @@ function Power.Apply(frame, spec, sample)
     Power.LayoutInline(frame, bar, power, h)
   end
   local trail = ApplyPowerMedia(frame, bar, power, spec, detached)
-  -- Native fill axis for the inline/embedded bar. ApplyShapeMedia owns
-  -- _msufPowerOrientation for detached shapes (ORB forces VERTICAL, others
-  -- HORIZONTAL); only override the non-shape bar so shapes keep their axis.
+  -- ApplyShapeMedia already set the axis for detached shapes.
   if bar.SetOrientation and bar._msufPowerShapeActive ~= true then
     local orientation = power.vertical == true and "VERTICAL" or "HORIZONTAL"
     if bar._msufPowerOrientation ~= orientation then
@@ -1036,6 +1034,9 @@ function Power.Apply(frame, spec, sample)
         snapshot._msufReverseFill = nil
       end
     end
+  end
+  if spec and spec.scope == "group" and (power.powerTenths or bar._msufTenths) then
+    MSUF.TextureLayer.PaintGroupTenths(frame, bar, power.powerTenths, bar._msufPowerOrientation == "VERTICAL")
   end
   if bar.SetReverseFill then
     local reverse = power.reverse == true

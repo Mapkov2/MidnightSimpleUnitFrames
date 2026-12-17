@@ -205,7 +205,13 @@ local function Set(kind, key, value, mode)
             and (conf.barTextureOverride ~= true or conf.hlOverride ~= true)
         if conf[key] == value and not activatesTextureOverride then return false end
         if key == "showSolo" then SoloPosition(conf, value) end
-        if key == "roleIcon" then SetRoleIcon(conf, value) else conf[key] = value end
+        if key == "roleIcon" then
+            SetRoleIcon(conf, value)
+        elseif key == "powerTenths" or key == "statusConsumptionText" then
+            conf[key] = M.ControlSchema.ProjectedValue(conf, key, value == true, value, conf[key] ~= nil)
+        else
+            conf[key] = value
+        end
         if activatesTextureOverride then
             conf.barTextureOverride = true
             conf.hlOverride = true
@@ -353,7 +359,7 @@ local GROUP_AURA_STYLE_LANE_KEYS = {
 local GF_COPY_CATEGORIES = {
     { key = "general", label = "Size and layout", keys = WL [[showPlayer showSolo clickCastEnabled width height spacing growth
             groupFilter sortMode sortByRole roleOrder playerFirstInRole sortRolesAcrossRaid sortAlphabeticalWithinRole
-            sortClassPriority classOrder unitsPerColumn maxColumns maxFrames autoTanks preserveRaidGroups reverseFill
+            sortClassPriority classOrder unitsPerColumn maxColumns maxFrames autoTanks preserveRaidGroups
             smoothFill chunkedFill emberFill healFlash healthLossStyle healthGainStyle healthEdgeStyle
             frameBarShape slantedBarDirection hideInClientScene hideInHousing
             hideOfflineEnabled hideOfflineInCombat hideOfflineDelay frameScaleEnabled frameScaleMode frameScaleManual
@@ -379,6 +385,7 @@ local GF_COPY_CATEGORIES = {
             buffCoverageX buffCoverageY buffCoverageLayer]] },
     { key = "health", label = "Health and bars", colors = GF_BAR_COLOR_KEYS, keys = WL [[barTextureOverride barTexture
             barBackgroundTexture barBgTexture powerBarTexture powerBarBgTexture opacityEnabled hpBarAlpha hpBgAlpha
+            reverseFill verticalFillBars healthTenths powerFillDirection powerTenths
             alphaExcludeTextPortrait alphaExcludePredictionBars
             powerBarEnabled powerHeight powerSmoothFill powerChunkedFill
             powerShowTank powerShowHealer powerShowDamager powerBarDetached powerBarBorderEnabled
@@ -570,11 +577,14 @@ end
 -- The master switch also governs fields outside Highlight. Copy only the selected values
 -- and express any difference in effective ownership as a per-field mark.
 local HEALTH_GATED = WL [[barOutlineTexture barOutlineClassColor barOutlineInside powerSmoothFill powerChunkedFill]]
+local GROUP_FILL = WL [[reverseFill verticalFillBars healthTenths powerFillDirection powerTenths]]
 local HIGHLIGHT_SKIP = M.KeySetFromWords [[
     hlOverride hpPowerTextOverride barStyle barTextureOverride barTexture barBackgroundTexture barBgTexture
+    powerBarTexture powerBarBgTexture
     frameBarShape slantedBarDirection barOutlineThickness highlightBorderThickness hlAggroSize
 ]]
 for _, key in ipairs(HEALTH_GATED) do HIGHLIGHT_SKIP[key] = true end
+for _, key in ipairs(GROUP_FILL) do HIGHLIGHT_SKIP[key] = true end
 local GF_BARS_GATED_COPY_EXTRA = WL [[
     absorbBarTexture healAbsorbBarTexture hlHoverSize hlAggroEnabled hlDispelEnabled
     powerGradientDirUp powerGradientDirDown powerGradientDirLeft powerGradientDirRight powerGradientDirection
@@ -867,6 +877,8 @@ local function CopyGroupSettings(srcKind, dstKind, scopes, db, settle)
         CopyGroupBarsGatedValues(srcConf, dstConf)
     end
     if scopes.health then
+        -- Group fill settings are direct fields. Nil also clears an old direction or division.
+        for _, key in ipairs(GROUP_FILL) do dstConf[key] = srcConf[key] end
         for _, key in ipairs(HEALTH_GATED) do CopyGated(srcConf, dstConf, key) end
         dstConf.opacityEnabled = srcConf.opacityEnabled
         dstConf.powerBarTexture, dstConf.powerBarBgTexture = srcConf.powerBarTexture, srcConf.powerBarBgTexture

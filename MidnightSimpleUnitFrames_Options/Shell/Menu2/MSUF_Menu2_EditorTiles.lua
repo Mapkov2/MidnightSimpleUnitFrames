@@ -176,13 +176,14 @@ local function ChoiceFace(opts)
         function widget:SetValue(value)
             -- The sample can change while the choice stays put. Repaint only the selection surfaces that changed.
             local first = self.value == nil
-            local inherited = opts.link and Key(value) == "global" and MSUF.UF.Config.GetSettingsCache().barMode
+            local cache = opts.link and MSUF.UF.Config.GetSettingsCache()
+            local inherited = cache and Key(value) == "global" and cache.barMode
             self.value = value
             for _, tile in ipairs(self.buttons) do
                 local active = tile._msuf2Value == value
                 if inherited and not tile._msuf2IsLink then active = Key(tile._msuf2Value) == inherited end
                 if first or tile._msuf2Active ~= active then tile:SetActive(active) end
-                if opts.paint and not tile._msuf2IsLink then opts.paint(tile, tile._msuf2Value, self) end
+                if opts.paint and not tile._msuf2IsLink then opts.paint(tile, tile._msuf2Value, self, cache) end
             end
         end
         -- Two columns of tiles (opts.cols) below the optional link.
@@ -483,11 +484,7 @@ local function ModeOf(setting)
     if setting.kind == "color" then return "unified" end
 end
 local function SharedMode() return MSUF.UF.Config.GetSettingsCache().barMode end
-local function SampleBars(tile)
-    if tile.sample then return tile.sample end
-    local s = { fill = Texture(tile), rest = Texture(tile), low = Texture(tile), high = Texture(tile) }
-    s.fill:SetPoint("TOPLEFT", tile, "TOPLEFT", Space.sm, -Space.sm)
-    s.fill:SetPoint("BOTTOMRIGHT", tile, "TOPRIGHT", -Space.sm, -Space.sm - ART_H)
+local function AnchorBarLayers(s)
     s.rest:SetPoint("TOPRIGHT", s.fill, "TOPRIGHT")
     s.rest:SetPoint("BOTTOMRIGHT", s.fill, "BOTTOMRIGHT")
     s.rest:SetPoint("LEFT", s.fill, "RIGHT", -18, 0)
@@ -495,6 +492,13 @@ local function SampleBars(tile)
     s.low:SetPoint("BOTTOMRIGHT", s.fill, "BOTTOM")
     s.high:SetPoint("TOPLEFT", s.fill, "TOP")
     s.high:SetPoint("BOTTOMRIGHT", s.fill, "BOTTOMRIGHT")
+end
+local function SampleBars(tile)
+    if tile.sample then return tile.sample end
+    local s = { fill = Texture(tile), rest = Texture(tile), low = Texture(tile), high = Texture(tile) }
+    s.fill:SetPoint("TOPLEFT", tile, "TOPLEFT", Space.sm, -Space.sm)
+    s.fill:SetPoint("BOTTOMRIGHT", tile, "TOPRIGHT", -Space.sm, -Space.sm - ART_H)
+    AnchorBarLayers(s)
     tile.sample = s
     return s
 end
@@ -511,10 +515,11 @@ local function GroupRGB(conf, mode, cache)
 end
 -- A gradient stop: the group's own channel, else the shared one.
 local function Stop(conf, cache, key) return conf and tonumber(conf[key]) or cache[key] end
-local function PaintMode(tile, value, widget)
+local function PaintMode(tile, value, widget, cache)
+    cache = cache or MSUF.UF.Config.GetSettingsCache()
     local mode = Lower(value)
-    if mode == "global" then mode = SharedMode() end
-    local s, cache = SampleBars(tile), MSUF.UF.Config.GetSettingsCache()
+    if mode == "global" then mode = cache.barMode end
+    local s = SampleBars(tile)
     local holder = widget and widget._msuf2TileHolder
     local conf = holder and holder.ui.mod.id == "groupframes" and MSUF_DB and MSUF_DB["gf_" .. tostring(holder.ui.scope)] or nil
     local gradient = mode == "gradient"
@@ -605,8 +610,7 @@ function STYLES.color(holder, settings, width)
         local current = mode and mode.widget and Lower(mode.widget:GetValue())
         if current == nil or current == "global" then current = SharedMode() end
         for _, entry in ipairs(colors) do entry.frame:SetShown(entry.mode == current or entry.mode == "group" and GROUP_COLOR_MODES[current] or false) end
-        -- The sample of One color follows the swatch.
-        if mode and mode.widget then mode.widget:SetValue(mode.widget:GetValue()) end
+        -- The binding paints the mode tiles. Each swatch repaints its own sample through its color mirror.
     end
     function holder:Layout()
         local y = 0
@@ -628,34 +632,33 @@ local function FieldBars(field)
     for _, key in ipairs({ "fill", "rest", "low", "high" }) do s[key] = field:CreateTexture(nil, "ARTWORK", nil, 1) end
     s.fill:SetPoint("TOPLEFT", field, "TOPLEFT", 3, -3)
     s.fill:SetPoint("BOTTOMRIGHT", field, "BOTTOMRIGHT", -26, 3)
-    s.rest:SetPoint("TOPRIGHT", s.fill, "TOPRIGHT")
-    s.rest:SetPoint("BOTTOMRIGHT", s.fill, "BOTTOMRIGHT")
-    s.rest:SetPoint("LEFT", s.fill, "RIGHT", -18, 0)
-    s.low:SetPoint("TOPLEFT", s.fill, "TOPLEFT")
-    s.low:SetPoint("BOTTOMRIGHT", s.fill, "BOTTOM")
-    s.high:SetPoint("TOPLEFT", s.fill, "TOP")
-    s.high:SetPoint("BOTTOMRIGHT", s.fill, "BOTTOMRIGHT")
+    AnchorBarLayers(s)
     field._msuf2TileBars, field.sample = s, s
     return s
 end
 -- The frame's health texture (its own, else the one compiled for it) in its color mode, read from the saved values: compiling the
 -- frame here would cost a cold open a whole config refresh. The field keeps its text alone while no texture is known.
-local function PaintTextureField(ui, field)
-    local conf, specs = M.EnsureDB()[ui.scope], MSUF.UF.Config.specs
+local function PaintTextureField(holder, field)
+    local ui = holder.ui
+    local group = ui.mod.id == "groupframes"
+    local conf, specs = M.EnsureDB()[group and "gf_" .. ui.scope or ui.scope], MSUF.UF.Config.specs
     local spec = specs and (specs[ui.scope] or specs[ui.scope .. "1"])
     local key = conf and conf.healthBarTexture
-    local texture = key and key ~= "" and MSUF.Media.ResolveTextureCandidate(key) or spec and spec.health and spec.health.texture
+    local texture = group and MSUF.GF.ResolveBarTexture(ui.scope)
+        or key and key ~= "" and MSUF.Media.ResolveTextureCandidate(key) or spec and spec.health and spec.health.texture
     if not texture then return end
     local s = FieldBars(field)
     if field._msuf2BarTexture ~= texture then
         field._msuf2BarTexture = texture
         for _, tex in pairs(s) do tex:SetTexture(texture) end
     end
-    local mode = Lower(conf and conf.healthColorMode) or "global"
-    PaintMode(field, mode)
+    local mode = Lower(conf and (group and conf.gfBarMode or conf.healthColorMode)) or "global"
+    field._msuf2TileHolder = holder
+    local cache = MSUF.UF.Config.GetSettingsCache()
+    PaintMode(field, mode, field, cache)
     -- A frame's own One color, as the frame draws it (UF Config's OwnHealthColor).
-    local unified = mode == "unified" or mode == "global" and SharedMode() == "unified"
-    if unified and type(conf.healthBarColorR) == "number" and type(conf.healthBarColorG) == "number" and type(conf.healthBarColorB) == "number" then
+    local unified = mode == "unified" or mode == "global" and cache.barMode == "unified"
+    if unified and conf and type(conf.healthBarColorR) == "number" and type(conf.healthBarColorG) == "number" and type(conf.healthBarColorB) == "number" then
         s.fill:SetVertexColor(conf.healthBarColorR, conf.healthBarColorG, conf.healthBarColorB, 1)
     end
     -- Its own small sample at the left would stand on the bar.
@@ -679,7 +682,10 @@ local function TextureFace(row, kind, label, traits, width, invoke, Active)
     row:SetHeight(TEXTURE_FIELD_H + 2 * PAD)
     return field
 end
-local function IsTexture(setting) return setting.kind == "dropdown" and (setting.savedKey or ""):find("Texture$") ~= nil end
+local function IsTexture(setting)
+    local field = setting.savedKey and setting.savedKey:match("([^.]+)$")
+    return setting.kind == "dropdown" and (field == "healthBarTexture" or field == "barTexture" and setting.page ~= "gf_priority")
+end
 function STYLES.texture(holder, settings, width)
     holder.rest = {}
     for _, setting in ipairs(settings) do holder.rest[#holder.rest + 1] = Add(holder, setting, width, IsTexture(setting) and TextureFace or nil) end
@@ -687,7 +693,7 @@ function STYLES.texture(holder, settings, width)
         for _, entry in ipairs(self.rest) do
             local field = entry.widget
             if IsTexture(entry.setting) and field and field._msuf2Label then
-                PaintTextureField(self.ui, field)
+                PaintTextureField(self, field)
             end
         end
     end

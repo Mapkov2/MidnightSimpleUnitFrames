@@ -248,7 +248,8 @@ if not ui.homes then
 Expect(Tokens("Health", "basics"),
     "healthColorMode healthBarTexture verticalFillBars healthLossStyle enableGradient:head gradientStrength:row gradientDir:row", "Health Basics")
 Expect(Tokens("Health", "all"),
-    "== Color and fill healthColorMode healthBarColor healthBarTexture verticalFillBars slantedBarDirection healthTenths == Health change healthLossStyle"
+    "== Color and fill healthColorMode healthBarColor healthBarTexture healthBarBackgroundTexture verticalFillBars"
+    .. " slantedBarDirection healthTenths == Health change healthLossStyle"
     .. " healthGainStyle healthEdgeStyle == Gradient and gloss enableGradient:head gradientStrength:row gradientDir:row"
     .. " healthGlossEnabled:head healthGlossStrength:row == Maximum-health loss tempMaxHealthEnabled:head tempMaxHealthTexture:row"
     .. " tempMaxHealthOpacity:row tempMaxHealthBackgroundOpacity:row tempMaxHealthColor:row == All frames hlOverride", "Health All settings")
@@ -300,7 +301,7 @@ if ui.homes then
     local health = Flat(View("Health"))
     -- The off note has a permanent slot after the shared color link, including while Opacity is on.
     local tiles = "== Health bar//Color [tiles:Health bar//Color:1] [route:Health] [actions:Opacity]"
-        .. " == Health bar//Texture [tiles:Health bar//Texture:1]"
+        .. " == Health bar//Texture [tiles:Health bar//Texture:2]"
     assert(health:sub(1, #tiles) == tiles, "health color and texture order: " .. health)
     local expected = "== Health bar//Fill direction and segments verticalFillBars slantedBarDirection healthTenths"
         .. " == Health bar//Health change healthLossStyle healthGainStyle healthEdgeStyle"

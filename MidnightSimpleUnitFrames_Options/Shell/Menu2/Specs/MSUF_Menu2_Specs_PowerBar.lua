@@ -52,6 +52,7 @@ end
 
 -- The gates the page's Gates stage applies: the Show switch, the detach switch, and the detached shape.
 local function PowerOn(unit) return M.UnitPage.ReadBool(unit, "showPowerBar", true) end
+Specs.UnitPowerOn = PowerOn
 local function DetachedOn(unit) return PowerOn(unit) and M.UnitPage.ReadBool(unit, "powerBarDetached", false) end
 local function Orb(unit) return unit == "player" and DetachedShape(unit) == "ORB" end
 -- The source is shared by all detached bars. A unit's width slider must never switch it implicitly.

@@ -218,6 +218,7 @@ local function LayoutBackgroundFill(backgroundBar, bar, owner, missing, orientat
   if backgroundBar.SetOrientation and backgroundBar._msufOrientation ~= orientation then
     backgroundBar:SetOrientation(orientation)
     backgroundBar._msufOrientation = orientation
+    backgroundBar._msufReverseFill = nil
   end
   if missing then reverse = not reverse end
   if backgroundBar.SetReverseFill and backgroundBar._msufReverseFill ~= reverse then
@@ -478,6 +479,9 @@ function Health.Apply(frame, spec)
         snapshot._msufLossBlendMode = "BLEND"
       end
     end
+  end
+  if frame._msufIsGroupFrame and (h and h.healthTenths == true or frame.hpBar._msufTenths) then
+    MSUF.TextureLayer.PaintGroupTenths(frame, frame.hpBar, h and h.healthTenths == true, h and h.vertical)
   end
   ApplyLossTrailVisuals(trail, frame.hpBar, texture, h)
   ApplyHealthBackgroundFillMode(frame, h)

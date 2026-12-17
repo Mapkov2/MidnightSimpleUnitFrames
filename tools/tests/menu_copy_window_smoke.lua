@@ -512,6 +512,15 @@ do
     Check(raid.barBackgroundTexture == "Flat" and M.GlobalPage.GroupEntryOwnsTextures(raid, "barBackgroundTexture")
         and not M.GlobalPage.GroupEntryOwnsTextures(raid, "barTexture"), "Group copy lost the background override")
     Restore(base)
+    party.reverseFill, party.verticalFillBars, party.healthTenths, party.powerFillDirection, party.powerTenths = true, true, nil, nil, nil
+    raid.reverseFill, raid.verticalFillBars, raid.healthTenths, raid.powerFillDirection, raid.powerTenths = false, false, true, "tb", true
+    Copy("party", "raid", Only("highlight"))
+    Check(not raid.reverseFill and not raid.verticalFillBars and raid.healthTenths and raid.powerFillDirection == "tb" and raid.powerTenths,
+        "Highlight changed group fill")
+    Copy("party", "raid", Only("bars"))
+    Check(raid.reverseFill and raid.verticalFillBars and raid.healthTenths == nil and raid.powerFillDirection == nil and raid.powerTenths == nil,
+        "Group bar copy left an old fill override")
+    Restore(base)
     local directions = { powerGradientDirUp = true, powerGradientDirDown = false, powerGradientDirLeft = false,
         powerGradientDirRight = false, powerGradientDirection = "UP" }
     party.barStyle, party.hlOverride, party.enablePowerGradient = { enablePowerGradient = true }, false, true

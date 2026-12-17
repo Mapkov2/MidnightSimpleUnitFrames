@@ -1536,6 +1536,17 @@
       ]
     },
     {
+      "test": "tools/tests/menu_bar_directions_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/menu_editor_anchor_fields_smoke.lua",
       "phase": "menu",
       "clients": [

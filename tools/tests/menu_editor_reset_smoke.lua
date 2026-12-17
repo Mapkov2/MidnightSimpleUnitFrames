@@ -308,19 +308,19 @@ local function Label(part, key)
     error("no row for " .. key)
 end
 -- A switch and two sliders the factory profile holds, and a switch it leaves absent (the reset clears that key again).
-local FIELDS = { "reverseFill", "maxColumns", "spacing", "centerSolo" }
+local FIELDS = { "clickCastEnabled", "maxColumns", "spacing", "centerSolo" }
 local function Edit(group)
     local conf, base = db[group], factory[group]
-    conf.reverseFill, conf.maxColumns, conf.spacing, conf.centerSolo = not base.reverseFill, base.maxColumns + 1, base.spacing + 3, true
+    conf.clickCastEnabled, conf.maxColumns, conf.spacing, conf.centerSolo = not base.clickCastEnabled, base.maxColumns + 1, base.spacing + 3, true
 end
 local function Edited(group)
     local conf, base = db[group], factory[group]
-    return conf.reverseFill ~= base.reverseFill and conf.maxColumns ~= base.maxColumns and conf.spacing ~= base.spacing
+    return conf.clickCastEnabled ~= base.clickCastEnabled and conf.maxColumns ~= base.maxColumns and conf.spacing ~= base.spacing
         and conf.centerSolo == true
 end
 local function Pristine(group)
     local conf, base = db[group], factory[group]
-    return conf.reverseFill == base.reverseFill and conf.maxColumns == base.maxColumns and conf.spacing == base.spacing
+    return conf.clickCastEnabled == base.clickCastEnabled and conf.maxColumns == base.maxColumns and conf.spacing == base.spacing
         and not conf.centerSolo
 end
 assert(Group.Count(gui, whole) == 0 and Pristine("gf_party"), "a pristine group part counts a change")
