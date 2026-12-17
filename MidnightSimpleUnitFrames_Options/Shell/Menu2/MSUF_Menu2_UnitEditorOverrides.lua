@@ -76,6 +76,8 @@ function Overrides.Decorate(parts, scope)
             for _, family in ipairs(families) do
                 if setting.control == family.control then
                     MarkLegacyMaster(setting, family)
+                    -- The master must stay above the reset links it reveals in the group name color section.
+                    if isGroup and part.key == "Name" and family == families[1] then setting.basicRank = 0 end
                     break
                 end
             end

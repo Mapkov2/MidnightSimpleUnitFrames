@@ -58,6 +58,17 @@ local function TileHolder(prefix)
     end
 end
 local checked = 0
+-- A color can show a reset link after the saved style is enabled. Keep the switch above both changing rows.
+do
+    local master, player, npc
+    for index, row in ipairs(Homes.Settings(ui, assert(ui.homes.byKey.Name))) do
+        local id = row.setting.control
+        if id == "menu2.opt.fonts.global.scope.override.enabled" then master = index end
+        if id == "menu2.opt.fonts.global.colors.player.name" then player = index end
+        if id == "menu2.opt.fonts.global.colors.npc.name" then npc = index end
+    end
+    assert(master and player and npc and master < player and master < npc, "the text style switch moves when a name color gains a reset link")
+end
 -- Shown up the parent chain (the world's IsVisible can miss a hidden parent).
 local function Visible(frame)
     while frame do
