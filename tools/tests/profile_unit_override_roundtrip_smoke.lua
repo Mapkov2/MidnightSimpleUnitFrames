@@ -9,6 +9,10 @@ end
 
 local source, destination = Login({}), Login({})
 local db = source.env.MSUF_DB
+for _, key in ipairs({ "gcdBarColorEnabled", "gcdBarColor" }) do
+    assert(source.core.ProfileFields.GeneralSyncOwner(key) == "castbars", "GCD castbar sync lost " .. key)
+    assert(source.core.ProfileFields.GeneralKeyInKind(key, "colors"), "GCD color export lost " .. key)
+end
 local fadeScopes = { "player", "target", "targettarget", "focustarget", "focus", "pet", "pettarget", "boss", "arena" }
 local featureDefaults = { castbarFadeEnabled = false, castbarPlayerShowSpellRank = false, castbarPlayerShowTargetName = false,
     castbarPlayerTargetNamePosition = "BELOW", castbarPlayerTargetNameFontSize = 10, castbarPlayerTargetNameAlign = "RIGHT",

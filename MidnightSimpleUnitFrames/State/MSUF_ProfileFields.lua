@@ -73,7 +73,7 @@ DeclareGeneral("auraColors", "aurasOwnBuffHighlightColor aurasOwnDebuffHighlight
 -- the custom channels the colour API (Runtime/MSUF_Colors.lua) stores.
 DeclareGeneral("castbarColors", [[
     castbarLatencyR castbarLatencyG castbarLatencyB castbarLatencyA
-    focusCastbarOverrideEnabled focusCastbarOverrideColor
+    focusCastbarOverrideEnabled focusCastbarOverrideColor gcdBarColorEnabled gcdBarColor
     castbarInterruptColor castbarInterruptibleColor castbarNonInterruptibleColor empowerColorStages
     playerCastbarOverrideEnabled playerCastbarOverrideMode playerCastbarOverrideR playerCastbarOverrideG
     playerCastbarOverrideB castbarInterruptibleR castbarInterruptibleG castbarInterruptibleB
