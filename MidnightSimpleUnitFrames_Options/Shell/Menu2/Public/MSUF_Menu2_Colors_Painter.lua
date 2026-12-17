@@ -360,7 +360,7 @@ local function ResolveCategoryAnchors(unitBoxes, groupBox, categoryKey, result)
         then changed = true end
         spec.anchor, spec.sectionId, spec.label = anchor, sectionId, label
         spec.priority, spec.ownerLabel = priority, ownerLabel
-        spec.frame, spec.suffix = frame, suffix
+        spec.frame, spec.suffix, spec.textMode = frame, suffix, nil
     end
     local function Finish()
         if #result ~= count then changed = true end
@@ -368,9 +368,13 @@ local function ResolveCategoryAnchors(unitBoxes, groupBox, categoryKey, result)
         return result, changed
     end
     -- One text target per named element of a preview mock, in order.
-    local function AddTexts(mock, label, priority, ...)
+    local function AddTexts(mock, label, priority, mode, ...)
         for i = 1, select("#", ...) do
-            Add(mock and mock[(select(i, ...))], "colors_font", label, priority, "Default font color")
+            local anchor = mock and mock[(select(i, ...))]
+            if anchor then
+                Add(anchor, "colors_font", label, priority, "Default font color")
+                result[count].textMode = mode
+            end
         end
     end
     if categoryKey == "group" then
@@ -382,9 +386,9 @@ local function ResolveCategoryAnchors(unitBoxes, groupBox, categoryKey, result)
         Add(groupMock and FillAnchor(groupMock._healPred), "colors_bar_colors", "Positive Heal Prediction", 40, "Positive Heal Prediction")
         Add(groupMock and FillAnchor(groupMock._absorb), "colors_bar_colors", "Absorb Overlay", 50, "Absorb Bar Color")
         Add(groupMock and FillAnchor(groupMock._healAbsorb), "colors_bar_colors", "Heal-Absorb (Negative)", 60, "Heal-Absorb / Negative Heal")
-        AddTexts(groupMock, "Name text color", 80, "_nameFS")
-        AddTexts(groupMock, "Health text color", 90, "_hpLeftFS", "_hpCenterFS", "_hpRightFS")
-        AddTexts(groupMock, "Power text color", 90, "_powerLeftFS", "_powerCenterFS", "_powerRightFS")
+        AddTexts(groupMock, "Name text color", 80, "player", "_nameFS")
+        AddTexts(groupMock, "Health text color", 90, "health", "_hpLeftFS", "_hpCenterFS", "_hpRightFS")
+        AddTexts(groupMock, "Power text color", 90, "power", "_powerLeftFS", "_powerCenterFS", "_powerRightFS")
         return Finish()
     end
     for i = 1, #unitBoxes do
@@ -409,12 +413,13 @@ local function ResolveCategoryAnchors(unitBoxes, groupBox, categoryKey, result)
                 Add(mock.powerBG or mock.power, "colors_power", LabelFor("Power Bar Colors"), 20, "Color")
                 Add(mock.detachedPower, "colors_power", LabelFor("Detached Power Bar Colors"), 25, "Color")
                 Add(mock.portrait, "colors_portrait", LabelFor("Portrait Colors"), 30, "Border custom color", mock._body)
-                Add(mock.healPred, "colors_bar_colors", LabelFor("Positive Heal Prediction"), 40, "Positive Heal Prediction")
-                Add(mock.absorb, "colors_bar_colors", LabelFor("Absorb Overlay"), 50, "Absorb Bar Color")
-                Add(mock.healAbsorb, "colors_bar_colors", LabelFor("Heal-Absorb (Negative)"), 60, "Heal-Absorb / Negative Heal")
-                AddTexts(mock, LabelFor("Name text color"), 80, "nameText", "raidGroupNameText", "totInlineText")
-                AddTexts(mock, LabelFor("Health text color"), 90, "hpTextLeft", "hpTextCenter", "hpText", "hpTextPct")
-                AddTexts(mock, LabelFor("Power text color"), 90, "powerTextLeft", "powerTextCenter", "powerText", "powerTextPct")
+                Add(FillAnchor(mock.healPred), "colors_bar_colors", LabelFor("Positive Heal Prediction"), 40, "Positive Heal Prediction")
+                Add(FillAnchor(mock.absorb), "colors_bar_colors", LabelFor("Absorb Overlay"), 50, "Absorb Bar Color")
+                Add(FillAnchor(mock.healAbsorb), "colors_bar_colors", LabelFor("Heal-Absorb (Negative)"), 60, "Heal-Absorb / Negative Heal")
+                local nameMode = unitBox._msuf2ColorPainterUnitKey == "target" and "npc" or "player"
+                AddTexts(mock, LabelFor("Name text color"), 80, nameMode, "nameText", "raidGroupNameText", "totInlineText")
+                AddTexts(mock, LabelFor("Health text color"), 90, "health", "hpTextLeft", "hpTextCenter", "hpText", "hpTextPct")
+                AddTexts(mock, LabelFor("Power text color"), 90, "power", "powerTextLeft", "powerTextCenter", "powerText", "powerTextPct")
             elseif categoryKey == "cast" then
                 Add(mock.cast, "colors_castbar", LabelFor("Castbar Colors"), 30, "Interruptible cast color")
                 local cast = unitBox._castScene and unitBox._castScene:Frame()
@@ -493,6 +498,7 @@ local function PaintClick(button)
     local secret = MSUF.Util and MSUF.Util.IsSecret
     if (secret and (secret(x) or secret(y))) or not x or not y then return end
     local hits, first, details = {}, nil, {}
+    local textHit, textCount = nil, 0
     local H = M.PreviewHelpers
     for _, target in ipairs(picker.targets) do
         local region = target._paintAnchor
@@ -500,6 +506,9 @@ local function PaintClick(button)
         if l and target:IsVisible() and x >= l and x <= r and y >= b and y <= t
             and (region:GetObjectType() ~= "FontString" or H.TextAt(region, x, y)) then
             hits[#hits + 1] = target
+            if target._paintSpec.textMode then
+                textHit, textCount = target, textCount + 1
+            end
             details[target] = ColorDetail(target._paintSpec, x, y, l, b, r, t)
             if target == button or not first or first ~= button and first:GetFrameLevel() < target:GetFrameLevel() then
                 first = target
@@ -516,6 +525,9 @@ local function PaintClick(button)
         target._paintOpen(castColor, details[target])
     end
     local function Label(target) return details[target] and details[target].label or target._label end
+    -- A single visible text label owns its ink. Keep the chooser for two
+    -- overlapping labels, painting from a palette, and other kinds of layers.
+    if textCount == 1 and not brush then return Open(textHit) end
     if #hits > 1 and H.PickPreviewOverlap(picker, first, hits, Label, Open) then return end
     Open(first)
 end
@@ -634,7 +646,11 @@ function PainterBuild.Selector(state)
         getValue = Current,
         setValue = function(value)
             local ShowCategory = state.ShowCategory
-            if ShowCategory then ShowCategory(value) end
+            if ShowCategory then
+                local changed = value ~= Current()
+                ShowCategory(value)
+                if changed and M.scrollFrame then T.ScrollToTop(M.scrollFrame) end
+            end
         end,
     }
     local selectorMetrics = W.MeasureScopeOverrideBar and W.MeasureScopeOverrideBar(selectorValues, selectorOpts)
@@ -760,6 +776,7 @@ function PainterBuild.PreviewShell(state)
     state.section, state.fixedPreview, state.paletteSection, state.innerW = section, fixedPreview, paletteSection, innerW
     state.previewW, state.host, state.shield = previewW, host, shield
     state.RaiseZoomBars, state.CollectZoomBar = RaiseZoomBars, CollectZoomBar
+    state.SetZoomChromeShown = SetZoomChromeShown
     state.unitGap, state.unitPreviewW, state.unitBoxes = unitGap, unitPreviewW, unitBoxes
 end
 function PainterBuild.PreviewBoxes(state)
@@ -1161,11 +1178,23 @@ function PainterBuild.PaintTargets(state)
     local picker = { host = host }
     local targetAnchors, castTargets = {}, {}
     local targetCategory, targetLevel
-    local function FocusColorSection(sectionId)
+    local function FocusColorSection(sectionId, source)
         sectionId = sectionId or CATEGORY_SECTION[Current()]
         local target = EnsureSectionForPaint(sectionId)
         if target and type(W.FocusCollapsibleSection) == "function" then
-            return W.FocusCollapsibleSection(target, { persist = true, flash = true })
+            local spec = source and source._paintSpec
+            local row = spec and target.textModes and target.textModes[spec.textMode]
+            if not row then return W.FocusCollapsibleSection(target, { persist = true, flash = true }) end
+            return W.FocusCollapsibleSection(target, { persist = true, flash = false, onFocus = function()
+                if source._paintSpec ~= spec or not source:IsVisible() or not row:IsVisible() then return end
+                if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(source) then GameTooltip:Hide() end
+                state.SetZoomChromeShown(false)
+                T.PlayNeonFlash(source, "info", { beacon = true })
+                T.PlayNeonFlash(row, "info", { beacon = true })
+                if row:GetValue() == "DEFAULT" then
+                    T.PlayNeonFlash(target.textModes.default, "info", { beacon = true })
+                end
+            end })
         end
         return false
     end
@@ -1184,9 +1213,10 @@ function PainterBuild.PaintTargets(state)
         for i = 1, #anchors do
             local spec = anchors[i]
             local navigateTooltip = NAVIGATE_ONLY_SECTIONS[spec.sectionId or ""]
-            local target = AddClickTarget(host, spec.anchor, function(castColor, detail)
+            local target
+            target = AddClickTarget(host, spec.anchor, function(castColor, detail)
                 if navigateTooltip and not M.colorsBrushHex then
-                    FocusColorSection(spec.sectionId)
+                    FocusColorSection(spec.sectionId, target)
                     return
                 end
                 local ownerLabel = castPanel and spec.anchor == castPanel.mock.cast and castColor
@@ -1195,7 +1225,7 @@ function PainterBuild.PaintTargets(state)
                     FocusColorSection(paint.sectionId or CATEGORY_SECTION[category.key])
                 end
             end, function()
-                FocusColorSection(spec.sectionId or CATEGORY_SECTION[category.key])
+                FocusColorSection(spec.sectionId or CATEGORY_SECTION[category.key], target)
             end, spec.label or category.title, spec.priority, DelegateSurfaceScript,
             navigateTooltip and Tr(navigateTooltip) or nil,
             shield)

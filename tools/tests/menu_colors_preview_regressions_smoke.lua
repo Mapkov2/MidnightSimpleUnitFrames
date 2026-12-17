@@ -278,6 +278,7 @@ if mode == "resize" then
         return frame, data
     end
     local sample = w.env.MSUF_DB.player
+    sample.showName = true
     sample.portraitMode, sample.portraitBorderStyle, sample.portraitShape = "LEFT", "SOLID", "CIRCLE"
     sample.texLayer2Enabled, sample.texLayer2GradientEnabled = true, true
     assert(menu.Open("opt_colors") ~= false)
@@ -348,6 +349,38 @@ if mode == "resize" then
         Check(opened == label, label .. " expected, got " .. tostring(opened))
     end
     local mock = state.unitBoxes[1].mock
+    do
+        local flash, hits = menu.Theme.PlayNeonFlash, {}
+        menu.Theme.PlayNeonFlash = function(control) hits[control] = true end
+        local function SelectName(box, mode)
+            local target = Target(box.mock.nameText)
+            -- The bar underneath the name must not force a second click.
+            Rect(box.mock.hpBG or box.mock, 100, 100, 160, 60)
+            Rect(box.mock.nameText, 100, 110, 30, 20)
+            Rect(target, 100, 110, 30, 20)
+            x, y, hits, rows = 115, 120, {}, nil
+            MenuWorld.FireScript(target, "OnClick", "LeftButton")
+            Check(not rows, "a name click asked to choose the underlying bar")
+            w:RunTimers(500)
+            local modes = menu.cache.opt_colors.sections.colors_font.textModes
+            Check(modes and hits[target] and hits[modes[mode]], "no matching name mode for " .. mode)
+            Check(not hits[modes[mode == "npc" and "player" or "npc"]], "unrelated name mode highlighted")
+            Check((hits[modes.default] == true) == (modes[mode]:GetValue() == "DEFAULT"), "wrong default color link")
+            return modes.default
+        end
+        local color = SelectName(state.unitBoxes[1], "player")
+        SelectName(state.unitBoxes[2], "npc")
+        menu.Theme.PlayNeonFlash = flash
+        Check(not color._msuf2Swatch.M:IsShown() and #color._msuf2ThreeDotTextures == 3, "missing default font color dots")
+        MenuWorld.FireScript(color, "OnClick", "LeftButton")
+        Check(opened == "Default font color", "dots lost the default color owner")
+        opened = nil
+    end
+    for _, key in ipairs({ "healPred", "absorb", "healAbsorb" }) do
+        local bar = assert(mock[key], key)
+        local fill = assert(bar:GetStatusBarTexture(), key)
+        Check(Target(fill)._paintSpec.sectionId == "colors_bar_colors", key .. " hit outside the fill")
+    end
     local layer = mock.texLayers[2]
     local texture = Target(layer)
     Expect(texture, 120, "Texture layer color 2")
@@ -365,8 +398,11 @@ if mode == "resize" then
         Expect(body, 120, fill)
     end
     Health(mock.hpBG, mock._body, "Bar background tint", "Unified bar color")
-    state.ShowCategory("group")
+    menu.scrollFrame:SetVerticalScroll(300)
+    MenuWorld.FireScript(state.categoryBar.buttons[2], "OnClick", "LeftButton")
     w:RunTimers(500)
+    Check(state.Current() == "group" and menu.scrollFrame:GetVerticalScroll() == 0,
+        "group colors opened halfway down the previous category")
     local group = state.groupBox._mock
     local cell = group._cell
     Expect(Target(cell.MSUFBorderEdges.top), 105, "Group Border Color")

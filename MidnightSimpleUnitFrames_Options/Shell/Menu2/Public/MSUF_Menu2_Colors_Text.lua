@@ -131,7 +131,13 @@ end
 function Build.Font(ctx, b)
     local font = ColorsSection(b, "colors_font", "Text Colors", 296, false)
     local fontW = font._msuf2Width or ctx.width or 720
-    RowColorAt(ctx, font, Parts.GLOBAL_FONT_COLOR, 12, -10)
+    -- Keep the actual color owner for picker, palette brush, reset and undo.
+    local defaultColor = RowColorAt(ctx, font, Parts.GLOBAL_FONT_COLOR, 12, -10)
+    local fill = defaultColor._msuf2Swatch
+    fill.L:Hide()
+    fill.M:Hide()
+    fill.R:Hide()
+    W.StyleColorActionButton(defaultColor)
     ResetAt(font, Parts.FONT_PALETTE, 360, -10, 170)
     local refreshNameCustomColor
     local nameModeDropdown = ValueDropdownAt(ctx, font, "Player Name Color", 12, -52, FONT_TEXT_MODE_VALUES.name, 300,
@@ -169,6 +175,8 @@ function Build.Font(ctx, b)
         Meta(hp.path, hp.classification))
     local powerModeDropdown = ValueDropdownAt(ctx, font, power.label, 360, -112, power.values, 300, power.get,
         { write = power.write }, Meta(power.path, power.classification))
+    font.textModes = { player = nameModeDropdown, npc = npcModeDropdown, health = hpModeDropdown,
+        power = powerModeDropdown, default = defaultColor }
     if M.AddTooltip then
         -- "Player" means player CHARACTERS (the unit type), not the player
         -- frame: class colors only exist for players, NPC names are governed
