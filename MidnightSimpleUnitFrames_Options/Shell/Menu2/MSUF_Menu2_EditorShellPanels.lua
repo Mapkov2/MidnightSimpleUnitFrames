@@ -315,7 +315,7 @@ local function Search(ui)
     local homes = ui.homes and M.UnitEditorHomes
     if ui.query and ui.query ~= "" then
         table.sort(hits, BestMatch)
-        hits, entries = (homes and homes.GroupHits or GroupHits)(ui, hits)
+        hits, entries = (homes and homes.GroupHits or GroupHits)(ui, hits, query)
         ui.cursor = math.min(ui.cursor or 1, math.max(1, #hits))
     elseif homes then entries = homes.ListEntries(ui)
     else entries = GroupParts(ui, hits, states) end

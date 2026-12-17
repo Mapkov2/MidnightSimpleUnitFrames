@@ -450,7 +450,9 @@ function Homes.Place(ui, part, setting, asked)
     if first then
         -- A focus change inside the open home lists no rows anew (EditorShellPanels' RefreshHome): a section it opens asks for that.
         if not first.open and not open[first.id] then open[first.id], ui.homeOpened = true, true end
-        if not ui.revealSetting then ui.revealSetting, ui.revealSoft = first.id, first.id end
+        -- A list pick starts at the cross-link. Explicit preview picks still reveal their own section.
+        local fromList = wanted == home and (home.key == "Dispel" or home.key == "Borders and highlights")
+        if not fromList and not ui.revealSetting then ui.revealSetting, ui.revealSoft = first.id, first.id end
     end
     local parent = (section or first) and (section or first).parent
     if parent and not open[parent.id] then open[parent.id], ui.homeOpened = true, true end
@@ -532,7 +534,7 @@ function Homes.ToggleFold(ui)
     Panels.List.Layout(ui.elementPanel)
 end
 local LITERAL, SYNONYM_CAP = 4500, 3
-function Homes.GroupHits(ui, hits)
+function Homes.GroupHits(ui, hits, query)
     local list, groups, byHome = ui.homes, {}, {}
     for _, hit in ipairs(hits) do
         local section = hit.setting and Homes.SectionOf(list, hit.part, hit.setting)
@@ -544,7 +546,10 @@ function Homes.GroupHits(ui, hits)
         else
             if not group then
                 group = { home = home, synonyms = 0, hits = {} }
-                byHome[home], groups[#groups + 1] = group, group
+                byHome[home] = group
+                -- Dispel also matches the general border part. Keep the dedicated home first.
+                if home.key == "Dispel" and (query == "dispel" or query == "cleanse") then table.insert(groups, 1, group)
+                else groups[#groups + 1] = group end
             end
             if not hit.setting then
                 -- The home's row, as the list shows it: its label and its switch are the home's; it opens on the part the words matched.
@@ -578,6 +583,27 @@ local function RowTipBody(row)
         return row.statusCount and text .. " · " .. row.statusCount or text
     end
 end
+-- Resolve the real border and priority rows once per scope. The Dispel counter and both links use the same targets.
+local function BorderTarget(ui, home)
+    if not home then return end
+    if home.borderTarget ~= nil then return home.borderTarget or nil end
+    local priority = home.key == "Borders and highlights"
+    local control = priority and "menu2.opt.bars.global.highlight.priority.enabled"
+        or "menu2.opt.bars.global.highlight.border.mode.dispel.outline.mode"
+    for _, part in ipairs(home.parts) do
+        for _, setting in ipairs(part.pending or part.settings) do
+            if setting.control == control and not setting.editorTwin and ui.mod.adapter.IsAvailable(setting, ui.scope) then
+                local section = Homes.SectionOf(ui.homes, part, setting)
+                if section and section.home == home then
+                    home.borderTarget = { jumpKey = priority and "jump:priority" or "jump:dispel",
+                        part = part, setting = setting, labelKey = section.label }
+                    return home.borderTarget
+                end
+            end
+        end
+    end
+    home.borderTarget = false
+end
 -- What a home without a switch has on (Status icons): "3 on", or "none".
 local function CountText(ui, home)
     if type(home.count) == "function" then return home.count(ui.scope) end
@@ -596,6 +622,13 @@ local function CountText(ui, home)
             end
             if part.presence and not part.switches and adapter.Presence(part, ui.scope) then on = on + 1 end
         end
+    end
+    -- The border is an Off/On dropdown, not one of the presence switches above.
+    if home.count == "dispel" then
+        local target = BorderTarget(ui, home)
+        local setting = target and target.setting
+        local row = setting and M.EditorSpecs.RowAccess(setting, M.EditorSpecs.ScopeOf(ui, setting))
+        if row and tonumber(row.get()) == 1 then on = on + 1 end
     end
     return on > 0 and M.Format("%d on", on) or Tr("none"), on > 0
 end
@@ -1409,6 +1442,13 @@ end
 local function RouteRow(ui, part, action)
     local function Click(button)
         if M.BlockCombatAction() then return end
+        T.CommitFocusedInput()
+        local jump = button.jump
+        if jump then
+            -- Select the first section without scrolling its heading and the return link out of view.
+            ui.revealSetting = nil
+            return ui:SelectPart(jump.part.key, false, jump.setting, "all")
+        end
         Homes.Focus(ui, part)
         action.click(button)
     end
@@ -1422,10 +1462,13 @@ local function RouteRow(ui, part, action)
     end
     -- Dark or not is read on every paint: a mode pick changes the link's words.
     local function Paint(link)
-        link._msuf2Label:SetText(Tr(action.routeLabel and action.routeLabel() or "Dark tone in All frames") .. " ›")
+        link.jump = action.jumpKey and action or nil
+        local label = action.labelKey or action.routeLabel and action.routeLabel() or "Dark tone in All frames"
+        link._msuf2Label:SetText(Tr(label) .. " ›")
     end
-    return { custom = { key = "route:" .. part.key, route = action, height = 18, build = Build, onPaint = Paint } }
+    return { custom = { key = action.jumpKey or "route:" .. part.key, route = action, height = 18, build = Build, onPaint = Paint } }
 end
+
 -- A heading with dots reads their state when it is painted again; a closed one shows its switch or value too.
 local function DecorateHead(frame, entry, ui)
     if entry.disclosure or entry.switch then Decorate(frame, entry, ui) end
@@ -1535,6 +1578,9 @@ end
 local function Build(ui, home, cache, tab)
     local order, byId, colorsOf = Buckets(ui, home, tab)
     local entries, open, caption, tail = {}, cache.openDetails, nil, nil
+    local other = home.key == "Dispel" and "Borders and highlights" or home.key == "Borders and highlights" and "Dispel"
+    local jump = other and BorderTarget(ui, ui.homes.byKey[other])
+    if jump then entries[1] = RouteRow(ui, jump.part, jump) end
     local stripped = home.tabs and home.tabs[2] and true or false
     if stripped then entries[1] = TabStrip(ui, home) end
     local parts = tab and tab.parts or home.parts

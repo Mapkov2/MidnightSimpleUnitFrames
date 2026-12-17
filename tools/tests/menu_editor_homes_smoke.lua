@@ -314,6 +314,67 @@ local DISPEL_PARTS = { "Dispel", "Dispel Symbol", "Dispel Overlay", "Debuff Stri
 local DISPEL_SECTIONS = { unitframes = { "Dispel highlight", "Dispel border", "Dispel icon" },
     groupframes = { "Dispel border", "Dispel color on the bar", "Dispel icon", "Debuff stripe" } }
 local dispelHomes, dispelPicks, dispelHits = 0, 0, 0
+-- Both directions reveal the real control in the same scope, even after folding its section.
+local function CheckDispelLinks(ui, scope)
+    local borders = assert(ui.homes.byKey["Borders and highlights"], scope .. ": missing Borders and highlights")
+    local dispel = ui.homes.byKey.Dispel
+    local prio, border = assert(borders.byName.Priority), assert(dispel.byName["Dispel border"])
+    assert(dispel.sections[1] == border, scope .. ": Dispel border is buried below the overlay")
+    assert(prio.label == "Border thickness and priority", scope .. ": priority gives no clue about thickness")
+    local function Follow(key, destination, section, control)
+        Homes.OpenState(ui, destination)[section.id] = nil
+        local button = assert(ui.currentRows.widgets["jump:" .. key], scope .. ": no link to " .. key)
+        assert(button:IsVisible() and button._msuf2Label:GetText():find(M.TranslateText(section.label), 1, true))
+        World.FireScript(button, "OnClick", "LeftButton")
+        mw:RunTimers()
+        local s = assert(ui.inspectedSetting, scope .. ": link missed " .. key)
+        assert(ui.scope == scope and ui.homeKey == destination.key and s.control == "menu2.opt.bars.global.highlight." .. control,
+            scope .. ": " .. key .. " opened " .. tostring(ui.homeKey) .. " " .. tostring(s.control))
+        assert(ui.currentRows.widgets[s.key]:IsVisible() and Homes.SectionOf(ui.homes, ui.partByKey[ui.inspectedKey], s) == section)
+        return assert(ui.unitEditorWidgets[s.key])
+    end
+    local panel = ui.inspectorPanel
+    local oldHeight, oldRange = panel:GetHeight(), panel.GetVerticalScrollRange
+    function panel:GetVerticalScrollRange() return math.max(0, ui.inspectorChild:GetHeight() - self:GetHeight()) end
+    panel:SetHeight(280)
+    assert(Homes.Open(ui, "Borders and highlights"))
+    mw:RunTimers()
+    assert(Homes.Open(ui, "Dispel"))
+    mw:RunTimers()
+    assert(panel:GetVerticalScroll() == 0, scope .. ": opening Dispel scrolled past the border")
+    assert(ui.partTitle:GetText() == "Dispel", scope .. ": Dispel label reads " .. ui.partTitle:GetText())
+    if scope == "party" or scope == "player" then
+        for _, query in ipairs({ "dispell", "Cleanse border", "Dispel border" }) do
+            ui.search:SetText(query)
+            World.FireScript(ui.search, "OnTextChanged", true)
+            mw:RunTimers()
+            local hit = assert(ui.matches[1], scope .. ": no result for " .. query)
+            local target = hit.setting and Homes.SectionOf(ui.homes, hit.part, hit.setting)
+            assert((hit.home or target and target.home or ui.homes.primary[hit.part]) == dispel, scope .. ": wrong first result for " .. query)
+        end
+        ui.search:SetText("")
+        World.FireScript(ui.search, "OnTextChanged", true)
+        mw:RunTimers()
+    end
+    local priority = Follow("priority", borders, prio, "priority.enabled")
+    assert(panel:GetVerticalScroll() == 0, scope .. ": priority scrolled past the return link")
+    panel:SetHeight(oldHeight)
+    panel.GetVerticalScrollRange = oldRange
+    Refresh(ui)
+    local switch = assert(priority._msuf2CommandAction, scope .. ": no priority widget")
+    local before = switch.get()
+    local toggle = scope == "player" or scope == "party"
+    if toggle then World.FireScript(priority, "OnClick", "LeftButton") mw:RunTimers() end
+    Follow("dispel", dispel, border, "border.mode.dispel.outline.mode")
+    priority = Follow("priority", borders, prio, "priority.enabled")
+    if toggle then
+        assert(priority._msuf2CommandAction.get() == not before, scope .. ": re-open lost the priority switch")
+        World.FireScript(priority, "OnClick", "LeftButton")
+        mw:RunTimers()
+        assert(priority._msuf2CommandAction.get() == before, scope .. ": priority didn't switch back")
+    end
+    Follow("dispel", dispel, border, "border.mode.dispel.outline.mode")
+end
 local function CheckDispelHome(ui, scope, owner)
     local list, api, where = ui.homes, owner.adapter, client .. " " .. scope .. ": "
     local home, debuffs = list.byKey.Dispel, list.byKey.Debuffs
@@ -349,7 +410,10 @@ local function CheckDispelHome(ui, scope, owner)
     end
     -- The row counts the switches that are on, as the Status icons and Extra textures rows do.
     local function Expected()
-        local on = 0
+        local key = owner == gmod and "gf_" .. scope or scope
+        local db = mw.env.MSUF_DB
+        local mode = mw.core.UF.ConfigScopedValue(db[key], db.general, "dispelOutlineMode", 1)
+        local on = tonumber(mode) == 1 and 1 or 0
         for _, part in ipairs(home.parts) do
             if part.presence and api.Presence(part, scope) then on = on + 1 end
         end
@@ -401,6 +465,7 @@ local function CheckDispelHome(ui, scope, owner)
     ui.search:SetText("")
     World.FireScript(ui.search, "OnTextChanged", true)
     mw:RunTimers()
+    CheckDispelLinks(ui, scope)
     dispelHomes = dispelHomes + 1
 end
 for _, scope in ipairs(scopes) do

@@ -5,12 +5,15 @@ Whole group	gf_layout.group.field.clickcastenabled	clickCastEnabled	Whole group	
 Whole group	gf_layout.group.field.enabled	enabled	Whole group		On and off	1 2 3 5 6 8 9 11 12 14 15
 Whole group	gf_layout.group.field.centersolo	centerSolo	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
 Whole group	gf_layout.group.field.collapseemptygroups	collapseEmptyGroups	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
-Whole group	opt.bars.global.slanted.direction	slantedBarDirection	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.bars.global.slanted.direction	slantedBarDirection	Health bar		Fill direction and segments	1 2 3 5 6 8 9 11 12 14 15
 Whole group	gf_layout.group.basics.frame_provider	blizzardFallbackMode	Whole group		On and off	1 2 3 5 6 8 9 11 12 14 15
 Whole group	gf_layout.group.field.growth	growth	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
 Whole group	gf_layout.group.field.maxcolumns	maxColumns	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
 Whole group	gf_layout.group.field.preserveraidgroups	preserveRaidGroups	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
-Whole group	gf_layout.group.field.reversefill	reverseFill	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
+Health	gf_layout.group.field.reversefill	reverseFill	Health bar		Fill direction and segments	1 2 3 5 6 8 9 11 12 14 15
+Health	gf_layout.group.field.healthtenths	healthTenths	Health bar		Fill direction and segments	1 2 3 5 6 8 9 11 12 14 15
+Power	gf_layout.group.field.powerfilldirection	powerFillDirection	Power bar		How it fills	1 2 3 5 6 8 9 11 12 14 15
+Power	gf_layout.group.field.powertenths	powerTenths	Power bar		How it fills	1 2 3 5 6 8 9 11 12 14 15
 Whole group	gf_layout.group.field.unitspercolumn	unitsPerColumn	Whole group		Rows and growth	1 2 3 5 6 8 9 11 12 14 15
 Whole group	gf_layout.group.scope.use_msuf_now	blizzardFallbackMode	Whole group		On and off	1 2 3 5 6 8 9 11 12 14 15
 Whole group	gf_layout.group.field.smallraidasparty	smallRaidAsParty	Whole group		On and off	1 2 3 5 6 8 9 11 12 14 15
@@ -94,7 +97,7 @@ Health	opt.bars.global.gloss.health.strength	healthGlossStrength	Health bar		Gra
 Health	gf_layout.group.field.healthlossstyle	healthLossStyle	Health bar		Health change	1 2 3 5 6 8 9 11 12 14 15
 Health	opt.bars.global.gradient.health.strength	gradientStrength	Health bar		Gradient and gloss	1 2 3 5 6 8 9 11 12 14 15
 Health	opt.bars.global.gradient.health.direction.up	gradientDirUp	Health bar		Gradient and gloss	1 2 3 5 6 8 9 11 12 14 15
-Health	opt.bars.global.temp.max.health.background.opacity	tempMaxHealthBackgroundOpacity	Health bar		Opacity	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.bars.global.temp.max.health.background.opacity	tempMaxHealthBackgroundOpacity	Health bar		Maximum-health loss	1 2 3 5 6 8 9 11 12 14 15
 Health	opt.fonts.global.colors.color.health.text.by.health	colorHealthTextByHealth	Health text		Format and color	1 2 3 5 6 8 9 11 12 14 15
 Health	opt.colors.advanced.group.frame.health.color	gfDark[RGB]$	Health bar		Color	1 2 3 5 6 8 9 11 12 14 15
 Health	opt.colors.advanced.group.frame.health.fallback.mode	healthColorMode	Health bar		Color	1 2 3 5 6 8 9 11 12 14 15
@@ -102,9 +105,9 @@ Health	opt.colors.advanced.group.frame.color.health.gradient.high	healthGradient
 Health	opt.colors.advanced.group.frame.color.health.gradient.low	healthGradientLowR	Health bar		Gradient and gloss	1 2 3 5 6 8 9 11 12 14 15
 Health	opt.bars.global.temp.max.health.color	tempMaxHealthColor	Health bar		Maximum-health loss	1 2 3 5 6 8 9 11 12 14 15
 Health	opt.colors.advanced.group.frame.color.health.gradient.mid	healthGradientMidR	Health bar		Gradient and gloss	1 2 3 5 6 8 9 11 12 14 15
-Health	opt.bars.global.temp.max.health.opacity	tempMaxHealthOpacity	Health bar		Opacity	1 2 3 5 6 8 9 11 12 14 15
-Health	opt.bars.global.temp.max.health.texture	tempMaxHealthTexture	Health bar		Texture	1 2 3 5 6 8 9 11 12 14 15
-Health	opt.bars.global.scope.override.enabled	barTextureOverride	Health bar		Texture	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.bars.global.temp.max.health.opacity	tempMaxHealthOpacity	Health bar		Maximum-health loss	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.bars.global.temp.max.health.texture	tempMaxHealthTexture	Health bar		Maximum-health loss	1 2 3 5 6 8 9 11 12 14 15
+Health	opt.bars.global.scope.override.enabled	barTextureOverride	Health bar		Saved bar style	1 2 3 5 6 8 9 11 12 14 15
 Sorting	gf_layout.group.sorting.role_priority.row.damager	roleOrder	Sorting		Roles	1 2 3 5 6 8 9 11 12 14 15
 Sorting	gf_layout.group.sorting.class_priority.row.deathknight	classOrder	Sorting		Classes	1 2 3 5 6 8 9 11 12 14 15
 Sorting	gf_layout.group.sorting.class_priority.row.demonhunter	classOrder	Sorting		Classes	1 2 3 5 6 8 9 11 12 14 15
@@ -528,12 +531,12 @@ Power	gf_layout.group.field.powershowdamager	powerShowDamager	Power bar		Show fo
 Power	gf_layout.group.field.powershowhealer	powerShowHealer	Power bar		Show for roles	1 2 3 5 6 8 9 11 12 14 15
 Power	opt.bars.global.gloss.power.enabled	powerGlossEnabled	Power bar		Gradient and gloss	1 2 3 5 6 8 9 11 12 14 15
 Power	opt.bars.global.gradient.enable.power.gradient	enablePowerGradient	Power bar		Gradient and gloss	1 2 3 5 6 8 9 11 12 14 15
-Power	gf_layout.group.field.powerbarenabled	powerBarEnabled	Power bar		How it fills	1 2 3 5 6 8 9 11 12 14 15
+Power	gf_layout.group.field.powerbarenabled	powerBarEnabled	Power bar		What it shows	1 2 3 5 6 8 9 11 12 14 15
 Power	gf_layout.group.field.powershowtank	powerShowTank	Power bar		Show for roles	1 2 3 5 6 8 9 11 12 14 15
-Power	gf_layout.group.basics.raid_manager	raidManagerMode	Power bar		How it fills	1 2 3 5 6 8 9 11 12 14 15
+Power	gf_layout.group.basics.raid_manager	raidManagerMode	Whole group		On and off	1 2 3 5 6 8 9 11 12 14 15
 Power	gf_layout.group.field.powerchunkedfill	powerChunkedFill	Power bar		How it fills	1 2 3 5 6 8 9 11 12 14 15
 Power	gf_layout.group.field.powerbardetached	powerBarDetached	Power bar		Detached	1 2 3 5 6 8 9 11 12 14 15
-Power	gf_layout.group.field.embedpowerbarintohealth	embedPowerBarIntoHealth	Power bar		How it fills	1 2 3 5 6 8 9 11 12 14 15
+Power	gf_layout.group.field.embedpowerbarintohealth	embedPowerBarIntoHealth	Power bar		What it shows	1 2 3 5 6 8 9 11 12 14 15
 Power	opt.bars.global.gloss.power.strength	powerGlossStrength	Power bar		Gradient and gloss	1 2 3 5 6 8 9 11 12 14 15
 Power	opt.bars.global.gradient.power.strength	powerGradientStrength	Power bar		Gradient and gloss	1 2 3 5 6 8 9 11 12 14 15
 Power	gf_layout.group.field.powersmoothfill	powerSmoothFill	Power bar		How it fills	1 2 3 5 6 8 9 11 12 14 15
@@ -542,7 +545,7 @@ Power	opt.fonts.global.colors.color.power.text.by.type	colorPowerTextByType	Powe
 Power	gf_layout.group.field.detachedpowerbarframeleveloffset	detachedPowerBarFrameLevelOffset	Power bar		Detached	1 2 3 5 6 8 9 11 12 14 15
 Power	gf_layout.group.field.detachedpowerbarheight	detachedPowerBarHeight	Power bar		Detached	1 2 3 5 6 8 9 11 12 14 15
 Power	gf_layout.group.field.detachedpowerbarwidth	detachedPowerBarWidth	Power bar		Detached	1 2 3 5 6 8 9 11 12 14 15
-Power	gf_layout.group.field.powerheight	powerHeight	Power bar		How it fills	1 2 3 5 6 8 9 11 12 14 15
+Power	gf_layout.group.field.powerheight	powerHeight	Power bar		What it shows	1 2 3 5 6 8 9 11 12 14 15
 Power	gf_layout.group.field.detachedpowerbartextonbar	detachedPowerBarTextOnBar	Power bar		Detached	1 2 3 5 6 8 9 11 12 14 15
 Healer mana bars	gf_layout.group.field.healermanaenabled	healerManaEnabled	Power bar		Healer mana bars	1 2 3 5 6 8 9 11 12 14 15
 Healer mana bars	gf_layout.group.field.healermanashowvalue	healerManaShowValue	Power bar		Healer mana bars	1 2 3 5 6 8 9 11 12 14 15

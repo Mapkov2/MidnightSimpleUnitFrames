@@ -17,13 +17,18 @@ local sections2 = { "+Show as", "+Set up", "~Which debuffs", "Show only", "Spell
 local sections3 = { "+Picture", "Place and size", "Color and opacity", "When shown", "Animation" }
 Data.homes = {
     {
-        key = "Whole frame", sub = "Position, visibility, border, fonts", switch = "Whole frame",
-        sections = { "Position", "~When it shows", "On and off", "Hide when", "Fade", "~Look", "Aggro and highlights", "Outline", "Font" },
+        key = "Whole frame", sub = "Position, visibility, fonts", switch = "Whole frame",
+        sections = { "Position", "~When it shows", "On and off", "Hide when", "Fade", "~Look", "Font" },
         switches = { ["Fade"] = "oocFadeEnabled" },
     },
     {
+        key = "Borders and highlights", sub = "Aggro, Dispel, outline",
+        sections = { "Priority", "Aggro and highlights", "Outline" },
+        labels = { Priority = "Border thickness and priority" },
+    },
+    {
         key = "Health bar", sub = "Absorbs, heal prediction, opacity",
-        sections = { "+Color", "+Texture", "~More", "Fill direction and segments", "Health change", "Absorbs", "Heal absorbs", "Heal prediction",
+        sections = { "+Color", "+Texture", "+Fill direction and segments", "Health change", "Absorbs", "Heal absorbs", "Heal prediction",
             "Gradient and gloss", "Maximum-health loss", "Opacity", "Saved bar style" },
         switches = { ["Absorbs"] = "positive.enabled", ["Heal absorbs"] = "negative.enabled", ["Heal prediction"] = "prediction.enabled",
             ["Maximum-health loss"] = "tempMaxHealthEnabled" },
@@ -31,7 +36,7 @@ Data.homes = {
     },
     {
         key = "Power bar", sub = "Gloss, border, opacity", switch = "Power",
-        sections = { "+What it shows", "~How it looks", "How it fills", "Gradient and gloss", "Border", "Opacity", "~Detached bar",
+        sections = { "+How it fills", "+What it shows", "Texture", "Gradient and gloss", "Border", "Opacity", "~Detached bar",
             "Detached: shape and place", "Detached: text", "Detached: hide when" },
     },
     {
@@ -82,10 +87,9 @@ Data.homes = {
         styles = { ["Show as"] = "pick", ["Show only"] = "chips" },
     },
     {
-        -- The highlight and the icon have a switch each and there is no key for both: the row counts what is on. The highlight
-        -- comes first so the row opens on the Dispel part, not on the border part that lends its Dispel border section.
-        key = "Dispel", sub = "Highlight, border, icon", count = "dispel",
-        sections = { "+Dispel highlight", "Dispel border", "Dispel icon" },
+        -- Keep preview and reset on Dispel even though the border section borrows its rows from Borders and highlights.
+        key = "Dispel", sub = "Highlight, border, icon", count = "dispel", focus = "Dispel",
+        sections = { "+Dispel border", "Dispel highlight", "Dispel icon" },
     },
     {
         key = "Castbar", sub = "Icon, spell name, time, target", switch = "Castbar",
@@ -149,7 +153,7 @@ rules["Health"] = {
     ["Health bar/Fill direction and segments"] = "opt.bars.global.slanted.direction unit.basics.fill_direction unit.basics.health_tenths",
     ["Health bar/Maximum-health loss"] = "opt.bars.global.temp.max.health.@background.opacity color enabled opacity texture",
     ["Health bar/Health change"] = "unit.basics.@health_edge_style health_gain_style health_loss_style",
-    ["Health bar/Texture"] = "unit.basics.health_texture",
+    ["Health bar/Texture"] = "unit.basics.health_texture unit.basics.health_background_texture",
 }
 rules["Visibility"] = {
     ["Whole frame/Hide when"] = "unit.load_condition.loadcondhideincombat unit.load_condition.loadcondhideingroup "
@@ -170,15 +174,15 @@ rules["Alt mana bar"] = {
     ["Class resource/Text"] = "classpower.advanced.alternative.mana.text.@alt.mana.text.hide.percent.symbol anchor enabled mode sep size x y",
 }
 rules["Borders and highlights"] = {
-    ["Whole frame/Aggro and highlights"] = "opt.bars.global.highlight.border.mode.aggro.outline.mode opt.bars.global.highlight.border.thickness "
-        .. "opt.bars.global.highlight.preview.aggro opt.bars.global.highlight.priority.enabled opt.bars.global.highlight.priority.order.order "
+    ["Borders and highlights/Priority"] = "opt.bars.global.highlight.@border.thickness priority.enabled priority.order.order",
+    ["Borders and highlights/Aggro and highlights"] = "opt.bars.global.highlight.border.mode.aggro.outline.mode opt.bars.global.highlight.preview.aggro "
         .. "opt.colors.advanced.table.boss.target.highlight.color unit.boss_target_highlight.bosstargetindicatoranchor "
         .. "unit.boss_target_highlight.bosstargetindicatordirection unit.boss_target_highlight.bosstargetindicatorlayout "
         .. "unit.boss_target_highlight.bosstargetindicatoroffsetx unit.boss_target_highlight.bosstargetindicatoroffsety "
         .. "unit.boss_target_highlight.bosstargetindicatorsize unit.boss_target_highlight.multiple_only unit.boss_target_highlight.style",
     ["Dispel/Dispel border"] = "opt.bars.global.highlight.@border.mode.dispel.outline.mode border.mode.purge.outline.mode dispel.show.on "
         .. "dispel.trigger preview.dispel preview.purge",
-    ["Whole frame/Outline"] = "opt.bars.global.outline.@class.color color inside layer texture thickness",
+    ["Borders and highlights/Outline"] = "opt.bars.global.outline.@class.color color inside layer texture thickness",
     ["Power bar/Border"] = "unit.power.@powerbarborderenabled powerbarborderthickness",
 }
 rules["Buffs"] = {
@@ -445,7 +449,8 @@ rules["Power"] = {
     ["Power bar/Gradient and gloss"] = "opt.bars.global.gloss.power.enabled opt.bars.global.gloss.power.strength "
         .. "opt.bars.global.gradient.enable.power.gradient opt.bars.global.gradient.power.direction.up opt.bars.global.gradient.power.strength "
         .. "opt.colors.advanced.bar.gradient.power.color",
-    ["Power bar/How it fills"] = "unit.basics.power_tenths unit.power.powerchunkedfill unit.power.powersmoothfill",
+    ["Power bar/Texture"] = "unit.basics.power_texture unit.basics.power_background_texture",
+    ["Power bar/How it fills"] = "unit.basics.power_fill_direction unit.basics.power_tenths unit.power.powerchunkedfill unit.power.powersmoothfill",
     ["Power bar/What it shows"] = "unit.power.@embedpowerbarintohealth enable_now powerbarheight powerhidemissingresource resource_source show",
 }
 rules["Name and texts"] = {

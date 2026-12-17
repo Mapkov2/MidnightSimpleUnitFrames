@@ -31,6 +31,7 @@ Health	unit.basics.health_color_mode	healthColorMode	Health bar		Color	1 2 3 4 5
 Health	unit.basics.health_color	healthBarColor	Health bar		Color	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Health	unit.basics.health_tenths	healthTenths	Health bar		Fill direction and segments	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Health	unit.basics.health_texture	healthBarTexture	Health bar		Texture	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Health	unit.basics.health_background_texture	healthBarBackgroundTexture	Health bar		Texture	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Health	opt.bars.global.temp.max.health.color	tempMaxHealthColor	Health bar		Maximum-health loss	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Health	opt.bars.global.temp.max.health.opacity	tempMaxHealthOpacity	Health bar		Maximum-health loss	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Health	opt.bars.global.temp.max.health.texture	tempMaxHealthTexture	Health bar		Maximum-health loss	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
@@ -73,19 +74,19 @@ Alt mana bar	classpower.advanced.alternative.mana.layout.y	altManaOffsetY	Class 
 Alt mana bar	classpower.advanced.alternative.mana.text.sep	altManaTextSeparator	Class resource	Alt mana	Text	1 10 18 27 35
 Alt mana bar	classpower.advanced.alternative.mana.text.mode	altManaTextMode	Class resource	Alt mana	Text	1 10 18 27 35
 Alt mana bar	classpower.advanced.alternative.mana.text.alt.mana.text.hide.percent.symbol	altManaTextHidePercentSymbol	Class resource	Alt mana	Text	1 10 18 27 35
-Borders and highlights	opt.bars.global.highlight.priority.enabled	highlightPrioEnabled	Whole frame		Aggro and highlights	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Borders and highlights	opt.bars.global.highlight.priority.enabled	highlightPrioEnabled	Borders and highlights		Priority	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Borders and highlights	unit.power.powerbarborderenabled	powerBarBorderEnabled	Power bar		Border	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
-Borders and highlights	opt.bars.global.highlight.border.mode.aggro.outline.mode	aggroOutlineMode	Whole frame		Aggro and highlights	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
-Borders and highlights	opt.bars.global.highlight.preview.aggro	aggroBorderTest	Whole frame		Aggro and highlights	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
-Borders and highlights	opt.bars.global.outline.thickness	barOutlineThickness	Whole frame		Outline	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Borders and highlights	opt.bars.global.highlight.border.mode.aggro.outline.mode	aggroOutlineMode	Borders and highlights		Aggro and highlights	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Borders and highlights	opt.bars.global.highlight.preview.aggro	aggroBorderTest	Borders and highlights		Aggro and highlights	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Borders and highlights	opt.bars.global.outline.thickness	barOutlineThickness	Borders and highlights		Outline	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Borders and highlights	unit.power.powerbarborderthickness	powerBarBorderThickness	Power bar		Border	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
-Borders and highlights	opt.bars.global.highlight.border.thickness	highlightBorderThickness	Whole frame		Aggro and highlights	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
-Borders and highlights	opt.bars.global.highlight.priority.order.order	hlPrioOrder	Whole frame		Aggro and highlights	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
-Borders and highlights	opt.bars.global.outline.inside	barOutlineInside	Whole frame		Outline	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
-Borders and highlights	opt.bars.global.outline.class.color	barOutlineClassColor	Whole frame		Outline	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
-Borders and highlights	opt.bars.global.outline.color	barOutlineColorA	Whole frame		Outline	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
-Borders and highlights	opt.bars.global.outline.layer	barOutlineLayer	Whole frame		Outline	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
-Borders and highlights	opt.bars.global.outline.texture	barOutlineTexture	Whole frame		Outline	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Borders and highlights	opt.bars.global.highlight.border.thickness	highlightBorderThickness	Borders and highlights		Priority	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Borders and highlights	opt.bars.global.highlight.priority.order.order	hlPrioOrder	Borders and highlights		Priority	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Borders and highlights	opt.bars.global.outline.inside	barOutlineInside	Borders and highlights		Outline	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Borders and highlights	opt.bars.global.outline.class.color	barOutlineClassColor	Borders and highlights		Outline	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Borders and highlights	opt.bars.global.outline.color	barOutlineColorA	Borders and highlights		Outline	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Borders and highlights	opt.bars.global.outline.layer	barOutlineLayer	Borders and highlights		Outline	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Borders and highlights	opt.bars.global.outline.texture	barOutlineTexture	Borders and highlights		Outline	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Borders and highlights	opt.bars.global.highlight.dispel.show.on	dispelBorderShowOn	Dispel		Dispel border	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Borders and highlights	opt.bars.global.highlight.border.mode.dispel.outline.mode	dispelOutlineMode	Dispel		Dispel border	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Borders and highlights	opt.bars.global.highlight.preview.dispel	dispelBorderTest	Dispel		Dispel border	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
@@ -701,6 +702,9 @@ HP Text	unit.text.hp.slot.mode	textCenter	Health text		Center	1 2 3 4 5 6 7 8 9 
 HP Text	unit.text.hp.slot.mode	textLeft	Health text		Left	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 HP Text	unit.text.hp.slot.mode	textRight	Health text		Right	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Power	unit.basics.power_tenths	powerTenths	Power bar		How it fills	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Power	unit.basics.power_fill_direction	powerFillDirection	Power bar		How it fills	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Power	unit.basics.power_texture	powerBarTexture	Power bar		Texture	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Power	unit.basics.power_background_texture	powerBarBgTexture	Power bar		Texture	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Power	classpower.advanced.detached.power.visibility.out.of.combat	playerPowerHideOOC	Power bar		Detached: hide when	1 10 18 27 35
 Power	classpower.advanced.detached.power.visibility.when.empty	playerPowerHideWhenEmpty	Power bar		Detached: hide when	1 10 18 27 35
 Power	classpower.advanced.detached.power.visibility.when.full	playerPowerHideWhenFull	Power bar		Detached: hide when	1 10 18 27 35
@@ -1195,15 +1199,15 @@ Text settings	uf_target.unit.inline_text.show_target_of_target	showToTInTargetNa
 Whole frame	unit.boss_layout.mode	bossLayoutMode	Whole frame		On and off	8 17 25
 Whole frame	unit.basics.right_click_focus_in_combat	rightClickFocusInCombat	Whole frame		On and off	8 9 17 25 26 34
 Visibility	unit.range_fade.update_rate	rangeFadeUpdateRate	Whole frame		Hide when	8 17 25
-Borders and highlights	unit.boss_target_highlight.multiple_only	bossTargetMultipleOnly	Whole frame		Aggro and highlights	8 17 25
-Borders and highlights	unit.boss_target_highlight.bosstargetindicatordirection	bossTargetIndicatorDirection	Whole frame		Aggro and highlights	8 17 25
-Borders and highlights	unit.boss_target_highlight.style	bossTargetHighlightStyle	Whole frame		Aggro and highlights	8 17 25
-Borders and highlights	unit.boss_target_highlight.bosstargetindicatorlayout	bossTargetIndicatorLayout	Whole frame		Aggro and highlights	8 17 25
-Borders and highlights	opt.colors.advanced.table.boss.target.highlight.color	bossTargetHighlightColor	Whole frame		Aggro and highlights	8 17 25
-Borders and highlights	unit.boss_target_highlight.bosstargetindicatoroffsetx	bossTargetIndicatorOffsetX	Whole frame		Aggro and highlights	8 17 25
-Borders and highlights	unit.boss_target_highlight.bosstargetindicatoroffsety	bossTargetIndicatorOffsetY	Whole frame		Aggro and highlights	8 17 25
-Borders and highlights	unit.boss_target_highlight.bosstargetindicatoranchor	bossTargetIndicatorAnchor	Whole frame		Aggro and highlights	8 17 25
-Borders and highlights	unit.boss_target_highlight.bosstargetindicatorsize	bossTargetIndicatorSize	Whole frame		Aggro and highlights	8 17 25
+Borders and highlights	unit.boss_target_highlight.multiple_only	bossTargetMultipleOnly	Borders and highlights		Aggro and highlights	8 17 25
+Borders and highlights	unit.boss_target_highlight.bosstargetindicatordirection	bossTargetIndicatorDirection	Borders and highlights		Aggro and highlights	8 17 25
+Borders and highlights	unit.boss_target_highlight.style	bossTargetHighlightStyle	Borders and highlights		Aggro and highlights	8 17 25
+Borders and highlights	unit.boss_target_highlight.bosstargetindicatorlayout	bossTargetIndicatorLayout	Borders and highlights		Aggro and highlights	8 17 25
+Borders and highlights	opt.colors.advanced.table.boss.target.highlight.color	bossTargetHighlightColor	Borders and highlights		Aggro and highlights	8 17 25
+Borders and highlights	unit.boss_target_highlight.bosstargetindicatoroffsetx	bossTargetIndicatorOffsetX	Borders and highlights		Aggro and highlights	8 17 25
+Borders and highlights	unit.boss_target_highlight.bosstargetindicatoroffsety	bossTargetIndicatorOffsetY	Borders and highlights		Aggro and highlights	8 17 25
+Borders and highlights	unit.boss_target_highlight.bosstargetindicatoranchor	bossTargetIndicatorAnchor	Borders and highlights		Aggro and highlights	8 17 25
+Borders and highlights	unit.boss_target_highlight.bosstargetindicatorsize	bossTargetIndicatorSize	Borders and highlights		Aggro and highlights	8 17 25
 Cast target text	unit.castbar.show_target_name	showBossCastTargetName	Castbar		Target name	8 17 25
 Cast target text	unit.castbar.detail.msuf2_castbar_target_name_align	bossCastTargetNameAlign	Castbar		Target name	8 17 25
 Cast target text	unit.castbar.detail.msuf2_castbar_target_name_position	bossCastTargetNamePosition	Castbar		Target name	8 17 25

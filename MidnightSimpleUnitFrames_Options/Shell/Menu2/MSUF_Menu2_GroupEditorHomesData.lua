@@ -17,18 +17,19 @@ Data.homes = {
     },
     {
         key = "Borders and highlights", sub = "Target, focus, aggro, outline", focus = { "Target Highlight", "Frame Outline" },
-        sections = { "Target highlight", "Focus highlight", "Aggro", "Priority", "~Frame", "Outline", "Border around the group" },
+        sections = { "Priority", "Target highlight", "Focus highlight", "Aggro", "~Frame", "Outline", "Border around the group" },
+        labels = { Priority = "Border thickness and priority" },
     },
     {
         key = "Health bar", sub = "Absorbs, heal prediction, opacity",
-        sections = { "+Color", "+Texture", "~Shown on the bar", "Absorbs", "Heal absorbs", "Heal prediction", "Maximum-health loss", "~How it fills",
-            "Health change", "Gradient and gloss", "Opacity" },
-        -- The switch is the only row left in Maximum-health loss. Its color is on the heading.
-        styles = { ["Color"] = "color" },
+        sections = { "+Color", "+Texture", "+Fill direction and segments", "Health change", "Absorbs", "Heal absorbs", "Heal prediction",
+            "Gradient and gloss", "Maximum-health loss", "Opacity", "Saved bar style" },
+        switches = { ["Maximum-health loss"] = "tempMaxHealthEnabled" },
+        styles = { ["Color"] = "color", ["Texture"] = "texture" },
     },
     {
         key = "Power bar", sub = "Healer mana, border, gloss", switch = "Power",
-        sections = { "+Show for roles", "~How it looks", "How it fills", "Texture", "Gradient and gloss", "Border", "~Other bars", "Detached",
+        sections = { "+Show for roles", "+How it fills", "+What it shows", "Texture", "Gradient and gloss", "Border", "~Other bars", "Detached",
             "Healer mana bars" },
         switches = { ["Detached"] = "powerBarDetached" },
     },
@@ -89,6 +90,7 @@ Data.homes = {
         -- Several independent switches (border, bar color, icon, stripe) and no key for all of them: the row counts what is on.
         key = "Dispel", sub = "Border, color, icon, stripe", count = "dispel",
         sections = { "+Dispel border", "Dispel color on the bar", "Dispel icon", "Debuff stripe" },
+        labels = { ["Dispel color on the bar"] = "Dispel highlight" },
     },
     {
         key = "Status icons", sub = "Role, leader, ready check, AFK …", count = "status", style = "icons",
@@ -107,10 +109,10 @@ rules["Whole group"] = {
         .. "gf_priority.group.selection.auto_tanks",
     ["Whole group/Rows and growth"] = "gf_layout.group.field.centersolo gf_layout.group.field.collapseemptygroups "
         .. "gf_layout.group.field.growth gf_layout.group.field.maxcolumns gf_layout.group.field.preserveraidgroups "
-        .. "gf_layout.group.field.reversefill gf_layout.group.field.spacing gf_layout.group.field.unitspercolumn "
+        .. "gf_layout.group.field.spacing gf_layout.group.field.unitspercolumn "
         .. "gf_layout.group.sorting.class_priority.row.evoker gf_priority.group.placement.attach_gap gf_priority.group.placement.attach_offset "
         .. "gf_priority.group.placement.growth gf_priority.group.placement.mode gf_priority.group.placement.spacing "
-        .. "gf_priority.group.placement.unitspercolumn gf_priority.group.selection.max_frames opt.bars.global.slanted.direction",
+        .. "gf_priority.group.placement.unitspercolumn gf_priority.group.selection.max_frames",
     ["Borders and highlights/Target highlight"] = "opt.colors.advanced.group.frame.color.target",
 }
 rules["Member targets"] = {
@@ -142,9 +144,9 @@ rules["Health"] = {
         .. "opt.bars.global.gradient.enable.gradient opt.bars.global.gradient.health.direction.up opt.bars.global.gradient.health.strength "
         .. "opt.colors.advanced.group.frame.color.health.gradient.high opt.colors.advanced.group.frame.color.health.gradient.low "
         .. "opt.colors.advanced.group.frame.color.health.gradient.mid",
-    ["Health bar/Texture"] = "opt.bars.global.@scope.override.enabled temp.max.health.texture",
-    ["Health bar/Opacity"] = "opt.bars.global.temp.max.health.@background.opacity opacity",
-    ["Health bar/Maximum-health loss"] = "opt.bars.global.temp.max.health.@color enabled",
+    ["Health bar/Saved bar style"] = "opt.bars.global.scope.override.enabled",
+    ["Health bar/Fill direction and segments"] = "gf_layout.group.field.reversefill opt.bars.global.slanted.direction gf_layout.group.field.healthtenths",
+    ["Health bar/Maximum-health loss"] = "opt.bars.global.temp.max.health.@background.opacity color enabled opacity texture",
     ["Health bar/Color"] = "opt.colors.advanced.group.frame.health.@color fallback.mode mode",
     ["Health text/Format and color"] = "opt.fonts.global.colors.color.health.text.by.health",
 }
@@ -366,8 +368,9 @@ rules["Name bar"] = {
     ["Name/Strip behind the name"] = "gf_layout.group.@color.namebar field.namebaralpha field.namebarenabled field.namebarheight",
 }
 rules["Power"] = {
-    ["Power bar/How it fills"] = "gf_layout.group.@basics.raid_manager field.embedpowerbarintohealth field.powerbarenabled field.powerchunkedfill "
-        .. "field.powerheight field.powersmoothfill",
+    ["Whole group/On and off"] = "gf_layout.group.basics.raid_manager",
+    ["Power bar/What it shows"] = "gf_layout.group.field.@embedpowerbarintohealth powerbarenabled powerheight",
+    ["Power bar/How it fills"] = "gf_layout.group.field.@powerfilldirection powersmoothfill powerchunkedfill powertenths",
     ["Power bar/Detached"] = "gf_layout.group.field.@detachedpowerbarframeleveloffset detachedpowerbarheight detachedpowerbartextonbar "
         .. "detachedpowerbarwidth powerbardetached",
     ["Power bar/Show for roles"] = "gf_layout.group.field.@powershowdamager powershowhealer powershowtank",

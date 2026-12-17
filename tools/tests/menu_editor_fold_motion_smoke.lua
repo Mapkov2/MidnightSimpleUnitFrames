@@ -212,8 +212,8 @@ mw:RunTimers()
 assert(ui.homes, "Party lists no homes")
 local HOME, OTHER, THIRD = "Health bar", "Power bar", "Portrait"
 local function Id(home, name) return home .. "//" .. name end
-local OPENED, SHARED, SINGLE = Id(HOME, "Gradient and gloss"), Id(HOME, "Heal prediction"), Id(HOME, "Maximum-health loss")
-local CAPTION, THIRD_SECTION = Id(HOME, "~Shown on the bar"), Id(THIRD, "Border")
+local OPENED, SHARED, SINGLE = Id(HOME, "Gradient and gloss"), Id(HOME, "Health change"), Id(HOME, "Saved bar style")
+local CAPTION, THIRD_SECTION = Id("Health text", "~Positions"), Id(THIRD, "Border")
 local function Show(home)
     Homes.Open(ui, home)
     mw:RunTimers()
@@ -440,7 +440,7 @@ local function Place(name) return Section(name)._msuf2AtY - panel:GetVerticalScr
 local sections = {}
 for _, entry in ipairs(ui.entries) do if entry.disclosure then sections[#sections + 1] = entry.heading end end
 assert(#sections > 3, HOME .. " has too few sections to fold them all")
-local second, last = sections[2], sections[#sections]
+local second, last = sections[2]
 ScrollTo(ui.entryTops[At(second) + 1] - 34)
 local place = Place(second)
 shiftDown = true
@@ -453,6 +453,9 @@ end
 AtRest(HOME .. ", its sections folded by Shift-click,")
 assert(Near(Place(second), place), "Shift-click moved its heading")
 ScrollTo(math.max(0, ui.inspectorChild:GetHeight() - panel:GetHeight()))
+-- A subordinate section disappears when its parent is folded.
+for _, entry in ipairs(ui.entries) do if entry.disclosure then last = entry.heading end end
+assert(last and not ui.entries[At(last)].expanded, "missing last folded heading")
 place = Place(last)
 shiftDown = true
 World.FireScript(Section(last), "OnClick")
@@ -477,6 +480,8 @@ assert(ui.currentRows.widgets[gain.key] == nil, "a rebuilt page opened the folde
 -- A section of one row folds just like a multi-row section (caret, tooltip, click to fold/open). A governed row sits one step in
 -- under its switch.
 assert(held[SINGLE] == 1, SINGLE .. " is no section of one row")
+World.FireScript(Into(OPENED), "OnClick")
+Settle()
 local lone = Into(SINGLE)
 local single = ui.entries[At(SINGLE)]
 assert(lone.section and single.disclosure and lone.folds and lone.arrow and lone.arrow:IsShown() and lone:IsMouseEnabled()
@@ -491,8 +496,6 @@ World.FireScript(Into(SINGLE), "OnClick")
 Settle()
 assert(ui.entries[At(SINGLE)].expanded == wasOpen, "a one-row section did not go back on click")
 local head, row = Setting("Health", "enableGradient"), Setting("Health", "gradientStrength")
-World.FireScript(Into(OPENED), "OnClick")
-Settle()
 Into(OPENED)
 local headFrame, rowFrame = ui.currentRows.widgets[head.key], ui.currentRows.widgets[row.key]
 assert(Entry(head).block == "head" and Entry(row).block == "row" and headFrame and rowFrame
@@ -503,11 +506,12 @@ ui.refreshEditorControls = true
 ui:RefreshSelection()
 mw:RunTimers()
 -- A caption keeps a plain label's anatomy (no caret, no count, the label's slot); a section under it is a folding heading.
+assert(Show("Health text"))
 ScrollTo(ui.entryTops[At(CAPTION) + 1])
-local label = assert(ui.currentRows.headers[CAPTION], HOME .. " has no caption " .. CAPTION)
+local label = assert(ui.currentRows.headers[CAPTION], "missing caption " .. CAPTION)
 assert(label:IsShown() and not label.folds and not label.section and label:GetHeight() == 40 and PointX(label.title, "LEFT") == 2
     and not label.count, "a caption took the anatomy of a section")
-assert(Section(SHARED).folds, "the section under the caption does not fold")
+assert(Section(Id("Health text", "Left")).folds, "the section under the caption does not fold")
 
 -- Whole group > Scale by raid size, the list the owner named (Party > Scaling: 35 rows in one run before): the lead rows and one
 -- closed section per raid size.
