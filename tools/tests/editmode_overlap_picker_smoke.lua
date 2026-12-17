@@ -111,6 +111,16 @@ local unitMover = Bounds(assert(em.Movers.Get("player")), 100, 100, 100, 40)
 local suiteMover = Bounds(assert(em.Movers.Get(suiteKey)), 400, 100, 100, 40)
 local extra = Bounds(assert(unitMover._msufSupplementalRegions[1]), 101, 101, 49, 39)
 
+local unitLevel, suiteLevel = unitMover:GetFrameLevel(), suiteMover:GetFrameLevel()
+em.Movers.MarkSelection("player")
+assert(unitMover._brd:GetFrameLevel() > suiteLevel and unitMover:GetFrameLevel() == unitLevel,
+    "selecting Player must lift its outline above overlapping panels without raising the click surface")
+em.Movers.MarkSelection(suiteKey)
+assert(unitMover._brd:GetFrameLevel() < unitLevel and suiteMover._brd:GetFrameLevel() > unitLevel
+    and suiteMover:GetFrameLevel() == suiteLevel, "the outline did not follow selection")
+em.Movers.MarkSelection(nil)
+assert(suiteMover._brd:GetFrameLevel() < suiteLevel and not unitMover._label:IsShown(), "stale selection or duplicate label")
+
 local function Fire(frame, script, button)
     return assert(frame:GetScript(script), script)(frame, button)
 end

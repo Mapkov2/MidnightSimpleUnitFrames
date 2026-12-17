@@ -1021,6 +1021,26 @@ do
     p.xBox:ClearFocus()
     EM2.UnitPopup.Close()
 
+    p = ResetUnit(1, "CENTER", -326, -180)
+    local function Commit(box, value)
+        box:SetText(tostring(value))
+        box:GetScript("OnEnterPressed")(box)
+        world.widgets:RunTimers()
+    end
+    Commit(p.xBox, -140)
+    Check(tonumber(p.xBox:GetText()) == -140, "typed X did not settle")
+    Commit(p.wBox, 210)
+    Commit(p.hBox, 34)
+    Check(tonumber(p.xBox:GetText()) == -140 and settings.width == 210 and settings.height == 34,
+        "resizing lost the center X just entered in this popup")
+    EM2.UnitPopup.Close()
+    p = ResetUnit(1, "CENTER", -326, -180)
+    -- The edge conversion rounds both the displayed edge and the saved offset.
+    local inward = unit:GetRight()
+    Commit(p.wBox, 211)
+    Check(math.abs(unit:GetRight() - inward) <= 1, "an earlier X edit leaked into a new size-only edit")
+    EM2.UnitPopup.Close()
+
     p = ResetUnit(1, "LEFT", -250, -86)
     local oldLeft, oldY = unit:GetLeft(), settings.offsetY
     p.wBox:SetText("301")

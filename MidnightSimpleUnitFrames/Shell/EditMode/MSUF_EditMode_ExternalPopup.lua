@@ -355,7 +355,11 @@ local function Build()
         variant = "primary", hoverWash = true,
     })
     Quick.AddFooterControls(frame, { anchor = "BOTTOM", bottomGap = 12, onResetPosition = ResetPosition })
-    if EM2.AttachPopupScaleGrip then EM2.AttachPopupScaleGrip(frame) end
+    if EM2.AttachPopupScaleGrip then
+        EM2.AttachPopupScaleGrip(frame, function(popup)
+            return External.GetPositionFrame(popup._key, true)
+        end)
+    end
     return frame
 end
 

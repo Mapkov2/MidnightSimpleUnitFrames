@@ -408,6 +408,7 @@ end
 local function BuildPreviewCluster()
     local previewCluster, previewItems = AddCluster(DockUI.row1, DockUI.primaryContainer, "Preview", CLUSTER_H, true)
     previewBtn = AddRowButton(previewItems, previewCluster, "Preview", 72, CLUSTER_BTN_H, "caption", function()
+        DockUI.resumeUnitPreview = nil
         SetUnitPage(previewState.unitPage ~= true)
         MSUF.Require("MSUF_SyncAllUnitPreviews", CALLER)()
         SetActive(previewBtn, previewState.unitPage)
@@ -671,6 +672,12 @@ local function BuildInspectorRow()
     end)
     size:SetPoint("LEFT", DockUI.inspectorSelection, "RIGHT", 6, 0)
     DockUI.inspectorSize = size
+    local view = MakeBtn(row2Frame, "Selected only", 118, 28, "caption", function()
+        if Selection.BlockHUDConfigLocked() then return end
+        EM2.Movers.SetSelectionOnly(not EM2.Movers.SelectionOnly())
+    end)
+    SetTip(view, "Dim the rest of the screen and edit only the selected frame. Your layout stays unchanged.")
+    DockUI.inspectorView = view
 
     hintFS = MakeFS(row2Frame, "caption", TH.mutedR, TH.mutedG, TH.mutedB, 0.78)
     hintFS:SetPoint("RIGHT", row2Frame, "RIGHT", -16, 0)
@@ -868,10 +875,62 @@ local function RefreshHint(key, popupOpen)
     end
 end
 
+local function RefreshInspector(hasSize)
+    local view, size = DockUI.inspectorView, DockUI.inspectorSize
+    local width = row2Frame:GetWidth()
+    local compact = width < 440 and hasSize
+    local single = EM2.Movers.SelectionOnly()
+    if DockUI.inspectorHasSize == hasSize and view.single == single and view.room == width then return end
+    view.single, view.room, DockUI.inspectorHasSize = single, width, hasSize
+    local labelWidth = DockUI.inspectorCompact and 145 or DockUI.inspectorLabelW
+    local viewWidth = compact and 66 or 118
+    local sizeWidth = hasSize and (compact and 132 or 152) or 0
+    labelWidth = max(40, min(labelWidth, width - sizeWidth - viewWidth - 24))
+    DockUI.inspectorSelection:SetWidth(labelWidth)
+    size:SetShown(hasSize)
+    if hasSize then
+        size:SetWidth(sizeWidth)
+        size._dot:SetWidth(sizeWidth - 8)
+    end
+    view:ClearAllPoints()
+    view:SetPoint("LEFT", hasSize and size or DockUI.inspectorSelection, "RIGHT", 6, 0)
+    view:SetWidth(viewWidth)
+    view._dot:SetWidth(viewWidth - 8)
+    local text = single and "Show all" or "Selected only"
+    if compact then text = single and "All" or "Focus" end
+    view._label:SetText(HelpText(text))
+    SetActive(view, single)
+    local remaining = width - labelWidth - sizeWidth - viewWidth - 44
+    hintFS:SetShown(remaining >= 110)
+    hintFS:SetWidth(max(1, remaining))
+end
+
+-- Unit samples can sit inside the selected chat window. Pause only the
+-- temporary preview, and respect an explicit click on Preview while focused.
+local function UpdateSelectionPreview(key)
+    local single = EM2.Movers.SelectionOnly()
+    if not single and not DockUI.externalFocus then return end
+    local entry = single and key and EM2.Registry.Get(key)
+    local external = entry and entry.popupType == "external" or false
+    if external == DockUI.externalFocus or not EM2.State.IsActive() or EM2.Util.IsConfigCombatLocked() then return end
+    DockUI.externalFocus = external
+    if external then
+        DockUI.resumeUnitPreview = HUD.UnitPageActive()
+        if not DockUI.resumeUnitPreview then return end
+    elseif DockUI.resumeUnitPreview then
+        DockUI.resumeUnitPreview = nil
+    else
+        return
+    end
+    if SetUnitPage(not external) then MSUF.Require("MSUF_SyncAllUnitPreviewsAsync", CALLER)() end
+end
+
 function HUD.RefreshControls(force)
     if not hudFrame or (not force and not hudFrame:IsShown()) then return end
-    RefreshPreviewCluster()
     local key, component, slot = CurrentFocusSelection()
+    UpdateSelectionPreview(key)
+    RefreshPreviewCluster()
+    if EM2.Movers and EM2.Movers.MarkSelection then EM2.Movers.MarkSelection(key) end
     --- The toolbar names the selection only; its numbers are the open popup's fields.
     local text = SelectionValues(key, component, slot)
     if selectionLastText ~= text then
@@ -879,21 +938,8 @@ function HUD.RefreshControls(force)
         selectionLastText = text
     end
     RefreshDockContext(key)
-    local size = DockUI.inspectorSize
     local popupOpen = EM2.Popups.IsAnyOpen()
-    local hasSize = Selection.HasFrameSize(key) and not popupOpen
-    if DockUI.inspectorHasSize ~= hasSize then
-        local width = row2Frame:GetWidth()
-        DockUI.inspectorHasSize = hasSize
-        local labelWidth = DockUI.inspectorCompact and 145 or DockUI.inspectorLabelW
-        if hasSize then labelWidth = min(labelWidth, width - size:GetWidth() - 18) end
-        DockUI.inspectorSelection:SetWidth(labelWidth)
-        size:SetShown(hasSize)
-        local remaining = width - labelWidth - 30
-        if hasSize then remaining = remaining - size:GetWidth() - 8 end
-        hintFS:SetShown(remaining >= 110)
-        hintFS:SetWidth(max(1, remaining))
-    end
+    RefreshInspector(Selection.HasFrameSize(key) and not popupOpen)
     --- Keep the open list's highlight on whatever is selected now, even when the
     --- selection changed through a mover click instead of the list itself.
     HUD.RefreshFramePicker()
@@ -1004,6 +1050,7 @@ function HUD.Show()
 end
 
 function HUD.Hide()
+    DockUI.externalFocus, DockUI.resumeUnitPreview = nil, nil
     if DockUI.tooltipRestoreLevel ~= nil then DockUI.ReleaseTooltip() end
     if DockUI.drag then StopDockDrag() end
     local cf = MSUF.Optional("MSUF_EM2_CancelConfirm")

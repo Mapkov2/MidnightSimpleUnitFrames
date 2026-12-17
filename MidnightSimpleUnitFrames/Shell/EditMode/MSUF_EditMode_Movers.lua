@@ -44,6 +44,7 @@ end
 local DOUBLE_CLICK_SECONDS = 0.5
 local movers = {}
 local moverParent
+local selectionKey
 local pendingDragFrame
 local pendingDragMover
 local pendingDragStartX
@@ -389,9 +390,11 @@ local function ConfigureMoverVisuals(mover, key, cfg, th)
             local sample = frame and frame._msufPreviewAnimUnitRestore
             above = showLabel and sample and sample.editLabel ~= nil or false
         end
+        local selected = key == selectionKey and not self._dragging
+        local faint = previewMode and cfg.externalPublicElement and not selected and not self._dragging
         local cached = moverVisualState[self]
         if cached and cached.text == labelText and cached.showLabel == showLabel and cached.visibleBox == visibleBox
-            and cached.above == above then
+            and cached.above == above and cached.selected == selected and cached.faint == faint then
             return
         end
         if not cached then
@@ -410,16 +413,20 @@ local function ConfigureMoverVisuals(mover, key, cfg, th)
                 if showLabel then self._label:Show() else self._label:Hide() end
             end
         end
-        if cached.visibleBox ~= visibleBox then
-            if visibleBox then
-                self._bg:SetColorTexture(th.bgR, th.bgG, th.bgB, 0.55)
-                self._brd:SetBackdropBorderColor(th.edgeR, th.edgeG, th.edgeB, 0.60)
+        if cached.visibleBox ~= visibleBox or cached.faint ~= faint then
+            self._bg:SetColorTexture(th.bgR, th.bgG, th.bgB, visibleBox and (faint and 0.14 or 0.55) or 0)
+            cached.faint = faint
+        end
+        if cached.visibleBox ~= visibleBox or cached.selected ~= selected then
+            -- Only lift the outline. The mover and its click order stay put,
+            -- and a drag still shows only the moving preview.
+            self._brd:SetFrameLevel(selected and 511 or max(0, self:GetFrameLevel() - 1))
+            if selected then
+                self._brd:SetBackdropBorderColor(th.titleR, th.titleG, th.titleB, 1)
             else
-                self._bg:SetColorTexture(0, 0, 0, 0)
-                --- The mover remains the full mouse hit surface; the live preview is
-                --- the only drag visual, so no detached rectangle can leak through.
-                self._brd:SetBackdropBorderColor(th.edgeR, th.edgeG, th.edgeB, 0)
+                self._brd:SetBackdropBorderColor(th.edgeR, th.edgeG, th.edgeB, visibleBox and 0.60 or 0)
             end
+            cached.selected = selected
         end
         cached.text, cached.showLabel, cached.visibleBox = labelText, showLabel, visibleBox
     end
@@ -616,11 +623,54 @@ local function CreateMover(key, cfg, deferSync)
     return mover
 end
 
+-- A temporary view over the edit canvas. The four pieces follow the mover during
+-- a drag. Neither gameplay frame alpha nor a module's profile is touched.
+local onlySelection, shade, shaded
+function Movers.SelectionOnly() return onlySelection == true end
+
+local function ShadeAround(mover)
+    if mover == shaded then return end
+    shaded = mover
+    if not mover then
+        if shade then shade:Hide() end
+        return
+    end
+    if not shade then
+        shade = CreateFrame("Frame", nil, moverParent)
+        shade:SetAllPoints(moverParent)
+        -- Independent aura samples also use FULLSCREEN above the normal movers.
+        shade:SetFrameLevel(1000)
+        shade:EnableMouse(false)
+        shade.panes = {}
+        for i = 1, 4 do
+            local piece = shade:CreateTexture(nil, "BACKGROUND")
+            piece:SetColorTexture(0.025, 0.035, 0.045, .84)
+            shade.panes[i] = piece
+        end
+    end
+    local top, bottom, left, right = unpack(shade.panes)
+    local extent = 2 * max(UIParent:GetWidth(), UIParent:GetHeight())
+    for _, piece in ipairs(shade.panes) do piece:ClearAllPoints() end
+    top:SetSize(extent, extent)
+    bottom:SetSize(extent, extent)
+    top:SetPoint("BOTTOM", mover, "TOP", 0, 2)
+    bottom:SetPoint("TOP", mover, "BOTTOM", 0, -2)
+    left:SetPoint("TOPRIGHT", mover, "TOPLEFT", -2, 2)
+    left:SetPoint("BOTTOMRIGHT", mover, "BOTTOMLEFT", -2, -2)
+    left:SetWidth(extent)
+    right:SetPoint("TOPLEFT", mover, "TOPRIGHT", 2, 2)
+    right:SetPoint("BOTTOMLEFT", mover, "BOTTOMRIGHT", 2, -2)
+    right:SetWidth(extent)
+    shade:Show()
+end
+
 --- Creates any missing mover and puts every registered mover on its frame;
 --- one whose frame does not exist right now hides.
 local function SyncRegisteredMovers(reg)
+    local selected = onlySelection and selectionKey and reg[selectionKey]
+    local focus = selected and (not selected.isEnabled or selected.isEnabled() ~= false) and selected.getFrame and selected.getFrame()
     for k, c in pairs(reg) do
-        local enabled = not c.isEnabled or c.isEnabled() ~= false
+        local enabled = (not focus or k == selectionKey) and (not c.isEnabled or c.isEnabled() ~= false)
         local f = enabled and c.getFrame and c.getFrame()
         if enabled and not movers[k] and (c.popupType ~= "resource" or f) then CreateMover(k, c, true) end
         local m = movers[k]
@@ -629,11 +679,23 @@ local function SyncRegisteredMovers(reg)
                 SyncMoverToFrame(m, f, c)
                 if not m:IsShown() then m:Show() end
                 m:UpdateLabelVisibility(f)
-            elseif m:IsShown() then
-                m:Hide()
+            else
+                if m:IsShown() then m:Hide() end
+                local regions = m._msufSupplementalRegions
+                if regions then
+                    for _, region in ipairs(regions) do region:Hide() end
+                end
             end
         end
     end
+    ShadeAround(focus and movers[selectionKey] or nil)
+end
+
+function Movers.SetSelectionOnly(on)
+    if IsConfigCombatLocked() or EM2.Ticker and EM2.Ticker.IsDragging() then return end
+    onlySelection = on == true
+    Movers.SyncAll()
+    if EM2.HUD then EM2.HUD.RefreshControls(true) end
 end
 
 function Movers.Show()
@@ -650,7 +712,18 @@ function Movers.Show()
     if entering then U.PlayEntryFade(moverParent) end
 end
 
+function Movers.MarkSelection(key)
+    if selectionKey == key then return end
+    local previous, current = movers[selectionKey], movers[key]
+    selectionKey = key
+    if onlySelection then Movers.SyncAll() end
+    if previous and previous:IsShown() then previous:UpdateLabelVisibility() end
+    if current and current:IsShown() then current:UpdateLabelVisibility() end
+end
+
 function Movers.Hide()
+    onlySelection, selectionKey = nil, nil
+    ShadeAround(nil)
     if moverParent then
         U.StopEntryFade(moverParent)
         moverParent:Hide()
@@ -679,6 +752,7 @@ function Movers.Remove(key)
     moverClamped[mover] = nil
     moverVisualState[mover] = nil
     movers[key] = nil
+    if shaded == mover then ShadeAround(nil) end
     return true
 end
 

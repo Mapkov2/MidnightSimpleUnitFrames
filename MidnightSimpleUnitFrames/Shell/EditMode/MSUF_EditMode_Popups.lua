@@ -426,13 +426,16 @@ local function Apply()
     if h then
         conf.height=floor(max(SizeBounds.minH,min(SizeBounds.maxH,h))+0.5)
     end
+    -- Keep the center the user just positioned in this popup. A size-only
+    -- edit still preserves the inner edge of a pair of unit frames.
+    local editedX = displayX and Quick.IsBoxEdited(pf.xBox)
     local resizeX
     if conf.width == oldWidth and conf.height == oldHeight then
         -- A live anchor can move between opening the popup and pressing Enter.
         -- Only a resize should restore an untouched screen coordinate.
-        if not Quick.IsBoxEdited(pf.xBox) then displayX = nil end
+        if not editedX then displayX = nil end
         if not Quick.IsBoxEdited(pf.yBox) then displayY = nil end
-    elseif not Quick.IsBoxEdited(pf.xBox) then
+    elseif not editedX and pf._placedX ~= currentX then
         resizeX = U.FrameResizeReferenceX(frame)
         if resizeX ~= nil then currentX = San(currentX, 0) end
     end
@@ -487,6 +490,7 @@ local function Apply()
         frame:SetSize(conf.width, conf.height)
     end
     conf.offsetX, conf.offsetY = TranslateFramePosition(frame, currentX, currentY, displayX, displayY, resizeX)
+    if editedX or pf._placedX == currentX then pf._placedX = conf.offsetX end
     if frame and frame.ForceUpdate then frame:ForceUpdate("EM2_UNIT_POPUP") end
     --- Full layout re-apply (power bar embed, text anchors, borders, etc.)
     if sharedDetachedWidthSourceChanged then
@@ -522,6 +526,7 @@ local function StepX(amount)
     if nextX == current then return false end
     UndoBeforeChange("unit", key)
     conf.offsetX = nextX
+    pf._placedX = nextX
     if not ApplySettingsForKeySafe(key) then ApplyAllSettingsSafe() end
     SyncMovers()
     RefreshUFPreview("EM2_UNIT_POPUP_APPLY", key)
@@ -684,6 +689,7 @@ local function ResetPosition()
     local conf = key and Conf(key)
     if not conf then return end
     UndoBeforeChange("unit", key)
+    pf._placedX = nil
     local dx, dy = MSUF.Require("MSUF_GetDefaultUnitOffsets", CALLER)(key)
     conf.offsetX, conf.offsetY = dx, dy
     if not ApplySettingsForKeySafe(key) then ApplyAllSettingsSafe() end
@@ -904,6 +910,7 @@ function UnitPopup.Open(u, parent)
     if not key or BlockConfigCombatLocked() then return false end
     Build()
     pf.unit = u
+    pf._placedX = nil
     pf.parent = parent
     pf.auraSettingsBtn:SetShown(U.NormalizeSimpleUnit(key) ~= nil)
     pf.castSettingsBtn:SetShown(EM2.Registry.Get("castbar_" .. key) ~= nil)
