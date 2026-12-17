@@ -49,6 +49,21 @@ assert(M.Widgets.FocusCollapsibleSection(M.cache.uf_player.sections.frame_basics
     { persist = true, scroll = false, flash = false }))
 mw:RunTimers()
 local hp = assert(divisions.healthTenths)
+local basics = M.cache.uf_player.sections.frame_basics
+local function CheckBasicsRow(widget, key)
+    local point, parent, relative, _, y = widget:GetPoint(1)
+    assert(parent == basics and point == "TOPLEFT" and relative == "TOPLEFT", key)
+    local bottom = -y + widget:GetHeight()
+    assert(bottom + 8 <= basics:GetHeight(), key .. " ends at " .. bottom .. " in Basics height " .. basics:GetHeight())
+end
+CheckBasicsRow(hp, "healthTenths")
+CheckBasicsRow(assert(divisions.powerTenths), "powerTenths")
+CheckBasicsRow(assert(divisions.resourceTenths), "resourceTenths")
+local notice
+for _, child in ipairs({ basics:GetChildren() }) do
+    if child.SetMessage then notice = child end
+end
+CheckBasicsRow(assert(notice, "disabled frame notice"), "disabled frame notice")
 for _, value in ipairs({"marks", "split", "wide", "off"}) do
     hp._msuf2OnValueChanged(value)
     mw:RunTimers()

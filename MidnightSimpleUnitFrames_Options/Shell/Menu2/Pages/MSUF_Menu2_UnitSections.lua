@@ -48,6 +48,9 @@ local ROW_OPTIONS = Schema.UnitOptions()
 local function DeclareSection(_, section, unit) Schema.Section(section, unit) end
 -- Hover options the Basics and Visibility tips share (AddTooltip only reads them).
 local TIP_OPTS = { hook = true, owner = "ANCHOR_RIGHT" }
+-- Reserve the disabled-frame notice below the segment row plus a 14px footer.
+local BASICS_NOTICE_TOP = 250
+local UNIT_BASICS_SECTION_HEIGHT = BASICS_NOTICE_TOP + 24 + 14
 local UNIT_ANCHOR_SECTION_HEIGHT = 306
 local UNIT_AURAS_MENU_UNITS = M.KeySetFromWords "player pet target focus boss arena"
 local HEALTH_COLOR_GLOBAL = "GLOBAL"
@@ -427,10 +430,7 @@ end
 local function BuildBasics(ctx, builder, unit, label)
     -- Default-open so the page greets users with real settings instead of a
     -- stack of closed headers; saved accordion state still wins afterwards.
-    -- Leave a full footer gutter below the disabled-frame notice. The next
-    -- accordion header is created later and can otherwise cover the notice's
-    -- lower edge at some UI scales.
-    local sec = Schema.Section(builder:CollapsibleSection("frame_basics", "Basics", 326, true), unit)
+    local sec = Schema.Section(builder:CollapsibleSection("frame_basics", "Basics", UNIT_BASICS_SECTION_HEIGHT, true), unit)
     AttachBasicsColorReferences(sec, unit)
     local sectionW = (sec and sec._msuf2Width) or (ctx and ctx.width) or 720
     local gap = 24
@@ -499,7 +499,7 @@ local function BuildBasics(ctx, builder, unit, label)
     local RefreshBasicsState = AttachBasicsHeaderStatus(sec, unit)
     if sectionEntry then sectionEntry._msuf2RefreshState = RefreshBasicsState end
     local unitLabel = label or UnitTopLabel(unit)
-    local notice, _, enableNow = UnitSectionShared.CreateSectionNotice(sec, -250, "Enable", 92)
+    local notice, _, enableNow = UnitSectionShared.CreateSectionNotice(sec, -BASICS_NOTICE_TOP, "Enable", 92)
     local enableShortcutMeta
     if unit ~= "focustarget" then
         enableShortcutMeta = {
@@ -605,7 +605,7 @@ local function BuildUnitPage(info)
         BuildPreview(ctx, builder, unit)
         LazySection(ctx, builder, unit, function(lazyCtx, lazyBuilder, lazyUnit)
             return BuildBasics(lazyCtx, lazyBuilder, lazyUnit, info.label)
-        end, "frame_basics", "Basics", 234, PrepareBasicsShell)
+        end, "frame_basics", "Basics", UNIT_BASICS_SECTION_HEIGHT, PrepareBasicsShell)
         LazySection(ctx, builder, unit, BuildLayout, "anchoring", "Anchor", UNIT_ANCHOR_SECTION_HEIGHT)
         if unit == "pet" then LazySection(ctx, builder, unit, BuildPetHoTs, "pet_frames", "Pet frames", 103) end
         if UNIT_AURAS_MENU_UNITS[unit] and type(M.BuildAuras3UnitSection) == "function" then
