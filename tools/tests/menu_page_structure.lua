@@ -76,9 +76,10 @@ end
 -- 7.0.52 Beta 3 adds the group target highlight thickness and layer controls.
 -- Each index retains the guided setup and adds 65 controls for target spacing, bar divisions and texture motion.
 -- Each family adds five glow choices, twelve aura opacity sliders, resource alignment and the GCD switch and color.
+-- The existing HP division identities now expose a dropdown with two gap widths.
 local indexes = {
-    { "", 5073, 4041555314 },
-    { "_Classic", 4403, 2650809115 },
+    { "", 5073, 611864056 },
+    { "_Classic", 4403, 3404477345 },
 }
 local moved = {
     { "opt_colors", "workbench_accessibility", "accessibility", "preview review" },

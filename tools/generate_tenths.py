@@ -1,4 +1,4 @@
-"""Build the three static bar overlays used by MSUF_UF_TextureLayer.lua."""
+"""Build the static bar overlays and health masks used by MSUF_UF_TextureLayer.lua."""
 
 import argparse
 import math
@@ -40,18 +40,72 @@ def overlay(shape, height):
             index = round(u / spacing)
             alpha = round(210 * coverage(u - index * spacing)) if 1 <= index <= 9 else 0
             rows.extend((*INK, alpha))
-    header = struct.pack(">2I5B", WIDTH, height, 8, 6, 0, 0, 0)
+    return png(WIDTH, height, rows)
+
+
+def png(width, height, rows):
+    header = struct.pack(">2I5B", width, height, 8, 6, 0, 0, 0)
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
             + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
+
+
+def gap_assets():
+    for size, gap in (("", 0.014), ("_wide", 0.026)):
+        for vertical in (False, True):
+            root = "_gap" + size + ("_vertical" if vertical else "")
+            for style in ("", "right_up", "right_down", "left_up", "left_down",
+                          "both_up", "both_down", "round1", "round2", "round3", "round4", "round5"):
+                yield root + ("_" + style if style else ""), split_mask(style, vertical, gap)
+                if vertical and style.startswith("round"):
+                    yield root + "_" + style + "_top", split_mask(style, vertical, gap, True)
+                elif vertical and style:
+                    for band in range(1, 5):
+                        yield f"{root}_{style}_p{band}", split_mask(style, vertical, gap, power=band / 5)
+
+
+def split_mask(style, vertical, gap, top_only=False, power=0):
+    """One alpha field per silhouette. Native masks sample the complete file."""
+    width, height = ((256, 256) if vertical else (WIDTH, 64)) if style else ((2, WIDTH) if vertical else (WIDTH, 2))
+    radius = int(style[-1]) + 0.5 if style.startswith("round") else 0
+    rows = bytearray()
+    for y in range(height):
+        v = (y + 0.5) / height
+        # The slanted silhouette moves 10 texels across a 256-wide track.
+        frame_v = v * (1 - power)
+        inset = (frame_v if style.endswith("_down") else 1 - frame_v) * 10 / 256
+        left = inset if style.startswith(("left", "both")) else 0
+        right = inset if style.startswith(("right", "both")) else 0
+        rows.append(0)
+        for x in range(width):
+            u = (x + 0.5) / width
+            along = v if vertical else (u - left) / (1 - left - right)
+            index = round(along * 10)
+            distance = abs(along - index / 10) - gap / 2
+            alpha = distance * (height if vertical else width) + 0.5 if 1 <= index <= 9 else 1
+            if radius:
+                # A fixed mask cannot use the frame's nine-slice margins: the
+                # internal divisions must stay proportional on resize.
+                dx = max(0, radius - min(u, 1 - u) * 240)
+                dy = max(0, radius - (v if top_only else min(v, 1 - v)) * 40)
+                alpha = min(alpha, (radius - math.hypot(dx, dy)) * 2 + 0.5)
+            elif style:
+                alpha = min(alpha, min(u - left, 1 - right - u) * width + 0.5)
+            rows.extend((255, 255, 255, round(255 * max(0, min(1, alpha)))))
+    return png(width, height, rows)
+
+
+def assets():
+    for suffix, height in (("", 2), ("_slant", 64), ("_both", 64)):
+        yield suffix, overlay(suffix, height)
+    yield from gap_assets()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    for suffix, height in (("", 2), ("_slant", 64), ("_both", 64)):
+    for suffix, data in assets():
         path = OUTPUT / ("msuf_tenths" + suffix + ".png")
-        data = overlay(suffix, height)
         if args.check:
             if path.read_bytes() != data:
                 raise SystemExit(f"Out of date: {path}")

@@ -99,6 +99,120 @@ conf.healthTenths, conf.powerTenths = true, false
 Apply()
 assert(hp._msufTenths == grid and grid:IsShown() and not mana:IsShown())
 
+-- Splitting must punch through empty and full HP without touching power.
+do
+    local methods, attached, writes = w.h.widgets.Methods, {}, 0
+    local add, remove = methods.AddMaskTexture, methods.RemoveMaskTexture
+    function methods:AddMaskTexture(mask)
+        if mask.texture:find("tenths_gap") then
+            assert(not attached[self], "duplicate gap mask")
+            attached[self], writes = mask, writes + 1
+        end
+    end
+    function methods:RemoveMaskTexture(mask)
+        if attached[self] == mask then attached[self], writes = nil, writes + 1 end
+    end
+    local fill = hp:GetStatusBarTexture()
+    conf.healthTenths = "split"
+    locked = true
+    Apply()
+    assert(not attached[fill] and w.core.__msufRoundedPending, "created gaps in combat")
+    locked = false
+    Apply()
+    local mask = assert(attached[fill], "missing split fill")
+    assert(mask.allPoints == hp and attached[frame.bg] and not attached[power:GetStatusBarTexture()])
+    assert(not grid:IsShown() and mask.texture:find("_vertical"))
+    local before = writes
+    w.core.__msufRoundedPending = nil
+    locked = true
+    Apply()
+    locked = false
+    assert(not w.core.__msufRoundedPending, "unchanged split queued a global combat refresh")
+    Apply()
+    local split = HealthCalls()
+    assert(writes == before, "steady layout or health tick rewrote masks")
+    for api, count in pairs(static) do assert(split[api] == count, api .. " missing with gaps") end
+    for api, count in pairs(split) do assert(static[api] == count, api .. " changed with gaps") end
+    local glossSpec = {enabled = true, strength = 0.6}
+    local gloss = w.core.UFBarTextCommon.ApplyBarGloss(frame, hp, glossSpec, "hpGloss")
+    kit.ApplyUnitShape(frame)
+    assert(attached[gloss.upper] and attached[gloss.lower])
+    w.core.UFBarTextCommon.ApplyBarGloss(frame, hp, glossSpec, "hpGloss")
+    assert(attached[gloss.upper] and attached[gloss.lower], "gloss reset square gaps")
+    hp._msufOrientation, conf.healthTenths = "HORIZONTAL", "wide"
+    conf.frameBarShape = "SLANTED"
+    for _, dir in ipairs({"RIGHT_UP", "RIGHT_DOWN", "LEFT_UP", "LEFT_DOWN", "BOTH_UP", "BOTH_DOWN"}) do
+        conf.slantedBarDirection = dir
+        Apply()
+        local axis = dir:lower()
+        assert(attached[fill] == mask and mask.texture:find("_wide_" .. axis), dir)
+    end
+    local powerSpec = frame.MSUFSpec.power
+    frame.MSUFSpec.power = {enabled = true, embed = true, height = 6}
+    kit.ApplyUnitShape(frame)
+    assert(mask.allPoints == frame, "slanted seam changed with embedded power")
+    assert(attached[frame.bg] and not attached[frame.powerBarBG])
+    local oldHeight = frame.MSUFSpec.height
+    hp._msufOrientation, frame.MSUFSpec.height = "VERTICAL", 30
+    Apply()
+    assert(mask.allPoints == hp and mask.texture:find("_p1.png", 1, true), "vertical slant ignored embedded power height")
+    frame.MSUFSpec.height = oldHeight
+    conf.frameBarShape = "ROUNDED"
+    Apply()
+    assert(mask.allPoints == hp and mask.texture:find("_top.png", 1, true))
+    frame.MSUFSpec.power = powerSpec
+    hp._msufOrientation = "HORIZONTAL"
+    local absorb = w.env.CreateFrame("StatusBar", nil, frame)
+    absorb:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    local saved = frame.absorbBar
+    frame.absorbBar = absorb
+    conf.frameBarShape = "ROUNDED"
+    layers.RefreshTenths(frame)
+    assert(attached[absorb:GetStatusBarTexture()] and attached[fill] == mask)
+    absorb._msufPredictionMode = 4
+    kit.ApplyUnitShape(frame)
+    assert(not attached[absorb:GetStatusBarTexture()], "clipped overflow")
+    frame.absorbBar = saved
+    conf.frameBarShape = "SQUARE"
+    Apply()
+    local deco = hp:CreateTexture()
+    kit.ApplyHealthClip(frame, deco, true)
+    assert(attached[deco])
+    deco._msufStaticDecoration = true
+    kit.ApplyHealthClip(frame, deco, true)
+    assert(not attached[deco], "motion mask leaked into static decoration")
+    local savedBars, profiles = db.bars, {}
+    db.bars = { roundedFramesEnabled = false, roundedClassResources = true }
+    for key, config in pairs(db) do
+        if type(config) == "table" and config.frameBarShape then
+            profiles[key] = config.frameBarShape
+            config.frameBarShape = "SQUARE"
+        end
+    end
+    kit.UpdateSlantedBarState()
+    assert(not kit.IsEnabled() and kit.IsEnabled(true), "HP gaps activated unrelated rounded resources")
+    for key, style in pairs(profiles) do db[key].frameBarShape = style end
+    db.bars = savedBars
+    kit.UpdateSlantedBarState()
+    frame._msufHealthBackgroundFillMissing = false
+    kit.ApplyUnitShape(frame)
+    assert(frame.healthBackgroundBar._msufSplitTrack == hp)
+    frame._msufHealthBackgroundFillMissing = true
+    conf.frameBarShape, conf.healthTenths = "SQUARE", true
+    Apply()
+    assert(not frame.healthBackgroundBar._msufSplitTrack, "full background kept stale split anchors")
+    assert(grid:IsShown() and not next(attached), "left a stale mask")
+    local oldActive = w.core.UF.Decorators.RoundedFrames.active
+    w.core.UF.SetDecoratorActive("RoundedFrames", false)
+    local tex = holder.tex
+    frame._msufRUF_ClipRequests[tex], tex._msufTextureLayerRoundedClip = true, true
+    conf.texLayerRoundedClip = false
+    Apply()
+    assert(not frame._msufRUF_ClipRequests[tex], "stale clip after last gap was disabled")
+    w.core.UF.SetDecoratorActive("RoundedFrames", oldActive)
+    methods.AddMaskTexture, methods.RemoveMaskTexture = add, remove
+end
+
 -- An aura tint follows the rectangular HP fill. The native button must
 -- already have its own silhouette before Blizzard seals the descendants.
 if flavor == "Forever" or flavor == "Mainline" then
@@ -116,6 +230,13 @@ if flavor == "Forever" or flavor == "Mainline" then
         assert(spells.BindPandemicFrameEffect(owner, effect, frame))
         return owner, assert(owner._msufA3SpellIndicatorHealthTint)
     end
+    local oldFrame, oldVisual = kit.DispelFrameSignature(frame), kit.DispelVisualSignature()
+    conf.healthTenths = "split"
+    local gapped = Tint()
+    assert(gapped.onHandoff and gapped.onHandoff.texture:find("tenths_gap"))
+    assert(gapped.onHandoff.allPoints == hp)
+    assert(kit.DispelFrameSignature(frame) ~= oldFrame and kit.DispelVisualSignature() ~= oldVisual)
+    conf.healthTenths = true
     local square = Tint()
     assert(not square.onHandoff)
     for _, shape in ipairs({ "SLANTED", "ROUNDED" }) do

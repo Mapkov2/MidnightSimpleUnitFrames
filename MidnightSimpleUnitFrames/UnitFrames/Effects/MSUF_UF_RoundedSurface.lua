@@ -119,14 +119,19 @@ local function UpdateRoundedMediaState()
   roundedEdgePath = CLEAN_EDGE_PATHS[strength]
 end
 
-local function IsConfiguredEnabled()
+local function SplitMode(conf)
+  local mode = conf and conf.healthTenths
+  return (mode == "split" or mode == "wide") and mode or nil
+end
+
+local function IsConfiguredEnabled(includeHealthGaps)
   if ReadRoundedBool("roundedFramesEnabled", false) then return true end
   local db = MSUF_DB
   if not db then return false end
   if slantedExtraSurfacesEnabled then return true end
   for _, key in ipairs(UNIT_SHAPE_KEYS) do
     local conf = db[key]
-    if conf and (conf.frameBarShape == "ROUNDED" or (slantedBarsEnabled and slantedUnitFramesEnabled
+    if conf and ((includeHealthGaps and SplitMode(conf)) or conf.frameBarShape == "ROUNDED" or (slantedBarsEnabled and slantedUnitFramesEnabled
       and conf.frameBarShape == "SLANTED")) then return true end
   end
   for _, key in ipairs(GROUP_SHAPE_KEYS) do
@@ -137,8 +142,8 @@ local function IsConfiguredEnabled()
   return false
 end
 
-local function IsEnabled()
-  return forceDisabled ~= true and IsConfiguredEnabled()
+local function IsEnabled(includeHealthGaps)
+  return forceDisabled ~= true and IsConfiguredEnabled(includeHealthGaps)
 end
 
 local function RoundedUnitFramesEnabled()
@@ -265,6 +270,43 @@ local function PowerIsEmbedded(f)
     and power.detached ~= true and power.embed ~= false
 end
 
+-- Shape and transparent divisions share one mask. Native masks sample
+-- the complete file even for vertical bars.
+local GAP_ROOT = "Interface\\AddOns\\MidnightSimpleUnitFrames\\Media\\Effects\\msuf_tenths_gap"
+local function SharedHealthShape(f)
+  return PowerIsEmbedded(f) and RoundedPowerBarsEnabled(f) and not (f.targetPowerBar and f.targetPowerBar._msufPowerShapeActive)
+end
+
+local function HealthGapAnchor(f)
+  if f.hpBar._msufOrientation ~= "VERTICAL" and SharedHealthShape(f) then return f end
+  return f.hpBar
+end
+
+local function HealthGapPath(f, conf)
+  if not (f and f.hpBar) or FrameIsGroup(f) then return end
+  conf = conf or FrameConfig(f)
+  local mode = SplitMode(conf)
+  if not mode then return end
+  local style = ResolveFrameStyle(f, conf)
+  local vertical = f.hpBar._msufOrientation == "VERTICAL" or (not f.hpBar._msufOrientation and conf.verticalFillBars == true)
+  local axis = vertical and "_vertical" or ""
+  local shape = style == "SLANTED" and "_" .. SlantedDirection(nil, conf):lower()
+    or style == "ROUNDED" and "_round" .. roundedMediaStrength or ""
+  if vertical and style ~= "SQUARE" and SharedHealthShape(f) then
+    if style == "ROUNDED" then
+      shape = shape .. "_top"
+    else
+      -- Keep the ticks in HP space but end the slope at the power seam.
+      -- Each step is two source texels at the original 256 px width.
+      local spec = f.MSUFSpec
+      local height = math.max(1, tonumber(spec.height) or 1)
+      local band = math.min(4, math.floor(5 * (tonumber(spec.power.height) or 3) / height + 0.5))
+      if band > 0 then shape = shape .. "_p" .. band end
+    end
+  end
+  return GAP_ROOT .. (mode == "wide" and "_wide" or "") .. axis .. shape .. ".png"
+end
+
 local dispelSignatureFrame = {}
 local function AppendDispelScope(parts, key, group)
   local conf = FrameConfig(key)
@@ -272,7 +314,9 @@ local function AppendDispelScope(parts, key, group)
   frame._msufIsGroupFrame, frame.configKey = group, key
   frame._msufGFKind = group and key:sub(4) or nil
   local style = forceDisabled and "SQUARE" or ResolveFrameStyle(frame, conf)
-  if style == "SQUARE" then return false end
+  local split = not group and SplitMode(conf)
+  if split then parts[#parts + 1] = key .. ":" .. split .. ":" .. tostring(conf.verticalFillBars == true) end
+  if style == "SQUARE" then return split and true or false end
   parts[#parts + 1] = key .. ":" .. style .. ":" .. tostring(RoundedPowerBarsEnabled(frame))
     .. ":" .. (style == "SLANTED" and SlantedDirection(nil, conf) or tostring(roundedMediaStrength))
   return true
@@ -290,6 +334,8 @@ end
 
 -- Live geometry belongs to this frame's frozen mask, never to global content.
 local function DispelFrameSignature(frame)
+  local split = HealthGapPath(frame)
+  if split then return split .. (HealthGapAnchor(frame) == frame and ":shared" or ":hp") end
   local style = forceDisabled and "SQUARE" or ResolveFrameStyle(frame)
   if style == "SQUARE" then return "-" end
   local embedded = RoundedPowerBarsEnabled(frame) and PowerIsEmbedded(frame) == true
@@ -562,6 +608,9 @@ local function ClearAllMasks(f)
 end
 
 local function MaskTexture(f, tex, anchor, maskPath)
+  if f and f._msufHealthGap and anchor == f.hpBar and (not maskPath or maskPath == f._msufHealthGap) then
+    maskPath, anchor = f._msufHealthGap, f._msufHealthGapAnchor
+  end
   MaskTextureWith(f, tex, "_msufRUF_Mask", "_msufRUF_MaskedTextures", anchor or (f and (f.bg or f) or nil), maskPath or SurfaceMaskPath(f))
 end
 
@@ -1038,6 +1087,8 @@ local function SetForceDisabled(disabled)
 end
 
 MSUF.RoundedSurfaceKit = {
+  HealthGapPath = HealthGapPath,
+  HealthGapAnchor = HealthGapAnchor,
   DispelVisualSignature = DispelVisualSignature,
   DispelFrameSignature = DispelFrameSignature,
   PowerIsEmbedded = PowerIsEmbedded,

@@ -5,6 +5,20 @@ local mw = Open(root, client, { page = "home", clientScriptBindings = true,
 local M = mw.M
 local conf = M.EnsureDB().player
 conf.texLayerEnabled, conf.texLayer2Enabled, conf.texLayer3Enabled = true, true, true
+local function CheckDivisionHistory()
+    local function Active()
+        return mw.core.PublicGlobals.MSUF_RoundedUF_Active == true
+    end
+    assert(not Active(), "disabled gaps left the decorator active")
+    assert(M.Undo())
+    mw:RunTimers()
+    assert(M.EnsureDB().player.healthTenths == "wide", "Undo lost the gap width")
+    assert(Active(), "Undo did not enable the gap decorator")
+    assert(M.Redo())
+    mw:RunTimers()
+    assert(M.EnsureDB().player.healthTenths == false and not Active(), "Redo left the gap decorator active")
+    conf = M.EnsureDB().player
+end
 local divisions = {}
 local byHost, slotBars = {}, {}
 local bind, scopeBar = M.ControlSchema.Bind, M.Widgets.ScopeOverrideBar
@@ -34,7 +48,15 @@ mw:RunTimers()
 assert(M.Widgets.FocusCollapsibleSection(M.cache.uf_player.sections.frame_basics,
     { persist = true, scroll = false, flash = false }))
 mw:RunTimers()
-for part, key in pairs({Health = "healthTenths", Power = "powerTenths", ["Class resource"] = "resourceTenths"}) do
+local hp = assert(divisions.healthTenths)
+for _, value in ipairs({"marks", "split", "wide", "off"}) do
+    hp._msuf2OnValueChanged(value)
+    mw:RunTimers()
+    local expected = value == "marks" or value ~= "off" and value
+    assert(conf.healthTenths == expected, value)
+end
+CheckDivisionHistory()
+for _, key in ipairs({"powerTenths", "resourceTenths"}) do
     local widget = assert(divisions[key], key)
     for _, enabled in ipairs({true, false}) do
         widget:GetScript("OnClick")(widget, "LeftButton")

@@ -990,6 +990,7 @@ local CASTBAR_HISTORY_UNITS = { "player", "target", "focus", "boss", "arena" }
 local function BarHistoryFlag(key)
     if type(key) ~= "string" then return end
     if key == "aggroOutlineMode" then return "aggroBorder" end
+    if key == "healthTenths" then return "healthDivisions" end
     local lower = key:lower()
     if lower:find("baroutline", 1, true) then return "barOutline" end
     if lower:find("rounded", 1, true) then return "roundedBars" end
@@ -1025,19 +1026,25 @@ local function ResyncRuntimeSettings(db, before)
         end
     end
     local flags = { preview = true, applyAll = false, notify = false }
-    local changed = false
-    local function Compare(fields, other)
+    local changed, divisions = false, nil
+    local function Compare(scope, fields, other)
         for key, value in pairs(fields) do
             local flag = BarHistoryFlag(key)
             if flag and not DeepEqual(value, other and other[key]) then
-                flags[flag], changed = true, true
+                if flag == "healthDivisions" then
+                    divisions = divisions and divisions ~= scope and "*" or scope
+                else
+                    flags[flag], changed = true, true
+                end
             end
         end
     end
-    for scope, fields in pairs(before.barSettings) do Compare(fields, db[scope]) end
+    for scope, fields in pairs(before.barSettings) do Compare(scope, fields, db[scope]) end
     for scope, config in pairs(db) do
-        if type(config) == "table" then Compare(config, before.barSettings[scope]) end
+        if type(config) == "table" then Compare(scope, config, before.barSettings[scope]) end
     end
+    -- Undo bypasses the dropdown. Reapply the same unit masks and decorator state.
+    if divisions then MSUF.RoundedSurfaceKit.RefreshHealthDivisions(divisions) end
     if changed then ApplyService.RequestGeneralDomains("MSUF2_HISTORY_BAR_SETTINGS", flags) end
 end
 local function CaptureSetterOnlySettings()

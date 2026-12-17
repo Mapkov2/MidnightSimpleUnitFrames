@@ -380,16 +380,36 @@ local function HealthChangeRows(ctx, sec, unit, xs, y, width)
     return rows
 end
 
-local TENTHS = {
-    { "healthTenths", "health_tenths", "10 HP segments", "Health" },
-    { "powerTenths", "power_tenths", "10 power segments", "Power" },
-    { "resourceTenths", "resource_tenths", "10 resource segments", "Class resource" },
+local HP_DIVISIONS = {
+    { value = "off", text = "Off" }, { value = "marks", text = "10% marks" },
+    { value = "split", text = "Small gaps" }, { value = "wide", text = "Wide gaps" },
 }
-local function AddBarDivisions(ctx, unit, rows, xs, width)
+-- Keep boolean profiles and their section copy/reset keys intact.
+local function HealthDivision(value)
+    if value == "split" or value == "wide" then return value end
+    return value == "marks"
+end
+local TENTHS = {
+    { "powerTenths", "power_tenths", "10 power segments" },
+    { "resourceTenths", "resource_tenths", "10 resource segments" },
+}
+local function AddBarDivisions(ctx, sec, unit, rows, xs, width)
+    rows[#rows + 1] = { "dropdown", "healthTenths", "off", { "10 HP segments", HP_DIVISIONS, width },
+        beforeBind = function(widget) UnitSectionShared.PlaceDropdown(sec, widget, xs[1], -195, width) end,
+        get = function()
+            local mode = GetConf(unit).healthTenths
+            if mode == "split" or mode == "wide" then return mode end
+            return mode == true and "marks" or "off"
+        end,
+        write = { call = M.SetUnitValue, convert = HealthDivision, args = { "MSUF2_BAR_TENTHS", { preview = true } },
+            after = function() MSUF.RoundedSurfaceKit.RefreshHealthDivisions(unit) end },
+        tip = { "10 HP segments", "Mark each 10% with a line or split the health bar into ten sections with gaps.", TIP_OPTS },
+        meta = SettingMeta(ctx, "basics.health_tenths", unit, "healthTenths"), scope = unit }
+
     for i, option in ipairs(TENTHS) do
         local key, path, title = option[1], option[2], option[3]
         if key ~= "resourceTenths" or unit == "player" then
-            rows[#rows + 1] = { "toggle", key, false, { title, xs[i], -202, width },
+            rows[#rows + 1] = { "toggle", key, false, { title, xs[i + 1], -213, width },
                 get = function() return ReadBool(unit, key, false) end,
                 write = { call = SetBool, args = { "MSUF2_BAR_TENTHS", { preview = true } }, after = function()
                     if key == "resourceTenths" then
@@ -440,7 +460,7 @@ local function BuildBasics(ctx, builder, unit, label)
             } --[[schema setter: H4.UnitSections.5]],
             meta = SettingMeta(ctx, "basics.force_blizzard_frame", unit, "useBlizzardFrame"), scope = unit,
         }
-    AddBarDivisions(ctx, unit, rows, { x1, x2, x3 }, colW)
+    AddBarDivisions(ctx, sec, unit, rows, { x1, x2, x3 }, colW)
     local basics = Schema.Build(ctx, sec, rows, ROW_OPTIONS)
     local loss, gain, edge = basics.healthLossStyle, basics.healthGainStyle, basics.healthEdgeStyle
     for i, control in ipairs({ loss, gain, edge }) do
@@ -479,7 +499,7 @@ local function BuildBasics(ctx, builder, unit, label)
     local RefreshBasicsState = AttachBasicsHeaderStatus(sec, unit)
     if sectionEntry then sectionEntry._msuf2RefreshState = RefreshBasicsState end
     local unitLabel = label or UnitTopLabel(unit)
-    local notice, _, enableNow = UnitSectionShared.CreateSectionNotice(sec, -234, "Enable", 92)
+    local notice, _, enableNow = UnitSectionShared.CreateSectionNotice(sec, -250, "Enable", 92)
     local enableShortcutMeta
     if unit ~= "focustarget" then
         enableShortcutMeta = {

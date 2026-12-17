@@ -207,7 +207,9 @@ end
 
 local function LayoutBackgroundFill(backgroundBar, bar, owner, missing, orientation, reverse, topInset)
   backgroundBar:ClearAllPoints()
-  if topInset and not missing and topInset > 0 then
+  if backgroundBar._msufSplitTrack then
+    backgroundBar:SetAllPoints(bar)
+  elseif topInset and not missing and topInset > 0 then
     backgroundBar:SetPoint("TOPLEFT", owner, "TOPLEFT", 0, -topInset)
     backgroundBar:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", 0, 0)
   else
@@ -312,7 +314,7 @@ function Health.SetLayoutAnchor(frame, anchor)
   local background = frame.healthBackgroundBar
   if background and not frame._msufHealthBackgroundFillMissing then
     background:ClearAllPoints()
-    background:SetAllPoints(anchor or frame)
+    background:SetAllPoints(background._msufSplitTrack or anchor or frame)
   end
   return true
 end
