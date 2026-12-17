@@ -8,31 +8,39 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "0C51FDC6F949A07B66FBDEBF2B63C4FA3389F85A256C14E63797C0A22529BCEA",
-    currentVersion = "7.1-beta3",
+    sourceSha256 = "5C9D847359AB3A2625AA1F2D1B2DE9319F7AB40108F7F0B03043045E6FDB140B",
+    currentVersion = "7.1-beta4",
     historyFromVersion = "7.0.51",
     previousVersion = "7.06.1",
-    rangeLabel = "7.06.1 -> 7.1-beta3",
+    rangeLabel = "7.06.1 -> 7.1-beta4",
     entries = {
         {
-            version = "7.1-beta3",
-            date = "2026-12-16",
+            version = "7.1-beta4",
+            date = "2026-12-17",
             sections = {
                 {
-                    title = "WoW Forever",
+                    title = "Highlights",
                     bullets = {
                         {
-                            text = "Target range fading. Hunters now use the game's ranged and melee attack checks. Warriors keep Charge in addition to melee reach. Other classes keep their spell ranges. Raptor Strike and Heroic Strike no longer count as proof that an enemy is close.",
+                            text = "Choose how to divide a health bar. Mark each 10% with a line or split the bar into ten sections with small or wide gaps. Undo restores the previous shape.",
                             linkless = true,
                         },
                         {
-                            text = "Login and reload. MSUF checks the current target again when you enter the world, even if your target has not changed. Range fading works independently of whether you show swing timers.",
+                            text = "Pick a starting layout. Frame setup includes ten presets even without MSUF Suite. With Suite installed, you can carry your choice into the rest of setup.",
                             linkless = true,
                         },
                         {
-                            text = "Focus, target of target and bosses. Each frame checks its own unit. Warriors and Hunters also check for nearby enemies inside the minimum range of Charge or Auto Shot.",
+                            text = "Explore the 7.1 changes. Existing profiles get a one-time introduction with links to health divisions, party target spacing and texture motion. Open All changes to revisit earlier notes.",
                             linkless = true,
                         },
+                    },
+                },
+                {
+                    title = "Fixes",
+                    bullets = {
+                        "On WoW Forever, threat text can fall back to pull progress when playing solo without a second threat entry.",
+                        "Profiles linked through Castbars now share the custom global cooldown color and its enable switch.",
+                        "Refreshed the minimap and Edit Mode icons.",
                     },
                 },
             },

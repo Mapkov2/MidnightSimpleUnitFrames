@@ -1,5 +1,24 @@
 # Midnight Simple Unit Frames Changelog
 
+## 7.1-beta4 - 2026-12-17
+
+Changes since 7.1 Beta 3.
+
+### Highlights
+
+- **Choose how to divide a health bar.** Mark each 10% with a line or split the bar into ten sections with small or wide gaps. Undo restores the previous shape.
+<!-- msuf-menu-link: none -->
+- **Pick a starting layout.** Frame setup includes ten presets even without MSUF Suite. With Suite installed, you can carry your choice into the rest of setup.
+<!-- msuf-menu-link: none -->
+- **Explore the 7.1 changes.** Existing profiles get a one-time introduction with links to health divisions, party target spacing and texture motion. Open All changes to revisit earlier notes.
+<!-- msuf-menu-link: none -->
+
+### Fixes
+
+- On WoW Forever, threat text can fall back to pull progress when playing solo without a second threat entry.
+- Profiles linked through Castbars now share the custom global cooldown color and its enable switch.
+- Refreshed the minimap and Edit Mode icons.
+
 ## 7.1-beta3 - 2026-12-16
 
 ### WoW Forever
