@@ -8,47 +8,49 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "4FA04298F01AF128D5874ED466DEBE451F8BF302E0C1E6BA3730C81AE35DC8A4",
-    currentVersion = "8.0.0-alpha12",
+    sourceSha256 = "52F46CF88EA89DDC9055620F7937C286578E21F4F624B75F021CD9606CFC8743",
+    currentVersion = "8.0.0-alpha13",
     historyFromVersion = "7.0.4",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-alpha12",
+    rangeLabel = "7.0.51 -> 8.0.0-alpha13",
     entries = {
         {
-            version = "8.0.0-alpha12",
-            date = "2026-12-16",
+            version = "8.0.0-alpha13",
+            date = "2026-12-17",
             sections = {
                 {
                     title = "Highlights",
                     bullets = {
                         {
-                            text = "Copy sizes separately. Choose whether to transfer frame dimensions and positions when copying settings. Priority frames now account for the size of the group they inherit from.",
+                            text = "Show class resources on your target frame. Position and size a second view of your own resource. The player frame can stay hidden while the target display is active.",
                             linkless = true,
                         },
                         {
-                            text = "Keep the editor on screen. The options window now limits its scale to the space available and brings the title bar back into view after a screen size change.",
+                            text = "Choose a health gradient. Fade from green or the unit's class color to red as health falls. Preview the result on unit and group frames.",
                             linkless = true,
                         },
                         {
-                            text = "Check range in WoW Forever. Range fading now updates when you start or stop moving. Focus and other units use their own range checks, even when they share your target.",
+                            text = "Choose a starting layout. Frame setup offers ten presets even without MSUF Suite. With Suite installed, your choice carries over into setup.",
                             linkless = true,
                         },
                     },
                 },
                 {
-                    title = "Frame settings",
+                    title = "Frames and auras",
                     bullets = {
-                        "Adjust group frame width and height from the preview selection bar. Reset both dimensions in one step.",
-                        "Find related unit settings together, with clearer color swatches, section links and reset controls.",
-                        "Fixed cases where toggling a setting twice left a local override in place. Aura filters and shared colors now keep inherited values more reliably.",
+                        "Set health and power fill directions separately. Choose textures per frame and add divisions to group bars.",
+                        "Choose which buffs and debuffs to show, including more filters for spells you cast. MSUF Highlights uses the selected list and still respects your blacklist.",
+                        "Find Dispel settings alongside related border controls. Aggro tests now update the detached preview.",
+                        "Improved spacing for health and power text on short frames and made timers easier to read on small group aura previews.",
                     },
                 },
                 {
-                    title = "Fixes",
+                    title = "Editing and search",
                     bullets = {
-                        "Fixed compact health and power numbers on 12.2, including clients that use a decimal comma.",
-                        "Improved opening Options from the game menu or a keybind when combat begins during loading.",
-                        "Fixed target range checks dropping after swing timer bars refresh in WoW Forever.",
+                        "Focus on a single mover in Edit Mode. Back and Forward remember more of your place in the editor.",
+                        "Search understands more questions about frames and auras. You can also filter the settings list inside the editor.",
+                        "Restore your previous global font after trying a new look. Improved dropdown placement and the fit of frame previews in narrow windows.",
+                        "Fixed changes to destination status icon previews when copying settings and restored the preferred menu size after zooming out.",
                     },
                 },
             },

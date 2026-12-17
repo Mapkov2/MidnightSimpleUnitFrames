@@ -8,28 +8,30 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "4FA04298F01AF128D5874ED466DEBE451F8BF302E0C1E6BA3730C81AE35DC8A4",
-    currentVersion = "8.0.0-alpha12",
+    sourceSha256 = "52F46CF88EA89DDC9055620F7937C286578E21F4F624B75F021CD9606CFC8743",
+    currentVersion = "8.0.0-alpha13",
     historyFromVersion = "6.02",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-alpha12",
+    rangeLabel = "7.0.51 -> 8.0.0-alpha13",
     _hasEntries = true,
 }
 
 local payload = [==[
-E	8.0.0-alpha12	2026-12-16	
+E	8.0.0-alpha13	2026-12-17	
 S	Highlights
-L	Copy sizes separately. Choose whether to transfer frame dimensions and positions when copying settings. Priority frames now account for the size of the group they inherit from.
-L	Keep the editor on screen. The options window now limits its scale to the space available and brings the title bar back into view after a screen size change.
-L	Check range in WoW Forever. Range fading now updates when you start or stop moving. Focus and other units use their own range checks, even when they share your target.
-S	Frame settings
-B	Adjust group frame width and height from the preview selection bar. Reset both dimensions in one step.
-B	Find related unit settings together, with clearer color swatches, section links and reset controls.
-B	Fixed cases where toggling a setting twice left a local override in place. Aura filters and shared colors now keep inherited values more reliably.
-S	Fixes
-B	Fixed compact health and power numbers on 12.2, including clients that use a decimal comma.
-B	Improved opening Options from the game menu or a keybind when combat begins during loading.
-B	Fixed target range checks dropping after swing timer bars refresh in WoW Forever.
+L	Show class resources on your target frame. Position and size a second view of your own resource. The player frame can stay hidden while the target display is active.
+L	Choose a health gradient. Fade from green or the unit's class color to red as health falls. Preview the result on unit and group frames.
+L	Choose a starting layout. Frame setup offers ten presets even without MSUF Suite. With Suite installed, your choice carries over into setup.
+S	Frames and auras
+B	Set health and power fill directions separately. Choose textures per frame and add divisions to group bars.
+B	Choose which buffs and debuffs to show, including more filters for spells you cast. MSUF Highlights uses the selected list and still respects your blacklist.
+B	Find Dispel settings alongside related border controls. Aggro tests now update the detached preview.
+B	Improved spacing for health and power text on short frames and made timers easier to read on small group aura previews.
+S	Editing and search
+B	Focus on a single mover in Edit Mode. Back and Forward remember more of your place in the editor.
+B	Search understands more questions about frames and auras. You can also filter the settings list inside the editor.
+B	Restore your previous global font after trying a new look. Improved dropdown placement and the fit of frame previews in narrow windows.
+B	Fixed changes to destination status icon previews when copying settings and restored the preferred menu size after zooming out.
 E	7.0.51	2026-11-28	
 S	Fixes
 B	Fixed a thin gap between the health bar texture and the frame outline on rectangular unit frames and in party and raid previews on Retail and WoW Forever.

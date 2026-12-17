@@ -1,5 +1,32 @@
 # Midnight Simple Unit Frames Changelog
 
+## 8.0.0-alpha13 - 2026-12-17
+
+Changes since 8.0.0 Alpha 12.
+
+### Highlights
+
+- **Show class resources on your target frame.** Position and size a second view of your own resource. The player frame can stay hidden while the target display is active.
+<!-- msuf-menu-link: none -->
+- **Choose a health gradient.** Fade from green or the unit's class color to red as health falls. Preview the result on unit and group frames.
+<!-- msuf-menu-link: none -->
+- **Choose a starting layout.** Frame setup offers ten presets even without MSUF Suite. With Suite installed, your choice carries over into setup.
+<!-- msuf-menu-link: none -->
+
+### Frames and auras
+
+- Set health and power fill directions separately. Choose textures per frame and add divisions to group bars.
+- Choose which buffs and debuffs to show, including more filters for spells you cast. MSUF Highlights uses the selected list and still respects your blacklist.
+- Find Dispel settings alongside related border controls. Aggro tests now update the detached preview.
+- Improved spacing for health and power text on short frames and made timers easier to read on small group aura previews.
+
+### Editing and search
+
+- Focus on a single mover in Edit Mode. Back and Forward remember more of your place in the editor.
+- Search understands more questions about frames and auras. You can also filter the settings list inside the editor.
+- Restore your previous global font after trying a new look. Improved dropdown placement and the fit of frame previews in narrow windows.
+- Fixed changes to destination status icon previews when copying settings and restored the preferred menu size after zooming out.
+
 ## 8.0.0-alpha12 - 2026-12-16
 
 Changes since 8.0.0 Alpha 11.
