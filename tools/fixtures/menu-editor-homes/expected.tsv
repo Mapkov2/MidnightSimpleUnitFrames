@@ -95,6 +95,7 @@ Buffs	auras.unit-workspace.lane.buff.filters.includenameplateonly	includeNamepla
 Buffs	auras.unit-workspace.lane.buff.filters.enabled	enabled	Buffs	Buffs	Show only	1 2 3 4 8 9 10 11 12 13 17
 Buffs	auras.unit-workspace.lane.buff.filters.hide-permanent	hidePermanent	Buffs	Buffs	Never show	1 2 3 4 8 9 10 11 12 13 17 18 19 20 21 25 26 27 28 29 30 34 35 36 37
 Buffs	auras.unit-workspace.lane.buff.filters.onlyimportant	onlyImportant	Buffs	Buffs	Show only	1 2 3 4 8 9 10 11 12 13 17
+Buffs	auras.unit-workspace.lane.buff.filters.highlights	highlights	Buffs	Buffs	Show only	1 2 3 4 8 9 10 11 12 13 17
 Buffs	auras.unit-workspace.lane.buff.filters.onlymine	onlyMine	Buffs	Buffs	Show only	1 2 3 4 8 9 10 11 12 13 17
 Buffs	auras.style.lane.buff.showcooldownswipe	buffShowCooldownSwipe	Buffs	Buffs	Cooldown	1 2 3 4 8 9 10 11 12 13 17 18 19 20 21 25 26 27 28 29 30 34 35 36 37
 Buffs	auras.style.lane.buff.showstackcount	buffShowStackCount	Buffs	Buffs	Stack count	1 2 3 4 8 9 10 11 12 13 17 18 19 20 21 25 26 27 28 29 30 34 35 36 37
@@ -1319,3 +1320,8 @@ Debuffs	auras.unit-workspace.lane.debuff.filters.non-player	onlyMine	Debuffs	Deb
 Debuffs	auras.unit-workspace.lane.debuff.filters.only-mine	onlyMine	Debuffs	Debuffs	Show only	18 19 20 21 25 26 27 28 29 30 34 35 36 37
 Debuffs	auras.style.lane.debuff.auras3-duration-bar-display	debuffDurationBarDisplay	Debuffs	Debuffs	Duration bar	18 19 20 21 25 26 27 28 29 30 34 35 36 37
 Debuffs	auras.unit-workspace.lane.debuff.filters.non-player	nonPlayer	Debuffs	Debuffs	Show only	26 34
+Class resource	unit.resource.show	showTargetClassPower	Class resource	Resource	Size and place	2 11 19 28 36
+Class resource	unit.resource.width	targetClassPowerWidth	Class resource	Resource	Size and place	2 11 19 28 36
+Class resource	unit.resource.height	targetClassPowerHeight	Class resource	Resource	Size and place	2 11 19 28 36
+Class resource	unit.resource.x	targetClassPowerOffsetX	Class resource	Resource	Size and place	2 11 19 28 36
+Class resource	unit.resource.y	targetClassPowerOffsetY	Class resource	Resource	Size and place	2 11 19 28 36

@@ -794,11 +794,10 @@ function Catalog.Scope(editor, tab, client)
             if strfind(block, "@", 1, true) then block = strgsub(block, "@(.)", shortDict) end
             if strfind(block, "`", 1, true) then block = strgsub(block, "`(..)", longDict) end
             local hasTilde = strfind(block, "~", 1, true) ~= nil
-            local prevPartId, prevGroupId
             for partId, groupId, key, control, page, section, prepare, value, kind, nativeScope, label, geometry, aliases, flag, reset
                 in block:gmatch(fields) do
-                if partId == "" then partId = prevPartId else prevPartId = partId end
-                if groupId == "" then groupId = prevGroupId else prevGroupId = groupId end
+                if partId == "" then partId = lastPartId end
+                if groupId == "" then groupId = lastGroupId end
                 if partId ~= lastPartId or not lastPart then
                     lastPart, lastPartId, lastGroupId = Named(parts, partLookup, partId, "groups"), partId, nil
                     groupLookup[partId] = groupLookup[partId] or {}
@@ -858,6 +857,27 @@ end
 """
 
 
+def storage_blocks(encoded_blocks, by_editor):
+    # Limit temporary strings during the two dictionary substitutions in Scope.
+    # Split after compression so the dictionary and the original row order stay intact.
+    chunks = []
+    spans = {}
+    for number, rows in enumerate(encoded_blocks, 1):
+        start = len(chunks) + 1
+        size = 0
+        for line in rows:
+            if not size or size + len(line) > 2300:
+                chunks.append([])
+                size = 0
+            chunks[-1].append(line)
+            size += len(line) + 1
+        spans[number] = range(start, len(chunks) + 1)
+    for tabs in by_editor.values():
+        for tab, visits in tabs.items():
+            tabs[tab] = [n for i, mask in zip(visits[::2], visits[1::2]) for chunk in spans[i] for n in (chunk, mask)]
+    return chunks
+
+
 def render_catalog(keymap, indexes, flags, order_tabs, lua, reference=None):
     slots, slot_types, textures = native_slot_views(reference)
     controls = read_controls(keymap, native_targets(indexes), slots, textures)
@@ -888,6 +908,7 @@ def render_catalog(keymap, indexes, flags, order_tabs, lua, reference=None):
         yield from bucket
         yield "]==],"
     yield "}"
+    encoded_blocks = storage_blocks(encoded_blocks, by_editor)
     yield "local blocks = {"
     for rows in encoded_blocks:
         yield "    [=["

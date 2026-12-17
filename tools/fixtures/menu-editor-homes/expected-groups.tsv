@@ -136,6 +136,9 @@ Anchor	gf_layout.group.anchor.custom.value	anchorToFrame	Whole group		Position	1
 Anchor	gf_layout.group.field.offsetx	offsetX	Whole group		Position	1 2 3 5 6 8 9 11 12 14 15
 Anchor	gf_layout.group.field.offsety	offsetY	Whole group		Position	1 2 3 5 6 8 9 11 12 14 15
 Buffs	gf_auras.auras.group-workspace.lane.buff.filters.native.all	filterToken	Buffs	Buffs	Show only	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.filters.native.important	filterToken	Buffs	Buffs	Show only	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.filters.native.importantplayer	filterToken	Buffs	Buffs	Show only	1 2 3 5 6
+Buffs	gf_auras.auras.group-workspace.lane.buff.filters.native.raidincombatplayer	filterToken	Buffs	Buffs	Show only	1 2 3 5 6
 Buffs	gf_auras.auras.group-workspace.lane.buff.filters.hide-permanent	hidePermanent	Buffs	Buffs	Never show	1 2 3 5 6 8 9 11 12 14 15
 Buffs	gf_auras.auras.group-style.lane.buff.showcooldownswipe	showCooldownSwipe	Buffs	Buffs	Cooldown	1 2 3 5 6 8 9 11 12 14 15
 Buffs	gf_auras.auras.group-style.lane.buff.showcooldown	showCooldown	Buffs	Buffs	Cooldown	1 2 3 5 6 8 9 11 12 14 15
@@ -199,6 +202,10 @@ Buffs	gf_auras.auras.group-style.lane.buff.stacksize	stackSize	Buffs	Buffs	Stack
 Buffs	aura_lists.card	auraLists	Buffs	Buffs	Blacklist	1 2 3 5 6 8 9 11 12 14 15
 Buffs	gf_auras.auras.group-workspace.open-aura-style	auraLinks	Buffs	Buffs	Icon look	1 2 3 5 6 8 9 11 12 14 15
 Debuffs	gf_auras.auras.group-workspace.lane.debuff.filters.native.all	filterToken	Debuffs	Debuffs	Show only	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.filters.native.important	filterToken	Debuffs	Debuffs	Show only	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.filters.native.importantplayer	filterToken	Debuffs	Debuffs	Show only	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.filters.native.raidincombatplayer	filterToken	Debuffs	Debuffs	Show only	1 2 3 5 6
+Debuffs	gf_auras.auras.group-workspace.lane.debuff.filters.native.crowdcontrolplayer	filterToken	Debuffs	Debuffs	Show only	1 2 3 5 6
 Debuffs	gf_auras.auras.group-workspace.lane.debuff.filters.hide-permanent	hidePermanent	Debuffs	Debuffs	Never show	1 2 3 5 6 8 9 11 12 14 15
 Debuffs	gf_auras.auras.group-workspace.lane.debuff.filters.hide-blizzard-hidden	hideBlizzardHidden	Debuffs	Debuffs	Show only	1 2 3
 Debuffs	gf_auras.auras.group-style.lane.debuff.showcooldownswipe	showCooldownSwipe	Debuffs	Debuffs	Cooldown	1 2 3 5 6 8 9 11 12 14 15
