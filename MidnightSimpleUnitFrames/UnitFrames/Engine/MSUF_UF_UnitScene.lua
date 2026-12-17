@@ -27,15 +27,15 @@ local REACTION_VALUE = { friendly = 5, neutral = 4, enemy = 2 }
 --- The static sample of each unit family (fields: docs/PREVIEW_RUNTIME_RULES.md). Data only; the elements never ask the client.
 local SAMPLES = {
   player = { name = "Midnight", player = true, class = "ROGUE", race = "Night Elf", level = 80, hp = 0.72, power = 0.52,
-    powerType = ENERGY, powerToken = "ENERGY", powerMax = 100, incoming = 0.14, absorb = 0.10, healAbsorb = 0.07, reducedMax = 0.1, leader = true,
+    powerType = ENERGY, powerToken = "ENERGY", powerMax = 100, incoming = 0.14, absorb = 0.10, healAbsorb = 0.07, leader = true,
     raidTarget = 8, raidGroup = 2, pvp = "Alliance", resting = true, combat = true,
     portrait = "Interface\\ICONS\\Ability_Stealth" },
   target = { name = "Astral Warden", class = "MAGE", race = "Construct", level = 82, hp = 0.41, power = 0.68,
-    powerType = MANA, powerToken = "MANA", powerMax = 240000, incoming = 0.14, absorb = 0.10, healAbsorb = 0.07, reducedMax = 0.1, reaction = "neutral",
+    powerType = MANA, powerToken = "MANA", powerMax = 240000, incoming = 0.14, absorb = 0.10, healAbsorb = 0.07, reaction = "neutral",
     npcKind = "npcCaster", classification = "elite", raidTarget = 1, inline = "Moonlit Tank",
     portrait = "Interface\\ICONS\\Spell_Frost_FrostBolt02" },
   focus = { name = "Voidcaller", class = "WARLOCK", race = "Orc", level = 81, hp = 0.63, power = 0.81, powerType = MANA,
-    powerToken = "MANA", powerMax = 240000, incoming = 0.14, absorb = 0.10, healAbsorb = 0.07, reducedMax = 0.1, reaction = "enemy",
+    powerToken = "MANA", powerMax = 240000, incoming = 0.14, absorb = 0.10, healAbsorb = 0.07, reaction = "enemy",
     classification = "rareelite", raidTarget = 5, portrait = "Interface\\ICONS\\Spell_Shadow_Metamorphosis" },
   targettarget = { name = "Moonlit Tank", player = true, class = "WARRIOR", race = "Human", level = 80, hp = 0.88,
     power = 0.36, powerType = RAGE, powerToken = "RAGE", powerMax = 100,
@@ -82,7 +82,9 @@ local function Translate(text)
 end
 
 local function Merge(base, override)
-  local sample = {}
+  -- Match the group preview. The default 10% shield can otherwise cover the whole loss band.
+  -- All unit families get a sample; compact dropdowns explicitly request zero.
+  local sample = { reducedMax = 0.20 }
   for key, value in pairs(base) do sample[key] = value end
   if type(override) == "table" then
     for key, value in pairs(override) do sample[key] = value end

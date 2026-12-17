@@ -92,7 +92,8 @@ local function RequestRefreshForBox(box, reason)
     if InstallPreviewHooks then InstallPreviewHooks() end
     local refresh = Preview.Refresh
     if type(refresh) ~= "function" then return end
-    if reason == "OPTIONS_APPLY_DB_IMMEDIATE" or reason == "MSUF2_UNIT_EDITOR_SCOPE" then
+    if reason == "OPTIONS_APPLY_DB_IMMEDIATE" or reason == "MSUF2_UNIT_EDITOR_SCOPE"
+        or reason == "MSUF2_TEMP_MAX_HEALTH_ENABLED" or reason == "MSUF2_TEMP_MAX_HEALTH_PREVIEW" then
         CancelQueuedRefresh(box)
         refresh(box, reason)
         return

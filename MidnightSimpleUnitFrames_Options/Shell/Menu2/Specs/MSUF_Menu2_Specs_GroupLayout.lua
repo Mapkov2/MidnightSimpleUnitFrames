@@ -494,7 +494,7 @@ local HEALTH_CHANGE = {
 local function HealthChange(info)
     local Shared, kind = M.UnitSectionsShared, info[1]
     return { "dropdown", Shared.HealthChangeKey(kind), info[3], info[2], domain = "visual", tip = info[4], tipOpts = Specs.TipOpts.right,
-        values = function(group) return Shared.HealthChangeChoices(kind, function() return GP().Conf(group) end) end,
+        values = function(group) return Shared.HealthChangeChoices(kind, function() return GP().Conf(group) end, "reverseFill") end,
         meta = function(meta) meta.keywords = info[5] end }
 end
 

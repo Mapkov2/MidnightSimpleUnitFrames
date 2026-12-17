@@ -114,7 +114,8 @@ function NativeBuild.Lifecycle(state)
             self:ReleaseRuntimePreview()
             return
         end
-        if self._msufGFTextDragActive or self._msufGFRefreshQueued then
+        local immediate = reason == "MSUF2_TEMP_MAX_HEALTH_ENABLED" or reason == "MSUF2_TEMP_MAX_HEALTH_PREVIEW"
+        if self._msufGFTextDragActive or (self._msufGFRefreshQueued and not immediate) then
             self._msufGFRefreshReason = reason or self._msufGFRefreshReason
             return
         end
@@ -140,6 +141,7 @@ function NativeBuild.Lifecycle(state)
             if self.Refresh then self:Refresh(self._msufGFRefreshReason) end
             self._msufGFRefreshReason = nil
         end
+        if immediate then return RunRefresh() end
         -- Live-mirror events (player regen ticks out of combat) coalesce on a
         -- wider window so value streams cost at most five renders per second.
         ScheduleNativePreviewRefresh(RunRefresh, reason == "GROUP_PREVIEW_LIVE_STATE" and 0.2 or nil)

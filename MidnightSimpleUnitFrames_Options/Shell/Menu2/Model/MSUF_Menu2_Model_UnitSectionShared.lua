@@ -90,21 +90,24 @@ end
 --- table the dropdown edits: each row then plays its style together with the
 --- frame's current picks of the other two kinds. Without it the heal and edge
 --- rows play on a gliding fill.
-function Shared.HealthChangeChoices(kind, currentConf)
+function Shared.HealthChangeChoices(kind, currentConf, reverseKey)
     local items = not currentConf and healthChangeLists[kind]
     if items then return items end
     items = {}
-    local others
+    local read
     if currentConf then
-        others = function()
+        -- Pooled rows read the edited frame's direction on each paint.
+        reverseKey = reverseKey or "reverseFillBars"
+        read = function()
             local conf = currentConf()
+            if not conf then return end
             return Shared.HealthChangeStyle(conf, "loss"), Shared.HealthChangeStyle(conf, "gain"),
-                Shared.HealthChangeStyle(conf, "edge")
+                Shared.HealthChangeStyle(conf, "edge"), conf[reverseKey] == true, conf.verticalFillBars == true
         end
     end
     for i, row in ipairs(HEALTH_CHANGE_CHOICES[kind]) do
         local style = { loss = kind == "loss" and row[1] or nil, gain = kind == "gain" and row[1] or nil,
-            edge = kind == "edge" and row[1] or nil, others = others }
+            edge = kind == "edge" and row[1] or nil, read = read }
         items[i] = { value = row[1], text = row[2], tooltip = row[3] }
         -- Instant and None have no motion: a sample bar would only look like a color setting.
         if not HEALTH_CHANGE_STILL[row[1]] then

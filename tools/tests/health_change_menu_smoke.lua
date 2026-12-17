@@ -88,7 +88,10 @@ local function OpenList(key)
     -- sample host paints through it (MSUF_Menu2_Preview_Scenes.lua).
     for _, row in ipairs(rows) do
         local lane = row._msuf2BarPreview and row._msuf2BarPreview[1]
-        if lane and lane.host:IsShown() and not lane.surface.scene then lane.surface:Refresh() end
+        if lane and lane.host:IsShown() then
+            MW.FireVisibilityScripts(lane.host)
+            if not lane.surface.scene then lane.surface:Refresh() end
+        end
     end
     Settle()
     return rows
@@ -113,6 +116,32 @@ local STILL = { instant = true, none = true }
 local function CheckStill(row)
     local lane = row._msuf2BarPreview and row._msuf2BarPreview[1]
     Check(not (lane and lane.host:IsShown()), "list row " .. tostring(row._msuf2Value) .. " shows a sample bar")
+end
+
+-- The same list frames are reused across directions, styles and scopes.
+local function CheckDirections(directionKey)
+    for _, dir in ipairs({ { "rl", "HORIZONTAL", true }, { "tb", "VERTICAL", true },
+        { "bt", "VERTICAL", false }, { "lr", "HORIZONTAL", false } }) do
+        Pick(directionKey, dir[1])
+        for _, key in ipairs({ loss, gain, edge }) do
+            local seen = false
+            for _, row in ipairs(OpenList(key)) do
+                if not STILL[row._msuf2Value] then
+                    local lane, bar = LaneBar(row)
+                    local label = scope .. " " .. key .. " " .. row._msuf2Value .. " " .. dir[1]
+                    Check(bar and bar:GetOrientation() == dir[2] and bar:GetReverseFill() == dir[3], label .. " wrong fill")
+                    if row._msuf2Value == "chunked" then
+                        local trail = lane.surface.scene.frame.healthLossTrail
+                        Check(trail:GetOrientation() == dir[2] and trail:GetReverseFill() == dir[3], label .. " wrong trail")
+                    end
+                    seen = true
+                end
+            end
+            Check(seen, scope .. " no animated rows for " .. key)
+        end
+    end
+    M.Widgets.CloseDropdown(true)
+    Settle()
 end
 
 -- The menu reads styles without the unit frame engine; it must agree with the core compile.
@@ -146,6 +175,45 @@ for _, old in ipairs({ "smoothFill", "chunkedFill", "emberFill", "healFlash" }) 
     Check(not Rows.Find(ui, "player." .. old), "the old fill toggle " .. old .. " is still in the Unit editor")
 end
 Check(Dropdown(loss)._msuf2CommandAction.get() == "chunked", "the legacy chunked switch does not show")
+
+CheckDirections("verticalFillBars")
+
+-- The switch and the section both paint the current setting on the first click.
+do
+    ui.inspectorPanel:SetSize(380, 2000)
+    ui:Paint()
+    Settle()
+    local headers = ui.currentRows.disclosures
+    local maxLoss = Check(headers["Health bar//Maximum-health loss"], "no maximum-health loss heading")
+    local frame = ui.unitBox._unitScene:Frame()
+    local function CheckMaxLoss(enabled, label)
+        local bar = frame.tempMaxHealthBar
+        if enabled then
+            Check(bar and bar:IsVisible() and bar:GetValue() > 0, label .. " missing maximum-health loss")
+        else
+            Check(not (bar and bar:IsShown()), label .. " left maximum-health loss on")
+        end
+    end
+    ui.unitBox:RequestRefresh("UNIT_PREVIEW_LIVE_STATE")
+    maxLoss.presence:Click("LeftButton")
+    CheckMaxLoss(true, "switch on")
+    local sample = ui.unitBox._unitScene.sample
+    Check(frame.tempMaxHealthBar:GetValue() > sample.absorb, "the default shield can cover the entire maximum-health loss sample")
+    Check(frame.tempMaxHealthBar:GetReverseFill() ~= frame.hpBar:GetReverseFill(), "loss must start at the far end of health")
+    Settle()
+    -- Opening the section must reapply the sample even if the previous paint was cleared.
+    UF.elements.TempMaxHealth.ApplySample(frame, 0)
+    maxLoss:Click("LeftButton")
+    CheckMaxLoss(true, "open section")
+    Settle()
+    headers["Health bar//Gradient and gloss"]:Click("LeftButton")
+    Settle()
+    CheckMaxLoss(true, "another section")
+    maxLoss.presence:Click("LeftButton")
+    CheckMaxLoss(false, "switch off")
+    Settle()
+    CheckMaxLoss(false, "after pending refresh")
+end
 
 -- Every loss row plays its own style on a sample bar.
 local rows = OpenList(loss)
@@ -376,6 +444,21 @@ Check(list and not list:IsShown(), "the dropdown list did not close")
 driver:GetScript("OnLoop")(driver)
 Check(not driver:IsPlaying(), "the preview driver kept running with the list closed")
 
+-- A family with no prediction samples also needs a visible loss band.
+do
+    UF.Config.GetUnitDB("pet").enabled = true
+    local pet = Rows.Open(mw, "pet", "Health")
+    pet.inspectorPanel:SetSize(380, 2000)
+    pet:Paint()
+    Settle()
+    local toggle = pet.currentRows.disclosures["Health bar//Maximum-health loss"].presence
+    toggle:Click("LeftButton")
+    local bar = pet.unitBox._unitScene:Frame().tempMaxHealthBar
+    Check(bar and bar:IsVisible() and bar:GetValue() > 0, "Pet has no maximum-health loss sample")
+    toggle:Click("LeftButton")
+    Settle()
+end
+
 -- Group Health part: the same three lists write the group config.
 scope, prefix = "party", "gf_party."
 GF.GetConf("party").enabled = true
@@ -383,10 +466,32 @@ for _, key in ipairs({ loss, gain, edge }) do Check(Dropdown(key), "the Group He
 for _, old in ipairs({ "emberFill", "healFlash", "chunkedFill" }) do
     Check(not Rows.Find(ui, "gf_party." .. old), "the old fill toggle " .. old .. " is still in the Group editor")
 end
+CheckDirections("reverseFill")
 Pick(loss, "ember")
 Check(GF.GetConf("party").healthLossStyle == "ember", "a group pick did not reach the group config")
 Pick(loss, "instant")
 Check(GF.GetConf("party").healthLossStyle == "instant", "a group pick could not turn Ember off")
+
+-- A pending group live-state paint must not postpone a toggle or an open section.
+do
+    ui.inspectorPanel:SetSize(380, 2000)
+    ui:Paint()
+    Settle()
+    local box = ui.groupBox
+    local maxLoss = ui.currentRows.disclosures["Health bar//Maximum-health loss"]
+    box:RequestRefresh("GROUP_PREVIEW_LIVE_STATE")
+    maxLoss.presence:Click("LeftButton")
+    local frame = box._msufGFRenderState.mock._cell
+    local bar = frame.tempMaxHealthBar
+    Check(bar and bar:IsVisible() and bar:GetValue() > 0, "Party switch delayed maximum-health loss")
+    UF.elements.TempMaxHealth.ApplySample(frame, 0)
+    maxLoss:Click("LeftButton")
+    Check(bar:GetValue() > 0, "Party section did not repaint maximum-health loss")
+    maxLoss.presence:Click("LeftButton")
+    Check(not bar:IsShown(), "Party switch left maximum-health loss on")
+    Settle()
+    Check(not bar:IsShown(), "a pending paint restored Party maximum-health loss")
+end
 
 local unexpected = {}
 for _, message in ipairs(errors) do
