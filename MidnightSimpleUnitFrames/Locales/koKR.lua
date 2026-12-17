@@ -8133,6 +8133,19 @@ L["Align with the first cooldown row"] = "재사용 대기시간 첫 줄에 맞�
 L["Cooldown alignment"] = "재사용 대기시간 정렬"
 L["Layout origin Y"] = "레이아웃 원점 Y"
 L["This Y value is subtracted from the offsets of frames using the global cooldown anchor."] = "공통 재사용 대기시간 기준점을 사용하는 프레임의 위치 오프셋에서 이 Y 값을 뺍니다."
+L["Same as Health bar"] = "생명력 막대와 동일"
+L["Same as Health bar (%s)"] = "생명력 막대와 동일 (%s)"
+L["Fill direction and segments"] = "채우기 방향 및 구간"
+L["How it fills"] = "채우기 방식"
+L["Saved bar style"] = "저장된 막대 스타일"
+L["Health bar fill direction"] = "생명력 막대 채우기 방향"
+L["Power bar fill direction"] = "자원 막대 채우기 방향"
+L["Border thickness and priority"] = "테두리 두께 및 우선순위"
+L["Position, visibility, fonts"] = "위치, 표시, 글꼴"
+L["Aggro, Dispel, outline"] = "위협 수준, 해제, 외곽선"
+L["Aggro and highlights"] = "위협 수준 및 강조"
+L["Highlight, border, icon"] = "강조, 테두리, 아이콘"
+L["Border, color, icon, stripe"] = "테두리, 색상, 아이콘, 줄무늬"
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("koKR", LoadLocale)
 elseif MSUF.LOCALE == "koKR" then LoadLocale() end

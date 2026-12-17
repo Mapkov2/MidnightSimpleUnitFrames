@@ -8228,6 +8228,19 @@ L["Align with the first cooldown row"] = "Aligner sur la première rangée de te
 L["Cooldown alignment"] = "Alignement des temps de recharge"
 L["Layout origin Y"] = "Origine Y de la disposition"
 L["This Y value is subtracted from the offsets of frames using the global cooldown anchor."] = "Cette valeur Y est soustraite du décalage des cadres liés à l’ancre globale des temps de recharge."
+L["Same as Health bar"] = "Comme la barre de vie"
+L["Same as Health bar (%s)"] = "Comme la barre de vie (%s)"
+L["Fill direction and segments"] = "Sens de remplissage et segments"
+L["How it fills"] = "Remplissage"
+L["Saved bar style"] = "Style de barre enregistré"
+L["Health bar fill direction"] = "Sens de remplissage de la barre de vie"
+L["Power bar fill direction"] = "Sens de remplissage de la barre de ressource"
+L["Border thickness and priority"] = "Épaisseur et priorité de la bordure"
+L["Position, visibility, fonts"] = "Position, visibilité, polices"
+L["Aggro, Dispel, outline"] = "Menace, dissipation, contour"
+L["Aggro and highlights"] = "Menace et surbrillance"
+L["Highlight, border, icon"] = "Surbrillance, bordure, icône"
+L["Border, color, icon, stripe"] = "Bordure, couleur, icône, bande"
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("frFR", LoadLocale)
 elseif MSUF.LOCALE == "frFR" then LoadLocale() end

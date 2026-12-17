@@ -8158,6 +8158,19 @@ L["Align with the first cooldown row"] = "Выровнять по первому
 L["Cooldown alignment"] = "Выравнивание кулдаунов"
 L["Layout origin Y"] = "Начало раскладки по Y"
 L["This Y value is subtracted from the offsets of frames using the global cooldown anchor."] = "Для рамок с общей привязкой к кулдаунам это значение Y вычитается из смещения."
+L["Same as Health bar"] = "Как у полосы здоровья"
+L["Same as Health bar (%s)"] = "Как у полосы здоровья (%s)"
+L["Fill direction and segments"] = "Направление заполнения и сегменты"
+L["How it fills"] = "Заполнение"
+L["Saved bar style"] = "Сохранённый стиль полосы"
+L["Health bar fill direction"] = "Направление заполнения полосы здоровья"
+L["Power bar fill direction"] = "Направление заполнения полосы ресурсов"
+L["Border thickness and priority"] = "Толщина и приоритет рамки"
+L["Position, visibility, fonts"] = "Положение, видимость, шрифты"
+L["Aggro, Dispel, outline"] = "Угроза, рассеивание, контур"
+L["Aggro and highlights"] = "Угроза и подсветка"
+L["Highlight, border, icon"] = "Подсветка, рамка, значок"
+L["Border, color, icon, stripe"] = "Рамка, цвет, значок, полоса"
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("ruRU", LoadLocale)
 elseif MSUF.LOCALE == "ruRU" then LoadLocale() end

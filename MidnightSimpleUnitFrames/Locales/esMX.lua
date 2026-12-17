@@ -8207,6 +8207,19 @@ L["Align with the first cooldown row"] = "Alinear con la primera fila de reutili
 L["Cooldown alignment"] = "Alineación de reutilización"
 L["Layout origin Y"] = "Origen Y del diseño"
 L["This Y value is subtracted from the offsets of frames using the global cooldown anchor."] = "Este valor Y se resta de los desplazamientos de los marcos que usan el ancla global de reutilización."
+L["Same as Health bar"] = "Igual que la barra de salud"
+L["Same as Health bar (%s)"] = "Igual que la barra de salud (%s)"
+L["Fill direction and segments"] = "Dirección de llenado y segmentos"
+L["How it fills"] = "Llenado"
+L["Saved bar style"] = "Estilo de barra guardado"
+L["Health bar fill direction"] = "Dirección de llenado de la barra de salud"
+L["Power bar fill direction"] = "Dirección de llenado de la barra de recursos"
+L["Border thickness and priority"] = "Grosor y prioridad del borde"
+L["Position, visibility, fonts"] = "Posición, visibilidad, fuentes"
+L["Aggro, Dispel, outline"] = "Amenaza, disipación, contorno"
+L["Aggro and highlights"] = "Amenaza y resaltados"
+L["Highlight, border, icon"] = "Resaltado, borde, ícono"
+L["Border, color, icon, stripe"] = "Borde, color, ícono, franja"
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("esMX", LoadLocale)
 elseif MSUF.LOCALE == "esMX" then LoadLocale() end
