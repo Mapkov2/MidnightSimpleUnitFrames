@@ -173,12 +173,14 @@ local menuSetters = {
 function handlers.CaptureMenuSettings(g)
     local values = {}
     for key in pairs(menuSetters) do values[key] = g[key] end
+    values.fontKey = g.fontKey
     return values
 end
 function handlers.ResyncMenuSettings(before, g)
     if not before then return end
     for key, apply in pairs(menuSetters) do
-        if before[key] ~= g[key] then apply() end
+        local linked = key == "menuFontKey" and g.menuFontKey == "GLOBAL" and before.fontKey ~= g.fontKey
+        if before[key] ~= g[key] or linked then apply() end
     end
 end
 local function HistoryUIBridge(name, ...)

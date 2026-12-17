@@ -71,7 +71,15 @@ local function NewCell(view, scope)
     off:SetPoint("LEFT", tag, "RIGHT", 8, 0)
     cell.pictures, cell.off, cell.scope, cell.tag = {}, off, scope, tag
     cell:SetScript("OnClick", function() OpenFrame(scope) end)
-    M.AddTooltip(cell, LABELS[scope], "Click a frame to change only that one")
+    local tip = "Click a frame to change only that one"
+    if view.kind == "units" then
+        if scope == "party" then
+            tip = "These four examples show your teammates. Open Party and check Show player to include your own frame."
+        else
+            tip = "Open this frame to see its level, icons and other details."
+        end
+    end
+    M.AddTooltip(cell, LABELS[scope], tip)
     return cell
 end
 
@@ -267,7 +275,7 @@ function LooksPreview.Create(parent, kind, paint, message)
     hint:SetPoint("TOPLEFT", host, "TOPLEFT", 12, -10)
     hint:SetHeight(message and 28 or 40)
     hint:SetFrameLevel(host:GetFrameLevel() + 60)
-    local text = T.Font(hint, "GameFontNormal", message or "Click a frame to change only that one", T.colors.title, message and "section" or "editorSection")
+    local text = T.Font(hint, "GameFontNormal", message or "Sample frames. Click one to edit.", T.colors.title, message and "section" or "editorSection")
     text:SetPoint("LEFT", hint, "LEFT", message and 26 or 10, 0)
     hint:SetWidth(math.ceil(text:GetStringWidth() or 240) + 20)
     local scroll, child

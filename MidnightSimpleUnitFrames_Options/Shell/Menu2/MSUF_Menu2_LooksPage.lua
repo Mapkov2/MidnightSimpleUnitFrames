@@ -76,11 +76,11 @@ local function PaintCard(ui, card)
     local T, key = M.Theme, card.key
     local selected = Looks.Selected(ui.kind) == key
     T.ApplyBackdrop(card, selected and T.colors.panel2 or T.colors.panel, selected and (T.editorAccent or T.colors.accent) or T.colors.cardBorder)
-    card.ring:SetShown(selected)
-    if selected then card.ring:Paint() end
+    T.SelectRing(card.ring, selected, card.wasSelected)
+    card.wasSelected = selected
     card.selected:SetShown(selected)
     card.before:SetShown(key == "current" and Looks.Before() ~= nil and not selected)
-    if key ~= "current" then return end
+    if key ~= "current" or not card.liveWidth then return end
     local db = Looks.BeforePicture()
     -- Group members as the group preview shows them: three people, not one sample three times.
     local members = ui.kind == "groups" and M.LooksPreview.GroupMembers()
@@ -94,9 +94,9 @@ local function NewCard(ui, info)
     card.key = info.key
     local frame = CreateFrame("Frame", nil, card)
     frame:SetPoint("TOPLEFT", card, "TOPLEFT", 8, -8)
-    frame:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -8, CARD_LINE)
     card.frame = frame
     if info.key == "current" then
+        frame:SetClipsChildren(true)
         card.live = {}
         for i, scope in ipairs(KINDS[ui.kind].live) do
             local picture = M.FramePicture.Create(frame, 1, 1)
@@ -115,45 +115,90 @@ local function NewCard(ui, info)
     card.selected = T.Font(card, "GameFontHighlightSmall", "Selected", T.editorAccent or T.colors.accent, "control")
     card.selected:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -12, 12)
     card.before = T.Font(card, "GameFontHighlightSmall", "As it was before", T.colors.muted, "control")
-    card.before:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -12, 12)
+    card.before:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -12, 9)
+    card.before:SetPoint("BOTTOMLEFT", name, "BOTTOMRIGHT", 6, -1)
+    card.before:SetJustifyH("RIGHT")
+    card.before:SetMaxLines(2)
     card:SetScript("OnClick", function()
-        if Looks.Apply(info.key, ui.kind) then LooksPage.Paint(ui) end
+        -- Record the paint on the entry so a pending menu refresh can reuse it.
+        if Looks.Apply(info.key, ui.kind) then M.RunEntryRefreshers(ui.ctx.entry, { force = true }) end
     end)
     return card
 end
 
-local function LayoutLive(ui, card)
-    local frame, count = card.frame, #card.live
-    local width, height = frame:GetWidth(), frame:GetHeight()
-    local slot = (height - 8) / count
-    local resized = false
+-- The inner frame's anchors can still report zero during the parent's size change.
+local function LayoutLive(ui, card, width, height)
+    if card.liveWidth == width and card.liveHeight == height then return end
+    card.liveWidth, card.liveHeight = width, height
+    local frame, slot = card.frame, (height - 8) / #card.live
     for i, picture in ipairs(card.live) do
-        local w, h = width - 16, slot - 4
-        resized = resized or picture:GetWidth() ~= w or picture:GetHeight() ~= h
-        picture:SetSize(w, h)
+        picture:SetSize(width - 16, slot - 4)
         picture:ClearAllPoints()
         picture:SetPoint("TOP", frame, "TOP", 0, -4 - (i - 1) * slot)
     end
-    -- A picture scales its frames to its size when it paints: one painted at its first 1x1 size stays tiny.
-    if resized then PaintCard(ui, card) end
+    -- The activation refresher handles a hidden build.
+    if ui.body:IsVisible() then PaintCard(ui, card) end
 end
 
-function LooksPage.DetailButton(parent, heading, subtitle, click)
+-- Keep the All frames action independent of the menu font's arrow glyph.
+local function CustomizeArt(row, T)
+    for i, x in ipairs({ 14, 7, 20 }) do
+        local track = row:CreateTexture(nil, "ARTWORK")
+        track:SetSize(28, 2)
+        track:SetPoint("LEFT", row, "LEFT", 16, (2 - i) * 9)
+        track:SetColorTexture(1, 1, 1, 0.8)
+        local knob = row:CreateTexture(nil, "OVERLAY")
+        knob:SetTexture(T.media.switchKnob)
+        knob:SetSize(8, 8)
+        knob:SetPoint("CENTER", track, "LEFT", x, 0)
+    end
+    local arrow = row:CreateTexture(nil, "OVERLAY")
+    arrow:SetTexture(T.media.dropdownChevron)
+    arrow:SetSize(32, 32)
+    arrow:SetRotation(math.pi * 0.5)
+    arrow:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+    return arrow
+end
+
+-- Keep the full label between the sliders and the chevron when the description needs its own line.
+local function LayoutCustomize(row, width)
+    local title, line = row.title, row.line
+    local space = width - 58 - 48
+    local measure = title.GetUnboundedStringWidth or title.GetStringWidth
+    local titleW = math.ceil(measure(title))
+    local stacked = titleW + 12 + math.ceil(measure(line)) > space
+    title:ClearAllPoints()
+    line:ClearAllPoints()
+    title:SetWidth(stacked and space or titleW)
+    title:SetPoint("LEFT", row, "LEFT", 58, stacked and 11 or 0)
+    line:SetWidth(stacked and space or space - titleW - 12)
+    line:SetPoint("LEFT", row, "LEFT", stacked and 58 or 58 + titleW + 12, stacked and -11 or 0)
+end
+
+function LooksPage.DetailButton(parent, heading, subtitle, click, primary)
     local T = M.Theme
     local row = CreateFrame("Button", nil, parent, T.Template())
     row._msuf2SkipHistoryCheckpoint = true
     T.ApplyBackdrop(row, T.colors.panel, T.colors.accent)
-    row.ring = M.Theme.SelectionRing(row, 0)
+    row.ring = T.SelectionRing(row, primary and 0.20 or 0)
     row.ring:Paint()
     local title = T.Font(row, "GameFontNormalLarge", heading, T.colors.title, "heading")
-    title:SetPoint("LEFT", row, "LEFT", 18, 0)
     local line = T.Font(row, "GameFontHighlightSmall", subtitle, T.colors.muted, "body")
-    line:SetPoint("LEFT", title, "RIGHT", 12, 0)
-    local arrow = T.Font(row, "GameFontNormalLarge", "›", T.colors.accent, "hero")
-    arrow:SetPoint("RIGHT", row, "RIGHT", -18, 2)
-    row.arrow, row.line = arrow, line
-    line:SetPoint("RIGHT", arrow, "LEFT", -8, 0)
     line:SetJustifyH("LEFT")
+    row.title, row.line = title, line
+    if primary then
+        row.arrow = CustomizeArt(row, T)
+        title:SetJustifyH("LEFT")
+        title:SetWordWrap(false)
+        line:SetMaxLines(2)
+    else
+        local arrow = T.Font(row, "GameFontNormalLarge", "›", T.colors.accent, "hero")
+        arrow:SetPoint("RIGHT", row, "RIGHT", -18, 2)
+        row.arrow = arrow
+        title:SetPoint("LEFT", row, "LEFT", 18, 0)
+        line:SetPoint("LEFT", title, "RIGHT", 12, 0)
+        line:SetPoint("RIGHT", arrow, "LEFT", -8, 0)
+    end
     row:SetScript("OnClick", click)
     return row
 end
@@ -175,6 +220,22 @@ local function VisibleRoom(ui)
     if visible <= 0 or not childTop or not top then return nil end
     return visible - (childTop - top) - 16
 end
+-- Use the subtitle row so the cards stay under the pointer between picks.
+local function LayoutUnitText(ui, width)
+    local button = ui.restoreFont
+    if not button or width <= 0 then return end
+    LayoutCustomize(ui.customize, width)
+    local show = Looks.PreviousFont() ~= nil
+    ui.line:SetShown(not show)
+    ui.fontNotice:SetShown(show)
+    button:SetShown(show)
+    if not show then return end
+    local buttonW = M.Theme.MeasureButtonWidth(button, 112, math.max(1, width - 8))
+    button:SetWidth(buttonW)
+    local measure = ui.fontNotice.GetUnboundedStringWidth or ui.fontNotice.GetStringWidth
+    ui.fontNotice:SetWidth(math.max(1, math.min(math.ceil(measure(ui.fontNotice)) + 2, width - buttonW - 20)))
+end
+
 local function Layout(ui)
     local width = math.floor(ui.body:GetWidth() or 0)
     if width < 200 then return end
@@ -194,7 +255,8 @@ local function Layout(ui)
         card:SetSize(cardW, cardH)
         card:ClearAllPoints()
         card:SetPoint("TOPLEFT", ui.looks, "TOPLEFT", column * (cardW + CARD_GAP), -(y + row * (cardH + CARD_GAP)))
-        if card.live then LayoutLive(ui, card) end
+        card.frame:SetSize(cardW - 16, cardH - 8 - CARD_LINE)
+        if card.live then LayoutLive(ui, card, cardW - 16, cardH - 8 - CARD_LINE) end
         -- The picture keeps its proportions in a lower card.
         if card.texture then
             local w = math.min(cardW - 16, math.floor(pictureH * PICTURE_W / PICTURE_H))
@@ -207,6 +269,9 @@ local function Layout(ui)
     ui.customize:SetPoint("TOPLEFT", ui.looks, "TOPLEFT", 0, -y)
     local height = y + 64
     ui.looks:SetSize(looksW, height)
+    ui.title:SetWidth(looksW - 8)
+    ui.line:SetWidth(looksW - 8)
+    LayoutUnitText(ui, looksW)
     local previewFirst = M.EditorShell.PreviewFirst()
     ui.previewFirst = previewFirst
     local host = ui.preview.host
@@ -229,6 +294,7 @@ local function Layout(ui)
 end
 
 function LooksPage.Paint(ui)
+    LayoutUnitText(ui, ui.looks:GetWidth())
     for _, card in ipairs(ui.cards) do PaintCard(ui, card) end
     ui.customize.ring:Paint()
     ui.preview.Refresh()
@@ -284,16 +350,33 @@ local function Build(ctx, kind)
     ui.looks = CreateFrame("Frame", nil, body)
     local title = T.Font(ui.looks, "GameFontNormalHuge", info.title, T.colors.title, "editorHero")
     title:SetPoint("TOPLEFT", ui.looks, "TOPLEFT", 4, -6)
+    title:SetJustifyH("LEFT")
+    title:SetWordWrap(false)
     local line = T.Font(ui.looks, "GameFontHighlight", info.line, T.colors.muted, "editorLabel")
     line:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
+    line:SetJustifyH("LEFT")
+    line:SetMaxLines(2)
     ui.title, ui.line = title, line
+    if kind == "units" then
+        local notice = T.Font(ui.looks, "GameFontHighlight", "Global font changed.", T.editorAccent or T.colors.accent, "control")
+        notice:SetPoint("LEFT", ui.looks, "TOPLEFT", 4, -57)
+        notice:SetJustifyH("LEFT")
+        notice:SetMaxLines(2)
+        local button = M.Widgets.RoleButton(ui.looks, "Restore my font", "normal", 150, 28)
+        button._msuf2SkipHistoryCheckpoint = true
+        button:SetPoint("LEFT", notice, "RIGHT", 12, 0)
+        button:SetScript("OnClick", function()
+            if Looks.RestoreFont() then M.RunEntryRefreshers(ctx.entry, { force = true }) end
+        end)
+        ui.fontNotice, ui.restoreFont = notice, button
+    end
     local presets = Looks.Presets()
     for _, card in ipairs(Looks.CARDS) do
         local made = Looks.Available(card, presets) and NewCard(ui, card)
         if made then ui.cards[#ui.cards + 1] = made end
     end
     ui.customize = LooksPage.DetailButton(ui.looks, "Customize every detail", info.customize,
-        function() Customize(kind) end)
+        function() Customize(kind) end, kind == "units")
     ui.preview = M.LooksPreview.Create(body, kind)
     -- A stacked preview takes its height from the painted scene: lay out again once that is known or has changed.
     function ui.preview.OnScene()

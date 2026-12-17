@@ -487,6 +487,21 @@ local function LooksUI(kind)
 end
 local CARD_KEYS = suiteRoot and "current default modernDark wayfarer yulu blizzard" or "current default"
 local function CheckCards(ui)
+    -- Native double anchors may still report the old bounds while the button is being sized.
+    local card = ui.cards[1]
+    local width, height = card.frame.GetWidth, card.frame.GetHeight
+    card.frame.GetWidth, card.frame.GetHeight = function() return 0 end, function() return 0 end
+    for _, size in ipairs({ 720, 1400 }) do
+        ui.body:SetWidth(size)
+        World.FireScript(ui.body, "OnSizeChanged", size, 900)
+        for _, picture in ipairs(card.live) do
+            local slot = (card:GetHeight() - 8 - 34 - 8) / #card.live
+            Check(math.abs(picture:GetWidth() - (card:GetWidth() - 32)) < 0.1
+                and math.abs(picture:GetHeight() - (slot - 4)) < 0.1 and picture.body:GetScale() > 0.05,
+                ui.kind .. ": Current look used stale anchor bounds")
+        end
+    end
+    card.frame.GetWidth, card.frame.GetHeight = width, height
     local seen = {}
     for _, card in ipairs(ui.cards) do seen[#seen + 1] = card.key end
     Check(table.concat(seen, " ") == CARD_KEYS, ui.kind .. " shows the cards " .. table.concat(seen, " "))
@@ -524,6 +539,30 @@ CheckCards(units)
 for _, picture in ipairs(units.cards[1].live) do
     Check(picture.body:GetScale() > 0.05, "the Current look card painted " .. picture.scope .. " at scale " .. picture.body:GetScale())
 end
+-- The player can have a detached power bar wider than the entire card.
+do
+    local picture = units.cards[1].live[1]
+    local db = M.DeepCopy(M.EnsureDB())
+    db.bars.showPlayerPowerBar = true
+    local player = db.player
+    player.showPowerBar, player.powerBarDetached, player.detachedPowerBarSyncClassPower = true, true, false
+    player.detachedPowerBarWidth, player.detachedPowerBarHeight = 540, 20
+    player.detachedPowerBarOffsetX, player.detachedPowerBarOffsetY = 80, -28
+    for _, mode in ipairs({ "CENTER", "LEGACY_TOPLEFT" }) do
+        player.detachedPowerBarAnchorMode = mode
+        picture:Paint("player", db)
+        local frame = picture.root.units.player:Frame()
+        local bar, scale = frame.targetPowerBar, picture.body:GetScale()
+        Check(bar:IsShown() and bar._msufDetached and bar:GetWidth() == 540, "missing detached power fixture")
+        local point, _, _, x, y = bar:GetPoint(1)
+        local _, _, _, fx, fy = frame:GetPoint(1)
+        local center = fx + x + (point == "TOPLEFT" and (bar:GetWidth() - frame:GetWidth()) / 2 or 0)
+        Check((math.abs(center) + bar:GetWidth() / 2) * scale <= picture:GetWidth() / 2 + 0.1
+            and (frame:GetHeight() / 2 - fy - y + bar:GetHeight()) * scale <= picture:GetHeight() / 2 + 0.1,
+            mode .. " power bar spills out of Current look")
+    end
+    picture:Paint("player")
+end
 -- The selected card wears an accent ring of its own (the skin may own its backdrop); the others none.
 local accent = M.Theme.colors.accent
 for i, card in ipairs(units.cards) do
@@ -533,7 +572,35 @@ for i, card in ipairs(units.cards) do
     Check(i ~= 1 or math.abs(r - accent[1]) + math.abs(g - accent[2]) + math.abs(b - accent[3]) < 0.01,
         "the selected card's ring is not the accent color")
 end
-Check(units.customize.ring:IsShown() and units.customize.arrow:GetText() == "›", "Customize has no accent ring and arrow")
+do
+    local button = units.customize
+    local _, _, _, tint = button.ring.tint:GetVertexColor()
+    Check(button.ring:IsShown() and tint > 0, "Customize lost its accent ring or fill")
+    Check(button.arrow:GetTexture() == M.Theme.media.dropdownChevron and button.arrow.rotation == math.pi * 0.5
+        and button.arrow:GetWidth() >= 28, "Customize lost its large right chevron")
+    local knobs = 0
+    for _, region in ipairs({ button:GetRegions() }) do
+        if region:GetTexture() == M.Theme.media.switchKnob then knobs = knobs + 1 end
+    end
+    Check(knobs == 3, "Customize lost its sliders icon")
+    local function CheckLabels(stacked)
+        World.FireScript(units.body, "OnSizeChanged", units.body:GetWidth(), units.body:GetHeight())
+        local _, _, _, x, y = button.title:GetPoint()
+        local _, _, _, sx, sy = button.line:GetPoint()
+        Check(button:GetHeight() == 64 and x >= 48 and sx + button.line:GetWidth() <= button:GetWidth() - 42,
+            "Customize labels do not fit between icon and chevron")
+        Check(stacked and x == sx and y > sy or not stacked and x + button.title:GetWidth() < sx and y == sy,
+            "Customize did not adapt its description to the available space")
+    end
+    CheckLabels(false)
+    button.line.stringWidth = button:GetWidth()
+    M.LooksPage.Paint(units)
+    Check(select(5, button.title:GetPoint()) > select(5, button.line:GetPoint()),
+        "Customize kept stale text widths after a font change without resizing")
+    CheckLabels(true)
+    button.line.stringWidth = nil
+    CheckLabels(false)
+end
 Check(not units.preview.host.previewBackgroundButton:IsShown(), "the preview still shows the unlabeled ground swatch")
 do
     local preview = units.preview
@@ -803,6 +870,8 @@ LooksUI("units")
 Click(Check(M.navButtons.gf_layout, "missing Group Frames rail item"))
 local groups = LooksUI("groups")
 CheckCards(groups)
+Check(groups.customize.arrow:GetText() == "›" and select(4, groups.customize.ring.tint:GetVertexColor()) == 0,
+    "All groups unexpectedly adopted the All frames button style")
 do
     -- The harness does not propagate the wrapper's OnShow to its children. Fire it before the page refresher, as on activation.
     local view, paints = groups.preview, 0
@@ -872,7 +941,28 @@ do
         "All groups did not size and paint Priority's own frame")
 end
 before = Profile()
-Click(groups.cards[pick])
+do
+    local current = groups.cards[1].live[1]
+    local member = groups.preview.cells.party.pictures[1]
+    local oldCurrent, oldMember = current.Paint, member.Paint
+    local cards, frames = 0, 0
+    current.Paint = function(...) cards = cards + 1 return oldCurrent(...) end
+    member.Paint = function(...) frames = frames + 1 return oldMember(...) end
+    World.FireScript(groups.cards[pick], "OnClick", "LeftButton")
+    Check(groups.cards[pick].selected:IsShown() and cards == 1 and frames == 1,
+        "a group pick must immediately paint once, got " .. cards .. "/" .. frames)
+    w:RunTimers()
+    Check(cards == 1 and frames == 1, "the queued refresh repeated the group pick")
+    for _ = 1, 12 do member.root.onConfig() end
+    w:RunTimers()
+    Check(frames == 2, "config burst did not settle once")
+    member.root.onConfig()
+    member:Rest()
+    w:RunTimers()
+    Check(frames == 2 and not member.root:IsActive(), "queued work woke a resting picture")
+    current.Paint, member.Paint = oldCurrent, oldMember
+    groups.preview.Refresh()
+end
 for path in pairs(Diff(before, Profile(), nil, {})) do
     local rootKey = path:match("^[^.]+")
     Check(Rules.roots[rootKey] == "group" or (Rules.groupShared[rootKey] or {})[path:match("^[^.]+%.([^.]+)")],
@@ -1013,5 +1103,61 @@ LooksUI("units")
 Check(M.GoBackPage() and M.activeKey == "frame_defaults", "Back did not return to the Frame Defaults editor")
 Check(M.GoForwardPage() and M.activeKey == "looks_units", "Forward did not return to All frames")
 routes = routes + 5
+-- A look can change the font shared with other pages. Keep the original across picks and restore just that font.
+do
+    local ui = LooksUI("units")
+    Click(ui.cards[1])
+    local original = "EXPRESSWAY_EXTRABOLD"
+    M.GetGeneralDB().menuFontKey = "GLOBAL"
+    M.GetGeneralDB().fontKey = original
+    local hidden = M.cache.frame_defaults.wrapper
+    local getChildren, visits = hidden.GetChildren, 0
+    hidden.GetChildren = function(self)
+        visits = visits + 1
+        return getChildren(self)
+    end
+    local refresh, calls = M.Theme.RefreshMenuFonts, 0
+    M.Theme.RefreshMenuFonts = function(root, ...)
+        if not root then calls = calls + 1 end
+        return refresh(root, ...)
+    end
+    Click(ui.cards[2])
+    Check(ui.restoreFont and ui.restoreFont:IsShown() and ui.fontNotice:IsShown() and not ui.line:IsShown(),
+        "no inline font restore after changing the global font")
+    if suiteRoot then Click(ui.cards[3]) end
+    local selected, styled = Looks.Selected("units"), Profile()
+    Check(Looks.PreviousFont() == original and styled.general.fontKey ~= original, "lost original font between picks")
+    Click(ui.restoreFont)
+    local expected = M.DeepCopy(styled)
+    expected.general.fontKey = original
+    Check(next(Diff(expected, Profile(), nil, {})) == nil and Looks.Selected("units") == selected,
+        "font restore changed more than the global font")
+    Check(ui.line:IsShown() and not ui.restoreFont:IsShown(), "stale font notice after restore")
+    local prior = calls
+    Check(M.Undo(), "font restore undo refused")
+    w:RunTimers()
+    Check(Looks.PreviousFont() == original and M.GetGeneralDB().fontKey == styled.general.fontKey, "undo lost the font offer")
+    Check(calls == prior + 1, "undo failed to update the linked menu font once")
+    Check(M.Redo(), "font restore redo refused")
+    w:RunTimers()
+    Check(visits == 0, "linked font traversed a hidden page")
+    Check(not Looks.PreviousFont() and M.GetGeneralDB().fontKey == original, "redo lost the font choice")
+    Click(ui.cards[2])
+    M.GetGeneralDB().fontKey = "EXPRESSWAY_CONDENSED_LIGHT"
+    Click(ui.restoreFont)
+    Check(M.GetGeneralDB().fontKey == "EXPRESSWAY_CONDENSED_LIGHT" and not Looks.PreviousFont(), "overwrote a manual font")
+    M.GetGeneralDB().fontKey = "EXPRESSWAY"
+    Check(core.MSUF_GetFontPathForKey("EXPRESSWAY") == core.MSUF_GetFontPathForKey(Looks.Stage("default").general.fontKey),
+        "default font alias fixture changed")
+    prior = calls
+    Click(ui.cards[2])
+    M.Theme.RefreshMenuFonts = refresh
+    Check(not ui.restoreFont:IsShown(), "offered to restore the same font under a different key")
+    Check(calls == prior, "a font alias refreshed the menu")
+    Click(ui.customize)
+    hidden.GetChildren = getChildren
+    Check(visits == 1, "hidden menu font did not catch up once on activation")
+end
+
 print(("menu_looks_smoke %s: page ok (%d old routes)"):format(client, routes))
 print(("menu_looks_smoke %s: ok (%d looks, %d applied%s)"):format(client, #keys, applied, suiteRoot and "" or ", without Suite presets"))

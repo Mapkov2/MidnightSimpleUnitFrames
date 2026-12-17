@@ -250,6 +250,14 @@ end
 RefreshMenuFonts = function(root, seen, force)
     if not root or seen[root] then return end
     seen[root] = true
+    -- A linked font can change on each look click. Catch hidden pages up just before activation.
+    if root._msuf2PageWrapper then
+        if seen.deferHidden and not root:IsShown() then
+            root._msuf2PendingMenuFont = true
+            return
+        end
+        root._msuf2PendingMenuFont = nil
+    end
     if root._msuf2OrigFont then ApplyStyledFont(root, force) end
     if root.GetRegions then RefreshMenuFontRegions(force, root:GetRegions()) end
     if root.GetChildren then RefreshMenuFontChildren(seen, force, root:GetChildren()) end
@@ -261,6 +269,7 @@ function T.RefreshMenuFonts(root, force, preserveCache)
         RefreshMenuFonts(root, seen, force == true)
         return
     end
+    seen.deferHidden = not force and M.GetGeneralDB().menuFontKey == "GLOBAL"
     RefreshMenuFonts(M.frame, seen, force == true)
     RefreshMenuFonts(M.minimizedBar, seen, force == true)
     if T.RefreshTabLayouts then T.RefreshTabLayouts() end

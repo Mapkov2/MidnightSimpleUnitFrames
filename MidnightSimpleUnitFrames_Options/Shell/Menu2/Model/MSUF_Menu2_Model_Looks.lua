@@ -303,12 +303,43 @@ end
 function Looks.Selected(scope)
     return Before() and before.picked[scope] or "current"
 end
+-- While trying several looks, keep the font from before the first change. A manual edit supersedes the offer.
+local SamePath = MSUF.Require("MSUF_FontPathEquals", "Model_Looks")
+local FontPath = MSUF.MSUF_GetFontPathForKey
+local function FontChanged(a, b)
+    return a ~= b and not SamePath(FontPath(a), FontPath(b))
+end
+function Looks.PreviousFont()
+    local picked = Before() and before.picked
+    if picked and picked.fontFrom and picked.fontTo == M.GetGeneralDB().fontKey then return picked.fontFrom end
+end
+local function UpdateFontOffer(key, previous, original)
+    local g, picked = M.GetGeneralDB(), before.picked
+    picked.fontFrom, picked.fontTo = nil, nil
+    if key ~= "current" and original and FontChanged(original, g.fontKey) then
+        picked.fontFrom, picked.fontTo = original, g.fontKey
+    end
+    if g.menuFontKey == "GLOBAL" and FontChanged(previous, g.fontKey) then M.Theme.RefreshMenuFonts() end
+end
+function Looks.RestoreFont()
+    local original = Looks.PreviousFont()
+    if not original or M.BlockCombatAction() then return false end
+    return M.RunWithHistory(M.Tr("Restore my font"), "looks:units:font", function()
+        local g = M.GetGeneralDB()
+        g.fontKey = original
+        before.picked.fontFrom, before.picked.fontTo = nil, nil
+        M.GlobalPage.ApplyFontsFor("shared", "MSUF2_FONT_KEY")
+        if g.menuFontKey == "GLOBAL" then M.Theme.RefreshMenuFonts() end
+        return true
+    end) ~= false
+end
+
 -- The picked cards are part of each history step: Undo and Redo bring back the card that was selected with the settings.
 MSUF.History.RegisterHistoryProvider("menu:looks", function()
     local picked = Before() and before.picked
-    return { units = picked and picked.units, groups = picked and picked.groups }
+    return picked and M.DeepCopy(picked) or {}
 end, function(value)
-    if Before() then before.picked = { units = value.units, groups = value.groups } end
+    if Before() then before.picked = M.DeepCopy(value) end
     return true
 end)
 
@@ -337,6 +368,8 @@ function Looks.Apply(key, scope)
         if not valid then return false end
         first.externalProviders = { ["menu:barKeys"] = keys }
     end
+    local previous = scope == "units" and M.GetGeneralDB().fontKey
+    local original = previous and (Looks.PreviousFont() or previous)
     local done = M.RunWithHistory(Looks.Label(scope, key), "looks:" .. scope .. ":" .. key, function()
         local changed = Looks.Merge(M.EnsureDB(), look, scope == "groups")
         -- Bind a fresh copy of the original edits to the restored unit styles on every return.
@@ -350,6 +383,7 @@ function Looks.Apply(key, scope)
         before.picked[scope] = key
         if scope == "units" then before.picked.groups = key end
         if changed > 0 then Refresh("PROFILE_LOOK") end
+        if scope == "units" then UpdateFontOffer(key, previous, original) end
         return true
     end)
     return done ~= false

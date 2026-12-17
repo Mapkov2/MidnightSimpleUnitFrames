@@ -154,7 +154,47 @@ function FramePicture.PortraitOutside(spec, height)
 end
 local PortraitOutside = FramePicture.PortraitOutside
 
+-- Use the power element's resolved size (including synced widths and orbs) and its actual preview anchor.
+local function FitPicture(picture, frame, width, height, left, right, top, bottom, pad)
+    local bar = frame.targetPowerBar
+    if bar and bar._msufDetached and bar:IsShown() then
+        local point, parent, _, x, y = bar:GetPoint(1)
+        if parent == frame then
+            local w = bar:GetWidth()
+            local start = x + (point == "TOPLEFT" and 0 or (width - w) / 2)
+            left, right = math.max(left, pad - start), math.max(right, start + w + pad - width)
+            top, bottom = math.max(top, y + pad - height), math.max(bottom, bar:GetHeight() - y + pad)
+        end
+    end
+    local scale = math.min(1, picture:GetWidth() / math.max(1, width + left + right),
+        picture:GetHeight() / math.max(1, height + top + bottom))
+    -- A box not laid out yet is 0 wide. Its layout paints again once it has a size.
+    picture.body:SetScale(scale > 0 and scale or 0.05)
+    return (left - right) / 2, (bottom - top) / 2
+end
+
 local Picture = {}
+
+-- A single profile apply publishes many CONFIG_APPLIED notifications. Share one next-frame
+-- callback across the visible pictures. A direct paint (look click) already consumes the request.
+local pending, flushing, scheduled = {}, {}, false
+local function FlushPictures()
+    scheduled = false
+    pending, flushing = flushing, pending
+    for picture in pairs(flushing) do
+        flushing[picture] = nil
+        if picture.root:IsActive() and picture:IsVisible() then
+            picture:Paint(picture.scope, picture.db, picture.scale, picture.sample)
+        end
+    end
+end
+local function RequestPicture(picture)
+    if not picture.scope or pending[picture] or not picture:IsVisible() then return end
+    pending[picture] = true
+    if scheduled then return end
+    scheduled = true
+    C_Timer.After(0, FlushPictures)
+end
 
 local function SceneFor(self, scope)
     local units = self.root.units
@@ -208,6 +248,7 @@ function Picture:Paint(scope, db, scale, sample)
     HealDB()
     self.scope, self.db, self.scale, self.sample = scope, db, scale, sample
     if M.IsConfigCombatLocked() then return false end
+    pending[self], flushing[self] = nil, nil
     local scene = SceneFor(self, scope)
     for key, other in pairs(self.root.units) do
         if key ~= scope and other.want then other:Hide() end
@@ -218,22 +259,15 @@ function Picture:Paint(scope, db, scale, sample)
     end
     UseDB(db)
     local width, height, frameH, spec = FramePicture.Size(scope, db)
-    -- A fitted picture fits frame and attached portrait into the box together, centred; a given scale keeps the frame
-    -- where its caller laid it out.
-    local left, right, top, bottom = 0, 0, 0, height - frameH
+    local left, right, top, bottom, pad
     if scale then
-        scale = math.max(0.05, scale)
+        self.body:SetScale(math.max(0.05, scale))
     else
-        local portraitBottom
-        left, right, top, portraitBottom = PortraitOutside(spec, frameH)
-        -- The castbar and portrait share the space below the frame.
-        bottom = math.max(bottom, portraitBottom)
-        local boxW, boxH = self:GetWidth(), self:GetHeight()
-        scale = math.min(1, boxW / math.max(1, width + left + right), boxH / math.max(1, frameH + top + bottom))
-        -- A box not laid out yet is 0 wide (SetScale refuses 0): its layout paints again once it has a size.
-        if scale <= 0 then scale = 0.05 end
+        left, right, top, bottom = PortraitOutside(spec, frameH)
+        bottom = math.max(height - frameH, bottom)
+        local power = spec and spec.power
+        pad = math.max(1, tonumber(power and power.detachedOutline) or 0, tonumber(power and power.borderThickness) or 0)
     end
-    self.body:SetScale(scale)
     if not self.root:IsActive() then self.root:Activate() end
     local want = sample and Prepare(sample) or SAMPLES[scope]
     if scene.override ~= want then scene:SetSample(want, true) end
@@ -243,8 +277,10 @@ function Picture:Paint(scope, db, scale, sample)
     scene.want = true
     scene:Show()
     local frame = scene:Frame()
+    local x, y = 0, (height - frameH) / 2
+    if not scale then x, y = FitPicture(self, frame, width, frameH, left, right, top, bottom, pad) end
     frame:ClearAllPoints()
-    frame:SetPoint("CENTER", self.body, "CENTER", (left - right) / 2, (bottom - top) / 2)
+    frame:SetPoint("CENTER", self.body, "CENTER", x, y)
     frame._msufScenePlaced = true
     PaintCastbar(self, scope, db, frame)
     HealDB()
@@ -261,6 +297,7 @@ end
 function Picture:Rest()
     HealGetConf()
     HealDB()
+    pending[self], flushing[self] = nil, nil
     self.root:Deactivate()
     self.db = nil
 end
@@ -276,9 +313,7 @@ function FramePicture.Create(parent, width, height)
     body:SetPoint("CENTER")
     picture.body = body
     -- A config write repaints what the picture showed; the root asks only while it is active (the picture shown).
-    picture.root = MSUF.GF.NewPreviewScene(body, function()
-        if picture.scope and picture:IsVisible() then picture:Paint(picture.scope, picture.db, picture.scale, picture.sample) end
-    end)
+    picture.root = MSUF.GF.NewPreviewScene(body, function() RequestPicture(picture) end)
     local cast = CreateFrame("StatusBar", nil, body)
     cast:SetHeight(CAST_HEIGHT)
     cast:SetMinMaxValues(0, 1)
