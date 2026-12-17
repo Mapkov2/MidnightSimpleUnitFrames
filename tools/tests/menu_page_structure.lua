@@ -113,9 +113,12 @@ end
 -- and Player class resource preview shortcuts. The shared detached width mode and the nine unit widths
 -- have updated help metadata. None of the unit sliders selects a global mode on the user's behalf.
 -- Nine unit anchor triplets and the player castbar detach, spell size and time size controls.
+-- Both families add five bar fields per unit, four group fields and two icon color actions.
+-- The old intro close action is gone. The ten former Swing Timers section buttons on the main client
+-- have been replaced by color dots in the editor. Its provider resolves the individual color keys.
 local indexes = {
-    { "", 5429, 3301181175 },
-    { "_Classic", 4747, 2813609225 },
+    { "", 5469, 2251989330 },
+    { "_Classic", 4797, 3101313182 },
 }
 local moved = {
     { "opt_colors", "workbench_accessibility", "accessibility", "preview review" },
@@ -155,10 +158,11 @@ for _, row in ipairs(indexes) do
     assert(tonumber(source:match("StaticIndexRecordCount = (%d+)")) == row[2], "static search control count changed")
     CheckMovedActions(decoded)
     local glow, opacity, align, gcd = 0, 0, 0, 0
-    local widths, modes, settings = 0, 0, {}
+    local widths, modes, settings, controls = 0, 0, {}, {}
     for _, columns in ipairs(decoded) do
         local id = columns[8]:gsub("%%2E", ".")
         settings[columns[4]] = true
+        controls[id:match("menu2%..+$") or id] = columns[3]
         if columns[4]:match("%.healthTenths$") then
             assert(columns[3] == "dropdown", "health divisions must expose all four modes")
         end
@@ -172,12 +176,21 @@ for _, row in ipairs(indexes) do
     assert(glow == 5 and opacity == 12 and align == 1 and gcd == 2, "unit visual settings missing from search")
     assert(widths == 9 and modes == 1, "expected one shared width selector and nine unit sliders")
     for _, unit in ipairs({ "player", "target", "targettarget", "focus", "focustarget", "pet", "pettarget", "boss", "arena" }) do
+        for _, name in ipairs({ "healthBarBackgroundTexture", "healthBarColor", "powerBarBgTexture", "powerFillDirection", "powerBarTexture" }) do
+            assert(settings[unit .. "." .. name], unit .. " missing bar setting " .. name)
+        end
         assert(settings[unit .. ".healthTenths"], unit .. " health divisions missing from search")
         assert(settings[unit .. ".relativePoint"] and settings[unit .. ".offsetX"] and settings[unit .. ".offsetY"],
             unit .. " anchor fields missing from search")
     end
     assert(settings["general.castbarPlayerDetached"] and settings["general.castbarSpellNameFontSize"]
         and settings["general.castbarTimeFontSize"], "castbar controls missing from search")
+    for field, kind in pairs({ growth = "segment", healthtenths = "dropdown", powerfilldirection = "dropdown", powertenths = "toggle" }) do
+        assert(controls["menu2.gf_layout.group.field." .. field] == kind, "missing group control " .. field)
+    end
+    for _, name in ipairs({ "default", "custom" }) do
+        assert(controls["menu2.icon_skins.icon_skins.icon_skins_" .. name .. ".colors"] == "button", "missing icon color action " .. name)
+    end
     assert(Adler(blob) == row[3], "static search rows changed: " .. row[1])
 end
 print("PASS menu page responsibilities: <=1200 lines; reviewed static search inventory and 8 ownership moves preserved")
