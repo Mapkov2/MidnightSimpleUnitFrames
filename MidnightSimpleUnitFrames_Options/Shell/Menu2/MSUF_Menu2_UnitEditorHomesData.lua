@@ -62,7 +62,7 @@ Data.homes = {
     {
         key = "Buffs", sub = "Defensive buffs, custom lists", switch = "Buffs",
         tabs = {
-            { label = "Buffs", parts = { "Buffs" }, sections = sections1,
+            { label = "Buffs", parts = { "Buffs" }, filterTitle = "Which buffs", sections = sections1,
             },
             { label = "Defensive", parts = { "Defensive Buffs" }, sections = sections1,
             },
@@ -79,7 +79,7 @@ Data.homes = {
     {
         key = "Debuffs", sub = "Which debuffs, my dots", switch = "Debuffs",
         tabs = {
-            { label = "Debuffs", parts = { "Debuffs" }, sections = sections2,
+            { label = "Debuffs", parts = { "Debuffs" }, filterTitle = "Which debuffs", sections = sections2,
             },
             { label = "My dots", parts = { "Dots on target" }, sections = sections2,
             },
@@ -204,7 +204,7 @@ rules["Buffs"] = {
         .. "bars.icon-size bars.icon-spacing layout.aura-bar-fill",
     ["Buffs/Bars: color and outline"] = "auras.unit-workspace.lane.buff.bars.@fill-color fill-color-mode outline-color outline-color-mode "
         .. "outline-style outline-thickness",
-    ["Buffs/Show only"] = "auras.unit-workspace.lane.buff.filters.@bigdefensive cancelable dispellableany enabled externaldefensive "
+    ["Buffs/Show only"] = "auras.unit-workspace.lane.buff.filters.@bigdefensive cancelable dispellableany enabled externaldefensive highlights "
         .. "includedispellable includenameplateonly notcancelable only-mine onlyimportant onlymine raid raidincombat",
     ["Buffs/Never show"] = "auras.unit-workspace.lane.buff.filters.@hide-permanent max-duration",
     ["Buffs/Rows and place"] = "auras.unit-workspace.lane.buff.layout.@anchor growth icon-size layer max-icons per-row spacing visible",

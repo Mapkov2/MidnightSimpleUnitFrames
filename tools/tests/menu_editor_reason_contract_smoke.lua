@@ -68,6 +68,13 @@ end
 local function Row(ui, label)
     for _, entry in ipairs(ui.entries) do
         if entry.setting and entry.setting.label == label then return ui.currentRows.widgets[entry.setting.key], entry.setting end
+        if entry.switch and entry.switch.label == label then
+            local cache = ui.currentRows
+            local heading = (entry.section and cache.disclosures or cache.headers)[entry.heading]
+            assert(heading and heading.presence == ui.unitEditorWidgets[entry.switch.key] and heading.presence:IsVisible(),
+                "missing visible heading switch " .. label)
+            return heading, entry.switch
+        end
         -- In the unit editor's homes a styled section's rows are its tile group's.
         local holder = entry.custom and ui.currentRows.widgets[entry.custom.key]
         for _, tile in ipairs(holder and holder.entries or {}) do
@@ -213,6 +220,7 @@ do
     local function Click(editor, label)
         local widget, setting = Row(editor, label)
         widget = editor.unitEditorWidgets[setting.key] or widget
+        assert(widget:IsVisible() and widget:IsEnabled(), editor.scope .. ": cannot click " .. label)
         widget:Click("LeftButton")
         mw:RunTimers()
         return setting
@@ -223,13 +231,37 @@ do
     end
     local ui = Editor("uf_player", "uf_editor")
     local first, second = "Important", "Crowd control"
+    ui.listScroll:SetHeight(2000) -- paint the Debuffs row of the virtualized parts list
     Show(ui, "player", "Debuffs")
+    local home = ui.homes.byKey.Debuffs
+    if M.UnitEditorRows.PartOff(ui, home.switchPart) then
+        for _, row in ipairs(ui.listRows) do
+            if row:IsVisible() and row.hit and row.hit.home == home and not row.hit.setting then
+                assert(row.presence:IsVisible() and row.presence:IsEnabled(), "Debuffs switch is not clickable")
+                row.presence:Click("LeftButton")
+                mw:RunTimers()
+                break
+            end
+        end
+        assert(not M.UnitEditorRows.PartOff(ui, home.switchPart), "could not enable player debuffs")
+    end
     if client ~= "Mainline" and client ~= "Forever" then
         -- Classic has no Filters switch: Only mine turns the lane's filters on itself.
         first, second = "Only mine", "Non-Player Auras"
     else
         local enable = select(2, Row(ui, "Filters"))
-        if ui.unitEditorWidgets[enable.key]:GetChecked() ~= true then Click(ui, "Filters") end
+        assert(enable.control:find("%.lane%.debuff%.filters%.enabled$"), "wrong Filters switch")
+        local function Filters(on)
+            Click(ui, "Filters")
+            local head = Row(ui, "Filters")
+            assert(head.presence:GetChecked() == on and M.AurasParts.Model.LaneFiltersEnabled("player", "debuff") == on,
+                "Filters heading and the player's debuff lane disagree")
+            local important = select(2, Row(ui, first))
+            assert(ui.unitEditorWidgets[important.key]:IsEnabled() == on, "Filters did not gate the Important tile")
+        end
+        if ui.unitEditorWidgets[enable.key]:GetChecked() ~= true then Filters(true) end
+        Filters(false)
+        Filters(true)
         Show(ui, "player", "Debuffs")
     end
     Click(ui, first)

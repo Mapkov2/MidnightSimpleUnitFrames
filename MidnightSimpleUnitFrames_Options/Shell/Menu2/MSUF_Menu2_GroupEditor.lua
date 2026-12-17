@@ -179,11 +179,26 @@ local function StatusFields(scope, prefix)
 end
 -- Keep the reset target when a section carries a color catalogued on another part.
 local colorFocus = { ["Whole group"] = { ["Target Highlight"] = true }, ["Member frame"] = { ["Whole group"] = true } }
+-- The shipped catalog contains the original choices. Project new tokens from the same model as the spec and runtime.
+local function AddFilterChoices(part, lane, add)
+    local prefix = "menu2.gf_auras.auras.group-workspace.lane." .. lane .. ".filters.native."
+    local anchor = SwitchRow(part, prefix .. "all")
+    if not anchor then return end
+    for _, item in ipairs(M.AuraGroupSettings.GroupFilterValues(lane)) do
+        local id = prefix .. M.AuraCatalogToken(item.value)
+        if not SwitchRow(part, id) then
+            add(part, { control = id, key = anchor.savedKey, page = anchor.page, section = anchor.section,
+                prepareKind = anchor.prepareKind, prepareValue = anchor.prepareValue, kind = "toggle", label = item.text, group = anchor.group })
+        end
+    end
+end
 local function AddGroupEditorRows(scope, prefix, lookup, Part, Add)
     AddGroupStatusMarkerParts(scope, prefix, Part, Add)
     local function AddBar(name, row) Add(Part(name), row) end
     M.GroupFrameAppearance.Add(scope, AddBar)
     M.EditorSpecs.AddGroupBarSettings(scope, AddBar)
+    AddFilterChoices(lookup.Buffs, "buff", Add)
+    AddFilterChoices(lookup.Debuffs, "debuff", Add)
     AddBlizzardHiddenRow(lookup.Debuffs, prefix, Add)
     if lookup.Anchor then M.EditorSpecs.AddAnchorFields(lookup.Anchor, "gf_" .. scope) end
     local opacity = lookup.Opacity

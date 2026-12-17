@@ -95,7 +95,9 @@ local function BuildUnitFrameConfig(unit, frameSpec)
         local blacklist = EffectiveUnitBlacklist(auras, unit)
         local buffBlacklist = type(blacklist) == "table" and type(blacklist.buffs) == "table" and blacklist.buffs or blacklist
         local debuffBlacklist = type(blacklist) == "table" and type(blacklist.debuffs) == "table" and blacklist.debuffs or blacklist
-        local buffCandidates, buffCandidateSignature = CandidateFiltersFromBlacklist(buffBlacklist)
+        local buffs = filtersRoot.buffs
+        local highlights = type(buffs) == "table" and buffs.enabled ~= false and buffs.highlights == true
+        local buffCandidates, buffCandidateSignature = CandidateFiltersFromBlacklist(buffBlacklist, highlights)
         local debuffCandidates, debuffCandidateSignature = CandidateFiltersFromBlacklist(debuffBlacklist)
         if unit == "player" then
             local customContainers = EffectiveUnitCustomContainers(auras, unit)

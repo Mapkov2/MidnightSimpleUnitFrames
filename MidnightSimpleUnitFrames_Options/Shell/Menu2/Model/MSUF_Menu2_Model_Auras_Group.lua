@@ -18,7 +18,7 @@ local GROUP_NATIVE_FILTER_LABELS = {
     Player = "Cast by Me",
     BigDefensivePlayer = "Big Defensive by Me",
     ExternalDefensivePlayer = "External Defensive by Me",
-    RaidInCombatPlayer = "Raid In Combat Player",
+    RaidInCombatPlayer = "Raid in combat by me",
     CancelablePlayer = "Cancelable Player",
     NotCancelablePlayer = "Not Cancelable Player",
     RaidPlayer = "Applicable and Cast by Me",
@@ -38,11 +38,13 @@ local GROUP_NATIVE_FILTER_LABELS = {
 local GROUP_NATIVE_FILTER_ALLOWED = {
     buff = {
         ALL = true, MSUF_GROUP_HIGHLIGHTS_V1 = true,
+        IMPORTANT = true, ImportantPlayer = true, RaidInCombatPlayer = true,
         Player = true, BigDefensivePlayer = true, ExternalDefensivePlayer = true,
         BigDefensive = true, ExternalDefensive = true, RaidInCombat = true, Raid = true, RaidPlayer = true,
     },
     debuff = {
         ALL = true, Player = true, Raid = true, RaidInCombat = true,
+        IMPORTANT = true, ImportantPlayer = true, RaidInCombatPlayer = true, CrowdControlPlayer = true,
         RAID_PLAYER_DISPELLABLE = true, DISPELLABLE = true, CROWD_CONTROL = true,
         NonPlayer = true,
     },
@@ -66,7 +68,7 @@ local GROUP_NATIVE_FILTER_CANONICAL = {
     INCLUDENAMEPLATEONLY = "INCLUDE_NAME_PLATE_ONLY",
     RAIDPLAYERDISPELLABLE = "RAID_PLAYER_DISPELLABLE",
     DISPELLABLE = "DISPELLABLE",
-    IMPORTANT = "IMPORTANT",
+    IMPORTANT = "IMPORTANT", IMPORTANTPLAYER = "ImportantPlayer", CROWDCONTROLPLAYER = "CrowdControlPlayer",
     CROWDCONTROL = "CROWD_CONTROL",
     NONPLAYER = "NonPlayer",
 }

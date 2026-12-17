@@ -191,7 +191,7 @@ rules["Buffs"] = {
     ["Buffs/Never show"] = "gf_auras.auras.group-workspace.lane.buff.filters.@hide-permanent max-duration",
     ["Buffs/Show only"] = "gf_auras.auras.group-workspace.lane.buff.filters.@native.all native.bigdefensive native.bigdefensiveplayer "
         .. "native.externaldefensive native.externaldefensiveplayer native.msuf-group-highlights-v1 native.player native.raid native.raidincombat "
-        .. "native.raidplayer only-mine",
+        .. "native.raidplayer native.important native.importantplayer native.raidincombatplayer only-mine",
     ["Buffs/Show as"] = "gf_auras.auras.group-workspace.lane.buff.layout.show-as-bars",
 }
 rules["Debuffs"] = {
@@ -218,7 +218,8 @@ rules["Debuffs"] = {
     ["Debuffs/Rows and place"] = "gf_auras.auras.group-workspace.lane.debuff.@enabled layout.anchor layout.growth layout.icon-scale layout.layer "
         .. "layout.max layout.perrow layout.size layout.spacing",
     ["Debuffs/Show only"] = "gf_auras.auras.group-workspace.lane.debuff.filters.@hide-blizzard-hidden native.all native.crowd-control "
-        .. "native.dispellable native.nonplayer native.player native.raid native.raid-player-dispellable native.raidincombat non-player only-mine",
+        .. "native.dispellable native.nonplayer native.player native.raid native.raid-player-dispellable native.raidincombat "
+        .. "native.important native.importantplayer native.raidincombatplayer native.crowdcontrolplayer non-player only-mine",
     ["Debuffs/Never show"] = "gf_auras.auras.group-workspace.lane.debuff.filters.@hide-permanent max-duration",
     ["Debuffs/Show as"] = "gf_auras.auras.group-workspace.lane.debuff.layout.show-as-bars",
 }

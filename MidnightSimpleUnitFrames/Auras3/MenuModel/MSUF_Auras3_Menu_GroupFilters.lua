@@ -17,6 +17,44 @@ local function EnsureBlacklistSpells(group, create)
     return group.blacklist.spells
 end
 
+local function SetGroupFilterItems(GF_AURA_FILTER)
+    GF_AURA_FILTER.BUFF_FILTER_ITEMS = {
+        { value = "ALL", text = "All Buffs" },
+        {
+            value = "MSUF_GROUP_HIGHLIGHTS_V1",
+            text = "MSUF Highlights",
+            tooltipTitle = "MSUF Highlights",
+            tooltip = "Shows major offensive, defensive, healing and support buffs on party and raid frames. "
+                .. "The list matches your game version and ignores duration filters.",
+        },
+        { value = "Player", text = "Cast by Me" },
+        { value = "BigDefensive", text = "Big Defensive" },
+        { value = "BigDefensivePlayer", text = "Big Defensive by Me" },
+        { value = "ExternalDefensive", text = "External Defensive" },
+        { value = "ExternalDefensivePlayer", text = "External Defensive by Me" },
+        { value = "IMPORTANT", text = "Important" },
+        { value = "ImportantPlayer", text = "Important by me" },
+        { value = "RaidInCombatPlayer", text = "Raid in combat by me" },
+        { value = "RaidInCombat", text = "Raid In Combat" },
+        { value = "Raid", text = "Applicable by Me (Raid)" },
+        { value = "RaidPlayer", text = "Applicable and Cast by Me" },
+    }
+    GF_AURA_FILTER.DEBUFF_FILTER_ITEMS = {
+        { value = "ALL", text = "All Debuffs" },
+        { value = "Player", text = "Cast by Me" },
+        { value = "Raid", text = "Dispellable by Me (Raid)" },
+        { value = "IMPORTANT", text = "Important" },
+        { value = "ImportantPlayer", text = "Important by me" },
+        { value = "RaidInCombatPlayer", text = "Raid in combat by me" },
+        { value = "RaidInCombat", text = "Raid In Combat" },
+        { value = "RAID_PLAYER_DISPELLABLE", text = "Dispellable by Group" },
+        { value = "DISPELLABLE", text = "Any Dispel Type" },
+        { value = "CROWD_CONTROL", text = "Crowd Control" },
+        { value = "CrowdControlPlayer", text = "Crowd control by me" },
+        { value = "NonPlayer", text = "Non-Player Auras" },
+    }
+end
+
 function Factories.GroupFilters(A3, Model, Common, Presets, ExportPublic)
     local type = type
     local tonumber = tonumber
@@ -167,34 +205,7 @@ function Factories.GroupFilters(A3, Model, Common, Presets, ExportPublic)
     GF_AURA_FILTER.DECLASSIFIED_SPELLS = GF_AURA_FILTER.DECLASSIFIED_SPELLS or GF_AURA_FILTER.PUBLIC_AURA_PRESET_SPELLS
     GF_AURA_FILTER.DECLASSIFIED_META = GF_AURA_FILTER.DECLASSIFIED_META or GF_AURA_FILTER.PUBLIC_AURA_PRESET_META
     GF_AURA_FILTER.GROUP_HIGHLIGHTS_TOKEN = "MSUF_GROUP_HIGHLIGHTS_V1"
-    GF_AURA_FILTER.BUFF_FILTER_ITEMS = {
-        { value = "ALL", text = "All Buffs" },
-        {
-            value = "MSUF_GROUP_HIGHLIGHTS_V1",
-            text = "MSUF Highlights",
-            tooltipTitle = "MSUF Highlights",
-            tooltip = "Shows major offensive, defensive, healing and support buffs on party and raid frames. "
-                .. "The list matches your game version and ignores duration filters.",
-        },
-        { value = "Player", text = "Cast by Me" },
-        { value = "BigDefensive", text = "Big Defensive" },
-        { value = "BigDefensivePlayer", text = "Big Defensive by Me" },
-        { value = "ExternalDefensive", text = "External Defensive" },
-        { value = "ExternalDefensivePlayer", text = "External Defensive by Me" },
-        { value = "RaidInCombat", text = "Raid In Combat" },
-        { value = "Raid", text = "Applicable by Me (Raid)" },
-        { value = "RaidPlayer", text = "Applicable and Cast by Me" },
-    }
-    GF_AURA_FILTER.DEBUFF_FILTER_ITEMS = {
-        { value = "ALL", text = "All Debuffs" },
-        { value = "Player", text = "Cast by Me" },
-        { value = "Raid", text = "Dispellable by Me (Raid)" },
-        { value = "RaidInCombat", text = "Raid In Combat" },
-        { value = "RAID_PLAYER_DISPELLABLE", text = "Dispellable by Group" },
-        { value = "DISPELLABLE", text = "Any Dispel Type" },
-        { value = "CROWD_CONTROL", text = "Crowd Control" },
-        { value = "NonPlayer", text = "Non-Player Auras" },
-    }
+    SetGroupFilterItems(GF_AURA_FILTER)
     local function GFNativeFilterKey(token)
         return tostring(token or "ALL"):upper():gsub("[^A-Z0-9]", "")
     end
@@ -224,6 +235,9 @@ function Factories.GroupFilters(A3, Model, Common, Presets, ExportPublic)
         RAIDPLAYER = "RAID|PLAYER",
         BIGDEFENSIVE = "BIG_DEFENSIVE",
         EXTERNALDEFENSIVE = "EXTERNAL_DEFENSIVE",
+        IMPORTANT = "IMPORTANT",
+        IMPORTANTPLAYER = "IMPORTANT|PLAYER",
+        RAIDINCOMBATPLAYER = "RAID_IN_COMBAT|PLAYER",
         RAIDINCOMBAT = "RAID_IN_COMBAT",
         RAID = "RAID",
     }
@@ -231,10 +245,14 @@ function Factories.GroupFilters(A3, Model, Common, Presets, ExportPublic)
         ALL = false,
         PLAYER = "PLAYER",
         RAID = "RAID",
+        IMPORTANT = "IMPORTANT",
+        IMPORTANTPLAYER = "IMPORTANT|PLAYER",
+        RAIDINCOMBATPLAYER = "RAID_IN_COMBAT|PLAYER",
         RAIDINCOMBAT = "RAID_IN_COMBAT",
         RAIDPLAYERDISPELLABLE = "RAID_PLAYER_DISPELLABLE",
         DISPELLABLE = "DISPELLABLE",
         CROWDCONTROL = "CROWD_CONTROL",
+        CROWDCONTROLPLAYER = "CROWD_CONTROL|PLAYER",
         NONPLAYER = false,
     }
     local function ResolveGFNativeFilter(lane, token, baseFilter, filterMap)

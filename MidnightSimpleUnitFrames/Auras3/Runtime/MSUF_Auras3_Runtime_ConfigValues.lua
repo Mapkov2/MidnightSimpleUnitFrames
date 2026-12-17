@@ -322,8 +322,13 @@ local function AddHidePermanentCandidateFilter(candidateFilters, candidateFilter
     return AddMaxDurationCandidateFilter(candidateFilters, candidateFilterSignature, nil, hidePermanent)
 end
 
-local function CandidateFiltersFromBlacklist(blacklist)
+local function CandidateFiltersFromBlacklist(blacklist, highlights)
     local spells = type(blacklist) == "table" and blacklist.spells or nil
+    if highlights then
+        -- The same immutable catalog as Party/Raid. Let the native container reject restricted identities.
+        local ids, signature = A3.GetGroupHighlightsSpellIDHash()
+        return CandidateFiltersFromIncludeAndExcludeSpellIDs(ids, spells, signature)
+    end
     local candidateFilters, candidateFilterSignature = CandidateFiltersFromSpellIDs(spells)
     return AddMaxDurationCandidateFilter(candidateFilters, candidateFilterSignature,
         type(blacklist) == "table" and blacklist.maxDuration,

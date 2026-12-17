@@ -28,12 +28,36 @@ ui.inspectorPanel:SetSize(380, 470)
 ui:Layout()
 mw:RunTimers()
 assert(ui.inspectorMode == "basics", "Frame Defaults inherited Full list from a frame editor")
+local reduced = M.Theme.ReducedMotionEnabled
+M.Theme.ReducedMotionEnabled = function() return false end
 World.FireScript(ui.allButton, "OnClick", "LeftButton")
 assert(ui.inspectorMode == "all")
+local entering = assert(ui.allButton._msuf2HighlightMotion, "the first Full list selection snapped")
+local leaving = assert(ui.basicButton._msuf2HighlightMotion, "Basics lost its departing highlight")
+assert(entering:GetScript("OnUpdate") and leaving:GetScript("OnUpdate"), "the editor did not animate both choices")
+M.Theme.StopAllMenuAnimations()
+M.Theme.ReducedMotionEnabled = reduced
 World.FireScript(ui.basicButton, "OnClick", "LeftButton")
 assert(ui.inspectorMode == "basics" and M.EditorShell.DefaultMode() == "all", "Frame Defaults changed the frame editor mode")
 M.EditorShell.RememberMode("basics")
 local sample = assert(ui.sharedSample, "missing common dummy")
+do
+    local paints, original = 0, M.AurasPage.PaintSharedSample
+    M.AurasPage.PaintSharedSample = function(...)
+        paints = paints + 1
+        return original(...)
+    end
+    sample:Refresh()
+    local first = paints
+    M.SelectPage("frame_defaults")
+    mw:RunTimers()
+    assert(first > 0 and paints == first, "returning to an unchanged visible editor repainted its sample")
+    M.MarkMenuDataDirty("sample-test")
+    M.SelectPage("frame_defaults")
+    mw:RunTimers()
+    assert(paints > first, "new data did not refresh the visible frame sample")
+    M.AurasPage.PaintSharedSample = original
+end
 if client == "Mainline" then
     assert(ui:SelectPart("Bar animation", true))
     local preview
@@ -54,6 +78,34 @@ assert(spec.enabled and spec.width == 232 and spec.fontSize ~= db.player.fontSiz
 assert(sample.groupStrip and sample.groupStrip:IsVisible(), "missing Party / Raid sample strip")
 assert(sample.groupTiles and #sample.groupTiles == 2, "expected 2 Party / Raid sample tiles")
 assert(sample.modeHint and sample.modeHint:IsVisible(), "missing Frame Defaults style-preview hint")
+do
+    local hint = sample.modeHintText:GetText()
+    local saved, defaults = {}, db.general.frameDefaults
+    db.general.frameDefaults = nil
+    for _, entry in ipairs(M.EditorShell.Module("unitframes").adapter.ScopeTabs()) do
+        local unit = db[entry.value]
+        if unit then saved[unit] = { unit.portraitMode } unit.portraitMode = "OFF" end
+    end
+    if db.gf_party then saved[db.gf_party] = { db.gf_party.portraitMode } db.gf_party.portraitMode = "OFF" end
+    db.player.portraitMode, db.target.portraitMode = "LEFT", "RIGHT"
+    assert(ui:SelectPart("Portrait"))
+    local field = assert(ui.partByKey.Portrait.settings[1])
+    local holder = assert(ui.currentRows.widgets[field.key], "portrait toggle missing")
+    local note = assert(holder.needsLine, "no visible portrait exceptions on fresh profile")
+    assert(note:IsShown() and note.own and note.needs:find("Player and Target", 1, true), note.needs)
+    assert(not db.general.frameDefaults, "reading the exceptions created defaults")
+    db.player.portraitMode, db.target.portraitMode = "OFF", "OFF"
+    holder.RefreshEditorRow()
+    assert(not note:IsShown(), "stale portrait exceptions")
+    db.general.frameDefaults = { portraitMode = true }
+    holder.RefreshEditorRow()
+    assert(note:IsShown() and note.needs:find("Still off", 1, true), "inverse exceptions missing")
+    db.general.frameDefaults = defaults
+    for unit, before in pairs(saved) do unit.portraitMode = before[1] end
+    holder.RefreshEditorRow()
+    assert(sample.modeHintText:GetText():find(M.Tr("Apply to all…"), 1, true), "missing portrait override guidance")
+    assert(ui:SelectPart("Health") and sample.modeHintText:GetText() == hint, "portrait hint leaked to Health")
+end
 for i = 1, 2 do
     local tSpec = assert(sample.groupTiles[i]:Frame().MSUFSpec)
     assert(tSpec.enabled and tSpec.width == 114 and tSpec.height == 32 and tSpec.fontSize == db.general.fontSize,
@@ -411,6 +463,10 @@ do
     -- 3. Disable slantedUnitFrames only: unit dummy returns to SQUARE while Party/Raid tile stays SLANTED.
     db.bars.slantedUnitFrames = false
     mw.core.PublicGlobals.MSUF_ApplyRoundedUnitframes()
+    M.SelectPage("frame_defaults")
+    mw:RunTimers()
+    assert(unitFrame._msufRUFForcedStyle == "SQUARE" and tileFrame._msufRUFForcedStyle == "SLANTED",
+        "page rebind reused the old per-family frame shapes")
     s:Refresh()
     assert(not kit.RoundedFrameEnabled(unitFrame) and kit.RoundedFrameEnabled(tileFrame)
         and kit.SurfaceMaskPath(tileFrame) == slantPath,

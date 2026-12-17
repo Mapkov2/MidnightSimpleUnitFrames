@@ -62,12 +62,74 @@ local function CheckLane(core, scope, unit, hash)
         scope .. ": the user's blacklist cannot hide Power Infusion")
     assert(not filters.hidePermanent and filters.maxDuration == nil, scope .. ": Highlights inherited duration filters")
 
+    conf.auras.externals = { enabled = true, autoBlacklistBuffs = true, max = 2 }
+    for _, token in ipairs({ "ExternalDefensive", "ExternalDefensivePlayer" }) do
+        conf.auras.buff.filterToken = token
+        lane = ResolveLane(core, scope, unit)
+        assert(lane.nativeFilter == "HELPFUL|EXTERNAL_DEFENSIVE" .. (token == "ExternalDefensivePlayer" and "|PLAYER" or ""),
+            scope .. ": separate Externals contradicted the selected filter " .. lane.nativeFilter)
+    end
+    conf.auras.externals.enabled = false
     conf.auras.buff.filterToken = "ALL"
     lane = ResolveLane(core, scope, unit)
     filters = lane.candidateFilters or {}
     assert(filters.includeSpellIDs == nil, scope .. ": disabling Highlights left its include list active")
     assert(type(filters.maxDuration) == "number" and filters.maxDuration > 0,
         scope .. ": ordinary Buff filter lost its hide-permanent setting")
+end
+
+local function CheckUnits(core, db, hash)
+    local A3, config = core.MSUF_Auras3, assert(db.auras3)
+    config.enabled = true
+    local function Resolve(unit)
+        A3.InvalidateUnitRuntimeConfig(unit)
+        return assert(A3.ResolveUnitFrameConfig(unit)).lanes
+    end
+    for _, unit in ipairs(A3.LaneKeySchema.RUNTIME_UNITS) do
+        config[A3.LaneKeySchema.UNIT_FLAG[unit]] = true
+        local owner = unit:gsub("^boss%d+$", "boss1"):gsub("^arena%d+$", "arena1")
+        local per = config.perUnit[owner] or {}
+        config.perUnit[owner] = per
+        per.filters = { buffs = { highlights = true, onlyMine = true, bigDefensive = true }, debuffs = { onlyImportant = true } }
+        per.blacklist = { buffs = { hidePermanent = true, maxDuration = 30, spells = { [10060] = true } } }
+        local lanes = Resolve(unit)
+        local buff, debuff = lanes.buff, lanes.debuff
+        local candidates = buff.candidateFilters or {}
+        assert(candidates.includeSpellIDs == hash, unit .. ": missing exact Highlights list")
+        assert(buff.nativeFilter == "HELPFUL" and candidates.maxDuration == nil and candidates.excludeSpellIDs[10060],
+            unit .. ": Highlights must ignore ownership and duration, keeping exclusions")
+        assert(debuff.nativeFilter == "HARMFUL|IMPORTANT", unit .. ": Highlights leaked into debuffs")
+        per.filters.buffs.enabled = false
+        buff = Resolve(unit).buff
+        assert(buff.nativeFilter == "HELPFUL" and not buff.candidateFilters.includeSpellIDs and buff.candidateFilters.maxDuration == 30,
+            unit .. ": disabled filters must keep duration and blacklist")
+        per.filters.buffs = { onlyMine = true }
+        assert(Resolve(unit).buff.nativeFilter == "HELPFUL|PLAYER", unit .. ": stale Highlights")
+    end
+    local per = config.perUnit.player
+    per.blacklist = { debuffs = { hidePermanent = true } }
+    for kind, choices in pairs({
+        buff = { bigDefensive = "BIG_DEFENSIVE", externalDefensive = "EXTERNAL_DEFENSIVE",
+            cancelable = "CANCELABLE", notCancelable = "!CANCELABLE" },
+        debuff = { crowdControl = "CROWD_CONTROL" },
+    }) do
+        local base = kind == "buff" and "HELPFUL" or "HARMFUL"
+        choices.onlyImportant, choices.raid, choices.raidInCombat = "IMPORTANT", "RAID", "RAID_IN_COMBAT"
+        choices.includeDispellable, choices.dispellableAny = "RAID_PLAYER_DISPELLABLE", "DISPELLABLE"
+        for field, token in pairs(choices) do
+            local filters = { [field] = true }
+            per.filters[kind .. "s"] = filters
+            assert(Resolve("player")[kind].nativeFilter == base .. "|" .. token, kind .. "." .. field)
+            filters.onlyMine, filters.includeNameplateOnly = true, true
+            local result = Resolve("player")[kind].nativeFilter
+            for _, component in ipairs({ token, "PLAYER", "INCLUDE_NAME_PLATE_ONLY" }) do
+                assert(("|" .. result .. "|"):find("|" .. component .. "|", 1, true), result .. " missing " .. component)
+            end
+        end
+    end
+    per.filters.debuffs = { nonPlayer = true }
+    local candidates = Resolve("player").debuff.candidateFilters
+    assert(candidates.isFromPlayerOrPlayerPet == false and candidates.maxDuration > 0)
 end
 
 for _, flavor in ipairs({ "Forever", "Mainline" }) do
@@ -88,7 +150,16 @@ for _, flavor in ipairs({ "Forever", "Mainline" }) do
     if flavor == "Mainline" then
         assert(count == 122 and signature == "groupHighlights:12.1.0.69497-v1:122", "Retail catalog identity changed")
     end
+    for _, kind in ipairs({ "buff", "debuff" }) do
+        local resolve = kind == "buff" and filter.ResolveBuffFilter or filter.ResolveDebuffFilter
+        local base = kind == "buff" and "HELPFUL" or "HARMFUL"
+        assert(resolve("IMPORTANT") == base .. "|IMPORTANT")
+        assert(resolve("ImportantPlayer") == base .. "|IMPORTANT|PLAYER")
+        assert(resolve("RaidInCombatPlayer") == base .. "|RAID_IN_COMBAT|PLAYER")
+    end
+    assert(filter.ResolveDebuffFilter("CrowdControlPlayer") == "HARMFUL|CROWD_CONTROL|PLAYER")
+    CheckUnits(core, world.env.MSUF_DB, hash)
     CheckLane(core, "party", "party1", hash)
     CheckLane(core, "raid", "raid1", hash)
-    print(flavor .. " MSUF Highlights: " .. count .. " exact IDs; Party and Raid filters passed")
+    print(flavor .. " MSUF Highlights: " .. count .. " exact IDs; unit, party and raid filters passed")
 end

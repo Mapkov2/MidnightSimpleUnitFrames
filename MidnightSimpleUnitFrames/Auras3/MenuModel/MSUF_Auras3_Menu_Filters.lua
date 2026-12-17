@@ -99,7 +99,7 @@ function Factories.Filters(A3, Model, Schema, Common, Storage)
             if type(filters) ~= "table" then return end
             if type(filters[tableKey]) ~= "table" then filters[tableKey] = {} end
             local lane = filters[tableKey]
-            if key == "nonPlayer" then
+            if key == "nonPlayer" or key == "highlights" then
                 lane[key] = MSUF.ProfileFields.SwitchValue(lane, key, value, false)
             else
                 lane[key] = value

@@ -164,6 +164,15 @@ local function AddWidthMode(part)
         kind = "dropdown", label = "Width mode", group = "size", section = "classpower_detached_power",
     }
 end
+local function AddHighlights(part, anchor)
+    local control = anchor.control:gsub("onlyimportant$", "highlights")
+    local saved = anchor.savedKey:gsub("onlyImportant$", "highlights")
+    part.settings[#part.settings + 1] = {
+        control = control, key = control .. "\031" .. anchor.prepareKind .. "\031" .. anchor.prepareValue,
+        savedKey = saved, page = anchor.page, section = anchor.section, group = anchor.group, kind = "toggle",
+        label = "MSUF Highlights", prepareKind = anchor.prepareKind, prepareValue = anchor.prepareValue,
+    }
+end
 local function Parts(scope)
     if cachedParts[scope] then return cachedParts[scope] end
     local parts, seenMarkers, SwitchLabel, hidden = {}, {}, M.UnitEditorRows.SwitchLabel, M.EditorSpecs.HiddenOn(scope)
@@ -203,6 +212,7 @@ local function Parts(scope)
                     end
                     if scope ~= "player" and suffix == "unit.power.detachedpowerbarwidth" then AddWidthMode(part) end
                     part.settings[#part.settings + 1] = setting
+                    if suffix == "auras.unit-workspace.lane.buff.filters.onlyimportant" then AddHighlights(part, setting) end
                     if suffix == "unit.anchoring.anchor_to" and scope ~= "all frames" then M.EditorSpecs.AddAnchorFields(part, scope) end
                     if suffix == "unit.anchoring.cooldown_manager" and scope == "all frames" then M.EditorSpecs.AddCooldownLayout(part, setting) end
                     if suffix == "unit.castbar.width_mode" and scope == "player" then
@@ -229,6 +239,7 @@ local function Parts(scope)
             for _, setting in ipairs(M.EditorSpecs.DispelPreviewSettings(scope)) do part.settings[#part.settings + 1] = setting end
         end
     end
+    if scope == "target" then M.EditorSpecs.AddTargetResource(parts) end
     if scope == "all frames" then
         M.UnitEditorAuraRows.ArrangeAppearance(parts)
         M.UnitEditorSections.PrepareShared(parts)
@@ -844,7 +855,7 @@ local function BindRefresh(ctx, ui)
     M.TrackRefresh(ctx, function()
         if M.activeKey ~= ctx.key or not ctx.wrapper:IsVisible() then return end
         if ui.scope == "all frames" then
-            if ui.sharedSample then ui.sharedSample:Refresh() else ShowPreview(ui) end
+            if ui.sharedSample then ui.sharedSample:Refresh(true) else ShowPreview(ui) end
         elseif not (ui.previewTask and ui.previewTask.active) and (not ui.unitBox or MSUF.UFPreview.active ~= ui.unitBox
             or not M.EditorPreview.Attached(ui.unitBox, ui.scope)) then
             ShowPreview(ui)

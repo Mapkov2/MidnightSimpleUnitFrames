@@ -49,9 +49,12 @@ local function CompileUnitLane(unit, laneLayout, layout, filtersRoot, kind, cand
     local spec = LANE_SPECS[kind]
     local filters = type(filtersRoot) == "table" and type(filtersRoot[spec.filterKey]) == "table" and filtersRoot[spec.filterKey] or nil
     local filtersEnabled = type(filters) ~= "table" or filters.enabled ~= false
+    local highlights = kind == "buff" and filtersEnabled and filters and filters.highlights == true
+    -- Exact membership replaces every classification (also on imported profiles), never the user's blacklist.
+    if highlights then filters = { includeNameplateOnly = filters.includeNameplateOnly } end
     candidateFilters, candidateFilterSignature = AddHidePermanentCandidateFilter(
         candidateFilters, candidateFilterSignature,
-        kind == "buff" and type(filtersRoot) == "table"
+        kind == "buff" and not highlights and type(filtersRoot) == "table"
             and (filtersRoot.hidePermanent == true or (filters and filters.hidePermanent == true)))
     candidateFilters, candidateFilterSignature = AddFalseCandidateFilter(
         candidateFilters, candidateFilterSignature, "isFromPlayerOrPlayerPet",

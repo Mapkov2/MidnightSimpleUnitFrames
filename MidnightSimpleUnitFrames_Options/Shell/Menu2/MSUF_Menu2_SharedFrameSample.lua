@@ -334,9 +334,26 @@ local function CreateAuras(sample)
             bench = MSUF.MSUF_Auras3.MockAuraPainter.NewWorkbench(host) }
     end
 end
-function Sample:Refresh()
+-- The editor's OnShow can already have painted the four samples before the
+-- page refreshers run. Reuse that visible scene only for a page rebind. A
+-- direct paint, a pending write or a deactivated root must still run.
+function Sample:Refresh(pageRebind)
+    local pending = self.paintTask
     self.paintTask = nil
     if self.ui.scope ~= "all frames" or not self.host:IsVisible() or M.IsConfigCombatLocked() then return end
+    local config, history = MSUF.UF.Config, MSUF.History
+    local db, stamp = config.GetDB(), MSUF.ApplyService.writeSerial
+    local revision, generation = M._msuf2MenuDataRevision, MSUF.MSUF_Auras3._runtimeConfigGen
+    local stable = stamp ~= nil and not history.IsHistoryWriteOpen()
+    if pageRebind and stable and not pending and not self.fitDirty and self.root:IsActive()
+        and self.paintedStamp == stamp and self.paintedDB == db and self.paintedSerial == config.serial
+        and self.paintedRevision == revision and self.paintedGeneration == generation
+        and self.paintedAuras == db.auras3 and M.UnitEditorAuraRows.Snapshot()
+        and self.paintedScale == self.host:GetEffectiveScale() and self.paintedLevel == self.host:GetFrameLevel()
+        and not self.hasDetail and self.unit._unitShape == SharedShapeSig(db, ResolveSharedUnitShape())
+        and (not self.groupTiles or not self.groupTiles[1]
+            or self.groupTiles[1]._tileShape == SharedShapeSig(db, ResolveSharedGroupShape())) then return end
+    self.paintedStamp = nil
     if self.hasDetail and self.cast.want then self.cast:Hide() end
     if self.modeHint then self.modeHint:SetShown(not self.hasDetail) end
     if self.groupStrip then self.groupStrip:SetShown(not self.hasDetail) end
@@ -366,6 +383,12 @@ function Sample:Refresh()
         end
     end
     PaintLinks(self, self.unit:Frame())
+    if stable and not self.hasDetail then
+        self.paintedDB, self.paintedSerial, self.paintedRevision = db, config.serial, revision
+        self.paintedAuras, self.paintedGeneration = db.auras3, generation
+        self.paintedScale, self.paintedLevel = self.host:GetEffectiveScale(), self.host:GetFrameLevel()
+        self.paintedStamp = stamp
+    end
 end
 -- Coalesce slider and color-picker writes until the next visible paint. The queued paint is the menu timer
 -- task itself: the window hide cancels it, and a cancelled task never refuses the next request.
@@ -374,7 +397,18 @@ function Sample:RequestRefresh()
     if queued and queued.active or not self.host:IsVisible() or self.ui.scope ~= "all frames" then return end
     self.paintTask = M.MenuTimer.After(0, self.paintPending)
 end
+local function SharedHint(part)
+    if part == "Portrait" then
+        return M.Format("Shared preview. Use %s to replace individual portrait settings.", M.Tr("Apply to all…"))
+    end
+    return M.Tr("Shared preview. Individual frames can differ. Click a part to edit it.")
+end
+
 function Sample:ShowPart(part)
+    if self.modeHint and (part == "Portrait") ~= (self.part == "Portrait") then
+        self.modeHintText:SetText(SharedHint(part))
+        self.modeHint:SetHeight(math.max(24, self.modeHintText:GetStringHeight() + 10))
+    end
     local detail, wasDetail = M.GlobalPage.IsEditorCastbarPart(part), self.hasDetail
     local timerDetail, wasTimerDetail = IsTimerOrGCDPart(part), self.isTimerDetail
     local statusChanged = (self.part == "Status icons") ~= (part == "Status icons")
@@ -465,7 +499,7 @@ function Sample.Attach(parent, ui)
     hint:SetBackdropColor(bg[1], bg[2], bg[3], 0.78)
     hint:SetBackdropBorderColor(br[1], br[2], br[3], 0.55)
     local hintText = M.Theme.Font(hint, "GameFontHighlightSmall",
-        M.Tr("Click a part to edit it."),
+        SharedHint(),
         M.Theme.colors.muted, "body")
     hintText:SetPoint("LEFT", hint, "LEFT", 10, 0)
     hintText:SetPoint("RIGHT", hint, "RIGHT", -10, 0)

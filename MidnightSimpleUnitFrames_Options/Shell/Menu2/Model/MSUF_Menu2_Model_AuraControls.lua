@@ -338,10 +338,10 @@ local function UnitWorkspaceSetting(page, path)
     elseif field == "nonPlayer" and M.CLASSIC_AURA_FILTERS_REDUCED then fields = { "nonPlayer", "onlyMine", "enabled" }
     elseif field ~= "enabled" and field ~= "includeNameplateOnly" then
         fields = { "onlyImportant", "raid", "raidInCombat", "includeDispellable", "dispellableAny", "exclusive" }
-        local extra = lane == "buff" and { "externalDefensive", "bigDefensive", "cancelable", "notCancelable" }
+        local extra = lane == "buff" and { "externalDefensive", "bigDefensive", "cancelable", "notCancelable", "highlights" }
             or { "crowdControl", "nonPlayer" }
         for _, key in ipairs(extra) do fields[#fields + 1] = key end
-        if lane == "debuff" and field == "nonPlayer" then fields[#fields + 1] = "onlyMine" end
+        if field == "highlights" or lane == "debuff" and field == "nonPlayer" then fields[#fields + 1] = "onlyMine" end
     end
     local keys = {}
     for _, field in ipairs(fields) do
@@ -429,6 +429,14 @@ end
 
 -- A native aura control displayed in the inspector must repaint its visible owner.
 local function RefreshContext(ctx)
+    -- A full list lives inside its active editor. RequestRefresh drops requests for any other page.
+    -- The editor refreshes its visible list in place, including the pooled Remove buttons.
+    if ctx and ctx.key == "aura_lists" and ctx.entry then
+        local active = M.cache[M.activeKey]
+        local ui = active and active.editorUI
+        if ui and ui.auraListEntry == ctx.entry then return ui.ctx end
+        return ctx
+    end
     if M.editorAuraView and (M.activeKey == "uf_editor" or M.activeKey == "frame_defaults") then
         local entry = M.cache[M.activeKey]
         if entry and entry.editorUI then return entry.editorUI.ctx end

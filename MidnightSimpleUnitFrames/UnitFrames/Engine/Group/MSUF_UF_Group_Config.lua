@@ -1278,7 +1278,9 @@ local function CompileCoreAuras(kind, conf)
   -- 12.1 filter components are natively negatable. Keep external defensives
   -- out of the normal Buff lane only while their dedicated lane is actually
   -- active; disabling that lane immediately restores them to Buffs.
-  if showExternals == true and Num(externals.max, 2) > 0 and externals.autoBlacklistBuffs ~= false then
+  -- An explicit External Defensive selection must not produce EXTERNAL_DEFENSIVE|!EXTERNAL_DEFENSIVE.
+  if showExternals == true and Num(externals.max, 2) > 0 and externals.autoBlacklistBuffs ~= false
+    and not out.buffFilter:find("|EXTERNAL_DEFENSIVE", 1, true) then
     out.buffFilter = ExcludeAuraFilterToken(out.buffFilter, "EXTERNAL_DEFENSIVE")
   end
   out.buffBlacklistHash = MergeSpellIDHashes(out.buffBlacklistHash, spellIndicatorAutoBlacklistHash)

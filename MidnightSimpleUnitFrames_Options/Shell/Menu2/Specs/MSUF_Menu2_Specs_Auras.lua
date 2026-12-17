@@ -313,7 +313,7 @@ local MAX_DURATION_TIP = { "Maximum duration",
 
 -- The native classification switches of a lane, in the order the page lists them.
 local NATIVE_FILTERS = {
-    buff = { "onlyMine", "onlyImportant", "raid", "raidInCombat", "includeNameplateOnly", "includeDispellable", "dispellableAny",
+    buff = { "highlights", "onlyMine", "onlyImportant", "raid", "raidInCombat", "includeNameplateOnly", "includeDispellable", "dispellableAny",
         "externalDefensive", "bigDefensive", "cancelable", "notCancelable" },
     debuff = { "onlyMine", "onlyImportant", "raid", "raidInCombat", "includeNameplateOnly", "includeDispellable", "dispellableAny",
         "crowdControl", "nonPlayer" },
@@ -322,6 +322,7 @@ local NATIVE_FILTERS = {
 -- filter rows iterate them.
 local UNIT_AURA_FILTER_SPECS = {
     buff = {
+        { "MSUF Highlights", "highlights", "Selected major cooldowns. Blizzard may hide enemy buffs. Duration filters are ignored.", { "onlyMine" } },
         { "Only mine", "onlyMine", "Only auras applied by the player." },
         { "Important", "onlyImportant", "Only auras Blizzard flags as important." },
         { "Applicable by me", "raid", "Helpful auras your character can apply (Blizzard RAID token)." },
@@ -357,6 +358,18 @@ local function FilterRows(lane)
     local function Filter(token, build)
         Aura("auras.unit-workspace.lane." .. lane .. ".filters." .. token .. view, function(_, ctx, unit)
             local r = build(ctx, unit, Model())
+            if lane == "buff" and not Reduced() and (token == "onlymine" or token == "hide-permanent" or token == "max-duration") then
+                local enabled, reason = r.enabled, r.disabledReason
+                local function Highlights()
+                    local model = Model()
+                    return model.LaneFiltersEnabled(unit, lane) and model.ReadFilter(unit, lane, "highlights", false)
+                end
+                function r.enabled() return not Highlights() and (not enabled or enabled()) end
+                function r.disabledReason()
+                    if Highlights() then return M.Tr("MSUF Highlights ignores this option.") end
+                    if reason then return reason() end
+                end
+            end
             r.filterHistory = true
             return r
         end)
