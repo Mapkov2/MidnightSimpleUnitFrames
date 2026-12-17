@@ -501,6 +501,8 @@ else
     mw:RunTimers()
     local ui = assert(M.cache.swingtimers.editorUI, "Swing Timers must use the editor shell")
     ui.body:SetSize(1350, 620)
+    -- The fixture does not resolve the inspector's opposing anchors.
+    ui.inspectorPanel:SetSize(380, 470)
     ui:Layout()
     local fields = {
         ["Whole bar"] = "display fill direction opacity width height scale x y", ["When shown"] = "enabled visibility",
@@ -575,6 +577,20 @@ else
             { pageKey = "swingtimers", settingKey = path, controlId = seen[path].control })
         assert(opened and focused and exact and ui.scope == hand and ui.homeKey == expected[path], path)
         return assert(ui.unitEditorWidgets[seen[path].key])
+    end
+    do
+        local flash, play = nil, M.Theme.PlayNeonFlash
+        M.Theme.PlayNeonFlash = function(button) flash = button end
+        for _, path in ipairs({ "swingTimers.off.color", "swingTimers.main.nextSwingColor", "swingTimers.ranged.textColor" }) do
+            local setting = assert(seen[path])
+            flash = nil
+            local _, opened, focused, exact = M.SearchBridge.OpenSearchTarget("swingtimers", setting.label, nil, nil, nil,
+                { pageKey = "swingtimers", settingKey = path, controlId = setting.control })
+            mw:RunTimers()
+            assert(opened and focused and exact and ui.homeKey == expected[path], path)
+            assert(flash and flash == ui.colorDots[setting] and flash:IsVisible() and not ui.revealSetting, "no visible color hit for " .. path)
+        end
+        M.Theme.PlayNeonFlash = play
     end
     local initial = swing.Get("off", "width")
     local width = Find("off", "width")

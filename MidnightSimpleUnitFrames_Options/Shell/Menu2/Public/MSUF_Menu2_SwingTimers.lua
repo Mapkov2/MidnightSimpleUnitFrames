@@ -133,7 +133,11 @@ local function Colors(hand)
             return choice.value, mine
         end
     end
-    mine.color, mine.backgroundColor, mine.borderColor = cfg.color, cfg.backgroundColor, cfg.borderColor
+    -- A replay may update the saved color tables in place.
+    for i = 1, 3 do
+        local key = COLORS[i][1]
+        if not MSUF.ProfileFields.Equal(mine[key], cfg[key]) then mine[key] = MSUF.ProfileFields.Copy(cfg[key]) end
+    end
     return "My colors", mine
 end
 local function ChooseColors(hand, value)
