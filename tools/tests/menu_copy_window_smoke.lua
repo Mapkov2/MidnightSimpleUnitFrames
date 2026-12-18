@@ -1654,6 +1654,7 @@ if UP.CASTBAR_FIELDS.target and bare then
     local w, _, h = M.FramePicture.Size("target")
     local conf = UP.EnsureUnitDB(bare)
     conf.width, conf.height = w, h
+    mw.core.ApplyService.NoteWrite() -- the fixture wrote the active profile raw
     Reopen()
     M.CopyWindow.SetTab("to")
     Settle()

@@ -20,6 +20,8 @@ end, clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = tr
 local env, core, M = w.env, w.core, w.M
 local Looks, Rules, Fields = M.Looks, M.LookRules, core.ProfileFields
 local function Check(ok, message) if not ok then error(client .. ": " .. message, 2) end return ok end
+-- The fixture writes the active profile raw; a menu writer announces it (ApplyService.NoteWrite) before a repaint.
+local function Wrote() core.ApplyService.NoteWrite() end
 local function Profile() return core.ProfileVariants.BaseSnapshot(env.MSUF_DB, true) end
 
 -- The look of a changed path: the class of its first prefix a rule names.
@@ -562,6 +564,9 @@ do
             mode .. " power bar spills out of Current look")
     end
     picture:Paint("player")
+    -- Nothing wrote the active profile: its repaint must not reuse the copy's spec (both compile into the scene's table).
+    local bar = picture.root.units.player:Frame().targetPowerBar
+    Check(not (bar:IsShown() and bar._msufDetached and bar:GetWidth() == 540), "Current look repainted the copy's detached power bar")
 end
 -- The selected card wears an accent ring of its own (the skin may own its backdrop); the others none.
 local accent = M.Theme.colors.accent
@@ -687,6 +692,7 @@ do
     end
     local mode, size = conf.portraitMode, conf.portraitSizeOverride
     conf.portraitMode, conf.portraitSizeOverride = "LEFT", 192
+    Wrote()
     units.preview.Refresh()
     local picture = units.preview.cells.player.pictures[1]
     local _, _, _, x = picture.root.units.player:Frame():GetPoint(1)
@@ -715,6 +721,7 @@ do
     conf.width, target.width, target.portraitMode, target.portraitSizeOverride = 340, 340, "LEFT", 96
     for _, offset in ipairs({ 0, -100 }) do
         target.portraitOffsetX = offset
+        Wrote()
         units.preview.Refresh()
         local _, _, _, playerX = units.preview.cells.player:GetPoint(1)
         local _, _, _, targetX = units.preview.cells.target:GetPoint(1)
@@ -728,6 +735,7 @@ do
     -- and Player's column keeps that room before Target's (340 wide at X +420: also 80; Target without a portrait).
     local pX = conf.portraitOffsetX
     conf.width, conf.portraitMode, conf.portraitSizeOverride, conf.portraitOffsetX = 100, "LEFT", 64, 180
+    Wrote()
     units.preview.Refresh()
     local spec = units.preview.cells.player.pictures[1].root.units.player.spec
     local reachL, reachR = M.FramePicture.PortraitOutside(spec, spec.height)
@@ -735,13 +743,16 @@ do
         .. tostring(reachL) .. " left, " .. tostring(reachR) .. " right")
     Check(left == 0 and right == -80, "the hit rectangle did not follow the portrait to the right")
     conf.width, conf.portraitOffsetX = 60, 110
+    Wrote()
     units.preview.Refresh()
     Check(cell:GetWidth() == 80 and left == 0 and right == -30, "the hit rectangle counted the minimum width twice")
     conf.portraitMode = "OFF"
+    Wrote()
     units.preview.Refresh()
     Check(left == 0 and right == 0, "turning off a portrait left a stale hit area")
     cell.SetHitRectInsets = nil
     conf.width, conf.portraitOffsetX, conf.portraitMode, target.portraitMode = 340, 420, "LEFT", "OFF"
+    Wrote()
     units.preview.Refresh()
     local _, _, _, playerX = units.preview.cells.player:GetPoint(1)
     local _, _, _, targetX = units.preview.cells.target:GetPoint(1)
@@ -749,6 +760,7 @@ do
     conf.width, conf.portraitMode, conf.portraitSizeOverride, conf.portraitOffsetX = widths[1], mode, size, pX
     target.portraitMode = tMode
     conf.portraitShape, target.portraitShape = shapes[1], shapes[2]
+    Wrote()
     units.preview.Refresh()
 end
 -- On a short page (1920x1080 at 80 % menu scale) the cards get lower and Customize every detail stays in view. The page
@@ -806,6 +818,7 @@ if Has("boss") then
         local offset, pad = case[1], case[2]
         boss.portraitBorderStyle, boss.portraitBorderThickness = pad > 0 and "SOLID" or "NONE", 12
         boss.portraitOffsetY = offset
+        Wrote()
         preview.Refresh()
         local cell = preview.cells.boss
         local first, second = cell.pictures[1], cell.pictures[2]
@@ -820,6 +833,7 @@ if Has("boss") then
         Check(cell:GetHeight() == 24 + 3 * span + 12, "Boss stack height missed portrait overflow at Y " .. offset)
     end
     db.boss, M.LooksPreview.DrawnTop = saved, drawnTop
+    Wrote()
     preview.Refresh()
 end
 if Has("focus") then CheckStack(units, "focus", { "Anduin" }, { 0.72 }) end
@@ -896,6 +910,7 @@ do
     party.portraitSizeMode, party.portraitWidth, party.portraitHeight, party.portraitOffsetY = "SEPARATE", 32, 256, -450
     live.gf_party = party
     core.GF.InvalidateConfCache()
+    Wrote()
     host:SetSize(520, 540)
     view.Refresh()
     view.zoom.SetZoom(host, "fit")
@@ -912,6 +927,7 @@ do
     party.nameBarEnabled, party.nameBarHeight, party.powerBarEnabled = true, 32, false
     party.portraitHeight, party.portraitOffsetY = 40, 0
     core.GF.InvalidateConfCache()
+    Wrote()
     view.Refresh()
     local cell = view.cells.party
     local _, _, _, _, first = cell.pictures[1]:GetPoint(1)
@@ -922,6 +938,7 @@ do
         string.format("Party portrait below a 32 px name strip has %g px bottom overflow and %g px row spacing", below, first - second))
     live.gf_party = saved
     core.GF.InvalidateConfCache()
+    Wrote()
     host:SetSize(width, height)
     view.zoom.SetZoom(host, nil)
     view.Refresh()
@@ -930,6 +947,7 @@ live.gf_party.enabled, live.gf_priority = true, live.gf_priority or {}
 live.gf_priority.enabled = false
 live.gf_priority.width, live.gf_priority.barOutlineThickness = 220, 7
 core.GF.InvalidateConfCache()
+Wrote()
 groups.preview.Refresh()
 local priorityCell = groups.preview.cells.priority
 Check(not priorityCell or priorityCell.off:IsShown() and not groups.preview.cells.party.off:IsShown(),

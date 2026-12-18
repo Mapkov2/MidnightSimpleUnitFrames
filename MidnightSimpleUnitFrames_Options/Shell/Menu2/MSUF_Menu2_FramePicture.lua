@@ -107,17 +107,47 @@ local function CompileSpec(scope, db, out)
     return unit and MSUF.UF.Config.CompileSpec(unit, out, false, Profile(db))
 end
 
+-- A slot's spec of the active profile stays exact while no announced write moved ApplyService.writeSerial, the profile
+-- table and the engine's config serial are the same and no history write is open: the reuse rule of UnitScene's
+-- Scene:Compile. Each reader of a scope keeps its own slot, so a spec one scene adjusts after its compile is never
+-- handed to another. Another profile (a look being tried, a copy's private profile) always compiles and is never kept;
+-- its compile may fill the slot's own table, so the slot lets go of it first.
+local function CompileInto(slot, scope, db, out, sample)
+    if db ~= nil then
+        slot.spec = nil
+        return CompileSpec(scope, db, out)
+    end
+    local apply, history = MSUF.ApplyService, MSUF.History
+    local stamp = apply and history and not history.IsHistoryWriteOpen() and apply.writeSerial or nil
+    local profile, serial = M.EnsureDB(), MSUF.UF.Config.serial
+    if stamp and slot.spec and slot.stamp == stamp and slot.profile == profile and slot.serial == serial
+        and slot.sample == sample then
+        return slot.spec
+    end
+    slot.spec = nil
+    local spec = CompileSpec(scope, db, out)
+    slot.spec, slot.stamp, slot.profile, slot.serial, slot.sample = spec, stamp, profile, serial, sample
+    return spec
+end
+
 local function CastbarShown(scope, db)
     local fields = M.UnitPage.CASTBAR_FIELDS[scope]
     local general = Profile(db).general
     return fields ~= nil and general ~= nil and general[fields.enable] ~= false
 end
 
-local sizeSpec = {}
+-- Per scope: the active profile's slot, and the output table every other profile compiles into.
+local sizeSlots = { live = {}, other = {} }
 --- The frame's own size in a profile (nil db: the active one), its castbar line included, and the frame's height without
---- it; nil when the client has no such frame. Also the compiled spec (kept until the next call).
+--- it; nil when the client has no such frame. Also the compiled spec (kept until the next compile of that scope).
 function FramePicture.Size(scope, db)
-    local spec = CompileSpec(scope, db, sizeSpec)
+    local slots = db == nil and sizeSlots.live or sizeSlots.other
+    local slot = slots[scope]
+    if not slot then
+        slot = { out = {} }
+        slots[scope] = slot
+    end
+    local spec = CompileInto(slot, scope, db, slot.out)
     if not spec then return nil end
     return spec.width, spec.height + (CastbarShown(scope, db) and CAST_GAP + CAST_HEIGHT or 0), spec.height, spec
 end
@@ -210,10 +240,11 @@ local function SceneFor(self, scope)
     units[scope] = scene
     scene.elementMask = MASK
     local picture = self
+    local slot = {}
     function scene:Compile()
         local db = picture.db
         local frame = self:Frame()
-        self.spec = CompileSpec(scope, db, self.spec)
+        self.spec = CompileInto(slot, scope, db, self.spec, picture.sample)
         if isGroup and picture.sample and picture.sample.leftName and self.spec and self.spec.text then
             local text = self.spec.text
             text.nameAnchor, text.nameX = "LEFT", 3
