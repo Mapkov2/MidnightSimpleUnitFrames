@@ -16,6 +16,12 @@ local cases = {
 }
 for _, flavor in ipairs({ "Mainline", "Vanilla", "TBC", "Mists", "Forever" }) do
     local w = World.New(root, flavor)
+    local secret, checks, counting = {}, 0, false
+    local isSecret = w.env.issecretvalue
+    w.env.issecretvalue = function(value)
+        if counting then checks = checks + 1 end
+        return rawequal(value, secret) or isSecret(value)
+    end
     local paths = World.Graph(root, World.CoreTOC(w.client.tocSuffix or flavor), w.env.GetLocale(), w.client.isForever and "camelot" or nil)
     for _, path in ipairs(paths) do
         if path == controller then break end
@@ -56,6 +62,37 @@ for _, flavor in ipairs({ "Mainline", "Vanilla", "TBC", "Mists", "Forever" }) do
         end
     end
     local mode = k.BuilderRegistry("MSUF_CP_MODE_BUILDERS")
+    do
+        -- A single resource read feeds every pip. Repainting from a restricted
+        -- count must clear the plain cache and always reach the native setter.
+        local cp, writes = { bars = {}, maxBars = 5 }, 0
+        local function SetValue(bar, value) bar.seen, writes = value, writes + 1 end
+        for i = 1, 5 do
+            cp.bars[i] = { SetValue = SetValue, SetMinMaxValues = function() end,
+                SetStatusBarColor = function() end, SetAlpha = function() end }
+        end
+        local run = mode.SEGMENTED({
+            CP = cp, PT = { ComboPoints = 4 }, PLAYER_CLASS = "ROGUE", CP_CheckAutoHide = function() end,
+            NotSecret = function(v) return not w.env.issecretvalue(v) end,
+        }).Update
+        local function Paint(n, expected)
+            checks, writes, counting = 0, 0, true
+            run(4, 5, true, n)
+            counting = false
+            assert(checks == 1, "combo power checks per update: " .. checks)
+            assert(writes == expected, "wrong combo value write count: " .. writes)
+            for i = 1, 5 do
+                local wanted = rawequal(n, secret) and secret or (i <= n and 1 or 0)
+                assert(rawequal(cp.bars[i].seen, wanted), "wrong pip " .. i)
+            end
+        end
+        Paint(2, 5)
+        Paint(3, 1)
+        Paint(3, 0)
+        Paint(secret, 5)
+        Paint(secret, 5)
+        Paint(3, 5)
+    end
     if w.core.Client.SupportsClassResource("IRONFUR") then
         local ironfur, core = mode.IRONFUR, k.BuilderRegistry("MSUF_CP_CORE_BUILDERS")
         local build, cp, builds = core.BUILD, nil, 0

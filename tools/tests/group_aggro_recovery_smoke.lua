@@ -6,9 +6,15 @@ local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
 local unit
 local memberCombat, threat, role = false, nil, "TANK"
 local combatReads, threatReads = 0, 0
+local opaque, checks, counting = {}, 0, false
 local applyErrors = {}
 local h = Harness.New(root, flavor, { beforeBoot = function(harness)
     local env = harness.env
+    local isSecret = env.issecretvalue
+    env.issecretvalue = function(value)
+        if counting then checks = checks + 1 end
+        return rawequal(value, opaque) or isSecret(value)
+    end
     if missingVisualEvents then
         env.MAX_BOSS_FRAMES = 5
         local report = env.geterrorhandler()
@@ -68,6 +74,20 @@ for _, scope in ipairs({ "party", "raid" }) do
 
     Check(frame, corner, "baseline", "normal", false)
     memberCombat, threat = true, 3
+    local pair = h.world.core.UFVisuals.ResolveGroupAggroPair
+    local function Pair(status, assigned, expectedBorder, expectedCorner, limit)
+        threat, role, checks, counting = status, assigned, 0, true
+        local border, indicator = pair(frame, unit, "TANK", "NON_TANK")
+        counting = false
+        assert(border == expectedBorder and indicator == expectedCorner, "wrong role filter")
+        assert(checks <= limit, "paired threat checks: " .. checks)
+    end
+    Pair(3, "TANK", true, false, 3)
+    Pair(3, "HEALER", false, true, 3)
+    Pair(3, opaque, false, false, 3)
+    Pair(3, nil, false, false, 3)
+    Pair(opaque, "TANK", false, false, 1)
+    threat, role = 3, "TANK"
     h:EnterCombat()
     threatReads, combatReads = 0, 0
     local threatRoute = assert(frame.UNIT_THREAT_SITUATION_UPDATE)

@@ -392,7 +392,7 @@ modeBuilders.SEGMENTED = function(E)
             if bar then
                 local isFilled = (i <= cur)
                 CP_StampMinMax(bar, 0, 1)
-                CP_SetPowerValue(bar, isFilled and 1 or 0, smoothInterp)
+                CP_SetPowerValue(bar, isFilled and 1 or 0, smoothInterp, false)
                 CP_StampAlpha(bar, isFilled and filledAlpha or emptyAlpha)
                 local isCharged = showCharged and chargedMap and chargedMap[i]
                 if isFull then

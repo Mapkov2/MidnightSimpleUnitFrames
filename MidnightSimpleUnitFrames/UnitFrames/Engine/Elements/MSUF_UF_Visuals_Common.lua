@@ -152,8 +152,8 @@ local function GroupAggroModeNeedsRole(mode)
 end
 
 local function GroupAggroModeAllowsRole(mode, role)
-  if not GroupAggroModeNeedsRole(mode) then return true end
-  if IsNil(role) or not NotSecretValue(role) then return false end
+  -- ReadGroupRole only returns a public role or nil, including on a dispatch hit.
+  if role == nil then return false end
   if mode == "NON_TANK" then return role ~= "TANK" end
   return role == mode
 end
@@ -170,7 +170,7 @@ end
 local function ReadGroupAggroThreat(unit)
   if not (unit and UnitThreatSituation) then return false end
   local status = UnitThreatSituation(unit)
-  if IsNil(status) or not NotSecretValue(status) then return false end
+  if not NotSecretValue(status) or status == nil then return false end
   status = tonumber(status)
   if status == nil or status < 1 then return false end
   -- Threat can lag behind the member's combat flag at the end of a fight.
@@ -185,12 +185,12 @@ end
 -- without re-entering UnitThreatSituation.
 local function ResolveGroupAggroPair(frame, unit, borderMode, cornerMode)
   if not ReadGroupAggroThreat(unit) then return false, false end
+  local filterBorder = GroupAggroModeNeedsRole(borderMode)
+  local filterCorner = GroupAggroModeNeedsRole(cornerMode)
   local role
-  if GroupAggroModeNeedsRole(borderMode) or GroupAggroModeNeedsRole(cornerMode) then
-    role = ReadGroupRole(frame, unit)
-  end
-  local border = borderMode ~= nil and GroupAggroModeAllowsRole(borderMode, role) or false
-  local corner = cornerMode ~= nil and GroupAggroModeAllowsRole(cornerMode, role) or false
+  if filterBorder or filterCorner then role = ReadGroupRole(frame, unit) end
+  local border = borderMode ~= nil and (not filterBorder or GroupAggroModeAllowsRole(borderMode, role))
+  local corner = cornerMode ~= nil and (not filterCorner or GroupAggroModeAllowsRole(cornerMode, role))
   return border, corner
 end
 

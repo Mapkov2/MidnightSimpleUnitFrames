@@ -239,38 +239,39 @@ local function CachedHealthPercent(frame, unit)
 end
 
 local function ReadHealthMax(frame, unit, refresh)
-  local maxHP
+  local maxHP, secret = nil, false
   if refresh ~= true then
     if frame._msufPredictionHealthMaxUnit == unit then
       maxHP = frame._msufPredictionHealthMax
+      secret = issecretvalue(maxHP) == true
+      if not secret and maxHP ~= nil then return maxHP, false end
     end
-    if issecretvalue(maxHP) ~= true and maxHP == nil then
+    if not secret then
       maxHP = CachedHealthMax(frame, unit)
+      secret = issecretvalue(maxHP) == true
     end
   end
-  if issecretvalue(maxHP) ~= true and maxHP == nil and UnitHealthMax then
+  if not secret and maxHP == nil and UnitHealthMax then
     maxHP = UnitHealthMax(unit)
+    secret = issecretvalue(maxHP) == true
   end
-  if issecretvalue(maxHP) == true or maxHP == nil then
+  if secret or maxHP == nil then
     frame._msufPredictionHealthMax = nil
     frame._msufPredictionHealthMaxUnit = nil
   else
     frame._msufPredictionHealthMax = maxHP
     frame._msufPredictionHealthMaxUnit = unit
   end
-  return maxHP
+  return maxHP, secret
 end
 
-local function ShowValue(bar, maxValue, value, forceMax)
-  local valueSecret = issecretvalue(value) == true
-  if not bar or (not valueSecret and value == nil) then
-    HideBar(bar)
-    return
-  end
-
+-- Flags belong to the exact local samples. Reclassify any newly read field.
+local function ShowValue(bar, maxValue, value, forceMax, maxSecret, valueSecret)
+  if not bar then return end
+  if valueSecret == nil then valueSecret = issecretvalue(value) == true end
   if not valueSecret then
-    local valueType = type(value)
-    if valueType == "number" then
+    if value == nil or value == 0 then HideBar(bar) return end
+    if type(value) == "number" then
       if value <= 0 then
         HideBar(bar)
         return
@@ -283,7 +284,7 @@ local function ShowValue(bar, maxValue, value, forceMax)
 
   local maxReady = bar._msufMaxReady == true
   local needMax = forceMax == true or not maxReady
-  local maxSecret = issecretvalue(maxValue) == true
+  if maxSecret == nil then maxSecret = issecretvalue(maxValue) == true end
   if maxSecret or maxValue ~= nil then -- not IsNil(maxValue)
     -- UNIT_MAXHEALTH and initial seeding own the native maximum. Secret max
     -- values may be forwarded but never compared, so ordinary health ticks
@@ -507,16 +508,15 @@ local function SetOverAbsorbAlpha(holder, alpha, secret)
   end
 end
 
-local function ReadHealthForOverAbsorb(frame, unit, hp, maxHP)
-  local hpSecret = issecretvalue(hp) == true
+local function ReadHealthForOverAbsorb(frame, unit, hp, maxHP, bothPlain)
+  local hpSecret = not bothPlain and issecretvalue(hp) == true
   if not hpSecret and (type(hp) ~= "number" or hp <= 0) then
     hp = CachedHealthValue(frame, unit)
     hpSecret = issecretvalue(hp) == true
   end
-  local maxSecret = issecretvalue(maxHP) == true
+  local maxSecret = not bothPlain and issecretvalue(maxHP) == true
   if not maxSecret and (type(maxHP) ~= "number" or maxHP <= 0) then
-    maxHP = ReadHealthMax(frame, unit)
-    maxSecret = issecretvalue(maxHP) == true
+    maxHP, maxSecret = ReadHealthMax(frame, unit)
   end
   if not hpSecret and (type(hp) ~= "number" or hp <= 0) then
     local pct = CachedHealthPercent(frame, unit)
@@ -730,7 +730,8 @@ local function UpdateOverAbsorbGlow(frame, cfg, unit, hp, maxHP, absorb, refresh
     end
   end
   local hpSecret, maxSecret
-  hp, maxHP, hpSecret, maxSecret = ReadHealthForOverAbsorb(frame, unit, hp, maxHP)
+  -- Without a stripe the protected branch above already returned.
+  hp, maxHP, hpSecret, maxSecret = ReadHealthForOverAbsorb(frame, unit, hp, maxHP, not fullHealthStripeEnabled)
   if not (fullHealthStripeEnabled and writeAbsorbValue ~= true)
     and not absorbSecret and (type(absorb) ~= "number" or absorb <= 0) then
     HideOverAbsorbGlow(frame)
@@ -864,29 +865,30 @@ local function FlushFlatPrediction(frame, mask)
   local doAbsorb = (mask % 4) >= 2 and frame._msufPredictionAbsorbActive == true and frame.absorbBar
   local doHealAbsorb = mask >= 4 and frame._msufPredictionHealAbsorbActive == true and frame.healAbsorbBar
   if doHeal or doAbsorb or doHealAbsorb then
-    local maxHP
+    local maxHP, maxSecret = nil, false
     local hpBar = frame.hpBar
     if hpBar and hpBar._msufHealthMaxReady == true and hpBar._msufHealthMaxUnit == unit then
       maxHP = hpBar._msufHealthMax
+      maxSecret = issecretvalue(maxHP) == true
     end
-    if issecretvalue(maxHP) ~= true and maxHP == nil then
-      maxHP = ReadHealthMax(frame, unit)
+    if not maxSecret and maxHP == nil then
+      maxHP, maxSecret = ReadHealthMax(frame, unit)
     end
     if doHeal then
       local incoming = ReadIncomingHeals(frame, unit)
       frame._msufPredictionIncoming = incoming
-      ShowValue(frame.incomingHealBar, maxHP, incoming, false)
+      ShowValue(frame.incomingHealBar, maxHP, incoming, false, maxSecret)
     end
     if doAbsorb then
       local readAbsorb = frame._msufPredictionReadAbsorb or ReadDamageAbsorbs
       local absorb = readAbsorb(frame, unit)
       frame._msufPredictionAbsorb = absorb
-      ShowValue(frame.absorbBar, maxHP, absorb, false)
+      ShowValue(frame.absorbBar, maxHP, absorb, false, maxSecret)
     end
     if doHealAbsorb then
       local healAbsorb = ReadHealAbsorbs(unit)
       frame._msufPredictionHealAbsorb = healAbsorb
-      ShowValue(frame.healAbsorbBar, maxHP, healAbsorb, false)
+      ShowValue(frame.healAbsorbBar, maxHP, healAbsorb, false, maxSecret)
     end
   end
   -- Preserve the original phase order and secret gates; full rationale is in docs/uf-responsibility-notes.md.
@@ -1169,11 +1171,11 @@ local function UpdateMixedFollowHealthValue(frame, unit, cfg, seedHP, seedMaxHP)
     and frame.incomingHealBar._msufShown == true and frame.incomingHealBar or nil
   LayoutBarIfNeeded(frame, bar, 2, FOLLOW_HP, frame._msufPredictionAbsorbReverse, follow,
     frame._msufPredictionAbsorbHeight, frame._msufPredictionAbsorbOffsetY)
-  local maxHP = seedMaxHP
-  if bar._msufMaxReady ~= true and issecretvalue(maxHP) ~= true and maxHP == nil then
-    maxHP = ReadHealthMax(frame, unit)
+  local maxHP, maxSecret = seedMaxHP, issecretvalue(seedMaxHP) == true
+  if bar._msufMaxReady ~= true and not maxSecret and maxHP == nil then
+    maxHP, maxSecret = ReadHealthMax(frame, unit)
   end
-  ShowValue(bar, maxHP, absorb)
+  ShowValue(bar, maxHP, absorb, false, maxSecret)
   if frame._msufPredictionOverAbsorbOverlay == true
     or frame._msufPredictionFullHealthStripe == true then
     UpdateOverAbsorbGlow(frame, cfg, unit, seedHP, maxHP, absorb, true)
@@ -1472,7 +1474,7 @@ end
 
 local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, maxHP,
     refreshHeal, refreshAbsorb, refreshHealAbsorb,
-    showHeal, showAbsorb, showHealAbsorb, forceMax)
+    showHeal, showAbsorb, showHealAbsorb, forceMax, maxSecret)
   -- Preserve the phase order and secret gates; see docs/uf-responsibility-notes.md.
   if forceMax == true then
     InvalidateHpGeometry(frame.hpBar or frame.Health)
@@ -1480,10 +1482,11 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
   if refreshHeal then
     frame._msufPredictionIncoming = ReadIncomingHeals(frame, unit)
   end
-  local absorbSecret
+  -- Keep the local sample until a reader or widget can change the frame.
+  local absorb, absorbSecret
   if refreshAbsorb then
     local readAbsorb = frame._msufPredictionReadAbsorb or ReadDamageAbsorbs
-    local absorb = readAbsorb(frame, unit)
+    absorb = readAbsorb(frame, unit)
     frame._msufPredictionAbsorb = absorb
     absorbSecret = issecretvalue(absorb) == true
     frame._msufPredictionAbsorbSecret = absorbSecret and true or nil
@@ -1494,6 +1497,7 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
   end
   if refreshHealAbsorb then
     frame._msufPredictionHealAbsorb = ReadHealAbsorbs(unit)
+    absorbSecret = nil
   end
   if refreshHeal or refreshAbsorb or refreshHealAbsorb then
     frame._msufPredictionCacheReady = true
@@ -1509,10 +1513,11 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
   if showHeal and frame.incomingHealBar then
     local incoming = frame._msufPredictionIncoming
     if (forceMax == true or frame.incomingHealBar._msufMaxReady ~= true)
-      and issecretvalue(maxHP) ~= true and maxHP == nil then
-      maxHP = ReadHealthMax(frame, unit, forceMax)
+      and not maxSecret and maxHP == nil then
+      maxHP, maxSecret = ReadHealthMax(frame, unit, forceMax)
     end
-    ShowValue(frame.incomingHealBar, maxHP, incoming, forceMax)
+    ShowValue(frame.incomingHealBar, maxHP, incoming, forceMax, maxSecret)
+    absorbSecret = nil
   end
 
   if showAbsorb and frame.absorbBar then
@@ -1524,22 +1529,25 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
       LayoutBarIfNeeded(frame, frame.absorbBar, 2, absorbMode,
         frame._msufPredictionAbsorbReverse, follow,
         frame._msufPredictionAbsorbHeight, frame._msufPredictionAbsorbOffsetY, forceMax ~= true)
+      absorbSecret = nil
     end
     if (forceMax == true or frame.absorbBar._msufMaxReady ~= true)
-      and issecretvalue(maxHP) ~= true and maxHP == nil then
-      maxHP = ReadHealthMax(frame, unit, forceMax)
+      and not maxSecret and maxHP == nil then
+      maxHP, maxSecret = ReadHealthMax(frame, unit, forceMax)
+      absorbSecret = nil
     end
-    ShowValue(frame.absorbBar, maxHP, frame._msufPredictionAbsorb, forceMax)
+    if absorbSecret == nil then absorb = frame._msufPredictionAbsorb end
+    ShowValue(frame.absorbBar, maxHP, absorb, forceMax, maxSecret, absorbSecret)
     if frame._msufPredictionOverAbsorbOverlay == true
       or frame._msufPredictionFullHealthStripe == true then
       -- This settles the glow from fresh inputs: a deferred health tick is done.
       frame._msufPredictionGlowDeferred = nil
       local glowAbsorb = frame._msufPredictionAbsorb
-      local glowAbsorbSecret = absorbSecret
       if refreshAbsorb == true and frame._msufPredictionMixedFollowClamp == true then
         glowAbsorb = ReadDamageAbsorbs(frame, unit)
-        glowAbsorbSecret = issecretvalue(glowAbsorb) == true
       end
+      -- SetValue can dispatch another update before the glow reads its input.
+      local glowAbsorbSecret = issecretvalue(glowAbsorb) == true
       local holder = frame.overAbsorbGlowBar
       local knownInactive = refreshAbsorb == true
         and frame._msufPredictionFullHealthStripe ~= true
@@ -1566,10 +1574,10 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
         frame._msufPredictionHealAbsorbHeight, frame._msufPredictionHealAbsorbOffsetY)
     end
     if (forceMax == true or frame.healAbsorbBar._msufMaxReady ~= true)
-      and issecretvalue(maxHP) ~= true and maxHP == nil then
-      maxHP = ReadHealthMax(frame, unit, forceMax)
+      and not maxSecret and maxHP == nil then
+      maxHP, maxSecret = ReadHealthMax(frame, unit, forceMax)
     end
-    ShowValue(frame.healAbsorbBar, maxHP, frame._msufPredictionHealAbsorb, forceMax)
+    ShowValue(frame.healAbsorbBar, maxHP, frame._msufPredictionHealAbsorb, forceMax, maxSecret)
   end
 end
 
@@ -1650,18 +1658,17 @@ function Prediction.PaintSampleData(frame, healthValue, incoming, absorb, healAb
 end
 
 UpdateFull = function(frame, event, unit, seedHP, seedMaxHP, boundUnit, trustedActive)
+  local unitSecret = false
   if boundUnit == true then
     unit = frame.MSUFUnitKey
-  elseif unit and issecretvalue(unit) == true then
+  elseif issecretvalue(unit) == true or (unit and frame and unit ~= frame.MSUFUnitKey) then
     unit = frame and frame.MSUFUnitKey or nil
+    unitSecret = issecretvalue(unit) == true
     seedHP, seedMaxHP = nil, nil
-  elseif unit and frame and unit ~= frame.MSUFUnitKey then
+  elseif not unit then
     unit = frame.MSUFUnitKey
-    seedHP, seedMaxHP = nil, nil
-  else
-    unit = unit or frame.MSUFUnitKey
+    unitSecret = issecretvalue(unit) == true
   end
-  local unitSecret = boundUnit ~= true and issecretvalue(unit) == true
   local cfg = frame._msufPredictionRuntimeCfg
   if trustedActive ~= true then
     local spec
@@ -1756,12 +1763,9 @@ UpdateFull = function(frame, event, unit, seedHP, seedMaxHP, boundUnit, trustedA
     return
   end
 
-  local hp, maxHP
-  if issecretvalue(seedHP) == true or seedHP ~= nil then hp = seedHP end
-  if issecretvalue(seedMaxHP) == true or seedMaxHP ~= nil then maxHP = seedMaxHP end
   return ApplyPredictionValues(frame, cfg, unit, unitSecret ~= true and unit or nil,
-    event, hp, maxHP, refreshHeal, refreshAbsorb, refreshHealAbsorb,
-    showHeal, showAbsorb, showHealAbsorb, forceMax)
+    event, seedHP, seedMaxHP, refreshHeal, refreshAbsorb, refreshHealAbsorb,
+    showHeal, showAbsorb, showHealAbsorb, forceMax, issecretvalue(seedMaxHP) == true)
 end
 
 -- Preserve the original phase order and secret gates; full rationale is in docs/uf-responsibility-notes.md.
@@ -1785,7 +1789,7 @@ UpdateBoundPredictionData = function(frame, mask)
 
   return ApplyPredictionValues(frame, cfg, unit, unit, nil, nil, nil,
     plan[PLAN_REFRESH_HEAL], plan[PLAN_REFRESH_ABSORB], plan[PLAN_REFRESH_HEAL_ABSORB],
-    plan[PLAN_SHOW_HEAL], plan[PLAN_SHOW_ABSORB], plan[PLAN_SHOW_HEAL_ABSORB], false)
+    plan[PLAN_SHOW_HEAL], plan[PLAN_SHOW_ABSORB], plan[PLAN_SHOW_HEAL_ABSORB], false, false)
 end
 
 -- Preserve the original phase order and secret gates; full rationale is in docs/uf-responsibility-notes.md.
@@ -1825,10 +1829,13 @@ local function CreateAbsorbDataWriter(followAbsorb, withGlow, fullStripe)
         frame._msufPredictionAbsorbReverse, nil,
         frame._msufPredictionAbsorbHeight, frame._msufPredictionAbsorbOffsetY, true)
     end
-    local maxHP
-    if bar._msufMaxReady ~= true then maxHP = ReadHealthMax(frame, unit, false) end
-    ShowValue(bar, maxHP, absorb, false)
+    local maxHP, maxSecret = nil, false
+    if bar._msufMaxReady ~= true then maxHP, maxSecret = ReadHealthMax(frame, unit, false) end
+    ShowValue(bar, maxHP, absorb, false, maxSecret, absorbSecret)
     if withGlow then
+      -- A nested bar update owns the latest sample, just as on the shared route.
+      absorb = frame._msufPredictionAbsorb
+      absorbSecret = issecretvalue(absorb) == true
       frame._msufPredictionGlowDeferred = nil
       local holder = frame.overAbsorbGlowBar
       local knownInactive = not fullStripe and not absorbSecret

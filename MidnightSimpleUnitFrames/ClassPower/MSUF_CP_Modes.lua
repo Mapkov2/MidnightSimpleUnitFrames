@@ -72,7 +72,8 @@ end
 --- can never be skipped against a stale entry. Every path that writes a bar
 --- value outside this helper must clear _msufCPValue for the same reason.
 local function CP_SetPowerValue(bar, value, smoothInterp, valueIsSecret)
-    if valueIsSecret == true or (_issecretvalue and _issecretvalue(value) == true) then
+    -- Only pass false for a literal or a public number produced by this update.
+    if valueIsSecret == true or (valueIsSecret == nil and _issecretvalue and _issecretvalue(value) == true) then
         if bar._msufCPValue ~= nil then bar._msufCPValue = nil end
     else
         if bar._msufCPValue == value then return end
@@ -452,7 +453,7 @@ modeBuilders.FRACTIONAL = function(E)
                         CP_SetPowerValue(bar, rawCur, smoothInterp, true)
                     else
                         CP_StampMinMax(bar, 0, 1)
-                        CP_SetPowerValue(bar, 1, smoothInterp)
+                        CP_SetPowerValue(bar, 1, smoothInterp, false)
                     end
                     CP_StampAlpha(bar, filledAlpha)
                 end
@@ -491,13 +492,13 @@ modeBuilders.FRACTIONAL = function(E)
             if bar then
                 CP_StampMinMax(bar, 0, 1)
                 if i <= fullBars then
-                    CP_SetPowerValue(bar, 1, smoothInterp)
+                    CP_SetPowerValue(bar, 1, smoothInterp, false)
                     CP_StampAlpha(bar, filledAlpha)
                 elseif i == fullBars + 1 and partial > 0.001 then
-                    CP_SetPowerValue(bar, partial, smoothInterp)
+                    CP_SetPowerValue(bar, partial, smoothInterp, false)
                     CP_StampAlpha(bar, filledAlpha)
                 else
-                    CP_SetPowerValue(bar, 0, smoothInterp)
+                    CP_SetPowerValue(bar, 0, smoothInterp, false)
                     CP_StampAlpha(bar, emptyAlpha)
                 end
                 if bar._msufCPVisualVersion ~= visualVersion or bar._msufCPFullColor ~= isFull then
@@ -567,7 +568,7 @@ modeBuilders.TIMER = function(E)
                 end
                 CP._timerVisualVersion = visualVersion
             end
-            CP_SetPowerValue(bar, 0)
+            CP_SetPowerValue(bar, 0, nil, false)
             CP_StampAlpha(bar, visual and visual.emptyAlpha or (CP.emptyAlpha or 0.3))
         end
         if CP.text then CP_StampShown(CP.text, false) end
@@ -661,7 +662,7 @@ modeBuilders.CONTINUOUS = function(E)
         end
         local smoothInterp = visual and visual.smoothInterp
         if curSafe then
-            CP_SetPowerValue(bar, cur, smoothInterp)
+            CP_SetPowerValue(bar, cur, smoothInterp, false)
         else
             CP_SetPowerValue(bar, rawCur, smoothInterp, true)
         end
@@ -717,7 +718,7 @@ modeBuilders.CONTINUOUS = function(E)
 
             local visual = CP.visual
             local smoothInterp = visual and visual.smoothInterp
-            CP_SetPowerValue(bar, curSafe and cur or rawCur, smoothInterp)
+            CP_SetPowerValue(bar, curSafe and cur or rawCur, smoothInterp, not curSafe)
             CP_StampAlpha(bar, visual and visual.filledAlpha or (CP.filledAlpha or 1))
             CP_StampShown(bar, true)
 
@@ -817,7 +818,7 @@ modeBuilders.STAGGER = function(E)
 
         if curSafe then
             cur = tonumber(rawCur) or 0
-            CP_SetPowerValue(bar, cur)
+            CP_SetPowerValue(bar, cur, nil, false)
             active = cur > 0
         else
             CP_SetPowerValue(bar, rawCur, nil, true)

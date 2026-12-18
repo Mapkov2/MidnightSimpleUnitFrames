@@ -28,3 +28,53 @@ end
 local chunk = assert(loadstring(source, "@" .. path))
 setfenv(chunk, env)
 chunk()
+
+-- Check the sample and the glow's field reread after the bar setter.
+-- A warm range with no maximum input must not add another check.
+if arg[2] == "Mainline" then
+    local World = dofile(root .. "/tools/tests/health_tick_world.lua")
+    local w = World.New(root, arg[2])
+    w.S.secret, w.S.absorb, w.S.incoming = true, 0.6, 0.3
+    for _, frame in ipairs({ w.group, w.single }) do
+        local unit = frame.MSUFUnitKey
+        w:Prime(frame, unit)
+        w.core.ExportPublic("MSUF_GF_PredictionSync", true)
+        w:StartCounting()
+        w:Fire(frame, unit, "UNIT_ABSORB_AMOUNT_CHANGED")
+        local calls = w:StopCounting()
+        assert(calls.UnitGetTotalAbsorbs == 1 and calls.SetValue == 2, "absorb payload lost")
+        assert(calls.issecretvalue == 2, "warm absorb checks: " .. tostring(calls.issecretvalue))
+        w.core.ExportPublic("MSUF_GF_PredictionSync", nil)
+    end
+
+    -- A nested update can replace a public absorb with an opaque one in SetValue.
+    local function NestedAbsorb(frame)
+        local unit = frame.MSUFUnitKey
+        w.S.secret, w.S.absorb = false, 0.2
+        w:Prime(frame, unit)
+        w.core.ExportPublic("MSUF_GF_PredictionSync", true)
+        local bar, changed = frame.absorbBar, false
+        local set = bar.SetValue
+        bar.SetValue = function(self, value, ...)
+            set(self, value, ...)
+            changed = true
+            frame._msufPredictionAbsorb = w.Secrets.New("number")
+            frame._msufPredictionAbsorbSecret = true
+        end
+        w.S.absorb = 0.4
+        w:StartCounting()
+        local stop = w.Watch(root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/MSUF_UF_Elements_Prediction.lua")
+        w:Fire(frame, unit, "UNIT_ABSORB_AMOUNT_CHANGED")
+        local violations, calls = stop(), w:StopCounting()
+        bar.SetValue = set
+        w.core.ExportPublic("MSUF_GF_PredictionSync", nil)
+        assert(changed and calls.UnitGetDetailedHealPrediction == 1, "glow missed the new protected absorb")
+        assert(#violations == 0, table.concat(violations, "\n"))
+    end
+    NestedAbsorb(w.group)
+    local spec = w.group.MSUFSpec
+    spec.prediction.heal, spec.prediction.healAbsorb = false, false
+    w.core.UF.elements.Prediction.Apply(w.group, spec)
+    assert(w.group._msufPredictionMask == 2, "absorb-only test did not select its writer")
+    NestedAbsorb(w.group)
+end
