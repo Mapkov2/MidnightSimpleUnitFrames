@@ -393,6 +393,23 @@ local function InterruptedDrag(ui, preview, part, driver, from, to, prefix)
     assert(Position(from) == moved and Position(to) == other, from .. " release wrote the new scope")
     Undo()
     assert(ui:SetScope(from)) Settle()
+    -- A profile swapped in between press and release gets no write, and the old one keeps its value.
+    Click(part)
+    mouseDown, altDown = true, true
+    part:GetScript("OnMouseDown")(part, "LeftButton")
+    local previous, replacement = mw.env.MSUF_DB, {}
+    mw.env.MSUF_DB = replacement
+    cursorX = cursorX + 23
+    driver:GetScript("OnUpdate")(driver, .016)
+    mouseDown = false
+    part:GetScript("OnMouseUp")(part, "LeftButton")
+    altDown = false
+    mw.env.MSUF_DB = previous
+    local swapped = rawget(replacement, prefix .. from)
+    assert(not (swapped and swapped.nameOffsetX), from .. " drag wrote into the swapped-in profile")
+    Settle()
+    assert(not driver._handle and not M.previewHandleDriver and not M.IsHistoryCapturing() and Position(from) == old,
+        from .. " a drag across a profile swap moved the old profile")
 end
 InterruptedDrag(M.cache.uf_editor.editorUI, box, handle, box.dragFrame, "player", "target", "")
 

@@ -114,17 +114,18 @@ function H.FocusKeyboardTarget(owner, handle, defer, opts)
     end
 end
 -- A native preview button can be reused by the next tab before mouse-up.
--- The shell releases the original gesture while it still owns the settings.
+-- The shell releases the original gesture while it still owns the settings. A press belongs to the profile it began in: once
+-- another profile is active it writes nothing more, before its first move as well.
 function H.BeginHandlePress(driver, scope, stop)
-    driver._pressScope, driver._stopPress = scope, stop
+    driver._pressScope, driver._stopPress, driver._pressProfile = scope, stop, MSUF_DB
     M.previewHandleDriver = driver
 end
 function H.EndHandlePress(driver)
-    driver._pressScope, driver._stopPress = nil, nil
+    driver._pressScope, driver._stopPress, driver._pressProfile = nil, nil, nil
     if M.previewHandleDriver == driver then M.previewHandleDriver = nil end
 end
 function H.HandlePressChanged(driver, scope, token)
-    return driver._pressScope ~= scope or token and not M.IsHistoryTransactionActive(token)
+    return driver._pressScope ~= scope or driver._pressProfile ~= MSUF_DB or token and not M.IsHistoryTransactionActive(token)
 end
 function H.ConsumeHandleKey(frame, key)
     if M.previewHandleDriver and (key == "TAB" or key == "ESCAPE" or H.KeyDelta(key)) then
