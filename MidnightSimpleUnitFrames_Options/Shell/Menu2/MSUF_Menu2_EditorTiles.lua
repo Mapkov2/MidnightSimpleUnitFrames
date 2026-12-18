@@ -282,7 +282,18 @@ local function CheckFace(row, kind, label)
     local check = W.ToggleAt(row, label, 0, 0)
     check._msuf2Label:Hide()
     check._msuf2Label._msuf2AlwaysHidden = true
-    if check._msuf2LabelHit then check._msuf2LabelHit:Hide() end
+    if check._msuf2LabelHit then
+        check._msuf2LabelHit:Hide()
+        check._msuf2LabelHit:EnableMouse(false)
+        check._msuf2LabelHit = nil
+    end
+    if check._msuf2ToggleRowHover then
+        check._msuf2ToggleRowHover:Hide()
+        check._msuf2ToggleRowHover = nil
+    end
+    -- CreateControlLabelHit disabled mouse on the CheckButton itself; restore direct clicks on the box.
+    check._msuf2UseProxyMouse = nil
+    check:EnableMouse(true)
     check._msuf2TileFace = true
     return check
 end
@@ -888,7 +899,7 @@ local function StatusTile(holder, entry, name)
     -- the part it turned on (EditorPreview.AfterEnable, once: the focus' own off mark is spent here).
     check:HookScript("OnClick", function()
         local ui = holder.ui
-        local part = ui.partByKey and ui.partByKey["status:" .. tostring(entry.status)]
+        local part = holder.partOf[entry.status] or (ui.partByKey and ui.partByKey["status:" .. tostring(entry.status)])
         if not part then return end
         ui.focusOffPart = nil
         ui:RefreshSelection()

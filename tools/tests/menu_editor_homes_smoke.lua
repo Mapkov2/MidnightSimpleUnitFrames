@@ -798,7 +798,14 @@ do
                 "player: a preview pick of " .. b.key .. " leaves the tile " .. tostring(holder and holder.selected) .. " selected")
             local checked = 0
             for _, entry in ipairs(holder.entries) do
-                if entry.body and entry.widget:GetChecked() then checked = checked + 1 end
+                if entry.body then
+                    assert(entry.widget:IsMouseEnabled(), "player: status tile checkbox lost mouse input")
+                    assert(not entry.widget._msuf2UseProxyMouse and not entry.widget._msuf2LabelHit,
+                        "player: status tile checkbox still delegates mouse to hidden proxy")
+                    assert(entry.widget:GetFrameLevel() > entry.body:GetFrameLevel(),
+                        "player: status tile checkbox is not above its tile button")
+                    if entry.widget:GetChecked() then checked = checked + 1 end
+                end
             end
             local row = assert(ListRow(ui, status))
             assert(row.countText:GetText() == "›", "player: Status icons needs a navigation arrow")

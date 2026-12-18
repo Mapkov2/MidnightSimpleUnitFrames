@@ -253,6 +253,11 @@ if status and status.style and M.EditorTiles then
             if entry.body and holder.partOf[entry.status] == role then tile = entry end
         end
         local check, was = assert(tile, "party: no Role icon tile").widget, gadapter.Presence(role, "party")
+        assert(check:IsMouseEnabled(), "party: the Role icon tile's check has mouse disabled")
+        assert(not check._msuf2UseProxyMouse and not check._msuf2LabelHit,
+            "party: the Role icon tile's check still delegates mouse to hidden proxy")
+        assert(check:GetFrameLevel() > tile.body:GetFrameLevel(),
+            "party: the Role icon tile's check is not above its tile button")
         local refresh, refreshed = ui.RefreshSelection, 0
         ui.RefreshSelection = function(...) refreshed = refreshed + 1 return refresh(...) end
         check:Click("LeftButton")
