@@ -132,12 +132,9 @@ local function RevealSpellAdd(state)
         state.kind, state.view, state.key = "auraStyleContainer", "buff", "auras3.shared.animateNewIcons"
     end
 end
-local function RevealCastbarAction(part, control, selector)
+local function RevealCastbarAction(part, control)
     local ui = Pilot.Open(ALL_FRAMES, part)
     if not ui then return false end
-    if selector or control == "menu2.opt.castbar.global.timers.preview" then
-        return Flash(ui.castPreview and ui.castPreview.typeButton)
-    end
     local button = Pilot.ActionButton(ui, control)
     if button then
         ui.inspectorPanel:SetVerticalScroll(0)
@@ -146,14 +143,30 @@ local function RevealCastbarAction(part, control, selector)
     if ui.body:GetWidth() < 200 then return false, "layout" end
     return false
 end
+-- The timer bars are Player's (Player > Castbar): a result of theirs lands there whichever frame it names (an older one names All
+-- frames or none). A row or saved key lands by Player's row match; the 7.0 timer chooser (timers.preview, timers.selected) on the
+-- timer's switch, a timer's bar color on its dots.
+local TIMERS = "^menu2%.opt%.castbar%.global%.timers%."
+local function RevealTimerResult(state)
+    local control, key = state.control, state.key
+    if not (control:find(TIMERS) or type(key) == "string" and key:find("^general%.castbarTimers%.")) then return end
+    state.scope = PLAYER
+    local id, color = control:match(TIMERS .. "(%a+)%."), control:find("%.colors$")
+    if (id or key) and not color then return end
+    local named = id or state.kind == "menuTab" and state.view or nil
+    if named and not MSUF.TimerBars.IsAvailable(named) then return false end
+    local part = M.TimerBarPreview.Part(named)
+    local ui = part and Pilot.Open(PLAYER, part)
+    local timer = ui and ui.partByKey[part]
+    if not (timer and ui:Reveal(PLAYER, part, timer.presence)) then return false end
+    return Pilot.ShowHit(ui, color and control or nil)
+end
 local function RevealCastbarResult(state)
-    local control, kind, exact = state.control, state.kind, state.exact
-    if state.scope ~= ALL_FRAMES or exact.settingKey then return end
-    local selector = control == "menu2.opt.castbar.global.timers.selected"
-    if not kind or selector and kind == "menuTab" then
-        local part = M.GlobalPage.EditorCastbarActionPart(control, selector and exact.prepareValue)
-        if part then return RevealCastbarAction(part, control, selector) end
-    end
+    local timer = RevealTimerResult(state)
+    if timer ~= nil then return timer end
+    if state.scope ~= ALL_FRAMES or state.exact.settingKey or state.kind then return end
+    local part = M.GlobalPage.EditorCastbarActionPart(state.control)
+    if part then return RevealCastbarAction(part, state.control) end
 end
 -- A shared aura appearance control lands on the Aura Style page's container it styles.
 local function RevealAuraAppearance(state)

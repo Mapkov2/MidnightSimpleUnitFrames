@@ -731,8 +731,9 @@ end
 Sweep(M.EditorPilot.Open("all frames"), "defaults")
 Sweep(M.EditorPilot.Open("player"), "unit")
 Sweep(M.GroupEditor.Open("party"), "group")
--- The group's long lists are homes now: Frame Defaults keeps the parts list's long ones.
-assert(swept > 100 and folding > 100 and singles > 0 and starts > 30 and longs > 3 and shorts > 20,
+-- The group's long lists are homes now: Frame Defaults keeps the parts list's long ones. The five timer bars' short lists left
+-- Frame Defaults for sections of Player's Castbar home (Forever keeps 18 short lists, Mainline 21).
+assert(swept > 100 and folding > 100 and singles > 0 and starts > 30 and longs > 3 and shorts > 15,
     ("the sweep saw %d home views and full lists, %d sections that fold, "
     .. "%d of one row, %d homes, %d long and %d short lists as they start"):format(swept, folding, singles, starts, longs, shorts))
 assert(tips.defaults and tips.unit and tips.group, "an editor shows no section with its tooltip")

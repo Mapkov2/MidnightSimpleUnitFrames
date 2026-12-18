@@ -36,7 +36,7 @@ local function Meta(path, classification, exact)
     resolved.actionKey = resolved.actionKey or CASTBAR_ACTION_BY_PATH[path]
     return ControlMeta("opt_castbar", "global", path, classification, resolved)
 end
-local CASTBAR_PREVIEW_UNITS = M.KeySetFromWords "player target focus boss arena timers"
+local CASTBAR_PREVIEW_UNITS = M.KeySetFromWords "player target focus boss arena"
 -- Empowered casts are an Evoker mechanic, Midnight only: the same client gate as
 -- the castbar page's Empowered Casts section (MSUF.Client.HasEmpoweredCasts).
 local CASTBAR_PREVIEW_EMPOWERED = MSUF.Client.HasEmpoweredCasts ~= false and MSUF.Client.IsClassic ~= true
@@ -45,8 +45,7 @@ local partForKind = { normal = "Castbar", channel = "Channel ticks", empowered =
 local kindForPart = { Castbar = "normal", ["Channel ticks"] = "channel", ["Empowered Casts"] = "empowered",
     ["Interrupt and latency"] = "normal" }
 function GP.IsEditorCastbarPart(part)
-    return kindForPart[part] ~= nil or part == "GCD bar" or part == "Timer bars"
-        or type(part) == "string" and part:sub(1, 6) == "timer:"
+    return kindForPart[part] ~= nil or part == "GCD bar"
 end
 local CASTBAR_PAGE_WORK_DELAY = 0.04
 local CASTBAR_PREVIEW_REFRESH_INTERVAL = 1 / 30
@@ -70,7 +69,6 @@ local function ScheduleCastbarPageWork(key, delay, fn)
 end
 local function NormalizeCastbarPreviewUnit(unit)
     unit = tostring(unit or ""):lower()
-    if unit == "timers" then return unit end
     if unit == "boss1" or unit == "bosses" or unit == "boss frames" then unit = "boss" end
     if unit == "arena1" or unit == "arenas" or unit == "arena frames" then unit = "arena" end
     if M.SupportsUnitPage and not M.SupportsUnitPage("uf_" .. unit) then return "player" end
@@ -98,13 +96,8 @@ function M.SetCastbarPreviewUnit(unit)
     M._msuf2CastbarPreviewUnit = unit
     local preview = GP.ActiveCastbarPreview()
     if preview then
-        if unit == "timers" then
-            preview:SelectExample("timer:" .. (M.castbarTimerSelection or preview.timerKind or "breath"))
-        else
-            preview.castUnit = unit
-            if preview.layoutUnit == "timers" or preview.part == "GCD bar" then preview:SelectExample("Castbar")
-            else preview:ShowPart(preview.part) end
-        end
+        preview.castUnit = unit
+        if preview.part == "GCD bar" then preview:SelectExample("Castbar") else preview:ShowPart(preview.part) end
         -- The unit decides whether the interrupt-ready box is drawn, so whether its offset rows are listed (UnitEditor PreviewField).
         M.cache.frame_defaults.editorUI:RefreshSelection()
     end
@@ -398,7 +391,6 @@ end
 --- stage blink, repaint the scene.
 local function PreviewAnimate(self)
     if not self.editorHost:IsVisible() or M.IsConfigCombatLocked() then return end
-    if self.layoutUnit == "timers" then M.TimerBarPreview.Animate(self) return end
     if self.part == "GCD bar" then return end
     local now = GetTime and GetTime() or 0
     local kind = self.castType or "normal"
@@ -461,10 +453,7 @@ end
 local function PreviewRefresh(self)
     if not self.editorHost:IsVisible() or M.IsConfigCombatLocked() then return end
     if self.gcdFrame and self.part ~= "GCD bar" then self.gcdFrame:Hide() end
-    if M.TimerBarPreview.Refresh(self) then
-        HideExtraCastbars(self)
-        return
-    end
+    M.TimerBarPreview.RefreshPlacement(self)
     if self.part == "GCD bar" then
         HideExtraCastbars(self)
         if self.scene then self.scene:Hide() end
@@ -501,8 +490,8 @@ local function InstallCastbarPreview(preview)
     preview.Animate = PreviewAnimate
     function preview.advance(_, elapsed)
         if not preview.editorHost:IsVisible() or M.IsConfigCombatLocked() then return end
-        local duration = preview.layoutUnit == "timers" and 10 or CastDuration(preview.castType or "normal")
-        if preview.layoutUnit ~= "timers" and MSUF.Castbars.Config.fadeEnabled then duration = duration + 0.32 end
+        local duration = CastDuration(preview.castType or "normal")
+        if MSUF.Castbars.Config.fadeEnabled then duration = duration + 0.32 end
         preview.progress = (preview.progress or 0) + (elapsed / duration)
         if preview.progress > 1 then preview.progress = preview.progress - floor(preview.progress) end
         if preview.shakeUntil then
@@ -582,7 +571,7 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
     local box = PixelLayoutRegion(CreateFrame("Frame", nil, host))
     box:SetAllPoints(castSlot)
     local preview = { ui = ui, editorHost = host, box = box, timerCanvas = timerCanvas, castSlot = castSlot, progress = 0,
-        castType = "normal", layoutUnit = "player", castUnit = "player", timerButtons = {}, unitButtons = {} }
+        castType = "normal", layoutUnit = "player", castUnit = "player" }
     BuildPreviewCastRow(box, preview, max(1, parent:GetWidth() - 24))
     InstallCastbarPreview(preview)
     local choices = {}
@@ -594,13 +583,6 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
     if CASTBAR_PREVIEW_EMPOWERED then AddChoice("Empowered Casts", "Empowered Casts") end
     AddChoice("Interrupt and latency", "Interrupt and latency")
     if M.CastbarGCDBarSupported() then AddChoice("GCD bar", "Player GCD bar") end
-    local firstTimer
-    for _, id in ipairs(MSUF.TimerBars.Order) do
-        if MSUF.TimerBars.IsAvailable(id) then
-            AddChoice("timer:" .. id, MSUF.TimerBars.Labels[id])
-            firstTimer = firstTimer or id
-        end
-    end
     local units = M.FilterSupportedUnitValues({ { key = "player", text = "Player" }, { key = "target", text = "Target" },
         { key = "focus", text = "Focus" }, { key = "boss", text = "Boss" }, { key = "arena", text = "Arena" } })
     local unitWidth = 164
@@ -628,7 +610,7 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
     local replay = T.Button(host, "Interrupt", 74, 24, { noSearch = true, history = false })
     replay:SetScript("OnClick", function() preview:PlayShake(nil, true) end)
     preview.typeButton, preview.unitButton = choice, unit
-    local hint = T.Font(host, "GameFontHighlightSmall", "Drag the bar, label, or time to move it.", T.colors.muted)
+    local hint = T.Font(host, "GameFontHighlightSmall", "Drag to move. Arrow keys nudge.", T.colors.muted)
     preview.timerHint = hint
     hint:SetPoint("TOPLEFT", choice, "BOTTOMLEFT", 0, -6)
     hint:SetPoint("RIGHT", host, "RIGHT", -8, 0)
@@ -636,8 +618,7 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
     timerCanvas:SetPoint("LEFT", castSlot, "LEFT")
     timerCanvas:SetPoint("RIGHT", castSlot, "RIGHT")
     local function Layout(_, w, h)
-        -- Both timer axes use the very same cast slot at their default position (y = -42).
-        -- Keep the canvas symmetric about that slot even when the editor resizes.
+        -- The detached GCD bar's canvas stays symmetric about the cast slot even when the editor resizes.
         timerCanvas:SetHeight(max(1, (h or host:GetHeight()) - 100))
         local width = max(1, (w or host:GetWidth()) - 16)
         choice:SetWidth(min(choiceWidth, width))
@@ -656,10 +637,10 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
     host:SetScript("OnSizeChanged", Layout)
     box:HookScript("OnSizeChanged", function()
         preview.castRow:SetWidth(max(1, box:GetWidth()))
-        if host:IsVisible() and preview.layoutUnit ~= "timers" then preview:Refresh() end
+        if host:IsVisible() then preview:Refresh() end
     end)
     timerCanvas:HookScript("OnSizeChanged", function()
-        if timerCanvas:IsVisible() and (preview.layoutUnit == "timers" or preview.part == "GCD bar") then preview:Refresh() end
+        if timerCanvas:IsVisible() and preview.part == "GCD bar" then preview:Refresh() end
     end)
     function preview:SelectExample(part)
         if ui.scope ~= "all frames" or M.IsConfigCombatLocked() or not ui:SelectPart(part, false) then return false end
@@ -677,8 +658,6 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
         preview.part = nil
     end)
     function preview:ShowPart(part)
-        if part == "Timer bars" and firstTimer then part = "timer:" .. (self.timerKind or firstTimer) end
-        local id = part:match("^timer:(.+)$")
         local changed = self.part ~= part
         if changed or self.nextProgress then
             self.progress, self.nextProgress = self.nextProgress or 0, nil
@@ -687,21 +666,20 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
             ResetEmpowerBlinkState(self)
             if part == "Interrupt and latency" then BeginShake(self, nil, true) end
         end
-        self.part, self.layoutUnit = part, id and "timers" or self.castUnit
+        self.part, self.layoutUnit = part, self.castUnit
         self.castType = kindForPart[part] or "normal"
-        if id then self.timerKind, M.castbarTimerSelection = id, id end
         if changed then
             choice:SetValue(part)
-            unit:SetShown(not id and part ~= "GCD bar")
+            unit:SetShown(part ~= "GCD bar")
             replay:SetShown(part == "Interrupt and latency")
-            if id then hint:SetText("Drag the bar, label, or time to move it.") end
-            hint:SetShown(id ~= nil)
-            self.castRow:SetShown(not id)
-            timerCanvas:SetShown(id ~= nil)
-            if (id or part == "GCD bar") and self.root then self.root:Deactivate() end
+            -- A detached GCD bar shows its canvas and hint again (PaintGCD).
+            hint:Hide()
+            self.castRow:Show()
+            timerCanvas:Hide()
+            if part == "GCD bar" and self.root then self.root:Deactivate() end
             if part == "GCD bar" then box:SetScript("OnUpdate", nil) else box:SetScript("OnUpdate", self.advance) end
         end
-        if not id and unit:GetValue() ~= self.layoutUnit then unit:SetValue(self.layoutUnit) end
+        if unit:GetValue() ~= self.layoutUnit then unit:SetValue(self.layoutUnit) end
         host:Show()
         self:Refresh()
     end

@@ -283,8 +283,8 @@ M.GroupEditor.PriorityTarget = function(ui, control)
     targeted = { ui = ui, control = control }
     return Shown()
 end
-M.GlobalPage.EditorCastbarActionPart = function(control, timer)
-    asked = { control = control, timer = timer }
+M.GlobalPage.EditorCastbarActionPart = function(control)
+    asked = { control = control }
     return "Castbar part"
 end
 stub = StubUI()
@@ -338,28 +338,82 @@ Check(Result("gf_auras", { controlId = SPELL_ADD }) == "listed" and listed.ui ==
     and listed.setting.control == SPELL_ADD, "the spell add button did not reach the spell grid")
 Opened("the spell add button", "GroupEditor", "raid")
 
--- A castbar timer's controls land on the timer's part of All frames: the preview and selector flash the type button, an action its own.
-local TIMERS = "menu2.opt.castbar.global.timers."
-Check(Result("opt_castbar", { controlId = TIMERS .. "preview" }) == true and asked.control == TIMERS .. "preview" and not asked.timer
-    and flashed[1] == stub.castPreview.typeButton, "the castbar timer preview did not flash its type button")
-Opened("the castbar timer preview", "EditorPilot", ALL, "Castbar part")
-Check(Result("opt_castbar", { controlId = TIMERS .. "selected", prepareKind = "menuTab", prepareValue = "mirror" }) == true
-    and asked.control == TIMERS .. "selected" and asked.timer == "mirror" and flashed[1] == stub.castPreview.typeButton,
-    "the castbar timer selector did not flash its type button")
-Opened("the castbar timer selector", "EditorPilot", ALL, "Castbar part")
+-- A castbar action of All frames flashes its own button; without it a narrow editor waits for its layout. A saved key or another
+-- view never takes the action rule.
+local KICK = "menu2.opt.castbar.global.focus.kick.preview"
 local button = Shown()
-button.action, button.IsShown = { control = TIMERS .. "mirror.colors" }, button.IsVisible
+button.action, button.IsShown = { control = KICK }, button.IsVisible
 stub.actionButtons, stub.scrolled = { button }, 0
-Check(Result("opt_castbar", { controlId = TIMERS .. "mirror.colors" }) == true and flashed[1] == button and stub.scrolled == 1,
-    "a castbar timer action did not flash its button")
-Opened("a castbar timer action", "EditorPilot", ALL, "Castbar part")
+Check(Result("opt_castbar", { controlId = KICK }) == true and asked.control == KICK and flashed[1] == button and stub.scrolled == 1,
+    "a castbar action did not flash its button")
+Opened("a castbar action", "EditorPilot", ALL, "Castbar part")
 stub.actionButtons = {}
-local landed, why = Result("opt_castbar", { controlId = TIMERS .. "mirror.colors" })
-Check(landed == false and why == "layout", "a castbar timer action without its button answered " .. tostring(why))
-Result("opt_castbar", { controlId = TIMERS .. "preview", settingKey = "castbar.timerPreview" })
-Check(asked == nil, "a castbar result with a saved key took the timer rule")
-Result("opt_castbar", { controlId = TIMERS .. "preview", prepareKind = "menuSection" })
-Check(asked == nil, "a castbar result of another view took the timer rule")
+local landed, why = Result("opt_castbar", { controlId = KICK })
+Check(landed == false and why == "layout", "a castbar action without its button answered " .. tostring(why))
+Result("opt_castbar", { controlId = KICK, settingKey = "castbar.kickPreview" })
+Check(asked == nil, "a castbar result with a saved key took the action rule")
+Result("opt_castbar", { controlId = KICK, prepareKind = "menuSection" })
+Check(asked == nil, "a castbar result of another view took the action rule")
+
+-- The timer bars are Player's (Player > Castbar): their results land there whichever frame they name, and never ask the All frames
+-- action rule. The 7.0 timer chooser (timers.preview, timers.selected) reveals the named or the first timer's switch, a timer's
+-- bar color flashes its dots, a row or a saved key reveals Player's own row.
+local TIMERS, Bars = "menu2.opt.castbar.global.timers.", MSUF.TimerBars
+local ids = {}
+for _, id in ipairs(Bars.Order) do if Bars.IsAvailable(id) then ids[#ids + 1] = id end end
+stub.columns, stub.partByKey, stub.unitEditorWidgets, stub.scope, stub.mod = {}, {}, {}, "player", { adapter = {} }
+function stub.Reveal(ui, scope, part, setting)
+    ui.revealed, ui.inspectedSetting = { scope = scope, part = part, setting = setting }, setting
+    return true
+end
+for _, id in ipairs(Bars.Order) do
+    local presence = { key = "timer:" .. id .. ":enabled" }
+    stub.partByKey["timer:" .. id], stub.unitEditorWidgets[presence.key] = { key = "timer:" .. id, presence = presence }, Shown()
+end
+local function Revealed(label, id, field)
+    local revealed, part = stub.revealed or {}, "timer:" .. id
+    local setting = revealed.setting or {}
+    Check(revealed.scope == "player" and revealed.part == part and asked == nil
+        and (field and setting.savedKey == "general.castbarTimers." .. id .. "." .. field or not field and setting == stub.partByKey[part].presence),
+        string.format("%s revealed %s %s %s, not Player's %s", label, tostring(revealed.scope), tostring(revealed.part),
+            tostring(setting.savedKey or setting.key), field or "switch"))
+end
+if ids[1] then
+    local first, last = ids[1], ids[#ids]
+    stub.revealed = nil
+    Check(Result("opt_castbar", { controlId = TIMERS .. "preview" }) == true and flashed[1] == stub.unitEditorWidgets["timer:" .. first .. ":enabled"],
+        "the castbar timer preview did not flash the first timer's switch")
+    Revealed("the castbar timer preview", first)
+    Opened("the castbar timer preview", "EditorPilot", "player", "timer:" .. first)
+    stub.revealed = nil
+    Check(Result("opt_castbar", { controlId = TIMERS .. "selected", prepareKind = "menuTab", prepareValue = last }) == true,
+        "the castbar timer selector did not land")
+    Revealed("the castbar timer selector", last)
+    Opened("the castbar timer selector", "EditorPilot", "player", "timer:" .. last)
+    local dots = Shown()
+    dots.action, dots.IsShown = { control = TIMERS .. last .. ".colors" }, dots.IsVisible
+    stub.actionButtons, stub.revealed = { dots }, nil
+    Check(Result("opt_castbar", { controlId = TIMERS .. last .. ".colors" }) == true and flashed[1] == dots,
+        "a timer's bar color did not flash its dots")
+    Revealed("a timer's bar color", last)
+    Opened("a timer's bar color", "EditorPilot", "player", "timer:" .. last)
+    stub.actionButtons = {}
+    Check(Result("opt_castbar", { controlId = TIMERS .. last .. ".colors" }) == false, "a timer's bar color without its dots landed")
+    -- A row (the changelog's Timer Bars link names no frame) and a saved key alone open Player and reveal its row.
+    for _, exact in ipairs({ { controlId = TIMERS .. first .. ".enabled", sectionId = "timer_bars", prepareKind = "menuTab", prepareValue = first },
+        { controlId = TIMERS .. first .. ".x", settingKey = "general.castbarTimers." .. first .. ".x" },
+        { settingKey = "general.castbarTimers." .. first .. ".x" } }) do
+        stub.revealed = nil
+        Result("opt_castbar", exact)
+        local label = "the timer result " .. tostring(exact.controlId or exact.settingKey)
+        Revealed(label, first, exact.controlId and exact.controlId:match("enabled$") and "enabled" or "x")
+        Opened(label, "EditorPilot", "player")
+    end
+end
+Result("opt_castbar", { controlId = TIMERS .. "selected", prepareKind = "menuTab", prepareValue = "mirror" })
+Check(#calls == 0 and asked == nil, "a timer this client has not opened " .. #calls .. " editors")
+stub.columns, stub.partByKey, stub.unitEditorWidgets, stub.scope, stub.mod, stub.Reveal = nil, nil, nil, nil, nil, nil
+stub.revealed, stub.inspectedSetting = nil, nil
 
 -- A shared aura appearance control lands on the Aura Style page's container it styles.
 local STYLE = "menu2.auras3_styling.auras.style."

@@ -626,8 +626,8 @@ function EditorPreview.Focus(box, target)
         MSUF.UFPreview.RequestRefreshForBox(box, "OPTIONS_APPLY_DB_IMMEDIATE")
         if not Placed(target) then return target end
     end
-    -- Keep the whole frame and its cast visible when selecting an aura lane.
-    if target._fields and target._fields.auraPreviewKind then return target end
+    -- Keep the whole frame and its cast visible when selecting an aura lane, and the frame beside a timer bar (TimerBarPreview).
+    if target._fields and (target._fields.auraPreviewKind or target._fields.timerBar) then return target end
     ViewIn(box, target)
     return target
 end

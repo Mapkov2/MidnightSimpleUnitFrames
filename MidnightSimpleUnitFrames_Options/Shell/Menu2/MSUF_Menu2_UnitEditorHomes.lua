@@ -95,7 +95,8 @@ local function AddSections(owner, names, spec, extra)
                 home = owner.home, tab = tab, style = spec.styles and spec.styles[name], switch = spec.switches and spec.switches[name],
                 id = owner.home.key .. "/" .. (tab and tab.label or "") .. "/" .. name }
             local byName = owner.byName
-            if name == "Blacklist" then section.parent = byName["Never show"]
+            if spec.parents and spec.parents[name] then section.parent = byName[spec.parents[name]]
+            elseif name == "Blacklist" then section.parent = byName["Never show"]
             elseif name == "Saved bar style" then section.parent = byName["Gradient and gloss"]
             elseif name == "Set up" and caption == "All auras" then section.parent = byName["Rows and place"]
             elseif name:find("^Bars: ") then section.parent, section.barOnly = byName["Icon look"], true

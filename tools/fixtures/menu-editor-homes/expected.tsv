@@ -1325,3 +1325,110 @@ Class resource	unit.resource.width	targetClassPowerWidth	Class resource	Resource
 Class resource	unit.resource.height	targetClassPowerHeight	Class resource	Resource	Size and place	2 11 19 28 36
 Class resource	unit.resource.x	targetClassPowerOffsetX	Class resource	Resource	Size and place	2 11 19 28 36
 Class resource	unit.resource.y	targetClassPowerOffsetY	Class resource	Resource	Size and place	2 11 19 28 36
+timer:breath	opt.castbar.global.timers.breath.enabled	enabled	Castbar		Breath	1 10 18 27 35
+timer:breath	opt.castbar.global.timers.breath.height	height	Castbar		Breath own size	1 10 18 27 35
+timer:breath	opt.castbar.global.timers.breath.hide.blizzard	hideBlizzard	Castbar		Breath	1 10 18 27 35
+timer:breath	opt.castbar.global.timers.breath.low.warning	lowWarning	Castbar		Breath	1 10 18 27 35
+timer:breath	opt.castbar.global.timers.breath.background.texture	backgroundTexture	Castbar		Breath look	1 10 18 27 35
+timer:breath	opt.castbar.global.timers.breath.texture	texture	Castbar		Breath look	1 10 18 27 35
+timer:breath	opt.castbar.global.timers.breath.label.x	labelX	Castbar		Breath text	1 10 18 27 35
+timer:breath	opt.castbar.global.timers.breath.label.y	labelY	Castbar		Breath text	1 10 18 27 35
+timer:breath	opt.castbar.global.timers.breath.label.position	labelPosition	Castbar		Breath text	1 10 18 27 35
+timer:breath	opt.castbar.global.timers.breath.label.size	labelSize	Castbar		Breath text	1 10 18 27 35
+timer:breath	opt.castbar.global.timers.breath.time.x	timeX	Castbar		Breath text	1 10 18 27 35
+timer:breath	opt.castbar.global.timers.breath.time.y	timeY	Castbar		Breath text	1 10 18 27 35
+timer:breath	opt.castbar.global.timers.breath.time.format	timeFormat	Castbar		Breath text	1 10 18 27 35
+timer:breath	opt.castbar.global.timers.breath.time.position	timePosition	Castbar		Breath text	1 10 18 27 35
+timer:breath	opt.castbar.global.timers.breath.time.size	timeSize	Castbar		Breath text	1 10 18 27 35
+timer:breath	opt.castbar.global.timers.breath.time.font	timeFont	Castbar		Breath text	1 10 18 27 35
+timer:breath	opt.castbar.global.timers.breath.own.size	ownSize	Castbar		Breath own size	1 10 18 27 35
+timer:breath	opt.castbar.global.timers.breath.warning.percent	warningPercent	Castbar		Breath	1 10 18 27 35
+timer:breath	opt.castbar.global.timers.breath.width	width	Castbar		Breath own size	1 10 18 27 35
+timer:breath	opt.castbar.global.timers.breath.x	x	Castbar		Breath	1 10 18 27 35
+timer:breath	opt.castbar.global.timers.breath.y	y	Castbar		Breath	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.enabled	enabled	Castbar		Fatigue	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.height	height	Castbar		Fatigue own size	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.hide.blizzard	hideBlizzard	Castbar		Fatigue	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.low.warning	lowWarning	Castbar		Fatigue	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.background.texture	backgroundTexture	Castbar		Fatigue look	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.texture	texture	Castbar		Fatigue look	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.label.x	labelX	Castbar		Fatigue text	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.label.y	labelY	Castbar		Fatigue text	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.label.position	labelPosition	Castbar		Fatigue text	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.label.size	labelSize	Castbar		Fatigue text	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.time.x	timeX	Castbar		Fatigue text	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.time.y	timeY	Castbar		Fatigue text	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.time.format	timeFormat	Castbar		Fatigue text	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.time.position	timePosition	Castbar		Fatigue text	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.time.size	timeSize	Castbar		Fatigue text	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.time.font	timeFont	Castbar		Fatigue text	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.own.size	ownSize	Castbar		Fatigue own size	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.warning.percent	warningPercent	Castbar		Fatigue	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.width	width	Castbar		Fatigue own size	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.x	x	Castbar		Fatigue	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.y	y	Castbar		Fatigue	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.enabled	enabled	Castbar		Feign death	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.height	height	Castbar		Feign death own size	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.hide.blizzard	hideBlizzard	Castbar		Feign death	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.low.warning	lowWarning	Castbar		Feign death	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.background.texture	backgroundTexture	Castbar		Feign death look	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.texture	texture	Castbar		Feign death look	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.label.x	labelX	Castbar		Feign death text	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.label.y	labelY	Castbar		Feign death text	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.label.position	labelPosition	Castbar		Feign death text	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.label.size	labelSize	Castbar		Feign death text	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.time.x	timeX	Castbar		Feign death text	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.time.y	timeY	Castbar		Feign death text	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.time.format	timeFormat	Castbar		Feign death text	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.time.position	timePosition	Castbar		Feign death text	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.time.size	timeSize	Castbar		Feign death text	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.time.font	timeFont	Castbar		Feign death text	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.own.size	ownSize	Castbar		Feign death own size	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.warning.percent	warningPercent	Castbar		Feign death	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.width	width	Castbar		Feign death own size	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.x	x	Castbar		Feign death	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.y	y	Castbar		Feign death	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.enabled	enabled	Castbar		Battle start	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.height	height	Castbar		Battle start own size	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.hide.blizzard	hideBlizzard	Castbar		Battle start	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.show.under.numbers	showUnderNumbers	Castbar		Battle start	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.low.warning	lowWarning	Castbar		Battle start	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.background.texture	backgroundTexture	Castbar		Battle start look	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.texture	texture	Castbar		Battle start look	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.label.x	labelX	Castbar		Battle start text	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.label.y	labelY	Castbar		Battle start text	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.label.position	labelPosition	Castbar		Battle start text	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.label.size	labelSize	Castbar		Battle start text	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.time.x	timeX	Castbar		Battle start text	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.time.y	timeY	Castbar		Battle start text	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.time.format	timeFormat	Castbar		Battle start text	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.time.position	timePosition	Castbar		Battle start text	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.time.size	timeSize	Castbar		Battle start text	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.time.font	timeFont	Castbar		Battle start text	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.own.size	ownSize	Castbar		Battle start own size	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.warning.percent	warningPercent	Castbar		Battle start	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.width	width	Castbar		Battle start own size	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.x	x	Castbar		Battle start	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.y	y	Castbar		Battle start	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.enabled	enabled	Castbar		Group countdown	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.height	height	Castbar		Group countdown own size	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.hide.blizzard	hideBlizzard	Castbar		Group countdown	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.show.under.numbers	showUnderNumbers	Castbar		Group countdown	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.low.warning	lowWarning	Castbar		Group countdown	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.background.texture	backgroundTexture	Castbar		Group countdown look	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.texture	texture	Castbar		Group countdown look	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.label.x	labelX	Castbar		Group countdown text	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.label.y	labelY	Castbar		Group countdown text	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.label.position	labelPosition	Castbar		Group countdown text	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.label.size	labelSize	Castbar		Group countdown text	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.time.x	timeX	Castbar		Group countdown text	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.time.y	timeY	Castbar		Group countdown text	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.time.format	timeFormat	Castbar		Group countdown text	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.time.position	timePosition	Castbar		Group countdown text	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.time.size	timeSize	Castbar		Group countdown text	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.time.font	timeFont	Castbar		Group countdown text	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.own.size	ownSize	Castbar		Group countdown own size	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.warning.percent	warningPercent	Castbar		Group countdown	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.width	width	Castbar		Group countdown own size	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.x	x	Castbar		Group countdown	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.y	y	Castbar		Group countdown	1 10 18 27 35

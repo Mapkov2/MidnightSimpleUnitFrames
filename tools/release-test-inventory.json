@@ -4768,6 +4768,17 @@
       ]
     },
     {
+      "test": "tools/tests/menu_player_timer_bars_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "phase": "profiles",
       "test": "tools/tests/nameplate_settings_smoke.lua"
     },

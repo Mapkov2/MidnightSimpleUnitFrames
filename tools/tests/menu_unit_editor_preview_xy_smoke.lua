@@ -316,15 +316,28 @@ if client == "Mainline" then
 end
 local timers = mw.core.TimerBars
 do
-    assert(ui:SelectPart("timer:breath")) mw:RunTimers()
-    cast.timerCanvas:SetSize(520, 360) cast:Refresh()
-    local key = "general.castbarTimers.breath."
-    local timerBar = assert(M.TimerBarPreview.EditorHandle(cast, key .. "x"), client .. ": the timer bar has no grip")
-    Typed(timerBar, "x", 99999, function() return timers.Get("breath", "x") end, 2000)
-    Typed(assert(M.TimerBarPreview.EditorHandle(cast, key .. "timeY")), "y", 999, function() return timers.Get("breath", "timeY") end, 300)
+    -- The timers are Player's (Player > Castbar): the Player preview's X/Y fields type their places, clamped as the game keeps them.
+    local player = assert(M.EditorPilot.Open("player", "timer:breath")) mw:RunTimers()
+    local box = player.unitBox
+    local unitStrip = assert(box._msuf2SelectionBar, client .. ": the Player preview has no X/Y strip")
+    local function TypedOnPlayer(grip, axis, value, read, expected)
+        assert(grip and grip:IsShown() and M.PreviewSelectionBar.SelectHandle(box, grip)) mw:RunTimers()
+        local edit, before, steps = axis == "x" and unitStrip.editX or unitStrip.editY, read(), M.GetHistoryState().undoCount
+        assert(edit:IsShown() and edit:IsEnabled(), client .. ": the " .. axis .. " field is off with a timer handle picked")
+        World.FireScript(edit, "OnEditFocusGained")
+        edit:SetText(tostring(value))
+        World.FireScript(edit, "OnEnterPressed") mw:RunTimers()
+        assert(read() == expected, ("%s: %s typed as %s landed as %s, expected %s"):format(client, axis, value, tostring(read()), expected))
+        assert(M.GetHistoryState().undoCount == steps + 1 and M.Undo(), client .. ": the typed " .. axis .. " left no single undo step")
+        mw:RunTimers()
+        assert(read() == before, client .. ": the undo did not restore " .. axis .. ": " .. tostring(read()))
+    end
+    local timerBar = box.handleTimer_breath_bar
+    TypedOnPlayer(timerBar, "x", 99999, function() return timers.Get("breath", "x") end, 2000)
+    TypedOnPlayer(box.handleTimer_breath_time, "y", 999, function() return timers.Get("breath", "timeY") end, 300)
     typed = typed + 2
-    assert(ui:SelectPart("Interrupt and latency")) mw:RunTimers()
-    assert(not strip:IsShown(), client .. ": the X/Y strip stayed after the timer's canvas was left")
+    assert(player:SelectPart("Castbar")) mw:RunTimers()
+    assert(not timerBar:IsShown() and box._selectedHandle ~= timerBar, client .. ": the timer handle stayed after its part was left")
 end
 for _, key in ipairs({ "kickReadyStyle", "kickReadyOffsetX", "kickReadyOffsetY", "kickReadyShowTarget" }) do SetKick(key, nil) end
 

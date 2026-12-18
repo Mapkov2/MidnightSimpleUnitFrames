@@ -279,13 +279,15 @@ local function CheckPilot()
     Click(hideTrade)
     assert(db.general.castbarHideTradeSkills ~= from)
     assert(ui.castPreview and ui.castPreview.editorHost:IsVisible() and ui.castPreview.scene)
-    M.castbarTimerSelection = "fatigue"
-    local ownTimer = ShowSetting(ui, "all frames", "menu2.opt.castbar.global.timers.breath.own.size")
+    -- The timers are Player's (Player > Castbar): their rows write there, and the Player preview draws the timer they edit.
+    assert(not ui.partByKey["timer:breath"], "All frames still lists the breath timer")
+    local ownTimer, player = ShowSetting(ui, "player", "menu2.opt.castbar.global.timers.breath.own.size")
     local before = core.TimerBars.Get("breath", "ownSize")
     Click(ownTimer)
-    assert(core.TimerBars.Get("breath", "ownSize") ~= before and M.castbarTimerSelection == "breath")
-    assert(ui.inspectedKey == "timer:breath" and ui.castPreview.timerSample.id == "breath")
-    assert(ui.castPreview.layoutUnit == "timers" and ui.castPreview.timerSample)
+    mw:RunTimers()
+    assert(core.TimerBars.Get("breath", "ownSize") ~= before)
+    local box = player.unitBox
+    assert(player.inspectedKey == "timer:breath" and box._msuf2TimerSample.id == "breath" and box._msuf2TimerHolder:IsShown())
     local outline = ShowSetting(ui, "all frames", "menu2.opt.bars.global.outline.color")
     assert(not ui.castPreview.editorHost:IsVisible() and ui.sharedHost:IsVisible())
     local nativePicker, pickerTarget = M.Widgets.OpenContextColors, nil

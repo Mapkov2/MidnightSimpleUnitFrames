@@ -24,11 +24,12 @@ end
 
 local function Open(scope, part)
     if M.BlockCombatAction() then return false end
+    -- The timer bars are Player's (Player > Castbar), whichever frame an older link names.
+    if part == "Timer bars" then scope, part = "player", M.TimerBarPreview.Part() end
     if scope == "all frames" then
         Pilot.RegisterDefaultsPage()
         if not M.SelectPage(defaultsPageKey) then return false end
         local ui = M.cache[defaultsPageKey].editorUI
-        if part == "Timer bars" then part = M.GlobalPage.EditorCastbarActionPart("menu2.opt.castbar.global.timers.preview") end
         if part then ui:SelectPart(part, true) end
         return ui
     end

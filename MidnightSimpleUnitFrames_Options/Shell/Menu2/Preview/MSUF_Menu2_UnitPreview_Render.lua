@@ -329,6 +329,7 @@ function InstallStage.Refreshers(s)
         Stage.RenderCastbar(st)
         Stage.RenderSceneHandles(st, Preview)
         Stage.RenderArenaTrinket(st)
+        if MenuState.TimerBarPreview then MenuState.TimerBarPreview.Paint(st) end
         Stage.FinalizeLayersAndHandles(st)
         MenuState.PreviewHelpers.SmartPreview.Repaint(box)
         st.complete = true

@@ -173,10 +173,10 @@ local function AddHighlights(part, anchor)
         label = "MSUF Highlights", prepareKind = anchor.prepareKind, prepareValue = anchor.prepareValue,
     }
 end
-local function Parts(scope)
-    if cachedParts[scope] then return cachedParts[scope] end
-    local parts, seenMarkers, SwitchLabel, hidden = {}, {}, M.UnitEditorRows.SwitchLabel, M.EditorSpecs.HiddenOn(scope)
-    for _, source in ipairs(M.EditorCatalog.Scope("Unit frames", scope)) do
+-- The catalog's parts of a scope (sources) as its editor parts, appended to parts.
+local function AddSources(parts, scope, sources)
+    local seenMarkers, SwitchLabel, hidden = {}, M.UnitEditorRows.SwitchLabel, M.EditorSpecs.HiddenOn(scope)
+    for _, source in ipairs(sources) do
         local part = { key = source.id, label = source.id, settings = {} }
         if source.id ~= "GCD bar" or M.CastbarGCDBarSupported() then parts[#parts + 1] = part end
         for _, group in ipairs(source.groups) do
@@ -239,6 +239,19 @@ local function Parts(scope)
             for _, setting in ipairs(M.EditorSpecs.DispelPreviewSettings(scope)) do part.settings[#part.settings + 1] = setting end
         end
     end
+end
+-- Player's timer bars: their keys are shared ones (All frames catalog) and only their rows are read, when a timer is first asked for
+-- (UnitEditorSections AddTimers).
+local function TimerRows()
+    local rows = {}
+    AddSources(rows, "player", M.EditorCatalog.Scope("Unit frames", "all frames", nil, "Timer bars"))
+    M.UnitEditorOverrides.Decorate(rows, "player")
+    return rows[1].settings
+end
+local function Parts(scope)
+    if cachedParts[scope] then return cachedParts[scope] end
+    local parts = {}
+    AddSources(parts, scope, M.EditorCatalog.Scope("Unit frames", scope))
     if scope == "target" then M.EditorSpecs.AddTargetResource(parts) end
     if scope == "all frames" then
         M.UnitEditorAuraRows.ArrangeAppearance(parts)
@@ -248,6 +261,7 @@ local function Parts(scope)
     if M.UnitEditorOverrides then M.UnitEditorOverrides.Decorate(parts, scope) end
     M.AuraLists.AddPart(parts, scope)
     M.UnitEditorSections.PlaceLater(parts)
+    if scope == "player" then M.UnitEditorSections.AddTimers(parts, TimerRows) end
     cachedParts[scope] = parts
     return parts
 end
@@ -295,10 +309,12 @@ local function AuraSamples(ui, key)
     return samples or nil
 end
 
--- The preview draws the samples of the part that is inspected, whichever way it was picked: a list row, a jump or a preview click.
+-- The preview draws the samples of the part that is inspected (its auras, a Player timer bar), whichever way it was picked: a
+-- list row, a jump or a preview click.
 function SyncAuraSamples(ui, part)
     local box = ui.unitBox
     if not (box and part and ui.scope ~= "all frames") then return end
+    M.TimerBarPreview.Show(box, part.timer)
     local auras = AuraSamples(ui, part.key)
     if box._msuf2AuraSamples ~= auras then
         box._msuf2AuraSamples = auras
@@ -383,7 +399,7 @@ function adapter.PartLabel(part, scope) return M.UnitEditorSections.PartName(par
 local groups = { ["Whole frame"] = "Whole frame", Health = "Bars", ["Frame shape"] = "Bars", Power = "Bars", ["Texture layer"] = "Bars",
     ["Borders and highlights"] = "Bars", ["Absorb and heal prediction"] = "Bars", ["Name and texts"] = "Texts",
     Portrait = "Portrait and icons", ["Status icons"] = "Status", ["Interrupt and latency"] = "Castbars",
-    ["Channel ticks"] = "Castbars", ["Timer bars"] = "Castbars", ["GCD bar"] = "Castbars",
+    ["Channel ticks"] = "Castbars", ["GCD bar"] = "Castbars",
     ["Castbar icon"] = "Castbar", ["Castbar text"] = "Castbar", ["Cast target text"] = "Castbar", ["Castbar time"] = "Castbar" }
 local sharedPartGroup = {
     Health = "Bars", ["Bar gradients"] = "Bars", ["Outline and borders"] = "Bars", ["Frame shape"] = "Bars",
@@ -392,7 +408,7 @@ local sharedPartGroup = {
     Auras = "Auras", ["Cooldown text"] = "Auras", ["Status icons"] = "Status icons", Portrait = "Portrait",
     Castbar = "Castbar and anchoring", ["Whole frame"] = "Castbar and anchoring",
     ["Interrupt and latency"] = "Castbar and anchoring", ["Channel ticks"] = "Castbar and anchoring",
-    ["Empowered Casts"] = "Castbar and anchoring", ["Timer bars"] = "Castbar and anchoring", ["GCD bar"] = "Castbar and anchoring",
+    ["Empowered Casts"] = "Castbar and anchoring", ["GCD bar"] = "Castbar and anchoring",
 }
 local sharedGroups = { "Bars", "Power, absorbs and effects", "Text", "Auras", "Status icons", "Portrait", "Castbar and anchoring" }
 local sharedRanks = {
@@ -410,7 +426,7 @@ local ranks = { Health = 1, Power = 2, ["Absorb and heal prediction"] = 3, Castb
     ["Castbar icon"] = 2, ["Castbar text"] = 3, ["Cast target text"] = 4, ["Castbar time"] = 5 }
 function adapter.AppliesTo(part, scope)
     if scope ~= "all frames" then return labels[scope] end
-    if part.timer or part.key == "GCD bar" then return "Player" end
+    if part.key == "GCD bar" then return "Player" end
     if part.key == "Castbar" or part.sidebarParent == "Castbar" then return "Unit Frames" end
     return "Unit Frames and Group Frames"
 end
@@ -419,10 +435,7 @@ function adapter.PartRank(part, scope)
     return part.rank or ranks[part.key] or 99
 end
 function adapter.PartGroup(part, scope)
-    if scope == "all frames" then
-        if part.timer then return "Castbar and anchoring" end
-        return sharedPartGroup[part.key] or "Auras"
-    end
+    if scope == "all frames" then return sharedPartGroup[part.key] or "Auras" end
     if part.key == "Castbar" then return "Castbar" end
     return part.category or groups[part.key] or "Auras"
 end
@@ -725,7 +738,7 @@ function adapter.Actions(part, scope, ui, home)
             return M.Widgets.OpenTextQuickSettings(button, M.UnitPage.EditorStatusTextOptions(scope, indicator))
         end } }
     end
-    if scope == "all frames" and (part.key == "Castbar" or part.key == "Interrupt and latency" or part.timer) then
+    if scope == "all frames" and (part.key == "Castbar" or part.key == "Interrupt and latency") or part.timer then
         actions = M.GlobalPage.EditorCastbarActions(ui, part.key, part.timer)
     end
     if scope == "all frames" and part.key == "Whole frame" then actions = { WholeFramePalette(ui, scope, part) } end

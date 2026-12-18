@@ -264,27 +264,16 @@ if ui.partByKey["GCD bar"] then
             "attached GCD search did not explain how to enable independent placement")
     end
 end
+-- The timers are Player's (Player > Castbar): All frames lists none, and its cast chooser offers none.
 for _, id in ipairs(mw.core.TimerBars.Order) do
     local part = "timer:" .. id
-    if mw.core.TimerBars.IsAvailable(id) then
-        Pick(preview.typeButton, part)
-        assert(ui.inspectedKey == part and preview.part == part and preview.timerKind == id)
-        assert(Visible(preview.timerSample.frame) and not Visible(preview.castRow) and Visible(dummy))
-        assert(sample.unit:Frame() == dummy and sample.root:IsActive() and not sample.cast:IsActive(),
-            "selecting a timer replaced the dummy or left a preceding cast")
-        assert(not preview.root:IsActive() and not mw.core.TimerBars.IsPreview(), "extra timer or cast scene active")
-        assert(not Visible(sample.links.cast) and Visible(sample.links.hpBar), "wrong cast or UnitFrame hit region")
-        assert(ui:SelectPart("Castbar"))
-        assert(preview.frame:IsVisible() and not preview.timerSample.frame:IsVisible() and preview.paintedKind == "normal")
-        assert(ui:SelectPart(part))
-        assert(preview.typeButton:GetValue() == part, "sidebar did not select the timer sample")
-    else
-        for _, item in ipairs(preview.typeButton.values) do assert(item.value ~= part, "unsupported timer in chooser") end
-    end
+    assert(not ui.partByKey[part], "All frames still lists " .. part)
+    for _, item in ipairs(preview.typeButton.values) do assert(item.value ~= part, "a timer in the All frames cast chooser") end
 end
+assert(ui:SelectPart("Castbar") and preview.part == "Castbar" and not mw.core.TimerBars.IsPreview())
 sample.links.targetPowerBar:Click("LeftButton")
 assert(ui.inspectedKey == "Power" and sample.cast:IsActive() and Visible(sample.cast:Frame()) and Visible(sample.groupStrip),
-    "clicking the shared UnitFrame while editing a timer failed to return to its settings")
+    "clicking the shared UnitFrame while editing the castbar failed to return to its settings")
 assert(sample.scale == 2.5, "leaving the castbar parts did not scale the dummy up again")
 assert(not preview.box:GetScript("OnUpdate") and not preview.root:IsActive(), "hidden detail retained its driver")
 local _, selected = sample.outline:GetPoint(1)
@@ -387,7 +376,7 @@ if client == "Mainline" then
     fire(bar, "OnDragStop")
     assert(General().gcdBarX == movedX + 1 and General().gcdBarY == -356.9999)
     Drag(20, 10)
-    assert(ui:SelectPart("timer:breath"))
+    assert(ui:SelectPart("Castbar"))
     fire(bar, "OnDragStop")
     assert(General().gcdBarX == movedX + 1 and not M.TimerBarPreview.EditorHandle(preview, "general.gcdBarX"))
     assert(ui:SelectPart("GCD bar"))

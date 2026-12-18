@@ -55,6 +55,8 @@ local UNIT_CASTBAR_GENERAL_KEYS = {
     arena = BuildUnitCastbarResetKeys({ base = "arenaCast", backend = "arenaCastbar", enable = "enableArenaCastbar", time = "showArenaCastTime",
         icon = "showArenaCastIcon", name = "showArenaCastName", targetName = "showArenaCastTargetName" }),
 }
+-- The timer bars (one saved table for all five) are set on Player > Castbar, so Player's reset takes them.
+table.insert(UNIT_CASTBAR_GENERAL_KEYS.player, "castbarTimers")
 local function ResetInfo(label, kind, summary)
     return { label = label, kind = kind, summary = summary }
 end
@@ -452,7 +454,8 @@ end
 local function ResetFrameDefaultsPage(db, defaults)
     local owned = M.FrameDefaults.Reset(db)
     ResetRootFiltered(db, defaults, "general", function(key)
-        if owned and owned(key) then return false end
+        -- The timer bars are Player's (Player > Castbar): its reset takes them.
+        if owned and owned(key) or key == "castbarTimers" then return false end
         return BARS_GENERAL_KEYS[key] == true or BARS_SCOPE_KEYS[key] == true
             or FONT_GENERAL_KEYS[key] == true
             or CASTBAR_GENERAL_KEYS[key] == true or (IsCastbarKey(key) and not IsColorKey(key))
@@ -615,6 +618,8 @@ local function ApplyAfterPageReset(pageKey, info)
     if kind == "unit" and info.unit then
         if info.unit == "player" then
             ApplyScopedFeatureRuntime("classpower", reason)
+            -- The timer bars only listen for config changes while one is on.
+            MSUF.TimerBars.Apply()
         end
         if M.RequestUnitDomains then
             M.RequestUnitDomains(info.unit, reason, {

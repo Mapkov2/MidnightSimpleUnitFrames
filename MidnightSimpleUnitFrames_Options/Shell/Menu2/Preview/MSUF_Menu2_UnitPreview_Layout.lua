@@ -19,6 +19,8 @@ function Layout.Install(Stage, shared)
     local floor, min, max = math.floor, math.min, math.max
     local Castbar = RequireFields("UnitLayout.Castbar", MSUF.UFPreviewCastbar, "ShowTargetName")
     local CastbarShowTargetName = Castbar.ShowTargetName
+    -- The timer sample's gap under the castbar footprint or the frame (TimerFit).
+    local TIMER_GAP = 6
 local function ResolvePreviewBodyOffsets(centerX, centerY, scale, manualZoom, frozenX, frozenY)
     if frozenX ~= nil and frozenY ~= nil then return frozenX, frozenY end
     -- Fit mode centers the complete configured footprint. At a manual zoom,
@@ -489,6 +491,11 @@ local function CastbarFootprint(st, minX, maxX, minY, maxY)
         CastNumAbs(st, "TimeOffsetY", "bossCastTimeOffsetY", 0) + 24,
         targetPadY
     ) * ratio
+    -- The timer slot (TimerFit) hangs under this footprint while the bar sits near the frame: within a frame height above or
+    -- below it and half a frame width beside it.
+    if cBottom + castBarH >= -h and cBottom <= 2 * h and cLeft + castW >= -w * 0.5 and cLeft <= w * 1.5 then
+        st.castSlotX, st.castSlotTop = cLeft + castW * 0.5, cBottom - detailPadY
+    end
     return st.min(minX, cLeft - detailPadX), st.max(maxX, cLeft + castW + detailPadX),
         st.min(minY, cBottom - detailPadY), st.max(maxY, cBottom + castBarH + detailPadY)
 end
@@ -531,8 +538,10 @@ function Stage.MeasureLayerFootprint(st)
         minX, maxX = min(minX, dLeft), max(maxX, dLeft + dW)
         minY, maxY = min(minY, dBottom), max(maxY, dBottom + detachedH)
     end
+    local frameBottom = 0
     if box._runtimePowerAttached == true and PreviewLayerWanted(box, "power") then
-        minY = min(minY, -(PowerBarFootprintHeight(st) + 1))
+        frameBottom = -(PowerBarFootprintHeight(st) + 1)
+        minY = min(minY, frameBottom)
     end
     local castScale = st.R.RuntimeCastbarVisualScaleForPreviewKey(key, st.canvas)
     box._mockCastFrameScale = runtimeScale > 0 and castScale / runtimeScale or 1
@@ -550,6 +559,11 @@ function Stage.MeasureLayerFootprint(st)
         wideW = max(wideW, gw + iconPad)
         minX, maxX = min(minX, gLeft), max(maxX, gLeft + gw + iconPad)
         minY, maxY = min(minY, gBottom), max(maxY, gBottom + gh)
+    end
+    -- The timer bar of the Player castbar part in focus (TimerBarPreview): one slot for every timer, centred under the castbar
+    -- near the frame, else under the frame, and below both. The fit takes it in later (TimerFit).
+    if MenuState.TimerBarPreview and MenuState.TimerBarPreview.Measure(st, RegionRect) then
+        st.timerSlotX, st.timerSlotTop = st.castSlotX or w * 0.5, min(frameBottom, st.castSlotTop or frameBottom) - TIMER_GAP
     end
     local arenaTrinket = MenuState.ArenaTrinketPreview
     if key == "arena" and arenaTrinket and PreviewLayerWanted(box, "trinket") then
@@ -619,17 +633,45 @@ local function ReleasedView(st, runtimeScale)
     box._releasedView = nil
 end
 
+-- The timer sample (TimerBarPreview) sits in its slot (MeasureLayerFootprint), moved by its saved offset from the factory place.
+-- The fit takes it in, but the frame shrinks at most to 60 % of its scale without it: past that the sample keeps to the edge of
+-- that room, toward the frame, and a sample larger than the room (texts far off) is taken in as far as the room goes.
+-- Room is in frame units; returns the fit rectangle with the sample, its centre goes to st.
+local function TimerRoom(lo, hi, frameLo, frameHi, limit)
+    if hi - lo <= limit then return lo, hi end
+    lo = min(max((lo + hi - limit) * 0.5, frameHi - limit), frameLo)
+    return lo, lo + limit
+end
+local function TimerFit(st, roomW, roomH)
+    local minX, maxX, minY, maxY = st.minX, st.maxX, st.minY, st.maxY
+    local floorScale = 0.6 * min(1.0, roomW / max(st.wideW, maxX - minX, 1), roomH / max(st.h, maxY - minY, 1))
+    local limitW, limitH = roomW / floorScale, roomH / floorScale
+    local x, y = st.timerSlotX + st.timerDX, st.timerSlotTop - st.timerH * 0.5 + st.timerDY
+    -- No margin of its own: the room's (the canvas less 60 across, 42 or 106 down) holds the handles around the sample.
+    local l, r, b, t = x + st.timerL, x + st.timerR, y + st.timerB, y + st.timerT
+    local dx = max(0, maxX - limitW - l) + min(0, minX + limitW - r)
+    local dy = max(0, maxY - limitH - b) + min(0, minY + limitH - t)
+    st.timerX, st.timerY = x + dx - st.w * 0.5, y + dy - st.h * 0.5
+    l, r = TimerRoom(min(minX, l + dx), max(maxX, r + dx), minX, maxX, limitW)
+    b, t = TimerRoom(min(minY, b + dy), max(maxY, t + dy), minY, maxY, limitH)
+    return l, r, b, t
+end
+
 --- Fit/manual zoom, the S() scaler, frame levels, bar textures and the mock
 --- body placement on the canvas.
 function Stage.ResolveScaleAndLevels(st)
     local RenderState, box, canvas, bars, g, key, w, h = st.R, st.box, st.canvas, st.bars, st.g, st.key, st.w, st.h
     local floor, max, min, runtimePower = st.floor, st.max, st.min, st.runtimePower
     local maxX, maxY, minX, minY = st.maxX, st.maxY, st.minX, st.minY
+    local runtimeScale = box._mockRuntimeScale
+    local roomW, roomH = st.cw - 60, st.ch - (box._msuf2SmartEditor and 106 or 42)
+    -- A canvas without room (not laid out yet) fits the frame alone; the sample's paint keeps it inside the canvas.
+    if st.timerSlotX and roomW > 0 and roomH > 0 then
+        minX, maxX, minY, maxY = TimerFit(st, roomW / runtimeScale, roomH / runtimeScale)
+    end
     local centerX = ((minX + maxX) * 0.5) - (w * 0.5)
     local centerY = ((minY + maxY) * 0.5) - (h * 0.5)
-    local runtimeScale = box._mockRuntimeScale
-    local roomH = st.ch - (box._msuf2SmartEditor and 106 or 42)
-    local autoScale = min(1.0, (st.cw - 60) / max(max(st.wideW, maxX - minX) * runtimeScale, 1),
+    local autoScale = min(1.0, roomW / max(max(st.wideW, maxX - minX) * runtimeScale, 1),
         roomH / max(max(h, maxY - minY) * runtimeScale, 1))
     -- Fit mode must fit the complete configured footprint. Manual zoom keeps
     -- its usability floor, but forcing that same floor here clips status icons

@@ -26,10 +26,6 @@ local GROUP_BOTTOM = math.abs(GROUP_TOP_Y) + GROUP_STRIP_H
 local GROUP_TILE_W, GROUP_TILE_H = 114, 32
 local MAX_SCALE = 2.5
 local EMPTY_CONF = {}
-local function IsTimerOrGCDPart(part)
-    return part == "GCD bar" or part == "Timer bars"
-        or (type(part) == "string" and part:sub(1, 6) == "timer:")
-end
 local function PositionCastSlot(self, y)
     if self.castSlotY == y then return end
     self.castSlotY = y
@@ -49,7 +45,7 @@ local function Fit(self)
     local halfHeight = timerMode and (STRIP_Y + STRIP_H) or GROUP_BOTTOM
     local fit = math.min(math.max(1, self.host:GetWidth() - 24) / width,
         math.max(1, self.host:GetHeight() - (timerMode and 16 or 44)) / (2 * halfHeight))
-    -- Keep the zoomed-in view on Castbars so clicking Castbar never jumps out; only 1:1 Timer/GCD drag modes use scale 1.
+    -- Keep the zoomed-in view on Castbars so clicking Castbar never jumps out; only the 1:1 GCD drag mode uses scale 1.
     local scale = math.min(timerMode and 1 or MAX_SCALE, fit)
     if self.scale ~= scale then
         self.scale = scale
@@ -410,7 +406,7 @@ function Sample:ShowPart(part)
         self.modeHint:SetHeight(math.max(24, self.modeHintText:GetStringHeight() + 10))
     end
     local detail, wasDetail = M.GlobalPage.IsEditorCastbarPart(part), self.hasDetail
-    local timerDetail, wasTimerDetail = IsTimerOrGCDPart(part), self.isTimerDetail
+    local timerDetail, wasTimerDetail = part == "GCD bar", self.isTimerDetail
     local statusChanged = (self.part == "Status icons") ~= (part == "Status icons")
     self.part, self.hasDetail, self.isTimerDetail = part, detail, timerDetail
     if detail and not self.ui.castPreview then
@@ -475,7 +471,7 @@ function Sample.Attach(parent, ui)
     slot:SetHeight(46)
     local detail = CreateFrame("Frame", nil, host)
     detail:SetAllPoints(host)
-    -- A displaced timer can cross the dummy. Its grips must receive the mouse before the links underneath.
+    -- A displaced GCD bar can cross the dummy. Its grip must receive the mouse before the links underneath.
     detail:SetFrameLevel(host:GetFrameLevel() + 50)
     local sample = setmetatable({ ui = ui, host = host, body = body, detail = detail, castSlot = slot,
         links = {}, firstLink = {}, fitDirty = true }, { __index = Sample })

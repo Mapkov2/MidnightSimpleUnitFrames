@@ -128,13 +128,11 @@ function Runtime.LiveOffsetForPreviewKey(key, frame)
     local unitScale = tonumber(unitFrame:GetEffectiveScale())
     return (x - unitX) / unitScale, (y - unitY) / unitScale, tonumber(frame:GetEffectiveScale()) / unitScale
 end
---- Where the detached GCD bar sits relative to the live unit frame of `key`: its centre offset in unit-frame units and
---- its effective-scale ratio against the unit frame. Live detached GCD is anchored CENTER to UIParent at (gcdBarX, gcdBarY)
---- with scale 1, so computing directly from UIParent + saved offsets matches runtime even while the bar is hidden (idle off)
---- and tracks drag ticks with zero lag.
-function Runtime.GcdOffsetForPreviewKey(key, g, conf)
-    local gx = tonumber(g and g.gcdBarX) or 0
-    local gy = tonumber(g and g.gcdBarY) or -180
+--- Where a frame anchored CENTER to UIParent at (gx, gy) with scale 1 sits relative to the live unit frame of `key`: its
+--- centre offset in unit-frame units and its effective-scale ratio against the unit frame. Computing directly from UIParent
+--- and the saved offsets matches the runtime even while that frame is hidden and tracks drag ticks with zero lag. The detached
+--- GCD bar sits so; the timer bars (TimerBarPreview) take only its scale ratio, their place is a slot beside the frame.
+function Runtime.ScreenOffsetForPreviewKey(key, gx, gy, conf)
     local unitFrame = LiveUnitFrame(key)
     local unitX, unitY = ScaledCenter(unitFrame)
     local unitScale = unitFrame and unitFrame.GetEffectiveScale and tonumber(unitFrame:GetEffectiveScale())
@@ -148,4 +146,7 @@ function Runtime.GcdOffsetForPreviewKey(key, g, conf)
     local px = tonumber(conf and conf.offsetX) or 0
     local py = tonumber(conf and conf.offsetY) or 0
     return gx - px, gy - py, 1
+end
+function Runtime.GcdOffsetForPreviewKey(key, g, conf)
+    return Runtime.ScreenOffsetForPreviewKey(key, tonumber(g and g.gcdBarX) or 0, tonumber(g and g.gcdBarY) or -180, conf)
 end

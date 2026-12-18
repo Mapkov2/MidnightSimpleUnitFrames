@@ -133,19 +133,9 @@ local function PaletteRows(ui, part)
     end
     return rows, M.EditorRows.PartPalette(ui, owner, extra)
 end
-function GP.EditorCastbarActionPart(control, timerId)
-    if control == "menu2.opt.castbar.global.timers.preview" or control == "menu2.opt.castbar.global.timers.selected" then
-        if timerId then return MSUF.TimerBars.IsAvailable(timerId) and ("timer:" .. timerId) or nil end
-        local ui = M.cache.frame_defaults and M.cache.frame_defaults.editorUI
-        local selected = ui and ui.scope == "all frames" and ui.partByKey[ui.inspectedKey]
-        if selected and selected.timer then return selected.key end
-        for _, id in ipairs(MSUF.TimerBars.Order) do
-            if MSUF.TimerBars.IsAvailable(id) then return "timer:" .. id end
-        end
-    end
+-- The timer bars' results land on Player (EditorRoutes RevealTimerResult).
+function GP.EditorCastbarActionPart(control)
     if control == "menu2.opt.castbar.global.focus.kick.preview" and M.SupportsFrameScope("focus") then return "Interrupt and latency" end
-    local timer = control:match("^menu2%.opt%.castbar%.global%.timers%.(%a+)%.colors$")
-    if timer and MSUF.TimerBars.Labels[timer] and MSUF.TimerBars.IsAvailable(timer) then return "timer:" .. timer end
 end
 function GP.CloseEditorCastbarPreview(ui)
     local release = ui and ui.releaseCastbarScreenPreview
@@ -154,10 +144,11 @@ function GP.CloseEditorCastbarPreview(ui)
         release(false)
     end
 end
+-- All frames' castbar parts, and Player's timer bars ("timer:<id>", timer = id).
 function GP.EditorCastbarActions(ui, part, timer)
-    local actions = {}
+    local actions, scope = {}, ui.scope
     local function Active()
-        return M.activeKey == ui.ctx.key and ui.scope == "all frames" and ui.inspectedKey == part and not M.IsConfigCombatLocked()
+        return M.activeKey == ui.ctx.key and ui.scope == scope and ui.inspectedKey == part and not M.IsConfigCombatLocked()
     end
     local sections = editorColorSections[part]
     if sections then

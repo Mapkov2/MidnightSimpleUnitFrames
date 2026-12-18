@@ -95,8 +95,28 @@ Data.homes = {
     {
         key = "Castbar", sub = "Icon, spell name, time, target", switch = "Castbar",
         sections = { "Bar", "Castbar glow", "+Color", "Size and place", "Interrupt", "~On the bar", "Icon", "Spell name", "Time",
-            "Target name", "~Focus", "Focus interrupt icon" },
+            "Target name", "~Timer bars",
+            "Breath", "Breath look", "Breath text", "Breath own size", "Fatigue", "Fatigue look", "Fatigue text", "Fatigue own size",
+            "Feign death", "Feign death look", "Feign death text", "Feign death own size", "Battle start", "Battle start look",
+            "Battle start text", "Battle start own size", "Group countdown", "Group countdown look", "Group countdown text",
+            "Group countdown own size",
+            "~Focus", "Focus interrupt icon" },
         switches = { Bar = "castbarOpositeDirectionTarget" },
+        -- Each timer bar (Player only) folds its look, its texts and its own size in its own section.
+        labels = {
+            ["Breath look"] = "Look", ["Breath text"] = "Text", ["Breath own size"] = "Own size",
+            ["Fatigue look"] = "Look", ["Fatigue text"] = "Text", ["Fatigue own size"] = "Own size",
+            ["Feign death look"] = "Look", ["Feign death text"] = "Text", ["Feign death own size"] = "Own size",
+            ["Battle start look"] = "Look", ["Battle start text"] = "Text", ["Battle start own size"] = "Own size",
+            ["Group countdown look"] = "Look", ["Group countdown text"] = "Text", ["Group countdown own size"] = "Own size",
+        },
+        parents = {
+            ["Breath look"] = "Breath", ["Breath text"] = "Breath", ["Breath own size"] = "Breath",
+            ["Fatigue look"] = "Fatigue", ["Fatigue text"] = "Fatigue", ["Fatigue own size"] = "Fatigue",
+            ["Feign death look"] = "Feign death", ["Feign death text"] = "Feign death", ["Feign death own size"] = "Feign death",
+            ["Battle start look"] = "Battle start", ["Battle start text"] = "Battle start", ["Battle start own size"] = "Battle start",
+            ["Group countdown look"] = "Group countdown", ["Group countdown text"] = "Group countdown", ["Group countdown own size"] = "Group countdown",
+        },
     },
     {
         key = "Class resource", sub = "Alt mana, extra health, marks", switch = "Class resource",
@@ -622,4 +642,39 @@ rules["status:statusThreat"] = {
 }
 rules["status:statusPetHappiness"] = {
     ["Status icons/statusPetHappiness"] = "unit.status.@placement.msuf2_status_layer selected.anchor selected.enabled selected.reset selected.size",
+}
+rules["timer:breath"] = {
+    ["Castbar/Breath"] = "opt.castbar.global.timers.breath.@enabled hide.blizzard low.warning warning.percent x y",
+    ["Castbar/Breath look"] = "opt.castbar.global.timers.breath.@background.texture texture",
+    ["Castbar/Breath text"] = "opt.castbar.global.timers.breath.@label.position label.size label.x label.y time.font time.format time.position "
+        .. "time.size time.x time.y",
+    ["Castbar/Breath own size"] = "opt.castbar.global.timers.breath.@height own.size width",
+}
+rules["timer:fatigue"] = {
+    ["Castbar/Fatigue"] = "opt.castbar.global.timers.fatigue.@enabled hide.blizzard low.warning warning.percent x y",
+    ["Castbar/Fatigue look"] = "opt.castbar.global.timers.fatigue.@background.texture texture",
+    ["Castbar/Fatigue text"] = "opt.castbar.global.timers.fatigue.@label.position label.size label.x label.y time.font time.format time.position "
+        .. "time.size time.x time.y",
+    ["Castbar/Fatigue own size"] = "opt.castbar.global.timers.fatigue.@height own.size width",
+}
+rules["timer:feign"] = {
+    ["Castbar/Feign death"] = "opt.castbar.global.timers.feign.@enabled hide.blizzard low.warning warning.percent x y",
+    ["Castbar/Feign death look"] = "opt.castbar.global.timers.feign.@background.texture texture",
+    ["Castbar/Feign death text"] = "opt.castbar.global.timers.feign.@label.position label.size label.x label.y time.font time.format time.position "
+        .. "time.size time.x time.y",
+    ["Castbar/Feign death own size"] = "opt.castbar.global.timers.feign.@height own.size width",
+}
+rules["timer:battle"] = {
+    ["Castbar/Battle start"] = "opt.castbar.global.timers.battle.@enabled hide.blizzard low.warning show.under.numbers warning.percent x y",
+    ["Castbar/Battle start look"] = "opt.castbar.global.timers.battle.@background.texture texture",
+    ["Castbar/Battle start text"] = "opt.castbar.global.timers.battle.@label.position label.size label.x label.y time.font time.format time.position "
+        .. "time.size time.x time.y",
+    ["Castbar/Battle start own size"] = "opt.castbar.global.timers.battle.@height own.size width",
+}
+rules["timer:countdown"] = {
+    ["Castbar/Group countdown"] = "opt.castbar.global.timers.countdown.@enabled hide.blizzard low.warning show.under.numbers warning.percent x y",
+    ["Castbar/Group countdown look"] = "opt.castbar.global.timers.countdown.@background.texture texture",
+    ["Castbar/Group countdown text"] = "opt.castbar.global.timers.countdown.@label.position label.size label.x label.y time.font time.format time.position "
+        .. "time.size time.x time.y",
+    ["Castbar/Group countdown own size"] = "opt.castbar.global.timers.countdown.@height own.size width",
 }

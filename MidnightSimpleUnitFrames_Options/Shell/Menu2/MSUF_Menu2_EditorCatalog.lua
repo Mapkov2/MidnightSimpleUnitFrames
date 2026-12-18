@@ -6728,19 +6728,42 @@ local function AddUnitOptions(groups)
     end
 end
 
-function Catalog.Scope(editor, tab, client)
+-- A part id the dictionary shortened is not in its block's raw text: Scope `only` then decodes every block.
+local function Encoded(id)
+    if strfind(dictShortBlob, id, 1, true) then return true end
+    for _, blob in pairs(dictLongBlobs) do
+        if strfind(blob, id, 1, true) then return true end
+    end
+    return false
+end
+-- The rows of part `only` in a decoded block (a part's rows follow each other; a first row that leaves the part empty carries
+-- the previous block's part on), and whether the part ends in this block.
+local function PartRows(block, only, carry)
+    local first = carry and 1 or strsub(block, 1, #only + 1) == only .. "\t" and 1 or strfind(block, "\n" .. only .. "\t", 1, true)
+    if not first then return "", true end
+    local last = strfind(block, "\n[^\t]", first + 1)
+    return strsub(block, first, last), last ~= nil
+end
+
+-- `only` names one part: only its rows are read, and only the blocks that hold them are decoded (Player's timer bars come from
+-- the All frames tab).
+function Catalog.Scope(editor, tab, client, only)
     local visits = scopeBlocks[editor] and scopeBlocks[editor][tab]
     local bit = clientBits[client or (MSUF.Client.IsForever and "Forever" or MSUF.Client.Flavor)]
     local parts, partLookup, groupLookup = {}, {}, {}
     if not visits or not bit then return parts end
+    local encoded = only and Encoded(only)
     -- The rows of a block come grouped by part and group: the last ones found are kept instead of looked up again for every row.
     local lastPart, lastGroup, lastPartId, lastGroupId
     -- A tab lists block, client mask, block, client mask, ...: every row of a block holds the same clients there.
     for visit = 1, #visits, 2 do
-        if mathfloor(visits[visit + 1] / bit) % 2 == 1 then
-            local block = blocks[visits[visit]]
+        local block = blocks[visits[visit]]
+        local carry = only and lastPartId == only and strsub(block, 1, 1) == "\t"
+        if mathfloor(visits[visit + 1] / bit) % 2 == 1 and (not only or carry or encoded or strfind(block, only, 1, true)) then
             if strfind(block, "@", 1, true) then block = strgsub(block, "@(.)", shortDict) end
             if strfind(block, "`", 1, true) then block = strgsub(block, "`(..)", longDict) end
+            local ends
+            if only then block, ends = PartRows(block, only, carry) end
             local hasTilde = strfind(block, "~", 1, true) ~= nil
             for partId, groupId, key, control, page, section, prepare, value, kind, nativeScope, label, geometry, aliases, flag, reset
                 in block:gmatch(fields) do
@@ -6772,6 +6795,9 @@ function Catalog.Scope(editor, tab, client)
                     ownerFlag = flag ~= "" and flag or nil, scalarReset = reset ~= "" or nil, factoryValue = factoryValue,
                 }
             end
+            if ends then lastPartId = nil end
+        elseif only then
+            lastPartId = nil
         end
     end
     table.sort(parts, FirstName)

@@ -189,7 +189,7 @@ if locale == "enUS" then
     local breath = api.SearchPages("breath")[1]
     local opened = breath and api.OpenSearchTarget(breath.key, "breath", breath.anchorFallback, nil, breath.route, breath.exactTarget)
     Drain()
-    local ui = M.activeKey == "frame_defaults" and M.cache.frame_defaults.editorUI
+    local ui = M.activeKey == "uf_editor" and M.cache.uf_editor.editorUI and M.cache.uf_editor.editorUI.scope == "player" and M.cache.uf_editor.editorUI
     Check(opened and ui and ui.inspectedKey == "timer:breath", "the timer FAQ opened " .. tostring(ui and ui.inspectedKey))
 elseif locale == "deDE" then
     local target = api.SearchPages("Zielstufe")

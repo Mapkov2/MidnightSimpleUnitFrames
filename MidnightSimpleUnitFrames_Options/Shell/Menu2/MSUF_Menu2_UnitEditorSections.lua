@@ -121,6 +121,8 @@ end
 -- Player elements with no preview route of their own: the GCD bar and the resource bars (UnitPreview_Presentation RESOURCE_HANDLES).
 local PLAYER_PARTS = { gcdBar = "GCD bar", extraHealth = "Extra health bar", altMana = "Alt mana bar", resourceExtra = "Class resource" }
 function Sections.HandlePart(scope, part, section, key)
+    -- The timer bar samples (TimerBarPreview): "timer:<id>" and its label and time handles.
+    if scope == "player" and section == "timerBar" then return key:match("^timer:%a+") end
     if scope == "target" and section == "classPower" then return "Class resource" end
     if scope == "player" and PLAYER_PARTS[section] then return PLAYER_PARTS[section] end
     if scope == "all frames" or not part or not key then return part end
@@ -258,7 +260,6 @@ local shared = {
     ["Channel ticks"] = "castbarShowChannelTicks",
     ["Empowered Casts"] = "empowerColorStages empowerStageBlink",
     ["Interrupt and latency"] = "castbarShowLatency",
-    ["Timer bars"] = "enabled",
     Power = "powerColorMode powerBarBgMatchBarColor",
     ["GCD bar"] = "showGCDBar gcdBarDetached",
     Auras = "styleBorderEnabled styleShadowEnabled",
@@ -397,6 +398,11 @@ local blocks = {
         { title = "Preview", rows = "effect state" },
     },
 }
+-- A Player timer bar (Castbar home): its switches first, the warning with its threshold, then look and text, its own size last.
+local timerBlocks = { { rows = "hideBlizzard showUnderNumbers" }, { head = "lowWarning", rows = "warningPercent" },
+    { rows = "texture backgroundTexture labelPosition labelSize labelX labelY timeFormat timePosition timeSize timeFont timeX timeY" },
+    { head = "ownSize", rows = "width height" } }
+for _, id in ipairs(MSUF.TimerBars.Order) do blocks["timer:" .. id] = timerBlocks end
 local function BlockFields(spec)
     local at, pos = {}, 0
     for index, block in ipairs(spec) do
@@ -579,16 +585,10 @@ end
 -- The unit and group editors' homes lead a section's rows the same way: Governs says whether a part has such a switch here.
 function Sections.Governs(ui, part) return governed[ui.ctx.key .. "/" .. part.key] ~= nil end
 Sections.Govern = Govern
-local timerGroups = {
-    hideBlizzard = "Visibility", showUnderNumbers = "Visibility", ownSize = "Size", width = "Size", height = "Size",
-    lowWarning = "Low timer warning", warningPercent = "Low timer warning", labelPosition = "Label", labelSize = "Label",
-    timePosition = "Time text", timeSize = "Time text", timeFont = "Time text", timeFormat = "Time text",
-}
-local timerParents = { width = "ownSize", height = "ownSize", warningPercent = "lowWarning" }
 local interruptColors = { ["general.castbarInterruptFeedbackB"] = true, ["general.castbarInterruptUnavailableB"] = true,
     ["general.kickNotReadyColor"] = true, ["general.kickReadyColor"] = true }
 local function SplitSharedCastbars(parts)
-    local bars, interrupts = MSUF.TimerBars, nil
+    local interrupts
     for _, part in ipairs(parts) do if part.key == "Interrupt and latency" then interrupts = part end end
     for i = #parts, 1, -1 do
         local part = parts[i]
@@ -611,25 +611,8 @@ local function SplitSharedCastbars(parts)
             part.settings = main
             if #empowered.settings > 0 then parts[#parts + 1] = empowered end
         elseif part.key == "Timer bars" then
+            -- The timer bars are Player's (Castbar home: Sections.Arrange).
             table.remove(parts, i)
-            local byId = {}
-            for rank, id in ipairs(bars.Order) do
-                if bars.IsAvailable(id) then
-                    local timer = { key = "timer:" .. id, timer = id, label = bars.Labels[id], category = "Castbars", rank = rank, settings = {} }
-                    byId[id], parts[#parts + 1] = timer, timer
-                end
-            end
-            for _, row in ipairs(part.settings) do
-                local id, field = row.savedKey:match("^general%.castbarTimers%.(%a+)%.(%w+)$")
-                local timer = byId[id]
-                if timer then
-                    timer.settings[#timer.settings + 1] = row
-                    if field == "enabled" then timer.presence = row end
-                    row.detailGroup = timerGroups[field] or "Look"
-                    row.timerParent = timerParents[field]
-                    row.previewPlacement = M.TimerBarPreview.IsPlacementKey(row.savedKey)
-                end
-            end
         end
     end
 end
@@ -700,12 +683,12 @@ function Sections.PrepareShared(parts)
     end
     for _, part in ipairs(parts) do
         part.sharedSection = true
-        if part.timer or part.key == "Channel ticks" or part.key == "Empowered Casts" or part.key == "Interrupt and latency" or part.key == "GCD bar" then
+        if part.key == "Channel ticks" or part.key == "Empowered Casts" or part.key == "Interrupt and latency" or part.key == "GCD bar" then
             part.sidebarParent = "Castbar"
         end
         -- Glow, spark and latency toggles describe optional effects on these shared settings.
         part.alwaysOn = part.key == "Health" or part.barLook or part.key == "Castbar" or part.key == "Interrupt and latency"
-        local ranks = part.timer and shared["Timer bars"] or part.appearanceKind and shared.Appearance
+        local ranks = part.appearanceKind and shared.Appearance
             or shared[part.key] or part.barLook and shared.Health or common[part.key]
         for _, s in ipairs(part.settings) do
             if part.key == "GCD bar" then s.previewPlacement = M.TimerBarPreview.IsPlacementKey(s.savedKey) end
@@ -858,6 +841,41 @@ function Sections.PlaceLater(parts)
         end
     end
 end
+-- Player's timer bars (MSUF_TimerBars): one part per timer this client has, in the Castbar home (UnitEditorHomesData). Its switch is
+-- the timer's Enable, its reset reaches the shared keys (resetScope) and the preview places the bar, its label and its time
+-- (TimerBarPreview.PlaceRow). Their rows (rows(): the All frames catalog's) are read when one of them is first asked for, as a home,
+-- a search, a reset or the switch reads it: the Player list opens without them.
+local TIMER_ROWS = { settings = true, pending = true, unplaced = true, presence = true, resetCandidates = true }
+function Sections.AddTimers(parts, rows)
+    local bars, byId, timers, unread = MSUF.TimerBars, {}, {}, {}
+    function unread.__index(asked, key)
+        if not TIMER_ROWS[key] then return end
+        for _, timer in ipairs(timers) do
+            setmetatable(timer, nil)
+            timer.settings, timer.unplaced, timer.resetCandidates = {}, {}, {}
+        end
+        for _, s in ipairs(rows()) do
+            local id, field = s.savedKey:match("^general%.castbarTimers%.(%a+)%.(%w+)$")
+            local timer = byId[id]
+            if timer then
+                -- Its Reset (UnitEditorReset) takes every row but the switch, the placed ones too: only the preview sets those.
+                if field == "enabled" then timer.presence = s
+                elseif s.scalarReset then timer.resetCandidates[#timer.resetCandidates + 1] = s end
+                M.TimerBarPreview.PlaceRow(s, id, field)
+                timer.settings[#timer.settings + 1], timer.unplaced[#timer.unplaced + 1] = s, s
+            end
+        end
+        Sections.PlaceLater(timers)
+        return asked[key]
+    end
+    for index, id in ipairs(bars.Order) do
+        if bars.IsAvailable(id) then
+            local timer = setmetatable({ key = "timer:" .. id, timer = id, label = bars.Labels[id], category = "Castbar", rank = 5 + index,
+                unitSection = true, resetScope = "all frames", resetAccess = {} }, unread)
+            byId[id], timers[#timers + 1], parts[#parts + 1] = timer, timer, timer
+        end
+    end
+end
 function Sections.Arrange(parts, scope)
     local result, byKey, statusLabels = {}, {}, {}
     for _, spec in ipairs(M.UnitPage.StatusValues(scope)) do statusLabels[spec.value] = spec.text end
@@ -991,8 +1009,7 @@ local function SectionEntries(ui, part, mode, eligible, previewFields)
             and (eligible or adapter.IsAvailable(s, ui.scope)) then
             local preview = previewFields and previewFields[s] or not previewFields
                 and (s.previewPlacement or s.previewSize or s.geometry and ui.preview and adapter.PreviewField(ui, part, s))
-            local inherited = s.timerParent and s.key ~= reveal and not MSUF.TimerBars.Get(part.timer, s.timerParent)
-            if not preview and not inherited then
+            if not preview then
                 n = n + 1
                 rows[n] = s
                 if s.ephemeral then tests = tests + 1 end
@@ -1053,7 +1070,7 @@ local function SectionEntries(ui, part, mode, eligible, previewFields)
     ui.inspectorMode = (tabs or ui.scope == "all frames") and mode or "all"
     if tabs then M.EditorShellPanels.AllCount(ui, total) end
     -- Keep the selected text slot first, followed by its peers and the number format.
-    if tabs and mode == "basics" and (part.timer or part.hasDefaults or part.lane or part.auraLane or part.key == "Portrait" or basics[1].textSlot) then
+    if tabs and mode == "basics" and (part.hasDefaults or part.lane or part.auraLane or part.key == "Portrait" or basics[1].textSlot) then
         local entries = {}
         for _, row in ipairs(basics) do entries[#entries + 1] = { setting = row } end
         return entries
