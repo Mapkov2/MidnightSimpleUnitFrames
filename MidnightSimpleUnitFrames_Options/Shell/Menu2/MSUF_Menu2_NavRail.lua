@@ -15,6 +15,12 @@ local floor = math.floor
 local max = math.max
 local abs = math.abs
 local NAV_W = 200
+-- The folded rail (Window.lua picks its width): icon-only page buttons, group titles drawn as rules.
+local NAV_MINI_BUTTON_W, NAV_MINI_RULE_W = 32, 28
+local function NavMini()
+    local nav = M.nav
+    return nav ~= nil and nav._msuf2NavMini == true
+end
 local NAV_BUTTON_H = 24
 local NAV_BUTTON_STEP = 28
 local NAV_ITEM_X = 8
@@ -112,7 +118,7 @@ local function NavTooltipBody(btn)
 end
 local function NavTooltipEnabled(btn)
     local label = btn._msuf2Label
-    return btn._msuf2NavOff == true or (label and label.IsTruncated and label:IsTruncated())
+    return NavMini() or btn._msuf2NavOff == true or (label and label.IsTruncated and label:IsTruncated())
 end
 local function NavMotionHidden(row)
     if row._msuf2NavTitleText then
@@ -138,7 +144,7 @@ local function PaintNavFold(driver)
         elseif frame:IsShown() then
             frame:Hide()
         end
-        frame:EnableMouse(opacity.target > 0)
+        frame:EnableMouse(opacity.target > 0 and not (item.kind == "title" and NavMini()))
         item.displayY = y.value
     end
     list:SetHeight(driver.height.value)
@@ -214,7 +220,7 @@ local function FinalizeNavMotion(parent, list, rows)
             for i = 1, #rows do
                 local item, frame = rows[i], rows[i].button or rows[i].frame
                 frame:SetAlpha(frame._msuf2NavOff and 0.4 or 1)
-                frame:EnableMouse(frame:IsShown())
+                frame:EnableMouse(frame:IsShown() and not (item.kind == "title" and NavMini()))
             end
             M.Widgets.RefreshSelectionMotion(list, true)
         end
@@ -224,7 +230,8 @@ local NAV_ITEM_BUTTON, NAV_HEADER_BUTTON = { nav = "item" }, { nav = "header" }
 -- A name wider than its row (a long translation) takes the row's right padding too, and past that
 -- the supporting text size, instead of ending in "...". Runs again on show: a cold font measures 0.
 local function FitNavLabel(btn)
-    if btn._msuf2NavOff then return end
+    -- The folded rail hides labels; its 32-unit buttons would shrink every font for good.
+    if btn._msuf2NavOff or NavMini() then return end
     local label = btn._msuf2Label
     local _, _, _, left = label:GetPoint(1)
     local measure = label.GetUnboundedStringWidth or label.GetStringWidth
@@ -287,7 +294,9 @@ local function ApplyNavAvailabilityVisual(btn)
     if not badge then return end
     badge:SetText("Off")
     M.Widgets.RaiseSelectionText(btn)
-    badge:SetShown(off)
+    -- The folded rail has no room for the badge: the dimmed icon and its tooltip carry the state.
+    local mini = NavMini()
+    badge:SetShown(off and not mini)
     local width = off and badge.GetStringWidth and tonumber(badge:GetStringWidth()) or 0
     if off and width <= 0 then width = 24 end
     local label = btn._msuf2Label
@@ -295,7 +304,7 @@ local function ApplyNavAvailabilityVisual(btn)
     local badgeInset = floor(width + 0.5) + 12
     -- A long localized name can use the full row while its state stays visible below it.
     local measure = label.GetUnboundedStringWidth or label.GetStringWidth
-    local badgeBelow = off and measure(label) > btn:GetWidth() - (left or 0) - badgeInset
+    local badgeBelow = off and not mini and measure(label) > btn:GetWidth() - (left or 0) - badgeInset
     local offset = badgeBelow and 10 or 0
     local right = off and not badgeBelow and -badgeInset or -8
     label:SetPoint("LEFT", btn, "LEFT", left, offset)
@@ -328,7 +337,8 @@ end
 function M.RefreshNavIconVisibility()
     local buttons = M.navButtons
     if type(buttons) ~= "table" then return end
-    local visible = NavIconsEnabled()
+    -- The folded rail shows only icons, so it keeps them even when "Show navigation icons" is off.
+    local visible = NavIconsEnabled() or NavMini()
     for key, btn in pairs(buttons) do
         if btn and btn._msuf2NavItem then
             T.AttachNavIcon(btn, key, (btn._msuf2NavIndent or 0) > 0, visible)
@@ -355,6 +365,8 @@ end
 local function NavTitleOnEnter(row) NavTitleHover(row, true) end
 local function NavTitleOnLeave(row) NavTitleHover(row, false) end
 local function NavTitleOnClick(row)
+    -- A folded rail shows every page; its group rules fold nothing.
+    if NavMini() then return end
     if M.SetNavGroupOpen(row._msuf2NavTitleId, nil) then
         M.Widgets.PlayMenuClickSound()
     end
@@ -362,6 +374,8 @@ end
 local function NavTitleTooltip(row)
     return M.navHeaderState and M.navHeaderState[row._msuf2NavTitleId] == false and "Expand" or "Collapse"
 end
+local function NavTitleTooltipEnabled() return not NavMini() end
+local function NavMenuTooltip() return NavMini() and "Expand" or "Collapse" end
 local function AttachHistoryTooltip(btn, getTitle, getText)
     if not btn then return end
     M.AddTooltip(btn, getTitle, getText, { hook = true, titleAsLine = true, bodyColor = { 0.72, 0.78, 0.92 } })
@@ -617,10 +631,27 @@ local function BuildHistoryStrip(row)
     return row
 end
 M.BuildHistoryStrip = BuildHistoryStrip
+-- Folds the rail to its icons and back (M.ToggleNavRail); it keeps its place in both widths.
+local function CreateNavMenuButton(parent)
+    local btn = T.Button(parent, "", NAV_MINI_BUTTON_W, NAV_BUTTON_H, NAV_ITEM_BUTTON)
+    btn:SetPoint("TOPLEFT", parent, "TOPLEFT", NAV_ITEM_X, -8)
+    btn._msuf2SkipHistoryCheckpoint = true
+    btn._msuf2NavIconCentered = true
+    T.AttachNavIcon(btn, "nav_menu", false, true)
+    M.AddTooltip(btn, NavMenuTooltip, nil, { hook = true })
+    btn:SetScript("OnClick", function()
+        M.ToggleNavRail()
+        M.Widgets.PlayMenuClickSound()
+    end)
+    AttachNavMotion(btn)
+    parent._msuf2NavMenuButton = btn
+    return btn
+end
 local function CreateNavBrand(parent)
+    local menuButton = CreateNavMenuButton(parent)
     local brandIconFrame = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
     brandIconFrame:SetSize(24, 24)
-    brandIconFrame:SetPoint("TOPLEFT", parent, "TOPLEFT", 12, -8)
+    brandIconFrame:SetPoint("LEFT", menuButton, "RIGHT", 4, 0)
     brandIconFrame:SetFrameLevel((parent.GetFrameLevel and parent:GetFrameLevel() or 1) + 1)
     if T.CreateSuperellipseLayers then
         local fill, edge = T.CreateSuperellipseLayers(brandIconFrame, "_msuf2BrandIconWell", 0, "BACKGROUND", "BORDER")
@@ -663,6 +694,7 @@ local function InstallNavReflow(parent, listScroll, list, created)
     local groupHasPages = {}
     function parent:_msuf2NavReflow()
         M.RefreshNavIconVisibility()
+        local mini = NavMini()
         for group in pairs(groupHasPages) do groupHasPages[group] = nil end
         for i = 1, #created do
             local item = created[i]
@@ -688,10 +720,10 @@ local function InstallNavReflow(parent, listScroll, list, created)
                 y = y - 20
             elseif item.kind == "page" and btn._msuf2NavHidden then
                 btn:Hide()
-            elseif not item.group or M.navHeaderState[item.group] ~= false then
+            elseif mini or not item.group or M.navHeaderState[item.group] ~= false then
                 btn:Show()
                 btn:ClearAllPoints()
-                btn:SetPoint("TOPLEFT", list, "TOPLEFT", NAV_ITEM_X + (btn._msuf2NavIndent or 0), y)
+                btn:SetPoint("TOPLEFT", list, "TOPLEFT", NAV_ITEM_X + (mini and 0 or btn._msuf2NavIndent or 0), y)
                 y = y - btn:GetHeight() - (NAV_BUTTON_STEP - NAV_BUTTON_H)
             else
                 if btn then btn:Hide() end
@@ -699,7 +731,7 @@ local function InstallNavReflow(parent, listScroll, list, created)
             end
         end
         local contentH = max(abs(y) + 8, (listScroll.GetHeight and listScroll:GetHeight()) or 1)
-        list:SetSize(NAV_W - NAV_SCROLL_GUTTER, contentH)
+        list:SetSize((parent._msuf2NavWidth or NAV_W) - NAV_SCROLL_GUTTER, contentH)
         if listScroll._msuf2RefreshScrollBar then listScroll:_msuf2RefreshScrollBar() end
     end
 end
@@ -742,7 +774,7 @@ local function CreateNavList(parent)
             row:SetScript("OnEnter", NavTitleOnEnter)
             row:SetScript("OnLeave", NavTitleOnLeave)
             AttachNavMotion(row)
-            M.AddTooltip(row, NavTitleTooltip, nil, { hook = true })
+            M.AddTooltip(row, NavTitleTooltip, nil, { hook = true, enabled = NavTitleTooltipEnabled })
             ApplyNavHeaderVisual(row, M.navHeaderState[id] ~= false)
             M.navTitles[id] = title
             created[#created + 1] = { kind = "title", id = id, frame = row }
@@ -753,8 +785,48 @@ local function CreateNavList(parent)
             created[#created + 1] = { kind = "page", group = item.group, button = btn }
         end
     end
+    parent._msuf2NavCreated, parent._msuf2NavWidth = created, NAV_W
     InstallNavReflow(parent, listScroll, list, created)
     FinalizeNavMotion(parent, list, created)
+end
+-- Window.lua sets the rail's width; below the full width the rail shows icons only. Names move into the
+-- buttons' tooltips, group titles become rules and every page shows, folded groups included.
+function M.ApplyNavRailWidth(width)
+    local nav = M.nav
+    local created = nav and nav._msuf2NavCreated
+    if not created or nav._msuf2NavWidth == width then return end
+    local mini = width < NAV_W
+    nav._msuf2NavWidth, nav._msuf2NavMini = width, mini
+    nav:SetWidth(width)
+    nav._msuf2BrandIconFrame:SetShown(not mini)
+    nav._msuf2BrandTitle:SetShown(not mini)
+    for i = 1, #created do
+        local item = created[i]
+        local btn, row = item.button, item.frame
+        if btn then
+            btn._msuf2NavIconCentered = mini
+            btn:SetWidth(mini and NAV_MINI_BUTTON_W or NavItemWidth(btn._msuf2NavIndent))
+            btn._msuf2Label:SetShown(not mini)
+            ApplyNavAvailabilityVisual(btn)
+            if not mini then FitNavLabel(btn) end
+        elseif row then
+            row:SetWidth(mini and NAV_MINI_RULE_W or NavItemWidth(0) - 2)
+            row._msuf2NavTitleText:SetShown(not mini)
+            row._msuf2NavArrow:SetShown(not mini)
+            local rule = row._msuf2NavMiniRule
+            if mini and not rule then
+                rule = PixelLayoutRegion(row:CreateTexture(nil, "ARTWORK"))
+                rule:SetHeight(1)
+                rule:SetPoint("LEFT", row, "LEFT", 0, 0)
+                rule:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+                local c = T.colors.borderSoft or T.colors.muted
+                rule:SetColorTexture(c[1], c[2], c[3], 0.6)
+                row._msuf2NavMiniRule = rule
+            end
+            if rule then rule:SetShown(mini) end
+        end
+    end
+    nav:_msuf2NavReflow()
 end
 local function BuildNavRail(parent)
     M.EnsurePersistentMenuState()
@@ -765,6 +837,7 @@ local function BuildNavRail(parent)
     M.navHeaderState = M.navHeaderState or {}
     CreateNavBrand(parent)
     CreateNavList(parent)
+    M.ApplyNavRailWidth(M.GetNavRailWidth and M.GetNavRailWidth() or NAV_W)
 end
 M.BuildNavRail = BuildNavRail
 function M.RefreshAdvancedNavVisibility()

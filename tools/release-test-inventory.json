@@ -2030,6 +2030,21 @@
       ]
     },
     {
+      "test": "tools/tests/menu_nav_rail_fold_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
       "test": "tools/tests/menu_looks_smoke.lua",
       "phase": "menu",
       "clients": [

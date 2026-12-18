@@ -170,8 +170,9 @@ local function GlassVariants(rows)
     end
     return out
 end
--- Version 2 adds distinct Suite symbols in rows 3 and 4 (128 px per cell).
-T.navIconAtlasVersion = 2
+-- Version 2 adds distinct Suite symbols in rows 3 and 4 (128 px per cell). Version 3 adds the rail's menu
+-- button and own symbols for pages that shared one (Tooltips, Macros, Dev Mode): cells 7 2, 7 4, 0 5, 1 5.
+T.navIconAtlasVersion = 3
 T.navIconGrid = NavIconGrid [[
 home 0 0
 frame_defaults 7 0
@@ -199,13 +200,14 @@ icon_skins 5 4
 classpower 0 2
 gameplay 7 1
 groupframes 1 2
-gf_layout 2 2
+gf_layout 1 2
 gf_bars 3 2
 gf_auras 3 1
 gf_indicators 6 1
 gf_priority 1 2
 modules 4 2
 profiles 5 2
+nav_menu 1 5
 ]]
 T.navIconColors = NavIconColors [[
 home=0.231,0.510,0.965
@@ -217,7 +219,7 @@ classpower=0.659,0.706,0.780
 gameplay=0.659,0.706,0.780
 groupframes gf_layout gf_bars gf_auras gf_indicators gf_priority=0.659,0.706,0.780
 modules=0.231,0.510,0.965
-profiles=0.659,0.706,0.780
+profiles nav_menu=0.659,0.706,0.780
 ]]
 -- Glass material layers, painted back-to-front by `T.ApplyGlass`.
 -- `grain` and `glow` were removed deliberately: both sat at 0.008-0.014 alpha

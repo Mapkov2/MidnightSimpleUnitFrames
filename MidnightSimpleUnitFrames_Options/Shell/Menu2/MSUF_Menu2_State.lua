@@ -40,6 +40,8 @@ local MENU_STATE_SCALAR_DEFAULTS = {
     dashboardRecoveryOpen = false,
     dashboardScalingOpen = false,
     fixedPreviewExpanded = "auto",
+    -- auto folds the rail to icons in a narrow window; mini or full is the player's choice from its menu button.
+    navRail = "auto",
     lastPandemicMode = "PULSE",
 }
 -- The group preview shows every active status icon: the editor has no Show all / Preview current choice. It is not a saved state any

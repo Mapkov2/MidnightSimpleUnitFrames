@@ -97,6 +97,10 @@ local MENU_SCALE_MIN = MENU_SCALE_REFERENCE * (MENU_SCALE_MIN_PERCENT / 100)
 local MENU_SCALE_MAX = MENU_SCALE_REFERENCE * (MENU_SCALE_MAX_PERCENT / 100)
 local WINDOW_W, WINDOW_H = DEFAULT_WINDOW_W, DEFAULT_WINDOW_H
 local NAV_W = 200
+-- The rail folds to its icons. Below NAV_MINI_BELOW the full rail pushes the unit editor off its widest column
+-- step (list 240, inspector 432, preview 600 + the page margins), so the "auto" rail folds there.
+local NAV_MINI_W, NAV_MINI_BELOW = 48, 1580
+local navW = NAV_W
 -- Gap the content frame leaves at the window bottom; the menu-scale control and
 -- the support-link strip both live in it and share its center line.
 local WINDOW_FOOTER_H = 30
@@ -184,18 +188,41 @@ local function ApplyWindowResizeBounds(frame)
         if frame.SetMaxResize then frame:SetMaxResize(maxW, maxH) end
     end
 end
+local function NavRailWidth(windowW)
+    local mode = M.navRail
+    if mode == "mini" or (mode ~= "full" and windowW < NAV_MINI_BELOW) then return NAV_MINI_W end
+    return NAV_W
+end
 local function SetWindowMetrics(width, height)
     WINDOW_W, WINDOW_H = ClampWindowDims(width, height)
-    CONTENT_W = math.max(420, WINDOW_W - NAV_W - 32)
+    navW = NavRailWidth(WINDOW_W)
+    CONTENT_W = math.max(420, WINDOW_W - navW - 32)
     CONTENT_H = math.max(320, WINDOW_H - 74 - HISTORY_STRIP_H - HISTORY_STRIP_GAP)
+    if M.ApplyNavRailWidth then M.ApplyNavRailWidth(navW) end
 end
 function M.GetContentMetrics()
     return CONTENT_W, CONTENT_H
+end
+function M.GetNavRailWidth()
+    return navW
 end
 local function RefreshWindowMetrics(frame)
     local width = (frame and frame.GetWidth and frame:GetWidth()) or WINDOW_W
     local height = (frame and frame.GetHeight and frame:GetHeight()) or WINDOW_H
     SetWindowMetrics(width, height)
+end
+-- The rail's menu button. A choice that matches what this window width does on its own goes back to "auto",
+-- so a later resize folds or opens the rail again.
+function M.ToggleNavRail()
+    local mini = navW ~= NAV_MINI_W
+    M.PersistMenuStateValue("navRail", mini == (WINDOW_W < NAV_MINI_BELOW) and "auto" or mini and "mini" or "full")
+    -- The page area changes width as in a resize, so the page reflows the same way.
+    local frame = M.frame
+    if frame and frame:IsShown() and RebuildActivePageForResize then
+        RebuildActivePageForResize(frame)
+    else
+        RefreshWindowMetrics(frame)
+    end
 end
 local function ClampWindowSize(frame, width, height)
     if not frame then return end

@@ -54,7 +54,12 @@ function T.AttachNavIcon(btn, navKey, isChild, visible)
     end
     icon:ClearAllPoints()
     icon:SetSize(NAV_ICON_SIZE, NAV_ICON_SIZE)
-    icon:SetPoint("LEFT", btn, "LEFT", NAV_ICON_LEFT, 0)
+    -- An icon-only rail button (the folded rail, its menu button) centers the icon.
+    if btn._msuf2NavIconCentered then
+        icon:SetPoint("CENTER", btn, "CENTER", 0, 0)
+    else
+        icon:SetPoint("LEFT", btn, "LEFT", NAV_ICON_LEFT, 0)
+    end
     local col, row = grid[1], grid[2]
     if icon.SetTexCoord then icon:SetTexCoord(col / 8, (col + 1) / 8, row / 8, (row + 1) / 8) end
     btn._msuf2NavIconColor = color
@@ -140,6 +145,10 @@ local function LayoutNavPillArt(btn, art)
     if not art then return end
     for i = 1, #NAV_PILL_LAYERS do LayoutNavPillTexture(btn, art[NAV_PILL_LAYERS[i][1]]) end
 end
+-- The art has a fixed size, so it follows the button (and the sliding selection) when the rail folds.
+local function RelayoutNavPillArt(btn)
+    LayoutNavPillArt(btn, btn._msuf2NavPillArt)
+end
 local function EnsureNavPillArt(btn)
     if not (btn and btn.CreateTexture) then return nil end
     if btn._msuf2NavPillArt then return btn._msuf2NavPillArt end
@@ -155,6 +164,7 @@ local function EnsureNavPillArt(btn)
     end
     LayoutNavPillArt(btn, art)
     btn._msuf2NavPillArt = art
+    btn:HookScript("OnSizeChanged", RelayoutNavPillArt)
     return art
 end
 local function StopNavPillGlowPulse(art)
