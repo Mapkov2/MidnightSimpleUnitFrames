@@ -577,6 +577,23 @@ local function EntryHeight(ui, hit, width)
     end
     return height
 end
+-- A part row's hover shows its part in the preview through the adapter's optional Hover (none: no hover). Leaving
+-- clears the part it showed, even when the pooled row holds another part by then.
+local function HoverRow(row)
+    local ui, hit = row.ui, row.hit
+    local hover = hit and hit.part and not hit.heading and not hit.foldKey and ui.mod.adapter.Hover
+    if not hover then return end
+    -- From the inspector the preview highlight is hidden; the list is not the inspector.
+    if ui._msuf2OnPartSelected then ui._msuf2OnPartSelected() end
+    row._msuf2HoverPart = hit.part
+    hover(ui, hit.part, true)
+end
+local function LeaveRow(row)
+    local part = row._msuf2HoverPart
+    if not part then return end
+    row._msuf2HoverPart = nil
+    row.ui.mod.adapter.Hover(row.ui, part, false)
+end
 local function MakeRow(ui, parent)
     local row = Pixel(CreateFrame("Button", nil, parent))
     row:SetHeight(LIST_ROW)
@@ -586,6 +603,8 @@ local function MakeRow(ui, parent)
     row._msuf2Label:SetPoint("LEFT", row, "LEFT", 8, 0)
     row._msuf2Label:SetWordWrap(true)
     row:SetScript("OnClick", OpenHit)
+    row:HookScript("OnEnter", HoverRow)
+    row:HookScript("OnLeave", LeaveRow)
     row.selected = row:CreateTexture(nil, "BACKGROUND")
     row.selected:SetAllPoints(row)
     local hover = row:CreateTexture(nil, "HIGHLIGHT")

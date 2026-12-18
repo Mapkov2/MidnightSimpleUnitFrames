@@ -866,3 +866,41 @@ function EditorPreview.SelectPart(tab, part, setting, refreshFollows)
     end
     SelectRegion(box, part, refreshFollows)
 end
+
+-- The handle SelectPart would pick, without picking it.
+local function PartHandle(box, tab, part)
+    local group = box._handles ~= nil
+    local routes = (group and Routes.group or Routes.unit)[tab]
+    if not routes then return nil end
+    if Matches(tab, part, box._selectedHandle) then return box._selectedHandle end
+    for _, route in ipairs(routes) do
+        if route[3] == part and route[4] ~= "" then
+            local handle = FindHandle(box, group, route[4])
+            if Matches(tab, part, handle) then return handle end
+        end
+    end
+    for _, handle in ipairs((group and box._handleList or box.handles) or {}) do
+        if Matches(tab, part, handle) then return handle end
+    end
+end
+
+-- A part row's hover gives the part's handle the look the pointer gives it in the preview. Nothing is selected or
+-- zoomed; a part drawn as a region (Health, Whole frame) has no handle and shows nothing.
+local hoverHandle, hoverBox
+-- Gives handle (nil: none) that look, taking it from the handle the list lit before.
+function EditorPreview.HoverHandle(box, handle)
+    local before, beforeBox = hoverHandle, hoverBox
+    if before then before._hovering, hoverHandle, hoverBox = nil, nil, nil end
+    if handle and box and not handle._hovering then
+        handle._hovering, hoverHandle, hoverBox = true, handle, box
+        if box._msuf2RefreshSelectionVisuals then box._msuf2RefreshSelectionVisuals() end
+    end
+    if beforeBox and beforeBox ~= hoverBox and beforeBox._msuf2RefreshSelectionVisuals then
+        beforeBox._msuf2RefreshSelectionVisuals()
+    end
+end
+function EditorPreview.HoverPart(tab, part, entering)
+    local box = owner or MSUF.UFPreview.active
+    local shown = entering and box and EditorPreview.Shown(box)
+    EditorPreview.HoverHandle(box, shown and PartHandle(box, tab, part) or nil)
+end

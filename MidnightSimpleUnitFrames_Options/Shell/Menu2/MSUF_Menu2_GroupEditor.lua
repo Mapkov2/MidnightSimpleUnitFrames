@@ -1020,6 +1020,19 @@ function adapter.SyncSample(ui, part)
     M.EditorPreview.SyncSampleLayers(box, part.key)
 end
 
+-- The preview handle of a part with a lane or status of its own (Buffs, Debuffs, status icons, Group Number).
+local function LaneKey(part)
+    local status = part.presence and part.presence.status
+    return status and "status_" .. status.value or part.key == "Group Number" and "status_showGroupNumber"
+        or part.lane == "externals" and "external" or part.lane
+end
+function adapter.Hover(ui, part, entering)
+    local box = ui.groupBox
+    local handle = entering and box and M.EditorPreview.Shown(box) and box._handles[LaneKey(part) or ""]
+    if handle and handle:IsShown() and handle._msufPlaced ~= false then return M.EditorPreview.HoverHandle(box, handle) end
+    if part.key then M.EditorPreview.HoverPart(ui.scope, part.key, entering) end
+end
+
 function adapter.Select(ui, part)
     if ui.scope == "priority" then return ShowPreview(ui) end
     if part.companion then return ShowCompanion(ui, part.companion, part.owner) end
@@ -1032,9 +1045,7 @@ function adapter.Select(ui, part)
     -- before, and the selection the list tool left held (SuspendSelection), unless it is that element's own part (Back from the tool).
     M.EditorPreview.ClearMark(box)
     adapter.SyncSample(ui, part)
-    local status = part.presence and part.presence.status
-    local key = status and "status_" .. status.value or part.key == "Group Number" and "status_showGroupNumber"
-        or part.lane == "externals" and "external" or part.lane
+    local key = LaneKey(part)
     if box._msufGFSuspendedSelectionKey ~= key then box._msufGFSuspendedSelectionKey = nil end
     if not M.EditorPreview.Shown(box) or M.IsConfigCombatLocked() then return end
     box._msuf2SelectionBar.inspectedStatus = nil

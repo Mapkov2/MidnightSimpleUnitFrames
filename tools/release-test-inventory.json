@@ -2045,6 +2045,21 @@
       ]
     },
     {
+      "test": "tools/tests/menu_editor_hover_link_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
       "test": "tools/tests/menu_looks_smoke.lua",
       "phase": "menu",
       "clients": [

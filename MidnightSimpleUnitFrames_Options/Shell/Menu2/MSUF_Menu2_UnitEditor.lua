@@ -636,6 +636,9 @@ function adapter.Select(ui, part)
     -- The select that came with a new scope ends here, whichever way PickPart left (an aura list, All frames, a status icon).
     if ui.unitBox then ui.unitBox._msuf2NoZoom = nil end
 end
+function adapter.Hover(ui, part, entering)
+    if part.key then M.EditorPreview.HoverPart(ui.scope, part.key, entering) end
+end
 local inspectorTools = {
     Opacity = { "health", "resource" },
     Castbar = { "general", "surface" }, ["Castbar icon"] = { "icon" }, ["Castbar text"] = { "spell" },

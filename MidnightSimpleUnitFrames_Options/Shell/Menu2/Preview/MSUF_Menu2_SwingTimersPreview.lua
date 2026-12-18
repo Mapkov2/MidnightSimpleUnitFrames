@@ -21,6 +21,8 @@ local LAYERS = {
     { key = "guides", label = "Guides", color = { 0.42, 0.72, 1.00 } },
 }
 local CUE = { key = "cue", label = "Next swing", setting = "nextSwingCue" }
+-- The element a part row's hover outlines (ui.HoverPart); the border target's guide is the whole bar.
+local PART_LAYER = { ["Whole bar"] = "border", Bar = "bar", Time = "time", ["Next swing"] = "cue" }
 local RANGE = { label = "Out of range", setting = "reachOpacity" }
 local BORDERS = { "TOP", "BOTTOM", "LEFT", "RIGHT" }
 
@@ -464,6 +466,13 @@ function Preview.Build(editor, parent, fields, labels, reset)
     ui.pick = { host = canvas, handles = {}, pickScope = function() return ui.selected end,
         pickFocus = function(hit) SetHover(ui, canvas, hit) end }
     function ui.Paint(showing) Paint(ui, showing) end
+    -- The list's hover takes the pointer's guide with ui as its source, so leaving clears only its own.
+    function ui.HoverPart(partKey, entering)
+        local key = entering and PART_LAYER[partKey]
+        local target = key and HoverLayerTarget(ui, key)
+        if target then SetHover(ui, ui, target)
+        elseif ui.hoverSource == ui then SetHover(ui) end
+    end
     function ui.ShowScene(scene, id)
         if id then
             for _, attack in ipairs(attacks) do if attack.id == tonumber(id) then ui.attack = attack end end

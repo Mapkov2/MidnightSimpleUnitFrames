@@ -512,6 +512,9 @@ function adapter.Select(ui, part)
     elseif part.key == "Out of range" then ui.preview.ShowScene("Out of range")
     else ui.preview.Paint() end
 end
+function adapter.Hover(ui, part, entering)
+    if ui.preview then ui.preview.HoverPart(part.key, entering) end
+end
 
 local function Legacy(ui, section)
     if section == "swing_module" then return ui.scope, "Whole bar" end
