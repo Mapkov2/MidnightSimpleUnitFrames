@@ -250,9 +250,9 @@ local TOGGLE_LABEL_HOOKS = {
         RefreshToggleControl(btn)
     end,
 }
-local SWITCH_BG_ON = { 0.020, 0.090, 0.135, 0.96 }
+local SWITCH_BG_ON = { 0.080, 0.280, 0.420, 0.96 }
 local SWITCH_BG_OFF = { 0.014, 0.022, 0.048, 0.96 }
-local SWITCH_EDGE_ON = { 0.160, 0.560, 0.760, 0.86 }
+local SWITCH_EDGE_ON = { 0.230, 0.650, 0.880, 0.92 }
 local SWITCH_EDGE_OFF = { 0.095, 0.145, 0.255, 0.82 }
 local SWITCH_KNOB_ON = { 0.380, 0.760, 0.900, 1.00 }
 local SWITCH_KNOB_OFF = { 0.680, 0.760, 0.940, 1.00 }

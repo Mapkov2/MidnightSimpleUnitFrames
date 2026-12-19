@@ -79,7 +79,7 @@ local tokens = {
     coreShadow = "background", coreInk = "ink", coreSurface = "surface", coreRaised = "raised", coreRim = "rim",
     coreBlue = "blue", coreGlow = "accent", coreHot = "accentBright", accent = "accent", accent2 = "accentAlt",
     text = "text", title = "title", muted = "muted", searchPlaceholder = "muted", dim = "dim", disabled = "disabled",
-    checkActive = "active", checkActiveEdge = "checkmark", checkInactive = "input", checkInactiveEdge = "borderSoft",
+    checkActive = "active", checkActiveEdge = "checkmark", checkInactive = "input", checkInactiveEdge = "buttonBorder",
     pillBase = "buttonFill", pillBaseSolid = "buttonFill", pillHover = "hover", pillActive = "active",
     pillEdge = "buttonBorder", pillEdgeButton = "buttonBorder", pillEdgeHover = "accentBright", pillEdgeActive = "accent",
     pillText = "text", pillTextActive = "title", navPillBase = "ink", navPillBaseSolid = "background",

@@ -24,7 +24,7 @@ local MENU_STATE_SCALAR_DEFAULTS = {
     auraStyleGFLane = "debuff",
     auraStyleContainer = "debuff",
     auraAppearanceContainer = "debuff",
-    previewBackground = MSUF.Client.IsRetail == true and "silvermoon" or "studio",
+    previewBackground = MSUF.Client.IsRetail == true and "dark_stone" or "studio",
     previewBackgroundCustomR = 0.08,
     previewBackgroundCustomG = 0.12,
     previewBackgroundCustomB = 0.18,

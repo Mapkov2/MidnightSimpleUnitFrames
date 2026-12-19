@@ -322,7 +322,8 @@ do
         selection.seeded = true
         return true
     end
-    local FOREGROUND_KEYS = { "_msuf2Label", "_msuf2NavIcon", "_msuf2NavArrow", "_msuf2NavOffBadge", "_msuf2NavTitleText" }
+    local FOREGROUND_KEYS = { "_msuf2Label", "_msuf2NavIcon", "_msuf2NavArrow", "_msuf2NavOffBadge", "_msuf2NavTitleText",
+        "_msuf2TabChevron" }
     local SURFACE_KEYS = { "_msuf2NavItem", "_msuf2NavPillVisualWidth", "_msuf2SegmentChoice", "_msuf2SolidPill",
         "_msuf2Picture", "_msuf2Danger", "_msuf2Primary", "_msuf2Success", "_msuf2TopBg", "_msuf2TopBorder", "_msuf2TopText",
         "_msuf2TopHoverBg", "_msuf2TopHoverBorder", "_msuf2TopActiveBg", "_msuf2TopActiveBorder", "_msuf2TopActiveText" }
@@ -495,6 +496,7 @@ do
         if snap or T.ReducedMotionEnabled() or not driver:IsVisible() then
             SettleMotion(driver)
         else
+            PaintMotion(driver)
             driver:SetScript("OnUpdate", StepMotion)
         end
     end

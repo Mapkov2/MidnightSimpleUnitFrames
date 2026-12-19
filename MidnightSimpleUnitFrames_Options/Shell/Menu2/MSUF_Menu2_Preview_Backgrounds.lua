@@ -8,7 +8,7 @@ local FlatBackdrop = H._Shared.FlatBackdrop
 
 local PREVIEW_BACKGROUND_MEDIA = "Interface\\AddOns\\MidnightSimpleUnitFrames_Options\\Media\\PreviewBackgrounds\\"
 
-local PREVIEW_BACKGROUND_DEFAULT = MSUF.Client.IsRetail == true and "silvermoon" or "studio"
+local PREVIEW_BACKGROUND_DEFAULT = MSUF.Client.IsRetail == true and "dark_stone" or "studio"
 local PREVIEW_BACKGROUND_ASPECT = 2
 local PREVIEW_BACKGROUND_CLEAR = { 0, 0, 0, 0 }
 local PREVIEW_BACKGROUND_CUSTOM_DEFAULT = { 0.08, 0.12, 0.18, 1 }

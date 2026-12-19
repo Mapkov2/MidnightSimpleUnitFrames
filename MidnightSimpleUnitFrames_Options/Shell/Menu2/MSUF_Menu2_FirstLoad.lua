@@ -411,31 +411,31 @@ local function BuildUnitFrameSetup(ctx)
     local hint = Text(scene, T, "GameFontHighlightSmall", "Presets and new colors are saved in a new profile.",
         T.colors.muted, "TOPLEFT", 20, y, width - 40, "LEFT")
     y = y - max(22, hint:GetStringHeight() or 22) - 12
-    local buttonWidth = min(225, floor((width - 50) / 2))
+    local innerWidth = width - 40
+    local halfWidth = floor((innerWidth - 10) / 2)
     local settings = CreateFooterButton(scene, T, "Open full settings", "TOPLEFT", 20 - width / 2, y,
-        buttonWidth * 2 + 10, LeaveUnitFrameSetup, "setup_leave")
+        innerWidth, LeaveUnitFrameSetup, "setup_leave")
     settings:SetHeight(T.controlHeights.buttonHero)
     settings._msuf2HeightRole = "buttonHero"
-    CreateFooterButton(scene, T, "Wago Profiles", "TOPLEFT", 20 - width / 2, y - 40, buttonWidth,
+    CreateFooterButton(scene, T, "Wago Profiles", "TOPLEFT", 20 - width / 2, y - 40, halfWidth,
         BrowseSetupProfiles, "setup_wago")
-    CreateFooterButton(scene, T, "Import a profile", "TOPLEFT", 30 - width / 2 + buttonWidth, y - 40, buttonWidth,
+    CreateFooterButton(scene, T, "Import a profile", "TOPLEFT", 30 - width / 2 + halfWidth, y - 40, innerWidth - halfWidth - 10,
         OpenProfileImport, "setup_import")
-    local actionWidth = min(270, width - 40)
-    local top, primary = y - 78
+    local top, primary = y - 80
     local withPreview = withSuite and MSUF.SuiteLink.CanPreviewSetup()
     if withPreview then
-        primary = CreateFooterButton(scene, T, "Preview a complete layout", "TOPRIGHT", width / 2 - 20,
-            top, actionWidth, function() PreviewFullLayout(choices) end, "setup_full_layout")
+        primary = CreateFooterButton(scene, T, "Preview a complete layout", "TOPLEFT", 20 - width / 2,
+            top, innerWidth, function() PreviewFullLayout(choices) end, "setup_full_layout")
         primary:SetHeight(T.controlHeights.buttonHero)
         primary._msuf2HeightRole = "buttonHero"
         top = top - 40
     end
     local nextButton = CreateFooterButton(scene, T, withSuite and "Continue with these frames" or "Apply and reload",
-        "TOPRIGHT", width / 2 - 20, top, actionWidth, function() ContinueUnitFrameSetup(choices, withSuite) end, "setup_continue")
+        "TOPLEFT", 20 - width / 2, top, innerWidth, function() ContinueUnitFrameSetup(choices, withSuite) end, "setup_continue")
     nextButton:SetHeight(T.controlHeights.buttonHero)
     nextButton._msuf2HeightRole = "buttonHero"
     if T.ApplyNeonEdge then T.ApplyNeonEdge(primary or nextButton, "ambient", { variant = "card" }) end
-    local height = -y + (withPreview and 168 or 128)
+    local height = -y + (withPreview and 172 or 132)
     scene:SetHeight(height)
     ctx:SetContentHeight(height + 36)
     return true

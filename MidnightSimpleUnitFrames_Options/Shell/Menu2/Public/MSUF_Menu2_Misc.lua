@@ -472,7 +472,9 @@ function MiscSection.MenuAccent(s)
     end
     M.TrackRefresh(ctx, RefreshAccentSwatchEnabled)
     HelpText(ctx, menuBehavior, "menu2.opt_misc.menuBehavior.accentHelp", hasAppearancePresets
-        and "Background opacity changes the MSUF Forever background only; text stays fully opaque."
+        and (MSUF.Client.IsForever
+            and "Background opacity changes the MSUF Forever background only; text stays fully opaque."
+            or "Background opacity changes the menu background only; text stays fully opaque.")
         or "Midnight keeps the stock blue accent. Class color follows this character; the accent applies after a UI reload.",
         30, hasAppearancePresets and -484 or -364, menuBehaviorW - 70)
     if hasAppearancePresets then

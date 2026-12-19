@@ -384,6 +384,13 @@ local function UpdateLayoutGrid(ui)
         grid = CreateFrame("Frame", nil, stage)
         grid:SetPoint("BOTTOMLEFT", stage, "BOTTOMLEFT", 12, 12)
         grid.cells, box.layoutGrid = {}, grid
+        local pad = grid:CreateTexture(nil, "BACKGROUND")
+        pad:SetPoint("TOPLEFT", grid, "TOPLEFT", -4, 4)
+        pad:SetPoint("BOTTOMRIGHT", grid, "BOTTOMRIGHT", 4, -4)
+        pad:SetColorTexture(0.03, 0.04, 0.06, 0.78)
+        local caption = M.Theme.Font(grid, "GameFontDisableSmall", M.Tr("Layout"), M.Theme.colors.text, "caption")
+        caption:SetPoint("BOTTOMLEFT", grid, "TOPLEFT", 0, 5)
+        grid.caption = caption
     end
     local layout = gf.PreviewLayout
     local conf = gf.GetConf(kind)

@@ -223,6 +223,30 @@ selection.driver.art:SetFrameLevel(42)
 M.Widgets.RefreshSelectionMotion(selector, true)
 Check(host:GetFrameLevel() > selection.driver.art:GetFrameLevel(),
     "the selected tab's label (level " .. host:GetFrameLevel() .. ") sits under its fill (level " .. selection.driver.art:GetFrameLevel() .. ")")
+-- Editor scope tabs share the rounded ScopeOverrideBar pill fill (no square picture ring), keep
+-- their dropdown chevron in the foreground host, and paint carried motion on frame 0 without flashing.
+Check(not tab._msuf2Picture, "the head tab opted into the square picture selection ring")
+Check(not (selection.driver.art._msuf2Ring and selection.driver.art._msuf2Ring:IsShown()),
+    "the head tab's moving fill drew a square picture ring over the rounded pill")
+local chevronTab = selector.buttons[#selector.buttons]
+if chevronTab and chevronTab._msuf2TabChevron then
+    Check(chevronTab._msuf2TabChevron:GetParent() == chevronTab._msuf2MotionForeground,
+        "the dropdown chevron sits under the moving tab fill")
+end
+local prevReduced = T.ReducedMotionEnabled
+T.ReducedMotionEnabled = function() return false end
+local allWidth = selection.driver.art:GetWidth()
+World.FireScript(selector.buttons[3], "OnClick", "LeftButton")
+local ufSelector = M.cache.uf_editor.editorUI.selector
+local ufSelection = Check(ufSelector.buttons[3]._msuf2SelectionMotion, "the unit editor head tab has no selection fill")
+local ufDriver = Check(ufSelection.driver, "the unit editor head tab has no selection driver")
+Check(not ufSelector.buttons[3]._msuf2Picture and not (ufDriver.art._msuf2Ring and ufDriver.art._msuf2Ring:IsShown()),
+    "the unit editor head tab drew a square picture ring over the rounded pill")
+Check(ufDriver:GetScript("OnUpdate") ~= nil, "switching from All frames to Target did not animate")
+Check(math.abs(ufDriver.art:GetWidth() - allWidth) < 0.01,
+    ("carried tab motion started at width %.1f instead of %.1f on frame 0"):format(ufDriver.art:GetWidth(), allWidth))
+T.ReducedMotionEnabled = prevReduced
+T.StopAllMenuAnimations()
 
 -- Closed-window skin refresh deferral (S2): per-root buckets defer closed windows
 -- independently (even while another window or loose text is visible), flush text

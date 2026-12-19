@@ -50,10 +50,8 @@ function Shared.RememberMode(mode)
 end
 function Shared.BindTab(selector, i, selectTab)
     local tab, entry = selector.buttons[i], selector.values[i]
-    tab._msuf2Picture = true
-    if tab._msuf2Active then tab:SetActive(true) end
     if entry.choices and not tab._msuf2TabChevron then
-        local chevron = tab:CreateTexture(nil, "OVERLAY")
+        local chevron = (tab._msuf2MotionForeground or tab):CreateTexture(nil, "OVERLAY")
         chevron:SetTexture(M.Theme.media.dropdownChevron)
         chevron:SetSize(12, 12)
         chevron:SetPoint("CENTER", tab, "CENTER", 0, 0)

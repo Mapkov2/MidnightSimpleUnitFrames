@@ -27,13 +27,13 @@ local RING_RADIUS = 66
 local RING_SEGMENTS = 88
 local RING_SEGMENT_W = 6.4
 local RING_SEGMENT_H = 2.0
-local FADE_IN_DUR = 0.38
-local WAKE_START = 0.28
-local WAKE_DUR = 0.84
-local RING_START = 0.42
-local RING_DUR = 1.62
-local HOLD_DUR = 0.34
-local FADE_OUT_DUR = 0.46
+local FADE_IN_DUR = 0.16
+local WAKE_START = 0.12
+local WAKE_DUR = 0.36
+local RING_START = 0.16
+local RING_DUR = 0.56
+local HOLD_DUR = 0.12
+local FADE_OUT_DUR = 0.24
 local TOTAL_DUR = RING_START + RING_DUR + HOLD_DUR + FADE_OUT_DUR
 
 local function Clamp01(v)

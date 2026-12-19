@@ -409,10 +409,10 @@ local function ListSwitchColors(on, enabled)
         local bg = T.colors.checkInactive or LIST_SWITCH_BG_OFF
         local br = T.colors.checkInactiveEdge or LIST_SWITCH_EDGE_OFF
         LIST_SKIN_BG_OFF[1], LIST_SKIN_BG_OFF[2], LIST_SKIN_BG_OFF[3], LIST_SKIN_BG_OFF[4] =
-            math.max(bg[1] or 0, 0.09), math.max(bg[2] or 0, 0.10), math.max(bg[3] or 0, 0.12), math.max(bg[4] or 1, 0.92)
+            math.min(bg[1] or 0, 0.055), math.min(bg[2] or 0, 0.062), math.min(bg[3] or 0, 0.075), math.max(bg[4] or 1, 0.95)
         LIST_SKIN_EDGE_OFF[1], LIST_SKIN_EDGE_OFF[2], LIST_SKIN_EDGE_OFF[3], LIST_SKIN_EDGE_OFF[4] =
-            math.max(br[1] or 0, 0.28), math.max(br[2] or 0, 0.30), math.max(br[3] or 0, 0.34), math.max(br[4] or 1, 0.88)
-        return LIST_SKIN_BG_OFF, LIST_SKIN_EDGE_OFF, T.colors.muted or LIST_SWITCH_KNOB_OFF
+            math.max(br[1] or 0, 0.24), math.max(br[2] or 0, 0.26), math.max(br[3] or 0, 0.30), math.max(br[4] or 1, 0.82)
+        return LIST_SKIN_BG_OFF, LIST_SKIN_EDGE_OFF, T.colors.dim or T.colors.muted or LIST_SWITCH_KNOB_OFF
     end
     if not on then return LIST_SWITCH_BG_OFF, LIST_SWITCH_EDGE_OFF, LIST_SWITCH_KNOB_OFF end
     if T.MenuAccentActive and T.MenuAccentActive() then
