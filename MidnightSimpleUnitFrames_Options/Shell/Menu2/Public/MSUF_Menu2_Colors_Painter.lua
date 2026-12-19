@@ -451,6 +451,7 @@ local function ReleaseClickTargets(targets)
         target:Hide()
         target._paintSpec = nil
         target._paintPicker, target._paintOpen, target._paintAnchor = nil, nil, nil
+        target._panDelegate, target._paintRightClick = nil, nil
         clickTargetPool[#clickTargetPool + 1] = target
     end
 end
@@ -532,6 +533,42 @@ local function PaintClick(button)
     Open(first)
 end
 
+local CLICK_TARGET_TOOLTIP_OPTS = { owner = "ANCHOR_CURSOR" }
+local CLICK_TARGET_SCRIPTS = {
+    OnHide = function(self)
+        if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end,
+    OnMouseWheel = function(self, delta)
+        -- Paint hit targets cover the native preview canvas. Delegate first so
+        -- Ctrl+wheel retains preview zoom; the canvas routes a plain tick to the
+        -- page scroller itself. A non-preview target falls back centrally.
+        local delegate = self._panDelegate
+        if delegate and delegate("OnMouseWheel", delta) then return end
+        if type(M.ForwardMenuScrollWheel) == "function" then M.ForwardMenuScrollWheel(delta) end
+    end,
+    OnMouseDown = function(self, mouseButton)
+        local delegate = self._panDelegate
+        if not delegate then return end
+        if (mouseButton == "LeftButton" and IsControlKeyDown and IsControlKeyDown())
+            or mouseButton == "MiddleButton" then
+            delegate("OnMouseDown", mouseButton)
+        end
+    end,
+    OnMouseUp = function(self, mouseButton)
+        local delegate = self._panDelegate
+        if delegate then delegate("OnMouseUp", mouseButton) end
+    end,
+    OnClick = function(self, mouseButton)
+        if mouseButton == "LeftButton" and IsControlKeyDown and IsControlKeyDown() then return end
+        local onRightClick = self._paintRightClick
+        if mouseButton == "RightButton" and onRightClick then
+            onRightClick(self)
+            return
+        end
+        PaintClick(self)
+    end,
+}
+
 local function AddClickTarget(host, anchor, onClick, onRightClick, label, priority, panDelegate, tooltipText, levelAnchor)
     if not (host and anchor and type(onClick) == "function") then return nil end
     local button = table.remove(clickTargetPool)
@@ -561,49 +598,25 @@ local function AddClickTarget(host, anchor, onClick, onRightClick, label, priori
     end
     if not button._msuf2ClickTargetWired then
         button._msuf2ClickTargetWired = true
-        button:SetScript("OnHide", function(self)
-            if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
-        end)
+        button:EnableMouseWheel(true)
+        if button.SetPropagateMouseWheel then button:SetPropagateMouseWheel(false) end
+        button:SetScript("OnHide", CLICK_TARGET_SCRIPTS.OnHide)
+        button:SetScript("OnMouseWheel", CLICK_TARGET_SCRIPTS.OnMouseWheel)
+        button:SetScript("OnMouseDown", CLICK_TARGET_SCRIPTS.OnMouseDown)
+        button:SetScript("OnMouseUp", CLICK_TARGET_SCRIPTS.OnMouseUp)
+        button:SetScript("OnClick", CLICK_TARGET_SCRIPTS.OnClick)
         local hover = PixelLayoutRegion(button:CreateTexture(nil, "HIGHLIGHT"))
         hover:SetAllPoints()
         hover:SetColorTexture(0.18, 0.66, 1, 0.18)
     end
-    button:EnableMouseWheel(true)
-    if button.SetPropagateMouseWheel then button:SetPropagateMouseWheel(false) end
-    button:SetScript("OnMouseWheel", function(_, delta)
-        -- Paint hit targets cover the native preview canvas. Delegate first so
-        -- Ctrl+wheel retains preview zoom; the canvas routes a plain tick to the
-        -- page scroller itself. A non-preview target falls back centrally.
-        if type(panDelegate) == "function" and panDelegate("OnMouseWheel", delta) then return end
-        if type(M.ForwardMenuScrollWheel) == "function" then M.ForwardMenuScrollWheel(delta) end
-    end)
     if M.AddTooltip then
         M.AddTooltip(button, label,
             tooltipText or Tr("Click to edit these colors. Right-click opens the matching section below."),
-            { owner = "ANCHOR_CURSOR" })
+            CLICK_TARGET_TOOLTIP_OPTS)
     end
-    -- Ctrl+drag (and middle-drag) over a click target must pan the preview
-    -- canvas underneath instead of opening the paint picker.
-    if type(panDelegate) == "function" then
-        button:SetScript("OnMouseDown", function(_, mouseButton)
-            if (mouseButton == "LeftButton" and IsControlKeyDown and IsControlKeyDown())
-                or mouseButton == "MiddleButton" then
-                panDelegate("OnMouseDown", mouseButton)
-            end
-        end)
-        button:SetScript("OnMouseUp", function(_, mouseButton)
-            panDelegate("OnMouseUp", mouseButton)
-        end)
-    end
+    button._panDelegate = type(panDelegate) == "function" and panDelegate or nil
+    button._paintRightClick = type(onRightClick) == "function" and onRightClick or nil
     button._paintOpen, button._paintAnchor, button._label, button.part = onClick, anchor, label, label
-    button:SetScript("OnClick", function(self, mouseButton)
-        if mouseButton == "LeftButton" and IsControlKeyDown and IsControlKeyDown() then return end
-        if mouseButton == "RightButton" and type(onRightClick) == "function" then
-            onRightClick(self)
-            return
-        end
-        PaintClick(self)
-    end)
     return button
 end
 
@@ -1552,9 +1565,18 @@ function PainterBuild.Lifecycle(state)
         QueueVisiblePreviewRefresh("MSUF2_COLOR_PAINTER_REFRESH")
     end)
     EnsurePreviewAttachment()
+    if ctx and ctx.hiddenBuild then
+        if fixedPreview then
+            fixedPreview.onActivate = function() QueueVisiblePreviewRefresh("MSUF2_COLOR_PAINTER_FIXED_SHOW") end
+        end
+        return section
+    end
     if section:IsShown()
         and (not ctx or not ctx.key or not M.activeKey or M.activeKey == ctx.key)
         and (not ctx or not ctx.wrapper or not ctx.wrapper.IsVisible or ctx.wrapper:IsVisible()) then
+        QueueVisiblePreviewRefresh("MSUF2_COLOR_PAINTER_INITIAL")
+    elseif ctx and ctx._msuf2Building and C_Timer and C_Timer.After then
+        -- Wait for OnShow / deferred refresh instead of painting hidden boxes twice during build.
         QueueVisiblePreviewRefresh("MSUF2_COLOR_PAINTER_INITIAL")
     else
         ShowCategory(Current())

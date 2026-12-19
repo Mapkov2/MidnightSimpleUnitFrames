@@ -150,7 +150,7 @@ for _, category in ipairs({ "unit", "cast", "group", "resources", "unit" }) do
     local bars = {}
     for _, target in ipairs(state.clickTargets) do
         local handler = target:GetScript("OnClick")
-        local right = Upvalue(handler, "onRightClick")
+        local right = target._paintRightClick or Upvalue(handler, "onRightClick")
         local spec = Upvalue(right, "spec")
         assert(target.allPoints == spec.anchor, "paint target kept another category's anchor")
         focused, picked = nil, nil
