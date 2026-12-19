@@ -1,5 +1,25 @@
 # Midnight Simple Unit Frames Changelog
 
+## 8.0.0-beta4 - 2026-12-19
+
+Changes since 8.0.0 Beta 3.
+
+### Highlights
+
+- **Multi-select aura groups in Edit Mode.** Hold Shift to select Auras3 preview groups alongside unit frames, move or nudge them together and keep selection highlights in sync.
+<!-- msuf-menu-link: none -->
+- **My dots as its own unit editor part.** Promoted My dots out of Debuffs tabs into a top-level part and gave Alt mana and Extra health their own switches.
+<!-- msuf-menu-link: none -->
+- **Standalone Looks presets.** Unit Frames and Group Frames now expose Modern Dark, Wayfarer, Yulu and Blizzard look presets directly from Core even when MSUF Suite is not loaded.
+<!-- msuf-menu-link: none -->
+
+### Menu, search and fixes
+
+- Fold the navigation rail automatically only below 1044px wide (with a temporary peek toggle below that width) and fix reflow when changing menu scale.
+- Polished editor tab selection motion, dropdown chevron layering, switch contrast, setup button alignment, Group Editor layout grid caption, Edit Mode logo timing and the default Retail preview background.
+- Search now labels quick toggle switches On/Off, ranks internal accordion toggles below real settings and removes duplicate section rows.
+- Updated menu background opacity and My dots translations across all twelve locales.
+
 ## 8.0.0-beta3 - 2026-12-19
 
 Changes since 8.0.0 Beta 1. Restart WoW after updating to load the new artwork.

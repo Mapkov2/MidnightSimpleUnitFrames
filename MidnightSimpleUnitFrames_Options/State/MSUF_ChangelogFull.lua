@@ -8,32 +8,25 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "705F83FD28AB0E6A203F06FE13BA154714B525780C65E9C4921B41B353C52791",
-    currentVersion = "8.0.0-beta3",
+    sourceSha256 = "2AD1F45AD904734BE178D2AF02331AD91F005238C5C2CCC1D979AA7FA38BAEC7",
+    currentVersion = "8.0.0-beta4",
     historyFromVersion = "6.02",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-beta3",
+    rangeLabel = "7.0.51 -> 8.0.0-beta4",
     _hasEntries = true,
 }
 
 local payload = [==[
-E	8.0.0-beta3	2026-12-19	
+E	8.0.0-beta4	2026-12-19	
 S	Highlights
-L	Choose one frame shape. Switch MSUF frames, class resources, castbars and icons together between Square, Rounded and Slanted, with slant strength and rounded icon step controls.
-L	Find and toggle settings faster. Search ranks results by everyday words, folds repeated per-frame entries, switches settings right from the result list and keeps your query while changing pages.
-L	Select multiple movers and previews. Hold Shift to select and adjust multiple Edit Mode movers as well as unit and group editor previews together.
-L	Turn unit or group frames off. Module off switches let you disable Unit Frames or Group Frames cleanly for the session.
-S	All frames, menus and editing
-B	Rebuilt All frames as a ten-step checklist with tiles, symbols and each frame's own values. Moved timer bars to Player > Castbar, keeping them usable while the Player frame is off.
-B	Fold the navigation rail to an icon strip behind a menu button, and light up a part's preview element while hovering its row.
-B	Moved Class resource under Power bar in the unit editor parts list, added color dots on Health bar headings for absorb and prediction colors, and let the Edit Mode Cast button choose either the frame's castbar or the All frames castbar.
-B	Fixed menu scale slider dragging, direct clicks on status tile checkboxes, card color outline gear placement, inspector scroll range, swapped inspector rows and preview drags when changing profiles.
-S	Frames, castbars, colors and WoW Forever
-B	Added Blizzard Absorb and Blizzard Heal Absorb bar textures with Blizzard's shield stripes, plus a color picker for the highlighted last channel tick.
-B	Live frames preview the edited color while the color picker is open.
-B	Fixed Edit Mode leaving frames locked when started from a frame page, castbar shifts when detaching or reattaching near the screen edge, ClassPower preview anchoring, group-page Undo scoping and Warrior Shield Bash rank tracking on WoW Forever.
-S	Performance
-B	Reused compiled frame specs in Looks previews, asked MSUF Suite only for preset keys until a preset is staged, skipped redundant secret-value and unchanged scalar checks, shared Colors click-target scripts and skipped repainting hidden windows.
+L	Multi-select aura groups in Edit Mode. Hold Shift to select Auras3 preview groups alongside unit frames, move or nudge them together and keep selection highlights in sync.
+L	My dots as its own unit editor part. Promoted My dots out of Debuffs tabs into a top-level part and gave Alt mana and Extra health their own switches.
+L	Standalone Looks presets. Unit Frames and Group Frames now expose Modern Dark, Wayfarer, Yulu and Blizzard look presets directly from Core even when MSUF Suite is not loaded.
+S	Menu, search and fixes
+B	Fold the navigation rail automatically only below 1044px wide (with a temporary peek toggle below that width) and fix reflow when changing menu scale.
+B	Polished editor tab selection motion, dropdown chevron layering, switch contrast, setup button alignment, Group Editor layout grid caption, Edit Mode logo timing and the default Retail preview background.
+B	Search now labels quick toggle switches On/Off, ranks internal accordion toggles below real settings and removes duplicate section rows.
+B	Updated menu background opacity and My dots translations across all twelve locales.
 E	7.0.51	2026-11-28	
 S	Fixes
 B	Fixed a thin gap between the health bar texture and the frame outline on rectangular unit frames and in party and raid previews on Retail and WoW Forever.
