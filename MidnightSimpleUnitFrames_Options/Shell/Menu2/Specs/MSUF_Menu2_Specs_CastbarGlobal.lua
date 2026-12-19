@@ -449,9 +449,11 @@ local function RegisterTimers()
                 local key, kind = field[1], field[2]
                 local enabled = TimerGate(Bars, id, field)
                 local reason = TimerReason(field, enabled)
+                -- The timers run without the Player frame (MSUF_TimerBars reads no frame switch): their rows stay live while it is off.
                 Specs.AddRow(CONTROL .. M.NormalizeControlPath("timers." .. id .. "." .. key), function()
                     return { kind = KIND[kind], row = TimerRow(Bars, id, key, kind, RowArgs(kind, field[3], field)),
-                        switch = kind == "switch" or nil, dependents = field.dependents, enabled = enabled, reason = reason }
+                        switch = kind == "switch" or nil, dependents = field.dependents, enabled = enabled, reason = reason,
+                        outsideFrame = true }
                 end)
             end
         end

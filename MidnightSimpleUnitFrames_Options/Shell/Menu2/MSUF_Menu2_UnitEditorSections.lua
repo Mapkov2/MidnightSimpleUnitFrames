@@ -850,7 +850,8 @@ end
 -- Player's timer bars (MSUF_TimerBars): one part per timer this client has, in the Castbar home (UnitEditorHomesData). Its switch is
 -- the timer's Enable, its reset reaches the shared keys (resetScope) and the preview places the bar, its label and its time
 -- (TimerBarPreview.PlaceRow). Their rows (rows(): the All frames catalog's) are read when one of them is first asked for, as a home,
--- a search, a reset or the switch reads it: the Player list opens without them.
+-- a search, a reset or the switch reads it: the Player list opens without them. They run without the Player frame (outsideFrame):
+-- with it off, their switches, rows and Reset stay live (EditorShellPanels, UnitEditorHomes).
 local TIMER_ROWS = { settings = true, pending = true, unplaced = true, presence = true, resetCandidates = true }
 function Sections.AddTimers(parts, rows)
     local bars, byId, timers, unread = MSUF.TimerBars, {}, {}, {}
@@ -877,7 +878,7 @@ function Sections.AddTimers(parts, rows)
     for index, id in ipairs(bars.Order) do
         if bars.IsAvailable(id) then
             local timer = setmetatable({ key = "timer:" .. id, timer = id, label = bars.Labels[id], category = "Castbar", rank = 5 + index,
-                unitSection = true, resetScope = "all frames", resetAccess = {} }, unread)
+                unitSection = true, resetScope = "all frames", resetAccess = {}, outsideFrame = true }, unread)
             byId[id], timers[#timers + 1], parts[#parts + 1] = timer, timer, timer
         end
     end

@@ -882,7 +882,7 @@ local function Decorate(frame, entry, ui, restoring)
         ui.unitEditorWidgets = map
         map[switch.key], map[switch.control] = check, check
         -- A turned-off frame locks this switch as it locks the list's; the cover leads to the frame's switch.
-        local locked = ui.frameOff and entry.focusPart ~= ui.frameWhole or false
+        local locked = ui.frameOff and entry.focusPart ~= ui.frameWhole and not entry.outside or false
         -- A sub-switch waits for its part's own switch, as that part's rows do.
         local waits = switch ~= entry.focusPart.presence and entry.focusPart.presence and M.UnitEditorRows.PartOff(ui, entry.focusPart) or false
         -- Read like the rows: once per editor refresh (ui.controlRevision), so an unchanged repaint reads nothing.
@@ -1516,6 +1516,16 @@ local function OffPart(ui, item)
     if not part.presence or item == part.presence then return nil end
     return M.UnitEditorRows.PartOff(ui, part) and part or nil
 end
+-- A part outside the frame (UnitEditorSections AddTimers) keeps its headings and rows live while the frame is off, and the cover over
+-- a turned-off frame's column ends where the first of them starts (entries.outsideAt, OffLock.PaintBody). Asked as entry
+-- #entries + 1 is made, once per section; Player's Castbar home, the one with such parts, puts its action strip first (Build), so
+-- nothing is inserted above them later.
+local function Outside(ui, entries, item)
+    local part = item and ui.homeRowPart[item]
+    if not (part and part.outsideFrame) then return nil end
+    entries.outsideAt = entries.outsideAt or #entries + 1
+    return true
+end
 -- A color the frame set for itself: its row without the swatch (the dots set the color), kept for the All frames link and the
 -- right-click's Set in All frames and Copy to (UnitEditorOverrides.StyleActions, shown while the frame has its own value).
 local function OwnColorRow(ui, setting)
@@ -1614,7 +1624,7 @@ local function SectionEntries(ui, home, section, items, entries, open, dots)
     local moving = ui.sectionFold
     local head = { heading = section.id, label = section.label, section = true, disclosure = not section.open, expanded = expanded,
         homeSection = section,
-        switch = switch, focusPart = parts[switch or first], first = first, dots = dots,
+        switch = switch, focusPart = parts[switch or first], first = first, dots = dots, outside = Outside(ui, entries, switch or first),
         decorate = (dots or switch or not section.open) and DecorateHead or nil }
     if switch and not first and switch.savedKey == "general.castbarOpositeDirectionTarget" then
         -- Target has just its fill switch here. Player has a provider to disclose.
@@ -1652,6 +1662,8 @@ local function SectionEntries(ui, home, section, items, entries, open, dots)
         if items.ownLinks and items.ownLinks[i] then entries[#entries + 1] = OwnColorRow(ui, item)
         elseif i ~= index then
             local entry = { setting = item, offPart = OffPart(ui, item) }
+            -- A section's rows are its part's (UnitEditorHomesData rules), so they share its heading's answer.
+            if head.outside then entry.outside = true end
             if parts[item] ~= owner then
                 owner, current, headed = parts[item], nil, nil
                 if M.UnitEditorSections.Governs(ui, owner) then governs = governs or {} governs[#governs + 1] = owner end
@@ -1743,7 +1755,7 @@ local function Build(ui, home, cache, tab)
                 caption = section.caption
                 if caption then
                     entries[#entries + 1] = { heading = home.key .. "/" .. (section.tab and section.tab.label or "") .. "/~" .. caption,
-                        label = caption, foldParent = foldParent }
+                        label = caption, foldParent = foldParent, outside = Outside(ui, entries, items[1]) }
                 end
             end
             -- Thickness belongs to every highlight, including the default order. Keep it outside the priority fold.

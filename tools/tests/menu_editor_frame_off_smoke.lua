@@ -10,6 +10,8 @@
 -- 3. A click on a greyed row, part switch or button reveals the whole switch and flashes it; the hover says why.
 -- 4. Turning the whole switch on restores every row and every part switch exactly as they were before.
 -- 5. A part that is off greys its own rows and keeps its own switch live.
+-- 6. Player's timer bars run without the Player frame (MSUF_TimerBars): with it off, their part switches, section switches, rows, list
+--    labels and Reset stay live, out of the column's cover, and their rows and switches write.
 local root, client = ...
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw = World.Open(root, client, {
@@ -50,8 +52,8 @@ local function Editor(page, start)
     mw:RunTimers()
     local ui = assert(M.cache[start].editorUI)
     ui.body:SetSize(1250, 540)
-    -- Tall enough that every row of a part and every list entry is painted at once.
-    ui.inspectorPanel:SetSize(380, 6000)
+    -- Tall enough that every row of a part and every list entry is painted at once (Show proves it).
+    ui.inspectorPanel:SetSize(380, 12000)
     ui:Layout()
     ui.listScroll:SetHeight(4000)
     ui:Layout()
@@ -95,6 +97,8 @@ local function Show(ui, part)
         assert(not entry.disclosure or entry.expanded, ("the sweep reads %s with its section %s closed"):format(part.key, tostring(entry.heading)))
     end
     mw:RunTimers()
+    -- A taller list paints only the rows in view: the ones past it would keep the state of an earlier paint.
+    assert(ui.inspectorChild:GetHeight() <= ui.inspectorPanel:GetHeight(), part.key .. " is taller than the inspector the sweep paints")
 end
 -- A deterministic text of the whole saved profile: a write anywhere shows up.
 local function Fingerprint(value, out, depth)
@@ -162,6 +166,19 @@ local outsideSeen = {}
 local function Outside(s)
     local where = OUTSIDE[s.label]
     return where == true or (where ~= nil and tostring(s.key):find(where, 1, true) ~= nil)
+end
+-- Player's timer bars (MSUF_TimerBars) read no frame switch: their parts and rows (general.castbarTimers.*) stay live with Player off.
+local function TimerPart(part) return part.key:find("^timer:") ~= nil end
+local function Timer(s) return s ~= nil and (s.savedKey or ""):find("^general%.castbarTimers%.") ~= nil end
+local sawTimerRows, sawTimerSwitches, sawTimerHeadings, sawTimerLabels, sawTimerResets, sawTimerWrites = 0, 0, 0, 0, 0, 0
+-- A turned-off frame's column cover (OffLock.PaintBody) reaches from its top anchor to its foot: the child's foot, or a row's top.
+local function UnderColumnCover(ui, frame)
+    local cover = ui.offPartCover
+    if not (cover and cover:IsShown()) then return false end
+    local _, _, _, _, top = cover:GetPoint(1)
+    local _, _, foot, _, bottom = cover:GetPoint(2)
+    local _, _, _, _, y = frame:GetPoint(1)
+    return y <= top and (foot == "BOTTOMRIGHT" or y > bottom)
 end
 -- The buttons of the part that is open, as painted: locked or not (the switch repaints the open part without a new selection).
 local sawOpen = 0
@@ -231,7 +248,10 @@ local function Sweep(name, page, start, scope, whole)
     local live, saved, resetAll = {}, Saved(), nil
     for _, part in ipairs(ui.parts) do
         if not part.utility then
-            if part.presence and part ~= wholePart then
+            if part.presence and TimerPart(part) then
+                sawTimerSwitches = sawTimerSwitches + 1
+                if not adapter.CanToggle(part, ui.scope) then live[#live + 1] = "switch " .. part.key .. " is locked" end
+            elseif part.presence and part ~= wholePart then
                 sawSwitches = sawSwitches + 1
                 if adapter.CanToggle(part, ui.scope) then live[#live + 1] = "switch " .. part.key end
                 local row = ListRow(ui, part)
@@ -259,7 +279,13 @@ local function Sweep(name, page, start, scope, whole)
                     LockedButton(b, part.key .. " / button " .. tostring(b.action.label), live)
                 end
             end
-            if ui.resetPart and ui.resetPart:IsShown() then live[#live + 1] = part.key .. " / Reset" end
+            local reset = ui.resetPart and ui.resetPart:IsShown() or false
+            if TimerPart(part) then
+                if reset then sawTimerResets = sawTimerResets + 1 end
+                if reset ~= (on.buttons[part.key .. "/Reset"] or false) then
+                    live[#live + 1] = part.key .. " / Reset is " .. (reset and "new" or "gone")
+                end
+            elseif reset then live[#live + 1] = part.key .. " / Reset" end
             local turnOn = ui.turnOnButton
             if turnOn and turnOn:IsShown() then
                 if part ~= wholePart then
@@ -276,15 +302,32 @@ local function Sweep(name, page, start, scope, whole)
                 -- A section heading's switch (the unit editor's homes) is locked like a list switch.
                 local heading = entry.switch and entry.section and ui.currentRows.disclosures[entry.heading]
                 local check = heading and heading.presence
-                -- The homes turn a part on from its section heading's switch, the parts list from its Turn on button.
-                if ui.homes and check and check:IsShown() and entry.switch ~= wholePart.presence then sawTurnOn = sawTurnOn + 1 end
-                if check and check:IsShown() and check._msuf2AppliedEnabled ~= false then
-                    live[#live + 1] = part.key .. " / section switch " .. tostring(entry.label)
+                if check and check:IsShown() and Timer(entry.switch) then
+                    sawTimerHeadings = sawTimerHeadings + 1
+                    if check._msuf2AppliedEnabled == false or heading.frameCover and heading.frameCover:IsShown() or heading:GetAlpha() ~= 1
+                        or UnderColumnCover(ui, heading) then
+                        live[#live + 1] = part.key .. " / section switch " .. tostring(entry.label) .. " is locked"
+                    end
+                else
+                    -- The homes turn a part on from its section heading's switch, the parts list from its Turn on button.
+                    if ui.homes and check and check:IsShown() and entry.switch ~= wholePart.presence then sawTurnOn = sawTurnOn + 1 end
+                    if check and check:IsShown() and check._msuf2AppliedEnabled ~= false then
+                        live[#live + 1] = part.key .. " / section switch " .. tostring(entry.label)
+                    end
+                    if check and check:IsShown() and not (heading.frameCover and heading.frameCover:IsShown()) then
+                        live[#live + 1] = part.key .. " / section switch cover " .. tostring(entry.label)
+                    end
                 end
-                if check and check:IsShown() and not (heading.frameCover and heading.frameCover:IsShown()) then
-                    live[#live + 1] = part.key .. " / section switch cover " .. tostring(entry.label)
-                end
-                if widget and Outside(s) then
+                if widget and Timer(s) then
+                    -- Live as with the frame on: the same state, no cover or dim of the frame's, out of the column's cover.
+                    sawTimerRows = sawTimerRows + 1
+                    local holder = ui.currentRows.widgets[s.key]
+                    local now = widget._msuf2AppliedEnabled ~= false and not holder.dimmed
+                    if now ~= on.rows[part.key .. "/" .. s.key] or holder.frameCover and holder.frameCover:IsShown()
+                        or holder:GetAlpha() ~= 1 or UnderColumnCover(ui, holder) then
+                        live[#live + 1] = part.key .. " / " .. tostring(s.label) .. " (" .. s.savedKey .. ") is locked"
+                    end
+                elseif widget and Outside(s) then
                     outsideSeen[s.label] = true
                     local cover = ui.currentRows.widgets[s.key].frameCover
                     if widget._msuf2AppliedEnabled == false or cover and cover:IsShown() then
@@ -298,6 +341,8 @@ local function Sweep(name, page, start, scope, whole)
                     if not grey then live[#live + 1] = part.key .. " / " .. tostring(s.label)
                     elseif not (holder and holder.frameCover and holder.frameCover:IsShown()) then
                         live[#live + 1] = part.key .. " / " .. tostring(s.label) .. " has no cover"
+                    elseif ui.homes and ui.offPartCover and ui.offPartCover:IsShown() and not UnderColumnCover(ui, holder) then
+                        live[#live + 1] = part.key .. " / " .. tostring(s.label) .. " is out of the column cover"
                     end
                 end
             end
@@ -309,26 +354,73 @@ local function Sweep(name, page, start, scope, whole)
             live[#live + 1] = "list label home " .. row.hit.home.key
         end
     end
+    -- A search lists rows of the timers and of the frame's parts: only the timers' read live.
+    if scope == "player" then
+        ui.search:SetText("timer bar")
+        World.FireScript(ui.search, "OnTextChanged", true)
+        mw:RunTimers()
+        for _, row in ipairs({ ui.pinned or false, unpack(ui.listRows) }) do
+            local hit = row and row:IsShown() and row.hit
+            if hit and hit.part and hit.part ~= wholePart then
+                if TimerPart(hit.part) then sawTimerLabels = sawTimerLabels + 1 end
+                if TimerPart(hit.part) == (row.off == true) then
+                    live[#live + 1] = "search hit " .. hit.part.key .. " / " .. tostring(hit.setting and hit.setting.label) .. (row.off and " reads muted" or " reads live")
+                end
+            end
+        end
+        ui.search:SetText("")
+        World.FireScript(ui.search, "OnTextChanged", true)
+        mw:RunTimers()
+        OpenGroups(ui)
+    end
     table.sort(live)
     assert(#live == 0, name .. ": " .. #live .. " things stay live with the frame off:\n  " .. table.concat(live, "\n  "))
 
-    -- 2. Nothing writes: the command of every row and a click on every part switch.
+    -- 2. Nothing writes: the command of every row and a click on every part switch. A timer's rows and section switch do write.
     for _, part in ipairs(ui.parts) do
         if not part.utility then
             Show(ui, part)
+            local timer = TimerPart(part) and part.key:match("^timer:(.+)$")
             for _, entry in ipairs(ui.entries) do
                 local s = entry.setting
                 local widget = s and not Outside(s) and ui.unitEditorWidgets[s.key]
                 local action = widget and widget._msuf2CommandAction
-                if action and action.get and action.set then
+                if action and action.get and action.set and Timer(s) then
+                    -- Each timer's own switch rows, once: flipped and back.
+                    local now = action.get()
+                    local field = timer and s.savedKey:match("^general%.castbarTimers%." .. timer .. "%.(%w+)$")
+                    if field and type(now) == "boolean" then
+                        local raw = db.general.castbarTimers[timer][field]
+                        action.set(not now)
+                        assert(action.get() == not now and db.general.castbarTimers[timer][field] == not now,
+                            name .. ": " .. s.savedKey .. " did not write with the frame off")
+                        action.set(now)
+                        -- A default the profile left unset (hideBlizzard) is unset again.
+                        db.general.castbarTimers[timer][field] = raw
+                        sawTimerWrites = sawTimerWrites + 1
+                    end
+                elseif action and action.get and action.set then
                     local now = action.get()
                     if type(now) == "boolean" then action.set(not now) elseif type(now) == "number" then action.set(now + 1) end
+                end
+            end
+            for _, entry in ipairs(timer and ui.entries or {}) do
+                if entry.section and entry.switch == part.presence then
+                    local check = ui.currentRows.disclosures[entry.heading].presence
+                    local was = db.general.castbarTimers[timer].enabled
+                    World.FireScript(check, "OnClick", "LeftButton")
+                    mw:RunTimers()
+                    assert(db.general.castbarTimers[timer].enabled == not was, name .. ": the " .. part.key .. " section switch did not write")
+                    World.FireScript(ui.currentRows.disclosures[entry.heading].presence, "OnClick", "LeftButton")
+                    mw:RunTimers()
+                    sawTimerWrites = sawTimerWrites + 1
+                    break
                 end
             end
             local row = ListRow(ui, part)
             if row and part ~= wholePart then World.FireScript(row.presence, "OnClick", "LeftButton") end
             local api = ui.mod.adapter.ResetPart
-            if api then assert(not api.Prompt(ui, part), name .. ": " .. part.key .. " offers a reset") end
+            if api and not TimerPart(part) then assert(not api.Prompt(ui, part), name .. ": " .. part.key .. " offers a reset") end
         end
     end
     assert(scope ~= "party" or resetAll, "Party off hid Reset all groups")
@@ -440,6 +532,9 @@ Sweep("Pet Target", "uf_player", "uf_editor", unitScope, "Whole frame")
 Sweep("Player", "uf_player", "uf_editor", "player", "Whole frame")
 Sweep("Party", "party", "gf_editor", "party", "Whole group")
 for label in pairs(OUTSIDE) do assert(outsideSeen[label], "the sweep never met the row " .. label) end
+assert(sawTimerRows > 0 and sawTimerSwitches > 0 and sawTimerHeadings > 0 and sawTimerLabels > 0 and sawTimerResets > 0 and sawTimerWrites > 0,
+    ("the sweep met too few timer things: %d rows, %d part switches, %d section switches, %d list labels, %d resets, %d writes"):format(
+        sawTimerRows, sawTimerSwitches, sawTimerHeadings, sawTimerLabels, sawTimerResets, sawTimerWrites))
 assert(sawRows > 100 and sawSwitches > 10 and sawButtons > 3 and sawReset > 0 and sawTurnOn > 0 and sawOpen > 0,
     ("the sweep saw too little: %d rows, %d part switches, %d buttons, %d resets, %d turn ons"):format(sawRows, sawSwitches, sawButtons, sawReset, sawTurnOn))
 
@@ -602,5 +697,5 @@ do
     ClickLeadsTo(ui, cover, "target", "inline text row")
     assert(Saved() == saved and db.target.enabled == false, "pointing to the Target switch wrote to the profile")
 end
-print(("PASS a turned-off frame greys everything but its own switch and points to it (%d rows, %d part switches, %d buttons): %s"):format(
-    sawRows, sawSwitches, sawButtons, client))
+print(("PASS a turned-off frame greys everything but its own switch and points to it (%d rows, %d part switches, %d buttons; %d live timer rows): %s"):format(
+    sawRows, sawSwitches, sawButtons, sawTimerRows, client))

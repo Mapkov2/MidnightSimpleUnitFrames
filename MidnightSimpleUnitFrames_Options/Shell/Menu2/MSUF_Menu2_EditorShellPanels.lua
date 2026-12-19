@@ -686,8 +686,8 @@ local function PaintListRow(ui, row, hit, active)
         on = adapter.Presence(hit.part, ui.scope, hit.switch)
     end
     -- An off part or sub-switch reads muted, also while selected (the muted colour stays readable on the accent fill); so does every
-    -- entry of a turned-off frame but the part that holds its switch.
-    local locked = ui.frameOff and hit.part ~= ui.frameWhole
+    -- entry of a turned-off frame but the part that holds its switch and a part outside the frame (UnitEditorSections AddTimers).
+    local locked = ui.frameOff and hit.part ~= ui.frameWhole and not hit.part.outsideFrame
     local off = on == false or locked or nil
     if row.off ~= off then
         row.off = off
@@ -2107,7 +2107,8 @@ local function PaintEntry(ui, entry, top, cache)
         frame:RefreshEditorRow()
         frame.editorControlRevision = ui.controlRevision
     end
-    local dim = ui.partOffNow == true
+    -- A home's entry of a part outside the frame (UnitEditorHomes Outside) stays bright while the frame is off.
+    local dim = ui.partOffNow == true and not entry.outside
     SyncRowDim(frame, dim)
     -- A row of a home whose own part is off waits for that part's switch, as the whole column waits for the home's.
     if ui.homes and (entry.offPart or frame._msuf2OffCover) then OffLock.Cover(frame, ui, entry.offPart ~= nil, entry.offPart, true) end
@@ -2227,11 +2228,15 @@ function OffLock.PaintBody(ui)
     end
     cover:SetFrameLevel((child:GetFrameLevel() or 0) + 50)
     local top = ui.actionsHeight or 0
-    if cover._msuf2Top ~= top then
+    -- The entries of parts outside the frame (UnitEditorHomes entries.outsideAt: Player's timer bars) stay live: the cover ends above.
+    local at = ui.entries.outsideAt
+    local bottom = at and ui.entryTops[at + 1] or false
+    if cover._msuf2Top ~= top or cover._msuf2Bottom ~= bottom then
         cover:ClearAllPoints()
         cover:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -top)
-        cover:SetPoint("BOTTOMRIGHT", child, "BOTTOMRIGHT", 0, 0)
-        cover._msuf2Top = top
+        if bottom then cover:SetPoint("BOTTOMRIGHT", child, "TOPRIGHT", 0, -bottom)
+        else cover:SetPoint("BOTTOMRIGHT", child, "BOTTOMRIGHT", 0, 0) end
+        cover._msuf2Top, cover._msuf2Bottom = top, bottom
     end
     cover.ui, cover.targetPart = ui, ui.partOffTarget
     cover:Show()
@@ -2282,7 +2287,7 @@ end
 local function RestoreHeading(frame, entry, ui)
     -- The heading is shared across views. Restore its opacity even when the cached entry itself did not change.
     frame._msuf2PartOffDimmed = nil
-    SyncRowDim(frame, ui.partOffNow == true)
+    SyncRowDim(frame, ui.partOffNow == true and not entry.outside)
     if frame.entry == entry then return end
     frame.entry, frame.heading, frame.paintedFor = entry, entry.heading, entry
     frame.valueRevision, frame.paintedRev, frame.paintedWrite = nil, nil, nil
@@ -2799,9 +2804,10 @@ local function ResetClick(button)
 end
 function Inspector.RefreshReset(ui)
     local api, part = ui.mod.adapter.ResetPart, ui.partByKey[ui.inspectedKey]
-    -- A turned-off frame resets nothing (its rows refuse every write), so the button is not offered. A count the adapter reads on a
-    -- later frame (Pending) is painted by the adapter then.
-    local changed = api and part and not FrameOff(ui) and not (api.Pending and api.Pending(ui)) and api.Count(ui, part) or 0
+    -- A turned-off frame resets nothing (its rows refuse every write), so the button is not offered; a part outside the frame keeps it.
+    -- A count the adapter reads on a later frame (Pending) is painted by the adapter then.
+    local changed = api and part and not (FrameOff(ui) and not part.outsideFrame) and not (api.Pending and api.Pending(ui))
+        and api.Count(ui, part) or 0
     if changed == 0 then
         ClearResetHover(ui)
         if ui.resetPart then ui.resetPart:Hide() end

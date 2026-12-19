@@ -81,6 +81,29 @@ local function Handles(box, id)
     end
     return box[fields.bar], box[fields.label], box[fields.time]
 end
+-- Only the drawn timer's handles are preview handles: every handle click walks all of box.handles (keyboard release, selection
+-- paint), so the other timers' handles wait outside the list, hidden and released. Back in, a handle takes the level the canvas
+-- gives its handles now (as UnitPreview_Layout ResolveScaleAndLevels does), which may have moved while it waited.
+local function Park(box, id)
+    local handles = box.handles
+    for _, field in pairs(FIELDS[id]) do
+        local handle = box[field]
+        handle:Hide()
+        M.PreviewHelpers.SetKeyboardPropagate(handle, true)
+        for i = #handles, 1, -1 do
+            if handles[i] == handle then table.remove(handles, i) break end
+        end
+    end
+end
+local function Unpark(box, id)
+    local handles = box.handles
+    for _, part in ipairs(PARTS) do
+        local handle = box[FIELDS[id][part]]
+        handle:SetFrameLevel(MSUF.UFPreviewCore.InteractionFrameLevel(box.canvas, tonumber(handle._fields.interactionPriority) or 0))
+        if handle._selBorder then handle._selBorder:SetFrameLevel(handle:GetFrameLevel() + 1) end
+        handles[#handles + 1] = handle
+    end
+end
 
 -- Which timer the Player preview draws (nil: none). The render that follows shows its handles before the pick selects one.
 function Preview.Show(box, id)
@@ -161,8 +184,10 @@ end
 function Preview.Paint(st)
     local box = st.box
     local painted, id = box._msuf2TimerPainted, st.timerShown and box._msuf2TimerSample.id or nil
-    if painted and painted ~= id then
-        for _, field in pairs(FIELDS[painted]) do box[field]:Hide() end
+    if painted ~= id then
+        if painted then Park(box, painted) end
+        -- Handles made at an earlier draw of this timer were parked when it went; new ones join the list as they are made.
+        if id and box[FIELDS[id].bar] then Unpark(box, id) end
     end
     box._msuf2TimerPainted = id
     local holder = box._msuf2TimerHolder

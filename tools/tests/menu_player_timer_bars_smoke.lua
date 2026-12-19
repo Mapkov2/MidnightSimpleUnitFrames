@@ -7,6 +7,7 @@
 --   * the Player preview draws the timer, selected and named, while its section is the focus, and drops it when another
 --     section or home takes the focus;
 --   * the Player reset reaches the timer settings, the All frames reset leaves them; a timer's part Reset takes its placed rows;
+--   * with the Player frame off, a timer's switch, preview handle and part Reset still work;
 --   * a link or search result made while the timers were All frames rows (no frame named) lands on its timer on Player.
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
@@ -226,6 +227,43 @@ if first then
     end
     Check(Bars.Get(first, "enabled") == true, "the part Reset turned the timer off")
     Check(Bars.Set(first, "enabled", false), "turning the timer off failed")
+
+    -- The timers run without the Player frame (MSUF_TimerBars reads no frame switch): with it off, their switch, preview handle and part
+    -- Reset stay live, also when the Castbar home is shown again from another home (its stashed headings come back as painted).
+    env.MSUF_DB.player.enabled = false
+    ui:RefreshSelection()
+    Settle()
+    -- The second return finds the home's view as its last paint left it and shows the stashed rows again.
+    for _ = 1, 2 do
+        Homes.Open(ui, "Health bar")
+        Settle()
+        Homes.Open(ui, "Castbar")
+        Settle()
+    end
+    Check(ui.frameOff, "the Player frame did not turn off")
+    local heading, section = Heading(part)
+    Check(heading:GetAlpha() == 1 and heading.presence._msuf2AppliedEnabled ~= false
+        and not (heading.frameCover and heading.frameCover:IsShown()), "Player off locks the " .. section.name .. " switch")
+    heading.presence:Click("LeftButton")
+    Settle()
+    Check(g.castbarTimers[first].enabled == true, "Player off: the " .. section.name .. " switch did not write")
+    Open(section.name)
+    local handle = Check(Sample(first), "Player off: opening " .. section.name .. " drew no timer")
+    Check(box._selectedHandle == handle, "Player off: the timer bar is not the selected element")
+    -- Down: the world's clock stands still, and the nudge drops a repeat of the last key (the Up above) as a double event.
+    local y = Bars.Get(first, "y")
+    World.FireScript(box, "OnKeyDown", "DOWN")
+    Settle()
+    Check(Bars.Get(first, "y") == y - 1, "Player off: the arrow key did not move the timer bar")
+    M.ShowPrompt = function(_, spec) accept = spec.onAccept return true end
+    accept = nil
+    Check(M.UnitEditorReset.Prompt(ui, part), "Player off: the " .. part.key .. " Reset found nothing to reset")
+    M.ShowPrompt = prompt
+    Check(accept and accept(), "Player off: the " .. part.key .. " Reset did not apply")
+    Settle()
+    Check(Bars.Get(first, "y") == Bars.Default(first, "y"), "Player off: the part Reset left the timer's y")
+    Check(Bars.Set(first, "enabled", false), "turning the timer off failed")
+    env.MSUF_DB.player.enabled = true
 end
 
 -- The changelog's "Open Timer Bars" link names All frames' castbar page and no frame: it opens Player > Castbar > Breath at its switch.
