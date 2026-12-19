@@ -13,15 +13,66 @@ local PICTURES = { default = "msuf-default", modernDark = "modern-dark", wayfare
 local PICTURE_W, PICTURE_H, PICTURE_FILE = 240, 140, 256
 -- Forever leaves PNG pictures black (as the preview grounds): it starts from the BLP copy.
 local NATIVE_FIRST = MSUF.Client.IsForever == true
+-- editor is also the core's system id (MSUF.Lifecycle), which the module switch turns off and on.
 local KINDS = {
     units = { page = "looks_units", tab = "All frames", title = "Pick a look for all your frames",
         line = "Player, Target, Focus, Party and the rest match. Size and position stay.", editor = "unitframes",
-        customize = "textures, colors, text, castbar, for all frames", picture = "units", live = { "player", "target" } },
+        customize = "textures, colors, text, castbar, for all frames", picture = "units", live = { "player", "target" },
+        module = "Unit Frames", offTitle = "Unit Frames are off",
+        offReload = "Unit Frames are off. A reload unloads them completely. Reload now?",
+        onReload = "Unit Frames start after a reload. Reload now?" },
     groups = { page = "looks_groups", tab = "All groups", title = "Pick a look for all your groups",
         line = "Party, Raid, Mythic raid and Priority match. Size, position and font stay.", editor = "groupframes",
-        customize = "textures, colors, text, shared with your unit frames", picture = "group", live = { "party", "party", "party" } },
+        customize = "textures, colors, text, shared with your unit frames", picture = "group", live = { "party", "party", "party" },
+        module = "Group Frames", offTitle = "Group Frames are off",
+        offReload = "Group Frames are off. A reload unloads them completely. Reload now?",
+        onReload = "Group Frames start after a reload. Reload now?" },
 }
 LooksPage.KINDS = KINDS
+local KIND_FOR_PRIMARY = { uf_player = "units", gf_layout = "groups" }
+local OFF_LINE = "None of their code runs, so they cost nothing. Blizzard's frames are shown."
+
+--- True while the kind's system is off: dead this session, or set to stay off after the next reload.
+function LooksPage.Off(kind)
+    local system = KINDS[kind].editor
+    return MSUF.Lifecycle.SystemOff(system) or MSUF.Lifecycle.SystemWantedOff(system)
+end
+--- The All tab that shows instead of key while key's system is off. nil for every other key and for the All tab itself;
+--- an All tab built for the other state (a profile switch changed it) is dropped first, so it builds again.
+function LooksPage.OffPage(key)
+    key = M.ALIASES[key or ""] or key
+    local kind = KIND_FOR_PRIMARY[M.navPrimaryForKey[key or ""] or ""]
+    if not kind then return end
+    local page, off = KINDS[kind].page, LooksPage.Off(kind) and true or false
+    if key ~= page then return off and page or nil end
+    local built = M.cache[page] and M.cache[page].looksUI
+    if built and (built.off == true) ~= off then M.InvalidatePage(page) end
+end
+-- A search result on such a page lands on that off card.
+M.RegisterSearchTargetResolver("module-off", function(pageKey)
+    local page = LooksPage.OffPage(pageKey)
+    if page then return page, nil, {} end
+end)
+
+-- The kind's big On/Off switch. Off stops the system now; a reload then unloads it. Both ways ask for that reload.
+local function ModuleSwitch(parent, kind)
+    local info = KINDS[kind]
+    local switch = M.Widgets.ModuleSwitchAt(parent, info.module)
+    switch._msuf2SkipHistoryCheckpoint = true
+    switch:SetChecked(not MSUF.Lifecycle.SystemWantedOff(info.editor))
+    switch:SetScript("OnClick", function(self)
+        local off = not self:GetChecked()
+        if M.BlockCombatAction() or MSUF.Lifecycle.SetSystemWantedOff(info.editor, off) == false then
+            -- Back to the state before the click: on when the click asked for off.
+            self:SetChecked(off)
+            return
+        end
+        M.RepaintPageAfterDataChange(info.page, "module-switch", { rebuild = true })
+        M.ShowPrompt("MSUF2_MODULE_SWITCH_RELOAD", { text = M.Tr(off and info.offReload or info.onReload),
+            accept = M.Tr("Reload"), cancel = M.Tr("Not now"), reload = true })
+    end)
+    return switch
+end
 local GAP, CARD_GAP, CARD_LINE, PAGE_BOTTOM = 16, 12, 34, 34
 
 -- Unit Frames and Group Frames open on their looks the first time; afterwards on the tab shown last (the rail's memory of
@@ -300,11 +351,15 @@ function LooksPage.Paint(ui)
     ui.preview.Refresh()
 end
 
--- The editors' head: this tab selected, the frame tabs beside it, the Layout button at the right.
+-- The editors' head: this tab selected, the frame tabs beside it, the Layout button at the right. ui.switchKind puts that
+-- kind's module switch at the right edge, the Layout button left of it; the tabs wrap or shorten before either.
 function LooksPage.Header(ctx, builder, ui, title, values, get, selectTab, layout, expanded)
     local W, T = M.Widgets, M.Theme
     local width = builder.width or ctx.width or 720
-    local selector = { values = values, width = width, maxRight = width - M.EditorShell.LayoutWidth() - 3 * T.spacing.sm - 36,
+    local kind = ui.switchKind
+    local switchRoom = kind and W.ModuleSwitchWidth(KINDS[kind].module) + T.spacing.sm or 0
+    local selector = { values = values, width = width,
+        maxRight = width - M.EditorShell.LayoutWidth() - 3 * T.spacing.sm - 36 - switchRoom,
         label = "", labelWidth = 0, startX = 12, gap = 4, getValue = get, setValue = function() end,
         compactWhenWrapped = true }
     local metrics = W.MeasureScopeOverrideBar(values, selector)
@@ -313,7 +368,12 @@ function LooksPage.Header(ctx, builder, ui, title, values, get, selectTab, layou
     ui.selector = W.ScopeOverrideBar(ctx, head, selector)
     for i = 1, #ui.selector.buttons do M.EditorShell.BindTab(ui.selector, i, selectTab) end
     ui.layoutButton = M.EditorShell.LayoutButton(head, layout, not expanded, nil, expanded)
-    ui.layoutButton:SetPoint("TOPRIGHT", head, "TOPRIGHT", -T.spacing.md, -T.spacing.lg)
+    ui.layoutButton:SetPoint("TOPRIGHT", head, "TOPRIGHT", -T.spacing.md - switchRoom, -T.spacing.lg)
+    if kind then
+        ui.moduleSwitch = ModuleSwitch(head, kind)
+        -- Level with the middle of the 24 px Layout button.
+        ui.moduleSwitch:SetPoint("RIGHT", head, "TOPRIGHT", -T.spacing.md, -T.spacing.lg - 12)
+    end
     if W.AttachStickyPageHeader then W.AttachStickyPageHeader(head, { ctx = ctx, builder = builder, gap = 8 }) end
     ui.head = head
 end
@@ -331,11 +391,32 @@ local function Fitter(ctx, builder, section)
     end
 end
 
+-- Everything the page shows while its system is off: no tabs, no editor, no preview, so no MSUF frame gets made.
+local function BuildOff(ctx, builder, kind)
+    local T, info = M.Theme, KINDS[kind]
+    local section = builder:Section(info.offTitle, 170)
+    if section.title then section.title:Hide() end
+    local title = T.Font(section, "GameFontNormalHuge", info.offTitle, T.colors.title, "editorHero")
+    title:SetPoint("TOPLEFT", section, "TOPLEFT", 16, -20)
+    title:SetPoint("RIGHT", section, "RIGHT", -16, 0)
+    title:SetJustifyH("LEFT")
+    local line = T.Font(section, "GameFontHighlight", OFF_LINE, T.colors.muted, "editorLabel")
+    line:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
+    line:SetPoint("RIGHT", section, "RIGHT", -16, 0)
+    line:SetJustifyH("LEFT")
+    line:SetMaxLines(2)
+    local switch = ModuleSwitch(section, kind)
+    -- Its label starts under the text.
+    switch:SetPoint("TOPRIGHT", line, "BOTTOMLEFT", M.Widgets.ModuleSwitchWidth(info.module), -20)
+    ctx.entry.looksUI = { kind = kind, ctx = ctx, off = true, title = title, line = line, moduleSwitch = switch }
+end
+
 local function Build(ctx, kind)
     if ctx.hiddenBuild then return end
     local T, info = M.Theme, KINDS[kind]
-    local ui = { kind = kind, ctx = ctx, cards = {} }
     local builder = M.Widgets.PageBuilder(ctx)
+    if LooksPage.Off(kind) then return BuildOff(ctx, builder, kind) end
+    local ui = { kind = kind, ctx = ctx, cards = {}, switchKind = kind }
     local values = LooksPage.Tabs(kind, M.EditorShell.Module(info.editor).adapter.ScopeTabs())
     LooksPage.Header(ctx, builder, ui, info.tab, values, function() return "looks" end, function(value)
         if value == "looks" then return end

@@ -162,6 +162,8 @@ local function SchedulePreviewMoverSync(delay)
 end
 
 local function GetPreviewFrame(unitKey)
+    -- Unit Frames off this session (or turned off since): no frame shows as a preview.
+    if MSUF.Lifecycle.SystemOff("unitframes") then return nil end
     local UF = MSUF and MSUF.UF
     if UF and type(UF.GetFrame) == "function" then
         local frame = UF.GetFrame(unitKey)

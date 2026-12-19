@@ -199,7 +199,7 @@ ExportPublic("MSUF_GF_SeedCurrentSpecSpellIndicatorDefaults", GF.SeedCurrentSpec
 --- intentionally independent from group-frame size, alpha, aura, and role layout
 --- defaults so those can evolve without maintaining role layout snapshots.
 do
-    local seedFrame = CreateFrame("Frame")
+    local seedFrame = MSUF.Lifecycle.OwnSystemFrame("groupframes", CreateFrame("Frame"))
     local queued = false
     local generation = 0
     local eventsEnabled = false

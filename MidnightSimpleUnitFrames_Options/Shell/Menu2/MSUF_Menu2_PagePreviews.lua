@@ -512,7 +512,8 @@ local function SyncGroupPagePreviewForKey(key, force)
     end
     local frameVisible = M.frame and M.frame.IsShown and M.frame:IsShown()
     local dualMenuPreviews = IsGFDualMenuPreviewKey(key)
-    local active = frameVisible and (IsGroupPageKey(key) or dualMenuPreviews)
+    -- Group frames that are off are never shown, not even as a preview.
+    local active = frameVisible and (IsGroupPageKey(key) or dualMenuPreviews) and not M.LooksPage.Off("groups")
     local gf = MSUF and MSUF.GF
     local kind = dualMenuPreviews and "bars" or CurrentGFMenuScope()
     local editMode = M.IsMSUFEditModeActive and M.IsMSUFEditModeActive() and true or false

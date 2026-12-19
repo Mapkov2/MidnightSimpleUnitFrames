@@ -1283,7 +1283,7 @@ end
 
 MSUF.RegisterThirdPartyAnchors = RegisterThirdPartyAnchors
 
-watcher = CreateFrame("Frame")
+watcher = MSUF.Lifecycle.OwnSystemFrame("frames", CreateFrame("Frame"))
 watcher:RegisterEvent("PLAYER_LOGIN")
 watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
 watcher:RegisterEvent("ADDON_LOADED")

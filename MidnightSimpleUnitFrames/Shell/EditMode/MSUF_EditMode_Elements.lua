@@ -21,6 +21,8 @@ local Reg = EM2.Registry
 
 --- Frame resolvers (always live, no cached refs)
 local function GetUF(key)
+    -- Unit Frames off this session (or turned off since): no frame takes a mover.
+    if MSUF.Lifecycle.SystemOff("unitframes") then return nil end
     local UF = MSUF and MSUF.UF
     if UF and type(UF.GetFrame) == "function" then
         local frame = UF.GetFrame(key)
@@ -156,6 +158,7 @@ local function CastbarEnabled(unit)
 end
 
 local function GetClassResourceFrame()
+    if MSUF.Lifecycle.SystemOff("unitframes") then return nil end
     local frame = MSUF.Optional("MSUF_ClassPowerContainer")
     if MSUF_UnitEditModeActive == true
         and (not frame or (frame.IsShown and not frame:IsShown()

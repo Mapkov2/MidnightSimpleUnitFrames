@@ -149,6 +149,8 @@ MSUF_ProfileIO_PostProfileRuntimeApply = function(reason, applyAll)
     if MSUF_ProfileIO_DeferPostProfileRuntimeApply(reason, applyAll) then
         return
     end
+    -- A Unit/Group Frames switch the new profile changed stops or prompts before the rebuild below.
+    MSUF.Lifecycle.ApplyProfileSystems()
     -- Importing into a new profile first switches to its factory defaults.
     -- Merge that intermediate aura pass with the final profile on the next frame.
     local auras = MSUF.MSUF_Auras3

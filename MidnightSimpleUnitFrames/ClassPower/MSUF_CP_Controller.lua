@@ -1395,7 +1395,7 @@ local ThrottledFullRefresh
 local CP_ShouldUseLiteBindings
 
 --- Event frame (single frame handles all events)
-local eventFrame = CreateFrame("Frame")
+local eventFrame = MSUF.Lifecycle.OwnSystemFrame("unitframes", CreateFrame("Frame"))
 --- Event binding policy lives in ClassPower/MSUF_CP_Controller_Events.lua:
 --- the structural events, the per-mode hot-path bindings and the startup
 --- events, all on this one event frame.
@@ -2165,7 +2165,8 @@ do
         MSUF.Require("MSUF_RegisterModule", FILE)("ClassPower", {
             order = 30,
             IsEnabled = function()
-                return CPConfig.AnyFeatureEnabled()
+                -- Unit Frames off this session: class power never starts.
+                return not MSUF.Lifecycle.SystemOff("unitframes") and CPConfig.AnyFeatureEnabled()
             end,
             Enable = function()
                 --- Re-enable before regen cancels a deferred module teardown.

@@ -1794,6 +1794,7 @@ end
 --- Configure the protected duplicate strip from a resolved full-name list.
 --- Every protected mutation remains on this OOC-only header ownership path.
 function GF.SetupPriorityHeader(kind, nameList, count)
+  if MSUF.Lifecycle.SystemOff("groupframes") then return nil end
   if InCombat() then
     Defer("priority")
     return nil
@@ -1891,6 +1892,8 @@ local function CompleteHeaderLayoutRebind(header, active, previousHeader, previo
 end
 
 function GF.SetupHeader(key, kind, liveRoster)
+  -- Group Frames off this session: no header, anchor or button is built.
+  if MSUF.Lifecycle.SystemOff("groupframes") then return nil end
   if GF._raidRosterCombatActive or InCombatLockdown() then
     Defer("setup")
     return nil

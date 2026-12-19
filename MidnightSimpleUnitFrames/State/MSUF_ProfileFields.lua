@@ -68,6 +68,8 @@ DeclareGeneral("profile", [[
     editModeSnapMode editModeSnapModeFrames editModeSnapModeGrid editModeSnapToGrid editModePopupPos
     editModePopupScale linkEditModes
 ]])
+-- The Unit Frames and Group Frames off switches (Kernel/MSUF_Lifecycle.lua) stay with their profile.
+DeclareGeneral("profile", "unitFramesOff groupFramesOff")
 DeclareGeneral("auraColors", "aurasOwnBuffHighlightColor aurasOwnDebuffHighlightColor aurasStackCountColor")
 -- The Colors page also owns the player castbar colour override switches and
 -- the custom channels the colour API (Runtime/MSUF_Colors.lua) stores.

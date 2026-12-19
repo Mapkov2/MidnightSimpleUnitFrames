@@ -36,6 +36,137 @@ local function RunPhase(phase)
     for i = 1, #steps do steps[i]() end
 end
 
+-- Module switches. Unit Frames and Group Frames each have an off switch in the
+-- profile (general.unitFramesOff, general.groupFramesOff). The bound profile's
+-- choice holds for the session: an off system builds no frame and keeps no
+-- event, OnUpdate or timer until the next reload. Turning a running system off
+-- ends it for the session at once; turning one on starts it with the next
+-- reload. "frames" means both.
+local SYSTEM_FLAGS = { unitframes = "unitFramesOff", groupframes = "groupFramesOff" }
+local sessionOff = {}
+local ownedFrames = { unitframes = {}, groupframes = {}, frames = {} }
+-- Shared event bus subscriptions are released by their key prefix.
+local BUS_PREFIXES = {
+    unitframes = { "MSUF_BOSS_", "MSUF_ARENA_", "MSUF_CASTBAR_", "MSUF_CP_", "MSUF_RANGE_", "MSUF_UF_DEPENDENT_ALIAS_" },
+    groupframes = { "MSUF_GF_" },
+    frames = { "MSUF_UF_" },
+}
+local stopHandlers = { unitframes = {}, groupframes = {} }
+
+local function WantedOff(system)
+    local db = MSUF_DB
+    local general = type(db) == "table" and db.general
+    return type(general) == "table" and general[SYSTEM_FLAGS[system]] == true
+end
+
+function Lifecycle.SystemOff(system)
+    if system == "frames" then return sessionOff.unitframes == true and sessionOff.groupframes == true end
+    return sessionOff[system] == true
+end
+
+function Lifecycle.SystemWantedOff(system)
+    return WantedOff(system) == true
+end
+
+local function ReleaseFrame(_, frame)
+    frame:UnregisterAllEvents()
+    frame:SetScript("OnUpdate", nil)
+    frame:Hide()
+end
+
+--- A load-time driver of one system ("unitframes", "groupframes" or "frames"
+--- for both). It is released at the bind when that system is off this session.
+function Lifecycle.OwnSystemFrame(system, frame)
+    local list = assert(ownedFrames[system], "MSUF: unknown system")
+    if Lifecycle.Bound then
+        if Lifecycle.SystemOff(system) then ReleaseFrame(nil, frame) end
+    else
+        list[#list + 1] = frame
+    end
+    return frame
+end
+
+--- Runs when the player turns a running system off: hide what can go now.
+function Lifecycle.OnSystemStop(system, fn)
+    local list = assert(stopHandlers[system], "MSUF: unknown system")
+    list[#list + 1] = fn
+end
+
+local function RunStop(_, fn) fn() end
+
+-- Ends a running system now: the gates read it as off, the stop handlers hide
+-- what runs and the module registry re-reads every IsEnabled (castbars, class power).
+local function StopSystem(system)
+    sessionOff[system] = true
+    MSUF.RunEach(stopHandlers[system], RunStop)
+    MSUF.MSUF_ApplyModules()
+end
+-- [system] = the off switch as this session last saw it (bind, menu write, profile apply).
+local seenOff = {}
+
+--- Menu write. Refused in combat (false). Turning off also ends the running system now.
+function Lifecycle.SetSystemWantedOff(system, off)
+    local key = assert(SYSTEM_FLAGS[system], "MSUF: unknown system")
+    local combatLocked = MSUF.PublicGlobals and MSUF.PublicGlobals.MSUF_IsConfigCombatLocked
+    if InCombatLockdown() or (combatLocked and combatLocked()) then return false end
+    local db = MSUF_DB
+    if type(db) ~= "table" then return false end
+    if type(db.general) ~= "table" then db.general = {} end
+    db.general[key] = off and true or nil
+    seenOff[system] = off == true
+    if off and not sessionOff[system] then StopSystem(system) end
+    return true
+end
+
+-- In prompt order. The menu switch says the same (MSUF_Menu2_LooksPage.lua).
+local RELOAD_LINES = {
+    { system = "unitframes", off = "Unit Frames are off. A reload unloads them completely.",
+        on = "Unit Frames start after a reload." },
+    { system = "groupframes", off = "Group Frames are off. A reload unloads them completely.",
+        on = "Group Frames start after a reload." },
+}
+--- After a profile apply (switch, reset, import, restore), which MSUF runs out of
+--- combat only: a switch the new profile changed acts like the menu switch. Off
+--- stops the running system; whatever only a reload completes offers the reload.
+function Lifecycle.ApplyProfileSystems()
+    if not Lifecycle.Bound then return end
+    local text
+    for i = 1, #RELOAD_LINES do
+        local entry = RELOAD_LINES[i]
+        local system = entry.system
+        local off = WantedOff(system)
+        if off ~= seenOff[system] then
+            seenOff[system] = off
+            local line
+            if off and not sessionOff[system] then
+                StopSystem(system)
+                line = entry.off
+            elseif not off and sessionOff[system] then
+                line = entry.on
+            end
+            if line then text = (text and text .. "\n\n" or "") .. MSUF.Translate(line) end
+        end
+    end
+    if not text then return end
+    MSUF.UI.ShowPrompt("MSUF2_MODULE_SWITCH_RELOAD", { text = text .. "\n\n" .. MSUF.Translate("Reload now?"),
+        accept = MSUF.Translate("Reload"), cancel = MSUF.Translate("Not now"), reload = true })
+end
+
+local function BindSystems()
+    for system in pairs(SYSTEM_FLAGS) do
+        seenOff[system] = WantedOff(system)
+        sessionOff[system] = seenOff[system] or nil
+    end
+    for system, list in pairs(ownedFrames) do
+        if Lifecycle.SystemOff(system) then
+            MSUF.RunEach(list, ReleaseFrame)
+            local prefixes = BUS_PREFIXES[system]
+            for i = 1, #prefixes do MSUF.EventBus:UnregisterAll(prefixes[i]) end
+        end
+        for i = #list, 1, -1 do list[i] = nil end
+    end
+end
+
 local bus = MSUF.EventBus
 bus:Register("ADDON_LOADED", "MSUF_LIFECYCLE_BIND", function(_, loadedName)
     if loadedName ~= addonName then return end
@@ -44,6 +175,7 @@ bus:Register("ADDON_LOADED", "MSUF_LIFECYCLE_BIND", function(_, loadedName)
     RunPhase("migrate")
     RunPhase("bind")
     startup = nil
+    BindSystems()
     Lifecycle.Bound = true
     Lifecycle.Phase = "ready"
     MSUF.ProfileWorkbench.CompactStoredPoints()

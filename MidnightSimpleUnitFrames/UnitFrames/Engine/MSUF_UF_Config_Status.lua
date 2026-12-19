@@ -264,7 +264,7 @@ if PVP_CONTEXT_GATED then
       or APIBool(IsPVPTimerRunning)
   end
   if not UF.pvpIndicatorContextDriver then
-    local pvpDriver = CreateFrame("Frame")
+    local pvpDriver = MSUF.Lifecycle.OwnSystemFrame("frames", CreateFrame("Frame"))
     pvpDriver:SetScript("OnEvent", function(_, event, unit)
       local forced = PVP_CONTEXT_FORCE_EVENTS[event] == true
       -- The native flag event carries a boolean, independently of the unit events.
@@ -297,7 +297,7 @@ if PVP_CONTEXT_GATED then
 end
 
 if not UF.pvpIndicatorContextDriver then
-  local pvpDriver = CreateFrame("Frame")
+  local pvpDriver = MSUF.Lifecycle.OwnSystemFrame("frames", CreateFrame("Frame"))
   pvpDriver:SetScript("OnEvent", function(_, event, arg1, arg2)
     if TARGET_PVP_SCOPE_EVENTS[event] then RefreshTargetPVPScope() end
     -- This driver owns cold recompilation only. PvP textures already have their

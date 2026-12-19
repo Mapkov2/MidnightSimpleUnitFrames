@@ -1972,7 +1972,7 @@ local function ApplyRoundedUnitframes()
 end
 
 do
-    local f = CreateFrame("Frame")
+    local f = MSUF.Lifecycle.OwnSystemFrame("frames", CreateFrame("Frame"))
     MSUF.__msufRoundedEventFrame = f
     -- The module loads before PLAYER_LOGIN, while the live UF/GF frames are
     -- finalized during that login pass. Keep one cold startup route so the

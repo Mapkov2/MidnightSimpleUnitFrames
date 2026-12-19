@@ -768,7 +768,7 @@ local function MSUF_ReleaseTooltipForWorldCursor()
 end
 
 do
-    local watcher = CreateFrame and CreateFrame("Frame")
+    local watcher = CreateFrame and MSUF.Lifecycle.OwnSystemFrame("frames", CreateFrame("Frame"))
     if watcher then
         tooltipModifierWatcher = watcher
         watcher:RegisterEvent("PLAYER_REGEN_DISABLED")

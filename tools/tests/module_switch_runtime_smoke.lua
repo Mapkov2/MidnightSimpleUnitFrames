@@ -1,0 +1,369 @@
+-- module_switch_runtime_smoke.lua <repoRoot> <flavor>
+--
+-- The Unit Frames and Group Frames off switches (general.unitFramesOff,
+-- general.groupFramesOff; Kernel/MSUF_Lifecycle.lua). The flavor's real core
+-- load graph logs in inside the fake client of tools/tests/client_world.lua
+-- with a saved current-schema profile, then lives through a loading screen,
+-- a combat edge, roster and target changes, a switch to a profile with both
+-- systems on and every queued timer. Each
+-- event registration, shown OnUpdate script and live ticker is attributed to
+-- the file whose code asked for it.
+--
+-- An off system must be dead after that reload: no frame of it, and no
+-- registration from its files (files shared by both systems count only when
+-- both are off). With both on, the unit frames and the party header still
+-- build as before.
+
+local root = assert(arg and arg[1], "repo root required"):gsub("\\", "/"):gsub("/$", "")
+local flavor = arg[2] or "Mainline"
+local World = assert(loadfile(root .. "/tools/tests/client_world.lua"))()
+
+local function Check(condition, message)
+    if not condition then error(flavor .. ": " .. message, 2) end
+end
+
+-- Path patterns below MidnightSimpleUnitFrames/. The kick-ready engine also
+-- serves the Suite's nameplates, so it keeps running with the castbars off.
+local KEPT = { "^Castbars/MSUF_InterruptReady" }
+local UNIT_ONLY = {
+    "^Castbars/", "^ClassPower/", "^Game/Shared/ClassPower/", "^Game/Forever/ClassPower%.lua$",
+    "^UnitFrames/Engine/MSUF_UF_Factory", "^UnitFrames/Range/MSUF_UF_RangeFade",
+    "^Features/Gameplay/MSUF_Feature_Arena",
+}
+local GROUP_ONLY = { "^UnitFrames/Engine/Group/", "^GroupFrames/", "^UnitFrames/Range/MSUF_UF_Group_RangeFade", "^Game/Forever/GroupFrames/" }
+local SHARED = {
+    "^Libs/MSUFUnitFrames/", "^UnitFrames/", "^Auras3/", "^Game/Shared/UnitFrames/", "^Game/Forever/UnitFrames/",
+    "^Runtime/MSUF_UnitTooltips%.lua$", "^Integrations/MSUF_Integration_ThirdPartyAnchors%.lua$",
+}
+
+local function Matches(path, list)
+    for i = 1, #list do if path:find(list[i]) then return true end end
+    return false
+end
+
+-- "unitframes", "groupframes", "frames" (both) or nil for every other file.
+local function SystemOf(path)
+    if Matches(path, KEPT) then return nil end
+    if Matches(path, GROUP_ONLY) then return "groupframes" end
+    if Matches(path, UNIT_ONLY) then return "unitframes" end
+    if Matches(path, SHARED) then return "frames" end
+    return nil
+end
+
+local CORE = "MidnightSimpleUnitFrames/"
+local function Caller()
+    for level = 3, 40 do
+        local info = debug.getinfo(level, "Sl")
+        if not info then break end
+        local source = (info.source or ""):gsub("\\", "/")
+        local at = source:find(CORE, 1, true)
+        if at and not source:find("Kernel/MSUF_EventBus.lua", 1, true) then
+            return source:sub(at + #CORE), info.currentline
+        end
+    end
+    return "?", 0
+end
+
+local function Login(general)
+    local world = World.New(root, flavor)
+    local env = world.env
+    env.MAX_TOTEMS, env.MAX_BOSS_FRAMES = 4, 5
+    env.TotemFrame = false
+    env.UnitName = function() return "Tester", nil end
+    env.GetRealmName = function() return "Realm" end
+    env.UnitHealth, env.UnitHealthMax = function() return 100 end, function() return 100 end
+    env.UnitPower, env.UnitPowerMax = function() return 0 end, function() return 5 end
+    local methods = world.widgets.Methods
+    for _, name in ipairs({ "SetRoundLayoutToNearestPixel", "SetScaleAnimationMode", "SetTextureSliceMargins",
+        "SetTextureSliceMode", "SetToFinalAlpha", "SetVertexColorFromBoolean", "GetTargetInfo" }) do
+        if methods[name] == nil then methods[name] = function() end end
+    end
+    if methods.IsForbidden == nil then methods.IsForbidden = function() return false end end
+    if methods.GetAllowRadialWheel == nil then methods.GetAllowRadialWheel = function() return false end end
+    methods.GetEffectiveScale = function() return 1 end
+
+    -- Who asked: [frame][event or "OnUpdate"] = "file:line".
+    local owner = setmetatable({}, { __mode = "k" })
+    local function Note(frame, what)
+        local file, line = Caller()
+        owner[frame] = owner[frame] or {}
+        owner[frame][what] = file .. ":" .. line
+    end
+    local register, registerUnit, setScript = methods.RegisterEvent, methods.RegisterUnitEvent, methods.SetScript
+    methods.RegisterEvent = function(self, event, ...) Note(self, event) return register(self, event, ...) end
+    methods.RegisterUnitEvent = function(self, event, ...) Note(self, event) return registerUnit(self, event, ...) end
+    methods.SetScript = function(self, script, handler, ...)
+        if script == "OnUpdate" and handler then Note(self, "OnUpdate") end
+        return setScript(self, script, handler, ...)
+    end
+    local tickers = {}
+    local newTicker = env.C_Timer.NewTicker
+    env.C_Timer.NewTicker = function(delay, callback, iterations)
+        local ticker = newTicker(delay, callback, iterations)
+        local file, line = Caller()
+        tickers[#tickers + 1] = { ticker = ticker, at = file .. ":" .. line }
+        return ticker
+    end
+
+    local paths = World.Graph(root, World.CoreTOC(world.client.tocSuffix or flavor), env.GetLocale(),
+        world.client.isForever and "camelot" or nil)
+    world:LoadGraph("MidnightSimpleUnitFrames", paths, world.core)
+    local failure = world:FirstFailure()
+    Check(failure == nil, "load failed in " .. tostring(failure and failure.file) .. ": " .. tostring(failure and failure.message))
+    local core = world.core
+    world:LoadSavedVariables("MidnightSimpleUnitFrames", {
+        MSUF_GlobalDB = {
+            profiles = { Switches = {
+                _msufProfileSchema = core.ProfilePolicy.CurrentSchema,
+                general = general,
+                gf_party = { enabled = true, showSolo = true },
+            },
+            -- Both switches on: a switch to it must not start an off system before the reload.
+            Plain = {
+                _msufProfileSchema = core.ProfilePolicy.CurrentSchema,
+                general = {},
+                gf_party = { enabled = true, showSolo = true },
+            },
+            Off = {
+                _msufProfileSchema = core.ProfilePolicy.CurrentSchema,
+                general = { unitFramesOff = true, groupFramesOff = true },
+                gf_party = { enabled = true, showSolo = true },
+            } },
+            char = { ["Tester-Realm"] = { activeProfile = "Switches" } },
+        },
+    })
+    -- A raise in any handler or timer ends the run: the client would report it too.
+    local function Settle()
+        local timers, n = world.widgets.timers, 0
+        while #timers > 0 and n < 3000 do
+            local entry = table.remove(timers, 1)
+            n = n + 1
+            if not entry.cancelled and type(entry.callback) == "function" then entry.callback() end
+        end
+    end
+    -- Every module switch reload prompt the core shows: { key, text, reload }.
+    local prompts, showPrompt = {}, core.UI.ShowPrompt
+    core.UI.ShowPrompt = function(key, spec, style)
+        if key == "MSUF2_MODULE_SWITCH_RELOAD" then prompts[#prompts + 1] = { key = key, text = spec.text, reload = spec.reload } end
+        return showPrompt(key, spec, style)
+    end
+    world:FireEvent("PLAYER_LOGIN")
+    world:FireEvent("PLAYER_ENTERING_WORLD", true, false)
+    Settle()
+    world:EnterCombat()
+    world:FireEvent("PLAYER_TARGET_CHANGED")
+    world:FireEvent("GROUP_ROSTER_UPDATE")
+    world:LeaveCombat()
+    Settle()
+    world:FireEvent("PLAYER_ENTERING_WORLD", false, false)
+    Settle()
+    Check(world.env.MSUF_SwitchProfile("Plain") == true, "the profile switch failed")
+    Settle()
+
+    -- [system] = { "file:line event" }
+    local live = { unitframes = {}, groupframes = {}, frames = {} }
+    local function Add(at, what)
+        local system = SystemOf((at:gsub(":%d+$", "")))
+        if system then live[system][#live[system] + 1] = at .. " " .. what end
+    end
+    local frames = world.widgets.frames
+    for i = 1, #frames do
+        local frame = frames[i]
+        local asked = owner[frame] or {}
+        for event in pairs(rawget(frame, "events") or {}) do Add(asked[event] or "?", event) end
+        local scripts = rawget(frame, "scripts")
+        if scripts and scripts.OnUpdate and frame:IsShown() then Add(asked.OnUpdate or "?", "OnUpdate") end
+    end
+    for _, entry in ipairs(tickers) do
+        local ticker = entry.ticker
+        if not (ticker and (ticker.cancelled or (ticker.IsCancelled and ticker:IsCancelled()))) then Add(entry.at, "ticker") end
+    end
+    return world, core, live, Settle, prompts
+end
+
+local function Leftovers(live, systems)
+    local counts, out = {}, {}
+    for _, system in ipairs(systems) do
+        for _, line in ipairs(live[system]) do counts[line] = (counts[line] or 0) + 1 end
+    end
+    for line, n in pairs(counts) do out[#out + 1] = n > 1 and (line .. " x" .. n) or line end
+    table.sort(out)
+    return out
+end
+
+local function CountFrames(t)
+    local n = 0
+    for _ in pairs(t or {}) do n = n + 1 end
+    return n
+end
+
+-- Edit Mode movers by system: the group blocks are gf_*, the unit frame elements are these.
+local UNIT_MOVERS = { "^player$", "^target$", "^focus$", "^targettarget$", "^focustarget$", "^pet$", "^pettarget$",
+    "^boss$", "^arena$", "^arena_trinket$", "^castbar_", "^classpower$", "^power_", "^aura" }
+local function MoverSystem(key)
+    if key:find("^gf_") then return "groupframes" end
+    if Matches(key, UNIT_MOVERS) then return "unitframes" end
+end
+
+-- Both on: the switches change nothing. Its frame count (it differs per flavor) is the bar below.
+local bothOnFrames
+do
+    local _, core, live, Settle = Login({})
+    Check(core.Lifecycle.SystemOff("unitframes") == false and core.Lifecycle.SystemOff("groupframes") == false,
+        "systems reported off without a switch")
+    Check(core.HostAPI.UnitFramesOff() == false, "the host API reports Unit Frames off with both systems on")
+    bothOnFrames = CountFrames(core.UF.frames)
+    Check(core.UF.spawned == true and bothOnFrames > 0,
+        "unit frames did not spawn with both systems on (" .. tostring(core.UF.spawned) .. ", " .. bothOnFrames .. " frames)")
+    Check(core.GF.headers.party ~= nil, "the party header was not built with both systems on")
+    Check(#live.unitframes > 0 and #live.frames > 0, "the attribution saw no unit frame registration (harness broken)")
+    local EM2 = core.PublicGlobals.MSUF_EM2
+    Check(EM2.State.Enter("player") == true, "Edit Mode did not open with both systems on")
+    Settle()
+    local movers = EM2.Movers.All()
+    Check(movers.player and movers.player:IsShown() and movers.gf_party and movers.gf_party:IsShown(),
+        "Edit Mode shows no player or party mover with both systems on (harness broken)")
+    EM2.State.Exit()
+end
+
+-- Turned off while running: refused in combat, else written and ended at once (back after a reload only).
+do
+    local world, core, _, Settle, prompts = Login({})
+    local Lifecycle, UF, GF, env = core.Lifecycle, core.UF, core.GF, world.env
+    Check(UF.frames.player and UF.frames.player:IsShown() and GF.headers.party and GF.headers.party:IsShown(),
+        "the player frame and the party header were not shown before the stop")
+    world:EnterCombat()
+    Check(Lifecycle.SetSystemWantedOff("unitframes", true) == false and not Lifecycle.SystemWantedOff("unitframes"),
+        "the switch wrote in combat")
+    world:LeaveCombat()
+    -- The event-derived combat edge precedes InCombatLockdown(): SetSystemWantedOff must still refuse.
+    Check(core.PublicGlobals.MSUF_IsConfigCombatLocked("PLAYER_REGEN_DISABLED") == true and not env.InCombatLockdown(),
+        "combat edge did not arm ahead of InCombatLockdown")
+    Check(Lifecycle.SetSystemWantedOff("unitframes", true) == false and not Lifecycle.SystemWantedOff("unitframes")
+        and not Lifecycle.SystemOff("unitframes"), "the switch wrote on the combat edge before lockdown")
+    core.PublicGlobals.MSUF_IsConfigCombatLocked("PLAYER_REGEN_ENABLED")
+    Check(Lifecycle.SetSystemWantedOff("unitframes", true) == true, "turning Unit Frames off was refused")
+    Check(Lifecycle.SetSystemWantedOff("groupframes", true) == true, "turning Group Frames off was refused")
+    Check(env.MSUF_DB.general.unitFramesOff == true and env.MSUF_DB.general.groupFramesOff == true, "the switches were not written")
+    Check(Lifecycle.SystemOff("unitframes") and Lifecycle.SystemOff("groupframes"), "a stopped system still reads as running")
+    Check(core.HostAPI.UnitFramesOff() == true, "the host API reports stopped Unit Frames as running")
+    -- A profile apply, and turning back on before the reload, must not bring them back.
+    Check(Lifecycle.SetSystemWantedOff("unitframes", false) == true and env.MSUF_DB.general.unitFramesOff == nil,
+        "turning Unit Frames back on was not written")
+    Check(env.MSUF_SwitchProfile("Switches") == true, "the profile switch after the stop failed")
+    -- The new profile has Group Frames on while they stay stopped: one reload prompt, for them only.
+    Check(#prompts == 1 and prompts[1].text:find("Group Frames start after a reload", 1, true)
+        and not prompts[1].text:find("Unit Frames", 1, true), "the profile switch after the stop did not offer the reload")
+    local shown = {}
+    for unit, frame in pairs(UF.frames) do
+        if frame:IsShown() then shown[#shown + 1] = unit end
+    end
+    table.sort(shown)
+    Check(#shown == 0, "unit frame(s) still shown after the stop: " .. table.concat(shown, ", "))
+    local castbar = env.MSUF_PlayerCastBar
+    Check(not (castbar and castbar:IsShown()), "the MSUF player castbar is still shown after the stop")
+    local party = GF.headers.party
+    Check(not (party and party:IsShown()), "the party header is still shown after the stop")
+    local castbars = core.Castbars.Config
+    Check(castbars.Read("player").backend == "BLIZZARD" and castbars.Read("target").backend == "HIDE",
+        "the castbars did not hand over after the stop")
+    local classPower = core.MSUF_ModulesByKey.ClassPower
+    Check(classPower and classPower.__msufEnabled ~= true, "the class power module still runs after the stop")
+    local EM2 = core.PublicGlobals.MSUF_EM2
+    Check(EM2.State.Enter("player") ~= nil, "Edit Mode did not open after the stop")
+    Settle()
+    local movers = {}
+    for key, mover in pairs(EM2.Movers.All()) do
+        if mover:IsShown() and MoverSystem(key) then movers[#movers + 1] = key end
+    end
+    table.sort(movers)
+    Check(#movers == 0, "Edit Mode shows mover(s) after the stop: " .. table.concat(movers, ", "))
+    for unit, frame in pairs(UF.frames) do
+        Check(not frame:IsShown(), "Edit Mode showed the stopped " .. unit .. " frame")
+    end
+    EM2.State.Exit()
+end
+
+-- A profile apply that changes a switch acts like the menu switch. In combat it waits for the apply at combat end.
+do
+    local world, core, _, Settle, prompts = Login({})
+    local Lifecycle, UF, env = core.Lifecycle, core.UF, world.env
+    Check(#prompts == 0, "a profile switch that changed no switch prompted")
+    world:EnterCombat()
+    Check(env.MSUF_SwitchProfile("Off") == true, "the switch to the off profile failed in combat")
+    Check(not Lifecycle.SystemOff("unitframes") and not Lifecycle.SystemOff("groupframes") and #prompts == 0,
+        "the profile apply stopped a system or prompted in combat")
+    world:LeaveCombat()
+    Settle()
+    Check(Lifecycle.SystemOff("unitframes") and Lifecycle.SystemOff("groupframes"), "the apply at combat end did not stop the systems")
+    local prompt = prompts[1]
+    Check(#prompts == 1 and prompt.key == "MSUF2_MODULE_SWITCH_RELOAD" and prompt.reload == true
+        and prompt.text:find("Unit Frames are off", 1, true) and prompt.text:find("Group Frames are off", 1, true),
+        "the off profile did not offer the reload once for both systems")
+    for unit, frame in pairs(UF.frames) do
+        Check(not frame:IsShown(), "the off profile left the " .. unit .. " frame shown")
+    end
+    local party = core.GF.headers.party
+    Check(not (party and party:IsShown()), "the off profile left the party header shown")
+    Check(env.MSUF_SwitchProfile("Plain") == true, "the switch back to the on profile failed")
+    Check(Lifecycle.SystemOff("unitframes") and #prompts == 2 and prompts[2].text:find("Unit Frames start after a reload", 1, true)
+        and prompts[2].text:find("Group Frames start after a reload", 1, true), "the on profile did not offer the reload")
+    Check(env.MSUF_SwitchProfile("Switches") == true and #prompts == 2, "a profile switch that changed no switch prompted")
+end
+
+local cases = {
+    { name = "unit frames off", general = { unitFramesOff = true }, dead = { "unitframes" }, unit = false, group = true },
+    { name = "group frames off", general = { groupFramesOff = true }, dead = { "groupframes" }, unit = true, group = false },
+    { name = "both off", general = { unitFramesOff = true, groupFramesOff = true },
+        dead = { "unitframes", "groupframes", "frames" }, unit = false, group = false },
+}
+for _, case in ipairs(cases) do
+    local world, core, live, Settle, prompts = Login(case.general)
+    local UF, GF = core.UF, core.GF
+    -- Login ends on a switch to a profile with both on: the off systems wait for the reload it offers.
+    Check(#prompts == 1 and prompts[1].reload == true, case.name .. ": the switch to the on profile did not offer the reload")
+    Check(prompts[1].text:find("Unit Frames start", 1, true) == (not case.unit and 1 or nil)
+        and prompts[1].text:find("Group Frames start", 1, true) ~= nil == not case.group,
+        case.name .. ": the reload prompt names the wrong systems: " .. prompts[1].text)
+    if case.unit then
+        Check(UF.spawned == true and CountFrames(UF.frames) == bothOnFrames, case.name .. ": unit frames did not spawn")
+    else
+        Check(CountFrames(UF.frames) == 0 and not UF.spawned, case.name .. ": " .. CountFrames(UF.frames) .. " unit frame(s) built")
+        Check(world.env.MSUF_player == nil and world.env.MSUF_PlayerCastBar == nil, case.name .. ": a named unit frame or castbar exists")
+    end
+    if case.group then
+        Check(GF.headers.party ~= nil, case.name .. ": the party header was not built")
+    else
+        Check(CountFrames(GF.headers) == 0, case.name .. ": " .. CountFrames(GF.headers) .. " group header(s) built")
+    end
+    local left = Leftovers(live, case.dead)
+    Check(#left == 0, case.name .. ": " .. #left .. " live registration(s) of an off system:\n    " .. table.concat(left, "\n    "))
+
+    -- Edit Mode: an off system shows no mover and builds no frame for one.
+    local EM2 = core.PublicGlobals.MSUF_EM2
+    Check(EM2.State.Enter("player") ~= nil, case.name .. ": Edit Mode did not open")
+    Settle()
+    local dead, shown = {}, {}
+    for _, system in ipairs(case.dead) do dead[system] = true end
+    for key, mover in pairs(EM2.Movers.All()) do
+        if mover:IsShown() and dead[MoverSystem(key) or ""] then shown[#shown + 1] = key end
+    end
+    table.sort(shown)
+    Check(#shown == 0, case.name .. ": Edit Mode shows mover(s) of an off system: " .. table.concat(shown, ", "))
+    if not case.unit then
+        Check(CountFrames(UF.frames) == 0 and world.env.MSUF_ClassPowerContainer == nil,
+            case.name .. ": Edit Mode built a unit frame or the class power anchor")
+    end
+    if not case.group then
+        local built = {}
+        for _, kind in ipairs({ "party", "raid", "mythicraid", "priority" }) do
+            local container = world.env["MSUF_GF_Container_" .. kind]
+            if container and container:IsShown() then built[#built + 1] = kind end
+        end
+        Check(#built == 0, case.name .. ": Edit Mode shows group preview(s): " .. table.concat(built, ", "))
+    end
+    EM2.State.Exit()
+    Settle()
+end
+
+print(string.format("module_switch_runtime_smoke: ok (%s, both on, stop while running, profile apply, unit off, group off, both off)", flavor))

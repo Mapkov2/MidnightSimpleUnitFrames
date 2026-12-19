@@ -141,6 +141,8 @@ end
 function Backend.Resolve(unit, general, playerFrameDisabled)
     unit = NormalizeUnit(unit)
     if not BACKEND_KEYS[unit] then return nil end
+    -- Unit Frames off this session: no MSUF castbar runs, Blizzard keeps its player castbar.
+    if ns.Lifecycle.SystemOff("unitframes") then return unit == "player" and "BLIZZARD" or "HIDE" end
 
     local backend = ReadStoredBackend(unit, ResolveGeneralDB(general))
     if backend == "FORCE_OFF" then return "HIDE" end

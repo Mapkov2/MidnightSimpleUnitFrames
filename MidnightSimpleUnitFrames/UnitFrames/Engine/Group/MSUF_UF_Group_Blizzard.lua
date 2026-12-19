@@ -91,7 +91,7 @@ local function EnsureEventFrame()
   if eventFrame then
     return eventFrame
   end
-  eventFrame = CreateFrame("Frame")
+  eventFrame = MSUF.Lifecycle.OwnSystemFrame("groupframes", CreateFrame("Frame"))
   return eventFrame
 end
 
@@ -651,6 +651,7 @@ local function NormalizeBlizzardFallbackMode(mode)
 end
 
 function GF.AnyMSUFGroupFrameEnabled()
+  if MSUF.Lifecycle.SystemOff("groupframes") then return false end
   local party = GF.GetConf and GF.GetConf("party") or nil
   local raid = GF.GetConf and GF.GetConf("raid") or nil
   local mythic = GF.GetConf and GF.GetConf("mythicraid") or nil
@@ -739,6 +740,8 @@ end
 --- Main ownership reconciliation. It compares MSUF group-frame state and the
 --- configured Blizzard fallback mode, then hides only frames owned by MSUF.
 function GF.ApplyBlizzardGroupFrameOwnership(reason)
+  -- Group Frames off this session: Blizzard's party and raid frames stay untouched.
+  if MSUF.Lifecycle.SystemOff("groupframes") then return false end
   if not blizzardEventsActive then SetBlizzardEventsEnabled() end
   if InCombat() then
     GF._pendingBlizzardGroupOwnership = reason or true

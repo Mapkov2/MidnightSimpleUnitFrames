@@ -598,6 +598,58 @@ function W.SwitchAt(section, label, x, y, labelWidth, labelSide, literal)
     RegisterSearchObject(btn, label, "toggle", { anchor = side ~= "HIDDEN" and labelFS or btn })
     return btn
 end
+-- A module's master switch: the SwitchAt look at 64 x 26 with its state inside the track, on the side away from the
+-- knob, and the module's name MODULE_SWITCH_GAP left of it. The caller places it by its RIGHT point.
+local MODULE_SWITCH_W, MODULE_SWITCH_H, MODULE_SWITCH_KNOB, MODULE_SWITCH_PAD, MODULE_SWITCH_GAP = 64, 26, 20, 3, 10
+local MODULE_SWITCH_FREE = MODULE_SWITCH_W - MODULE_SWITCH_KNOB - 2 * MODULE_SWITCH_PAD
+--- The width a module switch takes, its label included.
+function W.ModuleSwitchWidth(label)
+    -- MeasureTabWidth pads the text by 22.
+    return T.MeasureTabWidth(Tr(label), 0) - 22 + MODULE_SWITCH_GAP + MODULE_SWITCH_W
+end
+local function ModuleSwitchBounds(button)
+    local label = button._msuf2Label
+    local measure = label.GetUnboundedStringWidth or label.GetStringWidth
+    local textW = math.ceil(tonumber(measure(label)) or 0)
+    label:SetWidth(max(1, textW + 1))
+    local hit = button._msuf2LabelHit
+    hit:ClearAllPoints()
+    hit:SetPoint("RIGHT", button, "RIGHT", 4, 0)
+    hit:SetSize(textW + MODULE_SWITCH_GAP + MODULE_SWITCH_W + 8, MODULE_SWITCH_H + 4)
+end
+local function PaintModuleSwitchState(button)
+    local on = button:GetChecked() and true or false
+    local state, c = button._msuf2ModuleState, on and T.colors.title or T.colors.muted
+    T.SetTranslatedText(state, Tr(on and "On" or "Off"))
+    state:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+    state:ClearAllPoints()
+    -- The knob sits at the right while on.
+    local x = MODULE_SWITCH_PAD + MODULE_SWITCH_KNOB + MODULE_SWITCH_FREE / 2
+    state:SetPoint("CENTER", button, on and "RIGHT" or "LEFT", on and -x or x, 0)
+end
+function W.ModuleSwitchAt(parent, label)
+    local btn = W.SwitchAt(parent, label, 0, 0, 1, "LEFT")
+    btn:ClearAllPoints()
+    btn:SetSize(MODULE_SWITCH_W, MODULE_SWITCH_H)
+    if btn.SetHitRectInsets then btn:SetHitRectInsets(-2, -2, -2, -2) end
+    btn._msuf2SwitchKnobSize, btn._msuf2SwitchKnobPad = MODULE_SWITCH_KNOB, MODULE_SWITCH_PAD
+    btn._msuf2Label:ClearAllPoints()
+    btn._msuf2Label:SetPoint("RIGHT", btn, "LEFT", -MODULE_SWITCH_GAP, 0)
+    local state = T.Font(btn, "GameFontHighlightSmall", "", T.colors.title, "control")
+    state:SetWidth(MODULE_SWITCH_FREE - 4)
+    state:SetJustifyH("CENTER")
+    state:SetWordWrap(false)
+    btn._msuf2ModuleState = state
+    local setChecked = btn.SetChecked
+    btn.SetChecked = function(self, value)
+        setChecked(self, value)
+        PaintModuleSwitchState(self)
+    end
+    btn._msuf2UpdateToggleProxyBounds = ModuleSwitchBounds
+    btn:SetChecked(false)
+    ModuleSwitchBounds(btn)
+    return btn
+end
 -- A section's master switch belongs to its always-visible header. Reuse the
 -- same widget when lazy content builds, preserving the exact binding identity.
 function W.SectionSwitch(section, label, displayLabel)

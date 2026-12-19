@@ -276,7 +276,7 @@ end
 Bridge.SuppressBlizzardPlayerCastbars = SuppressBlizzardPlayerCastbars
 Publish("MSUF_SuppressBlizzardPlayerCastbars", Bridge.SuppressBlizzardPlayerCastbars)
 
-eventFrame = CreateFrame("Frame")
+eventFrame = MSUF.Lifecycle.OwnSystemFrame("unitframes", CreateFrame("Frame"))
 
 local function RegisterOwnershipEvents()
     eventFrame:RegisterEvent("PLAYER_LOGIN")
@@ -432,6 +432,8 @@ if type(CastbarsOnSettingsChanged) ~= "function" then
 end
 Bridge.Castbars_OnSettingsChanged = CastbarsOnSettingsChanged
 Publish("MSUF_Castbars_OnSettingsChanged", Bridge.Castbars_OnSettingsChanged)
+-- Unit Frames turned off while running: every unit now resolves to Blizzard's or no castbar.
+MSUF.Lifecycle.OnSystemStop("unitframes", function() CastbarsOnSettingsChanged() end)
 
 local function RunNextFrame(callback)
     if type(callback) ~= "function" then

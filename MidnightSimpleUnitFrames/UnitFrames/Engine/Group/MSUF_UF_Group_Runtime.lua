@@ -699,6 +699,8 @@ function GF.UpdateGroupVisibility()
   SetRuntimeEventsEnabled(AnyGroupFrameEnabled())
   return did, success
 end
+-- Group Frames turned off while running: no kind reads as enabled now, so this pass retires every header.
+MSUF.Lifecycle.OnSystemStop("groupframes", function() GF.UpdateGroupVisibility() end)
 
 --- True when Hide in Housing would now retire or restore a block that the last
 --- header pass left as it was (a plot boundary, or the option changing inside).
@@ -1260,7 +1262,7 @@ local function RuntimeOnEvent(self, event, unit)
   end
 end
 
-eventFrame = CreateFrame("Frame")
+eventFrame = MSUF.Lifecycle.OwnSystemFrame("groupframes", CreateFrame("Frame"))
 eventFrame:SetScript("OnEvent", RuntimeOnEvent)
 -- SecureGroupHeaderTemplate starts hidden. Keep only the two one-shot startup
 -- events until SavedVariables are ready; RefreshHeaderLayout then installs the

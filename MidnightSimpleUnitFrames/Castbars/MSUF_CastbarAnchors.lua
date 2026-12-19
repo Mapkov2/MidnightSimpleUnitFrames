@@ -959,7 +959,7 @@ end
 
 -- Re-run width-source sync after login / leaving combat.
 do
-    widthSourceBoot = CreateFrame("Frame")
+    widthSourceBoot = MSUF.Lifecycle.OwnSystemFrame("unitframes", CreateFrame("Frame"))
     widthSourceBoot:SetScript("OnEvent", function(_, event, addon)
         -- The first event with the saved profile: start the lifecycle the
         -- profile asks for (its PLAYER_ENTERING_WORLD pass then syncs).

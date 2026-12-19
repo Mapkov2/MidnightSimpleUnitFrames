@@ -1,0 +1,186 @@
+-- The module switch of Unit Frames > All frames and Group Frames > All groups: the widget, its room in the head row at the
+-- smallest window, the click (combat refusal, reload prompt), the off card that replaces the page, and every other tab,
+-- search result and group preview of a system that is off.
+--   lua tools/tests/menu_module_switch_smoke.lua <repo root> <Mainline|Forever|...>
+local root = assert(arg[1], "repository root required"):gsub("\\", "/"):gsub("/$", "")
+local client = arg[2] or "Mainline"
+local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local w = World.Open(root, client, { open = false, beforeCore = World.InstallNativeUnitInputs,
+    clientScriptBindings = true, nativeButtonLifecycle = true })
+local env, core, M = w.env, w.core, w.M
+local function Check(ok, message) if not ok then error(client .. ": " .. message, 2) end return ok end
+
+-- The core's side (MSUF.Lifecycle), driven by the test: off this session (dead) and off after the next reload (wanted).
+local dead, wanted, writes, refuse = {}, {}, {}, false
+function core.Lifecycle.SystemOff(system) return dead[system] == true end
+function core.Lifecycle.SystemWantedOff(system) return wanted[system] == true end
+function core.Lifecycle.SetSystemWantedOff(system, off)
+    writes[#writes + 1] = system .. "=" .. tostring(off)
+    if refuse then return false end
+    wanted[system] = off
+    if off then dead[system] = true end
+    return true
+end
+local prompts, previews, pictures = {}, 0, 0
+M.ShowPrompt = function(key, spec) prompts[#prompts + 1] = { key = key, spec = spec } end
+local CreatePreview, CreatePicture = M.LooksPreview.Create, M.FramePicture.Create
+M.LooksPreview.Create = function(...) previews = previews + 1 return CreatePreview(...) end
+M.FramePicture.Create = function(...) pictures = pictures + 1 return CreatePicture(...) end
+M.Theme.ReducedMotionEnabled = function() return true end
+Check(w:OpenNativePage("home") ~= false, "the menu did not open")
+w:RunTimers()
+local W, T, KINDS = M.Widgets, M.Theme, M.LooksPage.KINDS
+local function Click(switch) World.FireScript(switch._msuf2LabelHit, "OnClick", "LeftButton") w:RunTimers() end
+
+------------------------------------------------------------------ the widget
+local host = env.CreateFrame("Frame", nil, env.UIParent)
+local switch = W.ModuleSwitchAt(host, "Unit Frames")
+local label, state, knob = switch._msuf2Label, switch._msuf2ModuleState, switch._msuf2SwitchKnob
+Check(switch:GetWidth() == 64 and switch:GetHeight() == 26, "the track is not 64 x 26")
+Check(switch._msuf2SwitchKnobSize == 20 and switch._msuf2SwitchKnobPad == 3 and knob:GetWidth() == 20, "the knob is not 20 with pad 3")
+local point, relative, relativePoint, x = label:GetPoint(1)
+Check(point == "RIGHT" and relative == switch and relativePoint == "LEFT" and x == -10, "the label is not 10 px left of the track")
+local textW = math.ceil(label:GetStringWidth())
+Check(label:GetWidth() >= textW and W.ModuleSwitchWidth("Unit Frames") == textW + 10 + 64, "the switch width does not count its label")
+local function Expect(on, what)
+    Check((switch:GetChecked() and true or false) == on and state:GetText() == (on and "On" or "Off"), what .. ": state text")
+    local kp, _, krp, kx = knob:GetPoint(1)
+    Check(kp == (on and "RIGHT" or "LEFT") and krp == kp and kx == (on and -3 or 3), what .. ": knob side")
+    -- The state sits in the middle of the track's free side: away from the knob.
+    local sp, _, srp, sx = state:GetPoint(1)
+    Check(sp == "CENTER" and srp == (on and "RIGHT" or "LEFT") and sx == (on and -42 or 42), what .. ": state side")
+end
+Expect(false, "new switch")
+switch:SetChecked(true)
+Expect(true, "checked")
+local hit = switch._msuf2LabelHit
+local hp, hrel, hrp, hx = hit:GetPoint(1)
+Check(hp == "RIGHT" and hrel == switch and hrp == "RIGHT" and hx == 4 and hit:GetWidth() == textW + 10 + 64 + 8,
+    "the click area does not cover label and track")
+World.FireScript(hit, "OnClick", "LeftButton")
+Expect(false, "label click")
+
+------------------------------------------------------------------ the head row at the smallest windows
+-- Content width = window - rail - 32; a page section is 32 narrower. MIN_WINDOW_W 900: full rail 200, mini rail 48.
+local function Build(page, contentW)
+    M.GetContentMetrics = function() return contentW, 900 end
+    Check(M.SelectPage("home"), "home did not open")
+    M.InvalidatePage(page)
+    Check(M.SelectPage(page), page .. " did not open")
+    w:RunTimers()
+    return M.cache[page].looksUI
+end
+local rooms = {}
+for _, info in pairs(KINDS) do
+    for _, contentW in ipairs({ 668, 820, 1400 }) do
+        local ui = Build(info.page, contentW)
+        local label = info.page .. " at " .. contentW
+        Check(ui and ui.moduleSwitch and not ui.off, label .. ": no switch in the head")
+        local layout = ui.selector._msuf2ScopeLayout
+        local width, maxRight = layout.width, layout.width - layout.inset
+        Check(width == contentW - 32, label .. ": head width " .. tostring(width))
+        local switchRoom = W.ModuleSwitchWidth(info.module) + T.spacing.sm
+        local layoutW = M.EditorShell.LayoutWidth()
+        Check(layout.inset == layoutW + 3 * T.spacing.sm + 36 + switchRoom, label .. ": the tabs do not leave room for the switch")
+        local tabsRight = 0
+        for _, button in ipairs(ui.selector.buttons) do tabsRight = math.max(tabsRight, button._msuf2TabX + button:GetWidth()) end
+        Check(tabsRight <= maxRight, label .. ": tabs reach " .. tabsRight .. " past " .. maxRight)
+        local p, rel, rp, lx, ly = ui.layoutButton:GetPoint(1)
+        Check(p == "TOPRIGHT" and rel == ui.head and rp == "TOPRIGHT" and lx == -T.spacing.md - switchRoom and ly == -T.spacing.lg,
+            label .. ": the Layout button does not sit left of the switch")
+        Check(width - T.spacing.md - switchRoom - layoutW > tabsRight, label .. ": the Layout button overlaps the tabs")
+        p, rel, rp, lx, ly = ui.moduleSwitch:GetPoint(1)
+        Check(p == "RIGHT" and rel == ui.head and rp == "TOPRIGHT" and lx == -12 and ly == -28, label .. ": switch not 12 px from the edge")
+        Check(ui.head:GetHeight() >= 28 + 13 + 4, label .. ": the head clips the switch")
+        Check(ui.moduleSwitch:GetChecked() == true, label .. ": switch shows off while on")
+        -- The same tabs without the switch, for the report.
+        local before = W.MeasureScopeOverrideBar(ui.selector.values, { width = width, maxRight = maxRight + switchRoom,
+            startX = 12, gap = 4, compactWhenWrapped = true })
+        rooms[#rooms + 1] = string.format("%s head %d: tabs end %d of %d, rows %d%s (without the switch %d%s), Layout %d-%d, switch %d-%d",
+            info.page, width, tabsRight, maxRight, ui.selector._msuf2Rows, layout.compact and " compact" or "", before.rows,
+            before.compact and " compact" or "", width - 12 - switchRoom - layoutW, width - 12 - switchRoom,
+            width - 12 - (switchRoom - T.spacing.sm), width - 12)
+    end
+end
+-- Icon Skins shares the head and gets no switch.
+local made, ModuleSwitchAt = 0, W.ModuleSwitchAt
+W.ModuleSwitchAt = function(...) made = made + 1 return ModuleSwitchAt(...) end
+Check(M.SelectPage("home"), "home did not open")
+M.InvalidatePage("icon_skins")
+Check(M.SelectPage("icon_skins") ~= false, "icon_skins did not open")
+w:RunTimers()
+Check(made == 0, "Icon Skins got a module switch")
+W.ModuleSwitchAt = ModuleSwitchAt
+
+------------------------------------------------------------------ the click
+M.GetContentMetrics = function() return 820, 900 end
+local ui = Build("looks_units", 820)
+local block = M.BlockCombatAction
+M.BlockCombatAction = function() return true end
+Click(ui.moduleSwitch)
+M.BlockCombatAction = block
+Check(#writes == 0 and #prompts == 0 and ui.moduleSwitch:GetChecked() == true, "a combat click was not refused")
+refuse = true
+Click(ui.moduleSwitch)
+refuse = false
+Check(#writes == 1 and #prompts == 0 and ui.moduleSwitch:GetChecked() == true and not M.cache.looks_units.looksUI.off,
+    "a refused write did not keep the switch on")
+Click(ui.moduleSwitch)
+Check(writes[2] == "unitframes=true", "off wrote " .. tostring(writes[2]))
+local prompt = prompts[1]
+Check(prompt and prompt.spec.text == "Unit Frames are off. A reload unloads them completely. Reload now?"
+    and prompt.spec.accept == "Reload" and prompt.spec.cancel == "Not now" and prompt.spec.reload == true, "no reload prompt after off")
+
+------------------------------------------------------------------ the off card
+local card = M.cache.looks_units.looksUI
+Check(M.activeKey == "looks_units" and card.off and card ~= ui, "off did not rebuild the page as its off card")
+Check(card.moduleSwitch:GetChecked() == false and card.moduleSwitch._msuf2ModuleState:GetText() == "Off", "card switch shows on")
+Check(card.title:GetText() == "Unit Frames are off"
+    and card.line:GetText() == "None of their code runs, so they cost nothing. Blizzard's frames are shown.", "card text")
+previews, pictures = 0, 0
+card = Build("looks_units", 668)
+Check(card.off and not card.selector and not card.preview and not card.cards, "the off card built tabs, looks or a preview")
+Check(previews == 0 and pictures == 0, "the off card made frame pictures")
+local p, rel, rp, cx = card.moduleSwitch:GetPoint(1)
+Check(p == "TOPRIGHT" and rel == card.line and rp == "BOTTOMLEFT" and cx == W.ModuleSwitchWidth("Unit Frames"),
+    "the card switch does not start under the text")
+for _, key in ipairs({ "uf_target", "uf_editor", "frame_defaults", "opt_bars", "opt_castbar", "classpower", "player", "boss" }) do
+    Check(M.SelectPage("home"), "home did not open")
+    Check(M.SelectPage(key) == false and M.activeKey == "looks_units", key .. " did not land on the off card")
+end
+Check(M.SelectPage("home") and not M.EditorPilot.Open("target") and M.activeKey == "looks_units", "the unit editor opened")
+Check(M.SelectPage("home") and not M.EditorPilot.Open("all frames") and M.activeKey == "looks_units", "Frame Defaults opened")
+Check(M.SelectPage("home"), "home did not open")
+M.SearchBridge.OpenSearchTarget("uf_focus", "Focus")
+w:RunTimers()
+Check(M.activeKey == "looks_units", "a search result did not land on the off card")
+Check(M.LooksPage.OffPage("party") == nil and M.LooksPage.OffPage("looks_units") == nil, "the wrong pages are redirected")
+-- On again: written for the next reload; the system stays dead this session, so the card stays, its switch on.
+Click(card.moduleSwitch)
+Check(writes[3] == "unitframes=false", "on wrote " .. tostring(writes[3]))
+Check(prompts[2] and prompts[2].spec.text == "Unit Frames start after a reload. Reload now?", "no reload prompt after on")
+card = M.cache.looks_units.looksUI
+Check(card.off and card.moduleSwitch:GetChecked() == true, "the card does not show the switch on")
+
+------------------------------------------------------------------ Group Frames
+dead.unitframes, wanted.unitframes = nil, nil
+local gf, shown = core.GF, 0
+local show = gf and gf.ShowPreview
+if show then gf.ShowPreview = function(...) shown = shown + 1 return show(...) end end
+M.SyncGFPagePreviewForKey("opt_bars", true)
+local shownOn = shown
+wanted.groupframes = true
+Check(M.SelectPage("home"), "home did not open")
+for _, key in ipairs({ "gf_layout", "party", "raid", "gf_auras", "gf_priority", "gf_editor" }) do
+    Check(M.SelectPage("home"), "home did not open")
+    Check(M.SelectPage(key) == false and M.activeKey == "looks_groups", key .. " did not land on the group off card")
+end
+Check(M.cache.looks_groups.looksUI.off and M.cache.looks_groups.looksUI.title:GetText() == "Group Frames are off", "group card")
+Check(M.SelectPage("home") and not M.GroupEditor.Open("raid") and M.activeKey == "looks_groups", "the group editor opened")
+shown = 0
+M.SyncGFPagePreviewForKey("opt_bars", true)
+Check(shown == 0, "group previews showed while group frames are off")
+Check(M.LooksPage.OffPage("uf_target") == nil, "unit frames are redirected while only groups are off")
+
+print(string.format("menu_module_switch_smoke %s: ok (group previews with groups on: %d)", client, shownOn))
+for _, line in ipairs(rooms) do print("  " .. line) end

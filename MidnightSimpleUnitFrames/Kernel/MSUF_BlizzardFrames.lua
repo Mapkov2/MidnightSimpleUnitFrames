@@ -530,6 +530,8 @@ local function SilencePlayerChildBars()
 end
 
 local function DisableBlizzardFrames()
+    -- Unit Frames off this session: Blizzard keeps every frame MSUF would replace.
+    if MSUF.Lifecycle.SystemOff("unitframes") then return end
     --- PlayerFrame owns no castbar on 12.x (Blizzard_UnitFrame/Mainline/
     --- PlayerFrame.lua), so suppressing it loses no castbar handling. Keep
     --- Blizzard's anchored resource bars by turning the player unit's

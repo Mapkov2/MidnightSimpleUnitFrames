@@ -279,6 +279,8 @@ local function ShowScene(scene, count, opts)
 end
 
 function GF.ShowPreview(kind, count, opts)
+  -- Group Frames off this session: no preview block (Edit Mode included).
+  if MSUF.Lifecycle.SystemOff("groupframes") then return false end
   if InCombat() then return false end
   if type(PreviewsAllowed) == "function" and not PreviewsAllowed() then return false end
   kind = NormalizeKind(kind) or "party"

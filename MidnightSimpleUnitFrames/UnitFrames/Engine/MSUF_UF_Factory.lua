@@ -558,6 +558,15 @@ local function DisableFrame(frame)
   frame._msufUnitWatched = nil
 end
 
+-- Unit Frames turned off while running: every frame goes the way one turned off in its own settings goes.
+MSUF.Lifecycle.OnSystemStop("unitframes", function()
+  for _, frame in pairs(UF.frames) do
+    DisableFrame(frame)
+    UF.DetachFrame(frame)
+    frame._msufDisabledByConfig = true
+  end
+end)
+
 -- Off by a profile variant: the frame stays attached with its elements, hidden,
 -- its unit watch gone and its spec off, so the core drops and suspends its
 -- events. The load-condition visibility driver is the one thing that would show
@@ -660,6 +669,8 @@ local function ApplyBatch(state)
 end
 
 function Factory.SpawnAll(applyMask)
+  -- An off Unit Frames system (Kernel/MSUF_Lifecycle.lua) builds no frame this session.
+  if MSUF.Lifecycle.SystemOff("unitframes") then return nil end
   if InCombat() then
     Factory.spawnPending = true
     return DeferApply(nil)
@@ -685,6 +696,7 @@ end
 local LATE_ANCHOR_APPLY_MASK = {}
 
 function Factory.Apply(unit, applyMask)
+  if MSUF.Lifecycle.SystemOff("unitframes") then return nil end
   if InCombat() then return DeferApply(unit) end
   if not UF.spawned and not unit then return Factory.SpawnAll(applyMask) end
   local config = ResolveConfig(unit == nil and applyMask ~= LATE_ANCHOR_APPLY_MASK)
@@ -707,6 +719,7 @@ function Factory.ForceReanchor(unit)
   -- This is deliberately separate from ApplyPosition's hot comparison path.
   -- Zoning/recovery callers invalidate once; normal config applies stay O(1)
   -- and avoid querying live protected-frame anchors.
+  if MSUF.Lifecycle.SystemOff("unitframes") then return nil end
   InvalidatePositionCache(unit)
   if InCombat() then return DeferApply(unit) end
   if not UF.spawned then return Factory.SpawnAll() end
@@ -1604,7 +1617,7 @@ ExportPublic("MSUF_ForceReanchorAllUnitFrames_Once", function()
 end)
 
 do
-  local lateAnchorEvents = CreateFrame("Frame")
+  local lateAnchorEvents = MSUF.Lifecycle.OwnSystemFrame("unitframes", CreateFrame("Frame"))
   lateAnchorEvents:RegisterEvent("PLAYER_LOGIN")
   lateAnchorEvents:RegisterEvent("PLAYER_ENTERING_WORLD")
   lateAnchorEvents:RegisterEvent("EDIT_MODE_LAYOUTS_UPDATED")
@@ -1653,7 +1666,7 @@ do
 end
 
 do
-  local bossPixelEvents = CreateFrame("Frame")
+  local bossPixelEvents = MSUF.Lifecycle.OwnSystemFrame("unitframes", CreateFrame("Frame"))
   bossPixelEvents:RegisterEvent("DISPLAY_SIZE_CHANGED")
   bossPixelEvents:RegisterEvent("UI_SCALE_CHANGED")
   bossPixelEvents:SetScript("OnEvent", function()
@@ -1679,7 +1692,7 @@ function UF.Initialize()
   return Factory.SpawnAll()
 end
 
-local loader = CreateFrame("Frame")
+local loader = MSUF.Lifecycle.OwnSystemFrame("unitframes", CreateFrame("Frame"))
 loader:RegisterEvent("PLAYER_LOGIN")
 loader:SetScript("OnEvent", function(self)
   self:UnregisterEvent("PLAYER_LOGIN")

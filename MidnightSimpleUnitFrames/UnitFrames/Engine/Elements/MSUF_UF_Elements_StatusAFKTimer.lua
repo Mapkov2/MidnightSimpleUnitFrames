@@ -278,7 +278,7 @@ local function OnListenerEvent(_, event, unit)
 end
 
 if type(CreateFrame) == "function" then
-  listener = CreateFrame("Frame")
+  listener = MSUF.Lifecycle.OwnSystemFrame("frames", CreateFrame("Frame"))
   listener:RegisterEvent("PLAYER_REGEN_DISABLED")
   listener:RegisterEvent("PLAYER_REGEN_ENABLED")
   combatActive = type(InCombatLockdown) == "function" and InCombatLockdown() == true

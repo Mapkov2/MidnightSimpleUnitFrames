@@ -592,7 +592,7 @@ local function StartGCDBar(frame, spellName, iconID, durationObj, general)
 end
 
 -- Driver: UNIT_SPELLCAST_SUCCEEDED -> GCD bar
-local driver = PixelLayoutRegion(CreateFrame("Frame", "MSUF_GCDBarDriver"))
+local driver = MSUF.Lifecycle.OwnSystemFrame("unitframes", PixelLayoutRegion(CreateFrame("Frame", "MSUF_GCDBarDriver")))
 local succeededRegistered = false
 
 local function SyncRegistration()

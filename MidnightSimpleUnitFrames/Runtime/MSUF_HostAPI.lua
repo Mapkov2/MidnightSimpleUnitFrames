@@ -426,6 +426,10 @@ local API = {
     GetTaintReport = function() return MSUF.TaintReport end,
     GetStutterMonitor = GetStutterMonitor,
     GetProfileWorkbench = function() return MSUF.ProfileWorkbench end,
+    -- The Suite's Unit Frames fallbacks (class power on its target plate, Blizzard player auras) follow this.
+    UnitFramesOff = function()
+        return MSUF.Lifecycle.SystemOff("unitframes") or MSUF.Lifecycle.SystemWantedOff("unitframes")
+    end,
     Profiles_BeginImport = function(text, name, legacyRetail)
         return MSUF.ProfileImportReview.BeginImport(text, name, legacyRetail)
     end,
