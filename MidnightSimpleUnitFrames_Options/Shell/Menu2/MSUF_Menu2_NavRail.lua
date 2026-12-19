@@ -15,7 +15,7 @@ local floor = math.floor
 local max = math.max
 local abs = math.abs
 local NAV_W = 200
--- The folded rail (Window.lua picks its width): icon-only page buttons, group titles drawn as rules.
+-- The folded rail (M.FitNavRail picks its width): icon-only page buttons, group titles drawn as rules.
 local NAV_MINI_BUTTON_W, NAV_MINI_RULE_W = 32, 28
 local function NavMini()
     local nav = M.nav
@@ -789,7 +789,7 @@ local function CreateNavList(parent)
     InstallNavReflow(parent, listScroll, list, created)
     FinalizeNavMotion(parent, list, created)
 end
--- Window.lua sets the rail's width; below the full width the rail shows icons only. Names move into the
+-- Below the full width the rail shows icons only. Names move into the
 -- buttons' tooltips, group titles become rules and every page shows, folded groups included.
 function M.ApplyNavRailWidth(width)
     local nav = M.nav
@@ -828,6 +828,33 @@ function M.ApplyNavRailWidth(width)
     end
     nav:_msuf2NavReflow()
 end
+-- The rail folds to its icons. Below NAV_MINI_BELOW the full rail pushes the unit editor off its widest column
+-- step (list 240, inspector 432, preview 600 + the page margins), so the "auto" rail folds there.
+local NAV_MINI_W, NAV_MINI_BELOW = 48, 1580
+local navW = NAV_W
+-- Window.lua's metrics: the rail width for this window width, applied to the rail; the page area gets the rest.
+function M.FitNavRail(windowW)
+    local mode = M.navRail
+    navW = (mode == "mini" or (mode ~= "full" and windowW < NAV_MINI_BELOW)) and NAV_MINI_W or NAV_W
+    M.ApplyNavRailWidth(navW)
+    return navW
+end
+function M.GetNavRailWidth()
+    return navW
+end
+-- The rail's menu button. A choice that matches what this window width does on its own goes back to "auto",
+-- so a later resize folds or opens the rail again.
+function M.ToggleNavRail()
+    local parts, frame = M.WindowParts, M.frame
+    local mini, narrow = navW ~= NAV_MINI_W, parts.WindowSize() < NAV_MINI_BELOW
+    M.PersistMenuStateValue("navRail", mini == narrow and "auto" or mini and "mini" or "full")
+    -- The page area changes width as in a resize, so the page reflows the same way.
+    if frame and frame:IsShown() then
+        parts.RebuildActivePageForResize(frame)
+    else
+        parts.RefreshWindowMetrics(frame)
+    end
+end
 local function BuildNavRail(parent)
     M.EnsurePersistentMenuState()
     M.nav = parent
@@ -837,7 +864,7 @@ local function BuildNavRail(parent)
     M.navHeaderState = M.navHeaderState or {}
     CreateNavBrand(parent)
     CreateNavList(parent)
-    M.ApplyNavRailWidth(M.GetNavRailWidth and M.GetNavRailWidth() or NAV_W)
+    M.ApplyNavRailWidth(navW)
 end
 M.BuildNavRail = BuildNavRail
 function M.RefreshAdvancedNavVisibility()
