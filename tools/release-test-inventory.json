@@ -243,6 +243,17 @@
       ]
     },
     {
+      "test": "tools/tests/castbar_anchor_toggle_clamp_smoke.lua",
+      "phase": "edit",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/castbar_player_options_smoke.lua",
       "phase": "runtime",
       "clients": [

@@ -1,0 +1,97 @@
+-- castbar_anchor_toggle_clamp_smoke.lua <root> <flavor>
+-- Detaching a castbar from its unit frame and attaching it again keeps the bar where it is on screen. The switch
+-- re-anchors with the old offsets first and measures the move; that in-between place can lie off screen, where the
+-- screen clamp would shift the measured rect and leave the saved offsets wrong by the clamp distance on every switch.
+local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
+local flavor = arg[2] or "Mainline"
+local World = assert(loadfile(root .. "/tools/tests/client_world.lua"))()
+local world = World.New(root, flavor)
+world.env.MAX_BOSS_FRAMES = 5
+world:Boot()
+local failure = world:FirstFailure()
+assert(not failure, failure and (failure.file .. ": " .. failure.message))
+local env, MSUF = world.env, world.core
+local UIParent = env.UIParent
+local W, H = UIParent:GetWidth(), UIParent:GetHeight()
+
+-- The fixture has no layout engine. The castbar resolves its first point against the unit frame or UIParent and
+-- honours the screen clamp the way the client does; the unit frame keeps a fixed screen rect.
+local POINT_X = { LEFT = -1, TOPLEFT = -1, BOTTOMLEFT = -1, RIGHT = 1, TOPRIGHT = 1, BOTTOMRIGHT = 1 }
+local POINT_Y = { TOP = 1, TOPLEFT = 1, TOPRIGHT = 1, BOTTOM = -1, BOTTOMLEFT = -1, BOTTOMRIGHT = -1 }
+local function Box(frame)
+    if frame == UIParent then return 0, 0, W, H end
+    local p = frame.points[1]
+    if not p then return frame.left, frame.bottom, frame.width, frame.height end
+    local rl, rb, rw, rh = Box(p.relativeTo)
+    local ax = rl + rw * (1 + (POINT_X[p.relativePoint] or 0)) / 2 + p.x
+    local ay = rb + rh * (1 + (POINT_Y[p.relativePoint] or 0)) / 2 + p.y
+    local w, h = frame.width, frame.height
+    local left = ax - w * (1 + (POINT_X[p.point] or 0)) / 2
+    local bottom = ay - h * (1 + (POINT_Y[p.point] or 0)) / 2
+    if frame.clampedToScreen then
+        left = math.min(math.max(left, 0), W - w)
+        bottom = math.min(math.max(bottom, 0), H - h)
+    end
+    return left, bottom, w, h
+end
+
+-- A player frame near the left edge: the detached offsets read against it put the bar off screen. Both anchors are
+-- centre-based and the frame width is even, so every centre is whole and the offsets must come back exactly.
+local owner = env.CreateFrame("Button", "MSUF_player", UIParent)
+owner:SetSize(276, 40)
+owner.MSUFUnitKey, owner.unit = "player", "player"
+owner.left, owner.bottom = 20, 300
+owner:Show()
+MSUF.UF.frames.player = owner
+
+local bar = env.CreateFrame("StatusBar", nil, UIParent)
+bar:SetSize(271, 18)
+bar:SetClampedToScreen(true)
+bar:Show()
+function bar:IsClampedToScreen() return self.clampedToScreen == true end
+function bar:GetLeft() return (Box(self)) end
+function bar:GetBottom() return select(2, Box(self)) end
+function bar:GetRight() local l, _, w = Box(self) return l + w end
+function bar:GetTop() local _, b, _, h = Box(self) return b + h end
+MSUF.Castbars.Frames.Register("player", nil, bar)
+
+local g = env.MSUF_DB.general
+MSUF.Castbars.Backend.Set("player", "MSUF", g)
+g.castbarPlayerDetached, g.castbarPlayerAnchorToUtility = nil, nil
+g.castbarPlayerOffsetX, g.castbarPlayerOffsetY = -2, 4
+MSUF.Require("MSUF_ApplyCastbarUnitAndSync", "castbar_anchor_toggle_clamp_smoke")("player")
+assert(MSUF.Castbars.Frames.Get("player") == bar, "the fixture castbar was replaced")
+
+local Toggle = MSUF.Require("MSUF_EM_SetCastbarAnchoredToUnit", "castbar_anchor_toggle_clamp_smoke")
+local function Center()
+    local l, b, w, h = Box(bar)
+    return l + w / 2, b + h / 2
+end
+local startX, startY = Center()
+local p = bar.points[1]
+assert(p and p.relativeTo == owner and p.x == -2 and p.y == 4,
+    ("the bar did not start on the player frame: %s %s,%s"):format(tostring(p and p.relativeTo), tostring(p and p.x), tostring(p and p.y)))
+
+local detachedX, detachedY
+for cycle = 1, 3 do
+    for _, anchored in ipairs({ false, true }) do
+        Toggle("player", anchored)
+        local x, y = Center()
+        local step = ("cycle %d %s"):format(cycle, anchored and "attach" or "detach")
+        assert((g.castbarPlayerDetached == true) == not anchored, step .. ": wrong anchor flag")
+        assert(math.abs(x - startX) <= 1 and math.abs(y - startY) <= 1,
+            ("%s moved the bar from %.1f,%.1f to %.1f,%.1f (offsets %s,%s)"):format(step, startX, startY, x, y,
+                tostring(g.castbarPlayerOffsetX), tostring(g.castbarPlayerOffsetY)))
+        assert(bar.clampedToScreen == true, step .. ": the screen clamp was not restored")
+        if anchored then
+            assert(g.castbarPlayerOffsetX == -2 and g.castbarPlayerOffsetY == 4,
+                ("%s: attached offsets drifted to %s,%s"):format(step, tostring(g.castbarPlayerOffsetX), tostring(g.castbarPlayerOffsetY)))
+        else
+            detachedX = detachedX or g.castbarPlayerOffsetX
+            detachedY = detachedY or g.castbarPlayerOffsetY
+            assert(g.castbarPlayerOffsetX == detachedX and g.castbarPlayerOffsetY == detachedY,
+                ("%s: detached offsets drifted to %s,%s"):format(step, tostring(g.castbarPlayerOffsetX), tostring(g.castbarPlayerOffsetY)))
+        end
+    end
+end
+print("castbar_anchor_toggle_clamp_smoke: " .. flavor .. " ok")

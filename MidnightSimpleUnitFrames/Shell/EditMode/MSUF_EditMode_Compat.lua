@@ -535,6 +535,9 @@ local MSUF_EM_SetCastbarAnchoredToUnit = function(unit, anchored)
     if not utility and (g[detachedKey] == true) == wantDetached then return end
 
     local castbar, beforeX, beforeY = CastbarToggleFrameCenter(unit)
+    -- The old offsets can put the bar off screen against the new anchor; the clamp would skew the measured move.
+    local clamped = castbar and castbar.IsClampedToScreen and castbar:IsClampedToScreen()
+    if clamped then castbar:SetClampedToScreen(false) end
     if utility then g.castbarPlayerAnchorToUtility = nil end
     g[detachedKey] = wantDetached or nil
     ApplyCastbarAnchorState(unit)
@@ -561,6 +564,7 @@ local MSUF_EM_SetCastbarAnchoredToUnit = function(unit, anchored)
             end
         end
     end
+    if clamped then castbar:SetClampedToScreen(true) end
 
     RefreshUFPreview("EM2_CASTBAR_ANCHOR_TOGGLE", unit)
 end
