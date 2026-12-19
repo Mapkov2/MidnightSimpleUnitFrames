@@ -181,4 +181,26 @@ assert(H.RegisterHistoryProvider("second-remover", function() return {} end, fun
     H.UnregisterHistoryProvider("first-remover") return true end))
 local dynamic = { externalProviders = { ["first-remover"] = {}, ["second-remover"] = {} } }
 assert(core.HistoryProviders.Restore(dynamic) == false, "provider removal during planned restore reported success")
+H.UnregisterHistoryProvider("first-remover")
+H.UnregisterHistoryProvider("second-remover")
+-- DiffTable fast path for unchanged scalars must still reject non-finite numbers and functions written to MSUF_DB.
+do
+    H.EndHistorySession("ownership")
+    H.ClearHistory()
+    assert(H.StartHistorySession("diff-validation"))
+    local undoBefore = H.GetHistoryState().undoCount
+    for _, bad in ipairs({ math.huge, -math.huge, 0 / 0, function() end }) do
+        local prev = env.MSUF_DB.player.width
+        H.CaptureHistory("bad-value", "test:bad", function() env.MSUF_DB.player.width = bad end)
+        assert(H.GetHistoryState().undoCount == undoBefore, "DiffTable accepted invalid value: " .. tostring(bad))
+        env.MSUF_DB.player.width = prev
+    end
+    local prev = env.MSUF_DB.player.width
+    H.CaptureHistory("valid-width", "test:valid", function() env.MSUF_DB.player.width = prev + 7 end)
+    assert(H.GetHistoryState().undoCount == undoBefore + 1, "DiffTable missed valid scalar change")
+    assert(H.Undo() and env.MSUF_DB.player.width == prev, "Undo did not restore scalar change")
+    assert(H.Redo() and env.MSUF_DB.player.width == prev + 7, "Redo did not restore scalar change")
+    assert(H.Undo() and env.MSUF_DB.player.width == prev, "Second undo did not restore scalar change")
+    H.EndHistorySession("diff-validation")
+end
 print("PASS profile history ownership " .. flavor .. ": late sparse undo/redo, aliases, partial fallback, rollback, metadata, refusal")

@@ -405,42 +405,51 @@ local function DiffTable(a, b, depth, strict, entriesLeft, bytesLeft)
     local lower, upper = -HUGE, HUGE
     local skip = depth == 2 and diffPath[2] == "general" and diffPath[1] == "profileDB" and MENU_WINDOW_STATE or nil
     for key, value in pairs(b) do
-        local kind = type(value)
-        if strict then
-            local keyKind = type(key)
-            if keyKind == "string" then
-                bytesLeft = bytesLeft - #key
-            elseif keyKind == "number" then
-                if not (key > lower and key < upper) then return end
-            elseif keyKind ~= "boolean" then
-                return
-            end
-            if kind == "string" then
-                bytesLeft = bytesLeft - #value
-            elseif kind == "number" then
-                if not (value > lower and value < upper) then return end
-            elseif kind ~= "boolean" and kind ~= "table" then
-                return
-            end
-            entriesLeft = entriesLeft - 1
-            if entriesLeft < 0 or bytesLeft < 0 then return end
-        end
         local old = a[key]
-        if kind == "table" then
-            local inner = strict or (diffStrictProfile and depth == 0 and key == "profileDB")
-            if inner and (getmetatable(value) ~= nil or depth >= DIFF_LIMIT_DEPTH) then return end
-            if type(old) == "table" then
-                diffPath[deeper] = key
-                entriesLeft, bytesLeft = DiffTable(old, value, deeper, inner, entriesLeft, bytesLeft)
-                if not entriesLeft then return end
-            else
-                local copy
-                copy, entriesLeft, bytesLeft = DiffCopy(value, depth, inner, entriesLeft, bytesLeft)
-                if not entriesLeft then return end
-                DiffEmit(depth, key, old, copy)
+        local kind = type(value)
+        if old == value and kind ~= "table" then
+            if strict then
+                entriesLeft = entriesLeft - 1
+                if type(key) == "string" then bytesLeft = bytesLeft - #key end
+                if kind == "string" then bytesLeft = bytesLeft - #value end
+                if entriesLeft < 0 or bytesLeft < 0 then return end
             end
-        elseif old ~= value and not (skip and skip[key]) then
-            DiffEmit(depth, key, old, value)
+        else
+            if strict then
+                local keyKind = type(key)
+                if keyKind == "string" then
+                    bytesLeft = bytesLeft - #key
+                elseif keyKind == "number" then
+                    if not (key > lower and key < upper) then return end
+                elseif keyKind ~= "boolean" then
+                    return
+                end
+                if kind == "string" then
+                    bytesLeft = bytesLeft - #value
+                elseif kind == "number" then
+                    if not (value > lower and value < upper) then return end
+                elseif kind ~= "boolean" and kind ~= "table" then
+                    return
+                end
+                entriesLeft = entriesLeft - 1
+                if entriesLeft < 0 or bytesLeft < 0 then return end
+            end
+            if kind == "table" then
+                local inner = strict or (diffStrictProfile and depth == 0 and key == "profileDB")
+                if inner and (getmetatable(value) ~= nil or depth >= DIFF_LIMIT_DEPTH) then return end
+                if type(old) == "table" then
+                    diffPath[deeper] = key
+                    entriesLeft, bytesLeft = DiffTable(old, value, deeper, inner, entriesLeft, bytesLeft)
+                    if not entriesLeft then return end
+                else
+                    local copy
+                    copy, entriesLeft, bytesLeft = DiffCopy(value, depth, inner, entriesLeft, bytesLeft)
+                    if not entriesLeft then return end
+                    DiffEmit(depth, key, old, copy)
+                end
+            elseif not (skip and skip[key]) then
+                DiffEmit(depth, key, old, value)
+            end
         end
     end
     for key, old in pairs(a) do
