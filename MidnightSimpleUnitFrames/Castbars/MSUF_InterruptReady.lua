@@ -55,6 +55,7 @@ local INTERRUPT_SPELLS = {
 
 -- Spell-book membership handles spec and talent changes without spec shims.
 local SECONDARY_INTERRUPT_SPELLS = { PALADIN = 31935, WARRIOR = 386071 }
+local FOREVER_SHIELD_BASH_RANKS = { 1672, 1671, 72 }
 
 --- Classic clients: the Retail table names spells that do not exist there
 --- (Rebuke, Wind Shear, Counter Shot, Skull Bash on Vanilla/TBC), so each
@@ -257,7 +258,7 @@ end
 local function InterruptAvailable(spellID, classToken, specKeyed)
     local pet = spellID == 19647
     if not KnowsInterrupt(spellID, pet, specKeyed and not IS_CLASSIC) then return false end
-    -- On ranked clients Feral Charge and Pummel require their combat form.
+    -- Feral Charge and ranked Warrior interrupts have form or gear requirements.
     -- Keep resource starvation separate from availability, as Blizzard's
     -- action buttons do with IsSpellUsable's insufficientPower result.
     local formRestricted = spellID == 16979 or spellID == 106839
@@ -286,6 +287,13 @@ local function SacrificedSpellLock(spellID)
 end
 
 local function SecondaryInterruptSpellID(classToken)
+    if IS_FOREVER and classToken == "WARRIOR" then
+        for index = 1, #FOREVER_SHIELD_BASH_RANKS do
+            local rank = FOREVER_SHIELD_BASH_RANKS[index]
+            if InterruptAvailable(rank, classToken) then return rank end
+        end
+        return nil
+    end
     local spellID = classToken and SECONDARY_INTERRUPT_SPELLS[classToken]
     if KnowsInterrupt(spellID) then return spellID end
 end
@@ -2015,6 +2023,7 @@ UpdateLifecycleEventRegistration = function(enabled)
         eventFrame:UnregisterEvent("SPELLS_CHANGED")
         eventFrame:UnregisterEvent("UNIT_PET")
         eventFrame:UnregisterEvent("UPDATE_SHAPESHIFT_FORM")
+        eventFrame:UnregisterEvent("PLAYER_EQUIPMENT_CHANGED")
         eventFrame:UnregisterEvent("SPELL_UPDATE_COOLDOWN")
     end
     cooldownEventRegistered = false
@@ -2026,6 +2035,7 @@ UpdateLifecycleEventRegistration = function(enabled)
     eventFrame:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
     eventFrame:RegisterEvent("SPELLS_CHANGED")
     if state.classToken == "WARLOCK" then eventFrame:RegisterEvent("UNIT_PET") end
+    if IS_FOREVER and state.classToken == "WARRIOR" then eventFrame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED") end
     if state.classToken == "DRUID" or (SHARED_COOLDOWN_SPELLS and state.classToken == "WARRIOR") then
         eventFrame:RegisterEvent("UPDATE_SHAPESHIFT_FORM")
     end

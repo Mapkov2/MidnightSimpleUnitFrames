@@ -166,3 +166,69 @@ local function CheckSacrifice(flavor)
 end
 for _, flavor in ipairs({ "Mainline", "Vanilla", "TBC", "Mists", "Forever" }) do CheckSacrifice(flavor) end
 print("PASS sacrifice interrupt: player/pet identity, cooldown, override, strict secrets and five client graphs")
+
+-- Forever resolves learned Shield Bash ranks independently of Pummel.
+local function CheckShieldBash(flavor)
+    local w = World.New(root, { flavor = flavor, playerClass = "WARRIOR" })
+    local core, e = w.core, w.env
+    core.Require("MSUF_EnsureDB", "shield bash contract")(true)
+    local rank, shield, stance, rage, pummel = 72, true, true, true, false
+    local function IsShieldBash(id) return id == 72 or id == 1671 or id == 1672 end
+    e.C_SpellBook.IsSpellKnown = function(id)
+        return (id == 72 and rank ~= nil) or id == rank or (id == 6552 and pummel)
+    end
+    e.C_Spell.IsSpellUsable = function(id)
+        if IsShieldBash(id) then return shield and stance and rage, shield and stance and not rage end
+        return pummel, false
+    end
+    local getSpellName = e.C_Spell.GetSpellName
+    e.C_Spell.GetSpellName = function(id) return IsShieldBash(id) and "Shield Bash" or getSpellName(id) end
+    w.secretCooldowns = false
+    local k, token = core.KickReady, {}
+    k.Register(token, function() end, true)
+    local events = assert(w:Named("MSUF_InterruptReady_EventFrame"))
+    if flavor ~= "Forever" then
+        assert(k.SlotCount() == 0 and not events.events.PLAYER_EQUIPMENT_CHANGED, flavor .. ": Forever handling leaked")
+        pummel = true
+        w:Fire(events, "SPELLS_CHANGED")
+        assert(k.SlotCount() == 1 and k.Spell(1) == 6552, flavor .. ": Pummel regressed")
+    else
+        assert(k.SlotCount() == 1 and k.Spell(1) == 72, "Forever: learned rank 1 is missing without Pummel")
+        for _, nextRank in ipairs({ 1671, 1672 }) do
+            rank = nextRank
+            w:Fire(events, "SPELLS_CHANGED")
+            assert(k.Spell(1) == nextRank, "Forever: highest learned Shield Bash rank is not selected")
+        end
+        assert(events.events.PLAYER_EQUIPMENT_CHANGED, "Forever: Shield Bash does not observe shield swaps")
+        k.SetActive(token, true)
+        local green, red = e.CreateColor(0, 1, 0, 1), e.CreateColor(1, 0, 0, 0)
+        assert(k.SelectSlotColor(1, green, red) == green, "usable Shield Bash is not ready")
+        w.cooldowns[1672] = { startTime = w.clock, total = 12 }
+        w:Fire(events, "SPELL_UPDATE_COOLDOWN", 1671)
+        assert(k.SelectSlotColor(1, green, red) == red, "another rank's event did not refresh Shield Bash")
+        w.cooldowns[1672] = nil
+        w:Fire(events, "SPELL_UPDATE_COOLDOWN", 1672)
+        assert(k.SelectSlotColor(1, green, red) == green, "Shield Bash reset stayed unavailable")
+        shield = false
+        w:Fire(events, "PLAYER_EQUIPMENT_CHANGED", 17)
+        assert(k.SlotCount() == 0, "unequipping the shield retained Shield Bash")
+        shield, rage = true, false
+        w:Fire(events, "PLAYER_EQUIPMENT_CHANGED", 17)
+        assert(k.Spell(1) == 1672, "low rage was incorrectly treated as missing Shield Bash")
+        stance = false
+        w:Fire(events, "UPDATE_SHAPESHIFT_FORM")
+        assert(k.SlotCount() == 0, "unusable stance retained Shield Bash")
+        pummel = true
+        w:Fire(events, "SPELLS_CHANGED")
+        assert(k.SlotCount() == 1 and k.Spell(1) == 6552, "Pummel disappeared when Shield Bash became unusable")
+        stance = true
+        w:Fire(events, "UPDATE_SHAPESHIFT_FORM")
+        assert(k.SlotCount() == 2 and k.Spell(1) == 6552 and k.Spell(2) == 1672, "Pummel and Shield Bash must resolve independently")
+        k.SetActive(token, false)
+    end
+    k.Unregister(token)
+    assert(not events.events.PLAYER_EQUIPMENT_CHANGED, "equipment listener leaked after disabling owners")
+    assert(#w.errors == 0, table.concat(w.errors, "\n"))
+end
+for _, flavor in ipairs({ "Forever", "Mainline", "Vanilla", "TBC", "Mists" }) do CheckShieldBash(flavor) end
+print("PASS shield bash: Forever ranks, readiness, equipment, stance, Pummel coexistence and client isolation")
