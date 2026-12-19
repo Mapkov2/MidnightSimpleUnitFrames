@@ -452,15 +452,27 @@ function UnitPage.StatusValues(unit)
     end
     return values
 end
+local STATUS_LOOKUP = { byValue = {}, firstByUnit = {} }
+for i = 1, #STATUS_CONTROLS do
+    STATUS_LOOKUP.byValue[STATUS_CONTROLS[i].value] = STATUS_CONTROLS[i]
+end
 local function FindStatusSpec(unit, value)
-    for i = 1, #STATUS_CONTROLS do
-        local spec = STATUS_CONTROLS[i]
-        if spec.value == value and StatusAllowed(unit, spec) then return spec end
+    if value ~= nil then
+        local spec = STATUS_LOOKUP.byValue[value]
+        if spec and StatusAllowed(unit, spec) then return spec end
+    end
+    if unit ~= nil then
+        local first = STATUS_LOOKUP.firstByUnit[unit]
+        if first ~= nil then return first or nil end
     end
     for i = 1, #STATUS_CONTROLS do
         local spec = STATUS_CONTROLS[i]
-        if StatusAllowed(unit, spec) then return spec end
+        if StatusAllowed(unit, spec) then
+            if unit ~= nil then STATUS_LOOKUP.firstByUnit[unit] = spec end
+            return spec
+        end
     end
+    if unit ~= nil then STATUS_LOOKUP.firstByUnit[unit] = false end
     return nil
 end
 function UnitPage.CurrentStatusSpec(unit)
