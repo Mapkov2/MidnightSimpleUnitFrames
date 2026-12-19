@@ -262,6 +262,7 @@ local function RowColorAt(ctx, section, row, x, y, labelWidth, swatchWidth, afte
     local color = ColorValueAt(ctx, section, row.label, x, y, row.get, set, labelWidth, swatchWidth, Parts.RowMeta(row),
         row.default, declared and { scope = row.scope or "colors", applyDomain = row.domain,
             labelKey = not row.unlabeled and row.label or nil } or nil)
+    color._msuf2ColorOpacityLocked, color._msuf2RuntimePreview = row.opacityLocked, row.runtimePreview
     return declared and color or Owned(color, row.domain)
 end
 -- A reset definition (Model) as a button at x, y, owned under its domain. after: the page's own repaint once it ran.

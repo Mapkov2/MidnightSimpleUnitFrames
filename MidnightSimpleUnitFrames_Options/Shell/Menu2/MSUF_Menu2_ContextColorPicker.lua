@@ -1190,6 +1190,14 @@ function Picker.DefineReadout(panel)
         self:RefreshColorReadout(true)
         T.SetTranslatedText(self.opacityLabel, self.owner._msuf2ColorOpacityLabel or Tr("Opacity"))
         self:RefreshOpacity()
+        -- A locked opacity stays visible but greyed: the runtime takes this alpha from another setting.
+        local locked = self.owner._msuf2ColorOpacityLocked == true
+        if locked then self.opacity:Disable() else self.opacity:Enable() end
+        local alpha = locked and 0.4 or 1
+        self.opacityLabel:SetAlpha(alpha)
+        self.opacity:SetAlpha(alpha)
+        self.opacityValue:SetAlpha(alpha)
+        Picker.SetRuntimePreview(self.owner._msuf2RuntimePreview)
         if self.advanced then self:RefreshPalettes() else self:RefreshSelectedSwatch(r, g, b, self._readoutHex) end
     end
     function panel:SetOwner(owner)
@@ -1202,6 +1210,37 @@ function Picker.DefineReadout(panel)
         local callback = self._msuf2OnLiveChange
         if type(callback) == "function" then callback(owner or self.owner) end
     end
+end
+-- While the picker edits an element the live frames do not show on their own, the live frames show a dummy of it
+-- through the runtime's own test modes. Never in combat: a start in combat refuses, the combat edge (before the
+-- lockdown) ends it, and nothing is registered while no preview runs.
+local PREDICTION_PREVIEWS = { heal = true, absorb = true, healAbsorb = true }
+-- Aggro stays on the player frame: at the combat edge the group runtime holds a border repaint until combat ends.
+local BORDER_PREVIEWS = { aggro = { "MSUF_SetAggroBorderTestMode", "player" }, purge = { "MSUF_SetPurgeBorderTestMode", "shared" } }
+local RUNTIME_PREVIEW_FILE = "Shell/Menu2/MSUF_Menu2_ContextColorPicker.lua"
+local runtimePreview, runtimePreviewEvents
+local function RunRuntimePreview(kind, on)
+    if PREDICTION_PREVIEWS[kind] then
+        MSUF.Require("MSUF_SetAbsorbTextureTestMode", RUNTIME_PREVIEW_FILE)(on, "shared", kind)
+        MSUF.Require("MSUF_RefreshPredictionBars", RUNTIME_PREVIEW_FILE)("shared", "MSUF2_COLOR_RUNTIME_PREVIEW")
+    else
+        local border = BORDER_PREVIEWS[kind]
+        MSUF.Require(border[1], RUNTIME_PREVIEW_FILE)(on, border[2])
+    end
+end
+function Picker.SetRuntimePreview(kind)
+    if kind and M.IsConfigCombatLocked() then kind = nil end
+    if kind == runtimePreview then return end
+    if runtimePreview then RunRuntimePreview(runtimePreview, false) end
+    runtimePreview = kind
+    -- The menu window ends the picker at the combat edge; this also covers a picker no menu window owns.
+    if not runtimePreviewEvents then
+        runtimePreviewEvents = CreateFrame("Frame")
+        runtimePreviewEvents:SetScript("OnEvent", function() Picker.SetRuntimePreview(nil) end)
+    end
+    if kind then runtimePreviewEvents:RegisterEvent("PLAYER_REGEN_DISABLED")
+    else runtimePreviewEvents:UnregisterEvent("PLAYER_REGEN_DISABLED") end
+    if kind then RunRuntimePreview(kind, true) end
 end
 function Picker.DefineSession(panel)
     function panel:IsCurrentProfile()
@@ -1234,7 +1273,7 @@ function Picker.DefineSession(panel)
             self:Finish(false)
             return
         end
-        if not self.owner or self.owner._msuf2ColorHasOpacity ~= true then return end
+        if not self.owner or self.owner._msuf2ColorHasOpacity ~= true or self.owner._msuf2ColorOpacityLocked then return end
         alpha = Clamp01(alpha)
         local current = OwnerOpacity(self.owner)
         if current == nil or abs(alpha - current) < 0.000001 then
@@ -1281,6 +1320,7 @@ function Picker.DefineSession(panel)
         end
         W.EndNativeColorInteraction(self.nativeColorTicket)
         self.nativeColorTicket = nil
+        Picker.SetRuntimePreview(nil)
         self:SetContextListShown(false)
         HidePickerInfo(self.infoButton)
         self._ownerDropdownValues = nil

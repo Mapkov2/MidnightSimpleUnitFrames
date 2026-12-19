@@ -699,6 +699,17 @@
       ]
     },
     {
+      "test": "tools/tests/menu_color_runtime_preview_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/menu_reload_click_smoke.lua",
       "phase": "menu",
       "clients": [

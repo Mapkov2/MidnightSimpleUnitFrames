@@ -48,9 +48,14 @@ end
 -- and the row's gate. A row outside the opt_colors ids carries its own meta.
 local function Swatch(row)
     local reason, meta = row.reason or GateReason(row), row.meta
+    -- The picker's greyed opacity and live-frame dummy, as RowColorAt gives them on the page.
+    local picker = (row.opacityLocked or row.runtimePreview) and function(control)
+        control._msuf2ColorOpacityLocked, control._msuf2RuntimePreview = row.opacityLocked, row.runtimePreview
+    end or nil
     local function Resolve()
         local m = meta and meta() or M.AdvancedColorsParts.RowMeta(row)
         return { kind = "color", enabled = row.enabled, reason = reason, value = row.value, dependents = row.dependents,
+            beforeBind = picker,
             state = SwatchState(m.controlId, row.path), row = { "color", m.controlId, nil, { row.label } },
             spec = function()
                 return { id = m.controlId, kind = "color", labelKey = not row.unlabeled and row.label or nil,

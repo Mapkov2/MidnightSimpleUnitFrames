@@ -356,6 +356,12 @@ local BAR_OVERLAY_COLORS = ApiColorRows("unitColors", ApplyColors, {
     { "Power Bar Background Color", "GetPowerBarBackgroundColor", "SetPowerBarBackgroundColor", 0, 0, 0 },
     { "Aggro Border Color", "GetAggroBorderColor", "SetAggroBorderColor", 1, 0.5, 0 },
 })
+-- The absorb bar's opacity is absorbBarOpacity (unit editor, Absorbs); this row's alpha never reaches the runtime.
+BAR_OVERLAY_COLORS.SetAbsorbOverlayColor.opacityLocked = true
+-- The live frames show a dummy of these while the picker edits them (MSUF_Menu2_ContextColorPicker.lua).
+BAR_OVERLAY_COLORS.SetAbsorbOverlayColor.runtimePreview = "absorb"
+BAR_OVERLAY_COLORS.SetHealAbsorbOverlayColor.runtimePreview = "healAbsorb"
+BAR_OVERLAY_COLORS.SetAggroBorderColor.runtimePreview = "aggro"
 BAR_OVERLAY_COLORS.SetPowerBarBackgroundColor.enabled = PowerBgOwn
 BAR_OVERLAY_COLORS.SetPowerBarBackgroundColor.turnOff = { "Power background matches HP", PowerBgOwn }
 -- The match switch writes through the API when it answers, else the saved key and the colors apply.
@@ -398,6 +404,7 @@ local BAR_COLORS = {
     fx = {},
 }
 for i, row in ipairs(HEALTH_FX_COLOR_ROWS) do BAR_COLORS.fx[i] = BarColor(row[6], row[1], row[2], row[3]) end
+BAR_COLORS.heal.runtimePreview, BAR_COLORS.purge.runtimePreview = "heal", "purge"
 local BAR_RESET = { path = "bar.reset", label = "Reset Bar Colors", domain = "unitColors", action = ResetBarColors }
 
 -- Castbar Colors: the API swatches; the latency zone, border and background (the general key with the page's opacity when the
