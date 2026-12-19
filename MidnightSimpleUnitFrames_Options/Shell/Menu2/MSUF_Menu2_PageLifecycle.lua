@@ -651,7 +651,7 @@ function M.RepaintPageAfterDataChange(key, reason, options)
     key = ALIASES[key or ""] or key
     if not (key and key == M.activeKey and MenuShown()) then return false end
     M.MarkMenuDataDirty(reason or "data-change")
-    if key ~= "search" then MarkSearchIndexDirty() end
+    -- Values changed, not rows: the search keeps its index; shown switches re-read their state when painted.
     local cached = M.cache[key]
     local inPlace = options and options.inPlace == true
     local rebuild = (options and options.rebuild == true) or not cached

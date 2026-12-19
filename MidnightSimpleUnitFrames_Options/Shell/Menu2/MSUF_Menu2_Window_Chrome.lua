@@ -991,8 +991,9 @@ local function InstallWindowStatusRuntime(state)
             M.BlockCombatAction(event)
             M.HideSlashMenuAndMinibar(f)
             return
-        elseif event == "PLAYER_REGEN_ENABLED" and M.activeKey == "search" then
-            RefreshSearchResultsPage()
+        elseif event == "PLAYER_REGEN_ENABLED" then
+            if M.Search and M.Search.ResumeAfterCombat then M.Search.ResumeAfterCombat() end
+            if M.activeKey == "search" then RefreshSearchResultsPage() end
         end
         f:RefreshStatus()
         M.RequestOrRefresh(nil, event or "menu-status-event")

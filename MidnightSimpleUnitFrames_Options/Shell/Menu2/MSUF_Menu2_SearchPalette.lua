@@ -434,6 +434,29 @@ local function SubmitRecent(self)
     return rec ~= nil and UseRecent(self, rec)
 end
 
+local function OpenPaletteResult(self, rec, query)
+    if type(rec) ~= "table" then return false end
+    if rec.recentQuery then return UseRecent(self, rec) end
+    M.SearchBridge.RememberSearchQuery(query, rec)
+    -- The search stays while the menu is open: the field keeps its words and the pick comes back with the list.
+    -- The list as the player saw it comes back with this search (see Refresh).
+    local kept = {}
+    for i, row in ipairs(self.visibleResults) do kept[i] = row end
+    self.keptQuery, self.keptResult, self.keptList = TrimText(query), rec, kept
+    self:Hide()
+    if self.searchBox and self.searchBox.ClearFocus then self.searchBox:ClearFocus() end
+    local bridge = SearchBridge()
+    if rec.editKey then return M.Search.StartEdit(rec.editKey) end
+    if rec.noOpen then
+        if bridge.RunSearchQuery then bridge.RunSearchQuery(query) end
+        return true
+    end
+    if not bridge.OpenSearchTarget then return false end
+    local called, opened = bridge.OpenSearchTarget(rec.key, query, rec.anchorFallback or rec.label or rec.title,
+        rec.anchor, rec.route, rec.exactTarget)
+    return called and opened ~= false
+end
+
 -- The window hides the palette when it closes (and a menu quiesce hides it too).
 local function CreatePaletteController(parent, searchBox)
     if not (parent and searchBox and T) then return nil end
@@ -464,26 +487,6 @@ local function CreatePaletteController(parent, searchBox)
         end
         self.selectedIndex = 1
         -- Dismissing suggestions leaves the header query alive. The menu owns teardown.
-    end
-
-    function controller:OpenResult(rec, query)
-        if type(rec) ~= "table" then return false end
-        if rec.recentQuery then return UseRecent(self, rec) end
-        M.SearchBridge.RememberSearchQuery(query, rec)
-        self:Hide()
-        if self.searchBox and self.searchBox.ClearFocus then self.searchBox:ClearFocus() end
-        local bridge = SearchBridge()
-        if rec.editKey then return M.Search.StartEdit(rec.editKey) end
-        if rec.noOpen then
-            if bridge.RunSearchQuery then bridge.RunSearchQuery(query) end
-            return true
-        end
-        if not bridge.OpenSearchTarget then return false end
-        local called, opened = bridge.OpenSearchTarget(rec.key, query, rec.anchorFallback or rec.label or rec.title,
-            rec.anchor, rec.route, rec.exactTarget)
-        if not (called and opened ~= false) then return false end
-        bridge.EmptySearchField()
-        return true
     end
 
     function controller:Submit(query)
@@ -534,10 +537,13 @@ local function CreatePaletteController(parent, searchBox)
         local results = type(M.searchResults) == "table" and M.searchResults or {}
         if M.searchResultsQuery ~= query then results = {} end
         pending = pending == true or M.searchResultsPending == true
+        if query == self.keptQuery and self.keptList and not pending then results = self.keptList
+        elseif query ~= self.keptQuery then self.keptQuery, self.keptResult, self.keptList = nil, nil, nil end
 
         -- Stale-while-revalidate: while typing refines an active list, keep the
-        -- previous rows gently dimmed instead of collapsing and blanking the popup.
-        local keepStale = pending and #results == 0 and palette:IsShown()
+        -- previous rows gently dimmed instead of collapsing and blanking the popup; a rebuild under the same
+        -- query keeps its old list, which gets the same dimmed busy look.
+        local keepStale = pending and (#results == 0 or query == self.paintedQuery) and palette:IsShown()
             and not self.recentMode and #self.visibleResults > 0
         self.recentMode = nil
         self.staleMode = keepStale or nil
@@ -546,6 +552,12 @@ local function CreatePaletteController(parent, searchBox)
         PaintPaletteRows(self, results, query, keepStale)
 
         local visible = #self.visibleResults
+        -- The result opened last stays picked when its search comes back, wherever it now ranks.
+        if query == self.keptQuery and self.keptResult and not keepStale then
+            for i, row in ipairs(self.visibleResults) do
+                if SameResult(row, self.keptResult) then self.selectedIndex = i break end
+            end
+        end
         if visible == 0 then self.selectedIndex = 1
         elseif self.selectedIndex < 1 or self.selectedIndex > visible then self.selectedIndex = 1 end
 
@@ -560,7 +572,7 @@ local function CreatePaletteController(parent, searchBox)
         end
 
         local showMore = not pending and visible > 0
-        if showMore then SetMoreButtonCount(self.moreResults, #results) end
+        if showMore then SetMoreButtonCount(self.moreResults, M.searchResultsQuery == query and #(M.searchResults or results) or #results) end
         self.moreResults:SetShown(showMore)
         palette:Show()
         RefreshRowVisuals(self)
@@ -568,7 +580,15 @@ local function CreatePaletteController(parent, searchBox)
     end
 
     controller.UseRecent, controller.ShowRecent, controller.SubmitRecent = UseRecent, ShowRecent, SubmitRecent
-    M.MenuRuntime:SetQuiesceSettler(controller, function() controller:Hide() end)
+    controller.OpenResult = OpenPaletteResult
+    -- Closing the menu ends the search: the field empties and the kept pick goes.
+    M.MenuRuntime:SetQuiesceSettler(controller, function()
+        controller.keptQuery, controller.keptResult, controller.keptList = nil, nil, nil
+        controller:Hide()
+        if searchBox == (M.nav and M.nav.searchBox) and TrimText(searchBox:GetText() or "") ~= "" then
+            M.SearchBridge.EmptySearchField()
+        end
+    end)
     M.HideNavSearchPalette = function() controller:Hide() end
     return controller
 end
@@ -676,7 +696,11 @@ local function InstallHeaderFieldScripts(field, palette)
         self:HighlightText()
         bridge.UpdateSearchPlaceholder(self)
         local query = TrimText(self:GetText() or "")
-        if query == "" then palette:ShowRecent() else ShowMatches(query) end
+        -- Coming back to a kept search shows the same list (switches repaint with their current state).
+        if query == "" then palette:ShowRecent()
+        elseif M.searchResultsQuery == query and #(M.searchResults or {}) > 0 and not M.searchResultsPending then
+            palette:Refresh(query, false)
+        else ShowMatches(query) end
     end)
     field:HookScript("OnEditFocusLost", function(self)
         self:HighlightText(0, 0)
