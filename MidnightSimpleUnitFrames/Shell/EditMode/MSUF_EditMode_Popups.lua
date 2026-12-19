@@ -656,6 +656,21 @@ local function OpenMenu2Settings()
     OpenMenu2Page(nil, "frame")
 end
 
+--- The Cast button asks every time: this frame's castbar or the castbar settings all frames share.
+local function CastMenuEntries()
+    return {
+        { key = "unit", label = Tr("%s Castbar"):format(Tr(UnitLabel(CK(pf.unit)))) },
+        { key = "all", label = Tr("%s Castbar"):format(Tr("All frames")) },
+    }
+end
+
+local function CastMenuSelect(entry)
+    if entry.key == "unit" then return OpenMenu2Page(nil, "castbar") end
+    if not pf or not pf.unit then return end
+    ApplyPendingEdits()
+    EM2.CastPopup.OpenAllFramesCastbar(pf)
+end
+
 local function ApplyDetachPower(checked)
     if BlockConfigCombatLocked() then return end
     if not pf or not pf.unit then return end
@@ -821,7 +836,8 @@ local function Build()
     WirePopupFocus(Quick.ButtonAt(pf, "Power", 20, -204, 124, 34, function() OpenMenu2Page(nil, "powerbar") end), "powerbar")
     WirePopupFocus(Quick.ButtonAt(pf, "Text", 152, -204, 124, 34, function() OpenMenu2Page(nil, "text") end), "text")
     pf.auraSettingsBtn = WirePopupFocus(Quick.ButtonAt(pf, "Auras", 284, -204, 124, 34, function() OpenMenu2Page(nil, "auras") end), "auras")
-    pf.castSettingsBtn = WirePopupFocus(Quick.ButtonAt(pf, "Cast", 416, -204, 124, 34, function() OpenMenu2Page(nil, "castbar") end), "castbar")
+    pf.castSettingsBtn = WirePopupFocus((Quick.MenuButtonAt(pf, "Cast", 416, -204, 124, 34, CastMenuEntries, CastMenuSelect,
+        { palette = C, flashSelection = false })), "castbar")
 
     pf.settingsBtn = WirePopupFocus(Quick.ButtonAt(pf, "Open settings", 20, -250, 334, 36, OpenMenu2Settings,
         { variant = "primary" }), "frame")

@@ -250,7 +250,19 @@ elseif route == "quick" then
     assert(M.cache.uf_editor.editorUI.scope == "pet" and M.cache.uf_editor.editorUI.inspectedKey == "Buffs")
     assert(em.UnitPopup.Open(scope))
     assert(popup.castSettingsBtn:IsShown())
+    -- Cast asks every time: row 1 is this frame's castbar, row 2 the All frames castbar.
+    local castMenu = popup.castSettingsBtn._menu
     popup.castSettingsBtn:Click()
+    assert(castMenu:IsShown() and castMenu._items[2]._label:GetText() == M.Tr("%s Castbar"):format(M.Tr("All frames")),
+        "Cast offers no All frames castbar")
+    castMenu._items[1]:Click()
     assert(M.cache.uf_editor.editorUI.scope == scope and M.cache.uf_editor.editorUI.inspectedKey == "Castbar")
+    assert(em.UnitPopup.Open(scope))
+    popup.castSettingsBtn:Click()
+    castMenu._items[2]:Click()
+    Settle()
+    local allFrames = M.cache[M.activeKey].editorUI
+    assert(M.activeKey == "frame_defaults" and allFrames.scope == "all frames" and allFrames.inspectedKey == "Castbar",
+        "Cast > All frames opened " .. tostring(allFrames.scope) .. " / " .. tostring(allFrames.inspectedKey))
 end
 print(string.format("editmode_menu_entry_smoke %s %s: profile replacement x4; %d frames, 0 growth", flavor, route, frames))

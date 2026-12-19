@@ -304,9 +304,8 @@ local function OpenUnitCastbar()
     Quick.OpenPage(pageKey, pf)
 end
 
-local function OpenGeneralCastbars()
-    if not (pf and pf.unit) then return end
-    CommitShortcutFields()
+--- All frames > Castbar. Only this request source lands opt_castbar there (SettingsWorkspace); the unit popup's Cast menu shares it.
+local function OpenAllFramesCastbar(owner)
     if Util.SetMenuFocusRequest then Util.SetMenuFocusRequest({
         key = "castbar",
         component = "general",
@@ -314,7 +313,13 @@ local function OpenGeneralCastbars()
         sectionId = "castbar_behavior",
         source = "cast-popup",
     }) end
-    Quick.OpenPage("opt_castbar", pf)
+    Quick.OpenPage("opt_castbar", owner)
+end
+
+local function OpenGeneralCastbars()
+    if not (pf and pf.unit) then return end
+    CommitShortcutFields()
+    OpenAllFramesCastbar(pf)
 end
 
 local function WirePopupFocus(btn)
@@ -395,6 +400,7 @@ end
 
 local CastPopup = {}
 EM2.CastPopup = CastPopup
+CastPopup.OpenAllFramesCastbar = OpenAllFramesCastbar
 
 function CastPopup.RefreshHistory()
     if pf and pf:IsShown() and pf._refreshUndoRedo then pf._refreshUndoRedo() end
