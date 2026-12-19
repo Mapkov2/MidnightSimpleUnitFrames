@@ -308,7 +308,10 @@ function M.AttachOutlineOverview(control, focus, placement, describe)
         -- Level with the title's top, not two above: the first row of a scroll area cut the gear's top border. An editor row keeps
         -- room above its title (Theme.editorRow.pad), so the gear stands in the middle of the title's line there.
         local point = parent._msuf2FieldTop and "RIGHT" or "TOPRIGHT"
-        if title:IsShown() then gear:SetPoint(point, title, point, 0, 0)
+        -- A card's color title fills its box up to the swatch (Widgets_Gates' MoveWidget): the gear follows the swatch instead
+        -- of covering the title's last letters.
+        if control._msuf2ControlKind == "color" then gear:SetPoint("LEFT", control, "RIGHT", 4, 0)
+        elseif title:IsShown() then gear:SetPoint(point, title, point, 0, 0)
         else gear:SetPoint("RIGHT", control, "LEFT", -5, 0) end
         control:HookScript("OnShow", function() gear:Show() end)
         control:HookScript("OnHide", function() gear:Hide() end)
