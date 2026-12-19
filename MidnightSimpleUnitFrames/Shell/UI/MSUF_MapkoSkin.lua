@@ -13,6 +13,65 @@ local windowGrips = setmetatable({}, { __mode = "k" })
 local texts = setmetatable({}, { __mode = "k" })
 local palettes = setmetatable({}, { __mode = "k" })
 local groups = setmetatable({}, { __mode = "k" })
+local deferred = {
+    buckets = setmetatable({}, { __mode = "k" }),
+    pendingRecords = setmetatable({}, { __mode = "k" }),
+    pendingTexts = setmetatable({}, { __mode = "k" }),
+    looseRecords = setmetatable({}, { __mode = "k" }),
+    looseTexts = setmetatable({}, { __mode = "k" }),
+}
+local FlushBucket
+local function FindRootWindow(obj)
+    if type(obj) ~= "table" or not obj.GetParent then return nil end
+    local uiParent = UIParent
+    local cur = obj
+    for _ = 1, 32 do
+        local parent = cur.GetParent and cur:GetParent()
+        if not parent or parent == uiParent then
+            if cur ~= uiParent and cur.HookScript and cur.IsVisible then return cur end
+            return nil
+        end
+        cur = parent
+    end
+    return nil
+end
+local function OnBucketRootShow(root)
+    local bucket = deferred.buckets[root]
+    if bucket and (bucket.textsDirty or bucket.recordsDirty) then FlushBucket(bucket) end
+end
+local function EnsureBucket(root)
+    local bucket = deferred.buckets[root]
+    if bucket then return bucket end
+    bucket = {
+        texts = setmetatable({}, { __mode = "k" }),
+        records = setmetatable({}, { __mode = "k" }),
+        textsDirty = false,
+        recordsDirty = false,
+    }
+    deferred.buckets[root] = bucket
+    root:HookScript("OnShow", OnBucketRootShow)
+    return bucket
+end
+local function AssignPending()
+    for fs, color in pairs(deferred.pendingTexts) do
+        deferred.pendingTexts[fs] = nil
+        local root = FindRootWindow(fs)
+        if root then
+            EnsureBucket(root).texts[fs] = color
+        else
+            deferred.looseTexts[fs] = color
+        end
+    end
+    for target, record in pairs(deferred.pendingRecords) do
+        deferred.pendingRecords[target] = nil
+        local root = FindRootWindow(target)
+        if root then
+            EnsureBucket(root).records[target] = record
+        else
+            deferred.looseRecords[target] = record
+        end
+    end
+end
 local unpack = unpack
 local tokens = {
     bg = "background", popup = "popup", panel = "surface", panelNav = "ink", panel2 = "raised",
@@ -112,6 +171,7 @@ local function Record(target, kind, paint, a, b, rank)
     if not record then
         record = { kind = kind }
         records[target] = record
+        deferred.pendingRecords[target] = record
     end
     if record.kind ~= kind then return nil end
     if (rank or 0) >= (record.rank or 0) then
@@ -309,6 +369,7 @@ end
 
 function Skin.TrackText(fs, color)
     if not api or not fs or not palettes[color] then return end
+    if not texts[fs] then deferred.pendingTexts[fs] = color end
     texts[fs] = color
 end
 local function PaintPalette(color, entry)
@@ -367,6 +428,31 @@ local function RepaintWhenShown(target, record)
     target:HookScript("OnShow", RepaintOnShow)
 end
 
+local function FlushRecordTable(list, skipSkinnedSurfaces)
+    for target, record in pairs(list) do
+        target._msuf2SliderVisualReady = nil
+        if record.paint and not (skipSkinnedSurfaces and record.kind == "surface" and record.skinned) then
+            RepaintWhenShown(target, record)
+        end
+    end
+end
+FlushBucket = function(bucket)
+    if bucket.textsDirty then
+        bucket.textsDirty = false
+        for fs, color in pairs(bucket.texts) do
+            if fs.SetTextColor then fs:SetTextColor(unpack(color)) end
+        end
+    end
+    if not bucket.recordsDirty then return end
+    if InCombatLockdown and InCombatLockdown() then
+        Skin.pending = true
+        if events then events:RegisterEvent("PLAYER_REGEN_ENABLED") end
+        return
+    end
+    bucket.recordsDirty = false
+    FlushRecordTable(bucket.records, active)
+end
+
 function Skin.Refresh(_, domain, key)
     if not api then return end
     if domain and domain ~= "ready" and domain ~= "profile" and domain ~= "color" and domain ~= "theme"
@@ -390,26 +476,56 @@ function Skin.Refresh(_, domain, key)
         if menu and menu.Theme then menu.Theme.StopAllMenuAnimations() end
     end
     for color, entry in pairs(palettes) do PaintPalette(color, entry) end
+    local needsRelease = not active or appearance.windowActionStyle == "native"
+    if active and wasActive and not needsRelease then
+        AssignPending()
+        for fs, color in pairs(deferred.looseTexts) do
+            local root = FindRootWindow(fs)
+            if root then
+                deferred.looseTexts[fs] = nil
+                EnsureBucket(root).texts[fs] = color
+            elseif fs.SetTextColor then
+                fs:SetTextColor(unpack(color))
+            end
+        end
+        for target, record in pairs(deferred.looseRecords) do
+            local root = FindRootWindow(target)
+            if root then
+                deferred.looseRecords[target] = nil
+                EnsureBucket(root).records[target] = record
+            else
+                target._msuf2SliderVisualReady = nil
+                if record.paint and not (record.kind == "surface" and record.skinned) then
+                    RepaintWhenShown(target, record)
+                end
+            end
+        end
+        for root, bucket in pairs(deferred.buckets) do
+            bucket.textsDirty, bucket.recordsDirty = true, true
+            if root:IsVisible() then FlushBucket(bucket) end
+        end
+        Skin.pending = nil
+        if events then events:UnregisterEvent("PLAYER_REGEN_ENABLED") end
+        return
+    end
+    for _, bucket in pairs(deferred.buckets) do
+        bucket.textsDirty, bucket.recordsDirty = false, false
+    end
     -- Release before repaint.
     if not active then client:ReleaseAll() end
-    for _, hidden in pairs(groups) do RestoreHidden(hidden) end
-    for target, record in pairs(records) do
-        if not active or (record.kind == "action" and appearance.windowActionStyle == "native") then
-            if active and record.skinned then client:Release(target) end
-            Restore(target, record)
+    if needsRelease then
+        for _, hidden in pairs(groups) do RestoreHidden(hidden) end
+        for target, record in pairs(records) do
+            if not active or (record.kind == "action" and appearance.windowActionStyle == "native") then
+                if active and record.skinned then client:Release(target) end
+                Restore(target, record)
+            end
         end
     end
     for fs, color in pairs(texts) do
         if fs.SetTextColor then fs:SetTextColor(unpack(color)) end
     end
-    for target, record in pairs(records) do
-        target._msuf2SliderVisualReady = nil
-        -- Active skinned surfaces are already repainted by MSUF_Suite_Skin's
-        -- Registry.RefreshAll(); skipping them avoids queueing redundant OnShow hooks.
-        if record.paint and not (active and wasActive and record.kind == "surface" and record.skinned) then
-            RepaintWhenShown(target, record)
-        end
-    end
+    FlushRecordTable(records, active and wasActive)
     Skin.pending = nil
     if events then events:UnregisterEvent("PLAYER_REGEN_ENABLED") end
 end

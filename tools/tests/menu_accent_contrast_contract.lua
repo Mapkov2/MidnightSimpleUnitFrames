@@ -223,4 +223,71 @@ selection.driver.art:SetFrameLevel(42)
 M.Widgets.RefreshSelectionMotion(selector, true)
 Check(host:GetFrameLevel() > selection.driver.art:GetFrameLevel(),
     "the selected tab's label (level " .. host:GetFrameLevel() .. ") sits under its fill (level " .. selection.driver.art:GetFrameLevel() .. ")")
+
+-- Closed-window skin refresh deferral (S2): per-root buckets defer closed windows
+-- independently (even while another window or loose text is visible), flush text
+-- colors immediately even if a window opens in combat, and flush records on show/regen.
+do
+    local b2, onEv2, inCombat = {}, nil, false
+    local textCol = { 0.1, 0.2, 0.3, 1 }
+    local api2 = {
+        RegisterAddon = function() return skinClient end,
+        IsEnabled = function() return true end,
+        GetAppearanceSnapshot = function() return { gradient = false } end,
+        GetColor = function() return textCol[1], textCol[2], textCol[3], textCol[4] end,
+        OnAppearanceChanged = function() end,
+    }
+    local env2 = setmetatable({
+        MapkoSkin = { GetAPI = function() return api2 end },
+        CreateFrame = function()
+            return { RegisterEvent = function() end, UnregisterEvent = function() end,
+                SetScript = function(_, _, cb) onEv2 = cb end }
+        end,
+        InCombatLockdown = function() return inCombat end, hooksecurefunc = function() end,
+        MSUF_DB = { general = { mapkoSkinMenus = true } },
+    }, { __index = env })
+    env2._G = env2
+    setfenv(assert(loadfile(root .. "/MidnightSimpleUnitFrames/Shell/UI/MSUF_MapkoSkin.lua")), env2)("", b2)
+    onEv2(nil, "PLAYER_LOGIN")
+    local S2 = b2.MenuSkin
+    local pal = { text = { 0.9, 0.9, 0.9, 1 } }
+    S2.BindColors(pal)
+    local hiddenWin = env.CreateFrame("Frame", nil, env.UIParent)
+    hiddenWin:Hide()
+    local otherWin = env.CreateFrame("Frame", nil, env.UIParent)
+    otherWin:Show()
+    local child = env.CreateFrame("Frame", nil, hiddenWin)
+    local fs = child:CreateFontString(nil, "OVERLAY")
+    local otherFs = otherWin:CreateFontString(nil, "OVERLAY")
+    local looseFs = env.UIParent:CreateFontString(nil, "OVERLAY")
+    local textCalls, paintCalls, otherCalls, looseCalls, lastR = 0, 0, 0, 0, nil
+    local origSet = fs.SetTextColor
+    fs.SetTextColor = function(self, r, g, b, a) textCalls, lastR = textCalls + 1, r; return origSet(self, r, g, b, a) end
+    local origOther = otherFs.SetTextColor
+    otherFs.SetTextColor = function(self, r, g, b, a) otherCalls = otherCalls + 1; return origOther(self, r, g, b, a) end
+    local origLoose = looseFs.SetTextColor
+    looseFs.SetTextColor = function(self, r, g, b, a) looseCalls = looseCalls + 1; return origLoose(self, r, g, b, a) end
+    S2.TrackText(fs, pal.text)
+    S2.TrackText(otherFs, pal.text)
+    S2.TrackText(looseFs, pal.text)
+    S2.TrackPaint(child, function() paintCalls = paintCalls + 1 end)
+    textCol = { 0.4, 0.5, 0.6, 1 }
+    S2.Refresh(nil, "color")
+    Check(textCalls == 0 and paintCalls == 0 and otherCalls == 1 and looseCalls == 1,
+        ("per-root deferral failed (hiddenT=%d hiddenP=%d otherT=%d looseT=%d)"):format(textCalls, paintCalls, otherCalls, looseCalls))
+    -- Opening the hidden window in combat still flushes text color immediately; records wait for combat end.
+    inCombat = true
+    hiddenWin:Show()
+    World.FireScript(hiddenWin, "OnShow")
+    Check(textCalls == 1 and math.abs((lastR or 0) - 0.4) < 0.01 and paintCalls == 0,
+        ("combat OnShow did not flush text immediately or painted records in combat (t=%d p=%d r=%s)"):format(textCalls, paintCalls, tostring(lastR)))
+    inCombat = false
+    onEv2(nil, "PLAYER_REGEN_ENABLED")
+    Check(paintCalls == 1, "combat end did not flush deferred record paint")
+    textCol = { 0.8, 0.2, 0.1, 1 }
+    S2.Refresh(nil, "color")
+    Check(textCalls == 3 and paintCalls == 2 and math.abs((lastR or 0) - 0.8) < 0.01,
+        "visible-window Skin.Refresh did not repaint immediately")
+    checked = checked + 1
+end
 print("menu_accent_contrast_contract " .. client .. ": ok (" .. checked .. " label pairs)")
