@@ -680,16 +680,38 @@ local function RidesOn(region, target, depth)
     return false
 end
 
+local function AuraGroupAdapter()
+    return EM2.Movers and EM2.Movers.GetAuraGroupAdapter and EM2.Movers.GetAuraGroupAdapter() or nil
+end
+
+local function CancelMemberDrag(d)
+    if d and d.strategy and d.strategy.cancel then d.strategy:cancel(d) end
+end
+
+local function CancelMemberDrags(items, fromIndex)
+    if not items then return end
+    for i = fromIndex or 1, #items do CancelMemberDrag(items[i]) end
+end
+
 --- Appends a drag for every member but `lead` to `items`; nil when one cannot
 --- start. A member anchored to another member only rides along: the anchor
 --- moves it, and its own offsets must stay or it would move twice.
 local function MemberDrags(members, lead, items)
+    local auraAdapter = AuraGroupAdapter()
     for key in pairs(members) do
-        local cfg = key ~= lead and EM2.Registry.Get(key)
-        if cfg then
-            if cfg.prepareDrag then cfg.prepareDrag() end
-            local d = Kinds.For(key, cfg):beginDrag(EM2.Movers.Get(key), key, cfg)
-            if not d then return nil end
+        if key ~= lead then
+            local cfg = EM2.Registry.Get(key)
+            local d
+            if cfg then
+                if cfg.prepareDrag then cfg.prepareDrag() end
+                d = Kinds.For(key, cfg):beginDrag(EM2.Movers.Get(key), key, cfg)
+            elseif auraAdapter and auraAdapter.HasKey(key) then
+                d = auraAdapter.BeginDrag(key)
+            end
+            if not d then
+                CancelMemberDrags(items, 2)
+                return nil
+            end
             items[#items + 1] = d
         end
     end
@@ -738,8 +760,10 @@ local function MoveFollowers(items, dx, dy, sc, screenH)
         local f = items[i]
         local cx, cy = f.startCX + dx, f.startCY + dy
         if f.rides or f.strategy:applyDrag(f, cx, cy, sc, "preview", UpdateUnitDragBounds(f, sc)) then
-            f.mover:ClearAllPoints()
-            f.mover:SetPoint("TOPLEFT", UIParent, "TOPLEFT", cx - f.halfW, cy + f.halfH - screenH)
+            if not f.isAuraGroup then
+                f.mover:ClearAllPoints()
+                f.mover:SetPoint("TOPLEFT", UIParent, "TOPLEFT", cx - f.halfW, cy + f.halfH - screenH)
+            end
         end
     end
 end
@@ -751,7 +775,11 @@ local function FinishFollowers(items, uiScale)
     for i = 2, #items do
         local f = items[i]
         SetActiveDragFlags(f, false)
-        if moved and not f.rides then f.strategy:commit(f, f.startCX + items.dx, f.startCY + items.dy, uiScale) end
+        if moved and not f.rides then
+            f.strategy:commit(f, f.startCX + items.dx, f.startCY + items.dy, uiScale)
+        else
+            CancelMemberDrag(f)
+        end
         EM2.Movers.ForgetPosition(f.mover)
     end
 end
@@ -793,6 +821,7 @@ local function ApplyPointerDrag(d, elapsed, final)
     --- The mover is only feedback. Never let it outrun the real preview or
     --- leave a detached overlay behind when a protected/runtime move fails.
     if not positioned then return end
+    if d.isAuraGroup then d.lastTargetCX, d.lastTargetCY = snapCX, snapCY end
     if d.rides and d.isGroupFrame and not d.groupHistory and d.mover._msufGFEM2DragSourceFrame then
         d.groupHistory = EM2.Undo.BeginChange("gf", d.groupKind, "Move") == true
     end
@@ -807,8 +836,10 @@ local function ApplyPointerDrag(d, elapsed, final)
     if moverMoved then
         d.lastMoverX = moverX
         d.lastMoverY = moverY
-        d.mover:ClearAllPoints()
-        d.mover:SetPoint("TOPLEFT", UIParent, "TOPLEFT", moverX, moverY)
+        if not d.isAuraGroup then
+            d.mover:ClearAllPoints()
+            d.mover:SetPoint("TOPLEFT", UIParent, "TOPLEFT", moverX, moverY)
+        end
 
         if d.mover._coordFS then
             local displayX, displayY
@@ -820,6 +851,8 @@ local function ApplyPointerDrag(d, elapsed, final)
                 displayY or round(snapCY + d.halfH - screenH * 0.5)))
         end
     end
+
+    if d.isAuraGroup then return end
 
     if d.externalPublicElement then
         NotifyFocusDuringDrag(d, elapsed)
@@ -1280,8 +1313,21 @@ function Ticker.NudgeGroup(lead, members, dx, dy)
     local cfg = EM2.Registry.Get(lead)
     local loX, hiX, loY, hiY = GroupDeltaBounds(items, items[1].screenW, items[1].screenH)
     dx, dy = max(loX, min(hiX, dx)), max(loY, min(hiY, dy))
-    if dx == 0 and dy == 0 then return false end
-    local category, historyKey = Kinds.For(lead, cfg):history(lead, cfg)
+    if dx == 0 and dy == 0 then
+        CancelMemberDrags(items, 1)
+        return false
+    end
+    local category, historyKey
+    if cfg then
+        category, historyKey = Kinds.For(lead, cfg):history(lead, cfg)
+    else
+        local auraAdapter = AuraGroupAdapter()
+        if auraAdapter and auraAdapter.HasKey(lead) then
+            category, historyKey = auraAdapter.History(lead)
+        else
+            category, historyKey = "aura", lead
+        end
+    end
     EM2.Undo.BeforeChange(category, historyKey, true)
     for i = 1, #items do
         local d = items[i]
@@ -1293,15 +1339,27 @@ function Ticker.NudgeGroup(lead, members, dx, dy)
     end
     for i = 1, #items do
         local d = items[i]
-        if not d.rides then d.strategy:commit(d, d.startCX + dx, d.startCY + dy, d.uiScale) end
+        if not d.rides then
+            d.strategy:commit(d, d.startCX + dx, d.startCY + dy, d.uiScale)
+        else
+            CancelMemberDrag(d)
+        end
     end
     Ticker.RequestIdleSync()
     return true
 end
 
-function Ticker.BeginDrag(mover, key, cfg)
+function Ticker.BeginDrag(mover, key, cfg, start)
     if not tickerActive or activeDrag or not tickerFrame then return false end
-    local drag = Kinds.For(key, cfg):beginDrag(mover, key, cfg)
+    local drag
+    if cfg then
+        drag = Kinds.For(key, cfg):beginDrag(mover, key, cfg)
+    else
+        local auraAdapter = AuraGroupAdapter()
+        if auraAdapter and auraAdapter.HasKey(key) then
+            drag = auraAdapter.BeginDrag(key, mover, start)
+        end
+    end
     if not drag then return false end
     AddFollowers(drag)
     activeDrag = drag
@@ -1359,29 +1417,44 @@ function Ticker.EndDrag(sampleCursor)
     if EM2.Snap and EM2.Snap.HideGuides then EM2.Snap.HideGuides() end
 
     if not d.cursorMoved then
+        CancelMemberDrag(d)
         FinishFollowers(d.members)
         if tickerFrame then Driver.Detach(tickerFrame) end
         ScheduleDirtyFlush(0)
         return false
     end
     local mover = d.mover
-    local mL, cx, mR, mB, cy, mT = GetFrameEdgesUI(mover)
-    if not mL then
-        mL = mover:GetLeft() or 0
-        mR = mover:GetRight() or 0
-        mT = mover:GetTop() or 0
-        mB = mover:GetBottom() or 0
-        cx = (mL + mR) * 0.5
-        cy = (mT + mB) * 0.5
+    local cx, cy
+    if d.isAuraGroup then
+        cx, cy = d.lastTargetCX or d.startCX, d.lastTargetCY or d.startCY
+    else
+        local mL
+        mL, cx, _, _, cy = GetFrameEdgesUI(mover)
+        if not mL then
+            local mR = mover:GetRight() or 0
+            local mT = mover:GetTop() or 0
+            local mB = mover:GetBottom() or 0
+            mL = mover:GetLeft() or 0
+            cx = (mL + mR) * 0.5
+            cy = (mT + mB) * 0.5
+        end
     end
     local uiScale = UIParent:GetEffectiveScale() or d.uiScale or 1
     if uiScale <= 0 then uiScale = 1 end
+    local followersMoved = d.members ~= nil and (d.members.dx ~= 0 or d.members.dy ~= 0)
     local moved = abs(cx * uiScale - (d.startCenterPX or cx * uiScale)) > 0.5
         or abs(cy * uiScale - (d.startCenterPY or cy * uiScale)) > 0.5
         or d.unitPositionChanged == true
+        or followersMoved
 
     if moved then
-        moved = d.rides or d.strategy:commit(d, cx, cy, uiScale) ~= false
+        if d.rides then
+            CancelMemberDrag(d)
+        else
+            moved = d.strategy:commit(d, cx, cy, uiScale) ~= false
+        end
+    else
+        CancelMemberDrag(d)
     end
     FinishFollowers(d.members, uiScale)
     if d.groupHistory then EM2.Undo.CommitChange() end
@@ -1433,7 +1506,18 @@ end
 local function CommitHeldDragOnStop(d)
     -- The combat exit owns its own deferred history finalization.
     if d and d.groupHistory and not IsConfigCombatLocked() then EM2.Undo.CommitChange() end
-    if not d or d.rides then return end
+    if not d or d.rides then
+        CancelMemberDrag(d)
+        return
+    end
+    if d.isAuraGroup then
+        if not IsConfigCombatLocked() and d.lastTargetCX then
+            d.strategy:commit(d, d.lastTargetCX, d.lastTargetCY, d.uiScale)
+        else
+            CancelMemberDrag(d)
+        end
+        return
+    end
     if d.unitPositionChanged then
         local _, cx, _, _, cy = GetFrameEdgesUI(d.mover)
         if cx and cy and not IsConfigCombatLocked() then
@@ -1462,7 +1546,11 @@ function Ticker.Stop(commitHeldDrag)
         -- The lead goes last: it owns the group frame's history entry.
         local items = activeDrag.members or { activeDrag }
         for i = #items, 1, -1 do
-            if commitHeldDrag == true then CommitHeldDragOnStop(items[i]) end
+            if commitHeldDrag == true then
+                CommitHeldDragOnStop(items[i])
+            else
+                CancelMemberDrag(items[i])
+            end
             SetActiveDragFlags(items[i], false)
         end
     end

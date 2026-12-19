@@ -346,31 +346,42 @@ end
 --- its lead (what the toolbar shows), and the drag ticker and the arrow keys
 --- move all members together (Ticker.BeginDrag, Ticker.NudgeGroup).
 local group, groupSize, pressLead, joinedOnPress, groupEvents = nil, 0, nil, nil, nil
+local auraAdapter
 
---- Aura groups and gameplay frames run their own drags, so they stay single.
+function Movers.SetAuraGroupAdapter(adapter) auraAdapter = adapter end
+function Movers.GetAuraGroupAdapter() return auraAdapter end
+
+--- Registered movers and Auras3 preview groups can join a Shift-click group.
 local function Groupable(key)
     local mover, cfg = movers[key], EM2.Registry.Get(key)
-    return mover and cfg and mover:IsShown() and not IsConfigCombatLocked()
-        and not (cfg.canMove and not cfg.canMove()) and MSUF.EditModeKinds.For(key, cfg).build ~= nil or false
+    if mover and cfg then
+        return mover:IsShown() and not IsConfigCombatLocked()
+            and not (cfg.canMove and not cfg.canMove()) and MSUF.EditModeKinds.For(key, cfg).build ~= nil or false
+    end
+    return auraAdapter ~= nil and auraAdapter.IsGroupable(key) == true or false
 end
 Movers.Groupable = Groupable
 
 local function Repaint(key)
     local mover = movers[key]
-    if mover and mover:IsShown() then mover:UpdateLabelVisibility() end
+    if mover and mover:IsShown() then
+        mover:UpdateLabelVisibility()
+    elseif auraAdapter and auraAdapter.HasKey(key) then
+        auraAdapter.Repaint(key, group ~= nil and group[key] == true, T())
+    end
 end
 
 local function DropGroup()
     local members = group
     group, groupSize, joinedOnPress = nil, 0, nil
-    groupEvents:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+    if groupEvents then groupEvents:UnregisterEvent("GLOBAL_MOUSE_DOWN") end
     for key in pairs(members) do Repaint(key) end
 end
 
 function Movers.ClearGroup()
     if not group then return false end
     DropGroup()
-    EM2.HUD.RefreshControls()
+    if EM2.HUD and EM2.HUD.RefreshControls then EM2.HUD.RefreshControls() end
     return true
 end
 
@@ -390,12 +401,15 @@ local function GroupPress(key)
     pressLead = selectionKey
     if (group and group[key]) or not pressLead or pressLead == key or not Groupable(pressLead) then return end
     if not group then
-        groupEvents:RegisterEvent("GLOBAL_MOUSE_DOWN")
+        if groupEvents then groupEvents:RegisterEvent("GLOBAL_MOUSE_DOWN") end
         group, groupSize = { [pressLead] = true }, 1
     end
     group[key], groupSize, joinedOnPress = true, groupSize + 1, key
     -- An open popup edits one frame; the group has no popup.
-    EM2.Popups.CloseAll()
+    if EM2.Popups and EM2.Popups.CloseAll then EM2.Popups.CloseAll() end
+    Repaint(pressLead)
+    Repaint(key)
+    if EM2.HUD and EM2.HUD.RefreshControls then EM2.HUD.RefreshControls() end
 end
 Movers.GroupPress = GroupPress
 
@@ -416,8 +430,14 @@ local function GroupClick(key)
     -- The press selected the clicked member; the lead goes back to the one before.
     local lead = group[pressLead] and pressLead or next(group)
     if groupSize < 2 then DropGroup() end
-    EM2.State.SetUnitKey(lead)
-    EM2.Focus.SetSelection(lead, nil, nil, { source = "mover" })
+    if auraAdapter and auraAdapter.HasKey(lead) then
+        if auraAdapter.Select then auraAdapter.Select(lead) end
+        Movers.MarkSelection(lead)
+        if EM2.HUD and EM2.HUD.RefreshControls then EM2.HUD.RefreshControls() end
+    else
+        EM2.State.SetUnitKey(lead)
+        EM2.Focus.SetSelection(lead, nil, nil, { source = "mover" })
+    end
     Repaint(key)
     return true
 end
@@ -425,6 +445,10 @@ Movers.GroupClick = GroupClick
 
 function Movers.GroupOf(key) return group and group[key] and group or nil end
 function Movers.GroupCount() return groupSize end
+function Movers.ActiveGroup()
+    if not group or groupSize < 2 then return nil end
+    return (selectionKey and group[selectionKey]) and selectionKey or next(group), group
+end
 --- A member the drag ticker moved directly is re-placed on its frame by the next sync.
 function Movers.ForgetPosition(mover) moverGeom[mover] = nil end
 
@@ -778,6 +802,14 @@ local function SyncRegisteredMovers(reg)
             end
         end
     end
+    if group and auraAdapter and not memberHidden then
+        for k in pairs(group) do
+            if auraAdapter.HasKey(k) and not auraAdapter.IsGroupable(k) then
+                memberHidden = true
+                break
+            end
+        end
+    end
     -- A member that cannot be seen cannot move with the others.
     if memberHidden then Movers.ClearGroup() end
     ShadeAround(focus and movers[selectionKey] or nil)
@@ -809,11 +841,11 @@ end
 function Movers.MarkSelection(key)
     if selectionKey == key then return end
     if group and not group[key] then DropGroup() end
-    local previous, current = movers[selectionKey], movers[key]
+    local prevKey = selectionKey
     selectionKey = key
     if onlySelection then Movers.SyncAll() end
-    if previous and previous:IsShown() then previous:UpdateLabelVisibility() end
-    if current and current:IsShown() then current:UpdateLabelVisibility() end
+    if prevKey then Repaint(prevKey) end
+    if key then Repaint(key) end
 end
 
 function Movers.Hide()

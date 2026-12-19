@@ -1159,11 +1159,13 @@ do
         lane:ClearAllPoints()
         lane:SetPoint("CENTER", ui, "CENTER", layout.buffGroupOffsetX, layout.buffGroupOffsetY)
     end
+    local origRequestScope, origRefreshEditPreview = auras.RequestScope, auras.RefreshEditPreview
     auras.RequestScope, auras.RefreshEditPreview = PaintLane, PaintLane
     PaintLane()
     assert(EM2.AuraPopup.Open("player", lane))
     CrossZero("buff lane", Popup("MSUF_EM2_AuraPopup"), lane)
     EM2.AuraPopup.Close()
+    auras.RequestScope, auras.RefreshEditPreview = origRequestScope, origRefreshEditPreview
 
     -- A lane switch without an edit keeps a Shared Layout scope shared.
     profile.shared = profile.shared or {}
@@ -1375,6 +1377,263 @@ do
     env.GetCurrentKeyBoardFocus = prevFocus
     Check(not EM2.State.IsActive(), "group: second Escape did not leave Edit Mode")
     shift = false
+end
+
+-- Auras3 Edit Mode Shift-click multi-select: mixing castbar + aura groups
+-- (dragged from either lead), boss buff+debuff editTogether canonicalization,
+-- anchored unit-frame rider protection, arrow-key nudge, undo/redo, and hide drop.
+do
+    local shift = false
+    env.IsShiftKeyDown = function() return shift end
+    env.IsControlKeyDown, env.IsAltKeyDown = function() return false end, function() return false end
+    env.GetCurrentKeyBoardFocus = function() return nil end
+    ui:SetScale(1)
+    db.general.UIScale, db.general.msufUiScale, db.general.editModeSnapEnabled = { Enabled = false, Scale = 1 }, 1, false
+    db.general.castbarTargetDetached, db.general.showTargetCastbar = true, true
+    db.general.enableTargetCastbar, db.general.castbarPlayerPreviewEnabled = true, true
+    db.general.castbarTargetOffsetX, db.general.castbarTargetOffsetY = 0, -140
+    db.target.point, db.target.relativePoint, db.target.anchorToUnitframe = "CENTER", "CENTER", "GLOBAL"
+    db.target.anchorFrameName, db.target.screenPositionMode = nil, nil
+    db.target.offsetX, db.target.offsetY = 180, -80
+    core.UF.frames.target:SetScale(1)
+    core.UF.Config.RefreshUnit("target")
+    core.UF.Factory.ForceReanchor("target")
+
+    local auras = core.MSUF_Auras3
+    local profile = db.auras3
+    profile.enabled = true
+    profile.shared = profile.shared or {}
+    profile.shared.showInEditMode = true
+    profile.shared.bossEditTogether = true
+    profile.perUnit = profile.perUnit or {}
+    profile.perUnit.target = {
+        enabled = true,
+        overrideLayout = true,
+        layout = {
+            showBuffs = true, showDebuffs = true,
+            buffGroupOffsetX = 0, buffGroupOffsetY = 24,
+            debuffGroupOffsetX = 0, debuffGroupOffsetY = -24,
+        },
+    }
+    if hasBoss then
+        db.boss.point, db.boss.relativePoint, db.boss.anchorToUnitframe = "CENTER", "CENTER", "GLOBAL"
+        db.boss.anchorFrameName, db.boss.screenPositionMode = nil, nil
+        db.boss.offsetX, db.boss.offsetY = -260, 80
+        for i = 1, 5 do
+            local u = "boss" .. i
+            core.UF.frames[u]:SetScale(1)
+            core.UF.Config.RefreshUnit(u)
+            profile.perUnit[u] = {
+                enabled = true,
+                overrideLayout = true,
+                layout = {
+                    showBuffs = true, showDebuffs = true,
+                    buffGroupOffsetX = 4, buffGroupOffsetY = 20,
+                    debuffGroupOffsetX = 4, debuffGroupOffsetY = -20,
+                },
+            }
+        end
+        core.UF.Factory.ForceReanchor("boss")
+    end
+
+    assert(EM2.State.Enter("target"))
+    world.widgets:RunTimers()
+    Public("MSUF_SetTargetCastbarTestMode")(true)
+    Public("MSUF_ReanchorTargetCastBar")()
+    EM2.Movers.SyncAll()
+    local castbarMover = assert(EM2.Movers.Get("castbar_target"), "a3 group: target castbar mover missing")
+    local castbarFrame = assert(EM2.Registry.Get("castbar_target").getFrame(), "a3 group: target castbar frame missing")
+    NativeGeometry(castbarMover)
+    NativeGeometry(castbarFrame)
+    EM2.Movers.SyncKey("castbar_target")
+    EM2.Movers.SyncKey("target")
+
+    auras.EditMode.RefreshUnit("target")
+    local tBuff = assert(auras.EditMode.groups.target and auras.EditMode.groups.target.buff, "a3 group: target buff group missing")
+    local tDebuff = assert(auras.EditMode.groups.target and auras.EditMode.groups.target.debuff, "a3 group: target debuff group missing")
+    NativeGeometry(tBuff)
+    NativeGeometry(tDebuff)
+    Check(tBuff:IsShown() and tDebuff:IsShown(), "a3 group: target aura groups not shown in Edit Mode")
+
+    local function ClickMover(key, dx, dy)
+        local m = assert(EM2.Movers.Get(key))
+        world.widgets:AdvanceTime(1)
+        cursorX, cursorY = Physical(m)
+        mouseDown = true
+        m:GetScript("OnMouseDown")(m, "LeftButton")
+        if dx then
+            cursorX, cursorY = cursorX + dx, cursorY + dy
+            ticker:GetScript("OnUpdate")(ticker, .016)
+        end
+        mouseDown = false
+        m:GetScript("OnMouseUp")(m, "LeftButton")
+        m:GetScript("OnClick")(m, "LeftButton")
+        world.widgets:RunTimers()
+    end
+
+    local function ClickAura(group, dx, dy)
+        world.widgets:AdvanceTime(1)
+        cursorX, cursorY = Physical(group)
+        mouseDown = true
+        group:GetScript("OnMouseDown")(group, "LeftButton")
+        if dx then
+            cursorX, cursorY = cursorX + dx, cursorY + dy
+            group:GetScript("OnDragStart")(group, "LeftButton")
+            ticker:GetScript("OnUpdate")(ticker, .016)
+        end
+        mouseDown = false
+        group:GetScript("OnMouseUp")(group, "LeftButton")
+        world.widgets:RunTimers()
+    end
+
+    -- 1. Castbar + Target Buffs + Target Debuffs (both castbar lead and aura lead).
+    ClickAura(tBuff)
+    Check(EM2.Movers.GroupCount() == 0 and not tBuff._msufA3Grouped,
+        "a3 group: plain click on aura should stay single without gold group highlight")
+    shift = true
+    ClickAura(tDebuff)
+    Check(EM2.Movers.GroupCount() == 2 and tBuff._msufA3Grouped and tDebuff._msufA3Grouped,
+        "a3 group: Shift-click did not group Target Buffs + Target Debuffs: " .. EM2.Movers.GroupCount())
+    Check(not (EM2.AuraPopup and EM2.AuraPopup.IsOpen()), "a3 group: Shift-click left AuraPopup open")
+    ClickMover("castbar_target")
+    Check(EM2.Movers.GroupCount() == 3, "a3 group: Shift-click did not add castbar_target: " .. EM2.Movers.GroupCount())
+    shift = false
+
+    local history = core.History
+    local depth = history.GetHistoryState().undoCount
+    local tLay = profile.perUnit.target.layout
+    local cbX, cbY = db.general.castbarTargetOffsetX, db.general.castbarTargetOffsetY
+    local bX, bY = tLay.buffGroupOffsetX, tLay.buffGroupOffsetY
+    local dX, dY = tLay.debuffGroupOffsetX, tLay.debuffGroupOffsetY
+
+    -- Drag with castbar_target as lead.
+    ClickMover("castbar_target", 30, 15)
+    Check(db.general.castbarTargetOffsetX == cbX + 30 and db.general.castbarTargetOffsetY == cbY + 15,
+        "a3 group: castbar lead did not move by +30,+15")
+    Check(tLay.buffGroupOffsetX == bX + 30 and tLay.buffGroupOffsetY == bY + 15,
+        "a3 group: target buffs did not follow castbar drag: " .. tostring(tLay.buffGroupOffsetX) .. "," .. tostring(tLay.buffGroupOffsetY))
+    Check(tLay.debuffGroupOffsetX == dX + 30 and tLay.debuffGroupOffsetY == dY + 15,
+        "a3 group: target debuffs did not follow castbar drag: " .. tostring(tLay.debuffGroupOffsetX) .. "," .. tostring(tLay.debuffGroupOffsetY))
+    local _, buffAnchor = tBuff:GetPoint(1)
+    local _, debuffAnchor = tDebuff:GetPoint(1)
+    Check(buffAnchor == core.UF.frames.target and debuffAnchor == core.UF.frames.target,
+        "a3 group: aura follower lost its anchor to MSUF_target")
+    Check(history.GetHistoryState().undoCount == depth + 1, "a3 group: castbar+auras drag was not one undo step")
+    Check(EM2.Undo.DoUndo()
+        and db.general.castbarTargetOffsetX == cbX and tLay.buffGroupOffsetX == bX and tLay.debuffGroupOffsetX == dX,
+        "a3 group: single undo did not restore castbar and both aura lanes")
+    Check(EM2.Undo.DoRedo()
+        and db.general.castbarTargetOffsetX == cbX + 30 and tLay.buffGroupOffsetX == bX + 30 and tLay.debuffGroupOffsetX == dX + 30,
+        "a3 group: redo did not reapply castbar and both aura lanes")
+
+    -- Drag with Target Buffs aura group as lead.
+    depth = history.GetHistoryState().undoCount
+    ClickAura(tBuff, -20, 10)
+    Check(tLay.buffGroupOffsetX == bX + 10 and tLay.buffGroupOffsetY == bY + 25,
+        "a3 group: aura lead did not move by -20,+10: " .. tostring(tLay.buffGroupOffsetX) .. "," .. tostring(tLay.buffGroupOffsetY))
+    Check(tLay.debuffGroupOffsetX == dX + 10 and tLay.debuffGroupOffsetY == dY + 25,
+        "a3 group: debuff follower did not follow aura lead")
+    Check(db.general.castbarTargetOffsetX == cbX + 10 and db.general.castbarTargetOffsetY == cbY + 25,
+        "a3 group: castbar follower did not follow aura lead: " .. tostring(db.general.castbarTargetOffsetX) .. "," .. tostring(db.general.castbarTargetOffsetY))
+    local _, leadAnchor = tBuff:GetPoint(1)
+    Check(leadAnchor == core.UF.frames.target, "a3 group: aura lead lost its anchor to MSUF_target")
+    Check(history.GetHistoryState().undoCount == depth + 1, "a3 group: aura-led drag was not one undo step")
+    Check(EM2.Undo.DoUndo()
+        and db.general.castbarTargetOffsetX == cbX + 30 and tLay.buffGroupOffsetX == bX + 30 and tLay.debuffGroupOffsetX == dX + 30,
+        "a3 group: undo of aura-led drag did not restore all three")
+
+    -- Arrow-key nudge moves castbar + buffs + debuffs as one undo step.
+    depth = history.GetHistoryState().undoCount
+    Check(EM2.Nudge.By(5, -3), "a3 group: arrow nudge refused")
+    world.widgets:RunTimers()
+    Check(db.general.castbarTargetOffsetX == cbX + 35 and db.general.castbarTargetOffsetY == cbY + 12
+        and tLay.buffGroupOffsetX == bX + 35 and tLay.buffGroupOffsetY == bY + 12
+        and tLay.debuffGroupOffsetX == dX + 35 and tLay.debuffGroupOffsetY == dY + 12,
+        "a3 group: arrow nudge did not move castbar + buffs + debuffs together")
+    Check(history.GetHistoryState().undoCount == depth + 1, "a3 group: arrow nudge was not one undo step")
+    Check(EM2.Undo.DoUndo()
+        and db.general.castbarTargetOffsetX == cbX + 30 and tLay.buffGroupOffsetX == bX + 30 and tLay.debuffGroupOffsetX == dX + 30,
+        "a3 group: nudge undo did not restore all three")
+
+    -- 2. Boss Buffs + Boss Debuffs with bossEditTogether canonicalization.
+    if hasBoss then
+        auras.EditMode.RefreshUnit("boss")
+        for i = 1, 5 do
+            local bg = auras.EditMode.groups["boss" .. i]
+            NativeGeometry(assert(bg and bg.buff))
+            NativeGeometry(assert(bg and bg.debuff))
+        end
+        local b1Buff = auras.EditMode.groups.boss1.buff
+        local b2Buff = auras.EditMode.groups.boss2.buff
+        local b1Debuff = auras.EditMode.groups.boss1.debuff
+        local b5Debuff = auras.EditMode.groups.boss5.debuff
+        ClickAura(b1Buff)
+        EM2.Popups.CloseAll()
+        shift = true
+        ClickAura(b2Buff)
+        Check(EM2.Movers.GroupCount() == 0,
+            "a3 group: bossEditTogether created duplicate group for boss1+boss2 buffs")
+        ClickAura(b1Debuff)
+        Check(EM2.Movers.GroupCount() == 2 and b1Buff._msufA3Grouped and b2Buff._msufA3Grouped
+            and b1Debuff._msufA3Grouped and b5Debuff._msufA3Grouped,
+            "a3 group: boss Buffs+Debuffs did not highlight all 5 boss previews")
+        shift = false
+        ClickAura(b1Buff, 25, -10)
+        for i = 1, 5 do
+            local lay = profile.perUnit["boss" .. i].layout
+            Check(lay.buffGroupOffsetX == 29 and lay.buffGroupOffsetY == 10
+                and lay.debuffGroupOffsetX == 29 and lay.debuffGroupOffsetY == -30,
+                "a3 group: boss" .. i .. " buffs/debuffs did not move together: "
+                    .. tostring(lay.buffGroupOffsetX) .. "," .. tostring(lay.debuffGroupOffsetX))
+        end
+        Check(EM2.Nudge.By(2, 4), "a3 group: boss aura nudge refused")
+        world.widgets:RunTimers()
+        Check(profile.perUnit.boss1.layout.buffGroupOffsetX == 31 and profile.perUnit.boss5.layout.debuffGroupOffsetY == -26,
+            "a3 group: boss aura nudge did not update boss1..5 buffs & debuffs")
+    end
+
+    -- 3. Anchored rider protection: target unit frame + target Buffs/Debuffs must NEVER double-move.
+    ClickMover("target")
+    EM2.Popups.CloseAll()
+    shift = true
+    ClickAura(tBuff)
+    ClickAura(tDebuff)
+    Check(EM2.Movers.GroupCount() == 3, "a3 group: target + auras did not form 3-member group")
+    shift = false
+    local uX, uY = db.target.offsetX, db.target.offsetY
+    local rbX, rbY = tLay.buffGroupOffsetX, tLay.buffGroupOffsetY
+    local rdX, rdY = tLay.debuffGroupOffsetX, tLay.debuffGroupOffsetY
+    local bPX, bPY = Physical(tBuff)
+    ClickMover("target", 35, 12)
+    local nbPX, nbPY = Physical(tBuff)
+    Check(db.target.offsetX == uX + 35 and db.target.offsetY == uY + 12,
+        "a3 group: target unit frame did not move by +35,+12")
+    Check(tLay.buffGroupOffsetX == rbX and tLay.buffGroupOffsetY == rbY
+        and tLay.debuffGroupOffsetX == rdX and tLay.debuffGroupOffsetY == rdY,
+        "a3 group: anchored auras double-moved their own offsets when target frame led")
+    Check(Near(nbPX, bPX + 35) and Near(nbPY, bPY + 12),
+        "a3 group: anchored aura did not physically ride with target frame")
+
+    -- Dragging the riding aura group as LEAD moves the target unit frame without double-moving the aura!
+    ClickAura(tBuff, 15, -5)
+    Check(db.target.offsetX == uX + 50 and db.target.offsetY == uY + 7,
+        "a3 group: target unit frame did not follow when riding aura led")
+    Check(tLay.buffGroupOffsetX == rbX and tLay.buffGroupOffsetY == rbY
+        and tLay.debuffGroupOffsetX == rdX and tLay.debuffGroupOffsetY == rdY,
+        "a3 group: riding aura double-moved when dragged as lead")
+
+    -- 4. Shift-click toggle-out, hide drop, and clean Edit Mode exit (zero lingering drivers).
+    shift = true
+    ClickAura(tDebuff)
+    Check(EM2.Movers.GroupCount() == 2 and not tDebuff._msufA3Grouped and not (EM2.AuraPopup and EM2.AuraPopup.IsOpen()),
+        "a3 group: Shift-click toggle-out failed")
+    shift = false
+    tBuff:Hide()
+    if tBuff:GetScript("OnHide") then tBuff:GetScript("OnHide")(tBuff) end
+    Check(EM2.Movers.GroupCount() == 0, "a3 group: hiding a grouped aura did not drop the group")
+    EM2.State.Exit()
+    Check(not EM2.State.IsActive() and EM2.Movers.GroupCount() == 0 and ticker:GetScript("OnUpdate") == nil,
+        "a3 group: Edit Mode exit left group or ticker OnUpdate active")
 end
 assert(#failures==0,"unitframe_editmode_movement_smoke failed:\n"..table.concat(failures,"\n"))
 print("unitframe_editmode_movement_smoke: PASS ("..checks.." checks)")

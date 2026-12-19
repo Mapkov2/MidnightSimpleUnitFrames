@@ -938,7 +938,16 @@ function HUD.RefreshControls(force)
     local key, component, slot = CurrentFocusSelection()
     UpdateSelectionPreview(key)
     RefreshPreviewCluster()
-    if EM2.Movers and EM2.Movers.MarkSelection then EM2.Movers.MarkSelection(key) end
+    if EM2.Movers and EM2.Movers.MarkSelection then
+        local moverKey = key
+        if component == "auras" and slot and EM2.Movers.GetAuraGroupAdapter then
+            local adapter = EM2.Movers.GetAuraGroupAdapter()
+            local auraUnit = MSUF.PublicGlobals.MSUF_EM2_ActiveAuraUnit or key
+            local auraKey = adapter and adapter.KeyFor and adapter.KeyFor(auraUnit, slot)
+            if auraKey then moverKey = auraKey end
+        end
+        EM2.Movers.MarkSelection(moverKey)
+    end
     --- The toolbar names the selection only; its numbers are the open popup's fields.
     local text = SelectionValues(key, component, slot)
     if selectionLastText ~= text then

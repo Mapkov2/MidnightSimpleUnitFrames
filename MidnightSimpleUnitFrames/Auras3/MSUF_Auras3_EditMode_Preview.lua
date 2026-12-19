@@ -294,6 +294,7 @@ local function CreateGroup(unit, kind)
     group._msufA3Unit = unit
     group._msufA3MoverKind = kind
     group._msufA3SnapName = snapName
+    group._msufA3SpecColor = spec.color
     group:Hide()
 
     group:SetScript("OnMouseDown", AuraGroupMouseDown)
@@ -306,6 +307,7 @@ local function CreateGroup(unit, kind)
     end)
     group:SetScript("OnHide", function(self)
         EndAuraGroupDrag(self, "LeftButton", true)
+        if drag.OnAuraGroupHidden then drag.OnAuraGroupHidden(self) end
     end)
 
     local hitbox = PixelLayoutLeaf(CreateFrame("Button", nil, group), true)
@@ -416,6 +418,33 @@ local function RefreshSignature(unit, kind, cfg, metrics, textCfg, lane, frameSi
         .. "\030" .. tostring(textCfg and textCfg.debuffBorderMode)
 end
 
+local function ApplyGroupSelectionVisual(group, specColor, chrome, grouped, th)
+    if not group then return end
+    local color = specColor or group._msufA3SpecColor or {}
+    if grouped == true and chrome ~= false and type(th) == "table" then
+        if group.SetBackdropBorderColor then
+            group:SetBackdropBorderColor(th.titleR or 1, th.titleG or 0.82, th.titleB or 0, 1)
+        end
+        if group.Header and group.Header.SetBackdropColor then
+            group.Header:SetBackdropColor(th.titleR or 1, th.titleG or 0.82, th.titleB or 0, 0.85)
+        end
+        return
+    end
+    if group.SetBackdropBorderColor then
+        group:SetBackdropBorderColor(color[1] or 1, color[2] or 1, color[3] or 1, chrome and 0.72 or 0)
+    end
+    if group.Header and group.Header.SetBackdropColor then
+        group.Header:SetBackdropColor(color[1] or 1, color[2] or 1, color[3] or 1, color[4] or 0.75)
+    end
+end
+
+local function PaintGroupSelection(group, selected, th)
+    if not group then return end
+    group._msufA3Grouped = selected == true or nil
+    group._msufA3GroupTheme = selected == true and th or nil
+    ApplyGroupSelectionVisual(group, group._msufA3SpecColor, group._msufA3ChromeMode ~= false, selected == true, th)
+end
+
 --- Edit mode shows draggable chrome (header, tinted backdrop, mouse). The boss
 --- page preview renders the same lanes chromeless and click-through so they
 --- read as pure aura previews on top of the previewed frames.
@@ -424,10 +453,7 @@ local function ApplyGroupChrome(group, spec, chrome)
     group._msufA3ChromeMode = chrome
     if group.Header then group.Header:SetShown(chrome) end
     if group.SetBackdropColor then group:SetBackdropColor(0.02, 0.03, 0.08, chrome and 0.28 or 0) end
-    if group.SetBackdropBorderColor then
-        local color = (spec and spec.color) or {}
-        group:SetBackdropBorderColor(color[1] or 1, color[2] or 1, color[3] or 1, chrome and 0.72 or 0)
-    end
+    ApplyGroupSelectionVisual(group, spec and spec.color, chrome, group._msufA3Grouped == true, group._msufA3GroupTheme)
     local interactive = chrome == true
     group:EnableMouse(interactive)
     if group.SetMouseClickEnabled then group:SetMouseClickEnabled(interactive) end
@@ -847,5 +873,6 @@ end
 
 return {
     ApplyPreviewAuraAnimation = ApplyPreviewAuraAnimation,
+    PaintGroupSelection = PaintGroupSelection,
 }
 end

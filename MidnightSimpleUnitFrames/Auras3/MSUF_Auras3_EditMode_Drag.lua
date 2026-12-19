@@ -15,8 +15,6 @@ local type, tonumber, tostring, pairs = type, tonumber, tostring, pairs
 local math_max, math_abs = math.max, math.abs
 local CreateFrame = CreateFrame
 local UIParent = UIParent
-local GetCursorPosition = GetCursorPosition
-local IsMouseButtonDown = IsMouseButtonDown
 local C_Timer = C_Timer
 local issecretvalue = issecretvalue
 local InCombatLockdown = InCombatLockdown
@@ -188,13 +186,233 @@ local function AuraGroupDragOnUpdate(me, elapsed)
 end
 
 local activeAuraDragGroup
+local activeTickerAuraGroup
 local pendingAuraDragFrame
 local pendingAuraDragGroup
 local pendingAuraDragStartX
 local pendingAuraDragStartY
 local auraDragCaptureFrame
 local BeginAuraGroupDrag
+local EndAuraGroupDrag
 local pressedGroup, pressedButton, pressX, pressY
+
+local AURA_KEY_PREFIX = "a3:"
+
+local function HasAuraGroupKey(key)
+    return type(key) == "string" and key:sub(1, 3) == AURA_KEY_PREFIX
+end
+
+local function ParseAuraGroupKey(key)
+    if not HasAuraGroupKey(key) then return nil end
+    local sep = key:find(":", 4, true)
+    if not sep then return nil end
+    return key:sub(4, sep - 1), key:sub(sep + 1)
+end
+
+local function AuraGroupKey(unit, kind)
+    if not (unit and kind) then return nil end
+    local _, shared = EnsureDB()
+    if BOSS_UNITS[unit] and shared and shared.bossEditTogether ~= false then
+        unit = "boss1"
+    elseif ARENA_UNITS[unit] and shared and shared.arenaEditTogether ~= false then
+        unit = "arena1"
+    end
+    return AURA_KEY_PREFIX .. tostring(unit) .. ":" .. tostring(kind)
+end
+
+local function ResolveAuraGroup(key)
+    local unit, kind = ParseAuraGroupKey(key)
+    if not (unit and kind and EM.groups) then return nil end
+    local byUnit = EM.groups[unit]
+    local group = byUnit and byUnit[kind]
+    if group and group.IsShown and group:IsShown() then return group end
+    local _, shared = EnsureDB()
+    if BOSS_UNITS[unit] and shared and shared.bossEditTogether ~= false then
+        for i = 1, 5 do
+            local g = EM.groups["boss" .. i] and EM.groups["boss" .. i][kind]
+            if g and g.IsShown and g:IsShown() then return g end
+        end
+    elseif ARENA_UNITS[unit] and shared and shared.arenaEditTogether ~= false then
+        for i = 1, MAX_ARENA_FRAMES do
+            local g = EM.groups["arena" .. i] and EM.groups["arena" .. i][kind]
+            if g and g.IsShown and g:IsShown() then return g end
+        end
+    end
+    return group
+end
+
+local function ResetGroupDragFields(group)
+    if not group then return end
+    group._dragAuras = nil
+    group._dragShared = nil
+    group._dragRuntimeElapsed = nil
+    group._dragRuntimePending = nil
+    group._lastDragElapsed = nil
+    group._lastDragX = nil
+    group._lastDragY = nil
+end
+
+local function ApplyGroupMemberDrag(d, cx, cy)
+    if IsConfigBlocked() or not d or not d.group then return false end
+    local frameScale = tonumber(d.frameScale) or 1
+    if frameScale <= 0 then frameScale = 1 end
+    ApplyDragDelta(d.group, (cx - d.startCX) / frameScale, (cy - d.startCY) / frameScale, 0.016)
+    return true
+end
+
+local function CommitGroupMemberDrag(d, cx, cy)
+    local group = d and d.group
+    if not group then return false end
+    if not IsConfigBlocked() then
+        ApplyGroupMemberDrag(d, cx, cy)
+        local _, shared = EnsureDB()
+        RefreshAffectedRuntimeUnits(group._msufA3Unit, shared)
+        RequestUnitFrameMenuPreview("AURAS3_EDITMODE_DRAG_END")
+        SyncPositionPopup(group._msufA3Unit)
+    end
+    ResetGroupDragFields(group)
+    return true
+end
+
+local function CancelGroupMemberDrag(d)
+    if d and d.group then ResetGroupDragFields(d.group) end
+end
+
+local AURA_MEMBER_STRATEGY = {
+    applyDrag = function(_, d, cx, cy) return ApplyGroupMemberDrag(d, cx, cy) end,
+    commit = function(_, d, cx, cy) return CommitGroupMemberDrag(d, cx, cy) end,
+    cancel = function(_, d) CancelGroupMemberDrag(d) end,
+}
+
+local function BeginGroupMemberDrag(key, preferredGroup, start)
+    if not IsEditModeActive() or IsConfigBlocked() then return nil end
+    local group = (preferredGroup and preferredGroup.IsShown and preferredGroup:IsShown())
+        and preferredGroup or ResolveAuraGroup(key)
+    if not (group and group.IsShown and group:IsShown() and group._msufA3ChromeMode ~= false) then return nil end
+    local cfg = ReadGroupConfig(group._msufA3Unit, group._msufA3MoverKind)
+    group._dragStartOffsetX = cfg.x
+    group._dragStartOffsetY = cfg.y
+    group._lastDragX = nil
+    group._lastDragY = nil
+    group._dragRuntimeElapsed = AURA_DRAG_RUNTIME_INTERVAL
+    group._dragRuntimePending = nil
+    group._lastDragElapsed = 0
+    local frameScale = ApplyGroupScaleForFrame(group, GetFrame(group._msufA3Unit))
+    local uiScale = UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1
+    if uiScale <= 0 then uiScale = 1 end
+    local cursorPX, cursorPY
+    if type(start) == "table" and type(start.cursorPX) == "number" and type(start.cursorPY) == "number" then
+        cursorPX, cursorPY = start.cursorPX, start.cursorPY
+    elseif GetCursorPosition then
+        cursorPX, cursorPY = GetCursorPosition()
+    end
+    if type(cursorPX) ~= "number" or type(cursorPY) ~= "number" then cursorPX, cursorPY = 0, 0 end
+    local edges = MSUF.Geometry and MSUF.Geometry.Edges
+    local mL, mCX, mR, mB, mCY, mT
+    if edges then mL, mCX, mR, mB, mCY, mT = edges(group) end
+    if not mL then
+        mL, mR, mT, mB = group:GetLeft(), group:GetRight(), group:GetTop(), group:GetBottom()
+        if not (mL and mR and mT and mB) then
+            ResetGroupDragFields(group)
+            return nil
+        end
+        mCX, mCY = (mL + mR) * 0.5, (mT + mB) * 0.5
+    end
+    return {
+        mover = group,
+        bar = group,
+        group = group,
+        key = key,
+        isAuraGroup = true,
+        strategy = AURA_MEMBER_STRATEGY,
+        frameScale = frameScale,
+        cursorPX = cursorPX,
+        cursorPY = cursorPY,
+        cursorMoved = type(start) == "table" and start.fromMotion == true or false,
+        offPX = mCX * uiScale - cursorPX,
+        offPY = mCY * uiScale - cursorPY,
+        startCX = mCX,
+        startCY = mCY,
+        startCenterPX = mCX * uiScale,
+        startCenterPY = mCY * uiScale,
+        halfW = (mR - mL) * 0.5,
+        halfH = (mT - mB) * 0.5,
+        screenW = UIParent and UIParent.GetWidth and UIParent:GetWidth() or 0,
+        screenH = UIParent and UIParent.GetHeight and UIParent:GetHeight() or 0,
+        snapEnabled = EM2 and EM2.Snap and EM2.Snap.IsEnabled and EM2.Snap.IsEnabled() or false,
+        uiScale = uiScale,
+    }
+end
+
+local function FocusUnitFor(unit)
+    if BOSS_UNITS[unit] then return "boss" end
+    if ARENA_UNITS[unit] then return "arena" end
+    return unit
+end
+
+local function SelectAuraGroup(unit, kind)
+    if not (unit and kind) then return end
+    ExportPublic("MSUF_EM2_ActiveAuraUnit", unit)
+    ExportPublic("MSUF_EM2_ActiveAuraGroup", kind)
+    local focus = EM2 and EM2.Focus
+    if focus and focus.SetSelection then
+        focus.SetSelection(FocusUnitFor(unit), "auras", kind, { source = "mover", menu = false })
+    end
+end
+
+local function CreateGroupAdapter(paintSelection)
+    return {
+        HasKey = HasAuraGroupKey,
+        KeyFor = AuraGroupKey,
+        Select = function(key)
+            local unit, kind = ParseAuraGroupKey(key)
+            SelectAuraGroup(unit, kind)
+        end,
+        IsGroupable = function(key)
+            if not IsEditModeActive() or IsConfigBlocked() then return false end
+            local group = ResolveAuraGroup(key)
+            return group ~= nil and group.IsShown and group:IsShown() and group._msufA3ChromeMode ~= false or false
+        end,
+        Repaint = function(key, selected, th)
+            if not paintSelection then return end
+            local unit, kind = ParseAuraGroupKey(key)
+            if not (unit and kind and EM.groups) then return end
+            local _, shared = EnsureDB()
+            if BOSS_UNITS[unit] and shared and shared.bossEditTogether ~= false then
+                for i = 1, 5 do
+                    local g = EM.groups["boss" .. i] and EM.groups["boss" .. i][kind]
+                    if g then paintSelection(g, selected, th) end
+                end
+            elseif ARENA_UNITS[unit] and shared and shared.arenaEditTogether ~= false then
+                for i = 1, MAX_ARENA_FRAMES do
+                    local g = EM.groups["arena" .. i] and EM.groups["arena" .. i][kind]
+                    if g then paintSelection(g, selected, th) end
+                end
+            else
+                local g = EM.groups[unit] and EM.groups[unit][kind]
+                if g then paintSelection(g, selected, th) end
+            end
+        end,
+        BeginDrag = BeginGroupMemberDrag,
+        History = function(key)
+            local unit = ParseAuraGroupKey(key)
+            return "aura", unit or key
+        end,
+    }
+end
+
+local function OnAuraGroupHidden(group)
+    if not group then return end
+    local movers = EM2 and EM2.Movers
+    if not (movers and movers.GroupOf and movers.ClearGroup) then return end
+    local auraKey = AuraGroupKey(group._msufA3Unit, group._msufA3MoverKind)
+    if auraKey and movers.GroupOf(auraKey) then
+        local resolved = ResolveAuraGroup(auraKey)
+        if not (resolved and resolved.IsShown and resolved:IsShown()) then
+            movers.ClearGroup()
+        end
+    end
+end
 
 local function OpenAuraGroupPopup(group)
     if not (group and IsEditModeActive() and not IsConfigBlocked()) then return false end
@@ -315,6 +533,29 @@ BeginAuraGroupDrag = function(self, fromMotion)
     if not self or self._dragging then return true end
     StopAuraPendingDrag(self)
     if not IsEditModeActive() or IsConfigBlocked() then return false end
+    local auraKey = AuraGroupKey(self._msufA3Unit, self._msufA3MoverKind)
+    local movers = EM2 and EM2.Movers
+    if auraKey and movers and movers.GroupOf and movers.GroupOf(auraKey)
+        and EM2.Ticker and EM2.Ticker.BeginDrag then
+        if self.Raise then self:Raise() end
+        ExportPublic("MSUF_EM2_ActiveAuraGroup", self._msufA3MoverKind)
+        ExportPublic("MSUF_EM2_ActiveAuraUnit", self._msufA3Unit)
+        local start = fromMotion and pressX and pressY
+            and { cursorPX = pressX, cursorPY = pressY, fromMotion = true }
+            or (fromMotion and { fromMotion = true } or nil)
+        if not EM2.Ticker.BeginDrag(self, auraKey, nil, start) then return false end
+        if not MSUF.PublicGlobals.MSUF__UndoRestoring then
+            local beginChange = MSUF.Require("MSUF_EM_UndoBeginChange", CALLER)
+            self._msufA3HistoryDrag = beginChange("aura", self._msufA3Unit, "Move") == true
+        end
+        self._dragging = true
+        self._msufA3TickerGroupDrag = true
+        self._msufEM2EndDrag = EndAuraGroupDrag
+        activeTickerAuraGroup = self
+        if pressedGroup == self then pressedGroup = nil end
+        return true
+    end
+    if auraKey and movers and movers.MarkSelection then movers.MarkSelection(auraKey) end
     if self.Raise then self:Raise() end
 
     ExportPublic("MSUF_EM2_ActiveAuraGroup", self._msufA3MoverKind)
@@ -366,10 +607,34 @@ BeginAuraGroupDrag = function(self, fromMotion)
     return true
 end
 
-local function EndAuraGroupDrag(self, button, suppressClick)
+EndAuraGroupDrag = function(self, button, suppressClick)
     if button and button ~= "LeftButton" then return false end
     StopAuraPendingDrag(self)
     if not self then return false end
+
+    if self._msufA3TickerGroupDrag then
+        self._msufA3TickerGroupDrag = nil
+        self._msufEM2EndDrag = nil
+        self._dragging = false
+        if activeTickerAuraGroup == self then activeTickerAuraGroup = nil end
+        local Snap = EM2 and EM2.Snap
+        if Snap and Snap.HideGuides then Snap.HideGuides() end
+        local moved = EM2 and EM2.Ticker and EM2.Ticker.EndDrag and EM2.Ticker.EndDrag() == true or false
+        if self._msufA3HistoryDrag then
+            self._msufA3HistoryDrag = nil
+            MSUF.Require("MSUF_EM_UndoCommitChange", CALLER)()
+        end
+        if moved then
+            self._suppressNextAuraClick = true
+            if C_Timer and C_Timer.After then
+                C_Timer.After(0, function()
+                    if self then self._suppressNextAuraClick = nil end
+                end)
+            end
+            return true
+        end
+        return false
+    end
 
     if not self._dragging then
         if self._suppressNextAuraClick then
@@ -425,6 +690,7 @@ end
 --- position and history, and the full-screen capture must not outlive it.
 local function StopAuraDrags()
     pressedGroup = nil
+    if activeTickerAuraGroup then EndAuraGroupDrag(activeTickerAuraGroup, "LeftButton", true) end
     if activeAuraDragGroup then EndAuraGroupDrag(activeAuraDragGroup, "LeftButton", true) end
     StopAuraDragCapture()
     StopAuraPendingDrag()
@@ -441,6 +707,20 @@ local function AuraGroupMouseDown(group, button)
     if button == "RightButton" then
         StopAuraPendingDrag(group)
     else
+        local auraKey = AuraGroupKey(group._msufA3Unit, group._msufA3MoverKind)
+        local movers = EM2 and EM2.Movers
+        if auraKey and movers then
+            if IsShiftKeyDown and IsShiftKeyDown() == true then
+                if movers.GroupPress then movers.GroupPress(auraKey) end
+                if movers.GroupOf and movers.GroupOf(auraKey) then
+                    SelectAuraGroup(group._msufA3Unit, group._msufA3MoverKind)
+                    if movers.MarkSelection then movers.MarkSelection(auraKey) end
+                end
+            elseif not (movers.GroupOf and movers.GroupOf(auraKey)) then
+                SelectAuraGroup(group._msufA3Unit, group._msufA3MoverKind)
+                if movers.MarkSelection then movers.MarkSelection(auraKey) end
+            end
+        end
         QueueAuraPendingDrag(group, button)
     end
 end
@@ -453,6 +733,13 @@ local function AuraGroupMouseUp(group, button)
     if not (click and pressX and pressY and IsEditModeActive() and not IsConfigBlocked()) then return end
     local x, y = GetCursorPosition()
     if not (x and y) or math_max(math_abs(x - pressX), math_abs(y - pressY)) > 4 then return end
+    local auraKey = AuraGroupKey(group._msufA3Unit, group._msufA3MoverKind)
+    local movers = EM2 and EM2.Movers
+    if button == "LeftButton" and auraKey and movers then
+        if movers.GroupClick and movers.GroupClick(auraKey) then return end
+        SelectAuraGroup(group._msufA3Unit, group._msufA3MoverKind)
+        if movers.MarkSelection then movers.MarkSelection(auraKey) end
+    end
     local focus = EM2 and EM2.Focus
     if button == "RightButton" and focus and focus.OpenElement
         and focus.OpenElement(group._msufA3Unit, "auras", group._msufA3MoverKind) then return end
@@ -727,5 +1014,7 @@ return {
     StopAuraDrags = StopAuraDrags,
     SetRuntimeAuraHidden = SetRuntimeAuraHidden,
     BeginAuraGroupDrag = BeginAuraGroupDrag,
+    CreateGroupAdapter = CreateGroupAdapter,
+    OnAuraGroupHidden = OnAuraGroupHidden,
 }
 end

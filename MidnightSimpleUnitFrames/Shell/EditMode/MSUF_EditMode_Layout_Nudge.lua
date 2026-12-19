@@ -333,6 +333,14 @@ local function NudgeTarget(dx, dy, exactDelta)
     local s = exactDelta and 1 or GetStep()
     local ndx, ndy = dx * s, dy * s
 
+    local activeGroup = EM2.Movers and EM2.Movers.ActiveGroup
+    if activeGroup and not GetPreviewNudgeTarget() then
+        local groupLead, groupMembers = activeGroup()
+        if groupMembers then
+            return EM2.Ticker.NudgeGroup(groupLead, groupMembers, ndx, ndy)
+        end
+    end
+
     -- An open aura popup is the selection the toolbar shows. Opening it from
     -- an aura group changes neither the unit key nor a preview target, so it
     -- comes before the routes those choose.
@@ -350,8 +358,6 @@ local function NudgeTarget(dx, dy, exactDelta)
 
     local selectedKey = EM2.State.GetUnitKey and EM2.State.GetUnitKey() or nil
     local selectedCfg = selectedKey and EM2.Registry and EM2.Registry.Get(selectedKey) or nil
-    local members = EM2.Movers.GroupOf(selectedKey)
-    if members and not GetPreviewNudgeTarget() then return EM2.Ticker.NudgeGroup(selectedKey, members, ndx, ndy) end
     if selectedCfg and selectedCfg.externalPublicElement == true then
         local external = EM2.ExternalElements
         return external and type(external.Nudge) == "function"
