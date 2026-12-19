@@ -285,11 +285,12 @@ function Rows.NeedsText(ui, setting, old, invoke)
     if where then name = M.Format("%s (%s)", name, where) end
     return M.Format("Needs %s", name) .. (goal and " ›" or ""), goal
 end
--- The line ends where the row's own control at the right edge begins (the outline gear, a color swatch, a layer button), else at
--- the row's edge.
+-- The line ends where the row's own control at the right edge begins (the outline gear, a color swatch, an anchor grid, a layer
+-- button), else at the row's edge.
 local function LineEnd(widget)
     if widget._msuf2OutlineGear then return widget._msuf2OutlineGear, 6 end
     if widget._msuf2ControlKind == "color" then return widget, 8 end
+    if widget._msuf2AnchorGrid then return widget, 6 end
     return widget._msuf2LayerShortcutButton, 6
 end
 -- The room left of that end, from the end of the row's label, and where that label starts. Both come from the row's own anchors,
