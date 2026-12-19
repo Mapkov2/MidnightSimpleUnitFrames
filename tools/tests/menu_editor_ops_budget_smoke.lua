@@ -72,6 +72,10 @@
 -- where the parts list opened on one row. partCold on Mainline and Forever includes the Absorbs section switch.
 -- Same day, tiles and symbols: the ten step symbols (+54 KB) and the six color tiles of the first step (+59 KB) raise the
 -- coldOpen memory pin again to measured plus 2% (Mainline 2971.7 to 3087.0 KB); the instruction pins stay.
+-- 2026-12-19: Vanilla party fresh and browsed partSwitch only, measured value plus 2% (9.6k to 10.5k, 9.8k to 10.7k): a paint
+-- of the settings column ends by reading its scroll range again when it no longer fits the height painted (SyncScrollRange). The
+-- client reads it on its own range report a frame later, but sends none when the paint ends on a height it already knew, and the
+-- column then kept an estimate's range and would not scroll. The test world sends no range report, so here every height change pays it.
 -- Plain Lua 5.1. Pass "report" to print every measurement next to its budget.
 
 local root = assert(arg and arg[1], "repository root required"):gsub("\\", "/"):gsub("/$", "")
@@ -146,13 +150,13 @@ local BUDGETS = {
             ["coldOpen"] = { 1060.1, 5221.8 },
             ["fresh.reopen"] = { 133.5, 106.8 },
             ["fresh.partCold"] = { 105.0, 545.1 },
-            ["fresh.partSwitch"] = { 9.6, 0.1 },
+            ["fresh.partSwitch"] = { 10.5, 0.9 },
             ["fresh.handleClick"] = { 9.4, 5.8 },
             ["fresh.toggle"] = { 1268.0, 1094.9 },
             ["fresh.scopeSwitch"] = { 251.0, 223.8 },
             ["fresh.repaint"] = { 0.5, 0.0 },
             ["browsed.reopen"] = { 134.2, 103.6 },
-            ["browsed.partSwitch"] = { 9.8, 0.0 },
+            ["browsed.partSwitch"] = { 10.7, 0.8 },
             ["browsed.handleClick"] = { 9.4, 5.8 },
             ["browsed.toggle"] = { 1278.2, 1104.4 },
             ["browsed.scopeSwitch"] = { 250.5, 210.0 },

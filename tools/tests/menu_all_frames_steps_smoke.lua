@@ -624,9 +624,12 @@ local function Shown(what)
     -- The foot is the step's last row: a tall column builds it, then the short one and its scroll come back.
     local panel = ui.inspectorPanel
     local width, height, at = panel:GetWidth(), panel:GetHeight(), panel:GetVerticalScroll()
+    -- The client re-reads the scroll range on each resize (OnSizeChanged); the test world sends none.
     panel:SetSize(width, 60000)
+    World.FireScript(panel, "OnSizeChanged", width, 60000)
     assert(Foot("Castbar"):GetWidth() == ui.inspectWidth, what .. ": the foot is not as wide as the settings column")
     panel:SetSize(width, height)
+    World.FireScript(panel, "OnSizeChanged", width, height)
     panel:SetVerticalScroll(at)
     ui:Paint()
 end
