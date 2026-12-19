@@ -18,7 +18,6 @@ env.ReloadUI = function()
     clicks = clicks + 1
 end
 for _, open in ipairs({
-    M.GlobalBarsParts.ShowRoundedReloadRequiredPopup,
     M.GlobalBarsParts.ShowDispelBorderReloadRequiredPopup,
     mw.world.core.Require("MSUF_ShowGroupFrameReloadRequiredPopup", "reload click smoke"),
     function() mw.world.core.Require("MSUF_ShowReloadRecommendedPopup", "reload click smoke")("Test change") end,

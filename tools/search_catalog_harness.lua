@@ -301,6 +301,9 @@ end
 for _, file in ipairs({ "MSUF_ApplyService.lua", "MSUF_HistoryProviders.lua", "MSUF_History.lua" }) do
     assert(loadfile(Join(CORE, "State/" .. file)))("MidnightSimpleUnitFrames", MSUF)
 end
+-- The Bars model shares the shape writes of the host API (loads after History in the core graph).
+assert(loadfile(Join(CORE, "UnitFrames/Effects/MSUF_UF_RoundedSurface.lua")))("MidnightSimpleUnitFrames", MSUF)
+assert(loadfile(Join(CORE, "Runtime/MSUF_FrameShapes.lua")))("MidnightSimpleUnitFrames", MSUF)
 for _, file in ipairs({ "MSUF_ProfileFields.lua", "MSUF_ProfileExternal.lua", "MSUF_ProfileVariants.lua",
     "MSUF_ProfileVariantEditor.lua", "MSUF_ProfileWorkbench.lua", "MSUF_ProfileWorkbenchTools.lua" }) do
     assert(loadfile(Join(CORE, "State/" .. file)))("MidnightSimpleUnitFrames", MSUF)

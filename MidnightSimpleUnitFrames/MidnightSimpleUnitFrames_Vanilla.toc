@@ -268,4 +268,5 @@ UnitFrames\Effects\MSUF_UF_TextureLayer.lua
 State\MSUF_ApplyService.lua
 State\MSUF_HistoryProviders.lua
 State\MSUF_History.lua
+Runtime\MSUF_FrameShapes.lua
 Kernel\MSUF_RuntimeContracts.lua

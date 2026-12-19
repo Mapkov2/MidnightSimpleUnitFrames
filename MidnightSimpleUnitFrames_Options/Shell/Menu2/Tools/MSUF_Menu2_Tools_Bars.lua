@@ -1,4 +1,4 @@
--- Bars tools with UI: the reload prompts of the Bars rows, the Corner rounding slider's applier and the drag-order list of the highlight priority.
+-- Bars tools with UI: the reload prompt of the Dispel border rows, the Corner rounding slider's applier and the drag-order list of the highlight priority.
 local _, MSUF = ...
 local M = MSUF.MSUF2
 local Parts = M.GlobalBarsParts
@@ -15,16 +15,11 @@ local RequestHighlightPriorityRuntime = Parts.RequestHighlightPriorityRuntime
 local C_Timer = M.MenuTimer or C_Timer
 local ROUNDED_STRENGTH_APPLY_DELAY = 0.12
 
--- The setting is written before these prompts show (the row's own write), so
+-- The setting is written before this prompt shows (the row's own write), so
 -- "Not now" keeps it and the full effect waits for the next reload.
 local function ShowDispelBorderReloadRequiredPopup()
     M.ShowReloadPrompt("MSUF2_DISPEL_BORDER_RELOAD_REQUIRED",
         M.Tr("The dispel border change takes full effect only after a reload.\n\nReload now?"))
-end
-
-local function ShowRoundedReloadRequiredPopup()
-    M.ShowReloadPrompt("MSUF2_ROUNDED_RELOAD_REQUIRED",
-        M.Tr("Rounded frames are fully redrawn only after a reload.\n\nReload now?"))
 end
 
 -- Corner rounding applies when its drag ends, or a moment after a click or key step; a slider that hides or shows applies what is
@@ -152,4 +147,3 @@ end
 Parts.BuildHighlightOrder = BuildOrder
 Parts.RoundingApplier = RoundingApplier
 Parts.ShowDispelBorderReloadRequiredPopup = ShowDispelBorderReloadRequiredPopup
-Parts.ShowRoundedReloadRequiredPopup = ShowRoundedReloadRequiredPopup

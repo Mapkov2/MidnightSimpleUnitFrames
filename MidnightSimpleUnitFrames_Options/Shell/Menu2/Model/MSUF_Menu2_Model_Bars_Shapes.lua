@@ -1,27 +1,14 @@
--- Bars model: the corner rounding and slanted bar shape writes.
+-- Bars model: the corner rounding and slanted bar shape writes. The saved-key writes are the core's
+-- (Runtime/MSUF_FrameShapes.lua), shared with the host API; the rows' refreshes and the Suite targets stay here.
 local _, MSUF = ...
 local M = MSUF.MSUF2
 local Parts = M.GlobalBarsParts
 local Bars = Parts.Bars
 local CurrentBarsScope = Parts.CurrentBarsScope
 local DB = Parts.DB
-local FILE = Parts.FILE
+local FrameShapes = MSUF.FrameShapes
 local SLANTED_DIRECTION_VALUES = Parts.SLANTED_DIRECTION_VALUES
-local SLANTED_PRESET_GROUPS = Parts.SLANTED_PRESET_GROUPS
-local SLANTED_PRESET_UNITS = Parts.SLANTED_PRESET_UNITS
 local ScopeDBKeys = Parts.ScopeDBKeys
-
-local function SlantedStylesSelected(keys)
-    local db = DB()
-    local function InScope(scope)
-        for _, key in ipairs(scope) do
-            if db[key] and db[key].frameBarShape == "SLANTED" then return true end
-        end
-        return false
-    end
-    if keys then return InScope(keys) end
-    return InScope(SLANTED_PRESET_UNITS) or InScope(SLANTED_PRESET_GROUPS)
-end
 
 -- The Suite's nameplate slanting follows the preset and the switch without drawing core UI: a target has no row, scope
 -- entry or preview sample. Registering a key again replaces its target.
@@ -36,7 +23,7 @@ end
 local function SlantedSwitchOn()
     local saved = Bars().slantedBarsEnabled
     if saved ~= nil then return saved == true end
-    if SlantedStylesSelected() then return true end
+    if FrameShapes.AnySlanted(DB()) then return true end
     for _, target in pairs(slantedPresetTargets) do
         if target.getEnabled() == true then return true end
     end
@@ -83,55 +70,23 @@ local function SetSlantedDirectionForScope(value)
 end
 
 -- The slanted writes below run for the editor rows (Specs/MSUF_Menu2_Specs_BarsGlobal.lua): `ctx` is the row's context.
-local function ApplySlantedToScope(keys)
-    local db, changed = DB(), false
-    for _, key in ipairs(keys) do
-        db[key] = db[key] or {}
-        if db[key].frameBarShape ~= "SLANTED" then db[key].frameBarShape, changed = "SLANTED", true end
-    end
-    return changed
-end
-local function ApplySlantedToAll()
-    local units = ApplySlantedToScope(SLANTED_PRESET_UNITS)
-    return ApplySlantedToScope(SLANTED_PRESET_GROUPS) or units
-end
 local function RefreshSlanted(ctx, reason)
     if Parts.ApplyRoundedRuntime then Parts.ApplyRoundedRuntime() end
     if M.RequestRefresh then M.RequestRefresh(ctx, reason) end
 end
--- Turning the switch on restyles every enabled unit and group family, and replaces the rounded style.
--- If every slanted target was turned off earlier, restore the default unit and group targets so the
--- master switch never turns on as a silent no-op.
 local function SetSlantedEnabled(ctx, value)
-    value = value == true
-    local bars = Bars()
-    local switchStyle = value and bars.roundedFramesEnabled == true
-    local restoreTargets = value and bars.slantedUnitFrames == false and bars.slantedGroupFrames == false
-        and bars.slantedCastbars ~= true and bars.slantedClassResources ~= true
-    local needsApply = value and not SlantedStylesSelected()
-    if bars.slantedBarsEnabled == value and not switchStyle and not needsApply and not restoreTargets then return end
-    bars.slantedBarsEnabled = value
-    if switchStyle then bars.roundedFramesEnabled = false end
-    if restoreTargets then
-        bars.slantedUnitFrames = true
-        bars.slantedGroupFrames = true
-    end
-    if value then
-        if bars.slantedUnitFrames ~= false then ApplySlantedToScope(SLANTED_PRESET_UNITS) end
-        if bars.slantedGroupFrames ~= false then ApplySlantedToScope(SLANTED_PRESET_GROUPS) end
-    end
-    RefreshSlanted(ctx, "slanted-bar-enabled")
+    if FrameShapes.WriteSlanted(DB(), value == true) then RefreshSlanted(ctx, "slanted-bar-enabled") end
 end
 -- A frame family's switch: turning it on applies the shape to every frame in that family.
 local function SlantedChoiceChanged(ctx, row, value)
-    if value and row.presetKeys then ApplySlantedToScope(row.presetKeys) end
+    if value and row.presetKeys then FrameShapes.SlantScopes(DB(), row.presetKeys) end
     RefreshSlanted(ctx, "slanted-" .. row.id)
 end
 -- One click turns slanted bars on for every unit and group frame, and for the Suite's registered targets: one undo step.
 local function ApplySlantedPreset(ctx)
     local function Write()
         local bars = Bars()
-        local changed = ApplySlantedToAll()
+        local changed = FrameShapes.SlantScopes(DB(), FrameShapes.ALL_KEYS)
         if bars.slantedBarsEnabled ~= true then bars.slantedBarsEnabled, changed = true, true end
         if bars.slantedUnitFrames ~= true then bars.slantedUnitFrames, changed = true, true end
         if bars.slantedGroupFrames ~= true then bars.slantedGroupFrames, changed = true, true end

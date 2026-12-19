@@ -124,7 +124,7 @@ local function ShapeOf(choice)
     return Skins.ShapeOf(choice), choice
 end
 
-local SHAPES = { RECTANGLE, "CIRCLE", "ROUNDED", "DIAMOND", "HEXAGON", "STAR", "BLIZZARD" }
+local SHAPES = { RECTANGLE, "CIRCLE", "ROUNDED", "DIAMOND", "HEXAGON", "STAR", "BLIZZARD", "SLANTED", "SLANTED_MIRROR" }
 local DRAWN = {}
 for i = 1, #SHAPES do DRAWN[SHAPES[i]] = true end
 local maskOwned = setmetatable({}, { __mode = "k" }) -- owner -> its shape mask

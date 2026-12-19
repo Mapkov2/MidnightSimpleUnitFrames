@@ -30,9 +30,9 @@ Specs.Late(function()
         local master = index == 1
         BarsRow(tail, function(GB)
             local row = { master and "switch" or "toggle", key, default, { label }, path = "rounded." .. key, defaultOn = true }
-            if master then row.reload, row.companionWrites = true, { "bars.slantedBarsEnabled", "bars.roundedUnitFrames", "bars.roundedGroupFrames" } end
+            if master then row.companionWrites = { "bars.slantedBarsEnabled", "bars.roundedUnitFrames", "bars.roundedGroupFrames" } end
             return { kind = "toggle", switch = master, dependents = master, row = row,
-                options = { read = GB.ReadB, write = function(field, value, spec) GB.SetRoundedBool(field, value, spec.reload) end },
+                options = { read = GB.ReadB, write = GB.SetRoundedBool },
                 enabled = not master and function() return RoundedOn(GB) end or nil,
                 reason = not master and roundedReason or nil }
         end)

@@ -33,6 +33,8 @@ local function IsEnabled() return Kit.IsEnabled(true) end
 local UpdateSlantedBarState, UpdateRoundedMediaState = Kit.UpdateSlantedBarState, Kit.UpdateRoundedMediaState
 local RoundedUnitFramesEnabled, RoundedGroupFramesEnabled = Kit.RoundedUnitFramesEnabled, Kit.RoundedGroupFramesEnabled
 local RoundedPowerBarsEnabled, RoundedMouseoverEnabled = Kit.RoundedPowerBarsEnabled, Kit.RoundedMouseoverEnabled
+local RoundedMouseoverHot = Kit.RoundedMouseoverHot
+local EMPTY_CLIPS = {}
 local FrameIsGroup, RoundedFrameEnabled = Kit.FrameIsGroup, Kit.RoundedFrameEnabled
 local SurfaceMaskPath, SurfaceEdgePath = Kit.SurfaceMaskPath, Kit.SurfaceEdgePath
 local ClampEdgeSize, LayoutRoundedEdge, SE_SnapOff = Kit.ClampEdgeSize, Kit.LayoutRoundedEdge, Kit.SE_SnapOff
@@ -248,7 +250,7 @@ local function ApplyUnitRoundedHoverEdge(f, enabled)
 end
 
 local function HandleUnitMouseover(f, active)
-  if not (f and unitMouseoverHotEnabled and RoundedMouseoverEnabled(f)) then return false end
+  if not (f and unitMouseoverHotEnabled and RoundedMouseoverHot(f)) then return false end
   local container = f._msufRUF_HoverContainer
   if not container and not IsCombatLocked() then
     ApplyUnitRoundedHoverEdge(f, true)
@@ -1294,7 +1296,7 @@ local function SuppressGroupSquareBorders(f)
 end
 
 local function HandleGroupMouseover(f, active)
-  if not (f and groupMouseoverHotEnabled and RoundedMouseoverEnabled(f)) then return false end
+  if not (f and groupMouseoverHotEnabled and RoundedMouseoverHot(f)) then return false end
   local container = f._msufRGF_HoverContainer
   if not container and not IsCombatLocked() then
     ApplyGroupRoundedHoverEdge(f, true)
@@ -1423,10 +1425,11 @@ local function ApplyToUnitFrame(f)
     end
     if powerBar then MaskGradientTable(f, f.powerGradients, powerMaskAnchor) end
     if f.powerGloss then MaskGlossTable(f, f.powerGloss, powerMaskAnchor) end
+    for region in pairs(f._msufRUF_PowerClips or EMPTY_CLIPS) do MaskTexture(f, region, powerMaskAnchor) end
   end
 
   if f.portrait then
-    MaskTexture(f, f.portrait, f.portrait, Kit.MASK_PATH_1X)
+    MaskTexture(f, f.portrait, f.portrait, Kit.PortraitMaskPath(f))
   end
   local clipRequests = f._msufRUF_ClipRequests
   if clipRequests then
@@ -1443,6 +1446,25 @@ local function ApplyToUnitFrame(f)
 end
 
 Kit.ApplyUnitShape = ApplyToUnitFrame
+
+-- Overlays drawn on a unit frame's power bar (the Balance cast prediction,
+-- ClassPower/MSUF_CP_BalanceDruid.lua) clip to the bar's shape like its fill.
+-- One built in combat waits for the post-combat pass.
+MSUF.RoundedSurface.ClipPowerOverlay = function(f, region)
+  if not (f and region) then return end
+  local clips = f._msufRUF_PowerClips
+  if not clips then
+    clips = setmetatable({}, { __mode = "k" })
+    f._msufRUF_PowerClips = clips
+  end
+  if clips[region] then return end
+  clips[region] = true
+  if IsCombatLocked() then
+    DeferApply()
+    return
+  end
+  if RoundedPowerBarsEnabled(f) then ApplyToUnitFrame(f) end
+end
 
 -- Group HP, its prediction overlays and background share the same track.
 -- Keep power on the outer silhouette even when both bars are embedded.
@@ -1556,8 +1578,8 @@ ApplyToGroupFrame = function(f, kind)
 end
 
 -- The extra blocks' bars (member targets, also attached, pets, allied bosses: GroupFrames/MSUF_GroupFrames_Additional.lua
--- StyleHealth) take their scope's frame shape. Rounded masks the fill and background and draws the outline in the
--- frames' border colour and thickness; square leaves them as they are, and slanted stays square for now.
+-- StyleHealth) take their scope's frame shape. Rounded and slanted mask the fill and background and draw the outline
+-- in the frames' border colour and thickness; square leaves them as they are.
 local function ApplyToAdditionalBar(bar, kind)
   local conf = ResolveGF().GetConf(kind)
   bar._msufCoreScope, bar._msufRUFDirectionConfig = "group", conf
@@ -1565,7 +1587,7 @@ local function ApplyToAdditionalBar(bar, kind)
     DeferApply()
     return
   end
-  if not RoundedFrameEnabled(bar) or conf.frameBarShape == "SLANTED" and Kit.SlantedScopeEnabled(true) then
+  if not RoundedFrameEnabled(bar) then
     ClearGroupMasks(bar)
     ApplyGroupRoundedEdge(bar, false)
     return

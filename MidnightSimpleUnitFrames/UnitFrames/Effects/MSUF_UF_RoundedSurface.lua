@@ -354,14 +354,26 @@ local function MouseoverHighlightEnabled()
   return not (gen and gen.highlightEnabled == false)
 end
 
+local function FrameMouseoverEnabled(f)
+  local style = ResolveFrameStyle(f)
+  if style == "SLANTED" then return slantedMouseoverEnabled end
+  return style == "ROUNDED" and ReadRoundedBool("roundedMouseover", true)
+end
+
+-- The master switch as the last cold shape pass found it. Mouse enter and
+-- leave read this instead of scanning every profile scope again; any frame
+-- that is not shaped still answers false through its own style.
+local mouseoverMasterEnabled = false
+
 local function RoundedMouseoverEnabled(f)
-  if not IsEnabled() or not MouseoverHighlightEnabled() then return false end
-  if f then
-    local style = ResolveFrameStyle(f)
-    if style == "SLANTED" then return slantedMouseoverEnabled end
-    return style == "ROUNDED" and ReadRoundedBool("roundedMouseover", true)
-  end
+  mouseoverMasterEnabled = IsEnabled()
+  if not mouseoverMasterEnabled or not MouseoverHighlightEnabled() then return false end
+  if f then return FrameMouseoverEnabled(f) end
   return ReadRoundedBool("roundedMouseover", true) or (slantedBarsEnabled and slantedMouseoverEnabled)
+end
+
+local function RoundedMouseoverHot(f)
+  return mouseoverMasterEnabled and MouseoverHighlightEnabled() and FrameMouseoverEnabled(f)
 end
 
 local function ClampEdgeSize(value, fallback, maxValue)
@@ -458,6 +470,56 @@ RoundedSurface.CanCreateRegion = CanCreateRoundedRegion
 RoundedSurface.IsCombatLocked = IsCombatLocked
 RoundedSurface.DeferApply = DeferApply
 RoundedSurface.SnapOff = SE_SnapOff
+
+-- Square icons and portraits on a shaped bar take its shape: rounded bars the
+-- rounded icon shape, slanted bars the slanted icon shape that leans like the
+-- bar (lean 1 cuts top-left and bottom-right, lean 2 the mirror). The ids come
+-- from the aura icon shapes (Auras3/MSUF_Auras3_IconShape.lua); an id they do
+-- not list leaves the icon square.
+local SLANTED_ICON_SHAPES = { "SLANTED", "SLANTED_MIRROR" }
+local ICON_LEAN = { RIGHT_DOWN = 1, LEFT_UP = 1, BOTH_DOWN = 1, RIGHT_UP = 2, LEFT_DOWN = 2, BOTH_UP = 2 }
+
+local function KnownIconShape(id)
+  local auras = MSUF.MSUF_Auras3
+  local shapes = auras and auras.IconShape
+  local media = id and shapes and shapes.VALID[id] and shapes.MEDIA[id]
+  return media and id or nil, media
+end
+
+--- The icon shape id to draw, and its mask path when the icon follows the bar.
+RoundedSurface.FollowIconShape = function(shape, style, scope, conf)
+  if shape ~= "RECTANGLE" then return shape end
+  local id = style == "ROUNDED" and "ROUNDED"
+    or style == "SLANTED" and SLANTED_ICON_SHAPES[ICON_LEAN[SlantedDirection(scope, conf)]]
+  local known, media = KnownIconShape(id)
+  if known then return known, media.mask end
+  return shape
+end
+
+--- The castbars' shape: "SLANTED" or "ROUNDED", or nil while they stay square.
+RoundedSurface.CastbarShape = function()
+  local bars = BarsDB()
+  if not bars then return nil end
+  if bars.slantedBarsEnabled ~= false and bars.slantedCastbars == true then return "SLANTED" end
+  if bars.roundedFramesEnabled == true and bars.roundedCastbars == true then return "ROUNDED" end
+  return nil
+end
+
+--- The slanted icon shape's mask for the lean of `scope`, or nil.
+RoundedSurface.SlantedBoxMaskPath = function(scope, conf)
+  local _, media = KnownIconShape(SLANTED_ICON_SHAPES[ICON_LEAN[SlantedDirection(scope, conf)]])
+  return media and media.mask or nil
+end
+
+-- A square portrait on a slanted frame cuts its corners like the frame leans;
+-- a picked portrait shape and rounded frames keep the 1x rounded mask.
+local function PortraitMaskPath(f)
+  local p = f.MSUFSpec and f.MSUFSpec.portrait
+  if (p and p.shape or "SQUARE") == "SQUARE" and ResolveFrameStyle(f) == "SLANTED" then
+    return RoundedSurface.SlantedBoxMaskPath(f) or MASK_PATH_1X
+  end
+  return MASK_PATH_1X
+end
 
 local function ResolveMaskOwner(f, tex, anchor)
   local owner = tex and tex.GetParent and tex:GetParent() or nil
@@ -1096,6 +1158,7 @@ end
 
 local function SetForceDisabled(disabled)
   forceDisabled = disabled == true
+  if forceDisabled then mouseoverMasterEnabled = false end
 end
 
 MSUF.RoundedSurfaceKit = {
@@ -1105,8 +1168,11 @@ MSUF.RoundedSurfaceKit = {
   DispelFrameSignature = DispelFrameSignature,
   PowerIsEmbedded = PowerIsEmbedded,
   MASK_PATH_1X = MASK_PATH_1X,
+  PortraitMaskPath = PortraitMaskPath,
   SLANTED_MASK_PATHS = SLANTED_MASK_PATHS,
   SLANTED_EDGE_PATHS = SLANTED_EDGE_PATHS,
+  UNIT_SHAPE_KEYS = UNIT_SHAPE_KEYS,
+  GROUP_SHAPE_KEYS = GROUP_SHAPE_KEYS,
   MAX_HIGHLIGHT_BORDER_THICKNESS = MAX_HIGHLIGHT_BORDER_THICKNESS,
   IsCombatLocked = IsCombatLocked,
   DeferApply = DeferApply,
@@ -1126,11 +1192,13 @@ MSUF.RoundedSurfaceKit = {
   RoundedPowerBarsEnabled = RoundedPowerBarsEnabled,
   FrameIsGroup = FrameIsGroup,
   SlantedScopeEnabled = SlantedScopeEnabled,
+  ResolveFrameStyle = ResolveFrameStyle,
   RoundedFrameEnabled = RoundedFrameEnabled,
   SlantedDirection = SlantedDirection,
   SurfaceMaskPath = SurfaceMaskPath,
   SurfaceEdgePath = SurfaceEdgePath,
   RoundedMouseoverEnabled = RoundedMouseoverEnabled,
+  RoundedMouseoverHot = RoundedMouseoverHot,
   ClampEdgeSize = ClampEdgeSize,
   LayoutRoundedEdge = LayoutRoundedEdge,
   SE_SnapOff = SE_SnapOff,

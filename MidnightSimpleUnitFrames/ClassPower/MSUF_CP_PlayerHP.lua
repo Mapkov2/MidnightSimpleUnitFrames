@@ -828,7 +828,15 @@ local function ApplyLayout(playerFrame)
         if PHP.textFrame then PHP.textFrame:SetFrameLevel(PHP.frame:GetFrameLevel() + 5) end
     end
 
-    local edgeStamp = tostring(outline) .. ":" .. shape
+    -- A plain bar takes the class resources' shape, outline included
+    -- (UnitFrames/Effects/MSUF_UF_RoundedResources.lua, which loads after this file).
+    local rounded = MSUF.RoundedSurface
+    local classShaped, classShapeKey = false, false
+    if rounded and rounded.ApplyPlayerHP then
+        classShaped, classShapeKey = rounded.ApplyPlayerHP(PHP, shapeInfo == nil, outline)
+    end
+    PHP._classShapeKey = classShapeKey
+    local edgeStamp = tostring(outline) .. ":" .. shape .. ":" .. tostring(classShaped)
     if PHP._edgeStamp ~= edgeStamp then
         PHP._edgeStamp = edgeStamp
         HideLegacyEdge()
@@ -845,7 +853,7 @@ local function ApplyLayout(playerFrame)
                 end
             else
                 HideShapeEdge()
-                ApplyBarOutline(outline)
+                if classShaped then HideBarEdges() else ApplyBarOutline(outline) end
             end
         else
             HideShapeEdge()

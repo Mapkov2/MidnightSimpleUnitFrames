@@ -92,7 +92,7 @@ local function CastGUIDSeen(guid)
     return false
 end
 
-local function PaintHash(pool, shown, bar, fraction, width, height)
+local function PaintHash(pool, shown, bar, fraction, width, height, owner)
     local tex = pool[shown]
     if not tex then
         tex = PixelLayoutRegion(bar:CreateTexture(nil, "OVERLAY", nil, 7), true)
@@ -101,6 +101,9 @@ local function PaintHash(pool, shown, bar, fraction, width, height)
         if tex.SetSnapToPixelGrid then tex:SetSnapToPixelGrid(false) end
         if tex.SetTexelSnappingBias then tex:SetTexelSnappingBias(0) end
         pool[shown] = tex
+        -- The line clips to the class resources' shape (UnitFrames/Effects/MSUF_UF_RoundedResources.lua).
+        local rounded = MSUF.RoundedSurface
+        if rounded and rounded.ClipClassPowerOverlay then rounded.ClipClassPowerOverlay(owner, tex) end
     end
     local x = fraction * width
     if x > width - HASH_WIDTH then x = width - HASH_WIDTH end
@@ -116,13 +119,13 @@ local function PaintHash(pool, shown, bar, fraction, width, height)
     end
 end
 
-local function CopyHash(bar, shown, fraction)
+local function CopyHash(bar, shown, fraction, owner)
     local pool = bar._cpHashes
     if not pool then
         pool = {}
         bar._cpHashes = pool
     end
-    PaintHash(pool, shown, bar, fraction, bar._cpHashWidth, bar._cpHashHeight)
+    PaintHash(pool, shown, bar, fraction, bar._cpHashWidth, bar._cpHashHeight, owner)
 end
 
 local function HideCopyHashes(view, from)
@@ -272,9 +275,9 @@ local function Update()
         if fraction > maxFraction then maxFraction = fraction end
         if renderHashes then
             shown = shown + 1
-            PaintHash(hashes, shown, bar, fraction, width, height)
-            if bar._cpTarget then CopyHash(bar._cpTarget, shown, fraction) end
-            if bar._cpPlate then CopyHash(bar._cpPlate, shown, fraction) end
+            PaintHash(hashes, shown, bar, fraction, width, height, CP)
+            if bar._cpTarget then CopyHash(bar._cpTarget, shown, fraction, CP.outputs and CP.outputs.target) end
+            if bar._cpPlate then CopyHash(bar._cpPlate, shown, fraction, CP.outputs and CP.outputs.plate) end
         end
     end
     if shown < visibleHashCount then HideHashes(shown + 1) end

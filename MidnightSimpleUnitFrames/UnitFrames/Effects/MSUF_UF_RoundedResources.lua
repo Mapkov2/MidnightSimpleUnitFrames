@@ -66,17 +66,116 @@ local function EnsureClassPowerRoundedOutline(CP)
   return host, edge
 end
 
+--- The class resources' shape: "ROUNDED" or "SLANTED" with its mask and edge
+--- paths (and the slant direction), or nil while they stay square.
+local function ClassResourceShape(masterEnabled)
+  local master = masterEnabled
+  if master == nil then master = IsEnabled() end
+  if master ~= true then return nil end
+  if SlantedBarsEnabled() and ReadRoundedBool("slantedClassResources", false) then
+    local direction = SlantedDirection("player")
+    return "SLANTED", SLANTED_MASK_PATHS[direction], SLANTED_EDGE_PATHS[direction], direction
+  end
+  if not ReadRoundedBool("roundedClassResources", false) then return nil end
+  UpdateRoundedMediaState()
+  local maskPath, edgePath = CurrentRoundedMedia()
+  return "ROUNDED", maskPath, edgePath
+end
+
 local function ClassPowerBoundaryRefs(bar)
   if not bar then return nil, nil end
   local fill = bar.GetStatusBarTexture and bar:GetStatusBarTexture() or nil
   return fill, bar._bg
 end
 
-local function MaskClassPowerBoundary(container, bar, maskPath)
+local MASK_KEY, MASKED_KEY = "_msufRCPMask", "_msufRCPMaskedTextures"
+local EMPTY = {}
+local LEAD_MASK_KEY, LEAD_MASKED_KEY = "_msufRCPLeadMask", "_msufRCPLeadMaskedTextures"
+
+local function MaskClassPowerBoundary(container, bar, maskPath, anchor, maskKey, maskedKey)
+  maskKey, maskedKey, anchor = maskKey or MASK_KEY, maskedKey or MASKED_KEY, anchor or container
   local fill, bg = ClassPowerBoundaryRefs(bar)
-  local fillApplied = MaskTextureWith(container, fill, "_msufRCPMask", "_msufRCPMaskedTextures", container, maskPath)
-  local bgApplied = MaskTextureWith(container, bg, "_msufRCPMask", "_msufRCPMaskedTextures", container, maskPath)
+  local fillApplied = MaskTextureWith(container, fill, maskKey, maskedKey, anchor, maskPath)
+  local bgApplied = MaskTextureWith(container, bg, maskKey, maskedKey, anchor, maskPath)
   return fillApplied == true and bgApplied == true
+end
+
+-- Shaped pips (two or more segments) each wear the class resources' shape.
+-- Rounded pips take the rounded mask on their own rect. A slanted pip's mask
+-- is as wide as the bar and lies against one pip edge, so every pip end gets
+-- the bar end's own slant: the row keeps the bar's contour and the gaps run
+-- parallel to its ends. `lead` cuts a pip's left edge, `finish` its right
+-- edge; leftEnd/rightEnd say whether the bar's own end on that side is cut.
+local PIP_CUTS = {
+  RIGHT_DOWN = { lead = "LEFT_UP", finish = "RIGHT_DOWN", leftEnd = false, rightEnd = true },
+  RIGHT_UP = { lead = "LEFT_DOWN", finish = "RIGHT_UP", leftEnd = false, rightEnd = true },
+  LEFT_DOWN = { lead = "LEFT_DOWN", finish = "RIGHT_UP", leftEnd = true, rightEnd = false },
+  LEFT_UP = { lead = "LEFT_UP", finish = "RIGHT_DOWN", leftEnd = true, rightEnd = false },
+  BOTH_DOWN = { lead = "LEFT_DOWN", finish = "RIGHT_DOWN", leftEnd = true, rightEnd = true },
+  BOTH_UP = { lead = "LEFT_UP", finish = "RIGHT_UP", leftEnd = true, rightEnd = true },
+}
+
+-- An empty region as wide and high as the bar, laid against one pip edge.
+local function PipCutAnchor(bar, key, point, width, height)
+  local anchor = bar[key]
+  if not anchor then
+    if not CanCreateRoundedRegion(anchor) then return nil end
+    anchor = bar:CreateTexture(nil, "BACKGROUND")
+    anchor:SetPoint(point, bar, point)
+    bar[key] = anchor
+  end
+  anchor:SetSize(width, height)
+  return anchor
+end
+
+local function MaskShapedPips(CP, count, direction, maskPath, reverse)
+  local container, cpBars, cuts = CP.container, CP.bars, direction and PIP_CUTS[direction]
+  local width, height = CP.layoutWidth, CP.height
+  local applied = true
+  for i = 1, count do
+    local bar = cpBars[i]
+    if not cuts then
+      applied = MaskClassPowerBoundary(container, bar, maskPath, bar) and applied
+    else
+      local leftmost, rightmost = i == (reverse and count or 1), i == (reverse and 1 or count)
+      if cuts.rightEnd or not rightmost then
+        local anchor = PipCutAnchor(bar, "_msufRCPFinishAnchor", "TOPRIGHT", width, height)
+        applied = anchor ~= nil and MaskClassPowerBoundary(container, bar, SLANTED_MASK_PATHS[cuts.finish], anchor)
+          and applied
+      end
+      if cuts.leftEnd or not leftmost then
+        local anchor = PipCutAnchor(bar, "_msufRCPLeadAnchor", "TOPLEFT", width, height)
+        applied = anchor ~= nil and MaskClassPowerBoundary(container, bar, SLANTED_MASK_PATHS[cuts.lead], anchor,
+          LEAD_MASK_KEY, LEAD_MASKED_KEY) and applied
+      end
+    end
+  end
+  return applied
+end
+
+-- Straight ticks cannot follow a curve or a slant: while the pips are shaped,
+-- the shaped gaps separate them and the ticks turn invisible. The layout keeps
+-- owning their visibility; only their alpha is ours. The stamp is the number of
+-- ticks hidden, so a warm layout costs one compare and new ticks get hidden.
+local function SetTicksHidden(CP, hidden)
+  local ticks = CP.ticks
+  if not ticks then return end
+  local stamp = hidden and #ticks or nil
+  if CP._msufRCPTicksHidden == stamp then return end
+  CP._msufRCPTicksHidden = stamp
+  for i = 1, #ticks do
+    if ticks[i] then ticks[i]:SetAlpha(hidden and 0 or 1) end
+  end
+end
+
+local function PipStampMatches(stamp, pips, width, height, reverse)
+  return stamp ~= nil and stamp.pips == pips
+    and (not pips or stamp.width == width and stamp.height == height and stamp.reverse == reverse)
+end
+
+local function StampPips(CP, pips, width, height, reverse)
+  local stamp = CP._msufRCPApplyStamp
+  stamp.pips, stamp.width, stamp.height, stamp.reverse = pips, width, height, reverse
 end
 
 local function ClassPowerRoundedStampMatches(stamp, active, shape, thickness, count, level,
@@ -119,24 +218,19 @@ local function ApplyDivisions(CP, path, direction)
   end
 end
 
--- Class resources are segmented StatusBars, not unit-frame bars. Round only the
--- outer contour of rectangular BAR mode: the shared background plus the first
--- and last segment textures. Interior separators and all pip shapes stay native.
+-- Class resources are segmented StatusBars, not unit-frame bars. Rectangular
+-- BAR mode takes the shape: the shared background keeps the bar's contour, and
+-- two or more segments become shaped pips (above); a single segment takes the
+-- contour on its own. The CIRCLE/DIAMOND/HEX pip shapes stay native. The
+-- second result is the class resources' mask path, so callers read it once.
 local function ApplyClassPowerRounded(CP, masterEnabled)
+  local style, maskPath, edgePath, direction = ClassResourceShape(masterEnabled)
   local container = CP and CP.container
-  if not container then return false end
+  if not container then return false, maskPath end
   local bars = BarsDB()
   local shape = tostring(bars and bars.classPowerShape or "BAR"):upper()
   if shape ~= "CIRCLE" and shape ~= "DIAMOND" and shape ~= "HEX" then shape = "BAR" end
-  local master = masterEnabled
-  if master == nil then master = IsEnabled() end
-  local slanted = SlantedBarsEnabled() and ReadRoundedBool("slantedClassResources", false)
-  local rounded = ReadRoundedBool("roundedClassResources", false)
-  local active = master == true and (slanted or rounded) and shape == "BAR"
-  local direction = slanted and SlantedDirection("player")
-  local roundedMaskPath, roundedEdgePath = CurrentRoundedMedia()
-  local maskPath = direction and SLANTED_MASK_PATHS[direction] or roundedMaskPath
-  local edgePath = direction and SLANTED_EDGE_PATHS[direction] or roundedEdgePath
+  local active = style ~= nil and shape == "BAR"
   local thickness = ClampEdgeSize(bars and bars.classPowerOutline, 1, 4)
 
   local cpBars = CP.bars
@@ -149,13 +243,13 @@ local function ApplyClassPowerRounded(CP, masterEnabled)
   local firstFill, firstBg = ClassPowerBoundaryRefs(first)
   local lastFill, lastBg = ClassPowerBoundaryRefs(last)
   local level = container.GetFrameLevel and container:GetFrameLevel() or 0
+  local width, height = CP.layoutWidth, CP.height
+  local pips = active and count >= 2 and width ~= nil and height ~= nil
+  local reverse = bars and bars.classPowerFillReverse == true
 
-  if active and not slanted then
-    UpdateRoundedMediaState()
-    maskPath, edgePath = CurrentRoundedMedia()
-  end
   if ClassPowerRoundedStampMatches(CP._msufRCPApplyStamp, active, shape, thickness, count, level,
       maskPath, edgePath, CP.bgTex, firstFill, firstBg, lastFill, lastBg)
+      and PipStampMatches(CP._msufRCPApplyStamp, pips, width, height, reverse)
       and (not active or CP._msufRoundedClassResourcesActive == true
         and CP._msufRoundedOutlineSuppressed == true) then
     -- CP_Layout owns the legacy rectangular outline and may run independently
@@ -166,8 +260,10 @@ local function ApplyClassPowerRounded(CP, masterEnabled)
         and (type(CP._outline.IsShown) ~= "function" or CP._outline:IsShown()) then
       CP._outline:Hide()
     end
+    -- Ticks a larger segment count just built start visible.
+    if pips then SetTicksHidden(CP, true) end
     ApplyDivisions(CP, active and maskPath, active and direction)
-    return active
+    return active, maskPath
   end
 
   if IsCombatLocked() then
@@ -178,24 +274,37 @@ local function ApplyClassPowerRounded(CP, masterEnabled)
       grid._axis = nil
     end
     DeferApply()
-    return CP._msufRoundedClassResourcesActive == true
+    return CP._msufRoundedClassResourcesActive == true, maskPath
   end
 
   if not active then
-    ClearMasks(container, "_msufRCPMask", "_msufRCPMaskedTextures")
+    ClearMasks(container, MASK_KEY, MASKED_KEY)
+    ClearMasks(container, LEAD_MASK_KEY, LEAD_MASKED_KEY)
+    SetTicksHidden(CP, false)
     CP._msufRoundedClassResourcesActive = nil
     ApplyDivisions(CP)
     RestoreClassPowerOutline(CP, shape)
     StampClassPowerRounded(CP, false, shape, thickness, count, level)
-    return false
+    StampPips(CP, false)
+    return false, maskPath
   end
 
-  BeginMaskRefresh(container, "_msufRCPMaskedTextures")
-  local masksApplied = MaskTextureWith(container, CP.bgTex, "_msufRCPMask", "_msufRCPMaskedTextures", container, maskPath) == true
-  masksApplied = MaskClassPowerBoundary(container, first, maskPath) and masksApplied
-  if last ~= first then masksApplied = MaskClassPowerBoundary(container, last, maskPath) and masksApplied end
+  BeginMaskRefresh(container, MASKED_KEY)
+  BeginMaskRefresh(container, LEAD_MASKED_KEY)
+  local masksApplied = MaskTextureWith(container, CP.bgTex, MASK_KEY, MASKED_KEY, container, maskPath) == true
+  for region in pairs(CP._msufRCPClips or EMPTY) do
+    masksApplied = MaskTextureWith(container, region, MASK_KEY, MASKED_KEY, container, maskPath) == true and masksApplied
+  end
+  if pips then
+    masksApplied = MaskShapedPips(CP, count, direction, maskPath, reverse) and masksApplied
+  else
+    masksApplied = MaskClassPowerBoundary(container, first, maskPath) and masksApplied
+    if last ~= first then masksApplied = MaskClassPowerBoundary(container, last, maskPath) and masksApplied end
+  end
+  SetTicksHidden(CP, pips)
   ApplyDivisions(CP, maskPath, direction)
-  EndMaskRefresh(container, "_msufRCPMask", "_msufRCPMaskedTextures")
+  EndMaskRefresh(container, LEAD_MASK_KEY, LEAD_MASKED_KEY)
+  EndMaskRefresh(container, MASK_KEY, MASKED_KEY)
 
   local outlineApplied = thickness <= 0
   if thickness > 0 then
@@ -218,11 +327,34 @@ local function ApplyClassPowerRounded(CP, masterEnabled)
   if masksApplied and outlineApplied then
     StampClassPowerRounded(CP, true, shape, thickness, count, level,
       maskPath, edgePath, CP.bgTex, firstFill, firstBg, lastFill, lastBg)
+    StampPips(CP, pips, width, height, reverse)
   end
-  return true
+  return true, maskPath
+end
+
+-- Overlays the class power runtime draws on its bars (the Ironfur hash lines,
+-- ClassPower/MSUF_CP_Ironfur.lua) clip to the bar's contour. One built in
+-- combat waits for the post-combat pass.
+local function ClipClassPowerOverlay(CP, region)
+  if not (CP and region) then return end
+  local clips = CP._msufRCPClips
+  if not clips then
+    clips = setmetatable({}, { __mode = "k" })
+    CP._msufRCPClips = clips
+  end
+  if clips[region] then return end
+  clips[region] = true
+  CP._msufRCPApplyStamp = nil
+  if IsCombatLocked() then
+    DeferApply()
+    return
+  end
+  ApplyClassPowerRounded(CP)
 end
 
 RoundedSurface.ApplyClassPower = ApplyClassPowerRounded
+RoundedSurface.ClipClassPowerOverlay = ClipClassPowerOverlay
+RoundedSurface.ClassResourceShape = ClassResourceShape
 
 local function SetAltManaBorderEdgesShown(border, shown)
   local edges = border and border._edges
@@ -312,4 +444,93 @@ local function ApplyAltManaRounded(AM, masterEnabled)
 end
 
 RoundedSurface.ApplyAltMana = ApplyAltManaRounded
+
+-- The Player health bar beside the class resources (ClassPower/MSUF_CP_PlayerHP.lua)
+-- takes their shape while it draws as a plain bar (`plain`); its ROUND, CRYSTAL
+-- and ORB art stay. `outline` is its outline thickness. Returns true while the
+-- shaped outline replaces the square edges, and the shape key PlayerHP stamps.
+local PHP_MASK_KEY, PHP_MASKED_KEY = "_msufRPHPMask", "_msufRPHPMaskedTextures"
+
+local function HidePlayerHPOutline(PHP)
+  HideRoundedEdgeStack(PHP, PHP._msufRPHPEdge, "_msufRPHPEdgeStack")
+  if PHP._msufRPHPHost then PHP._msufRPHPHost:Hide() end
+end
+
+local function EnsurePlayerHPOutline(PHP, frame)
+  local host, edge = PHP._msufRPHPHost, PHP._msufRPHPEdge
+  if not host and CanCreateRoundedRegion(host) then
+    host = PixelLayoutRegion(CreateFrame("Frame", nil, frame))
+    host:SetAllPoints(frame)
+    host:EnableMouse(false)
+    PHP._msufRPHPHost = host
+  end
+  if host and not edge and CanCreateRoundedRegion(edge) then
+    edge = PixelLayoutRegion(host:CreateTexture(nil, "OVERLAY", nil, 0), true)
+    SE_SnapOff(edge)
+    PHP._msufRPHPEdge = edge
+  end
+  return host, edge
+end
+
+-- A warm layout with the same inputs keeps what the last full pass drew.
+local function PlayerHPStampMatches(stamp, plain, outline, maskPath, level, bg, fill)
+  return stamp ~= nil and stamp.plain == plain and stamp.outline == outline and stamp.maskPath == maskPath
+    and stamp.level == level and stamp.bg == bg and stamp.fill == fill
+end
+
+local function StampPlayerHP(PHP, shaped, plain, outline, maskPath, level, bg, fill)
+  local stamp = PHP._msufRPHPStamp
+  if not stamp then
+    stamp = {}
+    PHP._msufRPHPStamp = stamp
+  end
+  stamp.shaped, stamp.plain, stamp.outline, stamp.maskPath = shaped, plain, outline, maskPath
+  stamp.level, stamp.bg, stamp.fill = level, bg, fill
+end
+
+local function ApplyPlayerHPShape(PHP, plain, outline)
+  local frame, bar = PHP.frame, PHP.bar
+  local _, maskPath, edgePath = ClassResourceShape()
+  local key = maskPath or false
+  local level = frame and frame:GetFrameLevel()
+  local fill = bar and bar:GetStatusBarTexture()
+  local stamp = PHP._msufRPHPStamp
+  if PlayerHPStampMatches(stamp, plain, outline, maskPath, level, PHP.bg, fill) then return stamp.shaped, key end
+  local shaped = frame and bar and plain and maskPath
+  local locked = shaped and IsCombatLocked()
+  if not shaped or locked then
+    if frame then ClearMasks(frame, PHP_MASK_KEY, PHP_MASKED_KEY) end
+    HidePlayerHPOutline(PHP)
+    if locked then
+      -- Combat draws square and queues one redraw: the shape pass after combat
+      -- (MSUF_UF_RoundedFrames.lua ApplyDeferredSurfaces) refreshes this bar once.
+      PHP._msufRPHPStamp, PHP._msufRPHPPending = nil, true
+      DeferApply()
+    else
+      PHP._msufRPHPPending = nil
+      StampPlayerHP(PHP, false, plain, outline, maskPath, level, PHP.bg, fill)
+    end
+    return false, key
+  end
+  PHP._msufRPHPPending = nil
+  BeginMaskRefresh(frame, PHP_MASKED_KEY)
+  local applied = MaskTextureWith(frame, PHP.bg, PHP_MASK_KEY, PHP_MASKED_KEY, frame, maskPath) == true
+  applied = MaskTextureWith(frame, fill, PHP_MASK_KEY, PHP_MASKED_KEY, frame, maskPath) == true and applied
+  EndMaskRefresh(frame, PHP_MASK_KEY, PHP_MASKED_KEY)
+  local host, edge = nil, nil
+  if outline > 0 then host, edge = EnsurePlayerHPOutline(PHP, frame) end
+  if host and edge and ApplyRoundedEdgeStack(PHP, host, edge, frame, outline,
+      "_msufRPHPEdgeStack", "_msufRPHPEdgeMasked", "OVERLAY", 0, edgePath) then
+    host:SetFrameLevel(level + 2)
+    SetRoundedEdgeStackColor(PHP, edge, "_msufRPHPEdgeStack", 0, 0, 0, 1)
+    host:Show()
+  else
+    applied = applied and outline <= 0
+    HidePlayerHPOutline(PHP)
+  end
+  if applied then StampPlayerHP(PHP, true, plain, outline, maskPath, level, PHP.bg, fill) else PHP._msufRPHPStamp = nil end
+  return true, key
+end
+
+RoundedSurface.ApplyPlayerHP = ApplyPlayerHPShape
 

@@ -558,7 +558,8 @@ local function ApplyIconLayout(frame, g, unit, prefix)
     local frameInset = CastbarFrameInset(frame, g)
     -- Shaped outlines extend out from the fill and need their own clearance.
     local fillExtension = frame._msufRoundedCastbarActive ~= true and frameInset or 0
-    local shape = Visuals.IconShape(g, prefix)
+    -- A square icon follows the bar's shape (Castbars/MSUF_CastbarRounded.lua).
+    local shape = Rounded.RoundedCastbar_IconShape(frame, Visuals.IconShape(g, prefix))
     local flatPixelLayout = frame._msufPixelLayoutEnabled and frame._msufRoundedCastbarActive ~= true
     if flatPixelLayout then
         barW, barH = SnapToPixel(frame, barW), SnapToPixel(frame, barH)
@@ -657,7 +658,7 @@ local function ApplyIconLayout(frame, g, unit, prefix)
     end
 end
 
--- Rounded transitions can change the clearance beside an outside icon.
+-- Rounded transitions can change the clearance beside an outside icon and its shape.
 function Visuals.RefreshIconLayout(frame)
     local unit = frame._msufCastbarDetailLayoutUnit
     if unit then ApplyIconLayout(frame, GeneralDB(), unit, PrefixForUnit(unit)) end

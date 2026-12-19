@@ -402,6 +402,13 @@
       ]
     },
     {
+      "test": "tools/tests/shape_follow_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline"
+      ]
+    },
+    {
       "test": "tools/tests/classpower_druid_form_outline_smoke.lua",
       "phase": "runtime",
       "clients": [
@@ -707,6 +714,32 @@
         "TBC",
         "Mists",
         "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/frame_shapes_host_api_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/frame_shapes_follow_line_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
       ]
     },
     {

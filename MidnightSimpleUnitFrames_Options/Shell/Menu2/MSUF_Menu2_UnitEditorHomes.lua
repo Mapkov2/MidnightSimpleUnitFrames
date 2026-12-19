@@ -1931,6 +1931,9 @@ local function Build(ui, home, cache, tab)
                     end
                 end
             end
+            -- The host's Shapes line (Runtime/MSUF_FrameShapes.lua, SetFollowSource) tops All frames' Frame shape part.
+            local follow = home.step and section.switch == "roundedFramesEnabled" and items[1] and MSUF.FrameShapes.FollowLink()
+            if follow then entries[#entries + 1] = RouteRow(ui, ui.homeRowPart[items[1]], follow) end
             local size = #entries
             SectionEntries(ui, home, section, items, entries, open, dots[section] and shown.headings[section.id])
             local route = shown.routes[section]

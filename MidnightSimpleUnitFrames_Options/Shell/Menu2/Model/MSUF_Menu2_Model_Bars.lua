@@ -19,8 +19,9 @@ local floor = math.floor
 local max = math.max
 local min = math.min
 local UNITFRAME_DISPEL_AURA_UNITS = { "player", "target", "focus", "pet", "boss", "arena" }
-local SLANTED_PRESET_UNITS = { "player", "target", "targettarget", "focus", "focustarget", "pet", "pettarget", "boss", "arena" }
-local SLANTED_PRESET_GROUPS = { "gf_party", "gf_raid", "gf_mythicraid" }
+-- The shape writes the menu shares with the host API (Runtime/MSUF_FrameShapes.lua in the core).
+local FrameShapes = MSUF.FrameShapes
+local SLANTED_PRESET_UNITS, SLANTED_PRESET_GROUPS = FrameShapes.UNIT_KEYS, FrameShapes.GROUP_KEYS
 local SLANTED_DIRECTION_VALUES = VT(
     "RIGHT_DOWN", "Right edge: lower corner", "RIGHT_UP", "Right edge: upper corner",
     "LEFT_DOWN", "Left edge: lower corner", "LEFT_UP", "Left edge: upper corner",
@@ -538,22 +539,12 @@ local function ApplyRoundedRuntime()
     return result
 end
 
-local function SetRoundedBool(key, value, requireReload)
-    value = value and true or false
-    local bars = Bars()
-    local switchStyle = key == "roundedFramesEnabled" and value and bars.slantedBarsEnabled ~= false
-    local restoreTargets = key == "roundedFramesEnabled" and value and bars.roundedUnitFrames == false
-        and bars.roundedGroupFrames == false and bars.roundedCastbars ~= true and bars.roundedClassResources ~= true
-    if bars[key] == value and not switchStyle and not restoreTargets then return end
-    bars[key] = value
-    if switchStyle then bars.slantedBarsEnabled = false end
-    if restoreTargets then
-        bars.roundedUnitFrames = true
-        bars.roundedGroupFrames = true
-    end
+-- The rounded switches redraw live, the master too: the apply builds and clears the masks out of combat.
+local function SetRoundedBool(key, value)
+    local changed, switchStyle = FrameShapes.WriteRounded(Bars(), key, value and true or false)
+    if not changed then return end
     ApplyRoundedRuntime()
     if M.RequestRefresh then M.RequestRefresh(nil, switchStyle and "rounded-style-selected" or "rounded-style-changed") end
-    if requireReload then Parts.ShowRoundedReloadRequiredPopup() end
 end
 
 local NormalizeDispelTrigger = MSUF.Require("MSUF_NormalizeDispelBorderTrigger", FILE)

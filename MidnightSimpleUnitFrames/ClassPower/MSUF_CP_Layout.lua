@@ -494,6 +494,8 @@ builders.LAYOUT = function(E)
         local maxPower, h, powerType, shapeMode, userW = pass.maxPower, pass.h, pass.powerType, pass.shapeMode, pass.userW
         CP.currentMax = maxPower
         CP.height = h
+        --- Shaped pips cut their ends at the slant of a bar this wide.
+        CP.layoutWidth = userW
 
         --- Devourer draws its fragment separators as notches over one
         --- continuous fill, so they sit on bars[1] instead of between pips and

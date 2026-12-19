@@ -161,8 +161,10 @@ The adjacent query capability rows continue to cover the unit Threat % Color by 
 --       MSUF's aura icon shapes (Auras3/MSUF_Auras3_IconShape.lua: its media,
 --       Shape.Normalize and the atlas probe) on icons a consumer draws.
 --       SHAPES lists them in menu order (RECTANGLE, CIRCLE, ROUNDED, DIAMOND,
---       HEXAGON, STAR, BLIZZARD); FOLLOW_PORTRAIT and unknown values draw
---       RECTANGLE. One mask texture of `owner`, laid over `anchor` (default
+--       HEXAGON, STAR, BLIZZARD, then SLANTED: top-left and bottom-right
+--       corners cut, and SLANTED_MIRROR: top-right and bottom-left cut; added
+--       2026-12-19, so a consumer finds them in SHAPES before it uses them);
+--       FOLLOW_PORTRAIT and unknown values draw RECTANGLE. One mask texture of `owner`, laid over `anchor` (default
 --       `owner`), masks every texture in `...` (nil entries are skipped), and
 --       each cooldown frame in the list `cooldowns` takes the shape's swipe
 --       texture with its own regions masked (only textures take masks: a

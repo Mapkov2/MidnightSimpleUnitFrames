@@ -37,16 +37,18 @@ local function BarsDB()
     return Config.Read().bars
 end
 
-local function SettingStyle()
-    local bars = BarsDB()
-    if not bars then return nil end
-    if bars.slantedBarsEnabled ~= false and bars.slantedCastbars == true then return "SLANTED" end
-    if bars.roundedFramesEnabled == true and bars.roundedCastbars == true then return "ROUNDED" end
-    return nil
-end
+local SettingStyle = RoundedSurface.CastbarShape
 
 local function SettingEnabled()
     return SettingStyle() ~= nil
+end
+
+--- The shape a castbar icon draws: a square icon on a bar this module shapes
+--- follows the bar (RoundedSurface.FollowIconShape); a picked shape stays.
+--- Without a bar (Focus Kick) `scope` names the unit whose lean applies.
+local function IconShape(frame, shape, scope)
+    if not roundedRuntimeActive or frame and frame._msufRoundedCastbarActive ~= true then return shape end
+    return RoundedSurface.FollowIconShape(shape, SettingStyle(), scope or frame)
 end
 
 local function CanCreate(existing)
@@ -100,6 +102,11 @@ local function ApplySurfaceMasks(frame)
         for index = 1, #frame.empowerSegments do
             MaskSurfaceTexture(frame, frame.empowerSegments[index], MASK_KEY, MASKED_KEY, statusBar, maskPath)
         end
+    end
+    -- The detached GCD bar's plain icon texture takes the icon shape in place.
+    if frame._msufDetachedGCD then
+        local _, iconMask = RoundedSurface.FollowIconShape("RECTANGLE", SettingStyle(), frame)
+        if iconMask then MaskSurfaceTexture(frame, frame.icon, MASK_KEY, MASKED_KEY, frame.icon, iconMask) end
     end
     EndSurfaceMaskRefresh(frame, MASK_KEY, MASKED_KEY)
     return true
@@ -217,7 +224,7 @@ local function TintRoundedOutline(frame, red, green, blue, alpha)
 end
 
 local function FrameUsesMSUFBackend(frame)
-    if not frame or frame._msufIsPreview == true then return true end
+    if not frame or frame._msufIsPreview == true or frame._msufDetachedGCD then return true end
     local unit = tostring(frame.unit or "")
     if unit:match("^boss%d+$") then unit = "boss" end
     local shouldUse = Backend.ShouldUseMSUFCastbar
@@ -243,7 +250,7 @@ local function ClearFrame(frame, restoreOutline)
     ClearSurfaceMasks(frame, MASK_KEY, MASKED_KEY)
     HideRoundedOutline(frame)
     frame._msufRoundedCastbarActive = nil
-    if restoreOutline and wasActive then RestoreSquareOutline(frame) end
+    if restoreOutline and wasActive and not frame._msufDetachedGCD then RestoreSquareOutline(frame) end
 end
 
 -- Menu2 previews use the real castbar rounded renderer instead of maintaining
@@ -267,6 +274,12 @@ local function ApplyFrame(frame)
     if not (roundedRuntimeActive and SettingEnabled() and FrameUsesMSUFBackend(frame)) then
         if frame._msufRoundedCastbarActive == true then ClearFrame(frame, true) end
         return false
+    end
+    -- The detached GCD bar has no glow and no outline; it takes the masks only.
+    if frame._msufDetachedGCD then
+        ApplySurfaceMasks(frame)
+        frame._msufRoundedCastbarActive = true
+        return true
     end
     -- Build the glow overlay here, out of combat, so its mask is in place
     -- before the first glowing cast (Castbars/MSUF_CastbarUtils.lua).
@@ -297,17 +310,36 @@ local function ForEachCastbar(callback)
     local pools = MSUF.Castbars and MSUF.Castbars.Pools
     local forEachFrame = pools and pools.ForEachFrame
     if forEachFrame then forEachFrame(Visit, Visit) end
+    -- The detached GCD bar and the timer bars (Castbars/MSUF_TimerBars.lua) draw like the player castbar.
+    Visit(Frames.gcd)
+    local timerBars = MSUF.TimerBars
+    if timerBars then
+        for _, id in ipairs(timerBars.Order) do Visit(timerBars.States[id].frame) end
+    end
 end
+
+-- The shape a square icon takes on each castbar. The icon layout reads it and
+-- the active state, so a pass that changes neither skips the icon.
+local iconShapes = setmetatable({}, { __mode = "k" })
+local focusKickShape = "RECTANGLE"
 
 local function ApplyAll(masterActive)
     roundedRuntimeActive = masterActive == true and SettingEnabled()
     ForEachCastbar(function(frame)
         local wasActive = frame._msufRoundedCastbarActive
         if roundedRuntimeActive then ApplyFrame(frame) else ClearFrame(frame, true) end
-        if wasActive ~= frame._msufRoundedCastbarActive then
+        local shape = IconShape(frame, "RECTANGLE")
+        if wasActive ~= frame._msufRoundedCastbarActive or shape ~= (iconShapes[frame] or "RECTANGLE") then
+            iconShapes[frame] = shape
             Castbars.Visuals.RefreshIconLayout(frame)
         end
     end)
+    local shape = IconShape(nil, "RECTANGLE", "focus")
+    local refreshFocusKick = Castbars.FocusKick.FocusKick_RefreshShape
+    if shape ~= focusKickShape and refreshFocusKick then
+        focusKickShape = shape
+        refreshFocusKick()
+    end
 end
 
 -- A glow overlay built on a cast after this bar was masked joins its mask.
@@ -342,4 +374,5 @@ Rounded.RoundedCastbar_RefreshFrame = ApplyFrame
 Rounded.RoundedCastbar_ApplyOutline = ApplyRoundedOutline
 Rounded.RoundedCastbar_TintOutline = TintRoundedOutline
 Rounded.RoundedCastbar_RenderPreview = RenderPreviewFrame
+Rounded.RoundedCastbar_IconShape = IconShape
 Publish("MSUF_RoundedCastbar_RenderPreview", Rounded.RoundedCastbar_RenderPreview)

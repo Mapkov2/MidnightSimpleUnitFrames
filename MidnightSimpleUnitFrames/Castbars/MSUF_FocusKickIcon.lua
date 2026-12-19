@@ -9,6 +9,7 @@ local Frames = Castbars.Frames
 local KickReady = Castbars.KickReady
 local Manager = Castbars.Manager
 local PublicAPI = Castbars.PublicAPI
+local Rounded = Castbars.Rounded
 ---
 --- Visual widget for the focus-kick replacement cast display. The StateDriver
 --- owns enable checks, event registration, and cast-state selection; this file
@@ -204,11 +205,12 @@ local function IconShapes()
 end
 
 --- The icon shape (unset: rectangular). The icon has no portrait to follow, so
---- Shape.Resolve reads Follow Portrait as rectangular.
+--- Shape.Resolve reads Follow Portrait as rectangular. A rectangular icon
+--- follows the castbar shape like the focus castbar's icon.
 local function FocusKickShape(general)
     local shapes = IconShapes()
     if not shapes then return "RECTANGLE" end
-    return (shapes.Resolve(general.focusKickIconShape))
+    return (Rounded.RoundedCastbar_IconShape(nil, (shapes.Resolve(general.focusKickIconShape)), "focus"))
 end
 
 -- A shaped icon's border: the shared shape ring where the square icon draws its
@@ -314,6 +316,14 @@ local function ApplyIconLayout()
     iconFrame._msufFocusKickLayoutX = general.focusKickIconOffsetX
     iconFrame._msufFocusKickLayoutY = general.focusKickIconOffsetY
     iconFrame._msufFocusKickLayoutValid = true
+end
+
+-- The castbar shape changed (Castbars/MSUF_CastbarRounded.lua ApplyAll).
+local function RefreshShape()
+    if not (iconFrame or previewFrame) then return end
+    local general = EnsureOptions()
+    if iconFrame then ApplyFocusKickShape(iconFrame, general, iconFrame.edges) end
+    if previewFrame then ApplyFocusKickShape(previewFrame, general) end
 end
 
 local function InvalidateIconLayout()
@@ -789,3 +799,4 @@ Publish("MSUF_FocusKick_ApplyTimeTextFont", FocusKick.FocusKick_ApplyTimeTextFon
 FocusKick.FocusKick_ApplyCastState = ApplyCastState
 FocusKick.FocusKick_RefreshReadyColor = RefreshReadyColor
 FocusKick.FocusKick_PlayInterruptFeedback = PlayInterruptFeedbackIfEnabled
+FocusKick.FocusKick_RefreshShape = RefreshShape

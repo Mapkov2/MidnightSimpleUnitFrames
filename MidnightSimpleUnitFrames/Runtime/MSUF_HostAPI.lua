@@ -32,12 +32,18 @@
 --       addon, its own version 1): Start(), Stop(), IsRunning(), ShowReport()
 --       and GetReport(). load = true loads the Options addon first. Added
 --       2026-11-28 without a version change, so callers test for the function.
+--   MSUF_HostAPI.GetFrameShapes()             -> table
+--       The frame shapes in the Suite's terms (family, size and lean per part:
+--       Parts, Label, Get, Set, Revision; Open and SetFollowSource for the
+--       menu's Frame shape part): the interface table documented in
+--       Runtime/MSUF_FrameShapes.lua, with its own version (1). Added
+--       2026-12-19 without a version change, so callers test for the function.
 --
 -- The same table is MSUF.HostAPI, and its functions are on the addon
 -- namespace too. Every owner below loads before this file; they are resolved
 -- once, at the first call (after the whole core has loaded), and kept here.
--- The interrupt-ready engine loads after this file and the icon skin interface
--- only on Mainline clients; both are read at each call.
+-- The interrupt-ready engine and the frame shapes load after this file and the
+-- icon skin interface only on Mainline clients; all three are read at each call.
 local _, MSUF = ...
 local type = type
 local UtilInCombat = MSUF.Util.InCombat
@@ -407,6 +413,7 @@ local API = {
     GetKickReady = GetKickReady,
     GetNameplateSettings = function() return MSUF.NameplateSettings end,
     GetIconSkins = GetIconSkins,
+    GetFrameShapes = function() return MSUF.FrameShapes.Host end,
     GetNameFormatter = GetNameFormatter,
     TargetHealthAnchor = TargetHealthAnchor,
     PartyCastAnchor = PartyCastAnchor,

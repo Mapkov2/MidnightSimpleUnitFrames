@@ -12,6 +12,7 @@ local GCD = Castbars.GCD
 local Manager = Castbars.Manager
 local Player = Castbars.Player
 local PublicAPI = Castbars.PublicAPI
+local Rounded = Castbars.Rounded
 local Utils = Castbars.Utils
 local function RequireUtilsFunction(name)
     local provider = ns.Require(name, "Castbars/MSUF_CastbarGCD.lua", Utils)
@@ -122,6 +123,7 @@ local function CreateDetachedSurface(parent, name)
     local background = PixelLayoutRegion(bar:CreateTexture(nil, "BACKGROUND"))
     background:SetAllPoints(bar)
     background:SetColorTexture(.05, .05, .05, .8)
+    frame.backgroundBar = background
     frame.castText = PixelLayoutRegion(bar:CreateFontString(nil, "OVERLAY"))
     frame.castText:SetPoint("LEFT", bar, "LEFT", 3, 0)
     frame.timeText = PixelLayoutRegion(bar:CreateFontString(nil, "OVERLAY"))
@@ -141,6 +143,8 @@ local function EnsureDetached()
         frame:SetFrameStrata("MEDIUM")
         frame:EnableMouse(false)
         detachedFrame = frame
+        -- The castbar shape (Castbars/MSUF_CastbarRounded.lua); in combat it waits for combat end.
+        Rounded.RoundedCastbar_RefreshFrame(frame)
     end
     return detachedFrame
 end
@@ -708,7 +712,10 @@ GCD.PaintSample = function(frame, g)
     frame.statusBar:SetValue(.65)
     ApplyTexts(frame, nil, g.showGCDBarSpell ~= false and "GCD" or "", g.showGCDBarTime ~= false and "0.8" or "")
     frame.icon:SetTexture(136243)
-    if frame._msufDetachedGCD then frame.icon:SetShown(g.showGCDBarSpell ~= false) end
+    if frame._msufDetachedGCD then
+        frame.icon:SetShown(g.showGCDBarSpell ~= false)
+        Rounded.RoundedCastbar_RefreshFrame(frame)
+    end
     frame:Show()
 end
 GCD.GCDBar_IsSupported = GCDBarSupported

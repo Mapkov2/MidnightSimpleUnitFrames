@@ -66,10 +66,21 @@ Shape.MEDIA = {
         swipe = Shape.MEDIA_ROOT .. "\\Media\\Masks\\circle_mask.tga",
         border = Shape.MEDIA_ROOT .. "\\Media\\Borders\\circle_ring_thin.tga",
     },
+    -- Two opposite corners cut (top-left and bottom-right; the mirror: top-right and bottom-left), the frame shape
+    -- family "slanted". tools/generate_slanted_icon_shapes.py makes the media.
+    SLANTED = {
+        mask = Shape.MEDIA_ROOT .. "\\Media\\Masks\\slanted_icon_mask.tga",
+        border = Shape.MEDIA_ROOT .. "\\Media\\Borders\\slanted_icon_ring.tga",
+    },
+    SLANTED_MIRROR = {
+        mask = Shape.MEDIA_ROOT .. "\\Media\\Masks\\slanted_icon_mask_mirror.tga",
+        border = Shape.MEDIA_ROOT .. "\\Media\\Borders\\slanted_icon_ring_mirror.tga",
+    },
 }
 Shape.VALID = {
     RECTANGLE = true, FOLLOW_PORTRAIT = true,
     CIRCLE = true, ROUNDED = true, DIAMOND = true, HEXAGON = true, STAR = true, BLIZZARD = true,
+    SLANTED = true, SLANTED_MIRROR = true,
 }
 
 function Shape.Normalize(value, fallback)

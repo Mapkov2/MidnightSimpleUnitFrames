@@ -409,6 +409,9 @@ local function _updateOverlay()
         tex:SetHeight(1)
         tex:Hide()
         _predTex = tex
+        -- It clips to the power bar's shape (UnitFrames/Effects/MSUF_UF_RoundedFrames.lua).
+        local rounded = MSUF.RoundedSurface
+        if rounded and rounded.ClipPowerOverlay then rounded.ClipPowerOverlay(CoreUnitFrame("player"), tex) end
     end
     local texture = GetBarTexture() or"Interface\\Buttons\\WHITE8x8"
     if _predTex._msufTexture ~= texture then

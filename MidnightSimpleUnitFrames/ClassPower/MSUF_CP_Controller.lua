@@ -2017,7 +2017,21 @@ CP.ApplyRoundedSurfacePublic = function(masterEnabled)
     if type(applyAltMana) == "function" then applyAltMana(AM, masterEnabled) end
     local applyClassPower = rounded and rounded.ApplyClassPower
     if type(applyClassPower) ~= "function" then return false end
-    return applyClassPower(CP, masterEnabled)
+    -- The shape pass (MSUF_UF_RoundedFrames.lua ApplyAll) passes the master
+    -- switch; there the target and nameplate copies take the new shape now.
+    -- A player layout passes nothing: the copies shape on their own layout.
+    if masterEnabled ~= nil then
+        local target, plate = CP.outputs.target, CP.outputs.plate
+        if target and target.visible then applyClassPower(target, masterEnabled) end
+        if plate and plate.visible then applyClassPower(plate, masterEnabled) end
+    end
+    -- The Player health bar redraws once the class resources' shape changed, or
+    -- on the shape pass after combat when combat made it draw square.
+    local active, maskPath = applyClassPower(CP, masterEnabled)
+    if PHP.visible and ((maskPath or false) ~= PHP._classShapeKey or masterEnabled ~= nil and PHP._msufRPHPPending) then
+        CP.PlayerHP.Refresh(GetPlayerFrame())
+    end
+    return active
 end
 ExportPublic("MSUF_ClassPower_ApplyRoundedSurface", CP.ApplyRoundedSurfacePublic)
 
