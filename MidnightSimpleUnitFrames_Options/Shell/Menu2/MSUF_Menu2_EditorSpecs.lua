@@ -222,8 +222,18 @@ local function WriteStep(entry, scope)
     return function(value)
         local label, command = M.Tr(entry.declaration.labelKey), entry.command
         local shown = type(value) == "boolean" and M.Tr(value and "On" or "Off") or type(value) == "number" and value or nil
+        local historyScope
+        if command.historyScope ~= false then
+            if command.historyScope == "@group" then
+                historyScope = type(scope) == "string" and scope:sub(1, 3) == "gf_" and scope
+                    or ("gf_" .. tostring(M.GroupPage and M.GroupPage.CurrentScope and M.GroupPage.CurrentScope() or M.gfScope or "party"))
+            else
+                historyScope = command.historyScope or command.settingKey
+            end
+            if type(historyScope) ~= "string" or historyScope == "" then historyScope = nil end
+        end
         return M.CaptureHistory(M.HistoryStepLabel(function() return ScopePlace(scope) end, label, shown), command.sourceFn(label),
-            function() return entry.set(value) end, command.historyScope ~= false and command.settingKey or nil)
+            function() return entry.set(value) end, historyScope)
     end
 end
 
