@@ -121,9 +121,11 @@ end
 -- 2026-12-17: "Move things on my screen" became "Move & resize" for menu2.menu-chrome.toolbar-edit-mode.
 -- Only fields 2, 7 and 12 changed in Mainline row 1233 and Classic row 1058. All identities and the row order match.
 -- Restoring the previous label and search terms reproduces Adler-32 2086232987 and 1452470313 respectively.
+-- 2026-12-19: both indexes regenerated for the search rebuild and the All frames steps (fold keys, moved homes,
+-- the portrait pick). The generator reported 5487 -> 5499 rows with no identity lost.
 local indexes = {
-    { "", 5487, 1017271815 },
-    { "_Classic", 4802, 268821141 },
+    { "", 5499, 865938093 },
+    { "_Classic", 4807, 2355964452 },
 }
 local moved = {
     { "opt_colors", "workbench_accessibility", "accessibility", "preview review" },

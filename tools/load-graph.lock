@@ -408,7 +408,7 @@ MidnightSimpleUnitFrames/State/MSUF_HistoryProviders.lua
 MidnightSimpleUnitFrames/State/MSUF_History.lua
 MidnightSimpleUnitFrames/Runtime/MSUF_FrameShapes.lua
 MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
-@ Mainline MidnightSimpleUnitFrames_Options (283 files)
+@ Mainline MidnightSimpleUnitFrames_Options (285 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
 MidnightSimpleUnitFrames_Options/MSUF_OptionsLOD_Bootstrap.lua
@@ -540,6 +540,8 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_FAQ_Catalo
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_FAQ_Catalog_03.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_FAQ_Catalog_04.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Text.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Words.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Rank.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_StaticIndex_Data.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_StaticIndex.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_IndexQuery.lua
@@ -1115,7 +1117,7 @@ MidnightSimpleUnitFrames/State/MSUF_HistoryProviders.lua
 MidnightSimpleUnitFrames/State/MSUF_History.lua
 MidnightSimpleUnitFrames/Runtime/MSUF_FrameShapes.lua
 MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
-@ Forever MidnightSimpleUnitFrames_Options (283 files)
+@ Forever MidnightSimpleUnitFrames_Options (285 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
 MidnightSimpleUnitFrames_Options/MSUF_OptionsLOD_Bootstrap.lua
@@ -1247,6 +1249,8 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_FAQ_Catalo
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_FAQ_Catalog_03.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_FAQ_Catalog_04.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Text.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Words.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Rank.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_StaticIndex_Data.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_StaticIndex.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_IndexQuery.lua
@@ -1763,7 +1767,7 @@ MidnightSimpleUnitFrames/State/MSUF_HistoryProviders.lua
 MidnightSimpleUnitFrames/State/MSUF_History.lua
 MidnightSimpleUnitFrames/Runtime/MSUF_FrameShapes.lua
 MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
-@ Vanilla MidnightSimpleUnitFrames_Options (282 files)
+@ Vanilla MidnightSimpleUnitFrames_Options (284 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
 MidnightSimpleUnitFrames_Options/MSUF_OptionsLOD_Bootstrap.lua
@@ -1894,6 +1898,8 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_FAQ_Catalo
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_FAQ_Catalog_03.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_FAQ_Catalog_04.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Text.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Words.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Rank.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_StaticIndex_Data_Classic.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_StaticIndex.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_IndexQuery.lua
@@ -2408,7 +2414,7 @@ MidnightSimpleUnitFrames/State/MSUF_HistoryProviders.lua
 MidnightSimpleUnitFrames/State/MSUF_History.lua
 MidnightSimpleUnitFrames/Runtime/MSUF_FrameShapes.lua
 MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
-@ Mists MidnightSimpleUnitFrames_Options (282 files)
+@ Mists MidnightSimpleUnitFrames_Options (284 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
 MidnightSimpleUnitFrames_Options/MSUF_OptionsLOD_Bootstrap.lua
@@ -2539,6 +2545,8 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_FAQ_Catalo
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_FAQ_Catalog_03.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_FAQ_Catalog_04.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Text.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Words.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Rank.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_StaticIndex_Data_Classic.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_StaticIndex.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_IndexQuery.lua
@@ -3055,7 +3063,7 @@ MidnightSimpleUnitFrames/State/MSUF_HistoryProviders.lua
 MidnightSimpleUnitFrames/State/MSUF_History.lua
 MidnightSimpleUnitFrames/Runtime/MSUF_FrameShapes.lua
 MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
-@ TBC MidnightSimpleUnitFrames_Options (282 files)
+@ TBC MidnightSimpleUnitFrames_Options (284 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
 MidnightSimpleUnitFrames_Options/MSUF_OptionsLOD_Bootstrap.lua
@@ -3186,6 +3194,8 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_FAQ_Catalo
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_FAQ_Catalog_03.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_FAQ_Catalog_04.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Text.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Words.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Rank.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_StaticIndex_Data_Classic.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_StaticIndex.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_IndexQuery.lua
