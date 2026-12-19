@@ -159,6 +159,7 @@ function NativeBuild.Lifecycle(state)
         PreviewHelpers.RestoreGroupSceneHandles(self, true)
         if self._scene then self._scene:Deactivate() end
         PreviewHelpers.NoteLiveShown(self)
+        PreviewHelpers.ClearPreviewGroup(self)
         -- This is the one place the runtime preview is suspended - page switches,
         -- the fixed-preview expander and window hides all funnel through here,
         -- repeatedly and in any order - so it is also the one place the selection
@@ -190,6 +191,7 @@ function NativeBuild.Lifecycle(state)
     box:SetScript("OnEvent", function(self, event)
         if event == "PLAYER_REGEN_DISABLED" then
             StopHandleDrag(nil)
+            PreviewHelpers.ClearPreviewGroup(self)
             PreviewHelpers.SmartPreview.End(self)
             PreviewHelpers.RestoreGroupSceneHandles(self, true)
             KillPreviewAnimationForCombat(self)

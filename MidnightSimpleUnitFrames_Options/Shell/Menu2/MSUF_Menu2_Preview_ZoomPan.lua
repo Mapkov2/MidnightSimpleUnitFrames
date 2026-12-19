@@ -336,6 +336,8 @@ local function InstallZoomActions(ZoomPan, ctx)
             -- A dragged canvas is the user's position: the lock keeps it.
             if moved then box._msuf2ZoomLockIsDefault, box._msuf2ZoomLockDefaultDropped = nil, nil end
             if moved and type(box.OnPreviewCanvasMoved) == "function" then box.OnPreviewCanvasMoved(box, button) end
+            -- A click on the empty canvas ends a Shift multi-select.
+            if not moved and button == "LeftButton" then H.ClearPreviewGroup(box) end
         end
         local update = ctx.deps[opts.updateHintKey or "UpdateHandleHint"]
         if box and type(update) == "function" then update(box, box._selectedHandle) end

@@ -74,22 +74,6 @@ function BoxBuild.Frame(parent, panel, width, height)
     end
     box._msufStaticH = height or 228
     box._msufPanel = panel
-    box.ApplyPinnedPreviewPresentation = function(self, pinned, opts)
-        if pinned then
-            if PreviewHelpers.SwitchCompactZoomMode then PreviewHelpers.SwitchCompactZoomMode(self, false, 1.50) end
-            -- The pinned header reuses title/hint; compact mode may have
-            -- hidden them and must never leave the floating header empty.
-            if self.title then self.title:Show() end
-            if self.hint then self.hint:Show() end
-            ViewChrome.SetUnitCanvasToolsShown(self, true, self.animateCombatButton)
-            ViewChrome.LayoutUnitHeaderControls(self, false)
-            if self._msuf2LayersButton then self._msuf2LayersButton:Hide() end
-        end
-        ViewChrome.ApplyUnitPinnedPresentation(self, pinned, opts, sideW)
-        if not pinned and self._msuf2CompactPreview then
-            ViewChrome.ApplyUnitCompactPresentation(self, true, sideW)
-        end
-    end
     box.ApplyCompactPreviewPresentation = function(self, compact)
         ViewChrome.ApplyUnitCompactPresentation(self, compact, sideW)
     end

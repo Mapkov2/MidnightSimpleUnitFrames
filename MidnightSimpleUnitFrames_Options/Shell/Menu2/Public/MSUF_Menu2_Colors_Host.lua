@@ -289,7 +289,6 @@ local function BuildColors(ctx)
     M.ColorsSetPainterCategory = nil
     M.ColorsEnsureCategoryBuilt = nil
     if ctx and ctx.entry then ctx.entry._msuf2HealthBackgroundInlinePreviewRefresh = nil end
-    b:GlobalStyleHeader("Colors", "Frame, group-frame, bar, aura, castbar and resource colors.", 72)
     local painter = BuildColorPainter(ctx, b)
 
     local H = Host.New(ctx, b)

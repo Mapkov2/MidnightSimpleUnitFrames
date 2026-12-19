@@ -258,8 +258,7 @@ local function ApplyGroupCompactPresentation(box, compact)
         if M.PreviewSelectionBar then M.PreviewSelectionBar.SetShown(box, false) end
         if layers and stage then
             layers:ClearAllPoints()
-            if box._msuf2CompactHeader then layers:SetPoint("TOPRIGHT", layersBtn, "BOTTOMRIGHT", 0, -6)
-            else layers:SetPoint("TOPLEFT", box, "TOPLEFT", 12, -28) end
+            layers:SetPoint("TOPLEFT", box, "TOPLEFT", 12, -28)
             -- The chips keep their flow inside the popover, sized to a readable
             -- column; the caption is redundant behind a "Preview Layers" button.
             local popoverWidth = 268

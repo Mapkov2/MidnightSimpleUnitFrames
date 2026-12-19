@@ -621,7 +621,6 @@ function W.AttachFixedPreviewExpander(section, toolbar, previewBox, opts)
     if existing and not existing.disposed then
         if existing.box == previewBox then
             previewBox._msuf2FixedPreviewExpanderRecord = existing
-            previewBox._msuf2CompactExpandButton = existing.button
             return existing
         end
         if type(existing.Dispose) == "function" then existing:Dispose("FIXED_PREVIEW_RENDERER_REPLACED") end
@@ -704,7 +703,6 @@ function W.AttachFixedPreviewExpander(section, toolbar, previewBox, opts)
     end
     section._msuf2FixedPreviewExpanderRecord = record
     previewBox._msuf2FixedPreviewExpanderRecord = record
-    previewBox._msuf2CompactExpandButton = button
     if fixedHeaderRecord then fixedHeaderRecord.previewExpander = record end
     local window = M.frame
     if window and window.HookScript and not window._msuf2FixedPreviewExpanderSizeHooked then

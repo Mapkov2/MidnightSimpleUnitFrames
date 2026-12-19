@@ -609,7 +609,6 @@ local function BuildFonts(ctx)
     local function BuildNameShorteningControls(...)
         return FontNameControls(ctx, ...)
     end
-    b:GlobalStyleHeader("Global Font", "Shared font, text style, name and power colors.", 72)
     BuildFontsScope(ctx, b, scopeValues, ActiveFontOverrideLabels)
     -- The click frame builds every header and the Global Font body only: each later open body builds in a visible
     -- frame of its own after the page (under the Suite Skin's content fade when it runs), a closed body on its first

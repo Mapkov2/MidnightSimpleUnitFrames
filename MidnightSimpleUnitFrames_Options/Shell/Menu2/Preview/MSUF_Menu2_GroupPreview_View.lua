@@ -12,15 +12,13 @@ local Tr = M.Tr
 local floor = math.floor
 local Chrome = RequireFields("GroupView.Chrome", M.GroupPreviewChrome,
     "ApplyGroupChrome ApplyGroupCompactPresentation CreatePreviewAnimationButton CreatePreviewRoleButton "
-    .. "RegisterGroupPreviewControl ShowExpandedHeader TrText UpdateHint")
+    .. "RegisterGroupPreviewControl TrText")
 local ApplyGroupChrome = Chrome.ApplyGroupChrome
 local ApplyGroupCompactPresentation = Chrome.ApplyGroupCompactPresentation
 local CreatePreviewAnimationButton = Chrome.CreatePreviewAnimationButton
 local CreatePreviewRoleButton = Chrome.CreatePreviewRoleButton
 local RegisterGroupPreviewControl = Chrome.RegisterGroupPreviewControl
-local ShowExpandedHeader = Chrome.ShowExpandedHeader
 local TrText = Chrome.TrText
-local UpdateHint = Chrome.UpdateHint
 local Model = RequireFields("GroupView.Model", M.GroupPreviewModel, "CurrentScope PreviewScopeLabel")
 local CurrentScope = Model.CurrentScope
 local PreviewScopeLabel = Model.PreviewScopeLabel
@@ -66,20 +64,6 @@ function View.Frame(parent, ctx, Deps)
         or { title = T.colors.title or T.colors.text, layerHeader = T.colors.muted }
     box:SetSize(width, 358)
     box._msufStaticH = 358
-    box.ApplyPinnedPreviewPresentation = function(self, pinned)
-        if pinned then
-            if PreviewHelpers.SwitchCompactZoomMode then PreviewHelpers.SwitchCompactZoomMode(self, false, 1.50) end
-            ShowExpandedHeader(self)
-            if self._msuf2LayersButton then self._msuf2LayersButton:Hide() end
-        end
-        local shade, line = PreviewHelpers.EnsurePinnedHeader(self)
-        if M.PreviewSelectionBar then M.PreviewSelectionBar.SetShown(self, true) end
-        if self.ApplyDockedPreviewLayout then self:ApplyDockedPreviewLayout(12) end
-        if self._footer then self._footer:SetShown(not pinned) end
-        PreviewHelpers.PaintPinnedHeader(shade, line, T.colors or {}, pinned)
-        UpdateHint(self)
-        if not pinned and self._msuf2CompactPreview then ApplyGroupCompactPresentation(self, true) end
-    end
     box.ApplyCompactPreviewPresentation = ApplyGroupCompactPresentation
     if parent and parent.GetFrameLevel and box.SetFrameLevel then box:SetFrameLevel((parent:GetFrameLevel() or 0) + 2) end
     local title = T.Font(box, "GameFontNormal", "", chrome.title or T.colors.title or T.colors.text)

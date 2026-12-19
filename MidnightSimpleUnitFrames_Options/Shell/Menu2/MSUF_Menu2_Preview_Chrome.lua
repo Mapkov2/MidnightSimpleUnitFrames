@@ -541,45 +541,6 @@ function H.ApplyPreviewChrome(frame, role, theme, fallback)
     end
     return palette
 end
---- The rectangular power bar border of a unit or group preview: a mouse-free
---- host frame on the mock with four edge textures, kept in mock[field].
-function H.EnsurePinnedHeader(box)
-    local shade = box._msuf2PinnedHeaderShade
-    if not shade and box.CreateTexture then
-        shade = PixelLayoutRegion(box:CreateTexture(nil, "BORDER", nil, -1))
-        shade:SetPoint("TOPLEFT", box, "TOPLEFT", 1, -1)
-        shade:SetPoint("TOPRIGHT", box, "TOPRIGHT", -1, -1)
-        shade:SetHeight(29)
-        shade:SetTexture("Interface\\Buttons\\WHITE8X8")
-        box._msuf2PinnedHeaderShade = shade
-    end
-    local line = box._msuf2PinnedHeaderLine
-    if not line and box.CreateTexture then
-        line = PixelLayoutRegion(box:CreateTexture(nil, "BORDER", nil, 0))
-        line:SetPoint("TOPLEFT", box, "TOPLEFT", 10, -29)
-        line:SetPoint("TOPRIGHT", box, "TOPRIGHT", -10, -29)
-        line:SetHeight(1)
-        line:SetTexture("Interface\\Buttons\\WHITE8X8")
-        box._msuf2PinnedHeaderLine = line
-    end
-    return shade, line
-end
-
---- Shows the pinned header in the theme's shadow and soft border colours,
---- or hides it when the preview is not pinned.
-function H.PaintPinnedHeader(shade, line, colors, pinned)
-    if shade then
-        local bg = colors.coreShadow or { 0.006, 0.016, 0.032, 1 }
-        shade:SetColorTexture(bg[1], bg[2], bg[3], pinned and 0.92 or 0)
-        shade:SetShown(pinned)
-    end
-    if line then
-        local border = colors.borderSoft or colors.border or { 0.070, 0.260, 0.390, 1 }
-        line:SetColorTexture(border[1], border[2], border[3], pinned and 0.52 or 0)
-        line:SetShown(pinned)
-    end
-end
-
 
 H._Shared.PillPalette = PillPalette
 H._Shared.PaintPillLayers = PaintPillLayers

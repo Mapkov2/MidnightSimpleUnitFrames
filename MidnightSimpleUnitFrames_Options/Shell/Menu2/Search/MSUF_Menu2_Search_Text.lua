@@ -390,7 +390,6 @@ local SEARCH_BUTTON_ACTION_KEYWORDS = "MSUF2_SEARCH_BUTTON_ACTION_KEYWORDS"
 local SEARCH_BUTTON_PATTERNS = "MSUF2_SEARCH_BUTTON_PATTERNS"
 local SEARCH_TEXTINPUT_ACTION_KEYWORDS = "MSUF2_SEARCH_TEXTINPUT_ACTION_KEYWORDS"
 local SEARCH_TEXTINPUT_PATTERNS = "MSUF2_SEARCH_TEXTINPUT_PATTERNS"
-local SEARCH_VALUE_PATTERNS = "MSUF2_SEARCH_VALUE_PATTERNS"
 
 local SEARCH_KIND_ACTION_KEYWORDS = {
     toggle = SEARCH_TOGGLE_ACTION_KEYWORDS,
@@ -411,62 +410,6 @@ local SEARCH_KIND_PATTERNS = {
     button = SEARCH_BUTTON_PATTERNS,
     textinput = SEARCH_TEXTINPUT_PATTERNS,
 }
-
-local function ForEachLocaleSearchPattern(key, callback)
-    if type(key) ~= "string" or type(callback) ~= "function" then return end
-    local translations = SearchLocaleTranslations(key)
-    for i = 1, #translations do
-        local text = translations[i]
-        for pattern in tostring(text):gmatch("[^|]+") do
-            pattern = TrimText(pattern)
-            if pattern ~= "" then callback(pattern) end
-        end
-    end
-end
-
-local function IsSafeLabelPattern(pattern, maxArgs)
-    local probe = pattern:gsub("%%%%", "")
-    local count
-    probe, count = probe:gsub("%%s", "")
-    return count <= maxArgs and not probe:find("%%")
-end
-
-local function AddSearchPatternText(parts, key, label)
-    label = DisplaySearchText(label)
-    if label == "" then return end
-    local labels = SearchTextVariants(label)
-    ForEachLocaleSearchPattern(key, function(pattern)
-        if not IsSafeLabelPattern(pattern, 1) then return end
-        for i = 1, #labels do
-            AddRawSearchText(parts, pattern:format(labels[i]))
-        end
-    end)
-end
-
-local function AddSearchValuePatternText(parts, label, value)
-    label = DisplaySearchText(label)
-    value = DisplaySearchText(value)
-    if label == "" or value == "" then return end
-    local labels = SearchTextVariants(label)
-    local values = SearchTextVariants(value)
-    for i = 1, #labels do
-        AddRawSearchText(parts, labels[i] .. " " .. value)
-        AddRawSearchText(parts, value .. " " .. labels[i])
-    end
-    for i = 1, #values do
-        AddRawSearchText(parts, label .. " " .. values[i])
-        AddRawSearchText(parts, values[i] .. " " .. label)
-    end
-    ForEachLocaleSearchPattern(SEARCH_VALUE_PATTERNS, function(pattern)
-        if not IsSafeLabelPattern(pattern, 2) then return end
-        for i = 1, #labels do
-            AddRawSearchText(parts, pattern:format(labels[i], value))
-        end
-        for i = 1, #values do
-            AddRawSearchText(parts, pattern:format(label, values[i]))
-        end
-    end)
-end
 
 local function AddToggleQuestionSearchText(parts, label)
     label = DisplaySearchText(label)
@@ -527,9 +470,6 @@ Text.AddSearchText = AddSearchText
 Text.AddSearchTextVariants = AddSearchTextVariants
 Text.AddRawSearchText = AddRawSearchText
 Text.SearchTextVariants = SearchTextVariants
-Text.ForEachLocaleSearchPattern = ForEachLocaleSearchPattern
-Text.AddSearchPatternText = AddSearchPatternText
-Text.AddSearchValuePatternText = AddSearchValuePatternText
 Text.AddToggleQuestionSearchText = AddToggleQuestionSearchText
 Text.AddControlQuestionSearchText = AddControlQuestionSearchText
 Text.KEYWORDS = SEARCH_KEYWORDS

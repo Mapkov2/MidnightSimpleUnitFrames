@@ -761,7 +761,6 @@ function MiscSection.BlizzardFrames(s, blizzard)
 end
 local function BuildMisc(ctx)
     local b = W.PageBuilder(ctx)
-    b:GlobalStyleHeader("Miscellaneous", "Language, menu behavior, frame highlights, tooltips and Blizzard frames.", 72)
     local s = { ctx = ctx, hasAppearancePresets = type(T.GetMenuAppearancePreset) == "function" }
     MiscSection.Binders(s)
     -- The click frame builds every header and the Language body only: each later open body builds in a visible

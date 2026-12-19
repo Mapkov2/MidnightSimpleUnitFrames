@@ -416,12 +416,6 @@ function UnitPage.SetNumber(unit, key, value, reason, opts)
     if math.abs(value - floor(value + 0.5)) < 0.001 then value = floor(value + 0.5) end
     M.SetUnitValue(unit, key, value, reason, opts)
 end
-function UnitPage.IsPlayerPowerManagedByClassResources(unit)
-    if unit ~= "player" then return false end
-    local conf = GetConf("player")
-    if not (conf and conf.powerBarDetached == true) then return false end
-    return conf.detachedPowerBarAnchorToClassPower == true
-end
 function UnitPage.SetString(unit, key, value, reason, opts)
     M.SetUnitValue(unit, key, tostring(value or ""), reason, opts)
 end

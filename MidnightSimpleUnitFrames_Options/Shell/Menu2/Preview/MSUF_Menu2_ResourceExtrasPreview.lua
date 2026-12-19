@@ -1,6 +1,5 @@
 local _, MSUF = ...
 local M = MSUF.MSUF2
-local W, T = M.Widgets, M.Theme
 local Extras = {}
 M.ResourceExtrasPreview = Extras
 
@@ -72,67 +71,6 @@ function Extras.FocusPath(path)
     if key and key:find("^marks%.") then Extras.Select("marks")
     elseif key == "preview.state" and Extras.Selection() == "marks" then Extras.Select("cost")
     elseif key then Extras.FocusKey(key) end
-end
-
-local function Refresh(page)
-    Extras.UpdateHeader(page.ctx, page.workspace.selected)
-    M.RequestRefresh(page.ctx, "resource-extra-example")
-end
-local function Bind(page, widget, path, get, set)
-    local meta = M.ControlMeta("classpower", "advanced", "resource_extras.preview." .. path, "ephemeral",
-        M.ClassPowerWorkspace.Decorate({}, "resource_extras.preview." .. path))
-    M.ClassPowerWorkspace.BindDropdownWidget(page.ctx, widget, get, set, meta)
-end
-function Extras.BuildHeader(page, head, selectorH, width, resource, quick)
-    local inputWidth = math.min(330, math.max(120, width - 264))
-    local effect = W.Dropdown(head, "Preview effect", Choices, inputWidth)
-    W.MoveWidget(effect, head, 14, -selectorH - 16, inputWidth)
-    Bind(page, effect, "effect", Extras.Selection, function(value)
-        Extras.Select(value)
-        Refresh(page)
-    end)
-    local state = W.Dropdown(head, "Example state", function()
-        return selected == "arcane" and ARCANE_STATES or ACTIVE_STATE
-    end, inputWidth)
-    W.MoveWidget(state, head, 14, -selectorH - 70, inputWidth)
-    Bind(page, state, "state", function() return selected == "arcane" and scenario or "active" end,
-        function(value) Extras.Select(selected, value) Refresh(page) end)
-    local status = T.Font(head, "GameFontDisableSmall", "", T.colors.muted)
-    status:SetPoint("TOPRIGHT", head, "TOPRIGHT", -16, -selectorH - 88)
-    status:SetWidth(math.max(100, width - inputWidth - 50))
-    status:SetJustifyH("RIGHT")
-    page.ctx._resourceExtraHeader = {
-        head = head, selectorH = selectorH, resource = resource, quick = quick,
-        effect = effect, state = state, status = status, inputWidth = inputWidth,
-    }
-    W.SetControlShown(effect, false)
-    W.SetControlShown(state, false)
-    status:Hide()
-    M.TrackRefresh(page.ctx, function() Extras.UpdateHeader(page.ctx, page.workspace.selected) end)
-end
-function Extras.UpdateHeader(ctx, kind)
-    local ui = ctx._resourceExtraHeader
-    if not ui then return end
-    local effect, state, spec = Extras.Selection()
-    local extras = kind == "extras"
-    local height = ui.selectorH + (extras and 136 or 82)
-    if ui.head:GetHeight() ~= height then
-        ui.head:SetHeight(height)
-        local record = ui.head._msuf2StickyPageHeaderRecord
-        if record and record.active then M.RelayoutPageHeaderHost() end
-    end
-    W.SetControlShown(ui.effect, extras)
-    W.SetControlShown(ui.state, extras and effect ~= "marks")
-    ui.status:SetShown(extras and effect ~= "marks")
-    ui.quick:SetShown(not extras)
-    W.SetControlShown(ui.resource, not extras or effect == "marks")
-    W.MoveWidget(ui.resource, ui.head, 14, -ui.selectorH - (extras and 70 or 16), ui.inputWidth)
-    if not extras then return end
-    ui.effect:SetValue(effect)
-    ui.state:SetValue(effect == "arcane" and state or "active")
-    local bars = M.EnsureDB().bars
-    T.SetTranslatedText(ui.status, M.Tr(spec.setting and bars[spec.setting] == true
-        and "Example - enabled in profile" or "Example - disabled in profile"))
 end
 
 local function CopyInto(target, source)

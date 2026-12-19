@@ -375,25 +375,10 @@ function H.PreviewEye(box, button, rail)
     end
 end
 
---- Moves a preview's "Layers" button into the compact header, beside the
---- expand button, or back to the box's top-left corner.
+--- Puts a preview's "Layers" button in the box's top-left corner, compact or not.
 function H.LayoutCompactLayersButton(box, compact, Tr)
     if not box then return end
-    local header = box._msuf2CompactHeader
-    local expandBtn = box._msuf2CompactExpandButton
     local layersBtn = box._msuf2LayersButton
-    if compact and header then
-        if layersBtn then
-            layersBtn:SetParent(header)
-            layersBtn:ClearAllPoints()
-            if expandBtn then layersBtn:SetPoint("RIGHT", expandBtn, "LEFT", -8, 0)
-            else layersBtn:SetPoint("RIGHT", header, "RIGHT", -108, 0) end
-            if layersBtn.SetFrameLevel and header.GetFrameLevel then
-                layersBtn:SetFrameLevel((header:GetFrameLevel() or 1) + 3)
-            end
-        end
-        return
-    end
     if layersBtn then
         layersBtn:SetParent(box)
         layersBtn:ClearAllPoints()

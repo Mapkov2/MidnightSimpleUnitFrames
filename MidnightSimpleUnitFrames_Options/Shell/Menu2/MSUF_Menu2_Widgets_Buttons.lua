@@ -138,9 +138,6 @@ end
 function W.TopButton(parent, label, width, height, style, active)
     return StyleTopButton(T.Button(parent, label, width, height, { deferVisual = true }), style, active)
 end
-function W.GlobalStyleHeader(ctx, builder, title, subtitle, height)
-    return nil, nil
-end
 local COLLAPSIBLE_BADGE_STYLES = {
     ok = {
         bg = { 0.018, 0.230, 0.145, 0.94 },

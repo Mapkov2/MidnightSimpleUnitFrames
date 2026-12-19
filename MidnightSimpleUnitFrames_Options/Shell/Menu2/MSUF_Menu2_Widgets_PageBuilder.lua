@@ -1139,9 +1139,6 @@ function PageBuilderStages.InstallSectionMethods(b, ctx, UpdateContentHeight)
         AddSectionLayoutEntry(self, section, height or 78)
         return section
     end
-    function b:GlobalStyleHeader(title, subtitle, height)
-        return W.GlobalStyleHeader(ctx, self, title, subtitle, height)
-    end
     --- Auto-height: derives a section's height from its content cursor instead of a
     --- hand-declared constant. Call after the section content is built. Works for
     --- plain b:Section frames and collapsible bodies. Only acts when the content

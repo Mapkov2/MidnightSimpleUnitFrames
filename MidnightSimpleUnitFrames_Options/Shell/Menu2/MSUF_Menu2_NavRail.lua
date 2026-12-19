@@ -839,9 +839,6 @@ function M.FitNavRail(windowW)
     M.ApplyNavRailWidth(navW)
     return navW
 end
-function M.GetNavRailWidth()
-    return navW
-end
 -- The rail's menu button. A choice that matches what this window width does on its own goes back to "auto",
 -- so a later resize folds or opens the rail again.
 function M.ToggleNavRail()

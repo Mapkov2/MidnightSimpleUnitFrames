@@ -334,17 +334,6 @@ local function CreatePreviewAnimationButton(box)
     box.RefreshAnimationButton = RefreshPreviewAnimationButton
     RefreshPreviewAnimationButton(box)
 end
-local function ApplyUnitPinnedPresentation(box, pinned, opts, sideW)
-    if not box then return end
-    local T = MenuTheme()
-    local colors = (T and T.colors) or {}
-    local shade, line = M2.PreviewHelpers.EnsurePinnedHeader(box)
-    if M2.PreviewSelectionBar then M2.PreviewSelectionBar.SetShown(box, true) end
-    if box.ApplyDockedPreviewLayout then box:ApplyDockedPreviewLayout(12) end
-    if box.footer then box.footer:SetShown(not pinned) end
-    M2.PreviewHelpers.PaintPinnedHeader(shade, line, colors, pinned)
-    UpdateHandleHint(box, box._selectedHandle)
-end
 --- Compact inline presentation: the preview shrinks to a reference strip, the
 --- canvas takes the full box width, and the docked layer sidebar becomes a
 --- popover behind a "Preview Layers" button. The docked sidebar has a fixed content
@@ -394,12 +383,8 @@ local function ApplyUnitCompactPresentation(box, compact, sideW)
         if M2.PreviewSelectionBar then M2.PreviewSelectionBar.SetShown(box, false) end
         if sidebar and canvas then
             sidebar:ClearAllPoints()
-            local layersBtn = EnsureUnitLayersButton(box)
-            if layersBtn and box._msuf2CompactHeader then
-                sidebar:SetPoint("TOPRIGHT", layersBtn, "BOTTOMRIGHT", 0, -6)
-            else
-                sidebar:SetPoint("TOPLEFT", box, "TOPLEFT", 12, -28)
-            end
+            EnsureUnitLayersButton(box)
+            sidebar:SetPoint("TOPLEFT", box, "TOPLEFT", 12, -28)
             -- The chips keep their flow inside the popover; it is sized to a
             -- readable column rather than the full box width, and the rail
             -- caption is redundant behind a button already labelled "Preview Layers".
@@ -446,6 +431,6 @@ M2.Assign(Chrome, {
     SyncUnitPreviewLiveState = SyncUnitPreviewLiveState, ReleaseUnitPreviewLiveState = ReleaseUnitPreviewLiveState,
     StartPreviewAnimationDriver = StartPreviewAnimationDriver,
     CreatePreviewAnimationButton = CreatePreviewAnimationButton,
-    ApplyUnitPinnedPresentation = ApplyUnitPinnedPresentation, SetUnitCanvasToolsShown = SetUnitCanvasToolsShown,
+    SetUnitCanvasToolsShown = SetUnitCanvasToolsShown,
     LayoutUnitHeaderControls = LayoutUnitHeaderControls, ApplyUnitCompactPresentation = ApplyUnitCompactPresentation,
 })
