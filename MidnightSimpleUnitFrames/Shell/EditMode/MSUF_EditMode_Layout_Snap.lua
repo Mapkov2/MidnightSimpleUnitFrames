@@ -171,7 +171,8 @@ Snap.GetFrameEdgesUI = GetFrameEdgesUI
 --- cx, cy = center of dragged mover (screen space)
 --- hw, hh = half width/height of dragged mover
 --- dragKey = registry key of dragged element (excluded from targets)
-function Snap.Apply(cx, cy, hw, hh, dragKey)
+--- moving = optional set of keys that move with it (excluded too)
+function Snap.Apply(cx, cy, hw, hh, dragKey, moving)
     if not Snap.IsEnabled() then return cx, cy end
 
     ClearActiveGuides(false)
@@ -220,7 +221,7 @@ function Snap.Apply(cx, cy, hw, hh, dragKey)
 
     --- Check all other movers
     for key, mover in pairs(movers) do
-        if key ~= dragKey and mover:IsShown() then
+        if key ~= dragKey and not (moving and moving[key]) and mover:IsShown() then
             local tL, tCX, tR, tB, tCY, tT = GetFrameEdgesUI(mover)
 
             --- 3?3 X edge pairs

@@ -762,6 +762,71 @@ do
         sample:GetScript("OnMouseUp")(sample, "LeftButton")
         EM2.Undo.CommitChange = commit
         Check(commits == 0 and EM2.Undo.CanRedo(), "reused raid member committed a stale history transaction")
+
+        -- Held Stop(true) while dragging a riding group-frame lead must commit its opened group history transaction.
+        do
+            local pCfg = assert(EM2.Registry.Get("gf_priority"))
+            local priority = GF.GetPriorityConf()
+            local savedPrio = {}
+            for k, v in pairs(priority) do savedPrio[k] = v end
+            local playerName = core.UF.FrameName("player")
+            local oldPlayerGlobal = env[playerName]
+            env[playerName] = core.UF.frames.player
+            priority.enabled, priority.anchorMode = true, GF.PRIORITY_ANCHOR_MODES.FREE
+            priority.anchorToFrame = playerName
+            Public("MSUF_GF_EM2_ShowPreview")()
+            world.widgets:RunTimers()
+            local pBar = assert(pCfg.getFrame())
+            NativeGeometry(pBar)
+            if pBar._msufGFLogicalAnchor then NativeGeometry(pBar._msufGFLogicalAnchor) end
+            EM2.Movers.SyncKey("gf_priority")
+            local pHandle = assert(EM2.Movers.Get("gf_priority"))
+            NativeGeometry(pHandle)
+            local uMover = EM2.Movers.Get("player")
+            EM2.Movers.ClearGroup()
+            local function ClickMover(m)
+                cursorX, cursorY = Physical(m)
+                mouseDown = true
+                m:GetScript("OnMouseDown")(m, "LeftButton")
+                mouseDown = false
+                m:GetScript("OnMouseUp")(m, "LeftButton")
+                m:GetScript("OnClick")(m, "LeftButton")
+            end
+            env.IsShiftKeyDown = function() return false end
+            ClickMover(uMover)
+            env.IsShiftKeyDown = function() return true end
+            ClickMover(pHandle)
+            env.IsShiftKeyDown = function() return false end
+            Check(EM2.Movers.GroupCount() == 2, "Stop(true) riding test did not form a 2-member group")
+            local begins, oldBegin = 0, EM2.Undo.BeginChange
+            EM2.Undo.BeginChange = function(...) begins = begins + 1 return oldBegin(...) end
+            commits = 0
+            EM2.Undo.CommitChange = function() commits = commits + 1 return commit() end
+            cursorX, cursorY = Physical(pBar)
+            mouseDown = true
+            pBar:GetScript("OnMouseDown")(pBar, "LeftButton")
+            local oldOffsetX = priority.offsetX
+            cursorX = cursorX + 40
+            ticker:GetScript("OnUpdate")(ticker, .016)
+            Check(priority.offsetX == oldOffsetX, "riding group-frame lead moved its own offsetX instead of riding")
+            EM2.Ticker.Stop(true)
+            EM2.Undo.BeginChange, EM2.Undo.CommitChange = oldBegin, commit
+            Check(begins == 1 and commits == 1, "Stop(true) leaked a riding group-frame lead's history transaction (" .. begins .. "/" .. commits .. ")")
+            EM2.Ticker.Start()
+            mouseDown = false
+            pBar:GetScript("OnMouseUp")(pBar, "LeftButton")
+            EM2.Movers.ClearGroup()
+            env[playerName] = oldPlayerGlobal
+            for k in pairs(priority) do priority[k] = nil end
+            for k, v in pairs(savedPrio) do priority[k] = v end
+            Public("MSUF_GF_EM2_ShowPreview")()
+            world.widgets:RunTimers()
+            EM2.Movers.SyncKey("gf_raid")
+            if EM2.Undo.CanUndo() then EM2.Undo.DoUndo() end
+            world.widgets:RunTimers()
+            EM2.Popups.CloseAll()
+            mouseDown = true
+        end
     end
 
     Public("MSUF_EM2_ShowGFPopup")("raid")
@@ -1150,6 +1215,166 @@ do
     Check(state.x == 9 and state.y == 120, "generic Suite mover: typed X target changed")
     EM2.ExternalPopup.Close()
 
+end
+
+-- Shift-click group: a drag of any member moves every member by its delta as one
+-- undo step, the arrows move them all, a member anchored to another rides along,
+-- and a plain click, a click on empty space or Escape drops the group.
+do
+    local shift = false
+    env.IsShiftKeyDown = function() return shift end
+    env.IsControlKeyDown, env.IsAltKeyDown = function() return false end, function() return false end
+    env.GetCurrentKeyBoardFocus = function() return nil end
+    core.ExportPublic("MSUF_EM2_ActiveAuraGroup", nil)
+    ui:SetScale(1)
+    db.general.UIScale, db.general.msufUiScale, db.general.editModeSnapEnabled = { Enabled = false, Scale = 1 }, 1, false
+    for key, x in pairs({ player = -300, target = 200 }) do
+        local settings = db[key]
+        core.UF.frames[key]:SetScale(1)
+        settings.point, settings.relativePoint, settings.anchorToUnitframe = "CENTER", "CENTER", "GLOBAL"
+        settings.anchorFrameName, settings.screenPositionMode, settings.offsetX, settings.offsetY = nil, nil, x, -100
+        core.UF.Config.RefreshUnit(key)
+        core.UF.Factory.ForceReanchor(key)
+        EM2.Movers.SyncKey(key)
+    end
+    -- A Suite-style element whose position is an offset from the player frame.
+    local player, playerConf, targetConf = core.UF.frames.player, db.player, db.target
+    local rider, riderAt = env.CreateFrame("Frame", nil, ui), { x = 0, y = 60 }
+    NativeGeometry(rider)
+    rider:SetSize(80, 20)
+    local function PlaceRider(x, y)
+        rider:ClearAllPoints()
+        rider:SetPoint("CENTER", player, "CENTER", x, y)
+    end
+    PlaceRider(riderAt.x, riderAt.y)
+    assert(core.EditModeAPI.RegisterElement("GroupTest", {
+        id = "rider", label = "Group rider", getFrame = function() return rider end,
+        captureState = function() return { x = riderAt.x, y = riderAt.y } end,
+        restoreState = function(saved)
+            riderAt.x, riderAt.y = saved.x, saved.y
+            PlaceRider(saved.x, saved.y)
+            return true
+        end,
+        movePosition = function(request)
+            local x, y = request.state.x + request.deltaX, request.state.y + request.deltaY
+            PlaceRider(x, y)
+            if request.phase == "commit" then riderAt.x, riderAt.y = x, y end
+            return true
+        end,
+    }))
+    local riderKey = "external:grouptest:rider"
+    EM2.Movers.SyncAll()
+    NativeGeometry(assert(EM2.Movers.Get(riderKey), "group rider mover missing"))
+    Check(EM2.HUD.IsShown(), "group: the toolbar is not shown")
+    local function Mover(key) return EM2.Movers.Get(key) end
+    local function Press(key, dx, dy)
+        local m = Mover(key)
+        world.widgets:AdvanceTime(1)
+        cursorX, cursorY = Physical(m)
+        mouseDown = true
+        m:GetScript("OnMouseDown")(m, "LeftButton")
+        if dx then
+            cursorX, cursorY = cursorX + dx, cursorY + dy
+            ticker:GetScript("OnUpdate")(ticker, .016)
+        end
+        mouseDown = false
+        m:GetScript("OnMouseUp")(m, "LeftButton")
+        m:GetScript("OnClick")(m, "LeftButton")
+        world.widgets:RunTimers()
+        EM2.Popups.CloseAll()
+    end
+    local function Named(name)
+        for _, widget in ipairs(world.widgets.frames) do
+            if widget.frameName == name then return widget end
+        end
+    end
+    local function HintShown(text)
+        for _, region in ipairs({ Named("MSUF_EM2_HUD_Row2"):GetRegions() }) do
+            if region.GetText and region:GetText() == text then return true end
+        end
+        return false
+    end
+    local function Selected(key) return Mover(key)._brd:GetFrameLevel() == 511 end
+    local shiftHint = "Shift-click to select multiple frames, then drag them together."
+
+    Press("player")
+    Check(EM2.State.GetUnitKey() == "player" and EM2.Movers.GroupCount() == 0, "group: plain click did not select alone")
+    Check(HintShown(shiftHint), "group: the permanent multi-select hint is missing")
+    shift = true
+    Press("target")
+    Press(riderKey)
+    Check(EM2.Movers.GroupCount() == 3 and EM2.Movers.GroupOf("player") == EM2.Movers.GroupOf(riderKey),
+        "group: Shift-click did not add the frames: " .. EM2.Movers.GroupCount())
+    Check(EM2.State.GetUnitKey() == riderKey, "group: the last Shift-click is not the lead")
+    Check(Selected("player") and Selected("target") and Selected(riderKey), "group: a member lacks the selected look")
+    Check(HintShown("3 selected. Drag or use arrows to move them all, Esc clears."), "group: the hint lacks the count")
+    shift = false
+
+    -- Drag a member that is not the lead.
+    local history = core.History
+    local depth = history.GetHistoryState().undoCount
+    local px, py = Physical(player)
+    local tx, ty = Physical(core.UF.frames.target)
+    local rx, ry = Physical(rider)
+    local playerX, targetX = playerConf.offsetX, targetConf.offsetX
+    Press("player", 40, 20)
+    local nx, ny = Physical(core.UF.frames.target)
+    Check(Near(nx, tx + 40) and Near(ny, ty + 20), "group: the other unit frame did not follow the drag")
+    local mx, my = Physical(player)
+    Check(Near(mx, px + 40) and Near(my, py + 20), "group: the dragged frame did not move")
+    local ax, ay = Physical(rider)
+    Check(Near(ax, rx + 40) and Near(ay, ry + 20) and riderAt.x == 0 and riderAt.y == 60,
+        "group: the anchored member moved twice or lost its offset: " .. riderAt.x .. "," .. riderAt.y)
+    Check(playerConf.offsetX == playerX + 40 and targetConf.offsetX == targetX + 40 and targetConf.offsetY == -80,
+        "group: the drag did not save every member")
+    Check(history.GetHistoryState().undoCount == depth + 1, "group: the drag was not one undo step")
+    Check(EM2.Movers.GroupCount() == 3 and EM2.State.GetUnitKey() == "player", "group: the drag dropped the group or kept the old lead")
+    Check(EM2.Undo.DoUndo() and playerConf.offsetX == playerX and targetConf.offsetX == targetX and riderAt.x == 0,
+        "group: one undo did not restore every member")
+    Check(EM2.Undo.DoRedo() and playerConf.offsetX == playerX + 40 and targetConf.offsetX == targetX + 40,
+        "group: redo did not move every member again")
+
+    -- The arrows move the group, as one undo step.
+    depth = history.GetHistoryState().undoCount
+    Check(EM2.Nudge.By(1, 0), "group: nudge refused")
+    world.widgets:RunTimers()
+    Check(playerConf.offsetX == playerX + 41 and targetConf.offsetX == targetX + 41 and riderAt.x == 0,
+        "group: the arrows did not move every member once")
+    Check(history.GetHistoryState().undoCount == depth + 1, "group: the nudge was not one undo step")
+    Check(EM2.Undo.DoUndo() and playerConf.offsetX == playerX + 40 and targetConf.offsetX == targetX + 40,
+        "group: nudge undo did not restore every member")
+
+    -- A plain click drops the group and selects that frame alone.
+    Press("target")
+    Check(EM2.Movers.GroupCount() == 0 and EM2.State.GetUnitKey() == "target", "group: plain click kept the group")
+    Check(Selected("target") and not Selected("player") and not Selected(riderKey), "group: a dropped member kept the selected look")
+    -- Shift-clicking a member again takes it out; one left is no group.
+    shift = true
+    Press("player")
+    Check(EM2.Movers.GroupCount() == 2, "group: Shift-click after a plain click did not start a group")
+    Press("player")
+    Check(EM2.Movers.GroupCount() == 0 and EM2.State.GetUnitKey() == "target" and not Selected("player"),
+        "group: Shift-clicking a member did not take it out")
+    -- A click on empty space drops the group; a click on a frame does not.
+    Press("player")
+    env.GetMouseFoci = function() return { Mover("target") } end
+    world.widgets:FireEvent("GLOBAL_MOUSE_DOWN", "LeftButton")
+    Check(EM2.Movers.GroupCount() == 2, "group: a click on a frame dropped the group")
+    env.GetMouseFoci = function() return { env.WorldFrame } end
+    world.widgets:FireEvent("GLOBAL_MOUSE_DOWN", "LeftButton")
+    Check(EM2.Movers.GroupCount() == 0, "group: a click on empty space kept the group")
+    -- Escape drops the group first and leaves Edit Mode only on the next press.
+    Press("target")
+    Check(EM2.Movers.GroupCount() == 2, "group: Shift-click after empty-space drop did not rebuild the group")
+    local hud = Named("MSUF_EM2_HUD")
+    local prevFocus = env.GetCurrentKeyBoardFocus
+    env.GetCurrentKeyBoardFocus = function() return nil end
+    hud:GetScript("OnKeyDown")(hud, "ESCAPE")
+    Check(EM2.Movers.GroupCount() == 0 and EM2.State.IsActive(), "group: Escape did not drop the group alone")
+    hud:GetScript("OnKeyDown")(hud, "ESCAPE")
+    env.GetCurrentKeyBoardFocus = prevFocus
+    Check(not EM2.State.IsActive(), "group: second Escape did not leave Edit Mode")
+    shift = false
 end
 assert(#failures==0,"unitframe_editmode_movement_smoke failed:\n"..table.concat(failures,"\n"))
 print("unitframe_editmode_movement_smoke: PASS ("..checks.." checks)")

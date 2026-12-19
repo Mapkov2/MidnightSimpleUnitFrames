@@ -350,6 +350,8 @@ local function NudgeTarget(dx, dy, exactDelta)
 
     local selectedKey = EM2.State.GetUnitKey and EM2.State.GetUnitKey() or nil
     local selectedCfg = selectedKey and EM2.Registry and EM2.Registry.Get(selectedKey) or nil
+    local members = EM2.Movers.GroupOf(selectedKey)
+    if members and not GetPreviewNudgeTarget() then return EM2.Ticker.NudgeGroup(selectedKey, members, ndx, ndy) end
     if selectedCfg and selectedCfg.externalPublicElement == true then
         local external = EM2.ExternalElements
         return external and type(external.Nudge) == "function"

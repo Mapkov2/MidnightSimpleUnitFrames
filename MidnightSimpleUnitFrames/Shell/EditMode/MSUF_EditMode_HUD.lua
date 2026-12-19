@@ -134,12 +134,12 @@ local function ApplyDockLayout(skipControls)
         cancelAllBtn:SetSize(58, 28)
         cancelAllBtn:SetPoint("BOTTOM", exitBtn, "TOP", 0, 4)
 
-        row2Frame:SetSize(320, 34)
+        row2Frame:SetSize(320, 52)
         if dock == "LEFT" then row2Frame:SetPoint("LEFT", hudFrame, "RIGHT", 8, 0)
         else row2Frame:SetPoint("RIGHT", hudFrame, "LEFT", -8, 0) end
         DockUI.inspectorSelection:SetSize(145, 30)
-        DockUI.inspectorSelection:SetPoint("LEFT", row2Frame, "LEFT", 4, 0)
-        hintFS:SetPoint("RIGHT", row2Frame, "RIGHT", -12, 0)
+        DockUI.inspectorSelection:SetPoint("LEFT", row2Frame, "LEFT", 4, 9)
+        hintFS:SetPoint("RIGHT", row2Frame, "RIGHT", -12, 9)
         hintFS:SetWidth(145)
     else
         DockUI.inspectorCompact = false
@@ -202,12 +202,12 @@ local function ApplyDockLayout(skipControls)
         DockUI.primaryContainer:SetPoint("LEFT", DockUI.historyContainer, "RIGHT", 8, 0)
 
         local inspectorWidth = min(800, max(240, dockWidth - 80))
-        row2Frame:SetSize(inspectorWidth, DockUI.inspectorH)
+        row2Frame:SetSize(inspectorWidth, DockUI.inspectorH + 18)
         if dock == "BOTTOM" then row2Frame:SetPoint("BOTTOM", hudFrame, "TOP", 0, 4)
         else row2Frame:SetPoint("TOP", hudFrame, "BOTTOM", 0, -4) end
         DockUI.inspectorSelection:SetSize(DockUI.inspectorLabelW, BTN_H)
-        DockUI.inspectorSelection:SetPoint("LEFT", row2Frame, "LEFT", 4, 0)
-        hintFS:SetPoint("RIGHT", row2Frame, "RIGHT", -16, 0)
+        DockUI.inspectorSelection:SetPoint("LEFT", row2Frame, "LEFT", 4, 9)
+        hintFS:SetPoint("RIGHT", row2Frame, "RIGHT", -16, 9)
         hintFS:SetWidth(max(140, inspectorWidth - DockUI.inspectorLabelW - 36))
     end
 
@@ -633,7 +633,7 @@ end
 local function BuildInspectorRow()
     --- Compact contextual status capsule.  History lives in the main dock.
     row2Frame = DockUI.PixelLayoutRegion(CreateFrame("Frame", "MSUF_EM2_HUD_Row2", hudFrame, "BackdropTemplate"))
-    row2Frame:SetSize(800, DockUI.inspectorH)
+    row2Frame:SetSize(800, DockUI.inspectorH + 18)
     DockUI.PixelLayoutRegion(row2Frame, "SetBackdrop", { bgFile=W8, edgeFile=W8, edgeSize=1, insets={left=2,right=2,top=2,bottom=2} })
     row2Frame:SetBackdropColor(unpack(TH.r2Bg))
     row2Frame:SetBackdropBorderColor(unpack(TH.edge))
@@ -680,10 +680,18 @@ local function BuildInspectorRow()
     DockUI.inspectorView = view
 
     hintFS = MakeFS(row2Frame, "caption", TH.mutedR, TH.mutedG, TH.mutedB, 0.78)
-    hintFS:SetPoint("RIGHT", row2Frame, "RIGHT", -16, 0)
+    hintFS:SetPoint("RIGHT", row2Frame, "RIGHT", -16, 9)
     hintFS:SetWidth(300)
     hintFS:SetJustifyH("RIGHT")
     hintFS:SetText("")
+
+    local groupHintFS = MakeFS(row2Frame, "caption", TH.textR, TH.textG, TH.textB, 0.96)
+    groupHintFS:SetPoint("BOTTOMLEFT", row2Frame, "BOTTOMLEFT", 10, 4)
+    groupHintFS:SetPoint("BOTTOMRIGHT", row2Frame, "BOTTOMRIGHT", -10, 4)
+    groupHintFS:SetJustifyH("CENTER")
+    groupHintFS:SetWordWrap(false)
+    groupHintFS:SetText(HelpText("Shift-click to select multiple frames, then drag them together."))
+    DockUI.groupHintFS = groupHintFS
 end
 
 local function BuildHistoryRow()
@@ -807,7 +815,7 @@ local function EnsureHUD()
                     local picker = DockUI.framePicker
                     if picker and picker.IsShown and picker:IsShown() then
                         HUD.CloseFramePicker()
-                    elseif EM2.State then
+                    elseif not EM2.Movers.ClearGroup() and EM2.State then
                         EM2.State.Exit("hud_escape")
                     end
                     handled = true

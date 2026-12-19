@@ -661,6 +661,101 @@ local function SetActiveDragFlags(d, active)
     end
 end
 
+--- Shift-click groups (EM2.Movers.GroupOf): the pressed member leads, and every
+--- other member gets a drag of its own that moves by the same screen delta.
+
+--- A frame moves with the regions its points are set relative to; its parent
+--- alone does not move it. An unreadable chain counts as not riding.
+local function RidesOn(region, target, depth)
+    if depth > 10 or not region.GetNumPoints then return false end
+    local forbidden = region.IsForbidden and region:IsForbidden()
+    if issecretvalue and issecretvalue(forbidden) or forbidden == true then return false end
+    local count = region:GetNumPoints()
+    if issecretvalue and issecretvalue(count) then return false end
+    for i = 1, count do
+        local _, relativeTo = region:GetPoint(i)
+        if issecretvalue and issecretvalue(relativeTo) then return false end
+        if relativeTo == target or (relativeTo and RidesOn(relativeTo, target, depth + 1)) then return true end
+    end
+    return false
+end
+
+--- Appends a drag for every member but `lead` to `items`; nil when one cannot
+--- start. A member anchored to another member only rides along: the anchor
+--- moves it, and its own offsets must stay or it would move twice.
+local function MemberDrags(members, lead, items)
+    for key in pairs(members) do
+        local cfg = key ~= lead and EM2.Registry.Get(key)
+        if cfg then
+            if cfg.prepareDrag then cfg.prepareDrag() end
+            local d = Kinds.For(key, cfg):beginDrag(EM2.Movers.Get(key), key, cfg)
+            if not d then return nil end
+            items[#items + 1] = d
+        end
+    end
+    for i = 1, #items do
+        local d, rides = items[i], false
+        for j = 1, #items do
+            rides = rides or j ~= i and RidesOn(d.bar, items[j].bar, 1)
+        end
+        d.rides = rides
+    end
+    return items
+end
+
+--- The allowed delta is the overlap of every member's screen clamp. It always
+--- allows standing still: a member already off screen only cannot go further.
+local function GroupDeltaBounds(items, screenW, screenH)
+    local huge = math.huge
+    local loX, hiX, loY, hiY = -huge, huge, -huge, huge
+    for i = 1, #items do
+        local item = items[i]
+        loX = max(loX, min(item.halfW, screenW - item.halfW) - item.startCX)
+        hiX = min(hiX, max(item.halfW, screenW - item.halfW) - item.startCX)
+        loY = max(loY, min(item.halfH, screenH - item.halfH) - item.startCY)
+        hiY = min(hiY, max(item.halfH, screenH - item.halfH) - item.startCY)
+    end
+    return min(loX, 0), max(hiX, 0), min(loY, 0), max(hiY, 0)
+end
+
+local function AddFollowers(d)
+    local members = EM2.Movers.GroupOf(d.key)
+    local items = members and MemberDrags(members, d.key, { d })
+    if not items then
+        if members then EM2.Movers.ClearGroup() end
+        return
+    end
+    for i = 2, #items do SetActiveDragFlags(items[i], true) end
+    items.loX, items.hiX, items.loY, items.hiY = GroupDeltaBounds(items, d.screenW, d.screenH)
+    items.dx, items.dy, items.keys = 0, 0, members
+    d.members = items
+end
+
+local function MoveFollowers(items, dx, dy, sc, screenH)
+    if dx == items.dx and dy == items.dy then return end
+    items.dx, items.dy = dx, dy
+    for i = 2, #items do
+        local f = items[i]
+        local cx, cy = f.startCX + dx, f.startCY + dy
+        if f.rides or f.strategy:applyDrag(f, cx, cy, sc, "preview", UpdateUnitDragBounds(f, sc)) then
+            f.mover:ClearAllPoints()
+            f.mover:SetPoint("TOPLEFT", UIParent, "TOPLEFT", cx - f.halfW, cy + f.halfH - screenH)
+        end
+    end
+end
+
+--- Hands the other members back to the runtime, saved where the group left them.
+local function FinishFollowers(items, uiScale)
+    if not items then return end
+    local moved = items.dx ~= 0 or items.dy ~= 0
+    for i = 2, #items do
+        local f = items[i]
+        SetActiveDragFlags(f, false)
+        if moved and not f.rides then f.strategy:commit(f, f.startCX + items.dx, f.startCY + items.dy, uiScale) end
+        EM2.Movers.ForgetPosition(f.mover)
+    end
+end
+
 local function ApplyPointerDrag(d, elapsed, final)
     if IsConfigCombatLocked and IsConfigCombatLocked() then return end
 
@@ -676,22 +771,32 @@ local function ApplyPointerDrag(d, elapsed, final)
     local rawCX = (mx + (d.offPX or 0)) / sc
     local rawCY = (my + (d.offPY or 0)) / sc
 
+    local members = d.members
     local snapCX, snapCY = rawCX, rawCY
     if d.snapEnabled and EM2.Snap then
-        local nextCX, nextCY = EM2.Snap.Apply(rawCX, rawCY, d.halfW, d.halfH, d.key)
+        local nextCX, nextCY = EM2.Snap.Apply(rawCX, rawCY, d.halfW, d.halfH, d.key, members and members.keys)
         if type(nextCX) == "number" then snapCX = nextCX end
         if type(nextCY) == "number" then snapCY = nextCY end
     end
 
     local screenW = UIParent:GetWidth() or d.screenW or 0
     local screenH = UIParent:GetHeight() or d.screenH or 0
-    snapCX = ClampCenterAxis(snapCX, d.halfW, screenW)
-    snapCY = ClampCenterAxis(snapCY, d.halfH, screenH)
+    if members then
+        snapCX = d.startCX + max(members.loX, min(members.hiX, snapCX - d.startCX))
+        snapCY = d.startCY + max(members.loY, min(members.hiY, snapCY - d.startCY))
+    else
+        snapCX = ClampCenterAxis(snapCX, d.halfW, screenW)
+        snapCY = ClampCenterAxis(snapCY, d.halfH, screenH)
+    end
 
-    local positioned = d.strategy:applyDrag(d, snapCX, snapCY, sc, "preview", frameScale)
+    local positioned = d.rides or d.strategy:applyDrag(d, snapCX, snapCY, sc, "preview", frameScale)
     --- The mover is only feedback. Never let it outrun the real preview or
     --- leave a detached overlay behind when a protected/runtime move fails.
     if not positioned then return end
+    if d.rides and d.isGroupFrame and not d.groupHistory and d.mover._msufGFEM2DragSourceFrame then
+        d.groupHistory = EM2.Undo.BeginChange("gf", d.groupKind, "Move") == true
+    end
+    if members then MoveFollowers(members, snapCX - d.startCX, snapCY - d.startCY, sc, screenH) end
 
     local moverX = snapCX - d.halfW
     local moverY = snapCY + d.halfH - screenH
@@ -1160,10 +1265,45 @@ function Ticker.SetExternalPosition(key, axis, value, relative)
     return applied == true
 end
 
+--- The arrow keys move a Shift-click group by one screen step. Like a single
+--- nudge, a burst of steps is one debounced history entry, named for the lead.
+--- Every member previews before any commits, so each commit reads its anchor
+--- where the group put it.
+function Ticker.NudgeGroup(lead, members, dx, dy)
+    if IsConfigCombatLocked() or activeDrag then return false end
+    for key in pairs(members) do EM2.Movers.SyncKey(key) end
+    local items = MemberDrags(members, nil, {})
+    if not items then
+        EM2.Movers.ClearGroup()
+        return false
+    end
+    local cfg = EM2.Registry.Get(lead)
+    local loX, hiX, loY, hiY = GroupDeltaBounds(items, items[1].screenW, items[1].screenH)
+    dx, dy = max(loX, min(hiX, dx)), max(loY, min(hiY, dy))
+    if dx == 0 and dy == 0 then return false end
+    local category, historyKey = Kinds.For(lead, cfg):history(lead, cfg)
+    EM2.Undo.BeforeChange(category, historyKey, true)
+    for i = 1, #items do
+        local d = items[i]
+        if not d.rides then
+            SetActiveDragFlags(d, true)
+            d.strategy:applyDrag(d, d.startCX + dx, d.startCY + dy, d.uiScale, "preview")
+            SetActiveDragFlags(d, false)
+        end
+    end
+    for i = 1, #items do
+        local d = items[i]
+        if not d.rides then d.strategy:commit(d, d.startCX + dx, d.startCY + dy, d.uiScale) end
+    end
+    Ticker.RequestIdleSync()
+    return true
+end
+
 function Ticker.BeginDrag(mover, key, cfg)
     if not tickerActive or activeDrag or not tickerFrame then return false end
     local drag = Kinds.For(key, cfg):beginDrag(mover, key, cfg)
     if not drag then return false end
+    AddFollowers(drag)
     activeDrag = drag
     SetActiveDragFlags(drag, true)
     Driver.Attach(tickerFrame, OnUpdate)
@@ -1219,6 +1359,7 @@ function Ticker.EndDrag(sampleCursor)
     if EM2.Snap and EM2.Snap.HideGuides then EM2.Snap.HideGuides() end
 
     if not d.cursorMoved then
+        FinishFollowers(d.members)
         if tickerFrame then Driver.Detach(tickerFrame) end
         ScheduleDirtyFlush(0)
         return false
@@ -1240,8 +1381,9 @@ function Ticker.EndDrag(sampleCursor)
         or d.unitPositionChanged == true
 
     if moved then
-        moved = d.strategy:commit(d, cx, cy, uiScale) ~= false
+        moved = d.rides or d.strategy:commit(d, cx, cy, uiScale) ~= false
     end
+    FinishFollowers(d.members, uiScale)
     if d.groupHistory then EM2.Undo.CommitChange() end
 
     if tickerFrame then
@@ -1291,7 +1433,8 @@ end
 local function CommitHeldDragOnStop(d)
     -- The combat exit owns its own deferred history finalization.
     if d and d.groupHistory and not IsConfigCombatLocked() then EM2.Undo.CommitChange() end
-    if d and d.unitPositionChanged then
+    if not d or d.rides then return end
+    if d.unitPositionChanged then
         local _, cx, _, _, cy = GetFrameEdgesUI(d.mover)
         if cx and cy and not IsConfigCombatLocked() then
             CommitUnitDragPosition(d, cx, cy, UIParent:GetEffectiveScale())
@@ -1316,8 +1459,12 @@ end
 function Ticker.Stop(commitHeldDrag)
     tickerActive = false
     if activeDrag then
-        if commitHeldDrag == true then CommitHeldDragOnStop(activeDrag) end
-        SetActiveDragFlags(activeDrag, false)
+        -- The lead goes last: it owns the group frame's history entry.
+        local items = activeDrag.members or { activeDrag }
+        for i = #items, 1, -1 do
+            if commitHeldDrag == true then CommitHeldDragOnStop(items[i]) end
+            SetActiveDragFlags(items[i], false)
+        end
     end
     activeDrag = nil
     idleMoverDirty = false

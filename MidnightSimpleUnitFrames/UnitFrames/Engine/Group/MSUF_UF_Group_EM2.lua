@@ -737,6 +737,20 @@ local function RefreshGFPositionUI(kind)
   if EM2.HUD and EM2.HUD.RefreshUnitSelector then EM2.HUD.RefreshUnitSelector() end
 end
 
+-- Dragging writes bounds-relative offsets, so a still-legacy conf must be
+-- converted before the first drag tick stamps GRID_BOUNDS_V2 onto legacy
+-- numbers and locks EnsureStableGridPosition out for good. Ahead of the undo
+-- snapshot on purpose: the conversion is a lossless representation change,
+-- not a user edit, and undo must restore a self-consistent conf. A Shift-click
+-- group's ticker runs it for the members it drags along (prepareDrag).
+local function PrepareGroupDrag(kind)
+  local dragConf = GetConf(kind)
+  local dragGF = GF()
+  if dragConf and dragGF and type(dragGF.EnsureStableGridPosition) == "function" then
+    dragGF.EnsureStableGridPosition(kind, GetPositionCount(kind), dragConf)
+  end
+end
+
 --- Drag writes are blocked by combat lock rules and saved at drag end so mouse
 --- movement does not spam profile writes.
 local function BeginGroupDrag(frame, kind, source)
@@ -748,18 +762,8 @@ local function BeginGroupDrag(frame, kind, source)
   if frame._msufGFEM2Dragging then return true end
   if BlockConfigLocked() then return end
   EM2.QuickPopup.CommitFocusedEdits()
-  -- Dragging writes bounds-relative offsets, so a still-legacy conf must be
-  -- converted before the first drag tick stamps GRID_BOUNDS_V2 onto legacy
-  -- numbers and locks EnsureStableGridPosition out for good. Ahead of the undo
-  -- snapshot on purpose: the conversion is a lossless representation change,
-  -- not a user edit, and undo must restore a self-consistent conf.
-  if kind ~= "priority" then
-    local dragConf = GetConf(kind)
-    local dragGF = GF()
-    if dragConf and dragGF and type(dragGF.EnsureStableGridPosition) == "function" then
-      dragGF.EnsureStableGridPosition(kind, GetPositionCount(kind), dragConf)
-    end
-  end
+  if kind ~= "priority" then PrepareGroupDrag(kind) end
+  EM2.Movers.GroupPress(key)
   if EM2.Focus and EM2.Focus.SetSelection then
     EM2.Focus.SetSelection(key, kind == "priority" and "placement" or nil, nil, { source = source or "group-drag" })
   end
@@ -802,6 +806,7 @@ local function ClickGroupFrame(frame, kind, button, source)
   kind = NormalizeKind(kind)
   local key = kind and KIND_TO_KEY[kind]
   if not key then return end
+  if button == "LeftButton" and EM2.Movers.GroupClick(key) then return end
   local picker, movers = EM2.OverlapPicker, EM2.Movers
   if picker and movers and picker.TryOpen(movers.Get(key), frame, function(anchor)
     OpenGroupFramePopup(anchor, kind, key, source)
@@ -1161,6 +1166,7 @@ local function RegisterGF()
       peekFrame = function() return _containers[regKind] end,
       inspectAt = function(x, y) return InspectGroupAt(regKind, x, y) end,
       getConf   = function() return GetConf(regKind) end,
+      prepareDrag = function() PrepareGroupDrag(regKind) end,
       isEnabled = function() return KindEnabled(regKind) end,
       onEnter   = EnterEditMode,
       onExit    = ExitEditMode,

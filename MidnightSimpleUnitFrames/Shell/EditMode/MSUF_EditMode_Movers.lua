@@ -342,6 +342,92 @@ local function SelectDraggedMover(key, cfg)
     end
 end
 
+--- Shift-click group: every member shows the selected look, the selection is
+--- its lead (what the toolbar shows), and the drag ticker and the arrow keys
+--- move all members together (Ticker.BeginDrag, Ticker.NudgeGroup).
+local group, groupSize, pressLead, joinedOnPress, groupEvents = nil, 0, nil, nil, nil
+
+--- Aura groups and gameplay frames run their own drags, so they stay single.
+local function Groupable(key)
+    local mover, cfg = movers[key], EM2.Registry.Get(key)
+    return mover and cfg and mover:IsShown() and not IsConfigCombatLocked()
+        and not (cfg.canMove and not cfg.canMove()) and MSUF.EditModeKinds.For(key, cfg).build ~= nil or false
+end
+Movers.Groupable = Groupable
+
+local function Repaint(key)
+    local mover = movers[key]
+    if mover and mover:IsShown() then mover:UpdateLabelVisibility() end
+end
+
+local function DropGroup()
+    local members = group
+    group, groupSize, joinedOnPress = nil, 0, nil
+    groupEvents:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+    for key in pairs(members) do Repaint(key) end
+end
+
+function Movers.ClearGroup()
+    if not group then return false end
+    DropGroup()
+    EM2.HUD.RefreshControls()
+    return true
+end
+
+--- Only a click on empty space drops the group; the toolbar, menus and movers keep it.
+local function OnGroupEvent(_, _, arg)
+    if arg ~= "LeftButton" then return end
+    local focus
+    if GetMouseFoci then focus = GetMouseFoci()[1] else focus = GetMouseFocus() end
+    if not focus or focus == WorldFrame then Movers.ClearGroup() end
+end
+
+--- A Shift press adds the pressed mover, starting the group from the current
+--- selection; the click that ends this press must not take it out again.
+local function GroupPress(key)
+    joinedOnPress = nil
+    if IsShiftKeyDown() ~= true or not Groupable(key) then return end
+    pressLead = selectionKey
+    if (group and group[key]) or not pressLead or pressLead == key or not Groupable(pressLead) then return end
+    if not group then
+        groupEvents:RegisterEvent("GLOBAL_MOUSE_DOWN")
+        group, groupSize = { [pressLead] = true }, 1
+    end
+    group[key], groupSize, joinedOnPress = true, groupSize + 1, key
+    -- An open popup edits one frame; the group has no popup.
+    EM2.Popups.CloseAll()
+end
+Movers.GroupPress = GroupPress
+
+--- A plain left click drops the group and then selects as usual; a Shift
+--- click on a member takes it out again. True when the click is used up.
+local function GroupClick(key)
+    if not group then return false end
+    if IsShiftKeyDown() ~= true then
+        DropGroup()
+        return false
+    end
+    if joinedOnPress == key then
+        joinedOnPress = nil
+        return true
+    end
+    if not group[key] then return false end
+    group[key], groupSize = nil, groupSize - 1
+    -- The press selected the clicked member; the lead goes back to the one before.
+    local lead = group[pressLead] and pressLead or next(group)
+    if groupSize < 2 then DropGroup() end
+    EM2.State.SetUnitKey(lead)
+    EM2.Focus.SetSelection(lead, nil, nil, { source = "mover" })
+    Repaint(key)
+    return true
+end
+Movers.GroupClick = GroupClick
+
+function Movers.GroupOf(key) return group and group[key] and group or nil end
+function Movers.GroupCount() return groupSize end
+--- A member the drag ticker moved directly is re-placed on its frame by the next sync.
+function Movers.ForgetPosition(mover) moverGeom[mover] = nil end
+
 local function ConfigureMoverVisuals(mover, key, cfg, th)
     local coordFS = PixelLayoutLeaf(mover:CreateFontString(nil, "OVERLAY"))
     coordFS:SetFont(FONT, FontSize("micro"), "OUTLINE")
@@ -390,7 +476,7 @@ local function ConfigureMoverVisuals(mover, key, cfg, th)
             local sample = frame and frame._msufPreviewAnimUnitRestore
             above = showLabel and sample and sample.editLabel ~= nil or false
         end
-        local selected = key == selectionKey and not self._dragging
+        local selected = (key == selectionKey or group ~= nil and group[key] == true) and not self._dragging
         local faint = previewMode and cfg.externalPublicElement and not selected and not self._dragging
         local cached = moverVisualState[self]
         if cached and cached.text == labelText and cached.showLabel == showLabel and cached.visibleBox == visibleBox
@@ -486,6 +572,7 @@ local function CreateMover(key, cfg, deferSync)
         if cfg.canMove and not cfg.canMove() then return end
         EM2.QuickPopup.CommitFocusedEdits()
         ClearPreviewNudgeTarget()
+        GroupPress(key)
         local externalHistoryStarted = false
         if cfg.externalPublicElement == true then
             if UndoBeginMove("external", key) ~= true then
@@ -610,6 +697,7 @@ local function CreateMover(key, cfg, deferSync)
             return
         end
         if button ~= "LeftButton" and button ~= "RightButton" then return end
+        if button == "LeftButton" and GroupClick(key) then return end
         if button == "RightButton" and InspectMover(key, cfg) then return end
         if picker and picker.TryOpen(self) then return end
         OpenMoverPopup(self)
@@ -669,6 +757,7 @@ end
 local function SyncRegisteredMovers(reg)
     local selected = onlySelection and selectionKey and reg[selectionKey]
     local focus = selected and (not selected.isEnabled or selected.isEnabled() ~= false) and selected.getFrame and selected.getFrame()
+    local memberHidden = false
     for k, c in pairs(reg) do
         local enabled = (not focus or k == selectionKey) and (not c.isEnabled or c.isEnabled() ~= false)
         local f = enabled and c.getFrame and c.getFrame()
@@ -681,6 +770,7 @@ local function SyncRegisteredMovers(reg)
                 m:UpdateLabelVisibility(f)
             else
                 if m:IsShown() then m:Hide() end
+                memberHidden = memberHidden or group ~= nil and group[k] == true
                 local regions = m._msufSupplementalRegions
                 if regions then
                     for _, region in ipairs(regions) do region:Hide() end
@@ -688,6 +778,8 @@ local function SyncRegisteredMovers(reg)
             end
         end
     end
+    -- A member that cannot be seen cannot move with the others.
+    if memberHidden then Movers.ClearGroup() end
     ShadeAround(focus and movers[selectionKey] or nil)
 end
 
@@ -704,6 +796,8 @@ function Movers.Show()
         moverParent = PixelLayoutRegion(CreateFrame("Frame", "MSUF_EM2_MoverParent", UIParent), true)
         moverParent:SetAllPoints(UIParent)
         moverParent:SetFrameStrata("FULLSCREEN")
+        groupEvents = CreateFrame("Frame")
+        groupEvents:SetScript("OnEvent", OnGroupEvent)
     end
     moverParent:Show()
     local reg = EM2.Registry and EM2.Registry.All()
@@ -714,6 +808,7 @@ end
 
 function Movers.MarkSelection(key)
     if selectionKey == key then return end
+    if group and not group[key] then DropGroup() end
     local previous, current = movers[selectionKey], movers[key]
     selectionKey = key
     if onlySelection then Movers.SyncAll() end
@@ -722,6 +817,7 @@ function Movers.MarkSelection(key)
 end
 
 function Movers.Hide()
+    if group then DropGroup() end
     onlySelection, selectionKey = nil, nil
     ShadeAround(nil)
     if moverParent then
@@ -737,6 +833,7 @@ function Movers.Get(k) return movers[k] end
 function Movers.Remove(key)
     local mover = key and movers[key]
     if not mover then return false end
+    if group and group[key] then Movers.ClearGroup() end
     StopPendingDrag(mover)
     if mover._dragging and type(mover._msufEM2EndDrag) == "function" then
         mover:_msufEM2EndDrag("LeftButton")
