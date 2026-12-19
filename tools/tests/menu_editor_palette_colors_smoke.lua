@@ -361,6 +361,46 @@ do
     unit:SetScope("player")
 end
 
+-- No frame or group catalog has a row for the absorb colors (owner 2026-12-18): the Absorbs, Heal absorbs and Heal prediction
+-- headings of the Health bar carry the dots. The color is the one of All frames; the absorb picker's opacity is the frame's own.
+local ABSORB_SECTIONS = { Absorbs = { "Absorb", "absorbBarOpacity" }, ["Heal absorbs"] = { "Heal absorb", "healAbsorbBarOpacity" },
+    ["Heal prediction"] = { "Heal prediction" } }
+local function AbsorbDots(ui, scope)
+    if not ui.homes then return end
+    assert(ui.scope == scope or ui:SetScope(scope))
+    local key = ui.mod.id == "groupframes" and "gf_" .. scope or scope
+    for name, want in pairs(ABSORB_SECTIONS) do
+        local part, row
+        for _, p in ipairs(ui.parts) do
+            for _, s in ipairs(p.settings or {}) do
+                local section = not row and ui.mod.adapter.IsAvailable(s, scope) and M.UnitEditorHomes.SectionOf(ui.homes, p, s)
+                if section and section.name == name and section.home.key == "Health bar" then part, row = p, s end
+            end
+        end
+        local where = scope .. " > Health bar > " .. name
+        assert(row and ui:Reveal(scope, part.key, row), where .. ": no row to reveal")
+        mw:RunTimers()
+        local dots = assert(ui.headingActions["Health bar//" .. name], where .. ": no color dots")
+        assert(dots:IsVisible() and dots:IsEnabled(), where .. ": the dots are hidden or greyed")
+        local opens, given = M.Widgets.OpenContextColors, nil
+        M.Widgets.OpenContextColors = function(_, _, targets) given = targets end
+        World.FireScript(dots, "OnClick", "LeftButton")
+        M.Widgets.OpenContextColors = opens
+        local target = assert(given and given[1], where .. ": the dots open no color")
+        assert(target.label == want[1] .. " (all frames)" and not given[2], where .. ": the dots open " .. tostring(target.label))
+        target.setRGB(0.25, 0.5, 0.75)
+        local r, g, b = target.getRGB()
+        assert(Near(r, 0.25) and Near(g, 0.5) and Near(b, 0.75), where .. ": the picker did not set the color")
+        if want[2] then
+            local shared = general[want[2]]
+            target.setRGB(r, g, b, 0.4)
+            assert(Near(target.getOpacity(), 0.4) and general[want[2]] == shared and mw.env.MSUF_DB[key][want[2]] ~= nil,
+                where .. ": the picker's opacity did not stay on the frame")
+        end
+    end
+end
+AbsorbDots(unit, "player")
+
 CheckDefaults(Sized(assert(M.EditorPilot.Open("all frames"))))
 local group = Sized(assert(M.GroupEditor.Open("party")))
 -- An off group keeps disabled section dots and explains why.
@@ -497,6 +537,7 @@ picked[outline]:_msuf2CommitColorInteraction()
 mw:RunTimers()
 assert(group.actionButtons[1].action.label == "Reset to default" and group.actionButtons[1]:IsShown(), "no Reset to default after the palette set it")
 end
+if groupHomes then AbsorbDots(group, "party") end
 
 if unit.homes and groupHomes then
     assert(totals.kept > groupWaiting and totals.hidden > groupHidden and totals.gears > groupGears,

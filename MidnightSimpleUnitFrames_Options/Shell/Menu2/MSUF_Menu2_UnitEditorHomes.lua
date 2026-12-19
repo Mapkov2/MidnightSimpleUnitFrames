@@ -1242,6 +1242,38 @@ local function FrameColorDots(ui, home, dots, byId)
     end
     dots[section] = { ui = ui, part = part, title = home.label, sources = { { click = Click, targets = Targets } } }
 end
+-- No frame or group catalog has a color row for the absorb colors (All frames' steps do). The color is the same on every frame
+-- (its label says so), the absorb pickers' opacity is the frame's own: the targets resolve and run in the section rows' bars scope.
+local ABSORB_COLORS = { Absorbs = "bar.absorb", ["Heal absorbs"] = "bar.heal_absorb", ["Heal prediction"] = "bar.heal_prediction" }
+local function AbsorbColorDots(ui, home, dots, byId)
+    if home.key ~= "Health bar" then return end
+    local Specs, scope = M.EditorSpecs, ui.scope
+    for name, ref in pairs(ABSORB_COLORS) do
+        local section = home.byName[name]
+        local rows = section and not dots[section] and byId[section]
+        if rows then
+            local part, invoke = ui.homeRowPart[rows[1]], Specs.Bars.Invoker(Specs.UnitOf(rows[1], Specs.ScopeOf(ui, rows[1])))
+            local function Targets()
+                local targets = {}
+                for i, target in ipairs(invoke(M.ResolveContextColorReferences, ref)) do
+                    local dest = {}
+                    for field, value in pairs(target) do
+                        dest[field] = type(value) == "function" and function(...) return invoke(value, ...) end or value
+                    end
+                    dest.label = target.label .. " (all frames)"
+                    targets[i] = dest
+                end
+                return targets
+            end
+            local function Click(button)
+                if ui.scope ~= scope or ui.homeKey ~= home.key or M.activeKey ~= ui.ctx.key then return end
+                return M.Widgets.OpenContextColors(button, { title = name, historySource = "editor:colors:" .. scope .. ":" .. part.key },
+                    Targets())
+            end
+            dots[section] = { ui = ui, part = part, title = name, sources = { { click = Click, targets = Targets } } }
+        end
+    end
+end
 
 local function SectionDots(ui, home, order, byId, colorsOf, palettes, after)
     local dots, out = {}, { headings = {}, colors = {}, buttons = {}, routes = {}, parts = ui.homeRowPart }
@@ -1260,6 +1292,7 @@ local function SectionDots(ui, home, order, byId, colorsOf, palettes, after)
         end
     end
     if ui.mod.id == "unitframes" then FrameColorDots(ui, home, dots, byId) end
+    AbsorbColorDots(ui, home, dots, byId)
     local status = {}
     for _, item in ipairs(palettes) do
         local part, action = item.part, item.action
