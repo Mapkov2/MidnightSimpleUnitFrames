@@ -366,6 +366,15 @@ function SearchIndexBuild.Advance(deadline)
         job.serial = SEARCH_STATE.dirtySerial
         return false
     end
+    local rank = SEARCH_STATE.rank
+    if not rank or rank.records ~= SEARCH_STATE.records and not Search.Rank.Reattach(rank, SEARCH_STATE.records) then
+        rank = Search.Rank.New(SEARCH_STATE.records, SearchIndexBuild.SCOPE_TIE_ORDER)
+        SEARCH_STATE.rank = rank
+    end
+    if not rank.ready and not Search.Rank.Advance(rank, SearchIndexBuild.Due, deadline) then
+        job.serial = SEARCH_STATE.dirtySerial
+        return false
+    end
     job.serial = SEARCH_STATE.dirtySerial
     SEARCH_STATE.recordsReady = true
     return true
@@ -396,12 +405,14 @@ end
 function SearchIndexBuild.Pump()
     SEARCH_STATE.sliceTask = nil
     SEARCH_STATE.sliceQueued = nil
-    if SearchCombatLocked() or SearchMenuClosed() then CancelSearchBackgroundIndex() return end
+    if SearchMenuClosed() then CancelSearchBackgroundIndex() return end
+    -- Combat pauses the build and the pending search where they are; the menu's combat-end path resumes them
+    -- (Search.ResumeAfterCombat). Nothing of the search runs until then.
+    if SearchCombatLocked() then return end
     local request = SEARCH_STATE.request
     if request and request.refresh then
+        -- The list on screen stays until the new one is ready (the rows still open their places).
         request.refresh = nil
-        M.searchResults = EMPTY_SEARCH_RECORDS
-        if M.activeKey == "search" then Search._Render.ShowSearchPage() end
         RefreshVisibleInput(request)
     end
     local typed = request and request.box and M.searchResultsPending
@@ -436,8 +447,16 @@ function SearchIndexBuild.Pump()
     if M.activeKey == "search" then Search._Render.ShowSearchPage() end
     if callback then callback(request.query) else RefreshVisibleInput(request) end
 end
+--- The menu's combat-end path: a build or search that combat paused goes on.
+function Search.ResumeAfterCombat()
+    if SearchCombatLocked() or SearchMenuClosed() then return end
+    if SEARCH_STATE.request or SEARCH_STATE.indexQueue or SEARCH_STATE.readyCallbacks then SearchIndexBuild.Queue() end
+end
+
 function SearchIndexBuild.Queue()
-    if SEARCH_STATE.sliceQueued then return end
+    -- The menu's scheduler drops a slice that comes due in combat (its task goes inactive): queue a new one.
+    local task = SEARCH_STATE.sliceTask
+    if SEARCH_STATE.sliceQueued and not (task and task.active == false) then return end
     SEARCH_STATE.sliceTask = C_Timer.After(0, SearchIndexBuild.Pump)
     SEARCH_STATE.sliceQueued = SEARCH_STATE.sliceTask and true or nil
 end
@@ -467,6 +486,7 @@ local SCOPE_TIE_ORDER = {
     gf_indicators = 6, gf_priority = 6,
     uf_boss = 7, uf_arena = 8, uf_focustarget = 9, uf_pettarget = 10,
 }
+SearchIndexBuild.SCOPE_TIE_ORDER = SCOPE_TIE_ORDER
 
 local function BetterSearchResult(a, b)
     if a.score ~= b.score then return a.score > b.score end
@@ -580,24 +600,119 @@ local function CurateSearchResults(results, support, normalized, job, deadline)
             if not results[i].exactQueryHit and MatchScore(results[i]) > top then top = MatchScore(results[i]) end
         end
     end
-    local floor, curated, destinations = selection and selection.floor or ResultFloor(top, support), {}, {}
+    local floor, eligible = selection and selection.floor or ResultFloor(top, support), {}
     for i = 1, #results do
         local rec = results[i]
-        if EligibleResult(rec, floor) or (#curated < 6 and rec.kind == "dropdown" and HasChoiceLabel(rec, normalized)) then
-            local target = rec.exactTarget
-            local id = target and target.controlId
-            if id then
-                if id:match("%.group%.copy%.open$") then id = "group.copy.open" end
-                id = table.concat({ id, target.settingKey or "", target.prepareKind or "", target.prepareValue or "" }, "\031")
+        if EligibleResult(rec, floor) or (#eligible < 6 and rec.kind == "dropdown" and HasChoiceLabel(rec, normalized)) then
+            eligible[#eligible + 1] = rec
+        end
+    end
+    return SearchIndexBuild.Collect(eligible)
+end
+
+-- The frame page the player is on: the unit editor names its frame; a fold opens that frame first.
+local function ActiveFramePage()
+    local key = M.activeKey
+    if key ~= "uf_editor" then return key end
+    local entry = M.cache and M.cache.uf_editor
+    local scope = entry and entry.editorUI and entry.editorUI.scope
+    return type(scope) == "string" and "uf_" .. scope or key
+end
+
+--- The result list from ranked rows: one row per destination, the same setting on several frames folded into its
+--- best-ranked row (the frame the player is on leads), at most SEARCH_MAX_RESULTS rows.
+function SearchIndexBuild.Collect(results)
+    local curated, destinations = {}, {}
+    local folds, foldOf, foldAt = nil, nil, nil
+    local here = ActiveFramePage()
+    for i = 1, #results do
+        local rec = results[i]
+        local target = rec.exactTarget
+        local id, same = target and target.controlId, nil
+        if id then
+            if id:match("%.group%.copy%.open$") then id = "group.copy.open" end
+            id = table.concat({ id, target.settingKey or "", target.prepareKind or "", target.prepareValue or "" }, "\031")
+            -- Two controls of one page that write the same setting in the same view are one result.
+            if target.settingKey then
+                same = table.concat({ tostring(rec.key), target.settingKey, tostring(rec.kind), tostring(target.prepareKind),
+                    tostring(target.prepareValue) }, "\031")
             end
-            if not id or not destinations[id] then
-                if id then destinations[id] = true end
+        else
+            -- Rows without a control id that read the same (page, place, name, kind) open the same place.
+            id = table.concat({ tostring(rec.key), tostring(rec.hint), tostring(rec.label), tostring(rec.kind) }, "\031")
+        end
+        if not destinations[id] and not (same and destinations[same]) then
+            destinations[id] = true
+            if same then destinations[same] = true end
+            -- The same setting on several frames is one result: the best-ranked frame opens, the others are named.
+            local foldKey, foldName = SearchIndexBuild.FoldKey(rec)
+            local first = foldKey and foldOf and foldOf[foldKey]
+            if first then
+                local fold = folds[first]
+                if rec.key == here and first.key ~= here and (rec.score or 0) == (first.score or 0)
+                    and (rec.wordScore or 0) == (first.wordScore or 0) then
+                    -- On a tie the player's own frame leads (a frame named in the query wins on score): it takes the
+                    -- slot, the old leader joins the named frames.
+                    table.insert(fold.names, 1, foldName)
+                    fold.members[#fold.members + 1] = first
+                    curated[foldAt[foldKey]], foldOf[foldKey], folds[rec], folds[first] = rec, rec, fold, nil
+                else
+                    fold.names[#fold.names + 1], fold.members[#fold.members + 1] = foldName, rec
+                end
+            else
+                if foldKey then
+                    folds, foldOf, foldAt = folds or {}, foldOf or {}, foldAt or {}
+                    foldOf[foldKey], foldAt[foldKey] = rec, #curated + 1
+                    folds[rec] = { names = { foldName }, members = {} }
+                end
                 curated[#curated + 1] = rec
                 if #curated >= SEARCH_MAX_RESULTS then break end
             end
         end
     end
+    curated.folds = folds
     return curated
+end
+
+--- Folding: one fold key per setting that repeats on several frames. Unit frame rows share their
+--- control path after the page segment, group frame rows (party, raid, Mythic raid) their setting after the
+--- scope; provider rows name theirs (row.foldKey, row.foldName).
+local UNIT_FOLD_NAMES = {}
+local GROUP_FOLD_NAMES = { party = "Party", raid = "Raid", mythicraid = "Mythic Raid" }
+local function GroupFoldKey(rec)
+    if type(rec.key) ~= "string" or not rec.key:find("^gf_") then return nil end
+    local scope, setting = tostring(Search.StaticIndex.TargetField(rec, "settingKey")):match("^gf_(%a+)%.(.+)$")
+    local name = GROUP_FOLD_NAMES[scope]
+    if not name then return nil end
+    return "gf\031" .. rec.key .. "\031" .. tostring(rec.kind) .. "\031" .. tostring(rec.labelNorm) .. "\031" .. setting, M.Tr(name)
+end
+function SearchIndexBuild.FoldKey(rec)
+    local row = rawget(rec, "providerRow")
+    if row then
+        local key = row.foldKey
+        if type(key) ~= "string" or key == "" then return nil end
+        return rec.key .. "\031" .. key, type(row.foldName) == "string" and row.foldName or rec.label
+    end
+    local unit = type(rec.key) == "string" and rec.key:match("^uf_(%a+)$")
+    local id = unit and Search.StaticIndex.TargetField(rec, "controlId")
+    if not id then return GroupFoldKey(rec) end
+    local name = UNIT_FOLD_NAMES[unit]
+    if not name then
+        local module = M.EditorShell and M.EditorShell.Module("unitframes")
+        name = M.Tr(module and module.spec.scopeLabels[unit] or unit)
+        UNIT_FOLD_NAMES[unit] = name
+    end
+    return "uf\031" .. tostring(rec.kind) .. "\031" .. tostring(rec.labelNorm) .. "\031" .. (id:gsub("^menu2%.uf_%a+%.", "")), name
+end
+
+--- Puts a result list's fold on its records for painting; a record can lead the folds of several cached lists.
+function SearchIndexBuild.ApplyFolds(list)
+    local folds = list and list.folds
+    for i = 1, #(list or EMPTY_SEARCH_RECORDS) do
+        local rec, fold = list[i], folds and folds[list[i]]
+        rec.foldNames, rec.foldMembers = fold and #fold.names > 1 and fold.names or nil, fold and fold.members[1] and fold.members or nil
+    end
+    return list
 end
 
 
@@ -1424,6 +1539,91 @@ function SearchIndexBuild.ScanFuzzy(records, context, currentPageKey, namedPageK
     return true
 end
 
+--- The clause matcher leads with up to three rows it is sure of: the exact name or route it knows, a curated
+--- answer (FAQ priority), or a row that has every typed word (in its label for a one-word query). Then the word
+--- ranking, then the matcher's other rows. Vague queries, where the matcher is not sure, are ranked by words alone.
+--- A query that names a frame opens shared rows on that frame and leaves out rows of a sibling group frame.
+local MATCHER_LEAD = 3
+local function MatcherLeads(rec, normalized, context, wordsCovered)
+    local clauses = context and context.clauses
+    if rec.exactQueryHit or rec.labelNorm == normalized or rec.sourceLabelNorm == normalized then return true end
+    if rec.matchScore and rec.score and rec.score > rec.matchScore then return true end
+    local count = rec.queryClauseCount or 0
+    if count == 0 or rec.missedClauses ~= 0 or rec.matchedClauses ~= count then return false end
+    -- No row has every typed word (a compound such as "Lebensbalkenfarbe"): the matcher's full match is surer.
+    if count >= 2 or not wordsCovered then return true end
+    -- "hide buffs": the label names the verb the matcher kept out of its clauses.
+    for _, word in ipairs(context and context.actionWords or {}) do
+        if NamesWholeWord(rec.labelNorm, word) then return true end
+    end
+    local clause = clauses and clauses[1]
+    return clause ~= nil and ((clause.word and NamesWholeWord(rec.labelNorm, clause.word))
+        or (clause.literal and NamesWholeWord(rec.labelNorm, clause.literal))) or false
+end
+
+-- Section result: when three or more of the first eight results share one section ("player health text"), the
+-- query fits that group rather than one row. One row names the section and its count right after the group's best
+-- row; it opens that row's place, where the section's rows are on screen. `sectionMembers` lists the rows.
+local SECTION_WINDOW, SECTION_MIN = 8, 3
+function SearchIndexBuild.AddSectionRow(list)
+    local groups, best = {}, nil
+    for i = 1, math.min(#list, SECTION_WINDOW) do
+        local rec = list[i]
+        local hint = rec.hint
+        if type(hint) == "string" and hint:find(">", 1, true) and rec.kind ~= "page" and rec.kind ~= "faq" then
+            local id = rec.key .. "\031" .. hint
+            local group = groups[id]
+            if not group then group = { at = i, members = {}, labels = {}, distinct = 0 } groups[id] = group end
+            group.members[#group.members + 1] = rec
+            -- One setting on several group frames is the same row three times, not a section.
+            if not group.labels[rec.label] then group.labels[rec.label], group.distinct = true, group.distinct + 1 end
+        end
+    end
+    for _, group in pairs(groups) do
+        if group.distinct >= SECTION_MIN and group.at <= 3 and (not best or group.at < best.at) then best = group end
+    end
+    if not best then return list end
+    local first = best.members[1]
+    local leaf = first.hint:match("([^>]+)$"):gsub("^%s+", ""):gsub("%s+$", "")
+    local row = setmetatable({ kind = "section", sectionMembers = best.members,
+        label = M.Format("%s (%d settings)", leaf, #best.members) }, { __index = first })
+    table.insert(list, best.at + 1, row)
+    if #list > SEARCH_MAX_RESULTS then list[#list] = nil end
+    return list
+end
+
+function SearchIndexBuild.MergeWordResults(curated, query, context)
+    local index = SEARCH_STATE.rank
+    local normalized = NormalizeSearchText(SearchText.Utf8BytePrefix(query, 480))
+    local words = index and index.records == SEARCH_STATE.records
+        and Search.Rank.Search(index, normalized, SEARCH_MAX_RESULTS)
+    if not words or #words == 0 then return curated end
+    local ordered, used, fromMatcher = {}, {}, {}
+    local function Add(rec)
+        if rec and not used[rec] then used[rec] = true ordered[#ordered + 1] = rec end
+    end
+    for i = 1, #curated do fromMatcher[curated[i]] = true end
+    for _, fold in pairs(curated.folds or {}) do
+        for i = 1, #fold.members do fromMatcher[fold.members[i]] = true end
+    end
+    for i = 1, math.min(MATCHER_LEAD, #curated) do
+        if not MatcherLeads(curated[i], normalized, context, words.covered) then break end
+        Add(curated[i])
+    end
+    local scope = context and context.frameScope
+    for i = 1, #words do
+        local rec = words[i]
+        -- Shared rows keep ranking fields from older queries; the clause matcher did not rank this one now.
+        if not fromMatcher[rec] then rec.exactQueryHit, rec.score, rec.matchedClauses, rec.missedClauses = false, 0, 0, 0 end
+        -- The frame name is one of the query's words, so the ranking already favours its rows; a group row of
+        -- another group frame (party on a raid query) is left out.
+        local target = scope and FrameTarget(rec, scope, nil, context.frameTargetCache)
+        if target ~= false then Add(target and ScopedQueryResult(rec, target) or rec) end
+    end
+    for i = 1, #curated do Add(curated[i]) end
+    return SearchIndexBuild.AddSectionRow(SearchIndexBuild.Collect(ordered))
+end
+
 function SearchPages(query, job, deadline)
     local input = query
     query = TrimText(query)
@@ -1453,7 +1653,7 @@ function SearchPages(query, job, deadline)
     local context = job and job.context
     if not context then
         local cached = SearchIndexBuild.ReuseResults(input, currentPageKey)
-        if cached then return Search.AddEditResult(input, cached, SEARCH_MAX_RESULTS) end
+        if cached then return Search.AddEditResult(input, SearchIndexBuild.ApplyFolds(cached), SEARCH_MAX_RESULTS) end
         context = SearchIndexBuild.QueryContext(query)
         if job then
             job.context = context
@@ -1513,12 +1713,13 @@ function SearchPages(query, job, deadline)
     end
     -- A battle resurrection request is specific to the shared charge display.
     -- Do not offer the combat clock or battleground fonts if it is unavailable.
+    curated = SearchIndexBuild.MergeWordResults(curated, query, context)
     local exact = context.exactQueryTarget
     if exact and exact.settingKey == "msufsuite.battleRes.enabled" and not (curated[1] and curated[1].exactQueryHit) then
         curated = {}
     end
     SearchIndexBuild.RememberResults(input, currentPageKey, curated)
-    return Search.AddEditResult(input, curated, SEARCH_MAX_RESULTS)
+    return Search.AddEditResult(input, SearchIndexBuild.ApplyFolds(curated), SEARCH_MAX_RESULTS)
 end
 
 SetSearchResults = function(results, query)
@@ -1664,6 +1865,7 @@ Search._RenderContext = {
     CONTROL_KIND_LABEL = CONTROL_KIND_LABEL,
     FormatBreadcrumb = Search.FormatBreadcrumb,
     ShortLabel = ShortLabel,
+    ShortPath = Search.Text.ShortPath,
     OpenSearchTarget = OpenSearchTarget,
     OpenSearchResults = OpenSearchResults,
     ContentHeight = ContentHeight,
@@ -1718,21 +1920,35 @@ if type(MSUF.RegisterLocaleCallback) == "function" then
     end)
 end
 
+-- What a closed menu keeps of the search (the owner picks; measured in docs/search-memory-budget.md):
+--   "all"   the built index stays, word postings packed: the next first search costs nothing;
+--   "words" only the packed word index stays, rows are rebuilt on the next first search;
+--   "none"  everything is freed, as before the rebuild.
+-- Nothing here runs while the menu is closed.
+Search.KEEP_ON_CLOSE = "words"
 M.MenuRuntime:SetQuiesceSettler("search-cache", function()
     CancelSearchBackgroundIndex()
+    M.searchResults, M.searchResultsQuery = nil, nil
+    if Search.ReleaseSwitchRows then Search.ReleaseSwitchRows() end
+    if Search._Render then Search._Render.ReleaseResults() end
+    local keep = Search.KEEP_ON_CLOSE
+    if keep == "all" then
+        Search.Rank.Detach(SEARCH_STATE.rank, SEARCH_STATE.records)
+        return
+    end
     ClearSearchLocaleCaches()
     SEARCH_STATE.records, SEARCH_STATE.pageNames = nil, nil
     SEARCH_STATE.haystacks, SEARCH_STATE.labelNorms, SEARCH_STATE.captions = nil, nil, nil
     SEARCH_STATE.searchableText, SEARCH_STATE.searchableTextCount = {}, 0
     SEARCH_STATE.aliasTypoCache, SEARCH_STATE.aliasTypoCount = {}, 0
     SEARCH_STATE.aliasTypoKeys, SEARCH_STATE.aliasTypoKeyLengths = nil, nil
-    M.searchResults, M.searchResultsQuery = nil, nil
     SearchProviders.ReleaseStaticRows()
     SearchText.ReleaseQueryCaches()
     SEARCH_STATE.multiWordAliases, SEARCH_STATE.queryCompounds = nil, nil
     SearchData.ClearNaturalQueryCache()
     Search.StaticIndex.ClearCache()
-    if Search._Render then Search._Render.ReleaseResults() end
+    Search.Rank.Detach(SEARCH_STATE.rank)
+    if keep == "none" then SEARCH_STATE.rank = nil end
     MarkSearchIndexDirty()
 end)
 

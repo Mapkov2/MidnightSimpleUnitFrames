@@ -803,6 +803,20 @@ local function JoinedTerms(first, second, separator)
 end
 
 local nativeEditorRecords
+local function MergedMetadata(old, new)
+    if not old or old == "" then return new end
+    local oldParts, oldLocalized = old:match("^([^\031]*)\031?(.*)$")
+    local newParts, newLocalized = new:match("^([^\031]*)\031?(.*)$")
+    -- Keep the old text whole: phrases such as "bottom right" are matched across words.
+    local seen, words = {}, { oldParts }
+    for word in oldParts:gmatch("%S+") do seen[word] = true end
+    for word in newParts:gmatch("%S+") do
+        if not seen[word] then seen[word], words[#words + 1] = true, word end
+    end
+    local localized = JoinedTerms(oldLocalized, newLocalized, "\031")
+    return table.concat(words, " ") .. "\031" .. localized
+end
+
 local function Collect(M, Catalog, buildFailures)
     local Normalize = M.Search and M.Search.Text and M.Search.Text.NormalizeSearchText
     if type(Normalize) ~= "function" then Fail("NormalizeSearchText did not load") end
@@ -845,10 +859,20 @@ local function Collect(M, Catalog, buildFailures)
         local current = built[BuiltKey(record)]
         if current then
             if record.settingKey == "general.anchorToCooldown" and record.fromEditor then current.nativeAnchor = true end
-            if record.help or record.editorAliases then
-                current.editorAliases = record.editorAliases
+            -- The editor row is what the player reads; the built page's older caption stays a search word.
+            local relabel = record.fromEditor and type(record.label) == "string" and record.label ~= ""
+                and record.label ~= current.label
+            if record.help or record.editorAliases or relabel then
+                current.editorAliases = record.editorAliases or current.editorAliases
+                if relabel then
+                    current.editorAliases = current.editorAliases or {}
+                    current.editorAliases[current.label] = true
+                    current.label = record.label
+                end
                 current.help = record.help or current.help
-                metadata[current] = SearchMetadata(M, Catalog, current)
+                -- Add the new words to what was read while the page's widget was built (its choices, its
+                -- tooltip); the widget may be gone by now, so a fresh read alone would lose them.
+                metadata[current] = MergedMetadata(metadata[current], SearchMetadata(M, Catalog, current))
             end
             if record.settingKey and current.settingKey and current.settingKey ~= ""
                 and current.settingKey ~= record.settingKey and record.owners[record.settingKey] and not record.preparedKeys[record.settingKey] then
@@ -861,7 +885,8 @@ local function Collect(M, Catalog, buildFailures)
                 current.exactTargetKinds = JoinedTerms(current.exactTargetKinds, record.exactTargetKinds, ",")
             end
             if not current.settingKey or current.settingKey == "" then current.settingKey = record.settingKey end
-            if record.fromEditor then current.editorHint = record.editorHint end
+            -- A control the editor offers is a setting there, even where its old page called it page chrome.
+            if record.fromEditor then current.editorHint, current.searchIndexed = record.editorHint, true end
         else
             record.nativeAnchor = record.settingKey == "general.anchorToCooldown" and record.fromEditor
             sources[#sources + 1] = record

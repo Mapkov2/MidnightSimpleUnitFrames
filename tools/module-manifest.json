@@ -16809,6 +16809,17 @@
       ]
     },
     {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Rank.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Words.lua"
+    },
+    {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Text.lua",
       "clients": [
         "Mainline",
@@ -16829,6 +16840,17 @@
           "line": "    <Script file=\"{file}\"/>\n"
         }
       ]
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Words.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Text.lua"
     },
     {
       "path": "MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua",

@@ -109,9 +109,8 @@ local function OpenResultRow(row)
         return
     end
     local exact = row.rec and row.rec.exactTarget
-    if OpenSearchTarget(row.pageKey, row.query, row.fallback, row.anchor, row.route, exact) then
-        M.SearchBridge.EmptySearchField()
-    end
+    -- The field keeps the search while the menu is open; only the player or closing the menu clears it.
+    OpenSearchTarget(row.pageKey, row.query, row.fallback, row.anchor, row.route, exact)
 end
 local function EnsureResultRow(view, index)
     local row = view.rows[index]
@@ -136,7 +135,7 @@ local function ResultRowText(rec, query)
         local prefix = FormatBreadcrumb and FormatBreadcrumb(rec) or (rec.hint ~= "" and rec.hint or rec.group)
         local shortLbl = ShortLabel(label, 44)
         if highlight then shortLbl = highlight(shortLbl, query) end
-        text = prefix ~= "" and (ShortLabel(prefix, 48) .. " > " .. shortLbl) or shortLbl
+        text = prefix ~= "" and (C.ShortPath(prefix, 48) .. " > " .. shortLbl) or shortLbl
     end
     local badge = kind and rec.kind ~= "text" and kind or nil
     if isSuite then

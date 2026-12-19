@@ -174,6 +174,9 @@ local BREADCRUMB_SKIP_TAILS = {
 }
 
 local function BreadcrumbUnitScope(key, exact)
+    -- A control that moved off its page names the frame its result opens (the editor routes own that rule).
+    local home = exact and M.EditorRoutes and M.EditorRoutes.ResultHome and M.EditorRoutes.ResultHome(key, exact)
+    if home and BREADCRUMB_UNIT_KEYS[home] then return home end
     if exact then
         local setting = exact.settingKey
         if setting == "general.anchorToCooldown" or setting == "general.statusIconsUseMidnightStyle" then
@@ -222,8 +225,14 @@ local function FormatBreadcrumbBase(rec, Tr)
         local unit = BreadcrumbUnitScope(key, exact)
         if unit and BREADCRUMB_UNIT_KEYS[unit] then
             -- The frame's tab name ("Target of target"); the page label translates to "Target's Target" in English.
-            local unitLabel = M.EditorShell.Module("unitframes").spec.scopeLabels[unit] or unit
-            local base = Tr("Frames") .. " > " .. Tr("Unit Frames") .. " > " .. Tr(unitLabel)
+            local unitLabel = Tr(M.EditorShell.Module("unitframes").spec.scopeLabels[unit] or unit)
+            -- A folded result names the frames it stands for: the one it opens first.
+            local folded = rawget(rec, "foldNames")
+            if folded then
+                unitLabel = table.concat(folded, ", ", 1, math.min(3, #folded))
+                if #folded > 3 then unitLabel = unitLabel .. " +" .. (#folded - 3) end
+            end
+            local base = Tr("Frames") .. " > " .. Tr("Unit Frames") .. " > " .. unitLabel
             if key == "classpower" then return base .. " > " .. Tr("Class resource") end
             local pageSub = M.navSubpageLabels and (key == "auras3_filters" or key == "auras3_custom")
                 and M.navSubpageLabels[key]
@@ -249,7 +258,22 @@ local function FormatBreadcrumbBase(rec, Tr)
     return title ~= "" and title or group
 end
 
+local FormatBreadcrumbPlain
 function Search.FormatBreadcrumb(rec)
+    local text = FormatBreadcrumbPlain(rec)
+    -- Unit frames name their folded frames in place of the frame; other folds list them at the end.
+    local folded = type(rec) == "table" and rawget(rec, "foldNames")
+    if not folded or text == "" or tostring(rec.key):match("^uf_") then return text end
+    -- A provider's fold names its place without the scope ("Health text > Text"); the scopes follow.
+    local row = rawget(rec, "providerRow")
+    local section = row and type(row.foldSection) == "string" and TrimText(row.foldSection) or ""
+    if section ~= "" then text = FormatBreadcrumbBase(rec, M.Tr or tostring) .. " > " .. section end
+    local names = table.concat(folded, ", ", 1, math.min(3, #folded))
+    if #folded > 3 then names = names .. " +" .. (#folded - 3) end
+    return text .. " (" .. names .. ")"
+end
+
+FormatBreadcrumbPlain = function(rec)
     if type(rec) ~= "table" then return "" end
     local Tr = M.Tr or tostring
     local base = FormatBreadcrumbBase(rec, Tr)

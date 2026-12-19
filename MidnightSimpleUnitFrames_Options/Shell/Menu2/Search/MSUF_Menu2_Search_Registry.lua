@@ -252,6 +252,27 @@ local function CopyStaticSearchValues(values)
     return count > 0 and out or nil
 end
 
+-- The record build copies the widget's catalog identity over the registered one (BuildRegistrySearchRecord):
+-- either copy counts as unchanged.
+local function SameIdentity(data, meta, catalogId, widget)
+    if data[18] == catalogId and data[3] == meta.identityKey and data[4] == meta.controlPath
+        and data[10] == meta.settingKey and data[11] == meta.actionKey then
+        return true
+    end
+    local catalog = M.RuntimeControlCatalog and M.RuntimeControlCatalog.GetForWidget(widget)
+    return catalog ~= nil and data[18] == catalog.controlId and data[3] == catalog.identityKey
+        and data[4] == catalog.controlPath and data[10] == catalog.settingKey and data[11] == catalog.actionKey
+end
+
+local function SameValueTexts(a, b)
+    if a == b then return true end
+    if not (a and b) or #a ~= #b then return false end
+    for i = 1, #a do
+        if a[i] ~= b[i] then return false end
+    end
+    return true
+end
+
 -- Registration keeps a compact snapshot. Search-only fields are projected
 -- from it on demand; mutable metadata and value providers retain their exact
 -- registration-time semantics. Fully normalized search rows remain lazy.
@@ -488,6 +509,9 @@ function M.RegisterSearchWidget(widget, meta)
     end
 
     local previous = SEARCH_STATE.registry[id]
+    -- A list built by a function is read once here; the same texts on a value-only repaint leave the index clean.
+    local dynamicValues = type(rawValues) == "function"
+    local values = dynamicValues and CopyStaticSearchValues(rawValues) or nil
     if previous then
         local previousData = previous._metadata
         if previous.widget == widget
@@ -495,29 +519,27 @@ function M.RegisterSearchWidget(widget, meta)
             and previous.label == label
             and previous.kind == kind
             and previous.anchor == anchor
-            and previousData[18] == catalogId
             and previousData[2] == (meta.identityLabel or widget._msuf2SearchText or rawLabel)
-            and previousData[3] == meta.identityKey
-            and previousData[4] == meta.controlPath
             and previousData[5] == meta.sectionId
             and previousData[6] == (meta.classification or meta.controlType)
             and previousData[9] == meta.ephemeral
-            and previousData[10] == meta.settingKey
-            and previousData[11] == meta.actionKey
             and previousData[12] == meta.actionFixedArgs
             and previousData[13] == meta.actionInputArg
             and previousData[14] == meta.navigationKey
             and previousData[16] == keywords
             and previousData[17] == help
             and previousData[19] == rawValues
-            and (rawValues == nil or type(rawValues) ~= "function")
+            and (not dynamicValues or SameValueTexts(previousData[1], values))
+            and SameIdentity(previousData, meta, catalogId, widget)
         then
+            -- Unchanged for search; the widget still answers with the meta it was given last (SetValue re-registers it).
+            widget._msuf2SearchMeta = meta
             return
         end
     end
 
     widget._msuf2SearchMeta = meta
-    local values = CopyStaticSearchValues(rawValues)
+    if not dynamicValues then values = CopyStaticSearchValues(rawValues) end
     local entry = previous or movedEntry
     local data = entry and entry._metadata
     if data then

@@ -74,6 +74,17 @@ local function ShortLabel(text, limit)
     return Utf8BytePrefix(text, math.max(1, limit - 3)) .. "..."
 end
 
+-- A long result path keeps its last place whole: look-alike rows differ there ("Main hand" / "Off hand").
+local function ShortPath(path, limit)
+    path, limit = TrimText(path), tonumber(limit) or 22
+    if #path <= limit then return path end
+    local last = path:match(".* > (.-)$")
+    if not last or #last + 6 > limit then return ShortLabel(path, limit) end
+    local head = path:sub(1, #path - #last - 3)
+    while head and #head + #last + 9 > limit do head = head:match("^.- > (.*)$") end
+    return head and ("... > " .. head .. " > " .. last) or ("... > " .. last)
+end
+
 
 local function SearchPlaceholderText()
     -- The placeholder is translated through Menu2, but always has an English fallback so the
@@ -485,6 +496,7 @@ Text.ContentWidth = ContentWidth
 Text.ContentHeight = ContentHeight
 Text.TrimText = TrimText
 Text.ShortLabel = ShortLabel
+Text.ShortPath = ShortPath
 Text.Utf8BytePrefix = Utf8BytePrefix
 Text.CharCount = CharCount
 --- Query length as the minimum-length rule counts it: characters of the

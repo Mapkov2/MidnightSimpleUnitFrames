@@ -386,7 +386,8 @@ try {
     $generatedLists = @(
         @{ Label = "module-manifest"; Exe = $Python; Args = @("tools/generate_module_manifest.py", "--check") },
         @{ Label = "test-inventory"; Exe = $Python; Args = @("tools/release_test_inventory.py", "--check") },
-        @{ Label = "global-keep"; Exe = $Python; Args = @("tools/gen_global_keep.py", "--check") }
+        @{ Label = "global-keep"; Exe = $Python; Args = @("tools/gen_global_keep.py", "--check") },
+        @{ Label = "search-words"; Exe = $Python; Args = @("tools/search_words/build_search_words.py", "--check") }
     )
     $prepared = @{}
     $preparation = @()

@@ -1,0 +1,33 @@
+# Per-language question/filler (stop) and switch (intent) words for the word ranking, written as the search
+# normalises text: lower case, accents dropped (German umlauts as ae/oe/ue/ss), Cyrillic lower case,
+# Chinese as character pairs. "<locale> stop|intent = word word ..."
+deDE stop = wie wo was warum wann welche welcher welches kann koennen ich mein meine meinen meinem meiner mich mir der die das den dem des ein eine einen einem einer und oder aber mit von vom zu zum zur im in am auf fuer bei aus ist sind wird werden soll sollte moechte moechten will bitte einstellen einstellung einstellungen option optionen menue aendern machen finde finden gibt es man sich nicht auch nur noch mehr da hier dort mal
+deDE intent = anzeigen zeigen ausblenden verstecken einblenden ausschalten einschalten aktivieren deaktivieren sichtbar unsichtbar verbergen entfernen aus an
+esES stop = como donde que cual cuales por para porque cuando puedo puede quiero quisiera mi mis el la los las un una unos unas y o de del al en con sin es son esta estan se lo le me hay hacer cambiar ajustar configurar configuracion opcion opciones menu ajuste ajustes favor tengo
+esES intent = mostrar ocultar esconder activar desactivar quitar apagar encender ver visible oculto
+esMX stop = como donde que cual cuales por para porque cuando puedo puede quiero quisiera mi mis el la los las un una unos unas y o de del al en con sin es son esta estan se lo le me hay hacer cambiar ajustar configurar configuracion opcion opciones menu ajuste ajustes favor tengo
+esMX intent = mostrar ocultar esconder activar desactivar quitar apagar encender ver visible oculto
+frFR stop = comment ou que quoi quel quelle quels quelles pourquoi quand je j mon ma mes le la les l un une des du de d et en dans sur avec pour par est sont ce cet cette se peut puis veux voudrais faire changer modifier regler reglage reglages option options menu parametre parametres il y a
+frFR intent = afficher montrer masquer cacher activer desactiver enlever supprimer voir visible
+itIT stop = come dove cosa quale quali perche quando posso voglio vorrei mio mia miei mie il lo la i gli le un uno una di del della dei delle da in con su per e o che si non fare cambiare modificare impostare impostazione impostazioni opzione opzioni menu
+itIT intent = mostrare mostra nascondere nascondi attivare attiva disattivare disattiva togliere rimuovere vedere visibile
+ptBR stop = como onde que qual quais porque quando posso quero queria meu minha meus minhas o a os as um uma de do da dos das em no na nos nas com por para e ou se nao fazer mudar alterar ajustar configurar configuracao opcao opcoes menu
+ptBR intent = mostrar exibir ocultar esconder ativar desativar remover tirar ver visivel
+ruRU stop = как где что какой какая какие почему когда можно могу хочу мой моя мои мое мне меня в во на с со по для и или не это из у к от о об настроить настройка настройки изменить поменять сделать опция опции меню
+ruRU intent = показать скрыть убрать включить выключить отключить спрятать видно видимый
+zhCN stop = 怎么 如何 哪里 在哪 什么 为什 可以 我的 设置 选项 菜单 修改 更改 调整 怎样 一下 的 我
+zhCN intent = 显示 隐藏 关闭 开启 打开 启用 禁用 取消 去掉
+zhTW stop = 怎麼 如何 哪裡 在哪 什麼 為什 可以 我的 設定 選項 選單 修改 更改 調整 怎樣 一下 的 我
+zhTW intent = 顯示 隱藏 關閉 開啟 打開 啟用 停用 取消 去掉
+koKR stop = 어떻게 어디 어디서 무엇 뭐 왜 언제 내 나의 제 설정 옵션 메뉴 변경 바꾸기 바꾸는 하는 방법 하나요 해요 있나요 수 좀
+koKR intent = 표시 숨기기 숨김 끄기 켜기 활성화 비활성화 보이기 제거
+deDE weak = rahmen fenster leiste leisten balken symbol symbole icon icons text texte farbe groesse anzeige zahl zahlen
+esES weak = marco marcos barra barras icono iconos texto color tamano numero numeros
+esMX weak = marco marcos barra barras icono iconos texto color tamano numero numeros
+frFR weak = cadre cadres barre barres icone icones texte couleur taille nombre chiffre
+itIT weak = riquadro riquadri cornice barra barre icona icone testo colore dimensione numero
+ptBR weak = quadro quadros moldura barra barras icone icones texto cor tamanho numero
+ruRU weak = рамка рамки рамку фрейм фреймы полоса полоску полосы иконка иконки иконку значок значки текст цвет размер число
+zhCN weak = 框体 图标 文字 颜色 大小 数字
+zhTW weak = 框架 圖示 文字 顏色 大小 數字
+koKR weak = 프레임 아이콘 텍스트 색상 크기 숫자

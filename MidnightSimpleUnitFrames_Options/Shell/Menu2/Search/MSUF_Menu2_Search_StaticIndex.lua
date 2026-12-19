@@ -26,9 +26,10 @@ Search.StaticIndex = StaticIndex
 local CONTROL_TOKEN_LIMIT = 36
 local COLUMN_BLOCK_SIZE = 512
 local StringByte = string.byte
--- Includes the retained source blob, columns and localized strings, after full GC.
--- Fuzzy/query caches belong to IndexQuery and are discarded on menu quiescence.
-StaticIndex.HEAP_BUDGET_KIB = 5632
+-- Includes the retained source blob and the decoded rows as plain tables (see Flatten), after full GC.
+-- Measured 2026-12-18 (search_static_heap --check, all 12 locales): Mainline 9.7-10.7 MiB (ruRU largest),
+-- Vanilla 8.5-9.3 MiB; was 4.2 MiB as column store. Fuzzy/query caches belong to IndexQuery.
+StaticIndex.HEAP_BUDGET_KIB = 11776
 local FIELD = {
     label = 1, kind = 2, hint = 3, labelNorm = 4, searchIdentity = 5,
     hintNorm = 6, haystack = 7, settingKey = 8, actionKey = 9, sectionId = 10,
@@ -674,6 +675,29 @@ local function CombatLocked()
         or (_G.UnitAffectingCombat and _G.UnitAffectingCombat("player"))) and true or false
 end
 
+--- Each decoded row becomes a plain table once per session (the index is kept while the game runs), so a
+--- query reads its fields directly instead of through the column metatable: about half the Lua calls per key.
+local PLAIN_FIELDS = { "key", "label", "kind", "hint", "hintNorm", "labelNorm", "sourceLabelNorm", "haystack",
+    "title", "group", "titleNorm", "groupNorm", "searchIdentity" }
+--- One slice: true once every row is plain (`from` is the next row to convert, kept in `state.flatAt`).
+function StaticIndex.Flatten(records, from, deadline)
+    for i = from or 1, #records do
+        local row = records[i]
+        local plain = { row[1], static = true, tokenLimit = CONTROL_TOKEN_LIMIT, exactTarget = RecordField(row, "exactTarget") }
+        for k = 1, #PLAIN_FIELDS do
+            local name = PLAIN_FIELDS[k]
+            plain[name] = ColumnField(row, name)
+        end
+        records[i] = plain
+        if deadline and i % 8 == 0 and debugprofilestop() >= deadline then
+            state.flatAt = i + 1
+            return false
+        end
+    end
+    state.flatAt = nil
+    return true
+end
+
 --- Returns the decoded static records, building them on first use.
 --- Menu language changes force a reload (see M.ApplyLocaleSelection), so the decoded set
 --- cannot go stale within a session and is built exactly once.
@@ -692,9 +716,11 @@ function StaticIndex.Advance(deadline)
         if CombatLocked() then return false end
         local now = debugprofilestop()
         deadline = math.min(deadline or (now + 1), now + 1)
-        local records = Decode(deadline)
+        local records = state.flatRecords or Decode(deadline)
         if not records then return false end
-        state.records = records
+        state.flatRecords = records
+        if not StaticIndex.Flatten(records, state.flatAt, deadline) then return false end
+        state.records, state.flatRecords = records, nil
         state.localeKey = LocaleKey()
     end
     return true
@@ -706,6 +732,6 @@ function StaticIndex.IsDecoded()
 end
 
 function StaticIndex.ClearCache()
-    state.records, state.decoder = nil, nil
+    state.records, state.decoder, state.flatRecords, state.flatAt = nil, nil, nil, nil
     state.localeKey = nil
 end
