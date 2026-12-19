@@ -29,7 +29,6 @@ local MENU_SCALE_MAX_PERCENT = Parts.MENU_SCALE_MAX_PERCENT
 local MENU_SCALE_MIN_PERCENT = Parts.MENU_SCALE_MIN_PERCENT
 local MENU_SCALE_REFERENCE = Parts.MENU_SCALE_REFERENCE
 local MENU_SCALE_STEP_PERCENT = Parts.MENU_SCALE_STEP_PERCENT
-local MENU_SCALE_DRAG_STEP_PX = 20
 local MenuScaleFitPercent = Parts.MenuScaleFitPercent
 local MaximizeSlashMenuWindow = Parts.MaximizeSlashMenuWindow
 local MenuRuntime = Parts.MenuRuntime
@@ -319,127 +318,39 @@ local function CreateMenuScaleControl(f)
     slider:SetValueStep(MENU_SCALE_STEP_PERCENT)
     if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
     if slider.SetStepsPerPage then slider:SetStepsPerPage(0) end
-    if slider.EnableMouseWheel then slider:EnableMouseWheel(true) end
-    if slider.SetPropagateMouseWheel then slider:SetPropagateMouseWheel(false) end
+    -- Keep the Slider display-only so native CSimpleSlider drag never fights our
+    -- cursor-follow drag; the overlay frame owns all pointer input.
+    if slider.EnableMouse then slider:EnableMouse(false) end
+    if slider.EnableMouseWheel then slider:EnableMouseWheel(false) end
     slider._msuf2CursorDrag = true
     T.StyleSlider(slider)
-    return control, label, slider
+    local hit = CreateFrame("Frame", nil, slider)
+    hit:SetAllPoints(slider)
+    hit:SetFrameLevel(slider:GetFrameLevel() + 1)
+    hit:EnableMouse(true)
+    if hit.EnableMouseWheel then hit:EnableMouseWheel(true) end
+    if hit.SetPropagateMouseWheel then hit:SetPropagateMouseWheel(false) end
+    return control, label, slider, hit
 end
 
-local function InstallMenuScaleControl(f)
-    if not (f and T) then return end
-    local control, label, slider = CreateMenuScaleControl(f)
+local function SliderCursorPercent(slider, Percent)
+    if not (GetCursorPosition and slider.GetLeft and slider.GetWidth) then return nil end
+    local left, width = slider:GetLeft(), slider:GetWidth()
+    if not left or not width or width <= 0 then return nil end
+    local scale = (slider.GetEffectiveScale and slider:GetEffectiveScale()) or 1
+    if not scale or scale == 0 then scale = 1 end
+    -- Inverse of T.SliderThumbX so the thumb tracks directly under the cursor.
+    local inset = T.SLIDER_THUMB_INSET or 9
+    local fraction = ((tonumber((GetCursorPosition())) or 0) / scale - left - inset) / max(1, width - 2 * inset)
+    if fraction < 0 then fraction = 0 elseif fraction > 1 then fraction = 1 end
+    return Percent(MENU_SCALE_MIN_PERCENT + ((MENU_SCALE_MAX_PERCENT - MENU_SCALE_MIN_PERCENT) * fraction))
+end
 
-    local function Percent(value)
-        local pct, top = tonumber(value) or 100, MenuScaleFitPercent()
-        if pct < MENU_SCALE_MIN_PERCENT then pct = MENU_SCALE_MIN_PERCENT
-        elseif pct > top then pct = top end
-        return floor((pct / MENU_SCALE_STEP_PERCENT) + 0.5) * MENU_SCALE_STEP_PERCENT
-    end
-    local function UpdateVisual(value)
-        local pct = Percent(value or slider:GetValue())
-        -- One translated format; the raw setter keeps every percentage out of
-        -- the locale-key tracking (Theme FontSetText).
-        T.SetTranslatedText(label, M.Format("Menu %d%%", pct))
-        local fill = slider._msufFill
-        if fill then
-            local span = MENU_SCALE_MAX_PERCENT - MENU_SCALE_MIN_PERCENT
-            local fraction = span > 0 and ((pct - MENU_SCALE_MIN_PERCENT) / span) or 0
-            fill:SetWidth(max(1, T.SliderThumbX(slider, fraction) - 1))
-        end
-        if slider._msuf2UpdateThumb then slider:_msuf2UpdateThumb() end
-    end
-    slider._msuf2UpdateFill = function(self) UpdateVisual(self:GetValue()) end
-
-    local function Refresh()
-        local g = M.GetGeneralDB and M.GetGeneralDB()
-        local pct = Percent(MenuScalePercent(type(g) == "table" and g.slashMenuScale or MENU_SCALE_REFERENCE))
-        slider._msuf2Refreshing = true
-        slider:SetValue(pct)
-        slider._msuf2Refreshing = nil
-        UpdateVisual(pct)
-    end
-    local function Commit(value)
-        local g = M.GetGeneralDB and M.GetGeneralDB()
-        if type(g) ~= "table" then return false end
-        local pct = Percent(value or slider:GetValue())
-        g.slashMenuScale = MenuScaleValue(pct)
-        if ApplyMenuFrameScale then
-            ApplyMenuFrameScale(f)
-        elseif f.SetScale then
-            f:SetScale(EffectiveMenuScale(g.slashMenuScale))
-            ApplyWindowResizeBounds(f)
-        end
-        Refresh()
-        return true
-    end
-    -- The drag moves the value from where the press began, one step per MENU_SCALE_DRAG_STEP_PX of screen: the bar is
-    -- ~90 px for the whole range, so following the cursor's place on it jumped ~2 % per pixel.
-    local dragStartX, dragStartValue
-    local function CursorX()
-        if not GetCursorPosition then return nil end
-        local uiScale = UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1
-        if not uiScale or uiScale == 0 then uiScale = 1 end
-        return (tonumber((GetCursorPosition())) or 0) / uiScale
-    end
-    local function SetValueFromCursor()
-        local x = CursorX()
-        if not (x and dragStartX) then return end
-        local steps = (x - dragStartX) / MENU_SCALE_DRAG_STEP_PX
-        steps = steps >= 0 and floor(steps) or -floor(-steps)
-        local target = Percent(dragStartValue + steps * MENU_SCALE_STEP_PERCENT)
-        if target ~= tonumber(slider:GetValue()) then slider:SetValue(target) end
-    end
-    local function FinishDrag(self)
-        if not self._msuf2MenuScaleDragging then return end
-        SetValueFromCursor()
-        self._msuf2MenuScaleDragging = nil
-        self:SetScript("OnUpdate", nil)
-        Commit(self:GetValue())
-    end
-    local function FollowScaleCursor(self)
-        if not self._msuf2MenuScaleDragging then
-            self:SetScript("OnUpdate", nil)
-            return
-        end
-        if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then
-            return FinishDrag(self)
-        end
-        SetValueFromCursor()
-    end
-
-    slider:HookScript("OnValueChanged", function(self, value)
-        if not self._msuf2Refreshing then UpdateVisual(value) end
-    end)
-    slider:SetScript("OnMouseDown", function(self, button)
-        if button and button ~= "LeftButton" then return end
-        -- A native track click may already have moved the thumb. Start from the applied percentage.
-        Refresh()
-        self._msuf2MenuScaleDragging = true
-        dragStartX, dragStartValue = CursorX(), Percent(self:GetValue())
-        self:SetScript("OnUpdate", FollowScaleCursor)
-    end)
-    slider:SetScript("OnMouseUp", function(self, button)
-        if button and button ~= "LeftButton" then return end
-        FinishDrag(self)
-    end)
-    local function OnScaleWheel(_, delta)
-        if not delta or delta == 0 then return end
-        local step = MENU_SCALE_STEP_PERCENT
-        slider:SetValue(Percent((tonumber(slider:GetValue()) or 100) + (delta > 0 and step or -step)))
-        Commit(slider:GetValue())
-    end
-    slider:SetScript("OnMouseWheel", OnScaleWheel)
-    control:EnableMouseWheel(true)
-    control:SetScript("OnMouseWheel", OnScaleWheel)
-    slider:HookScript("OnHide", function(self)
-        self._msuf2MenuScaleDragging = nil
-        self:SetScript("OnUpdate", nil)
-    end)
-
+local function WireMenuScaleControl(f, control, label, slider, hit, Percent, Refresh, Commit, UpdateVisual)
     local tooltip = "Scales only the MSUF menu. Drag and release the slider, or scroll to adjust the size."
     M.AddTooltip(control, "MSUF Menu Scale", tooltip, { hook = true, owner = "ANCHOR_TOP" })
     M.AddTooltip(slider, "MSUF Menu Scale", tooltip, { hook = true, owner = "ANCHOR_TOP" })
+    M.AddTooltip(hit, "MSUF Menu Scale", tooltip, { hook = true, owner = "ANCHOR_TOP" })
     M.RegisterMenuChromeControl(slider, "window.menu-scale", "MSUF Menu Scale", "setting", {
         kind = "slider",
         settingKey = "general.slashMenuScale",
@@ -459,10 +370,144 @@ local function InstallMenuScaleControl(f)
             refresh = Refresh,
         },
     })
-    control.slider, control.label, control.Refresh = slider, label, Refresh
+    control.slider, control.label, control.Refresh, control.sliderHit = slider, label, Refresh, hit
     f.menuScaleControl, f.menuScaleSlider = control, slider
     f.RefreshMenuScaleControl = Refresh
     Refresh()
+end
+
+local function InstallMenuScaleControl(f)
+    if not (f and T) then return end
+    local control, label, slider, hit = CreateMenuScaleControl(f)
+
+    local function Percent(value)
+        local pct, top = tonumber(value) or 100, MenuScaleFitPercent()
+        if pct < MENU_SCALE_MIN_PERCENT then pct = MENU_SCALE_MIN_PERCENT
+        elseif pct > top then pct = top end
+        return floor((pct / MENU_SCALE_STEP_PERCENT) + 0.5) * MENU_SCALE_STEP_PERCENT
+    end
+    local function SetValueSilently(value)
+        slider._msuf2Refreshing = true
+        slider:SetValue(value)
+        slider._msuf2Refreshing = nil
+    end
+    local function UpdateVisual(value)
+        local pct = Percent(value or slider:GetValue())
+        -- One translated format; the raw setter keeps every percentage out of
+        -- the locale-key tracking (Theme FontSetText).
+        T.SetTranslatedText(label, M.Format("Menu %d%%", pct))
+        local fill = slider._msufFill
+        if fill then
+            local span = MENU_SCALE_MAX_PERCENT - MENU_SCALE_MIN_PERCENT
+            local fraction = span > 0 and ((pct - MENU_SCALE_MIN_PERCENT) / span) or 0
+            fill:SetWidth(max(1, T.SliderThumbX(slider, fraction) - 1))
+        end
+        if slider._msuf2UpdateThumb then slider:_msuf2UpdateThumb() end
+    end
+    slider._msuf2UpdateFill = function(self) UpdateVisual(self:GetValue()) end
+
+    local function Refresh()
+        local g = M.GetGeneralDB and M.GetGeneralDB()
+        local pct = Percent(MenuScalePercent(type(g) == "table" and g.slashMenuScale or MENU_SCALE_REFERENCE))
+        SetValueSilently(pct)
+        UpdateVisual(pct)
+    end
+    local function Commit(value)
+        local g = M.GetGeneralDB and M.GetGeneralDB()
+        if type(g) ~= "table" then return false end
+        local pct = Percent(value or slider:GetValue())
+        g.slashMenuScale = MenuScaleValue(pct)
+        if ApplyMenuFrameScale then
+            ApplyMenuFrameScale(f)
+        elseif f.SetScale then
+            f:SetScale(EffectiveMenuScale(g.slashMenuScale))
+            ApplyWindowResizeBounds(f)
+        end
+        Refresh()
+        return true
+    end
+    -- Keep the drag value locally so external writes cannot flicker mid-drag;
+    -- the window scale itself is only committed on release.
+    local dragValue
+    local function SetValueFromCursor()
+        local target = SliderCursorPercent(slider, Percent)
+        if target == nil then return false end
+        dragValue = target
+        if target ~= tonumber(slider:GetValue()) then
+            SetValueSilently(target)
+            UpdateVisual(target)
+        end
+        return true
+    end
+    local function FinishDrag(self, button)
+        if button and button ~= "LeftButton" then return end
+        if not self._msuf2MenuScaleDragging then return end
+        SetValueFromCursor()
+        local target = dragValue
+        self._msuf2MenuScaleDragging, self._msuf2SliderActive = nil, nil
+        dragValue = nil
+        self:SetScript("OnUpdate", nil)
+        T.StyleSlider(self)
+        Commit(target or self:GetValue())
+    end
+    local function FollowScaleCursor(self)
+        if not self._msuf2MenuScaleDragging then
+            self:SetScript("OnUpdate", nil)
+            return
+        end
+        if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then
+            return FinishDrag(self)
+        end
+        SetValueFromCursor()
+    end
+    local function BeginDrag(self, button)
+        if button and button ~= "LeftButton" then return end
+        self._msuf2MenuScaleDragging, self._msuf2SliderActive = true, true
+        if not SetValueFromCursor() then
+            Refresh()
+            dragValue = Percent(self:GetValue())
+        end
+        T.StyleSlider(self)
+        self:SetScript("OnUpdate", FollowScaleCursor)
+    end
+    local function OnScaleWheel(_, delta)
+        if not delta or delta == 0 then return end
+        local step = MENU_SCALE_STEP_PERCENT
+        slider:SetValue(Percent((tonumber(slider:GetValue()) or 100) + (delta > 0 and step or -step)))
+        Commit(slider:GetValue())
+    end
+
+    slider:HookScript("OnValueChanged", function(self, value)
+        if self._msuf2Refreshing then return end
+        if self._msuf2MenuScaleDragging then
+            if dragValue ~= nil and tonumber(self:GetValue()) ~= dragValue then SetValueSilently(dragValue) end
+            UpdateVisual(dragValue)
+            return
+        end
+        UpdateVisual(value)
+    end)
+    slider:SetScript("OnMouseDown", BeginDrag)
+    slider:SetScript("OnMouseUp", FinishDrag)
+    slider:SetScript("OnMouseWheel", OnScaleWheel)
+    hit:SetScript("OnMouseDown", function(_, button) BeginDrag(slider, button) end)
+    hit:SetScript("OnMouseUp", function(_, button) FinishDrag(slider, button) end)
+    hit:SetScript("OnEnter", function()
+        slider._msuf2SliderHovered = true
+        T.StyleSlider(slider)
+    end)
+    hit:SetScript("OnLeave", function()
+        slider._msuf2SliderHovered = nil
+        T.StyleSlider(slider)
+    end)
+    hit:SetScript("OnMouseWheel", OnScaleWheel)
+    control:EnableMouseWheel(true)
+    control:SetScript("OnMouseWheel", OnScaleWheel)
+    slider:HookScript("OnHide", function(self)
+        self._msuf2MenuScaleDragging, self._msuf2SliderActive, self._msuf2SliderHovered = nil, nil, nil
+        dragValue = nil
+        self:SetScript("OnUpdate", nil)
+    end)
+    WireMenuScaleControl(f, control, label, slider, hit, Percent, Refresh, Commit, UpdateVisual)
 end
 
 -- Same links as the dashboard support card, parked in the free bottom-left

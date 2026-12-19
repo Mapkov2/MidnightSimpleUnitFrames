@@ -1,6 +1,6 @@
 -- menu_window_scale_bounds_smoke.lua <root> <client>
 -- The menu scale slider and the window bounds:
---  1 a 30 px drag on the Menu % slider moves the scale by at most one step (it used to jump 85% -> 145%);
+--  1 dragging follows the cursor 1:1 along the thumb travel (inverse of SliderThumbX), without native slider jumps;
 --  2 at the highest scale the slider reaches, the whole window, its footer and the scale control lie inside UIParent;
 --  3 Maximize at that scale fits the screen;
 --  4 a saved place off the screen is pulled back in on the first open (load or /reload).
@@ -66,27 +66,74 @@ for _, screen in ipairs({ { 1920, 1080 }, { 1366, 768 } }) do
     general.slashMenuScale = 0.8 * 0.85
     M.ApplyMenuFrameScale(win)
     mw:RunTimers()
-    -- 1 Press on the bar where the thumb is (the old cursor-place mapping read it), then move 30 px.
+    -- 1 Press on the bar where the thumb sits (using SliderThumbX), then drag 10 slider units and back in one press.
     slider.left, slider.width = 1500, 92
     local sliderScale = slider:GetEffectiveScale()
-    cursorX = (1500 + 92 * (85 - 25) / 175) * sliderScale
+    local inset = M.Theme.SLIDER_THUMB_INSET or 9
+    local function CursorAtPercent(pct)
+        return (1500 + M.Theme.SliderThumbX(slider, (pct - 25) / 175)) * sliderScale
+    end
+    cursorX = CursorAtPercent(85)
     local before = Percent()
-    Drag(30)
-    local moved = Percent() - before
-    assert(moved > 0 and moved <= 5 + 1e-6, ("%s: a 30 px drag moved the menu scale by %.1f%%"):format(client, moved))
+    local hit = assert(control.sliderHit, client .. ": the scale slider lacks its pointer overlay")
+    assert(slider:IsMouseEnabled() == false, client .. ": the scale slider still accepts native mouse drag")
+    assert(hit:IsMouseEnabled(), client .. ": the scale slider overlay is not mouse-enabled")
+    hit:GetScript("OnMouseDown")(hit, "LeftButton")
+    assert(math.abs(slider:GetValue() - before) < 1e-6, client .. ": pressing on the thumb moved from " .. tostring(before))
+    cursorX = cursorX + 10 * sliderScale
+    slider:GetScript("OnUpdate")(slider, 0.016)
+    local moved = slider:GetValue() - before
+    assert(moved >= 20 and moved <= 30, ("%s: a 10 px thumb drag moved the menu scale by %.1f%%"):format(client, moved))
+    assert(math.abs(Percent() - before) < 1e-6, client .. ": scale committed before mouse release")
+    local applied = slider:GetValue()
+    cursorX = CursorAtPercent(85)
+    slider:GetScript("OnUpdate")(slider, 0.016)
+    assert(math.abs(slider:GetValue() - before) < 1e-6, ("%s: dragging back did not restore %.1f%% (got %.1f%%)"):format(client, before, slider:GetValue()))
+    hit:GetScript("OnMouseUp")(hit, "LeftButton")
+    assert(math.abs(Percent() - before) < 1e-6, client .. ": releasing at start did not keep original scale")
     checked = checked + 1
     -- A native slider can deliver a track position before mouse-down or after the last update.
-    -- A quick release may have no update at all, so the cursor delta must win in both cases.
-    slider:SetValue(145)
-    slider:GetScript("OnMouseDown")(slider, "LeftButton")
-    cursorX = cursorX - 30
-    slider:SetValue(145)
-    slider:GetScript("OnMouseUp")(slider, "LeftButton")
-    assert(math.abs(Percent() - before) < 1e-6, "a quick release committed the track position")
+    -- The overlay owns pointer input and the drag guard keeps the visual locked to the cursor value.
+    local function NativeJump(value)
+        slider:SetValue(value)
+        World.FireScript(slider, "OnValueChanged", value, true)
+    end
+    NativeJump(145)
+    hit:GetScript("OnMouseDown")(hit, "LeftButton")
+    assert(math.abs(slider:GetValue() - before) < 1e-6, client .. ": pressing on the thumb moved from " .. tostring(before))
+    cursorX = CursorAtPercent(applied)
+    slider:GetScript("OnUpdate")(slider, 0.016)
+    assert(math.abs(slider:GetValue() - applied) < 1e-6, client .. ": dragging did not track the cursor")
+    assert(math.abs(Percent() - before) < 1e-6, client .. ": scale committed before mouse release")
+    NativeJump(145)
+    assert(math.abs(slider:GetValue() - applied) < 1e-6, client .. ": a native jump moved the slider value during drag")
+    assert(control.label:GetText() == M.Format("Menu %d%%", applied), client .. ": a native jump changed the label during drag")
+    hit:GetScript("OnMouseUp")(hit, "LeftButton")
+    assert(math.abs(Percent() - applied) < 1e-6, "releasing did not commit the cursor value")
     assert(not slider:GetScript("OnUpdate"), "the scale control kept tracking after release")
+    -- After the scale committed, recompute cursor coords at the new effective scale.
+    sliderScale = slider:GetEffectiveScale()
+    -- Overlay drag down to minimum edge hits 25%; wheel on overlay restores.
+    cursorX = (1500 + inset) * sliderScale
+    hit:GetScript("OnMouseDown")(hit, "LeftButton")
+    hit:GetScript("OnMouseUp")(hit, "LeftButton")
+    assert(math.abs(Percent() - 25) < 1e-6, client .. ": dragging to left edge did not hit 25%")
+    sliderScale = slider:GetEffectiveScale()
+    cursorX = CursorAtPercent(before)
+    hit:GetScript("OnMouseDown")(hit, "LeftButton")
+    hit:GetScript("OnMouseUp")(hit, "LeftButton")
+    assert(math.abs(Percent() - before) < 1e-6, client .. ": overlay drag did not return to start")
+    sliderScale = slider:GetEffectiveScale()
+    hit:GetScript("OnMouseWheel")(hit, 1)
+    assert(math.abs(Percent() - (before + 5)) < 1e-6, client .. ": overlay wheel up did not raise the scale")
+    hit:GetScript("OnMouseWheel")(hit, -1)
+    assert(math.abs(Percent() - before) < 1e-6, client .. ": overlay wheel did not restore the scale")
+    sliderScale = slider:GetEffectiveScale()
+    cursorX = CursorAtPercent(before)
     checked = checked + 1
     slider:GetScript("OnMouseDown")(slider, "LeftButton")
-    slider:SetValue(145)
+    NativeJump(145)
+    assert(math.abs(slider:GetValue() - before) < 1e-6, client .. ": a native jump moved the slider before a lost release")
     buttonDown = false
     slider:GetScript("OnUpdate")(slider, 0.016)
     buttonDown = true
@@ -94,7 +141,8 @@ for _, screen in ipairs({ { 1920, 1080 }, { 1366, 768 } }) do
     assert(not slider:GetScript("OnUpdate"), "the scale control kept tracking after a lost release")
     checked = checked + 1
     -- 2 Drag far right: the slider stops at the highest scale that fits, and the window stays on screen.
-    for _ = 1, 3 do Drag(2000) end
+    cursorX = (1500 + 92) * sliderScale
+    Drag(200)
     mw:RunTimers()
     assert(Percent() > 100, client .. ": the long drag did not raise the scale")
     CheckOnScreen("highest scale")
