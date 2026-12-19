@@ -4449,6 +4449,7 @@ L["MSUF Forever"] = "MSUF Forever"
 L["Midnight Blue"] = "Midnight Blue"
 L["Midnight Dark"] = "Midnight Dark"
 L["Background opacity changes the MSUF Forever background only; text stays fully opaque."] = "Background opacity changes the MSUF Forever background only; text stays fully opaque."
+L["Background opacity changes the menu background only; text stays fully opaque."] = "Background opacity changes the menu background only; text stays fully opaque."
 L["Off (default): the accent colors buttons, tabs and highlights while panels keep the selected look. On: panels, borders and the navigation rail follow the accent too. Success, warning and danger colors never change."] = "Off (default): the accent colors buttons, tabs and highlights while panels keep the selected look. On: panels, borders and the navigation rail follow the accent too. Success, warning and danger colors never change."
 L["Pet XP Bar"] = "Pet XP Bar"
 L["Bar width"] = "Bar width"
@@ -5842,6 +5843,9 @@ L["Raid in combat by me"] = "Raid in combat by me"
 L["Crowd control by me"] = "Crowd control by me"
 L["Selected major cooldowns. Blizzard may hide enemy buffs. Duration filters are ignored."] = "Selected major cooldowns. Blizzard may hide enemy buffs. Duration filters are ignored."
 L["Shared style and colors in Player"] = "Shared style and colors in Player"
+L["My dots"] = "My dots"
+L["Tracked spells, pandemic, order"] = "Tracked spells, pandemic, order"
+L["Which debuffs, order, icon look"] = "Which debuffs, order, icon look"
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("enUS", LoadLocale)
 elseif MSUF.LOCALE == "enUS" then LoadLocale() end

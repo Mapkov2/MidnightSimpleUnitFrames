@@ -4384,6 +4384,7 @@ L["MSUF Forever"] = "MSUF Forever"
 L["Midnight Blue"] = "Midnight Blue"
 L["Midnight Dark"] = "Midnight Dark"
 L["Background opacity changes the MSUF Forever background only; text stays fully opaque."] = "Background opacity changes the MSUF Forever background only; text stays fully opaque."
+L["Background opacity changes the menu background only; text stays fully opaque."] = "Background opacity changes the menu background only; text stays fully opaque."
 L["Off (default): the accent colors buttons, tabs and highlights while panels keep the selected look. On: panels, borders and the navigation rail follow the accent too. Success, warning and danger colors never change."] = "Off (default): the accent colors buttons, tabs and highlights while panels keep the selected look. On: panels, borders and the navigation rail follow the accent too. Success, warning and danger colors never change."
 L["Pet XP Bar"] = "Pet XP Bar"
 L["Bar width"] = "Bar width"
@@ -5869,6 +5870,9 @@ L["Restores the minimized or maximized MSUF menu window."] = "Restores the minim
 L["Same as All frames, or a color scheme for this frame only."] = "Same as All frames, or a colour scheme for this frame only."
 L["Target name color"] = "Target name colour"
 L["Target of target name color"] = "Target of target name colour"
+L["My dots"] = "My dots"
+L["Tracked spells, pandemic, order"] = "Tracked spells, pandemic, order"
+L["Which debuffs, order, icon look"] = "Which debuffs, order, icon look"
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("enGB", LoadLocale)
 elseif MSUF.LOCALE == "enGB" then LoadLocale() end

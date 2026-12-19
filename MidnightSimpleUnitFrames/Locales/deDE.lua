@@ -6408,6 +6408,7 @@ L["MSUF Forever"] = "MSUF Forever"
 L["Midnight Blue"] = "Midnight Blue"
 L["Midnight Dark"] = "Midnight Dark"
 L["Background opacity changes the MSUF Forever background only; text stays fully opaque."] = "Die Hintergrund-Deckkraft ändert nur den MSUF-Forever-Hintergrund; die Schrift bleibt vollständig deckend."
+L["Background opacity changes the menu background only; text stays fully opaque."] = "Die Hintergrund-Deckkraft ändert nur den Menühintergrund; die Schrift bleibt vollständig deckend."
 L["Off (default): the accent colors buttons, tabs and highlights while panels keep the selected look. On: panels, borders and the navigation rail follow the accent too. Success, warning and danger colors never change."] = "Aus (Standard): Der Akzent färbt Schaltflächen, Tabs und Hervorhebungen; die Flächen behalten den gewählten Look. Ein: Flächen, Rahmen und Navigationsleiste folgen ebenfalls dem Akzent. Erfolgs-, Warn- und Fehlerfarben bleiben erhalten."
 L["Pet"] = "Begleiter"
 L["Pet XP Bar"] = "Begleiter-EP-Leiste"
@@ -8571,6 +8572,9 @@ L["Visible behind the filled health. At full health the fill covers the backgrou
 L["What the slot picked in Text slots shows. None leaves the slot empty; choices with several values are joined by the Delimiter."] = "Legt fest, was der unter „Textplätze“ ausgewählte Platz anzeigt. „Keine“ lässt den Platz leer. Mehrere Werte werden mit dem „Trennzeichen“ getrennt."
 L["When several spells change the health bar at once, the higher number wins."] = "Wenn mehrere Zauber gleichzeitig den Lebensbalken verändern, gilt der höchste Prioritätswert."
 L["While External Defensives is shown and its Max is above 0, Buffs leaves out every aura Blizzard marks as an external defensive. With External Defensives off, those auras stay in Buffs."] = "Wenn „Externe Verteidigung“ angezeigt wird und „Max“ über 0 liegt, blendet „Buffs“ alle von Blizzard als extern defensiv eingestuften Auren aus. Ist „Externe Verteidigung“ aus, bleiben diese Auren unter „Buffs“ sichtbar."
+L["My dots"] = "Meine DoTs"
+L["Tracked spells, pandemic, order"] = "Verfolgte Zauber, Pandemie, Reihenfolge"
+L["Which debuffs, order, icon look"] = "Welche Debuffs, Reihenfolge, Symbol-Optik"
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("deDE", LoadLocale)
 elseif MSUF.LOCALE == "deDE" then LoadLocale() end

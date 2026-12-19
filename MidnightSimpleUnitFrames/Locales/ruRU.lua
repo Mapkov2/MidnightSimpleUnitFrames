@@ -6796,6 +6796,7 @@ L["Aura type:"] = "Тип ауры:"
 L["Automatic keeps each resource's established text, such as Current for Combo Points and Current / Maximum for Vengeance Soul Fragments. The explicit modes override only the central resource value; Rune timers, Ebon Might duration and the Ironfur stack counter keep their native formats."] = "«Автоматически» сохраняет привычный текст каждого ресурса, например «Текущее» для приемов серии и «Текущее / Максимум» для фрагментов души у Мести. Явные режимы заменяют только центральное значение ресурса; таймеры рун, длительность «Черной мощи» и счётчик стаков «Железного меха» сохраняют свои форматы."
 L["Background Color"] = "Цвет фона"
 L["Background opacity changes the MSUF Forever background only; text stays fully opaque."] = "Непрозрачность фона меняет только фон MSUF Forever; текст остаётся полностью непрозрачным."
+L["Background opacity changes the menu background only; text stays fully opaque."] = "Непрозрачность фона меняет только фон меню; текст остаётся полностью непрозрачным."
 L["Bar Outline Color"] = "Цвет контура полос"
 L["Bar and timer"] = "Полоса и таймер"
 L["Bar color"] = "Цвет полосы"
@@ -8400,6 +8401,9 @@ L["Visible behind the filled health. At full health the fill covers the backgrou
 L["What the slot picked in Text slots shows. None leaves the slot empty; choices with several values are joined by the Delimiter."] = "Определяет содержимое слота, выбранного в разделе «Слоты текста». Вариант «Нет» оставляет слот пустым. Несколько значений отделяются друг от друга символом из настройки «Разделитель»."
 L["When several spells change the health bar at once, the higher number wins."] = "Если несколько заклинаний одновременно меняют полосу здоровья, применяется заклинание с наибольшим приоритетом."
 L["While External Defensives is shown and its Max is above 0, Buffs leaves out every aura Blizzard marks as an external defensive. With External Defensives off, those auras stay in Buffs."] = "Если отображается «Внешняя защита» и её «Макс» больше 0, в «Баффах» не отображаются ауры, которые Blizzard относит к внешним защитным эффектам. Если «Внешняя защита» отключена, эти ауры остаются в «Баффах»."
+L["My dots"] = "Мои DoT"
+L["Tracked spells, pandemic, order"] = "Отслеживаемые заклинания, пандемия, порядок"
+L["Which debuffs, order, icon look"] = "Какие ослабления, порядок, вид значков"
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("ruRU", LoadLocale)
 elseif MSUF.LOCALE == "ruRU" then LoadLocale() end

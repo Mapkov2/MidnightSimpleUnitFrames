@@ -6927,6 +6927,7 @@ L["Aura type:"] = "光环类型："
 L["Automatic keeps each resource's established text, such as Current for Combo Points and Current / Maximum for Vengeance Soul Fragments. The explicit modes override only the central resource value; Rune timers, Ebon Might duration and the Ironfur stack counter keep their native formats."] = "自动模式保留每种资源的既定文字，例如连击点数显示当前值，复仇灵魂残片显示当前 / 最大值。其他指定模式只覆盖中央的资源数值；符文计时、黑檀之力持续时间和铁鬃层数保持原有格式。"
 L["Background Color"] = "背景颜色"
 L["Background opacity changes the MSUF Forever background only; text stays fully opaque."] = "背景不透明度只影响 MSUF Forever 背景；文字始终完全不透明。"
+L["Background opacity changes the menu background only; text stays fully opaque."] = "背景不透明度只影响菜单背景；文字始终完全不透明。"
 L["Bar Outline Color"] = "条轮廓颜色"
 L["Bar and timer"] = "计时条和时间"
 L["Bar color"] = "条颜色"
@@ -8537,6 +8538,9 @@ L["Visible behind the filled health. At full health the fill covers the backgrou
 L["What the slot picked in Text slots shows. None leaves the slot empty; choices with several values are joined by the Delimiter."] = "确定“文本槽位”中选定槽位的显示内容。选“无”会留空；多个值用“分隔符”隔开。"
 L["When several spells change the health bar at once, the higher number wins."] = "多个法术同时改变生命值条时，优先使用优先级数值最高的法术。"
 L["While External Defensives is shown and its Max is above 0, Buffs leaves out every aura Blizzard marks as an external defensive. With External Defensives off, those auras stay in Buffs."] = "启用“外部防御”且“最大”值大于 0 时，“增益”会隐藏暴雪标记为外部防御的所有光环。关闭“外部防御”后，这些光环仍会显示在“增益”中。"
+L["My dots"] = "我的 DoT"
+L["Tracked spells, pandemic, order"] = "追踪法术、延续窗口、顺序"
+L["Which debuffs, order, icon look"] = "选择减益、顺序、图标外观"
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("zhCN", LoadLocale)
 elseif MSUF.LOCALE == "zhCN" then LoadLocale() end

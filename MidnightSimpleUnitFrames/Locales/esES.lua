@@ -6844,6 +6844,7 @@ L["Aura type:"] = "Tipo de aura:"
 L["Automatic keeps each resource's established text, such as Current for Combo Points and Current / Maximum for Vengeance Soul Fragments. The explicit modes override only the central resource value; Rune timers, Ebon Might duration and the Ironfur stack counter keep their native formats."] = "Automático conserva el texto habitual de cada recurso, como Actual para los puntos de combo y Actual / Máximo para los trozos de alma de Venganza. Los modos explícitos solo sustituyen el valor central del recurso; los tiempos de runas, la duración de Poderío de ébano y el contador de acumulaciones de Pelaje férreo conservan sus formatos nativos."
 L["Background Color"] = "Color de fondo"
 L["Background opacity changes the MSUF Forever background only; text stays fully opaque."] = "La opacidad del fondo cambia únicamente el fondo MSUF Forever; el texto permanece completamente opaco."
+L["Background opacity changes the menu background only; text stays fully opaque."] = "La opacidad del fondo cambia únicamente el fondo del menú; el texto permanece completamente opaco."
 L["Bar Outline Color"] = "Color del contorno de barra"
 L["Bar and timer"] = "Barra y temporizador"
 L["Bar color"] = "Color de barra"
@@ -8447,6 +8448,9 @@ L["Visible behind the filled health. At full health the fill covers the backgrou
 L["What the slot picked in Text slots shows. None leaves the slot empty; choices with several values are joined by the Delimiter."] = "Determina qué muestra la posición elegida en «Posiciones de texto». «Ninguno» la deja vacía. Los valores múltiples se unen con el «Delimitador»."
 L["When several spells change the health bar at once, the higher number wins."] = "Si varios hechizos cambian la barra de salud a la vez, se aplica el de mayor prioridad."
 L["While External Defensives is shown and its Max is above 0, Buffs leaves out every aura Blizzard marks as an external defensive. With External Defensives off, those auras stay in Buffs."] = "Si se muestra «Defensivas externas» y su «Máx» supera 0, «Mejoras» omite todas las auras que Blizzard clasifica como defensivas externas. Si «Defensivas externas» está desactivado, esas auras siguen en «Mejoras»."
+L["My dots"] = "Mis DoTs"
+L["Tracked spells, pandemic, order"] = "Hechizos seguidos, pandemia, orden"
+L["Which debuffs, order, icon look"] = "Qué perjuicios, orden, aspecto del icono"
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("esES", LoadLocale)
 elseif MSUF.LOCALE == "esES" then LoadLocale() end

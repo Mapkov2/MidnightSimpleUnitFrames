@@ -6767,6 +6767,7 @@ L["Aura type:"] = "오라 유형:"
 L["Automatic keeps each resource's established text, such as Current for Combo Points and Current / Maximum for Vengeance Soul Fragments. The explicit modes override only the central resource value; Rune timers, Ebon Might duration and the Ironfur stack counter keep their native formats."] = "자동은 연계 점수의 현재 값, 복수 전문화 영혼 파편의 현재 / 최대처럼 각 자원에 정해진 텍스트를 유지합니다. 명시적 모드는 중앙의 자원 값만 바꿉니다. 룬 타이머, 칠흑의 힘 지속시간, 무쇠가죽 중첩 수는 고유 형식을 유지합니다."
 L["Background Color"] = "배경색"
 L["Background opacity changes the MSUF Forever background only; text stays fully opaque."] = "배경 불투명도는 MSUF Forever 배경만 변경합니다. 텍스트는 완전히 불투명하게 유지됩니다."
+L["Background opacity changes the menu background only; text stays fully opaque."] = "배경 불투명도는 메뉴 배경만 변경합니다. 텍스트는 완전히 불투명하게 유지됩니다."
 L["Bar Outline Color"] = "바 외곽선 색상"
 L["Bar and timer"] = "바 및 타이머"
 L["Bar color"] = "바 색상"
@@ -8375,6 +8376,9 @@ L["Visible behind the filled health. At full health the fill covers the backgrou
 L["What the slot picked in Text slots shows. None leaves the slot empty; choices with several values are joined by the Delimiter."] = "‘텍스트 슬롯’에서 고른 슬롯에 무엇을 표시할지 정합니다. ‘없음’을 선택하면 빈 슬롯으로 두고, 여러 값은 ‘구분 기호’로 구분합니다."
 L["When several spells change the health bar at once, the higher number wins."] = "여러 주문이 동시에 생명력 바를 바꾸면 우선순위 값이 가장 높은 주문이 적용됩니다."
 L["While External Defensives is shown and its Max is above 0, Buffs leaves out every aura Blizzard marks as an external defensive. With External Defensives off, those auras stay in Buffs."] = "‘외부 방어’가 표시되고 ‘최대’ 값이 0보다 크면, 블리자드가 외부 방어 효과로 분류한 오라는 모두 ‘버프’에서 제외됩니다. ‘외부 방어’를 끄면 해당 오라는 ‘버프’에 남습니다."
+L["My dots"] = "내 DoT"
+L["Tracked spells, pandemic, order"] = "추적 주문, 팬데믹, 순서"
+L["Which debuffs, order, icon look"] = "약화 효과 선택, 순서, 아이콘 모양"
 end
 if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("koKR", LoadLocale)
 elseif MSUF.LOCALE == "koKR" then LoadLocale() end
