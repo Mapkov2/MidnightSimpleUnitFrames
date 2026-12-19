@@ -60,6 +60,7 @@ function Stage.BindSelection(st)
     -- Resolved once here, never per drag frame: only used when the GF table has no SpellIndicators registry.
     local spellRegistryFallback = MSUF.Require("MSUF_GF_SpellIndicators", FILE)
     local function SelectHandle(handle)
+        st.PreviewHelpers.ClearPreviewGroup(box)
         if box._msuf2SelectionBar then box._msuf2SelectionBar.inspectedStatus = nil end
         local previous = box._selectedHandle
         if box._msuf2PickedDrag ~= handle then box._msuf2PickedDrag = nil end
@@ -327,10 +328,9 @@ function Stage.BindNudge(st)
     local BeginHandleHistory, RefreshGroupPreviewAfterMove = st.BeginHandleHistory, st.RefreshGroupPreviewAfterMove
     local CurrentStatusSpec, HandleOffsets = st.CurrentStatusSpec, st.HandleOffsets
     local SpellPlacedForHandle, WriteTextHandleOffsets = st.SpellPlacedForHandle, st.WriteTextHandleOffsets
-    local function ApplyNudge(handle, dx, dy)
+    local function ApplyNudge(handle, dx, dy, step)
         if handle._cfgText then
             local _, x, y = HandleOffsets(handle)
-            local step = H.NudgeStep()
             return WriteTextHandleOffsets(handle, (tonumber(x) or 0) + (dx * step), (tonumber(y) or 0) + (dy * step))
         end
         local conf = H.Conf(H.CurrentScope())
@@ -343,7 +343,6 @@ function Stage.BindNudge(st)
             local _
             _, x, y = HandleOffsets(handle)
         end
-        local step = H.NudgeStep()
         local cfgX, cfgY = Round((tonumber(x) or 0) + (dx * step)), Round((tonumber(y) or 0) + (dy * step))
         if handle._cfgGroup then
             local lane = AuraLaneConf(conf, handle._cfgGroup)
@@ -374,10 +373,29 @@ function Stage.BindNudge(st)
         RefreshGroupPreviewAfterMove(handle)
         return true
     end
-    function st.NudgeHandlePosition(handle, dx, dy)
+    -- Power texts drawn on the detached power bar move with it.
+    function st.RidesOnMember(handle, members)
+        if handle._cfgTextKind ~= "power" then return false end
+        local conf = H.Conf(H.CurrentScope())
+        if not (conf and conf.detachedPowerBarTextOnBar == true) then return false end
+        for member in pairs(members) do
+            if member._cfgPower then return true end
+        end
+        return false
+    end
+    -- Arrow keys step by H.NudgeStep(), the selection bar by exact deltas. A Shift group moves as one history step.
+    function st.NudgeHandlePosition(handle, dx, dy, step)
         if not handle or handle._locked or st.ConfigCombatLocked() then return false end
+        step = step or H.NudgeStep()
         local _, token = BeginHandleHistory(handle, "Nudge")
-        local wrote = ApplyNudge(handle, dx, dy)
+        local members, wrote = st.PreviewHelpers.PreviewGroup(st.box), false
+        if members and members[handle] then
+            for member in pairs(members) do
+                if not (member._locked or st.RidesOnMember(member, members)) then wrote = ApplyNudge(member, dx, dy, step) or wrote end
+            end
+        else
+            wrote = ApplyNudge(handle, dx, dy, step)
+        end
         if M.IsHistoryTransactionActive(token) then
             if wrote then M.CommitHistoryTransaction() else M.CancelHistoryTransaction() end
         end

@@ -233,4 +233,119 @@ for _, id in ipairs({ "handleClassPower", "handleDetachedPower" }) do
     CheckBarSelection(id, true, true)
 end
 
+-- 4. Shift multi-select of Class Resource + Detached Power Bar:
+-- When Detached Power is anchored to Class Resource, dragging or nudging both
+-- must move only Class Resource so Detached Power does not double-move and race away.
+-- When unanchored, both must move by the exact same delta.
+do
+    owner._msufActivate = owner._msufActivate or function() end
+    box._msuf2GroupHint = true
+    box._manualZoom = 1
+    bars.classPowerAnchorToCooldown = false
+    local function SyncContainer()
+        local cpW = container:GetWidth()
+        local cpH = container:GetHeight()
+        local ox = tonumber(bars.classPowerOffsetX) or 0
+        local oy = tonumber(bars.classPowerOffsetY) or 0
+        container.left = owner.left + ox
+        container.bottom = owner.bottom + owner:GetHeight() - 2 - cpH + oy
+    end
+    local origApply = env.MSUF_ClassPower_Apply
+    env.MSUF_ClassPower_Apply = function(...)
+        SyncContainer()
+        if origApply then return origApply(...) end
+    end
+    local origRefresh = env.MSUF_ClassPower_RefreshLayout
+    env.MSUF_ClassPower_RefreshLayout = function(...)
+        SyncContainer()
+        if origRefresh then return origRefresh(...) end
+    end
+    local function PrepHandles()
+        SyncContainer()
+        Settle()
+        if not box.handleClassPower:IsShown() then
+            box.handleClassPower:SetSize(mock.classPower:GetWidth(), mock.classPower:GetHeight())
+            box.handleClassPower:Show()
+        end
+        box.handleClassPower._msufPlaced = true
+        box.handleDetachedPower._msufPlaced = true
+    end
+    local function SelectGroup(first, second)
+        MSUF.UFPreviewSelection.SelectHandle(first, true)
+        env.IsShiftKeyDown = function() return true end
+        local ok = MSUF.MSUF2.PreviewHelpers.TogglePreviewGroup(box, second, function(h)
+            MSUF.UFPreviewSelection.SelectHandle(h, true)
+        end)
+        env.IsShiftKeyDown = function() return false end
+        Check(ok, "group: failed to Shift-select " .. tostring(first._key) .. " + " .. tostring(second._key))
+        local members = MSUF.MSUF2.PreviewHelpers.PreviewGroup(box)
+        Check(members and members[first] and members[second], "group: both handles must be in Shift group")
+    end
+    local function DragHandle(lead, dx, dy)
+        local scale = box._mockEffectiveScale or box._mockScale or 1
+        local uiScale = box.canvas:GetEffectiveScale()
+        local prevAlt = env.IsAltKeyDown
+        env.IsAltKeyDown = function() return true end
+        env.GetCursorPosition = function() return 400, 300 end
+        lead:GetScript("OnMouseDown")(lead, "LeftButton")
+        env.GetCursorPosition = function() return 400 + dx * uiScale * scale, 300 + dy * uiScale * scale end
+        env.IsMouseButtonDown = function() return true end
+        MSUF.UFPreviewInput.DragUpdate(box.dragFrame, 0.016, false)
+        env.IsMouseButtonDown = function() return false end
+        lead:GetScript("OnMouseUp")(lead, "LeftButton")
+        env.IsAltKeyDown = prevAlt
+        SyncContainer()
+        Settle()
+    end
+
+    -- Case A: anchored to Class Resource, test both lead orders + arrow nudge.
+    for _, order in ipairs({
+        { "classPower lead", box.handleClassPower, box.handleDetachedPower, box.handleClassPower },
+        { "detachedPower lead", box.handleClassPower, box.handleDetachedPower, box.handleDetachedPower },
+    }) do
+        local label, a, b, lead = order[1], order[2], order[3], order[4]
+        player.detachedPowerBarAnchorToClassPower = true
+        bars.classPowerOffsetX, bars.classPowerOffsetY = 10, 20
+        player.detachedPowerBarOffsetX, player.detachedPowerBarOffsetY = 0, -4
+        PrepHandles()
+        local beforeCX, beforeCY = Center(box._unitScene:Frame().targetPowerBar)
+        local beforeCPX, beforeCPY = Center(mock.classPower)
+        SelectGroup(a, b)
+        DragHandle(lead, 40, -15)
+        Check(bars.classPowerOffsetX == 50 and bars.classPowerOffsetY == 5,
+            label .. ": classPower offset expected 50,5 got " .. tostring(bars.classPowerOffsetX) .. "," .. tostring(bars.classPowerOffsetY))
+        Check(player.detachedPowerBarOffsetX == 0 and player.detachedPowerBarOffsetY == -4,
+            label .. ": anchored detachedPower must ride on classPower without changing its own offset, got "
+                .. tostring(player.detachedPowerBarOffsetX) .. "," .. tostring(player.detachedPowerBarOffsetY))
+        local afterCX, afterCY = Center(box._unitScene:Frame().targetPowerBar)
+        local afterCPX, afterCPY = Center(mock.classPower)
+        Check(Near((afterCX - beforeCX) - (afterCPX - beforeCPX), 0)
+            and Near((afterCY - beforeCY) - (afterCPY - beforeCPY), 0),
+            label .. ": detachedPower drifted relative to classPower")
+        -- Arrow nudge with same group active must also not double-move detachedPower.
+        PrepHandles()
+        SelectGroup(a, b)
+        box._msufLastNudgeSig = nil
+        MSUF.UFPreviewSelection.NudgeSelected(box, 1, 0)
+        Check(bars.classPowerOffsetX == 51 and player.detachedPowerBarOffsetX == 0,
+            label .. ": nudge double-moved anchored detachedPower: cp=" .. tostring(bars.classPowerOffsetX)
+                .. " dp=" .. tostring(player.detachedPowerBarOffsetX))
+    end
+
+    -- Case B: NOT anchored to Class Resource -> both must move by exact same delta.
+    player.detachedPowerBarAnchorToClassPower = false
+    bars.classPowerOffsetX, bars.classPowerOffsetY = 10, 20
+    player.detachedPowerBarOffsetX, player.detachedPowerBarOffsetY = 5, -6
+    PrepHandles()
+    SelectGroup(box.handleClassPower, box.handleDetachedPower)
+    DragHandle(box.handleDetachedPower, 30, -10)
+    Check(bars.classPowerOffsetX == 40 and bars.classPowerOffsetY == 10,
+        "unanchored: classPower offset expected 40,10 got " .. tostring(bars.classPowerOffsetX) .. "," .. tostring(bars.classPowerOffsetY))
+    Check(player.detachedPowerBarOffsetX == 35 and player.detachedPowerBarOffsetY == -16,
+        "unanchored: detachedPower offset expected 35,-16 got " .. tostring(player.detachedPowerBarOffsetX) .. "," .. tostring(player.detachedPowerBarOffsetY))
+    MSUF.MSUF2.PreviewHelpers.ClearPreviewGroup(box)
+    env.MSUF_ClassPower_Apply = origApply
+    env.MSUF_ClassPower_RefreshLayout = origRefresh
+end
+
 print("menu_preview_detached_anchor_smoke: " .. flavor .. " " .. checks .. " checks passed")

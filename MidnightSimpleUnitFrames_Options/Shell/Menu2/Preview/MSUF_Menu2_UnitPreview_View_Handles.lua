@@ -380,14 +380,14 @@ local function WriteGcdHandleOffsets(handle, x, y, reason)
     return true
 end
 local function GcdHandleOffsetDelta(handle, dx, dy)
-    if not (handle and handle._dragging) then return dx, dy end
+    if not (handle and (handle._dragging or handle._msuf2Grouped)) then return dx, dy end
     local box = handle._preview
     local ratio = tonumber(box and box._mockGcdScaleRatio) or 1
     if ratio <= 0 then ratio = 1 end
     return dx / ratio, dy / ratio
 end
 local function CastbarHandleOffsetDelta(handle, dx, dy)
-    if not (handle and handle._dragging) then return dx, dy end
+    if not (handle and (handle._dragging or handle._msuf2Grouped)) then return dx, dy end
     -- All cast offsets use the bar's local units, including attached bars.
     local box = handle._preview
     local ratio = tonumber(box and box._mockCastFrameScale) or 1

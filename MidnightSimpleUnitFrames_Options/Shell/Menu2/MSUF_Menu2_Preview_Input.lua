@@ -632,6 +632,73 @@ local function PickScope(box)
     return box.pickScope and box.pickScope() or box.key or box.ui and box.ui.scope or M.GroupPreviewModel.CurrentScope()
 end
 
+-- Shift multi-select, only on a preview that shows its hint (SB.ShowFrameOnly). The lead stays
+-- box._selectedHandle and drives the selection bar and inspector; each member carries _msuf2Grouped
+-- for its outline. A group belongs to the profile, part and lead it was built for.
+local function GroupHolds(box, group)
+    if M.IsConfigCombatLocked() or group.profile ~= MSUF_DB or group.scope ~= PickScope(box)
+        or not group.members[box._selectedHandle] then return false end
+    for handle in pairs(group.members) do
+        if not EnabledTarget(handle) then return false end
+    end
+    return true
+end
+function H.ClearPreviewGroup(box)
+    local group = box._msuf2Group
+    if not group or box._msuf2GroupKeep then return end
+    box._msuf2Group = nil
+    for handle in pairs(group.members) do
+        handle._msuf2Grouped = nil
+        box._msuf2PaintHoverHandles(handle)
+    end
+end
+-- The members of a group that still holds; a group that does not is dropped.
+function H.PreviewGroup(box)
+    local group = box._msuf2Group
+    if not group then return nil end
+    if GroupHolds(box, group) then return group.members end
+    H.ClearPreviewGroup(box)
+end
+-- Fellow members move with the dragged one: no snap or smart-preview target among them.
+function H.MovesWithGroup(_, dragged, candidate)
+    return dragged._msuf2Grouped == true and candidate._msuf2Grouped == true
+end
+-- Selects a handle; a member keeps its group and becomes the lead.
+function H.SelectInPreviewGroup(box, handle, select)
+    box._msuf2GroupKeep = handle._msuf2Grouped
+    select(handle)
+    box._msuf2GroupKeep = nil
+end
+-- A press that can build or carry a group selects nothing until it moves or is released.
+function H.PreviewGroupPress(box, handle)
+    if not box._msuf2GroupHint then return false end
+    local members, lead = H.PreviewGroup(box), box._selectedHandle
+    if IsShiftKeyDown() then return members ~= nil or lead ~= nil and lead ~= handle end
+    return members ~= nil and members[handle] == true
+end
+-- Shift-click: the selection becomes the first member and the clicked handle the lead. A member
+-- clicked again leaves; with one left it is a plain selection. A fixed part never joins.
+function H.TogglePreviewGroup(box, handle, select)
+    local lead, members = box._selectedHandle, H.PreviewGroup(box)
+    if handle._locked then return false end
+    if not members then
+        if not box._msuf2GroupHint or M.IsConfigCombatLocked() or not lead or lead == handle or lead._locked
+            or not EnabledTarget(lead) then return false end
+        members = { [lead] = true }
+        box._msuf2Group, lead._msuf2Grouped = { members = members, profile = MSUF_DB, scope = PickScope(box) }, true
+    end
+    if members[handle] then
+        members[handle], handle._msuf2Grouped = nil, nil
+        if handle == lead then lead = next(members) end
+    else
+        members[handle], handle._msuf2Grouped, lead = true, true, handle
+    end
+    H.SelectInPreviewGroup(box, lead, select)
+    if next(members, (next(members))) == nil then H.ClearPreviewGroup(box) end
+    box._msuf2PaintHoverHandles(handle)
+    return true
+end
+
 -- A deliberate choice in the parts list has the same one-drag priority as a picker choice.
 function H.PreferPreviewHandle(box, handle, label)
     if handle and box._selectedHandle == handle then

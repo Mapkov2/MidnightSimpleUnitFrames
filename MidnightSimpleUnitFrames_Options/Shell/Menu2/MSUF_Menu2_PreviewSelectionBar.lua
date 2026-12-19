@@ -1257,7 +1257,21 @@ function SB.ShowFrameOnly(box, canvas)
     local help = CompactTool(box, canvas, box._zoomHelpButton or box.zoomHelpButton, nil, 22)
     local fit = CompactTool(box, canvas, box._zoomFitButton or box.zoomFitButton, help, 36)
     local plus = CompactTool(box, canvas, box._zoomInButton or box.zoomInButton, fit, 24)
-    CompactTool(box, canvas, box._zoomOutButton or box.zoomOutButton, plus, 24)
+    local minus = CompactTool(box, canvas, box._zoomOutButton or box.zoomOutButton, plus, 24)
+    -- One line left of the zoom tools. Its presence is what turns on Shift multi-select (Preview_Input).
+    local groupHint = PixelLayoutRegion(canvas:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+    groupHint:SetPoint("TOPLEFT", canvas, "TOPLEFT", 10, -8)
+    if minus then
+        groupHint:SetPoint("TOPRIGHT", minus, "TOPLEFT", -10, -6)
+    else
+        groupHint:SetPoint("TOPRIGHT", canvas, "TOPRIGHT", -10, -8)
+    end
+    groupHint:SetJustifyH("LEFT")
+    groupHint:SetWordWrap(false)
+    local theme = Theme(box)
+    if theme and theme.StyleFontString then theme.StyleFontString(groupHint, theme.colors.text, 1, "card", canvas) end
+    groupHint:SetText(Tr(box, "Shift-click to select multiple elements, then drag them together."))
+    box._msuf2GroupHint = groupHint
     SB.LayoutEditor(box, canvas)
     local bar = box._msuf2SelectionBar
     if animate and bar.snap then

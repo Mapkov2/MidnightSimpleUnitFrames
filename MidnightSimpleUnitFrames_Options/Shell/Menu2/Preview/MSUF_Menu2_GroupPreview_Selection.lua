@@ -227,7 +227,7 @@ local function ResumeSelection(box)
 end
 local function PaintHandleSelectionVisual(handle, selected, guidesOn)
     local color = handle._color or HANDLE_FALLBACK_COLOR
-    local isSelected = handle == selected
+    local isSelected = handle == selected or handle._msuf2Grouped == true
     local isHover = handle._hovering == true
     local isDrag = handle._dragging == true
     -- In the editor the handle itself opens settings. A second hit target
@@ -311,6 +311,7 @@ local function RefreshHandleSelection(box, only, other)
     end
     local resumed = ResumeSelection(box)
     if resumed then selected = resumed end
+    if box._msuf2Group and not M.previewHandleDriver then PreviewHelpers.PreviewGroup(box) end
     if box._msuf2SmartEditor and (not only and not other or box._msufGFStatusChoice ~= selected) then
         box._msufGFStatusChoice = selected
         ShowStatusChoice(box, selected)
@@ -408,8 +409,10 @@ end
 function GroupSelection.Reset(owner, handle)
     return GroupSelection.WriteStored(owner, handle, DefaultHandleOffsets(handle))
 end
-function GroupSelection.NudgeDelta(owner, dx, dy)
+function GroupSelection.NudgeDelta(owner, dx, dy, handles)
     local handle = owner._selectedHandle
+    -- A Shift group steps together, one history step; a single element keeps the checked exact write.
+    if handle and PreviewHelpers.PreviewGroup(owner) then return handles.NudgeHandlePosition(handle, dx, dy, 1) end
     if not (handle and owner.NudgeHandleExact) then return false end
     return owner:NudgeHandleExact(handle._key, dx, dy) == true
 end
@@ -511,7 +514,7 @@ function GroupSelection.Create(box, stage, handles, pageKey)
         ReadOffsets = GroupSelection.Read,
         WriteOffsets = GroupSelection.Write,
         ResetOffsets = GroupSelection.Reset,
-        NudgeDelta = GroupSelection.NudgeDelta,
+        NudgeDelta = function(owner, dx, dy) return GroupSelection.NudgeDelta(owner, dx, dy, handles) end,
         DefaultOffsets = GroupSelection.DefaultOffsets,
         SelectHandle = function(_, handle) return handles.SelectHandle(handle) end,
         Snap = true,

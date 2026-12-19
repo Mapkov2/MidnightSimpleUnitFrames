@@ -215,6 +215,7 @@ local function EnsureHandleSelBorder(h)
     return border
 end
 local function PaintHandle(h, isSel, guidesOn)
+    isSel = isSel or h._msuf2Grouped == true
     local isHover = h._hovering == true
     local isDrag = h._dragging == true
     local gear = h._msuf2SettingsGear
@@ -330,6 +331,7 @@ local function RefreshHandleSelectionVisuals(box, reason)
         Preview.SetArrowBindings(box, false)
         PreviewHelpers.ReleaseKeyboardCapture(box)
     end
+    if box._msuf2Group and not M2.previewHandleDriver then PreviewHelpers.PreviewGroup(box) end
     if PreviewHelpers.RefreshSelectedLayerButtons then
         PreviewHelpers.RefreshSelectedLayerButtons(box, selected, "layerButtons")
     end
@@ -483,6 +485,20 @@ local function ApplyHandleOffsets(handle, x, y, reason)
     CommitHandleMove(handle, reason)
     return true
 end
+-- Runs one move, of one handle or a whole group, as one history step: its own or the one already open.
+local function InMoveHistory(handle, action, move, ...)
+    if handle._msuf2PreviewHistoryTx or M2.IsHistoryCapturing() then return move(...) end
+    -- Settle a previous scoped edit before the offset changes. A checkpoint
+    -- taken only afterwards would fold this move into that earlier edit.
+    local started, token = BeginMenuHistory(handle, action)
+    local wrote = move(...)
+    if M2.IsHistoryTransactionActive(token) then
+        if wrote then CommitMenuHistory() else M2.CancelHistoryTransaction() end
+    elseif not started and wrote then
+        CheckpointMenuHistory(handle, action)
+    end
+    return wrote
+end
 local function WriteHandleOffsets(handle, x, y, reason)
     if not handle then return false end
     -- A fine adjustment of the dropped part can change the outer edge by a
@@ -491,20 +507,72 @@ local function WriteHandleOffsets(handle, x, y, reason)
         local view = handle._preview._releasedView
         if view and view.handle == handle then view.minX, view.barFits = nil, nil end
     end
-    if handle._msuf2PreviewHistoryTx or M2.IsHistoryCapturing() then
-        return ApplyHandleOffsets(handle, x, y, reason)
-    end
-    -- Settle a previous scoped edit before the offset changes. A checkpoint
-    -- taken only afterwards would fold this move into that earlier edit.
     local action = reason == "UNIT_PREVIEW_NUDGE" and "Nudge" or "Move"
-    local started, token = BeginMenuHistory(handle, action)
-    local wrote = ApplyHandleOffsets(handle, x, y, reason)
-    if M2.IsHistoryTransactionActive(token) then
-        if wrote then CommitMenuHistory() else M2.CancelHistoryTransaction() end
-    elseif not started and wrote then
-        CheckpointMenuHistory(handle, action)
+    return InMoveHistory(handle, action, ApplyHandleOffsets, handle, x, y, reason)
+end
+local function MemberKeyed(members, key)
+    for handle in pairs(members) do
+        if handle._key == key then return true end
+    end
+    return false
+end
+local function StatusAnchor(box, key)
+    local conf = UnitDB(box.key)
+    local specs = MSUF.UFPreviewSpecs.StatusPreview
+    for i = 1, #specs do
+        if specs[i].id == key then return conf[specs[i].anchor] or specs[i].defaultAnchor end
+    end
+    return conf.raidGroupNameAnchor or "NAMERIGHT"
+end
+local function CarrierKey(box, key, fields)
+    if fields and fields.suffixX then return "castbar" end
+    if fields and fields.timerPart ~= "bar" and fields.timerId then return "timer:" .. fields.timerId end
+    if key == "portraitDragon" then return "portrait" end
+    if key == "detachedPower" then return box._runtimeDetachedPowerAnchorClass and "classPower" or nil end
+    if key == "extraHealth" then
+        local bars = MSUF_DB and MSUF_DB.bars
+        local mode = tostring(bars and bars.playerHPBarAnchor or "CLASS_TOP"):upper()
+        if (mode == "POWER_TOP" or mode == "POWER_BOTTOM") and box.handleDetachedPower and box.handleDetachedPower:IsShown() then
+            return "detachedPower"
+        end
+        return "classPower"
+    end
+    if box._runtimeDetachedPowerTextOnBar and key:match("^power") then return "detachedPower" end
+    local bar = key:match("^(.+)Text$")
+    if bar then return bar end
+    if fields and fields.section == "status" then
+        local anchor = StatusAnchor(box, key)
+        if anchor == "NAMERIGHT" or anchor == "NAMELEFT" then return "name" end
+    end
+end
+-- A part drawn on another member already moves with it: castbar parts on the castbar, timer texts on their bar,
+-- a "...Text" on its bar, the dragon on the portrait, a class-anchored detached power bar on classPower,
+-- extraHealth on classPower/detachedPower, power texts on a detached bar, statuses beside the name (transitively).
+local function RidesOnMember(box, handle, members)
+    local carrier = CarrierKey(box, handle._key, handle._fields)
+    for _ = 1, 4 do
+        if not carrier then return false end
+        if MemberKeyed(members, carrier) then return true end
+        carrier = CarrierKey(box, carrier)
+    end
+    return false
+end
+local function NudgeMembers(box, members, dx, dy, reason)
+    local wrote = false
+    for handle in pairs(members) do
+        if not RidesOnMember(box, handle, members) then
+            local x, y = ReadHandleOffsets(handle)
+            local ndx, ndy = Preview.ActiveHandleDelta(handle, dx, dy)
+            wrote = WriteHandleOffsets(handle, x + ndx, y + ndy, reason) or wrote
+        end
     end
     return wrote
+end
+-- A Shift group moves together in one history step; nil when there is none.
+local function NudgeGroup(box, dx, dy, reason)
+    local members = PreviewHelpers.PreviewGroup(box)
+    if not members then return nil end
+    return InMoveHistory(box._selectedHandle, "Nudge", NudgeMembers, box, members, dx, dy, reason)
 end
 local function ShouldSkipDuplicateNudge(box, dx, dy)
     return PreviewHelpers.ShouldSkipDuplicateNudge and PreviewHelpers.ShouldSkipDuplicateNudge(box, dx, dy) or false
@@ -524,24 +592,23 @@ function Preview.ActiveHandleDelta(handle, dx, dy)
     end
     return StoredHandleDelta(handle, dx, dy)
 end
-local function NudgeSelectedHandle(box, dx, dy)
+-- Arrow keys nudge in GetNudgeStep steps, the selection bar and Edit Mode by exact deltas.
+local function NudgeSelectedBy(box, dx, dy, reason)
     local h = box and box._selectedHandle
     if M2.previewHandleDriver or not h or not h.IsShown or not h:IsShown() then return false end
+    if ShouldSkipDuplicateNudge(box, dx, dy) then return true end
+    local grouped = NudgeGroup(box, dx, dy, reason)
+    if grouped ~= nil then return grouped end
     local x, y = ReadHandleOffsets(h)
+    local ndx, ndy = Preview.ActiveHandleDelta(h, dx, dy)
+    return WriteHandleOffsets(h, x + ndx, y + ndy, reason)
+end
+local function NudgeSelectedHandle(box, dx, dy)
     local step = GetNudgeStep()
-    local ndx, ndy = dx * step, dy * step
-    if ShouldSkipDuplicateNudge(box, ndx, ndy) then return true end
-    ndx, ndy = Preview.ActiveHandleDelta(h, ndx, ndy)
-    return WriteHandleOffsets(h, x + ndx, y + ndy, "UNIT_PREVIEW_NUDGE")
+    return NudgeSelectedBy(box, dx * step, dy * step, "UNIT_PREVIEW_NUDGE")
 end
 local function NudgeSelectedHandleDelta(box, dx, dy)
-    local h = box and box._selectedHandle
-    if M2.previewHandleDriver or not h or not h.IsShown or not h:IsShown() then return false end
-    local x, y = ReadHandleOffsets(h)
-    local ndx, ndy = tonumber(dx) or 0, tonumber(dy) or 0
-    if ShouldSkipDuplicateNudge(box, ndx, ndy) then return true end
-    ndx, ndy = Preview.ActiveHandleDelta(h, ndx, ndy)
-    return WriteHandleOffsets(h, x + ndx, y + ndy, "UNIT_PREVIEW_EM2_NUDGE")
+    return NudgeSelectedBy(box, tonumber(dx) or 0, tonumber(dy) or 0, "UNIT_PREVIEW_EM2_NUDGE")
 end
 -- A unit name is movable relative to its chosen anchor. Imported layouts
 -- use direct offsets. The other layout stores right-anchored X inwards.
@@ -690,6 +757,7 @@ end
 SelectPreviewHandle = function(handle, skipSectionOpen)
     local box = handle and handle._preview or Preview.active
     if not box then return end
+    PreviewHelpers.ClearPreviewGroup(box)
     do
         local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
         if focus and focus.IsObjectType and focus:IsObjectType("EditBox") and focus.ClearFocus then focus:ClearFocus() end
@@ -850,6 +918,7 @@ MSUF.UFPreviewSelection = {
     WriteOffsets = WriteHandleOffsets,
     NudgeSelected = NudgeSelectedHandle,
     NudgeSelectedDelta = NudgeSelectedHandleDelta,
+    RidesOnMember = RidesOnMember,
     StatusRefresh = STATUS_REFRESH,
     EnsureGear = EnsureHandleGear,
 }

@@ -5,7 +5,7 @@ local FILE = "Menu2/UnitPreview_Input"
 local M2 = MSUF.MSUF2
 local RequireFields = M2.PreviewContracts.RequireFields
 local Selection = RequireFields("UnitInput.Selection", MSUF.UFPreviewSelection,
-    "SelectHandle RefreshVisuals ReadOffsets WriteOffsets NudgeSelected StatusRefresh EnsureGear")
+    "SelectHandle RefreshVisuals ReadOffsets WriteOffsets NudgeSelected RidesOnMember StatusRefresh EnsureGear")
 local SelectPreviewHandle, RefreshHandleSelectionVisuals = Selection.SelectHandle, Selection.RefreshVisuals
 local ReadHandleOffsets, WriteHandleOffsets = Selection.ReadOffsets, Selection.WriteOffsets
 local NudgeSelectedHandle, STATUS_REFRESH, EnsureHandleGear = Selection.NudgeSelected, Selection.StatusRefresh, Selection.EnsureGear
@@ -29,8 +29,9 @@ local function PreviewArrowKeyDown(self, keyName)
         PreviewHelpers.SetKeyboardPropagate(self, false)
         return
     end
-    if zoomed and zoomed._msuf2PartZoom then
-        M2.EditorPreview.Fit(zoomed, true)
+    if zoomed and (zoomed._msuf2Group or zoomed._msuf2PartZoom) then
+        -- A Shift group goes first: Esc drops it, the next Esc ends the part zoom.
+        if zoomed._msuf2Group then PreviewHelpers.ClearPreviewGroup(zoomed) else M2.EditorPreview.Fit(zoomed, true) end
         PreviewHelpers.SetKeyboardPropagate(self, false)
         return
     end
@@ -131,10 +132,47 @@ local function DragFrameMouseUp(df, upButton)
 end
 -- Per-drag state a handle carries between press and release.
 local HANDLE_DRAG_STATE = { "_dragging", "_lastDragX", "_lastDragY", "_dragPoint", "_dragRelTo", "_dragRelPoint",
-    "_dragOffsetX", "_dragOffsetY", "_didDragMove" }
+    "_dragOffsetX", "_dragOffsetY", "_didDragMove", "_msuf2GroupRider" }
+local singleDrag = {}
 local function MovesWithUnitHandle(box, dragged, candidate)
-    return dragged == box.handleCastbar and (candidate == box.handleCastbarIcon or candidate == box.handleCastbarText
-        or candidate == box.handleCastbarTarget or candidate == box.handleCastbarTime)
+    if PreviewHelpers.MovesWithGroup(box, dragged, candidate) then return true end
+    local members = PreviewHelpers.PreviewGroup(box)
+    if members and members[dragged] then return Selection.RidesOnMember(box, candidate, members) end
+    singleDrag[dragged] = true
+    local rides = Selection.RidesOnMember(box, candidate, singleDrag)
+    singleDrag[dragged] = nil
+    return rides
+end
+local function SelectQuiet(handle) return SelectPreviewHandle(handle, true) end
+-- The other members a drag of the lead carries, captured at its first move. A member drawn on another
+-- member moves with it and is left out; so is the lead's own write when it rides on one.
+local groupDrag = {}
+local function CaptureGroupDrag(box, lead)
+    local members = PreviewHelpers.PreviewGroup(box)
+    if not (members and members[lead]) then return end
+    lead._msuf2GroupRider = Selection.RidesOnMember(box, lead, members)
+    for handle in pairs(members) do
+        if handle ~= lead and not Selection.RidesOnMember(box, handle, members) then
+            handle._startX, handle._startY = ReadHandleOffsets(handle)
+            handle._dragging, handle._lastDragX, handle._lastDragY = true, nil, nil
+            groupDrag[#groupDrag + 1] = handle
+        end
+    end
+end
+local function WriteDragStep(handle, x, y)
+    if handle._lastDragX == x and handle._lastDragY == y then return end
+    handle._lastDragX, handle._lastDragY = x, y
+    WriteHandleOffsets(handle, x, y, "UNIT_PREVIEW_DRAG")
+end
+-- Settles the carried members inside the lead's history step: commit, drop the drag offsets and state.
+local function FinishGroupDrag(commit)
+    for i = #groupDrag, 1, -1 do
+        local handle, fields = groupDrag[i], groupDrag[i]._fields
+        groupDrag[i] = nil
+        if commit and handle._lastDragX and fields.commitOffsets then fields.commitOffsets(handle, "UNIT_PREVIEW_DRAG_END") end
+        if fields.clearDragOffsets then fields.clearDragOffsets(handle) end
+        for k = 1, #HANDLE_DRAG_STATE do handle[HANDLE_DRAG_STATE[k]] = nil end
+    end
 end
 
 local StopHandleDrag
@@ -153,7 +191,8 @@ local function StartHandleDrag(self, button)
     self = PreviewHelpers.PreviewPressTarget(preview, source)
     self._didDragMove = nil
     self._pendingPick = PreviewHelpers.PickPreviewOverlap(preview, source, preview.handles, nil, nil, true)
-    if not self._pendingPick then
+    self._msuf2GroupPress = PreviewHelpers.PreviewGroupPress(preview, self)
+    if not (self._pendingPick or self._msuf2GroupPress) then
         SelectPreviewHandle(self, true)
         if PreviewHelpers.ShowPreviewMoveCue then PreviewHelpers.ShowPreviewMoveCue(preview, self) end
     end
@@ -185,6 +224,8 @@ StopHandleDrag = function(self, button, allowOpenSettings)
     local driver = preview.dragFrame
     local source = driver._pressSource or self
     if self == source and driver._handle then self = driver._handle end
+    -- A carried group member hidden mid-drag leaves the drag to its lead.
+    if driver._handle and driver._handle ~= self then return end
     local wasDragging = self._dragging == true or driver._handle == self
     if not wasDragging then return end
     local changed = PreviewHelpers.HandlePressChanged(driver, preview.key, self._msuf2PreviewHistoryTx)
@@ -204,13 +245,15 @@ StopHandleDrag = function(self, button, allowOpenSettings)
         preview.dragFrame:SetScript("OnMouseUp", nil)
         PreviewHelpers.EndHandlePress(driver)
         driver._handle, driver._pressSource = nil, nil
-        if source ~= self or changed or not button then source._suppressNextClick = true end
+        -- The click after a group drag would select the lead alone.
+        if source ~= self or changed or not button or didMove and self._msuf2Grouped then source._suppressNextClick = true end
         preview.dragFrame:Hide()
     end
     local fields = self._fields or {}
     if didMove and not changed and fields.commitOffsets and not M2.IsConfigCombatLocked() then
         fields.commitOffsets(self, "UNIT_PREVIEW_DRAG_END")
     end
+    FinishGroupDrag(not changed and not M2.IsConfigCombatLocked())
     local token = self._msuf2PreviewHistoryTx
     self._msuf2PreviewHistoryTx = nil
     if M2.IsHistoryTransactionActive(token) then CommitMenuHistory() end
@@ -234,6 +277,11 @@ StopHandleDrag = function(self, button, allowOpenSettings)
     RefreshHandleSelectionVisuals(preview)
     if hadFrozenScale and not preview._manualZoom then RequestPreviewLayoutRefresh(preview, "UNIT_PREVIEW_DRAG_END") end
     if openSettingsOnRelease then
+        if IsShiftKeyDown() and PreviewHelpers.TogglePreviewGroup(preview, self, SelectQuiet) then
+            source._suppressNextClick = true
+            OpenPreviewHandleSettings(preview._selectedHandle, "click")
+            return
+        end
         if IsShiftKeyDown() and PreviewHelpers.ToggleTextMovement(preview, self) then
             source._suppressNextClick = true
             return
@@ -245,7 +293,7 @@ StopHandleDrag = function(self, button, allowOpenSettings)
             source._suppressNextClick = true
             return
         end
-        if self._pendingPick then SelectPreviewHandle(self, true) end
+        if self._pendingPick or self._msuf2GroupPress then SelectPreviewHandle(self, true) end
         OpenPreviewHandleSettings(self, "click")
     end
 end
@@ -377,14 +425,15 @@ HandleDragUpdate = function(df, _, final)
         dx, dy = PreviewHelpers.ApplyPreviewSnap(box, dx, dy)
     end
     local screenX, screenY = dx, dy
-    dx, dy = Preview.ActiveHandleDelta(h, dx / uiScale / scale, dy / uiScale / scale)
+    local mockX, mockY = dx / uiScale / scale, dy / uiScale / scale
+    dx, dy = Preview.ActiveHandleDelta(h, mockX, mockY)
     local nextX = RoundOffset((h._startX or 0) + dx)
     local nextY = RoundOffset((h._startY or 0) + dy)
     if not h._didDragMove then
         -- A held click is still a selection. Do not materialize default offsets.
         if nextX == h._startX and nextY == h._startY then return end
-        if h._pendingPick then
-            SelectPreviewHandle(h, true)
+        if h._pendingPick or h._msuf2GroupPress then
+            PreviewHelpers.SelectInPreviewGroup(box, h, SelectQuiet)
             if PreviewHelpers.ShowPreviewMoveCue then PreviewHelpers.ShowPreviewMoveCue(box, h) end
         end
         h._didDragMove = true
@@ -395,12 +444,15 @@ HandleDragUpdate = function(df, _, final)
         box._dragFrozenBaseOffsetY = tonumber(box._mockBaseOffsetY) or 0
         local _, token = BeginMenuHistory(h, "Move")
         h._msuf2PreviewHistoryTx = token
+        CaptureGroupDrag(box, h)
     end
     PreviewHelpers.SmartPreview.Update(box, screenX, screenY)
-    if h._lastDragX == nextX and h._lastDragY == nextY then return end
-    h._lastDragX = nextX
-    h._lastDragY = nextY
-    WriteHandleOffsets(h, nextX, nextY, "UNIT_PREVIEW_DRAG")
+    for i = 1, #groupDrag do
+        local member = groupDrag[i]
+        local mx, my = Preview.ActiveHandleDelta(member, mockX, mockY)
+        WriteDragStep(member, RoundOffset(member._startX + mx), RoundOffset(member._startY + my))
+    end
+    if not h._msuf2GroupRider then WriteDragStep(h, nextX, nextY) end
 end
 --- Gives the keyboard back: the shared capture release when it exists, else the plain propagate flag.
 local function ReleasePreviewKeyboard(box)
