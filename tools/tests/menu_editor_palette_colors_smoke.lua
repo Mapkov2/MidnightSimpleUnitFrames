@@ -402,6 +402,30 @@ end
 AbsorbDots(unit, "player")
 
 CheckDefaults(Sized(assert(M.EditorPilot.Open("all frames"))))
+-- Channel ticks has no color row either (owner 2026-12-19): on All frames its heading's dots open the last tick color.
+do
+    local ui, part, row, section = Sized(assert(M.EditorPilot.Open("all frames")))
+    for _, p in ipairs(ui.parts) do
+        for _, s in ipairs(p.settings or {}) do
+            local at = not row and M.UnitEditorHomes.SectionOf(ui.homes, p, s)
+            if at and at.name == "Channel ticks" then part, row, section = p, s, at end
+        end
+    end
+    local where = "All frames > Channel ticks"
+    assert(row and ui:Reveal(ui.scope, part.key, row), where .. ": no row to reveal")
+    mw:RunTimers()
+    local dots = assert(ui.headingActions[section.home.key .. "//Channel ticks"], where .. ": no color dots")
+    assert(dots:IsVisible() and dots:IsEnabled(), where .. ": the dots are hidden or greyed")
+    local opens, given = M.Widgets.OpenContextColors, nil
+    M.Widgets.OpenContextColors = function(_, _, targets) given = targets end
+    World.FireScript(dots, "OnClick", "LeftButton")
+    M.Widgets.OpenContextColors = opens
+    local target = assert(given and given[1], where .. ": the dots open no color")
+    assert(target.label == "Last channel tick" and not given[2], where .. ": the dots open " .. tostring(target.label))
+    target.setRGB(0.25, 0.5, 0.75)
+    local saved = general.castbarLastTickColor
+    assert(type(saved) == "table" and Near(saved[1], 0.25) and Near(saved[3], 0.75), where .. ": the picker did not save the color")
+end
 local group = Sized(assert(M.GroupEditor.Open("party")))
 -- An off group keeps disabled section dots and explains why.
 assert(group:SetScope("party") and group:SelectPart("Group Border", true, nil, "all"))

@@ -490,6 +490,8 @@ function Build.Castbar(ctx, b)
     RowColorAt(ctx, castbar, Parts.KICK_COLORS[1], 12, -310)
     RowColorAt(ctx, castbar, Parts.KICK_COLORS[2], 12, -346)
     RowColorAt(ctx, castbar, castColors.SetInterruptUnavailableCastColor, 12, -382)
+    LabelAt(castbar, "Channel ticks", 360, -280, 260, "GameFontNormal", T.colors.text)
+    RowColorAt(ctx, castbar, Parts.LAST_TICK_COLOR, 360, -310)
     ResetAt(castbar, Parts.CAST_RESET, 12, -544, 170)
     M.TrackRefresh(ctx, RefreshCastbarOverrideControls)
 

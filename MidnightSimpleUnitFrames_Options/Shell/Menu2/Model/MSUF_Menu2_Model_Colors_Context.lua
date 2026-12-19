@@ -955,6 +955,7 @@ local function RegisterCastContextFactories()
         0.10, 0.10, 0.10, 0.85)
     TableFactory("cast.kick_ready", "Kick ready", G, "kickReadyColor", 0, 1, 0, ApplyCastbarColors)
     TableFactory("cast.kick_not_ready", "Kick not ready", G, "kickNotReadyColor", 1, 0, 0, ApplyCastbarColors)
+    TableFactory("cast.last_tick", "Last channel tick", G, "castbarLastTickColor", 1, .72, .2, ApplyCastbarColors)
     -- Per-castbar detail text colors. A detail with no complete stored triple is
     -- still following the shared castbar color, so the factory hands back that
     -- shared target instead of a swatch whose first click would quietly create an
@@ -1357,6 +1358,7 @@ for path, reference in pairs({
     ["castbar.gcd_override.custom_color"] = "cast.gcd_override",
     ["table.kickReadyColor"] = "cast.kick_ready",
     ["table.kickNotReadyColor"] = "cast.kick_not_ready",
+    ["table.castbarLastTickColor"] = "cast.last_tick",
     ["api.SetInterruptUnavailableCastColor"] = "cast.interrupt_unavailable",
 }) do
     NATIVE_CAST_COLOR_STATES[NativeColorId(path)] = reference

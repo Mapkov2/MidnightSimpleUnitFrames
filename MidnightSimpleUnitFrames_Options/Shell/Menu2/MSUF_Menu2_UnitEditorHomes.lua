@@ -1274,6 +1274,24 @@ local function AbsorbColorDots(ui, home, dots, byId)
         end
     end
 end
+-- Sections whose shared color has no catalog row: the dots open it straight.
+local SECTION_COLORS = { ["Channel ticks"] = "cast.last_tick" }
+local function SharedColorDots(ui, home, dots, byId)
+    for name, ref in pairs(SECTION_COLORS) do
+        local section = home.byName[name]
+        local rows = section and not dots[section] and byId[section]
+        if rows then
+            local part, scope = ui.homeRowPart[rows[1]], ui.scope
+            local function Targets() return M.ResolveContextColorReferences(ref) end
+            local function Click(button)
+                if ui.scope ~= scope or ui.homeKey ~= home.key or M.activeKey ~= ui.ctx.key then return end
+                return M.Widgets.OpenContextColors(button, { title = name, historySource = "editor:colors:" .. scope .. ":" .. part.key },
+                    Targets())
+            end
+            dots[section] = { ui = ui, part = part, title = name, sources = { { click = Click, targets = Targets } } }
+        end
+    end
+end
 
 local function SectionDots(ui, home, order, byId, colorsOf, palettes, after)
     local dots, out = {}, { headings = {}, colors = {}, buttons = {}, routes = {}, parts = ui.homeRowPart }
@@ -1293,6 +1311,7 @@ local function SectionDots(ui, home, order, byId, colorsOf, palettes, after)
     end
     if ui.mod.id == "unitframes" then FrameColorDots(ui, home, dots, byId) end
     AbsorbColorDots(ui, home, dots, byId)
+    SharedColorDots(ui, home, dots, byId)
     local status = {}
     for _, item in ipairs(palettes) do
         local part, action = item.part, item.action

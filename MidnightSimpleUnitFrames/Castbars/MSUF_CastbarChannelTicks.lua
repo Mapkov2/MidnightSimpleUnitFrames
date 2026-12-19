@@ -429,13 +429,21 @@ return function(frame, force)
             end
         end
     end
-    local accentLast = Config.Read().general and Config.Read().general.castbarAccentLastTick == true
+    local general = Config.Read().general
+    local accentLast = general and general.castbarAccentLastTick == true
+    -- The Colors page saves { r, g, b } (older profiles keyed "1".."3"); none saved keeps the orange accent.
+    local color, ar, ag, ab = accentLast and general.castbarLastTickColor, 1, .72, .2
+    if type(color) == "table" then
+        ar = tonumber(color[1] or color["1"]) or ar
+        ag = tonumber(color[2] or color["2"]) or ag
+        ab = tonumber(color[3] or color["3"]) or ab
+    end
     for index = 1, tickCount do
         local marker = markers[index]
         if marker then
             local accent = accentLast and index == lastIndex
             marker:SetWidth(accent and 3 or 2)
-            marker:SetColorTexture(1, accent and .72 or 1, accent and .2 or 1, 1)
+            if accent then marker:SetColorTexture(ar, ag, ab, 1) else marker:SetColorTexture(1, 1, 1, 1) end
             if marker.SetAlpha then
                 marker:SetAlpha(1)
             end

@@ -82,6 +82,7 @@ Specs.Late(function()
     Swatches(bar.fx)
     Swatches({ bar.purge, bar.outline })
     Swatches(C.KICK_COLORS)
+    Swatch(C.LAST_TICK_COLOR)
     Swatches(C.AURA_TIMER_COLORS)
     for _, rows in ipairs(C.DISPEL_ROWS) do Swatch(rows.color) end
     Swatches(C.PORTRAIT_COLORS)

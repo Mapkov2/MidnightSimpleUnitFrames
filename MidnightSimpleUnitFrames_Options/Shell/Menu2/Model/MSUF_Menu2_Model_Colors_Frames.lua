@@ -235,7 +235,7 @@ local function ResetCastbarColors()
     g.playerCastbarOverrideEnabled = false
     g.playerCastbarOverrideMode = "CLASS"
     ClearRGB(g, "playerCastbarOverride")
-    g.kickReadyColor, g.kickNotReadyColor = nil, nil
+    g.kickReadyColor, g.kickNotReadyColor, g.castbarLastTickColor = nil, nil, nil
     if not apiOwnsRefresh then ApplyCastbarColors() end
 end
 
@@ -442,6 +442,8 @@ local KICK_COLORS = {
     TableColorRow("table.kickNotReadyColor", "Not ready color (kick on cooldown)", "castbar", "kickNotReadyColor", { 1, 0, 0 },
         ApplyCastbarColors),
 }
+local LAST_TICK_COLOR = TableColorRow("table.castbarLastTickColor", "Last channel tick color", "castbar", "castbarLastTickColor",
+    { 1, .72, .2 }, ApplyCastbarColors)
 local CAST_RESET = { path = "castbar.reset", label = "Reset castbar colors", domain = "castbar", action = ResetCastbarColors }
 -- The player override (API first) and the focus override (saved keys): each switch gates its color, the player's mode too.
 local function PlayerOverrideSaved() return G().playerCastbarOverrideEnabled == true end
@@ -541,8 +543,8 @@ Parts.BAR_MODE, Parts.UNIFIED_COLOR, Parts.GRADIENT_STOPS, Parts.DARK_TONE = BAR
 Parts.HEALTH_GRADIENT, Parts.GRADIENT_STRENGTH, Parts.GRADIENT_STOPS_RESET = HEALTH_GRADIENT, GRADIENT_STRENGTH, GRADIENT_STOPS_RESET
 Parts.BAR_OVERLAY_COLORS, Parts.POWER_BG_MATCH, Parts.BAR_COLORS, Parts.BAR_RESET =
     BAR_OVERLAY_COLORS, POWER_BG_MATCH, BAR_COLORS, BAR_RESET
-Parts.CAST_COLORS, Parts.CAST_GENERAL_COLORS, Parts.KICK_COLORS, Parts.CAST_RESET =
-    CAST_COLORS, CAST_GENERAL_COLORS, KICK_COLORS, CAST_RESET
+Parts.CAST_COLORS, Parts.CAST_GENERAL_COLORS, Parts.KICK_COLORS, Parts.LAST_TICK_COLOR, Parts.CAST_RESET =
+    CAST_COLORS, CAST_GENERAL_COLORS, KICK_COLORS, LAST_TICK_COLOR, CAST_RESET
 Parts.PLAYER_OVERRIDE, Parts.PLAYER_OVERRIDE_MODE, Parts.FOCUS_OVERRIDE = PLAYER_OVERRIDE, PLAYER_OVERRIDE_MODE, FOCUS_OVERRIDE
 Parts.PLAYER_OVERRIDE_COLOR, Parts.FOCUS_OVERRIDE_COLOR = PLAYER_OVERRIDE_COLOR, FOCUS_OVERRIDE_COLOR
 Parts.CAST_DETAIL_COLORS, Parts.CAST_DETAIL_RESET = CAST_DETAIL_COLORS, CAST_DETAIL_RESET

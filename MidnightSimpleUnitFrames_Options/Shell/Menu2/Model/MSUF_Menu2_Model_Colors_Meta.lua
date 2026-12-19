@@ -91,7 +91,7 @@ AddSettingKeys("auras.color.", "general.", "aurasCooldownTextSafeColor aurasCool
 AddSettingKeys("general.", "general.", "healthGradientHigh healthGradientLow healthGradientMid")
 AddSettingKeys("npc.color.", "npcColors.", "dead enemy friendly neutral npcBoss npcCaster npcMelee npcMiniboss npcRegular tapped")
 AddSettingKeys("npc_type.option.", "general.", "npcTypeBoss npcTypeColorBar npcTypeColorText npcTypeFocus npcTypeTarget npcTypeToT")
-AddSettingKeys("table.", "general.", "bossTargetHighlightColor kickNotReadyColor kickReadyColor")
+AddSettingKeys("table.", "general.", "bossTargetHighlightColor kickNotReadyColor kickReadyColor castbarLastTickColor")
 AddSettingKeys("table.", "gameplay.", "combatStateLeaveColor combatTimerColor crosshairInRangeColor crosshairOutRangeColor")
 for i = 1, #M.DISPEL_COLOR_SPECS do
     local spec = M.DISPEL_COLOR_SPECS[i]
