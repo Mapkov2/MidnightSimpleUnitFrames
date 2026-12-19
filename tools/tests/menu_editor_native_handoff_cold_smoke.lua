@@ -272,13 +272,12 @@ local function CheckFold(editor, key)
     for _, item in ipairs(editor.listEntries) do assert(item.part ~= part, "group did not fold") end
     assert(M.EditorShellPanels.List.ShowPart(editor, part), "preview/search did not open the group")
 end
-unitUI = assert(M.EditorPilot.Open("target"))
-if unitUI.homes then
-    -- The unit editor lists flat home rows (no group to fold); Frame Defaults keeps the folding parts list.
-    for _, hit in ipairs(unitUI.listEntries) do assert(not hit.heading, "the unit frame list shows a group heading") end
-    unitUI = assert(M.EditorPilot.Open("all frames"))
+-- A unit frame lists flat home rows and All frames its flat steps (AF-B1): neither has a group to fold.
+for _, scope in ipairs({ "target", "all frames" }) do
+    unitUI = assert(M.EditorPilot.Open(scope))
+    assert(unitUI.homes and unitUI.listEntries[1], scope .. " lists no homes")
+    for _, hit in ipairs(unitUI.listEntries) do assert(not hit.heading, scope .. "'s list shows a group heading") end
 end
-CheckFold(unitUI, "Health")
 for _, scopeName in ipairs({ "party", "raid", "mythicraid" }) do
     local config = mw.env.MSUF_DB["gf_" .. scopeName]
     -- A turned-off group greys its override switch (menu_editor_frame_off_smoke), so the groups are on.

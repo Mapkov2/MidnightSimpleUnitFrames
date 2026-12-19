@@ -62,6 +62,16 @@
 -- 2026-12-10: Frame Defaults gained a Dual-Live-Preview (two compact Party/Raid tiles below the shared Unitframe using a
 -- minimal elementMask). Every other scope and operation stayed within its existing pin (coldOpen and repaint got faster);
 -- all frames fresh.toggle reflects repainting the two live Party/Raid sample tiles on toggle (+2% ceiling).
+-- 2026-12-18 (All frames as ten steps): All frames fresh.partCold and the two toggle rows, measured value plus 2%, every client.
+-- A pick of a part in another step opens that step, which builds its open sections, its section headings (switches and color dots)
+-- and its foot (Mainline 57.7k to 156.9k); the parts list opened one group of three rows. The toggle row measures the first visible
+-- switch the steps list: Positive absorbs (the cooldown anchor it measured moved to the unit frames); that switch costs 7% more
+-- than on the parts list (1827.6k to 1955.1k for its two clicks), because a write paints the open step's rows again, as on a unit
+-- frame. coldOpen keeps its instruction pin; its memory pin is the measured value plus 2% (Mainline 2519.4 to 2967.9 KB): the
+-- first step shows its color tiles, four section headings with switches and dots, the dark-tone slider and ten numbered rows,
+-- where the parts list opened on one row. partCold on Mainline and Forever includes the Absorbs section switch.
+-- Same day, tiles and symbols: the ten step symbols (+54 KB) and the six color tiles of the first step (+59 KB) raise the
+-- coldOpen memory pin again to measured plus 2% (Mainline 2971.7 to 3087.0 KB); the instruction pins stay.
 -- Plain Lua 5.1. Pass "report" to print every measurement next to its budget.
 
 local root = assert(arg and arg[1], "repository root required"):gsub("\\", "/"):gsub("/$", "")
@@ -87,16 +97,16 @@ local ROWS = { "coldOpen", "fresh.reopen", "fresh.partCold", "fresh.partSwitch",
 local BUDGETS = {
     Vanilla = {
         ["all frames"] = {
-            ["coldOpen"] = { 607.7, 2582.2 },
+            ["coldOpen"] = { 607.7, 3028.0 },
             ["fresh.reopen"] = { 115.8, 66.9 },
-            ["fresh.partCold"] = { 56.7, 228.4 },
+            ["fresh.partCold"] = { 163.5, 794.6 },
             ["fresh.partSwitch"] = { 4.3, 2.7 },
-            ["fresh.toggle"] = { 1468.7, 1276.5 },
+            ["fresh.toggle"] = { 1593.3, 1456.4 },
             ["fresh.scopeSwitch"] = { 0.0, 0.0 },
             ["fresh.repaint"] = { 0.7, 0.0 },
             ["browsed.reopen"] = { 123.6, 63.7 },
             ["browsed.partSwitch"] = { 4.5, 2.7 },
-            ["browsed.toggle"] = { 1470.6, 1276.7 },
+            ["browsed.toggle"] = { 1610.1, 1460.2 },
             ["browsed.scopeSwitch"] = { 0.0, 0.0 },
             ["browsed.repaint"] = { 0.8, 0.0 },
         },
@@ -167,16 +177,16 @@ local BUDGETS = {
     },
     Mainline = {
         ["all frames"] = {
-            ["coldOpen"] = { 690.0, 2863.9 },
+            ["coldOpen"] = { 690.0, 3148.7 },
             ["fresh.reopen"] = { 146.9, 145.3 },
-            ["fresh.partCold"] = { 83.1, 376.0 },
+            ["fresh.partCold"] = { 163.6, 812.6 },
             ["fresh.partSwitch"] = { 5.0, 4.0 },
-            ["fresh.toggle"] = { 1221.5, 946.0 },
+            ["fresh.toggle"] = { 1872.4, 2018.8 },
             ["fresh.scopeSwitch"] = { 716.5, 643.8 },
             ["fresh.repaint"] = { 14.6, 9.3 },
             ["browsed.reopen"] = { 147.5, 145.7 },
             ["browsed.partSwitch"] = { 5.0, 4.6 },
-            ["browsed.toggle"] = { 1199.9, 933.4 },
+            ["browsed.toggle"] = { 1891.0, 2032.1 },
             ["browsed.scopeSwitch"] = { 925.1, 1003.7 },
             ["browsed.repaint"] = { 15.0, 9.6 },
         },
@@ -279,16 +289,16 @@ local BUDGETS = {
     },
     Forever = {
         ["all frames"] = {
-            ["coldOpen"] = { 685.3, 2810.3 },
+            ["coldOpen"] = { 685.3, 3114.7 },
             ["fresh.reopen"] = { 149.8, 145.6 },
-            ["fresh.partCold"] = { 83.4, 376.0 },
+            ["fresh.partCold"] = { 163.9, 812.9 },
             ["fresh.partSwitch"] = { 5.0, 4.0 },
-            ["fresh.toggle"] = { 1235.4, 953.2 },
+            ["fresh.toggle"] = { 1812.3, 1876.2 },
             ["fresh.scopeSwitch"] = { 724.2, 649.3 },
             ["fresh.repaint"] = { 14.6, 9.3 },
             ["browsed.reopen"] = { 150.4, 149.1 },
             ["browsed.partSwitch"] = { 5.0, 4.0 },
-            ["browsed.toggle"] = { 1214.6, 948.0 },
+            ["browsed.toggle"] = { 1829.0, 1879.8 },
             ["browsed.scopeSwitch"] = { 933.1, 1008.0 },
             ["browsed.repaint"] = { 15.0, 9.7 },
         },

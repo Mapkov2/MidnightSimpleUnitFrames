@@ -1,10 +1,11 @@
 -- menu_editor_fold_motion_smoke.lua <repoRoot> <client>
 --
--- Headings of the editor that fold (owner 2026-12-06): a group of the parts list and a section of the inspector's full list
--- carry a caret, open and close with the menu's accordion motion (W.PlayLayoutMotion: 150 ms, the native ease-out; "Reduce
--- menu motion" snaps it) and leave no OnUpdate behind. A fold lays the list out once: a motion frame lays nothing out and leaves
--- no garbage. A group that has opened leaves nothing shown past the view. Every heading of an inspector's full list is a section
--- (owner 2026-12-11) with the parts list's heading anatomy and numbers; its tests start at "The inspector" below.
+-- Headings of the editor that fold (owner 2026-12-06): a folding group of the homes list (a frame's More parts) and a section of
+-- the inspector's full list carry a caret, open and close with the menu's accordion motion (W.PlayLayoutMotion: 150 ms, the native
+-- ease-out; "Reduce menu motion" snaps it) and leave no OnUpdate behind. A fold lays the list out once: a motion frame lays
+-- nothing out and leaves no garbage. A group that has opened leaves nothing shown past the view. Every heading of an inspector's
+-- full list is a section (owner 2026-12-11) with the list heading's anatomy (EditorShellPanels' SetFolds); its tests start at "The
+-- inspector" below. All frames lists its ten steps (AF-B1), the last parts list with folding groups: none is left to fold.
 local root, client = ...
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local shiftDown = false
@@ -38,10 +39,10 @@ local function Sized(editor)
     editor:Layout()
     return editor
 end
--- The unit editor lists homes (MSUF_Menu2_UnitEditorHomes.lua): the parts list and its full lists fold in the Frame Defaults
--- editor, which keeps them.
+-- Every editor lists homes (MSUF_Menu2_UnitEditorHomes.lua); All frames lists its steps, with no group heading.
 local ui = Sized(assert(M.EditorPilot.Open("all frames")))
 mw:RunTimers()
+for _, hit in ipairs(ui.listEntries) do assert(not hit.heading, "the All frames list shows a group heading") end
 -- One step of the fold clock: `remaining` runs from 1 to 0 (the animation plays in reverse).
 local remaining = 1
 local function Clock() return remaining end
@@ -77,124 +78,9 @@ local function Frame(driver, left, what)
     assert(built.layout == layout and built.refresh == refresh and built.rows == rows, "a motion frame of " .. what .. " laid the list out again")
     assert(garbage == 0, ("a motion frame of %s left %.0f bytes of garbage"):format(what, garbage * 1024))
 end
-
--- The parts list: a group heading has the caret, a click opens the group along the curve.
-local function Header(name)
-    for _, header in ipairs(ui.listHeaders) do
-        if header:IsShown() and header.heading == name then return header end
-    end
-    error("no heading " .. name)
-end
-local function Index(name)
-    for index, hit in ipairs(ui.listEntries) do if hit.heading == name then return index end end
-    error("no group " .. name)
-end
--- Where a heading sits in the list: its own offset, plus the lower edge of the tail it hangs under while a group above it moves.
-local function Top(name)
-    local _, anchor, _, _, y = Header(name):GetPoint(1)
-    if anchor == ui.listChild then return -y end
-    local _, _, _, _, tailY = anchor:GetPoint(1)
-    return anchor:GetHeight() - tailY - y
-end
 local function Near(a, b) return math.abs(a - b) < 0.5 end
--- The group the list's fold is shown on: the second of the list, as Bars was in the unit editor's parts list.
-local GROUP
-for _, hit in ipairs(ui.listEntries) do
-    if hit.heading and GROUP == false then GROUP = hit.heading break end
-    if hit.heading and GROUP == nil then GROUP = false end
-end
-assert(GROUP, "the Frame Defaults list has no second group")
-local function InGroup(hit) return hit.part and not hit.setting and ui.mod.adapter.PartGroup(hit.part, ui.scope) == GROUP end
-local function Listed()
-    local count = 0
-    for _, hit in ipairs(ui.listEntries) do if InGroup(hit) then count = count + 1 end end
-    return count
-end
-local function Painted()
-    local count = 0
-    for _, row in ipairs(ui.listRows) do if row:IsShown() and row.hit and InGroup(row.hit) then count = count + 1 end end
-    return count
-end
-local bars = Header(GROUP)
-assert(bars.folds and bars.arrow and bars.arrow:IsShown(), "a group heading of the parts list has no caret")
--- The editor opens with its groups closed (menu_editor_fold_memory_smoke.lua).
-assert(Listed() == 0, "Bars is open on the first open")
-local after = ui.listEntries[Index(GROUP) + 1].heading
-local closedY = Top(after)
-local layouts = built.layout
-World.FireScript(Header(GROUP), "OnClick")
-local list = assert(ui.listFold, "a click on a group heading started no fold").driver
-Accordion(list, "the group")
-local members = Listed()
-assert(members > 1 and Painted() == 0 and Near(Top(after), closedY), "the group did not start from its closed place")
-Frame(list, 0.5, "an opening group")
-local midY = Top(after)
-assert(midY > closedY + 1 and Painted() > 0 and Painted() < members, "half way, the group is not half open")
-M.Theme.StopAllMenuAnimations()
-assert(not list:GetScript("OnUpdate"), "the settled list keeps an OnUpdate")
-assert(Top(after) > midY + 1 and Painted() == members, "the settled group is not fully open")
-assert(built.layout == layouts + 1, ("an opening group laid the list out %d times"):format(built.layout - layouts))
--- Closing: the rows stay listed until the fold has shut, then they leave the list.
-local openY = Top(after)
-layouts = built.layout
-World.FireScript(Header(GROUP), "OnClick")
-Accordion(list, "the closing group")
-assert(Listed() == members and Painted() == members and Near(Top(after), openY), "a closing group dropped its rows at once")
-Frame(list, 0.5, "a closing group")
-assert(Painted() < members and Top(after) < openY - 1, "half way, the closing group still shows every row")
-M.Theme.StopAllMenuAnimations()
-assert(not list:GetScript("OnUpdate") and Listed() == 0 and Near(Top(after), closedY), "the closed group did not leave the list")
-assert(built.layout == layouts + 1, ("a closing group laid the list out %d times"):format(built.layout - layouts))
--- Every other fold driver is stopped along with a moving one: a driver at rest paints nothing.
-layouts = built.layout
-M.Theme.StopAllMenuAnimations()
-assert(built.layout == layouts, "stopping a fold at rest laid the list out again")
--- "Reduce menu motion": the group opens at once.
-reduced = true
-World.FireScript(Header(GROUP), "OnClick")
-assert(not list:GetScript("OnUpdate") and Painted() == members, "reduced motion did not open the group at once")
-assert(built.layout == layouts + 1, ("a snapped group laid the list out %d times"):format(built.layout - layouts))
-reduced = false
--- While a group is shut, the fold paints the headings and rows it pulls into view; open, the group has pushed them out again.
--- At rest the list shows what a fresh layout of the same entries shows. The view here ends right under the Bars heading, so
--- every heading after it is in view while Bars is shut and past it once Bars is open.
-local function ShownList()
-    local names = {}
-    for _, header in ipairs(ui.listHeaders) do if header:IsShown() then names[#names + 1] = "[" .. header.heading .. "]" end end
-    for _, row in ipairs(ui.listRows) do if row:IsShown() then names[#names + 1] = row.hit.part.key end end
-    return table.concat(names, ", ")
-end
-local short = ui.listY[Index(GROUP) + 1] + 8
-World.FireScript(Header(GROUP), "OnClick")
-M.Theme.StopAllMenuAnimations()
-ui.listScroll:SetHeight(short)
-Panels.List.Layout(ui.elementPanel)
-local shut = ShownList()
-World.FireScript(Header(GROUP), "OnClick")
-assert(list:GetScript("OnUpdate") and ShownList() == shut, "the opening group does not start from the closed list in the short view")
-M.Theme.StopAllMenuAnimations()
-local settled = ShownList()
-ui.listY.entries = nil
-Panels.List.Layout(ui.elementPanel)
-assert(settled ~= shut and settled == ShownList(), "the opened group left shown past the view: " .. settled .. " | a fresh layout: " .. ShownList())
-local function CheckFirstMember()
-    local i = Index(GROUP)
-    local y = ui.listScroll:GetVerticalScroll()
-    assert(y <= ui.listY[i] and y + short >= ui.listY[i + 2], "opening Bars at the lower edge left every option below the view")
-end
-CheckFirstMember()
-reduced = true
-World.FireScript(Header(GROUP), "OnClick")
-ui.listScroll:SetVerticalScroll(0)
-Panels.List.Layout(ui.elementPanel)
-World.FireScript(Header(GROUP), "OnClick")
-CheckFirstMember()
-reduced = false
-ui.listScroll:SetVerticalScroll(0)
-ui.listScroll:SetHeight(460)
-Panels.List.Layout(ui.elementPanel)
 
--- The inspector (owner 2026-12-11): every heading of a home that folds is a section with the parts list's heading anatomy and
+-- The inspector (owner 2026-12-11): every heading of a home that folds is a section with the list heading's anatomy and
 -- numbers (caret, title, rule, the air above and below it). It lists and builds none of its rows while folded, and stays as the
 -- player set it for every scope of the home and on a page built again (the menu state); a caption stays a plain label. A reveal
 -- opens the section that holds its row. Shift-click folds every section when one is open, else opens every one, at once and with
@@ -203,9 +89,9 @@ Panels.List.Layout(ui.elementPanel)
 -- (Color, Texture) above captions and sections that start folded (Gradient and gloss with its governed rows, Maximum-health loss
 -- of one row, Heal prediction); Power bar and Portrait are the homes picked in between. A home's sections name no count while
 -- folded (the shell's design: their switch and summary instead); the parts list's long-list default is the homes' lead rule.
--- The list heading the sections share their anatomy with: the Frame Defaults parts list's group above.
-local group, listAt = Header(GROUP), Index(GROUP)
-local listAbove, listBelow = Top(GROUP) - ui.listY[listAt], ui.listY[listAt + 1] - Top(GROUP) - group:GetHeight()
+-- The list heading anatomy the sections share (EditorShellPanels' SetFolds, as the parts list's groups had it): the caret 2 and
+-- the title 14 from the left.
+local CARET_X, TITLE_X = 2, 14
 local Homes = M.UnitEditorHomes
 ui = Sized(assert(M.GroupEditor.Open("party")))
 mw:RunTimers()
@@ -293,11 +179,12 @@ local function Held(home)
     mw:RunTimers()
     return held
 end
--- No row is listed under a folded section.
+-- No row is listed under a folded section. An action row (a home's strip, All frames' step foot) ends one, as the shell's fold does.
 local function AtRest(what)
     local closed
     for _, entry in ipairs(ui.entries) do
-        if entry.heading then closed = entry.disclosure and not entry.expanded and entry.heading or nil
+        if entry.custom and entry.custom.actions then closed = nil
+        elseif entry.heading then closed = entry.disclosure and not entry.expanded and entry.heading or nil
         elseif closed then
             local name = entry.setting and entry.setting.label or entry.custom and entry.custom.key
             error(("%s lists %s under the folded section %s"):format(what, tostring(name), closed))
@@ -326,15 +213,13 @@ Settle()
 assert(ui.entries[At(OPENED)].expanded and Saved(HOME)[OPENED] == true, "a click did not open a section its home folded")
 local change = Into(OPENED)
 assert(Entry(gain) and Shown(gain), "an open section hides its rows")
--- The anatomy: the parts list's group heading, caret, title and height. Each sits low in its slot, more above it than below. The
--- numbers differ, as the rows around them do: the list's rows touch (8 above its heading, none below), the inspector's rows stand
--- 2 inside their frames and 4 apart (6 above and 2 below in the slot: 12 from the content above, 4 to the content below).
+-- The anatomy: the list heading's caret and title, a 40-pixel heading low in its slot, more above it than below: the inspector's
+-- rows stand 2 inside their frames and 4 apart (6 above and 2 below in the slot: 12 from the content above, 4 to the content below).
 local index, tops = At(OPENED), ui.entryTops
 local above, below = change._msuf2AtY - tops[index + 1], tops[index + 2] - change._msuf2AtY - change:GetHeight()
-assert(change.folds and change.arrow:IsShown() and PointX(change.arrow, "LEFT") == PointX(group.arrow, "LEFT")
-    and PointX(change.title, "LEFT") == PointX(group.title, "LEFT") and change:GetHeight() == 40 and group:GetHeight() == 24
-    and Near(above, 6) and Near(below, 2) and Near(listAbove, 8) and Near(listBelow, 0),
-    ("wrong 48-pixel section spacing (%s above, %s below; list %s, %s)"):format(above, below, listAbove, listBelow))
+assert(change.folds and change.arrow:IsShown() and PointX(change.arrow, "LEFT") == CARET_X
+    and PointX(change.title, "LEFT") == TITLE_X and change:GetHeight() == 40 and Near(above, 6) and Near(below, 2),
+    ("wrong 48-pixel section spacing (%s above, %s below)"):format(above, below))
 -- Folding: the rows stay listed until the fold has shut, then they leave the list.
 local refreshes = built.refresh
 World.FireScript(change, "OnClick")
@@ -485,8 +370,8 @@ Settle()
 local lone = Into(SINGLE)
 local single = ui.entries[At(SINGLE)]
 assert(lone.section and single.disclosure and lone.folds and lone.arrow and lone.arrow:IsShown() and lone:IsMouseEnabled()
-    and PointX(lone.arrow, "LEFT") == PointX(group.arrow, "LEFT")
-    and PointX(lone.title, "LEFT") == PointX(group.title, "LEFT") and Near(lone:GetHeight(), change:GetHeight()),
+    and PointX(lone.arrow, "LEFT") == CARET_X
+    and PointX(lone.title, "LEFT") == TITLE_X and Near(lone:GetHeight(), change:GetHeight()),
     "a one-row section does not have folding section anatomy")
 local wasOpen = single.expanded
 World.FireScript(lone, "OnClick")
@@ -616,6 +501,7 @@ do
     ui.listScroll:SetHeight(1300)
     Panels.List.Layout(ui.elementPanel)
     local closed = ui.listChild:GetHeight()
+    local layouts = built.layout
     World.FireScript(More(), "OnClick", "LeftButton")
     local driver = assert(ui.listFold, "More parts snapped open").driver
     Accordion(driver, "More parts")
@@ -623,6 +509,11 @@ do
     local half = ui.listChild:GetHeight()
     Settle()
     assert(half > closed and half < ui.listChild:GetHeight(), "More parts skipped its intermediate height")
+    -- A fold lays the list out once, and stopping the drivers at rest lays out nothing (the parts list's groups showed it before).
+    assert(built.layout == layouts + 1, ("an opening group laid the list out %d times"):format(built.layout - layouts))
+    layouts = built.layout
+    Settle()
+    assert(built.layout == layouts, "stopping a fold at rest laid the list out again")
     World.FireScript(More(), "OnClick", "LeftButton")
     Frame(driver, 0.5, "More parts closing")
     local member = More().hit.home.members[1]
@@ -729,11 +620,13 @@ local function Sweep(editor, name)
     end
 end
 Sweep(M.EditorPilot.Open("all frames"), "defaults")
+-- All frames' ten steps are homes (AF-B1): swept as a frame's homes, they hold no parts list full list, long or short, any more.
+local steps = swept
+assert(steps >= 10 and longs == 0 and shorts == 0, ("All frames swept %d step views, %d long and %d short lists"):format(steps, longs, shorts))
 Sweep(M.EditorPilot.Open("player"), "unit")
 Sweep(M.GroupEditor.Open("party"), "group")
--- The group's long lists are homes now: Frame Defaults keeps the parts list's long ones. The five timer bars' short lists left
--- Frame Defaults for sections of Player's Castbar home (Forever keeps 18 short lists, Mainline 21).
-assert(swept > 100 and folding > 100 and singles > 0 and starts > 30 and longs > 3 and shorts > 15,
+-- The group's long lists are homes now; its pets keep short full lists.
+assert(swept > 100 and folding > 100 and singles > 0 and starts > 30 and shorts > 0,
     ("the sweep saw %d home views and full lists, %d sections that fold, "
     .. "%d of one row, %d homes, %d long and %d short lists as they start"):format(swept, folding, singles, starts, longs, shorts))
 assert(tips.defaults and tips.unit and tips.group, "an editor shows no section with its tooltip")

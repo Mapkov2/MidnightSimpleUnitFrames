@@ -1563,6 +1563,8 @@ end
 function M.IsHistoryTransactionActive(token)
     return token ~= nil and historyTransaction == token
 end
+-- The open transaction's token of any kind (nil when none): a reader that must answer alike for all its writes keys on it.
+function M.OpenHistoryTransaction() return historyTransaction end
 function M.CommitPreparedHistory(prepared)
     if historyRestoring or type(prepared) ~= "table" or prepared._msuf2PreparedHistory ~= true then return false end
     NoteWrite()

@@ -186,10 +186,12 @@ local function Names(setting, label, anyKind)
         if M.Tr(verb .. name) == label or M.Tr(verb .. lower) == label then return true end
     end
 end
-local function Find(parts, label, anyKind)
+local function Find(parts, label, anyKind, deferred)
     for _, part in ipairs(parts) do
-        for _, setting in ipairs(part.settings) do
-            if Names(setting, label, anyKind) then return part, setting end
+        if deferred or rawget(part, "settings") ~= nil or not part.hasDefaults then
+            for _, setting in ipairs(part.settings) do
+                if Names(setting, label, anyKind) then return part, setting end
+            end
         end
     end
 end
@@ -206,13 +208,15 @@ local function SwitchNamed(ui, label, framesOnly, valueGate)
         local part, setting
         -- A value link normally points at a local selector. Resolve it
         -- before searching toggles and loading the Frame Defaults catalog.
-        for pass = 1, 2 do
-            local anyKind = pass == (valueGate and 1 or 2)
-            if not part and not framesOnly then part, setting = Find({ home }, label, anyKind) end
-            if not part and not framesOnly then part, setting = Find(ui.parts, label, anyKind) end
+        -- Passes 3 and 4 also read the All frames status catalog that is not built yet (FrameDefaults builds it on first need), so
+        -- a row of the first step does not build it.
+        for pass = 1, 4 do
+            local anyKind, deferred = (pass - 1) % 2 + 1 == (valueGate and 1 or 2), pass > 2
+            if not part and not framesOnly then part, setting = Find({ home }, label, anyKind, deferred) end
+            if not part and not framesOnly then part, setting = Find(ui.parts, label, anyKind, deferred) end
             if not part and scope ~= "all frames" then
                 local defaultsParts = M.EditorShell.Module("framedefaults").adapter.Parts("all frames")
-                part, setting = Find(defaultsParts, label, anyKind)
+                part, setting = Find(defaultsParts, label, anyKind, deferred)
                 if part then scope = "all frames" end
             end
             if part then break end
@@ -438,7 +442,9 @@ end
 -- scope puts a cover over the row that leads to the frame's switch, and so does a row that names its frame (ownFrame, decl.frame).
 function Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, old, invoke, frameScope, ownFrame)
     local needs
-    local portrait = setting.frameDefault and setting.id == "portraitMode"
+    -- A row that stands for another (All frames' portrait tiles for Show portrait) shows that row's note.
+    local origin = setting.originOf or setting
+    local portrait = origin.frameDefault and origin.id == "portraitMode"
     local function Refresh()
         if not Active() then return end
         for _, refresh in ipairs(ctx.refreshers) do refresh() end
@@ -451,8 +457,8 @@ function Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, old, 
         local text, goal
         if greyed and old then
             text, goal = Rows.NeedsText(ui, setting, old, invoke)
-        elseif not locked and not greyed and (portrait or ui.scope ~= "all frames" and MSUF_DB.general.frameDefaults) then
-            text, goal = M.FrameDefaults.Origin(setting)
+        elseif not locked and not greyed and (portrait or ui.scope ~= "all frames") then
+            text, goal = M.FrameDefaults.Origin(origin)
         end
         if text or needs then
             holder.portraitNote = portrait
@@ -463,7 +469,7 @@ function Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, old, 
             -- Only a changed label can change row height. Avoid rebuilding the inspector on every slider tick.
             holder.RefreshDefaultNote = function()
                 if not Active() or widget._msuf2AppliedEnabled == false then return end
-                local note = M.FrameDefaults.Origin(setting)
+                local note = M.FrameDefaults.Origin(origin)
                 if note ~= (needs and needs:IsShown() and needs.needs or nil) then ui:RefreshSelection() end
             end
         end

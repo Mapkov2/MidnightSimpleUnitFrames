@@ -1,0 +1,389 @@
+-- Own values of All frames. A frame owns a value when the value it shows (saved, else factory, else fallback, else initial)
+-- differs from the value All frames shows, saved or not; a normal All frames edit keeps it, a release brings it back. The page
+-- shows and a write keeps the same set.
+--   Own.Value(field)               the All frames value of a pushed field: the saved one, else what most frames use
+--   Own.Frames(setting)            the own frames of an All frames row, { { scope = "player", own = 2, total = 10 }, ... },
+--                                  scopes as the unit editor ("player") and the group editor ("party") name them
+--   Own.StepCount(settings)        the distinct own frames of the rows; nil while one is not known yet (they are then warmed)
+--   Own.Warm(settings, done)       learns the rows in timer slices while All frames is open; done() after the last one
+--   Own.Stop()                     drops the slices still queued
+--   Own.Release(settings, scope)   the rows' own values of one frame (nil: of every frame) back to All frames, one undo step
+--   Own.Owns(field, path)          whether the slot at a saved path of a pushed field is own (a frame page's "Custom")
+--   Own.Global(savedKey)           { kind, unit field, group field } of a real global a frame can own (UnitEditorOverrides, or
+--                                  its own value / use: the bar mode, the castbar text sizes)
+--   Own.GlobalWrite(key, invoke)   the write scope of such a row: frames that hold the old value without owning it follow
+--   Own.Follow(key)                that step alone, for a setter that runs it itself (the bar mode)
+-- Owned by FrameDefaults: Own.Prepare(field) (the slots a write keeps), Own.Counts(field), Own.Wrote(setting).
+local _, MSUF = ...
+local M = MSUF.MSUF2
+local Own = {}
+M.FrameDefaultsOwn = Own
+local EMPTY, NONE = {}, {}
+
+-- All frames saved key -> the per-frame override it has: { kind, unit field, group field }, as each scope's parts decorate
+-- them (barField / fontField). Static: building every scope's parts costs more than a cold open. menu_all_frames_own_smoke
+-- pins it against the parts.
+local GLOBALS = {}
+local function Map(prefix, kind, words)
+    for key in words:gmatch("%S+") do GLOBALS[prefix .. key] = { kind, key, key } end
+end
+Map("general.", "bar", [[absorbAnchorMode absorbBarHeight absorbBarOffsetY absorbBarOpacity absorbBarTexture fullHealthAbsorbStripe
+    overAbsorbOverlay healAbsorbAnchorMode healAbsorbBarHeight healAbsorbBarOffsetY healAbsorbBarOpacity healAbsorbBarTexture
+    healAbsorbEnabled healPredAllHealers healPredAnchorMode healPredEnabled healPredictionBarHeight healPredictionBarOffsetY
+    healPredictionBarOpacity healPredictionBarTexture tempMaxHealthBackgroundOpacity tempMaxHealthColor tempMaxHealthEnabled
+    tempMaxHealthOpacity tempMaxHealthTexture healthGlossEnabled healthGlossStrength powerGlossEnabled powerGlossStrength
+    enableGradient enablePowerGradient gradientStrength powerGradientStrength gradientDirUp gradientDirDown gradientDirLeft
+    gradientDirRight powerGradientDirUp powerGradientDirDown powerGradientDirLeft powerGradientDirRight barOutlineColorA
+    aggroOutlineMode dispelOutlineMode dispelBorderTrigger dispelBorderShowOn highlightBorderThickness highlightPrioEnabled
+    hlPrioOrder]])
+Map("bars.", "bar", "slantedBarDirection barOutlineThickness barOutlineClassColor barOutlineLayer barOutlineInside barOutlineTexture")
+Map("general.", "font", [[colorHealthTextByHealth colorPowerTextByType fontBaselineOffset fontMonochrome fontShadowDistance
+    fontShadowOpacity fontTextAlpha textBackdrop nameNpcClassColor]])
+GLOBALS["general.absorbTextMode"] = { "bar", "absorbTextMode", "enableAbsorbBar" }
+GLOBALS["general.barTexture"] = { "bar", "healthBarTexture", "barTexture" }
+GLOBALS["general.barBackgroundTexture"] = { "bar", "healthBarBackgroundTexture", "barBackgroundTexture" }
+GLOBALS["general.aggroMode"] = { "bar", false, "aggroMode" }
+GLOBALS["general.purgeOutlineMode"] = { "bar", "purgeOutlineMode", false }
+GLOBALS["general.boldText"] = { "font", "boldText", "fontOutline" }
+GLOBALS["general.nameFormat"] = { "font", "nameFormat", "nameClipSide" }
+GLOBALS["general.nameClassColor"] = { "font", "nameClassColor", "nameColorMode" }
+GLOBALS["shortenNames"] = { "font", "shortenNames", "nameMaxChars" }
+
+-- Per-frame values outside UnitEditorOverrides: a frame's bar mode and its castbar text sizes. value(frame, field) says how the
+-- frame holds it (nil: it follows, "same", "own"), use(frame, field) makes it follow; the frame as ComputeGlobal names it.
+local UNIT_MODES, GROUP_MODES = {}, {}
+for mode in ("class gradient healthclassic classred dark unified"):gmatch("%S+") do
+    UNIT_MODES[mode], GROUP_MODES[mode], GROUP_MODES[mode:upper()] = mode, mode, mode
+end
+GROUP_MODES.custom, GROUP_MODES.CUSTOM = "custom", "custom"
+-- The mode a frame's key names, read as its runtime reads it (UF Config: any case; Group Config: lower or upper case only).
+local function BarMode(frame, field)
+    local conf, group = M.EnsureDB()[frame], frame:find("^gf_")
+    local raw = conf and conf[field]
+    if type(raw) ~= "string" then return end
+    if group then return GROUP_MODES[raw] end
+    return UNIT_MODES[raw:lower()]
+end
+local function BarModeValue(frame, field)
+    local mode = BarMode(frame, field)
+    if not mode then return end
+    return mode == M.AdvancedColorsParts.BAR_MODE.get() and "same" or "own"
+end
+local function BarModeUse(frame, field)
+    local conf = M.EnsureDB()[frame]
+    M.ControlSchema.ForgetProjection(conf, field)
+    conf[field] = nil
+    M.AdvancedColorsParts.ApplyUnitframeColorWithReload()
+end
+-- The size a frame's castbar text shows while it follows All frames (MSUF_CastbarVisuals: the shared size, 0 the font size; a
+-- shared time 0 the frame's spell text size). A frame size of 0 or none follows.
+local function SharedCastSize(g, prefix, suffix)
+    if suffix == "TimeFontSize" and (tonumber(g.castbarTimeFontSize) or 0) > 0 then return tonumber(g.castbarTimeFontSize) end
+    local spell = tonumber(g.castbarSpellNameFontSize) or 0
+    if suffix == "TimeFontSize" then spell = tonumber(g[prefix .. "SpellNameFontSize"]) or spell end
+    if spell <= 0 then spell = tonumber(g.fontSize) or 14 end
+    return spell
+end
+local function CastSizeValue(frame, suffix)
+    local prefix = M.UnitPage.CastbarSpecKit.prefix[frame]
+    local g = prefix and M.EnsureDB().general
+    local size = g and tonumber(g[prefix .. suffix])
+    if not (size and size > 0) then return end
+    return size == SharedCastSize(g, prefix, suffix) and "same" or "own"
+end
+local CAST_REASONS = { SpellNameFontSize = "MSUF2_CASTBAR_SPELL_SIZE", TimeFontSize = "MSUF2_CASTBAR_TIME_SIZE" }
+local function CastSizeUse(frame, suffix)
+    M.SetGeneralValue(M.UnitPage.CastbarSpecKit.prefix[frame] .. suffix, nil, CAST_REASONS[suffix],
+        { castbar = true, preview = true, applyAll = false })
+end
+-- The bar mode's setter (the Colors page and All frames alike) makes its frames follow itself (Own.Follow): no write scope.
+GLOBALS["general.barMode"] = { false, "healthColorMode", "gfBarMode", value = BarModeValue, use = BarModeUse, follows = true }
+GLOBALS["general.castbarSpellNameFontSize"] = { false, "SpellNameFontSize", false, value = CastSizeValue, use = CastSizeUse }
+GLOBALS["general.castbarTimeFontSize"] = { false, "TimeFontSize", false, value = CastSizeValue, use = CastSizeUse }
+local function FrameValue(map, frame, field)
+    if map.value then return map.value(frame, field) end
+    return M.UnitEditorOverrides.FrameValue(frame, map[1], field)
+end
+local function UseAllFrames(map, frame, field)
+    if map.use then return map.use(frame, field) end
+    M.UnitEditorOverrides.UseAllFrames(frame, map[1], field)
+end
+function Own.Global(key) return GLOBALS[key] end
+
+local function Units()
+    local list = {}
+    for _, tab in ipairs(M.EditorShell.Module("unitframes").adapter.ScopeTabs()) do
+        if tab.value ~= "all frames" then list[#list + 1] = tab.value end
+    end
+    return list
+end
+
+-- What most frames use: each frame votes once with its own majority. A tie keeps the field's initial value when it is among
+-- the tied values, else the first in scope order (Player first).
+local function Vote(counts, order, initial)
+    local best, top = nil, 0
+    for _, value in ipairs(order) do
+        if counts[value] > top then best, top = value, counts[value] end
+    end
+    if initial ~= nil and counts[initial] == top then return initial end
+    return best
+end
+local function Tally(counts, order, value)
+    if not counts[value] then
+        counts[value] = 0
+        order[#order + 1] = value
+    end
+    counts[value] = counts[value] + 1
+end
+
+-- Every slot of a pushed field through FrameDefaults' own inspection: the All frames value, the own slots and the frames.
+-- Each slot votes with the value its frame shows (an unsaved one with its factory value) and is own when that value is apart.
+local function ComputeField(field)
+    local frames, byScope, values = {}, {}, {}
+    M.FrameDefaults.Slots(field, function(scope, path, value)
+        if value == nil then value = NONE end
+        local frame = byScope[scope]
+        if not frame then
+            frame = { scope = scope, total = 0, own = 0, paths = {}, counts = {}, order = {} }
+            byScope[scope], frames[#frames + 1] = frame, frame
+        end
+        frame.total = frame.total + 1
+        frame.paths[frame.total] = path
+        values[path] = value
+        Tally(frame.counts, frame.order, value)
+    end)
+    local general = M.EnsureDB().general
+    local value = general.frameDefaults and general.frameDefaults[field.id]
+    if value == nil then
+        local counts, order = {}, {}
+        for _, frame in ipairs(frames) do Tally(counts, order, Vote(frame.counts, frame.order, field.initial)) end
+        value = Vote(counts, order, field.initial)
+        if value == NONE then value = nil end
+    end
+    local own, owned = {}, {}
+    for _, frame in ipairs(frames) do
+        for _, path in ipairs(frame.paths) do
+            local slot = values[path]
+            if slot == NONE then slot = nil end
+            if slot ~= value then own[path], frame.own = true, frame.own + 1 end
+        end
+        frame.paths, frame.counts, frame.order = nil, nil, nil
+        if frame.own > 0 then owned[#owned + 1] = frame end
+        byScope[frame.scope] = frame
+    end
+    return { value = value, own = own, owned = owned, counts = byScope }
+end
+
+-- A real global: the frames that own another value (FrameValue), by unit scope or group name.
+local function ComputeGlobal(map)
+    local owned, own = {}, {}
+    local function Add(scope, frame, field)
+        if field and FrameValue(map, scope, field) == "own" then
+            owned[#owned + 1], own[frame] = { scope = frame, own = 1, total = 1 }, true
+        end
+    end
+    for _, unit in ipairs(Units()) do Add(unit, unit, map[2]) end
+    for _, entry in ipairs(M.GroupSpecs.SCOPE_VALUES) do Add("gf_" .. entry.value, entry.value, map[3]) end
+    return { own = own, owned = owned }
+end
+
+local function KeyOf(setting)
+    if setting.frameDefault then return setting end
+    return GLOBALS[setting.savedKey] and setting.savedKey or nil
+end
+local function Compute(key)
+    if type(key) == "string" then return ComputeGlobal(GLOBALS[key]) end
+    return ComputeField(key)
+end
+
+------------------------------------------------------------------ cache
+-- Valid while no saved value changed: the write stamp, the menu data revision and the profile. Own writes of one history
+-- step drop only what they wrote; anything else (a write elsewhere, Undo, Redo, a profile switch, a reset) drops it all.
+local cache, stamp, revision, profile = {}, nil, nil, nil
+local wrote, wroteTop, WIPE = nil, nil, {}
+local function Top()
+    local undo = M.historyUndo
+    return undo and undo[#undo] or false
+end
+local function Valid()
+    local now = M.UnitEditorHomes.WriteStamp()
+    if now == nil then return false end
+    local db, rev = M.EnsureDB(), M._msuf2MenuDataRevision
+    if now == stamp and rev == revision and db == profile then return true end
+    local undo = M.historyUndo
+    local ours = wrote and wrote ~= WIPE and db == profile
+        and ((undo and undo[#undo - 1] or false) == wroteTop and #undo > 0 or Top() == wroteTop and M.IsHistoryCapturing())
+    if ours then
+        for key in pairs(wrote) do cache[key] = nil end
+    else
+        for key in pairs(cache) do cache[key] = nil end
+    end
+    wrote, wroteTop = nil, nil
+    stamp, revision, profile = now, rev, db
+    return true
+end
+local function Entry(key, fresh)
+    if fresh or not Valid() then return Compute(key) end
+    local entry = cache[key]
+    if not entry then
+        entry = Compute(key)
+        cache[key] = entry
+    end
+    return entry
+end
+function Own.Wrote(setting)
+    local key, top = KeyOf(setting), Top()
+    if not wrote then wrote, wroteTop = {}, top
+    elseif wroteTop ~= top then wrote = WIPE end
+    if wrote ~= WIPE and key then wrote[key] = true end
+end
+
+-- A drag writes many times inside one history transaction, announced (a bound slider) or not (a preview handle, the color
+-- picker). The first write of a row keeps its own set until the transaction ends, so a value the drag passes never captures
+-- a frame. Weak: an ended transaction (and the snapshot it holds) is not kept alive here.
+local frozen = setmetatable({}, { __mode = "k" })
+local function Kept(key, compute)
+    local tx = MSUF.History.OpenHistoryTransaction()
+    if not tx then return compute() end
+    local db = M.EnsureDB()
+    local kept = frozen[tx]
+    if not kept or kept.db ~= db then
+        kept = { db = db, own = {} }
+        frozen[tx] = kept
+    end
+    local own = kept.own[key]
+    if not own then
+        own = compute()
+        kept.own[key] = own
+    end
+    return own
+end
+
+function Own.Prepare(field)
+    return Kept(field, function() return ComputeField(field).own end)
+end
+function Own.Counts(field) return ComputeField(field).counts end
+function Own.Value(field)
+    local general = M.EnsureDB().general
+    local saved = general.frameDefaults and general.frameDefaults[field.id]
+    if saved ~= nil then return saved end
+    return Entry(field).value
+end
+function Own.Frames(setting)
+    local key = KeyOf(setting)
+    return key and Entry(key).owned or EMPTY
+end
+function Own.Owns(field, path) return Entry(field).own[path] == true end
+
+-- Before a write of a real global: the frames that hold its old value without owning it follow the new one.
+function Own.Follow(key)
+    local map = GLOBALS[key]
+    local own = Kept(key, function() return ComputeGlobal(map).own end)
+    for _, unit in ipairs(map[2] and Units() or EMPTY) do
+        if not own[unit] and FrameValue(map, unit, map[2]) then UseAllFrames(map, unit, map[2]) end
+    end
+    for _, entry in ipairs(map[3] and M.GroupSpecs.SCOPE_VALUES or EMPTY) do
+        local scope = "gf_" .. entry.value
+        if not own[entry.value] and FrameValue(map, scope, map[3]) then UseAllFrames(map, scope, map[3]) end
+    end
+    Own.Wrote({ savedKey = key })
+end
+function Own.GlobalWrite(key, invoke)
+    if GLOBALS[key].follows then return invoke end
+    return function(fn, ...)
+        Own.Follow(key)
+        if invoke then return invoke(fn, ...) end
+        return fn(...)
+    end
+end
+
+function Own.Release(settings, scope)
+    if M.BlockCombatAction() then return false end
+    local work = {}
+    for _, setting in ipairs(settings) do
+        local key = KeyOf(setting)
+        for _, frame in ipairs(key and Entry(key, true).owned or EMPTY) do
+            if scope == nil or frame.scope == scope then work[#work + 1] = { setting, frame.scope } end
+        end
+    end
+    if #work == 0 then return false end
+    local done = {}
+    return M.RunWithHistory(M.Tr("Use All frames"), "framedefaults:release", function()
+        for _, item in ipairs(work) do
+            local setting, frame = item[1], item[2]
+            if setting.frameDefault then
+                if scope or not done[setting] then
+                    done[setting] = true
+                    M.FrameDefaults.Project(setting, Own.Value(setting), true, nil, nil, scope and frame)
+                end
+            else
+                local map = GLOBALS[setting.savedKey]
+                local unit = map[2] and frame ~= "party" and frame ~= "raid" and frame ~= "mythicraid"
+                UseAllFrames(map, unit and frame or "gf_" .. frame, unit and map[2] or map[3])
+                Own.Wrote(setting)
+            end
+        end
+        return true
+    end)
+end
+
+------------------------------------------------------------------ slices
+-- After the page opens, one slice per frame while All frames stays the open page; nothing runs or waits while it is closed.
+local SLICE = 10
+local queue, head, task, onDone = {}, 1, nil, nil
+local function Open() return M.activeKey == "frame_defaults" and M.frame ~= nil and M.frame:IsShown() end
+function Own.Stop()
+    if task then task:Cancel() end
+    task, onDone, head = nil, nil, 1
+    for i = #queue, 1, -1 do queue[i] = nil end
+end
+local function Slice()
+    task = nil
+    if not Open() then return Own.Stop() end
+    if Valid() then
+        local budget = SLICE
+        while budget > 0 and queue[head] do
+            local key = queue[head]
+            head = head + 1
+            if not cache[key] then
+                cache[key] = Compute(key)
+                budget = budget - (type(key) == "string" and 0.2 or 1)
+            end
+        end
+    end
+    if queue[head] then
+        task = M.MenuTimer.After(0, Slice)
+        return
+    end
+    local done = onDone
+    Own.Stop()
+    if done then done() end
+end
+function Own.Warm(settings, done)
+    if not Open() then return end
+    -- A slice the menu's close (or combat) cancelled never runs: its queue goes with it.
+    if not (task and task.active) then Own.Stop() end
+    for _, setting in ipairs(settings) do
+        local key = KeyOf(setting)
+        if key then queue[#queue + 1] = key end
+    end
+    onDone = done or onDone
+    if not task then task = M.MenuTimer.After(0, Slice) end
+end
+function Own.StepCount(settings)
+    if not Valid() then return nil end
+    local seen, count, missing = {}, 0, nil
+    for _, setting in ipairs(settings) do
+        local key = KeyOf(setting)
+        local entry = key and cache[key]
+        if key and not entry then missing = true end
+        for _, frame in ipairs(entry and entry.owned or EMPTY) do
+            if not seen[frame.scope] then seen[frame.scope], count = true, count + 1 end
+        end
+    end
+    if missing then
+        Own.Warm(settings)
+        return nil
+    end
+    return count
+end

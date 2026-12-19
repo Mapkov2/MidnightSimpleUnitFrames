@@ -199,22 +199,20 @@ Case("colors", function()
 end)
 Case("color-drag", function()
     -- A color drag writes on every tick: the ticks of one frame end in one all-unit refresh, and the live border then has the last color.
-    -- The part's palette sets this color and the editor lists no row for it: the drag runs on the palette's swatch, as the picker's does.
+    -- The dots of its section set this color and the editor lists no row for it: the drag runs on the dots' swatch, as the picker's does.
     local ui = Rows.Open(mw, "all frames")
     local part, row = Rows.Find(ui, function(candidate) return candidate.control == "menu2.opt.bars.global.outline.color" end)
     assert(ui:Reveal("all frames", part.key, row), "the editor did not reveal the bar outline color")
     mw:RunTimers()
-    local index
-    for i, offered in ipairs(ui.inPalette) do
-        if offered == row then index = i end
-    end
-    assert(index, "the part's palette does not set the bar outline color")
-    local owners, openPicker = nil, M.Widgets.OpenColorContextPicker
-    M.Widgets.OpenColorContextPicker = function(_, opened) owners = opened end
-    MenuWorld.FireScript(ui.headerPalette, "OnClick", "LeftButton")
+    local dots = assert(ui.colorDots and ui.colorDots[row], "no dots set the bar outline color")
+    local offered = M.EditorRows.InPalette(ui, dots.dots.colors)
+    assert(offered[row], "the dots do not set the bar outline color")
+    local owners, swatch, openPicker = nil, nil, M.Widgets.OpenColorContextPicker
+    M.Widgets.OpenColorContextPicker = function(_, opened, _, initial) owners, swatch = opened, initial end
+    MenuWorld.FireScript(dots, "OnClick", "LeftButton")
     M.Widgets.OpenColorContextPicker = openPicker
-    assert(owners and #owners == #ui.inPalette, "the palette did not open one swatch per color it sets")
-    local swatch = owners[index]
+    assert(owners and #owners == #offered, "the dots did not open one swatch per color they set")
+    assert(swatch and swatch._msuf2ColorLabel == (offered[row].decl.colorLabel or row.label), "the picker did not start on the bar outline color")
     local r, g, b = swatch:GetRGB()
     local compiles, compile = 0, ns.UF.Config.Refresh
     ns.UF.Config.Refresh = function(...) compiles = compiles + 1 return compile(...) end

@@ -96,10 +96,12 @@ do
     end
     assert(setting, "no Party switch with a shared default")
     local id = setting.savedKey:match("^gf_party%.(.+)$")
+    local kept = db.gf_party[id]
     db.general.frameDefaults = db.general.frameDefaults or {}
-    db.general.frameDefaultOverrides = db.general.frameDefaultOverrides or {}
     db.general.frameDefaults[id] = true
-    db.general.frameDefaultOverrides[setting.savedKey] = true
+    -- Kept apart by its value (the own rule; the old frameDefaultOverrides flag is no longer read), announced as writers do.
+    db.gf_party[id] = false
+    M.ApplyService.NoteWrite()
     assert(ui:SelectPart(part.key))
     mw:RunTimers()
     Refresh()
@@ -108,7 +110,8 @@ do
         if button.action and button.action.label == "Use All frames" and button:IsShown() then found = true end
     end
     assert(found, "party: " .. part.key .. " (" .. setting.savedKey .. " kept apart from All frames) offers no Use All frames")
-    db.general.frameDefaults[id], db.general.frameDefaultOverrides[setting.savedKey] = nil, nil
+    db.general.frameDefaults[id], db.gf_party[id] = nil, kept
+    M.ApplyService.NoteWrite()
     checked = checked + 1
 end
 
@@ -210,6 +213,36 @@ if status and status.style and M.EditorTiles then
     -- 7 Assist off in focus, then Role Icon: no "Assist is off", and the column is as tall as the tiles it holds.
     if assist and role and assist.presence and role.presence then
         local wasAssist, wasRole = gadapter.Presence(assist, "party"), gadapter.Presence(role, "party")
+        -- Each indicator keeps a size of its own against a saved All frames size (two group frames alone would make Party's the
+        -- value most frames use), so both offer "Use All frames" (the own rule, FrameDefaults.LocalAction) whatever their switches
+        -- make of them: only the off note could move the tiles then.
+        local shared, kept = {}, {}
+        for _, p in ipairs(M.EditorShell.Module("framedefaults").adapter.Parts("all frames")) do
+            for _, s in ipairs(p.settings) do
+                if s.frameDefault then
+                    shared[s.id] = s
+                    if s.alias then shared[s.alias] = s end
+                end
+            end
+        end
+        for _, p in ipairs({ assist, role }) do
+            local s = assert(Setting(p, function(s)
+                local key = s.kind == "slider" and (s.savedKey or ""):match("^gf_party%.(.+)$")
+                return key and shared[key] and shared[key].kind == "slider"
+            end), "party: " .. p.key .. " has no shared size")
+            local key = s.savedKey:match("^gf_party%.(.+)$")
+            local id, value = shared[key].id, M.FrameDefaultsOwn.Value(shared[key])
+            db.general.frameDefaults = db.general.frameDefaults or {}
+            kept[#kept + 1] = { key, db.gf_party[key], id, db.general.frameDefaults[id] }
+            db.general.frameDefaults[id], db.gf_party[key] = value, value + 1
+        end
+        M.ApplyService.NoteWrite()
+        local function Offers(part)
+            for _, button in ipairs(ui.homeActionButtons or {}) do
+                if button.part == part and button.action and button.action.label == "Use All frames" and button:IsShown() then return true end
+            end
+            return false
+        end
         gadapter.SetPresence(assist, "party", false)
         gadapter.SetPresence(role, "party", true)
         ui:RefreshSelection()
@@ -229,10 +262,12 @@ if status and status.style and M.EditorTiles then
         local grid = assert(TileHolder("tiles:Status icons/icons:"))
         local top = assert(grid._msuf2AtY)
         assert(Note():find("Assist", 1, true), "party: Assist off in focus says no off note (" .. Note() .. ")")
+        assert(Offers(assist), "party: Assist with its own size offers no Use All frames")
         Homes.Focus(ui, role)
         mw:RunTimers()
         local text = Note()
         assert(not text:find("Assist", 1, true), "party: Role Icon in focus still says " .. text)
+        assert(Offers(role), "party: Role Icon with its own size offers no Use All frames")
         local holder = TileHolder("tiles:Status icons/icons:")
         assert(holder == grid and holder._msuf2AtY == top, "party: the off note shifted the status tiles")
         local bottom = (holder._msuf2AtY or 0) + holder:GetHeight()
@@ -240,6 +275,8 @@ if status and status.style and M.EditorTiles then
             ("party: the column is %d tall, its tiles end at %d"):format(ui.inspectorChild:GetHeight(), bottom))
         gadapter.SetPresence(assist, "party", wasAssist)
         gadapter.SetPresence(role, "party", wasRole)
+        for _, k in ipairs(kept) do db.gf_party[k[1]], db.general.frameDefaults[k[3]] = k[2], k[4] end
+        M.ApplyService.NoteWrite()
         mw:RunTimers()
         checked = checked + 1
     end

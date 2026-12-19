@@ -54,6 +54,7 @@ Anchor	unit.anchoring.relative_point	relativePoint	Whole frame		Position	1 2 3 4
 Anchor	unit.anchoring.offsetx	offsetX	Whole frame		Position	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Anchor	unit.anchoring.offsety	offsetY	Whole frame		Position	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Anchor	unit.anchoring.custom.value	anchorFrameName	Whole frame		Position	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Anchor	unit.anchoring.cooldown_manager	anchorToCooldown	Whole frame		Position	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17
 Alt mana bar	classpower.advanced.alternative.mana.visibility.out.of.combat	altManaHideOOC	Class resource	Alt mana	Hide when	1 10 18 27 35
 Alt mana bar	classpower.advanced.alternative.mana.visibility.when.empty	altManaHideWhenEmpty	Class resource	Alt mana	Hide when	1 10 18 27 35
 Alt mana bar	classpower.advanced.alternative.mana.visibility.when.full	altManaHideWhenFull	Class resource	Alt mana	Hide when	1 10 18 27 35
@@ -1191,6 +1192,9 @@ Focus kick	opt.castbar.global.focus.kick.focus.kick.icon.offset.y	focusKickIconO
 Health	unit.basics.use_player_class_color	petFrameUsePlayerClassColor	Health bar		Color	4 13 21 30 37
 Buffs	unit.pet_frames.hots_only_mine	petHoTsOnlyMine	Buffs	Buffs	Set up	4 13 21 30 37
 Buffs	unit.pet_frames.hots	petHoTsEnabled	Buffs	Buffs	Set up	4 13 21 30 37
+Buffs	auras3_styling.auras.style.appearance.native-flow.weapon-enchants	showWeaponEnchants	Buffs	Buffs	Set up	1 10 18 27 35
+Buffs	auras3_styling.auras.style.appearance.blizzard-aura-frames.hide-buffs	hideBlizzardBuffFrame	Buffs	Buffs	Set up	1 10 18 27 35
+Debuffs	auras3_styling.auras.style.appearance.blizzard-aura-frames.hide-debuffs	hideBlizzardDebuffFrame	Debuffs	Debuffs	Set up	1 10 18 27 35
 Portrait	unit.portrait.portraitcastspellicon	portraitCastSpellIcon	Portrait		Picture	4 5 6 7 13 14 15 16 21 22 23 24 30 31 32 33 37 38 39
 Status icons	unit.status.raid_group.style	raidGroupNameStyle	Status icons		Test mode	4 8 9 13 17 21 25 26 30 34 37
 Text settings	uf_target.unit.inline_text.custom_separator	totInlineCustomSeparator	Whole frame		Font	5 14 22 31 38

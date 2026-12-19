@@ -474,6 +474,49 @@ local function Transfer(destScope, sourceScope, source, kind, field, into)
     if not into then RefreshTargetScope(destScope, "bar", field) end
 end
 
+--- The chip of All frames: the frame follows All frames again for this setting.
+function Overrides.UseAllFrames(scope, kind, field) Transfer(scope, nil, nil, kind, field) end
+
+local function Same(a, b)
+    if a == b or type(a) ~= "table" or type(b) ~= "table" then return a == b end
+    for key, value in pairs(a) do if not Same(value, b[key]) then return false end end
+    for key in pairs(b) do if a[key] == nil then return false end end
+    return true
+end
+-- The All frames key a frame's own key is compared with, where Set in All frames (PromoteToDefault) writes it.
+local function SharedValue(g, key)
+    if BarTextureField(key) then return g.barTexture end
+    local shared = BARS_TABLE_FIELDS[key] and M.GlobalPage.Bars() or g
+    return shared[OWN_HEALTH_COLOR[key] or key == "healthBarBackgroundTexture" and "barBackgroundTexture" or key]
+end
+local function OwnsOther(scope, conf, g, kind, field)
+    if kind == "font" then
+        if OUTLINE_FONT_FIELDS[field] then return ReadOutlineValue(scope, conf) ~= ReadOutlineValue("shared", g) end
+        if NAME_FORMAT_FIELDS[field] then
+            local mode, chars, side, noDots = ReadNameFormatBundle(scope, conf)
+            return mode ~= (g.nameFormat or (M.GlobalPage.DB().shortenNames and "CUT" or "FULL"))
+                or chars ~= (tonumber(g.shortenNameMaxChars) or 6) or noDots ~= (g.shortenNameShowDots == false)
+                or side ~= (g.shortenNameClipSide or (IsGroupScope(scope) and "RIGHT" or "LEFT"))
+        end
+        for _, key in ipairs(FontKeysForScope(scope, field)) do
+            if OwnsFontKey(conf, key) and not Same(conf[key], g[key]) then return true end
+        end
+        return false
+    end
+    if BarTextureField(field) then field = IsGroupScope(scope) and "barTexture" or "healthBarTexture" end
+    for _, key in ipairs(BAR_COMPANIONS[field] or { field }) do
+        if OwnsBarKey(conf, key) and not Same(conf[key], SharedValue(g, key)) then return true end
+    end
+    return false
+end
+--- How a frame holds a bar or text setting: nil (it follows All frames), "same" (it owns the All frames value) or "own" (another
+--- value). A key without an All frames counterpart counts as another value, so nothing equal-looking is ever released by mistake.
+function Overrides.FrameValue(scope, kind, field)
+    local conf = ScopeConf(scope)
+    if not Customized(scope, conf, kind, field) then return nil end
+    return OwnsOther(scope, conf, M.GlobalPage.G(), kind, field) and "own" or "same"
+end
+
 -- Promotes one frame's customized bar or text setting directly into Frame Defaults
 -- and clears that frame's local override so it inherits the new default cleanly.
 local function PromoteToDefault(sourceScope, kind, field)

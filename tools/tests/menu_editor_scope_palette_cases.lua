@@ -805,29 +805,34 @@ return function(world, w)
             end
         end
         assert(count >= 3, "missing gradient colors")
+        -- All frames' steps set these colors on the dots of their sections (AF-B1): each usable one is in its dots' picker.
         for _, key in ipairs({ "Auras", "Interrupt and latency" }) do
             Open(defaults, "all frames", key)
-            local picker = OpenPicker(Header(defaults))
             local tested = 0
-            for _, row in ipairs(defaults.inPalette) do
-                if key == "Auras" or row.label == "Unavailable fill color" then
-                    local access = defaults.inPalette[row]
-                    local owner = ByLabel(picker.owners, access.decl.colorLabel or row.label)
-                    local r, g, b = access.get()
-                    local countBefore = M.GetHistoryState().undoCount
-                    picker:SetOwner(owner)
-                    picker:Apply(.12, .34, .56)
-                    assert(math.abs(access.get() - .12) < .001, row.label .. " did not apply")
-                    picker:Finish(true)
-                    local red, green, blue = access.get()
-                    assert(red == r and green == g and blue == b, row.label .. " failed to restore RGB")
-                    assert(M.GetHistoryState().undoCount == countBefore, row.label .. " created an undo step on Cancel")
-                    tested = tested + 1
-                    picker = OpenPicker(Header(defaults))
+            for _, row in ipairs(defaults.partByKey[key].settings) do
+                if M.Widgets.IsDetailColor(row) and defaults.mod.adapter.IsAvailable(row, defaults.scope)
+                    and (key == "Auras" or row.label == "Unavailable fill color") then
+                    assert(defaults:Reveal(defaults.scope, key, row))
+                    w:RunTimers()
+                    local dots = SectionDots(defaults, row)
+                    local access = M.EditorRows.InPalette(defaults, dots.dots.colors or {})[row]
+                    if access then
+                        local picker = OpenPicker(dots)
+                        local owner = ByLabel(picker.owners, access.decl.colorLabel or row.label)
+                        local r, g, b = access.get()
+                        local countBefore = M.GetHistoryState().undoCount
+                        picker:SetOwner(owner)
+                        picker:Apply(.12, .34, .56)
+                        assert(math.abs(access.get() - .12) < .001, row.label .. " did not apply")
+                        picker:Finish(true)
+                        local red, green, blue = access.get()
+                        assert(red == r and green == g and blue == b, row.label .. " failed to restore RGB")
+                        assert(M.GetHistoryState().undoCount == countBefore, row.label .. " created an undo step on Cancel")
+                        tested = tested + 1
+                    end
                 end
             end
-            picker:Finish(true)
-            assert(tested == (key == "Auras" and 3 or 1), key .. " did not expose all added colors")
+            assert(tested == (key == "Auras" and 3 or 1), key .. " did not expose all added colors (" .. tested .. ")")
         end
     end
     local unit = M.EditorPilot.Open("player", "Defensive Buffs")

@@ -164,12 +164,19 @@ db.general.healthGradientHighR = savedStop
 ChooseUnit("player", "DARK")
 ChooseUnit("target", "DARK")
 ChooseUnit("targettarget", "CLASS")
+-- Focus names the global mode itself: it shows it, so it follows the next pick. Its sample is no player, which the
+-- classred paint check above does not model, so only the saved pick is checked here.
+PickDropdown(Select("focus"), "CLASSRED")
+assert(db.focus.healthColorMode == "classred" and db.general.barMode == "classred")
 ChooseShared("unified")
--- A global pick clears every frame's own mode (owner 2026-12-08), so each frame follows it.
-assert(db.player.healthColorMode == nil and db.target.healthColorMode == nil and db.targettarget.healthColorMode == nil)
-for _, scope in ipairs({ "player", "target", "targettarget" }) do
-    Select(scope)
-    CheckPaint(scope, "unified")
+-- A global pick keeps each frame's own mode (owner 2026-12-18, replacing the 2026-12-08 clear); a frame that showed the old
+-- mode follows the new one.
+assert(db.player.healthColorMode == "dark" and db.target.healthColorMode == "dark" and db.targettarget.healthColorMode == "class",
+    "the global pick cleared a frame's own mode")
+assert(db.focus.healthColorMode == nil, "Focus showed the old global mode but did not follow the pick")
+for _, paint in ipairs({ { "player", "dark" }, { "target", "dark" }, { "targettarget", "class" }, { "focus", "unified" } }) do
+    Select(paint[1])
+    CheckPaint(paint[1], paint[2])
 end
 ChooseUnit("target", "GLOBAL")
 ChooseShared("dark")
@@ -178,8 +185,9 @@ CheckPaint("target", "dark")
 ChooseUnit("target", "UNIFIED")
 Select("all frames")
 CheckPaint("all frames", "dark")
+-- Target of Target's own Class Colors survive both picks.
 Select("targettarget")
-CheckPaint("targettarget", "dark")
+CheckPaint("targettarget", "class")
 -- Picking an effect plays the native loss and heal on the selected frame.
 Select("player")
 local effect

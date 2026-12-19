@@ -17536,7 +17536,7 @@
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorSpecRows.lua"
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Alpha.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_FrameDefaultsSteps.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -17545,6 +17545,17 @@
         "TBC"
       ],
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorTiles.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Alpha.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_FrameDefaultsSteps.lua"
     },
     {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_Presence.lua",
@@ -17855,7 +17866,7 @@
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorCatalog.lua"
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorShellPanels.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_PartSymbols.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -17864,6 +17875,17 @@
         "TBC"
       ],
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorShell.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorShellPanels.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_PartSymbols.lua"
     },
     {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorShellHost.lua",
@@ -17943,7 +17965,7 @@
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitEditor.lua"
     },
     {
-      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitEditorHomes.lua",
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_FrameDefaultsStepsData.lua",
       "clients": [
         "Mainline",
         "Forever",
@@ -17952,6 +17974,17 @@
         "TBC"
       ],
       "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitEditorHomesData.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitEditorHomes.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_FrameDefaultsStepsData.lua"
     },
     {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_EditorPilot.lua",
@@ -17988,6 +18021,17 @@
     },
     {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_UnitEditorAuraRows.lua",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "Mists",
+        "TBC"
+      ],
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_FrameDefaults.lua"
+    },
+    {
+      "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_FrameDefaultsOwn.lua",
       "clients": [
         "Mainline",
         "Forever",

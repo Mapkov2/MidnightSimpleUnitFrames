@@ -28,7 +28,10 @@ local Homes, Data, GroupData = assert(M.UnitEditorHomes), assert(M.UnitEditorHom
 local mod, gmod = M.EditorShell.Module("unitframes"), M.EditorShell.Module("groupframes")
 local adapter, gadapter = mod.adapter, gmod.adapter
 assert(adapter.Homes == Homes.For, "the unit editor has no homes")
-assert(gadapter.Homes and not M.EditorShell.Module("framedefaults").adapter.Homes, "Group Frames list homes, Frame Defaults its parts")
+-- All frames lists its ten steps (menu_all_frames_steps_smoke checks them against their own list).
+local steps = M.EditorShell.Module("framedefaults").adapter.Homes
+steps = steps and steps("all frames")
+assert(gadapter.Homes and steps and #steps == 10 and steps[1].step == 1, "Group Frames list homes, All frames its ten steps")
 assert(gadapter.Homes("pets") == nil and gadapter.Homes("friendlyBoss") == nil, "Pets and Allied bosses keep their owner rows")
 
 if red == "red-rule" or red == "red-group-rule" then
@@ -222,15 +225,38 @@ local function CheckPortrait(ui, scope)
             if entry.heading == "Portrait//Picture" then return ui.entryTops[i + 1] end
         end
     end
+    -- The frame keeps a portrait type of its own against a saved All frames type, so the strip offers "Use All frames" (the own
+    -- rule, FrameDefaults.LocalAction) whatever the switch makes of the portrait: only the off note could move Picture then.
+    local db = mw.env.MSUF_DB
+    local general, conf = db.general, db[scope] or db["gf_" .. scope]
+    local render
+    for _, p in ipairs(M.EditorShell.Module("framedefaults").adapter.Parts("all frames")) do
+        for _, s in ipairs(p.settings) do if s.frameDefault and s.id == "portraitRender" then render = s end end
+    end
+    general.frameDefaults = general.frameDefaults or {}
+    local kept, keptDefault, value = conf.portraitRender, general.frameDefaults.portraitRender, M.FrameDefaultsOwn.Value(assert(render))
+    general.frameDefaults.portraitRender, conf.portraitRender = value, value == "3D" and "2D" or "3D"
+    M.ApplyService.NoteWrite()
+    Refresh(ui)
+    local function Offers()
+        for _, button in ipairs(ui.homeActionButtons or {}) do
+            if button.action and button.action.label == "Use All frames" and button:IsShown() then return true end
+        end
+        return false
+    end
     local top, was = assert(Top()), ui.mod.adapter.Presence(part, scope)
+    assert(Offers(), scope .. ": a portrait type of its own offers no Use All frames")
     for n = 1, 2 do
         World.FireScript(ListRow(ui, home).presence, "OnClick", "LeftButton")
         mw:RunTimers()
         local on = ui.mod.adapter.Presence(part, scope)
         assert((on ~= was) == (n == 1), scope .. ": portrait switch did not toggle")
+        assert(Offers(), scope .. ": Use All frames went away after click " .. n)
         assert(Top() == top, scope .. ": the off note shifted Picture after click " .. n)
         assert((ui.actionsNote and ui.actionsNote:IsShown() or false) == not on, scope .. ": wrong portrait note")
     end
+    general.frameDefaults.portraitRender, conf.portraitRender = keptDefault, kept
+    M.ApplyService.NoteWrite()
 end
 
 local function CheckCastbar(ui, scope)

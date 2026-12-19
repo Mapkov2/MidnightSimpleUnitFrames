@@ -651,6 +651,12 @@ local SHARED_HIDDEN_TWINS = {
     ["arena.hlOverride"] = true,
     ["arena.fontOverride"] = true,
 }
+-- A second row of a saved key another row of the same step already shows (All frames steps): Gradient strength, the health and
+-- power text color modes.
+local SHARED_TWIN_CONTROLS = M.KeySetFromWords [[
+    menu2.opt.colors.advanced.appearance.gradient.strength menu2.opt.colors.advanced.font.text.mode.hp.text
+    menu2.opt.colors.advanced.font.text.mode.power.text
+]]
 function Sections.PrepareShared(parts)
     SplitSharedCastbars(parts)
     SplitBarLook(parts)
@@ -692,7 +698,7 @@ function Sections.PrepareShared(parts)
             or shared[part.key] or part.barLook and shared.Health or common[part.key]
         for _, s in ipairs(part.settings) do
             if part.key == "GCD bar" then s.previewPlacement = M.TimerBarPreview.IsPlacementKey(s.savedKey) end
-            if SHARED_HIDDEN_TWINS[s.savedKey] then s.editorTwin = true end
+            if SHARED_HIDDEN_TWINS[s.savedKey] or SHARED_TWIN_CONTROLS[s.control] then s.editorTwin = true end
             s.basicRank = Rank(ranks, s)
             if part.key == "Bar gradients" then
                 if s.savedKey == "general.enableHealthGradient" then s.label = M.AdvancedColorsParts.HEALTH_GRADIENT.label end

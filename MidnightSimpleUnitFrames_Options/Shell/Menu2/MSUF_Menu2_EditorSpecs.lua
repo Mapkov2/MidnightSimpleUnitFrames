@@ -34,6 +34,10 @@ function Specs.Resolve(resolve, env)
     if setting.page == "gf_auras" then
         decl.invokeWrite = M.AuraGroupSettings.EditorWrite(env.unit:sub(4), decl.invokeWrite or decl.invoke)
     end
+    -- An All frames global a frame can own: frames that own its old value follow the new one (same undo step).
+    if env.scope == "all frames" and M.FrameDefaultsOwn.Global(setting.savedKey) then
+        decl.invokeWrite = M.FrameDefaultsOwn.GlobalWrite(setting.savedKey, decl.invokeWrite or decl.invoke)
+    end
     return decl
 end
 -- A spec that reads a table a later-loaded module owns registers itself when a lookup first asks for its family: the first two
@@ -181,11 +185,15 @@ local ONLY_ON = {
         return scope == "all frames" or scope == "target" or scope == "focus"
     end,
 }
--- The controls a scope never lists, as a set: the parts list tests each catalog row with one lookup.
+-- The controls a scope never lists, as a set: the parts list tests each catalog row with one lookup. The shared rows that moved
+-- from All frames to a frame page (EditorRoutes.MovedFromAllFrames) are no row of All frames.
 function Specs.HiddenOn(scope)
     local hidden = {}
     for control, only in pairs(ONLY_ON) do
         if not only(scope) then hidden[control] = true end
+    end
+    if scope == "all frames" then
+        for control in pairs(M.EditorRoutes.MovedFromAllFrames) do hidden[control] = true end
     end
     return hidden
 end

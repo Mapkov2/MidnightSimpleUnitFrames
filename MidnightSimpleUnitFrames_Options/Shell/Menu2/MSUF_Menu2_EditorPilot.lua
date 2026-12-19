@@ -271,7 +271,6 @@ local function ResultScope(page, exact)
     if not unit and not groupPage and not results and page ~= defaultsPageKey
         and not (page == "opt_colors" and exact.editorScope) then return end
     local fixed = page == defaultsPageKey and "all frames" or unit or results and results.fixed
-    if unit and exact.settingKey == "general.anchorToCooldown" and ListsKey("all frames", page, exact.settingKey) then fixed = "all frames" end
     if unit and exact.settingKey == "general.statusIconsUseMidnightStyle"
         and ListsKey("all frames", "uf_arena", exact.settingKey) then
         fixed = "all frames"

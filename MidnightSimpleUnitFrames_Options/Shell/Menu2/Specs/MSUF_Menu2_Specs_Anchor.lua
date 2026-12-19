@@ -206,6 +206,17 @@ function Specs.AddCooldownLayout(part, source)
     Add("cooldownAnchorPosition", alignLabel, "cooldown_alignment", "dropdown", CooldownAnchorEnabled)
     Add("cooldownAnchorLayoutY", originLabel, "cooldown_origin", "textinput", OriginAvailable)
 end
+-- The one Cooldown Manager switch (a global key) and its layout sit in every unit frame's Whole frame > Position, under the catalog
+-- alias of that unit; All frames lists them no more (EditorRoutes.MovedFromAllFrames).
+function Specs.AddCooldownAnchor(part, scope)
+    if not M.UnitPage.CooldownAnchorSupported() then return end
+    local page = "uf_" .. scope
+    local id = "menu2." .. page .. ".unit.anchoring.cooldown_manager"
+    local switch = { key = id, control = id, savedKey = "general.anchorToCooldown", kind = "toggle", label = "Follow Blizzard's Essential Cooldowns",
+        page = page, section = "anchoring", group = "size", factoryValue = false, scalarReset = true }
+    part.settings[#part.settings + 1] = switch
+    Specs.AddCooldownLayout(part, switch)
+end
 Specs.AddRow("unit.anchoring.cooldown_alignment", function(env)
     return { kind = "dropdown", values = alignments, dependents = true, alwaysOn = true, enabled = CooldownAnchorEnabled,
         row = { "dropdown", "cooldownAnchorPosition", "DEFAULT", { alignLabel, alignments, env.width },

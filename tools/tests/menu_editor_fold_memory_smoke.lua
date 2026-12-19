@@ -256,80 +256,76 @@ local function Reload(page)
     assert(M.activeKey == page, "reload lost " .. page)
     return M.cache[page].editorUI
 end
--- Frame Defaults retains category folds. A part pick opens its group for the visit, a heading click is remembered.
+-- All frames lists its ten steps as homes (no groups fold): the open step and its open sections are kept like a frame's home
+-- (window states, a page rebuild, another page and back, the menu closed and opened, a reload), and so are the steps done.
 do
     local page = "frame_defaults"
     mw.win = assert(M.frame)
+    local Homes = M.UnitEditorHomes
     local function Defaults()
         assert(M.EditorPilot.Open("all frames"))
         Settle()
         return Sized(page)
     end
-    local function Groups(ui)
+    local function State(ui)
+        local home = assert(ui.homes.byKey[ui.homeKey], "no open step")
         local open = {}
-        for _, hit in ipairs(ui.listEntries) do
-            if hit.heading and not hit.folded then open[#open + 1] = hit.heading end
-        end
+        for id, on in pairs(Homes.OpenState(ui, home)) do if on then open[#open + 1] = id end end
         table.sort(open)
-        return table.concat(open, ",")
-    end
-    local function Header(ui, name)
-        for _, h in ipairs(ui.listHeaders) do if h:IsShown() and h.heading == name then return h end end
-        error("missing Frame Defaults heading " .. name)
-    end
-    local function Click(ui, name)
-        World.FireScript(Header(ui, name), "OnClick", "LeftButton")
-        Settle()
-    end
-    local function Accented(ui)
-        local color, accent = Header(ui, "Bars").title.textColor, M.Theme.colors.accent
-        return color and color[1] == accent[1] and color[2] == accent[2] and color[3] == accent[3]
+        return ui.homeKey .. " | " .. table.concat(open, ",")
     end
     local ui = Defaults()
-    assert(ui.inspectedKey == "Health" and Groups(ui) == "" and Accented(ui), "first open lost the closed Health group")
-    assert(ui:SelectPart("Portrait") ~= false and not Accented(ui))
-    Click(ui, "Portrait")
-    assert(ui:SelectPart("Health") ~= false and Groups(ui) == "Bars" and not Accented(ui))
-    Click(ui, "Bars")
-    assert(Groups(ui) == "" and Accented(ui))
-    Click(ui, "Text")
-    assert(ui:SelectPart("Castbar") ~= false)
-    Click(ui, "Bars")
-    local all = "Bars,Castbar and anchoring,Text"
-    assert(Groups(ui) == all, Groups(ui))
-    ui = WindowStates(page, ui, Groups, all, function(wide)
-        Click(wide, "Castbar and anchoring")
-        assert(Groups(wide) == "Bars,Text")
-        return "Bars,Text"
-    end, function(shown)
-        local part = shown.partByKey.Castbar
+    assert(ui.homeKey == "Bar color", "the first open shows " .. tostring(ui.homeKey))
+    for _, h in ipairs(ui.listHeaders or {}) do assert(not h:IsShown(), "the steps list shows the group " .. tostring(h.heading)) end
+    -- The player opens Texts and a closed section of it by hand (a click on its heading).
+    assert(Homes.Open(ui, "Texts"))
+    Settle()
+    ui.inspectorPanel:SetHeight(1600)
+    ui:Paint()
+    local clicked
+    for _, entry in ipairs(ui.entries) do
+        local frame = entry.disclosure and not entry.expanded and ui.currentRows.disclosures[entry.heading]
+        if frame then
+            World.FireScript(frame, "OnClick", "LeftButton")
+            Settle()
+            clicked = entry.heading
+            break
+        end
+    end
+    ui = Sized(page)
+    local state = State(ui)
+    assert(clicked and state:find("^Texts | ") and state:find(clicked, 1, true), "no section of Texts was opened by hand: " .. state)
+    ui = WindowStates(page, ui, State, state, nil, function(shown)
+        local part = shown.partByKey.Portrait
         assert(shown:Reveal("all frames", part.key, part.settings[1]))
-        assert(Groups(shown) == all, "reveal did not open the Castbar group")
-        return all
+        assert(shown.homeKey == "Portrait", "a reveal did not open the Portrait step")
+        return State(shown)
     end)
-    assert(ui:SelectPart("Castbar"))
+    state = State(ui)
+    assert(state:find("^Portrait | "), "the window states left Portrait: " .. state)
+    local Steps = M.FrameDefaultsSteps
+    assert(Steps.IsDone("Bar color") and Steps.IsDone("Texts") and not Steps.IsDone("Portrait"), "the steps left are not done")
     assert(M.SelectPage("opt_misc"))
     Settle()
+    -- Leaving the page with a step open checks that step too (FrameDefaults OnHide).
+    assert(Steps.IsDone("Portrait"), "leaving All frames did not check the open Portrait step")
     ui = Defaults()
-    assert(ui.inspectedKey == "Castbar" and Groups(ui) == "Bars,Castbar and anchoring", "return to defaults: " .. Groups(ui))
-    Click(ui, "Text")
-    assert(ui:SelectPart("Portrait") ~= false)
-    Click(ui, "Portrait")
+    assert(State(ui) == state, "coming back to All frames shows " .. State(ui))
     M.HideSlashMenuAndMinibar(mw.win)
     Settle()
     assert(M.Open(page))
     Settle()
     ui = Sized(page)
-    assert(Groups(ui) == "Text", "reopening the menu shows " .. Groups(ui))
-    Click(ui, "Bars")
-    Click(ui, "Bars")
-    local state = M.EnsurePersistentMenuState()
-    local key = page .. "/all frames"
-    assert(state.editorOpenGroup[key] == "Text" and not state.editorClosedGroups, "closing Bars lost the previous manual fold")
-    state.editorClosedGroups, state.version = { [key] = { Text = true } }, 6
+    assert(State(ui) == state, "opening the menu again shows " .. State(ui))
+    -- A menu state from before the homes (version 6) loses its closed list groups on load.
+    local menuState = M.EnsurePersistentMenuState()
+    menuState.editorClosedGroups, menuState.version = { [page .. "/all frames"] = { Text = true } }, 6
     ui = nil
     Reload(page)
-    assert(Groups(Sized(page)) == "Text" and not M.EnsurePersistentMenuState().editorClosedGroups, "reload lost the saved fold")
+    Homes = M.UnitEditorHomes
+    ui = Sized(page)
+    assert(State(ui) == state and not M.EnsurePersistentMenuState().editorClosedGroups, "reload shows " .. State(ui))
+    assert(M.FrameDefaultsSteps.IsDone("Texts") and M.FrameDefaultsSteps.IsDone("Portrait"), "reload lost the steps done")
 end
 -- Companion lists have plain Party/Raid rows. Their Look disclosure folds the selected owner's X and Y settings.
 local function CheckLook(group, scope, expanded, owner)

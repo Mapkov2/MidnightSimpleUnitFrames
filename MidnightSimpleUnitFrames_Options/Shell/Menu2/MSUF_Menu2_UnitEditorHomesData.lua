@@ -101,7 +101,8 @@ Data.homes = {
             "Battle start text", "Battle start own size", "Group countdown", "Group countdown look", "Group countdown text",
             "Group countdown own size",
             "~Focus", "Focus interrupt icon" },
-        switches = { Bar = "castbarOpositeDirectionTarget" },
+        -- The Focus interrupt icon's switch leads its rows, as its block did on All frames (AF-B1 moved it here).
+        switches = { Bar = "castbarOpositeDirectionTarget", ["Focus interrupt icon"] = "enableFocusKickIcon" },
         -- Each timer bar (Player only) folds its look, its texts and its own size in its own section.
         labels = {
             ["Breath look"] = "Look", ["Breath text"] = "Text", ["Breath own size"] = "Own size",
@@ -185,7 +186,8 @@ rules["Visibility"] = {
         .. "unit.range_fade.layer_mode unit.range_fade.update_rate",
 }
 rules["Anchor"] = {
-    ["Whole frame/Position"] = "unit.anchoring.@anchor_point anchor_to custom.value offsetx offsety relative_point",
+    ["Whole frame/Position"] = "unit.anchoring.@anchor_point anchor_to cooldown_alignment cooldown_manager cooldown_origin custom.value offsetx "
+        .. "offsety relative_point",
 }
 rules["Alt mana bar"] = {
     ["Class resource/Hide when"] = "classpower.advanced.alternative.mana.@enabled visibility.independent visibility.out.of.combat "
@@ -229,7 +231,8 @@ rules["Buffs"] = {
     ["Buffs/Never show"] = "auras.unit-workspace.lane.buff.filters.@hide-permanent max-duration",
     ["Buffs/Rows and place"] = "auras.unit-workspace.lane.buff.layout.@anchor growth icon-size layer max-icons per-row spacing visible",
     ["Buffs/Show as"] = "auras.unit-workspace.lane.buff.layout.show-as-bars",
-    ["Buffs/Set up"] = "unit.pet_frames.@hots hots_only_mine",
+    ["Buffs/Set up"] = "auras3_styling.auras.style.appearance.blizzard-aura-frames.hide-buffs "
+        .. "auras3_styling.auras.style.appearance.native-flow.weapon-enchants unit.pet_frames.hots unit.pet_frames.hots_only_mine",
 }
 rules["Cast target text"] = {
     ["Castbar/Target name"] = "unit.castbar.@detail.msuf2_castbar_target_name_align detail.msuf2_castbar_target_name_position "
@@ -393,6 +396,7 @@ rules["Debuffs"] = {
     ["Debuffs/Never show"] = "auras.unit-workspace.lane.debuff.filters.@hide-permanent max-duration",
     ["Debuffs/Rows and place"] = "auras.unit-workspace.lane.debuff.layout.@anchor growth icon-size layer max-icons per-row spacing visible",
     ["Debuffs/Show as"] = "auras.unit-workspace.lane.debuff.layout.show-as-bars",
+    ["Debuffs/Set up"] = "auras3_styling.auras.style.appearance.blizzard-aura-frames.hide-debuffs",
 }
 rules["Defensive Buffs"] = {
     ["Buffs/Spells"] = "aura_lists.card",

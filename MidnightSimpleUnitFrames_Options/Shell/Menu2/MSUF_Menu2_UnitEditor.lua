@@ -213,8 +213,10 @@ local function AddSources(parts, scope, sources)
                     if scope ~= "player" and suffix == "unit.power.detachedpowerbarwidth" then AddWidthMode(part) end
                     part.settings[#part.settings + 1] = setting
                     if suffix == "auras.unit-workspace.lane.buff.filters.onlyimportant" then AddHighlights(part, setting) end
-                    if suffix == "unit.anchoring.anchor_to" and scope ~= "all frames" then M.EditorSpecs.AddAnchorFields(part, scope) end
-                    if suffix == "unit.anchoring.cooldown_manager" and scope == "all frames" then M.EditorSpecs.AddCooldownLayout(part, setting) end
+                    if suffix == "unit.anchoring.anchor_to" and scope ~= "all frames" then
+                        M.EditorSpecs.AddAnchorFields(part, scope)
+                        M.EditorSpecs.AddCooldownAnchor(part, scope)
+                    end
                     if suffix == "unit.castbar.width_mode" and scope == "player" then
                         local id = "menu2.uf_player.unit.castbar.detached"
                         part.settings[#part.settings + 1] = { key = id, control = id, page = row.page, section = row.section,
@@ -257,9 +259,11 @@ local function Parts(scope)
         M.UnitEditorAuraRows.ArrangeAppearance(parts)
         M.UnitEditorSections.PrepareShared(parts)
         M.FrameDefaults.Attach(parts)
+        M.FrameDefaultsSteps.Attach(parts)
     else parts = M.UnitEditorSections.Arrange(parts, scope) end
     if M.UnitEditorOverrides then M.UnitEditorOverrides.Decorate(parts, scope) end
     M.AuraLists.AddPart(parts, scope)
+    if scope == "player" then M.UnitEditorAuraRows.AddBlizzardFrames(parts) end
     M.UnitEditorSections.PlaceLater(parts)
     if scope == "player" then M.UnitEditorSections.AddTimers(parts, TimerRows) end
     cachedParts[scope] = parts
@@ -401,26 +405,8 @@ local groups = { ["Whole frame"] = "Whole frame", Health = "Bars", ["Frame shape
     Portrait = "Portrait and icons", ["Status icons"] = "Status", ["Interrupt and latency"] = "Castbars",
     ["Channel ticks"] = "Castbars", ["GCD bar"] = "Castbars",
     ["Castbar icon"] = "Castbar", ["Castbar text"] = "Castbar", ["Cast target text"] = "Castbar", ["Castbar time"] = "Castbar" }
-local sharedPartGroup = {
-    Health = "Bars", ["Bar gradients"] = "Bars", ["Outline and borders"] = "Bars", ["Frame shape"] = "Bars",
-    Power = "Power, absorbs and effects", ["Absorb and heal prediction"] = "Power, absorbs and effects", ["Bar animation"] = "Power, absorbs and effects",
-    ["Name and texts"] = "Text", Name = "Text", ["HP Text"] = "Text", ["Power Text"] = "Text", ["Status text"] = "Text",
-    Auras = "Auras", ["Cooldown text"] = "Auras", ["Status icons"] = "Status icons", Portrait = "Portrait",
-    Castbar = "Castbar and anchoring", ["Whole frame"] = "Castbar and anchoring",
-    ["Interrupt and latency"] = "Castbar and anchoring", ["Channel ticks"] = "Castbar and anchoring",
-    ["Empowered Casts"] = "Castbar and anchoring", ["GCD bar"] = "Castbar and anchoring",
-}
-local sharedGroups = { "Bars", "Power, absorbs and effects", "Text", "Auras", "Status icons", "Portrait", "Castbar and anchoring" }
-local sharedRanks = {
-    Health = 1, ["Bar gradients"] = 2, ["Outline and borders"] = 3, ["Frame shape"] = 4,
-    Power = 1, ["Absorb and heal prediction"] = 2, ["Bar animation"] = 3,
-    ["Name and texts"] = 1, Name = 2, ["HP Text"] = 3, ["Power Text"] = 4, ["Status text"] = 5, Auras = 1, ["Cooldown text"] = 2,
-    Castbar = 1, ["Whole frame"] = 2,
-}
 for _, key in ipairs({ "Class resource", "Player power bar", "Extra health bar", "Alt mana bar", "Resource marks" }) do groups[key] = "Class resources" end
-function adapter.GroupOrder(scope)
-    return scope == "all frames" and sharedGroups or M.UnitEditorSections.Order
-end
+function adapter.GroupOrder() return M.UnitEditorSections.Order end
 local ranks = { Health = 1, Power = 2, ["Absorb and heal prediction"] = 3, Castbar = 1, ["Interrupt and latency"] = 2, ["Channel ticks"] = 3,
     ["GCD bar"] = 5, Auras = 1, Buffs = 2, Debuffs = 3,
     ["Castbar icon"] = 2, ["Castbar text"] = 3, ["Cast target text"] = 4, ["Castbar time"] = 5 }
@@ -430,12 +416,10 @@ function adapter.AppliesTo(part, scope)
     if part.key == "Castbar" or part.sidebarParent == "Castbar" then return "Unit Frames" end
     return "Unit Frames and Group Frames"
 end
-function adapter.PartRank(part, scope)
-    if scope == "all frames" and sharedRanks[part.key] then return sharedRanks[part.key] end
+function adapter.PartRank(part)
     return part.rank or ranks[part.key] or 99
 end
-function adapter.PartGroup(part, scope)
-    if scope == "all frames" then return sharedPartGroup[part.key] or "Auras" end
+function adapter.PartGroup(part)
     if part.key == "Castbar" then return "Castbar" end
     return part.category or groups[part.key] or "Auras"
 end
@@ -647,17 +631,24 @@ local inspectorTools = {
 local function WholeFramePalette(ui, scope, part)
     return { label = "Colors", palette = true, header = true, click = function(button)
         if M.activeKey ~= ui.ctx.key or ui.scope ~= scope or ui.inspectedKey ~= "Whole frame" or M.BlockCombatAction() then return end
-        local shared = scope == "all frames"
-        local sources = { { getTargets = function()
-            if not shared then return M.Widgets.UnitFrameTextColorTargets(scope) end
-            return M.ResolveContextColorReferences({ "health.current", "health.background.current", "power.current",
-                "bar.power_background", "font.global" }, { healthMode = "GLOBAL", scope = "shared" })
-        end } }
-        if not shared then
-            local options = M.EditorSpecs.Palette(part)({ unit = scope, ui = ui })
-            sources[2], sources[3] = options.frame, options.resource
-        end
+        local sources = { { getTargets = function() return M.Widgets.UnitFrameTextColorTargets(scope) end } }
+        local options = M.EditorSpecs.Palette(part)({ unit = scope, ui = ui })
+        sources[2], sources[3] = options.frame, options.resource
         return M.Widgets.OpenEditorPalette(button, "Colors", sources, M.Tr(labels[scope]), "menu:unit-frame-colors")
+    end }
+end
+-- The shared colors of All frames' former Whole frame palette, by the Bar color step's part they join (Health's Color section, Power's
+-- Power bar section): the class color and bar background tint, the power color.
+local SHARED_BAR_COLORS = { Health = { "health.current", "health.background.current" }, Power = { "power.current" } }
+local SHARED_CONTEXT = { healthMode = "GLOBAL", scope = "shared" }
+local function SharedBarColors(ui, part, refs)
+    local function Targets() return M.ResolveContextColorReferences(refs, SHARED_CONTEXT) end
+    return { label = "Colors", palette = true, header = true, targets = Targets, click = function(button)
+        if M.activeKey ~= ui.ctx.key or ui.scope ~= "all frames" or M.BlockCombatAction() then return end
+        local targets = Targets()
+        if targets[1] then
+            return M.Widgets.OpenContextColors(button, { title = "Bar color", historySource = "editor:colors:all frames:" .. part.key }, targets)
+        end
     end }
 end
 local function ScopedActions(ui, part, scope, home)
@@ -741,10 +732,14 @@ function adapter.Actions(part, scope, ui, home)
             return M.Widgets.OpenTextQuickSettings(button, M.UnitPage.EditorStatusTextOptions(scope, indicator))
         end } }
     end
-    if scope == "all frames" and (part.key == "Castbar" or part.key == "Interrupt and latency") or part.timer then
+    if scope == "all frames" and (part.key == "Castbar" or part.key == "Interrupt and latency") or part.timer
+        or scope == "focus" and part.key == "Focus kick" then
         actions = M.GlobalPage.EditorCastbarActions(ui, part.key, part.timer)
     end
-    if scope == "all frames" and part.key == "Whole frame" then actions = { WholeFramePalette(ui, scope, part) } end
+    -- All frames' Whole frame lists no row (its anchor is on the frames): the shared colors its palette offered sit on the Bar color
+    -- step's dots, next to the rows of their bar. Its power background and default font color are rows there and in Font.
+    local shared = scope == "all frames" and home == "Bar color" and SHARED_BAR_COLORS[part.key]
+    if shared then actions = { SharedBarColors(ui, part, shared) } end
     if scope ~= "all frames" and part.key == "Whole frame" then
         actions = { WholeFramePalette(ui, scope, part) }
         for _, key in ipairs({ "Health", "Text settings", "Visibility" }) do
@@ -844,8 +839,16 @@ function defaultsAdapter.HeaderSecondaryAction(_, ui)
         tip = { "Apply to all…", "Keep custom values" },
         click = function(button) M.FrameDefaults.Apply(ui, button) end }
 end
-defaultsAdapter.KeepGroupOrder = true
+-- All frames lists its ten steps (FrameDefaultsStepsData) as homes.
+function defaultsAdapter.Homes(scope) return M.UnitEditorHomes.For(scope, defaultsAdapter, M.FrameDefaultsStepsData) end
 defaultsAdapter.NoPinGlobal = true
+-- Leaving the page with a step open (another page, the menu closed) checks that step too; a resize or a minimized window does
+-- not leave it (EditorShellHost sets mod.left before this runs).
+function defaultsAdapter.OnHide(ui)
+    local home = ui.mod.left and ui.homes and ui.homes.byKey[ui.homeKey or ""]
+    if home and home.step then M.FrameDefaultsSteps.Leave(ui, home) end
+    adapter.OnHide(ui)
+end
 function defaultsAdapter.ScopeTabs() return defaultsTabs end
 function defaultsAdapter.HeaderSubtitle()
     return M.Tr("All supported frames")

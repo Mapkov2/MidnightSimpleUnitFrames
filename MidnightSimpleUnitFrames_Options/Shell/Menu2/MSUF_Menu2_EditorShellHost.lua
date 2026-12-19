@@ -164,9 +164,7 @@ local function SetParts(ui)
     end
     ui.matchesDirty = true
 end
-local function InitialMode(ui)
-    return ui.scope == "all frames" and "basics" or M.EditorShell.DefaultMode()
-end
+local function InitialMode() return M.EditorShell.DefaultMode() end
 function host.ScopeChanged(ui)
     if not ui then return end
     if ui.layerButton then M.HideLayerOverviewForAnchor(ui.layerButton) end

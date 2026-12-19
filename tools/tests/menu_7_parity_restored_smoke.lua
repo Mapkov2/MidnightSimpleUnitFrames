@@ -161,7 +161,8 @@ if client ~= "Vanilla" then
     assert(Listed(true, false) and Listed(false, true) and Listed(false, false), "the Enable Focus button is not listed while one is off")
 end
 
--- 3. The Icon Skins and Group Frames buttons of the shared aura pages, on All frames: Icon Skins on every appearance part.
+-- 3. The Icon Skins button of the shared aura pages, on All frames: Icon Skins on every appearance part. The Group Frames button is
+-- gone (PLAN-B.md:76: it wrote nothing, Group Frames are in the frame list); its page key still opens the group editor's Auras.
 local function Leads(scope, part, control, label, goes)
     local ui = Editor(scope)
     local setting, button = Row(ui, part, control)
@@ -182,9 +183,14 @@ for key, part in pairs(PartNames(GLOBAL)) do
 end
 assert(#skinParts == 1 and skinParts[1] == "Auras", "All frames consolidates appearance into Auras, got " .. #skinParts)
 Leads(GLOBAL, "Auras", "menu2.auras3_styling" .. SKINS, "Open Icon Skins", function() return M.activeKey == "icon_skins" end)
-Leads(GLOBAL, "Auras", "menu2.auras3_custom.auras.moved-page.open.gf-auras", "Group Frames", function()
-    return M.activeKey == "gf_editor" and M.GroupEditor.Open() and M.cache.gf_editor.editorUI.inspectedKey == "Auras"
-end)
+for _, part in ipairs(Editor(GLOBAL).parts) do
+    for _, setting in ipairs(part.settings) do
+        assert(setting.control ~= "menu2.auras3_custom.auras.moved-page.open.gf-auras", "All frames still lists the Group Frames button")
+    end
+end
+assert(M.EditorPilot.Navigate("gf_auras"))
+mw:RunTimers()
+assert(M.activeKey == "gf_editor" and M.cache.gf_editor.editorUI.inspectedKey == "Auras", "gf_auras no longer opens the group Auras")
 
 -- 4. Global Aura Appearance, on every part of a tab with an aura workspace: opens the single global Auras part on Frame Defaults.
 local WORKSPACE = { Buffs = { "Auras", "buff" }, Debuffs = { "Auras", "debuff" }, Externals = { "Auras", "buff" },

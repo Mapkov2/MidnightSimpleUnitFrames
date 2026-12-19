@@ -118,11 +118,12 @@ local function SetDarkTone(v)
     M.ControlSchema.Companion(g, "darkBarTone", custom, nil)
     ApplyUnitframeColorWithReload()
 end
--- An explicit global choice supersedes the individual modes carried by presets and the installer: it clears every frame's own
--- mode, on the Colors page and in the editor alike. Individual frame controls can opt out again after this user action.
+-- An explicit global choice, on the Colors page and in the editor alike: the frames that show the old mode follow the new one, a
+-- frame with a mode of its own keeps it (FrameDefaultsOwn; a release brings it back). The pick ends a temporary projection.
 local function SetGlobalBarMode(mode)
     local db = DB()
     local g = db.general
+    M.FrameDefaultsOwn.Follow("general.barMode")
     local forget = M.ControlSchema.ForgetProjection
     forget(g, "enableHealthGradient")
     forget(g, "barMode")
@@ -132,11 +133,11 @@ local function SetGlobalBarMode(mode)
     g.darkMode = (mode == "dark")
     g.useClassColors = (mode == "class")
     for unit in pairs(M.UNIT_KEYS) do
-        local conf = db[unit]
-        if conf then
-            forget(conf, "healthColorMode")
-            conf.healthColorMode = nil
-        end
+        if db[unit] then forget(db[unit], "healthColorMode") end
+    end
+    for _, entry in ipairs(M.GroupSpecs.SCOPE_VALUES) do
+        local conf = db["gf_" .. entry.value]
+        if conf then forget(conf, "gfBarMode") end
     end
     ApplyUnitframeColorWithReload()
     M.RequestRefresh(nil, "colors-bar-mode")
@@ -260,22 +261,6 @@ for i, card in ipairs(BAR_MODE_CARDS) do BAR_MODE_VALUES[i] = { value = card.mod
 local BAR_MODE = { path = "appearance.bar_mode", kind = "segment", label = "Bar mode", scope = "colors", domain = "unitColors",
     reapplySelection = true, wholeProfile = true, values = BAR_MODE_VALUES, dependents = true, get = CurrentBarMode,
     set = SetGlobalBarMode }
--- This global choice also clears local modes when re-selecting the same
--- option. Keep the stable schema and search label, warn on the row only.
-function BAR_MODE.currentLabel()
-    local db = DB()
-    for unit in pairs(M.UNIT_KEYS) do
-        local own = db[unit] and db[unit].healthColorMode
-        if type(own) == "string" then
-            local mode = own:lower()
-            if mode == "class" or mode == "gradient" or mode == "dark" or mode == "unified"
-                or mode == "healthclassic" or mode == "classred" then
-                return "Bar mode (resets per-unit modes)"
-            end
-        end
-    end
-    return BAR_MODE.label
-end
 -- A bar mode color under the general prefix R / G / B (and A when the picker sends one), applied with the frame reload.
 local function ModeColor(label, prefix, default)
     local dr, dg, db = default[1], default[2], default[3]
@@ -312,18 +297,26 @@ local function KeyRow(def)
     def.write = { call = AP.SetValue, source = def.source, args = { def.apply } }
     return def
 end
+local BAR_MODE_SETTING = { savedKey = "general.barMode" }
 local function SetHealthGradientSwitch(value)
     local on = value == true
     local db, seed = DB(), M.ControlSchema.Companion
     local general = db.general
     local _, temporary = M.ControlSchema.OriginalValue(general, "barMode")
     if temporary or CurrentBarMode() ~= "gradient" then
+        -- The frames that follow the bar mode take Gradient with it (and their mode back on Off); an own mode stays.
+        local own = {}
+        for _, frame in ipairs(M.FrameDefaultsOwn.Frames(BAR_MODE_SETTING)) do own[frame.scope] = true end
         seed(general, "enableHealthGradient", on, true)
         seed(general, "barMode", on, "gradient")
         seed(general, "darkMode", on, false)
         seed(general, "useClassColors", on, false)
         for unit in pairs(M.UNIT_KEYS) do
-            if db[unit] then seed(db[unit], "healthColorMode", on, nil) end
+            if db[unit] and not own[unit] then seed(db[unit], "healthColorMode", on, nil) end
+        end
+        for _, entry in ipairs(M.GroupSpecs.SCOPE_VALUES) do
+            local conf = db["gf_" .. entry.value]
+            if conf and not own[entry.value] then seed(conf, "gfBarMode", on, nil) end
         end
     else
         general.enableHealthGradient = M.ControlSchema.ProjectedValue(general, "enableHealthGradient", not on, on,

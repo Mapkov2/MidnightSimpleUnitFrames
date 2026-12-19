@@ -31,12 +31,33 @@ local function AddRounding(part, index, decimals)
     table.insert(part.settings, index, row)
 end
 
-local SHARED_LINKS = {
-    Auras = {
-        STYLING_SKINS,
-        { "menu2.auras3_custom.auras.moved-page.open.gf-auras", "auras3_custom", "Group Frames", "gf_auras" },
-    },
-}
+-- The Group Frames link (gf_auras) is gone: it wrote nothing, and Group Frames are in the frame list (AF-B1, PLAN-B.md:76).
+local SHARED_LINKS = { Auras = { STYLING_SKINS } }
+-- Blizzard's own buff and debuff frames and the weapon enchants are the player's: Player > Buffs / Debuffs, Set up (the same rows
+-- All frames listed before its steps; EditorRoutes sends their search results there).
+local STYLE, HIDE = "auras.style.appearance.native-flow.weapon-enchants", "auras.style.appearance.blizzard-aura-frames.hide-"
+local function BlizzardFrame(what, saved, label)
+    local control = "menu2.auras3_styling." .. HIDE .. what
+    return { key = control, control = control, page = "auras3_styling", kind = "toggle", savedKey = saved, label = label,
+        group = "shown", detailGroup = "Blizzard frames", section = "aura_style_appearance_debuff_blizzard_aura_frames",
+        scalarReset = true, factoryValue = false,
+        aliases = { "menu2.auras3_buffs." .. HIDE .. what, "menu2.auras3_debuffs." .. HIDE .. what } }
+end
+function Aura.AddBlizzardFrames(parts)
+    for _, part in ipairs(parts) do
+        local rows = part.settings
+        if part.key == "Buffs" then
+            local control = "menu2.auras3_styling." .. STYLE
+            rows[#rows + 1] = { key = control .. "\031auraStyleContainer\031buff", control = control, page = "auras3_styling",
+                kind = "toggle", savedKey = "auras3.shared.showWeaponEnchants", label = "Weapon Enchants on Player", plainLabel = true,
+                group = "shown", detailGroup = "Blizzard frames", section = "aura_style_appearance_buff_native_flow", scalarReset = true,
+                prepareKind = "auraStyleContainer", prepareValue = "buff", aliases = { "menu2.auras3_buffs." .. STYLE } }
+            rows[#rows + 1] = BlizzardFrame("buffs", "auras3.shared.hideBlizzardBuffFrame", "Hide Blizzard Buff Frame")
+        elseif part.key == "Debuffs" then
+            rows[#rows + 1] = BlizzardFrame("debuffs", "auras3.shared.hideBlizzardDebuffFrame", "Hide Blizzard Debuff Frame")
+        end
+    end
+end
 -- Where the Global Aura Appearance button of each aura workspace part leads: the single global Auras part on Frame Defaults.
 local WORKSPACE_APPEARANCE = {
     Buffs = { "Auras", "buff" }, Debuffs = { "Auras", "debuff" }, Externals = { "Auras", "buff" },
@@ -162,7 +183,7 @@ function Aura.ArrangeAppearance(parts)
         aurasPart.settings[#aurasPart.settings + 1] = style
     end
     if MSUF.Client.IsRetail then AddRounding(aurasPart, #aurasPart.settings + 1) end
-    -- 4. Keep Blizzard Buff/Debuff frame visibility toggles under the single Auras part.
+    -- 4. Any other row of a legacy part stays under the single Auras part (Blizzard's frames are Player's: AddBlizzardFrames).
     for _, row in ipairs(extraRows) do
         row.detailGroup = "Blizzard frames"
         aurasPart.settings[#aurasPart.settings + 1] = row

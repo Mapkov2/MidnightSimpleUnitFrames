@@ -126,7 +126,7 @@ for _, suffix in ipairs({ "castbar.text.color.reset", "status.text.color.reset",
 end
 if flavor == "Mainline" and locale == "enUS" then
     for _, target in ipairs({ { "player add custom buff", "player", "Aura lists" },
-        { "anchor to cooldown manager", "all frames", "Whole frame" } }) do
+        { "anchor to cooldown manager", "player", "Anchor" } }) do
         Ready()
         local result = assert(api.SearchPages(target[1])[1], target[1])
         local opened, anchored, exact = api.OpenSearchTarget(result.key, target[1], result.label, nil, result.route, result.exactTarget)

@@ -8,7 +8,8 @@ local mw = World.Open(root, client, { clientScriptBindings = true, nativeButtonL
 local M, core, env = mw.M, mw.core, mw.env
 local db = M.EnsureDB()
 local function settle() mw:RunTimers(20000) end
-local scope = "all frames"
+-- The global anchor moved from All frames to every unit frame's Whole frame > Position (AF-B1); the player page shows it.
+local scope = "player"
 local ui = Rows.Open(mw, scope, "Whole frame")
 local align, origin = "general.cooldownAnchorPosition", "general.cooldownAnchorLayoutY"
 local function available(key)
@@ -44,8 +45,13 @@ ui:RefreshSelection()
 assert(not available(align) and not available(origin))
 follow()
 assert(g.anchorToCooldown and available(align), "turning on the global anchor offered no alignment")
-assert(not available(origin) and g.cooldownAnchorLayoutY == nil, "opening defaults changed a legacy layout")
-assert(ui.allButton:IsShown() and ui.basicButton:IsShown(), "layout details must stay in Customize")
+assert(not available(origin) and g.cooldownAnchorLayoutY == nil, "opening the frame page changed a legacy layout")
+do
+    local part, row = Rows.Find(ui, align)
+    local section = M.UnitEditorHomes.SectionOf(ui.homes, part, row)
+    assert(section and section.home.key == "Whole frame" and section.name == "Position", "the alignment left Whole frame > Position")
+    assert(not ui.basicButton:IsShown() and not ui.allButton:IsShown(), "a frame page shows a Basics/Customize tab again")
+end
 choose("CENTER")
 assert(g.cooldownAnchorLayoutY == -180 and g.cooldownAnchorLayoutPlayerY == 0 and g.cooldownAnchorLayoutTargetY == 0)
 assert(M.Undo() and not g.cooldownAnchorPosition and not g.cooldownAnchorLayoutY, "undo left a generated origin")

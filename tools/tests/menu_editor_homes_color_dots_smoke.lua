@@ -124,40 +124,26 @@ local function CheckEditor(ui, scopes)
     end
 end
 
+-- All frames is ten steps (homes, AF-B1): checked as a frame's homes are, and a color's search result ends on the same dots.
 local function CheckDefaults()
     local ui = assert(M.EditorPilot.Open("all frames"))
-    ui.body:SetSize(1250, 540)
-    ui.inspectorPanel:SetSize(380, 60000)
-    ui:Layout()
     local start = totals.reached
+    CheckEditor(ui, { "all frames" })
+    local searched = 0
     for _, part in ipairs(ui.parts) do
-        if not part.utility then
-            local where = client .. " All frames > " .. part.key
-            for _, mode in ipairs({ "basics", "all" }) do
-                assert(ui:SelectPart(part.key, true, nil, mode))
-                mw:RunTimers()
-                World.OpenSections(ui)
-                CheckView(ui, where)
-            end
-            for _, s in ipairs(part.settings or {}) do
-                if W.IsDetailColor(s) and not s.editorTwin and ui.mod.adapter.IsAvailable(s, ui.scope) then
-                    local name = where .. " > " .. s.label
-                    flashed, picked = nil, nil
-                    assert(ui:Reveal(ui.scope, part.key, s), name .. ": no reveal")
-                    local dots = assert(ui.headerPalette, name .. ": no header dots")
-                    assert(dots:GetParent() == ui.inspector and dots:IsVisible() and flashed == dots and not picked, name .. ": wrong jump")
-                    CheckView(ui, name)
-                    if s.page == "opt_colors" then
-                        flashed, picked = nil, nil
-                        local exact = { controlId = s.control, editorScope = ui.scope, settingKey = s.savedKey }
-                        assert(M.EditorPilot.RevealResult(s.page, exact) and flashed == ui.headerPalette and not picked, name .. ": search missed dots")
-                    end
-                    totals.reached = totals.reached + 1
-                end
+        for _, s in ipairs(part.settings or {}) do
+            if s.page == "opt_colors" and W.IsDetailColor(s) and not s.editorTwin and ui.mod.adapter.IsAvailable(s, ui.scope) then
+                local name = client .. " All frames > " .. part.key .. " > " .. s.label
+                flashed, picked = nil, nil
+                local exact = { controlId = s.control, editorScope = ui.scope, settingKey = s.savedKey }
+                assert(M.EditorPilot.RevealResult(s.page, exact), name .. ": no search result")
+                local dots = ui.colorDots and ui.colorDots[s]
+                assert(dots and dots:IsVisible() and flashed == dots and not picked, name .. ": search missed dots")
+                searched = searched + 1
             end
         end
     end
-    assert(totals.reached > start, "no All frames colors checked")
+    assert(totals.reached > start and searched > 0, "no All frames colors checked")
 end
 
 local function CheckSkins()

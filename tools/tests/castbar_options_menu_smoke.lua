@@ -659,6 +659,9 @@ local function CheckEditorDetails()
     assert(not core.TimerBars.IsPreview(), "opening a timer started live on-screen previews")
     if M.SupportsFrameScope("focus") then
         assert(M.EditorPilot.RevealResult("opt_castbar", { controlId = "menu2.opt.castbar.global.focus.kick.preview" }))
+        -- The Focus interrupt tracker's preview is a button of its settings, on Focus > Castbar (AF-B1).
+        ui = M.cache.uf_editor.editorUI
+        assert(M.activeKey == "uf_editor" and ui.scope == "focus" and ui.inspectedKey == "Focus kick", "the focus-kick preview is not on Focus")
         local wasEnabled = g.enableFocusKickIcon
         g.enableFocusKickIcon = true
         ui:RefreshSelection()

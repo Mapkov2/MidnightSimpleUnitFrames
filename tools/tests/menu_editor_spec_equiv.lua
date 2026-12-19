@@ -210,6 +210,11 @@ local function Describe(widget, holder, reason)
     -- The greyed row's "Needs:" line: a spec row must carry the page's disabled reason (decl.reason).
     out.needs = holder.needsLine and holder.needsLine:IsShown() and holder.needsLine.needs or nil
     out.needsKey = out.needs and holder.needsLine.goal and holder.needsLine.goal.key
+    -- The same line on an enabled row can be its All frames note instead (FrameDefaults.Origin); CheckDescribed holds it to Origin.
+    local goal = out.needs and holder.needsLine.goal
+    if goal and goal.scope == "all frames" and (out.needs:find("^All frames") or out.needs:find("^Custom %- All frames")) then
+        out.origin, out.originKey, out.needs, out.needsKey = out.needs, out.needsKey, nil, nil
+    end
     -- The hover reason of a greyed row, the frame's included (a turned-off frame answers its own reason alone).
     out.reason = reason
     local title = widget._msuf2Title or widget._msuf2Label
@@ -1333,6 +1338,11 @@ local function CheckDescribed(setting, out, hiddenByShape, state)
     end
     assert(out.applied == nil or out.applied == out.enabled, "the row's gate and its widget disagree: " .. id .. " " .. Canon(out))
     assert(out.needs == nil or out.enabled == false, "a row with a Needs line is not greyed: " .. id)
+    if out.origin then
+        local note, goal = M.FrameDefaults.Origin(setting)
+        assert(out.enabled ~= false and out.origin == note and goal and out.originKey == goal.key,
+            "an All frames note that is not the row's Origin: " .. id .. " " .. Canon(out))
+    end
     CheckGroupButton(setting, out)
     CheckNeeds(out, setting)
     CheckInlineList(setting, out)

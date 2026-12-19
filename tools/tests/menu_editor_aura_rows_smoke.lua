@@ -252,20 +252,31 @@ end
 -- A write keeps the tables of the read copy (a drag writes on every tick, and a new deep copy each time was about 100 KB of garbage
 -- per tick). The rows then read from the rewritten copy what they read from a new one, and no read reaches the saved profile.
 -- The whole copy is compared as well: a row answers with its own default where the copy lost a seeded one.
+-- Player answers for the rows that left All frames (Blizzard's buff and debuff frames, weapon enchants: AF-B1), counted with them.
+local moved, allFrames = M.EditorRoutes.MovedFromAllFrames, 0
 local function Reads()
     local out = {}
-    for _, scope in ipairs({ "all frames", "target" }) do
-        ui = assert(M.EditorPilot.Open(scope))
+    for _, scope in ipairs({ "all frames", "player", "target" }) do
+        -- Player's parts are read without opening its page (the page itself is no aura read).
+        local parts = scope == "player" and M.EditorShell.Module("unitframes").adapter.Parts(scope)
+        if not parts then
+            ui = assert(M.EditorPilot.Open(scope))
+            parts = ui.parts
+        end
         local first = #out
-        for _, part in ipairs(ui.parts) do
+        for _, part in ipairs(parts) do
             for _, row in ipairs(part.settings) do
                 local aura = row.prepareKind == "unitAuraWorkspace" or row.prepareKind == "auraStyleContainer" or row.page == "auras3_styling"
-                local access = aura and Aura.IsAvailable(row) and Specs.RowAccess(row, scope)
+                local access = aura and (scope ~= "player" or moved[row.control]) and Aura.IsAvailable(row) and Specs.RowAccess(row, scope)
                 if access then out[#out + 1] = scope .. " " .. row.key .. " = " .. Snapshot({ access.get() }) end
             end
         end
-        local minRows = scope == "all frames" and 10 or 20
-        assert(#out - first >= minRows, "only " .. #out - first .. " aura rows answer in " .. scope)
+        if scope == "all frames" then allFrames = #out - first
+        elseif scope == "player" then
+            assert(allFrames + #out - first >= 10, "only " .. allFrames + #out - first .. " aura rows answer in all frames and moved to player")
+        else
+            assert(#out - first >= 20, "only " .. #out - first .. " aura rows answer in " .. scope)
+        end
     end
     return table.concat(out, "\n"), Snapshot(assert(Aura.Snapshot(), "no read copy after a read"))
 end

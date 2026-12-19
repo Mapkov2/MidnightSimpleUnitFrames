@@ -1,5 +1,6 @@
 -- Explicit global color choices must also reach profiles with per-frame modes. The Colors page and the editor's All frames
--- Bar mode row run one write (owner 2026-12-08): both clear every frame's own mode, and one Undo restores them.
+-- Bar mode row run one write (owner 2026-12-18, replacing the 2026-12-08 clear): the frames that show the old mode follow the
+-- new one, a frame with a mode of its own keeps it, and one Undo restores them.
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
@@ -58,7 +59,11 @@ local function Click(mode, control)
     Check(control():GetValue() == mode, "mode selection was not refreshed")
 end
 local unitKeys = { "player", "target", "targettarget", "focustarget", "focus", "pet", "pettarget", "boss", "arena" }
+-- The frames this client has: a pick reaches those; a saved mode of a frame it lacks stays as saved.
+local clientUnits, seeded = {}, nil
+for _, tab in ipairs(M.EditorShell.Module("unitframes").adapter.ScopeTabs()) do clientUnits[tab.value] = true end
 local function Seed(global, override)
+    seeded = override
     local db = M.EnsureDB()
     db.general.barMode, db.general.darkMode, db.general.useClassColors = global, global == "dark", global == "class"
     for _, key in ipairs(unitKeys) do
@@ -75,16 +80,30 @@ local function Seed(global, override)
     config.Refresh()
     return db
 end
-local function Inherits(mode)
+-- After a pick of mode: every frame inherits it but those in own (key -> the mode it keeps); the client's groups keep their
+-- seeded Gradient unless groupsFollow (the old global mode was Gradient too).
+local clientGroups = {}
+for _, entry in ipairs(M.GroupSpecs.SCOPE_VALUES) do clientGroups["gf_" .. entry.value] = true end
+local function Inherits(mode, own, groupsFollow)
+    own = own or {}
     local db = M.EnsureDB()
     for _, key in ipairs(unitKeys) do
-        Check(db[key].healthColorMode == nil, key .. " still masks global " .. mode)
+        if clientUnits[key] then
+            Check(db[key].healthColorMode == own[key], key .. (own[key] and " lost its own mode " .. own[key] or " still masks global " .. mode))
+        else
+            Check(db[key].healthColorMode == seeded, key .. ", a frame " .. flavor .. " lacks, lost its saved mode")
+        end
         Check(db[key].portraitBorderColorR == 0.173, key .. " lost custom color channels")
     end
     for _, key in ipairs({ "gf_party", "gf_raid", "gf_mythicraid" }) do
-        Check(db[key].gfBarMode == "gradient", key .. " settings changed")
+        if groupsFollow and clientGroups[key] then
+            Check(db[key].gfBarMode == nil, key .. " showed the old mode Gradient but did not follow the pick")
+        else
+            Check(db[key].gfBarMode == "gradient", key .. " settings changed")
+        end
     end
-    Check(config.GetSpec("player").health.mode:lower() == mode, "runtime player still uses an old mode")
+    local player = own.player and own.player:lower() or mode
+    Check(config.GetSpec("player").health.mode:lower() == player, "runtime player does not use " .. player)
 end
 -- The saved mode keys one pick moves: the global three and every frame's own mode.
 local function Modes()
@@ -104,15 +123,21 @@ Settle()
 local function Exercise(name, control)
     surface = name
     for _, mode in ipairs({ "dark", "class", "unified", "gradient" }) do
-        Seed(mode == "dark" and "class" or "dark", mode == "class" and "DARK" or "CLASS")
+        -- Every frame shows the old mode (in the runtime's other spelling): all follow the pick.
+        local old = mode == "dark" and "class" or "dark"
+        Seed(old, old:upper())
         Click(mode, control)
         Inherits(mode)
-        Seed(mode, mode == "class" and "DARK" or "CLASS")
+        -- A re-selection with a mode of each frame's own: they keep it.
+        local own = mode == "class" and "DARK" or "CLASS"
+        Seed(mode, own)
         Click(mode, control)
-        Inherits(mode)
+        local kept = {}
+        for _, key in ipairs(unitKeys) do kept[key] = own end
+        Inherits(mode, kept, mode == "gradient")
     end
     -- One history step restores the exact mixed per-frame choice, and redo fans
-    -- out again. Per-frame editing remains valid until another global choice.
+    -- out again. A frame's own mode survives the pick; one that showed the old mode follows.
     local db = Seed("class", "CLASS")
     db.target.healthColorMode = "GRADIENT"
     M.SyncExternalHistoryState()
@@ -128,15 +153,15 @@ local function Exercise(name, control)
     Check(M.Redo(), "global mode change was not redoable")
     Settle()
     config.Refresh()
-    Inherits("dark")
-    SameModes(picked, "redo did not clear the frames again")
+    Inherits("dark", { target = "GRADIENT" })
+    SameModes(picked, "redo did not make the following frames follow again")
     db = M.EnsureDB()
     db.player.healthColorMode = "CLASS"
     config.Refresh()
     Check(config.GetSpec("player").health.mode == "class", "individual override no longer works")
     M.SyncExternalHistoryState()
     Click("dark", control)
-    Inherits("dark")
+    Inherits("dark", { player = "CLASS", target = "GRADIENT" })
 end
 Exercise("page", PageModeControl)
 Exercise("editor", EditorModeControl)

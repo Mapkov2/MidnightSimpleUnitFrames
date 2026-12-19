@@ -423,7 +423,7 @@ do
         end
         error("no shared editor setting " .. id)
     end
-    local cd = Access("Cooldown text", "cooldownDecimalSeconds")
+    Access("Cooldown text", "cooldownDecimalSeconds")
     local function Buff(unit) return db.auras3.perUnit[unit].layoutShared end
     local exceptionUnit = M.SupportsFrameScope("focus") and "focus" or "target"
     local function CheckValues(baseline, exception)
@@ -446,12 +446,26 @@ do
     local renderer = db.gf_party.auras.renderer
     local before = M.EditorShell.Module("unitframes").scope
     M.SyncExternalHistoryState()
-    cd.write(6)
-    cd.write(0)
+    -- The crossing is one slider drag (one step) through the exceptions' value 6. Two separate edits are two steps: the
+    -- second releases a frame that the first brought to the All frames value (menu_all_frames_own_smoke "edit").
+    local cdRow
+    for _, row in ipairs(defaults.partByKey["Cooldown text"].settings) do
+        if row.id == "cooldownDecimalSeconds" then cdRow = row end
+    end
+    assert(defaults:Reveal("all frames", "Cooldown text", cdRow))
+    mw:RunTimers()
+    local slider = assert(defaults.unitEditorWidgets[cdRow.key], "no shared decimal slider")
+    local steps = #M.historyUndo
+    World.FireScript(slider, "OnMouseDown", "LeftButton")
+    World.FireScript(slider, "OnValueChanged", 6)
+    World.FireScript(slider, "OnValueChanged", 0)
+    World.FireScript(slider, "OnMouseUp", "LeftButton")
+    mw:RunTimers()
+    assert(#M.historyUndo == steps + 1, "the shared decimal drag is not one step")
     CheckValues(0, 6)
     assert(db.gf_party.auras.renderer == renderer and before == M.EditorShell.Module("unitframes").scope)
     assert(M.Undo())
-    CheckValues(6, 6)
+    CheckValues(3, 6)
     assert(M.Redo())
     CheckValues(0, 6)
     local found = assert(M.EditorPilot.RevealResult("frame_defaults", {
@@ -597,20 +611,44 @@ do
     portrait.set(true)
     assert(db.target.portraitMode == "RIGHT" and db.gf_party.portraitMode == "RIGHT")
     M.Widgets.OpenDropdown, M.ShowPrompt = open, prompt
-    assert(defaults:SelectPart("Status icons", true, nil, "all"))
-    assert(defaults.disclosure and defaults.disclosure:IsShown())
-    World.FireScript(defaults.disclosure, "OnClick", "LeftButton")
-    World.FireScript(defaults.disclosure, "OnClick", "LeftButton")
-    for key, id in pairs({ ["HP Text"] = "showHP", ["Power Text"] = "showPowerText", Name = "showName",
-        Portrait = "portraitMode", ["Cooldown text"] = "showCooldownText" }) do
-        assert(defaults:SelectPart(key, true, nil, "basics"))
-        assert(#defaults.entries == 1 and defaults.entries[1].setting.id == id, key .. " should show just the switch")
-        assert(defaults.allButton:IsShown() and defaults.allButton._msuf2Label:GetText() == M.Tr("Customize"))
-        assert(not defaults.moreButton or not defaults.moreButton:IsShown(), "duplicate full list link")
-        World.FireScript(defaults.allButton, "OnClick", "LeftButton")
-        assert(defaults.inspectorMode == "all" and #defaults.entries > 1, key .. " Customize failed")
-        World.FireScript(defaults.basicButton, "OnClick", "LeftButton")
-        assert(defaults.inspectorMode == "basics" and #defaults.entries == 1)
+    -- All frames' steps fold as a frame's homes do: no Open all button, a Shift-click on a heading folds or opens every section.
+    assert(defaults:SelectPart("Status icons", true, nil, "all") and defaults.homeKey == "Status icons")
+    assert(not (defaults.disclosure and defaults.disclosure:IsShown()), "All frames kept the parts view's Open all button")
+    local function ShiftClick()
+        local heading
+        for _, entry in ipairs(defaults.entries) do
+            if entry.disclosure and not heading then heading = defaults.currentRows.disclosures[entry.heading] end
+        end
+        mw.env.IsShiftKeyDown = function() return true end
+        World.FireScript(assert(heading, "the Status icons step has no section to fold"), "OnClick", "LeftButton")
+        mw.env.IsShiftKeyDown = function() return false end
+        mw:RunTimers()
+    end
+    -- Every section ends in one state, the other one after the next Shift-click.
+    local function AllExpanded(want)
+        local count = 0
+        for _, entry in ipairs(defaults.entries) do
+            if entry.disclosure then
+                if want == nil then want = entry.expanded and true or false end
+                assert((entry.expanded and true or false) == want, "Shift-click left " .. tostring(entry.heading) .. (want and " folded" or " open"))
+                count = count + 1
+            end
+        end
+        assert(count > 1, "the Status icons step lists " .. count .. " sections")
+        return want
+    end
+    ShiftClick()
+    local first = AllExpanded()
+    ShiftClick()
+    AllExpanded(not first)
+    -- The Basics/Customize tabs are gone (AF-B1): the switch each part's Basics showed alone is shown in its step.
+    for key, want in pairs({ ["HP Text"] = { "showHP", "Texts" }, ["Power Text"] = { "showPowerText", "Texts" },
+        Name = { "showName", "Texts" }, Portrait = { "portraitMode", "Portrait" }, ["Cooldown text"] = { "showCooldownText", "Aura icons" } }) do
+        local field
+        for _, s in ipairs(defaults.partByKey[key].settings) do if s.id == want[1] then field = s end end
+        assert(field and defaults:Reveal("all frames", key, field), key .. " lost its switch")
+        local widget = defaults.unitEditorWidgets[field.key]
+        assert(widget and widget:IsVisible() and defaults.homeKey == want[2], key .. "'s switch is not shown in the " .. want[2] .. " step")
     end
     if M.SupportsFrameScope("boss") then
         local boss = assert(M.EditorPilot.Open("boss"))
@@ -622,6 +660,8 @@ do
         Buff("boss1").buffCooldownDecimalSeconds = 7
         Buff("boss2").buffCooldownDecimalSeconds = 6
         Buff("boss3").buffCooldownDecimalSeconds = 7
+        -- A raw write is announced as real writers do (the own values read it through the write stamp).
+        M.ApplyService.NoteWrite()
         local actions = assert(M.FrameDefaults.LocalAction(boss, buffs))
         local rejoined
         M.Widgets.OpenDropdown = function(_, choices, _, choose)

@@ -1,0 +1,440 @@
+# All frames, its ten steps: step, section, part, saved key, control, clients (numbers of the clients line).
+# Made from the checked step list; menu_all_frames_steps_smoke checks the page against it.
+clients	Mainline Forever Mists TBC Vanilla
+Absorbs and effects	Absorbs	Absorb and heal prediction	general.absorbAnchorMode	menu2.opt.bars.global.absorb.positive.anchor	1 2 3 4 5
+Absorbs and effects	Absorbs	Absorb and heal prediction	general.absorbBarHeight	menu2.opt.bars.global.absorb.positive.height	1 2 3 4 5
+Absorbs and effects	Absorbs	Absorb and heal prediction	general.fullHealthAbsorbStripe	menu2.opt.bars.global.absorb.positive.full.health.stripe	1 2 3 4 5
+Absorbs and effects	Heal prediction	Absorb and heal prediction	general.healPredAllHealers	menu2.opt.bars.global.absorb.heal.prediction.all.healers	1 2 3 4 5
+Absorbs and effects	Absorbs	Absorb and heal prediction	general.absorbBarOpacity	menu2.opt.bars.global.absorb.positive.opacity	1 2 3 4 5
+Absorbs and effects	Absorbs	Absorb and heal prediction	general.overAbsorbOverlay	menu2.opt.bars.global.absorb.positive.over.absorb	1 2 3 4 5
+Absorbs and effects	Absorbs	Absorb and heal prediction	general.absorbTextMode	menu2.opt.bars.global.absorb.positive.enabled	1 2 3 4 5
+Absorbs and effects	Absorbs	Absorb and heal prediction	general.absorbBarTexture	menu2.opt.bars.global.absorb.positive.texture	1 2 3 4 5
+Absorbs and effects	Absorbs	Absorb and heal prediction	general.absorbBarOffsetY	menu2.opt.bars.global.absorb.positive.offset.y	1 2 3 4 5
+Absorbs and effects	Heal absorbs	Absorb and heal prediction	general.healAbsorbAnchorMode	menu2.opt.bars.global.absorb.negative.anchor	1 2 3 4 5
+Absorbs and effects	Heal absorbs	Absorb and heal prediction	general.healAbsorbBarHeight	menu2.opt.bars.global.absorb.negative.height	1 2 3 4 5
+Absorbs and effects	Heal absorbs	Absorb and heal prediction	general.healAbsorbBarOpacity	menu2.opt.bars.global.absorb.negative.opacity	1 2 3 4 5
+Absorbs and effects	Heal absorbs	Absorb and heal prediction	general.healAbsorbEnabled	menu2.opt.bars.global.absorb.negative.enabled	1 2 3 4 5
+Absorbs and effects	Heal absorbs	Absorb and heal prediction	general.healAbsorbBarTexture	menu2.opt.bars.global.absorb.negative.texture	1 2 3 4 5
+Absorbs and effects	Heal absorbs	Absorb and heal prediction	general.healAbsorbBarOffsetY	menu2.opt.bars.global.absorb.negative.offset.y	1 2 3 4 5
+Absorbs and effects	Heal prediction	Absorb and heal prediction	general.healPredAnchorMode	menu2.opt.bars.global.absorb.heal.prediction.anchor	1 2 3 4 5
+Absorbs and effects	Heal prediction	Absorb and heal prediction	general.healPredictionBarHeight	menu2.opt.bars.global.absorb.heal.prediction.height	1 2 3 4 5
+Absorbs and effects	Heal prediction	Absorb and heal prediction	general.healPredictionBarOpacity	menu2.opt.bars.global.absorb.heal.prediction.opacity	1 2 3 4 5
+Absorbs and effects	Heal prediction	Absorb and heal prediction	general.healPredEnabled	menu2.opt.bars.global.absorb.heal.prediction.enabled	1 2 3 4 5
+Absorbs and effects	Heal prediction	Absorb and heal prediction	general.healPredictionBarTexture	menu2.opt.bars.global.absorb.heal.prediction.texture	1 2 3 4 5
+Absorbs and effects	Heal prediction	Absorb and heal prediction	general.healPredictionBarOffsetY	menu2.opt.bars.global.absorb.heal.prediction.offset.y	1 2 3 4 5
+Aura icons	Cooldown colors	Auras	general.aurasCooldownTextSafeColor	menu2.opt.colors.advanced.auras.reset	1 2 3 4 5
+Aura icons	Cooldown colors	Auras	general.aurasCooldownTextSafeColor	menu2.opt.colors.advanced.auras.color.auras.cooldown.text.safe.color	1 2 3 4 5
+Aura icons	Cooldown colors	Auras	general.aurasCooldownTextUrgentColor	menu2.opt.colors.advanced.auras.color.auras.cooldown.text.urgent.color	1 2 3 4 5
+Aura icons	Cooldown colors	Auras	general.aurasCooldownTextWarningColor	menu2.opt.colors.advanced.auras.color.auras.cooldown.text.warning.color	1 2 3 4 5
+Aura icons	Cooldown colors	Auras	general.aurasCooldownTextUseBuckets	menu2.opt.colors.advanced.auras.cooldown.color.by.time	1 2 3 4 5
+Aura icons	Cooldown colors	Auras	general.aurasCooldownTextSafeSeconds	menu2.opt.colors.advanced.auras.cooldown.safe.seconds	1 2 3 4 5
+Aura icons	Cooldown colors	Auras	general.aurasCooldownTextUrgentSeconds	menu2.opt.colors.advanced.auras.cooldown.urgent.seconds	1 2 3 4 5
+Aura icons	Cooldown colors	Auras	general.aurasCooldownTextWarningSeconds	menu2.opt.colors.advanced.auras.cooldown.warning.seconds	1 2 3 4 5
+Aura icons	Icon look	Auras	auras3.shared.iconSkinDefault.styleSkin	menu2.auras3_styling.auras.style.appearance.icon-skin.default	1 2 3 4 5
+Aura icons	Icon look	Auras	auras3.shared.appearanceIconShapes.buff	menu2.auras3_styling.auras.style.lane.buff.auras3-icon-shape	1 2 3 4 5
+Aura icons	Icon look	Auras	auras3.shared.appearanceIconStyles.buff.styleBorderEnabled	menu2.auras3_styling.auras.style.appearance.icon-style.styleborderenabled	1 2 3 4 5
+Aura icons	Icon look	Auras	auras3.shared.appearanceIconStyles.buff.styleShadowEnabled	menu2.auras3_styling.auras.style.appearance.icon-style.styleshadowenabled	1 2 3 4 5
+Aura icons	Border and shadow	Auras	auras3.shared.appearanceIconStyles.buff.styleBorderStyle	menu2.auras3_styling.auras.style.appearance.icon-style.border-style	1 2 3 4 5
+Aura icons	Border and shadow	Auras	auras3.shared.appearanceIconStyles.buff.styleBorderThickness	menu2.auras3_styling.auras.style.appearance.icon-style.styleborderthickness	1 2 3 4 5
+Aura icons	Border and shadow	Auras	auras3.shared.appearanceIconStyles.buff.styleBorderColor	menu2.auras3_styling.auras.style.appearance.icon-style.stylebordercolor-alpha	1 2 3 4 5
+Aura icons	Border and shadow	Auras	auras3.shared.appearanceIconStyles.buff.styleShadowColor	menu2.auras3_styling.auras.style.appearance.icon-style.styleshadowcolor-alpha	1 2 3 4 5
+Aura icons	Border and shadow	Auras	auras3.shared.appearanceIconStyles.buff.styleShadowSize	menu2.auras3_styling.auras.style.appearance.icon-style.styleshadowsize	1 2 3 4 5
+Aura icons	Icon look	Auras	menu.auraLinks	menu2.auras3_styling.auras.style.appearance.icon-skin.open	1 2 3 4 5
+Aura icons	Size and stacks	Auras	general.frameDefaults.groupIconSize	menu2.frame.defaults.shared.group.icon.size	1 2 3 4 5
+Aura icons	Size and stacks	Auras	general.frameDefaults.showStackCount	menu2.frame.defaults.shared.show.stack.count	1 2 3 4 5
+Aura icons	Size and stacks	Auras	general.frameDefaults.stackTextSize	menu2.frame.defaults.shared.stack.text.size	1 2 3 4 5
+Texture	Castbar	Castbar	general.castbarTexture	menu2.opt.castbar.global.textures.castbar.texture	1 2 3 4 5
+Texture	Castbar	Castbar	general.castbarBackgroundTexture	menu2.opt.castbar.global.textures.castbar.background.texture	1 2 3 4 5
+Castbar	Filters	Castbar	general.castbarHideLongCasts	menu2.opt.castbar.global.filters.castbar.hide.long.casts	1 2 3 4 5
+Castbar	Filters	Castbar	general.castbarHideTradeSkills	menu2.opt.castbar.global.filters.castbar.hide.trade.skills	1 2 3 4 5
+Castbar	Filters	Castbar	general.castbarShowPushback	menu2.opt.castbar.global.filters.castbar.show.pushback	1 2 3 4 5
+Castbar	Text	Castbar	general.castbarSpellNameMaxLen	menu2.opt.castbar.global.name.shortening.castbar.spell.name.max.len	1 2 3 4 5
+Castbar	Text	Castbar	general.castbarSpellNameReservedSpace	menu2.opt.castbar.global.name.shortening.castbar.spell.name.reserved.space	1 2 3 4 5
+Castbar	Text	Castbar	general.castbarSpellNameShortening	menu2.opt.castbar.global.name.shortening.shorten	1 2 3 4 5
+Castbar	Fill and motion	Castbar	general.castbarUnifiedDirection	menu2.opt.castbar.global.behavior.castbar.unified.direction	1 2 3 4 5
+Castbar	Fill and motion	Castbar	general.castbarFillDirection	menu2.opt.castbar.global.behavior.castbar.fill.direction	1 2 3 4 5
+Castbar	Fill and motion	Castbar	general.castbarFadeEnabled	menu2.opt.castbar.global.behavior.castbar.fade.enabled	1 2 3 4 5
+Castbar	Fill and motion	Castbar	general.castbarShakeStrength	menu2.opt.castbar.global.behavior.castbar.shake.strength	1 2 3 4 5
+Castbar	Fill and motion	Castbar	general.castbarOpositeDirectionTarget	menu2.opt.castbar.global.behavior.castbar.oposite.direction.target	1 2 3 4 5
+Castbar	Look	Castbar	general.castbarArtworkEnabled	menu2.opt.castbar.global.textures.castbar.artwork.enabled	1 2 3 4 5
+Castbar	Look	Castbar	general.castbarOutlineThickness	menu2.opt.castbar.global.textures.castbar.outline.thickness	1 2 3 4 5
+Castbar	Look	Castbar	general.castbarShowGlow	menu2.opt.castbar.global.textures.castbar.show.glow	1 2 3 4 5
+Castbar	Look	Castbar	general.castbarArtworkNamePanel	menu2.opt.castbar.global.textures.castbar.artwork.name.panel	1 2 3 4 5
+Castbar	Look	Castbar	general.castbarShowSpark	menu2.opt.castbar.global.textures.castbar.show.spark	1 2 3 4 5
+Castbar	Look	Castbar	general.castbarSparkOverflow	menu2.opt.castbar.global.textures.castbar.spark.overflow	1 2 3 4 5
+Castbar	Look	Castbar	general.castbarBgA	menu2.opt.colors.advanced.general.castbar.bg	1 2 3 4 5
+Castbar	Look	Castbar	general.castbarBorderA	menu2.opt.colors.advanced.general.castbar.border	1 2 3 4 5
+Castbar	Look	Castbar	general.castbarFontB	menu2.opt.colors.advanced.api.set.castbar.text.color	1 2 3 4 5
+Castbar	Look	Castbar	general.castbarInterruptibleB	menu2.opt.colors.advanced.api.set.interruptible.cast.color	1 2 3 4 5
+Castbar	Latency	Castbar	general.castbarLatencyA	menu2.opt.colors.advanced.general.castbar.latency	1 2 3 4 5
+Castbar	Look	Castbar	general.castbarNonInterruptibleB	menu2.opt.colors.advanced.api.set.non.interruptible.cast.color	1 2 3 4 5
+Castbar	Look	Castbar	general.castbarInterruptUnavailableColor	menu2.opt.colors.advanced.castbar.reset	1 2 3 4 5
+Castbar	Text	Castbar	general.castbarSpellNameFontSize	menu2.opt.castbar.global.behavior.castbar.spell.name.font.size	1 2 3 4 5
+Castbar	Text	Castbar	general.castbarTimeFontSize	menu2.opt.castbar.global.behavior.castbar.time.font.size	1 2 3 4 5
+Castbar	Castbar	Castbar	general.frameDefaults.castHeight	menu2.frame.defaults.shared.cast.height	1 2 3 4 5
+Castbar	Castbar	Castbar	general.frameDefaults.castIcon	menu2.frame.defaults.shared.cast.icon	1 2 3 4 5
+Castbar	Castbar	Castbar	general.frameDefaults.castName	menu2.frame.defaults.shared.cast.name	1 2 3 4 5
+Castbar	Castbar	Castbar	general.frameDefaults.castTime	menu2.frame.defaults.shared.cast.time	1 2 3 4 5
+Castbar	Channel ticks	Channel ticks	general.castbarAccentLastTick	menu2.opt.castbar.global.behavior.castbar.accent.last.tick	1 2 3 4 5
+Castbar	Channel ticks	Channel ticks	general.castbarShowChannelTicks	menu2.opt.castbar.global.behavior.castbar.show.channel.ticks	1 2 3 4 5
+Border and shape	Rounded corners	Frame shape	bars.roundedCastbars	menu2.opt.bars.global.rounded.rounded.castbars	1 2 3 4 5
+Border and shape	Rounded corners	Frame shape	bars.roundedClassResources	menu2.opt.bars.global.rounded.rounded.class.resources	1 2 3 4 5
+Border and shape	Rounded corners	Frame shape	bars.roundedCornerStrength	menu2.opt.bars.global.rounded.rounded.corner.strength	1 2 3 4 5
+Border and shape	Rounded corners	Frame shape	bars.roundedGroupFrames	menu2.opt.bars.global.rounded.rounded.group.frames	1 2 3 4 5
+Border and shape	Rounded corners	Frame shape	bars.roundedMouseover	menu2.opt.bars.global.rounded.rounded.mouseover	1 2 3 4 5
+Border and shape	Rounded corners	Frame shape	bars.roundedPowerBars	menu2.opt.bars.global.rounded.rounded.power.bars	1 2 3 4 5
+Border and shape	Rounded corners	Frame shape	bars.roundedFramesEnabled	menu2.opt.bars.global.rounded.rounded.frames.enabled	1 2 3 4 5
+Border and shape	Rounded corners	Frame shape	bars.roundedUnitFrames	menu2.opt.bars.global.rounded.rounded.unit.frames	1 2 3 4 5
+Border and shape	Slanted bars	Frame shape	^[^.]+%.frameBarShape$	menu2.opt.bars.global.slanted.apply.preset	1 2 3 4 5
+Border and shape	Slanted bars	Frame shape	bars.slantedCastbars	menu2.opt.bars.global.slanted.castbars	1 2 3 4 5
+Border and shape	Slanted bars	Frame shape	bars.slantedClassResources	menu2.opt.bars.global.slanted.class.resources	1 2 3 4 5
+Border and shape	Slanted bars	Frame shape	bars.slantedBarDirection	menu2.opt.bars.global.slanted.direction	1 2 3 4 5
+Border and shape	Slanted bars	Frame shape	bars.slantedBarsEnabled	menu2.opt.bars.global.slanted.enabled	1 2 3 4 5
+Border and shape	Slanted bars	Frame shape	bars.slantedGroupFrames	menu2.opt.bars.global.slanted.groups	1 2 3 4 5
+Border and shape	Slanted bars	Frame shape	bars.slantedMouseover	menu2.opt.bars.global.slanted.mouseover	1 2 3 4 5
+Border and shape	Slanted bars	Frame shape	bars.slantedPowerBars	menu2.opt.bars.global.slanted.power	1 2 3 4 5
+Border and shape	Slanted bars	Frame shape	bars.slantedUnitFrames	menu2.opt.bars.global.slanted.units	1 2 3 4 5
+Bar color	Color	Health	general.barMode	menu2.opt.colors.advanced.appearance.bar.mode	1 2 3 4 5
+Bar color	Color	Health	general.darkBarGray	menu2.opt.colors.advanced.appearance.dark.mode.tone	1 2 3 4 5
+Bar color	Color	Health	general.unifiedBarB	menu2.opt.colors.advanced.general.unified.bar	1 2 3 4 5
+Bar color	Maximum-health loss	Health	general.tempMaxHealthBackgroundOpacity	menu2.opt.bars.global.temp.max.health.background.opacity	1 2 3 4 5
+Bar color	Maximum-health loss	Health	general.tempMaxHealthColor	menu2.opt.bars.global.temp.max.health.color	1 2 3 4 5
+Bar color	Maximum-health loss	Health	general.tempMaxHealthOpacity	menu2.opt.bars.global.temp.max.health.opacity	1 2 3 4 5
+Bar color	Maximum-health loss	Health	general.tempMaxHealthEnabled	menu2.opt.bars.global.temp.max.health.enabled	1 2 3 4 5
+Bar color	Maximum-health loss	Health	general.tempMaxHealthTexture	menu2.opt.bars.global.temp.max.health.texture	1 2 3 4 5
+Texture	Health bar	Health	arena.hlOverride	menu2.opt.bars.global.scope.overrides.reset	1 2 3 4 5
+Texture	Health bar	Health	general.barBackgroundTexture	menu2.opt.bars.global.textures.background	1 2 3 4 5
+Texture	Health bar	Health	general.barTexture	menu2.opt.bars.global.textures.foreground	1 2 3 4 5
+Bar color	Gloss	Health	general.healthGlossEnabled	menu2.opt.bars.global.gloss.health.enabled	1 2 3 4 5
+Bar color	Gloss	Health	general.healthGlossStrength	menu2.opt.bars.global.gloss.health.strength	1 2 3 4 5
+Texture	Power bar	Health	bars.powerBarBgTexture	menu2.opt.bars.global.textures.power.background	1 2 3 4 5
+Texture	Power bar	Health	bars.powerBarTexture	menu2.opt.bars.global.textures.power.foreground	1 2 3 4 5
+Bar color	Gloss	Health	general.powerGlossEnabled	menu2.opt.bars.global.gloss.power.enabled	1 2 3 4 5
+Bar color	Gloss	Health	general.powerGlossStrength	menu2.opt.bars.global.gloss.power.strength	1 2 3 4 5
+Absorbs and effects	Absorbs	Health	general.absorbBarColorA	menu2.opt.colors.advanced.api.set.absorb.overlay.color	1 2 3 4 5
+Texts	Health text	Health	general.colorHealthTextByHealth	menu2.opt.colors.advanced.font.text.mode.hp.text	1 2 3 4 5
+Absorbs and effects	Heal absorbs	Health	general.healAbsorbBarColorA	menu2.opt.colors.advanced.api.set.heal.absorb.overlay.color	1 2 3 4 5
+Absorbs and effects	Heal prediction	Health	general.healPredictionColorR	menu2.opt.colors.advanced.prediction.heal.color	1 2 3 4 5
+Texture	Health bar	Health	general.hpPowerTextSelectedKey	menu2.opt.bars.global.scope.selector	1 2 3 4 5
+Castbar	Interrupt ready	Interrupt and latency	general.kickReadyAnchor	menu2.opt.castbar.global.interrupt.ready.placement.kick.ready.anchor	1 2 3 4 5
+Castbar	Interrupt ready	Interrupt and latency	general.kickReadyAutoSize	menu2.opt.castbar.global.interrupt.ready.kick.ready.auto.size	1 2 3 4 5
+Castbar	Interrupt ready	Interrupt and latency	general.kickReadySize	menu2.opt.castbar.global.interrupt.ready.kick.ready.size	1 2 3 4 5
+Castbar	Interrupt ready	Interrupt and latency	general.kickReadyStyle	menu2.opt.castbar.global.interrupt.ready.kick.ready.style	1 2 3 4 5
+Castbar	Interrupt ready	Interrupt and latency	general.kickReadyTimeSegment	menu2.opt.castbar.global.interrupt.ready.placement.kick.ready.time.segment	1 2 3 4 5
+Castbar	Interrupt ready	Interrupt and latency	general.kickReadyTimeMarker	menu2.opt.castbar.global.interrupt.ready.placement.kick.ready.time.marker	1 2 3 4 5
+Castbar	Interrupt ready on	Interrupt and latency	general.kickReadyShowArena	menu2.opt.castbar.global.interrupt.ready.kick.ready.show.arena	1 3 4
+Castbar	Interrupt ready on	Interrupt and latency	general.kickReadyShowBoss	menu2.opt.castbar.global.interrupt.ready.kick.ready.show.boss	1 2 3
+Castbar	Interrupt ready on	Interrupt and latency	general.kickReadyShowFocus	menu2.opt.castbar.global.interrupt.ready.kick.ready.show.focus	1 2 3 4
+Castbar	Interrupt ready on	Interrupt and latency	general.kickReadyShowTarget	menu2.opt.castbar.global.interrupt.ready.kick.ready.show.target	1 2 3 4 5
+Castbar	Interrupt ready on	Interrupt and latency	general.kickReadyShowNameplates	menu2.opt.castbar.global.interrupt.ready.kick.ready.show.nameplates	1 2 3 4 5
+Castbar	Interrupt ready	Interrupt and latency	general.kickReadyOffsetX	menu2.opt.castbar.global.interrupt.ready.placement.kick.ready.offset.x	1 2 3 4 5
+Castbar	Interrupt ready	Interrupt and latency	general.kickReadyOffsetY	menu2.opt.castbar.global.interrupt.ready.placement.kick.ready.offset.y	1 2 3 4 5
+Castbar	Interrupt	Interrupt and latency	general.castbarInterruptFeedbackDuration	menu2.opt.castbar.global.behavior.castbar.interrupt.feedback.duration	1 2 3 4 5
+Castbar	Interrupt	Interrupt and latency	general.castbarInterruptShake	menu2.opt.castbar.global.behavior.castbar.interrupt.shake	1 2 3 4 5
+Castbar	Latency	Interrupt and latency	general.castbarShowLatency	menu2.opt.castbar.global.textures.castbar.show.latency	1 2 3 4 5
+Castbar	Latency	Interrupt and latency	general.castbarShowLatencyText	menu2.opt.castbar.global.textures.castbar.show.latency.text	1 2 3 4 5
+Castbar	Interrupt	Interrupt and latency	general.castbarInterruptFeedbackB	menu2.opt.colors.advanced.api.set.interrupt.feedback.cast.color	1 2 3 4 5
+Castbar	Interrupt ready	Interrupt and latency	general.kickNotReadyColor	menu2.opt.colors.advanced.table.kick.not.ready.color	1 2 3 4 5
+Castbar	Interrupt ready	Interrupt and latency	general.kickReadyColor	menu2.opt.colors.advanced.table.kick.ready.color	1 2 3 4 5
+Castbar	Interrupt	Interrupt and latency	general.castbarInterruptUnavailableB	menu2.opt.colors.advanced.api.set.interrupt.unavailable.cast.color	1 2 3 4 5
+Font	Font	Name and texts	general.fontKey	menu2.opt.fonts.global.font.family	1 2 3 4 5
+Font	Font	Name and texts	arena.fontOverride	menu2.opt.fonts.global.scope.overrides.reset	1 2 3 4 5
+Font	Font	Name and texts	general._fontScopeKey	menu2.opt.fonts.global.scope.selector	1 2 3 4 5
+Texts	Health text	Name and texts	general.colorHealthTextByHealth	menu2.opt.fonts.global.colors.color.health.text.by.health	1 2 3 4 5
+Texts	Power text	Name and texts	general.colorPowerTextByType	menu2.opt.fonts.global.colors.color.power.text.by.type	1 2 3 4 5
+Font	Text style	Name and texts	general.fontBaselineOffset	menu2.opt.fonts.global.text.style.baseline	1 2 3 4 5
+Font	Text style	Name and texts	general.boldText	menu2.opt.fonts.global.text.style.outline	1 2 3 4 5
+Font	Text style	Name and texts	general.fontMonochrome	menu2.opt.fonts.global.text.style.rendering	1 2 3 4 5
+Font	Shadow	Name and texts	general.fontShadowDistance	menu2.opt.fonts.global.text.style.shadow.distance	1 2 3 4 5
+Font	Shadow	Name and texts	general.fontShadowOpacity	menu2.opt.fonts.global.text.style.shadow.opacity	1 2 3 4 5
+Font	Text style	Name and texts	general.fontTextAlpha	menu2.opt.fonts.global.text.style.opacity	1 2 3 4 5
+Font	Shadow	Name and texts	general.textBackdrop	menu2.opt.fonts.global.text.style.shadow.enabled	1 2 3 4 5
+Font	Font	Name and texts	general.fontColorCustomB	menu2.opt.colors.advanced.api.set.global.font.color	1 2 3 4 5
+Font	Font	Name and texts	general.fontColorCustomB	menu2.opt.colors.advanced.font.use.palette	1 2 3 4 5
+Bar color	Power bar	Power	general.powerBarBgColorA	menu2.opt.colors.advanced.api.set.power.bar.background.color	1 2 3 4 5
+Texts	Power text	Power	general.colorPowerTextByType	menu2.opt.colors.advanced.font.text.mode.power.text	1 2 3 4 5
+Bar color	Power bar	Power	general.powerBarBgMatchBarColor	menu2.opt.colors.advanced.bar.power.background.match.health	1 2 3 4 5
+Bar color	Power bar	Power	general.powerColorMode	menu2.opt.colors.advanced.power.color.by.class	1 2 3 4 5
+Bar color	Power bar	Power	general.powerLossColorR	menu2.opt.colors.advanced.bar.power.loss.color	1 2 3 4 5
+Bar color	Power bar	Power	general.hpPowerTextSelectedKey	menu2.opt.colors.advanced.bar.gradient.scope.selector	1 2 3 4 5
+Status icons	Look	Status icons	general.statusIconsUseMidnightStyle	menu2.uf_arena.unit.status.midnight_style	1 3 4
+Status icons	Leader Icon	Status icons	general.frameDefaults.showLeaderIcon	menu2.frame.defaults.shared.show.leader.icon	1 2 3 4 5
+Status icons	Leader Icon	Status icons	general.frameDefaults.leaderIconSize	menu2.frame.defaults.shared.leader.icon.size	1 2 3 4 5
+Status icons	Leader Icon	Status icons	general.frameDefaults.leaderIconLayer	menu2.frame.defaults.shared.leader.icon.layer	1 2 3 4 5
+Status icons	Leader Icon	Status icons	general.frameDefaults.leaderIconAnchor	menu2.frame.defaults.shared.leader.icon.anchor	1 2 3 4 5
+Status icons	Leader Icon	Status icons	general.frameDefaults.leaderIconOffsetX	menu2.frame.defaults.shared.leader.icon.offset.x	1 2 3 4 5
+Status icons	Leader Icon	Status icons	general.frameDefaults.leaderIconOffsetY	menu2.frame.defaults.shared.leader.icon.offset.y	1 2 3 4 5
+Status icons	Raid Marker	Status icons	general.frameDefaults.showRaidMarker	menu2.frame.defaults.shared.show.raid.marker	1 2 3 4 5
+Status icons	Raid Marker	Status icons	general.frameDefaults.raidMarkerSize	menu2.frame.defaults.shared.raid.marker.size	1 2 3 4 5
+Status icons	Raid Marker	Status icons	general.frameDefaults.raidMarkerLayer	menu2.frame.defaults.shared.raid.marker.layer	1 2 3 4 5
+Status icons	Raid Marker	Status icons	general.frameDefaults.raidMarkerAnchor	menu2.frame.defaults.shared.raid.marker.anchor	1 2 3 4 5
+Status icons	Raid Marker	Status icons	general.frameDefaults.raidMarkerOffsetX	menu2.frame.defaults.shared.raid.marker.offset.x	1 2 3 4 5
+Status icons	Raid Marker	Status icons	general.frameDefaults.raidMarkerOffsetY	menu2.frame.defaults.shared.raid.marker.offset.y	1 2 3 4 5
+Status icons	Raid Group	Status icons	general.frameDefaults.showRaidGroupInName	menu2.frame.defaults.shared.show.raid.group.in.name	1 2 3 4 5
+Status icons	Raid Group	Status icons	general.frameDefaults.raidGroupNameSize	menu2.frame.defaults.shared.raid.group.name.size	1 2 3 4 5
+Status icons	Raid Group	Status icons	general.frameDefaults.raidGroupNameLayer	menu2.frame.defaults.shared.raid.group.name.layer	1 2 3 4 5
+Status icons	Raid Group	Status icons	general.frameDefaults.raidGroupNameAnchor	menu2.frame.defaults.shared.raid.group.name.anchor	1 2 3 4 5
+Status icons	Raid Group	Status icons	general.frameDefaults.raidGroupNameOffsetX	menu2.frame.defaults.shared.raid.group.name.offset.x	1 2 3 4 5
+Status icons	Raid Group	Status icons	general.frameDefaults.raidGroupNameOffsetY	menu2.frame.defaults.shared.raid.group.name.offset.y	1 2 3 4 5
+Status icons	Combat	Status icons	general.frameDefaults.showCombatStateIndicator	menu2.frame.defaults.shared.show.combat.state.indicator	1 2 3 4 5
+Status icons	Combat	Status icons	general.frameDefaults.combatStateIndicatorSize	menu2.frame.defaults.shared.combat.state.indicator.size	1 2 3 4 5
+Status icons	Combat	Status icons	general.frameDefaults.combatStateIndicatorLayer	menu2.frame.defaults.shared.combat.state.indicator.layer	1 2 3 4 5
+Status icons	Combat	Status icons	general.frameDefaults.combatStateIndicatorAnchor	menu2.frame.defaults.shared.combat.state.indicator.anchor	1 2 3 4 5
+Status icons	Combat	Status icons	general.frameDefaults.combatStateIndicatorOffsetX	menu2.frame.defaults.shared.combat.state.indicator.offset.x	1 2 3 4 5
+Status icons	Combat	Status icons	general.frameDefaults.combatStateIndicatorOffsetY	menu2.frame.defaults.shared.combat.state.indicator.offset.y	1 2 3 4 5
+Status icons	Rested (player only)	Status icons	general.frameDefaults.showRestingIndicator	menu2.frame.defaults.shared.show.resting.indicator	1 2 3 4 5
+Status icons	Rested (player only)	Status icons	general.frameDefaults.restedStateIndicatorSize	menu2.frame.defaults.shared.rested.state.indicator.size	1 2 3 4 5
+Status icons	Rested (player only)	Status icons	general.frameDefaults.restedStateIndicatorLayer	menu2.frame.defaults.shared.rested.state.indicator.layer	1 2 3 4 5
+Status icons	Rested (player only)	Status icons	general.frameDefaults.restedStateIndicatorAnchor	menu2.frame.defaults.shared.rested.state.indicator.anchor	1 2 3 4 5
+Status icons	Rested (player only)	Status icons	general.frameDefaults.restedStateIndicatorOffsetX	menu2.frame.defaults.shared.rested.state.indicator.offset.x	1 2 3 4 5
+Status icons	Rested (player only)	Status icons	general.frameDefaults.restedStateIndicatorOffsetY	menu2.frame.defaults.shared.rested.state.indicator.offset.y	1 2 3 4 5
+Status icons	Incoming Rez	Status icons	general.frameDefaults.showIncomingResIndicator	menu2.frame.defaults.shared.show.incoming.res.indicator	1 2 3 4 5
+Status icons	Incoming Rez	Status icons	general.frameDefaults.incomingResIndicatorSize	menu2.frame.defaults.shared.incoming.res.indicator.size	1 2 3 4 5
+Status icons	Incoming Rez	Status icons	general.frameDefaults.incomingResIndicatorLayer	menu2.frame.defaults.shared.incoming.res.indicator.layer	1 2 3 4 5
+Status icons	Incoming Rez	Status icons	general.frameDefaults.incomingResIndicatorAnchor	menu2.frame.defaults.shared.incoming.res.indicator.anchor	1 2 3 4 5
+Status icons	Incoming Rez	Status icons	general.frameDefaults.incomingResIndicatorOffsetX	menu2.frame.defaults.shared.incoming.res.indicator.offset.x	1 2 3 4 5
+Status icons	Incoming Rez	Status icons	general.frameDefaults.incomingResIndicatorOffsetY	menu2.frame.defaults.shared.incoming.res.indicator.offset.y	1 2 3 4 5
+Status icons	PvP Flag (War Mode/PvP)	Status icons	general.frameDefaults.showPvpIndicator	menu2.frame.defaults.shared.show.pvp.indicator	1 2 3 4 5
+Status icons	PvP Flag (War Mode/PvP)	Status icons	general.frameDefaults.pvpIndicatorSize	menu2.frame.defaults.shared.pvp.indicator.size	1 2 3 4 5
+Status icons	PvP Flag (War Mode/PvP)	Status icons	general.frameDefaults.pvpIndicatorLayer	menu2.frame.defaults.shared.pvp.indicator.layer	1 2 3 4 5
+Status icons	PvP Flag (War Mode/PvP)	Status icons	general.frameDefaults.pvpIndicatorAnchor	menu2.frame.defaults.shared.pvp.indicator.anchor	1 2 3 4 5
+Status icons	PvP Flag (War Mode/PvP)	Status icons	general.frameDefaults.pvpIndicatorOffsetX	menu2.frame.defaults.shared.pvp.indicator.offset.x	1 2 3 4 5
+Status icons	PvP Flag (War Mode/PvP)	Status icons	general.frameDefaults.pvpIndicatorOffsetY	menu2.frame.defaults.shared.pvp.indicator.offset.y	1 2 3 4 5
+Status icons	Elite / Rare	Status icons	general.frameDefaults.showEliteIcon	menu2.frame.defaults.shared.show.elite.icon	1 2 3 4 5
+Status icons	Elite / Rare	Status icons	general.frameDefaults.eliteIconSize	menu2.frame.defaults.shared.elite.icon.size	1 2 3 4 5
+Status icons	Elite / Rare	Status icons	general.frameDefaults.eliteIconLayer	menu2.frame.defaults.shared.elite.icon.layer	1 2 3 4 5
+Status icons	Elite / Rare	Status icons	general.frameDefaults.eliteIconAnchor	menu2.frame.defaults.shared.elite.icon.anchor	1 2 3 4 5
+Status icons	Elite / Rare	Status icons	general.frameDefaults.eliteIconOffsetX	menu2.frame.defaults.shared.elite.icon.offset.x	1 2 3 4 5
+Status icons	Elite / Rare	Status icons	general.frameDefaults.eliteIconOffsetY	menu2.frame.defaults.shared.elite.icon.offset.y	1 2 3 4 5
+Status icons	Role Icon	Status icons	general.frameDefaults.roleIcon	menu2.frame.defaults.shared.role.icon	1 2 3 4 5
+Status icons	Role Icon	Status icons	general.frameDefaults.roleIconSize	menu2.frame.defaults.shared.role.icon.size	1 2 3 4 5
+Status icons	Role Icon	Status icons	general.frameDefaults.roleIconLayer	menu2.frame.defaults.shared.role.icon.layer	1 2 3 4 5
+Status icons	Role Icon	Status icons	general.frameDefaults.roleIconAnchor	menu2.frame.defaults.shared.role.icon.anchor	1 2 3 4 5
+Status icons	Role Icon	Status icons	general.frameDefaults.roleIconX	menu2.frame.defaults.shared.role.icon.x	1 2 3 4 5
+Status icons	Role Icon	Status icons	general.frameDefaults.roleIconY	menu2.frame.defaults.shared.role.icon.y	1 2 3 4 5
+Status icons	Assist	Status icons	general.frameDefaults.assistIcon	menu2.frame.defaults.shared.assist.icon	1 2 3 4 5
+Status icons	Assist	Status icons	general.frameDefaults.assistIconSize	menu2.frame.defaults.shared.assist.icon.size	1 2 3 4 5
+Status icons	Assist	Status icons	general.frameDefaults.assistIconLayer	menu2.frame.defaults.shared.assist.icon.layer	1 2 3 4 5
+Status icons	Assist	Status icons	general.frameDefaults.assistIconAnchor	menu2.frame.defaults.shared.assist.icon.anchor	1 2 3 4 5
+Status icons	Assist	Status icons	general.frameDefaults.assistIconX	menu2.frame.defaults.shared.assist.icon.x	1 2 3 4 5
+Status icons	Assist	Status icons	general.frameDefaults.assistIconY	menu2.frame.defaults.shared.assist.icon.y	1 2 3 4 5
+Status icons	Ready Check	Status icons	general.frameDefaults.readyCheckIcon	menu2.frame.defaults.shared.ready.check.icon	1 2 3 4 5
+Status icons	Ready Check	Status icons	general.frameDefaults.readyCheckSize	menu2.frame.defaults.shared.ready.check.size	1 2 3 4 5
+Status icons	Ready Check	Status icons	general.frameDefaults.readyCheckLayer	menu2.frame.defaults.shared.ready.check.layer	1 2 3 4 5
+Status icons	Ready Check	Status icons	general.frameDefaults.readyCheckAnchor	menu2.frame.defaults.shared.ready.check.anchor	1 2 3 4 5
+Status icons	Ready Check	Status icons	general.frameDefaults.readyCheckX	menu2.frame.defaults.shared.ready.check.x	1 2 3 4 5
+Status icons	Ready Check	Status icons	general.frameDefaults.readyCheckY	menu2.frame.defaults.shared.ready.check.y	1 2 3 4 5
+Status icons	Summon	Status icons	general.frameDefaults.summonIcon	menu2.frame.defaults.shared.summon.icon	1 2 3 4 5
+Status icons	Summon	Status icons	general.frameDefaults.summonIconSize	menu2.frame.defaults.shared.summon.icon.size	1 2 3 4 5
+Status icons	Summon	Status icons	general.frameDefaults.summonLayer	menu2.frame.defaults.shared.summon.layer	1 2 3 4 5
+Status icons	Summon	Status icons	general.frameDefaults.summonAnchor	menu2.frame.defaults.shared.summon.anchor	1 2 3 4 5
+Status icons	Summon	Status icons	general.frameDefaults.summonX	menu2.frame.defaults.shared.summon.x	1 2 3 4 5
+Status icons	Summon	Status icons	general.frameDefaults.summonY	menu2.frame.defaults.shared.summon.y	1 2 3 4 5
+Status icons	Phase	Status icons	general.frameDefaults.phaseIcon	menu2.frame.defaults.shared.phase.icon	1 2 3 4 5
+Status icons	Phase	Status icons	general.frameDefaults.phaseIconSize	menu2.frame.defaults.shared.phase.icon.size	1 2 3 4 5
+Status icons	Phase	Status icons	general.frameDefaults.phaseLayer	menu2.frame.defaults.shared.phase.layer	1 2 3 4 5
+Status icons	Phase	Status icons	general.frameDefaults.phaseAnchor	menu2.frame.defaults.shared.phase.anchor	1 2 3 4 5
+Status icons	Phase	Status icons	general.frameDefaults.phaseX	menu2.frame.defaults.shared.phase.x	1 2 3 4 5
+Status icons	Phase	Status icons	general.frameDefaults.phaseY	menu2.frame.defaults.shared.phase.y	1 2 3 4 5
+Castbar	Empowered casts	Empowered Casts	general.empowerColorStages	menu2.opt.castbar.global.empowered.empower.color.stages	1
+Castbar	Empowered casts	Empowered Casts	general.empowerStageBlink	menu2.opt.castbar.global.empowered.empower.stage.blink	1
+Castbar	Empowered casts	Empowered Casts	general.empowerStageBlinkTime	menu2.opt.castbar.global.empowered.empower.stage.blink.time	1
+Castbar	GCD bar	GCD bar	general.showGCDBarSpell	menu2.opt.castbar.global.gcd.show.gcdbar.spell	1
+Castbar	GCD bar	GCD bar	general.showGCDBarTime	menu2.opt.castbar.global.gcd.show.gcdbar.time	1
+Castbar	GCD bar	GCD bar	general.gcdBarIdle	menu2.opt.castbar.global.gcd.gcd.bar.idle	1
+Castbar	GCD bar	GCD bar	general.gcdBarDetached	menu2.opt.castbar.global.gcd.gcd.bar.detached	1
+Castbar	GCD bar	GCD bar	general.gcdBarHeight	menu2.opt.castbar.global.gcd.gcd.bar.height	1
+Castbar	GCD bar	GCD bar	general.gcdBarCombatOnly	menu2.opt.castbar.global.gcd.gcd.bar.combat.only	1
+Castbar	GCD bar	GCD bar	general.gcdBarWidth	menu2.opt.castbar.global.gcd.gcd.bar.width	1
+Castbar	GCD bar	GCD bar	general.gcdBarX	menu2.opt.castbar.global.gcd.gcd.bar.x	1
+Castbar	GCD bar	GCD bar	general.gcdBarOpacity	menu2.opt.castbar.global.gcd.gcd.bar.opacity	1
+Castbar	GCD bar	GCD bar	general.gcdBarY	menu2.opt.castbar.global.gcd.gcd.bar.y	1
+Castbar	GCD bar	GCD bar	general.showGCDBar	menu2.opt.castbar.global.gcd.show.gcdbar	1
+Castbar	GCD bar	GCD bar	general.gcdBarColorEnabled	menu2.opt.colors.advanced.castbar.gcd.override.enabled	1
+Castbar	GCD bar	GCD bar	general.gcdBarColor	menu2.opt.colors.advanced.castbar.gcd.override.custom.color	1
+Bar color	Gradient	Bar gradients	general.enableHealthGradient	menu2.opt.colors.advanced.appearance.gradient.enabled	1 2 3 4 5
+Bar color	Gradient	Bar gradients	general.gradientStrength	menu2.opt.colors.advanced.appearance.gradient.strength	1 2 3 4 5
+Bar color	Gradient	Bar gradients	general.healthGradientHighB	menu2.opt.colors.advanced.general.health.gradient.high	1 2 3 4 5
+Bar color	Gradient	Bar gradients	general.healthGradientLowB	menu2.opt.colors.advanced.general.health.gradient.low	1 2 3 4 5
+Bar color	Gradient	Bar gradients	general.healthGradientMidB	menu2.opt.colors.advanced.general.health.gradient.mid	1 2 3 4 5
+Bar color	Gradient	Bar gradients	^general%.healthGradient[^.]+B$	menu2.opt.colors.advanced.appearance.gradient.reset	1 2 3 4 5
+Bar color	Gradient	Bar gradients	general.gradientDirDown	schema:opt_bars:menu2.opt.bars.global.gradient.health.direction.down	1 2 3 4 5
+Bar color	Gradient	Bar gradients	general.gradientDirLeft	schema:opt_bars:menu2.opt.bars.global.gradient.health.direction.left	1 2 3 4 5
+Bar color	Gradient	Bar gradients	general.gradientDirRight	schema:opt_bars:menu2.opt.bars.global.gradient.health.direction.right	1 2 3 4 5
+Bar color	Gradient	Bar gradients	general.gradientDirUp	menu2.opt.bars.global.gradient.health.direction.up	1 2 3 4 5
+Bar color	Gradient	Bar gradients	general.powerGradientDirDown	schema:opt_bars:menu2.opt.bars.global.gradient.power.direction.down	1 2 3 4 5
+Bar color	Gradient	Bar gradients	general.powerGradientDirLeft	schema:opt_bars:menu2.opt.bars.global.gradient.power.direction.left	1 2 3 4 5
+Bar color	Gradient	Bar gradients	general.powerGradientDirRight	schema:opt_bars:menu2.opt.bars.global.gradient.power.direction.right	1 2 3 4 5
+Bar color	Gradient	Bar gradients	general.powerGradientDirUp	menu2.opt.bars.global.gradient.power.direction.up	1 2 3 4 5
+Bar color	Gradient	Bar gradients	general.enableGradient	menu2.opt.bars.global.gradient.enable.gradient	1 2 3 4 5
+Bar color	Gradient	Bar gradients	general.gradientStrength	menu2.opt.bars.global.gradient.health.strength	1 2 3 4 5
+Bar color	Gradient	Bar gradients	general.enablePowerGradient	menu2.opt.bars.global.gradient.enable.power.gradient	1 2 3 4 5
+Bar color	Gradient	Bar gradients	general.powerGradientStrength	menu2.opt.bars.global.gradient.power.strength	1 2 3 4 5
+Border and shape	Outline	Outline and borders	bars.barOutlineThickness	menu2.opt.bars.global.outline.thickness	1 2 3 4 5
+Border and shape	Outline	Outline and borders	bars.barOutlineClassColor	menu2.opt.bars.global.outline.class.color	1 2 3 4 5
+Border and shape	Outline	Outline and borders	general.barOutlineColorA	menu2.opt.bars.global.outline.color	1 2 3 4 5
+Border and shape	Outline	Outline and borders	bars.barOutlineLayer	menu2.opt.bars.global.outline.layer	1 2 3 4 5
+Border and shape	Outline	Outline and borders	bars.barOutlineInside	menu2.opt.bars.global.outline.inside	1 2 3 4 5
+Border and shape	Outline	Outline and borders	bars.barOutlineTexture	menu2.opt.bars.global.outline.texture	1 2 3 4 5
+Border and shape	Aggro border	Outline and borders	general.aggroOutlineMode	menu2.opt.bars.global.highlight.border.mode.aggro.outline.mode	1 2 3 4 5
+Border and shape	Aggro border	Outline and borders	general.aggroBorderTest	menu2.opt.bars.global.highlight.preview.aggro	1 2 3 4 5
+Border and shape	Boss target border	Outline and borders	general.bossTargetOutlineMode	menu2.opt.bars.global.highlight.boss.target.mode	1 2 3
+Border and shape	Boss target border	Outline and borders	general.bossTargetBorderTest	menu2.opt.bars.global.highlight.preview.boss_target	1 2 3
+Border and shape	Highlights	Outline and borders	general.highlightPrioEnabled	menu2.opt.bars.global.highlight.priority.enabled	1 2 3 4 5
+Border and shape	Dispel border	Outline and borders	general.dispelOutlineMode	menu2.opt.bars.global.highlight.border.mode.dispel.outline.mode	1 2 3 4 5
+Border and shape	Dispel border	Outline and borders	general.dispelBorderTest	menu2.opt.bars.global.highlight.preview.dispel	1 2 3 4 5
+Border and shape	Dispel border	Outline and borders	general.dispelBorderTrigger	menu2.opt.bars.global.highlight.dispel.trigger	1 2 3 4 5
+Border and shape	Aggro border	Outline and borders	general.aggroMode	menu2.opt.bars.global.highlight.aggro.roles	1 2 3 4 5
+Border and shape	Highlights	Outline and borders	general.highlightBorderThickness	menu2.opt.bars.global.highlight.border.thickness	1 2 3 4 5
+Border and shape	Highlights	Outline and borders	general.hlPrioOrder	menu2.opt.bars.global.highlight.priority.order.order	1 2 3 4 5
+Border and shape	Purge border	Outline and borders	general.purgeOutlineMode	menu2.opt.bars.global.highlight.border.mode.purge.outline.mode	1 2 3 4 5
+Border and shape	Purge border	Outline and borders	general.purgeBorderTest	menu2.opt.bars.global.highlight.preview.purge	1 2 3 4 5
+Border and shape	Dispel border	Outline and borders	general.dispelBorderShowOn	menu2.opt.bars.global.highlight.dispel.show.on	1 2 3 4 5
+Border and shape	Aggro border	Outline and borders	general.aggroBorderB	menu2.opt.colors.advanced.api.set.aggro.border.color	1 2 3 4 5
+Border and shape	Highlights	Outline and borders	general.highlightColor	menu2.opt.colors.advanced.highlight.mouseover.color	1 2 3 4 5
+Border and shape	Purge border	Outline and borders	general.hlPurgeColorB	menu2.opt.colors.advanced.bar.purge.border.color	1 2 3 4 5
+Border and shape	Aggro border	Outline and borders	general.aggroBorderA	menu2.opt.colors.advanced.bar.reset	1 2 3 4 5
+Texts	Power text	Bar animation	bars.realtimePowerText	menu2.opt.bars.global.power.realtime.text	1 2 3 4 5
+Absorbs and effects	Bar effects	Bar animation	general.healthFxEmberColorR	menu2.opt.colors.advanced.health.fx.ember.color	1 2 3 4 5
+Absorbs and effects	Bar effects	Bar animation	general.healthFxFlareColorR	menu2.opt.colors.advanced.health.fx.flare.color	1 2 3 4 5
+Absorbs and effects	Bar effects	Bar animation	general.healthFxGlowColorR	menu2.opt.colors.advanced.health.fx.glow.color	1 2 3 4 5
+Absorbs and effects	Bar effects	Bar animation	general.healthFxFlashColorR	menu2.opt.colors.advanced.health.fx.flash.color	1 2 3 4 5
+Absorbs and effects	Bar effects	Bar animation	general.healthFxGhostColorR	menu2.opt.colors.advanced.health.fx.ghost.color	1 2 3 4 5
+Absorbs and effects	Bar effects	Bar animation	general.healthLossColorR	menu2.opt.colors.advanced.bar.health.loss.color	1 2 3 4 5
+Absorbs and effects	Bar effects	Bar animation	general.healthFxSweepColorR	menu2.opt.colors.advanced.health.fx.sweep.color	1 2 3 4 5
+Absorbs and effects	Bar effects	Bar animation	general.healthFxSparkColorR	menu2.opt.colors.advanced.health.fx.spark.color	1 2 3 4 5
+Absorbs and effects	Bar effects	Bar animation	general.healthFxSplashColorR	menu2.opt.colors.advanced.health.fx.splash.color	1 2 3 4 5
+Aura icons	Icon look	Bar animation	auras3.shared.animateNewIcons	menu2.auras3_styling.auras.style.appearance.buff.animate-new-icons	1 2
+Texts	Name length	Name	general.nameFormat	menu2.opt.fonts.global.name.shortening.max.length	1 2 3 4 5
+Texts	Name length	Name	general.nameFormat	menu2.opt.fonts.global.name.shortening.format	1 2 3 4 5
+Texts	Name length	Name	general.nameFormat	menu2.opt.fonts.global.name.shortening.no.ellipsis	1 2 3 4 5
+Texts	Name length	Name	shortenNames	menu2.opt.fonts.global.name.shortening.enabled	1 2 3 4 5
+Texts	Name length	Name	general.nameFormat	menu2.opt.fonts.global.name.shortening.style	1 2 3 4 5
+Texts	Name	Name	general.nameNpcClassColor	menu2.opt.fonts.global.colors.npc.name	1 2 3 4 5
+Texts	Name	Name	general.nameClassColor	menu2.opt.fonts.global.colors.player.name	1 2 3 4 5
+Texts	Show	Name	general.frameDefaults.showName	menu2.frame.defaults.shared.show.name	1 2 3 4 5
+Texts	Name	Name	general.frameDefaults.nameFontSize	menu2.frame.defaults.shared.name.font.size	1 2 3 4 5
+Texts	Show	HP Text	general.frameDefaults.showHP	menu2.frame.defaults.shared.show.hp	1 2 3 4 5
+Texts	Health text	HP Text	general.frameDefaults.healthTextDecimals	menu2.frame.defaults.shared.health.text.decimals	1 2 3 4 5
+Texts	Health text slots	HP Text	general.frameDefaults.textLeft	menu2.frame.defaults.shared.text.left	1 2 3 4 5
+Texts	Health text slots	HP Text	general.frameDefaults.hpTextLeftFontSize	menu2.frame.defaults.shared.hp.text.left.font.size	1 2 3 4 5
+Texts	Health text slots	HP Text	general.frameDefaults.hpTextLeftHidePercentSymbol	menu2.frame.defaults.shared.hp.text.left.hide.percent.symbol	1 2 3 4 5
+Texts	Health text slots	HP Text	general.frameDefaults.textCenter	menu2.frame.defaults.shared.text.center	1 2 3 4 5
+Texts	Health text slots	HP Text	general.frameDefaults.hpTextCenterFontSize	menu2.frame.defaults.shared.hp.text.center.font.size	1 2 3 4 5
+Texts	Health text slots	HP Text	general.frameDefaults.hpTextCenterHidePercentSymbol	menu2.frame.defaults.shared.hp.text.center.hide.percent.symbol	1 2 3 4 5
+Texts	Health text slots	HP Text	general.frameDefaults.textRight	menu2.frame.defaults.shared.text.right	1 2 3 4 5
+Texts	Health text slots	HP Text	general.frameDefaults.hpTextRightFontSize	menu2.frame.defaults.shared.hp.text.right.font.size	1 2 3 4 5
+Texts	Health text slots	HP Text	general.frameDefaults.hpTextRightHidePercentSymbol	menu2.frame.defaults.shared.hp.text.right.hide.percent.symbol	1 2 3 4 5
+Texts	Show	Power Text	general.frameDefaults.showPowerText	menu2.frame.defaults.shared.show.power.text	1 2 3 4 5
+Texts	Power text slots	Power Text	general.frameDefaults.powerTextLeft	menu2.frame.defaults.shared.power.text.left	1 2 3 4 5
+Texts	Power text slots	Power Text	general.frameDefaults.powerTextLeftFontSize	menu2.frame.defaults.shared.power.text.left.font.size	1 2 3 4 5
+Texts	Power text slots	Power Text	general.frameDefaults.powerTextLeftHidePercentSymbol	menu2.frame.defaults.shared.power.text.left.hide.percent.symbol	1 2 3 4 5
+Texts	Power text slots	Power Text	general.frameDefaults.powerTextCenter	menu2.frame.defaults.shared.power.text.center	1 2 3 4 5
+Texts	Power text slots	Power Text	general.frameDefaults.powerTextCenterFontSize	menu2.frame.defaults.shared.power.text.center.font.size	1 2 3 4 5
+Texts	Power text slots	Power Text	general.frameDefaults.powerTextCenterHidePercentSymbol	menu2.frame.defaults.shared.power.text.center.hide.percent.symbol	1 2 3 4 5
+Texts	Power text slots	Power Text	general.frameDefaults.powerTextRight	menu2.frame.defaults.shared.power.text.right	1 2 3 4 5
+Texts	Power text slots	Power Text	general.frameDefaults.powerTextRightFontSize	menu2.frame.defaults.shared.power.text.right.font.size	1 2 3 4 5
+Texts	Power text slots	Power Text	general.frameDefaults.powerTextRightHidePercentSymbol	menu2.frame.defaults.shared.power.text.right.hide.percent.symbol	1 2 3 4 5
+Status icons	Level Text	Status text	general.frameDefaults.showLevelIndicator	menu2.frame.defaults.shared.show.level.indicator	1 2 3 4 5
+Status icons	Level Text	Status text	general.frameDefaults.levelIndicatorSize	menu2.frame.defaults.shared.level.indicator.size	1 2 3 4 5
+Status icons	Level Text	Status text	general.frameDefaults.levelIndicatorLayer	menu2.frame.defaults.shared.level.indicator.layer	1 2 3 4 5
+Status icons	Level Text	Status text	general.frameDefaults.levelIndicatorAnchor	menu2.frame.defaults.shared.level.indicator.anchor	1 2 3 4 5
+Status icons	Level Text	Status text	general.frameDefaults.levelIndicatorOffsetX	menu2.frame.defaults.shared.level.indicator.offset.x	1 2 3 4 5
+Status icons	Level Text	Status text	general.frameDefaults.levelIndicatorOffsetY	menu2.frame.defaults.shared.level.indicator.offset.y	1 2 3 4 5
+Status icons	Race Text	Status text	general.frameDefaults.showRaceIndicator	menu2.frame.defaults.shared.show.race.indicator	1 2 3 4 5
+Status icons	Race Text	Status text	general.frameDefaults.raceIndicatorSize	menu2.frame.defaults.shared.race.indicator.size	1 2 3 4 5
+Status icons	Race Text	Status text	general.frameDefaults.raceIndicatorLayer	menu2.frame.defaults.shared.race.indicator.layer	1 2 3 4 5
+Status icons	Race Text	Status text	general.frameDefaults.raceIndicatorAnchor	menu2.frame.defaults.shared.race.indicator.anchor	1 2 3 4 5
+Status icons	Race Text	Status text	general.frameDefaults.raceIndicatorOffsetX	menu2.frame.defaults.shared.race.indicator.offset.x	1 2 3 4 5
+Status icons	Race Text	Status text	general.frameDefaults.raceIndicatorOffsetY	menu2.frame.defaults.shared.race.indicator.offset.y	1 2 3 4 5
+Status icons	Class Text	Status text	general.frameDefaults.showClassTextIndicator	menu2.frame.defaults.shared.show.class.text.indicator	1 2 3 4 5
+Status icons	Class Text	Status text	general.frameDefaults.classTextIndicatorSize	menu2.frame.defaults.shared.class.text.indicator.size	1 2 3 4 5
+Status icons	Class Text	Status text	general.frameDefaults.classTextIndicatorLayer	menu2.frame.defaults.shared.class.text.indicator.layer	1 2 3 4 5
+Status icons	Class Text	Status text	general.frameDefaults.classTextIndicatorAnchor	menu2.frame.defaults.shared.class.text.indicator.anchor	1 2 3 4 5
+Status icons	Class Text	Status text	general.frameDefaults.classTextIndicatorOffsetX	menu2.frame.defaults.shared.class.text.indicator.offset.x	1 2 3 4 5
+Status icons	Class Text	Status text	general.frameDefaults.classTextIndicatorOffsetY	menu2.frame.defaults.shared.class.text.indicator.offset.y	1 2 3 4 5
+Status icons	Dead / Offline Text	Status text	general.frameDefaults.statusDeadTextEnabled	menu2.frame.defaults.shared.status.dead.text.enabled	1 2 3 4 5
+Status icons	Dead / Offline Text	Status text	general.frameDefaults.statusTextSize	menu2.frame.defaults.shared.status.text.size	1 2 3 4 5
+Status icons	Dead / Offline Text	Status text	general.frameDefaults.statusTextLayer	menu2.frame.defaults.shared.status.text.layer	1 2 3 4 5
+Status icons	Dead / Offline Text	Status text	general.frameDefaults.statusTextAnchor	menu2.frame.defaults.shared.status.text.anchor	1 2 3 4 5
+Status icons	Dead / Offline Text	Status text	general.frameDefaults.statusTextOffsetX	menu2.frame.defaults.shared.status.text.offset.x	1 2 3 4 5
+Status icons	Dead / Offline Text	Status text	general.frameDefaults.statusTextOffsetY	menu2.frame.defaults.shared.status.text.offset.y	1 2 3 4 5
+Status icons	Ghost Text	Status text	general.frameDefaults.statusGhostTextEnabled	menu2.frame.defaults.shared.status.ghost.text.enabled	1 2 3 4 5
+Status icons	Ghost Text	Status text	general.frameDefaults.statusGhostTextSize	menu2.frame.defaults.shared.status.ghost.text.size	1 2 3 4 5
+Status icons	Ghost Text	Status text	general.frameDefaults.statusGhostTextLayer	menu2.frame.defaults.shared.status.ghost.text.layer	1 2 3 4 5
+Status icons	Ghost Text	Status text	general.frameDefaults.statusGhostTextAnchor	menu2.frame.defaults.shared.status.ghost.text.anchor	1 2 3 4 5
+Status icons	Ghost Text	Status text	general.frameDefaults.statusGhostTextOffsetX	menu2.frame.defaults.shared.status.ghost.text.offset.x	1 2 3 4 5
+Status icons	Ghost Text	Status text	general.frameDefaults.statusGhostTextOffsetY	menu2.frame.defaults.shared.status.ghost.text.offset.y	1 2 3 4 5
+Status icons	AFK Text	Status text	general.frameDefaults.statusAFKTextEnabled	menu2.frame.defaults.shared.status.afktext.enabled	1 2 3 4 5
+Status icons	AFK Text	Status text	general.frameDefaults.statusAFKTextSize	menu2.frame.defaults.shared.status.afktext.size	1 2 3 4 5
+Status icons	AFK Text	Status text	general.frameDefaults.statusAFKTextLayer	menu2.frame.defaults.shared.status.afktext.layer	1 2 3 4 5
+Status icons	AFK Text	Status text	general.frameDefaults.statusAFKTextAnchor	menu2.frame.defaults.shared.status.afktext.anchor	1 2 3 4 5
+Status icons	AFK Text	Status text	general.frameDefaults.statusAFKTextOffsetX	menu2.frame.defaults.shared.status.afktext.offset.x	1 2 3 4 5
+Status icons	AFK Text	Status text	general.frameDefaults.statusAFKTextOffsetY	menu2.frame.defaults.shared.status.afktext.offset.y	1 2 3 4 5
+Status icons	AFK Timer	Status text	general.frameDefaults.statusAFKTimerEnabled	menu2.frame.defaults.shared.status.afktimer.enabled	1 2 3 4 5
+Status icons	AFK Timer	Status text	general.frameDefaults.statusAFKTimerSize	menu2.frame.defaults.shared.status.afktimer.size	1 2 3 4 5
+Status icons	AFK Timer	Status text	general.frameDefaults.statusAFKTimerLayer	menu2.frame.defaults.shared.status.afktimer.layer	1 2 3 4 5
+Status icons	AFK Timer	Status text	general.frameDefaults.statusAFKTimerAnchor	menu2.frame.defaults.shared.status.afktimer.anchor	1 2 3 4 5
+Status icons	AFK Timer	Status text	general.frameDefaults.statusAFKTimerOffsetX	menu2.frame.defaults.shared.status.afktimer.offset.x	1 2 3 4 5
+Status icons	AFK Timer	Status text	general.frameDefaults.statusAFKTimerOffsetY	menu2.frame.defaults.shared.status.afktimer.offset.y	1 2 3 4 5
+Status icons	DND Text	Status text	general.frameDefaults.statusDNDTextEnabled	menu2.frame.defaults.shared.status.dndtext.enabled	1 2 3 4 5
+Status icons	DND Text	Status text	general.frameDefaults.statusDNDTextSize	menu2.frame.defaults.shared.status.dndtext.size	1 2 3 4 5
+Status icons	DND Text	Status text	general.frameDefaults.statusDNDTextLayer	menu2.frame.defaults.shared.status.dndtext.layer	1 2 3 4 5
+Status icons	DND Text	Status text	general.frameDefaults.statusDNDTextAnchor	menu2.frame.defaults.shared.status.dndtext.anchor	1 2 3 4 5
+Status icons	DND Text	Status text	general.frameDefaults.statusDNDTextOffsetX	menu2.frame.defaults.shared.status.dndtext.offset.x	1 2 3 4 5
+Status icons	DND Text	Status text	general.frameDefaults.statusDNDTextOffsetY	menu2.frame.defaults.shared.status.dndtext.offset.y	1 2 3 4 5
+Status icons	Stance	Status text	general.frameDefaults.showStanceIndicator	menu2.frame.defaults.shared.show.stance.indicator	1 2 3 4 5
+Status icons	Stance	Status text	general.frameDefaults.stanceIndicatorSize	menu2.frame.defaults.shared.stance.indicator.size	1 2 3 4 5
+Status icons	Stance	Status text	general.frameDefaults.stanceIndicatorLayer	menu2.frame.defaults.shared.stance.indicator.layer	1 2 3 4 5
+Status icons	Stance	Status text	general.frameDefaults.stanceIndicatorAnchor	menu2.frame.defaults.shared.stance.indicator.anchor	1 2 3 4 5
+Status icons	Stance	Status text	general.frameDefaults.stanceIndicatorOffsetX	menu2.frame.defaults.shared.stance.indicator.offset.x	1 2 3 4 5
+Status icons	Stance	Status text	general.frameDefaults.stanceIndicatorOffsetY	menu2.frame.defaults.shared.stance.indicator.offset.y	1 2 3 4 5
+Status icons	Boss Number	Status text	general.frameDefaults.showBossNumberIndicator	menu2.frame.defaults.shared.show.boss.number.indicator	1 2 3
+Status icons	Boss Number	Status text	general.frameDefaults.bossNumberIndicatorSize	menu2.frame.defaults.shared.boss.number.indicator.size	1 2 3
+Status icons	Boss Number	Status text	general.frameDefaults.bossNumberIndicatorLayer	menu2.frame.defaults.shared.boss.number.indicator.layer	1 2 3
+Status icons	Boss Number	Status text	general.frameDefaults.bossNumberIndicatorAnchor	menu2.frame.defaults.shared.boss.number.indicator.anchor	1 2 3
+Status icons	Boss Number	Status text	general.frameDefaults.bossNumberIndicatorOffsetX	menu2.frame.defaults.shared.boss.number.indicator.offset.x	1 2 3
+Status icons	Boss Number	Status text	general.frameDefaults.bossNumberIndicatorOffsetY	menu2.frame.defaults.shared.boss.number.indicator.offset.y	1 2 3
+Aura icons	Cooldown text	Cooldown text	auras3.shared.roundUpDurationText	menu2.auras3_styling.auras.style.appearance.round-up-duration-text	1 2
+Aura icons	Cooldown text	Cooldown text	general.frameDefaults.showCooldownText	menu2.frame.defaults.shared.show.cooldown.text	1 2 3 4 5
+Aura icons	Cooldown text	Cooldown text	general.frameDefaults.cooldownTextSize	menu2.frame.defaults.shared.cooldown.text.size	1 2 3 4 5
+Aura icons	Cooldown text	Cooldown text	general.frameDefaults.cooldownDecimalSeconds	menu2.frame.defaults.shared.cooldown.decimal.seconds	1 2 3 4 5
+Aura icons	Cooldown text	Cooldown text	general.frameDefaults.cooldownTextAnchor	menu2.frame.defaults.shared.cooldown.text.anchor	1 2 3 4 5
+Portrait	Picture	Portrait	general.frameDefaults.portraitMode	menu2.frame.defaults.shared.portrait.mode	1 2 3 4 5
+Portrait	Picture	Portrait	general.frameDefaults.portraitMode	menu2.frame.defaults.shared.portrait.pick	1 2 3 4 5
+Portrait	Picture	Portrait	general.frameDefaults.portraitRender	menu2.frame.defaults.shared.portrait.render	1 2 3 4 5
+Portrait	Picture	Portrait	general.frameDefaults.portraitSizeOverride	menu2.frame.defaults.shared.portrait.size.override	1 2 3 4 5
+Portrait	Shape	Portrait	general.frameDefaults.portraitShape	menu2.frame.defaults.shared.portrait.shape	1 2 3 4 5
+Texts	Name length	Name and texts	general.characterNameParts	menu2.opt.fonts.global.name.shortening.character.name.parts	2
+Status icons	Look	Status icons	general.statusIconsUseMidnightStyle	menu2.uf_boss.unit.status.midnight_style	2
+Status icons	Pet Happiness	Status icons	general.frameDefaults.showPetHappinessIndicator	menu2.frame.defaults.shared.show.pet.happiness.indicator	2 4 5
+Status icons	Pet Happiness	Status icons	general.frameDefaults.petHappinessIndicatorSize	menu2.frame.defaults.shared.pet.happiness.indicator.size	2 4 5
+Status icons	Pet Happiness	Status icons	general.frameDefaults.petHappinessIndicatorLayer	menu2.frame.defaults.shared.pet.happiness.indicator.layer	2 4 5
+Status icons	Pet Happiness	Status icons	general.frameDefaults.petHappinessIndicatorAnchor	menu2.frame.defaults.shared.pet.happiness.indicator.anchor	2 4 5
+Status icons	Pet Happiness	Status icons	general.frameDefaults.petHappinessIndicatorOffsetX	menu2.frame.defaults.shared.pet.happiness.indicator.offset.x	2 4 5
+Status icons	Pet Happiness	Status icons	general.frameDefaults.petHappinessIndicatorOffsetY	menu2.frame.defaults.shared.pet.happiness.indicator.offset.y	2 4 5
+Status icons	Eating / Drinking Text	Status text	general.frameDefaults.statusConsumptionTextEnabled	menu2.frame.defaults.shared.status.consumption.text.enabled	2
+Status icons	Eating / Drinking Text	Status text	general.frameDefaults.statusConsumptionTextSize	menu2.frame.defaults.shared.status.consumption.text.size	2
+Status icons	Eating / Drinking Text	Status text	general.frameDefaults.statusConsumptionTextLayer	menu2.frame.defaults.shared.status.consumption.text.layer	2
+Status icons	Eating / Drinking Text	Status text	general.frameDefaults.statusConsumptionTextAnchor	menu2.frame.defaults.shared.status.consumption.text.anchor	2
+Status icons	Eating / Drinking Text	Status text	general.frameDefaults.statusConsumptionTextOffsetX	menu2.frame.defaults.shared.status.consumption.text.offset.x	2
+Status icons	Eating / Drinking Text	Status text	general.frameDefaults.statusConsumptionTextOffsetY	menu2.frame.defaults.shared.status.consumption.text.offset.y	2
+Status icons	Threat %	Status text	general.frameDefaults.showThreatIndicator	menu2.frame.defaults.shared.show.threat.indicator	2 4 5
+Status icons	Threat %	Status text	general.frameDefaults.threatIndicatorSize	menu2.frame.defaults.shared.threat.indicator.size	2 4 5
+Status icons	Threat %	Status text	general.frameDefaults.threatIndicatorLayer	menu2.frame.defaults.shared.threat.indicator.layer	2 4 5
+Status icons	Threat %	Status text	general.frameDefaults.threatIndicatorAnchor	menu2.frame.defaults.shared.threat.indicator.anchor	2 4 5
+Status icons	Threat %	Status text	general.frameDefaults.threatIndicatorOffsetX	menu2.frame.defaults.shared.threat.indicator.offset.x	2 4 5
+Status icons	Threat %	Status text	general.frameDefaults.threatIndicatorOffsetY	menu2.frame.defaults.shared.threat.indicator.offset.y	2 4 5
+Status icons	Threat %	Status text	general.frameDefaults.threatText	menu2.frame.defaults.shared.threat.text	2 4 5
+Status icons	Threat %	Status text	general.frameDefaults.threatTextSize	menu2.frame.defaults.shared.threat.text.size	2 4 5
+Status icons	Threat %	Status text	general.frameDefaults.threatTextLayer	menu2.frame.defaults.shared.threat.text.layer	2 4 5
+Status icons	Threat %	Status text	general.frameDefaults.threatTextAnchor	menu2.frame.defaults.shared.threat.text.anchor	2 4 5
+Status icons	Threat %	Status text	general.frameDefaults.threatTextX	menu2.frame.defaults.shared.threat.text.x	2 4 5
+Status icons	Threat %	Status text	general.frameDefaults.threatTextY	menu2.frame.defaults.shared.threat.text.y	2 4 5
+Status icons	Layer Status Text	Status text	general.frameDefaults.layerStatusText	menu2.frame.defaults.shared.layer.status.text	2
+Status icons	Layer Status Text	Status text	general.frameDefaults.layerStatusTextSize	menu2.frame.defaults.shared.layer.status.text.size	2
+Status icons	Layer Status Text	Status text	general.frameDefaults.layerStatusTextLayer	menu2.frame.defaults.shared.layer.status.text.layer	2
+Status icons	Layer Status Text	Status text	general.frameDefaults.layerStatusTextAnchor	menu2.frame.defaults.shared.layer.status.text.anchor	2
+Status icons	Layer Status Text	Status text	general.frameDefaults.layerStatusTextX	menu2.frame.defaults.shared.layer.status.text.x	2
+Status icons	Layer Status Text	Status text	general.frameDefaults.layerStatusTextY	menu2.frame.defaults.shared.layer.status.text.y	2
+Status icons	Look	Status icons	general.statusIconsUseMidnightStyle	menu2.uf_pet.unit.status.midnight_style	5

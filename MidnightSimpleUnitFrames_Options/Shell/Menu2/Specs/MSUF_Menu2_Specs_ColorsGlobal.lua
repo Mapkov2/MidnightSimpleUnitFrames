@@ -127,14 +127,9 @@ end, { rows = { "menu2.opt.colors" } })
 local function Control(def)
     local range, reason = def.range, GateReason(def)
     local tip = def.tip and Specs.Tip(def.label, def.tip, def.tipLabel and Specs.TipOpts.label or nil)
-    Add(def.path, function(env)
+    Add(def.path, function()
         local meta = M.AdvancedColorsParts.RowMeta(def)
         local beforeBind = def.percent and M.UsePercentInput or nil
-        if def.currentLabel then
-            beforeBind = function(control)
-                M.TrackRefresh(env.ctx, function() M.Theme.SetTranslatedText(control._msuf2Title, M.Tr(def.currentLabel())) end)
-            end
-        end
         return { kind = def.kind, switch = def.switch, dependents = def.dependents, enabled = def.enabled, values = def.values,
             reason = reason, value = def.value, beforeBind = beforeBind,
             tip = tip, row = { def.kind, meta.controlId, nil, range and { def.label, range[1], range[2], range[3] } or { def.label } },

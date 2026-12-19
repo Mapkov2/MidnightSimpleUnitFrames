@@ -420,10 +420,11 @@ local GOVERNED = {
         ["Channel ticks"] = { castbarShowChannelTicks = "castbarAccentLastTick" },
         Health = { tempMaxHealthEnabled = "tempMaxHealthBackgroundOpacity tempMaxHealthOpacity tempMaxHealthTexture",
             healthGlossEnabled = "healthGlossStrength", powerGlossEnabled = "powerGlossStrength" },
-        ["Interrupt and latency"] = { enableFocusKickIcon = "focusKickIconHeight focusKickIconOffsetX focusKickShowCastbar"
-            .. " focusKickTextSize focusKickIconWidth focusKickIconOffsetX focusKickIconOffsetY" },
     },
     unit = {
+        -- The Focus interrupt icon left All frames for Focus's Castbar home (AF-B1).
+        ["Focus kick"] = { enableFocusKickIcon = "focusKickIconHeight focusKickIconOffsetX focusKickShowCastbar"
+            .. " focusKickTextSize focusKickIconWidth focusKickIconOffsetX focusKickIconOffsetY" },
         Castbar = {
             playerCastbarOverrideEnabled = "playerCastbarOverrideMode playerCastbarOverrideB",
             focusCastbarOverrideEnabled = client == "Vanilla" and "focusCastbarOverrideColor" or nil,
@@ -443,8 +444,8 @@ local OWN_BLOCKS = { ["group/Whole group"] = true }
 local under = 0
 local function CheckGoverned(editor, name, part)
     if editor.homes then
-        -- The unit editor's homes: each switch of the table leads its rows in its section (HomesLead).
-        for head, rows in pairs(GOVERNED[name][part.key]) do
+        -- The unit editor's homes and All frames' steps: each switch of the table leads its rows in its section (HomesLead).
+        for head, rows in pairs(GOVERNED[name][part.key] or {}) do
             local led = HomesLead(part.key, head, rows, editor)
             under = under + led
         end
@@ -525,7 +526,8 @@ for _, name in ipairs({ "defaults", "unit", "group" }) do
     end
 end
 M.EditorSpecs.FrameOn = FrameOn
-assert(swept["defaults/Health"] and swept["unit/HP Text"] and swept["group/Sorting"] and swept["group/Whole group"] and under > 20,
+assert(swept["defaults/Health"] and swept["unit/HP Text"] and (client == "Vanilla" or swept["unit/Focus kick"])
+    and swept["group/Sorting"] and swept["group/Whole group"] and under > 20,
     "the governed rows were not swept: " .. under)
 
 print("PASS feature blocks: order, Basics, muted off blocks, search landing and " .. under .. " governed rows: " .. client)

@@ -990,7 +990,7 @@ if selected then
         end
         error("missing " .. control)
     end
-    return results, DB, Change
+    return results, DB, Change, M
 end
 -- Noise: what changes with no setting changed (two refreshes in a row) is no effect of any option.
 do

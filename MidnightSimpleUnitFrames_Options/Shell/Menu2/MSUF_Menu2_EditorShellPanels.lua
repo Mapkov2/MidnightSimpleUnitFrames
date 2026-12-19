@@ -2113,9 +2113,15 @@ local function PaintEntry(ui, entry, top, cache)
     if ui.homes and (entry.offPart or frame._msuf2OffCover) then OffLock.Cover(frame, ui, entry.offPart ~= nil, entry.offPart, true) end
     local shortcut = entry.heading and ui.headingActions and ui.headingActions[entry.heading]
     if shortcut then
-        -- Level with the middle of its heading, at the rows' right edge.
-        shortcut:ClearAllPoints()
-        shortcut:SetPoint("TOPRIGHT", child, "TOPLEFT", ROW_INSET + ui.inspectWidth, -y - (frame:GetHeight() - shortcut:GetHeight()) / 2)
+        -- Level with the middle of its heading, at the rows' right edge. Still there, it keeps its anchor as a row does (a fold's hang
+        -- and the header's tool row anchor it elsewhere).
+        local sx, sy = ROW_INSET + ui.inspectWidth, -y - (frame:GetHeight() - shortcut:GetHeight()) / 2
+        local _, to = shortcut:GetPoint(1)
+        if to ~= child or shortcut._msuf2AtX ~= sx or shortcut._msuf2AtY ~= sy then
+            shortcut:ClearAllPoints()
+            shortcut:SetPoint("TOPRIGHT", child, "TOPLEFT", sx, sy)
+            shortcut._msuf2AtX, shortcut._msuf2AtY = sx, sy
+        end
         SyncRowDim(shortcut, dim or shortcut._msuf2Enabled == false)
         shortcut:Show()
         cache.visible[shortcut] = true
@@ -2956,6 +2962,11 @@ function Inspector.RefreshHome(ui, part, width)
     ui.focusOffPart = part.presence and M.UnitEditorRows.PartOff(ui, part) and part or nil
     if wasOff and not homeOff or focusWasOff and not ui.focusOffPart then M.EditorPreview.AfterEnable(ui, part) end
     T.SetTranslatedText(ui.partTitle, Tr(home.label))
+    -- All frames' steps name the frames the part in focus reaches under the page title, as its parts list did.
+    if ui.scope == "all frames" and ui.headerSubtitle then
+        local applies = ui.mod.adapter.AppliesTo and ui.mod.adapter.AppliesTo(part, ui.scope, ui.inspectedSetting)
+        T.SetTranslatedText(ui.headerSubtitle, Tr(applies or "All supported frames"))
+    end
     ui.scopeBadge:Hide()
     ui.basicButton:Hide()
     ui.allButton:Hide()

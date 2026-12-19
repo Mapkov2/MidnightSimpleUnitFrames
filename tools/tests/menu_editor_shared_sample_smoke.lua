@@ -27,18 +27,9 @@ ui.body:SetSize(1250, 540)
 ui.inspectorPanel:SetSize(380, 470)
 ui:Layout()
 mw:RunTimers()
-assert(ui.inspectorMode == "basics", "Frame Defaults inherited Full list from a frame editor")
-local reduced = M.Theme.ReducedMotionEnabled
-M.Theme.ReducedMotionEnabled = function() return false end
-World.FireScript(ui.allButton, "OnClick", "LeftButton")
-assert(ui.inspectorMode == "all")
-local entering = assert(ui.allButton._msuf2HighlightMotion, "the first Full list selection snapped")
-local leaving = assert(ui.basicButton._msuf2HighlightMotion, "Basics lost its departing highlight")
-assert(entering:GetScript("OnUpdate") and leaving:GetScript("OnUpdate"), "the editor did not animate both choices")
-M.Theme.StopAllMenuAnimations()
-M.Theme.ReducedMotionEnabled = reduced
-World.FireScript(ui.basicButton, "OnClick", "LeftButton")
-assert(ui.inspectorMode == "basics" and M.EditorShell.DefaultMode() == "all", "Frame Defaults changed the frame editor mode")
+-- All frames lists its steps (AF-B1): no Basics or Full list choice, and opening it leaves the frame editors' mode alone.
+assert(not ui.basicButton:IsShown() and not ui.allButton:IsShown(), "All frames still offers Basics and Full list")
+assert(M.EditorShell.DefaultMode() == "all", "All frames changed the frame editor mode")
 M.EditorShell.RememberMode("basics")
 local sample = assert(ui.sharedSample, "missing common dummy")
 do
@@ -61,7 +52,8 @@ end
 if client == "Mainline" then
     assert(ui:SelectPart("Bar animation", true))
     local preview
-    for _, button in ipairs(ui.actionButtons) do
+    -- All frames' steps carry a part's actions on their own button row (UnitEditorHomes).
+    for _, button in ipairs(ui.homeActionButtons) do
         if button:IsVisible() and button.action.label == "Preview new icons" then preview = button end
     end
     assert(preview, "missing icon animation replay"):Click("LeftButton")
@@ -89,8 +81,10 @@ do
     if db.gf_party then saved[db.gf_party] = { db.gf_party.portraitMode } db.gf_party.portraitMode = "OFF" end
     db.player.portraitMode, db.target.portraitMode = "LEFT", "RIGHT"
     assert(ui:SelectPart("Portrait"))
+    -- Show portrait is drawn as the portrait tiles (FrameDefaultsSteps): its note stands on their row.
     local field = assert(ui.partByKey.Portrait.settings[1])
-    local holder = assert(ui.currentRows.widgets[field.key], "portrait toggle missing")
+    local tiles = assert(field.id == "portraitMode" and ui.unitEditorWidgets[field.key], "portrait toggle missing")
+    local holder = assert(tiles._msuf2TileFace and tiles:GetParent(), "portrait toggle is no tile row")
     local note = assert(holder.needsLine, "no visible portrait exceptions on fresh profile")
     assert(note:IsShown() and note.own and note.needs:find("Player and Target", 1, true), note.needs)
     assert(not db.general.frameDefaults, "reading the exceptions created defaults")
@@ -260,7 +254,7 @@ if ui.partByKey["GCD bar"] then
         "attached GCD ignored the legacy icon offset in the narrow preview")
     assert(not M.TimerBarPreview.EditorHandle(preview, "general.gcdBarX"), "attached GCD acquired an independent grip")
     for _, axis in ipairs({ "X", "Y" }) do
-        assert(RevealGCD(axis) and ui.inspectedSetting.savedKey == "general.gcdBarDetached" and ui.inspectorMode == "basics",
+        assert(RevealGCD(axis) and ui.inspectedSetting.savedKey == "general.gcdBarDetached" and ui.homeKey == "Castbar",
             "attached GCD search did not explain how to enable independent placement")
     end
 end
@@ -290,19 +284,17 @@ widget:Click("LeftButton")
 mw:RunTimers()
 assert(db.general.healthGlossEnabled == not enabled and sample.unit:Frame().MSUFSpec.health.barGloss.enabled == not enabled,
     "native inspector write did not repaint the shared dummy")
+-- All frames' step rows carry no switch: the list's Gloss switch is now the heading switch of its Bar color section.
 ui.listScroll:SetHeight(5000)
 ui.listScroll:SetVerticalScroll(0)
 ui:Paint()
-local switched
 for _, row in ipairs(ui.listRows) do
-    if row:IsVisible() and row.hit.switch == gloss then
-        row.presence:Click("LeftButton")
-        switched = true
-        break
-    end
+    assert(not (row:IsVisible() and row.presence and row.presence:IsShown()), "a step row carries a switch")
 end
+assert(widget.boundTo == gloss and widget:IsVisible(), "Gloss has no heading switch")
+widget:Click("LeftButton")
 mw:RunTimers()
-assert(switched and sample.unit:Frame().MSUFSpec.health.barGloss.enabled == enabled, "left switch did not repaint the dummy")
+assert(sample.unit:Frame().MSUFSpec.health.barGloss.enabled == enabled, "the heading switch did not repaint the dummy")
 db.general.fontSize = 21
 sample:Refresh()
 assert(sample.unit:Frame().MSUFSpec.fontSize == 21 and db.player.fontSize == 39, "shared font edit did not reach sample")
@@ -478,25 +470,18 @@ do
     assert(setting and editor:Reveal("all frames", "Castbar", setting), "no shared castbar glow switch")
     local widget = assert(editor.unitEditorWidgets[setting.key])
     local preview = editor.castPreview
-    editor.listScroll:SetHeight(5000)
-    editor.listScroll:SetVerticalScroll(0)
-    editor:Paint()
-    local function GlowSwitch()
-        for _, row in ipairs(editor.listRows) do
-            if row:IsVisible() and row.hit.switch == setting then return row.presence end
-        end
-        error("missing glow switch in the parts list")
-    end
+    -- All frames' step rows carry no switch (the parts list had one): the glow row of the Castbar step's Look section is its switch.
+    assert(editor.homeKey == "Castbar" and widget:IsVisible(), "the glow row is not shown in the Castbar step")
     for _, enabled in ipairs({ true, false, true }) do
         if widget._msuf2CommandAction.get() ~= enabled then widget:Click("LeftButton") end
         mw:RunTimers()
         preview.progress = .85
         preview:Animate()
         local glow = preview.frame.statusBar._msufGlowOverlay
-        assert(GlowSwitch().on == enabled and db.general.castbarShowGlow == enabled, "glow switches disagree")
+        assert((widget:GetChecked() and true or false) == enabled and db.general.castbarShowGlow == enabled, "glow switch and saved value disagree")
         assert(glow and glow:IsVisible() == enabled and (not enabled or glow:GetAlpha() > .6), "shared glow did not follow its switch")
     end
-    GlowSwitch():Click("LeftButton")
+    widget:Click("LeftButton")
     mw:RunTimers()
     assert(not widget._msuf2CommandAction.get() and not preview.frame.statusBar._msufGlowOverlay:IsShown())
 end

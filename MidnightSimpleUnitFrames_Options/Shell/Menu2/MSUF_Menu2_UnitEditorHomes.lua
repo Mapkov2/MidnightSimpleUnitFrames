@@ -7,8 +7,8 @@ local Panels = M.EditorShellPanels
 -- The unit editor's list rows: several small parts merged into one home each (Data.homes), the settings column showing a whole
 -- home, its tabs and sections. Parts stay what the shell inspects (ui.inspectedKey is the part in focus); a home only says where
 -- each setting of a part is shown. One layer for every editor with homes: a homes list carries its adapter and its data
--- (list.adapter, list.data); the unit frames use the defaults below, Group Frames pass their own (Homes.For). Frame Defaults
--- keeps its part list; other editors can use FromParts for one part per home.
+-- (list.adapter, list.data); the unit frames use the defaults below, Group Frames and All frames (its steps) pass their own
+-- (Homes.For); other editors can use FromParts for one part per home.
 local Homes = {}
 M.UnitEditorHomes = Homes
 local adapter = M.EditorShell.Module("unitframes").adapter
@@ -71,6 +71,8 @@ end
 
 -- Whether a part has a setting for this frame (path: one its rules place in that "Home/Section").
 local function Offered(part, list, path)
+    -- All frames' status catalog, not built yet (FrameDefaults DeferStatus), counts as offered: reading it would build it at the open.
+    if rawget(part, "settings") == nil and part.hasDefaults then return true end
     for _, s in ipairs(part.settings) do
         if not s.editorTwin and list.adapter.IsAvailable(s, list.scope) and (not path or PathOf(part, s, list) == path) then return true end
     end
@@ -129,7 +131,7 @@ local function StatusSections(home, spec, parts, list)
     AddSections(home, spec.sections or {}, spec)
 end
 local function BuildHome(list, spec, parts)
-    local home = { key = spec.key, label = spec.key, sub = spec.sub, count = spec.count, style = spec.style, switchPart = nil,
+    local home = { key = spec.key, label = spec.key, sub = spec.sub, count = spec.count, style = spec.style, step = spec.step, switchPart = nil,
         parts = {}, partSet = {}, tabOf = {}, statusParts = {}, firstSection = {} }
     -- A home is the owner of its own sections (those outside a tab).
     home.sections, home.byName, home.home = {}, {}, home
@@ -193,7 +195,7 @@ local function FirstSections(home, list)
     Walk(home)
 end
 
---[[ adapter.Homes(scope) for a unit frame (nil for All frames): the homes of that frame in list order, a frame's missing homes
+--[[ adapter.Homes(scope) for a unit frame (All frames: its steps, FrameDefaultsStepsData): the homes of that frame in list order, a frame's missing homes
 left out (Target of target has no Castbar). Built once per parts list of the scope. Shape:
   homes[i] = { key = "Health bar", label = "Health bar", sub = "Absorbs, heal prediction, opacity" | nil,
       switchPart = part | nil (the part whose switch the list row shows), count = "status" | "textures" | nil (what the row shows
@@ -211,7 +213,7 @@ left out (Target of target has no Castbar). Built once per parts list of the sco
 local built = setmetatable({}, { __mode = "k" })
 -- Homes.For(scope[, owner, data]): another editor passes its own adapter and data (Group Frames); the unit frames use theirs.
 function Homes.For(scope, owner, data)
-    if scope == "all frames" then return nil end
+    if scope == "all frames" and not data then return nil end
     owner, data = owner or adapter, data or Data
     local parts = owner.Parts(scope)
     local list = built[parts]
@@ -386,6 +388,7 @@ local function StateTable(field)
     end
     return saved
 end
+Homes.StateTable = StateTable
 local function OpenState(ui, home)
     local saved = StateTable("editorSections")
     local key = ui.ctx.key .. "/home:" .. home.key
@@ -466,6 +469,9 @@ function Homes.Place(ui, part, setting, asked)
     end
     local parent = (section or first) and (section or first).parent
     if parent and not open[parent.id] then open[parent.id], ui.homeOpened = true, true end
+    -- The step shown before the first pick is the inspector's (RefreshHome), not yet the saved one.
+    local left = current or list.byKey[ui.homeKey or ""]
+    if left and left ~= home and left.step then M.FrameDefaultsSteps.Leave(ui, left) end
     saved[key], ui.homeKey = home.key, home.key
     -- A folded home that is picked shows its row: the fold opens.
     if FOLDED[home.key] and not ui.morePartsOpen then
@@ -540,7 +546,9 @@ function Homes.ListEntries(ui)
     if ui.homeEntriesOf == homes and ui.homeEntriesOpen == open then return ui.homeEntries end
     local entries, folded = {}, {}
     for _, home in ipairs(homes) do
-        local entry = { part = home.switchPart or home.statusParts[1] or home.parts[1], home = home, noSwitch = not home.switchPart }
+        -- A step stands for the part it opens on (Texture: Health bar first, not the Castbar part of its last section).
+        local part = home.switchPart or home.statusParts[1] or home.step and home.focusPart or home.parts[1]
+        local entry = { part = part, home = home, noSwitch = not home.switchPart }
         if FOLDED[home.key] then folded[#folded + 1] = entry else entries[#entries + 1] = entry end
     end
     if folded[1] then
@@ -700,6 +708,7 @@ end
 function Homes.PaintListRow(ui, row, hit)
     local home, label = hit.home, row._msuf2Label
     if row.homeShown ~= home then PaintHomeRow(ui, row, hit, home, label) end
+    if row.stepHome or home and home.step then M.FrameDefaultsSteps.PaintRow(row, home, label) end
     if not (home and home.count and not home.fold) then return end
     -- Counted like the rows read: once per editor refresh (ui.controlRevision), so an unchanged repaint counts nothing.
     ui.homeWrite = Homes.WriteStamp()
@@ -726,7 +735,8 @@ function Homes.ListChrome(ui)
     T.SetTranslatedText(ui.searchHint, Tr("Find in %s"):format(frame))
     ui.allFilter:Hide()
     ui.onFilter:Hide()
-    if ui.previewColumn and not ui.homesHint then
+    -- All frames' shared sample names its own hint.
+    if ui.previewColumn and not ui.homesHint and ui.scope ~= "all frames" then
         local parent = ui.preview and ui.preview.hintParent
         local hint
         if parent then
@@ -804,9 +814,9 @@ function Homes.ValueText(ui, setting)
         if type(values) == "table" then return ChoiceText(values, value) end
     end
 end
--- A section's switch: the one the data names (switches), else the switch of a part whose own section this is.
+-- A section's switch: the one the data names (switches; an open section too, All frames' Absorbs), else the switch of a part
+-- whose own section this is.
 local function SwitchOf(section, items, home, parts)
-    if section.open and section.style ~= "unitfilter" then return end
     local token = section.switch
     if token then
         for index, s in ipairs(items) do
@@ -816,6 +826,7 @@ local function SwitchOf(section, items, home, parts)
             end
         end
     end
+    if section.open and section.style ~= "unitfilter" then return end
     for index, s in ipairs(items) do
         local part = parts[s]
         if part and s == part.presence and part ~= home.switchPart and s.kind == "toggle" then return index end
@@ -1380,6 +1391,8 @@ local function TileGroup(ui, section, settings)
         for _, s in ipairs(settings) do
             local widget = holder.widgets and holder.widgets[s.key]
             if widget and s.control then map[s.control] = widget end
+            -- The hidden rows a tile row stands for (All frames' portrait tiles) lead to it: a list hit or a reason flashes it.
+            for _, twin in ipairs(widget and s.twins or empty) do map[twin.key] = widget end
         end
         -- The color tiles shown now are the ones a gradient stop repaints (EditorTiles STYLES.color), not the last ones built.
         if holder.repaintGradient then
@@ -1760,6 +1773,7 @@ local function Build(ui, home, cache, tab)
     end
     -- No open Color section took them: they close the last open section, never sit under a folded heading.
     if strip then table.insert(entries, (tail or (stripped and 1 or 0)) + 1, strip) end
+    if home.step then entries[#entries + 1] = M.FrameDefaultsSteps.Foot(ui, home) end
     return entries, shown
 end
 -- The shell places a heading's dots (ui.headingActions); a reveal of a color ends on its dots (ui.colorDots, the shell host).

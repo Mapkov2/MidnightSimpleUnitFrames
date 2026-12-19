@@ -132,8 +132,8 @@ local function RevealSpellAdd(state)
         state.kind, state.view, state.key = "auraStyleContainer", "buff", "auras3.shared.animateNewIcons"
     end
 end
-local function RevealCastbarAction(part, control)
-    local ui = Pilot.Open(ALL_FRAMES, part)
+local function RevealCastbarAction(part, control, scope)
+    local ui = Pilot.Open(scope or ALL_FRAMES, part)
     if not ui then return false end
     local button = Pilot.ActionButton(ui, control)
     if button then
@@ -147,9 +147,53 @@ end
 -- frames or none). A row or saved key lands by Player's row match; the 7.0 timer chooser (timers.preview, timers.selected) on the
 -- timer's switch, a timer's bar color on its dots.
 local TIMERS = "^menu2%.opt%.castbar%.global%.timers%."
+local function IsTimer(control, key)
+    return control:find(TIMERS) ~= nil or type(key) == "string" and key:find("^general%.castbarTimers%.") ~= nil
+end
+-- The shared rows All frames lists no more (EditorSpecs.HiddenOn) and the frame page each lives on now: Focus > Castbar for the
+-- Focus interrupt tracker, Player > Buffs / Debuffs for Blizzard's aura frames and the weapon enchants. false: the Cooldown Manager
+-- anchor is on every unit frame's Whole frame > Position (EditorSpecs.AddCooldownAnchor), no one page.
+local MOVED = {}
+Routes.MovedFromAllFrames = MOVED
+for _, control in ipairs(M.WordList [[
+    enable.focus.kick.icon focus.kick.icon.height focus.kick.icon.width focus.kick.icon.offset.x focus.kick.icon.offset.y
+    focus.kick.show.castbar reset.position text
+]]) do MOVED["menu2.opt.castbar.global.focus.kick." .. control] = "focus" end
+for _, control in ipairs(M.WordList "native-flow.weapon-enchants blizzard-aura-frames.hide-buffs blizzard-aura-frames.hide-debuffs") do
+    MOVED["menu2.auras3_styling.auras.style.appearance." .. control] = PLAYER
+end
+for _, unit in ipairs(M.WordList "arena boss pet") do MOVED["menu2.uf_" .. unit .. ".unit.anchoring.cooldown_manager"] = false end
+local function MovedHome(control)
+    local scope = MOVED[control]
+    if scope and M.SupportsFrameScope(scope) then return scope end
+end
+-- The unit scope a search result of a page's control belongs to (search paths and EditorPilot's landing share this rule): Player for
+-- the timer bars, the frame of a row that moved from All frames onto one frame page; nil for anything else.
+function Routes.ResultHome(page, exact)
+    if type(exact) ~= "table" then return nil end
+    local control = exact.controlId or ""
+    if IsTimer(control, exact.settingKey) then return PLAYER end
+    local styled = M.UnitEditorAuraRows.AppearanceTarget(page or "", control, exact)
+    return (MovedHome(styled or control))
+end
+-- The Cooldown Manager anchor is one global switch on every unit frame (Specs.AddCooldownAnchor), indexed under the catalog's alias
+-- pages (MOVED false). A result of an alias, or one that names no frame, opens Player's Whole frame > Position, as the runtime
+-- warning does; a frame's own row, or an alias of the frame the player is on, stays on that frame.
+local COOLDOWN_ROWS = { ["general.anchorToCooldown"] = "cooldown_manager", ["general.cooldownAnchorPosition"] = "cooldown_alignment",
+    ["general.cooldownAnchorLayoutY"] = "cooldown_origin" }
+local function RevealCooldownAnchor(state)
+    local row = state.control:match("^menu2%.uf_%a+%.unit%.anchoring%.(cooldown_%a+)$")
+        or not state.control:find("^menu2%.uf_") and COOLDOWN_ROWS[state.key]
+    if not row or not M.UnitPage.CooldownAnchorSupported() then return end
+    local unit = state.page:match("^uf_(%a+)$")
+    local editor = M.activeKey == "uf_editor" and M.cache.uf_editor and M.cache.uf_editor.editorUI
+    local alias = unit and MOVED["menu2.uf_" .. unit .. ".unit.anchoring.cooldown_manager"] == false
+    local scope = unit and (not alias or editor and editor.scope == unit) and unit or PLAYER
+    state.page, state.scope, state.id = "uf_" .. scope, scope, "menu2.uf_" .. scope .. ".unit.anchoring." .. row
+end
 local function RevealTimerResult(state)
     local control, key = state.control, state.key
-    if not (control:find(TIMERS) or type(key) == "string" and key:find("^general%.castbarTimers%.")) then return end
+    if not IsTimer(control, key) then return end
     state.scope = PLAYER
     local id, color = control:match(TIMERS .. "(%a+)%."), control:find("%.colors$")
     if (id or key) and not color then return end
@@ -164,15 +208,21 @@ end
 local function RevealCastbarResult(state)
     local timer = RevealTimerResult(state)
     if timer ~= nil then return timer end
+    local moved = MovedHome(state.control)
+    if moved then
+        state.scope = moved
+        return
+    end
     if state.scope ~= ALL_FRAMES or state.exact.settingKey or state.kind then return end
-    local part = M.GlobalPage.EditorCastbarActionPart(state.control)
-    if part then return RevealCastbarAction(part, state.control) end
+    local part, scope = M.GlobalPage.EditorCastbarActionPart(state.control)
+    if part then return RevealCastbarAction(part, state.control, scope) end
 end
 -- A shared aura appearance control lands on the Aura Style page's container it styles.
 local function RevealAuraAppearance(state)
     local id, appearance = M.UnitEditorAuraRows.AppearanceTarget(state.page, state.control, state.exact)
     if id == false then return false end
     if id then state.page, state.id, state.kind, state.view = "auras3_styling", id, appearance and "auraStyleContainer", appearance end
+    state.scope = MovedHome(state.id or "") or state.scope
 end
 local function RevealBarsResult(state)
     local scope, control = state.scope, state.control
@@ -257,6 +307,7 @@ function Routes.Reveal(state)
         local ui = editor.Open(state.scope, "Status icons")
         return ui and ui.inspectedKey == "Status icons" and (not ui.homes or Pilot.ShowHit(ui, nil, "Status icons")) or false
     end
+    RevealCooldownAnchor(state)
     local results = Routes.Results(state.page)
     local rule = results and results.reveal
     if rule then return rule(state) end
@@ -307,6 +358,14 @@ ROUTES.opt_fonts = { results = {} }
 ROUTES.party = { owner = "GroupEditor", scope = "party", unaliased = true }
 ROUTES.raid = { owner = "GroupEditor", scope = "raid", unaliased = true }
 ROUTES.gf_editor = { owner = "GroupEditor" }
-ROUTES.auras3_custom = { workspace = { unit = "Custom container 1", group = "Spell indicators" }, results = { fixed = ALL_FRAMES } }
+-- The old Custom page's Group Frames button is gone (Group Frames are in the frame list): an older result of it opens the group
+-- editor's Auras, where the button led.
+local function RevealGroupLink(state)
+    if not state.control:find("%.moved%-page%.open%.gf%-auras$") then return end
+    local ui = Routes.Open("gf_auras")
+    return ui and ui.inspectedKey == "Auras" or false
+end
+ROUTES.auras3_custom = { workspace = { unit = "Custom container 1", group = "Spell indicators" },
+    results = { fixed = ALL_FRAMES, reveal = RevealGroupLink } }
 ROUTES.auras3_filters = { workspace = { unit = "Buffs", group = "Buffs" } }
 Pilot.RegisterDefaultsPage()

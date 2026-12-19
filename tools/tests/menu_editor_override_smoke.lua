@@ -87,7 +87,8 @@ assert(not copyPopup:IsShown(), "Target copy popup remained interactive after sw
 assert(M.activeKey == "frame_defaults" and defaultsUI.scope == "all frames")
 assert(defaultsUI.headerSubtitle and defaultsUI.headerSubtitle:GetText() == M.Tr("Unit Frames and Group Frames"))
 assert(defaultsUI.headerAction and defaultsUI.headerAction:IsShown() and defaultsUI.headerAction._msuf2Label:GetText() == M.Tr("Reset bars and fonts"))
-assert(defaultsUI.inspectedKey == "Health" and defaultsUI.partTitle:GetText() == "All frames  ›  Bar look and textures")
+-- All frames opens on its first step (AF-B1); the title names the step, as a frame's home title names the home.
+assert(defaultsUI.inspectedKey == "Health" and defaultsUI.homeKey == "Bar color" and defaultsUI.partTitle:GetText() == M.Tr("Bar color"))
 assert(M.EditorPilot.Open("target") == ui and ui.inspectedKey == "Health")
 
 local function FindOn(editor, id)

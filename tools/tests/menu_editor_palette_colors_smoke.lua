@@ -122,7 +122,8 @@ local function CheckHomeColors(ui, part, where)
         end
     end
 end
--- All frames hides even waiting colors. Check their real header and picker, including parts with extra palette sources.
+-- All frames hides even waiting colors. Its steps are homes: each color sits behind its section's dots, a reveal ends on them,
+-- waiting ones grey the dots with a reason, and the dots' picker sets a usable color and names its undo step as the row did.
 local function CheckDefaults(ui)
     local waiting, live = 0, 0
     for _, part in ipairs(ui.parts) do
@@ -130,16 +131,20 @@ local function CheckDefaults(ui)
             if M.Widgets.IsDetailColor(s) and not s.editorTwin and ui.mod.adapter.IsAvailable(s, ui.scope) then
                 local where = "All frames > " .. part.key .. " > " .. s.label
                 flashed, picked = nil, nil
-                assert(ui:Reveal(ui.scope, part.key, s) and flashed and flashed == ui.headerPalette and not picked, where .. ": missed dots")
-                local button, offered = ui.headerPalette, ui.inPalette
-                assert(Listed(ui)[s] == nil, where .. ": color row still listed")
+                assert(ui:Reveal(ui.scope, part.key, s), where .. ": no reveal")
+                local button = ui.colorDots and ui.colorDots[s]
+                assert(button and button:IsVisible() and flashed == button and not picked, where .. ": missed dots")
+                for _, entry in ipairs(ui.entries) do assert(entry.setting ~= s, where .. ": color row still listed") end
+                local offered = button.dots.colors and Rows.InPalette(ui, button.dots.colors) or {}
                 if not button:IsEnabled() then
                     assert(not offered[1] and button.reason and button.reason ~= "", where .. ": unexplained or incorrect lock")
                     waiting = waiting + 1
-                elseif offered and offered[s] then
+                elseif offered[s] then
                     World.FireScript(button, "OnClick", "LeftButton")
                     assert(picked and #picked >= #offered, where .. ": missing picker colors")
-                    if button.action.label == "Colors" or part.appearanceKind or s.label == "Unavailable fill color" then
+                    local d = button.dots
+                    -- A bespoke source (the castbar palette) names its own entries, as the part view's bespoke palettes did.
+                    if d.own and d.sources[1] == d.own or part.appearanceKind or s.label == "Unavailable fill color" then
                         local owner
                         for _, item in ipairs(picked) do
                             if item._msuf2ColorLabel == (offered[s].decl.colorLabel or s.label) then owner = item end

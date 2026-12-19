@@ -96,20 +96,16 @@ local function CheckBarLook(ui)
     local previous = { g.barMode, g.darkMode, g.useClassColors, g.enableHealthGradient, target.healthColorMode }
     g.barMode, g.darkMode, g.useClassColors, g.enableHealthGradient = "dark", true, false, false
     target.healthColorMode = "UNIFIED"
-    -- Basics has just the two shading switches. The HP% mode and its stops live in Customize.
+    -- The Bar color step holds the mode, the two shading switches and the HP% mode with its stops (Basics/Customize are gone).
     local function Part(key, id)
-        assert(ui:SelectPart(key, true, nil, "basics"))
-        mw:RunTimers()
-        local widget = ui.unitEditorWidgets[id]
-        assert(widget and widget:IsVisible(), key .. " Basics lost " .. id)
+        local widget, shown = ShowSetting(ui, "all frames", id)
+        assert(widget and widget:IsVisible() and shown.homeKey == "Bar color", key .. " lost " .. id .. " from the Bar color step")
         return widget
     end
     local mode = Part("Health", modeId)
     local shade = Part("Bar gradients", "menu2.opt.bars.global.gradient.enable.gradient")
     local powerShade = Part("Bar gradients", "menu2.opt.bars.global.gradient.enable.power.gradient")
-    assert(shade:IsEnabled() and powerShade:IsEnabled() and ui.inspectorMode == "basics")
-    local hidden = ui.unitEditorWidgets[enabledId]
-    assert(not hidden or not hidden:IsVisible(), "HP-based colors belong in Customize")
+    assert(shade:IsEnabled() and powerShade:IsEnabled() and ui.inspectorMode == "all")
     local function HealthGradient()
         local toggle = ShowSetting(ui, "all frames", enabledId)
         assert(ui.inspectorMode == "all" and toggle:IsEnabled())
@@ -130,23 +126,21 @@ local function CheckBarLook(ui)
     toggle = HealthGradient()
     assert(g.barMode == "gradient" and toggle:IsEnabled(), "choosing Gradient did not unlock the switch immediately")
     mode = Part("Health", modeId)
-    assert(mode.buttons[4]._msuf2Active and mode.buttons[4]._msuf2Label:GetText() == M.Tr("Gradient")
-        and not mode._msuf2SelectionMotions, "the inspector selection obscures its caption")
-    -- Choices too wide for their row are offered in a dropdown field that writes through the same segment.
-    -- With six choices the regular inspector can already be too narrow.
-    -- Exercise both layouts with explicit narrow and wide rows.
+    -- The Bar color step draws the modes as picture tiles (AF-B3): the tile picked is marked and keeps its name.
+    assert(mode._msuf2TileFace and mode.buttons[4]._msuf2Value == "gradient" and mode.buttons[4]._msuf2Active
+        and mode.buttons[4]._msuf2Label:GetText() == M.Tr("By health") and not mode._msuf2SelectionMotions,
+        "the inspector selection obscures its caption")
+    -- The tiles stay tiles in a narrow row (the segments' dropdown is checked on Target below) and write through the same control.
     local fits = 840
     mode:SetWidth(60)
     World.FireScript(mode, "OnSizeChanged", 60, 26)
-    local face = assert(mode._msuf2DropdownFace, "a segment too narrow for its choices has no dropdown")
-    assert(face:IsShown() and face:IsEnabled() and not mode.buttons[1]:IsShown() and face:GetValue() == "gradient")
-    face._msuf2OnValueChanged("unified")
-    assert(g.barMode == "unified" and face:GetValue() == "unified" and mode:GetValue() == "unified",
-        "the dropdown did not write through the segment")
-    face._msuf2OnValueChanged("gradient")
+    assert(not mode._msuf2DropdownFace and mode.buttons[1]:IsShown(), "the mode tiles turned into a dropdown")
+    Choose("unified")
+    assert(g.barMode == "unified" and mode:GetValue() == "unified" and mode.buttons[2]._msuf2Active, "the tile did not write the mode")
+    Choose("gradient")
     mode:SetWidth(fits)
     World.FireScript(mode, "OnSizeChanged", fits, 26)
-    assert(g.barMode == "gradient" and not face:IsShown() and mode.buttons[1]:IsShown(), "a segment that fits kept the dropdown")
+    assert(g.barMode == "gradient" and mode.buttons[1]:IsShown() and mode.buttons[4]._msuf2Active, "a wide row lost the mode tiles")
     assert(target.healthColorMode == nil and not g.darkMode and not g.useClassColors) -- a global pick clears each frame's own mode
     toggle = HealthGradient()
     Click(toggle)
@@ -155,7 +149,7 @@ local function CheckBarLook(ui)
         local widget, owner, row = ShowSetting(ui, "all frames", prefix .. suffix)
         -- Other owners can keep shared dots enabled. Check this color's actual membership as well as its gate.
         if owner.colorDots and owner.colorDots[row] == widget then
-            local offered = owner.inPalette and owner.inPalette[row]
+            local offered = M.EditorRows.InPalette(owner, widget.dots.colors or {})[row]
             local access = assert(M.EditorSpecs.RowAccess(row, owner.scope))
             assert((offered ~= nil) == access.enabled(), "palette disagrees with " .. suffix)
             assert(not offered or widget:IsEnabled(), "disabled palette for " .. suffix)
@@ -210,6 +204,22 @@ local function CheckBarLook(ui)
     assert(db.player.powerChunkedFill and db.player.powerSmoothFill == false)
     db.player.powerSmoothFill, db.player.powerChunkedFill = previousSmooth, previousChunked
     g.barMode, g.darkMode, g.useClassColors, g.enableHealthGradient, target.healthColorMode = unpack(previous, 1, 5)
+    -- Choices too wide for their row are offered in a dropdown field that writes through the same segment (EditorRows' FitSegment).
+    -- Exercise both layouts with explicit narrow and wide rows.
+    local side = ShowSetting(ui, "target", "menu2.uf_target.unit.portrait.position")
+    local before, wide = target.portraitMode, side:GetWidth()
+    local other = before == "LEFT" and "RIGHT" or "LEFT"
+    side:SetWidth(60)
+    World.FireScript(side, "OnSizeChanged", 60, 26)
+    local face = assert(side._msuf2DropdownFace, "a segment too narrow for its choices has no dropdown")
+    assert(face:IsShown() and face:IsEnabled() and not side.buttons[1]:IsShown() and face:GetValue() == before)
+    face._msuf2OnValueChanged(other)
+    assert(target.portraitMode == other and face:GetValue() == other and side:GetValue() == other,
+        "the dropdown did not write through the segment")
+    face._msuf2OnValueChanged(before)
+    side:SetWidth(wide)
+    World.FireScript(side, "OnSizeChanged", wide, 26)
+    assert(target.portraitMode == before and not face:IsShown() and side.buttons[1]:IsShown(), "a segment that fits kept the dropdown")
     assert(M.EditorPilot.RevealResult("opt_bars", { controlId = "menu2.opt.bars.global.gradient.health.strength",
         settingKey = "general.gradientStrength" }))
     assert(M.activeKey == "frame_defaults" and ui.scope == "all frames")
@@ -230,8 +240,9 @@ local function CheckPilot()
     ui:RefreshSelection()
     CheckBarLook(ui)
     local blizzardFrames = "menu2.auras3_styling.auras.style.appearance.blizzard-aura-frames.hide-"
+    -- The Blizzard aura frame switches live on Player's Buffs and Debuffs (All frames steps, AF-B1).
     for _, lane in ipairs({ "buff", "debuff" }) do
-        local switch = ShowSetting(ui, "all frames", blizzardFrames .. lane .. "s")
+        local switch = ShowSetting(ui, "player", blizzardFrames .. lane .. "s")
         local field = lane == "buff" and "hideBlizzardBuffFrame" or "hideBlizzardDebuffFrame"
         local before = not not db.auras3.shared[field]
         assert(switch._msuf2CommandAction.get() == before, "global aura row lost its source during deferred layout")

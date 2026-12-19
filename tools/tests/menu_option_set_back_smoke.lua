@@ -138,13 +138,18 @@ local function Expect(ok, message)
     end
 end
 local colors = "menu2.opt.colors.advanced."
-local function SharedEdits(db, change)
+local function SharedEdits(db, change, M)
     local g = db.general
     local gradient = colors .. "appearance.gradient.enabled"
     g.barMode, g.darkMode, g.useClassColors = "dark", true, false
-    db.player.healthColorMode = "unified"
+    -- Player shows Dark Mode under its own key and follows the switch's Gradient; Target's own Class Colors stay (owner
+    -- 2026-12-18). A raw write is announced as real writers do.
+    db.player.healthColorMode, db.target.healthColorMode = "DARK", "CLASS"
+    M.ApplyService.NoteWrite()
     change(gradient, true)
-    assert(g.barMode == "gradient" and not db.player.healthColorMode)
+    assert(g.barMode == "gradient" and not db.player.healthColorMode and db.target.healthColorMode == "CLASS")
+    db.target.healthColorMode = nil
+    M.ApplyService.NoteWrite()
     change(colors .. "appearance.bar.mode", "class")
     change(gradient, true)
     change(gradient, false)
@@ -156,27 +161,74 @@ local function SharedEdits(db, change)
     change(gradient, true)
     Expect(g.enableHealthGradient == nil, "gradient switch left an explicit default")
 
+    -- An unsaved slot shows its factory value (none in this world: its fallback or initial one) and is own when that differs
+    -- from the All frames value: an edit then leaves it unsaved and only a release makes it follow; one that shows the All
+    -- frames value follows and the edit writes it. A raw write is announced as real writers do.
+    local Own, rows = M.FrameDefaultsOwn, {}
+    for _, part in ipairs(M.EditorShell.Module("framedefaults").adapter.Parts("all frames")) do
+        for _, s in ipairs(part.settings) do if s.frameDefault then rows[s.id] = s end end
+    end
     local toggle = "menu2.frame.defaults.shared.show.leader.icon"
     db.player.showLeaderIcon, db.gf_party.leaderIcon = nil, nil
+    M.ApplyService.NoteWrite()
+    local leader = rows.showLeaderIcon
+    assert(Own.Value(leader) == true and not Own.Owns(leader, "player.showLeaderIcon") and not Own.Owns(leader, "gf_party.leaderIcon"),
+        "unsaved leader icon slots that show the All frames value are own")
     change(toggle, false)
     assert(db.player.showLeaderIcon == false and db.gf_party.leaderIcon == false)
     change(toggle, true)
     Expect(db.player.showLeaderIcon == nil and db.gf_party.leaderIcon == nil and not (g.frameDefaults and g.frameDefaults.showLeaderIcon ~= nil),
         "indicator switch left an explicit default")
 
-    local role, party = "menu2.frame.defaults.shared.role.icon", db.gf_party
-    party.roleIcon, party.roleIconShowTank, party.roleIconShowHealer, party.roleIconShowDPS = nil, false, false, false
+    local role, party, row = "menu2.frame.defaults.shared.role.icon", db.gf_party, rows.roleIcon
+    local function Unsaved()
+        party.roleIcon, party.roleIconShowTank, party.roleIconShowHealer, party.roleIconShowDPS = nil, false, false, false
+        if g.frameDefaults then g.frameDefaults.roleIcon = nil end
+        M.ApplyService.NoteWrite()
+    end
+    Unsaved()
+    -- Party's unsaved switch shows Off: own where most group frames show the role icon (Mainline), following where not.
+    local own = Own.Value(row) ~= false
+    assert(Own.Owns(row, "gf_party.roleIcon") == own, "Party's unsaved role icon is " .. (own and "not " or "") .. "own")
+    if own then
+        -- A release makes it follow (the switch's projection turns its roles on).
+        assert(Own.Release({ row }, "party"))
+        assert(party.roleIcon and party.roleIconShowTank and party.roleIconShowHealer and party.roleIconShowDPS, "the release did not make Party follow")
+        Unsaved()
+        assert(Own.Owns(row, "gf_party.roleIcon"), "Party's unsaved role icon is not own again")
+        -- An edit leaves it unsaved and takes the frames that follow along (through the row's access: the recorder's change first
+        -- switches the part's gates on, Party's role icon among them).
+        M.EditorSpecs.RowAccess(row, "all frames").write(false)
+        assert(party.roleIcon == nil and not party.roleIconShowTank and db.gf_raid.roleIcon == false, "the edit wrote Party's own role icon")
+        -- With the All frames value unsaved again, the switch shows what most group frames use (Off): Party follows.
+        Unsaved()
+        assert(Own.Value(row) == false and not Own.Owns(row, "gf_party.roleIcon"), "Party does not follow an unsaved Off")
+    end
     change(role, true)
     assert(party.roleIcon and party.roleIconShowTank and party.roleIconShowHealer and party.roleIconShowDPS)
     change(role, false)
-    Expect(party.roleIcon == nil and party.roleIconShowTank == false and party.roleIconShowHealer == false and party.roleIconShowDPS == false,
-        "role switch left an explicit default or temporary filters")
+    Expect(party.roleIcon == nil and party.roleIconShowTank == false and party.roleIconShowHealer == false and party.roleIconShowDPS == false
+        and not (g.frameDefaults and g.frameDefaults.roleIcon ~= nil), "role switch left an explicit default or temporary filters")
 
     local layer = "menu2.frame.defaults.shared.leader.icon.layer"
     g.frameDefaults = { leaderIconLayer = 7 }
     db.gf_party.leaderIconLayer = 7
+    M.ApplyService.NoteWrite()
+    -- Each other slot as the rule gives it: one that shows 7 (an unsaved unit layer starts there) follows and takes the edit, one
+    -- with a layer of its own (Raid's saved 2) keeps it.
+    local layers, before, owned = rows.leaderIconLayer, {}, {}
+    for _, path in ipairs({ "player.leaderIconLayer", "target.leaderIconLayer", "gf_raid.leaderIconLayer" }) do
+        local scope, key = path:match("^(.-)%.(.+)$")
+        before[path], owned[path] = db[scope][key], Own.Owns(layers, path)
+    end
+    assert(before["player.leaderIconLayer"] == nil and not owned["player.leaderIconLayer"], "Player's unsaved layer 7 is own")
     change(layer, 9)
     assert(db.gf_party.leaderIconLayer == 9)
+    for path, was in pairs(before) do
+        local scope, key = path:match("^(.-)%.(.+)$")
+        local want = owned[path] and was or 9
+        assert(db[scope][key] == want, path .. " is " .. tostring(db[scope][key]) .. " after the edit, the rule gives " .. tostring(want))
+    end
     change(layer, 7)
     Expect(g.frameDefaults and g.frameDefaults.leaderIconLayer == 7 and db.gf_party.leaderIconLayer == 7, "lost saved shared layer")
 
@@ -229,7 +281,7 @@ local function SlotEdits(db, change)
 end
 local function Check(scope)
     local cases = Cases(scope)
-    local results, db, change = record(root, client, scope, cases)
+    local results, db, change, M = record(root, client, scope, cases)
     for id in pairs(cases) do
         local row = results[id]
         if row or not classic then
@@ -261,7 +313,7 @@ local function Check(scope)
         change(prefix .. "buff.stackx", x)
         assert(auras.renderer == "CUSTOM" and auras.debuff.stackY == y + 1, "lost the second lane edit")
     elseif scope == "all frames" and not classic then
-        SharedEdits(db, change)
+        SharedEdits(db, change, M)
     end
 end
 for _, scope in ipairs({ "player", "focus", "boss", "pet", "target", "targettarget", "all frames", "party", "raid" }) do

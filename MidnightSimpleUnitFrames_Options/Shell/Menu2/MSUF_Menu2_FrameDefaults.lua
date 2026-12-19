@@ -5,14 +5,29 @@ local M = MSUF.MSUF2
 local Defaults, fields = {}, {}
 M.FrameDefaults = Defaults
 
+local EMPTY = {}
 local function Values()
     return M.EnsureDB().general.frameDefaults
 end
 
+-- The row shows the All frames value: the saved one, else what most frames use (FrameDefaultsOwn). The samples pass the
+-- saved values and keep the field's initial value for an unsaved one.
 local function Read(field, values)
-    if values == nil then values = Values() end
+    if values == nil then
+        values = Values()
+        if values and values[field.id] ~= nil then return values[field.id] end
+        return M.FrameDefaultsOwn.Value(field)
+    end
     if values and values[field.id] ~= nil then return values[field.id] end
     return field.initial
+end
+
+-- A slot's value: the saved one, else the factory profile's, the field's fallback, its initial value.
+local function Effective(current, factory, fallback, initial)
+    if current ~= nil then return current end
+    if factory ~= nil then return factory end
+    if fallback ~= nil then return fallback end
+    return initial
 end
 
 -- Map only the native fields that have the same meaning on both kinds of frames.
@@ -36,9 +51,12 @@ local function PathField(path)
     return fields[key]
 end
 
+local loadStatus
 local function Field(setting)
     local path = setting.savedKey
     if not path or setting.groupOwner or path:find("^", 1, true) or setting.frameDefault then return end
+    -- Only a frame page's status rows (unit and group sections) reach the status catalog: build it for them alone.
+    if loadStatus and (setting.section == "status_icons" or setting.section == "sicons") then loadStatus() end
     local field = PathField(path)
     if field and field.kind == setting.kind then return field end
 end
@@ -53,44 +71,17 @@ local function Units()
     end
     return owners
 end
--- Remember exceptions even if a slider happens to pass through a custom value.
+-- One rule for the page and for a write: inspection reports the value each slot shows, a write leaves the own slots
+-- (FrameDefaultsOwn.Prepare: a shown value apart from the All frames value, saved or not) and sets the others.
 local function Change(edit, path, current, factory, fallback, sibling)
     if edit.only and edit.only ~= path and not sibling then return false end
-    local excluded = edit.exceptions
-    if edit.force then
-        if excluded then excluded[path] = nil end
-    else
-        local expected = edit.old
-        if edit.first then
-            if factory ~= nil then expected = factory
-            elseif fallback ~= nil then expected = fallback end
-        end
-        local custom = excluded and excluded[path] or current ~= nil and current ~= expected
-        if edit.inspect then
-            local seen = edit.inspect[edit.scope]
-            if not seen then
-                seen = { total = 0, inherited = 0 }
-                edit.inspect[edit.scope] = seen
-            end
-            seen.total = seen.total + 1
-            if not custom or current == nil then seen.inherited = seen.inherited + 1 end
-            return false
-        end
-        if custom and current ~= nil then
-            if edit.reset then
-                if excluded then M.ControlSchema.Companion(excluded, path, false) end
-                return false
-            end
-            if not excluded then
-                excluded = {}
-                edit.exceptions, edit.db.general.frameDefaultOverrides = excluded, excluded
-            end
-            if edit.project then M.ControlSchema.Companion(excluded, path, true, true)
-            else excluded[path] = true end
-            return false
-        end
+    if edit.frame and edit.frame ~= edit.scope then return false end
+    if edit.force then return current ~= edit.value end
+    if edit.inspect then
+        edit.inspect(edit.scope, path, Effective(current, factory, fallback, edit.initial))
+        return false
     end
-    return current ~= edit.value
+    return not edit.own[path] and current ~= edit.value
 end
 
 -- Visibility is only one part of portraitMode. A toggle must leave the
@@ -293,38 +284,50 @@ function Defaults.Backup(db, field)
     end
 end
 
-local function Project(field, value, force, only, inspect)
+-- The value an unsaved indicator field showed when its projection began (what most frames used), by saved table.
+local baselines = setmetatable({}, { __mode = "k" })
+
+-- force writes every slot (only: one saved path; frame: one frame, as FrameDefaultsOwn.Release does); inspect(scope, path,
+-- value) reads each slot and writes nothing.
+local function Project(field, value, force, only, inspect, frame)
     local db = M.EnsureDB()
     local general = db.general
-    local edit = { value = value, inspect = inspect, old = Read(field), db = db, force = force, only = only,
-        exceptions = general.frameDefaultOverrides,
+    local edit = { value = value, inspect = inspect, db = db, force = force, only = only, frame = frame, initial = field.initial,
         first = not general.frameDefaults or general.frameDefaults[field.id] == nil }
-    -- Only a previously absent shared key can release its recipients back to their own defaults.
+    if not force and not inspect then edit.own = M.FrameDefaultsOwn.Prepare(field) end
+    -- Only a previously absent shared key can release its recipients back to their own defaults: set back to its initial
+    -- value or to the value it showed then (what most frames used).
     local defaults = general.frameDefaults or {}
     edit.project = field.indicator and (field.kind == "slider" or field.kind == "toggle") and not force and not only and not inspect
-        and not (edit.first and value == field.initial)
+    local shown = edit.project and edit.first and M.FrameDefaultsOwn.Value(field)
+    edit.project = edit.project and not (edit.first and (value == field.initial or value == shown))
     if edit.project then
-        edit.reset = value == field.initial and M.ControlSchema.OriginalValue(defaults, field.id) == nil
+        local list = baselines[defaults] or {}
+        baselines[defaults] = list
+        if edit.first then list[field.id] = shown end
+        edit.reset = (value == field.initial or value == list[field.id]) and M.ControlSchema.OriginalValue(defaults, field.id) == nil
         M.ControlSchema.ProjectedValue(defaults, field.id, not edit.reset, value, not edit.first)
     elseif not inspect then
         M.ControlSchema.ForgetProjection(defaults, field.id)
     end
-    edit.factory = (edit.first or edit.reset) and M.UnitSectionsShared.FactoryProfile() or {}
+    edit.factory = (inspect or edit.reset) and M.UnitSectionsShared.FactoryProfile() or EMPTY
     if auraKeys[field.id] then Auras(edit, field)
     elseif castKeys[field.id] then Castbars(edit, field)
     else Frames(edit, field) end
     if inspect then return end
+    M.FrameDefaultsOwn.Wrote(field)
     if edit.reset then
         if general.frameDefaults then
             general.frameDefaults[field.id] = nil
             if not next(general.frameDefaults) then general.frameDefaults = nil end
         end
-        if edit.exceptions and not next(edit.exceptions) then general.frameDefaultOverrides = nil end
         return
     end
     general.frameDefaults = defaults
     defaults[field.id] = value
 end
+Defaults.Project = Project
+function Defaults.Slots(field, visit) Project(field, nil, false, nil, visit) end
 
 local function Resolve(env)
     local setting = env.setting
@@ -337,17 +340,35 @@ local function Resolve(env)
         beforeBind = field.beforeBind, dependents = field.dependents }
 end
 
+-- A frame page declares the fields only to read them (EnsureFields): their All frames rows register on the first lookup of one.
+local pendingRows
+local function AddRow(control)
+    if pendingRows == false then return M.EditorSpecs.AddRow(control, Resolve) end
+    if not pendingRows then
+        pendingRows = {}
+        M.EditorSpecs.Late(function()
+            for _, key in ipairs(pendingRows) do M.EditorSpecs.AddRow(key, Resolve) end
+            pendingRows = false
+        end, { rows = { "menu2.frame.defaults" } })
+    end
+    pendingRows[#pendingRows + 1] = control
+end
+
 local function Add(part, id, label, initial, group, rank, options, maximum, alias)
-    local kind = maximum and "slider" or options and "dropdown" or "toggle"
-    local field = { id = id, kind = kind, initial = initial, args = { label, options, maximum, 1 } }
-    field.alias, field.part, fields[id] = alias, part.key, field
-    if alias then fields[alias] = field end
-    local control = "menu2.frame.defaults.shared." .. id:gsub("([%l%d])([%u])", "%1.%2"):lower()
-    M.EditorSpecs.AddRow(control, Resolve)
-    field.savedKey, field.control, field.key = "general.frameDefaults." .. id, control, control
-    field.page, field.section, field.label = "frame_defaults", "frame_defaults", label
-    field.group, field.detailGroup, field.basicRank = "look", group, rank
-    field.frameDefault, field.scalarReset = true, true
+    -- A frame page may have declared the fields before the catalog (EnsureFields): its parts then take the same tables.
+    local field = fields[id]
+    if not (field and field.id == id) then
+        local kind = maximum and "slider" or options and "dropdown" or "toggle"
+        field = { id = id, kind = kind, initial = initial, args = { label, options, maximum, 1 } }
+        field.alias, field.part, fields[id] = alias, part.key, field
+        if alias then fields[alias] = field end
+        local control = "menu2.frame.defaults.shared." .. id:gsub("([%l%d])([%u])", "%1.%2"):lower()
+        AddRow(control)
+        field.savedKey, field.control, field.key = "general.frameDefaults." .. id, control, control
+        field.page, field.section, field.label = "frame_defaults", "frame_defaults", label
+        field.group, field.detailGroup, field.basicRank = "look", group, rank
+        field.frameDefault, field.scalarReset = true, true
+    end
     part.settings[#part.settings+1] = field
     part.hasDefaults = true
     return field
@@ -427,7 +448,6 @@ end
 
 -- The status catalog is the largest part of this page. Build it once, on
 -- first inspection, search, or when a saved default needs the mapping.
-local loadStatus
 local function DeferStatus(icons, text)
     local i, t = icons.settings, text.settings
     icons.hasDefaults, text.hasDefaults = true, true
@@ -499,23 +519,19 @@ function Defaults.Attach(parts)
     end
 end
 
-local function Different(db, field, key, value)
-    local overrides = db.general.frameDefaultOverrides
-    if overrides and overrides[key] then return true end
-    local current = M.UnitEditorReset.Read(db, key)
-    if current == nil then return false end
-    if field.id == "portraitMode" then current = current ~= "OFF" end
-    return current ~= value
+-- A frame page reads the fields its rows map to, not the All frames catalog: declared on two empty parts, the catalog's
+-- parts take the same tables later (Add). The status fields follow on the first status row (Field).
+local function EnsureFields()
+    if not fields.showName then Defaults.Attach({ { key = "Name and texts", settings = {} }, { key = "Auras", settings = {} } }) end
 end
 
--- Use the same supported scopes and factory comparisons as a normal edit.
--- Inspection stops at Change, before any write, container creation or refresh.
+-- The frames of an All frames row with the slots they follow and own, from the same inspection as a write.
 local function Recipients(field)
-    local affected, follows, overrides = {}, {}, {}
-    Project(field, nil, false, nil, affected)
+    local follows, overrides = {}, {}
+    local counts = M.FrameDefaultsOwn.Counts(field)
     local function Collect(entries)
         for _, entry in ipairs(entries) do
-            local seen = affected[entry.value]
+            local seen = counts[entry.value]
             if seen then
                 local name = M.Tr(entry.text)
                 -- Different aura lanes and numbered units can follow different defaults.
@@ -524,8 +540,8 @@ local function Recipients(field)
                         list[#list + 1] = n == seen.total and name or M.Format("%s (%s)", name, n .. "/" .. seen.total)
                     end
                 end
-                Include(follows, seen.inherited)
-                Include(overrides, seen.total - seen.inherited)
+                Include(follows, seen.total - seen.own)
+                Include(overrides, seen.own)
             end
         end
     end
@@ -566,19 +582,24 @@ local function PortraitNote(db, setting)
     return M.Format(shown and "Still off for %s" or "Still on for %s", "|cff67dfcf" .. list .. "|r")
 end
 
+-- A row of a frame page against the All frames value, saved or what most frames use: the same own rule as the All frames page.
+-- A row that follows an unsaved value keeps no note, as before.
 function Defaults.Origin(setting)
     local db = MSUF_DB
-    if db and setting.frameDefault and setting.id == "portraitMode" then return PortraitNote(db, setting) end
-    local values = db and db.general and db.general.frameDefaults
-    if not values then return end
+    if not (db and db.general) then return end
+    if setting.frameDefault and setting.id == "portraitMode" then return PortraitNote(db, setting) end
+    local values = db.general.frameDefaults
     if setting.frameDefault then
-        if values[setting.id] ~= nil then return Exceptions(setting) end
+        if values and values[setting.id] ~= nil then return Exceptions(setting) end
         return
     end
+    EnsureFields()
     local field = Field(setting)
-    if not field or values[field.id] == nil then return end
+    if not field then return end
+    local own = M.FrameDefaultsOwn.Owns(field, setting.savedKey)
+    if not own and not (values and values[field.id] ~= nil) then return end
     local label = M.Tr("All frames") .. " ›"
-    if Different(db, field, setting.savedKey, values[field.id]) then label = M.Tr("Custom") .. " - " .. label end
+    if own then label = M.Tr("Custom") .. " - " .. label end
     if not field.destination then field.destination = { scope = "all frames", part = field.part, key = field.key } end
     return label, field.destination
 end
@@ -622,28 +643,34 @@ function Defaults.Apply(ui, button)
     end)
 end
 
-local function Custom(db, part)
-    local values = db.general.frameDefaults
+-- The rows of a part a pushed field reaches, found once per part: the fields are complete once EnsureFields ran.
+local reached = setmetatable({}, { __mode = "k" })
+local function Custom(part)
+    local rows = reached[part]
+    if not rows then
+        rows = {}
+        for _, setting in ipairs(part.settings) do
+            local field = Field(setting)
+            if field then rows[#rows + 1] = { setting, field } end
+        end
+        reached[part] = rows
+    end
     local items
-    for _, setting in ipairs(part.settings) do
-        local field = Field(setting)
-        if field and values[field.id] ~= nil then
-            local key = setting.savedKey
-            if Different(db, field, key, values[field.id]) then
-                items = items or {}
-                items[#items+1] = { value = #items+1, text = M.Tr(setting.label), field = field, key = key }
-            end
+    for _, row in ipairs(rows) do
+        local setting, field = row[1], row[2]
+        local key = setting.savedKey
+        if M.FrameDefaultsOwn.Owns(field, key) then
+            items = items or {}
+            items[#items+1] = { value = #items+1, text = M.Tr(setting.label), field = field, key = key }
         end
     end
     return items
 end
 
 function Defaults.LocalAction(ui, part, actions)
-    local general = MSUF_DB and MSUF_DB.general
-    if not (general and general.frameDefaults) then return actions end
-    if not fields.showName then M.EditorShell.Module("framedefaults").adapter.Parts("all frames") end
-    if loadStatus then loadStatus() end
-    local items = Custom(MSUF_DB, part)
+    if not (MSUF_DB and MSUF_DB.general) then return actions end
+    EnsureFields()
+    local items = Custom(part)
     if not items then return actions end
     local out = {}
     for k,v in pairs(actions or {}) do out[k] = v end
@@ -714,6 +741,8 @@ function Defaults.AuraSample(cfg)
 end
 
 function Defaults.Reset(db)
+    -- The flags older versions kept for frames set apart (true only, no values): the own rule no longer reads them.
+    db.general.frameDefaultOverrides = nil
     local values = db.general.frameDefaults
     if not values then return end
     if not fields.showName then M.EditorShell.Module("framedefaults").adapter.Parts("all frames") end

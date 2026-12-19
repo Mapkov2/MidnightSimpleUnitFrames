@@ -95,16 +95,20 @@ local function EditorRow(path, action)
     end
     error(client .. ": the editor's " .. editorScope .. " scope has no row " .. id)
 end
--- The color owner the part's own Colors palette hands the picker for a row; the palette lists its colors in ui.inPalette order.
-local function PaletteOwner(row)
-    local index
-    for i, s in ipairs(ui.inPalette or {}) do
+-- The color owner the part's own palette hands the picker for a row: All frames' steps keep it behind the dots of the row's
+-- section (UnitEditorHomes' SectionDots), listed in the order those dots offer their colors.
+local function PaletteOwner(partKey, row)
+    assert(ui:Reveal(editorScope, partKey, row), client .. ": the editor does not show " .. row.label)
+    local dots = assert(ui.colorDots and ui.colorDots[row], client .. ": no dots set " .. row.label)
+    local d = dots.dots
+    assert(d.own and d.sources[1] == d.own, client .. ": " .. row.label .. " sits in a bespoke palette")
+    local offered, index = M.EditorRows.InPalette(ui, d.colors), nil
+    for i, s in ipairs(offered) do
         if s == row then index = i end
     end
     assert(index, client .. ": the palette does not set " .. row.label)
-    assert(ui.headerPalette.action.label == "Colors", client .. ": " .. row.label .. " sits in a bespoke palette")
     picked = nil
-    World.FireScript(ui.headerPalette, "OnClick", "LeftButton")
+    World.FireScript(dots, "OnClick", "LeftButton")
     local owner = assert(picked and picked[index], client .. ": the palette offers no color for " .. row.label)
     assert(owner._msuf2ColorLabel == row.label, client .. ": the palette's color " .. index .. " is " .. tostring(owner._msuf2ColorLabel))
     return owner
@@ -125,13 +129,13 @@ OneStep("page's Health loss glow")
 assert(Is(fromPage, SavedRGB(LOSS_KEY)), client .. ": the page's Health loss glow missed " .. LOSS_KEY)
 ShowEditor(lossPart)
 assert(Is(fromPage, lossAccess.get()), client .. ": the editor's row does not read the page's Health loss glow")
-assert(Is(fromPage, PaletteOwner(lossRow):GetRGB()), client .. ": the editor's palette does not show the page's Health loss glow")
+assert(Is(fromPage, PaletteOwner(lossPart, lossRow):GetRGB()), client .. ": the editor's palette does not show the page's Health loss glow")
 UndoOne("page's Health loss glow")
 assert(Is(lossOld, lossAccess.get()), client .. ": one Undo did not give the editor the old Health loss glow")
 
 local fromEditor = { 0.17, 0.29, 0.83 }
 M.ClearHistory()
-local owner = PaletteOwner(lossRow)
+local owner = PaletteOwner(lossPart, lossRow)
 owner:_msuf2BeginColorInteraction()
 owner._msuf2OnColorChanged(fromEditor[1], fromEditor[2], fromEditor[3])
 owner:_msuf2CommitColorInteraction()
@@ -156,12 +160,15 @@ local function GateAgrees(on, label)
     assert(matchAccess.get() == on, client .. ": the editor reads Power background matches HP as " .. tostring(matchAccess.get()) .. " after " .. label)
     assert(bgAccess.enabled() == not on, client .. ": the editor's Power Bar Background Color gate is wrong after " .. label)
     ShowEditor(powerPart)
-    local inPalette = ui.inPalette and ui.inPalette[bgRow] and true or false
+    -- All frames' steps keep the color behind the dots of its section (UnitEditorHomes' SectionDots).
+    assert(ui:Reveal(editorScope, powerPart, bgRow), client .. ": the editor does not show the power background after " .. label)
+    local dots, widget = ui.colorDots[bgRow], ui.unitEditorWidgets[bgRow.key]
+    assert(dots and dots:IsVisible() and not (widget and widget:IsVisible()), "power background missed its dots")
+    local offered = M.EditorRows.InPalette(ui, dots.dots.colors or {})
+    local inPalette = offered[bgRow] and true or false
     assert(inPalette == not on, client .. ": the editor's palette " .. (on and "still sets" or "does not set") .. " the power background after " .. label)
     if on then
-        local dots, widget = ui.colorDots[bgRow], ui.unitEditorWidgets[bgRow.key]
-        assert(dots and dots == ui.headerPalette and dots:IsVisible() and not (widget and widget:IsVisible()), "power background missed its dots")
-        assert(ui.inPalette[1] or not dots:IsEnabled() and dots.reason and dots.reason ~= "", "power background gate has no reason")
+        assert(offered[1] or not dots:IsEnabled() and dots.reason and dots.reason ~= "", "power background gate has no reason")
     end
     ShowPage()
     assert((matchSwitch:GetChecked() and true or false) == on, client .. ": the page's switch does not show " .. label)

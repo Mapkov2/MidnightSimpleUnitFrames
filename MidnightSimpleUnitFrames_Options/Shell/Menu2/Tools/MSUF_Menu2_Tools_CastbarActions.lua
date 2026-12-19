@@ -133,9 +133,10 @@ local function PaletteRows(ui, part)
     end
     return rows, M.EditorRows.PartPalette(ui, owner, extra)
 end
--- The timer bars' results land on Player (EditorRoutes RevealTimerResult).
+-- The timer bars' results land on Player (EditorRoutes RevealTimerResult). The Focus interrupt tracker's preview is a button of its
+-- part on Focus > Castbar, with its settings (AF-B1): the part and the frame its result lands on.
 function GP.EditorCastbarActionPart(control)
-    if control == "menu2.opt.castbar.global.focus.kick.preview" and M.SupportsFrameScope("focus") then return "Interrupt and latency" end
+    if control == "menu2.opt.castbar.global.focus.kick.preview" and M.SupportsFrameScope("focus") then return "Focus kick", "focus" end
 end
 function GP.CloseEditorCastbarPreview(ui)
     local release = ui and ui.releaseCastbarScreenPreview
@@ -144,7 +145,7 @@ function GP.CloseEditorCastbarPreview(ui)
         release(false)
     end
 end
--- All frames' castbar parts, and Player's timer bars ("timer:<id>", timer = id).
+-- All frames' castbar parts, Focus's interrupt tracker (Focus kick) and Player's timer bars ("timer:<id>", timer = id).
 function GP.EditorCastbarActions(ui, part, timer)
     local actions, scope = {}, ui.scope
     local function Active()
@@ -161,22 +162,22 @@ function GP.EditorCastbarActions(ui, part, timer)
             local history = part == "Castbar" and "menu:castbars-texture-colors" or "menu:castbars-interrupt-colors"
             return W.OpenEditorPalette(button, "Castbar colors", sources, M.Tr("All frames"), history)
         end }
-        -- The text settings stay a button of their own (font, outline, shadow); their colors are also behind the dots.
-        local text = part == "Castbar" and { "castbar_name_shortening", "Cast text settings" }
-            or M.SupportsFrameScope("focus") and { "castbar_focus_kick", "Focus interrupt tracker text" }
-        if text then
-            actions[#actions + 1] = { label = text[2], advancedOnly = true, click = function(button)
-                if not Active() then return end
-                local opts = GP.CastbarColorOptions(text[1])
-                if opts and opts.textSettings then return W.OpenTextQuickSettings(button, opts) end
-            end }
-        end
+    end
+    -- The text settings stay a button of their own (font, outline, shadow); their colors are also behind the dots.
+    local text = part == "Castbar" and { "castbar_name_shortening", "Cast text settings" }
+        or part == "Focus kick" and { "castbar_focus_kick", "Focus interrupt tracker text" }
+    if text then
+        actions[#actions + 1] = { label = text[2], advancedOnly = true, click = function(button)
+            if not Active() then return end
+            local opts = GP.CastbarColorOptions(text[1])
+            if opts and opts.textSettings then return W.OpenTextQuickSettings(button, opts) end
+        end }
     end
     local get, set, label, control, enabled
     if timer then
         actions[#actions + 1] = { label = "Bar color", palette = true, header = true, control = "menu2.opt.castbar.global.timers." .. timer .. ".colors",
             click = function(button) if Active() then return M.TimerBarPreview.OpenColor(button, timer) end end }
-    elseif part == "Interrupt and latency" and M.SupportsFrameScope("focus") then
+    elseif part == "Focus kick" then
         get = GP.Provider("MSUF_FocusKick_IsPreviewEnabled")
         set = GP.Provider("MSUF_FocusKick_SetPreviewEnabled")
         label, control = "Show on-screen preview", "menu2.opt.castbar.global.focus.kick.preview"

@@ -1,5 +1,5 @@
--- Global Bar mode is an explicit reset of per-unit modes. Warn only
--- when the next choice would clear a real one, including a re-selection.
+-- Global Bar mode keeps the frames' own modes (owner 2026-12-18, replacing the 2026-12-08 reset and its warning): the row
+-- always says Bar mode, and a pick, a re-selection included, takes along only the frames that show the old mode.
 local root, client = assert(arg[1]):gsub("\\", "/"), arg[2] or "Mainline"
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
@@ -26,29 +26,33 @@ local function Check(control)
     settle()
     local function Title() return control()._msuf2Title:GetText() end
     local warning = "Bar mode (resets per-unit modes)"
-    assert(Title() == "Bar mode", "groups or inheritance triggered the unit warning")
-    db.player.healthColorMode, db.target.healthColorMode = "unified", "GRADIENT"
+    assert(Title() == "Bar mode", "groups or inheritance changed the label")
+    -- Player and Target have modes of their own; Pet shows Class Colors, the global mode, and follows.
+    db.player.healthColorMode, db.target.healthColorMode, db.pet.healthColorMode = "unified", "GRADIENT", "CLASS"
     M.Refresh()
     settle()
     M.SyncExternalHistoryState()
     local steps = M.GetHistoryState().undoCount
-    assert(Title() == warning, "existing custom color choices are not announced")
+    assert(Title() == "Bar mode" and Title() ~= warning, "own modes changed the label to " .. tostring(Title()))
     local row = control()
     for _, button in ipairs(row.buttons) do
         if button._msuf2Value == "class" then button:Click("LeftButton") end
     end
     settle()
     db = M.EnsureDB()
-    assert(not db.player.healthColorMode and not db.target.healthColorMode)
-    assert(db.gf_party.gfBarMode == "gradient" and Title() == "Bar mode", "warning outlived the local modes")
+    assert(db.player.healthColorMode == "unified" and db.target.healthColorMode == "GRADIENT", "the re-selection cleared a frame's own mode")
+    assert(db.pet.healthColorMode == nil, "Pet showed the picked mode but did not follow it")
+    assert(db.gf_party.gfBarMode == "gradient" and Title() == "Bar mode", "the pick changed a group's own mode or the label")
     assert(M.GetHistoryState().undoCount == steps + 1 and M.Undo())
     settle()
     db = M.EnsureDB()
-    assert(db.player.healthColorMode == "unified" and db.target.healthColorMode == "GRADIENT")
-    assert(Title() == warning, "undo failed to restore the warning")
+    assert(db.player.healthColorMode == "unified" and db.target.healthColorMode == "GRADIENT" and db.pet.healthColorMode == "CLASS",
+        "Undo did not bring the modes before the pick back")
+    assert(Title() == "Bar mode", "undo changed the label")
     assert(M.Redo())
     settle()
-    assert(Title() == "Bar mode")
+    db = M.EnsureDB()
+    assert(Title() == "Bar mode" and db.pet.healthColorMode == nil and db.player.healthColorMode == "unified", "Redo did not repeat the pick")
 end
 settle()
 Check(Page)

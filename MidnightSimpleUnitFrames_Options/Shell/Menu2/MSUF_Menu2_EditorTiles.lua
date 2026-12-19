@@ -589,6 +589,14 @@ local function RepaintMode(face, kind)
     end
 end
 
+-- All frames' dark tone also serves the frames whose own mode is Dark (Model_Colors_Frames' DarkToneUsed): a color its row's gate
+-- says is in use stays shown under another shared mode.
+local function Used(entry, scope)
+    if scope ~= "all frames" then return false end
+    if entry.access == nil then entry.access = M.EditorSpecs.RowAccess(entry.setting, scope) or false end
+    local enabled = entry.access and entry.access.enabled
+    return enabled and enabled() == true or false
+end
 function STYLES.color(holder, settings, width)
     holder.rest = {}
     local mode, colors, scope = nil, {}, holder.ui.scope
@@ -633,7 +641,9 @@ function STYLES.color(holder, settings, width)
     function holder:Update()
         local current = mode and mode.widget and Lower(mode.widget:GetValue())
         if current == nil or current == "global" then current = SharedMode() end
-        for _, entry in ipairs(colors) do entry.frame:SetShown(entry.mode == current or entry.mode == "group" and GROUP_COLOR_MODES[current] or false) end
+        for _, entry in ipairs(colors) do
+            entry.frame:SetShown(entry.mode == current or entry.mode == "group" and GROUP_COLOR_MODES[current] or Used(entry, scope))
+        end
         -- The binding paints the mode tiles. Each swatch repaints its own sample through its color mirror.
     end
     function holder:Layout()
@@ -670,6 +680,8 @@ local function PaintTextureField(holder, field)
     local key = conf and conf.healthBarTexture
     local texture = group and MSUF.GF.ResolveBarTexture(ui.scope)
         or key and key ~= "" and MSUF.Media.ResolveTextureCandidate(key) or spec and spec.health and spec.health.texture
+        -- All frames sets the shared texture, the one a frame without its own draws.
+        or ui.scope == "all frames" and MSUF.Media.GetBarTexture()
     if not texture then return end
     local s = FieldBars(field)
     if field._msuf2BarTexture ~= texture then
