@@ -2300,6 +2300,13 @@ local function RestoreHeading(frame, entry, ui)
     frame._msuf2AtY = entry.top
     frame:SetPoint("TOPLEFT", ui.inspectorChild, "TOPLEFT", ROW_INSET, -entry.top)
 end
+-- The bar and the wheel read the range the engine reports a frame after a height change. A paint that read the range for an
+-- interim height (PreScroll's estimate) and then set one the engine knew already gets no report: the column kept that range and
+-- would not scroll. So a paint ends on the range of the height it leaves.
+local function SyncScrollRange(ui)
+    local scroll = ui.inspectorPanel
+    if scroll._msuf2MaxScroll ~= math.max(0, ui.inspectorChild:GetHeight() - scroll:GetHeight()) then scroll:_msuf2RefreshScrollBar() end
+end
 function Inspector.PaintRows(ui, settling)
     local cache = ui.currentRows
     -- ScrollToTop can fire OnVerticalScroll after the scope changes but before its rows replace the old ones.
@@ -2330,7 +2337,7 @@ function Inspector.PaintRows(ui, settling)
         ui.entryTops, ui.homeActionButtons, ui.revealSetting = last.tops, last.buttons, nil
         OffLock.PaintBody(ui)
         ui.paintingRows = nil
-        return
+        return SyncScrollRange(ui)
     end
     if stash then for frame in pairs(stash) do stash[frame] = nil end end
     ui.paintingRows = true
@@ -2448,6 +2455,7 @@ function Inspector.PaintRows(ui, settling)
     mark.offset, mark.height, mark.stamp, mark.width = scroll:GetVerticalScroll(), height, ui.controlRevision, ui.inspectWidth
     mark.off, mark.frameOff, mark.actions, mark.child = ui.partOffNow, ui.frameOff, ui.actionsHeight, ui.inspectorChild:GetHeight()
     mark.tops, mark.buttons, mark.soft = tops, ui.homeActionButtons, soft
+    SyncScrollRange(ui)
 end
 local function ActionClick(button) if button.action then button.action.click(button) end end
 -- Both states are made together, so the first switch to a part in the other state does not pay for a button.

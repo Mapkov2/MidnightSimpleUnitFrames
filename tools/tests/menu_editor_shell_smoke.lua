@@ -215,6 +215,19 @@ do
     ui.columns.inspector = wide
     ui:Paint()
 end
+-- The range read for an interim height (PreScroll's estimate) does not outlive the paint: the engine sends no range report when
+-- the paint ends on the height it knew, and the column then hid its bar and would not take the wheel.
+do
+    local scroll, child = ui.inspectorPanel, ui.inspectorChild
+    local full = child:GetHeight()
+    assert(full > scroll:GetHeight() + 1, "the target rows must overflow the inspector for this check")
+    child:SetHeight(1)
+    scroll:_msuf2RefreshScrollBar()
+    child:SetHeight(full)
+    World.FireScript(scroll, "OnVerticalScroll", scroll:GetVerticalScroll())
+    assert(scroll._msuf2MaxScroll == math.max(0, child:GetHeight() - scroll:GetHeight()) and scroll._msuf2ScrollBar:IsShown(),
+        "a paint kept the scroll range of an interim height")
+end
 ui.search:SetText("Target 20")
 World.FireScript(ui.search, "OnTextChanged", true)
 assert(not check._msuf2ControlSchema and not ui.unitEditorWidgets.target1, "recycled list button kept its old command")
