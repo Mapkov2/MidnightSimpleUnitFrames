@@ -109,6 +109,8 @@ local function WindowStates(page, ui, State, state, changeWide, reveal)
     local active = editState.active
     editState.active = true
     Minimized("Edit Mode parking", function() assert(M.ParkMenuForEditMode(), "Edit Mode did not park the menu") end)
+    local movers = assert(mw.env.MSUF_EM2 and mw.env.MSUF_EM2.Movers, "the test world has no Edit Mode movers")
+    assert(not movers.SelectionOnly(), "entering Edit Mode from a frame page left only that frame movable")
     editState.active = active
     -- A re-layout and a page rebuild (undo, redo and resets repaint this way) keep it too.
     ui:Layout()

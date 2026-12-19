@@ -103,15 +103,12 @@ function M.ActiveEditUnitKey()
 end
 -- Edit Mode started from the toolbar or Move on screen parks the window in its
 -- minimized bar, so the frames are free to drag, and the window returns when Edit Mode ends.
-function M.ParkMenuForEditMode(selected)
+-- Every mover stays movable; only the Edit Mode "Selected only" button isolates one.
+function M.ParkMenuForEditMode()
     local frame = M.frame
     if not (frame and frame:IsShown() and IsEditModeActive()) or frame._msuf2Minimized then return false end
     if not MinimizeSlashMenuWindow(frame) then return false end
     frame._msuf2EditModeParked = true
-    local edit = MSUF.PublicGlobals.MSUF_EM2
-    if (selected or M.ActiveEditUnitKey()) and edit and edit.Movers and edit.Movers.SetSelectionOnly then
-        edit.Movers.SetSelectionOnly(true)
-    end
     return true
 end
 -- A window the player restored, minimized again or closed in between is left
