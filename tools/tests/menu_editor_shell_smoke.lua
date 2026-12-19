@@ -24,6 +24,8 @@ target[178].label = "Absorb shield"
 target[179].geometry = "x"
 local contextAvailable, nativeField, focused = true, true, nil
 local refreshes = 0
+-- Runs once inside the next row build: the inspector refresh a resize can start while rows are painted.
+local midPaint
 local before = mw:Frames()
 Shell.Register("contract", { scopes = { "all", "target" }, global = "whole" }, {
     Parts = function(scope) return scope == "all" and allParts or targetParts end,
@@ -45,6 +47,7 @@ Shell.Register("contract", { scopes = { "all", "target" }, global = "whole" }, {
     Presence = function(part) if part.key == "health" then return false end end,
     SetPresence = function() writes = writes + 1 end,
     BuildRow = function(parent, setting)
+        if midPaint then midPaint() end
         builds = builds + 1
         local row = env.CreateFrame("Frame", nil, parent)
         row:SetSize(250, 44)
@@ -197,6 +200,21 @@ assert(ui:Reveal("target", "health", target[1]))
 local check = assert(ui.unitEditorWidgets.target1)
 assert(check:IsVisible() and check:GetParent().hit.part == targetParts[2] and ui.onOnly == false)
 assert(not ui.currentRows.widgets.target1, "list presence was duplicated in the inspector")
+-- A refresh to another width while rows are painted swaps them out: none of them stays shown over the new ones.
+do
+    local wide, outer = ui.columns.inspector, nil
+    ui.columns.inspector = 400
+    midPaint = function()
+        midPaint, outer = nil, ui.currentRows
+        ui.columns.inspector = 360
+        ui:Paint()
+    end
+    ui:Paint()
+    assert(outer and ui.currentRows ~= outer and next(ui.currentRows.visible), "the refresh inside a paint left no rows")
+    for _, row in pairs(outer.widgets) do assert(not (row and row:IsShown()), "a row swapped out during its paint stayed shown") end
+    ui.columns.inspector = wide
+    ui:Paint()
+end
 ui.search:SetText("Target 20")
 World.FireScript(ui.search, "OnTextChanged", true)
 assert(not check._msuf2ControlSchema and not ui.unitEditorWidgets.target1, "recycled list button kept its old command")

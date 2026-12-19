@@ -2396,6 +2396,14 @@ function Inspector.PaintRows(ui, settling)
         if not cache.visible[frame] then frame:Hide() end
         oldVisible[frame] = nil
     end
+    -- A refresh inside this paint (a resize that a row's build resolved) swapped these rows out, and could not paint the rows
+    -- that replaced them while this paint ran: hide what this paint showed after the swap, forget the paint, paint the new rows.
+    if ui.currentRows ~= cache then
+        for frame in pairs(cache.visible) do frame:Hide() cache.visible[frame] = nil end
+        cache.painted, cache.stashed = nil, nil
+        ui.paintingRows = nil
+        return Inspector.PaintRows(ui)
+    end
     -- The end of the list is an entry top as well: pad below the last row up to the next top, so a list scrolled to its end
     -- still starts on a row's label.
     local last = y + 6
