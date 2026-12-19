@@ -254,23 +254,33 @@ function Looks.Merge(profile, look, groupsOnly)
 end
 
 local function BaseProfile() return MSUF.ProfileVariants.BaseSnapshot(M.EnsureDB(), true) end
--- The Suite's presets by key, asked once per call (the Suite builds the list, on Forever by decoding profiles).
-function Looks.Presets()
+-- The Suite's presets by key. keysOnly checks availability without decoding or
+-- transforming layouts when the Suite exposes GetSetupFramePresetKeys.
+function Looks.Presets(keysOnly)
     local byKey = {}
-    for _, preset in ipairs(MSUF.SuiteLink.SetupFramePresets() or {}) do
-        if type(preset.key) == "string" and type(preset.compact) == "string" and preset.compact ~= "" then
+    local list = MSUF.SuiteLink.SetupFramePresets(keysOnly and { keysOnly = true } or nil)
+    for _, preset in ipairs(list or {}) do
+        local hasPayload = type(preset.compact) == "string" and preset.compact ~= ""
+        if type(preset.key) == "string" and (hasPayload or (keysOnly and preset.available == true)) then
             byKey[preset.key] = preset
         end
     end
     return byKey
 end
---- presets: Looks.Presets() of the caller (one list for all cards of a page).
+--- presets: Looks.Presets(true) of the caller (one list for all cards of a page).
 function Looks.Available(card, presets)
     if card.key == "current" or card.key == "default" then return true end
-    return (presets or Looks.Presets())[card.key] ~= nil
+    return (presets or Looks.Presets(true))[card.key] ~= nil
 end
 -- Staged looks are kept for the session: decoding a preset is a long step.
 local staged = {}
+local function PresetCompact(key)
+    for _, preset in ipairs(MSUF.SuiteLink.SetupFramePresets({ key = key }) or {}) do
+        if preset.key == key and type(preset.compact) == "string" and preset.compact ~= "" then
+            return preset.compact
+        end
+    end
+end
 function Looks.Stage(key)
     local cached = staged[key]
     if cached then return cached end
@@ -279,8 +289,8 @@ function Looks.Stage(key)
         local factory = Review.Factory()
         look = factory and Review.PrepareSnapshot(factory)
     else
-        local preset = Looks.Presets()[key]
-        look = preset and Review.Prepare(preset.compact, BaseProfile())
+        local compact = PresetCompact(key)
+        look = compact and Review.Prepare(compact, BaseProfile())
     end
     staged[key] = look or nil
     return staged[key]

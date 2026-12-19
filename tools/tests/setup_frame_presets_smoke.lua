@@ -159,4 +159,35 @@ local after = Corpus.NewWorld(root, flavor, "Tester-Realm")
 Corpus.Login(after, { MSUF_GlobalDB = db }, true)
 assert(after.env.MSUF_ActiveProfile == "Nexus 2" and after.env.MSUF_DB.player.width == 201
     and after.env.MSUF_DB.gf_party.width == 150, "reload restored the factory frames")
+-- Lazy Suite preset API: keys-only availability and single-key fetch avoid full list decode,
+-- while falling back to GetSetupFramePresets on older Suites without those methods.
+do
+    local calls = { full = 0, keys = 0, one = 0 }
+    local api = {
+        version = 1,
+        GetSetupFramePresets = function()
+            calls.full = calls.full + 1
+            return { { key = "yulu", name = "Yulu", compact = "MSUF3:full" } }
+        end,
+        GetSetupFramePresetKeys = function()
+            calls.keys = calls.keys + 1
+            return { { key = "yulu", name = "Yulu", available = true } }
+        end,
+        GetSetupFramePreset = function(k)
+            calls.one = calls.one + 1
+            if k == "yulu" then return { key = "yulu", name = "Yulu", compact = "MSUF3:one" } end
+        end,
+    }
+    after.env.MSUFSuite = { API = api }
+    local sl = after.core.SuiteLink
+    local list = sl.SetupFramePresets({ keysOnly = true })
+    assert(calls.keys == 1 and calls.full == 0 and list[1].available == true, "keysOnly did not use GetSetupFramePresetKeys")
+    local one = sl.SetupFramePresets({ key = "yulu" })
+    assert(calls.one == 1 and calls.full == 0 and one[1] and one[1].compact == "MSUF3:one", "single key did not use GetSetupFramePreset")
+    api.GetSetupFramePresetKeys, api.GetSetupFramePreset = nil, nil
+    local fallbackKeys = sl.SetupFramePresets({ keysOnly = true })
+    local fallbackOne = sl.SetupFramePresets({ key = "yulu" })
+    assert(calls.full == 2 and fallbackKeys[1].compact == "MSUF3:full" and fallbackOne[1].compact == "MSUF3:full",
+        "older Suite fallback did not use GetSetupFramePresets")
+end
 print("PASS first-run frame choice, handoff and standalone persistence (" .. flavor .. ")")

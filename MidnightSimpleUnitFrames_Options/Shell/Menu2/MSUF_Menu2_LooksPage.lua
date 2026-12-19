@@ -370,7 +370,7 @@ local function Build(ctx, kind)
         end)
         ui.fontNotice, ui.restoreFont = notice, button
     end
-    local presets = Looks.Presets()
+    local presets = Looks.Presets(true)
     for _, card in ipairs(Looks.CARDS) do
         local made = Looks.Available(card, presets) and NewCard(ui, card)
         if made then ui.cards[#ui.cards + 1] = made end

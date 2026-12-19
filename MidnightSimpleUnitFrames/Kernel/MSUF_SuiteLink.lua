@@ -108,9 +108,19 @@ function Link.ContinueSetup(onBack, presetKey)
     return false
 end
 
-function Link.SetupFramePresets()
+function Link.SetupFramePresets(options)
     local current = API()
-    if current and current.GetSetupFramePresets then return current.GetSetupFramePresets() end
+    if not current then return end
+    if type(options) == "table" then
+        if options.keysOnly and current.GetSetupFramePresetKeys then
+            return current.GetSetupFramePresetKeys()
+        end
+        if type(options.key) == "string" and current.GetSetupFramePreset then
+            local preset = current.GetSetupFramePreset(options.key)
+            return preset and { preset } or {}
+        end
+    end
+    if current.GetSetupFramePresets then return current.GetSetupFramePresets() end
 end
 
 -- -> whatever the installer answers (true when its window opened), nil
