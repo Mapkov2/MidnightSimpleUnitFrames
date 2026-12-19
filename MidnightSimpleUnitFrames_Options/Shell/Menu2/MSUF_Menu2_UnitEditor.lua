@@ -830,15 +830,8 @@ end
 local defaultsTabs = { { value = "all frames", text = labels["all frames"] } }
 local defaultsAdapter = {}
 for key, value in pairs(adapter) do defaultsAdapter[key] = value end
-function defaultsAdapter.HeaderSecondaryAction(_, ui)
-    return { label = "Apply to all…", role = "success", minWidth = 112,
-        enabled = function()
-            local part = ui.partByKey and ui.partByKey[ui.inspectedKey]
-            return part and part.hasDefaults == true
-        end,
-        tip = { "Apply to all…", "Keep custom values" },
-        click = function(button) M.FrameDefaults.Apply(ui, button) end }
-end
+-- Frames keep their own values through All frames edits; a section's chips bring them back (FrameDefaultsSteps).
+defaultsAdapter.HeaderSecondaryAction = nil
 -- All frames lists its ten steps (FrameDefaultsStepsData) as homes.
 function defaultsAdapter.Homes(scope) return M.UnitEditorHomes.For(scope, defaultsAdapter, M.FrameDefaultsStepsData) end
 defaultsAdapter.NoPinGlobal = true
@@ -847,6 +840,7 @@ defaultsAdapter.NoPinGlobal = true
 function defaultsAdapter.OnHide(ui)
     local home = ui.mod.left and ui.homes and ui.homes.byKey[ui.homeKey or ""]
     if home and home.step then M.FrameDefaultsSteps.Leave(ui, home) end
+    M.FrameDefaultsSteps.Stop(ui)
     adapter.OnHide(ui)
 end
 function defaultsAdapter.ScopeTabs() return defaultsTabs end

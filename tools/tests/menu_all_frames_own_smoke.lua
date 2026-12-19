@@ -1,8 +1,14 @@
 -- menu_all_frames_own_smoke.lua <root> <client> [case]
 -- Own values of All frames (FrameDefaultsOwn): a frame whose value differs from the All frames value keeps it through every
 -- All frames edit; only a release brings it back. The third argument runs one case:
---   page     a frame page opened first answers Custom / Use All frames by the same rule, with no saved All frames value
---   vote     a fresh profile shows what most frames use; exactly the odd frames are own
+--   page     a frame page opened first answers own / follows by the same rule, with no saved All frames value; its row's
+--            All frames button writes the value most frames use in one step
+--   framepage on a unit and a group page, a pushed field, a real global and the bar mode: own shows the mark, the All frames
+--            button (a tile group's on its heading) and the list dot at the same row height; the button is one undo step that
+--            writes exactly that frame's slots; a following control names the value; a reopen with no write does no own work
+--   held     on a unit and a group page, an indicator size the preview holds (no row): the status tile group shows the dot and
+--            the All frames button, the list row its dot; the button is one undo step that writes exactly that frame's slots
+--   vote    a fresh profile shows what most frames use; exactly the odd frames are own
 --   frames   each client votes over its own frames (fewer on Classic)
 --   globals  the static key map matches each frame's decorated parts
 --   factory  a slot never saved that differs ab Werk is own before any edit, stays unsaved through an edit, a release writes it
@@ -16,6 +22,10 @@
 --   global   an All frames write of a real global releases the frames that own its old value, keeps the others
 --   barmode  a frame's own bar mode survives a pick, one that shows the old mode follows; release and undo
 --   castfont a frame's own castbar text sizes survive a shared size write, the others follow; release and undo
+--   cold     the page opens with no own work and no count or chip; the timers learn every step's count (its distinct own
+--            frames) and the open step's chips; a reopen with no write does no own work
+--   chips    a chip writes exactly its frame's own slots, "All the same" exactly every own frame's: one undo step each
+--   marks    an open row that frames own carries the orange mark until a release
 --   warm     own counts are learned in timer slices while All frames is open, never while the menu is closed
 -- A raw profile write is announced as real writers do (ApplyService.NoteWrite, which SyncExternalHistoryState also calls): the own
 -- values read it through the write stamp.
@@ -65,10 +75,16 @@ local function Row(id)
     return assert(rows[id], "no All frames row " .. id)
 end
 local function Access(row) return assert(M.EditorSpecs.RowAccess(row, "all frames"), "no access to " .. row.savedKey) end
--- A slot as a frame shows it: the saved value, else the factory one.
+-- What an unsaved slot shows: a group frame's own default (GF.EnsureDB fills it in), else the factory value.
+local function Unsaved(path)
+    local group, key = path:match("^gf_([^.]+)%.([^.]+)$")
+    if group then return mw.core.GF.GetDefault(group, key) end
+    return Read(factory, path)
+end
+-- A slot as a frame shows it: the saved value, else the unsaved one.
 local function Value(path)
     local value = Read(db, path)
-    if value == nil then value = Read(factory, path) end
+    if value == nil then value = Unsaved(path) end
     return value
 end
 local function Steps() return #M.historyUndo end
@@ -96,7 +112,7 @@ local function Find(parts, key)
     end
 end
 local function Editor(scope)
-    local ui = assert(M.EditorPilot.Open(scope))
+    local ui = assert(db["gf_" .. scope] and M.GroupEditor.Open(scope) or M.EditorPilot.Open(scope))
     mw:RunTimers()
     ui.body:SetSize(1250, 540)
     ui.inspectorPanel:SetSize(380, 2400)
@@ -110,55 +126,40 @@ local function Case(name, fn) cases[name], order[#order + 1] = fn, name end
 Case("page", function()
     local saved = db.general.frameDefaults
     assert(not (saved and saved.nameFontSize ~= nil), "the profile saved an All frames name size")
-    -- Target of Target's name size is apart from what most frames use: its row says Custom, Player's (it follows) keeps no note.
+    -- Target of Target's name size is apart from what most frames use: its row is own, Player's follows.
     local ui = Editor("targettarget")
     local part, own = Find(ui.parts, "targettarget.nameFontSize")
     assert(own, "no Target of Target name size row")
-    local note, goal = M.FrameDefaults.Origin(own)
-    assert(note and note:find("^Custom %- All frames") and goal and goal.scope == "all frames",
-        "Target of Target's own name size says " .. tostring(note))
+    assert(Own.Side(own, "targettarget") == true, "Target of Target's own name size follows")
     local units = M.EditorShell.Module("unitframes").adapter
     local _, follows = Find(units.Parts("player"), "player.nameFontSize")
-    assert(follows and M.FrameDefaults.Origin(follows) == nil, "Player follows an unsaved All frames value but shows a note")
+    assert(follows and Own.Side(follows, "player") == false, "Player follows an unsaved All frames value but is own")
     local _, party = Find(M.EditorShell.Module("groupframes").adapter.Parts("party"), "gf_party.nameFontSize")
-    note = party and M.FrameDefaults.Origin(party)
-    assert(note and note:find("^Custom %- All frames"), "Party's own name size says " .. tostring(note))
+    assert(party and Own.Side(party, "gf_party") == true, "Party's own name size follows")
     -- A status row: its field comes from the status catalog, built for that row alone.
     local _, marker = Find(units.Parts("player"), "player.showRaidMarker")
     assert(marker and marker.section == "status_icons", "no Player raid marker status row")
     local keptMarker = Read(db, "player.showRaidMarker")
-    assert(M.FrameDefaults.Origin(marker) == nil, "Player's raid marker follows but shows a note")
+    assert(Own.Side(marker, "player") == false, "Player's raid marker follows but is own")
     Put("player.showRaidMarker", not Value("player.showRaidMarker"))
     Announce()
-    note = M.FrameDefaults.Origin(marker)
-    assert(note and note:find("^Custom %- All frames"), "Player's own raid marker switch says " .. tostring(note))
+    assert(Own.Side(marker, "player") == true, "Player's own raid marker switch follows")
     Put("player.showRaidMarker", keptMarker)
     Announce()
-    -- "Use All frames" offers the own row and writes the value most frames use, in one step.
+    -- The own row's All frames button writes the value most frames use, in one step.
     local before = Value("targettarget.nameFontSize")
-    assert(ui:SelectPart(part.key))
+    assert(ui:Reveal("targettarget", part.key, own))
     mw:RunTimers()
-    local actions = assert(M.FrameDefaults.LocalAction(ui, part, {}), "no actions for " .. part.key)
-    local use = actions[#actions]
-    assert(use and use.label == "Use All frames", "Target of Target offers no Use All frames for its own name size")
-    local open, offered = M.Widgets.OpenDropdown, nil
-    M.Widgets.OpenDropdown = function(_, items, _, choose)
-        for _, item in ipairs(items) do
-            if item.key == "targettarget.nameFontSize" then
-                offered = true
-                choose(item.value)
-            end
-        end
-    end
+    local holder = assert(ui.currentRows.widgets[own.key], "the name size row is not shown")
+    assert(holder.styleDefault and holder.styleDefault:IsShown(), "Target of Target's own name size shows no All frames button")
     local steps = Steps()
-    use.click(ui.headerAction)
-    M.Widgets.OpenDropdown = open
-    assert(offered and Value("targettarget.nameFontSize") == 14 and Steps() == steps + 1,
-        "Use All frames did not write the value most frames use in one step: " .. tostring(Value("targettarget.nameFontSize")))
-    -- Use All frames saves the value it wrote as the All frames value (Project): the row then shows the plain link.
-    note = M.FrameDefaults.Origin(own)
-    assert(note and not note:find("^Custom") and db.general.frameDefaults.nameFontSize == 14,
-        "Target of Target follows All frames but says " .. tostring(note))
+    World.FireScript(holder.styleDefault, "OnClick", "LeftButton")
+    mw:RunTimers()
+    assert(Value("targettarget.nameFontSize") == 14 and Steps() == steps + 1,
+        "the All frames button did not write the value most frames use in one step: " .. tostring(Value("targettarget.nameFontSize")))
+    -- It saves the value it wrote as the All frames value (Project): the row then follows and shows no button.
+    assert(Own.Side(own, "targettarget") == false and db.general.frameDefaults.nameFontSize == 14 and not holder.styleDefault:IsShown(),
+        "Target of Target follows All frames but is still own")
     assert(M.Undo())
     mw:RunTimers()
     assert(Value("targettarget.nameFontSize") == before, "Undo did not bring Target of Target's own name size back")
@@ -280,8 +281,9 @@ Case("globals", function()
 end)
 
 Case("factory", function()
-    -- A slot the profile never saved shows its factory value. Party's and Raid's name size (and Mythic raid's raid marker size)
-    -- are apart ab Werk: own before any edit, untouched and unsaved through an edit, written by a release.
+    -- A slot the profile never saved shows what its frame draws: a group frame's own default (Raid's name size 10, where the
+    -- factory profile says 12), a unit frame's factory value. Party's and Raid's name size (and Mythic raid's raid marker size) are
+    -- apart ab Werk: own before any edit, untouched and unsaved through an edit, written by a release.
     local function Check(id, odd)
         local row = Row(id)
         local access = Access(row)
@@ -295,12 +297,15 @@ Case("factory", function()
         M.ClearHistory()
         local shown = access.get()
         for _, path in ipairs(odd) do
-            local made = Read(factory, path)
-            assert(made ~= nil and made ~= shown, path .. ": factory " .. tostring(made) .. " is not apart from " .. tostring(shown))
-            assert(Own.Owns(row, path), path .. " (unsaved, factory " .. tostring(made) .. ") is not own before any edit")
+            local made = Unsaved(path)
+            assert(made ~= nil and made ~= shown, path .. ": unsaved " .. tostring(made) .. " is not apart from " .. tostring(shown))
+            assert(Own.Owns(row, path), path .. " (unsaved, shows " .. tostring(made) .. ") is not own before any edit")
         end
         local before, paths = {}, {}
         M.FrameDefaults.Slots(row, function(_, path, value) before[path], paths[#paths + 1] = value, path end)
+        for _, path in ipairs(odd) do
+            assert(before[path] == Unsaved(path), path .. " reads " .. tostring(before[path]) .. ", its frame draws " .. tostring(Unsaved(path)))
+        end
         local own = {}
         for _, path in ipairs(paths) do own[path] = Own.Owns(row, path) end
         local steps, new = Steps(), shown + 2
@@ -311,7 +316,7 @@ Case("factory", function()
             else assert(value == new, path .. " (following) shows " .. tostring(value) .. ", not " .. new) end
         end)
         for _, path in ipairs(odd) do
-            assert(Read(db, path) == nil and Value(path) == Read(factory, path), path .. " was written by the edit")
+            assert(Read(db, path) == nil and Value(path) == Unsaved(path), path .. " was written by the edit")
             assert(Own.Owns(row, path), path .. " is no longer own after the edit")
         end
         assert(Own.Release({ row }))
@@ -330,6 +335,8 @@ Case("factory", function()
     end
     Check("nameFontSize", { "gf_party.nameFontSize", "gf_raid.nameFontSize" })
     if mythic then Check("raidMarkerSize", { "gf_mythicraid.raidMarkerSize" }) end
+    -- The pin: where the factory profile and the group default differ, the own rule reads the group default.
+    assert(Read(factory, "gf_raid.nameFontSize") ~= Unsaved("gf_raid.nameFontSize"), "Raid's factory and group default name size agree")
 end)
 
 Case("edit", function()
@@ -430,7 +437,8 @@ Case("drag", function()
 end)
 
 -- The maximum health loss color, a real global with a per-frame override: Player owns the All frames color itself (it follows the
--- next write), Target owns another one (it keeps it). Returns the All frames editor with the color's row revealed.
+-- next write), Target owns another one (it keeps it). Returns the All frames editor with the color revealed on its section's
+-- dots (a step's colors sit behind the dots of their section heading, UnitEditorHomes), the color and those dots.
 local COLOR, KEYS = "general.tempMaxHealthColor", { "tempMaxHealthColorR", "tempMaxHealthColorG", "tempMaxHealthColorB" }
 local function Near(a, b) return type(a) == "number" and math.abs(a - b) < 0.002 end
 local function Is(t, r, g, b) return Near(t[KEYS[1]], r) and Near(t[KEYS[2]], g) and Near(t[KEYS[3]], b) end
@@ -451,8 +459,9 @@ local function ColorSetup()
     local part, s = Find(ui.parts, COLOR)
     assert(s and ui:Reveal("all frames", part.key, s), "no All frames row " .. COLOR)
     mw:RunTimers()
-    assert(ui.inPalette and ui.inPalette[s] and ui.headerPalette and ui.headerPalette:IsEnabled(), COLOR .. " is not behind enabled dots")
-    return ui, s
+    local dots = ui.colorDots and ui.colorDots[s]
+    assert(dots and dots:IsVisible() and dots:IsEnabled() and dots.dots.offered[s], COLOR .. " is not behind enabled dots")
+    return ui, s, dots
 end
 local function ColorResult(steps, r, g, b, what)
     local Overrides = M.UnitEditorOverrides
@@ -488,17 +497,17 @@ Case("picker", function()
         end
         return frame
     end
-    local ui, s = ColorSetup()
+    local _, s, dots = ColorSetup()
     local open, panel = M.Widgets.OpenColorContextPicker, nil
     M.Widgets.OpenColorContextPicker = function(...)
         panel = open(...)
         return panel
     end
-    World.FireScript(ui.headerPalette, "OnClick", "LeftButton")
+    World.FireScript(dots, "OnClick", "LeftButton")
     M.Widgets.OpenColorContextPicker = open
     mw.env.CreateFrame = create
     assert(panel, "the color picker did not open")
-    local label = ui.inPalette[s].decl.colorLabel or s.label
+    local label = dots.dots.offered[s].decl.colorLabel or s.label
     for _, owner in ipairs(panel.owners or EMPTY) do
         if owner._msuf2ColorLabel == label then panel:SetOwner(owner) end
     end
@@ -516,12 +525,12 @@ end)
 
 Case("dots", function()
     -- The section dots' palette writes each color through its row's access (EditorRows' palette target), as the painter does.
-    local ui, s = ColorSetup()
+    local _, s, dots = ColorSetup()
     local open, picked = M.Widgets.OpenColorContextPicker, nil
     M.Widgets.OpenColorContextPicker = function(_, owners) picked = owners end
-    World.FireScript(ui.headerPalette, "OnClick", "LeftButton")
+    World.FireScript(dots, "OnClick", "LeftButton")
     M.Widgets.OpenColorContextPicker = open
-    local label, owner = ui.inPalette[s].decl.colorLabel or s.label, nil
+    local label, owner = dots.dots.offered[s].decl.colorLabel or s.label, nil
     for _, item in ipairs(picked or EMPTY) do
         if item._msuf2ColorLabel == label then owner = item end
     end
@@ -693,27 +702,381 @@ Case("castfont", function()
     M.SyncExternalHistoryState()
 end)
 
+------------------------------------------------------------------ the page: counts, chips, marks
+-- The step rows, a step row's orange count (nil: none shown), the own chip blocks the open step lists.
+local function StepRow(ui, home)
+    for _, row in ipairs(ui.listRows) do
+        if row.stepHome == home and row:IsShown() then return row end
+    end
+end
+local function CountOf(ui, home)
+    local row = assert(StepRow(ui, home), "no list row for " .. home.key)
+    return row.stepCount and row.stepCount:IsShown() and tonumber(row.stepCount:GetText()) or nil
+end
+local function Blocks(ui)
+    local list = {}
+    for _, entry in ipairs(ui.entries) do
+        local key = entry.custom and entry.custom.key
+        local id = key and key:match("^ownframes:(.+)$")
+        if id then list[id] = assert(ui.currentRows.widgets[key], "no block frame for " .. id) end
+    end
+    return list
+end
+-- What the own values computed: the step's rows and a section's, each row once, as a fresh inspection.
+local function StepRows(ui, home, sectionId)
+    local list, seen = {}, {}
+    for _, record in ipairs(M.UnitEditorHomes.Settings(ui, home)) do
+        local s, key = record.setting, Own.Key(record.setting)
+        if key and not seen[key] and (not sectionId or record.section.id == sectionId) and ui.mod.adapter.IsAvailable(s, "all frames") then
+            seen[key], list[#list + 1] = true, s
+        end
+    end
+    return list
+end
+local function DistinctOwn(list)
+    local seen, n = {}, 0
+    for _, s in ipairs(list) do
+        for _, frame in ipairs(Own.Frames(s)) do
+            if not seen[frame.scope] then seen[frame.scope], n = true, n + 1 end
+        end
+    end
+    return n
+end
+local function Counted(fn)
+    local n, slots, value = 0, M.FrameDefaults.Slots, M.UnitEditorOverrides.FrameValue
+    M.FrameDefaults.Slots = function(...) n = n + 1 return slots(...) end
+    M.UnitEditorOverrides.FrameValue = function(...) n = n + 1 return value(...) end
+    fn()
+    M.FrameDefaults.Slots, M.UnitEditorOverrides.FrameValue = slots, value
+    return n
+end
+local function AllFrames()
+    local ui = assert(M.EditorPilot.Open("all frames"))
+    ui.body:SetSize(1250, 540)
+    ui.inspectorPanel:SetSize(380, 2400)
+    ui.listScroll:SetHeight(2000)
+    ui:Layout()
+    return ui
+end
+-- Another page: in the game the editor's body hides with its page (the fixture fires that hide).
+local function Leave(ui)
+    M.SelectPage("home")
+    World.FireScript(ui.body, "OnHide")
+    mw:RunTimers()
+end
+
+-- The page opens without own work: no count, no chip. The timers learn every step; each count is the step's distinct own frames.
+-- Another page and back with no write in between does no own work and shows the counts and chips at once.
+Case("cold", function()
+    Catalog()
+    db.target.nameFontSize = 30
+    M.SyncExternalHistoryState()
+    local ui = AllFrames()
+    mw:RunTimers()
+    Leave(ui)
+    -- A menu open marks the menu data dirty: every own value is read again.
+    M.MarkMenuDataDirty()
+    local work = Counted(function() ui = AllFrames() end)
+    assert(work == 0, "the page open inspected " .. work .. " own values")
+    for _, home in ipairs(ui.homes) do assert(CountOf(ui, home) == nil, home.key .. " shows a count before it was learned") end
+    assert(next(Blocks(ui)) == nil, "the open step shows own chips before they were learned")
+    work = Counted(function() mw:RunTimers() end)
+    assert(work > 0, "the timers learned nothing")
+    local shown = 0
+    for _, home in ipairs(ui.homes) do
+        local want = DistinctOwn(StepRows(ui, home))
+        assert(CountOf(ui, home) == (want > 0 and want or nil), home.key .. " counts " .. tostring(CountOf(ui, home)) .. ", " .. want .. " own")
+        if want > 0 then shown = shown + 1 end
+    end
+    assert(shown >= 3, "only " .. shown .. " steps have own frames")
+    -- Texts, where Target's name size is its own: the open section lists its own frames as chips.
+    M.NavigateMenu(M.UnitEditorHomes.Open, ui, "Texts")
+    mw:RunTimers()
+    assert(ui.homeKey == "Texts", "Texts did not open")
+    local blocks = Blocks(ui)
+    assert(next(blocks), "Texts shows no own chips")
+    for id, block in pairs(blocks) do
+        local want = DistinctOwn(StepRows(ui, ui.homes.byKey.Texts, id))
+        local chips = 0
+        for _, chip in ipairs(block.chips) do if chip:IsShown() then chips = chips + 1 end end
+        assert(chips == want and block.same:IsShown(), id .. " shows " .. chips .. " chips, " .. want .. " own")
+    end
+    Leave(ui)
+    work = Counted(function()
+        ui = AllFrames()
+        mw:RunTimers()
+    end)
+    assert(work == 0, "a reopen without a write inspected " .. work .. " own values")
+    assert(CountOf(ui, ui.homes.byKey.Texts) and next(Blocks(ui)), "the reopen does not show the learned counts and chips")
+    db.target.nameFontSize = nil
+    M.SyncExternalHistoryState()
+end)
+
+-- A chip writes exactly the own slots of its frame, "All the same" exactly those of every own frame: one undo step each.
+Case("chips", function()
+    Catalog()
+    local ui = AllFrames()
+    M.NavigateMenu(M.UnitEditorHomes.Open, ui, "Texts")
+    mw:RunTimers()
+    assert(ui.homeKey == "Texts", "Texts did not open")
+    local id, block = next(Blocks(ui))
+    assert(block, "Texts shows no own chips")
+    local list = StepRows(ui, ui.homes.byKey.Texts, id)
+    -- Every slot of every field before, the own ones of the section's rows, and the All frames value they take.
+    local function Snapshot()
+        local all = {}
+        for _, row in pairs(rows) do M.FrameDefaults.Slots(row, function(_, path, value) all[path] = value end) end
+        return all
+    end
+    local own, shows = {}, {}
+    for _, s in ipairs(list) do
+        assert(s.frameDefault, id .. " lists a row without slots: " .. tostring(s.savedKey))
+        shows[s] = Access(s).get()
+        M.FrameDefaults.Slots(s, function(scope, path) if Own.Owns(s, path) then own[path] = { scope = scope, row = s } end end)
+    end
+    local function Check(before, scope, what)
+        local after = Snapshot()
+        for path, value in pairs(before) do
+            local slot = own[path]
+            if slot and (scope == nil or slot.scope == scope) then
+                assert(after[path] == shows[slot.row], what .. " left " .. path .. " at " .. tostring(after[path]))
+            else
+                assert(after[path] == value, what .. " wrote " .. path .. " (" .. tostring(value) .. " to " .. tostring(after[path]) .. ")")
+            end
+        end
+    end
+    local chip = block.chips[1]
+    local scope, steps, before = chip.scope, Steps(), Snapshot()
+    World.FireScript(chip, "OnClick", "LeftButton")
+    assert(Steps() == steps + 1, "the chip is not one undo step")
+    Check(before, scope, "the " .. scope .. " chip")
+    mw:RunTimers()
+    local after = Blocks(ui)[id]
+    for _, shown in ipairs(after and after.chips or EMPTY) do
+        assert(not (shown:IsShown() and shown.scope == scope), scope .. " still shows its chip")
+    end
+    assert(M.Undo())
+    mw:RunTimers()
+    Check(before, "", "Undo of the chip")
+    block = assert(Blocks(ui)[id], "Undo did not bring the chips back")
+    steps = Steps()
+    World.FireScript(block.same, "OnClick", "LeftButton")
+    assert(Steps() == steps + 1, "All the same is not one undo step")
+    Check(before, nil, "All the same")
+    mw:RunTimers()
+    assert(not Blocks(ui)[id], id .. " keeps its chips after All the same")
+    assert(M.Undo())
+    mw:RunTimers()
+    Check(before, "", "Undo of All the same")
+end)
+
+-- An open row frames own carries the orange mark; a release takes it away, Undo brings it back.
+Case("marks", function()
+    Catalog()
+    db.target.nameFontSize = 30
+    M.SyncExternalHistoryState()
+    local ui = AllFrames()
+    local row = Row("nameFontSize")
+    assert(ui:Reveal("all frames", "Name", row))
+    mw:RunTimers()
+    local holder = assert(ui.currentRows.widgets[row.key], "the name size row is not shown")
+    assert(holder.ownMark and holder.ownMark:IsShown(), "the name size row frames own carries no mark")
+    assert(Own.Release({ row }))
+    ui:RefreshSelection()
+    mw:RunTimers()
+    assert(not holder.ownMark:IsShown(), "the released name size row keeps its mark")
+    assert(M.Undo())
+    mw:RunTimers()
+    assert(holder.ownMark:IsShown(), "Undo did not bring the mark back")
+    db.target.nameFontSize = nil
+    M.SyncExternalHistoryState()
+end)
+
+-- The saved paths whose values differ between two copies of the profile.
+local function Copy(t)
+    if type(t) ~= "table" then return t end
+    local out = {}
+    for k, v in pairs(t) do out[k] = Copy(v) end
+    return out
+end
+local function Diff(a, b, path, out)
+    if type(a) == "table" and type(b) == "table" then
+        for k, v in pairs(a) do Diff(v, b[k], (path and path .. "." or "") .. tostring(k), out) end
+        for k, v in pairs(b) do if a[k] == nil then Diff(nil, v, (path and path .. "." or "") .. tostring(k), out) end end
+    elseif a ~= b then
+        out[#out + 1] = path
+    end
+    return out
+end
+-- A frame page's row and what carries its own state: the row (its mark and button) or its tile group (dot and button).
+local function OwnFace(ui, setting)
+    local row = ui.currentRows.widgets[setting.key]
+    if row then return row, row.styleCustomMark, row.styleDefault, row end
+    for _, holder in pairs(ui.currentRows.widgets) do
+        for _, entry in ipairs(type(holder) == "table" and holder.entries or EMPTY) do
+            if entry.setting == setting then return entry.frame, holder.ownDot, holder.ownBack, holder end
+        end
+    end
+end
+local function Shown(region) return region ~= nil and region:IsShown() end
+local function ListDot(ui)
+    local home = ui.homes.byKey[ui.homeKey]
+    for _, row in ipairs(ui.listRows) do
+        if row:IsShown() and row.homeShown == home then return Shown(row.ownDot) end
+    end
+    return false
+end
+
+-- Frame pages (UnitEditorOverrides.StyleActions, EditorTiles OwnTiles, UnitEditorHomes' list dots): one pushed field, one real
+-- global and the bar mode per page.
+Case("framepage", function()
+    local g = db.general
+    local kept = Copy(db)
+    g.barMode, g.darkMode, g.useClassColors, g.healthGlossEnabled, g.healthGlossStrength = "dark", true, false, true, 30
+    for _, page in ipairs({
+        { scope = "target", conf = "target", rows = {
+            { "target.nameFontSize", 30 }, { "target.healthGlossStrength", 80, flag = true }, { "target.healthColorMode", "CLASS" } } },
+        { scope = "party", conf = "gf_party", rows = {
+            { "gf_party.nameFontSize", 30 }, { "gf_party.healthGlossStrength", 80, flag = true }, { "gf_party.gfBarMode", "CLASS" } } },
+    }) do
+        local conf = db[page.conf]
+        for _, item in ipairs(page.rows) do
+            local key = item[1]:match("%.(.+)$")
+            conf[key] = item[2]
+            if item.flag then conf.barStyle = { [key] = true } end
+        end
+        M.SyncExternalHistoryState()
+        local ui = Editor(page.scope)
+        ui.listScroll:SetHeight(2000)
+        ui:Layout()
+        for _, item in ipairs(page.rows) do
+            local part, setting = Find(ui.parts, item[1])
+            assert(setting, page.scope .. ": no row " .. item[1])
+            local where = page.scope .. " " .. item[1]
+            assert(ui:Reveal(ui.scope, part.key, setting))
+            mw:RunTimers()
+            local row, mark, button, carrier = OwnFace(ui, setting)
+            assert(row and row.styleOwn and Shown(mark) and Shown(button), where .. ": own shows no mark or All frames button")
+            assert(ListDot(ui), where .. ": the list row shows no orange dot")
+            local height = carrier:GetHeight()
+            local before, steps = Copy(db), Steps()
+            World.FireScript(button, "OnClick", "LeftButton")
+            mw:RunTimers()
+            assert(Steps() == steps + 1, where .. ": the All frames button is not one undo step")
+            for _, path in ipairs(Diff(before, db, nil, {})) do
+                assert(path:find("^" .. page.conf .. "%.") or (path .. "."):find("^general%.frameDefaults%."),
+                    where .. ": the All frames button wrote " .. path)
+            end
+            assert(not row.styleOwn and not Shown(mark) and not Shown(button) and carrier:GetHeight() == height,
+                where .. ": the row still shows own or changed its height")
+            assert(M.Undo())
+            mw:RunTimers()
+            assert(row.styleOwn and Shown(mark) and carrier:GetHeight() == height, where .. ": Undo did not bring the own value back")
+            World.FireScript(button, "OnClick", "LeftButton")
+            mw:RunTimers()
+        end
+        -- Following, the bar mode's tiles light the All frames mode and a dropdown names the value it follows.
+        local _, mode = Find(ui.parts, page.rows[3][1])
+        local face = select(4, OwnFace(ui, mode)).widgets[mode.key]
+        for _, tile in ipairs(face.buttons) do
+            assert((tile._msuf2Active == true) == (tostring(tile._msuf2Value):lower() == "dark"), page.scope .. ": the lit tile is not Dark")
+        end
+        local slantedPart, slanted = Find(ui.parts, page.conf .. ".slantedBarDirection")
+        assert(slanted and ui:Reveal(ui.scope, slantedPart.key, slanted))
+        mw:RunTimers()
+        local text = ui.unitEditorWidgets[slanted.key]._msuf2Label:GetText()
+        assert(text == M.Tr("Right edge: lower corner"), page.scope .. ": the following slant direction reads " .. tostring(text))
+        -- Another page and back with no write in between: no own work. The home is left plain (a pending reveal lists its view
+        -- again on every refresh, own colors included).
+        assert(ui:SelectPart(slantedPart.key))
+        mw:RunTimers()
+        M.SelectPage("home")
+        World.FireScript(ui.body, "OnHide")
+        mw:RunTimers()
+        local work = Counted(function()
+            Editor(page.scope)
+            mw:RunTimers()
+        end)
+        assert(work == 0, page.scope .. ": a reopen without a write inspected " .. work .. " own values")
+    end
+    for key, value in pairs(kept) do db[key] = value end
+    M.SyncExternalHistoryState()
+end)
+
+-- An indicator size is placed in the preview (no row): the status tile group carries its own state, the list row its dot.
+Case("held", function()
+    local kept = Copy(db)
+    for _, page in ipairs({ { scope = "target", conf = "target" }, { scope = "party", conf = "gf_party" } }) do
+        local key, conf = page.conf .. ".raidMarkerSize", db[page.conf]
+        local ui = Editor(page.scope)
+        ui.listScroll:SetHeight(2000)
+        ui:Layout()
+        local _, setting = Find(ui.parts, key)
+        assert(setting and setting.previewSize, page.scope .. ": the raid marker size is not a preview size")
+        M.UnitEditorHomes.Open(ui, "Status icons")
+        mw:RunTimers()
+        local function Group()
+            for _, entry in ipairs(ui.entries) do
+                local id = entry.custom and entry.custom.key
+                if id and id:find("^tiles:Status icons/icons:") then return ui.currentRows.widgets[id] end
+            end
+        end
+        local group = assert(Group(), page.scope .. ": Status icons shows no status tile group")
+        local function Owned() return Shown(group.ownDot) and Shown(group.ownBack) end
+        -- What the home owns from the start (a fresh group frame keeps its own text sizes) follows first.
+        local all = {}
+        for _, p in ipairs(ui.homes.byKey["Status icons"].parts) do
+            for _, s in ipairs(p.settings) do all[#all + 1] = s end
+        end
+        Own.Back(all, page.conf)
+        ui:RefreshSelection()
+        mw:RunTimers()
+        assert(not Shown(group.ownDot) and not Shown(group.ownBack) and not ListDot(ui), page.scope .. ": Status icons still shows own")
+        conf.raidMarkerSize = Value(key) + 6
+        M.SyncExternalHistoryState()
+        ui:RefreshSelection()
+        mw:RunTimers()
+        assert(Owned(), page.scope .. ": an own raid marker size shows no dot or All frames button on the status tiles")
+        assert(ListDot(ui), page.scope .. ": an own raid marker size shows no dot on the Status icons list row")
+        local before, steps = Copy(db), Steps()
+        World.FireScript(group.ownBack, "OnClick", "LeftButton")
+        mw:RunTimers()
+        assert(Steps() == steps + 1, page.scope .. ": the All frames button is not one undo step")
+        local wrote = Diff(before, db, nil, {})
+        for _, path in ipairs(wrote) do
+            assert(path == key or (path .. "."):find("^general%.frameDefaults%."), page.scope .. ": the All frames button wrote " .. path)
+        end
+        assert(Value(key) == Own.Value(Own.Of(setting, page.conf).pushed) and Own.Side(setting, page.conf) == false,
+            page.scope .. ": the raid marker size does not follow All frames")
+        assert(not Shown(group.ownDot) and not Shown(group.ownBack) and not ListDot(ui), page.scope .. ": the dot stays after the click")
+        assert(M.Undo())
+        mw:RunTimers()
+        assert(Value(key) == before[page.conf].raidMarkerSize and Owned() and ListDot(ui), page.scope .. ": Undo did not bring the own size back")
+    end
+    for k, value in pairs(kept) do db[k] = value end
+    M.SyncExternalHistoryState()
+end)
+
+-- Own values are learned in timer slices while All frames is open, never while the menu is closed.
 Case("warm", function()
     Catalog()
-    local ui = assert(M.EditorPilot.Open("all frames"))
+    local ui = AllFrames()
     mw:RunTimers()
     assert(M.activeKey == "frame_defaults" and M.frame:IsShown())
     local list = {}
     for _, s in ipairs(ui.partByKey["Status text"].settings) do if s.frameDefault then list[#list + 1] = s end end
     list[#list + 1] = Row("nameFontSize")
     list[#list + 1] = globals["general.healthGlossStrength"]
-    local seen, want = {}, 0
-    for _, s in ipairs(list) do
-        for _, frame in ipairs(Own.Frames(s)) do
-            if not seen[frame.scope] then seen[frame.scope], want = true, want + 1 end
-        end
-    end
+    local want = DistinctOwn(list)
+    -- A raw write: its refresh lists the page again.
     M.MarkMenuDataDirty()
     assert(Own.StepCount(list) == nil, "the counts were known before they were learned")
+    ui:RefreshSelection()
     mw:RunTimers()
     assert(Own.StepCount(list) == want, "learned " .. tostring(Own.StepCount(list)) .. " own frames, " .. want .. " own")
     -- The menu closes while a slice waits: the close cancels it and nothing is learned until All frames opens again.
     M.MarkMenuDataDirty()
+    ui:RefreshSelection()
     assert(Own.StepCount(list) == nil)
     M.frame:Hide()
     assert(not M.frame:IsShown())
@@ -723,9 +1086,12 @@ Case("warm", function()
     assert(Own.StepCount(list) == nil, "own counts were learned while the menu was closed")
     assert(M.Open("home"))
     assert(M.EditorPilot.Open("all frames"))
+    World.FireScript(ui.body, "OnShow")
     mw:RunTimers()
     assert(M.activeKey == "frame_defaults" and M.frame:IsShown(), "All frames did not open again")
+    assert(Own.StepCount(list) == want, "the reopened page did not learn its own values")
     M.MarkMenuDataDirty()
+    ui:RefreshSelection()
     assert(Own.StepCount(list) == nil)
     mw:RunTimers()
     assert(Own.StepCount(list) == want, "the slices did not resume after the menu opened again")

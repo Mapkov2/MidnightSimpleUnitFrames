@@ -245,6 +245,17 @@ function Build.Appearance(ctx, b)
     local gradientHigh = RowColorAt(ctx, appearance, stops[3], 328, -220, 58, 34)
     local gradientReset = ResetAt(appearance, Parts.GRADIENT_STOPS_RESET, 486, -220, 150)
     Owned(modeRow, mode.domain)
+    -- A pick keeps the mode a frame holds of its own (FrameDefaultsOwn): the note says how many do and leads to their chips in
+    -- All frames.
+    local ownModes = CreateFrame("Button", nil, modeRow)
+    ownModes:SetPoint("TOPRIGHT", modeRow, "TOPRIGHT", 0, 0)
+    ownModes:SetHeight(T.controlHeights.link)
+    ownModes.caption = T.Font(ownModes, "GameFontHighlightSmall", "", T.colors.warning, "control")
+    ownModes.caption:SetPoint("RIGHT", ownModes, "RIGHT", 0, 0)
+    ownModes:SetScript("OnClick", function()
+        if M.BlockCombatAction() then return end
+        M.EditorPilot.RevealResult("opt_colors", { controlId = modeMeta.controlId, settingKey = modeMeta.settingKey, editorScope = "all frames" })
+    end)
     local gradientEditControls = { gradientStrength, gradientStopsLabel, gradientLow, gradientMid, gradientHigh, gradientReset }
     if M.AddTooltip then
         M.AddTooltip(gradientStrength, strength.label, strength.tip, { hook = true, labelHit = true })
@@ -258,6 +269,12 @@ function Build.Appearance(ctx, b)
         if healthGradient and healthGradient.SetChecked then healthGradient:SetChecked(switch.get() == true) end
         SetControlsEnabled(gradientEditControls, strength.enabled())
         if modeRow and modeRow.SetValue then modeRow:SetValue(current) end
+        local own = #M.FrameDefaultsOwn.Frames(Parts.BAR_MODE_SETTING)
+        ownModes:SetShown(own > 0)
+        if own > 0 then
+            ownModes.caption:SetText(own == 1 and M.Tr("1 frame keeps its own mode ›") or M.Format("%d frames keep their own mode ›", own))
+            ownModes:SetWidth(ownModes.caption:GetStringWidth() + 2)
+        end
         for i = 1, #BAR_MODE_CARDS do
             if BAR_MODE_CARDS[i].mode == current and modeDescLabel and modeDescLabel.SetText then
                 modeDescLabel:SetText(BAR_MODE_CARDS[i].desc)

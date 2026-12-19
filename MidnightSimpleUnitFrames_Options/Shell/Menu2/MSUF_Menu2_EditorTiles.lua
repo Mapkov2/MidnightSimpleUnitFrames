@@ -23,33 +23,6 @@ local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 -- ---------------------------------------------------------------------------------------------------------------
 
 -- A choice button with its name at the bottom and room for a picture above it.
--- A value drawn as a quiet line on the right above the tiles (opts.link): "Use All frames", read "Same as All frames" once picked.
-local LINK_H = 18
-local function LinkActive(self, on)
-    if self._msuf2LinkOn == on then return end
-    self._msuf2LinkOn, self._msuf2Active = on, on
-    T.SetTranslatedText(self._msuf2Label, on and self._msuf2LinkName or self._msuf2LinkText)
-    local c = on and T.colors.muted or T.colors.warning
-    self.edge:SetShown(not on)
-    self._msuf2Label:SetTextColor(c[1], c[2], c[3], c[4] or 1)
-end
-local function LinkText(self) return self._msuf2LinkName end
-local function Link(parent, text, name)
-    local link = CreateFrame("Button", nil, parent)
-    link._msuf2Label = T.Font(link, "GameFontHighlightSmall", text, T.colors.accent, "control")
-    link._msuf2Label:SetPoint("RIGHT", link, "RIGHT", 0, 0)
-    link._msuf2Label:SetJustifyH("RIGHT")
-    link._msuf2LinkText, link._msuf2LinkName = text, name
-    local edge = parent:CreateTexture(nil, "OVERLAY")
-    edge:SetPoint("TOPLEFT", parent, "TOPLEFT", -5, 44)
-    edge:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", -5, 0)
-    edge:SetWidth(3)
-    local c = T.colors.warning
-    edge:SetColorTexture(c[1], c[2], c[3], 1)
-    link.edge = edge
-    link.SetActive, link.GetText = LinkActive, LinkText
-    return link
-end
 local function Tile(parent, text, height)
     local role = height == CHIP_H and "control" or "editorTile"
     local tile = T.Button(parent, text or "", 80, height, { history = false, noSearch = true, tab = true, fontRole = role })
@@ -133,8 +106,9 @@ end
 -- ---------------------------------------------------------------------------------------------------------------
 
 -- One of N values as tiles: the bound segment or dropdown. opts: order (values first and in this order; any other value of the
--- control follows, so every saved value stays reachable), names, cols, link, height,
--- paint(tile, value) for the picture.
+-- control follows, so every saved value stays reachable), names, cols, follow, height, paint(tile, value) for the picture.
+-- follow: the value that follows All frames has no tile (the group's All frames button sets it); while the row holds it, the
+-- tile of the value All frames uses is lit.
 local function ChoiceFace(opts)
     return function(row, kind, label, traits, width, invoke)
         if kind ~= "segment" and kind ~= "dropdown" then return end
@@ -155,20 +129,20 @@ local function ChoiceFace(opts)
         end
         for _, item in ipairs(values) do if not listed[item] then ordered[#ordered + 1] = item end end
         local height = opts.height or TILE_H
-        for i, item in ipairs(ordered) do
-            local name = opts.names and (opts.names[item.value] or opts.names[Key(item.value)])
-            local linkText = opts.link and (opts.link[item.value] or opts.link[Key(item.value)])
-            local tile = linkText and Link(widget, linkText, name or item.text or tostring(item.value))
-                or Tile(widget, name or item.text or tostring(item.value), height)
-            tile._msuf2Value, tile._msuf2IsLink = item.value, linkText and true or nil
-            Part(tile, widget)
-            if opts.paint and not linkText then opts.paint(tile, item.value, widget) end
-            -- A dropdown hands its pick to the binding; a segment's binding sets each button's click itself (BindSegment).
-            tile:SetScript("OnClick", function(self)
-                if widget._msuf2OnOption then widget._msuf2OnOption(self._msuf2Value) end
-                if widget._msuf2OnValue then widget._msuf2OnValue(self._msuf2Value) end
-            end)
-            widget.buttons[i] = tile
+        for _, item in ipairs(ordered) do
+            if not (opts.follow and Key(item.value) == opts.follow) then
+                local name = opts.names and (opts.names[item.value] or opts.names[Key(item.value)])
+                local tile = Tile(widget, name or item.text or tostring(item.value), height)
+                tile._msuf2Value = item.value
+                Part(tile, widget)
+                if opts.paint then opts.paint(tile, item.value, widget) end
+                -- A dropdown hands its pick to the binding; a segment's binding sets each button's click itself (BindSegment).
+                tile:SetScript("OnClick", function(self)
+                    if widget._msuf2OnOption then widget._msuf2OnOption(self._msuf2Value) end
+                    if widget._msuf2OnValue then widget._msuf2OnValue(self._msuf2Value) end
+                end)
+                widget.buttons[#widget.buttons + 1] = tile
+            end
         end
         function widget:SetOnValueChanged(fn) self._msuf2OnValue = fn end
         function widget:SetOnOptionSelected(fn) self._msuf2OnOption = fn end
@@ -182,31 +156,24 @@ local function ChoiceFace(opts)
         function widget:SetValue(value)
             -- The sample can change while the choice stays put. Repaint only the selection surfaces that changed.
             local first = self.value == nil
-            local cache = opts.link and MSUF.UF.Config.GetSettingsCache()
-            local inherited = cache and Key(value) == "global" and cache.barMode
+            local cache = opts.follow and MSUF.UF.Config.GetSettingsCache()
+            local inherited = cache and Key(value) == opts.follow and cache.barMode
             self.value = value
             for _, tile in ipairs(self.buttons) do
                 local active = tile._msuf2Value == value
-                if inherited and not tile._msuf2IsLink then active = Key(tile._msuf2Value) == inherited end
+                if inherited then active = Key(tile._msuf2Value) == inherited end
                 if first or tile._msuf2Active ~= active then tile:SetActive(active) end
-                if opts.paint and not tile._msuf2IsLink then opts.paint(tile, tile._msuf2Value, self, cache) end
+                if opts.paint then opts.paint(tile, tile._msuf2Value, self, cache) end
             end
         end
-        -- Two columns of tiles (opts.cols) below the optional link.
+        -- Two columns of tiles (opts.cols).
         local cols, cell = Columns(width, 0, opts.cols or 2)
         cell = (width - GAP * (cols - 1)) / cols
         local x, y = 0, 0
         for _, tile in ipairs(widget.buttons) do
-            if tile._msuf2IsLink then
-                Place(tile, widget, math.max(0, width - 196), -39, math.min(144, width - 44), LINK_H)
-            end
-        end
-        for _, tile in ipairs(widget.buttons) do
-            if not tile._msuf2IsLink then
-                if x > 0 and x + cell > width + 0.5 then x, y = 0, y + height + GAP end
-                Place(tile, widget, x, y, cell, height)
-                x = x + cell + GAP
-            end
+            if x > 0 and x + cell > width + 0.5 then x, y = 0, y + height + GAP end
+            Place(tile, widget, x, y, cell, height)
+            x = x + cell + GAP
         end
         local tall = (x > 0 and y + height or y - GAP)
         widget:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -PAD)
@@ -249,17 +216,24 @@ local function PairFace(pair)
     end
 end
 
+-- A chip: a tile one line tall with its name in the middle (a switch chip; All frames' own frames, FrameDefaultsSteps).
+function Tiles.Chip(parent, text)
+    local chip = Tile(parent, text, CHIP_H)
+    chip._msuf2Label:ClearAllPoints()
+    chip._msuf2Label:SetPoint("LEFT", chip, "LEFT", Space.xs, 0)
+    chip._msuf2Label:SetPoint("RIGHT", chip, "RIGHT", -Space.xs, 0)
+    chip._msuf2Label:SetWordWrap(false)
+    return chip
+end
 -- A switch as a chip, or a switch as a tile with a picture (paint(tile)): the bound toggle is the button itself.
 local function ChipFace(height, paint, name)
     return function(row, kind, label, _, width)
         if kind ~= "toggle" then return end
-        local chip = Tile(row, name or label, height)
+        local chip
         if not paint then
-            chip._msuf2Label:ClearAllPoints()
-            chip._msuf2Label:SetPoint("LEFT", chip, "LEFT", Space.xs, 0)
-            chip._msuf2Label:SetPoint("RIGHT", chip, "RIGHT", -Space.xs, 0)
-            chip._msuf2Label:SetWordWrap(false)
+            chip = Tiles.Chip(row, name or label)
         else
+            chip = Tile(row, name or label, height)
             HiddenLabel(chip, label, "_msuf2HistoryLabel")
             chip._msuf2EditorHistoryWidget = { _msuf2Label = chip._msuf2HistoryLabel }
             paint(chip)
@@ -432,6 +406,51 @@ local function RefreshShown(holder, pass)
         end
     end
 end
+-- A frame page's tile rows the frame owns (their state: UnitEditorOverrides.StyleActions) put the orange dot and the All frames
+-- button of the group on the section's heading line, at the right where its dots leave room; a click brings back them all.
+-- A row whose face kept its own control (a media list) carries its own. The status group also carries the settings the preview
+-- holds (holder.held: an indicator's size, no row); its button sits on its own first caption line, no section heading is over it.
+local function TileFrame(entry)
+    local widget = entry.widget
+    return widget and widget._msuf2TileFace and entry.frame
+end
+local function OwnTiles(holder)
+    local own, live, entries, ui = nil, nil, holder.entries, holder.ui
+    for i = 1, #entries do
+        local frame = TileFrame(entries[i])
+        if frame and frame.styleOwn and frame:IsShown() then own, live = true, live or frame.styleActionsShown end
+    end
+    if holder.held then
+        for _, setting in ipairs(holder.held) do
+            if M.FrameDefaultsOwn.Side(setting, M.EditorSpecs.ScopeOf(ui, setting)) then
+                own, live = true, true
+                M.UnitEditorHomes.NoteOwn(ui, setting)
+            end
+        end
+    end
+    local button = holder.ownBack
+    if not own and not button then return end
+    if not button then
+        button = M.UnitEditorOverrides.AllFramesButton(holder, function()
+            local list, scope = {}, nil
+            for _, entry in ipairs(holder.entries) do
+                local frame = TileFrame(entry)
+                if frame and frame.styleActionsShown then list[#list + 1], scope = entry.setting, M.EditorSpecs.ScopeOf(ui, entry.setting) end
+            end
+            -- Own.Back takes the ones the frame owns.
+            for _, setting in ipairs(holder.held or {}) do list[#list + 1], scope = setting, M.EditorSpecs.ScopeOf(ui, setting) end
+            if scope and M.FrameDefaultsOwn.Back(list, scope) then ui:RefreshSelection() end
+        end, nil, "Click: this frame follows All frames again.")
+        M.UnitEditorOverrides.FitAllFramesButton(button)
+        button:SetFrameLevel(holder:GetFrameLevel() + 8)
+        if holder.captions then button:SetPoint("RIGHT", holder, "TOPRIGHT", 0, -Row.text / 2)
+        else button:SetPoint("RIGHT", holder, "TOPRIGHT", -52, 30 - PAD) end
+        holder.ownBack, holder.ownDot = button, M.UnitEditorOverrides.OwnDot(holder)
+        holder.ownDot:SetPoint("RIGHT", button, "LEFT", -Space.xs, 0)
+    end
+    button:SetShown(live == true)
+    holder.ownDot:SetShown(own == true)
+end
 -- The rows shown are read, then the group shows what they say (a mode picks its colors), and the rows that came into view are
 -- read as well: a row hidden at the last refresh shows its current value and state, not the one it was built with.
 local function Refresh(holder)
@@ -442,6 +461,7 @@ local function Refresh(holder)
         holder:Update()
         RefreshShown(holder, pass)
     end
+    OwnTiles(holder)
     holder:Layout()
 end
 -- Where a setting's row starts inside the group: a search scrolls to it, not to the group's top (a Role icon's DPS switch).
@@ -486,7 +506,7 @@ end
 -- ---------------------------------------------------------------------------------------------------------------
 
 local MODE_NAMES = { class = "Class color", unified = "One color", dark = "Dark", gradient = "By health",
-    healthclassic = "Green to red", classred = "Class to red", GLOBAL = "Same as All frames" }
+    healthclassic = "Green to red", classred = "Class to red" }
 local MODE_ORDER = { "class", "unified", "dark", "gradient", "healthclassic", "classred" }
 -- The class color the picture draws (Warrior): a sample, never a frame's color.
 local CLASS_SAMPLE = { 0.78, 0.61, 0.43 }
@@ -577,15 +597,15 @@ local function PaintMode(tile, value, widget, cache)
         s.fill:SetVertexColor(CLASS_SAMPLE[1], CLASS_SAMPLE[2], CLASS_SAMPLE[3], 1)
     end
 end
-local MODE_FACE = ChoiceFace({ order = MODE_ORDER, names = MODE_NAMES, link = { GLOBAL = "↺ All frames" }, paint = PaintMode })
-local GROUP_MODE_FACE = ChoiceFace({ order = MODE_ORDER, names = MODE_NAMES, link = { GLOBAL = "↺ All frames" }, paint = PaintMode })
--- Repaint only the samples that use the changed color. The All frames link has no sample.
+local MODE_FACE = ChoiceFace({ order = MODE_ORDER, names = MODE_NAMES, follow = "global", paint = PaintMode })
+local GROUP_MODE_FACE = ChoiceFace({ order = MODE_ORDER, names = MODE_NAMES, follow = "global", paint = PaintMode })
+-- Repaint only the samples that use the changed color.
 local REPAINTS = { gradient = { gradient = true }, group = GROUP_COLOR_MODES, dark = { dark = true }, unified = { unified = true, custom = true } }
 local function RepaintMode(face, kind)
     local wanted = REPAINTS[kind]
     for _, tile in ipairs(face.buttons or {}) do
         local value = Lower(tile._msuf2Value)
-        if wanted and wanted[value] and not tile._msuf2IsLink then PaintMode(tile, tile._msuf2Value, face) end
+        if wanted and wanted[value] then PaintMode(tile, tile._msuf2Value, face) end
     end
 end
 

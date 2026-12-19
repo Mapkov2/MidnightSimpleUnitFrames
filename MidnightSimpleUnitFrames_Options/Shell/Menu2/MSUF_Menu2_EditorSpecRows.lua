@@ -224,7 +224,9 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
     local ctx = { key = setting.page, refreshers = {}, historyPlace = Specs.ScopeLabel(ui.mod, editorScope) }
     local unit = Specs.UnitOf(setting, scope)
     local decl = Specs.Resolve(resolve, { ctx = ctx, unit = unit, width = width, setting = setting, ui = ui, scope = scope })
-    if decl.condition and not face and not setting.ownerFlag and not M.FrameDefaults.Origin(setting) then
+    -- A frame page's row with an All frames counterpart: its mark and All frames button (UnitEditorOverrides.StyleActions).
+    local counterpart = editorScope ~= "all frames" and M.FrameDefaultsOwn.Of(setting, scope)
+    if decl.condition and not face and not setting.ownerFlag and not counterpart then
         return Condition(parent, setting, ui, width, ctx, scope, decl)
     end
     local building, holder = true
@@ -249,7 +251,7 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
     elseif setting.scalarReset then
         after = function() if ui.RefreshPartReset then ui:RefreshPartReset() end end
     end
-    if setting.barField or setting.fontField then
+    if counterpart then
         local refresh = after
         after = function()
             if refresh then refresh() end
@@ -315,7 +317,10 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
         tip = Specs.Tip(setting.localizedLabel and setting.label or decl.row and decl.row[4][1] or setting.label, LAYER_TIP)
     end
     if widget and tip then M.AddTooltip(widget, unpack(tip)) end
-    if setting.barField or setting.fontField then M.UnitEditorOverrides.StyleActions(holder, widget, ui, setting, scope, Enabled) end
+    -- A tile's group carries its mark; a row whose face kept its own control (a media list) carries its own.
+    if counterpart then
+        M.UnitEditorOverrides.StyleActions(holder, widget, ui, setting, scope, Enabled, widget ~= nil and widget._msuf2TileFace == true)
+    end
     Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, reason and widget or nil, decl.invoke, not decl.alwaysOn and unit, decl.frame)
     building = false
     return widget, holder

@@ -215,12 +215,6 @@ local function Customized(scope, conf, kind, field)
     return false
 end
 
--- Whether a frame has its own value for a bar or text setting (a home keeps such a color's All frames link as a thin row).
-function Overrides.Customized(setting, scope)
-    local kind = setting.barField and "bar" or setting.fontField and "font" or nil
-    return kind ~= nil and Customized(scope, ScopeConf(scope), kind, setting.barField or setting.fontField)
-end
-
 local function RefreshTargetScope(scope, kind, field)
     if IsGroupScope(scope) then
         local group = scope:sub(4)
@@ -516,6 +510,27 @@ function Overrides.FrameValue(scope, kind, field)
     if not Customized(scope, conf, kind, field) then return nil end
     return OwnsOther(scope, conf, M.GlobalPage.G(), kind, field) and "own" or "same"
 end
+-- Whether a frame owns any bar or text value, read key by key from the keys it holds (a field is own only through one of its
+-- keys): the list dots look no further on a frame that owns none. An older profile's whole-frame flag holds every key.
+local UNFLAGGED_KEYS = { "healthBarTexture", "healthBarBackgroundTexture", "slantedBarDirection", "healthBarColorR",
+    "healthBarColorG", "healthBarColorB", "barTexture", "barBackgroundTexture", "barBgTexture" }
+local function OwnsFlagged(scope, flags, kind)
+    if type(flags) ~= "table" then return false end
+    for key, flag in pairs(flags) do
+        if flag == true and Overrides.FrameValue(scope, kind, key) == "own" then return true end
+    end
+    return false
+end
+function Overrides.OwnsAny(scope)
+    local conf = ScopeConf(scope)
+    if not conf then return false end
+    if conf.hlOverride == true or conf.fontOverride == true then return true end
+    if OwnsFlagged(scope, conf.barStyle, "bar") or OwnsFlagged(scope, conf.fontStyle, "font") then return true end
+    for _, key in ipairs(UNFLAGGED_KEYS) do
+        if OwnsBarKey(conf, key) and Overrides.FrameValue(scope, "bar", key) == "own" then return true end
+    end
+    return false
+end
 
 -- Promotes one frame's customized bar or text setting directly into Frame Defaults
 -- and clears that frame's local override so it inherits the new default cleanly.
@@ -727,11 +742,17 @@ local function OpenStyleCopy(ui, anchor, setting, scope, kind, field, allowed)
 end
 
 local ORANGE = { 0.98, 0.74, 0.26, 0.95 }
--- The unit editor's homes show one link where the parts list showed three buttons: a click takes the Frame Defaults value back,
--- a right-click shows Set as Frame Default and Copy to below it.
-local function BuildAllFramesLink(holder, UseDefaults, Relayout)
+local TIPS = {
+    bar = "Click: this frame follows All frames again. Right-click: Set in All frames or Copy to…",
+    pushed = "Click: this frame follows All frames again. Right-click: show it in All frames.",
+    value = "Click: this frame follows All frames again.",
+}
+TIPS.font = TIPS.bar
+-- The All frames button of a frame page's own row, or of a tile group (EditorTiles): a click takes the All frames value back,
+-- a right-click runs More (nil: none).
+function Overrides.AllFramesButton(parent, Back, More, tip)
     local T = M.Theme
-    local link = CreateFrame("Button", nil, holder)
+    local link = CreateFrame("Button", nil, parent)
     link:SetHeight(Heights.buttonCompact)
     link:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     local icon = link:CreateTexture(nil, "ARTWORK")
@@ -745,30 +766,47 @@ local function BuildAllFramesLink(holder, UseDefaults, Relayout)
     T.SetTranslatedText(caption, "All frames")
     link._msuf2Label, link._msuf2IconWidth = caption, 15
     link:SetScript("OnClick", function(_, button)
-        if button ~= "RightButton" then return UseDefaults() end
-        holder.styleMore = not holder.styleMore
-        Relayout()
+        if button ~= "RightButton" then return Back() end
+        if More then More() end
     end)
     link:SetScript("OnEnter", function() caption:SetTextColor(1, 1, 1, 1) end)
     link:SetScript("OnLeave", function() caption:SetTextColor(ORANGE[1], ORANGE[2], ORANGE[3], ORANGE[4]) end)
-    M.AddTooltip(link, "All frames", "Click: this frame follows All frames again. Right-click: Set in All frames or Copy to…",
-        { hook = true })
+    M.AddTooltip(link, "All frames", tip, { hook = true })
     return link
 end
-
--- Actions appear directly below any customized bar or text setting. Inherited rows keep ordinary height.
-function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled)
-    local kind = setting.barField and "bar" or setting.fontField and "font" or nil
-    local field = setting.barField or setting.fontField
-    if not kind or not field or field == "bossTargetHighlightEnabled" or field == "aggroMode" or holder:GetHeight() <= 1 then return end
-    local height, homes = holder:GetHeight(), ui.homes ~= nil
-    local function Available() return Customized(scope, ScopeConf(scope), kind, field) and enabled() end
-    local function LayoutButtons()
+-- The orange dot of an own value: a frame page's list row (UnitEditorHomes) and a tile group (EditorTiles).
+function Overrides.OwnDot(parent)
+    local dot = parent:CreateTexture(nil, "OVERLAY")
+    dot:SetTexture(M.Theme.media.switchKnob)
+    dot:SetVertexColor(ORANGE[1], ORANGE[2], ORANGE[3], 1)
+    dot:SetSize(8, 8)
+    return dot
+end
+-- The button's width: its caption when room has it, else the icon alone (the row keeps its height).
+function Overrides.FitAllFramesButton(button, room)
+    local caption = button._msuf2Label
+    local full = button._msuf2IconWidth + math.ceil(caption:GetStringWidth() or 0) + 2
+    local fits = room == nil or room >= full
+    caption:SetShown(fits)
+    button:SetWidth(fits and full or button._msuf2IconWidth)
+end
+-- A frame page's row with an All frames counterpart (FrameDefaultsOwn.Of). While the frame owns the value: an orange mark at the
+-- row's left and the All frames button on its title line; a bar or text row's right-click shows Set in All frames and Copy to
+-- below it. A row that follows, or holds the All frames value itself, shows nothing. tile: a tile row (EditorTiles), whose
+-- group carries the mark and the button; the row only keeps its state.
+function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled, tile)
+    local Own = M.FrameDefaultsOwn
+    local of = Own.Of(setting, scope)
+    if not of or holder:GetHeight() <= 1 then return end
+    local kind, field = of.kind, of.field
+    local height = holder:GetHeight()
+    local function Available() return Own.Side(setting, scope) == true and enabled() end
+    local function LayoutMore()
         local w, x, y = holder:GetWidth(), 0, 0
-        local function Place(button)
+        for _, button in ipairs({ holder.styleCopy, holder.styleApplyAll }) do
             local label = button._msuf2Label
             -- Regular buttons have 12px insets on each side, tabs have 10.
-            local width = math.min(w, M.Theme.MeasureTabWidth(label:GetText(), 0, label) + 4 + (button._msuf2IconWidth or 0))
+            local width = math.min(w, M.Theme.MeasureTabWidth(label:GetText(), 0, label) + 4)
             if x > 0 and x + width > w then x, y = 0, y + ACTION_LINE end
             label:SetWordWrap(false)
             button:SetWidth(width)
@@ -776,43 +814,35 @@ function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled)
             button:SetPoint("TOPLEFT", holder, "TOPLEFT", x, -(height + Row.pad + y))
             x = x + width + Space.xs
         end
-        Place(holder.styleDefault)
-        -- The All frames link stands alone until its right-click asks for the other two actions, on the line below.
-        if homes and not holder.styleMore then return y + ACTION_LINE end
-        if homes then x, y = 0, y + ACTION_LINE end
-        Place(holder.styleCopy)
-        Place(holder.styleApplyAll)
         return y + ACTION_LINE
     end
     local function UseDefaults()
-        if M.BlockCombatAction() or not Available() then return end
-        -- Bar resets change the inheritance provider and can also switch the Aura sensor.
-        M.RunWithHistory(M.Tr("Use All frames"), "style-default:" .. scope .. ":" .. field, function()
-            Transfer(scope, nil, nil, kind, field)
-        end, kind == "font" and scope or nil)
-        ui:RefreshSelection()
+        if Available() and Own.Back({ setting }, scope) then ui:RefreshSelection() end
+    end
+    local function More()
+        if of.pushed then return M.NavigateMenu(Overrides.RevealShared, ui, of.pushed.control) end
+        holder.styleMore = not holder.styleMore
+        if holder.RefreshStyleActions(true) then ui:RefreshSelection() end
     end
     local function Build()
         local T = M.Theme
-        local reset = homes and BuildAllFramesLink(holder, UseDefaults, function()
-            if holder.RefreshStyleActions(true) then ui:RefreshSelection() end
-        end) or T.Button(holder, "Use All frames", 120, Heights.buttonCompact, { history = false, noSearch = true })
+        local reset = Overrides.AllFramesButton(holder, UseDefaults, (kind or of.pushed) and More, TIPS[kind or of.pushed and "pushed" or "value"])
+        reset:SetFrameLevel(holder:GetFrameLevel() + 8)
+        local mark = holder:CreateTexture(nil, "OVERLAY")
+        mark:SetColorTexture(ORANGE[1], ORANGE[2], ORANGE[3], ORANGE[4])
+        mark:SetWidth(2)
+        -- In the row's own left inset: further left it stood outside the list, where the scroll area cuts.
+        mark:SetPoint("TOPLEFT", holder, "TOPLEFT", -Row.inset, -Row.pad)
+        mark:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", -Row.inset, Row.pad)
+        M.MarkRuntimeControlComponent(reset, widget)
+        holder.styleDefault, holder.styleCustomMark = reset, mark
+        if not kind then return end
         local copy = T.Button(holder, "Copy to…", 80, Heights.buttonCompact, { history = false, noSearch = true })
         local applyAll = T.Button(holder, "Set in All frames", 120, Heights.buttonCompact, { history = false, noSearch = true })
         M.AddTooltip(applyAll, "Set in All frames",
             "Promotes this value to All frames for all frames that follow defaults. Press Undo to revert.", { hook = true })
-        local mark = holder.CreateTexture and holder:CreateTexture(nil, "OVERLAY")
-        if mark then
-            mark:SetColorTexture(ORANGE[1], ORANGE[2], ORANGE[3], ORANGE[4])
-            mark:SetWidth(2)
-            -- In the row's own left inset: further left it stood outside the list, where the scroll area cuts.
-            mark:SetPoint("TOPLEFT", holder, "TOPLEFT", -Row.inset, -Row.pad)
-            mark:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", -Row.inset, Row.pad)
-        end
-        M.MarkRuntimeControlComponent(reset, widget)
         M.MarkRuntimeControlComponent(copy, widget)
         M.MarkRuntimeControlComponent(applyAll, widget)
-        if not homes then reset:SetScript("OnClick", UseDefaults) end
         copy:SetScript("OnClick", function()
             if Available() and not M.BlockCombatAction() then OpenStyleCopy(ui, copy, setting, scope, kind, field, Available) end
         end)
@@ -829,25 +859,44 @@ function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled)
         copy:HookScript("OnHide", function()
             if ui.styleCopy and ui.styleCopy.anchor == copy then ui.styleCopy.popup.Hide() end
         end)
-        holder.styleDefault, holder.styleCopy, holder.styleApplyAll, holder.styleCustomMark = reset, copy, applyAll, mark
+        holder.styleCopy, holder.styleApplyAll = copy, applyAll
     end
-    -- relayout: the right-click on the All frames link showed or hid its two actions.
+    -- relayout: the right-click on the All frames button showed or hid its two actions. True when what the row shows changed.
+    -- An editor refresh with no saved setting written since (a reopen) keeps the own state the row read (the write stamp of
+    -- the refresh, UnitEditorHomes.SameWrite); whether its button can act is read on every refresh.
     function holder.RefreshStyleActions(relayout)
-        local show = Available() == true
-        if show == (holder.styleActionsShown == true) and not (relayout and show) then return false end
-        if show and not holder.styleCopy then Build() end
-        holder.styleActionsShown = show
-        local more = show and (not homes or holder.styleMore) or false
+        local own, written = holder.styleOwn == true, ui.homeWrite
+        if written ~= nil and holder.styleWrite == written and holder.styleRev == M._msuf2MenuDataRevision then
+            if not own then return false end
+        else
+            own = Own.Side(setting, scope) == true
+            holder.styleWrite, holder.styleRev = written, M._msuf2MenuDataRevision
+        end
+        local show = own and enabled() == true
+        if own and holder.ownNoted ~= ui.ownDots then
+            holder.ownNoted = ui.ownDots
+            M.UnitEditorHomes.NoteOwn(ui, setting)
+        end
+        if own == (holder.styleOwn == true) and show == (holder.styleActionsShown == true) and not (relayout and show) then return false end
+        holder.styleOwn, holder.styleActionsShown = own, show
+        if not own then holder.styleMore = nil end
+        if tile then return true end
+        if own and not holder.styleDefault then Build() end
+        if not holder.styleDefault then return true end
+        holder.styleCustomMark:SetShown(own)
         holder.styleDefault:SetShown(show)
-        holder.styleCopy:SetShown(more)
-        holder.styleApplyAll:SetShown(more)
-        if holder.styleCustomMark then holder.styleCustomMark:SetShown(show) end
-        local extra = show and LayoutButtons() or 0
+        if show then Overrides.FitAllFramesButton(holder.styleDefault, M.UnitEditorRows.TitleButton(holder, widget, holder.styleDefault)) end
+        local more = show and holder.styleMore and holder.styleCopy ~= nil
+        if holder.styleCopy then
+            holder.styleCopy:SetShown(more)
+            holder.styleApplyAll:SetShown(more)
+        end
         -- A reason link on a line of its own (UnitEditorRows) keeps the room it took.
-        holder:SetHeight(height + extra + (holder.needsLine and holder.needsLine.grown or 0))
+        holder:SetHeight(height + (more and LayoutMore() or 0) + (holder.needsLine and holder.needsLine.grown or 0))
         return true
     end
     function holder.NotifyStyleEdit()
+        holder.styleWrite = nil
         if holder.RefreshStyleActions() then ui:RefreshSelection() end
     end
 end

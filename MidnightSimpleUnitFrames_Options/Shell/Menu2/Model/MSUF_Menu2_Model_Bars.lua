@@ -29,6 +29,14 @@ local SLANTED_SCOPED_DIRECTION_VALUES = VT("DEFAULT", "Same as All frames")
 for i = 1, #SLANTED_DIRECTION_VALUES do
     SLANTED_SCOPED_DIRECTION_VALUES[#SLANTED_SCOPED_DIRECTION_VALUES + 1] = SLANTED_DIRECTION_VALUES[i]
 end
+-- A frame that follows shows the All frames direction, as All frames reads it (an unknown one cuts the right edge low).
+SLANTED_SCOPED_DIRECTION_VALUES[1].shown = function()
+    local shared = GP.Bars().slantedBarDirection
+    for i = 1, #SLANTED_DIRECTION_VALUES do
+        if SLANTED_DIRECTION_VALUES[i].value == shared then return SLANTED_DIRECTION_VALUES[i].text end
+    end
+    return SLANTED_DIRECTION_VALUES[1].text
+end
 local GRADIENT_DIR_KEYS, PRIORITY_LABELS = GP.GRADIENT_DIR_KEYS or {}, GP.PRIORITY_LABELS or {}
 local DISPEL_TRIGGERS = VT("BY_ME", "Dispellable by me", "BY_RAID", "Dispellable by group",
     "DISPEL_TYPE", "Any dispel type")

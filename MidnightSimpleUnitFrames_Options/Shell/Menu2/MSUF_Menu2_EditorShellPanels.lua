@@ -453,14 +453,11 @@ local function OnListSwitchEnter(self)
     PaintListSwitch(self, self.on, self.paintedEnabled, true)
     local row = self:GetParent()
     local hit = row.hit
-    local setting = hit and (hit.switch or hit.part.presence)
-    local origin = setting and not setting.frameDefault and M.FrameDefaults and M.FrameDefaults.Origin(setting)
     local tip = self._msuf2HeadingTip
-    if origin or tip or hit and hit.allTextWidth then
+    if tip or hit and hit.allTextWidth then
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(row._msuf2Label:GetText(), 1, 1, 1)
         if tip then GameTooltip:AddLine(Tr(tip), 0.8, 0.86, 1, true) end
-        if origin then GameTooltip:AddLine(origin:gsub(" ›$", ""), 0.8, 0.86, 1, true) end
         if hit.allTextWidth then
             GameTooltip:AddLine(M.Tr("This switch affects all three positions. To change one, click its text in the preview."), 0.8, 0.86, 1, true)
         end
@@ -541,7 +538,7 @@ local function EntryHeight(ui, hit, width)
         local caption = all and ui.allFilter._msuf2Label
         local size = caption and (caption.GetUnboundedStringWidth and caption:GetUnboundedStringWidth() or caption:GetStringWidth())
         hit.allTextWidth = all and math.max(38, math.ceil(size or 0) + 8) or nil
-        text, room = HitLabel(ui, hit), LabelRoom(hit, width)
+        text, room = HitLabel(ui, hit), LabelRoom(hit, width - ui.nameIndent)
         hit.text = text
     end
     -- No room to wrap in. A list that is not sized yet leaves a part row exactly 40 (its panel's creation width, less the list's
@@ -712,13 +709,14 @@ local function PaintListRow(ui, row, hit, active)
         PaintListSwitch(check, on, enabled)
         check:Show()
     elseif row.presence then row.presence:Hide() end
-    local room = math.max(40, LabelRoom(hit, ui.listWidth))
+    local room = math.max(40, LabelRoom(hit, ui.listWidth - ui.nameIndent))
     if row.labelRoom ~= room then
         label:SetWidth(room)
         row.labelRoom = room
     end
     -- A row a home drew last (its grey line, its count) is cleared by the same painter.
     if ui.homes or row.homeShown then M.UnitEditorHomes.PaintListRow(ui, row, hit) end
+    M.PartSymbols.PaintListRow(ui, row, hit)
     row:Show()
 end
 local function SetPin(ui, pin, height)
@@ -1183,6 +1181,8 @@ end
 function List.Layout(panel)
     local ui = panel.ui
     if ui.homesLook ~= (ui.homes ~= nil) then HomesLook(ui) end
+    -- The names give up the frame's symbol column, if it has one (ui.nameIndent).
+    M.PartSymbols.Indent(ui)
     -- The scroll frame is inset by spacing.xs and, for the scroll bar's lane, spacing.md.
     local width = math.floor(panel:GetWidth() + 0.5) - LIST_SIDES
     ui.listWidth = width
@@ -1448,12 +1448,11 @@ function List.Build(body, ui)
 end
 
 -- The inspector's head, down from the panel's top: the part title (and any Row 1 tools at TOPRIGHT), then optional
--- scope badge and mode buttons spacing.sm apart; rows start as far under the last visible row. TITLE_LINE is the title's line.
-local TITLE_LINE = 13
-local TITLE_TOOL_OFFSET = math.floor((Heights.tab - TITLE_LINE) / 2)
+-- scope badge and mode buttons spacing.sm apart; rows start as far under the last visible row. The title's line is 13 high.
 -- The rows start level with the head: their inset from the scroll area and the scroll area's own make spacing.sm. The buttons
 -- over the rows (Actions) stand spacing.xs apart; a line of them is a tab's height and that gap.
 local InspectorLayout = {
+    titleToolOffset = math.floor((Heights.tab - 13) / 2),
     panelLeft = Space.sm - Row.inset,
     actionGap = Space.xs,
     actionLine = Heights.tab + Space.xs,
@@ -1510,10 +1509,10 @@ local function LayoutInspectorHeader(ui)
     prev = PackHeaderTool(panel, ui.headerPalette, prev)
     if not ui.layerInHome then prev = PackHeaderTool(panel, ui.layerButton, prev) end
     -- A stable title height keeps the tabs and rows still as header tools appear or disappear.
-    local titleY = Space.sm + TITLE_TOOL_OFFSET
+    local titleY = Space.sm + InspectorLayout.titleToolOffset
     ui.partTitle:ClearAllPoints()
     ui.partTitle:SetPoint("TOPLEFT", panel, "TOPLEFT", Space.sm, -titleY)
-    if prev then ui.partTitle:SetPoint("TOPRIGHT", prev, "TOPLEFT", -Space.xs, -TITLE_TOOL_OFFSET)
+    if prev then ui.partTitle:SetPoint("TOPRIGHT", prev, "TOPLEFT", -Space.xs, -InspectorLayout.titleToolOffset)
     else ui.partTitle:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -Space.sm, -titleY) end
     local y = ui.homes and HOMES_TOP or Space.sm + Heights.tab + Space.sm
     if oldMask and math.floor(oldMask / 4) == math.floor(mask / 4) then return end
@@ -2541,7 +2540,6 @@ local function PartActions(ui, part, built)
             if related then actions[#actions + 1] = related end
             if size then actions[#actions + 1] = size end
         end
-        actions = M.FrameDefaults.LocalAction(ui, part, actions)
     end
     local hasPalette, colors
     for _, action in ipairs(actions or NO_ACTIONS) do

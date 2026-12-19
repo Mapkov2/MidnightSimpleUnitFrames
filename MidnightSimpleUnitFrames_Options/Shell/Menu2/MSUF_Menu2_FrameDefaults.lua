@@ -22,9 +22,12 @@ local function Read(field, values)
     return field.initial
 end
 
--- A slot's value: the saved one, else the factory profile's, the field's fallback, its initial value.
-local function Effective(current, factory, fallback, initial)
+-- A slot's value: the saved one, else the factory profile's, the field's fallback, its initial value. FACTORY reads the factory
+-- profile at the slot's path, so a page whose slots are all saved never decodes it.
+local FACTORY = {}
+local function Effective(path, current, factory, fallback, initial)
     if current ~= nil then return current end
+    if factory == FACTORY then factory = M.UnitEditorReset.Read(M.UnitSectionsShared.FactoryProfile() or EMPTY, path) end
     if factory ~= nil then return factory end
     if fallback ~= nil then return fallback end
     return initial
@@ -78,7 +81,7 @@ local function Change(edit, path, current, factory, fallback, sibling)
     if edit.frame and edit.frame ~= edit.scope then return false end
     if edit.force then return current ~= edit.value end
     if edit.inspect then
-        edit.inspect(edit.scope, path, Effective(current, factory, fallback, edit.initial))
+        edit.inspect(edit.scope, path, Effective(path, current, factory, fallback, edit.initial))
         return false
     end
     return not edit.own[path] and current ~= edit.value
@@ -86,11 +89,11 @@ end
 
 -- Visibility is only one part of portraitMode. A toggle must leave the
 -- chosen side alone, using the same side memory as the native switches.
-local function Portrait(edit, scope, conf, base)
+local function Portrait(edit, scope, conf)
     local party = scope == "gf_party"
     local side = conf.portraitMode
     local visible = side == "LEFT" or side == "RIGHT"
-    if not Change(edit, scope .. ".portraitMode", visible, base == "LEFT" or base == "RIGHT") then return end
+    if not Change(edit, scope .. ".portraitMode", visible) then return end
     if party then
         if visible then M._msuf2LastGroupPortraitSide = side end
         conf.portraitMode = edit.value and (M._msuf2LastGroupPortraitSide or "LEFT") or "OFF"
@@ -111,15 +114,16 @@ local function IndicatorValue(edit, conf, key, factory)
 end
 local function GroupChange(edit, scope, key, fallback)
     local conf = edit.inspect and (edit.db["gf_" .. scope] or {}) or M.GroupPage.Conf(scope)
+    local current = conf[key]
+    if key == "portraitMode" then return Portrait(edit, "gf_" .. scope, conf) end
+    if key == "showPower" then current = MSUF.GF.IsPowerTextEnabled(scope, conf) end
+    -- A role icon with every role filtered out draws nothing: it shows Off (SetRoleIcon turns the roles on with it).
+    if key == "roleIcon" and current ~= false and conf.roleIconShowTank == false and conf.roleIconShowHealer == false
+        and conf.roleIconShowDPS == false then current = false end
+    -- An unsaved group slot shows the group frames' own default (GF.EnsureDB fills it in), not the factory profile's.
+    if not Change(edit, "gf_" .. scope .. "." .. key, current, MSUF.GF.GetDefault(scope, key), fallback) then return end
     local factory = edit.factory["gf_" .. scope]
-    local current, base = conf[key], factory and factory[key]
-    if key == "portraitMode" then return Portrait(edit, "gf_" .. scope, conf, base) end
-    if key == "showPower" then
-        current = MSUF.GF.IsPowerTextEnabled(scope, conf)
-        if factory then base = MSUF.GF.IsPowerTextEnabled(scope, factory) end
-    end
-    if not Change(edit, "gf_" .. scope .. "." .. key, current, base, fallback) then return end
-    local value = IndicatorValue(edit, conf, key, base)
+    local value = IndicatorValue(edit, conf, key, factory and factory[key])
     if key == "showPower" then MSUF.GF.SetPowerTextEnabled(scope, value)
     elseif key == "roleIcon" then M.GroupPage.SetRoleIcon(conf, value)
     else conf[key] = value end
@@ -134,8 +138,8 @@ local function FrameChange(edit, field)
         if not field.indicator or spec and spec.value == field.indicator then
             local conf, factory = edit.db[scope], edit.factory[scope]
             local old = conf and conf[key]
-            if conf and key == "portraitMode" then Portrait(edit, scope, conf, factory and factory[key])
-            elseif conf and Change(edit, scope .. "." .. key, old, factory and factory[key], field.fallback) then
+            if conf and key == "portraitMode" then Portrait(edit, scope, conf)
+            elseif conf and Change(edit, scope .. "." .. key, old, FACTORY, field.fallback) then
                 if spec then
                     local value = IndicatorValue(edit, conf, key, factory and factory[key])
                     M.SetUnitValue(scope, key, value, "MSUF2_STATUS_INDICATOR", { preview = true, text = true })
@@ -163,12 +167,12 @@ end
 
 local castKeys = { castHeight = "h", castIcon = "icon", castName = "text", castTime = "time" }
 local function Castbars(edit, field)
-    local general, factory = edit.db.general, edit.factory.general
+    local general = edit.db.general
     for _, unit in ipairs(Units()) do
         edit.scope = unit
         local keys = M.UnitPage.CASTBAR_FIELDS[unit]
         local key = keys and keys[castKeys[field.id]]
-        if key and Change(edit, "general." .. key, general[key], factory and factory[key]) then
+        if key and Change(edit, "general." .. key, general[key], FACTORY) then
             general[key] = edit.value
             M.ApplyService.RequestCastbarUnit(unit, "MSUF2_FRAME_DEFAULTS")
         end
@@ -182,23 +186,20 @@ local function GroupAuras(edit, group, id)
     if edit.only and not edit.only:find("gf_" .. group .. ".", 1, true) then return end
     edit.scope = group
     local conf = edit.inspect and (edit.db["gf_" .. group] or {}) or M.GroupPage.Conf(group)
-    local factory = edit.factory["gf_" .. group]
     local auras = conf.auras or {}
     if not edit.inspect then conf.auras = auras end
     local key, changed = auraKeys[id], false
     for _, lane in ipairs({ "buff", "debuff", "externals" }) do
         local record = auras[lane] or {}
         if not edit.inspect then auras[lane] = record end
-        local base = factory and factory.auras and factory.auras[lane]
         local path = "gf_" .. group .. ".auras." .. lane .. "." .. key
-        if Change(edit, path, record[key], base and base[key]) then record[key], changed = edit.value, true end
+        if Change(edit, path, record[key], FACTORY) then record[key], changed = edit.value, true end
     end
     local indicators = conf.spellIndicators or {}
     local style = indicators.style or {}
     if not edit.inspect then conf.spellIndicators, indicators.style = indicators, style end
-    local base = factory and factory.spellIndicators and factory.spellIndicators.style
     if key == "showCooldown" then key = "showCooldownText" end
-    if key ~= "size" and Change(edit, "gf_" .. group .. ".spellIndicators.style." .. key, style[key], base and base[key]) then
+    if key ~= "size" and Change(edit, "gf_" .. group .. ".spellIndicators.style." .. key, style[key], FACTORY) then
         style[key], changed = edit.value, true
     end
     if changed then M.GroupPage.QueueGF(group, "auras") end
@@ -213,11 +214,9 @@ local function Auras(edit, field)
     local original
     if lane then original = M.UnitEditorReset.Read(edit.db, edit.only) end
     local function Accept(unit, record, area, prop)
-        local perUnit = edit.factory.auras3 and edit.factory.auras3.perUnit
-        local base = perUnit and perUnit[unit] and perUnit[unit][area]
         local current = record[area] and record[area][prop]
         local sibling = lane and current == original and lane == area .. "." .. prop
-        return Change(edit, "auras3.perUnit." .. unit .. "." .. area .. "." .. prop, current, base and base[prop], nil, sibling)
+        return Change(edit, "auras3.perUnit." .. unit .. "." .. area .. "." .. prop, current, FACTORY, nil, sibling)
     end
     if edit.only and edit.only:match("^gf_") then
         return GroupAuras(edit, edit.only:match("^gf_([^.]+)"), id)
@@ -310,7 +309,7 @@ local function Project(field, value, force, only, inspect, frame)
     elseif not inspect then
         M.ControlSchema.ForgetProjection(defaults, field.id)
     end
-    edit.factory = (inspect or edit.reset) and M.UnitSectionsShared.FactoryProfile() or EMPTY
+    edit.factory = edit.reset and M.UnitSectionsShared.FactoryProfile() or EMPTY
     if auraKeys[field.id] then Auras(edit, field)
     elseif castKeys[field.id] then Castbars(edit, field)
     else Frames(edit, field) end
@@ -524,169 +523,15 @@ end
 local function EnsureFields()
     if not fields.showName then Defaults.Attach({ { key = "Name and texts", settings = {} }, { key = "Auras", settings = {} } }) end
 end
+-- A frame page declares them on its first row, whatever it maps to (FrameDefaultsOwn.Of): at its open, not on a later part.
+Defaults.Declare = EnsureFields
 
--- The frames of an All frames row with the slots they follow and own, from the same inspection as a write.
-local function Recipients(field)
-    local follows, overrides = {}, {}
-    local counts = M.FrameDefaultsOwn.Counts(field)
-    local function Collect(entries)
-        for _, entry in ipairs(entries) do
-            local seen = counts[entry.value]
-            if seen then
-                local name = M.Tr(entry.text)
-                -- Different aura lanes and numbered units can follow different defaults.
-                local function Include(list, n)
-                    if n > 0 then
-                        list[#list + 1] = n == seen.total and name or M.Format("%s (%s)", name, n .. "/" .. seen.total)
-                    end
-                end
-                Include(follows, seen.total - seen.own)
-                Include(overrides, seen.own)
-            end
-        end
-    end
-    Collect(M.EditorShell.Module("unitframes").adapter.ScopeTabs())
-    Collect(M.GroupSpecs.SCOPE_VALUES)
-    return follows, overrides
-end
-
-local function Exceptions(field)
-    local _, overrides = Recipients(field)
-    if #overrides > 0 then return M.Tr("Overrides") .. " - " .. table.concat(overrides, ", ") end
-end
-
--- Resolve recipients on demand, only for the hovered Apply to all choice.
-local function ScopeTooltip(item)
-    local follows, overrides = Recipients(fields[item.value])
-    local text = M.Format("Applies to: %s", #follows > 0 and table.concat(follows, ", ") or M.Tr("None"))
-    if #overrides > 0 then
-        text = text .. "\n" .. M.Tr("Overrides") .. " - " .. table.concat(overrides, ", ")
-    end
-    return text
-end
-
--- A fresh profile can already have visible portraits before its first shared edit.
--- Report only a difference in visibility. Changing sides alone is not a mismatch.
-local function PortraitNote(db, setting)
-    local shown, names = Read(setting), {}
-    local function Inspect(key, label)
-        local side = db[key] and db[key].portraitMode
-        local visible = side == "LEFT" or side == "RIGHT"
-        if db[key] and visible ~= shown then names[#names + 1] = M.Tr(label) end
-    end
-    for _, entry in ipairs(M.EditorShell.Module("unitframes").adapter.ScopeTabs()) do Inspect(entry.value, entry.text) end
-    Inspect("gf_party", "Party")
-    if #names == 0 then return end
-    local last = table.remove(names)
-    local list = #names > 0 and M.Format("%s and %s", table.concat(names, ", "), last) or last
-    return M.Format(shown and "Still off for %s" or "Still on for %s", "|cff67dfcf" .. list .. "|r")
-end
-
--- A row of a frame page against the All frames value, saved or what most frames use: the same own rule as the All frames page.
--- A row that follows an unsaved value keeps no note, as before.
-function Defaults.Origin(setting)
-    local db = MSUF_DB
-    if not (db and db.general) then return end
-    if setting.frameDefault and setting.id == "portraitMode" then return PortraitNote(db, setting) end
-    local values = db.general.frameDefaults
-    if setting.frameDefault then
-        if values and values[setting.id] ~= nil then return Exceptions(setting) end
-        return
-    end
+-- The pushed field a frame page's row edits (fixed once the fields exist), nil for any other row. known: a status row does not
+-- build the status catalog; it answers nil, true (not decided) until something else did.
+function Defaults.FieldOf(setting, known)
     EnsureFields()
-    local field = Field(setting)
-    if not field then return end
-    local own = M.FrameDefaultsOwn.Owns(field, setting.savedKey)
-    if not own and not (values and values[field.id] ~= nil) then return end
-    local label = M.Tr("All frames") .. " ›"
-    if own then label = M.Tr("Custom") .. " - " .. label end
-    if not field.destination then field.destination = { scope = "all frames", part = field.part, key = field.key } end
-    return label, field.destination
-end
-
--- One explicit exception at a time. Scope the confirmation to the visible part and
--- captured profile so changing pages or switching profile cannot redirect the edit.
-function Defaults.Apply(ui, button)
-    local part, db = ui.partByKey[ui.inspectedKey], M.EnsureDB()
-    local choices = {}
-    for _, row in ipairs(part.settings) do
-        if row.frameDefault then
-            choices[#choices+1] = { value = row.id, text = M.Tr(row.label), tooltipTitle = row.label, tooltip = ScopeTooltip }
-        end
-    end
-    if #choices == 0 then return end
-    button._msuf2DropdownPreferredWidth = 300
-    M.Widgets.OpenDropdown(button, choices, nil, function(id)
-        local field = fields[id]
-        local function Active()
-            return M.activeKey == "frame_defaults" and M.EnsureDB() == db and ui.inspectedKey == part.key
-                and ui.body:IsVisible() and not M.BlockCombatAction()
-        end
-        if not field or not Active() then return end
-        local value = Read(field)
-        local display = type(value) == "boolean" and M.Tr(value and "On" or "Off") or tostring(value)
-        for _, choice in ipairs(field.kind == "dropdown" and field.args[2] or {}) do
-            if choice.value == value then display = M.Tr(choice.text) end
-        end
-        local label = M.Tr(field.label) .. " - " .. display
-        local exceptions = Exceptions(field)
-        M.ShowPrompt("MSUF2_FRAME_DEFAULT_FIELD", {
-            text = label .. (exceptions and "\n" .. exceptions or "") .. "\n" .. M.Tr("Replace custom values for this setting on all supported frames?"),
-            onAccept = function()
-                if not Active() or value ~= Read(field) then return false end
-                M.RunWithHistory(label, "framedefaults:" .. id, function() Project(field, value, true) end)
-                ui:RefreshSelection()
-                if ui.sharedSample then ui.sharedSample:RequestRefresh() end
-                return true
-            end,
-        })
-    end)
-end
-
--- The rows of a part a pushed field reaches, found once per part: the fields are complete once EnsureFields ran.
-local reached = setmetatable({}, { __mode = "k" })
-local function Custom(part)
-    local rows = reached[part]
-    if not rows then
-        rows = {}
-        for _, setting in ipairs(part.settings) do
-            local field = Field(setting)
-            if field then rows[#rows + 1] = { setting, field } end
-        end
-        reached[part] = rows
-    end
-    local items
-    for _, row in ipairs(rows) do
-        local setting, field = row[1], row[2]
-        local key = setting.savedKey
-        if M.FrameDefaultsOwn.Owns(field, key) then
-            items = items or {}
-            items[#items+1] = { value = #items+1, text = M.Tr(setting.label), field = field, key = key }
-        end
-    end
-    return items
-end
-
-function Defaults.LocalAction(ui, part, actions)
-    if not (MSUF_DB and MSUF_DB.general) then return actions end
-    EnsureFields()
-    local items = Custom(part)
-    if not items then return actions end
-    local out = {}
-    for k,v in pairs(actions or {}) do out[k] = v end
-    out[#out+1] = { label = "Use All frames", click = function(button)
-        local scope, db = ui.scope, M.EnsureDB()
-        M.Widgets.OpenDropdown(button, items, nil, function(index)
-            local choice = items[index]
-            if not choice or scope ~= ui.scope or ui.inspectedKey ~= part.key or db ~= M.EnsureDB()
-                or not ui.body:IsVisible() or M.BlockCombatAction() then return end
-            M.RunWithHistory(M.Tr("Use All frames"), "framedefaults:inherit:" .. choice.field.id, function()
-                Project(choice.field, Read(choice.field), true, choice.key)
-            end)
-            ui:RefreshSelection()
-        end)
-    end }
-    return out
+    if known and loadStatus and (setting.section == "status_icons" or setting.section == "sicons") then return nil, true end
+    return Field(setting)
 end
 
 -- Apply saved defaults to the sample only. No local overrides are copied into it.

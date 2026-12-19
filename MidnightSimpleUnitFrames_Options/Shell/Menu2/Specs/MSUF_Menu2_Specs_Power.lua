@@ -25,6 +25,12 @@ local AUTO_HIDE = { { "Independent of Player Frame visibility", "IndependentVisi
     { "Hide out of combat", "HideOOC", "out_of_combat" }, { "Hide when full", "HideWhenFull", "when_full" },
     { "Hide when empty", "HideWhenEmpty", "when_empty" } }
 local INDEPENDENT_TIP = "Uses this resource's Auto-Hide rules when Player Frame visibility hides Player. Player Power must be detached."
+-- An empty foreground texture follows the All frames bar texture (ClassPowerConfig.ResolveTexture); the closed control names it.
+local function FollowsBarTexture()
+    local shared = M.GetGeneralDB().barTexture
+    if type(shared) ~= "string" or shared == "" then shared = "Blizzard" end
+    return { value = "", text = "Same as All frames", shown = shared }
+end
 
 -- Page.BindRow: the declaration a bound class-resource row carries.
 local function Declaration(row, kind)
@@ -173,6 +179,8 @@ local function Helpers(K)
                     row.beforeBind = function(control)
                         control._msuf2TextFormat = Specs.TextFormat("player", true, def.field .. "HidePercentSymbol")
                     end
+                elseif def.followsBars then
+                    row.beforeBind = function(control) control._msuf2EmptyChoice = FollowsBarTexture end
                 end
                 if def.help then row.tip = Tip(def.helpTitle or row[4][1], def.help) end
                 if def.tip then row.tip = def.tip end
@@ -300,7 +308,7 @@ local function RegisterClassResource(K)
         { "dropdown", "comboColor", "default", { "Combo point colors", VT("default", "Resource color", "ramp", "Combo ramp", "custom",
             "Custom slots") }, field = "classPowerComboPointColorMode", policy = "comboColorMode", gate = "cp" },
         { "dropdown", "fgTex", "", { "Foreground texture", function() return A.TextureValues("Same as All frames") end },
-            field = "classPowerTexture", gate = "cp" },
+            field = "classPowerTexture", gate = "cp", followsBars = true },
         { "dropdown", "bgTex", "", { "Background texture", function() return A.TextureValues("Same as foreground texture") end },
             field = "classPowerBgTexture", gate = "cp" },
         { "dropdown", "chargedBg", "auto", { "Empowered point background", VT("auto", "Darkened fill color", "custom", "Custom color") },
@@ -546,7 +554,7 @@ local function RegisterExtraHealth(K)
                 .. "class color. Dark Mode forces the configured dark bar color. Health gradient colors only this bar by "
                 .. "current health.") },
         { "dropdown", "fg", "", { "Foreground texture", function() return A.TextureValues("Same as All frames") end },
-            field = "playerHPBarTexture", apply = A.ApplyPlayerHPTextures, gate = "hpBar" },
+            field = "playerHPBarTexture", apply = A.ApplyPlayerHPTextures, gate = "hpBar", followsBars = true },
         { "dropdown", "bg", "", { "Background texture", function() return A.TextureValues("Same as foreground texture") end },
             field = "playerHPBarBgTexture", apply = A.ApplyPlayerHPTextures, gate = "hpBar",
             tip = Tip("Background Texture", "Visible behind the filled health. At full health the fill covers the background; "

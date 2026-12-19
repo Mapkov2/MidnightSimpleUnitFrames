@@ -157,11 +157,15 @@ assert(textRow.styleDefault:IsVisible() and textRow.styleCopy:IsVisible() and te
     "the All frames link's right-click must expose Copy to… and Set in All frames")
 assert(textRow.styleDefault._msuf2Label:GetText() == "All frames" and textRow.styleApplyAll._msuf2Label:GetText() == "Set in All frames",
     "the override bar does not read All frames / Set in All frames")
-for _, btn in ipairs({ textRow.styleDefault, textRow.styleCopy, textRow.styleApplyAll }) do
+for _, btn in ipairs({ textRow.styleCopy, textRow.styleApplyAll }) do
     local caption = btn._msuf2Label:GetText()
     assert(btn:GetWidth() >= widths[caption] + 24 and btn:GetWidth() <= textRow:GetWidth(),
         caption .. " wraps inside a one-line button at width " .. btn:GetWidth())
 end
+-- The All frames button is its undo icon and caption, without a button's insets (UnitEditorOverrides.FitAllFramesButton).
+local link = textRow.styleDefault
+assert(link._msuf2Label:IsShown() and link:GetWidth() >= link._msuf2IconWidth + link._msuf2Label:GetStringWidth()
+    and link:GetWidth() <= textRow:GetWidth(), "All frames wraps or leaves the row at width " .. link:GetWidth())
 local _, _, _, _, rowY = textRow.styleDefault:GetPoint()
 local _, _, _, _, nextY = textRow.styleApplyAll:GetPoint()
 assert(rowY - nextY >= textRow.styleDefault:GetHeight(), "long actions overlap instead of moving to another row")
@@ -478,17 +482,19 @@ mw:RunTimers()
 local scheme = ui.unitEditorWidgets[color.key]
 assert(scheme:IsEnabled())
 db.general.barMode = "unified"
--- A mode drawn as tiles keeps the row's choices: one tile is the inherited one, and the row offers it first, under the shared mode's name.
+-- A mode drawn as tiles keeps the row's choices, but the inherited one has no tile (the group's All frames button sets it); the row
+-- offers it first, under the shared mode's name, and a control showing it names that mode.
 local offered = scheme.values
 if scheme._msuf2TileFace then
     local inherited
     for _, tile in ipairs(scheme.buttons) do inherited = inherited or tile._msuf2Value == "GLOBAL" end
-    assert(inherited, "the mode tiles offer no inherited choice")
+    assert(not inherited, "the mode tiles show the inherited choice as a tile")
     local decl = assert(M.EditorSpecs.RowAccess(color, "target")).decl
     offered = decl.values or decl.row[4][2]
 end
 local inheritedChoice = (type(offered) == "function" and offered() or offered)[1]
-assert(inheritedChoice.value == "GLOBAL" and inheritedChoice.text == M.Format("Same as All frames (%s)", M.Tr("Unified Color")))
+assert(inheritedChoice.value == "GLOBAL" and inheritedChoice.text == M.Format("Same as All frames (%s)", M.Tr("Unified Color"))
+    and inheritedChoice.shown == "Unified Color")
 -- R3 U5: the sentence under the part is gone; the switch row names the source instead.
 assert(not ui.actionsNote or not ui.actionsNote:IsShown(), "the old inheritance sentence came back")
 local _, ownLook = Find("menu2.opt.bars.global.scope.override.enabled")

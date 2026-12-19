@@ -289,6 +289,11 @@ local function GroupHealthColorEditable()
     return current == "dark" or current == "unified" or current == "CUSTOM"
 end
 local function GroupDeadBgOn() return GroupBool("deadBgEnabled", false) end
+-- A group that follows shows the All frames background value (read: a ColorsBackgroundMode getter's name).
+local function FollowsAllFrames(values, read)
+    values[1].shown = function() return M.OptionText(values, M.ColorsBackgroundMode[read]()) end
+    return values
+end
 -- The rows of the group color cards, by card; the editor's own specs bind the same rows (cardW only sizes the page's controls).
 -- refreshState follows the dead / offline switch for the page's gate refresh, which the editor repaints itself.
 local function GroupColorRows(ctx, cardW, refreshState)
@@ -326,11 +331,12 @@ local function GroupColorRows(ctx, cardW, refreshState)
         gradient = GroupGradientRows(cardW),
         background = {
             { "dropdown", "barBgFillMode", "GLOBAL", { "Background Fill",
-                ValueTextPairs "GLOBAL=Same as All frames|full=Full bar|missing=Missing health only", min(360, cardW - 32) },
+                FollowsAllFrames(ValueTextPairs "GLOBAL=Same as All frames|full=Full bar|missing=Missing health only", "GetFill"),
+                min(360, cardW - 32) },
                 position = { 12, -10 }, path = "group_frame.background.fill_mode", inheritGlobal = true },
             { "dropdown", "barBgColorMode", "GLOBAL", { "Background Color",
-                ValueTextPairs("GLOBAL=Same as All frames|custom=Custom tint|match_health=Match health bar|class=Class color|"
-                    .. "health_gradient=Health gradient"),
+                FollowsAllFrames(ValueTextPairs("GLOBAL=Same as All frames|custom=Custom tint|match_health=Match health bar|"
+                    .. "class=Class color|health_gradient=Health gradient"), "GetColor"),
                 min(360, cardW - 32) }, position = { 12, -64 }, path = "group_frame.background.color_mode",
                 get = GroupBackgroundMode, companionWrites = Schema.GroupKeys("barBgColorOverride").keys,
                 set = Background },

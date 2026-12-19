@@ -1,6 +1,6 @@
 -- menu_group_homes_review_smoke.lua <root> <client>
 -- The Group Frames homes (Party) keep what the parts list did and show what they edit:
---  1 a value set apart from the shared default offers "Use All frames";
+--  1 a value set apart from the shared default shows the orange mark, its All frames button and the list dot;
 --  2 Borders and highlights opens on Target Highlight (its Reset is not the Whole group's spacing);
 --  3 the tiles of a lane that is off wait for its switch;
 --  4 a cancelled background color puts its mode row back;
@@ -78,7 +78,36 @@ local function Visible(frame)
     return true
 end
 
--- 1 "Use All frames": a Party value kept apart from a shared default (an override) offers the way back.
+-- A row's own state (UnitEditorOverrides.StyleActions): its orange mark (or its tile group's dot) and, while it can act, its
+-- All frames button (or the group's).
+local function OwnShown(setting, button)
+    local row = ui.currentRows.widgets[setting.key]
+    if row then return row.styleOwn == true and Visible(row.styleCustomMark) and (not button or Visible(row.styleDefault)) end
+    for _, holder in pairs(ui.currentRows.widgets) do
+        for _, entry in ipairs(type(holder) == "table" and holder.entries or {}) do
+            if entry.setting == setting then
+                return entry.frame.styleOwn == true and Visible(holder.ownDot) and (not button or Visible(holder.ownBack))
+            end
+        end
+    end
+    return false
+end
+-- Whether the list row of a home shows the orange dot, with every home in view (the list shows the rows it has room for).
+local function ListDot(home)
+    local w, h = ui.listScroll:GetSize()
+    ui.listScroll:SetSize(w, 2400)
+    ui:Paint()
+    mw:RunTimers()
+    local dotted = false
+    for _, row in ipairs(ui.listRows) do
+        if row:IsShown() and row.homeShown == home then dotted = row.ownDot ~= nil and row.ownDot:IsShown() end
+    end
+    ui.listScroll:SetSize(w, h)
+    ui:Paint()
+    mw:RunTimers()
+    return dotted
+end
+-- 1 A Party value kept apart from a shared default (an override) shows the way back, and its home's list row the dot.
 do
     local ids = {}
     for _, part in ipairs(M.EditorShell.Module("framedefaults").adapter.Parts("all frames")) do
@@ -102,14 +131,10 @@ do
     -- Kept apart by its value (the own rule; the old frameDefaultOverrides flag is no longer read), announced as writers do.
     db.gf_party[id] = false
     M.ApplyService.NoteWrite()
-    assert(ui:SelectPart(part.key))
+    assert(ui:Reveal(ui.scope, part.key, setting))
     mw:RunTimers()
-    Refresh()
-    local found = false
-    for _, button in ipairs(ui.homeActionButtons or {}) do
-        if button.action and button.action.label == "Use All frames" and button:IsShown() then found = true end
-    end
-    assert(found, "party: " .. part.key .. " (" .. setting.savedKey .. " kept apart from All frames) offers no Use All frames")
+    assert(OwnShown(setting, true), "party: " .. part.key .. " (" .. setting.savedKey .. " kept apart from All frames) shows no All frames button")
+    assert(ListDot(ui.homes.byKey[ui.homeKey]), "party: the list row of " .. part.key .. " shows no orange dot")
     db.general.frameDefaults[id], db.gf_party[id] = nil, kept
     M.ApplyService.NoteWrite()
     checked = checked + 1
@@ -214,8 +239,9 @@ if status and status.style and M.EditorTiles then
     if assist and role and assist.presence and role.presence then
         local wasAssist, wasRole = gadapter.Presence(assist, "party"), gadapter.Presence(role, "party")
         -- Each indicator keeps a size of its own against a saved All frames size (two group frames alone would make Party's the
-        -- value most frames use), so both offer "Use All frames" (the own rule, FrameDefaults.LocalAction) whatever their switches
-        -- make of them: only the off note could move the tiles then.
+        -- value most frames use). The sizes are placed in the preview (no row); the indicators' switches are Party's own, so the
+        -- tile group and the list row keep the orange dot (the own rule, FrameDefaultsOwn) whatever the switches make of them:
+        -- only the off note could move the tiles then.
         local shared, kept = {}, {}
         for _, p in ipairs(M.EditorShell.Module("framedefaults").adapter.Parts("all frames")) do
             for _, s in ipairs(p.settings) do
@@ -237,12 +263,6 @@ if status and status.style and M.EditorTiles then
             db.general.frameDefaults[id], db.gf_party[key] = value, value + 1
         end
         M.ApplyService.NoteWrite()
-        local function Offers(part)
-            for _, button in ipairs(ui.homeActionButtons or {}) do
-                if button.part == part and button.action and button.action.label == "Use All frames" and button:IsShown() then return true end
-            end
-            return false
-        end
         gadapter.SetPresence(assist, "party", false)
         gadapter.SetPresence(role, "party", true)
         ui:RefreshSelection()
@@ -262,12 +282,12 @@ if status and status.style and M.EditorTiles then
         local grid = assert(TileHolder("tiles:Status icons/icons:"))
         local top = assert(grid._msuf2AtY)
         assert(Note():find("Assist", 1, true), "party: Assist off in focus says no off note (" .. Note() .. ")")
-        assert(Offers(assist), "party: Assist with its own size offers no Use All frames")
+        assert(Visible(grid.ownDot) and ListDot(ui.homes.byKey["Status icons"]), "party: Assist off shows no orange dot")
         Homes.Focus(ui, role)
         mw:RunTimers()
         local text = Note()
         assert(not text:find("Assist", 1, true), "party: Role Icon in focus still says " .. text)
-        assert(Offers(role), "party: Role Icon with its own size offers no Use All frames")
+        assert(Visible(grid.ownDot), "party: Role Icon in focus shows no orange dot on the tiles")
         local holder = TileHolder("tiles:Status icons/icons:")
         assert(holder == grid and holder._msuf2AtY == top, "party: the off note shifted the status tiles")
         local bottom = (holder._msuf2AtY or 0) + holder:GetHeight()
@@ -641,7 +661,7 @@ do
     checked = checked + 1
 end
 
--- 23 Inherited By health still repaints its sample. The inheritance link carries no duplicate sample.
+-- 23 Inherited By health still repaints its sample: following, the tile of the All frames mode is lit (no tile of its own).
 do
     db.gf_party.gfBarMode = nil
     db.general.barMode = "gradient"
@@ -650,9 +670,9 @@ do
     local party = Rows.Open(mw, "party")
     party:RefreshSelection()
     mw:RunTimers()
-    local link = assert(ModeTile(party, "global"), "party: no inheritance link")
-    assert(link._msuf2IsLink and link._msuf2LinkOn and not link.sample, "party: inherited mode is still a sample tile")
+    assert(not ModeTile(party, "global"), "party: the inherited mode is a tile")
     local tile = assert(ModeTile(party, "gradient"), "party: no By health sample")
+    assert(tile._msuf2Active, "party: the inherited By health is not lit")
     local count, first = Gradients(tile, function() PickLow(party, 1, 0, 1) end)
     assert(count > 0, "party: Same as All frames keeps the old gradient")
     local r, g, b = RGB(first)
@@ -784,11 +804,14 @@ do
     end
     CheckHealth(.76, .64, .29)
     M.ClearHistory()
-    local link = assert(ModeTile(party, "global"))
-    assert(not link._msuf2LinkOn)
-    link:Click("LeftButton")
+    -- The mode tiles' group carries the way back: its All frames button (EditorTiles OwnTiles).
+    local group = assert(ModeTile(party, "unified"))
+    while group and not group.ownBack do group = group:GetParent() end
+    local back = assert(group and group.ownBack, "party: the own mode shows no All frames button")
+    assert(Visible(back))
+    back:Click("LeftButton")
     mw:RunTimers()
-    assert(link._msuf2LinkOn and db.gf_party.gfBarMode == nil)
+    assert(not Visible(back) and db.gf_party.gfBarMode == nil)
     CheckHealth(.31, .42, .53)
     assert(M.GetHistoryState().undoCount == 1 and M.Undo(), "party: inheritance was not one step")
     mw:RunTimers()

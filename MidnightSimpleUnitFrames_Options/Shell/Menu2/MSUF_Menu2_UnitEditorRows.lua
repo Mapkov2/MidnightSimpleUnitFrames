@@ -358,7 +358,7 @@ function Rows.NeedsLine(holder, link, text, goal, ui, widget)
     if link.room ~= room or link.left ~= left then
         link.room, link.left = room, left
         local need = link.need or 6
-        local own = left ~= nil and (holder.portraitNote or room < need)
+        local own = left ~= nil and room < need
         if link.own ~= own then
             link.own = own
             link:ClearAllPoints()
@@ -388,6 +388,16 @@ function Rows.NeedsLine(holder, link, text, goal, ui, widget)
     end
     link:Show()
     return link
+end
+-- A frame page's own row carries its All frames button on its title line, where the reason link stands, never on a line of its
+-- own: the row keeps its height. Returns the room beside the label (the caller shows the icon alone when the caption does not fit).
+function Rows.TitleButton(holder, widget, button)
+    local stop, gap = LineEnd(widget)
+    button:ClearAllPoints()
+    if stop then button:SetPoint("RIGHT", stop, "LEFT", -gap, 0)
+    elseif widget._msuf2ControlKind == "toggle" then button:SetPoint("RIGHT", holder, "TOPRIGHT", 0, -Row.single / 2)
+    else button:SetPoint("RIGHT", holder, "TOPRIGHT", 0, -Row.pad - Row.text / 2) end
+    return (LineRoom(holder, widget))
 end
 -- Where a click on anything a turned-off frame greys leads: that frame's own switch, revealed and flashed as the reason link does.
 function Rows.PointToFrameSwitch(ui, scope)
@@ -443,9 +453,10 @@ end
 -- scope puts a cover over the row that leads to the frame's switch, and so does a row that names its frame (ownFrame, decl.frame).
 function Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, old, invoke, frameScope, ownFrame)
     local needs
-    -- A row that stands for another (All frames' portrait tiles for Show portrait) shows that row's note.
-    local origin = setting.originOf or setting
-    local portrait = origin.frameDefault and origin.id == "portraitMode"
+    -- All frames: a row frames can own (or tiles that stand for such rows) has the own values learned again after its write, and a
+    -- plain row is marked while frames own it (FrameDefaultsSteps). A frame page's own row has its mark and All frames button
+    -- (UnitEditorOverrides.StyleActions).
+    local steps = ui.scope == "all frames" and (M.FrameDefaultsOwn.Key(setting) or setting.twins) and M.FrameDefaultsSteps
     local function Refresh()
         if not Active() then return end
         for _, refresh in ipairs(ctx.refreshers) do refresh() end
@@ -456,22 +467,15 @@ function Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, old, 
         end
         local greyed = widget._msuf2AppliedEnabled == false and not locked
         local text, goal
-        if greyed and old then
-            text, goal = Rows.NeedsText(ui, setting, old, invoke)
-        elseif not locked and not greyed and (portrait or ui.scope ~= "all frames") then
-            text, goal = M.FrameDefaults.Origin(origin)
-        end
+        if greyed and old then text, goal = Rows.NeedsText(ui, setting, old, invoke) end
         if text or needs then
-            holder.portraitNote = portrait
             needs = Rows.NeedsLine(holder, needs, text, goal, ui, widget)
             holder.needsLine = needs
         end
-        if (portrait or goal and goal.scope == "all frames") and not holder.RefreshDefaultNote then
-            -- Only a changed label can change row height. Avoid rebuilding the inspector on every slider tick.
+        if steps and not widget._msuf2Picture and M.FrameDefaultsOwn.Key(setting) then steps.Mark(ui, holder, setting) end
+        if steps and not holder.RefreshDefaultNote then
             holder.RefreshDefaultNote = function()
-                if not Active() or widget._msuf2AppliedEnabled == false then return end
-                local note = M.FrameDefaults.Origin(origin)
-                if note ~= (needs and needs:IsShown() and needs.needs or nil) then ui:RefreshSelection() end
+                if Active() and widget._msuf2AppliedEnabled ~= false then steps.Wrote(ui) end
             end
         end
         -- PaintEntry can immediately reuse the values read by construction or OnShow.

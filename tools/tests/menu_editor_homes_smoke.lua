@@ -225,8 +225,9 @@ local function CheckPortrait(ui, scope)
             if entry.heading == "Portrait//Picture" then return ui.entryTops[i + 1] end
         end
     end
-    -- The frame keeps a portrait type of its own against a saved All frames type, so the strip offers "Use All frames" (the own
-    -- rule, FrameDefaults.LocalAction) whatever the switch makes of the portrait: only the off note could move Picture then.
+    -- The frame keeps a portrait type of its own against a saved All frames type, so its row keeps the orange mark and the list
+    -- row its dot (the own rule, FrameDefaultsOwn) whatever the switch makes of the portrait: only the off note could move Picture
+    -- then.
     local db = mw.env.MSUF_DB
     local general, conf = db.general, db[scope] or db["gf_" .. scope]
     local render
@@ -236,22 +237,29 @@ local function CheckPortrait(ui, scope)
     general.frameDefaults = general.frameDefaults or {}
     local kept, keptDefault, value = conf.portraitRender, general.frameDefaults.portraitRender, M.FrameDefaultsOwn.Value(assert(render))
     general.frameDefaults.portraitRender, conf.portraitRender = value, value == "3D" and "2D" or "3D"
+    -- Refreshed as after a write: the rows read their values (and own state) again on a new control revision.
     M.ApplyService.NoteWrite()
-    Refresh(ui)
+    ui:RefreshSelection()
+    mw:RunTimers()
     local function Offers()
-        for _, button in ipairs(ui.homeActionButtons or {}) do
-            if button.action and button.action.label == "Use All frames" and button:IsShown() then return true end
+        local dot = ListRow(ui, home).ownDot
+        if not (dot and dot:IsShown()) then return false end
+        for _, s in ipairs(part.settings) do
+            if (s.savedKey or ""):find("%.portraitRender$") then
+                local row = ui.currentRows.widgets[s.key]
+                return row and row.styleOwn == true and row.styleCustomMark:IsShown() or false
+            end
         end
         return false
     end
     local top, was = assert(Top()), ui.mod.adapter.Presence(part, scope)
-    assert(Offers(), scope .. ": a portrait type of its own offers no Use All frames")
+    assert(Offers(), scope .. ": a portrait type of its own shows no orange mark or list dot")
     for n = 1, 2 do
         World.FireScript(ListRow(ui, home).presence, "OnClick", "LeftButton")
         mw:RunTimers()
         local on = ui.mod.adapter.Presence(part, scope)
         assert((on ~= was) == (n == 1), scope .. ": portrait switch did not toggle")
-        assert(Offers(), scope .. ": Use All frames went away after click " .. n)
+        assert(Offers(), scope .. ": the orange mark went away after click " .. n)
         assert(Top() == top, scope .. ": the off note shifted Picture after click " .. n)
         assert((ui.actionsNote and ui.actionsNote:IsShown() or false) == not on, scope .. ": wrong portrait note")
     end

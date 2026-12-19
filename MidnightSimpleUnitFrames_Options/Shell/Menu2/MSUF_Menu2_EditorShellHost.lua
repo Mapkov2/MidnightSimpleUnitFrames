@@ -214,9 +214,6 @@ function host.InitEditor(ui, spec, setScope)
         if part.companion and self.ctx.key == M.activeKey then M._persistentMenuState.lastCompanionOwner = part.owner end
         -- A home keeps its place while the focus moves between its parts; only another home starts at the top.
         if self.homes then changed = M.UnitEditorHomes.Place(self, part, setting, show ~= nil and not self.switchSelect) end
-        if changed and self.scope == "all frames" and self.headerSecondaryAction then
-            W.SetControlEnabled(self.headerSecondaryAction, part.hasDefaults == true)
-        end
         local box = self.unitBox or self.groupBox
         if box and (box._msuf2AuraSize or part.key == "Buffs" or part.key == "Debuffs") then
             M.PreviewSelectionBar.BindAuraSize(box, self, part)

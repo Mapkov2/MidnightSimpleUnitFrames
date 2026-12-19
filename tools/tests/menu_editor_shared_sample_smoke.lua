@@ -81,23 +81,40 @@ do
     if db.gf_party then saved[db.gf_party] = { db.gf_party.portraitMode } db.gf_party.portraitMode = "OFF" end
     db.player.portraitMode, db.target.portraitMode = "LEFT", "RIGHT"
     assert(ui:SelectPart("Portrait"))
-    -- Show portrait is drawn as the portrait tiles (FrameDefaultsSteps): its note stands on their row.
+    -- Show portrait is drawn as the portrait tiles (FrameDefaultsSteps): the frames that differ are its section's own chips,
+    -- learned after a write.
     local field = assert(ui.partByKey.Portrait.settings[1])
     local tiles = assert(field.id == "portraitMode" and ui.unitEditorWidgets[field.key], "portrait toggle missing")
-    local holder = assert(tiles._msuf2TileFace and tiles:GetParent(), "portrait toggle is no tile row")
-    local note = assert(holder.needsLine, "no visible portrait exceptions on fresh profile")
-    assert(note:IsShown() and note.own and note.needs:find("Player and Target", 1, true), note.needs)
+    assert(tiles._msuf2TileFace and tiles:GetParent(), "portrait toggle is no tile row")
+    local function Chips()
+        M.ApplyService.NoteWrite()
+        ui:RefreshSelection()
+        mw:RunTimers()
+        local key, chips = M.FrameDefaultsOwn.Key(field), {}
+        for _, entry in ipairs(ui.entries) do
+            local name = entry.custom and entry.custom.key
+            local block = name and name:find("^ownframes:") and ui.currentRows.widgets[name]
+            for _, s in ipairs(block and block.same.list or {}) do
+                if M.FrameDefaultsOwn.Key(s) == key then
+                    for _, chip in ipairs(block.chips) do if chip:IsShown() then chips[chip.scope] = true end end
+                end
+            end
+        end
+        return chips
+    end
+    local chips = Chips()
+    assert(chips.player and chips.target, "no visible portrait exceptions on fresh profile")
     assert(not db.general.frameDefaults, "reading the exceptions created defaults")
     db.player.portraitMode, db.target.portraitMode = "OFF", "OFF"
-    holder.RefreshEditorRow()
-    assert(not note:IsShown(), "stale portrait exceptions")
+    chips = Chips()
+    assert(not (chips.player or chips.target), "stale portrait exceptions")
     db.general.frameDefaults = { portraitMode = true }
-    holder.RefreshEditorRow()
-    assert(note:IsShown() and note.needs:find("Still off", 1, true), "inverse exceptions missing")
+    chips = Chips()
+    assert(chips.player and chips.target, "inverse exceptions missing")
     db.general.frameDefaults = defaults
     for unit, before in pairs(saved) do unit.portraitMode = before[1] end
-    holder.RefreshEditorRow()
-    assert(sample.modeHintText:GetText():find(M.Tr("Apply to all…"), 1, true), "missing portrait override guidance")
+    Chips()
+    assert(sample.modeHintText:GetText() == hint, "the Portrait step changed the shared preview's hint")
     assert(ui:SelectPart("Health") and sample.modeHintText:GetText() == hint, "portrait hint leaked to Health")
 end
 for i = 1, 2 do

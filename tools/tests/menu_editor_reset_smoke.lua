@@ -411,7 +411,7 @@ output = Kit.Child(script, { root, client, "read-logout" }, raise)
 assert(output:find("EXIT-TICK read-logout cleared=true flushed=true", 1, true),
     "a row read that raised in the frame of a logout left its key cleared when the profile was flushed:\n" .. output)
 -- Shared edits are a single profile action. Per-lane exceptions survive a
--- slider crossing, a family refresh, an explicit Apply and one-step Undo.
+-- slider crossing, a family refresh, an own block's All the same and one-step Undo.
 do
     local defaults = assert(M.EditorPilot.Open("all frames"))
     defaults.body:SetSize(1250, 540)
@@ -473,46 +473,54 @@ do
     }), "global decimal search missed")
     assert(found and defaults.inspectedKey == "Cooldown text")
     assert(defaults:SelectPart("Cooldown text"))
-    local open, prompt, selectField, accept = M.Widgets.OpenDropdown, M.ShowPrompt
-    local applyChoices
-    M.Widgets.OpenDropdown = function(_, items, _, callback) applyChoices, selectField = items, callback end
-    local function Recipients(field)
-        World.FireScript(defaults.headerSecondaryAction, "OnClick", "LeftButton")
-        for _, entry in ipairs(applyChoices) do
-            if entry.value == field.id then return entry.tooltip(entry) end
+    local prompt, accept = M.ShowPrompt
+    M.ShowPrompt = function(_, options) accept = options.onAccept end
+    -- A section's own block (FrameDefaultsSteps) names the frames that keep their own value of a row, learned after the page
+    -- opened; a chip brings its frame back, "All the same" every one, in one step each and with no prompt.
+    local function OwnBlock(part, id)
+        local field
+        for _, row in ipairs(defaults.partByKey[part].settings) do if row.id == id then field = row end end
+        M.ApplyService.NoteWrite()
+        assert(defaults:Reveal("all frames", part, assert(field, "no shared editor setting " .. id)))
+        mw:RunTimers()
+        local key, chips = M.FrameDefaultsOwn.Key(field), {}
+        for _, entry in ipairs(defaults.entries) do
+            local name = entry.custom and entry.custom.key
+            local block = name and name:find("^ownframes:") and defaults.currentRows.widgets[name]
+            for _, s in ipairs(block and block.same.list or {}) do
+                if M.FrameDefaultsOwn.Key(s) == key then
+                    for _, chip in ipairs(block.chips) do if chip:IsShown() then chips[chip.scope] = chip end end
+                    return block, chips
+                end
+            end
         end
-        error("no recipient list on Apply to all for " .. field.id)
+        return nil, chips
     end
-    local question
-    M.ShowPrompt = function(_, options) accept, question = options.onAccept, options.text end
+    local function Click(button)
+        local steps = #M.historyUndo
+        World.FireScript(assert(button, "no own block button"), "OnClick", "LeftButton")
+        mw:RunTimers()
+        assert(#M.historyUndo == steps + 1, "an own block button is not one step")
+    end
     local oldSize = db.target.nameFontSize
     db.target.nameFontSize = 33
-    assert(defaults:SelectPart("Name"))
-    World.FireScript(defaults.headerSecondaryAction, "OnClick", "LeftButton")
-    selectField("nameFontSize")
-    assert(question:find(M.Tr("Target"), 1, true) and db.target.nameFontSize == 33, "first Apply missed local name size")
+    local block, chips = OwnBlock("Name", "nameFontSize")
+    assert(chips.target and db.target.nameFontSize == 33, "the own block missed the local name size")
     db.target.nameFontSize = oldSize
-    assert(defaults:SelectPart("Cooldown text"))
-    World.FireScript(defaults.headerSecondaryAction, "OnClick", "LeftButton")
-    selectField("cooldownDecimalSeconds")
-    assert(question:find(M.Tr("Overrides"), 1, true) and question:find(M.Tr(exceptionUnit == "focus" and "Focus" or "Target"), 1, true),
-        "Apply did not name the frames with custom values")
+    block, chips = OwnBlock("Cooldown text", "cooldownDecimalSeconds")
+    assert(chips[exceptionUnit] and not chips.player and (chips.boss or not M.SupportsFrameScope("boss")),
+        "the own block did not name the frames with custom values")
     CheckValues(0, 6)
-    assert(accept())
+    Click(block.same)
     CheckValues(0, 0)
     Buff("player").buffCooldownDecimalSeconds = 2
-    for _, row in ipairs(defaults.partByKey["Cooldown text"].settings) do
-        if row.id == "cooldownDecimalSeconds" then
-            assert(M.FrameDefaults.Origin(row):find(M.Tr("Player"), 1, true), "new local aura change missing")
-            local detail = Recipients(row)
-            local apply, custom = detail:match("([^\n]+)\n(.+)")
-            assert(apply and apply:find(M.Tr("Player"), 1, true) and custom:find(M.Tr("Player"), 1, true),
-                "mixed lanes need to show up in both sections")
-            assert(custom:find("1/", 1, true) and Buff("player").buffCooldownDecimalSeconds == 2)
-            Buff("player").buffCooldownDecimalSeconds = 0
-            assert(not M.FrameDefaults.Origin(row), "reverted aura change still shown")
-        end
-    end
+    -- One of Player's lanes keeps its own value, the others follow All frames: its chip says how many.
+    block, chips = OwnBlock("Cooldown text", "cooldownDecimalSeconds")
+    assert(chips.player and chips.player.part and chips.player.part:find("^1 of ") and Buff("player").buffCooldownDecimalSeconds == 2,
+        "mixed lanes need a chip that counts the own ones")
+    Buff("player").buffCooldownDecimalSeconds = 0
+    block, chips = OwnBlock("Cooldown text", "cooldownDecimalSeconds")
+    assert(not chips.player, "reverted aura change still shown")
     assert(M.Undo())
     CheckValues(0, 6)
     local each = core.RunEach
@@ -570,20 +578,15 @@ do
         db.player.nameFontSize, db.target.nameFontSize = 14, 33
         Access("Name", "nameFontSize").write(19)
         defaults:RefreshSelection()
-        local summary = M.FrameDefaults.Origin(field)
-        assert(summary and summary:find(M.Tr("Target"), 1, true), "custom Target missing from shared size")
-        assert(defaults:Reveal("all frames", "Name", field) and defaults.inspectorMode == "all")
+        local _, chips = OwnBlock("Name", "nameFontSize")
+        assert(chips.target and not chips.player and defaults.inspectorMode == "all", "the shared size's own block does not name custom Target alone")
         local annotation = defaults.unitEditorWidgets[field.key]:GetParent().needsLine
         assert(not annotation or not annotation:IsShown(), "per-row recipient list still visible in Customize")
-        local detail = Recipients(field)
-        local apply, custom = detail:match("([^\n]+)\n(.+)")
-        assert(apply:find(M.Tr("Player"), 1, true) and not apply:find(M.Tr("Target") .. ",", 1, true))
-        assert(custom:find(M.Tr("Target"), 1, true) and not custom:find(M.Tr("Player"), 1, true))
-        local note, goal = M.FrameDefaults.Origin(localField)
-        assert(note and goal and goal.key == field.key and goal.scope == "all frames")
-        assert(not note:find(M.Tr("Custom"), 1, true), "default shown as custom")
+        -- Player shows the All frames size (it follows); Target keeps its own, whose All frames button leads to this row.
+        assert(M.FrameDefaultsOwn.Side(localField, "player") == false, "default shown as own")
         localField.savedKey = "target.nameFontSize"
-        assert(M.FrameDefaults.Origin(localField):find(M.Tr("Custom"), 1, true), "local override not marked")
+        local of = M.FrameDefaultsOwn.Of(localField, "target")
+        assert(M.FrameDefaultsOwn.Side(localField, "target") == true and of.pushed.control == field.control, "local override not marked")
         assert(db.target.nameFontSize == 33 and db.player.nameFontSize == 19)
     end
     local visible = Access("Status icons", "showRaidMarker")
@@ -593,24 +596,24 @@ do
     local power = Access("Power Text", "showPowerText")
     db.gf_party.showPowerText, db.gf_party.showPower = true, true
     power.set(false)
-    assert(defaults:SelectPart("Power Text"))
-    World.FireScript(defaults.headerSecondaryAction, "OnClick", "LeftButton")
-    selectField("showPowerText")
-    assert(accept())
+    -- Where the party frame kept its own power text (a client whose All frames value differed before the write), its chip brings
+    -- the text and the bar it needs back to All frames.
+    block, chips = OwnBlock("Power Text", "showPowerText")
+    assert((chips.party ~= nil) == (db.gf_party.showPowerText ~= false), "the party frame's own power text and its chip disagree")
+    if chips.party then Click(chips.party) end
     assert(db.gf_party.showPowerText == false and db.gf_party.showPower == false)
-    assert(defaults:SelectPart("Portrait"))
     local portrait = Access("Portrait", "portraitMode")
     db.target.portraitMode, db.gf_party.portraitMode = "RIGHT", "RIGHT"
     portrait.set(true)
-    World.FireScript(defaults.headerSecondaryAction, "OnClick", "LeftButton")
-    selectField("portraitMode")
-    assert(accept())
+    -- Show portrait keeps each frame's side: a frame showing its portrait on its own side does not differ in the switch.
+    block, chips = OwnBlock("Portrait", "portraitMode")
+    assert(not (chips.target or chips.party), "Show portrait names frames that show their portrait")
     assert(db.target.portraitMode == "RIGHT" and db.gf_party.portraitMode == "RIGHT")
     portrait.set(false)
     assert(db.target.portraitMode == "OFF" and db.gf_party.portraitMode == "OFF")
     portrait.set(true)
     assert(db.target.portraitMode == "RIGHT" and db.gf_party.portraitMode == "RIGHT")
-    M.Widgets.OpenDropdown, M.ShowPrompt = open, prompt
+    M.ShowPrompt = prompt
     -- All frames' steps fold as a frame's homes do: no Open all button, a Shift-click on a heading folds or opens every section.
     assert(defaults:SelectPart("Status icons", true, nil, "all") and defaults.homeKey == "Status icons")
     assert(not (defaults.disclosure and defaults.disclosure:IsShown()), "All frames kept the parts view's Open all button")
@@ -662,19 +665,18 @@ do
         Buff("boss3").buffCooldownDecimalSeconds = 7
         -- A raw write is announced as real writers do (the own values read it through the write stamp).
         M.ApplyService.NoteWrite()
-        local actions = assert(M.FrameDefaults.LocalAction(boss, buffs))
-        local rejoined
-        M.Widgets.OpenDropdown = function(_, choices, _, choose)
-            for _, item in ipairs(choices) do
-                if item.key == "auras3.perUnit.boss1.layoutShared.buffCooldownDecimalSeconds" then
-                    choose(item.value)
-                    rejoined = true
-                end
-            end
+        -- The boss page's own row: its All frames button brings Boss 1 and the siblings that match it back, Boss 2 keeps its own.
+        local setting
+        for _, s in ipairs(buffs.settings) do
+            if s.savedKey == "auras3.perUnit.boss1.layoutShared.buffCooldownDecimalSeconds" then setting = s end
         end
-        actions[#actions].click(boss.headerAction)
-        M.Widgets.OpenDropdown = open
-        assert(rejoined and Buff("boss1").buffCooldownDecimalSeconds == 0 and Buff("boss2").buffCooldownDecimalSeconds == 6
+        assert(setting and boss:Reveal("boss", "Buffs", setting), "the boss cooldown decimals row cannot be shown")
+        mw:RunTimers()
+        local row = assert(boss.currentRows.widgets[setting.key], "the boss cooldown decimals row is not shown")
+        assert(row.styleDefault and row.styleDefault:IsShown(), "the boss's own cooldown decimals show no All frames button")
+        World.FireScript(row.styleDefault, "OnClick", "LeftButton")
+        mw:RunTimers()
+        assert(Buff("boss1").buffCooldownDecimalSeconds == 0 and Buff("boss2").buffCooldownDecimalSeconds == 6
             and Buff("boss3").buffCooldownDecimalSeconds == 0, "joining a boss lane missed matching siblings or changed a custom one")
     end
 end

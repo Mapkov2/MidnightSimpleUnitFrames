@@ -8,7 +8,9 @@
 --   partSwitch   a part of the list and back (two switches); partCold is the first select of that part (fresh only);
 --   handleClick  one preview handle clicked, then back to the first part (none where the scope has no preview handle);
 --   toggle       one visible on/off setting written and restored (two clicks);
---   repaint      an unchanged ui:Paint().
+--   repaint      an unchanged ui:Paint();
+--   ownPass      All frames only: the own values pass after the cold open (FrameDefaultsSteps.Warm, every step), ownSlice its
+--                largest timer slice. The cold open itself runs without it.
 -- Every operation but coldOpen runs in two states: "fresh" (right after the cold open) and "browsed" (after every part
 -- of the scope was selected once). Today an unchanged repaint grows with every part browsed on the unit scopes
 -- (R0 baseline H1), so the browsed rows carry the cost the editor refactor removes.
@@ -76,6 +78,16 @@
 -- of the settings column ends by reading its scroll range again when it no longer fits the height painted (SyncScrollRange). The
 -- client reads it on its own range report a frame later, but sends none when the paint ends on a height it already knew, and the
 -- column then kept an estimate's range and would not scroll. The test world sends no range report, so here every height change pays it.
+-- 2026-12-19 (own values on screen): new rows ownPass and ownSlice, All frames only, measured value plus 2%, every client. The
+-- pass learns every step's own frames in timer slices after the open; its largest slice is the one that loads the status
+-- catalog for the Status icons step (Mainline 73.9k, 324.5 KB). No existing pin moved.
+-- 2026-12-19 (part symbols on the frame pages): Vanilla player, target, party and raid coldOpen, measured value plus 0.6%
+-- (1148.9k, 1037.7k, 1069.0k, 1119.3k; target also 4840.6 KB): a first open creates and paints the symbols of the list rows in
+-- view. Target browsed.reopen 32.8k to 33.0k (measured 32.9k): a reopened row asks once whether its symbol is still its own.
+-- 2026-12-19 (own marks on the frame pages): Vanilla party and raid fresh and browsed scopeSwitch, measured value plus 0.4%
+-- (251.7k, 251.2k, 251.5k, 251.1k). A switch between two group frames moves the list symbols to their new rows (about 1.9k:
+-- Vanilla's raid has no Portrait, so every row below it shifts) and asks each list row for its own dot (about 0.9k); neither
+-- paints again what stayed the same.
 -- Plain Lua 5.1. Pass "report" to print every measurement next to its budget.
 
 local root = assert(arg and arg[1], "repository root required"):gsub("\\", "/"):gsub("/$", "")
@@ -94,7 +106,7 @@ local SCOPES = {
 }
 local ROWS = { "coldOpen", "fresh.reopen", "fresh.partCold", "fresh.partSwitch", "fresh.handleClick", "fresh.toggle",
     "fresh.scopeSwitch", "fresh.repaint", "browsed.reopen", "browsed.partSwitch", "browsed.handleClick",
-    "browsed.toggle", "browsed.scopeSwitch", "browsed.repaint" }
+    "browsed.toggle", "browsed.scopeSwitch", "browsed.repaint", "ownPass", "ownSlice" }
 
 -- Budgets per flavor and scope: { thousand instructions, KB } per row. Filled by the "budgets" mode.
 -- Vanilla has no Focus or Boss. Its first pins use the same Lua 5.1 measurements and 2% margin as the other clients.
@@ -113,9 +125,11 @@ local BUDGETS = {
             ["browsed.toggle"] = { 1610.1, 1460.2 },
             ["browsed.scopeSwitch"] = { 0.0, 0.0 },
             ["browsed.repaint"] = { 0.8, 0.0 },
+            ["ownPass"] = { 609.9, 1319.2 },
+            ["ownSlice"] = { 74.6, 346.1 },
         },
         ["player"] = {
-            ["coldOpen"] = { 1144.9, 5612.8 },
+            ["coldOpen"] = { 1155.8, 5612.8 },
             ["fresh.reopen"] = { 32.5, 34.2 },
             ["fresh.partCold"] = { 7.5, 29.5 },
             ["fresh.partSwitch"] = { 5.1, 2.5 },
@@ -131,7 +145,7 @@ local BUDGETS = {
             ["browsed.repaint"] = { 0.5, 0.0 },
         },
         ["target"] = {
-            ["coldOpen"] = { 1031.1, 4747.6 },
+            ["coldOpen"] = { 1043.9, 4840.6 },
             ["fresh.reopen"] = { 32.6, 34.0 },
             ["fresh.partCold"] = { 49.3, 147.7 },
             ["fresh.partSwitch"] = { 7.6, 4.6 },
@@ -139,7 +153,7 @@ local BUDGETS = {
             ["fresh.toggle"] = { 979.5, 783.1 },
             ["fresh.scopeSwitch"] = { 221.8, 152.6 },
             ["fresh.repaint"] = { 0.5, 0.0 },
-            ["browsed.reopen"] = { 32.8, 29.8 },
+            ["browsed.reopen"] = { 33.0, 29.8 },
             ["browsed.partSwitch"] = { 7.5, 4.2 },
             ["browsed.handleClick"] = { 22.6, 11.9 },
             ["browsed.toggle"] = { 979.9, 779.8 },
@@ -147,35 +161,35 @@ local BUDGETS = {
             ["browsed.repaint"] = { 0.5, 0.0 },
         },
         ["party"] = {
-            ["coldOpen"] = { 1060.1, 5221.8 },
+            ["coldOpen"] = { 1075.4, 5221.8 },
             ["fresh.reopen"] = { 133.5, 106.8 },
             ["fresh.partCold"] = { 105.0, 545.1 },
             ["fresh.partSwitch"] = { 10.5, 0.9 },
             ["fresh.handleClick"] = { 9.4, 5.8 },
             ["fresh.toggle"] = { 1268.0, 1094.9 },
-            ["fresh.scopeSwitch"] = { 251.0, 223.8 },
+            ["fresh.scopeSwitch"] = { 252.7, 223.8 },
             ["fresh.repaint"] = { 0.5, 0.0 },
             ["browsed.reopen"] = { 134.2, 103.6 },
             ["browsed.partSwitch"] = { 10.7, 0.8 },
             ["browsed.handleClick"] = { 9.4, 5.8 },
             ["browsed.toggle"] = { 1278.2, 1104.4 },
-            ["browsed.scopeSwitch"] = { 250.5, 210.0 },
+            ["browsed.scopeSwitch"] = { 252.2, 210.0 },
             ["browsed.repaint"] = { 0.6, 0.0 },
         },
         ["raid"] = {
-            ["coldOpen"] = { 1112.6, 5557.3 },
+            ["coldOpen"] = { 1126.0, 5557.3 },
             ["fresh.reopen"] = { 133.4, 99.1 },
             ["fresh.partCold"] = { 6.5, 7.3 },
             ["fresh.partSwitch"] = { 11.4, 1.8 },
             ["fresh.handleClick"] = { 9.5, 5.8 },
             ["fresh.toggle"] = { 1286.2, 1123.4 },
-            ["fresh.scopeSwitch"] = { 250.9, 212.2 },
+            ["fresh.scopeSwitch"] = { 252.5, 212.2 },
             ["fresh.repaint"] = { 0.5, 0.0 },
             ["browsed.reopen"] = { 134.0, 104.9 },
             ["browsed.partSwitch"] = { 12.3, 1.7 },
             ["browsed.handleClick"] = { 9.5, 5.8 },
             ["browsed.toggle"] = { 1292.3, 1138.8 },
-            ["browsed.scopeSwitch"] = { 251.0, 219.8 },
+            ["browsed.scopeSwitch"] = { 252.1, 219.8 },
             ["browsed.repaint"] = { 0.6, 0.0 },
         },
     },
@@ -193,6 +207,8 @@ local BUDGETS = {
             ["browsed.toggle"] = { 1891.0, 2032.1 },
             ["browsed.scopeSwitch"] = { 925.1, 1003.7 },
             ["browsed.repaint"] = { 15.0, 9.6 },
+            ["ownPass"] = { 836.9, 1704.1 },
+            ["ownSlice"] = { 75.4, 331.0 },
         },
         ["player"] = {
             ["coldOpen"] = { 1919.7, 8687.0 },
@@ -305,6 +321,8 @@ local BUDGETS = {
             ["browsed.toggle"] = { 1829.0, 1879.8 },
             ["browsed.scopeSwitch"] = { 933.1, 1008.0 },
             ["browsed.repaint"] = { 15.0, 9.7 },
+            ["ownPass"] = { 822.7, 1688.7 },
+            ["ownSlice"] = { 87.4, 393.3 },
         },
         ["player"] = {
             ["coldOpen"] = { 1903.1, 8665.9 },
@@ -504,8 +522,27 @@ local function Measure(scope, coldOnly, groupOn, mw)
     end
 
     local ui
+    -- All frames learns its own values in timer slices after it opened (FrameDefaultsSteps.Warm): the cold open runs without
+    -- them, ownPass is the whole pass that follows and ownSlice its largest timer.
+    local steps = scope.name == "all frames" and M.FrameDefaultsSteps
+    local warm = steps and steps.Warm
+    if steps then steps.Warm = function() end end
     result.coldOpen = Op(function() ui = assert(Open(scope.name), scope.name .. ": the editor did not open"); SizeEditor(ui) end)
+    if steps then steps.Warm = warm end
     if coldOnly then return result end
+    if steps then
+        local total, totalKB = Count(function() steps.Warm(ui) end)
+        local slice, sliceKB, slices = total, totalKB, 0
+        while M.MenuRuntime:PendingTaskCount() > 0 do
+            slices = slices + 1
+            assert(slices < 200, "the own values pass did not end")
+            local n, kb = Count(function() mw:RunTimers(1) end)
+            total, totalKB = total + n, totalKB + kb
+            if n > slice then slice, sliceKB = n, kb end
+        end
+        assert(slices > 0, "no own values pass ran")
+        result.ownPass, result.ownSlice = { total, totalKB }, { slice, sliceKB }
+    end
 
     local first = ui.inspectedKey
     local parts = {}

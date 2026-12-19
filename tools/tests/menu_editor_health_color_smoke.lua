@@ -93,6 +93,15 @@ end
 local function PickDropdown(widget, value)
     -- The health bar home paints the mode as picture tiles (EditorTiles' choice face): the same values, one button each.
     if widget._msuf2TileFace then
+        if value == "GLOBAL" then
+            -- The value that follows All frames has no tile: the group's All frames button takes it back (FrameDefaultsOwn.Back).
+            local group = widget
+            while group and not group.ownBack do group = group:GetParent() end
+            assert(group and group.ownBack:IsVisible(), "no All frames button on the color tiles")
+            group.ownBack:Click("LeftButton")
+            menu:RunTimers()
+            return
+        end
         for _, tile in ipairs(widget.buttons) do
             if tostring(tile._msuf2Value):lower() == value:lower() then
                 assert(tile:IsVisible() and tile:IsEnabled(), "hidden tile " .. value)
@@ -338,6 +347,7 @@ local originalTexture, textureItems = db.general.barTexture, M.StatusBarTextureI
 db.general.barTexture = "Flat"
 M.StatusBarTextureItems = function() error("displaying the default rebuilt the full texture picker") end
 texture:SetValue("")
-assert(texture._msuf2Label:GetText() == M.Format("Same as All frames (%s)", "Flat"))
+-- A texture that follows All frames names it (FrameDefaultsOwn plain values).
+assert(texture._msuf2Label:GetText() == "Flat")
 M.StatusBarTextureItems, db.general.barTexture = textureItems, originalTexture
 print("PASS " .. client .. " " .. fixture .. ": painted health colors and texture follow frame defaults and individual overrides")

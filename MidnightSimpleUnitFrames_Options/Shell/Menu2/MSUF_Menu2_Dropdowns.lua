@@ -489,6 +489,14 @@ local function DropdownItemText(item)
     if item[1] ~= nil and item[2] ~= nil then return Tr(tostring(item[1])) end
     return Tr(tostring(DropdownItemValue(item) or ""))
 end
+-- A choice that follows All frames names the value it follows once chosen (shown: a text, or a function that reads it); the list
+-- keeps its own words.
+local function DropdownChosenText(item)
+    local shown = type(item) == "table" and item.shown
+    if type(shown) == "function" then shown = shown() end
+    if shown == nil then return DropdownItemText(item) end
+    return Tr(tostring(shown))
+end
 local function DropdownItemTooltipField(item, key, fallbackKey)
     if type(item) ~= "table" then return nil end
     local value = item[key]
@@ -1532,7 +1540,7 @@ function W.Dropdown(section, label, values, width, opts)
         local sr, sg, sb, sa = DropdownItemSwatch(selectedItem)
         RestoreDropdownDefaultFont(self._msuf2Label)
         if selectedItem then
-            self:SetText(DropdownItemText(selectedItem), true)
+            self:SetText(DropdownChosenText(selectedItem), true)
         else
             local item = FindDropdownItem(self, value)
             self:SetText(item and DropdownItemText(item) or tostring(value or ""))

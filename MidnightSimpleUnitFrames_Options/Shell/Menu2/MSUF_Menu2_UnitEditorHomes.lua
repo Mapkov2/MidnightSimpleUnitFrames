@@ -695,9 +695,15 @@ local function PaintHomeRow(ui, row, hit, home, label)
             T.SetTranslatedText(row.foldNote, FoldText(home))
         end
     end
-    label:ClearAllPoints()
-    if fold then label:SetPoint("TOPLEFT", row, "TOPLEFT", 22, -12)
-    else label:SetPoint("LEFT", row, "LEFT", 8, 0) end
+    -- The name stands after the frame's symbol column (PartSymbols.Indent) and moves only when that place changes (row.nameX: none
+    -- for the fold's and a step's place, which FrameDefaultsSteps moves on).
+    local nameX = not (fold or home and home.step) and 8 + ui.nameIndent or nil
+    if not nameX or row.nameX ~= nameX then
+        label:ClearAllPoints()
+        if fold then label:SetPoint("TOPLEFT", row, "TOPLEFT", 22, -12)
+        else label:SetPoint("LEFT", row, "LEFT", nameX or 8, 0) end
+        row.nameX = nameX
+    end
     local counted = home and home.count and not fold
     if counted and not row.countText then
         row.countText = T.Font(row, "GameFontDisableSmall", "", T.colors.muted, "control")
@@ -708,7 +714,9 @@ end
 function Homes.PaintListRow(ui, row, hit)
     local home, label = hit.home, row._msuf2Label
     if row.homeShown ~= home then PaintHomeRow(ui, row, hit, home, label) end
-    if row.stepHome or home and home.step then M.FrameDefaultsSteps.PaintRow(row, home, label) end
+    if row.stepHome or home and home.step then M.FrameDefaultsSteps.PaintRow(row, home, label, ui) end
+    -- The orange dot, read again for another home or other dots (Homes.ListChrome checks them).
+    if row.ownDotOf ~= ui.ownDots or row.ownDotHome ~= home then Homes.PaintOwnDot(ui, row, home) end
     if not (home and home.count and not home.fold) then return end
     -- Counted like the rows read: once per editor refresh (ui.controlRevision), so an unchanged repaint counts nothing.
     ui.homeWrite = Homes.WriteStamp()
@@ -728,6 +736,7 @@ function Homes.PaintListRow(ui, row, hit)
 end
 -- The list's head names the frame. The All and On filters have nothing to filter here.
 function Homes.ListChrome(ui)
+    Homes.CheckOwnDots(ui)
     local frame = Tr(ui.mod.spec.scopeLabels[ui.scope] or ui.scope)
     if ui.homesChrome == frame then return end
     ui.homesChrome = frame
@@ -770,7 +779,8 @@ local function ChoiceText(values, value)
             choice = item.value
             if choice == nil then choice = item.key end
             if choice == nil then choice = item[2] ~= nil and item[2] or item[1] end
-            text = item.text or item.label or item[2] ~= nil and item[1] or choice
+            text = item.shown or item.text or item.label or item[2] ~= nil and item[1] or choice
+            if type(text) == "function" then text = text() end
         end
         if choice == value then return Tr(tostring(text)) end
     end
@@ -1024,10 +1034,6 @@ local function CollectActions(ui, parts, homeKey, palettes)
         -- A status indicator's strip actions show while it is the one in focus, as its tile's rows do; its colors stay on its dots.
         local other = (part.status or part.presence and part.presence.status or part.key:find("^status:")) and part.key ~= ui.inspectedKey
         local actions = (palettes or not other) and active.Actions and active.Actions(part, ui.scope, ui, homeKey) or nil
-        -- Unit and group frames both offer "Use All frames" for a value set apart from the shared default (the parts list's rule).
-        if not other and ui.scope ~= "all frames" and (ui.mod.id == "unitframes" or ui.mod.id == "groupframes") then
-            actions = M.FrameDefaults.LocalAction(ui, part, actions)
-        end
         for _, action in ipairs(actions or empty) do
             -- A link to one bar's colors (Opacity's) is offered in that bar's home only, not in every home Opacity is part of.
             local color = M.Widgets.IsColorAction(action)
@@ -1074,7 +1080,7 @@ local function ActionStrip(ui, parts, homeKey, items, notes, tone, reserve)
         -- A focus change inside the home moves the off note with it.
         if rev ~= M._msuf2MenuDataRevision or focus ~= ui.inspectedKey or stamp ~= ui.controlRevision and not SameWrite(ui, written) then
             stamp, rev, written, focus = ui.controlRevision, M._msuf2MenuDataRevision, ui.homeWrite, ui.inspectedKey
-            items, notes, tone = CollectActions(ui, parts, homeKey)
+            items, notes, tone = CollectActions(ui, parts, homeKey, nil)
         end
         -- The note is the inspector's note, as the parts list's is (a warning keeps its tone, e.g. Target highlight's); Homes.Entries
         -- names it again when the view comes back without a paint of this row.
@@ -1410,6 +1416,7 @@ local function TileGroup(ui, section, settings)
     -- A pick of another part (the preview, the list) can change what the group shows: the status tile picked.
     local function Paint(holder)
         Register(holder)
+        holder.held = section.held
         if holder.Follow then holder:Follow(ui.inspectedKey) end
         if section.statusDots and holder.statusDots ~= section.statusDots then
             holder.statusDots, holder.onHeading = section.statusDots, StatusDots
@@ -1431,7 +1438,7 @@ end
 -- view picked again can tell whether the preview still places the same ones (Homes.Entries).
 local geoProbe
 -- Whether a setting is a row of the home now: available, not on the preview, not the list row's switch, not a layer of an aura lane
--- (the layer button), a twin only when a reveal asks for it.
+-- (the layer button), a twin only when a reveal asks for it. Second: true for one the preview holds instead.
 local function Shown(ui, home, part, s)
     local adapter = ui.mod.adapter
     local presence = part.presence
@@ -1440,16 +1447,159 @@ local function Shown(ui, home, part, s)
     if duplicate and ui.revealSetting ~= s.key and ui.inspectedSetting ~= s then return false end
     if (part.auraLane or part.lane) and s.layer then return false end
     if not adapter.IsAvailable(s, ui.scope) then return false end
-    if s.previewPlacement or s.previewSize then return false end
+    if s.previewPlacement or s.previewSize then return false, true end
     if s.geometry and ui.preview then
         local placed = adapter.PreviewField(ui, part, s) and true or false
         if geoProbe then
             local n = #geoProbe
             geoProbe[n + 1], geoProbe[n + 2], geoProbe[n + 3] = part, s, placed
         end
-        if placed then return false end
+        if placed then return false, true end
     end
     return true
+end
+-- Whether the home's status tile group carries the own state of a status setting the preview holds (an indicator's size, no row:
+-- StatusTiles, EditorTiles' OwnTiles).
+-- shortcut: a value the preview holds elsewhere has no mark (none has an All frames counterpart now); give its section heading the
+-- button when one gets one.
+local function TilesCarry(home, section) return home.style and section.status and M.EditorTiles ~= nil end
+-- The list's orange dot: a home holds a value its frame owns. Learned in timer slices while the page shows, the rows in view
+-- first (as the list paints them), from what asks no inspection (FrameDefaultsOwn.Side known): bar and text overrides, the bar
+-- mode, the castbar text sizes, and the pushed fields the engine has learned; the open home's rows report their own values as
+-- they paint (Homes.NoteOwn). The rows of a frame that holds nothing of its own (FrameDefaultsOwn.Holds) are not read. Kept
+-- until a saved value changes; nothing runs while the page is closed.
+local DOT_ROWS = 150
+local function OwnHome(ui, home, dots)
+    local Own, ScopeOf, read = M.FrameDefaultsOwn, M.EditorSpecs.ScopeOf, 0
+    for _, part in ipairs(home.parts) do
+        -- A part's rows share one scope (the group editor gives a companion part its group as a whole). Read raw: a part not
+        -- read yet keeps its rows unplaced (UnitEditorSections) unless its frame holds something, and Player's timer bars (shared
+        -- keys only) build none.
+        local rows = rawget(part, "pending") or rawget(part, "settings")
+        local first = rows and rows[1]
+        local scope = first and ScopeOf(ui, first)
+        local holds = scope and dots.holds[scope]
+        if holds == nil and scope then
+            holds = Own.Holds(scope)
+            dots.holds[scope] = holds
+        end
+        if holds then
+            read = read + #part.settings
+            for _, s in ipairs(part.settings) do
+                if not s.editorTwin and Own.Side(s, scope, true) then
+                    local section = Homes.SectionOf(ui.homes, part, s)
+                    if section and section.home == home then
+                        local shown, held = Shown(ui, home, part, s)
+                        if shown or held and TilesCarry(home, section) then return true, read end
+                    end
+                end
+            end
+        end
+    end
+    return false, read
+end
+-- Kept per frame: a scope switch away and back learns nothing again.
+local function OwnDots(ui)
+    local byScope, stamp, rev = ui.ownDotsByScope or {}, Homes.WriteStamp(), M._msuf2MenuDataRevision
+    local dots = byScope[ui.scope]
+    if not dots or stamp and (dots.stamp ~= stamp or dots.rev ~= rev) then
+        if dots and dots.task then dots.task:Cancel() end
+        dots = { scope = ui.scope, stamp = stamp, rev = rev, homes = {}, holds = {}, noted = {}, queue = {}, head = 1 }
+        byScope[ui.scope] = dots
+    end
+    ui.ownDotsByScope, ui.ownDots = byScope, dots
+    return dots
+end
+-- Painted again only when the row shows another home or what is known of it changed. The dot shows while row.ownDotOwn is true,
+-- and stays where it was placed for the same home at the same width (a scope switch shows another frame's entry of it).
+local function PaintDot(row, dots, home, own)
+    row.ownDotOf = dots
+    local was = row.ownDotOwn
+    if row.ownDotHome == home and was == own then return end
+    row.ownDotHome, row.ownDotOwn = home, own
+    if not own then
+        if was then row.ownDot:Hide() end
+        return
+    end
+    local dot = row.ownDot
+    if not (dot and row.ownDotKey == home.key and row.ownDotRoom == row.labelRoom) then
+        dot = dot or M.UnitEditorOverrides.OwnDot(row)
+        row.ownDot, row.ownDotKey, row.ownDotRoom = dot, home.key, row.labelRoom
+        -- After the name, as wide as the label shows it.
+        local label = row._msuf2Label
+        local width, room = label:GetStringWidth() or 0, label:GetWidth() or 0
+        if room > 0 and width > room then width = room end
+        dot:ClearAllPoints()
+        dot:SetPoint("LEFT", label, "LEFT", math.ceil(width) + Space.sm, 0)
+    end
+    if not was then dot:Show() end
+end
+local function LearnDot(ui, dots)
+    dots.task = nil
+    if ui.ownDots ~= dots then return end
+    -- Closed, hidden or on another frame (a plain list has no homes): it waits, and the next paint of its frame's list goes on.
+    if M.activeKey ~= ui.ctx.key or not ui.body:IsVisible() or dots.scope ~= ui.scope or not ui.homes then return end
+    local read = 0
+    while read < DOT_ROWS and dots.queue[dots.head] do
+        local home = dots.queue[dots.head]
+        dots.head = dots.head + 1
+        local own, rows = OwnHome(ui, home, dots)
+        read = read + rows
+        own = own or dots.homes[home] == true
+        dots.homes[home] = own
+        local row = ui.visibleByKey and ui.visibleByKey[home.key]
+        if row and row.homeShown == home then PaintDot(row, dots, home, own) end
+    end
+    if dots.queue[dots.head] then dots.task = M.MenuTimer.After(0, function() LearnDot(ui, dots) end) end
+end
+-- Goes on with the homes queued (a slice that waited while the page was closed or showed another frame).
+local function Resume(ui, dots)
+    if not dots.task and dots.queue[dots.head] then dots.task = M.MenuTimer.After(0, function() LearnDot(ui, dots) end) end
+end
+local function InHome(home, setting)
+    for _, part in ipairs(home.parts) do
+        for _, s in ipairs(rawget(part, "pending") or rawget(part, "settings") or {}) do if s == setting then return true end end
+    end
+    return false
+end
+-- A row of the open home that its frame owns, as it paints (UnitEditorOverrides; a status size, as its tile group paints): its
+-- home's dot, though the slices learned it before the row's pushed field was (they learn what the rows painted before them).
+function Homes.NoteOwn(ui, setting)
+    local dots = ui.ownDots
+    if not dots or dots.scope ~= ui.scope or dots.noted[setting] ~= nil then return end
+    local home = ui.homes.byKey[ui.homeKey or ""]
+    dots.noted[setting] = home and InHome(home, setting) or false
+    if not dots.noted[setting] or dots.homes[home] then return end
+    dots.homes[home] = true
+    local row = ui.visibleByKey and ui.visibleByKey[home.key]
+    if row and row.homeShown == home then PaintDot(row, dots, home, true) end
+end
+-- The list's dots for the frame it lists, checked once per editor refresh as the counts are (a write refreshes the editor); All
+-- frames has none.
+function Homes.CheckOwnDots(ui)
+    if ui.scope == "all frames" then
+        ui.ownDots = nil
+    elseif not (ui.ownDots and ui.ownDots.at == ui.controlRevision and ui.ownDots.scope == ui.scope) then
+        local dots = OwnDots(ui)
+        dots.at = ui.controlRevision
+        Resume(ui, dots)
+    end
+end
+function Homes.PaintOwnDot(ui, row, home)
+    local dots, own = ui.ownDots, nil
+    if dots and home and not home.fold then
+        own = dots.homes[home]
+        if own == nil and not dots.queue[home] then
+            dots.queue[home], dots.queue[#dots.queue + 1] = true, home
+            Resume(ui, dots)
+        end
+    end
+    -- No dot to show or to hide (a scope switch over homes neither frame owns): the row only notes what it shows.
+    if not (own or row.ownDotOwn) then
+        row.ownDotOf, row.ownDotHome, row.ownDotOwn = dots, home, own
+        return
+    end
+    PaintDot(row, dots, home, own)
 end
 -- Whether the preview places the same geometry settings as when the view was built.
 local function SamePreview(ui, built)
@@ -1464,24 +1614,30 @@ end
 -- colors of each (the section's dots set them: SectionDots).
 local function Buckets(ui, home, tab)
     local byId, colorsOf = {}, {}
-    local IsColor, Customized = M.Widgets.IsDetailColor, M.UnitEditorOverrides.Customized
+    local IsColor, Side = M.Widgets.IsDetailColor, M.FrameDefaultsOwn.Side
     local rows = Assigned(ui, home, tab)
     ui.homeRowPart = rows.part
+    local held
     for i, s in ipairs(rows) do
         local section, part = rows.section[i], rows.part[s]
-        if (section.tab == nil or section.tab == tab) and Shown(ui, home, part, s) then
+        local shown, preview
+        if section.tab == nil or section.tab == tab then shown, preview = Shown(ui, home, part, s) end
+        if shown then
             local color = IsColor(s) and not section.status
             local store = color and colorsOf or byId
             local bucket = store[section]
             if not bucket then bucket = {} store[section] = bucket end
             bucket[#bucket + 1] = s
-            -- A color the frame set for itself keeps a thin row for its All frames link (OwnColorRow).
-            if color and (s.barField or s.fontField) and Customized(s, M.EditorSpecs.ScopeOf(ui, s)) then
+            -- A color the frame owns keeps a thin row for its All frames button (OwnColorRow).
+            if color and (s.barField or s.fontField) and Side(s, M.EditorSpecs.ScopeOf(ui, s)) then
                 bucket = byId[section] or {}
                 byId[section], bucket[#bucket + 1] = bucket, s
                 bucket.ownLinks = bucket.ownLinks or {}
                 bucket.ownLinks[#bucket] = true
             end
+        elseif preview and TilesCarry(home, section) then
+            held = held or {}
+            held[#held + 1] = s
         end
     end
     local order, open, parents = {}, Homes.OpenState(ui, home), nil
@@ -1508,7 +1664,7 @@ local function Buckets(ui, home, tab)
             end
         end
     end
-    return order, byId, colorsOf, parents
+    return order, byId, colorsOf, parents, held
 end
 -- The part a row waits for: its own, while that part is off. The part's own switch row never waits for itself.
 local function OffPart(ui, item)
@@ -1596,6 +1752,16 @@ local function SwitchActions(ui, setting)
     local function Paint(holder) holder.RefreshStyleActions() end
     return { custom = { key = "switchActions:" .. setting.key, height = 28, build = Build, onPaint = Paint } }
 end
+-- Whether a section shows its rows: open by design or by the player, or holding the row a reveal is under way to (only a reveal
+-- under way opens it, Place opened it already: one the player closed after it stays closed).
+local function Expanded(ui, section, items, open)
+    if section.open or open[section.id] == true then return true end
+    local reveal = ui.revealSetting
+    for _, item in ipairs(reveal and items or empty) do
+        if item.key == reveal then return true end
+    end
+    return false
+end
 local function SectionEntries(ui, home, section, items, entries, open, dots)
     local parts = ui.homeRowPart
     local index = SwitchOf(section, items, home, parts)
@@ -1614,13 +1780,8 @@ local function SectionEntries(ui, home, section, items, entries, open, dots)
             expanded = true, focusPart = dots.dots.part, dots = dots, decorate = DecorateHead } end
         return
     end
-    local reveal, revealed = ui.revealSetting, false
-    -- Only a reveal under way opens the section (Place opened it already): one the player closed after it stays closed.
-    if reveal then
-        for _, item in ipairs(items) do if item.key == reveal then revealed = true break end end
-    end
-    if revealed and not section.open then open[section.id] = true end
-    local expanded = section.open or open[section.id] == true
+    local expanded = Expanded(ui, section, items, open)
+    if expanded and not section.open then open[section.id] = true end
     local moving = ui.sectionFold
     local head = { heading = section.id, label = section.label, section = true, disclosure = not section.open, expanded = expanded,
         homeSection = section,
@@ -1637,7 +1798,7 @@ local function SectionEntries(ui, home, section, items, entries, open, dots)
     end
     entries[#entries + 1] = head
     if not expanded and not (moving and moving.heading == section.id) then return end
-    if borderSwitch and M.UnitEditorOverrides.Customized(switch, ui.scope) then
+    if borderSwitch and M.FrameDefaultsOwn.Side(switch, ui.scope) then
         entries[#entries + 1] = SwitchActions(ui, switch)
     end
     if section.style and M.EditorTiles then
@@ -1686,12 +1847,15 @@ local function SectionEntries(ui, home, section, items, entries, open, dots)
     for i, entry in ipairs(slice) do entries[first + i - 1] = entry end
 end
 -- The status icons as one tile group, when the tile builder is there (style "icons"); the test switch keeps its section.
-local function StatusTiles(ui, home, order, byId, entries, status)
+-- held: the status settings the preview holds (Buckets), whose own state the group carries.
+local function StatusTiles(ui, home, order, byId, entries, status, held)
     local items = {}
     for _, section in ipairs(order) do
         if section.status then for _, item in ipairs(byId[section] or empty) do items[#items + 1] = item end end
     end
-    if items[1] then entries[#entries + 1] = TileGroup(ui, { id = home.key .. "/icons", style = home.style, statusDots = status }, items) end
+    if items[1] then
+        entries[#entries + 1] = TileGroup(ui, { id = home.key .. "/icons", style = home.style, statusDots = status, held = held }, items)
+    end
 end
 -- The section the actions close: an open Color section, else the first open one; none (no open section listed) puts them last.
 local function ActionsAfter(order, byId)
@@ -1708,7 +1872,7 @@ end
 -- each under its caption. The actions of its parts (links, presets) are one quiet row at the end of its Color section, never a
 -- button row on top; their colors are the dots on the headings (SectionDots).
 local function Build(ui, home, cache, tab)
-    local order, byId, colorsOf, parents = Buckets(ui, home, tab)
+    local order, byId, colorsOf, parents, held = Buckets(ui, home, tab)
     local entries, open, caption, tail = {}, cache.openDetails, nil, nil
     local other = home.key == "Dispel" and "Borders and highlights" or home.key == "Borders and highlights" and "Dispel"
     local jump = other and BorderTarget(ui, ui.homes.byKey[other])
@@ -1721,9 +1885,9 @@ local function Build(ui, home, cache, tab)
     if stripped then entries[1] = TabStrip(ui, home) end
     local parts = tab and tab.parts or home.parts
     local palettes = {}
+    local tiles = home.style and M.EditorTiles
     local actions, notes, tone, reserve = CollectActions(ui, parts, home.key, palettes)
     -- A switch can add an off note on the next paint. Keep its slot and strip position even while the part is on.
-    local tiles = home.style and M.EditorTiles
     local group = ui.mod.id == "groupframes"
     local strip
     if actions[1] or notes or reserve or home.count == "status" then
@@ -1744,7 +1908,7 @@ local function Build(ui, home, cache, tab)
     end
     local dots, shown, status = SectionDots(ui, home, order, byId, colorsOf, palettes, after or nil)
     if tiles then
-        StatusTiles(ui, home, order, byId, entries, status)
+        StatusTiles(ui, home, order, byId, entries, status, held)
         if strip then entries[#entries + 1], strip = strip, nil end
     end
     for _, section in ipairs(order) do
@@ -1778,7 +1942,10 @@ local function Build(ui, home, cache, tab)
             local head = entries[size + 1]
             if head and head.homeSection == section then
                 head.foldParent = foldParent
-                if head.expanded then tail = #entries end
+                if head.expanded then
+                    if home.step then M.FrameDefaultsSteps.Own(ui, home, section, entries) end
+                    tail = #entries
+                end
             end
             if section == after then entries[#entries + 1], strip = strip, nil end
         end
@@ -1872,6 +2039,11 @@ function Homes.ViewEntries(ui, home, cache, view, tab)
             write = ui.homeWrite, tiles = M.EditorTiles, dots = shown }
     end
     return entries
+end
+-- The open view lists its rows anew on the next paint, also with no saved setting written (FrameDefaultsSteps learned the own frames
+-- its sections show).
+function Homes.Relist(ui)
+    if ui.currentRows then ui.currentRows.homeBuilt = nil end
 end
 -- The view a home shows: its key and the open tab. A new view lists the rows anew.
 -- The rows on show: a frame switch with the same home open builds that frame's rows.

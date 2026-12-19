@@ -150,6 +150,7 @@ function HEALTH_COLOR.Options()
     end
     if mode == "gradient" and g and g.enableHealthGradient == false then mode = "class" end
     HEALTH_COLOR.options[1].text = M.Format("Same as All frames (%s)", M.Tr(labels[mode] or labels.dark))
+    HEALTH_COLOR.options[1].shown = labels[mode] or labels.dark
     return HEALTH_COLOR.options
 end
 local function HealthColorRow(ctx, unit, width)
@@ -197,7 +198,7 @@ local function TextureRow(env, item)
             if not shared or shared == "" then shared = foreground end
         end
         if type(shared) ~= "string" or shared == "" then shared = "Blizzard" end
-        return { value = "", text = M.Format("Same as All frames (%s)", shared) }
+        return { value = "", text = M.Format("Same as All frames (%s)", shared), shown = shared }
     end
     local function Choices() return M.StatusBarTextureItems(DefaultChoice().text) end
     local row = { "dropdown", field, "", { title, Choices, env.width },

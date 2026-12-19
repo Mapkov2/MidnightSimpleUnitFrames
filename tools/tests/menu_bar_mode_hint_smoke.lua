@@ -56,6 +56,43 @@ local function Check(control)
 end
 settle()
 Check(Page)
+-- The page's Bar mode row counts the frames that keep a mode of their own (FrameDefaultsOwn); its note leads to All frames'
+-- Bar mode row, where their chips are.
+do
+    local scopes, own = {}, M.FrameDefaultsOwn.Frames(M.AdvancedColorsParts.BAR_MODE_SETTING)
+    for _, frame in ipairs(own) do scopes[frame.scope] = true end
+    assert(scopes.player and scopes.target and not scopes.pet, "Player and Target do not keep their own modes, or Pet does")
+    local note
+    for _, child in ipairs({ Page():GetChildren() }) do if child.caption then note = child end end
+    assert(note and note:IsShown() and note.caption:GetText() == M.Format("%d frames keep their own mode ›", #own),
+        "the Bar mode row does not count the own modes")
+    note:Click("LeftButton")
+    settle()
+    local editor = assert(M.activeKey == "frame_defaults" and M.cache.frame_defaults.editorUI, "the own modes note does not open All frames")
+    editor.body:SetSize(1250, 540)
+    editor.inspectorPanel:SetSize(380, 470)
+    editor:Layout()
+    settle()
+    local widget = (editor.unitEditorWidgets or {})["menu2.opt.colors.advanced.appearance.bar.mode"]
+    assert(widget and widget:IsVisible(), "the own modes note does not lead to All frames' Bar mode row")
+    local key, named = M.FrameDefaultsOwn.Key(M.AdvancedColorsParts.BAR_MODE_SETTING), {}
+    for _, entry in ipairs(editor.entries) do
+        local name = entry.custom and entry.custom.key
+        local block = name and name:find("^ownframes:") and editor.currentRows.widgets[name]
+        for _, s in ipairs(block and block.same.list or {}) do
+            if M.FrameDefaultsOwn.Key(s) == key then
+                for _, chip in ipairs(block.chips) do named[chip.scope] = chip:IsShown() or nil end
+            end
+        end
+    end
+    assert(named.player and named.target and not named.pet, "All frames' Bar mode section does not name the frames with own modes")
+    local db = M.EnsureDB()
+    db.player.healthColorMode, db.target.healthColorMode, db.gf_party.gfBarMode = nil, nil, nil
+    M.Refresh()
+    assert(M.SelectPage("opt_colors"))
+    settle()
+    assert(not note:IsShown(), "the note stays without own modes")
+end
 local ui = Rows.Open(mw, "all frames", "Health")
 Check(function() return assert(ui.unitEditorWidgets["menu2.opt.colors.advanced.appearance.bar.mode"]) end)
 print("menu_bar_mode_hint_smoke " .. client .. ": pass")

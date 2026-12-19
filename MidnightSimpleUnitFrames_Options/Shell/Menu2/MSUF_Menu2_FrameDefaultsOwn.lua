@@ -4,16 +4,26 @@
 --   Own.Value(field)               the All frames value of a pushed field: the saved one, else what most frames use
 --   Own.Frames(setting)            the own frames of an All frames row, { { scope = "player", own = 2, total = 10 }, ... },
 --                                  scopes as the unit editor ("player") and the group editor ("party") name them
---   Own.StepCount(settings)        the distinct own frames of the rows; nil while one is not known yet (they are then warmed)
+--   Own.Known(setting)             the row's own frames as Frames lists them once learned, nil while not (never computes)
+--   Own.StepCount(settings)        the distinct own frames of the rows; nil while one is not learned yet
 --   Own.Warm(settings, done)       learns the rows in timer slices while All frames is open; done() after the last one
+--   Own.Busy()                     whether slices are still queued
 --   Own.Stop()                     drops the slices still queued
+--   Own.Key(setting)               what a row's own frames are kept under: one per field or real global, nil for any other row
 --   Own.Release(settings, scope)   the rows' own values of one frame (nil: of every frame) back to All frames, one undo step
 --   Own.Owns(field, path)          whether the slot at a saved path of a pushed field is own (a frame page's "Custom")
 --   Own.Global(savedKey)           { kind, unit field, group field } of a real global a frame can own (UnitEditorOverrides, or
 --                                  its own value / use: the bar mode, the castbar text sizes)
 --   Own.GlobalWrite(key, invoke)   the write scope of such a row: frames that hold the old value without owning it follow
 --   Own.Follow(key)                that step alone, for a setter that runs it itself (the bar mode)
--- Owned by FrameDefaults: Own.Prepare(field) (the slots a write keeps), Own.Counts(field), Own.Wrote(setting).
+--   Own.Of(setting, scope)         a frame page's row against All frames: { pushed = field }, { kind = "bar"/"font", field },
+--                                  { map, field } (bar mode, castbar text size); nil without an All frames counterpart
+--   Own.Side(setting, scope, known) true while that frame owns the row's value, false while it follows, nil without a
+--                                  counterpart; known: never inspects (a pushed field not learned yet is nil)
+--   Own.Holds(scope)               whether that frame owns a value from what asks no inspection: a bar or text value, its bar
+--                                  mode, a castbar text size, a learned pushed field (false: Side known is never true on its rows)
+--   Own.Back(settings, scope)      the rows that frame owns follow All frames again, one undo step
+-- Owned by FrameDefaults: Own.Prepare(field) (the slots a write keeps), Own.Wrote(setting).
 local _, MSUF = ...
 local M = MSUF.MSUF2
 local Own = {}
@@ -64,10 +74,25 @@ local function BarMode(frame, field)
     if group then return GROUP_MODES[raw] end
     return UNIT_MODES[raw:lower()]
 end
+-- A group naming Dark or One color paints its own color of that mode where it keeps one (Group_Config ApplyFixedBarColor): the same
+-- mode in another color is own.
+local FIXED = { dark = { "gfDark", "darkBar" }, unified = { "gfUnified", "unifiedBar", R = 0.10, G = 0.60, B = 0.90 } }
+local function OwnFixedColor(conf, mode)
+    local fixed = FIXED[mode]
+    if not fixed then return false end
+    local cache, general = MSUF.UF.Config.GetSettingsCache() or EMPTY, M.EnsureDB().general or EMPTY
+    local gray = tonumber(general.darkBarGray or general.darkBgBrightness) or 0.07
+    for channel in ("RGB"):gmatch(".") do
+        local own, key = tonumber(conf[fixed[1] .. channel]), fixed[2] .. channel
+        if own and own ~= (tonumber(cache[key] or general[key]) or fixed[channel] or gray) then return true end
+    end
+    return false
+end
 local function BarModeValue(frame, field)
     local mode = BarMode(frame, field)
     if not mode then return end
-    return mode == M.AdvancedColorsParts.BAR_MODE.get() and "same" or "own"
+    if mode ~= M.AdvancedColorsParts.BAR_MODE.get() then return "own" end
+    return frame:find("^gf_") and OwnFixedColor(M.EnsureDB()[frame], mode) and "own" or "same"
 end
 local function BarModeUse(frame, field)
     local conf = M.EnsureDB()[frame]
@@ -169,9 +194,8 @@ local function ComputeField(field)
         end
         frame.paths, frame.counts, frame.order = nil, nil, nil
         if frame.own > 0 then owned[#owned + 1] = frame end
-        byScope[frame.scope] = frame
     end
-    return { value = value, own = own, owned = owned, counts = byScope }
+    return { value = value, own = own, owned = owned }
 end
 
 -- A real global: the frames that own another value (FrameValue), by unit scope or group name.
@@ -201,6 +225,8 @@ end
 -- step drop only what they wrote; anything else (a write elsewhere, Undo, Redo, a profile switch, a reset) drops it all.
 local cache, stamp, revision, profile = {}, nil, nil, nil
 local wrote, wroteTop, WIPE = nil, nil, {}
+-- Bumped whenever an entry is dropped or learned: a step's count is read again only then.
+local generation = 0
 local function Top()
     local undo = M.historyUndo
     return undo and undo[#undo] or false
@@ -218,7 +244,7 @@ local function Valid()
     else
         for key in pairs(cache) do cache[key] = nil end
     end
-    wrote, wroteTop = nil, nil
+    wrote, wroteTop, generation = nil, nil, generation + 1
     stamp, revision, profile = now, rev, db
     return true
 end
@@ -227,7 +253,7 @@ local function Entry(key, fresh)
     local entry = cache[key]
     if not entry then
         entry = Compute(key)
-        cache[key] = entry
+        cache[key], generation = entry, generation + 1
     end
     return entry
 end
@@ -262,7 +288,6 @@ end
 function Own.Prepare(field)
     return Kept(field, function() return ComputeField(field).own end)
 end
-function Own.Counts(field) return ComputeField(field).counts end
 function Own.Value(field)
     local general = M.EnsureDB().general
     local saved = general.frameDefaults and general.frameDefaults[field.id]
@@ -274,6 +299,13 @@ function Own.Frames(setting)
     return key and Entry(key).owned or EMPTY
 end
 function Own.Owns(field, path) return Entry(field).own[path] == true end
+function Own.Known(setting)
+    local key = KeyOf(setting)
+    if not key then return EMPTY end
+    local entry = Valid() and cache[key]
+    return entry and entry.owned or nil
+end
+Own.Key = KeyOf
 
 -- Before a write of a real global: the frames that hold its old value without owning it follow the new one.
 function Own.Follow(key)
@@ -327,6 +359,94 @@ function Own.Release(settings, scope)
     end)
 end
 
+------------------------------------------------------------------ frame pages
+-- scope: the row's, as the editors name it ("player", "gf_party"). The answers are shared tables: asking allocates nothing. known:
+-- a row whose pushed field is not mapped yet stays nil while the engine has learned nothing (the list dots ask so), and a status
+-- row waits for the status catalog.
+local CAST = { SpellNameFontSize = "general.castbarSpellNameFontSize", TimeFontSize = "general.castbarTimeFontSize" }
+local styleOf, valuedOf, pushedOf = { bar = {}, font = {} }, {}, setmetatable({}, { __mode = "k" })
+local function Valued(scope)
+    local list = valuedOf[scope]
+    if not list then
+        local mode = GLOBALS["general.barMode"]
+        local field = mode[scope:find("^gf_") and 3 or 2]
+        list = { [scope .. "." .. field] = { map = mode, field = field } }
+        local prefix = M.UnitPage.CastbarSpecKit.prefix[scope]
+        for suffix, key in pairs(prefix and CAST or EMPTY) do list["general." .. prefix .. suffix] = { map = GLOBALS[key], field = suffix } end
+        valuedOf[scope] = list
+    end
+    return list
+end
+function Own.Of(setting, scope, known)
+    M.FrameDefaults.Declare()
+    local style = setting.barField or setting.fontField
+    if style then
+        if style == "bossTargetHighlightEnabled" or style == "aggroMode" then return nil end
+        local list = styleOf[setting.barField and "bar" or "font"]
+        local of = list[style]
+        if not of then
+            of = { kind = setting.barField and "bar" or "font", field = style }
+            list[style] = of
+        end
+        return of
+    end
+    local valued = Valued(scope)[setting.savedKey or false]
+    if valued then return valued end
+    local of = pushedOf[setting]
+    if of == nil then
+        if known and next(cache) == nil then return nil end
+        local field, waits = M.FrameDefaults.FieldOf(setting, known)
+        if waits then return nil end
+        of = field and (pushedOf[field] or { pushed = field }) or false
+        if field then pushedOf[field] = of end
+        pushedOf[setting] = of
+    end
+    return of or nil
+end
+function Own.Side(setting, scope, known)
+    local of = Own.Of(setting, scope, known)
+    if not of then return nil end
+    if of.map then return of.map.value(scope, of.field) == "own" end
+    if not of.pushed then return M.UnitEditorOverrides.FrameValue(scope, of.kind, of.field) == "own" end
+    local entry = not known and Entry(of.pushed) or Valid() and cache[of.pushed]
+    if entry then return entry.own[setting.savedKey] == true end
+end
+function Own.Holds(scope)
+    if M.UnitEditorOverrides.OwnsAny(scope) then return true end
+    for _, of in pairs(Valued(scope)) do
+        if of.map.value(scope, of.field) == "own" then return true end
+    end
+    if not Valid() then return false end
+    local frame = scope:match("^gf_(.+)") or scope
+    for key, entry in pairs(cache) do
+        for _, owner in ipairs(type(key) ~= "string" and entry.owned or EMPTY) do
+            if owner.scope == frame then return true end
+        end
+    end
+    return false
+end
+function Own.Back(settings, scope)
+    if M.BlockCombatAction() then return false end
+    local work, font = {}, false
+    for _, setting in ipairs(settings) do
+        if Own.Side(setting, scope) then
+            work[#work + 1] = setting
+            font = font or Own.Of(setting, scope).kind == "font"
+        end
+    end
+    if not work[1] then return false end
+    -- A font override's step keeps that frame's text settings (UnitEditorOverrides: as its Use All frames did).
+    M.RunWithHistory(M.Tr("Use All frames"), "framedefaults:back:" .. scope, function()
+        for _, setting in ipairs(work) do
+            local of = Own.Of(setting, scope)
+            if of.pushed then M.FrameDefaults.Project(of.pushed, Own.Value(of.pushed), true, setting.savedKey)
+            elseif of.map then of.map.use(scope, of.field)
+            else M.UnitEditorOverrides.UseAllFrames(scope, of.kind, of.field) end
+        end
+    end, font and scope or nil)
+    return true
+end
+
 ------------------------------------------------------------------ slices
 -- After the page opens, one slice per frame while All frames stays the open page; nothing runs or waits while it is closed.
 local SLICE = 10
@@ -346,7 +466,7 @@ local function Slice()
             local key = queue[head]
             head = head + 1
             if not cache[key] then
-                cache[key] = Compute(key)
+                cache[key], generation = Compute(key), generation + 1
                 budget = budget - (type(key) == "string" and 0.2 or 1)
             end
         end
@@ -370,20 +490,24 @@ function Own.Warm(settings, done)
     onDone = done or onDone
     if not task then task = M.MenuTimer.After(0, Slice) end
 end
+function Own.Busy() return task ~= nil and task.active == true end
+-- A list row asks on every paint: the count is kept per list until an entry is dropped or learned.
+local counted, countedAt = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
 function Own.StepCount(settings)
     if not Valid() then return nil end
-    local seen, count, missing = {}, 0, nil
+    if countedAt[settings] == generation then return counted[settings] end
+    local seen, count = {}, 0
     for _, setting in ipairs(settings) do
         local key = KeyOf(setting)
         local entry = key and cache[key]
-        if key and not entry then missing = true end
+        if key and not entry then
+            count = nil
+            break
+        end
         for _, frame in ipairs(entry and entry.owned or EMPTY) do
             if not seen[frame.scope] then seen[frame.scope], count = true, count + 1 end
         end
     end
-    if missing then
-        Own.Warm(settings)
-        return nil
-    end
+    counted[settings], countedAt[settings] = count, generation
     return count
 end

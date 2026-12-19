@@ -393,18 +393,7 @@ function Sample:RequestRefresh()
     if queued and queued.active or not self.host:IsVisible() or self.ui.scope ~= "all frames" then return end
     self.paintTask = M.MenuTimer.After(0, self.paintPending)
 end
-local function SharedHint(part)
-    if part == "Portrait" then
-        return M.Format("Shared preview. Use %s to replace individual portrait settings.", M.Tr("Apply to all…"))
-    end
-    return M.Tr("Shared preview. Individual frames can differ. Click a part to edit it.")
-end
-
 function Sample:ShowPart(part)
-    if self.modeHint and (part == "Portrait") ~= (self.part == "Portrait") then
-        self.modeHintText:SetText(SharedHint(part))
-        self.modeHint:SetHeight(math.max(24, self.modeHintText:GetStringHeight() + 10))
-    end
     local detail, wasDetail = M.GlobalPage.IsEditorCastbarPart(part), self.hasDetail
     local timerDetail, wasTimerDetail = part == "GCD bar", self.isTimerDetail
     local statusChanged = (self.part == "Status icons") ~= (part == "Status icons")
@@ -495,7 +484,7 @@ function Sample.Attach(parent, ui)
     hint:SetBackdropColor(bg[1], bg[2], bg[3], 0.78)
     hint:SetBackdropBorderColor(br[1], br[2], br[3], 0.55)
     local hintText = M.Theme.Font(hint, "GameFontHighlightSmall",
-        SharedHint(),
+        M.Tr("Shared preview. Individual frames can differ. Click a part to edit it."),
         M.Theme.colors.muted, "body")
     hintText:SetPoint("LEFT", hint, "LEFT", 10, 0)
     hintText:SetPoint("RIGHT", hint, "RIGHT", -10, 0)

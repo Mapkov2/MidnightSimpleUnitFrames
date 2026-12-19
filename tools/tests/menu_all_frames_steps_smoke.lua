@@ -40,8 +40,10 @@ ui.body:SetSize(1250, 540)
 ui.inspectorPanel:SetSize(380, 470)
 ui.listScroll:SetHeight(2000)
 ui:Layout()
-mw:RunTimers()
 for _, part in ipairs(statusParts) do assert(rawget(part, "settings") == nil, "opening All frames read " .. part.key) end
+-- The timers learn the steps' own values (FrameDefaultsSteps.Warm): that pass, after the open, reads the status catalog for the
+-- Status icons count.
+mw:RunTimers()
 assert(ui.homes and ui.homes == adapter.Homes(ALL), "All frames lists no steps")
 assert(#ui.homes == #STEPS, "All frames lists " .. #ui.homes .. " steps")
 for index, key in ipairs(STEPS) do
@@ -391,24 +393,34 @@ do
 end
 ui:Paint()
 for _, key in ipairs(STEPS) do
+    -- The step's symbol is the list's frame of that step (PartSymbols.PaintListRow), on its row at the row's left.
     local row, drawn = ListRow(key), 0
-    for _, piece in ipairs(row._msuf2SymbolPieces or {}) do
+    local holder = row.symbolHolder
+    assert(holder and holder:IsShown() and holder:GetParent() == row and select(2, holder:GetPoint(1)) == row,
+        key .. ": its symbol is not on its row")
+    for _, piece in ipairs(holder._msuf2SymbolPieces or {}) do
         if piece:IsShown() then
             drawn = drawn + 1
             local _, relative, relativePoint, x = piece:GetPoint(1)
-            assert(relative == row and relativePoint == "LEFT" and x > 28 and x < 62, key .. ": a piece of its symbol is out of place")
+            assert(relative == holder and relativePoint == "LEFT" and x > 28 and x < 62, key .. ": a piece of its symbol is out of place")
         end
     end
-    local text = row._msuf2SymbolText
+    local text = holder._msuf2SymbolText
     local written = text and text:IsShown() and (text:GetText() or "") ~= "" or false
-    assert(row._msuf2Symbol == key and (drawn > 0) ~= written, key .. ": its row shows no symbol")
-    -- A pooled row that shows no step drops the symbol and gives its name the room back; the step brings both back.
-    local label, room = row._msuf2Label, row.labelRoom
-    Steps.PaintRow(row, nil, label)
-    for _, piece in ipairs(row._msuf2SymbolPieces or {}) do assert(not piece:IsShown(), key .. ": a row without a step keeps a symbol") end
-    assert(not (text and text:IsShown()) and label:GetWidth() == room, key .. ": a row without a step keeps the symbol's place")
-    Steps.PaintRow(row, ui.homes.byKey[key], label)
-    assert(row._msuf2Symbol == key and label:GetWidth() == room - 60, key .. ": the step did not come back on its row")
+    assert(row._msuf2Symbol == key and holder._msuf2Symbol == key and (drawn > 0) ~= written, key .. ": its row shows no symbol")
+    -- A pooled row that shows no step drops the symbol and gives its name the room back; the step brings both back. The list paints
+    -- a row's home and then its symbol (EditorShellPanels' PaintListRow).
+    local label, room, hit = row._msuf2Label, row.labelRoom, row.hit
+    local function Paint(entry)
+        Homes.PaintListRow(ui, row, entry)
+        Symbols.PaintListRow(ui, row, entry)
+    end
+    Paint({ part = hit.part })
+    assert(row.symbolHolder == nil and row._msuf2Symbol == nil and not holder:IsShown(), key .. ": a row without a step keeps a symbol")
+    assert(label:GetWidth() == room, key .. ": a row without a step keeps the symbol's place")
+    Paint(hit)
+    assert(row.symbolHolder == holder and holder:IsShown() and row._msuf2Symbol == key and label:GetWidth() == room - 60,
+        key .. ": the step did not come back on its row")
 end
 
 ------------------------------------------------------------------ the sections drawn as tiles (PLAN-B section 1)
@@ -536,12 +548,14 @@ db.general.frameDefaults = { portraitMode = true, portraitRender = "CLASS" }
 Marked("CLASS", "a class portrait")
 db.general.frameDefaults = { portraitMode = true, portraitRender = "WHATEVER" }
 Marked("2D", "an unknown portrait type")
--- Frames that differ: the tile is the shared value, the line under the tiles names the frames that differ.
+-- Frames that differ: the tile is the shared value, the section's own chips name the frames that differ (no line under the tiles).
 db.general.frameDefaults, db.target.portraitMode = { portraitMode = true, portraitRender = "3D" }, "OFF"
 Marked("3D", "a 3D portrait that Target hides")
 local note = tiles:GetParent().needsLine
-assert(note and Seen(note) and note.needs:find("Still off for", 1, true) and note.needs:find("Target", 1, true),
-    "the portrait tiles do not name the frames that differ")
+assert(not (note and Seen(note)), "the portrait tiles keep a line under them")
+local own, named = ui.currentRows.widgets["ownframes:Portrait//Picture"], {}
+for _, chip in ipairs(own and own.chips or {}) do if Seen(chip) then named[chip.scope] = true end end
+assert(own and Seen(own) and named.target, "the portrait's own chips do not name Target, which hides its portrait")
 -- Each tile writes both saved settings in one undo step.
 db.general.frameDefaults, db.target.portraitMode = { portraitMode = false, portraitRender = "2D" }, savedTarget
 Refresh()

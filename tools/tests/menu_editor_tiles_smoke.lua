@@ -94,8 +94,11 @@ local function AssertFits(list, width, where)
 end
 local function Geometry(holder, width, where)
     local placed = {}
+    -- The All frames button of an own group stands on the section's heading line above it (EditorTiles OwnTiles), not in the group.
     for _, child in ipairs({ holder:GetChildren() }) do
-        if child:IsShown() and child:GetNumPoints() > 0 and select(2, child:GetPoint(1)) == holder then placed[#placed + 1] = Rect(child, holder) end
+        if child:IsShown() and child:GetNumPoints() > 0 and select(2, child:GetPoint(1)) == holder and child ~= holder.ownBack then
+            placed[#placed + 1] = Rect(child, holder)
+        end
     end
     AssertFits(placed, width, where)
     for _, widget in pairs(holder.widgets) do
@@ -263,24 +266,25 @@ local function Color(scope)
         assert(Lower(tile._msuf2Value) == key and tile.sample.low:IsShown() and tile.sample.high:IsShown(), scope .. ": " .. key)
     end
     if grouped then
-        local link, localMode, samples = nil, nil, 0
+        -- The mode that follows All frames has no tile: the group's All frames button takes it back (FrameDefaultsOwn.Back).
         for _, tile in ipairs(widget.buttons) do
-            if tile._msuf2Value == "GLOBAL" then link = tile
-            else
-                assert(tile.sample and not tile._msuf2IsLink, scope .. ": missing mode sample")
-                samples = samples + 1
-                localMode = localMode or tile
-            end
+            assert(Lower(tile._msuf2Value) ~= "global" and tile.sample, scope .. ": missing mode sample")
         end
-        assert(link and link._msuf2IsLink and not link.sample and samples >= 4, scope .. ": expected an inheritance link and mode tiles")
-        if link._msuf2LinkOn then
+        if Lower(Access(ui, mode).get()) == "global" then
+            -- Following, the tile of the mode All frames uses is lit and the group shows no All frames button.
+            local inherited, localMode = Lower(core.UF.Config.GetSettingsCache().barMode), nil
+            for _, tile in ipairs(widget.buttons) do
+                local lit = Lower(tile._msuf2Value) == inherited
+                assert((tile._msuf2Active == true) == lit, scope .. ": the lit tile is not the All frames mode")
+                localMode = localMode or not lit and tile or nil
+            end
+            assert(not (holder.ownBack and holder.ownBack:IsShown()), scope .. ": a mode that follows shows the All frames button")
             localMode:Click("LeftButton")
             mw:RunTimers()
             holder:RefreshEditorRow()
-            -- The Health bar picture marks a local choice with a reset link. Its edge disappears on inheritance.
-            assert(not link._msuf2LinkOn and link.edge:IsShown() and link._msuf2Label:GetText() == "↺ All frames")
-            Same(ui, holder, function() link:Click("LeftButton") end, mode, scope .. " inherit", "GLOBAL")
-            assert(link._msuf2LinkOn and not link.edge:IsShown() and link._msuf2Label:GetText() == "Same as All frames")
+            assert(holder.ownBack:IsShown() and holder.ownDot:IsShown(), scope .. ": an own mode shows no All frames button")
+            Same(ui, holder, function() holder.ownBack:Click("LeftButton") end, mode, scope .. " inherit", "GLOBAL")
+            assert(not holder.ownBack:IsShown() and not holder.ownDot:IsShown(), scope .. ": the All frames button stayed")
             Restore(holder)
             Restore(holder)
         end
@@ -305,11 +309,8 @@ local function Color(scope)
         if Lower(value) ~= Lower(Access(ui, mode).get()) then
             local where = client .. " " .. scope .. " color " .. tostring(value)
             Same(ui, holder, function() tile:Click("LeftButton") end, mode, where, value)
-            if tile._msuf2IsLink then assert(tile._msuf2LinkOn, where .. ": inheritance is not selected")
-            else assert(tile._msuf2Active, where .. ": the tile does not show the saved mode") end
-            local effective = Lower(value)
-            if effective == "global" then effective = core.UF.Config.GetSettingsCache().barMode end
-            if unifiedRow then assert(unifiedRow.frame:IsShown() == (effective == "unified"), where .. ": Pick color does not follow the mode") end
+            assert(tile._msuf2Active, where .. ": the tile does not show the saved mode")
+            if unifiedRow then assert(unifiedRow.frame:IsShown() == (Lower(value) == "unified"), where .. ": Pick color does not follow the mode") end
             Restore(holder)
         end
     end
