@@ -383,7 +383,8 @@ end
 
 local function SetSwitchLabel(button, value)
     button._current = value
-    M.Theme.SetTranslatedText(button._msuf2Label, Tr(value and "Disable" or "Enable"))
+    M.Theme.SetTranslatedText(button._msuf2Label, Tr(value and "On" or "Off"))
+    if button.SetActive then button:SetActive(value == true) end
 end
 
 local paintedSwitches = {}

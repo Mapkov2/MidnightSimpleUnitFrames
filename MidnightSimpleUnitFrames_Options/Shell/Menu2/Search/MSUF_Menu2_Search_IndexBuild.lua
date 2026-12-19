@@ -1392,6 +1392,14 @@ local function RankSearchRecord(rec, context, currentPageKey, namedPageKey, fuzz
         if currentPageKey and recKey == currentPageKey then score = score + 120 end
         if namedPageKey and recKey == namedPageKey then score = score + 150 end
         if kind == "slider" or kind == "dropdown" or kind == "toggle" then score = score + 25 end
+        -- Demote internal accordion expand/collapse toggles below real settings.
+        if kind == "toggle" and (
+            (sourceLabelNorm and sourceLabelNorm:sub(-8) == " section")
+            or (labelNorm and labelNorm:sub(-8) == " section")
+            or (rec.hintNorm and rec.hintNorm:find("expands or collapses", 1, true))
+        ) then
+            score = score - 600
+        end
         -- A record whose exact name was typed (a section, an FAQ question) keeps up with
         -- the controls this boost lifts, however few clauses its words left.
         if controlQuestion and (labelNorm == normalized
@@ -1621,7 +1629,22 @@ function SearchIndexBuild.MergeWordResults(curated, query, context)
         if target ~= false then Add(target and ScopedQueryResult(rec, target) or rec) end
     end
     for i = 1, #curated do Add(curated[i]) end
-    return SearchIndexBuild.AddSectionRow(SearchIndexBuild.Collect(ordered))
+    local controls = {}
+    for i = 1, #ordered do
+        local rec = ordered[i]
+        if rec.kind ~= "section" and rec.kind ~= "page" and rec.kind ~= "faq" and rec.labelNorm and rec.labelNorm ~= "" then
+            controls[(rec.key or "") .. "\031" .. rec.labelNorm] = true
+        end
+    end
+    local deduped = {}
+    for i = 1, #ordered do
+        local rec = ordered[i]
+        if not (rec.kind == "section" and not rec.sectionMembers
+            and controls[(rec.key or "") .. "\031" .. (rec.labelNorm or "")]) then
+            deduped[#deduped + 1] = rec
+        end
+    end
+    return SearchIndexBuild.AddSectionRow(SearchIndexBuild.Collect(deduped))
 end
 
 function SearchPages(query, job, deadline)

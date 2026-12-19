@@ -39,7 +39,7 @@ local STOP = Set("a an the my me i im my mine you your how do does did can could
 local INTENT = Set("show hide turn off on enable disable toggle remove stop see visible hidden shown showing hiding " ..
     "appear disappear switch display", true)
 local WEAK = Set("show hide turn off on enable disable toggle use display remove add see visible frame frames ui uf bar " ..
-    "bars icon icons text size color colour number", 0.5)
+    "bars icon icons text size color colour number auto automatic", 0.5)
 
 -- Areas with their own module or window: a row outside the area the query names ranks below every row in it
 -- ("CDM round up" is no aura timer question), however well it matches the other words.
