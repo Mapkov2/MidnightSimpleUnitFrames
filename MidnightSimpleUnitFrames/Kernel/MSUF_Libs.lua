@@ -453,6 +453,8 @@ local FALLBACK_STATUSBAR_TEXTURES = {
     { key = "Flat",          path = "Interface\\Buttons\\WHITE8x8" },
     { key = "RaidHP",        path = "Interface\\RaidFrame\\Raid-Bar-Hp-Fill" },
     { key = "RaidPower",     path = "Interface\\RaidFrame\\Raid-Bar-Resource-Fill" },
+    { key = "Blizzard Absorb",      path = "Interface\\RaidFrame\\Shield-Fill" },
+    { key = "Blizzard Heal Absorb", path = "Interface\\RaidFrame\\Absorb-Fill" },
     { key = "Skills",        path = "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar" },
     { key = "Outline",       path = "Interface\\Tooltips\\UI-Tooltip-Background" },
     { key = "TooltipBorder", path = "Interface\\Tooltips\\UI-Tooltip-Border" },

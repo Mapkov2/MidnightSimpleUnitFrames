@@ -1069,6 +1069,11 @@ local function MaskStatusBarFill(f, bar, group, anchor)
   if tex then
     if group then MaskGroupTexture(f, tex, anchor or bar) else MaskTexture(f, tex, anchor or bar) end
   end
+  -- A layer drawn over the fill (the absorb bar's shield stripes) shares its shape.
+  local overlay = bar._msufFillOverlay
+  if overlay then
+    if group then MaskGroupTexture(f, overlay, anchor or bar) else MaskTexture(f, overlay, anchor or bar) end
+  end
 end
 
 local function MaskLossTrailPool(f, trail, group, anchor)

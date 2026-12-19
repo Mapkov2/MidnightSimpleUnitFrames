@@ -181,6 +181,31 @@ local function SetTextureCached(bar, texture)
   end
 end
 
+-- Blizzard draws its shield as Shield-Fill under a tiled stripe layer
+-- (Blizzard_NamePlateUnitFrame.lua). The layer covers the fill's own rect, so
+-- it never reads the absorb value; the alpha writers fade it with the fill.
+local SHIELD_FILL = "Interface\\RaidFrame\\Shield-Fill"
+
+local function CreateShieldStripes(bar)
+  local stripes = bar:CreateTexture(nil, "OVERLAY")
+  stripes:SetTexture("Interface\\RaidFrame\\Shield-Overlay", "REPEAT", "REPEAT")
+  stripes:SetHorizTile(true)
+  stripes:SetVertTile(true)
+  stripes:Hide()
+  bar._msufFillOverlay = stripes
+end
+
+local function ApplyShieldStripes(bar)
+  local stripes = bar and bar._msufFillOverlay
+  if not stripes then return end
+  local shown = bar._msufTexture == SHIELD_FILL
+  if shown then
+    stripes:ClearAllPoints()
+    stripes:SetAllPoints(bar:GetStatusBarTexture())
+  end
+  stripes:SetShown(shown)
+end
+
 local function SetColorCached(bar, r, g, b, a)
   r, g, b, a = r or 1, g or 1, b or 1, a or 1
   if not bar then return end
@@ -423,6 +448,8 @@ local function EnsureBar(frame, key, levelOffset)
       bar._msufFrameLevel = level
     end
   end
+  -- Created with the bar so the rounded/slanted mask pass finds it.
+  if key == "absorbBar" then CreateShieldStripes(bar) end
   bar:Hide()
   frame[key] = bar
   return bar
@@ -1101,6 +1128,7 @@ function Prediction.Apply(frame, spec)
     "absorbTexture", "absorbR", "absorbG", "absorbB", "absorbA",
     VisibleFollowBar(cfg, frame.incomingHealBar),
     frame._msufPredictionAbsorbHeight, frame._msufPredictionAbsorbOffsetY)
+  ApplyShieldStripes(frame.absorbBar)
   if cfg.absorb == true and (cfg.overAbsorbOverlay == true or cfg.fullHealthAbsorbStripe == true) then
     PositionOverAbsorbGlow(frame, frame._msufPredictionHpReverse == true)
   else

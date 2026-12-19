@@ -100,6 +100,9 @@ Media.BUILTIN_BAR_TEXTURES = Media.BUILTIN_BAR_TEXTURES or {
     ["MSUF Lucent"] = "Interface\\AddOns\\MidnightSimpleUnitFrames\\Media\\Bars\\MSUF_Lucent_v2.tga",
     RaidHP = "Interface\\RaidFrame\\Raid-Bar-Hp-Fill",
     RaidPower = "Interface\\RaidFrame\\Raid-Bar-Resource-Fill",
+    -- Blizzard's own absorb art; the absorb bar adds the shield's stripes over Shield-Fill.
+    ["Blizzard Absorb"] = "Interface\\RaidFrame\\Shield-Fill",
+    ["Blizzard Heal Absorb"] = "Interface\\RaidFrame\\Absorb-Fill",
     Skills = "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar",
     Outline = "Interface\\Tooltips\\UI-Tooltip-Background",
     TooltipBorder = "Interface\\Tooltips\\UI-Tooltip-Border",

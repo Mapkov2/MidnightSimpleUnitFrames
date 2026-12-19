@@ -294,7 +294,10 @@ local function SetStatusBarFillAlpha(bar, alpha, field, force)
   if not bar then
     return
   end
-  SetAlphaCached(StatusBarTexture(bar), alpha, field or "_msufAlphaStatusTexture", force)
+  field = field or "_msufAlphaStatusTexture"
+  SetAlphaCached(StatusBarTexture(bar), alpha, field, force)
+  -- A layer drawn over the fill (the absorb bar's shield stripes) fades with it.
+  SetAlphaCached(bar._msufFillOverlay, alpha, field, force)
 end
 
 local function SetTextLayerAlpha(frame, alpha, force)
@@ -399,8 +402,9 @@ local function ApplyRangeOnly(frame, mul, force)
 end
 
 local function SetStatusBarFillRangeBoolean(bar, frame, alpha, field)
-  SetRangeBooleanAlpha(StatusBarTexture(bar), frame, alpha,
-    alpha * frame._msufRangeBooleanOutAlpha, field)
+  local outAlpha = alpha * frame._msufRangeBooleanOutAlpha
+  SetRangeBooleanAlpha(StatusBarTexture(bar), frame, alpha, outAlpha, field)
+  SetRangeBooleanAlpha(bar and bar._msufFillOverlay, frame, alpha, outAlpha, field)
 end
 
 local function SetHealthChangeFxRangeBoolean(frame, alpha)

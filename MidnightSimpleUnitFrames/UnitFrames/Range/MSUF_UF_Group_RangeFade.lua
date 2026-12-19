@@ -915,6 +915,12 @@ local function ApplyDirectHealthRangeAlpha(frame, alpha)
   for i = 1, parts and #parts or 0 do SetTextureAlpha(parts[i], alpha, "_msufGFRangeHealthFx") end
 end
 
+-- The shield stripes drawn over the absorb fill fade with it.
+local function AbsorbStripes(frame)
+  local bar = frame.absorbBar
+  return bar and bar._msufFillOverlay
+end
+
 local function PredictionBaseAlpha(frame)
   return tonumber(frame and frame._msufAlphaLastPrediction) or 1
 end
@@ -923,6 +929,7 @@ local function ApplyPredictionRangeAlpha(frame, alpha, force)
   alpha = PredictionBaseAlpha(frame) * (tonumber(alpha) or 1)
   SetTextureAlpha(StatusTexture(frame.incomingHealBar), alpha, "_msufGFRangePredict", force)
   SetTextureAlpha(StatusTexture(frame.absorbBar), alpha, "_msufGFRangePredict", force)
+  SetTextureAlpha(AbsorbStripes(frame), alpha, "_msufGFRangePredict", force)
   SetTextureAlpha(StatusTexture(frame.healAbsorbBar), alpha, "_msufGFRangePredict", force)
 end
 
@@ -978,6 +985,7 @@ local function ApplyHealthRangeAlphaFromBoolean(frame, value, inAlpha, outAlpha,
   local predictionOut = predictionAlpha * outAlpha
   applied = SetTextureAlphaFromBoolean(StatusTexture(frame.incomingHealBar), value, predictionIn, predictionOut) or applied
   applied = SetTextureAlphaFromBoolean(StatusTexture(frame.absorbBar), value, predictionIn, predictionOut) or applied
+  applied = SetTextureAlphaFromBoolean(AbsorbStripes(frame), value, predictionIn, predictionOut) or applied
   applied = SetTextureAlphaFromBoolean(StatusTexture(frame.healAbsorbBar), value, predictionIn, predictionOut) or applied
   if not applied then
     frame._msufGFRangeHealthBool = nil
@@ -1006,6 +1014,7 @@ function GroupRangeFade.RecomposePredictionAlpha(frame)
     local applied = false
     applied = SetTextureAlphaFromBoolean(StatusTexture(frame.incomingHealBar), value, predictionIn, predictionOut) or applied
     applied = SetTextureAlphaFromBoolean(StatusTexture(frame.absorbBar), value, predictionIn, predictionOut) or applied
+    applied = SetTextureAlphaFromBoolean(AbsorbStripes(frame), value, predictionIn, predictionOut) or applied
     applied = SetTextureAlphaFromBoolean(StatusTexture(frame.healAbsorbBar), value, predictionIn, predictionOut) or applied
     if applied then
       return true
