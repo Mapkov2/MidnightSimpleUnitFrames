@@ -5,9 +5,10 @@
 --    pages of a folded group; unfolded, everything is as before, the folded group included, the page names keep
 --    their font and the selection pill its width (the client's OnShow and OnSizeChanged run by hand here);
 --  2 the folded rail keeps its icons when "Show navigation icons" is off;
---  3 the "auto" rail folds below a 1580 wide window; the button's choice goes back to "auto" when it matches
---    what the window width does on its own, and the choice is saved with the menu state;
---  4 a rail saved folded is built folded.
+--  3 the "auto" rail stays full on moderate shrinks (1550, 1400, 1100), folds automatically only in the
+--    smallest window stage (< 1044, even over a legacy saved "full"), opens back up when widened (>= 1044),
+--    keeps the button usable as a temporary peek below 1044, and saves manual "mini" / "auto" above 1044;
+--  4 a rail saved folded is built folded; a smallest window saved full still opens folded.
 local root, client = assert(arg[1]):gsub("\\", "/"):gsub("/$", ""), arg[2] or "Mainline"
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw = World.Open(root, client, { clientScriptBindings = true, nativeButtonLifecycle = true })
@@ -121,24 +122,50 @@ Check(not sample._msuf2NavIcon:IsShown(), "unfolding kept the icons with the set
 general.showNavigationIcons = iconsSetting
 M.RefreshNavIconVisibility()
 
--- 3 Auto folds a narrow window; a matching choice goes back to auto.
+-- 3 Moderate shrinks keep the auto rail full; only the smallest stage (< 1044) auto-folds,
+-- and widening back above 1044 opens it again.
+for _, width in ipairs({ 1550, 1400, 1100, 1044 }) do
+    Resize(width)
+    Check(M.navRail == "auto" and nav:GetWidth() == 200,
+        "the auto rail folded too early in a " .. width .. " wide window")
+end
+Resize(1043)
+Check(M.navRail == "auto" and nav:GetWidth() == 48, "the auto rail did not fold in a 1043 wide window")
+Resize(900)
+Check(nav:GetWidth() == 48 and M.GetContentMetrics() == 900 - 48 - 32,
+    "the smallest window stage did not stay folded")
+Resize(1100)
+Check(M.navRail == "auto" and nav:GetWidth() == 200, "widening out of the smallest stage did not unfold the rail")
+-- Legacy saved "full" still auto-folds in the smallest stage and opens again when widened.
+M.PersistMenuStateValue("navRail", "full")
+Resize(900)
+Check(nav:GetWidth() == 48 and M.GetContentMetrics() == 900 - 48 - 32,
+    "the smallest window stage did not auto-fold over a saved full choice")
+Click()
+Check(nav:GetWidth() == 200 and M.GetContentMetrics() == 900 - 200 - 32,
+    "the menu button did not peek the rail open in the smallest window stage")
+Click()
+Check(nav:GetWidth() == 48, "the menu button did not fold the peeked rail back")
+Click()
+Resize(960)
+Check(nav:GetWidth() == 48, "resizing in the smallest window stage kept the peeked rail open")
+Click()
+win:Hide()
+M.ApplyMenuFrameScale(win)
+Check(nav:GetWidth() == 48, "hiding the menu kept the peeked rail open")
+win:Show()
 Resize(1400)
-Check(M.navRail == "auto" and nav:GetWidth() == 48, "the auto rail did not fold in a 1400 wide window")
+Check(nav:GetWidth() == 200, "widening out of the smallest stage did not restore the full rail")
 Click()
-Check(M.navRail == "full" and nav:GetWidth() == 200, "the menu button did not open the rail in a narrow window")
-Resize(1500)
-Check(nav:GetWidth() == 200, "a resize overrode the player's choice")
-Click()
-Check(M.navRail == "auto" and nav:GetWidth() == 48, "folding in a narrow window did not go back to auto")
-Check(M.EnsurePersistentMenuState().navRail == "auto", "the rail choice is not in the saved menu state")
-Resize(1700)
-Check(nav:GetWidth() == 200, "the auto rail did not open again in a wide window")
-Click()
+Check(M.navRail == "mini" and nav:GetWidth() == 48, "the menu button did not fold the rail at 1400")
 Check(M.EnsurePersistentMenuState().navRail == "mini", "the folded choice is not saved")
+Resize(1700)
+Check(nav:GetWidth() == 48, "widening overrode a manual mini choice")
 Click()
-Check(M.navRail == "auto", "the rail did not end on auto")
+Check(M.navRail == "auto" and nav:GetWidth() == 200, "unfolding did not return to auto")
+Check(M.EnsurePersistentMenuState().navRail == "auto", "the auto choice is not in the saved menu state")
 
--- 4 A rail saved folded is built folded.
+-- 4 A rail saved folded is built folded; a smallest window saved full still opens folded.
 local saved = World.Open(root, client, { clientScriptBindings = true, nativeButtonLifecycle = true, open = false })
 saved.M.PersistMenuStateValue("navRail", "mini")
 assert(saved:OpenNativePage("home") ~= false, "the second menu did not open")
@@ -146,4 +173,11 @@ saved:RunTimers()
 local home = saved.M.navButtons.home
 Check(saved.M.nav:GetWidth() == 48 and home:GetWidth() == 32, "a rail saved folded was built full")
 Check(not home._msuf2Label:IsShown() and IconCentered(home), "a rail built folded shows page names")
+
+local compactSaved = World.Open(root, client, { clientScriptBindings = true, nativeButtonLifecycle = true, open = false })
+compactSaved.M.PersistMenuStateValue("navRail", "full")
+compactSaved.M.GetGeneralDB().msuf2WindowW = 900
+assert(compactSaved:OpenNativePage("home") ~= false, "the compact menu did not open")
+compactSaved:RunTimers()
+Check(compactSaved.M.nav:GetWidth() == 48, "a smallest window saved full opened with an expanded rail")
 print(("menu_nav_rail_fold_smoke %s: ok (%d checks)"):format(client, checked))

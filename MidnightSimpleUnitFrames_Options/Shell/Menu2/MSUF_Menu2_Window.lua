@@ -1107,7 +1107,7 @@ ApplyMenuFrameScale = function(frame)
     local g = M.GetGeneralDB()
     local previousW = frame.GetWidth and frame:GetWidth() or WINDOW_W
     local previousH = frame.GetHeight and frame:GetHeight() or WINDOW_H
-    local previousScale = frame:GetScale()
+    local previousScale, previousContentW = frame:GetScale(), CONTENT_W
     frame:SetScale(EffectiveMenuScale(g.slashMenuScale))
     if frame.windowControls and frame.windowControls._msuf2CaptionGroup then RefreshWindowControls(frame) end
     ApplyWindowResizeBounds(frame)
@@ -1119,7 +1119,7 @@ ApplyMenuFrameScale = function(frame)
     KeepWindowOnScreen(frame)
     local currentW = frame.GetWidth and frame:GetWidth() or WINDOW_W
     local currentH = frame.GetHeight and frame:GetHeight() or WINDOW_H
-    if math.abs(currentW - previousW) >= 1 or math.abs(currentH - previousH) >= 1 then
+    if math.abs(currentW - previousW) >= 1 or math.abs(currentH - previousH) >= 1 or CONTENT_W ~= previousContentW then
         -- Scaling can reduce the screen-safe local window bounds. Rebuild once
         -- so cached responsive pages use the new content width immediately.
         RebuildActivePageForResize(frame, { source = "menu-scale" })
