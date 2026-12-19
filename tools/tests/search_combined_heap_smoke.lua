@@ -233,10 +233,20 @@ collectgarbage("collect")
 local closed = collectgarbage("count") - baseline
 assert(not M.Search.StaticIndex.IsDecoded() and M.Search._RenderContext.SEARCH_STATE.records == nil,
     "combined heap: close retained index or fuzzy records")
+-- The packed word index is the one part kept after close (owner decision 2026-12-18); measure it alone.
+local state = M.Search._RenderContext.SEARCH_STATE
+assert(state.rank and state.rank.ready and state.rank.records == nil, "combined heap: the word index was not kept packed")
+state.rank = nil
+collectgarbage("collect")
+local keptIndex = closed - (collectgarbage("count") - baseline)
 print(string.format("combined heap %s/%s: %d pages, %d records, %d tokenized; built=%.1f combined=%.1f/%d closed=%.1f/%d KiB",
     flavor, locale, #pages, recordCount, tokens, built, combined, OPEN_KIB, closed, CLOSED_KIB))
 assert(combined <= OPEN_KIB, "combined search/page heap budget exceeded: " .. combined)
 assert(closed <= CLOSED_KIB, "closed page heap budget exceeded: " .. closed)
+-- Measured 2026-12-18 (32-bit test Lua): Mainline enUS/deDE and Vanilla 1.2-2.5 MiB; WoW's 64-bit tables cost more.
+local KEPT_INDEX_KIB = 4096
+print(string.format("kept word index %s/%s: %.1f/%d KiB", flavor, locale, keptIndex, KEPT_INDEX_KIB))
+assert(keptIndex <= KEPT_INDEX_KIB, "kept word index budget exceeded: " .. keptIndex)
 -- Retained token lists remain independent, including a long provider list and
 -- a nested conversion while the ordinary token scratch buffer is in use.
 local tokenize = M.Search._RoutingContext.BuildSearchTokenList

@@ -277,6 +277,8 @@ M.HideSlashMenuAndMinibar(M.frame)
 Drain()
 collectgarbage("collect")
 assert(not M.Search.StaticIndex.IsDecoded() and M.Search._RenderContext.SEARCH_STATE.records == nil, "closed menu retains search records")
+local kept = M.Search._RenderContext.SEARCH_STATE.rank
+assert(not kept or kept.ready and kept.records == nil and next(kept.cache) == nil, "closed menu kept rows or decoded words in the word index")
 assert(M.MenuRuntime:PendingTaskCount() == 0, "closed menu has tasks")
 assert(nav.rows[1]._msuf2PaletteResult == nil, "hidden palette retains records")
 assert(weak.store == nil, "closed menu retains the entire column store")

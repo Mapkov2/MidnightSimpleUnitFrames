@@ -62,29 +62,28 @@ local function Recent()
     return list
 end
 local function Same(list, expected) return table.concat(list, "|") == table.concat(expected, "|") end
-local function Rank(results, key, limit)
-    for i = 1, math.min(limit, #results) do
-        if results[i].key == key then return i end
-    end
-end
 
--- Ties: "Level Text" exists on every unit frame with one score. The six
--- suggestion slots must lead with Player and Target in every language.
+-- Ties: "Level Text" exists on every unit frame with one score. Folding makes it one suggestion: the Player's
+-- (first in the frames' menu order), naming the other frames in that order, Target first and Focus before Boss.
 local levelText = M.Tr("Level Text")
 Type(levelText)
 local results = M.searchResults
-Check(#results >= 6 and results[1].score == results[6].score, "fixture lost its equal-score tie")
-local player, target = Rank(results, "uf_player", 6), Rank(results, "uf_target", 6)
-Check(player == 1, "player level text is not the first suggestion: " .. tostring(player))
-Check(target == 2, "target level text is not the second suggestion: " .. tostring(target))
-Check(palette:IsShown() and palette.visibleResults[2] and palette.visibleResults[2].key == "uf_target",
-    "the suggestion list does not offer target level text")
-for i = 2, #results do
-    if results[i].score == results[i - 1].score and results[i].key == "uf_boss" then
-        Check(Rank(results, "uf_focus", #results) < i, "boss level text outranks focus at the same score")
-        break
-    end
+local first = results[1]
+Check(first and first.key == "uf_player" and first.label == levelText,
+    "player level text is not the first suggestion: " .. tostring(first and first.key))
+local members, order = first and first.foldMembers or {}, {}
+for i, member in ipairs(members) do order[member.key] = i end
+-- Classic clients have fewer frames (no boss or arena frames on Vanilla).
+-- The word ranking leaves `score` at 0: the tie must be a real one (equal and above zero) on whichever score ranked.
+local function Tie(a, b)
+    if (a.score or 0) > 0 then return a.score == b.score end
+    return (a.wordScore or 0) > 0 and a.wordScore == b.wordScore
 end
+Check(#members >= 2 and Tie(first, members[1]), "fixture lost its equal-score tie")
+Check(order.uf_target == 1, "target level text is not the first folded frame: " .. tostring(order.uf_target))
+Check(not (order.uf_focus and order.uf_boss) or order.uf_focus < order.uf_boss, "boss level text outranks focus at the same score")
+Check(palette:IsShown() and palette.visibleResults[1] == first and first.foldNames and first.foldNames[2] == M.Tr("Target"),
+    "the suggestion list does not offer the level text of target")
 
 -- History: nothing is offered before the first finished search.
 box:SetText("")
@@ -109,8 +108,8 @@ Type("font")
 local row = palette.rows[1]
 MenuWorld.FireScript(row, "OnClick")
 Drain()
--- The opened search ends with the field: the next results page must not show its matches.
-Check(M.searchQuery == "" and #(M.searchResults or {}) == 0, "opening a suggestion left its search active")
+-- The search stays while the menu is open (owner rule): the opened search keeps its words and its list.
+Check(M.searchResultsQuery == "font" and #(M.searchResults or {}) > 0, "opening a suggestion dropped its search")
 Check(Same(Recent(), { "font", "castbar", levelText }), "the last three searches are not kept newest first")
 -- Short and matchless input is no search.
 Type("x")

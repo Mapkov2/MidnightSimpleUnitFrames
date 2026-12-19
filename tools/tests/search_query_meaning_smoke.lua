@@ -24,10 +24,16 @@ api.GetSearchRecords()
 Drain()
 
 local textureFAQ = M.Tr("How do I change bar textures, gradients, or outlines?")
-local showHPText, levelText = M.Tr("Show HP Text"), M.Tr("Level Text")
+-- The editor names the HP text switch "HP Text"; the index shows the editor's label.
+local showHPText, levelText = M.Tr("HP Text"), M.Tr("Level Text")
 local function Find(results, key, label, limit)
     for i = 1, math.min(limit or #results, #results) do
-        if results[i].key == key and results[i].label == label then return i end
+        local row = results[i]
+        if row.key == key and row.label == label then return i end
+        -- One result stands for the same setting on several frames (folding); its frames count.
+        for _, member in ipairs(row.foldMembers or {}) do
+            if member.key == key and member.label == label then return i end
+        end
     end
 end
 local function Describe(results)

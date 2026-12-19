@@ -357,7 +357,9 @@ assert(#opened == 1 and palette.visibleResults[1] and palette.visibleResults[1].
 label = "ExactZZSearch Replacement"
 M.InvalidateSearchProvider("search-submit-test")
 mw:RunTimers(1)
-assert(palette.staleMode and M.searchResultsPending, "invalidated rows did not become stale")
+-- An invalidation keeps the list on screen, dimmed with the busy mark (no blank) while the new one builds.
+assert(palette.staleMode and M.searchResultsPending and palette:IsShown() and palette.visibleResults[1]
+    and palette.visibleResults[1].label == "ExactZZSearch New", "invalidated rows left the screen")
 MenuWorld.FireScript(box, "OnEnterPressed")
 Drain()
 assert(#opened == 1 and palette.visibleResults[1].label == label, "Enter opened an unseen replacement target")

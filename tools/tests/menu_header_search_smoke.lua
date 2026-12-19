@@ -3,8 +3,9 @@
 -- the keyboard by itself; Ctrl+F gives it the keyboard. Typing lists matches under it, as wide as the field; arrows move the
 -- pick, Enter opens it on the right page; Escape clears first, then closes the list and lets go of the keyboard, so the
 -- next Escape closes the menu directly. The header lays out without overlap from the smallest window (with long
--- German-length labels, a long profile name and the page reset button) to a wide one. Opening a hit empties the field (the
--- search stays recent); hits name frames as their tabs do. Closed, the menu keeps no work.
+-- German-length labels, a long profile name and the page reset button) to a wide one. Opening a hit keeps the search in the
+-- field and its pick (owner 2026-12-18: only the player or closing the menu clears it); hits name frames as their tabs do.
+-- Closed, the menu keeps no work and an empty field.
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw = MenuWorld.Open(root, flavor, { open = false, clientScriptBindings = true, locale = "enUS" })
@@ -141,11 +142,12 @@ MenuWorld.FireScript(box, "OnEnterPressed")
 Drain()
 assert(first.key == "opt_fonts" and M.activeKey == "opt_fonts", "Enter did not open Global Font: " .. tostring(M.activeKey))
 assert(not palette:IsShown() and not focused, "opening a hit left the list or the keyboard")
--- Opening a hit gives the field its hint back; the search stays offered when the field is clicked again.
-assert(box:GetText() == "" and box._msuf2SearchPlaceholder:IsShown(), "opening a hit kept the typed words in the field")
+-- Opening a hit keeps the search: clicking the field again shows the same matches with the same pick.
+assert(box:GetText() == "global font", "opening a hit lost the typed words")
 box:SetFocus()
-assert(palette:IsShown() and palette.recentMode and palette.visibleResults[1].recentQuery == "global font",
-    "the opened search is not offered again")
+Drain()
+assert(palette:IsShown() and not palette.recentMode and palette.visibleResults[palette.selectedIndex]
+    and palette.visibleResults[palette.selectedIndex].key == first.key, "the kept search did not come back with its pick")
 -- The same for a hit opened from the results page.
 Type("global font")
 MenuWorld.FireScript(palette.moreResults, "OnClick")
@@ -154,7 +156,7 @@ local view = assert(M.cache.search and M.cache.search._msuf2SearchView, "the res
 assert(M.activeKey == "search" and box:GetText() == "global font", "the results page lost the search")
 MenuWorld.FireScript(view.rows[1].button, "OnClick")
 Drain()
-assert(M.activeKey ~= "search" and box:GetText() == "", "a hit opened from the results page kept the typed words")
+assert(M.activeKey ~= "search" and box:GetText() == "global font", "a hit opened from the results page lost the search")
 
 -- A shared settings hit from Party or All groups is a Unit Frames visit. Only Customize carries the group origin.
 for _, page in ipairs({ "gf_editor", "looks_groups" }) do
