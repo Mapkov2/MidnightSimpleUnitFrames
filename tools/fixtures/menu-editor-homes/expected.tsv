@@ -60,7 +60,7 @@ Alt mana bar	classpower.advanced.alternative.mana.visibility.when.empty	altManaH
 Alt mana bar	classpower.advanced.alternative.mana.visibility.when.full	altManaHideWhenFull	Class resource	Alt mana	Hide when	1 10 18 27 35
 Alt mana bar	classpower.advanced.alternative.mana.visibility.independent	altManaIndependentVisibility	Class resource	Alt mana	Hide when	1 10 18 27 35
 Alt mana bar	classpower.advanced.behavior.shadow	showShadowMana	Class resource	Alt mana	Size and place	1
-Alt mana bar	classpower.advanced.alternative.mana.enabled	showAltMana	Class resource	Alt mana	Hide when	1 10 18 27 35
+Alt mana bar	classpower.advanced.alternative.mana.enabled	showAltMana	Class resource	Alt mana	Alt mana bar	1 10 18 27 35
 Alt mana bar	classpower.advanced.alternative.mana.text.enabled	altManaTextEnabled	Class resource	Alt mana	Text	1 10 18 27 35
 Alt mana bar	classpower.advanced.alternative.mana.smooth.fill	altManaSmoothFill	Class resource	Alt mana	Size and place	1 10 18 27 35
 Alt mana bar	classpower.advanced.alternative.mana.layout.width	altManaWidth	Class resource	Alt mana	Size and place	1 10 18 27 35
@@ -210,7 +210,7 @@ Class resource	classpower.advanced.resource.extras.visibility.out.of.combat	reso
 Class resource	classpower.advanced.visibility.out.of.combat	classPowerHideOOC	Class resource	Resource	Hide when	1 10 18 27 35
 Class resource	classpower.advanced.visibility.when.empty	classPowerHideWhenEmpty	Class resource	Resource	Hide when	1 10 18 27 35
 Class resource	classpower.advanced.visibility.when.full	classPowerHideWhenFull	Class resource	Resource	Hide when	1 10 18 27 35
-Class resource	classpower.advanced.resource.extras.show.ignore.pain	showIgnorePain	Class resource	Resource	Class extras	1
+Class resource	classpower.advanced.resource.extras.show.ignore.pain	showIgnorePain	Class resource	Resource	Ignore Pain (Warrior)	1
 Class resource	classpower.advanced.resource.extras.visibility.independent	resourceExtraIndependentVisibility	Class resource	Resource	Hide when	1 10 18 27 35
 Class resource	classpower.advanced.visibility.independent	classPowerIndependentVisibility	Class resource	Resource	Hide when	1 10 18 27 35
 Class resource	classpower.advanced.druid.forms.moonkin	classPowerMoonkinVisibility	Class resource	Resource	Druid forms	1 10 18 27 35
@@ -237,7 +237,7 @@ Class resource	classpower.advanced.style.resources.charged.bg	chargedComboPointB
 Class resource	classpower.advanced.behavior.reverse	classPowerFillReverse	Class resource	Resource	Shape and texture	1 10 18 27 35
 Class resource	opt.colors.advanced.class.power.full.resource.color	]+$	Class resource	Resource	Colors	1 10 18 27 35
 Class resource	classpower.advanced.visibility.sync.player.power.ooc	classPowerSyncPlayerPowerOOC	Class resource	Resource	Hide when	1 10 18 27 35
-Class resource	classpower.advanced.resource.extras.ignore.pain.time.marker	ignorePainTimeMarker	Class resource	Resource	Class extras	1
+Class resource	classpower.advanced.resource.extras.ignore.pain.time.marker	ignorePainTimeMarker	Class resource	Resource	Ignore Pain (Warrior)	1
 Class resource	classpower.advanced.resource.extras.mana.upcoming.cost	manaUpcomingCost	Class resource	Resource	Class extras	1 10 18 27 35
 Class resource	classpower.advanced.style.pips.outline	classPowerOutline	Class resource	Resource	Shape and texture	1 10 18 27 35
 Class resource	opt.colors.advanced.class.power.resource.slots.mode	]+$	Class resource	Resource	Colors	1 10 18 27 35
@@ -261,10 +261,10 @@ Class resource	classpower.advanced.layout.height	classPowerHeight	Class resource
 Class resource	classpower.advanced.layout.x	classPowerOffsetX	Class resource	Resource	Size and place	1 10 18 27 35
 Class resource	classpower.advanced.layout.y	classPowerOffsetY	Class resource	Resource	Size and place	1 10 18 27 35
 Class resource	classpower.advanced.style.pips.gap	classPowerGap	Class resource	Resource	Shape and texture	1 10 18 27 35
-Class resource	classpower.advanced.resource.extras.resource.extra.offset.x	resourceExtraOffsetX	Class resource	Resource	Second resource bar	1
-Class resource	classpower.advanced.resource.extras.resource.extra.offset.y	resourceExtraOffsetY	Class resource	Resource	Second resource bar	1
-Class resource	classpower.advanced.resource.extras.resource.extra.height	resourceExtraHeight	Class resource	Resource	Second resource bar	1
-Class resource	classpower.advanced.resource.extras.resource.extra.width	resourceExtraWidth	Class resource	Resource	Second resource bar	1
+Class resource	classpower.advanced.resource.extras.resource.extra.offset.x	resourceExtraOffsetX	Class resource	Resource	Ignore Pain & Arcane bar	1
+Class resource	classpower.advanced.resource.extras.resource.extra.offset.y	resourceExtraOffsetY	Class resource	Resource	Ignore Pain & Arcane bar	1
+Class resource	classpower.advanced.resource.extras.resource.extra.height	resourceExtraHeight	Class resource	Resource	Ignore Pain & Arcane bar	1
+Class resource	classpower.advanced.resource.extras.resource.extra.width	resourceExtraWidth	Class resource	Resource	Ignore Pain & Arcane bar	1
 Class resource	classpower.advanced.style.pips.separator	classPowerTickWidth	Class resource	Resource	Shape and texture	1 10 18 27 35
 Class resource	classpower.advanced.style.text.text.x	classPowerTextOffsetX	Class resource	Resource	Text	1 10 18 27 35
 Class resource	classpower.advanced.style.text.text.y	classPowerTextOffsetY	Class resource	Resource	Text	1 10 18 27 35
@@ -626,12 +626,12 @@ Dispel Symbol	unit.dispel.symbol.unitdispelsymbolanchor	unitDispelSymbolAnchor	D
 Dispel Symbol	unit.dispel.symbol.unitdispelsymbolsize	unitDispelSymbolSize	Dispel		Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
 Dispel Symbol	unit.dispel.symbol.unitdispelsymbolspacing	unitDispelSymbolSpacing	Dispel		Dispel icon	1 2 3 8 9 10 11 12 17 18 19 20 25 26 27 28 29 34 35 36
 Dispel Symbol	unit.dispel.symbol.preview	dispelSymbolPreview	Dispel		Dispel icon	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
-Extra health bar	classpower.advanced.player.hp.enabled	playerHPBarEnabled	Class resource	Extra health	Hide when	1 10 18 27 35
+Extra health bar	classpower.advanced.player.hp.enabled	playerHPBarEnabled	Class resource	Extra health	Extra health bar	1 10 18 27 35
 Extra health bar	classpower.advanced.player.hp.visibility.out.of.combat	playerHPBarHideOOC	Class resource	Extra health	Hide when	1 10 18 27 35
 Extra health bar	classpower.advanced.player.hp.visibility.when.empty	playerHPBarHideWhenEmpty	Class resource	Extra health	Hide when	1 10 18 27 35
 Extra health bar	classpower.advanced.player.hp.visibility.when.full	playerHPBarHideWhenFull	Class resource	Extra health	Hide when	1 10 18 27 35
 Extra health bar	classpower.advanced.player.hp.visibility.independent	playerHPBarIndependentVisibility	Class resource	Extra health	Hide when	1 10 18 27 35
-Extra health bar	classpower.advanced.player.hp.text.enabled	playerHPBarTextEnabled	Class resource	Extra health	Hide when	1 10 18 27 35
+Extra health bar	classpower.advanced.player.hp.text.enabled	playerHPBarTextEnabled	Class resource	Extra health	Text	1 10 18 27 35
 Extra health bar	classpower.advanced.player.hp.layout.shape	playerHPBarShape	Class resource	Extra health	Textures and look	1 10 18 27 35
 Extra health bar	classpower.advanced.player.hp.textures.outline	playerHPBarOutline	Class resource	Extra health	Textures and look	1 10 18 27 35
 Extra health bar	classpower.advanced.player.hp.layout.smooth	playerHPBarSmoothFill	Class resource	Extra health	Textures and look	1 10 18 27 35
@@ -1080,69 +1080,69 @@ Castbar time	unit.castbar.feature.msuf2_castbar_time	showTargetCastTime	Castbar	
 Castbar time	unit.castbar.detail.msuf2_castbar_time_position	castbarTargetTimePosition	Castbar		Time	2 11 19 28 36
 Castbar time	unit.castbar.detail.msuf2_castbar_time_size	castbarTargetTimeFontSize	Castbar		Time	2 11 19 28 36
 Castbar time	unit.castbar.detail.msuf2_castbar_time_format	castbarTargetTimeFormat	Castbar		Time	2 11 19 28 36
-Dots on target	auras.custom-container.target-dots.auto-blacklist-debuffs	autoBlacklistDebuffs	Debuffs	My dots	Set up	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.cooldown-swipe	showCooldownSwipe	Debuffs	My dots	Cooldown	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.cooldown-text	showCooldown	Debuffs	My dots	Cooldown	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.duration-bar	showDurationBar	Debuffs	My dots	Duration bar	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.target-dots.enabled	enabled	Debuffs	My dots	Set up	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.filters.hide-permanent	hidePermanent	Debuffs	My dots	Never show	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.effect.only-during-pandemic-window	onlyInPandemicWindow	Debuffs	My dots	Icon look	2 3 8 9 11 12 17
-Dots on target	auras.custom-container.appearance.pandemic.enabled	pandemicEnabled	Debuffs	My dots	Pandemic	2 3 8 9 11 12 17
-Dots on target	auras.custom-container.appearance.stack-count	showStacks	Debuffs	My dots	Stack count	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.tooltip	showTooltip	Debuffs	My dots	Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.custom4.dots.custom-id.add	4	Debuffs	My dots	Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.animate-new-icons	animateNewIcons	Debuffs	My dots	Icon look	2 3 8 9 11 12 17
-Dots on target	auras.custom-container.appearance.duration-display	durationBarDisplay	Debuffs	My dots	Duration bar	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.duration-direction	durationBarDirection	Debuffs	My dots	Duration bar	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.pandemic.blend	pandemicBlend	Debuffs	My dots	Pandemic	2 3 8 9 11 12 17
-Dots on target	auras.custom-container.appearance.cooldownx	cooldownX	Debuffs	My dots	Cooldown	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.cooldowny	cooldownY	Debuffs	My dots	Cooldown	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras3_styling.auras.style.appearance.round-up-duration-text	roundUpDurationText	Debuffs	My dots	Cooldown	2 3 8 9 11 12 17
-Dots on target	auras.custom-container.appearance.cooldowndecimalseconds	cooldownDecimalSeconds	Debuffs	My dots	Cooldown	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.dispel-type-border	debuffTypeBorderMode	Debuffs	My dots	Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.effect.type	type	Debuffs	My dots	Glow effect	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.layout.growth	growth	Debuffs	My dots	Rows and place	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.style-padding	stylePadding	Debuffs	My dots	Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.layout.max	max	Debuffs	My dots	Rows and place	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.target-dots.portrait-max-icons	portraitMaxIcons	Debuffs	My dots	Set up	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.filters.max-duration	maxDuration	Debuffs	My dots	Never show	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.custom4.ordering.sort-direction	sortReverse	Debuffs	My dots	Order	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.pandemicpadding	pandemicPadding	Debuffs	My dots	Pandemic	2 3 8 9 11 12 17
-Dots on target	auras.custom-container.layout.perrow	perRow	Debuffs	My dots	Rows and place	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.effect.priority	priority	Debuffs	My dots	Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.custom4.setup.reset	4	Debuffs	My dots	Set up	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.target-dots.portrait-icon	portraitIcon	Debuffs	My dots	Set up	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.custom4.ordering.debuff-sort-method	sortMethod	Debuffs	My dots	Order	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.stackx	stackX	Debuffs	My dots	Stack count	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.stacky	stackY	Debuffs	My dots	Stack count	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.pandemic.style	pandemicStyle	Debuffs	My dots	Pandemic	2 3 8 9 11 12 17
-Dots on target	auras.custom-container.appearance.swipe-direction	cooldownSwipeReverse	Debuffs	My dots	Cooldown	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.pandemicthickness	pandemicThickness	Debuffs	My dots	Pandemic	2 3 8 9 11 12 17
-Dots on target	auras.custom-container.effect.thickness	thickness	Debuffs	My dots	Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.custom4.dots.add	4	Debuffs	My dots	Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.pandemic.border-opacity	pandemicBorderAlpha	Debuffs	My dots	Pandemic	2 3 8 9 11 12 17
-Dots on target	auras.custom-container.appearance.pandemic.color	pandemicColor	Debuffs	My dots	Icon look	2 3 8 9 11 12 17
-Dots on target	auras.custom-container.effect.color	color	Debuffs	My dots	Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.opacity	alpha	Debuffs	My dots	Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.effect.opacity	tintAlpha	Debuffs	My dots	Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.pandemic.tint-opacity	pandemicTintAlpha	Debuffs	My dots	Pandemic	2 3 8 9 11 12 17
-Dots on target	auras.custom-container.effect.layer	layer	Debuffs	My dots	Rows and place	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.layout.layer	layer	Debuffs	My dots	Rows and place	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.layout.anchor	anchor	Debuffs	My dots	Rows and place	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.durationbarheight	durationBarHeight	Debuffs	My dots	Duration bar	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.duration-position	durationBarPosition	Debuffs	My dots	Duration bar	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.cooldown-anchor	cooldownAnchor	Debuffs	My dots	Cooldown	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.cooldownsize	cooldownSize	Debuffs	My dots	Cooldown	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.layout.spacing	spacing	Debuffs	My dots	Rows and place	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.icon-zoom	iconZoom	Debuffs	My dots	Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.layout.iconheightpercent	iconHeightPercent	Debuffs	My dots	Icon look	2 3 8 9 11 12 17
-Dots on target	auras.custom-container.layout.size	size	Debuffs	My dots	Rows and place	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.stack-anchor	stackAnchor	Debuffs	My dots	Stack count	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.appearance.stacksize	stackSize	Debuffs	My dots	Stack count	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.target-dots.portrait-position-when-disabled	portraitPositionWhenDisabled	Debuffs	My dots	Set up	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.custom-container.target-dots.portrait-cooldown-text	portraitCooldownText	Debuffs	My dots	Set up	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	aura_lists.card	auraLists	Debuffs	My dots	Spells	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
-Dots on target	auras.unit-workspace.open-aura-style	auraLinks	Debuffs	My dots	Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.target-dots.auto-blacklist-debuffs	autoBlacklistDebuffs	My dots		Set up	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.cooldown-swipe	showCooldownSwipe	My dots		Cooldown	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.cooldown-text	showCooldown	My dots		Cooldown	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.duration-bar	showDurationBar	My dots		Duration bar	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.target-dots.enabled	enabled	My dots		Set up	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.filters.hide-permanent	hidePermanent	My dots		Never show	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.effect.only-during-pandemic-window	onlyInPandemicWindow	My dots		Icon look	2 3 8 9 11 12 17
+Dots on target	auras.custom-container.appearance.pandemic.enabled	pandemicEnabled	My dots		Pandemic	2 3 8 9 11 12 17
+Dots on target	auras.custom-container.appearance.stack-count	showStacks	My dots		Stack count	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.tooltip	showTooltip	My dots		Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.custom4.dots.custom-id.add	4	My dots		Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.animate-new-icons	animateNewIcons	My dots		Icon look	2 3 8 9 11 12 17
+Dots on target	auras.custom-container.appearance.duration-display	durationBarDisplay	My dots		Duration bar	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.duration-direction	durationBarDirection	My dots		Duration bar	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.pandemic.blend	pandemicBlend	My dots		Pandemic	2 3 8 9 11 12 17
+Dots on target	auras.custom-container.appearance.cooldownx	cooldownX	My dots		Cooldown	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.cooldowny	cooldownY	My dots		Cooldown	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras3_styling.auras.style.appearance.round-up-duration-text	roundUpDurationText	My dots		Cooldown	2 3 8 9 11 12 17
+Dots on target	auras.custom-container.appearance.cooldowndecimalseconds	cooldownDecimalSeconds	My dots		Cooldown	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.dispel-type-border	debuffTypeBorderMode	My dots		Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.effect.type	type	My dots		Glow effect	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.layout.growth	growth	My dots		Rows and place	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.style-padding	stylePadding	My dots		Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.layout.max	max	My dots		Rows and place	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.target-dots.portrait-max-icons	portraitMaxIcons	My dots		Set up	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.filters.max-duration	maxDuration	My dots		Never show	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.custom4.ordering.sort-direction	sortReverse	My dots		Order	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.pandemicpadding	pandemicPadding	My dots		Pandemic	2 3 8 9 11 12 17
+Dots on target	auras.custom-container.layout.perrow	perRow	My dots		Rows and place	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.effect.priority	priority	My dots		Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.custom4.setup.reset	4	My dots		Set up	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.target-dots.portrait-icon	portraitIcon	My dots		Set up	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.custom4.ordering.debuff-sort-method	sortMethod	My dots		Order	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.stackx	stackX	My dots		Stack count	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.stacky	stackY	My dots		Stack count	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.pandemic.style	pandemicStyle	My dots		Pandemic	2 3 8 9 11 12 17
+Dots on target	auras.custom-container.appearance.swipe-direction	cooldownSwipeReverse	My dots		Cooldown	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.pandemicthickness	pandemicThickness	My dots		Pandemic	2 3 8 9 11 12 17
+Dots on target	auras.custom-container.effect.thickness	thickness	My dots		Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.custom4.dots.add	4	My dots		Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.pandemic.border-opacity	pandemicBorderAlpha	My dots		Pandemic	2 3 8 9 11 12 17
+Dots on target	auras.custom-container.appearance.pandemic.color	pandemicColor	My dots		Icon look	2 3 8 9 11 12 17
+Dots on target	auras.custom-container.effect.color	color	My dots		Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.opacity	alpha	My dots		Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.effect.opacity	tintAlpha	My dots		Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.pandemic.tint-opacity	pandemicTintAlpha	My dots		Pandemic	2 3 8 9 11 12 17
+Dots on target	auras.custom-container.effect.layer	layer	My dots		Rows and place	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.layout.layer	layer	My dots		Rows and place	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.layout.anchor	anchor	My dots		Rows and place	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.durationbarheight	durationBarHeight	My dots		Duration bar	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.duration-position	durationBarPosition	My dots		Duration bar	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.cooldown-anchor	cooldownAnchor	My dots		Cooldown	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.cooldownsize	cooldownSize	My dots		Cooldown	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.layout.spacing	spacing	My dots		Rows and place	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.icon-zoom	iconZoom	My dots		Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.layout.iconheightpercent	iconHeightPercent	My dots		Icon look	2 3 8 9 11 12 17
+Dots on target	auras.custom-container.layout.size	size	My dots		Rows and place	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.stack-anchor	stackAnchor	My dots		Stack count	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.appearance.stacksize	stackSize	My dots		Stack count	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.target-dots.portrait-position-when-disabled	portraitPositionWhenDisabled	My dots		Set up	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.custom-container.target-dots.portrait-cooldown-text	portraitCooldownText	My dots		Set up	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	aura_lists.card	auraLists	My dots		Spells	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
+Dots on target	auras.unit-workspace.open-aura-style	auraLinks	My dots		Icon look	2 3 8 9 11 12 17 19 20 25 26 28 29 34 36
 status:statusPvp	unit.status.pvp.open_world_faction	pvpIndicatorShowOpenWorldFaction	Status icons		statusPvp	2 3 11 12
 status:eliteicon	unit.status.selected.enabled	showEliteIcon	Status icons		eliteicon	2 3 5 6 7 8 11 12 14 15 16 17 19 20 22 23 24 25 28 29 31 32 33 36 38 39
 status:eliteicon	unit.status.selected.reset	eliteIconAnchor	Status icons		eliteicon	2 3 5 6 7 8 11 12 14 15 16 17 19 20 22 23 24 25 28 29 31 32 33 36 38 39

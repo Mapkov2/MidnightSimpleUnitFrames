@@ -45,19 +45,21 @@ Data.homes = {
         tabs = {
             { label = "Resource", parts = { "Class resource" },
                 sections = { "+Size and place", "~Look", "Shape and texture", "Colors", "Text", "~When it shows", "Hide when", "Druid forms",
-                    "~Class", "Class extras", "Combo points", "Arcane Surge (Mage)", "Second resource bar", "Example" },
+                    "~Class", "Class extras", "Combo points", "Ignore Pain (Warrior)", "Arcane Surge (Mage)", "Ignore Pain & Arcane bar", "Example" },
             },
             { label = "Alt mana", parts = { "Alt mana bar" },
-                sections = { "+Size and place", "Text", "Hide when" },
+                sections = { "+Alt mana bar", "+Size and place", "Text", "Hide when" },
+                switches = { ["Alt mana bar"] = "showAltMana", ["Text"] = "altManaTextEnabled" },
             },
             { label = "Extra health", parts = { "Extra health bar" },
-                sections = { "+Size and place", "Textures and look", "Text", "Hide when" },
+                sections = { "+Extra health bar", "+Size and place", "Textures and look", "Text", "Hide when" },
+                switches = { ["Extra health bar"] = "playerHPBarEnabled", ["Text"] = "playerHPBarTextEnabled" },
             },
             { label = "Marks", parts = { "Resource marks" },
                 sections = { "+Marks" },
             },
         },
-        switches = { ["Text"] = "classPowerShowText" },
+        switches = { ["Text"] = "classPowerShowText", ["Ignore Pain (Warrior)"] = "showIgnorePain", ["Arcane Surge (Mage)"] = "showArcaneWindow" },
     },
     {
         key = "Portrait", switch = "Portrait",
@@ -96,15 +98,17 @@ Data.homes = {
         styles = { ["Show as"] = "pick", ["Show only"] = "chips" },
     },
     {
-        key = "Debuffs", sub = "Which debuffs, my dots", switch = "Debuffs",
+        key = "Debuffs", sub = "Which debuffs, order, icon look", switch = "Debuffs",
         tabs = {
             { label = "Debuffs", parts = { "Debuffs" }, filterTitle = "Which debuffs", sections = sections2,
-            },
-            { label = "My dots", parts = { "Dots on target" }, sections = sections2,
             },
         },
         switches = { ["Cooldown"] = "showcooldownswipe", ["Stack count"] = "showstackcount", ["Duration bar"] = "showdurationbar" },
         styles = { ["Show as"] = "pick", ["Show only"] = "chips" },
+    },
+    {
+        key = "My dots", sub = "Tracked spells, pandemic, order", switch = "Dots on target",
+        sections = sections2,
     },
     {
         -- Keep preview and reset on Dispel even though the border section borrows its rows from Borders and highlights.
@@ -190,8 +194,8 @@ rules["Anchor"] = {
         .. "offsety relative_point",
 }
 rules["Alt mana bar"] = {
-    ["Class resource/Hide when"] = "classpower.advanced.alternative.mana.@enabled visibility.independent visibility.out.of.combat "
-        .. "visibility.when.empty visibility.when.full",
+    ["Class resource/Alt mana bar"] = "classpower.advanced.alternative.mana.enabled",
+    ["Class resource/Hide when"] = "classpower.advanced.alternative.mana.visibility.@independent out.of.combat when.empty when.full",
     ["Class resource/Size and place"] = "classpower.advanced.@alternative.mana.layout.height alternative.mana.layout.width "
         .. "alternative.mana.layout.width.mode alternative.mana.layout.x alternative.mana.layout.y alternative.mana.smooth.fill behavior.shadow",
     ["Class resource/Text"] = "classpower.advanced.alternative.mana.text.@alt.mana.text.hide.percent.symbol anchor enabled mode sep size x y",
@@ -274,8 +278,7 @@ rules["Class resource"] = {
         .. "opt.colors.advanced.class.power.resource.slots.slot.6 opt.colors.advanced.class.power.resource.slots.slot.7 "
         .. "opt.colors.advanced.class.power.resource.slots.slot.8 opt.colors.advanced.class.power.resource.slots.slot.9",
     ["Class resource/Class extras"] = "classpower.advanced.@behavior.ebon behavior.ele behavior.ironfur behavior.ironfur.hashes behavior.prediction "
-        .. "behavior.rune behavior.sweeping resource.extras.ignore.pain.time.marker resource.extras.mana.upcoming.cost "
-        .. "resource.extras.show.ignore.pain",
+        .. "behavior.rune behavior.sweeping resource.extras.mana.upcoming.cost",
     ["Class resource/Shape and texture"] = "classpower.advanced.behavior.reverse classpower.advanced.behavior.smooth "
         .. "classpower.advanced.layout.shape classpower.advanced.layout.shape.alignment classpower.advanced.style.pips.gap "
         .. "classpower.advanced.style.pips.outline classpower.advanced.style.pips.separator classpower.advanced.style.resources.bg.tex "
@@ -283,13 +286,14 @@ rules["Class resource"] = {
     ["Class resource/Text"] = "classpower.advanced.@behavior.text style.text.font style.text.layer style.text.mode style.text.text.anchor "
         .. "style.text.text.x style.text.text.y",
     ["Class resource/Druid forms"] = "classpower.advanced.druid.forms.@bear caster cat moonkin",
+    ["Class resource/Ignore Pain (Warrior)"] = "classpower.advanced.resource.extras.@ignore.pain.time.marker show.ignore.pain",
     ["Class resource/Arcane Surge (Mage)"] = "classpower.advanced.resource.extras.arcane.window.text "
         .. "classpower.advanced.resource.extras.arcane.window.text.from classpower.advanced.resource.extras.arcane.window.warn.last.gcd "
         .. "classpower.advanced.resource.extras.arcane.window.warn.seconds classpower.advanced.resource.extras.show.arcane.window "
         .. "colors.advanced.resource.extras.arcane.window.color colors.advanced.resource.extras.arcane.window.soul.color "
         .. "colors.advanced.resource.extras.arcane.window.warn.color",
     ["Class resource/Example"] = "classpower.advanced.resource.extras.preview.@effect state",
-    ["Class resource/Second resource bar"] = "classpower.advanced.resource.extras.resource.extra.@height offset.x offset.y width",
+    ["Class resource/Ignore Pain & Arcane bar"] = "classpower.advanced.resource.extras.resource.extra.@height offset.x offset.y width",
     ["Class resource/Hide when"] = "classpower.advanced.@resource.extras.visibility.independent resource.extras.visibility.out.of.combat "
         .. "visibility.independent visibility.out.of.combat visibility.sync.player.power.ooc visibility.when.empty visibility.when.full",
     ["Class resource/Colors"] = "classpower.advanced.style.opacity.bg classpower.advanced.style.opacity.empty "
@@ -433,12 +437,12 @@ rules["Dispel Symbol"] = {
         .. "unit.preview.selection.dispel_symbol_offset_x unit.preview.selection.dispel_symbol_offset_y",
 }
 rules["Extra health bar"] = {
-    ["Class resource/Hide when"] = "classpower.advanced.player.hp.@enabled text.enabled visibility.independent visibility.out.of.combat "
-        .. "visibility.when.empty visibility.when.full",
+    ["Class resource/Extra health bar"] = "classpower.advanced.player.hp.enabled",
+    ["Class resource/Hide when"] = "classpower.advanced.player.hp.visibility.@independent out.of.combat when.empty when.full",
     ["Class resource/Size and place"] = "classpower.advanced.player.hp.layout.@anchor gap height layer manual.width orb.size width.mode x y",
     ["Class resource/Textures and look"] = "classpower.advanced.player.hp.@layout.shape layout.smooth textures.bg textures.bg.alpha textures.color "
         .. "textures.fg textures.outline",
-    ["Class resource/Text"] = "classpower.advanced.player.hp.text.@center left player.hpbar.text.center.hide.percent.symbol "
+    ["Class resource/Text"] = "classpower.advanced.player.hp.text.@center enabled left player.hpbar.text.center.hide.percent.symbol "
         .. "player.hpbar.text.left.hide.percent.symbol player.hpbar.text.right.hide.percent.symbol reverse right sep size use.player.text x y",
 }
 rules["Absorb and heal prediction"] = {
@@ -598,29 +602,29 @@ rules["Texture layer"] = {
 rules["Texture 2"] = rules["Texture layer"]
 rules["Texture 3"] = rules["Texture layer"]
 rules["Dots on target"] = {
-    ["Debuffs/Spells"] = "aura_lists.card",
-    ["Debuffs/Icon look"] = "auras.custom-container.appearance.animate-new-icons auras.custom-container.appearance.dispel-type-border "
+    ["My dots/Spells"] = "aura_lists.card",
+    ["My dots/Icon look"] = "auras.custom-container.appearance.animate-new-icons auras.custom-container.appearance.dispel-type-border "
         .. "auras.custom-container.appearance.icon-zoom auras.custom-container.appearance.opacity auras.custom-container.appearance.pandemic.color "
         .. "auras.custom-container.appearance.style-padding auras.custom-container.appearance.tooltip auras.custom-container.custom4.dots.add "
         .. "auras.custom-container.custom4.dots.custom-id.add auras.custom-container.effect.color "
         .. "auras.custom-container.effect.only-during-pandemic-window auras.custom-container.effect.opacity auras.custom-container.effect.priority "
         .. "auras.custom-container.effect.thickness auras.custom-container.layout.iconheightpercent auras.unit-workspace.open-aura-style",
-    ["Debuffs/Cooldown"] = "auras.custom-container.appearance.cooldown-anchor auras.custom-container.appearance.cooldown-swipe "
+    ["My dots/Cooldown"] = "auras.custom-container.appearance.cooldown-anchor auras.custom-container.appearance.cooldown-swipe "
         .. "auras.custom-container.appearance.cooldown-text auras.custom-container.appearance.cooldowndecimalseconds "
         .. "auras.custom-container.appearance.cooldownsize auras.custom-container.appearance.cooldownx auras.custom-container.appearance.cooldowny "
         .. "auras.custom-container.appearance.swipe-direction auras3_styling.auras.style.appearance.round-up-duration-text",
-    ["Debuffs/Duration bar"] = "auras.custom-container.appearance.@duration-bar duration-direction duration-display duration-position "
+    ["My dots/Duration bar"] = "auras.custom-container.appearance.@duration-bar duration-direction duration-display duration-position "
         .. "durationbarheight",
-    ["Debuffs/Pandemic"] = "auras.custom-container.appearance.@pandemic.blend pandemic.border-opacity pandemic.enabled pandemic.style "
+    ["My dots/Pandemic"] = "auras.custom-container.appearance.@pandemic.blend pandemic.border-opacity pandemic.enabled pandemic.style "
         .. "pandemic.tint-opacity pandemicpadding pandemicthickness",
-    ["Debuffs/Stack count"] = "auras.custom-container.appearance.@stack-anchor stack-count stacksize stackx stacky",
-    ["Debuffs/Order"] = "auras.custom-container.custom4.ordering.@debuff-sort-method sort-direction",
-    ["Debuffs/Set up"] = "auras.custom-container.@custom4.setup.reset target-dots.auto-blacklist-debuffs target-dots.enabled "
+    ["My dots/Stack count"] = "auras.custom-container.appearance.@stack-anchor stack-count stacksize stackx stacky",
+    ["My dots/Order"] = "auras.custom-container.custom4.ordering.@debuff-sort-method sort-direction",
+    ["My dots/Set up"] = "auras.custom-container.@custom4.setup.reset target-dots.auto-blacklist-debuffs target-dots.enabled "
         .. "target-dots.portrait-cooldown-text target-dots.portrait-icon target-dots.portrait-max-icons target-dots.portrait-position-when-disabled",
-    ["Debuffs/Rows and place"] = "auras.custom-container.@effect.layer layout.anchor layout.growth layout.layer layout.max layout.perrow "
+    ["My dots/Rows and place"] = "auras.custom-container.@effect.layer layout.anchor layout.growth layout.layer layout.max layout.perrow "
         .. "layout.size layout.spacing",
-    ["Debuffs/Glow effect"] = "auras.custom-container.effect.type",
-    ["Debuffs/Never show"] = "auras.custom-container.filters.@hide-permanent max-duration",
+    ["My dots/Glow effect"] = "auras.custom-container.effect.type",
+    ["My dots/Never show"] = "auras.custom-container.filters.@hide-permanent max-duration",
 }
 rules["status:eliteicon"] = {
     ["Status icons/eliteicon"] = "unit.status.@placement.msuf2_status_layer selected.anchor selected.customicon selected.enabled selected.reset "

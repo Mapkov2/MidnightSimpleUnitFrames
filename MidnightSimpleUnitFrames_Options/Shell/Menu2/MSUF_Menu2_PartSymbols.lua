@@ -64,7 +64,7 @@ end
 local function Bar(w, h, fill, back, color)
     return { false, w, h, 0, 0, back }, { false, fill, h, (fill - w) / 2, 0, color }
 end
-local RED, GREEN = { .85, .27, .27 }, { .25, .6, .29 }
+local RED, GREEN, ROSE = { .85, .27, .27 }, { .25, .6, .29 }, { .88, .24, .42 }
 local function Icon(color)
     local pieces = { Outline(12, 12, color) }
     pieces[5] = { false, 4, 4, 0, 0, color }
@@ -85,6 +85,7 @@ local byKey = {
     ["Power text"] = { text = "52" },
     Buffs = Icon(),
     Debuffs = Icon(RED),
+    ["My dots"] = Icon(ROSE),
     Dispel = { { false, 12, 3, 0, 0 }, { false, 3, 12, 0, 0 } },
     ["Status icons"] = { { "Interface\\TargetingFrame\\UI-RaidTargetingIcons", 14, 14, 0, 0, nil, { 0, .25, 0, .25 }, true } },
     ["Whole frame"] = { Outline(16, 11) },

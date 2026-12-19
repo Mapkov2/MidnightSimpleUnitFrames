@@ -463,12 +463,13 @@ local function CheckDispelHome(ui, scope, owner)
     assert(not home.tabs and not home.switchPart and home.count and #home.parts > 0, where .. "the Dispel home is not a plain counted home")
     for _, name in ipairs(DISPEL_SECTIONS[owner.id]) do assert(home.byName[name], where .. "the Dispel home has no section " .. name) end
     assert(#home.sections == #DISPEL_SECTIONS[owner.id], where .. "the Dispel home has " .. #home.sections .. " sections")
+    local above = list.byKey["My dots"] or debuffs
     for index, other in ipairs(list) do
-        if other == debuffs then assert(list[index + 1] == home, where .. "the Dispel home is not directly below Debuffs") end
+        if other == above then assert(list[index + 1] == home, where .. "the Dispel home is not directly below " .. above.key) end
     end
     local row = assert(ListRow(ui, home), where .. "no Dispel list row")
     for index, entry in ipairs(ui.listEntries) do
-        if entry.home == debuffs then assert(ui.listEntries[index + 1].home == home, where .. "the Dispel row is not directly below Debuffs") end
+        if entry.home == above then assert(ui.listEntries[index + 1].home == home, where .. "the Dispel row is not directly below " .. above.key) end
     end
     -- The row counts the switches that are on, as the Status icons and Extra textures rows do.
     local function Expected()
@@ -530,11 +531,59 @@ local function CheckDispelHome(ui, scope, owner)
     CheckDispelLinks(ui, scope)
     dispelHomes = dispelHomes + 1
 end
+local function CheckMyDotsHome(ui, scope, owner)
+    local list, api, where = ui.homes, owner.adapter, client .. " " .. scope .. ": "
+    local home, debuffs, part = list.byKey["My dots"], list.byKey.Debuffs, ui.partByKey["Dots on target"]
+    for _, tab in ipairs(debuffs and debuffs.tabs or {}) do
+        assert(tab.label ~= "My dots", where .. "Debuffs still has a My dots tab")
+    end
+    if part then
+        assert(not (debuffs and debuffs.partSet[part]), where .. "Debuffs still holds Dots on target")
+    end
+    if not part then
+        assert(not home, where .. "My dots home exists without a Dots on target part")
+        return
+    end
+    assert(home and not home.tabs and home.switchPart == part, where .. "My dots is not a standalone switched home")
+    for index, other in ipairs(list) do
+        if other == debuffs then assert(list[index + 1] == home, where .. "My dots is not directly below Debuffs") end
+    end
+    for index, entry in ipairs(ui.listEntries) do
+        if entry.home == debuffs then assert(ui.listEntries[index + 1].home == home, where .. "My dots row is not directly below Debuffs") end
+    end
+    local debuffRow = assert(ListRow(ui, debuffs), where .. "no Debuffs list row")
+    local dotsRow = assert(ListRow(ui, home), where .. "no My dots list row")
+    assert(dotsRow.presence and dotsRow.presence:IsShown(), where .. "My dots list row has no switch")
+    local debuffPart = debuffs.switchPart
+    local wasDebuffs, wasDots = api.Presence(debuffPart, scope), api.Presence(part, scope)
+    assert(api.SetPresence(debuffPart, scope, false), where .. "could not turn Debuffs off")
+    assert(api.SetPresence(part, scope, true), where .. "could not turn My dots on")
+    Refresh(ui)
+    assert(not debuffRow.presence:GetChecked() and dotsRow.presence:GetChecked(),
+        where .. "My dots list switch did not stay on while Debuffs is off")
+    -- Clicking the My dots list switch toggles Dots on target independently of Debuffs.
+    World.FireScript(dotsRow.presence, "OnClick", "LeftButton")
+    mw:RunTimers()
+    assert(api.Presence(part, scope) == false and not dotsRow.presence:GetChecked(),
+        where .. "My dots list switch did not turn Dots on target off")
+    assert(api.SetPresence(part, scope, wasDots) and api.SetPresence(debuffPart, scope, wasDebuffs))
+    Refresh(ui)
+    -- Picking Dots on target opens the My dots home and hides its redundant Set up Enabled row.
+    Homes.Open(ui, list[1].key)
+    mw:RunTimers()
+    assert(ui:SelectPart(part.key) and ui.homeKey == "My dots" and ui.inspectedKey == part.key,
+        where .. "picking Dots on target did not open My dots")
+    mw:RunTimers()
+    for _, entry in ipairs(ui.entries) do
+        assert(entry.setting ~= part.presence, where .. "My dots still shows a duplicate Enabled row in Set up")
+    end
+end
 for _, scope in ipairs(scopes) do
     local ui = Open(scope)
     if scope == "target" then CheckPortrait(ui, scope) end
     OpenEveryHome(ui, scope, mod)
     CheckDispelHome(ui, scope, mod)
+    CheckMyDotsHome(ui, scope, mod)
     -- A list switch writes what the part's own switch writes, and back.
     local castbar = ui.homes.byKey.Castbar
     local row = castbar and ListRow(ui, castbar)
@@ -1310,6 +1359,141 @@ do
         assert(now == holder and at == top, "target: the status tiles moved from " .. top .. " to " .. tostring(at) .. " after click " .. n)
     end
     assert(tile.widget:GetChecked() == was, "target: the second click did not turn the indicator back")
+end
+
+-- Arcane Surge (Mage) puts its enable toggle in the accordion heading instead of repeating a checkbox row inside.
+if client == "Mainline" then
+    local editor = Open("player")
+    local classPart = assert(editor.partByKey["Class resource"])
+    local wasPartOn = adapter.Presence(classPart, "player")
+    if not wasPartOn then adapter.SetPresence(classPart, "player", true) mw:RunTimers() end
+    assert(Homes.Open(editor, "Class resource"))
+    mw:RunTimers()
+    local arcaneId = "Class resource/Resource/Arcane Surge (Mage)"
+    Homes.OpenState(editor, editor.homes.byKey["Class resource"])[arcaneId] = true
+    Refresh(editor)
+    local arcaneEntry
+    for _, entry in ipairs(editor.entries) do
+        if entry.heading == arcaneId then arcaneEntry = entry end
+        assert(not (entry.setting and entry.setting.savedKey == "bars.showArcaneWindow"),
+            "player: Arcane Surge window timer is still shown as a row inside its accordion")
+    end
+    assert(arcaneEntry and arcaneEntry.switch and arcaneEntry.switch.savedKey == "bars.showArcaneWindow",
+        "player: Arcane Surge (Mage) heading has no showArcaneWindow switch")
+    local frame = assert(HeadingFrame(editor, arcaneEntry))
+    local check = assert(frame.presence)
+    assert(check:IsShown() and check:IsEnabled(), "player: Arcane Surge (Mage) heading switch is not shown and enabled")
+    assert(not (frame.value and frame.value:IsShown()), "player: Arcane Surge (Mage) heading still shows summary text")
+    local scope = M.EditorSpecs.ScopeOf(editor, arcaneEntry.switch)
+    local before = M.UnitEditorRows.ReadPresence(arcaneEntry.switch, scope)
+    World.FireScript(check, "OnClick", "LeftButton")
+    mw:RunTimers()
+    assert(M.UnitEditorRows.ReadPresence(arcaneEntry.switch, scope) == not before,
+        "player: Arcane Surge (Mage) heading switch did not toggle showArcaneWindow")
+    World.FireScript(check, "OnClick", "LeftButton")
+    mw:RunTimers()
+    assert(M.UnitEditorRows.ReadPresence(arcaneEntry.switch, scope) == before,
+        "player: Arcane Surge (Mage) heading switch did not toggle back")
+    if not wasPartOn then adapter.SetPresence(classPart, "player", wasPartOn) mw:RunTimers() end
+end
+
+-- Ignore Pain (Warrior) puts its enable toggle in the accordion heading, matching Arcane Surge (Mage).
+if client == "Mainline" then
+    local editor = Open("player")
+    local classPart = assert(editor.partByKey["Class resource"])
+    local wasPartOn = adapter.Presence(classPart, "player")
+    if not wasPartOn then adapter.SetPresence(classPart, "player", true) mw:RunTimers() end
+    assert(Homes.Open(editor, "Class resource"))
+    mw:RunTimers()
+    local painId = "Class resource/Resource/Ignore Pain (Warrior)"
+    Homes.OpenState(editor, editor.homes.byKey["Class resource"])[painId] = true
+    Refresh(editor)
+    local painEntry
+    for _, entry in ipairs(editor.entries) do
+        if entry.heading == painId then painEntry = entry end
+        assert(not (entry.setting and entry.setting.savedKey == "bars.showIgnorePain"),
+            "player: Ignore Pain duration is still shown as a row inside its accordion")
+    end
+    assert(painEntry and painEntry.switch and painEntry.switch.savedKey == "bars.showIgnorePain",
+        "player: Ignore Pain (Warrior) heading has no showIgnorePain switch")
+    local frame = assert(HeadingFrame(editor, painEntry))
+    local check = assert(frame.presence)
+    assert(check:IsShown() and check:IsEnabled(), "player: Ignore Pain (Warrior) heading switch is not shown and enabled")
+    local scope = M.EditorSpecs.ScopeOf(editor, painEntry.switch)
+    local before = M.UnitEditorRows.ReadPresence(painEntry.switch, scope)
+    World.FireScript(check, "OnClick", "LeftButton")
+    mw:RunTimers()
+    assert(M.UnitEditorRows.ReadPresence(painEntry.switch, scope) == not before,
+        "player: Ignore Pain (Warrior) heading switch did not toggle showIgnorePain")
+    World.FireScript(check, "OnClick", "LeftButton")
+    mw:RunTimers()
+    assert(M.UnitEditorRows.ReadPresence(painEntry.switch, scope) == before,
+        "player: Ignore Pain (Warrior) heading switch did not toggle back")
+    if not wasPartOn then adapter.SetPresence(classPart, "player", wasPartOn) mw:RunTimers() end
+end
+
+-- Alt mana and Extra health put their master switch on an open top heading (never on Hide when) and their text toggle on Text.
+do
+    local editor = Open("player")
+    local home = assert(editor.homes.byKey["Class resource"])
+    assert(Homes.Open(editor, "Class resource"))
+    mw:RunTimers()
+    for _, spec in ipairs({
+        { tab = "Alt mana", partKey = "Alt mana bar", head = "Class resource/Alt mana/Alt mana bar",
+            saved = "bars.showAltMana", textHead = "Class resource/Alt mana/Text", textSaved = "bars.altManaTextEnabled",
+            hideHead = "Class resource/Alt mana/Hide when" },
+        { tab = "Extra health", partKey = "Extra health bar", head = "Class resource/Extra health/Extra health bar",
+            saved = "bars.playerHPBarEnabled", textHead = "Class resource/Extra health/Text", textSaved = "bars.playerHPBarTextEnabled",
+            hideHead = "Class resource/Extra health/Hide when" },
+    }) do
+        local part = assert(editor.partByKey[spec.partKey])
+        local wasOn = adapter.Presence(part, "player")
+        if wasOn then adapter.SetPresence(part, "player", false) mw:RunTimers() end
+        local targetTab = assert(home.tabOf[spec.partKey])
+        local tabButton
+        for _, b in ipairs(editor.currentRows.widgets["tabs:" .. home.key].buttons) do
+            if b.tab == targetTab then tabButton = b break end
+        end
+        assert(tabButton, "player: missing tab button for " .. spec.tab)
+        World.FireScript(tabButton, "OnClick", "LeftButton")
+        mw:RunTimers()
+        local openState = Homes.OpenState(editor, home)
+        openState[spec.textHead] = true
+        openState[spec.hideHead] = true
+        Refresh(editor)
+        local firstSection, headEntry, textEntry, hideEntry
+        for _, entry in ipairs(editor.entries) do
+            if entry.section and not firstSection then firstSection = entry end
+            if entry.heading == spec.head then headEntry = entry end
+            if entry.heading == spec.textHead then textEntry = entry end
+            if entry.heading == spec.hideHead then hideEntry = entry end
+            assert(not (entry.setting and entry.setting.savedKey == spec.saved),
+                "player: " .. spec.saved .. " is still shown as a row instead of its top heading switch")
+            assert(not (entry.setting and entry.setting.savedKey == spec.textSaved),
+                "player: " .. spec.textSaved .. " is still shown as a row instead of the Text heading switch")
+        end
+        assert(firstSection == headEntry, "player: " .. spec.tab .. " top switch heading is not the first section")
+        assert(headEntry and not headEntry.disclosure and headEntry.switch and headEntry.switch.savedKey == spec.saved,
+            "player: " .. spec.tab .. " top heading has no " .. spec.saved .. " switch")
+        assert(textEntry and textEntry.switch and textEntry.switch.savedKey == spec.textSaved,
+            "player: " .. spec.tab .. " Text heading has no " .. spec.textSaved .. " switch")
+        assert(hideEntry and not hideEntry.switch,
+            "player: " .. spec.tab .. " Hide when heading must not carry a switch")
+        local frame = assert(HeadingFrame(editor, headEntry))
+        local check = assert(frame.presence)
+        assert(check:IsShown() and check:IsEnabled(), "player: " .. spec.tab .. " top switch must be shown and enabled while off")
+        local scope = M.EditorSpecs.ScopeOf(editor, headEntry.switch)
+        assert(M.UnitEditorRows.ReadPresence(headEntry.switch, scope) == false)
+        World.FireScript(check, "OnClick", "LeftButton")
+        mw:RunTimers()
+        assert(M.UnitEditorRows.ReadPresence(headEntry.switch, scope) == true,
+            "player: " .. spec.tab .. " top switch did not turn the bar on")
+        World.FireScript(check, "OnClick", "LeftButton")
+        mw:RunTimers()
+        assert(M.UnitEditorRows.ReadPresence(headEntry.switch, scope) == false,
+            "player: " .. spec.tab .. " top switch did not turn the bar back off")
+        if wasOn then adapter.SetPresence(part, "player", wasOn) mw:RunTimers() end
+    end
 end
 
 assert(loneTabs > 0, "no home with a lone tab was opened (Group Debuffs)")

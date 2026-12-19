@@ -94,7 +94,8 @@ local function AddSections(owner, names, spec, extra)
             local label = extra and extra[name] or spec.labels and spec.labels[name] or name
             local section = { name = name, label = name == "Rows and place" and "Rows and growth" or label,
                 open = open or nil, caption = caption,
-                home = owner.home, tab = tab, style = spec.styles and spec.styles[name], switch = spec.switches and spec.switches[name],
+                home = owner.home, tab = tab, style = spec.styles and spec.styles[name],
+                switch = tab and tab.switches and tab.switches[name] or spec.switches and spec.switches[name],
                 id = owner.home.key .. "/" .. (tab and tab.label or "") .. "/" .. name }
             local byName = owner.byName
             if spec.parents and spec.parents[name] then section.parent = byName[spec.parents[name]]
@@ -152,7 +153,7 @@ local function BuildHome(list, spec, parts)
     if spec.count == "status" then StatusSections(home, spec, parts, list)
     else AddSections(home, spec.sections or {}, spec) end
     for _, tabSpec in ipairs(spec.tabs or {}) do
-        local tab = { label = tabSpec.label, parts = {} }
+        local tab = { label = tabSpec.label, parts = {}, switches = tabSpec.switches }
         for _, key in ipairs(tabSpec.parts) do
             local part = list.partByKey[key]
             if part and home.partSet[part] then tab.parts[#tab.parts + 1], home.tabOf[key] = part, tab end
@@ -756,13 +757,13 @@ function Homes.ListChrome(ui)
             parent = ui.previewColumn
             local chip = CreateFrame("Frame", nil, parent)
             chip:SetFrameLevel(parent:GetFrameLevel() + 40)
-            chip:SetPoint("TOPLEFT", parent, "TOPLEFT", Space.md, -Space.md)
+            chip:SetPoint("TOPLEFT", parent, "TOPLEFT", Space.md, -34)
             local back = chip:CreateTexture(nil, "BACKGROUND")
             back:SetAllPoints(chip)
-            back:SetColorTexture(0, 0, 0, 0.6)
+            back:SetColorTexture(0, 0, 0, 0.65)
             hint = T.Font(chip, "GameFontNormal", Tr("Click a part to change it"), T.colors.text, "editorSection")
             hint:SetPoint("LEFT", chip, "LEFT", Space.sm, 0)
-            chip:SetSize(math.ceil(hint:GetStringWidth() or 0) + 2 * Space.sm, 40)
+            chip:SetSize(math.ceil(hint:GetStringWidth() or 0) + 2 * Space.sm, 26)
             ui.homesHintChip = chip
         end
         hint:SetJustifyH("LEFT")
@@ -1859,14 +1860,15 @@ local function StatusTiles(ui, home, order, byId, entries, status, held)
 end
 -- The section the actions close: an open Color section, else the first open one; none (no open section listed) puts them last.
 local function ActionsAfter(order, byId)
-    local first
+    local first, fallback
     for _, section in ipairs(order) do
         if section.open and byId[section] and not section.status then
             if section.name == "Color" or section.name == "Colors" then return section end
-            first = first or section
+            fallback = fallback or section
+            if not (section.switch and #byId[section] == 1) then first = first or section end
         end
     end
-    return first
+    return first or fallback
 end
 -- The entries of the settings column for a home (EditorShellPanels' row painter reads them): the tabs, then the sections in order,
 -- each under its caption. The actions of its parts (links, presets) are one quiet row at the end of its Color section, never a
