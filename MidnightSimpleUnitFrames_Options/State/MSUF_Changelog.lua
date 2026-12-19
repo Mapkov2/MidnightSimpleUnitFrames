@@ -8,56 +8,58 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "19B794A58187538A6344A7D3CFC86EB41560987A2C366CBB73F7A3E37167F888",
-    currentVersion = "8.0.0-beta1",
+    sourceSha256 = "705F83FD28AB0E6A203F06FE13BA154714B525780C65E9C4921B41B353C52791",
+    currentVersion = "8.0.0-beta3",
     historyFromVersion = "7.0.4",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-beta1",
+    rangeLabel = "7.0.51 -> 8.0.0-beta3",
     entries = {
         {
-            version = "8.0.0-beta1",
-            date = "2026-12-17",
+            version = "8.0.0-beta3",
+            date = "2026-12-19",
             sections = {
                 {
                     title = "Highlights",
                     bullets = {
                         {
-                            text = "Show class resources on your target frame. Position and size a second view of your own resource. The player frame can stay hidden while the target display is active.",
+                            text = "Choose one frame shape. Switch MSUF frames, class resources, castbars and icons together between Square, Rounded and Slanted, with slant strength and rounded icon step controls.",
                             linkless = true,
                         },
                         {
-                            text = "Choose a health gradient. Fade from green or the unit's class color to red as health falls. Preview the result on unit and group frames.",
+                            text = "Find and toggle settings faster. Search ranks results by everyday words, folds repeated per-frame entries, switches settings right from the result list and keeps your query while changing pages.",
                             linkless = true,
                         },
                         {
-                            text = "Choose a starting layout. Frame setup offers ten presets even without MSUF Suite. With Suite installed, your choice carries over into setup.",
+                            text = "Select multiple movers and previews. Hold Shift to select and adjust multiple Edit Mode movers as well as unit and group editor previews together.",
+                            linkless = true,
+                        },
+                        {
+                            text = "Turn unit or group frames off. Module off switches let you disable Unit Frames or Group Frames cleanly for the session.",
                             linkless = true,
                         },
                     },
                 },
                 {
-                    title = "Frames and auras",
+                    title = "All frames, menus and editing",
                     bullets = {
-                        "Set health and power fill directions separately. Choose textures per frame and add divisions to group bars.",
-                        "Choose which buffs and debuffs to show, including more filters for spells you cast. MSUF Highlights uses the selected list and still respects your blacklist.",
-                        "Find Dispel settings alongside related border controls. Aggro tests now update the detached preview.",
-                        "Improved spacing for health and power text on short frames and made timers easier to read on small group aura previews.",
+                        "Rebuilt All frames as a ten-step checklist with tiles, symbols and each frame's own values. Moved timer bars to Player > Castbar, keeping them usable while the Player frame is off.",
+                        "Fold the navigation rail to an icon strip behind a menu button, and light up a part's preview element while hovering its row.",
+                        "Moved Class resource under Power bar in the unit editor parts list, added color dots on Health bar headings for absorb and prediction colors, and let the Edit Mode Cast button choose either the frame's castbar or the All frames castbar.",
+                        "Fixed menu scale slider dragging, direct clicks on status tile checkboxes, card color outline gear placement, inspector scroll range, swapped inspector rows and preview drags when changing profiles.",
                     },
                 },
                 {
-                    title = "Editing and search",
+                    title = "Frames, castbars, colors and WoW Forever",
                     bullets = {
-                        "Focus on a single mover in Edit Mode. Back and Forward remember more of your place in the editor.",
-                        "Search understands more questions about frames and auras. You can also filter the settings list inside the editor.",
-                        "Restore your previous global font after trying a new look. Improved dropdown placement and the fit of frame previews in narrow windows.",
-                        "Fixed changes to destination status icon previews when copying settings and restored the preferred menu size after zooming out.",
+                        "Added Blizzard Absorb and Blizzard Heal Absorb bar textures with Blizzard's shield stripes, plus a color picker for the highlighted last channel tick.",
+                        "Live frames preview the edited color while the color picker is open.",
+                        "Fixed Edit Mode leaving frames locked when started from a frame page, castbar shifts when detaching or reattaching near the screen edge, ClassPower preview anchoring, group-page Undo scoping and Warrior Shield Bash rank tracking on WoW Forever.",
                     },
                 },
                 {
-                    title = "Unit frame text and translations",
+                    title = "Performance",
                     bullets = {
-                        "Reduced repeated checks when health and power text updates in combat, including compact numbers and percentages.",
-                        "Added translations for profile recovery, slash commands, frame settings and menu controls.",
+                        "Reused compiled frame specs in Looks previews, asked MSUF Suite only for preset keys until a preset is staged, skipped redundant secret-value and unchanged scalar checks, shared Colors click-target scripts and skipped repainting hidden windows.",
                     },
                 },
             },

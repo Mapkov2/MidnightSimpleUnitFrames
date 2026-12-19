@@ -1,5 +1,37 @@
 # Midnight Simple Unit Frames Changelog
 
+## 8.0.0-beta3 - 2026-12-19
+
+Changes since 8.0.0 Beta 1. Restart WoW after updating to load the new artwork.
+
+### Highlights
+
+- **Choose one frame shape.** Switch MSUF frames, class resources, castbars and icons together between Square, Rounded and Slanted, with slant strength and rounded icon step controls.
+<!-- msuf-menu-link: none -->
+- **Find and toggle settings faster.** Search ranks results by everyday words, folds repeated per-frame entries, switches settings right from the result list and keeps your query while changing pages.
+<!-- msuf-menu-link: none -->
+- **Select multiple movers and previews.** Hold Shift to select and adjust multiple Edit Mode movers as well as unit and group editor previews together.
+<!-- msuf-menu-link: none -->
+- **Turn unit or group frames off.** Module off switches let you disable Unit Frames or Group Frames cleanly for the session.
+<!-- msuf-menu-link: none -->
+
+### All frames, menus and editing
+
+- Rebuilt All frames as a ten-step checklist with tiles, symbols and each frame's own values. Moved timer bars to Player > Castbar, keeping them usable while the Player frame is off.
+- Fold the navigation rail to an icon strip behind a menu button, and light up a part's preview element while hovering its row.
+- Moved Class resource under Power bar in the unit editor parts list, added color dots on Health bar headings for absorb and prediction colors, and let the Edit Mode Cast button choose either the frame's castbar or the All frames castbar.
+- Fixed menu scale slider dragging, direct clicks on status tile checkboxes, card color outline gear placement, inspector scroll range, swapped inspector rows and preview drags when changing profiles.
+
+### Frames, castbars, colors and WoW Forever
+
+- Added Blizzard Absorb and Blizzard Heal Absorb bar textures with Blizzard's shield stripes, plus a color picker for the highlighted last channel tick.
+- Live frames preview the edited color while the color picker is open.
+- Fixed Edit Mode leaving frames locked when started from a frame page, castbar shifts when detaching or reattaching near the screen edge, ClassPower preview anchoring, group-page Undo scoping and Warrior Shield Bash rank tracking on WoW Forever.
+
+### Performance
+
+- Reused compiled frame specs in Looks previews, asked MSUF Suite only for preset keys until a preset is staged, skipped redundant secret-value and unchanged scalar checks, shared Colors click-target scripts and skipped repainting hidden windows.
+
 ## 8.0.0-beta1 - 2026-12-17
 
 Changes since 8.0.0 Alpha 12.
