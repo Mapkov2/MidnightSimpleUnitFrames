@@ -176,7 +176,7 @@ local function PlaceClassPowerAnchor(st)
     local live, x, y, ratio = st.cpLive, st.cpLiveX, st.cpLiveY, st.cpLiveRatio
     stand:ClearAllPoints()
     if not x then
-        stand:SetAllPoints(body)
+        stand:SetAllPoints(st.mock.classPower:IsShown() and st.mock.classPower or body)
         return
     end
     stand:SetSize(S(live:GetWidth() * ratio), S(live:GetHeight() * ratio))
@@ -230,16 +230,16 @@ local function PlaceResourceHandles(st)
 end
 --- The resource extras (Ignore Pain, Arcane window, mana spend, marks) are the shared auxiliary painter's samples on this frame.
 function Stage.RenderClassPower(st)
-    PlaceClassPowerAnchor(st)
     RenderClassPowerScene(st)
+    PlaceClassPowerAnchor(st)
     local extras = MenuState.ResourceExtrasPreview
     if extras then
         extras.PaintOnFrame(st)
         -- These bars depend on the class scene. Refit changed bounds before placing their handles.
         if Stage.MeasurePlayerBars(st) and not st.box._manualZoom and not st.box._dragFrozenScale then
             Stage.ResolveScaleAndLevels(st)
-            PlaceClassPowerAnchor(st)
             RenderClassPowerScene(st)
+            PlaceClassPowerAnchor(st)
         end
         PlaceResourceHandles(st)
     end
