@@ -104,6 +104,30 @@ Commit(made)
 local madeOk, madeCompact = env.MSUF_ExportExternal(env.MSUF_ActiveProfile)
 Check(madeOk and type(madeCompact) == "string", "the made-up look did not export")
 Commit(factory)
+-- Without the Suite, Unit Frames and Group Frames still expose all four look presets from StandaloneFramePresets.
+do
+    local standalone = Looks.Presets(true)
+    for _, key in ipairs({ "modernDark", "wayfarer", "yulu", "blizzard" }) do
+        Check(standalone[key] ~= nil, "standalone Looks.Presets(true) is missing " .. key)
+        local look = Check(Looks.Stage(key), "standalone Looks.Stage failed for " .. key)
+        if key == "wayfarer" or key == "blizzard" then
+            local path = look.player and look.player.texLayerCustomTexturePath
+            Check(type(path) == "string" and path:find("MidnightSimpleUnitFrames\\Media\\Presets\\", 1, true),
+                "standalone " .. key .. " did not use Core preset artwork: " .. tostring(path))
+        end
+    end
+    for _, scope in ipairs({ "units", "groups" }) do
+        Commit(factory)
+        local before = Profile()
+        Check(Looks.Apply("wayfarer", scope), "standalone wayfarer did not apply to " .. scope)
+        w:RunTimers()
+        Check(next(Diff(before, Profile(), nil, {})) ~= nil, "standalone wayfarer changed nothing on " .. scope)
+        Check(Looks.Apply("current", scope), "standalone Current look failed on " .. scope)
+        w:RunTimers()
+        Check(next(Diff(before, Profile(), nil, {})) == nil, "standalone Current look left diff on " .. scope)
+    end
+    Commit(factory)
+end
 presets[#presets + 1] = { key = "made", compact = madeCompact }
 local suitePresets = core.SuiteLink.SetupFramePresets
 core.SuiteLink.SetupFramePresets = function() return presets end
@@ -469,7 +493,7 @@ end
 
 ------------------------------------------------------------------ the page
 Commit(starts[2].profile)
--- Without the Suite the page asks the real link, which has no presets then.
+-- Without the Suite the page asks the real link and falls back to StandaloneFramePresets.
 if not suiteRoot then core.SuiteLink.SetupFramePresets = suitePresets end
 Check(M.Open("home"), "the menu did not open")
 w:RunTimers()
@@ -487,7 +511,7 @@ local function LooksUI(kind)
     end
     return ui
 end
-local CARD_KEYS = suiteRoot and "current default modernDark wayfarer yulu blizzard" or "current default"
+local CARD_KEYS = "current default modernDark wayfarer yulu blizzard"
 local function CheckCards(ui)
     -- Native double anchors may still report the old bounds while the button is being sized.
     local card = ui.cards[1]
@@ -646,7 +670,7 @@ do
         end
     end
     Check(overflow == ((M.SupportsFrameScope("boss") and M.SupportsFrameScope("arena")) and 1 or 0), "wrong overflow tab count " .. overflow)
-    local expected = core.Client.IsRetail and "silvermoon" or "studio"
+    local expected = core.Client.IsRetail and "dark_stone" or "studio"
     Check(M.previewBackground == expected, "Looks changed the shared preview default")
     local image = preview.host._msuf2PreviewCanvasImage
     Check(image:IsShown() and image:GetTexture():find("dark_stone", 1, true), "Looks lost its own background")
@@ -839,7 +863,7 @@ end
 if Has("focus") then CheckStack(units, "focus", { "Anduin" }, { 0.72 }) end
 CheckStack(units, "pet", { "Wolf" }, { 0.95 })
 Check(not M.navButtons.frame_defaults, "the Frame Defaults rail item is still there")
-local pick = suiteRoot and 4 or 2
+local pick = 4
 local before = Profile()
 -- The Current look card draws the old look: its group frames carry the old global bar texture as their own.
 -- Its unit frames draw the old global font and background tint, which the painters read from MSUF_DB.
@@ -1142,7 +1166,7 @@ do
     Click(ui.cards[2])
     Check(ui.restoreFont and ui.restoreFont:IsShown() and ui.fontNotice:IsShown() and not ui.line:IsShown(),
         "no inline font restore after changing the global font")
-    if suiteRoot then Click(ui.cards[3]) end
+    Click(ui.cards[3])
     local selected, styled = Looks.Selected("units"), Profile()
     Check(Looks.PreviousFont() == original and styled.general.fontKey ~= original, "lost original font between picks")
     Click(ui.restoreFont)

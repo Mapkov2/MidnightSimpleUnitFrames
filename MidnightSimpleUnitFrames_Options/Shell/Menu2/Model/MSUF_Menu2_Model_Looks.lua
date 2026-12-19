@@ -8,11 +8,11 @@ M.Looks = Looks
 local Rules = M.LookRules
 local Fields = MSUF.ProfileFields
 local DeepCopy, Equal = M.DeepCopy, Fields.Equal
--- The cards in their order. A Suite preset card needs the Suite's preset of that key (SuiteLink.SetupFramePresets).
+-- The cards in their order. Presets come from the Suite when loaded, else from StandaloneFramePresets.
 Looks.CARDS = {
     { key = "current", name = "Current look" }, { key = "default", name = "MSUF Default" },
-    { key = "modernDark", name = "Modern Dark", suite = true }, { key = "wayfarer", name = "Wayfarer", suite = true },
-    { key = "yulu", name = "Yulu", suite = true }, { key = "blizzard", name = "Blizzard", suite = true },
+    { key = "modernDark", name = "Modern Dark" }, { key = "wayfarer", name = "Wayfarer" },
+    { key = "yulu", name = "Yulu" }, { key = "blizzard", name = "Blizzard" },
 }
 local compiled, memo = {}, {}
 local function Compile(family)
@@ -254,17 +254,31 @@ function Looks.Merge(profile, look, groupsOnly)
 end
 
 local function BaseProfile() return MSUF.ProfileVariants.BaseSnapshot(M.EnsureDB(), true) end
--- The Suite's presets by key. keysOnly checks availability without decoding or
--- transforming layouts when the Suite exposes GetSetupFramePresetKeys.
-function Looks.Presets(keysOnly)
-    local byKey = {}
-    local list = MSUF.SuiteLink.SetupFramePresets(keysOnly and { keysOnly = true } or nil)
+local standalonePresets
+local function StandalonePresets()
+    if not standalonePresets then standalonePresets = M.StandaloneFramePresets() end
+    return standalonePresets
+end
+local function AddPresets(byKey, list, keysOnly)
     for _, preset in ipairs(list or {}) do
         local hasPayload = type(preset.compact) == "string" and preset.compact ~= ""
-        if type(preset.key) == "string" and (hasPayload or (keysOnly and preset.available == true)) then
+        if type(preset.key) == "string" and not byKey[preset.key]
+            and (hasPayload or (keysOnly and preset.available == true)) then
             byKey[preset.key] = preset
         end
     end
+end
+local function NeedsStandalone(byKey)
+    for _, card in ipairs(Looks.CARDS) do
+        if card.key ~= "current" and card.key ~= "default" and not byKey[card.key] then return true end
+    end
+end
+-- Available presets by key: Suite presets first, with Core's StandaloneFramePresets as fallback.
+-- keysOnly checks Suite availability without decoding when the Suite exposes GetSetupFramePresetKeys.
+function Looks.Presets(keysOnly)
+    local byKey = {}
+    AddPresets(byKey, MSUF.SuiteLink.SetupFramePresets(keysOnly and { keysOnly = true } or nil), keysOnly)
+    if NeedsStandalone(byKey) then AddPresets(byKey, StandalonePresets(), keysOnly) end
     return byKey
 end
 --- presets: Looks.Presets(true) of the caller (one list for all cards of a page).
@@ -274,12 +288,16 @@ function Looks.Available(card, presets)
 end
 -- Staged looks are kept for the session: decoding a preset is a long step.
 local staged = {}
-local function PresetCompact(key)
-    for _, preset in ipairs(MSUF.SuiteLink.SetupFramePresets({ key = key }) or {}) do
+local function FindCompact(list, key)
+    for _, preset in ipairs(list or {}) do
         if preset.key == key and type(preset.compact) == "string" and preset.compact ~= "" then
             return preset.compact
         end
     end
+end
+local function PresetCompact(key)
+    return FindCompact(MSUF.SuiteLink.SetupFramePresets({ key = key }), key)
+        or FindCompact(StandalonePresets(), key)
 end
 function Looks.Stage(key)
     local cached = staged[key]
