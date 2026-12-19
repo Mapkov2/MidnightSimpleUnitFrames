@@ -328,10 +328,47 @@ local gameplaySwitches = {
     ["gameplay.enableCombatStateText"] = "enableCombatStateText",
     ["gameplay.enableCombatCrosshair"] = "enableCombatCrosshair",
 }
+-- Unit frame editor switches: the editor's own read/write of the row (EditorSpecs.RowAccess), found by control ID.
+-- The control map is built on the first painted switch and kept with the search index.
+local unitRows
+local function UnitSwitch(rec)
+    local unit = rec.key:match("^uf_(%a+)$")
+    local control = unit and Search.StaticIndex.TargetField(rec, "controlId")
+    -- A folded result stands for several frames; one switch would change only the first.
+    if not control or rawget(rec, "foldMembers") or not (M.EditorCatalog and M.EditorSpecs) then return end
+    if not unitRows then
+        unitRows = {}
+        for _, scope in ipairs(M.EditorCatalog.Scopes("Unit frames")) do
+            for _, part in ipairs(M.EditorCatalog.Scope("Unit frames", scope)) do
+                for _, group in ipairs(part.groups) do
+                    for _, row in ipairs(group.rows) do unitRows[scope .. "\031" .. row.control] = row end
+                end
+            end
+        end
+    end
+    local row = unitRows[unit .. "\031" .. control]
+    local access = row and M.EditorSpecs.RowAccess(row, unit)
+    if access and (access.kind == "toggle" or access.kind == "check") and access.enabled() then return access end
+end
+
+-- The editor rows behind result switches: built on the first painted switch, dropped when the menu closes.
+function Search.ReleaseSwitchRows() unitRows = nil end
+
 local function ReadOrSetSwitch(rec, value)
     if not rec or rec.kind ~= "toggle" or Search._RenderContext.SearchCombatLocked() then return end
+    -- A folded row stands for several frames or bars; one switch would change only the first, so it only opens.
+    if rawget(rec, "foldMembers") then return end
     local provider = rec.providerRow
     if provider and type(provider.searchSwitch) == "function" then return provider.searchSwitch(provider, value) end
+    local access = not provider and UnitSwitch(rec)
+    if access then
+        if value ~= nil then
+            -- The editor's own write: history (undo) and the page's apply, as a click on the page.
+            access.write(value)
+            if M.activeKey == rec.key then M.RepaintPageAfterDataChange(rec.key, "search", { inPlace = true }) end
+        end
+        return access.get() == true
+    end
     if rec.key ~= "gameplay" or provider then return end
     local key = gameplaySwitches[Search.StaticIndex.TargetField(rec, "settingKey")]
     if not key then return end
