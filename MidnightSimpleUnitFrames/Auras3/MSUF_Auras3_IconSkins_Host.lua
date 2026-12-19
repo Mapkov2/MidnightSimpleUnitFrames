@@ -125,6 +125,14 @@ local function ShapeOf(choice)
 end
 
 local SHAPES = { RECTANGLE, "CIRCLE", "ROUNDED", "DIAMOND", "HEXAGON", "STAR", "BLIZZARD", "SLANTED", "SLANTED_MIRROR" }
+-- The other slant strengths' ids after them (Shape.STEP_IDS: SLANTED_S1, SLANTED_MIRROR_S1, ... _S5; none for 3).
+for strength, ids in ipairs(Shape.STEP_IDS.SLANTED) do
+    if strength ~= 3 then SHAPES[#SHAPES + 1], SHAPES[#SHAPES + 2] = ids[1], ids[2] end
+end
+-- The other rounded strengths' ids after them (ROUNDED_S1, ROUNDED_S2, ROUNDED_S4, ROUNDED_S5; ROUNDED is 3).
+for strength, ids in ipairs(Shape.STEP_IDS.ROUNDED) do
+    if strength ~= 3 then SHAPES[#SHAPES + 1] = ids[1] end
+end
 local DRAWN = {}
 for i = 1, #SHAPES do DRAWN[SHAPES[i]] = true end
 local maskOwned = setmetatable({}, { __mode = "k" }) -- owner -> its shape mask

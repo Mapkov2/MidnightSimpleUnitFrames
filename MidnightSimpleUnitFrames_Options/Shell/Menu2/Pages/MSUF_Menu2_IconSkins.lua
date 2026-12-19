@@ -1040,7 +1040,7 @@ local function BuildCustomLook(P, b, section)
     section.note = W.Text(section, "No border uses your own border and shadow.", 24, -16, width - 48, T.colors.muted)
     local y = -50
     local shapeDrop = BindDropdown(ctx, section, "Icon shape (all icon types)", 24, y, M.AURA_ICON_SHAPE_VALUES, width - 48,
-        function() return Model.ReadSharedAppearanceIconShape("buff") end,
+        function() return A3.IconShape.AtStrength(Model.ReadSharedAppearanceIconShape("buff"), 3) end,
         function(value)
             if Model.WriteAllSharedAppearanceIconShape then
                 Model.WriteAllSharedAppearanceIconShape(value or RECTANGLE)

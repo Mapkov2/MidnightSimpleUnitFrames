@@ -58,7 +58,7 @@ local DURATION_BAR_DISPLAY_VALUES = M.AuraSettings.DURATION_BAR_DISPLAY_VALUES
 local DURATION_BAR_POSITION_VALUES = M.AuraSettings.DURATION_BAR_POSITION_VALUES
 local DURATION_BAR_DIRECTION_VALUES = M.AuraSettings.DURATION_BAR_DIRECTION_VALUES
 M.AURA_ICON_SHAPE_VALUES = VTP("RECTANGLE=Rectangular (current)|FOLLOW_PORTRAIT=Follow frame portrait|CIRCLE=Circle|ROUNDED=Rounded|DIAMOND=Diamond|"
-    .. "HEXAGON=Hexagon|STAR=Star|BLIZZARD=Blizzard portrait")
+    .. "HEXAGON=Hexagon|STAR=Star|BLIZZARD=Blizzard portrait|SLANTED=Slanted|SLANTED_MIRROR=Slanted (mirrored)")
 --- The aura icon shapes for icons with no portrait to follow (castbar icons, the PvP trinket).
 function M.IconShapeValues()
     local values = {}

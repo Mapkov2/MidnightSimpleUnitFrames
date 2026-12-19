@@ -5,7 +5,9 @@ SLANTED cuts the top-left and bottom-right corners, SLANTED_MIRROR the top-right
 and bottom-left ones (Auras3/MSUF_Auras3_IconShape.lua, Shape.MEDIA). The mask
 (white, the shape in alpha) is also the cooldown swipe; the ring is a white
 outline inside the shape's edge, stretched over the icon like the other thin
-rings. The cut scales with the icon, like the rounded mask's corner.
+rings. The cut scales with the icon, like the rounded mask's corner, and follows the slant strength
+(bars.slantedBarStrength 1-5): strength 3 is the original cut with the original names and ids, the other steps end
+in _s<step> (ids SLANTED_S<step>, SLANTED_MIRROR_S<step>).
 
 Distances are in "u", 1/32 of the icon side, with the same antialiased
 profiles as tools/generate_aura_icon_skins.py, so the files are
@@ -24,27 +26,28 @@ from generate_aura_icon_skins import ROOT, Canvas, clamp01, step, supersample, t
 
 MEDIA = ROOT / "MidnightSimpleUnitFrames" / "Media"
 SIZE = 128
-CUT = 7.0  # u: the cut leg, 22% of the side (the cut of the approved Shapes mockup's icons)
+CUT = {1: 3.0, 2: 5.0, 3: 7.0, 4: 9.0, 5: 11.0}  # u, the cut leg by strength; 3: 22% of the side, the mockup's cut
+DEFAULT_STRENGTH = 3
 RING = 0.75  # u: 3 px of 128, the width of the thin circle ring
 SOFT = 0.25  # u: one texel of antialiasing
 
 
-def slanted_d(x, y, mirror):
+def slanted_d(x, y, mirror, cut):
     """Signed distances (u, positive outward) to the cut edges and to the whole outline; the icon spans -16..16,
     y down. The straight edges are the texture's own: they stay crisp, only the cuts are antialiased."""
     if mirror:
         x = -x
-    corner = (abs(x + y) - (32.0 - CUT)) / math.sqrt(2.0)
+    corner = (abs(x + y) - (32.0 - cut)) / math.sqrt(2.0)
     return corner, max(abs(x) - 16.0, abs(y) - 16.0, corner)
 
 
-def mask(u, v, mirror):
-    corner, _ = slanted_d(u * 32 - 16, v * 32 - 16, mirror)
+def mask(u, v, mirror, cut):
+    corner, _ = slanted_d(u * 32 - 16, v * 32 - 16, mirror, cut)
     return step(0.0, corner, SOFT), 1.0
 
 
-def ring(u, v, mirror):
-    corner, outline = slanted_d(u * 32 - 16, v * 32 - 16, mirror)
+def ring(u, v, mirror, cut):
+    corner, outline = slanted_d(u * 32 - 16, v * 32 - 16, mirror, cut)
     return min(step(0.0, corner, SOFT), step(RING, -outline, SOFT)), 1.0
 
 
@@ -60,9 +63,12 @@ def render(fn):
 
 def shape_files():
     files = {}
-    for suffix, mirror in (("", False), ("_mirror", True)):
-        files["Masks/slanted_icon_mask" + suffix + ".tga"] = render(lambda u, v, m=mirror: mask(u, v, m))
-        files["Borders/slanted_icon_ring" + suffix + ".tga"] = render(lambda u, v, m=mirror: ring(u, v, m))
+    for strength, cut in CUT.items():
+        step = "" if strength == DEFAULT_STRENGTH else "_s" + str(strength)
+        for suffix, mirror in (("", False), ("_mirror", True)):
+            name = suffix + step + ".tga"
+            files["Masks/slanted_icon_mask" + name] = render(lambda u, v, m=mirror, c=cut: mask(u, v, m, c))
+            files["Borders/slanted_icon_ring" + name] = render(lambda u, v, m=mirror, c=cut: ring(u, v, m, c))
     return files
 
 

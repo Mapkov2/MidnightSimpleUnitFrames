@@ -70,8 +70,16 @@ assert(S.SetFollowSource(nil))
 Refresh()
 assert(Link() == nil, "a line after the source left")
 
+-- Open("auras") lands on All frames > Aura icons > Icon shape; unknown part fails.
+assert(S.Open("nope") == false, "Open accepted unknown part")
+assert(S.Open("auras") == true, "Open(auras) did not open")
+mw:RunTimers()
+local auraUI = Editor()
+assert(M.activeKey == "frame_defaults" and auraUI.inspectedKey and auraUI.inspectedKey:find("Aura"),
+    "Open(auras) missed All frames > Aura icons: " .. tostring(M.activeKey) .. " / " .. tostring(auraUI.inspectedKey))
+
 -- Combat: nothing opens.
 mw.world:EnterCombat()
-assert(S.Open() == false, "Open in combat")
+assert(S.Open() == false and S.Open("auras") == false, "Open in combat")
 mw.world:LeaveCombat()
 print("PASS frame_shapes_follow_line_smoke " .. client)

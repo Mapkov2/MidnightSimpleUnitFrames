@@ -66,22 +66,48 @@ Shape.MEDIA = {
         swipe = Shape.MEDIA_ROOT .. "\\Media\\Masks\\circle_mask.tga",
         border = Shape.MEDIA_ROOT .. "\\Media\\Borders\\circle_ring_thin.tga",
     },
-    -- Two opposite corners cut (top-left and bottom-right; the mirror: top-right and bottom-left), the frame shape
-    -- family "slanted". tools/generate_slanted_icon_shapes.py makes the media.
-    SLANTED = {
-        mask = Shape.MEDIA_ROOT .. "\\Media\\Masks\\slanted_icon_mask.tga",
-        border = Shape.MEDIA_ROOT .. "\\Media\\Borders\\slanted_icon_ring.tga",
-    },
-    SLANTED_MIRROR = {
-        mask = Shape.MEDIA_ROOT .. "\\Media\\Masks\\slanted_icon_mask_mirror.tga",
-        border = Shape.MEDIA_ROOT .. "\\Media\\Borders\\slanted_icon_ring_mirror.tga",
-    },
 }
 Shape.VALID = {
     RECTANGLE = true, FOLLOW_PORTRAIT = true,
     CIRCLE = true, ROUNDED = true, DIAMOND = true, HEXAGON = true, STAR = true, BLIZZARD = true,
-    SLANTED = true, SLANTED_MIRROR = true,
 }
+-- The icon a shaped frame's icons draw, by family, strength (1-5) and lean. Slanted: two opposite corners cut (lean 1
+-- top-left and bottom-right, lean 2 the mirror), as deep as the frames' slant strength (bars.slantedBarStrength);
+-- strength 3 is the original cut and ids. Rounded follows bars.roundedCornerStrength; strength 3 keeps ROUNDED and its
+-- original assets. tools/generate_slanted_icon_shapes.py and tools/generate_rounded_icon_shapes.py make the media.
+Shape.STEP_IDS = { ROUNDED = {}, SLANTED = {} }
+Shape.SLANT_LEAN = {} -- slanted id -> its lean
+Shape.ROUNDED_ID = {} -- rounded id -> true
+for strength = 1, 5 do
+    local step = strength == 3 and "" or "_S" .. strength
+    local roundedId = "ROUNDED" .. step
+    Shape.STEP_IDS.ROUNDED[strength] = { roundedId, roundedId }
+    if strength ~= 3 then
+        local file = step:lower() .. ".tga"
+        Shape.MEDIA[roundedId] = {
+            mask = Shape.MEDIA_ROOT .. "\\Media\\Masks\\rounded_mask" .. file,
+            border = Shape.MEDIA_ROOT .. "\\Media\\Borders\\msuf_portrait_ring_rounded" .. file,
+        }
+        Shape.VALID[roundedId] = true
+    end
+    Shape.ROUNDED_ID[roundedId] = true
+    Shape.STEP_IDS.SLANTED[strength] = { "SLANTED" .. step, "SLANTED_MIRROR" .. step }
+    for lean, mirror in ipairs({ "", "_mirror" }) do
+        local id, file = Shape.STEP_IDS.SLANTED[strength][lean], mirror .. step:lower() .. ".tga"
+        Shape.MEDIA[id] = {
+            mask = Shape.MEDIA_ROOT .. "\\Media\\Masks\\slanted_icon_mask" .. file,
+            border = Shape.MEDIA_ROOT .. "\\Media\\Borders\\slanted_icon_ring" .. file,
+        }
+        Shape.VALID[id], Shape.SLANT_LEAN[id] = true, lean
+    end
+end
+--- The id `shape` draws at `strength`: slanted keeps its lean, rounded takes the rounded step, any other shape stays.
+function Shape.AtStrength(shape, strength)
+    local lean = Shape.SLANT_LEAN[shape]
+    if lean then return Shape.STEP_IDS.SLANTED[strength][lean] end
+    if Shape.ROUNDED_ID[shape] then return Shape.STEP_IDS.ROUNDED[strength][1] end
+    return shape
+end
 
 function Shape.Normalize(value, fallback)
     value = type(value) == "string" and value:upper() or nil

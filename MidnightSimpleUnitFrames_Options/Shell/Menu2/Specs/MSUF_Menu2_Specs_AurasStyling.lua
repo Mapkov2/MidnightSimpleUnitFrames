@@ -59,7 +59,7 @@ local function ShapeRow(_, kind, ctx, setting)
         path = "lane." .. readKind:lower() .. ".auras3-icon-shape", values = M.AURA_ICON_SHAPE_VALUES,
         tip = Specs.Tip("Global icon shape",
             "Applies to every UnitFrame and GroupFrame aura icon. Round, rounded and hex icon skins set this shape automatically.", TIP),
-        get = function() return Model().ReadSharedAppearanceIconShape(readKind) end,
+        get = function() return MSUF.MSUF_Auras3.IconShape.AtStrength(Model().ReadSharedAppearanceIconShape(readKind), 3) end,
         set = function(value)
             if globalAll and Model().WriteAllSharedAppearanceIconShape then
                 Model().WriteAllSharedAppearanceIconShape(value or "RECTANGLE")

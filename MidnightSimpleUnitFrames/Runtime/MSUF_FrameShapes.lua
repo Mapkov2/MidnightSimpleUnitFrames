@@ -2,24 +2,33 @@
 -- The writes behind the menu's Rounded and Slanted switches live here, so the menu (MidnightSimpleUnitFrames_Options
 -- Model/MSUF_Menu2_Model_Bars*.lua) and the host interface (MSUF_HostAPI.GetFrameShapes) share one copy.
 --
--- Host interface (FrameShapes.Host, version 1):
---   Parts()                        -> the part ids in display order (a shared array: read it, never change it)
+-- Host interface (FrameShapes.Host, version 2):
+--   Parts()                        -> the frame part ids in display order (a shared array: read it, never change it)
 --   Label(part)                    -> the part's English label, nil for an unknown part
---   Get(part)                      -> family, size, lean
+--   Get(part)                      -> family, size, lean, strength
 --       family "square" | "rounded" | "slanted" | "mixed" (the part's frames differ); size 1|2|3 from the corner
 --       strength 2/3/5 (one value for every part), else nil; lean 1 (RIGHT_DOWN) | 2 (RIGHT_UP) while the part is
---       slanted and every frame of it cuts that way, else nil.
---   Set(part, family, size, lean)  -> changed
+--       slanted and every frame of it cuts that way, else nil; strength 1-5 (corner rounding for rounded, slant
+--       strength for slanted), else nil.
+--   "auras", MSUF's aura icons, is a part outside Parts() that part nil never writes. Get: "square", "rounded",
+--       "slanted" (lean 1: top-left and bottom-right corners cut, 2: the mirror), "own" for a shape of MSUF's own
+--       (circle, diamond, ...) or "mixed" when the icon types differ; an icon type that follows its frame's portrait
+--       (Player defensives by default) is not counted. size is always nil; strength is 1-5 for rounded or slanted
+--       icons, else nil. Set writes every icon type, as the menu's "Icon shape (all icon types)" row does; size is
+--       checked, not written; strength writes the step id and the shared bar strength; slanted without a lean keeps
+--       the icons' lean (else 1).
+--   Set(part, family, size, lean, strength)  -> changed
 --       part nil: every part, the way the menu's switches do it. One part: its own switches and frames; a switch the
 --       write turns on that would restyle another part is answered by that part's own switch, and a master switch
 --       whose family no part draws any more turns off. Power bars, castbars and class resources cut the way their
---       frames do, so lean is written for unit and group frames only.
---       One undo step, and one queued apply redraws the shapes. In combat, and for an unknown part, family, size or
---       lean, it writes nothing and returns false.
+--       frames do, so lean is written for unit and group frames only. strength (1-5, optional) writes
+--       roundedCornerStrength (rounded; wins over size) or slantedBarStrength (slanted).
+--       One undo step, and one queued apply redraws the shapes. In combat, and for an unknown part, family, size,
+--       lean or strength, it writes nothing and returns false.
 --   Revision()                     -> a number that moves when any shape setting changes (menu, undo, profile, Set)
---   Open()                         -> opened
---       Opens All frames > Frame shape in MSUF's menu, loading the menu on demand. false in combat or when the menu
---       cannot open.
+--   Open(part)                     -> opened
+--       Opens All frames > Frame shape (or All frames > Aura icons > Icon shape for "auras") in MSUF's menu, loading
+--       the menu on demand. false in combat, for an unknown part, or when the menu cannot open.
 --   SetFollowSource(source)        -> accepted
 --       source: nil, or { Line = function() -> text | nil, Open = function() }. While Line() has text, All frames >
 --       Frame shape shows it as one link row at its top ("<text> ›"); a click calls Open(). Line() is read when the
@@ -185,6 +194,7 @@ end
 
 local function Get(part)
     local spec, db = PartOf(part), MSUF_DB
+    if spec and spec.get then return spec.get() end
     if not (spec and db and db.bars) then return nil end
     Kit.UpdateSlantedBarState()
     local keys = spec.keys
@@ -194,7 +204,8 @@ local function Get(part)
         if Kit.SlantedDirection(keys[i]) ~= direction then direction = nil end
     end
     local _, _, strength = RoundedSurface.ResolveMedia()
-    return FAMILY[style] or "mixed", SIZE[strength], style == "SLANTED" and LEAN[direction] or nil
+    local activeStrength = style == "ROUNDED" and strength or style == "SLANTED" and RoundedSurface.SlantStrength() or nil
+    return FAMILY[style] or "mixed", SIZE[strength], style == "SLANTED" and LEAN[direction] or nil, activeStrength
 end
 
 -- ---- Set -------------------------------------------------------------------------------------------------------------
@@ -295,12 +306,17 @@ local function WritePart(db, spec, style, direction)
     return changed
 end
 
-local function Set(part, family, size, lean)
-    if IsSecret(part) or IsSecret(family) or IsSecret(size) or IsSecret(lean) then return false end
+local function ValidStrength(value)
+    return type(value) == "number" and value >= 1 and value <= 5 and value == math.floor(value)
+end
+
+local function Set(part, family, size, lean, strength)
+    if IsSecret(part) or IsSecret(family) or IsSecret(size) or IsSecret(lean) or IsSecret(strength) then return false end
     local spec, style = PART[part], STYLE[family]
     -- Combat: refused like the menu's own writes, so nothing lands without its undo step.
     if InCombat() or not style or (part ~= nil and not spec) or (size ~= nil and not STRENGTH[size])
-        or (lean ~= nil and not DIRECTION[lean]) then return false end
+        or (lean ~= nil and not DIRECTION[lean]) or (strength ~= nil and not ValidStrength(strength)) then return false end
+    if spec and spec.set then return spec.set(family, lean, strength) end
     local direction = style == "SLANTED" and DIRECTION[lean] or nil
     return History.RunWithHistory("Frame shapes", "hostapi:frame-shapes", function()
         -- The queued apply clears the module's off state as well; the readings of this write must see it cleared.
@@ -308,18 +324,91 @@ local function Set(part, family, size, lean)
         local db = History.EnsureDB()
         local changed
         if spec then changed = WritePart(db, spec, style, direction) else changed = WriteAll(db, style, direction) end
-        if size then changed = Put(db.bars, "roundedCornerStrength", STRENGTH[size]) or changed end
+        if strength and style == "ROUNDED" then changed = Put(db.bars, "roundedCornerStrength", strength) or changed
+        elseif size then changed = Put(db.bars, "roundedCornerStrength", STRENGTH[size]) or changed end
+        if strength and style == "SLANTED" then changed = Put(db.bars, "slantedBarStrength", strength) or changed end
         if changed then ApplyService.RequestRoundedBars("MSUF_HOSTAPI_FRAME_SHAPES") end
         return changed
     end) == true
 end
 
+-- ---- Aura icons --------------------------------------------------------------------------------------------------------
+
+-- Outside PARTS, so Parts() and Set(nil) keep to the frames the Suite's MSUF row walks. Each icon type keeps its own
+-- shape (auras3.shared.appearanceIconShapes); the menu's model owns the reads and writes.
+local AuraModel = MSUF.MSUF_Auras3.MenuModel
+local IconShape = MSUF.MSUF_Auras3.IconShape
+local AURA_FAMILY, AURA_LEAN, AURA_STRENGTH = { RECTANGLE = "square" }, {}, {}
+local ROUNDED_ICONS, SLANTED_ICONS = IconShape.STEP_IDS.ROUNDED, IconShape.STEP_IDS.SLANTED
+for step = 1, 5 do
+    local rid = ROUNDED_ICONS[step][1]
+    AURA_FAMILY[rid], AURA_STRENGTH[rid] = "rounded", step
+    for lean = 1, 2 do
+        local sid = SLANTED_ICONS[step][lean]
+        AURA_FAMILY[sid], AURA_LEAN[sid], AURA_STRENGTH[sid] = "slanted", lean, step
+    end
+end
+
+local function GetAuras()
+    if not MSUF_DB then return nil end
+    local seen, family, lean, strength
+    for _, kind in ipairs(AuraModel.ALL_APPEARANCE_KINDS) do
+        local shape = AuraModel.ReadSharedAppearanceIconShape(kind)
+        -- Following the portrait draws the frame's shape, not an icon shape.
+        if shape ~= "FOLLOW_PORTRAIT" then
+            local key = AURA_FAMILY[shape] or shape
+            if seen and key ~= seen then return "mixed" end
+            if not seen then
+                lean, strength = AURA_LEAN[shape], AURA_STRENGTH[shape]
+            else
+                if lean ~= AURA_LEAN[shape] then lean = nil end
+                if strength ~= AURA_STRENGTH[shape] then strength = nil end
+            end
+            seen, family = key, AURA_FAMILY[shape] or "own"
+        end
+    end
+    return family or "own", nil, lean, strength
+end
+
+local function SetAuras(family, lean, strength)
+    local currentFamily, _, currentLean, currentStrength = GetAuras()
+    local shape
+    if family == "square" then
+        shape = "RECTANGLE"
+    elseif family == "rounded" then
+        local step = strength or (currentFamily == "rounded" and currentStrength) or select(3, RoundedSurface.ResolveMedia())
+        shape = ROUNDED_ICONS[step][1]
+    else
+        local step = strength or (currentFamily == "slanted" and currentStrength) or RoundedSurface.SlantStrength()
+        shape = SLANTED_ICONS[step][lean or currentLean or 1]
+    end
+    return History.RunWithHistory("Frame shapes", "hostapi:frame-shapes", function()
+        local db = History.EnsureDB()
+        local changed = AuraModel.WriteAllSharedAppearanceIconShape(shape)
+        local barsChanged = false
+        if strength and family == "rounded" then
+            barsChanged = Put(db.bars, "roundedCornerStrength", strength)
+        elseif strength and family == "slanted" then
+            barsChanged = Put(db.bars, "slantedBarStrength", strength)
+        end
+        if barsChanged then ApplyService.RequestRoundedBars("MSUF_HOSTAPI_FRAME_SHAPES") end
+        if changed then ApplyService.RequestAuras("shared", "MSUF_HOSTAPI_AURA_SHAPES") end
+        return changed or barsChanged
+    end) == true
+end
+PART.auras = { label = "Aura icons", get = GetAuras, set = SetAuras }
+
 -- ---- Menu ----------------------------------------------------------------------------------------------------------
 
 local function OpenFrameShapePart() MSUF.MSUF2.EditorPilot.Open("all frames", "Frame shape") end
-local function Open()
-    if InCombat() then return false end
-    return MSUF.OpenOptionsFromLauncher(nil, OpenFrameShapePart) ~= false
+local function OpenAurasShapePart()
+    MSUF.MSUF2.EditorPilot.RevealResult("auras3_buffs", {
+        controlId = "menu2.auras3_buffs.auras.style.lane.buff.auras3-icon-shape",
+    })
+end
+local function Open(part)
+    if InCombat() or IsSecret(part) or (part ~= nil and not PART[part]) then return false end
+    return MSUF.OpenOptionsFromLauncher(nil, part == "auras" and OpenAurasShapePart or OpenFrameShapePart) ~= false
 end
 
 -- The host's line as the menu's route link (UnitEditorHomes' RouteRow reads routeLabel on every paint).
@@ -343,7 +432,7 @@ end
 local BAR_FIELDS = {
     "roundedFramesEnabled", "roundedUnitFrames", "roundedGroupFrames", "roundedPowerBars", "roundedCastbars",
     "roundedClassResources", "roundedCornerStrength", "slantedBarsEnabled", "slantedUnitFrames", "slantedGroupFrames",
-    "slantedPowerBars", "slantedCastbars", "slantedClassResources", "slantedBarDirection",
+    "slantedPowerBars", "slantedCastbars", "slantedClassResources", "slantedBarDirection", "slantedBarStrength",
 }
 local revision, seenSerial, seenDB = 0, nil, nil
 local seen = {} -- the shape settings as Revision last read them, by position
@@ -371,13 +460,19 @@ local function Revision()
         moved = Note(i + 2, conf and conf.slantedBarDirection, moved)
         i = i + 2
     end
+    local a3 = db and db.auras3
+    local shapes = a3 and a3.shared and a3.shared.appearanceIconShapes
+    for _, kind in ipairs(AuraModel.ALL_APPEARANCE_KINDS) do
+        i = i + 1
+        moved = Note(i, shapes and shapes[kind], moved)
+    end
     if moved then revision = revision + 1 end
     return revision
 end
 FrameShapes.Revision = Revision
 
 FrameShapes.Host = {
-    version = 1,
+    version = 2,
     Parts = function() return PARTS end,
     Label = function(part)
         local spec = PartOf(part)

@@ -409,6 +409,13 @@
       ]
     },
     {
+      "test": "tools/tests/shape_media_golden_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline"
+      ]
+    },
+    {
       "test": "tools/tests/classpower_druid_form_outline_smoke.lua",
       "phase": "runtime",
       "clients": [

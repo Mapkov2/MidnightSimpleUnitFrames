@@ -32,22 +32,24 @@ for i = 1, #CLEAN_MASK_PATHS do
   CLEAN_MEDIA_PATHS[CLEAN_EDGE_PATHS[i]] = true
 end
 local MASK_PATH_1X = MASK_ROOT .. "rounded_bar_1x.tga"
-local SLANTED_MASK_PATHS = {
-  RIGHT_DOWN = MASK_ROOT .. "slanted_bar_mask.png",
-  RIGHT_UP = MASK_ROOT .. "slanted_bar_mask_right_up.png",
-  LEFT_DOWN = MASK_ROOT .. "slanted_bar_mask_left_down.png",
-  LEFT_UP = MASK_ROOT .. "slanted_bar_mask_left_up.png",
-  BOTH_DOWN = MASK_ROOT .. "slanted_bar_mask_both_down.png",
-  BOTH_UP = MASK_ROOT .. "slanted_bar_mask_both_up.png",
-}
-local SLANTED_EDGE_PATHS = {
-  RIGHT_DOWN = MASK_ROOT .. "slanted_bar_edge.png",
-  RIGHT_UP = MASK_ROOT .. "slanted_bar_edge_right_up.png",
-  LEFT_DOWN = MASK_ROOT .. "slanted_bar_edge_left_down.png",
-  LEFT_UP = MASK_ROOT .. "slanted_bar_edge_left_up.png",
-  BOTH_DOWN = MASK_ROOT .. "slanted_bar_edge_both_down.png",
-  BOTH_UP = MASK_ROOT .. "slanted_bar_edge_both_up.png",
-}
+-- Slant strength 1-5 (bars.slantedBarStrength, one value for every part): the texels of the 256 px track a slanted
+-- corner loses. Strength 3 is the original cut with the original file names; the others end in _s<strength>
+-- (.github/scripts/generate_slanted_bar_media.py, tools/generate_tenths.py).
+local SLANT_TEXELS = { 6, 8, 10, 14, 18 }
+local DEFAULT_SLANT_STRENGTH = 3
+local SLANT_SUFFIX = { RIGHT_DOWN = "", RIGHT_UP = "_right_up", LEFT_DOWN = "_left_down", LEFT_UP = "_left_up",
+  BOTH_DOWN = "_both_down", BOTH_UP = "_both_up" }
+local SLANTED_MASKS, SLANTED_EDGES, SLANT_STEP = {}, {}, {} -- [strength][direction]; the file name step
+for strength = 1, #SLANT_TEXELS do
+  local step = strength == DEFAULT_SLANT_STRENGTH and "" or "_s" .. strength
+  SLANTED_MASKS[strength], SLANTED_EDGES[strength], SLANT_STEP[strength] = {}, {}, step
+  for direction, suffix in pairs(SLANT_SUFFIX) do
+    SLANTED_MASKS[strength][direction] = MASK_ROOT .. "slanted_bar_mask" .. suffix .. step .. ".png"
+    SLANTED_EDGES[strength][direction] = MASK_ROOT .. "slanted_bar_edge" .. suffix .. step .. ".png"
+  end
+end
+-- The current strength's paths: UpdateSlantedBarState repoints their entries, so every reader keeps the one table.
+local SLANTED_MASK_PATHS, SLANTED_EDGE_PATHS = {}, {}
 local ROUNDED_MEDIA_SLICE_MARGIN = 9.5
 local DEFAULT_ROUNDED_STRENGTH = 3
 local MAX_HIGHLIGHT_BORDER_THICKNESS = 30
@@ -69,6 +71,7 @@ local slantedGroupFramesEnabled = true
 local slantedPowerBarsEnabled = true
 local slantedMouseoverEnabled = true
 local slantedExtraSurfacesEnabled = false
+local slantStrength
 
 local function IsCombatLocked()
   return InCombatLockdown and InCombatLockdown()
@@ -101,7 +104,23 @@ local function ReadRoundedBool(key, default)
   return value and true or false
 end
 
+local function Strength(value, default)
+  local strength = math.floor((tonumber(value) or default) + 0.5)
+  if strength < 1 then return 1 elseif strength > 5 then return 5 end
+  return strength
+end
+
+local function SetSlantStrength(strength)
+  if strength == slantStrength then return end
+  slantStrength = strength
+  for direction, path in pairs(SLANTED_MASKS[strength]) do SLANTED_MASK_PATHS[direction] = path end
+  for direction, path in pairs(SLANTED_EDGES[strength]) do SLANTED_EDGE_PATHS[direction] = path end
+end
+SetSlantStrength(DEFAULT_SLANT_STRENGTH)
+
 local function UpdateSlantedBarState()
+  local bars = BarsDB()
+  SetSlantStrength(Strength(bars and bars.slantedBarStrength, DEFAULT_SLANT_STRENGTH))
   slantedBarsEnabled = ReadRoundedBool("slantedBarsEnabled", true)
   slantedUnitFramesEnabled = ReadRoundedBool("slantedUnitFrames", true)
   slantedGroupFramesEnabled = ReadRoundedBool("slantedGroupFrames", true)
@@ -113,8 +132,7 @@ end
 
 local function UpdateRoundedMediaState()
   local bars = BarsDB()
-  local strength = math.floor((tonumber(bars and bars.roundedCornerStrength) or DEFAULT_ROUNDED_STRENGTH) + 0.5)
-  if strength < 1 then strength = 1 elseif strength > 5 then strength = 5 end
+  local strength = Strength(bars and bars.roundedCornerStrength, DEFAULT_ROUNDED_STRENGTH)
   roundedMediaStrength = strength
   roundedMaskPath = CLEAN_MASK_PATHS[strength]
   roundedEdgePath = CLEAN_EDGE_PATHS[strength]
@@ -293,7 +311,7 @@ local function HealthGapPath(f, conf)
   local style = ResolveFrameStyle(f, conf)
   local vertical = f.hpBar._msufOrientation == "VERTICAL" or (not f.hpBar._msufOrientation and conf.verticalFillBars == true)
   local axis = vertical and "_vertical" or ""
-  local shape = style == "SLANTED" and "_" .. SlantedDirection(nil, conf):lower()
+  local shape = style == "SLANTED" and "_" .. SlantedDirection(nil, conf):lower() .. SLANT_STEP[slantStrength]
     or style == "ROUNDED" and "_round" .. roundedMediaStrength or ""
   if vertical and style ~= "SQUARE" and SharedHealthShape(f) then
     if style == "ROUNDED" then
@@ -321,7 +339,7 @@ local function AppendDispelScope(parts, key, group)
   if split then parts[#parts + 1] = key .. ":" .. split .. ":" .. tostring(conf.verticalFillBars == true) end
   if style == "SQUARE" then return split and true or false end
   parts[#parts + 1] = key .. ":" .. style .. ":" .. tostring(RoundedPowerBarsEnabled(frame))
-    .. ":" .. (style == "SLANTED" and SlantedDirection(nil, conf) or tostring(roundedMediaStrength))
+    .. ":" .. (style == "SLANTED" and SlantedDirection(nil, conf) .. slantStrength or tostring(roundedMediaStrength))
   return true
 end
 
@@ -462,8 +480,14 @@ RoundedSurface.ResolveMedia = function()
   return roundedMaskPath, roundedEdgePath, roundedMediaStrength
 end
 RoundedSurface.ResolveSlantedMedia = function(scope, conf)
+  UpdateSlantedBarState()
   local direction = SlantedDirection(scope, conf)
   return SLANTED_MASK_PATHS[direction], SLANTED_EDGE_PATHS[direction], 0
+end
+--- The slant strength (1-5) every slanted part draws.
+RoundedSurface.SlantStrength = function()
+  UpdateSlantedBarState()
+  return slantStrength
 end
 RoundedSurface.ApplyMediaSlice = ApplyRoundedMediaSlice
 RoundedSurface.CanCreateRegion = CanCreateRoundedRegion
@@ -476,7 +500,6 @@ RoundedSurface.SnapOff = SE_SnapOff
 -- bar (lean 1 cuts top-left and bottom-right, lean 2 the mirror). The ids come
 -- from the aura icon shapes (Auras3/MSUF_Auras3_IconShape.lua); an id they do
 -- not list leaves the icon square.
-local SLANTED_ICON_SHAPES = { "SLANTED", "SLANTED_MIRROR" }
 local ICON_LEAN = { RIGHT_DOWN = 1, LEFT_UP = 1, BOTH_DOWN = 1, RIGHT_UP = 2, LEFT_DOWN = 2, BOTH_UP = 2 }
 
 local function KnownIconShape(id)
@@ -486,12 +509,17 @@ local function KnownIconShape(id)
   return media and id or nil, media
 end
 
+-- The icon id a square icon on a `style` bar draws, by the strength of that family (Shape.STEP_IDS), else nil.
+local function FollowIconId(style, scope, conf)
+  local auras = MSUF.MSUF_Auras3
+  local ids = auras and auras.IconShape and auras.IconShape.STEP_IDS[style]
+  return ids and ids[style == "ROUNDED" and roundedMediaStrength or slantStrength][ICON_LEAN[SlantedDirection(scope, conf)]]
+end
+
 --- The icon shape id to draw, and its mask path when the icon follows the bar.
 RoundedSurface.FollowIconShape = function(shape, style, scope, conf)
   if shape ~= "RECTANGLE" then return shape end
-  local id = style == "ROUNDED" and "ROUNDED"
-    or style == "SLANTED" and SLANTED_ICON_SHAPES[ICON_LEAN[SlantedDirection(scope, conf)]]
-  local known, media = KnownIconShape(id)
+  local known, media = KnownIconShape(FollowIconId(style, scope, conf))
   if known then return known, media.mask end
   return shape
 end
@@ -507,7 +535,7 @@ end
 
 --- The slanted icon shape's mask for the lean of `scope`, or nil.
 RoundedSurface.SlantedBoxMaskPath = function(scope, conf)
-  local _, media = KnownIconShape(SLANTED_ICON_SHAPES[ICON_LEAN[SlantedDirection(scope, conf)]])
+  local _, media = KnownIconShape(FollowIconId("SLANTED", scope, conf))
   return media and media.mask or nil
 end
 
@@ -963,16 +991,19 @@ end
 -- renderer draws it, and on slanted frames with the corners on the slanted
 -- corners and rotated side strips between them. One piece set per band width,
 -- so a normal/highlight swap in combat only shows the other prewarmed set.
--- The slanted media cut 10 of their 256 texels off each slanted corner.
-local SLANTED_ART_CUT = 10 / 256
 local SLANTED_ART_CORNERS = { -- left top, left bottom, right top, right bottom
   RIGHT_DOWN = { 0, 0, 0, 1 }, RIGHT_UP = { 0, 0, 1, 0 },
   LEFT_DOWN = { 0, 1, 0, 0 }, LEFT_UP = { 1, 0, 0, 0 },
   BOTH_DOWN = { 0, 1, 0, 1 }, BOTH_UP = { 1, 0, 1, 0 },
 }
 local RECTANGLE_ART_CORNERS = { 0, 0, 0, 0 }
-local SLANTED_EDGE_DIRECTION = {}
-for direction, path in pairs(SLANTED_EDGE_PATHS) do SLANTED_EDGE_DIRECTION[path] = direction end
+-- The slanted edge media cut SLANT_TEXELS of their 256 texels off each slanted corner.
+local SLANTED_EDGE_DIRECTION, SLANTED_EDGE_CUT = {}, {}
+for strength, paths in ipairs(SLANTED_EDGES) do
+  for direction, path in pairs(paths) do
+    SLANTED_EDGE_DIRECTION[path], SLANTED_EDGE_CUT[path] = direction, SLANT_TEXELS[strength] / 256
+  end
+end
 
 local function HideStyledRingBand(pool)
   if pool._msufMinPad then
@@ -1017,7 +1048,7 @@ local function ApplyStyledEdgeArt(pool, parent, anchor, thickness, texture, text
   local direction = SLANTED_EDGE_DIRECTION[edgePath]
   if IsCombatLocked() then
     if pieces._msufArtAnchor ~= anchor or pieces._msufArtTexture ~= texture
-      or pieces._msufArtDirection ~= direction or pieces._msufArtInside ~= inside then
+      or pieces._msufArtEdge ~= edgePath or pieces._msufArtInside ~= inside then
       DeferApply()
       return false
     end
@@ -1029,13 +1060,13 @@ local function ApplyStyledEdgeArt(pool, parent, anchor, thickness, texture, text
       pieces._msufArtTexture = texture
     end
     if pieces._msufArtAnchor ~= anchor or pieces._msufArtWidth ~= width or pieces._msufArtHeight ~= height
-      or pieces._msufArtDirection ~= direction or pieces._msufArtInside ~= inside then
+      or pieces._msufArtEdge ~= edgePath or pieces._msufArtInside ~= inside then
       local corners = SLANTED_ART_CORNERS[direction] or RECTANGLE_ART_CORNERS
-      local cut = (tonumber(width) or 0) * SLANTED_ART_CUT
+      local cut = (tonumber(width) or 0) * (SLANTED_EDGE_CUT[edgePath] or 0)
       local fittedEdge = inside and styles.FitFrameEdge(edge, tonumber(width) or 0, tonumber(height) or 0) or edge
       styles.ApplySlanted(pieces, anchor, fittedEdge, width, height,
         corners[1] * cut, corners[2] * cut, corners[3] * cut, corners[4] * cut, r, g, b, a, inside and fittedEdge * 0.5 or nil)
-      pieces._msufArtAnchor, pieces._msufArtDirection, pieces._msufArtInside = anchor, direction, inside
+      pieces._msufArtAnchor, pieces._msufArtEdge, pieces._msufArtInside = anchor, edgePath, inside
       pieces._msufArtWidth, pieces._msufArtHeight = width, height
       -- A strip too short to draw stays hidden; later swaps honour the layout.
       for i = 1, 8 do pieces[i]._msufArtVisible = pieces[i]:IsShown() end

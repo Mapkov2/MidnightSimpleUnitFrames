@@ -163,7 +163,12 @@ The adjacent query capability rows continue to cover the unit Threat % Color by 
 --       SHAPES lists them in menu order (RECTANGLE, CIRCLE, ROUNDED, DIAMOND,
 --       HEXAGON, STAR, BLIZZARD, then SLANTED: top-left and bottom-right
 --       corners cut, and SLANTED_MIRROR: top-right and bottom-left cut; added
---       2026-12-19, so a consumer finds them in SHAPES before it uses them);
+--       2026-12-19, so a consumer finds them in SHAPES before it uses them;
+--       then the same cuts at the other slant strengths, SLANTED_S1,
+--       SLANTED_MIRROR_S1, SLANTED_S2, ... SLANTED_MIRROR_S5, where the two
+--       plain ids are strength 3, Shape.STEP_IDS.SLANTED[strength][lean];
+--       and the other rounded strengths, ROUNDED_S1, ROUNDED_S2, ROUNDED_S4,
+--       ROUNDED_S5, where ROUNDED is strength 3, Shape.STEP_IDS.ROUNDED[strength][1]);
 --       FOLLOW_PORTRAIT and unknown values draw RECTANGLE. One mask texture of `owner`, laid over `anchor` (default
 --       `owner`), masks every texture in `...` (nil entries are skipped), and
 --       each cooldown frame in the list `cooldowns` takes the shape's swipe

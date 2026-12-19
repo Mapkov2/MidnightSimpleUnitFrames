@@ -167,4 +167,24 @@ h:LeaveCombat()
 h:RunTimers()
 assert(php.frame._msufRPHPMaskedTextures and applies == 1 and php._msufRPHPStamp.outline == 3,
     "the pass after combat did not redraw the latest layout once")
+bars.slantedBarStrength = 5
+Kit.UpdateSlantedBarState()
+assert(Surface.SlantStrength() == 5, "slant strength 5")
+local slantMask5 = Surface.ResolveSlantedMedia("player")
+assert(slantMask5:find("_s5%.png$"), "slant strength 5 bar mask: " .. tostring(slantMask5))
+assert(Surface.FollowIconShape("RECTANGLE", "SLANTED", "player") == "SLANTED_S5", "slant strength 5 icon")
+bars.slantedBarStrength = nil
+Kit.UpdateSlantedBarState()
+assert(Surface.SlantStrength() == 3, "slant strength reset to 3")
+local slantMask3 = Surface.ResolveSlantedMedia("player")
+assert(slantMask3:find("slanted_bar_mask%.png$"), "slant strength 3 bar mask: " .. tostring(slantMask3))
+assert(Surface.FollowIconShape("RECTANGLE", "SLANTED", "player") == "SLANTED", "slant strength 3 icon")
+bars.roundedCornerStrength = 5
+Surface.ResolveMedia()
+assert(Surface.FollowIconShape("RECTANGLE", "ROUNDED", "player") == "ROUNDED_S5", "rounded strength 5 icon")
+bars.roundedCornerStrength = nil
+Surface.ResolveMedia()
+assert(Surface.FollowIconShape("RECTANGLE", "ROUNDED", "player") == "ROUNDED", "rounded strength 3 icon")
+assert(Shape.AtStrength("ROUNDED_S1", 3) == "ROUNDED" and Shape.AtStrength("SLANTED_S5", 3) == "SLANTED", "AtStrength fold")
+
 print("PASS shape_follow_smoke", flavor)
