@@ -720,12 +720,17 @@ function H.PickPreviewOverlap(box, clicked, handles, label, open, capture)
     local owner = PickAnchor(box, box.host or box, x, y)
     local hover
     owner._msuf2DropdownFocus = function(row)
-        if hover then hover._hovering = nil end
+        local prev = hover
+        if prev then prev._hovering = nil end
         hover = row and (row.handle or row.value)
         if hover then hover._hovering = true end
         if box.links then box.pickHover = hover end
         if box.pickFocus then box.pickFocus(hover) end
-        if box._msuf2RefreshSelectionVisuals then box._msuf2RefreshSelectionVisuals() end
+        if box._msuf2PaintHoverHandles then
+            box._msuf2PaintHoverHandles(prev, hover)
+        elseif box._msuf2RefreshSelectionVisuals then
+            box._msuf2RefreshSelectionVisuals()
+        end
     end
     return M.Widgets.OpenDropdown(owner, rows, box._selectedHandle or box.picked, function(value)
         for _, row in ipairs(rows) do

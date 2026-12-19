@@ -332,6 +332,15 @@ local function RefreshHandleSelection(box, only, other)
     end
     UpdateHint(box)
 end
+local function PaintHoverHandles(box, a, b)
+    if not box then return end
+    local selected = box._selectedHandle
+    local guidesOn = not box._msuf2HideSelectionHighlight and
+        (box._msuf2SmartEditor and "active" or box.layerVisibility and box.layerVisibility.guides == true)
+    if box._msufGFSelectionGuidesOn ~= guidesOn then return RefreshHandleSelection(box) end
+    if a then PaintHandleSelectionVisual(a, selected, guidesOn) end
+    if b and b ~= a then PaintHandleSelectionVisual(b, selected, guidesOn) end
+end
 local Helpers = {
     PreviewRole = Model.PreviewRole,
     CurrentScope = CurrentScope, Conf = Conf, PreviewScopeLabel = PreviewScopeLabel,
@@ -543,6 +552,7 @@ M.GroupPreviewSelection = {
     HandleOffsets = HandleOffsets,
     SuspendSelection = SuspendSelection,
     RefreshHandleSelection = RefreshHandleSelection,
+    PaintHover = PaintHoverHandles,
     Helpers = Helpers,
     GroupSelection = GroupSelection,
 }

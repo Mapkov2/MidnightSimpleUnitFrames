@@ -96,6 +96,40 @@ local function CheckHandles(ui, box, handles, label)
         end
     end
     Check(agreed >= 3, label .. ": only " .. agreed .. " rows selected an element of their own")
+    -- Sweeping hover between handles must repaint only the affected handles, never the full handle list.
+    local shownHandles = {}
+    for _, h in ipairs(handles) do
+        if h:IsShown() and not h._locked then shownHandles[#shownHandles + 1] = h end
+        if #shownHandles >= 3 then break end
+    end
+    if #shownHandles >= 2 and box._msuf2RefreshSelectionVisuals then
+        local bystander = shownHandles[3]
+        local bystanderState = bystander and (bystander._msuf2PaintedState or bystander._msufGFSelectionVisualState)
+        local fullRefreshes = 0
+        local origRefresh = box._msuf2RefreshSelectionVisuals
+        box._msuf2RefreshSelectionVisuals = function(...)
+            fullRefreshes = fullRefreshes + 1
+            return origRefresh(...)
+        end
+        M.EditorPreview.HoverHandle(box, shownHandles[1])
+        Check(shownHandles[1]._hovering == true and Painted(shownHandles[1]), label .. ": targeted hover did not paint handle 1")
+        -- If an external mouse Leave clears _hovering on the same handle, hovering the row again must re-light it.
+        shownHandles[1]._hovering = nil
+        M.EditorPreview.HoverHandle(box, shownHandles[1])
+        Check(shownHandles[1]._hovering == true and Painted(shownHandles[1]),
+            label .. ": HoverHandle lost highlight after external _hovering clear")
+        M.EditorPreview.HoverHandle(box, shownHandles[2])
+        Check(not shownHandles[1]._hovering and shownHandles[2]._hovering == true and Painted(shownHandles[2]),
+            label .. ": targeted hover sweep did not move highlight to handle 2")
+        M.EditorPreview.HoverHandle(box, nil)
+        box._msuf2RefreshSelectionVisuals = origRefresh
+        Check(not shownHandles[2]._hovering and fullRefreshes == 0,
+            label .. ": hover sweep ran " .. fullRefreshes .. " full selection visuals refreshes")
+        if bystander then
+            local afterState = bystander._msuf2PaintedState or bystander._msufGFSelectionVisualState
+            Check(afterState == bystanderState, label .. ": targeted hover altered an unrelated handle's state")
+        end
+    end
 end
 local player = Editor("uf_player", "uf_editor")
 CheckHandles(player, assert(player.unitBox), player.unitBox.handles, "Player")

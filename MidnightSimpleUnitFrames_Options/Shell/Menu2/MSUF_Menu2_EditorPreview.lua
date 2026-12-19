@@ -870,6 +870,8 @@ end
 -- The handle SelectPart would pick, without picking it.
 local function PartHandle(box, tab, part)
     local group = box._handles ~= nil
+    if part == "Whole frame" or part == "Whole group" or part == "Opacity"
+        or not group and (part == "Health" or part == "Visibility") then return nil end
     local routes = (group and Routes.group or Routes.unit)[tab]
     if not routes then return nil end
     if Matches(tab, part, box._selectedHandle) then return box._selectedHandle end
@@ -887,16 +889,27 @@ end
 -- A part row's hover gives the part's handle the look the pointer gives it in the preview. Nothing is selected or
 -- zoomed; a part drawn as a region (Health, Whole frame) has no handle and shows nothing.
 local hoverHandle, hoverBox
+local function RepaintHover(box, a, b)
+    if not box then return end
+    if box._msuf2PaintHoverHandles then
+        box._msuf2PaintHoverHandles(a, b)
+    elseif box._msuf2RefreshSelectionVisuals then
+        box._msuf2RefreshSelectionVisuals()
+    end
+end
 -- Gives handle (nil: none) that look, taking it from the handle the list lit before.
 function EditorPreview.HoverHandle(box, handle)
     local before, beforeBox = hoverHandle, hoverBox
+    if before == handle and beforeBox == box and (not handle or handle._hovering) then return end
     if before then before._hovering, hoverHandle, hoverBox = nil, nil, nil end
     if handle and box and not handle._hovering then
         handle._hovering, hoverHandle, hoverBox = true, handle, box
-        if box._msuf2RefreshSelectionVisuals then box._msuf2RefreshSelectionVisuals() end
     end
-    if beforeBox and beforeBox ~= hoverBox and beforeBox._msuf2RefreshSelectionVisuals then
-        beforeBox._msuf2RefreshSelectionVisuals()
+    if hoverBox and hoverBox == beforeBox then
+        RepaintHover(hoverBox, before, hoverHandle)
+    else
+        if hoverBox then RepaintHover(hoverBox, hoverHandle) end
+        if beforeBox then RepaintHover(beforeBox, before) end
     end
 end
 function EditorPreview.HoverPart(tab, part, entering)

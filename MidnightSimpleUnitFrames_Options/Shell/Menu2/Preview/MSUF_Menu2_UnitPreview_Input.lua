@@ -63,13 +63,19 @@ local StartPreviewPan, StopPreviewPan = PreviewZoomPan.Start, PreviewZoomPan.Sto
 -- shares one function per script instead of building a closure set per handle.
 local function HandleOnEnter(self)
     local preview = self._preview
+    local revealed = false
     if preview and preview._msuf2HideSelectionHighlight then
         preview._msuf2HideSelectionHighlight = nil
+        revealed = true
         if preview._msuf2OnPreviewEnter then preview._msuf2OnPreviewEnter() end
     end
     self._hovering = true
     EnsureHandleGear(self)
-    RefreshHandleSelectionVisuals(preview)
+    if revealed or not Selection.PaintHover then
+        RefreshHandleSelectionVisuals(preview)
+    else
+        Selection.PaintHover(preview, self)
+    end
     local showTooltip = GameTooltip and (not PreviewHelpers.ShouldShowPreviewHandleTooltip
         or PreviewHelpers.ShouldShowPreviewHandleTooltip(preview))
     if showTooltip then
@@ -87,7 +93,11 @@ end
 local function HandleOnLeave(self)
     local preview = self._preview
     self._hovering = nil
-    RefreshHandleSelectionVisuals(preview)
+    if Selection.PaintHover then
+        Selection.PaintHover(preview, self)
+    else
+        RefreshHandleSelectionVisuals(preview)
+    end
     if GameTooltip then GameTooltip:Hide() end
     if preview and preview._msuf2OnPreviewLeave and not (preview.dragFrame and preview.dragFrame._handle) then
         preview._msuf2OnPreviewLeave()

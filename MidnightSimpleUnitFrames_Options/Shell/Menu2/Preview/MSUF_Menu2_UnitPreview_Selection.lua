@@ -354,6 +354,13 @@ local function RefreshHandleSelectionVisuals(box, reason)
     PreviewHelpers.SmartPreview.FocusSamples(box, selected)
     UpdateHandleHint(box, selected)
 end
+local function PaintHoverHandles(box, a, b)
+    if not box then return end
+    local selected = box._selectedHandle
+    local guidesOn = PreviewGuidesVisible(box) and not box._msuf2HideSelectionHighlight
+    if a then PaintHandle(a, a == selected, guidesOn) end
+    if b and b ~= a then PaintHandle(b, b == selected, guidesOn) end
+end
 -- Deselecting changes the look of the handle that was selected and its layer chip; the full pass over every handle
 -- would repaint the ~49 others unchanged (about 14k instructions per click).
 local function RefreshHandleDeselected(box, previous)
@@ -837,6 +844,7 @@ MSUF.UFPreviewSelection = {
     SelectHandle = SelectPreviewHandle,
     FindHandle = FindUnitPreviewHandle,
     RefreshVisuals = RefreshHandleSelectionVisuals,
+    PaintHover = PaintHoverHandles,
     ReleaseStatusSamples = ReleaseStatusSamples,
     ReadOffsets = ReadHandleOffsets,
     WriteOffsets = WriteHandleOffsets,

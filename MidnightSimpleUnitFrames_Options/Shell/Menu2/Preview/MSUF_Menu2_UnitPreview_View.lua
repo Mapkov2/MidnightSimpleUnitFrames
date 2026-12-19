@@ -643,6 +643,7 @@ function BoxBuild.Scripts(box)
         if PreviewHelpers.NotePreviewCanvasMoved then PreviewHelpers.NotePreviewCanvasMoved(button) end
     end
     box._msuf2RefreshSelectionVisuals = function() RefreshHandleSelectionVisuals(box) end
+    box._msuf2PaintHoverHandles = function(a, b) Selection.PaintHover(box, a, b) end
     box:ApplyDockedPreviewLayout(12)
     Preview.RegisterRuntimeControlsForPage(box, M2.activeKey)
 end

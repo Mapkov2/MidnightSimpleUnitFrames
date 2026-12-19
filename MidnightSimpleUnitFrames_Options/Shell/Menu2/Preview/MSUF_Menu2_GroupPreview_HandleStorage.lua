@@ -240,6 +240,7 @@ function Stage.BindRefresh(st)
         return true
     end
     box._msuf2RefreshSelectionVisuals = function() RefreshHandleSelection(box) end
+    box._msuf2PaintHoverHandles = function(a, b) M.GroupPreviewSelection.PaintHover(box, a, b) end
     st.CheckpointHandleHistory, st.ConfigCombatLocked, st.HandleHistoryLabel = CheckpointHandleHistory, ConfigCombatLocked, HandleHistoryLabel
     st.RefreshGroupIndicatorDragPreview, st.RefreshGroupPreviewAfterMove = RefreshGroupIndicatorDragPreview, RefreshGroupPreviewAfterMove
 end
