@@ -1103,11 +1103,25 @@ for _, kind in ipairs({ "units", "groups" }) do
     local pair
     pair, choose = Choices(ui.layoutButton)
     Check(#pair == 2 and pair[1].value == "right" and pair[2].value == "center", kind .. ": the looks offer other orders")
+    Check(ui.layoutButton._msuf2DropdownFocus, kind .. ": missing hover preview")
+    local play, motion = M.Widgets.PlayLayoutMotion
+    M.Widgets.PlayLayoutMotion = function(driver) motion = driver play(driver, true) end
+    local opened = M.Widgets.IsDropdownOpen
+    M.Widgets.IsDropdownOpen = function(owner) return owner == ui.layoutButton end
+    ui.layoutButton._msuf2DropdownFocus(pair[2])
+    w:RunTimers()
+    CheckSide(ui, "center")
+    Check(view.order == "first", kind .. ": hover saved an order")
+    ui.layoutButton._msuf2DropdownFocus(nil)
+    CheckSide(ui, "first")
+    M.Widgets.IsDropdownOpen = opened
     choose("center")
+    Check(motion, kind .. ": layout did not move")
     CheckSide(ui, "center")
     Check(view.order == "center", kind .. ": the looks did not save the order the editors read")
     _, choose = Choices(ui.layoutButton)
     choose("right")
+    M.Widgets.PlayLayoutMotion = play
     CheckSide(ui, "first")
     Check(view.order == "first", kind .. ": the looks did not give the editors their order back")
     if kind == "units" then Click(units.customize) end

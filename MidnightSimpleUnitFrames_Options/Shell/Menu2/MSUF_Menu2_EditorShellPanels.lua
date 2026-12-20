@@ -327,6 +327,7 @@ end
 local function OpenHit(row)
     local hit, ui = row.hit, row.ui
     if not hit or hit.heading then return end
+    W.PlayMenuClickSound()
     local part = hit.part
     if hit.foldKey then return List.ToggleFold(ui, row)
     elseif hit.home and not hit.setting then
@@ -365,6 +366,7 @@ local function ToggleHit(button)
     local part, switch = row.hit.part, row.hit.switch
     local on = ui.mod.adapter.Presence(part, ui.scope, switch)
     if on == nil then return end
+    W.PlayMenuClickSound()
     SetPart(ui, part, switch, not on, "basics")
 end
 -- Is the editor's frame (or group) switched off, and the scope that switch lives in. The whole-frame part holds the switch; the answer
@@ -902,6 +904,7 @@ end
 local function ListHeading(ui)
     local header = HeadingFrame(ui.listChild, "")
     header:SetScript("OnClick", function(self)
+        W.PlayMenuClickSound()
         -- A search heading names a part and opens it; it never folds the list's own groups.
         if self.homeKey then return M.NavigateMenu(M.UnitEditorHomes.Open, ui, self.homeKey) end
         if self.partKey then return M.NavigateMenu(ui.SelectPart, ui, self.partKey) end
@@ -1943,6 +1946,7 @@ local function UpdateDisclosure(ui)
     M.EditorShell.FoldLabel(ui.disclosure, any, ui.inspectWidth - ui.basicButton:GetWidth() - all:GetWidth())
 end
 local function ToggleSection(self)
+    W.PlayMenuClickSound()
     local ui = self.ui
     if IsShiftKeyDown and IsShiftKeyDown() then return SnapSections(ui, self) end
     -- A section folded by default has no saved state yet. Use its visible state.

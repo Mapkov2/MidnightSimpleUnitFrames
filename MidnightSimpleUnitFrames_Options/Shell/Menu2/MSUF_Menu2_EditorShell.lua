@@ -99,19 +99,24 @@ local function EditorOrder(legacy)
     local order = View().order
     return legacy and LEGACY_ORDER[order] or order
 end
-function Shared.PreviewFirst() return EditorOrder(true) == "center" end
+local function PairPosition(order)
+    return (LEGACY_ORDER[order] or order) == "center" and 1 or 0
+end
+Shared.PairPosition = PairPosition
+function Shared.PreviewFirst() return PairPosition(View().order) == 1 end
 -- A full-width preview stays above its page unless the user explicitly docks it below.
 function Shared.DockBelow() return View().dockBelow == true end
-function Shared.LayoutButton(head, refresh, pair, dock, expanded)
+function Shared.LayoutButton(head, refresh, paired, dock, expanded, isPair)
     local button = M.Widgets.RoleButton(head, M.Tr("Menu layout"), "normal", Shared.LayoutWidth(), 24)
     button._msuf2SkipHistoryCheckpoint = true
     button._msuf2DropdownPreferredWidth = 350
     button:SetScript("OnClick", function(self)
         local list, settings, preview = M.Tr("Parts"), M.Tr("Settings"), M.Tr("Live preview")
         local sep = "  ›  "
+        local pair = paired or isPair and isPair()
         local current = EditorOrder(not expanded)
         if dock then current = Shared.DockBelow() and "right" or "center"
-        elseif pair and current == "first" then current = "right" end
+        elseif pair then current = Shared.PreviewFirst() and "center" or "right" end
         local choices
         if pair then
             choices = {
@@ -304,6 +309,7 @@ end
 local function PaintOrder(driver)
     local ui, channels = driver.ui, driver.channels
     if not driver.order then return end
+    if ui.shiftPair then return ui:shiftPair(channels[1].value) end
     ShiftColumn(ui.elementPanel, ui.body, channels[1], ui.layoutBottom)
     ShiftColumn(ui.inspector, ui.body, channels[2], ui.layoutBottom)
     local preview = channels[3]
@@ -325,6 +331,7 @@ local function ResetOrder(ui)
         -- A list tool replaces the two right columns and pins the parts list on the left.
         channels[1].target = ui.auraListEntry and 0 or c.listX
         channels[2].target, channels[3].target = c.inspectorX, c.previewX
+        if ui.shiftPair then channels[1].target = PairPosition(c.order) end
         driver:Stop()
         driver.order = nil
     end
@@ -333,7 +340,9 @@ end
 Shared.ResetLayoutMotion = ResetOrder
 
 local function CanMove(ui, c)
-    if not c or c.stacked or ui.auraListEntry then return false end
+    if not c or ui.auraListEntry then return false end
+    if ui.shiftPair then return ui.body:IsVisible() end
+    if c.stacked then return false end
     if ui.shiftPreview then return ui.body:IsVisible() end
     if ui.preview then return ui.previewColumn:IsVisible() end
     return ui.expandedLayout and c.preview == 0 and ui.body:IsVisible()
@@ -355,15 +364,20 @@ local function MoveOrder(ui, order, commit)
     local channels = driver.channels
     if not driver.order then
         channels[1].value, channels[2].value, channels[3].value = c.listX, c.inspectorX, c.previewX
+        if ui.shiftPair then channels[1].value = PairPosition(c.order) end
         for i = 1, 3 do channels[i].painted = channels[i].value end
         driver.order = c.order
     end
     local list, inspector, preview = Positions(c.list, c.inspector, c.preview, c.gap, order)
-    if commit then c.order, c.listX, c.inspectorX, c.previewX = order, list, inspector, preview end
+    if commit then
+        c.order = order
+        if not c.stacked then c.listX, c.inspectorX, c.previewX = list, inspector, preview end
+    end
     -- A click during the slide promotes its destination without restarting the motion.
     if driver.order == order then return end
     driver.order = order
     channels[1].target, channels[2].target, channels[3].target = list, inspector, preview
+    if ui.shiftPair then channels[1].target = PairPosition(order) end
     M.Widgets.PlayLayoutMotion(driver)
 end
 
@@ -380,7 +394,10 @@ function Shared.DynamicLayoutButton(head, resolve)
     end
     local button = Shared.LayoutButton(head, function()
         if Target(true) then MoveOrder(ui, View().order, true) end
-    end, nil, nil, true)
+    end, nil, nil, true, function()
+        local editor = resolve()
+        return editor and editor.shiftPair ~= nil
+    end)
     local function Preview()
         ui.orderTask = nil
         if M.Widgets.IsDropdownOpen(button) and resolve() == ui then MoveOrder(ui, pending) end
@@ -389,10 +406,10 @@ function Shared.DynamicLayoutButton(head, resolve)
         if not Target() then return end
         local c = ui.columns
         if not CanMove(ui, c) then return end
-        pending = row and row.value or c.order
+        pending = row and row.value or c.order or "right"
         local driver = ui.orderMotion
         if pending == (driver and driver.order or c.order) then return end
-        if not row and not leaving then MoveOrder(ui, c.order)
+        if not row and not leaving then MoveOrder(ui, pending)
         else ui.orderTask = M.MenuTimer.After(0.040, Preview) end
     end
     button:HookScript("OnHide", function()

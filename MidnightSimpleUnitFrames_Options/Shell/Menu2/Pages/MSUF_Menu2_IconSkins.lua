@@ -1401,6 +1401,19 @@ local function SizePanel(panel, width, height)
     panel.scroll:_msuf2RefreshScrollBar()
 end
 
+local function ShiftPair(P, blend)
+    local panel, host = P[P.tab], P.preview.host
+    if not panel or not P.body then return end
+    local x = P.stacked and 0 or P.body:GetWidth() - panel:GetWidth()
+    local px = P.stacked and 0 or P.body:GetWidth() - host:GetWidth()
+    local y = P.stacked and P.body:GetHeight() - panel:GetHeight() or 0
+    local py = P.stacked and P.body:GetHeight() - host:GetHeight() or 0
+    panel:ClearAllPoints()
+    host:ClearAllPoints()
+    panel:SetPoint("TOPLEFT", P.body, "TOPLEFT", x * blend, -y * blend)
+    host:SetPoint("TOPLEFT", P.body, "TOPLEFT", px * (1 - blend), -py * (1 - blend))
+end
+
 local function Layout(P)
     local ctx = P.ctx
     if not ctx._msuf2Building and (M.activeKey ~= PAGE or M.cache[PAGE] ~= ctx.entry) then return end
@@ -1431,6 +1444,7 @@ local function Layout(P)
     end
     Place(P.preview.host, P.body, right, 0, preview, stacked and band - 12 or height)
     P.body:SetSize(width, height + band)
+    P.resetPair()
     P.section:SetSize(ctx.width, height + band + 24)
     ctx:SetContentHeight(height + band + 60)
 end
@@ -1569,7 +1583,7 @@ local function BuildIconSkins(ctx)
     function P.Show(tab) Show(P, tab) end
     function P.Layout() Layout(P) end
     M.LooksPage.Header(ctx, b, P, "Icon Skins", TABS, function() return P.tab == "look" and "skins" or P.tab end,
-        P.Show, P.Layout, true)
+        P.Show, ShiftPair)
     P.section = b:Section("Icon Skins", 560)
     P.section.title:Hide()
     P.body = CreateFrame("Frame", nil, P.section)

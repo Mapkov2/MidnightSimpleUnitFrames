@@ -287,6 +287,19 @@ local function LayoutUnitText(ui, width)
     ui.fontNotice:SetWidth(math.max(1, math.min(math.ceil(measure(ui.fontNotice)) + 2, width - buttonW - 20)))
 end
 
+local function ShiftPair(ui, blend)
+    local host, looks = ui.preview.host, ui.looks
+    local x = ui.stacked and 0 or ui.body:GetWidth() - looks:GetWidth()
+    local y = ui.stacked and -(ui.previewH + GAP) or 0
+    local px = ui.stacked and 0 or looks:GetWidth() + GAP
+    local py = ui.stacked and -(looks:GetHeight() + GAP) or 0
+    looks:ClearAllPoints()
+    host:ClearAllPoints()
+    looks:SetPoint("TOPLEFT", ui.body, "TOPLEFT", x * blend, y * blend)
+    host:SetPoint("TOPLEFT", ui.body, "TOPLEFT", px * (1 - blend), py * (1 - blend))
+    if not ui.stacked then host:SetPoint("BOTTOM", ui.body, "BOTTOM", 0, 0) end
+end
+
 local function Layout(ui)
     local width = math.floor(ui.body:GetWidth() or 0)
     if width < 200 then return end
@@ -323,24 +336,16 @@ local function Layout(ui)
     ui.title:SetWidth(looksW - 8)
     ui.line:SetWidth(looksW - 8)
     LayoutUnitText(ui, looksW)
-    local previewFirst = M.EditorShell.PreviewFirst()
-    ui.previewFirst = previewFirst
+    ui.previewFirst = M.EditorShell.PreviewFirst()
     local host = ui.preview.host
-    ui.looks:ClearAllPoints()
-    host:ClearAllPoints()
     if stacked then
-        -- As high as the scene needs at the scale the width allows (a fixed height drew it at 55 % in a narrow window).
-        local previewH = math.max(MIN_STACK_PREVIEW, ui.preview.HeightFor(width) or STACK_PREVIEW)
-        ui.previewH = previewH
-        ui.looks:SetPoint("TOPLEFT", ui.body, "TOPLEFT", 0, previewFirst and -(previewH + GAP) or 0)
-        host:SetPoint("TOPLEFT", ui.body, "TOPLEFT", 0, previewFirst and 0 or -(height + GAP))
-        host:SetSize(width, previewH)
-        return ui.fit(height + GAP + previewH)
+        ui.previewH = math.max(MIN_STACK_PREVIEW, ui.preview.HeightFor(width) or STACK_PREVIEW)
+        host:SetSize(width, ui.previewH)
+        ui.resetPair()
+        return ui.fit(height + GAP + ui.previewH)
     end
-    ui.looks:SetPoint("TOPLEFT", ui.body, "TOPLEFT", previewFirst and width - looksW or 0, 0)
-    host:SetPoint("TOPLEFT", ui.body, "TOPLEFT", previewFirst and 0 or looksW + GAP, 0)
-    host:SetPoint("BOTTOM", ui.body, "BOTTOM", 0, 0)
     host:SetWidth(width - looksW - GAP)
+    ui.resetPair()
     ui.fit(height)
 end
 
@@ -353,7 +358,7 @@ end
 
 -- The editors' head: this tab selected, the frame tabs beside it, the Layout button at the right. ui.switchKind puts that
 -- kind's module switch at the right edge, the Layout button left of it; the tabs wrap or shorten before either.
-function LooksPage.Header(ctx, builder, ui, title, values, get, selectTab, layout, expanded)
+function LooksPage.Header(ctx, builder, ui, title, values, get, selectTab, shift)
     local W, T = M.Widgets, M.Theme
     local width = builder.width or ctx.width or 720
     local kind = ui.switchKind
@@ -367,7 +372,11 @@ function LooksPage.Header(ctx, builder, ui, title, values, get, selectTab, layou
     if head.title then head.title:Hide() end
     ui.selector = W.ScopeOverrideBar(ctx, head, selector)
     for i = 1, #ui.selector.buttons do M.EditorShell.BindTab(ui.selector, i, selectTab) end
-    ui.layoutButton = M.EditorShell.LayoutButton(head, layout, not expanded, nil, expanded)
+    ui.layoutButton, ui.resetPair = M.EditorShell.PairLayoutButton(head, function()
+        ui.previewFirst = M.EditorShell.PreviewFirst()
+    end, function(blend)
+        if ui.preview then (shift or ShiftPair)(ui, blend) end
+    end)
     ui.layoutButton:SetPoint("TOPRIGHT", head, "TOPRIGHT", -T.spacing.md - switchRoom, -T.spacing.lg)
     if kind then
         ui.moduleSwitch = ModuleSwitch(head, kind)
@@ -421,7 +430,7 @@ local function Build(ctx, kind)
     LooksPage.Header(ctx, builder, ui, info.tab, values, function() return "looks" end, function(value)
         if value == "looks" then return end
         if kind == "groups" then M.GroupEditor.Open(value) else M.EditorPilot.Open(value) end
-    end, function() Layout(ui) end)
+    end)
     local section = builder:Section(info.title, 640)
     if section.title then section.title:Hide() end
     local body = CreateFrame("Frame", nil, section)

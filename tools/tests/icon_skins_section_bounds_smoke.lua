@@ -358,18 +358,25 @@ local function ChooseLayout(index)
     M.Widgets.OpenDropdown = function(_, items, _, callback) choices, choose = items, callback end
     Click(P.layoutButton)
     M.Widgets.OpenDropdown = open
-    assert(#choices == 6)
+    assert(#choices == 2 and P.layoutButton._msuf2DropdownFocus)
     local order = choices[index].value
+    local play = M.Widgets.PlayLayoutMotion
+    M.Widgets.PlayLayoutMotion = function(driver) play(driver, true) end
     choose(order)
-    local left = order == "center" or order == "previewPartsSettings" or order == "previewSettingsParts"
+    M.Widgets.PlayLayoutMotion = play
+    local left = order == "center"
     assert((M.GetPersistentMenuStateTable("editorView").order or "right") == order)
-    if not P.stacked then assert((Offset(P.preview.host) < Offset(P[P.tab])) == left, "wrong column order " .. order) end
+    if P.stacked then
+        assert((select(5, P.preview.host:GetPoint(1)) > select(5, P[P.tab]:GetPoint(1))) == left)
+    else
+        assert((Offset(P.preview.host) < Offset(P[P.tab])) == left, "wrong column order " .. order)
+    end
 end
 for _, width in ipairs({ 1500, 630 }) do
     Open(width)
     for _, button in ipairs({ P.selector.buttons[1], P.customize, P.selector.buttons[2] }) do
         Click(button)
-        for index = 1, 6 do ChooseLayout(index) end
+        for index = 1, 2 do ChooseLayout(index) end
     end
 end
 Open(1500)
