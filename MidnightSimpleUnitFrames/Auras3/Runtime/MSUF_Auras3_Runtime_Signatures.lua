@@ -175,10 +175,12 @@ local function LaneShapeSignatures(lane, sharedSignatures)
 end
 
 SensorStructuralSignature = function(sensor)
+    -- The root also needs the layout separately. Both describe this sample.
+    local layout = SensorLayoutSignature(sensor)
     return tostring(sensor.kind) .. "\030" .. tostring(sensor.max)
         .. "\030" .. tostring(sensor.nativeFilter)
         .. "\030" .. tostring(sensor.filterCount) .. "\030" .. tostring(sensor.filterMax)
-        .. "\030" .. tostring(SensorLayoutSignature(sensor))
+        .. "\030" .. tostring(layout), layout
 end
 
 SensorLayoutSignature = function(sensor)

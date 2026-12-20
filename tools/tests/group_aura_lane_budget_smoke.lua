@@ -48,13 +48,15 @@ for i = 1, 40 do
 end
 
 local function CheckOwners()
-    local first
+    local first, seen = nil, {}
     for i, frame in ipairs(frames) do
         local unit = "raid" .. i
         local owner = assert(frame.Auras)
         assert(owner._msufA3Applied and owner._msufA3AppliedUnit == unit)
         for _, name in ipairs({ "Buffs", "Debuffs", "GroupSlots" }) do
             local container = assert(owner[name], name)
+            assert(not seen[container], "aura container shared across roots or units: " .. name)
+            seen[container] = true
             assert(container.ownerEnabled and container:GetUnit() == unit, "missing or stale " .. name)
         end
         local lane = owner._msufA3Config.lanes.buff
@@ -83,6 +85,45 @@ assert(creates == oldCreates and filterWrites == oldFilters and bindings == oldB
     "unchanged refresh rewrote native owners")
 local current = frames[1].Auras._msufA3Config.lanes.buff
 assert(current ~= oldLane and current._msufA3TrackingSignature == oldLane._msufA3TrackingSignature)
+
+-- A sensor's two signatures describe one snapshot, even when the next
+-- compile uses different visual settings. Explicit signatures still win.
+do
+    local build = A3.Runtime.OwnerConfig.GetDispelSensorRootConfig
+    local visual, samples = A3.GetNativeVisualSignature, 0
+    A3.GetNativeVisualSignature = function()
+        samples = samples + 1
+        return "visual" .. samples
+    end
+    local sensor = { enabled = true, unit = "raid1", kind = "dispelBorder", max = 1 }
+    local function Compile()
+        return assert(build({ group = true, sensors = { dispelBorder = sensor } }))
+    end
+    local a, b = Compile(), Compile()
+    assert(samples == 2, "sensor sampled visual configuration twice per compile")
+    assert(a._msufA3LayoutSignature ~= b._msufA3LayoutSignature and
+        a._msufA3StructuralSignature ~= b._msufA3StructuralSignature, "sensor reused a stale layout")
+    assert(a._msufA3StructuralSignature:sub(-#a._msufA3LayoutSignature) == a._msufA3LayoutSignature)
+    sensor._msufA3StructuralSignature = "fixed"
+    assert(Compile()._msufA3LayoutSignature:find("visual3", 1, true))
+    sensor._msufA3LayoutSignature = "explicit"
+    assert(Compile()._msufA3LayoutSignature == "explicit" and samples == 3)
+    A3.GetNativeVisualSignature = visual
+end
+
+-- A displaced lane cannot take the indexed reuse path. The normal apply
+-- path still locates each owner by its own root key.
+do
+    local root = frames[1].Auras
+    local cfg = root._msufA3Config
+    local reusable = A3.Runtime.NativeApply.RootCanReuseContainersForConfig
+    assert(reusable(root, cfg), "stable raid owners failed the reuse check")
+    local lanes = cfg.lanes
+    lanes.buff, lanes.debuff = lanes.debuff, lanes.buff
+    assert(not reusable(root, cfg), "reuse accepted displaced lanes")
+    lanes.buff, lanes.debuff = lanes.debuff, lanes.buff
+    assert(reusable(root, cfg), "a failed reuse check changed the existing owners")
+end
 
 -- A fresh base with the same scope must pick up both a shape edit and a new filter.
 auras.buff.size = current.size + 5

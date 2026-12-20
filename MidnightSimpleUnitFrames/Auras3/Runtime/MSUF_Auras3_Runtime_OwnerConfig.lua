@@ -67,8 +67,10 @@ local function BuildDispelSensorRootConfig(sensors, identityCandidateMode, rootK
                 layer = 0
             end
             list[#list + 1] = sensor
-            structuralParts[#structuralParts + 1] = sensor._msufA3StructuralSignature or SensorStructuralSignature(sensor)
-            layoutParts[#layoutParts + 1] = sensor._msufA3LayoutSignature or SensorLayoutSignature(sensor)
+            local structure, layout = sensor._msufA3StructuralSignature
+            if not structure then structure, layout = SensorStructuralSignature(sensor) end
+            structuralParts[#structuralParts + 1] = structure
+            layoutParts[#layoutParts + 1] = sensor._msufA3LayoutSignature or layout or SensorLayoutSignature(sensor)
             maxCount = maxCount + math_max(1, sensor.max or 1)
             layer = math_max(layer, sensor.layer or 0)
         end

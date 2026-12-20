@@ -744,9 +744,13 @@ local function RootCanReuseContainersForConfig(root, cfg)
     local lanes = cfg.lanes or {}
     local group = cfg.group == true
     local groupSlots = GetNativeOwnerPlan(cfg)
+    -- Compiled lane names and root keys have the same order. Check that
+    -- invariant here. An unfamiliar mapping must take the full apply path.
+    local order = A3._normalAuraLaneOrder
     for i = 1, #NORMAL_LANE_ROOT_KEYS do
         local key = NORMAL_LANE_ROOT_KEYS[i]
-        local lane = NativeApply.NormalLaneForRootKey(lanes, key)
+        local lane = lanes[order[i]]
+        if lane and lane.rootKey ~= key then return false end
         local current = root[key]
         if lane and lane.enabled == true and not GroupSlotsOwnsLane(groupSlots, lane) then
             if not (current and current._msufA3StructuralSignature == LaneOwnerSignature(lane, parent)
