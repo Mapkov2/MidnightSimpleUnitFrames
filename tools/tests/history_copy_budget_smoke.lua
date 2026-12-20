@@ -19,7 +19,15 @@ assert(select(2, F.CopySnapshot(cycle)) == false)
 assert(select(2, F.CopySnapshot(value, { count = 0, limit = 4 })) == false)
 assert(select(2, F.CopySnapshot(value, { count = 0, maxDepth = 1 })) == false)
 assert(select(2, F.CopySnapshot({ text = "12345" }, { count = 0, maxBytes = 8 })) == false)
-assert(select(3, F.CopySnapshot({ math.huge })) == "number")
+for _, invalid in ipairs({ math.huge, -math.huge, 0/0 }) do
+    assert(select(3, F.CopySnapshot(invalid)) == "number")
+    assert(select(3, F.CopySnapshot({ invalid })) == "number")
+    if invalid == invalid then assert(select(3, F.CopySnapshot({ [invalid] = true })) == "number") end
+end
+local used = { count = 1, bytes = 1, maxBytes = 5, limit = 3 }
+local small, valid = F.CopySnapshot({ text = { [0] = false } }, used)
+assert(valid and small.text[0] == false and used.count == 3 and used.bytes == 5)
+assert(select(3, F.CopySnapshot({ x = 1 }, used)) == "limits")
 assert(F.CopySnapshot({ [0] = false })[0] == false)
 local calls = 0
 local file = assert(io.open(root .. "/MidnightSimpleUnitFrames/State/MSUF_ProfileFields.lua", "rb"))

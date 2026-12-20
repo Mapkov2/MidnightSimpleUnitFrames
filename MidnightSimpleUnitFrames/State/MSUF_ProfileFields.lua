@@ -313,6 +313,7 @@ function Fields.CopySnapshot(value, budget)
     local type, pairs, getmetatable = type, pairs, getmetatable
     local why
     local function Copy(entry,depth,seen)
+        local type, lower, upper = type, -huge, huge
         local kind=type(entry)
         if kind=="string" then
             bytes=bytes+#entry
@@ -320,7 +321,7 @@ function Fields.CopySnapshot(value, budget)
                 return nil,false end
             return entry,true
         end
-        if entry==nil or kind=="boolean" or kind=="number" and entry==entry and entry>-huge and entry<huge then return entry,true end
+        if entry==nil or kind=="boolean" or kind=="number" and entry > lower and entry < upper then return entry,true end
         if kind=="number" then why="number"
             return nil,false end
         if kind~="table" or getmetatable(entry)~=nil then why="value"
@@ -334,22 +335,21 @@ function Fields.CopySnapshot(value, budget)
         for key,item in pairs(entry) do
             local keyKind=type(key)
             if keyKind == "string" then bytes = bytes + #key
-            elseif keyKind ~= "boolean" and not (keyKind == "number" and key == key and key > -huge and key < huge) then
+            elseif keyKind ~= "boolean" and not (keyKind == "number" and key > lower and key < upper) then
                 why = keyKind == "number" and "number" or "value"
                 return nil, false
             end
             count=count+1
             if count>limit or bytes>maxBytes then why="limits"
                 return nil,false end
-            local copied = item
             local itemKind = type(item)
             if itemKind ~= "boolean" then
                 if itemKind == "number" then
-                    if not (item == item and item > -huge and item < huge) then why = "number"
+                    if not (item > lower and item < upper) then why = "number"
                         return nil, false end
                 elseif itemKind == "table" then
                     local valid
-                    copied, valid = Copy(item, depth + 1, seen)
+                    item, valid = Copy(item, depth + 1, seen)
                     if not valid then return nil, false end
                 elseif itemKind == "string" then
                     bytes = bytes + #item
@@ -358,7 +358,7 @@ function Fields.CopySnapshot(value, budget)
                 else why = "value"
                     return nil, false end
             end
-            out[key]=copied
+            out[key]=item
         end
         seen[entry]=nil
         return out,true
