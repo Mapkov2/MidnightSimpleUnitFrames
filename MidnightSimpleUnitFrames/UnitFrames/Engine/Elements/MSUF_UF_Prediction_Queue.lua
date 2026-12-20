@@ -11,6 +11,7 @@ MSUF.UFModuleFactories.PredictionQueue = function(
 local CreateFrame = CreateFrame
 
 local predictionWriteQueue, predictionReadQueue = {}, {}
+local PublicGlobals = MSUF.PublicGlobals
 local predictionWriteCount = 0
 local predictionReadCount, predictionReadHead = 0, 1
 local predictionDriver
@@ -88,7 +89,7 @@ local function QueuePredictionDataEvent(frame, event)
     frame._msufPredictionDirtyMask = mask + bit
   end
   -- Preserve the original phase order and secret gates; full rationale is in docs/uf-responsibility-notes.md.
-  if MSUF.PublicGlobals.MSUF_GF_PredictionSync == true then
+  if PublicGlobals.MSUF_GF_PredictionSync == true then
     frame._msufPredictionQueued = nil
     local syncMask = frame._msufPredictionDirtyMask
     frame._msufPredictionDirtyMask = nil

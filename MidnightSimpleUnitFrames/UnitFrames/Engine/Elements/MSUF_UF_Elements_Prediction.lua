@@ -1756,6 +1756,7 @@ UpdateFull = function(frame, event, unit, seedHP, seedMaxHP, boundUnit, trustedA
     and cacheUnit == unit
     and frame._msufPredictionCacheCfg == cfg
   local plans = frame._msufPredictionEventPlans
+  local plan = event and plans and plans[event]
   local pendingMask = frame._msufPredictionDirtyMask
   if pendingMask then
     local eventBit = PREDICTION_DATA_EVENT_BITS[event]
@@ -1765,27 +1766,26 @@ UpdateFull = function(frame, event, unit, seedHP, seedMaxHP, boundUnit, trustedA
       end
       frame._msufPredictionDirtyMask = nil
       event = PREDICTION_DIRTY_PLAN_KEYS[pendingMask]
-    elseif not (event and plans and plans[event]) then
+      plan = plans and plans[event]
+    elseif not plan then
       -- A full refresh already covers every queued prediction component.
       frame._msufPredictionDirtyMask = nil
     end
   end
-  local plan = event and plans and plans[event] or nil
-  if not plan then
-    if event and GATED_PREDICTION_EVENTS[event] then
-      return
-    end
-    plan = frame._msufPredictionFullPlan
-  elseif not cacheReady then
-    plan = frame._msufPredictionFullPlan
+  -- Compiled event plans always have work. Only a full plan may be
+  -- empty. Keep the queued read after MAXHEALTH: restrictions or values
+  -- can change before the native driver runs.
+  if plan and cacheReady and plan ~= frame._msufPredictionFullPlan then
+    return ApplyPredictionValues(frame, cfg, unit, unit, event, seedHP, seedMaxHP,
+      plan[PLAN_REFRESH_HEAL], plan[PLAN_REFRESH_ABSORB], plan[PLAN_REFRESH_HEAL_ABSORB],
+      plan[PLAN_SHOW_HEAL], plan[PLAN_SHOW_ABSORB], plan[PLAN_SHOW_HEAL_ABSORB],
+      plan[PLAN_FORCE_MAX], issecretvalue(seedMaxHP) == true)
   end
-  if not plan then
-    return
-  end
-  if plan == frame._msufPredictionFullPlan then
-    -- Unit change, faction change or a cold cache: the one hostility decision.
-    ResolveOverAbsorbOverlay(frame, cfg, unit, unitSecret)
-  end
+  if not plan and event and GATED_PREDICTION_EVENTS[event] then return end
+  plan = frame._msufPredictionFullPlan
+  if not plan then return end
+  -- Unit change, faction change or a cold cache: the one hostility decision.
+  ResolveOverAbsorbOverlay(frame, cfg, unit, unitSecret)
   local refreshHeal = plan[PLAN_REFRESH_HEAL]
   local refreshAbsorb = plan[PLAN_REFRESH_ABSORB]
   local refreshHealAbsorb = plan[PLAN_REFRESH_HEAL_ABSORB]

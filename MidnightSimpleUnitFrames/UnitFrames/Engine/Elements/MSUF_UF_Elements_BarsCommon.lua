@@ -1438,9 +1438,16 @@ local function RefreshUnitState(frame, unit, spec, event, hp)
     and state.isPlayerKnown == true
     and (state.isPlayer == true or state.npcKindKnown == true)
     and (state.npcClassEligible ~= true or state.npcClassSecret == true or state.npcClass ~= nil)
-  local oldExists, oldExistsKnown = state.exists, state.existsKnown
-  local oldDead, oldDeadKnown = state.dead, state.deadKnown
-  local oldConnected, oldConnectedKnown = state.connected, state.connectedKnown
+  -- Only a retained identity needs a previous volatile state for comparison.
+  local oldExists, oldExistsKnown, oldDead, oldDeadKnown, oldConnected, oldConnectedKnown
+  if preserveIdentity then
+    oldExists = state.exists
+    oldExistsKnown = state.existsKnown
+    oldDead = state.dead
+    oldDeadKnown = state.deadKnown
+    oldConnected = state.connected
+    oldConnectedKnown = state.connectedKnown
+  end
   local dispatchToken = frame._msufDispatchActive == true and frame._msufDispatchToken or nil
   state.unit = unit
   state.dispatchToken = dispatchToken
@@ -1483,19 +1490,15 @@ local function RefreshUnitState(frame, unit, spec, event, hp)
   end
   state.ready = true
 
-  if preserveIdentity and (
-      oldExistsKnown ~= state.existsKnown
-      or (state.existsKnown == true and oldExists ~= state.exists)
+  if not preserveIdentity
+      or oldExistsKnown ~= state.existsKnown
+      or (oldExistsKnown == true and oldExists ~= state.exists)
       or oldDeadKnown ~= state.deadKnown
-      or (state.deadKnown == true and oldDead ~= state.dead)
+      or (oldDeadKnown == true and oldDead ~= state.dead)
       or oldConnectedKnown ~= state.connectedKnown
-      or (state.connectedKnown == true and oldConnected ~= state.connected)) then
-    preserveIdentity = false
-  end
-
-  if not preserveIdentity then
+      or (oldConnectedKnown == true and oldConnected ~= state.connected) then
     Common._RefreshUnitIdentity(state, frame, unit, spec, validUnit, boundMatch, needsIdentity)
-  elseif needsIdentity then
+  else
     state.identityReady = true
   end
   return state

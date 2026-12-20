@@ -179,6 +179,131 @@ drain()
 bar.SetValue = setter
 assert(not onReadMax and protectedWrite, "cold max discarded the newer protected shield")
 
+-- A MAXHEALTH paint must not consume the queued payload. A restriction
+-- can change between the immediate paint and the native driver.
+local function maximumRefresh(secret)
+    S.secret, S.absorb, S.incoming, S.pct = secret, .35, .1, .7
+    w:Prime(frame, unit)
+    fire("UNIT_HEAL_PREDICTION")
+    fire("UNIT_ABSORB_AMOUNT_CHANGED")
+    fire("UNIT_HEAL_ABSORB_AMOUNT_CHANGED")
+    w:StartCounting()
+    fire("UNIT_MAXHEALTH")
+    S.secret = not secret
+    drain()
+    local calls = w:StopCounting()
+    assert(calls.UnitGetTotalAbsorbs == 2 and calls.UnitGetTotalHealAbsorbs == 2,
+        "max-health paint consumed a pending prediction")
+    assert((frame._msufPredictionAbsorbSecret == true) == S.secret,
+        "pending display missed the restriction transition")
+    S.secret = secret
+    w:Prime(frame, unit)
+
+    local function batch()
+        for i = 1, 20 do
+            fire("UNIT_ABSORB_AMOUNT_CHANGED")
+            fire("UNIT_MAXHEALTH")
+            drain()
+        end
+    end
+    batch()
+    local cost = instructions(batch)
+    -- 32,900 plain / 27,660 protected with the repeated plan lookup.
+    assert(cost <= (secret and 27450 or 32700), "max-health plan budget exceeded")
+
+    local shield = frame.absorbBar
+    local previous, nested = shield.SetValue
+    shield.SetValue = function(self, ...)
+        previous(self, ...)
+        if nested then return end
+        nested = true
+        S.absorb = .23
+        fire("UNIT_ABSORB_AMOUNT_CHANGED")
+    end
+    S.absorb = .45
+    fire("UNIT_ABSORB_AMOUNT_CHANGED")
+    fire("UNIT_MAXHEALTH")
+    shield.SetValue = previous
+    assert(nested and frame._msufPredictionDirtyMask == 2, "lost same-bit update during max refresh")
+    w:StartCounting()
+    drain()
+    assert(w:StopCounting().UnitGetTotalAbsorbs == 1, "later shield was not applied")
+end
+maximumRefresh(false)
+maximumRefresh(true)
+
+-- The old shield notification remains a dependency if a later heal changes
+-- the side-anchored overflow before the native batch drains.
+for _, incoming in ipairs({ 0, .25 }) do
+    S.secret, S.absorb, S.incoming, S.pct = false, .1, incoming, .6
+    w:Prime(frame, unit)
+    S.absorb = .2
+    fire("UNIT_ABSORB_AMOUNT_CHANGED")
+    fire("UNIT_MAXHEALTH")
+    S.incoming = .25 - incoming
+    fire("UNIT_HEAL_PREDICTION")
+    assert(frame._msufPredictionDirtyMask == 3, "new heal dropped the pending shield dependency")
+    drain()
+    assert((holder._msufShown == true) == (incoming == 0), "stale overflow after max then heal")
+end
+
+-- A nested max writer may finish first. Its result can still be
+-- overwritten by the outer widget call, so the drain must settle the view.
+for _, repeatPayload in ipairs({ false, true }) do
+    S.secret, S.absorb, S.incoming, S.pct = false, .1, 0, .6
+    w:Prime(frame, unit)
+    local shield = frame.absorbBar
+    local old, entered = shield.SetMinMaxValues
+    shield.SetMinMaxValues = function(self, ...)
+        old(self, ...)
+        if entered then return end
+        entered = true
+        S.absorb = .5
+        if repeatPayload then fire("UNIT_ABSORB_AMOUNT_CHANGED") end
+        fire("UNIT_MAXHEALTH")
+    end
+    S.absorb = .2
+    fire("UNIT_ABSORB_AMOUNT_CHANGED")
+    fire("UNIT_MAXHEALTH")
+    shield.SetMinMaxValues = old
+    assert(entered and frame._msufPredictionDirtyMask == 2, "nested maximum retired a live batch")
+    drain()
+    assert(holder._msufShown, "nested maximum left the earlier shield visible")
+end
+
+-- An explicit health seed may predate a nested UNIT_HEALTH. Mixed
+-- follow layouts may also need to reclamp inside a setter.
+do
+    S.secret, S.absorb, S.incoming, S.pct = false, .2, 0, .6
+    w:Prime(frame, unit)
+    local maximum = w.env.UnitHealthMax(unit)
+    local updateMax = w.UF.elements.Prediction.Update
+    fire("UNIT_ABSORB_AMOUNT_CHANGED")
+    updateMax(frame, "UNIT_MAXHEALTH", unit, w.env.UnitHealth(unit), maximum)
+    assert(frame._msufPredictionDirtyMask == 2, "seeded glow lost its corrective drain")
+    drain()
+    local mixed = frame._msufPredictionMixedFollowClamp
+    frame._msufPredictionMixedFollowClamp = true
+    fire("UNIT_ABSORB_AMOUNT_CHANGED")
+    updateMax(frame, "UNIT_MAXHEALTH", unit)
+    assert(frame._msufPredictionDirtyMask == 2, "mixed layout lost its corrective drain")
+    frame._msufPredictionMixedFollowClamp = mixed
+    drain()
+end
+
+-- Failed native writes leave the original batch recoverable.
+S.secret, S.absorb, S.incoming, S.pct = false, .3, 0, .8
+w:Prime(frame, unit)
+local shieldSetter = frame.absorbBar.SetValue
+frame.absorbBar.SetValue = function() error("interrupted shield update") end
+S.absorb = .5
+fire("UNIT_ABSORB_AMOUNT_CHANGED")
+assert(not pcall(fire, "UNIT_MAXHEALTH"))
+frame.absorbBar.SetValue = shieldSetter
+w:StartCounting()
+drain()
+assert(w:StopCounting().UnitGetTotalAbsorbs == 1, "failed max update lost the batch")
+
 local function measureShield(secret)
     S.secret, S.absorb = secret, .6
     w:Prime(frame, unit)
