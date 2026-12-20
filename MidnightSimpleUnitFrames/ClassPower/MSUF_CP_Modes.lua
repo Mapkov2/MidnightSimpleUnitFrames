@@ -24,6 +24,15 @@ local string_format = string.format
 local _issecretvalue = issecretvalue
 local OverrideRGB = CPConstants.OverrideRGB
 
+-- Live painters call the client predicate directly. A preview or custom
+-- builder can inject a different predicate, which we adapt once at bind time.
+local defaultNotSecret = MSUF.Secrets and MSUF.Secrets.NotSecret
+local function SecretTest(env)
+    local public = env.NotSecret
+    if defaultNotSecret and public == defaultNotSecret then return _issecretvalue end
+    return function(value) return not public(value) end
+end
+
 local function SignedPowerColor(visual, auras, value)
     if not (visual and visual.solarR) then
         return visual and visual.baseR or 1, visual and visual.baseG or 1, visual and visual.baseB or 1
@@ -298,7 +307,7 @@ end
 
 --- Direct calls per the 12.1 C_DurationUtil contract (args
 --- AllowedWhenUntainted, no documented rejection). Secret aura state comes
---- back as secret RETURNS, handled by NotSecret/PlainNumber value checks; API
+--- back as secret RETURNS, handled by IsSecret/PlainNumber value checks; API
 --- absence on the 120007 client is covered by the type guards.
 local function CreateNativeTimerSupport(E)
     local durationUtil = E.C_DurationUtil or C_DurationUtil
@@ -430,7 +439,7 @@ modeBuilders.FRACTIONAL = function(E)
     local CP = E.CP
     local UnitPower = E.UnitPower
     local UnitPowerDisplayMod = E.UnitPowerDisplayMod
-    local NotSecret = E.NotSecret
+    local IsSecret = SecretTest(E)
     local CP_CheckAutoHide = E.CP_CheckAutoHide
     local CPConst = E.CPConst
     local CPK = E.CPK
@@ -440,8 +449,8 @@ modeBuilders.FRACTIONAL = function(E)
         if maxPower <= 0 then return end
         local rawCur = UnitPower("player", powerType, true)
         local mod = UnitPowerDisplayMod and UnitPowerDisplayMod(powerType) or 1
-        local modSafe = NotSecret(mod) and mod ~= nil and mod > 0
-        if not NotSecret(rawCur) then
+        local modSafe = not IsSecret(mod) and mod ~= nil and mod > 0
+        if IsSecret(rawCur) then
             local visual = CP.visual
             local smoothInterp = visual and visual.smoothInterp
             local filledAlpha = visual and visual.filledAlpha or (CP.filledAlpha or 1)
@@ -532,7 +541,7 @@ end
 --- MSUF_CP_Mode_Aura.lua
 --- Phase 2 ClassPower split: aura-driven modes extracted from the core file.
 --- Secret-safe: C_UnitAuras fields (applications) and C_Spell returns can be
---- secret in Midnight/12.1. All Lua-side comparisons/arithmetic guarded with NotSecret.
+--- secret in Midnight/12.1. All Lua-side comparisons/arithmetic guarded with IsSecret.
 
 
 
@@ -627,7 +636,7 @@ modeBuilders.CONTINUOUS = function(E)
     local _cpDB = E._cpDB or {}
     local UnitPower = E.UnitPower
     local UnitPowerMax = E.UnitPowerMax
-    local NotSecret = E.NotSecret
+    local IsSecret = SecretTest(E)
     local CP_CheckAutoHide = E.CP_CheckAutoHide
 
     -- hot path: kept whole (perf rule)
@@ -638,8 +647,8 @@ modeBuilders.CONTINUOUS = function(E)
         local bar = CP.bars[1]
         if not bar then return end
 
-        local curSafe = NotSecret(rawCur)
-        local mxSafe = NotSecret(rawMx)
+        local curSafe = not IsSecret(rawCur)
+        local mxSafe = not IsSecret(rawMx)
 
         local cur, mx
         local visual = CP.visual
@@ -708,8 +717,8 @@ modeBuilders.CONTINUOUS = function(E)
             local bar = CP.bars[1]
             if not bar then return end
 
-            local curSafe = NotSecret(rawCur)
-            local mxSafe = NotSecret(rawMx)
+            local curSafe = not IsSecret(rawCur)
+            local mxSafe = not IsSecret(rawMx)
             local cur = curSafe and (tonumber(rawCur) or 0) or nil
             local mx = mxSafe and (tonumber(rawMx) or 100) or nil
             if mx and mx <= 0 then mx = 100 end
@@ -768,7 +777,7 @@ modeBuilders.STAGGER = function(E)
     local CP = E.CP
     local CPK = E.CPK
     local _cpDB = E._cpDB
-    local NotSecret = E.NotSecret
+    local IsSecret = SecretTest(E)
     local UnitStagger = E.UnitStagger
     local UnitHealthMax = E.UnitHealthMax
     local CP_CheckAutoHide = E.CP_CheckAutoHide
@@ -802,8 +811,8 @@ modeBuilders.STAGGER = function(E)
         local bar = CP.bars[1]
         if not bar then return end
 
-        local curSafe = NotSecret(rawCur)
-        local mxSafe = NotSecret(rawMx)
+        local curSafe = not IsSecret(rawCur)
+        local mxSafe = not IsSecret(rawMx)
         local cur, mx, hasMaximum
         local active = false
 
@@ -899,6 +908,7 @@ end
 
 MSUF.CPFactoryShared = MSUF.CPFactoryShared or {}
 MSUF.CPFactoryShared.Modes = {
+    SecretTest = SecretTest,
     CP_PaintPip = CP_PaintPip,
     CP_PaintResourceText = CP_PaintResourceText,
     CP_PaintVisualPip = CP_PaintVisualPip,

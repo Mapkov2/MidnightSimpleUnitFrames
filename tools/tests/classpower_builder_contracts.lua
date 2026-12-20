@@ -92,6 +92,21 @@ for _, flavor in ipairs({ "Mainline", "Vanilla", "TBC", "Mists", "Forever" }) do
         Paint(secret, 5)
         Paint(secret, 5)
         Paint(3, 5)
+
+        -- A painter can supply its own guard after the native one was bound.
+        -- Even if the host now exposes that guard, only it knows this value.
+        local custom, saved = {}, w.core.Secrets.NotSecret
+        local function Public(value) return not rawequal(value, custom) and saved(value) end
+        w.core.Secrets.NotSecret = Public
+        local injected = mode.SEGMENTED({
+            CP = cp, PT = { ComboPoints = 4 }, PLAYER_CLASS = "ROGUE", CP_CheckAutoHide = function() end,
+            NotSecret = Public,
+        }).Update
+        w.core.Secrets.NotSecret = saved
+        injected(4, 5, true, custom)
+        for i = 1, 5 do
+            assert(rawequal(cp.bars[i].seen, custom), "custom secret guard bypassed on pip " .. i)
+        end
     end
     if w.core.Client.SupportsClassResource("IRONFUR") then
         local ironfur, core = mode.IRONFUR, k.BuilderRegistry("MSUF_CP_CORE_BUILDERS")

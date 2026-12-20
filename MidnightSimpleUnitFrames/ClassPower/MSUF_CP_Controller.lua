@@ -56,6 +56,7 @@ local C_Spell = C_Spell
 
 --- Secret-value guard (Midnight/12.1)
 local NotSecret = MSUF.Secrets.NotSecret
+local IsSecret = issecretvalue
 
 local CanAccessTableValue = MSUF.Secrets.CanAccessTable
 
@@ -226,7 +227,7 @@ local function RefreshChargedPoints()
 
     for i = 1, #indices do
         local idx = indices[i]
-        if NotSecret(idx) and type(idx) == "number" then
+        if not IsSecret(idx) and type(idx) == "number" then
             CP.chargedMap[idx] = true
             CP.chargedAny = true
         end
@@ -482,17 +483,13 @@ local function CP_CheckAutoHide(cur, maxP)
     end
     if CP._playerPowerOocHidden then CP_SyncPlayerPowerOOC(false) end
 
-    --- Full: hide when all resources are at max
-    if b.classPowerHideWhenFull and NotSecret(cur) and NotSecret(maxP) then
-        if cur ~= nil and maxP ~= nil and cur >= maxP and maxP > 0 then
+    local hideFull, hideEmpty = b.classPowerHideWhenFull, b.classPowerHideWhenEmpty
+    if (hideFull or hideEmpty) and not IsSecret(cur) and cur ~= nil then
+        if hideFull and not IsSecret(maxP) and maxP ~= nil and cur >= maxP and maxP > 0 then
             CP_SetContainerAlpha(0)
             return
         end
-    end
-
-    --- Empty: hide when zero resources
-    if b.classPowerHideWhenEmpty and NotSecret(cur) then
-        if cur ~= nil and cur <= 0 then
+        if hideEmpty and cur <= 0 then
             CP_SetContainerAlpha(0)
             return
         end
@@ -1058,7 +1055,7 @@ return function(powerType, renderMode, fallbackMax)
             elseif ClassicSpellMaxApplications then
                 spellMax = ClassicSpellMaxApplications(CPK.SPELL.MAELSTROM_WEAPON)
             end
-            if NotSecret(spellMax) and spellMax ~= nil then
+            if not IsSecret(spellMax) and spellMax ~= nil then
                 local resolvedMax = tonumber(spellMax)
                 if resolvedMax and resolvedMax > 0 then maxP = resolvedMax end
             end
@@ -1076,7 +1073,7 @@ return function(powerType, renderMode, fallbackMax)
     else
         --- Standard / Fractional: UnitPowerMax
         maxP = UnitPowerMax("player", powerType)
-        if not NotSecret(maxP) or maxP == nil then
+        if IsSecret(maxP) or maxP == nil then
             --- Heuristic fallback (safe; most are 5-6)
             if powerType == PT.Runes then maxP = 6
             elseif powerType == PT.ComboPoints then maxP = 7

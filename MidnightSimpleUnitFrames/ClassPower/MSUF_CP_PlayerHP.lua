@@ -476,9 +476,9 @@ local function CopyCompactText(playerFrame)
     local text, r, g, b, a, secretColor = ReadTextSlot(playerFrame.hpTextCenter)
     if IsSecretValue(text) ~= true and text == "" then
         text, r, g, b, a, secretColor = ReadTextSlot(playerFrame.hpTextRight)
-    end
-    if IsSecretValue(text) ~= true and text == "" then
-        text, r, g, b, a, secretColor = ReadTextSlot(playerFrame.hpTextLeft)
+        if IsSecretValue(text) ~= true and text == "" then
+            text, r, g, b, a, secretColor = ReadTextSlot(playerFrame.hpTextLeft)
+        end
     end
     ApplyCopiedTextColor(PHP.center, r, g, b, a, secretColor)
     SetText(PHP.left, "")

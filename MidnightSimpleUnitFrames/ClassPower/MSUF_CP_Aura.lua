@@ -28,7 +28,7 @@ modeBuilders.AURA = function(E)
     local math_floor = math.floor
     --- Bound once by AURA at controller load. Devourer reads the Collapsing
     --- Star cost on every Meta aura update.
-    local GetTime, CP, _cpDB, C_UnitAuras, GetTrackedPlayerAura, C_Spell, CPK, NotSecret
+    local GetTime, CP, _cpDB, C_UnitAuras, GetTrackedPlayerAura, C_Spell, CPK, IsSecret
     local ResolveClassPowerBgColor, ResolveMWAbove5Color, CP_CheckAutoHide
     local CollapsingStarCost
     local MAX_FRAGMENT_NOTCHES
@@ -38,7 +38,7 @@ modeBuilders.AURA = function(E)
     --- Aura count writers for CP_PaintResourceText: a plain count is cached,
     --- a restricted one goes straight to the native widget.
     local function WriteRestrictedCurMax(txt, value, maximum)
-        if NotSecret(value) then
+        if not IsSecret(value) then
             CP_SetPassthroughFormattedText(txt, "%d / %d", tonumber(value) or 0, maximum)
         else
             CP_SetPassthroughFormattedText(txt, "%s / %d", value, maximum)
@@ -46,7 +46,7 @@ modeBuilders.AURA = function(E)
     end
 
     local function WriteAuraCount(txt, value)
-        if NotSecret(value) then CP_StampText(txt, tonumber(value) or 0)
+        if not IsSecret(value) then CP_StampText(txt, tonumber(value) or 0)
         else CP_SetPassthroughText(txt, value) end
     end
 
@@ -195,7 +195,7 @@ modeBuilders.AURA = function(E)
             elseif ClassicSpellCastCount then
                 rawCur = ClassicSpellCastCount(CPK.SPELL.SOUL_CLEAVE)
             end
-            local curSafe = NotSecret(rawCur)
+            local curSafe = not IsSecret(rawCur)
             local rawCurSecret = not curSafe
             if curSafe and rawCur == nil then rawCur = 0 end
             local pipCur, pipSecret = rawCur, rawCurSecret
@@ -225,7 +225,7 @@ modeBuilders.AURA = function(E)
                 if info then
                     local apps = info.applications
                     textValue = apps
-                    if NotSecret(apps) then
+                    if not IsSecret(apps) then
                         if apps ~= nil then cur = tonumber(apps) or 0 end
                     else
                         restrictedApplications = true
@@ -241,7 +241,7 @@ modeBuilders.AURA = function(E)
                     if info then
                         local apps = info.applications
                         textValue = apps
-                        if NotSecret(apps) then
+                        if not IsSecret(apps) then
                             if apps ~= nil then cur = tonumber(apps) or 0 end
                         else
                             restrictedApplications = true
@@ -255,7 +255,7 @@ modeBuilders.AURA = function(E)
                     local info = GetPlayerAura(arcaneChargeID)
                     if info then
                         local apps = info.applications
-                        if NotSecret(apps) and apps ~= nil then cur = tonumber(apps) or 0 end
+                        if not IsSecret(apps) and apps ~= nil then cur = tonumber(apps) or 0 end
                     end
                 end
                 textValue = cur
@@ -312,13 +312,13 @@ modeBuilders.AURA = function(E)
             --- Collapsing Star's cost can change while Meta is active.
             if type(CollapsingStarCost) == "function" then
                 local rawCost = CollapsingStarCost()
-                if NotSecret(rawCost) and rawCost ~= nil then progressMax = tonumber(rawCost) end
+                if not IsSecret(rawCost) and rawCost ~= nil then progressMax = tonumber(rawCost) end
             end
             local whispers = GetPlayerAura(CPK.SPELL.SILENCE_THE_WHISPERS)
             if whispers then
                 local apps = whispers.applications
                 textValue = apps
-                if NotSecret(apps) and apps ~= nil then
+                if not IsSecret(apps) and apps ~= nil then
                     displayCur = tonumber(apps) or 0
                 end
             end
@@ -331,12 +331,12 @@ modeBuilders.AURA = function(E)
             elseif ClassicSpellMaxApplications then
                 rawMax = ClassicSpellMaxApplications(CPK.SPELL.DARK_HEART)
             end
-            if NotSecret(rawMax) and rawMax ~= nil then progressMax = tonumber(rawMax) end
+            if not IsSecret(rawMax) and rawMax ~= nil then progressMax = tonumber(rawMax) end
             local darkHeart = GetPlayerAura(CPK.SPELL.DARK_HEART)
             if darkHeart then
                 local apps = darkHeart.applications
                 textValue = apps
-                if NotSecret(apps) and apps ~= nil then
+                if not IsSecret(apps) and apps ~= nil then
                     displayCur = tonumber(apps) or 0
                 end
             end
@@ -383,7 +383,7 @@ modeBuilders.AURA = function(E)
 
         GetTime, CP, _cpDB = E.GetTime, E.CP, E._cpDB
         C_UnitAuras, GetTrackedPlayerAura, C_Spell = E.C_UnitAuras, E.GetTrackedPlayerAura, E.C_Spell
-        CPK, NotSecret = E.CPK, E.NotSecret
+        CPK, IsSecret = E.CPK, shared.SecretTest(E)
         ResolveClassPowerBgColor, ResolveMWAbove5Color = E.ResolveClassPowerBgColor, E.ResolveMWAbove5Color
         CP_CheckAutoHide = E.CP_CheckAutoHide
         CollapsingStarCost = GetCollapsingStarCost

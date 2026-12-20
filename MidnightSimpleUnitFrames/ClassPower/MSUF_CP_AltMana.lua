@@ -36,14 +36,13 @@ local function NeedsAltManaBar()
     if ownership.augEvoker then return true end
     if ownership.shadowMana then return false end
     local pType = UnitPowerType("player")
-    if NotSecret(pType) then
-        if pType == nil or pType == PT.Mana then return false end
-    end
+    local knownType = NotSecret(pType)
+    if knownType and (pType == nil or pType == PT.Mana) then return false end
     local maxMana = UnitPowerMax("player", PT.Mana)
     if NotSecret(maxMana) and maxMana ~= nil and maxMana <= 0 then
         return false
     end
-    if not NotSecret(pType) then
+    if not knownType then
         local SPECS_NEED_ALT = {
             PRIEST  = { [3] = true },
             SHAMAN  = { [1] = true, [2] = true },

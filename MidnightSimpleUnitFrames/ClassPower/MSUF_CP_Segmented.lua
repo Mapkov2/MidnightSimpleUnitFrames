@@ -18,7 +18,7 @@ modeBuilders.SEGMENTED = function(E)
     --- Bound once by SEGMENTED at controller load: the mode env (E) and the
     --- values the painters read from it on every update.
     local _cpDB, PLAYER_CLASS, PT, CPConst, CP
-    local UnitPower, UnitPartialPower, NotSecret, CP_CheckAutoHide
+    local UnitPower, UnitPartialPower, IsSecret, CP_CheckAutoHide
     local GetSpec, GetTime, GetPowerRegenForPowerType
     local RefreshChargedPoints, comboPointsRestricted
     local nativeTimer
@@ -180,7 +180,7 @@ modeBuilders.SEGMENTED = function(E)
     local function UpdateEssence(powerType, maxPower)
         if maxPower <= 0 then return end
         local cur = UnitPower("player", powerType)
-        if not NotSecret(cur) then
+        if IsSecret(cur) then
             PaintRestrictedEssence(cur, maxPower)
             return
         end
@@ -194,7 +194,7 @@ modeBuilders.SEGMENTED = function(E)
             local rate
             if GetPowerRegenForPowerType then
                 local rawRate = GetPowerRegenForPowerType(powerType)
-                if NotSecret(rawRate) then rate = tonumber(rawRate) end
+                if not IsSecret(rawRate) then rate = tonumber(rawRate) end
             end
             --- Blizzard uses 0.2 as the safe Essence fallback (5s recharge).
             if not rate or rate <= 0 then rate = 0.2 end
@@ -202,7 +202,7 @@ modeBuilders.SEGMENTED = function(E)
 
             if UnitPartialPower then
                 local rawPartial = UnitPartialPower("player", powerType)
-                if NotSecret(rawPartial) then
+                if not IsSecret(rawPartial) then
                     partialProgress = (tonumber(rawPartial) or 0) / 1000
                     if partialProgress < 0 then partialProgress = 0
                     elseif partialProgress > 1 then partialProgress = 1 end
@@ -306,7 +306,7 @@ modeBuilders.SEGMENTED = function(E)
         if maxPower <= 0 then return end
         if not sampled then cur = UnitPower("player", powerType) end
         local comboPoints = powerType == PT.ComboPoints
-        if not NotSecret(cur) then
+        if IsSecret(cur) then
             CP.paintedComboPoints = nil
             CP._segLastCur = nil
             local enteredComboRestriction = comboPoints and not comboPointsRestricted
@@ -450,7 +450,7 @@ modeBuilders.SEGMENTED = function(E)
 
         _cpDB = E._cpDB or {}
         PLAYER_CLASS, PT, CPConst, CP = E.PLAYER_CLASS, E.PT, E.CPConst, E.CP
-        UnitPower, UnitPartialPower, NotSecret = E.UnitPower, E.UnitPartialPower, E.NotSecret
+        UnitPower, UnitPartialPower, IsSecret = E.UnitPower, E.UnitPartialPower, shared.SecretTest(E)
         CP_CheckAutoHide, GetSpec, GetTime = E.CP_CheckAutoHide, E.GetSpec, E.GetTime
         GetPowerRegenForPowerType = E.GetPowerRegenForPowerType
         RefreshChargedPoints = E.RefreshChargedPoints
