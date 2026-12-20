@@ -3,14 +3,16 @@ local M = MSUF.MSUF2
 local T = M.Theme
 local FILE = "Shell/Menu2/MSUF_Menu2_Theme_Scroll.lua"
 local PixelLayoutLeaf = MSUF.Require("PreparePixelLayoutLeaf", FILE, MSUF.Util)
-local canaccessvalue, issecretvalue = canaccessvalue, issecretvalue
+local canaccessvalue = type(canaccessvalue) == "function" and canaccessvalue
+local issecretvalue = type(issecretvalue) == "function" and issecretvalue
 local ApplyTextureGradient = T.ApplyTextureGradient
+local SetTextureColorCached = T._Surface.SetTextureColorCached
 
 local function AccessibleNumber(value, fallback)
-    fallback = tonumber(fallback) or 0
-    if type(canaccessvalue) == "function" and canaccessvalue(value) ~= true then return fallback end
-    if type(issecretvalue) == "function" and issecretvalue(value) == true then return fallback end
-    return tonumber(value) or fallback
+    if (canaccessvalue and canaccessvalue(value) ~= true) or (issecretvalue and issecretvalue(value) == true) then
+        return tonumber(fallback) or 0
+    end
+    return tonumber(value) or tonumber(fallback) or 0
 end
 M.AccessibleNumber = AccessibleNumber
 local function PixelBarTexture(texture)
@@ -24,16 +26,14 @@ end
 -- parts and the original SetVerticalScroll hang off the frame (scroll._msuf2ScrollBar,
 -- bar._msuf2Track/_msuf2TrackEdge/_msuf2Thumb, scroll._msuf2RawSetVerticalScroll).
 local Scroll = { SPEED = 14, MAX_ELAPSED = 0.050, EPSILON = 0.45 }
-function Scroll.Clamp(value, maxValue)
-    value = AccessibleNumber(value, 0)
-    maxValue = AccessibleNumber(maxValue, 0)
+local function ClampNumber(value, maxValue)
     if value < 0 then return 0 end
     if value > maxValue then return maxValue end
     return value
 end
--- The smooth-scroll frame, the drag and the refresh hooks run often, so the
--- current offset and the maximum are read inline there instead of through a
--- helper; each update makes the same calls as the closure-based original.
+function Scroll.Clamp(value, maxValue)
+    return ClampNumber(AccessibleNumber(value, 0), AccessibleNumber(maxValue, 0))
+end
 function Scroll.CurrentMax(scroll)
     local maxScroll = scroll._msuf2MaxScroll
     if maxScroll == nil then
@@ -44,36 +44,41 @@ function Scroll.CurrentMax(scroll)
     end
     return maxScroll
 end
+-- ApplyTextureGradient reads all eight channels before it calls a texture method.
+-- Reuse the two input arrays even when a hover or a theme edit changes the colors.
+local from, to = {}, {}
+local function Gradient(texture, alpha, r1, g1, b1, r2, g2, b2)
+    from[1], from[2], from[3], from[4] = r1, g1, b1, alpha
+    to[1], to[2], to[3], to[4] = r2, g2, b2, alpha
+    ApplyTextureGradient(texture, "VERTICAL", from, to, true)
+end
 function Scroll.PaintTrack(track, alpha)
     local surface, shadow = T.colors.coreSurface, T.colors.coreShadow
-    ApplyTextureGradient(track, "VERTICAL",
-        { surface[1], surface[2], surface[3], alpha }, { shadow[1], shadow[2], shadow[3], alpha }, true)
+    Gradient(track, alpha, surface[1], surface[2], surface[3], shadow[1], shadow[2], shadow[3])
 end
 function Scroll.PaintBar(bar, hover)
     local alpha = (bar.IsShown and bar:IsShown()) and 1 or 0
-    local surface, shadow = T.colors.coreSurface, T.colors.coreShadow
-    local trackAlpha = (hover and 0.98 or 0.82) * alpha
-    ApplyTextureGradient(bar._msuf2Track, "VERTICAL",
-        { surface[1], surface[2], surface[3], trackAlpha }, { shadow[1], shadow[2], shadow[3], trackAlpha }, true)
+    Scroll.PaintTrack(bar._msuf2Track, (hover and 0.98 or 0.82) * alpha)
     local soft = T.colors.borderSoft
-    bar._msuf2TrackEdge:SetColorTexture(soft[1], soft[2], soft[3], (hover and 0.62 or 0.38) * alpha)
+    SetTextureColorCached(bar._msuf2TrackEdge, soft[1], soft[2], soft[3], (hover and 0.62 or 0.38) * alpha)
     local thumb = bar._msuf2Thumb
     if thumb.SetColorTexture then
         local c = hover and bar._msuf2ThumbHover or bar._msuf2ThumbBase
         local a = (hover and 0.90 or 0.68) * alpha
-        ApplyTextureGradient(thumb, "VERTICAL",
-            { math.min(c[1] * 1.22, 1), math.min(c[2] * 1.18, 1), math.min(c[3] * 1.12, 1), a },
-            { c[1] * 0.72, c[2] * 0.78, c[3] * 0.86, a }, true)
+        Gradient(thumb, a,
+            math.min(c[1] * 1.22, 1), math.min(c[2] * 1.18, 1), math.min(c[3] * 1.12, 1),
+            c[1] * 0.72, c[2] * 0.78, c[3] * 0.86)
     end
 end
+-- Both callers supply a clamped, accessible offset and a nonnegative range.
 function Scroll.UpdateThumb(bar, offset, maxScroll)
     local thumb = bar._msuf2Thumb
-    maxScroll = math.max(0, AccessibleNumber(maxScroll, 0))
-    offset = Scroll.Clamp(offset, maxScroll)
-    local barH = (bar.GetHeight and bar:GetHeight()) or 0
-    local thumbH = (thumb.GetHeight and thumb:GetHeight()) or 0
-    local travel = math.max(0, barH - thumbH)
-    local y = maxScroll > 0 and -(offset / maxScroll) * travel or 0
+    local y = 0
+    if offset > 0 and maxScroll > 0 then
+        local barH = (bar.GetHeight and bar:GetHeight()) or 0
+        local thumbH = (thumb.GetHeight and thumb:GetHeight()) or 0
+        y = -(offset / maxScroll) * math.max(0, barH - thumbH)
+    end
     if thumb._msuf2LastY ~= y then
         thumb._msuf2LastY = y
         thumb:ClearAllPoints()
@@ -84,8 +89,9 @@ function Scroll.SetRaw(scroll, offset, current, maxScroll)
     local bar = scroll._msuf2ScrollBar
     local rawSet = scroll._msuf2RawSetVerticalScroll
     if maxScroll == nil then maxScroll = Scroll.CurrentMax(scroll) end
-    offset = Scroll.Clamp(offset, maxScroll)
-    if current == nil then current = (scroll.GetVerticalScroll and scroll:GetVerticalScroll()) or 0 end
+    maxScroll = math.max(0, AccessibleNumber(maxScroll, 0))
+    offset = ClampNumber(AccessibleNumber(offset, 0), maxScroll)
+    if current == nil and scroll.GetVerticalScroll then current = scroll:GetVerticalScroll() end
     current = AccessibleNumber(current, 0)
     if rawSet and math.abs(offset - current) > 0.01 then rawSet(scroll, offset) end
     bar._msuf2LastScrollValue = offset
@@ -107,7 +113,7 @@ function Scroll.SmoothOnUpdate(driver, elapsed)
     local maxScroll = Scroll.CurrentMax(scroll)
     target = Scroll.Clamp(target, maxScroll)
     scroll._msuf2SmoothScrollTarget = target
-    local current = AccessibleNumber((scroll.GetVerticalScroll and scroll:GetVerticalScroll()) or 0, 0)
+    local current = AccessibleNumber(scroll.GetVerticalScroll and scroll:GetVerticalScroll(), 0)
     local delta = target - current
     if (T.ReducedMotionEnabled(true)) or math.abs(delta) <= Scroll.EPSILON then
         Scroll.SetRaw(scroll, target, current, maxScroll)
@@ -138,7 +144,7 @@ function Scroll.SmoothTo(scroll, offset)
         Scroll.StopSmooth(scroll)
         return
     end
-    local current = AccessibleNumber((scroll.GetVerticalScroll and scroll:GetVerticalScroll()) or 0, 0)
+    local current = AccessibleNumber(scroll.GetVerticalScroll and scroll:GetVerticalScroll(), 0)
     if math.abs(target - current) <= Scroll.EPSILON then
         Scroll.SetRaw(scroll, target, current, maxScroll)
         Scroll.StopSmooth(scroll)
@@ -164,7 +170,7 @@ function Scroll.Refresh(scroll)
     if scroll._msuf2SmoothScrollTarget ~= nil then scroll._msuf2SmoothScrollTarget = Scroll.Clamp(scroll._msuf2SmoothScrollTarget, maxScroll) end
     if maxScroll <= 1 or frameH <= 0 then
         Scroll.StopSmooth(scroll)
-        local current = AccessibleNumber(scroll:GetVerticalScroll() or 0, 0)
+        local current = AccessibleNumber(scroll:GetVerticalScroll(), 0)
         if rawSet and current ~= 0 then rawSet(scroll, 0) end
         bar._msuf2LastScrollValue = 0
         Scroll.UpdateThumb(bar, 0, 0)
@@ -181,8 +187,8 @@ function Scroll.Refresh(scroll)
         thumb:SetHeight(thumbH)
         thumb._msuf2LastY = nil
     end
-    local current = AccessibleNumber(scroll:GetVerticalScroll() or 0, 0)
-    local offset = Scroll.Clamp(current, maxScroll)
+    local current = AccessibleNumber(scroll:GetVerticalScroll(), 0)
+    local offset = ClampNumber(current, maxScroll)
     if offset ~= current and rawSet then rawSet(scroll, offset) end
     bar._msuf2LastScrollValue = offset
     Scroll.UpdateThumb(bar, offset, maxScroll)
@@ -198,7 +204,7 @@ function Scroll.SetVerticalScroll(self, offset)
         maxScroll = math.max(0, childH - frameH)
     end
     local clamped = Scroll.Clamp(offset, maxScroll)
-    local current = AccessibleNumber((self.GetVerticalScroll and self:GetVerticalScroll()) or 0, 0)
+    local current = AccessibleNumber(self.GetVerticalScroll and self:GetVerticalScroll(), 0)
     if math.abs(clamped - current) > 0.01 then self._msuf2RawSetVerticalScroll(self, clamped) end
     if self._msuf2RefreshScrollBar then self:_msuf2RefreshScrollBar() end
 end
@@ -210,7 +216,7 @@ function Scroll.WheelStepper(scroll)
         local step = 64
         if IsShiftKeyDown and IsShiftKeyDown() then step = 180 end
         if IsControlKeyDown and IsControlKeyDown() then step = math.max(step, (scroll.GetHeight and scroll:GetHeight()) or step) end
-        local current = AccessibleNumber(scroll:GetVerticalScroll() or 0, 0)
+        local current = AccessibleNumber(scroll:GetVerticalScroll(), 0)
         local target = (scroll._msuf2SmoothScrollTarget or current) - delta * step
         -- A scroll frame whose rows have a fixed top (the editor inspector) lands a step on one.
         local snap = scroll._msuf2SnapScroll
@@ -252,7 +258,7 @@ function Scroll.BarMouseDown(bar, button)
     local scroll = bar._msuf2ScrollOwner
     Scroll.StopSmooth(scroll)
     bar._msuf2DragStartY = Scroll.CursorY(bar)
-    bar._msuf2DragStartOffset = AccessibleNumber((scroll.GetVerticalScroll and scroll:GetVerticalScroll()) or 0, 0)
+    bar._msuf2DragStartOffset = AccessibleNumber(scroll.GetVerticalScroll and scroll:GetVerticalScroll(), 0)
     if bar._msuf2DragStartY ~= nil then bar:SetScript("OnUpdate", Scroll.Drag) end
 end
 function Scroll.BarEnter(bar)
@@ -297,14 +303,14 @@ function T.StyleScrollFrame(scroll, anchor, barX)
     trackEdge:SetPoint("TOPLEFT", track, "TOPRIGHT", 1, 0)
     trackEdge:SetPoint("BOTTOMLEFT", track, "BOTTOMRIGHT", 1, 0)
     trackEdge:SetWidth(1)
-    trackEdge:SetColorTexture(T.colors.borderSoft[1], T.colors.borderSoft[2], T.colors.borderSoft[3], 0.38)
+    SetTextureColorCached(trackEdge, T.colors.borderSoft[1], T.colors.borderSoft[2], T.colors.borderSoft[3], 0.38)
     bar._msuf2TrackEdge = trackEdge
     local thumbBase = T.colors.coreRim
     local thumb = PixelBarTexture(PixelLayoutLeaf(bar:CreateTexture(nil, "OVERLAY")))
     thumb:SetSize(5, 42)
-    ApplyTextureGradient(thumb, "VERTICAL",
-        { thumbBase[1] * 1.22, thumbBase[2] * 1.18, thumbBase[3] * 1.12, 0.72 },
-        { thumbBase[1] * 0.72, thumbBase[2] * 0.78, thumbBase[3] * 0.86, 0.72 }, true)
+    Gradient(thumb, 0.72,
+        thumbBase[1] * 1.22, thumbBase[2] * 1.18, thumbBase[3] * 1.12,
+        thumbBase[1] * 0.72, thumbBase[2] * 0.78, thumbBase[3] * 0.86)
     bar._msuf2Thumb = thumb
     bar._msuf2ThumbBase, bar._msuf2ThumbHover = thumbBase, T.colors.coreRaised
     bar._msuf2ScrollOwner = scroll

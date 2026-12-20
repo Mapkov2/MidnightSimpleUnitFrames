@@ -227,6 +227,33 @@ do
     World.FireScript(scroll, "OnVerticalScroll", scroll:GetVerticalScroll())
     assert(scroll._msuf2MaxScroll == math.max(0, child:GetHeight() - scroll:GetHeight()) and scroll._msuf2ScrollBar:IsShown(),
         "a paint kept the scroll range of an interim height")
+    local bar = scroll._msuf2ScrollBar
+    local edge = bar._msuf2TrackEdge
+    local set, writes, alpha = edge.SetColorTexture, 0
+    edge.SetColorTexture = function(self, r, g, b, a)
+        writes, alpha = writes + 1, a
+        return set(self, r, g, b, a)
+    end
+    World.FireScript(bar, "OnEnter")
+    assert(alpha == 0.62, "scroll hover did not paint the edge")
+    World.FireScript(bar, "OnLeave")
+    assert(alpha == 0.38, "scroll leave did not restore the edge")
+    scroll:_msuf2RefreshScrollBar()
+    writes = 0
+    collectgarbage("stop")
+    local before = collectgarbage("count")
+    for i = 1, 100 do scroll:_msuf2RefreshScrollBar() end
+    local growth = collectgarbage("count") - before
+    collectgarbage("restart")
+    edge.SetColorTexture = set
+    assert(writes == 0 and growth < 3, ("unchanged scroll bar repainted %d edges and allocated %.1f KiB"):format(writes, growth))
+    scroll:SetVerticalScroll(scroll._msuf2MaxScroll + 1)
+    assert(scroll:GetVerticalScroll() == scroll._msuf2MaxScroll, "scroll passed the last row")
+    child:SetHeight(1)
+    scroll:_msuf2RefreshScrollBar()
+    assert(scroll:GetVerticalScroll() == 0 and bar._msuf2Thumb._msuf2LastY == 0 and not bar:IsShown(), "shrunken range kept its offset")
+    child:SetHeight(full)
+    scroll:_msuf2RefreshScrollBar()
 end
 ui.search:SetText("Target 20")
 World.FireScript(ui.search, "OnTextChanged", true)
