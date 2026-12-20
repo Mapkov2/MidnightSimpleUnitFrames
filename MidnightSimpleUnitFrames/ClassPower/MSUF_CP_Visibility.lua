@@ -113,20 +113,30 @@ local function UpdateHiddenPower(entry, event, token)
 end
 
 local function OnEvent(_, event, unit, token)
+    if issecretvalue and issecretvalue(unit) then return end
     if unit and unit ~= "player" then return end
-    local powerEvent = event == "UNIT_POWER_UPDATE" or event == "UNIT_POWER_FREQUENT"
-        or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER"
-    local healthEvent = event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH"
+    -- Decide the event family once. Only combat transitions can release
+    -- deferred parents. Detached power still owns its hidden-frame refresh.
+    if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
+        for _, entry in pairs(entries) do
+            if entry.kind == "health" then Paint(entry, event) end
+        end
+        return
+    end
+    if event == "UNIT_POWER_UPDATE" or event == "UNIT_POWER_FREQUENT"
+        or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER" then
+        for _, entry in pairs(entries) do
+            if entry.frame and not entry.released then UpdateHiddenPower(entry, event, token) end
+            if entry.kind == "power" or entry.kind == "mana" then Paint(entry, event) end
+        end
+        return
+    end
     for _, entry in pairs(entries) do
         if event == "PLAYER_REGEN_ENABLED" and entry.pending then
             Parent(entry, event)
             if entry.released and not entry.pending then entries[entry.region] = nil end
         end
-        if not entry.released and entry.frame and powerEvent then UpdateHiddenPower(entry, event, token) end
-        if (not powerEvent and not healthEvent) or (healthEvent and entry.kind == "health")
-            or (powerEvent and (entry.kind == "power" or entry.kind == "mana")) then
-            Paint(entry, event)
-        end
+        Paint(entry, event)
     end
     if event == "PLAYER_REGEN_ENABLED" then SyncEvents() end
 end

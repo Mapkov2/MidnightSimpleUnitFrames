@@ -332,3 +332,47 @@ do
     end
     print("PASS six rune reads with one or three outputs")
 end
+
+-- Health and power share a frame but invalidate different visibility rules.
+do
+    local path = root .. "/MidnightSimpleUnitFrames/ClassPower/MSUF_CP_Visibility.lua"
+    local function noop() end
+    local events, secret = {}, Secrets.New("number")
+    local function region()
+        return {
+            GetParent = function(self) return self.parent end,
+            SetParent = function(self, owner) self.parent = owner end,
+            SetAlpha = function(self) self.writes = (self.writes or 0) + 1 end,
+        }
+    end
+    function events:SetScript(_, fn) self.deliver = fn end
+    events.UnregisterAllEvents, events.RegisterEvent, events.RegisterUnitEvent = noop, noop, noop
+    local env = {
+        issecretvalue = Secrets.IsSecret, CreateFrame = function() return events end,
+        UnitPowerType = function() return 3 end, UnitPower = function() return secret end,
+        UnitPowerMax = function() return 40 end, UnitHealth = function() return secret end,
+        UnitHealthMax = function() return 30 end, pairs = pairs, type = type,
+    }
+    local core = { Require = function() return noop end }
+    setfenv(assert(loadfile(path)), env)("", core)
+    local visibility = core.ResourceVisibility
+    local options = { resHideWhenEmpty = true }
+    local hp, power, mana, extra, host = region(), region(), region(), region(), region()
+    local watch = Secrets.Watch(path, { strict = true })
+    visibility.Bind(hp, host, options, "res", "health")
+    visibility.Bind(power, host, options, "res", "power")
+    visibility.Bind(mana, host, options, "res", "mana")
+    visibility.Bind(extra, host, options, "res", "extra")
+    events:deliver("UNIT_HEALTH", "player")
+    assert(hp.writes == 2 and power.writes == 1 and extra.writes == 1)
+    events:deliver("UNIT_POWER_FREQUENT", "player", secret)
+    assert(hp.writes == 2 and power.writes == 2 and mana.writes == 2)
+    events:deliver("UNIT_DISPLAYPOWER", secret)
+    events:deliver("UNIT_MAXHEALTH", "target")
+    assert(hp.writes == 2 and mana.writes == 2 and extra.writes == 1)
+    local violations = watch()
+    assert(#violations == 0, table.concat(violations, "\n"))
+    visibility.Unbind(mana)
+    events:deliver("UNIT_POWER_UPDATE", "player")
+    assert(mana.writes == 3 and power.writes == 3 and hp.writes == 2)
+end
