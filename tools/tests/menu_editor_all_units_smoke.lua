@@ -657,7 +657,8 @@ do
         LeftSwitch(level, level.presence):Click("LeftButton")
         mw:RunTimers()
         assert(ui.mod.adapter.Presence(level, "player") == shown)
-        local named = M.ShortenUtf8(M.Tr("Player") .. ", " .. level.presence.label .. ": " .. M.Tr(shown and "On" or "Off"), 30)
+        local named = M.Tr("Player") .. ", " .. level.presence.label .. ": "
+            .. M.Tr(shown and "Off" or "On") .. " -> " .. M.Tr(shown and "On" or "Off")
         assert(feedback == named, "wrong level toggle feedback: " .. tostring(feedback))
     end
     M.ShowHistoryFeedback = previous

@@ -48,11 +48,6 @@ local function NavIconsEnabled()
     local g = M.GetGeneralDB and M.GetGeneralDB()
     return type(g) ~= "table" or g.showNavigationIcons ~= false
 end
-local TrimText = M.TrimText
--- History labels are translated: counted in UTF-8 characters.
-local function ShortLabel(text, limit)
-    return M.ShortenUtf8(TrimText(text), tonumber(limit) or 22)
-end
 local function NavItemWidth(indent)
     return NAV_W - NAV_ITEM_X - NAV_ITEM_RIGHT_PAD - (tonumber(indent) or 0)
 end
@@ -388,13 +383,14 @@ local OLDER_CHANGES = "Older changes can only be undone with Undo all"
 -- the controls and every hover rebuilds the tooltip.
 local function HistoryTooltipText(kind)
     local s = M.GetHistoryState and M.GetHistoryState() or {}
-    local label, canUse
-    if kind == "undo" then label, canUse = s.undoLabel, s.canUndo
-    else label, canUse = s.redoLabel, s.canRedo end
+    local label, canUse, details
+    if kind == "undo" then label, canUse, details = s.undoAction or s.undoLabel, s.canUndo, s.undoDetails
+    else label, canUse, details = s.redoChange or s.redoLabel, s.canRedo, s.redoDetails end
     local undoCount, redoCount = tonumber(s.undoCount) or 0, tonumber(s.redoCount) or 0
     local text
     if canUse and label then
-        text = M.Format("%s\nUndo: %d   Redo: %d", ShortLabel(label, 36), undoCount, redoCount)
+        if details and details ~= "" then label = label .. "\n" .. details end
+        text = M.Format("%s\nUndo: %d   Redo: %d", label, undoCount, redoCount)
     elseif kind == "undo" and s.canResetAll and s.stepsDropped then
         return M.Tr(OLDER_CHANGES)
     else
@@ -443,21 +439,41 @@ local function StyleHistoryButton(btn, label, texture)
     btn._msuf2HistoryIcon = icon
     return icon
 end
--- The strip reads left to right: Undo, Redo, the last change, then the session
--- count and Undo all on the right. A narrow window shortens the last change
--- first and then drops the count; the buttons keep their size.
+-- Always reserve space for the actions. The last edit and next redo share the rest by their
+-- rendered widths. Let the font strings clip at the edge, never at a fixed character count.
 local HISTORY_PAD, HISTORY_GAP, HISTORY_BUTTON_W, HISTORY_LABEL_MIN_W = 8, 12, 88, 120
 local HISTORY_REDO_OFF_ALPHA = 0.42 * 85 / 117
 local HISTORY_LABEL_X = HISTORY_PAD + 2 * HISTORY_BUTTON_W + HISTORY_PAD + HISTORY_GAP
+local function HistoryTextWidth(text)
+    local value = text:GetText()
+    if not value or value == "" then return 0 end
+    return math.ceil(tonumber((text.GetUnboundedStringWidth or text.GetStringWidth)(text)) or 0) + 4
+end
 local function LayoutHistoryStrip(row)
     local session = row.undoAll:IsShown()
     local room = (tonumber(row:GetWidth()) or 0) - HISTORY_LABEL_X
         - (session and (row.undoAll:GetWidth() + HISTORY_PAD + HISTORY_GAP) or HISTORY_PAD)
-    local count = row.count
-    local countW = session and (tonumber((count.GetUnboundedStringWidth or count.GetStringWidth)(count)) or 0) or 0
-    local showCount = countW > 0 and room - countW - HISTORY_GAP >= HISTORY_LABEL_MIN_W
-    count:SetShown(showCount)
-    row.label:SetWidth(max(1, showCount and (room - countW - HISTORY_GAP) or room))
+    local countW = session and HistoryTextWidth(row.count) or 0
+    local last, nextStep = HistoryTextWidth(row.label), HistoryTextWidth(row.nextRedo)
+    local both = last > 0 and nextStep > 0
+    local minimum = both and HISTORY_LABEL_MIN_W * 2 + HISTORY_GAP or HISTORY_LABEL_MIN_W
+    local showCount = countW > 0 and room - countW - HISTORY_GAP >= minimum
+    row.count:SetShown(showCount)
+    room = max(1, showCount and (room - countW - HISTORY_GAP) or room)
+    local left, offset = room, 0
+    local split = both and room >= HISTORY_LABEL_MIN_W * 2 + HISTORY_GAP
+    if split then
+        local usable = room - HISTORY_GAP * 2
+        left = math.min(last, max(math.floor(usable * 0.55), usable - nextStep))
+        offset = left + HISTORY_GAP * 2
+    end
+    row.label:SetWidth(max(1, left))
+    row.nextRedo:ClearAllPoints()
+    row.nextRedo:SetPoint("LEFT", row.label, "LEFT", offset, 0)
+    row.nextRedo:SetWidth(max(1, room - offset))
+    row.nextRedo:SetShown(nextStep > 0 and (not both or split))
+    row.divider:SetShown(split)
+    row.feedback:SetWidth(max(1, room - 13))
 end
 local function InstallHistoryFeedback(row, feedback, feedbackIcon)
     -- The message stands in the last-change slot while it shows. The fade-out
@@ -469,7 +485,10 @@ local function InstallHistoryFeedback(row, feedback, feedbackIcon)
         feedback:SetAlpha(0)
         feedbackIcon:SetAlpha(0)
         row.label:SetAlpha(1)
+        row.nextRedo:SetAlpha(1)
+        row.divider:SetAlpha(1)
     end
+    row.clearHistoryFeedback = ClearHistoryFeedback
     M.MenuRuntime:SetQuiesceSettler("history-feedback", function()
         if M.historyControls == row then ClearHistoryFeedback() end
     end)
@@ -477,7 +496,7 @@ local function InstallHistoryFeedback(row, feedback, feedbackIcon)
         local controls = M.historyControls
         local message = controls and controls.feedback
         local icon = controls and controls.feedbackIcon
-        text = ShortLabel(text, 30)
+        text = M.TrimText(text)
         if not (message and icon and text ~= "") then return end
         controls._msuf2FeedbackSerial = (controls._msuf2FeedbackSerial or 0) + 1
         local serial = controls._msuf2FeedbackSerial
@@ -486,6 +505,8 @@ local function InstallHistoryFeedback(row, feedback, feedbackIcon)
         message:SetAlpha(1)
         icon:SetAlpha(1)
         controls.label:SetAlpha(0)
+        controls.nextRedo:SetAlpha(0)
+        controls.divider:SetAlpha(0)
         if T.PlayMotion then
             T.PlayMotion(message, "controlFocusIn", { fromAlpha = 0.25, toAlpha = 1, duration = 0.10 })
             T.PlayMotion(icon, "controlFocusIn", { fromAlpha = 0.25, toAlpha = 1, duration = 0.10 })
@@ -494,10 +515,7 @@ local function InstallHistoryFeedback(row, feedback, feedbackIcon)
             if M.historyControls ~= controls or controls._msuf2FeedbackSerial ~= serial then return end
             local function ClearFeedback()
                 if M.historyControls ~= controls or controls._msuf2FeedbackSerial ~= serial then return end
-                message:SetText("")
-                message:SetAlpha(0)
-                icon:SetAlpha(0)
-                controls.label:SetAlpha(1)
+                ClearHistoryFeedback()
             end
             if T.PlayMotion then
                 T.PlayMotion(icon, "controlFocusOut", {
@@ -538,11 +556,21 @@ local function CreateHistoryButton(row, kind, label, texture, relativeTo, relati
     return btn
 end
 local function CreateHistoryTexts(row, redo, undoAll)
-    local label = T.Font(row, "GameFontHighlightSmall", "", T.colors.text)
+    local label = NavFont(row, "GameFontHighlightSmall", "", T.colors.text)
     label:SetPoint("LEFT", redo, "RIGHT", HISTORY_GAP, 0)
     label:SetJustifyH("LEFT")
     if label.SetWordWrap then label:SetWordWrap(false) end
-    local count = T.Font(row, "GameFontDisableSmall", "", T.colors.muted)
+    local divider = PixelLayoutRegion(row:CreateTexture(nil, "ARTWORK"))
+    divider:SetColorTexture(0.65, 0.72, 0.80, 0.55)
+    divider:SetSize(1, 15)
+    divider:SetPoint("LEFT", label, "RIGHT", HISTORY_GAP, 0)
+    row.divider = divider
+    local nextRedo = NavFont(row, "GameFontHighlightSmall", "", T.colors.text)
+    nextRedo:SetJustifyH("LEFT")
+    if nextRedo.SetWordWrap then nextRedo:SetWordWrap(false) end
+    row.nextRedo = nextRedo
+    local count = T.Font(row, "GameFontHighlightSmall", "", T.colors.muted)
+    T.StyleFontString(count, T.colors.muted, 1)
     count:SetPoint("RIGHT", undoAll, "LEFT", -HISTORY_GAP, 0)
     count:SetJustifyH("RIGHT")
     if count.SetWordWrap then count:SetWordWrap(false) end
@@ -552,9 +580,8 @@ local function CreateHistoryTexts(row, redo, undoAll)
     feedbackIcon:SetPoint("LEFT", label, "LEFT", 0, 0)
     feedbackIcon:SetVertexColor(T.colors.ok[1], T.colors.ok[2], T.colors.ok[3], 1)
     feedbackIcon:SetAlpha(0)
-    local feedback = T.Font(row, "GameFontDisableSmall", "", T.colors.ok)
+    local feedback = NavFont(row, "GameFontHighlightSmall", "", T.colors.ok)
     feedback:SetPoint("LEFT", feedbackIcon, "RIGHT", 4, 0)
-    feedback:SetPoint("RIGHT", label, "RIGHT", 0, 0)
     feedback:SetJustifyH("LEFT")
     if feedback.SetWordWrap then feedback:SetWordWrap(false) end
     feedback:SetAlpha(0)
@@ -575,14 +602,8 @@ local function BuildHistoryStrip(row)
     local redo = CreateHistoryButton(row, "redo", "Redo", T.media.historyRedo, undo, "RIGHT",
         function() return M.Redo and M.Redo() or false end,
         function() M.Redo() end)
-    AttachHistoryTooltip(undo, function()
-        local s = M.GetHistoryState and M.GetHistoryState() or {}
-        return s.undoLabel and M.Format("Undo: %s", ShortLabel(s.undoLabel, 28)) or "Undo"
-    end, function() return HistoryTooltipText("undo") end)
-    AttachHistoryTooltip(redo, function()
-        local s = M.GetHistoryState and M.GetHistoryState() or {}
-        return s.redoLabel and M.Format("Redo: %s", ShortLabel(s.redoLabel, 28)) or "Redo"
-    end, function() return HistoryTooltipText("redo") end)
+    AttachHistoryTooltip(undo, "Undo", function() return HistoryTooltipText("undo") end)
+    AttachHistoryTooltip(redo, "Redo", function() return HistoryTooltipText("redo") end)
     local undoAll = T.Button(row, "", 80, T.controlHeights.button)
     undoAll._msuf2SkipHistoryCheckpoint = true
     undoAll:SetPoint("RIGHT", row, "RIGHT", -HISTORY_PAD, 0)
@@ -606,9 +627,13 @@ local function BuildHistoryStrip(row)
         local canResetAll = s.canResetAll and true or false
         local colors = T.colors
         local undoButton, redoButton = controls.undo, controls.redo
-        local label = canUndo and s.undoLabel and M.Format("Last change: %s", ShortLabel(s.undoLabel, 60))
+        if controls.feedback:GetAlpha() > 0 then controls.clearHistoryFeedback() end
+        local change = s.undoChange or s.undoLabel
+        local label = canUndo and change and M.Format("Last change: %s", change)
             or not canUndo and canResetAll and s.stepsDropped and M.Tr(OLDER_CHANGES) or ""
         T.SetTranslatedText(controls.label, label)
+        local nextChange = canRedo and (s.redoChange or s.redoLabel)
+        T.SetTranslatedText(controls.nextRedo, nextChange and M.Format("Redo: %s", nextChange) or "")
         local count = canResetAll and SessionChangeCount(s) or 0
         T.SetTranslatedText(controls.count, count > 0 and M.Format(count == 1 and "%d change since you opened the menu"
             or "%d changes since you opened the menu", count) or "")

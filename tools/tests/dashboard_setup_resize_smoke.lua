@@ -271,6 +271,7 @@ do
         local strip = M.historyControls
         assert(strip.label:GetText() == (i < 2 and "Last change: Calendar" or "") and not strip.undoAll:IsShown()
             and not strip.count:IsShown(), "history strip shows a wrong last change or a session count without changes")
+        assert(strip.nextRedo:GetText() == (i > 0 and "Redo: Mail" or ""), "history strip shows a stale Redo")
         if i == 2 then assert(not text:find("Mail", 1, true), "empty undo shows the next redo") end
     end
     hovered, lines = M.historyControls.redo, {}

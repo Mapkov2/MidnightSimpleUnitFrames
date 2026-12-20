@@ -54,15 +54,15 @@ do
         local topLeft = group and client ~= "Mainline"
         field(group and "anchorPoint" or "point", "Anchor", topLeft and "Top left" or "Center")
         M.ClearHistory()
-        local function Named(label, button)
-            return M.ShortenUtf8(M.Tr(group and "Raid" or "Player") .. ", " .. M.Tr(label) .. ": " .. button._msuf2Label:GetText(), 30)
+        local function Named(label, old, button)
+            return M.Tr(group and "Raid" or "Player") .. ", " .. M.Tr(label) .. ": " .. M.Tr(old) .. " -> " .. button._msuf2Label:GetText()
         end
         local target = choose(scope, prefix .. (group and "anchorToFrame" or "anchorToUnitframe"), group and "player" or "UIParent")
-        assert(feedback == Named("Attach to", target), "wrong target history label: " .. tostring(feedback))
+        assert(feedback == Named("Attach to", group and "Screen" or "Global anchor", target), "wrong target history label: " .. tostring(feedback))
         assert(M.Undo())
         settle()
         local anchor = choose(scope, prefix .. (group and "anchorPoint" or "point"), topLeft and "CENTER" or "TOPLEFT")
-        assert(feedback == Named("Anchor", anchor), "wrong anchor history label: " .. tostring(feedback))
+        assert(feedback == Named("Anchor", topLeft and "Top left" or "Center", anchor), "wrong anchor history label: " .. tostring(feedback))
         assert(M.Undo())
         settle()
     end

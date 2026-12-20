@@ -225,12 +225,12 @@ local function WidgetHistoryLabel(ctx, widget, fallback)
     return fallback or tostring((ctx and ctx.key) or "MSUF2 option")
 end
 -- The step label of a control's change: its editor's frame (SpecRows sets ctx.historyPlace) or its page, its title, the value.
-local function WidgetStepLabel(ctx, widget, value, read)
+local function WidgetStepLabel(ctx, widget, value, read, before)
     local label, shown = WidgetHistoryLabel(ctx, widget)
     -- A title that is no text (a stub of the test world) keeps the plain label, as before.
     if not shown or type(label) ~= "string" then return label, label end
     local function Place() return ctx and (ctx.historyPlace or ctx.key and M.Tr(M.GetMenuPageLabel(ctx.key))) or nil end
-    return M.HistoryStepLabel(Place, label, value, read), label
+    return M.HistoryStepLabel(Place, label, value, read, before), label
 end
 local function OnOff(on) return M.Tr(on and "On" or "Off") end
 local function SliderText(slider, value)
@@ -266,11 +266,11 @@ local function WidgetHistoryScope(widget)
     return type(key) == "string" and key ~= "" and key or nil
 end
 -- value: the new value as the control shows it (nil for a color).
-local function CaptureWidgetChange(ctx, widget, value, fn)
+local function CaptureWidgetChange(ctx, widget, value, fn, before)
     if ctx and ctx.prepareNativeHistory then ctx.prepareNativeHistory() end
     -- Inside a step under way (a slider drag) the step is named already: no label per tick.
     if M.IsHistoryCapturing() then return M.CaptureHistory(nil, WidgetHistorySource(ctx, widget), fn, WidgetHistoryScope(widget)) end
-    local stepLabel, label = WidgetStepLabel(ctx, widget, value)
+    local stepLabel, label = WidgetStepLabel(ctx, widget, value, nil, before)
     return M.CaptureHistory(stepLabel, WidgetHistorySource(ctx, widget, label), fn, WidgetHistoryScope(widget))
 end
 function M.AddRefresher(ctx, fn, key)
@@ -484,7 +484,7 @@ function M.BindToggle(ctx, widget, getValue, setValue, metadata)
         local nextValue = not currentValue
         CaptureWidgetChange(ctx, self, OnOff(nextValue), function()
             setValue(nextValue)
-        end)
+        end, OnOff(currentValue))
         SyncFromValue(self)
     end)
     AddRefreshCall(ctx, SyncFromValue, widget)
@@ -512,7 +512,7 @@ function M.BindSlider(ctx, slider, getValue, setValue, metadata)
         self._msuf2HistoryValue = nil
         local stepLabel, label = WidgetStepLabel(ctx, self, nil, function()
             return SliderText(self, self._msuf2HistoryValue or tonumber(getValue()) or self:GetValue())
-        end)
+        end, SliderText(self, tonumber(getValue()) or self:GetValue()))
         -- Every tick writes through CaptureWidgetChange: the transaction is announced.
         if M.BeginHistoryTransaction(stepLabel, WidgetHistorySource(ctx, self, label), WidgetHistoryScope(self), true) then
             self._msuf2HistoryTransaction = true
@@ -544,9 +544,10 @@ function M.BindSlider(ctx, slider, getValue, setValue, metadata)
         if not self._msuf2HistoryTransaction and SliderPointerDragActive(self) then
             BeginSliderHistory(self)
         end
-        CaptureWidgetChange(ctx, self, not M.IsHistoryCapturing() and SliderText(self, value) or nil, function()
+        local single = not M.IsHistoryCapturing()
+        CaptureWidgetChange(ctx, self, single and SliderText(self, value) or nil, function()
             setValue(value)
-        end)
+        end, single and SliderText(self, current) or nil)
         if self._msuf2HistoryTransaction then self._msuf2HistoryValue = value end
     end)
     -- Keep the bound model refresh reachable for narrow external sync paths
@@ -561,14 +562,19 @@ function M.BindSegment(ctx, segment, getValue, setValue, metadata)
         local btn = segment.buttons[i]
         btn:SetScript("OnClick", function(self)
             if BlockCombatAndRefresh(ctx) then return end
-            if getValue() == self._msuf2Value and not (metadata and metadata.reapplySelection) then
+            local before = getValue()
+            if before == self._msuf2Value and not (metadata and metadata.reapplySelection) then
                 segment:SetValue(self._msuf2Value)
                 return
             end
             M.Widgets.BeginSelectionMotion(self, self._msuf2Value)
+            local old
+            for _, item in ipairs(segment.buttons) do
+                if item._msuf2Value == before then old = item:GetText() break end
+            end
             CaptureWidgetChange(ctx, segment, self:GetText(), function()
                 setValue(self._msuf2Value)
-            end)
+            end, old)
             segment:SetValue(self._msuf2Value)
         end)
     end
@@ -582,13 +588,15 @@ function M.BindDropdown(ctx, dropdown, getValue, setValue, metadata)
             if type(getValue) == "function" then dropdown:SetValue(getValue()) end
             return
         end
-        if type(getValue) == "function" and getValue() == value and not (metadata and metadata.reapplySelection) then
+        local before
+        if type(getValue) == "function" then before = getValue() end
+        if getValue and before == value and not (metadata and metadata.reapplySelection) then
             dropdown:SetValue(value)
             return
         end
         CaptureWidgetChange(ctx, dropdown, dropdown.TextFor and dropdown:TextFor(value), function()
             setValue(value)
-        end)
+        end, before ~= nil and dropdown.TextFor and dropdown:TextFor(before) or nil)
         if type(getValue) == "function" then
             dropdown:SetValue(getValue())
         else

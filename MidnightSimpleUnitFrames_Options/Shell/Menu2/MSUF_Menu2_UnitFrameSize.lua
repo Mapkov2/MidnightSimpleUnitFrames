@@ -38,7 +38,8 @@ local function Apply(unit, changes, label)
     local frame = ScopeFrame(unit)
     -- Read before the frame changes: the new rect is measured against this edge.
     local resizeX = util.FrameResizeReferenceX(frame)
-    M.CaptureHistory(label, "uf_" .. unit .. ":frame_size:" .. label, function()
+    local step = M.FrameSizeHistory(unit, label, changes, tonumber(conf.width) or DEFAULT.w, tonumber(conf.height) or DEFAULT.h)
+    M.CaptureHistory(step, "uf_" .. unit .. ":frame_size:" .. label, function()
         for field, value in pairs(changes) do M.SetUnitValue(unit, field, value, REASON) end
         if not (frame and conf.width and conf.height) then return end
         -- The queued unit apply runs later; Edit Mode resizes the live frame now so the new edge can be measured.

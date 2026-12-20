@@ -39,18 +39,44 @@ function M.TranslatedHistoryLabel(label)
     translatedHistoryLabelCount = translatedHistoryLabelCount + 1
     return label
 end
--- A setting's step label "<frame or page>, <setting>: <new value>" from pieces the menu shows translated; a color names no
--- value. An object History names with tostring() when it records the step, so the text is built once, then: place() gives
--- the frame or page and read(), when given, the value saved at that moment.
-local STEP_LABEL = { __tostring = function(step)
-    local value = step.read and step.read() or step.value
-    local text = value ~= nil and value ~= "" and string.format("%s: %s", step.setting, tostring(value)) or step.setting
-    local place = step.place()
-    if place and place ~= "" and place ~= step.setting then text = string.format("%s, %s", place, text) end
-    return M.TranslatedHistoryLabel(text)
-end }
-function M.HistoryStepLabel(place, setting, value, read)
-    return setmetatable({ place = place, setting = setting, value = value, read = read }, STEP_LABEL)
+-- The public label stays "<place>, <setting>: <value>". The strip also shows the transition
+-- and the Undo tooltip reads it backwards. Resolve dynamic labels only when the step commits.
+local STEP_LABEL = {}
+STEP_LABEL.__index = STEP_LABEL
+function STEP_LABEL:HistoryText()
+    local value, old, details, reverseDetails
+    if self.read then value, old, details, reverseDetails = self.read() end
+    if value == nil then value = self.value end
+    if old == nil then old = self.before end
+    local name, place = self.setting, self.place()
+    if place and place ~= "" and place ~= name then name = string.format("%s, %s", place, name) end
+    local prefix = name .. ": "
+    local label = M.TranslatedHistoryLabel(value ~= nil and value ~= "" and prefix .. tostring(value) or name)
+    if old == nil or old == "" or value == nil or value == "" or tostring(old) == tostring(value) then
+        return label, nil, reverseDetails and name or nil, details, reverseDetails
+    end
+    local left, right = tostring(old), tostring(value)
+    return label, prefix .. left .. " -> " .. right, prefix .. right .. " -> " .. left, details, reverseDetails
+end
+function STEP_LABEL:__tostring()
+    return (self:HistoryText())
+end
+function M.HistoryStepLabel(place, setting, value, read, before)
+    return setmetatable({ place = place, setting = setting, value = value, read = read, before = before }, STEP_LABEL)
+end
+-- Both editors commit the frame dimensions as one step, including a two-axis reset.
+function M.FrameSizeHistory(scope, label, changes, w, h)
+    local function Value(width, height)
+        local text
+        if changes.width and changes.height then
+            text = tostring(width) .. " × " .. tostring(height)
+        else
+            text = changes.width and width or height
+        end
+        return text and M.Format("%s px", text)
+    end
+    return M.HistoryStepLabel(function() return M.CopyPlan.Label(scope) end, label,
+        Value(changes.width, changes.height), nil, Value(w, h))
 end
 local function HistoryLabelWord(word)
     local upper = word:upper()
@@ -103,10 +129,6 @@ function M.HistoryDisplayLabel(label)
     historyLabelCacheCount = historyLabelCacheCount + 1
     return out
 end
--- Counted in UTF-8 characters: a translated label must not lose half a letter.
-local function FeedbackLabel(text, limit)
-    return M.ShortenUtf8(text, tonumber(limit) or 34)
-end
 -- translated = true: the text is a formatted, already translated message.
 local function CommandFeedback(text, kind, seconds, translated)
     local fn = M.ShowStatusFeedback or M.ShowInlineFeedback
@@ -125,20 +147,24 @@ function handlers.NotifyHistoryChanged()
     if M.frame and M.frame.RefreshStatus then M.frame.RefreshStatus(M.frame) end
 end
 function handlers.ProfileChange()
+    if M.CopyDialog then M.CopyDialog.Close() end
     if M.frame and M.frame:IsShown() then M.RequestRefresh(nil, "profile-change") end
 end
 function handlers.RepaintActivePage(reason)
+    if M.CopyDialog then M.CopyDialog.Close() end
     -- Undo and redo restore the profile in place, bypassing aura row setters.
     M.UnitEditorAuraRows.Invalidate()
     return M.RepaintPageAfterDataChange(M.activeKey, reason)
 end
-function handlers.ShowHistoryFeedback(label)
-    if M.ShowHistoryFeedback then M.ShowHistoryFeedback(FeedbackLabel(M.HistoryDisplayLabel(label), 30), 2.0) end
+function handlers.ShowHistoryFeedback(label, change)
+    if M.ShowHistoryFeedback then M.ShowHistoryFeedback(change or M.HistoryDisplayLabel(label), 2.0) end
 end
-function handlers.CommandFeedback(action, label)
+function handlers.CommandFeedback(action, label, change)
     if action == "reset" then return CommandFeedback("Session changes reset", "ok", 1.4) end
     local key = action == "undo" and "Undid %s" or "Redid %s"
-    CommandFeedback(M.Format(key, FeedbackLabel(M.HistoryDisplayLabel(label))), "info", 1.25, true)
+    local text = M.Format(key, change or M.HistoryDisplayLabel(label))
+    if M.ShowHistoryFeedback then return M.ShowHistoryFeedback(text, 1.4) end
+    CommandFeedback(text, "info", 1.25, true)
 end
 function handlers.RefreshPlayerPowerSource()
     local preview = M._msuf2ClassPowerInlinePreview

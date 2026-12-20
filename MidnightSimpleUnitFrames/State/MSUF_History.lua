@@ -723,12 +723,19 @@ local function TrimHistoryToBudget(budget)
 end
 local function RecordHistoryStep(label, source, before, diff)
     if #diff == 0 then return false end
-    -- A label is a text or an object tostring() names (a menu step label reads its new value then): built once, here.
-    if label ~= nil then label = tostring(label) end
+    -- Resolve presentation once. Entries retain only strings, never a row, a getter or its profile.
+    local change, reverse, details, reverseDetails
+    if type(label) == "table" and label.HistoryText then
+        label, change, reverse, details, reverseDetails = label:HistoryText()
+    elseif label ~= nil then
+        label = tostring(label)
+    end
     local stack, redo = EnsureHistoryStacks()
     historyStepSerial = historyStepSerial + 1
     local entry = {
         label = label or "Menu change",
+        change = change, reverse = reverse,
+        details = details, reverseDetails = reverseDetails,
         source = source,
         diff = diff,
     }
@@ -744,7 +751,7 @@ local function RecordHistoryStep(label, source, before, diff)
     end
     NotifyHistoryChanged(false)
     if uiBridge then
-        UI("ShowHistoryFeedback", label)
+        UI("ShowHistoryFeedback", label, change)
     end
     return true
 end
@@ -1683,12 +1690,18 @@ function M.GetHistoryState()
     local nudge = historyTransaction and historyTransaction.preparedNudge == true and historyTransaction or nil
     local base = type(historySessionBaseSnapshot) == "table" and historySessionBaseSnapshot or nil
     local sessionUndoCount = base and historySessionChanges or #undoStack
+    local undoLabel = undo and HistoryDisplayLabel(undo.label) or nil
+    local redoLabel = redo and HistoryDisplayLabel(redo.label) or nil
     return {
         canUndo = undo ~= nil or nudge ~= nil,
         canRedo = redo ~= nil and not nudge,
         canResetAll = historySessionActive and base ~= nil and historySessionDirty,
-        undoLabel = undo and HistoryDisplayLabel(undo.label) or nil,
-        redoLabel = redo and HistoryDisplayLabel(redo.label) or nil,
+        undoLabel = undoLabel, redoLabel = redoLabel,
+        undoChange = undo and undo.change or undoLabel,
+        undoAction = undo and undo.reverse or undoLabel,
+        undoDetails = undo and (undo.reverseDetails or undo.details) or nil,
+        redoChange = redo and redo.change or redoLabel,
+        redoDetails = redo and redo.details or nil,
         undoCount = #undoStack,
         sessionUndoCount = sessionUndoCount,
         -- The byte budget dropped a step of this session's changes: Undo and Redo cannot reach the opening state.
@@ -1734,7 +1747,7 @@ function M.Undo()
         undo[#undo + 1] = entry
     end
     NotifyHistoryChanged()
-    if ok then UI("CommandFeedback", "undo", entry.label) end
+    if ok then UI("CommandFeedback", "undo", entry.label, entry.reverse) end
     return ok, why
 end
 function M.Redo()
@@ -1754,7 +1767,7 @@ function M.Redo()
         redo[#redo + 1] = entry
     end
     NotifyHistoryChanged()
-    if ok then UI("CommandFeedback", "redo", entry.label) end
+    if ok then UI("CommandFeedback", "redo", entry.label, entry.change) end
     return ok, why
 end
 function M.RequestUnitDomains(unit, reason, opts)

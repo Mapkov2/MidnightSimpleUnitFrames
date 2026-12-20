@@ -219,9 +219,13 @@ end
 -- write() is a click on the page switch: one undo step sourced like the page control's and labelled as its change
 -- (a switch reads On or Off, a number as it is; another value only names the setting, never a saved key).
 local function WriteStep(entry, scope)
-    return function(value)
+    -- A preview can name its exact element while keeping the row's command, source and history scope.
+    return function(value, step)
         local label, command = M.Tr(entry.declaration.labelKey), entry.command
-        local shown = type(value) == "boolean" and M.Tr(value and "On" or "Off") or type(value) == "number" and value or nil
+        local function Shown(v)
+            return type(v) == "boolean" and M.Tr(v and "On" or "Off") or type(v) == "number" and v or nil
+        end
+        if not step then step = M.HistoryStepLabel(function() return ScopePlace(scope) end, label, Shown(value), nil, Shown(entry.get())) end
         local historyScope
         if command.historyScope ~= false then
             if command.historyScope == "@group" then
@@ -232,8 +236,7 @@ local function WriteStep(entry, scope)
             end
             if type(historyScope) ~= "string" or historyScope == "" then historyScope = nil end
         end
-        return M.CaptureHistory(M.HistoryStepLabel(function() return ScopePlace(scope) end, label, shown), command.sourceFn(label),
-            function() return entry.set(value) end, historyScope)
+        return M.CaptureHistory(step, command.sourceFn(label), function() return entry.set(value) end, historyScope)
     end
 end
 

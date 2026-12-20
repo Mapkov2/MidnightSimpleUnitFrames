@@ -656,7 +656,8 @@ GroupFrameSize.Limits = M.GroupPage.FrameSizeLimits
 local function ApplyGroupFrameSize(changes, label)
     local scope = Editor.CurrentScope()
     if not (scope and IsGroupOwner(scope)) then return end
-    M.CaptureHistory(label, "gf_" .. scope .. ":frame_size:" .. label, function()
+    local step = M.FrameSizeHistory(scope, label, changes, GroupFrameSize.Read())
+    M.CaptureHistory(step, "gf_" .. scope .. ":frame_size:" .. label, function()
         local gf = M.GroupPage.GF()
         local conf = gf and gf.GetConf and gf.GetConf(scope)
         if not conf then return end

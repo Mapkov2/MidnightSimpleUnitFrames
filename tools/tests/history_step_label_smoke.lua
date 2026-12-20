@@ -40,6 +40,29 @@ Check(M.Undo() and M.GetHistoryState().redoLabel == "Target, Health color scheme
     .. (pick == "unified" and "One color" or "Class color"), "Redo lost the step's label")
 Check(M.Redo(), "Redo refused")
 
+-- Undo shows the return trip, Redo the same original setting and direction after moving to the other stack.
+local function CheckChange(prefix, old, new)
+    local fwd, back = prefix .. old .. " -> " .. new, prefix .. new .. " -> " .. old
+    local s, row = M.GetHistoryState(), M.historyControls
+    Check(s.undoChange == fwd and s.undoAction == back, "wrong directions: " .. tostring(s.undoChange) .. " / " .. tostring(s.undoAction))
+    Check(row.label:GetText() == "Last change: " .. fwd, "footer missing values: " .. tostring(row.label:GetText()))
+    Check(M.Undo() and M.GetHistoryState().redoChange == fwd, "wrong Redo direction")
+    Check(row.nextRedo:GetText() == "Redo: " .. fwd, "redo slot lost the next change")
+    local original = row:GetWidth()
+    local function Resize(width)
+        row:SetWidth(width)
+        World.FireScript(row, "OnSizeChanged", width, row:GetHeight())
+    end
+    Resize(1400)
+    Check(row.nextRedo:IsShown() and row.divider:IsShown() and row.label:GetWidth() + row.nextRedo:GetWidth() < 1200,
+        "Undo and Redo must fit between the buttons and the counter")
+    Resize(420)
+    Check(not row.nextRedo:IsShown() and not row.divider:IsShown() and row.redo:IsEnabled(), "narrow strip loses the Redo button or overlaps")
+    Resize(original)
+    Check(M.Redo() and M.GetHistoryState().undoChange == fwd and row.nextRedo:GetText() == "", "Redo retained a stale action")
+    w:RunTimers()
+end
+
 -- A color names no value.
 -- The color sits behind the Health part's color dots: the picker's swatch for it makes the step.
 local record
@@ -67,6 +90,8 @@ local portrait = assert(M.EditorShellPanels.List.ShowPart(ui, assert(ui.partByKe
 local portraitOn = portrait.presence:GetChecked() and true or false
 portrait.presence:Click("LeftButton")
 Step("Target, Portrait: " .. (portraitOn and "Off" or "On"), "parts list switch")
+
+CheckChange("Target, Portrait: ", portraitOn and "On" or "Off", portraitOn and "Off" or "On")
 
 -- Group frame: Party's switch and slider (On/Off, the number as the field shows it).
 -- Its rows are live only while Party frames are on.
@@ -120,6 +145,7 @@ Check(Saved(target + 0.2), "the Party drag did not write")
 w:RunTimers()
 Check(#M.historyUndo == steps + 1, "the drag is not one step")
 Step(("Party, %s: %d%%"):format(strengthName, math.floor((target + 0.2) * 100 + 0.5)), "group slider drag")
+CheckChange("Party, " .. strengthName .. ": ", math.floor(target * 100 + 0.5) .. "%", math.floor((target + 0.2) * 100 + 0.5) .. "%")
 -- The step of a release is made a tick later: a switch to Raid before it must not name Raid's value.
 local final = Saved(0.9) and 0.85 or 0.9
 World.FireScript(strength, "OnMouseDown", "LeftButton")
@@ -173,6 +199,8 @@ Check(M.Undo(), "Undo of the earlier session's change refused")
 w:RunTimers()
 Count(1, "Undo of the earlier session's change")
 Check(M.GetHistoryState().canRedo and strip.redo:IsEnabled(), "Redo is off after the Undo")
+Check(strip.nextRedo:IsShown() and strip.nextRedo:GetText() == "Redo: Earlier change" and not strip.divider:IsShown(),
+    "the only Redo step lost the empty strip")
 Check(strip.label:GetText() ~= "Older changes can only be undone with Undo all",
     "the strip says only Undo all undoes it while Redo does")
 -- That step on the Redo stack at the next open: Redo of it is a change of that session.
