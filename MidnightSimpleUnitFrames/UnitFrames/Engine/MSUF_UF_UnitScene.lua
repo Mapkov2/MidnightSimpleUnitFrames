@@ -421,19 +421,21 @@ end
 -- tables and config serial mean nothing this scene compiles from changed. The walk decides while a write may still be
 -- unannounced (History.IsHistoryWriteOpen) and in a world without the apply service (a fixture that loads the engine alone).
 function Scene:Compile()
-  local db = UF.Config.GetDB()
-  local unitDB = UF.Config.GetUnitDB(self.unit)
+  local profile = self.choiceProfile
+  local db = profile or UF.Config.GetDB()
+  local unitDB = profile and db[UF.ConfigKeyForUnit(self.unit)] or UF.Config.GetUnitDB(self.unit)
   local apply, history = MSUF.ApplyService, MSUF.History
   local stamp = apply and history and apply.writeSerial
   local changed = stamp ~= nil and (stamp ~= self.stamp or db ~= self.db or unitDB ~= self.unitDB)
   local walked = not changed and (stamp == nil or history.IsHistoryWriteOpen())
   if walked then changed = InputsChanged(self, db, unitDB) end
-  if not self.spec or changed or self.serial ~= UF.Config.serial then
+  if not self.spec or changed or self.serial ~= UF.Config.serial or self.choiceCompiled ~= profile then
+    self.choiceCompiled = profile
     -- A compile the walk did not see leaves its copy behind: the next walk starts over instead of trusting it.
     if not walked then self.savedInputs = nil end
     self.stamp, self.db, self.unitDB = stamp, db, unitDB
     self.serial = UF.Config.serial
-    self.spec = UF.Config.CompileSpec(self.unit, self.spec, self.barOnly)
+    self.spec = UF.Config.CompileSpec(self.unit, self.spec, self.barOnly, profile)
     -- The private scene previews configured icons even outside their live context.
     local status = self.spec and self.spec.status
     if status and status.pvp then
@@ -637,7 +639,7 @@ function Scene:RefreshData(layout)
     MSUF.TextureLayer.RefreshTenths(frame)
   elseif not self.barOnly and MSUF.TextureLayer and MSUF.TextureLayer.PaintSample then
     MSUF.TextureLayer.PaintSample(frame, unit, sample.hpCur or (sample.hp or 1) * (sample.hpMax or UnitScene.HEALTH_MAX),
-      sample.hpMax or UnitScene.HEALTH_MAX, sample.class)
+      sample.hpMax or UnitScene.HEALTH_MAX, sample.class, self.choiceProfile and self.unitDB)
   end
   -- The paint can build regions the opacity pass has not seen (the threat text): settle it again, without the unit.
   local alpha = UF.elements.Alpha

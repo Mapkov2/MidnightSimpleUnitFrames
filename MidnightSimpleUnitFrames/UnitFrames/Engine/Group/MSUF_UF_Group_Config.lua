@@ -97,8 +97,8 @@ local function AuraIconScale(value)
   return value / 100
 end
 
-local function ResolveTexture(resolver, kind)
-  local texture = resolver(kind)
+local function ResolveTexture(resolver, kind, conf)
+  local texture = resolver(kind, conf)
   if type(texture) == "string" and texture ~= "" then
     return texture
   end
@@ -1744,8 +1744,8 @@ local function CompileSpecUncached(kind, frame, unit, conf)
 
   local role = GetRole(unit)
   local powerHeight = EffectivePowerHeight(kind, unit, role, conf)
-  local texture = ResolveTexture(GF.ResolveBarTexture, kind)
-  local bgTexture = ResolveTexture(GF.ResolveBarBgTexture, kind)
+  local texture = ResolveTexture(GF.ResolveBarTexture, kind, conf)
+  local bgTexture = ResolveTexture(GF.ResolveBarBgTexture, kind, conf)
   local font, fontFlags, tr, tg, tb, textAlpha, baselineOffset, fontShadow, fontShadowAlpha, fontShadowX, fontShadowY = ResolveFontDomain(kind)
 
   local general = GeneralDB() or {}
@@ -2127,7 +2127,10 @@ end
 
 --- Main compile entry. It turns the current GF config plus frame/unit context
 --- into a generic unit-frame spec for the shared UF engine.
-function GF.CompileSpec(kind, frame, unit)
+function GF.CompileSpec(kind, frame, unit, scene)
+  if scene and scene.choiceSpec then
+    return PatchFrameSpec(scene.choiceSpec, kind, frame, unit, scene.choiceConf)
+  end
   kind = kind or "party"
   local base = compiledSpecCache[kind]
   local conf = base and base._msufGFConf

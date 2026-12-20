@@ -298,6 +298,8 @@ local function PaintScene(self, kind, unit, width, height, scale, now)
     sample.kickReady, sample.kickRecovery = true, KICK_RECOVERY
     sample.interrupted = now < (self.interruptUntil or 0)
     opts.width, opts.height, opts.scale = width, height, scale
+    local shared = self.ui.sharedSample
+    opts.choiceGeneral = shared and shared.castOptions.choiceGeneral
     local key = SCENE_UNIT[unit] or unit
     local scene = root:Castbar(key, opts)
     if self.scene and self.scene ~= scene then self.scene:Hide() end
@@ -367,6 +369,7 @@ local function PaintExtraCastbars(self, width, height, scale)
         sample.targetName = M.Tr("Cleave Training Dummy")
         if spec.key == "player" then sample.latency, sample.latencyMS = 0.12, 50 end
         entry.opts.width, entry.opts.height, entry.opts.scale = width, height, scale
+        entry.opts.choiceGeneral = self.sceneOpts.choiceGeneral
         local scene = entry.root:Castbar(spec.key, entry.opts)
         entry.scene = scene
         if M.EditorPreview then M.EditorPreview.BindCastDetails(scene:Frame()) end

@@ -285,7 +285,7 @@ local function CreateGroupStrip(sample)
             local tileMeta = {}
             local tileProfile = setmetatable({ [info.unit] = tileConf }, tileMeta)
             function tile:Compile()
-                local db = MSUF.UF.Config.GetDB()
+                local db = sample._msuf2ChoiceProfile or MSUF.UF.Config.GetDB()
                 local apply, history = MSUF.ApplyService, MSUF.History
                 local stamp = apply and history and apply.writeSerial
                 local serial = MSUF.UF.Config.serial
@@ -358,6 +358,7 @@ function Sample:Refresh(pageRebind)
             if self.groupTiles[i].want then self.groupTiles[i]:Hide() end
         end
     end
+    self.castOptions.choiceGeneral = self._msuf2ChoiceProfile and self._msuf2ChoiceProfile.general
     local wasActive = self.root:IsActive()
     self.root:Activate()
     if not wasActive and self.unit.want then
@@ -508,7 +509,7 @@ function Sample.Attach(parent, ui)
     } }, meta)
     local unitBase = M.DeepCopy(profile.player)
     function sample.unit:Compile()
-        local db = MSUF.UF.Config.GetDB()
+        local db = sample._msuf2ChoiceProfile or MSUF.UF.Config.GetDB()
         local apply, history = MSUF.ApplyService, MSUF.History
         local stamp = apply and history and apply.writeSerial
         local serial = MSUF.UF.Config.serial

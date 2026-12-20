@@ -152,6 +152,9 @@ local function RenderClassPowerScene(st)
     local sample, spec, animState = box._cpSample, st.cpSpec, st.animState
     local animated = animState ~= nil and st.classPowerPreviewSpec ~= nil
     local elapsed = animState and animState.elapsed
+    -- The resource scene adds an inheritance metatable to its sample. Pass only
+    -- the private bars record, never the saved bars inherited through __index.
+    sample.bars = box._msuf2ChoiceProfile and rawget(box._msuf2ChoiceProfile, "bars")
     CPPreview.SceneStatic(sample, spec, st.cpClass)
     CPPreview.SceneValues(sample, spec, animated and CPPreview.AnimatedValue(spec, elapsed) or nil, elapsed, animated)
     local opts = box._cpOpts

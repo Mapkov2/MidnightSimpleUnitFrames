@@ -423,6 +423,7 @@ function Castbar.ComposeScene(st)
     sample.kickReady, sample.kickRecovery = true, CAST_KICK_RECOVERY
     local opts = box._castOpts
     opts.width, opts.height, opts.scale = castW, castBarH, st.scale
+    opts.choiceGeneral = box._msuf2ChoiceProfile and rawget(box._msuf2ChoiceProfile, "general")
     opts.matchParent = matchParent
     local previous = scene
     scene = root:Castbar(CAST_SCENE_UNIT[key] or key, opts)

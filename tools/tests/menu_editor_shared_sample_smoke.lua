@@ -982,4 +982,69 @@ do
     Click(sample.links.buff, 116, 114)
     Expect(shared, "general.frameDefaults.stackTextSize")
 end
+-- The menu paints directly from a private choice. Exercise inherited texture ownership,
+-- row-to-row movement, leaving, closing before the deferred paint and a real pick.
+do
+    local test = World.Open(root, client, {
+        beforeCore = function(world) World.InstallNativeUnitInputs(world) end,
+        clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
+    })
+    local menu, profile = test.M, test.env.MSUF_DB
+    test.world.widgets.Methods.IsVisible = function(self)
+        local parent = self:GetParent()
+        return self:IsShown() and (not parent or parent:IsVisible())
+    end
+    profile.gf_party.enabled = true
+    assert(menu.Open("home"))
+    test:RunTimers()
+    menu.EditorShell.RememberMode("all")
+    for _, group in ipairs({ false, true }) do
+        local editor = assert(group and menu.GroupEditor.Open("party") or menu.EditorPilot.Open("target"))
+        editor.body:SetSize(1250, 540)
+        editor.inspectorPanel:SetSize(380, 470)
+        editor:Layout()
+        test:RunTimers()
+        editor:SelectPart("Health", true)
+        test:RunTimers()
+        local field = assert(editor.unitEditorWidgets[group and "menu2.opt.bars.global.textures.foreground"
+            or "menu2.uf_target.unit.basics.health_texture"])
+        local box = group and editor.groupBox or editor.unitBox
+        local function Texture()
+            local frame = group and box._scene:Group("party"):Frames()[1] or box._unitScene:Frame()
+            return frame.MSUFSpec.health.texture
+        end
+        local section = group and profile.gf_party or profile.target
+        local saved, original, current = H.Literal(section), Texture(), field:GetValue()
+        field:Click("LeftButton")
+        local first, second
+        for _, row in ipairs(test.world.widgets.frames) do
+            if row._msuf2Owner == field and row:IsVisible() and row._msuf2Value ~= current and row._msuf2Value ~= "" then
+                if first then second = row break else first = row end
+            end
+        end
+        assert(first and second)
+        World.FireScript(first, "OnEnter")
+        test:RunTimers()
+        local tried = Texture()
+        assert(tried ~= original and current == field:GetValue(), "hover must change just the scene")
+        World.FireScript(first, "OnLeave")
+        World.FireScript(second, "OnEnter")
+        test:RunTimers()
+        assert(tried ~= Texture() and saved == H.Literal(section), "moving between textures changed the profile")
+        World.FireScript(second, "OnLeave")
+        test:RunTimers()
+        assert(Texture() == original and not box._msuf2ChoiceProfile, "leave did not restore texture")
+        World.FireScript(first, "OnEnter")
+        menu.Widgets.CloseDropdown(true)
+        test:RunTimers()
+        assert(Texture() == original and saved == H.Literal(section), "late hover after closing")
+        field:Click("LeftButton")
+        World.FireScript(first, "OnEnter")
+        test:RunTimers()
+        first:Click("LeftButton")
+        menu.Widgets.CloseDropdown(true)
+        test:RunTimers()
+        assert(Texture() == tried and saved ~= H.Literal(section) and not box._msuf2ChoiceProfile, "pick did not persist")
+    end
+end
 print("PASS " .. client .. ": painted borders, aura labels and moving castbar details")

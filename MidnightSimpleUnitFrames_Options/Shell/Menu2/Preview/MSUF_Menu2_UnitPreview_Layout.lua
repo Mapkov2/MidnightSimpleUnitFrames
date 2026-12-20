@@ -193,7 +193,7 @@ function Stage.ResolvePowerGeometry(st)
     local box, conf, key, w, max = st.box, st.conf, st.key, st.w, st.max
     local runtimePower, runtimeClassPower, data = st.runtimePower, st.runtimeClassPower, st.data
     local isPlayer = key == "player"
-    local bars = EnsureDB().bars or {}
+    local bars = (box._msuf2ChoiceProfile or EnsureDB()).bars or {}
     -- The player's own class resource for the current spec and form (Model_ClassPower), on every part of the editor.
     local targetPower = key == "target" and bars.showTargetClassPower == true
     local classPowerPreviewSpec = (isPlayer or targetPower) and MenuState.GetClassPowerPreviewSpec and MenuState.GetClassPowerPreviewSpec() or nil

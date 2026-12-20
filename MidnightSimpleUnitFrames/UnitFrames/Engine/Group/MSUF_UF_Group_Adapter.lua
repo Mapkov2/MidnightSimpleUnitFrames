@@ -786,7 +786,7 @@ end
 --- ignoreOocFade: the owner's window is always open out of combat, so the scene shows no out-of-combat fade.
 function GF.ApplySceneButton(frame, kind, dirtyMask, ignoreOocFade)
   if not (frame and kind and GF.CompileSpec) then return false end
-  local spec = GF.CompileSpec(kind, frame, GF.PreviewSampleRole(frame))
+  local spec = GF.CompileSpec(kind, frame, GF.PreviewSampleRole(frame), frame._msufPreviewScene)
   if not spec then return false end
   SceneAlphaLane(frame, spec, ignoreOocFade)
   local owner = frame._msufPreviewScene

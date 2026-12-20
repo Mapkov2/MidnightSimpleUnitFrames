@@ -49,6 +49,7 @@ local function FitSegment(segment)
             face:SetValue(segment:GetValue())
         end)
         segment._msuf2DropdownFace = face
+        if segment._msuf2ChoicePaint then W.BindDropdownPreview(face, segment._msuf2ChoicePaint) end
         W.SetControlEnabled(face, segment._msuf2AppliedEnabled ~= false)
     end
     if not face then return end

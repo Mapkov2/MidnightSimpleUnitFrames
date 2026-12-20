@@ -376,6 +376,12 @@ function Stage.RenderCell(st, env)
         end
         if not active then root:Activate() end
         local cell = root:Group(kind)
+        local choice = self._msuf2ChoiceProfile and scene.runtimeSpec
+        if cell.choiceSpec ~= choice then
+            cell.choiceSpec, cell.choiceConf = choice, self._msuf2ChoiceProfile
+            local pool = cell:Frames()
+            if pool and pool[1] then pool[1]._msufGFPreviewApplyKey = nil end
+        end
         local names, classes = env.GF_PREVIEW_NAMES, env.GF_PREVIEW_CLASSES
         local sample = self._msufGFCellSample
         if not sample then

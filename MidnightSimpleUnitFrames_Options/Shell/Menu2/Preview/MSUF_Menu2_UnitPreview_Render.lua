@@ -171,7 +171,7 @@ local SKIP_CONTROL_REFRESH_REASONS = {
     OPTIONS_APPLY_DB = true, UNIT_MENU_ENTER = true, UNIT_MENU_REENTER = true, UNIT_PREVIEW_DRAG = true,
     UNIT_PREVIEW_ANIMATE = true, UNIT_PREVIEW_ANIMATE_TOGGLE = true, UNIT_PREVIEW_COMBAT_ANIMATE = true,
     UNIT_PREVIEW_ZOOM = true, UNIT_PREVIEW_ZOOM_STEP = true, UNIT_PREVIEW_ZOOM_FIT = true, UNIT_PREVIEW_ZOOM_1TO1 = true,
-    MENU_TEXT_FOCUS = true, MENU_TEXT_CLEAR_FOCUS = true, EDITOR_PART_ZOOM = true,
+    EDITOR_CHOICE = true, MENU_TEXT_FOCUS = true, MENU_TEXT_CLEAR_FOCUS = true, EDITOR_PART_ZOOM = true,
 }
 
 --- Resolves deps, the previewed unit, its config, live or mock data and the
@@ -184,6 +184,8 @@ function Stage.ResolveInputs(st)
     local UNIT_LABELS = Deps.UNIT_LABELS or {}
     local key = Deps.CurrentPanelKey(panel)
     local conf, g = Deps.UnitDB(key)
+    local draft = box._msuf2ChoiceProfile
+    if draft then conf, g = draft[key], draft.general end
     --- Guides are setting-backed, unlike the other ephemeral preview layers.
     --- Re-read them on every visible preview refresh so a factory reset or
     --- profile switch cannot leave the already-built layer rail stale.
@@ -241,6 +243,7 @@ function Stage.ResolveInputs(st)
     sample.raidTarget, sample.raidGroup = MSUF.UFPreview.StatusSample("raidTarget"), 2
     sample.pvp = MSUF.UFPreview.StatusSample("pvp")
     root:SetClock(box._animationEnabled == true and box._animationElapsed or nil, true)
+    scene.choiceProfile = draft
     scene.editorSample = box._msuf2SmartEditor
     scene.auraSampleCount = box._msuf2AuraSamples and AURA_SAMPLE_LIMIT or AURA_SAMPLE_QUICK
     scene.level = (box.canvas:GetFrameLevel() or 0) + 6

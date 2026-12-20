@@ -112,7 +112,7 @@ local function BuildScene(box, reason)
     local RenderState = box._msufGFRenderState
     local H, M, runtimeNS = RenderState.H, RenderState.M, RenderState.MSUF
     local kind = H.CurrentScope()
-    local conf = H.Conf(kind)
+    local conf = box._msuf2ChoiceProfile or H.Conf(kind)
     local gf = runtimeNS and runtimeNS.GF
     local previewAnimation = runtimeNS and runtimeNS.PreviewAnimation
     local buildFrameState = previewAnimation and previewAnimation.BuildFrameState
@@ -120,7 +120,7 @@ local function BuildScene(box, reason)
     local animState = box._animationEnabled == true
         and buildFrameState(box, 1, kind, box._msufGFMenuPreviewAnimState or {}, box._animationElapsed)
     if animState then box._msufGFMenuPreviewAnimState = animState end
-    local runtimeSpec = RenderState.CompiledSpec(kind)
+    local runtimeSpec = box._msuf2ChoiceProfile and gf.CompileSpecFromConf(kind, conf) or RenderState.CompiledSpec(kind)
     -- The group cell mirrors the player's current state (name, class, exact HP/power/absorb) so the preview matches
     -- the live group frame. Pull-based only: sampled during this refresh, stylized values back any missing field.
     -- The engine scene stays unit-free; this stage reads the unit and hands the scene a sample.

@@ -1009,7 +1009,7 @@ local function PaintDropdownChoice(frame, label, icon, sr, sg, sb, sa, rightInse
 end
 -- Keyboard focus is separate from the saved selection. Moving through a list
 -- never writes a setting; Enter uses the same guarded action as a mouse click.
-FocusDropdownRow = function(index, scroll)
+FocusDropdownRow = function(index, scroll, automatic)
     local previous = dropdownFrame and dropdownRows[dropdownFrame._msuf2KeyboardIndex or 0]
     if previous then previous._msuf2KeyboardCue:Hide() end
     if not dropdownFrame then return end
@@ -1017,7 +1017,7 @@ FocusDropdownRow = function(index, scroll)
     if not row or row._msuf2DropdownDisabled or not row:IsShown() then index, row = nil, nil end
     dropdownFrame._msuf2KeyboardIndex = index
     if dropdownOwner and dropdownOwner._msuf2DropdownFocus then
-        dropdownOwner._msuf2DropdownFocus(row and row._msuf2Item)
+        dropdownOwner._msuf2DropdownFocus(row and row._msuf2Item, nil, automatic)
     end
     if not row then return end
     row._msuf2KeyboardCue:Show()
@@ -1241,7 +1241,7 @@ end
 local function ScrollToDropdownRow(index)
     local offset = (index or 1) * dropdownActiveRowHeight - dropdownFrame._msuf2ListHeight
     SetDropdownScroll(max(0, offset))
-    FocusDropdownRow(index)
+    FocusDropdownRow(index, false, true)
 end
 
 local function FilterDropdownItems(values, query)
@@ -1455,6 +1455,36 @@ local function OpenDropdown(owner, valuesTable)
 end
 function W.IsDropdownOpen(owner)
     return dropdownOwner ~= nil and (not owner or dropdownOwner == owner)
+end
+-- A draft belongs to this open list only. Coalesce leave/enter within the same frame.
+-- Initial placement and filtering move the keyboard cue without trying a value.
+-- A click still uses the original binding; closing then redraws from the actual result.
+function W.BindDropdownPreview(owner, paint)
+    if owner._msuf2DropdownFocus then return end
+    local task, pending, shown
+    local function Draw()
+        task = nil
+        local value = pending
+        if dropdownOwner ~= owner or not owner:IsVisible() or M.IsConfigCombatLocked() then value = nil end
+        if value == shown then return end
+        shown = value
+        paint(value)
+    end
+    local function Focus(item, leaving, automatic)
+        pending = nil
+        if item ~= nil and not automatic then
+            local value = DropdownItemValue(item)
+            if value ~= owner:GetValue() then pending = value end
+        end
+        if pending == nil and not leaving then
+            if task then task:Cancel() end
+            Draw()
+        elseif not task and pending ~= shown then
+            task = M.MenuTimer.After(0, Draw)
+        end
+    end
+    owner._msuf2DropdownFocus = Focus
+    owner:HookScript("OnHide", function() if task or shown ~= nil then Focus() end end)
 end
 function W.OpenDropdown(owner, values, currentValue, onSelect)
     if not owner or CloseIfCombatBlocked() then return false end

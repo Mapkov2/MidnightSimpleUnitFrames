@@ -210,6 +210,7 @@ local function TextureRow(env, item)
         customSetReason = "An empty media choice restores the shared texture.",
         meta = UP.SettingMeta(env.ctx, path, unit, field), scope = unit }
     return { kind = "dropdown", row = row, values = Choices, enabled = item[4] == "Power" and Specs.UnitPowerOn or nil, reason = true,
+        previewChoice = function(conf, value) conf[field] = value ~= "" and value or TextureDefault(unit, item) end,
         beforeBind = function(widget) widget._msuf2EmptyChoice = DefaultChoice end }
 end
 
@@ -255,6 +256,17 @@ local function DirectionRow(env, group, power)
         end
         return choices
     end
+    local function ApplyDirection(conf, value)
+        local state = FILL_DIRECTION.state[value]
+        if power then
+            conf[key] = state and value or nil
+        elseif state then
+            conf.verticalFillBars, conf[reverse] = state.vertical, state.reverse
+        else
+            return false
+        end
+        return true
+    end
     local values = power and Choices or FILL_DIRECTION.options
     local row = { "dropdown", key, power and "health" or "lr", { "Fill direction", values, env.width },
         scope = group and "group" or unit, domain = group and "visual" or nil,
@@ -266,14 +278,7 @@ local function DirectionRow(env, group, power)
         end,
         customSetReason = "Apply both direction flags together or clear the independent power direction.",
         set = function(value)
-            local conf, state = Conf(), FILL_DIRECTION.state[value]
-            if power then
-                conf[key] = state and value or nil
-            elseif state then
-                conf.verticalFillBars, conf[reverse] = state.vertical, state.reverse
-            else
-                return false
-            end
+            if not ApplyDirection(Conf(), value) then return false end
             if group then
                 M.GroupPage.QueueGF(kind, "visual")
             else
@@ -287,7 +292,7 @@ local function DirectionRow(env, group, power)
     local gate = power and (group and Specs.GroupPowerOn or Specs.UnitPowerOn) or nil
     row.meta.keywords = power and "power fill direction mana energy resource" or "hp fill direction health reverse fill direction"
     row.tip = Specs.Tip("Fill direction", power and "Power bar fill direction" or "Health bar fill direction", Specs.TipOpts.right)
-    return { kind = "dropdown", values = values, row = row, reason = true, enabled = gate }
+    return { kind = "dropdown", values = values, row = row, reason = true, enabled = gate, previewChoice = ApplyDirection }
 end
 local GROUP_FIELD = "menu2.gf_layout.group.field."
 Specs.AddRow("unit.basics.fill_direction", function(env) return DirectionRow(env, false, false) end)
@@ -308,6 +313,7 @@ local function HealthDivision(value)
     if value == "split" or value == "wide" then return value end
     return value == "marks"
 end
+local function PreviewDivision(conf, value) conf.healthTenths = HealthDivision(value) end
 local TENTHS = {
     { "healthTenths", "health_tenths", "10 HP segments", "Health" },
     { "powerTenths", "power_tenths", "10 power segments", "Power" },
@@ -346,7 +352,7 @@ function Specs.AddGroupBarSettings(scope, add)
 end
 Specs.AddRow(GROUP_FIELD .. "healthtenths", function(env)
     local group, gp = env.unit:sub(4), M.GroupPage
-    return { kind = "dropdown", values = HP_DIVISIONS,
+    return { kind = "dropdown", values = HP_DIVISIONS, previewChoice = PreviewDivision,
         row = { "dropdown", "healthTenths", "off", { "10 HP segments", HP_DIVISIONS, env.width },
             scope = "group", domain = "visual", meta = gp.ControlMeta(env.ctx, "field.healthTenths"),
             get = function() return ReadDivisions(gp.Conf(group).healthTenths) end,
@@ -368,7 +374,7 @@ for _, option in ipairs(TENTHS) do
                     after = function() MSUF.RoundedSurfaceKit.RefreshHealthDivisions(unit) end },
                 tip = Specs.Tip(title, "Mark each 10% with a line or split the health bar into ten sections with gaps.", Specs.TipOpts.right),
                 meta = UP.SettingMeta(env.ctx, path, unit, key), scope = unit }
-            return { kind = "dropdown", values = HP_DIVISIONS, row = row, reason = true }
+            return { kind = "dropdown", values = HP_DIVISIONS, previewChoice = PreviewDivision, row = row, reason = true }
         end
         local row = { "toggle", key, false, { title, 0, 0, env.width },
             get = function() return UP.ReadBool(unit, key, false) end,

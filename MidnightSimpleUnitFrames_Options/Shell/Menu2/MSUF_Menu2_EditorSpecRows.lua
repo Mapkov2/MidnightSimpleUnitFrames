@@ -214,6 +214,63 @@ local function Condition(parent, setting, ui, width, ctx, scope, decl)
     return button, button
 end
 
+-- Only the private scene reads this record. A scalar choice copies its own section,
+-- so an inherited texture can actually remove its override. Never call a row setter here.
+local function ChoiceProfile(scope, root, key, setting, decl, value)
+    local db = MSUF.UF.Config.GetDB()
+    local group = scope:sub(1, 3) == "gf_"
+    local source = group and M.GroupPage.Conf(scope:sub(4)) or db[root]
+    if not source then return end
+    local conf = {}
+    for field, stored in pairs(source) do conf[field] = stored end
+    -- A scoped choice owns just this field even when the real frame inherits All frames.
+    local owners = root == scope and (setting.fontField and "fontStyle" or setting.barField and "barStyle")
+    if owners then
+        local keys = { [key] = true }
+        if type(conf[owners]) == "table" then setmetatable(keys, { __index = conf[owners] }) end
+        conf[owners] = keys
+    end
+    if decl.previewChoice then
+        if decl.previewChoice(conf, value) == false then return end
+    else
+        conf[key] = value
+    end
+    if group then return conf end
+    return setmetatable({ [root] = conf }, { __index = db })
+end
+
+local function BindChoice(widget, setting, scope, decl, ui, enabled)
+    if not widget or widget._msuf2TileFace or not W.BindDropdownPreview then return end
+    local root, key = (setting.savedKey or ""):match("^([%w_]+)%.([%w_]+)$")
+    if not root or root ~= scope and root ~= "general" and root ~= "bars" then return end
+    local group, shared = scope:sub(1, 3) == "gf_", scope == "all frames"
+    if group and (root ~= scope or scope == "gf_priority") then return end
+    local active
+    local function Paint(value)
+        local box = active
+        if value ~= nil and enabled() then
+            if shared then box = ui.sharedSample
+            elseif group then box = ui.groupBox
+            else box = ui.unitBox end
+        else
+            value = nil
+        end
+        if not box then return end
+        local draft
+        if value ~= nil then draft = ChoiceProfile(scope, root, key, setting, decl, value) end
+        active = draft and box or nil
+        box._msuf2ChoiceProfile = draft
+        if M.IsConfigCombatLocked() or not (box.host or box):IsVisible() then return end
+        if shared or group then box:Refresh()
+        else MSUF.UFPreview.Refresh(box, "EDITOR_CHOICE") end
+    end
+    if decl.kind == "segment" then
+        widget._msuf2ChoicePaint = Paint
+        widget = widget._msuf2DropdownFace
+    end
+    if widget then W.BindDropdownPreview(widget, Paint) end
+end
+
 function SpecRows.Build(parent, setting, ui, width, scope, resolve)
     local Rows, Specs = M.UnitEditorRows, M.EditorSpecs
     -- The tile builder names its face for the one row it builds (Rows.ScopedInvoker "editorRowFace").
@@ -277,6 +334,7 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
     else
         widget, holder = ValueRow(parent, decl, ctx, width, Active, Enabled, after, face)
     end
+    if decl.kind == "dropdown" or decl.kind == "segment" then BindChoice(widget, setting, scope, decl, ui, Enabled) end
     -- decl.reason is the page's own W.SetControlDisabledReason function: hover tooltip and reason link. A row that is not
     -- alwaysOn is greyed by its frame gate while the frame is off, and the frame's reason speaks alone, as the 7.0 page gate
     -- registers it on every gated control.

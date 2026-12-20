@@ -1353,9 +1353,9 @@ function TextureLayer.PaintResourceTenths(cp, direction)
   return PaintTenths(bar, enabled, false, direction)
 end
 
-function TextureLayer.PaintSample(frame, unit, hp, hpMax, class)
+function TextureLayer.PaintSample(frame, unit, hp, hpMax, class, previewConf)
   frame._msufSceneHP, frame._msufSceneHPMax, frame._msufSceneClass = hp, hpMax, class
-  local conf = ConfForUnitKey(unit)
+  local conf = previewConf or ConfForUnitKey(unit)
   PaintBarTenths(frame, conf)
   for slot = 1, #SLOT_PREFIXES do ApplySlot(frame, conf, nil, slot) end
 end

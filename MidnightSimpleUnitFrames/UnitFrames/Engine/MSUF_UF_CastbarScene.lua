@@ -87,7 +87,7 @@ end
 
 function Surface.Paint(scene)
   local C, frame, opts = MSUF.Castbars, scene.frame, scene.opts
-  local sample, g = opts.sample or EMPTY_SAMPLE, C.Config.Read().general
+  local sample, g = opts.sample or EMPTY_SAMPLE, opts.choiceGeneral or C.Config.Read().general
   scene.kickStatus.ready = sample.kickReady == true
   Projection(scene, sample)
   scene.paintKick = scene.paintKick or C.KickReady.CreateSamplePainter(scene.kickStatus)
@@ -113,6 +113,16 @@ function Surface.Paint(scene)
     C.Style.ApplyCastbarOutline(frame, true)
   end
   C.Visuals.RefreshCastbarFrame(frame, scene.key, g)
+  -- The runtime texture cache follows saved revisions. Leave it intact; the
+  -- next ordinary paint restores both cached textures on this private frame.
+  if opts.choiceGeneral then
+    local texture = C.Core.GetCastbarTexture(g)
+    frame.statusBar:SetStatusBarTexture(texture)
+    if frame.backgroundBar then
+      local key = g.castbarBackgroundTexture
+      frame.backgroundBar:SetTexture(key and key ~= "" and MSUF.Media.ResolveTextureCandidate(key) or texture)
+    end
+  end
   C.KickReady.KickReady_ApplyLayout(frame)
   scene.paintTarget(frame, sample)
   C.Core.ApplyCastbarFrameLayer(frame, g, scene.key)
