@@ -38,17 +38,19 @@ local FONT_LIST = {
     },
 }
 
+local MSUF_INTERNAL_LSM_FONT_KEYS = {
+    ["Friz Quadrata TT"] = "FRIZQT",
+    ["Arial Narrow"] = "ARIALN",
+    ["Morpheus"] = "MORPHEUS",
+    ["Skurri"] = "SKURRI",
+    ["Friz Quadrata (default)"] = "FRIZQT",
+    ["Arial (default)"] = "ARIALN",
+    ["Morpheus (default)"] = "MORPHEUS",
+    ["Skurri (default)"] = "SKURRI",
+}
+
 do
     local base = "Interface\\AddOns\\" .. tostring(addonName) .. "\\Media\\Fonts\\"
-    local bundled = {
-        { key = "EXPRESSWAY",                 name = "Expressway Regular (MSUF)",         file = "Expressway Regular.ttf" },
-        { key = "EXPRESSWAY_BOLD",            name = "Expressway Bold (MSUF)",            file = "Expressway Bold.ttf" },
-        { key = "EXPRESSWAY_SEMIBOLD",        name = "Expressway SemiBold (MSUF)",        file = "Expressway SemiBold.ttf" },
-        { key = "EXPRESSWAY_EXTRABOLD",       name = "Expressway ExtraBold (MSUF)",       file = "Expressway ExtraBold.ttf" },
-        { key = "EXPRESSWAY_CONDENSED_LIGHT", name = "Expressway Condensed Light (MSUF)", file = "Expressway Condensed Light.otf" },
-        { key = "SOUNDSCAPE",                 name = "Fritz Soundscape",                  file = "Fritz Soundscape.ttf" },
-    }
-
     local function HasFontKey(list, key)
         if type(key) ~= "string" or key == "" then return false end
         if not list then return false end
@@ -61,7 +63,13 @@ do
         return false
     end
 
-    for _, info in ipairs(bundled) do
+    for _, info in ipairs(Fonts.Bundled) do
+        MSUF_INTERNAL_LSM_FONT_KEYS[info.name] = info.key
+        if info.aliases then
+            for _, alias in ipairs(info.aliases) do
+                MSUF_INTERNAL_LSM_FONT_KEYS[alias] = info.key
+            end
+        end
         if not HasFontKey(FONT_LIST, info.key) then
             table_insert(FONT_LIST, {
                 key  = info.key,
@@ -74,24 +82,6 @@ end
 
 ExportPublic("MSUF_FONT_LIST", Optional("MSUF_FONT_LIST") or FONT_LIST)
 Fonts.Catalog = FONT_LIST
-
-local MSUF_INTERNAL_LSM_FONT_KEYS = {
-    ["Friz Quadrata TT"] = "FRIZQT",
-    ["Arial Narrow"] = "ARIALN",
-    ["Morpheus"] = "MORPHEUS",
-    ["Skurri"] = "SKURRI",
-    ["Friz Quadrata (default)"] = "FRIZQT",
-    ["Arial (default)"] = "ARIALN",
-    ["Morpheus (default)"] = "MORPHEUS",
-    ["Skurri (default)"] = "SKURRI",
-    ["Expressway Regular (MSUF)"] = "EXPRESSWAY",
-    ["Expressway (MSUF)"] = "EXPRESSWAY",
-    ["Expressway Bold (MSUF)"] = "EXPRESSWAY_BOLD",
-    ["Expressway SemiBold (MSUF)"] = "EXPRESSWAY_SEMIBOLD",
-    ["Expressway ExtraBold (MSUF)"] = "EXPRESSWAY_EXTRABOLD",
-    ["Expressway Condensed Light (MSUF)"] = "EXPRESSWAY_CONDENSED_LIGHT",
-    ["Fritz Soundscape"] = "SOUNDSCAPE",
-}
 
 local function MSUF_NormalizeFontKey(key)
     if type(key) ~= "string" or key == "" then return key end

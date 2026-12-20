@@ -576,6 +576,18 @@ ExportPublic("MSUF_StatusBarTextureItems", StatusBarTextureItems)
 
 --- Bundled fonts (Media/Fonts)
 
+MSUF.Fonts = MSUF.Fonts or {}
+MSUF.Fonts.Bundled = {
+    { key = "EXPRESSWAY", name = "Expressway Regular (MSUF)", file = "Expressway Regular.ttf", aliases = { "Expressway (MSUF)" } },
+    { key = "EXPRESSWAY_BOLD", name = "Expressway Bold (MSUF)", file = "Expressway Bold.ttf" },
+    { key = "EXPRESSWAY_SEMIBOLD", name = "Expressway SemiBold (MSUF)", file = "Expressway SemiBold.ttf" },
+    { key = "EXPRESSWAY_EXTRABOLD", name = "Expressway ExtraBold (MSUF)", file = "Expressway ExtraBold.ttf" },
+    { key = "EXPRESSWAY_CONDENSED_LIGHT", name = "Expressway Condensed Light (MSUF)", file = "Expressway Condensed Light.otf" },
+    { key = "SOUNDSCAPE", name = "Fritz Soundscape", file = "Fritz Soundscape.ttf" },
+    { key = "AVANTGARDE_LT_BOOK_REGULAR_CRUZEN", name = "AvantGarde LT Book Regular_Cruzen", file = "AvantGarde LT Book Regular_Cruzen.ttf" },
+    { key = "GOTHAM_NARROW_ULTRA_CRUZEN", name = "Gotham Narrow Ultra_Cruzen", file = "Gotham Narrow Ultra_Cruzen.otf" },
+}
+
 RegisterBundledFonts = function()
     if MSUF.PublicGlobals.MSUF_BUNDLED_FONTS_REGISTERED == true then return end
 
@@ -595,16 +607,7 @@ RegisterBundledFonts = function()
     ExportPublic("MSUF_BUNDLED_MEDIA_REGISTRATION_DEFERRED", nil)
 
     local base = "Interface/AddOns/" .. tostring(addonName) .. "/Media/Fonts/"
-    local fonts = {
-        { key = "EXPRESSWAY", name = "Expressway Regular (MSUF)", file = "Expressway Regular.ttf", aliases = { "Expressway (MSUF)" } },
-        { key = "EXPRESSWAY_BOLD", name = "Expressway Bold (MSUF)", file = "Expressway Bold.ttf" },
-        { key = "EXPRESSWAY_SEMIBOLD", name = "Expressway SemiBold (MSUF)", file = "Expressway SemiBold.ttf" },
-        { key = "EXPRESSWAY_EXTRABOLD", name = "Expressway ExtraBold (MSUF)", file = "Expressway ExtraBold.ttf" },
-        { key = "EXPRESSWAY_CONDENSED_LIGHT", name = "Expressway Condensed Light (MSUF)", file = "Expressway Condensed Light.otf" },
-        { key = "SOUNDSCAPE", name = "Fritz Soundscape", file = "Fritz Soundscape.ttf" },
-    }
-
-    for _, info in ipairs(fonts) do
+    for _, info in ipairs(MSUF.Fonts.Bundled) do
         local path = base .. info.file
         LSM:Register("font", info.key, path)
         LSM:Register("font", info.name, path)
