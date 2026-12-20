@@ -63,8 +63,19 @@ local NATIVE_AURA_BUTTON_METHODS = {
     "SetCancelAuraButtons",
 }
 
+-- Intrinsic AuraContainer/AuraButton templates copy shared mixin closures onto
+-- every instance. Cache validated mixin references in weak-keyed tables so
+-- repeated frame creation skips the full method loop while distinct mocks keep
+-- full per-object validation.
+local verifiedContainerAddGroup = setmetatable({}, { __mode = "k" })
+local verifiedButtonSetIcon = setmetatable({}, { __mode = "k" })
+
 local function ValidateNativeAuraContainerContract(container)
     if not container then return false end
+    local addGroup = container.AddAuraGroup
+    if addGroup and verifiedContainerAddGroup[addGroup] == true and container.SetFlowLayoutMaximumLineSize then
+        return true
+    end
     for i = 1, #NATIVE_AURA_CONTAINER_METHODS do
         local methodName = NATIVE_AURA_CONTAINER_METHODS[i]
         if type(container[methodName]) ~= "function" then
@@ -73,6 +84,7 @@ local function ValidateNativeAuraContainerContract(container)
             return false
         end
     end
+    verifiedContainerAddGroup[addGroup] = true
     return true
 end
 
@@ -82,6 +94,10 @@ local function ValidateNativeAuraButtonContract(button)
         A3.nativeAuraRuntimeError = "native AuraButton missing"
         error(A3.nativeAuraRuntimeError, 3)
     end
+    local setIcon = button.SetIcon
+    if setIcon and verifiedButtonSetIcon[setIcon] == true and button.SetCancelAuraButtons then
+        return true
+    end
     for i = 1, #NATIVE_AURA_BUTTON_METHODS do
         local methodName = NATIVE_AURA_BUTTON_METHODS[i]
         if type(button[methodName]) ~= "function" then
@@ -90,19 +106,23 @@ local function ValidateNativeAuraButtonContract(button)
             error(A3.nativeAuraRuntimeError, 3)
         end
     end
+    verifiedButtonSetIcon[setIcon] = true
     return true
 end
 
 local function ConfigureNativeAuraContainer(container, unit)
+    -- Keep the container disabled while groups and slots attach so Blizzard
+    -- skips intermediate event-registration and full-parse churn;
+    -- RegisterNativeContainer performs the single enable once setup finishes.
+    container:SetEnabled(false)
     container:SetUnit(unit)
     -- 12.1.5's CustomAuraContainerTemplate ships editModePreviewEnabled = true,
     -- so a container swaps to Blizzard's preview aura source while the player is
     -- in Edit Mode and draws its own icons underneath the MSUF-owned previews.
     -- MSUF owns that surface end to end; opt out once at creation.
-    if type(container.SetEditModePreviewEnabled) == "function" then
+    if container.SetEditModePreviewEnabled then
         container:SetEditModePreviewEnabled(false)
     end
-    container:SetEnabled(true)
 end
 
 local function EnsureRoot(frame)

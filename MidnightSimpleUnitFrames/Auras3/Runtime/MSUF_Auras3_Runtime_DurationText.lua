@@ -285,7 +285,7 @@ local function BuildAuraDurationStyle(lane)
     local minuteSuffix = LocalizedTimeSuffix("MSUF_AURA_TIMER_MINUTE_SUFFIX", "M", lane)
     local hourSuffix = LocalizedTimeSuffix("MSUF_AURA_TIMER_HOUR_SUFFIX", "H", lane)
     local daySuffix = LocalizedTimeSuffix("MSUF_AURA_TIMER_DAY_SUFFIX", "D", lane)
-    local updateInterval = decimalSec > 0 and 0.1 or 0.25
+    local updateInterval = decimalSec > 0 and 0.1 or 0.33
     local sig = table_concat({
         "unit-suffix-binding", roundUp and 1 or 0, buckets and 1 or 0, decimalSec, minuteSuffix, hourSuffix, daySuffix,
         sr, sg, sb, wr, wg, wb, ur, ug, ub, urgentSec, warningSec, safeSec,

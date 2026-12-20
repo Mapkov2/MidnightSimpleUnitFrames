@@ -3,6 +3,10 @@
 -- The factory runs once at addon load; dependency bindings are local upvalues on live paths.
 local _, MSUF = ...
 MSUF.Auras3RuntimeFactories = MSUF.Auras3RuntimeFactories or {}
+local BULK_GROUP_BUDGET_MS = 6
+-- A single-item turn isolates each queued owner, just like group header rebinds.
+local GROUP_BUILD_TURN = { true }
+
 local function TakeDeferredRuntime(A3)
     local all = A3._deferredAuraRuntimeAll == true
     local scopes = A3._deferredAuraRuntimeScopes
@@ -89,17 +93,21 @@ local tostring = tostring
 local type = type
 local ApplyAuraTooltipStyle = dependencies.Platform.ApplyAuraTooltipStyle
 local ApplyConfig = dependencies.NativeApply.ApplyConfig
+local AurasAreSecret = dependencies.Platform.AurasAreSecret
+local CombatBlocked = MSUF.Util and MSUF.Util.InCombat
 local importPending, importScopes
 
--- UF.ApplySpec and a group header rebind can both bypass RefreshAll during
--- the importer. Let the queued pass rebuild these owners from the final
--- profile, including when a previously scoped import also changed a group.
-local function ApplyFrameConfig(frame, cfg, reason)
-    if importPending and cfg and cfg.enabled then
-        return A3.QueueProfileRefresh()
-    end
-    return ApplyConfig(frame, cfg, reason)
-end
+local bulkGroupPacingDepth = 0
+local bulkGroupBudgetTick, bulkGroupBudgetStart
+local bulkGroupBuiltThisTick = 0
+local pendingGroupBuildQueue = {}
+local pendingGroupBuildHead, pendingGroupBuildTail = 1, 0
+local pendingGroupBuildSet = {}
+local pendingGroupBuildReasons = {}
+local pendingGroupBuildScheduled = false
+local groupBuildCombatFrame
+local FlushGroupAuraBuildQueue
+
 local AuraRuntimeCombatBlocked = dependencies.Platform.AuraRuntimeCombatBlocked
 local CreateClassPowerAuraSensor = dependencies.NativeApply.CreateClassPowerAuraSensor
 local CreateFrame = dependencies.Platform.CreateFrame
@@ -120,6 +128,186 @@ local ResolveGroupFrameConfig = dependencies.GroupConfig.ResolveGroupFrameConfig
 local RootAppliedConfigIsCurrent = dependencies.NativeContract.RootAppliedConfigIsCurrent
 local RootCanReuseContainersForConfig = dependencies.NativeApply.RootCanReuseContainersForConfig
 local RunNextFrame = dependencies.Platform.RunNextFrame
+
+local function PacingCombatLocked()
+    return InCombat() or (CombatBlocked and CombatBlocked() == true)
+end
+
+local function SetGroupBuildCombatFlush(active)
+    if active then
+        if not groupBuildCombatFrame then
+            groupBuildCombatFrame = CreateFrame("Frame")
+            groupBuildCombatFrame:SetScript("OnEvent", function(_, event)
+                if event == "PLAYER_REGEN_DISABLED" then FlushGroupAuraBuildQueue(true) end
+            end)
+        end
+        groupBuildCombatFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
+    elseif groupBuildCombatFrame then
+        groupBuildCombatFrame:UnregisterEvent("PLAYER_REGEN_DISABLED")
+    end
+end
+
+local function CancelQueuedGroupBuild(frame)
+    if frame and pendingGroupBuildSet[frame] then
+        pendingGroupBuildSet[frame] = nil
+        pendingGroupBuildReasons[frame] = nil
+    end
+end
+
+local function ClearPendingGroupBuildQueue()
+    for i = pendingGroupBuildHead, pendingGroupBuildTail do
+        local frame = pendingGroupBuildQueue[i]
+        pendingGroupBuildQueue[i] = nil
+        if frame then
+            pendingGroupBuildSet[frame] = nil
+            pendingGroupBuildReasons[frame] = nil
+        end
+    end
+    pendingGroupBuildHead, pendingGroupBuildTail = 1, 0
+    pendingGroupBuildScheduled = false
+    SetGroupBuildCombatFlush(false)
+end
+
+local function DrainBulkGroupPacing()
+    bulkGroupPacingDepth = 0
+end
+
+local function StartGroupBuildBudget()
+    -- Raid and mythic raid, a coalesced refresh and an existing drain can all
+    -- run in one rendered frame. Only a new frame earns another cold-build slice.
+    local tick = GetTime and GetTime()
+    if tick and bulkGroupBudgetTick == tick then return end
+    bulkGroupBudgetTick = tick
+    bulkGroupBudgetStart = debugprofilestop and debugprofilestop() or 0
+    bulkGroupBuiltThisTick = 0
+end
+
+local function GroupBuildBudgetSpent()
+    return bulkGroupBuiltThisTick > 0 and debugprofilestop
+        and (debugprofilestop() - bulkGroupBudgetStart) >= BULK_GROUP_BUDGET_MS
+end
+
+local function EnqueueGroupAuraBuild(frame, reason)
+    if not pendingGroupBuildSet[frame] then
+        pendingGroupBuildTail = pendingGroupBuildTail + 1
+        pendingGroupBuildQueue[pendingGroupBuildTail] = frame
+        pendingGroupBuildSet[frame] = true
+    end
+    pendingGroupBuildReasons[frame] = reason
+    if not pendingGroupBuildScheduled then
+        SetGroupBuildCombatFlush(true)
+        pendingGroupBuildScheduled = true
+        RunNextFrame(FlushGroupAuraBuildQueue)
+    end
+end
+
+local function BuildQueuedGroupFrame(_, _, frame, reason)
+    local cfg = FrameAuraConfig(frame, frame.MSUFUnitKey)
+    if not (cfg and cfg.enabled == true) then
+        HideState(frame)
+    elseif not FrameAppliedConfigIsCurrent(frame, reason, cfg) then
+        bulkGroupBuiltThisTick = bulkGroupBuiltThisTick + 1
+        ApplyConfig(frame, cfg, reason)
+    end
+end
+
+FlushGroupAuraBuildQueue = function(forceAll)
+    pendingGroupBuildScheduled = false
+    if pendingGroupBuildHead > pendingGroupBuildTail then
+        SetGroupBuildCombatFlush(false)
+        return false
+    end
+    -- Profile imports and active color-picker drags both trigger a final
+    -- RefreshAll on completion; drop partial queued work instead of painting
+    -- mid-transaction or frozen-color state.
+    if importPending or A3._nativeColorInteraction then
+        ClearPendingGroupBuildQueue()
+        return false
+    end
+    if AuraRuntimeCombatBlocked() then
+        ClearPendingGroupBuildQueue()
+        return A3._QueueDeferredAuraRuntime("group", "AURAS3_GROUP_PACED_COMBAT")
+    end
+    local drainAll = forceAll == true or PacingCombatLocked() or AurasAreSecret()
+    if not drainAll then StartGroupBuildBudget() end
+    local before = bulkGroupBuiltThisTick
+    local depth = IdentityTopology.BeginDirectIdentityEventTopologyBatch()
+    while pendingGroupBuildHead <= pendingGroupBuildTail do
+        if not drainAll and GroupBuildBudgetSpent() then break end
+        local frame = pendingGroupBuildQueue[pendingGroupBuildHead]
+        pendingGroupBuildQueue[pendingGroupBuildHead] = nil
+        pendingGroupBuildHead = pendingGroupBuildHead + 1
+        if frame and pendingGroupBuildSet[frame] then
+            local reason = pendingGroupBuildReasons[frame]
+            pendingGroupBuildSet[frame] = nil
+            pendingGroupBuildReasons[frame] = nil
+            MSUF.RunEach(GROUP_BUILD_TURN, BuildQueuedGroupFrame, frame, reason)
+        end
+    end
+    IdentityTopology.EndDirectIdentityEventTopologyBatch(depth and depth - 1)
+    if pendingGroupBuildHead <= pendingGroupBuildTail then
+        pendingGroupBuildScheduled = true
+        RunNextFrame(FlushGroupAuraBuildQueue)
+    else
+        pendingGroupBuildHead, pendingGroupBuildTail = 1, 0
+        SetGroupBuildCombatFlush(false)
+    end
+    return bulkGroupBuiltThisTick > before
+end
+
+local function BeginBulkGroupPacing()
+    if bulkGroupPacingDepth == 0 then
+        StartGroupBuildBudget()
+        -- Safety net: if a script-budget abort skips EndBulkGroupPacing, clear
+        -- the depth on the next frame so single-frame calls stay synchronous.
+        RunNextFrame(DrainBulkGroupPacing)
+    end
+    bulkGroupPacingDepth = bulkGroupPacingDepth + 1
+end
+
+local function EndBulkGroupPacing()
+    if bulkGroupPacingDepth > 0 then
+        bulkGroupPacingDepth = bulkGroupPacingDepth - 1
+    end
+end
+
+local function CanPaceGroupFrame(frame, cfg, reason)
+    if bulkGroupPacingDepth <= 0 or not (frame and cfg and cfg.enabled == true and cfg.group == true) then
+        return false
+    end
+    if frame._msufGFIsPreviewFrame == true or reason == "MSUF_UNIT_CHANGED_AURAS"
+        or IDENTITY_AURA_REFRESH_REASONS[reason] == true then
+        return false
+    end
+    if PacingCombatLocked() or AurasAreSecret() then return false end
+    local loggedIn = IsLoggedIn
+    if not (loggedIn and loggedIn() == true and debugprofilestop) then return false end
+    if RootCanReuseContainersForConfig(frame.Auras, cfg) then return false end
+    return true
+end
+
+-- UF.ApplySpec and a group header rebind can both bypass RefreshAll during
+-- the importer. Let the queued pass rebuild these owners from the final
+-- profile, including when a previously scoped import also changed a group.
+local function ApplyFrameConfig(frame, cfg, reason)
+    if importPending and cfg and cfg.enabled then
+        CancelQueuedGroupBuild(frame)
+        return A3.QueueProfileRefresh()
+    end
+    if CanPaceGroupFrame(frame, cfg, reason) then
+        -- A fresh bulk refresh must not keep jumping ahead of waiting frames.
+        if pendingGroupBuildScheduled or GroupBuildBudgetSpent() then
+            EnqueueGroupAuraBuild(frame, reason)
+            return true
+        end
+        CancelQueuedGroupBuild(frame)
+        local ok = ApplyConfig(frame, cfg, reason)
+        bulkGroupBuiltThisTick = bulkGroupBuiltThisTick + 1
+        return ok
+    end
+    CancelQueuedGroupBuild(frame)
+    return ApplyConfig(frame, cfg, reason)
+end
 InstallVisualInteractions(A3, MSUF, AuraRuntimeCombatBlocked, dependencies.NativeContract.FrameDispelSignature)
 
 -- Static scenes share backend painters through this public module surface.
@@ -152,6 +340,7 @@ end
 
 function A3.DisableFrame(frame)
     if not frame then return true end
+    CancelQueuedGroupBuild(frame)
     HideState(frame)
     EffectPreview.HideDispelOverlayPreview(frame)
     local unit = frame.MSUFUnitKey
@@ -175,17 +364,20 @@ function A3.RenderFrame(frame, reason)
         if not cfgReady then cfg = FrameAuraConfig(frame, frame.MSUFUnitKey) end
         cfgReady = true
         if not (cfg and cfg.enabled == true) then
+            CancelQueuedGroupBuild(frame)
             HideState(frame)
             return false
         end
         if RootAppliedConfigIsCurrent(frame.Auras, frame, cfg, nil)
             and NativeApply.RefreshAppliedNativeAuras(frame, false) then
+            CancelQueuedGroupBuild(frame)
             return true
         end
         if AuraRuntimeCombatBlocked() then return false end
     end
     if not cfgReady then cfg = FrameAuraConfig(frame, frame.MSUFUnitKey) end
     if FrameAppliedConfigIsCurrent(frame, reason, cfg) then
+        CancelQueuedGroupBuild(frame)
         NativeApply.RefreshAppliedNativeAuras(frame, false)
         return true
     end
@@ -196,6 +388,7 @@ A3.RenderUnitChangedFrame = function(frame, oldUnit, newUnit)
     if not frame then return false end
     local cfg = FrameAuraConfig(frame, frame.MSUFUnitKey)
     if not (cfg and cfg.enabled == true) then
+        CancelQueuedGroupBuild(frame)
         HideState(frame)
         return false
     end
@@ -310,8 +503,11 @@ function Facade.RequestGroupKindNow(kind)
     local gf = Facade.GroupAPI()
     if not gf then return false end
     if AuraRuntimeCombatBlocked() then return A3._QueueDeferredAuraRuntime(kind or "group", "AURAS3_GROUP_KIND") end
+    BeginBulkGroupPacing()
     if type(gf.RefreshVisuals) == "function" then
-        return gf.RefreshVisuals(kind, gf.DIRTY_AURAS) == true
+        local refreshed = gf.RefreshVisuals(kind, gf.DIRTY_AURAS) == true
+        EndBulkGroupPacing()
+        return refreshed
     end
     local didWork = false
     if type(gf.ForEachFrame) == "function" then
@@ -322,10 +518,7 @@ function Facade.RequestGroupKindNow(kind)
             return false
         end, true) == true
     end
-    if not didWork and type(gf.RefreshVisuals) == "function" then
-        gf.RefreshVisuals(kind, gf.DIRTY_AURAS)
-        return true
-    end
+    EndBulkGroupPacing()
     return didWork
 end
 
@@ -386,7 +579,9 @@ Facade.DoRefreshAll = function()
     -- the inner UF/GF batches then remain cheap nested scopes and the shard
     -- registrations are reconciled exactly once at the outer boundary.
     IdentityTopology.BeginDirectIdentityEventTopologyBatch()
+    BeginBulkGroupPacing()
     Facade.RequestUnitNow("*")
+    EndBulkGroupPacing()
     IdentityTopology.EndDirectIdentityEventTopologyBatch()
     A3._nativeVisualRefreshToken = A3._nativeVisualSignature
     return true
@@ -397,6 +592,7 @@ Facade.FlushCoalescedRefreshAll = function()
     -- are synchronous by contract, so any depth surviving to the next frame is
     -- stale and must be drained before a merged retry rebuilds the topology.
     DrainDirectIdentityEventTopologyBatch()
+    DrainBulkGroupPacing()
     local pending = A3._refreshAllPending == true or A3._refreshAllIncomplete == true
     A3._refreshAllPending = nil
     A3._refreshAllIncomplete = nil
@@ -452,14 +648,20 @@ local function NormalizeRefreshScope(scope)
 end
 
 function A3.QueueProfileRefresh(scope)
+    local hadPendingGroup = next(pendingGroupBuildSet) ~= nil
+    ClearPendingGroupBuildQueue()
     scope = NormalizeRefreshScope(scope)
     if not importPending then
         importPending = true
         if scope then importScopes = {} end
         RunNextFrame(FlushImportedAuras)
     end
-    if not scope then importScopes = nil
-    elseif importScopes then importScopes[scope] = true end
+    if not scope then
+        importScopes = nil
+    elseif importScopes then
+        importScopes[scope] = true
+        if hadPendingGroup then importScopes.group = true end
+    end
     return true
 end
 

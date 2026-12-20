@@ -368,11 +368,11 @@ local function CreateSlots(root, slotRoot, parentFrame)
     deps.ConfigureContainer(container, slotRoot.unit)
     Runtime.SyncGeometry(container, slotRoot, parentFrame)
     Runtime.AttachSlots(container, slotRoot)
+    container:Show()
     if not deps.RegisterContainer(container) then
         if container.Hide then container:Hide() end
         return nil
     end
-    container:Show()
     A3.nativeAuraRuntimeError = nil
     return container
 end

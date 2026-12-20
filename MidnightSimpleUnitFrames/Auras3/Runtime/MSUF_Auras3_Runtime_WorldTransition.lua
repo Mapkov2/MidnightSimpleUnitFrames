@@ -14,8 +14,10 @@ local IsLiveGroupAuraFrame = dependencies.Identity.IsLiveGroupAuraFrame
 local ContainerOwnsHelpfulAuras = dependencies.Identity.ContainerOwnsHelpfulAuras
 local SyncCuratedBigDefensiveContainer = dependencies.Presence.SyncCuratedBigDefensiveContainer
 local ApplyLane, RecreateGroupSlots
--- Retail 12.1.5+ resets native slot and group frame assignments during UpdateAllAuras.
-local nativeRefreshRebindsDurations = MSUF.Client.IsRetail and (MSUF.Client.Interface or 0) >= 120105
+-- Retail 12.1.5+ and WoW Forever ship the same ManagedAuraContainer, which
+-- resets native slot and group frame assignments during UpdateAllAuras.
+local nativeRefreshRebindsDurations = MSUF.Client.IsForever == true
+    or (MSUF.Client.IsRetail and (MSUF.Client.Interface or 0) >= 120105)
 function WorldTransition.RefreshUnit(unit, containers, recreateHelpfulAuras, skipLiveGroup, seedGroupAssist)
     local any, spellRecreates, helpfulRecreates = false, nil, nil
     for container in pairs(containers) do

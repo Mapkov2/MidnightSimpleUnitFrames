@@ -44,6 +44,12 @@ local function InCombat()
     return type(InCombatLockdown) == "function" and InCombatLockdown() == true
 end
 
+local function AurasAreSecret()
+    local secrets = C_Secrets
+    local fn = secrets and secrets.ShouldAurasBeSecret
+    return fn ~= nil and fn() == true
+end
+
 -- NOTE: Inbound AuraContainer/AuraButton methods (SetEnabled, SetUnit,
 -- AddAuraGroup/AddAuraSlot, SetIcon, ...)
 -- are secure delegates. Call them directly from our code. Wrapping them does
@@ -469,6 +475,7 @@ return {
     BindLaneHost = BindLaneHost,
     OutlineIconLane = OutlineIconLane,
     ApplyAuraTooltipStyle = ApplyAuraTooltipStyle,
+    AurasAreSecret = AurasAreSecret,
     AuraRuntimeCombatBlocked = AuraRuntimeCombatBlocked,
     BORDER_SENSOR_DETAIL = BORDER_SENSOR_DETAIL,
     C_Timer = C_Timer,

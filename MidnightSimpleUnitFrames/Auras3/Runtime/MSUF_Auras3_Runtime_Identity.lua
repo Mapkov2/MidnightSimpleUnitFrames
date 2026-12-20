@@ -357,8 +357,11 @@ Identity.SetUnitAuraIdentityOwnerReady = function(container, canAssist, ready)
     -- take this path; creation keeps enabling inside RegisterNativeContainer.
     -- A target/focus that is out of view or phased keeps its owners off
     -- whatever the polarity (Presence.UnitAuraOwnerPresent).
-    if container._msufA3NativeRegistered == true and type(container.SetEnabled) == "function" then
-        container:SetEnabled(polarityVisible == true and Presence.UnitAuraOwnerPresent(container))
+    if container._msufA3NativeRegistered == true and container.SetEnabled then
+        local wantEnabled = polarityVisible == true and Presence.UnitAuraOwnerPresent(container)
+        if not container.IsEnabled or container:IsEnabled() ~= wantEnabled then
+            container:SetEnabled(wantEnabled)
+        end
     end
     if container._msufA3SpellIndicatorRoot == true then
         any = SpellIndicatorsRuntime.ApplyUnitIdentityGate(

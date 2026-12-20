@@ -934,7 +934,8 @@ local function SetLaneMouseSuppressed(container, suppressed)
 end
 
 local RUNTIME_MOUSE_ROOTS = { "Buffs", "Debuffs", "Externals",
-    "DispelSensor", "DispelSensorNeutral", "DispelSensorHostile", "GroupAuraFlow" }
+    "DispelSensor", "DispelSensorNeutral", "DispelSensorHostile",
+    "UnitAuraNeutral", "UnitAuraAssist", "UnitAuraHostile", "GroupAuraFlow" }
 local function SetRuntimeAuraMouse(element, suppressed)
     local restored = true
     for i = 1, #RUNTIME_MOUSE_ROOTS do

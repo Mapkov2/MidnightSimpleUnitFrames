@@ -174,9 +174,78 @@ local function CompileUnitLane(unit, laneLayout, layout, filtersRoot, kind, cand
     return FinalizeLane(lane)
 end
 
-local function CompileGroupLane(unit, source, kind, groupKind, portraitShape, shared, sharedSignatures)
+-- Normalize the immutable group settings once per source, scope and revision.
+-- Keep unit filters, appearance overrides and the mutable lane table out of this cache.
+local function CompileGroupLaneLayout(source, spec, kind)
+    local size = ClampNumber(source[spec.sizeKey] or source.iconSize, spec.defaultSize, 1, 256)
+    local spacing = ClampNumber(source[spec.spacingKey] or source.spacing, 1, 0, 64)
+    local perRow = ClampNumber(source[spec.perRowKey] or source.perRow, spec.defaultPerRow, 1, 40)
+    local maxCount = ClampNumber(source[spec.maxKey], spec.defaultMax, 0, 80)
+    local enabled = source.enabled ~= false and source[spec.showKey] == true and maxCount > 0
+    local debuffTypeBorderMode = kind == "debuff" and ReadGroupDebuffTypeBorderMode(source) or "OFF"
+    local rawStrata = source[spec.strataKey]
+    if issecretvalue(rawStrata) == true then rawStrata = nil end
+    if rawStrata == nil then rawStrata = source.strata end
+    return {
+        enabled = enabled == true,
+        nativeFilter = NormalizeNativeFilterString(source[spec.filterKey], spec.filter),
+        max = maxCount, size = size, spacing = spacing, perRow = perRow,
+        iconZoom = ClampNumber(source[spec.iconZoomKey] or source.iconZoom, 100, 100, 200),
+        x = Round(ClampNumber(source[spec.xKey], 0, -4096, 4096)),
+        y = Round(ClampNumber(source[spec.yKey], 0, -4096, 4096)),
+        anchor = ReadAnchor(source, nil, spec.anchorKey, spec.defaultAnchor),
+        layer = Round(ClampNumber(source[spec.layerKey], spec.defaultLayer, 0, 30)),
+        strata = NormalizeFrameStrata(rawStrata, "AUTO"),
+        alpha = Clamp01(source[spec.alphaKey], 1),
+        sortMethod = NormalizeAuraSortMethod(source[spec.sortMethodKey]),
+        durationBarHeight = ClampNumber(source[spec.durationBarHeightKey] or source.durationBarHeight, DEFAULT_SHARED.durationBarHeight, 1, 16),
+        durationBarDisplay = NormalizeDurationBarDisplay(source[spec.durationBarDisplayKey] or source.durationBarDisplay, DEFAULT_SHARED.durationBarDisplay),
+        durationBarPosition = NormalizeDurationBarPosition(
+            source[spec.durationBarPositionKey] or source.durationBarPosition, DEFAULT_SHARED.durationBarPosition),
+        durationBarDirection = NormalizeDurationBarDirection(
+            source[spec.durationBarDirectionKey] or source.durationBarDirection, DEFAULT_SHARED.durationBarDirection),
+        showAuraBorder = debuffTypeBorderMode ~= "OFF",
+        showAuraSymbol = debuffTypeBorderMode == "SYMBOL",
+        cooldownSize = ClampNumber(source[spec.cooldownSizeKey] or source.cooldownSize, DEFAULT_SHARED.cooldownTextSize, 6, 40),
+        cooldownAnchor = ReadAnchor(source, nil, spec.cooldownAnchorKey, "CENTER"),
+        cooldownX = ClampNumber(source[spec.cooldownXKey] or source.cooldownX, 0, -2000, 2000),
+        cooldownY = ClampNumber(source[spec.cooldownYKey] or source.cooldownY, 0, -2000, 2000),
+        cooldownDecimalSeconds = ClampNumber(source[spec.cooldownDecimalKey] or source.cooldownDecimalSeconds, DEFAULT_SHARED.cooldownDecimalSeconds, 0, 30),
+        stackAnchor = ReadAnchor(source, nil, spec.stackAnchorKey, "BOTTOMRIGHT"),
+        stackSize = ClampNumber(source[spec.stackSizeKey] or source.stackSize, DEFAULT_SHARED.stackTextSize, 6, 40),
+        stackX = ClampNumber(source[spec.stackXKey] or source.stackX, 0, -2000, 2000),
+        stackY = ClampNumber(source[spec.stackYKey] or source.stackY, 0, -2000, 2000),
+    }
+end
+
+-- A cached layout never becomes a live lane. Copy only its normalized scalar
+-- settings, leaving filters, geometry and per-button state private to this unit.
+local function NewGroupLane(source, spec, kind, layouts)
+    if not layouts then return CompileGroupLaneLayout(source, spec, kind) end
+    local layout = layouts[kind]
+    if not layout then
+        layout = CompileGroupLaneLayout(source, spec, kind)
+        layouts[kind] = layout
+    end
+    return {
+        enabled = layout.enabled, nativeFilter = layout.nativeFilter,
+        max = layout.max, size = layout.size, spacing = layout.spacing, perRow = layout.perRow,
+        x = layout.x, y = layout.y, iconZoom = layout.iconZoom,
+        anchor = layout.anchor, layer = layout.layer, strata = layout.strata, alpha = layout.alpha,
+        sortMethod = layout.sortMethod,
+        durationBarHeight = layout.durationBarHeight, durationBarDisplay = layout.durationBarDisplay,
+        durationBarPosition = layout.durationBarPosition, durationBarDirection = layout.durationBarDirection,
+        showAuraBorder = layout.showAuraBorder, showAuraSymbol = layout.showAuraSymbol,
+        cooldownSize = layout.cooldownSize, cooldownAnchor = layout.cooldownAnchor,
+        cooldownX = layout.cooldownX, cooldownY = layout.cooldownY, cooldownDecimalSeconds = layout.cooldownDecimalSeconds,
+        stackAnchor = layout.stackAnchor, stackSize = layout.stackSize, stackX = layout.stackX, stackY = layout.stackY,
+    }
+end
+
+local function CompileGroupLane(unit, source, kind, portraitShape, shared, inputs)
     local spec = GROUP_LANE_SPECS[kind]
     if not (spec and type(source) == "table") then return nil end
+    local lane = NewGroupLane(source, spec, kind, inputs and inputs.layouts)
     local candidateFilters, candidateFilterSignature
     if spec.includeHashKey then
         candidateFilters, candidateFilterSignature = CandidateFiltersFromIncludeAndExcludeSpellIDs(
@@ -195,26 +264,15 @@ local function CompileGroupLane(unit, source, kind, groupKind, portraitShape, sh
     candidateFilters, candidateFilterSignature = AddFalseCandidateFilter(
         candidateFilters, candidateFilterSignature, "hideOnPartyFrames",
         spec.blizzardHiddenKey and source[spec.blizzardHiddenKey] == true)
-    local size = ClampNumber(source[spec.sizeKey] or source.iconSize, spec.defaultSize, 1, 256)
     -- Externals have their own Appearance (following Buffs until set).
     local sharedLane = kind == "debuff" and "debuff" or kind == "external" and "externals" or "buff"
     local iconShapeSource = Shape.SharedValue(shared, sharedLane)
     local iconShape, requestedIconShape = Shape.Resolve(iconShapeSource, portraitShape)
-    local spacing = ClampNumber(source[spec.spacingKey] or source.spacing, 1, 0, 64)
-    local perRow = ClampNumber(source[spec.perRowKey] or source.perRow, spec.defaultPerRow, 1, 40)
-    local maxCount = ClampNumber(source[spec.maxKey], spec.defaultMax, 0, 80)
-    local enabled = source.enabled ~= false and source[spec.showKey] == true and maxCount > 0
-    local growthX, growthY, xSign, ySign, verticalGrowth = GroupGrowthParts(source[spec.growthXKey], source[spec.growthYKey])
-    local cols, rows = GridShape(maxCount, perRow, verticalGrowth)
-    local debuffTypeBorderMode = kind == "debuff" and ReadGroupDebuffTypeBorderMode(source) or "OFF"
     local cooldownSwipeReverse = source[spec.swipeReverseKey]
     if cooldownSwipeReverse == nil then cooldownSwipeReverse = source.cooldownSwipeReverse end
     local showTooltip = source[spec.tooltipKey]
     if showTooltip == nil then showTooltip = source.showTooltip end
-    local rawStrata = source[spec.strataKey]
-    if issecretvalue(rawStrata) == true then rawStrata = nil end
-    if rawStrata == nil then rawStrata = source.strata end
-    local nativeFilter = NormalizeNativeFilterString(source[spec.filterKey], spec.filter)
+    local nativeFilter = lane.nativeFilter
     -- Compile exact-ID identity access once: HELPFUL assistable, HARMFUL hostile.
     -- Exclude-only group debuffs stay neutral under Blizzard's 12.1 limitation.
     local hasIncludeIDs = candidateFilters and candidateFilters.includeSpellIDs ~= nil
@@ -244,63 +302,32 @@ local function CompileGroupLane(unit, source, kind, groupKind, portraitShape, sh
         and type(UnitIsPlayerControlledOrGroupMember) ~= "function" then
         identityCandidateMode = "assist"
     end
-    local lane = MSUF.AuraConfig.StampLaneGeometry({
-        kind = kind,
-        appearanceKind = sharedLane,
-        rootKey = spec.rootKey,
-        unit = unit,
-        enabled = enabled == true,
-        nativeFilter = nativeFilter,
-        candidateFilters = candidateFilters,
-        candidateFilterSignature = candidateFilterSignature,
-        identityCandidateMode = identityCandidateMode,
-        groupAccessGate = identityCandidateMode ~= nil,
-        max = Round(maxCount),
-        size = size,
-        iconZoom = ClampNumber(source[spec.iconZoomKey] or source.iconZoom, 100, 100, 200),
-        width = math_max(1, cols * size + math_max(cols - 1, 0) * spacing),
-        height = math_max(1, rows * size + math_max(rows - 1, 0) * spacing),
-        x = Round(ClampNumber(source[spec.xKey], 0, -4096, 4096)),
-        y = Round(ClampNumber(source[spec.yKey], 0, -4096, 4096)),
-        anchor = ReadAnchor(source, nil, spec.anchorKey, spec.defaultAnchor),
-        layer = Round(ClampNumber(source[spec.layerKey], spec.defaultLayer, 0, 30)),
-        strata = NormalizeFrameStrata(rawStrata, "AUTO"),
-        alpha = Clamp01(source[spec.alphaKey], 1),
-        showCooldownText = source[spec.showTextKey] ~= false,
-        showCooldownSwipe = source[spec.swipeKey] ~= false,
-        cooldownSwipeReverse = cooldownSwipeReverse == true,
-        sortMethod = NormalizeAuraSortMethod(source[spec.sortMethodKey]),
-        sortReverse = source[spec.sortReverseKey] == true,
-        showDurationBar = source[spec.showDurationBarKey] == true or source.showDurationBar == true,
-        durationBarHeight = ClampNumber(source[spec.durationBarHeightKey] or source.durationBarHeight, DEFAULT_SHARED.durationBarHeight, 1, 16),
-        durationBarDisplay = NormalizeDurationBarDisplay(source[spec.durationBarDisplayKey] or source.durationBarDisplay, DEFAULT_SHARED.durationBarDisplay),
-        durationBarPosition = NormalizeDurationBarPosition(
-            source[spec.durationBarPositionKey] or source.durationBarPosition, DEFAULT_SHARED.durationBarPosition),
-        durationBarDirection = NormalizeDurationBarDirection(
-            source[spec.durationBarDirectionKey] or source.durationBarDirection, DEFAULT_SHARED.durationBarDirection),
-        showStacks = source[spec.showStackKey] ~= false,
-        showTooltip = showTooltip ~= false,
-        showAuraBorder = debuffTypeBorderMode ~= "OFF",
-        showAuraSymbol = debuffTypeBorderMode == "SYMBOL",
-        cooldownSize = ClampNumber(source[spec.cooldownSizeKey] or source.cooldownSize, DEFAULT_SHARED.cooldownTextSize, 6, 40),
-        cooldownAnchor = ReadAnchor(source, nil, spec.cooldownAnchorKey, "CENTER"),
-        cooldownX = ClampNumber(source[spec.cooldownXKey] or source.cooldownX, 0, -2000, 2000),
-        cooldownY = ClampNumber(source[spec.cooldownYKey] or source.cooldownY, 0, -2000, 2000),
-        cooldownDecimalSeconds = ClampNumber(source[spec.cooldownDecimalKey] or source.cooldownDecimalSeconds, DEFAULT_SHARED.cooldownDecimalSeconds, 0, 30),
-        stackAnchor = ReadAnchor(source, nil, spec.stackAnchorKey, "BOTTOMRIGHT"),
-        stackSize = ClampNumber(source[spec.stackSizeKey] or source.stackSize, DEFAULT_SHARED.stackTextSize, 6, 40),
-        stackX = ClampNumber(source[spec.stackXKey] or source.stackX, 0, -2000, 2000),
-        stackY = ClampNumber(source[spec.stackYKey] or source.stackY, 0, -2000, 2000),
-    },
-        iconShape, requestedIconShape, spacing, size + spacing, Round(perRow), cols, rows,
+    local growthX, growthY, xSign, ySign, verticalGrowth = GroupGrowthParts(source[spec.growthXKey], source[spec.growthYKey])
+    local cols, rows = GridShape(lane.max, lane.perRow, verticalGrowth)
+    local size, spacing = lane.size, lane.spacing
+    MSUF.AuraConfig.StampLaneGeometry(lane, iconShape, requestedIconShape, spacing, size + spacing, Round(lane.perRow), cols, rows,
         growthX, growthY, xSign, ySign, verticalGrowth == true, ButtonAnchor(xSign, ySign))
+    lane.kind, lane.rootKey, lane.unit = kind, spec.rootKey, unit
+    lane.max = Round(lane.max)
+    lane.width = math_max(1, cols * size + math_max(cols - 1, 0) * spacing)
+    lane.height = math_max(1, rows * size + math_max(rows - 1, 0) * spacing)
+    lane.appearanceKind = sharedLane
+    lane.candidateFilters, lane.candidateFilterSignature = candidateFilters, candidateFilterSignature
+    lane.identityCandidateMode, lane.groupAccessGate = identityCandidateMode, identityCandidateMode ~= nil
+    lane.showCooldownText = source[spec.showTextKey] ~= false
+    lane.showCooldownSwipe = source[spec.swipeKey] ~= false
+    lane.cooldownSwipeReverse = cooldownSwipeReverse == true
+    lane.sortReverse = source[spec.sortReverseKey] == true
+    lane.showDurationBar = source[spec.showDurationBarKey] == true or source.showDurationBar == true
+    lane.showStacks = source[spec.showStackKey] ~= false
+    lane.showTooltip = showTooltip ~= false
     if kind == "buff" or kind == "debuff" then
         lane.showDurationBar = lane.showDurationBar and lane.durationBarDisplay == "OVERLAY"
         if source[spec.showAuraBarsKey] == true then
             MSUF.AuraConfig.ApplyAuraBarGeometry(lane, source[spec.auraBarFillKey], true, source[spec.auraBarStyleKey])
         end
     end
-    return FinalizeLane(lane, sharedLane, sharedSignatures)
+    return FinalizeLane(lane, sharedLane, inputs and inputs.signatures)
 end
 
 return {

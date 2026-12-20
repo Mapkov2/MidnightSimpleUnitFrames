@@ -68,13 +68,18 @@ local SyncContainerGeometry = dependencies.ButtonVisuals.SyncContainerGeometry
 local GridPixel = dependencies.ButtonVisuals.GridPixel
 local GridMetrics = dependencies.ButtonVisuals.GridMetrics
 local SyncPixelFlow = dependencies.ButtonVisuals.SyncPixelFlow
+local AurasAreSecret = dependencies.Platform.AurasAreSecret
 local InCombat = dependencies.Platform.InCombat
+local CombatBlocked = MSUF.Util.InCombat
 local AuraRuntimeCombatBlocked = dependencies.Platform.AuraRuntimeCombatBlocked
+local IsSecret = MSUF.Util.IsSecret
 local pixelFlowOwners = setmetatable({}, { __mode = "k" })
 local SyncFrameStrata = dependencies.Platform.SyncFrameStrata
 local ValidateNativeAuraContainerContract = dependencies.NativeContract.ValidateNativeAuraContainerContract
 
 local ConfigureContainer, SyncDispelSensorGeometry
+local observedBatchSize
+local deferBatchBlocked = false
 
 -- Every builder ends here: register the finished owner, or hide it when the
 -- registry refuses it.
@@ -87,38 +92,165 @@ local function NativeAuraRuntimeReady()
 end
 
 local function PublishNativeContainer(container)
+    container:Show()
     if not RegisterNativeContainer(container) then
         if container.Hide then container:Hide() end
         return nil
     end
-    container:Show()
     A3.nativeAuraRuntimeError = nil
     return container
 end
 
-local function BuildManagedAuraGroupOptions(container, lane)
+-- Thanks to R41z0r (Enhance QoL) for the unused-button skip idea — our Auras are now faster.
+-- Blizzard's CustomAuraContainer pre-builds FrameCreationBatchSize (10) buttons
+-- per AddAuraGroup and acquires them LIFO (table.remove from availableFrames).
+-- While auras are plain and out of combat, collect the batch inside
+-- initializeFrame and style only the last `max` buttons after AddAuraGroup
+-- returns. In secret/combat state, or when a pool later grows a second batch,
+-- buttons seal immediately so initializeFrame styles eagerly.
+local function IsAuraButtonAccessible(button)
+    if not button then return false end
+    if button.IsForbidden and button:IsForbidden() == true then return false end
+    if button.CanBeAccessedInContext then
+        local accessible = button:CanBeAccessedInContext()
+        if IsSecret(accessible) or accessible ~= true then return false end
+    end
+    return true
+end
+
+local function IsCombatLocked()
+    return InCombat() or CombatBlocked() == true
+end
+
+local function PrepareStyledGroupButton(container, button, lane, slotIndex, priorityIndex, bracketDisplay)
+    if priorityIndex then container[priorityIndex] = button end
+    -- 12.2+ exposes SuspendAuraDisplay/ResumeAuraDisplay so multi-setter setup
+    -- outside initializeFrame collapses into one display update per button.
+    -- Never resume inside initializeFrame: Blizzard already suspended the
+    -- button there and resumes it itself after ApplyAccessRestrictions.
+    local suspend = bracketDisplay and button.SuspendAuraDisplay
+    local resume = bracketDisplay and button.ResumeAuraDisplay
+    local didSuspend = false
+    if suspend and resume and not (button.IsAuraDisplaySuspended and button:IsAuraDisplaySuspended() == true) then
+        suspend(button)
+        didSuspend = true
+    end
+    PrepareAuraButton(button, lane, slotIndex)
+    -- A mixed owner stays at alpha 1 so fixed slots retain their own opacity
+    -- and group range can gate the owner. Carry flow opacity on its buttons
+    -- instead of multiplying every sibling AuraSlot.
+    if container._msufA3GroupSlotsRoot == true then button:SetAlpha(lane.alpha or 1) end
+    if didSuspend then resume(button) end
+end
+
+local function CanDeferGroupBatch(maxCount)
+    if deferBatchBlocked or IsCombatLocked() or AurasAreSecret() then return false end
+    local limit = observedBatchSize or 10
+    return maxCount ~= nil and maxCount > 0 and maxCount < limit
+end
+
+local function IsDeferBatchBlocked()
+    return deferBatchBlocked == true
+end
+
+local function RegisterManagedAuraGroup(container, groupKey, filterString, lane, maxCount, candidateFilters, state, priorityIndex)
     lane = CaptureNativeInputs(A3, container, lane)
-    local nextIndex = 0
     local sortMethod, sortDirection = AuraSortEnums(lane)
-    local _, candidateFilters = EffectiveLaneFilters(lane)
-    return {
-        maxFrameCount = lane.max,
+    local defer = CanDeferGroupBatch(maxCount)
+    local batch = defer and {} or nil
+    local deferring = defer
+    local nextIndex = 0
+    local options = {
+        maxFrameCount = maxCount,
         candidateFilters = candidateFilters,
         sortMethod = sortMethod,
         sortDirection = sortDirection,
         initializeFrame = function(button)
-            nextIndex = nextIndex + 1
             button._msufA3ManagedAuraButton = true
             button._msufA3ParentFrame = container._msufA3ParentFrame
-            -- No MSUF-side button bookkeeping: 12.1 exposes
-            -- GetAuraGroupFrame/GetAuraGroupFrameCount for enumeration.
-            PrepareAuraButton(button, lane, nextIndex)
-            -- A mixed owner stays at alpha 1 so fixed slots retain their own
-            -- opacity and group range can gate the owner. Carry flow opacity on
-            -- its buttons instead of multiplying every sibling AuraSlot.
-            if container._msufA3GroupSlotsRoot == true then button:SetAlpha(lane.alpha or 1) end
+            if deferring then
+                batch[#batch + 1] = button
+                -- Keep skipped reserve buttons click-through before Blizzard
+                -- applies access restrictions so they never swallow clicks.
+                if button.SetMouseClickEnabled then button:SetMouseClickEnabled(false) end
+                return
+            end
+            nextIndex = nextIndex + 1
+            PrepareStyledGroupButton(container, button, lane, priorityIndex or nextIndex, priorityIndex, false)
         end,
     }
+
+    container:AddAuraGroup(groupKey, filterString, options)
+    deferring = false
+    if not batch then return true end
+
+    local count = #batch
+    if count == 0 then return true end
+    nextIndex = count
+    if count > 1 then observedBatchSize = count end
+    local want = math_min(maxCount, count)
+    local firstStyled = count - want + 1
+    -- LIFO acquisition pops batch[count] first (logical index 1) down to
+    -- batch[firstStyled] (logical index want).
+    for i = count, firstStyled, -1 do
+        local button = batch[i]
+        if not IsAuraButtonAccessible(button) then
+            deferBatchBlocked = true
+            return false
+        end
+        PrepareStyledGroupButton(container, button, lane, priorityIndex or (count - i + 1), priorityIndex, true)
+    end
+    if state and firstStyled > 1 then
+        state._msufA3BatchButtons = batch
+        state._msufA3BatchLane = lane
+        state._msufA3BatchStyledFrom = firstStyled
+    end
+    return true
+end
+
+local function CanResizeAuraGroup(container, state, nextMax)
+    state = state or container
+    if not state or state._msufA3MaxFrameCount == nextMax then return true end
+    local batch = state._msufA3BatchButtons
+    local styledFrom = state._msufA3BatchStyledFrom
+    if not (batch and styledFrom and styledFrom > 1) then return true end
+    local count = #batch
+    local targetFrom = math_max(1, count - (nextMax or count) + 1)
+    if targetFrom >= styledFrom then return true end
+    if IsCombatLocked() or AurasAreSecret() then return false end
+    for i = styledFrom - 1, targetFrom, -1 do
+        if not IsAuraButtonAccessible(batch[i]) then return false end
+    end
+    return true
+end
+
+local function EnsureAuraGroupMaxFrameCount(container, state, groupKey, nextMax)
+    state = state or container
+    if state._msufA3MaxFrameCount == nextMax then return true end
+    local batch = state._msufA3BatchButtons
+    local styledFrom = state._msufA3BatchStyledFrom
+    if batch and styledFrom and styledFrom > 1 then
+        local count = #batch
+        local targetFrom = math_max(1, count - (nextMax or count) + 1)
+        if targetFrom < styledFrom then
+            if IsCombatLocked() or AurasAreSecret() then return false end
+            local lane = state._msufA3BatchLane
+            for i = styledFrom - 1, targetFrom, -1 do
+                local button = batch[i]
+                if not IsAuraButtonAccessible(button) then return false end
+                PrepareStyledGroupButton(container, button, lane, count - i + 1, nil, true)
+                state._msufA3BatchStyledFrom = i
+            end
+            if state._msufA3BatchStyledFrom <= 1 then
+                state._msufA3BatchButtons = nil
+                state._msufA3BatchLane = nil
+                state._msufA3BatchStyledFrom = nil
+            end
+        end
+    end
+    container:SetAuraGroupMaxFrameCount(groupKey, nextMax)
+    state._msufA3MaxFrameCount = nextMax
+    return true
 end
 
 local function ManagedAuraGroupLayoutOptions(lane, index, pixel)
@@ -202,23 +334,6 @@ local function PriorityAuraGroupKey(lane, index)
     return ManagedAuraKey(lane) .. "_priority_" .. tostring(index)
 end
 
-local function BuildManagedPriorityAuraGroupOptions(container, lane, index, spellID)
-    lane = CaptureNativeInputs(A3, container, lane)
-    local sortMethod, sortDirection = AuraSortEnums(lane)
-    return {
-        maxFrameCount = 1,
-        candidateFilters = PriorityAuraCandidateFilters(container, lane, spellID),
-        sortMethod = sortMethod,
-        sortDirection = sortDirection,
-        initializeFrame = function(button)
-            button._msufA3ManagedAuraButton = true
-            button._msufA3ParentFrame = container._msufA3ParentFrame
-            container[index] = button
-            PrepareAuraButton(button, lane, index)
-        end,
-    }
-end
-
 local function ManagedPriorityAuraGroupLayoutOptions(lane, index, pixel)
     local width, height, spacing = GridMetrics(lane, pixel, DEFAULT_SHARED)
     return {
@@ -261,8 +376,11 @@ local function CreateManagedPriorityNativeLane(container, lane, parentFrame)
     for i = 1, groupCount do
         local groupKey = PriorityAuraGroupKey(lane, i)
         container._msufA3PriorityGroupKeys[i] = groupKey
-        container:AddAuraGroup(groupKey, lane.nativeFilter,
-            BuildManagedPriorityAuraGroupOptions(container, lane, i, priority[i]))
+        if not RegisterManagedAuraGroup(container, groupKey, lane.nativeFilter, lane, 1,
+            PriorityAuraCandidateFilters(container, lane, priority[i]), nil, i) then
+            if container.Hide then container:Hide() end
+            return nil
+        end
     end
     ApplyPriorityFlowGeometry(container, lane)
     container._msufA3FilterString = lane.nativeFilter
@@ -316,8 +434,12 @@ local function CreateManagedNativeLane(container, lane, parentFrame)
     container.createdButtons = lane.max or 0
     ConfigureNativeAuraContainer(container, lane.unit)
 
-    local nativeFilter, _, candidateFilterSignature = EffectiveLaneFilters(lane)
-    container:AddAuraGroup(container._msufA3ManagedGroupKey, nativeFilter, BuildManagedAuraGroupOptions(container, lane))
+    local nativeFilter, candidateFilters, candidateFilterSignature = EffectiveLaneFilters(lane)
+    if not RegisterManagedAuraGroup(container, container._msufA3ManagedGroupKey, nativeFilter, lane, lane.max,
+        candidateFilters, container) then
+        if container.Hide then container:Hide() end
+        return nil
+    end
     container._msufA3FilterString = nativeFilter
     container._msufA3CandidateFilterSignature = candidateFilterSignature
     container._msufA3SortSignature = AuraSortSignature(lane)
@@ -512,11 +634,8 @@ local function UpdateGroupFlowLane(container, lane, state)
     state = state or container
     if not (container and lane and state._msufA3ManagedGroupKey) then return false end
     local groupKey = state._msufA3ManagedGroupKey
+    if not EnsureAuraGroupMaxFrameCount(container, state, groupKey, lane.max) then return false end
     UpdateAuraGroupEffectiveFilters(container, lane, state)
-    if state._msufA3MaxFrameCount ~= lane.max then
-        container:SetAuraGroupMaxFrameCount(groupKey, lane.max)
-        state._msufA3MaxFrameCount = lane.max
-    end
     local sortSignature = AuraSortSignature(lane)
     if state._msufA3SortSignature ~= sortSignature then
         local sortMethod, sortDirection = AuraSortEnums(lane)
@@ -772,9 +891,11 @@ local function SyncGroupSlotsGeometry(container, groupSlots, parentFrame, forceG
 end
 
 local function AddManagedFlowGroup(container, lane, state, index)
-    local nativeFilter, _, candidateFilterSignature = EffectiveLaneFilters(lane)
+    local nativeFilter, candidateFilters, candidateFilterSignature = EffectiveLaneFilters(lane)
     local key = ManagedAuraKey(lane)
-    container:AddAuraGroup(key, nativeFilter, BuildManagedAuraGroupOptions(container, lane))
+    if not RegisterManagedAuraGroup(container, key, nativeFilter, lane, lane.max, candidateFilters, state) then
+        return false
+    end
     state._msufA3ManagedGroupKey = key
     state._msufA3FilterString = nativeFilter
     state._msufA3MaxFrameCount = lane.max
@@ -826,6 +947,17 @@ function Containers.RefreshFlowPixels()
             end
         end
     end
+end
+
+local function AbortGroupSlotsBuild(container, parentFrame)
+    if container._msufA3SpellIndicatorRoot == true then
+        SpellIndicatorsRuntime.ReleaseContainerEffects(container, parentFrame)
+    end
+    if container.Hide then container:Hide() end
+    if container._msufA3LayoutHost and container._msufA3LayoutHost.Hide then
+        container._msufA3LayoutHost:Hide()
+    end
+    return nil
 end
 
 local function CreateManagedGroupSlots(container, groupSlots, parentFrame)
@@ -882,16 +1014,14 @@ local function CreateManagedGroupSlots(container, groupSlots, parentFrame)
         container._msufA3ManagedAuraGroups = true
         local trailing = groupSlots.trailingFlowLane
         if not AddManagedFlowGroup(container, flowLane, container, trailing and 1 or nil) then
-            if container.Hide then container:Hide() end
-            return nil
+            return AbortGroupSlotsBuild(container, parentFrame)
         end
         buttonIndex = buttonIndex + (flowLane.max or 0)
         if trailing then
             local state = {}
             container._msufA3TrailingFlowGroup = state
             if not AddManagedFlowGroup(container, trailing, state, 2) then
-                if container.Hide then container:Hide() end
-                return nil
+                return AbortGroupSlotsBuild(container, parentFrame)
             end
             AttachItemEnchantments(container, flowLane, 0)
             buttonIndex = buttonIndex + trailing.max
@@ -932,10 +1062,16 @@ local function CreateNativeGroupSlots(root, groupSlots, parentFrame)
     -- SecureGroupHeader births one container with each party/raid child. Adopt
     -- it once for the fixed-slot owner; structural replacements deliberately
     -- fall back to a fresh container because AuraSlot definitions are immutable.
+    local wasBlocked = deferBatchBlocked
     local container = groupSlots.rootKey == "GroupSlots" and HeaderGroupSlotsContainer(root, parentFrame)
         or CreateNativeAuraContainer(root)
     if not container then return nil end
-    return CreateManagedGroupSlots(container, groupSlots, parentFrame)
+    local built = CreateManagedGroupSlots(container, groupSlots, parentFrame)
+    if not built and not wasBlocked and deferBatchBlocked then
+        local retry = CreateNativeAuraContainer(root)
+        if retry then return CreateManagedGroupSlots(retry, groupSlots, parentFrame) end
+    end
+    return built
 end
 
 -- World transitions are the only path that deliberately distrusts cached
@@ -1005,6 +1141,7 @@ end
 
 local exports = {
     ApplyManagedAuraGroupLayout = ApplyManagedAuraGroupLayout,
+    CanResizeAuraGroup = CanResizeAuraGroup,
     CreateManagedNativeLane = CreateManagedNativeLane,
     CreateManagedNativeSlotLane = CreateManagedNativeSlotLane,
     CreateManagedPriorityNativeLane = CreateManagedPriorityNativeLane,
@@ -1012,6 +1149,8 @@ local exports = {
     CreateNativeDispelSensor = CreateNativeDispelSensor,
     CreateNativeDispelSensorRoot = CreateNativeDispelSensorRoot,
     CreateNativeGroupSlots = CreateNativeGroupSlots,
+    EnsureAuraGroupMaxFrameCount = EnsureAuraGroupMaxFrameCount,
+    IsDeferBatchBlocked = IsDeferBatchBlocked,
     ManagedAuraKey = ManagedAuraKey,
     RememberGroupOwner = RememberGroupOwner,
     SyncDispelSensorGeometry = SyncDispelSensorGeometry,

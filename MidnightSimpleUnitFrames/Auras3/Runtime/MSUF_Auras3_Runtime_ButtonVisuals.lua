@@ -89,6 +89,7 @@ local SyncFrameStrata = dependencies.Platform.SyncFrameStrata
 local ValidateNativeAuraButtonContract = dependencies.NativeContract.ValidateNativeAuraButtonContract
 
 local _durationTextOptions = { zeroDurationText = "", expiredText = "" }
+local _durationTextBindingOptions = {}
 local _durationBarOptions = {}
 local _applicationCountOptions = {}
 local _auraSymbolOptions = { showWhenHarmful = true, showWhenHelpful = false }
@@ -203,6 +204,12 @@ local function ApplyDurationBarColor(bar, lane) return PaintDurationBarColor(A3,
 -- most one flowing AuraGroup. Live group frames are the only exception: their
 -- identity-dependent helpful displays must fail closed while UnitCanAssist is
 -- false, while ordinary token-only Buffs/Debuffs must remain visible. Keep
+local function UsesPortraitHolderSurface(button, lane, index)
+    if not (lane and lane.portraitOverlay == true) then return false end
+    local slotIndex = index or (button and button._msufA3LaneIndex)
+    return slotIndex == 1 and ((lane.max or 1) <= 1 or lane.customPriority == true)
+end
+
 local function EnsureAuraTextOverlay(button, lane)
     if not button then return nil end
     local visualOwner = button._msufA3SpellIndicatorVisualHost or button
@@ -219,8 +226,9 @@ local function EnsureAuraTextOverlay(button, lane)
     -- secret aspects). For portrait mode the child frame is nevertheless
     -- levelled against the final portrait holder, so a later portrait frame
     -- level cannot strand text/swipe underneath its border. Retain the proven
-    -- full-holder surface for the first portrait icon; appended icons use
-    -- button-local surfaces so their swipes/text cannot overlap each other.
+    -- full-holder surface only when slot 1 cannot slide to another flow slot
+    -- (single-icon or priority slot 1); multi-icon flowing portraits stay
+    -- button-local so recycled buttons cannot overlap or clip after churn.
     local anchor = visualOwner
     local level = visualOwner.GetFrameLevel and (visualOwner:GetFrameLevel() or 0) or 0
     if lane and lane.portraitOverlay == true then
@@ -229,7 +237,7 @@ local function EnsureAuraTextOverlay(button, lane)
         if holder and holder.GetFrameLevel then
             level = math_max(level, holder:GetFrameLevel() or 0)
         end
-        if button._msufA3LaneIndex == 1 then anchor = holder or button end
+        if UsesPortraitHolderSurface(button, lane) then anchor = holder or button end
     end
     overlay:ClearAllPoints()
     overlay:SetAllPoints(anchor)
@@ -248,7 +256,7 @@ function ButtonVisuals.AuraCooldownAnchorAndLevel(button, lane)
         if holder and holder.GetFrameLevel then
             level = math_max(level, holder:GetFrameLevel() or 0)
         end
-        if button and button._msufA3LaneIndex == 1 then anchor = holder or button end
+        if UsesPortraitHolderSurface(button, lane) then anchor = holder or button end
     end
     return anchor, level + (FrameLayers.AURA_COOLDOWN_LEVEL_OFFSET or 4)
 end
@@ -473,13 +481,13 @@ end
 -- later secret-backed assignment never needs another hierarchy mutation.
 -- Returns barOnly, spellIndicatorBar and the icon texture the shape stage
 -- masks (the pre-existing button.Icon, possibly nil, when bar-only).
-function PrepareStage.PrepareIcon(button, lane, index, visualOwner)
+function PrepareStage.PrepareIcon(button, lane, index, visualOwner, fresh)
     local spellIndicatorBar = lane.kind == "spellIndicator" and lane.visual == "bar"
     local barOnly = spellIndicatorBar
         or (lane.showDurationBar == true and lane.durationBarDisplay == "BAR_ONLY")
     local icon = button.Icon
     if barOnly then
-        button:ClearIcon()
+        if not fresh then button:ClearIcon() end
         if icon then
             icon:SetAlpha(0)
             icon:Hide()
@@ -500,9 +508,11 @@ function PrepareStage.PrepareIcon(button, lane, index, visualOwner)
         icon:SetAlpha(1)
         icon:Show()
         button:SetIcon(icon)
-        -- Preserve the original portrait mask on icon 1. Reusing that
-        -- screen-space mask on appended icons would clip them to the portrait.
-        if lane.portraitOverlay == true and index == 1 then
+        -- Preserve the original portrait mask only on fixed slot 1 (single-icon
+        -- or priority slot 1). Multi-icon flowing portrait buttons recycle by
+        -- auraInstanceID, so a screen-space portrait mask would clip them when
+        -- they move to a later flow slot.
+        if UsesPortraitHolderSurface(button, lane, index) then
             local holder = button._msufA3ParentFrame
             if holder then
                 local overlays = holder._msufMaskOverlayIcons
@@ -530,34 +540,32 @@ end
 -- Use CooldownFrameTemplate for the actual swipe art, then immediately opt
 -- out of countdown numbers, bling, and edge drawing. Created once per button
 -- and reused.
-function PrepareStage.PrepareCooldownSwipe(button, lane, visualOwner, barOnly)
+function PrepareStage.PrepareCooldownSwipe(button, lane, visualOwner, barOnly, fresh)
     if lane.showCooldownSwipe == true and not barOnly then
         local cooldownAnchor, cooldownLevel = ButtonVisuals.AuraCooldownAnchorAndLevel(button, lane)
         local cooldown = button._msufA3Cooldown
         if not cooldown then
             local cd = PixelLayoutRegion(CreateFrame("Cooldown", nil, visualOwner, "CooldownFrameTemplate"))
-            if type(cd.SetDrawSwipe) == "function" then cd:SetDrawSwipe(true) end
-            if type(cd.SetSwipeColor) == "function" then cd:SetSwipeColor(0, 0, 0, 0.58) end
-            if type(cd.SetHideCountdownNumbers) == "function" then cd:SetHideCountdownNumbers(true) end
-            if type(cd.SetDrawBling) == "function" then cd:SetDrawBling(false) end
-            if type(cd.SetDrawEdge) == "function" then cd:SetDrawEdge(false) end
+            if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(true) end
+            if cd.SetDrawBling then cd:SetDrawBling(false) end
+            if cd.SetDrawEdge then cd:SetDrawEdge(false) end
             button._msufA3Cooldown = cd
             cooldown = cd
         end
         if cooldown then
             cooldown:ClearAllPoints()
             cooldown:SetAllPoints(cooldownAnchor or button)
-            if type(cooldown.SetDrawSwipe) == "function" then cooldown:SetDrawSwipe(true) end
-            if type(cooldown.SetSwipeColor) == "function" then cooldown:SetSwipeColor(0, 0, 0, 0.58) end
-            if type(cooldown.SetReverse) == "function" then cooldown:SetReverse(lane.cooldownSwipeReverse == true) end
-            if type(cooldown.SetFrameLevel) == "function" then
+            if cooldown.SetDrawSwipe then cooldown:SetDrawSwipe(true) end
+            if cooldown.SetSwipeColor then cooldown:SetSwipeColor(0, 0, 0, 0.58) end
+            if cooldown.SetReverse then cooldown:SetReverse(lane.cooldownSwipeReverse == true) end
+            if cooldown.SetFrameLevel then
                 cooldown:SetFrameLevel(cooldownLevel)
             end
             cooldown:Show()
             button:SetDurationCooldown(cooldown)
         end
     else
-        button:ClearDurationCooldown()
+        if not fresh then button:ClearDurationCooldown() end
         if button._msufA3Cooldown then button._msufA3Cooldown:Hide() end
     end
 end
@@ -572,7 +580,7 @@ function PrepareStage.ApplyIconShape(button, lane, visualOwner, barOnly, icon)
     return iconShape
 end
 
-function PrepareStage.PrepareDurationBar(button, lane, visualOwner, spellIndicatorBar, sample)
+function PrepareStage.PrepareDurationBar(button, lane, visualOwner, spellIndicatorBar, sample, fresh)
     local fillTexture
     if lane.showDurationBar == true then
         local bar = button._msufA3DurationBar
@@ -621,17 +629,33 @@ function PrepareStage.PrepareDurationBar(button, lane, visualOwner, spellIndicat
         bar:Show()
         button:SetDurationBar(bar, ResolveDurationBarOptions(lane))
     else
-        button:ClearDurationBar()
+        if not fresh then button:ClearDurationBar() end
         if button._msufA3DurationBar then button._msufA3DurationBar:Hide() end
     end
     return fillTexture
 end
 
+-- Only allocate a child overlay Frame when a child Frame sits above visualOwner
+-- (cooldown swipe, duration bar, aura bar, pandemic host, Spell Indicator glow,
+-- or portrait holder). Otherwise FontStrings at OVERLAY 6-7 draw directly on
+-- visualOwner above every icon, border, skin, gloss, dispel and stealable art.
+local function NeedsTextOverlay(lane, barOnly)
+    return (lane.showCooldownSwipe == true and not barOnly)
+        or lane.showDurationBar == true
+        or lane.auraBarFill ~= nil
+        or lane.portraitOverlay == true
+        or (lane.visual == "icon" and lane.iconEffect == "glow")
+        or (lane.pandemicEnabled == true and lane.pandemicVisualEnabled ~= false)
+end
+
 -- Cooldown text and stack text share one overlay above the swipe; it exists
--- only while at least one text element is on.
-function PrepareStage.ResolveTextOverlay(button, lane)
+-- only while at least one text element is on and a child frame requires it.
+function PrepareStage.ResolveTextOverlay(button, lane, visualOwner, barOnly)
     if lane.showCooldownText == true or lane.showStacks == true or lane.auraBarFill then
-        return EnsureAuraTextOverlay(button, lane) or button
+        if button._msufA3TextOverlay or NeedsTextOverlay(lane, barOnly) then
+            return EnsureAuraTextOverlay(button, lane) or visualOwner or button
+        end
+        return visualOwner or button
     end
     return nil
 end
@@ -667,9 +691,10 @@ function PrepareStage.PrepareAuraBarName(button, lane, overlay)
     end
 end
 
-function PrepareStage.PrepareCooldownText(button, lane, textOverlay)
+function PrepareStage.PrepareCooldownText(button, lane, textOverlay, fresh)
     if lane.showCooldownText == true then
         local duration = button.Text or button.DurationText
+        local reused = duration ~= nil
         if not duration then
             duration = PixelLayoutRegion(textOverlay:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
             button.Text = duration
@@ -681,49 +706,51 @@ function PrepareStage.PrepareCooldownText(button, lane, textOverlay)
             duration:Hide()
             duration = PixelLayoutRegion(textOverlay:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
             button.Text = duration
+            reused = false
         end
-        duration:Hide()
+        if reused then duration:Hide() end
         ApplyFont(duration, lane.cooldownSize, lane)
-        if type(duration.SetDrawLayer) == "function" then
+        if duration.SetDrawLayer then
             duration:SetDrawLayer("OVERLAY", FrameLayers.AURA_COOLDOWN_TEXT_DRAW_SUBLEVEL or 7)
         end
         PlaceCooldownText(duration, textOverlay, lane)
         duration:Show()
-        -- Hand Blizzard a C-side formatter plus a duration-text binding
-        -- template so the text renders from the secret duration object with no
-        -- addon cost. Long durations promote to hours/days on Blizzard's own
-        -- curve, and the binding's blank zero/expired fallbacks keep recycled
-        -- pool buttons from showing the previous aura's stale countdown on
-        -- permanent auras (flasks, food, raid buffs).
-        -- PTR 7 duration-text options: the formatter rides `textFormatter` and
-        -- the template rides `binding`; the pre-PTR7 scalar keys stay set too
-        -- so a client on the older contract reads the same style. Smooth
-        -- C-side color curves stay OUT until DurationTextBindingColorOptions
+        -- Hand Blizzard a DurationTextBinding template when available (carries
+        -- formatter, zero/expired fallbacks and updateInterval in one option so
+        -- Blizzard does not run a redundant second SetFormatter); keep the
+        -- textFormatter/formatter fallback only when no binding API exists.
+        -- Smooth C-side color curves stay OUT until DurationTextBindingColorOptions
         -- is source-verified: no pcall probing in initializeFrame, ever.
         local style = BuildAuraDurationStyle(lane)
-        if style then
+        if style and style.binding then
+            -- The DurationTextBinding template already carries formatter,
+            -- zero/expired text and updateInterval; passing only `binding`
+            -- avoids Blizzard's redundant second SetFormatter call per button.
+            _durationTextBindingOptions.binding = style.binding
+            button:SetDurationText(duration, _durationTextBindingOptions)
+            _durationTextBindingOptions.binding = nil
+        elseif style then
             _durationTextOptions.textFormatter = style.formatter
             _durationTextOptions.formatter = style.formatter
-            _durationTextOptions.binding = style.binding
             _durationTextOptions.updateInterval = style.updateInterval
             button:SetDurationText(duration, _durationTextOptions)
             _durationTextOptions.textFormatter = nil
             _durationTextOptions.formatter = nil
-            _durationTextOptions.binding = nil
             _durationTextOptions.updateInterval = nil
         else
             button:SetDurationText(duration, _durationTextOptions)
         end
     else
-        button:ClearDurationText()
+        if not fresh then button:ClearDurationText() end
         local duration = button.Text or button.DurationText
         if duration then duration:Hide() end
     end
 end
 
-function PrepareStage.PrepareStackText(button, lane, textOverlay)
+function PrepareStage.PrepareStackText(button, lane, textOverlay, fresh)
     if lane.showStacks == true then
         local count = button._msufA3ApplicationCount or button.Count or button.ApplicationCount
+        local reused = count ~= nil
         if not count then
             count = PixelLayoutRegion(textOverlay:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
             button._msufA3ApplicationCount = count
@@ -732,25 +759,26 @@ function PrepareStage.PrepareStackText(button, lane, textOverlay)
             count:Hide()
             count = PixelLayoutRegion(textOverlay:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
             button._msufA3ApplicationCount = count
+            reused = false
         end
         button.Count = count
-        count:Hide()
+        if reused then count:Hide() end
         ApplyFont(count, lane.stackSize, lane)
-        if type(count.SetDrawLayer) == "function" then
+        if count.SetDrawLayer then
             count:SetDrawLayer("OVERLAY", FrameLayers.AURA_STACK_DRAW_SUBLEVEL or 6)
         end
         PlaceStackText(count, textOverlay, lane)
         count:Show()
         button:SetApplicationCount(count, _applicationCountOptions)
     else
-        button:ClearApplicationCount()
+        if not fresh then button:ClearApplicationCount() end
         local count = button._msufA3ApplicationCount or button.Count or button.ApplicationCount
         if count then count:Hide() end
     end
 end
 
 -- Returns whether a dispel-type border was bound; the aura symbol needs one.
-function PrepareStage.PrepareAuraBorder(button, lane, visualOwner, barOnly, iconShape)
+function PrepareStage.PrepareAuraBorder(button, lane, visualOwner, barOnly, iconShape, fresh)
     local auraBorderBound = false
     if lane.showAuraBorder == true and not barOnly then
         local border = button._msufA3AuraBorder or button.AuraBorder or button.Border
@@ -764,11 +792,11 @@ function PrepareStage.PrepareAuraBorder(button, lane, visualOwner, barOnly, icon
             if border.SetTexCoord then border:SetTexCoord(0, 1, 0, 1) end
         end
         button._msufA3AuraBorder = border
-        button:ClearDispelTypeTextures()
+        if not fresh then button:ClearDispelTypeTextures() end
         button:AddDispelTypeTexture(border, GetAuraBorderOptions(lane.showAuraSymbol, shapedDispel ~= nil, lane._msufA3NativeVisualInputs))
         auraBorderBound = true
     else
-        button:ClearDispelTypeTextures()
+        if not fresh then button:ClearDispelTypeTextures() end
         if button._msufA3AuraBorder and button._msufA3AuraBorder.Hide then button._msufA3AuraBorder:Hide() end
     end
     return auraBorderBound
@@ -798,7 +826,7 @@ function PrepareStage.PrepareStealableMarker(button, lane, visualOwner, barOnly)
     end
 end
 
-function PrepareStage.PrepareAuraSymbol(button, lane, visualOwner, barOnly, auraBorderBound)
+function PrepareStage.PrepareAuraSymbol(button, lane, visualOwner, barOnly, auraBorderBound, fresh)
     if lane.showAuraSymbol == true and auraBorderBound == true and not barOnly then
         local symbol = button._msufA3AuraSymbol or button.AuraSymbol or button.Symbol
         if not symbol then
@@ -813,7 +841,7 @@ function PrepareStage.PrepareAuraSymbol(button, lane, visualOwner, barOnly, aura
         ApplyFont(symbol, math_min(lane.stackSize or DEFAULT_SHARED.stackTextSize, 14), lane)
         button:SetDispelTypeText(symbol, _auraSymbolOptions)
     else
-        button:ClearDispelTypeText()
+        if not fresh then button:ClearDispelTypeText() end
         if button._msufA3AuraSymbol and button._msufA3AuraSymbol.Hide then button._msufA3AuraSymbol:Hide() end
     end
 end
@@ -893,28 +921,30 @@ function PrepareStage.BindAppearanceAnimation(button, lane, barOnly)
 end
 
 local function PrepareAuraButton(button, lane, index)
+    local fresh = button._msufA3Prepared ~= true
     lane._msufA3NativeVisualInputs = lane._msufA3NativeVisualInputs or A3.GetNativeVisualInputs()
     PixelLayoutRegion(button)
     PrepareStage.BindLaneIdentity(button, lane, index)
     local visualOwner = PrepareStage.ResolveVisualOwner(button, lane)
-    local barOnly, spellIndicatorBar, icon = PrepareStage.PrepareIcon(button, lane, index, visualOwner)
-    PrepareStage.PrepareCooldownSwipe(button, lane, visualOwner, barOnly)
+    local barOnly, spellIndicatorBar, icon = PrepareStage.PrepareIcon(button, lane, index, visualOwner, fresh)
+    PrepareStage.PrepareCooldownSwipe(button, lane, visualOwner, barOnly, fresh)
     local iconShape = PrepareStage.ApplyIconShape(button, lane, visualOwner, barOnly, icon)
-    local fillTexture = PrepareStage.PrepareDurationBar(button, lane, visualOwner, spellIndicatorBar)
-    local textOverlay = PrepareStage.ResolveTextOverlay(button, lane)
+    local fillTexture = PrepareStage.PrepareDurationBar(button, lane, visualOwner, spellIndicatorBar, nil, fresh)
+    local textOverlay = PrepareStage.ResolveTextOverlay(button, lane, visualOwner, barOnly)
     if lane.auraBarFill then
         PrepareStage.PrepareAuraBarIcon(button, lane, textOverlay)
         PrepareStage.PrepareAuraBarName(button, lane, textOverlay)
     end
-    PrepareStage.PrepareCooldownText(button, lane, textOverlay)
-    PrepareStage.PrepareStackText(button, lane, textOverlay)
-    local auraBorderBound = PrepareStage.PrepareAuraBorder(button, lane, visualOwner, barOnly, iconShape)
+    PrepareStage.PrepareCooldownText(button, lane, textOverlay, fresh)
+    PrepareStage.PrepareStackText(button, lane, textOverlay, fresh)
+    local auraBorderBound = PrepareStage.PrepareAuraBorder(button, lane, visualOwner, barOnly, iconShape, fresh)
     if lane.auraBarFill then A3.MockAuraPainter.BindAuraBarTints(button, button._msufA3DurationBar, lane, fillTexture) end
     PrepareStage.PrepareStealableMarker(button, lane, visualOwner, barOnly)
-    PrepareStage.PrepareAuraSymbol(button, lane, visualOwner, barOnly, auraBorderBound)
+    PrepareStage.PrepareAuraSymbol(button, lane, visualOwner, barOnly, auraBorderBound, fresh)
     PrepareStage.ApplyIconStyle(lane, visualOwner, barOnly, iconShape)
     PrepareStage.BindPandemicAndTooltip(button, lane)
     PrepareStage.BindAppearanceAnimation(button, lane, barOnly)
+    button._msufA3Prepared = true
     button._msufA3LaneLayoutSignature = lane._msufA3LayoutSignature
 end
 
@@ -927,7 +957,7 @@ function ButtonVisuals.PaintSample(button, lane, index, sample)
     local shape = PrepareStage.ApplyIconShape(button, lane, visualOwner, barOnly, icon)
     sample.shape = shape
     PrepareStage.PrepareDurationBar(button, lane, visualOwner, spellBar, sample)
-    local overlay = PrepareStage.ResolveTextOverlay(button, lane)
+    local overlay = PrepareStage.ResolveTextOverlay(button, lane, visualOwner, barOnly)
     PrepareStage.PrepareAuraBarIcon(button, lane, overlay)
     PrepareStage.PrepareAuraBarName(button, lane, overlay)
     PrepareStage.PrepareCooldownText(button, lane, overlay)

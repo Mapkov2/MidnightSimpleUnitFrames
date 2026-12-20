@@ -34,8 +34,21 @@ local EFFECT_ROOT_KEYS = {
     "LaneEffects", "LaneEffectsAssist", "LaneEffectsHostile",
     "TargetDotEffects", "TargetDotEffectsAssist", "TargetDotEffectsHostile",
 }
-local UNIT_OWNER_KEYS = { "DispelSensor", "DispelSensorNeutral", "DispelSensorHostile", "GroupAuraFlow" }
+local UNIT_OWNER_KEYS = {
+    "DispelSensor", "DispelSensorNeutral", "DispelSensorHostile",
+    "UnitAuraNeutral", "UnitAuraAssist", "UnitAuraHostile", "GroupAuraFlow",
+}
 local GROUP_OWNER_KEYS = { "GroupSlots", "GroupAuraAssist", "GroupAuraHostile", "GroupAuraFlow" }
+
+-- Blizzard attaches UNIT_FLAGS + UNIT_FACTION full-reparse listeners to the
+-- entire AuraContainer whenever ANY group or slot carries includeSpellIDs or
+-- excludeSpellIDs (Blizzard_AuraContainerUtil.AppendCandidateFilterUnitEvents).
+local function LaneUsesExactSpellIDs(lane)
+    if not lane then return false end
+    if lane._msufA3BigDefensiveCandidateFilters then return true end
+    local cf = lane.candidateFilters
+    return cf ~= nil and (cf.includeSpellIDs ~= nil or cf.excludeSpellIDs ~= nil)
+end
 
 -- One native owner per identity polarity: the container is the alpha sink of
 -- the Unit identity gate, so assist-gated cleanse visuals and the ungated
@@ -138,6 +151,7 @@ local function BuildGroupAuraOwner(cfg, assistMode, includeFixed, rootKey, spell
         spellRoot = SpellIndicatorsRuntime.RootConfig(cfg)
     end
     local slotLanes, flowLane, ownedLaneKeys, signatureParts
+    local keepPureTokens = assistMode == nil and sensorRoot ~= nil and not spellRoot
     local lanes = cfg.lanes
     local joinedBuff, joinedDebuff = MSUF.AuraConfig.CombinedAuraBarLanes(lanes)
     local order = A3._normalAuraLaneOrder
@@ -146,15 +160,18 @@ local function BuildGroupAuraOwner(cfg, assistMode, includeFixed, rootKey, spell
         local laneAssistMode = cfg.groupAssistGate == true and lane and lane.groupAccessGate == true
             and lane.identityCandidateMode or nil
         if UsesSeparateOwner(lane, joinedBuff, joinedDebuff) and laneAssistMode == assistMode then
-            if lane.max == 1 then
-                slotLanes = slotLanes or {}
-                slotLanes[#slotLanes + 1] = lane
-                ownedLaneKeys = ownedLaneKeys or {}
-                ownedLaneKeys[lane.rootKey] = true
-            elseif not flowLane then
-                flowLane = lane
-                ownedLaneKeys = ownedLaneKeys or {}
-                ownedLaneKeys[lane.rootKey] = true
+            local exactIDs = LaneUsesExactSpellIDs(lane)
+            if not (keepPureTokens and exactIDs) then
+                if lane.max == 1 then
+                    slotLanes = slotLanes or {}
+                    slotLanes[#slotLanes + 1] = lane
+                    ownedLaneKeys = ownedLaneKeys or {}
+                    ownedLaneKeys[lane.rootKey] = true
+                elseif not flowLane then
+                    flowLane = lane
+                    ownedLaneKeys = ownedLaneKeys or {}
+                    ownedLaneKeys[lane.rootKey] = true
+                end
             end
         end
     end
@@ -235,37 +252,82 @@ end
 
 OwnerConfig.GetGroupSlotsRootConfig = GetGroupSlotsRootConfig
 
--- Unit sensors already need a native owner. Share its cache with compatible
--- normal lanes, preserving the historical sensor root and each visual's layer.
--- Special lanes retain their own alias, portrait, priority or enchant lifecycle.
-local function AttachUnitLanes(cfg, sensorRoot)
-    if not sensorRoot then return nil end
-    local flow, slots, owned
-    local parts = { sensorRoot._msufA3StructuralSignature }
+local function IsShareableUnitLane(lane, joinedBuff, joinedDebuff, identityMode)
+    return UsesSeparateOwner(lane, joinedBuff, joinedDebuff)
+        and lane.identityCandidateMode == identityMode
+        and lane.portraitOverlay ~= true and lane.customPriority ~= true
+        and lane.weaponEnchants ~= true and not lane.pandemicFrameEffect
+        and lane.kind ~= "petHoTs"
+end
+
+local function PackUnitAuraOwner(rootKey, unit, sensorRoot, identityMode, flow, slots)
+    local owned, parts = {}, {}
+    if sensorRoot then
+        parts[1] = sensorRoot._msufA3StructuralSignature
+    else
+        parts[1] = "unitAura:" .. tostring(identityMode or "neutral")
+    end
+    if flow then
+        owned[flow.rootKey] = true
+        parts[#parts + 1] = flow.rootKey .. ":" .. flow._msufA3StructuralSignature .. "\030" .. tostring(flow.alpha)
+    end
+    for i = 1, slots and #slots or 0 do
+        local lane = slots[i]
+        owned[lane.rootKey] = true
+        parts[#parts + 1] = lane.rootKey .. ":" .. lane._msufA3StructuralSignature .. "\030" .. tostring(lane.alpha)
+    end
+    return {
+        kind = "unitAuraOwner", rootKey = rootKey, unit = unit, enabled = true,
+        sensorRoot = sensorRoot, flowLane = flow, slotLanes = slots,
+        identityCandidateMode = identityMode, ownedLaneKeys = owned,
+        _msufA3StructuralSignature = table_concat(parts, "\028"),
+    }
+end
+
+-- Share one native AuraContainer across compatible UnitFrame lanes of the same
+-- polarity and exact-ID class. With a sensor root, preserve its historical key
+-- and attach only pure-token lanes (keeping sensors free of UNIT_FLAGS churn).
+-- Without a sensor (or for exact-ID lanes left unowned by a pure sensor),
+-- consolidate whenever at least one max==1 slot shares with a flow lane or
+-- sibling max==1 slot (cutting redundant UNIT_AURA + PrivateAura listeners).
+local function BuildUnitAuraOwner(cfg, sensorRoot, identityMode, fallbackKey, exactOnly)
     local lanes = cfg.lanes
     local joinedBuff, joinedDebuff = MSUF.AuraConfig.CombinedAuraBarLanes(lanes)
+    local pureFlow, pureSlots, exactFlow, exactSlots
     for i = 1, #A3._normalAuraLaneOrder do
         local lane = lanes and lanes[A3._normalAuraLaneOrder[i]]
-        if UsesSeparateOwner(lane, joinedBuff, joinedDebuff) and lane.identityCandidateMode == sensorRoot.identityCandidateMode
-            and lane.portraitOverlay ~= true and lane.customPriority ~= true
-            and lane.weaponEnchants ~= true and not lane.sourceSpellIDs
-            and (lane.max == 1 or not flow) then
+        if IsShareableUnitLane(lane, joinedBuff, joinedDebuff, identityMode) then
+            local exact = LaneUsesExactSpellIDs(lane)
             if lane.max == 1 then
-                slots = slots or {}
-                slots[#slots + 1] = lane
+                if exact then
+                    exactSlots = exactSlots or {}
+                    exactSlots[#exactSlots + 1] = lane
+                else
+                    pureSlots = pureSlots or {}
+                    pureSlots[#pureSlots + 1] = lane
+                end
+            elseif exact then
+                if not exactFlow then exactFlow = lane end
             else
-                flow = lane
+                if not pureFlow then pureFlow = lane end
             end
-            owned = owned or {}
-            owned[lane.rootKey] = true
-            parts[#parts + 1] = lane.rootKey .. ":" .. lane._msufA3StructuralSignature .. "\030" .. tostring(lane.alpha)
         end
     end
-    if not owned then return sensorRoot end
-    return { kind = "unitAuraOwner", rootKey = sensorRoot.rootKey, unit = sensorRoot.unit,
-        enabled = true, sensorRoot = sensorRoot, flowLane = flow, slotLanes = slots,
-        identityCandidateMode = sensorRoot.identityCandidateMode, ownedLaneKeys = owned,
-        _msufA3StructuralSignature = table_concat(parts, "\028") }
+    if sensorRoot then
+        if not pureFlow and not pureSlots then return sensorRoot end
+        return PackUnitAuraOwner(sensorRoot.rootKey, sensorRoot.unit, sensorRoot, identityMode, pureFlow, pureSlots)
+    end
+    if not exactOnly then
+        local pureCount = (pureFlow and 1 or 0) + (pureSlots and #pureSlots or 0)
+        if pureSlots and pureCount >= 2 then
+            return PackUnitAuraOwner(fallbackKey, (pureFlow or pureSlots[1]).unit, nil, identityMode, pureFlow, pureSlots)
+        end
+    end
+    local exactCount = (exactFlow and 1 or 0) + (exactSlots and #exactSlots or 0)
+    if exactSlots and exactCount >= 2 then
+        return PackUnitAuraOwner(fallbackKey, (exactFlow or exactSlots[1]).unit, nil, identityMode, exactFlow, exactSlots)
+    end
+    return nil
 end
 
 -- Apply, refresh and reuse validation consume the same cold owner plan. This
@@ -285,9 +347,15 @@ local function GetNativeOwnerPlan(cfg)
             if tertiary then owners[tertiary.rootKey] = tertiary end
         end
     else
-        owners.DispelSensor = AttachUnitLanes(cfg, GetDispelSensorRootConfig(cfg))
-        owners.DispelSensorNeutral = AttachUnitLanes(cfg, GetUnitDispelSensorRootConfig(cfg))
-        owners.DispelSensorHostile = AttachUnitLanes(cfg, GetUnitDispelSensorRootConfig(cfg, "hostile"))
+        local assistSensor = GetDispelSensorRootConfig(cfg)
+        local neutralSensor = GetUnitDispelSensorRootConfig(cfg)
+        local hostileSensor = GetUnitDispelSensorRootConfig(cfg, "hostile")
+        owners.DispelSensor = assistSensor and BuildUnitAuraOwner(cfg, assistSensor, "assist") or nil
+        owners.DispelSensorNeutral = neutralSensor and BuildUnitAuraOwner(cfg, neutralSensor, nil) or nil
+        owners.DispelSensorHostile = hostileSensor and BuildUnitAuraOwner(cfg, hostileSensor, "hostile") or nil
+        owners.UnitAuraNeutral = BuildUnitAuraOwner(cfg, nil, nil, "UnitAuraNeutral", neutralSensor ~= nil)
+        owners.UnitAuraAssist = BuildUnitAuraOwner(cfg, nil, "assist", "UnitAuraAssist", assistSensor ~= nil)
+        owners.UnitAuraHostile = BuildUnitAuraOwner(cfg, nil, "hostile", "UnitAuraHostile", hostileSensor ~= nil)
     end
     for _, owner in pairs(owners) do
         for key in pairs(owner.ownedLaneKeys or {}) do plan.ownedLaneKeys[key] = true end

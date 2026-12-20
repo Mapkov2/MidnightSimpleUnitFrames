@@ -81,6 +81,7 @@ local AURA_CONTAINER_ADDON = dependencies.Platform.AURA_CONTAINER_ADDON
 local ApplyManagedAuraGroupLayout = dependencies.Containers.ApplyManagedAuraGroupLayout
 local AuraSortEnums = dependencies.Sort.AuraSortEnums
 local AuraSortSignature = dependencies.Sort.AuraSortSignature
+local CanResizeAuraGroup = dependencies.Containers.CanResizeAuraGroup
 local ConfigGen = dependencies.NativeContract.ConfigGen
 local ConfigureNativeAuraContainer = dependencies.NativeContract.ConfigureNativeAuraContainer
 local ConfigureStandaloneAuraDurationText = dependencies.DurationText.ConfigureStandaloneAuraDurationText
@@ -95,6 +96,8 @@ local CreateNativeGroupSlots = dependencies.Containers.CreateNativeGroupSlots
 local EFFECT_ROOT_FIELDS = dependencies.OwnerConfig.EFFECT_ROOT_FIELDS
 local EFFECT_ROOT_KEYS = dependencies.OwnerConfig.EFFECT_ROOT_KEYS
 local EffectiveLaneFilters = dependencies.ConfigValues.EffectiveLaneFilters
+local EnsureAuraGroupMaxFrameCount = dependencies.Containers.EnsureAuraGroupMaxFrameCount
+local IsDeferBatchBlocked = dependencies.Containers.IsDeferBatchBlocked
 local EnsureBlizzardAuraContainerLoaded = dependencies.Platform.EnsureBlizzardAuraContainerLoaded
 local EnsureRoot = dependencies.NativeContract.EnsureRoot
 local IsLiveGroupAuraFrame = dependencies.Identity.IsLiveGroupAuraFrame
@@ -216,20 +219,26 @@ NativeApply.CreateNativeLane = function(root, lane, parentFrame)
             host:SetFrameLevel(ManagedLaneFrameLevel(parentFrame, lane))
         end
     end
-    local container = CreateNativeAuraContainer(root, host)
-    if not container then
-        if host.Hide then host:Hide() end
-        return nil
+    local function BuildOnHost()
+        local container = CreateNativeAuraContainer(root, host)
+        if not container then return nil end
+        container._msufA3LayoutHost = host
+        container._msufA3HostParented = true
+        if UsesStandaloneAuraSlot(lane) then
+            return CreateManagedNativeSlotLane(container, lane, parentFrame)
+        end
+        if lane and lane.customPriority == true then
+            return CreateManagedPriorityNativeLane(container, lane, parentFrame)
+        end
+        return CreateManagedNativeLane(container, lane, parentFrame)
     end
-    container._msufA3LayoutHost = host
-    container._msufA3HostParented = true
-    if UsesStandaloneAuraSlot(lane) then
-        return CreateManagedNativeSlotLane(container, lane, parentFrame)
+    local wasBlocked = IsDeferBatchBlocked()
+    local built = BuildOnHost()
+    if not built and not wasBlocked and IsDeferBatchBlocked() then
+        built = BuildOnHost()
     end
-    if lane and lane.customPriority == true then
-        return CreateManagedPriorityNativeLane(container, lane, parentFrame)
-    end
-    return CreateManagedNativeLane(container, lane, parentFrame)
+    if not built and host.Hide then host:Hide() end
+    return built
 end
 
 NativeApply.HideLane = function(lane)
@@ -328,9 +337,12 @@ NativeApply.HideNormalLaneContainers = function(root, lanes, groupSlots)
     if not root then return end
     for i = 1, #NORMAL_LANE_ROOT_KEYS do
         local key = NORMAL_LANE_ROOT_KEYS[i]
-        local lane = NativeApply.NormalLaneForRootKey(lanes, key)
-        if GroupSlotsOwnsLane(groupSlots, lane) or not (lane and lane.enabled == true) then
-            RetireNativeLane(root, key, root[key])
+        local current = root[key]
+        if current then
+            local lane = NativeApply.NormalLaneForRootKey(lanes, key)
+            if not (lane and lane.enabled == true) or GroupSlotsOwnsLane(groupSlots, lane) then
+                RetireNativeLane(root, key, current)
+            end
         end
     end
 end
@@ -364,7 +376,10 @@ ApplyLane = function(root, lane, parentFrame, forceRecreate)
     local structuralSignature = LaneOwnerSignature(lane, parentFrame)
     local layoutSignature = lane._msufA3LayoutSignature or LaneLayoutSignature(lane)
     local current = ReviveNativeLane(root, key, root[key], structuralSignature, RetireNativeLane, parentFrame, forceRecreate)
-    if forceRecreate ~= true and current and current._msufA3StructuralSignature == structuralSignature then
+    local canReuse = forceRecreate ~= true and current and current._msufA3StructuralSignature == structuralSignature
+        and (current._msufA3StandaloneAuraSlot == true or current._msufA3PriorityAuraGroups == true
+            or CanResizeAuraGroup(current, current, lane.max))
+    if canReuse then
         NativeApply.RebindNativeContainerUnit(current, lane.unit)
         if current._msufA3ManagedAuraGroups == true and Containers.FlowPixelRefreshDue(current, current) then
             Containers.RefreshFlowOwner(current, lane)
@@ -376,28 +391,31 @@ ApplyLane = function(root, lane, parentFrame, forceRecreate)
         else
             local layoutChanged = current._msufA3LayoutSignature ~= layoutSignature
             UpdateAuraGroupEffectiveFilters(current, lane)
-            if current._msufA3MaxFrameCount ~= lane.max then
-                current:SetAuraGroupMaxFrameCount(current._msufA3ManagedGroupKey, lane.max)
-                current._msufA3MaxFrameCount = lane.max
+            if not EnsureAuraGroupMaxFrameCount(current, current, current._msufA3ManagedGroupKey, lane.max) then
+                canReuse = false
             end
-            local sortSignature = AuraSortSignature(lane)
-            if current._msufA3SortSignature ~= sortSignature then
-                local sortMethod, sortDirection = AuraSortEnums(lane)
-                current:SetAuraGroupSortMethod(current._msufA3ManagedGroupKey, sortMethod, sortDirection)
-                current._msufA3SortSignature = sortSignature
-            end
-            if layoutChanged then
-                ApplyManagedAuraGroupLayout(current, current._msufA3ManagedGroupKey, lane)
+            if canReuse then
+                local sortSignature = AuraSortSignature(lane)
+                if current._msufA3SortSignature ~= sortSignature then
+                    local sortMethod, sortDirection = AuraSortEnums(lane)
+                    current:SetAuraGroupSortMethod(current._msufA3ManagedGroupKey, sortMethod, sortDirection)
+                    current._msufA3SortSignature = sortSignature
+                end
+                if layoutChanged then
+                    ApplyManagedAuraGroupLayout(current, current._msufA3ManagedGroupKey, lane)
+                end
             end
         end
-        SyncContainerGeometry(current, lane, parentFrame)
-        current:Show()
-        if not RegisterNativeContainer(current) then return nil end
-        current._msufA3TrackingSignature = trackingSignature
-        current._msufA3StructuralSignature = structuralSignature
-        current._msufA3LayoutSignature = layoutSignature
-        if current._msufA3StandaloneAuraSlot == true then current._msufA3MaxFrameCount = 1 end
-        return current
+        if canReuse then
+            SyncContainerGeometry(current, lane, parentFrame)
+            current:Show()
+            if not RegisterNativeContainer(current) then return nil end
+            current._msufA3TrackingSignature = trackingSignature
+            current._msufA3StructuralSignature = structuralSignature
+            current._msufA3LayoutSignature = layoutSignature
+            if current._msufA3StandaloneAuraSlot == true then current._msufA3MaxFrameCount = 1 end
+            return current
+        end
     end
     local nativeFilter, _, candidateFilterSignature = EffectiveLaneFilters(lane)
     RetireNativeLane(root, key, current, parentFrame, forceRecreate == true)
@@ -474,7 +492,11 @@ local function ApplyGroupSlots(root, groupSlots, parentFrame, forceRecreate)
         root[rootKey] = current
         RestoreOutlineHosts(current, parentFrame)
     end
-    if forceRecreate ~= true and current and current._msufA3StructuralSignature == structuralSignature then
+    local canReuse = forceRecreate ~= true and current and current._msufA3StructuralSignature == structuralSignature
+        and (not groupSlots.flowLane or CanResizeAuraGroup(current, current, groupSlots.flowLane.max))
+        and (not groupSlots.trailingFlowLane
+            or CanResizeAuraGroup(current, current._msufA3TrailingFlowGroup, groupSlots.trailingFlowLane.max))
+    if canReuse then
         NativeApply.RebindNativeContainerUnit(current, groupSlots.unit)
         local spellRoot = groupSlots.spellIndicatorRoot
         if spellRoot then SpellIndicatorsRuntime.UpdateSlots(current, spellRoot) end
@@ -489,17 +511,22 @@ local function ApplyGroupSlots(root, groupSlots, parentFrame, forceRecreate)
         if groupSlots.flowLane and Containers.FlowPixelRefreshDue(current, current) then
             Containers.RefreshFlowOwner(current, groupSlots)
         end
-        if groupSlots.flowLane then UpdateGroupFlowLane(current, groupSlots.flowLane) end
-        if groupSlots.trailingFlowLane then
-            UpdateGroupFlowLane(current, groupSlots.trailingFlowLane, current._msufA3TrailingFlowGroup)
+        if groupSlots.flowLane and not UpdateGroupFlowLane(current, groupSlots.flowLane) then
+            canReuse = false
         end
-        SyncGroupSlotsGeometry(current, groupSlots, parentFrame)
-        if current._msufA3LayoutHost then current._msufA3LayoutHost:Show() end
-        current:Show()
-        if not RegisterNativeContainer(current) then return nil end
-        RememberGroupOwner(parentFrame, rootKey, current)
-        current._msufA3StructuralSignature = structuralSignature
-        return current
+        if canReuse and groupSlots.trailingFlowLane
+            and not UpdateGroupFlowLane(current, groupSlots.trailingFlowLane, current._msufA3TrailingFlowGroup) then
+            canReuse = false
+        end
+        if canReuse then
+            SyncGroupSlotsGeometry(current, groupSlots, parentFrame)
+            if current._msufA3LayoutHost then current._msufA3LayoutHost:Show() end
+            current:Show()
+            if not RegisterNativeContainer(current) then return nil end
+            RememberGroupOwner(parentFrame, rootKey, current)
+            current._msufA3StructuralSignature = structuralSignature
+            return current
+        end
     end
     RetireGroupSlots(root, rootKey, root[rootKey], parentFrame, forceRecreate == true)
     current = CreateNativeGroupSlots(root, groupSlots, parentFrame)
@@ -590,7 +617,8 @@ local MANAGED_ROOT_KEYS = {
     "Buffs", "TrackedBuffs", "Debuffs", "Externals", "CustomAuras1",
     "CustomAuras2", "CustomAuras3", "CustomAuras4", "DefensivePortrait", "TargetDotPortrait", "PetHoTs",
     "GroupSlots", "GroupAuraFlow", "GroupAuraAssist", "GroupAuraHostile", "DispelSensor",
-    "DispelSensorNeutral", "DispelSensorHostile", "DispelBorderSensor", "DispelOverlaySensor", "DispelCornerSensor",
+    "DispelSensorNeutral", "DispelSensorHostile", "UnitAuraNeutral", "UnitAuraAssist", "UnitAuraHostile",
+    "DispelBorderSensor", "DispelOverlaySensor", "DispelCornerSensor",
     "SpellIndicators", "SpellIndicatorsAssist", "SpellIndicatorsHostile", "LaneEffects", "LaneEffectsAssist",
     "LaneEffectsHostile", "TargetDotEffects", "TargetDotEffectsAssist", "TargetDotEffectsHostile",
 }
@@ -721,7 +749,9 @@ local function RootCanReuseContainersForConfig(root, cfg)
         local lane = NativeApply.NormalLaneForRootKey(lanes, key)
         local current = root[key]
         if lane and lane.enabled == true and not GroupSlotsOwnsLane(groupSlots, lane) then
-            if not (current and current._msufA3StructuralSignature == LaneOwnerSignature(lane, parent)) then
+            if not (current and current._msufA3StructuralSignature == LaneOwnerSignature(lane, parent)
+                and (current._msufA3StandaloneAuraSlot == true or current._msufA3PriorityAuraGroups == true
+                    or CanResizeAuraGroup(current, current, lane.max))) then
                 return false
             end
         elseif current and current.IsShown and current:IsShown() == true then
@@ -732,7 +762,10 @@ local function RootCanReuseContainersForConfig(root, cfg)
         local key = groupSlots.keys[i]
         local owner, current = groupSlots.owners[key], root[key]
         if owner then
-            if not (current and current._msufA3StructuralSignature == NativeOwnerSignature(owner, root._msufA3ParentFrame)) then
+            if not (current and current._msufA3StructuralSignature == NativeOwnerSignature(owner, root._msufA3ParentFrame)
+                and (not owner.flowLane or CanResizeAuraGroup(current, current, owner.flowLane.max))
+                and (not owner.trailingFlowLane
+                    or CanResizeAuraGroup(current, current._msufA3TrailingFlowGroup, owner.trailingFlowLane.max))) then
                 return false
             end
         elseif current and current.IsShown and current:IsShown() == true then
@@ -771,11 +804,11 @@ local function CreateClassPowerAuraSensor(parent, key, spellIDs, initializeFrame
         candidateFilters = { includeSpellIDs = spellIDs },
         initializeFrame = initializeFrame,
     })
+    container:Show()
     if not RegisterNativeContainer(container) then
         container:Hide()
         return nil
     end
-    container:Show()
     return container
 end
 

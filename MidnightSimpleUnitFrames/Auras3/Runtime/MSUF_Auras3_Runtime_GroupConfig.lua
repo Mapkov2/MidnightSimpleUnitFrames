@@ -105,15 +105,20 @@ local function CompileGroupSpellIndicatorStyle(spellSource, groupKind, portraitS
     }
 end
 
--- Group button inputs depend on the immutable source, shape, scope and visual
--- revision. Unit identity contributes only to tracking, never button setup.
-local function SharedGroupButtonSignatures(cache, source, kind, shape, gen, visual)
-    local record = cache.buttonSignatures
+-- A compiled base spec owns the layout and button signatures for this revision.
+-- The first token needs no template. Later tokens share normalized inputs, never a lane.
+local function SharedGroupLaneInputs(cache, source, kind, shape, gen, visual)
+    local record = cache.laneInputs
     if record and record.source == source and record.kind == kind and record.shape == shape
-        and record.gen == gen and record.visual == visual then return record.signatures end
-    local signatures = {}
-    cache.buttonSignatures = { source = source, kind = kind, shape = shape, gen = gen, visual = visual, signatures = signatures }
-    return signatures
+        and record.gen == gen and record.visual == visual then
+        -- Only a second token needs reusable layouts. A solo frame or preview
+        -- can use its freshly compiled tables directly, without retaining copies.
+        record.layouts = record.layouts or {}
+        return record
+    end
+    record = { source = source, kind = kind, shape = shape, gen = gen, visual = visual, signatures = {} }
+    cache.laneInputs = record
+    return record
 end
 
 -- hot path: kept whole (perf rule)
@@ -188,10 +193,10 @@ local function ResolveGroupFrameConfig(frame, unit)
     }
     local portraitShape = spec and spec.portrait and spec.portrait.shape
     sharedCache = sharedCache or {}
-    local buttonSignatures = SharedGroupButtonSignatures(sharedCache, source, groupKind, portraitShape, gen, visualGen)
+    local laneInputs = SharedGroupLaneInputs(sharedCache, source, groupKind, portraitShape, gen, visualGen)
     local _, sharedAuraStyle = EnsureDB()
     local buff = type(source) == "table"
-        and CompileGroupLane(unit, source, "buff", groupKind, portraitShape, sharedAuraStyle, buttonSignatures) or nil
+        and CompileGroupLane(unit, source, "buff", portraitShape, sharedAuraStyle, laneInputs) or nil
     local combinedSpellSource = BuildGroupSpellIndicatorSource(spellSource, cornerSource)
     local spellIndicatorRoot
     if combinedSpellSource and type(unit) == "string" and unit ~= "" then
@@ -202,9 +207,9 @@ local function ResolveGroupFrameConfig(frame, unit)
     cfg.spellIndicators = spellIndicatorRoot
     cfg.enabled = spellIndicatorRoot and spellIndicatorRoot.enabled == true or false
     if type(source) == "table" and type(unit) == "string" and unit ~= "" and source.enabled ~= false then
-        local trackedBuff = CompileGroupLane(unit, source, "trackedBuff", groupKind, portraitShape, sharedAuraStyle, buttonSignatures)
-        local debuff = CompileGroupLane(unit, source, "debuff", groupKind, portraitShape, sharedAuraStyle, buttonSignatures)
-        local external = CompileGroupLane(unit, source, "external", groupKind, portraitShape, sharedAuraStyle, buttonSignatures)
+        local trackedBuff = CompileGroupLane(unit, source, "trackedBuff", portraitShape, sharedAuraStyle, laneInputs)
+        local debuff = CompileGroupLane(unit, source, "debuff", portraitShape, sharedAuraStyle, laneInputs)
+        local external = CompileGroupLane(unit, source, "external", portraitShape, sharedAuraStyle, laneInputs)
         cfg.lanes.buff = buff
         cfg.lanes.trackedBuff = trackedBuff
         cfg.lanes.debuff = debuff
