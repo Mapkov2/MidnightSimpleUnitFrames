@@ -41,7 +41,7 @@ end
 --- element list with every other preview element. Clients without arena
 --- frames build none.
 function TrinketPreview.CreateHandle(box, makeHandle)
-    if not (M.SupportsFrameScope and M.SupportsFrameScope("arena")) then return nil end
+    if box._msuf2ReadOnlyPreview or not (M.SupportsFrameScope and M.SupportsFrameScope("arena")) then return nil end
     local defaults = MSUF.ArenaTrinkets.DEFAULTS
     box.handleArenaTrinket = makeHandle(box, "arenaTrinket", {
         x = "trinketOffsetX", y = "trinketOffsetY", defaultX = defaults.x, defaultY = defaults.y,

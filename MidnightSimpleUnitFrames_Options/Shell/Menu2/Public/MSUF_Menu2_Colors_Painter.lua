@@ -198,7 +198,9 @@ local function MakeUnitPreview(parent, ctx, width, unitKey, displayName)
             end
         end,
     }
-    local box = create(parent, panel, width, 132)
+    -- The player box owns the page's registered preview controls. Target
+    -- and cast samples only need their own scene, zoom and aura anchors.
+    local box = create(parent, panel, width, 132, unitKey == "target" and { readOnly = true } or nil)
     if not box then return nil end
     box:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
     box._msufPanel = panel
@@ -349,18 +351,19 @@ local function ResolveCategoryAnchors(unitBoxes, groupBox, categoryKey, result)
         return bar
     end
     local count, changed = 0, false
-    local function Add(anchor, sectionId, label, priority, ownerLabel, frame, suffix)
+    local function Add(anchor, sectionId, label, priority, ownerLabel, frame, suffix, textMode)
         if not anchor then return end
         count = count + 1
         local spec = result[count]
         if not spec then spec = {} result[count] = spec end
         priority = priority or 0
-        if spec.anchor ~= anchor or spec.sectionId ~= sectionId or spec.label ~= label
-            or spec.priority ~= priority or spec.ownerLabel ~= ownerLabel or spec.frame ~= frame or spec.suffix ~= suffix
-        then changed = true end
+        if spec.anchor == anchor and spec.sectionId == sectionId and spec.label == label and spec.priority == priority
+            and spec.ownerLabel == ownerLabel and spec.frame == frame and spec.suffix == suffix and spec.textMode == textMode
+        then return end
+        changed = true
         spec.anchor, spec.sectionId, spec.label = anchor, sectionId, label
         spec.priority, spec.ownerLabel = priority, ownerLabel
-        spec.frame, spec.suffix, spec.textMode = frame, suffix, nil
+        spec.frame, spec.suffix, spec.textMode = frame, suffix, textMode
     end
     local function Finish()
         if #result ~= count then changed = true end
@@ -372,8 +375,7 @@ local function ResolveCategoryAnchors(unitBoxes, groupBox, categoryKey, result)
         for i = 1, select("#", ...) do
             local anchor = mock and mock[(select(i, ...))]
             if anchor then
-                Add(anchor, "colors_font", label, priority, "Default font color")
-                result[count].textMode = mode
+                Add(anchor, "colors_font", label, priority, "Default font color", nil, nil, mode)
             end
         end
     end

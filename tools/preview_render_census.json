@@ -669,7 +669,7 @@
           185
         ]
       ],
-      "source_sha256": "9653f4c3512c4ae581187657c6857b6f63fc05a4aac82ffb16345d0bb26281e4",
+      "source_sha256": "00ebe7b546b626149a8dea22dcb8b6688fada88f8febfa0cf9383206d7962a8b",
       "adapter_exclusions": [
         {
           "name": "TrinketPreview.Paint",
@@ -679,7 +679,7 @@
         }
       ],
       "declaration_exclusions": [],
-      "review_note": "2026-12-06 legacy7del: deleted the unused UP.ARENA_TRINKET_FIELDS constant (old Reset section field list). TrinketPreview is untouched. 2026-12-07 PORT7 M4: path-only move from Pages/ to Preview/; the source is byte-identical (same source_sha256), no pixel change."
+      "review_note": "2026-12-06 legacy7del: deleted the unused UP.ARENA_TRINKET_FIELDS constant (old Reset section field list). TrinketPreview is untouched. 2026-12-07 PORT7 M4: path-only move from Pages/ to Preview/; the source is byte-identical (same source_sha256), no pixel change. 2026-12-20. Read-only color samples omit the editor handle. Arena keeps its interactive handle and the runtime still draws the trinket."
     },
     {
       "file": "Model/MSUF_Menu2_Model_Bars.lua",
@@ -875,7 +875,7 @@
           1115
         ]
       ],
-      "source_sha256": "bb4201301794daaab4cd55dec5935e28d9dae539da6568c9f93044278a526471",
+      "source_sha256": "61a0691d0c601fb7149588c032d3541cd365ce87fb817ea159a2f71478179443",
       "adapter_exclusions": [
         {
           "name": "PainterBuild.ResourcesStrip",
@@ -885,7 +885,7 @@
         }
       ],
       "declaration_exclusions": [],
-      "review_note": "2026-11-01: reviewed category/focus handling and shared runtime sample/layer delegation; historical render totals retained. 2026-12-02: Focus changes request the existing unit scene. Temporary apply suppression prevents a second refresh on the same focus. 2026-12-06 legacy7del: removed one W.RegisterGuidedRegion call (guided-tour region records that nothing reads). No preview painter was touched. 2026-12-07: dead-code removal (independently reviewed); the renderer is unchanged. 2026-12-07 PORT7 M3 (OD-P7-4 path-only renewal): moved unchanged to Public/MSUF_Menu2_Colors_Painter.lua (only its FILE path line changed); PainterBuild.ResourcesStrip keeps its lines. 2026-12-10: Selecting a paint target builds its deferred editor body. Class resources select an available sample spec, then use the existing class power scene. 2026-12-10: Colors keeps one Suite tab and hides the preview header and Quick Palette while Suite is selected; no preview painter changed. 2026-12-15. Border, text, texture and cast targets resolve hits against the existing preview surfaces. Reopening or refreshing the view does not introduce another renderer. 2026-12-17: Color hit targets follow the visible prediction and absorb fills. A category change resets scrolling. Bar paint ownership stays unchanged."
+      "review_note": "2026-11-01: reviewed category/focus handling and shared runtime sample/layer delegation; historical render totals retained. 2026-12-02: Focus changes request the existing unit scene. Temporary apply suppression prevents a second refresh on the same focus. 2026-12-06 legacy7del: removed one W.RegisterGuidedRegion call (guided-tour region records that nothing reads). No preview painter was touched. 2026-12-07: dead-code removal (independently reviewed); the renderer is unchanged. 2026-12-07 PORT7 M3 (OD-P7-4 path-only renewal): moved unchanged to Public/MSUF_Menu2_Colors_Painter.lua (only its FILE path line changed); PainterBuild.ResourcesStrip keeps its lines. 2026-12-10: Selecting a paint target builds its deferred editor body. Class resources select an available sample spec, then use the existing class power scene. 2026-12-10: Colors keeps one Suite tab and hides the preview header and Quick Palette while Suite is selected; no preview painter changed. 2026-12-15. Border, text, texture and cast targets resolve hits against the existing preview surfaces. Reopening or refreshing the view does not introduce another renderer. 2026-12-17: Color hit targets follow the visible prediction and absorb fills. A category change resets scrolling. Bar paint ownership stays unchanged. 2026-12-20. The player sample owns the layout controls. Target and cast samples use the same scene without duplicate editors. Persistent click handlers, hit metadata and deferred activation do not change who paints bars."
     },
     {
       "file": "MSUF_Menu2_Dropdowns.lua",

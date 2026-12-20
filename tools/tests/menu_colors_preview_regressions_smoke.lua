@@ -84,6 +84,21 @@ if mode == "resize" then
         if host then host:SetWidth(originalWidth) end
         local boxes = 0
         for box, count in pairs(calls) do
+            if box._msuf2ColorPainterUnitKey == "target" then
+                Check(not box.dragFrame and not box.sidebar and not box._msuf2SelectionBar and #box.handles == 0,
+                    "Colors built a second layout editor")
+                Check(not box.handleArenaTrinket, "read-only sample declared the arena editor's trinket")
+                Check(box.handleAuraBuffs and box.handleAuraDebuffs and box.handleAuraBuffs:GetParent() == box.canvas
+                    and box.handleAuraDebuffs:GetParent() == box.canvas,
+                    "target aura hits left the color canvas")
+            else
+                Check(box._msuf2ColorPainterUnitKey == "player" and #box.handles > 0,
+                    "Colors lost the owner of the page's preview controls")
+            end
+            Check(box.zoomBar and box.zoomBar:IsShown() and box.canvas and box.mock and box.mock._body,
+                "color preview lost its zoom controls or live scene")
+            Check(box.handleAuraBuffs and box.handleAuraDebuffs and box.handleAuraBuffs ~= box.handleAuraDebuffs,
+                "Colors lost distinct aura click anchors")
             Check(box.layerVisibility.guides == true, "settlement overwrote the rendered guide state")
             boxes = boxes + 1
             if lateChange then
