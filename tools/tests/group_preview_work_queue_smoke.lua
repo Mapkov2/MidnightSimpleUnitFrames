@@ -44,6 +44,7 @@ GF.PreviewStyle={ InCombat=function() return combat end, PREVIEW_LAYER_KEYS={} }
 GF.PreviewAuras={RefreshSceneAuras=function() end}
 GF.PreviewIndicators={RefreshSceneSpellIndicators=function() end}
 local NS={GF=GF,PublicGlobals={MSUF2_GFPagePreviewActive=true}}
+NS.Lifecycle={SystemOff=function(system) assert(system=='groupframes'); return false end}
 NS.Require=function(name)
     if name=='MSUF_Scheduler' then return NS.Scheduler end
     assert(name=='MSUF_RunNextFrame',name)

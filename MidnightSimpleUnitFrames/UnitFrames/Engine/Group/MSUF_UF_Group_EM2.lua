@@ -233,6 +233,7 @@ local function GetRuntimePreviewCount(kind)
   return n > 0 and n or nil
 end
 
+local raidPreviewCount = 40
 local function GetRequestedPreviewCount(kind)
   local liveCount = GetRuntimePreviewCount(kind)
   if liveCount then return liveCount end
@@ -241,7 +242,7 @@ local function GetRequestedPreviewCount(kind)
     return min(5, max(1, floor((tonumber(conf and conf.maxFrames) or 5) + 0.5)))
   end
   if kind == "mythicraid" then return 20 end
-  if kind == "raid" then return 40 end
+  if kind == "raid" then return raidPreviewCount end
   if kind == "party" and GetConf(kind).showPlayer == false then return 4 end
   return 5
 end
@@ -876,6 +877,21 @@ local function WirePreviewMouse(kind)
   end
 end
 
+local function CanResizeRaidPreview()
+  return not ConfigLocked() and IsPreviewActive("raid") and not UsesRuntimeAnchor("raid")
+end
+
+local function SyncRaidSlider()
+  local slider = _popups.raid and _popups.raid.previewSlider
+  if not slider then return end
+  local enabled = CanResizeRaidPreview()
+  slider:EnableMouse(enabled)
+  slider:SetAlpha(enabled and 1 or 0.45)
+  slider:SetValue(raidPreviewCount)
+  local visible = GF().GetVisibleLayoutCount("raid", raidPreviewCount)
+  slider.valueText:SetText(visible < raidPreviewCount and (visible .. "/" .. raidPreviewCount) or raidPreviewCount)
+end
+
 --- EM2 preview mode shows logical group previews without subscribing them to
 --- roster or secure header events.
 local function ShowPreviewOnly()
@@ -921,6 +937,7 @@ local function ShowPreviewOnly()
       elseif gf.HideAdditionalGroupPreview then gf.HideAdditionalGroupPreview(kind) end
     end
   end
+  SyncRaidSlider()
   SyncAllContainers()
   for _, kind in ipairs(MOVER_KINDS) do
     if _containers[kind] then WireDragFrame(_containers[kind], kind, "group-container") end
@@ -957,6 +974,7 @@ local function HidePreviewOnly()
   end
 
   HideGroupPreviewsAndMovers(gf, false)
+  SyncRaidSlider()
   if EM2.Movers and EM2.Movers.SyncAll then EM2.Movers.SyncAll() end
 end
 
@@ -1060,6 +1078,7 @@ end
 local function ExitEditMode()
   if not _em2Active then return end
   _em2Active = false
+  raidPreviewCount = 40
   if SyncCombatHooks then SyncCombatHooks(false) end
   _previewShownByEM2 = false
 
@@ -1572,6 +1591,7 @@ function GroupPopup.Sync(popup)
   if not conf then return end
   local quick = GroupPopup.QuickPopup()
 
+  if mode == "raid" then SyncRaidSlider() end
   SyncContainer(mode)
   local defaultX, defaultY = GetDefaultCenter(mode)
   local isRaid = mode == "raid" or mode == "mythicraid"
@@ -1695,6 +1715,57 @@ function GroupPopup.WireFocus(btn, mode, component)
   return btn
 end
 
+-- Keep the sample size local to this Edit Mode session. A live header owns its own count.
+function GroupPopup.AddRaidPreviewSlider(popup, Q)
+  local colors = Q.RefreshPalette()
+  local slider = CreateFrame("Slider", nil, popup)
+  popup.previewSlider = slider
+  slider:SetPoint("TOPLEFT", popup, "TOPLEFT", 242, -173)
+  slider:SetSize(250, 28)
+  slider:SetOrientation("HORIZONTAL")
+  slider:SetMinMaxValues(10, 40)
+  slider:SetValueStep(1)
+  slider:SetObeyStepOnDrag(true)
+  local track = PixelLayoutRegion(slider:CreateTexture(nil, "BACKGROUND"))
+  track:SetPoint("LEFT")
+  track:SetPoint("RIGHT")
+  track:SetHeight(4)
+  track:SetColorTexture(colors.inputEdge[1], colors.inputEdge[2], colors.inputEdge[3], 1)
+  local thumb = PixelLayoutRegion(slider:CreateTexture(nil, "ARTWORK"))
+  thumb:SetSize(12, 20)
+  thumb:SetColorTexture(colors.title[1], colors.title[2], colors.title[3], 1)
+  PixelLayoutRegion(slider, "SetThumbTexture", thumb)
+
+  local label = Q.FS(slider, "body", colors.white)
+  label:SetPoint("LEFT", popup, "TOPLEFT", 20, -187)
+  label:SetWidth(140)
+  label:SetJustifyH("LEFT")
+  label:SetText(Q.Tr("Preview size"))
+  local low = Q.FS(slider, "caption", colors.muted)
+  low:SetPoint("RIGHT", slider, "LEFT", -8, 0)
+  low:SetText("10")
+  local high = Q.FS(slider, "caption", colors.muted)
+  high:SetPoint("LEFT", slider, "RIGHT", 8, 0)
+  high:SetText("40")
+  slider.valueText = Q.FS(slider, "body", colors.title)
+  slider.valueText:SetPoint("RIGHT", slider, "LEFT", -46, 0)
+
+  local nextFrame = MSUF.Require("MSUF_Scheduler", EM2_FILE).RunNextFrame
+  local function RefreshRaidPreview()
+    if not CanResizeRaidPreview() then return end
+    GF().ShowPreview("raid", raidPreviewCount)
+    WirePreviewMouse("raid")
+    GroupPopup.Sync(popup)
+    EM2.Movers.SyncKey(KIND_TO_KEY.raid)
+  end
+  slider:SetScript("OnValueChanged", function(_, value)
+    local count = max(10, min(40, floor(value + 0.5)))
+    if count == raidPreviewCount or not CanResizeRaidPreview() then return end
+    raidPreviewCount = count
+    nextFrame(RefreshRaidPreview)
+  end)
+end
+
 --- The popup body: position and size cards, the page buttons, the detail and
 --- copy buttons and the shared footer.
 function GroupPopup.BuildControls(popup)
@@ -1702,14 +1773,16 @@ function GroupPopup.BuildControls(popup)
   local function ApplyX(step) return GroupPopup.Apply(popup, popup.xBox, step) end
   local function ApplyY(step) return GroupPopup.Apply(popup, popup.yBox, step) end
   local Q = GroupPopup.QuickPopup()
-  Q.ValueCard(popup, popup, 20, -58, 208, "Position", {
+  local cardTop = mode == "raid" and -50 or -58
+  local cardHeight = mode == "raid" and 120 or 132
+  Q.ValueCard(popup, popup, 20, cardTop, 208, "Position", {
     { label = "X", key = "xBox", onChanged = ApplyX, onStep = ApplyX },
     { label = "Y", key = "yBox", onChanged = ApplyY, onStep = ApplyY },
-  }, { height = 132, boxWidth = 64, maxLetters = 24, hoverWash = true })
-  local sizeCard = Q.ValueCard(popup, popup, 240, -58, 300, "Size", {
+  }, { height = cardHeight, boxWidth = 64, maxLetters = 24, hoverWash = true })
+  local sizeCard = Q.ValueCard(popup, popup, 240, cardTop, 300, "Size", {
     { label = "Width", key = "wBox", onChanged = function() GroupPopup.ApplySize(popup, "width") end },
     { label = "Height", key = "hBox", onChanged = function() GroupPopup.ApplySize(popup, "height") end },
-  }, { height = 132, boxWidth = 64, controlsRightInset = 88, hoverWash = true })
+  }, { height = cardHeight, boxWidth = 64, controlsRightInset = 88, hoverWash = true })
   popup.ratioBtn = Q.ToggleAt(sizeCard, "Lock ratio", 208, -80, 80, 32,
     function(checked) GroupPopup.ToggleSizeRatio(popup, checked) end, { hoverWash = true })
 
@@ -1733,6 +1806,7 @@ function GroupPopup.BuildControls(popup)
     if entry.key ~= mode then GroupPopup.CopySizeTo(popup, entry.key) end
   end, { palette = Q.RefreshPalette() })
 
+  if mode == "raid" then GroupPopup.AddRaidPreviewSlider(popup, Q) end
   local Quick = Menu2QuickPopup()
   if Quick and Quick.AddFooterControls then
     Quick.AddFooterControls(popup, { anchor = "BOTTOM", bottomGap = 12,

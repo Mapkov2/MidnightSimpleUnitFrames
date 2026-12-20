@@ -223,6 +223,9 @@ function Methods:SetMinMaxValues(minimum, maximum)
     self.minimum, self.maximum = minimum, maximum
 end
 function Methods:GetMinMaxValues() return self.minimum, self.maximum end
+function Methods:SetValueStep(step) self.valueStep = step end
+function Methods:SetObeyStepOnDrag(obey) self.obeyStepOnDrag = obey end
+function Methods:SetThumbTexture(texture) self.thumbTexture = texture end
 function Methods:SetValue(value) self.value = value end
 function Methods:GetValue() return self.value end
 function Methods:SetStatusBarTexture(texture)

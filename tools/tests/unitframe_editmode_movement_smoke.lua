@@ -835,6 +835,53 @@ do
         if candidate.frameName == "MSUF_EM2_GFPopup_raid" then popup = candidate end
     end
     assert(popup and popup.xBox and popup.yBox, "raid position boxes missing")
+    do
+        local slider = assert(popup.previewSlider)
+        local low, high = slider:GetMinMaxValues()
+        Check(low == 10 and high == 40 and slider.valueStep == 1 and slider:GetValue() == 40, "raid preview slider range")
+        Check(slider.valueText:GetText() == "10/40", "raid sample count ignored the layout cap")
+        raid.maxColumns = 8
+        local change = slider:GetScript("OnValueChanged")
+        local original, calls = GF.ShowPreview, 0
+        GF.ShowPreview = function(kind, ...)
+            Check(kind == "raid", "raid slider repainted another group")
+            calls = calls + 1
+            return original(kind, ...)
+        end
+        local function FlushSlider()
+            local frame = core.Require("MSUF_Scheduler", "movement").frame
+            for i = 1, 128 do
+                local update = frame:GetScript("OnUpdate")
+                if not update then break end
+                update(frame, 0.016)
+            end
+        end
+        change(slider, 25)
+        change(slider, 17)
+        FlushSlider()
+        world.widgets:RunTimers()
+        GF.ShowPreview = original
+        Check(calls == 1 and GF._previewShownCounts.raid == 17, "raid preview did not coalesce to 17")
+        Check(#GF._previewFrames.raid == 17 and GF._previewFrames.raid[17]:IsShown(), "raid preview retained extra dummies")
+        popup:Hide()
+        Public("MSUF_EM2_ShowGFPopup")("raid")
+        Check(slider:GetValue() == 17, "popup lost raid sample count")
+        for _, count in ipairs({ 10, 40 }) do
+            change(slider, count)
+            FlushSlider()
+            world.widgets:RunTimers()
+            Check(GF._previewShownCounts.raid == count and tonumber(slider.valueText:GetText()) == count, "raid sample count mismatch")
+        end
+        change(slider, 23)
+        FlushSlider()
+        registry.onExit()
+        registry.onEnter()
+        Public("MSUF_EM2_ShowGFPopup")("raid")
+        Check(slider:GetValue() == 40 and GF._previewShownCounts.raid == 40, "new Edit Mode retained the sample size")
+        raid.maxColumns = 2
+        Public("MSUF_GF_EM2_ShowPreview")()
+        world.widgets:RunTimers()
+    end
     local xBox, yBox = popup.xBox, popup.yBox
     -- A pending coordinate is a separate edit, just like it is for a unit mover.
     do
@@ -1013,6 +1060,9 @@ do
     Public("MSUF_GF_EM2_ShowPreview")()
     world.widgets:RunTimers()
     Check(registry.getFrame()._msufGFLiveAnchor == live, "raid popup did not switch to live bounds")
+    popup.previewSlider:GetScript("OnValueChanged")(popup.previewSlider, 15)
+    popup.Sync()
+    Check(popup.previewSlider:GetValue() == 40 and popup.previewSlider:GetAlpha() < 1, "live raid accepted a dummy count")
     CheckRaidSteps("live raid", live)
     Public("MSUF_EM2_HideGFPopup")("raid")
 end
