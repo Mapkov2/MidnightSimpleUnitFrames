@@ -352,6 +352,10 @@ ExportPublic("MSUF_GetDefaultUnitOffsets", MSUF_GetDefaultUnitOffsets)
 local MSUF_UNIT_FRAME_SIZE_BOUNDS = { minW = 40, maxW = 800, minH = 8, maxH = 200 }
 ExportPublic("MSUF_UnitFrameSizeBounds", MSUF_UNIT_FRAME_SIZE_BOUNDS)
 
+-- Slider bounds and missing-value fallbacks shared by the editor and Edit Mode.
+-- A profile's saved spacing (including zero) always wins.
+MSUF.UnitFrameSpacing = { min = -400, max = 0, fallback = { boss = -36, arena = -96 } }
+
 local MSUF_DEFAULT_EXPRESSWAY_LOCALES = {
     enUS = true,
     enGB = true,

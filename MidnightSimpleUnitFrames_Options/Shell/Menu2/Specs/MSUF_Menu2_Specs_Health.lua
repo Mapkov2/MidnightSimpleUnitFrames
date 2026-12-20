@@ -1035,10 +1035,15 @@ end)
 
 -- Boss and Arena stack their frames with the same model: a spacing slider and a layout choice (the 7.0 page's tile picker,
 -- listed here as a plain segment of the same choices, read and write).
+local Spacing = MSUF.UnitFrameSpacing
+local function WriteStackSpacing(set, ...)
+    set(...)
+    MSUF.EditModeController.UnitPopup.Sync()
+end
 local STACKED_LAYOUTS = {
-    boss = { id = "boss_layout", spacingLabel = "Boss spacing", spacingDefault = -36, spacingReason = "MSUF2_BOSS_SPACING",
+    boss = { id = "boss_layout", spacingLabel = "Boss spacing", spacingReason = "MSUF2_BOSS_SPACING",
         modeReason = "MSUF2_BOSS_LAYOUT_MODE", legacyInvert = true },
-    arena = { id = "arena_layout", spacingLabel = "Arena spacing", spacingDefault = -96, spacingReason = "MSUF2_ARENA_SPACING",
+    arena = { id = "arena_layout", spacingLabel = "Arena spacing", spacingReason = "MSUF2_ARENA_SPACING",
         modeReason = "MSUF2_ARENA_LAYOUT_MODE", tilesTitle = "Arena frame layout" },
 }
 local function StackedLayoutModeSpec(ctx, unit, def)
@@ -1071,7 +1076,8 @@ for _, section in ipairs({ "boss_layout", "arena_layout" }) do
     -- The spacing between the stacked frames.
     Specs.AddRow("unit." .. section .. ".spacing", function(env)
         local unit, def = env.unit, STACKED_LAYOUTS[env.unit]
-        return { kind = "slider", row = { "slider", "spacing", def.spacingDefault, { def.spacingLabel, -400, 0, 1, env.width },
+        return { kind = "slider", invokeWrite = WriteStackSpacing,
+            row = { "slider", "spacing", Spacing.fallback[unit], { def.spacingLabel, Spacing.min, Spacing.max, 1, env.width },
             meta = M.UnitPage.SettingMeta(env.ctx, def.id .. ".spacing", unit, "spacing"),
             scope = unit, unit = unit, domain = "layout", reason = def.spacingReason, roundStep = true } }
     end)

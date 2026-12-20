@@ -79,6 +79,7 @@ Rows.Open(mw, "player")
 assert(core.UF.Factory.SpawnAll())
 local P = assert(core.UF.GetFrame("player"))
 local EM = assert(loadfile(root .. "/tools/tests/namespace_view.lua"))()(mw.world).MSUF_EM2
+local popup
 do
     -- Supply live edges, which the fake client cannot infer from relative points.
     local cx, cy = env.UIParent:GetCenter()
@@ -89,7 +90,6 @@ do
     P.GetTop = function() return cy - 100 + conf.offsetY end
     P.GetBottom = function() return cy - 100 + conf.offsetY - conf.height end
     assert(EM.UnitPopup.Open("player"))
-    local popup
     for _, frame in ipairs(mw.world.widgets.frames) do
         if frame:GetName() == "MSUF_EM2_UnitPopup" then popup = frame break end
     end
@@ -108,6 +108,56 @@ do
     typeIn(popup.yBox, -116)
     assert(conf.offsetX == 4.5 and conf.offsetY == -26, "resolving screen Y replayed stale X")
     EM.UnitPopup.Close()
+end
+
+-- The Stack spacing slider and Edit Mode share one signed value per group.
+for _, unit in ipairs({ "boss", "arena" }) do
+    if core.Client.SupportsUnit(unit) then
+        local conf = db[unit]
+        local slider = Rows.Show(mw, unit, unit .. ".spacing")
+        assert(EM.State.Enter(unit))
+        settle()
+        assert(EM.UnitPopup.Open(unit .. "1"))
+        local box = assert(popup.spacingBox, unit .. " spacing missing from Edit Mode")
+        local function checkSpacing(value)
+            assert(conf.spacing == value and tonumber(box:GetText()) == value and slider:GetValue() == value,
+                unit .. " spacing out of sync at " .. tostring(value))
+        end
+        assert(popup.spacingRow:IsShown() and popup.detachBtn:IsShown())
+        local initial = conf.spacing
+        checkSpacing(initial)
+        local x, y, w, h = conf.offsetX, conf.offsetY, conf.width, conf.height
+        typeIn(box, -72)
+        checkSpacing(-72)
+        assert(conf.offsetX == x and conf.offsetY == y and conf.width == w and conf.height == h)
+        local first = select(5, core.UF.GetFrame(unit .. "1"):GetPoint())
+        local second = select(5, core.UF.GetFrame(unit .. "2"):GetPoint())
+        assert(second - first == -72, unit .. " stack did not move")
+        assert(M.Undo())
+        settle()
+        checkSpacing(initial)
+        assert(M.Redo())
+        settle()
+        checkSpacing(-72)
+        -- Wheel input on a menu slider can leave the popup field focused.
+        local hasFocus = box.HasFocus
+        box.HasFocus = function() return true end
+        slider:SetValue(-87)
+        World.FireScript(slider, "OnValueChanged", slider:GetValue())
+        settle()
+        checkSpacing(-87)
+        box.HasFocus = hasFocus
+        typeIn(box, -410)
+        checkSpacing(-400)
+        typeIn(box, 12)
+        checkSpacing(0)
+        EM.UnitPopup.Close()
+        assert(EM.UnitPopup.Open("player"))
+        assert(not popup.spacingRow:IsShown(), "stack spacing leaked into the player popup")
+        EM.UnitPopup.Close()
+        EM.State.Exit()
+        settle()
+    end
 end
 
 local function offset(scope, key, value, expected)

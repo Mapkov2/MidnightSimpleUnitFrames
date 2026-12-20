@@ -366,6 +366,44 @@ local function BoxWhole(box, low, high, current)
     return floor(max(low, min(high, value)) + 0.5)
 end
 
+-- Stack spacing changes the distance between frames, never the first frame's
+-- anchor or dimensions. Keep it independent of the position/size commit.
+local Spacing = MSUF.UnitFrameSpacing
+local function ApplySpacing()
+    if BlockConfigCombatLocked() then return end
+    local key = pf and pf.unit and CK(pf.unit)
+    local fallback = Spacing.fallback[key]
+    local conf = fallback and Conf(key)
+    if not conf then return end
+    local current = tonumber(conf.spacing) or fallback
+    local value = BoxWhole(pf.spacingBox, Spacing.min, Spacing.max, current)
+    Quick.SetBoxText(pf.spacingBox, value, true)
+    if value == current then return end
+    UndoBeforeChange("unit", key)
+    conf.spacing = value
+    if not ApplySettingsForKeySafe(key) then ApplyAllSettingsSafe() end
+    SyncMovers()
+    RefreshUFPreview("EM2_UNIT_POPUP_SPACING", key)
+    EM2.Focus.NotifySettingChanged()
+end
+
+local function SyncSpacing(key, conf)
+    local fallback = Spacing.fallback[key]
+    local stacked = fallback ~= nil
+    if pf.spacingRow:IsShown() ~= stacked then
+        pf.spacingRow:SetShown(stacked)
+        pf.detachBtn:ClearAllPoints()
+        pf.detachBtn:SetPoint("TOPLEFT", pf, "TOPLEFT", stacked and 328 or 174, -300)
+    end
+    if stacked then
+        local box = pf.spacingBox
+        local value = tonumber(conf.spacing) or fallback
+        -- A menu wheel edit can leave this box focused. Preserve typing only
+        -- while the saved value still matches what the popup last displayed.
+        Quick.SetBoxText(box, value, tonumber(box._msufShownText) ~= value)
+    end
+end
+
 local function ApplyTrinket()
     if BlockConfigCombatLocked() then return end
     local key = pf and pf.unit and CK(pf.unit)
@@ -597,6 +635,7 @@ function Sync(committedX)
             end
         end
     end
+    SyncSpacing(key, conf)
     SyncTrinketPanel(key, conf)
 end
 
@@ -636,6 +675,7 @@ end
 --- one holds an edit: Apply always opens an undo entry.
 local function ApplyPendingEdits()
     if not pf then return end
+    if pf.spacingRow:IsShown() and Quick.IsBoxEdited(pf.spacingBox) then ApplySpacing() end
     if Quick.HasEditedBox and Quick.HasEditedBox(pf.trinketSizeBox, pf.trinketLayerBox, pf.trinketXBox, pf.trinketYBox) then
         ApplyTrinket()
     end
@@ -842,6 +882,8 @@ local function Build()
     pf.settingsBtn = WirePopupFocus(Quick.ButtonAt(pf, "Open settings", 20, -250, 334, 36, OpenMenu2Settings,
         { variant = "primary" }), "frame")
     Quick.MenuButtonAt(pf, "Copy size to…", 366, -250, 174, 36, CopyMenuEntries, CopyMenuSelect, { palette = C })
+    pf.spacingRow = Quick.SingleValueAt(pf, pf, 32, -299, "Spacing", "spacingBox", ApplySpacing, { rowWidth = 284 })
+    pf.spacingRow:Hide()
     pf.detachBtn = Quick.ToggleAt(pf, "Detach power bar", 174, -300, 212, 30, ApplyDetachPower, toggleOpts)
 
     pf.dpbPanel = PixelLayoutRegion(CreateFrame("Frame", nil, pf, "BackdropTemplate"))
