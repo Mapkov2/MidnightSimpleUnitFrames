@@ -137,7 +137,7 @@ assert(M.UnitEditorOverrides.Locked({ page = "opt_fonts" }) == M.Format("Set in 
 opacityWidget, opacityRec = Reveal("menu2.opt.fonts.global.text.style.opacity")
 local methods = mw.world.widgets.Methods
 local unbounded = methods.GetUnboundedStringWidth
-local widths = { ["All frames"] = 61, ["Copy to…"] = 87, ["Set in All frames"] = 173 }
+local widths = { ["Use All frames"] = 86, ["Copy to…"] = 87, ["Set in All frames"] = 173 }
 methods.GetUnboundedStringWidth = function(label)
     return widths[label:GetText()] or (unbounded and unbounded(label)) or label:GetStringWidth()
 end
@@ -155,8 +155,8 @@ mw:RunTimers()
 methods.GetUnboundedStringWidth = unbounded
 assert(textRow.styleDefault:IsVisible() and textRow.styleCopy:IsVisible() and textRow.styleApplyAll:IsVisible(),
     "the All frames link's right-click must expose Copy to… and Set in All frames")
-assert(textRow.styleDefault._msuf2Label:GetText() == "All frames" and textRow.styleApplyAll._msuf2Label:GetText() == "Set in All frames",
-    "the override bar does not read All frames / Set in All frames")
+assert(textRow.styleDefault._msuf2Label:GetText() == "Use All frames" and textRow.styleApplyAll._msuf2Label:GetText() == "Set in All frames",
+    "the override bar does not read Use All frames / Set in All frames")
 for _, btn in ipairs({ textRow.styleCopy, textRow.styleApplyAll }) do
     local caption = btn._msuf2Label:GetText()
     assert(btn:GetWidth() >= widths[caption] + 24 and btn:GetWidth() <= textRow:GetWidth(),

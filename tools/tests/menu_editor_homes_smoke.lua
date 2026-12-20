@@ -672,8 +672,8 @@ do
     local link = row.styleDefault
     assert(db.player.healthBarTexture == "Flat" and link and link:IsVisible() and row.styleCustomMark:IsShown(),
         "player: a frame-only texture shows no All frames link")
-    assert(link._msuf2Label:GetText() == "All frames" and not row.styleCopy:IsShown() and not row.styleApplyAll:IsShown(),
-        "player: the frame-only change shows more than the All frames link")
+    assert(link._msuf2Label:GetText() == "Use All frames" and not row.styleCopy:IsShown() and not row.styleApplyAll:IsShown(),
+        "player: the frame-only change must show only Use All frames")
     World.FireScript(link, "OnClick", "RightButton")
     mw:RunTimers()
     assert(row.styleCopy:IsVisible() and row.styleApplyAll:IsVisible(), "player: the right-click shows no Set as Frame Default and Copy to")

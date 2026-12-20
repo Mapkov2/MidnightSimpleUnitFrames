@@ -773,7 +773,7 @@ function Overrides.AllFramesButton(parent, Back, More, tip)
     icon:SetPoint("LEFT", link, "LEFT", 0, 0)
     local caption = T.Font(link, "GameFontHighlightSmall", "", ORANGE, "control")
     caption:SetPoint("LEFT", icon, "RIGHT", 3, 0)
-    T.SetTranslatedText(caption, "All frames")
+    T.SetTranslatedText(caption, "Use All frames")
     link._msuf2Label, link._msuf2IconWidth = caption, 15
     link:SetScript("OnClick", function(_, button)
         if button ~= "RightButton" then return Back() end
@@ -781,7 +781,7 @@ function Overrides.AllFramesButton(parent, Back, More, tip)
     end)
     link:SetScript("OnEnter", function() caption:SetTextColor(1, 1, 1, 1) end)
     link:SetScript("OnLeave", function() caption:SetTextColor(ORANGE[1], ORANGE[2], ORANGE[3], ORANGE[4]) end)
-    M.AddTooltip(link, "All frames", tip, { hook = true })
+    M.AddTooltip(link, "Use All frames", tip, { hook = true })
     return link
 end
 -- The orange dot of an own value: a frame page's list row (UnitEditorHomes) and a tile group (EditorTiles).
