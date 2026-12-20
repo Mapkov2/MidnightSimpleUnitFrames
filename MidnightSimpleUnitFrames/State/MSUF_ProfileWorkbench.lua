@@ -152,7 +152,7 @@ end
 local function RegisterHistoryProvider(id, provider)
     if provider.Capture and provider.Restore and not provider.historyRegistered then
         local ownership = provider.OwnsSnapshot and { roots = provider.OwnsRoots, covers = provider.OwnsSnapshot,
-            aliases = provider.HistoryAliases, merge = provider.MergeRoots }
+            aliases = provider.HistoryAliases, merge = provider.MergeRoots, view = provider.CaptureHistoryView }
         provider.historyRegistered = MSUF.History.RegisterHistoryProvider("workbench:" .. id,
             provider.Capture, provider.Restore, ownership)
         provider.historyOwnership = ownership ~= nil

@@ -28,6 +28,8 @@ function Providers.Register(key, capture, restore, metadata)
         if roots ~= nil and (type(roots) ~= "table" or getmetatable(roots) ~= nil) then return false end
         if names ~= nil and (type(names) ~= "table" or getmetatable(names) ~= nil) then return false end
         if not IsFunction(metadata.covers) or (metadata.merge ~= nil and not IsFunction(metadata.merge)) then return false end
+        if metadata.view ~= nil and not IsFunction(metadata.view) then return false end
+        provider.view = metadata.view
         provider.roots, provider.aliases = {}, {}
         provider.covers, provider.merge = metadata.covers, metadata.merge
         for root, claimed in pairs(roots or {}) do
@@ -72,12 +74,16 @@ function Providers.CoveredRoots(key, value)
     if not ok or covered == nil then return nil, false end
     return covered == true and provider.roots or nil, true
 end
-function Providers.CaptureOne(key, copy)
+-- A view may borrow module settings only for the immediate validated copy
+-- or the single-provider diff. Multi-provider reads still finish each
+-- capture before calling another owner, which could change those settings.
+function Providers.CaptureOne(key, copy, scoped)
     local provider = registry[key]
     if not provider then return nil, false end
-    MSUF.RunEach(TURN, Turn, provider.capture)
+    local capture = (copy ~= false or scoped) and provider.view or provider.capture
+    MSUF.RunEach(TURN, Turn, capture)
     local ok, value = turnOK, turnResult
-    turnOK = false
+    turnOK, turnResult = false, nil
     if not ok or value == false then return nil, false end
     if copy == false then return value, true end
     local copied, valid = MSUF.ProfileFields.CopySnapshot(value)

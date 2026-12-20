@@ -803,7 +803,8 @@ local function ScopedProviderKey(before, scope)
     return key
 end
 local function PushScopedProviderHistory(label, source, before, providerKey)
-    local afterValue, valid = Providers.CaptureOne(providerKey, false)
+    -- CommitScopedDiff copies new subtrees before retaining a change.
+    local afterValue, valid = Providers.CaptureOne(providerKey, false, true)
     if not valid or type(afterValue) ~= "table" then return nil end
     return CommitScopedDiff(label, source, before, "externalProviders", providerKey,
         before.externalProviders[providerKey], afterValue, false)

@@ -73,6 +73,40 @@ do
     H.EndHistorySession("history-byte-budget")
     H.ClearHistory()
 end
+-- A provider can lend the immediate copy/diff a read-only view. Nothing
+-- retained for history may refer back to the mutable settings.
+do
+    local live, captures, views = { settings = { enabled = false, size = 10 } }, 0, 0
+    local key = "workbench:view-fixture"
+    assert(W.RegisterProvider("view-fixture", {
+        OwnsRoots = {},
+        OwnsSnapshot = function() return true end,
+        Capture = function() captures = captures + 1 return F.CopySnapshot(live) end,
+        CaptureHistoryView = function() views = views + 1 return live end,
+        Restore = function(snapshot) live = F.CopySnapshot(snapshot) return true end,
+    }))
+    assert(H.StartHistorySession("view-test"))
+    assert(views == 1 and captures == 0, "session baseline copied the provider twice")
+    local saved = assert(H.CaptureGuidedTourRestorePoint())
+    assert(saved.externalProviders[key].settings ~= live.settings, "a view escaped the capture")
+    assert(H.CaptureHistory("Size", "fixture", function()
+        live.settings.size, live.settings.extra = 11, { x = 1 }
+        return true
+    end, "provider:" .. key))
+    assert(views == 3 and captures == 0, "scoped change materialized a second snapshot")
+    local step = assert(H.historyUndo[#H.historyUndo])
+    for _, change in ipairs(step.diff) do
+        assert(change.after ~= live.settings.extra, "live data retained in the undo stack")
+    end
+    assert(H.Undo() and live.settings.size == 10 and live.settings.extra == nil)
+    assert(H.Redo() and live.settings.size == 11 and live.settings.extra.x == 1 and live.settings.enabled == false)
+    H.EndHistorySession("view-test")
+    H.ClearHistory()
+    live.settings.bad = math.huge
+    assert(H.CaptureGuidedTourRestorePoint() == nil, "invalid borrowed data accepted")
+    live.settings.bad = nil
+    H.UnregisterHistoryProvider(key)
+end
 local value, full = { amount = 1, enabled = false }, true
 local calls = { root = 0, full = 0, restoreRoot = 0, restoreFull = 0 }
 F.RegisterExternal("suiteModules", {
