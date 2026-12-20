@@ -254,11 +254,15 @@ T.StopAllMenuAnimations()
 do
     local b2, onEv2, inCombat = {}, nil, false
     local textCol = { 0.1, 0.2, 0.3, 1 }
+    local appearance2 = { gradient = false }
     local api2 = {
         RegisterAddon = function() return skinClient end,
         IsEnabled = function() return true end,
-        GetAppearanceSnapshot = function() return { gradient = false } end,
-        GetColor = function() return textCol[1], textCol[2], textCol[3], textCol[4] end,
+        GetAppearanceSnapshot = function() return appearance2 end,
+        GetColor = function(_, token)
+            if token == "muted" then return 0.13, 0.2, 0.3, 1 end
+            return unpack(textCol)
+        end,
         OnAppearanceChanged = function() end,
     }
     local env2 = setmetatable({
@@ -274,7 +278,7 @@ do
     setfenv(assert(loadfile(root .. "/MidnightSimpleUnitFrames/Shell/UI/MSUF_MapkoSkin.lua")), env2)("", b2)
     onEv2(nil, "PLAYER_LOGIN")
     local S2 = b2.MenuSkin
-    local pal = { text = { 0.9, 0.9, 0.9, 1 } }
+    local pal = { text = { 0.9, 0.9, 0.9, 1 }, muted = { 0.5, 0.5, 0.5, 1 } }
     S2.BindColors(pal)
     local hiddenWin = env.CreateFrame("Frame", nil, env.UIParent)
     hiddenWin:Hide()
@@ -293,12 +297,14 @@ do
     looseFs.SetTextColor = function(self, r, g, b, a) looseCalls = looseCalls + 1; return origLoose(self, r, g, b, a) end
     S2.TrackText(fs, pal.text)
     S2.TrackText(otherFs, pal.text)
+    S2.TrackText(otherFs, pal.muted) -- reused before its first window assignment
     S2.TrackText(looseFs, pal.text)
     S2.TrackPaint(child, function() paintCalls = paintCalls + 1 end)
     textCol = { 0.4, 0.5, 0.6, 1 }
     S2.Refresh(nil, "color")
     Check(textCalls == 0 and paintCalls == 0 and otherCalls == 1 and looseCalls == 1,
         ("per-root deferral failed (hiddenT=%d hiddenP=%d otherT=%d looseT=%d)"):format(textCalls, paintCalls, otherCalls, looseCalls))
+    Check(otherFs:GetTextColor() == 0.13, "first refresh ignored a pooled label's new color")
     -- Opening the hidden window in combat still flushes text color immediately; records wait for combat end.
     inCombat = true
     hiddenWin:Show()
@@ -312,6 +318,35 @@ do
     S2.Refresh(nil, "color")
     Check(textCalls == 3 and paintCalls == 2 and math.abs((lastR or 0) - 0.8) < 0.01,
         "visible-window Skin.Refresh did not repaint immediately")
+
+    -- A pooled row can change color both after assignment and between a hidden refresh and OnShow.
+    hiddenWin:Hide()
+    S2.TrackText(otherFs, pal.text)
+    S2.TrackText(looseFs, pal.muted)
+    S2.Refresh(nil, "color")
+    Check(otherFs:GetTextColor() == 0.8 and looseFs:GetTextColor() == 0.13, "visible or loose label kept its first color")
+    Check(textCalls == 3, "hidden label painted before OnShow")
+    S2.TrackText(fs, pal.muted)
+    hiddenWin:Show()
+    World.FireScript(hiddenWin, "OnShow")
+    Check(textCalls == 4 and lastR == 0.13, "OnShow ignored a new color assigned while hidden")
+
+    -- Warning notes have their own tone until the row returns to a palette color.
+    local warning = { 1, 0.5, 0.1, 1 }
+    S2.TrackText(fs, warning)
+    S2.TrackText(looseFs, warning)
+    fs:SetTextColor(unpack(warning))
+    looseFs:SetTextColor(unpack(warning))
+    S2.Refresh(nil, "color")
+    Check(lastR == 1 and looseFs:GetTextColor() == 1, "skin overwrote a warning tone")
+    appearance2.windowActionStyle = "native"
+    S2.Refresh(nil, "windowAction")
+    Check(lastR == 1 and looseFs:GetTextColor() == 1, "a full repaint overwrote a warning tone")
+    appearance2.windowActionStyle = nil
+    S2.TrackText(fs, pal.text)
+    S2.TrackText(looseFs, pal.muted)
+    S2.Refresh(nil, "color")
+    Check(lastR == 0.8 and looseFs:GetTextColor() == 0.13, "row did not resume palette updates after a warning")
     checked = checked + 1
 end
 print("menu_accent_contrast_contract " .. client .. ": ok (" .. checked .. " label pairs)")

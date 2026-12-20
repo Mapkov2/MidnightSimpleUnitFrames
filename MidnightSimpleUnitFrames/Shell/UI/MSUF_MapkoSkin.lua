@@ -10,6 +10,7 @@ local appearanceGen = 0
 local tokenColors = {}
 local records = setmetatable({}, { __mode = "k" })
 local windowGrips = setmetatable({}, { __mode = "k" })
+-- Window buckets track membership only. A pooled label can switch palettes even while its window is hidden.
 local texts = setmetatable({}, { __mode = "k" })
 local palettes = setmetatable({}, { __mode = "k" })
 local groups = setmetatable({}, { __mode = "k" })
@@ -53,13 +54,13 @@ local function EnsureBucket(root)
     return bucket
 end
 local function AssignPending()
-    for fs, color in pairs(deferred.pendingTexts) do
+    for fs in pairs(deferred.pendingTexts) do
         deferred.pendingTexts[fs] = nil
         local root = FindRootWindow(fs)
         if root then
-            EnsureBucket(root).texts[fs] = color
+            EnsureBucket(root).texts[fs] = true
         else
-            deferred.looseTexts[fs] = color
+            deferred.looseTexts[fs] = true
         end
     end
     for target, record in pairs(deferred.pendingRecords) do
@@ -368,9 +369,19 @@ local function BindWindowGrips()
 end
 
 function Skin.TrackText(fs, color)
-    if not api or not fs or not palettes[color] then return end
-    if not texts[fs] then deferred.pendingTexts[fs] = color end
-    texts[fs] = color
+    if not api or not fs then return end
+    if palettes[color] then
+        if texts[fs] == nil then deferred.pendingTexts[fs] = true end
+        texts[fs] = color
+    elseif texts[fs] then
+        texts[fs] = false -- Keep the window assignment while the caller owns the color.
+    end
+end
+local function PaintTexts(labels)
+    for fs in pairs(labels) do
+        local color = texts[fs]
+        if color and fs.SetTextColor then fs:SetTextColor(unpack(color)) end
+    end
 end
 local function PaintPalette(color, entry)
     if active then
@@ -439,9 +450,7 @@ end
 FlushBucket = function(bucket)
     if bucket.textsDirty then
         bucket.textsDirty = false
-        for fs, color in pairs(bucket.texts) do
-            if fs.SetTextColor then fs:SetTextColor(unpack(color)) end
-        end
+        PaintTexts(bucket.texts)
     end
     if not bucket.recordsDirty then return end
     if InCombatLockdown and InCombatLockdown() then
@@ -479,12 +488,12 @@ function Skin.Refresh(_, domain, key)
     local needsRelease = not active or appearance.windowActionStyle == "native"
     if active and wasActive and not needsRelease then
         AssignPending()
-        for fs, color in pairs(deferred.looseTexts) do
-            local root = FindRootWindow(fs)
+        for fs in pairs(deferred.looseTexts) do
+            local root, color = FindRootWindow(fs), texts[fs]
             if root then
                 deferred.looseTexts[fs] = nil
-                EnsureBucket(root).texts[fs] = color
-            elseif fs.SetTextColor then
+                EnsureBucket(root).texts[fs] = true
+            elseif color and fs.SetTextColor then
                 fs:SetTextColor(unpack(color))
             end
         end
@@ -522,9 +531,7 @@ function Skin.Refresh(_, domain, key)
             end
         end
     end
-    for fs, color in pairs(texts) do
-        if fs.SetTextColor then fs:SetTextColor(unpack(color)) end
-    end
+    PaintTexts(texts)
     FlushRecordTable(records, active and wasActive)
     Skin.pending = nil
     if events then events:UnregisterEvent("PLAYER_REGEN_ENABLED") end
