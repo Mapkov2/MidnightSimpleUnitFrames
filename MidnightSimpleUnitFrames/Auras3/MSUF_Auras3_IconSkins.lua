@@ -326,7 +326,7 @@ end
 
 --- Compile the preview skin; full contract: docs/ICON_SKINS.md.
 local NO_LOOK = {}
-function Skins.AttachPreview(style, source, defaults, shape)
+function Skins.AttachPreview(style, source, defaults, shape, allowBase)
     if type(style) ~= "table" then return style end
     if type(defaults) ~= "table" then defaults = nil end
     -- Every compile passes here; a profile without a skin leaves at once.
@@ -334,7 +334,14 @@ function Skins.AttachPreview(style, source, defaults, shape)
     if id == nil or id == DEFAULT then id = defaults and defaults.styleSkin end
     local def = id and id ~= CUSTOM and registry[id] or nil
     local variant = shape and def and def.shape ~= shape
-    if variant then def = def.variants and def.variants[shape] end
+    if variant then
+        local alternate = def.variants and def.variants[shape]
+        if alternate or not allowBase then
+            def = alternate
+        else
+            variant = false
+        end
+    end
     if not (def and Available(def)) then
         style.skin = nil
         return style
@@ -476,6 +483,7 @@ local function PaintQuad(owner, state, index, layer, size, height, skin, subleve
     texture:SetBlendMode(layer.blend or "BLEND")
     local ex = Px(size, layer.extentX or layer.extent)
     local ey = Px(height, layer.extentY or layer.extent)
+    if layer.inset then ex, ey = -layer.inset, -layer.inset end
     texture:ClearAllPoints()
     local target = state.target
     texture:SetPoint("TOPLEFT", target, "TOPLEFT", -ex, ey)

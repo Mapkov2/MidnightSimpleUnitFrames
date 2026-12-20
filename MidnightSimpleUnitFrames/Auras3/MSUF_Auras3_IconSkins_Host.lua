@@ -17,15 +17,46 @@ local tostring, concat = tostring, table.concat
 -- The source a compile reads its skin id from; one table, refilled per call.
 local SOURCE = {}
 
-local function Compile(choice, shape, allowVariant)
+-- Lines outside the icon would disappear under a shaped clip. Use the
+-- matching ring for each pixel, keeping inset highlights and tint choices.
+local function FitLayers(skin, shape, media)
+    local layers, inset = {}, 0
+    for _, layer in ipairs(skin.def.layers) do
+        if layer.kind == "line" then
+            for i = 1, layer.px or 1 do
+                layers[#layers + 1] = { kind = "quad", path = media.border,
+                    inset = inset, color = layer.color, tint = layer.tint }
+                inset = inset + 1
+            end
+        else
+            layers[#layers + 1] = layer
+        end
+    end
+    local def = {}
+    for key, value in pairs(skin.def) do def[key] = value end
+    def.shape, def.layers = shape, layers
+    skin.def, skin.signature = def, skin.signature .. ":" .. media.mask
+end
+
+local function Compile(choice, shape, allowVariant, surface)
     if choice == CUSTOM then return nil end
     shape = shape or RECTANGLE
     local _, shared = A3.EnsureDB()
     SOURCE.styleSkin = choice
-    local look = Skins.AttachPreview({}, SOURCE, Skins.CommittedDefault(shared), allowVariant and shape or nil)
+    -- Prefer authored variants. A shaped slot can also fit the base layers
+    -- to its own mask in one compile, without modifying the shared catalog.
+    local fit = allowVariant and (Shape.ROUNDED_ID[shape] or Shape.SLANT_LEAN[shape])
+    local look = Skins.AttachPreview({}, SOURCE, Skins.CommittedDefault(shared), allowVariant and shape or nil, fit)
     SOURCE.styleSkin = nil
     local skin = look.skin
-    if not skin or skin.def.shape ~= shape then return nil end
+    if not skin then return nil end
+    if fit and (surface or skin.def.shape ~= shape) then
+        local media = surface or Shape.MEDIA[shape]
+        FitLayers(skin, shape, media)
+        look.clipShape = media
+    elseif skin.def.shape ~= shape then
+        return nil
+    end
     look.signature = skin.signature
     return look
 end
@@ -76,7 +107,7 @@ local clipping -- the mask ClipLayer puts on (nil: takes it off)
 local function ClipLayer(texture) MaskRegion(texture, clipping) end
 local CLAMP = "CLAMPTOBLACKADDITIVE"
 local function ClipArt(mask, shape)
-    local media = shape ~= RECTANGLE and Shape.MEDIA[shape] or nil
+    local media = type(shape) == "table" and shape or shape ~= RECTANGLE and Shape.MEDIA[shape] or nil
     if media and media.maskAtlas and Shape.AtlasKnown(media.maskAtlas) then
         mask:SetAtlas(media.maskAtlas)
     else
@@ -90,8 +121,8 @@ local function Paint(owner, look, width, height, anchor, clip)
     local shape = skin and skin.def.shape or RECTANGLE
     local owned, unchanged = Skins.Paint(owner, look, width, shape, height, width, anchor)
     if owned then
-        local target = clip and (anchor or owner) or nil
-        local art = target and shape or nil
+        local target = (clip or look.clipShape) and (anchor or owner) or nil
+        local art = target and (look.clipShape or shape) or nil
         if target ~= clipTarget[owner] or art ~= clipShape[owner] or (target and not unchanged) then
             local mask = clipOwned[owner]
             if target and not mask then
@@ -114,7 +145,7 @@ end
 
 local function Outset(look, width, height)
     local skin = type(look) == "table" and look.skin or nil
-    if not skin then return 0, 0 end
+    if not skin or look.clipShape then return 0, 0 end
     return Skins.Outset(skin, width, height)
 end
 
@@ -149,7 +180,7 @@ local function OwnerMask(owner, media, anchor)
     if media.maskAtlas and Shape.AtlasKnown(media.maskAtlas) then
         mask:SetAtlas(media.maskAtlas)
     else
-        mask:SetTexture(media.mask or media.swipe)
+        mask:SetTexture(media.mask or media.swipe, CLAMP, CLAMP)
     end
     mask:ClearAllPoints()
     mask:SetAllPoints(anchor or owner)
