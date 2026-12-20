@@ -566,12 +566,14 @@ local function CopyGroupSpellIndicatorStyle(srcKind, dstKind, db)
     local srcConf = CopyConf(srcKind, db)
     local dstConf = CopyConf(dstKind, db)
     local gf = GF()
-    if gf and type(gf.EnsureSpellIndicatorStyle) == "function" then gf.EnsureSpellIndicatorStyle(srcConf) end
-    local src = type(srcConf.spellIndicators) == "table" and srcConf.spellIndicators or nil
-    if not src then return false end
+    -- Migrate just a private style. Normalizing the source in place would
+    -- write to a second frame, including on an otherwise empty copy.
+    local temp = { auras = srcConf.auras }
+    if type(srcConf.spellIndicators) == "table" then temp.spellIndicators = SpellStyle(srcConf.spellIndicators) end
+    if gf and gf.EnsureSpellIndicatorStyle then gf.EnsureSpellIndicatorStyle(temp) end
+    if not temp.spellIndicators then return false end
     dstConf.spellIndicators = type(dstConf.spellIndicators) == "table" and dstConf.spellIndicators or {}
-    ApplySpellStyle(dstConf.spellIndicators, SpellStyle(src))
-    if gf and type(gf.EnsureSpellIndicatorStyle) == "function" then gf.EnsureSpellIndicatorStyle(dstConf) end
+    ApplySpellStyle(dstConf.spellIndicators, temp.spellIndicators)
     return true
 end
 -- The master switch also governs fields outside Highlight. Copy only the selected values
@@ -586,7 +588,7 @@ local HIGHLIGHT_SKIP = M.KeySetFromWords [[
 for _, key in ipairs(HEALTH_GATED) do HIGHLIGHT_SKIP[key] = true end
 for _, key in ipairs(GROUP_FILL) do HIGHLIGHT_SKIP[key] = true end
 local GF_BARS_GATED_COPY_EXTRA = WL [[
-    absorbBarTexture healAbsorbBarTexture hlHoverSize hlAggroEnabled hlDispelEnabled
+    absorbBarTexture healAbsorbBarTexture hlHoverSize hlAggroEnabled hlDispelEnabled highlightPrioEnabled highlightPrioOrder
     powerGradientDirUp powerGradientDirDown powerGradientDirLeft powerGradientDirRight powerGradientDirection
     healthBarGradientColorR healthBarGradientColorG healthBarGradientColorB powerBarGradientColorR powerBarGradientColorG powerBarGradientColorB
 ]]
@@ -649,20 +651,33 @@ local function FrameSizeLimits(axis)
     if axis == "w" then return 40, 400 end
     return 16, 200
 end
-local function ExportPrioritySize(gf, priority, baseKind, dst, conf)
-    -- Read the rendered size without stamping a scale into the live profile during a trial.
-    local w, h = gf.ResolvePriorityFrameSize(priority, gf.GetScaledFrameMetrics(baseKind, nil, true))
-    local scale = gf.ResolveFrameScale(dst)
-    local widthKey, heightKey = gf.ResolveGroupSizeKeys(dst, conf)
-    local function Write(key, axis, pixels)
-        if dst == baseKind and (tonumber(priority[axis]) or 0) <= 0 then return end
-        -- Tier overrides already hold pixels. Only the base dimensions go through frame scale.
-        if key == axis then pixels = pixels / scale end
-        local low, high = FrameSizeLimits(axis == "width" and "w" or "h")
-        conf[key] = math.max(low, math.min(high, math.floor(pixels + 0.5)))
+local function WriteDimension(gf, dst, conf, axis, pixels)
+    local w, h = gf.ResolveGroupSizeKeys(dst, conf)
+    local key = axis == "width" and w or h
+    -- Tier overrides already hold pixels. Only the base dimensions go through frame scale.
+    if key == axis then pixels = pixels / gf.ResolveFrameScale(dst) end
+    local low, high = FrameSizeLimits(axis == "width" and "w" or "h")
+    conf[key] = math.max(low, math.min(high, math.floor(pixels + 0.5)))
+end
+
+local function CopyDimension(dst, axis, pixels, db)
+    local gf, conf = GF(), CopyConf(dst, db)
+    if dst == "priority" then
+        local width, height = gf.ResolvePriorityFrameSize({ [axis] = pixels })
+        conf[axis] = axis == "width" and width or height
+        if not db then gf:RequestPriorityApply("copy") end
+    else
+        WriteDimension(gf, dst, conf, axis, pixels)
+        if not db then QueueGF(dst, "rebuild") end
     end
-    Write(widthKey, "width", w)
-    Write(heightKey, "height", h)
+    if not db then RefreshGFPreview() end
+    return true
+end
+
+local function ExportPrioritySize(gf, priority, baseKind, dst, conf)
+    local w, h = gf.ResolvePriorityFrameSize(priority, gf.GetScaledFrameMetrics(baseKind, nil, true))
+    if dst ~= baseKind or (tonumber(priority.width) or 0) > 0 then WriteDimension(gf, dst, conf, "width", w) end
+    if dst ~= baseKind or (tonumber(priority.height) or 0) > 0 then WriteDimension(gf, dst, conf, "height", h) end
 end
 
 -- A nil local value means the shared setting supplies the look. Ignore dormant overrides.
@@ -845,29 +860,22 @@ local function CopyGroupSettings(srcKind, dstKind, scopes, db, settle)
         allowKeys.fontOverride, allowKeys.fontStyle = nil, nil
         CopyFontFields(srcConf, dstConf, allowKeys)
     end
-    for key, value in pairs(srcConf) do
+    -- Missing explicit fields release stale overrides. Preserve unknown
+    -- destination keys. The two owned subtrees retain their separate styles below.
+    for key in pairs(allowKeys) do
         if not GF_COPY_EXCLUDE[key] then
-            local copy = allowKeys[key] or allowTables[key]
-            if (not copy) and type(key) == "string" then
-                for i = 1, #allowPrefixes do
-                    local prefix = allowPrefixes[i]
-                    if key:sub(1, #prefix) == prefix then
-                        copy = true
-                        break
-                    end
-                end
-            end
-            if copy and key ~= "hlOverride" and key ~= "hlAggroSize" then dstConf[key] = DeepCopy(value) end
+            local value = srcConf[key]
+            dstConf[key] = type(value) == "table" and DeepCopy(value) or value
         end
     end
-    if scopes.general then
-        -- Nil means inherit; pairs(srcConf) cannot clear an old destination override.
-        dstConf.frameBarShape = srcConf.frameBarShape
-        dstConf.slantedBarDirection = srcConf.slantedBarDirection
-        local gf = GF()
-        local policy = gf and gf.BlessingPriorities
-        if policy and (srcKind == "party" or srcKind == "raid") and (dstKind == "party" or dstKind == "raid") then
-            for key in pairs(policy.Defaults) do dstConf[key] = srcConf[key] end
+    for key in pairs(allowTables) do dstConf[key] = DeepCopy(srcConf[key]) or {} end
+    if #allowPrefixes > 0 then
+        for key, value in pairs(srcConf) do
+            if type(key) == "string" and not GF_COPY_EXCLUDE[key] and key ~= "hlOverride" and key ~= "hlAggroSize" then
+                for _, prefix in ipairs(allowPrefixes) do
+                    if key:sub(1, #prefix) == prefix then dstConf[key] = DeepCopy(value) break end
+                end
+            end
         end
     end
     if scopes.highlight then
@@ -877,11 +885,7 @@ local function CopyGroupSettings(srcKind, dstKind, scopes, db, settle)
         CopyGroupBarsGatedValues(srcConf, dstConf)
     end
     if scopes.health then
-        -- Group fill settings are direct fields. Nil also clears an old direction or division.
-        for _, key in ipairs(GROUP_FILL) do dstConf[key] = srcConf[key] end
         for _, key in ipairs(HEALTH_GATED) do CopyGated(srcConf, dstConf, key) end
-        dstConf.opacityEnabled = srcConf.opacityEnabled
-        dstConf.powerBarTexture, dstConf.powerBarBgTexture = srcConf.powerBarTexture, srcConf.powerBarBgTexture
         CopyGroupTextures(srcConf, dstConf)
         local overrides = M.UnitEditorOverrides
         overrides.SetBorders(ConfKey(dstKind), dstConf, overrides.BorderValues(ConfKey(srcKind), srcConf))
@@ -952,7 +956,7 @@ M.Assign(GroupPage, {
     FrameProvider = FrameProvider, FrameProviderTooltip = FrameProviderTooltip, SetFrameProvider = SetFrameProvider,
     RaidManagerMode = RaidManagerMode, SetRaidManagerMode = SetRaidManagerMode,
     GF_COPY_CATEGORIES = GF_COPY_CATEGORIES, NewGFCopyScopes = NewGFCopyScopes, CopyGroupSettings = CopyGroupSettings,
-    CopyPrioritySettings = CopyPrioritySettings, SyncLookToAllGroups = SyncLookToAllGroups, FrameSizeLimits = FrameSizeLimits,
+    CopyDimension = CopyDimension, CopyPrioritySettings = CopyPrioritySettings, SyncLookToAllGroups = SyncLookToAllGroups, FrameSizeLimits = FrameSizeLimits,
     EachHighlightField = EachHighlightField, MirrorSharedGroupAuras = MirrorSharedGroupAuras,
     ResolveControlMeta = ResolveGroupControlMeta,
 })

@@ -399,6 +399,68 @@ do
         Plan.Run({ { src, dst } }, manual, "Copy test")
         Check(trial and Plan.Changes(trial) == 0 and Changed(before, db) == n, src .. " to " .. dst .. ": trial and saved copy differ")
     end
+    -- An absent setting is meaningful in a sparse profile. Capture the source
+    -- independently of the trial: both engines could otherwise make the same mistake.
+    do
+        local src, dst = db.gf_party, db.gf_raid
+        src.showName, dst.showName = false, true
+        src.hpTextLeftAbsorbIcon, dst.hpTextLeftAbsorbIcon = nil, true
+        src.powerFullValueShort, dst.powerFullValueShort = nil, true
+        src.frameScaleManual, dst.frameScaleManual = nil, 125
+        src.hpTextLeftFontSize, dst.hpTextLeftFontSize = nil, 21
+        src.threatTextColorCurve, dst.threatTextColorCurve = nil, true
+        src.dispelBorderEnabled, dst.dispelBorderEnabled = nil, true
+        src.hlOverride, dst.hlOverride = true, true
+        src.hlPrioEnabled, dst.hlPrioEnabled, src.hlPrioOrder, dst.hlPrioOrder = nil, nil, nil, nil
+        src.highlightPrioEnabled, dst.highlightPrioEnabled = false, true
+        src.highlightPrioOrder, dst.highlightPrioOrder = { "dispel", "aggro" }, { "aggro", "dispel" }
+        local policy = GF.BlessingPriorities
+        if policy then
+            for key in pairs(policy.Defaults) do src[key], dst[key] = nil, true end
+        end
+        local initial = DeepCopy(src)
+        Copy("party", "raid", Only("texts"))
+        Check(dst.showName == false and dst.hpTextLeftAbsorbIcon == nil and dst.powerFullValueShort == nil
+            and dst.frameScaleManual == 125 and dst.hpTextLeftFontSize == 21, "sparse Texts leaked or retained overrides")
+        Copy("party", "raid", Only("status"))
+        Check(dst.threatTextColorCurve == nil and dst.dispelBorderEnabled, "sparse Status leaked or retained overrides")
+        Copy("party", "raid", Only("highlight"))
+        Check(dst.dispelBorderEnabled == nil and dst.highlightPrioEnabled == false and dst.highlightPrioOrder[1] == "dispel"
+            and dst.highlightPrioOrder ~= src.highlightPrioOrder, "Highlight missed its legacy fields or shared the table")
+        Copy("party", "raid", Only("bars"))
+        if policy then for key in pairs(policy.Defaults) do Check(dst[key] == true, "Bars touched " .. key) end end
+        Copy("party", "raid", Only("layout"))
+        Check(dst.frameScaleManual == nil and dst.hpTextLeftFontSize == nil, "sparse Layout left a manual value")
+        if policy then for key in pairs(policy.Defaults) do Check(dst[key] == nil, "Layout retained " .. key) end end
+        Check(Changed(initial, src) == 0, "Party mutated while copying a sparse profile")
+        Restore(base)
+        src.spellIndicators, dst.spellIndicators = nil, { specs = { one = { old = true } }, style = { alpha = .5 } }
+        src.auras.iconZoom = .54
+        Copy("party", "raid", Only("aurastyle"))
+        Check(src.spellIndicators == nil and dst.spellIndicators.specs.one.old and dst.auras.iconZoom == .54,
+            "Aura style wrote the source or replaced tracked spells")
+        Copy("party", "raid", Only("features"))
+        Check(not (dst.spellIndicators.specs and dst.spellIndicators.specs.one), "an empty source kept tracked spells")
+        src.auras, dst.auras.buff.enabled, dst.auras.iconZoom = nil, true, .43
+        Copy("party", "raid", Only("auras"))
+        Check(src.auras == nil and not dst.auras.buff.enabled and dst.auras.iconZoom == .43, "empty Aura options lost style")
+        Restore(base)
+        db.player.key, db.player.copy, db.player.value = 11, 12, 13
+        db.target.showName = not db.player.showName
+        Copy("target", "player", Only("texts"))
+        Check(db.player.key == 11 and db.player.copy == 12 and db.player.value == 13, "Texts contains comment words")
+        for _, flag in ipairs({ true, false, "inherit" }) do
+            db.target.opacityEnabled, db.player.opacityEnabled = flag, not flag
+            if flag == "inherit" then db.target.opacityEnabled, db.player.opacityEnabled = nil, true end
+            db.target.hpBgAlpha, db.target.powerBarAlpha = .26, .31
+            Copy("target", "player", Only("opacity"))
+            local one = mw.core.UF.Config.CompileSpec("target", {}, false)
+            local two = mw.core.UF.Config.CompileSpec("player", {}, false)
+            Check(db.player.opacityEnabled == db.target.opacityEnabled and one.backgroundAlpha == two.backgroundAlpha
+                and one.power.alpha == two.power.alpha, "copied opacity is inactive")
+        end
+        Restore(base)
+    end
     -- Options keep the destination's appearance, even before its first legacy migration.
     do
         local auras = db.auras3
@@ -661,7 +723,8 @@ local function SweepBorders()
     local model = {
         UnitEditorOverrides = { BorderValues = M.UnitEditorOverrides.BorderValues, SetBorders = M.UnitEditorOverrides.SetBorders,
             CrossCopy = function(_, _, _, _, _, settle) settle() return 1 end },
-        UnitPage = { CopyUnitInto = Finish, CopyUnitSettings = Finish, EnsureUnitDB = M.UnitPage.EnsureUnitDB },
+        UnitPage = { CopyUnitInto = Finish, CopyUnitSettings = Finish, EnsureUnitDB = M.UnitPage.EnsureUnitDB,
+            CASTBAR_FIELDS = {}, AURA_COPY_UNITS = {} },
         AurasParts = M.AurasParts,
         GlobalBarsParts = M.GlobalBarsParts,
         EnsureDB = function() return profile end,
@@ -1027,7 +1090,14 @@ end
 local steps, worst = { Count(function() World.FireScript(ui.headerAction, "OnClick", "LeftButton") end) }, 0
 local popup = assert(ui.copyPopup.GetPopup())
 Check(popup:IsShown(), "the Copy… button did not open the window")
-Check(state.tab == "from" and state.scope == "target", "the window did not open on Copy from… of Target")
+Check(state.tab == "to" and state.scope == "target" and not popup.run._msuf2DesiredEnabled, "Copy to starts without targets")
+Check(popup:GetWidth() < 500 and popup.modes.single:GetText() == "Single setting", "compact What to copy controls missing")
+local function CardLabel(card)
+    local short = { targettarget = "ToT", focustarget = "FT", pettarget = "PT" }
+    return short[card.scope] or Plan.Label(card.scope)
+end
+World.FireScript(popup.from, "OnClick", "LeftButton")
+Check(state.tab == "from", "Copy from did not select a single source")
 Check(popup:IsEventRegistered("GLOBAL_MOUSE_DOWN") and popup:IsEventRegistered("PLAYER_REGEN_DISABLED"),
     "the first open does not listen for a click outside and combat")
 local function Waiting() return state.timer ~= nil and state.timer.active end
@@ -1046,20 +1116,17 @@ print(string.format("%s: window counted in %d frames, first %.1fk, worst later %
 for _, card in ipairs(popup.cards) do
     if card:IsShown() then
         local count = Plan.Try(card.scope, "target", state.manual)
-        local text = card.line:GetText()
+        local text = card.detail
         Check(text:find(count == 0 and "Nothing would change" or count == 1 and "1 change" or count .. " changes", 1, true) == 1,
             "card " .. card.scope .. " says " .. text .. ", the model counts " .. count)
-        Check(card.picture.scope == card.scope, "card " .. card.scope .. " pictures " .. tostring(card.picture.scope))
+        Check(not card.picture and card.name:GetText() == CardLabel(card), "wrong copy target label")
     end
 end
 Check(popup.run:GetText() == "Copy from Player", "the run button says " .. tostring(popup.run:GetText()))
--- The Player card fits the portrait and frame together, including the castbar where it reaches lower.
+-- The standalone picture still fits the portrait and frame together, including the castbar.
 do
-    local cardPicture
-    for _, card in ipairs(popup.cards) do
-        if card:IsShown() and card.scope == "player" then cardPicture = card.picture end
-    end
-    Check(cardPicture and cardPicture:GetHeight() == 46, "missing Player picture in Copy from")
+    local cardPicture = M.FramePicture.Create(mw.env.UIParent, 160, 46)
+    cardPicture:Show()
     local trial = Plan.NewTrial()
     local player = trial.player
     player.width, player.height = 100, 40
@@ -1105,7 +1172,7 @@ end
 local function ChipSum()
     local sum = 0
     for _, button in ipairs(popup.chips) do
-        if button:IsShown() and button.on then sum = sum + (tonumber(button.count:GetText():match("^%d+")) or 0) end
+        if button:IsShown() and button.on then sum = sum + (button.changes or 0) end
     end
     return sum
 end
@@ -1118,7 +1185,7 @@ local function Holding(src, dst, sizeChip)
     for _, button in ipairs(popup.chips) do
         if button:IsShown() and button.on and not button.chip.size then
             local _, back = Plan.Share(src, dst, state.manual, button.chip, true)
-            local text = button.count:GetText()
+            local text = button.detail
             local says = text:find("sizes with ", 1, true) ~= nil
             Check(says == ((back or 0) > 0) and (not says or text:find("sizes with " .. sizeChip, 1, true) ~= nil),
                 src .. ": " .. button.chip.id .. " holds back " .. tostring(back) .. " sizes, its chip says " .. text)
@@ -1150,6 +1217,7 @@ do
     local partyH, raidH = party.powerHeight, raid.powerHeight
     party.powerHeight, raid.powerHeight = 4, 9
     M.CopyWindow.Toggle(state.anchor, state.ui, "party")
+    M.CopyWindow.SetTab("from")
     state.manual.bars = true
     M.CopyWindow.Pick("raid")
     while Waiting() do
@@ -1159,6 +1227,7 @@ do
     Check(Holding("raid", "party", "Size and layout") > 0, "no chip of Party like Raid says its sizes go with Size and layout")
     party.powerHeight, raid.powerHeight = partyH, raidH
     M.CopyWindow.Toggle(state.anchor, state.ui, "target")
+    M.CopyWindow.SetTab("from")
     while Waiting() do
         state.timer:Cancel()
         M.CopyWindow.Paint()
@@ -1177,37 +1246,45 @@ local function CheckMarks(tab)
         if card:IsShown() then
             local shown, hidden = card.dot, card.mark
             if tab == "to" then shown, hidden = card.mark, card.dot end
-            Check(Visible(shown) and not Visible(hidden.tick), tab .. ": card " .. card.scope .. " shows a stale mark")
+            Check(Visible(shown) == card.marks and not Visible(hidden.tick), tab .. ": card " .. card.scope .. " shows a stale mark")
         end
     end
 end
 CheckMarks("from")
--- A card's picture draws its texts over the window, which sits high in its strata (the client puts a child one level
--- over its parent; the world leaves that to the test).
+-- Standalone pictures draw their text over a high parent.
+picture:Show()
 for _, card in ipairs(popup.cards) do
-    local scene = card:IsShown() and not Plan.IsGroup(card.scope) and card.picture.root.units[card.scope]
+    local scene = card:IsShown() and not Plan.IsGroup(card.scope) and picture:Paint(card.scope) and picture.root.units[card.scope]
     local text = scene and (scene:Frame().nameText or scene:Frame().hpText)
     if text then
         local over = popup:GetFrameLevel() + 3
-        card.picture.body:SetFrameLevel(over)
-        card.picture:Paint(card.scope)
+        picture.body:SetFrameLevel(over)
+        picture:Paint(card.scope)
         local level = text:GetParent():GetFrameLevel()
         Check(text:IsShown() and text:GetText() ~= "" and level > over, string.format(
             "card %s draws its text at level %d under its picture's %d", card.scope, level, over))
     end
 end
+picture:Hide()
 Check(popup.cards[1].dot.rim:GetTexture():find("circle", 1, true), "the choice dot is not round")
 M.CopyWindow.SetTab("to")
 M.CopyWindow.Pick("player")
 M.CopyWindow.Pick("pet")
 mw:RunTimers()
 CheckMarks("to")
+World.FireScript(popup.modes.single, "OnClick", "LeftButton")
+mw:RunTimers()
+Check(popup.fields.width:IsShown() and state.manual.field == "width", "single setting did not expose dimensions")
+Check(state.picked.player and state.picked.pet and not popup.chips[1]:IsShown(), "single width lost targets or left categories active")
+M.CopyWindow.SetField("parts")
+mw:RunTimers()
+Check(state.picked.player and state.picked.pet and popup.chips[1]:IsShown(), "categories did not return after single width")
 Check(popup.run:GetText() == "Copy to 2 frames", "the Copy to button says " .. tostring(popup.run:GetText()))
 saved = Snapshot()
 World.FireScript(popup.run, "OnClick", "LeftButton")
 mw:RunTimers()
 Check(not popup:IsShown(), "the window stayed open after the copy")
-Check(M.historyUndo[#M.historyUndo].label == "Copy Target to 2 frames", "the copy's undo step is " .. M.historyUndo[#M.historyUndo].label)
+Check(M.historyUndo[#M.historyUndo].label == "Copy Target to Player, Pet", "the copy's undo step is " .. M.historyUndo[#M.historyUndo].label)
 Check(Plan.Changes(saved) > 0, "Copy to 2 frames changed nothing")
 CheckFixed(saved, "player", "window copy")
 CheckFixed(saved, "pet", "window copy")
@@ -1231,6 +1308,77 @@ local function Same(a, b)
     return true
 end
 
+-- Mixed defaults, explicit None and a history change while the dialog is open.
+do
+    local initial = Snapshot()
+    local function Click(button)
+        World.FireScript(button, "OnClick", "LeftButton")
+        Settle()
+    end
+    local function Chip(key)
+        for _, button in ipairs(popup.chips) do
+            if button:IsShown() and button.chip.id == key then return button end
+        end
+    end
+    Reopen()
+    M.CopyWindow.Pick("party")
+    Click(popup.family)
+    Click(popup.none)
+    Click(popup.family)
+    Check(not state.picked.party, "None reselected a hidden destination")
+    popup:Hide()
+    M.CopyWindow.Toggle(ui.headerAction, ui, "party")
+    Click(popup.checkNone)
+    M.CopyWindow.Pick("player")
+    Settle()
+    Check(not Chip("health").on and not popup.run._msuf2DesiredEnabled, "None selected a newly shown category")
+    popup:Hide()
+    db.target.width, db.player.width, db.pet.width = 301, 301, 96
+    db.target.height, db.player.height, db.pet.height = 36, 36, 21
+    db.target.showName, db.player.showName, db.pet.showName = true, false, false
+    M.SyncExternalHistoryState()
+    Reopen()
+    M.CopyWindow.Pick("player")
+    M.CopyWindow.Pick("pet")
+    Settle()
+    Check(Chip("texts").mixed and Chip("texts").name:GetText():find("1/2", 1, true), "mixed defaults read as all")
+    Click(Chip("texts"))
+    Check(not Chip("texts").mixed and Chip("texts"):GetChecked(), "mixed click did not select both")
+    Click(popup.run)
+    Check(db.player.showName and db.pet.showName and M.Undo() and not db.player.showName and not db.pet.showName, "mixed copy or undo")
+    Reopen()
+    M.CopyWindow.Pick("player")
+    M.CopyWindow.Pick("pet")
+    Click(popup.modes.single)
+    Click(popup.fields.width)
+    Click(popup.run)
+    local single = M.GetHistoryState()
+    Check(single.undoChange:find("96 px -> 301 px", 1, true) and single.undoAction:find("301 px -> 96 px", 1, true)
+        and single.undoChange:find("Pet", 1, true) and not single.undoChange:find("Player", 1, true), "width feedback: " .. single.undoChange)
+    Check(M.Undo() and M.GetHistoryState().redoChange == single.undoChange, "missing width redo")
+    db.player.width = 255
+    M.SyncExternalHistoryState()
+    Reopen()
+    M.CopyWindow.Pick("player")
+    M.CopyWindow.Pick("pet")
+    Click(popup.modes.single)
+    Click(popup.fields.width)
+    Click(popup.run)
+    local mixed = M.GetHistoryState()
+    Check(mixed.undoDetails == "Player · 301 px -> 255 px\nPet · 301 px -> 96 px", "wrong widths on Undo: " .. tostring(mixed.undoDetails))
+    Check(M.Undo() and M.GetHistoryState().redoDetails == "Player · 255 px -> 301 px\nPet · 96 px -> 301 px", "wrong widths on Redo")
+    M.RunWithHistory("Test width", "test:width", function() M.SetUnitValue("target", "width", 333, "MSUF2_FRAME_SIZE") end)
+    mw:RunTimers()
+    Reopen()
+    M.CopyWindow.Pick("pet")
+    Click(popup.modes.single)
+    Check(M.Undo() and not popup:IsShown(), "outdated copy survived undo")
+    M.CopyWindow.Run()
+    Check(db.pet.width == 96 and db.target.width == 301, "stale width copied after undo")
+    Restore(initial)
+    M.SyncExternalHistoryState()
+end
+
 -- Mirrored paths count once across both destinations. Per-row changes still count separately.
 if listed.mythicraid then
     local initial = Snapshot()
@@ -1238,6 +1386,7 @@ if listed.mythicraid then
     db.gf_raid.auras.iconZoom, db.gf_mythicraid.auras.iconZoom = .02, .03
     db.gf_party.auras.buff.enabled, db.gf_raid.auras.buff.enabled, db.gf_mythicraid.auras.buff.enabled = true, false, false
     db.gf_party.auras.buff.filterToken, db.gf_raid.auras.buff.filterToken, db.gf_mythicraid.auras.buff.filterToken = "Player", "ALL", "ALL"
+    M.SyncExternalHistoryState()
     M.CopyWindow.Toggle(ui.headerAction, ui, "party")
     state.manual, state.shares = Only("aurastyle"), {}
     state.manual.auras = true
@@ -1245,7 +1394,6 @@ if listed.mythicraid then
     M.CopyWindow.Pick("raid")
     M.CopyWindow.Pick("mythicraid")
     Settle()
-    M.SyncExternalHistoryState()
     local before, count = Snapshot(), ChipSum()
     M.CopyWindow.Run()
     local changed = Changed(before, db)
@@ -1264,7 +1412,7 @@ do
     Settle()
     local line
     for _, card in ipairs(popup.cards) do
-        if card:IsShown() and card.scope == "pet" then line = card.line:GetText() end
+        if card:IsShown() and card.scope == "pet" then line = card.detail end
     end
     Check(line and line:lower():find("texts") and not line:lower():find("color"), "Texts-only Pet card says " .. tostring(line))
     popup:Hide()
@@ -1343,6 +1491,25 @@ do
     Restore(initial)
 end
 
+-- Single dimensions travel without any other saved change, including offsets and the other dimension.
+do
+    for _, pair in ipairs({ { "player", "target" }, { "party", "raid" }, { "party", "priority" } }) do
+        for _, field in ipairs({ "width", "height" }) do
+            local initial, one = Snapshot(), { field = field }
+            Plan.Begin()
+            local count, trial = Plan.Trial(pair[1], pair[2], one)
+            Check(count <= 1, "single dimension counted unrelated changes")
+            if count > 0 then
+                Check(Plan.Run({ pair }, one, "Copy dimension") == 1 and Plan.Changes(trial) == 0,
+                    "single dimension did not match its trial")
+            end
+            Restore(initial)
+        end
+    end
+    Plan.Begin()
+    Check(Plan.Try("player", "raid", { field = "width" }) == 0, "single dimension crossed frame families")
+end
+
 -- Each visible count is an exclusive set of saved keys, even on a fresh aura workspace.
 do
     local initial, tested = Snapshot(), {}
@@ -1363,13 +1530,14 @@ do
         local manual = DeepCopy(ALL)
         manual.size, manual.layout = size, size
         M.CopyWindow.Toggle(ui.headerAction, ui, dst)
+        M.CopyWindow.SetTab("from")
         state.manual, state.shares = manual, {}
         M.CopyWindow.Pick(src)
         FinishCounting()
         local total, full = Plan.Trial(src, dst, manual)
         local counts = {}
         for id, button in pairs(Buttons()) do
-            if button.on then counts[id] = assert(tonumber(button.count:GetText():match("^%d+"))) end
+            if button.on then counts[id] = assert(button.changes) end
         end
         for id, count in pairs(counts) do
             local button = Buttons()[id]
@@ -1386,7 +1554,7 @@ do
             for other, expected in pairs(counts) do
                 if other ~= id then
                     local otherButton = buttons[other]
-                    Check(otherButton and otherButton.on and tonumber(otherButton.count:GetText():match("^%d+")) == expected,
+                    Check(otherButton and otherButton.on and otherButton.changes == expected,
                         what .. ": count changed for " .. other)
                 end
             end
@@ -1462,6 +1630,7 @@ do
     local initial, cases = Snapshot(), 0
     local function WindowCase(src, dst, manual)
         M.CopyWindow.Toggle(ui.headerAction, ui, dst)
+        M.CopyWindow.SetTab("from")
         state.manual, state.shares = manual, {}
         M.CopyWindow.Pick(src)
         Settle()
@@ -1470,11 +1639,15 @@ do
         local what = src .. " to " .. dst .. " case " .. (cases + 1)
         for _, button in ipairs(popup.chips) do
             if button:IsShown() and (button.on or not button.chip.size) then
-                Check(button.count:GetText():match("^%d+"), what .. ": negative or missing count for " .. button.chip.id)
+                Check(button.changes and button.changes >= 0, what .. ": negative or missing count for " .. button.chip.id)
             end
         end
         Check(total >= 0 and ChipSum() == total, what .. ": chip sum differs from total")
         World.FireScript(popup.run, "OnClick", "LeftButton")
+        if total == 0 then
+            Check(not popup.run._msuf2DesiredEnabled and popup:IsShown(), what .. ": no-op submitted")
+            popup:Hide()
+        end
         Check(not popup:IsShown() and Changed(before, db) == total and Plan.Changes(trial) == 0, what .. ": count, trial and copy disagree")
         local conf = Conf(db, dst)
         local spec = Plan.IsGroup(dst) and GF.CompileSpecFromConf(dst, conf) or mw.core.UF.Config.CompileSpec(dst, {}, false)
@@ -1529,23 +1702,21 @@ popup:Hide()
 Reopen()
 Settle()
 for _, card in ipairs(popup.cards) do
-    Check(not card:IsShown() or card.line:GetText() ~= "Counting…", "card " .. tostring(card.scope) .. " counts forever after a quiesce")
+    Check(not card:IsShown() or card.detail ~= "Counting…", "card " .. tostring(card.scope) .. " counts forever after a quiesce")
 end
 
--- Copy to… and back: the Result pictures paint again and the Copy to… section heads go.
+-- Copy to… and back: the Copy to… section heads go.
 M.CopyWindow.SetTab("to")
 Settle()
 M.CopyWindow.SetTab("from")
 Settle()
-Check(popup.now.root:IsActive() and popup.after.root:IsActive(), "the Result pictures stay blank after Copy to… and back")
-for _, head in ipairs(popup.heads) do
-    Check(not head:IsShown() and not head.rest:IsShown(), "a Copy to… heading stays over the Copy from… cards")
-end
--- A recycled card never shows another frame's picture, also in the first frame after a tab switch with counts left.
-local function PicturesMatch(what)
+Check(not popup.now and not popup.after and not popup.result, "Copy from still builds result pictures")
+Check(not popup.all:IsShown() and not popup.none:IsShown(), "multi-select actions shown in Copy from")
+-- A recycled card never shows another frame's name, also in the first frame after a tab switch with counts left.
+local function LabelsMatch(what)
     for _, card in ipairs(popup.cards) do
-        Check(not card:IsShown() or not card.picture:IsShown() or card.picture.scope == card.scope,
-            what .. ": the " .. tostring(card.scope) .. " card shows " .. tostring(card.picture.scope))
+        Check(not card:IsShown() or (not card.picture and card.name:GetText() == CardLabel(card)),
+            what .. ": wrong frame label for " .. tostring(card.scope))
     end
 end
 -- Pet as large as Target: Copy to… then lists it among the same size first, so the cards change frames.
@@ -1554,15 +1725,15 @@ local petSize = { petConf.width, petConf.height }
 petConf.width, petConf.height = M.FramePicture.Size("target"), select(3, M.FramePicture.Size("target"))
 Plan.Begin()
 M.CopyWindow.SetTab("to")
-PicturesMatch("Copy to…")
+LabelsMatch("Copy to…")
 M.CopyWindow.Pick("player")
 state.manual.texts = false
 M.CopyWindow.SetTab("from")
-PicturesMatch("Copy from… after unticking Texts")
+LabelsMatch("Copy from… after unticking Texts")
 Settle()
-PicturesMatch("Copy from… counted")
+LabelsMatch("Copy from… counted")
 for _, card in ipairs(popup.cards) do
-    Check(not card:IsShown() or card.picture:IsShown(), "the " .. tostring(card.scope) .. " card's picture stays hidden")
+    Check(not card:IsShown() or card.name:IsShown(), "missing frame label")
 end
 state.manual.texts = nil
 petConf.width, petConf.height = petSize[1], petSize[2]
@@ -1578,6 +1749,7 @@ end
 popup:Hide()
 Reopen()
 M.CopyWindow.SetTab("to")
+World.FireScript(popup.family, "OnClick", "LeftButton")
 M.CopyWindow.PickAll()
 Check(Waiting(), "All frames counted everything in one frame")
 Check(not popup.run._msuf2DesiredEnabled, "the Copy to button is on while frames are still being counted")
@@ -1659,9 +1831,14 @@ if UP.CASTBAR_FIELDS.target and bare then
     M.CopyWindow.SetTab("to")
     Settle()
     Check(Plan.SizeClass("target", bare) == "same", bare .. " did not get Target's size")
+    for _, chip in ipairs(Plan.CHIPS) do
+        if chip.id == "castbar" then
+            Check(not Plan.Offers("target", bare, chip) and not Plan.Offers(bare, "target", chip), "castbar offered for " .. bare)
+        end
+    end
     local said
     for _, card in ipairs(popup.cards) do
-        if card:IsShown() and card.scope == bare then said = card.line:GetText() end
+        if card:IsShown() and card.scope == bare then said = card.detail end
     end
     Check(said and said:find("Has no castbar", 1, true), bare .. "'s card says " .. tostring(said))
     print(string.format("%s: same-size %s card says %q", flavor, bare, said))
@@ -1694,16 +1871,18 @@ do
     local action = M.EditorShell.Module("groupframes").adapter.HeaderAction("priority", groupUI)
     action.click(ui.headerAction)
     Settle()
-    Check(popup:IsShown() and state.scope == "priority" and popup.now.scope == "priority", "Priority opened a different frame")
+    Check(popup:IsShown() and state.scope == "priority" and not popup.now, "Priority opened a different frame")
     popup:Hide()
     Reopen()
     M.CopyWindow.SetTab("to")
     Settle()
+    World.FireScript(popup.family, "OnClick", "LeftButton")
+    Settle()
     local found
     for _, card in ipairs(popup.cards) do
-        if card:IsShown() and card.scope == "priority" then found = card.picture.scope == "priority" end
+        if card:IsShown() and card.scope == "priority" then found = card.name:GetText() == Plan.Label("priority") end
     end
-    Check(found, "Missing Priority destination picture")
+    Check(found, "Missing Priority destination label")
     popup:Hide()
 end
 -- The world has no Blizzard_AuraContainer (a fixture limit the aura copy reports); nothing else may be reported.

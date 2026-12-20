@@ -208,6 +208,12 @@ local function PopulateCopyPopup(popup, opts, api, scopes, categories, targets, 
         SetAll(false, opts.noneFeedback or "Copy categories cleared")
     end)
     RegisterOwnedControl(noneBtn, opts, "categories.none", "No copy categories", "button", "ephemeral")
+    -- An individual field uses the same recipients and Run button as the category list.
+    function api.SetCategoriesShown(shown)
+        for _, check in ipairs(popup._checks) do W.SetControlShown(check, shown) end
+        allBtn:SetShown(shown)
+        noneBtn:SetShown(shown)
+    end
     if opts.runLabel then
         local runBtn = CopyPopupButton(popup, opts.runLabel, opts.runWidth or 128, "action")
         runBtn:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -16, 12)
@@ -219,7 +225,234 @@ local function PopulateCopyPopup(popup, opts, api, scopes, categories, targets, 
     end
     if type(opts.onPopupCreated) == "function" then opts.onPopupCreated(popup, api) end
 end
+local function LayoutCopyTargets(api, opts, targets, width, source)
+    local D, popup, Label = M.CopyDialog, api.GetPopup(), opts.sourceLabel
+    local rows, x, y = { {} }, 16, 73
+    local first, peer, known = nil, api.peer, false
+    local picked = opts.selectedTarget(source)
+    local names = {}
+    for _, t in ipairs(targets) do
+        local visible = (not opts.isTargetVisible or opts.isTargetVisible(t.key, source))
+            and not (api.from and t.key == "all")
+        t.button:SetShown(visible)
+        if visible then
+            if opts.dynamicLabels then
+                local label = opts.targetLabelText(t.key)
+                t.button:SetText(label)
+                local text = t.button._msuf2Label
+                t.width = math.min(width - 32, math.max(50, math.ceil(text:GetUnboundedStringWidth()) + 15))
+            end
+            first = first or t.key
+            if peer == t.key then known = true end
+            if x + t.width > width - 16 and #rows[#rows] > 0 then
+                rows[#rows + 1], x = {}, 16
+            end
+            local row = rows[#rows]
+            row[#row + 1] = t
+            x = x + t.width + 4
+        end
+    end
+    if not known then api.peer = first end
+    if api.from then picked = api.peer end
+    for _, row in ipairs(rows) do
+        local room = width - 32 - (#row - 1) * 4
+        for _, t in ipairs(row) do room = room - t.width end
+        x = 16
+        for _, t in ipairs(row) do
+            local valid = not api.single or not opts.isTargetAvailable or opts.isTargetAvailable(t.key, api.field)
+            if opts.isTargetAvailable then W.SetControlEnabled(t.button, valid) end
+            local on = valid and (type(picked) == "table" and picked[t.key] == true or picked == t.key)
+            if on then names[#names + 1] = t.key == "all" and M.Tr("All") or Label(t.key) end
+            t.button:SetActive(on)
+            local w = t.width + room / #row
+            t.button:SetWidth(w)
+            D.Place(t.button, popup, x, y)
+            x = x + w + 4
+        end
+        y = y + 28
+    end
+    return y + 6, picked, names
+end
+local function SingleChoice(api, opts, width, y)
+    local D, popup = M.CopyDialog, api.GetPopup()
+    local picker = popup.picker
+    local choices, field = opts.singleChoices(api.source, api.target, api.from)
+    for _, item in ipairs(choices) do
+        if item.value == api.field then field = item end
+    end
+    -- A different source must never silently select another setting.
+    if not api.field then field = choices[1] end
+    if field then api.field = field.value end
+    popup.singleField = api.field
+    picker:SetValues(choices)
+    picker:SetValue(api.field)
+    D.Place(picker, popup, 13, y + 3)
+    W.SetControlShown(picker, true)
+    popup.value:SetText(field and field.display or "")
+    D.Place(popup.value, popup, width - 124, y + 6)
+    popup.value:Show()
+    return field
+end
+local function CopyFooter(api, opts, y, names, count, total, field)
+    local D, popup, Label = M.CopyDialog, api.GetPopup(), opts.sourceLabel
+    local multi, name = opts.multiple, names[1]
+    local path = name or M.Tr("None")
+    if #names > 1 then path = table.concat(names, ", ") end
+    local fixed = Label(api.fixed)
+    local action = M.Tr("Copy")
+    if name then
+        if api.from then action = M.Format("Copy from %s", name)
+        elseif #names == 1 then action = M.Format("Copy to %s", name)
+        else action = M.Format(multi, #names) end
+    end
+    if #names > 2 then path = action
+    else path = api.from and path .. "  >  " .. fixed or fixed .. "  >  " .. path end
+    local detail = field and (field.text .. "  " .. field.display) or M.Format("%d of %d selected", count, total)
+    if opts.note and not field then detail = M.Tr(opts.note) end
+    api.ready = name ~= nil and (opts.fixedSetting ~= nil or api.single and field ~= nil or not api.single and count > 0)
+    D.Bottom(popup, y, count, not api.single and total or nil, path, detail, action, api.ready)
+end
+-- Direction is a property of the dialog, not the editor selection. The owner still validates
+-- each pair, computes its available categories and performs the complete history transaction.
+local function CompactCopy(anchorButton, opts)
+    local D, popup = M.CopyDialog
+    local api, targets, checks = {}, {}, {}
+    local width = math.max(456, opts.width or 0)
+    local function Pick(key)
+        if api.single and opts.isTargetAvailable and not opts.isTargetAvailable(key, api.field) then return end
+        if api.from then api.peer = key else opts.onTargetClick(key, api, popup) end
+        api.Refresh()
+    end
+    local function SetTargets(none)
+        local picked = opts.selectedTarget(opts.sourceKey())
+        for _, target in ipairs(targets) do
+            if target.button:IsShown() and (picked[target.key] == true) == none
+                and (none or not api.single or not opts.isTargetAvailable or opts.isTargetAvailable(target.key, api.field)) then
+                opts.onTargetClick(target.key, api, popup)
+            end
+        end
+        api.Refresh()
+    end
+    local function SetChecks(on)
+        for i, cat in ipairs(opts.categories) do
+            if not on or checks[i].available then opts.scopes[cat.key] = on end
+        end
+        api.Refresh()
+    end
+    local Label = opts.sourceLabel
+    function api.Refresh()
+        if not popup then return end
+        local fixed = opts.sourceKey()
+        if fixed ~= api.fixed then popup:Hide() return end
+        local y, picked, names = LayoutCopyTargets(api, opts, targets, width, fixed)
+        if api.from then api.source, api.target = picked, fixed
+        else api.source, api.target = fixed, picked end
+        if opts.onPair and #names > 0 then opts.onPair(api.source, api.target) end
+        D.Top(popup, M.Tr(opts.copyTitle) .. "  /  " .. Label(fixed), api.from, opts.multiple, #names)
+        y = D.What(popup, y, api.single)
+        local count, total, field = 0, 0
+        if not api.single then popup.singleField = nil end
+        for i, cat in ipairs(opts.categories) do
+            local check = checks[i]
+            local valid, why = true
+            if opts.isCategoryAvailable then valid, why = opts.isCategoryAvailable(cat.key) end
+            check.available = valid
+            W.SetControlShown(check, not api.single)
+            if not api.single then
+                W.MoveWidget(check, popup, 13 + ((i - 1) % 2) * math.floor((width - 22) / 2), -y - math.floor((i - 1) / 2) * 28)
+                W.SetControlEnabled(check, valid)
+                W.SetControlDisabledReason(check, not valid and why or nil)
+                check:SetChecked(valid and opts.scopes[cat.key] == true)
+                if valid then total = total + 1 end
+                if valid and opts.scopes[cat.key] then count = count + 1 end
+            end
+        end
+        if opts.fixedSetting then
+            popup.what:SetText(M.Tr("What to copy") .. "    " .. opts.fixedSetting())
+        elseif api.single then
+            field = SingleChoice(api, opts, width, y)
+            y = y + 45
+        else
+            if popup.picker then W.SetControlShown(popup.picker, false) popup.value:Hide() end
+            y = y + math.ceil(#checks / 2) * 28
+        end
+        CopyFooter(api, opts, y, names, count, total, field)
+    end
+    local function Build()
+        popup = M.CreateMenuPopupPanel(UIParent, { solid = true })
+        popup:Hide()
+        D.New(popup, width, {
+            direction = function(from) api.from = from api.Refresh() end,
+            checks = SetChecks, targets = opts.multiple and SetTargets,
+            single = opts.singleChoices and function(on) api.single = on api.Refresh() end,
+            run = function()
+                if not popup:IsShown() or M.BlockCombatAction() or api.fixed ~= opts.sourceKey() then popup:Hide() return end
+                if api.ready then opts.onRun(api, popup) end
+            end,
+        })
+        popup._targetBtns, popup._checks, popup._runBtn = {}, checks, popup.run
+        RegisterOwnedControl(popup.run, opts, "run", opts.runLabel, "button", "action")
+        RegisterOwnedControl(popup.close, opts, "close", "Close copy popup", "button", "ephemeral")
+        for _, item in ipairs(opts.targets) do
+            local key = type(item) == "table" and (item.value or item.key) or item
+            if key ~= "all" or not opts.multiple then
+                local name = type(item) == "table" and item.text or opts.targetLabelText(key)
+                local btn = D.Action(popup, name, 70, function() Pick(key) end)
+                local caption = btn._msuf2Label
+                local size = math.ceil(caption.GetUnboundedStringWidth and caption:GetUnboundedStringWidth() or caption:GetStringWidth())
+                btn._msuf2CopyTarget = key
+                targets[#targets + 1] = { key = key, button = btn, width = math.min(width - 26, math.max(28, size + 14)) }
+                popup._targetBtns[key] = btn
+                RegisterOwnedControl(btn, opts, "target." .. tostring(key), M.Format("Copy target %s", M.Tr(name)), "button", "ephemeral")
+                if key ~= "all" then M.AddTooltip(btn, function() return Label(key) end, nil, { hook = true }) end
+            end
+        end
+        for i, cat in ipairs(opts.categories) do
+            checks[i] = Schema.Build(nil, popup, {
+                { "toggle", cat.key, nil, { cat.label, 13, -120, math.floor(width / 2) - 50 },
+                  bind = function(widget)
+                      widget._msuf2SkipHistoryCheckpoint = true
+                      widget:SetScript("OnClick", function(self)
+                          opts.scopes[cat.key] = self:GetChecked() == true
+                          api.Refresh()
+                      end)
+                      RegisterOwnedControl(widget, opts, "category." .. tostring(cat.key), cat.label, "toggle", "ephemeral")
+                  end,
+                  tip = cat.description and { cat.label, cat.description, { hook = true, titleAsLine = true } } or nil },
+            }, ROW_OPTIONS)[cat.key]
+        end
+        if opts.singleChoices then
+            local picker = W.Dropdown(popup, "", {}, width - 148)
+            picker._msuf2SkipHistoryCheckpoint = true
+            picker:SetOnValueChanged(function(value) api.field = value api.Refresh() end)
+            popup.picker = picker
+            popup.value = T.Font(popup, "GameFontNormal", "", T.colors.accent, "control")
+            popup.value:SetWidth(110)
+            popup.value:SetJustifyH("RIGHT")
+        end
+    end
+    function api.GetPopup() return popup end
+    function api.Hide() if popup then popup:Hide() end end
+    function api.Show(anchor, from)
+        if popup and popup:IsShown() then popup:Hide() return end
+        if M.BlockCombatAction() then return end
+        if not popup then Build() end
+        local fixed = opts.sourceKey()
+        if api.fixed ~= fixed then api.field = nil end
+        api.fixed, api.from, api.single = fixed, from == true, false
+        popup.ownerButton = anchor or anchorButton
+        api.Refresh()
+        M.ApplyPopupFramePriority(popup)
+        if M.frame then popup:SetScale(M.frame:GetEffectiveScale() / UIParent:GetEffectiveScale()) end
+        popup:ClearAllPoints()
+        popup:SetPoint("TOPRIGHT", popup.ownerButton, "BOTTOMRIGHT", 0, -8)
+        popup:Show()
+    end
+    return api
+end
+
 function Shared.MakeScopeCopyPopup(anchorButton, opts)
+    if opts and opts.copyTitle then return CompactCopy(anchorButton, opts) end
     -- Unit and group pages both expose a "copy this scope to another scope" popup.
     -- Keep the chrome and checkbox bookkeeping here; callers keep the actual copy action
     -- local so DB writes, history keys, and preview refreshes stay page-specific.

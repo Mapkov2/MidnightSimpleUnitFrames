@@ -1,7 +1,5 @@
 -- The Copy window of the unit and group editors: "Copy from…" (this frame takes the look of another) and "Copy to…"
--- (other frames take this frame's look). Cards picture each frame (FramePicture) and say what the copy would change;
--- counts and the after-picture come from CopyPlan, which runs the copy engines on a private profile. The engine runs a
--- paint needs are spread over frames (RUNS_PER_FRAME); the counts are kept while the window is open, dropped on close.
+-- (other frames take this frame's look). Count private trials once per selection and spread them over frames.
 local _, MSUF = ...
 local M = MSUF.MSUF2
 local T = M.Theme
@@ -10,16 +8,13 @@ local Plan = M.CopyPlan
 local Window = {}
 M.CopyWindow = Window
 
-local WIDTH, PAD, GAP = 760, 16, 8
-local TAB_H, CARD_H, PIC_H, RESULT_H, CHIP_H, BUTTON_H = 44, 104, 46, 64, 38, 26
--- A frame's engine budget in plain unit copies; a picture costs 1, an engine run what CopyPlan says (an aura copy the
--- whole frame).
+local WIDTH, PAD, GAP = 456, 13, 4
 local RUNS_PER_FRAME = 3
 local BUTTON_OPTS = { history = false, noSearch = true }
-local RUN_OPTS = { history = false, noSearch = true, role = "primary" }
+local RUN_OPTS = { history = false, noSearch = true, role = "success" }
 
 -- shares: the counted chip shares by src, dst and chip, for the player's ticks (manual) they were counted with.
-local state = { tab = "from", manual = {}, picked = {}, choice = {}, shares = {} }
+local state = { tab = "to", manual = {}, picked = {}, choice = {}, shares = {} }
 local popup
 
 local function Text(parent, template, color, role)
@@ -106,291 +101,420 @@ local function Share(src, dst, chip)
     return n, back, paths
 end
 
+-- Shared compact selector. The current editor scope never changes when direction changes.
+local D = {}
+M.CopyDialog = D
+local function Place(widget, parent, x, y)
+    widget:ClearAllPoints()
+    widget:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+end
+D.Place = Place
+local function Rule(panel, y)
+    local rule = panel:CreateTexture(nil, "ARTWORK")
+    rule:SetColorTexture(0.52, 0.60, 0.70, 0.32)
+    rule:SetSize(panel:GetWidth() - 2 * PAD, 1)
+    Place(rule, panel, PAD, y)
+    return rule
+end
+local function Action(panel, name, width, fn, options)
+    local btn = Button(panel, width, 23, options)
+    local text = btn._msuf2Label
+    text:ClearAllPoints()
+    text:SetPoint("LEFT", btn, "LEFT", 3, 0)
+    text:SetPoint("RIGHT", btn, "RIGHT", -3, 0)
+    text:SetJustifyH("CENTER")
+    text:SetWordWrap(false)
+    btn:SetText(M.Tr(name))
+    btn:SetScript("OnClick", fn)
+    return btn
+end
+D.Action = Action
+-- When labels need more space, the second section moves down one row.
+local function LabelWidth(fs)
+    return math.ceil(fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth())
+end
+local function Pair(panel, a, b, change, right, y, min)
+    local first = Action(panel, a, min, function() change(false) end)
+    local second = Action(panel, b, min, function() change(true) end)
+    local w1 = math.max(min, LabelWidth(first._msuf2Label) + 18)
+    local w2 = math.max(min, LabelWidth(second._msuf2Label) + 18)
+    first:SetWidth(w1)
+    second:SetWidth(w2)
+    Place(second, panel, right - w2, y)
+    Place(first, panel, right - w2 - w1 - GAP, y)
+    return first, second, right - w2 - w1 - GAP
+end
+local function Label(panel, muted)
+    return Text(panel, muted and "GameFontHighlightSmall" or "GameFontNormal", muted and T.colors.muted or T.colors.title,
+        muted and "small" or "control")
+end
+function D.Close()
+    if D.active then D.active:Hide() end
+end
+function D.New(panel, width, handlers)
+    panel:SetSize(width, 300)
+    panel:SetClampedToScreen(true)
+    panel.title = Label(panel)
+    Place(panel.title, panel, PAD, 14)
+    panel.close = Action(panel, "x", 21, function() panel:Hide() end)
+    Place(panel.close, panel, width - PAD - 21, 10)
+    local tabX
+    panel.to, panel.from, tabX = Pair(panel, "Copy to", "Copy from", handlers.direction, width - PAD - 28, 10, 78)
+    panel.title:SetWidth(tabX - PAD - GAP)
+    Rule(panel, 42)
+    panel.heading = Label(panel)
+    Place(panel.heading, panel, PAD, 50)
+    if handlers.targets then
+        panel.all, panel.none, panel.targetLeft = Pair(panel, "All", "None", handlers.targets, width - PAD, 46, 45)
+    end
+    panel.what = Label(panel)
+    panel.what:SetText(M.Tr("What to copy"))
+    panel.divider = Rule(panel, 104)
+    panel.modes = {}
+    if handlers.single then
+        panel.modes.parts, panel.modes.single, panel.modeX = Pair(panel, "Categories", "Single setting",
+            handlers.single, width - PAD, 0, 100)
+    end
+    panel.checkAll = Action(panel, "All", 65, function() handlers.checks(true) end)
+    panel.checkNone = Action(panel, "None", 70, function() handlers.checks(false) end)
+    panel.counter = Label(panel, true)
+    panel.counter:SetJustifyH("RIGHT")
+    panel.footer = Rule(panel, 240)
+    panel.run = Action(panel, "Copy", 144, handlers.run, RUN_OPTS)
+    panel.run:SetHeight(28)
+    panel.path, panel.detail = Label(panel), Label(panel, true)
+    panel.run:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -PAD, 12)
+    panel.path:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", PAD, 27)
+    panel.detail:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", PAD, 10)
+    M.AddTooltip(panel.run, function() return panel.path:GetText() end, function() return panel.detail:GetText() end, { hook = true })
+    panel:EnableKeyboard(true)
+    panel:SetPropagateKeyboardInput(true)
+    panel:SetScript("OnKeyDown", function(self, key)
+        local escape = key == "ESCAPE" and not W.IsDropdownOpen()
+        if not InCombatLockdown() then self:SetPropagateKeyboardInput(not escape) end
+        if escape then self:Hide() end
+    end)
+    panel:SetScript("OnShow", function(self)
+        if D.active ~= self then D.Close() end
+        D.active = self
+        if W.IsDropdownOpen() then W.CloseDropdown() end
+        self:RegisterEvent("GLOBAL_MOUSE_DOWN")
+        self:RegisterEvent("PLAYER_REGEN_DISABLED")
+    end)
+    panel:SetScript("OnEvent", function(self, event)
+        if event == "PLAYER_REGEN_DISABLED" or not self:IsMouseOver() and not W.IsDropdownOpen()
+            and not (self.ownerButton and self.ownerButton:IsMouseOver()) then self:Hide() end
+    end)
+    panel:SetScript("OnHide", function(self)
+        if D.active == self then D.active = nil end
+        self:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+        self:UnregisterEvent("PLAYER_REGEN_DISABLED")
+        if handlers.closed then handlers.closed() end
+    end)
+end
+function D.Top(panel, title, from, multiple, count)
+    panel.title:SetText(title)
+    panel.from:SetActive(from)
+    panel.to:SetActive(not from)
+    local label = M.Tr(from and "Source" or multiple and "Destinations" or "Destination")
+    panel.heading:SetText(not from and multiple and (label .. "  (" .. count .. ")") or label)
+    if panel.all then panel.all:SetShown(not from) panel.none:SetShown(not from) end
+end
+function D.What(panel, y, single)
+    Place(panel.divider, panel, PAD, y)
+    Place(panel.what, panel, PAD, y + 13)
+    if not panel.modeX then return y + 36 end
+    local offset = LabelWidth(panel.what) + PAD + GAP > panel.modeX and 28 or 8
+    for key, btn in pairs(panel.modes) do
+        btn:SetActive((key == "single") == single)
+        local _, _, _, x = btn:GetPoint()
+        Place(btn, panel, x, y + offset)
+    end
+    return y + offset + 30
+end
+function D.Bottom(panel, y, selected, total, path, detail, action, enabled)
+    local categories = total ~= nil and total > 0
+    panel.checkAll:SetShown(categories)
+    panel.checkNone:SetShown(categories)
+    panel.counter:SetShown(categories)
+    if categories then
+        Place(panel.checkAll, panel, PAD, y + 3)
+        Place(panel.checkNone, panel, PAD + 70, y + 3)
+        panel.counter:SetText(M.Format("%d of %d selected", selected, total))
+        panel.counter:ClearAllPoints()
+        panel.counter:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -PAD, -(y + 8))
+        y = y + 29
+    end
+    Place(panel.footer, panel, PAD, y + 7)
+    panel:SetHeight(y + 59)
+    panel.run:SetText(action)
+    local wide = math.min(panel:GetWidth() * .52, math.max(128, LabelWidth(panel.run._msuf2Label) + 24))
+    panel.run:SetWidth(wide)
+    local room = panel:GetWidth() - 2 * PAD - wide - 10
+    panel.path:SetWidth(room)
+    panel.detail:SetWidth(room)
+    panel.path:SetText(path)
+    panel.detail:SetText(detail)
+    W.SetControlEnabled(panel.run, enabled)
+end
+-- For a row's Copy action the field is fixed. Keep disabled frames visible with their
+-- reason. Only a frame that actually overrides that field can serve as its source.
+function D.Fixed(opts)
+    local box, from, source
+    local api, checks = {}, {}
+    local function Refresh()
+        local picked, current, other = 0, nil, nil
+        local label = M.Tr(opts.setting())
+        for i, item in ipairs(opts.targets) do
+            local check = checks[i]
+            local valid, why = opts.available(item.key, from)
+            W.SetControlEnabled(check, valid)
+            W.SetControlDisabledReason(check, not valid and why or nil)
+            local on = valid and (from and item.key == source or not from and opts.selected[item.key])
+            check:SetChecked(on == true)
+            if on then picked, other = picked + 1, M.Tr(item.label) end
+            if item.key == opts.scope() then current = M.Tr(item.label) end
+        end
+        current = current or M.CopyPlan.Label(opts.scope())
+        D.Top(box, M.Tr("Single setting") .. "  /  " .. current, from, true, picked)
+        local y = D.What(box, 78 + math.ceil(#checks / 2) * 28, false)
+        box.what:SetText(M.Tr("What to copy") .. "    " .. label)
+        local action = picked == 0 and M.Tr("Copy") or from and M.Format("Copy from %s", other)
+            or picked == 1 and M.Format("Copy to %s", other) or M.Format("Copy to %d frames", picked)
+        local path = picked > 1 and M.Format("Copy %s to %d frames", current, picked)
+            or from and (other or M.Tr("None")) .. "  >  " .. current or current .. "  >  " .. (other or M.Tr("None"))
+        D.Bottom(box, y, 0, nil, path, label, action, picked > 0)
+    end
+    local function Build()
+        box = M.CreateMenuPopupPanel(UIParent, { solid = true })
+        box:Hide()
+        D.New(box, WIDTH, {
+            direction = function(reverse) from = reverse Refresh() end,
+            targets = function(none)
+                for _, t in ipairs(opts.targets) do opts.selected[t.key] = not none and opts.available(t.key) or nil end
+                Refresh()
+            end,
+            run = function() if box:IsShown() and (not from or source) then opts.run(api, from and source or nil) end end,
+        })
+        box.what:SetWidth(WIDTH - 2 * PAD)
+        box._runBtn, box._checks = box.run, checks
+        for i, item in ipairs(opts.targets) do
+            local check = W.ToggleAt(box, item.label, PAD + (i - 1) % 2 * 217, -74 - math.floor((i - 1) / 2) * 28, 173)
+            check._msuf2SkipHistoryCheckpoint = true
+            check:SetScript("OnClick", function(self)
+                if from then source = item.key else opts.selected[item.key] = self:GetChecked() == true end
+                Refresh()
+            end)
+            M.AddTooltip(check, item.label, nil, { hook = true, labelHit = true })
+            checks[i] = check
+        end
+    end
+    function api.GetPopup() return box end
+    function api.Hide() if box then box:Hide() end end
+    function api.Show(button)
+        if M.BlockCombatAction() then return end
+        if not box then Build() end
+        box.ownerButton, from, source = button, false, nil
+        Refresh()
+        M.ApplyPopupFramePriority(box)
+        if M.frame then box:SetScale(M.frame:GetEffectiveScale() / UIParent:GetEffectiveScale()) end
+        box:ClearAllPoints()
+        box:SetPoint("TOPRIGHT", button, "BOTTOMRIGHT", 0, -8)
+        box:Show()
+    end
+    return api
+end
+
+local SHORT = { targettarget = "ToT", focustarget = "FT", pettarget = "PT" }
 local function NewCard(index)
-    local card = Button(popup.content, 100, CARD_H)
-    card.picture = M.FramePicture.Create(card, 92, PIC_H)
-    card.picture:SetPoint("TOP", card, "TOP", 0, -4)
-    card.mark = Mark(card, false)
-    card.dot = Mark(card, true)
-    card.mark:SetPoint("TOPLEFT", card, "TOPLEFT", 8, -(PIC_H + 12))
-    card.dot:SetPoint("TOPLEFT", card, "TOPLEFT", 8, -(PIC_H + 12))
-    card.name = Text(card, "GameFontNormal", T.colors.title, "control")
-    card.name:SetPoint("LEFT", card.mark, "RIGHT", 6, 0)
-    card.name:SetPoint("RIGHT", card, "RIGHT", -6, 0)
-    -- Leave room for a second line when the frame lacks a selected part.
-    card.line = Text(card, "GameFontHighlightSmall", T.colors.muted)
-    card.line:SetPoint("TOPLEFT", card, "TOPLEFT", 28, -(PIC_H + 30))
-    card.line:SetPoint("RIGHT", card, "RIGHT", -6, 0)
-    card.line:SetJustifyV("TOP")
-    card.line:SetWordWrap(true)
-    card.line:SetMaxLines(2)
+    local card = Button(popup, 60, 25)
+    card.name = card._msuf2Label
+    card.mark, card.dot = Mark(card, false), Mark(card, true)
+    card.mark:SetPoint("LEFT", card, "LEFT", 6, 0)
+    card.dot:SetPoint("LEFT", card, "LEFT", 6, 0)
     card:SetScript("OnClick", function(self) Window.Pick(self.scope) end)
+    M.AddTooltip(card, function() return Plan.Label(card.scope) end, function() return card.detail end, { hook = true })
     popup.cards[index] = card
     return card
 end
 local function NewChip(index)
-    local chip = Button(popup, 80, CHIP_H)
-    chip.mark = Mark(chip, false)
-    chip.mark:SetPoint("LEFT", chip, "LEFT", 8, 0)
-    chip.name = Text(chip, "GameFontHighlightSmall", T.colors.text, "control")
-    chip.name:SetPoint("TOPLEFT", chip, "TOPLEFT", 28, -3)
-    chip.count = Text(chip, "GameFontHighlightSmall", T.colors.muted)
-    chip.count:SetPoint("BOTTOMLEFT", chip, "BOTTOMLEFT", 28, 3)
+    local chip = W.ToggleAt(popup, "", PAD, -120, (WIDTH - 2 * PAD - GAP) / 2 - 38)
+    chip._msuf2SkipHistoryCheckpoint = true
+    chip.partial = chip:CreateTexture(nil, "OVERLAY")
+    chip.partial:SetSize(11, 3)
+    chip.partial:SetPoint("CENTER")
+    chip.partial:SetColorTexture(T.colors.accent[1], T.colors.accent[2], T.colors.accent[3], 1)
+    chip.name = chip._msuf2Label
+    chip.name:SetWordWrap(false)
     chip:SetScript("OnClick", function(self) Window.Tick(self.chip) end)
+    M.AddTooltip(chip, function() return M.Tr(chip.chip.label) end, function() return chip.detail end,
+        { hook = true, labelHit = true })
     popup.chips[index] = chip
     return chip
 end
-
-local function Tab(key, title)
-    local tab = T.StyleTabButton(Button(popup, (WIDTH - 2 * PAD - GAP) / 2, TAB_H))
-    tab.title = Text(tab, "GameFontNormal", T.colors.title, "section")
-    tab.title:SetPoint("TOPLEFT", tab, "TOPLEFT", 14, -7)
-    tab.title:SetText(M.Tr(title))
-    tab.sub = Text(tab, "GameFontHighlightSmall", T.colors.muted)
-    tab.sub:SetPoint("TOPLEFT", tab, "TOPLEFT", 14, -25)
-    tab:SetScript("OnClick", function() Window.SetTab(key) end)
-    return tab
-end
-
 local function Build()
     popup = M.CreateMenuPopupPanel(UIParent, { solid = true })
-    -- Created shown: hidden first, so the first Show runs OnShow (which listens for clicks outside).
     popup:Hide()
-    popup:SetSize(WIDTH, 400)
-    popup:SetClampedToScreen(true)
-    popup:EnableKeyboard(true)
-    popup:SetPropagateKeyboardInput(true)
-    popup:SetScript("OnKeyDown", function(self, key)
-        local escape = key == "ESCAPE"
-        if not InCombatLockdown() then self:SetPropagateKeyboardInput(not escape) end
-        if escape then self:Hide() end
+    popup.cards, popup.chips, popup.fields = {}, {}, {}
+    D.New(popup, WIDTH, {
+        direction = function(from) Window.SetTab(from and "from" or "to") end,
+        single = function(on) Window.SetField(on and (state.lastField or "width") or "parts") end,
+        targets = function(none) Window.PickAll(not none) end,
+        checks = function(on)
+            if on then
+                for _, button in ipairs(popup.chips) do
+                    if button:IsShown() then state.manual[button.chip.id] = true end
+                end
+            else
+                for _, chip in ipairs(Plan.CHIPS) do state.manual[chip.id] = false end
+            end
+            state.shares = {}
+            Window.Paint()
+        end,
+        run = function() Window.Run() end,
+        closed = function()
+            if state.timer then state.timer:Cancel() end
+            state.timer = nil
+            Plan.Begin()
+        end,
+    })
+    popup.family = Action(popup, "", 130, function()
+        state.expanded = not state.expanded
+        Window.Paint()
     end)
-    popup.cards, popup.chips, popup.heads = {}, {}, {}
-    popup.from = Tab("from", "Copy from…")
-    popup.from:SetPoint("TOPLEFT", popup, "TOPLEFT", PAD, -PAD)
-    popup.to = Tab("to", "Copy to…")
-    popup.to:SetPoint("TOPRIGHT", popup, "TOPRIGHT", -PAD, -PAD)
-    popup.heading = Text(popup, "GameFontNormal", T.colors.title, "section")
-    popup.heading:SetPoint("TOPLEFT", popup, "TOPLEFT", PAD, -(PAD + TAB_H + 12))
-    popup.all = Button(popup, 96, 22)
-    popup.all:SetPoint("TOPRIGHT", popup, "TOPRIGHT", -PAD, -(PAD + TAB_H + 8))
-    popup.all.mark = Mark(popup.all, false)
-    popup.all.mark:SetPoint("LEFT", popup.all, "LEFT", 8, 0)
-    popup.all._msuf2Label:ClearAllPoints()
-    popup.all._msuf2Label:SetPoint("LEFT", popup.all.mark, "RIGHT", 6, 0)
-    popup.all:SetText(M.Tr("All frames"))
-    popup.all:SetScript("OnClick", function() Window.PickAll() end)
-    local scroll = CreateFrame("ScrollFrame", nil, popup)
-    scroll:SetPoint("TOPLEFT", popup, "TOPLEFT", PAD, -(PAD + TAB_H + 36))
-    scroll:SetPoint("RIGHT", popup, "RIGHT", -PAD, 0)
-    scroll:SetClipsChildren(true)
-    popup.content = CreateFrame("Frame", nil, scroll)
-    popup.content:SetSize(WIDTH - 2 * PAD, 1)
-    scroll:SetScrollChild(popup.content)
-    T.StyleScrollFrame(scroll, popup)
-    popup.scroll = scroll
-    popup.result = Text(popup, "GameFontNormal", T.colors.title, "section")
-    popup.result:SetText(M.Tr("Result"))
-    local half = (WIDTH - 2 * PAD - 24) / 2
-    popup.now = M.FramePicture.Create(popup, half, RESULT_H)
-    popup.after = M.FramePicture.Create(popup, half, RESULT_H)
-    for _, picture in ipairs({ popup.now, popup.after }) do
-        local back = popup:CreateTexture(nil, "ARTWORK")
-        back:SetAllPoints(picture)
-        back:SetColorTexture(0, 0, 0, 0.35)
-        picture.back = back
+    for _, key in ipairs({ "width", "height" }) do
+        local field = Action(popup, "", (WIDTH - 2 * PAD - GAP) / 2, function() Window.SetField(key) end)
+        popup.fields[key] = field
     end
-    popup.arrow = Text(popup, "GameFontNormal", T.colors.accent)
-    popup.arrow:SetText(">")
-    popup.arrow:SetPoint("LEFT", popup.now, "RIGHT", 9, 0)
-    popup.after:SetPoint("LEFT", popup.now, "RIGHT", 24, 0)
-    popup.nowName = Text(popup, "GameFontHighlightSmall", T.colors.text)
-    popup.nowName:SetPoint("TOP", popup.now, "BOTTOM", 0, -4)
-    popup.afterName = Text(popup, "GameFontHighlightSmall", T.colors.accent)
-    popup.afterName:SetPoint("TOP", popup.after, "BOTTOM", 0, -4)
-    popup.what = Text(popup, "GameFontNormal", T.colors.title, "section")
-    popup.what:SetText(M.Tr("What to copy"))
-    popup.note = Text(popup, "GameFontHighlightSmall", T.colors.warning)
-    popup.run = Button(popup, 150, BUTTON_H, RUN_OPTS)
-    popup.run._msuf2Label:SetJustifyH("CENTER")
-    popup.run:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -PAD, PAD)
-    popup.run:SetScript("OnClick", function() Window.Run() end)
-    popup.cancel = Button(popup, 90, BUTTON_H)
-    popup.cancel._msuf2Label:SetJustifyH("CENTER")
-    popup.cancel:SetText(M.Tr("Cancel"))
-    popup.cancel:SetPoint("RIGHT", popup.run, "LEFT", -GAP, 0)
-    popup.cancel:SetScript("OnClick", function() popup:Hide() end)
-    -- Click outside closes, as the menu's dropdowns do; combat start closes too.
-    popup:SetScript("OnEvent", function(self, event)
-        -- The Copy… button toggles the window itself.
-        if event == "PLAYER_REGEN_DISABLED" or not self:IsMouseOver() and not (state.anchor and state.anchor:IsMouseOver()) then
-            self:Hide()
-        end
-    end)
-    popup:SetScript("OnShow", function(self)
-        self:RegisterEvent("GLOBAL_MOUSE_DOWN")
-        self:RegisterEvent("PLAYER_REGEN_DISABLED")
-    end)
-    popup:SetScript("OnHide", function(self)
-        self:UnregisterEvent("GLOBAL_MOUSE_DOWN")
-        self:UnregisterEvent("PLAYER_REGEN_DISABLED")
-        -- Nothing of the window listens, waits or keeps private profiles while it is closed.
-        if state.timer then state.timer:Cancel() end
-        state.timer = nil
-        for _, card in ipairs(self.cards) do card.picture:Rest() end
-        self.now:Rest()
-        self.after:Rest()
-        self.after.trial = nil
-        Plan.Begin()
-    end)
-end
-
--- A picture still showing what the window cached: a hidden picture rests (its scene stops) and must paint again.
-local function Painted(picture, scope) return picture.painted == scope and picture.root:IsActive() end
--- A card's picture: painted once per open (the frame as it is now) and when the card's width changes.
-local function PaintPicture(card, scope, width)
-    if Painted(card.picture, scope) and card.paintedWidth == width then return end
-    if spent >= RUNS_PER_FRAME then
-        -- A recycled card shows no other frame's picture while its own waits.
-        if card.picture.painted ~= scope then card.picture:Hide() end
-        pending = true
-        return
-    end
-    spent = spent + 1
-    card.picture:SetSize(width - 8, PIC_H)
-    card.picture:Show()
-    card.picture:Paint(scope)
-    card.picture.painted, card.paintedWidth = scope, width
-end
-local function PlaceCard(index, scope, x, y, width)
-    local card = popup.cards[index] or NewCard(index)
-    card.scope = scope
-    card:SetSize(width, CARD_H)
-    card:ClearAllPoints()
-    card:SetPoint("TOPLEFT", popup.content, "TOPLEFT", x, -y)
-    card:Show()
-    card.name:SetText(Plan.Label(scope))
-    PaintPicture(card, scope, width)
-    return card
+    popup.note = Label(popup, true)
 end
 local function HideFrom(list, first)
-    for i = first, #list do list[i]:Hide() end
-end
--- The section heads of Copy to… from index first on, each with its rest text.
-local function HideHeads(first)
-    for i = first, #popup.heads do
-        popup.heads[i]:Hide()
-        popup.heads[i].rest:Hide()
-    end
+    for i = first, #list do W.SetControlShown(list[i], false) end
 end
 local function Candidates()
-    local list = {}
+    local list, others = {}, {}
     for _, scope in ipairs(Plan.Frames()) do
-        if scope ~= state.scope then list[#list + 1] = scope end
+        if scope ~= state.scope then
+            if Plan.Family(scope, state.scope) == "cross" then
+                if state.expanded and not state.manual.field then others[#others + 1] = scope end
+            else list[#list + 1] = scope end
+        end
     end
+    list.split = #list
+    for _, other in ipairs(others) do list[#list + 1] = other end
     return list
 end
-
--- Copy from…: one card per frame, one choice. Returns the cards' height and the chosen frame.
-local function PaintFromCards(list, choice)
-    local columns = 5
-    local width = (WIDTH - 2 * PAD - (columns - 1) * GAP) / columns
-    for i, src in ipairs(list) do
-        local col, row = (i - 1) % columns, math.floor((i - 1) / columns)
-        local card = PlaceCard(i, src, col * (width + GAP), row * (CARD_H + GAP), width)
-        local n = Try(src, state.scope)
-        card.mark:Hide()
-        card.dot:Show()
-        PaintMark(card.dot, src == choice)
-        card:SetActive(src == choice)
-        card.line:SetText(Join(Changes(n), not Plan.FrameOn(src) and M.Tr("Off") or nil))
-        card.picture:SetMuted(n == 0)
-    end
-    HideFrom(popup.cards, #list + 1)
-    HideHeads(1)
-    return math.ceil(#list / columns) * (CARD_H + GAP) - GAP
-end
-
--- The card line of Copy to…: what the frame gets, what it cannot take, whether it is off.
 local function ToLine(dst, n, part)
     local line = Changes(n)
     if n and n > 0 then
-        if part then line = M.Tr(part.label) end
+        if part then line = Join(line, M.Tr(part.label)) end
         line = Join(line, Plan.Note(state.scope, dst, state.manual))
     end
     return Join(line, not Plan.FrameOn(dst) and M.Tr("Off") or nil)
 end
-local function Head(index, title, rest, y)
-    local head = popup.heads[index]
-    if not head then
-        head = Text(popup.content, "GameFontNormal", T.colors.title, "section")
-        head.rest = Text(popup.content, "GameFontHighlightSmall", T.colors.muted)
-        head.rest:SetPoint("LEFT", head, "RIGHT", 8, 0)
-        popup.heads[index] = head
-    end
-    head:ClearAllPoints()
-    head:SetPoint("TOPLEFT", popup.content, "TOPLEFT", 0, -y)
-    head:SetText(title)
-    head.rest:SetText(rest)
-    head:Show()
-    head.rest:Show()
-end
--- Copy to…: cards with ticks, the same size first (wide cards), then the other sizes. Returns the cards' height.
-local function PaintToCards(list)
-    local same, rest, smaller = {}, {}, true
-    for _, dst in ipairs(list) do
-        local class = Plan.SizeClass(state.scope, dst)
-        if class == "same" then same[#same + 1] = dst else rest[#rest + 1] = dst end
-        if class == "other" then smaller = false end
-    end
-    local columns = 4
-    local width = (WIDTH - 2 * PAD - (columns - 1) * GAP) / columns
-    local y, index, heads = 0, 0, 0
-    for group = 1, 2 do
-        local scopes = group == 1 and same or rest
-        if #scopes > 0 then
-            heads = heads + 1
-            if group == 1 then
-                Head(heads, M.Format("Same size as %s", Plan.Label(state.scope)), "", y)
-            else
-                Head(heads, M.Tr(smaller and "Smaller frames" or "Other sizes"), "", y)
-            end
-            y = y + 22
-            local span = group == 1 and 2 or 1
-            local perRow = columns / span
-            for i, dst in ipairs(scopes) do
-                index = index + 1
-                local col, row = (i - 1) % perRow, math.floor((i - 1) / perRow)
-                local cardWidth = span * width + (span - 1) * GAP
-                local card = PlaceCard(index, dst, col * (cardWidth + GAP), y + row * (CARD_H + GAP), cardWidth)
-                local n = Try(state.scope, dst)
-                card.dot:Hide()
-                card.mark:Show()
-                PaintMark(card.mark, state.picked[dst] == true)
-                card:SetActive(state.picked[dst] == true)
-                card.changes = n
-                card.picture:SetMuted(n == 0)
-            end
-            y = y + math.ceil(#scopes / perRow) * (CARD_H + GAP) + 4
+local function PaintRow(list, first, last, y, from)
+    local total, count = 0, last - first + 1
+    if count <= 0 then return y end
+    local marks = count <= 4
+    for i = first, last do
+        local scope = list[i]
+        local card = popup.cards[i] or NewCard(i)
+        local label = SHORT[scope] and M.Tr(SHORT[scope]) or Plan.Label(scope)
+        if card.scope ~= scope or card.marks ~= marks then
+            card.scope, card.marks = scope, marks
+            card:SetText(label)
+            card.name:ClearAllPoints()
+            card.name:SetJustifyH("CENTER")
+            card.name:SetWordWrap(false)
+            card.name:SetPoint("LEFT", card, "LEFT", marks and 24 or 2, 0)
+            card.name:SetPoint("RIGHT", card, "RIGHT", -2, 0)
+            card.width = math.max(32, LabelWidth(card.name) + (marks and 33 or 11))
         end
+        total = total + card.width
     end
-    HideFrom(popup.cards, index + 1)
-    HideHeads(heads + 1)
-    return y - GAP - 4
+    local per = total + GAP * (count - 1) > WIDTH - 2 * PAD and math.ceil(count / 2) or count
+    for start = first, last, per do
+        local stop = math.min(start + per - 1, last)
+        local sum, x = 0, PAD
+        for i = start, stop do sum = sum + popup.cards[i].width end
+        local extra = (WIDTH - 2 * PAD - GAP * (stop - start) - sum) / (stop - start + 1)
+        for i = start, stop do
+            local card = popup.cards[i]
+            local scope = card.scope
+            local on = from and state.choice[state.scope] == scope or not from and state.picked[scope] == true
+            card.dot:SetShown(marks and from)
+            card.mark:SetShown(marks and not from)
+            if marks then PaintMark(from and card.dot or card.mark, on) end
+            card:SetActive(on)
+            card:SetWidth(card.width + extra)
+            Place(card, popup, x, y)
+            x = x + card.width + extra + GAP
+            W.SetControlShown(card, true)
+            if from then
+                card.detail = Join(Changes(Try(scope, state.scope)), not Plan.FrameOn(scope) and M.Tr("Off") or nil)
+            else card.changes = Try(state.scope, scope) end
+        end
+        y = y + 29
+    end
+    return y
+end
+local function Targets(list, from)
+    local choice = state.choice[state.scope]
+    local known, count = false, 0
+    for _, peer in ipairs(list) do
+        if peer == choice then known = true end
+        if state.picked[peer] then count = count + 1 end
+    end
+    if from and not known then state.choice[state.scope] = list[1] end
+    local cross = false
+    for i = list.split + 1, #list do
+        if from and state.choice[state.scope] == list[i] or not from and state.picked[list[i]] then cross = true end
+    end
+    W.SetControlEnabled(popup.modes.single, not cross)
+    W.SetControlDisabledReason(popup.modes.single, cross and M.Tr("Select frames of the same type to copy one dimension.") or nil)
+    local group = Plan.IsGroup(state.scope)
+    local name = M.Tr(group and "Group Frames" or "Unit Frames")
+    D.Top(popup, name .. "  /  " .. Plan.Label(state.scope), from, true, count)
+    local family = popup.family
+    family:SetShown(not state.manual.field)
+    local y = 73
+    if not state.manual.field then
+        family:SetText((state.expanded and "- " or "+ ") .. M.Tr(group and "Unit Frames" or "Group Frames"))
+        local width = math.max(110, LabelWidth(family._msuf2Label) + 18)
+        local right = from and WIDTH - PAD or popup.targetLeft - GAP
+        local fold = right - width < PAD + LabelWidth(popup.heading) + GAP
+        family:SetWidth(width)
+        Place(family, popup, right - width, fold and y or 46)
+        if fold then y = y + 27 end
+    end
+    y = PaintRow(list, 1, list.split, y, from)
+    y = PaintRow(list, list.split + 1, #list, y, from)
+    HideFrom(popup.cards, #list + 1)
+    return D.What(popup, y + 6, state.manual.field ~= nil)
 end
 
 -- The chips of the copies the window would run ({ src, dst } each): a chip shows where it would change something (the
 -- size chips and the player's ticks always), ticked when a copy takes it. Its count is its share of the copies' counts
 -- (the ticked chips' counts add up to them), or what ticking it would add; and the size chip it holds sizes back for.
 local function ChipStates(copies, parts)
+    if state.manual.field then return {} end
     local states = {}
     for _, chip in ipairs(Plan.CHIPS) do
         local raidPaths, raidTakes
+        local included, eligible, targets = 0, 0, nil
         local offered, on, potential, effective, counting, holder = false, false, 0, 0, false, nil
         for _, pair in ipairs(copies) do
             if Plan.Offers(pair[1], pair[2], chip) then
                 offered = true
                 local takes = Plan.ChipOn(chip, Plan.SizeClass(pair[1], pair[2]) == "same", state.manual)
+                eligible = eligible + 1
+                if takes then
+                    included = included + 1
+                    if #copies > 1 then
+                        targets = targets or {}
+                        targets[included] = Plan.Label(pair[2])
+                    end
+                end
                 on = on or takes
                 local n, back, paths = 0, 0
                 if takes or not chip.size then n, back, paths = Share(pair[1], pair[2], chip) end
@@ -417,135 +541,71 @@ local function ChipStates(copies, parts)
                 end
             end
         end
-        -- Keep the current selection in place while recounting. Append newly relevant parts after the existing ones.
-        local slots = state.slots
-        local slot = slots and slots[chip]
-        if offered and (slot or chip.size or not slots and counting or potential ~= 0 or state.manual[chip.id] ~= nil) then
-            if slots and not slot then
-                slots.count = slots.count + 1
-                slot, slots[chip] = slots.count, slots.count
-            end
-            states[slot or #states + 1] = { chip, on, not counting and (on and effective or potential) or nil, holder }
+        if #copies == 0 and Plan.Offers(state.scope, state.scope, chip) then
+            offered, on = true, Plan.ChipOn(chip, false, state.manual)
+        end
+        if offered then
+            local partial = included > 0 and included < eligible
+            if included == #copies then targets = nil end
+            states[#states + 1] = { chip, on, not counting and (on and effective or potential) or nil, holder,
+                partial = partial, targets = targets }
         end
     end
     return states
 end
--- Lays the chips out in rows from y; returns the rows' height.
-local function PaintChips(states, y)
-    local width = math.floor((WIDTH - 2 * PAD - 12) / 3)
-    local x, rowY = 0, 0
+local function Options(y, src, copies, parts)
+    local field = state.manual.field
+    for key, btn in pairs(popup.fields) do
+        btn:SetShown(field ~= nil)
+        if field then
+            local left = key == "width"
+            btn:SetActive(field == key)
+            btn:SetText(M.Tr(left and "Frame width" or "Frame height") .. "   " .. M.Format("%s px", Plan.Dimension(src, key)))
+            Place(btn, popup, PAD + (left and 0 or btn:GetWidth() + GAP), y)
+        end
+    end
+    if field then
+        HideFrom(popup.chips, 1)
+        popup.note:SetText(M.Tr(field == "width" and "Height and position stay unchanged." or "Width and position stay unchanged."))
+        popup.note:Show()
+        Place(popup.note, popup, PAD, y + 30)
+        return y + 49, 0, 0, M.Tr(field == "width" and "Frame width" or "Frame height") .. "  " .. M.Format("%s px", Plan.Dimension(src, field))
+    end
+    popup.note:Hide()
+    local states = ChipStates(copies, parts)
+    local selected, size = 0, false
     for i, item in ipairs(states) do
         local button = popup.chips[i] or NewChip(i)
         local chip, on, n, holder = item[1], item[2], item[3], item[4]
-        button.chip, button.on = chip, on
-        button.name:SetText(M.Tr(chip.label))
-        -- An unticked size chip has no count: ticked, it takes the frame size and every chip's sizes and positions.
-        local counted = on or not chip.size
-        local count = counted and (n and tostring(n) or "…") or ""
-        -- Sizes the chip would copy wait for the size chip: said on the chip, not dropped silently.
-        if holder then count = M.Format("%s · sizes with %s", count, M.Tr(holder.label)) end
-        button.count:SetText(count)
-        PaintMark(button.mark, on)
-        button:SetActive(on)
-        -- Count digits and the optional size hint must not move any button under the pointer.
-        if i > 1 and (i - 1) % 3 == 0 then x, rowY = 0, rowY + CHIP_H + 4 end
-        button:SetWidth(width)
-        button:ClearAllPoints()
-        button:SetPoint("TOPLEFT", popup, "TOPLEFT", PAD + x, -(y + rowY))
-        button:Show()
-        x = x + width + 6
+        button.chip, button.on, button.changes = chip, on, n
+        local label = M.Tr(chip.label)
+        if item.targets then label = label .. "  " .. #item.targets .. "/" .. #copies end
+        button.name:SetText(label)
+        button.detail = holder and M.Format("%s · sizes with %s", Changes(n), M.Tr(holder.label)) or Changes(n)
+        if on then selected = selected + 1 size = size or chip.size end
+        if item.targets then button.detail = Join(button.detail, table.concat(item.targets, ", ")) end
+        button.mixed = item.partial
+        button.partial:SetShown(item.partial)
+        button:SetChecked(on and not item.partial)
+        local width = (WIDTH - 2 * PAD - GAP) / 2
+        if button.copyY ~= y then
+            button.copyY = y
+            W.MoveWidget(button, popup, PAD + ((i - 1) % 2) * (width + GAP), -y - math.floor((i - 1) / 2) * 28)
+        end
+        W.SetControlShown(button, true)
     end
     HideFrom(popup.chips, #states + 1)
-    return #states > 0 and rowY + CHIP_H or 0
+    return y + math.ceil(#states / 2) * 28, selected, #states, M.Tr(size and "Frame size" or "Frame size unchanged")
 end
-
--- The window's height may reach from its button down to the menu's undo strip (or the menu window's bottom, or the
--- screen's).
-local function MaxHeight()
-    local anchor, strip, frame = state.anchor, M.historyControls, M.frame
-    local scale = popup:GetEffectiveScale()
-    local top = anchor:GetBottom() and anchor:GetBottom() * anchor:GetEffectiveScale() / scale or UIParent:GetHeight()
-    local bottom = 0
-    if strip and strip:IsShown() and strip:GetTop() then
-        bottom = strip:GetTop() * strip:GetEffectiveScale() / scale
-    elseif frame and frame:IsShown() and frame:GetBottom() then
-        bottom = frame:GetBottom() * frame:GetEffectiveScale() / scale
-    end
-    return math.max(300, top - bottom - 16)
-end
-local CARDS_TOP = PAD + TAB_H + 36
-
--- Lays out Result, What to copy, the note and the buttons under the cards; the cards get the height that is left.
-local function Layout(cardsHeight, from, states, note)
-    local resultH = from and 22 + RESULT_H + 26 or 0
-    -- The chip rows' height depends only on the chips, so lay them out once at 0 to measure.
-    local chipsH = PaintChips(states, 0)
-    local below = 12 + resultH + 22 + chipsH + (note and 22 or 0) + 12 + BUTTON_H + PAD
-    local visible = math.max(math.min(cardsHeight, CARD_H + 30), math.min(cardsHeight, MaxHeight() - CARDS_TOP - below))
-    popup.scroll:SetHeight(math.max(1, visible))
-    popup.content:SetHeight(math.max(1, cardsHeight))
-    local y = CARDS_TOP + visible + 12
-    popup.result:SetShown(from)
-    popup.now:SetShown(from)
-    popup.after:SetShown(from)
-    popup.now.back:SetShown(from)
-    popup.after.back:SetShown(from)
-    popup.arrow:SetShown(from)
-    popup.nowName:SetShown(from)
-    popup.afterName:SetShown(from)
-    if from then
-        popup.result:ClearAllPoints()
-        popup.result:SetPoint("TOPLEFT", popup, "TOPLEFT", PAD, -y)
-        popup.now:ClearAllPoints()
-        popup.now:SetPoint("TOPLEFT", popup, "TOPLEFT", PAD, -(y + 22))
-        y = y + resultH
-    end
-    popup.what:ClearAllPoints()
-    popup.what:SetPoint("TOPLEFT", popup, "TOPLEFT", PAD, -y)
-    PaintChips(states, y + 22)
-    y = y + 22 + chipsH
-    popup.note:SetShown(note ~= nil)
-    if note then
-        popup.note:SetText(note)
-        popup.note:ClearAllPoints()
-        popup.note:SetPoint("TOPLEFT", popup, "TOPLEFT", PAD, -(y + 6))
-        popup.note:SetPoint("RIGHT", popup, "RIGHT", -PAD, 0)
-        y = y + 22
-    end
-    popup:SetHeight(y + 12 + BUTTON_H + PAD)
-end
-
-local function PaintResult(choice, n, trial)
-    local scope = state.scope
-    if not Painted(popup.now, scope) then
-        popup.now:Paint(scope)
-        popup.now.painted = scope
-    end
-    local after = n and n > 0 and trial or false
-    if not Painted(popup.after, scope) or popup.after.trial ~= after then
-        popup.after:Paint(scope, after or nil)
-        popup.after.painted, popup.after.trial = scope, after
-    end
-    popup.nowName:SetText(M.Format("%s now", Plan.Label(scope)))
-    popup.afterName:SetText(M.Format("%s like %s", Plan.Label(scope), Plan.Label(choice)))
-end
-
-local function PaintFrom(list)
+local function PaintFrom(list, y)
     local scope = state.scope
     local choice = state.choice[scope]
-    local known = false
-    for _, src in ipairs(list) do known = known or src == choice end
-    if not known then choice = list[1] end
-    state.choice[scope] = choice
-    popup.heading:SetText(M.Format("Which frame should %s look like?", Plan.Label(scope)))
-    -- The chosen copy's private profile first (the after-picture); its card then reads the count.
-    local n, trial = Budget(Plan.Trial, choice, scope)
-    local height = PaintFromCards(list, choice)
-    PaintResult(choice, n, trial)
+    local n = Try(choice, scope)
+    local bottom, selected, total, detail = Options(y, choice, { { choice, scope } })
     local note = Plan.Note(choice, scope, state.manual)
-    Layout(height, true, ChipStates({ { choice, scope } }), note and Plan.Label(scope) .. ": " .. note or nil)
-    popup.run:SetText(M.Format("Copy from %s", Plan.Label(choice)))
-    W.SetControlEnabled(popup.run, n ~= nil and n > 0)
+    local path = Plan.Label(choice) .. "  >  " .. Plan.Label(scope)
+    D.Bottom(popup, bottom, selected, total, path, note or Join(Changes(n), detail),
+        M.Format("Copy from %s", Plan.Label(choice)), n ~= nil and n > 0)
 end
 
 -- Copy to…: the picked frames ({ src, dst } each), those of them the copy would change (what the button names and Run
@@ -569,34 +629,37 @@ local function PickedCopies(list)
     return picked, changed, counting
 end
 
-local function PaintTo(list)
-    popup.heading:SetText("")
-    local height = PaintToCards(list)
+local function PaintTo(list, y)
     local copies, changed, counting = PickedCopies(list)
-    local parts = {}
-    Layout(height, false, ChipStates(copies, parts), nil)
-    for _, card in ipairs(popup.cards) do
-        if card:IsShown() then card.line:SetText(ToLine(card.scope, card.changes, parts[card.scope])) end
+    local parts, labels = {}, {}
+    local bottom, selected, total, detail = Options(y, state.scope, copies, parts)
+    for i, scope in ipairs(list) do
+        local card = popup.cards[i]
+        card.detail = ToLine(scope, card.changes, parts[scope])
+        if state.picked[scope] and (counting or #changed == 0 or card.changes > 0) then
+            labels[#labels + 1] = Plan.Label(scope)
+        end
     end
-    local copied = #changed
-    popup.run:SetText(copied == 1 and M.Format("Copy to %s", Plan.Label(changed[1][2])) or M.Format("Copy to %d frames", copied))
-    W.SetControlEnabled(popup.run, copied > 0 and not counting)
-    local all = #copies == #list
-    PaintMark(popup.all.mark, all)
+    local count = #changed
+    local path = #labels > 2 and M.Format("Copy %s to %d frames", Plan.Label(state.scope), #labels)
+        or Plan.Label(state.scope) .. "  >  " .. (#labels == 0 and M.Tr("None") or table.concat(labels, ", "))
+    local run = count == 1 and M.Format("Copy to %s", Plan.Label(changed[1][2])) or M.Format("Copy to %d frames", count)
+    if not counting and count > 0 and count < #copies then
+        detail = M.Format("%d unchanged", #copies - count) .. "  ·  " .. detail
+    end
+    if #copies > 0 and (counting or count == 0) then
+        detail, run = counting and M.Tr("Counting…") or M.Tr("Nothing would change"), M.Tr("Copy")
+    end
+    D.Bottom(popup, bottom, selected, total, path, detail, #copies > 0 and run or M.Tr("Copy"), count > 0 and not counting)
 end
 
 --- Paints the window from the counts it has; counts still missing come on the next frames.
 function Window.Paint()
     if not (popup and popup:IsShown()) then return end
     spent, pending = 0, false
-    local from, label = state.tab == "from", Plan.Label(state.scope)
-    popup.from:SetActive(from)
-    popup.to:SetActive(not from)
-    popup.from.sub:SetText(M.Format("%s gets the look of another frame", label))
-    popup.to.sub:SetText(M.Format("Other frames get the look of %s", label))
-    popup.all:SetShown(not from)
-    local list = Candidates()
-    if from then PaintFrom(list) else PaintTo(list) end
+    local from, list = state.tab == "from", Candidates()
+    local y = Targets(list, from)
+    if from then PaintFrom(list, y) else PaintTo(list, y) end
     -- Quiesce cancels the task (and Schedule refuses one in combat): a task that is not active is gone.
     if pending and not (state.timer and state.timer.active) then
         state.timer = M.MenuTimer.After(0, function()
@@ -609,45 +672,81 @@ end
 function Window.Hide()
     if popup then popup:Hide() end
 end
+function Window.SetField(key)
+    state.manual.field = (key == "width" or key == "height") and key or nil
+    if state.manual.field then state.lastField = key end
+    state.shares = {}
+    Window.Paint()
+end
 function Window.SetTab(key)
-    state.slots = nil
     state.tab = key
     Window.Paint()
 end
---- A card click: the choice of Copy from…, a tick of Copy to….
 function Window.Pick(scope)
-    state.slots = nil
+    if scope == state.scope then return end
+    if Plan.Family(scope, state.scope) == "cross" then
+        if state.manual.field then return end
+        state.expanded = true
+    end
     if state.tab == "from" then state.choice[state.scope] = scope else state.picked[scope] = not state.picked[scope] or nil end
     Window.Paint()
 end
-function Window.PickAll()
-    state.slots = nil
-    local list = Candidates()
-    local all = true
-    for _, dst in ipairs(list) do all = all and state.picked[dst] == true end
-    for _, dst in ipairs(list) do state.picked[dst] = not all or nil end
+function Window.PickAll(selected)
+    state.picked = {}
+    if selected ~= false then
+        for _, dst in ipairs(Candidates()) do state.picked[dst] = true end
+    end
     Window.Paint()
 end
---- A chip click: the player's own tick, for every frame of the copy.
 function Window.Tick(chip)
-    local on
-    state.slots = { count = 0 }
-    for i, button in ipairs(popup.chips) do
-        if button:IsShown() then
-            state.slots[button.chip], state.slots.count = i, i
-            if button.chip == chip then on = button.on end
-        end
+    for _, button in ipairs(popup.chips) do
+        if button:IsShown() and button.chip == chip then state.manual[chip.id] = button.mixed or not button.on end
     end
-    state.manual[chip.id] = not on
     state.shares = {}
     Window.Paint()
 end
 
+-- PickedCopies has already excluded unchanged destinations. A shared old size fits on
+-- the strip. For different old sizes each destination gets its own undo/redo tooltip line.
+local function CopyHistory(copies, label, field)
+    local names, forward, reverse = {}, {}, {}
+    local first, mixed, value
+    if field then value = M.Format("%s px", Plan.Dimension(copies[1][1], field)) end
+    for i, pair in ipairs(copies) do
+        local name = Plan.Label(pair[2])
+        names[i] = name
+        if field then
+            local old = M.Format("%s px", Plan.Dimension(pair[2], field))
+            first = first or old
+            if old ~= first then mixed = true end
+            forward[i] = name .. " · " .. old .. " -> " .. value
+            reverse[i] = name .. " · " .. value .. " -> " .. old
+        end
+    end
+    local targets = table.concat(names, ", ")
+    if #copies > 1 and #copies <= 3 then label = M.Format("Copy %s to %s", Plan.Label(copies[1][1]), targets) end
+    local details = #copies > 3 and targets or nil
+    if not field then
+        return M.HistoryStepLabel(function() end, label, nil, function() return nil, nil, details end)
+    end
+    local setting = M.Tr(field == "width" and "Frame width" or "Frame height")
+    return M.HistoryStepLabel(function() return label end, setting, nil, function()
+        if mixed then return value, nil, table.concat(forward, "\n"), table.concat(reverse, "\n") end
+        return value, first, details
+    end)
+end
+
 function Window.Run()
-    if M.BlockCombatAction() then return end
+    if not popup or not popup:IsShown() or M.BlockCombatAction() then return end
+    if state.serial ~= MSUF.ApplyService.writeSerial then
+        -- An edit through a shortcut invalidated the displayed values and counts.
+        popup:Hide()
+        return
+    end
     local scope, copies, label = state.scope, {}, nil
     if state.tab == "from" then
         local choice = state.choice[scope]
+        if not choice or (Plan.Try(choice, scope, state.manual, nil, true) or 0) == 0 then return end
         copies[1] = { choice, scope }
         label = M.Format("Copy from %s to %s", Plan.Label(choice), Plan.Label(scope))
     else
@@ -658,7 +757,7 @@ function Window.Run()
         label = #copies == 1 and M.Format("Copy %s to %s", Plan.Label(scope), Plan.Label(copies[1][2]))
             or M.Format("Copy %s to %d frames", Plan.Label(scope), #copies)
     end
-    local copied = Plan.Run(copies, state.manual, label)
+    local copied = Plan.Run(copies, state.manual, CopyHistory(copies, label, state.manual.field))
     if copied > 0 then
         M.ShowStatusFeedback(#copies == 1 and M.Format("Copied to %s", Plan.Label(copies[1][2])) or M.Format("Copied to %d frames", copied),
             "ok", 1.8, true)
@@ -682,18 +781,17 @@ function Window.Toggle(anchor, ui, scope)
         anchor._msuf2CopyWindowHook = true
         anchor:HookScript("OnHide", function() if state.anchor == anchor then Window.Hide() end end)
     end
-    state.ui, state.anchor, state.scope, state.tab = ui, anchor, scope, "from"
-    state.manual, state.picked, state.shares, state.slots = {}, {}, {}, nil
+    state.ui, state.anchor, state.scope, state.tab = ui, anchor, scope, "to"
+    state.manual, state.picked, state.shares, state.expanded = {}, {}, {}, false
+    state.serial = MSUF.ApplyService.writeSerial
+    popup.ownerButton = anchor
     Plan.Begin()
-    for _, card in ipairs(popup.cards) do card.picture.painted = nil end
-    popup.now.painted, popup.after.painted = nil, nil
     M.ApplyPopupFramePriority(popup)
     -- On UIParent, at the menu's scale.
     if M.frame then popup:SetScale(M.frame:GetEffectiveScale() / UIParent:GetEffectiveScale()) end
     popup:ClearAllPoints()
     popup:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -8)
     popup:Show()
-    T.ScrollToTop(popup.scroll)
     Window.Paint()
     return true
 end

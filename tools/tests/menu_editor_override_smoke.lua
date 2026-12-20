@@ -252,6 +252,33 @@ db[second].healthGlossStrength = .32
 local petOn = db.pet.enabled
 db.pet.enabled = false
 M.SyncExternalHistoryState()
+do
+    World.FireScript(texRow.styleCopy, "OnClick", "LeftButton")
+    local picker = assert(ui.styleCopy.popup.GetPopup())
+    World.FireScript(picker.from, "OnClick", "LeftButton")
+    for i, category in ipairs(ui.styleCopy.categories) do
+        if category.key == "player" then World.FireScript(picker._checks[i], "OnClick", "LeftButton") end
+    end
+    World.FireScript(picker._runBtn, "OnClick", "LeftButton")
+    assert(db.target.healthBarTexture == "Skills" and db.player.healthBarTexture == "Skills", "Copy from did not take Player's texture")
+    assert(M.Undo() and db.target.healthBarTexture == "Flat", "undo Copy from Player")
+    local savedStyle, savedTexture = db.gf_party.barStyle, db.gf_party.barTexture
+    db.gf_party.barTexture, db.gf_party.barStyle = "FlatDark", { barTexture = true }
+    M.SyncExternalHistoryState()
+    World.FireScript(texRow.styleCopy, "OnClick", "LeftButton")
+    World.FireScript(picker.from, "OnClick", "LeftButton")
+    for i, category in ipairs(ui.styleCopy.categories) do
+        if category.key == "gf_party" then
+            assert(picker._checks[i]:IsEnabled(), "Party owns barTexture")
+            World.FireScript(picker._checks[i], "OnClick", "LeftButton")
+        end
+    end
+    World.FireScript(picker.run, "OnClick", "LeftButton")
+    assert(db.target.healthBarTexture == "FlatDark" and db.gf_party.barTexture == "FlatDark")
+    assert(M.Undo() and db.target.healthBarTexture == "Flat")
+    db.gf_party.barStyle, db.gf_party.barTexture = savedStyle, savedTexture
+    M.SyncExternalHistoryState()
+end
 World.FireScript(texRow.styleCopy, "OnClick", "LeftButton")
 local picker = assert(ui.styleCopy.popup.GetPopup())
 assert(picker:IsVisible())

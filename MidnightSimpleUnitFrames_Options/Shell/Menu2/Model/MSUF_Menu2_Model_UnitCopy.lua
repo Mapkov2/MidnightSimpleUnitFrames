@@ -53,6 +53,8 @@ local COPY_PORTRAIT_FIELDS = WL [[
     portraitDecoOverride portraitFlip portraitInnerShadow portraitDragonArtwork portraitDragonScale
     portraitDragonX portraitDragonY portraitDragonFlip portraitDragonInInstances portraitDragonLayer
     portraitDragonLevel]]
+-- Include the legacy offset, decimals and font aliases below. An absent
+-- modern key can otherwise resurrect the old destination value on reload.
 local COPY_TEXT_FIELDS = WL [[
     nameTextMouseover hpTextMouseover powerTextMouseover
     nameTextMouseoverFadeIn nameTextMouseoverFadeOut hpTextMouseoverFadeIn hpTextMouseoverFadeOut powerTextMouseoverFadeIn powerTextMouseoverFadeOut
@@ -76,12 +78,6 @@ local COPY_TEXT_FIELDS = WL [[
     hpTextLeftFontSize hpTextCenterFontSize hpTextRightFontSize
     powerTextLeftFontSize powerTextCenterFontSize powerTextRightFontSize
     directTextLayout
-    --- Legacy twins of the modern keys above. MSUF_UF_Config reads them as fallbacks
-    --- ("conf.hpOffsetX or conf.hpTextOffsetX", and healthTextDecimals is even OR-ed
-    --- with hpTextDecimals), and MSUF_Defaults/MSUF_Profiles refill a missing modern
-    --- key from its twin on every load. Copying only the modern half therefore leaves
-    --- the destination's stale twin to win the fallback chain, or to resurrect the old
-    --- value after a reload -- the copy looks like it silently reverted.
     nameAnchor nameTextOffsetX nameTextOffsetY hpTextOffsetX hpTextOffsetY
     powerTextOffsetX powerTextOffsetY hpTextDecimals textLayer fontSize
 ]]
@@ -137,6 +133,7 @@ local COPY_FRAME_BASIC_FIELDS = WL [[
     powerBarGradientColorR powerBarGradientColorG powerBarGradientColorB
 ]]
 local COPY_TRANSPARENCY_FIELDS = WL [[
+    opacityEnabled
     hpBarAlpha powerBarAlpha hpBgAlpha powerBarBgAlpha alphaExcludeTextPortrait alphaExcludePredictionBars
     fadeInOnShow oocFadeEnabled oocFadeAlpha rangeFadeEnabled rangeFadeAlpha rangeFadeLayerMode]]
 -- Keep this as a WL literal (even though the shared prefix list is empty) so

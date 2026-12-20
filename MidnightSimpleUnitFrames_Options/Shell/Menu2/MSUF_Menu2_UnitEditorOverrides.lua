@@ -497,7 +497,6 @@ local function OwnsOther(scope, conf, g, kind, field)
         end
         return false
     end
-    if BarTextureField(field) then field = IsGroupScope(scope) and "barTexture" or "healthBarTexture" end
     for _, key in ipairs(BAR_COMPANIONS[field] or { field }) do
         if OwnsBarKey(conf, key) and not Same(conf[key], SharedValue(g, key)) then return true end
     end
@@ -506,6 +505,7 @@ end
 --- How a frame holds a bar or text setting: nil (it follows All frames), "same" (it owns the All frames value) or "own" (another
 --- value). A key without an All frames counterpart counts as another value, so nothing equal-looking is ever released by mistake.
 function Overrides.FrameValue(scope, kind, field)
+    if BarTextureField(field) then field = IsGroupScope(scope) and "barTexture" or "healthBarTexture" end
     local conf = ScopeConf(scope)
     if not Customized(scope, conf, kind, field) then return nil end
     return OwnsOther(scope, conf, M.GlobalPage.G(), kind, field) and "own" or "same"
@@ -694,22 +694,32 @@ local function CreateStyleCopy(ui)
     local state = { selected = {}, categories = BuildCopyCategories(), declarations = {} }
     local function Takes(target) return TakesSetting(state.setting, state.kind, state.field, target, state.declarations) end
     -- Whether a destination can take the copy, and the reason it greys when it cannot (UX12 C8-29).
-    local function Available(target)
-        if target == state.scope then return false, M.Tr("Copies from this frame.") end
+    local function Available(target, reverse)
+        if target == state.scope then return false, M.Tr(reverse and "Destination" or "Copies from this frame.") end
         if not M.EditorSpecs.FrameOn(target) then return false, M.Tr("Frame is off") end
-        if Takes(target) then return true end
+        if Takes(target) then
+            if reverse and Overrides.FrameValue(target, state.kind, state.field) ~= "own" then return false, M.Tr("All frames") end
+            return true
+        end
         return false, M.Tr("Not available on this frame.")
     end
-    local rows = math.ceil(#state.categories / 2)
-    local height = math.max(220, 108 + rows * 22)
-    state.popup = M.UnitSectionsShared.MakeScopeCopyPopup(nil, {
-        scopes = state.selected, categories = state.categories, isCategoryAvailable = Available,
-        sourceLabel = function() return M.Tr(state.setting.label) end, titleFormat = "Copy %s to…",
-        categoryLabel = "Destination", categoryLabelY = -40, categoryY = -64, height = height,
-        width = 338, categoryColumnWidth = 153, categoryWidth = 145, runLabel = "Copy", onlyCategories = true,
-        onRun = function(api)
+    state.popup = M.CopyDialog.Fixed({
+        selected = state.selected, targets = state.categories, available = Available,
+        setting = function() return state.setting.label end,
+        scope = function() return state.scope end,
+        run = function(api, source)
             if M.BlockCombatAction() or not state.allowed() or ScopeConf(state.scope) ~= state.source then
                 api.Hide()
+                return
+            end
+            if source then
+                if not Available(source, true) then return end
+                M.RunWithHistory(M.Format("Copy from %s", M.CopyPlan.Label(source:gsub("^gf_", ""))),
+                    "style-copy:" .. state.kind .. ":" .. state.field, function()
+                        Transfer(state.scope, source, ScopeConf(source), state.kind, state.field)
+                    end)
+                api.Hide()
+                ui:RefreshSelection()
                 return
             end
             local targets = {}

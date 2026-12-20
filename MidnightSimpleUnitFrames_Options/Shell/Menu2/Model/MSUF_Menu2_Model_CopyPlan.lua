@@ -97,6 +97,10 @@ local function Size(scope)
     end
     return size[1], size[2]
 end
+function Plan.Dimension(scope, key)
+    local w, h = Size(scope)
+    return key == "width" and w or h
+end
 --- "same" (width and height within 15 % of src), "smaller" or "other". A unit frame and a group are never the same.
 function Plan.SizeClass(src, dst)
     local sw, sh = Size(src)
@@ -117,10 +121,29 @@ end
 -- The copy categories that can turn a Dispel display on or change the aura sensor: the Health bar part holds the Dispel
 -- border, overlay and symbol (unit: basics, unit and group: bar), Buffs and debuffs the sensor and its lanes.
 local function SensorCopy(cats) return cats.basics or cats.bar or cats.auras end
+-- A category that the unit copy engine cannot transfer must not appear
+-- checked or participate in the signatures of the counted copies.
+local function Supported(src, dst, chip)
+    if chip == CHIP.castbar then
+        local bars = M.UnitPage.CASTBAR_FIELDS
+        return bars[src] ~= nil and bars[dst] ~= nil
+    end
+    if chip == CHIP.auras or chip == CHIP.aurastyle then
+        local units = M.UnitPage.AURA_COPY_UNITS
+        return units[src] == true and units[dst] == true
+    end
+    return true
+end
 -- The engine's category table of the copy from src to dst; only = one chip alone. Returns cats, signature (nil: empty),
 -- family, whether the copy takes the frame size and what its run costs in plain unit copies.
 local function Categories(src, dst, manual, only)
     local family = Plan.Family(src, dst)
+    local field = manual.field
+    if field == "width" or field == "height" then
+        -- Cross-family transfers have their own override and layout rules.
+        if family == "cross" then return {}, nil, family, false, 0 end
+        return { field = field }, "single:" .. field, family, true, 1
+    end
     local chips = offered[family]
     if src == "priority" or dst == "priority" then
         chips = priorityChips[family]
@@ -129,7 +152,8 @@ local function Categories(src, dst, manual, only)
     for _, chip in ipairs(chips) do
         local key = chip[family]
         if not only and manual[chip.id] == nil and same == nil then same = Plan.SizeClass(src, dst) == "same" end
-        if only == chip or not only and Plan.ChipOn(chip, same, manual) then
+        if (only == chip or not only and Plan.ChipOn(chip, same, manual))
+            and (family ~= "unit" or Supported(src, dst, chip)) then
             cats[key] = true
             signature = (signature or "") .. chip.id .. ","
             sized = sized or chip.size == true
@@ -325,6 +349,19 @@ end
 -- Read the desired pair before the engine can replace barStyle, then settle it before counting or refreshing.
 local function Engine(family, src, dst, cats, db, keep)
     local overrides, profile = M.UnitEditorOverrides, db or M.EnsureDB()
+    if cats.field then
+        local w, h = Size(src)
+        local value = cats.field == "width" and w or h
+        if value <= 0 then return false end
+        if family == "group" then return M.GroupPage.CopyDimension(dst, cats.field, value, db) end
+        if db then
+            local dest = M.UnitPage.EnsureUnitDB(dst, db)
+            dest[cats.field] = value
+        else
+            M.SetUnitValue(dst, cats.field, value, "MSUF2_FRAME_SIZE")
+        end
+        return true
+    end
     if src == "priority" or dst == "priority" then
         return M.GroupPage.CopyPrioritySettings(src, dst, cats, db)
     end
@@ -421,7 +458,7 @@ function Plan.Try(src, dst, manual, only, known)
     local n, _, _, cost = Count(src, dst, manual, only, known)
     return n, nil, nil, cost
 end
---- Plan.Try and the private profile after the copy (for the after-picture).
+--- Plan.Try and the private profile after the copy.
 function Plan.Trial(src, dst, manual, only, known)
     local n, trial, back, cost = Count(src, dst, manual, only, known, true)
     return n, trial, back, cost
@@ -479,6 +516,7 @@ end
 --- Whether the copy can count chip for src -> dst (its engine has the category).
 function Plan.Offers(src, dst, chip)
     local family = Plan.Family(src, dst)
+    if family == "unit" then return chip.unit ~= nil and Supported(src, dst, chip) end
     if src ~= "priority" and dst ~= "priority" then return chip[family] ~= nil end
     for _, allowed in ipairs(priorityChips[family]) do
         if allowed == chip then return true end
@@ -488,6 +526,7 @@ end
 
 --- What dst cannot take of the copy from src, said before copying ("Has no castbar"; both lines joined), or nil.
 function Plan.Note(src, dst, manual)
+    if manual.field then return nil end
     if Plan.Family(src, dst) ~= "unit" then return nil end
     local same = Plan.SizeClass(src, dst) == "same"
     local UP, note = M.UnitPage, nil
