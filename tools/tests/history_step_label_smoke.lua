@@ -40,6 +40,16 @@ Check(M.Undo() and M.GetHistoryState().redoLabel == "Target, Health color scheme
     .. (pick == "unified" and "One color" or "Class color"), "Redo lost the step's label")
 Check(M.Redo(), "Redo refused")
 
+-- The fixture drains timers but does not advance native fade animations.
+local function FinishFeedback(row)
+    w:RunTimers()
+    if row.feedback:IsShown() then
+        World.FireScript(row.feedback._msuf2AlphaFade, "OnFinished")
+    end
+    Check(not row.feedback:IsShown() and not row.feedbackIcon:IsShown() and row.label:IsShown(),
+        "feedback did not release the strip")
+end
+
 -- Undo shows the return trip, Redo the same original setting and direction after moving to the other stack.
 local function CheckChange(prefix, old, new)
     local fwd, back = prefix .. old .. " -> " .. new, prefix .. new .. " -> " .. old
@@ -53,14 +63,24 @@ local function CheckChange(prefix, old, new)
         row:SetWidth(width)
         World.FireScript(row, "OnSizeChanged", width, row:GetHeight())
     end
+    local function CheckFeedback(action)
+        Check(row.feedback:GetText() == action, "missing history feedback")
+        Check(not row.label:IsShown() and not row.nextRedo:IsShown() and not row.divider:IsShown(),
+            "history text shares the feedback slot")
+    end
+    CheckFeedback("Undid " .. back)
+    Resize(420)
     Resize(1400)
+    CheckFeedback("Undid " .. back)
+    FinishFeedback(row)
     Check(row.nextRedo:IsShown() and row.divider:IsShown() and row.label:GetWidth() + row.nextRedo:GetWidth() < 1200,
         "Undo and Redo must fit between the buttons and the counter")
     Resize(420)
     Check(not row.nextRedo:IsShown() and not row.divider:IsShown() and row.redo:IsEnabled(), "narrow strip loses the Redo button or overlaps")
     Resize(original)
     Check(M.Redo() and M.GetHistoryState().undoChange == fwd and row.nextRedo:GetText() == "", "Redo retained a stale action")
-    w:RunTimers()
+    CheckFeedback("Redid " .. fwd)
+    FinishFeedback(row)
 end
 
 -- A color names no value.
@@ -196,7 +216,7 @@ Check(M.RunWithHistory("Earlier change", "test:earlier", function() db.gf_party.
 Reopen()
 Count(0, "after the reopen")
 Check(M.Undo(), "Undo of the earlier session's change refused")
-w:RunTimers()
+FinishFeedback(strip)
 Count(1, "Undo of the earlier session's change")
 Check(M.GetHistoryState().canRedo and strip.redo:IsEnabled(), "Redo is off after the Undo")
 Check(strip.nextRedo:IsShown() and strip.nextRedo:GetText() == "Redo: Earlier change" and not strip.divider:IsShown(),

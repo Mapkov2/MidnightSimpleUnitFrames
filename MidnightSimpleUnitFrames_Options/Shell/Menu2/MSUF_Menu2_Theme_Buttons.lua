@@ -766,7 +766,11 @@ local function ButtonClickProxy(self, ...)
     end
     local handler = self._msuf2OnClickHandler
     T.CommitFocusedInput()
-    if handler then return handler(self, ...) end
+    if handler then
+        -- Nav items play their own sound after accepting the destination.
+        if not self._msuf2NavItem then M.Widgets.PlayMenuClickSound() end
+        return handler(self, ...)
+    end
 end
 local function ButtonSetScript(self, scriptType, handler)
     local rawSetScript = self._msuf2RawSetScript
@@ -1037,6 +1041,7 @@ local function SetupCloseButtonLine(line, parent)
 end
 function T.CloseButton(parent)
     local btn = PixelLayoutLeaf(CreateFrame("Button", nil, parent))
+    btn:SetScript("PreClick", M.Widgets.PlayMenuClickSound)
     btn:SetSize(24, 24)
     local fill, edge = T.CreateSuperellipseLayers(btn, "_msuf2Close", 2, "BACKGROUND", "BORDER")
     btn._msuf2CloseFill = fill

@@ -1201,6 +1201,7 @@ local function DropdownRow(index)
     row:SetScript("OnClick", function(self)
         local owner = self._msuf2Owner
         if not dropdownOwner or owner ~= dropdownOwner or self._msuf2DropdownDisabled or CloseIfCombatBlocked() then return end
+        W.PlayMenuClickSound()
         local value = self._msuf2Value
         if owner then
             if owner._msuf2DropdownListSelect then

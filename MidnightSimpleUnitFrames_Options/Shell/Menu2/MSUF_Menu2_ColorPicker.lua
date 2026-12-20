@@ -55,6 +55,7 @@ function W.ColorPickerStore(create)
     return store
 end
 local function ColorButtonOnClick(self)
+    W.PlayMenuClickSound()
     W.OpenColorContextPicker(
         self._msuf2ColorContextTitle or self._msuf2ColorLabel,
         self._msuf2ColorContextOwners or { self },

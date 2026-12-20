@@ -1,7 +1,7 @@
 -- Real Menu2 controls: idle hover art, native restyle and retained tab geometry.
 local root, flavor = assert(arg[1]):gsub("\\", "/"), arg[2] or "Mainline"
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
-local mw = World.Open(root, flavor, { clientScriptBindings = true, beforeCore = function(world)
+local mw = World.Open(root, flavor, { clientScriptBindings = true, nativeButtonLifecycle = true, beforeCore = function(world)
     for _,name in ipairs({"SetWidth", "SetSize"}) do
         local set = world.widgets.Methods[name]
         world.widgets.Methods[name] = function(self, ...)
@@ -425,5 +425,38 @@ do
         assert(backing:IsShown() and backing.colorTexture[4] == 1, "menu text bleeds through a translucent skin")
         W.CloseDropdown()
     end
+end
+-- Exercise both native button dispatch and the label's direct OnClick forwarding.
+do
+    local db, clicks = M.GetGeneralDB(), 0
+    env.SOUNDKIT = { IG_MAINMENU_OPTION_CHECKBOX_ON = 856 }
+    env.PlaySound = function(id)
+        assert(id == 856)
+        clicks = clicks + 1
+    end
+    local function CheckClick(control, expected, name)
+        local before = clicks
+        control:Click()
+        assert(clicks - before == expected, name .. " played " .. (clicks - before) .. " clicks")
+    end
+    db.muteMenuSounds = false
+    local switch = W.SwitchAt(section, "Sound", 16, -80, 120)
+    for _, control in ipairs({ button, switch }) do
+        control:SetScript("OnClick", function() end)
+        CheckClick(control, 1, "control")
+        CheckClick(control._msuf2LabelHit, 1, "label")
+    end
+    local nav = T.Button(section, "Nav", 100, 20, { nav = "item" })
+    nav:SetScript("OnClick", W.PlayMenuClickSound)
+    CheckClick(nav, 1, "navigation")
+    CheckClick(plus, 1, "stepper")
+    CheckClick(dropdown, 1, "dropdown")
+    CheckClick(firstChoice, 1, "choice")
+    CheckClick(firstChoice, 0, "closed choice")
+    switch:Disable()
+    CheckClick(switch, 0, "disabled switch")
+    db.muteMenuSounds = true
+    CheckClick(minus, 0, "muted stepper")
+    CheckClick(hit, 0, "muted label")
 end
 print("menu_toggle_segment_geometry_smoke " .. flavor .. ": pass")

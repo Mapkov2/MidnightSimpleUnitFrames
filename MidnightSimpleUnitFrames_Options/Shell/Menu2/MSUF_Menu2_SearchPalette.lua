@@ -343,6 +343,7 @@ local function EnsurePalette(self, parent, searchBox)
         end)
         row:SetScript("OnClick", function(button)
             if self.staleMode or M.searchResultsPending then return end
+            M.Widgets.PlayMenuClickSound()
             self:OpenResult(button._msuf2PaletteResult, TrimText(searchBox:GetText() or ""))
         end)
         row:Hide()
@@ -611,6 +612,7 @@ function M.AttachSearchClearButton(searchBox, onClear)
     clear:SetScript("OnEnter", function() glyph:SetTextColor(1, 1, 1, 0.95) end)
     clear:SetScript("OnLeave", function() T.StyleFontString(glyph, T.colors.dim, 2) end)
     clear:SetScript("OnClick", function()
+        M.Widgets.PlayMenuClickSound()
         searchBox:SetText("")
         if type(onClear) == "function" then onClear(searchBox) end
         if searchBox.SetFocus then searchBox:SetFocus() end

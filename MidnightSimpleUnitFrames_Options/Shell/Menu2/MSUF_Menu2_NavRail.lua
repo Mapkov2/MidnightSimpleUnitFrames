@@ -449,6 +449,12 @@ local function HistoryTextWidth(text)
     if not value or value == "" then return 0 end
     return math.ceil(tonumber((text.GetUnboundedStringWidth or text.GetStringWidth)(text)) or 0) + 4
 end
+-- Feedback and the history labels occupy the same slot, including during a resize.
+local function ShowHistoryLabels(row, show)
+    row.label:SetShown(show)
+    row.nextRedo:SetShown(show and row.showNextRedo)
+    row.divider:SetShown(show and row.showDivider)
+end
 local function LayoutHistoryStrip(row)
     local session = row.undoAll:IsShown()
     local room = (tonumber(row:GetWidth()) or 0) - HISTORY_LABEL_X
@@ -471,8 +477,9 @@ local function LayoutHistoryStrip(row)
     row.nextRedo:ClearAllPoints()
     row.nextRedo:SetPoint("LEFT", row.label, "LEFT", offset, 0)
     row.nextRedo:SetWidth(max(1, room - offset))
-    row.nextRedo:SetShown(nextStep > 0 and (not both or split))
-    row.divider:SetShown(split)
+    row.showNextRedo = nextStep > 0 and (not both or split)
+    row.showDivider = split
+    if not row.feedback:IsShown() then ShowHistoryLabels(row, true) end
     row.feedback:SetWidth(max(1, room - 13))
 end
 local function InstallHistoryFeedback(row, feedback, feedbackIcon)
@@ -481,12 +488,12 @@ local function InstallHistoryFeedback(row, feedback, feedbackIcon)
     -- in combat) the message is cleared at once instead.
     local function ClearHistoryFeedback()
         row._msuf2FeedbackSerial = (row._msuf2FeedbackSerial or 0) + 1
+        T.StopMotion(feedback)
+        T.StopMotion(feedbackIcon)
+        feedback:Hide()
+        feedbackIcon:Hide()
         feedback:SetText("")
-        feedback:SetAlpha(0)
-        feedbackIcon:SetAlpha(0)
-        row.label:SetAlpha(1)
-        row.nextRedo:SetAlpha(1)
-        row.divider:SetAlpha(1)
+        ShowHistoryLabels(row, true)
     end
     row.clearHistoryFeedback = ClearHistoryFeedback
     M.MenuRuntime:SetQuiesceSettler("history-feedback", function()
@@ -504,9 +511,9 @@ local function InstallHistoryFeedback(row, feedback, feedbackIcon)
         message:SetTextColor(T.colors.ok[1], T.colors.ok[2], T.colors.ok[3], 1)
         message:SetAlpha(1)
         icon:SetAlpha(1)
-        controls.label:SetAlpha(0)
-        controls.nextRedo:SetAlpha(0)
-        controls.divider:SetAlpha(0)
+        ShowHistoryLabels(controls, false)
+        message:Show()
+        icon:Show()
         if T.PlayMotion then
             T.PlayMotion(message, "controlFocusIn", { fromAlpha = 0.25, toAlpha = 1, duration = 0.10 })
             T.PlayMotion(icon, "controlFocusIn", { fromAlpha = 0.25, toAlpha = 1, duration = 0.10 })
@@ -579,12 +586,12 @@ local function CreateHistoryTexts(row, redo, undoAll)
     feedbackIcon:SetSize(9, 9)
     feedbackIcon:SetPoint("LEFT", label, "LEFT", 0, 0)
     feedbackIcon:SetVertexColor(T.colors.ok[1], T.colors.ok[2], T.colors.ok[3], 1)
-    feedbackIcon:SetAlpha(0)
+    feedbackIcon:Hide()
     local feedback = NavFont(row, "GameFontHighlightSmall", "", T.colors.ok)
     feedback:SetPoint("LEFT", feedbackIcon, "RIGHT", 4, 0)
     feedback:SetJustifyH("LEFT")
     if feedback.SetWordWrap then feedback:SetWordWrap(false) end
-    feedback:SetAlpha(0)
+    feedback:Hide()
     row.label, row.count, row.feedback, row.feedbackIcon = label, count, feedback, feedbackIcon
     return feedback, feedbackIcon
 end
@@ -627,7 +634,7 @@ local function BuildHistoryStrip(row)
         local canResetAll = s.canResetAll and true or false
         local colors = T.colors
         local undoButton, redoButton = controls.undo, controls.redo
-        if controls.feedback:GetAlpha() > 0 then controls.clearHistoryFeedback() end
+        if controls.feedback:IsShown() then controls.clearHistoryFeedback() end
         local change = s.undoChange or s.undoLabel
         local label = canUndo and change and M.Format("Last change: %s", change)
             or not canUndo and canResetAll and s.stepsDropped and M.Tr(OLDER_CHANGES) or ""

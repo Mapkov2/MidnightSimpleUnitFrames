@@ -76,6 +76,8 @@ end
 local function ClickCheckButton(button, mouseButton)
     if not button then return end
     if button.IsEnabled and not button:IsEnabled() then return end
+    -- Label clicks dispatch OnClick directly, bypassing native PreClick.
+    W.PlayMenuClickSound()
     T.CommitFocusedInput()
     local nextValue
     if button.SetChecked and button.GetChecked then
@@ -177,6 +179,7 @@ local function RefreshToggleControl(button, hover, down)
     if refresh then refresh(button, hover, down) end
 end
 local TOGGLE_CONTROL_HOOKS = {
+    PreClick = W.PlayMenuClickSound,
     OnShow = function(self)
         if T.StyleCheckmark then T.StyleCheckmark(self) end
         if self._msuf2SuppressNativeCheckChrome then self:_msuf2SuppressNativeCheckChrome() end
@@ -341,6 +344,7 @@ local function SetSwitchChecked(button, value)
     RefreshSwitchVisual(button)
 end
 local SWITCH_CONTROL_HOOKS = {
+    PreClick = W.PlayMenuClickSound,
     OnEnter = function(self)
         self._msuf2SwitchHovered = true
         RefreshSwitchVisual(self, true)
@@ -1332,6 +1336,7 @@ local function WireSliderPointerInput(slider, minus, plus)
     slider:SetScript("OnMouseDown", function(_, button)
         if button and button ~= "LeftButton" then return end
         if slider.IsEnabled and not slider:IsEnabled() then return end
+        W.PlayMenuClickSound()
         T.CommitFocusedInput()
         if type(slider._msuf2BeginSliderHistory) == "function" then slider:_msuf2BeginSliderHistory() end
         slider._msuf2SliderActive = true
