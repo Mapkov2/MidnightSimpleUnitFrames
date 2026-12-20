@@ -42,6 +42,10 @@ local function Register(key, def, build)
         local row = M.AurasPage.PrepareRow({ r.kind, nil, nil, args, get = r.get, set = r.set, tip = r.tip,
             meta = M.AuraControls.AuraControlMeta(env.ctx, "style." .. r.path, nil, r.route) })
         row.meta.reapplySelection = r.reapplySelection
+        if r.path == "appearance.icon-skin.default" then
+            row.meta.reapplySelection = true
+            row.meta.historyScope = false -- the picker also updates registered Suite areas
+        end
         local Invoker = M.UnitEditorAuraRows.Invoker
         return { kind = r.kind, row = row, values = r.values, enabled = r.enabled, reason = r.reason, dependents = r.dependents,
             beforeBind = r.beforeBind, invoke = Invoker(env.setting, nil, "read"), invokeWrite = Invoker(env.setting, nil, "write") }

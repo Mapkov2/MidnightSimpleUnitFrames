@@ -54,6 +54,7 @@ local function Meta(path, classification, settingKey)
         settingKey = settingKey,
     }
     if settingKey then meta.historyScope = false end
+    if path == "default-skin.skin" then meta.reapplySelection = true end
     -- Custom look reads the Buff example, but its setters update every appearance kind.
     if path:match("^custom%-look%.") and Model.ALL_APPEARANCE_KINDS then
         local keys = {}
@@ -244,18 +245,39 @@ function Page.Keys()
     return keys
 end
 
+local function WriteProduct(key, id)
+    local area = areaByKey[key]
+    if area then return area.write(id) end
+    return Model.WriteSharedAppearanceValue(key, "styleSkin", id)
+end
+
+local function FollowDefault(key, pending)
+    if not Page.AreaAvailable(key) then return false end
+    if Page.ProductSkin(key) == DEFAULT then return true end
+    local area = areaByKey[key]
+    if area and pending[area.group] then return false end
+    if WriteProduct(key, DEFAULT) ~= false then return true end
+    -- Another prompt from this group would replace the open question.
+    if area then pending[area.group] = true end
+    return false
+end
+
 function Page.SelectDefault(id)
-    Skins().WriteDefault("styleSkin", id)
-    local keys = Page.Keys()
-    for i = 1, #keys do
-        if Page.ProductSkin(keys[i]) == DEFAULT then Page.MatchShape(keys[i], id) end
+    local skins = Skins()
+    skins.WriteDefault("styleSkin", id)
+    -- Picking a skin (even the current one) puts available rows back on the
+    -- default. No skin and look edits leave individual choices intact.
+    if skins.Normalize(id) ~= CUSTOM then
+        local pending = {}
+        for _, key in ipairs(Page.Keys()) do
+            if FollowDefault(key, pending) then Page.MatchShape(key, id) end
+        end
     end
     Page.Apply("AURAS3_ICON_SKIN")
 end
 
 function Page.SelectProduct(key, id)
-    local area = areaByKey[key]
-    if area then area.write(id) else Model.WriteSharedAppearanceValue(key, "styleSkin", id) end
+    WriteProduct(key, id)
     Page.MatchShape(key, id == DEFAULT and Page.DefaultSkin() or id)
     Page.Apply("AURAS3_ICON_SKIN")
 end

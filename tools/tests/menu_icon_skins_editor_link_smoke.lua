@@ -93,6 +93,22 @@ assert(thicknessRow.enabled() == true, client .. ": the border rows must be edit
 assert(PreviewStyle(KIND).skin == nil, client .. ": the editor's aura preview keeps the default skin on a type set to No skin")
 assert(PreviewStyle("debuff").skin.id == skin, client .. ": the other aura type lost the default skin")
 
+-- Re-selecting the same skin in All Frames also restores inheritance.
+ui.body:SetSize(1250, 540)
+ui.inspectorPanel:SetSize(380, 470)
+ui:Layout()
+local skinRow = StyleRow(nil, "appearance.icon-skin.default")
+assert(ui:Reveal("all frames", "Auras", skinRow))
+mw:RunTimers()
+local picker = assert(ui.unitEditorWidgets[skinRow.key])
+M.ClearHistory()
+picker._msuf2OnValueChanged(skin)
+mw:RunTimers()
+assert(Page.ProductSkin(KIND) == DEFAULT, "All Frames did not reapply the current icon skin")
+assert(M.GetHistoryState().undoCount == 1 and M.Undo())
+mw:RunTimers()
+assert(Page.ProductSkin(KIND) == CUSTOM and Page.DefaultSkin() == skin, "undo lost the previous per-type choice")
+
 -- Editor to page: a write through the editor's own row (RowAccess write: one undo step, labelled like the page's click) is the
 -- value the page reads and the painters draw, under the row's saved key; one Undo of the editor puts the old value back.
 Page.SelectDefault(CUSTOM)

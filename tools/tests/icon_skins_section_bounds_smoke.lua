@@ -589,6 +589,40 @@ refuse = nil
 Click(P.selector.buttons[1])
 Click(group)
 for _, value in pairs(saved) do assert(value == "DEFAULT") end
+-- A skin pick restores inheritance for both No skin and explicit overrides.
+Page.SelectProduct("debuff", "CUSTOM")
+saved.test_suite_icon_1, saved.test_suite_icon_2 = "CUSTOM", P.tiles[2].skinId
+Click(P.tiles[#P.tiles])
+assert(Page.ProductSkin("buff") == P.tiles[2].skinId and saved.test_suite_icon_1 == "CUSTOM", "No skin cleared overrides")
+M.ClearHistory()
+Click(P.tiles[1])
+for _, key in ipairs(Page.Keys()) do
+    assert(Page.ProductSkin(key) == "DEFAULT" and Page.EffectiveSkin(key) == P.tiles[1].skinId, key .. " did not follow the pick")
+end
+for _, chip in ipairs(P.chips) do
+    CheckDefaultChip(chip)
+    assert(tips[chip](chip) == "Same as default", "stale chip after a skin pick")
+end
+Click(P.selector.buttons[2])
+for _, section in ipairs(P.groups) do
+    for _, row in ipairs(section.rows) do
+        assert(row.dropdown:GetValue() == "DEFAULT", "stale Where it is used selection for " .. row.key)
+    end
+end
+Click(P.selector.buttons[1])
+assert(M.GetHistoryState().undoCount == 1 and M.Undo())
+Settle()
+assert(Page.DefaultSkin() == "CUSTOM" and Page.ProductSkin("buff") == P.tiles[2].skinId and Page.ProductSkin("debuff") == "CUSTOM")
+enabled, saved.test_suite_icon_1 = false, "CUSTOM"
+P.skinDropdown._msuf2OnValueChanged(P.tiles[1].skinId)
+Settle()
+assert(Page.ProductSkin("debuff") == "DEFAULT" and saved.test_suite_icon_1 == "CUSTOM", "dropdown changed an unavailable area")
+enabled, refuse, saved.test_suite_icon_2 = true, "test_suite_icon_1", "CUSTOM"
+Click(P.tiles[1])
+assert(saved.test_suite_icon_1 == "CUSTOM" and saved.test_suite_icon_2 == "CUSTOM", "continued a group with a pending question")
+refuse = nil
+Click(P.tiles[1])
+assert(saved.test_suite_icon_1 == "DEFAULT", "reselecting the current skin did not reapply it")
 -- A filter by a skin name follows a default skin picked on the other tab.
 local registered, pick = P.groups[2].rows[1], P.tiles[3]
 Click(P.selector.buttons[2])
