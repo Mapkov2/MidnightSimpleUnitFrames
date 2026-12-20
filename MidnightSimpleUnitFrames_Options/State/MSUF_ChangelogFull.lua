@@ -8,7 +8,7 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "2AD1F45AD904734BE178D2AF02331AD91F005238C5C2CCC1D979AA7FA38BAEC7",
+    sourceSha256 = "EDEBECD537B423B8DB82DF611B8BCA8E5250C8633C275C39F6E4C7FC057F4218",
     currentVersion = "8.0.0-beta4",
     historyFromVersion = "6.02",
     previousVersion = "7.0.51",
@@ -17,12 +17,19 @@ local data = {
 }
 
 local payload = [==[
-E	8.0.0-beta4	2026-12-19	
+E	8.0.0-beta4	2026-12-21	
 S	Highlights
 L	Multi-select aura groups in Edit Mode. Hold Shift to select Auras3 preview groups alongside unit frames, move or nudge them together and keep selection highlights in sync.
 L	My dots as its own unit editor part. Promoted My dots out of Debuffs tabs into a top-level part and gave Alt mana and Extra health their own switches.
 L	Standalone Looks presets. Unit Frames and Group Frames now expose Modern Dark, Wayfarer, Yulu and Blizzard look presets directly from Core even when MSUF Suite is not loaded.
+S	Editing and previews
+B	Hover over dropdown choices to preview a change without saving it. Preview panel arrangements in Looks and Icon Skins.
+B	Copy individual settings between compatible frames in either direction. Undo and redo labels show the old and new values.
+B	Adjust a selected preview element's size alongside its position. In Edit Mode, preview 10 to 40 raid members and adjust Boss or Arena spacing from the frame popup.
+B	Find the global cooldown under Player timer bars. Added AvantGarde LT Book and Gotham Narrow Ultra to the font list.
 S	Menu, search and fixes
+B	Improved window scaling feedback and fitted icon highlights to shaped borders.
+B	Reduced repeated work during aura updates, class resource changes and menu navigation. Added safeguards for restricted health, power and group values.
 B	Fold the navigation rail automatically only below 1044px wide (with a temporary peek toggle below that width) and fix reflow when changing menu scale.
 B	Polished editor tab selection motion, dropdown chevron layering, switch contrast, setup button alignment, Group Editor layout grid caption, Edit Mode logo timing and the default Retail preview background.
 B	Search now labels quick toggle switches On/Off, ranks internal accordion toggles below real settings and removes duplicate section rows.

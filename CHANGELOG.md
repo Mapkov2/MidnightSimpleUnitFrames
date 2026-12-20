@@ -1,8 +1,8 @@
 # Midnight Simple Unit Frames Changelog
 
-## 8.0.0-beta4 - 2026-12-19
+## 8.0.0-beta4 - 2026-12-21
 
-Changes since 8.0.0 Beta 3.
+Changes since 8.0.0 Beta 3. Restart WoW after updating to load the new fonts.
 
 ### Highlights
 
@@ -13,8 +13,17 @@ Changes since 8.0.0 Beta 3.
 - **Standalone Looks presets.** Unit Frames and Group Frames now expose Modern Dark, Wayfarer, Yulu and Blizzard look presets directly from Core even when MSUF Suite is not loaded.
 <!-- msuf-menu-link: none -->
 
+### Editing and previews
+
+- Hover over dropdown choices to preview a change without saving it. Preview panel arrangements in Looks and Icon Skins.
+- Copy individual settings between compatible frames in either direction. Undo and redo labels show the old and new values.
+- Adjust a selected preview element's size alongside its position. In Edit Mode, preview 10 to 40 raid members and adjust Boss or Arena spacing from the frame popup.
+- Find the global cooldown under Player timer bars. Added AvantGarde LT Book and Gotham Narrow Ultra to the font list.
+
 ### Menu, search and fixes
 
+- Improved window scaling feedback and fitted icon highlights to shaped borders.
+- Reduced repeated work during aura updates, class resource changes and menu navigation. Added safeguards for restricted health, power and group values.
 - Fold the navigation rail automatically only below 1044px wide (with a temporary peek toggle below that width) and fix reflow when changing menu scale.
 - Polished editor tab selection motion, dropdown chevron layering, switch contrast, setup button alignment, Group Editor layout grid caption, Edit Mode logo timing and the default Retail preview background.
 - Search now labels quick toggle switches On/Off, ranks internal accordion toggles below real settings and removes duplicate section rows.

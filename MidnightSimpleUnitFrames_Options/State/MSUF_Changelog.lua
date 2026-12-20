@@ -8,7 +8,7 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "2AD1F45AD904734BE178D2AF02331AD91F005238C5C2CCC1D979AA7FA38BAEC7",
+    sourceSha256 = "EDEBECD537B423B8DB82DF611B8BCA8E5250C8633C275C39F6E4C7FC057F4218",
     currentVersion = "8.0.0-beta4",
     historyFromVersion = "7.0.4",
     previousVersion = "7.0.51",
@@ -16,7 +16,7 @@ local data = {
     entries = {
         {
             version = "8.0.0-beta4",
-            date = "2026-12-19",
+            date = "2026-12-21",
             sections = {
                 {
                     title = "Highlights",
@@ -36,8 +36,19 @@ local data = {
                     },
                 },
                 {
+                    title = "Editing and previews",
+                    bullets = {
+                        "Hover over dropdown choices to preview a change without saving it. Preview panel arrangements in Looks and Icon Skins.",
+                        "Copy individual settings between compatible frames in either direction. Undo and redo labels show the old and new values.",
+                        "Adjust a selected preview element's size alongside its position. In Edit Mode, preview 10 to 40 raid members and adjust Boss or Arena spacing from the frame popup.",
+                        "Find the global cooldown under Player timer bars. Added AvantGarde LT Book and Gotham Narrow Ultra to the font list.",
+                    },
+                },
+                {
                     title = "Menu, search and fixes",
                     bullets = {
+                        "Improved window scaling feedback and fitted icon highlights to shaped borders.",
+                        "Reduced repeated work during aura updates, class resource changes and menu navigation. Added safeguards for restricted health, power and group values.",
                         "Fold the navigation rail automatically only below 1044px wide (with a temporary peek toggle below that width) and fix reflow when changing menu scale.",
                         "Polished editor tab selection motion, dropdown chevron layering, switch contrast, setup button alignment, Group Editor layout grid caption, Edit Mode logo timing and the default Retail preview background.",
                         "Search now labels quick toggle switches On/Off, ranks internal accordion toggles below real settings and removes duplicate section rows.",
