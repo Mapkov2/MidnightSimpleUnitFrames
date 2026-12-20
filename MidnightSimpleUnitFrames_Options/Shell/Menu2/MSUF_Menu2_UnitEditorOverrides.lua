@@ -16,6 +16,8 @@ local families = {
         legacyTip = "Use this frame's older bar settings for values you have not edited individually." },
 }
 local byFlag = { fontOverride = families[1], hlOverride = families[2] }
+local byControl = {}
+for _, family in ipairs(families) do byControl[family.control] = family end
 Overrides.MASTER_CONTROLS = { [families[1].control] = true, [families[2].control] = true }
 
 -- Names the master switch as its Full list row reads (MarkLegacyMaster).
@@ -73,13 +75,11 @@ function Overrides.Decorate(parts, scope)
                     setting.fontField = FieldOf(setting.savedKey)
                 end
             end
-            for _, family in ipairs(families) do
-                if setting.control == family.control then
-                    MarkLegacyMaster(setting, family)
-                    -- The master must stay above the reset links it reveals in the group name color section.
-                    if isGroup and part.key == "Name" and family == families[1] then setting.basicRank = 0 end
-                    break
-                end
+            local family = byControl[setting.control]
+            if family then
+                MarkLegacyMaster(setting, family)
+                -- The master must stay above the reset links it reveals in the group name color section.
+                if isGroup and part.key == "Name" and family == families[1] then setting.basicRank = 0 end
             end
         end
     end
