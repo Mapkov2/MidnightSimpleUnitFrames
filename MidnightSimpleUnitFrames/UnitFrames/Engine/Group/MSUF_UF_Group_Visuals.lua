@@ -575,16 +575,17 @@ local function UpdateIndicatorCandidate(frame, update, watchedUnit, registration
   if not (frame and frame[registrationKey] == true) then return end
   local live = GF and GF.frames
   if live and live[frame] ~= true then return end
-  local show
+  local show, secretShow
   if UnitIsUnit and IsUnitToken(frame.MSUFUnitKey) then
     show = UnitIsUnit(frame.MSUFUnitKey, watchedUnit)
-    if issecretvalue(show) ~= true then
+    secretShow = issecretvalue(show) == true
+    if not secretShow then
       show = show == true or show == 1
     end
   else
     show = SameUnit(frame.MSUFUnitKey, watchedUnit)
+    secretShow = issecretvalue(show) == true
   end
-  local secretShow = issecretvalue(show) == true
   update(frame, frame._msufGFVisualRuntimeGroup, show)
   return secretShow
 end

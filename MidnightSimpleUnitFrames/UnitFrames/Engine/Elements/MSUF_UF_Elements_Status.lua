@@ -755,12 +755,10 @@ local function UpdatePowerRoleVisibility(frame, status)
   if not role then
     if gf then
       role = gf.GetUnitGroupRole(unit)
-    else
-      if UnitGroupRolesAssigned and unit then role = UnitGroupRolesAssigned(unit) end
+    elseif UnitGroupRolesAssigned and unit then
+      role = UnitGroupRolesAssigned(unit)
     end
-  end
-  if issecretvalue(role) == true then
-    role = nil
+    if issecretvalue(role) == true then role = nil end
   end
   if gf then
     role = gf.NormalizeGroupRole(role)
