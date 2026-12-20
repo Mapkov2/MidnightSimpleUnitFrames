@@ -398,7 +398,8 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Frame.lua",
-          "source_sha256": "6d675ffc0e4184c9bc77410a8dbb2b5fb8acf3f44b8c694c718344d72f498e8b"
+          "source_sha256": "77b613d02a63248b6a6424acdac1fbfac01e6f89743b7ab310d1aa5e7eb0f378",
+          "review_note": "2026-12-20. The group cell accepts a temporary compiled spec and clears its apply key when the selection changes. The group engine still paints the frame."
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Spells.lua",
@@ -415,7 +416,8 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Plan.lua",
-          "source_sha256": "feba48abc4b4f12928349182e79e8d57ac0fc9537382a3fa42fd26b3ae158f65"
+          "source_sha256": "d5ddad1d867f575e0fcaf53d7ec07c3bea8a12f285ced7b6c19172de83c053b4",
+          "review_note": "2026-12-20. A temporary dropdown choice compiles through CompileSpecFromConf. Ordinary samples still use the saved group spec."
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Presentation.lua",
@@ -556,8 +558,8 @@
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Castbar.lua",
-          "source_sha256": "650a73336102317210cc381be01c7c7e6cb92b658032a56610c9d0f4d01b1673",
-          "review_note": "2026-12-02: Preview placement uses the shared Castbars.Anchors and pixel sizing providers. The pooling adapter positions the host sample."
+          "source_sha256": "3e68736384749e643b3b460f875a4ff1e311e4cf350875fe592978e26087abf9",
+          "review_note": "2026-12-02: Preview placement uses the shared Castbars.Anchors and pixel sizing providers. The pooling adapter positions the host sample. 2026-12-20. ComposeScene passes temporary general settings to the castbar scene and clears them when the draft closes. The adapter adds no painting."
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_View.lua",
@@ -585,8 +587,8 @@
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/UnitFrames/Engine/MSUF_UF_UnitScene.lua",
-          "source_sha256": "1eade6f2a90b1be5356c9b1ebf3434dc9e9cce2090ed9ce04ebdef3cd215fed2",
-          "review_note": "2026-11-17: independently reviewed PvP elapsed input and timer layer region; existing runtime painter retained. 2026-12-02: StepHealth paints the scene health through the runtime Health element, and the health region list includes loss and gain layers. 2026-12-10: Optional scene.elementMask narrows which elements ApplySceneSpec paints for compact Party/Raid preview tiles in SharedFrameSample, and RefreshScene also calls RoundedFrames.Apply to release leftover masks when rounded/slanted turns off; no element painter changed."
+          "source_sha256": "d554d4088a161cb0aaf5feb73367d85279413c8ca32bab9990674b5da0c0fec1",
+          "review_note": "2026-11-17: independently reviewed PvP elapsed input and timer layer region; existing runtime painter retained. 2026-12-02: StepHealth paints the scene health through the runtime Health element, and the health region list includes loss and gain layers. 2026-12-10: Optional scene.elementMask narrows which elements ApplySceneSpec paints for compact Party/Raid preview tiles in SharedFrameSample, and RefreshScene also calls RoundedFrames.Apply to release leftover masks when rounded/slanted turns off; no element painter changed. 2026-12-20. The unit scene recompiles when its draft changes and passes the temporary texture settings to TextureLayer.PaintSample. The runtime element painters remain shared."
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/UnitFrames/Engine/Group/MSUF_UF_Group_Preview_Samples.lua",
