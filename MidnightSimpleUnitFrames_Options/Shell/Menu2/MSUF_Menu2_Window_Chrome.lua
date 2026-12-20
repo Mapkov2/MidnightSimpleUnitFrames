@@ -1109,6 +1109,12 @@ local function InstallWindowShortcuts(f)
     end)
 end
 
+local function SetEditorMenuVisible(visible)
+    local em = MSUF.Optional("MSUF_EM2")
+    local hud = em and em.HUD
+    if hud and hud.SetMenuVisible then hud.SetMenuVisible(visible) end
+end
+
 local function InstallWindowLifecycle(state)
     local f = state.frame
     InstallWindowShortcuts(f)
@@ -1119,6 +1125,7 @@ local function InstallWindowLifecycle(state)
             return
         end
         RestoreWindowKeyboardPropagation(self)
+        SetEditorMenuVisible(true)
         W.PlayMenuSound("IG_CHARACTER_INFO_OPEN")
         -- A monotonic, runtime-only token lets expensive-setting warnings show
         -- once per real Menu2 visit without persisting acknowledgement state.
@@ -1154,6 +1161,7 @@ local function InstallWindowLifecycle(state)
         M.UpdateMenuCombatListener()
     end)
     f:SetScript("OnHide", function()
+        SetEditorMenuVisible(false)
         RestoreWindowKeyboardPropagation(f)
         M.ClearPendingFixedPreviewExpansion()
         M.SetActivePageHeader(nil)

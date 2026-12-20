@@ -61,12 +61,24 @@ local function HintShown(text)
         if region.GetText and region:GetText() == text then return true end
     end
 end
-local hintText = "Drag or use arrows (Shift 5 px, Ctrl 10 px, Alt grid). Right-click or double-click for the menu."
+local hintText = "Drag or use arrows (Shift 5 px, Ctrl 10 px, Alt grid). Click, then open settings in the popup."
 assert(em.HUD.Show())
 skew = skew + 10
 em.HUD.RefreshControls(true)
-assert(HintShown(hintText), "the toolbar hint lost the arrow nudge, its Shift/Ctrl/Alt steps or the double-click")
+assert(HintShown(hintText), "the toolbar hint lost the arrow nudge, its Shift/Ctrl/Alt steps or the popup link")
 assert(#hintText <= 100, "the toolbar hint outgrew two short lines")
+
+-- Opening the menu parks both rows, even if a bridge repeats HUD.Show while editing.
+em.HUD.SetMenuVisible(true)
+assert(not em.HUD.IsShown() and not env.MSUF_EM2_HUD_Row2:IsShown(), "the toolbar covers the open menu")
+assert(em.HUD.Show() and not em.HUD.IsShown(), "the bridge reopened the toolbar above the menu")
+em.HUD.SetMenuVisible(false)
+assert(em.HUD.IsShown() and env.MSUF_EM2_HUD_Row2:IsShown(), "closing the menu lost the toolbar")
+em.HUD.SetMenuVisible(true)
+em.HUD.Hide()
+em.HUD.SetMenuVisible(false)
+assert(not em.HUD.IsShown(), "closing a menu revived an ended edit session")
+assert(em.HUD.Show())
 
 -- The advanced dock is the base dock plus its extra button: no second width literal to keep in step.
 local advancedBase = em.HUDKit.DOCK_HORIZONTAL_W

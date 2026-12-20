@@ -233,7 +233,7 @@ local function DefaultHintText(key, popupOpen)
     if key then
         -- The vertical dock's hint box is 145 px wide and one 34 px row high: it keeps the short line.
         if EM2.HUDDock.inspectorCompact or Selection.HasFrameSize(key) then return HelpText("EM_HINT_SELECTED") end
-        return HelpText("Drag or use arrows (Shift 5 px, Ctrl 10 px, Alt grid). Right-click or double-click for the menu.")
+        return HelpText("Drag or use arrows (Shift 5 px, Ctrl 10 px, Alt grid). Click, then open settings in the popup.")
     end
     return HelpText("EM_HINT_NONE")
 end

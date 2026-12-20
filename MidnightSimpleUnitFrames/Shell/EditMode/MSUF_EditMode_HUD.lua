@@ -1040,7 +1040,28 @@ function HUD.RefreshControls(force)
     if DockUI.positionPopup and DockUI.positionPopup:IsShown() then RefreshPositionPopup() end
 end
 
+-- Leave the edit session, its undo stack, selection and preview state intact while the menu owns the screen.
+function HUD.SetMenuVisible(visible)
+    if visible then
+        if not hudFrame or not hudFrame:IsShown() then return end
+        DockUI.menuPaused = true
+        if DockUI.drag then StopDockDrag() end
+        if DockUI.tooltipRestoreLevel ~= nil then DockUI.ReleaseTooltip() end
+        HUD.CloseFramePicker()
+        if DockUI.positionPopup then DockUI.positionPopup:Hide() end
+        RestoreHUDKeyboardPropagation(hudFrame)
+        row2Frame:Hide()
+        hudFrame:Hide()
+        DockUI.StopDockIntro()
+        DockUI.CancelAutoHide()
+    elseif DockUI.menuPaused then
+        DockUI.menuPaused = nil
+        if EM2.State.IsActive() and not EM2.Util.IsConfigCombatLocked() then HUD.Show() end
+    end
+end
+
 function HUD.Show()
+    if DockUI.menuPaused then return true end
     if InCombatLockdown and InCombatLockdown() then return false end
     -- A new HUD session re-resolves the optional cooldown getters (HUD_Selection).
     HUD.ResolveCooldownGetters()
@@ -1067,6 +1088,7 @@ function HUD.Show()
 end
 
 function HUD.Hide()
+    DockUI.menuPaused = nil
     DockUI.externalFocus, DockUI.resumeUnitPreview = nil, nil
     if DockUI.tooltipRestoreLevel ~= nil then DockUI.ReleaseTooltip() end
     if DockUI.drag then StopDockDrag() end
