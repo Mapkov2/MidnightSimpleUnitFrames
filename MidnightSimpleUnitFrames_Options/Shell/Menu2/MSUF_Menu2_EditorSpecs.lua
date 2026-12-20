@@ -29,7 +29,7 @@ function Specs.Resolve(resolve, env)
     -- A unit's or a group's own scope waits for its frame whatever page a row comes from: the frame switch (decl.frameSwitch) is the
     -- only row a turned-off frame leaves live (owner 2026-12-06), bar the one that sets what the frame does not own (decl.outsideFrame).
     -- All frames has no frame; a caller that names no scope keeps the spec's word.
-    if env.scope and env.scope ~= "all frames" then decl.alwaysOn = decl.frameSwitch or decl.outsideFrame end
+    if env.scope and env.scope ~= "all frames" then decl.alwaysOn = decl.frameSwitch or decl.outsideFrame or setting.outsideFrame end
     if not decl.invoke and setting.page:find("^gf_") then decl.invoke = Specs.GroupInvoker(env.unit) end
     if setting.page == "gf_auras" then
         decl.invokeWrite = M.AuraGroupSettings.EditorWrite(env.unit:sub(4), decl.invokeWrite or decl.invoke)

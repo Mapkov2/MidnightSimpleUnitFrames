@@ -18,6 +18,10 @@ local errors = {}
 local mw = World.Open(root, flavor, { page = "uf_player", clientScriptBindings = true, tocMetadata = true,
     beforeCore = function(world)
         World.InstallNativeUnitInputs(world)
+        -- Model a client with the native GCD duration, as in menu_unit_editor_preview_xy_smoke.
+        if flavor == "Mainline" then
+            world.env.C_Spell = setmetatable({ GetSpellCooldownDuration = function() end }, { __index = world.env.C_Spell })
+        end
         -- A page reset reads the client's factory profile through the codec.
         world.env.C_EncodingUtil = codec.New()
         world.env.Enum = setmetatable({ CompressionMethod = codec.CompressionMethod, CompressionLevel = codec.CompressionLevel },
@@ -115,6 +119,40 @@ ui.inspectorPanel:SetSize(380, 2000)
 ui:Paint()
 Settle()
 local g = env.MSUF_DB.general
+-- Player's GCD timer has its own switch and keeps the existing general keys and preview handles.
+local gcd = ui.partByKey["GCD bar"]
+Check((gcd ~= nil) == M.CastbarGCDBarSupported() and (flavor ~= "Mainline" or gcd), "wrong GCD availability")
+if gcd then
+    local heading, section = Heading(gcd)
+    Check(section.home.key == "Castbar" and section.caption == "Timer bars" and section.name == "GCD bar",
+        "the GCD switch is outside Castbar > Timer bars")
+    Check(not heading.entry.expanded and Visible(heading.presence), "no GCD switch on the closed timer")
+    Check(#gcd.settings == 13 and gcd.presence.savedKey == "general.showGCDBar", "missing GCD settings")
+    for _, setting in ipairs(gcd.settings) do
+        local dest = Homes.SectionOf(ui.homes, gcd, setting)
+        Check(dest == section or dest and dest.parent == section, setting.control .. " is outside the GCD timer")
+    end
+    Check(not ui.homes.byKey["More settings"], "Player still lists a More settings home")
+    local saved, key = Homes.StateTable("editorHomes"), ui.ctx.key .. "/player"
+    saved[key] = "More settings"
+    Check(Homes.RememberedPart(ui) == gcd.key, "the former Player home no longer opens the GCD timer")
+    saved[key] = "Castbar"
+    local cast = ui.partByKey.Castbar
+    local adapter = ui.mod.adapter
+    local before = adapter.Presence(cast, "player")
+    if before then adapter.SetPresence(cast, "player", false) end
+    ui:RefreshSelection()
+    Settle()
+    for _, enabled in ipairs({ true, false }) do
+        heading.presence:Click("LeftButton")
+        Settle()
+        Check((g.showGCDBar == true) == enabled, "GCD switch did not change showGCDBar")
+        Check(adapter.Presence(cast, "player") == false, "GCD switch changed the Player castbar")
+    end
+    if before then adapter.SetPresence(cast, "player", true) end
+    ui:RefreshSelection()
+    Settle()
+end
 for _, id in ipairs(timers) do
     local heading, section = Heading(ui.partByKey["timer:" .. id])
     Check(not heading.entry.expanded, section.name .. " starts open")
@@ -196,6 +234,17 @@ for _, row in ipairs(catalog) do
     end
 end
 Check(#timers == 0 or moved > 0, "no timer row reached Player")
+if gcd then
+    for _, setting in ipairs(gcd.settings) do
+        Check(ui:Reveal("player", gcd.key, setting), "cannot reveal " .. setting.control)
+        Settle()
+        Check(ui.homeKey == "Castbar" and ui.inspectedKey == gcd.key, "wrong destination for " .. setting.control)
+        if not setting.color then
+            local widget = ui.unitEditorWidgets[setting.key]
+            Check(widget and Visible(widget), "hidden GCD control " .. setting.control)
+        end
+    end
+end
 
 if first then
     -- Resets: the Player reset takes the timer settings, the All frames reset leaves them.
@@ -241,6 +290,25 @@ if first then
         Settle()
     end
     Check(ui.frameOff, "the Player frame did not turn off")
+    if gcd then
+        local switch = Heading(gcd).presence
+        Check(switch._msuf2AppliedEnabled ~= false, "Player off locks the GCD timer")
+        switch:Click("LeftButton")
+        Settle()
+        Check(env.MSUF_DB.general.showGCDBar, "Player off: GCD switch did not write")
+        if not Heading(gcd).entry.expanded then Open("GCD bar") end
+        local _, place = Rows.Find(ui, "general.gcdBarDetached")
+        local widget = ui.unitEditorWidgets[place.key]
+        Check(widget and Visible(widget) and widget._msuf2AppliedEnabled ~= false, "Player off locks GCD placement")
+        widget:Click("LeftButton")
+        Settle()
+        Check(env.MSUF_DB.general.gcdBarDetached, "Player off: cannot detach GCD timer")
+        widget:Click("LeftButton")
+        Settle()
+        switch:Click("LeftButton")
+        Settle()
+        Open("GCD bar")
+    end
     local heading, section = Heading(part)
     Check(heading:GetAlpha() == 1 and heading.presence._msuf2AppliedEnabled ~= false
         and not (heading.frameCover and heading.frameCover:IsShown()), "Player off locks the " .. section.name .. " switch")

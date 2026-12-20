@@ -426,6 +426,10 @@ end
 function Homes.RememberedPart(ui)
     local saved, key = Remembered(ui)
     local home = ui.homes.byKey[saved[key] or ""]
+    -- Older Player menus remembered the GCD timer as their only "More settings" part.
+    if not home and ui.scope == "player" and saved[key] == "More settings" and ui.partByKey["GCD bar"] then
+        return "GCD bar"
+    end
     if not home then return end
     local tab = Homes.Tab(ui, home)
     return (tab and tab.parts[1] or home.switchPart or home.statusParts[1] or home.focusPart or home.parts[1]).key

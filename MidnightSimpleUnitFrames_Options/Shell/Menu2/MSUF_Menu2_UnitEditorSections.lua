@@ -235,6 +235,7 @@ local common = {
     ["Extra health bar"] = "playerHPBarAnchor playerHPBarHeight playerHPBarWidthMode playerHPBarWidth",
     ["Resource marks"] = "marks.target marks.resource marks.value marks.mark marks.add",
     Castbar = "castbar.provider castbar.detached castbar.width_mode castbar.manual_width castbar.height castbar.show_interrupt",
+    ["GCD bar"] = "gcdBarDetached gcdBarCombatOnly gcdBarIdle gcdBarX gcdBarY gcdBarWidth gcdBarHeight",
     ["Castbar icon"] = "msuf2_castbar_icon_position msuf2_castbar_icon_size msuf2_castbar_icon_spacing",
     ["Castbar text"] = "msuf2_castbar_spell_position msuf2_castbar_spell_size spell_text_width_mode",
     ["Castbar time"] = "msuf2_castbar_time_format msuf2_castbar_time_position msuf2_castbar_time_size",
@@ -923,6 +924,12 @@ function Sections.Arrange(parts, scope)
             if masters[s.control] then Place(part, s) else part.unplaced[#part.unplaced + 1] = s end
             part.settings[#part.settings+1] = s
         end
+    end
+    -- Like the other Player timers, the GCD can be placed separately even with the unit frame off.
+    local gcd = byKey["GCD bar"]
+    if gcd then
+        gcd.outsideFrame = true
+        for _, setting in ipairs(gcd.settings) do setting.outsideFrame = true end
     end
     Sections.LinkNameFormat(byKey["Name and texts"])
     local opacity = byKey.Opacity

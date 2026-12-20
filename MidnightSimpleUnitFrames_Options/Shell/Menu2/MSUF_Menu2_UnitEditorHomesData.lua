@@ -119,6 +119,7 @@ Data.homes = {
         key = "Castbar", sub = "Icon, spell name, time, target", switch = "Castbar",
         sections = { "Bar", "Castbar glow", "+Color", "Size and place", "Interrupt", "~On the bar", "Icon", "Spell name", "Time",
             "Target name", "~Timer bars",
+            "GCD bar", "GCD look", "GCD text", "GCD own size",
             "Breath", "Breath look", "Breath text", "Breath own size", "Fatigue", "Fatigue look", "Fatigue text", "Fatigue own size",
             "Feign death", "Feign death look", "Feign death text", "Feign death own size", "Battle start", "Battle start look",
             "Battle start text", "Battle start own size", "Group countdown", "Group countdown look", "Group countdown text",
@@ -128,6 +129,7 @@ Data.homes = {
         switches = { Bar = "castbarOpositeDirectionTarget", ["Focus interrupt icon"] = "enableFocusKickIcon" },
         -- Each timer bar (Player only) folds its look, its texts and its own size in its own section.
         labels = {
+            ["GCD look"] = "Look", ["GCD text"] = "Text", ["GCD own size"] = "Own size",
             ["Breath look"] = "Look", ["Breath text"] = "Text", ["Breath own size"] = "Own size",
             ["Fatigue look"] = "Look", ["Fatigue text"] = "Text", ["Fatigue own size"] = "Own size",
             ["Feign death look"] = "Look", ["Feign death text"] = "Text", ["Feign death own size"] = "Own size",
@@ -135,6 +137,7 @@ Data.homes = {
             ["Group countdown look"] = "Look", ["Group countdown text"] = "Text", ["Group countdown own size"] = "Own size",
         },
         parents = {
+            ["GCD look"] = "GCD bar", ["GCD text"] = "GCD bar", ["GCD own size"] = "GCD bar",
             ["Breath look"] = "Breath", ["Breath text"] = "Breath", ["Breath own size"] = "Breath",
             ["Fatigue look"] = "Fatigue", ["Fatigue text"] = "Fatigue", ["Fatigue own size"] = "Fatigue",
             ["Feign death look"] = "Feign death", ["Feign death text"] = "Feign death", ["Feign death own size"] = "Feign death",
@@ -650,6 +653,13 @@ rules["status:statusThreat"] = {
 }
 rules["status:statusPetHappiness"] = {
     ["Status icons/statusPetHappiness"] = "unit.status.@placement.msuf2_status_layer selected.anchor selected.enabled selected.reset selected.size",
+}
+rules["GCD bar"] = {
+    ["Castbar/GCD bar"] = "opt.castbar.global.gcd.@show.gcdbar gcd.bar.detached gcd.bar.idle gcd.bar.combat.only gcd.bar.x gcd.bar.y",
+    ["Castbar/GCD look"] = "opt.castbar.global.gcd.gcd.bar.opacity opt.colors.advanced.castbar.gcd.override.enabled "
+        .. "opt.colors.advanced.castbar.gcd.override.custom.color",
+    ["Castbar/GCD text"] = "opt.castbar.global.gcd.show.gcdbar.@spell time",
+    ["Castbar/GCD own size"] = "opt.castbar.global.gcd.gcd.bar.@width height",
 }
 rules["timer:breath"] = {
     ["Castbar/Breath"] = "opt.castbar.global.timers.breath.@enabled hide.blizzard low.warning warning.percent x y",
