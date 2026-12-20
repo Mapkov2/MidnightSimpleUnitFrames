@@ -994,7 +994,7 @@ do
         local parent = self:GetParent()
         return self:IsShown() and (not parent or parent:IsVisible())
     end
-    profile.gf_party.enabled = true
+    profile.gf_party.enabled, profile.target.texLayerEnabled = true, true
     assert(menu.Open("home"))
     test:RunTimers()
     menu.EditorShell.RememberMode("all")
@@ -1009,19 +1009,25 @@ do
         local field = assert(editor.unitEditorWidgets[group and "menu2.opt.bars.global.textures.foreground"
             or "menu2.uf_target.unit.basics.health_texture"])
         local box = group and editor.groupBox or editor.unitBox
-        local function Texture()
-            local frame = group and box._scene:Group("party"):Frames()[1] or box._unitScene:Frame()
-            return frame.MSUFSpec.health.texture
+        local function Sample()
+            return group and box._scene:Group("party"):Frames()[1] or box._unitScene:Frame()
         end
+        local function Texture() return Sample().MSUFSpec.health.texture end
         local section = group and profile.gf_party or profile.target
         local saved, original, current = H.Literal(section), Texture(), field:GetValue()
         field:Click("LeftButton")
-        local first, second
-        for _, row in ipairs(test.world.widgets.frames) do
-            if row._msuf2Owner == field and row:IsVisible() and row._msuf2Value ~= current and row._msuf2Value ~= "" then
-                if first then second = row break else first = row end
+        local function Choices(owner)
+            local first
+            for _, row in ipairs(test.world.widgets.frames) do
+                local value = row._msuf2Value
+                if row._msuf2Owner == owner and row:IsVisible() and value and value ~= owner:GetValue() and value ~= "" then
+                    if first then return first, row end
+                    first = row
+                end
             end
+            return first
         end
+        local first, second = Choices(field)
         assert(first and second)
         World.FireScript(first, "OnEnter")
         test:RunTimers()
@@ -1045,6 +1051,30 @@ do
         menu.Widgets.CloseDropdown(true)
         test:RunTimers()
         assert(Texture() == tried and saved ~= H.Literal(section) and not box._msuf2ChoiceProfile, "pick did not persist")
+
+        local function TryTexture(part, id, read)
+            editor:SelectPart(part, true)
+            test:RunTimers()
+            local control = assert(editor.unitEditorWidgets[id], id)
+            control:Click("LeftButton")
+            local row = assert(Choices(control), id)
+            local value, before = read(Sample()), H.Literal(section)
+            World.FireScript(row, "OnEnter")
+            test:RunTimers()
+            assert(value ~= read(Sample()) and before == H.Literal(section), "hover failed for " .. id)
+            menu.Widgets.CloseDropdown(true)
+            test:RunTimers()
+            assert(value == read(Sample()) and before == H.Literal(section), "close failed for " .. id)
+        end
+        if group then
+            TryTexture("Absorb (negative)", "menu2.opt.bars.global.absorb.negative.texture",
+                function(frame) return frame.MSUFSpec.prediction.healAbsorbTexture end)
+        else
+            TryTexture("Absorb and heal prediction", "menu2.opt.bars.global.absorb.positive.texture",
+                function(frame) return frame.MSUFSpec.prediction.absorbTexture end)
+            TryTexture("Texture layer", "menu2.uf_target.unit.texture_layer.texture",
+                function(frame) return frame._msufTexLayers[1].tex:GetTexture() end)
+        end
     end
 end
 print("PASS " .. client .. ": painted borders, aura labels and moving castbar details")
