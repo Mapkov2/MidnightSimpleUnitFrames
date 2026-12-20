@@ -475,6 +475,14 @@ function Scene:SetScale(scale)
   return true
 end
 
+--- Private editor choices leave the profile revision unchanged. Invalidate only
+--- this scene's cached frames, including when returning to the saved settings.
+function Scene:SetChoice(spec, conf, priority)
+  if self.choiceSpec == spec and self.choiceConf == conf and self.priorityChoice == priority then return end
+  self.choiceSpec, self.choiceConf, self.priorityChoice = spec, conf, priority
+  InvalidateFrames(self.t.frames[self.kind])
+end
+
 --- The frame level the scene sits at (its owner's); element levels are shifted by the same base.
 function Scene:SetLevel(base)
   base = tonumber(base)

@@ -1299,6 +1299,10 @@ local function AcquireVisualRow(popup, index)
         self._edge:SetColorTexture(0.18, 0.58, 0.92, 0.78)
         if GameTooltip then GameTooltip:Hide() end
     end)
+    W.BindDropdownPreview(strataEdit, function(value)
+        local data = row._data
+        if data then strataEdit._label:SetText(value or data.strata) end
+    end)
     strataEdit:SetScript("OnClick", function(self)
         local owner = self._ownerRow
         local data = owner and owner._data

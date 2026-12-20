@@ -45,4 +45,120 @@ assert(not row.haystack:find("searchfirstchoice", 1, true), "obsolete choice sur
 assert(M.RuntimeControlCatalog.Get(id).label == label, "visible choice renamed the authored search label")
 assert(meta.controlId == controlId and meta.identityKey == identityKey and meta.help == help and meta.keywords == keywords,
     "SetValues discarded authored navigation/help metadata")
+-- Hover may repaint the field, but never reresolve a dynamic list, replace
+-- search metadata or call the value setter. Several crosses in one tick
+-- should also produce only one (the last) scene sample.
+local W, env = M.Widgets, mw.env
+local parent = env.CreateFrame("Frame", nil, env.UIParent)
+parent:SetSize(400, 400)
+local reads, writes, paints = 0, 0, {}
+local function Items()
+    reads = reads + 1
+    return { { value = "saved", text = "Saved" }, { value = 0, text = "First" },
+        { value = false, text = "Second", icon = 134400 }, { value = 3, text = "Disabled", disabled = true } }
+end
+local field = W.Dropdown(parent, "Indicator", Items, 220)
+field:SetValue("saved")
+field:SetOnValueChanged(function() writes = writes + 1 end)
+local function Find(owner, value)
+    for _, entry in ipairs(mw.world.widgets.frames) do
+        if entry._msuf2Owner == owner and entry._msuf2Value == value and entry:IsVisible() then return entry end
+    end
+    error("missing choice " .. tostring(value))
+end
+local function Hover(owner, value, event)
+    MenuWorld.FireScript(Find(owner, value), event or "OnEnter")
+end
+local caption = field._msuf2Label
+local saved = caption:GetText()
+field:Click("LeftButton")
+local initialReads = reads
+Hover(field, false)
+mw:RunTimers()
+assert(caption:GetText() == M.Tr("Second") and field._msuf2Icon:IsShown(), "plain field missed its hover sample")
+assert(field:GetValue() == "saved" and writes == 0 and field._msuf2RawText == saved, "hover committed a choice")
+Hover(field, false, "OnLeave")
+mw:RunTimers()
+assert(caption:GetText() == saved and not field._msuf2Icon:IsShown(), "leave retained field art")
+assert(reads == initialReads, "hover reran a dynamic choice provider")
+W.CloseDropdown()
+local function Sample(value) paints[#paints + 1] = { value } end
+W.BindDropdownPreview(field, Sample)
+field:Click("LeftButton")
+Hover(field, 0)
+Hover(field, 0, "OnLeave")
+Hover(field, false)
+mw:RunTimers()
+assert(#paints == 1 and paints[1][1] == false, "hover failed to coalesce")
+Hover(field, false)
+mw:RunTimers()
+assert(#paints == 1, "same choice repainted")
+field:RefreshPreview()
+assert(caption:GetText() == M.Tr("Second"), "refresh hid an active sample")
+for _ = 1, 50 do
+    Hover(field, "saved")
+    Hover(field, 3)
+    Hover(field, 0)
+    Hover(field, false)
+end
+mw:RunTimers()
+assert(#paints == 1, "intermediate rows repainted within one frame")
+Hover(field, 3)
+mw:RunTimers()
+assert(#paints == 2 and paints[2][1] == nil and caption:GetText() == saved, "disabled choice retained a draft")
+Hover(field, 0)
+W.CloseDropdown()
+mw:RunTimers()
+assert(#paints == 2 and writes == 0, "a queued hover survived close")
+field:Click("LeftButton")
+Hover(field, 0)
+field:SetValue(0)
+mw:RunTimers()
+assert(#paints == 2 and writes == 0, "queued hover ignored a new selection")
+W.CloseDropdown()
+field:SetValue("saved")
+field:Click("LeftButton")
+Hover(field, 0)
+mw:RunTimers()
+Hover(field, 0, "OnClick")
+mw:RunTimers()
+assert(field:GetValue() == 0 and writes == 1 and caption:GetText() == M.Tr("First"), "click restored an old value")
+local button = env.CreateFrame("Button", nil, parent)
+button:SetSize(140, 24)
+W.BindDropdownPreview(button, Sample)
+W.OpenDropdown(button, Items(), 0, function() error("hover ran a command") end)
+Hover(button, false)
+mw:RunTimers()
+assert(paints[#paints][1] == false, "raw menu button missed preview")
+W.CloseDropdown()
+assert(paints[#paints][1] == nil, "raw menu kept its draft")
+local picker = M.Theme.Button(parent, "Saved", 150, 24)
+picker._msuf2DropdownSearchable = true
+local entries, search = Items()
+W.OpenDropdown(picker, entries, "saved", function() error("filter ran a command") end)
+for _, frame in ipairs(mw.world.widgets.frames) do
+    local box = frame._msuf2SearchBox
+    if box and box._msuf2Values == entries then search = box end
+end
+Hover(picker, 0)
+mw:RunTimers()
+assert(search):SetText("Sec")
+MenuWorld.FireScript(search, "OnTextChanged")
+assert(picker._msuf2Label:GetText() == M.Tr("Saved"), "filter retained an old sample")
+Hover(picker, false)
+mw:RunTimers()
+assert(picker._msuf2Label:GetText() == M.Tr("Second"), "filter hid the saved row and disabled sampling")
+W.CloseDropdown()
+assert(picker._msuf2Label:GetText() == M.Tr("Saved"), "filtered menu retained its draft")
+W.OpenDropdown(picker, Items(), "saved", function() picker:SetText("Committed") end)
+Hover(picker, 0)
+mw:RunTimers()
+assert(picker._msuf2Label:GetText() == M.Tr("First"), "button picker did not sample")
+Hover(picker, 0, "OnClick")
+assert(picker._msuf2Label:GetText() == M.Tr("Committed"), "button restored over a click")
+W.OpenDropdown(picker, Items(), nil, function() error("command menu executed") end)
+Hover(picker, false)
+mw:RunTimers()
+assert(picker._msuf2Label:GetText() == M.Tr("Committed"), "command menu lost its caption")
+W.CloseDropdown()
 print("search_dropdown_identity_smoke " .. flavor .. " " .. locale .. ": stable name, exact identity, fresh choices")

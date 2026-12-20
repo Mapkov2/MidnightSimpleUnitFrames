@@ -149,11 +149,33 @@ Fill(900, 180); Fits("short")
 assert(sample.scale == (180 - 44) / 204, "the dummy did not fill a short column")
 Fill(900, 600)
 assert(sample.host._msuf2PreviewCanvasImage and sample.host._msuf2PreviewCanvasGradient, "the dummy sits on no scene background")
+local function Try(button, value)
+    button:Click("LeftButton")
+    for _, row in ipairs(mw.world.widgets.frames) do
+        if row._msuf2Owner == button and row._msuf2Value == value and row:IsVisible() then
+            World.FireScript(row, "OnEnter")
+            mw:RunTimers()
+            return
+        end
+    end
+    error("missing sample " .. value)
+end
 local background = M.PreviewHelpers.GetPreviewBackground()
 M.PreviewHelpers.SetPreviewBackground("dark_stone")
 assert(sample.host._msuf2PreviewCanvasImage:IsShown(), "the dummy ignored the chosen scene")
 M.PreviewHelpers.SetPreviewBackground("studio")
 assert(not sample.host._msuf2PreviewCanvasImage:IsShown(), "the dummy kept a scene after the studio background")
+do
+    local button = M.PreviewHelpers.EnsurePreviewBackgroundButton({}, sample.host)
+    local tooltip = mw.env.GameTooltip
+    mw.env.GameTooltip = nil -- this fixture has no native tooltip methods
+    Try(button, "dark_stone")
+    mw.env.GameTooltip = tooltip
+    assert(sample.host._msuf2PreviewCanvasImage:IsShown() and M.PreviewHelpers.GetPreviewBackground() == "studio",
+        "hover must paint the background without saving it")
+    M.Widgets.CloseDropdown()
+    assert(not sample.host._msuf2PreviewCanvasImage:IsShown(), "trial background stuck after close")
+end
 M.PreviewHelpers.SetPreviewBackground(background)
 local paints, compile = 0, sample.unit.Compile
 function sample.unit:Compile()
@@ -222,6 +244,16 @@ end
 preview.editorHost:SetSize(710, 540)
 World.FireScript(preview.editorHost, "OnSizeChanged", 710, 540)
 assert(preview.unitButton:GetWidth() >= 164, "preview unit clips Player with default game font")
+Try(preview.unitButton, "target")
+sample:Refresh()
+assert(preview.paintedUnit == "target" and preview.unitButton:GetValue() == "player" and preview.castUnit == "player")
+M.Widgets.CloseDropdown()
+assert(preview.paintedUnit == "player")
+Try(preview.typeButton, "Channel ticks")
+sample:Refresh()
+assert(preview.paintedKind == "channel" and preview.typeButton:GetValue() == "Castbar" and ui.inspectedKey == "Castbar")
+M.Widgets.CloseDropdown()
+assert(preview.paintedKind == "normal" and preview.part == "Castbar")
 Pick(preview.unitButton, "target")
 assert(preview.paintedUnit == "target" and ui.inspectedKey == "Castbar" and ui.scope == "all frames")
 assert(preview.unitButton._msuf2Label:GetText() == M.Format("Preview as %s", M.Tr("Target")))

@@ -604,6 +604,26 @@ for _, chip in ipairs(P.chips) do
     assert(tips[chip](chip) == "Same as default", "stale chip after a skin pick")
 end
 Click(P.selector.buttons[2])
+do
+    local field, pick = P.groups[1].rows[1].dropdown, P.tiles[2].skinId
+    local sample, neighbor = P.samples[1], P.samples[2]
+    assert(sample.key == P.groups[1].rows[1].key)
+    Click(field)
+    local found
+    for _, entry in ipairs(mw.world.widgets.frames) do
+        if entry._msuf2Owner == field and entry._msuf2Value == pick and entry:IsVisible() then
+            World.FireScript(entry, "OnEnter")
+            found = true
+            break
+        end
+    end
+    assert(found)
+    mw:RunTimers()
+    assert(states[sample.icons[1]].skin.id == pick, "the sample did not try its row's skin")
+    assert(states[neighbor.icons[1]].skin.id == Page.DefaultSkin() and Page.ProductSkin(sample.key) == "DEFAULT")
+    M.Widgets.CloseDropdown()
+    assert(states[sample.icons[1]].skin.id == Page.DefaultSkin() and M.GetHistoryState().undoCount == 1)
+end
 for _, section in ipairs(P.groups) do
     for _, row in ipairs(section.rows) do
         assert(row.dropdown:GetValue() == "DEFAULT", "stale Where it is used selection for " .. row.key)

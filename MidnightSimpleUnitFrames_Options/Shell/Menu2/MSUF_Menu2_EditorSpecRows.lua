@@ -219,7 +219,10 @@ end
 local function ChoiceProfile(scope, root, key, setting, decl, value)
     local db = MSUF.UF.Config.GetDB()
     local group = scope:sub(1, 3) == "gf_"
-    local source = group and M.GroupPage.Conf(scope:sub(4)) or db[root]
+    local source
+    if scope == "gf_priority" then source = MSUF.GF.GetPriorityConf()
+    elseif group then source = M.GroupPage.Conf(scope:sub(4))
+    else source = db[root] end
     if not source then return end
     local conf = {}
     for field, stored in pairs(source) do conf[field] = stored end
@@ -230,8 +233,9 @@ local function ChoiceProfile(scope, root, key, setting, decl, value)
         if type(conf[owners]) == "table" then setmetatable(keys, { __index = conf[owners] }) end
         conf[owners] = keys
     end
-    if decl.previewChoice then
-        if decl.previewChoice(conf, value) == false then return end
+    local apply = decl.previewChoice or decl.row and decl.row.previewChoice
+    if apply then
+        if apply(conf, value) == false then return end
     else
         conf[key] = value
     end
@@ -244,12 +248,14 @@ local function BindChoice(widget, setting, scope, decl, ui, enabled)
     local root, key = (setting.savedKey or ""):match("^([%w_]+)%.([%w_]+)$")
     if not root or root ~= scope and root ~= "general" and root ~= "bars" then return end
     local group, shared = scope:sub(1, 3) == "gf_", scope == "all frames"
-    if group and (root ~= scope or scope == "gf_priority") then return end
+    if group and root ~= scope then return end
+    if scope == "gf_priority" and not (decl.row and decl.row.previewChoice) then return end
     local active
     local function Paint(value)
         local box = active
         if value ~= nil and enabled() then
             if shared then box = ui.sharedSample
+            elseif scope == "gf_priority" then box = ui.prioritySample
             elseif group then box = ui.groupBox
             else box = ui.unitBox end
         else

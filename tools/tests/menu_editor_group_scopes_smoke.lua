@@ -1399,7 +1399,7 @@ local function AppearanceField(scope, partKey, field)
             local widget = assert(ui.unitEditorWidgets[row.key])
             assert(ui.scope == scope and ui.inspectedKey == partKey and widget:IsVisible() and widget:IsEnabled(), row.savedKey)
             assert(not widget._msuf2EditorTool, row.savedKey)
-            return widget._msuf2CommandAction
+            return widget._msuf2CommandAction, widget
         end
     end
     error(scope .. " missing appearance field " .. field)
@@ -1433,7 +1433,7 @@ do
         end
     end
     AppearanceField("priority", "Textures", "barTexture").set("Blizzard")
-    local thickness = AppearanceField("priority", "Frame Outline", "barOutlineThickness")
+    local thickness, picker = AppearanceField("priority", "Frame Outline", "barOutlineThickness")
     thickness.set(3)
     local positive = core.GF.GetCompiledSpec("party", fake, "player")
     assert(not core.GF.GetCompiledSpec("party", member, "player").border.enabled)
@@ -1444,6 +1444,22 @@ do
     sample:SetSize(500, 300)
     sample:Refresh()
     assert(sample._mockScale and sample._mockScale > 1, "Priority sample stayed tiny")
+    picker:Click("LeftButton")
+    local function Try(value)
+        for _, entry in ipairs(w.world.widgets.frames) do
+            if entry._msuf2Owner == picker and entry._msuf2Value == value and entry:IsVisible() then
+                World.FireScript(entry, "OnEnter")
+                w:RunTimers()
+                assert(priority.barOutlineThickness == 3 and core.GF.GetCompiledSpec("party", fake, "player").border.thickness == 3)
+                return sample:Refresh()._msufGFSpec.border
+            end
+        end
+        error("missing priority choice " .. tostring(value))
+    end
+    assert(Try(5).thickness == 5, "priority hover missed the private sample")
+    assert(not Try(inherit).enabled, "inherit must drop the priority override")
+    M.Widgets.CloseDropdown()
+    assert(sample:Refresh()._msufGFSpec.border.thickness == 3, "priority draft stuck after close")
     Click(sample.zoomOneButton)
     assert(sample._mockScale == 1)
     Click(sample.zoomInButton)

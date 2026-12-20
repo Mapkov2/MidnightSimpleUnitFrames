@@ -305,16 +305,19 @@ end
 --- skin; or the bare `skinId`.
 function Page.PaintSample(icon, key, size, skinId)
     if not (A3.IconShape and A3.ApplyIconStyleSkinned) then return end
-    local shape = skinId and Skins().ShapeOf(skinId) or Page.ProductShape(key)
+    local area = areaByKey[key]
+    local shape = key and Page.ProductShape(key) or Skins().ShapeOf(skinId)
+    if skinId and skinId ~= CUSTOM and (not area or area.setShape) and not Fits(shape, Skins().ShapeOf(skinId)) then
+        shape = Skins().ShapeOf(skinId)
+    end
     if shape == FOLLOW_PORTRAIT then shape = RECTANGLE end
     A3.IconShape.ApplyIconShape(icon, shape, nil, false, icon.tex)
     local style, auras = nil, M.AurasPage
-    local area = areaByKey[key]
     if not skinId and not area then
         style = auras and auras.ProductIconStyle and auras.ProductIconStyle(key) or nil
     else
         local id = skinId or Page.EffectiveSkin(key)
-        local variantShape = not skinId and area and area.skinVariants and shape or nil
+        local variantShape = area and area.skinVariants and shape or nil
         style = id ~= CUSTOM and Skins().AttachPreview({}, { styleSkin = id }, Page.Look(), variantShape) or nil
     end
     A3.ApplyIconStyleSkinned(icon, style, size, shape)
@@ -571,12 +574,31 @@ local function BuildLook(P, section, width, top)
     return top - 104 -- Skin Alpha title, 24px label gap and 24px slider.
 end
 
+-- Try a skin on the sample icons only. The gallery, area providers and live
+-- icons stay as they are until the selected row is committed.
+local function BindSkinSample(P, dropdown, key)
+    W.BindDropdownPreview(dropdown, function(value)
+        if M.IsConfigCombatLocked() or not P.preview or not P.preview.host:IsVisible() then return end
+        local id = value == DEFAULT and Page.DefaultSkin() or value
+        for _, sample in ipairs(P.samples) do
+            if not key or sample.key == key then
+                local trial = id
+                if not key and value and (not Page.AreaAvailable(sample.key)
+                    or value == CUSTOM and Page.ProductSkin(sample.key) ~= DEFAULT) then trial = nil end
+                for _, icon in ipairs(sample.icons) do Page.PaintSample(icon, sample.key, SAMPLE, trial) end
+                if key then return end
+            end
+        end
+    end)
+end
+
 local function BuildDefault(P, b, section)
     local width = section._msuf2Width
     -- Keep the searchable keyboard picker as the binding for every picture.
     P.skinDropdown = BindDropdown(P.ctx, section, "Skin", 24, -18, function() return Skins().List() end, width - 48,
         Page.DefaultSkin, Page.SelectDefault, Meta("default-skin.skin", nil, "auras3.shared.iconSkinDefault.styleSkin"),
         { searchable = true })
+    BindSkinSample(P, P.skinDropdown)
     section.fields[1].full = 48
     section._msuf2CursorY = BuildLook(P, section, width, -80)
     b:FinishSection(section, 14)
@@ -724,6 +746,7 @@ local function BuildAreaRow(P, section, row, y, width)
         width - 48, function() return Page.ProductSkin(key) end,
         function(value) Page.SelectProduct(key, value) end, Meta("where-it-applies." .. key:lower(), nil,
             not areaByKey[key] and "auras3.shared.appearanceIconStyles." .. key .. ".styleSkin" or nil))
+    BindSkinSample(P, dropdown, key)
     if M.AuraControls.AddTooltip then
         M.AuraControls.AddTooltip(dropdown, "Icon skin",
             "No skin keeps your own border and shadow. Changes made in combat apply when combat ends.")

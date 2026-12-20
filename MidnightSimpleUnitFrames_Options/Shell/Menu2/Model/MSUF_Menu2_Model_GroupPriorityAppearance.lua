@@ -86,6 +86,7 @@ function Appearance.Line(ctx, owner, row, priority, setPriorityOption)
     meta.setting, meta.settingKey = target, target
     return { isColor and "color" or "dropdown", key, nil, isColor and { label } or { label, function() return Values(row) end, 280 },
         setting = target, get = Read, write = write,
+        previewChoice = function(conf, value) conf[key] = ToProfile(value) end,
         meta = meta, domain = priority and "priority" or "visual", scope = priority and "profile" or "group" }
 end
 Appearance.rows = rows

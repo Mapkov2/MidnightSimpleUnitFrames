@@ -2102,17 +2102,17 @@ local function PatchFrameSpec(base, kind, frame, unit, conf)
   local shell = frame._msufSecureShell or frame
   local previewCount = (frame._msufGFIsPreviewFrame or shell._msufGFIsPreviewFrame) and GF.GetActivePreviewCount
     and GF.GetActivePreviewCount(kind, frame) or nil
-  local priority = shell._msufGFPriorityFrame
+  local priority, sample = shell._msufGFPriorityFrame
   if not priority then
     local scene = frame._msufPreviewScene
     if scene then
-      priority = scene.priorityAppearance
+      priority, sample = scene.priorityAppearance, scene.priorityChoice
     else
       local header = shell.GetParent and shell:GetParent()
       priority = header and header._msufGFPriorityHeader
     end
   end
-  metrics.priority = priority and GF.GetPriorityConf() or nil
+  metrics.priority = priority and (sample or GF.GetPriorityConf()) or nil
   if metrics.priority and GF.GetPriorityFrameMetrics then
     metrics.width, metrics.height = GF.GetPriorityFrameMetrics(kind)
   elseif previewCount and GF.GetLayoutTier and GF.GetLayoutTier(kind, previewCount) then

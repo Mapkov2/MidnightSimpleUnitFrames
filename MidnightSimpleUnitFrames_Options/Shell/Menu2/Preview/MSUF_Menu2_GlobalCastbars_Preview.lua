@@ -658,9 +658,12 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
         box:SetScript("OnUpdate", nil)
         if preview.root then preview.root:Deactivate() end
         HideExtraCastbars(preview)
-        preview.part = nil
+        preview.part, preview.trialPart, preview.trialUnit = nil, nil, nil
     end)
     function preview:ShowPart(part)
+        if choice:GetValue() ~= part then choice:SetValue(part) end
+        if unit:GetValue() ~= self.castUnit then unit:SetValue(self.castUnit) end
+        part = self.trialPart or part
         local changed = self.part ~= part
         if changed or self.nextProgress then
             self.progress, self.nextProgress = self.nextProgress or 0, nil
@@ -669,10 +672,9 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
             ResetEmpowerBlinkState(self)
             if part == "Interrupt and latency" then BeginShake(self, nil, true) end
         end
-        self.part, self.layoutUnit = part, self.castUnit
+        self.part, self.layoutUnit = part, self.trialUnit or self.castUnit
         self.castType = kindForPart[part] or "normal"
         if changed then
-            choice:SetValue(part)
             unit:SetShown(part ~= "GCD bar")
             replay:SetShown(part == "Interrupt and latency")
             -- A detached GCD bar shows its canvas and hint again (PaintGCD).
@@ -682,9 +684,21 @@ function GP.BuildEditorCastbarPreview(parent, ui, castSlot)
             if part == "GCD bar" and self.root then self.root:Deactivate() end
             if part == "GCD bar" then box:SetScript("OnUpdate", nil) else box:SetScript("OnUpdate", self.advance) end
         end
-        if unit:GetValue() ~= self.layoutUnit then unit:SetValue(self.layoutUnit) end
         host:Show()
         self:Refresh()
     end
+    -- Route the sample only to this canvas. The click handlers own navigation
+    -- and the out-of-menu castbar, and stay the only writers of both selectors.
+    local function Try(part, asUnit)
+        if (part or asUnit) and M.IsConfigCombatLocked() then return end
+        preview.trialPart, preview.trialUnit = part, asUnit
+        if not host:IsVisible() then return end
+        local saved = choice:GetValue()
+        if saved and (preview.part ~= (part or saved) or preview.layoutUnit ~= (asUnit or preview.castUnit)) then
+            preview:ShowPart(saved)
+        end
+    end
+    W.BindDropdownPreview(choice, function(part) Try(part) end)
+    W.BindDropdownPreview(unit, function(value) Try(nil, value) end)
     return preview
 end

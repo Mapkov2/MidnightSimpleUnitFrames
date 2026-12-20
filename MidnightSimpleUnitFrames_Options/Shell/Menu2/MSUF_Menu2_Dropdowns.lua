@@ -115,7 +115,7 @@ local function PaintDropdownScrollbar(hover)
     end
 end
 local function SetDropdownOwnerMouseWheel(owner, enabled)
-    if owner and owner._msuf2DropdownWheelManaged and owner.EnableMouseWheel then owner:EnableMouseWheel(enabled and true or false) end
+    if owner and owner._msuf2DropdownField and owner.EnableMouseWheel then owner:EnableMouseWheel(enabled and true or false) end
 end
 local function DropdownMaxScroll()
     if not (dropdownScroll and dropdownChild) then return 0 end
@@ -1007,18 +1007,85 @@ local function PaintDropdownChoice(frame, label, icon, sr, sg, sb, sa, rightInse
     label:SetPoint("LEFT", frame, "LEFT", left, 0)
     label:SetPoint("RIGHT", frame, "RIGHT", rightInset or -8, 0)
 end
+-- Use the same art for a committed option and a transient sample. Neither the
+-- provider nor the field's search registration participates in a hover.
+local function PaintFieldArt(owner, item)
+    local label = owner._msuf2Label
+    local inset = owner._msuf2CompactValueInsets and -24 or DROPDOWN_FIELD_TEXT_RIGHT
+    RestoreDropdownDefaultFont(label)
+    inset = ChoiceSample(owner, label, item, inset)
+    local r, g, b, a = DropdownItemSwatch(item)
+    PaintDropdownChoice(owner, label, DropdownItemIcon(item), r, g, b, a, inset,
+        DropdownItemStatusbarTexture(item), DropdownItemBarPreview(item))
+end
+
+-- There is one popup. Share one pending tick across fields, keyboard navigation
+-- and registered scene painters. Only a click goes through the value binding.
+local trial = {}
+local function SampleField(owner, item)
+    local label = owner._msuf2Label
+    if item ~= nil then
+        trial.caption = trial.caption or label:GetText() or ""
+        T.SetTranslatedText(label, DropdownChosenText(item))
+        PaintFieldArt(owner, item)
+    elseif trial.caption then
+        T.SetTranslatedText(label, trial.caption)
+        PaintFieldArt(owner, owner._msuf2FieldItem)
+        trial.caption = nil
+    end
+end
+
+local function DrawDropdownSample()
+    local owner, item = dropdownOwner, trial.pending
+    trial.task, trial.pending = nil, nil
+    if not owner then return end
+    local current = owner._msuf2DropdownListValue
+    if current == nil then current = owner.value end
+    local value = DropdownItemValue(item)
+    if value == current or (value ~= nil and (not owner:IsVisible() or M.IsConfigCombatLocked())) then
+        item, value = nil, nil
+    end
+    if value == trial.shown then return end
+    trial.shown, trial.item = value, item
+    if owner._msuf2DropdownField then
+        SampleField(owner, item)
+    elseif trial.buttonText then
+        T.SetTranslatedText(owner._msuf2Label, item ~= nil and DropdownChosenText(item) or trial.buttonText)
+    end
+    if owner._msuf2DropdownPaint then owner._msuf2DropdownPaint(value) end
+end
+
+-- Filtering and closing cancel synchronously. Crossing a disabled or already
+-- selected row is just another mouse move and can be superseded this tick.
+local function PreviewDropdownFocus(item, leaving, automatic, reset)
+    local owner = dropdownOwner
+    if not owner then return end
+    if owner._msuf2DropdownFocus then return owner._msuf2DropdownFocus(item, leaving, automatic) end
+    if not owner._msuf2DropdownPaint and not owner._msuf2DropdownField and not trial.buttonText then return end
+    if reset or automatic then
+        if trial.task then trial.task:Cancel() end
+        trial.pending = nil
+        DrawDropdownSample()
+        if reset then trial.buttonText = nil end
+    elseif trial.task or DropdownItemValue(item) ~= trial.shown then
+        trial.pending = item
+        if not trial.task then trial.task = M.MenuTimer.After(0, DrawDropdownSample) end
+    end
+end
+
 -- Keyboard focus is separate from the saved selection. Moving through a list
 -- never writes a setting; Enter uses the same guarded action as a mouse click.
 FocusDropdownRow = function(index, scroll, automatic)
     local previous = dropdownFrame and dropdownRows[dropdownFrame._msuf2KeyboardIndex or 0]
     if previous then previous._msuf2KeyboardCue:Hide() end
     if not dropdownFrame then return end
+    local reset = index == nil and not automatic
     local row = index and dropdownRows[index]
     if not row or row._msuf2DropdownDisabled or not row:IsShown() then index, row = nil, nil end
     dropdownFrame._msuf2KeyboardIndex = index
-    if dropdownOwner and dropdownOwner._msuf2DropdownFocus then
-        dropdownOwner._msuf2DropdownFocus(row and row._msuf2Item, nil, automatic)
-    end
+    local item = row and row._msuf2Item
+    if type(item) == "table" and item.destructive then item = nil end
+    PreviewDropdownFocus(item, nil, automatic, reset)
     if not row then return end
     row._msuf2KeyboardCue:Show()
     if scroll then
@@ -1129,7 +1196,7 @@ local function DropdownRow(index)
     row:SetScript("OnLeave", function(self)
         HideDropdownItemTooltip(self)
         -- A row leave can be followed by another row enter in the same frame. Closing clears focus immediately.
-        if dropdownOwner and dropdownOwner._msuf2DropdownFocus then dropdownOwner._msuf2DropdownFocus(nil, true) end
+        PreviewDropdownFocus(nil, true)
     end)
     row:SetScript("OnClick", function(self)
         local owner = self._msuf2Owner
@@ -1137,6 +1204,7 @@ local function DropdownRow(index)
         local value = self._msuf2Value
         if owner then
             if owner._msuf2DropdownListSelect then
+                if trial.buttonText then PreviewDropdownFocus(nil, nil, nil, true) end
                 owner._msuf2DropdownListSelect(value, self._msuf2Item)
             else
                 owner:SetValue(value)
@@ -1235,6 +1303,13 @@ local function PaintDropdownRows(owner, valuesTable)
     for i = #valuesTable + 1, #dropdownRows do
         dropdownRows[i]:Hide()
     end
+    -- A button listing commands keeps its title. Only sample a raw picker
+    -- whose caption actually names the selected option.
+    if selectedIndex and owner._msuf2DropdownListValue ~= nil and owner._msuf2Label
+        and not owner._msuf2DropdownFocus and not owner._msuf2DropdownPaint then
+        local text = owner._msuf2Label:GetText()
+        if text and text ~= "" and text == dropdownRows[selectedIndex]._msuf2Text:GetText() then trial.buttonText = text end
+    end
     return selectedIndex, firstEnabled
 end
 
@@ -1289,7 +1364,7 @@ local function DropdownSearchChanged(self)
     end
     empty:SetShown(#matches == 0)
     HideDropdownItemTooltip()
-    FocusDropdownRow(nil)
+    FocusDropdownRow(nil, false, true)
     local selectedIndex, firstEnabled = PaintDropdownRows(owner, matches)
     RefreshDropdownScrollbar(#matches)
     local index = firstEnabled
@@ -1456,35 +1531,14 @@ end
 function W.IsDropdownOpen(owner)
     return dropdownOwner ~= nil and (not owner or dropdownOwner == owner)
 end
--- A draft belongs to this open list only. Coalesce leave/enter within the same frame.
--- Initial placement and filtering move the keyboard cue without trying a value.
--- A click still uses the original binding; closing then redraws from the actual result.
+local function CloseOwnerDropdown(owner)
+    if dropdownOwner == owner then CloseDropdown() end
+end
 function W.BindDropdownPreview(owner, paint)
-    if owner._msuf2DropdownFocus then return end
-    local task, pending, shown
-    local function Draw()
-        task = nil
-        local value = pending
-        if dropdownOwner ~= owner or not owner:IsVisible() or M.IsConfigCombatLocked() then value = nil end
-        if value == shown then return end
-        shown = value
-        paint(value)
+    if not owner._msuf2DropdownPaint and not owner._msuf2DropdownField then
+        owner:HookScript("OnHide", CloseOwnerDropdown)
     end
-    local function Focus(item, leaving, automatic)
-        pending = nil
-        if item ~= nil and not automatic then
-            local value = DropdownItemValue(item)
-            if value ~= owner:GetValue() then pending = value end
-        end
-        if pending == nil and not leaving then
-            if task then task:Cancel() end
-            Draw()
-        elseif not task and pending ~= shown then
-            task = M.MenuTimer.After(0, Draw)
-        end
-    end
-    owner._msuf2DropdownFocus = Focus
-    owner:HookScript("OnHide", function() if task or shown ~= nil then Focus() end end)
+    owner._msuf2DropdownPaint = paint
 end
 function W.OpenDropdown(owner, values, currentValue, onSelect)
     if not owner or CloseIfCombatBlocked() then return false end
@@ -1533,7 +1587,7 @@ function W.Dropdown(section, label, values, width, opts)
     RegisterSearchObject(btn, label, "dropdown", { anchor = title, values = values })
     btn._msuf2Title = title
     btn._msuf2ControlKind = "dropdown"
-    btn._msuf2DropdownWheelManaged = true
+    btn._msuf2DropdownField = true
     btn._msuf2DropdownSearchable = opts and opts.searchable
     btn:SetPoint("TOPLEFT", x, y - (section._msuf2FieldTop or DROPDOWN_FIELD_OFFSET))
     btn.values = values or {}
@@ -1564,20 +1618,19 @@ function W.Dropdown(section, label, values, width, opts)
     function btn:SetValue(value)
         self.value = value
         local selectedItem, dynamic = FindDropdownItem(self, value)
-        local icon = DropdownItemIcon(selectedItem)
-        local statusbarTexture = DropdownItemStatusbarTexture(selectedItem)
-        local barPreview = DropdownItemBarPreview(selectedItem)
-        local sr, sg, sb, sa = DropdownItemSwatch(selectedItem)
-        RestoreDropdownDefaultFont(self._msuf2Label)
-        if selectedItem then
-            self:SetText(DropdownChosenText(selectedItem), true)
+        self._msuf2FieldItem = selectedItem
+        if selectedItem ~= nil then self:SetText(DropdownChosenText(selectedItem), true)
+        else self:SetText(tostring(value or "")) end
+        -- A refresh can arrive while a choice is still under the pointer.
+        -- Save the new committed caption without tearing down the scene.
+        local sampling = self == dropdownOwner and trial.shown ~= nil
+        if sampling then trial.caption = nil end
+        if sampling and value ~= trial.shown then
+            SampleField(self, trial.item)
         else
-            local item = FindDropdownItem(self, value)
-            self:SetText(item and DropdownItemText(item) or tostring(value or ""))
+            PaintFieldArt(self, selectedItem)
+            if sampling and not trial.task then PreviewDropdownFocus(nil, true) end
         end
-        local rightInset = self._msuf2CompactValueInsets and -24 or DROPDOWN_FIELD_TEXT_RIGHT
-        rightInset = ChoiceSample(self, self._msuf2Label, selectedItem, rightInset)
-        PaintDropdownChoice(self, self._msuf2Label, icon, sr, sg, sb, sa, rightInset, statusbarTexture, barPreview)
         local meta = self._msuf2SearchMeta
         if meta and dynamic then M.RegisterSearchWidget(self, meta) end
     end
@@ -1616,9 +1669,7 @@ function W.Dropdown(section, label, values, width, opts)
         self._msuf2DropdownListValue = nil
         OpenDropdown(self, ResolveDropdownValues(self))
     end)
-    btn:HookScript("OnHide", function(self)
-        if dropdownOwner == self then CloseDropdown({ immediate = true }) end
-    end)
+    btn:HookScript("OnHide", CloseOwnerDropdown)
     -- A field without a page tooltip shows its cut-short title or value here;
     -- M.AddTooltip owners (_msuf2TooltipTarget) append the value themselves.
     -- A disabled reason hooked later is added to this same tooltip.

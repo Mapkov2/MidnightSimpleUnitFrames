@@ -174,9 +174,11 @@ local function CropPreviewBackground(frame)
         image:SetTexCoord(crop, 1 - crop, 0, 1)
     end
 end
+local backgroundSample
 function H.ApplyPreviewBackground(frame, palette, theme)
     if not (frame and palette) then return end
-    local spec = PREVIEW_BACKGROUND_BY_KEY[frame._msuf2PreviewBackground] or PreviewBackgroundSpec()
+    local fixed = PREVIEW_BACKGROUND_BY_KEY[frame._msuf2PreviewBackground]
+    local spec = fixed or backgroundSample or PreviewBackgroundSpec()
     local image = frame._msuf2PreviewCanvasImage
     if not image and frame.CreateTexture then
         image = PixelLayoutRegion(frame:CreateTexture(nil, "BACKGROUND", nil, -8))
@@ -210,7 +212,22 @@ function H.ApplyPreviewBackground(frame, palette, theme)
         PaintPreviewCanvasBackdrop(frame, palette.canvasBg)
         PaintPreviewStudioGradient(gradient, palette, theme)
     end
-    PREVIEW_BACKGROUND_CANVASES[frame] = { palette = palette, theme = theme }
+    local state = PREVIEW_BACKGROUND_CANVASES[frame]
+    if not state then
+        state = {}
+        PREVIEW_BACKGROUND_CANVASES[frame] = state
+    end
+    state.palette, state.theme, state.sampled = palette, theme, not fixed and backgroundSample ~= nil
+end
+local function SampleBackground(value)
+    local spec = PREVIEW_BACKGROUND_BY_KEY[value]
+    if spec == backgroundSample then return end
+    backgroundSample = spec
+    for frame, state in pairs(PREVIEW_BACKGROUND_CANVASES) do
+        if state.sampled or (spec and not frame._msuf2PreviewBackground and frame:IsVisible()) then
+            H.ApplyPreviewBackground(frame, state.palette, state.theme)
+        end
+    end
 end
 local function RefreshPreviewBackgrounds()
     for frame, state in pairs(PREVIEW_BACKGROUND_CANVASES) do
@@ -221,6 +238,7 @@ end
 function H.SetPreviewBackground(key)
     local spec = PREVIEW_BACKGROUND_BY_KEY[tostring(key or "")]
     if not spec then return false end
+    backgroundSample = nil
     M.SetMenuStateValue("previewBackground", spec.key)
     RefreshPreviewBackgrounds()
     return true
@@ -355,6 +373,7 @@ function H.EnsurePreviewBackgroundButton(box, zoomBar, opts)
         if nextKey == "custom" then H.OpenPreviewBackgroundColorPicker() end
     end)
     box[field] = button
+    M.Widgets.BindDropdownPreview(button, SampleBackground)
     PREVIEW_BACKGROUND_BUTTONS[button] = true
     UpdatePreviewBackgroundButton(button)
     return button

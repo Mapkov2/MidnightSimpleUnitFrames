@@ -398,8 +398,8 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Frame.lua",
-          "source_sha256": "77b613d02a63248b6a6424acdac1fbfac01e6f89743b7ab310d1aa5e7eb0f378",
-          "review_note": "2026-12-20. The group cell accepts a temporary compiled spec and clears its apply key when the selection changes. The group engine still paints the frame."
+          "source_sha256": "df07e71826dd96928e92b69d5fd5daa370fccbfad3984c768d5e7dd2c006c92b",
+          "review_note": "2026-12-20 hover. The group sample passes its draft through Scene.SetChoice. The private scene owns cache invalidation for its pooled frames. Rendering stays in the group engine. 2026-12-20. The group cell accepts a temporary compiled spec and clears its apply key when the selection changes. The group engine still paints the frame."
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Spells.lua",
@@ -918,7 +918,7 @@
           800
         ]
       ],
-      "source_sha256": "a02164d7f8286581a33b3a5449744940e960958162b405de21e0446330a5efe1",
+      "source_sha256": "7733aebfdeae3870e80bc5bf891c6bc044df88c4cb27b4439bcde48b002504a6",
       "adapter_exclusions": [
         {
           "name": "AddDropdownBarPreviewLane",
@@ -940,7 +940,7 @@
         }
       ],
       "declaration_exclusions": [],
-      "review_note": "2026-12-16 menu rebuild: btn:TextFor returns a value's list text for undo labels; no menu-side preview drawing added. Before: 2026-11-24: bar preview lanes still use NewRuntimeUnitSurface; counts unchanged. 2026-12-02: The dropdown manages tooltip anchoring and lifetime of row-provided samples. The row painter supplies health animations. 2026-12-10: The closed health texture field reads its inherited label directly. Opening it still builds the full media list and its existing texture previews. 2026-12-15. Font samples, formatted values, separators and tints are widget chrome. Prediction samples still use the native runtime unit surface. 2026-12-17: The popup uses the visible owner rectangle when a scroll child reports unshifted bounds. Hit checks and placement share the correction."
+      "review_note": "2026-12-20 hover. The shared list samples the existing field art and dispatches a scene callback once per tick. Health animation and prediction still use NewRuntimeUnitSurface. The dropdown owns focus, labels and cleanup. 2026-12-16 menu rebuild: btn:TextFor returns a value's list text for undo labels; no menu-side preview drawing added. Before: 2026-11-24: bar preview lanes still use NewRuntimeUnitSurface; counts unchanged. 2026-12-02: The dropdown manages tooltip anchoring and lifetime of row-provided samples. The row painter supplies health animations. 2026-12-10: The closed health texture field reads its inherited label directly. Opening it still builds the full media list and its existing texture previews. 2026-12-15. Font samples, formatted values, separators and tints are widget chrome. Prediction samples still use the native runtime unit surface. 2026-12-17: The popup uses the visible owner rectangle when a scroll child reports unshifted bounds. Hit checks and placement share the correction."
     }
   ],
   "before_physical": 2303,

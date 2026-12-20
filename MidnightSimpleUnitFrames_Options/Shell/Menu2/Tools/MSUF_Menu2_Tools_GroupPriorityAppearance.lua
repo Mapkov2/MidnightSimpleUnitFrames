@@ -24,7 +24,9 @@ function Appearance.ShowSample(ui)
         function host:Refresh()
             if not self:IsVisible() then return end
             local scene = surface.root:Group(Scope())
+            if surface.scene and surface.scene ~= scene then surface.scene:SetChoice() end
             scene.priorityAppearance = true
+            scene:SetChoice(nil, nil, self._msuf2ChoiceProfile)
             local member = surface:Refresh()
             if not member then return end
             self._mockAutoScale = math.min(2.5, math.max(1, self:GetWidth() - 32) / math.max(1, member:GetWidth()),
@@ -40,7 +42,10 @@ function Appearance.ShowSample(ui)
             host:RegisterEvent("PLAYER_ENTERING_WORLD")
             host:Refresh()
         end)
-        host:HookScript("OnHide", function() host:UnregisterAllEvents() end)
+        host:HookScript("OnHide", function()
+            if surface.scene then surface.scene:SetChoice() end
+            host:UnregisterAllEvents()
+        end)
         host:SetScript("OnEvent", function() host:Refresh() end)
         host:Hide()
         ui.prioritySample = host
