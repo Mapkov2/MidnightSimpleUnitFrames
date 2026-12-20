@@ -2667,6 +2667,14 @@
       "phase": "runtime"
     },
     {
+      "test": "tools/tests/uf_combat_refresh_budget_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/uf_prediction_native_budget.lua",
       "phase": "runtime",
       "clients": [

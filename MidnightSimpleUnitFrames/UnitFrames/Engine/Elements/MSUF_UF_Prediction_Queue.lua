@@ -32,8 +32,8 @@ local function CancelQueuedPrediction(frame)
   frame._msufPredictionDirtyMask = nil
   -- Every caller hides or re-renders the glow (Apply, Suspend, offline).
   frame._msufPredictionGlowDeferred = nil
-  if predictionWriteCount == 0 and predictionReadHead > predictionReadCount and predictionDriverArmed == true then
-    if predictionDriverPersistent == true then
+  if predictionWriteCount == 0 and predictionReadHead > predictionReadCount and predictionDriverArmed then
+    if predictionDriverPersistent then
       predictionDriver:Hide()
     elseif predictionDriver and predictionDriver.SetScript then
       predictionDriver:SetScript("OnUpdate", nil)
@@ -58,7 +58,7 @@ local function ArmPredictionDriver()
     end
   end
   predictionDriverArmed = true
-  if predictionDriverPersistent == true then
+  if predictionDriverPersistent then
     predictionDriver:Show()
   else
     predictionDriver:SetScript("OnUpdate", FlushPredictionQueue)
@@ -104,9 +104,10 @@ local function QueuePredictionDataEvent(frame, event)
   end
   if frame._msufPredictionQueued == true then return end
   frame._msufPredictionQueued = true
-  predictionWriteCount = predictionWriteCount + 1
-  predictionWriteQueue[predictionWriteCount] = frame
-  if predictionDriverArmed == true or ArmPredictionDriver() then return end
+  local tail = predictionWriteCount + 1
+  predictionWriteCount = tail
+  predictionWriteQueue[tail] = frame
+  if predictionDriverArmed or ArmPredictionDriver() then return end
 
   -- CreateFrame is unavailable only in non-WoW harnesses. Preserve behavior
   -- synchronously there instead of leaving a queued update stranded.
@@ -127,15 +128,17 @@ end
 
 -- hot path: kept whole (perf rule)
 FlushPredictionQueue = function()
-  if predictionReadHead > predictionReadCount then
+  local first = predictionReadHead
+  if first > predictionReadCount then
     predictionReadQueue, predictionWriteQueue = predictionWriteQueue, predictionReadQueue
-    predictionReadCount, predictionReadHead = predictionWriteCount, 1
+    predictionReadCount = predictionWriteCount
     predictionWriteCount = 0
+    first = 1
   end
   local batch = predictionReadQueue
 
   -- Enqueue/cancel keep the sealed batch dense; only this drain removes entries.
-  for i = predictionReadHead, predictionReadCount do
+  for i = first, predictionReadCount do
     local frame = batch[i]
     batch[i] = nil
     -- Commit before a writer can raise; the armed driver resumes the remaining
@@ -164,9 +167,12 @@ FlushPredictionQueue = function()
     end
   end
 
-  -- Writer-enqueued work stays in the next batch and shares the armed driver.
+  -- Nonzero while a writer is running, including its last item. A writer
+  -- failure leaves the remaining read cursor intact for the next update.
+  predictionReadCount = 0
+  -- Leave the driver armed if writers have queued more work.
   if predictionWriteCount == 0 then
-    if predictionDriverPersistent == true then
+    if predictionDriverPersistent then
       predictionDriver:Hide()
     elseif predictionDriver and predictionDriver.SetScript then
       predictionDriver:SetScript("OnUpdate", nil)
@@ -175,5 +181,11 @@ FlushPredictionQueue = function()
   end
 end
 
-return QueuePredictionDataEvent, CancelQueuedPrediction
+-- A nested enqueue during this pass may belong to the next batch. Keep
+-- its current health paint synchronous instead of leaving a stale glow.
+local function CanDeferAbsorbGlow()
+  return predictionReadCount == 0
+end
+
+return QueuePredictionDataEvent, CancelQueuedPrediction, CanDeferAbsorbGlow
 end

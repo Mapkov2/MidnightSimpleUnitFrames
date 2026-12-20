@@ -246,15 +246,6 @@ local function CachedHealthMax(frame, unit)
   return nil
 end
 
-local function CachedHealthValue(frame, unit)
-  local hpBar = frame and (frame.hpBar or frame.Health)
-  local cachedUnit = hpBar and hpBar._msufHealthValueUnit
-  if hpBar and cachedUnit == unit then
-    return hpBar._msufHealthValue
-  end
-  return nil
-end
-
 local function CachedHealthPercent(frame, unit)
   local hpBar = frame and (frame.hpBar or frame.Health)
   if hpBar and hpBar._msufHealthPercentUnit == unit then
@@ -538,7 +529,12 @@ end
 local function ReadHealthForOverAbsorb(frame, unit, hp, maxHP, bothPlain)
   local hpSecret = not bothPlain and issecretvalue(hp) == true
   if not hpSecret and (type(hp) ~= "number" or hp <= 0) then
-    hp = CachedHealthValue(frame, unit)
+    local hpBar = frame and (frame.hpBar or frame.Health)
+    if hpBar and hpBar._msufHealthValueUnit == unit then
+      hp = hpBar._msufHealthValue
+    else
+      hp = nil
+    end
     hpSecret = issecretvalue(hp) == true
   end
   local maxSecret = not bothPlain and issecretvalue(maxHP) == true
@@ -819,6 +815,7 @@ local ActivatePredictionLifecycle
 local DeactivatePredictionLifecycle
 local CancelQueuedPrediction
 local QueuePredictionDataEvent
+local CanDeferAbsorbGlow
 local UpdateFull
 local UpdateBoundPredictionData
 local absorbDataWriters
@@ -1360,17 +1357,14 @@ UpdateGlowHealthFast = function(frame, event, unit, seedHP, seedMaxHP)
     or frame._msufPredictionCacheCfg ~= cfg then
     return Prediction.UpdateHealthValue(frame, event, unit, seedHP, seedMaxHP)
   end
-  local absorb = frame._msufPredictionAbsorb
-  -- Preserve the original phase order and secret gates; full rationale is in docs/uf-responsibility-notes.md.
   if frame._msufPredictionAbsorbSecret == true then
     local holder = frame.overAbsorbGlowBar
     if holder and frame._msufPredictionOverAbsorbOverlay == true
       and holder._msufOverAbsorbReverse == (frame._msufPredictionHpReverse == true)
       and holder._msufOverAbsorbAnchor == (frame.hpBar or frame.Health) then
       frame._msufPredictionFullHealthAlphaDirty = true
-      -- A queued data event drains before this frame draws and renders the
-      -- glow from the same (synchronous-event) unit state: leave it to the
-      -- drain, which repeats this tick when its plan draws no glow.
+      -- Only a correctly positioned holder can leave its protected glow
+      -- to the queued writer. The drain retries if its plan paints no glow.
       if frame._msufPredictionQueued == true then
         frame._msufPredictionGlowDeferred = true
         return
@@ -1378,9 +1372,10 @@ UpdateGlowHealthFast = function(frame, event, unit, seedHP, seedMaxHP)
       if not ShowProtectedOverAbsorb(frame, holder, unit, false, true) then HideOverAbsorbGlow(frame) end
       return
     end
-    return UpdateOverAbsorbGlow(frame, cfg, unit, seedHP, seedMaxHP, absorb, true, nil, true)
+    return UpdateOverAbsorbGlow(frame, cfg, unit, seedHP, seedMaxHP, frame._msufPredictionAbsorb, true, nil, true)
   end
   -- UpdateHealthValue rationale: docs/uf-responsibility-notes.md.
+  local absorb = frame._msufPredictionAbsorb
   local bar = frame.hpBar
   local pct = bar and bar._msufHealthPercentValue
   if type(pct) == "number"
@@ -1390,6 +1385,18 @@ UpdateGlowHealthFast = function(frame, event, unit, seedHP, seedMaxHP)
       and frame._msufGlowTickAbsorb == absorb
       and frame._msufGlowTickUnit == unit then
       return
+    end
+    -- Only a new shield (bit 2 in Prediction_Plans) supersedes a plain
+    -- health tick. A heal-only batch can change the overflow threshold.
+    if frame._msufPredictionQueued == true and (frame._msufPredictionDirtyMask or 0) % 4 >= 2
+      and CanDeferAbsorbGlow() then
+      -- A previous protected alpha must be released by the plain health
+      -- paint before a rebind can hide the glow for the new unit.
+      local holder = frame.overAbsorbGlowBar
+      if holder and not holder._msufOverAbsorbGlowGated then
+        frame._msufPredictionGlowDeferred = true
+        return
+      end
     end
     frame._msufGlowTickBucket = bucket
     frame._msufGlowTickAbsorb = absorb
@@ -1799,14 +1806,18 @@ end
 -- Preserve the original phase order and secret gates; full rationale is in docs/uf-responsibility-notes.md.
 -- hot path: kept whole (perf rule)
 UpdateBoundPredictionData = function(frame, mask)
+  -- Mask 2 updates only the shield. The side-anchored glow writer (key 2)
+  -- has no healing layout or mixed clamp, even in a multi-bar profile.
+  if mask == 2 and frame._msufPredictionOverAbsorbOverlay == true
+    and not frame._msufPredictionFollowAbsorb and not frame._msufPredictionFullHealthStripe then
+    return absorbDataWriters[2](frame, mask)
+  end
   local unit = frame.MSUFUnitKey
   local cfg = frame._msufPredictionRuntimeCfg
   local plans = frame._msufPredictionEventPlans
-  local plan = type(mask) == "number"
-    and plans and plans[mask] or nil
-  if type(mask) ~= "number"
+  local plan = type(mask) == "number" and plans and plans[mask]
+  if not plan
     or not cfg
-    or not plan
     or frame._msufPredictionDisabled == true
     or frame._msufPredictionCacheReady ~= true
     or frame._msufPredictionCacheUnit ~= unit
@@ -1827,10 +1838,9 @@ local function CreateAbsorbDataWriter(followAbsorb, withGlow, fullStripe)
     local unit = frame.MSUFUnitKey
     local cfg = frame._msufPredictionRuntimeCfg
     local plans = frame._msufPredictionEventPlans
-    local plan = type(mask) == "number" and plans and plans[mask] or nil
-    if type(mask) ~= "number"
+    -- The writer is already bound. Only check that this mask has a plan.
+    if type(mask) ~= "number" or not plans or not plans[mask]
       or not cfg
-      or not plan
       or frame._msufPredictionDisabled == true
       or frame._msufPredictionCacheReady ~= true
       or frame._msufPredictionCacheUnit ~= unit
@@ -1858,15 +1868,24 @@ local function CreateAbsorbDataWriter(followAbsorb, withGlow, fullStripe)
         frame._msufPredictionAbsorbHeight, frame._msufPredictionAbsorbOffsetY, true)
     end
     local maxHP, maxSecret = nil, false
-    if bar._msufMaxReady ~= true then maxHP, maxSecret = ReadHealthMax(frame, unit, false) end
+    if bar._msufMaxReady ~= true then
+      maxHP, maxSecret = ReadHealthMax(frame, unit, false)
+      -- A nested update can replace both the value and its classification.
+      absorb, absorbSecret = frame._msufPredictionAbsorb, nil
+    end
     ShowValue(bar, maxHP, absorb, false, maxSecret, absorbSecret)
     if withGlow then
-      -- A nested bar update owns the latest sample, just as on the shared route.
-      absorb = frame._msufPredictionAbsorb
+      -- SetValue can switch layouts. A mixed layout clamps the bar, but
+      -- the glow still uses the entire shield, as in ApplyPredictionValues.
+      if frame._msufPredictionMixedFollowClamp then
+        absorb = ReadDamageAbsorbs(frame, unit)
+      else
+        absorb = frame._msufPredictionAbsorb
+      end
       absorbSecret = issecretvalue(absorb) == true
       frame._msufPredictionGlowDeferred = nil
       local holder = frame.overAbsorbGlowBar
-      local knownInactive = not fullStripe and not absorbSecret
+      local knownInactive = not frame._msufPredictionFullHealthStripe and not absorbSecret
         and (type(absorb) ~= "number" or absorb <= 0)
         and (holder == nil or (holder._msufShown == false
           and holder._msufOverAbsorbValuePlain == true
@@ -1886,7 +1905,7 @@ absorbDataWriters = {
   [7] = CreateAbsorbDataWriter(true, true, true),
 }
 
-QueuePredictionDataEvent, CancelQueuedPrediction = Providers.RequireFactory("PredictionQueue")(
+QueuePredictionDataEvent, CancelQueuedPrediction, CanDeferAbsorbGlow = Providers.RequireFactory("PredictionQueue")(
   PREDICTION_DATA_EVENT_BITS, PREDICTION_DIRTY_PLAN_KEYS, UpdateFull, UpdateGlowHealthFast
 )
 

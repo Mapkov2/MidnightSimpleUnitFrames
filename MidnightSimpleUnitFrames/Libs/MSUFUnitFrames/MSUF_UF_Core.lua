@@ -1110,7 +1110,7 @@ local function SharedSingleRoute(update, unitless, target)
   return route
 end
 
-local function CompileFrameEventPath(frame, event, list)
+local function CompileFrameEventPath(frame, event, list, hasUnitless)
   local target = frame._msufFrameUnitEventTargets and frame._msufFrameUnitEventTargets[event]
   local count = #list
   local plugins = Compiler.eventPlugins[event] or Compiler.plugins
@@ -1129,6 +1129,18 @@ local function CompileFrameEventPath(frame, event, list)
       for i = 1, count, 2 do
         local update = list[i]
         update(self, ev, list[i + 1] == true and self.MSUFUnitKey or target, ...)
+      end
+      EndFrameEvent(self)
+    end
+  end
+
+  -- Registration already scanned this list. A compiler plugin can also
+  -- submit a reduced list without that proof, in which case keep the mixed path.
+  if hasUnitless == false then
+    return function(self, ev, unit, ...)
+      BeginFrameEvent(self, ev)
+      for i = 1, count, 2 do
+        list[i](self, ev, unit or self.MSUFUnitKey, ...)
       end
       EndFrameEvent(self)
     end
@@ -1844,9 +1856,13 @@ local function RebuildFrameEvents(frame)
     for n = 1, #names do
       local event = names[n]
       local list = events[event]
-      local unitless = false
-      for i = 2, #list, 2 do
-        if list[i] == true then unitless = true break end
+      -- AddEventHandler stores a boolean per recipient. For a single
+      -- recipient the first flag already answers the registration question.
+      local unitless = list[2]
+      if #list > 2 and not unitless then
+        for i = 4, #list, 2 do
+          if list[i] then unitless = true break end
+        end
       end
       if event == "UNIT_IN_RANGE_UPDATE" then
         frame._msufCoreRangeEventConfigured = true
@@ -1859,7 +1875,7 @@ local function RebuildFrameEvents(frame)
       else
         RegisterFrameEvent(frame, event, unitless)
       end
-      local path = CompileFrameEventPath(frame, event, list)
+      local path = CompileFrameEventPath(frame, event, list, unitless)
       frame[event] = path
     end
   end
