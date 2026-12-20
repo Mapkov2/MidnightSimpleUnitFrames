@@ -209,6 +209,76 @@ do
     checked = checked + 1
 end
 
+-- Drive the rendered preview at two frame rates. Guard both logical geometry
+-- and the exact time to completion, including a long frame halfway through.
+do
+    UIParent.width, UIParent.height = 1920, 1080
+    M.Theme.ReducedMotionEnabled = function() return false end
+    win:ClearAllPoints()
+    win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 120, 1000)
+    win:SetSize(1250, 750)
+    local writes, original, preview = 0, {}
+    for _, name in ipairs({ "SetSize", "SetScale", "ClearAllPoints", "SetPoint" }) do
+        local setter = win[name]
+        original[name] = setter
+        win[name] = function(self, ...)
+            writes = writes + 1
+            return setter(self, ...)
+        end
+    end
+    local function Run(button, duration, shown, fps)
+        writes = 0
+        button:Click()
+        local state = assert(win._msuf2WindowLayoutAnim)
+        assert(state.duration == duration)
+        local driver = assert(state.driver)
+        local elapsed, prior = 0, state.start.w
+        local delta = state.target.w - prior
+        while win._msuf2WindowLayoutAnim do
+            local dt = 1 / fps
+            if fps == 60 and elapsed >= .09 and elapsed < .10 then dt = .085 end
+            elapsed = elapsed + dt
+            World.FireScript(driver, "OnUpdate", dt)
+            assert(elapsed <= duration + 1 / fps + 0.00001, "window transition stalled")
+            if elapsed < duration * .7 then
+                assert(writes == 0, "titlebar moved the retained tree")
+                assert(state.preview and state.preview ~= win and state.preview:IsShown())
+                preview = preview or state.preview
+                assert(state.preview == preview, "preview was not reused")
+                local width = preview:GetWidth()
+                assert((width - prior) * delta >= 0 and (state.target.w - width) * delta >= -0.001)
+                prior = width
+            end
+        end
+        assert(elapsed >= duration and not driver:GetScript("OnUpdate") and not driver:IsShown())
+        assert(writes <= 3 and win:GetAlpha() == 1 and win:IsShown() == shown and M.minimizedBar:IsShown() ~= shown)
+        checked = checked + 1
+    end
+    for _, fps in ipairs({ 60, 120 }) do
+        Run(win.maximizeButton, .30, true, fps)
+        assert(win:GetWidth() > 1250)
+        Run(win.maximizeButton, .24, true, fps)
+        assert(win:GetWidth() == 1250 and win:GetHeight() == 750)
+        Run(win.minimizeButton, .22, false, fps)
+        Run(M.minimizedBar.restoreButton, .24, true, fps)
+    end
+    win.maximizeButton:Click()
+    win.minimizeButton:Click()
+    assert(win._msuf2PreMinimizeLayout.w > 1250)
+    local locked = M.IsConfigCombatLocked
+    M.IsConfigCombatLocked = function() return true end
+    World.FireScript(win._msuf2WindowLayoutDriver, "OnUpdate", 0.016)
+    M.IsConfigCombatLocked = locked
+    assert(not win:IsShown() and not M.minimizedBar:IsShown() and not win._msuf2WindowLayoutAnim)
+    assert(M.Open("home"))
+    win.minimizeButton:Click()
+    mw:Fire("PLAYER_REGEN_DISABLED")
+    assert(not win:IsShown() and not M.minimizedBar:IsShown() and not win._msuf2WindowLayoutAnim)
+    assert(not preview:IsVisible() and win:GetAlpha() == 1)
+    mw:Fire("PLAYER_REGEN_ENABLED")
+    for name, setter in pairs(original) do win[name] = setter end
+end
+
 UIParent.width, UIParent.height = savedW, savedH
 general.slashMenuScale = savedScale
 M.ApplyMenuFrameScale(win)

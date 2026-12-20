@@ -70,11 +70,9 @@ end
 local hot = {
     -- Source bodies stay byte-for-byte identical; moving them adds no calls,
     -- closures or tables to their event/animation callbacks.
-    -- 2026-12-12: AnimateWindowLayout reuses one animLayout scratch table (0 per-frame alloc),
-    -- skips the duplicate final-frame ApplyRawFrameLayout, and stops immediately on combat lock.
-    -- The current minimize/restore morph scales the window and fades the bar.
-    -- Moving the bar and Edit Mode controls to Chrome preserves this callback.
-    { "MSUF_Menu2_Window.lua", "AnimateWindowLayout", 1049082716 },
+    -- Titlebar motion resizes a lightweight sibling. Grip and snap still use the logical layout.
+    { "MSUF_Menu2_Window.lua", "PoseWindowPreview", 1151867533 },
+    { "MSUF_Menu2_Window.lua", "AnimateWindowLayout", 73533427 },
     { "MSUF_Menu2_Window.lua", "InstallWindowDragInteractions", 1014960673 },
     { "Tools/MSUF_Menu2_Tools_GroupIndicators_Spells.lua", "SpellTilePendingDragOnUpdate", 3826771942 },
     { "Tools/MSUF_Menu2_Tools_AuraLists_Blacklists.lua", "EnsureAuraCombatScanner", 1504377539 },

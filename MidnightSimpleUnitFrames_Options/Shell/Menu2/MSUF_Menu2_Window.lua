@@ -305,9 +305,6 @@ local function ApplyRawFrameLayout(frame, layout)
     frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", layout.x or SNAP_SCREEN_MARGIN, layout.yTop or DEFAULT_WINDOW_H)
     return true
 end
-local function WindowMotionReduced()
-    return T and T.ReducedMotionEnabled and T.ReducedMotionEnabled()
-end
 local function EaseWindowMorph(progress)
     progress = tonumber(progress) or 0
     if progress <= 0 then return 0 end
@@ -335,154 +332,163 @@ local function SetWindowAnimationClipping(frame, state, active)
         frame:SetClipsChildren(state.restoreClipsChildren == true)
     end
 end
-local function ApplyScaleMorphPose(frame, baseScale, sf, vx, vyTop)
-    if sf < 0.05 then sf = 0.05 end
-    frame:SetScale(baseScale * sf)
-    frame:ClearAllPoints()
-    frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", vx / sf, vyTop / sf)
-end
-local function RestoreScaleMorphFrame(frame, state)
-    if not (frame and state and state.scaleMorph) then return end
-    if state.baseScale and frame.SetScale then frame:SetScale(state.baseScale) end
-    if state.fullLayout then ApplyRawFrameLayout(frame, state.fullLayout) end
+-- Only this small sibling moves. Its parent shields the invisible menu controls
+-- without changing the input state of any retained page or its children.
+local function PrepareWindowPreview(frame, driver, state)
+    local shell = driver.preview
+    if not shell then
+        shell = PixelLayoutRegion(CreateFrame("Frame", nil, driver))
+        driver.preview = shell
+        shell.rim = shell:CreateTexture(nil, "BACKGROUND")
+        shell.rim:SetAllPoints()
+        shell.fill = shell:CreateTexture(nil, "BORDER")
+        shell.fill:SetPoint("TOPLEFT", 1, -1)
+        shell.fill:SetPoint("BOTTOMRIGHT", -1, 1)
+        shell.logo = shell:CreateTexture(nil, "ARTWORK")
+        shell.logo:SetTexture(T.media.logo)
+        shell.logo:SetPoint("CENTER")
+        shell.logo:SetAlpha(0.16)
+        shell.title = T.Font(shell, "GameFontDisableSmall", "", T.colors.accent)
+        shell.title:SetPoint("TOPLEFT", 12, -8)
+        shell.title:SetPoint("TOPRIGHT", -12, -8)
+        shell.title:SetJustifyH("LEFT")
+        shell.title:SetWordWrap(false)
+    end
+    local bg, accent = T.colors.glassShell or T.colors.bg, T.colors.accent
+    shell.rim:SetColorTexture(accent[1], accent[2], accent[3], 0.62)
+    shell.fill:SetColorTexture(bg[1], bg[2], bg[3], 0.96)
+    shell.title:SetText(frame.title:GetText())
+    shell.title:SetTextColor(accent[1], accent[2], accent[3])
+    driver:SetScale(frame:GetScale())
+    driver:SetAllPoints(frame)
+    M.ApplyMenuPopupFramePriority(driver)
+    driver:EnableMouse(true)
+    driver:EnableMouseWheel(true)
+    state.preview = shell
+    shell:Show()
 end
 local function StopWindowLayoutAnimation(frame)
     local state = frame and frame._msuf2WindowLayoutAnim
     if not state then return end
-    state.cancelled = true
     frame._msuf2WindowLayoutAnim = nil
-    SetWindowAnimationClipping(frame, state, false)
-    if state.driver and state.driver.SetScript then state.driver:SetScript("OnUpdate", nil) end
-    if state.driver and state.driver.Hide then state.driver:Hide() end
-    if state.scaleMorph then
-        RestoreScaleMorphFrame(frame, state)
-        if frame.SetAlpha then frame:SetAlpha(1) end
-        if state.crossfadeBar and state.crossfadeBar.SetAlpha and state.crossfadeBar.IsShown
-            and state.crossfadeBar:IsShown() then
-            state.crossfadeBar:SetAlpha(1)
-        end
+    local driver = state.driver
+    driver:SetScript("OnUpdate", nil)
+    driver:Hide()
+    if state.preview then
+        state.preview:Hide()
+        driver:EnableMouse(false)
+        driver:EnableMouseWheel(false)
+        driver:ClearAllPoints()
+        frame:SetAlpha(1)
+        if state.crossfadeBar then state.crossfadeBar:SetAlpha(1) end
+    else
+        SetWindowAnimationClipping(frame, state, false)
     end
 end
 M.StopWindowLayoutAnimation = StopWindowLayoutAnimation
--- Commits a settled (or skipped) layout morph: final geometry and alpha, the
--- caller's hook, then any page-keyed Full Preview intent.
-local function CommitWindowLayout(frame, target, toAlpha, onFinished, state)
-    if state and state.scaleMorph then
-        if state.hideOnFinish then
-            if frame.SetAlpha then frame:SetAlpha(0) end
-            RestoreScaleMorphFrame(frame, state)
-            if frame.Hide then frame:Hide() end
-            if frame.SetAlpha then frame:SetAlpha(1) end
-            if state.crossfadeBar and state.crossfadeBar.SetAlpha then state.crossfadeBar:SetAlpha(1) end
-        else
-            RestoreScaleMorphFrame(frame, state)
-            if toAlpha and frame.SetAlpha then frame:SetAlpha(toAlpha) end
-        end
-    else
-        if target then ApplyRawFrameLayout(frame, target) end
-        if toAlpha and frame.SetAlpha then frame:SetAlpha(toAlpha) end
+local function CommitWindowLayout(frame, state)
+    if state.hideOnFinish then
+        if not state.preview then state.crossfadeBar:SetAlpha(1) end
+        frame:Hide()
     end
-    if type(onFinished) == "function" then onFinished(frame) end
+    if not state.committed then state.onFinished(frame) end
     M.ResolvePendingFixedPreviewExpansion(frame)
 end
 local function SettleWindowLayoutAnimation(frame)
     local state = frame and frame._msuf2WindowLayoutAnim
     if not state then return false end
-    local target, toAlpha, onFinished = state.target, state.toAlpha, state.onFinished
-    state.cancelled = true
-    frame._msuf2WindowLayoutAnim = nil
-    SetWindowAnimationClipping(frame, state, false)
-    if state.driver and state.driver.SetScript then state.driver:SetScript("OnUpdate", nil) end
-    if state.driver and state.driver.Hide then state.driver:Hide() end
-    CommitWindowLayout(frame, target, toAlpha, onFinished, state)
+    StopWindowLayoutAnimation(frame)
+    CommitWindowLayout(frame, state)
     return true
 end
--- hot path: kept whole (perf rule)
-local function AnimateWindowLayout(frame, target, opts)
+local function PoseWindowPreview(frame, state, p)
+    local shell, start, target = state.preview, state.start, state.target
+    local eased = p * p * (3 - 2 * p)
+    local height = LerpNumber(start.h, target.h, eased)
+    shell:ClearAllPoints()
+    shell:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", LerpNumber(start.x, target.x, eased), LerpNumber(start.yTop, target.yTop, eased))
+    shell:SetSize(LerpNumber(start.w, target.w, eased), height)
+    local size = height >= 444 and 96 or max(1, (height - 60) * 0.25)
+    if size ~= state.logoSize then
+        state.logoSize = size
+        shell.logo:SetSize(size, size)
+    end
+    local arrival = p <= 0.78 and 0 or EaseWindowMorph((p - 0.78) / 0.22)
+    local departure = (state.fromBar or p >= 0.20) and 1 or EaseWindowMorph(p / 0.20)
+    if state.crossfadeBar then
+        if arrival > 0 then
+            state.crossfadeBar:SetAlpha(arrival)
+            shell:SetAlpha(1 - arrival)
+        end
+        arrival = 0
+    elseif arrival > 0 and not state.fromBar and not state.committed then
+        -- Reflow once behind the preview. Layout listeners must see a settled
+        -- window while the destination is built, before its content fades in.
+        state.committed = true
+        frame._msuf2WindowLayoutAnim = nil
+        state.onFinished(frame)
+        if frame._msuf2WindowLayoutAnim then return end
+        frame._msuf2WindowLayoutAnim = state
+        if not frame:IsShown() then return StopWindowLayoutAnimation(frame) end
+    end
+    local alpha = 1 - departure + arrival
+    if alpha ~= state.alpha then
+        frame:SetAlpha(alpha)
+        if not state.crossfadeBar or p <= 0.78 then shell:SetAlpha(1 - alpha) end
+        state.alpha = alpha
+    end
+end
+local function AnimateWindowLayout(frame, target, state)
     if not (frame and target) then return false end
-    opts = opts or {}
     StopWindowLayoutAnimation(frame)
-    local start = opts.start or CaptureFrameLayout(frame)
+    local start = state.start or CaptureFrameLayout(frame)
     if not start then return false end
-    local useScaleMorph = opts.scaleMorph == true and frame.SetScale and frame.GetScale and true or false
-    local baseScale = useScaleMorph and (frame:GetScale() or 1) or nil
-    if baseScale and baseScale <= 0 then baseScale = 1 end
-    local fullLayout = useScaleMorph and (opts.fullLayout or target) or nil
-    local fromSF = useScaleMorph and (tonumber(opts.fromScaleFactor) or 1) or 1
-    local toSF = useScaleMorph and (tonumber(opts.toScaleFactor) or 1) or 1
-    if not useScaleMorph and opts.applyStart then ApplyRawFrameLayout(frame, start) end
-    local duration = tonumber(opts.duration) or WINDOW_RESTORE_ANIM_SECONDS
-    local state = {
-        elapsed = 0, duration = duration, start = start, target = target,
-        fromAlpha = opts.fromAlpha, toAlpha = opts.toAlpha,
-        onFinished = opts.onFinished,
-        scaleMorph = useScaleMorph, baseScale = baseScale, fullLayout = fullLayout,
-        fromScaleFactor = fromSF, toScaleFactor = toSF,
-        hideOnFinish = opts.hideOnFinish == true,
-        crossfadeBar = opts.crossfadeBar,
-    }
-    if WindowMotionReduced() or duration <= 0.001 then
-        if not state.hideOnFinish and frame.Show and not (frame.IsShown and frame:IsShown()) then frame:Show() end
-        CommitWindowLayout(frame, target, opts.toAlpha, opts.onFinished, state)
+    state.start, state.target, state.elapsed = start, target, 0
+    if T.ReducedMotionEnabled() or state.duration <= 0.001 then
+        if not state.hideOnFinish and not frame:IsShown() then frame:Show() end
+        CommitWindowLayout(frame, state)
         return true
     end
     local driver = frame._msuf2WindowLayoutDriver
     if not driver then
-        driver = PixelLayoutRegion(CreateFrame("Frame", nil, UIParent or frame))
+        driver = PixelLayoutRegion(CreateFrame("Frame", nil, UIParent))
         frame._msuf2WindowLayoutDriver = driver
     end
     state.driver = driver
     frame._msuf2WindowLayoutAnim = state
-    SetWindowAnimationClipping(frame, state, true)
-    if opts.suspendPagePreviews == true then
+    if state.windowControl then
         RequestBossPagePreviewForKey(nil, true)
         RequestGroupPagePreviewForKey(nil, true)
+        if not frame:IsShown() then frame:Show() end
+        PrepareWindowPreview(frame, driver, state)
+        PoseWindowPreview(frame, state, 0)
+    else
+        if state.applyStart then ApplyRawFrameLayout(frame, start) end
+        SetWindowAnimationClipping(frame, state, true)
     end
-    if frame.Show and not (frame.IsShown and frame:IsShown()) then frame:Show() end
-    if useScaleMorph then ApplyScaleMorphPose(frame, baseScale, fromSF, start.x, start.yTop) end
-    if state.fromAlpha and frame.SetAlpha then frame:SetAlpha(state.fromAlpha) end
-    local animLayout = {}
+    local animLayout = not state.preview and {}
     driver:SetScript("OnUpdate", function(self, elapsed)
-        if state.cancelled or frame._msuf2Closing or frame._msuf2WindowLayoutAnim ~= state
-            or (frame.IsShown and not frame:IsShown()) or (M.IsConfigCombatLocked and M.IsConfigCombatLocked()) then
+        if frame._msuf2WindowLayoutAnim ~= state then return end
+        if M.IsConfigCombatLocked() then return M.HideSlashMenuAndMinibar(frame) end
+        if frame._msuf2Closing or not frame:IsShown() then
             StopWindowLayoutAnimation(frame)
             return
         end
         local dt = elapsed or 0
-        -- Clamp a single-frame entry/exit hitch (< 0.99 s) so the morph glides smoothly
-        -- instead of teleporting on frame 1, while keeping synthetic 1-second test ticks instant.
-        if not state.started then
-            state.started = true
-            if dt > 0.033 and dt < 0.99 then dt = 0.016 end
-        elseif dt > 0.05 and dt < 0.99 then
-            dt = 0.05
+        if not state.preview and dt < 0.99 then
+            if state.elapsed == 0 and dt > 0.033 then dt = 0.016 elseif dt > 0.05 then dt = 0.05 end
         end
         state.elapsed = state.elapsed + dt
         local p = state.elapsed / state.duration
         if p >= 1 then
-            frame._msuf2WindowLayoutAnim = nil
-            self:SetScript("OnUpdate", nil)
-            self:Hide()
-            if state.cancelled or frame._msuf2Closing or (frame.IsShown and not frame:IsShown()) then return end
-            SetWindowAnimationClipping(frame, state, false)
-            CommitWindowLayout(frame, target, state.toAlpha, state.onFinished, state)
-            return
-        end
-        local eased = EaseWindowMorph(p)
-        local vx, vyTop = LerpNumber(start.x, target.x, eased), LerpNumber(start.yTop, target.yTop, eased)
-        if useScaleMorph then
-            ApplyScaleMorphPose(frame, baseScale, LerpNumber(fromSF, toSF, eased), vx, vyTop)
-            if state.crossfadeBar and state.crossfadeBar.SetAlpha then
-                local barP = (p - 0.35) / 0.65
-                state.crossfadeBar:SetAlpha(barP <= 0 and 0 or (barP >= 1 and 1 or EaseWindowMorph(barP)))
-            end
+            SettleWindowLayoutAnimation(frame)
+        elseif state.preview then
+            PoseWindowPreview(frame, state, p)
         else
-            animLayout.x, animLayout.yTop = vx, vyTop
+            local eased = EaseWindowMorph(p)
+            animLayout.x, animLayout.yTop = LerpNumber(start.x, target.x, eased), LerpNumber(start.yTop, target.yTop, eased)
             animLayout.w, animLayout.h = LerpNumber(start.w, target.w, eased), LerpNumber(start.h, target.h, eased)
             ApplyRawFrameLayout(frame, animLayout)
-        end
-        if state.fromAlpha and state.toAlpha and frame.SetAlpha then
-            frame:SetAlpha(LerpNumber(state.fromAlpha, state.toAlpha, eased))
         end
     end)
     driver:Show()
@@ -531,8 +537,13 @@ local function ResetWindowState(frame, closing)
         frame._msuf2EditModeParked = nil
     end
 end
+local function SettlePendingZoom(frame)
+    local state = frame._msuf2WindowLayoutAnim
+    if state and state.preview and not state.crossfadeBar then SettleWindowLayoutAnimation(frame) end
+end
 local function RestoreSlashMenuWindow(frame)
     if not frame then return false end
+    SettlePendingZoom(frame)
     local layout = frame._msuf2RestoreLayout
     ResetWindowState(frame)
     local restored = false
@@ -540,7 +551,7 @@ local function RestoreSlashMenuWindow(frame)
         RefreshWindowControls(frame)
         restored = AnimateWindowLayout(frame, layout, {
             duration = WINDOW_RESTORE_ANIM_SECONDS,
-            suspendPagePreviews = true,
+            windowControl = true,
             onFinished = function()
                 ApplyWindowLayout(frame, layout, true)
                 RefreshWindowControls(frame)
@@ -557,6 +568,7 @@ end
 local function MaximizeSlashMenuWindow(frame)
     if not frame then return false end
     if frame._msuf2WindowState == "maximized" then return RestoreSlashMenuWindow(frame) end
+    SettlePendingZoom(frame)
     frame._msuf2RestoreLayout = CaptureFrameLayout(frame)
     frame._msuf2WindowState = "maximized"
     local parent = UIParent
@@ -577,7 +589,7 @@ local function MaximizeSlashMenuWindow(frame)
     RefreshWindowControls(frame)
     AnimateWindowLayout(frame, target, {
         duration = WINDOW_MAXIMIZE_ANIM_SECONDS,
-        suspendPagePreviews = true,
+        windowControl = true,
         onFinished = function()
             ApplyWindowLayout(frame, target, true)
             RefreshWindowControls(frame)
@@ -602,21 +614,13 @@ local function RestoreMinimizedSlashMenu(frame, immediate)
         if math.abs(curW - (target.w or WINDOW_W)) >= 1 or math.abs(curH - (target.h or WINDOW_H)) >= 1 then
             ApplyRawFrameLayout(frame, target)
         end
-        local minScaleFactor = max(0.20, min(0.85, (start.w or MINIMIZED_WINDOW_W) / max(1, target.w or WINDOW_W)))
         frame:Show()
-        -- Logical size is already at target geometry under scaleMorph, so values
-        -- changed while minimized paint immediately as the window blooms open.
         if not sizeChanged then M.RequestRefresh(nil, "menu-restore") end
         AnimateWindowLayout(frame, target, {
-            scaleMorph = true,
-            fullLayout = target,
             start = start,
-            fromScaleFactor = minScaleFactor,
-            toScaleFactor = 1,
-            fromAlpha = 0.04,
-            toAlpha = 1,
+            fromBar = true,
             duration = WINDOW_RESTORE_ANIM_SECONDS,
-            suspendPagePreviews = true,
+            windowControl = true,
             onFinished = function()
                 frame._msuf2PreMinimizeLayout = nil
                 if frame.SetAlpha then frame:SetAlpha(1) end
@@ -657,6 +661,7 @@ end
 local function MinimizeSlashMenuWindow(frame, immediate)
     if not frame then return false end
     if not M.minimizedBar then return false end
+    SettlePendingZoom(frame)
     StopWindowLayoutAnimation(frame)
     local start = CaptureFrameLayout(frame)
     frame._msuf2Minimized = true
@@ -668,17 +673,10 @@ local function MinimizeSlashMenuWindow(frame, immediate)
     M.minimizedBar:Show()
     local target = not immediate and MinimizedBarTargetLayout(frame, M.minimizedBar)
     if start and target then
-        local minScaleFactor = max(0.20, min(0.85, (target.w or MINIMIZED_WINDOW_W) / max(1, start.w or WINDOW_W)))
         AnimateWindowLayout(frame, target, {
-            scaleMorph = true,
-            fullLayout = start,
             start = start,
-            fromScaleFactor = 1,
-            toScaleFactor = minScaleFactor,
-            fromAlpha = 1,
-            toAlpha = 0.04,
             duration = WINDOW_MINIMIZE_ANIM_SECONDS,
-            suspendPagePreviews = true,
+            windowControl = true,
             hideOnFinish = true,
             crossfadeBar = M.minimizedBar,
             onFinished = function()

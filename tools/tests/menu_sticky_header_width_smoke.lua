@@ -93,19 +93,22 @@ Check(entry, "closed/reopened")
 -- Closing partway through a shrink cancels its geometry commit. Reopening
 -- must compare the new content width with the retained page's stale metrics.
 M.Theme.ReducedMotionEnabled = function() return false end
--- Minimize scales the retained tree. Watch its visual width without assuming a layout pass.
+-- Only the lightweight surface moves. The retained page must stay at the same scale.
 local beforeShrink, beforeScale = mw.win:GetWidth(), mw.win:GetScale()
 mw.win.minimizeButton:Click()
 local animation = assert(mw.win._msuf2WindowLayoutAnim, "minimize animation must start")
-MenuWorld.FireScript(animation.driver, "OnUpdate", animation.duration * 0.25)
-local visualWidth = mw.win:GetWidth() * mw.win:GetScale() / beforeScale
-assert(visualWidth < beforeShrink and mw.win:GetWidth() == beforeShrink and mw.win._msuf2WindowLayoutAnim == animation,
-    "partial animation must shrink without committing the page layout")
+MenuWorld.FireScript(animation.driver, "OnUpdate", 0.016)
+MenuWorld.FireScript(animation.driver, "OnUpdate", 0.016)
+local preview = assert(animation.preview, "missing window preview")
+local visualWidth = preview:GetWidth()
+assert(preview:IsShown() and visualWidth < beforeShrink and mw.win:GetScale() == beforeScale
+    and mw.win:GetWidth() == beforeShrink and mw.win._msuf2WindowLayoutAnim == animation,
+    "only the preview should shrink during the partial animation")
 local oldWidth = width
 width = math.floor(width - (beforeShrink - visualWidth) + 0.5)
 assert(width >= 832 and width < oldWidth, "interrupted shrink must retain the normal columns layout slot")
 M.HideSlashMenuAndMinibar(mw.win)
-assert(not mw.win._msuf2WindowLayoutAnim, "closing must cancel the pending layout commit")
+assert(not preview:IsVisible() and not mw.win._msuf2WindowLayoutAnim, "closing must cancel the pending layout commit")
 assert(mw.win:GetScale() == beforeScale, "cancel left the retained window at its temporary scale")
 assert(entry.layoutWidth == oldWidth, "cancelled animation unexpectedly committed the page metrics")
 M.Theme.ReducedMotionEnabled = function() return true end
