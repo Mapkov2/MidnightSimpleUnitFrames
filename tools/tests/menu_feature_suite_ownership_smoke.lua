@@ -43,6 +43,7 @@ local function Load(addon, ns)
     end
     loaded[addon] = true
 end
+Support.InstallEditorLoader(env.C_AddOns, Load)
 local NS = {}
 Load("MSUF_Suite", NS)
 assert(NS.Database.Initialize(nil))
@@ -76,7 +77,9 @@ local function OpenTarget(record)
     called = nil
     api.OpenSearchTarget(record.pageKey, record.label, nil, nil, nil, record)
     Settle()
-    for key, value in pairs(expected) do Check(record[key] == value, record.controlId .. " mutated target " .. key) end
+    local name = record.controlId or record.settingKey or record.pageKey
+    for key, value in pairs(expected) do Check(record[key] == value, name .. " mutated target " .. key) end
+    for key in pairs(record) do Check(expected[key] ~= nil, name .. " added target field " .. key) end
 end
 local owners = { inventoryArchive = "suite_bags", keywordAlerts = "suite_chat", keyAudit = "suite_actionbars" }
 disabled.MSUF_Suite_Bags, disabled.MSUF_Suite_Chat, disabled.MSUF_Suite_ActionBars = true, true, true
@@ -104,7 +107,8 @@ local function SearchOwner(id, owner, stage)
         if first then
             local selected, focused, exact = open(first.key, query, first.label, first.anchor, first.route, first.exactTarget)
             Settle()
-            local section = M.cache[owner].sections[owner .. "_" .. id .. "_module"]
+            local sections = M.cache[owner] and M.cache[owner].sections
+            local section = sections and sections[owner .. "_" .. id .. "_module"]
             print("FIRST_RESULT", selected, focused, exact, section and section.open)
         end
         for rank, row in ipairs(results) do
@@ -113,6 +117,11 @@ local function SearchOwner(id, owner, stage)
                 row.exactTarget and row.exactTarget.settingKey, row.exactTarget and row.exactTarget.controlId)
         end
     end
+    local switch
+    for _, row in ipairs(P.SearchRows()) do
+        if row.pageKey == owner and row.settingKey == "msufsuite." .. id .. ".enabled" then switch = row end
+    end
+    Check(switch ~= nil, stage .. " provider omitted owned helper switch: " .. id)
     local action = P.Meta(owner, id, "action.open", "action").controlId
     local indexed
     for _, row in ipairs(P.SearchRows()) do if row.controlId == action and row.pageKey == owner then indexed = row end end
@@ -146,22 +155,15 @@ local ok, focused, exact = api.OpenSearchTarget(cdm.page, cdm.label, nil, nil, n
 Settle()
 Check(ok and focused and exact, "CDM per-slot provider target failed exact navigation")
 Check(P.CDMPage.selected == "c2", "CDM provider did not select c2")
-local widget
-for _, candidate in ipairs(M.cache.suite_cooldownManager.searchWidgets or {}) do
-    local record = candidate._msuf2RuntimeControlRecord
-    if record and (record.controlId:lower():find("inspectvisibility", 1, true)
-        or record.label == "Check visibility settings" or record.label == P.Tr("Check visibility settings")) then widget = candidate; break end
-end
-Check(widget ~= nil, "CDM inspection button not discoverable in runtime catalog")
-if widget then
-    local saved = { pageKey = cdm.page, label = cdm.label, controlId = widget._msuf2RuntimeControlRecord.controlId }
-    for key, value in pairs(cdm.target) do saved[key] = value end
-    Check(saved.prepareKind == "suiteCDMBar" and saved.prepareValue == "c2", "CDM provider target lost slot")
-    P.CDMPage.Select("c1")
-    OpenTarget(saved)
-    Check(called and called[1] and called[2] and called[3], "CDM saved provider target failed exact opening")
-    Check(P.CDMPage.selected == "c2", "CDM saved action selected last-visited slot")
-end
+-- The current editor exposes inspection through the workbench, without the
+-- former inspectVisibility button. Reopen the actual saved provider record.
+local saved = { pageKey = cdm.page, label = cdm.label }
+for key, value in pairs(cdm.target) do saved[key] = value end
+Check(saved.prepareKind == "suiteCDMBar" and saved.prepareValue == "c2", "CDM provider target lost slot")
+Check(P.CDMPage.Select("c1") and P.CDMPage.selected == "c1", "CDM setup did not select c1")
+OpenTarget(saved)
+Check(called and called[1] and called[2] and called[3], "CDM saved provider target failed exact opening")
+Check(P.CDMPage.selected == "c2", "CDM saved action selected last-visited slot")
 local legacyInspection
 for index, row in ipairs(W.Visibility()) do
     if row.slot == "c2" then
@@ -184,7 +186,9 @@ for _, key in ipairs({ "action.openPlanner", "weekly" }) do
         settingKey = not action and "msufsuite.planningTools." .. key or nil }
     OpenTarget(record)
     Check(called and called[1] and called[2] and called[3], "old planner target failed exact opening: " .. key)
-    Check(M.activeKey == "suite_planningTools", "old planner target missed owner: " .. key)
+    Check(M.activeKey == "suite_hud", "old planner target missed HUD: " .. key)
+    Check(P.HUDMenu and P.HUDMenu.ui and P.HUDMenu.ui.selected == "planningTools",
+        "old planner target missed the planner tab: " .. key)
 end
 for _, why in ipairs(failures) do print("FAIL", why) end
 assert(#failures == 0, #failures .. " cross-addon ownership checks failed")
