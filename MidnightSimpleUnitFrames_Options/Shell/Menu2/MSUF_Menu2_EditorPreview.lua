@@ -278,6 +278,53 @@ function EditorPreview.TextSlotSetting(part, slot)
     end
 end
 
+-- The size next to X/Y edits the very same row as the inspector, including its enabled rule and undo path.
+local resourceSizeField = { classPowerText = "classPowerFontSize", extraHealthText = "playerHPBarTextSize", altManaText = "altManaTextSize" }
+local castSizeField = { castbarText = "SpellNameFontSize", castbarTime = "TimeFontSize", castbarTarget = "TargetNameFontSize" }
+function EditorPreview.FontSizeSetting(ui, handle)
+    local fields, key = handle._fields, handle._key
+    local kind, slot = handle._cfgTextKind, handle._cfgTextSlot
+    if fields then kind, slot = MSUF.UFPreviewViewHandles.PreviewTextKindSlotForKey(key) end
+    local timer = fields and fields.timerPart
+    local cast = castSizeField[key]
+    if not (kind or cast or timer or resourceSizeField[key]) then return end
+    local tab, partKey = EditorPreview.PartForHandle(handle)
+    local part = tab == ui.scope and ui.partByKey[partKey]
+    if not part then return end
+    if kind == "name" then
+        -- Raid names already have a size and anchor pair.
+        if handle._cfgTextKind and (tab == "raid" or tab == "mythicraid") then return end
+        return M.UnitEditorRows.PartField(part, "nameFontSize")
+    elseif kind == "hp" or kind == "power" then
+        -- When the texts move together only a picked slot has an unambiguous font size.
+        if not slot and ui.inspectedKey == partKey and ui.inspectedSetting then slot = ui.inspectedSetting.textSlot end
+        return EditorPreview.TextSlotSetting(part, slot)
+    elseif resourceSizeField[key] then
+        return M.UnitEditorRows.PartField(part, resourceSizeField[key])
+    elseif timer == "label" or timer == "time" then
+        return M.UnitEditorRows.PartField(part, timer .. "Size")
+    elseif cast then
+        for _, row in ipairs(part.settings) do
+            if row.savedKey and row.savedKey:sub(-#cast) == cast then return row end
+        end
+    end
+end
+
+-- A zero spell or timer size follows the castbar painter. Step from its displayed font, including a timer override.
+function EditorPreview.PaintedFontSize(box, handle)
+    local fields = handle._fields
+    local timer = fields and fields.timerPart
+    local sample = timer and box._msuf2TimerSample
+    local frame = sample and sample.id == fields.timerId and sample.frame
+    if not timer and box._castScene then frame = box._castScene:Frame() end
+    if not frame then return end
+    local time = timer == "time" or handle._key == "castbarTime"
+    local text = time and frame.timeText or frame.castText
+    if not text then return end
+    local _, size = text:GetFont()
+    if not MSUF.Util.IsSecret(size) and size and size > 0 then return math.floor(size + .5) end
+end
+
 -- Preview clicks retain their handle and sync the same sample as a list selection.
 local function SyncPickedSample(ui, part)
     local sync = ui.mod.adapter.SyncSample

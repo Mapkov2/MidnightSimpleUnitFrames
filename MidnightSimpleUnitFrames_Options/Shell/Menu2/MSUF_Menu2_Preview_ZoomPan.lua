@@ -192,7 +192,8 @@ local function InstallZoomState(ZoomPan, ctx)
         local readout = box[opts.readoutField or "zoomReadout"]
         if readout then
             local pct = floor(scale * 100 + 0.5)
-            ctx.deps.T.SetTranslatedText(readout, zoom and string.format("%d%%", pct) or string.format(ctx.TR("Fit %d%%"), pct))
+            ctx.deps.T.SetTranslatedText(readout, (zoom or box._msuf2SmartEditor) and string.format("%d%%", pct)
+                or string.format(ctx.TR("Fit %d%%"), pct))
         end
         local fitText = ZoomPanPathValue(box, opts.fitButtonTextPath or { "zoomFitButton", "fs" })
         if fitText then fitText:SetTextColor(zoom and 0.72 or 0.25, zoom and 0.78 or 0.95, zoom and 0.90 or 1.00, 1) end

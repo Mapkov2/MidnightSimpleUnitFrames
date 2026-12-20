@@ -45,6 +45,22 @@ local Bounds = core.PublicGlobals.MSUF_UnitFrameSizeBounds
 local ui = assert(M.cache.uf_editor.editorUI, "the unit editor is not open")
 local editorBox = assert(ui.unitBox)
 local editorBar = editorBox._msuf2SelectionBar
+-- Every individual text has the exact size binding of its inspector row, even when the slot starts empty.
+local function CheckFonts(editor, box, prefix)
+    for _, handle in pairs(box.handles or box._handles) do
+        local key = handle._key
+        local kind, side = key:match("^(%l+)(%u%l+)$")
+        if handle._cfgTextKind then
+            kind, side = handle._cfgTextKind, handle._cfgTextSlot
+            if side then side = side:gsub("^%l", string.upper) end
+        end
+        if (side == "Left" or side == "Center" or side == "Right") and (kind == "hp" or kind == "power") then
+            local row = M.EditorPreview.FontSizeSetting(editor, handle)
+            Check(row and row.savedKey == prefix .. "." .. kind .. "Text" .. side .. "FontSize", prefix .. " wrong size binding for " .. key)
+        end
+    end
+end
+CheckFonts(ui, editorBox, "player")
 -- W/H are the frame's own fields beside X/Y: visible only while the frame is the selection.
 local function FrameLive(b)
     return b.axisW:IsShown() and b.axisH:IsShown() and b.editW:IsEnabled() and b.editH:IsEnabled() and b.axisX.title:GetText() == "X"
@@ -72,7 +88,7 @@ local function FrameOnly(box, fields, what)
     Check(box._msuf2SmartEditor and not box._msuf2LayersButton, what .. " still uses manual Preview Layers")
     -- The bar sits on the bottom edge and the canvas ends above it.
     local canvas, bar, onBar = box.canvas or box._stage, box._msuf2SelectionBar, 0
-    for _, key in ipairs({ "zoomInButton", "zoomOutButton", "zoomFitButton", "zoomHelpButton" }) do
+    for _, key in ipairs({ "zoomInButton", "zoomOutButton", "zoomFitButton", "zoomOneButton", "zoomHelpButton" }) do
         local tool = box[key] or box["_" .. key]
         Check(tool and tool:IsShown() and tool:GetParent() == box and tool:GetFrameLevel() > canvas:GetFrameLevel(),
             what .. " lost " .. key .. " above its canvas")
@@ -1100,6 +1116,35 @@ Check(unit._selectedHandle == name and unitBar.label:GetText() ~= NONE and unitB
 
 Check(unitBar.openButton == nil and unit._msuf2ElementPicker == nil, "the unit preview kept Open settings or the element picker")
 
+do
+    local before = tonumber(unitBar.editSize:GetText())
+    Check(unitBar.axisSize:IsShown() and before and unitBar.editSize:IsEnabled(), "no size for Name")
+    M.ClearHistory()
+    Click(unitBar.axisSize.plusButton)
+    Check(tonumber(unitBar.editSize:GetText()) == before + 1 and #M.historyUndo == 1, "name stepper missed its undo step")
+    Check(M.Undo(), "name size undo failed")
+    Settle()
+    Check(tonumber(unitBar.editSize:GetText()) == before, "name size not refreshed after undo")
+    Check(M.Redo(), "name size redo failed")
+    Settle()
+    Check(tonumber(unitBar.editSize:GetText()) == before + 1, "name size not refreshed after redo")
+    if unit.handleCastbarText:IsShown() then
+        SB.SelectHandle(unit, unit.handleCastbarText)
+        local font = tonumber(unitBar.editSize:GetText())
+        Check(font and font >= 6, "castbar size did not reflect the inherited font")
+        Click(unitBar.axisSize.plusButton)
+        Check(M.EnsureDB().general.castbarPlayerSpellNameFontSize == font + 1, "castbar step started at zero")
+        local change = M.historyUndo[#M.historyUndo].change
+        Check(change and change:find("Castbar text", 1, true) and change:find("Inherited (" .. font .. ")", 1, true),
+            "castbar undo hides the element or its inherited size")
+        MenuWorld.FireScript(unitBar.editSize, "OnEditFocusGained")
+        unitBar.editSize:SetText("0")
+        MenuWorld.FireScript(unitBar.editSize, "OnEnterPressed")
+        Settle()
+        Check(tonumber(unitBar.editSize:GetText()) == font, "castbar did not restore the inherited size")
+    end
+end
+
 assert(mw:Select("gf_layout") ~= false)
 Settle()
 M.gfScope = "party"
@@ -1200,6 +1245,8 @@ do
     SB.Refresh(groupEditor)
 end
 GroupPick("Name")
+CheckFonts(groupUI, groupEditor, "gf_party")
+Check(groupEditor._msuf2SelectionBar.axisSize:IsShown(), "Party name has no size beside X/Y")
 Check(not groupEditor._msuf2Members[1]:IsShown(), "the member chooser remained on Name")
 Check(groupEditor._manualZoom == nil and groupEditor._msuf2PartZoom == nil, "a group part started a part zoom")
 GroupPick("Whole group")

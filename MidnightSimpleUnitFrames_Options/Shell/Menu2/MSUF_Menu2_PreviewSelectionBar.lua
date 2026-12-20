@@ -271,7 +271,54 @@ local function Identity(box, handle)
     if frame and frame.Identity then return frame.Identity(box) end
 end
 
+local function SizeAccess(ui, setting)
+    if not setting then return end
+    local specs = M.EditorSpecs
+    local access = specs.RowAccess(setting, specs.ScopeOf(ui, setting))
+    if not access then return end
+    local decl = access.decl
+    local args = decl.row and decl.row[4]
+    access.sizeGate = M.UnitEditorRows.CanWrite(setting, specs.ScopeOf(ui, setting))
+    access.sizeLow = args and args[2] or decl.spec.min
+    access.sizeHigh = args and args[3] or decl.spec.max
+    return access
+end
+
+function SB.BindAuraSize(box, ui, part)
+    if not box then return end
+    box._msuf2AuraSize = nil
+    if not part or part.key ~= "Buffs" and part.key ~= "Debuffs" then return end
+    for _, setting in ipairs(part.settings) do
+        local id = setting.control or ""
+        if id:find("%.layout%.icon%-size$") or id:find("%.layout%.size$") then
+            local access = SizeAccess(ui, setting)
+            if access then access.sizeLane = part.key == "Buffs" and "buff" or "debuff" end
+            box._msuf2AuraSize = access
+            return
+        end
+    end
+end
+
+local function AuraSize(box, handle)
+    local access = box._msuf2AuraSize
+    if access and handle and (handle._fields and handle._fields.auraPreviewKind or handle._key) == access.sizeLane then return access end
+end
+
+-- Cache only the binding. Values and edit permissions always come from the current profile.
+local function SizeRow(box, handle)
+    local aura = AuraSize(box, handle)
+    local ui, bar = box._msuf2TextEditor, box._msuf2SelectionBar
+    if aura or not ui or not handle then return aura end
+    local picked = handle._slotRegions and ui.inspectedSetting
+    if bar.fontHandle ~= handle or bar.fontParts ~= ui.partByKey or bar.fontScope ~= ui.scope or bar.fontPick ~= picked then
+        bar.fontHandle, bar.fontParts, bar.fontScope, bar.fontPick = handle, ui.partByKey, ui.scope, picked
+        bar.fontAccess = SizeAccess(ui, M.EditorPreview.FontSizeSetting(ui, handle))
+    end
+    return bar.fontAccess
+end
+
 local function MatchesAxisTarget(box, edit)
+    if edit.axis == "size" and edit.sizeRow ~= SizeRow(box, edit.handle) then return false end
     return edit.profile == MSUF_DB and edit.unit == box.key and box:IsVisible()
         and (edit.isSize and edit.handle == SizeHandle(box) and edit.scope == Identity(box, edit.handle)
             or not edit.isSize and MatchesSelectedTarget(box, edit.handle, edit.scope, edit.spec, edit.spell))
@@ -351,7 +398,7 @@ local function PaintSizeBar(box, bar, frame, enabled)
         SizeCaption(box, bar.axisH, on and "Height" or "H")
         local T = Theme(box)
         if reset and T then
-            T.SetTranslatedText(reset._msuf2Label, on and "Reset size" or bar.auraSizeShown and "Reset" or "Reset position")
+            T.SetTranslatedText(reset._msuf2Label, on and "Reset size" or "Reset position")
             if T.FitButtonWidth then T.FitButtonWidth(reset, 60, 160) end
         end
         bar:LayoutFields()
@@ -366,36 +413,15 @@ local function PaintSizeBar(box, bar, frame, enabled)
     end
 end
 
-function SB.BindAuraSize(box, ui, part)
-    if not box then return end
-    box._msuf2AuraSize = nil
-    if not part or part.key ~= "Buffs" and part.key ~= "Debuffs" then return end
-    for _, setting in ipairs(part.settings) do
-        local id = setting.control or ""
-        if id:find("%.layout%.icon%-size$") or id:find("%.layout%.size$") then
-            local specs = M.EditorSpecs
-            local access = specs.RowAccess(setting, specs.ScopeOf(ui, setting))
-            if access then
-                local decl = access.decl
-                local args = decl.row and decl.row[4]
-                access.sizeLow = args and args[2] or decl.spec.min
-                access.sizeHigh = args and args[3] or decl.spec.max
-                access.sizeLane = part.key == "Buffs" and "buff" or "debuff"
-                box._msuf2AuraSize = access
-            end
-            return
-        end
-    end
-end
-
-local function AuraSize(box, handle)
-    local access = box._msuf2AuraSize
-    if access and handle and (handle._fields and handle._fields.auraPreviewKind or handle._key) == access.sizeLane then return access end
-end
-
 local function ReadSize(box, handle)
-    local access = AuraSize(box, handle)
-    if access then return access.get(), access.sizeLow, access.sizeHigh, access.enabled() end
+    local access = SizeRow(box, handle)
+    if access then
+        local value = access.get()
+        if access.sizeLow == 0 and value and value < 6 then
+            value = M.EditorPreview.PaintedFontSize(box, handle) or value
+        end
+        return value, access.sizeLow, access.sizeHigh, access.enabled() and (not access.sizeGate or access.sizeGate())
+    end
     return Call(box, "ReadStatusSize", box, handle)
 end
 
@@ -453,11 +479,6 @@ function SB.Refresh(box)
     local aura = size and AuraSize(box, sizeHandle) ~= nil or false
     if aura ~= (bar.auraSizeShown or false) then
         bar.auraSizeShown = aura
-        if bar.resetButton then
-            local theme = Theme(box)
-            theme.SetTranslatedText(bar.resetButton._msuf2Label, aura and "Reset" or "Reset position")
-            theme.FitButtonWidth(bar.resetButton, 60, 160)
-        end
         bar:LayoutFields()
     end
     local text = size and not aura and Call(box, "ReadSample", box, sizeHandle) or nil
@@ -488,11 +509,30 @@ local function ReadAxis(box, axis)
     end
 end
 
+local function FontStep(box, handle, access, value)
+    local ui = box._msuf2TextEditor
+    local mod, scope = ui.mod, ui.scope
+    local name = HandleLabel(box, handle)
+    if handle._slotRegions and ui.inspectedSetting and ui.inspectedSetting.textSlot then
+        name = M.UnitEditorRows.SlotLabel(ui.inspectedSetting.textSlot, name)
+    end
+    local before = ReadSize(box, handle)
+    if access.sizeLow == 0 then
+        if access.get() == 0 then before = M.Tr("Inherited") .. " (" .. before .. ")" end
+        if value == 0 then value = M.Tr("Inherited") end
+    end
+    return M.HistoryStepLabel(function() return M.EditorSpecs.ScopeLabel(mod, scope) end,
+        M.Format("%s - %s", name, M.Tr("Font size")), value, nil, before)
+end
+
 local function WriteAxis(box, axis, value)
     if axis == "size" then
-        local access = AuraSize(box, SizeHandle(box))
-        if access then return access.write(value) end
-        return Call(box, "WriteStatusSize", box, SizeHandle(box), value)
+        local handle = SizeHandle(box)
+        local access = SizeRow(box, handle)
+        if not access then return Call(box, "WriteStatusSize", box, handle, value) end
+        if access.sizeLane then return access.write(value) end
+        access.write(value, FontStep(box, handle, access, value))
+        return box._msuf2TextEditor:RefreshSelection()
     end
     FrameProvider(box).Write(box, axis, value)
 end
@@ -503,6 +543,8 @@ local function CommitAxis(box, axis, raw)
     if axis ~= "x" and axis ~= "y" then
         local current, lo, hi, enabled = ReadAxis(box, axis)
         if enabled and current and value and not ConfigLocked() and box:IsVisible() then
+            -- Zero explicitly restores the inherited font. The renderer never draws a glyph smaller than six.
+            if axis == "size" and lo == 0 and value ~= 0 then lo = 6 end
             value = math.max(lo, math.min(hi, Round(box, value)))
             if current ~= value then WriteAxis(box, axis, value) end
         end
@@ -645,9 +687,9 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap, provider)
     end
 
     local minus = StepButton(-1, "-")
-    minus:SetPoint("LEFT", controls, "LEFT", 0, 0)
     local titleHolder = PixelLayoutLeaf(CreateFrame("Frame", nil, controls))
-    titleHolder:SetPoint("LEFT", minus, "RIGHT", 4, 0)
+    titleHolder:SetPoint("LEFT", controls, "LEFT", 0, 0)
+    minus:SetPoint("LEFT", titleHolder, "RIGHT", 4, 0)
     titleHolder:SetSize(8, 18)
     local title = PixelLayoutLeaf(titleHolder:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"))
     -- Centred without a width: "W" is wider than the 8 unit slot and was cut.
@@ -656,10 +698,11 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap, provider)
     title:SetText(caption)
     if T and T.StyleFontString then T.StyleFontString(title, colors.muted or { 0.62, 0.70, 0.82, 1 }, 0, box._msuf2SmartEditor and "editorTile") end
     local edit = PixelLayoutRegion(CreateFrame("EditBox", nil, controls, "InputBoxTemplate"))
-    edit:SetPoint("LEFT", titleHolder, "RIGHT", 3, 0)
+    edit:SetPoint("LEFT", minus, "RIGHT", 3, 0)
     edit:SetSize(44, 18)
     edit:SetAutoFocus(false)
     edit:SetJustifyH("RIGHT")
+    edit.axis = axis
     edit.isSize = axis ~= "x" and axis ~= "y"
     if edit.isSize then edit:SetNumeric(true) end
     edit:SetMaxLetters(provider and 6 or edit.isSize and 3 or 6)
@@ -671,6 +714,7 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap, provider)
     edit:SetScript("OnEditFocusGained", function(self)
         self.handle, self.profile, self.unit = self.isSize and SizeHandle(box) or SelectedHandle(box), MSUF_DB, box.key
         self.scope, self.spec, self.spell = Identity(box, self.handle)
+        if axis == "size" then self.sizeRow = SizeRow(box, self.handle) end
         self._msuf2Focused = true
     end)
     SB.BindNumberSelection(edit)
@@ -917,6 +961,12 @@ local function AttachBarTooltips(box, bar, resetBtn, editX, editY)
         { hook = true })
     M.AddTooltip(editY, "Y", "Moves the selected part up or down. Positive values move up. Arrow keys and dragging move it too.",
         { hook = true })
+    if bar.editSize then
+        M.AddTooltip(bar.editSize, "Size", "0 = default size.", { hook = true, enabled = function()
+            local access = SizeRow(box, SizeHandle(box))
+            return access and access.sizeLow == 0
+        end })
+    end
     M.AddTooltip(bar, "Preview bar",
         "Click an element to position it, press Tab to cycle overlapping items, or Ctrl+wheel to zoom.",
         { hook = true, enabled = function() return not (SelectedHandle(box) or FrameProvider(box)) end })
@@ -988,7 +1038,7 @@ function SB.Create(box, deps)
         local sizeWidth = self.axisSize and self.axisSize:GetWidth() + 8 or 0
         if DepFn(box, "ReadSample") then sizeWidth = sizeWidth + SAMPLE_WIDTH + 8 end
         local extra = math.max(self.reserveFrameSize and AXIS_PAIR_WIDTH or 0, sizeWidth)
-        local wrap = self.editorNarrow or width < 580 + extra
+        local wrap = box._msuf2SmartEditor or self.editorNarrow or width < 580 + extra
         local wrapFrame = self.reserveFrameSize and width < 250 + AXIS_PAIR_WIDTH
         local wrapSize = self.axisSize and width < 250 + sizeWidth
         local rows = (wrap and 1 or 0) + ((wrapFrame or wrapSize) and 1 or 0)
@@ -1223,7 +1273,7 @@ function SB.SetShown(box, shown)
 end
 
 -- Keep the original zoom controls, including keyboard/wheel handlers and
--- search targets. The editor needs only the four controls above the canvas.
+-- search targets. Keep the same Fit, minus, percent, plus and 1:1 order as Suite.
 local function CompactTool(box, canvas, button, previous, width)
     if not button then return previous end
     button:ClearAllPoints()
@@ -1247,7 +1297,8 @@ function SB.LayoutEditor(box, canvas)
     SB.SetShown(box, true)
 end
 
-function SB.ShowFrameOnly(box, canvas)
+function SB.ShowFrameOnly(box, canvas, editor)
+    box._msuf2TextEditor = editor
     local animate = box.animateCombatButton or box._previewAnimationButton
     if animate then animate._msuf2BesideSnap = true end
     box:ApplyCompactPreviewPresentation(true)
@@ -1255,14 +1306,23 @@ function SB.ShowFrameOnly(box, canvas)
     box._manualZoom, box._zoomPanX, box._zoomPanY = nil, 0, 0
     box._msuf2ZoomLockDefaultPending, box._msuf2ZoomLockIsDefault, box._msuf2ZoomLockDefaultDropped = nil, nil, nil
     local help = CompactTool(box, canvas, box._zoomHelpButton or box.zoomHelpButton, nil, 22)
-    local fit = CompactTool(box, canvas, box._zoomFitButton or box.zoomFitButton, help, 36)
-    local plus = CompactTool(box, canvas, box._zoomInButton or box.zoomInButton, fit, 24)
-    local minus = CompactTool(box, canvas, box._zoomOutButton or box.zoomOutButton, plus, 24)
+    local one = CompactTool(box, canvas, box._zoomOneButton or box.zoomOneButton, help, 34)
+    local plus = CompactTool(box, canvas, box._zoomInButton or box.zoomInButton, one, 24)
+    local readout = box._zoomReadout or box.zoomReadout
+    if readout and plus then
+        readout:SetParent(plus)
+        readout:ClearAllPoints()
+        readout:SetPoint("RIGHT", plus, "LEFT", -5, 0)
+        readout:SetSize(46, 22)
+        readout:Show()
+    end
+    local minus = CompactTool(box, canvas, box._zoomOutButton or box.zoomOutButton, readout or plus, 24)
+    local fit = CompactTool(box, canvas, box._zoomFitButton or box.zoomFitButton, minus, 36)
     -- One line left of the zoom tools. Its presence is what turns on Shift multi-select (Preview_Input).
     local groupHint = PixelLayoutRegion(canvas:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     groupHint:SetPoint("TOPLEFT", canvas, "TOPLEFT", 10, -8)
-    if minus then
-        groupHint:SetPoint("TOPRIGHT", minus, "TOPLEFT", -10, -6)
+    if fit then
+        groupHint:SetPoint("TOPRIGHT", fit, "TOPLEFT", -10, -6)
     else
         groupHint:SetPoint("TOPRIGHT", canvas, "TOPRIGHT", -10, -8)
     end

@@ -104,6 +104,17 @@ local function Enter(field, value)
     World.FireScript(field, "OnEnterPressed")
     Flush()
 end
+local function CheckFont(owner, handle, settings, key, sibling)
+    local strip = owner._msuf2SelectionBar
+    local before = tonumber(strip.editSize:GetText())
+    assert(owner._selectedHandle == handle and strip.axisSize:IsShown() and before and strip.editSize:IsEnabled(), key .. " not editable")
+    local other = settings[sibling]
+    Enter(strip.editSize, before + 2)
+    assert(settings[key] == before + 2 and settings[sibling] == other, key .. " wrote the wrong slot")
+    World.FireScript(strip.axisSize.minusButton, "OnClick", "LeftButton")
+    Flush()
+    assert(settings[key] == before + 1 and tonumber(strip.editSize:GetText()) == before + 1, key .. " stepper stale")
+end
 local bar = Select(box, box._handles.buff, -56, 0)
 local oldMax = buff.max
 buff.max = 0
@@ -140,12 +151,14 @@ Refresh(box)
 local handles = box._textHandles
 assert(handles.hpRight:IsShown() and handles.hpLeft:IsShown() and not handles.hpGroup:IsShown(), "new text selection moves every slot")
 Select(box, handles.hpRight, -4, 0)
+CheckFont(box, handles.hpRight, conf, "hpTextRightFontSize", "hpTextLeftFontSize")
 Enter(bar.editY, 11)
 assert(conf.hpTextRightOffsetY == 11 and conf.hpTextLeftOffsetY == 8 and conf.hpOffsetY == -6, "right HP moved a sibling")
 conf.hpTextReverse = true
 Refresh(box)
 Select(box, handles.hpRight, -4, 11)
 Select(box, handles.powerRight, 1, -3)
+CheckFont(box, handles.powerRight, conf, "powerTextRightFontSize", "hpTextRightFontSize")
 Enter(bar.editX, 7)
 assert(conf.powerTextRightOffsetX == 7, "right power slot X mismatch")
 local function QuickActions(handle)
@@ -218,9 +231,11 @@ assert(layout.ReadNumber("player", "buffGroupOffsetY", 0, -4096, 4096) == -5, "u
 Pick(unitUI, "HP Text")
 assert(unit.handleHPRight:IsShown() and unit.handleHPLeft:IsShown() and not unit.handleHP:IsShown(), "new unit text groups all slots")
 Select(unit, unit.handleHPRight, 2, 0)
+CheckFont(unit, unit.handleHPRight, player, "hpTextRightFontSize", "hpTextLeftFontSize")
 Enter(unitBar.editY, 11)
 assert(player.hpTextRightOffsetY == 11 and player.hpTextLeftOffsetY == 9 and player.hpOffsetY == -7, "unit right HP moved siblings")
 Select(unit, unit.handlePowerRight, -2, 4)
+CheckFont(unit, unit.handlePowerRight, player, "powerTextRightFontSize", "hpTextRightFontSize")
 Enter(unitBar.editX, 7)
 assert(player.powerTextRightOffsetX == 7, "unit right power slot X mismatch")
 ContextToggle(unit, unit.handlePowerRight, unit.handlePower)

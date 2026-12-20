@@ -282,7 +282,7 @@ local function BuildUnit(parent, ui)
     box._msuf2PinnedPreviewPageKey = "uf_editor"
     box:SetAllPoints(parent)
     box:SetClipsChildren(true)
-    M.PreviewSelectionBar.ShowFrameOnly(box, box.canvas)
+    M.PreviewSelectionBar.ShowFrameOnly(box, box.canvas, ui)
     -- W/H stand on the bar from the first paint and go live when the Whole frame part is picked (PickPart).
     M.PreviewSelectionBar.SetFrameSize(box, false)
     panel.unitPreviewBox = box
