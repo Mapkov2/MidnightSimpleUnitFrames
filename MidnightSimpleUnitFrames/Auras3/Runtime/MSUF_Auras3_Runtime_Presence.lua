@@ -214,13 +214,13 @@ Presence.UpdateGroupAuraPresenceConnectionState = function(
     local state = Presence.EnsureGroupAuraPresenceState(unit, allowUnregistered)
     if not state then return false end
     if unit == "player" then return Presence.CommitGroupAuraPresenceState(unit, state, forceApply) end
-    local connected = connectedPayload
-    if issecretvalue(connected) == true or type(connected) ~= "boolean" then
-        local unitIsConnected = UnitIsConnected
-        if type(unitIsConnected) == "function" then connected = unitIsConnected(unit) end
-    end
-    if issecretvalue(connected) ~= true and type(connected) == "boolean" then
-        state.offline = connected == false or nil
+    if issecretvalue(connectedPayload) ~= true and type(connectedPayload) == "boolean" then
+        state.offline = connectedPayload == false or nil
+    elseif type(UnitIsConnected) == "function" then
+        local connected = UnitIsConnected(unit)
+        if issecretvalue(connected) ~= true and type(connected) == "boolean" then
+            state.offline = connected == false or nil
+        end
     end
     return Presence.CommitGroupAuraPresenceState(unit, state, forceApply)
 end
@@ -429,8 +429,8 @@ Presence.SeedGroupAuraPresenceGate = function(frame, fallbackUnit, cachedOnly)
     local unit = frame.MSUFUnitKey
     if issecretvalue(unit) == true or type(unit) ~= "string" or unit == "" then
         unit = fallbackUnit
+        if issecretvalue(unit) == true or type(unit) ~= "string" or unit == "" then return false end
     end
-    if issecretvalue(unit) == true or type(unit) ~= "string" or unit == "" then return false end
     if unit ~= "player" and not Identity.IsGroupUnitToken(unit) then return false end
     local state = A3._groupAuraPresenceState and A3._groupAuraPresenceState[unit]
     if cachedOnly ~= true or not (state and state.initialized == true) then

@@ -147,8 +147,8 @@ Identity.SeedGroupAuraAssistGate = function(frame, fallbackUnit)
     local unit = frame.MSUFUnitKey
     if issecretvalue(unit) == true or type(unit) ~= "string" or unit == "" then
         unit = fallbackUnit
+        if issecretvalue(unit) == true or type(unit) ~= "string" or unit == "" then return false end
     end
-    if issecretvalue(unit) == true or type(unit) ~= "string" or unit == "" then return false end
     if unit ~= "player" and not (Identity.IsGroupUnitToken and Identity.IsGroupUnitToken(unit)) then
         return false
     end
