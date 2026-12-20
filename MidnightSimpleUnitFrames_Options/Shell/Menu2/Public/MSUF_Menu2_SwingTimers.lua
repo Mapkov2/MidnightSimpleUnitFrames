@@ -380,8 +380,8 @@ function adapter.Actions(part, hand, ui)
             { label = "Time", click = function() Homes.Open(ui, "Time") end } }
     end
 end
-local function CopySettings(ctx, ui, target, scopes)
-    if (target ~= "all" and not LABELS[target]) or target == ui.scope then return false end
+local function CopySettings(ctx, source, target, scopes)
+    if (target ~= "all" and not LABELS[target]) or target == source then return false end
     local selected = false
     for i = 1, #COPY_CATEGORIES do
         if scopes[COPY_CATEGORIES[i].key] then selected = true break end
@@ -390,16 +390,16 @@ local function CopySettings(ctx, ui, target, scopes)
         M.ShowStatusFeedback("No copy categories selected.", "warning", 2)
         return false
     end
-    M.RunWithHistory("Copy Swing Timer settings", "swing:copy:" .. ui.scope, function()
+    M.RunWithHistory("Copy Swing Timer settings", "swing:copy:" .. source, function()
         for i = 1, #HANDS do
             local hand = HANDS[i]
-            if hand ~= ui.scope and (target == "all" or target == hand) then
+            if hand ~= source and (target == "all" or target == hand) then
                 for j = 1, #COPY_CATEGORIES do
                     local category = COPY_CATEGORIES[j]
                     if scopes[category.key] then
                         for k = 1, #category.fields do
                             local key = category.fields[k]
-                            Swing.Store(hand, key, Swing.Get(ui.scope, key))
+                            Swing.Store(hand, key, Swing.Get(source, key))
                         end
                     end
                 end
@@ -418,7 +418,7 @@ local function BuildCopy(ctx, ui)
     local popup = M.UnitSectionsShared.MakeScopeCopyPopup(button, {
         controlDomain = "swing", controlPageKey = "swingtimers", controlPath = "copy",
         declareControl = function(widget) Schema.Owned(widget, "swing", "copyNavigation") end,
-        width = 420, height = 260, categories = COPY_CATEGORIES, scopes = scopes,
+        copyTitle = "Swing Timers", categories = COPY_CATEGORIES, scopes = scopes,
         categoryRowsPerColumn = 2, targets = { "main", "off", "ranged", "all" },
         targetWidths = { main = 90, off = 90, ranged = 80, all = 48 },
         sourceKey = function() return ui.scope end,
@@ -431,9 +431,9 @@ local function BuildCopy(ctx, ui)
         isTargetVisible = function(hand, source) return hand ~= source end,
         onTargetClick = function(hand) target = hand end,
         runLabel = "Copy selected", runWidth = 128,
-        onRun = function(_, frame)
+        onRun = function(api, frame)
             if M.BlockCombatAction() then return false end
-            if CopySettings(ctx, ui, target, scopes) then frame:Hide() return true end
+            if CopySettings(ctx, api.source, api.target, scopes) then frame:Hide() return true end
             return false
         end,
     })

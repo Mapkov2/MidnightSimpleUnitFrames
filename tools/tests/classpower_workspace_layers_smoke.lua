@@ -104,4 +104,50 @@ Check(#shown == 2 and shown[2][1] == "No compatible settings to copy." and shown
     "a copy without a shared field was not shown as before")
 Check(state.popup.GetPopup():IsShown(), "a copy that did nothing closed the popup")
 M.ShowPrompt, M.ShowStatusFeedback = prompt, feedback
+state.popup.Hide()
+-- The real hand-off from the last open part to the chosen resource. Seed
+-- the module registry as at world entry before taking a complete snapshot.
+if mw.core.SwingTimer then mw.core.MSUF_ApplyModules() end
+local db, bars = M.EnsureDB(), M.EnsureDB().bars
+local function Transfer(kind, other, reverse, indices, verify)
+    local before = F.CopySnapshot(db)
+    M.SyncExternalHistoryState()
+    local steps = M.GetHistoryState().undoCount
+    local actions = Workspace.EditorActions(ui, { key = kind }, {})
+    for _, action in ipairs(actions) do
+        if action.label:find("^Copy") then action.click(ui.headerAction) end
+    end
+    local popup = state.popup.GetPopup()
+    Check(popup:IsShown(), "missing resource copy window")
+    if reverse then popup.from:Click("LeftButton") end
+    popup._targetBtns[other]:Click("LeftButton")
+    popup.checkNone:Click("LeftButton")
+    Check(not state.popup.ready, "no resource category selected")
+    for _, index in ipairs(indices) do
+        local check = popup._checks[index]
+        Check(check:IsEnabled(), "compatible resource category disabled")
+        check:SetChecked(true)
+        MW.FireScript(check, "OnClick", "LeftButton")
+    end
+    popup.run:Click("LeftButton")
+    Check(not popup:IsShown() and verify(), kind .. " did not transfer to/from " .. other)
+    Check(M.GetHistoryState().undoCount == steps + 1 and M.Undo() and F.Equal(before, (F.CopySnapshot(db))), "resource undo")
+    Check(M.Redo() and verify() and M.Undo() and F.Equal(before, (F.CopySnapshot(db))), "resource redo")
+end
+db.player.width, db.player.powerSmoothFill, db.player.powerChunkedFill = 275, false, true
+bars.classPowerSmoothFill, bars.classPowerOutline, bars.classPowerFontSize = true, 0, 23
+bars.detachedPowerBarOutline, db.player.powerBarBorderEnabled, db.player.powerBarBorderThickness = 4, true, 4
+bars.playerHPBarOutline, bars.playerHPBarWidthMode, bars.playerHPBarWidth = 7, "player", 321
+bars.playerHPBarTextSize, bars.altManaTextSize, bars.altManaWidthMode, bars.altManaWidth = 39, nil, "player", 321
+Transfer("Power", "class", true, { 2, 3, 4 }, function()
+    return bars.detachedPowerBarOutline == 0 and not db.player.powerBarBorderEnabled
+        and db.player.powerSmoothFill and not db.player.powerChunkedFill
+        and M.ClassPowerPageParts.Page.DetachedTextFontSize() == 23
+end)
+Transfer("Extra health bar", "class", false, { 1, 2 }, function()
+    return bars.classPowerWidth == 275 and bars.classPowerOutline == 4 and bars.playerHPBarWidth == 321
+end)
+Transfer("Extra health bar", "mana", true, { 1, 3 }, function()
+    return bars.playerHPBarWidth == 271 and bars.playerHPBarTextSize == 12 and bars.altManaWidth == 321
+end)
 print("classpower_workspace_layers_smoke: passed " .. flavor)

@@ -27,8 +27,8 @@ local FIELDS = {
 local WIDTH_MODES = { class = "bars.classPowerWidthMode", power = "bars.detachedPowerBarWidthMode",
     hp = "bars.playerHPBarWidthMode", mana = "bars.altManaWidthMode" }
 local LIMITS = {
-    class = { width = { 30, 800 }, height = { 1, 40 }, fontSize = { 6, 32 }, outline = { 0, 8 }, alpha = { 0, 1 } },
-    power = { width = { 20, 800 }, height = { 2, 80 }, fontSize = { 6, 48 }, orb = { 20, 160 }, outline = { 0, 8 } },
+    class = { width = { 30, 800 }, height = { 1, 40 }, fontSize = { 6, 32 }, outline = { 0, 4 }, alpha = { 0, 1 } },
+    power = { width = { 10, 800 }, height = { 2, 800 }, fontSize = { 6, 48 }, orb = { 20, 160 }, outline = { 0, 8 } },
     hp = { width = { 20, 1200 }, height = { 2, 80 }, fontSize = { 6, 48 }, orb = { 20, 160 }, outline = { 0, 8 }, alpha = { 0, 1 } },
     mana = { width = { 20, 1200 }, height = { 2, 30 }, fontSize = { 6, 48 } },
 }
@@ -94,13 +94,75 @@ local function ApplyAll()
     Parts.ApplyDetachedPowerBar()
     Parts.ApplyPlayerHPBar()
 end
--- resolve(kind) may return the width the preview shows for the bar; without one the saved width counts.
+-- Copy the active width. Player-linked Alt Mana has an inset of two units
+-- on either side (AM_Layout). Extra Health can follow another resource.
 local function ResolvedWidth(db, kind, resolve)
+    local mode = Read(db, WIDTH_MODES[kind])
+    local player = tonumber(db.player.width) or 275
+    if kind == "hp" and mode ~= "custom" then
+        if mode == "player" then return player end
+        return ResolvedWidth(db, mode == "power" and "power" or "class", resolve)
+    end
+    if kind == "mana" and mode ~= "custom" then return player - 4 end
     local shown = resolve and resolve(kind)
     if shown then return shown end
+    if kind == "class" and mode ~= "custom" then return player end
+    if kind == "power" and mode and mode ~= "manual" then return player end
     local configured = tonumber(Read(db, FIELDS[kind].width))
-    if configured and configured >= 20 then return configured end
-    return tonumber(db.player.width) or 250
+    if configured and configured >= LIMITS[kind].width[1] then return configured end
+    return kind == "mana" and player - 4 or player
+end
+function Workspace.CanCopy(source, target, key)
+    local from, to = FIELDS[source], FIELDS[target]
+    if not from or not to or source == target then return false end
+    for _, category in ipairs(COPY) do
+        if category.key == key then
+            for _, field in ipairs(category.fields) do
+                if from[field] and to[field] then return true end
+            end
+        end
+    end
+    return false
+end
+-- Defaults used by the resource controls when an old profile lacks the key.
+local DEFAULTS = {
+    class = { height = 4, fontSize = 16, texture = "", background = "", alpha = .3, outline = 1 },
+    power = { height = 6, orb = 54, smooth = false },
+    hp = { height = 6, orb = 54, fontSize = 14, texture = "", background = "", alpha = .35, outline = 1, smooth = false },
+    mana = { height = 4, fontSize = 12 },
+}
+local function ResourceValue(db, source, field, resolve)
+    if field == "width" then return ResolvedWidth(db, source, resolve) end
+    if source == "power" then
+        local parts = M.ClassPowerPageParts
+        if field == "fontSize" then return parts.Page.DetachedTextFontSize() end
+        if field == "outline" then return parts.PlayerPowerOutline() end
+        if field == "smooth" and db.player.powerChunkedFill then return false end
+    end
+    local value = Read(db, FIELDS[source][field])
+    if value ~= nil then return value end
+    if field == "smooth" and (source == "class" or source == "mana") then
+        return db.bars.smoothPowerBar == true
+    end
+    return DEFAULTS[source][field]
+end
+local function StoreResourceValue(db, target, field, value)
+    local parts = M.ClassPowerPageParts
+    local limits = LIMITS[target][field]
+    if limits then value = math.max(limits[1], math.min(limits[2], value)) end
+    if target == "power" then
+        if field == "outline" then return parts.SetPlayerPowerOutline(value, parts.ApplyDetachedPowerBarOutline) end
+        if field == "fontSize" then
+            return parts.SetPlayerTextValue(parts.Page.DetachedTextSlots.SlotFontSizeKey("power"), value, parts.ApplyDetachedPowerText)
+        end
+    end
+    Write(db, FIELDS[target][field], value)
+    if field == "width" then
+        Write(db, WIDTH_MODES[target], target == "power" and "manual" or "custom")
+        if target == "power" then db.player.detachedPowerBarSyncClassPower = false end
+    elseif field == "smooth" and target == "power" then
+        parts.ApplyDetachedPlayerPowerSmoothing()
+    end
 end
 -- Copies the chosen categories from one bar to another; `after` runs once the history step is closed.
 -- Returns false plus the reason when no category is selected or nothing is compatible, for the caller to show.
@@ -110,27 +172,15 @@ function Workspace.CopyResource(source, target, scopes, resolve, after)
     local selected, changed = false, false
     for _, category in ipairs(COPY) do if scopes[category.key] then selected = true end end
     if not selected then return false, "No copy categories selected." end
-    local Page = M.ClassPowerPageParts.Page
     M.RunWithHistory("Copy resource bar settings", "classpower:copy:" .. source, function()
         local db = M.EnsureDB()
         for _, category in ipairs(COPY) do
             if scopes[category.key] then
                 for _, field in ipairs(category.fields) do
                     if from[field] and to[field] then
-                        local value = field == "width" and ResolvedWidth(db, source, resolve) or Read(db, from[field])
-                        if field == "fontSize" and source == "power" then value = Page.DetachedTextFontSize() end
+                        local value = ResourceValue(db, source, field, resolve)
                         if value ~= nil then
-                            local limits = LIMITS[target][field]
-                            if limits then value = math.max(limits[1], math.min(limits[2], value)) end
-                            local path = to[field]
-                            if field == "fontSize" and target == "power" then
-                                path = "player." .. Page.DetachedTextSlots.SlotFontSizeKey("power")
-                            end
-                            Write(db, path, value)
-                            if field == "width" then
-                                Write(db, WIDTH_MODES[target], target == "power" and "manual" or "custom")
-                                if target == "power" then db.player.detachedPowerBarSyncClassPower = false end
-                            end
+                            StoreResourceValue(db, target, field, value)
                             changed = true
                         end
                     end

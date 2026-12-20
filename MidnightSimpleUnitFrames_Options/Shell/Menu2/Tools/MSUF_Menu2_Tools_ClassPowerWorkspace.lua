@@ -67,7 +67,7 @@ local function ShowCopy(ui, button, source)
         end
         state.popup = M.UnitSectionsShared.MakeScopeCopyPopup(button, {
             controlDomain = "classpower", controlPageKey = "classpower", controlPath = "copy",
-            width = 460, height = 260, categories = COPY, scopes = state.scopes, categoryRowsPerColumn = 2,
+            copyTitle = "Class resource", width = 460, categories = COPY, scopes = state.scopes, categoryRowsPerColumn = 2,
             targets = { "class", "power", "hp", "mana" }, targetWidths = { class = 108, power = 90, hp = 104, mana = 104 },
             sourceKey = function() return state.source end,
             sourceLabel = function(key) return M.Tr(LABELS[key]) end,
@@ -78,9 +78,14 @@ local function ShowCopy(ui, button, source)
             end,
             isTargetVisible = function(key, shown) return key ~= shown end,
             onTargetClick = function(key) state.target = key end,
+            isCategoryAvailable = function(key)
+                return Workspace.CanCopy(state.popup.source, state.popup.target, key), M.Tr("No compatible settings to copy.")
+            end,
             runLabel = "Copy selected", runWidth = 128,
-            onRun = function(_, frame)
-                local copied, reason = Workspace.CopyResource(state.source, state.target, state.scopes, Resolve,
+            onRun = function(api, frame)
+                local src, dst = state.source, state.target
+                if api.from then src, dst = api.source, api.target end
+                local copied, reason = Workspace.CopyResource(src, dst, state.scopes, Resolve,
                     function() ui:RefreshSelection() end)
                 if copied then
                     frame:Hide()
