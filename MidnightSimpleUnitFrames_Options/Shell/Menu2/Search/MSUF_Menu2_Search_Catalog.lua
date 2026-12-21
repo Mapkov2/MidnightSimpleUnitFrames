@@ -286,7 +286,30 @@ local function ChoiceText(labels)
     return choiceText[labels]
 end
 
-function SearchProviders.Record(row, info)
+-- Only the current collection owns this lookup. Many Suite controls share
+-- the same page, section and keyword strings. Expand those once, preserving
+-- the exact order, spaces and byte limit of the original translated parts.
+local function ProviderText(parts, expanded)
+    local n = 0
+    for i = 1, #parts do
+        local source = parts[i]
+        local text = expanded[source]
+        if not text then
+            local values = expanded[1]
+            AddSearchText(values, source)
+            text = table.concat(values, " ")
+            for k = #values, 1, -1 do values[k] = nil end
+            expanded[source] = text
+        end
+        if text ~= "" then
+            n = n + 1
+            parts[n] = text
+        end
+    end
+    return table.concat(parts, " ", 1, n)
+end
+
+function SearchProviders.Record(row, info, expanded)
     local label = SearchProviders.Text(row.label)
     if not (label and IsSearchableDisplayText(label)) then return nil end
     local kind = SearchProviders.KINDS[row.kind or "control"] and (row.kind or "control") or nil
@@ -326,9 +349,7 @@ function SearchProviders.Record(row, info)
     SearchProviders.Keywords(parts, row.keywords)
     -- The kind phrase already includes "toggle" for switches.
     AddControlQuestionSearchText(parts, label, kind, nil)
-    local haystack = {}
-    for i = 1, #parts do AddSearchText(haystack, parts[i]) end
-    local haystackText = table.concat(haystack, " ")
+    local haystackText = ProviderText(parts, expanded)
     if #haystackText > SEARCH_CONTROL_HAYSTACK_MAX_LEN then
         haystackText = SearchText.Utf8BytePrefix(haystackText, SEARCH_CONTROL_HAYSTACK_MAX_LEN)
     end
@@ -361,8 +382,8 @@ SearchProviders.QUERY_PHRASE_LIMIT, SearchProviders.QUERY_PHRASE_MIN_LEN, Search
 --- outright, unlike keywords, which only add haystack text. A phrase needs two
 --- words, or CJK text. The same phrase on different settings promotes neither;
 --- the false entry keeps a third repeat ambiguous as well.
-function SearchProviders.QueryPhrases(cache, phrases, settingKey, allowSingleWord)
-    if type(phrases) ~= "table" or not settingKey then return end
+function SearchProviders.QueryPhrases(cache, phrases, settingKey, allowSingleWord, answerRow)
+    if type(phrases) ~= "table" or not (settingKey or answerRow) then return end
     local target
     for i = 1, math.min(#phrases, SearchProviders.QUERY_PHRASE_LIMIT) do
         local phrase = phrases[i]
@@ -377,9 +398,9 @@ function SearchProviders.QueryPhrases(cache, phrases, settingKey, allowSingleWor
             end
             local known = targets[normalized]
             if known == nil then
-                target = target or { settingKey = settingKey }
+                target = target or { settingKey = settingKey, answerRow = answerRow, pageKey = answerRow and answerRow.pageKey }
                 targets[normalized] = target
-            elseif known and known.settingKey ~= settingKey then
+            elseif known and (known.settingKey ~= settingKey or known.answerRow ~= answerRow) then
                 targets[normalized] = false
             end
         end
@@ -445,7 +466,7 @@ function SearchProviders.CompactTarget(cache, normalized)
 end
 
 
-function SearchProviders.AddRow(cache, row, pageInfoByKey)
+function SearchProviders.AddRow(cache, row, pageInfoByKey, expanded)
     if type(row) ~= "table" then return false end
     local pageKey = row.pageKey
     if type(pageKey) ~= "string" or pageKey == "" or pageKey == "search"
@@ -454,11 +475,15 @@ function SearchProviders.AddRow(cache, row, pageInfoByKey)
         return false
     end
     if row.kind ~= "page" then
-        local rec = SearchProviders.Record(row, pageInfoByKey[pageKey] or BuildSearchPageInfoForKey(pageKey))
+        local rec = SearchProviders.Record(row, pageInfoByKey[pageKey] or BuildSearchPageInfoForKey(pageKey), expanded)
         if not rec then return false end
         cache.records[#cache.records + 1] = rec
         cache.pageKeys[pageKey] = true
-        if row.queryPhrases and rec.exactTarget then
+        if rec.faq and rec.answer and row.noOpen == true then
+            -- Help for a native option has an answer but no addon control to open.
+            rec.noOpen = true
+            SearchProviders.QueryPhrases(cache, row.queryPhrases, nil, true, row)
+        elseif row.queryPhrases and rec.exactTarget then
             SearchProviders.QueryPhrases(cache, row.queryPhrases, rec.exactTarget.settingKey)
         end
         -- Explicit feature aliases share the bounded, collision-checked dictionary.
@@ -503,7 +528,7 @@ function SearchProviders.Collect(pageInfoByKey, job, deadline)
     if cache then return cache end
     local walk = job and job.collect
     if not walk then
-        walk = { cache = { pages = {}, records = {}, pageKeys = {}, rows = 0, skipped = 0 }, names = {}, n = 1 }
+        walk = { cache = { pages = {}, records = {}, pageKeys = {}, rows = 0, skipped = 0 }, names = {}, n = 1, expanded = { {} } }
         walk.serial = SEARCH_STATE.dirtySerial
         walk.due = function() return SearchIndexBuild.Due(walk.deadline) end
         for name in pairs(SEARCH_STATE.providers) do walk.names[#walk.names + 1] = name end
@@ -539,7 +564,7 @@ function SearchProviders.Collect(pageInfoByKey, job, deadline)
             if deadline and SearchIndexBuild.Due(deadline) then return nil end
         end
         while walk.i <= walk.last do
-            if SearchProviders.AddRow(cache, walk.rows[walk.i], pageInfoByKey) then
+            if SearchProviders.AddRow(cache, walk.rows[walk.i], pageInfoByKey, walk.expanded) then
                 cache.rows = cache.rows + 1
             else
                 cache.skipped = cache.skipped + 1
