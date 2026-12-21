@@ -292,10 +292,10 @@ function MiscSection.MenuBehavior(s, menuBehavior)
     HelpText(ctx, menuBehavior, "menu2.opt_misc.menuBehavior.menuSnapHelp",
         "Drag the MSUF menu to a screen side for a half-screen layout, to a corner for a quarter layout, or to the top edge for a maximized layout.",
         30, -72, menuBehaviorW - 70)
-    local advToggle = BindMiscToggle(menuBehavior, "Hide Advanced menu section", "hideAdvancedMenu", true,
+    local advToggle = BindMiscToggle(menuBehavior, "Hide the motion preview in Edit Mode", "hideAdvancedMenu", true,
         "MSUF2_ADVANCED_MENU_VISIBILITY", 14, -118, 280, MENU_WRITE_OPTS,
         function() M.RefreshAdvancedNavVisibility() end)
-    M.AddTooltip(advToggle, "Hide Advanced menu section",
+    M.AddTooltip(advToggle, "Hide the motion preview in Edit Mode",
         "Hides extra advanced buttons such as the Motion preview toggle in Edit Mode.", { hook = true })
     -- Defaults_Shell turns navigation icons on; an unset key reads the same.
     BindMiscToggle(menuBehavior, "Show navigation icons", "showNavigationIcons", true, "MSUF2_NAV_ICONS", 14, -148, 280, MENU_WRITE_OPTS,

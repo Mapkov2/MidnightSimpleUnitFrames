@@ -626,5 +626,5 @@ local function BuildFonts(ctx)
     Section("fonts_name_shortening", "Name Shortening", namesHeight, BuildNames)
     ctx:SetContentHeight(math.abs(b.y) + 42)
 end
-M.RegisterPage("opt_fonts", { title = "MSUF Fonts", build = BuildFonts, version = 6, variantKey = FontLayoutVariant,
+M.RegisterPage("opt_fonts", { title = "Global Font", build = BuildFonts, version = 6, variantKey = FontLayoutVariant,
     viewStateKeys = { ["general._fontScopeKey"] = true } })

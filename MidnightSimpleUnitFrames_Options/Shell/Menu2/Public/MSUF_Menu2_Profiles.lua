@@ -187,6 +187,7 @@ local function GetSpecMeta()
 end
 M.GetProfileSpecializations = GetSpecMeta
 local function RefreshAfterProfileChange(ctx)
+    M.GetGeneralDB()._fontScopeKey = nil
     if M.frame and M.frame.RefreshStatus then M.frame:RefreshStatus() end
     if M.RequestRefresh then M.RequestRefresh(ctx, "profiles-change") elseif M.Refresh then M.Refresh(ctx) end
 end

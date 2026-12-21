@@ -511,9 +511,9 @@ end
 -- the shared background color's alpha, which the Colors page keeps editing).
 local RESOURCE_OPACITY = {
     powerBarAlpha = { reason = "MSUF2_ALPHA_POWER", title = "Bar opacity", label = "Bar opacity (%s)",
-        note = "Same value as Foreground under Opacity > Resource Bar on this frame's page. The color itself is shared by every frame." },
+        note = "Same value as Foreground under Power bar > Opacity on this frame's page. The color itself is shared by every frame." },
     powerBarBgAlpha = { reason = "MSUF2_ALPHA_POWER_BG", title = "Background opacity", label = "Background opacity (%s)",
-        note = "Same value as Background under Opacity > Resource Bar on this frame's page. It multiplies with the opacity of the shared background color." },
+        note = "Same value as Background under Power bar > Opacity on this frame's page. It multiplies with the opacity of the shared background color." },
 }
 local RESOURCE_ALPHA_APPLY = { power = true, preview = true }
 local function WithUnitResourceOpacity(target, context, alphaKey)

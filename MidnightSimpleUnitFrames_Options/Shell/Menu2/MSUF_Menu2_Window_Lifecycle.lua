@@ -275,6 +275,8 @@ local function BuildWindow()
     if M.frame then return M.frame end
     -- Before the shell reads its size: the screen-safe bounds follow the scale.
     SeedMenuScaleForScreen()
+    -- Global Font opens on All frames: a preset or import carries its author's last tab.
+    M.GetGeneralDB()._fontScopeKey = nil
     T.ApplyMenuAccent()
     local state = BuildWindowShell()
     InstallWindowInteractions(state)

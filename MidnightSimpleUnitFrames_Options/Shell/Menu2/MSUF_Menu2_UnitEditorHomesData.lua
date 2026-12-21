@@ -45,7 +45,7 @@ Data.homes = {
         tabs = {
             { label = "Resource", parts = { "Class resource" },
                 sections = { "+Size and place", "~Look", "Shape and texture", "Colors", "Text", "~When it shows", "Hide when", "Druid forms",
-                    "~Class", "Class extras", "Combo points", "Ignore Pain (Warrior)", "Arcane Surge (Mage)", "Ignore Pain & Arcane bar", "Example" },
+                    "~Class", "Class extras", "Combo points", "Ignore Pain (Warrior)", "Arcane Surge (Mage)", "Ignore Pain and Arcane bar", "Example" },
             },
             { label = "Alt mana", parts = { "Alt mana bar" },
                 sections = { "+Alt mana bar", "+Size and place", "Text", "Hide when" },
@@ -246,7 +246,8 @@ rules["Cast target text"] = {
         .. "detail.msuf2_castbar_target_name_size show_target_name",
 }
 rules["Castbar"] = {
-    ["Castbar/Bar"] = "opt.castbar.global.behavior.castbar.oposite.direction.target unit.castbar.enabled unit.castbar.provider",
+    ["Castbar/Bar"] = "opt.castbar.global.behavior.castbar.oposite.direction.target unit.castbar.enabled unit.castbar.provider "
+        .. "unit.castbar.use_msuf",
     ["Castbar/Castbar glow"] = "unit.castbar.detail.msuf2_castbar_glow_mode",
     ["Castbar/Interrupt"] = "opt.castbar.global.interrupt.ready.kick.ready.show.arena opt.castbar.global.interrupt.ready.kick.ready.show.boss "
         .. "opt.castbar.global.interrupt.ready.kick.ready.show.focus opt.castbar.global.interrupt.ready.kick.ready.show.target "
@@ -281,7 +282,9 @@ rules["Class resource"] = {
         .. "opt.colors.advanced.class.power.resource.slots.slot.6 opt.colors.advanced.class.power.resource.slots.slot.7 "
         .. "opt.colors.advanced.class.power.resource.slots.slot.8 opt.colors.advanced.class.power.resource.slots.slot.9",
     ["Class resource/Class extras"] = "classpower.advanced.@behavior.ebon behavior.ele behavior.ironfur behavior.ironfur.hashes behavior.prediction "
-        .. "behavior.rune behavior.sweeping resource.extras.mana.upcoming.cost",
+        .. "behavior.rune behavior.sweeping resource.extras.mana.gain.pulse resource.extras.mana.regen.pause "
+        .. "resource.extras.mana.regen.spark.alpha resource.extras.mana.regen.spark.width resource.extras.mana.regen.style "
+        .. "resource.extras.mana.upcoming.cost",
     ["Class resource/Shape and texture"] = "classpower.advanced.behavior.reverse classpower.advanced.behavior.smooth "
         .. "classpower.advanced.layout.shape classpower.advanced.layout.shape.alignment classpower.advanced.style.pips.gap "
         .. "classpower.advanced.style.pips.outline classpower.advanced.style.pips.separator classpower.advanced.style.resources.bg.tex "
@@ -296,7 +299,7 @@ rules["Class resource"] = {
         .. "colors.advanced.resource.extras.arcane.window.color colors.advanced.resource.extras.arcane.window.soul.color "
         .. "colors.advanced.resource.extras.arcane.window.warn.color",
     ["Class resource/Example"] = "classpower.advanced.resource.extras.preview.@effect state",
-    ["Class resource/Ignore Pain & Arcane bar"] = "classpower.advanced.resource.extras.resource.extra.@height offset.x offset.y width",
+    ["Class resource/Ignore Pain and Arcane bar"] = "classpower.advanced.resource.extras.resource.extra.@height offset.x offset.y width",
     ["Class resource/Hide when"] = "classpower.advanced.@resource.extras.visibility.independent resource.extras.visibility.out.of.combat "
         .. "visibility.independent visibility.out.of.combat visibility.sync.player.power.ooc visibility.when.empty visibility.when.full",
     ["Class resource/Colors"] = "classpower.advanced.style.opacity.bg classpower.advanced.style.opacity.empty "
@@ -308,7 +311,8 @@ rules["Class resource"] = {
 rules["Custom container 1"] = {
     ["Buffs/Spells"] = "aura_lists.card auras.custom-container.custom1.whitelist.add auras.custom-container.reminder.enchant-duration "
         .. "auras.custom-container.reminder.enchant-main-hand auras.custom-container.reminder.enchant-off-hand",
-    ["Buffs/Icon look"] = "auras.custom-container.appearance.animate-new-icons auras.custom-container.appearance.icon-zoom "
+    ["Buffs/Icon look"] = "auras.custom-container.appearance.animate-new-icons auras.custom-container.appearance.dispel-type-border "
+        .. "auras.custom-container.appearance.icon-zoom "
         .. "auras.custom-container.appearance.opacity auras.custom-container.appearance.style-padding auras.custom-container.appearance.tooltip "
         .. "auras.custom-container.effect.color auras.custom-container.effect.opacity auras.custom-container.effect.priority "
         .. "auras.custom-container.effect.thickness auras.custom-container.layout.iconheightpercent auras.custom-container.reminder.color "
@@ -320,20 +324,21 @@ rules["Custom container 1"] = {
     ["Buffs/Duration bar"] = "auras.custom-container.appearance.@duration-bar duration-direction duration-display duration-position "
         .. "durationbarheight",
     ["Buffs/Stack count"] = "auras.custom-container.appearance.@stack-anchor stack-count stacksize stackx stacky",
-    ["Buffs/Order"] = "auras.custom-container.custom1.ordering.@buff-sort-method sort-direction",
+    ["Buffs/Order"] = "auras.custom-container.custom1.ordering.@buff-sort-method debuff-sort-method sort-direction",
     ["Buffs/Set up"] = "auras.custom-container.@custom1.setup.reset reminder.click-cast reminder.desaturate reminder.enabled reminder.only-castable "
         .. "reminder.opacity setup.aura-type setup.enabled setup.name",
     ["Buffs/Rows and place"] = "auras.custom-container.@effect.layer layout.anchor layout.growth layout.layer layout.max layout.perrow layout.size "
         .. "layout.spacing",
     ["Buffs/Glow effect"] = "auras.custom-container.effect.type",
-    ["Buffs/Show only"] = "auras.custom-container.filters.@bigdefensive cancelable dispellableany enabled externaldefensive includedispellable "
+    ["Buffs/Show only"] = "auras.custom-container.filters.@bigdefensive cancelable crowdcontrol dispellableany enabled externaldefensive includedispellable "
         .. "includenameplateonly notcancelable onlyimportant onlymine raid raidincombat",
     ["Buffs/Never show"] = "auras.custom-container.filters.@hide-permanent max-duration",
 }
 rules["Custom container 2"] = {
     ["Buffs/Spells"] = "aura_lists.card auras.custom-container.custom2.whitelist.add auras.custom-container.reminder.enchant-duration "
         .. "auras.custom-container.reminder.enchant-main-hand auras.custom-container.reminder.enchant-off-hand",
-    ["Buffs/Icon look"] = "auras.custom-container.appearance.animate-new-icons auras.custom-container.appearance.icon-zoom "
+    ["Buffs/Icon look"] = "auras.custom-container.appearance.animate-new-icons auras.custom-container.appearance.dispel-type-border "
+        .. "auras.custom-container.appearance.icon-zoom "
         .. "auras.custom-container.appearance.opacity auras.custom-container.appearance.style-padding auras.custom-container.appearance.tooltip "
         .. "auras.custom-container.effect.color auras.custom-container.effect.opacity auras.custom-container.effect.priority "
         .. "auras.custom-container.effect.thickness auras.custom-container.layout.iconheightpercent auras.custom-container.reminder.color "
@@ -345,20 +350,21 @@ rules["Custom container 2"] = {
     ["Buffs/Duration bar"] = "auras.custom-container.appearance.@duration-bar duration-direction duration-display duration-position "
         .. "durationbarheight",
     ["Buffs/Stack count"] = "auras.custom-container.appearance.@stack-anchor stack-count stacksize stackx stacky",
-    ["Buffs/Order"] = "auras.custom-container.custom2.ordering.@buff-sort-method sort-direction",
+    ["Buffs/Order"] = "auras.custom-container.custom2.ordering.@buff-sort-method debuff-sort-method sort-direction",
     ["Buffs/Set up"] = "auras.custom-container.@custom2.setup.reset reminder.click-cast reminder.desaturate reminder.enabled reminder.only-castable "
         .. "reminder.opacity setup.aura-type setup.enabled setup.name",
     ["Buffs/Rows and place"] = "auras.custom-container.@effect.layer layout.anchor layout.growth layout.layer layout.max layout.perrow layout.size "
         .. "layout.spacing",
     ["Buffs/Glow effect"] = "auras.custom-container.effect.type",
-    ["Buffs/Show only"] = "auras.custom-container.filters.@bigdefensive cancelable dispellableany enabled externaldefensive includedispellable "
+    ["Buffs/Show only"] = "auras.custom-container.filters.@bigdefensive cancelable crowdcontrol dispellableany enabled externaldefensive includedispellable "
         .. "includenameplateonly notcancelable onlyimportant onlymine raid raidincombat",
     ["Buffs/Never show"] = "auras.custom-container.filters.@hide-permanent max-duration",
 }
 rules["Custom container 3"] = {
     ["Buffs/Spells"] = "aura_lists.card auras.custom-container.custom3.whitelist.add auras.custom-container.reminder.enchant-duration "
         .. "auras.custom-container.reminder.enchant-main-hand auras.custom-container.reminder.enchant-off-hand",
-    ["Buffs/Icon look"] = "auras.custom-container.appearance.animate-new-icons auras.custom-container.appearance.icon-zoom "
+    ["Buffs/Icon look"] = "auras.custom-container.appearance.animate-new-icons auras.custom-container.appearance.dispel-type-border "
+        .. "auras.custom-container.appearance.icon-zoom "
         .. "auras.custom-container.appearance.opacity auras.custom-container.appearance.style-padding auras.custom-container.appearance.tooltip "
         .. "auras.custom-container.effect.color auras.custom-container.effect.opacity auras.custom-container.effect.priority "
         .. "auras.custom-container.effect.thickness auras.custom-container.layout.iconheightpercent auras.custom-container.reminder.color "
@@ -370,13 +376,13 @@ rules["Custom container 3"] = {
     ["Buffs/Duration bar"] = "auras.custom-container.appearance.@duration-bar duration-direction duration-display duration-position "
         .. "durationbarheight",
     ["Buffs/Stack count"] = "auras.custom-container.appearance.@stack-anchor stack-count stacksize stackx stacky",
-    ["Buffs/Order"] = "auras.custom-container.custom3.ordering.@buff-sort-method sort-direction",
+    ["Buffs/Order"] = "auras.custom-container.custom3.ordering.@buff-sort-method debuff-sort-method sort-direction",
     ["Buffs/Set up"] = "auras.custom-container.@custom3.setup.reset reminder.click-cast reminder.desaturate reminder.enabled reminder.only-castable "
         .. "reminder.opacity setup.aura-type setup.enabled setup.name",
     ["Buffs/Rows and place"] = "auras.custom-container.@effect.layer layout.anchor layout.growth layout.layer layout.max layout.perrow layout.size "
         .. "layout.spacing",
     ["Buffs/Glow effect"] = "auras.custom-container.effect.type",
-    ["Buffs/Show only"] = "auras.custom-container.filters.@bigdefensive cancelable dispellableany enabled externaldefensive includedispellable "
+    ["Buffs/Show only"] = "auras.custom-container.filters.@bigdefensive cancelable crowdcontrol dispellableany enabled externaldefensive includedispellable "
         .. "includenameplateonly notcancelable onlyimportant onlymine raid raidincombat",
     ["Buffs/Never show"] = "auras.custom-container.filters.@hide-permanent max-duration",
 }
@@ -653,6 +659,10 @@ rules["status:statusThreat"] = {
 }
 rules["status:statusPetHappiness"] = {
     ["Status icons/statusPetHappiness"] = "unit.status.@placement.msuf2_status_layer selected.anchor selected.enabled selected.reset selected.size",
+}
+rules["status:statusPetXP"] = {
+    ["Status icons/statusPetXP"] = "unit.status.@placement.msuf2_pet_xp_width placement.msuf2_status_layer selected.anchor selected.enabled "
+        .. "selected.reset selected.size",
 }
 rules["GCD bar"] = {
     ["Castbar/GCD bar"] = "opt.castbar.global.gcd.@show.gcdbar gcd.bar.detached gcd.bar.idle gcd.bar.combat.only gcd.bar.x gcd.bar.y",

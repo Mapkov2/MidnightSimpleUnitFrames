@@ -210,17 +210,18 @@ function Build.Font(ctx, b)
     end
     refreshNameCustomColor()
     M.TrackRefresh(ctx, refreshNameCustomColor)
-    local sharedNote = W.Text(font, "Shared defaults for all frames. Per-frame and group overrides live in Fonts > Text Colors.",
+    local sharedNote = W.Text(font, "Shared defaults for all frames. Per-frame and group overrides live in Global Font > Text Colors.",
         12, -212, fontW - 28, T.colors.muted)
     sharedNote:SetJustifyH("LEFT")
-    local openFonts = T.Button(font, "Fonts > Text Colors", 190, T.controlHeights.button)
+    local openFonts = T.Button(font, "Global Font > Text Colors", 190, T.controlHeights.button)
     openFonts:SetPoint("TOPLEFT", font, "TOPLEFT", 12, -248)
+    T.FitButtonWidth(openFonts, 190, fontW - 28)
     if T.CenterButtonLabel then T.CenterButtonLabel(openFonts) end
     if M.AddTooltip then
-        M.AddTooltip(openFonts, "Fonts > Text Colors", "Open the Fonts page at its Text Colors section.", { hook = true })
+        M.AddTooltip(openFonts, "Global Font > Text Colors", "Open Global Font at its Text Colors section.", { hook = true })
     end
     openFonts:SetScript("OnClick", OpenFontsTextColors)
-    RegisterControl(openFonts, Meta("font.open_text_colors", "navigation", { navigationKey = "opt_fonts" }), "Fonts > Text Colors", "button")
+    RegisterControl(openFonts, Meta("font.open_text_colors", "navigation", { navigationKey = "opt_fonts" }), "Global Font > Text Colors", "button")
     Owned(openFonts, "fontColors")
 end
 -- Canonical surface for the per-indicator status text colors. Unit > Status

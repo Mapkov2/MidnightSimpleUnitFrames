@@ -261,10 +261,10 @@ Class resource	classpower.advanced.layout.height	classPowerHeight	Class resource
 Class resource	classpower.advanced.layout.x	classPowerOffsetX	Class resource	Resource	Size and place	1 10 18 27 35
 Class resource	classpower.advanced.layout.y	classPowerOffsetY	Class resource	Resource	Size and place	1 10 18 27 35
 Class resource	classpower.advanced.style.pips.gap	classPowerGap	Class resource	Resource	Shape and texture	1 10 18 27 35
-Class resource	classpower.advanced.resource.extras.resource.extra.offset.x	resourceExtraOffsetX	Class resource	Resource	Ignore Pain & Arcane bar	1
-Class resource	classpower.advanced.resource.extras.resource.extra.offset.y	resourceExtraOffsetY	Class resource	Resource	Ignore Pain & Arcane bar	1
-Class resource	classpower.advanced.resource.extras.resource.extra.height	resourceExtraHeight	Class resource	Resource	Ignore Pain & Arcane bar	1
-Class resource	classpower.advanced.resource.extras.resource.extra.width	resourceExtraWidth	Class resource	Resource	Ignore Pain & Arcane bar	1
+Class resource	classpower.advanced.resource.extras.resource.extra.offset.x	resourceExtraOffsetX	Class resource	Resource	Ignore Pain and Arcane bar	1
+Class resource	classpower.advanced.resource.extras.resource.extra.offset.y	resourceExtraOffsetY	Class resource	Resource	Ignore Pain and Arcane bar	1
+Class resource	classpower.advanced.resource.extras.resource.extra.height	resourceExtraHeight	Class resource	Resource	Ignore Pain and Arcane bar	1
+Class resource	classpower.advanced.resource.extras.resource.extra.width	resourceExtraWidth	Class resource	Resource	Ignore Pain and Arcane bar	1
 Class resource	classpower.advanced.style.pips.separator	classPowerTickWidth	Class resource	Resource	Shape and texture	1 10 18 27 35
 Class resource	classpower.advanced.style.text.text.x	classPowerTextOffsetX	Class resource	Resource	Text	1 10 18 27 35
 Class resource	classpower.advanced.style.text.text.y	classPowerTextOffsetY	Class resource	Resource	Text	1 10 18 27 35

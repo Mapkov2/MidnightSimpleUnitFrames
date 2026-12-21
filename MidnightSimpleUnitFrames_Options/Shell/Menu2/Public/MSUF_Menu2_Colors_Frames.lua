@@ -141,7 +141,7 @@ function Build.Background(ctx, b)
     previewState.surface = M.PreviewHelpers.NewRuntimeUnitSurface(previewTrack, "player", { hp = .62 })
 
     local opacityWarning = LabelAt(background,
-        "Background opacity is set to 0%.\nColor changes are invisible. Raise the opacity under More options in the tint color picker.",
+        "Background opacity is set to 0%.\nColor changes are invisible. Raise the opacity in the tint color picker.",
         12, -222, previewWidth, "GameFontHighlightSmall", T.colors.warning)
     opacityWarning:SetHeight(42)
     local backgroundEntry = background._msuf2CollapsibleEntry

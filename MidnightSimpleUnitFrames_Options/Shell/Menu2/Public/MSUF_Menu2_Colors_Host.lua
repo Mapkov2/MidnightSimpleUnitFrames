@@ -335,7 +335,7 @@ local function BuildColors(ctx)
     b:RelayoutCollapsibles()
     ctx:SetContentHeight(math.abs(b.y) + 42)
 end
-M.RegisterPage("opt_colors", { title = "MSUF Colors", build = BuildColors, version = 25, variantKey = function()
+M.RegisterPage("opt_colors", { title = "Colors", build = BuildColors, version = 25, variantKey = function()
     if MSUF.SuiteLink.HasColorsCategory() then return "suite" end
 end })
 -- The page helpers the Resources sections (Public/MSUF_Menu2_Colors_Resources.lua) pick from M.ColorsPage.
