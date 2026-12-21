@@ -222,6 +222,19 @@ function Stage.ResolveInputs(st)
     sample.absorb = data.absorb and data.absorb > 0
         and data.absorb / (data.hpMax or MSUF.UF.UnitScene.HEALTH_MAX)
         or MSUF.UF.UnitScene.SAMPLES[key].absorb or 0
+    local example = box.previewExample
+    if example == "name" then
+        sample.name = MenuState.Tr("High Commander of the Dawnwatch")
+    elseif example == "boss" or example == "low" then
+        sample.hpMax = 1280000000
+        sample.hp = example == "boss" and 1 or 0.06
+        sample.hpCur = nil
+        sample.absorb, sample.healAbsorb, sample.incoming = 0, 0, 0
+    elseif example == "heal" or example == "shield" then
+        sample.hp, sample.hpCur, sample.incoming = 0.52, nil, 0
+        sample.absorb = example == "shield" and 0.48 or 0
+        sample.healAbsorb = example == "heal" and 0.44 or 0
+    end
     sample.powerType = data.powerType or MSUF.UFPreview.Model.POWER_TYPES[data.powerToken]
     if key == "target" and Deps.LiveUnitData then
         local inline = Deps.LiveUnitData("targettarget")
@@ -245,7 +258,7 @@ function Stage.ResolveInputs(st)
     root:SetClock(box._animationEnabled == true and box._animationElapsed or nil, true)
     scene.choiceProfile = draft
     scene.editorSample = box._msuf2SmartEditor
-    scene.auraSampleCount = box._msuf2AuraSamples and AURA_SAMPLE_LIMIT or AURA_SAMPLE_QUICK
+    scene.auraSampleCount = (box._msuf2AuraSamples or example == "auras") and AURA_SAMPLE_LIMIT or AURA_SAMPLE_QUICK
     scene.level = (box.canvas:GetFrameLevel() or 0) + 6
     scene:Frame():SetFrameLevel(scene.level)
     -- A class-anchored detached bar hangs on this stand-in (Power ResolveDetachedAnchor), placed by RenderClassPower.

@@ -271,6 +271,60 @@ local function Parts(scope)
 end
 
 local SyncAuraSamples
+-- A scene choice belongs to the canvas. No profile writes, history entries or live unit mutations.
+local function SamplePicker(box, ui)
+    local anchor = box.animateCombatButton
+    if not anchor then return end
+    local scenes = {
+        { value = "normal", text = "Normal" }, { value = "name", text = "Long name" },
+        { value = "boss", text = "Boss HP" }, { value = "low", text = "Low HP" },
+        { value = "shield", text = "Absorb" }, { value = "heal", text = "Heal absorb" },
+        { value = "auras", text = "Full auras" }, { value = "cast", text = "Long cast" },
+    }
+    local theme = M.Theme
+    local button = theme.Button(box.canvas, "Sample", 108, anchor:GetHeight(), { history = false, noSearch = true })
+    box.samplePicker = button
+    button:SetPoint("RIGHT", anchor, "LEFT", -6, 0)
+    button:SetFrameLevel(anchor:GetFrameLevel())
+    button._msuf2DropdownPreferredWidth = 210
+    local items
+    local function Pick(value)
+        if M.IsConfigCombatLocked() or not button:IsVisible() then return end
+        for _, item in ipairs(items) do
+            if item.value == value then
+                if value ~= "normal" and box._animationEnabled then box.StopSampleAnimation() end
+                box.previewExample = value ~= "normal" and value or nil
+                theme.SetTranslatedText(button._msuf2Label, M.Tr(box.previewExample and item.text or "Sample"))
+                button:SetActive(box.previewExample ~= nil)
+                box:RequestRefresh("MSUF2_UNIT_EDITOR")
+                return
+            end
+        end
+    end
+    button:SetScript("OnClick", function()
+        if M.IsConfigCombatLocked() then return end
+        local scope = ui.scope
+        items = {}
+        for _, item in ipairs(scenes) do
+            if (item.value ~= "cast" or M.UnitPage.CASTBAR_FIELDS[scope])
+                and (item.value ~= "auras" or M.UnitPage.AURA_COPY_UNITS[scope]) then items[#items + 1] = item end
+        end
+        M.Widgets.OpenDropdown(button, items, box.previewExample or "normal", function(value)
+            if ui.scope == scope then Pick(value) end
+        end)
+    end)
+    button:HookScript("OnHide", function()
+        if M.Widgets.IsDropdownOpen(button) then M.Widgets.CloseDropdown() end
+    end)
+    function box.ClearExample()
+        if M.Widgets.IsDropdownOpen(button) then M.Widgets.CloseDropdown() end
+        if not box.previewExample then return end
+        box.previewExample = nil
+        theme.SetTranslatedText(button._msuf2Label, M.Tr("Sample"))
+        button:SetActive(false)
+    end
+end
+
 local function BuildUnit(parent, ui)
     local panel = { _msufLastApplyKey = ui.scope, _msufAPI = {} }
     function panel._msufGetCurrentKey() return ui.scope end
@@ -283,6 +337,7 @@ local function BuildUnit(parent, ui)
     box:SetAllPoints(parent)
     box:SetClipsChildren(true)
     M.PreviewSelectionBar.ShowFrameOnly(box, box.canvas, ui)
+    SamplePicker(box, ui)
     -- W/H stand on the bar from the first paint and go live when the Whole frame part is picked (PickPart).
     M.PreviewSelectionBar.SetFrameSize(box, false)
     panel.unitPreviewBox = box
@@ -532,6 +587,7 @@ function adapter.FocusSetting(ui, part, setting)
     end
 end
 function adapter.OnScope(_, ui)
+    if ui and ui.unitBox and ui.unitBox.ClearExample then ui.unitBox.ClearExample() end
     if M.UnitSectionsShared and M.UnitSectionsShared.StopHealthChangeDemo then M.UnitSectionsShared.StopHealthChangeDemo() end
     if ui and ui.scope ~= "all frames" then M.GlobalPage.CloseEditorCastbarPreview(ui) end
     if ui and ui.unitBox then ui.unitBox._msuf2SelectionBar.inspectedStatus = nil end
@@ -799,7 +855,7 @@ end
 
 local function ResetAllFrameOverrides(ui)
     if M.BlockCombatAction() or not HasAnyFrameOverrides() then return end
-    M.ShowPrompt("MSUF2_RESET_ALL_FRAME_OVERRIDES", {
+    M.ConfirmEditorReset("MSUF2_RESET_ALL_FRAME_OVERRIDES", {
         text = M.Tr("Reset the own bar and text values of all unit frames and group frames to All frames?"),
         onAccept = function()
             M.RunWithHistory(M.Tr("Reset bars and fonts"), "framedefaults:reset-all-overrides", function()

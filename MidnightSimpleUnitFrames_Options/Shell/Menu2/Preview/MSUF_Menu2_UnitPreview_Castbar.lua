@@ -411,7 +411,8 @@ function Castbar.ComposeScene(st)
     local channel = key == "player" and g.castbarShowChannelTicks == true
     sample.class = st.data and st.data.class or "MAGE"
     sample.kind = channel and "CHANNEL" or "CAST"
-    sample.name = st.TR(channel and "Channel" or CAST_SAMPLE_NAMES[key] or "Arcane Surge")
+    sample.name = st.TR(box.previewExample == "cast" and "Cataclysmic Arcane Detonation"
+        or channel and "Channel" or CAST_SAMPLE_NAMES[key] or "Arcane Surge")
     sample.icon = 136235
     sample.duration = animState and tonumber(animState.castDuration) or CAST_DURATION
     sample.progress = animState and tonumber(animState.castPct) or CAST_PROGRESS

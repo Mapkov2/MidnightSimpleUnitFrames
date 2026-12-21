@@ -303,6 +303,7 @@ local StartPreviewAnimationDriver, StopPreviewAnimationDriver, KillPreviewAnimat
     PreviewHelpers.CreateAnimationStarter(PreviewAnimationInCombat, RefreshPreviewAnimationFrame,
         RefreshPreviewAnimationButton, ClearPreviewAnimationState, PreviewAnimationCombatHint, FinishPreviewAnimationToggle, true)
 local function TogglePreviewAnimation(box)
+    if box.ClearExample then box.ClearExample() end
     SetPreviewAnimationEnabled(box, not PreviewAnimationActive(box), "UNIT_PREVIEW_COMBAT_ANIMATE")
 end
 local function CreatePreviewAnimationButton(box)
@@ -329,6 +330,9 @@ local function CreatePreviewAnimationButton(box)
             "Animates health, power, absorbs, cast progress, aura timers, and the target-DoT Pandemic " ..
                 "window. Matching Edit Mode aura dummies use the same clock. Pauses during combat.",
             { hook = true })
+    end
+    function box.StopSampleAnimation()
+        SetPreviewAnimationEnabled(box, false, "UNIT_PREVIEW_COMBAT_ANIMATE")
     end
     box.animateCombatButton = btn
     box.RefreshAnimationButton = RefreshPreviewAnimationButton

@@ -746,6 +746,23 @@ local function AddDetails(box, rows, x, y, press)
     end
 end
 
+-- Preserve click and level priority inside each family. Detail rows such as
+-- the fill texture belong beside their parent even when collected last.
+local function GroupCastChoices(rows)
+    local related, others = {}, {}
+    for _, row in ipairs(rows) do
+        local handle = row.handle or row.value
+        local key = handle._key or handle.part
+        local cast = type(key) == "string" and key:lower():find("^castbar")
+        local list = cast and related or others
+        list[#list + 1] = row
+    end
+    if #related < 2 or not others[1] or related[1] ~= rows[1] then return rows end
+    related[#related + 1] = { header = true, text = M.Tr("Other elements") }
+    for _, row in ipairs(others) do related[#related + 1] = row end
+    return related
+end
+
 local function OpenChoice(box, row, scope, open)
     local handle = row.handle or row.value
     if M.IsConfigCombatLocked() or scope ~= PickScope(box) or not EnabledTarget(handle) then return false end
@@ -784,6 +801,7 @@ function H.PickPreviewOverlap(box, clicked, handles, label, open, capture)
     box._msuf2PickedDrag = nil
     local scope = PickScope(box)
     if direct then return OpenChoice(box, direct, scope, open) end
+    rows = GroupCastChoices(rows)
     local owner = PickAnchor(box, box.host or box, x, y)
     local hover
     owner._msuf2DropdownFocus = function(row)
