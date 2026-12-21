@@ -179,16 +179,22 @@ function Providers.Restore(snapshot, reason, source, restoreAll, plan)
 end
 -- Capture the live state, not the cursor already staged by Undo/Redo. Each step
 -- is its own turn, so a raise cannot skip the rollback or leak the restore flag.
-function Providers.Transaction(snapshot, reason, source, capture, restore)
+function Providers.Transaction(snapshot, reason, source, capture, restore, elements)
     MSUF.RunEach(TURN, Turn, capture)
     local ok, before = turnOK, turnResult
     turnOK = false
     if not ok or type(before) ~= "table" then return false, "history_snapshot_failed" end
-    MSUF.RunEach(TURN, Turn, restore, snapshot, reason, source)
+    if elements then
+        local live = before.externalEditMode and before.externalEditMode.elements
+        for key in pairs(elements) do
+            if not live or not live[key] then return false, "history_snapshot_failed" end
+        end
+    end
+    MSUF.RunEach(TURN, Turn, restore, snapshot, reason, source, false, elements)
     local applied, result = turnOK, turnResult
     turnOK = false
     if applied and result ~= false then return true end
-    MSUF.RunEach(TURN, Turn, restore, before, reason, source, true)
+    MSUF.RunEach(TURN, Turn, restore, before, reason, source, true, elements)
     local why = turnOK and turnResult ~= false and "history_restore_failed" or "history_rollback_failed"
     turnOK = false
     local message = why == "history_restore_failed" and "The settings could not be restored; the history entry was kept."

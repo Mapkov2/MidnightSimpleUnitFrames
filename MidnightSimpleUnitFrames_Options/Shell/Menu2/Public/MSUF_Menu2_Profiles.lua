@@ -922,8 +922,10 @@ local function BuildCreateRow(state)
         local name = TypedName()
         if not name then return end
         local copied = MSUF.Require("MSUF_CopyProfile", FILE)(ActiveProfileName(), name)
-        if copied then MSUF.Require("MSUF_SwitchProfile", FILE)(name) end
-        ClearProfileHistory()
+        if copied then
+            MSUF.Require("MSUF_SwitchProfile", FILE)(name)
+            ClearProfileHistory()
+        end
         M.profileCreateCopyName = ""
         nameInput:SetText("")
         RefreshAfterProfileChange(ctx)

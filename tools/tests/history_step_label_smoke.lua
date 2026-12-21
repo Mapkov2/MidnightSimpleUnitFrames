@@ -197,8 +197,7 @@ w:RunTimers()
 Check(not strip.redo:IsEnabled(), "Redo stays on with nothing to redo")
 if strip.redo:IsEnabled() or strip.redo:GetMotionScriptsWhileDisabled() then World.FireScript(strip.redo, "OnLeave") end
 Check(not tooltip:IsShown(), "the Redo tooltip stays up after the mouse left the disabled button")
--- A change of an earlier session (the menu closed and opened again): Undo of it is a change of this session, Redo takes it
--- back, and the strip does not claim only Undo all can.
+-- Reopening the menu preserves both stacks and the session count until reload.
 local function Reopen()
     M.frame:Hide()
     w:RunTimers()
@@ -214,19 +213,21 @@ M.ClearHistory()
 Check(M.RunWithHistory("Earlier change", "test:earlier", function() db.gf_party.gradientStrength = 0.55 return true end),
     "the earlier change was not recorded")
 Reopen()
-Count(0, "after the reopen")
+Count(1, "after the reopen")
+Check(strip.undoAll:IsShown() and strip.undo:IsEnabled(), "the reopened menu lost Undo all or Undo")
 Check(M.Undo(), "Undo of the earlier session's change refused")
 FinishFeedback(strip)
-Count(1, "Undo of the earlier session's change")
+Count(0, "Undo of the earlier change")
+Check(not strip.undoAll:IsShown(), "an undone change still offers Undo all")
 Check(M.GetHistoryState().canRedo and strip.redo:IsEnabled(), "Redo is off after the Undo")
 Check(strip.nextRedo:IsShown() and strip.nextRedo:GetText() == "Redo: Earlier change" and not strip.divider:IsShown(),
     "the only Redo step lost the empty strip")
 Check(strip.label:GetText() ~= "Older changes can only be undone with Undo all",
     "the strip says only Undo all undoes it while Redo does")
--- That step on the Redo stack at the next open: Redo of it is a change of that session.
+-- A Redo survives another close and restores the original count.
 Reopen()
 Count(0, "after the second reopen")
 Check(M.Redo(), "Redo of the earlier session's undone change refused")
 w:RunTimers()
-Count(1, "Redo of an earlier session's undone change")
+Count(1, "Redo after the second reopen")
 print(("history step labels: ok (%s)"):format(client))

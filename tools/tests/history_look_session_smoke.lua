@@ -1,5 +1,5 @@
 -- The undo strip over a session of whole-profile looks, at real sizes: Undo gives back the saved profile key for key (also
--- markers a page wrote while it was read), the strip counts the changes since the menu opened even when the byte budget
+-- markers a page wrote while it was read), the strip counts the edits across windows even when the byte budget
 -- dropped old steps, Undo stops honestly there, and Undo all brings back the opening state.
 --   lua tools/tests/history_look_session_smoke.lua <repo root> <Mainline|Forever|...> [suite root]
 -- Without a Suite root the Suite checkout next to the repository is used when it exists; else made-up looks (every number
@@ -149,7 +149,7 @@ until M.GetHistoryState().undoCount < #picks
 local s = M.GetHistoryState()
 local stored = s.undoCount
 Check(s.sessionUndoCount == #picks, "the strip counts " .. tostring(s.sessionUndoCount) .. " changes for " .. #picks)
-Check(strip.count:GetText() == M.Format("%d changes since you opened the menu", #picks), "the strip shows " .. tostring(strip.count:GetText()))
+Check(strip.count:GetText() == M.Format("%d changes this session", #picks), "the strip shows " .. tostring(strip.count:GetText()))
 print(("history_look_session_smoke %s: %d picks, %d steps stored, %d KB"):format(client, #picks, stored,
     math.floor(M.HistoryRetainedBytes() / 1024)))
 

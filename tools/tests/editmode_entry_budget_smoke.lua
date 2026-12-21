@@ -55,9 +55,11 @@ local function Run()
             restoreState = function(s) external.x, external.y = s.x, s.y end,
             movePosition = function() end }
     end
-    local entryListenerActive = true
+    local entryListenerActive, entryCopies = true, 0
     local function EntryListener(enabled)
         if enabled and entryListenerActive then
+            -- Joining the open menu seeds its cursor from the existing entry copy.
+            entryCopies = captures
             assert(api.RegisterElement("test.reg", Element("one")))
             assert(api.RegisterElement("test.reg", Element("two")))
             assert(api.RegisterElement("test.reg", Element("three")))
@@ -137,7 +139,10 @@ local function Run()
     print("A2 entry history captures=" .. captures)
     -- Changed registrations synchronize at their return boundary. Batching listeners
     -- would absorb callback-tail writes and change the following undo/checkpoint.
-    if not measure then assert(captures == 3, "changed registrations lost synchronous history capture") end
+    if not measure then
+        assert(entryCopies == 1, "menu join did not reuse one entry snapshot")
+        assert(captures - entryCopies == 3, "changed registrations lost synchronous history capture")
+    end
     local before = mw.env.MSUF_DB.player.offsetX
     H.CaptureHistory("move", "edit_mode:test", function() mw.env.MSUF_DB.player.offsetX = before + 10 end)
     assert(H.Undo() and mw.env.MSUF_DB.player.offsetX == before

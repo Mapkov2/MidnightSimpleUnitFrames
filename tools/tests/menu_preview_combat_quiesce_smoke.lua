@@ -108,6 +108,8 @@ if groupBox then
     PropagateVisibility(beforeShow)
     groupBox:Refresh("SETTINGS")
 end
+assert(M.SetUnitValue("player", "offsetX", env.MSUF_DB.player.offsetX + 9, "test"))
+mw:RunTimers(300)
 local beforeCombat = SnapshotVisibility()
 mw:Fire("PLAYER_REGEN_DISABLED")
 widgets:SetCombat(true)
@@ -116,6 +118,42 @@ mw:RunTimers(300)
 local combatEvents = OptionsEvents()
 Check(#combatEvents == 0, "Options frames still listen after combat auto-close: " .. table.concat(combatEvents, ", "))
 Check(M.MenuRuntime:PendingTaskCount() == 0, "pending menu tasks survived combat auto-close")
+
+-- A retained undo step must be inert. Inspect registered handlers and trace
+-- calls in the fixture, without instrumenting the shipped addon.
+local sources = {
+    ["MSUF_History.lua"] = true, ["MSUF_HistoryProviders.lua"] = true,
+    ["MSUF_EditMode_PublicAPI.lua"] = true, ["MSUF_EditMode_State.lua"] = true, ["MSUF_EditMode_Undo.lua"] = true,
+}
+local function FromHistory(source)
+    return sources[source:match("([^/\\]+)$")]
+end
+local handlers, calls = 0, 0
+for _, frame in ipairs(widgets.frames) do
+    local tick, event = frame:GetScript("OnUpdate"), frame:GetScript("OnEvent")
+    if (tick and FromHistory(debug.getinfo(tick, "S").source))
+        or (event and frame.events and next(frame.events) and FromHistory(debug.getinfo(event, "S").source)) then
+        handlers = handlers + 1
+    end
+end
+Check(M.GetHistoryState().activeSurfaces == 0 and M.GetHistoryState().undoCount > 0, "missing closed combat step")
+Check(handlers == 0, "a history handler survived combat close")
+debug.sethook(function()
+    if FromHistory(debug.getinfo(2, "S").source) then calls = calls + 1 end
+end, "c")
+M.GetHistoryState()
+local control = calls
+calls = 0
+mw:Fire("UNIT_HEALTH", "player")
+mw:Fire("UNIT_POWER_UPDATE", "player", "MANA")
+mw:Fire("PLAYER_TARGET_CHANGED")
+for i = 1, 1000 do
+    widgets:AdvanceTime(1 / 60)
+    mw:RunTimers(50)
+end
+debug.sethook()
+Check(control > 0, "the trace missed a known history call")
+Check(calls == 0, "closed history ran in combat")
 
 -- 5. Leave combat while closed: stays completely quiet.
 local beforeRegen = SnapshotVisibility()

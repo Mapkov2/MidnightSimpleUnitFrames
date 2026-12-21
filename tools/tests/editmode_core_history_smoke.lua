@@ -272,16 +272,26 @@ for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanil
     Check(H.GetHistoryState().canUndo, "pending nudge was not undoable")
     Check(em.Undo.DoUndo() and env.MSUF_DB.player.offsetX == initial + 17, "pending nudge undo failed")
     -- An element of the Suite or another addon is a "frame" to the player, named as its owner shows it.
-    local extX = 0
-    Check(ns.EditModeAPI.RegisterElement("HistoryTest", {
+    local extX, refuse, ownerReads, writes = 0, nil, 0, 0
+    local element = {
         id = "minimap", label = "Minimap", getFrame = function() return bar end,
-        captureState = function() return { x = extX, y = 0 } end,
-        restoreState = function(saved) extX = saved.x return true end,
+        captureState = function()
+            ownerReads = ownerReads + 1
+            return { x = extX, y = 0 }
+        end,
+        restoreState = function(saved)
+            writes = writes + 1
+            if refuse == "before" then return false end
+            assert(saved.y == 0, "incomplete external state")
+            extX = saved.x
+            return extX ~= refuse
+        end,
         movePosition = function(request)
             if request.phase == "commit" then extX = request.state.x + request.deltaX end
             return true
         end,
-    }), "external element refused")
+    }
+    Check(ns.EditModeAPI.RegisterElement("HistoryTest", element), "external element refused")
     Check(em.ExternalElements.Nudge("external:historytest:minimap", 1, 0) and extX == 1, "external nudge failed")
     Check(H.GetHistoryState().undoLabel == "Nudge frame: Minimap",
         "an external undo label must read \"Nudge frame: <shown name>\": " .. tostring(H.GetHistoryState().undoLabel))
@@ -331,5 +341,586 @@ for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanil
         and H.historyUndo[#H.historyUndo].label == "Menu change",
         "an unlabelled step must be stored as \"Menu change\": " .. tostring((H.historyUndo[#H.historyUndo] or {}).label))
 
+    -- Only one field changes. The owner still needs the complete state after leaving Edit Mode.
+    M.ClearHistory()
+    local key = "external:historytest:minimap"
+    Check(em.State.Enter("player") ~= false, "cross-surface entry refused")
+    Check(em.ExternalElements.Nudge(key, 3, 0) and extX == 3, "external move refused")
+    em.State.Exit()
+    Check(H.GetHistoryState().activeSurfaces == 0, "edit exit left an open surface")
+    Check(M.StartHistorySession("menu"), "menu did not reopen")
+    local ok, why = M.Undo()
+    Check(ok and extX == 0, "menu failed to undo saved Edit Mode change: " .. tostring(why))
+    M.EndHistorySession("menu")
+    Check(em.State.Enter("player") ~= false, "edit mode did not reopen")
+    Check(em.Undo.DoRedo() and extX == 3, "HUD failed to redo menu undo")
+    em.State.Exit()
+    Check(M.StartHistorySession("menu"), "menu reopen after redo failed")
+    Check(M.GetHistoryState().canResetAll and M.GetHistoryState().sessionUndoCount == 1, "Undo all forgot the saved edit")
+    Check(M.ResetHistorySession() and extX == 0, "menu Undo all lost the saved edit")
+    M.EndHistorySession("menu")
+
+    -- An already settled menu has no pending comparison to seed newly visible owners.
+    Check(M.StartHistorySession("menu") and em.State.Enter("player") ~= false, "clean menu join failed")
+    Check(em.ExternalElements.Nudge(key, 2, 0) and extX == 2, "first joined move failed")
+    em.State.Exit()
+    Check(M.Undo() and extX == 0, "the first move on a clean join lost its starting position")
+    M.ClearHistory()
+    M.EndHistorySession("menu")
+
+    -- A scoped menu change can leave its wider comparison pending at Edit Mode entry.
+    local x = env.MSUF_DB.player.offsetX
+    Check(M.StartHistorySession("menu"), "menu entry refused")
+    Check(M.SetUnitValue("player", "offsetX", x + 7, "test"), "menu write failed")
+    Check(em.State.Enter("player") ~= false, "joint entry failed")
+    Check(em.ExternalElements.Nudge(key, 5, 0) and extX == 5, "joint move refused")
+    em.State.Exit()
+    Check(M.Undo() and extX == 0 and env.MSUF_DB.player.offsetX == x + 7, "menu failed to undo joined move")
+    M.EndHistorySession("menu")
+    Check(em.State.Enter("player") ~= false, "HUD reopen failed")
+    Check(em.Undo.DoUndo() and env.MSUF_DB.player.offsetX == x, "HUD could not undo a closed menu step")
+    Check(em.Undo.DoRedo() and env.MSUF_DB.player.offsetX == x + 7, "HUD could not redo a closed menu step")
+    Check(em.ExternalElements.Nudge(key, 4, 0), "move before discard refused")
+    em.State.CancelAll()
+    Check(extX == 0 and env.MSUF_DB.player.offsetX == x + 7, "discard crossed the earlier menu boundary")
+    Check(M.StartHistorySession("menu") and M.GetHistoryState().sessionUndoCount == 1, "discard lost earlier change")
+    Check(M.ResetHistorySession() and env.MSUF_DB.player.offsetX == x, "reset missed earlier menu step")
+    M.EndHistorySession("menu")
+
+    -- A registered element has a baseline even when the owner joined during editing.
+    Check(ns.EditModeAPI.UnregisterElement("HistoryTest", "minimap"), "unregister failed")
+    Check(em.State.Enter("player") ~= false, "late entry failed")
+    Check(ns.EditModeAPI.RegisterElement("HistoryTest", element), "late registration refused")
+    Check(em.ExternalElements.Nudge(key, 6, 0) and extX == 6, "late registration move failed")
+    em.State.Exit()
+    Check(M.StartHistorySession("menu") and M.ResetHistorySession() and extX == 0, "Undo all missed late owner")
+    M.EndHistorySession("menu")
+
+    -- An owner may reject the restored position after a partial write.
+    Check(em.State.Enter("player") ~= false and em.ExternalElements.Nudge(key, 8, 0), "move before refusal failed")
+    em.State.Exit()
+    Check(M.StartHistorySession("menu"), "menu reopen before refusal failed")
+    refuse = 0
+    local entry = H.historyUndo[#H.historyUndo]
+    local reports = {}
+    world.env.geterrorhandler = function() return function(message) reports[#reports + 1] = message end end
+    ok, why = M.Undo()
+    Check(not ok and why == "history_restore_failed" and extX == 8, "owner refusal lost its rollback")
+    Check(H.historyUndo[#H.historyUndo] == entry and #reports == 1, "refusal consumed the step or lost its error")
+    refuse = nil
+    Check(ns.EditModeAPI.UnregisterElement("HistoryTest", "minimap"), "owner removal failed")
+    ok, why = M.Undo()
+    Check(not ok and why == "history_snapshot_failed" and H.historyUndo[#H.historyUndo] == entry,
+        "an unavailable owner must block the step before any write")
+    Check(ns.EditModeAPI.RegisterElement("HistoryTest", element), "owner return failed")
+    Check(M.Undo() and extX == 0, "retry after refusal lost the complete state")
+    M.EndHistorySession("menu")
+
+    -- A pending external drag takes no snapshots in combat and commits after the lock clears.
+    Check(em.State.Enter("player") ~= false, "entry before combat failed")
+    M.ClearHistory()
+    Check(em.Undo.BeginChange("external", key), "external drag refused")
+    extX = 11
+    local reads = ownerReads
+    ns.Util.InCombat("PLAYER_REGEN_DISABLED")
+    em.State.Exit("combat")
+    world.widgets:SetCombat(true)
+    Check(not M.StartHistorySession("menu") and not M.FlushDeferredHistory(), "history opened in combat")
+    Check(ownerReads == reads and H.GetHistoryState().activeSurfaces == 0, "combat exit took a snapshot or kept an editor open")
+    world.widgets:SetCombat(false)
+    ns.Util.InCombat("PLAYER_REGEN_ENABLED")
+    world:FireEvent("PLAYER_REGEN_ENABLED")
+    Check(M.StartHistorySession("menu") and M.GetHistoryState().undoCount == 1, "combat edit was lost or duplicated")
+    Check(M.Undo() and extX == 0 and M.Redo() and extX == 11, "deferred owner state incomplete")
+    Check(M.ResetHistorySession() and extX == 0, "reset missed deferred drag")
+    M.EndHistorySession("menu")
+
+    -- The first editor after a combat-cut menu write can be Edit Mode.
+    Check(M.StartHistorySession("menu") and M.BeginHistoryTransaction("menu drag", "menu:drag"), "menu drag refused")
+    env.MSUF_DB.player.offsetX = x + 3
+    ns.Util.InCombat("PLAYER_REGEN_DISABLED")
+    M.EndHistorySession("menu")
+    ns.Util.InCombat("PLAYER_REGEN_ENABLED")
+    Check(em.State.Enter("player") ~= false and em.ExternalElements.Nudge(key, 9, 0), "move after menu combat failed")
+    em.State.Exit()
+    Check(M.StartHistorySession("menu") and M.Undo() and extX == 0, "deferred menu step swallowed an owner")
+    Check(ns.EditModeAPI.UnregisterElement("HistoryTest", "minimap"), "unregister after undo failed")
+    Check(M.ResetHistorySession() and env.MSUF_DB.player.offsetX == x, "an undone external move blocked menu reset")
+    M.EndHistorySession("menu")
+
+    -- Changes in registration are never themselves user edits.
+    Check(em.State.Enter("player") ~= false, "entry before lazy registration failed")
+    Check(M.CaptureHistory("lazy registration", "test:registration", function()
+        assert(ns.EditModeAPI.RegisterElement("HistoryTest", element))
+        env.MSUF_DB.player.offsetX = x + 2
+        return true
+    end), "registration transaction failed")
+    Check(em.Undo.DoUndo() and env.MSUF_DB.player.offsetX == x, "registration poisoned the HUD step")
+    em.State.Exit()
+
+    -- Replay the same gestures through the core service and both editor surfaces.
+    local function MoveAndOpenMenu()
+        M.ClearHistory()
+        Check(em.State.Enter("player") ~= false and em.ExternalElements.Nudge(key, 3, 0), "move before menu failed")
+        em.State.Exit()
+        Check(M.StartHistorySession("menu") and extX == 3, "menu failed to retain the edit")
+    end
+    MoveAndOpenMenu()
+    Check(M.Undo() and extX == 0, "menu undo failed")
+    M.EndHistorySession("menu")
+    Check(H.Redo() and extX == 3, "closed redo failed")
+    Check(M.StartHistorySession("menu") and M.GetHistoryState().canResetAll, "closed redo lost its reset point")
+    Check(M.ResetHistorySession() and extX == 0, "closed redo could not be reset")
+    M.EndHistorySession("menu")
+
+    MoveAndOpenMenu()
+    Check(em.State.Enter(nil, { provider = "ellesmere" }) ~= false, "alternate editor failed to join")
+    Check(M.Undo() and extX == 0, "alternate editor lost the full owner payload")
+    em.State.Exit()
+    M.EndHistorySession("menu")
+
+    MoveAndOpenMenu()
+    local registered = true
+    assert(H.RegisterHistoryProvider("test-rejoin", function() return { on = registered } end, function(payload)
+        if payload.on and not registered then assert(ns.EditModeAPI.RegisterElement("HistoryTest", element)) end
+        registered = payload.on
+        return true
+    end))
+    assert(H.CaptureHistory("Disable owner", "test:unload", function()
+        registered = false
+        assert(ns.EditModeAPI.UnregisterElement("HistoryTest", "minimap"))
+        return true
+    end))
+    Check(M.Undo() and registered and M.Undo() and extX == 0, "owner rejoining during restore received a partial payload")
+    local function MovePlayer()
+        assert(M.CaptureHistory("Move native", "unit:player:offsetX", function()
+            env.MSUF_DB.player.offsetX = x + 17
+            return true
+        end))
+    end
+    MovePlayer()
+    H.UnregisterHistoryProvider("test-rejoin")
+    Check(M.Undo() and env.MSUF_DB.player.offsetX == x, "stale provider blocked an unrelated undo")
+    M.EndHistorySession("menu")
+
+    local chat, warnings = ns.Chat, 0
+    ns.Chat = function(tone, message)
+        if tone == "warn" and message then warnings = warnings + 1 end
+    end
+    MoveAndOpenMenu()
+    assert(ns.EditModeAPI.UnregisterElement("HistoryTest", "minimap"))
+    Check(not M.Undo() and H.GetHistoryState().undoCount == 1 and warnings == 1, "missing owner lost its step or warning")
+    MovePlayer()
+    warnings = 0
+    Check(M.ResetHistorySession() and env.MSUF_DB.player.offsetX == x and warnings == 1, "missing owner blocked native reset")
+    Check(H.GetHistoryState().undoCount == 0 and not H.GetHistoryState().canResetAll, "partial reset left stale steps")
+    M.EndHistorySession("menu")
+    extX = 0
+    assert(ns.EditModeAPI.RegisterElement("HistoryTest", element))
+    for _, fault in ipairs({ "absent", "refused", "before", "none" }) do
+        assert(M.StartHistorySession("menu") and em.State.Enter("player") ~= false)
+        assert(em.ExternalElements.Nudge(key, 3, 0))
+        MovePlayer()
+        if fault == "absent" then assert(ns.EditModeAPI.UnregisterElement("HistoryTest", "minimap")) end
+        if fault == "refused" then refuse = 0 end
+        if fault == "before" then refuse = "before" end
+        warnings, writes = 0, 0
+        em.State.CancelAll()
+        local result = H.GetHistoryState()
+        Check(env.MSUF_DB.player.offsetX == x and result.activeSurfaces == 1, "discard left native edits: " .. fault)
+        Check(not result.canUndo and not result.canResetAll and result.sessionUndoCount == 0, "discard leaked steps: " .. fault)
+        Check(warnings == (fault == "none" and 0 or 1), "discard warning count: " .. fault)
+        Check(writes == (fault == "absent" and 0 or 1), "discard repeated the owner write: " .. fault)
+        if fault == "absent" then
+            extX = 0
+            assert(ns.EditModeAPI.RegisterElement("HistoryTest", element))
+        end
+        refuse = nil
+        if fault == "before" then
+            Check(extX == 3 and not M.CheckpointHistory("Refresh", "test:refresh"), "discard left an incorrect owner cursor")
+            extX = 0
+        end
+        M.EndHistorySession("menu")
+        M.ClearHistory()
+    end
+
+    -- Unavailable owners cannot consume the only step. A mixed reset still
+    -- rolls back atomically on an explicit rejection from a registered owner.
+    MoveAndOpenMenu()
+    assert(ns.EditModeAPI.UnregisterElement("HistoryTest", "minimap"))
+    warnings = 0
+    Check(not M.ResetHistorySession() and H.GetHistoryState().undoCount == 1 and warnings == 1, "empty reset lost the step")
+    assert(ns.EditModeAPI.RegisterElement("HistoryTest", element))
+    MovePlayer()
+    refuse = 0
+    Check(not M.ResetHistorySession() and extX == 3 and env.MSUF_DB.player.offsetX == x + 17
+        and H.GetHistoryState().undoCount == 2, "rejected reset lost its rollback or steps")
+    refuse = nil
+    Check(M.ResetHistorySession() and extX == 0 and env.MSUF_DB.player.offsetX == x, "reset retry failed")
+    M.EndHistorySession("menu")
+
+    -- A failed profile restore must leave the opening marker available.
+    local reject = false
+    assert(H.RegisterHistoryProvider("test-reject", function() return {} end, function() return not reject end))
+    assert(em.State.Enter("player") ~= false)
+    MovePlayer()
+    reject = true
+    Check(em.State.CancelAll() == false and em.State.IsActive() and H.GetHistoryState().canUndo, "failed discard closed editor")
+    reject = false
+    Check(em.State.CancelAll() ~= false and not em.State.IsActive() and env.MSUF_DB.player.offsetX == x, "discard retry failed")
+    H.UnregisterHistoryProvider("test-reject")
+    ns.Chat = chat
+
+    -- The scoped diff settles only after combat. Undo All must include the second root.
+    local target = env.MSUF_DB.target.offsetX
+    for _, firstUndo in ipairs({ false, true }) do
+        assert(M.StartHistorySession("menu"))
+        assert(H.CaptureHistory("Two roots", "unit:player:offsetX", function()
+            env.MSUF_DB.player.offsetX = x + 27
+            env.MSUF_DB.target.offsetX = target + 17
+            return true
+        end, "player"))
+        Check(#H.historyUndo[1].diff == 1, "fixture did not leave the second root pending")
+        ns.Util.InCombat("PLAYER_REGEN_DISABLED")
+        M.EndHistorySession("menu")
+        Check(#H.historyUndo[1].diff == 1, "history settled in combat")
+        ns.Util.InCombat("PLAYER_REGEN_ENABLED")
+        Check(M.StartHistorySession("menu") and #H.historyUndo[1].diff == 2, "reopen did not settle both roots")
+        if firstUndo then Check(M.Undo() and not M.GetHistoryState().canResetAll, "undo left a phantom reset") end
+        Check(M.ResetHistorySession() and env.MSUF_DB.player.offsetX == x and env.MSUF_DB.target.offsetX == target,
+            "reset left or reinstated an edit after combat")
+        M.EndHistorySession("menu")
+    end
+
+    -- A step can live only in the opening marker when the budget evicts it.
+    assert(M.StartHistorySession("menu"))
+    assert(H.CaptureHistory("First", "test:one", function()
+        env.MSUF_DB.player.offsetX = x + 3
+        env.MSUF_DB.testChunk = ("a"):rep(300000)
+        return true
+    end))
+    M.EndHistorySession("menu")
+    assert(em.State.Enter("player") ~= false and H.Undo() and env.MSUF_DB.player.offsetX == x)
+    assert(H.CaptureHistory("Second", "test:two", function()
+        env.MSUF_DB.testChunk = ("b"):rep(4000000)
+        return true
+    end))
+    em.State.CancelAll()
+    assert(M.StartHistorySession("menu"))
+    local trimmed = H.GetHistoryState()
+    Check(not trimmed.canUndo and trimmed.stepsDropped and trimmed.canResetAll, "discard hid eviction from the opening stack")
+    Check(env.MSUF_DB.player.offsetX == x + 3 and M.ResetHistorySession() and env.MSUF_DB.player.offsetX == x
+        and env.MSUF_DB.testChunk == nil, "eviction damaged the session reset point")
+    M.EndHistorySession("menu")
+
+    -- A listener changing registration during teardown must not change the
+    -- already accepted discard target, with or without a surviving menu.
+    ns.Chat = function(tone) if tone == "warn" then warnings = warnings + 1 end end
+    local removeOnClose
+    env.MSUF_RegisterAnyEditModeListener(function(active)
+        if not active and removeOnClose then
+            removeOnClose = false
+            assert(ns.EditModeAPI.UnregisterElement("HistoryTest", "other"))
+        end
+    end)
+    for _, menuOpen in ipairs({ false, true }) do
+        M.ClearHistory()
+        if menuOpen then assert(M.StartHistorySession("menu")) end
+        assert(ns.EditModeAPI.RegisterElement("HistoryTest", {
+            id = "other", label = "Other", getFrame = element.getFrame,
+            captureState = function() return { x = 0, y = 0 } end, restoreState = function() return true end,
+            movePosition = element.movePosition,
+        }))
+        local schedule = em.State.After
+        em.State.After = function(name, delay, run)
+            if name == "EditMode.Enter" then return run() end
+            return schedule(name, delay, run)
+        end
+        assert(em.State.Enter("player") ~= false and em.ExternalElements.Nudge(key, 3, 0))
+        em.State.After = schedule
+        removeOnClose = true
+        em.State.CancelAll()
+        Check(not removeOnClose and extX == 0, "teardown callback rewrote the discard target")
+        if menuOpen then
+            Check(not M.GetHistoryState().canResetAll and not M.CheckpointHistory("Refresh", "test:refresh"), "stale menu after teardown")
+            M.EndHistorySession("menu")
+        end
+    end
+
+    for _, discard in ipairs({ false, true }) do
+        M.ClearHistory()
+        registered = true
+        assert(H.RegisterHistoryProvider("test-rejoin", function() return { on = registered } end, function(payload)
+            if payload.on and not registered then assert(ns.EditModeAPI.RegisterElement("HistoryTest", element)) end
+            if not payload.on and registered then assert(ns.EditModeAPI.UnregisterElement("HistoryTest", "minimap")) end
+            registered = payload.on
+            return true
+        end))
+        assert(em.State.Enter("player") ~= false and em.ExternalElements.Nudge(key, 3, 0))
+        if not discard then em.State.Exit() assert(M.StartHistorySession("menu")) end
+        assert(H.CaptureHistory("Disable owner", "test:unload", function()
+            registered = false
+            assert(ns.EditModeAPI.UnregisterElement("HistoryTest", "minimap"))
+            return true
+        end))
+        warnings = 0
+        if discard then
+            em.State.CancelAll()
+        else
+            refuse = 0
+            Check(not M.ResetHistorySession() and extX == 3 and H.GetHistoryState().undoCount == 2,
+                "refusal on rejoin lost owner data or steps")
+            refuse = nil
+            assert(M.ResetHistorySession())
+        end
+        Check(registered and extX == 0 and warnings == 0, "bulk restore skipped a returning element: " .. tostring(discard))
+        if not discard then M.EndHistorySession("menu") end
+        H.UnregisterHistoryProvider("test-rejoin")
+    end
+
+    M.ClearHistory()
+    local value = 5
+    local function CaptureValue() return { amount = value } end
+    local function RestoreValue(payload) value = payload.amount return true end
+    assert(H.RegisterHistoryProvider("test-deferred", CaptureValue, RestoreValue))
+    assert(M.StartHistorySession("menu") and M.BeginHistoryTransaction("menu drag", "menu:drag"))
+    env.MSUF_DB.player.offsetX = x + 3
+    ns.Util.InCombat("PLAYER_REGEN_DISABLED")
+    M.EndHistorySession("menu")
+    H.UnregisterHistoryProvider("test-deferred")
+    ns.Util.InCombat("PLAYER_REGEN_ENABLED")
+    Check(M.StartHistorySession("menu") and M.Undo() and env.MSUF_DB.player.offsetX == x,
+        "an unregistered provider blocked deferred native undo")
+    M.ClearHistory()
+    assert(H.RegisterHistoryProvider("test-deferred", CaptureValue, RestoreValue))
+    assert(H.CaptureHistory("Provider", "test:provider", function() value = 9 return true end))
+    assert(M.Undo() and value == 5)
+    H.UnregisterHistoryProvider("test-deferred")
+    MovePlayer()
+    Check(M.Undo() and not M.GetHistoryState().canResetAll, "undone provider left a phantom reset")
+    M.EndHistorySession("menu")
+    M.ClearHistory()
+    assert(em.State.Enter("player") ~= false and em.ExternalElements.Nudge(key, 3, 0))
+    assert(M.Undo() and extX == 0)
+    assert(ns.EditModeAPI.UnregisterElement("HistoryTest", "minimap"))
+    warnings = 0
+    em.State.CancelAll()
+    Check(warnings == 0, "discard warned about an already undone owner")
+    assert(ns.EditModeAPI.RegisterElement("HistoryTest", element))
+
+    local controller = em.ExternalProviders and em.ExternalProviders.Get and em.ExternalProviders.Get("ellesmere")
+    if flavor == "Mainline" or flavor == "Forever" then Check(controller, "external shell bridge missing") end
+    local function ExternalDiscard()
+        if controller then return controller:OnModeChanged(false, "discard") end
+        return em.State.CancelAll()
+    end
+    -- The alternate shell has already closed when it asks MSUF to discard.
+    M.ClearHistory()
+    assert(H.RegisterHistoryProvider("test-reject", function() return {} end, function() return not reject end))
+    assert(em.State.Enter(nil, { provider = "ellesmere" }) ~= false)
+    MovePlayer()
+    reject = true
+    ExternalDiscard()
+    reject = false
+    Check(not em.State.IsActive() and H.Undo() and env.MSUF_DB.player.offsetX == x, "alternate rejection stranded editor")
+    H.UnregisterHistoryProvider("test-reject")
+    M.ClearHistory()
+    assert(em.State.Enter(nil, { provider = "ellesmere" }) ~= false)
+    MovePlayer()
+    ns.Util.InCombat("PLAYER_REGEN_DISABLED")
+    ExternalDiscard()
+    if controller then env.MSUF_SetMSUFEditModeDirect(false) end
+    Check(em.State.IsExternalPreviewSuspended(), "duplicate close lost the deferred discard")
+    Check(env.MSUF_DB.player.offsetX == x + 17, "alternate discard wrote in combat")
+    ns.Util.InCombat("PLAYER_REGEN_ENABLED")
+    world:FireEvent("PLAYER_REGEN_ENABLED")
+    Check(not em.State.IsActive() and env.MSUF_DB.player.offsetX == x, "alternate combat discard never completed")
+    ns.Chat = chat
+    M.ClearHistory()
+
+    -- A provider first loaded while a native step is deferred or partial
+    -- contributes its current value, never a synthetic nil-to-table edit.
+    for _, scoped in ipairs({ true, false }) do
+        value = 5
+        assert(M.StartHistorySession("menu"))
+        if scoped then
+            assert(M.SetUnitValue("player", "offsetX", x + 7, "test"))
+        else
+            assert(M.BeginHistoryTransaction("menu drag", "menu:drag"))
+            env.MSUF_DB.player.offsetX = x + 7
+        end
+        ns.Util.InCombat("PLAYER_REGEN_DISABLED")
+        M.EndHistorySession("menu")
+        assert(H.RegisterHistoryProvider("test-late", CaptureValue, RestoreValue))
+        ns.Util.InCombat("PLAYER_REGEN_ENABLED")
+        assert(M.StartHistorySession("menu"))
+        for _, change in ipairs(H.historyUndo[1].diff) do
+            Check(change.path[1] ~= "externalProviders", "late provider registration leaked into native gesture")
+        end
+        assert(H.CaptureHistory("Provider", "test:provider", function() value = 9 return true end))
+        Check(M.ResetHistorySession() and value == 5 and env.MSUF_DB.player.offsetX == x,
+            "late provider did not return to its initial value")
+        M.EndHistorySession("menu")
+        H.UnregisterHistoryProvider("test-late")
+    end
+
+    -- A failed capture cannot supply a valid history marker or deferred step.
+    assert(H.RegisterHistoryProvider("test-bad-capture", function() return false end, function() return true end))
+    Check(not M.StartHistorySession("menu") and not M.BeginHistoryTransaction("bad", "menu:drag"), "accepted a missing baseline")
+    ns.Util.InCombat("PLAYER_REGEN_DISABLED")
+    M.EndHistorySession("menu")
+    ns.Util.InCombat("PLAYER_REGEN_ENABLED")
+    Check(not H.DeferPreparedHistory({ _msuf2PreparedHistory = true }), "accepted a deferred nil snapshot")
+    Check(em.State.Enter("player") ~= false, "local snapshot fallback refused entry")
+    env.MSUF_DB.player.offsetX = x + 11
+    Check(em.State.CancelAll() ~= false and not em.State.IsActive() and env.MSUF_DB.player.offsetX == x,
+        "failed history capture stranded the editor or lost its native fallback")
+    H.UnregisterHistoryProvider("test-bad-capture")
+    M.ClearHistory()
+
+    -- A restored native leaf cannot justify clearing the sole unavailable change.
+    assert(M.StartHistorySession("menu"))
+    MovePlayer()
+    assert(M.Undo() and em.State.Enter("player") ~= false and em.ExternalElements.Nudge(key, 3, 0))
+    em.State.Exit()
+    assert(ns.EditModeAPI.UnregisterElement("HistoryTest", "minimap"))
+    Check(not M.ResetHistorySession() and H.GetHistoryState().undoCount == 1, "no-op reset lost the remaining external step")
+    assert(ns.EditModeAPI.RegisterElement("HistoryTest", element))
+    Check(M.ResetHistorySession() and extX == 0, "missing owner retry failed")
+
+    -- A refused reset must leave the entire two-root step available for Undo.
+    local rejectOnce = true
+    assert(H.RegisterHistoryProvider("test-rollback", function() return {} end, function()
+        if rejectOnce then rejectOnce = false return false end
+        return true
+    end))
+    assert(H.CaptureHistory("Two roots", "unit:player:offsetX", function()
+        env.MSUF_DB.player.offsetX = x + 10
+        env.MSUF_DB.target.offsetX = target + 9
+        return true
+    end, "player"))
+    Check(not M.ResetHistorySession() and env.MSUF_DB.target.offsetX == target + 9, "test reset was not rejected")
+    Check(M.Undo() and env.MSUF_DB.player.offsetX == x and env.MSUF_DB.target.offsetX == target,
+        "failed reset truncated the scoped step")
+    M.EndHistorySession("menu")
+    H.UnregisterHistoryProvider("test-rollback")
+    M.ClearHistory()
+
+    for _, scoped in ipairs({ false, true }) do
+        local failNext
+        assert(H.RegisterHistoryProvider("test-retry", function()
+            if failNext then failNext = false return false end
+            return {}
+        end, function() return true end))
+        assert(M.StartHistorySession("menu"))
+        if scoped then
+            assert(H.CaptureHistory("Two roots", "unit:player:offsetX", function()
+                env.MSUF_DB.player.offsetX = x + 3
+                env.MSUF_DB.target.offsetX = target + 4
+                return true
+            end, "player"))
+        else
+            assert(M.BeginHistoryTransaction("menu drag", "menu:drag"))
+            env.MSUF_DB.player.offsetX = x + 3
+        end
+        ns.Util.InCombat("PLAYER_REGEN_DISABLED")
+        M.EndHistorySession("menu")
+        ns.Util.InCombat("PLAYER_REGEN_ENABLED")
+        failNext = true
+        Check(not M.StartHistorySession("menu"), "failed post-combat capture replaced the pending cursor")
+        Check(M.StartHistorySession("menu") and M.Undo() and env.MSUF_DB.player.offsetX == x and env.MSUF_DB.target.offsetX == target,
+            "capture retry lost a deferred or partial change")
+        M.EndHistorySession("menu")
+        M.ClearHistory()
+        H.UnregisterHistoryProvider("test-retry")
+    end
+
+    local veto
+    assert(H.RegisterHistoryProvider("test-drag-rejection", function() return {} end, function()
+        if veto then veto = false return false end
+        return true
+    end))
+    assert(em.State.Enter(nil, { provider = "ellesmere" }) ~= false)
+    assert(M.StartHistorySession("menu") and M.BeginHistoryTransaction("menu drag", "menu:drag"))
+    env.MSUF_DB.player.offsetX = x + 3
+    ns.Util.InCombat("PLAYER_REGEN_DISABLED")
+    M.EndHistorySession("menu")
+    ExternalDiscard()
+    veto = true
+    ns.Util.InCombat("PLAYER_REGEN_ENABLED")
+    world:FireEvent("PLAYER_REGEN_ENABLED")
+    Check(not em.State.IsActive() and env.MSUF_DB.player.offsetX == x + 3, "rejected combat discard did not retain the drag")
+    Check(H.Undo() and env.MSUF_DB.player.offsetX == x, "alternate rejection lost the deferred menu step")
+    H.UnregisterHistoryProvider("test-drag-rejection")
+    M.ClearHistory()
+
+    -- The menu can remain visible after its first post-combat capture
+    -- fails. A new edit must not overtake the pending drag.
+    for _, prepared in ipairs({ false, true }) do
+        local failures = 0
+        assert(H.RegisterHistoryProvider("test-order", function()
+            if failures > 0 then failures = failures - 1 return false end
+            return {}
+        end, function() return true end))
+        assert(M.StartHistorySession("menu") and M.BeginHistoryTransaction("menu drag", "menu:drag"))
+        env.MSUF_DB.player.offsetX = x + 3
+        ns.Util.InCombat("PLAYER_REGEN_DISABLED")
+        M.EndHistorySession("menu")
+        ns.Util.InCombat("PLAYER_REGEN_ENABLED")
+        failures = 2
+        assert(not M.StartHistorySession("menu"))
+        local savedChat, notices = ns.Chat, 0
+        ns.Chat = function(tone) if tone == "warn" then notices = notices + 1 end end
+        Check(not H.Undo() and notices == 1, "failed pending undo did not warn")
+        ns.Chat = savedChat
+        if prepared then
+            local change = assert(H.PrepareHistoryChange("second", "test:second"))
+            env.MSUF_DB.player.offsetX = x + 5
+            assert(H.CommitPreparedHistory(change))
+        else
+            assert(H.CaptureHistory("second", "test:second", function()
+                env.MSUF_DB.player.offsetX = x + 5
+                return true
+            end))
+        end
+        Check(H.Undo() and env.MSUF_DB.player.offsetX == x + 3, "new edit overtook the interrupted drag")
+        Check(H.Undo() and env.MSUF_DB.player.offsetX == x, "second undo did not reach the initial value")
+        H.UnregisterHistoryProvider("test-order")
+        M.EndHistorySession("menu")
+        M.ClearHistory()
+    end
+
+    -- A suspended shell can outlive a provider of a synthetic profile root.
+    -- The root must return on the next comparison, without a combat capture.
+    local rootReads, modules = 0, { enabled = true }
+    ns.ProfileFields.RegisterExternal("suiteModules", {
+        Resolve = function() rootReads = rootReads + 1 return modules end,
+    })
+    assert(H.RegisterHistoryProvider("test-covered", function() return { modules = modules } end,
+        function() return true end, { roots = { suiteModules = true }, covers = function() return true end }))
+    assert(em.State.Enter(nil, { provider = "ellesmere" }) ~= false)
+    ns.Util.InCombat("PLAYER_REGEN_DISABLED")
+    em.State.SuspendExternalPreview()
+    local beforeRemoval = rootReads
+    H.UnregisterHistoryProvider("test-covered")
+    Check(rootReads == beforeRemoval, "provider removal captured the root in combat")
+    ns.Util.InCombat("PLAYER_REGEN_ENABLED")
+    MovePlayer()
+    for _, change in ipairs(H.historyUndo[1].diff) do
+        Check(change.path[2] ~= "suiteModules" and change.path[1] ~= "_msuf2HistoryOwners", "provider root leaked into native undo")
+    end
+    ExternalDiscard()
+    Check(not em.State.IsActive() and env.MSUF_DB.player.offsetX == x and modules.enabled, "owner handoff broke discard")
+    M.ClearHistory()
+
+    -- Simulate a generation change whose normal rebase was blocked at the combat edge.
+    Check(M.StartHistorySession("menu"), "profile test entry failed")
+    Check(M.SetUnitValue("player", "offsetX", x + 9, "test"), "profile test write failed")
+    M.EndHistorySession("menu")
+    ns.ProfileRuntime.BeforeMutation()
+    Check(M.StartHistorySession("menu"), "profile test reopen refused")
+    Check(not M.GetHistoryState().canResetAll and not M.GetHistoryState().canUndo, "opened a previous profile's history")
+    Check(env.MSUF_DB.player.offsetX == x + 9, "profile boundary wrote old values")
+    M.EndHistorySession("menu")
 end
 print("PASS core-only Edit Mode history and late Options bridge: " .. checks .. " checks; selected client set")

@@ -45,7 +45,7 @@ local ENTER_DEFER_DELAY = 0.03
 local active      = false
 local unitKey     = nil
 local provider    = nil
-local externalPreviewSuspended = false
+local externalPreviewSuspended, pendingExternalDiscard = false, false
 local combatFrame = nil
 local combatEventMode = nil
 local pendingCombatExitApply = false
@@ -441,6 +441,9 @@ end
 --- EXIT Edit Mode
 function State.Exit(source)
     if not active then return end
+    -- A second close (including a direct API close) must not turn an already
+    -- accepted discard into a save while the alternate shell waits for regen.
+    if pendingExternalDiscard and source ~= "profile" then return end
     local exitingProvider = provider
     --- PLAYER_REGEN_DISABLED is delivered before InCombatLockdown() turns
     --- true, so a combat exit takes the combat path on the source alone; the
@@ -479,7 +482,7 @@ function State.Exit(source)
     active  = false
     unitKey = nil
     provider = nil
-    externalPreviewSuspended = false
+    externalPreviewSuspended, pendingExternalDiscard = false, false
     --- Only Cancel All of an active session reads the profile copy taken at
     --- Enter; a saved session would otherwise hold it until the next Enter.
     _snapshot, _snapshotProfile = nil, nil
@@ -532,6 +535,15 @@ end
 --- CANCEL ALL - restore DB to pre-edit-mode state, then exit
 function State.CancelAll()
     if not active then return end
+    if IsConfigCombatLocked() then
+        if provider ~= "ellesmere" then return false end
+        -- The alternate shell has already closed. Use its existing suspended
+        -- session and regeneration event to finish the discard after combat.
+        pendingExternalDiscard = true
+        State.SuspendExternalPreview()
+        return true
+    end
+    pendingExternalDiscard = false
     local exitingProvider = provider
 
     --- Drop half-typed popup text before the restore: closing the popups
@@ -544,14 +556,30 @@ function State.CancelAll()
     if EM2.Undo and EM2.Undo.CancelChange then EM2.Undo.CancelChange() end
 
     local history = SharedHistoryService()
-    local restored = history and type(history.CancelHistorySurface) == "function"
-        and history.CancelHistorySurface("edit_mode", true) == true
+    local api = exitingProvider == "msuf" and ExternalEditModeAPI()
+    local discardExternal = api and type(api._EndSession) == "function"
+    local restored, discarded
+    if history and type(history.CancelHistorySurface) == "function" then
+        restored, discarded = history.CancelHistorySurface("edit_mode", true, discardExternal)
+    end
     if restored then
         _snapshot = nil
     else
         --- Menu2 history can be unavailable during an early load failure. Keep
         --- the complete local profile snapshot as a fail-safe Cancel All path.
         restored = RestoreDB()
+    end
+    if not restored then
+        -- A rejected profile transaction has rolled back. Keep the editor
+        -- and its opening point available so the user can retry or save.
+        if exitingProvider == "ellesmere" then
+            -- An external shell cannot retry after closing. Keep the steps
+            -- available to the menu and release the external session.
+            State.Exit("discard-failed")
+        elseif EM2.Ticker and EM2.Ticker.Start then
+            EM2.Ticker.Start()
+        end
+        return false
     end
 
     --- Teardown UI
@@ -576,22 +604,17 @@ function State.CancelAll()
     MSUF.Require("MSUF_EnableArrowKeyNudge", CALLER)(false)
     CancelSessionTimers()
 
-    if restored then
-        --- Apply synchronously - the async path can silently drop when a
-        --- pending commit is already scheduled.
-        ApplyAllSettingsSafe()
+    --- Apply synchronously - the async path can silently drop when a
+    --- pending commit is already scheduled.
+    ApplyAllSettingsSafe()
 
-        --- Belt-and-suspenders: force SetPoint on every unit frame with
-        --- the restored offsetX/Y from the DB.
-        MSUF.Require("MSUF_ForceReanchorAllUnitFrames_Once", CALLER)()
-        -- Cancel replaces the top-level config tables. Force the dedicated
-        -- Priority Frames owner to reacquire gf_priority and restore its secure
-        -- header/anchor immediately, just like unit frames above.
-        ApplyGroupSettingsForKeySafe("priority")
-    else
-        --- Snapshot was unavailable - best-effort exit.
-        ApplyAllSettingsSafe()
-    end
+    --- Belt-and-suspenders: force SetPoint on every unit frame with
+    --- the restored offsetX/Y from the DB.
+    MSUF.Require("MSUF_ForceReanchorAllUnitFrames_Once", CALLER)()
+    -- Cancel replaces the top-level config tables. Force the dedicated
+    -- Priority Frames owner to reacquire gf_priority and restore its secure
+    -- header/anchor immediately, just like unit frames above.
+    ApplyGroupSettingsForKeySafe("priority")
 
     HardHideEditModePreviews()
     RestoreRuntimeAfterEditModeExit()
@@ -600,10 +623,7 @@ function State.CancelAll()
     if history and type(history.EndHistorySession) == "function" then
         history.EndHistorySession("edit_mode")
     end
-    if exitingProvider == "msuf" then
-        local api = ExternalEditModeAPI()
-        if api and type(api._EndSession) == "function" then api._EndSession("discard") end
-    end
+    if discardExternal then api._EndSession("discard", discarded) end
     if State.UpdateCombatListenerRegistration then State.UpdateCombatListenerRegistration() end
     PublishState()
 end
@@ -674,8 +694,13 @@ function State.EnsureCombatListener()
             RestoreAfterCombatExit()
         elseif event == "PLAYER_REGEN_ENABLED" and active
             and provider == "ellesmere" and externalPreviewSuspended then
-            -- EllesmereUI restores its own Unlock Mode movers after 0.5s.
-            State.After("EditMode.ExternalResume", 0.55, State.ResumeExternalPreview)
+            if pendingExternalDiscard then
+                IsConfigCombatLocked(event)
+                State.CancelAll()
+            else
+                -- EllesmereUI restores its own Unlock Mode movers after 0.5s.
+                State.After("EditMode.ExternalResume", 0.55, State.ResumeExternalPreview)
+            end
         end
         if State.UpdateCombatListenerRegistration then State.UpdateCombatListenerRegistration() end
     end)

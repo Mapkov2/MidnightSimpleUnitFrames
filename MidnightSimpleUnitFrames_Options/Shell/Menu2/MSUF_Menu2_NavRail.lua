@@ -394,26 +394,26 @@ local function HistoryTooltipText(kind)
     elseif kind == "undo" and s.canResetAll and s.stepsDropped then
         return M.Tr(OLDER_CHANGES)
     else
-        text = M.Format(kind == "undo" and "Nothing to undo since the MSUF menu was opened.\nUndo: %d   Redo: %d"
-            or "Nothing to redo since the MSUF menu was opened.\nUndo: %d   Redo: %d", undoCount, redoCount)
+        local empty = kind == "undo" and M.Tr("Nothing to undo.") or M.Tr("Nothing to redo.")
+        text = M.Format("%s\nUndo: %d   Redo: %d", empty, undoCount, redoCount)
     end
     if kind == "undo" and s.canResetAll then
-        text = text .. "\n" .. M.Tr("Shift-click: undo all changes since the MSUF menu was opened (asks first).")
+        text = text .. "\n" .. M.Tr("History lasts until you reload or switch profiles. Shift-click to undo all changes after confirmation.")
     end
     return text
 end
--- The changes since the menu opened, also those whose steps the history no longer holds.
+-- Count edits across both editors, including those evicted from the step history.
 local function SessionChangeCount(s)
     return tonumber(s.sessionUndoCount) or tonumber(s.undoCount) or 0
 end
--- Undo all (and Shift-click on Undo): every change of the open session is undone
+-- Undo all (and Shift-click on Undo): every change in this profile session is undone
 -- and the history is cleared, so it asks first and says how many steps go.
 local function ConfirmResetHistorySession()
     local s = M.GetHistoryState and M.GetHistoryState() or {}
     if not (s.canResetAll and M.ResetHistorySession) then return end
     local count = SessionChangeCount(s)
     M.ShowPrompt("MSUF2_RESET_HISTORY_SESSION_CONFIRM", {
-        text = M.Format("Undo all changes made since the MSUF menu was opened?\n\nChanges undone: %d. Undo and redo are cleared afterwards.",
+        text = M.Format("Undo all changes to this profile in this session?\n\nChanges undone: %d. Undo and redo will be cleared.",
             count),
         accept = M.Tr("Undo all"),
         cancel = CANCEL or M.Tr("Cancel"),
@@ -642,8 +642,8 @@ local function BuildHistoryStrip(row)
         local nextChange = canRedo and (s.redoChange or s.redoLabel)
         T.SetTranslatedText(controls.nextRedo, nextChange and M.Format("Redo: %s", nextChange) or "")
         local count = canResetAll and SessionChangeCount(s) or 0
-        T.SetTranslatedText(controls.count, count > 0 and M.Format(count == 1 and "%d change since you opened the menu"
-            or "%d changes since you opened the menu", count) or "")
+        T.SetTranslatedText(controls.count, count > 0 and M.Format(count == 1 and "%d change this session"
+            or "%d changes this session", count) or "")
         controls.undoAll:SetShown(canResetAll)
         LayoutHistoryStrip(controls)
         undoButton:SetEnabled(canUndo)

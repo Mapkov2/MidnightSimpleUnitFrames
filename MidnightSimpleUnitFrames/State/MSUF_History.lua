@@ -64,6 +64,8 @@ function M.EnsureDB()
     lastEnsuredDB = _G.MSUF_DB
     return _G.MSUF_DB
 end
+-- Budget for individual undo/redo entries across all stacks. The sparse
+-- reset point separately retains the first value of each edited path.
 local HISTORY_BYTE_BUDGET = 4 * 1024 * 1024
 local DIFF_ENTRY_BYTES, DIFF_TABLE_BYTES = 64, 80
 local historyDepth = 0
@@ -82,7 +84,7 @@ local historySnapshotFailureReported = false
 local historyCursorPartial = false
 local historyStepSerial = 0
 local historyFirstUnsyncedStep = 0
--- Changes since the session started, counted apart from the stack: the byte budget drops old steps, the changes stay.
+-- Count edits since reload or an explicit reset, including steps evicted by the byte budget.
 local historySessionChanges = 0
 local function WipeTable(t)
     for k in pairs(t) do t[k] = nil end
@@ -185,7 +187,7 @@ local function SnapshotProfileRouting()
     }
 end
 local Providers = MSUF.HistoryProviders
-local ForgetHistoryPath, SyncHistoryCursor, SettleHistoryCursor
+local ForgetHistoryPath, SyncHistoryCursor, SettleHistoryCursor, RefreshSessionDirty
 function M.RegisterHistoryProvider(key, capture, restore, metadata)
     local registered, previous = Providers.Register(key, capture, restore, metadata)
     if not registered then return false end
@@ -197,7 +199,9 @@ function M.RegisterHistoryProvider(key, capture, restore, metadata)
         if not validRoots then Providers.RestoreRegistration(key, previous) return false end
         cursor.externalProviders = cursor.externalProviders or {}
         cursor.externalProviders[key] = value
-        ForgetHistoryPath({ "externalProviders", key })
+        -- Returning providers must retain the baseline of their previous
+        -- steps. Only a live replacement invalidates the prior payload.
+        if previous then ForgetHistoryPath({ "externalProviders", key }) end
         for _, alias in ipairs(metadata and metadata.aliases or {}) do cursor.externalProviders[alias] = nil end
         for root in pairs(roots or {}) do
             cursor.profileDB[root] = nil
@@ -207,8 +211,24 @@ function M.RegisterHistoryProvider(key, capture, restore, metadata)
     end
     return true
 end
+local function RemoveProviderFromCursor(cursor, key)
+    if not cursor or not cursor.externalProviders then return end
+    cursor.externalProviders[key] = nil
+    -- The synthetic root reverts to its regular profile owner. Registration
+    -- changes are not edits and must never leak into a later native step.
+    local owners = cursor._msuf2HistoryOwners
+    if not owners then return end
+    for root, owner in pairs(owners) do
+        if owner == key and not IsConfigCombatLocked() then
+            owners[root] = nil
+            cursor.profileDB[root] = MSUF.ProfileFields.ExternalSnapshot(M.EnsureDB(), root)
+        end
+    end
+    if not next(owners) then cursor._msuf2HistoryOwners = nil end
+end
 function M.UnregisterHistoryProvider(key)
     Providers.Unregister(key)
+    RemoveProviderFromCursor(historySessionSnapshot, key)
 end
 local function OwnedViewTable(parent, key, owned, create)
     local child = parent[key]
@@ -252,13 +272,24 @@ local function BaseProfileView(db, excluded)
     if excluded then for root in pairs(excluded) do view[root] = nil end end
     return view
 end
-local function SnapshotDB(view)
+-- The sparse reset point survives closed windows. Its changed element keys
+-- select complete live owner records, including fields absent from a step.
+local function EditedElements()
+    local tree = historySessionBaseSnapshot and historySessionBaseSnapshot.tree
+    local external = tree and tree.kids and tree.kids.externalEditMode
+    local elements = external and external.kids and external.kids.elements
+    return elements and elements.kids
+end
+local function CaptureExternal(keys)
+    local api = MSUF.EditModeAPI or _G.MSUF_EditModeAPI
+    if type(api) == "table" and type(api._CaptureHistorySnapshot) == "function" then
+        return api._CaptureHistorySnapshot(keys)
+    end
+end
+local function SnapshotDB(view, keys)
     local externalProviders, externalRoots = Providers.Capture(not view)
     if not externalProviders then return nil end
-    local externalAPI = (type(MSUF) == "table" and MSUF.EditModeAPI) or _G.MSUF_EditModeAPI
-    local externalState = type(externalAPI) == "table"
-        and type(externalAPI._CaptureHistorySnapshot) == "function"
-        and externalAPI._CaptureHistorySnapshot() or nil
+    local externalState = CaptureExternal(keys or EditedElements())
     local profileDB
     if view and MSUF.ProfileVariants then profileDB = BaseProfileView(M.EnsureDB(), externalRoots)
     elseif view then profileDB = M.EnsureDB()
@@ -276,8 +307,8 @@ local function SnapshotDB(view)
 end
 local snapshotProfiles = setmetatable({}, { __mode = "k" })
 local SnapshotUnstampedDB = SnapshotDB
-SnapshotDB = function(view)
-    local snapshot = SnapshotUnstampedDB(view)
+SnapshotDB = function(view, keys)
+    local snapshot = SnapshotUnstampedDB(view, keys)
     local runtime = MSUF.ProfileRuntime
     if type(snapshot) == "table" and runtime and runtime.Identity then
         snapshotProfiles[snapshot] = runtime.Identity()
@@ -353,12 +384,19 @@ local function NotifyHistoryChanged(refreshMenu)
     MSUF.PublicGlobals.MSUF_EM_RefreshHistoryControls()
     if refreshMenu == true then QueueMenuRefresh() end
 end
-function M.SyncExternalHistoryState()
+function M.SyncExternalHistoryState(discarded)
     NoteWrite()
     if HistoryBusy() then return false end
     if not historySessionActive then return false end
-    SettleHistoryCursor()
-    SyncHistoryCursor()
+    if discarded and historySessionSnapshot then
+        -- Only a surviving editor needs to follow the outcome of discard.
+        -- Do not record a refusal or a teardown callback as another gesture.
+        historySessionSnapshot.externalEditMode = CaptureExternal(EditedElements())
+        RefreshSessionDirty()
+    else
+        SettleHistoryCursor()
+        SyncHistoryCursor()
+    end
     NotifyHistoryChanged(false)
     return true
 end
@@ -458,8 +496,37 @@ local function DiffTable(a, b, depth, strict, entriesLeft, bytesLeft)
     diffSeen[b] = nil
     return entriesLeft, bytesLeft
 end
+-- A late registration, removal or change of editor is not an edit.
+-- Compare only owners captured on both sides, including deferred commits.
+local function AlignExternalElements(before, after)
+    local previous, current = before.externalEditMode, after.externalEditMode
+    if not previous or not current then
+        before.externalEditMode = current
+        return
+    end
+    local old, live = previous.elements, current.elements
+    for key in pairs(old) do
+        if not live[key] then old[key] = nil end
+    end
+    for key, state in pairs(live) do
+        if not old[key] then old[key] = state end
+    end
+end
 local function ProfileDiff(before, after)
     if type(before) ~= "table" or type(after) ~= "table" then return nil end
+    -- A suspended editor cannot read a released root during combat. Its old
+    -- ownership record marks it for adoption from the next safe comparison.
+    local owners = before._msuf2HistoryOwners
+    if owners then
+        for root, key in pairs(owners) do
+            if not Providers.ResolveKey(key) then
+                before.profileDB[root] = DeepCopy(after.profileDB[root])
+                owners[root] = nil
+            end
+        end
+        if not next(owners) then before._msuf2HistoryOwners = nil end
+    end
+    if before.externalEditMode or after.externalEditMode then AlignExternalElements(before, after) end
     diffOut, diffSeen = {}, {}
     diffStrictProfile = MSUF.ProfileVariants ~= nil and MSUF.ProfileFields ~= nil
     local ok = DiffTable(before, after, 0, false, DIFF_LIMIT_COUNT, DIFF_LIMIT_BYTES)
@@ -488,10 +555,10 @@ local function WriteHistoryPath(target, path, value)
     end
     target[path[last]] = value
 end
-local function NewHistoryPoint()
-    -- changes: the session count when the point was taken.
-    local point = { tree = {}, changes = historySessionChanges }
-    snapshotProfiles[point] = snapshotProfiles[historySessionSnapshot]
+local function NewHistoryPoint(snapshot)
+    -- Each surface can still discard just the edits made since it opened.
+    local point = { tree = {}, changes = historySessionChanges, dropped = historySessionBaseSnapshot and historySessionBaseSnapshot.dropped }
+    snapshotProfiles[point] = snapshotProfiles[snapshot or historySessionSnapshot]
     return point
 end
 local function FoldSavedValues(node, holder, key)
@@ -574,14 +641,37 @@ local function PointDiffers(node, value)
     end
     return false
 end
-local function RefreshSessionDirty()
-    local base, cursor = historySessionBaseSnapshot, historySessionSnapshot
+local function PruneRestoredOwners(node, records)
+    if not (node and node.kids and records) then return end
+    for key, owner in pairs(node.kids) do
+        local state = records[key]
+        if state ~= nil and owner.kids and not PointDiffers(owner, state) then
+            -- A redo may need the key, even though no values need restoring.
+            owner.kids = nil
+        end
+    end
+end
+local function PruneRestoredPoint(point, cursor)
+    local roots = point and point.tree.kids
+    if not roots or not cursor then return end
+    local external = roots.externalEditMode
+    local elements = external and external.kids and external.kids.elements
+    PruneRestoredOwners(elements, cursor.externalEditMode and cursor.externalEditMode.elements)
+    PruneRestoredOwners(roots.externalProviders, cursor.externalProviders)
+end
+RefreshSessionDirty = function(cursor)
+    local base = historySessionBaseSnapshot
+    cursor = cursor or historySessionSnapshot
+    PruneRestoredPoint(base, cursor)
+    for _, marker in pairs(historySurfaceMarkers) do PruneRestoredPoint(marker.point, cursor) end
     historySessionDirty = historySessionActive and base ~= nil and type(cursor) == "table"
         and PointDiffers(base.tree, cursor) or false
 end
 -- untracked: the changes join the starting state (no session point remembers them, so Undo all keeps them).
 local function ApplyChanges(target, changes, field, replaced, untracked)
-    local remember = not untracked and historySessionActive and target == historySessionSnapshot
+    -- A scoped write can settle after a combat close. Closed Undo/Redo also
+    -- stages a temporary cursor (with a rollback journal) before reopening.
+    local remember = not untracked and historySessionBaseSnapshot and (target == historySessionSnapshot or replaced ~= nil)
     local first, last, step = 1, #changes, 1
     if field == "before" then first, last, step = #changes, 1, -1 end
     for i = first, last, step do
@@ -688,18 +778,12 @@ end
 function M.HistoryRetainedBytes()
     return CountRetainedSteps(RetainedHistoryStacks())
 end
--- A step in force when the session opened: the opening Undo stack's newest one and every older step (a Redo step is
--- always newer than every Undo step).
-local function InForceAtOpen(base, entry)
-    local held = base.startUndo and base.startUndo[#base.startUndo]
-    return held ~= nil and entry.seq <= held.seq
-end
 local function TrimHistoryToBudget(budget)
     local stacks, count = RetainedHistoryStacks()
     local bytes = CountRetainedSteps(stacks, count)
     local live = stacks[1]
     local newest = live[#live]
-    local base = historySessionActive and historySessionBaseSnapshot
+    local base = historySessionBaseSnapshot
     while bytes > budget do
         local victim
         for s = 1, count do
@@ -708,8 +792,10 @@ local function TrimHistoryToBudget(budget)
             if candidate and (not victim or candidate.seq < victim.seq) then victim = candidate end
         end
         if not victim or victim == newest then break end
-        -- A dropped step whose state differs from the opening one (made, or undone, since): only Undo all takes it back.
-        if base and (live[1] == victim) ~= InForceAtOpen(base, victim) then base.dropped = true end
+        if base and live[1] == victim then base.dropped = true end
+        for _, marker in pairs(historySurfaceMarkers) do
+            if marker.undo[1] == victim then marker.point.dropped = true end
+        end
         for s = 1, count do
             local stack = stacks[s]
             local drop = s % 2 == 1 and (stack[1] == victim and 1 or 0) or (stack[#stack] == victim and #stack or 0)
@@ -744,16 +830,41 @@ local function RecordHistoryStep(label, source, before, diff)
     snapshotProfiles[entry] = snapshotProfiles[before]
     stack[#stack + 1] = entry
     WipeTable(redo)
-    TrimHistoryToBudget(HISTORY_BYTE_BUDGET)
-    if historySessionActive then
-        historySessionDirty = true
-        historySessionChanges = historySessionChanges + 1
+    -- A deferred drag can finish with both surfaces closed. No cursor is
+    -- retained in that case, so take first values from the committed diff.
+    if not historySessionActive then
+        historySessionBaseSnapshot = historySessionBaseSnapshot or NewHistoryPoint(before)
+        for i = 1, #diff do RememberPointValue(historySessionBaseSnapshot, diff[i].path, diff[i].before) end
     end
+    TrimHistoryToBudget(HISTORY_BYTE_BUDGET)
+    historySessionDirty = true
+    historySessionChanges = historySessionChanges + 1
     NotifyHistoryChanged(false)
     if uiBridge then
         UI("ShowHistoryFeedback", label, change)
     end
     return true
+end
+-- A cold cursor can span addon loading. Bring its ownership map forward
+-- before diffing, without making registration part of the native gesture.
+local function AlignPendingProviders(before, after)
+    if not (before and after and before.externalProviders and after.externalProviders) then return end
+    local old, current = before.externalProviders, after.externalProviders
+    for key in pairs(old) do
+        if not Providers.ResolveKey(key) then RemoveProviderFromCursor(before, key) end
+    end
+    for key, value in pairs(current) do
+        if old[key] == nil then
+            old[key] = DeepCopy(value)
+            for root, owner in pairs(after._msuf2HistoryOwners or {}) do
+                if owner == key then
+                    before._msuf2HistoryOwners = before._msuf2HistoryOwners or {}
+                    before._msuf2HistoryOwners[root] = key
+                    before.profileDB[root] = nil
+                end
+            end
+        end
+    end
 end
 SettleHistoryCursor = function()
     if not historyCursorPartial or historyTransaction or deferredHistoryCommit then return end
@@ -763,12 +874,14 @@ SettleHistoryCursor = function()
         return
     end
     if IsConfigCombatLocked() then return end
-    local drift = ProfileDiff(cursor, SnapshotDB(true))
-    historyCursorPartial = false
+    local after = SnapshotDB(true)
+    AlignPendingProviders(cursor, after)
+    local drift = ProfileDiff(cursor, after)
     if not drift then
         ReportHistorySnapshotFailure()
-        return
+        return false
     end
+    historyCursorPartial = false
     if #drift == 0 then return end
     ApplyChanges(cursor, drift, "after")
     local undo = EnsureHistoryStacks()
@@ -1214,7 +1327,7 @@ local function RestoreHistoryProfile(activeDB, profileDB, reason, excluded)
     if MSUF.ProfileFields and MSUF.ProfileFields.ApplyExternal then MSUF.ProfileFields.ApplyExternal(reason) end
     return true
 end
-local function RestoreHistoryState(snapshot, reason, source, restoreAll)
+local function RestoreHistoryState(snapshot, reason, source, restoreAll, elements)
     local profileDB = HistoryProfileDB(snapshot)
     local plan = Providers.Prepare(snapshot)
     if not plan or type(profileDB) ~= "table"
@@ -1223,13 +1336,14 @@ local function RestoreHistoryState(snapshot, reason, source, restoreAll)
     end
     RestoreProfileRouting(snapshot)
     local externalAPI = MSUF.EditModeAPI
-    if externalAPI and snapshot.externalEditMode then
-        local ok = externalAPI._RestoreHistorySnapshot(snapshot.externalEditMode, reason or "history")
-        if ok == false then return false end
+    local restored = true
+    if externalAPI and snapshot.externalEditMode and elements ~= false then
+        restored = externalAPI._RestoreHistorySnapshot(snapshot.externalEditMode, reason or "history", elements) ~= false
+        if not restored and not restoreAll then return false end
     end
-    return Providers.Restore(snapshot, reason, source, restoreAll, plan)
+    return Providers.Restore(snapshot, reason, source, restoreAll, plan) and restored
 end
-local function RestoreHistorySnapshot(snapshot, reason, source, restoreAll)
+local function RestoreHistorySnapshot(snapshot, reason, source, restoreAll, elements)
     local profileDB = HistoryProfileDB(snapshot)
     local activeDB = M.EnsureDB()
     local activeGeneral = activeDB and activeDB.general
@@ -1241,7 +1355,7 @@ local function RestoreHistorySnapshot(snapshot, reason, source, restoreAll)
     local scaleChanged = wasEnabled ~= willEnable
         or (willEnable and tonumber(activeUi.Scale) ~= tonumber(restoredUi.Scale))
     local setterOnly = CaptureSetterOnlySettings()
-    if not RestoreHistoryState(snapshot, reason, source, restoreAll) then return false end
+    if not RestoreHistoryState(snapshot, reason, source, restoreAll, elements) then return false end
     if scaleChanged and type(_G.MSUF_ApplyCurrentProfileGlobalUiScale) == "function" then
         _G.MSUF_ApplyCurrentProfileGlobalUiScale()
     end
@@ -1279,17 +1393,33 @@ local function RestoreHistorySnapshot(snapshot, reason, source, restoreAll)
     MSUF.PublicGlobals.MSUF_EM_RefreshAfterHistoryRestore(reason or "MSUF2_HISTORY", source)
     return true
 end
-local function RunHistoryRestore(snapshot, reason, source, restore, trustProfile)
+-- Apply and roll back the same owners. An unrelated element can be
+-- unavailable outside its editor and must not veto an ordinary menu Undo.
+local function ChangedElements(changes)
+    if not changes then return changes end
+    local keys
+    for i = 1, #changes do
+        local path = changes[i].path
+        if path[1] == "externalEditMode" and path[3] then
+            keys = keys or {}
+            keys[path[3]] = true
+        end
+    end
+    return keys or false
+end
+local function RunHistoryRestore(snapshot, reason, source, restore, trustProfile, changes)
     if type(snapshot) ~= "table" then return false end
     if trustProfile ~= true and IsForeignProfileSnapshot(snapshot) then return false, "profile_mismatch" end
     historyRestoring = true
-    local ok, why = Providers.Transaction(snapshot, reason, source, SnapshotDB, restore)
+    local elements = ChangedElements(changes)
+    local ok, why = Providers.Transaction(snapshot, reason, source, SnapshotDB, restore, elements)
     historyRestoring = false
     NoteWrite()
+    if why == "history_snapshot_failed" then MSUF.Chat("warn", "The settings could not be restored; the history entry was kept.") end
     return ok, why
 end
-local function ApplyHistorySnapshot(snapshot, reason, source, trustProfile)
-    return RunHistoryRestore(snapshot, reason, source, RestoreHistorySnapshot, trustProfile)
+local function ApplyHistorySnapshot(snapshot, reason, source, trustProfile, changes)
+    return RunHistoryRestore(snapshot, reason, source, RestoreHistorySnapshot, trustProfile, changes)
 end
 -- A whole-profile snapshot pair with no menu caller: the history contract smokes (core and Suite)
 -- capture and restore through it. The menu itself goes through Undo and Redo.
@@ -1319,6 +1449,14 @@ function M.IsHistoryWriteOpen()
     HealLeakedHistoryDepth()
     return historyDepth > 0 or historyRestoring or (historyTransaction ~= nil and historyTransaction.announced ~= true)
 end
+-- Keep the original cursor when the first capture after combat fails. The
+-- next explicit action retries it, without scheduling any background work.
+local function FinishPendingHistory(warn)
+    if deferredHistoryCommit then M.FlushDeferredHistory() end
+    if not deferredHistoryCommit and SettleHistoryCursor() ~= false then return true end
+    if warn then MSUF.Chat("warn", "The settings could not be restored; the history entry was kept.") end
+    return false
+end
 function M.CaptureHistory(label, source, fn, scope)
     if type(fn) ~= "function" then return nil end
     if M.BlockCombatAction() then return false end
@@ -1339,10 +1477,13 @@ function M.CaptureHistory(label, source, fn, scope)
         end
         return result
     end
+    -- The menu can remain visible after a failed opening capture. Finish
+    -- its older drag before taking the baseline for this action.
+    if deferredHistoryCommit then M.FlushDeferredHistory() end
     local root = scope and ScopedHistoryRoot(historySessionSnapshot, scope)
     local providerKey = not root and scope and ScopedProviderKey(historySessionSnapshot, scope)
-    if not root and not providerKey then SettleHistoryCursor() end
-    local before = CurrentHistorySnapshot()
+    local ready = root or providerKey or SettleHistoryCursor() ~= false
+    local before = not deferredHistoryCommit and ready and CurrentHistorySnapshot()
     local snapshotted = type(before) == "table"
     if not snapshotted then ReportHistorySnapshotFailure() end
     EnterHistoryDepth()
@@ -1395,6 +1536,7 @@ local function RestoreStack(stack, saved)
     for i = 1, #(saved or {}) do stack[i] = saved[i] end
 end
 local function DeferHistoryCommit(label, source, before)
+    if type(before) ~= "table" then return false end
     if deferredHistoryCommit then return true end
     deferredHistoryCommit = {
         label = label or "Menu change",
@@ -1406,8 +1548,14 @@ end
 function M.FlushDeferredHistory(afterSnapshot)
     if IsConfigCombatLocked() or not deferredHistoryCommit then return false end
     local pending = deferredHistoryCommit
+    local external = pending.before.externalEditMode
+    afterSnapshot = type(afterSnapshot) == "table" and afterSnapshot or SnapshotDB(true, external and external.elements)
+    if not afterSnapshot then
+        ReportHistorySnapshotFailure()
+        return false
+    end
     deferredHistoryCommit = nil
-    afterSnapshot = type(afterSnapshot) == "table" and afterSnapshot or SnapshotDB(true)
+    AlignPendingProviders(pending.before, afterSnapshot)
     local pushed = PushHistory(pending.label, pending.source, pending.before, afterSnapshot)
     if pushed and M.MarkMenuDataDirty then M.MarkMenuDataDirty("history") end
     return pushed, afterSnapshot
@@ -1418,22 +1566,32 @@ function M.DeferPreparedHistory(prepared)
 end
 function M.StartHistorySession(surface)
     if IsConfigCombatLocked() then return false end
+    if IsForeignProfileSnapshot(historySessionBaseSnapshot) then RebaseHistoryToActiveProfile() end
     surface = tostring(surface or "menu")
     if historySurfaces[surface] then
         M.FlushDeferredHistory()
-        return true
+        return not deferredHistoryCommit
     end
-    SettleHistoryCursor()
+    -- Entry is not an edit. Seed before settling a pending menu step,
+    -- otherwise it would record the whole registry as its own change.
+    if surface == "edit_mode" and historySessionActive and historySessionSnapshot then
+        historySessionSnapshot.externalEditMode = CaptureExternal(EditedElements())
+    end
     if not historySessionActive then
         HealLeakedHistoryDepth()
         historyRestoring = false
     end
-    M.FlushDeferredHistory()
+    if not FinishPendingHistory() then return false end
     local fresh = not historySessionActive
     if fresh then
         historyCursorPartial = false
-        historySessionChanges = 0
         historySessionSnapshot = SnapshotDB()
+        if not historySessionSnapshot then
+            -- Do not create an unstamped marker. Edit Mode can use its local
+            -- profile fallback and a later entry can retry the full capture.
+            ReportHistorySnapshotFailure()
+            return false
+        end
     end
     local undo, redo = EnsureHistoryStacks()
     historySurfaces[surface] = true
@@ -1445,10 +1603,8 @@ function M.StartHistorySession(surface)
     }
     if fresh then
         historySessionActive = true
-        historySessionBaseSnapshot = NewHistoryPoint()
-        historySessionBaseSnapshot.startUndo = CopyStack(undo)
-        historySessionBaseSnapshot.startRedo = CopyStack(redo)
-        historySessionDirty = false
+        historySessionBaseSnapshot = historySessionBaseSnapshot or NewHistoryPoint()
+        RefreshSessionDirty()
     end
     NotifyHistoryChanged()
     return true
@@ -1469,9 +1625,17 @@ function M.EndHistorySession(surface)
     if historySurfaceCount == 0 then
         SettleHistoryCursor()
         historySessionActive = false
-        historySessionBaseSnapshot = nil
         if not historyCursorPartial then historySessionSnapshot = nil end
-        historySessionDirty = false
+    elseif surface == "edit_mode" and not combatLocked and historySessionSnapshot then
+        -- Match the menu capture without calling owners during teardown.
+        local external, keys = historySessionSnapshot.externalEditMode, EditedElements()
+        if external and keys then
+            for key in pairs(external.elements) do
+                if not keys[key] then external.elements[key] = nil end
+            end
+        else
+            historySessionSnapshot.externalEditMode = nil
+        end
     end
     if combatLocked then
         CancelQueuedMenuRefresh()
@@ -1480,15 +1644,92 @@ function M.EndHistorySession(surface)
     end
     return true
 end
+local function MissingHistoryOwner(cursor, path)
+    if path[1] == "externalProviders" and path[2] then return not Providers.ResolveKey(path[2]) end
+    if path[1] ~= "externalEditMode" or not path[3] then return false end
+    local external = cursor.externalEditMode
+    return not external or not external.elements[path[3]]
+end
 local function RewindCursorToPoint(point)
+    if not FinishPendingHistory(true) then return nil end
     local cursor = CurrentHistorySnapshot()
     if type(cursor) ~= "table" then return nil end
     SyncHistoryCursor()
     local changes, replaced = PointChanges(point.tree, 0, {}, {}), {}
+    -- A bulk reset can still restore every available owner. Never manufacture
+    -- a record from a single changed field for an element that has gone away.
+    local kept, skipped = 0
+    for i = 1, #changes do
+        if MissingHistoryOwner(cursor, changes[i].path) then
+            skipped = skipped or {}
+            skipped[#skipped + 1] = changes[i]
+        else
+            kept = kept + 1
+            changes[kept] = changes[i]
+        end
+    end
+    for i = #changes, kept + 1, -1 do changes[i] = nil end
     ApplyChanges(cursor, changes, "before", replaced)
-    return cursor, changes, replaced
+    return cursor, changes, replaced, skipped
 end
-function M.CancelHistorySurface(surface, restoreState)
+local function ReturnedElements(skipped)
+    -- Restoring a provider can bring its elements back. Give those elements
+    -- one pass, without replaying the profile or its providers a second time.
+    local keys = ChangedElements(skipped)
+    if not keys then return skipped end
+    local live = CaptureExternal(keys)
+    if not live then return skipped end
+    local returned, missing = {}, {}
+    for i = 1, #skipped do
+        local change = skipped[i]
+        local path = change.path
+        local key = path[1] == "externalEditMode" and path[3]
+        if key and live.elements[key] then
+            returned[#returned + 1] = change
+        else
+            missing[#missing + 1] = change
+        end
+    end
+    if #returned == 0 then return skipped end
+    return #missing > 0 and missing or nil, live, returned
+end
+local function RestoreBulk(cursor, reason, source, restore, changes, skipped, discardExternal)
+    local restoreChanges = changes
+    if discardExternal then restoreChanges = false end
+    if not skipped then return RunHistoryRestore(cursor, reason, source, restore, false, restoreChanges) end
+    local rollback, keys
+    local function RestoreWithRejoin(snapshot, why, origin, restoreAll, elements)
+        -- A returning element was absent from the transaction's initial capture.
+        -- Roll it back before its provider goes away again.
+        local rolledBack = not rollback or MSUF.EditModeAPI._RestoreHistorySnapshot(rollback, why, keys)
+        if not restore(snapshot, why, origin, restoreAll, elements) then return false end
+        if restoreAll then return rolledBack end
+        local live, returned
+        skipped, live, returned = ReturnedElements(skipped)
+        if not returned then return true end
+        keys = ChangedElements(returned)
+        if not discardExternal then rollback = DeepCopy(live) end
+        ApplyChanges({ externalEditMode = live }, returned, "before")
+        if not discardExternal and not MSUF.EditModeAPI._RestoreHistorySnapshot(live, why, keys) then return false end
+        if not cursor.externalEditMode then cursor.externalEditMode = live end
+        for key in pairs(keys) do cursor.externalEditMode.elements[key] = live.elements[key] end
+        return true
+    end
+    local ok, why = RunHistoryRestore(cursor, reason, source, RestoreWithRejoin, false, restoreChanges)
+    return ok, why, skipped
+end
+local function ForgetSkippedDiscard(skipped)
+    -- Only forget the leaf if it was still at the session baseline on entry.
+    -- Older edits to the same owner must survive a later editor's discard.
+    local base = historySessionBaseSnapshot
+    for i = 1, #skipped do
+        local path, node = skipped[i].path, base and base.tree
+        for j = 1, #path - 1 do node = node and node.kids and node.kids[path[j]] end
+        local leaf = node and node.kids and node.kids[path[#path]]
+        if leaf and leaf.saved and DeepEqual(leaf.value, skipped[i].before) then node.kids[path[#path]] = nil end
+    end
+end
+function M.CancelHistorySurface(surface, restoreState, discardExternal)
     if IsConfigCombatLocked() then return false end
     surface = tostring(surface or "menu")
     local marker = historySurfaceMarkers[surface]
@@ -1498,17 +1739,28 @@ function M.CancelHistorySurface(surface, restoreState)
         return false
     end
     if historyTransaction then M.CancelHistoryTransaction() end
+    local discarded, skipped
     if restoreState == true then
-        local cursor, changes, replaced = RewindCursorToPoint(marker.point)
+        local cursor, changes, replaced, missing = RewindCursorToPoint(marker.point)
+        skipped = missing
         if not cursor then return false end
         local setterOnly = CaptureSetterOnlySettings()
-        if not RunHistoryRestore(cursor, "MSUF2_HISTORY_CANCEL_SURFACE", surface, RestoreHistoryState) then
+        -- Native Edit Mode already discards its external session at teardown.
+        -- Let it restore each owner once, independently of the profile transaction.
+        local ok, why
+        ok, why, skipped = RestoreBulk(cursor, "MSUF2_HISTORY_CANCEL_SURFACE", surface, RestoreHistoryState, changes, skipped, discardExternal)
+        if not ok then
             RevertChanges(cursor, changes, replaced, "before")
-            return false
+            return false, why
         end
         ResyncSetterOnlySettings(setterOnly)
+        if skipped then ForgetSkippedDiscard(skipped) end
+        -- Listeners can register elements and resync the cursor between
+        -- teardown and EndSession. Keep the approved discard targets private.
+        if discardExternal then discarded = DeepCopy(cursor.externalEditMode) end
         marker.point.tree = {}
         historySessionChanges = marker.point.changes
+        if historySessionBaseSnapshot then historySessionBaseSnapshot.dropped = marker.point.dropped end
     else
         SyncHistoryCursor()
     end
@@ -1517,13 +1769,13 @@ function M.CancelHistorySurface(surface, restoreState)
     RestoreStack(redo, marker.redo)
     RefreshSessionDirty()
     NotifyHistoryChanged(true)
-    return true
+    if skipped then MSUF.Chat("warn", "Some add-on settings could not be restored. Check the affected elements.") end
+    return true, discarded
 end
 function M.CheckpointHistory(label, source)
     NoteWrite()
     if M.BlockCombatAction() then return false end
-    if HistoryBusy() or not historySessionActive then return false end
-    SettleHistoryCursor()
+    if HistoryBusy() or not historySessionActive or not FinishPendingHistory() then return false end
     local before = CurrentHistorySnapshot()
     local after = SnapshotDB(true)
     if type(before) ~= "table" or type(after) ~= "table" then ReportHistorySnapshotFailure() end
@@ -1536,9 +1788,10 @@ function M.BeginHistoryTransaction(label, source, scope, announced)
     if M.BlockCombatAction() then return false end
     if historyTransaction and source and historyTransaction.source ~= source then M.CommitHistoryTransaction() end
     if HistoryBusy() or not historySessionActive then return false end
+    if deferredHistoryCommit and not FinishPendingHistory() then return false end
     local root = scope and ScopedHistoryRoot(historySessionSnapshot, scope)
     local providerKey = not root and scope and ScopedProviderKey(historySessionSnapshot, scope)
-    if not root and not providerKey then SettleHistoryCursor() end
+    if not root and not providerKey and SettleHistoryCursor() == false then return false end
     local before = CurrentHistorySnapshot()
     if type(before) ~= "table" then ReportHistorySnapshotFailure() end
     historyTransaction = {
@@ -1554,8 +1807,7 @@ function M.BeginHistoryTransaction(label, source, scope, announced)
 end
 function M.PrepareHistoryChange(label, source)
     if M.BlockCombatAction() then return nil end
-    if HistoryBusy() then return nil end
-    SettleHistoryCursor()
+    if HistoryBusy() or not FinishPendingHistory() then return nil end
     local before = CurrentHistorySnapshot()
     if type(before) ~= "table" then ReportHistorySnapshotFailure() end
     return {
@@ -1636,31 +1888,33 @@ function M.ResetHistorySession()
     if M.BlockCombatAction() then return false end
     if not historySessionActive or type(historySessionBaseSnapshot) ~= "table" then return false end
     local base = historySessionBaseSnapshot
-    local cursor, changes, replaced = RewindCursorToPoint(base)
+    if IsForeignProfileSnapshot(base) then
+        RebaseHistoryToActiveProfile()
+        return false
+    end
+    local cursor, changes, replaced, skipped = RewindCursorToPoint(base)
     if not cursor then return false end
-    local ok, why = ApplyHistorySnapshot(cursor, "MSUF2_HISTORY_RESET_SESSION")
-    if not ok then RevertChanges(cursor, changes, replaced, "before") end
-    if ok then
-        local priorUndo, priorRedo = base.startUndo, base.startRedo
-        if priorUndo and #priorUndo > 0 then
-            historySessionChanges = 0
-            local undo, redo = EnsureHistoryStacks()
-            RestoreStack(undo, priorUndo)
-            RestoreStack(redo, priorRedo)
-            historySessionBaseSnapshot = NewHistoryPoint()
-            historySessionBaseSnapshot.startUndo = CopyStack(undo)
-            historySessionBaseSnapshot.startRedo = CopyStack(redo)
-            for surface in pairs(historySurfaces) do
-                historySurfaceMarkers[surface] = { undo = CopyStack(undo), redo = CopyStack(redo), point = NewHistoryPoint() }
-            end
-            historySessionDirty = false
-            NotifyHistoryChanged()
-        else
-            M.ClearHistory()
+    if skipped then
+        local changed = false
+        for i = 1, #changes do
+            if not DeepEqual(replaced[i], changes[i].before) then changed = true break end
+        end
+        if not changed then
+            RevertChanges(cursor, changes, replaced, "before")
+            MSUF.Chat("warn", "The settings could not be restored; the history entry was kept.")
+            return false
         end
     end
+    local ok, why
+    ok, why, skipped = RestoreBulk(cursor, "MSUF2_HISTORY_RESET_SESSION", nil, RestoreHistorySnapshot, changes, skipped)
+    if not ok then RevertChanges(cursor, changes, replaced, "before") end
+    if ok then M.ClearHistory() end
     if why == "profile_mismatch" then RebaseHistoryToActiveProfile() end
-    if ok then UI("CommandFeedback", "reset") end
+    if ok and skipped then
+        MSUF.Chat("warn", "Some add-on settings could not be restored. Check the affected elements.")
+    elseif ok then
+        UI("CommandFeedback", "reset")
+    end
     return ok
 end
 function M.ClearHistory()
@@ -1668,6 +1922,8 @@ function M.ClearHistory()
     deferredHistoryCommit = nil
     historyCursorPartial = false
     historySessionChanges = 0
+    historySessionBaseSnapshot = nil
+    historySessionDirty = false
     local undo, redo = EnsureHistoryStacks()
     WipeTable(undo)
     WipeTable(redo)
@@ -1678,7 +1934,6 @@ function M.ClearHistory()
             historySurfaceMarkers[surface] = { undo = {}, redo = {}, point = NewHistoryPoint() }
         end
         historySessionBaseSnapshot = NewHistoryPoint()
-        historySessionDirty = false
     end
     NotifyHistoryChanged()
     return true
@@ -1714,27 +1969,37 @@ local function ApplyHistoryEntry(entry, field, reason)
     if IsForeignProfileSnapshot(entry) then return false, "profile_mismatch" end
     local cursor = CurrentHistorySnapshot()
     if type(cursor) ~= "table" then return false end
+    -- Registration callbacks during the preceding restore cannot sync a busy
+    -- cursor. Reacquire complete owner records before patching a sparse step.
+    local refreshed = false
+    for i = 1, #entry.diff do
+        local path = entry.diff[i].path
+        if MissingHistoryOwner(cursor, path) then
+            if path[1] == "externalEditMode" and not refreshed then
+                cursor.externalEditMode = CaptureExternal(EditedElements())
+                refreshed = true
+            end
+            if MissingHistoryOwner(cursor, path) then
+                MSUF.Chat("warn", "The settings could not be restored; the history entry was kept.")
+                return false, "history_snapshot_failed"
+            end
+        end
+    end
     local replaced = {}
     ApplyChanges(cursor, entry.diff, field, replaced)
-    local ok, why = ApplyHistorySnapshot(cursor, reason, entry.source)
+    local ok, why = ApplyHistorySnapshot(cursor, reason, entry.source, false, entry.diff)
     if not ok then
         RevertChanges(cursor, entry.diff, replaced, field)
         return ok, why
     end
-    RefreshSessionDirty()
-    -- Leaving a step's opening state is a change of this session, going back to it takes one back: undoing a step in force
-    -- at the open, redoing any other (this session's, or one the opening Redo stack held).
-    local base = historySessionActive and historySessionBaseSnapshot
-    if base then
-        historySessionChanges = historySessionChanges + ((InForceAtOpen(base, entry) ~= (field == "after")) and 1 or -1)
-    end
+    RefreshSessionDirty(cursor)
+    historySessionChanges = historySessionChanges + (field == "after" and 1 or -1)
     return true
 end
 function M.Undo()
     if M.BlockCombatAction() then return false end
     if historyTransaction and historyTransaction.preparedNudge == true then M.CommitHistoryTransaction() end
-    M.FlushDeferredHistory()
-    SettleHistoryCursor()
+    if not FinishPendingHistory(true) then return false, "history_snapshot_failed" end
     local undo, redo = EnsureHistoryStacks()
     local entry = table.remove(undo)
     if not entry then return false end
@@ -1753,8 +2018,7 @@ end
 function M.Redo()
     if M.BlockCombatAction() then return false end
     if historyTransaction and historyTransaction.preparedNudge == true then M.CommitHistoryTransaction() end
-    M.FlushDeferredHistory()
-    SettleHistoryCursor()
+    if not FinishPendingHistory(true) then return false, "history_snapshot_failed" end
     local undo, redo = EnsureHistoryStacks()
     local entry = table.remove(redo)
     if not entry then return false end

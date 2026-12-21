@@ -786,40 +786,58 @@ function External.BeginSession(deferNotify)
     return true
 end
 
-function External.EndSession(outcome)
+function External.EndSession(outcome, discarded)
     if not sessionActive then return false end
     outcome = outcome == "discard" and "discard" or "save"
     if outcome == "discard" then
+        local failed = false
+        local targets = discarded and discarded.elements
         for key, state in pairs(sessionSnapshot) do
-            if records[key] and state then Restore(records[key], state, "discard") end
+            local target = targets and targets[key] or state
+            if records[key] and not Restore(records[key], target, "discard") then
+                failed = true
+            end
         end
+        if failed then MSUF.Chat("warn", "Some add-on settings could not be restored. Check the affected elements.") end
     end
     sessionActive, sessionSnapshot, sessionNotificationPending = false, nil, false
     NotifySession(false, outcome)
+    if discarded and MSUF.History then MSUF.History.SyncExternalHistoryState(true) end
     return true
 end
 
-function External.CaptureHistorySnapshot()
-    if not sessionActive then return nil end
+-- Outside Edit Mode, history needs only the elements with saved changes.
+function External.CaptureHistorySnapshot(keys)
+    if not sessionActive and not keys then return nil end
     local snapshot = { _msufEditModeExternalHistory = true, elements = {} }
     if sessionNotificationPending then
         -- The entry capture precedes callbacks. History mutates its cursor, so
         -- copy the captured values while keeping the discard point independent.
         for key, state in pairs(sessionSnapshot) do snapshot.elements[key] = SafeCopy(state) end
-    else
+    elseif sessionActive then
         for key, record in pairs(records) do snapshot.elements[key] = Capture(record) end
+    else
+        for key in pairs(keys) do
+            if records[key] then snapshot.elements[key] = Capture(records[key]) end
+        end
     end
     return snapshot
 end
 
-function External.RestoreHistorySnapshot(snapshot, reason)
+function External.RestoreHistorySnapshot(snapshot, reason, keys)
     if type(snapshot) ~= "table" or snapshot._msufEditModeExternalHistory ~= true
         or type(snapshot.elements) ~= "table" then return false end
-    for key, state in pairs(snapshot.elements) do
-        if records[key] and state then Restore(records[key], state, reason or "history") end
+    local restored = true
+    for key in pairs(keys or snapshot.elements) do
+        local record, state = records[key], snapshot.elements[key]
+        if record and state then
+            if not Restore(record, state, reason or "history") then restored = false end
+        elseif keys then
+            restored = false
+        end
     end
     Refresh()
-    return true
+    return restored
 end
 
 function External.CaptureHistoryState(key)
