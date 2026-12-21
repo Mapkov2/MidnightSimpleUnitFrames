@@ -3,6 +3,7 @@ local shared = MSUF.CPFactoryShared.Modes
 local modeBuilders = shared.modeBuilders
 local math_abs = shared.math_abs
 local CP_StampMinMax = shared.CP_StampMinMax
+local CP_SetUnitPip = shared.CP_SetUnitPip
 local CP_SetPowerValue = shared.CP_SetPowerValue
 local CP_StampAlpha = shared.CP_StampAlpha
 local CP_PaintVisualPip = shared.CP_PaintVisualPip
@@ -248,7 +249,7 @@ modeBuilders.SEGMENTED = function(E)
             if bar then
                 if i <= cur then
                     StopNativeEssence(bar)
-                    CP_StampMinMax(bar, 0, 1)
+                    CP_SetUnitPip(bar)
                     SetEssenceValue(bar, 1)
                     CP_StampAlpha(bar, filledAlpha)
                     SetEssenceOnUpdate(bar, false)
@@ -261,7 +262,7 @@ modeBuilders.SEGMENTED = function(E)
                     if ApplyNativeEssence(bar, _essRechargeAt, _essRate, now, partialProgress) then
                         SetEssenceOnUpdate(bar, false)
                     else
-                        CP_StampMinMax(bar, 0, 1)
+                        CP_SetUnitPip(bar)
                         SetEssenceValue(bar, progress)
                         bar._essStart = _essRechargeAt
                         bar._essRate  = _essRate
@@ -271,7 +272,7 @@ modeBuilders.SEGMENTED = function(E)
                     end
                 else
                     StopNativeEssence(bar)
-                    CP_StampMinMax(bar, 0, 1)
+                    CP_SetUnitPip(bar)
                     SetEssenceValue(bar, 0)
                     CP_StampAlpha(bar, emptyAlpha)
                     SetEssenceOnUpdate(bar, false)
@@ -391,9 +392,7 @@ modeBuilders.SEGMENTED = function(E)
             local bar = CP.bars[i]
             if bar then
                 local isFilled = (i <= cur)
-                CP_StampMinMax(bar, 0, 1)
-                CP_SetPowerValue(bar, isFilled and 1 or 0, smoothInterp, false)
-                CP_StampAlpha(bar, isFilled and filledAlpha or emptyAlpha)
+                CP_SetUnitPip(bar, isFilled and 1 or 0, smoothInterp, isFilled and filledAlpha or emptyAlpha)
                 local isCharged = showCharged and chargedMap and chargedMap[i]
                 if isFull then
                     CP_StampStatusBarColor(bar, visual.fullR, visual.fullG, visual.fullB, 1)

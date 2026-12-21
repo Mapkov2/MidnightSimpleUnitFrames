@@ -5,7 +5,7 @@ local CP_StampStatusBarColor = shared.CP_StampStatusBarColor
 local CP_StampVertexColor = shared.CP_StampVertexColor
 local CP_StampShown = shared.CP_StampShown
 local CP_StampMinMax = shared.CP_StampMinMax
-local CP_SetPowerValue = shared.CP_SetPowerValue
+local CP_SetUnitPip = shared.CP_SetUnitPip
 local CP_StampAlpha = shared.CP_StampAlpha
 local type = shared.type
 local CP_PaintResourceText = shared.CP_PaintResourceText
@@ -35,8 +35,8 @@ modeBuilders.RUNE = function(E)
 
     local function ClearRuneText(bar)
         if not bar then return end
-        local rfs = bar and bar._runeText
-        nativeTimer.DisableBinding(bar, "_msufCPRuneBinding", rfs)
+        local rfs = bar._runeText
+        if rfs or bar._msufCPRuneBinding then nativeTimer.DisableBinding(bar, "_msufCPRuneBinding", rfs) end
         bar._runeTextQ = -1
         bar._runeTextVisible = false
     end
@@ -258,8 +258,7 @@ modeBuilders.RUNE = function(E)
 
                 if runeReady then
                     StopNativeRune(bar)
-                    CP_StampMinMax(bar, 0, 1)
-                    CP_SetPowerValue(bar, 1)
+                    CP_SetUnitPip(bar, 1)
                     bar._runeOUA = false
                     bar._runeDuration = nil
                     bar._runeStart = nil
@@ -297,8 +296,7 @@ modeBuilders.RUNE = function(E)
                     end
                 else
                     StopNativeRune(bar)
-                    CP_StampMinMax(bar, 0, 1)
-                    CP_SetPowerValue(bar, 0)
+                    CP_SetUnitPip(bar, 0)
                     bar._runeOUA = false
                     bar._runeDuration = nil
                     bar._runeStart = nil

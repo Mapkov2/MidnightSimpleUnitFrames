@@ -237,6 +237,24 @@ local function CP_PaintVisualPip(bar, visual, index, isFull)
     bar._msufCPFullColor = isFull
 end
 
+-- Only known 0..1 segments. Omit value for a range-only reset. Public fills
+-- preserve the range/value/alpha order, including target and nameplate mirrors.
+-- Restricted counts still go through CP_SetPowerValue with their own bounds.
+local function CP_SetUnitPip(bar, value, smoothInterp, alpha)
+    if bar._msufCPMin ~= 0 or bar._msufCPMax ~= 1 then
+        bar._msufCPMin, bar._msufCPMax = 0, 1
+        bar:SetMinMaxValues(0, 1)
+        if bar._cpPaint then bar:_cpPaint("SetMinMaxValues", 0, 1) end
+    end
+    if value == nil then return end
+    if bar._msufCPValue ~= value then CP_SetPowerValue(bar, value, smoothInterp, false) end
+    if alpha ~= nil and bar._msufCPAlpha ~= alpha then
+        bar:SetAlpha(alpha)
+        if bar._cpPaint then bar:_cpPaint("SetAlpha", alpha) end
+        bar._msufCPAlpha = alpha
+    end
+end
+
 --- Plain bounds only: type() answers "number" for a secret number too, so a
 --- possibly secret bound goes through CP_SetSecretMinMax instead.
 local function CP_StampMinMax(bar, minValue, maxValue)
@@ -461,8 +479,7 @@ modeBuilders.FRACTIONAL = function(E)
                         CP_StampMinMax(bar, (i - 1) * mod, i * mod)
                         CP_SetPowerValue(bar, rawCur, smoothInterp, true)
                     else
-                        CP_StampMinMax(bar, 0, 1)
-                        CP_SetPowerValue(bar, 1, smoothInterp, false)
+                        CP_SetUnitPip(bar, 1, smoothInterp)
                     end
                     CP_StampAlpha(bar, filledAlpha)
                 end
@@ -499,16 +516,12 @@ modeBuilders.FRACTIONAL = function(E)
         for i = 1, maxPower do
             local bar = CP.bars[i]
             if bar then
-                CP_StampMinMax(bar, 0, 1)
                 if i <= fullBars then
-                    CP_SetPowerValue(bar, 1, smoothInterp, false)
-                    CP_StampAlpha(bar, filledAlpha)
+                    CP_SetUnitPip(bar, 1, smoothInterp, filledAlpha)
                 elseif i == fullBars + 1 and partial > 0.001 then
-                    CP_SetPowerValue(bar, partial, smoothInterp, false)
-                    CP_StampAlpha(bar, filledAlpha)
+                    CP_SetUnitPip(bar, partial, smoothInterp, filledAlpha)
                 else
-                    CP_SetPowerValue(bar, 0, smoothInterp, false)
-                    CP_StampAlpha(bar, emptyAlpha)
+                    CP_SetUnitPip(bar, 0, smoothInterp, emptyAlpha)
                 end
                 if bar._msufCPVisualVersion ~= visualVersion or bar._msufCPFullColor ~= isFull then
                     CP_PaintVisualPip(bar, visual, i, isFull)
@@ -916,6 +929,7 @@ MSUF.CPFactoryShared.Modes = {
     CP_SetPassthroughText = CP_SetPassthroughText,
     CP_SetPowerValue = CP_SetPowerValue,
     CP_StampAlpha = CP_StampAlpha,
+    CP_SetUnitPip = CP_SetUnitPip,
     CP_StampMinMax = CP_StampMinMax,
     CP_StampShown = CP_StampShown,
     CP_StampStatusBarColor = CP_StampStatusBarColor,

@@ -14,6 +14,7 @@ local IS_CLASSIC = shared.IS_CLASSIC
 --- only the text (which still takes them) shows the count.
 local TAGGED_SECRETS = MSUF.Client.TaggedSecrets
 local CP_StampMinMax = shared.CP_StampMinMax
+local CP_SetUnitPip = shared.CP_SetUnitPip
 local CP_SetPowerValue = shared.CP_SetPowerValue
 local CP_StampAlpha = shared.CP_StampAlpha
 local CP_PaintPip = shared.CP_PaintPip
@@ -277,9 +278,7 @@ modeBuilders.AURA = function(E)
                         CP_SetPowerValue(bar, textValue, smoothInterp, true)
                         CP_StampAlpha(bar, filledAlpha)
                     else
-                        CP_StampMinMax(bar, 0, 1)
-                        CP_SetPowerValue(bar, isFilled and 1 or 0, smoothInterp)
-                        CP_StampAlpha(bar, isFilled and filledAlpha or emptyAlpha)
+                        CP_SetUnitPip(bar, isFilled and 1 or 0, smoothInterp, isFilled and filledAlpha or emptyAlpha)
                     end
                     local r, g, b
                     if not restrictedApplications and isFull then
@@ -353,7 +352,7 @@ modeBuilders.AURA = function(E)
         local filledAlpha, emptyAlpha = visual and visual.filledAlpha or (CP.filledAlpha or 1), visual and visual.emptyAlpha or (CP.emptyAlpha or 0.3)
         local bar = CP.bars[1]
         if bar then
-            CP_StampMinMax(bar, 0, 1)
+            CP_SetUnitPip(bar)
             CP_SetPowerValue(bar, cur, smoothInterp)
             CP_StampAlpha(bar, cur > 0.01 and filledAlpha or emptyAlpha)
             CP_StampStatusBarColor(bar, r, g, bl, 1)

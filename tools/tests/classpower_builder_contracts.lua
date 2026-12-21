@@ -86,12 +86,26 @@ for _, flavor in ipairs({ "Mainline", "Vanilla", "TBC", "Mists", "Forever" }) do
                 assert(rawequal(cp.bars[i].seen, wanted), "wrong pip " .. i)
             end
         end
-        Paint(2, 5)
-        Paint(3, 1)
-        Paint(3, 0)
+        -- Count the two production painters only. Test hooks and client stubs
+        -- have different costs on each client. Run with both cold and warm bars.
+        local function Budget(n, expected, limit)
+            local ticks = 0
+            debug.sethook(function()
+                local path = debug.getinfo(2, "S").source
+                if path:find("MSUF_CP_Modes.lua", 1, true) or path:find("MSUF_CP_Segmented.lua", 1, true) then
+                    ticks = ticks + 1
+                end
+            end, "", 1)
+            Paint(n, expected)
+            debug.sethook()
+            assert(ticks > 0 and ticks <= limit, flavor .. " combo paint: " .. ticks .. " VM instructions, budget " .. limit)
+        end
+        Budget(2, 5, 598)
+        Budget(3, 1, 426)
+        Budget(3, 0, 74)
         Paint(secret, 5)
         Paint(secret, 5)
-        Paint(3, 5)
+        Budget(3, 5, 536)
 
         -- A painter can supply its own guard after the native one was bound.
         -- Even if the host now exposes that guard, only it knows this value.
