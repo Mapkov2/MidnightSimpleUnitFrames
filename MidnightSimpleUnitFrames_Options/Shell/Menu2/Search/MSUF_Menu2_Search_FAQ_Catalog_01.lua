@@ -40,7 +40,7 @@ if type(Data.RegisterFAQProvider) == "function" then
             {
                 l = "How do I unlock or move frames?",
                 a = "Click Move & resize (Edit Mode, top right), select a frame, and drag it. Use Frames > Unit Frames >" ..
-                    " Anchor only for exact anchor and X/Y fine-tuning.",
+                    " Whole frame > Position only for exact anchor and X/Y fine-tuning.",
                 p = "home",
                 t = "Opens: Dashboard (use Move & resize, top right, to move frames)",
                 x = "Edit Mode move frames drag position x offset y offset Anchor",
@@ -57,8 +57,8 @@ if type(Data.RegisterFAQProvider) == "function" then
             },
             {
                 l = "How do I resize a unit frame?",
-                a = "Open Frames > Unit Frames, choose the unit, and use Whole frame for width, height, and scale." ..
-                    " Text sizes live under Name, Health text, or Power text.",
+                a = "Open Frames > Unit Frames, choose the unit, and select Whole frame. Width and height stand" ..
+                    " under the preview. Text sizes live under Name, Health text, or Power text.",
                 p = "uf_player",
                 t = "Opens: Frames > Unit Frames > Player",
                 x = "Whole frame width height scale size player target focus boss pet",
@@ -84,8 +84,8 @@ if type(Data.RegisterFAQProvider) == "function" then
             },
             {
                 l = "How do I resize party or raid frames?",
-                a = "Open Frames > Group Frames and pick Party, Raid, or Mythic raid. Member frame and Scaling" ..
-                    " control dimensions and size overrides; Whole group controls columns and growth.",
+                a = "Open Frames > Group Frames and pick Party, Raid, or Mythic raid. Whole group holds the" ..
+                    " size, the scale by raid size, columns and growth.",
                 p = "gf_layout",
                 t = "Opens: Frames > Group Frames > Party",
                 x = "Member frame Scaling Whole group width height spacing columns growth scale",

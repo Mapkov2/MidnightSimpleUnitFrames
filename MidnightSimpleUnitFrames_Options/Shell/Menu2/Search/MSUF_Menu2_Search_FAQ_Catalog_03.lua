@@ -22,10 +22,10 @@ if type(Data.RegisterFAQProvider) == "function" then
         return Data.FAQRows({
             {
                 l = "Where are absorb bars or heal prediction?",
-                a = "Shared absorb and heal prediction settings live in Frames > Unit Frames > All frames > Absorb and heal" ..
-                    " prediction. For Party or Raid frames, open Frames > Group Frames.",
+                a = "Shared absorb and heal prediction settings live in Frames > Unit Frames > All frames > Absorbs and" ..
+                    " effects. For Party or Raid frames, open Frames > Group Frames.",
                 p = "opt_bars",
-                t = "Opens: Frames > Unit Frames > All frames > Health",
+                t = "Opens: Frames > Unit Frames > All frames > Absorbs and effects",
                 x = "Absorb and heal prediction absorbs heal prediction incoming heals group frames",
                 k = SearchKeywordList(
                     "absorb|absorbs|absorb bar|absorb texture|heal prediction|incoming heals|healing prediction",
@@ -35,8 +35,8 @@ if type(Data.RegisterFAQProvider) == "function" then
             },
             {
                 l = "Why is my player, target, focus, or pet frame gone?",
-                a = "Open Frames > Unit Frames, select that unit, and check Whole frame (enabled), Visibility" ..
-                    " (load conditions and range fade), and Opacity.",
+                a = "Open Frames > Unit Frames, select that unit, and check Whole frame: it must be on, and its" ..
+                    " hide and fade rules can make the frame invisible.",
                 p = "uf_player",
                 t = "Opens: Frames > Unit Frames > Player",
                 x = "Whole frame Visibility Opacity Range Fade player target focus pet gone missing invisible",

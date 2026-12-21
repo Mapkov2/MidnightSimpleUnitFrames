@@ -326,6 +326,23 @@ local function OpenEveryHome(ui, scope, owner)
         mw.env.IsControlKeyDown = function() return false end
         ui.search.SetFocus = saved
         assert(focused, scope .. ": Ctrl+F did not focus the local search")
+        if scope == "party" then
+            local ready = M.Search.StaticIndex.IsDecoded()
+            for _, example in ipairs({
+                { "Where can I change party frame spacing?", "spacing" },
+                { "How do I show debuffs on party members?", "auras.debuff.enabled" },
+                { "Can I hide party frames when solo?", "showSolo" },
+                { "Wo stelle ich die Lebensbalken der Gruppe breiter?", "width" },
+                { "Wie ändere ich die Namen auf den Gruppenrahmen?", "showName" },
+                { "aggro", "aggroOutlineMode" }, { "HP %", "textCenter" }, { "incoming heals", "healPredEnabled" },
+            }) do
+                ui.search:SetText(example[1])
+                World.FireScript(ui.search, "OnTextChanged", true)
+                local hit = ui.matches[1]
+                assert(hit and hit.setting and hit.setting.savedKey == "gf_party." .. example[2], "wrong Party result for " .. example[1])
+            end
+            assert(ready == M.Search.StaticIndex.IsDecoded(), "Party search started the global index")
+        end
         ui.search:SetText("health")
         World.FireScript(ui.search, "OnTextChanged", true)
         assert(#ui.matches > 0 and not ui.searchHint:IsShown(), scope .. ": no local health matches")
@@ -1494,6 +1511,114 @@ do
             "player: " .. spec.tab .. " top switch did not turn the bar back off")
         if wasOn then adapter.SetPresence(part, "player", wasOn) mw:RunTimers() end
     end
+end
+
+-- Exact settings are local to the frame. Only a new sibling can borrow a compatible row.
+do
+    local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+    local mw = World.Open(root, client, {
+        beforeCore = function(world)
+            World.InstallNativeUnitInputs(world)
+            local env = world.env
+            env.GetCurrentKeyBoardFocus = function() return nil end
+            env.IsControlKeyDown = function() return false end
+            env.IsShiftKeyDown = function() return false end
+            env.GetCursorPosition = function() return 360, 240 end
+        end,
+        clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
+    })
+    local M = mw.M
+    assert(M.Open("home"))
+    mw:RunTimers()
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local ui = Rows.Open(mw, "target")
+    local function Pick(kind)
+        local part, row = Rows.Find(ui, function(item)
+            return item.textSlot == "right" and item.control:find(".text." .. kind .. ".slot.", 1, true)
+        end)
+        assert(row and ui:SelectPart(part.key, false, row, "basics"))
+        return row
+    end
+    local power = Pick("power")
+    assert(ui:SetScope("player"))
+    local hp = Pick("hp")
+    assert(ui:SetScope("target") and ui.inspectedSetting == power, "Target lost its Power Text")
+    assert(ui:SetScope("player") and ui.inspectedSetting == hp, "Player lost its HP Text")
+    -- Vanilla has no Focus frame. Use another unvisited sibling with the same HP text slot.
+    local sibling = M.SupportsFrameScope("focus") and "focus" or "targettarget"
+    assert(ui:SetScope(sibling) and ui.inspectedSetting.savedKey == sibling .. ".hpTextRightFontSize", "wrong first visit")
+    assert(ui:SetScope("player"))
+    local access = M.EditorSpecs.RowAccess(hp, "player")
+    local before = access.get()
+    access.set(26)
+    mw:RunTimers()
+    ui:RefreshSelection()
+    assert(ui.ownedFilter == nil, "the frame editor must keep its normal navigation")
+    Rows.Show(mw, "player", function(item) return item.savedKey == hp.savedKey end)
+    local slotRow = assert(ui.currentRows.widgets[hp.key])
+    assert(slotRow.styleCopy and slotRow.styleCopy:IsShown(), "no single-size action on the right HP slot")
+    local db = M.EnsureDB()
+    local old, neighbor, shared = db.target.hpTextRightFontSize, db.target.hpTextLeftFontSize, db.general.frameDefaults
+    local prev = shared and shared.hpTextRightFontSize
+    local party, partyOn = db.gf_party.hpTextRightFontSize, db.gf_party.enabled
+    db.gf_party.enabled = true
+    M.SyncExternalHistoryState()
+    World.FireScript(slotRow.styleCopy, "OnClick", "LeftButton")
+    local picker = assert(ui.styleCopy.popup.GetPopup())
+    for i, item in ipairs(ui.styleCopy.categories) do
+        if item.key == "target" or item.key == "gf_party" then
+            local check = picker._checks[i]
+            check:SetChecked(true)
+            World.FireScript(check, "OnClick", "LeftButton")
+            assert(check.compare:GetText():find("-> 26", 1, true), "missing HP target prediction")
+        end
+    end
+    assert(db.target.hpTextRightFontSize == old, "opening Copy to wrote the destination")
+    World.FireScript(picker.run, "OnClick", "LeftButton")
+    assert(db.target.hpTextRightFontSize == 26 and db.target.hpTextLeftFontSize == neighbor)
+    assert((db.general.frameDefaults and db.general.frameDefaults.hpTextRightFontSize) == prev)
+    assert(db.gf_party.hpTextRightFontSize == 26, "Party missed the HP slot")
+    assert(M.Undo() and M.EnsureDB().target.hpTextRightFontSize == old and M.EnsureDB().gf_party.hpTextRightFontSize == party)
+    M.EnsureDB().gf_party.enabled = partyOn
+    M.SyncExternalHistoryState()
+    mw:RunTimers()
+    local create, prompt, message = mw.core.MSUF_CreateFactoryDefaultProfile, M.ShowPrompt
+    mw.core.MSUF_CreateFactoryDefaultProfile = function() return { player = {} } end
+    M.ShowPrompt = function(_, spec) message = spec end
+    assert(M.ShowPageResetConfirm("uf_player") and message.text:find("26 > " .. before, 1, true))
+    assert(access.get() == 26, "asking for reset changed the inherited size")
+    M.CancelEditorReset()
+    assert(message.onAccept() == false and access.get() == 26)
+    mw.core.MSUF_CreateFactoryDefaultProfile, M.ShowPrompt = create, prompt
+    access.set(before)
+    mw:RunTimers()
+    local box, open, scene, items = ui.unitBox, M.Widgets.OpenDropdown
+    M.Widgets.OpenDropdown = function(_, list, _, pick) items, scene = list, pick end
+    World.FireScript(box.samplePicker, "OnClick", "LeftButton")
+    local steps = #M.historyUndo
+    for _, id in ipairs({ "name", "low", "boss", "heal", "shield", "auras", "cast", "normal" }) do
+        scene(id)
+        mw:RunTimers()
+        local sample = box._unitSample
+        if id == "name" then assert(sample.name == M.Tr("High Commander of the Dawnwatch"))
+        elseif id == "low" then assert(sample.hp < .1)
+        elseif id == "boss" then assert(sample.hpMax > 1000000000)
+        elseif id == "heal" then assert(sample.healAbsorb > 0)
+        elseif id == "shield" then assert(sample.absorb > .4)
+        elseif id == "auras" then assert(box._unitScene.auraSampleCount == 40)
+        elseif id == "cast" then assert(box._castSample.name == M.Tr("Cataclysmic Arcane Detonation"))
+        else assert(not box.previewExample) end
+    end
+    assert(#M.historyUndo == steps, "sample created undo steps")
+    assert(ui:SetScope("targettarget"))
+    World.FireScript(box.samplePicker, "OnClick", "LeftButton")
+    for _, item in ipairs(items) do assert(item.value ~= "cast" and item.value ~= "auras") end
+    M.Widgets.OpenDropdown = open
+    local group = Rows.Open(mw, "party")
+    local part, row = Rows.Find(group, "gf_party.hpBarAlpha")
+    assert(group:Reveal("party", part.key, row))
+    assert(group:SetScope("raid") and group.inspectedSetting.savedKey == "gf_raid.hpBarAlpha")
+    assert(group:SetScope("party") and group.inspectedSetting == row)
 end
 
 assert(loneTabs > 0, "no home with a lone tab was opened (Group Debuffs)")

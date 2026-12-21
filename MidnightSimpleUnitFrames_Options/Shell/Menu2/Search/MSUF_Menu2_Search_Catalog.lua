@@ -311,7 +311,9 @@ end
 
 function SearchProviders.Record(row, info, expanded)
     local label = SearchProviders.Text(row.label)
-    if not (label and IsSearchableDisplayText(label)) then return nil end
+    -- A coordinate slider has a real destination despite its one-letter axis label.
+    local axis = row.kind == "slider" and (label == "X" or label == "Y") and SearchProviders.Text(row.settingKey)
+    if not (label and (axis or IsSearchableDisplayText(label))) then return nil end
     local kind = SearchProviders.KINDS[row.kind or "control"] and (row.kind or "control") or nil
     if not kind then return nil end
     local controlId = row.controlId
@@ -361,6 +363,10 @@ function SearchProviders.Record(row, info, expanded)
         anchorFallback = anchorText or label,
         providerRow = row, sectionId = sectionId, controlId = controlId,
     }
+    if row.searchSourceLabel and row.searchSourceLabel ~= label then
+        local source = SearchProviders.Text(row.searchSourceLabel)
+        if source then rec.sourceLabelNorm = NormalizeSearchText(source) end
+    end
     local choices = kind == "dropdown" and ChoiceText(row.choiceLabels)
     if choices and choices.text ~= "" then
         rec.haystack = rec.haystack .. " " .. choices.text

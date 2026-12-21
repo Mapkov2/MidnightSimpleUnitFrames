@@ -296,6 +296,7 @@ function SearchIndexBuild.WarmFlatColumns(job, deadline)
         haystacks, labelNorms, captions = {}, {}, {}
         job.haystacks, job.labelNorms, job.captions = haystacks, labelNorms, captions
         job.settingKeys = { guides = {} }
+        job.guideNames = SearchData.FeatureNames()
     end
     for i = job.index, #records do
         local rec = records[i]
@@ -306,7 +307,7 @@ function SearchIndexBuild.WarmFlatColumns(job, deadline)
         if not key and target and target.prepareKind == "suiteCDMSpell" and target.prepareValue then
             key = "suiteCDMSpell." .. target.prepareValue
         end
-        local guide = SearchData.GuideNames[key]
+        local guide = job.guideNames[key]
         if guide and not job.settingKeys.guides[guide] then job.settingKeys.guides[guide] = rec end
         local label, source = rec.labelNorm or "", rec.sourceLabelNorm
         labelNorms[i] = label
@@ -843,7 +844,8 @@ end
 -- Page filters share the menu's language, compounds, synonyms and spelling.
 -- Resolving the wording needs no global index or open destination page.
 function SearchText.ScopedQuery(text, scope)
-    local normalized = NormalizeSearchText(SearchText.Utf8BytePrefix(tostring(text or ""), 480))
+    local short = SearchText.Utf8BytePrefix(tostring(text or ""), 480)
+    local normalized = SearchData.QuestionWords(NormalizeSearchText((short:gsub("%%", " percent "))))
     if scope then
         local subject, target = SearchData.EditorSubject(normalized, scope)
         if subject then
@@ -896,6 +898,14 @@ end
 
 local function ScopedQueryResult(rec, target)
     if not target then return rec end
+    if target.suggestOff then
+        -- A placement request can require turning a switch off. Keep the hint local to this query.
+        local result = {}
+        for k, v in pairs(rec) do result[k] = v end
+        setmetatable(result, getmetatable(rec))
+        result.answer = rec.label .. "  >  " .. M.Tr("Off")
+        return result
+    end
     local kind, value, setting
     if target.indicator then
         kind, value, setting = "unitStatus", target.indicator, target.statusKey
@@ -928,9 +938,19 @@ local function ScopedQueryResult(rec, target)
     return result
 end
 
+-- A translated module name can occur in many unrelated captions. The
+-- corresponding page must exist in this client's filtered search records.
+local questionPages = {
+    bags = "suite_bags", minimap = "suite_minimap", nameplates = "suite_nameplates", tooltips = "suite_tooltips",
+    chat = "suite_chat", ["action bars"] = "suite_actionbars", ["damage meter"] = "suite_damageMeter",
+    ["cooldown manager"] = "suite_cooldownManager", ["unit frames"] = "uf_player", ["party frames"] = "gf_layout",
+    ["raid frames"] = "gf_layout",
+}
+
 -- A page filter can rank the very same setting as the command palette without building any pages.
 function SearchText.ScopedTarget(text)
     local normalized = NormalizeSearchText(SearchText.Utf8BytePrefix(tostring(text or ""), 480))
+    normalized = SearchData.QuestionWords(normalized)
     local _, _, key = SearchData.FeatureQuestion(normalized)
     if key then return key end
     local target = ExactQueryTarget(normalized)
@@ -1687,14 +1707,40 @@ end
 -- explanation must never leak onto a shared row, a later query or a new locale.
 local function GuidedResults(query)
     local text = NormalizeSearchText(SearchText.Utf8BytePrefix(query, 480))
-    if SEARCH_STATE.captions[text] and text ~= "aggro" then return end
-    local choices, first = SearchData.FeatureQuestion(text)
-    if not choices then return end
+    local original = text
+    local percent = query:find("%%")
+    if SEARCH_STATE.captions[text] and text ~= "aggro" and not percent then return end
+    -- A qualified status caption opens that exact indicator, even when its
+    -- translated label also names a broad feature such as threat.
+    if percent then
+        if StatusTarget(original) then return end
+        text = NormalizeSearchText((SearchText.Utf8BytePrefix(query, 480):gsub("%%", " percent ")))
+    end
+    local subject = SearchData.QuestionWords(text)
+    local choices, first = SearchData.FeatureQuestion(subject)
+    if not choices then
+        if subject == text or SEARCH_STATE.captions[original] or ExactQueryTarget(original) then return end
+        -- A question around an exact localized caption still belongs to that
+        -- caption. Only use the translated words as a fallback for free text.
+        for _, candidate in ipairs(QuestionSubjects(original) or EMPTY_SEARCH_RECORDS) do
+            if SEARCH_STATE.captions[candidate] or KnownQueryTarget(candidate) then return end
+        end
+        -- A partial translation can erase a provider phrase or a unit
+        -- qualifier. Only replace it when the whole subject has a route.
+        if questionPages[subject] or KnownQueryTarget(subject) or SearchData.RequestSubject(subject) then return nil, subject end
+        return
+    end
     local available = SEARCH_STATE.settingKeys.guides
+    if first == "resurrection" and not available.resurrection then first = "lust" end
+    if first == "percent" and not available.percent then first = "platePercent" end
     local lead = available[first]
-    if not lead then return end
+    if not lead then
+        if first == "warning" or choices[1] == "pulse" then return {} end
+        return
+    end
     local answer
-    if first == "border" then answer = M.Tr("Choose when the frame border shows aggro. You can also change its color or show threat as a percentage.")
+    if first == "border" and available.color then
+        answer = M.Tr("Choose when the frame border shows aggro. You can also change the border color.")
     elseif first == "pulse" then answer = M.Tr("Turn this on to flash the spell icon in the middle of the screen when its cooldown ends.")
     elseif first == "sound" then answer = M.Tr("Choose a spell, then pick the sound to play when it is ready again.")
     elseif first == "light" then answer = M.Tr("Turn this on to highlight the icon while the spell is ready.") end
@@ -1705,6 +1751,23 @@ local function GuidedResults(query)
     for i = 1, #choices do
         local row = available[choices[i]]
         if row and row ~= lead then rows[#rows + 1] = row end
+    end
+    if choices[1] ~= "border" and choices[1] ~= "pulse" then return SearchIndexBuild.Collect(rows) end
+    -- Include more detailed controls, including settings added by later
+    -- providers. Only keep rows that actually name the feature.
+    local threat = choices[1] == "border"
+    local related = Search.Rank.Search(SEARCH_STATE.rank, threat and "aggro threat" or "ready pulse", SEARCH_MAX_RESULTS)
+    for _, rec in ipairs(related) do
+        local key = rec.exactTarget and rec.exactTarget.settingKey
+        if key and not SearchData.GuideNames[key] then
+            local lower = key:lower()
+            local title = rec.sourceLabelNorm or rec.labelNorm or ""
+            if threat and (title:find("aggro", 1, true) or title:find("threat", 1, true)
+                or lower:find("threat", 1, true) and rec.kind ~= "button")
+                or not threat and rec.key == "suite_cooldownManager" and (lower:find("pulse", 1, true) or lower:find("ready", 1, true)) then
+                rows[#rows + 1] = rec
+            end
+        end
     end
     return SearchIndexBuild.Collect(rows)
 end
@@ -1739,12 +1802,14 @@ function SearchPages(query, job, deadline)
     if not context then
         local cached = SearchIndexBuild.ReuseResults(input, currentPageKey)
         if cached then return Search.AddEditResult(input, SearchIndexBuild.ApplyFolds(cached), SEARCH_MAX_RESULTS) end
-        local guided = GuidedResults(query)
+        local guided, subject = GuidedResults(query)
         if guided then
             SearchIndexBuild.RememberResults(input, currentPageKey, guided)
             return SearchIndexBuild.ApplyFolds(guided)
         end
-        context = SearchIndexBuild.QueryContext(query)
+        context = SearchIndexBuild.QueryContext(subject or query)
+        local page = subject and questionPages[subject]
+        if page then context.exactQueryTarget = { pageKey = page } end
         if job then
             job.context = context
             if deadline and SearchIndexBuild.Due(deadline) then return nil end

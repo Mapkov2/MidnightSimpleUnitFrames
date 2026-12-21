@@ -535,6 +535,7 @@ Data.CONTROL_QUERY_TARGETS = {
     ["post"] = MAIL_INDICATOR_TARGET,
     ["postanzeige"] = MAIL_INDICATOR_TARGET,
     ["postknopf"] = MAIL_INDICATOR_TARGET,
+    skin = { pageKey = "suite_skin" },
     ["new ping system"] = { settingKey = "general.playerResourcePingEnabled" },
     ["neues ping system"] = { settingKey = "general.playerResourcePingEnabled" },
     ["put a line at 35 percent mana"] = { pageKey = "classpower", controlSuffix = ".marks.add" },
@@ -714,6 +715,7 @@ Destination("player.showHP", "health numbers|hp numbers|show health numbers|lebe
 Destination("player.textCenter",
     "show percentage|health percentage|show health percentage|hp in percent|leben in prozent|lebenspunkte in prozent|prozent anzeigen")
 Destination("player.showPowerBar", "remove mana|hide mana|hide mana bar|hide power bar|manaleiste ausblenden|mana ausblenden")
+Destination("general.frameDefaults.nameFontSize", "shared frame font size")
 Destination("player.hpBarAlpha", "durchsichtig|transparent health bar|health bar opacity|lebensbalken durchsichtig")
 Destination("general.frameDefaults.cooldownDecimalSeconds",
     "remove decimals|hide decimals|no decimals|cooldown decimals|nachkommastellen ausblenden|ohne nachkommastellen")
@@ -736,7 +738,21 @@ Destination("general.unitTooltipMode", "unit tooltip combat|hide unit tooltips i
     "turn off mouseover tooltip combat|disable tooltips in combat|mouseover tooltip combat|tooltips im kampf ausblenden|" ..
     "tooltip im kampf ausblenden|mauszeiger tooltip im kampf|tooltips nur ausserhalb des kampfes")
 Destination("general.showGCDBar", "where s the gcd sparkle|gcd sparkle|gcd flash|gcd indicator|gcd anzeige|global cooldown indicator")
-local requestUnits = { targets = "target", ziels = "target", spielers = "player", begleiters = "pet" }
+Destination("general.powerColorMode", "power bar colors")
+Destination("msufsuite.nameplates.enemyCastEnabled", "enemy cast visibility")
+Destination("msufsuite.minimap.size", "minimap dimensions")
+Destination("msufsuite.minimap.infoClock", "minimap clock visibility")
+Destination("boss.bossLayoutMode", "boss frame layout mode")
+Destination("msufsuite.cooldownManager.c1_name", "bar name")
+Destination("general.castbarTexture", "castbar texture|cast bar texture|zauberleistentextur")
+Destination("general.focusCastbarOverrideColor", "focus castbar color|fokus zauberleistenfarbe")
+Destination("bars.barOutlineThickness", "frame border thickness|frame outline thickness|rahmendicke")
+Destination("general.menuFontKey", "menu font|menu typeface|menueschrift|menueschriftart")
+Destination("msufsuite.minimap.enabled", "minimap appearance")
+Destination("msufsuite.cooldownManager.ess_pandemic", "pandemie|pandemiefenster|pandemic window|pandemic")
+Destination("msufsuite.tooltipDetails.borderColor", "tooltip border color")
+Destination("msufsuite.objectives.showRaid", "boss phases|raid phases|bossphasen|bigwigs|big wigs|deadly boss mods|dbm|bigwigs phases|dbm phases")
+local requestUnits = { zielanzeige = "target", targets = "target", ziels = "target", spielers = "player", begleiters = "pet" }
 local function RegisterFrameRequests()
     for _, unitSpec in ipairs({
         { "player", "player", "spieler" },
@@ -760,16 +776,27 @@ local function RegisterFrameRequests()
             local icon = (scope == "boss" or scope == "arena") and ("show" .. title .. "CastIcon") or (prefix .. "ShowIcon")
             Destination("general." .. icon, en .. " cast icon")
             Destination("general." .. prefix .. "TimeFormat", en .. " cast time format")
+            Data.CONTROL_QUERY_TARGETS[en .. " castbar width"] = { controlId = "menu2.uf_" .. scope .. ".unit.castbar.manual_width" }
             Destination("general.show" .. title .. "CastTime", en .. " cast time visibility")
         end
         Destination(scope .. ".showLevelIndicator", en .. " level visibility")
         Destination(scope .. ".portraitMode", en .. " portrait visibility")
         Destination(scope .. ".nameFontSize", en .. " name size")
         if scope == "player" or scope == "target" or scope == "focus" or scope == "boss" or scope == "arena" then
-            Data.CONTROL_QUERY_TARGETS[en .. " castbar visibility"] = { controlId = "menu2.uf_" .. scope .. ".unit.castbar.enabled" }
+            local castbar = { controlId = "menu2.uf_" .. scope .. ".unit.castbar.enabled" }
+            Data.CONTROL_QUERY_TARGETS[en .. " castbar visibility"] = castbar
+            if scope == "player" then
+                Data.CONTROL_QUERY_TARGETS.quartz, Data.CONTROL_QUERY_TARGETS.gnosis = castbar, castbar
+            end
         end
         Destination(scope .. ".showPowerBar", en .. " mana bar visibility")
         Destination(scope .. ".healthColorMode", en .. " health bar class color")
+        -- Pet Frame Color has its own color picker alongside the class-color switch.
+        Destination(scope == "pet" and "general.petFrameColor" or scope .. ".healthBarColor", en .. " frame color")
+        Destination(scope .. ".opacityEnabled", en .. " frame transparency")
+        Data.CONTROL_QUERY_TARGETS[en .. " power below health"] = {
+            settingKey = scope .. ".embedPowerBarIntoHealth", suggestOff = true,
+        }
         HighlightTargets(scope, en .. " ", de .. " ")
         Destination(scope .. ".textCenter", "show " .. en .. " health percentage|" .. en .. " health percentage|" ..
             en .. " percentage|" .. de .. " leben in prozent|" .. de .. " prozent anzeigen")
@@ -781,6 +808,7 @@ local function RegisterFrameRequests()
                 Destination(path .. ".filters." .. lane .. "s.onlyMine", en .. " own " .. lane .. "s")
                 Destination(path .. ".layout." .. lane .. "Anchor", en .. " anchor " .. lane .. "s")
                 Destination(path .. ".layoutShared." .. lane .. "SortMethod", en .. " sort " .. lane .. "s")
+                Destination(path .. ".layoutShared." .. lane .. "ShowCooldownText", en .. " " .. lane .. "s remaining time")
                 local big, larger = lane .. "s bigger", lane .. "s größer"
                 Destination("auras3.perUnit." .. unit .. ".layout." .. lane .. "GroupIconSize",
                     "make " .. en .. " " .. big .. "|" .. en .. " " .. big .. "|" .. de .. " " .. larger ..
@@ -803,6 +831,7 @@ local function RegisterFrameRequests()
                 pageKey = "gf_layout", controlSuffix = suffix, querySettingKey = "gf_" .. scope .. "." .. setting,
             }
         end
+        GroupTarget("frame spacing", ".group.field.spacing", "spacing")
         GroupTarget("units per column", ".group.field.unitspercolumn", "unitsPerColumn")
         Data.CONTROL_QUERY_TARGETS[scope .. " shorten names"] = {
             pageKey = "opt_fonts", controlSuffix = ".name.shortening.enabled", editorScope = scope,
@@ -810,6 +839,8 @@ local function RegisterFrameRequests()
         }
         GroupTarget("names visibility", ".group.field.showname", "showName")
         GroupTarget("health percentage", ".group.text.hp.slot.mode", "textCenter")
+        Destination("gf_" .. scope .. ".roleIcon", scope .. " role visibility")
+        GroupTarget("frame growth", ".group.field.growth", "growth")
         GroupTarget("horizontal growth", ".group.field.growth.option.right", "growth")
         GroupTarget("vertical growth", ".group.field.growth.option.down", "growth")
         for _, dimension in ipairs({ "width", "height" }) do
@@ -844,21 +875,26 @@ Data.CONTROL_QUERY_TARGETS["ziel zauberzeit"] = targetCastTime
 Data.CONTROL_QUERY_LANGUAGES = {
     enUS = {
         frames = "how do I set up #|where is the # option|how can I adjust #|how do I adjust #|I want to change #|" ..
-            "I would like to change #|I\x27d like to change #|where can I adjust #",
+            "I would like to change #|I\x27d like to change #|where can I adjust #|" ..
+            "is there a setting for #|where are the settings for #|where can I configure #|what settings are there for #|" ..
+            "how do I turn on #|how do I turn off #|can I enable #|can I disable #|where can I turn # on|where can I turn # off",
         sync = "profile sync|profile syncing",
         mana = "mana cost preview|spell cost preview",
         variants = "profile variants|profile variations",
     },
     deDE = {
         frames = "wo finde ich die Einstellung für #|wo ist die Option für #|wo kann ich # einstellen|wie stelle ich # ein|" ..
-            "wo kann ich # ändern|wo ändere ich #|wie kann ich # ändern|ich möchte # ändern|ich will # ändern|wo stelle ich # ein",
+            "wo kann ich # ändern|wo ändere ich #|wie kann ich # ändern|ich möchte # ändern|ich will # ändern|wo stelle ich # ein|" ..
+            "gibt es eine Einstellung für #|wo sind die Einstellungen für #|wie aktiviere ich #|wie deaktiviere ich #|" ..
+            "wo schalte ich # ein|wo schalte ich # aus|wie kann ich # einschalten|wie kann ich # ausschalten",
         sync = "Profilsynchronisierung|Profilabgleich",
         mana = "Manakostenvorschau|Vorschau der Manakosten",
         variants = "Profilvarianten",
     },
     esES = {
         frames = "dónde encuentro #|dónde está la opción de #|dónde se configura #|dónde puedo ajustar #|cómo configuro #|cómo cambio #|" ..
-            "dónde puedo encontrar #|quiero cambiar #|cómo puedo cambiar #|me gustaría cambiar #|cómo le cambio #",
+            "dónde puedo encontrar #|quiero cambiar #|cómo puedo cambiar #|me gustaría cambiar #|cómo le cambio #|" ..
+            "dónde están los ajustes de #|dónde está #|cómo activo #|cómo desactivo #|cómo puedo activar #|cómo puedo desactivar #",
         articles = "el|la|los|las",
         sync = "sincronización de perfiles|sincronización del perfil",
         mana = "vista previa del coste de maná|vista previa del costo de maná|previsualización de maná",
@@ -866,7 +902,8 @@ Data.CONTROL_QUERY_LANGUAGES = {
     },
     frFR = {
         frames = "où se trouve #|où trouver #|où puis-je régler #|où sont les réglages pour #|comment configurer #|comment modifier #|où est #|" ..
-            "où puis-je trouver #|je voudrais modifier #|je veux changer #|comment changer #",
+            "où puis-je trouver #|je voudrais modifier #|je veux changer #|comment changer #|" ..
+            "où sont les paramètres de #|comment activer #|comment désactiver #|comment puis-je changer #",
         articles = "le|la|les|l",
         sync = "synchronisation des profils|synchro des profils",
         mana = "prévisualisation du coût en mana|aperçu du coût en mana",
@@ -874,7 +911,8 @@ Data.CONTROL_QUERY_LANGUAGES = {
     },
     itIT = {
         frames = "dove trovo #|dove si trova #|dove trovo la voce #|dove posso modificare #|come imposto #|come configuro #|dove posso trovare #|" ..
-            "vorrei modificare #|come posso cambiare #|voglio cambiare #|come cambio #",
+            "vorrei modificare #|come posso cambiare #|voglio cambiare #|come cambio #|" ..
+            "dove sono le impostazioni di #|come attivo #|come disattivo #|come posso attivare #|come posso disattivare #",
         articles = "il|lo|la|i|gli|le|l",
         sync = "sincronizzazione dei profili|sincronizzazione profili",
         mana = "anteprima del costo in mana|previsione del costo in mana",
@@ -882,7 +920,8 @@ Data.CONTROL_QUERY_LANGUAGES = {
     },
     ptBR = {
         frames = "onde encontro #|onde fica #|onde fica a opção de #|onde posso ajustar #|como configuro #|como altero #|onde posso encontrar #|" ..
-            "quero mudar #|como faço para mudar #|como posso alterar #",
+            "quero mudar #|como faço para mudar #|como posso alterar #|" ..
+            "onde estão as configurações de #|como ativar #|como desativar #|como posso ativar #|como posso desativar #",
         articles = "o|a|os|as",
         sync = "sincronização de perfis|sincronização de perfil",
         mana = "prévia do custo de mana|pré-visualização do custo de mana",
@@ -890,7 +929,8 @@ Data.CONTROL_QUERY_LANGUAGES = {
     },
     ruRU = {
         frames = "где найти #|где в настройках #|где включить #|как настроить #|как изменить #|" ..
-            "где находится #|как мне изменить #|хочу изменить #|как поменять #",
+            "где находится #|как мне изменить #|хочу изменить #|как поменять #|" ..
+            "где настройки #|как включить #|как отключить #|где отключить #|как мне настроить #",
         sync = "синхронизацию профилей|синхронизация профилей",
         mana = "предпросмотр затрат маны|предпросмотр стоимости маны",
         variants = "варианты профиля|варианты профилей",
@@ -898,19 +938,22 @@ Data.CONTROL_QUERY_LANGUAGES = {
     koKR = {
         frames = "# 설정은 어디에 있나요|# 설정이 어디 있나요|#은 어디서 설정하나요|#는 어디서 설정하나요|" ..
             "어디서 #을 설정하나요|어디서 #를 설정하나요|# 설정은 어디 있나요|# 설정 어디서 해요|" ..
-            "# 바꾸고 싶어요|#을 바꾸고 싶어요|#를 바꾸고 싶어요|# 어떻게 바꾸나요",
+            "# 바꾸고 싶어요|#을 바꾸고 싶어요|#를 바꾸고 싶어요|# 어떻게 바꾸나요|" ..
+            "# 어디에 있나요|# 설정은 어디인가요|# 어떻게 켜나요|# 어떻게 끄나요|# 켜는 방법|# 끄는 방법",
         sync = "프로필 동기화|프로필 연동",
         mana = "마나 소모량 미리보기|마나 비용 미리보기",
         variants = "프로필 변형|프로필 변형판",
     },
     zhCN = {
-        frames = "#在哪里设置|#在哪里|#设置在哪|哪里可以设置#|怎么设置#|如何更改#|在哪里可以设置#|我在哪里设置#|我想调整#|我想更改#|怎么调整#|怎么修改#|怎么更改#",
+        frames = "#在哪里设置|#在哪里|#设置在哪|哪里可以设置#|怎么设置#|如何更改#|在哪里可以设置#|我在哪里设置#|我想调整#|我想更改#|怎么调整#|怎么修改#|怎么更改#|" ..
+            "怎么开启#|如何开启#|怎么关闭#|如何关闭#|在哪里打开#|在哪设置#|#怎么设置|#怎么关|#怎么开",
         sync = "配置同步|配置文件同步",
         mana = "法力消耗预览|蓝耗预览",
         variants = "配置变体|配置文件变体",
     },
     zhTW = {
-        frames = "#在哪裡設定|#在哪裡|#設定在哪|哪裡可以設定#|怎麼設定#|如何變更#|在哪裡可以設定#|我要去哪裡設定#|我想調整#|我想更改#|怎麼調整#|怎麼修改#|怎麼更改#",
+        frames = "#在哪裡設定|#在哪裡|#設定在哪|哪裡可以設定#|怎麼設定#|如何變更#|在哪裡可以設定#|我要去哪裡設定#|我想調整#|我想更改#|怎麼調整#|怎麼修改#|怎麼更改#|" ..
+            "怎麼開啟#|如何開啟#|怎麼關閉#|如何關閉#|在哪裡開啟#|在哪設定#|#怎麼設定|#怎麼關|#怎麼開",
         sync = "設定檔同步|同步設定檔",
         mana = "法力消耗預覽|耗魔預覽",
         variants = "設定檔變體|設定檔變化版",
@@ -1863,7 +1906,7 @@ end
 local requestFiller = KeySetFromWords [[
     how can could would you please do does i me my want like to where find is are the a an for on of in as
     frame frames rahmen setting settings einstellung einstellungen pls plz why too by get there way
-    des zu weshalb warum instead stattdessen
+    des zu weshalb warum instead stattdessen vom used fuer while um
     wie wo kann koennte ich du bitte mir moechte will finde ist der den dem die das mein meine meinen meinem meiner meines beim auf im von am
 ]]
 local requestActions = KeySetFromWords [[
@@ -1871,83 +1914,340 @@ local requestActions = KeySetFromWords [[
     aus ein an ausblenden einblenden anzeigen einschalten ausschalten aktivieren deaktivieren
 ]]
 local requestChanges = KeySetFromWords [[
-    change set make adjust use configure aendere aendern machen mache stelle einstellen benutzen verwenden konfiguriere konfigurieren
+    change set make adjust use put configure aendere aendern machen mache stelle einstellen benutzen verwenden konfiguriere konfigurieren
 ]]
+-- Query-only vocabulary. Do not copy these words into every indexed setting.
+-- Keep unrecognized qualifiers in the request, including in unspaced scripts.
+local function BuildQuestionWords()
+    local dictionary, compact = {}, {}
+    local function Add(key, words)
+        for word in words:gmatch("%S+") do
+            dictionary[word] = key
+            if word:byte() >= 227 then
+                local head = word:sub(1, 3)
+                compact[head] = math.max(compact[head] or 0, #word)
+            end
+        end
+    end
+    -- Source words use the same accent and case folding as NormalizeSearchText.
+    local vocabulary = [[
+threat=aggroanzeige bedrohungsanzeige aggroeinstellungen amenaza amenazas menace menaces minaccia minacce ameaca угрозы угроза
+threat=угрозу угрозой агро аггро 어그로 위협 仇恨 仇恨值
+border=borde bordes bordure contour bordo contorno borda рамка рамку рамки граница 테두리 边框 邊框
+color=cor cores couleur couleurs colore colori colores цвет цвета цветом 색상 색 颜色 顏色
+nameplates=plater kuinameplates tidyplates threatplates neatplates placas plaquetas targhette неймплейты неймплейтах индикаторы 이름표 姓名板 名条 名條
+cooldown=cdown reutilizacion recarga recargas recupero ricarica перезарядка перезарядки восстановление восстановления откат отката кд
+cooldown=кулдаун кулдауна кулдаунов 쿨 쿨타임 재사용 대기시간 冷却 冷卻
+cooldown_pulse=dcp doomcooldownpulse doomcdpulse doomcooldown cooldownpulse cooldownpuls cdpulse cdpuls abklingzeitpuls
+cooldown_flash=cooldownflash cooldownblitz
+pulse=pulses pulsating pulso pulsos pulsacion pulsation impulsion impulso pulsazione пульс импульс пульсация всплывает 펄스 脉冲 脈衝 弹出 彈出 跳出
+middle=mitten centro mitad milieu ecran schermo pantalla tela центре центр середине середина экрана 화면 중앙 가운데 屏幕 屏幕中央 中间 中間 中央 畫面 萤幕 螢幕
+ready=ablauf abgelaufen abklingt auslaeuft auslaufen rdy recharged refreshed listo lista disponible disponibles termina termine acaba
+ready=acabe pret prete terminee finit fin pronto pronta pronti disponivel acabar готова готов готово готовы доступно доступна
+ready=закончится закончился заканчивается откатилось кончится 준비 완료 끝나 끝났 끝날 돌아오 돌아왔 结束 結束 好了 可用 就绪 就緒 转好 轉好 恢复 恢復 完毕 完畢
+spell=hechizo hechizos habilidad habilidades competence competences magia incantesimo abilita habilidade feitico заклинание
+spell=заклинания способность способности умение умения навык 기술 스킬 주문 技能 法术 法術 招式
+flash=flashing flashes blitz blinkt blitzt aufblitzt aufleuchten aufleuchtet aufblinkt aufblitzen aufblitz destello parpadear parpadee
+flash=parpadeo clignoter clignote eclair lampo lampeggiare piscar pisque вспышка мигать мигал мигание 번쩍 깜빡 闪 闪烁 閃 閃爍
+glow=glowing gluehen leuchtend aufgluehen brillar brillo iluminar resplandor brille lueur surbrillance illuminer brillare
+glow=bagliore brilho brilhar свечение подсветка подсветку подсветить светилась 발광 빛나 강조 发光 發光 高亮 亮起
+sound=ping chime sfx klingeln geraeusch sonido sonidos escuchar suene son sons entendre suono suoni sentire som ouvir tocar звук
+sound=звуковой сигнал услышать 소리 사운드 알림음 声音 聲音 音效 提示音 响铃 響鈴
+voice=vorlesen ansagen voz voix voce голос голосом 음성 语音 語音 朗读 朗讀
+icon=icono iconos icone icona значок иконку иконка значка иконки 아이콘 图标 圖示 圖標
+combat=combate combattimento бою боя бой 전투 战斗 戰鬥
+size=tamano taille dimensione dimensioni tamanho размер размера 크기 大小 尺寸
+duration=duracion duree durata duracao длительность 지속시간 持续时间 持續時間
+position=posicion positionner posizione posicao положение позиция позицию 위치 位置
+party=gruppenfenster gruppenfenstern gruppenframes grupo groupe gruppo группы группе группу группа 파티 队伍 小队 隊伍 小隊
+raid=incursion banda raide рейда рейд рейде 공격대 团队 團隊
+spacing=espaciado espacio separacion espacement espace distanza spaziatura espacamento расстояние интервал отступ отступы расстояния 간격 间距 間距 距离 距離
+width=ancho largeur larghezza largura ширина ширину 너비 폭 宽度 寬度
+height=alto altura hauteur altezza высота высоту 높이 高度
+name=nombre nombres nom noms nome nomi nomes имя имена имен имени название 이름 名称 名字 名稱 姓名
+font=fuente police carattere fonte шрифт шрифта 글꼴 字体 字體 型別
+health=salud vida sante vie salute жизни здоровья здоровье хп 생명력 체력 血量 生命值 血量值
+percent=porcentaje pourcentage percentuale porcentagem проценты процентах процент 퍼센트 백분율 百分比 百分数 百分數
+buffs=beneficios ameliorations potenziamenti баффы усиления 버프 增益 增益效果
+debuffs=perjuicios affaiblissements penalita penalidades дебаффы ослабления 디버프 减益 減益 负面效果 負面效果
+healing=sanacion soins cura лечение исцеление 치유 治疗 治療
+incoming=entrante entrantes entrants previste recebida входящее входящего 받는 预估 預估 即将受到的 即將受到的
+range=alcance portee portata радиус расстоянии дальности 사거리 范围 範圍
+solo=solitario seul sozinho одиночку один 혼자 单人 單人
+show=mostrar ver afficher voir apparire mostrare exibir показать показывать включить отображать 표시 띄우 显示 顯示 开启 開啟
+hide=ocultar esconder masquer cacher nascondere скрыть отключить убрать 숨기 隐藏 隱藏 关闭 關閉
+bags=bagnon adibags betterbags baganator arkinventory inventorian combuctor onebag3 onebag inventario bolsas sacs borse сумки сумок 가방 背包
+minimap=sexymap chinchilla basicminimap minimapa minicarte minimappa миникарта миникарты 미니맵 小地图 小地圖
+action_bars=bartender bartender4 bt4
+damage_meter=skada recount tinydps
+tooltips=tiptac tiptacreborn tinytip
+chat=prat prat3 chatter
+player_castbar=quartz gnosis
+party_frames=vuhdo healbot healbotcontinued
+unit_frames=suf pitbull pitbull4
+cooldown_manager=arcui ayijecdm cdmanager cooldownsmanager
+]]
+    for key, words in vocabulary:gmatch("([%w_]+)=([^\n]+)") do Add((key:gsub("_", " ")), words) end
+    Add("", [[
+        este dell degli vejo membres miembros membri membros jouer проиграть
+        넣어 바꾸 하려 해요 바꾸려 보여 표시해 주세요
+        donde como cuando quiero puedo encontrar estan ajustes opciones configuracion del en al el la las los de se
+        que mi mis una uno un para por hacer haga aparece aparezca tiempo nuevo entre cambiar modificar marcos cuadros
+        marco hay activar ou comment est sont puis je trouver reglages parametres quand lorsque faire fais mon mes ma
+        le les des du sur au une l d qu il elle a dans pour voudrais veux changer modifier cadres cadre activer
+        nouveau dove come posso trovo trovare sono impostazioni opzioni quando voglio vorrei far fare alla dello della
+        nel i gli di per da e si cambiare modificare tra riquadri onde estao configuracoes opcoes quero fazer meu
+        minha o os as ao no na do dos das um uma em ficar estiver mudar alterar quadros molduras как где какие
+        настройки настроить найти изменить сделать мне у меня на по при в во для из когда чтобы снова я хочу есть
+        можно только между рамками рамок включается появляется ли если после 설정 설정은 설정을 어디 어디서 어떻게 하나요 있나요 에서 에 을 를 이
+        가 은 는 의 로 으로 때 만 면 나면 려면 지 게 고 을까 요 프레임 怎么 怎麼 如何 哪些 哪里 哪裡 在 哪 儿 兒 有 找 可以 我 想 要 让 讓 当 當 时 時 了 后 後 一下 再次 重新 的 和
+        设置 設定 設置 选项 選項 播放 修改 更改 调整 調整 框架 只 中
+        管理器 完成 完 畢 后能 能 可否 改成 改为 改為
+    ]])
+    return dictionary, compact
+end
+
+local questionWords, compactHeads
+local function SplitCompact(word)
+    local pos, parts = 1, {}
+    while pos <= #word do
+        local limit = compactHeads[word:sub(pos, pos + 2)]
+        if not limit then return end
+        local stop = math.min(pos + limit - 1, #word)
+        local term
+        while stop >= pos + 2 do
+            term = questionWords[word:sub(pos, stop)]
+            if term then break end
+            stop = stop - 3
+        end
+        if not term then return end
+        if term ~= "" then parts[#parts + 1] = term end
+        pos = stop + 1
+    end
+    return table.concat(parts, " ")
+end
+
+-- Preserve literal names of supported integrations. Only compare an addon
+-- to one of our features when the user asks for an equivalent.
+local comparisons = {
+    dominos = "action bars", grid2 = "party frames", details = "damage meter", weakauras = "cooldown",
+    tellmewhen = "cooldown", wa = "cooldown", tmw = "cooldown", omnicc = "countdown",
+}
+local comparisonWords = KeySetFromWords [[
+    like similar alternative equivalent replacement something addon addons instead replace same feature what
+    wie sowas aehnlich ersatz vergleichbar etwas so statt bei fuer zum von ein einen eine einem
+]]
+function Data.QuestionWords(text)
+    if not questionWords then questionWords, compactHeads = BuildQuestionWords() end
+    if not text:find(" ", 1, true) and not text:find("[\227-\237]") then
+        if text == "omnicc" then return "cooldown countdown" end
+        if text == "gruppeneditor" then return "party frames" end
+        local single = questionWords[text]
+        return single and single ~= "" and single or text
+    end
+    local source = text
+    -- Only a request for the entire editor should jump to the page.
+    if text:find("party", 1, true) or text:find("gruppe", 1, true) or text:find("raid", 1, true) then
+        if text == "gruppeneditor oeffnen" then return "party frames" end
+        local group = text:match("^edit (%a+) frames$") or text:match("^edit (%a+) frames locally$")
+            or text:match("^elvui (%a+) frames$") or text:match("^(%a+) editor$")
+        if group == "party" or group == "raid" then return group .. " frames" end
+    end
+    if text:find("doom", 1, true) then
+        text = text:gsub("%f[%a]doom s ", "doom "):gsub("%f[%a]doom cooldown pulse%f[%A]", "dcp")
+            :gsub("%f[%a]doom cooldownpulse%f[%A]", "dcp"):gsub("%f[%a]doom cd pulse%f[%A]", "dcp")
+        if text:find("puls", 1, true) then text = text:gsub("%f[%a]doom%f[%A]", "dcp") end
+    end
+    if text:find("cd", 1, true) and text:find("[\227-\237]") then text = text:gsub("%f[%a]cdm?%f[%A]", " cooldown ") end
+    if text:find("shadowed unit frames", 1, true) then text = text:gsub("%f[%a]shadowed unit frames%f[%A]", "suf") end
+    if text:find("omni cc", 1, true) then text = text:gsub("%f[%a]omni cc%f[%A]", "omnicc") end
+    if text:find("weak auras", 1, true) then text = text:gsub("%f[%a]weak auras%f[%A]", "weakauras") end
+    if text:find("elon manager", 1, true) then text = text:gsub("%f[%a]elon manager%f[%A]", "cdmanager") end
+    -- French "sort" is also an English verb. Only translate it with a French determiner.
+    local translated, compare, addon, previous
+    local words = {}
+    for word in text:gmatch("%S+") do
+        local term = questionWords[word]
+        if word == "sort" and (previous == "mon" or previous == "un" or previous == "le")
+            or word == "sorts" and (previous == "mes" or previous == "les") then term = "spell" end
+        previous = word
+        if not term and word:byte() >= 227 then term = SplitCompact(word) end
+        if comparisons[word] then addon = word end
+        if comparisonWords[word] then compare = true end
+        if (term and term ~= "" and term ~= word) or word == "aggro" or word == "agro" then translated = true end
+        if term ~= "" then words[#words + 1] = term or word end
+    end
+    if addon and (compare or addon == "omnicc" or text:find("ready", 1, true) or text:find("cooldown", 1, true)) then
+        translated = true
+    else addon = nil end
+    if not translated then return source end
+    if text:find("%f[%a]import%f[%A]") or text:find("profile", 1, true) or text:find("skin", 1, true) then return source end
+    local result = {}
+    for _, word in ipairs(words) do
+        if word == addon then word = comparisons[word] end
+        if not (comparisonWords[word] or requestFiller[word] or requestChanges[word] or word == "gibt" or word == "es") then
+            if word ~= result[#result] then result[#result + 1] = word end
+        end
+    end
+    local phrase = table.concat(result, " ")
+    if addon == "omnicc" then
+        if phrase:find("finish", 1, true) or phrase:find("flash", 1, true) then return "cooldown flash" end
+        if phrase == "countdown" or phrase == "countdown text" or phrase == "countdown countdown text" then return "cooldown countdown" end
+    end
+    return phrase ~= "" and phrase or source
+end
+
 -- Keep qualifiers like enemy, pet, only and combat. An unknown detail must
 -- not collapse a specific question to a switch for the whole module.
 -- A feature question can have several useful answers. Resolve the names
 -- below against the current filtered records, never against saved settings.
-local guideKeys = {
-    border = "general.aggroOutlineMode", color = "general.aggroBorderColor", preview = "general.aggroBorderTest",
-    roles = "general.aggroMode", party = "gf_party.threatText", raid = "gf_raid.threatText",
-    percent = "target.showThreatIndicator", corner = "gf_party.ciAggroColorR",
-    plates = "msufsuite.nameplates.enemyHighlightAggro", glow = "msufsuite.nameplates.threatHighlight",
-    flash = "msufsuite.nameplates.enemyAggroPulse", fill = "msufsuite.nameplates.enemyAggroFillEnabled",
-    tint = "msufsuite.nameplates.enemyAggroFillColor", warning = "msufsuite.damageMeter.threatWarning",
-    tooltip = "msufsuite.tooltipDetails.unitThreatPercent",
-    pulse = "msufsuite.cooldownManager.ess_readyPulse", light = "msufsuite.cooldownManager.ess_readyGlow",
-    bling = "msufsuite.cooldownManager.ess_bling", combat = "msufsuite.cooldownManager.pulseCombat",
-    size = "msufsuite.cooldownManager.pulseSize", hold = "msufsuite.cooldownManager.pulseHold",
-    motion = "msufsuite.cooldownManager.pulseMotion", x = "msufsuite.cooldownManager.pulseX",
-    y = "msufsuite.cooldownManager.pulseY", sound = "suiteCDMSpell.sound", voice = "suiteCDMSpell.tts",
-    ready = "suiteCDMSpell.readyMode", channel = "msufsuite.cooldownManager.soundChannel",
-    mute = "msufsuite.cooldownManager.muteSounds", module = "msufsuite.cooldownManager.enabled",
-}
-Data.GuideNames = {}
-for name, key in pairs(guideKeys) do Data.GuideNames[key] = name end
-local threatList = { "border", "color", "percent", "party", "raid", "glow", "plates", "flash", "fill",
-    "tint", "roles", "corner", "tooltip", "warning", "preview" }
-local readyList = { "pulse", "light", "bling", "sound", "voice", "ready", "combat", "size", "hold",
-    "motion", "x", "y", "channel", "mute", "module" }
-local guideTerms = {}
-for name, text in pairs({
-    threat = "aggro agro threat bedrohung aggroeinstellungen", border = "border outline rahmen aggrorahmen",
-    plates = "nameplates nameplate namensplaketten namensplakette plates", color = "color colour colors colours farbe farben",
-    glow = "glow glows glowing highlight leuchten leuchtet hervorheben", flash = "flash flashes blink blinken aufblitzen",
-    sound = "sound sounds ding beep audio noise hear audible ton toene hoeren akustisch piepen",
-    voice = "speak say voice spoken tts vorlesen ansagen", party = "party gruppe gruppenrahmen", raid = "raid schlachtzug",
-    percent = "percent percentage prozent", tooltip = "tooltip tooltips", preview = "preview vorschau",
-    spell = "spell spells ability abilities skill skills zauber faehigkeit faehigkeiten",
-    cd = "cd cds cdm cooldownmanager cooldown cooldowns abklingzeit abklingzeiten",
-    ready = "ready usable available finishes finished ends expires over up bereit verfuegbar benutzbar ablaeuft endet fertig",
-    pulse = "pulse pulses pulsing puls pulsieren aufpoppen aufploppen", middle = "middle center centre bildschirmmitte mitte",
-    combat = "combat kampf", size = "size groesse", motion = "animation motion bewegung", hold = "duration hold dauer",
-}) do
-    for word in text:gmatch("%S+") do guideTerms[word] = name end
+local function BuildFeatureQuestions()
+    local guideKeys = {
+        resurrection = "msufsuite.battleRes.enabled", lust = "msufsuite.groupBloodlust.enabled",
+        border = "general.aggroOutlineMode", color = "general.aggroBorderColor", preview = "general.aggroBorderTest",
+        roles = "general.aggroMode", party = "gf_party.threatText", raid = "gf_raid.threatText",
+        percent = "target.showThreatIndicator", corner = "gf_party.ciAggroColorR",
+        platePercent = "msufsuite.nameplates.enemyExtraTextThreat", plateBorder = "msufsuite.nameplates.enemyHighlightAggroColor",
+        glowColor = "msufsuite.nameplates.enemyThreatHighlightColor",
+        plates = "msufsuite.nameplates.enemyHighlightAggro", glow = "msufsuite.nameplates.threatHighlight",
+        flash = "msufsuite.nameplates.enemyAggroPulse", fill = "msufsuite.nameplates.enemyAggroFillEnabled",
+        tint = "msufsuite.nameplates.enemyAggroFillColor", warning = "msufsuite.damageMeter.threatWarning",
+        tooltip = "msufsuite.tooltipDetails.unitThreatPercent",
+        pulse = "msufsuite.cooldownManager.ess_readyPulse", light = "msufsuite.cooldownManager.ess_readyGlow",
+        bling = "msufsuite.cooldownManager.ess_bling", combat = "msufsuite.cooldownManager.pulseCombat",
+        size = "msufsuite.cooldownManager.pulseSize", hold = "msufsuite.cooldownManager.pulseHold",
+        motion = "msufsuite.cooldownManager.pulseMotion", x = "msufsuite.cooldownManager.pulseX",
+        name = "msufsuite.cooldownManager.pulseName", charges = "msufsuite.cooldownManager.pulseCount",
+        countdown = "msufsuite.cooldownManager.ess_cdText", flashStyle = "msufsuite.cooldownManager.ess_flashStyle",
+        flashTime = "msufsuite.cooldownManager.ess_flashTime", flashColor = "msufsuite.cooldownManager.ess_flashColor",
+        y = "msufsuite.cooldownManager.pulseY", sound = "suiteCDMSpell.sound", voice = "suiteCDMSpell.tts",
+        ready = "suiteCDMSpell.readyMode", channel = "msufsuite.cooldownManager.soundChannel",
+        mute = "msufsuite.cooldownManager.muteSounds", module = "msufsuite.cooldownManager.enabled",
+    }
+    guideKeys.replacement = "suiteCDMSpell.overrideSound"
+    local function Family(module, names)
+        local list = {}
+        for suffix in names:gmatch("%S+") do
+            local name = module .. "." .. suffix
+            guideKeys[name] = "msufsuite." .. name
+            list[#list + 1] = name
+        end
+        return list
+    end
+    local fonts = Family("minimap", "infoLocationFont infoClockFont infoCoordinatesFont infoFPSFont infoLatencyFont " ..
+        "infoDurabilityFont infoWeatherFont infoCalendarDayFont infoDifficultyFont")
+    local colors = Family("actionbars", "borderColor slotColor interactionColor assistColor swipeColor rangeColor usableColor " ..
+        "noPowerColor unusableColor keybindColor macroColor countColor cooldownColor")
+    Data.GuideNames = {}
+    for name, key in pairs(guideKeys) do Data.GuideNames[key] = name end
+    local sharedList = { "resurrection", "lust" }
+    local threatList = { "border", "color", "percent", "party", "raid", "glow", "plates", "flash", "fill",
+        "tint", "roles", "corner", "tooltip", "warning", "preview", "platePercent", "plateBorder", "glowColor" }
+    local readyList = { "pulse", "light", "bling", "sound", "voice", "ready", "combat", "size", "hold",
+        "motion", "x", "y", "name", "charges", "flashStyle", "flashTime", "flashColor", "channel", "mute", "module" }
+    local guideTerms = {}
+    for name, text in pairs({
+        threat = "aggro agro threat bedrohung aggroeinstellungen", border = "border outline rahmen aggrorahmen",
+        plates = "nameplates nameplate namensplaketten namensplakette plates", color = "color colour colors colours farbe farben",
+        glow = "glow glows glowing highlight leuchten leuchtet hervorheben", flash = "flash flashes blink blinken aufblitzen",
+        sound = "sound sounds ding beep audio noise hear audible ton toene hoeren akustisch piepen",
+        voice = "speak say voice spoken tts announce vorlesen ansagen", party = "party gruppe gruppenrahmen", raid = "raid schlachtzug",
+        percent = "percent percentage prozent", tooltip = "tooltip tooltips", preview = "preview vorschau",
+        spell = "spell spells ability abilities skill skills zauber faehigkeit faehigkeiten",
+        cd = "cd cds cdm cooldownmanager cooldown cooldowns abklingzeit abklingzeiten",
+        ready = "ready usable available finishes finished ends expires over up bereit verfuegbar benutzbar ablaeuft endet fertig",
+        pulse = "pulse pulses pulsing puls pulsieren aufpoppen aufploppen", middle = "middle center centre bildschirmmitte mitte screen bildschirm",
+        combat = "combat kampf", size = "size groesse bigger smaller groesser kleiner", motion = "animation motion bewegung",
+        hold = "duration hold dauer length", name = "name names namen spellname zaubername zaubernamen",
+        charges = "charges charge count stacks ladungen aufladungen", style = "style stil",
+        countdown = "countdown timer", x = "x horizontal horizontally", y = "y vertical vertically",
+        position = "move position reposition verschieben platzieren",
+    }) do
+        for word in text:gmatch("%S+") do guideTerms[word] = name end
+    end
+    local guideFiller = KeySetFromWords [[
+        what which we have all about available options features list there when if again back becomes become comes off
+        manager both icon icons big pop pops popup alert alerts warn warning notify notification indication warnung benachrichtigung
+        it s its let know tell give play goes pull pulled pulling get got has gains gain lose losing lost while
+        happens after time runs out whenever something anything lights light hows trigger use
+        appear appears large huge done just this only now useable who whom wer hat
+        should possible function also any similar such
+        bekommen kriege direkt erscheinen sehe soll zaubers grosses grossen grosse gross sind koennen lassen
+        welche welchen was gibt es fuer alles wieder wenn sobald wird etwas ist meine kann benutzen nutzen mich
+        benachrichtigen signal anzeigen symbol erscheint auf dem bildschirm abgelaufen bekomme habe
+        ziehen ziehe erhalte verliere ertoent abspielen einen einer nur er sie
+    ]]
+    local function Resolve(text)
+        if text == "spell override" or text == "override sound" or text == "spell replacement sound" then
+            return { "replacement" }, "replacement", guideKeys.replacement
+        end
+        if text:find("minimap", 1, true) or text:find("minikarte", 1, true) or text:find("action", 1, true)
+            or text:find("aktionsleiste", 1, true) then
+            local subject = Data.RequestSubject(text)
+            local list = subject == "minimap fonts" and fonts or subject == "action bar colors" and colors
+            if list then return list, list[1], guideKeys[list[1]] end
+        end
+        if text == "omnicd" or text == "omni cd" or text == "group cooldowns" or text == "party cooldowns"
+            or text == "gruppen cooldowns" or text == "gruppencooldowns" then
+            return sharedList, "resurrection", guideKeys.resurrection
+        end
+        if not (text:find("agg", 1, true) or text:find("agro", 1, true) or text:find("threat", 1, true)
+            or text:find("bedroh", 1, true) or text:find("cooldown", 1, true) or text:find("cd", 1, true)
+            or text:find("abkling", 1, true) or text:find("ready", 1, true) or text:find("bereit", 1, true)
+            or text:find("comes back", 1, true) or text:find("is back", 1, true) or text:find("faehigkeit", 1, true)
+            or text:find("usable", 1, true) or text:find("available", 1, true) or text:find("verfuegbar", 1, true)) then return end
+        local has = {}
+        for word in text:gmatch("%S+") do
+            local term = guideTerms[word]
+            if term then has[term] = true
+            elseif word == "pulls" and has.cd then has.pulse = true
+            elseif not (requestFiller[word] or requestActions[word] or requestChanges[word] or guideFiller[word]) then return end
+        end
+        if has.cd and (text:find("off cooldown", 1, true) or text:find("off cd", 1, true)) then has.ready = true end
+        if has.spell and (text:find("comes back", 1, true) or text:find("is back", 1, true)) then has.ready = true end
+        if has.threat or text:find("aggrorahmen", 1, true) then
+            if has.pulse or has.name or has.charges or has.position or has.countdown or has.style or has.x or has.y then return end
+            if has.cd or has.spell or has.size or has.combat or has.motion or has.hold then return end
+            if (has.party or has.raid) and (has.glow or has.flash or has.plates or has.sound) then return end
+            if has.color and has.percent then return end
+            local first = has.sound and "warning" or has.tooltip and "tooltip" or has.glow and (has.color and "glowColor" or "glow")
+                or has.flash and "flash" or has.preview and "preview" or has.plates and (has.percent and "platePercent"
+                    or has.color and (has.border and "plateBorder" or "tint") or "plates")
+                or has.color and "color" or has.border and "border" or has.party and "party" or has.raid and "raid"
+                or has.percent and "percent" or "border"
+            return threatList, first, guideKeys[first]
+        end
+        if has.cd and has.countdown and not (has.party or has.raid or has.plates or has.color or has.size or has.spell
+            or has.pulse or has.flash or has.glow or has.combat or has.sound or has.position or has.voice or has.ready) then
+            return readyList, "countdown", guideKeys.countdown
+        end
+        if has.cd and (has.pulse or has.ready or has.middle or has.flash or has.sound or has.glow)
+            or has.ready and (has.spell or has.pulse) then
+            if has.flash and not (has.middle or has.pulse or has.plates or has.party or has.raid or has.tooltip or has.border) then
+                local first = has.color and "flashColor" or has.hold and "flashTime" or has.style and "flashStyle" or "bling"
+                return readyList, first, guideKeys[first]
+            end
+            if has.style or not has.pulse and (has.name or has.charges or has.x or has.y or has.position) then return end
+            if has.color or has.border or has.plates or has.party or has.raid or has.tooltip then return end
+            if not has.pulse and (has.size or has.combat or has.hold or has.motion) then return end
+            local first = has.sound and "sound" or has.voice and "voice" or has.glow and "light" or has.motion and "motion"
+                or has.pulse and (has.combat and "combat" or has.size and "size" or has.hold and "hold")
+                or has.charges and "charges" or has.name and "name" or has.y and "y" or (has.x or has.position) and "x" or "pulse"
+            return readyList, first, guideKeys[first]
+        end
+    end
+    return Resolve
 end
-local guideFiller = KeySetFromWords [[
-    what which we have all about available options features list there when if again back becomes become comes off
-    manager icon icons big screen pop pops popup alert alerts warn warning notify notification indication
-    it s its let know tell give play goes pull pulled pulling get got has gains gain lose losing lost while
-    happens after time runs out see myself an whenever something anything lights light hows trigger use
-    welche welchen was gibt es fuer alles wieder wenn sobald wird etwas ist meine kann benutzen nutzen mich
-    benachrichtigen signal anzeigen symbol erscheint auf dem bildschirm abgelaufen bekomme habe
-    ziehen ziehe erhalte verliere ertont ertoent abspielen einen einer nur
-]]
+
+-- The editor and the menu can each be the first consumer.
+local featureQuestion
 function Data.FeatureQuestion(text)
-    if not (text:find("agg", 1, true) or text:find("agro", 1, true) or text:find("threat", 1, true)
-        or text:find("bedroh", 1, true) or text:find("cooldown", 1, true) or text:find("cd", 1, true)
-        or text:find("abkling", 1, true) or text:find("ready", 1, true) or text:find("bereit", 1, true)
-        or text:find("usable", 1, true) or text:find("available", 1, true) or text:find("verfuegbar", 1, true)) then return end
-    local has = {}
-    for word in text:gmatch("%S+") do
-        local term = guideTerms[word]
-        if term then has[term] = true
-        elseif word == "pulls" and has.cd then has.pulse = true
-        elseif not (requestFiller[word] or requestActions[word] or requestChanges[word] or guideFiller[word]) then return end
-    end
-    if has.threat or text:find("aggrorahmen", 1, true) then
-        local first = has.sound and "warning" or has.tooltip and "tooltip" or has.glow and "glow" or has.flash and "flash"
-            or has.preview and "preview" or has.plates and (has.color and "tint" or "plates") or has.color and "color"
-            or has.party and "party" or has.raid and "raid" or has.percent and "percent" or "border"
-        return threatList, first, guideKeys[first]
-    end
-    if has.cd and (has.pulse or has.ready or has.middle) or has.spell and has.ready or has.ready and has.pulse then
-        local first = has.sound and "sound" or has.voice and "voice" or has.glow and "light" or has.motion and "motion"
-            or has.pulse and (has.combat and "combat" or has.size and "size" or has.hold and "hold")
-            or has.flash and not has.middle and "bling" or "pulse"
-        return readyList, first, guideKeys[first]
-    end
+    if not featureQuestion then featureQuestion = BuildFeatureQuestions() end
+    return featureQuestion(text)
+end
+function Data.FeatureNames()
+    if not featureQuestion then featureQuestion = BuildFeatureQuestions() end
+    return Data.GuideNames
 end
 
 local conversational = KeySetFromWords [[
@@ -1969,6 +2269,7 @@ end
 
 local requestTerms = {}
 for meaning, words in pairs({
+    fontsize = "schriftgroesse fontsize",
     health = "hp health healthbar leben lebenspunkte gesundheit lebensbalken lebensbalkens gesundheitsbalken",
     portrait = "portrait portraits portraet", name = "name names namen", cast = "cast casting castbar castbars zauberleiste zauberbalken",
     anchor = "side anchor seite anker", wrong = "wrong falsch falschen", spell = "spell zauber",
@@ -1976,23 +2277,31 @@ for meaning, words in pairs({
     text = "text values numbers number zahlen zahl", decimals = "decimal decimals precision nachkommastellen dezimalstellen",
     missing = "missing invisible disappeared disappears verschwunden unsichtbar fehlt fehlen kein keine",
     own = "mine own personal eigene eigenen eigeneffekte", only = "only just nur",
-    sort = "sort sorting order sortieren sortierung", duration = "duration remaining laufzeit dauer restzeit",
+    sort = "sort sorting order sortieren sortierung", duration = "duration remaining laufzeit dauer restzeit restdauer",
+    texture = "texture textur", border = "border outline rand", thickness = "thickness dicke staerke",
+    menu = "menu menus menue menues", font = "font typeface schriftart schrift", below = "below underneath unter unterhalb",
+    tooltip = "tooltip tooltips", transparency = "transparent transparency opacity durchsichtig transparenz",
+    actionbars = "actionbars hotbars aktionsleisten aktionsleiste", display = "lebensanzeige",
+    minimap = "minimap minikarte", skin = "skin design",
     level = "level lvl stufe stufenzahl stufentext", deficit = "deficit defizit fehlendes fehlende",
-    growth = "grow grows growth direction wachstum anordnen", horizontal = "horizontal horizontally sideways nebeneinander",
+    growth = "grow grows growth direction orientation alignment wachstum anordnen ausrichtung", horizontal = "horizontal horizontally sideways nebeneinander",
     vertical = "vertical vertically untereinander",
     party = "party partyframes gruppe gruppenrahmen gruppenmitglieder gruppenmitgliedern", raid = "raid raidframes raidrahmen schlachtzug",
-    width = "width breite", height = "height hoehe",
+    spacing = "spacing gap gaps abstand abstaende",
+    width = "width breite wider breiter", height = "height hoehe",
+    roles = "role roles rolle rollen rollensymbole", mapclock = "clock uhr uhrzeit", stack = "stack stacked stapeln",
     percent = "percentage percent prozent prozentzahl",
     mana = "mana power energy manabar powerbar energybar energieleiste energiebalken manaleiste manabalken ressourcenleiste",
     timer = "timer time times zauberzeit zeit", combat = "combat fighting kampf", clock = "kampfuhr kampftimer kampfzeit",
     res = "res rez resurrection", battle = "battle", brez = "brez bres battleres battlerez combatres combatrez kampfwiederbelebung",
-    size = "bigger larger smaller size increase decrease tiny huge big small groesser kleiner groesse vergroessern verkleinern klein winzig gross",
-    buffs = "buff buffs", debuffs = "debuff debuffs", icons = "icon icons symbole",
+    size = "bigger larger smaller size resize increase decrease tiny huge big small groesser kleiner groesse " ..
+        "vergroessere vergroessern verkleinern klein winzig gross",
+    buffs = "buff buffs staerkungszauber", debuffs = "debuff debuffs schwaechungszauber", icons = "icon icons symbole",
     class = "class klasse", color = "color colors colour colours farbe farben",
     classcolor = "classcolor classcolour classcolors classcolours klassenfarbe klassenfarben klassfarbe",
     bar = "bar bars balken leiste", both = "and und", frames = "unit unitframe unitframes",
     plates = "nameplate nameplates namensplakette namensplaketten",
-    enemy = "enemy enemies feindliche feindlichen gegnerische gegnerischen",
+    enemy = "enemy enemies feindliche feindlichen gegnerische gegnerischen gegner",
     friendly = "friendly freundliche freundlichen", neutral = "neutral neutrale neutralen",
 }) do
     for word in words:gmatch("%S+") do requestTerms[word] = meaning end
@@ -2000,6 +2309,9 @@ end
 
 local function DetailSubject(terms, count, scope, action, personal)
     if terms.cast then
+        if terms.texture and count == (terms.bar and 3 or 2) then return "castbar texture" end
+        if terms.width and count == (terms.bar and 3 or 2) then return scope .. " castbar width" end
+        if terms.color and count == (terms.bar and 3 or 2) then return scope .. " castbar color" end
         local n = count - (terms.bar and 1 or 0) - (terms.timer and 1 or 0)
         if terms.icons and count == 2 + (terms.bar and 1 or 0) + (terms.spell and 1 or 0) + (terms.enemy and 1 or 0) then
             return (terms.enemy and "target" or scope) .. " cast icon"
@@ -2012,6 +2324,8 @@ local function DetailSubject(terms, count, scope, action, personal)
         if (terms.own and count == (terms.only and 3 or 2)) or (personal and count == 2) then
             return scope .. " own " .. lane
         end
+        if terms.text and action and count == 2 then return scope .. " " .. lane .. " remaining time" end
+        if terms.duration and count == (terms.timer and 3 or 2) then return scope .. " " .. lane .. " remaining time" end
         if terms.anchor and count == (terms.wrong and 3 or 2) then return scope .. " anchor " .. lane end
         if terms.sort and count == (terms.duration and 3 or 2) then return scope .. " sort " .. lane end
     end
@@ -2020,7 +2334,7 @@ end
 -- Normalize a request inside the current editor. Keep unknown qualifiers
 -- so a specific question never turns into a change to an unrelated switch.
 local scopeWords = {
-    ["spacing"] = "spacing", ["gap"] = "spacing", ["gaps"] = "spacing", ["abstand"] = "spacing", ["abstaende"] = "spacing",
+    orientation = "groupDirection", ausrichtung = "groupDirection",
     ["solo"] = "solo", ["alone"] = "solo", ["alleine"] = "solo", ["allein"] = "solo",
     ["aggro"] = "aggro", ["agro"] = "aggro", ["threat"] = "aggro", ["bedrohung"] = "aggro",
     ["border"] = "border", ["rahmenfarbe"] = "color", ["outline"] = "border",
@@ -2031,23 +2345,26 @@ local scopeWords = {
     ["taller"] = "height", ["hoeher"] = "height", ["font"] = "font", ["schrift"] = "font", ["schriftgroesse"] = "size",
 }
 local scopeNoise = KeySetFromWords [[
-    member members mitglieder mitgliedern group when if while m out too far weit ausserhalb players
+    member members between mitglieder mitgliedern group when if while m out too far weit ausserhalb players
     wie welche den meiner stelle stellen macht lassen anzeigen einblenden ausblenden
 ]]
 local scopePhrases = {
-    spacing = { "spacing", "spacing" }, solo = { "while solo", "showSolo" },
+    groupDirection = { "growth", "growth" }, spacing = { "spacing", "spacing" }, solo = { "while solo", "showSolo" },
     aggro = { "aggro border", "aggroOutlineMode" }, healing = { "heal prediction", "healPredEnabled" },
     range = { "out of range", "rangeFadeAlpha" }, width = { "width", "width" }, height = { "height", "height" },
     name = { "name", "showName" }, nameSize = { "name font size", "nameFontSize" }, short = { "shorten names", "nameMaxChars" },
     health = { "hp text", "showHPText" }, percent = { "hp value", "textCenter" },
     buffs = { "buffs", "auras.buff.enabled" }, debuffs = { "debuffs", "auras.debuff.enabled" },
 }
+local singleScopeTerms = { "groupDirection", "spacing", "solo", "range", "width", "height", "name", "buffs", "debuffs" }
 local function ScopePhrase(has, count, action)
+    if has.size and count == 1 then return "width" end
     if has.name and has.size and count == (has.font and 3 or 2) then return "nameSize" end
     if has.name and has.shorten and count == 2 then return "short" end
     if has.aggro and count == (has.border and 2 or 1) then return "aggro" end
     if has.healing and count == (has.incoming and 2 or 1) then return "healing" end
     if has.health then
+        if (has.missing or has.deficit) and count == 2 then return "percent" end
         local n = count - (has.bar and 1 or 0) - (has.text and 1 or 0)
         if has.percent and n == 2 then return "percent" end
         if n == 1 and (has.text or action) then return "health" end
@@ -2056,7 +2373,7 @@ local function ScopePhrase(has, count, action)
         if has.height then return "height" end
     end
     if count ~= 1 then return end
-    for _, key in ipairs({ "spacing", "solo", "range", "width", "height", "name", "buffs", "debuffs" }) do
+    for _, key in ipairs(singleScopeTerms) do
         if has[key] then return key end
     end
 end
@@ -2075,13 +2392,24 @@ function Data.EditorSubject(text, scope)
     local key = ScopePhrase(has, count, action)
     local phrase = scopePhrases[key]
     if not phrase then return end
-    local prefix = group and "gf_" .. scope or scope
-    return phrase[1], prefix .. "." .. phrase[2]
+    if group then return phrase[1], "gf_" .. scope .. "." .. phrase[2] end
+    if not requestUnits[scope] then return end
+    if key == "width" or key == "height" then return "whole frame" end
+    if key == "spacing" or key == "solo" or key == "range" or key == "groupDirection" then return end
+    if key == "buffs" or key == "debuffs" then
+        local unit = (scope == "boss" or scope == "arena") and (scope .. "1") or scope
+        return phrase[1], "auras3.perUnit." .. unit .. ".layoutShared." .. (key == "buffs" and "showBuffs" or "showDebuffs")
+    end
+    local field = key == "health" and "showHP" or key == "short" and "shortenNames" or phrase[2]
+    return phrase[1], scope .. "." .. field
 end
 
 local function GroupSubject(terms, count, action)
     if terms.party == terms.raid then return end
     local prefix = terms.party and "party " or "raid "
+    if terms.spacing and count == 2 then return prefix .. "frame spacing" end
+    if terms.growth and count == 2 then return prefix .. "frame growth" end
+    if terms.roles and count == (terms.icons and 3 or 2) then return prefix .. "role visibility" end
     if terms.columns and count == 2 then return prefix .. "units per column" end
     if terms.name and terms.shorten and count == 3 then return prefix .. "shorten names" end
     if action and terms.name and count == 2 then return prefix .. "names visibility" end
@@ -2096,11 +2424,26 @@ local function GroupSubject(terms, count, action)
 end
 
 function Data.RequestSubject(text)
+    -- Questions about an entire feature should rank its own name, without
+    -- giving "settings" or "have" a vote in unrelated descriptions.
+    local topic = text:match("^what (.+) settings do we have$") or text:match("^what (.+) settings are there$")
+        or text:match("^what (.+) settings$") or text:match("^which (.+) options are available$")
+        or text:match("^welche (.+) einstellungen gibt es$") or text:match("^welche (.+) optionen habe ich$")
+    if topic then return topic end
     local unit, action, change, count, terms = nil, false, false, 0, {}
     if text:find("target", 1, true) or text:find("ziel", 1, true) then
+        text = text:gsub("anzeige vom ziel", "ziel")
         text = text:gsub("target of target", "targettarget"):gsub("ziel des ziels", "targettarget")
+        text = text:gsub("ziel meines ziels", "targettarget")
         text = text:gsub("focus target", "focustarget"):gsub("pet target", "pettarget")
         text = text:gsub("zielzauberleiste", "ziel zauberleiste")
+    end
+    if text:find("time left", 1, true) then text = text:gsub("time left", "time") end
+    if text:find("numbers", 1, true) then text = text:gsub("little numbers", "numbers") end
+    if text:find("action bar", 1, true) then text = text:gsub("action bars?%f[%A]", "actionbars") end
+    if text:find("spielernamen", 1, true) then text = text:gsub("%f[%a]spielernamen%f[%A]", "spieler namen") end
+    if text:find("zauber", 1, true) then
+        text = text:gsub("zauberbalkens%f[%A]", "zauberbalken"):gsub("zauberleiste[n]?%f[%A]", "zauberleiste")
     end
     text = text:gsub("combat rest timer", "combat res timer")
     if text:find("groups of ", 1, true) then
@@ -2118,9 +2461,28 @@ function Data.RequestSubject(text)
             if not terms[term] then terms[term], count = true, count + 1 end
         elseif requestActions[word] then action = true
         elseif requestChanges[word] then change = true
-        elseif not requestFiller[word] and word ~= "when" and word ~= "ueber" then return end
+        elseif not requestFiller[word] and word ~= "when" and word ~= "ueber"
+            and word ~= "between" and word ~= "members" and word ~= "zwischen" and word ~= "mitgliedern" then return end
     end
-    if unit and action and count == 0 then return "show " .. unit .. " frame" end
+    if count == 2 and not unit then
+        if terms.font and terms.menu then return "menu font" end
+        if terms.font and terms.minimap then return "minimap fonts" end
+        if terms.actionbars and terms.color then return "action bar colors" end
+        if terms.border and terms.thickness then return "frame border thickness" end
+        if terms.skin and terms.minimap then return "minimap appearance" end
+        if terms.minimap and terms.size then return "minimap dimensions" end
+        if terms.minimap and terms.mapclock then return "minimap clock visibility" end
+        if terms.tooltip and terms.combat then return "unit tooltip combat" end
+        if terms.enemy and (terms.spell or terms.cast) and action then return "enemy cast visibility" end
+        if terms.tooltip and terms.color then return "tooltip border color" end
+    end
+    if not unit and count == 1 and terms.fontsize then return "shared frame font size" end
+    if unit == "boss" and (terms.horizontal or terms.vertical) and count == ((terms.stack or terms.growth) and 2 or 1) then
+        return "boss frame layout mode"
+    end
+    if unit and action and count == 0 then
+        return "show " .. unit .. " frame"
+    end
     if not unit and (terms.brez and count == (terms.timer and 2 or 1)
         or terms.res and (terms.battle or terms.combat) and count == (terms.timer and 3 or 2)) then
         return "battle res timer"
@@ -2146,7 +2508,17 @@ function Data.RequestSubject(text)
     if detail then return detail end
     if action and terms.cast and count == (terms.bar and 2 or 1) then return scope .. " castbar visibility" end
     if action and terms.portrait and count == 1 then return scope .. " portrait visibility" end
-    if terms.name and terms.size and count == 2 then return scope .. " name size" end
+    if unit and terms.color and count == 1 then return scope .. " frame color" end
+    if unit and terms.transparency and count == 1 then return scope .. " frame transparency" end
+    if terms.mana and terms.color and count == (terms.bar and 3 or 2) then return "power bar colors" end
+    if terms.display and action and count == 1 then return scope .. " health numbers" end
+    if terms.name and (terms.size or terms.fontsize) and count == (terms.text and 3 or 2) then return scope .. " name size" end
+    if terms.health then
+        local n = count - (terms.bar and 1 or 0) - (terms.text and 1 or 0)
+        if terms.mana and terms.below and n == 3 then return scope .. " power below health" end
+        if n == 2 and (terms.deficit or action and terms.missing and not terms.text) then return scope .. " health percentage" end
+        if n == 1 and action and terms.text then return scope .. " health numbers" end
+    end
     if terms.health and not terms.bar then
         local n = count - (terms.text and 1 or 0)
         if action and n == 1 or terms.text and terms.missing and n == (terms.combat and 3 or 2) then

@@ -19,8 +19,8 @@ if type(Data.RegisterFAQProvider) == "function" then
         return Data.FAQRows({
             {
                 l = "Why are party or raid frames not showing?",
-                a = "Open Frames > Group Frames and select Party, Raid, or Mythic raid. Check Whole group (enabled)," ..
-                    " Visibility (solo/player display), Scaling, and Anchor.",
+                a = "Open Frames > Group Frames and select Party, Raid, or Mythic raid. Check Whole group: it must be" ..
+                    " on, and it holds the solo and player display, the scale and the position.",
                 p = "gf_layout",
                 t = "Opens: Frames > Group Frames > Party",
                 x = "Whole group Visibility show hide player solo party raid enable Scaling Anchor",
@@ -34,7 +34,7 @@ if type(Data.RegisterFAQProvider) == "function" then
             {
                 l = "How do I change dead, offline, AFK, or ready-check indicators?",
                 a = "Open Frames > Group Frames and pick Party or Raid. Status icons (Dead, Offline, AFK, Ready Check," ..
-                    " Role, Leader) and Focus Highlight appear in the parts list.",
+                    " Role, Leader) are in the parts list; the focus highlight is under Borders and highlights.",
                 p = "gf_indicators",
                 t = "Opens: Frames > Group Frames > Party",
                 x = "Status icons ready check dead ghost offline afk dnd leader assist role icon Focus Highlight",

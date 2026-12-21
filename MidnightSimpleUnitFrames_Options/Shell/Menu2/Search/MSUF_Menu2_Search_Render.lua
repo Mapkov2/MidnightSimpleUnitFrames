@@ -115,35 +115,47 @@ end
 local function EnsureResultRow(view, index)
     local row = view.rows[index]
     if row then return row end
-    row = { button = T.Button(view.results, "", 100, 22) }
-    row.button:SetScript("OnClick", function() OpenResultRow(row) end)
+    local button = T.Button(view.results, "", 100, 46, { history = false, noSearch = true, fontRole = "body" })
+    local path = T.Font(button, "GameFontDisableSmall", "", T.colors.dim, "control")
+    local badge = T.Font(button, "GameFontDisableSmall", "", T.colors.accent, "control")
+    path:SetJustifyH("LEFT")
+    badge:SetJustifyH("RIGHT")
+    path:SetWordWrap(false)
+    badge:SetWordWrap(false)
+    button._msuf2Label:SetWordWrap(false)
+    badge:SetPoint("RIGHT", button, "RIGHT", -12, 0)
+    row = { button = button, path = path, badge = badge }
+    button:SetScript("OnClick", function() OpenResultRow(row) end)
     view.rows[index] = row
     return row
 end
-local function ResultRowText(rec, query)
-    if rec.editKey then return rec.label .. "  -  " .. rec.hint end
-    local kind = CONTROL_KIND_LABEL[rec.kind or ""] or (rec.kind == "page" and "Page") or nil
-    if kind then kind = M.Tr(kind) end
-    local isSuite = Search.IsSuiteRecord and Search.IsSuiteRecord(rec)
-    local highlight = Search.HighlightQuery
-    local label = M.Tr(rec.label or "")
-    local text
-    if rec.faq or rec.kind == "faq" or rec.kind == "easteregg" then
-        label = ShortLabel(label, 96)
-        text = highlight and highlight(label, query) or label
+
+-- Keep the destination readable even when its parent path is long. Only
+-- the path is shortened, and a switch occupies the same slot as the type.
+local function PaintCaption(row, rec, query, width)
+    local button = row.button
+    local reserve = Search.PaintSwitch(button, rec, query, true)
+    local suite = Search.IsSuiteRecord and Search.IsSuiteRecord(rec)
+    local kind = CONTROL_KIND_LABEL[rec.kind or ""] or (rec.kind == "page" and "Page")
+    local badge = suite and M.Tr("Suite") or kind and M.Tr(kind)
+    if reserve == 0 and badge and width >= 340 then
+        T.SetTranslatedText(row.badge, badge)
+        row.badge:SetWidth(math.min(128, width * 0.24))
+        row.badge:Show()
+        reserve = row.badge:GetWidth() + 8
     else
-        local prefix = FormatBreadcrumb and FormatBreadcrumb(rec) or (rec.hint ~= "" and rec.hint or rec.group)
-        local shortLbl = ShortLabel(label, 44)
-        if highlight then shortLbl = highlight(shortLbl, query) end
-        text = prefix ~= "" and (C.ShortPath(prefix, 48) .. " > " .. shortLbl) or shortLbl
+        row.badge:Hide()
     end
-    local badge = kind and rec.kind ~= "text" and kind or nil
-    if isSuite then
-        local suiteTag = M.Tr("Suite")
-        badge = badge and (suiteTag .. " - " .. badge) or suiteTag
-    end
-    if badge then text = text .. " [" .. badge .. "]" end
-    return text
+    local space = math.max(60, width - reserve - 24)
+    local path = rec.editKey and rec.hint or FormatBreadcrumb and FormatBreadcrumb(rec) or rec.hint or ""
+    if suite and button._msuf2SearchSwitch and button._msuf2SearchSwitch:IsShown() then path = M.Tr("Suite") .. " > " .. path end
+    local label = M.Tr(rec.label or "")
+    local text = Search.HighlightQuery and Search.HighlightQuery(label, query) or label
+    button._msuf2SearchText = text
+    PlaceText(button._msuf2Label, 12, path ~= "" and -6 or -15, space)
+    SetPooledText(button._msuf2Label, text, true)
+    PlaceText(row.path, 12, -25, space)
+    SetPooledText(row.path, C.ShortPath(path, math.max(24, math.floor(space / 7))), true)
 end
 local function RegisterResultRow(row, index)
     local noOpen = row.noOpen
@@ -159,11 +171,8 @@ end
 local function PaintResultRow(view, index, rec, query, x, y, width)
     local row = EnsureResultRow(view, index)
     local button = row.button
-    local text = ResultRowText(rec, query)
-    button._msuf2SearchText = text
-    button._msuf2Label._msuf2SearchText = text
-    T.SetTranslatedText(button._msuf2Label, text)
-    button:SetWidth(width - Search.PaintSwitch(button, rec, query))
+    button:SetWidth(width)
+    PaintCaption(row, rec, query, width)
     button:ClearAllPoints()
     button:SetPoint("TOPLEFT", view.results, "TOPLEFT", x, y)
     button:Show()
@@ -174,12 +183,12 @@ local function PaintResultRow(view, index, rec, query, x, y, width)
     if not SearchResultHasDetail(rec) then
         HideField(row, "answer")
         HideField(row, "target")
-        return 30
+        return 52
     end
     local answer = PooledText(row, "answer", view.results, T.colors.dim)
     if answer.SetWordWrap then answer:SetWordWrap(true) end
     if answer.SetJustifyH then answer:SetJustifyH("LEFT") end
-    PlaceText(answer, x + 8, y - 24, width - 16)
+    PlaceText(answer, x + 12, y - 51, width - 24)
     SetPooledText(answer, M.Tr(rec.answer), true)
     answer:Show()
     local answerH = math.max(16, math.ceil((answer.GetStringHeight and answer:GetStringHeight()) or 0))
@@ -187,14 +196,14 @@ local function PaintResultRow(view, index, rec, query, x, y, width)
         local target = PooledText(row, "target", view.results, T.colors.muted)
         if target.SetWordWrap then target:SetWordWrap(true) end
         if target.SetJustifyH then target:SetJustifyH("LEFT") end
-        PlaceText(target, x + 8, y - 24 - answerH - 4, width - 16)
+        PlaceText(target, x + 12, y - 55 - answerH, width - 24)
         SetPooledText(target, M.Tr(rec.target), true)
         target:Show()
         local targetH = math.max(14, math.ceil((target.GetStringHeight and target:GetStringHeight()) or 0))
-        return math.max(62, 24 + answerH + 4 + targetH + 8)
+        return 55 + answerH + targetH + 10
     end
     HideField(row, "target")
-    return math.max(48, 24 + answerH + 8)
+    return 51 + answerH + 10
 end
 local function HideResultRows(view, first)
     for i = first, #view.rows do
@@ -544,35 +553,24 @@ PaintSearchPage = function(view)
     local showRows = not (query == "" or not queryReady or M.searchResultsPending or #results == 0)
     local activeResults, filterH = PaintFilterBar(view, results, showRows, baseTopY, width)
     local visible = math.min(#activeResults, math.max(SEARCH_VISIBLE_RESULTS, view.resultLimit or SEARCH_VISIBLE_RESULTS))
-    local hasExpandedResult = false
-    for i = 1, visible do
-        if SearchResultHasDetail(activeResults[i]) then
-            hasExpandedResult = true
-            break
-        end
-    end
-    local columns = (hasExpandedResult and 1) or (width >= 760 and 2 or 1)
-    local colW = math.floor((width - 24 - RESULT_GAP * (columns - 1)) / columns)
     local resultTopY = baseTopY - filterH
-    local listBottomY = resultTopY - 3 * 30
-    local painted = 0
+    local full = width - 28
+    local half = math.floor((full - RESULT_GAP) / 2)
+    local listBottomY, painted = resultTopY - 90, 0
     if PaintStatus(view, query, queryReady, activeResults, visible, width) then
-        if columns == 1 then
-            local curY = resultTopY
-            for i = 1, visible do
-                curY = curY - PaintResultRow(view, i, activeResults[i], query, 14, curY, colW)
+        local y, i = resultTopY, 1
+        while i <= visible do
+            -- Answers span the page. Other rows can still share a line on a wide menu.
+            local pair = half >= 405 and i < visible and not SearchResultHasDetail(activeResults[i])
+                and not SearchResultHasDetail(activeResults[i + 1])
+            local height = PaintResultRow(view, i, activeResults[i], query, 14, y, pair and half or full)
+            if pair then
+                i = i + 1
+                PaintResultRow(view, i, activeResults[i], query, 14 + half + RESULT_GAP, y, half)
             end
-            listBottomY = math.min(listBottomY, curY)
-        else
-            for i = 1, visible do
-                local x = 14 + ((i - 1) % columns) * (colW + RESULT_GAP)
-                local y = resultTopY - math.floor((i - 1) / columns) * 30
-                PaintResultRow(view, i, activeResults[i], query, x, y, colW)
-            end
-            local rows = math.max(3, math.ceil(math.max(visible, 1) / columns))
-            listBottomY = resultTopY - rows * 30
+            y, i = y - height, i + 1
         end
-        painted = visible
+        listBottomY, painted = y, visible
     end
     HideResultRows(view, painted + 1)
     local moreH = PaintMoreControls(view, painted, activeResults, visible, listBottomY, width)

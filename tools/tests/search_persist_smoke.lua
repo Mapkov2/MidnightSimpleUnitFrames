@@ -98,6 +98,16 @@ local Rank = M.Search.Rank
 local function Row(n) return { key = "bars", kind = "slider", label = "Bar " .. n .. " X offset",
     labelNorm = "bar " .. n .. " x offset", haystack = "bar " .. n .. " x offset", searchIdentity = "id:bars:bar" .. n .. "x" } end
 local one, two = Row(1), Row(2)
+-- A common word crosses two packing boundaries, followed by short lists.
+local repeated = {}
+for i = 1, 2001 do repeated[i] = Row(i) end
+local long = Rank.New(repeated)
+while not Rank.Advance(long, function() return true end) do end
+assert(not long.bytes and #long.post.bar == 3 * #repeated and #long.post["2001"] == 3, "word buffer leaked across postings")
+for i = 1, #repeated do
+    local hi, lo, weight = long.post.bar:byte(3 * i - 2, 3 * i)
+    assert(hi * 256 + lo == i and weight == Rank.FIELD_LABEL * 2, "wrong packed rank at " .. i)
+end
 local kept = Rank.New({ one, two })
 assert(Rank.Advance(kept) and kept.ready, "word index of two rows did not build")
 Rank.Detach(kept)

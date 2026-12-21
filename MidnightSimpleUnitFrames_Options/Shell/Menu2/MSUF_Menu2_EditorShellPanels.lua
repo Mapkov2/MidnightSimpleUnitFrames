@@ -268,9 +268,9 @@ local function Search(ui)
         ui.partStates, ui.foldRevision = states, ui.mod.foldRevision
         return states
     end
-    local clauses, fuzzy
+    local clauses, fuzzy, requested
     if query ~= "" then
-        query, clauses = M.Search.Text.ScopedQuery(query)
+        query, clauses, requested = M.Search.Text.ScopedQuery(query, ui.homes and ui.scope)
         fuzzy = {}
     end
     for _, part in ipairs(ui.parts) do
@@ -294,8 +294,9 @@ local function Search(ui)
                     local available = not adapter.IsAvailable or adapter.IsAvailable(setting, ui.scope)
                     if available and (not ui.onOnly or CanInspect(state, setting)) then
                         local switch = setting ~= presence and state.switchState[setting] ~= nil and setting
-                        local score = Match(ui, switch and setting.switchLabel or setting.label or setting.key,
-                            query, clauses, fuzzy, not (switch and setting.switchLabel) and setting.localizedLabel)
+                        local score = requested and setting.savedKey == requested and 12000
+                            or Match(ui, switch and setting.switchLabel or setting.label or setting.key,
+                                query, clauses, fuzzy, not (switch and setting.switchLabel) and setting.localizedLabel)
                         if setting.searchAlias then
                             local alias = Match(ui, setting.searchAlias, query, clauses, fuzzy)
                             if alias and (not score or alias > score) then score = alias end
@@ -1354,7 +1355,7 @@ local function Filter(ui, value)
     List.Layout(ui.elementPanel)
 end
 
-local function SearchEverywhere(ui)
+function List.SearchEverywhere(ui)
     local query, field = ui.search:GetText(), M.nav and M.nav.searchBox
     if not field or ui.query == "" or M.IsConfigCombatLocked() then return end
     ui.search:SetText("")
@@ -1416,7 +1417,7 @@ function List.Build(body, ui)
     ui.empty = Title(panel, "No setting matches.")
     ui.empty:SetPoint("TOPLEFT", ui.listScroll, "TOPLEFT", 4, -4)
     ui.empty:Hide()
-    local everywhere = Panels.Button(ui.listScroll, "Search all settings", function() SearchEverywhere(ui) end)
+    local everywhere = Panels.Button(ui.listScroll, "Search all settings", function() List.SearchEverywhere(ui) end)
     everywhere:SetPoint("TOPLEFT", ui.empty, "BOTTOMLEFT", 0, -6)
     T.FitButtonWidth(everywhere, 84, 138)
     everywhere:Hide()
@@ -1440,7 +1441,7 @@ function List.Build(body, ui)
     search:SetScript("OnEnterPressed", function(self)
         local hit = ui.matches and ui.matches[ui.cursor or 1]
         if hit then OpenHit({ ui = ui, hit = hit })
-        elseif SearchEverywhere(ui) then return end
+        elseif List.SearchEverywhere(ui) then return end
         self:ClearFocus()
     end)
     search:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)

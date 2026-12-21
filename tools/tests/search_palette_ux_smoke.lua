@@ -125,6 +125,10 @@ local many = api.SearchPages("health")
 assert(#many > 12, "expected > 12 matches for 'health', got " .. #many)
 M.searchQuery, M.searchResultsQuery, M.searchResults, M.searchResultsPending = "health", "health", many, false
 M.Search._Render.ShowSearchPage()
+local first = view.rows[1]
+assert(first.path and first.path:GetText() ~= "" and first.button:GetHeight() >= 42, "missing destination under the result name")
+assert(not first.button:GetText():find(" > ", 1, true), "long path displaced the setting name")
+assert(not first.answer:IsShown(), "previous answer remained on the first row")
 assert(view.showMoreButton and view.showMoreButton:IsShown(), "missing Show more results button")
 assert(view.rows[12] and view.rows[12].button:IsShown() and not (view.rows[13] and view.rows[13].button:IsShown()),
     "initial Search page did not stop at 12 rows")

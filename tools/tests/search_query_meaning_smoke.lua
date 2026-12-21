@@ -50,6 +50,7 @@ local function Sliced(query)
 end
 
 for _, example in ipairs({
+    { "Wie blende ich meinen Zielrahmen aus?", "target.enabled" },
     { "How do I make my target buffs bigger?", "auras3.perUnit.target.layout.buffGroupIconSize" },
     { "Wie kann ich die Buffs auf meinem Ziel größer machen?", "auras3.perUnit.target.layout.buffGroupIconSize" },
     { "How do I make the debuffs on my pet smaller?", "auras3.perUnit.pet.layout.debuffGroupIconSize" },
@@ -272,6 +273,134 @@ for _, example in ipairs({
 end
 M.RegisterSearchProvider("test-plate-switches", nil)
 
+for _, query in ipairs({ "what aggro settings", "Where is aggro?", "What aggro settings do we have?", "Welche Aggro Einstellungen gibt es?" }) do
+    local rows = Sliced(query)
+    Check(rows[1] and rows[1].answer and rows[1].exactTarget.settingKey == "general.aggroOutlineMode", "missing aggro guide for " .. query)
+    Check(#rows >= 3, "missing related aggro controls")
+    for _, row in ipairs(rows) do Check(row.key ~= "suite_tooltips" or row.exactTarget.settingKey == "msufsuite.tooltipDetails.unitThreatPercent",
+        "unrelated tooltip in threat results") end
+end
+local guide = Sliced("Where is aggro?")[1]
+Check(guide and guide.answer and M.Search._RenderContext.SEARCH_STATE.settingKeys.guides.border.answer == nil, "answer leaked onto a shared row")
+Check(M.Search.Text.ScopedTarget("Can I see when an ability becomes usable again?") == "msufsuite.cooldownManager.ess_readyPulse",
+    "cooldown editor missed a readiness question")
+Check(M.Search.Text.ScopedTarget("Wie kann ich einen Zauber hervorheben wenn er bereit ist") == "msufsuite.cooldownManager.ess_readyGlow",
+    "cooldown editor missed a glow question")
+-- The keyboard language may differ from the menu. Exercise every script
+-- against the same live target registry, including editor-only lookups.
+local searchText = M.Search.Text
+local cdm = "msufsuite.cooldownManager."
+for _, q in ipairs({
+    -- enUS
+    { "How do I get a big icon in the center of the screen when my cooldown is over?",
+        "What aggro settings do we have?", "How do I change party spacing?",
+        "How do I hear a sound when my spell is ready?" },
+    -- enGB
+    { "Can my spell pop up in the centre when it comes off cooldown?",
+        "Where is my threat border?", "Where are the gaps between party members?",
+        "Can I get a beep when my ability is ready?" },
+    -- deDE
+    { "Wie bekomme ich ein großes Symbol in der Mitte wenn der Zauber wieder bereit ist?",
+        "Welche Aggro Einstellungen gibt es?", "Wie ändere ich den Abstand der Gruppenmitglieder?",
+        "Kann ich einen Ton hören wenn mein Zauber bereit ist?" },
+    -- esES
+    { "¿Cómo puedo hacer que aparezca el icono en el centro cuando termine el tiempo de reutilización?",
+        "¿Dónde están los ajustes de amenaza?", "¿Cómo cambiar el espacio entre los marcos de grupo?",
+        "Quiero escuchar un sonido cuando mi hechizo esté listo" },
+    -- esMX
+    { "¿Cómo mostrar el icono en el centro cuando mi habilidad esté lista?",
+        "¿Dónde puedo encontrar la amenaza?", "¿Cómo puedo cambiar la separación del grupo?",
+        "¿Cómo hacer que suene cuando mi habilidad esté lista?" },
+    -- frFR
+    { "Comment faire clignoter une icône au milieu de l'écran quand un sort est prêt ?",
+        "Où sont les réglages de menace ?", "Comment modifier l'espacement des cadres de groupe ?",
+        "Quand mon sort est prêt je veux entendre un son" },
+    -- itIT
+    { "Come posso far lampeggiare l'icona al centro quando l'abilità è pronta?",
+        "Dove trovo le impostazioni della minaccia?", "Come cambiare la distanza tra i riquadri del gruppo?",
+        "Come posso sentire un suono quando l'abilità è pronta?" },
+    -- ptBR
+    { "Como fazer o ícone piscar no centro da tela quando a habilidade estiver pronta?",
+        "Onde estão as configurações de ameaça?", "Como mudar o espaçamento entre os quadros do grupo?",
+        "Quero ouvir um som quando a habilidade estiver pronta" },
+    -- ruRU
+    { "Как показать значок в центре экрана, когда способность снова готова?",
+        "Где настройки угрозы?", "Как изменить расстояние между рамками группы?",
+        "Как включить звук когда умение готово?" },
+    -- koKR
+    { "스킬 쿨이 끝나면 화면 중앙에 아이콘을 띄우려면 어떻게 하나요?",
+        "어그로 설정은 어디에 있나요?", "파티 프레임 간격 설정은 어디에 있나요?",
+        "스킬 쿨이 끝나면 소리 설정은 어디에 있나요?" },
+    -- zhCN
+    { "技能冷却结束时怎么在屏幕中间闪一下图标？",
+        "仇恨设置在哪里？", "怎么调整队伍框架间距？",
+        "技能冷却好了怎么播放声音？" },
+    -- zhTW
+    { "技能冷卻結束時怎麼在畫面中央閃一下圖示？",
+        "仇恨設定在哪裡？", "怎麼調整隊伍框架間距？",
+        "技能冷卻結束後如何播放音效？" },
+}) do
+    Check(searchText.ScopedTarget(q[1]) == cdm .. "ess_readyPulse", "missed pulse: " .. q[1])
+    Check(searchText.ScopedTarget(q[2]) == "general.aggroOutlineMode", "missed threat: " .. q[2])
+    local _, _, target = searchText.ScopedQuery(q[3], "party")
+    Check(target == "gf_party.spacing", "missed local spacing: " .. q[3])
+    local first = api.SearchPages(q[3])[1]
+    Check(first and M.Search.StaticIndex.TargetField(first, "settingKey") == target, "global spacing mismatch: " .. q[3])
+    Check(searchText.ScopedTarget(q[4]) == "suiteCDMSpell.sound", "missed sound: " .. q[4])
+end
+for _, pair in ipairs({
+    { "DCP", "ess_readyPulse" }, { "Doom_CooldownPulse", "ess_readyPulse" },
+    { "Gibt es etwas wie Doom Cooldown Pulse?", "ess_readyPulse" },
+    { "DoomCooldownPulse size", "pulseSize" }, { "Show my cooldown pulse only in combat", "pulseCombat" },
+    { "How do I show charges on the cooldown pulse?", "pulseCount" },
+    { "OmniCC finish effect", "ess_bling" }, { "OmniCC countdown text", "ess_cdText" },
+    { "How do I change the cooldown flash color?", "ess_flashColor" },
+    { "技能冷却好了怎么让图标发光？", "ess_readyGlow" },
+}) do
+    Check(searchText.ScopedTarget(pair[1]) == cdm .. pair[2], "wrong intent: " .. pair[1])
+end
+for _, item in ipairs({ { "Shadowed Unit Frames", "uf_player" }, { "VuhDo", "gf_layout" }, { "HealBot", "gf_layout" } }) do
+    local first = Sliced(item[1])[1]
+    Check(first and first.key == item[2] and first.kind == "page", "missed addon comparison: " .. item[1])
+end
+for _, text in ipairs({ "buffs on my frame sort by duration", "Dominos", "Grid2", "WeakAuras import", "mana return pulse" }) do
+    local plain = searchText.NormalizeSearchText(text)
+    Check(M.SearchData.QuestionWords(plain) == plain, "changed unrelated request " .. text)
+end
+for _, item in ipairs({
+    { "Pet Frame Color", "general.petFrameColor" },
+    { "How do I make my target frame transparent?", "target.opacityEnabled" },
+    { "How do I show the time left on my cast?", "general.showPlayerCastTime" },
+    { "Where do I turn off tooltips while fighting?", "general.unitTooltipMode" },
+    { "Wo stelle ich die Ausrichtung meiner Gruppenrahmen ein?", "gf_party.growth" },
+    { "show missing health", "player.textCenter" }, { "fehlende Gesundheit anzeigen", "player.textCenter" },
+    { "Make the player name text larger", "player.nameFontSize" }, { "Where do I hide the target of target?", "targettarget.enabled" },
+    { "How do I change the border thickness on frames?", "bars.barOutlineThickness" },
+    { "Where can I change the font used in the menus?", "general.menuFontKey" },
+    { "Where do I change the cast bar texture?", "general.castbarTexture" },
+}) do
+    local hit = api.SearchPages(item[1])[1]
+    Check(hit and M.Search.StaticIndex.TargetField(hit, "settingKey") == item[2], "wrong destination: " .. item[1])
+end
+for _, alias in ipairs({ "Quartz", "Gnosis" }) do
+    local hit = api.SearchPages(alias)[1]
+    Check(hit and M.Search.StaticIndex.TargetField(hit, "controlId") == "menu2.uf_player.unit.castbar.enabled",
+        "castbar addon confused with a texture: " .. alias)
+end
+local bossLayout = api.SearchPages("Can I make the boss frames stack vertically?")[1]
+local foundLayout = bossLayout ~= nil and M.Search.StaticIndex.TargetField(bossLayout, "settingKey") == "boss.bossLayoutMode"
+Check(foundLayout == (M.SupportsFrameScope("boss") == true), "boss layout disagrees with client availability")
+local _, _, groupGrowth = searchText.ScopedQuery("Ausrichtung", "party")
+Check(groupGrowth == "gf_party.growth", "party direction did not open growth")
+local _, _, bogus = searchText.ScopedQuery("Grow", "player")
+Check(bogus == nil, "group growth leaked into the player editor")
+local grow, _, forced = searchText.ScopedQuery("Grow", "party")
+Check(grow == "grow" and forced == nil, "dispel symbol caption redirected to group layout")
+local below = api.SearchPages("Can I put the power bar below my health?")[1]
+Check(below and M.Search.StaticIndex.TargetField(below, "settingKey") == "player.embedPowerBarIntoHealth"
+    and below.answer == below.label .. "  >  " .. M.Tr("Off"), "missing placement instruction")
+local plainEmbed = api.SearchPages("player.embedPowerBarIntoHealth")[1]
+Check(plainEmbed and plainEmbed.answer ~= below.answer, "placement hint leaked onto a generic query")
 if #failures > 0 then
     error(table.concat(failures, "\n"))
 end
