@@ -382,6 +382,59 @@ do
     Check(Looks.Apply("current", "units") and M.EnsureDB().bars.classPowerCatVisibility == 2, "Current look reset Cat Form")
 end
 
+-- Promoting an inherited colour must not activate dormant local channels.
+do
+    local source, target = M.DeepCopy(factory), M.DeepCopy(factory)
+    source.general.barMode, source.general.unifiedBarR = "unified", .9
+    source.gf_party.gfUnifiedG = .3
+    Looks.Merge(target, source, true)
+    Check(target.gf_party.gfBarMode == "unified" and target.gf_party.gfUnifiedR == .9
+        and target.gf_party.gfUnifiedG == source.general.unifiedBarG
+        and target.gf_party.gfUnifiedB == source.general.unifiedBarB, "inherited RGB mixed with local swatches")
+    source.general.barMode, source.general.enableHealthGradient = "gradient", true
+    target.general.barMode, target.general.enableHealthGradient = "gradient", false
+    Looks.Merge(target, source, true)
+    Check(target.gf_party.gfBarMode == "gradient", "disabled live gradient replaced the look's gradient")
+end
+
+-- All groups must draw the preset's health colours even under a different global bar mode.
+do
+    local dark = M.DeepCopy(factory)
+    dark.general.barBgColorMode, dark.general.classBarBgR = "class", .73
+    dark.general.barMode, dark.general.darkBarR, dark.general.darkBarG, dark.general.darkBarB = "dark", .13, .24, .35
+    for _, root in ipairs({ "gf_party", "gf_raid", "gf_mythicraid" }) do
+        dark[root].gfBarMode = "unified"
+    end
+    Commit(dark)
+    local before = Profile()
+    Check(Looks.Apply("default", "groups"), "Default did not replace unified groups")
+    w:RunTimers()
+    for _, kind in ipairs({ "party", "raid", "mythicraid" }) do
+        core.GF.InvalidateCompiledSpecs(kind)
+        Check(core.GF.GetCompiledSpec(kind).health.backgroundColorMode == "custom", kind .. " inherited class background")
+        Check(core.GF.GetCompiledSpec(kind).health.mode == "class", kind .. " Default inherited the global dark bar")
+    end
+    local priority = core.GF.GetCompiledSpec(core.GF.GetPriorityBaseKind(), { _msufGFPriorityFrame = true }, "player")
+    Check(priority.health.mode == "class", "Priority inherited the global dark bar")
+    local party = M.EnsureDB().gf_party
+    Check(party.barBgColorOverride and party.bgR == factory.general.classBarBgR, "Default kept the live background tint")
+    Check(M.EnsureDB().general.barMode == "dark", "All groups recoloured unit frames")
+    Check(Looks.Apply("current", "groups"), "Current did not restore unified groups")
+    Check(not next(Diff(before, Profile(), nil, {})), "Current lost the previous group colours")
+end
+
+do
+    local dark = M.DeepCopy(factory)
+    dark.general.barMode = "dark"
+    Commit(dark)
+    local before = Profile()
+    Check(Looks.Apply("default", "groups"), "inherited dark groups kept the global mode")
+    w:RunTimers()
+    Check(Looks.Apply("current", "groups"), "Current did not restore inherited dark groups")
+    w:RunTimers()
+    Check(not next(Diff(before, Profile(), nil, {})), "Current added local overrides to inherited groups")
+end
+
 -- The old unified colour must survive edits made between the two picks.
 for _, scope in ipairs({ "units", "groups" }) do
     Commit(factory)

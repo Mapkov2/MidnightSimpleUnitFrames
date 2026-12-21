@@ -157,10 +157,63 @@ local function Owned(conf, key, flags)
     if key == "useGlobalFontColor" then return own and conf.useGlobalFontColor == false and conf.fontR ~= nil end
     return own and (flags == "barStyle" or conf[key] ~= nil)
 end
+-- All groups keeps the live general settings. Resolve the look's inherited health
+-- mode here, before the group compiler can fall back to the live palette.
+local function HealthMode(g)
+    if g.barMode == "gradient" and g.enableHealthGradient == false then return "class" end
+    return g.barMode or "class"
+end
+local function FixedColor(g, mode)
+    if mode == "dark" then
+        local gray = g.darkBarGray or g.darkBgBrightness or .07
+        return g.darkBarR or gray, g.darkBarG or gray, g.darkBarB or gray
+    end
+    return g.unifiedBarR or .10, g.unifiedBarG or .60, g.unifiedBarB or .90
+end
+local function PinHealth(conf, general, live)
+    local inherited = not conf.gfBarMode or conf.gfBarMode == "GLOBAL"
+    local mode = inherited and HealthMode(general) or conf.gfBarMode
+    local pin = inherited and (not live or mode ~= HealthMode(live))
+    local prefix = mode == "dark" and "gfDark" or mode == "unified" and "gfUnified"
+    if prefix then
+        local red, green, blue = prefix .. "R", prefix .. "G", prefix .. "B"
+        local r, g, b = FixedColor(general, mode)
+        if not inherited then r, g, b = conf[red] or r, conf[green] or g, conf[blue] or b end
+        local lr, lg, lb = FixedColor(live or general, mode)
+        if pin or not live or r ~= (not inherited and conf[red] or lr)
+            or g ~= (not inherited and conf[green] or lg) or b ~= (not inherited and conf[blue] or lb) then
+            conf.gfBarMode, conf[red], conf[green], conf[blue] = mode, r, g, b
+            return 1
+        end
+    elseif pin then
+        conf.gfBarMode = mode
+        return 1
+    end
+    return 0
+end
+local function BackgroundRGB(g)
+    return MSUF.Bars._DarkTint(g, g.classBarBgR or 0, g.classBarBgG or 0, g.classBarBgB or 0)
+end
+local function PinBackground(conf, general, live)
+    local mode = conf.barBgColorMode or general.barBgColorMode or "custom"
+    local changed = 0
+    if not conf.barBgColorMode and (not live or mode ~= (live.barBgColorMode or "custom")) then
+        conf.barBgColorMode, changed = mode, 1
+    end
+    if mode == "custom" and not conf.barBgColorOverride then
+        local r, g, b = BackgroundRGB(general)
+        local lr, lg, lb = BackgroundRGB(live or general)
+        if not live or r ~= lr or g ~= lg or b ~= lb then
+            conf.barBgColorOverride, conf.bgR, conf.bgG, conf.bgB = true, r, g, b
+            changed = changed + 1
+        end
+    end
+    return changed
+end
 -- Pin writes general's values into conf as its own where conf would draw another global one than general's (live: the
 -- general conf draws under; nil: always). Returns the number of changed values.
 local function Pin(conf, general, live)
-    local changed = 0
+    local changed = PinHealth(conf, general, live) + PinBackground(conf, general, live)
     for _, pin in ipairs(PINS) do
         local key, flags, value = pin[1], pin[2], pin[3](general)
         if not Owned(conf, key, flags) and (not live or not Equal(pin[3](live), value)) then
