@@ -408,17 +408,26 @@ end
 
 local function BuildTools(ui)
     local canvas = ui.canvas
-    local function Tool(text, width, x, click)
+    local function Tool(text, width, nextButton, click)
         local button = T.Button(canvas, text, width, 22, { history = false, noSearch = true })
-        button:SetPoint("TOPRIGHT", canvas, "TOPRIGHT", -x, -10)
+        T.FitButtonWidth(button, width)
+        if nextButton then
+            button:SetPoint("RIGHT", nextButton, "LEFT", -4, 0)
+        else
+            button:SetPoint("TOPRIGHT", canvas, "TOPRIGHT", -10, -10)
+        end
         button:SetScript("OnClick", click)
         return button
     end
-    Tool("-", 24, 108, function() ui.zoom = math.max(0.25, (ui.zoom or 1.5) - 0.25) ui.Paint() end)
-    Tool("+", 24, 80, function() ui.zoom = math.min(4, (ui.zoom or 1.5) + 0.25) ui.Paint() end)
-    Tool("Fit", 36, 40, function() ui.zoom = nil ui.Paint() end)
-    local help = Tool("?", 24, 10, function() ui.rail:SetShown(not ui.rail:IsShown()) ui.Paint() end)
-    M.AddTooltip(help, "Preview Layers", "Right-click a frame part to open its settings.")
+    local fit = Tool("Fit", 52, nil, function() ui.zoom = nil ui.Paint() end)
+    local plus = Tool("+", 36, fit, function() ui.zoom = math.min(4, (ui.zoom or 1.5) + 0.25) ui.Paint() end)
+    Tool("-", 36, plus, function() ui.zoom = math.max(0.25, (ui.zoom or 1.5) - 0.25) ui.Paint() end)
+    canvas:EnableMouse(true)
+    canvas:SetScript("OnMouseUp", function(_, mouse)
+        if mouse ~= "RightButton" then return end
+        ui.rail:SetShown(not ui.rail:IsShown())
+        ui.Paint()
+    end)
     ui.showMe = T.Font(canvas, "GameFontHighlightSmall", "Show me", T.colors.muted, "control")
     ui.showMe:SetPoint("BOTTOMLEFT", canvas, "BOTTOMLEFT", 10, 44)
     for i, scene in ipairs(SCENES) do

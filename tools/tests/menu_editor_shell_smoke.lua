@@ -629,6 +629,33 @@ else
         World.FireScript(button, "OnClick", "LeftButton")
         mw:RunTimers()
     end
+    do
+        local tools = {}
+        for _, child in ipairs({ preview.canvas:GetChildren() }) do
+            local label = child._msuf2Label
+            if label then tools[label:GetText()] = child end
+        end
+        for _, label in ipairs({ "-", "+", "Fit" }) do
+            local button = assert(tools[M.Tr(label)], label)
+            assert(button:GetWidth() >= M.Theme.MeasureButtonWidth(button, 32), "clipped swing tool " .. label)
+        end
+        assert(not tools["?"] and not preview.rail:IsShown())
+        Click(tools["-"])
+        assert(preview.zoom == 1.25)
+        Click(tools["+"])
+        assert(preview.zoom == 1.5)
+        Click(tools[M.Tr("Fit")])
+        assert(preview.zoom == nil)
+        World.FireScript(preview.canvas, "OnMouseUp", "RightButton")
+        assert(preview.rail:IsShown())
+        Click(preview.layerButtons[1])
+        Click(preview.layerButtons[2])
+        assert(not preview.layerVisibility.bar and not preview.layerVisibility.background)
+        Click(preview.layerButtons[1])
+        Click(preview.layerButtons[2])
+        World.FireScript(preview.canvas, "OnMouseUp", "RightButton")
+        assert(not preview.rail:IsShown())
+    end
     local function Find(hand, key)
         local path = "swingTimers." .. hand .. "." .. key
         local _, opened, focused, exact = M.SearchBridge.OpenSearchTarget("swingtimers", key, nil, nil, nil,
