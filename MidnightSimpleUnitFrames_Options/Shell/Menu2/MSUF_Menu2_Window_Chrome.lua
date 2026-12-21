@@ -711,8 +711,27 @@ local function BuildWindowChrome(state)
     local histBack, histForward = BuildHistoryPill(status)
     M.pageHistoryBackButton = histBack
     M.pageHistoryForwardButton = histForward
+    -- Same history step as the arrow, with a named destination when room permits.
+    local link = T.Button(status, "", 90, 22, { history = false, noSearch = true })
+    link:SetPoint("LEFT", histForward, "RIGHT", 6, 0)
+    link:SetScript("OnClick", function() M.GoBackPage() end)
+    link._msuf2SkipHistoryCheckpoint = true
+    link._msuf2Label:ClearAllPoints()
+    link._msuf2Label:SetPoint("CENTER")
+    link._msuf2Label:SetWordWrap(false)
+    histBack.returnLink = link
+    function link:Fit()
+        if not self.caption or not self.room or self.room < 48 then self:Hide() return end
+        local label = self._msuf2Label
+        T.SetTranslatedText(label, "< " .. self.caption)
+        local width = math.ceil(label.GetUnboundedStringWidth and label:GetUnboundedStringWidth() or label:GetStringWidth()) + 14
+        self:SetWidth(math.min(self.room, width))
+        self:SetShown(width <= self.room)
+    end
     local function HistoryTargetTitle(field)
         local history = M.GetPageHistoryState() or nil
+        local caption = history and history[field == "previousPage" and "previousLabel" or "nextLabel"]
+        if caption then return caption end
         local spec = history and history[field] and M.pages and M.pages[history[field]]
         return spec and spec.title and M.Tr(spec.title) or ""
     end
@@ -785,6 +804,10 @@ local function LayoutWindowHeader(status)
     end
     PlaceHeaderLine(status.profileText, left - HEADER_GAP - HEADER_PROFILE_X, not stacked)
     PlaceHeaderLine(status.versionText, width - HEADER_PAD - left - fieldW - HEADER_GAP, not stacked)
+    if back.returnLink then
+        back.returnLink.room = left - HEADER_ARROWS_RIGHT - HEADER_GAP - 6
+        back.returnLink:Fit()
+    end
     status._msuf2HeaderStacked = stacked
 end
 -- Width changes come from the window, the Edit Mode label, the Changelog badge and the page's reset button.
@@ -1161,6 +1184,7 @@ local function InstallWindowLifecycle(state)
         M.UpdateMenuCombatListener()
     end)
     f:SetScript("OnHide", function()
+        if M.CancelEditorReset then M.CancelEditorReset() end
         SetEditorMenuVisible(false)
         RestoreWindowKeyboardPropagation(f)
         M.ClearPendingFixedPreviewExpansion()

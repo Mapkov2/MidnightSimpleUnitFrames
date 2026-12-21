@@ -527,6 +527,7 @@ local function SetScope(mod, ui, scope)
     if not mod.editorHost.HasScope(mod, scope) then return end
     local held = M.previewHandleDriver
     if held then held._stopPress(held._handle) end
+    if ui and mod.editorHost.LeaveFrame then mod.editorHost.LeaveFrame(ui) end
     mod.scope = scope
     if ui then ui.scope = scope end
     if ui and ui.ctx.key == M.activeKey then M._persistentMenuState.lastScope = scope end

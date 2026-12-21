@@ -150,6 +150,68 @@ function host.EditorTopBar.Header(ctx, builder, mod, opts)
     return ui
 end
 
+-- Only a previously unvisited sibling may borrow the last compatible selection.
+-- Save identifiers, never widgets or another frame's bindings.
+local function FrameEditor(ui)
+    return ui.ctx.key == "uf_editor" or ui.ctx.key == "gf_editor"
+end
+function host.LeaveFrame(ui)
+    if not FrameEditor(ui) then return end
+    M.CancelEditorReset()
+    ui.fromFrame = nil
+    if not (ui.homes and ui.inspectedKey and ui.partByKey[ui.inspectedKey]) then return end
+    local entry = { part = ui.inspectedKey, home = ui.homeKey, mode = ui.inspectorMode,
+        setting = ui.inspectedSetting and ui.inspectedSetting.key,
+        path = ui.inspectedSetting and ui.inspectedSetting.savedKey,
+        slot = ui.inspectedSetting and ui.inspectedSetting.textSlot,
+        top = ui.inspectorPanel and ui.inspectorPanel:GetVerticalScroll(),
+        list = ui.listScroll and ui.listScroll:GetVerticalScroll() }
+    ui.framePlaces = ui.framePlaces or {}
+    ui.framePlaces[ui.scope] = entry
+    -- A temporary aura-list tool holds a hidden preview selection. Never
+    -- project that suspended handle onto a newly opened sibling.
+    if not ui.auraListEntry then ui.fromFrame = entry end
+end
+local function Relative(key)
+    return (key:gsub("^menu2%.[ug]f_[^.]+%.", "menu2."))
+end
+local function Field(path)
+    return path and path:match("^[^.]+%.(.+)$")
+end
+local function FramePlace(ui, remembered)
+    if not (FrameEditor(ui) and ui.homes) then return end
+    local own = ui.framePlaces and ui.framePlaces[ui.scope]
+    local place = own or not remembered and not ui.partForScope[ui.scope] and ui.fromFrame
+    local part = place and ui.partByKey[place.part]
+    local home = place and ui.homes.byKey[place.home]
+    if not (part and home and home.partSet[part]) then return end
+    local adapter = ui.mod.adapter
+    local setting
+    if place.setting then
+        local wanted = Relative(place.setting)
+        for _, row in ipairs(part.settings or {}) do
+            if row.key and (not adapter.IsAvailable or adapter.IsAvailable(row, ui.scope)) then
+                if row.key == place.setting or not own and Relative(row.key) == wanted then
+                    setting = row
+                    break
+                end
+                -- Group record ids can contain a second scope prefix. Match a unique
+                -- local field in this part, never a similarly named global setting.
+                if not own and place.path and Field(place.path) and Field(row.savedKey) == Field(place.path)
+                    and row.textSlot == place.slot and not row.editorTwin then
+                    if setting == nil then setting = row else setting = false end
+                end
+            end
+        end
+    end
+    ui.inspectedKey, ui.homeWanted = part.key, home.key
+    return own, setting or nil
+end
+local function RestoreScroll(frame, child, offset)
+    if not (frame and child and offset) then return end
+    local limit = math.max(0, child:GetHeight() - frame:GetHeight())
+    frame:SetVerticalScroll(math.min(limit, math.max(0, offset)))
+end
 local function SetParts(ui)
     ui.modeByScope[ui.scope] = ui.modeByScope[ui.scope] or {}
     local parts = ui.mod.adapter.Parts(ui.scope, ui)
@@ -157,12 +219,14 @@ local function SetParts(ui)
     -- An editor whose adapter has homes (the unit frames) lists those in place of its parts.
     ui.homes = ui.mod.adapter.Homes and ui.mod.adapter.Homes(ui.scope) or nil
     for _, part in ipairs(parts) do ui.partByKey[part.key] = part end
+    local remembered = ui.homes and M.UnitEditorHomes.RememberedPart(ui)
     if not ui.partByKey[ui.inspectedKey] then
-        local default = ui.homes and M.UnitEditorHomes.RememberedPart(ui)
+        local default = remembered
             or ui.mod.adapter.DefaultPart and ui.mod.adapter.DefaultPart(ui.scope) or ui.mod.spec.global
         ui.inspectedKey = ui.partByKey[default] and default or parts[1] and parts[1].key
     end
     ui.matchesDirty = true
+    return FramePlace(ui, remembered)
 end
 local function InitialMode() return M.EditorShell.DefaultMode() end
 function host.ScopeChanged(ui)
@@ -173,11 +237,17 @@ function host.ScopeChanged(ui)
     panels.Inspector.Invalidate(ui)
     panels.List.Enter(ui)
     local hadHomes = ui.homes ~= nil
-    SetParts(ui)
+    local own, setting = SetParts(ui)
+    ui.fromFrame = nil
+    if setting and not own then ui.revealSetting = setting.key end
     if ui.ctx.key == "gf_editor" and hadHomes ~= (ui.homes ~= nil) and M.RefreshToolbarPageReset then M.RefreshToolbarPageReset() end
     if ui.inspectorPanel then M.Theme.ScrollToTop(ui.inspectorPanel) end
     HeaderAction(ui)
-    if not ui:SelectPart(ui.inspectedKey, nil, nil, nil, true) then ui:Paint() end
+    if not ui:SelectPart(ui.inspectedKey, nil, setting, own and own.mode, true) then ui:Paint() end
+    if own then
+        RestoreScroll(ui.inspectorPanel, ui.inspectorChild, own.top)
+        RestoreScroll(ui.listScroll, ui.listChild, own.list)
+    end
 end
 function host.InitEditor(ui, spec, setScope)
     ui.partForScope, ui.modeByScope = {}, {}
@@ -205,6 +275,7 @@ function host.InitEditor(ui, spec, setScope)
             self.onOnly, self.matchesDirty = false, true
         end
         local changed = self.inspectedKey ~= key
+        if changed or self.inspectedSetting ~= setting then M.CancelEditorReset() end
         if changed and self.layerButton then M.HideLayerOverviewForAnchor(self.layerButton) end
         if setting or changed then panels.List.OpenGroup(self, part) end
         if mode or changed then self.inspectorMode = mode or self.modeByScope[self.scope][key] or InitialMode(self) end
@@ -213,7 +284,10 @@ function host.InitEditor(ui, spec, setScope)
         self.inspectedKey, self.inspectedSetting, self.partForScope[self.scope] = key, setting, key
         if part.companion and self.ctx.key == M.activeKey then M._persistentMenuState.lastCompanionOwner = part.owner end
         -- A home keeps its place while the focus moves between its parts; only another home starts at the top.
-        if self.homes then changed = M.UnitEditorHomes.Place(self, part, setting, show ~= nil and not self.switchSelect) end
+        if self.homes then
+            changed = M.UnitEditorHomes.Place(self, part, setting, show ~= nil and not self.switchSelect)
+            if changed then M.CancelEditorReset() end
+        end
         local box = self.unitBox or self.groupBox
         if box and (box._msuf2AuraSize or part.key == "Buffs" or part.key == "Debuffs") then
             M.PreviewSelectionBar.BindAuraSize(box, self, part)

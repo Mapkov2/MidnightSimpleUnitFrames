@@ -392,7 +392,17 @@ end
 Homes.StateTable = StateTable
 local function OpenState(ui, home)
     local saved = StateTable("editorSections")
-    local key = ui.ctx.key .. "/home:" .. home.key
+    local page = ui.ctx.key
+    if page == "uf_editor" or page == "gf_editor" then
+        local prior = saved[page .. "/home:" .. home.key]
+        page = page .. "/" .. ui.scope
+        local key = page .. "/home:" .. home.key
+        if prior and not saved[key] then
+            saved[key] = {}
+            for id, value in pairs(prior) do saved[key][id] = value end
+        end
+    end
+    local key = page .. "/home:" .. home.key
     if not saved[key] then
         saved[key] = {}
         if home.tabs then
@@ -597,7 +607,9 @@ function Homes.GroupHits(ui, hits, query)
     for _, group in ipairs(groups) do
         local found = group.hits
         if found[1] then entries[#entries + 1] = { heading = group.home.label, homeKey = group.home.key } end
-        if group.row then table.insert(found, 1, group.row) end
+        -- A question can identify the exact switch inside a home. Enter
+        -- should reveal that setting before offering the general home.
+        if group.row then table.insert(found, found[1] and found[1].score > 10000 and 2 or 1, group.row) end
         for _, hit in ipairs(found) do
             entries[#entries + 1] = hit
             count = count + 1
