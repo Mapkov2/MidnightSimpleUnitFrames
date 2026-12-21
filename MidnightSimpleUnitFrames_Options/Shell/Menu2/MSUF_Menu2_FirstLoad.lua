@@ -103,6 +103,7 @@ end
 
 local setupRequested, chosenPreset, previewLayout, suggested = false, nil, nil, false
 local unitStyle, groupStyle = "profile", "profile"
+local castChoice, partyChoice, quickStep
 -- The same choices and words as Suite Setup's health bar colors. Unified uses the profile's unified color.
 local STYLES = {
     { value = "profile", label = "Profile colors" },
@@ -119,10 +120,11 @@ local GRADIENT = {
 }
 
 local function ResetChoices(preset)
+    castChoice, partyChoice, quickStep = nil, nil, nil
     chosenPreset, previewLayout, unitStyle, groupStyle, suggested = preset, nil, "profile", "profile", false
 end
 
-local function OpenProfileImport()
+function M.OpenSetupImport()
     -- The setup is a one-time route chooser, not the import workflow itself.
     -- A successful import later completes the lifecycle, and a cancelled import
     -- returns to the setup (ResumeUnitFrameSetupAfterImport).
@@ -176,6 +178,11 @@ function M.ResumeUnitFrameSetupAfterImport()
     end
 end
 
+-- "active" is the import route, from which "Back to setup" returns to the same first setup.
+local function FirstSetup(state)
+    return state and state.installKind == "fresh" and (state.status == "pending" or state.status == "active")
+end
+
 local function SetupChoices()
     local choices = {
         { value = "current", label = Tr("Current profile") .. "  -  " .. ActiveProfileName(), translate = false },
@@ -199,8 +206,7 @@ local function SetupChoices()
     if not recommended then recommended = AddPresets(M.StandaloneFramePresets()) end
     if not chosenPreset or suggested then
         local firstLoad = Lifecycle()
-        local state = firstLoad and firstLoad:GetState()
-        suggested = state and state.installKind == "fresh" and state.status == "pending"
+        suggested = FirstSetup(firstLoad and firstLoad:GetState())
             and ActiveProfileName() == "Default" and recommended ~= nil
         chosenPreset = suggested and recommended or "current"
     end
@@ -226,9 +232,13 @@ local function ApplySetupPreset(preset, copyCurrent)
     return false
 end
 
-local function SetSetupColors()
-    if unitStyle == "profile" and groupStyle == "profile" then return end
-    local general, db = M.GetGeneralDB()
+local function PaintChoices(db, unitStyle, groupStyle)
+    local general = db.general
+    if castChoice ~= nil then
+        general.castbarPlayerBackend = castChoice and "MSUF" or "BLIZZARD"
+        general.enablePlayerCastbar = castChoice
+    end
+    if partyChoice ~= nil and db.gf_party then db.gf_party.enabled = partyChoice end
     for _, key in ipairs(GROUP_KEYS) do
         local group = db[key]
         if group then
@@ -264,6 +274,15 @@ local function SetSetupColors()
             for channel, value in pairs(GRADIENT) do general[channel] = value end
         end
     end
+end
+
+local function ChangedChoices()
+    return castChoice ~= nil or partyChoice ~= nil or unitStyle ~= "profile" or groupStyle ~= "profile"
+end
+
+local function SetSetupColors()
+    if not ChangedChoices() then return end
+    PaintChoices(M.EnsureDB(), unitStyle, groupStyle)
     M.RequestGeneralDomains("MSUF2_SETUP_HEALTH_COLOR", { colors = true, preview = true, applyAll = false })
     M.ApplyService.RequestGroup("group", "visual", "MSUF2_SETUP_HEALTH_COLOR")
     M.FlushApplyServiceNow()
@@ -277,7 +296,7 @@ local function ApplySetupChoices(choices)
             local ok = true
             if preset.name then
                 ok = ApplySetupPreset(preset)
-            elseif unitStyle ~= "profile" or groupStyle ~= "profile" then
+            elseif ChangedChoices() then
                 ok = ApplySetupPreset({ name = "MSUF Frame Setup" }, true)
             end
             if not ok then
@@ -293,9 +312,12 @@ local function ApplySetupChoices(choices)
 end
 
 local function CompleteSetup()
+    local quick = quickStep ~= nil
     ResetChoices("current")
     local firstLoad = Lifecycle()
-    if firstLoad and not firstLoad:IsTerminal() then CallLifecycle(firstLoad, "Complete", "unitframes") end
+    if firstLoad and (quick or not firstLoad:IsTerminal()) then
+        CallLifecycle(firstLoad, "Complete", "unitframes", quick)
+    end
 end
 
 -- Continue commits the chosen frames before handing them to the Suite.
@@ -360,18 +382,28 @@ local function BrowseSetupProfiles()
     MSUF.Require("MSUF_ShowCopyLink", FILE)("Wago MSUF Profiles", "https://wago.io/search/imports/wow/msuf")
 end
 
-local function BuildColorChoices(scene, width, top)
+local function BuildColorChoices(scene, width, top, repaint)
     local sideBySide = width >= 490
     local controlWidth = sideBySide and (width - 52) / 2 or width - 40
     scene._msuf2CursorY = top
     local units = M.Widgets.Dropdown(scene, "Unit frame colors", STYLES, controlWidth)
     units:SetValue(unitStyle)
-    units:SetOnValueChanged(function(value) unitStyle = value end)
+    units:SetOnValueChanged(function(value)
+        unitStyle = value
+        if repaint then repaint() end
+    end)
     scene._msuf2ContentX = sideBySide and (32 + controlWidth) or 20
     scene._msuf2CursorY = sideBySide and top or top - 48
     local groups = M.Widgets.Dropdown(scene, "Group frame colors", STYLES, controlWidth)
     groups:SetValue(groupStyle)
-    groups:SetOnValueChanged(function(value) groupStyle = value end)
+    groups:SetOnValueChanged(function(value)
+        groupStyle = value
+        if repaint then repaint() end
+    end)
+    if repaint then
+        M.Widgets.BindDropdownPreview(units, function(value) repaint(nil, value) end)
+        M.Widgets.BindDropdownPreview(groups, function(value) repaint(nil, nil, value) end)
+    end
     return top - (sideBySide and 50 or 98)
 end
 
@@ -379,7 +411,135 @@ end
 -- one built in a wider window must still fit after the window is made smaller.
 local SCENE_MAX_WIDTH = 612
 
+-- Read-only sample frames use the same staged profile and frame painters as Looks.
+local function SetupSample(scene, width, choices, top)
+    local column = floor((width - 56) / 3)
+    local keys = { default = "default" }
+    for _, choice in ipairs(choices) do
+        if choice.key then keys[choice.value] = choice.key end
+    end
+    local pictures = {}
+    for index, scope in ipairs({ "player", "target", "party" }) do
+        local picture = M.FramePicture.Create(scene, column, 104)
+        picture:SetPoint("TOPLEFT", scene, "TOPLEFT", 20 + (index - 1) * (column + 8), top)
+        picture:SetClipsChildren(true)
+        pictures[scope] = picture
+    end
+    local function Repaint(value, units, groups)
+        -- The scene reads live class colors. Before binding, that read can
+        -- initialize profiles while FramePicture is using a sample database.
+        if not MSUF.Lifecycle.Bound then return end
+        local key = value or chosenPreset
+        local source = key == "current" and M.EnsureDB() or keys[key] and M.Looks.Stage(keys[key])
+        local db = source and MSUF.ProfileFields.CopySnapshot(source)
+        if db and db.general then PaintChoices(db, units or unitStyle, groups or groupStyle) end
+        for scope, picture in pairs(pictures) do
+            picture:SetShown(db ~= nil)
+            if db then
+                picture:Paint(scope, db)
+                local conf = db[scope == "party" and "gf_party" or scope]
+                picture:SetMuted(conf and conf.enabled == false)
+            end
+        end
+    end
+    return Repaint, pictures
+end
+
+local function SetupFeatures(panel, width, y, repaint)
+    local items = { { value = "preset", label = "Profile" }, { value = "on", label = "On" }, { value = "off", label = "Off" } }
+    local paired = width >= 490
+    local size = paired and (width - 52) / 2 or width - 40
+    local function Choice(title, value, set)
+        local control = M.Widgets.Dropdown(panel, title, items, size)
+        control:SetValue(value == nil and "preset" or value and "on" or "off")
+        control:SetOnValueChanged(function(mode)
+            if mode == "preset" then set(nil) else set(mode == "on") end
+            repaint()
+        end)
+    end
+    panel._msuf2ContentX, panel._msuf2CursorY = 20, y
+    Choice("Player Castbar", castChoice, function(value) castChoice = value end)
+    panel._msuf2ContentX, panel._msuf2CursorY = paired and size + 32 or 20, paired and y or y - 48
+    Choice("Party", partyChoice, function(value) partyChoice = value end)
+    return y - (paired and 50 or 98)
+end
+
+local function PresetShortcuts(panel, choices, width, picker, repaint)
+    local size = floor((width - 56) / 3)
+    for index = 1, 3 do
+        local item = choices[index + 2]
+        if item then
+            local pick = M.Theme.Button(panel, item.name, size, 30)
+            pick:SetPoint("TOPLEFT", panel, "TOPLEFT", 20 + (index - 1) * (size + 8), -58)
+            pick._msuf2SkipHistoryCheckpoint = true
+            pick:SetScript("OnEnter", function() repaint(item.value) end)
+            pick:SetScript("OnLeave", function() repaint() end)
+            pick:SetScript("OnClick", function()
+                if BlockedByCombat() then return end
+                picker:SetValue(item.value)
+                chosenPreset, suggested = item.value, false
+                repaint()
+            end)
+        end
+    end
+end
+
+local function StandaloneSetup(ctx, scene, width, choices, top)
+    local T, W = M.Theme, M.Widgets
+    local inner = width - 40
+    local half = floor((inner - 10) / 2)
+    local left = 20 - width / 2
+    local repaint, pictures = SetupSample(scene, width, choices, top)
+    local step = Text(scene, T, "GameFontHighlight", "1 / 2", T.colors.muted, "TOPRIGHT", -20, -20, 66, "RIGHT")
+    local first, second = CreateFrame("Frame", nil, scene), CreateFrame("Frame", nil, scene)
+    for _, panel in ipairs({ first, second }) do
+        panel:SetPoint("TOPLEFT", scene, "TOPLEFT", 0, top - 112)
+        panel:SetSize(width, 220)
+        panel._msuf2ContentX, panel._msuf2CursorY = 20, -4
+    end
+    local picker = W.Dropdown(first, "Preset", choices, inner)
+    picker:SetValue(chosenPreset)
+    picker:SetOnValueChanged(function(value)
+        chosenPreset, suggested = value, false
+        repaint()
+    end)
+    W.BindDropdownPreview(picker, repaint)
+    if width >= 490 then PresetShortcuts(first, choices, width, picker, repaint) end
+    local bottom = SetupFeatures(second, width, BuildColorChoices(second, width, -4, repaint), repaint) - 6
+    local function ShowStep(nextPage)
+        quickStep = nextPage and 2 or 1
+        first:SetShown(not nextPage)
+        second:SetShown(nextPage)
+        step:SetText(nextPage and "2 / 2" or "1 / 2")
+        repaint()
+    end
+    CreateFooterButton(first, T, "Wago Profiles", "TOPLEFT", left, -109, half, BrowseSetupProfiles, "setup_wago")
+    CreateFooterButton(first, T, "Import a profile", "TOPLEFT", 5, -109, half, M.OpenSetupImport, "setup_import")
+    CreateFooterButton(first, T, "Skip", "TOPLEFT", left, -151, half, LeaveUnitFrameSetup, "setup_skip")
+    local nextStep = CreateFooterButton(first, T, "Next", "TOPLEFT", 5, -151, half, function() ShowStep(true) end, "setup_next")
+    local hint = Text(second, T, "GameFontHighlightSmall", "Presets and new colors are saved in a new profile.",
+        T.colors.muted, "TOPLEFT", 20, bottom, inner, "LEFT")
+    bottom = bottom - max(28, hint:GetStringHeight() or 0) - 12
+    CreateFooterButton(second, T, "Back", "TOPLEFT", left, bottom, half, function() ShowStep(false) end, "setup_back")
+    local apply = CreateFooterButton(second, T, "Apply and reload", "TOPLEFT", 5, bottom, half,
+        function() FinishUnitFrameSetup(choices) end, "setup_continue")
+    if T.ApplyNeonEdge then
+        T.ApplyNeonEdge(nextStep, "ambient", { variant = "card" })
+        T.ApplyNeonEdge(apply, "ambient", { variant = "card" })
+    end
+    local height = 112 - top + max(151, -bottom) + 52
+    scene:SetHeight(height)
+    ctx:SetContentHeight(height + 36)
+    second:SetHeight(52 - bottom)
+    ShowStep(quickStep == 2)
+    M.TrackRefresh(ctx, function()
+        if scene:IsVisible() and pictures.player.db == nil then repaint() end
+    end)
+    return true
+end
+
 local function BuildUnitFrameSetup(ctx)
+    local automatic = not setupRequested or quickStep ~= nil
     setupRequested = true
     local T, W = M.Theme, M.Widgets
     local width = min(SCENE_MAX_WIDTH, max(280, (ctx.width or 760) - 24))
@@ -392,7 +552,14 @@ local function BuildUnitFrameSetup(ctx)
     local body = Text(scene, T, "GameFontHighlight",
         "Choose a preset, then set health bar colors for unit frames and group frames.",
         T.colors.muted, "TOPLEFT", 20, -54, width - 40, "LEFT")
+    local notice = MSUF.FirstLoad6.FrameNotice()
+    if notice then body:SetText(notice) end
     local y = -64 - max(18, body:GetStringHeight() or 18)
+    local state = Lifecycle():GetState()
+    if automatic and not withSuite and MSUF.Client.IsRetail and FirstSetup(state)
+        and state.installReason ~= "debug_forced_fresh" then
+        return StandaloneSetup(ctx, scene, width, choices, y)
+    end
     scene._msuf2ContentX, scene._msuf2CursorY = 20, y
     local picker = W.Dropdown(scene, "Preset", choices, min(360, width - 40))
     picker:SetValue(chosenPreset)
@@ -420,7 +587,7 @@ local function BuildUnitFrameSetup(ctx)
     CreateFooterButton(scene, T, "Wago Profiles", "TOPLEFT", 20 - width / 2, y - 40, halfWidth,
         BrowseSetupProfiles, "setup_wago")
     CreateFooterButton(scene, T, "Import a profile", "TOPLEFT", 30 - width / 2 + halfWidth, y - 40, innerWidth - halfWidth - 10,
-        OpenProfileImport, "setup_import")
+        M.OpenSetupImport, "setup_import")
     local top, primary = y - 80
     local withPreview = withSuite and MSUF.SuiteLink.CanPreviewSetup()
     if withPreview then

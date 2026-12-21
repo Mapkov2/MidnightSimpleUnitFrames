@@ -140,20 +140,24 @@ end
 -- 860-unit default fills a 768-unit screen (UI scale 100%) from edge to edge,
 -- so the first window build picks the largest 5% step that keeps the default
 -- window within MENU_SEED_SCREEN_SHARE of the screen height. It never scales
--- up, applies only while the first run is pending and the scale is the
--- untouched factory value, and records itself so a later choice of 100% stays.
+-- up and applies only to the untouched factory value, while the first run is
+-- pending or once after it (FirstLoad's Transition sets menuScaleOwed). It
+-- records the profile it looked at, so a later choice of 100% stays.
 local MENU_SEED_SCREEN_SHARE, MENU_SEED_MIN_PERCENT = 0.80, 60
 local function SeedMenuScaleForScreen()
     local firstLoad = MSUF.FirstLoad6
     local state = firstLoad and firstLoad:GetState()
-    if not state or state.menuScaleSeeded or state.installKind ~= "fresh" or state.status ~= "pending" then return false end
+    if not state or state.menuScaleSeeded or state.installKind ~= "fresh"
+        or not (state.status == "pending" or state.menuScaleOwed) then
+        return false
+    end
+    state.menuScaleSeeded = MSUF_ActiveProfile or true
     local g = M.GetGeneralDB()
     if math.abs((tonumber(g.slashMenuScale) or MENU_SCALE_REFERENCE) - MENU_SCALE_REFERENCE) > 0.001 then return false end
     local fit = MENU_SEED_SCREEN_SHARE * UIParent:GetHeight() / (DEFAULT_WINDOW_H * MENU_SCALE_REFERENCE * MENU_BASE_SCALE)
     local percent = floor(fit * 100 / MENU_SCALE_STEP_PERCENT) * MENU_SCALE_STEP_PERCENT
     if percent >= 100 then return false end
     g.slashMenuScale = MenuScaleValue(max(MENU_SEED_MIN_PERCENT, percent))
-    state.menuScaleSeeded = true
     return true
 end
 local function WindowMaxBounds()

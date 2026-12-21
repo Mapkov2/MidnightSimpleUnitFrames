@@ -5190,6 +5190,17 @@
       ]
     },
     {
+      "test": "tools/tests/menu_first_setup_return_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/menu_group_reset_raid_pair_smoke.lua",
       "phase": "menu",
       "clients": [

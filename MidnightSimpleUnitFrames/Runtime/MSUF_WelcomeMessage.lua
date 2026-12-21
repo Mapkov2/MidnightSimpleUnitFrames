@@ -33,7 +33,7 @@ local function AddonVersion()
     return nil
 end
 
-local function WriteWelcome(write, chat)
+local function WriteWelcome(write, chat, moveHint)
     local line = BRAND .. "Midnight" .. STOP .. " " .. BRAND_SOFT .. "Simple Unit Frames" .. STOP
     local version = AddonVersion()
     if version then
@@ -49,7 +49,9 @@ local function WriteWelcome(write, chat)
     --- `/msuf` closes its own color and reopens the muted one, so the rest of the
     --- hint keeps a single color regardless of how the client nests |r.
     local slash = ACCENT .. "/msuf" .. STOP .. MUTED
-    write(chat, MUTED .. format(Tr("Type %s to open the menu."), slash) .. STOP)
+    local hint = moveHint and Tr("Open /msuf and choose Move & resize to position your frames."):gsub("/msuf", slash)
+        or format(Tr("Type %s to open the menu."), slash)
+    write(chat, MUTED .. hint .. STOP)
 end
 
 local function PrintLine(_, text)
@@ -64,13 +66,14 @@ local function WelcomeEnabled()
 end
 
 local function ShowWelcomeMessage(force)
+    local moveHint = MSUF.FirstLoad6.TakeMoveHint()
     if force ~= true and not WelcomeEnabled() then return false end
 
     local chat = DEFAULT_CHAT_FRAME
     if chat and type(chat.AddMessage) == "function" then
-        WriteWelcome(chat.AddMessage, chat)
+        WriteWelcome(chat.AddMessage, chat, moveHint)
     elseif type(print) == "function" then
-        WriteWelcome(PrintLine)
+        WriteWelcome(PrintLine, nil, moveHint)
     end
     return true
 end

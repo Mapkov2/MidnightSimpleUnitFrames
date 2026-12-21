@@ -149,6 +149,11 @@ core.Client.GameVersion = nil
 exports.MSUF_ShowWelcomeMessage()
 assert(#lines == 6 and not Has(lines[5], "Patch") and Has(lines[5], "Thank you"), "missing version invented a patch")
 
+core.FirstLoad6:GetState().moveHint = true
+exports.MSUF_ShowWelcomeMessage()
+exports.MSUF_ShowWelcomeMessage()
+assert(#lines == 12 and Has(lines[9], "Move & resize") and Has(lines[12], "to open the menu."), "setup hint not shown once")
+
 -- A cooldown layout addon asks once: the choice and the answer in one prompt, and Attach attaches.
 if core.Client.Family == "Mainline" then
     local prompts, isLoaded = {}, env.C_AddOns.IsAddOnLoaded

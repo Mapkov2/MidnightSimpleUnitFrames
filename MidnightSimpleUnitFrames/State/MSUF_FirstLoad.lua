@@ -474,6 +474,7 @@ end
 -- Closing it keeps setup available on /msuf. The Suite can open it before
 -- the delayed login callback, so both paths record the same first open.
 local FIRST_OPEN_KEY = "MSUF_FIRST_OPEN_70"
+local suiteLaunch
 function FirstLoad.NoteFirstOpen()
     state.firstOpenAt = state.firstOpenAt or Now()
 end
@@ -484,15 +485,35 @@ local function ShowFirstOpen()
         MSUF.EventBus:Register("PLAYER_REGEN_ENABLED", FIRST_OPEN_KEY, ShowFirstOpen, nil, true)
         return false
     end
+    local launch = suiteLaunch
+    suiteLaunch = nil
+    if launch and launch() then
+        FirstLoad.NoteFirstOpen()
+        return true
+    end
     FirstLoad.NoteFirstOpen()
     return MSUF.OpenOptionsFromLauncher()
 end
 
+-- Use the normal login greeting after chat initialization, once per setup.
+function FirstLoad.TakeMoveHint()
+    local current = FirstLoad:GetState()
+    if not current.moveHint then return false end
+    current.moveHint = nil
+    return true
+end
+
 function FirstLoad.ArmFirstOpen()
-    if state.firstOpenAt or state.installKind ~= "fresh" or state.status ~= "pending" then return false end
-    MSUF.EventBus:Register("PLAYER_ENTERING_WORLD", FIRST_OPEN_KEY, function()
-        MSUF.Scheduler.ScheduleAfter(FIRST_OPEN_KEY, 2, ShowFirstOpen)
-    end, nil, true)
+    if hadSavedState or state.firstOpenAt or state.installKind ~= "fresh" or state.status ~= "pending" then return false end
+    -- Login can close special windows after world entry but before the first
+    -- rendered frame. Both events are one-shot and may arrive in either order.
+    local remaining = MSUF.Client.IsRetail and 2 or 1
+    local function Ready()
+        remaining = remaining - 1
+        if remaining == 0 then MSUF.Scheduler.ScheduleAfter(FIRST_OPEN_KEY, 2, ShowFirstOpen) end
+    end
+    MSUF.EventBus:Register("PLAYER_ENTERING_WORLD", FIRST_OPEN_KEY, Ready, nil, true)
+    if MSUF.Client.IsRetail then MSUF.EventBus:Register("FIRST_FRAME_RENDERED", FIRST_OPEN_KEY, Ready, nil, true) end
     return true
 end
 
@@ -539,19 +560,16 @@ function FirstLoad:IsTerminal()
     return TERMINAL_STATUS[state.status] == true
 end
 
--- Clients that lose their SavedVariables between sessions (the WoW Forever
--- beta) start every login as a clean install, so this one-time scene would
--- never retire there. `/msuf firstload` is the only path that writes a debug
--- install reason, and it keeps the preview available on those clients.
+-- The fresh frame picker also works on Forever without the older onboarding scenes.
 local function ClientShowsOnboarding()
     local client = MSUF.Client
-    return type(client) ~= "table" or client.SupportsOnboardingScenes ~= false
+    return type(client) ~= "table" or client.SupportsOnboardingScenes ~= false or client.IsForever == true
 end
 
 -- Fresh installs offer the frame setup on supported clients, including standalone MSUF.
 local function SetupSceneOwed()
     if FirstLoad.deferredThisSession or state.installKind ~= "fresh" then return false end
-    return ClientShowsOnboarding() or state.installReason == "debug_forced_fresh"
+    return state.installReason == "debug_forced_fresh" or (not hadSavedState and ClientShowsOnboarding())
 end
 
 function FirstLoad:ShouldShowDashboard()
@@ -629,6 +647,10 @@ local function Transition(status, step)
         state.step = step
     end
     state.updatedAt = Now()
+    -- A preset brings its own profile and UI scale: the menu fits itself to the screen again.
+    if state.menuScaleSeeded ~= MSUF_ActiveProfile then
+        state.menuScaleSeeded, state.menuScaleOwed = nil, true
+    end
     if suiteWaits then SettleSuiteHandOff() end
     return true
 end
@@ -647,9 +669,49 @@ function FirstLoad:DeferForSession(step)
     return changed
 end
 
-function FirstLoad:Complete(step)
+-- An installed frame addon is a possible overlap, not evidence that the user
+-- enabled a particular module. Leave both addons and their settings alone.
+function FirstLoad.FrameNotice()
+    if not MSUF.Client.IsRetail or not C_AddOns or not C_AddOns.IsAddOnLoaded then return end
+    for _, name in ipairs({ "ElvUI", "EllesmereUIUnitFrames", "ShadowedUnitFrames", "PitBull4", "Cell" }) do
+        local loaded = C_AddOns.IsAddOnLoaded(name)
+        if not MSUF.Util.IsSecret(loaded) and loaded == true then
+            return MSUF.Translate("%s is loaded. Check for duplicate frames."):format(name)
+        end
+    end
+end
+
+-- 8.0 owns the account decision. A newly installed Suite or a new character
+-- with an automatically assigned Default profile is not a new account.
+function FirstLoad.QuickSetup(open)
+    FirstLoad:GetState()
+    if state.firstOpenAt or not FirstLoad:ShouldShowDashboard() then return false end
+    if MSUF.Require("MSUF_GetDefaultProfileForNewCharacters", "FirstLoad")() then return false end
+    -- Use the same post-login boundary as standalone. The startup UI can
+    -- still close special windows during the first world-entry dispatch.
+    if suiteLaunch then return true end
+    if not open then return false end
+    local session = {
+        quick = true,
+        frameNotice = FirstLoad.FrameNotice(),
+        onBack = function()
+            if state.status == "pending" then FirstLoad:DeferForSession("dashboard") end
+        end,
+        onInstall = function() FirstLoad:Complete("unitframes", true) end,
+        onLater = function() MSUF.OpenOptionsFromLauncher("home") end,
+        onImport = function()
+            MSUF.OpenOptionsFromLauncher("home", function() MSUF.MSUF2.OpenSetupImport() end)
+        end,
+    }
+    suiteLaunch = function() return open(session) end
+    return true
+end
+
+function FirstLoad:Complete(step, quickSetup)
     SyncLiveState()
     self.deferredThisSession = false
+    -- A successful preset import can have completed the lifecycle already.
+    if quickSetup then state.moveHint = true end
     state.completedAt = Now()
     return Transition("completed", step or "defaults")
 end

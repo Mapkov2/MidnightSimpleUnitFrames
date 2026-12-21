@@ -295,7 +295,7 @@ do
     M.GetHistoryState = function() return { canResetAll = true, sessionUndoCount = 1, undoCount = 4, redoCount = 0 } end
     M.RefreshHistoryControls()
     local strip = M.historyControls
-    assert(strip.undoAll:IsShown() and strip.count:GetText() == "1 change since you opened the menu",
+    assert(strip.undoAll:IsShown() and strip.count:GetText() == "1 change this session",
         "the strip lacks Undo all or a singular session count")
     strip.undoAll:Click()
     Answer("Undo all").onAccept()
@@ -392,7 +392,22 @@ end
 local function Owed() return FL:ShouldShowDashboard() or FL:IsFirstRunPending() end
 installed = false
 Arm("fresh", "pending")
-assert(Owed() == not forever, "standalone fresh setup ignored client onboarding support")
+assert(Owed(), "standalone fresh frame setup is missing")
+if core.Client.IsRetail then
+    SelectHome(true)
+    local nextStep = assert(Button("Next"), "automatic first run did not offer Next")
+    nextStep:Click()
+    Settle()
+    SelectHome(true)
+    assert(Button("Back") and Button("Apply and reload"), "rebuilding the dashboard lost step two")
+    Button("Back"):Click()
+    Settle()
+    Button("Skip"):Click()
+    Settle()
+    assert(not Owed() and Button("Frame presets"), "skipping quick setup did not return to the dashboard")
+    assert(mw.env.MSUF_ActiveProfile == originalProfile and not FL:GetState().moveHint, "skip applied a profile or hint")
+    Arm("fresh", "pending")
+end
 core.SlashCommands.Dispatch("firstload")
 assert(FL:GetState().installReason == "debug_forced_fresh" and Owed(), "standalone setup could not be replayed")
 SelectHome(true)
@@ -468,8 +483,8 @@ assert(not Owed(), "a deferred session still owes the setup")
 Arm("fresh", "active")
 assert(not Owed(), "an active record still owes the setup")
 Arm("fresh", "pending")
-assert(FL:ShouldShowDashboard() == not forever and FL:IsFirstRunPending() == not forever,
-    "a fresh install with the Suite owes the setup, except on Forever")
+assert(FL:ShouldShowDashboard() and FL:IsFirstRunPending(),
+    "a fresh install with the Suite owes the setup on both clients")
 core.SlashCommands.Dispatch("firstload")
 assert(FL:GetState().installReason == "debug_forced_fresh", "/msuf firstload did not replay the setup with a Suite installed")
 assert(FL:ShouldShowDashboard() and FL:IsFirstRunPending(), "the debug reset must re-arm the setup on every client")
