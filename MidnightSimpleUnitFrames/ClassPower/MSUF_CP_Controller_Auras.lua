@@ -65,9 +65,8 @@ function CPAuras.AuraInstanceID(aura)
     return aura and CPAuras.NormalizeID(aura.auraInstanceID) or nil
 end
 
-function CPAuras.ClearSpell(spellID, auraInstanceID)
-    spellID = CPAuras.NormalizeID(spellID)
-    auraInstanceID = CPAuras.NormalizeID(auraInstanceID)
+-- Only normalized IDs from this update or the reverse index reach this helper.
+local function ClearKnownSpell(spellID, auraInstanceID)
     if auraInstanceID then CPAuras.spellByInstance[auraInstanceID] = nil end
     if spellID then
         local current = CPAuras.bySpell[spellID]
@@ -77,22 +76,22 @@ function CPAuras.ClearSpell(spellID, auraInstanceID)
     end
 end
 
-function CPAuras.Store(aura)
-    if not CanAccessTableValue(aura) then return false end
+-- Callers validate the table before reading any field. Return the checked ID for routing.
+local function StoreReadable(aura)
     local spellID = CPAuras.AuraSpellID(aura)
-    if not (spellID and CPAuras.watched[spellID]) then return false end
+    if not (spellID and CPAuras.watched[spellID]) then return end
 
     local auraInstanceID = CPAuras.AuraInstanceID(aura)
     if auraInstanceID then
         local oldSpellID = CPAuras.spellByInstance[auraInstanceID]
         if oldSpellID and oldSpellID ~= spellID then
-            CPAuras.ClearSpell(oldSpellID, auraInstanceID)
+            ClearKnownSpell(oldSpellID, auraInstanceID)
         end
         CPAuras.spellByInstance[auraInstanceID] = spellID
     end
 
     CPAuras.bySpell[spellID] = aura
-    return true
+    return spellID
 end
 
 function CPAuras.ClearAll()
@@ -105,8 +104,8 @@ function CPAuras.ClearAll()
     for k in pairs(CPAuras.spellByInstance) do CPAuras.spellByInstance[k] = nil end
 end
 
-function CPAuras.Fetch(spellID)
-    spellID = CPAuras.NormalizeID(spellID)
+-- Only normalized IDs from RefreshSpell, Get or the watched set.
+local function FetchKnown(spellID)
     if not (spellID and C_UnitAuras) then return nil end
 
     local aura
@@ -116,7 +115,7 @@ function CPAuras.Fetch(spellID)
         aura = C_UnitAuras.GetUnitAuraBySpellID("player", spellID)
     end
     if CanAccessTableValue(aura) then
-        CPAuras.Store(aura)
+        StoreReadable(aura)
     else
         aura = nil
     end
@@ -145,13 +144,21 @@ function CPAuras.SameState(left, right, stateKind)
     return CPAuraFieldEqual(left, right, "applications")
 end
 
+-- The caller just read this record by its normalized spell ID. Clear that exact
+-- entry directly. Independent removal events still use ClearKnownSpell to check identity.
+local function RemoveCachedAura(spellID, aura)
+    local instanceID = CPAuras.AuraInstanceID(aura)
+    if instanceID then CPAuras.spellByInstance[instanceID] = nil end
+    CPAuras.bySpell[spellID] = nil
+end
+
 function CPAuras.RefreshSpell(spellID, stateKind)
     spellID = CPAuras.NormalizeID(spellID)
     if not spellID then return false end
 
     local previous = CPAuras.bySpell[spellID]
-    CPAuras.ClearSpell(spellID, previous and CPAuras.AuraInstanceID(previous))
-    local current = CPAuras.Fetch(spellID)
+    if previous then RemoveCachedAura(spellID, previous) end
+    local current = FetchKnown(spellID)
     return not CPAuras.SameState(previous, current, stateKind)
 end
 
@@ -205,10 +212,10 @@ function CPAuras.Get(spellID)
     local aura = CPAuras.bySpell[spellID]
     if aura then
         if not CPAuras.IsExpired(aura) then return aura end
-        CPAuras.ClearSpell(spellID, CPAuras.AuraInstanceID(aura))
+        RemoveCachedAura(spellID, aura)
     end
 
-    return CPAuras.Fetch(spellID)
+    return FetchKnown(spellID)
 end
 
 function CPAuras.Rebuild()
@@ -221,15 +228,14 @@ function CPAuras.Rebuild()
         --- Only the small watched set matters to ClassPower. This avoids a
         --- full helpful-aura scan on secret UNIT_AURA fallback updates.
         for spellID in pairs(CPAuras.watched) do
-            CPAuras.Fetch(spellID)
+            FetchKnown(spellID)
         end
     else
         CPAuras.ScanUnitAuras()
     end
 end
 
-function CPAuras.FetchByInstanceID(auraInstanceID)
-    auraInstanceID = CPAuras.NormalizeID(auraInstanceID)
+local function FetchKnownInstance(auraInstanceID)
     if not (auraInstanceID and C_UnitAuras and type(C_UnitAuras.GetAuraDataByAuraInstanceID) == "function") then
         return nil
     end
@@ -258,7 +264,8 @@ function CPAuras.ScanUnitAuras()
     local auras = C_UnitAuras.GetUnitAuras("player", "HELPFUL")
     if not CanAccessTableValue(auras) then return end
     for i = 1, #auras do
-        CPAuras.Store(auras[i])
+        local aura = auras[i]
+        if CanAccessTableValue(aura) then StoreReadable(aura) end
     end
 end
 
@@ -284,8 +291,8 @@ function CPAuras.ProcessUnitAuraUpdate(unitAuraUpdateInfo, powerType, renderMode
     if addedAuras then
         for i = 1, #addedAuras do
             local aura = addedAuras[i]
-            local spellID = CanAccessTableValue(aura) and CPAuras.AuraSpellID(aura) or nil
-            if CPAuras.Store(aura) and CPAuras.ActiveSpellKind(powerType, renderMode, spellID) then
+            local spellID = CanAccessTableValue(aura) and StoreReadable(aura)
+            if spellID and CPAuras.ActiveSpellKind(powerType, renderMode, spellID) then
                 changed = true
             end
         end
@@ -298,13 +305,13 @@ function CPAuras.ProcessUnitAuraUpdate(unitAuraUpdateInfo, powerType, renderMode
             local spellID = auraInstanceID and CPAuras.spellByInstance[auraInstanceID]
             if spellID then
                 local previous = CPAuras.bySpell[spellID]
-                local aura = CPAuras.FetchByInstanceID(auraInstanceID)
+                local aura = FetchKnownInstance(auraInstanceID)
                 local current
                 if CanAccessTableValue(aura) then
-                    CPAuras.Store(aura)
+                    StoreReadable(aura)
                     current = aura
                 else
-                    CPAuras.ClearSpell(spellID, auraInstanceID)
+                    ClearKnownSpell(spellID, auraInstanceID)
                 end
                 local stateKind = CPAuras.ActiveSpellKind(powerType, renderMode, spellID)
                 if stateKind and not CPAuras.SameState(previous, current, stateKind) then changed = true end
@@ -318,7 +325,7 @@ function CPAuras.ProcessUnitAuraUpdate(unitAuraUpdateInfo, powerType, renderMode
             local auraInstanceID = CPAuras.NormalizeID(removedAuraInstanceIDs[i])
             local spellID = auraInstanceID and CPAuras.spellByInstance[auraInstanceID]
             if spellID then
-                CPAuras.ClearSpell(spellID, auraInstanceID)
+                ClearKnownSpell(spellID, auraInstanceID)
                 if CPAuras.ActiveSpellKind(powerType, renderMode, spellID) then changed = true end
             end
         end
