@@ -664,21 +664,7 @@ end
 --- Shift-click groups (EM2.Movers.GroupOf): the pressed member leads, and every
 --- other member gets a drag of its own that moves by the same screen delta.
 
---- A frame moves with the regions its points are set relative to; its parent
---- alone does not move it. An unreadable chain counts as not riding.
-local function RidesOn(region, target, depth)
-    if depth > 10 or not region.GetNumPoints then return false end
-    local forbidden = region.IsForbidden and region:IsForbidden()
-    if issecretvalue and issecretvalue(forbidden) or forbidden == true then return false end
-    local count = region:GetNumPoints()
-    if issecretvalue and issecretvalue(count) then return false end
-    for i = 1, count do
-        local _, relativeTo = region:GetPoint(i)
-        if issecretvalue and issecretvalue(relativeTo) then return false end
-        if relativeTo == target or (relativeTo and RidesOn(relativeTo, target, depth + 1)) then return true end
-    end
-    return false
-end
+local RidesOn = EM2.Snap.RidesOn
 
 local function AuraGroupAdapter()
     return EM2.Movers and EM2.Movers.GetAuraGroupAdapter and EM2.Movers.GetAuraGroupAdapter() or nil
@@ -793,6 +779,10 @@ local function ApplyPointerDrag(d, elapsed, final)
     if type(mx) ~= "number" or type(my) ~= "number" then return end
     if final and mx == d.cursorPX and my == d.cursorPY then return end
     if not DragHasCursorMotion(d, mx, my) then return end
+    if not d.gapsRead then
+        d.gapsRead = true
+        EM2.Snap.BeginGaps(d)
+    end
     d.cursorPX, d.cursorPY = mx, my
     local frameScale = UpdateUnitDragBounds(d, sc)
 
@@ -810,6 +800,7 @@ local function ApplyPointerDrag(d, elapsed, final)
     local screenW = UIParent:GetWidth() or d.screenW or 0
     local screenH = UIParent:GetHeight() or d.screenH or 0
     if members then
+        if #members > 3 then EM2.HUDSelection.AvoidGroupList(mx / sc, my / sc, screenW, screenH) end
         snapCX = d.startCX + max(members.loX, min(members.hiX, snapCX - d.startCX))
         snapCY = d.startCY + max(members.loY, min(members.hiY, snapCY - d.startCY))
     else
@@ -826,6 +817,7 @@ local function ApplyPointerDrag(d, elapsed, final)
         d.groupHistory = EM2.Undo.BeginChange("gf", d.groupKind, "Move") == true
     end
     if members then MoveFollowers(members, snapCX - d.startCX, snapCY - d.startCY, sc, screenH) end
+    EM2.Snap.ShowGaps(snapCX - d.startCX, snapCY - d.startCY)
 
     local moverX = snapCX - d.halfW
     local moverY = snapCY + d.halfH - screenH

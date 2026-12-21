@@ -142,6 +142,14 @@ function Popups.Open(key, anchorFrame)
             PlaySound(sound)
         end
         if EM2.State then EM2.State.SetPopupOpen(true) end
+        -- The selection follows the popup: a click on a castbar preview does not select
+        -- first, and an aura group of this frame may still be selected.
+        if cfg and EM2.Focus then
+            local selected, component = EM2.Focus.GetSelection()
+            if selected ~= key or component == "auras" then
+                EM2.Focus.SetSelection(key, nil, nil, { source = "popup", menu = false })
+            end
+        end
         if EM2.Focus and EM2.Focus.SetPopupFocus then EM2.Focus.SetPopupFocus(key, anchorFrame) end
     end
     return opened
@@ -195,7 +203,7 @@ function PositionPopup.Sync(forceAxis, opening)
     f.reasonLine:SetReason(attached and Tr("Set in Placement ›") or nil, true)
     f.settingsBtn:ClearAllPoints()
     f.settingsBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 20, attached and -148 or -128)
-    f:SetHeight(attached and 244 or 224)
+    f:SetHeight((attached and 244 or 224) + Quick.ONLY_THIS_ROW)
     f._resetPosBtn:SetShown(spec.dbKey == "gf_priority")
     if f._refreshUndoRedo then f._refreshUndoRedo() end
 end
@@ -255,7 +263,7 @@ function PositionPopup.Open(key)
     if not spec or BlockConfigCombatLocked() then return false end
     if not positionFrame then
         -- Unnamed: this popup adds no public frame global.
-        positionFrame = Quick.CreateShell(nil, { width = 440, height = 224, liveStatus = true })
+        positionFrame = Quick.CreateShell(nil, { width = 440, height = 224 + Quick.ONLY_THIS_ROW, liveStatus = true })
         local f = positionFrame
         f._titleFS:SetPoint("TOPRIGHT", f, "TOPRIGHT", -44, -20)
         f._titleFS:SetWordWrap(false)
@@ -1137,7 +1145,12 @@ local function BuildResourcePopup()
             end,
         })
     end
-    if EM2.AttachPopupScaleGrip then EM2.AttachPopupScaleGrip(resourceFrame) end
+    if EM2.AttachPopupScaleGrip then
+        EM2.AttachPopupScaleGrip(resourceFrame, function()
+            local cfg = ResourceConfig()
+            return cfg and cfg.getFrame()
+        end)
+    end
     return resourceFrame
 end
 

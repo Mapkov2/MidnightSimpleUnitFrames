@@ -1362,6 +1362,34 @@ do
     Check(HintShown("3 selected. Drag or use arrows to move them all, Esc clears."), "group: the hint lacks the count")
     shift = false
 
+    -- The fourth selection opens a passive list. Its lifetime follows the set,
+    -- including when the lead changes and the toolbar is temporarily hidden.
+    do
+        local function HasText(frame, text)
+            for _, region in ipairs({ frame:GetRegions() }) do
+                if region.GetText and region:IsShown() and region:GetText() == text then return true end
+            end
+        end
+        Check(not EM2.HUDDock.groupList, "group list: created for just three members")
+        shift = true
+        local fourth = "external:steptest:generic"
+        Press(fourth)
+        local list = assert(EM2.HUDDock.groupList, "group list: missing on fourth selection")
+        Check(list:IsShown() and not list:IsMouseEnabled() and not list:GetScript("OnUpdate"), "group list: input or polling")
+        Check(HasText(list, "4") and HasText(list, "Player") and HasText(list, "Target")
+            and HasText(list, "Group rider") and HasText(list, "External position test"), "group list: wrong members")
+        EM2.HUD.SetMenuVisible(true)
+        Check(not list:IsShown(), "group list: covers the options menu")
+        EM2.HUD.SetMenuVisible(false)
+        Check(list:IsShown(), "group list: did not resume")
+        Press(fourth)
+        Check(not list:IsShown() and EM2.Movers.GroupCount() == 3, "group list: still visible after deselection")
+        Press(fourth)
+        Check(list:IsShown() and EM2.HUDDock.groupList == list, "group list: did not reuse the panel")
+        Press(fourth)
+        shift = false
+    end
+
     -- Drag a member that is not the lead.
     local history = core.History
     local depth = history.GetHistoryState().undoCount
@@ -1536,6 +1564,30 @@ do
         world.widgets:RunTimers()
     end
 
+    -- Real mixed selections use aura titles, never their internal adapter keys.
+    ClickMover("target")
+    shift = true
+    ClickMover("castbar_target")
+    ClickAura(tBuff)
+    ClickAura(tDebuff)
+    shift = false
+    do
+        local list = EM2.HUDDock.groupList
+        local names = {}
+        for _, region in ipairs({ list:GetRegions() }) do
+            if region:IsShown() and region.GetText and region:GetText() then names[region:GetText()] = true end
+        end
+        Check(list:IsShown() and names[tBuff.Label:GetText()] and names[tDebuff.Label:GetText()], "group list: missing aura titles")
+        local corner, _, _, x, y = list:GetPoint()
+        local cx, cy = Physical(castbarMover)
+        local dest = corner == "TOPLEFT" and x + 12 or ui:GetWidth() + x - 12
+        ClickMover("castbar_target", dest - cx, ui:GetHeight() + y - 10 - cy)
+        Check(list:IsShown() and list:GetPoint() ~= corner, "group list: did not dodge the drag")
+        Check(EM2.Undo.DoUndo(), "group list: grouped drag did not undo")
+        EM2.Movers.ClearGroup()
+        Check(not list:IsShown(), "group list: survived clear")
+    end
+
     -- 1. Castbar + Target Buffs + Target Debuffs (both castbar lead and aura lead).
     ClickAura(tBuff)
     Check(EM2.Movers.GroupCount() == 0 and not tBuff._msufA3Grouped,
@@ -1681,6 +1733,138 @@ do
     tBuff:Hide()
     if tBuff:GetScript("OnHide") then tBuff:GetScript("OnHide")(tBuff) end
     Check(EM2.Movers.GroupCount() == 0, "a3 group: hiding a grouped aura did not drop the group")
+
+    -- 5. A drag shows how far the next element is, per direction; what rides
+    -- along is no neighbour, and nothing stays behind after the release.
+    tBuff:Show()
+    for key, x in pairs({ player = -200, target = 180 }) do
+        db[key].point, db[key].relativePoint, db[key].anchorToUnitframe = "CENTER", "CENTER", "GLOBAL"
+        db[key].anchorFrameName, db[key].screenPositionMode, db[key].offsetX, db[key].offsetY = nil, nil, x, -80
+        core.UF.frames[key]:SetScale(1)
+        core.UF.Config.RefreshUnit(key)
+        core.UF.Factory.ForceReanchor(key)
+    end
+    EM2.Movers.SyncAll()
+    local function OnlyMovers(...)
+        for _, m in pairs(EM2.Movers.All()) do
+            m:Hide()
+            for _, region in ipairs(m._msufSupplementalRegions or {}) do region:Hide() end
+        end
+        for _, byUnit in pairs(auras.EditMode.groups) do
+            for _, group in pairs(byUnit) do if group ~= tBuff and group ~= tDebuff then group:Hide() end end
+        end
+        for i = 1, select("#", ...) do
+            local m = EM2.Movers.Get((select(i, ...)))
+            NativeGeometry(m)
+            m:Show()
+        end
+    end
+    local function Gaps()
+        local text, axes = {}, 0
+        for _, widget in ipairs(world.widgets.frames) do
+            if widget._gapLabel then
+                axes = axes + 1
+                if widget:IsShown() then text[#text + 1] = widget._gapLabel:GetText() end
+            end
+        end
+        return table.concat(text, " "), axes
+    end
+    local function Hold(region, script, dx, dy)
+        world.widgets:AdvanceTime(1)
+        cursorX, cursorY = Physical(region)
+        mouseDown = true
+        region:GetScript("OnMouseDown")(region, "LeftButton")
+        if script then region:GetScript(script)(region, "LeftButton") end
+        cursorX, cursorY = cursorX + dx, cursorY + dy
+        ticker:GetScript("OnUpdate")(ticker, .016)
+    end
+    local function Release(region)
+        mouseDown = false
+        region:GetScript("OnMouseUp")(region, "LeftButton")
+        world.widgets:RunTimers()
+        Check(Gaps() == "", "distance: stayed on screen after the release: " .. Gaps())
+        EM2.Popups.CloseAll()
+    end
+    local targetMover, playerMover = EM2.Movers.Get("target"), EM2.Movers.Get("player")
+    OnlyMovers("player", "target")
+    Hold(targetMover, nil, -40, 0)
+    local text, axes = Gaps()
+    Check(text == "92 px" and axes == 2, "distance: Player is 92 px away, shown: " .. text)
+    local writes = 0
+    for _, widget in ipairs(world.widgets.frames) do
+        local label = widget._gapLabel
+        if label then
+            local SetText = label.SetFormattedText
+            label.SetFormattedText = function(...) writes = writes + 1 return SetText(...) end
+        end
+    end
+    cursorY = cursorY + 5
+    ticker:GetScript("OnUpdate")(ticker, .016)
+    Check(Gaps() == "92 px" and writes == 0, "distance: an unchanged number was written again")
+    cursorY = cursorY + 100
+    ticker:GetScript("OnUpdate")(ticker, .016)
+    Check(Gaps() == "", "distance: Player is in neither direction, shown: " .. Gaps())
+    cursorX, cursorY = cursorX - 340, cursorY
+    ticker:GetScript("OnUpdate")(ticker, .016)
+    Check(Gaps() == "70 px", "distance: Player is 70 px below, shown: " .. Gaps())
+    Release(targetMover)
+    -- Snapped edge to edge: 0 px, not an overlap.
+    db.target.offsetX, db.target.offsetY = 180, -80
+    core.UF.Config.RefreshUnit("target")
+    core.UF.Factory.ForceReanchor("target")
+    EM2.Movers.SyncKey("target")
+    OnlyMovers("player", "target")
+    db.general.editModeSnapEnabled = true
+    Hold(targetMover, nil, -129, 0)
+    Check(Gaps() == "0 px", "distance: snapped frames are 0 px apart, shown: " .. Gaps())
+    Release(targetMover)
+    db.general.editModeSnapEnabled = false
+    -- Boss 2-5 have no mover of their own but take up room like Boss 1.
+    if hasBoss then
+        db.boss.offsetX, db.boss.offsetY = -260, 280
+        for i = 1, 5 do core.UF.Config.RefreshUnit("boss" .. i) end
+        core.UF.Factory.ForceReanchor("boss")
+        EM2.Movers.SyncAll()
+        OnlyMovers("target", "boss")
+        local third = EM2.Movers.Get("boss")._msufSupplementalRegions[2]
+        NativeGeometry(third)
+        third:Show()
+        local _, _, right, _, row = EM2.Snap.GetFrameEdgesUI(third)
+        local left, _, _, _, middle = EM2.Snap.GetFrameEdgesUI(targetMover)
+        Hold(targetMover, nil, 0, row - middle)
+        Check(left > right and Gaps() == ("%d px"):format(left - right + .5), "distance: Boss 3 was overlooked: " .. Gaps())
+        Release(targetMover)
+        -- Boss 1 leads, Boss 3 meets Target first.
+        local bossMover = EM2.Movers.Get("boss")
+        EM2.Movers.SyncKey("target")
+        OnlyMovers("target", "boss")
+        third:Show()
+        Hold(bossMover, nil, 20, 0)
+        Check(Gaps() == ("%d px"):format(left - right - 20 + .5), "distance: the drag measured Boss 1 alone: " .. Gaps())
+        Release(bossMover)
+    end
+    -- Aura previews have a drag loop of their own.
+    auras.BumpRuntimeConfig()
+    auras.EditMode.RefreshUnit("target")
+    OnlyMovers("target")
+    tDebuff:Hide()
+    Hold(tBuff, "OnDragStart", 0, 90)
+    local _, _, _, bottom = EM2.Snap.GetFrameEdgesUI(tBuff)
+    local _, _, _, _, _, top = EM2.Snap.GetFrameEdgesUI(targetMover)
+    Check(bottom > top and Gaps() == ("%d px"):format(bottom - top + .5), "distance: aura group shows " .. Gaps())
+    Release(tBuff)
+    -- Two selected frames move together: neither is the other's neighbour.
+    OnlyMovers("player", "target")
+    ClickMover("player")
+    EM2.Popups.CloseAll()
+    shift = true
+    ClickMover("target")
+    shift = false
+    Check(EM2.Movers.GroupCount() == 2, "distance: no group of two")
+    Hold(playerMover, nil, 10, 0)
+    Check(Gaps() == "", "distance: a frame that moves along counts as neighbour: " .. Gaps())
+    Release(playerMover)
+    EM2.Movers.ClearGroup()
     EM2.State.Exit()
     Check(not EM2.State.IsActive() and EM2.Movers.GroupCount() == 0 and ticker:GetScript("OnUpdate") == nil,
         "a3 group: Edit Mode exit left group or ticker OnUpdate active")

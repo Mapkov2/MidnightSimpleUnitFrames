@@ -374,6 +374,7 @@ end
 local function DropGroup()
     local members = group
     group, groupSize, joinedOnPress = nil, 0, nil
+    EM2.HUDSelection.UpdateGroupList(moverParent, group, groupSize)
     if groupEvents then groupEvents:UnregisterEvent("GLOBAL_MOUSE_DOWN") end
     for key in pairs(members) do Repaint(key) end
 end
@@ -407,6 +408,7 @@ local function GroupPress(key)
     group[key], groupSize, joinedOnPress = true, groupSize + 1, key
     -- An open popup edits one frame; the group has no popup.
     if EM2.Popups and EM2.Popups.CloseAll then EM2.Popups.CloseAll() end
+    EM2.HUDSelection.UpdateGroupList(moverParent, group, groupSize)
     Repaint(pressLead)
     Repaint(key)
     if EM2.HUD and EM2.HUD.RefreshControls then EM2.HUD.RefreshControls() end
@@ -429,7 +431,11 @@ local function GroupClick(key)
     group[key], groupSize = nil, groupSize - 1
     -- The press selected the clicked member; the lead goes back to the one before.
     local lead = group[pressLead] and pressLead or next(group)
-    if groupSize < 2 then DropGroup() end
+    if groupSize < 2 then
+        DropGroup()
+    else
+        EM2.HUDSelection.UpdateGroupList(moverParent, group, groupSize)
+    end
     if auraAdapter and auraAdapter.HasKey(lead) then
         if auraAdapter.Select then auraAdapter.Select(lead) end
         Movers.MarkSelection(lead)
@@ -736,13 +742,36 @@ local function CreateMover(key, cfg, deferSync)
 end
 
 -- A temporary view over the edit canvas. The four pieces follow the mover during
--- a drag. Neither gameplay frame alpha nor a module's profile is touched.
+-- a drag, and the aura previews of other elements hide: they would lie over the
+-- uncovered frame. Neither gameplay frame alpha nor a module's profile is touched.
+-- true is the toolbar's view and stays until "Show all". "popup" is a popup's
+-- "Only show this": it covers the screen only while a popup is open, so closing
+-- one brings every frame back and the next popup shows its own frame alone.
 local onlySelection, shade, shaded
-function Movers.SelectionOnly() return onlySelection == true end
+function Movers.SelectionOnly()
+    return onlySelection == true or onlySelection == "popup" and EM2.Popups.IsAnyOpen() == true
+end
+
+--- How far the view opens around a mover: 2 px, and as far as the mover's other
+--- regions reach (Boss 2-5 share the mover of Boss 1).
+local function UncoveredReach(mover)
+    local l, r, t, b = 2, 2, 2, 2
+    local base, regions = moverGeom[mover], mover._msufSupplementalRegions
+    if not (base and regions) then return l, r, t, b end
+    for _, region in ipairs(regions) do
+        local rect = region:IsShown() and moverGeom[region]
+        if rect then
+            l, r = max(l, base.x - rect.x + 2), max(r, rect.x + rect.w - base.x - base.w + 2)
+            t, b = max(t, rect.y - base.y + 2), max(b, base.y - base.h - rect.y + rect.h + 2)
+        end
+    end
+    return l, r, t, b
+end
 
 local function ShadeAround(mover)
-    if mover == shaded then return end
+    if not (mover or shaded) then return end
     shaded = mover
+    if auraAdapter then auraAdapter.ShowOnly(mover) end
     if not mover then
         if shade then shade:Hide() end
         return
@@ -756,22 +785,23 @@ local function ShadeAround(mover)
         shade.panes = {}
         for i = 1, 4 do
             local piece = shade:CreateTexture(nil, "BACKGROUND")
-            piece:SetColorTexture(0.025, 0.035, 0.045, .84)
+            piece:SetColorTexture(0.025, 0.035, 0.045, .95)
             shade.panes[i] = piece
         end
     end
     local top, bottom, left, right = unpack(shade.panes)
     local extent = 2 * max(UIParent:GetWidth(), UIParent:GetHeight())
+    local l, r, t, b = UncoveredReach(mover)
     for _, piece in ipairs(shade.panes) do piece:ClearAllPoints() end
     top:SetSize(extent, extent)
     bottom:SetSize(extent, extent)
-    top:SetPoint("BOTTOM", mover, "TOP", 0, 2)
-    bottom:SetPoint("TOP", mover, "BOTTOM", 0, -2)
-    left:SetPoint("TOPRIGHT", mover, "TOPLEFT", -2, 2)
-    left:SetPoint("BOTTOMRIGHT", mover, "BOTTOMLEFT", -2, -2)
+    top:SetPoint("BOTTOM", mover, "TOP", 0, t)
+    bottom:SetPoint("TOP", mover, "BOTTOM", 0, -b)
+    left:SetPoint("TOPRIGHT", mover, "TOPLEFT", -l, t)
+    left:SetPoint("BOTTOMRIGHT", mover, "BOTTOMLEFT", -l, -b)
     left:SetWidth(extent)
-    right:SetPoint("TOPLEFT", mover, "TOPRIGHT", 2, 2)
-    right:SetPoint("BOTTOMLEFT", mover, "BOTTOMRIGHT", 2, -2)
+    right:SetPoint("TOPLEFT", mover, "TOPRIGHT", r, t)
+    right:SetPoint("BOTTOMLEFT", mover, "BOTTOMRIGHT", r, -b)
     right:SetWidth(extent)
     shade:Show()
 end
@@ -779,8 +809,12 @@ end
 --- Creates any missing mover and puts every registered mover on its frame;
 --- one whose frame does not exist right now hides.
 local function SyncRegisteredMovers(reg)
-    local selected = onlySelection and selectionKey and reg[selectionKey]
+    local isolated = Movers.SelectionOnly() and selectionKey
+    local selected = isolated and reg[isolated]
     local focus = selected and (not selected.isEnabled or selected.isEnabled() ~= false) and selected.getFrame and selected.getFrame()
+    -- Aura groups draw their own frame instead of a mover.
+    local auraFrame = isolated and not selected and auraAdapter and auraAdapter.Frame(isolated)
+    focus = focus or auraFrame
     local memberHidden = false
     for k, c in pairs(reg) do
         local enabled = (not focus or k == selectionKey) and (not c.isEnabled or c.isEnabled() ~= false)
@@ -812,14 +846,26 @@ local function SyncRegisteredMovers(reg)
     end
     -- A member that cannot be seen cannot move with the others.
     if memberHidden then Movers.ClearGroup() end
-    ShadeAround(focus and movers[selectionKey] or nil)
+    ShadeAround(auraFrame or focus and movers[selectionKey] or nil)
 end
 
-function Movers.SetSelectionOnly(on)
+function Movers.SetSelectionOnly(on, whilePopupOpen)
     if IsConfigCombatLocked() or EM2.Ticker and EM2.Ticker.IsDragging() then return end
-    onlySelection = on == true
+    onlySelection = on == true and (whilePopupOpen and "popup" or true) or nil
     Movers.SyncAll()
+    EM2.QuickPopup.SyncOnlyThis()
     if EM2.HUD then EM2.HUD.RefreshControls(true) end
+end
+
+--- A popup opened or closed: only its own view depends on that.
+function Movers.PopupsChanged()
+    if onlySelection == "popup" then Movers.SyncAll() end
+end
+
+--- Aura previews were refreshed: the view follows when the selected one came or went.
+function Movers.AuraGroupsChanged()
+    if Movers.SelectionOnly() and auraAdapter.HasKey(selectionKey)
+        and auraAdapter.Frame(selectionKey) ~= shaded then Movers.SyncAll() end
 end
 
 function Movers.Show()
@@ -843,7 +889,7 @@ function Movers.MarkSelection(key)
     if group and not group[key] then DropGroup() end
     local prevKey = selectionKey
     selectionKey = key
-    if onlySelection then Movers.SyncAll() end
+    if Movers.SelectionOnly() then Movers.SyncAll() end
     if prevKey then Repaint(prevKey) end
     if key then Repaint(key) end
 end

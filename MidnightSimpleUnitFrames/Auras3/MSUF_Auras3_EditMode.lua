@@ -134,7 +134,7 @@ end
 local preview = modules.Preview(config, layout, drag, IsBossScope, ForEachBossUnit,
     EditPreviewActive, UnitPreviewActive, SyncPreviewGroupStrata)
 local ApplyPreviewAuraAnimation = preview.ApplyPreviewAuraAnimation
-local groupAdapter = drag.CreateGroupAdapter(preview.PaintGroupSelection)
+local groupAdapter = drag.CreateGroupAdapter(preview.PaintGroupSelection, preview.ShowOnly)
 EM.GroupAdapter = groupAdapter
 local EM2 = MSUF.EditModeController
 if EM2 and EM2.Movers and EM2.Movers.SetAuraGroupAdapter then

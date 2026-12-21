@@ -596,6 +596,8 @@ local function SetActiveGroup(kind)
     export("MSUF_EM2_ActiveAuraGroup", kind)
     if pf and pf.unit then export("MSUF_EM2_ActiveAuraUnit", pf.unit) end
     if pf and pf:IsShown() then Sync() end
+    -- The toolbar's selection, outline and "Only show this" follow the chosen lane.
+    EM2.HUD.RefreshControls()
 end
 
 function Sync(committedX)
@@ -697,7 +699,7 @@ local function Build()
     if Quick.AddFooterControls then
         Quick.AddFooterControls(pf, { anchor = "BOTTOM", bottomGap = 12, onResetPosition = ResetPosition })
     end
-    if EM2.AttachPopupScaleGrip then EM2.AttachPopupScaleGrip(pf) end
+    if EM2.AttachPopupScaleGrip then EM2.AttachPopupScaleGrip(pf, function(frame) return frame.parent end) end
     return pf
 end
 

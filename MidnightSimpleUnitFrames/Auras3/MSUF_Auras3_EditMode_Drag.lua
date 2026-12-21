@@ -175,7 +175,6 @@ local function AuraGroupDragOnUpdate(me, elapsed)
 
     local Snap = EM2 and EM2.Snap
     if Snap and Snap.IsEnabled and Snap.IsEnabled() and Snap.Apply then
-        if Snap.HideGuides then Snap.HideGuides() end
         local sx, sy = Snap.Apply((me._snapStartCX or 0) + dx, (me._snapStartCY or 0) + dy, me._snapHW or 0, me._snapHH or 0, me._msufA3SnapName)
         dx = sx - (me._snapStartCX or 0)
         dy = sy - (me._snapStartCY or 0)
@@ -183,6 +182,7 @@ local function AuraGroupDragOnUpdate(me, elapsed)
     local frameScale = tonumber(me._dragFrameScale) or tonumber(me._msufA3FrameScale) or 1
     if frameScale <= 0 then frameScale = 1 end
     ApplyDragDelta(me, dx / frameScale, dy / frameScale, elapsed)
+    if Snap then Snap.ShowGaps(dx, dy) end
 end
 
 local activeAuraDragGroup
@@ -360,13 +360,50 @@ local function SelectAuraGroup(unit, kind)
     end
 end
 
-local function CreateGroupAdapter(paintSelection)
+local function OpenAuraGroupPopup(group)
+    if not (group and IsEditModeActive() and not IsConfigBlocked()) then return false end
+    local open = MSUF.Require("MSUF_OpenAuras3PositionPopup", CALLER)
+    ExportPublic("MSUF_EM2_ActiveAuraGroup", group._msufA3MoverKind)
+    ExportPublic("MSUF_EM2_ActiveAuraUnit", group._msufA3Unit)
+    open(group._msufA3Unit, group)
+    return true
+end
+
+local function CreateGroupAdapter(paintSelection, showOnly)
     return {
         HasKey = HasAuraGroupKey,
         KeyFor = AuraGroupKey,
+        Label = function(key)
+            local unit, kind = ParseAuraGroupKey(key)
+            return config.GroupTitle(unit, kind, GROUPS[kind])
+        end,
         Select = function(key)
             local unit, kind = ParseAuraGroupKey(key)
             SelectAuraGroup(unit, kind)
+        end,
+        --- The group's frame while it shows, or would without "Only show this".
+        --- Combined bars draw the debuffs inside the Buffs preview.
+        Frame = function(key)
+            local unit, kind = ParseAuraGroupKey(key)
+            local byUnit = EM.groups and EM.groups[unit]
+            local buffs = kind == "debuff" and byUnit and byUnit.buff
+            local group = buffs and buffs._msufA3AnimationTrailingBarLane and buffs or ResolveAuraGroup(key)
+            return group and (group:IsShown() or group._msufA3Covered) and group or nil
+        end,
+        ShowOnly = showOnly,
+        --- Every group preview on screen, or that would be without "Only show this".
+        Each = function(visit)
+            for unit, byUnit in pairs(EM.groups or {}) do
+                for kind, group in pairs(byUnit) do
+                    if group:IsShown() or group._msufA3Covered then visit(AuraGroupKey(unit, kind), group) end
+                end
+            end
+        end,
+        Open = function(key)
+            local unit, kind = ParseAuraGroupKey(key)
+            SelectAuraGroup(unit, kind)
+            EM2.Movers.MarkSelection(key)
+            return OpenAuraGroupPopup(ResolveAuraGroup(key))
         end,
         IsGroupable = function(key)
             if not IsEditModeActive() or IsConfigBlocked() then return false end
@@ -412,15 +449,6 @@ local function OnAuraGroupHidden(group)
             movers.ClearGroup()
         end
     end
-end
-
-local function OpenAuraGroupPopup(group)
-    if not (group and IsEditModeActive() and not IsConfigBlocked()) then return false end
-    local open = MSUF.Require("MSUF_OpenAuras3PositionPopup", CALLER)
-    ExportPublic("MSUF_EM2_ActiveAuraGroup", group._msufA3MoverKind)
-    ExportPublic("MSUF_EM2_ActiveAuraUnit", group._msufA3Unit)
-    open(group._msufA3Unit, group)
-    return true
 end
 
 local function StopAuraPendingDrag(group)
@@ -601,6 +629,7 @@ BeginAuraGroupDrag = function(self, fromMotion)
     self._snapHW = (r - l) * 0.5
     self._snapHH = (t - b) * 0.5
 
+    if EM2 and EM2.Snap then EM2.Snap.BeginGaps({ mover = self, bar = self, key = auraKey }) end
     if self.SetOnUpdateMode then self:SetOnUpdateMode(ONUPDATE_MODE_RUN_WHEN_VISIBLE) end
     MSUF.EditModeKinds.Attach("aura", self, AuraGroupDragOnUpdate)
     StartAuraDragCapture(self)

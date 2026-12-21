@@ -156,10 +156,30 @@ local priority
 for _, frame in ipairs(world.widgets.frames) do
     if frame._msufPositionKey == "gf_priority" then priority = frame break end
 end
-assert(priority and priority:GetHeight() == 244)
+assert(priority and priority:GetHeight() == 284) -- 244 plus the "Only show this" row
 priority.left, priority.bottom = 20, 45
 Shown(priority, strip)
 Close(priority)
+
+-- Castbar, aura and resource popups leave their element visible too.
+local small = env.CreateFrame("Frame", nil, ui)
+for name, open in pairs({
+    MSUF_EM2_CastPopup = function() return em.CastPopup.Open("player", small) end,
+    MSUF_EM2_AuraPopup = function() return em.AuraPopup.Open("player", small) end,
+    MSUF_EM2_ResourcePopup = function()
+        em.Registry.Get("power_player").getFrame = function() return small end
+        return em.ResourcePopup.Open("power_player")
+    end,
+}) do
+    local place = { left = 300, top = 560 }
+    store[name] = place
+    Area(small, 420, 300, 200, 20, 1)
+    assert(open(), name .. " did not open")
+    local editor = Find(name)
+    Shown(editor, small)
+    Close(editor)
+    assert(store[name] == place, name .. " persisted its fallback")
+end
 
 -- No owner rect on the first frame: use the existing one-shot callback.
 assert(em.UnitPopup.Open("player", player))

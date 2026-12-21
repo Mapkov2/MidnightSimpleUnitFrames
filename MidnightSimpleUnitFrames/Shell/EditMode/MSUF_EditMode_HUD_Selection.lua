@@ -110,6 +110,132 @@ local LABEL_BY_KEY = {
     gf_priority = "Priority Frames",
 }
 
+-- Selection changes own the rows. Drag updates only move the panel when
+-- the pointer approaches it, using the ticker's existing screen sample.
+local list, names, rows
+local margin, clearance = 16, 32
+local function AnchorList(right)
+    local corner = right and "TOPRIGHT" or "TOPLEFT"
+    list.right = right
+    list:ClearAllPoints()
+    list:SetPoint(corner, UIParent, corner, right and -margin or margin, -list.inset)
+end
+
+function Selection.AvoidGroupList(x, y, width, height)
+    if not list or not list.active then return end
+    local depth = height - y
+    if depth < list.inset - clearance or depth > list.inset + list.h + clearance then return end
+    local distance = list.right and width - x or x
+    if distance < list.w + margin + clearance and distance < width * 0.5 then
+        AnchorList(not list.right)
+    end
+end
+
+local function CreateGroupList(parent)
+    local kit, pixel = EM2.HUDKit, EM2.HUDDock.PixelLayoutRegion
+    local th = kit.TH
+    local panel = pixel(CreateFrame("Frame", nil, parent, "BackdropTemplate"))
+    panel:EnableMouse(false)
+    panel:SetFrameLevel(520)
+    pixel(panel, "SetBackdrop", { bgFile = kit.W8, edgeFile = kit.W8, edgeSize = 1 })
+    panel:SetBackdropColor(th.r1Bg[1], th.r1Bg[2], th.r1Bg[3], 0.90)
+    panel:SetBackdropBorderColor(th.onR, th.onG, th.onB, 0.55)
+    local title = kit.MakeFS(panel, "body", th.onR, th.onG, th.onB)
+    title:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -9)
+    title:SetText(HelpText("Selected"))
+    panel.count = kit.MakeFS(panel, "body", th.onR, th.onG, th.onB)
+    panel.count:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -12, -9)
+    local rule = pixel(panel:CreateTexture(nil, "ARTWORK"))
+    rule:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -29)
+    rule:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -12, -29)
+    rule:SetHeight(1)
+    rule:SetColorTexture(th.onR, th.onG, th.onB, 0.35)
+    EM2.HUDDock.groupList = panel
+    return panel
+end
+
+function Selection.LayoutGroupList()
+    if not list or not list.active then return end
+    local kit, dock = EM2.HUDKit, EM2.HUDDock
+    local state, th = dock.state, kit.TH
+    local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+    local inset = margin
+    if state.dock == "TOP" then inset = inset + state.edgeOffset + kit.DOCK_HORIZONTAL_H + dock.inspectorH + 22 end
+    local line = 18
+    local limit = math.max(4, floor(math.min(h * 0.52, h - inset - 60) / line))
+    local columns = #names > limit and 2 or 1
+    local columnWidth = math.min(222, floor(w * 0.40 / columns))
+    local visible = math.min(#names, limit * columns)
+    local height = 42 + math.min(limit, visible) * line
+    local width = columnWidth * columns
+    local resize = list.w ~= width or list.limit ~= limit
+    if resize or list.h ~= height then list:SetSize(width, height) end
+    list.w, list.h, list.limit = width, height, limit
+    for i = 1, visible do
+        local row = rows[i]
+        if not row then
+            row = kit.MakeFS(list, "caption", th.textR, th.textG, th.textB)
+            row:SetJustifyH("LEFT")
+            row:SetWordWrap(false)
+            rows[i] = row
+        end
+        if resize or not row.placed then
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", list, "TOPLEFT", 12 + floor((i - 1) / limit) * columnWidth, -36 - ((i - 1) % limit) * line)
+            row:SetWidth(columnWidth - 24)
+            row.placed = true
+        end
+        local text = names[i]
+        if i == visible and i < #names then text = "+" .. (#names - i + 1) end
+        if row.label ~= text then
+            row:SetText(text)
+            row.label = text
+        end
+        if not row:IsShown() then row:Show() end
+    end
+    for i = visible + 1, #rows do
+        if rows[i]:IsShown() then rows[i]:Hide() end
+        rows[i].placed = nil
+    end
+    if list.inset ~= inset or list.right == nil or list.dock ~= state.dock then
+        list.inset, list.dock = inset, state.dock
+        AnchorList(state.dock == "LEFT")
+    end
+    local x, y = GetCursorPosition()
+    local scale = UIParent:GetEffectiveScale()
+    Selection.AvoidGroupList(x / scale, y / scale, w, h)
+    list:SetShown(not dock.menuPaused)
+end
+
+function Selection.UpdateGroupList(parent, group, count)
+    if count <= 3 then
+        if list and list.active then
+            list.active, list.right = nil, nil
+            list:Hide()
+            wipe(names)
+        end
+        return
+    end
+    if not list then list, names, rows = CreateGroupList(parent), {}, {} end
+    local adapter = EM2.Movers.GetAuraGroupAdapter()
+    wipe(names)
+    for key in pairs(group) do
+        local label = LABEL_BY_KEY[key]
+        if label then
+            label = HelpText(label)
+        elseif adapter and adapter.HasKey(key) then
+            label = adapter.Label(key)
+        else
+            label = U.ElementLabel(key, EM2.Registry.Get(key))
+        end
+        names[#names + 1] = label
+    end
+    table.sort(names)
+    list.active = true
+    list.count:SetText(tostring(count))
+    Selection.LayoutGroupList()
+end
+
 local COMPONENT_LABEL = {
     frame = "Frame",
     layout = "Layout",

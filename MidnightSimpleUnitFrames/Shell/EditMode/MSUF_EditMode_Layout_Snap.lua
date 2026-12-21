@@ -133,7 +133,24 @@ local function ClearActiveGuides(fade)
     end
 end
 
+--- --- Distance to the next element ---
+--- A drag measures everything that stands still once (BeginGaps); each move
+--- then compares plain numbers and draws the nearest gap per direction.
+local gapLeft, gapRight, gapBottom, gapTop, gapCount = {}, {}, {}, {}, 0
+local dragLeft, dragRight, dragBottom, dragTop
+local gapDX, gapDY
+local gapAcross, gapDown
+
+local function HideGaps()
+    gapCount, gapDX, gapDY = 0, nil, nil
+    if gapAcross then
+        gapAcross:Hide()
+        gapDown:Hide()
+    end
+end
+
 function Snap.HideGuides(immediate)
+    HideGaps()
     ClearActiveGuides(immediate ~= true)
     if immediate then
         for i = #fadingGuides, 1, -1 do
@@ -166,6 +183,145 @@ end
 local GetFrameEdgesUI = MSUF.Geometry.Edges
 --- The drag ticker measures movers with the same edges.
 Snap.GetFrameEdgesUI = GetFrameEdgesUI
+
+--- A frame moves with the regions its points are set relative to; its parent
+--- alone does not move it. An unreadable chain counts as not riding.
+local function RidesOn(region, target, depth)
+    if depth > 10 or not region.GetNumPoints then return false end
+    local forbidden = region.IsForbidden and region:IsForbidden()
+    if issecretvalue and issecretvalue(forbidden) or forbidden == true then return false end
+    local count = region:GetNumPoints()
+    if issecretvalue and issecretvalue(count) then return false end
+    for i = 1, count do
+        local _, relativeTo = region:GetPoint(i)
+        if issecretvalue and issecretvalue(relativeTo) then return false end
+        if relativeTo == target or (relativeTo and RidesOn(relativeTo, target, depth + 1)) then return true end
+    end
+    return false
+end
+Snap.RidesOn = RidesOn
+
+--- A thin resource bar's mover is taller than the bar it stands for.
+local function GapRegion(cfg, mover, frame)
+    return cfg and cfg.popupType == "resource" and frame or mover
+end
+
+local function AddGapRect(region)
+    local left, _, right, bottom, _, top = GetFrameEdgesUI(region)
+    if not left then return end
+    gapCount = gapCount + 1
+    gapLeft[gapCount], gapRight[gapCount], gapBottom[gapCount], gapTop[gapCount] = left, right, bottom, top
+end
+
+local function MovesWith(d, key, frame)
+    local members = d.members
+    if key == d.key or frame == d.bar or members and members.keys[key] or RidesOn(frame, d.bar, 1) then return true end
+    for i = 2, members and #members or 0 do
+        if RidesOn(frame, members[i].bar, 1) then return true end
+    end
+    return false
+end
+
+--- Once per drag, before its first move. d: mover, bar (the element itself),
+--- key, and for an element cfg and members (what else moves).
+function Snap.BeginGaps(d)
+    HideGaps()
+    local left, _, right, bottom, _, top = GetFrameEdgesUI(GapRegion(d.cfg, d.mover, d.bar))
+    if not left then return end
+    -- Boss 2-5 and the other arena frames move with the first one.
+    for _, region in ipairs(d.mover._msufSupplementalRegions or {}) do
+        local l, _, r, b, _, t = GetFrameEdgesUI(region)
+        if l and region:IsShown() then
+            left, right, bottom, top = min(left, l), max(right, r), min(bottom, b), max(top, t)
+        end
+    end
+    dragLeft, dragRight, dragBottom, dragTop = left, right, bottom, top
+    for key, mover in pairs(EM2.Movers.All()) do
+        local cfg = mover:IsShown() and EM2.Registry.Get(key)
+        local frame = cfg and cfg.getFrame and cfg.getFrame()
+        if frame and not MovesWith(d, key, frame) then
+            AddGapRect(GapRegion(cfg, mover, frame))
+            for _, region in ipairs(mover._msufSupplementalRegions or {}) do
+                if region:IsShown() then AddGapRect(region) end
+            end
+        end
+    end
+    local auras = EM2.Movers.GetAuraGroupAdapter()
+    if auras then
+        auras.Each(function(key, group)
+            if group:IsShown() and not MovesWith(d, key, group) then AddGapRect(group) end
+        end)
+    end
+end
+
+--- A thin line with its length: beside it (down) or above it (across).
+local function CreateGap(point, relativePoint, x, y)
+    local gap = PixelLayoutRegion(CreateFrame("Frame", nil, UIParent))
+    gap:SetFrameStrata("FULLSCREEN")
+    gap:SetFrameLevel(1100)
+    local line = PixelLayoutRegion(gap:CreateTexture(nil, "ARTWORK"))
+    line:SetAllPoints()
+    line:SetColorTexture(1, 1, 1, 0.90)
+    local label = EM2.HUDKit.MakeFS(gap, "caption", 1, 1, 1, 1)
+    label:SetPoint(point, gap, relativePoint, x, y)
+    local plate = PixelLayoutRegion(gap:CreateTexture(nil, "BACKGROUND"))
+    plate:SetPoint("TOPLEFT", label, "TOPLEFT", -4, 2)
+    plate:SetPoint("BOTTOMRIGHT", label, "BOTTOMRIGHT", 4, -2)
+    plate:SetColorTexture(0.025, 0.035, 0.045, 0.85)
+    gap._gapLabel = label
+    return gap
+end
+
+local function PaintGap(gap, size, x, y, width, height)
+    if not size then
+        gap:Hide()
+        return
+    end
+    size = floor(size + 0.5)
+    if gap._gapSize ~= size then
+        gap._gapSize = size
+        gap._gapLabel:SetFormattedText("%d px", size)
+    end
+    gap:ClearAllPoints()
+    gap:SetSize(max(1, width), max(1, height))
+    gap:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y)
+    gap:Show()
+end
+
+--- Free space between two spans; nil where they overlap. Half a pixel of
+--- rounding still counts as touching.
+local function Between(low, high, otherLow, otherHigh)
+    if otherLow - high > -0.5 then return max(0, otherLow - high), high end
+    if low - otherHigh > -0.5 then return max(0, low - otherHigh), otherHigh end
+end
+
+--- dx, dy: how far the dragged element is from where BeginGaps measured it.
+function Snap.ShowGaps(dx, dy)
+    if gapCount == 0 or dx == gapDX and dy == gapDY then return end
+    gapDX, gapDY = dx, dy
+    local left, right, bottom, top = dragLeft + dx, dragRight + dx, dragBottom + dy, dragTop + dy
+    local across, acrossX, acrossY, down, downX, downY
+    for i = 1, gapCount do
+        local l, r, b, t = gapLeft[i], gapRight[i], gapBottom[i], gapTop[i]
+        local low, high = max(bottom, b), min(top, t)
+        if high - low > 0.5 then
+            local size, from = Between(left, right, l, r)
+            if size and (not across or size < across) then across, acrossX, acrossY = size, from, (low + high) / 2 end
+        end
+        low, high = max(left, l), min(right, r)
+        if high - low > 0.5 then
+            local size, from = Between(bottom, top, b, t)
+            -- Near the right end: the X/Y readout sits under the middle.
+            if size and (not down or size < down) then down, downX, downY = size, max((low + high) / 2, high - 8), from end
+        end
+    end
+    if not gapAcross then
+        gapAcross = CreateGap("BOTTOM", "TOP", 0, 5)
+        gapDown = CreateGap("LEFT", "RIGHT", 7, 0)
+    end
+    PaintGap(gapAcross, across, acrossX, acrossY, across or 0, 1)
+    PaintGap(gapDown, down, downX, downY, 1, down or 0)
+end
 
 --- --- Core snap logic ---
 --- cx, cy = center of dragged mover (screen space)

@@ -80,7 +80,7 @@ end
 --- Owner-declared quick controls (see extraControls in the public API) render
 --- as native MSUF stepper/toggle rows above the buttons. Widget sets are built
 --- once per control signature and shared by every element that declares it.
-local CONTROLS_TOP, CONTROL_ROW_H, BUTTONS_TOP, BASE_HEIGHT = -144, 40, -150, 264
+local CONTROLS_TOP, CONTROL_ROW_H, BUTTONS_TOP, BASE_HEIGHT = -144, 40, -150, 264 + Quick.ONLY_THIS_ROW
 --- The W/H readout's line (-76) sits above the generic position row; an
 --- owner without the readout (sizeSummary = false) lifts every row by it.
 --- The reason line under a greyed position row pushes the rows below it down.

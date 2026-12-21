@@ -723,6 +723,8 @@ function Quick.RefreshPopupFocus()
     elseif EM2.Focus and EM2.Focus.RefreshPopupFocus then
         EM2.Focus.RefreshPopupFocus()
     end
+    EM2.Movers.PopupsChanged()
+    Quick.SyncOnlyThis()
     -- Recompute the size action, hint and Reset target after the final visibility change.
     EM2.HUD.RefreshControls()
 end
@@ -1006,7 +1008,23 @@ function Quick.ShownResetPopup()
     return nil
 end
 
---- Shared bottom footer: compact history, reset, and a Close action distinct from the toolbar's Done. Keeps every quick popup
+--- Every popup footer's "Only show this", lit while just the edited frame shows,
+--- switched on here or with the toolbar's "Selected only".
+local onlyThisButtons = {}
+--- Popups narrower than this have no room beside Redo: the toggle takes a row
+--- above the footer, and the popup adds ONLY_THIS_ROW to its height for it.
+local WIDE_FOOTER = 540
+Quick.ONLY_THIS_ROW = 40
+
+function Quick.SyncOnlyThis()
+    local single = EM2.Movers.SelectionOnly()
+    for i = 1, #onlyThisButtons do
+        local btn = onlyThisButtons[i]
+        if btn._checked ~= single then btn:SetCheckedVisual(single) end
+    end
+end
+
+--- Shared bottom footer: compact history, "Only show this", reset, and a Close action distinct from the toolbar's Done. Keeps every quick popup
 --- on the same Menu2 visual system and behavior. The host popup supplies:
 ---   opts.onResetPosition  -> called when "Reset position" is clicked
 ---   opts.onDone           -> optional callback before the popup closes
@@ -1068,6 +1086,17 @@ function Quick.AddFooterControls(pf, opts)
         button:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     end
 
+    local width = pf:GetWidth() or 440
+    local wide = width >= WIDE_FOOTER
+    local onlyBtn = Quick.ToggleButton(pf, "Only show this", wide and 146 or width - 40, 30, function(checked)
+        EM2.Movers.SetSelectionOnly(checked, true)
+    end, { hoverWash = true, hoverKey = btnOpts.hoverKey, sync = Quick.SyncOnlyThis })
+    if wide then onlyBtn:SetPoint("LEFT", redoBtn, "RIGHT", 8, 0)
+    else onlyBtn:SetPoint("BOTTOMLEFT", undoBtn, "TOPLEFT", 0, 20) end
+    AddTooltip(onlyBtn, "Dims everything else while a popup is open.\nYour layout stays unchanged.")
+    pf._onlyThisBtn = onlyBtn
+    onlyThisButtons[#onlyThisButtons + 1] = onlyBtn
+
     if opts.onResetPosition then
         local resetBtn = Quick.Button(pf, "Reset position", 142, 30, function() Quick.ResetPopupPosition(pf) end, btnOpts)
         resetBtn:SetPoint("BOTTOM", pf, "BOTTOM", 0, opts.bottomGap or 12)
@@ -1088,6 +1117,10 @@ function Quick.AddFooterControls(pf, opts)
         doneBtn:SetPoint("BOTTOMRIGHT", pf, "BOTTOMRIGHT", -20, opts.bottomGap or 12)
     else
         doneBtn:SetPoint("TOPRIGHT", pf, "TOPRIGHT", -20, y)
+    end
+    if wide and pf._resetPosBtn then
+        pf._resetPosBtn:ClearAllPoints()
+        pf._resetPosBtn:SetPoint("RIGHT", doneBtn, "LEFT", -8, 0)
     end
 
     pf._undoBtn, pf._redoBtn, pf._doneBtn = undoBtn, redoBtn, doneBtn

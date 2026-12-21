@@ -394,7 +394,7 @@ local function Build()
     if Quick.AddFooterControls then
         Quick.AddFooterControls(pf, { anchor = "BOTTOM", bottomGap = 12, onResetPosition = ResetPosition })
     end
-    if EM2.AttachPopupScaleGrip then EM2.AttachPopupScaleGrip(pf) end
+    if EM2.AttachPopupScaleGrip then EM2.AttachPopupScaleGrip(pf, function(frame) return frame.parent end) end
     return pf
 end
 

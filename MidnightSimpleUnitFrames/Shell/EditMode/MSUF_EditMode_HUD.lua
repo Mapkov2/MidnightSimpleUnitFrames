@@ -211,6 +211,7 @@ local function ApplyDockLayout(skipControls)
         hintFS:SetWidth(max(140, inspectorWidth - DockUI.inspectorLabelW - 36))
     end
 
+    Selection.LayoutGroupList()
     RefreshDockContext()
     PlacePositionPopup()
     if DockUI.positionPopup and DockUI.positionPopup:IsShown() then RefreshPositionPopup() end
@@ -1045,6 +1046,7 @@ function HUD.SetMenuVisible(visible)
     if visible then
         if not hudFrame or not hudFrame:IsShown() then return end
         DockUI.menuPaused = true
+        if DockUI.groupList then DockUI.groupList:Hide() end
         if DockUI.drag then StopDockDrag() end
         if DockUI.tooltipRestoreLevel ~= nil then DockUI.ReleaseTooltip() end
         HUD.CloseFramePicker()

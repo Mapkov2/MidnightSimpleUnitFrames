@@ -153,6 +153,7 @@ local function CheckFooter(label, popup)
     local button = popup._resetPosBtn
     Check(button ~= nil and Text(button) == "Reset position" and button:IsShown(), label .. ": no Reset position in the footer")
     if not button then return end
+    Check(Text(popup._onlyThisBtn) == "Only show this", label .. ": no Only show this in the footer")
     local kind, target = ResetTarget()
     Check(kind == "popup" and target == popup, label .. ": the toolbar Reset does not follow the popup")
     EM2.HUD.RefreshControls(true)
@@ -206,6 +207,136 @@ Check(not sizeBtn:IsShown(), "player: repeated open did not update inspector")
 CheckEscape(unitPopup, "unit popup")
 DispatchVisibility(unitPopup, false)
 Check(sizeBtn:IsShown() and not EM2.Popups.IsAnyOpen(), "player: Escape stranded the size shortcut")
+
+-- "Only show this" lasts while a popup is open and follows to the next one. Without a
+-- popup every frame is back, so the next one can be clicked.
+do
+    local player, target, only = EM2.Movers.Get("player"), EM2.Movers.Get("target"), unitPopup._onlyThisBtn
+    local function OpenUnit(key)
+        SelectFrame(key)
+        assert(EM2.Popups.Open(key))
+        DispatchVisibility(unitPopup, true)
+    end
+    local function CloseUnit()
+        Click(unitPopup._doneBtn)
+        DispatchVisibility(unitPopup, false)
+    end
+    OpenUnit("player")
+    Check(player:IsShown() and target:IsShown() and not only._checked, "a popup hides the other frames unasked")
+    Click(only)
+    Check(player:IsShown() and not target:IsShown() and only._checked, "Only show this did not isolate Player")
+    CloseUnit()
+    Check(player:IsShown() and target:IsShown(), "closing the popup left the other frames hidden")
+    Check(ChildByText(hud, "Selected only") ~= nil, "the toolbar still offers Show all without a popup")
+    OpenUnit("target")
+    Check(target:IsShown() and not player:IsShown() and only._checked, "Only show this did not follow to Target")
+    Click(assert(ChildByText(hud, "Show all"), "the toolbar has no way back from the popup view"))
+    Check(player:IsShown() and target:IsShown() and not only._checked, "the toolbar's Show all did not switch the popup view off")
+    -- The toolbar's own view stays until Show all; the popup shows it and can end it.
+    Click(assert(ChildByText(hud, "Selected only")))
+    Check(only._checked, "the popup does not show the toolbar's view")
+    CloseUnit()
+    Check(target:IsShown() and not player:IsShown(), "closing a popup ended the toolbar's view")
+    OpenUnit("target")
+    Click(only)
+    Check(player:IsShown() and not only._checked, "the popup did not end the toolbar's view")
+    CloseUnit()
+
+    -- Aura previews of other elements would lie over the uncovered frame.
+    local auras, shade = core.MSUF_Auras3.EditMode, nil
+    for _, unit in ipairs({ "player", "target" }) do auras.RefreshUnit(unit) end
+    local groups = auras.groups
+    local buffs, debuffs, targetBuffs = groups.player.buff, groups.player.debuff, groups.target.buff
+    Check(buffs:IsShown() and debuffs:IsShown() and targetBuffs:IsShown(), "no aura previews to cover")
+    for _, frame in ipairs(world.widgets.frames) do if frame.panes then shade = frame end end
+    OpenUnit("player")
+    Click(only)
+    Check(not buffs:IsShown() and not targetBuffs:IsShown(), "Only show this left aura previews over the frame")
+    auras.RefreshUnit("target")
+    Check(not targetBuffs:IsShown(), "an aura refresh brought a covered preview back")
+    CloseUnit()
+    Check(buffs:IsShown() and debuffs:IsShown() and targetBuffs:IsShown(), "closing the popup kept aura previews hidden")
+    OpenUnit("player")
+    auras.HideUnit("target")
+    CloseUnit()
+    Check(buffs:IsShown() and not targetBuffs:IsShown(), "an aura preview hidden meanwhile came back with the others")
+    auras.RefreshUnit("target")
+
+    -- Boss 2-5 share the mover of Boss 1: the view leaves the whole stack uncovered.
+    local bossCfg, boss = EM2.Registry.Get("boss"), EM2.Movers.Get("boss")
+    if boss and boss:IsShown() then
+        local bounds = bossCfg.getSupplementalMoverBounds
+        bossCfg.getMoverBounds = function() return 900, 1100, 500, 460 end
+        bossCfg.getSupplementalMoverBounds = function()
+            return { { l = 900, r = 1100, t = 440, b = 400 }, { l = 880, r = 1110, t = 380, b = 340 } }
+        end
+        OpenUnit("boss")
+        local function Offset(pane) return select(4, shade.panes[pane]:GetPoint(1)) end
+        local _, up = Offset(1)
+        local _, down = Offset(2)
+        Check(up == 2 and down == -122 and Offset(3) == -22 and Offset(4) == 12, "Only show this covers Boss 2-5")
+        CloseUnit()
+        bossCfg.getMoverBounds, bossCfg.getSupplementalMoverBounds = nil, bounds
+    else
+        Check(flavor == "Vanilla" or flavor == "TBC", "no boss frames to uncover")
+    end
+    OpenUnit("player")
+    Click(only)
+    Check(targetBuffs:IsShown(), "switching Only show this off kept aura previews hidden")
+    CloseUnit()
+
+    -- A click on a castbar preview opens its popup without selecting it first.
+    core.Require("MSUF_OpenCastbarPositionPopup", "test")("target")
+    Check(EM2.CastPopup.IsOpen() and EM2.Focus.GetSelection() == "castbar_target", "the selection does not follow the castbar popup")
+    EM2.Popups.CloseAll()
+
+    -- Aura groups are no movers: every mover hides and the shade leaves the group open.
+    SelectFrame("player")
+    core.ExportPublic("MSUF_EM2_ActiveAuraGroup", "buff")
+    core.ExportPublic("MSUF_EM2_ActiveAuraUnit", "player")
+    assert(EM2.AuraPopup.Open("player"))
+    local auraPopup = Named("MSUF_EM2_AuraPopup")
+    DispatchVisibility(auraPopup, true)
+    Click(auraPopup._onlyThisBtn)
+    local function Uncovered()
+        local _, around = shade.panes[1]:GetPoint(1)
+        return shade:IsShown() and around or nil
+    end
+    Check(not player:IsShown() and not target:IsShown(), "Only show this left movers over an aura group")
+    Check(Uncovered() == buffs and buffs:IsShown() and not debuffs:IsShown(), "Only show this does not uncover the Buffs alone")
+    Click(auraPopup.debuffLaneBtn)
+    Settle()
+    Check(Uncovered() == debuffs and debuffs:IsShown() and not buffs:IsShown(), "Only show this did not follow to the Debuffs")
+    -- Combined bars draw the debuffs inside the Buffs preview.
+    debuffs:Hide()
+    buffs._msufA3AnimationTrailingBarLane = {}
+    EM2.Movers.SyncAll()
+    Check(Uncovered() == buffs and buffs:IsShown(), "Only show this lost the combined aura bars")
+    buffs._msufA3AnimationTrailingBarLane = nil
+    auras.RefreshUnit("player")
+    Check(Uncovered() == debuffs and debuffs:IsShown(), "Only show this did not return to the Debuffs")
+    -- The Auras switch takes the previews away and brings them back.
+    auras.HideUnit("player")
+    Check(not shade:IsShown() and targetBuffs:IsShown() and player:IsShown(), "the screen stayed dark without the aura preview")
+    auras.RefreshUnit("player")
+    Check(Uncovered() == debuffs and not targetBuffs:IsShown(), "the view did not come back with the aura preview")
+    Click(auraPopup._onlyThisBtn)
+    Check(player:IsShown() and buffs:IsShown() and targetBuffs:IsShown() and not shade:IsShown(),
+        "switching Only show this off kept the aura view")
+    EM2.Popups.CloseAll()
+    DispatchVisibility(auraPopup, false)
+    core.ExportPublic("MSUF_EM2_ActiveAuraUnit", nil)
+
+    -- The toolbar's "Size and position" opens the frame while one of its aura groups is selected.
+    EM2.Focus.SetSelection("player", "auras", "buff", { menu = false })
+    assert(EM2.Popups.Open("player"))
+    DispatchVisibility(unitPopup, true)
+    Click(only)
+    Check(player:IsShown() and Uncovered() == player and not buffs:IsShown(), "Only show this shows the Buffs for the Player popup")
+    Click(only)
+    CloseUnit()
+    SelectFrame("player")
+end
 
 if EM2.CastPopup.Open("player") then
     local castPopup = Named("MSUF_EM2_CastPopup")

@@ -466,6 +466,40 @@ local function ApplyGroupChrome(group, spec, chrome)
     end
 end
 
+--- Edit Mode's "Only show this": the one frame that stays uncovered, nil without
+--- the view. Every other lane hides and keeps its layout current for the way back.
+local onlyFrame
+local function ShowGroup(group)
+    group._msufA3Covered = onlyFrame and onlyFrame ~= group or nil
+    if group._msufA3Covered then
+        group:Hide()
+        return
+    end
+    group:Show()
+    if group.Raise then group:Raise() end
+end
+
+local function HideGroup(group)
+    group._msufA3RefreshSignature, group._msufA3Covered, group._msufA3AnimationTrailingBarLane = nil, nil, nil
+    group:Hide()
+end
+
+local function ShowOnly(frame)
+    if onlyFrame == frame then return end
+    onlyFrame = frame
+    if not EM.groups then return end
+    for _, byUnit in pairs(EM.groups) do
+        for _, group in pairs(byUnit) do
+            if group._msufA3Covered or group:IsShown() then ShowGroup(group) end
+        end
+    end
+end
+
+local function GroupsChanged()
+    local controller = MSUF.EditModeController
+    if controller and controller.Movers then controller.Movers.AuraGroupsChanged() end
+end
+
 function EM.HideUnit(unit)
     if IsBossScope(unit) then
         ForEachBossUnit(EM.HideUnit)
@@ -479,11 +513,9 @@ function EM.HideUnit(unit)
     SetRuntimeAuraHidden(unit, false)
     if not byUnit then return end
     for _, group in pairs(byUnit) do
-        if group then
-            group._msufA3RefreshSignature = nil
-            group:Hide()
-        end
+        if group then HideGroup(group) end
     end
+    GroupsChanged()
 end
 
 --- Resolves the frame a unit's preview lanes sit on. Hides the unit's lanes and
@@ -727,10 +759,7 @@ local function RefreshLane(unit, kind, spec, frame, frameSig, chrome, runtimeCon
     local byUnit = EM.groups and EM.groups[unit]
     local group = byUnit and byUnit[kind]
     if not laneShown or cfg.max <= 0 then
-        if group then
-            group._msufA3RefreshSignature = nil
-            group:Hide()
-        end
+        if group then HideGroup(group) end
         return
     end
     group = group or CreateGroup(unit, kind)
@@ -741,8 +770,7 @@ local function RefreshLane(unit, kind, spec, frame, frameSig, chrome, runtimeCon
         group._msufA3PreviewConfig, group._msufA3PreviewMetrics = runtimeConfig, metrics
     end
     if metrics and metrics.enabled == false then
-        group._msufA3RefreshSignature = nil
-        group:Hide()
+        HideGroup(group)
         return
     end
 
@@ -783,7 +811,7 @@ local function RefreshLane(unit, kind, spec, frame, frameSig, chrome, runtimeCon
 
     local bounds = frame.MSUFNormalOutlineBounds
     if group._msufA3RefreshSignature ~= signature or group._msufA3OutlineRevision ~= (bounds and bounds.revision)
-        or not (group.IsShown and group:IsShown()) then
+        or not (group._msufA3Covered or group.IsShown and group:IsShown()) then
         group._msufA3RefreshSignature = signature
         local source = runtimeConfig and runtimeConfig.lanes and runtimeConfig.lanes[kind]
         group._msufA3OutlineLane = MSUF.Client.IsRetail and not lane.auraBar and source or nil
@@ -800,8 +828,7 @@ local function RefreshLane(unit, kind, spec, frame, frameSig, chrome, runtimeCon
     elseif not spec.customIndex and not group._msufA3PreviewAnimated and MSUF.PreviewAnimation.enabled ~= true then
         -- Animation has its own tick; a refresh of unchanged standard lanes
         -- keeps those pixels and their pooled icons instead of restarting them.
-        group:Show()
-        if group.Raise then group:Raise() end
+        ShowGroup(group)
         return
     end
 
@@ -818,8 +845,7 @@ local function RefreshLane(unit, kind, spec, frame, frameSig, chrome, runtimeCon
     group._msufA3AnimationTrailingBarLane = lane.trailingAuraBar
     ApplyPreviewAuraAnimation(group, kind, shownIcons, textCfg)
     if spec.customIndex then ApplyEditModeCustomEffect(group, frame, CustomItem(unit, spec.customIndex, false)) end
-    group:Show()
-    if group.Raise then group:Raise() end
+    ShowGroup(group)
 end
 
 function EM.RefreshUnit(unit)
@@ -850,11 +876,12 @@ function EM.RefreshUnit(unit)
         if trailingBar and kind == "debuff" then
             local byUnit = EM.groups and EM.groups[unit]
             local group = byUnit and byUnit.debuff
-            if group then group:Hide() end
+            if group then HideGroup(group) end
         else
             RefreshLane(unit, kind, spec, frame, frameSig, chrome, runtimeConfig, kind == "buff" and trailingBar or nil)
         end
     end
+    GroupsChanged()
 end
 
 function EM.RefreshAll()
@@ -874,5 +901,6 @@ end
 return {
     ApplyPreviewAuraAnimation = ApplyPreviewAuraAnimation,
     PaintGroupSelection = PaintGroupSelection,
+    ShowOnly = ShowOnly,
 }
 end
