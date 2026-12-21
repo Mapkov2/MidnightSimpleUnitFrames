@@ -369,7 +369,7 @@ assert(not frame._msufPredictionQueued and not frame._msufPredictionDirtyMask
     "disabled prediction left pending shield work")
 assert(#w.h.violations == 0, "protected write in combat")
 print(("combat refresh %s: plain %d protected %d flags %d"):format(flavor, plain, protected, flags))
--- Lua 5.1 before combining the updates: 19800 / 13020 / 99700.
-assert(plain <= 14940, "duplicate plain shield work")
-assert(protected <= 12490, "protected shield budget exceeded")
+-- Lua 5.1, including the queued shield drain: 14320 / 11800 / 94200.
+assert(plain <= 14450, "duplicate plain shield work")
+assert(protected <= 11930, "protected shield budget exceeded")
 assert(flags <= 99000, "unit-only route budget exceeded")

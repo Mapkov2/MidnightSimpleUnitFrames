@@ -139,7 +139,9 @@ UF.FreshUnitState = FreshUnitState
 -- API calls. The dispatch token makes the cache impossible to survive an event
 -- boundary; dependent/inline units deliberately bypass it.
 local function IdentityDispatchState(frame, unit)
-  if not (frame and frame._msufDispatchActive == true and IsUnitToken(unit)) then
+  -- Inline IsUnitToken for the repeated reads in this dispatch. Classify before comparing.
+  if not (frame and frame._msufDispatchActive == true
+    and issecretvalue(unit) ~= true and type(unit) == "string" and unit ~= "") then
     return nil
   end
   local boundUnit = frame.MSUFUnitKey or frame.unit
@@ -283,15 +285,16 @@ local function ReadDeadCached(frame, unit, state)
   -- Group health ticks have no shared dispatch. Neither cache can serve them;
   -- keep their native death read while skipping both empty cache probes.
   -- Explicit snapshots retain their existing priority even outside a dispatch.
-  local dispatchActive = frame and frame._msufDispatchActive == true
-  if dispatchActive then state = state or FreshUnitState(frame, unit) end
-  if state and state.deadKnown == true then
+  local dispatchState
+  if frame and frame._msufDispatchActive == true then
+    state = state or FreshUnitState(frame, unit)
+    if state and state.deadKnown == true then return state.dead == true, true end
+    dispatchState = IdentityDispatchState(frame, unit)
+    if dispatchState and dispatchState.identityDeadRead == true then
+      return dispatchState.dead == true, dispatchState.deadKnown == true
+    end
+  elseif state and state.deadKnown == true then
     return state.dead == true, true
-  end
-
-  local dispatchState = dispatchActive and IdentityDispatchState(frame, unit) or nil
-  if dispatchState and dispatchState.identityDeadRead == true then
-    return dispatchState.dead == true, dispatchState.deadKnown == true
   end
 
   local dead, known

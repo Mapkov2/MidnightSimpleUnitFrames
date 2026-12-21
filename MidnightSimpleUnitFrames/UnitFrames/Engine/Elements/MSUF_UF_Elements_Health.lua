@@ -698,20 +698,20 @@ local UpdateSingle
 if UnitHealthPercent and SCALE_100 then
   -- hot path: kept whole (perf rule)
   UpdateSingle = function(frame, event, unit, group)
+    if not frame then return end
     unit = unit or frame.MSUFUnitKey
-    local rt = frame and frame._msufHealthSample
+    local rt, bar = frame._msufHealthSample, frame.hpBar
     if rt and rt._dispatchHealthPercentReady == true then
       rt._dispatchHealthPercent = nil
       rt._dispatchHealthPercentReady = nil
     end
-    if not (frame and frame.hpBar and unit) then return end
+    if not (bar and unit) then return end
     -- Keep the native percent write and its consumers in one pass. The group
     -- lane below owns its deferred-text contract; this lane must still hand
     -- the very same payload to immediate single-frame text consumers.
     local pct = UnitHealthPercent(unit, true, SCALE_100)
     local pctSecret = issecretvalue(pct) == true
     if not pctSecret and (type(pct) ~= "number" or pct ~= pct or (pct - pct) ~= 0) then pct = 0 end
-    local bar = frame.hpBar
     local healthTick = event == "UNIT_HEALTH"
     local animate = healthTick or event == "MSUF_DEPENDENT_TARGET_POLL"
     if bar._msufMinMax ~= 100 then
@@ -719,10 +719,9 @@ if UnitHealthPercent and SCALE_100 then
       bar._msufMinMax = 100
     end
     if pctSecret or bar._msufHealthPercentValue ~= pct or bar._msufHealthPercentUnit ~= unit then
-      local interp = animate and bar._msufSmoothInterp or nil
-      local quiet = pctSecret and not healthTick and animate and bar._msufQuietSetValue
-      if quiet then
-        quiet(bar, pct)
+      local interp = animate and bar._msufSmoothInterp
+      if not healthTick and animate and pctSecret and bar._msufQuietSetValue then
+        bar._msufQuietSetValue(bar, pct)
         bar._msufInterpolating = bar._msufLiveGlide and true or nil
       elseif interp then
         bar:SetValue(pct, interp)
@@ -740,7 +739,7 @@ if UnitHealthPercent and SCALE_100 then
     if frame._msufHealthBackgroundNeedsValue == true then
       local bgBar = frame.healthBackgroundBar
       if bgBar and pctSecret and REVERSE_TO_100 and bgBar._msufHealthMissingMinMax == 100 then
-        local bgInterp = animate and bar._msufSmoothInterp or nil
+        local bgInterp = animate and bar._msufSmoothInterp
         if bgInterp and bar._msufLossFx and bar._msufChunkedLoss ~= true then bgInterp = bar._msufLiveGlide end
         local missing = UnitHealthPercent(unit, true, REVERSE_TO_100)
         if bgInterp then bgBar:SetValue(missing, bgInterp) else bgBar:SetValue(missing) end
@@ -899,7 +898,7 @@ local function UpdateGroupPercentLean(frame, event, unit)
   if secret
     or bar._msufHealthPercentValue ~= pct
     or bar._msufHealthPercentUnit ~= unit then
-    local interp = healthTick and bar._msufSmoothInterp or nil
+    local interp = healthTick and bar._msufSmoothInterp
     if interp then
       bar:SetValue(pct, interp)
       bar._msufInterpolating = true
@@ -933,7 +932,7 @@ local function UpdateGroupPercentLean(frame, event, unit)
         bgBar._msufHealthMissingMinMax = 100
       end
       if bgSecret or bgBar._msufHealthMissingValue ~= missing or bgBar._msufHealthMissingUnit ~= unit then
-        local bgInterp = healthTick and bar._msufSmoothInterp or nil
+        local bgInterp = healthTick and bar._msufSmoothInterp
         if bgInterp and bar._msufLossFx and bar._msufChunkedLoss ~= true then bgInterp = bar._msufLiveGlide end
         if bgInterp then bgBar:SetValue(missing, bgInterp) else bgBar:SetValue(missing) end
         if bgSecret then

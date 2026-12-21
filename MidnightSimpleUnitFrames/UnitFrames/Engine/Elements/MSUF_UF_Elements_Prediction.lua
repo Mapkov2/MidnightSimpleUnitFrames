@@ -359,14 +359,13 @@ local function ReadIncomingHeals(frame, unit)
   return UnitGetIncomingHeals(unit, PREDICTION_HEALER_UNIT)
 end
 
+-- Bind direct unit reads once. The configurable reader also accepts a frame
+-- for the mixed-layout calculator, which still owns its original signature.
+local function NoAbsorbs() return nil end
+local ReadAbsorb = UnitGetTotalAbsorbs or NoAbsorbs
+local ReadHealAbsorbs = UnitGetTotalHealAbsorbs or NoAbsorbs
 local function ReadDamageAbsorbs(_frame, unit)
-  if not UnitGetTotalAbsorbs then return nil end
-  return UnitGetTotalAbsorbs(unit)
-end
-
-local function ReadHealAbsorbs(unit)
-  if not UnitGetTotalHealAbsorbs then return nil end
-  return UnitGetTotalHealAbsorbs(unit)
+  return ReadAbsorb(unit)
 end
 
 -- Only the mixed legacy layout (absorb follows HP while an incoming-heal bar
@@ -389,7 +388,7 @@ local function ReadMixedFollowAbsorbs(frame, unit)
     end
   end
   if not (calc and UnitGetDetailedHealPrediction) then
-    return ReadDamageAbsorbs(frame, unit)
+    return ReadAbsorb(unit)
   end
   if frame._msufPredictionAllHealers == true then
     UnitGetDetailedHealPrediction(unit, nil, calc)
@@ -398,7 +397,7 @@ local function ReadMixedFollowAbsorbs(frame, unit)
   end
   local getAbsorb = calc.GetDamageAbsorbs or calc.GetTotalDamageAbsorbs
   if getAbsorb then return getAbsorb(calc) end
-  return ReadDamageAbsorbs(frame, unit)
+  return ReadAbsorb(unit)
 end
 
 local function ResolveTexture(key, fallback)
@@ -573,9 +572,10 @@ end
 -- unitPublic: the caller already rejected a secret unit in this call
 -- (UpdateGlowHealthFast), so the token is not probed a second time.
 local function ShowProtectedOverAbsorb(frame, holder, unit, stripeEnabled, unitPublic)
-  if (unitPublic ~= true and issecretvalue(unit) == true) or not UnitGetDetailedHealPrediction then return false end
+  if unitPublic ~= true and issecretvalue(unit) == true then return false end
   local calc = sharedOverAbsorbCalc
   if not calc then
+    if not UnitGetDetailedHealPrediction then return false end
     calc = CreateUnitHealPredictionCalculator and CreateUnitHealPredictionCalculator()
     if not (calc and calc.SetDamageAbsorbClampMode and calc.GetDamageAbsorbs) then return false end
     calc:SetDamageAbsorbClampMode(UnitDamageAbsorbClampMode and UnitDamageAbsorbClampMode.MissingHealth or 0)
@@ -674,10 +674,11 @@ end
 -- hot path: kept whole (perf rule)
 local function UpdateOverAbsorbGlow(frame, cfg, unit, hp, maxHP, absorb, refreshFullHealthAlpha,
   writeAbsorbValue, knownAbsorbSecret, unitPublic)
-  if frame and refreshFullHealthAlpha == true then frame._msufPredictionFullHealthAlphaDirty = true end
-  local overAbsorbEnabled = frame and frame._msufPredictionOverAbsorbOverlay == true
-  local fullHealthStripeEnabled = frame and frame._msufPredictionFullHealthStripe == true
-  if not (frame and (overAbsorbEnabled or fullHealthStripeEnabled)) then
+  if not frame then return end
+  if refreshFullHealthAlpha == true then frame._msufPredictionFullHealthAlphaDirty = true end
+  local overAbsorbEnabled = frame._msufPredictionOverAbsorbOverlay == true
+  local fullHealthStripeEnabled = frame._msufPredictionFullHealthStripe == true
+  if not (overAbsorbEnabled or fullHealthStripeEnabled) then
     HideOverAbsorbGlow(frame)
     return
   end
@@ -1579,7 +1580,7 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
       frame._msufPredictionGlowDeferred = nil
       local glowAbsorb = frame._msufPredictionAbsorb
       if refreshAbsorb == true and frame._msufPredictionMixedFollowClamp == true then
-        glowAbsorb = ReadDamageAbsorbs(frame, unit)
+        glowAbsorb = ReadAbsorb(unit)
       end
       -- SetValue can dispatch another update before the glow reads its input.
       local glowAbsorbSecret = issecretvalue(glowAbsorb) == true
@@ -1849,13 +1850,16 @@ local function CreateAbsorbDataWriter(followAbsorb, withGlow, fullStripe)
       return UpdateFull(frame, event, unit, nil, nil, true)
     end
 
-    local absorb = ReadDamageAbsorbs(frame, unit)
+    local absorb = ReadAbsorb(unit)
     frame._msufPredictionAbsorb = absorb
     local absorbSecret = issecretvalue(absorb) == true
-    frame._msufPredictionAbsorbSecret = absorbSecret and true or nil
-    local absorbPositive = not absorbSecret and type(absorb) == "number" and absorb > 0
-    frame._msufPredictionHealthVisualActive = (absorbPositive
-      or (absorbSecret and (fullStripe or frame._msufPredictionOverAbsorbOverlay == true))) and true or nil
+    if absorbSecret then
+      frame._msufPredictionAbsorbSecret = true
+      frame._msufPredictionHealthVisualActive = (fullStripe or frame._msufPredictionOverAbsorbOverlay == true) and true or nil
+    else
+      frame._msufPredictionAbsorbSecret = nil
+      frame._msufPredictionHealthVisualActive = type(absorb) == "number" and absorb > 0 or nil
+    end
     -- The guard already established CacheReady/Unit/Cfg. Only the glow's
     -- health-tick dedupe becomes stale when its absorb payload changes.
     frame._msufGlowTickBucket, frame._msufGlowTickUnit = nil, nil
@@ -1878,7 +1882,7 @@ local function CreateAbsorbDataWriter(followAbsorb, withGlow, fullStripe)
       -- SetValue can switch layouts. A mixed layout clamps the bar, but
       -- the glow still uses the entire shield, as in ApplyPredictionValues.
       if frame._msufPredictionMixedFollowClamp then
-        absorb = ReadDamageAbsorbs(frame, unit)
+        absorb = ReadAbsorb(unit)
       else
         absorb = frame._msufPredictionAbsorb
       end
