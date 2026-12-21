@@ -411,6 +411,22 @@ function Own.Side(setting, scope, known)
     local entry = not known and Entry(of.pushed) or Valid() and cache[of.pushed]
     if entry then return entry.own[setting.savedKey] == true end
 end
+function Own.DisplayValue(value)
+    if type(value) == "boolean" then return M.Tr(value and "On" or "Off") end
+    if type(value) == "number" then return tostring(value) end
+    if type(value) == "string" and value ~= "" and #value <= 38 and not value:find("[|\\]") then return M.Tr(value) end
+end
+function Own.SlotKind(setting)
+    if not setting.textSlot then return end
+    local field = setting.savedKey and setting.savedKey:match("%.([%a]+FontSize)$")
+    if field == M.TextSlotFontSizeKey("hp", setting.textSlot) then return "hp" end
+    if field == M.TextSlotFontSizeKey("power", setting.textSlot) then return "power" end
+end
+function Own.SlotSize(scope, kind, key)
+    local group = scope:match("^gf_(.+)")
+    if group then return M.EditorSpecs.GroupSlotSize(group, kind, key) end
+    return M.EditorSpecs.UnitSlotSize(scope, kind, key)
+end
 function Own.Holds(scope)
     if M.UnitEditorOverrides.OwnsAny(scope) then return true end
     for _, of in pairs(Valued(scope)) do

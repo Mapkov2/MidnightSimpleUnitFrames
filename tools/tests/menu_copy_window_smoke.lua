@@ -236,6 +236,37 @@ Check(db.player.healthBarTexture == party.barTexture, "Party's texture did not c
 Check(db.player.width == saved.player.width, "Party to Player changed the Player frame size")
 Restore(saved)
 
+-- A setting under a switch the destination has off travels with that switch: the count holds it, and a second copy finds
+-- nothing left. The group's aggro roles are no setting of a unit frame.
+for _, case in ipairs({
+    { "target", "party", { enableAbsorbBar = true, absorbTextMode = 2, absorbBarOpacity = 0.35 }, { enableAbsorbBar = false, absorbTextMode = 1 } },
+    { "target", "party", { tempMaxHealthEnabled = true, tempMaxHealthOpacity = 0.4 }, { tempMaxHealthEnabled = false } },
+    { "party", "target", { enablePowerGradient = true, powerGradientStrength = 0.77, powerGradientDirUp = true }, { enablePowerGradient = false } },
+    { "party", "target", { aggroMode = "TANK" }, {} },
+}) do
+    local src, dst, set, off = unpack(case)
+    local from, to = Conf(db, src), Conf(db, dst)
+    for key, value in pairs(set) do from[key] = value M.GlobalPage.SetBarKeyOwner(from, key, true) end
+    for key, value in pairs(off) do to[key] = value M.GlobalPage.SetBarKeyOwner(to, key, true) end
+    local chips, before, roles = {}, Snapshot(), to.aggroMode
+    for _, chip in ipairs(Plan.CHIPS) do chips[chip.id] = chip.id == "health" end
+    Plan.Begin()
+    local counted, trial = Plan.Trial(src, dst, chips)
+    local planned = DeepCopy(Conf(trial, dst))
+    Plan.Run({ { src, dst } }, chips, "Copy test")
+    for key, value in pairs(set) do
+        if key ~= "aggroMode" then
+            Check(to[key] == value, src .. " to " .. dst .. " left out " .. key .. ": " .. tostring(to[key]))
+            Check(planned[key] == value, src .. " to " .. dst .. ": the count does not hold " .. key)
+        end
+    end
+    Check(dst ~= "target" or to.aggroMode == roles, "the group's aggro roles landed on " .. dst)
+    Plan.Begin()
+    Check(Plan.Trial(src, dst, chips) == 0, src .. " to " .. dst .. ": a second copy still finds changes after " .. counted)
+    Restore(before)
+end
+Restore(saved)
+
 -- Smaller frames keep their own texts: the Health bar (bars) part carries no text switch, content, font size or offset.
 local KEEPS = { unit = { showName = false, showHP = false, showPower = false },
     group = { showPowerText = true, powerFontSize = 17, powerOffsetX = 9, powerTextLeft = "PERCENT" } }
@@ -1363,6 +1394,8 @@ do
     M.CopyWindow.Pick("pet")
     Click(popup.modes.single)
     Click(popup.fields.width)
+    Check(popup.comparison:GetText():find("Player  255 px -> 301 px", 1, true)
+        and popup.comparison:GetText():find("Pet  96 px -> 301 px", 1, true), "missing width previews")
     Click(popup.run)
     local mixed = M.GetHistoryState()
     Check(mixed.undoDetails == "Player · 301 px -> 255 px\nPet · 301 px -> 96 px", "wrong widths on Undo: " .. tostring(mixed.undoDetails))
@@ -1443,6 +1476,11 @@ do
                 if category.key == "player" then
                     picker._checks[i]:SetChecked(true)
                     World.FireScript(picker._checks[i], "OnClick", "LeftButton")
+                end
+            end
+            for i, category in ipairs(ui.styleCopy.categories) do
+                if category.key == "player" then
+                    Check(picker._checks[i].compare:GetText() == "2 -> 7", "inherited thickness misrepresented")
                 end
             end
             World.FireScript(picker._runBtn, "OnClick", "LeftButton")

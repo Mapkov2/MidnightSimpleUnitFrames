@@ -483,6 +483,16 @@ local function SharedValue(g, key)
     local shared = BARS_TABLE_FIELDS[key] and M.GlobalPage.Bars() or g
     return shared[OWN_HEALTH_COLOR[key] or key == "healthBarBackgroundTexture" and "barBackgroundTexture" or key]
 end
+function Overrides.CompareField(scope, kind, field)
+    local conf, g = ScopeConf(scope), M.GlobalPage.G()
+    if not conf then return end
+    if kind == "font" then
+        if OUTLINE_FONT_FIELDS[field] then return ReadOutlineValue(scope, conf), ReadOutlineValue("shared", g) end
+        return conf[field], g[field]
+    end
+    if BarTextureField(field) then field = IsGroupScope(scope) and "barTexture" or "healthBarTexture" end
+    return conf[field], SharedValue(g, field)
+end
 local function OwnsOther(scope, conf, g, kind, field)
     if kind == "font" then
         if OUTLINE_FONT_FIELDS[field] then return ReadOutlineValue(scope, conf) ~= ReadOutlineValue("shared", g) end
@@ -619,7 +629,9 @@ end
 
 -- Whether target (a unit scope or "gf_<group>") has this bar or text setting of another frame; declarations caches the
 -- resolved row per target. A frame that is off still has its settings (the single-setting copy greys it on its own).
-local function TakesSetting(setting, kind, field, target, declarations)
+-- hidden: the controls target never lists. The Copy window passes it and takes every other row the target has, also under a
+-- switch that is off there: the switch travels in the same copy.
+local function TakesSetting(setting, kind, field, target, declarations, hidden)
     if BarTextureField(field) then return true end
     if field == "barBackgroundTexture" then return IsGroupScope(target) end
     if field == "healthBarBackgroundTexture" then return not IsGroupScope(target) end
@@ -636,6 +648,7 @@ local function TakesSetting(setting, kind, field, target, declarations)
             unit = target, scope = target, setting = setting, width = 280 }) or false
         declarations[target] = decl
     end
+    if hidden then return decl and not hidden[setting.control] end
     return decl and M.EditorSpecs.Gate(decl, target, nil, true)
 end
 
@@ -673,13 +686,14 @@ end
 function Overrides.CrossCopy(sourceScope, destScope, kinds, into, declarations, settle)
     local source, moved = ScopeConf(sourceScope), 0
     local dest, font, bar = into or ScopeConf(destScope), false, false
+    local hidden = M.EditorSpecs.HiddenOn(IsGroupScope(destScope) and destScope:sub(4) or destScope)
     for _, item in ipairs(Overrides.CrossFields(sourceScope)) do
         local known = declarations[item.setting]
         if not known then
             known = {}
             declarations[item.setting] = known
         end
-        if kinds[item.kind] and TakesSetting(item.setting, item.kind, item.field, destScope, known) then
+        if kinds[item.kind] and TakesSetting(item.setting, item.kind, item.field, destScope, known, hidden) then
             Transfer(destScope, sourceScope, source, item.kind, item.field, dest)
             moved = moved + 1
             if item.kind == "font" then font = true else bar = true end
@@ -690,6 +704,29 @@ function Overrides.CrossCopy(sourceScope, destScope, kinds, into, declarations, 
     return moved
 end
 
+-- Slot sizes are projected All frames fields. Use their own setters, never change the projection or its default.
+local function CopyValue(state, scope)
+    local kind, field = state.kind, state.field
+    if state.slot then return M.FrameDefaultsOwn.SlotSize(scope, state.slot, field) end
+    if field == "barOutlineThickness" or field == "highlightBorderThickness" then
+        local outline, highlight = BorderValues(scope, ScopeConf(scope))
+        return field == "barOutlineThickness" and outline or highlight
+    end
+    local current, common = Overrides.CompareField(scope, kind, field)
+    if Overrides.FrameValue(scope, kind, field) then return current end
+    return common
+end
+local function CopyInto(state, dst, src)
+    if not state.slot then return Transfer(dst, src, ScopeConf(src), state.kind, state.field) end
+    local value = CopyValue(state, src)
+    if IsGroupScope(dst) then
+        M.GroupPage.Set(dst:sub(4), state.field, value, "font")
+    else
+        local reason = state.slot == "hp" and "MSUF2_HP_SLOT_SIZE" or "MSUF2_POWER_SLOT_SIZE"
+        M.UnitPage.SetNumber(dst, state.field, value, reason, { text = true, fonts = true, preview = true })
+    end
+    M.FrameDefaultsOwn.Wrote(M.FrameDefaultsOwn.Of(state.setting, state.scope).pushed)
+end
 local function CreateStyleCopy(ui)
     local state = { selected = {}, categories = BuildCopyCategories(), declarations = {} }
     local function Takes(target) return TakesSetting(state.setting, state.kind, state.field, target, state.declarations) end
@@ -697,6 +734,10 @@ local function CreateStyleCopy(ui)
     local function Available(target, reverse)
         if target == state.scope then return false, M.Tr(reverse and "Destination" or "Copies from this frame.") end
         if not M.EditorSpecs.FrameOn(target) then return false, M.Tr("Frame is off") end
+        if state.slot then
+            if target == "gf_priority" then return false, M.Tr("Not available on this frame.") end
+            return true
+        end
         if Takes(target) then
             if reverse and Overrides.FrameValue(target, state.kind, state.field) ~= "own" then return false, M.Tr("All frames") end
             return true
@@ -705,7 +746,12 @@ local function CreateStyleCopy(ui)
     end
     state.popup = M.CopyDialog.Fixed({
         selected = state.selected, targets = state.categories, available = Available,
-        setting = function() return state.setting.label end,
+        setting = function()
+            local label = state.setting.localizedLabel and state.setting.label or M.Tr(state.setting.label)
+            if state.slot then return M.Tr(state.slot == "hp" and "Health text" or "Power text") .. " · " .. label end
+            return label
+        end,
+        value = function(scope) return M.FrameDefaultsOwn.DisplayValue(CopyValue(state, scope)) end,
         scope = function() return state.scope end,
         run = function(api, source)
             if M.BlockCombatAction() or not state.allowed() or ScopeConf(state.scope) ~= state.source then
@@ -716,7 +762,7 @@ local function CreateStyleCopy(ui)
                 if not Available(source, true) then return end
                 M.RunWithHistory(M.Format("Copy from %s", M.CopyPlan.Label(source:gsub("^gf_", ""))),
                     "style-copy:" .. state.kind .. ":" .. state.field, function()
-                        Transfer(state.scope, source, ScopeConf(source), state.kind, state.field)
+                        CopyInto(state, state.scope, source)
                     end)
                 api.Hide()
                 ui:RefreshSelection()
@@ -728,7 +774,7 @@ local function CreateStyleCopy(ui)
             end
             if #targets == 0 then return end
             M.RunWithHistory(M.Format("Copy %s to…", M.Tr(state.setting.label)), "style-copy:" .. state.kind .. ":" .. state.field, function()
-                for _, target in ipairs(targets) do Transfer(target, state.scope, state.source, state.kind, state.field) end
+                for _, target in ipairs(targets) do CopyInto(state, target, state.scope) end
             end)
             api.Hide()
             ui:RefreshSelection()
@@ -748,6 +794,7 @@ local function OpenStyleCopy(ui, anchor, setting, scope, kind, field, allowed)
     wipe(state.declarations)
     state.scope, state.source, state.setting = scope, ScopeConf(scope), setting
     state.kind, state.field, state.anchor, state.allowed = kind, field, anchor, allowed
+    state.slot = kind == "slot" and M.FrameDefaultsOwn.SlotKind(setting) or nil
     state.popup.Show(anchor)
 end
 
@@ -809,18 +856,24 @@ function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled, til
     local of = Own.Of(setting, scope)
     if not of or holder:GetHeight() <= 1 then return end
     local kind, field = of.kind, of.field
+    local slot = of.pushed and Own.SlotKind(setting)
+    if slot then kind, field = "slot", of.pushed.id end
     local height = holder:GetHeight()
     local function Available() return Own.Side(setting, scope) == true and enabled() end
-    local function LayoutMore()
+    local function LayoutMore(room)
         local w, x, y = holder:GetWidth(), 0, 0
         for _, button in ipairs({ holder.styleCopy, holder.styleApplyAll }) do
             local label = button._msuf2Label
             -- Regular buttons have 12px insets on each side, tabs have 10.
             local width = math.min(w, M.Theme.MeasureTabWidth(label:GetText(), 0, label) + 4)
-            if x > 0 and x + width > w then x, y = 0, y + ACTION_LINE end
             label:SetWordWrap(false)
             button:SetWidth(width)
             button:ClearAllPoints()
+            if slot and room >= holder.styleDefault:GetWidth() + width + Space.sm then
+                button:SetPoint("RIGHT", holder.styleDefault, "LEFT", -Space.sm, 0)
+                return 0
+            end
+            if x > 0 and x + width > w then x, y = 0, y + ACTION_LINE end
             button:SetPoint("TOPLEFT", holder, "TOPLEFT", x, -(height + Row.pad + y))
             x = x + width + Space.xs
         end
@@ -836,7 +889,7 @@ function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled, til
     end
     local function Build()
         local T = M.Theme
-        local reset = Overrides.AllFramesButton(holder, UseDefaults, (kind or of.pushed) and More, TIPS[kind or of.pushed and "pushed" or "value"])
+        local reset = Overrides.AllFramesButton(holder, UseDefaults, (kind or of.pushed) and More, TIPS[of.kind or of.pushed and "pushed" or "value"])
         reset:SetFrameLevel(holder:GetFrameLevel() + 8)
         local mark = holder:CreateTexture(nil, "OVERLAY")
         mark:SetColorTexture(ORANGE[1], ORANGE[2], ORANGE[3], ORANGE[4])
@@ -848,14 +901,19 @@ function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled, til
         holder.styleDefault, holder.styleCustomMark = reset, mark
         if not kind then return end
         local copy = T.Button(holder, "Copy to…", 80, Heights.buttonCompact, { history = false, noSearch = true })
-        local applyAll = T.Button(holder, "Set in All frames", 120, Heights.buttonCompact, { history = false, noSearch = true })
-        M.AddTooltip(applyAll, "Set in All frames",
-            "Promotes this value to All frames for all frames that follow defaults. Press Undo to revert.", { hook = true })
         M.MarkRuntimeControlComponent(copy, widget)
-        M.MarkRuntimeControlComponent(applyAll, widget)
         copy:SetScript("OnClick", function()
             if Available() and not M.BlockCombatAction() then OpenStyleCopy(ui, copy, setting, scope, kind, field, Available) end
         end)
+        copy:HookScript("OnHide", function()
+            if ui.styleCopy and ui.styleCopy.anchor == copy then ui.styleCopy.popup.Hide() end
+        end)
+        holder.styleCopy = copy
+        if slot then return end
+        local applyAll = T.Button(holder, "Set in All frames", 120, Heights.buttonCompact, { history = false, noSearch = true })
+        M.AddTooltip(applyAll, "Set in All frames",
+            "Promotes this value to All frames for all frames that follow defaults. Press Undo to revert.", { hook = true })
+        M.MarkRuntimeControlComponent(applyAll, widget)
         applyAll:SetScript("OnClick", function()
             if M.BlockCombatAction() or not Available() then return end
             M.RunWithHistory(M.Format("Set %s in All frames", M.Tr(setting.label)), "style-apply-all:" .. scope .. ":" .. field, function()
@@ -866,10 +924,7 @@ function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled, til
             end
             ui:RefreshSelection()
         end)
-        copy:HookScript("OnHide", function()
-            if ui.styleCopy and ui.styleCopy.anchor == copy then ui.styleCopy.popup.Hide() end
-        end)
-        holder.styleCopy, holder.styleApplyAll = copy, applyAll
+        holder.styleApplyAll = applyAll
     end
     -- relayout: the right-click on the All frames button showed or hid its two actions. True when what the row shows changed.
     -- An editor refresh with no saved setting written since (a reopen) keeps the own state the row read (the write stamp of
@@ -895,14 +950,15 @@ function Overrides.StyleActions(holder, widget, ui, setting, scope, enabled, til
         if not holder.styleDefault then return true end
         holder.styleCustomMark:SetShown(own)
         holder.styleDefault:SetShown(show)
-        if show then Overrides.FitAllFramesButton(holder.styleDefault, M.UnitEditorRows.TitleButton(holder, widget, holder.styleDefault)) end
-        local more = show and holder.styleMore and holder.styleCopy ~= nil
+        local room = show and M.UnitEditorRows.TitleButton(holder, widget, holder.styleDefault)
+        if show then Overrides.FitAllFramesButton(holder.styleDefault, room) end
+        local more = show and (slot or holder.styleMore) and holder.styleCopy ~= nil
         if holder.styleCopy then
             holder.styleCopy:SetShown(more)
-            holder.styleApplyAll:SetShown(more)
+            if holder.styleApplyAll then holder.styleApplyAll:SetShown(more) end
         end
         -- A reason link on a line of its own (UnitEditorRows) keeps the room it took.
-        holder:SetHeight(height + (more and LayoutMore() or 0) + (holder.needsLine and holder.needsLine.grown or 0))
+        holder:SetHeight(height + (more and LayoutMore(room) or 0) + (holder.needsLine and holder.needsLine.grown or 0))
         return true
     end
     function holder.NotifyStyleEdit()

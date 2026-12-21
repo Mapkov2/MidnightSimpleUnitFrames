@@ -257,6 +257,44 @@ function D.Bottom(panel, y, selected, total, path, detail, action, enabled)
     panel.detail:SetText(detail)
     W.SetControlEnabled(panel.run, enabled)
 end
+-- Shared single-field summary for frame dimensions and the Suite's bar picker.
+function D.Comparison(panel, y, lines)
+    local text = panel.comparison
+    if not lines or not lines[1] then
+        if text then text:Hide() end
+        return y
+    end
+    if not text then
+        text = Text(panel)
+        text:SetWordWrap(true)
+        panel.comparison = text
+    end
+    Place(text, panel, PAD, y)
+    text:SetWidth(panel:GetWidth() - 2 * PAD)
+    text:SetText(table.concat(lines, "    ·    "))
+    text:Show()
+    return y + math.ceil(text:GetStringHeight()) + GAP
+end
+
+local function PreviewFixed(check, old, new, on)
+    local text = check.compare
+    local value = old or ""
+    if on and new then
+        value = old and old ~= new and old .. " -> " .. new or new
+    end
+    text:SetText(value)
+    local label = check._msuf2Label
+    local wide = math.min(173, LabelWidth(text))
+    local below = value ~= "" and LabelWidth(label) + wide + GAP > 173
+    label:SetWidth(below and 173 or math.max(1, 173 - wide - GAP))
+    text:ClearAllPoints()
+    text:SetPoint("RIGHT", check, "RIGHT", 181, below and -16 or 0)
+    text:SetWidth(math.max(1, wide))
+    local c = on and T.colors.accent or T.colors.muted
+    text:SetTextColor(c[1], c[2], c[3])
+    return below
+end
+
 -- For a row's Copy action the field is fixed. Keep disabled frames visible with their
 -- reason. Only a frame that actually overrides that field can serve as its source.
 function D.Fixed(opts)
@@ -264,7 +302,8 @@ function D.Fixed(opts)
     local api, checks = {}, {}
     local function Refresh()
         local picked, current, other = 0, nil, nil
-        local label = M.Tr(opts.setting())
+        local label = opts.setting()
+        local here, below = opts.value(opts.scope()), false
         for i, item in ipairs(opts.targets) do
             local check = checks[i]
             local valid, why = opts.available(item.key, from)
@@ -272,13 +311,25 @@ function D.Fixed(opts)
             W.SetControlDisabledReason(check, not valid and why or nil)
             local on = valid and (from and item.key == source or not from and opts.selected[item.key])
             check:SetChecked(on == true)
+            local value = valid and opts.value(item.key) or nil
+            local old, new = value, here
+            if from and on then old, new = here, value end
+            if PreviewFixed(check, valid and old or nil, new, on) then below = true end
             if on then picked, other = picked + 1, M.Tr(item.label) end
             if item.key == opts.scope() then current = M.Tr(item.label) end
         end
         current = current or M.CopyPlan.Label(opts.scope())
         D.Top(box, M.Tr("Single setting") .. "  /  " .. current, from, true, picked)
-        local y = D.What(box, 78 + math.ceil(#checks / 2) * 28, false)
-        box.what:SetText(M.Tr("What to copy") .. "    " .. label)
+        local step = below and 42 or 28
+        for i, check in ipairs(checks) do
+            Place(check, box, PAD + (i - 1) % 2 * 217, 74 + math.floor((i - 1) / 2) * step)
+            check:_msuf2UpdateToggleProxyBounds()
+            check._msuf2LabelHit:SetWidth(213)
+        end
+        local y = D.What(box, 78 + math.ceil(#checks / 2) * step, false)
+        local incoming = here
+        if from then incoming = picked > 0 and opts.value(source) or nil end
+        box.what:SetText(M.Tr("What to copy") .. "    " .. label .. (incoming and "  " .. incoming or ""))
         local action = picked == 0 and M.Tr("Copy") or from and M.Format("Copy from %s", other)
             or picked == 1 and M.Format("Copy to %s", other) or M.Format("Copy to %d frames", picked)
         local path = picked > 1 and M.Format("Copy %s to %d frames", current, picked)
@@ -301,6 +352,8 @@ function D.Fixed(opts)
         for i, item in ipairs(opts.targets) do
             local check = W.ToggleAt(box, item.label, PAD + (i - 1) % 2 * 217, -74 - math.floor((i - 1) / 2) * 28, 173)
             check._msuf2SkipHistoryCheckpoint = true
+            check.compare = Text(box)
+            check.compare:SetJustifyH("RIGHT")
             check:SetScript("OnClick", function(self)
                 if from then source = item.key else opts.selected[item.key] = self:GetChecked() == true end
                 Refresh()
@@ -319,7 +372,12 @@ function D.Fixed(opts)
         M.ApplyPopupFramePriority(box)
         if M.frame then box:SetScale(M.frame:GetEffectiveScale() / UIParent:GetEffectiveScale()) end
         box:ClearAllPoints()
-        box:SetPoint("TOPRIGHT", button, "BOTTOMRIGHT", 0, -8)
+        local bottom = button:GetBottom()
+        if bottom and bottom < box:GetHeight() + 8 then
+            box:SetPoint("BOTTOMRIGHT", button, "TOPRIGHT", 0, 8)
+        else
+            box:SetPoint("TOPRIGHT", button, "BOTTOMRIGHT", 0, -8)
+        end
         box:Show()
     end
     return api
@@ -569,8 +627,18 @@ local function Options(y, src, copies, parts)
         popup.note:SetText(M.Tr(field == "width" and "Height and position stay unchanged." or "Width and position stay unchanged."))
         popup.note:Show()
         Place(popup.note, popup, PAD, y + 30)
-        return y + 49, 0, 0, M.Tr(field == "width" and "Frame width" or "Frame height") .. "  " .. M.Format("%s px", Plan.Dimension(src, field))
+        local lines = {}
+        for _, pair in ipairs(copies) do
+            local dst = pair[2]
+            local old, new = Plan.Dimension(dst, field), Plan.ProjectedDimension(src, dst, state.manual)
+            local value = M.Format("%s px", old)
+            if new and new ~= old then value = value .. " -> " .. M.Format("%s px", new) end
+            lines[#lines + 1] = Plan.Label(dst) .. "  " .. value
+        end
+        local label = M.Tr(field == "width" and "Frame width" or "Frame height")
+        return D.Comparison(popup, y + 49, lines), 0, 0, label .. "  " .. M.Format("%s px", Plan.Dimension(src, field))
     end
+    D.Comparison(popup, y)
     popup.note:Hide()
     local states = ChipStates(copies, parts)
     local selected, size = 0, false
@@ -707,20 +775,21 @@ function Window.Tick(chip)
 end
 
 -- PickedCopies has already excluded unchanged destinations. A shared old size fits on
--- the strip. For different old sizes each destination gets its own undo/redo tooltip line.
+-- the strip. For different sizes each destination gets its own undo/redo tooltip line.
 local function CopyHistory(copies, label, field)
     local names, forward, reverse = {}, {}, {}
     local first, mixed, value
-    if field then value = M.Format("%s px", Plan.Dimension(copies[1][1], field)) end
     for i, pair in ipairs(copies) do
         local name = Plan.Label(pair[2])
         names[i] = name
         if field then
             local old = M.Format("%s px", Plan.Dimension(pair[2], field))
-            first = first or old
-            if old ~= first then mixed = true end
-            forward[i] = name .. " · " .. old .. " -> " .. value
-            reverse[i] = name .. " · " .. value .. " -> " .. old
+            -- The destination's own limits can stop short of the source's size.
+            local new = M.Format("%s px", Plan.ProjectedDimension(pair[1], pair[2], state.manual) or Plan.Dimension(pair[1], field))
+            first, value = first or old, value or new
+            if old ~= first or new ~= value then mixed = true end
+            forward[i] = name .. " · " .. old .. " -> " .. new
+            reverse[i] = name .. " · " .. new .. " -> " .. old
         end
     end
     local targets = table.concat(names, ", ")

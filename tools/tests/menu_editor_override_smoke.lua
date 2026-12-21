@@ -257,7 +257,12 @@ do
     local picker = assert(ui.styleCopy.popup.GetPopup())
     World.FireScript(picker.from, "OnClick", "LeftButton")
     for i, category in ipairs(ui.styleCopy.categories) do
-        if category.key == "player" then World.FireScript(picker._checks[i], "OnClick", "LeftButton") end
+        if category.key == "player" then
+            local check = picker._checks[i]
+            assert(check.compare:GetText() == "Skills", "unselected source must show its own texture")
+            World.FireScript(check, "OnClick", "LeftButton")
+            assert(check.compare:GetText() == "Flat -> Skills", "Copy from must put the destination first")
+        end
     end
     World.FireScript(picker._runBtn, "OnClick", "LeftButton")
     assert(db.target.healthBarTexture == "Skills" and db.player.healthBarTexture == "Skills", "Copy from did not take Player's texture")

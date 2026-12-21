@@ -444,12 +444,21 @@ local function Count(src, dst, manual, only, known, keep)
     local migrated = PrepareContainers(family, src, dst, cats, trial, false)
     Engine(family, src, dst, cats, trial, migrated and not sized)
     entry = { changes = {} }
+    if cats.field then
+        local width, _, height = M.FramePicture.Size(dst, trial)
+        entry.dimension = cats.field == "width" and width or height
+    end
     local kept = held
     entry.total, entry.held = Compare(M.EnsureDB(), trial, not sized and not migrated and geometric, entry.changes)
     if migrated and not sized then entry.held = kept end
     session.counts[key] = entry
     if keep then session.trialKey, session.trial = key, trial end
     return entry.total, keep and trial or nil, entry.held, nil, entry
+end
+-- Reuse the counted trial: scaling, rounding and the destination's limits can change the final pixels.
+function Plan.ProjectedDimension(src, dst, manual)
+    local _, _, _, _, entry = Count(src, dst, manual, nil, true)
+    return entry and entry.dimension
 end
 --- How many saved values the copy from src to dst would change. only: that chip alone; known: nil instead of running
 --- the engine when the open window has not counted it yet (fourth: the cost of the run it needs, 1 to 3 plain unit

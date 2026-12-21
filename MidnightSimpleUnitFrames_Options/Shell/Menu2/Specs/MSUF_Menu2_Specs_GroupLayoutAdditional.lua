@@ -228,6 +228,15 @@ end
 -- is the scope the schema resolves (Schema.ResolvePath, group = true), and menu_schema_setter_parity drives one control over every
 -- scope, so the write side of those three rows reads the scope at write time (their reads, and the unfrozen absorb row, use the row's group).
 local function Target(slotKey) return function() return "gf_" .. Page().CurrentScope() .. "." .. slotKey end end
+-- A unit's copy picker can ask for Party before the group editor's late rows have been registered.
+function Specs.GroupSlotSize(group, kind, key)
+    local gp = Page()
+    local value = tonumber(gp.Val(group, key, nil))
+    if value and value > 0 then return value end
+    for _, tab in ipairs(M.GroupBarsParts.TextValueTabs) do
+        if tab[1] == kind then return tonumber(gp.Val(group, tab[6], tab[7])) or tab[7] end
+    end
+end
 -- Each builder returns the Schema row of one slot control and the rule that enables it; the slot is the one the setting names.
 local SLOT_ROWS = {
     mode = function(env, info, slot)
@@ -264,10 +273,7 @@ local SLOT_ROWS = {
         meta.step, meta.roundStep = 1, true
         return { "slider", "slotSize", 10, { "Selected slot size", 6, 48, 1, env.width }, scope = "group", domain = "font", roundStep = true,
             customSetReason = SLOT, meta = meta,
-            get = function()
-                local value = tonumber(gp.Val(group, key, nil))
-                return value and value > 0 and value or tonumber(gp.Val(group, info.sizeKey, info.sizeDefault)) or info.sizeDefault
-            end,
+            get = function() return Specs.GroupSlotSize(group, info.kind, key) end,
             write = { call = gp.Set, group = true, args = { "font" }, resolve = Target(key) } --[[schema setter: H4.GroupBars.11]] },
             function(scope) return info.on(scope) and gp.Val(scope:sub(4), slot.key, slot.default) ~= "NONE" end
     end,
@@ -277,7 +283,7 @@ Specs.Late(function()
     local Kit, Bars = Specs.GroupLayout, M.GroupBarsParts
     for _, tab in ipairs(Bars.TextValueTabs) do
         local info = TEXT[tab[1]]
-        info.kind, info.label, info.sizeKey, info.sizeDefault, info.absorb = tab[1], tab[2], tab[6], tab[7], tab[1] == "hp"
+        info.kind, info.label, info.absorb = tab[1], tab[2], tab[1] == "hp"
         info.slots = Bars.TextSlotSpecs(tab)
     end
     for _, e in ipairs(MASTERS) do Specs.AddRow(FIELD .. e[1]:lower(), function(env) return Master(env, e) end) end

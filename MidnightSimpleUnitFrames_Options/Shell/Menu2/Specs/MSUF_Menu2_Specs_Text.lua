@@ -132,6 +132,11 @@ local function EffectiveSize(unit, key)
     if value ~= nil then return value end
     return tonumber(g and g.fontSize) or 14
 end
+function Specs.UnitSlotSize(unit, kind, sizeKey)
+    local UP = M.UnitPage
+    return MSUF.UF.Shared.ResolveTextSlotFontSize(UP.GetConf(unit), UP.GetGeneral(), sizeKey,
+        EffectiveSize(unit, KINDS[kind].sizeKey))
+end
 Specs.AddRow("unit.text.name.size", function(env)
     local unit, UP = env.unit, M.UnitPage
     return { kind = "slider", reason = TextReason(unit, NAME), enabled = function() return ShowOn(unit, NAME) end,
@@ -271,10 +276,7 @@ for kind, cfg in pairs(KINDS) do
             value = { M.UnitEditorRows.SlotLabel(env.setting.textSlot, cfg.valueLabel), "Value" },
             enabled = function() return On() and Mode() ~= "NONE" end,
             row = { "slider", "slotSize", 10, { "Selected slot size", 6, 48, 1, 260 },
-                get = function()
-                    return MSUF.UF.Shared.ResolveTextSlotFontSize(UP.GetConf(unit), UP.GetGeneral(), sizeKey,
-                        EffectiveSize(unit, cfg.sizeKey))
-                end,
+                get = function() return Specs.UnitSlotSize(unit, kind, sizeKey) end,
                 customSetReason = "Resolves the currently selected record or text slot at input time.",
                 write = { call = UP.SetNumber, args = { cfg.slotSizeReason, TextFlags() }, resolve = function() return unit .. "." .. sizeKey end },
                 --[[schema setter: H4.UnitText.3]]

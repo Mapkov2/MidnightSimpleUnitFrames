@@ -293,6 +293,27 @@ local function SingleChoice(api, opts, width, y)
     popup.value:Show()
     return field
 end
+local function PreviewTargets(api, opts, targets, field, y)
+    local popup, lines = api.GetPopup()
+    if field and opts.singleValue and field.display then
+        lines = {}
+        local function Add(dst)
+            local old = opts.singleValue(dst, api.field)
+            if not old then return end
+            local value = old ~= field.display and old .. " -> " .. field.display or old
+            lines[#lines + 1] = opts.sourceLabel(dst) .. "  " .. value
+        end
+        if api.from then
+            if opts.isTargetAvailable(api.source, api.field) then Add(api.fixed) end
+        else
+            for _, item in ipairs(targets) do
+                local key = item.key
+                if key ~= "all" and item.button:IsShown() and api.target[key] and opts.isTargetAvailable(key, api.field) then Add(key) end
+            end
+        end
+    end
+    return M.CopyDialog.Comparison(popup, y, lines)
+end
 local function CopyFooter(api, opts, y, names, count, total, field)
     local D, popup, Label = M.CopyDialog, api.GetPopup(), opts.sourceLabel
     local multi, name = opts.multiple, names[1]
@@ -376,6 +397,7 @@ local function CompactCopy(anchorButton, opts)
             if popup.picker then W.SetControlShown(popup.picker, false) popup.value:Hide() end
             y = y + math.ceil(#checks / 2) * 28
         end
+        if opts.singleValue then y = PreviewTargets(api, opts, targets, field, y) end
         CopyFooter(api, opts, y, names, count, total, field)
     end
     local function Build()
