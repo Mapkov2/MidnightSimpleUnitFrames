@@ -147,13 +147,23 @@ Settle()
 CheckDetachedPower("class power chain at zoom 0.6", container)
 box._manualZoom = nil
 
--- 2. A frame-relative detached bar still follows the frame.
+-- 2. First free layout preserves the old placement. Only the live bar can seed it.
 player.detachedPowerBarAnchorToClassPower = false
 Settle()
-CheckDetachedPower("frame-relative", owner)
+Check(player.detachedPowerBarOriginX == nil, "preview wrote the free power position")
+UF.Elements.Power.Apply(owner, UF.Config.GetSpec("player"))
+local freeX, freeY = LiveBarCenter(owner)
+local function CheckFree(label)
+    Settle()
+    local bar = box._unitScene:Frame().targetPowerBar
+    CheckPlace(label, bar, freeX, freeY)
+    RootRepaints()
+    CheckPlace(label .. " after repaint", bar, freeX, freeY)
+end
+CheckFree("free power")
 owner.left = owner.left + 250
-Settle()
-CheckDetachedPower("frame-relative, frame moved 250 right", owner)
+UF.Elements.Power.Apply(owner, UF.Config.GetSpec("player"))
+CheckFree("free power, frame moved 250 right")
 
 -- 3. The detached castbar is UIParent-relative: a frame move shifts it against the body by the live distance.
 local castX, castY = LiveCenter(castbar)

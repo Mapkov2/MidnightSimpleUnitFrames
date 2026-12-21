@@ -48,6 +48,106 @@ assert(mirrored:GetAlpha() == 0, "Target Whirlwind leaked after combat")
 assert(container:GetAlpha() == 0, "Whirlwind stayed visible at combat exit")
 print("PASS class resource combat visibility without a power event")
 
+-- A detached bar can bind to Class Resource before its first visible frame.
+do
+    local fixture = Harness.New(root, "Mainline", { beforeBoot = function(harness)
+        MenuWorld.InstallNativeUnitInputs(harness.world)
+        local env = harness.env
+        env.C_SpecializationInfo.GetSpecialization = function() return 2 end
+        env.UnitAffectingCombat = function() return false end
+        env.UnitHasVehicleUI = function() return false end
+        env.GetCursorPosition = function() return 400, 400 end
+        -- Publish the named frame at creation, as the client does, including while hidden.
+        local create = env.CreateFrame
+        env.CreateFrame = function(kind, name, ...)
+            local frame = create(kind, name, ...)
+            if name == "MSUF_ClassPowerContainer" then env[name] = frame end
+            return frame
+        end
+    end })
+    local uf, env = fixture.UF, fixture.env
+    local db = uf.Config.GetDB()
+    local conf, settings = db.player, db.bars
+    settings.showClassPower, settings.classPowerAnchorToCooldown = true, true
+    settings.classPowerWidthMode, settings.detachedPowerBarWidthMode = "cooldown", "cooldown"
+    settings.classPowerCooldownTopAnchor, settings.classPowerOffsetY = true, -7
+    conf.showPower, conf.showPowerBar, conf.powerBarDetached = true, true, true
+    conf.detachedPowerBarWidth, conf.detachedPowerBarHeight = 290, 13
+    conf.detachedPowerBarSyncClassPower, conf.detachedPowerBarAnchorToClassPower = false, true
+    conf.detachedPowerBarOffsetX, conf.detachedPowerBarOffsetY = 0, -1
+    local viewer = env.CreateFrame("Frame", "EssentialCooldownViewer", env.UIParent)
+    viewer:SetSize(304, 35)
+    viewer:Show()
+    env.EssentialCooldownViewer = viewer
+    local frame = env.CreateFrame("Button", nil, env.UIParent)
+    frame:SetSize(200, 40)
+    frame.MSUFUnitKey, frame.unit, frame._msufActivate = "player", "player", function() end
+    uf.frames.player = frame
+    uf.Config.Refresh()
+    uf.AttachFrame(frame, { scope = "unit" })
+    frame.MSUFSpec = uf.Config.GetSpec("player")
+    uf.Elements.Power.Apply(frame, frame.MSUFSpec)
+    local power = frame.targetPowerBar
+    local function Anchor() return select(2, power:GetPoint(1)) end
+    assert(Anchor() == frame, "missing resource should fall back to the unit")
+    local rebuild = fixture.core.Require("MSUF_ClassPower_Refresh", "detached power anchor test")
+    rebuild()
+    local resource = assert(env.MSUF_ClassPowerContainer)
+    assert(resource:IsShown() and select(2, resource:GetPoint(1)) == viewer)
+    assert(Anchor() == resource, "initial Class Resource show left detached power on Player")
+    local strategy = fixture.core.EditModeKinds.unit
+    local drag = assert(strategy:beginDrag(frame, "player", {
+        popupType = "unit", getConf = function() return conf end,
+    }, { bar = frame }))
+    local x = conf.offsetX
+    assert(strategy:applyDrag(drag, drag.startCX + 17, drag.startCY, 1))
+    assert(conf.offsetX == x + 17 and conf.detachedPowerBarOffsetX == 0 and conf.detachedPowerBarOffsetY == -1)
+    assert(Anchor() == resource and select(2, resource:GetPoint(1)) == viewer and power:GetWidth() == 304)
+    assert(strategy:commit(drag, drag.startCX + 17, drag.startCY, 1))
+    assert(Anchor() == resource, "drag commit changed detached power anchor")
+    settings.showClassPower = false
+    rebuild()
+    assert(Anchor() == frame, "disabled resource retained detached power")
+    settings.showClassPower = true
+    rebuild()
+    assert(Anchor() == resource, "same-size resource did not recover its anchor")
+    settings.showClassPower = false
+    rebuild()
+    settings.showClassPower = true
+    local layout = fixture.core.Require("MSUF_ClassPower_RefreshLayout", "detached power anchor test")
+    assert(layout() and resource._msufAnchorOnly and not resource:IsShown())
+    assert(Anchor() == resource, "layout-only hidden resource lost its anchor")
+    rebuild()
+    assert(resource:IsShown() and Anchor() == resource, "hidden to visible changed anchor")
+    conf.detachedPowerBarAnchorToClassPower = false
+    uf.RefreshPowerLayout("player")
+    rebuild()
+    local point, parent, relative, px, py = power:GetPoint(1)
+    assert(parent == env.UIParent and point == "TOP" and relative == "CENTER", "free player power must be screen anchored")
+    local freeDrag = assert(strategy:beginDrag(frame, "player", {
+        popupType = "unit", getConf = function() return conf end,
+    }, { bar = frame }))
+    assert(strategy:applyDrag(freeDrag, freeDrag.startCX + 31, freeDrag.startCY - 12, 1))
+    assert(Anchor() == env.UIParent, "free power followed Player during drag")
+    frame.left, frame.bottom = (frame.left or 0) + 31, (frame.bottom or 0) - 12
+    assert(strategy:commit(freeDrag, freeDrag.startCX + 31, freeDrag.startCY - 12, 1))
+    local function CheckFree(dx, dy)
+        local _, owner, _, x, y = power:GetPoint(1)
+        assert(owner == env.UIParent and x == px + dx and y == py + dy, "free power drifted on reapply")
+    end
+    CheckFree(0, 0)
+    conf.detachedPowerBarOffsetX, conf.detachedPowerBarOffsetY = 8, -4
+    uf.RefreshPowerLayout("player")
+    CheckFree(8, -3)
+    conf.detachedPowerBarAnchorToClassPower = true
+    uf.RefreshPowerLayout("player")
+    assert(Anchor() == resource, "free power failed to relink")
+    conf.detachedPowerBarAnchorToClassPower = false
+    uf.RefreshPowerLayout("player")
+    CheckFree(8, -3)
+end
+print("PASS detached power anchor across resource availability and player drag")
+
 -- Retail combo points must repaint on the native power event used by Blizzard's bar.
 local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
 Secrets.Install()

@@ -524,7 +524,12 @@ function Stage.MeasureLayerFootprint(st)
         local dW, dx, dy, detachedH = box._runtimeDetachedPowerW, box._runtimeDetachedPowerX, box._runtimeDetachedPowerY, st.detachedH
         local dLeft = box._runtimeDetachedPowerAnchorMode == "LEGACY_TOPLEFT" and dx or ((w - dW) * 0.5 + dx)
         local dBottom = -detachedH + dy
-        if box._runtimeDetachedPowerAnchorClass and st.classPowerOn then
+        local bar = box.mock.detachedPower
+        if bar and bar._msufScenePowerX then
+            local halfWidth = box._runtimeDetachedPowerAnchorMode == "LEGACY_TOPLEFT" and 0 or dW * 0.5
+            dLeft = w * 0.5 + bar._msufScenePowerX + dx - halfWidth
+            dBottom = h * 0.5 + bar._msufScenePowerY + dy - detachedH
+        elseif box._runtimeDetachedPowerAnchorClass and st.classPowerOn then
             local cx, cy, cpW = ClassPowerContainerRect(st)
             dLeft = cx + (cpW - dW) * 0.5 + dx
             dBottom = cy - detachedH + dy

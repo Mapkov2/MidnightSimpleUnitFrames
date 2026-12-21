@@ -130,6 +130,13 @@ local function RunControls()
     Check(widthWidget:IsEnabled() and not link:IsVisible(), "external return to Manual left width disabled")
 end
 local function RunRuntime()
+    local profile = M.DeepCopy(env.MSUF_DB)
+    local look = M.DeepCopy(profile)
+    profile.player.detachedPowerBarOriginX, profile.player.detachedPowerBarOriginY = 25, -72
+    look.player.detachedPowerBarOriginX, look.player.detachedPowerBarOriginY = 170, 210
+    M.Looks.Merge(profile, look, false)
+    Check(profile.player.detachedPowerBarOriginX == 25 and profile.player.detachedPowerBarOriginY == -72,
+        "applying a look moved free Player power")
     local frame = env.CreateFrame("Button", nil, env.UIParent)
     frame:SetSize(40, 200)
     frame.MSUFUnitKey, frame.unit = "player", "player"

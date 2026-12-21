@@ -693,6 +693,42 @@ local function SetPowerFrameLevel(bar, level)
   bar._msufPowerFrameLevel = level
 end
 
+-- Preserve the old offset controls. Once a free Player bar has a real
+-- position, its origin is a point in UIParent units, independent of Player.
+-- Only the live frame seeds the profile. The editor projects that same point
+-- into its private scene, including on deferred scene repaints.
+local function FreePlayerPowerPoint(frame, power, point, sample)
+  local player = UF.frames.player
+  if not player or (sample and not frame._msufSceneClassPowerAnchor) or (not sample and frame ~= player) then return end
+  local scale, uiScale = player:GetEffectiveScale(), UIParent:GetEffectiveScale()
+  if issecretvalue(scale) or issecretvalue(uiScale) or not scale or not uiScale or scale <= 0 or uiScale <= 0 then return end
+  local ratio = scale / uiScale
+  local ox, oy = power.detachedOriginX, power.detachedOriginY
+  if sample or not (ox and oy) then
+    local cx, cy = player:GetCenter()
+    local ux, uy = UIParent:GetCenter()
+    if issecretvalue(cx) or issecretvalue(cy) or issecretvalue(ux) or issecretvalue(uy)
+      or not (cx and cy and ux and uy) then return end
+    local dx, dy = cx * ratio - ux, cy * ratio - uy
+    if sample then
+      if ox and oy then return (ox - dx) / ratio, (oy - dy) / ratio end
+      return
+    end
+    local height = player:GetHeight()
+    if issecretvalue(height) or not height or height <= 0 then return end
+    ox, oy = dx, dy - height * ratio * 0.5
+    if point == "TOPLEFT" then
+      local width = player:GetWidth()
+      if issecretvalue(width) or not width or width <= 0 then return end
+      ox = ox - width * ratio * 0.5
+    end
+    local conf = UF.Config.GetUnitDB("player")
+    conf.detachedPowerBarOriginX, conf.detachedPowerBarOriginY = ox, oy
+    power.detachedOriginX, power.detachedOriginY = ox, oy
+  end
+  return ox / ratio, oy / ratio
+end
+
 local function LayoutDetached(frame, bar, power, defaultHeight, sample)
   local shape = NormalizeShape(power.shape)
   local size = shape == "ORB"
@@ -706,10 +742,15 @@ local function LayoutDetached(frame, bar, power, defaultHeight, sample)
   bar:ClearAllPoints()
   bar:SetSize(math_max(1, width), math_max(1, height))
   bar._msufDetachedWidth = width
-  if anchor then
-    bar:SetPoint(point, anchor, relativePoint, x, y)
+  local originX, originY
+  if power.detachedScreen then
+    originX, originY = FreePlayerPowerPoint(frame, power, point, sample)
+  end
+  if sample then bar._msufScenePowerX, bar._msufScenePowerY = originX, originY end
+  if originX then
+    bar:SetPoint(point, sample and frame or UIParent, "CENTER", originX + x, originY + y)
   else
-    bar:SetPoint(point, frame, relativePoint, x, y)
+    bar:SetPoint(point, anchor or frame, relativePoint, x, y)
   end
   if bar.SetFrameLevel and frame.GetFrameLevel then
     local layer = math_min(30, RoundNonNegative(power.detachedLevel, 6))
@@ -718,6 +759,7 @@ local function LayoutDetached(frame, bar, power, defaultHeight, sample)
       or ((frame:GetFrameLevel() or 1) + layer)
     SetPowerFrameLevel(bar, level)
   end
+  bar._msufDetachedClassAnchor = anchor
   bar._msufDetached = true
 end
 
@@ -1006,6 +1048,7 @@ function Power.Apply(frame, spec, sample)
   if detached then
     LayoutDetached(frame, bar, power, h, sample)
   else
+    bar._msufDetachedClassAnchor = nil
     bar._msufDetached = nil
     bar._msufDetachedWidth = nil
     local inlineLevel = frame.GetFrameLevel and ((frame:GetFrameLevel() or 1) + 1) or nil

@@ -1635,6 +1635,9 @@ local function CompileUnitPower(out, unit, key, conf, general, bars, health, glo
   power.textOnDetached = conf.detachedPowerBarTextOnBar == true
   power.detachedSyncClass = key == "player" and conf.detachedPowerBarSyncClassPower ~= false
   power.detachedAnchorClass = key == "player" and conf.detachedPowerBarAnchorToClassPower == true
+  power.detachedScreen = key == "player" and power.detached and not power.detachedAnchorClass
+  power.detachedOriginX = power.detachedScreen and Number(conf.detachedPowerBarOriginX, nil) or nil
+  power.detachedOriginY = power.detachedScreen and Number(conf.detachedPowerBarOriginY, nil) or nil
   power.detachedClassWidth = ClassPowerFallbackWidth(out, bars)
   power.detachedClassWidthFrameName = CooldownWidthFrameName(bars.classPowerWidthMode)
   power.detachedWidthFrameName = CooldownWidthFrameName(bars.detachedPowerBarWidthMode)

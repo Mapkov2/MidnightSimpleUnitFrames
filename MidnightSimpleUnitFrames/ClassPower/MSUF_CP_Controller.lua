@@ -848,20 +848,18 @@ local function GetPlayerFrame()
     return CoreUnitFrame("player") or nil
 end
 
---- "Sync width to Class Resource" matches the live container or the hidden
---- anchor maintained for an attached detached Power bar. Nothing else observes
---- that transition - the cooldown-width observers watch Blizzard viewers - so
---- notify the Power element from the show/hide path itself. Width-only: no config
---- compile and no element routing.
---- Lives on CP: Options and the Power element reach it there.
-function CP.RefreshSyncedPowerWidth(playerFrame)
+--- The first layout runs before SetShown. Compare the anchor Power actually
+--- used with the one now available, even if width sync is off or the new
+--- resource has exactly the same dimensions. The unit pipeline defers in combat.
+function CP.RefreshDetachedPower(playerFrame, anchor)
     playerFrame = playerFrame or GetPlayerFrame()
     local spec = playerFrame and playerFrame.MSUFSpec
     local power = spec and spec.power
-    if not (power and power.detachedSyncClass == true) then return false end
-    --- Geometry stays out of lockdown like every other layout path here; the
-    --- element refresh queues itself until combat ends.
-    if InCombatLockdown and InCombatLockdown() then
+    if not (power and power.enabled == true and power.detached == true) then return false end
+    local bar = playerFrame.targetPowerBar
+    local reanchor = power.detachedAnchorClass == true and bar and bar._msufDetachedClassAnchor ~= anchor
+    if not reanchor and power.detachedSyncClass ~= true then return false end
+    if reanchor or (InCombatLockdown and InCombatLockdown()) then
         return MSUF.Require("MSUF_ApplyPowerBarEmbedLayout_ForUnitKey", FILE)("player") and true or false
     end
     local elements = MSUF and MSUF.UF and MSUF.UF.Elements
@@ -869,6 +867,13 @@ function CP.RefreshSyncedPowerWidth(playerFrame)
     local refresh = element and element.RefreshDetachedSyncedWidth
     if type(refresh) ~= "function" then return false end
     return refresh(playerFrame, power) and true or false
+end
+
+--- Layout-only refreshes and Edit Mode can also create the first hidden anchor.
+function CP.EnsureHiddenAnchor(playerFrame, height, forEditMode)
+    if not CPSurface.EnsureHiddenAnchorGeometry(playerFrame, height, forEditMode) then return false end
+    CP.RefreshDetachedPower(playerFrame, CP.container)
+    return true
 end
 
 --- WoW Forever Druid form arrangement (Game/Forever/ClassPower.lua). Every
@@ -1176,9 +1181,7 @@ function Refresh.ShowClassPower(playerFrame, b, cpHeight, powerType, renderMode,
         --- geometry and visibility belong to the Power element.
         CP.SetEbonSensorActive(true)
     end
-    --- The container is measurable only now, so a synced detached Power bar
-    --- can finally match it.
-    CP.RefreshSyncedPowerWidth(playerFrame)
+    CP.RefreshDetachedPower(playerFrame, b.showClassPower ~= false and CP.container or nil)
     --- Belt-and-suspenders: ensure outline survives parent Hide/Show cycle
     if CP._outline then
         local outlineBars = _cpDB.bars or {}
@@ -1208,7 +1211,7 @@ function Refresh.HideClassPower(playerFrame, cpHeight)
     end
     if (CP.essenceOUAAny or CP.essenceNativeAny) and CP_StopEssenceOnUpdates then CP_StopEssenceOnUpdates() end
     CP_StopCentralTick()
-    local maintainedAnchor = CPSurface.EnsureHiddenAnchorGeometry(
+    local maintainedAnchor = CP.EnsureHiddenAnchor(
         playerFrame, cpHeight, CP_CanEditInactiveClassResource())
     if CP.container then
         if not maintainedAnchor then
@@ -1218,9 +1221,7 @@ function Refresh.HideClassPower(playerFrame, cpHeight)
     end
     CP.visible = false
     if CP.nativeAuras then CP.nativeAuras.Disable() end
-    --- Re-resolve against the maintained hidden anchor when present;
-    --- otherwise return the detached Power bar to its configured width.
-    CP.RefreshSyncedPowerWidth(playerFrame)
+    if not maintainedAnchor then CP.RefreshDetachedPower(playerFrame, nil) end
     CP.powerType = nil
     CP.powerToken = nil
     CP.renderMode = CPK.MODE.NONE
@@ -1896,7 +1897,7 @@ CP.RefreshLayoutCurrent = function(refreshScale)
     local b = _cpDB.bars or {}
     local cpHeight = CPConfig.ResolveClassPowerHeight(b)
     if not CP.visible then
-        return CPSurface.EnsureHiddenAnchorGeometry(
+        return CP.EnsureHiddenAnchor(
             playerFrame, cpHeight, CP_CanEditInactiveClassResource())
     end
     if not CP_Layout then return false end
@@ -1940,7 +1941,7 @@ ExportPublic("MSUF_ClassPower_EnsureEditModeAnchor", function()
     if b.showClassPower == false then return false end
     local playerFrame = GetPlayerFrame()
     if not playerFrame then return false end
-    return CPSurface.EnsureHiddenAnchorGeometry(
+    return CP.EnsureHiddenAnchor(
         playerFrame, CPConfig.ResolveClassPowerHeight(b), true)
 end)
 
@@ -2148,7 +2149,11 @@ function CP.DisableNow()
     CP.SetEbonSensorActive(false)
     if CP.nativeAuras then CP.nativeAuras.Disable() end
     if CP.resourceExtras then CP.resourceExtras.Disable() end
-    if CP.container then CP.container:Hide() end
+    if CP.container then
+        CP.container._msufAnchorOnly = nil
+        CP.container:Hide()
+        CP.RefreshDetachedPower(nil, nil)
+    end
     if AM.container then AM.container:Hide() end
     --- The second Player HP bar lives in PHP.frame plus a sibling outline host.
     CP.PlayerHPHide()

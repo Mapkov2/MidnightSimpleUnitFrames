@@ -30,6 +30,7 @@ local QUICK_KEYS = {
         .. "classPowerOffsetX classPowerOffsetY classPowerOutline detachedPowerBarWidthMode smoothPowerBar chunkedPowerBar realtimePowerText "
         .. "classPowerSmoothFill altManaSmoothFill"),
     player = M.WordList("showPowerBar powerBarDetached detachedPowerBarShape detachedPowerOrbSize detachedPowerBarWidth detachedPowerBarHeight "
+        .. "detachedPowerBarOriginX detachedPowerBarOriginY "
         .. "detachedPowerBarOffsetX detachedPowerBarOffsetY detachedPowerBarAnchorMode detachedPowerBarFrameLevelOffset detachedPowerBarTextOnBar "
         .. "detachedPowerBarSyncClassPower detachedPowerBarAnchorToClassPower powerSmoothFill powerChunkedFill"),
 }
@@ -182,6 +183,8 @@ local function QuickApplyPhase2NoCP(offsets)
     player.detachedPowerBarSyncClassPower = offsets.anchorDPBtoCP and true or false
     player.detachedPowerBarAnchorToClassPower = offsets.anchorDPBtoCP and true or false
     player.detachedPowerBarAnchorMode = "CENTER"
+    -- The fresh offsets were measured from the current Player bottom.
+    player.detachedPowerBarOriginX, player.detachedPowerBarOriginY = nil, nil
     player.detachedPowerBarOffsetX = offsets.dpbOffsetX
     player.detachedPowerBarOffsetY = offsets.dpbOffsetY
 end

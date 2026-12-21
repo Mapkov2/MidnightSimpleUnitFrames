@@ -511,13 +511,13 @@ builders.LAYOUT = function(E)
         CP._msufNoTenths = shapeMode or (powerType or CP.powerType) == "SOUL_FRAGMENTS"
         ApplyRoundedSurface()
 
-        --- Detached player power can anchor to ClassPower. If ClassPower's
-        --- anchor dimensions changed, ask the power-bar embed layout to refresh
-        --- outside combat or mark it dirty for the post-combat pass.
+        --- SetPoint already follows the resource as it resizes. Only width
+        --- sync depends on dimensions. The controller handles anchor changes
+        --- after it publishes the visible or maintained hidden container.
         local needPBRefresh = false
         local pf = CoreUnitFrame("player")
         local powerSpec = pf and pf.MSUFSpec and pf.MSUFSpec.power
-        if powerSpec and powerSpec.detached == true and (powerSpec.detachedSyncClass == true or powerSpec.detachedAnchorClass == true) then
+        if powerSpec and powerSpec.detached == true and powerSpec.detachedSyncClass == true then
             local anchorW = userW
             local anchorH = math_floor(h + 0.5)
             if CP._lastDetachedPowerAnchorW ~= anchorW or CP._lastDetachedPowerAnchorH ~= anchorH then

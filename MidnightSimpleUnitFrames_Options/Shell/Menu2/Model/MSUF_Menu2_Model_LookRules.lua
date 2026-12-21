@@ -43,6 +43,7 @@ keep ^_ %._ ^enabled$ ^useBlizzardFrame$ ^loadCond
 keep ^point$ ^relativePoint$ ^offsetX$ ^offsetY$ ^anchor ^screenPosition ^cooldownAnchor ^width$ ^height$ ^spacing$
 keep ^bossLayout ^invertBossOrder$ ^castbar%.
 keep ^powerBarDetached$ ^detachedPowerBarWidth$ ^detachedPowerBarHeight$ ^detachedPowerBarOffsetX$ ^detachedPowerBarOffsetY$
+keep ^detachedPowerBarOrigin[XY]$
 keep ^detachedPowerBarAnchorMode$ ^detachedPowerBarAnchorToClassPower$ ^detachedPowerBarSyncClassPower$ ^detachedPowerOrbSize$
 keep ^detachedPowerBarFrameLevelOffset$ ^portraitClickable$ ^stateIconsTestMode$ ^statusIconsTestMode$
 keep ^petXPBarAnchor$ ^petXPBarOffset[XY]$ ^petXPBarWidth$ ^petXPBarSize$ ^petXPBarLayer$ ^showPowerBar$ ^showPower$
