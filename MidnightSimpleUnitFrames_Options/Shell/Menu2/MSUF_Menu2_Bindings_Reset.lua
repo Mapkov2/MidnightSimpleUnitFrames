@@ -26,37 +26,6 @@ local UNIT_PAGE_RESETS = { uf_player = { unit = "player", label = "Player" }, uf
     uf_targettarget = { unit = "targettarget", label = "Target of Target" }, uf_focustarget = { unit = "focustarget", label = "Focus Target" },
     uf_focus = { unit = "focus", label = "Focus" }, uf_boss = { unit = "boss", label = "Boss Frames" }, uf_arena = { unit = "arena", label = "Arena Frames" },
     uf_pet = { unit = "pet", label = "Pet" }, uf_pettarget = { unit = "pettarget", label = "Pet Target" } }
-local CASTBAR_SUFFIX_KEYS = WL [[
-    TimeFormat FrameLevelOffset GlowMode IconPosition IconSize IconOffsetX IconOffsetY IconSpacing IconBorderThickness IconBorderStyle IconShape
-    IconFrameLevelOffset SpellNamePosition SpellNameFontSize TextOffsetX TextOffsetY SpellNameMaxWidth SpellNameTruncate TimePosition TimeFontSize
-    TimeOffsetX TimeOffsetY SpellNameColorR SpellNameColorG SpellNameColorB TimeColorR TimeColorG TimeColorB
-]]
-local CASTBAR_TARGET_NAME_SUFFIX_KEYS = WL [[
-    TargetNamePosition TargetNameFontSize TargetNameAlign TargetNameOffsetX TargetNameOffsetY TargetNameColorR TargetNameColorG TargetNameColorB
-]]
-local function BuildUnitCastbarResetKeys(spec)
-    local keys = { spec.enable, spec.backend .. "Backend", spec.backend .. "BackendBeforeHide", spec.time, spec.icon, spec.name }
-    if spec.targetName then
-        keys[#keys + 1] = spec.targetName
-        for i = 1, #CASTBAR_TARGET_NAME_SUFFIX_KEYS do keys[#keys + 1] = spec.base .. CASTBAR_TARGET_NAME_SUFFIX_KEYS[i] end
-    end
-    for i = 1, #CASTBAR_SUFFIX_KEYS do keys[#keys + 1] = spec.base .. CASTBAR_SUFFIX_KEYS[i] end
-    return keys
-end
-local UNIT_CASTBAR_GENERAL_KEYS = {
-    player = BuildUnitCastbarResetKeys({ base = "castbarPlayer", backend = "castbarPlayer", enable = "enablePlayerCastbar", time = "showPlayerCastTime",
-        icon = "castbarPlayerShowIcon", name = "castbarPlayerShowSpellName" }),
-    target = BuildUnitCastbarResetKeys({ base = "castbarTarget", backend = "castbarTarget", enable = "enableTargetCastbar", time = "showTargetCastTime",
-        icon = "castbarTargetShowIcon", name = "castbarTargetShowSpellName", targetName = "castbarTargetShowTargetName" }),
-    focus = BuildUnitCastbarResetKeys({ base = "castbarFocus", backend = "castbarFocus", enable = "enableFocusCastbar", time = "showFocusCastTime",
-        icon = "castbarFocusShowIcon", name = "castbarFocusShowSpellName", targetName = "castbarFocusShowTargetName" }),
-    boss = BuildUnitCastbarResetKeys({ base = "bossCast", backend = "bossCastbar", enable = "enableBossCastbar", time = "showBossCastTime",
-        icon = "showBossCastIcon", name = "showBossCastName", targetName = "showBossCastTargetName" }),
-    arena = BuildUnitCastbarResetKeys({ base = "arenaCast", backend = "arenaCastbar", enable = "enableArenaCastbar", time = "showArenaCastTime",
-        icon = "showArenaCastIcon", name = "showArenaCastName", targetName = "showArenaCastTargetName" }),
-}
--- The timer bars (one saved table for all five) are set on Player > Castbar, so Player's reset takes them.
-table.insert(UNIT_CASTBAR_GENERAL_KEYS.player, "castbarTimers")
 local function ResetInfo(label, kind, summary)
     return { label = label, kind = kind, summary = summary }
 end
@@ -92,8 +61,11 @@ for pageKey, info in pairs(UNIT_PAGE_RESETS) do
         kind = "unit",
         unit = info.unit,
         summaryFormat = "%s unit-frame settings, including layout, text, portrait, power, status icons, transparency, load conditions and this " ..
-            "unit's castbar toggles",
+            "unit's castbar, but not auras or class resources",
     }
+end
+local function StartsWith(value, prefix)
+    return type(value) == "string" and type(prefix) == "string" and value:sub(1, #prefix) == prefix
 end
 -- General-root bars keys beyond BARS_SCOPE_KEYS: the Bars page resets the general
 -- root through the union of both sets.
@@ -112,6 +84,7 @@ local BARS_SCOPE_KEYS = KSW [[
     healthGlossEnabled healthGlossStrength powerGlossEnabled powerGlossStrength
     healthBarColorR healthBarColorG healthBarColorB
     healthBarBackgroundTexture powerBarTexture powerBarBgTexture powerFillDirection verticalFillBars reverseFillBars reverseFill healthTenths powerTenths
+    powerGradientDirection powerGradientDirRight powerGradientDirLeft powerGradientDirUp powerGradientDirDown
     hlOverride barStyle healthBarTexture hpPowerTextOverride barTextureOverride barTexture barBackgroundTexture barBgTexture
     enableAbsorbBar absorbTextMode absorbAnchorMode
     absorbBarHeight absorbBarOffsetY healAbsorbEnabled healAbsorbAnchorMode healAbsorbBarHeight healAbsorbBarOffsetY
@@ -173,6 +146,19 @@ local CASTBAR_GENERAL_KEYS = KSW [[
     kickReadyStyle kickReadySize kickReadyAutoSize kickReadyAnchor kickReadyOffsetX kickReadyOffsetY kickReadyTimeMarker kickReadyTimeSegment
     showGCDBar showGCDBarTime showGCDBarSpell gcdBarDetached gcdBarIdle gcdBarCombatOnly gcdBarWidth gcdBarHeight gcdBarX gcdBarY gcdBarOpacity
 ]]
+-- The frame a castbar key of the general table belongs to: the selected-frame export's rule, plus the timer bars and the
+-- GCD bar (both on Player > Castbar) and the focus interrupt icon (Focus > Castbar).
+local UNIT_CASTBAR_OWNER = { castbarTimers = "player" }
+for key in pairs(CASTBAR_GENERAL_KEYS) do
+    if key:find("GCDBar", 1, true) or StartsWith(key, "gcdBar") then UNIT_CASTBAR_OWNER[key] = "player"
+    elseif key:find("ocusKick", 1, true) then UNIT_CASTBAR_OWNER[key] = "focus" end
+end
+-- Edit Mode's own preview switches, not settings of the frame.
+local CASTBAR_VIEW_KEYS = KSW "castbarPlayerPreviewEnabled bossCastbarTestMode arenaCastbarTestMode"
+local function CastbarOwner(key)
+    if CASTBAR_VIEW_KEYS[key] then return nil end
+    return UNIT_CASTBAR_OWNER[key] or MSUF.ProfileFields.UnitOwner(key)
+end
 local MODULES_GENERAL_KEYS = KS("styleEnabled")
 local COLOR_GENERAL_KEYS = KSW [[gcdBarColorEnabled gcdBarColor focusCastbarOverrideEnabled playerCastbarOverrideEnabled playerCastbarOverrideMode
     npcClassColorBar npcTypeTarget npcTypeFocus npcTypeBoss npcTypeToT]]
@@ -190,9 +176,6 @@ local GROUP_COLOR_KEYS = KSW [[
     hlFocusColorR hlFocusColorG hlFocusColorB groupBorderR groupBorderG groupBorderB groupBorderA
     ciAggroColorR ciAggroColorG ciAggroColorB healerManaTextR healerManaTextG healerManaTextB
 ]]
-local function StartsWith(value, prefix)
-    return type(value) == "string" and type(prefix) == "string" and value:sub(1, #prefix) == prefix
-end
 local function ResetTableToDefaults(dst, src)
     if type(dst) ~= "table" then return end
     for key in pairs(dst) do
@@ -308,15 +291,7 @@ end
 local function ResetUnitPage(db, defaults, unit)
     ReplaceRootTable(db, defaults, unit)
     RetireLegacyUnitAliases(db)
-    local castbarKeys = UNIT_CASTBAR_GENERAL_KEYS[unit]
-    if castbarKeys then
-        db.general = db.general or {}
-        local src = type(defaults) == "table" and defaults.general or nil
-        for i = 1, #castbarKeys do
-            local key = castbarKeys[i]
-            db.general[key] = type(src) == "table" and DeepCopy(src[key]) or nil
-        end
-    end
+    ResetRootFiltered(db, defaults, "general", function(key) return CastbarOwner(key) == unit end)
 end
 local function ResetGroupFrames(db, defaults)
     local gf = MSUF and MSUF.GF
@@ -454,10 +429,10 @@ end
 local function ResetFrameDefaultsPage(db, defaults)
     local owned = M.FrameDefaults.Reset(db)
     ResetRootFiltered(db, defaults, "general", function(key)
-        -- The timer bars are Player's (Player > Castbar): its reset takes them.
-        if owned and owned(key) or key == "castbarTimers" then return false end
+        -- A frame's own castbar stays with the frame: its reset takes it. All frames shows only Target's fill direction.
+        if owned and owned(key) or key ~= "castbarOpositeDirectionTarget" and CastbarOwner(key) then return false end
         return BARS_GENERAL_KEYS[key] == true or BARS_SCOPE_KEYS[key] == true
-            or FONT_GENERAL_KEYS[key] == true
+            or FONT_GENERAL_KEYS[key] == true or key == "statusIconsUseMidnightStyle"
             or CASTBAR_GENERAL_KEYS[key] == true or (IsCastbarKey(key) and not IsColorKey(key))
     end)
     ResetRootFiltered(db, defaults, "bars", function(key) return BARS_TABLE_KEYS[key] == true end)
@@ -465,6 +440,7 @@ local function ResetFrameDefaultsPage(db, defaults)
     for _, kind in ipairs({ "buff", "debuff", "playerDefensives", "targetDots", "externals" }) do
         ResetAuraAppearancePage(db, defaults, { appearanceKind = kind })
     end
+    db.auras3.shared.animateNewIcons = MSUF.Defaults.Get("auras3", "shared").animateNewIcons == true
     if MSUF.Client.IsRetail then db.auras3.shared.roundUpDurationText = nil end
     RetireLegacyUnitAliases(db)
 end
@@ -620,6 +596,9 @@ local function ApplyAfterPageReset(pageKey, info)
             ApplyScopedFeatureRuntime("classpower", reason)
             -- The timer bars only listen for config changes while one is on.
             MSUF.TimerBars.Apply()
+            MSUF.Require("MSUF_GCDBar_RefreshLayout", FILE)()
+        elseif info.unit == "focus" then
+            M.GlobalPage.FocusKickToggled(M.EnsureDB().general.enableFocusKickIcon == true)
         end
         if M.RequestUnitDomains then
             M.RequestUnitDomains(info.unit, reason, {
@@ -794,6 +773,84 @@ function M.ResetPageToDefaults(pageKey)
         return ResetPageImpl(pageKey)
     end)
 end
+-- An editor confirmation belongs to the page, frame and profile that opened it.
+-- Even a delayed accept from a dismissed dialog cannot act on a later visit.
+local pendingReset
+function M.CancelEditorReset()
+    local pending = pendingReset
+    if not pending then return end
+    pendingReset = nil
+    if pending.generic then StaticPopup_Hide("GENERIC_CONFIRMATION", pending.generic)
+    else M.HidePrompt(pending.key) end
+end
+function M.ConfirmEditorReset(key, spec)
+    M.CancelEditorReset()
+    local page, profile, name = M.activeKey, M.EnsureDB(), ActiveProfileName()
+    local accept, request = spec.onAccept, { key = key }
+    pendingReset = request
+    spec.onCancel = function() if pendingReset == request then pendingReset = nil end end
+    spec.onAccept = function()
+        if pendingReset ~= request then return false end
+        pendingReset = nil
+        if M.activeKey ~= page or ActiveProfileName() ~= name or M.EnsureDB() ~= profile or M.BlockCombatAction() then return false end
+        return accept()
+    end
+    if spec.generic then
+        request.generic = { text = "%s", text_arg1 = spec.text, callback = spec.onAccept }
+        return StaticPopup_ShowCustomGenericConfirmation(request.generic)
+    end
+    return M.ShowPrompt(key, spec)
+end
+
+-- List recognizable changed fields only, the first three by name. Keep the scope warning for uncatalogued
+-- settings, composite values and defaults that are resolved by the renderer.
+local function FrameChanges(info)
+    local entry = M.cache and M.cache[M.activeKey]
+    local ui = entry and entry.editorUI
+    if not (info and ui and ui.scope == info.unit and ui.parts) then return end
+    local factory, profile = FactoryDefaults(), M.EnsureDB()
+    if not factory then return end
+    local reset, changes, seen = M.UnitEditorReset, {}, {}
+    local prefix = info.unit .. "."
+    local function Owned(path)
+        return path:sub(1, #prefix) == prefix or path:sub(1, 8) == "general." and CastbarOwner(path:sub(9)) == info.unit
+    end
+    local function Add(part, row, value, default)
+        local path = row.savedKey
+        if not (row.label and path and Owned(path)) or seen[path] then return end
+        if value == nil or default == nil or type(value) ~= type(default) or type(value) == "table" or value == default then return end
+        seen[path] = true
+        local label = row.localizedLabel and row.label or M.Tr(row.label)
+        if row.textSlot then
+            local slot = M.Tr((row.textSlot:gsub("^%l", string.upper)))
+            if not label:find(slot, 1, true) then label = label .. " (" .. slot .. ")" end
+        end
+        changes[#changes + 1] = M.Tr(part.label or part.key) .. " · " .. label .. reset.ValueChange(value, default)
+    end
+    -- The open part knows the actual inherited value even for a missing factory key.
+    local current = ui.partByKey[ui.inspectedKey]
+    if current and not current.utility then
+        local fields = {}
+        reset.Count(ui, current, fields, factory)
+        for _, change in ipairs(fields) do
+            local target = change.default
+            if target == nil then target = change.effective end
+            Add(current, change.setting, change.value, target)
+        end
+    end
+    for _, part in ipairs(ui.parts) do
+        for _, row in ipairs(part.pending or part.settings or {}) do
+            local path = row.savedKey
+            if path and Owned(path) and not seen[path] then
+                local value, default = reset.Read(profile, path), reset.Read(factory, path)
+                if part == current and default == nil then default = reset.InheritedTextSize(profile, row, info.unit, value) end
+                Add(part, row, value, default)
+            end
+        end
+    end
+    if #changes > 3 then changes[4] = M.Format("and %d more", #changes - 3) end
+    if #changes > 0 then return table.concat(changes, "\n", 1, math.min(#changes, 4)) end
+end
 function M.ShowPageResetConfirm(pageKey)
     local provider = PageResetProviders[pageKey]
     if provider then return M.ShowProviderPageResetConfirm(pageKey, provider) end
@@ -801,9 +858,11 @@ function M.ShowPageResetConfirm(pageKey)
     if not M.PageHasReset(pageKey) then return false end
     local message = M.BuildPageResetWarning(pageKey)
     if not message then return false end
-    M.ShowPrompt("MSUF2_PAGE_RESET_CONFIRM", {
-        text = message,
-        accept = M.Tr("Reset"),
+    local unit = UNIT_PAGE_RESETS[pageKey]
+    local changes = FrameChanges(unit)
+    M.ConfirmEditorReset("MSUF2_PAGE_RESET_CONFIRM", {
+        text = changes and changes .. "\n\n" .. message or message,
+        accept = unit and M.Tr("Reset") .. " · " .. M.Tr(unit.label) or M.Tr("Reset"),
         cancel = CANCEL or M.Tr("Cancel"),
         onAccept = function() M.ResetPageToDefaults(pageKey) end,
     })

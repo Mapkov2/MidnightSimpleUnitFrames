@@ -510,6 +510,7 @@ local function SelectPage(key, restoring)
     end
     local previousKey = M.activeKey
     local previous = previousKey and M.cache and M.cache[previousKey]
+    if M.CancelEditorReset then M.CancelEditorReset() end
     M.ReleasePinnedPreviews("SELECT_PAGE", key)
     M.ReleaseGFNativePreviews("SELECT_PAGE", key)
     -- Clear the shared slot before touching either wrapper. Pages without an

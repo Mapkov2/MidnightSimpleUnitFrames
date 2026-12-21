@@ -76,6 +76,10 @@ ui:SelectPart("Health")
 assert(accept() == false and db.target.alphaExcludeTextPortrait == false, "stale confirmation changed another part")
 ui:SelectPart("Opacity")
 accept = Prompt()
+ui:SelectPart("Health")
+ui:SelectPart("Opacity")
+assert(accept() == false and db.target.oocFadeEnabled == true, "returning revived an old reset")
+accept = Prompt()
 -- The part reset writes in a turn of its own (MSUF.RunEach); the stub notes the turn's batch and profile. Each setter
 -- runs in that turn, on this profile, with changes.done naming its change. The harness RunEach walks the item in the
 -- caller's turn, so a raise is played instead of raised: "partial" ends the turn after both setters wrote, "first"

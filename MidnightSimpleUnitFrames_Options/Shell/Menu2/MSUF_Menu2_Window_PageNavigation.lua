@@ -118,6 +118,7 @@ local function CurrentMenuDataRevision()
     return tonumber(M._msuf2MenuDataRevision) or 0
 end
 function M.MarkMenuDataDirty()
+    if M.CancelEditorReset then M.CancelEditorReset() end
     M._msuf2MenuDataRevision = CurrentMenuDataRevision() + 1
     return M._msuf2MenuDataRevision
 end
@@ -183,6 +184,8 @@ local function Location()
     local ui = CurrentEditor(key)
     if ui then
         loc.home = ui.homes and ui.homeKey
+        local labels = ui.mod and ui.mod.spec.scopeLabels
+        if type(labels) == "table" and labels[ui.scope] then loc.scopeCaption = M.Tr(labels[ui.scope]) end
         loc.scope, loc.part, loc.mode = ui.scope, ui.inspectedKey, ui.inspectorMode
         loc.setting = ui.inspectedSetting and ui.inspectedSetting.key
         loc.list, loc.inspector = Offset(ui.listScroll), Offset(ui.inspectorPanel)
@@ -225,6 +228,7 @@ local function FinishNavigation(from, ...)
         local leftSearch = searchOrigin ~= nil
         searchOrigin = nil
         if from and M.activeKey and (from.page ~= M.activeKey or not SameLocation(from, Location())) then
+            M.CancelEditorReset()
             Record(from)
         elseif leftSearch then
             M.RefreshPageHistoryNav()
@@ -314,6 +318,16 @@ function M.CancelPageSearch()
     M.RefreshPageHistoryNav()
     return ok
 end
+local function ReturnLabel(loc)
+    if not loc then return end
+    local view = loc.view
+    local entry = view and M.cache[loc.page]
+    local nav = entry and entry.navigation
+    if nav and nav.validScope and not nav.validScope(view.scope) then return end
+    local caption = loc.scopeCaption or view and view.scopeCaption
+    local page = M.pages[loc.page]
+    return caption or page and page.title and M.Tr(page.title)
+end
 function M.GetPageHistoryState()
     local back, forward = EnsurePageHistoryStacks()
     local previous, following = searchOrigin or back[#back], forward[#forward]
@@ -323,6 +337,8 @@ function M.GetPageHistoryState()
         backCount = #back + (searchOrigin and 1 or 0),
         forwardCount = #forward,
         previousPage = previous and previous.page,
+        previousLabel = ReturnLabel(previous),
+        nextLabel = ReturnLabel(following),
         nextPage = following and following.page,
     }
 end
@@ -387,6 +403,24 @@ function M.RefreshPageHistoryNav()
     local back, forward = M.pageHistoryBackButton, M.pageHistoryForwardButton
     if not (back and forward) then return end
     local backStack, forwardStack = EnsurePageHistoryStacks()
+    local link = back.returnLink
+    if link then
+        local previous = not searchOrigin and backStack[#backStack]
+        local label = previous and ReturnLabel(previous)
+        local changed = previous and previous.page ~= M.activeKey
+        if previous and not changed then
+            local editor = CurrentEditor(M.activeKey)
+            changed = previous.scope and editor and previous.scope ~= editor.scope
+            if previous.view and previous.view.scopeCaption then
+                local entry = M.cache[M.activeKey]
+                local nav = entry and entry.navigation
+                local current = nav and nav.Capture and nav:Capture()
+                changed = current and current.scope ~= previous.view.scope
+            end
+        end
+        link.caption = changed and label or nil
+        link:Fit()
+    end
     if back.SetEnabled then back:SetEnabled(searchOrigin ~= nil or #backStack > 0) end
     if forward.SetEnabled then forward:SetEnabled(#forwardStack > 0) end
 end

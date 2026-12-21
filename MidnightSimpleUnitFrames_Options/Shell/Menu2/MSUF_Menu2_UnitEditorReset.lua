@@ -119,6 +119,17 @@ local function ReadAbsent(record, field, value, read, path)
     if inCopy then SetInCopy(path, value) end
     return absent
 end
+-- Text slots can inherit the font size without a scalar part-reset binding.
+-- Use the same guarded read as Changes instead of the row's placeholder.
+function Reset.InheritedTextSize(profile, row, scope, value)
+    if not row.textSlot or type(value) ~= "number" or not row.savedKey:match("FontSize$") then return end
+    local record, field = Parent(profile, row.savedKey)
+    local access = M.EditorSpecs.RowAccess(row, scope)
+    if record and access and access.get() == value then
+        return ReadAbsent(record, field, value, access.get, row.savedKey)
+    end
+end
+
 local function Changes(ui, part, collect, factory)
     local count, scope, profile, adapter = 0, part.resetScope or ui.scope, M.EnsureDB(), ui.mod.adapter
     for _, s in ipairs(Candidates(part, scope)) do
@@ -126,7 +137,7 @@ local function Changes(ui, part, collect, factory)
         local value, default = record and rawget(record, field), s.factoryValue
         if s.frameDefault then default = s.initial
         elseif factory then default = Read(factory, s.savedKey) end
-        local differs, access = false
+        local differs, access, effective = false
         if value ~= nil and default ~= nil then
             differs = value ~= default and type(value) == type(default)
         elseif value ~= nil then
@@ -136,10 +147,13 @@ local function Changes(ui, part, collect, factory)
                 access = M.EditorSpecs.RowAccess(s, scope) or false
                 accesses[s] = access
             end
-            if access then differs = ReadAbsent(record, field, value, access.get, s.savedKey) ~= value end
+            if access then
+                effective = ReadAbsent(record, field, value, access.get, s.savedKey)
+                differs = effective ~= value
+            end
         end
         if differs and adapter.ResetCanEdit(scope, s) and (not adapter.IsAvailable or adapter.IsAvailable(s, scope)) then
-            local change = { setting = s, value = value, default = default }
+            local change = { setting = s, value = value, default = default, effective = effective }
             -- A catalog row (scalarReset true) was checked by the generator; a row the group editor flags is checked here.
             if default ~= nil and s.scalarReset == true or Binding(change, scope, access) then
                 count = count + 1
@@ -263,6 +277,13 @@ function Reset.List(ui, part, factory)
     end
     return out
 end
+function Reset.ValueChange(current, target)
+    if type(current) == "number" and type(target) == "number" then return "   " .. current .. " > " .. target end
+    if type(current) == "boolean" and type(target) == "boolean" then
+        return "   " .. M.Tr(current and "On" or "Off") .. " > " .. M.Tr(target and "On" or "Off")
+    end
+    return ""
+end
 function Reset.Prompt(ui, part)
     local scope, db = ui.scope, M.EnsureDB()
     if not Active(ui, part, scope, db) then return false end
@@ -272,11 +293,16 @@ function Reset.Prompt(ui, part)
     if #changes == 0 then return false end
     local names = {}
     -- A label two blocks share ("Foreground" of the health and the power bar) names its block too.
-    for i = 1, math.min(#changes, 7) do names[i] = SettingDisplayName(changes[i].setting, uses) end
+    for i = 1, math.min(#changes, 4) do
+        local change = changes[i]
+        local name, target = SettingDisplayName(change.setting, uses), change.default
+        if target == nil then target = change.effective end
+        names[i] = name .. Reset.ValueChange(change.value, target)
+    end
     if #changes > #names then names[#names + 1] = M.Format("and %d more", #changes - #names) end
     local label = M.Tr(ui.mod.adapter.PartLabel(part, scope))
-    M.ShowPrompt("MSUF2_EDITOR_PART_RESET", {
-        text = M.Format("Reset %s to defaults?", label) .. "\n\n" .. table.concat(names, ", "),
+    M.ConfirmEditorReset("MSUF2_EDITOR_PART_RESET", {
+        text = M.Format("Reset %s to defaults?", label) .. "\n\n" .. table.concat(names, "\n"),
         onAccept = function() return Apply(changes, ui, part, scope, db, label) end,
     })
     return true

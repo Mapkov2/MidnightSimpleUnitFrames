@@ -178,25 +178,15 @@ function M.BuildScopedPageResetWarning(key)
     if target and target ~= key then return M.BuildPageResetWarning(target) end
 end
 
--- Blizzard's generic confirmation (Blizzard_StaticPopup SharedDialogDefs.lua
--- GENERIC_CONFIRMATION, on every supported client): nothing is added to
--- StaticPopupDialogs. One data table keeps one question open, like the host's
--- own dialog: StaticPopup_Show finds the visible dialog with this data and
--- replaces it. The text goes in as a format argument, so a '%' in it is shown
--- as is. Yes resets the page through its owner at that moment.
-local confirmKey
-local confirmation = {
-    text = "%s",
-    callback = function() M.ResetPageToDefaults(confirmKey) end,
-}
+-- The host owns the lifetime of the generic dialog, including late answers.
 function M.ShowProviderPageResetConfirm(key, provider)
     if RefusedInCombat() or provider.canReset(key) ~= true then return false end
     key = ResolveConfirmKey(key, provider)
     if not key then return false end
     local warning = M.BuildPageResetWarning(key)
     if warning == nil then return false end
-    confirmKey = key
-    confirmation.text_arg1 = warning
-    StaticPopup_ShowCustomGenericConfirmation(confirmation)
+    M.ConfirmEditorReset("MSUF2_PAGE_RESET_CONFIRM", {
+        generic = true, text = warning, onAccept = function() M.ResetPageToDefaults(key) end,
+    })
     return true
 end

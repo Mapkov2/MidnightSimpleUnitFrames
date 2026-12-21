@@ -522,9 +522,9 @@ local function DefaultPromptPanel(parent)
     frame:EnableMouse(true)
     return frame
 end
--- Blizzard's own dialogs sit on DIALOG.
+-- The menu sits on DIALOG and can open after the question: a prompt stays above it.
 local function DefaultPromptPriority(frame)
-    frame:SetFrameStrata("DIALOG")
+    frame:SetFrameStrata("FULLSCREEN_DIALOG")
 end
 local function BuildPromptFrame(style)
     local frame = (style and style.panel or DefaultPromptPanel)(UIParent)

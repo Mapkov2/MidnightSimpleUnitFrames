@@ -78,6 +78,8 @@ function UnitSelection.GeneralOwner(key)
     if key == "castbarOpositeDirectionTarget" then return "target" end
     if key == "_msufBossCastbarPhysicalEdgeAnchor_v1" then return "boss" end
 end
+-- The menu's frame resets ask the same rule.
+MSUF.ProfileFields.UnitOwner = UnitSelection.GeneralOwner
 function UnitSelection.AuraOwner(key)
     if key == "player" or key == "pet" or key == "target" or key == "focus" then return key end
     if type(key) == "string" then

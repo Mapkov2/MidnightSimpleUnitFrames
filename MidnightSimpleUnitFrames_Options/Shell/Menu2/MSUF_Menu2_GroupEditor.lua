@@ -610,8 +610,10 @@ local function ResetSingleGroupScope(scope)
     if M.BlockCombatAction() then return end
     local label = byScope[scope] or scope
     local key = "gf_" .. scope
-    M.ShowPrompt("MSUF2_GROUP_SCOPE_RESET_CONFIRM", {
-        text = M.Format("Reset %s to defaults?\n\nThe other groups stay unchanged.", M.Tr(label)),
+    M.ConfirmEditorReset("MSUF2_GROUP_SCOPE_RESET_CONFIRM", {
+        text = M.Format((scope == "raid" or scope == "mythicraid")
+            and "Reset %s to defaults?\n\nRaid and Mythic Raid share aura settings. Both will use the default auras."
+            or "Reset %s to defaults?\n\nThe other groups stay unchanged.", M.Tr(label)),
         onAccept = function()
             local defaults = MSUF.MSUF_CreateFactoryDefaultProfile and MSUF.MSUF_CreateFactoryDefaultProfile()
             if type(defaults) ~= "table" then return end
