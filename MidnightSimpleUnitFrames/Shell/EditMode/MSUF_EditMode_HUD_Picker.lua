@@ -15,13 +15,52 @@ local EnsureDockState = DockUI.EnsureDockState
 --- underneath another one cannot be clicked at all - which leaves the user with no
 --- way to move it back out. The toolbar's context button therefore opens this list
 --- of every placeable element, so selection never depends on hitting a mover.
+--- The field on its toolbar side narrows it by name.
 local PICKER_ROW_H = 24
 local PICKER_WIDTH = 190
+local PICKER_SEARCH_H = 28
+
+--- string.lower knows ASCII only; the shipped languages also need the Latin-1
+--- and Cyrillic capitals.
+local function FoldLatin(byte) return "\195" .. string.char(byte:byte() + 32) end
+local function FoldCyrillic(byte)
+    byte = byte:byte()
+    return byte < 160 and "\208" .. string.char(byte + 32) or "\209" .. string.char(byte - 32)
+end
+local function Fold(text)
+    return (text:lower():gsub("\195([\128-\158])", FoldLatin):gsub("\208([\144-\175])", FoldCyrillic))
+end
+
+--- Every word of the query has to occur, in any order. The key finds an
+--- element by its English name in a translated client too.
+local function Matches(key, label, query)
+    local text = Fold(label .. " " .. key)
+    for word in query:gmatch("%S+") do
+        if not text:find(word, 1, true) then return false end
+    end
+    return true
+end
+
+local function ByLabel(a, b) return a.label < b.label end
+
+--- Aura groups have no mover of their own. Only a search lists them: they
+--- would double the plain list.
+local function AddAuraRows(rows, query)
+    local auras, found, seen = EM2.Movers.GetAuraGroupAdapter(), {}, {}
+    if not auras then return end
+    auras.Each(function(key)
+        local label = not seen[key] and auras.Label(key)
+        seen[key] = true
+        if label and Matches(key, label, query) then found[#found + 1] = { key = key, label = label } end
+    end)
+    table.sort(found, ByLabel)
+    for i = 1, #found do rows[#rows + 1] = found[i] end
+end
 
 --- Rows for the picker: everything the Edit Mode registry can currently place.
 --- Elements without a live frame have no mover on screen, so listing them would
 --- offer a selection that cannot go anywhere.
-local function FramePickerRows()
+local function FramePickerRows(query)
     local registry = EM2.Registry
     local rows = {}
     if not (registry and registry.Order) then return rows end
@@ -32,12 +71,9 @@ local function FramePickerRows()
         local cfg = registry.Get and registry.Get(key)
         local frame = cfg and cfg.getFrame and cfg.getFrame()
         local enabled = not (cfg and cfg.isEnabled) or cfg.isEnabled() ~= false
-        if cfg and frame and enabled then
-            rows[#rows + 1] = {
-                key = key,
-                label = EM2.Util.ElementLabel(key, cfg),
-                selected = key == selected,
-            }
+        local label = cfg and frame and enabled and EM2.Util.ElementLabel(key, cfg)
+        if label and Matches(key, label, query) then
+            rows[#rows + 1] = { key = key, label = label, selected = key == selected }
         end
     end
     return rows
@@ -46,6 +82,13 @@ end
 local function SelectFrameFromPicker(key)
     if BlockHUDConfigLocked() then return end
     if not key then return end
+    local auras = EM2.Movers.GetAuraGroupAdapter()
+    if auras and auras.HasKey(key) then
+        auras.Open(key)
+        HUD.SetStatus(string.format(HelpText("Selected %s"), auras.Label(key)), "ok")
+        HUD.RefreshControls()
+        return
+    end
     if EM2.State and EM2.State.SetUnitKey then EM2.State.SetUnitKey(key) end
     if EM2.Focus and EM2.Focus.SetSelection then
         EM2.Focus.SetSelection(key, nil, nil, { source = "hud-picker" })
@@ -93,6 +136,43 @@ local function PositionFramePicker(picker, btn)
     else
         picker:SetPoint("TOP", btn, "BOTTOM", 0, -4)
     end
+    --- The search field keeps its place at the toolbar while the list shrinks.
+    local box, side, y = picker._search, "TOP", -5
+    if dock == "BOTTOM" then side, y = "BOTTOM", 5 end
+    box:ClearAllPoints()
+    box:SetPoint(side .. "LEFT", picker, side .. "LEFT", 5, y)
+    box:SetPoint(side .. "RIGHT", picker, side .. "RIGHT", -5, y)
+    picker._rowsTop = dock == "BOTTOM" and 3 or 3 + PICKER_SEARCH_H
+end
+
+local BuildFramePickerRows
+
+local function PickRow(picker, key)
+    local action = picker._onPick
+    picker:Hide()
+    if action then action(key) end
+end
+
+local function CreatePickerSearch(picker)
+    local box = EM2.QuickPopup.Box(picker, PICKER_WIDTH - 10, { maxLetters = 40, valueFontSize = 13 })
+    box:SetJustifyH("LEFT")
+    box:SetTextInsets(8, 8, 0, 0)
+    local hint = MakeFS(box, "caption", TH.textR, TH.textG, TH.textB, 0.55)
+    hint:SetPoint("LEFT", box, "LEFT", 8, 0)
+    hint:SetText(HelpText("Search"))
+    box:SetScript("OnTextChanged", function(self)
+        hint:SetShown(self:GetText() == "")
+        if picker:IsShown() then BuildFramePickerRows(picker) end
+    end)
+    box:SetScript("OnEnterPressed", function()
+        if picker._firstMatch then PickRow(picker, picker._firstMatch) end
+    end)
+    box:SetScript("OnEscapePressed", function(self)
+        if self:GetText() ~= "" then self:SetText("") else picker:Hide() end
+    end)
+    picker._search = box
+    picker._empty = MakeFS(picker, "caption", TH.textR, TH.textG, TH.textB, 0.62)
+    picker._empty:SetText(HelpText("No results"))
 end
 
 --- One list frame serves both dropdowns; the owning button and the action to run
@@ -111,9 +191,11 @@ local function EnsureFramePicker()
     picker:SetBackdropBorderColor(TH.edge[1], TH.edge[2], TH.edge[3], 0.90)
     picker:Hide()
     picker._rows = {}
+    CreatePickerSearch(picker)
     --- Close once the pointer has left both the button and the list, the same
     --- forgiving behaviour the quick popups use for their small menus. The
     --- Forever gamepad navigation (Game/Forever/PadNavigation.lua) holds it open.
+    --- A typed query holds it too, until a click lands somewhere else.
     --- Detach OnUpdate on hide so a closed or combat-hidden picker uses 0.0 CPU.
     local function PickerOnUpdate(self)
         if not self:IsShown() or (InCombatLockdown and InCombatLockdown()) then
@@ -124,6 +206,9 @@ local function EnsureFramePicker()
         local owner = self._owner
         if self._msufPadHeld or (owner and owner:IsMouseOver()) or self:IsMouseOver() then
             self._closeAt = nil
+        elseif self._search:GetText() ~= "" then
+            self._closeAt = nil
+            if IsMouseButtonDown() then self:Hide() end
         elseif not self._closeAt then
             self._closeAt = GetTime() + 0.4
         elseif GetTime() >= self._closeAt then
@@ -137,13 +222,22 @@ local function EnsureFramePicker()
     picker:SetScript("OnHide", function(self)
         self._closeAt = nil
         self:SetScript("OnUpdate", nil)
+        self._search:SetText("")
+        self._search:ClearFocus()
     end)
     DockUI.framePicker = picker
     return picker
 end
 
-local function BuildFramePickerRows(picker)
-    local rows = FramePickerRows()
+function BuildFramePickerRows(picker)
+    local query = Fold(picker._search:GetText())
+    local searching = query:find("%S") ~= nil
+    local rows = FramePickerRows(query)
+    if searching and picker._onPick == SelectFrameFromPicker then AddAuraRows(rows, query) end
+    picker._firstMatch = searching and rows[1] and rows[1].key or nil
+    --- A list taller than the screen would push the search field off it.
+    local perColumn = math.max(1, math.floor((UIParent:GetHeight() * 0.85 - PICKER_SEARCH_H) / PICKER_ROW_H))
+    local top = picker._rowsTop
     local widgets = picker._rows
     for i = 1, #rows do
         local data = rows[i]
@@ -163,27 +257,29 @@ local function BuildFramePickerRows(picker)
             local hl = DockUI.PixelLayoutRegion(item:CreateTexture(nil, "HIGHLIGHT"))
             hl:SetAllPoints()
             hl:SetColorTexture(TH.onR, TH.onG, TH.onB, 0.18)
-            item:SetScript("OnClick", function(self)
-                local action = picker._onPick
-                picker:Hide()
-                if action then action(self._msufKey) end
-            end)
+            item:SetScript("OnClick", function(self) PickRow(picker, self._msufKey) end)
             widgets[i] = item
         end
-        item:SetPoint("TOPLEFT", picker, "TOPLEFT", 3, -(3 + (i - 1) * PICKER_ROW_H))
+        local row = (i - 1) % perColumn
+        item:SetPoint("TOPLEFT", picker, "TOPLEFT",
+            3 + (i - 1 - row) / perColumn * (PICKER_WIDTH - 6), -(top + row * PICKER_ROW_H))
         item._msufKey = data.key
         item._fs:SetText(data.label)
         if data.selected then
             item._bg:SetColorTexture(TH.onR, TH.onG, TH.onB, 0.16)
             item._fs:SetTextColor(TH.onR, TH.onG, TH.onB, 1)
         else
-            item._bg:SetColorTexture(0, 0, 0, 0)
+            --- Enter takes the first match; it looks like the row under the mouse.
+            item._bg:SetColorTexture(TH.onR, TH.onG, TH.onB, searching and i == 1 and 0.18 or 0)
             item._fs:SetTextColor(TH.textR, TH.textG, TH.textB, 0.94)
         end
         item:Show()
     end
     for i = #rows + 1, #widgets do widgets[i]:Hide() end
-    picker:SetSize(PICKER_WIDTH, math.max(PICKER_ROW_H, #rows * PICKER_ROW_H) + 6)
+    picker._empty:SetShown(#rows == 0)
+    picker._empty:SetPoint("TOPLEFT", picker, "TOPLEFT", 12, -(top + 6))
+    picker:SetSize(math.max(1, math.ceil(#rows / perColumn)) * (PICKER_WIDTH - 6) + 6,
+        math.max(1, math.min(#rows, perColumn)) * PICKER_ROW_H + PICKER_SEARCH_H + 6)
     return #rows
 end
 
@@ -197,13 +293,16 @@ local function TogglePicker(owner, onPick)
         if picker._owner == owner then return end
     end
     picker._owner, picker._onPick = owner, onPick
+    PositionFramePicker(picker, owner)
     if BuildFramePickerRows(picker) == 0 then
         HUD.SetStatus(HelpText("No frames to select"), "warn")
         return
     end
     picker._closeAt = nil
-    PositionFramePicker(picker, owner)
     picker:Show()
+    --- Ready to type at once; the gamepad reaches the field on its own.
+    local pad = MSUF.PadNavigation
+    if picker:IsShown() and not (pad and pad.IsGamepadUI()) then picker._search:SetFocus() end
 end
 
 --- Reached through HUD: the toolbar buttons, its refresh and HUD.Hide call

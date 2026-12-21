@@ -312,6 +312,127 @@ Fire(aura.Hitbox, "OnDragStop", "LeftButton")
 Fire(aura.Hitbox, "OnMouseUp", "LeftButton")
 assert(not menu and not opened, "aura drag release opened a popup")
 
+-- The toolbar's list finds an element by name, also one that lies under others.
+do
+    local methods, focused = world.widgets.Methods, nil
+    for _, name in ipairs({ "SetAutoFocus", "SetNumeric", "SetMaxLetters", "SetTextInsets", "HighlightText" }) do
+        methods[name] = methods[name] or function() end
+    end
+    methods.SetFocus = function(self) focused = self end
+    methods.ClearFocus = function(self) if focused == self then focused = nil end end
+    local CreateFrame = env.CreateFrame
+    env.CreateFrame = function(kind, ...)
+        local frame = CreateFrame(kind, ...)
+        if kind == "EditBox" then frame:SetText("") end -- the native box starts empty, not nil
+        return frame
+    end
+    local down, over = false, false
+    env.IsMouseButtonDown = function() return down end
+    methods.IsMouseOver = function() return over end
+    local dock = em.HUDDock
+    dock.contextBtn, dock.inspectorSelection = env.CreateFrame("Button", nil, ui), env.CreateFrame("Button", nil, ui)
+    suiteMover:Show()
+    opened = nil
+    em.HUD.ToggleFramePicker()
+    local list = assert(dock.framePicker, "no frame list")
+    local box = assert(list._search, "the frame list has no search field")
+    local function Labels()
+        local labels = {}
+        for _, row in ipairs(list._rows) do if row:IsShown() then labels[#labels + 1] = row._fs:GetText() end end
+        return table.concat(labels, "|")
+    end
+    local function Type(text)
+        box:SetText(text)
+        Fire(box, "OnTextChanged")
+    end
+    local function Open(settings)
+        if list:IsShown() then list:Hide() end
+        Fire(list, "OnHide")
+        assert(box:GetText() == "" and focused == nil, "a closed list kept the query or the keyboard")
+        em.HUD[settings and "ToggleMenuPicker" or "ToggleFramePicker"]()
+        Fire(list, "OnShow")
+        assert(list:IsShown() and focused == box, "the search field is not ready to type")
+    end
+    Open()
+    local all, title = Labels(), aura.Label:GetText()
+    assert(all:find("Player", 1, true) and all:find("Essential cooldowns", 1, true) and not all:find(title, 1, true),
+        "unexpected full list " .. all)
+    Type("COOL essen")
+    assert(Labels() == "Essential cooldowns", "the query did not narrow the list: " .. Labels())
+    em.HUD.RefreshFramePicker()
+    assert(Labels() == "Essential cooldowns", "a refresh dropped the query")
+    Fire(box, "OnEnterPressed")
+    assert(opened == suiteKey and not list:IsShown(), "Enter did not open the first match")
+    -- Aura groups have no mover; the search still finds them, covered or not.
+    aura:Hide()
+    aura._msufA3Covered = true
+    opened = nil
+    Open()
+    Type(title:upper())
+    assert(list._rows[1]._fs:GetText() == title and not Labels():find("cooldowns", 1, true),
+        "a covered aura group was not found: " .. Labels())
+    Click(list._rows[1])
+    assert(opened == "player:buff" and popupAnchor == aura, "the aura match did not open its popup")
+    aura._msufA3Covered = nil
+    aura:Show()
+    -- Capitals outside ASCII, as in the translated labels.
+    local entry = em.Registry.Get(suiteKey)
+    local label = entry.label
+    entry.label = "\195\156bersicht \208\152\208\147\208\160\208\158\208\154"
+    Open()
+    Type("\195\188BER")
+    assert(Labels() == entry.label, "an umlaut hid the match")
+    Type("\208\184\208\179\209\128\208\190\208\186")
+    assert(Labels() == entry.label, "a Cyrillic capital hid the match")
+    entry.label = label
+    opened = nil
+    Type("zzz")
+    assert(Labels() == "" and list._empty:IsShown() and list._empty:GetText() == "No results", "an empty result says nothing")
+    Fire(box, "OnEnterPressed")
+    assert(list:IsShown() and not opened, "Enter without a match did something")
+    -- A query keeps the list open without the mouse; a click elsewhere ends it.
+    local update = assert(list:GetScript("OnUpdate"), "open list has no close check")
+    local now = 500
+    env.GetTime = function() return now end
+    for _ = 1, 3 do now = now + 1 update(list) end
+    assert(list:IsShown(), "the list closed under a typed query")
+    Fire(box, "OnEscapePressed")
+    assert(list:IsShown() and box:GetText() == "", "Escape did not clear the query first")
+    Fire(box, "OnTextChanged")
+    assert(Labels() == all and not list._empty:IsShown(), "the full list did not come back")
+    Fire(box, "OnEscapePressed")
+    assert(not list:IsShown(), "Escape did not close the list")
+    Open()
+    Type("player")
+    down = true
+    update(list)
+    assert(not list:IsShown(), "a click elsewhere left the list open")
+    down = false
+    Open()
+    for _ = 1, 3 do now = now + 1 update(list) end
+    assert(not list:IsShown(), "an unused list stayed open")
+    -- The settings list opens pages; aura groups have none of their own there.
+    Open(true)
+    Type(title)
+    assert(Labels() == "", "the settings list offers an aura group")
+    -- A long list wraps, so the search field never leaves the screen.
+    for i = 1, 60 do
+        em.Registry.Register({ key = "row" .. i, label = "Row " .. i, popupType = "unit", getFrame = function() return external end })
+    end
+    Open()
+    assert(list:GetHeight() < ui:GetHeight(), "the list is taller than the screen")
+    for _, row in ipairs(list._rows) do
+        local _, _, _, x, y = row:GetPoint()
+        assert(x + row:GetWidth() <= list:GetWidth() and -y + row:GetHeight() <= list:GetHeight(), "a row lies outside the list")
+    end
+    local _, _, _, _, boxY = box:GetPoint()
+    dock.EnsureDockState().dock = "BOTTOM"
+    Open()
+    assert(boxY < 0 and select(5, box:GetPoint()) > 0, "the search field left the toolbar's side")
+    for i = 1, 60 do em.Registry.Unregister("row" .. i) end
+    list:Hide()
+end
+
 locked = true
 Fire(aura.Hitbox, "OnMouseDown", "LeftButton")
 Fire(aura.Hitbox, "OnMouseUp", "LeftButton")
