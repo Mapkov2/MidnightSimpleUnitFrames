@@ -377,6 +377,7 @@ local FRAME_NAMES = {
     [systemEnum.HudTooltip or -4] = "GameTooltipDefaultContainer",
     [systemEnum.Bags or -5] = "BagsBar",
     [systemEnum.DamageMeter or -7] = "DamageMeter",
+    [systemEnum.LossOfControl or -8] = "LossOfControlFrame",
 }
 --- ObjectiveTrackerFrame is intentionally absent. Its dirty layout reaches
 --- combat-secret aura APIs, so it must remain entirely Blizzard-owned.
@@ -1251,8 +1252,31 @@ local function SetLayoutEventsEnabled(enabled)
     end
 end
 
+-- Blizzard owns the anchor in the active layout. The Suite supplies a static
+-- sibling of the normally hidden alert, only while its skin is applied.
+local alertPreview
+local function AlertElement()
+    local id = systemEnum.LossOfControl
+    local element = Element(id, "lossOfControl",
+        BlizzardLabel("HUD_EDIT_MODE_LOSS_OF_CONTROL_LABEL", "Loss of control"), 866)
+    local available, capture = element.isEnabled, element.captureState
+    element.getFrame = function()
+        if sessionActive then return alertPreview end
+        return MSUF.SuiteLink.LossOfControlPreview()
+    end
+    element.isEnabled = function()
+        if sessionActive then return alertPreview ~= nil and alertPreview:IsShown() end
+        return MSUF.SuiteLink.LossOfControlPreview() ~= nil and available()
+    end
+    element.captureState = function()
+        if element.isEnabled() then return capture() end
+    end
+    return element
+end
+
 local function SessionChanged(enabled)
     sessionActive = enabled == true
+    if alertPreview then alertPreview:Hide() alertPreview = nil end
     if not enabled then
         if layoutDialog then layoutDialog:Hide() end
         SnapshotAll()
@@ -1268,6 +1292,10 @@ local function SessionChanged(enabled)
         InvalidateLayoutCache()
         if Enabled() and Blizzard() and not InCombat() and not EditModeRuleBlocked() then
             if ActiveLayout() then OfferReload(true) end
+            if systemEnum.LossOfControl and SystemFrame(systemEnum.LossOfControl) then
+                alertPreview = MSUF.SuiteLink.LossOfControlPreview()
+                if alertPreview then alertPreview:Show() end
+            end
         end
     end
     local container = SystemFrame(systemEnum.HudTooltip)
@@ -1423,6 +1451,7 @@ local function Activate()
             }, { meterWidth, meterHeight, meterBar, meterPad, meterAlpha, meterBgAlpha,
                 meterText, meterSpec, meterClass }))
     end
+    if systemEnum.LossOfControl then Add(AlertElement()) end
     API.RegisterSessionListener(OWNER, SessionChanged)
     API.RefreshOwner(OWNER)
     --- First fill only — an imported snapshot must never be overwritten by

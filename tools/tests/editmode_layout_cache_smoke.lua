@@ -251,4 +251,68 @@ assert(not applySnapshot())
 combat = false
 eventFrame:fire()
 assert(importSaves == 2 and importCommits == 1, "restore retried as an import")
+-- The alert itself stays hidden. Only the Suite sample participates in Edit
+-- Mode, while the Blizzard layout round-trips the actual alert's anchor.
+local function CheckAlert(forever)
+    local system = { Minimap = 1, ChatFrame = 2, MicroMenu = 3, LossOfControl = 4 }
+    local anchor = { point = "CENTER", relativeTo = "UIParent", relativePoint = "CENTER", offsetX = 12, offsetY = -7 }
+    local info = { activeLayout = 3, layouts = { { systems = { { system = system.LossOfControl, anchorInfo = anchor } } } } }
+    local alert, session, locked, supplied, shown, writes = nil, nil, false, nil, false, 0
+    local native = { ClearAllPoints = function() end, GetScale = function() return 1 end,
+        SetPoint = function(self, point, relative, opposite, x, y) self.x, self.y = x, y end }
+    local sample = { Show = function() shown = true end, Hide = function() shown = false end, IsShown = function() return shown end }
+    local general = { blizzardEditModeSnapshot = {} }
+    local external = {
+        CreateElementRegistrar = function()
+            return function(element)
+                if element.id == "lossOfControl" then alert = element end
+                return true
+            end
+        end,
+        CreateEnabledSetter = function() return function() end end,
+        ActivateAtLogin = function(enabled, activate) assert(enabled() and activate()) end,
+    }
+    local providers = {
+        MSUF_EM2 = { ExternalProviders = external },
+        MSUF_EditModeAPI = { RegisterSessionListener = function(_, fn) session = fn end, RefreshOwner = function() end },
+        MSUF_GetGeneralDB = function() return general end,
+    }
+    local host = { Client = { IsForever = forever, IsGameRuleActive = function() return false end,
+        SupportsEvent = function() return false end }, Require = function(key) return assert(providers[key], key) end,
+        ExportPublic = function() end }
+    local globals = setmetatable({
+        Enum = { EditModeSystem = system }, UIParent = {}, LossOfControlFrame = native,
+        InCombatLockdown = function() return locked end, GetTime = function() return 10 end,
+        C_EditMode = { GetLayouts = function() return info end,
+            SaveLayouts = function(value) assert(value == info) writes = writes + 1 end },
+    }, { __index = _G })
+    globals._G = globals
+    local link = assert(loadfile(root .. "/MidnightSimpleUnitFrames/Kernel/MSUF_SuiteLink.lua"))
+    setfenv(link, globals)("MidnightSimpleUnitFrames", host)
+    setfenv(assert(loadstring(text)), globals)("MidnightSimpleUnitFrames", host)
+    assert(alert and not alert.isEnabled() and not alert.captureState())
+    globals.MSUFSuite = { API = { version = 1 } }
+    assert(not alert.isEnabled(), "older Suite exposed the native alert")
+    globals.MSUFSuite.API.GetLossOfControlPreview = function() return supplied end
+    session(true)
+    assert(not alert.isEnabled() and not shown)
+    session(false)
+    supplied = sample
+    local start = assert(alert.captureState())
+    session(true)
+    assert(shown and alert.isEnabled() and alert.getFrame() == sample and start.x == 12 and start.y == -7)
+    local drag = { state = start, phase = "preview", deltaX = 65, deltaY = -33 }
+    assert(alert.movePosition(drag) and writes == 0 and native.x == 77 and native.y == -40 and anchor.offsetX == 12)
+    drag.phase, locked = "commit", true
+    assert(not alert.movePosition(drag) and writes == 0)
+    locked = false
+    assert(alert.movePosition(drag) and writes == 1 and anchor.offsetX == 77 and anchor.offsetY == -40)
+    assert(alert.restoreState(start) and writes == 2 and native.x == 12 and anchor.offsetY == -7)
+    session(false)
+    assert(not shown and not native.Show)
+    supplied = nil
+    assert(not alert.isEnabled() and not alert.captureState())
+end
+CheckAlert(false)
+CheckAlert(true)
 print("PASS editmode_layout_cache_smoke")

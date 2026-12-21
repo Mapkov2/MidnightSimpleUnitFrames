@@ -300,6 +300,12 @@ function Link.BindWindowGrip(button)
     if current and current.BindWindowGrip then current.BindWindowGrip(button) end
 end
 
+function Link.LossOfControlPreview()
+    local current = API()
+    local get = OptionalFunction(current and current.GetLossOfControlPreview)
+    if get then return get() end
+end
+
 function Link.SkinAddOnEnabled()
     local current = API()
     if current then return current.IsSkinAddOnEnabled() == true end
