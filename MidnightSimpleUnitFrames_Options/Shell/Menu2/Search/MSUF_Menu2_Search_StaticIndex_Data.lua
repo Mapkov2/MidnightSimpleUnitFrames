@@ -10,7 +10,7 @@ local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 local Search = M.Search or {}
 M.Search = Search
-Search.StaticIndexSourceSha256 = "713962075C6EECE5156D49A2E8A3FFA2D2871B15CE538C833AD544237475824D"
+Search.StaticIndexSourceSha256 = "A988E3581238AB9E29414D06F657ED5D9A2095BA02D44022233CC30429A40E84"
 Search.StaticIndexRecordCount = 5499
 Search.StaticIndexClientMasks = "cccccccccccccccccaacccccccccccccccccccccccccccccccccccccccccccaaabcccccbbccbbbccccccccccccccccaaaacccccccccccbccccccccccccccccccccccccccccaacccccaaaccaccbbcbbcccccccccccccccccccccccccccbccaaaaccccccccaccacccccccaccccccccccccccacccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbbbbbbcccccccccccccccccccccbbbbbbccccccccccccccccccbbbbbbccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbbbbbbbbbbbbcccccccccccccccccccccccccccccccccaccccaacccccccccccccccccccccccccccccccccaacccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccaccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccaccacccccaccbcccccccbccccacccaccbbccacccccccccccbbaccacccaccaccaccaccccaccacccccccacccaccccbbccccccccccccbcccccccccccccbcccccccccccccccccccccccccccccbcbcccccccccccccccbbbcccccccccccccbccccccccccccccccccccccccccccacccccbcccccccccbbbcccbcbccbccbccccccccccccccccccccbccccccbccccccccccccccccccbccccccccbbcccccccccccccccccbacccaccccccbcccccbccccbbbcbccccccccccccccccccccccbbbbbcccbccbcccccccccbcbcccccccccccccccccccccccccccccccccccccccccccccccccccccccccabcccacccccaccccccccacacccccccccccccccaccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccacccccccccccccccccccaacccccccccccccccccccccccccccccccccccccccccccccccccccaccccccccccccccccccccccaccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccaaaccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbccccccccccccccbcacccccccbcccbccbcccccccccccccccccccccccccccbcccccccccccccccccccccccccccbcccccccccccccccccccccccccbcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbbbbbbbbcccccccccccccccccccccccccccbbbcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbbbccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbcccccccccccccccccccccccccccccccccccccccccccccccccccccccbcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbbbcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbccccccccccbccccccccccccccbccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
 Search.StaticIndexContextBlob = [==[auras3_buffs
@@ -5306,9 +5306,10 @@ ping
 pings
 12
 playerresourcepingenabled
-Hide Advanced menu section
+Hide the motion preview in Edit Mode
 Hide > Advanced
-hide advanced menu section
+hide the motion preview in edit mode
+motion
 hideadvancedmenu
 MSUF menu font
 Global > Menu
@@ -5359,7 +5360,6 @@ Reduce menu motion
 Setting > Reduce
 reduce menu motion
 reduce
-motion
 reducemotion
 Send anonymous usage data to Wago
 Global > Telemetry
@@ -10415,7 +10415,7 @@ Own text style
 ping system health mana pingsystem
 !96!Native Player resource pings
 !320!Contextual pings over the MSUF Player frame can call out health and, when Blizzard supports it, mana. Blizzard does not expose separate Health/Power selection or Energy, Rage and Focus pings. The portrait keeps the normal Player unit ping and radial wheel.
-!96!Hide Advanced menu section
+!96!Hide the motion preview in Edit Mode
 !320!Hides extra advanced buttons such as the Motion preview toggle in Edit Mode.
 Blizzard default
 Preset accent (default)
@@ -11360,7 +11360,7 @@ own text style gives this frame or group its own text style colors and name shor
 behavior
 highlight thickness
 blizzard frames ping system health mana pingsystem native player resource pings contextual pings over the msuf player frame can call out health and when blizzard supports it mana blizzard does not expose separate health power selection or energy rage and focus pings the portrait keeps the normal player unit ping and radial wheel855,856,857
-behavior hide advanced menu section hides extra advanced buttons such as the motion preview toggle in edit mode858,859
+behavior hide the motion preview in edit mode hides extra advanced buttons such as the motion preview toggle in edit mode858,859
 behavior key blizzard default same as all frames friz quadrata default arial default morpheus default skurri default expressway regular msuf expressway bold msuf expressway semibold msuf expressway extrabold msuf expressway condensed light msuf fritz soundscape avantgarde lt book regular cruzen gotham narrow ultra cruzen expressway condensed light msuf default860,659,634,635,636,637,638,639,640,641,642,643,644,645,646,647
 behavior preset accent default class color ember jade violet custom861,254,862,863,864,725
 behavior msuf forever midnight blue midnight dark class color ember jade violet custom865,866,867,254,862,863,864,725
@@ -13505,16 +13505,16 @@ Search.StaticIndexBlob = [==[
 @5259	@5275	@3	general.slashMenuSnapEnabled		@5276	@5277	@5262:setting%2Eslash%2Emenu%2Esnap%2Eenabled	@5261			@3854,5263,128,1589,5278,117,5279,228,1649,5280,9,2261,5279,2087,2165,117,3,197,5281|@601
 @5259	@5282	@3	general.highlightEnabled		@5283	@5284	@5262:setting%2Ehighlight%2Eenabled	@5273			@3854,5263,128,1589,1962,228,1649,3986,1962,3,197,5285|@1
 @5259	@5286	@3	general.playerResourcePingEnabled		@5287	@5288	@5262:setting%2Eplayer%2Eresource%2Eping%2Eenabled	@5289			@3854,5263,128,1589,50,150,5290,228,1649,45,50,150,5291,5292,314,3,197,5293|@603
-@5259	@5294	@3	general.hideAdvancedMenu		@5295	@5296	@5262:setting%2Ehide%2Eadvanced%2Emenu	@5261			@3854,5263,128,1589,22,149,117,22,149,117,1618,3,197,5297|@604
-@5259	@5298	@31	general.menuFontKey		@5299	@5300	@5262:menu%2Efont	@5261			@3854,5263,128,117,433,2013,117,433,31,197,5301|@605
-@5259	@5302	@31	general.menuAccent		@5303	@5304	@5262:setting%2Emenu%2Eaccent	@5261			@3854,5263,128,1589,117,4208,117,4208,312,31,197,5305|@606
-@5259	@5306	@31	general.menuAppearancePreset		@5307	@5308	@5262:setting%2Emenu%2Eappearance%2Epreset	@5261			@3854,5263,128,1589,117,10,738,31,197,5309|@607
-@5259	@5310	@31	general.menuLocale		@5311	@5312	@5262:language%2Eselection	@5313			@3854,5263,128,5314,2068,117,5314,31,197,5315|@608
-@5259	@5316	@31	general.unitTooltipModifier		@5317	@5318	@5262:tooltips%2Emodifier	@5319			@3854,5263,128,5320,5321,5321,5322,31,197,5323|@609
-@5259	@5324	@3	general.muteMenuSounds		@5325	@5326	@5262:setting%2Emute%2Emenu%2Esounds	@5261			@3854,5263,128,1589,5327,117,5328,5327,2013,117,5328,3,197,5329|@601
-@5259	@5330	@713	general.numberAbbrevStyle		@5331	@5332	@5262:setting%2Enumber%2Eabbrev%2Estyle	@5313			@3854,5263,128,1589,1024,5333,9,1024,5334,713,197,5335|@610
-@5259	@5336	@3	general.playTargetSelectLostSounds		@5337	@5338	@5262:setting%2Eplay%2Etarget%2Eselect%2Elost%2Esounds	@5289			@3854,5263,128,1589,5339,77,3677,5340,5328,5339,5341,49,77,1772,77,5340,3,197,5342|@611
-@5259	@5343	@3	general.reduceMotion		@5344	@5345	@5262:setting%2Ereduce%2Emotion	@5261			@3854,5263,128,1589,5346,5347,5346,117,5347,3,197,5348|@601
+@5259	@5294	@3	general.hideAdvancedMenu		@5295	@5296	@5262:setting%2Ehide%2Eadvanced%2Emenu	@5261			@3854,5263,128,1589,22,149,117,22,848,5297,196,1383,1911,446,3,197,5298|@604
+@5259	@5299	@31	general.menuFontKey		@5300	@5301	@5262:menu%2Efont	@5261			@3854,5263,128,117,433,2013,117,433,31,197,5302|@605
+@5259	@5303	@31	general.menuAccent		@5304	@5305	@5262:setting%2Emenu%2Eaccent	@5261			@3854,5263,128,1589,117,4208,117,4208,312,31,197,5306|@606
+@5259	@5307	@31	general.menuAppearancePreset		@5308	@5309	@5262:setting%2Emenu%2Eappearance%2Epreset	@5261			@3854,5263,128,1589,117,10,738,31,197,5310|@607
+@5259	@5311	@31	general.menuLocale		@5312	@5313	@5262:language%2Eselection	@5314			@3854,5263,128,5315,2068,117,5315,31,197,5316|@608
+@5259	@5317	@31	general.unitTooltipModifier		@5318	@5319	@5262:tooltips%2Emodifier	@5320			@3854,5263,128,5321,5322,5322,5323,31,197,5324|@609
+@5259	@5325	@3	general.muteMenuSounds		@5326	@5327	@5262:setting%2Emute%2Emenu%2Esounds	@5261			@3854,5263,128,1589,5328,117,5329,5328,2013,117,5329,3,197,5330|@601
+@5259	@5331	@713	general.numberAbbrevStyle		@5332	@5333	@5262:setting%2Enumber%2Eabbrev%2Estyle	@5314			@3854,5263,128,1589,1024,5334,9,1024,5335,713,197,5336|@610
+@5259	@5337	@3	general.playTargetSelectLostSounds		@5338	@5339	@5262:setting%2Eplay%2Etarget%2Eselect%2Elost%2Esounds	@5289			@3854,5263,128,1589,5340,77,3677,5341,5329,5340,5342,49,77,1772,77,5341,3,197,5343|@611
+@5259	@5344	@3	general.reduceMotion		@5345	@5346	@5262:setting%2Ereduce%2Emotion	@5261			@3854,5263,128,1589,5347,5297,5347,117,5297,3,197,5348|@601
 @5259	@5349	@3			@5350	@5351	@5262:telemetry%2Eanalytics	@5352			@3854,5263,128,5353,5354,5355,5356,5357,5358,183,3706,3|@612
 @5259	@5359	@3	general.blizzardEditModeIntegration			@5360	@5262:setting%2Eblizzard%2Eedit%2Emode%2Eintegration				@3854,5263,128,1589,19,1911,446,5361,203,19,21,1383,2013,1911,446,3,197,5362|@613
 @5259	@5363	@3	general.dandersEditModeIntegration		@5364	@5365	@5262:setting%2Edanders%2Eedit%2Emode%2Eintegration	@5366			@3854,5263,128,1589,5367,1911,446,5361,203,5368,1383,2013,1911,446,3,197,5369|@614
@@ -13523,17 +13523,17 @@ Search.StaticIndexBlob = [==[
 @5259	@5378	@3	general.grid2EditModeIntegration		@5364	@5379	@5262:setting%2Egrid2%2Eedit%2Emode%2Eintegration	@5366			@3854,5263,128,1589,5380,1911,446,5361,203,5380,1383,2013,1911,446,3,197,5381|@617
 @5259	@5382	@3	general.showGameMenuButton		@5383	@5384	@5262:setting%2Eshow%2Egame%2Emenu%2Ebutton	@5261			@3854,5263,128,1589,203,5385,117,38,203,2013,38,1383,5385,117,3,197,5386|@601
 @5259	@5387	@3	general.showMinimapIcon		@5388	@5389	@5262:setting%2Eshow%2Eminimap%2Eicon	@5289			@3854,5263,128,1589,203,3834,34,203,2013,3834,34,3,197,5390|@611
-@5259	@5391	@3	general.tooltipShowAuraCasterNames		@5392	@5393	@5262:setting%2Etooltip%2Eshow%2Eaura%2Ecaster%2Enames	@5319			@3854,5263,128,1589,2186,203,20,273,2537,203,273,2537,1383,20,5320,3,197,5394|@618
+@5259	@5391	@3	general.tooltipShowAuraCasterNames		@5392	@5393	@5262:setting%2Etooltip%2Eshow%2Eaura%2Ecaster%2Enames	@5320			@3854,5263,128,1589,2186,203,20,273,2537,203,273,2537,1383,20,5321,3,197,5394|@618
 @5259	@5395	@3	general.showNavigationIcons		@5396	@5397	@5262:setting%2Eshow%2Enavigation%2Eicons	@5261			@3854,5263,128,1589,203,5398,14,3,197,5399|@619
 @5259	@5400	@3	general.previewDragHintAnimationEnabled		@5401	@5402	@5262:setting%2Epreview%2Edrag%2Ehint%2Eanimation%2Eenabled	@5261			@3854,5263,128,1589,196,1613,5403,60,228,203,196,1613,5403,60,3,197,5404|@619
-@5259	@5405	@3	general.tooltipShowAuraSpellIDs		@5406	@5407	@5262:setting%2Etooltip%2Eshow%2Eaura%2Espell%2Eids	@5319			@3854,5263,128,1589,2186,203,20,876,1788,203,876,1788,1383,20,5320,3,197,5408|@620
-@5259	@5409	@31	general.unitTooltipMode		@5410	@5411	@5262:tooltips%2Evisibility%2Emode	@5319			@3854,5263,128,5320,509,446,203,3765,23,5320,31,197,5412|@621
+@5259	@5405	@3	general.tooltipShowAuraSpellIDs		@5406	@5407	@5262:setting%2Etooltip%2Eshow%2Eaura%2Espell%2Eids	@5320			@3854,5263,128,1589,2186,203,20,876,1788,203,876,1788,1383,20,5321,3,197,5408|@620
+@5259	@5409	@31	general.unitTooltipMode		@5410	@5411	@5262:tooltips%2Evisibility%2Emode	@5320			@3854,5263,128,5321,509,446,203,3765,23,5321,31,197,5412|@621
 @5259	@5413	@3	general.showWelcomeMessage		@5414	@5415	@5262:setting%2Eshow%2Ewelcome%2Emessage	@5352			@3854,5263,128,1589,203,5416,5417,3,197,5418|@612
 @5259	@2479	@31	general.highlightStyle		@5271	@9	@5262:mouseover%2Estyle	@5273			@3854,5263,128,3986,9,31,197,5419|@622
 @5259	@5420	@3	general.versionCheckEnabled		@5421	@5422	@5262:setting%2Eversion%2Echeck%2Eenabled	@5352			@3854,5263,128,1589,5423,1421,228,5424,1773,543,3054,5425,2013,5426,510,3,197,5427|@623
 @5259	@5428	@3	general.menuAccentTintSurfaces		@5429	@5430	@5262:setting%2Emenu%2Eaccent%2Etint%2Esurfaces	@5261			@3854,5263,128,1589,117,4208,2184,5431,2184,117,5431,3,197,5432|@624
-@5259	@5433	@31	general.unitTooltipAnchor		@5317	@5434	@5262:tooltips%2Eanchor	@5319			@3854,5263,128,5320,164,2186,164,31,197,5435|@625
-@5259	@5436	@31	general.unitTooltipProvider		@5317	@5437	@5262:tooltips%2Eprovider	@5319			@3854,5263,128,5320,2844,2186,621,31,197,5438|@626
+@5259	@5433	@31	general.unitTooltipAnchor		@5318	@5434	@5262:tooltips%2Eanchor	@5320			@3854,5263,128,5321,164,2186,164,31,197,5435|@625
+@5259	@5436	@31	general.unitTooltipProvider		@5318	@5437	@5262:tooltips%2Eprovider	@5320			@3854,5263,128,5321,2844,2186,621,31,197,5438|@626
 @5259	@5439	@3	general.mapkoSkinMenus		@5440	@5441	@5262:setting%2Emapko%2Eskin%2Emenus	@5442			@3854,5263,128,1589,5443,40,5444,925,5445,2087,2013,5444,3,197,5446|@1
 @5259	@5447	@3	general.nsrtNicknameIntegration		@5448	@5449	@5262:setting%2Ensrt%2Enickname%2Eintegration	@5450			@3854,5263,128,1589,5451,5452,5361,925,5451,5453,49,2013,21,3,197,5454|@627
 @3707	@5455	@31		switch_profile	@5456	@5457	@5459:profile%2Eselect	@5458			@3707,149,5460,3655,3677,31,5461,3655|@628
@@ -13857,7 +13857,7 @@ Search.StaticIndexBlob = [==[
 @5659	@1956	@31	auras3.perUnit.arena1.layoutShared.buffAuraBarStyle		@97	@1957	@5694:lane%2Ebuff%2Ebars%2Ebar-growth	@8	@5673	@5807	@67,68,8,3765,1719,33,11,155,176,1952,7,1952,921,31,6,5678,5730,5756,5808|@671
 @5659	@1956	@31	auras3.perUnit.arena1.layoutShared.debuffAuraBarStyle		@99	@1957	@5694:lane%2Edebuff%2Ebars%2Ebar-growth	@8	@5673	@5809	@67,68,8,3765,1719,33,28,155,176,1952,27,1952,921,31,6,5678,5730,5756,5810|@740
 @5659	@2876	@3	arena.showHP		@1048	@475	@5742:hp%2Eshow	@126	@2372	@6141	@3765,126,172,203,175,126,172,126,67,68,3,68,1495|@741
-@5659	@6142	@31			@5701	@6143	@5706:motion	@5703	@5704	@6144	@67,68,3765,249,325,5347,249,314,172,176,60,31|@742
+@5659	@6142	@31			@5701	@6143	@5706:motion	@5703	@5704	@6144	@67,68,3765,249,325,5297,249,314,172,176,60,31|@742
 @5659	@2879	@79	arena.hpTextLayer		@1048	@2880	@5742:advanced%2Ehptextlayer	@126	@2372	@6145	@3765,126,149,6146,175,126,172,325,67,68,79,68,6146|@743
 @5659	@6147	@79			@5701	@6148	@5706:healththreshold	@5703	@5704	@6149	@67,68,3765,249,325,6150,249,314,172,310,79|@1
 @5659	@2883	@31	arena.healthGainStyle		@4069	@2884	@5661:health_gain_style	@5660			@3765,2597,175,641,9,175,176,2884,67,68,31,68,2886|@744
@@ -14366,7 +14366,7 @@ Search.StaticIndexBlob = [==[
 @6725	@1956	@31	auras3.perUnit.boss1.layoutShared.buffAuraBarStyle		@97	@1957	@6737:lane%2Ebuff%2Ebars%2Ebar-growth	@8	@5673	@6781	@67,70,8,3765,1719,33,11,155,176,1952,7,1952,921,31,6,5678,6746,5756,5808|@671
 @6725	@1956	@31	auras3.perUnit.boss1.layoutShared.debuffAuraBarStyle		@99	@1957	@6737:lane%2Edebuff%2Ebars%2Ebar-growth	@8	@5673	@6782	@67,70,8,3765,1719,33,28,155,176,1952,27,1952,921,31,6,5678,6746,5756,5810|@740
 @6725	@2876	@3	boss.showHP		@1048	@475	@6763:hp%2Eshow	@126	@2372	@6933	@3765,126,172,203,175,126,172,126,67,70,3,70,1495|@741
-@6725	@6142	@31			@5701	@6143	@6739:motion	@5703	@5704	@6934	@67,70,3765,249,325,5347,249,314,172,176,60,31|@742
+@6725	@6142	@31			@5701	@6143	@6739:motion	@5703	@5704	@6934	@67,70,3765,249,325,5297,249,314,172,176,60,31|@742
 @6725	@2879	@79	boss.hpTextLayer		@1048	@2880	@6763:advanced%2Ehptextlayer	@126	@2372	@6935	@3765,126,149,6146,175,126,172,325,67,70,79,70,6146|@743
 @6725	@6147	@79			@5701	@6148	@6739:healththreshold	@5703	@5704	@6936	@67,70,3765,249,325,6150,249,314,172,310,79|@1
 @6725	@2883	@31	boss.healthGainStyle		@4069	@2884	@6726:health_gain_style	@5660			@3765,2597,175,641,9,175,176,2884,67,70,31,70,2886|@744
@@ -14877,7 +14877,7 @@ Search.StaticIndexBlob = [==[
 @7214	@1956	@31	auras3.perUnit.focus.layoutShared.buffAuraBarStyle		@97	@1957	@7226:lane%2Ebuff%2Ebars%2Ebar-growth	@8	@5673	@7263	@67,72,8,3765,1719,33,11,155,176,1952,7,1952,921,31,6,5678,72,5756,5808|@671
 @7214	@1956	@31	auras3.perUnit.focus.layoutShared.debuffAuraBarStyle		@99	@1957	@7226:lane%2Edebuff%2Ebars%2Ebar-growth	@8	@5673	@7264	@67,72,8,3765,1719,33,28,155,176,1952,27,1952,921,31,6,5678,72,5756,5810|@740
 @7214	@2876	@3	focus.showHP		@1048	@475	@7251:hp%2Eshow	@126	@2372	@7413	@3765,126,172,203,175,126,172,126,67,72,3,72,1495|@741
-@7214	@6142	@31			@5701	@6143	@7228:motion	@5703	@5704	@7414	@67,72,3765,249,325,5347,249,314,172,176,60,31|@742
+@7214	@6142	@31			@5701	@6143	@7228:motion	@5703	@5704	@7414	@67,72,3765,249,325,5297,249,314,172,176,60,31|@742
 @7214	@2879	@79	focus.hpTextLayer		@1048	@2880	@7251:advanced%2Ehptextlayer	@126	@2372	@7415	@3765,126,149,6146,175,126,172,325,67,72,79,72,6146|@743
 @7214	@6147	@79			@5701	@6148	@7228:healththreshold	@5703	@5704	@7416	@67,72,3765,249,325,6150,249,314,172,310,79|@1
 @7214	@2883	@31	focus.healthGainStyle		@4069	@2884	@7215:health_gain_style	@5660			@3765,2597,175,641,9,175,176,2884,67,72,31,72,2886|@744
@@ -15256,7 +15256,7 @@ Search.StaticIndexBlob = [==[
 @7662	@6121	@3	focustarget.portraitBlizzardCorner		@1332	@6122	@7665:portraitblizzardcorner	@1333	@5734	@7739	@3765,1333,6124,6125,2308,6126,67,6599,3,6599,6124|@720
 @7662	@6127	@3			@5701	@3921	@7670:gradientenabled	@5703	@5704	@7740	@67,6599,3765,249,325,6129,249,314,3921,3|@1
 @7662	@2876	@3	focustarget.showHP		@1048	@475	@7676:hp%2Eshow	@126	@2372	@7741	@3765,126,172,203,175,126,172,126,67,6599,3,6599,1495|@741
-@7662	@6142	@31			@5701	@6143	@7670:motion	@5703	@5704	@7742	@67,6599,3765,249,325,5347,249,314,172,176,60,31|@742
+@7662	@6142	@31			@5701	@6143	@7670:motion	@5703	@5704	@7742	@67,6599,3765,249,325,5297,249,314,172,176,60,31|@742
 @7662	@2879	@79	focustarget.hpTextLayer		@1048	@2880	@7676:advanced%2Ehptextlayer	@126	@2372	@7743	@3765,126,149,6146,175,126,172,325,67,6599,79,6599,6146|@743
 @7662	@6147	@79			@5701	@6148	@7670:healththreshold	@5703	@5704	@7744	@67,6599,3765,249,325,6150,249,314,172,310,79|@1
 @7662	@2883	@31	focustarget.healthGainStyle		@4069	@2884	@7663:health_gain_style	@5660			@3765,2597,175,641,9,175,176,2884,67,6599,31,6599,2886|@744
@@ -15550,7 +15550,7 @@ Search.StaticIndexBlob = [==[
 @7818	@1956	@31	auras3.perUnit.pet.layoutShared.buffAuraBarStyle		@97	@1957	@7829:lane%2Ebuff%2Ebars%2Ebar-growth	@8	@5673	@7863	@67,74,8,3765,1719,33,11,155,176,1952,7,1952,921,31,6,5678,74,5756,5808|@671
 @7818	@1956	@31	auras3.perUnit.pet.layoutShared.debuffAuraBarStyle		@99	@1957	@7829:lane%2Edebuff%2Ebars%2Ebar-growth	@8	@5673	@7864	@67,74,8,3765,1719,33,28,155,176,1952,27,1952,921,31,6,5678,74,5756,5810|@740
 @7818	@2876	@3	pet.showHP		@1048	@475	@7851:hp%2Eshow	@126	@2372	@7978	@3765,126,172,203,175,126,172,126,67,74,3,74,1495|@741
-@7818	@6142	@31			@5701	@6143	@7831:motion	@5703	@5704	@7979	@67,74,3765,249,325,5347,249,314,172,176,60,31|@742
+@7818	@6142	@31			@5701	@6143	@7831:motion	@5703	@5704	@7979	@67,74,3765,249,325,5297,249,314,172,176,60,31|@742
 @7818	@2879	@79	pet.hpTextLayer		@1048	@2880	@7851:advanced%2Ehptextlayer	@126	@2372	@7980	@3765,126,149,6146,175,126,172,325,67,74,79,74,6146|@743
 @7818	@6147	@79			@5701	@6148	@7831:healththreshold	@5703	@5704	@7981	@67,74,3765,249,325,6150,249,314,172,310,79|@1
 @7818	@2883	@31	pet.healthGainStyle		@4069	@2884	@7819:health_gain_style	@5660			@3765,2597,175,641,9,175,176,2884,67,74,31,74,2886|@744
@@ -15883,7 +15883,7 @@ Search.StaticIndexBlob = [==[
 @8173	@6121	@3	pettarget.portraitBlizzardCorner		@1332	@6122	@8176:portraitblizzardcorner	@1333	@5734	@8248	@3765,1333,6124,6125,2308,6126,67,6602,3,6602,6124|@720
 @8173	@6127	@3			@5701	@3921	@8181:gradientenabled	@5703	@5704	@8249	@67,6602,3765,249,325,6129,249,314,3921,3|@1
 @8173	@2876	@3	pettarget.showHP		@1048	@475	@8187:hp%2Eshow	@126	@2372	@8250	@3765,126,172,203,175,126,172,126,67,6602,3,6602,1495|@741
-@8173	@6142	@31			@5701	@6143	@8181:motion	@5703	@5704	@8251	@67,6602,3765,249,325,5347,249,314,172,176,60,31|@742
+@8173	@6142	@31			@5701	@6143	@8181:motion	@5703	@5704	@8251	@67,6602,3765,249,325,5297,249,314,172,176,60,31|@742
 @8173	@2879	@79	pettarget.hpTextLayer		@1048	@2880	@8187:advanced%2Ehptextlayer	@126	@2372	@8252	@3765,126,149,6146,175,126,172,325,67,6602,79,6602,6146|@743
 @8173	@6147	@79			@5701	@6148	@8181:healththreshold	@5703	@5704	@8253	@67,6602,3765,249,325,6150,249,314,172,310,79|@1
 @8173	@2883	@31	pettarget.healthGainStyle		@4069	@2884	@8174:health_gain_style	@5660			@3765,2597,175,641,9,175,176,2884,67,6602,31,6602,2886|@744
@@ -16211,7 +16211,7 @@ Search.StaticIndexBlob = [==[
 @8327	@1956	@31	auras3.perUnit.player.layoutShared.buffAuraBarStyle		@97	@1957	@8342:lane%2Ebuff%2Ebars%2Ebar-growth	@8	@5673	@8383	@67,50,8,3765,1719,33,11,155,176,1952,7,1952,921,31,6,5678,50,5756,5808|@671
 @8327	@1956	@31	auras3.perUnit.player.layoutShared.debuffAuraBarStyle		@99	@1957	@8342:lane%2Edebuff%2Ebars%2Ebar-growth	@8	@5673	@8384	@67,50,8,3765,1719,33,28,155,176,1952,27,1952,921,31,6,5678,50,5756,5810|@740
 @8327	@2876	@3	player.showHP		@1048	@475	@8366:hp%2Eshow	@126	@2372	@8555	@3765,126,172,203,175,126,172,126,67,50,3,50,1495|@741
-@8327	@6142	@31			@5701	@6143	@8344:motion	@5703	@5704	@8556	@67,50,3765,249,325,5347,249,314,172,176,60,31|@742
+@8327	@6142	@31			@5701	@6143	@8344:motion	@5703	@5704	@8556	@67,50,3765,249,325,5297,249,314,172,176,60,31|@742
 @8327	@2879	@79	player.hpTextLayer		@1048	@2880	@8366:advanced%2Ehptextlayer	@126	@2372	@8557	@3765,126,149,6146,175,126,172,325,67,50,79,50,6146|@743
 @8327	@6147	@79			@5701	@6148	@8344:healththreshold	@5703	@5704	@8558	@67,50,3765,249,325,6150,249,314,172,310,79|@1
 @8327	@2883	@31	player.healthGainStyle		@4069	@2884	@8328:health_gain_style	@5660			@3765,2597,175,641,9,175,176,2884,67,50,31,50,2886|@744
@@ -16715,7 +16715,7 @@ Search.StaticIndexBlob = [==[
 @8821	@1956	@31	auras3.perUnit.target.layoutShared.buffAuraBarStyle		@97	@1957	@8833:lane%2Ebuff%2Ebars%2Ebar-growth	@8	@5673	@8871	@67,77,8,3765,1719,33,11,155,176,1952,7,1952,921,31,6,5678,77,5756,5808|@671
 @8821	@1956	@31	auras3.perUnit.target.layoutShared.debuffAuraBarStyle		@99	@1957	@8833:lane%2Edebuff%2Ebars%2Ebar-growth	@8	@5673	@8872	@67,77,8,3765,1719,33,28,155,176,1952,27,1952,921,31,6,5678,77,5756,5810|@740
 @8821	@2876	@3	target.showHP		@1048	@475	@8858:hp%2Eshow	@126	@2372	@9026	@3765,126,172,203,175,126,172,126,67,77,3,77,1495|@741
-@8821	@6142	@31			@5701	@6143	@8835:motion	@5703	@5704	@9027	@67,77,3765,249,325,5347,249,314,172,176,60,31|@742
+@8821	@6142	@31			@5701	@6143	@8835:motion	@5703	@5704	@9027	@67,77,3765,249,325,5297,249,314,172,176,60,31|@742
 @8821	@2879	@79	target.hpTextLayer		@1048	@2880	@8858:advanced%2Ehptextlayer	@126	@2372	@9028	@3765,126,149,6146,175,126,172,325,67,77,79,77,6146|@743
 @8821	@6147	@79			@5701	@6148	@8835:healththreshold	@5703	@5704	@9029	@67,77,3765,249,325,6150,249,314,172,310,79|@1
 @8821	@2883	@31	target.healthGainStyle		@4069	@2884	@8822:health_gain_style	@5660			@3765,2597,175,641,9,175,176,2884,67,77,31,77,2886|@744
@@ -17103,7 +17103,7 @@ Search.StaticIndexBlob = [==[
 @9282	@6121	@3	targettarget.portraitBlizzardCorner		@1332	@6122	@9285:portraitblizzardcorner	@1333	@5734	@9357	@3765,1333,6124,6125,2308,6126,67,6606,3,6606,6124|@720
 @9282	@6127	@3			@5701	@3921	@9290:gradientenabled	@5703	@5704	@9358	@67,6606,3765,249,325,6129,249,314,3921,3|@1
 @9282	@2876	@3	targettarget.showHP		@1048	@475	@9296:hp%2Eshow	@126	@2372	@9359	@3765,126,172,203,175,126,172,126,67,6606,3,6606,1495|@741
-@9282	@6142	@31			@5701	@6143	@9290:motion	@5703	@5704	@9360	@67,6606,3765,249,325,5347,249,314,172,176,60,31|@742
+@9282	@6142	@31			@5701	@6143	@9290:motion	@5703	@5704	@9360	@67,6606,3765,249,325,5297,249,314,172,176,60,31|@742
 @9282	@2879	@79	targettarget.hpTextLayer		@1048	@2880	@9296:advanced%2Ehptextlayer	@126	@2372	@9361	@3765,126,149,6146,175,126,172,325,67,6606,79,6606,6146|@743
 @9282	@6147	@79			@5701	@6148	@9290:healththreshold	@5703	@5704	@9362	@67,6606,3765,249,325,6150,249,314,172,310,79|@1
 @9282	@2883	@31	targettarget.healthGainStyle		@4069	@2884	@9283:health_gain_style	@5660			@3765,2597,175,641,9,175,176,2884,67,6606,31,6606,2886|@744

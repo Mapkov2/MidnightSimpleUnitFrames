@@ -10,7 +10,7 @@ local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 local Search = M.Search or {}
 M.Search = Search
-Search.StaticIndexSourceSha256 = "16EB83D7BBE69895825EF3C774FC80D6D06B2B7355739CADDC8586D36BE1ACC2"
+Search.StaticIndexSourceSha256 = "1C82FB89B2465C9C32E4F49E48986543ECD5339FC3421783BB9A3030B52F7410"
 Search.StaticIndexRecordCount = 4807
 Search.StaticIndexClientMasks = "|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||ll|ll|||||||||||||||||||||||||||l||||||||||p|||||||||||||||||||||||||||||||||||||||||||||||pppppp|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||llllll||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||llllllllllll|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l|||||||l|||||||||||||||||||||||||||||||||||||||||||||||||||||ll||||||||||||||||||||||||||||||||||||||||||||||||||||||||||p|||||||||||||||||||p||||||||||||||||||||||||||p|||||||||||p||||||||||||||||||||||||p||||||||||||||||||||||||||||||||||l|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||p||||||||p||||||||||p|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||x|||p||||x||||||xx||||||||||||||||||||||||||||||||||||||p|||||||||||||||||||||||||||||||||||||||||||||||||||||||p||||x||||||||||||||||||||||||||||||x|||||||x||||||||x|||||||||||||||||||||||xpx||||x||||||||||||||x||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||x|||||x||||||x||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l||||||||l|||l||l|||||||||||||||||||||||||||||l||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxpxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxhhhxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||ddddd||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||lll|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||p|||||||||||||||||||||||||||l|||||||||||||||l|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||"
 Search.StaticIndexContextBlob = [==[auras3_buffs
@@ -4821,9 +4821,10 @@ Enable mouseover highlight
 Setting > Highlight
 enable mouseover highlight
 highlightenabled
-Hide Advanced menu section
+Hide the motion preview in Edit Mode
 Hide > Advanced
-hide advanced menu section
+hide the motion preview in edit mode
+motion
 hideadvancedmenu
 MSUF menu font
 Global > Menu
@@ -4875,7 +4876,6 @@ Reduce menu motion
 Setting > Reduce
 reduce menu motion
 reduce
-motion
 reducemotion
 Send anonymous usage data to Wago
 Global > Telemetry
@@ -9453,7 +9453,7 @@ Keep start (first letters)
 !320!Gives this frame or group its own text style, colors and name shortening. The font family always comes from All frames.
 !96!Own text style
 Own text style
-!96!Hide Advanced menu section
+!96!Hide the motion preview in Edit Mode
 !320!Hides extra advanced buttons such as the Motion preview toggle in Edit Mode.
 Blizzard default
 Preset accent (default)
@@ -10310,7 +10310,7 @@ keep end last letters keep start first letters truncation style chooses which si
 own text style gives this frame or group its own text style colors and name shortening the font family always comes from all frames809,810,811
 behavior
 highlight thickness
-behavior hide advanced menu section hides extra advanced buttons such as the motion preview toggle in edit mode812,813
+behavior hide the motion preview in edit mode hides extra advanced buttons such as the motion preview toggle in edit mode812,813
 behavior key blizzard default same as all frames friz quadrata default arial default morpheus default skurri default expressway regular msuf expressway bold msuf expressway semibold msuf expressway extrabold msuf expressway condensed light msuf fritz soundscape avantgarde lt book regular cruzen gotham narrow ultra cruzen expressway condensed light msuf default814,620,593,594,595,596,597,598,599,600,601,602,603,604,605,606
 behavior preset accent default class color ember jade violet custom815,226,816,817,818,686
 behavior msuf forever midnight blue midnight dark class color ember jade violet custom819,820,821,226,816,817,818,686
@@ -12224,16 +12224,16 @@ Search.StaticIndexBlob = [==[
 @4782	@4793	@50	general.highlightThickness		@4794	@4795	@4785:mouseover%2Esize	@4796			@3399,4786,1668,3532,105,608,105,50,159,4797|@552
 @4782	@4798	@3	general.slashMenuSnapEnabled		@4799	@4800	@4785:setting%2Eslash%2Emenu%2Esnap%2Eenabled	@4784			@3399,4786,1668,1380,4801,95,4802,225,1443,4803,9,1944,4802,1774,1852,95,3,159,4804|@551
 @4782	@4805	@3	general.highlightEnabled		@4806	@4807	@4785:setting%2Ehighlight%2Eenabled	@4796			@3399,4786,1668,1380,1680,225,1443,3532,1680,3,159,4808|@1
-@4782	@4809	@3	general.hideAdvancedMenu		@4810	@4811	@4785:setting%2Ehide%2Eadvanced%2Emenu	@4784			@3399,4786,1668,1380,14,116,95,14,116,95,1412,3,159,4812|@553
-@4782	@4813	@25	general.menuFontKey		@4814	@4815	@4785:menu%2Efont	@4784			@3399,4786,1668,95,320,2978,95,320,25,159,4816|@554
-@4782	@4817	@25	general.menuAccent		@4818	@4819	@4785:setting%2Emenu%2Eaccent	@4784			@3399,4786,1668,1380,95,3749,95,3749,217,25,159,4820|@555
-@4782	@4821	@25	general.menuAppearancePreset		@4822	@4823	@4785:setting%2Emenu%2Eappearance%2Epreset	@4784			@3399,4786,1668,1380,95,10,582,25,159,4824|@556
-@4782	@4825	@25	general.menuLocale		@4826	@4827	@4785:language%2Eselection	@4828			@3399,4786,1668,4829,1761,95,4829,25,159,4830|@557
-@4782	@4831	@25	general.unitTooltipModifier		@4832	@4833	@4785:tooltips%2Emodifier	@4834			@3399,4786,1668,4835,4836,4836,4837,25,159,4838|@558
-@4782	@4839	@3	general.muteMenuSounds		@4840	@4841	@4785:setting%2Emute%2Emenu%2Esounds	@4784			@3399,4786,1668,1380,4842,95,4843,4842,2978,95,4843,3,159,4844|@551
-@4782	@4845	@557	general.numberAbbrevStyle		@4846	@4847	@4785:setting%2Enumber%2Eabbrev%2Estyle	@4828			@3399,4786,1668,1380,826,4848,9,826,4849,557,159,4850|@559
-@4782	@4851	@3	general.playTargetSelectLostSounds		@4852	@4853	@4785:setting%2Eplay%2Etarget%2Eselect%2Elost%2Esounds	@4854			@3399,4786,1668,1380,4855,629,3220,4856,4843,4855,4857,43,629,3178,629,4856,3,159,4858|@560
-@4782	@4859	@3	general.reduceMotion		@4860	@4861	@4785:setting%2Ereduce%2Emotion	@4784			@3399,4786,1668,1380,4862,4863,4862,95,4863,3,159,4864|@551
+@4782	@4809	@3	general.hideAdvancedMenu		@4810	@4811	@4785:setting%2Ehide%2Eadvanced%2Emenu	@4784			@3399,4786,1668,1380,14,116,95,14,2659,4812,156,1171,1645,333,3,159,4813|@553
+@4782	@4814	@25	general.menuFontKey		@4815	@4816	@4785:menu%2Efont	@4784			@3399,4786,1668,95,320,2978,95,320,25,159,4817|@554
+@4782	@4818	@25	general.menuAccent		@4819	@4820	@4785:setting%2Emenu%2Eaccent	@4784			@3399,4786,1668,1380,95,3749,95,3749,217,25,159,4821|@555
+@4782	@4822	@25	general.menuAppearancePreset		@4823	@4824	@4785:setting%2Emenu%2Eappearance%2Epreset	@4784			@3399,4786,1668,1380,95,10,582,25,159,4825|@556
+@4782	@4826	@25	general.menuLocale		@4827	@4828	@4785:language%2Eselection	@4829			@3399,4786,1668,4830,1761,95,4830,25,159,4831|@557
+@4782	@4832	@25	general.unitTooltipModifier		@4833	@4834	@4785:tooltips%2Emodifier	@4835			@3399,4786,1668,4836,4837,4837,4838,25,159,4839|@558
+@4782	@4840	@3	general.muteMenuSounds		@4841	@4842	@4785:setting%2Emute%2Emenu%2Esounds	@4784			@3399,4786,1668,1380,4843,95,4844,4843,2978,95,4844,3,159,4845|@551
+@4782	@4846	@557	general.numberAbbrevStyle		@4847	@4848	@4785:setting%2Enumber%2Eabbrev%2Estyle	@4829			@3399,4786,1668,1380,826,4849,9,826,4850,557,159,4851|@559
+@4782	@4852	@3	general.playTargetSelectLostSounds		@4853	@4854	@4785:setting%2Eplay%2Etarget%2Eselect%2Elost%2Esounds	@4855			@3399,4786,1668,1380,4856,629,3220,4857,4844,4856,4858,43,629,3178,629,4857,3,159,4859|@560
+@4782	@4860	@3	general.reduceMotion		@4861	@4862	@4785:setting%2Ereduce%2Emotion	@4784			@3399,4786,1668,1380,4863,4812,4863,95,4812,3,159,4864|@551
 @4782	@4865	@3			@4866	@4867	@4785:telemetry%2Eanalytics	@4868			@3399,4786,1668,4869,4870,4871,4872,4873,4874,151,3249,3|@561
 @4782	@4875	@3	general.blizzardEditModeIntegration			@4876	@4785:setting%2Eblizzard%2Eedit%2Emode%2Eintegration				@3399,4786,1668,1380,11,1645,333,4877,824,11,13,1171,2978,1645,333,3,159,4878|@562
 @4782	@4879	@3	general.dandersEditModeIntegration		@4880	@4881	@4785:setting%2Edanders%2Eedit%2Emode%2Eintegration	@4882			@3399,4786,1668,1380,4883,1645,333,4877,824,4884,1171,2978,1645,333,3,159,4885|@563
@@ -12241,16 +12241,16 @@ Search.StaticIndexBlob = [==[
 @4782	@4890	@3	general.dominosEditModeIntegration		@4880	@4891	@4785:setting%2Edominos%2Eedit%2Emode%2Eintegration	@4882			@3399,4786,1668,1380,4892,1645,333,4877,824,4892,1171,2978,1645,333,3,159,4893|@565
 @4782	@4894	@3	general.grid2EditModeIntegration		@4880	@4895	@4785:setting%2Egrid2%2Eedit%2Emode%2Eintegration	@4882			@3399,4786,1668,1380,4896,1645,333,4877,824,4896,1171,2978,1645,333,3,159,4897|@566
 @4782	@4898	@3	general.showGameMenuButton		@4899	@4900	@4785:setting%2Eshow%2Egame%2Emenu%2Ebutton	@4784			@3399,4786,1668,1380,824,4901,95,32,824,2978,32,1171,4901,95,3,159,4902|@551
-@4782	@4903	@3	general.showMinimapIcon		@4904	@4905	@4785:setting%2Eshow%2Eminimap%2Eicon	@4854			@3399,4786,1668,1380,824,3379,28,824,2978,3379,28,3,159,4906|@560
+@4782	@4903	@3	general.showMinimapIcon		@4904	@4905	@4785:setting%2Eshow%2Eminimap%2Eicon	@4855			@3399,4786,1668,1380,824,3379,28,824,2978,3379,28,3,159,4906|@560
 @4782	@4907	@3	general.showNavigationIcons		@4908	@4909	@4785:setting%2Eshow%2Enavigation%2Eicons	@4784			@3399,4786,1668,1380,824,4910,805,3,159,4911|@567
 @4782	@4912	@3	general.previewDragHintAnimationEnabled		@4913	@4914	@4785:setting%2Epreview%2Edrag%2Ehint%2Eanimation%2Eenabled	@4784			@3399,4786,1668,1380,156,1407,4915,157,225,824,156,1407,4915,157,3,159,4916|@567
-@4782	@4917	@25	general.unitTooltipMode		@4918	@4919	@4785:tooltips%2Evisibility%2Emode	@4834			@3399,4786,1668,4835,391,333,824,3309,16,4835,25,159,4920|@568
+@4782	@4917	@25	general.unitTooltipMode		@4918	@4919	@4785:tooltips%2Evisibility%2Emode	@4835			@3399,4786,1668,4836,391,333,824,3309,16,4836,25,159,4920|@568
 @4782	@4921	@3	general.showWelcomeMessage		@4922	@4923	@4785:setting%2Eshow%2Ewelcome%2Emessage	@4868			@3399,4786,1668,1380,824,4924,4925,3,159,4926|@561
 @4782	@2143	@25	general.highlightStyle		@4794	@9	@4785:mouseover%2Estyle	@4796			@3399,4786,1668,3532,9,25,159,4927|@569
 @4782	@4928	@3	general.versionCheckEnabled		@4929	@4930	@4785:setting%2Eversion%2Echeck%2Eenabled	@4868			@3399,4786,1668,1380,4931,1210,225,4932,4933,425,2656,4934,2978,4935,392,3,159,4936|@570
 @4782	@4937	@3	general.menuAccentTintSurfaces		@4938	@4939	@4785:setting%2Emenu%2Eaccent%2Etint%2Esurfaces	@4784			@3399,4786,1668,1380,95,3749,1867,4940,1867,95,4940,3,159,4941|@571
-@4782	@4942	@25	general.unitTooltipAnchor		@4832	@4943	@4785:tooltips%2Eanchor	@4834			@3399,4786,1668,4835,132,1869,132,25,159,4944|@572
-@4782	@4945	@25	general.unitTooltipProvider		@4832	@4946	@4785:tooltips%2Eprovider	@4834			@3399,4786,1668,4835,2483,1869,465,25,159,4947|@573
+@4782	@4942	@25	general.unitTooltipAnchor		@4833	@4943	@4785:tooltips%2Eanchor	@4835			@3399,4786,1668,4836,132,1869,132,25,159,4944|@572
+@4782	@4945	@25	general.unitTooltipProvider		@4833	@4946	@4785:tooltips%2Eprovider	@4835			@3399,4786,1668,4836,2483,1869,465,25,159,4947|@573
 @4782	@4948	@3	general.mapkoSkinMenus		@4949	@4950	@4785:setting%2Emapko%2Eskin%2Emenus	@4951			@3399,4786,1668,1380,4952,34,4953,730,4954,1774,2978,4953,3,159,4955|@1
 @4782	@4956	@3	general.nsrtNicknameIntegration		@4957	@4958	@4785:setting%2Ensrt%2Enickname%2Eintegration	@4959			@3399,4786,1668,1380,4960,4961,4877,730,4960,4962,43,2978,13,3,159,4963|@574
 @3250	@4964	@25		switch_profile	@4965	@4966	@4968:profile%2Eselect	@4967			@3250,116,4969,3198,3220,25,4970,3198|@575
@@ -12451,7 +12451,7 @@ Search.StaticIndexBlob = [==[
 @5079	@1673	@25	auras3.perUnit.arena1.layoutShared.buffGrowthX		@71	@1674	@5115:lane%2Ebuff%2Elayout%2Egrowth	@8	@5094	@5510	@5082,3258,8,3309,1515,27,15,141,1674,7,25,6,5099,5165,5172,5511|@660
 @5079	@1673	@25	auras3.perUnit.arena1.layoutShared.debuffGrowthX		@75	@1674	@5115:lane%2Edebuff%2Elayout%2Egrowth	@8	@5094	@5512	@5082,3258,8,3309,1515,27,22,141,1674,21,25,6,5099,5165,5172,5513|@660
 @5079	@2512	@3	arena.showHP		@851	@357	@5157:hp%2Eshow	@131	@2052	@5514	@3309,131,140,824,143,131,140,131,5082,3258,3,3258,1285|@661
-@5079	@5515	@25			@5122	@5516	@5127:motion	@5124	@5125	@5517	@5082,3258,3309,177,231,4863,177,219,140,144,157,25|@662
+@5079	@5515	@25			@5122	@5516	@5127:motion	@5124	@5125	@5517	@5082,3258,3309,177,231,4812,177,219,140,144,157,25|@662
 @5079	@2515	@50	arena.hpTextLayer		@851	@2516	@5157:advanced%2Ehptextlayer	@131	@2052	@5518	@3309,131,116,5519,143,131,140,231,5082,3258,50,3258,5519|@663
 @5079	@5520	@50			@5122	@5521	@5127:healththreshold	@5124	@5125	@5522	@5082,3258,3309,177,231,5523,177,219,140,215,50|@1
 @5079	@2519	@25	arena.healthGainStyle		@3617	@2520	@5081:health_gain_style	@5080			@3309,2263,143,485,9,143,144,2520,5082,3258,25,3258,2522|@664
@@ -12889,7 +12889,7 @@ Search.StaticIndexBlob = [==[
 @6065	@1673	@25	auras3.perUnit.boss1.layoutShared.buffGrowthX		@71	@1674	@6077:lane%2Ebuff%2Elayout%2Egrowth	@8	@5094	@6245	@5082,825,8,3309,1515,27,15,141,1674,7,25,6,5099,6089,5172,5511|@660
 @6065	@1673	@25	auras3.perUnit.boss1.layoutShared.debuffGrowthX		@75	@1674	@6077:lane%2Edebuff%2Elayout%2Egrowth	@8	@5094	@6246	@5082,825,8,3309,1515,27,22,141,1674,21,25,6,5099,6089,5172,5513|@660
 @6065	@2512	@3	boss.showHP		@851	@357	@6101:hp%2Eshow	@131	@2052	@6247	@3309,131,140,824,143,131,140,131,5082,825,3,825,1285|@661
-@6065	@5515	@25			@5122	@5516	@6079:motion	@5124	@5125	@6248	@5082,825,3309,177,231,4863,177,219,140,144,157,25|@662
+@6065	@5515	@25			@5122	@5516	@6079:motion	@5124	@5125	@6248	@5082,825,3309,177,231,4812,177,219,140,144,157,25|@662
 @6065	@2515	@50	boss.hpTextLayer		@851	@2516	@6101:advanced%2Ehptextlayer	@131	@2052	@6249	@3309,131,116,5519,143,131,140,231,5082,825,50,825,5519|@663
 @6065	@5520	@50			@5122	@5521	@6079:healththreshold	@5124	@5125	@6250	@5082,825,3309,177,231,5523,177,219,140,215,50|@1
 @6065	@2519	@25	boss.healthGainStyle		@3617	@2520	@6066:health_gain_style	@5080			@3309,2263,143,485,9,143,144,2520,5082,825,25,825,2522|@664
@@ -13316,7 +13316,7 @@ Search.StaticIndexBlob = [==[
 @6488	@1673	@25	auras3.perUnit.focus.layoutShared.buffGrowthX		@71	@1674	@6500:lane%2Ebuff%2Elayout%2Egrowth	@8	@5094	@6652	@5082,2005,8,3309,1515,27,15,141,1674,7,25,6,5099,2005,5172,5511|@660
 @6488	@1673	@25	auras3.perUnit.focus.layoutShared.debuffGrowthX		@75	@1674	@6500:lane%2Edebuff%2Elayout%2Egrowth	@8	@5094	@6653	@5082,2005,8,3309,1515,27,22,141,1674,21,25,6,5099,2005,5172,5513|@660
 @6488	@2512	@3	focus.showHP		@851	@357	@6523:hp%2Eshow	@131	@2052	@6654	@3309,131,140,824,143,131,140,131,5082,2005,3,2005,1285|@661
-@6488	@5515	@25			@5122	@5516	@6502:motion	@5124	@5125	@6655	@5082,2005,3309,177,231,4863,177,219,140,144,157,25|@662
+@6488	@5515	@25			@5122	@5516	@6502:motion	@5124	@5125	@6655	@5082,2005,3309,177,231,4812,177,219,140,144,157,25|@662
 @6488	@2515	@50	focus.hpTextLayer		@851	@2516	@6523:advanced%2Ehptextlayer	@131	@2052	@6656	@3309,131,116,5519,143,131,140,231,5082,2005,50,2005,5519|@663
 @6488	@5520	@50			@5122	@5521	@6502:healththreshold	@5124	@5125	@6657	@5082,2005,3309,177,231,5523,177,219,140,215,50|@1
 @6488	@2519	@25	focus.healthGainStyle		@3617	@2520	@6489:health_gain_style	@5080			@3309,2263,143,485,9,143,144,2520,5082,2005,25,2005,2522|@664
@@ -13661,7 +13661,7 @@ Search.StaticIndexBlob = [==[
 @6880	@5493	@3	focustarget.portraitBlizzardCorner		@1120	@5494	@6883:portraitblizzardcorner	@1121	@5149	@6957	@3309,1121,5496,5497,1989,5498,5082,5955,3,5955,5496|@646
 @6880	@5499	@3			@5122	@3466	@6888:gradientenabled	@5124	@5125	@6958	@5082,5955,3309,177,231,5501,177,219,3466,3|@1
 @6880	@2512	@3	focustarget.showHP		@851	@357	@6894:hp%2Eshow	@131	@2052	@6959	@3309,131,140,824,143,131,140,131,5082,5955,3,5955,1285|@661
-@6880	@5515	@25			@5122	@5516	@6888:motion	@5124	@5125	@6960	@5082,5955,3309,177,231,4863,177,219,140,144,157,25|@662
+@6880	@5515	@25			@5122	@5516	@6888:motion	@5124	@5125	@6960	@5082,5955,3309,177,231,4812,177,219,140,144,157,25|@662
 @6880	@2515	@50	focustarget.hpTextLayer		@851	@2516	@6894:advanced%2Ehptextlayer	@131	@2052	@6961	@3309,131,116,5519,143,131,140,231,5082,5955,50,5955,5519|@663
 @6880	@5520	@50			@5122	@5521	@6888:healththreshold	@5124	@5125	@6962	@5082,5955,3309,177,231,5523,177,219,140,215,50|@1
 @6880	@2519	@25	focustarget.healthGainStyle		@3617	@2520	@6881:health_gain_style	@5080			@3309,2263,143,485,9,143,144,2520,5082,5955,25,5955,2522|@664
@@ -13920,7 +13920,7 @@ Search.StaticIndexBlob = [==[
 @7036	@1673	@25	auras3.perUnit.pet.layoutShared.buffGrowthX		@71	@1674	@7047:lane%2Ebuff%2Elayout%2Egrowth	@8	@5094	@7171	@5082,1064,8,3309,1515,27,15,141,1674,7,25,6,5099,1064,5172,5511|@660
 @7036	@1673	@25	auras3.perUnit.pet.layoutShared.debuffGrowthX		@75	@1674	@7047:lane%2Edebuff%2Elayout%2Egrowth	@8	@5094	@7172	@5082,1064,8,3309,1515,27,22,141,1674,21,25,6,5099,1064,5172,5513|@660
 @7036	@2512	@3	pet.showHP		@851	@357	@7067:hp%2Eshow	@131	@2052	@7173	@3309,131,140,824,143,131,140,131,5082,1064,3,1064,1285|@661
-@7036	@5515	@25			@5122	@5516	@7049:motion	@5124	@5125	@7174	@5082,1064,3309,177,231,4863,177,219,140,144,157,25|@662
+@7036	@5515	@25			@5122	@5516	@7049:motion	@5124	@5125	@7174	@5082,1064,3309,177,231,4812,177,219,140,144,157,25|@662
 @7036	@2515	@50	pet.hpTextLayer		@851	@2516	@7067:advanced%2Ehptextlayer	@131	@2052	@7175	@3309,131,116,5519,143,131,140,231,5082,1064,50,1064,5519|@663
 @7036	@5520	@50			@5122	@5521	@7049:healththreshold	@5124	@5125	@7176	@5082,1064,3309,177,231,5523,177,219,140,215,50|@1
 @7036	@2519	@25	pet.healthGainStyle		@3617	@2520	@7037:health_gain_style	@5080			@3309,2263,143,485,9,143,144,2520,5082,1064,25,1064,2522|@664
@@ -14232,7 +14232,7 @@ Search.StaticIndexBlob = [==[
 @7359	@5493	@3	pettarget.portraitBlizzardCorner		@1120	@5494	@7362:portraitblizzardcorner	@1121	@5149	@7434	@3309,1121,5496,5497,1989,5498,5082,5958,3,5958,5496|@646
 @7359	@5499	@3			@5122	@3466	@7367:gradientenabled	@5124	@5125	@7435	@5082,5958,3309,177,231,5501,177,219,3466,3|@1
 @7359	@2512	@3	pettarget.showHP		@851	@357	@7373:hp%2Eshow	@131	@2052	@7436	@3309,131,140,824,143,131,140,131,5082,5958,3,5958,1285|@661
-@7359	@5515	@25			@5122	@5516	@7367:motion	@5124	@5125	@7437	@5082,5958,3309,177,231,4863,177,219,140,144,157,25|@662
+@7359	@5515	@25			@5122	@5516	@7367:motion	@5124	@5125	@7437	@5082,5958,3309,177,231,4812,177,219,140,144,157,25|@662
 @7359	@2515	@50	pettarget.hpTextLayer		@851	@2516	@7373:advanced%2Ehptextlayer	@131	@2052	@7438	@3309,131,116,5519,143,131,140,231,5082,5958,50,5958,5519|@663
 @7359	@5520	@50			@5122	@5521	@7367:healththreshold	@5124	@5125	@7439	@5082,5958,3309,177,231,5523,177,219,140,215,50|@1
 @7359	@2519	@25	pettarget.healthGainStyle		@3617	@2520	@7360:health_gain_style	@5080			@3309,2263,143,485,9,143,144,2520,5082,5958,25,5958,2522|@664
@@ -14523,7 +14523,7 @@ Search.StaticIndexBlob = [==[
 @7513	@1673	@25	auras3.perUnit.player.layoutShared.buffGrowthX		@71	@1674	@7528:lane%2Ebuff%2Elayout%2Egrowth	@8	@5094	@7709	@5082,44,8,3309,1515,27,15,141,1674,7,25,6,5099,44,5172,5511|@660
 @7513	@1673	@25	auras3.perUnit.player.layoutShared.debuffGrowthX		@75	@1674	@7528:lane%2Edebuff%2Elayout%2Egrowth	@8	@5094	@7710	@5082,44,8,3309,1515,27,22,141,1674,21,25,6,5099,44,5172,5513|@660
 @7513	@2512	@3	player.showHP		@851	@357	@7550:hp%2Eshow	@131	@2052	@7711	@3309,131,140,824,143,131,140,131,5082,44,3,44,1285|@661
-@7513	@5515	@25			@5122	@5516	@7530:motion	@5124	@5125	@7712	@5082,44,3309,177,231,4863,177,219,140,144,157,25|@662
+@7513	@5515	@25			@5122	@5516	@7530:motion	@5124	@5125	@7712	@5082,44,3309,177,231,4812,177,219,140,144,157,25|@662
 @7513	@2515	@50	player.hpTextLayer		@851	@2516	@7550:advanced%2Ehptextlayer	@131	@2052	@7713	@3309,131,116,5519,143,131,140,231,5082,44,50,44,5519|@663
 @7513	@5520	@50			@5122	@5521	@7530:healththreshold	@5124	@5125	@7714	@5082,44,3309,177,231,5523,177,219,140,215,50|@1
 @7513	@2519	@25	player.healthGainStyle		@3617	@2520	@7514:health_gain_style	@5080			@3309,2263,143,485,9,143,144,2520,5082,44,25,44,2522|@664
@@ -14959,7 +14959,7 @@ Search.StaticIndexBlob = [==[
 @7957	@1673	@25	auras3.perUnit.target.layoutShared.buffGrowthX		@71	@1674	@7969:lane%2Ebuff%2Elayout%2Egrowth	@8	@5094	@8132	@5082,629,8,3309,1515,27,15,141,1674,7,25,6,5099,629,5172,5511|@660
 @7957	@1673	@25	auras3.perUnit.target.layoutShared.debuffGrowthX		@75	@1674	@7969:lane%2Edebuff%2Elayout%2Egrowth	@8	@5094	@8133	@5082,629,8,3309,1515,27,22,141,1674,21,25,6,5099,629,5172,5513|@660
 @7957	@2512	@3	target.showHP		@851	@357	@7992:hp%2Eshow	@131	@2052	@8134	@3309,131,140,824,143,131,140,131,5082,629,3,629,1285|@661
-@7957	@5515	@25			@5122	@5516	@7971:motion	@5124	@5125	@8135	@5082,629,3309,177,231,4863,177,219,140,144,157,25|@662
+@7957	@5515	@25			@5122	@5516	@7971:motion	@5124	@5125	@8135	@5082,629,3309,177,231,4812,177,219,140,144,157,25|@662
 @7957	@2515	@50	target.hpTextLayer		@851	@2516	@7992:advanced%2Ehptextlayer	@131	@2052	@8136	@3309,131,116,5519,143,131,140,231,5082,629,50,629,5519|@663
 @7957	@5520	@50			@5122	@5521	@7971:healththreshold	@5124	@5125	@8137	@5082,629,3309,177,231,5523,177,219,140,215,50|@1
 @7957	@2519	@25	target.healthGainStyle		@3617	@2520	@7958:health_gain_style	@5080			@3309,2263,143,485,9,143,144,2520,5082,629,25,629,2522|@664
@@ -15313,7 +15313,7 @@ Search.StaticIndexBlob = [==[
 @8366	@5493	@3	targettarget.portraitBlizzardCorner		@1120	@5494	@8369:portraitblizzardcorner	@1121	@5149	@8441	@3309,1121,5496,5497,1989,5498,5082,5962,3,5962,5496|@646
 @8366	@5499	@3			@5122	@3466	@8374:gradientenabled	@5124	@5125	@8442	@5082,5962,3309,177,231,5501,177,219,3466,3|@1
 @8366	@2512	@3	targettarget.showHP		@851	@357	@8380:hp%2Eshow	@131	@2052	@8443	@3309,131,140,824,143,131,140,131,5082,5962,3,5962,1285|@661
-@8366	@5515	@25			@5122	@5516	@8374:motion	@5124	@5125	@8444	@5082,5962,3309,177,231,4863,177,219,140,144,157,25|@662
+@8366	@5515	@25			@5122	@5516	@8374:motion	@5124	@5125	@8444	@5082,5962,3309,177,231,4812,177,219,140,144,157,25|@662
 @8366	@2515	@50	targettarget.hpTextLayer		@851	@2516	@8380:advanced%2Ehptextlayer	@131	@2052	@8445	@3309,131,116,5519,143,131,140,231,5082,5962,50,5962,5519|@663
 @8366	@5520	@50			@5122	@5521	@8374:healththreshold	@5124	@5125	@8446	@5082,5962,3309,177,231,5523,177,219,140,215,50|@1
 @8366	@2519	@25	targettarget.healthGainStyle		@3617	@2520	@8367:health_gain_style	@5080			@3309,2263,143,485,9,143,144,2520,5082,5962,25,5962,2522|@664
