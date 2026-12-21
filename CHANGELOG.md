@@ -22,6 +22,8 @@ Changes since 8.0.0 Beta 3. Restart WoW after updating to load the new fonts.
 
 ### Menu, search and fixes
 
+- Search understands more everyday English and German phrases and shows details for exact matches.
+- Right-click the swing timer preview to show or hide its layer controls. Zoom buttons now fit translated labels.
 - Improved window scaling feedback and fitted icon highlights to shaped borders.
 - Reduced repeated work during aura updates, class resource changes and menu navigation. Added safeguards for restricted health, power and group values.
 - Fold the navigation rail automatically only below 1044px wide (with a temporary peek toggle below that width) and fix reflow when changing menu scale.

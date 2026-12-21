@@ -8,7 +8,7 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "EDEBECD537B423B8DB82DF611B8BCA8E5250C8633C275C39F6E4C7FC057F4218",
+    sourceSha256 = "08B0A974D89B3229335A3B9A4C85FC70B25E9C2FE3FB5CC6D7E95175FB68B43B",
     currentVersion = "8.0.0-beta4",
     historyFromVersion = "7.0.4",
     previousVersion = "7.0.51",
@@ -47,6 +47,8 @@ local data = {
                 {
                     title = "Menu, search and fixes",
                     bullets = {
+                        "Search understands more everyday English and German phrases and shows details for exact matches.",
+                        "Right-click the swing timer preview to show or hide its layer controls. Zoom buttons now fit translated labels.",
                         "Improved window scaling feedback and fitted icon highlights to shaped borders.",
                         "Reduced repeated work during aura updates, class resource changes and menu navigation. Added safeguards for restricted health, power and group values.",
                         "Fold the navigation rail automatically only below 1044px wide (with a temporary peek toggle below that width) and fix reflow when changing menu scale.",
