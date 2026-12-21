@@ -254,16 +254,21 @@ local function CompileGroupLane(unit, source, kind, portraitShape, shared, input
     else
         candidateFilters, candidateFilterSignature = CandidateFiltersFromBlacklistHash(source[spec.blacklistHashKey])
     end
-    candidateFilters, candidateFilterSignature = AddMaxDurationCandidateFilter(
-        candidateFilters, candidateFilterSignature,
-        spec.maxDurationKey and source[spec.maxDurationKey], source[spec.hidePermanentKey] == true)
-    candidateFilters, candidateFilterSignature = AddFalseCandidateFilter(
-        candidateFilters, candidateFilterSignature, "isFromPlayerOrPlayerPet",
-        spec.nonPlayerKey and source[spec.nonPlayerKey] == true)
-    -- Blizzard's matcher also drops an aura whose mark is nil, so the in-game check watches for all debuffs vanishing.
-    candidateFilters, candidateFilterSignature = AddFalseCandidateFilter(
-        candidateFilters, candidateFilterSignature, "hideOnPartyFrames",
-        spec.blizzardHiddenKey and source[spec.blizzardHiddenKey] == true)
+    local maxDuration = spec.maxDurationKey and source[spec.maxDurationKey]
+    local hidePermanent = source[spec.hidePermanentKey] == true
+    if hidePermanent or (maxDuration ~= nil and maxDuration ~= 0) then
+        candidateFilters, candidateFilterSignature = AddMaxDurationCandidateFilter(
+            candidateFilters, candidateFilterSignature, maxDuration, hidePermanent)
+    end
+    if spec.nonPlayerKey and source[spec.nonPlayerKey] == true then
+        candidateFilters, candidateFilterSignature = AddFalseCandidateFilter(
+            candidateFilters, candidateFilterSignature, "isFromPlayerOrPlayerPet", true)
+    end
+    -- The native matcher also drops an aura whose mark is nil. Only opt in explicitly.
+    if spec.blizzardHiddenKey and source[spec.blizzardHiddenKey] == true then
+        candidateFilters, candidateFilterSignature = AddFalseCandidateFilter(
+            candidateFilters, candidateFilterSignature, "hideOnPartyFrames", true)
+    end
     -- Externals have their own Appearance (following Buffs until set).
     local sharedLane = kind == "debuff" and "debuff" or kind == "external" and "externals" or "buff"
     local iconShapeSource = Shape.SharedValue(shared, sharedLane)
