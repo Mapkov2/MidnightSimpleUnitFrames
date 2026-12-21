@@ -65,8 +65,28 @@ local function PlainWhere(crumb)
     return table.concat(whereParts, " \226\128\186 ", first, count)
 end
 
+local function ResultDetail(rec)
+    if not rec.exactQueryHit then return end
+    local key = rec.exactTarget and rec.exactTarget.settingKey
+    if key == "gf_party.nameMaxChars" then return Tr("Party") end
+    if key == "gf_raid.nameMaxChars" then return Tr("Raid") end
+    if key == "general.unitTooltipMode" then
+        return Tr("Out of Combat") .. " / " .. Tr("Modifier Key") .. " / " .. Tr("Always") .. " / " .. Tr("Never")
+    end
+    if key and (key:find("debuffSortMethod", 1, true) or key:find(".layout.debuffAnchor", 1, true)) then return Tr("Debuffs") end
+    if key and (key:find("buffSortMethod", 1, true) or key:find(".layout.buffAnchor", 1, true)) then return Tr("Buffs") end
+    if key and key:find(".textCenter", 1, true) then return Tr("Percent") .. " / " .. Tr("Deficit") end
+    if key and key:find(".filters.debuffs.onlyMine", 1, true) then return Tr("Debuffs") end
+    if key and key:find(".filters.buffs.onlyMine", 1, true) then return Tr("Buffs") end
+    if key and key:find("GroupIconSize", 1, true) then
+        return key:find("debuff", 1, true) and Tr("Debuffs") or Tr("Buffs")
+    end
+    return rec.providerRow and rec.providerRow.searchOptions
+end
+
 local function ResultBreadcrumb(rec)
     if rec.editKey then return rec.hint end
+    if rec.faq and rec.noOpen and rec.answer then return Tr(rec.answer) end
     if type(rec) ~= "table" then return "" end
     local format = M.Search and M.Search.FormatBreadcrumb
     local base = format and format(rec) or ""
@@ -84,6 +104,13 @@ local function ResultBreadcrumb(rec)
         end
     end
     base = PlainWhere(base)
+    local detail = ResultDetail(rec)
+    if detail then
+        -- A directed aura request opens just the leading frame. Keep the
+        -- complete list of alternatives for generic searches and the results page.
+        if rec.foldNames and rec.key:match("^uf_") then base = rec.foldNames[1] end
+        return detail .. "  -  " .. base
+    end
     if rec.faq or rec.kind == "faq" or rec.kind == "easteregg" or (rec.answer and rec.answer ~= "") then
         local snippet = TrimText(rec.answer and Tr(rec.answer) or "")
         if snippet ~= "" then return base ~= "" and (base .. " - " .. snippet) or snippet end
@@ -342,7 +369,8 @@ local function EnsurePalette(self, parent, searchBox)
             RefreshRowVisuals(self)
         end)
         row:SetScript("OnClick", function(button)
-            if self.staleMode or M.searchResultsPending then return end
+            if self.staleMode or (M.searchResultsPending and not self.previewMode) then return end
+            if self.previewMode and self.paintedQuery ~= TrimText(searchBox:GetText()) then return end
             M.Widgets.PlayMenuClickSound()
             self:OpenResult(button._msuf2PaletteResult, TrimText(searchBox:GetText() or ""))
         end)
@@ -487,12 +515,16 @@ local function CreatePaletteController(parent, searchBox)
             if row.SetAlpha then row:SetAlpha(1) end
         end
         self.selectedIndex = 1
+        self.previewMode = nil
         -- Dismissing suggestions leaves the header query alive. The menu owns teardown.
     end
 
     function controller:Submit(query)
         local bridge = SearchBridge()
         bridge.RememberSearchQuery(query)
+        if self.previewMode and self:IsShown() and self.paintedQuery == query then
+            return self:OpenResult(self.visibleResults[1], query)
+        end
         -- On invalidation the old row is still the user's selection. Never
         -- treat Enter on it as approval for a different, unseen destination.
         local selected = self:IsShown() and self.paintedQuery == query and self.visibleResults[self.selectedIndex]
@@ -523,7 +555,7 @@ local function CreatePaletteController(parent, searchBox)
         return true
     end
 
-    function controller:Refresh(query, pending)
+    function controller:Refresh(query, pending, preview)
         query = TrimText(query)
         if PaletteBlocked() or not QueryReady(query) then
             self:Hide()
@@ -544,7 +576,9 @@ local function CreatePaletteController(parent, searchBox)
         -- Stale-while-revalidate: while typing refines an active list, keep the
         -- previous rows gently dimmed instead of collapsing and blanking the popup; a rebuild under the same
         -- query keeps its old list, which gets the same dimmed busy look.
-        local keepStale = pending and (#results == 0 or query == self.paintedQuery) and palette:IsShown()
+        self.previewMode = preview ~= nil
+        if preview then results = preview end
+        local keepStale = not preview and pending and (#results == 0 or query == self.paintedQuery) and palette:IsShown()
             and not self.recentMode and #self.visibleResults > 0
         self.recentMode = nil
         self.staleMode = keepStale or nil
@@ -564,8 +598,8 @@ local function CreatePaletteController(parent, searchBox)
 
         local contentRows = math.max(1, visible)
         palette:SetHeight(HEADER_H + contentRows * ROW_H + FOOTER_H + PANEL_PAD * 2)
-        local showStatus = visible == 0 or keepStale
-        AnchorBusyFeedback(self, keepStale, pending)
+        local showStatus = visible == 0 or keepStale or self.previewMode
+        AnchorBusyFeedback(self, keepStale or self.previewMode, pending)
         self.status:SetShown(showStatus)
         self.busyIndicator:SetPending(pending and showStatus)
         if showStatus then

@@ -198,6 +198,7 @@ local function EditWords()
     for de, key in pairs({ spieler = "player", ziel = "target", fokus = "focus", begleiter = "pet", gruppe = "gf_party",
         gruppen = "gf_party", raid = "gf_raid", boss = "boss", fokusziel = "focustarget", begleiterziel = "pettarget" }) do
         Add(de, key)
+        Add(de .. "balken", key)
         Add(de .. "rahmen", key)
         Add(de .. "rahmens", key)
         Add(de .. "zauberleiste", "castbar_" .. key)
@@ -206,23 +207,34 @@ local function EditWords()
     Add("bearbeitungsmodus", "edit")
     Words("editmode", "edit")
     Words("resize sizing positioning reposition bigger smaller groesse groesser kleiner vergroessern verkleinern verschiebe", "move")
-    Words("verschieben bewegen positionieren positionierung breite hoehe", "move")
+    Words("verschieben bewegen positionieren positionierung breite hoehe breiter schmaler hoeher flacher", "move")
+    Words("drag wider narrower thinner thicker taller shorter larger", "move")
     Words("zauberleiste zauberbalken", "cast")
     Words("aura auren", "aura")
     Words("partyframes", "gf_party")
     Words("raidframes", "gf_raid")
-    Words("frame frames unitframe unitframes rahmen", "frame")
+    Words("frame frames unitframe unitframes rahmen lebensbalken gesundheitsbalken", "frame")
     if locale == "ruRU" then Add("цели", "target") Add("игрока", "player") end
     Words(editVerbs[locale] or "", "move")
     Words("how do i can could you please show me change set make my a an the of for on where to open start msuf unit", "skip")
-    Words("wie kann ich bitte mir wo aendere aendern mache machen oeffne starten mein meine meinen der den des dem die das von im", "skip")
+    Words("wie kann ich bitte mir wo aendere aendern mache machen oeffne starten mein meine meinen meiner meines der den des dem die das von im", "skip")
     Words(editFiller[locale] or "", "skip")
     table.sort(lex.phrases, function(a, b) return #a > #b end)
     editLexicon = lex
     return lex
 end
 
+local function UnitBar(word)
+    if editUnits[word] and word ~= "timer" then return word .. " frame" end
+end
+
 local function EditSubject(text)
+    -- A bare unit bar refers to the frame. Leave qualified bars (power, cast, etc.) to their own controls.
+    text = text:gsub(" outta the way$", ""):gsub(" out of the way$", "")
+    if text:find(" bar", 1, true) then text = text:gsub("%f[%a](%a+) bars?%f[%A]", UnitBar) end
+    if text:find("covering", 1, true) then
+        text = text:gsub(" keeps covering .- where ", " where "):gsub(" it$", "")
+    end
     local lex = EditWords()
     local action, scope, part, frame
     local function Read(token)

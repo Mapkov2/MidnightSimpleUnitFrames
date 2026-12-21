@@ -134,10 +134,10 @@ local function SettingWords()
     return settingWords
 end
 
-local function RowWords(rec)
+local function RowWords(rec, words)
     local target = rawget(rec, "exactTarget") or rec.exactTarget
     if type(target) ~= "table" then return nil end
-    local words, id = SettingWords(), target.controlId
+    local id = target.controlId
     local found = id and (words[id] or words[(id:gsub("^menu2%.uf_%a+%.", "menu2.uf_*."))])
     if not found and target.settingKey then found = words[target.settingKey] end
     return found
@@ -216,15 +216,23 @@ function Rank.Reattach(index, records)
 end
 
 -- Postings are packed per word: three bytes per row (row number high, low, field weight x 2).
-local function Pack(p)
-    local bytes, parts, n = {}, {}, 0
-    for k = 1, #p, 2 do
-        local i, low = p[k], p[k] % 256
-        n = n + 3
-        bytes[n - 2], bytes[n - 1], bytes[n] = (i - low) / 256, low, p[k + 1] * 2
+local function Pack(p, bytes)
+    -- Reuse one bounded buffer even for a word that appears on every row.
+    local parts
+    for from = 1, #p, 1998 do
+        local n = 0
+        for k = from, min(from + 1997, #p), 2 do
+            local i = p[k]
+            local low = i % 256
+            bytes[n + 1], bytes[n + 2], bytes[n + 3] = (i - low) / 256, low, p[k + 1] * 2
+            n = n + 3
+        end
+        local chunk = char(unpack(bytes, 1, n))
+        if #p <= 1998 then return chunk end
+        parts = parts or {}
+        parts[#parts + 1] = chunk
     end
-    for from = 1, n, 2997 do parts[#parts + 1] = char(unpack(bytes, from, min(from + 2996, n))) end
-    return #parts == 1 and parts[1] or table.concat(parts)
+    return table.concat(parts)
 end
 
 -- A word's rows as a list (row, weight, row, weight ...), decoded on first use while the menu is open.
@@ -263,16 +271,21 @@ local function Spaced(text)
 end
 Rank.Spaced = Spaced
 
-local function AddText(job, text, weight)
+local function AddText(job, text, weight, own)
     if type(text) ~= "string" or text == "" then return end
     text = Spaced(text)
     local seen, list, withRoots = job.seen, job.seenList, job.roots
     for word in text:gmatch("[%w\128-\255]+") do
         local s = stems[word] or Stem(word)
+        if own and not STOP[word] then
+            own[#own + 1] = s
+            job.labelTerms[s] = true
+        end
         local cur = seen[s]
         if not cur then list[#list + 1] = s seen[s] = weight
         elseif cur < weight then seen[s] = weight end
-        local r = withRoots and Root(word)
+        local r = withRoots and roots[word]
+        if r == nil then r = Root(word) end
         if r then
             cur = seen[r]
             if not cur then list[#list + 1] = r seen[r] = weight
@@ -284,7 +297,7 @@ end
 --- One slice of the word index; true once every row is in.
 function Rank.Advance(job, due, deadline)
     local records, post, labels, order, tieOrder = job.records, job.post, job.labels, job.order, job.tieOrder
-    local labelTerms = job.labelTerms
+    local words = job.index <= #records and SettingWords()
     local seen, list = job.seen, job.seenList
     job.packList = job.packList or {}
     local keys = job.packList
@@ -293,24 +306,19 @@ function Rank.Advance(job, due, deadline)
         order[i] = (tieOrder[rec.key] or 0) * 65536 + i
         if rec.kind ~= "easteregg" then
             if Rank.FIELD_HAY > 0 then AddText(job, rec.haystack, Rank.FIELD_HAY) end
-            AddText(job, RowWords(rec), Rank.FIELD_WORDS)
+            AddText(job, RowWords(rec, words), Rank.FIELD_WORDS)
             AddText(job, rec.titleNorm, Rank.FIELD_TITLE)
             AddText(job, rec.hintNorm, Rank.FIELD_HINT)
             AddText(job, rec.sourceLabelNorm, Rank.FIELD_SOURCE)
-            local label = Spaced(rec.labelNorm or "")
             local own = {}
-            for word in label:gmatch("[%w\128-\255]+") do
-                if not STOP[word] then own[#own + 1] = stems[word] or Stem(word) end
-            end
             labels[i] = own
-            for k = 1, #own do labelTerms[own[k]] = true end
-            AddText(job, label, Rank.FIELD_LABEL)
+            AddText(job, rec.labelNorm, Rank.FIELD_LABEL, own)
             for k = 1, #list do
                 local s = list[k]
                 local p = post[s]
                 if not p then p = {} post[s] = p keys[#keys + 1] = s end
-                p[#p + 1] = i
-                p[#p + 1] = seen[s]
+                local n = #p
+                p[n + 1], p[n + 2] = i, seen[s]
                 seen[s], list[k] = nil, nil
             end
         end
@@ -321,6 +329,7 @@ function Rank.Advance(job, due, deadline)
     end
     job.index = #records + 1
     if not job.lists then
+        job.bytes = {}
         job.packAt, job.lists, job.sorted, job.byFirst, job.byLen = 1, {}, {}, {}, {}
     end
     -- Pack each word's rows, and file it in the vocabulary for typed prefixes, short forms and spelling slips.
@@ -329,7 +338,7 @@ function Rank.Advance(job, due, deadline)
     for k = job.packAt, #keys do
         local s = keys[k]
         lists[s] = post[s]
-        post[s] = Pack(post[s])
+        post[s] = Pack(post[s], job.bytes)
         if byte(s, 1) ~= 35 then
             sorted[#sorted + 1] = s
             local first, len = sub(s, 1, 1), #s
@@ -347,7 +356,7 @@ function Rank.Advance(job, due, deadline)
     end
     job.packAt = #keys + 1
     table.sort(sorted)
-    job.seen, job.seenList = nil, nil
+    job.seen, job.seenList, job.bytes = nil, nil, nil
     -- The lists built here serve this open menu's queries without decoding.
     job.cache, job.packList, job.lists, job.df = lists, nil, nil, nil
     local ids, names = {}, {}

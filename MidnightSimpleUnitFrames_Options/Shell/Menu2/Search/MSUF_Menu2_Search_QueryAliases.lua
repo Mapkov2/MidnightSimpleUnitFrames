@@ -732,7 +732,11 @@ for _, lane in ipairs({ "buff", "debuff" }) do
         "make " .. plural .. " bigger|" .. plural .. " bigger|" .. plural .. " größer|" .. plural .. " groesser|" .. plural .. " größer machen")
 end
 
-local requestUnits = { ziels = "target", spielers = "player", begleiters = "pet" }
+Destination("general.unitTooltipMode", "unit tooltip combat|hide unit tooltips in combat|hide tooltips in combat|" ..
+    "turn off mouseover tooltip combat|disable tooltips in combat|mouseover tooltip combat|tooltips im kampf ausblenden|" ..
+    "tooltip im kampf ausblenden|mauszeiger tooltip im kampf|tooltips nur ausserhalb des kampfes")
+Destination("general.showGCDBar", "where s the gcd sparkle|gcd sparkle|gcd flash|gcd indicator|gcd anzeige|global cooldown indicator")
+local requestUnits = { targets = "target", ziels = "target", spielers = "player", begleiters = "pet" }
 local function RegisterFrameRequests()
     for _, unitSpec in ipairs({
         { "player", "player", "spieler" },
@@ -750,6 +754,15 @@ local function RegisterFrameRequests()
         local scope = unitSpec[1]
         requestUnits[scope], requestUnits[de] = en, en
         requestUnits[en .. "frame"], requestUnits[de .. "rahmen"] = en, en
+        local title = scope:sub(1, 1):upper() .. scope:sub(2)
+        if scope == "player" or scope == "target" or scope == "focus" or scope == "boss" or scope == "arena" then
+            local prefix = (scope == "boss" or scope == "arena") and (scope .. "Cast") or ("castbar" .. title)
+            local icon = (scope == "boss" or scope == "arena") and ("show" .. title .. "CastIcon") or (prefix .. "ShowIcon")
+            Destination("general." .. icon, en .. " cast icon")
+            Destination("general." .. prefix .. "TimeFormat", en .. " cast time format")
+            Destination("general.show" .. title .. "CastTime", en .. " cast time visibility")
+        end
+        Destination(scope .. ".showLevelIndicator", en .. " level visibility")
         Destination(scope .. ".portraitMode", en .. " portrait visibility")
         Destination(scope .. ".nameFontSize", en .. " name size")
         if scope == "player" or scope == "target" or scope == "focus" or scope == "boss" or scope == "arena" then
@@ -764,6 +777,10 @@ local function RegisterFrameRequests()
         if not scope:match(".target$") then
             local unit = (scope == "arena" or scope == "boss") and scope .. "1" or scope
             for _, lane in ipairs({ "buff", "debuff" }) do
+                local path = "auras3.perUnit." .. unit
+                Destination(path .. ".filters." .. lane .. "s.onlyMine", en .. " own " .. lane .. "s")
+                Destination(path .. ".layout." .. lane .. "Anchor", en .. " anchor " .. lane .. "s")
+                Destination(path .. ".layoutShared." .. lane .. "SortMethod", en .. " sort " .. lane .. "s")
                 local big, larger = lane .. "s bigger", lane .. "s größer"
                 Destination("auras3.perUnit." .. unit .. ".layout." .. lane .. "GroupIconSize",
                     "make " .. en .. " " .. big .. "|" .. en .. " " .. big .. "|" .. de .. " " .. larger ..
@@ -781,6 +798,20 @@ local function RegisterFrameRequests()
     end
 
     for _, scope in ipairs({ "party", "raid" }) do
+        local function GroupTarget(phrase, suffix, setting)
+            Data.CONTROL_QUERY_TARGETS[scope .. " " .. phrase] = {
+                pageKey = "gf_layout", controlSuffix = suffix, querySettingKey = "gf_" .. scope .. "." .. setting,
+            }
+        end
+        GroupTarget("units per column", ".group.field.unitspercolumn", "unitsPerColumn")
+        Data.CONTROL_QUERY_TARGETS[scope .. " shorten names"] = {
+            pageKey = "opt_fonts", controlSuffix = ".name.shortening.enabled", editorScope = scope,
+            prepareKind = "editorScope", prepareValue = scope, scopeSetting = "gf_" .. scope .. ".nameMaxChars",
+        }
+        GroupTarget("names visibility", ".group.field.showname", "showName")
+        GroupTarget("health percentage", ".group.text.hp.slot.mode", "textCenter")
+        GroupTarget("horizontal growth", ".group.field.growth.option.right", "growth")
+        GroupTarget("vertical growth", ".group.field.growth.option.down", "growth")
         for _, dimension in ipairs({ "width", "height" }) do
             Data.CONTROL_QUERY_TARGETS[scope .. " frame " .. dimension] = { pageKey = "gf_layout",
                 controlSuffix = ".group.field." .. dimension, querySettingKey = "gf_" .. scope .. "." .. dimension }
@@ -1831,26 +1862,131 @@ end
 -- (such as "only in combat", "stacks" or "enemy nameplates") stay searchable.
 local requestFiller = KeySetFromWords [[
     how can could would you please do does i me my want like to where find is are the a an for on of in as
-    frame frames rahmen setting settings einstellung einstellungen
+    frame frames rahmen setting settings einstellung einstellungen pls plz why too by get there way
+    des zu weshalb warum instead stattdessen
     wie wo kann koennte ich du bitte mir moechte will finde ist der den dem die das mein meine meinen meinem meiner meines beim auf im von am
 ]]
 local requestActions = KeySetFromWords [[
-    show display hide remove enable disable turn switch off toggle see schalte blende zeige aktiviere deaktiviere
+    show display hide remove enable disable turn switch off toggle see schalte blende zeige zeigt verstecken aktiviere deaktiviere
     aus ein an ausblenden einblenden anzeigen einschalten ausschalten aktivieren deaktivieren
 ]]
 local requestChanges = KeySetFromWords [[
     change set make adjust use configure aendere aendern machen mache stelle einstellen benutzen verwenden konfiguriere konfigurieren
 ]]
+-- Keep qualifiers like enemy, pet, only and combat. An unknown detail must
+-- not collapse a specific question to a switch for the whole module.
+-- A feature question can have several useful answers. Resolve the names
+-- below against the current filtered records, never against saved settings.
+local guideKeys = {
+    border = "general.aggroOutlineMode", color = "general.aggroBorderColor", preview = "general.aggroBorderTest",
+    roles = "general.aggroMode", party = "gf_party.threatText", raid = "gf_raid.threatText",
+    percent = "target.showThreatIndicator", corner = "gf_party.ciAggroColorR",
+    plates = "msufsuite.nameplates.enemyHighlightAggro", glow = "msufsuite.nameplates.threatHighlight",
+    flash = "msufsuite.nameplates.enemyAggroPulse", fill = "msufsuite.nameplates.enemyAggroFillEnabled",
+    tint = "msufsuite.nameplates.enemyAggroFillColor", warning = "msufsuite.damageMeter.threatWarning",
+    tooltip = "msufsuite.tooltipDetails.unitThreatPercent",
+    pulse = "msufsuite.cooldownManager.ess_readyPulse", light = "msufsuite.cooldownManager.ess_readyGlow",
+    bling = "msufsuite.cooldownManager.ess_bling", combat = "msufsuite.cooldownManager.pulseCombat",
+    size = "msufsuite.cooldownManager.pulseSize", hold = "msufsuite.cooldownManager.pulseHold",
+    motion = "msufsuite.cooldownManager.pulseMotion", x = "msufsuite.cooldownManager.pulseX",
+    y = "msufsuite.cooldownManager.pulseY", sound = "suiteCDMSpell.sound", voice = "suiteCDMSpell.tts",
+    ready = "suiteCDMSpell.readyMode", channel = "msufsuite.cooldownManager.soundChannel",
+    mute = "msufsuite.cooldownManager.muteSounds", module = "msufsuite.cooldownManager.enabled",
+}
+Data.GuideNames = {}
+for name, key in pairs(guideKeys) do Data.GuideNames[key] = name end
+local threatList = { "border", "color", "percent", "party", "raid", "glow", "plates", "flash", "fill",
+    "tint", "roles", "corner", "tooltip", "warning", "preview" }
+local readyList = { "pulse", "light", "bling", "sound", "voice", "ready", "combat", "size", "hold",
+    "motion", "x", "y", "channel", "mute", "module" }
+local guideTerms = {}
+for name, text in pairs({
+    threat = "aggro agro threat bedrohung aggroeinstellungen", border = "border outline rahmen aggrorahmen",
+    plates = "nameplates nameplate namensplaketten namensplakette plates", color = "color colour colors colours farbe farben",
+    glow = "glow glows glowing highlight leuchten leuchtet hervorheben", flash = "flash flashes blink blinken aufblitzen",
+    sound = "sound sounds ding beep audio noise hear audible ton toene hoeren akustisch piepen",
+    voice = "speak say voice spoken tts vorlesen ansagen", party = "party gruppe gruppenrahmen", raid = "raid schlachtzug",
+    percent = "percent percentage prozent", tooltip = "tooltip tooltips", preview = "preview vorschau",
+    spell = "spell spells ability abilities skill skills zauber faehigkeit faehigkeiten",
+    cd = "cd cds cdm cooldownmanager cooldown cooldowns abklingzeit abklingzeiten",
+    ready = "ready usable available finishes finished ends expires over up bereit verfuegbar benutzbar ablaeuft endet fertig",
+    pulse = "pulse pulses pulsing puls pulsieren aufpoppen aufploppen", middle = "middle center centre bildschirmmitte mitte",
+    combat = "combat kampf", size = "size groesse", motion = "animation motion bewegung", hold = "duration hold dauer",
+}) do
+    for word in text:gmatch("%S+") do guideTerms[word] = name end
+end
+local guideFiller = KeySetFromWords [[
+    what which we have all about available options features list there when if again back becomes become comes off
+    manager icon icons big screen pop pops popup alert alerts warn warning notify notification indication
+    it s its let know tell give play goes pull pulled pulling get got has gains gain lose losing lost while
+    happens after time runs out see myself an whenever something anything lights light hows trigger use
+    welche welchen was gibt es fuer alles wieder wenn sobald wird etwas ist meine kann benutzen nutzen mich
+    benachrichtigen signal anzeigen symbol erscheint auf dem bildschirm abgelaufen bekomme habe
+    ziehen ziehe erhalte verliere ertont ertoent abspielen einen einer nur
+]]
+function Data.FeatureQuestion(text)
+    if not (text:find("agg", 1, true) or text:find("agro", 1, true) or text:find("threat", 1, true)
+        or text:find("bedroh", 1, true) or text:find("cooldown", 1, true) or text:find("cd", 1, true)
+        or text:find("abkling", 1, true) or text:find("ready", 1, true) or text:find("bereit", 1, true)
+        or text:find("usable", 1, true) or text:find("available", 1, true) or text:find("verfuegbar", 1, true)) then return end
+    local has = {}
+    for word in text:gmatch("%S+") do
+        local term = guideTerms[word]
+        if term then has[term] = true
+        elseif word == "pulls" and has.cd then has.pulse = true
+        elseif not (requestFiller[word] or requestActions[word] or requestChanges[word] or guideFiller[word]) then return end
+    end
+    if has.threat or text:find("aggrorahmen", 1, true) then
+        local first = has.sound and "warning" or has.tooltip and "tooltip" or has.glow and "glow" or has.flash and "flash"
+            or has.preview and "preview" or has.plates and (has.color and "tint" or "plates") or has.color and "color"
+            or has.party and "party" or has.raid and "raid" or has.percent and "percent" or "border"
+        return threatList, first, guideKeys[first]
+    end
+    if has.cd and (has.pulse or has.ready or has.middle) or has.spell and has.ready or has.ready and has.pulse then
+        local first = has.sound and "sound" or has.voice and "voice" or has.glow and "light" or has.motion and "motion"
+            or has.pulse and (has.combat and "combat" or has.size and "size" or has.hold and "hold")
+            or has.flash and not has.middle and "bling" or "pulse"
+        return readyList, first, guideKeys[first]
+    end
+end
+
+local conversational = KeySetFromWords [[
+    turn switch off those lassen them
+]]
+function Data.RequestKeywords(text)
+    text = text:gsub("^where s ", "where "):gsub("%f[%a]posishun%f[%A]", "position")
+    text = text:gsub("open at the %a+ edge", "")
+    local words, changed = {}, false
+    for word in text:gmatch("%S+") do
+        if requestFiller[word] or requestChanges[word] or conversational[word] then
+            changed = true
+        else
+            words[#words + 1] = word
+        end
+    end
+    if changed and #words >= 2 then return table.concat(words, " ") end
+end
+
 local requestTerms = {}
 for meaning, words in pairs({
     health = "hp health healthbar leben lebenspunkte gesundheit lebensbalken lebensbalkens gesundheitsbalken",
-    portrait = "portrait portraits portraet", name = "name namen", cast = "cast castbar zauberleiste zauberbalken",
-    party = "party partyframes gruppe gruppenrahmen", raid = "raid raidframes raidrahmen schlachtzug",
+    portrait = "portrait portraits portraet", name = "name names namen", cast = "cast casting castbar castbars zauberleiste zauberbalken",
+    anchor = "side anchor seite anker", wrong = "wrong falsch falschen", spell = "spell zauber",
+    columns = "columns column spalten spalte", shorten = "shorten truncate kuerzen abkuerzen",
+    text = "text values numbers number zahlen zahl", decimals = "decimal decimals precision nachkommastellen dezimalstellen",
+    missing = "missing invisible disappeared disappears verschwunden unsichtbar fehlt fehlen kein keine",
+    own = "mine own personal eigene eigenen eigeneffekte", only = "only just nur",
+    sort = "sort sorting order sortieren sortierung", duration = "duration remaining laufzeit dauer restzeit",
+    level = "level lvl stufe stufenzahl stufentext", deficit = "deficit defizit fehlendes fehlende",
+    growth = "grow grows growth direction wachstum anordnen", horizontal = "horizontal horizontally sideways nebeneinander",
+    vertical = "vertical vertically untereinander",
+    party = "party partyframes gruppe gruppenrahmen gruppenmitglieder gruppenmitgliedern", raid = "raid raidframes raidrahmen schlachtzug",
     width = "width breite", height = "height hoehe",
-    percent = "percentage percent prozent prozentzahl", mana = "mana power manabar powerbar manaleiste manabalken ressourcenleiste",
-    timer = "timer time", combat = "combat kampf", clock = "kampfuhr kampftimer kampfzeit",
+    percent = "percentage percent prozent prozentzahl",
+    mana = "mana power energy manabar powerbar energybar energieleiste energiebalken manaleiste manabalken ressourcenleiste",
+    timer = "timer time times zauberzeit zeit", combat = "combat fighting kampf", clock = "kampfuhr kampftimer kampfzeit",
     res = "res rez resurrection", battle = "battle", brez = "brez bres battleres battlerez combatres combatrez kampfwiederbelebung",
-    size = "bigger larger smaller size increase decrease groesser kleiner groesse vergroessern verkleinern",
+    size = "bigger larger smaller size increase decrease tiny huge big small groesser kleiner groesse vergroessern verkleinern klein winzig gross",
     buffs = "buff buffs", debuffs = "debuff debuffs", icons = "icon icons symbole",
     class = "class klasse", color = "color colors colour colours farbe farben",
     classcolor = "classcolor classcolour classcolors classcolours klassenfarbe klassenfarben klassfarbe",
@@ -1862,6 +1998,103 @@ for meaning, words in pairs({
     for word in words:gmatch("%S+") do requestTerms[word] = meaning end
 end
 
+local function DetailSubject(terms, count, scope, action, personal)
+    if terms.cast then
+        local n = count - (terms.bar and 1 or 0) - (terms.timer and 1 or 0)
+        if terms.icons and count == 2 + (terms.bar and 1 or 0) + (terms.spell and 1 or 0) + (terms.enemy and 1 or 0) then
+            return (terms.enemy and "target" or scope) .. " cast icon"
+        end
+        if terms.decimals and n == 2 then return scope .. " cast time format" end
+        if terms.timer and (action and n == 1 or terms.missing and n == 2) then return scope .. " cast time visibility" end
+    end
+    if terms.buffs or terms.debuffs then
+        local lane = terms.buffs and "buffs" or "debuffs"
+        if (terms.own and count == (terms.only and 3 or 2)) or (personal and count == 2) then
+            return scope .. " own " .. lane
+        end
+        if terms.anchor and count == (terms.wrong and 3 or 2) then return scope .. " anchor " .. lane end
+        if terms.sort and count == (terms.duration and 3 or 2) then return scope .. " sort " .. lane end
+    end
+end
+
+-- Normalize a request inside the current editor. Keep unknown qualifiers
+-- so a specific question never turns into a change to an unrelated switch.
+local scopeWords = {
+    ["spacing"] = "spacing", ["gap"] = "spacing", ["gaps"] = "spacing", ["abstand"] = "spacing", ["abstaende"] = "spacing",
+    ["solo"] = "solo", ["alone"] = "solo", ["alleine"] = "solo", ["allein"] = "solo",
+    ["aggro"] = "aggro", ["agro"] = "aggro", ["threat"] = "aggro", ["bedrohung"] = "aggro",
+    ["border"] = "border", ["rahmenfarbe"] = "color", ["outline"] = "border",
+    ["incoming"] = "incoming", ["incomingheals"] = "healing", ["heilprognose"] = "healing", ["eingehende"] = "incoming",
+    ["heilung"] = "healing", ["heals"] = "healing", ["healing"] = "healing", ["prediction"] = "incoming", ["heal"] = "healing",
+    ["range"] = "range", ["reichweite"] = "range", ["away"] = "range", ["entfernt"] = "range",
+    ["wider"] = "width", ["breiter"] = "width", ["narrower"] = "width", ["schmaler"] = "width",
+    ["taller"] = "height", ["hoeher"] = "height", ["font"] = "font", ["schrift"] = "font", ["schriftgroesse"] = "size",
+}
+local scopeNoise = KeySetFromWords [[
+    member members mitglieder mitgliedern group when if while m out too far weit ausserhalb players
+    wie welche den meiner stelle stellen macht lassen anzeigen einblenden ausblenden
+]]
+local scopePhrases = {
+    spacing = { "spacing", "spacing" }, solo = { "while solo", "showSolo" },
+    aggro = { "aggro border", "aggroOutlineMode" }, healing = { "heal prediction", "healPredEnabled" },
+    range = { "out of range", "rangeFadeAlpha" }, width = { "width", "width" }, height = { "height", "height" },
+    name = { "name", "showName" }, nameSize = { "name font size", "nameFontSize" }, short = { "shorten names", "nameMaxChars" },
+    health = { "hp text", "showHPText" }, percent = { "hp value", "textCenter" },
+    buffs = { "buffs", "auras.buff.enabled" }, debuffs = { "debuffs", "auras.debuff.enabled" },
+}
+local function ScopePhrase(has, count, action)
+    if has.name and has.size and count == (has.font and 3 or 2) then return "nameSize" end
+    if has.name and has.shorten and count == 2 then return "short" end
+    if has.aggro and count == (has.border and 2 or 1) then return "aggro" end
+    if has.healing and count == (has.incoming and 2 or 1) then return "healing" end
+    if has.health then
+        local n = count - (has.bar and 1 or 0) - (has.text and 1 or 0)
+        if has.percent and n == 2 then return "percent" end
+        if n == 1 and (has.text or action) then return "health" end
+        if n ~= 2 or has.text then return end
+        if has.width then return "width" end
+        if has.height then return "height" end
+    end
+    if count ~= 1 then return end
+    for _, key in ipairs({ "spacing", "solo", "range", "width", "height", "name", "buffs", "debuffs" }) do
+        if has[key] then return key end
+    end
+end
+function Data.EditorSubject(text, scope)
+    local group = scope == "party" or scope == "raid" or scope == "mythicraid"
+    local has, count, action = {}, 0, false
+    for word in text:gmatch("%S+") do
+        local term = scopeWords[word] or requestTerms[word]
+        if requestActions[word] then action = true
+        elseif term == scope or term == "raid" and scope == "mythicraid" or requestUnits[word] == scope then
+            -- The list already supplies this context.
+        elseif term then
+            if not has[term] then has[term], count = true, count + 1 end
+        elseif not (requestFiller[word] or requestChanges[word] or scopeNoise[word]) then return end
+    end
+    local key = ScopePhrase(has, count, action)
+    local phrase = scopePhrases[key]
+    if not phrase then return end
+    local prefix = group and "gf_" .. scope or scope
+    return phrase[1], prefix .. "." .. phrase[2]
+end
+
+local function GroupSubject(terms, count, action)
+    if terms.party == terms.raid then return end
+    local prefix = terms.party and "party " or "raid "
+    if terms.columns and count == 2 then return prefix .. "units per column" end
+    if terms.name and terms.shorten and count == 3 then return prefix .. "shorten names" end
+    if action and terms.name and count == 2 then return prefix .. "names visibility" end
+    local n = count - (terms.text and 1 or 0) - (terms.bar and 1 or 0)
+    if terms.health and (terms.percent or terms.deficit or terms.missing and action) and n == 3 then
+        return prefix .. "health percentage"
+    end
+    if count == (terms.growth and 3 or 2) then
+        if terms.horizontal then return prefix .. "horizontal growth" end
+        if terms.vertical then return prefix .. "vertical growth" end
+    end
+end
+
 function Data.RequestSubject(text)
     local unit, action, change, count, terms = nil, false, false, 0, {}
     if text:find("target", 1, true) or text:find("ziel", 1, true) then
@@ -1870,6 +2103,12 @@ function Data.RequestSubject(text)
         text = text:gsub("zielzauberleiste", "ziel zauberleiste")
     end
     text = text:gsub("combat rest timer", "combat res timer")
+    if text:find("groups of ", 1, true) then
+        text = text:gsub("groups of five%f[%A]", "columns"):gsub("groups of %d+", "columns")
+    end
+    if text:find("screen", 1, true) then
+        text = text:gsub("taking up half the screen", "huge"):gsub("taking up the whole screen", "huge")
+    end
     for word in text:gmatch("%S+") do
         local scope, term = requestUnits[word], requestTerms[word]
         if scope then
@@ -1879,8 +2118,9 @@ function Data.RequestSubject(text)
             if not terms[term] then terms[term], count = true, count + 1 end
         elseif requestActions[word] then action = true
         elseif requestChanges[word] then change = true
-        elseif not requestFiller[word] then return end
+        elseif not requestFiller[word] and word ~= "when" and word ~= "ueber" then return end
     end
+    if unit and action and count == 0 then return "show " .. unit .. " frame" end
     if not unit and (terms.brez and count == (terms.timer and 2 or 1)
         or terms.res and (terms.battle or terms.combat) and count == (terms.timer and 3 or 2)) then
         return "battle res timer"
@@ -1898,11 +2138,21 @@ function Data.RequestSubject(text)
         local group = terms.enemy and "enemy" or terms.friendly and "friendly" or terms.neutral and "neutral"
         if group then return "enable " .. group .. " nameplates" end
     end
+    if not unit and (terms.party or terms.raid) then return GroupSubject(terms, count, action) end
     local scope = unit or "player"
+    if terms.level and action and count == 1 then return scope .. " level visibility" end
+    local personal = terms.only and (text:find("%f[%a]my [a-z]*buffs?%f[%A]") or text:find("%f[%a]mein[enr]* [a-z]*buffs?%f[%A]"))
+    local detail = DetailSubject(terms, count, scope, action, personal)
+    if detail then return detail end
     if action and terms.cast and count == (terms.bar and 2 or 1) then return scope .. " castbar visibility" end
     if action and terms.portrait and count == 1 then return scope .. " portrait visibility" end
     if terms.name and terms.size and count == 2 then return scope .. " name size" end
-    if terms.health and action and not terms.bar and count == 1 then return scope .. " health numbers" end
+    if terms.health and not terms.bar then
+        local n = count - (terms.text and 1 or 0)
+        if action and n == 1 or terms.text and terms.missing and n == (terms.combat and 3 or 2) then
+            return scope .. " health numbers"
+        end
+    end
     if terms.mana and action and count == (terms.bar and 2 or 1) then return scope .. " mana bar visibility" end
     if terms.health and terms.percent and count == (terms.bar and 3 or 2) then return scope .. " health percentage" end
     if terms.size and (terms.buffs or terms.debuffs) and count == (terms.icons and 3 or 2) then

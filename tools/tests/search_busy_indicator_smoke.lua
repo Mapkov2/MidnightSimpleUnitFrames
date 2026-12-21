@@ -37,6 +37,35 @@ local function Busy(indicator, expected, label)
     assert(indicator.animation:IsPlaying() == expected, label .. ": wrong animation state")
 end
 
+Type("Zielbalken breiter machen")
+for i = 1, 12 do
+    mw.world.widgets:RunTimers(1)
+    if palette.visibleResults[1] then break end
+end
+assert(M.searchResultsPending and palette.visibleResults[1] and palette.visibleResults[1].editKey == "target",
+    "the direct edit shortcut waited for the full index")
+local startEdit, opened = M.Search.StartEdit, nil
+M.Search.StartEdit = function(key) opened = key return true end
+Type("move player")
+MenuWorld.FireScript(palette.rows[1], "OnClick")
+assert(not opened, "stale preview opened on click")
+for i = 1, 12 do
+    mw.world.widgets:RunTimers(1)
+    if palette.previewMode then break end
+end
+MenuWorld.FireScript(box, "OnEnterPressed")
+assert(opened == "player", "Enter did not use the replacement preview")
+opened = nil
+Type("move target")
+for i = 1, 12 do
+    mw.world.widgets:RunTimers(1)
+    if palette.previewMode then break end
+end
+MenuWorld.FireScript(palette.rows[1], "OnClick")
+assert(opened == "target", "click did not open the preview")
+M.Search.StartEdit = startEdit
+Type("")
+assert(not M.searchResultsPending and not palette.visibleResults[1], "the cancelled shortcut survived")
 Type("castbar")
 local spinner = palette.busyIndicator
 Busy(spinner, true, "cold keystroke before timers")

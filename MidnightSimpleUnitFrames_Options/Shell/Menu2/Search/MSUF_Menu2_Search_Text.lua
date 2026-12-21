@@ -127,15 +127,24 @@ end
 --- U+0410-U+041F (\208\144-\159) to U+0430-U+043F (\208\176-\191) and
 --- U+0420-U+042F (\208\160-\175) to U+0440-U+044F (\209\128-\143). Ё and ё
 --- fold to е, the spelling most typed queries use.
-local CYRILLIC_FOLD = { ["\208\129"] = "\208\181", ["\209\145"] = "\208\181" }
+local UTF_FOLD = { ["\208\129"] = "\208\181", ["\209\145"] = "\208\181" }
 for b = 128, 175 do
     local capital = "\208" .. string.char(b)
-    if not CYRILLIC_FOLD[capital] then
-        CYRILLIC_FOLD[capital] = (b < 144 and ("\209" .. string.char(b + 16)))
+    if not UTF_FOLD[capital] then
+        UTF_FOLD[capital] = (b < 144 and ("\209" .. string.char(b + 16)))
             or (b < 160 and ("\208" .. string.char(b + 32)))
             or ("\209" .. string.char(b - 32))
     end
 end
+
+-- Each supported replacement is one UTF-8 character. Scan accented labels
+-- and translated descriptions once, irrespective of the number of folds.
+UTF_FOLD["\195\132"], UTF_FOLD["\195\164"] = "ae", "ae"
+UTF_FOLD["\195\150"], UTF_FOLD["\195\182"] = "oe", "oe"
+UTF_FOLD["\195\156"], UTF_FOLD["\195\188"] = "ue", "ue"
+UTF_FOLD["\195\159"] = "ss"
+for from, to in pairs(SEARCH_TEXT_FOLDS) do UTF_FOLD[from] = to end
+for i = 1, #SEARCH_UTF_PUNCTUATION do UTF_FOLD[SEARCH_UTF_PUNCTUATION[i]] = " " end
 
 local NORMALIZED_TEXT_CACHE_LIMIT = 4096
 local NORMALIZED_TEXT_CACHE_MAX_SOURCE_LEN = 256
@@ -168,13 +177,7 @@ local function NormalizeSearchText(text)
         text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
     end
     if text:find("[\128-\255]") then
-        text = text:gsub("\195\132", "ae"):gsub("\195\164", "ae")
-        text = text:gsub("\195\150", "oe"):gsub("\195\182", "oe")
-        text = text:gsub("\195\156", "ue"):gsub("\195\188", "ue")
-        text = text:gsub("\195\159", "ss")
-        if text:find("[\208\209]") then text = text:gsub("[\208\209][\128-\191]", CYRILLIC_FOLD) end
-        for from, to in pairs(SEARCH_TEXT_FOLDS) do text = text:gsub(from, to) end
-        for i = 1, #SEARCH_UTF_PUNCTUATION do text = text:gsub(SEARCH_UTF_PUNCTUATION[i], " ") end
+        text = text:gsub("[\194-\239][\128-\191][\128-\191]?", UTF_FOLD)
         text = text:gsub("[\240-\244][\128-\191][\128-\191][\128-\191]", " ")
     end
     text = string.lower(text)

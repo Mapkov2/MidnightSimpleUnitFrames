@@ -295,10 +295,19 @@ function SearchIndexBuild.WarmFlatColumns(job, deadline)
     if not haystacks then
         haystacks, labelNorms, captions = {}, {}, {}
         job.haystacks, job.labelNorms, job.captions = haystacks, labelNorms, captions
+        job.settingKeys = { guides = {} }
     end
     for i = job.index, #records do
         local rec = records[i]
         haystacks[i] = rec.haystack or ""
+        local target = rec.exactTarget
+        local key = target and target.settingKey
+        job.settingKeys[i] = key
+        if not key and target and target.prepareKind == "suiteCDMSpell" and target.prepareValue then
+            key = "suiteCDMSpell." .. target.prepareValue
+        end
+        local guide = SearchData.GuideNames[key]
+        if guide and not job.settingKeys.guides[guide] then job.settingKeys.guides[guide] = rec end
         local label, source = rec.labelNorm or "", rec.sourceLabelNorm
         labelNorms[i] = label
         captions[label] = true
@@ -310,6 +319,7 @@ function SearchIndexBuild.WarmFlatColumns(job, deadline)
     end
     SEARCH_STATE.haystacks, SEARCH_STATE.labelNorms = haystacks, labelNorms
     SEARCH_STATE.captions, job.captions = captions, nil
+    SEARCH_STATE.settingKeys, job.settingKeys = job.settingKeys, nil
     job.haystacks, job.labelNorms = nil, nil
     job.flatReady = records
     return true
@@ -832,8 +842,15 @@ end
 
 -- Page filters share the menu's language, compounds, synonyms and spelling.
 -- Resolving the wording needs no global index or open destination page.
-function SearchText.ScopedQuery(text)
+function SearchText.ScopedQuery(text, scope)
     local normalized = NormalizeSearchText(SearchText.Utf8BytePrefix(tostring(text or ""), 480))
+    if scope then
+        local subject, target = SearchData.EditorSubject(normalized, scope)
+        if subject then
+            local query, clauses = BuildSearchQueryClauses(subject)
+            return query, clauses, target
+        end
+    end
     local subjects = QuestionSubjects(normalized)
     local subject = subjects and subjects[0] or normalized
     return BuildSearchQueryClauses(subject)
@@ -852,6 +869,13 @@ local function ExactQueryTarget(normalized)
         target = KnownQueryTarget(subject)
         if target == nil then target = StatusTarget(subject) end
         if target ~= nil then return target end
+    end
+    local providers = SEARCH_STATE.providerCache
+    local phrases = providers and providers.queryTargets
+    local keywords = SearchData.RequestKeywords(normalized)
+    if keywords then
+        local request = phrases and phrases[keywords]
+        if request then return request end
     end
     target = StatusTarget(normalized)
     if target then return target end
@@ -907,6 +931,8 @@ end
 -- A page filter can rank the very same setting as the command palette without building any pages.
 function SearchText.ScopedTarget(text)
     local normalized = NormalizeSearchText(SearchText.Utf8BytePrefix(tostring(text or ""), 480))
+    local _, _, key = SearchData.FeatureQuestion(normalized)
+    if key then return key end
     local target = ExactQueryTarget(normalized)
     return target and target.settingKey
 end
@@ -1020,6 +1046,7 @@ end
 local function MatchesExactQueryTarget(rec, target)
     if not target then return false end
     if target.pageKey and rec.key ~= target.pageKey then return false end
+    if target.answerRow then return rec.providerRow == target.answerRow end
     if target.controlId then return Search.StaticIndex.TargetField(rec, "controlId") == target.controlId end
     if target.pageKey and not target.controlSuffix then return rec.kind == "page" end
     local field = Search.StaticIndex.TargetField
@@ -1463,7 +1490,10 @@ function SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageK
     local normalized, clauses = context.normalized, context.clauses
     local scopeClauses = context.scopeClauses
     local target = context.exactQueryTarget
-    local canFastReject = not context.rawSettingKey and (not target or target.settingKey ~= nil)
+    -- A page-scoped exact target cannot override a failed clause on any other page.
+    local page = target and target.pageKey
+    local settings = SEARCH_STATE.settingKeys
+    local canFastReject = not context.rawSettingKey and (not target or target.settingKey ~= nil or page)
         and context.requiredMatches == #clauses and #clauses >= 1
     local c1Terms, c2Terms
     if canFastReject then
@@ -1510,7 +1540,8 @@ function SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageK
             if skip then
                 local lbl = labelNorms and labelNorms[i] or rec.labelNorm
                 if lbl == normalized or rawget(rec, "choiceSet")
-                    or (target and Search.StaticIndex.TargetField(rec, "settingKey") == target.settingKey) then skip = false end
+                    or (page and rec.key == page)
+                    or (target and target.settingKey and settings[i] == target.settingKey) then skip = false end
             end
         end
         if not skip then
@@ -1614,9 +1645,14 @@ function SearchIndexBuild.MergeWordResults(curated, query, context)
     for _, fold in pairs(curated.folds or {}) do
         for i = 1, #fold.members do fromMatcher[fold.members[i]] = true end
     end
-    for i = 1, math.min(MATCHER_LEAD, #curated) do
-        if not MatcherLeads(curated[i], normalized, context, words.covered) then break end
-        Add(curated[i])
+    -- Keep every exact caption ahead of partial word hits, even when more
+    -- than three settings on different pages share the same visible name.
+    for i = 1, #curated do
+        local rec = curated[i]
+        if i > MATCHER_LEAD then
+            if rec.labelNorm ~= normalized and rec.sourceLabelNorm ~= normalized then break end
+        elseif not MatcherLeads(rec, normalized, context, words.covered) then break end
+        Add(rec)
     end
     local scope = context and context.frameScope
     for i = 1, #words do
@@ -1645,6 +1681,32 @@ function SearchIndexBuild.MergeWordResults(curated, query, context)
         end
     end
     return SearchIndexBuild.AddSectionRow(SearchIndexBuild.Collect(deduped))
+end
+
+-- Give a direct answer and real destinations from this build. A query-specific
+-- explanation must never leak onto a shared row, a later query or a new locale.
+local function GuidedResults(query)
+    local text = NormalizeSearchText(SearchText.Utf8BytePrefix(query, 480))
+    if SEARCH_STATE.captions[text] and text ~= "aggro" then return end
+    local choices, first = SearchData.FeatureQuestion(text)
+    if not choices then return end
+    local available = SEARCH_STATE.settingKeys.guides
+    local lead = available[first]
+    if not lead then return end
+    local answer
+    if first == "border" then answer = M.Tr("Choose when the frame border shows aggro. You can also change its color or show threat as a percentage.")
+    elseif first == "pulse" then answer = M.Tr("Turn this on to flash the spell icon in the middle of the screen when its cooldown ends.")
+    elseif first == "sound" then answer = M.Tr("Choose a spell, then pick the sound to play when it is ready again.")
+    elseif first == "light" then answer = M.Tr("Turn this on to highlight the icon while the spell is ready.") end
+    local result = {}
+    for k, v in pairs(lead) do result[k] = v end
+    result.answer, result.exactQueryHit = answer or lead.answer, true
+    local rows = { result }
+    for i = 1, #choices do
+        local row = available[choices[i]]
+        if row and row ~= lead then rows[#rows + 1] = row end
+    end
+    return SearchIndexBuild.Collect(rows)
 end
 
 function SearchPages(query, job, deadline)
@@ -1677,6 +1739,11 @@ function SearchPages(query, job, deadline)
     if not context then
         local cached = SearchIndexBuild.ReuseResults(input, currentPageKey)
         if cached then return Search.AddEditResult(input, SearchIndexBuild.ApplyFolds(cached), SEARCH_MAX_RESULTS) end
+        local guided = GuidedResults(query)
+        if guided then
+            SearchIndexBuild.RememberResults(input, currentPageKey, guided)
+            return SearchIndexBuild.ApplyFolds(guided)
+        end
         context = SearchIndexBuild.QueryContext(query)
         if job then
             job.context = context
@@ -1845,6 +1912,13 @@ ScheduleSearchInputQuery = function(searchBox, query, openPage, onComplete, subm
             if SEARCH_STATE.request ~= request or serial ~= SEARCH_STATE.inputSerial or request.debounced then return end
             request.debounced = true
             SearchIndexBuild.Queue()
+            -- A mover is already known before any provider finishes. The palette
+            -- can offer it without publishing partial results to other consumers.
+            local palette = searchBox._msuf2SearchPalette
+            if palette and palette:IsShown() and palette.query == query and not SEARCH_STATE.recordsReady then
+                local preview = Search.AddEditResult(query, EMPTY_SEARCH_RECORDS, 1)
+                if preview[1] then palette:Refresh(query, true, preview) end
+            end
         end)
     end
 end
@@ -1962,6 +2036,7 @@ M.MenuRuntime:SetQuiesceSettler("search-cache", function()
     ClearSearchLocaleCaches()
     SEARCH_STATE.records, SEARCH_STATE.pageNames = nil, nil
     SEARCH_STATE.haystacks, SEARCH_STATE.labelNorms, SEARCH_STATE.captions = nil, nil, nil
+    SEARCH_STATE.settingKeys = nil
     SEARCH_STATE.searchableText, SEARCH_STATE.searchableTextCount = {}, 0
     SEARCH_STATE.aliasTypoCache, SEARCH_STATE.aliasTypoCount = {}, 0
     SEARCH_STATE.aliasTypoKeys, SEARCH_STATE.aliasTypoKeyLengths = nil, nil

@@ -78,6 +78,34 @@ for _, example in ipairs({
     { "Dispel border thickness", "general.highlightBorderThickness" }, { "Cleanse border", "general.dispelOutlineMode" },
     { "player dispell border", "player.dispelOutlineMode" }, { "Party dispel border", "gf_party.dispelOutlineMode" },
     { "Party custom priority", "gf_party.highlightPrioEnabled" }, { "Raid Dispel-Rahmen", "gf_raid.dispelOutlineMode" },
+    { "show only my debuff on target", "auras3.perUnit.target.filters.debuffs.onlyMine" },
+    { "Zeige nur meine Debuffs auf dem Ziel", "auras3.perUnit.target.filters.debuffs.onlyMine" },
+    { "Wie blende ich die Stufenzahl am Ziel aus?", "target.showLevelIndicator" },
+    { "can the party hp bars show missing health instead", "gf_party.textCenter" },
+    { "pet buffs are taking up half the screen", "auras3.perUnit.pet.layout.buffGroupIconSize" },
+    { "turn off mouseover tooltip combat", "general.unitTooltipMode" },
+    { "Can I hide raid names?", "gf_raid.showName" },
+    { "Gruppenrahmen untereinander", "gf_party.growth" },
+    { "Can I get the raid frames in groups of five?", "gf_raid.unitsPerColumn" },
+    { "raid frames in groups of 10", "gf_raid.unitsPerColumn" },
+    { "Wie kann ich die Namen über Gruppenmitgliedern kürzen?", "gf_party.nameMaxChars" },
+    { "shorten raid names", "gf_raid.nameMaxChars" },
+    { "Can I show the spell icon on my target castbar?", "general.castbarTargetShowIcon" },
+    { "How do I make enemy castbars show the spell icon?", "general.castbarTargetShowIcon" },
+    { "my debuffs are on the wrong side of my frame", "auras3.perUnit.player.layout.debuffAnchor" },
+    { "where is the buff anchor for target", "auras3.perUnit.target.layout.buffAnchor" },
+    { "my targets health number disappears when fighting", "target.showHP" },
+    { "Kann ich die Energieleiste beim Spieler verstecken?", "player.showPowerBar" },
+    { "party frames grow sideways", "gf_party.growth" },
+    { "party health text as percent pls", "gf_party.textCenter" },
+    { "Raid Leben in Prozent", "gf_raid.textCenter" },
+    { "castbar timer decimals", "general.castbarPlayerTimeFormat" },
+    { "why are my target cast times missing", "general.showTargetCastTime" },
+    { "Nachkommastellen der Zielzauberleiste", "general.castbarTargetTimeFormat" },
+    { "my buff icons are tiny", "auras3.perUnit.player.layout.buffGroupIconSize" },
+    { "show only my debuffs on target", "auras3.perUnit.target.filters.debuffs.onlyMine" },
+    { "Nur eigene Buffs auf dem Ziel", "auras3.perUnit.target.filters.buffs.onlyMine" },
+    { "buffs on my frame sort by duration", "auras3.perUnit.player.layoutShared.buffSortMethod" },
     { "health numbers", "player.showHP" }, { "Lebensanzeige", "player.showHP" },
     { "show percentage", "player.textCenter" }, { "Lebenspunkte in Prozent", "player.textCenter" },
     { "make buffs bigger", "auras3.perUnit.player.layout.buffGroupIconSize" },
@@ -100,6 +128,11 @@ for _, query in ipairs({ "class color", "Class colours", "How do I change the cl
     Check(results[1] and results[1].key == "opt_colors", query .. " missed Colors: " .. Describe(results))
 end
 
+local focus = Sliced("Fokus Zauberleiste zeigt keine Zeit an")[1]
+Check((focus and M.Search.StaticIndex.TargetField(focus, "settingKey") == "general.showFocusCastTime" or false)
+    == (flavor ~= "Vanilla"), "focus cast time should only be suggested on clients with a focus unit")
+local unrelated = Sliced("only buffs on my target")[1]
+Check(not unrelated or not unrelated.exactQueryHit, "the owner of a frame is not the caster of its buffs")
 local frame = Sliced("How do I change the size of my target frame?")
 Check(frame[1] and frame[1].editKey == "target" and Find(frame, "uf_target", M.Tr("Target"), 6),
     "target popup or normal frame editor missing: " .. Describe(frame))
@@ -108,6 +141,8 @@ for _, pair in ipairs({
     { "Wie kann ich die Größe des Zielrahmens ändern?", "target" },
     { "Wie verschiebe ich den Zielrahmen?", "target" }, { "target of target position", "targettarget" },
     { "Where do I move my target castbar?", "castbar_target" }, { "Größe der Spielerzauberleiste", "castbar_player" },
+    { "make my target bar bigger", "target" }, { "Zielbalken breiter machen", "target" },
+    { "make my player bars thinner", "player" }, { "move the target frame outta the way", "target" },
     { "move target auras", "aura_target" }, { "move party frames", "gf_party" }, { "Raid positioning", "gf_raid" },
 }) do
     local rows = Sliced(pair[1])
