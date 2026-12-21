@@ -462,8 +462,7 @@ local failsafeOnlyCount = 0
 local lowFrequencyInterval = 0.10
 local failsafeInterval = 0.25
 local managerTime = 0
--- Clock sampled once per rendered frame before the high bucket runs; only
--- frames in that bucket (_msufLuaFill) read it.
+-- Frame clock shared by the high bucket, its Lua fills and the low pass when due.
 local managerFrameNow = 0
 local lowFrequencyTicker
 local lowFrequencyLastTime
@@ -472,24 +471,23 @@ local managerDriverMode = "IDLE"
 local WORK_UNIT_FAILSAFE = castbarRuntime and castbarRuntime.WorkMask
     and castbarRuntime.WorkMask.UNIT_FAILSAFE or 32
 
-local hasUnitExists = type(UnitExists) == "function"
-local hasUnitIsDeadOrGhost = type(UnitIsDeadOrGhost) == "function"
+-- Resolve optional APIs once. With no signal, leave the cast running.
+local CastUnitExists = type(UnitExists) == "function" and UnitExists
+local CastUnitDead = type(UnitIsDeadOrGhost) == "function" and UnitIsDeadOrGhost
 
-local function StopCastbarIfUnitMissing(frame)
-    if not frame or frame.unit == "player" or frame.interrupted then return false end
-
-    local now = Now()
-    local nextCheck = frame._msufUnitExistNext
-    if nextCheck and now < nextCheck then return false end
+local function StopCastbarIfUnitMissing(frame, now)
+    -- An explicit time comes only from the bucket after its deadline check.
+    if not now then
+        if frame.unit == "player" or frame.interrupted then return false end
+        now = Now()
+        local nextCheck = frame._msufUnitExistNext
+        if nextCheck and now < nextCheck then return false end
+    end
     frame._msufUnitExistNext = now + failsafeInterval
 
     local unit = frame.unit
-    local missing = unit and unit ~= ""
-        and (
-            (hasUnitExists and not UnitExists(unit))
-            or (hasUnitIsDeadOrGhost and UnitIsDeadOrGhost(unit))
-        )
-    if not missing then return false end
+    if not unit or unit == "" then return end
+    if (not CastUnitExists or CastUnitExists(unit)) and (not CastUnitDead or not CastUnitDead(unit)) then return end
 
     -- Boss and arena bars (and their previews) stop through the pool module.
     local pools = (frame._msufIsBossCastbar or frame._msufIsArenaCastbar) and MSUF.Castbars and MSUF.Castbars.Pools
@@ -504,13 +502,11 @@ end
 
 local function UpdateFastTextFrame(frame, elapsed)
     local remaining = frame._msufRemaining
-    if not (frame._msufFastText and remaining) then return false end
+    if not remaining then return end
 
     remaining = remaining - elapsed
-    if remaining < 0 then remaining = 0 end
-    frame._msufRemaining = remaining
-
     if remaining <= 0.001 then
+        frame._msufRemaining = remaining < 0 and 0 or remaining
         -- This countdown is a local estimate. A channel ends by its stop event
         -- or by the duration and hard-stop checks of the heavy path, which
         -- also reseeds the countdown from the duration object.
@@ -522,6 +518,7 @@ local function UpdateFastTextFrame(frame, elapsed)
         return true
     end
 
+    frame._msufRemaining = remaining
     local decimal = math_floor(remaining * 10)
     local format = frame._msufCastTimeFormat or "CURRENT"
     if format == "CURRENT" then
@@ -601,24 +598,27 @@ end
 
 local function UpdateManagedFrame(frame, elapsed)
     local stopped = StopCastbarIfUnitMissing(frame)
-    if not stopped and not UpdateFastTextFrame(frame, elapsed) then
+    if not stopped and (not frame._msufFastText or not UpdateFastTextFrame(frame, elapsed)) then
         UpdateHeavyFrame(frame, elapsed)
     end
 end
 
-local function UpdateBucket(bucket, elapsed)
+local function UpdateBucket(bucket, elapsed, now)
     local frame = next(bucket)
-    while frame do
+    if not frame then return end
+    repeat
         local nextFrame = next(bucket, frame)
         -- Keep the recurring ticker path inlined; UpdateManagedFrame exists for
         -- the O(1) registration refresh and must not add another Lua call to
-        -- every active castbar tick.
-        local stopped = StopCastbarIfUnitMissing(frame)
-        if not stopped and not UpdateFastTextFrame(frame, elapsed) then
+        -- every active castbar tick. Reuse the current timestamp for each due unit.
+        local checkAt = frame.unit ~= "player" and not frame.interrupted and (now or Now())
+        local due = frame._msufUnitExistNext
+        if (not checkAt or (due and checkAt < due) or not StopCastbarIfUnitMissing(frame, checkAt))
+            and (not frame._msufFastText or not UpdateFastTextFrame(frame, elapsed)) then
             UpdateHeavyFrame(frame, elapsed)
         end
         frame = nextFrame
-    end
+    until not frame
 end
 
 local function UpdateFailsafeBucket()
@@ -691,7 +691,7 @@ local function LowFrequencyTicker()
     end
 
     managerTime = managerTime + elapsed
-    UpdateBucket(CastbarManager.low, elapsed)
+    UpdateBucket(CastbarManager.low, elapsed, now)
 end
 
 local function ManagerOnUpdate(manager, elapsed)
@@ -709,7 +709,9 @@ local function ManagerOnUpdate(manager, elapsed)
 
     if highFrequencyCount > 0 then
         managerFrameNow = Now()
-        UpdateBucket(manager.high, elapsed)
+        UpdateBucket(manager.high, elapsed, managerFrameNow)
+    else
+        managerFrameNow = nil
     end
 
     local lowFrequencyCount = activeCount - highFrequencyCount - failsafeOnlyCount
@@ -717,7 +719,7 @@ local function ManagerOnUpdate(manager, elapsed)
         local accumulated = (manager._msufLowTickAccum or 0) + elapsed
         if accumulated >= lowFrequencyInterval then
             manager._msufLowTickAccum = 0
-            UpdateBucket(manager.low, accumulated)
+            UpdateBucket(manager.low, accumulated, managerFrameNow)
         else
             manager._msufLowTickAccum = accumulated
         end
@@ -767,7 +769,7 @@ RefreshManagerOnUpdate = function()
             -- A real driver hand-off (idle/failsafe/frame -> ticker) gets one
             -- immediate coherent pass. Steady-state Register/Unregister calls
             -- initialize only their affected frame below.
-            UpdateBucket(CastbarManager.low, 0)
+            UpdateBucket(CastbarManager.low, 0, lowFrequencyLastTime)
             return true
         end
         return false
