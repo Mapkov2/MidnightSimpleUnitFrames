@@ -306,5 +306,41 @@ Case("registration metadata update move and restore", function()
     local restored = parts.SEARCH_STATE.registry[widget._msuf2SearchRegistryId]
     assert(restored and restored.label == minimal.label and restored.pageKey == "opt_misc", "page restore lost metadata")
 end)
+do
+    local owner = env.CreateFrame("Frame", nil, env.UIParent)
+    local texture = owner:CreateTexture(nil, "OVERLAY")
+    local groups, animations, plays, stops = 0, 0, 0, 0
+    local group, alpha = {}, {}
+    function owner:CreateTexture() return texture end
+    function texture:CreateAnimationGroup()
+        groups = groups + 1
+        group = {}
+        function group:CreateAnimation(kind)
+            assert(kind == "Alpha")
+            animations = animations + 1
+            return alpha
+        end
+        function group:SetScript(key, fn) self[key] = fn end
+        function group:Play() plays = plays + 1 end
+        function group:Stop() stops = stops + 1 end
+        return group
+    end
+    function alpha:SetFromAlpha(value) self.first = value end
+    function alpha:SetDuration(value) self.duration = value end
+    local reduced = T.ReducedMotionEnabled
+    T.ReducedMotionEnabled = function() return false end
+    T.PlayNeonFlash(owner, "info")
+    group:OnFinished()
+    assert(not texture:IsShown(), "finished flash stayed visible")
+    for _ = 1, 99 do T.PlayNeonFlash(owner, "info", { alpha = 0.51, duration = 0.4 }) end
+    assert(groups == 1 and animations == 1, "plain flash created " .. groups .. " animation groups")
+    assert(plays == 100 and stops == 99 and texture:IsShown() and alpha.first == 0.51 and alpha.duration == 0.4)
+    T.StopAllMenuAnimations()
+    assert(stops == 100, "reused flash was not tracked")
+    T.ReducedMotionEnabled = function() return true end
+    T.PlayNeonFlash(owner, "info")
+    assert(not texture:IsShown() and plays == 100 and stops == 101)
+    T.ReducedMotionEnabled = reduced
+end
 assert(#failures == 0, table.concat(failures, "\n"))
 print("PASS menu_theme_build_cost_smoke " .. flavor)

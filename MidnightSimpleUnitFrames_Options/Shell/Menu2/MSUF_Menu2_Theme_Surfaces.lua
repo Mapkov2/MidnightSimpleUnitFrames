@@ -849,9 +849,10 @@ local function PlayNeonBeacon(frame, color, opts)
     return frame
 end
 T.StopNeonFlash = StopNeonBeacon
+local defaultFlashOptions = {}
 function T.PlayNeonFlash(frame, kind, opts)
     if not (frame and frame.CreateTexture) then return frame end
-    opts = opts or {}
+    opts = opts or defaultFlashOptions
     local color = NeonColor(kind, opts)
     if opts.beacon or (opts.pulses and opts.pulses > 1) then return PlayNeonBeacon(frame, color, opts) end
     local flash = frame._msuf2NeonFlash
@@ -866,23 +867,27 @@ function T.PlayNeonFlash(frame, kind, opts)
     flash:SetVertexColor(color[1], color[2], color[3], opts.alpha or 0.26)
     flash:SetAlpha(opts.alpha or 0.26)
     flash:Show()
-    if flash._msuf2FlashGroup and flash._msuf2FlashGroup.Stop then flash._msuf2FlashGroup:Stop() end
+    local group = flash._msuf2FlashGroup
+    if group and group.Stop then group:Stop() end
     if T.ReducedMotionEnabled() then
         flash:SetAlpha(0)
         flash:Hide()
         return frame
     end
     if flash.CreateAnimationGroup then
-        local group = flash:CreateAnimationGroup()
-        T.TrackMenuAnimationGroup(group)
-        ConfigureAlphaAnim(group:CreateAnimation("Alpha"), opts.alpha or 0.26, 0, opts.duration or 0.70, "OUT")
-        if group.SetScript then
-            group:SetScript("OnFinished", function()
-                if flash.SetAlpha then flash:SetAlpha(0) end
-                if flash.Hide then flash:Hide() end
-            end)
+        if not group then
+            group = flash:CreateAnimationGroup()
+            T.TrackMenuAnimationGroup(group)
+            flash._msuf2FlashGroup = group
+            flash._msuf2FlashAlpha = group:CreateAnimation("Alpha")
+            if group.SetScript then
+                group:SetScript("OnFinished", function()
+                    if flash.SetAlpha then flash:SetAlpha(0) end
+                    if flash.Hide then flash:Hide() end
+                end)
+            end
         end
-        flash._msuf2FlashGroup = group
+        ConfigureAlphaAnim(flash._msuf2FlashAlpha, opts.alpha or 0.26, 0, opts.duration or 0.70, "OUT")
         group:Play()
     else
         flash:SetAlpha(0)
