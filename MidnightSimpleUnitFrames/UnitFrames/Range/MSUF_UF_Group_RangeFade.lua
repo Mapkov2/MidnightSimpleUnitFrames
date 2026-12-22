@@ -926,6 +926,7 @@ local function ApplyPredictionRangeAlpha(frame, alpha, force)
   SetTextureAlpha(StatusTexture(frame.absorbBar), alpha, "_msufGFRangePredict", force)
   SetTextureAlpha(AbsorbStripes(frame), alpha, "_msufGFRangePredict", force)
   SetTextureAlpha(StatusTexture(frame.healAbsorbBar), alpha, "_msufGFRangePredict", force)
+  SetAlphaCached(frame._msufOverAbsorbFade, alpha, "_msufGFRangePredict", force)
 end
 
 local function ApplyHealthRangeAlpha(frame, alpha)
@@ -962,6 +963,7 @@ local function ApplyOverlayRangeAlpha(frame, value, inAlpha, outAlpha, hpAlpha, 
   applied = SetTextureAlphaFromBoolean(StatusTexture(frame.absorbBar), value, predictionIn, predictionOut) or applied
   applied = SetTextureAlphaFromBoolean(AbsorbStripes(frame), value, predictionIn, predictionOut) or applied
   applied = SetTextureAlphaFromBoolean(StatusTexture(frame.healAbsorbBar), value, predictionIn, predictionOut) or applied
+  applied = SetTextureAlphaFromBoolean(frame._msufOverAbsorbFade, value, predictionIn, predictionOut) or applied
   return applied
 end
 

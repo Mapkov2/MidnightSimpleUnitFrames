@@ -9,7 +9,7 @@ local MAX, SHIELD = World.MAX_HEALTH, 30000
 local w
 local payload, alphaReads, hostile = {}, 0, false
 local function Opaque(number)
-    local value = w.Secrets.New("number")
+    local value = w.Secrets.New(type(number))
     payload[value] = number
     return value
 end
@@ -26,7 +26,7 @@ w = World.New(root, flavor, { beforeFile = function(path, env)
         function calculator:GetDamageAbsorbs()
             if not (w and w.S.secret) then return read(self) end
             local missing = math.floor((1 - w.S.pct) * MAX + 0.5)
-            return Opaque(math.min(w.S.absorb * MAX, missing)), w.Secrets.New("boolean")
+            return Opaque(math.min(w.S.absorb * MAX, missing)), Opaque(w.S.absorb * MAX > missing)
         end
         return calculator
     end
@@ -120,4 +120,59 @@ Configure({ healPredAnchorMode = ANCHOR.FOLLOW_HP, absorbAnchorMode = ANCHOR.FOL
     fullHealthAbsorbStripe = false, overAbsorbOverlay = false }, 0.5)
 local _, followRel = shield:GetPoint(1)
 Check(followRel == healTex, "follow/follow shield did not chain to incoming heal bar")
+
+-- The bright edge of a shield larger than the missing health has the opacity of its shield, also after a health change.
+-- What the player sees is the product up to the unit frame; the client resolves what the addon may not read.
+local shown, methods = {}, w.h.widgets.Methods
+local function Resolve(value) if w.Secrets.IsSecret(value) then return payload[value] end return value end
+function methods:SetAlpha(alpha) self.alpha, shown[self] = alpha, Resolve(alpha) end
+function methods:SetAlphaFromBoolean(value, whenTrue, whenFalse)
+    if Resolve(value) then shown[self] = Resolve(whenTrue) else shown[self] = Resolve(whenFalse) end
+end
+stripe.SetAlpha = nil
+local function Seen(region)
+    local alpha = 1
+    while region ~= frame do
+        if not region:IsShown() then return 0 end
+        alpha, region = alpha * (shown[region] or 1), region:GetParent()
+    end
+    return alpha
+end
+local conf = UF.Config.GetUnitDB("target")
+conf.rangeFadeEnabled, conf.rangeFadeLayerMode = true, "health"
+frame._msufRangeOutAlpha = 0.4
+local function Glow(label, want)
+    for _, percent in ipairs({ false, S.pct == 1 and 1 or 0.85 }) do
+        if percent then
+            S.pct = percent
+            w:Fire(frame, "target", "UNIT_HEALTH")
+        end
+        local glow, fill = Seen(frame.overAbsorbGlow), Seen(shield:GetStatusBarTexture())
+        Check(math.abs(glow - want) < 1e-6 and math.abs(fill - want) < 1e-6, ("%s%s: shield edge %g and shield %g, not %g"):format(
+            label, percent and ", health change" or "", glow, fill, want))
+    end
+end
+for _, case in ipairs({ { overlay = true, percent = 0.9 }, { overlay = false, percent = 1 } }) do
+    local name = case.overlay and "overflow edge" or "full health stripe"
+    local function Opacity(health, visible)
+        conf.hpBarAlpha, conf.alphaExcludePredictionBars = health, visible
+        Configure({ healPredAnchorMode = ANCHOR.RIGHT, absorbAnchorMode = ANCHOR.RIGHT,
+            fullHealthAbsorbStripe = not case.overlay, overAbsorbOverlay = case.overlay }, case.percent)
+    end
+    Opacity(1, false)
+    Glow(name .. " at 100 %", 1)
+    Opacity(0.5, false)
+    Glow(name .. " at 50 %", 0.5)
+    UF.ApplyRangeModifier(frame, 0.4)
+    Glow(name .. " at 50 % out of range", 0.2)
+    UF.ApplyRangeModifier(frame, 1)
+    Glow(name .. " back in range", 0.5)
+    for _, inside in ipairs({ false, true }) do
+        UF.ApplyRangeBoolean(frame, Opaque(inside), true, true)
+        Glow(name .. " protected range " .. tostring(inside), inside and 0.5 or 0.2)
+    end
+    UF.ApplyRangeModifier(frame, 1)
+    Opacity(0.5, true)
+    Glow(name .. " with absorbs kept visible", 1)
+end
 print("PASS uf_prediction_shield_smoke " .. flavor)

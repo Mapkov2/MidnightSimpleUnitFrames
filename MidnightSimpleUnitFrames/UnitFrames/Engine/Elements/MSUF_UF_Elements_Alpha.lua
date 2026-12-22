@@ -358,6 +358,7 @@ local function ApplyPredictionFillAlpha(frame, alpha, force, hpAlpha)
   SetStatusBarFillAlpha(frame.incomingHealBar, alpha, "_msufAlphaPrediction", force)
   SetStatusBarFillAlpha(frame.absorbBar, alpha, "_msufAlphaPrediction", force)
   SetStatusBarFillAlpha(frame.healAbsorbBar, alpha, "_msufAlphaPrediction", force)
+  SetAlphaCached(frame._msufOverAbsorbFade, alpha, "_msufAlphaPrediction", force)
 end
 
 local function RangeMul(frame)
@@ -436,6 +437,7 @@ local function ApplyPredictionFillRangeBoolean(frame, alpha)
   SetStatusBarFillRangeBoolean(frame.incomingHealBar, frame, alpha, "_msufAlphaPrediction")
   SetStatusBarFillRangeBoolean(frame.absorbBar, frame, alpha, "_msufAlphaPrediction")
   SetStatusBarFillRangeBoolean(frame.healAbsorbBar, frame, alpha, "_msufAlphaPrediction")
+  SetRangeBooleanAlpha(frame._msufOverAbsorbFade, frame, alpha, alpha * frame._msufRangeBooleanOutAlpha, "_msufAlphaPrediction")
 end
 
 local function ConfiguredHPAlpha(cfg)

@@ -90,12 +90,16 @@ local function Layers()
     for i, part in ipairs(frame._msufHealthFxRegions) do out["part" .. i] = part end
     for name, region in pairs(out) do out[name] = shown[region] or 1 end
     out.background = Background(frame)
+    -- The bright edge of a shield larger than the missing health: its frames inside the member fade it.
+    out.glow = 1
+    local holder = frame.overAbsorbGlowBar
+    while holder ~= frame do out.glow, holder = out.glow * (shown[holder] or 1), holder:GetParent() end
     return out
 end
 local function Expect(label, factor)
     local now = Layers()
     for name, own in pairs({ frame = 1, bar = 1, fill = 0.6, background = 0.5, incoming = 0.6,
-        absorb = 0.6, stripes = 0.6, healAbsorb = 0.6, part1 = 0.6 }) do
+        absorb = 0.6, stripes = 0.6, healAbsorb = 0.6, glow = 0.6, part1 = 0.6 }) do
         local want = own
         if name ~= "frame" and name ~= "fill" then want = own * (factor or 1) end
         assert(math.abs(now[name] - want) < 1e-6, ("%s %s: %s: %s is at %s, not %s"):format(flavor, secret and "secret" or "plain",
