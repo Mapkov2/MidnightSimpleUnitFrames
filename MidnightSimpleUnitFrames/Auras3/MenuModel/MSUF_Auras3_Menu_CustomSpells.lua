@@ -444,6 +444,15 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
         if unit == "shared" then unit = "player" end
         index = math_floor(ClampNumber(index, 1, 1, CUSTOM_CONTAINER_MAX))
         local entries = Model.CustomContainerSpellEntries(unit, index)
+        local item = Model.CustomContainer(unit, index, false)
+        local placed = type(item and item.placed) == "table" and item.placed or nil
+        if placed and placed.reminderEnabled == true and placed.reminderOnlyCastable == true
+            and index < PLAYER_DEFENSIVE_CONTAINER_INDEX and not MSUF.Client.IsClassic then
+            -- The runtime gives these rows no slot, so the next one takes their place here too.
+            for i = #entries, 1, -1 do
+                if not entries[i].keep and entries[i].clickAction ~= "spell" then table.remove(entries, i) end
+            end
+        end
         entries = AppendReminderEnchantPreviewEntries(unit, index, entries)
         if unit == "player" and index == PLAYER_DEFENSIVE_CONTAINER_INDEX then
             local out, seen = {}, {}

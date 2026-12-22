@@ -161,4 +161,24 @@ Model.ResetCustomContainer("target", 4)
 Equal(select(2, Model.AddCustomContainerSpell("target", 4, "1459 item:6948")), "not-dot", "a spell that is no damage over time")
 Equal((Model.CustomContainer("target", 4, true).reminderItems or {})[1459], nil, "item of the refused spell on target")
 
+-- The preview shows the reminder slots the character really gets, the whitelist keeps every row.
+known[1459], known[22812] = nil, true
+item = Reminder(2, true)
+item.reminderEnchantMainHand = true
+local function Preview()
+    local out = {}
+    for i, entry in ipairs(Model.CustomContainerPreviewEntries("player", 1)) do out[i] = tostring(entry.enchantSlot or entry.spellID) end
+    return table.concat(out, " ")
+end
+Equal(Preview(), "22812 MAINHAND", "preview with a spell this character cannot cast")
+Equal(select(2, Slots()), "reminder_1_22812 reminderench_1_mainHand", "runtime slots of the same container")
+Equal(#Model.CustomContainerSpellEntries("player", 1), 2, "whitelist rows")
+w.core.Client.IsClassic = true
+assert(Preview():find("1459 22812", 1, true), "Classic has no reminders, yet its preview lost a spell")
+w.core.Client.IsClassic = false
+item.reminderKeepSpells = { [1459] = true }
+Equal(Preview(), "1459 22812", "preview with an Always show spell")
+item.reminderKeepSpells, item.placed.reminderOnlyCastable = nil, false
+Equal(Preview(), "1459 22812", "preview without the self-cast switch")
+
 print("aura_custom_container_rules_smoke " .. flavor .. ": passed")
