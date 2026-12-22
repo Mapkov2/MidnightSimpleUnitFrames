@@ -660,6 +660,26 @@ do
         local ghost = frame.healthGhostBar
         Check(Near(ghost.sr, ghost.sg, ghost.sb, PICKS.healthFxGhostColor), label .. ": Heal preview ignores its color")
     end
+    -- A colour change alone reaches the group frame without a full compile, and so does its reset. A plain fill
+    -- keeps the shared default palette, which no refresh may write.
+    local DEFAULTS = { healthFxEmberColor = { 1, 0.55, 0.08 }, healthFxGlowColor = { 1, 0.86, 0.45 }, healthFxFlareColor = { 1, 0.95, 0.8 } }
+    Configure(raid, "instant")
+    Apply()
+    assert(GF.RefreshColors("raid"), "the group colour refresh did not run")
+    local plain = GF.CompileSpec("raid").health.fxColors
+    Check(Near(plain.emberR, plain.emberG, plain.emberB, DEFAULTS.healthFxEmberColor), "a plain group fill wrote the default palette")
+    Configure(raid, "ember", "glow", "flare")
+    Apply()
+    for _, colors in ipairs({ { healthFxEmberColor = { 0.9, 0, 0.1 }, healthFxGlowColor = { 0, 0.9, 0.1 },
+        healthFxFlareColor = { 0, 0.1, 0.9 } }, DEFAULTS }) do
+        for prefix, c in pairs(colors) do SetColor(prefix, colors ~= DEFAULTS and c or nil) end
+        assert(GF.RefreshColors("raid"), "the group colour refresh did not run")
+        local trail = world.group.healthLossTrail
+        local light, flare = world.group.healthGainFlash._msufGainLight, world.group.healthEdgeFx._msufEdgeFlare
+        Check(Near(trail.sr, trail.sg, trail.sb, colors.healthFxEmberColor), "raid1: Ember misses a colour change")
+        Check(Near(light.vr, light.vg, light.vb, colors.healthFxGlowColor), "raid1: Golden glow misses a colour change")
+        Check(Near(flare.vr, flare.vg, flare.vb, colors.healthFxFlareColor), "raid1: Flare misses a colour change")
+    end
     for prefix in pairs(PICKS) do SetColor(prefix, nil) end
     Configure(target, "sparks")
     Apply()

@@ -1910,6 +1910,7 @@ local function RefreshColorDomain(kind, base, conf)
   health.healthTenths = conf.healthTenths
   health.background = CompileBarBackground(conf)
   CompileBarMaterials(health, conf, general, "health")
+  MSUF.UFBarTextCommon.ResolveHealthChange(conf, health, general)
 
   local power = base.power or {}
   base.power = power
