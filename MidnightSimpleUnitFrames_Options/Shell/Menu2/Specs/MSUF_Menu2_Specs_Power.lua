@@ -252,7 +252,7 @@ local function RegisterClassResource(K)
         { "dropdown", "shape", "BAR", { "Class Resource shape", SHAPES }, field = "classPowerShape", gate = "cp", dependents = true },
         -- The title follows the shape, the id label does not.
         { "slider", "height", 4, nil, field = "classPowerHeight", gate = "cpPlayer", needs = "cpPlayer", labelKey = "Height",
-            args = function() return { A.NormalizeClassPowerShape(A.Bars().classPowerShape) == "BAR" and "Height" or "Pip size", 1, 40, 1 } end },
+            args = function() return { A.NormalizeClassPowerShape(A.Bars().classPowerShape) == "BAR" and "Height" or "Pip size", 2, 30, 1 } end },
         { "dropdown", "widthMode", "player", { "Width mode", WIDTH_MODES }, field = "classPowerWidthMode", apply = A.ApplyClassPowerSource,
             help = "Auto fit pips is active only for Circle, Diamond and Hex. It uses pip count x pip size plus gaps.",
             gate = "cpPlayer", needs = "cpPlayer", dependents = true },

@@ -35,6 +35,26 @@ mana:Click("LeftButton")
 assert(bars.showAltMana == old)
 
 local resource = assert(ui.partByKey["Class resource"])
+do
+    local height
+    for _, setting in ipairs(resource.settings) do
+        if setting.savedKey == "bars.classPowerHeight" then height = setting end
+    end
+    local widget = reveal(resource, assert(height))
+    local low, high = widget.minimum, widget.maximum
+    if widget.GetMinMaxValues then low, high = widget:GetMinMaxValues() end
+    local access = M.EditorSpecs.RowAccess(height, "player")
+    local original = access.get()
+    for _, value in ipairs({ low, high }) do
+        access.set(value)
+        mw:RunTimers()
+        assert(bars.classPowerHeight == value and mw.core.ClassPowerConfig.ResolveHeight(bars) == value, "unsupported slider endpoint")
+    end
+    access.set(original)
+    mw:RunTimers()
+    assert(low == 2 and high == 30)
+    print("PASS class resource size endpoints")
+end
 local found = 0
 for _, setting in ipairs(resource.settings) do
     if setting.control == "menu2.classpower.advanced.style.resources.combo.color" then
