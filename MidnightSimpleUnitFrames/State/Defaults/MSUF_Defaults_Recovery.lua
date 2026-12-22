@@ -98,6 +98,9 @@ do
             aliases[bucket] = latest
         end
     end
+    local function LegacyKey(field, name, archived)
+        return (archived and "legacy-archive:" or "legacy:") .. field .. ":" .. tostring(name)
+    end
     local function RecoveryRows(store, aliases)
         local rows = {}
         local function Add(owner, name, field, archived)
@@ -106,7 +109,7 @@ do
             if bucket == nil then return end
             if type(bucket) ~= "table" or not IndexedHistory(bucket) then
                 rows[#rows + 1] = { owner = owner, name = name, bucket = bucket, field = field, archived = archived,
-                    legacy = true, key = "legacy:" .. field .. ":" .. tostring(name),
+                    legacy = true, key = LegacyKey(field, name, archived),
                     entry = { data = type(bucket) == "table" and bucket.data or bucket } }
                 return
             end
@@ -244,13 +247,15 @@ do
         if type(bucket) ~= "table" or type(bucket.entries) ~= "table" or type(bucket.order) ~= "table" or bucket.identity == nil then
             local legacy = bucket
             bucket = { identity = Identity(store, name), entries = {}, order = {} }
+            -- Keep the original when the indexed compatibility copy would exceed the budget.
+            if Plain(legacy) and Plain(legacy.data) and not Insert(bucket, legacy.data, legacy.revision, store) then return nil end
             backups[name] = bucket
-            if type(legacy) == "table" and type(legacy.data) == "table" then Insert(bucket, legacy.data, legacy.revision, store) end
         end
         return bucket
     end
     local function Save(store, field, name, profile)
         local bucket = RecoveryBucket(store, field, name)
+        if not bucket then return false, false end
         local saved, key = Insert(bucket, profile, profile._msufDefaultsRevision, store)
         -- Bounding serializes the whole store; only a stored entry adds bytes.
         if saved then BoundRecovery(store) elseif next(bucket.entries) == nil then store[field][name] = nil end
@@ -334,14 +339,15 @@ do
         local backups = store[field]
         local bucket = type(backups) == "table" and backups[name]
         if type(bucket) ~= "table" then return end
-        bucket = RecoveryBucket(store, field, name)
+        local indexed = RecoveryBucket(store, field, name)
+        local identity = indexed and indexed.identity or Identity(store, name)
         local archive = store._profileRecoveryArchive
         if type(archive) ~= "table" then
             archive = {}
             store._profileRecoveryArchive = archive
         end
         if type(archive[field]) ~= "table" then archive[field] = {} end
-        archive[field][bucket.identity] = bucket
+        archive[field][identity] = indexed or bucket
         backups[name] = nil
     end
     function Schema.RenameProfileRecovery(source, target)
@@ -425,16 +431,22 @@ do
         local field = kind == "rejected" and "_rejectedProfileBackups" or "_newerRevisionBackups"
         local backups = store[field]
         local bucket = type(backups) == "table" and backups[name]
-        local entry
-        if type(bucket) == "table" then
-            bucket = RecoveryBucket(store, field, name)
-            entry = bucket.entries[key or bucket.order[#bucket.order]]
+        local function Find(saved, id, named)
+            if not Plain(saved) then return end
+            if IndexedHistory(saved) then
+                if key ~= nil then return saved.entries[key] end
+                if named then return saved.entries[saved.order[#saved.order]] end
+                return
+            end
+            if (named and key == nil) or key == LegacyKey(field, id, not named) then return saved end
         end
+        local entry = Find(bucket, name, true)
         if type(entry) ~= "table" then
             local archive = store._profileRecoveryArchive
             archive = type(archive) == "table" and archive[field]
-            for _, saved in pairs(type(archive) == "table" and archive or {}) do
-                if type(saved.entries) == "table" and saved.entries[key] then entry = saved.entries[key] end
+            for id, saved in pairs(type(archive) == "table" and archive or {}) do
+                entry = Find(saved, id, false)
+                if entry then break end
             end
         end
         if type(entry) ~= "table" then return nil, "unknown profile backup" end

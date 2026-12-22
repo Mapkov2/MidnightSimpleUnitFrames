@@ -71,4 +71,30 @@ for _, saved in pairs(account._profileRecoveryArchive._newerRevisionBackups) do
 end
 assert(archivedLegacy and #archivedLegacy.order == 1, "legacy backup vanished during deletion")
 assert(schema.RestoreProfileBackup("RecoveredLegacy", archivedLegacy.order[1]), "legacy archived snapshot cannot be restored")
+-- A single legacy payload fits the account budget even when two indexed copies do not.
+schema.PurgeProfileRecovery("all")
+local large = { revision = 19, data = { future = { text = string.rep("x", 1100000) } } }
+account.profiles.Large = Copy(world.env.MSUF_DB)
+account._newerRevisionBackups.Large = large
+local rows = schema.ListProfileRecovery()
+assert(#rows == 1 and rows[1].legacy)
+assert(world.core.PublicGlobals.MSUF_DeleteProfile("Large"))
+rows = schema.ListProfileRecovery()
+assert(#rows == 1 and rows[1].archived and rows[1].legacy, "deleting a profile lost its large legacy backup")
+local key, numeric = rows[1].key, tostring(rows[1].name)
+account._newerRevisionBackups[numeric] = { revision = 19, data = { own = true } }
+rows = schema.ListProfileRecovery()
+assert(#rows == 2 and rows[1].key ~= rows[2].key, "numeric profile name collided with an archived identity")
+assert(schema.RestoreProfileBackup(numeric, key).future, "named backup shadowed the archived restore")
+assert(not schema.RestoreProfileBackup("Large", "unknown"))
+local first = assert(schema.RestoreProfileBackup("Large", key))
+first.future.text = "edited"
+assert(schema.RestoreProfileBackup("Large", key).future.text == string.rep("x", 1100000), "archived restore aliases its source")
+assert(schema.PurgeProfileRecovery(key) == 1 and #schema.ListProfileRecovery() == 1, "archive purge removed a named backup")
+assert(schema.RestoreProfileBackup(numeric).own, "numeric profile lost its named backup")
+account._newerRevisionBackups.Large = large
+assert(schema.RestoreProfileBackup("Large").future ~= large.data.future, "named legacy restore aliases its source")
+account.profiles.Large = { _msufDefaultsRevision = 22 }
+assert(not schema.BackupNewerRevision(account.profiles.Large), "a new save displaced an unconvertible legacy backup")
+assert(account._newerRevisionBackups.Large == large, "failed conversion changed the named legacy backup")
 print("PASS profile_backup_history_smoke " .. flavor)
