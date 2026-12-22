@@ -98,6 +98,45 @@ assert(cfg.specs[spec][spell].layer == 0 and Row("selected.layer"):GetValue() ==
 assert(M.Undo())
 settle()
 assert(Row("selected.layer"):GetValue() == 17, "undo did not return to the group's layer")
+
+-- Search inspects a spell of another spec: moving its insertion sample saves that spell alone, not the shared default.
+do
+    local other, aura, default
+    for key, entries in pairs(registry.SpecDefaults) do
+        for _, info in ipairs(key ~= spec and registry.TrackableAuras[key] or {}) do
+            local entry = entries[info.name]
+            if entry and entry.placed and entry.placed.type ~= "none" then other, aura, default = key, info.name, entry.placed end
+        end
+    end
+    assert(other, "client has no second spec to inspect")
+    M.gfSpellInspectSpec = { party = other }
+    P.SetCurrentSpellAura("party", aura, other)
+    ui:SelectPart("Spell indicators")
+    ui:RefreshSelection()
+    settle()
+    local box = ui.groupBox
+    local sample = box._handles.si
+    assert(sample:IsShown() and not sample._cfgSpellItem, "the inspected spell has no insertion sample")
+    assert(M.PreviewSelectionBar.SelectHandle(box, sample))
+    env.GetCurrentKeyBoardFocus = function() end
+    env.IsShiftKeyDown, env.IsControlKeyDown = env.GetCurrentKeyBoardFocus, env.GetCurrentKeyBoardFocus
+    M.SyncExternalHistoryState()
+    local before, x, y = snapshot(), default.x or 0, default.y or 0
+    for step = 1, 2 do
+        World.FireScript(box, "OnKeyDown", "RIGHT")
+        settle()
+        local moved = M.EnsureDB().gf_party.spellIndicators.specs[other]
+        assert(defaults == State.Literal(registry.SpecDefaults), "moving the sample changed the shared defaults")
+        assert(moved and moved[aura].placed.x == x + step and moved[aura].placed.y == y, "the move was not saved")
+        assert(moved[aura].placed.type == default.type and moved[aura].placed.size == default.size, "the move changed the shape")
+        assert(P.CurrentSpellConfig("raid", false) ~= moved[aura], "another scope shares the moved spell")
+    end
+    assert(M.Undo() and M.Undo())
+    settle()
+    assert(before == snapshot(), "undoing both moves left the spell in the profile")
+    M.gfSpellInspectSpec = nil
+    P.SetCurrentSpellAura("party", spell, spec)
+end
 -- Older profiles may store only one override or explicitly hide a shape.
 cfg = M.EnsureDB().gf_party.spellIndicators
 local partial = { enabled = true, layer = 12 }

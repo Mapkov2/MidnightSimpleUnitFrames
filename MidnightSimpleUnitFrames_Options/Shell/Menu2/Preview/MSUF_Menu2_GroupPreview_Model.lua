@@ -205,10 +205,11 @@ local function CurrentSpellInfo(kind)
     end
     return nil, specKey, auraName
 end
-local function CurrentSpellConfig(kind)
+-- A read may hand back the shared registry default: a writer passes create and gets the profile's own copy.
+local function CurrentSpellConfig(kind, create)
     local gp = GroupPage()
     if gp.CurrentSpellConfig then
-        local cfg = gp.CurrentSpellConfig(kind, false)
+        local cfg = gp.CurrentSpellConfig(kind, create)
         if type(cfg) == "table" then return cfg end
     end
     return nil
