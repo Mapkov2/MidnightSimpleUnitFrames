@@ -19,6 +19,7 @@ local GetCurrentKeyBoardFocus = GetCurrentKeyBoardFocus
 local tonumber = tonumber
 local GetSpecialization = MSUF.Specialization.GetSpecialization
 local GetSpecializationInfo = MSUF.Specialization.GetSpecializationInfo
+local GetActiveSpecGroup = MSUF.Client.IsForever and MSUF.Specialization.GetActiveSpecGroup
 
 local function MSUF_Gameplay_GetPlayerSpecID()
     -- Spec lookup can be nil during early login/reload. Callers use the cached helper when
@@ -29,6 +30,9 @@ local function MSUF_Gameplay_GetPlayerSpecID()
     if not GetSpecializationInfo then return nil end
     local specID = GetSpecializationInfo(specIndex)
     if not specID or specID <= 0 then return nil end
+    -- A Forever class has one specialization for two talent groups. The secondary group gets a key of its own, the
+    -- negative ID, and names the primary's as second result for a choice it has not made yet.
+    if GetActiveSpecGroup and GetActiveSpecGroup() == 2 then return -specID, specID end
     return specID
 end
 

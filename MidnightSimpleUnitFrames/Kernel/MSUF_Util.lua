@@ -16,6 +16,7 @@ MSUF.Specialization = {
     GetSpecialization = nativeSpecs and nativeSpecs.GetSpecialization or _G.GetSpecialization,
     GetSpecializationInfo = nativeSpecs and nativeSpecs.GetSpecializationInfo or _G.GetSpecializationInfo,
     GetNumSpecializations = nativeSpecs and nativeSpecs.GetNumSpecializations or _G.GetNumSpecializations,
+    GetActiveSpecGroup = nativeSpecs and nativeSpecs.GetActiveSpecGroup,
 }
 
 --- PERF LOCALS (core runtime)
