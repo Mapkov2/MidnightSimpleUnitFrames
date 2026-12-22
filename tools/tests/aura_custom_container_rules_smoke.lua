@@ -78,4 +78,21 @@ item.placed.reminderEnabled = false
 slots, keys, lane = Slots()
 assert(keys == "" and lane, "Active auras mode lost its flowing container")
 
+-- Tooltip and stack text of the container reach its fixed slots.
+Reminder(8, false)
+local slot = Slots().reminder_1_22812
+assert(slot.showTooltip == true, "a reminder without a tooltip setting shows no tooltip")
+Equal(slot.stackSize, Model.CustomContainer("player", 1, true).placed.stackSize or 14, "untouched stack text size")
+item = Reminder(8, false)
+item.placed.showTooltip, item.placed.stackSize, item.placed.stackAnchor = false, 24, "TOPLEFT"
+item.placed.stackX, item.placed.stackY = 5, 6
+slot = Slots().reminder_1_22812
+assert(slot.showTooltip == false, "Tooltip off still shows a tooltip")
+Equal(table.concat({ slot.stackSize, slot.stackAnchor, slot.stackX, slot.stackY }, " "), "24 TOPLEFT 5 6", "reminder stack text")
+-- A display that is no reminder keeps its fixed look.
+local display = A3.SpellIndicators.CompileSlots("player", { enabled = true, items = { { key = "plain", enabled = true,
+    includeSpellIDs = { [22812] = true }, placed = { type = "icon", showTooltip = true, stackSize = 24, stackAnchor = "TOPLEFT" } } } }).slots[1]
+assert(display.showTooltip == false and display.stackSize == 10 and display.stackAnchor == "BOTTOMRIGHT",
+    "a plain custom display took over the reminder rule")
+
 print("aura_custom_container_rules_smoke " .. flavor .. ": passed")
