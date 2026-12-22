@@ -604,7 +604,8 @@ do
         local g = _GetGameplayDB()
         -- `managed` keeps the door open while the feature is already off: a restore refused
         -- during combat still has to run once the lockdown lifts.
-        if not (g and g.enablePlayerTotems) and not previewWanted and not managed then return end
+        if not (g and g.enablePlayerTotems) and not previewWanted and not managed
+            and not (previewFrame and previewFrame._msufPreviewActive) then return end
         -- The OnShow hook fires from inside Blizzard's Update, which the post-hook also covers.
         -- Re-entry would just redo the work the outer pass is about to verify anyway.
         if refreshing then return end

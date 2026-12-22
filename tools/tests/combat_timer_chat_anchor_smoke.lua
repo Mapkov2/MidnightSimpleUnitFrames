@@ -54,3 +54,18 @@ assert(M.activeKey == "opt_colors" and M.colorsPainterCategory == "unit"
     and M.cache.opt_colors.sections.colors_gameplay._msuf2CollapsibleEntry.open == true,
     "The Combat Timer colors link did not open Colors > Unitframes > Combat Feedback")
 print("PASS combat timer chat anchor, menu and drag: " .. flavor)
+
+-- Preview remains independently available with the live TotemFrame override off.
+env.TotemFrame = env.CreateFrame("Frame", nil, env.UIParent)
+gameplay.enablePlayerTotems = false
+core.MSUF_Gameplay_PlayerTotems_Apply(gameplay)
+core.MSUF_PlayerTotems_TogglePreview()
+local sample
+for _, frame in ipairs(w.world.widgets.frames) do
+    if frame:GetName() == "MSUF_PlayerTotemsPreviewFrame" then sample = frame break end
+end
+local overlay = assert(sample._msufDragOverlay)
+assert(sample:IsShown() and overlay:IsShown())
+core.MSUF_PlayerTotems_TogglePreview()
+assert(not core.MSUF_PlayerTotems_IsPreviewActive() and not sample:IsShown() and not overlay:IsShown(), "totem preview stuck on")
+print("PASS independent TotemFrame preview")
