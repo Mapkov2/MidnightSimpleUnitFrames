@@ -488,7 +488,7 @@ do
             local g = _GetGameplayDB()
             -- Sampled once: the drag delta must be measured against the same scale it started
             -- with, and it saves a C call per rendered frame.
-            local scale = (UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
+            local scale = previewFrame:GetEffectiveScale()
             local cursorX, cursorY = GetCursorPosition()
 
             self._msufDragG = g

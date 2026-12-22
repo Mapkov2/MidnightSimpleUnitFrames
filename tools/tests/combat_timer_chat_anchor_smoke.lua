@@ -1,7 +1,9 @@
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local cursorX, cursorY = 0, 0
 local w = World.Open(root, flavor, { page = "gameplay", beforeCore = function(world)
     world.env.TotemFrame = false
+    world.env.GetCursorPosition = function() return cursorX, cursorY end
 end })
 local M, env, core = w.M, w.env, w.core
 local gameplay = M.EnsureDB().gameplay
@@ -69,3 +71,23 @@ assert(sample:IsShown() and overlay:IsShown())
 core.MSUF_PlayerTotems_TogglePreview()
 assert(not core.MSUF_PlayerTotems_IsPreviewActive() and not sample:IsShown() and not overlay:IsShown(), "totem preview stuck on")
 print("PASS independent TotemFrame preview")
+
+gameplay.playerTotemsIconSize = 24
+gameplay.playerTotemsOffsetX, gameplay.playerTotemsOffsetY = 0, 0
+core.MSUF_PlayerTotems_TogglePreview()
+local drag, attach = nil, core.EditModeKinds.Attach
+core.EditModeKinds.Attach = function(_, owner, callback)
+    assert(owner == overlay)
+    drag = callback
+end
+function sample:GetEffectiveScale() return self:GetScale() * env.UIParent:GetEffectiveScale() end
+overlay:GetScript("OnMouseDown")(overlay, "LeftButton")
+cursorX, cursorY = 100, -72
+drag(overlay)
+overlay:GetScript("OnMouseUp")(overlay, "LeftButton")
+core.EditModeKinds.Attach = attach
+local _, _, _, x, y = sample:GetPoint()
+local scale = sample:GetEffectiveScale()
+assert(math.abs(x * scale - cursorX) <= scale / 2 and math.abs(y * scale - cursorY) <= scale / 2, "wrong Totem drag distance")
+assert(gameplay.playerTotemsOffsetX == x and gameplay.playerTotemsOffsetY == y)
+print("PASS Totem preview drag")
