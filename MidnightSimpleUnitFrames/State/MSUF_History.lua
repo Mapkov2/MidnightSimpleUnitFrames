@@ -1321,6 +1321,7 @@ local function CaptureSetterOnlySettings()
     values.enableFocusKickIcon, values.focusKickShowCastbar = g.enableFocusKickIcon, g.focusKickShowCastbar
     values.menu = UI("CaptureMenuSettings", g)
     if MSUF.SwingTimer then values.swingTimers = DeepCopy(db.swingTimers) end
+    values.timerBars = MSUF.TimerBars.GetEnabled()
     CaptureRuntimeSettings(db, values)
     return values
 end
@@ -1332,6 +1333,8 @@ local function ResyncSetterOnlySettings(before, source)
     if MSUF.SwingTimer and not DeepEqual(db.swingTimers, before.swingTimers) then
         MSUF.SwingTimer.RefreshSettings()
     end
+    -- The timer bars only listen for config changes while one is on: the first one back on starts them here.
+    if before.timerBars == false and MSUF.TimerBars.GetEnabled() then MSUF.TimerBars.Apply() end
     local castbarsQueued = before.castbarBackends and ResyncRuntimeSettings(db, before)
     -- Backend changes and castbar history already refresh both settings through the castbar bridge.
     local focusChanged = before.enableFocusKickIcon ~= g.enableFocusKickIcon or before.focusKickShowCastbar ~= g.focusKickShowCastbar

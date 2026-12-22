@@ -182,6 +182,28 @@ do
     castbars.KickReady.KickReady_RefreshAll = RefreshAll
 end
 
+-- With every timer bar off nothing listens for their settings: Undo and Redo that bring the only one back start it.
+do
+    local bars = core.TimerBars
+    local id = bars.Order[1]
+    local function Switch(on)
+        M.CaptureHistory("Show this timer", "opt_castbar:toggle:timer", function() bars.Set(id, "enabled", on) end, "general")
+        mw:RunTimers()
+    end
+    local function Runs(what, on)
+        assert(bars.Get(id, "enabled") == on, what .. " missed the timer bar")
+        assert((bars.States[id].enabled == true) == on, what .. " left the timer bar " .. (on and "off" or "running"))
+    end
+    assert(bars.IsAvailable(id) and not bars.GetEnabled(), "a timer bar is on by default")
+    Fresh()
+    Switch(true)
+    Switch(false)
+    for _, step in ipairs({ { "Undo", true }, { "Undo", false }, { "Redo", true }, { "Redo", false } }) do
+        Step(step[1])
+        Runs(step[1], step[2])
+    end
+end
+
 -- The module switch and the place of the minimap button are written outside history: no step takes them along.
 do
     local switch
