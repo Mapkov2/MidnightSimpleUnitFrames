@@ -608,6 +608,44 @@ for _, flavor in ipairs({ "Mainline", "Forever" }) do
 end
 print("PASS first combat Cat Form places the resource once")
 
+-- Destruction shards: a partly filled first shard is not an empty bar.
+do
+    local fragments = 0
+    local warlock = Harness.New(root, "Mainline", { beforeBoot = function(h)
+        MenuWorld.InstallNativeUnitInputs(h.world)
+        local e = h.env
+        e.SPEC_WARLOCK_DESTRUCTION = 3
+        e.UnitClass = function() return "Warlock", "WARLOCK", 9 end
+        e.C_SpecializationInfo.GetSpecialization = function() return 3 end
+        e.UnitHasVehicleUI = function() return false end
+        e.UnitPowerDisplayMod = function() return 10 end
+        e.UnitPowerMax = function(_, kind) return kind == 7 and 5 or 100 end
+        e.UnitPower = function(_, kind, unmodified)
+            if kind ~= 7 then return 50 end
+            return unmodified and fragments or math.floor(fragments / 10)
+        end
+    end })
+    local settings = warlock.UF.Config.GetDB().bars
+    settings.showClassPower, settings.classPowerHideWhenEmpty, settings.classPowerHideWhenFull = true, true, true
+    local unit = warlock.env.CreateFrame("Frame", nil, warlock.env.UIParent)
+    unit:SetSize(200, 30)
+    warlock.UF.frames.player = unit
+    warlock.core.Require("MSUF_ClassPower_Refresh", "fractional shard test")()
+    local bar
+    for _, frame in ipairs(warlock.widgets.frames) do
+        if frame:GetName() == "MSUF_ClassPowerContainer" then bar = frame break end
+    end
+    local function SetFragments(value)
+        fragments = value
+        warlock.world:FireEvent("UNIT_POWER_FREQUENT", "player", "SOUL_SHARDS")
+    end
+    for _, case in ipairs({ { 0, 0 }, { 1, 1 }, { 9, 1 }, { 10, 1 }, { 49, 1 }, { 50, 0 } }) do
+        SetFragments(case[1])
+        assert(bar:GetAlpha() == case[2], ("%.1f shards: wrong visibility with Hide when empty and full"):format(case[1] / 10))
+    end
+end
+print("PASS Destruction shards hide only at zero and at the maximum")
+
 -- Health and power share a frame but invalidate different visibility rules.
 do
     local path = root .. "/MidnightSimpleUnitFrames/ClassPower/MSUF_CP_Visibility.lua"

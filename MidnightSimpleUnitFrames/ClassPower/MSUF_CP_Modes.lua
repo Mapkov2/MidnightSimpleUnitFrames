@@ -541,7 +541,7 @@ modeBuilders.FRACTIONAL = function(E)
                 else CP_StampTextColor(txt, 1, 1, 1, 1) end
             end
         end
-        CP_CheckAutoHide(fullBars, maxPower)
+        CP_CheckAutoHide(fractional, maxPower)
     end
     return { Update = Update }
 end
