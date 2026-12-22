@@ -458,6 +458,11 @@ local function IsManualDetachedWidth()
     return tostring((bars and bars.detachedPowerBarWidthMode) or "manual"):lower() == "manual"
 end
 
+local function IsPlayerDetachedOrb(unit, conf)
+    if unit ~= "player" or not conf then return false end
+    return MSUF.Require("MSUF_UF_NormalizeDetachedPowerShape", CALLER)(conf.detachedPowerBarShape) == "ORB"
+end
+
 local function Apply()
     if BlockConfigCombatLocked() then return end
     if not pf or not pf.unit then return end
@@ -495,6 +500,7 @@ local function Apply()
     end
     if conf.powerBarDetached and CanDetachPower(key) then
         local manualDetachedWidthSelected = false
+        local isOrb = IsPlayerDetachedOrb(key, conf)
         local dx=pf.dpbXBox and tonumber(pf.dpbXBox:GetText())
         if dx then
             conf.detachedPowerBarOffsetX=San(dx,0)
@@ -503,24 +509,29 @@ local function Apply()
         if dy then
             conf.detachedPowerBarOffsetY=San(dy,-4)
         end
-        -- The global detached width source is shared by all units and changed only in Menu2.
-        if IsManualDetachedWidth() then
-            local dw=pf.dpbWBox and tonumber(pf.dpbWBox:GetText())
-            if dw then
-                dw = floor(max(10,min(800,dw))+0.5)
-                local original = tonumber(pf._msufDetachedWidthOriginal)
-                manualDetachedWidthSelected = original ~= nil and dw ~= original
-                conf.detachedPowerBarWidth = dw
-                if manualDetachedWidthSelected then
-                    if key == "player" then conf.detachedPowerBarSyncClassPower = false end
-                    if pf.dpbSyncBtn and pf.dpbSyncBtn.SetCheckedVisual then pf.dpbSyncBtn:SetCheckedVisual(false) end
+        if isOrb then
+            local orb = pf.dpbOrbBox and tonumber(pf.dpbOrbBox:GetText())
+            if orb then conf.detachedPowerOrbSize = floor(max(20, min(160, orb)) + 0.5) end
+        else
+            -- The global detached width source is shared by all units and changed only in Menu2.
+            if IsManualDetachedWidth() then
+                local dw=pf.dpbWBox and tonumber(pf.dpbWBox:GetText())
+                if dw then
+                    dw = floor(max(10,min(800,dw))+0.5)
+                    local original = tonumber(pf._msufDetachedWidthOriginal)
+                    manualDetachedWidthSelected = original ~= nil and dw ~= original
+                    conf.detachedPowerBarWidth = dw
+                    if manualDetachedWidthSelected then
+                        if key == "player" then conf.detachedPowerBarSyncClassPower = false end
+                        if pf.dpbSyncBtn and pf.dpbSyncBtn.SetCheckedVisual then pf.dpbSyncBtn:SetCheckedVisual(false) end
+                    end
+                    pf._msufDetachedWidthOriginal = dw
                 end
-                pf._msufDetachedWidthOriginal = dw
             end
-        end
-        local dh=pf.dpbHBox and tonumber(pf.dpbHBox:GetText())
-        if dh then
-            conf.detachedPowerBarHeight=floor(max(2,min(800,dh))+0.5)
+            local dh=pf.dpbHBox and tonumber(pf.dpbHBox:GetText())
+            if dh then
+                conf.detachedPowerBarHeight=floor(max(2,min(800,dh))+0.5)
+            end
         end
         local dl=pf.dpbLevelBox and tonumber(pf.dpbLevelBox:GetText())
         if dl then
@@ -528,7 +539,7 @@ local function Apply()
         end
         if pf.dpbTextBtn then conf.detachedPowerBarTextOnBar = pf.dpbTextBtn._checked and true or false end
         if key == "player" then
-            if pf.dpbSyncBtn and not manualDetachedWidthSelected then
+            if not isOrb and pf.dpbSyncBtn and not manualDetachedWidthSelected then
                 conf.detachedPowerBarSyncClassPower = pf.dpbSyncBtn._checked and true or false
             end
             if pf.dpbAnchorBtn then conf.detachedPowerBarAnchorToClassPower = pf.dpbAnchorBtn._checked and true or false end
@@ -610,21 +621,28 @@ function Sync(committedX)
             if detachedOn then pf.dpbPanel:SetHeight(key == "player" and 220 or 184) end
         end
         if detachedOn then
+            local isPlayer = key == "player"
+            local isOrb = isPlayer and IsPlayerDetachedOrb(key, conf)
             Quick.SetBoxText(pf.dpbXBox, San(conf.detachedPowerBarOffsetX, 0))
             Quick.SetBoxText(pf.dpbYBox, San(conf.detachedPowerBarOffsetY, -4))
-            local detachedWidth = floor(max(10, min(800, tonumber(conf.detachedPowerBarWidth or conf.width) or 250)) + 0.5)
-            Quick.SetBoxText(pf.dpbWBox, detachedWidth)
-            pf._msufDetachedWidthOriginal = detachedWidth
-            Quick.SetStepperEnabled(pf.dpbWBox, IsManualDetachedWidth(), pf.dpbWBoxLabel)
-            Quick.SetBoxText(pf.dpbHBox, conf.detachedPowerBarHeight or 6)
+            if isOrb then
+                Quick.SetBoxText(pf.dpbOrbBox, floor(max(20, min(160, tonumber(conf.detachedPowerOrbSize) or 54)) + 0.5))
+            else
+                local detachedWidth = floor(max(10, min(800, tonumber(conf.detachedPowerBarWidth or conf.width) or 250)) + 0.5)
+                Quick.SetBoxText(pf.dpbWBox, detachedWidth)
+                pf._msufDetachedWidthOriginal = detachedWidth
+                Quick.SetStepperEnabled(pf.dpbWBox, IsManualDetachedWidth(), pf.dpbWBoxLabel)
+                Quick.SetBoxText(pf.dpbHBox, conf.detachedPowerBarHeight or 6)
+            end
             Quick.SetBoxText(pf.dpbLevelBox, conf.detachedPowerBarFrameLevelOffset or 6)
             if pf.dpbTextBtn and pf.dpbTextBtn.SetCheckedVisual then
                 pf.dpbTextBtn:SetCheckedVisual(conf.detachedPowerBarTextOnBar == true)
             end
-            local isPlayer = key == "player"
             if pf.dpbSyncBtn then
-                pf.dpbSyncBtn:SetShown(isPlayer)
-                if pf.dpbSyncBtn.SetCheckedVisual then pf.dpbSyncBtn:SetCheckedVisual(isPlayer and conf.detachedPowerBarSyncClassPower ~= false) end
+                pf.dpbSyncBtn:SetShown(isPlayer and not isOrb)
+                if pf.dpbSyncBtn.SetCheckedVisual then
+                    pf.dpbSyncBtn:SetCheckedVisual(isPlayer and not isOrb and conf.detachedPowerBarSyncClassPower ~= false)
+                end
             end
             if pf.dpbAnchorBtn then
                 pf.dpbAnchorBtn:SetShown(isPlayer)
@@ -636,8 +654,14 @@ function Sync(committedX)
                 pf.dpbXYRow:SetPoint("TOPLEFT", pf.dpbPanel, "TOPLEFT", 16, firstY)
             end
             if pf.dpbWHRow then
+                pf.dpbWHRow:SetShown(not isOrb)
                 pf.dpbWHRow:ClearAllPoints()
                 pf.dpbWHRow:SetPoint("TOPLEFT", pf.dpbPanel, "TOPLEFT", 16, firstY - 36)
+            end
+            if pf.dpbOrbRow then
+                pf.dpbOrbRow:SetShown(isOrb)
+                pf.dpbOrbRow:ClearAllPoints()
+                pf.dpbOrbRow:SetPoint("TOPLEFT", pf.dpbPanel, "TOPLEFT", 16, firstY - 36)
             end
             if pf.dpbLayerRow then
                 pf.dpbLayerRow:ClearAllPoints()
@@ -914,6 +938,8 @@ local function Build()
     pf.dpbAnchorBtn = Quick.ToggleAt(pf.dpbPanel, "Attach to class resource", 340, -36, 164, 30, Apply, toggleOpts)
     pf.dpbXYRow = Quick.ValuePairAt(pf, pf.dpbPanel, 16, -92, "X", "dpbXBox", Apply, "Y", "dpbYBox", Apply)
     pf.dpbWHRow = Quick.ValuePairAt(pf, pf.dpbPanel, 16, -126, "Width", "dpbWBox", Apply, "Height", "dpbHBox", Apply)
+    pf.dpbOrbRow = Quick.SingleValueAt(pf, pf.dpbPanel, 16, -126, "Orb size", "dpbOrbBox", Apply)
+    pf.dpbOrbRow:Hide()
     pf.dpbLayerRow = Quick.SingleValueAt(pf, pf.dpbPanel, 16, -160, "Layer", "dpbLevelBox", Apply)
     do
         local ui = MSUF.UI
@@ -1023,18 +1049,23 @@ function ResourcePopup.Sync()
         or (U.ElementLabel and U.ElementLabel(resourceFrame.resourceKey, cfg)) or Tr("Detached power bar"))
     Quick.SetBoxText(resourceFrame.xBox, conf[cfg.subframeOffsetXKey] or 0)
     Quick.SetBoxText(resourceFrame.yBox, conf[cfg.subframeOffsetYKey] or (cfg.resourceKind == "power" and -4 or 0))
-    Quick.SetBoxText(resourceFrame.wBox, frame and floor(frame:GetWidth() + 0.5) or 0)
-    Quick.SetStepperEnabled(resourceFrame.wBox, cfg.resourceKind == "classpower" or IsManualDetachedWidth(), resourceFrame.wBoxLabel)
-    Quick.SetBoxText(resourceFrame.hBox, cfg.resourceKind == "classpower"
-        and (conf.classPowerHeight or (frame and floor(frame:GetHeight() + 0.5)) or 4)
-        or (conf.detachedPowerBarHeight or (frame and floor(frame:GetHeight() + 0.5)) or 6))
     local isPlayerPower = cfg.resourceKind == "power" and cfg.resourceUnit == "player"
-    resourceFrame.syncBtn:SetShown(isPlayerPower)
+    local isOrb = isPlayerPower and IsPlayerDetachedOrb(cfg.resourceUnit, conf)
+    resourceFrame.whRow:SetShown(not isOrb)
+    resourceFrame.orbRow:SetShown(isOrb)
+    resourceFrame.syncBtn:SetShown(isPlayerPower and not isOrb)
     resourceFrame.anchorBtn:SetShown(isPlayerPower)
-    if isPlayerPower then
-        resourceFrame.syncBtn:SetCheckedVisual(conf.detachedPowerBarSyncClassPower ~= false)
-        resourceFrame.anchorBtn:SetCheckedVisual(conf.detachedPowerBarAnchorToClassPower == true)
+    if isOrb then
+        Quick.SetBoxText(resourceFrame.orbBox, floor(max(20, min(160, tonumber(conf.detachedPowerOrbSize) or 54)) + 0.5))
+    else
+        Quick.SetBoxText(resourceFrame.wBox, frame and floor(frame:GetWidth() + 0.5) or 0)
+        Quick.SetStepperEnabled(resourceFrame.wBox, cfg.resourceKind == "classpower" or IsManualDetachedWidth(), resourceFrame.wBoxLabel)
+        Quick.SetBoxText(resourceFrame.hBox, cfg.resourceKind == "classpower"
+            and (conf.classPowerHeight or (frame and floor(frame:GetHeight() + 0.5)) or 4)
+            or (conf.detachedPowerBarHeight or (frame and floor(frame:GetHeight() + 0.5)) or 6))
+        if isPlayerPower then resourceFrame.syncBtn:SetCheckedVisual(conf.detachedPowerBarSyncClassPower ~= false) end
     end
+    if isPlayerPower then resourceFrame.anchorBtn:SetCheckedVisual(conf.detachedPowerBarAnchorToClassPower == true) end
 end
 
 -- resetPlayer: "Reset position" below the player frame. The power bar's toggles pass their own state here.
@@ -1048,37 +1079,41 @@ local function ApplyResource(resetPlayer)
     local oldY = tonumber(conf[yKey]) or (kind == "power" and -4 or 0)
     local x = ResourceValue(resourceFrame.xBox:GetText(), oldX, -3000, 3000)
     local y = ResourceValue(resourceFrame.yBox:GetText(), oldY, -3000, 3000)
-    local widthKey = kind == "classpower" and "classPowerWidth" or "detachedPowerBarWidth"
-    local heightKey = kind == "classpower" and "classPowerHeight" or "detachedPowerBarHeight"
     local frame = cfg.getFrame and cfg.getFrame()
     if not frame then
         ResourcePopup.Close()
         return
     end
-    local oldWidth = frame and floor(frame:GetWidth() + 0.5) or tonumber(conf[widthKey]) or 0
-    local oldHeight = tonumber(conf[heightKey]) or (kind == "classpower" and 4 or 6)
+    local isPlayerPower = kind == "power" and cfg.resourceUnit == "player"
+    local isOrb = isPlayerPower and IsPlayerDetachedOrb(cfg.resourceUnit, conf)
+    local anchor = isPlayerPower and resourceFrame.anchorBtn._checked == true or false
+    local widthKey = kind == "classpower" and "classPowerWidth" or "detachedPowerBarWidth"
+    local heightKey = kind == "classpower" and "classPowerHeight" or "detachedPowerBarHeight"
+    local oldWidth = not isOrb and (frame and floor(frame:GetWidth() + 0.5) or tonumber(conf[widthKey]) or 0) or 0
+    local oldHeight = not isOrb and (tonumber(conf[heightKey]) or (kind == "classpower" and 4 or 6)) or 0
     -- Clamp only edited fields so an untouched narrow auto-fit width does not flip to custom.
-    local allowWidth = kind == "classpower" or IsManualDetachedWidth()
+    local allowWidth = not isOrb and (kind == "classpower" or IsManualDetachedWidth())
     local widthEdited = allowWidth and Quick.IsBoxEdited(resourceFrame.wBox)
-    local heightEdited = Quick.IsBoxEdited(resourceFrame.hBox)
+    local heightEdited = not isOrb and Quick.IsBoxEdited(resourceFrame.hBox)
     local width = widthEdited and ResourceValue(resourceFrame.wBox:GetText(), oldWidth, kind == "classpower" and 30 or 10, 800) or oldWidth
     local height = heightEdited and ResourceValue(resourceFrame.hBox:GetText(), oldHeight, 2, kind == "classpower" and 30 or 800) or oldHeight
-    local widthChanged = widthEdited and width ~= oldWidth
-    local heightChanged = heightEdited and height ~= oldHeight
-    local sync = kind == "power" and cfg.resourceUnit == "player"
-        and resourceFrame.syncBtn._checked == true or false
-    local anchor = kind == "power" and cfg.resourceUnit == "player"
-        and resourceFrame.anchorBtn._checked == true or false
+    local widthChanged, heightChanged = widthEdited and width ~= oldWidth, heightEdited and height ~= oldHeight
+    local oldOrb = isOrb and floor(max(20, min(160, tonumber(conf.detachedPowerOrbSize) or 54)) + 0.5) or 0
+    local orbEdited = isOrb and Quick.IsBoxEdited(resourceFrame.orbBox)
+    local orbSize = orbEdited and ResourceValue(resourceFrame.orbBox:GetText(), oldOrb, 20, 160) or oldOrb
+    local orbChanged = orbEdited and orbSize ~= oldOrb
+    local sync = isPlayerPower and not isOrb and resourceFrame.syncBtn._checked == true or false
     local resetAnchor = kind == "classpower" and resetPlayer == true
-    local changed = x ~= oldX or y ~= oldY or heightChanged or widthChanged
+    local changed = x ~= oldX or y ~= oldY or heightChanged or widthChanged or orbChanged
         or (resetAnchor and conf.classPowerCooldownTopAnchor ~= nil)
-    if kind == "power" and cfg.resourceUnit == "player" then
-        changed = changed or sync ~= (conf.detachedPowerBarSyncClassPower ~= false)
-            or anchor ~= (conf.detachedPowerBarAnchorToClassPower == true)
+    if isPlayerPower then
+        changed = changed or anchor ~= (conf.detachedPowerBarAnchorToClassPower == true)
+            or (not isOrb and sync ~= (conf.detachedPowerBarSyncClassPower ~= false))
     end
     if not changed then return end
     UndoBeforeChange(cfg.historyCategory, cfg.historyKey)
     conf[xKey], conf[yKey] = x, y
+    if orbChanged then conf.detachedPowerOrbSize = orbSize end
     if heightChanged then conf[heightKey] = height end
     if resetAnchor then
         -- Measured from the player frame: a later cooldown anchor has to convert it, as on a fresh profile.
@@ -1096,13 +1131,13 @@ local function ApplyResource(resetPlayer)
             sync = false
         end
     end
-    if kind == "power" and cfg.resourceUnit == "player" and not sync
+    if isPlayerPower and not isOrb and not sync
         and conf.detachedPowerBarSyncClassPower ~= false and not widthChanged then
         -- Releasing width sync keeps the width currently shown on screen.
         conf.detachedPowerBarWidth = oldWidth
     end
-    if kind == "power" and cfg.resourceUnit == "player" then
-        conf.detachedPowerBarSyncClassPower = sync
+    if isPlayerPower then
+        if not isOrb then conf.detachedPowerBarSyncClassPower = sync end
         conf.detachedPowerBarAnchorToClassPower = anchor
     end
     if kind == "classpower" then
@@ -1126,8 +1161,11 @@ local function BuildResourcePopup()
     })
     Quick.ValuePairAt(resourceFrame, resourceFrame, 20, -64,
         "X", "xBox", ApplyResource, "Y", "yBox", ApplyResource)
-    Quick.ValuePairAt(resourceFrame, resourceFrame, 20, -112,
+    resourceFrame.whRow = Quick.ValuePairAt(resourceFrame, resourceFrame, 20, -112,
         "Width", "wBox", ApplyResource, "Height", "hBox", ApplyResource)
+    resourceFrame.orbRow = Quick.SingleValueAt(resourceFrame, resourceFrame, 20, -112,
+        "Orb size", "orbBox", ApplyResource)
+    resourceFrame.orbRow:Hide()
     local toggleOpts = { palette = C, sync = ResourcePopup.Sync }
     resourceFrame.syncBtn = Quick.ToggleAt(resourceFrame, "Same width as class resource", 20, -165, 230, 30,
         ApplyResource, toggleOpts)

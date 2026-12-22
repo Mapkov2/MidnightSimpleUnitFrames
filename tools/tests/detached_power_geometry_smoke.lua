@@ -337,6 +337,49 @@ local function RunPopups()
         popup:Hide()
         env.MSUF_ClassPowerContainer = prevContainer
     end
+    -- Detached Player Orb edits orb size (20-160) in both popups without touching bar dimensions or sync.
+    do
+        local player, bars = env.MSUF_DB.player, env.MSUF_DB.bars
+        player.detachedPowerBarShape = "ORB"
+        player.detachedPowerOrbSize = 54
+        player.detachedPowerBarWidth, player.detachedPowerBarHeight = 180, 8
+        player.detachedPowerBarSyncClassPower, bars.detachedPowerBarWidthMode = true, nil
+        core.UF.Config.Refresh()
+        owner.MSUFSpec = UF.Config.GetSpec("player")
+        UF.Elements.Power.Apply(owner, owner.MSUFSpec); owner.targetPowerBar:Show()
+        for _, case in ipairs({ { "player", "MSUF_EM2_UnitPopup", "dpbOrbRow", "dpbWHRow", "dpbSyncBtn", "dpbOrbBox", 64 },
+            { "power_player", "MSUF_EM2_ResourcePopup", "orbRow", "whRow", "syncBtn", "orbBox", 72 } }) do
+            Check(EM.Popups.Open(case[1]), case[1] .. " orb popup did not open")
+            local popup
+            for _, frame in ipairs(mw.world.widgets.frames) do if frame.frameName == case[2] then popup = frame end end
+            Check(popup and popup[case[3]] and popup[case[3]]:IsShown(), case[1] .. " orb size row missing")
+            Check(not popup[case[4]]:IsShown() and not popup[case[5]]:IsShown(), case[1] .. " bar size/sync stayed visible for orb")
+            local box = popup[case[6]]
+            box:SetText(tostring(case[7]))
+            box:GetScript("OnEnterPressed")(box)
+            core.UF.Config.Refresh()
+            owner.MSUFSpec = UF.Config.GetSpec("player")
+            UF.Elements.Power.Apply(owner, owner.MSUFSpec)
+            Check(player.detachedPowerOrbSize == case[7]
+                and owner.targetPowerBar:GetWidth() == case[7] and owner.targetPowerBar:GetHeight() == case[7],
+                case[1] .. " orb size did not apply live: " .. tostring(player.detachedPowerOrbSize))
+            Check(player.detachedPowerBarWidth == 180 and player.detachedPowerBarHeight == 8
+                and player.detachedPowerBarSyncClassPower == true,
+                case[1] .. " orb resize modified bar dimensions or width sync")
+            popup:Hide()
+        end
+        -- Reopening after returning to Bar restores normal width/height controls.
+        player.detachedPowerBarShape = "BAR"
+        core.UF.Config.Refresh()
+        owner.MSUFSpec = UF.Config.GetSpec("player")
+        UF.Elements.Power.Apply(owner, owner.MSUFSpec)
+        Check(EM.Popups.Open("power_player"), "bar popup did not reopen after orb")
+        local resPopup
+        for _, frame in ipairs(mw.world.widgets.frames) do if frame.frameName == "MSUF_EM2_ResourcePopup" then resPopup = frame end end
+        Check(resPopup.whRow:IsShown() and not resPopup.orbRow:IsShown() and resPopup.syncBtn:IsShown(),
+            "reused resource popup did not restore bar controls after orb")
+        resPopup:Hide()
+    end
     EM.State.Exit("test")
     UF.Apply, UF.frames.player = previousApply, previousOwner
 end
