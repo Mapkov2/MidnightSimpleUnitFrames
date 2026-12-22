@@ -1162,3 +1162,88 @@ do
     A3.CreateClassPowerAuraSensor = origSensor
 end
 print("PASS native aura counts follow Resource Text colour, alpha and shadow")
+
+-- A /reload between two pulls of a running key: auras stay secret for the whole key, out of combat too. Blizzard runs the
+-- addon's initializeFrame before it seals a slot button (Blizzard_AuraContainerFrameProviders.lua), so a slot can be
+-- created and styled then; the sealed button takes no further call from an addon until auras are public again.
+do
+    local spec, secret, slots = 2, true, {}
+    local warrior = Harness.New(root, "Mainline", { beforeBoot = function(h)
+        MenuWorld.InstallNativeUnitInputs(h.world)
+        local e = h.env
+        e.MAX_BOSS_FRAMES = 5
+        e.UnitClass = function() return "Warrior", "WARRIOR", 1 end
+        e.C_SpecializationInfo.GetSpecialization = function() return spec end
+        e.UnitHasVehicleUI = function() return false end
+        e.UnitPowerType = function() return 1, "RAGE" end
+        e.UnitPowerMax = function() return 100 end
+        e.UnitPower = function() return 50 end
+        e.C_Secrets = { ShouldAurasBeSecret = function() return secret end }
+        e.C_Spell = { GetSpellMaxCumulativeAuraApplications = function() return 18 end,
+            DoesSpellExist = function() return true end }
+        e.Enum.NumericRuleFormatRounding = { Up = 1, Nearest = 2, Down = 3 }
+        e.Enum.StatusBarInterpolation = { Immediate = 0 }
+        e.Enum.StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 }
+        e.C_StringUtil = { CreateNumericRuleFormatter = function() return { SetBreakpoints = function() end } end }
+    end })
+    local A3 = warrior.core.Require("MSUF_Auras3", "native aura reload test")
+    A3.CreateClassPowerAuraSensor = function(host, id, _, initializeFrame)
+        local slot = { host = host, button = warrior.env.CreateFrame("Frame", nil, host) }
+        local function Bind(name)
+            slot.button[name] = function(_, region)
+                assert(not (slot.sealed and secret), id .. ": " .. name .. " on a sealed aura button")
+                if region then slot.bound, slot.styled = region, (slot.styled or 0) + 1 end
+            end
+        end
+        for _, name in ipairs({ "SetApplicationBar", "SetDurationBar" }) do Bind(name) end
+        for _, name in ipairs({ "SetApplicationCount", "ClearApplicationCount", "SetDurationText" }) do
+            slot.button[name] = function() end
+        end
+        function slot.button:CanBeAccessedInContext() return not (slot.sealed and secret) end
+        initializeFrame(slot.button)
+        slot.sealed = true
+        slots[id] = slot
+        return { SetEnabled = function(_, enabled) slot.enabled = enabled end }
+    end
+    local bars = warrior.UF.Config.GetDB().bars
+    bars.showClassPower, bars.showSweepingStrikes, bars.showIgnorePain = true, true, true
+    local unit = warrior.env.CreateFrame("Frame", nil, warrior.env.UIParent)
+    unit:SetSize(200, 30)
+    warrior.UF.frames.player = unit
+    local classRefresh = warrior.core.Require("MSUF_ClassPower_Refresh", "native aura reload test")
+    local function CheckSlot(id, wanted, label)
+        local slot = slots[id]
+        assert(slot and slot.bound, label .. ": the bar was never created and stays empty for the rest of the key")
+        assert(slot.enabled == wanted and slot.host:IsShown() == wanted,
+            label .. ": the bar is " .. (wanted and "hidden" or "still on screen"))
+        return slot
+    end
+    for _, case in ipairs({ { 2, "msuf_cp_WHIRLWIND", "Fury Whirlwind" }, { 1, "msuf_cp_SWEEPING_STRIKES", "Arms Sweeping Strikes" },
+        { 3, "msuf_cp_extra_PAIN", "Protection Ignore Pain" } }) do
+        spec = case[1]
+        classRefresh()
+        CheckSlot(case[2], true, case[3] .. " after a /reload in a running key")
+        warrior:EnterCombat()
+        warrior:LeaveCombat()
+        CheckSlot(case[2], true, case[3] .. " after the next pull of that key")
+    end
+    -- The sealed button keeps its look, but what MSUF draws around it follows the settings in the key.
+    local pain = slots.msuf_cp_extra_PAIN
+    local styled, oldTexture = pain.styled, bars.classPowerTexture
+    bars.classPowerTexture, bars.resourceExtraWidth = "Solid", 140
+    classRefresh()
+    assert(pain.styled == styled and pain.host:GetWidth() == 140,
+        "Ignore Pain: the bar must take its new width in a key and leave the sealed button alone")
+    bars.showIgnorePain = false
+    classRefresh()
+    CheckSlot("msuf_cp_extra_PAIN", false, "Ignore Pain switched off in a running key")
+    bars.showIgnorePain = true
+    classRefresh()
+    CheckSlot("msuf_cp_extra_PAIN", true, "Ignore Pain switched on again in a running key")
+    secret = false
+    classRefresh()
+    assert(pain.styled == styled + 1, "Ignore Pain: the look chosen in the key was not applied once auras are public again")
+    bars.classPowerTexture = oldTexture
+    assert(#warrior.eventErrors == 0, warrior.eventErrors[1])
+end
+print("PASS native aura bars are created while auras are secret")
