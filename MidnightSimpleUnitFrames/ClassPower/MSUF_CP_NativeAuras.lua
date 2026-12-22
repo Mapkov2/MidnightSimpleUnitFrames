@@ -5,8 +5,6 @@
 local _, MSUF = ...
 local FILE = "ClassPower/MSUF_CP_NativeAuras.lua"
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
-local GetFontPath = MSUF.Require("MSUF_GetFontPath", FILE)
-local GetFontFlags = MSUF.Require("MSUF_GetFontFlags", FILE)
 MSUF.CPBuilders = MSUF.CPBuilders or {}
 
 function MSUF.CPBuilders.NativeAuras(E)
@@ -52,9 +50,11 @@ local function Style(state, maximum)
     end
     local b, v = db.bars or {}, CP.visual or {}
     local texture = E.Texture(b.classPowerTexture)
-    local font = GetFontPath() or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
-    local flags = GetFontFlags() or "OUTLINE"
+    local font, flags, _, tr, tg, tb, ta, useShadow, sAlpha, sX, sY = MSUF.CPFactoryShared.Core.TextStyle(db)
     local size = tonumber(b.classPowerFontSize) or 14
+    local sa = useShadow and sAlpha or 0
+    local sx = useShadow and sX or 0
+    local sy = useShadow and sY or 0
     local r, g, blue = v.baseR or 1, v.baseG or 1, v.baseB or 1
     local textMode = db.textMode
     local format = textMode == "MAX" and tostring(maximum)
@@ -64,7 +64,7 @@ local function Style(state, maximum)
     local textLevel = E.TextLevel()
     -- A settings-only signature. No aura data enters this cache.
     local signature = table.concat({ texture, font, flags, size, r, g, blue,
-        v.filledAlpha or 1, maximum, format, tostring(showText),
+        v.filledAlpha or 1, tr, tg, tb, ta, sa, sx, sy, maximum, format, tostring(showText),
         tostring(b.classPowerFillReverse == true), ox, oy, point, textLevel }, ":")
     if state.signature == signature then return true end
     if not Mutable(state) then
@@ -76,7 +76,9 @@ local function Style(state, maximum)
     bar:SetStatusBarColor(r, g, blue, v.filledAlpha or 1)
     bar:SetReverseFill(b.classPowerFillReverse == true)
     text:SetFont(font, size, flags)
-    text:SetTextColor(1, 1, 1, 1)
+    text:SetTextColor(tr, tg, tb, ta)
+    text:SetShadowColor(0, 0, 0, sa)
+    text:SetShadowOffset(sx, sy)
     text:ClearAllPoints()
     text:SetPoint(point, state.button, point, ox, oy)
     state.textOwner:SetFrameLevel(textLevel)

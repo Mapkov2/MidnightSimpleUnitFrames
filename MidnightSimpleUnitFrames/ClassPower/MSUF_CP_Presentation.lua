@@ -24,6 +24,29 @@ function shared.TextPlacement(bars)
     return point, tonumber(bars.classPowerTextOffsetX) or 0, tonumber(bars.classPowerTextOffsetY) or 0
 end
 
+-- The main count, rune timers and native aura count share one resolved text style.
+function shared.TextStyle(db)
+    local path, flags, fr, fg, fb, baseSize, useShadow = GetGlobalFontSettings()
+    path = path or "Fonts\\FRIZQT__.TTF"
+    flags = flags or "OUTLINE"
+    fr, fg, fb = fr or 1, fg or 1, fb or 1
+    baseSize = baseSize or 14
+    local textAlpha, shadowAlpha, shadowX, shadowY = 1, 1, 1, -1
+    local general = db and db.general
+    if type(general) == "table" then
+        textAlpha = tonumber(general.fontTextAlpha) or 1
+        if textAlpha < 0.7 then textAlpha = 0.7 elseif textAlpha > 1 then textAlpha = 1 end
+        shadowAlpha, shadowX, shadowY = ResolveFontShadowMetrics(
+            general.fontShadowOpacity, general.fontShadowDistance, general.fontShadowStrength)
+    end
+    local tr, tg, tb = fr, fg, fb
+    if general then
+        local cr, cg, cb = OverrideRGB(db.colorOverrides, "RESOURCE_TEXT")
+        if cr then tr, tg, tb = cr, cg, cb end
+    end
+    return path, flags, baseSize, tr, tg, tb, textAlpha, useShadow == true, shadowAlpha, shadowX, shadowY
+end
+
 local function ApplyTextPlacement(region, anchor, point, ox, oy)
     if not (region and anchor) then return end
     if region._msufCPTextAnchor == anchor and region._msufCPTextPoint == point
@@ -91,29 +114,9 @@ builders.PRESENTATION = function(E)
     --- every class-resource event.
     local function CP_ApplyFont()
         local fs = CP.text
+        local path, flags, baseSize, tr, tg, tb, textAlpha, useShadow, shadowAlpha, shadowX, shadowY = shared.TextStyle(_cpDB)
 
-        local path, flags, fr, fg, fb, baseSize, useShadow
-        path, flags, fr, fg, fb, baseSize, useShadow = GetGlobalFontSettings()
-        path     = path or "Fonts\\FRIZQT__.TTF"
-        flags    = flags or "OUTLINE"
-        fr       = fr or 1
-        fg       = fg or 1
-        fb       = fb or 1
-        baseSize = baseSize or 14
-        local textAlpha = 1
-        local shadowAlpha, shadowX, shadowY = 1, 1, -1
-        local general = _cpDB.general
-        if type(general) == "table" then
-            textAlpha = tonumber(general.fontTextAlpha) or 1
-            if textAlpha < 0.7 then textAlpha = 0.7 elseif textAlpha > 1 then textAlpha = 1 end
-            shadowAlpha, shadowX, shadowY = ResolveFontShadowMetrics(
-                general.fontShadowOpacity, general.fontShadowDistance, general.fontShadowStrength)
-        end
-
-        local fontSize = baseSize
-        if _cpDB.bars then
-            fontSize = _cpDB.fontSize or baseSize
-        end
+        local fontSize = _cpDB.bars and _cpDB.fontSize or baseSize
         if fontSize < 6 then fontSize = 6 end
 
         local rev = (PublicGlobals.MSUF_FontPathSerial or 0) + fontSize * 1000003
@@ -136,12 +139,6 @@ builders.PRESENTATION = function(E)
                 rfs._msufCPFontRev = rev
                 rfs._msufCPFontEpoch = fontEpoch
             end
-        end
-
-        local tr, tg, tb = fr, fg, fb
-        if _cpDB.general then
-            local cr, cg, cb = OverrideRGB(_cpDB.colorOverrides, "RESOURCE_TEXT")
-            if cr then tr, tg, tb = cr, cg, cb end
         end
 
         ApplyClassPowerTextStyle(fs, tr, tg, tb, textAlpha, useShadow, shadowAlpha, shadowX, shadowY)

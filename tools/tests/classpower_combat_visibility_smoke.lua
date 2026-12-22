@@ -966,3 +966,79 @@ do
     assert(pip:GetValue() == 0, "stale Mangle bonus survived dropping Guardian of Elune: value=" .. tostring(pip:GetValue()))
 end
 print("PASS Guardian Ironfur refreshes duration talents on TRAIT_CONFIG_UPDATED")
+
+-- Native aura counts (Fury Whirlwind / Arms Sweeping Strikes) follow Resource Text colour, alpha and shadow.
+do
+    local spec = 2
+    local boundText, bindCount = nil, 0
+    local warrior = Harness.New(root, "Mainline", { beforeBoot = function(h)
+        MenuWorld.InstallNativeUnitInputs(h.world)
+        local e = h.env
+        e.MAX_BOSS_FRAMES = 5
+        e.UnitClass = function() return "Warrior", "WARRIOR", 1 end
+        e.C_SpecializationInfo.GetSpecialization = function() return spec end
+        e.UnitHasVehicleUI = function() return false end
+        e.UnitPowerType = function() return 1, "RAGE" end
+        e.UnitPowerMax = function() return 100 end
+        e.UnitPower = function() return 50 end
+        e.C_Secrets = { ShouldAurasBeSecret = function() return false end }
+        e.C_Spell = { GetSpellMaxCumulativeAuraApplications = function() return 18 end }
+        e.Enum.NumericRuleFormatRounding = { Up = 1, Nearest = 2, Down = 3 }
+        e.Enum.StatusBarInterpolation = { Immediate = 0 }
+        e.C_StringUtil = { CreateNumericRuleFormatter = function()
+            return { SetBreakpoints = function() end }
+        end }
+    end })
+    local A3 = warrior.core.Require("MSUF_Auras3", "native aura text style test")
+    local origSensor = A3.CreateClassPowerAuraSensor
+    A3.CreateClassPowerAuraSensor = function(proxy, _, _, onInit)
+        local button = warrior.env.CreateFrame("Frame", nil, proxy)
+        function button:CanBeAccessedInContext() return true end
+        function button:SetApplicationBar() end
+        function button:SetApplicationCount(fs)
+            boundText = fs
+            bindCount = bindCount + 1
+        end
+        function button:ClearApplicationCount() end
+        onInit(button)
+        return { SetEnabled = function() end }
+    end
+    local db = warrior.UF.Config.GetDB()
+    local bars, general = db.bars, db.general
+    bars.showClassPower, bars.classPowerShowText, bars.showSweepingStrikes = true, true, true
+    general.useCustomFontColor = true
+    general.fontColorCustomR, general.fontColorCustomG, general.fontColorCustomB = 0.9, 0.7, 0.2
+    general.fontTextAlpha = 0.8
+    general.textBackdrop = true
+    general.classPowerColorOverrides = { RESOURCE_TEXT = { 0.16, 0.33, 0.79 } }
+    local unit = warrior.env.CreateFrame("Frame", nil, warrior.env.UIParent)
+    unit:SetSize(200, 30)
+    warrior.UF.frames.player = unit
+    local function CheckStyle(r, g, b, a, hasShadow, label)
+        assert(boundText, label .. ": no native count FontString bound")
+        local c = boundText.textColor or {}
+        local cr, cg, cb, ca = c[1], c[2], c[3], c[4]
+        assert(cr == r and cg == g and cb == b and ca == a,
+            ("%s: wrong colour (%.2f,%.2f,%.2f,%.2f) expected (%.2f,%.2f,%.2f,%.2f)"):format(
+                label, cr or -1, cg or -1, cb or -1, ca or -1, r, g, b, a))
+        local sx = boundText.shadowOffset and boundText.shadowOffset[1] or 0
+        assert((sx ~= 0) == hasShadow, label .. ": wrong shadow state")
+    end
+    -- Both Fury (spec 2, Whirlwind) and Arms (spec 1, Sweeping Strikes).
+    for _, case in ipairs({ { 2, "Fury Whirlwind" }, { 1, "Arms Sweeping Strikes" } }) do
+        spec = case[1]
+        warrior.core.Require("MSUF_ClassPower_Refresh", "native aura refresh")()
+        CheckStyle(0.16, 0.33, 0.79, 0.8, true, case[2] .. " override")
+    end
+    -- Repeated unchanged refresh does not re-bind the native count.
+    local beforeBinds = bindCount
+    warrior.core.Require("MSUF_ClassPower_Apply", "native aura unchanged")({ colors = true })
+    assert(bindCount == beforeBinds, "unchanged native aura style re-bound count")
+    -- Clearing RESOURCE_TEXT falls back to global font colour; disabling shadow clears shadow offset.
+    general.classPowerColorOverrides.RESOURCE_TEXT = nil
+    general.textBackdrop = false
+    warrior.core.Require("MSUF_ClassPower_Apply", "native aura global fallback")({ colors = true })
+    CheckStyle(0.9, 0.7, 0.2, 0.8, false, "Arms global font colour and shadow off")
+    A3.CreateClassPowerAuraSensor = origSensor
+end
+print("PASS native aura counts follow Resource Text colour, alpha and shadow")
