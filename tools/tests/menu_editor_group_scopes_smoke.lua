@@ -1580,6 +1580,47 @@ do
     db.gf_raid.enabled = oldEnabled
     core.GF.InvalidateConfCache()
 end
+-- The Raid Manager switch writes every group: one Undo restores all of them and keeps the change made before it.
+do
+    local function Control(scope, field)
+        for _, part in pairs(ui.partByKey) do
+            for _, s in ipairs(part.settings or {}) do
+                if s.savedKey == "gf_" .. scope .. "." .. field then
+                    assert(ui:Reveal(scope, part.key, s), scope .. " cannot show " .. field)
+                    w:RunTimers()
+                    return assert(ui.unitEditorWidgets[s.key], field)
+                end
+            end
+        end
+        error(scope .. " has no " .. field)
+    end
+    local function Modes()
+        local saved, list = w.env.MSUF_DB, {}
+        for _, scope in ipairs({ "party", "raid", "mythicraid" }) do
+            list[#list + 1] = saved["gf_" .. scope] and tostring(saved["gf_" .. scope].raidManagerMode)
+        end
+        return table.concat(list, " ")
+    end
+    assert(M.SyncExternalHistoryState())
+    for _, scope in ipairs(client == "Mainline" and { "raid", "mythicraid", "party" } or { "raid", "party" }) do
+        assert(ui:SetScope(scope))
+        w:RunTimers()
+        local before, text = Modes(), w.env.MSUF_DB["gf_" .. scope].hpTextReverse
+        Control(scope, "hpTextReverse"):Click("LeftButton")
+        w:RunTimers()
+        Control(scope, "raidManagerMode")._msuf2OnValueChanged("HIDDEN")
+        w:RunTimers()
+        assert(w.env.MSUF_DB["gf_" .. scope].hpTextReverse ~= text and Modes():gsub("HIDDEN ?", "") == "", "the switch missed a group")
+        assert(M.Undo())
+        w:RunTimers()
+        assert(Modes() == before, scope .. ": Undo left the groups' Raid Manager at " .. Modes())
+        assert(w.env.MSUF_DB["gf_" .. scope].hpTextReverse ~= text, scope .. ": Undo also took the change before it")
+        assert(M.Undo())
+        w:RunTimers()
+        assert(Modes() == before and w.env.MSUF_DB["gf_" .. scope].hpTextReverse == text)
+    end
+    db = w.env.MSUF_DB
+end
 assert(M.SelectPage("home"))
 assert(not M.editorGroupScope, "group scope leaked after closing")
 assert(#w.world.reported == 0, table.concat(w.world.reported, "\n"))

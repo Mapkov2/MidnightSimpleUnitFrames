@@ -68,7 +68,9 @@ local function GroupControlMeta(ctx, semanticPath, classification)
         local keys = schema.GroupKeys("enabled").keys
         for _, key in ipairs(schema.GroupKeys("blizzardFallbackMode").keys) do keys[#keys + 1] = key end
         meta.setting = schema.Family(keys)
-    elseif semanticPath == "basics.raid_manager" then meta.setting = schema.GroupKeys("raidManagerMode")
+    elseif semanticPath == "basics.raid_manager" then
+        -- One write for all three groups: an undo step of the open group alone would leave the others behind.
+        meta.setting, meta.historyScope = schema.GroupKeys("raidManagerMode"), false
     elseif semanticPath == "text.power.show" then
         local keys = schema.GroupKeys("showPowerText").keys
         for _, key in ipairs(schema.GroupKeys("showPower").keys) do keys[#keys + 1] = key end
