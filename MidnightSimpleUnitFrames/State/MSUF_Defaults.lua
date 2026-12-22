@@ -341,7 +341,7 @@ local MSUF_DEFAULT_ARENA_OFFSET_Y = MSUF.DefaultsSchema.Values.UnitFrames.arena.
 --- A fresh profile's place for this frame, scaled to this screen, with the reference height its offsets belong to.
 local function MSUF_GetDefaultUnitOffsets(unit)
     local Get = MSUF.Defaults.Get
-    local place = { offsetX = Get(unit, "offsetX"), offsetY = Get(unit, "offsetY"),
+    local place = { offsetX = Get(unit, "offsetX") or 0, offsetY = Get(unit, "offsetY") or 0,
         screenPositionMode = Get(unit, "screenPositionMode"), screenPositionHeight = Get(unit, "screenPositionHeight") }
     MSUF.UF.Config.AdaptScreenPosition(place, "UIParent")
     return place.offsetX, place.offsetY, place.screenPositionMode, place.screenPositionHeight

@@ -580,6 +580,11 @@ for _, fresh in ipairs(FRESH_PLACE) do
             tostring(conf.offsetX), tostring(conf.offsetY), tostring(fresh.x), tostring(fresh.y)))
     end
 end
+-- Another addon that asks for a frame without a place of its own gets numbers to calculate with.
+do
+    local x, y = core.PublicGlobals.MSUF_GetDefaultUnitOffsets("boss1")
+    Check(x == 0 and y == 0, "MSUF_GetDefaultUnitOffsets has no number for boss1: " .. tostring(x) .. ", " .. tostring(y))
+end
 
 -- The group footer and the toolbar's Reset store the same value: a fresh profile's position.
 for kind, defaultX in pairs({ party = -400, raid = -500 }) do
