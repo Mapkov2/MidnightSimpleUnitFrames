@@ -1226,6 +1226,8 @@ local SETTER_ONLY_SETTINGS = {
     unitTooltipMode = { apply = function() MSUF.Tooltips.Refresh() end },
     numberAbbrevStyle = { apply = function() MSUF.NumberFormat.Refresh() end },
     mapkoSkinMenus = { apply = function() if MSUF.MenuSkin then MSUF.MenuSkin.Refresh() end end },
+    -- One value for every frame, listed on the page of one unit: the scoped restore repaints that unit only.
+    statusIconsUseMidnightStyle = { "MSUF_RequestStatusIconsRefreshForCurrent" },
 }
 if MSUF.Client.SupportsEllesmereEditMode then
     SETTER_ONLY_SETTINGS.ellesmereEditModeIntegration = { "MSUF_EllesmereEditMode_SetEnabled", "enabled" }

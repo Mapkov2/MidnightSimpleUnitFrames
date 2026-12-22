@@ -235,7 +235,9 @@ Case("row-undo", function()
     -- Undo and Redo of a row's own step repaint the live frames as the row did. Edit's named transaction repaints everything instead.
     local ui, target = Rows.Open(mw, "all frames"), assert(ns.UF.GetFrame("target"))
     local function Follows(id, painted, value)
-        local _, row = Rows.Find(ui, function(candidate) return candidate.control == "menu2.opt.bars.global." .. id end)
+        local _, row = Rows.Find(ui, function(candidate)
+            return candidate.savedKey == id or candidate.control == "menu2.opt.bars.global." .. id
+        end)
         local access, before = M.EditorSpecs.RowAccess(row, M.EditorSpecs.ScopeOf(ui, row)), painted()
         M.ClearHistory()
         access.write(value or not access.get())
@@ -266,6 +268,15 @@ Case("row-undo", function()
     Follows("highlight.border.thickness", function() return player._msufBorderVisualThickness end, 9)
     aggroTest.set(false)
     Settle()
+    -- One switch for the icons of every frame; its row sits on the page of one unit. The icon preview shows a chosen symbol.
+    for _, unit in ipairs({ "player", "target" }) do
+        env.MSUF_DB[unit].stateIconsTestMode, env.MSUF_DB[unit].combatStateIndicatorSymbol = true, "weapon_swords_crossed"
+        M.RequestUnitDomains(unit, "TEST")
+    end
+    Settle()
+    Follows("general.statusIconsUseMidnightStyle", function()
+        return player.combatStateIndicatorIcon:GetTexture() .. " " .. target.combatStateIndicatorIcon:GetTexture()
+    end)
 end)
 Case("all-frames-look", function()
     -- Set in All frames on Player's own value, and the reset of all own bar values, repaint the live frames that follow All frames.
