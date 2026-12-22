@@ -351,11 +351,9 @@ local function InstallZoomActions(ZoomPan, ctx)
         local backgroundLeft = allowPlainLeft == true and button == "LeftButton"
         if not (backgroundLeft or ctrlLeft or button == "RightButton" or button == "MiddleButton") then return false end
         local cx, cy = GetCursorPosition()
-        local uiScale = (UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
-        if uiScale <= 0 then uiScale = 1 end
         surface[PAN_PANNING], surface[PAN_BOX] = true, box
         surface[PAN_BUTTON] = button
-        surface[PAN_CURSOR_X], surface[PAN_CURSOR_Y] = (cx or 0) / uiScale, (cy or 0) / uiScale
+        surface[PAN_CURSOR_X], surface[PAN_CURSOR_Y] = cx or 0, cy or 0
         surface[PAN_START_X], surface[PAN_START_Y] = tonumber(box._zoomPanX) or 0, tonumber(box._zoomPanY) or 0
         local hint = box[opts.hintField or "hint"]
         if hint then SetShownText(hint, ctx.TR("moving preview canvas - release mouse to stop - Fit recenters")) end
@@ -366,10 +364,11 @@ local function InstallZoomActions(ZoomPan, ctx)
                 return
             end
             local mx, my = GetCursorPosition()
-            local scale = (UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
+            -- SetPoint offsets are local to the canvas. Convert the physical delta once.
+            local scale = self.GetEffectiveScale and self:GetEffectiveScale() or 1
             if scale <= 0 then scale = 1 end
-            local nextX = ZoomPanRound((self[PAN_START_X] or 0) + ((mx or 0) / scale - (self[PAN_CURSOR_X] or 0)))
-            local nextY = ZoomPanRound((self[PAN_START_Y] or 0) + ((my or 0) / scale - (self[PAN_CURSOR_Y] or 0)))
+            local nextX = ZoomPanRound(self[PAN_START_X] + ((mx or 0) - self[PAN_CURSOR_X]) / scale)
+            local nextY = ZoomPanRound(self[PAN_START_Y] + ((my or 0) - self[PAN_CURSOR_Y]) / scale)
             if (box._zoomPanX or 0) ~= nextX or (box._zoomPanY or 0) ~= nextY then
                 if not box._manualZoom then
                     box._manualZoom = ZoomPan.Clamp(box._mockScale or box._mockAutoScale or 1)

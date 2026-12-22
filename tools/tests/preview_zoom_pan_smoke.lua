@@ -37,3 +37,25 @@ for _, api in ipairs({ ns.UFPreviewZoomPan, M.GroupPreviewZoomPan }) do
     assert(box._manualZoom == 0.85 and box._zoomPanX == 20, "real pan did not lock the current scale")
 end
 print("preview_zoom_pan_smoke: Fit and manual lock PASS")
+
+for _, group in ipairs({ false, true }) do
+    local api = group and M.GroupPreviewZoomPan or ns.UFPreviewZoomPan
+    for _, scale in ipairs({ 1, 0.864, 0.432, 1.296 }) do
+        local surface, mock = Surface(scale), {}
+        function mock:GetPoint() return unpack(self.point) end
+        function mock:ClearAllPoints() self.point = nil end
+        function mock:SetPoint(...) self.point = { ... } end
+        local point = group and "TOPLEFT" or "CENTER"
+        mock:SetPoint(point, surface, point, 0, 0)
+        local box = { _manualZoom = 1 }
+        box[group and "_stage" or "canvas"], box[group and "_mock" or "mock"] = surface, mock
+        assert(api.Start(surface, box, "LeftButton", true))
+        x, y = x + 100, y - 50
+        surface:OnUpdate()
+        api.Stop(surface)
+        local _, parent, _, dx, dy = mock:GetPoint()
+        assert(parent == surface and math.abs(dx * scale - 100) <= scale / 2 and math.abs(dy * scale + 50) <= scale / 2,
+            point .. " pan moved " .. dx * scale .. " physical pixels instead of 100")
+    end
+end
+print("preview_zoom_pan_smoke: scaled unit and group pan PASS")
