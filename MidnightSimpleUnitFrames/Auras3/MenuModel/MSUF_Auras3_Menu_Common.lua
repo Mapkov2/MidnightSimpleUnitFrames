@@ -174,7 +174,10 @@ function Factories.Common(Schema, A3)
         value = tostring(value or ""):gsub("^%s+", ""):gsub("%s+$", "")
         if value == "" then return nil end
         local id = tonumber(value:match("spell:(%d+)") or value:match("#(%d+)") or value:match("^(%d+)$"))
-        if id then return math_floor(id + 0.5) end
+        if id then
+            -- Larger values can serialize in exponent notation and become several IDs on read.
+            return id >= 1 and id <= 2147483647 and id or nil
+        end
         if C_Spell and type(C_Spell.GetSpellInfo) == "function" then
             local info = C_Spell.GetSpellInfo(value)
             if type(info) == "table" and tonumber(info.spellID) then

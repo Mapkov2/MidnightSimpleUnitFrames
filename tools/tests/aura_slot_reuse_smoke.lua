@@ -175,4 +175,16 @@ do
     end
 end
 
+do
+    local saved = row.spellIDs
+    for _, value in ipairs({ "0", "#0", "spell:0", "2147483648", "145900000000000000", "#145900000000000000",
+        "spell:145900000000000000", string.rep("9", 400) }) do
+        local ok, reason = Model.AddCustomContainerSpell("player", 1, value, true)
+        assert(not ok and reason == "invalid" and row.spellIDs == saved, "accepted invalid spell ID " .. value)
+    end
+    assert(Model.AddCustomContainerSpell("player", 1, "#2147483647", true))
+    assert(Model.RemoveCustomContainerSpell("player", 1, "spell:2147483647"))
+    assert(row.spellIDs == saved, "spell list changed across a maximum ID round trip")
+end
+
 print("aura_slot_reuse_smoke: PASS " .. client)
