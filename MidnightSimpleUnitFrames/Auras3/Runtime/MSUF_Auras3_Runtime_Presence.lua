@@ -137,6 +137,24 @@ end
 -- Token generations must remain live in combat so a reused raidN/partyN slot
 -- can never inherit the previous member's absence latches.  This path reads no
 -- map, phase, other-party, or connection state.
+local function RefreshGroupAuraPresenceGUID(unit, state, resetUnknown)
+    local unitGUID = UnitGUID
+    if type(unitGUID) ~= "function" then return end
+    local guid = unitGUID(unit)
+    if issecretvalue(guid) == true or type(guid) ~= "string" then return end
+    if state.guidKnown == true and state.guid == guid then return end
+    if state.initialized == true and (state.guidKnown == true or resetUnknown) then
+        state.disabled = nil
+        state.mapMismatch = nil
+        state.phaseAbsent = nil
+        state.otherParty = nil
+        state.offline = nil
+        state.awaitingFullPresence = nil
+    end
+    state.guid = guid
+    state.guidKnown = true
+end
+
 Presence.UpdateGroupAuraPresenceIdentityState = function(unit, forceApply, allowUnregistered)
     local state = Presence.EnsureGroupAuraPresenceState(unit, allowUnregistered)
     if not state then return false end
@@ -144,29 +162,8 @@ Presence.UpdateGroupAuraPresenceIdentityState = function(unit, forceApply, allow
         state.guid = nil
         state.guidKnown = true
         state.awaitingFullPresence = nil
-        return Presence.CommitGroupAuraPresenceState(unit, state, forceApply)
-    end
-    local unitGUID = UnitGUID
-    if type(unitGUID) ~= "function" then return Presence.CommitGroupAuraPresenceState(unit, state, forceApply) end
-    local guid = unitGUID(unit)
-    if issecretvalue(guid) == true or type(guid) ~= "string" then
-        return Presence.CommitGroupAuraPresenceState(unit, state, forceApply)
-    end
-    local hadIdentity = state.guidKnown == true
-    local identityChanged = state.initialized == true
-        and (hadIdentity ~= true or state.guid ~= guid)
-    state.guid = guid
-    state.guidKnown = true
-    if identityChanged then
-        state.disabled = nil
-        state.mapMismatch = nil
-        state.phaseAbsent = nil
-        state.otherParty = nil
-        state.offline = nil
-        -- A readable new token generation must never inherit absence from the
-        -- prior member. Unknown remains visible by policy; cold map/instance
-        -- validation is merged separately and runs only OOC.
-        state.awaitingFullPresence = nil
+    else
+        RefreshGroupAuraPresenceGUID(unit, state, true)
     end
     return Presence.CommitGroupAuraPresenceState(unit, state, forceApply)
 end
@@ -302,6 +299,8 @@ Presence.SetGroupAuraPresenceDisabled = function(unit, disabled, deferReveal)
     if not state then return false end
     state.memberEventRevision = (state.memberEventRevision or 0) + 1
     local wasDisabled = state.disabled == true
+    -- Bind the hint before committing visibility, even when a roster refresh is still queued.
+    if disabled == true and unit ~= "player" then RefreshGroupAuraPresenceGUID(unit, state, false) end
     state.disabled = disabled == true or nil
     state.initialized = true
     if disabled == true then

@@ -26,6 +26,8 @@ local function Compile(source, name)
 end
 
 local SECRET = { secret = true }
+local Secrets = dofile(repo .. "/tools/tests/classpower_secrets.lua")
+local presencePath = dir .. "MSUF_Auras3_Runtime_Presence.lua"
 UnitCanAssist = function() return true end
 
 -- One world = the Identity and Presence modules built from (optionally mutated) sources.
@@ -35,7 +37,8 @@ local function NewWorld(mutate)
     local ns = {}
     function ns.Require() return function(unit) return type(unit) == "string" and unit:find("^raid%d+$") ~= nil end end
     Compile(identitySource, "Identity")("MidnightSimpleUnitFrames", ns)
-    Compile(presenceSource, "Presence")("MidnightSimpleUnitFrames", ns)
+    Compile(presenceSource, presencePath)("MidnightSimpleUnitFrames", ns)
+    Compile(Read("MSUF_Auras3_Runtime_IdentityEvents.lua"), "IdentityEvents")("MidnightSimpleUnitFrames", ns)
     local world = { pending = {}, assist = {}, spell = 0 }
     local A3 = { Runtime = { Identity = {}, Presence = {} }, SpellIndicators = {} }
     function A3.SpellIndicators.ApplyGroupAssistGate() return false end
@@ -44,7 +47,7 @@ local function NewWorld(mutate)
     local deps = {
         Platform = {
             RunNextFrame = function(fn) world.pending[#world.pending + 1] = fn end,
-            issecretvalue = function(value) return type(value) == "table" and value.secret == true end,
+            issecretvalue = function(value) return Secrets.IsSecret(value) or (type(value) == "table" and value.secret == true) end,
             InCombat = function() return false end,
         },
         OwnerConfig = { GetGroupSlotsRootConfig = function(cfg) return cfg and cfg.groupSlotsRoot end },
@@ -57,6 +60,9 @@ local function NewWorld(mutate)
     local factories = ns.Auras3RuntimeFactories
     deps.Identity = factories.Identity("MidnightSimpleUnitFrames", ns, A3, {}, function() end, deps)
     deps.Presence = factories.Presence("MidnightSimpleUnitFrames", ns, A3, {}, function() end, deps)
+    deps.IdentityTopology = {}
+    A3._directIdentityRefreshAllEvents = {}
+    world.OnEvent = factories.IdentityEvents("MidnightSimpleUnitFrames", ns, A3, {}, function() end, deps).OnEvent
     world.A3, world.Identity, world.Presence = A3, deps.Identity, deps.Presence
     function world.Flush()
         local queued = world.pending
@@ -278,7 +284,87 @@ local function Checks(world)
     end
 end
 
+local function CheckMemberHints(world)
+    local A3, Presence = world.A3, world.Presence
+    local guid, reads = "Player-1-B", 0
+    local savedConn, savedPhase, savedOther, savedGUID = UnitIsConnected, UnitPhaseReason, UnitInOtherParty, UnitGUID
+    UnitIsConnected = function() return true end
+    UnitPhaseReason = function() return nil end
+    UnitInOtherParty = function() return false end
+    UnitGUID = function(unit)
+        if unit == "raid2" then
+            reads = reads + 1
+            return guid
+        end
+        return "Player-1-A"
+    end
+    local frame = { group = true, MSUFUnitKey = "raid2", Auras = Region({ _msufA3NativeRoot = true }) }
+    local owner = Owner(nil)
+    owner._msufA3ParentFrame = frame
+    owner._msufA3NativeLaneConfig = { kind = "groupAuraOwner" }
+    local function Fire(event) world.OnEvent(nil, event, "raid2") end
+    local function FirstSeed(nextGUID, secondDisable)
+        A3._directIdentityAuraContainers = { raid1 = { [Owner(nil)] = true } }
+        A3._directIdentityGroupOwnerCounts = { raid1 = 1 }
+        A3._directIdentityGroupOwnerCount = 1
+        A3._groupAuraPresenceState = nil
+        guid = "Player-1-B"
+        assert(Presence.SetGroupAuraPresenceDisabled("raid2", true) == true, "pre-seed DISABLE was rejected")
+        guid = nextGUID
+        if secondDisable then Fire("PARTY_MEMBER_DISABLE") end
+        A3._directIdentityAuraContainers.raid2 = { [owner] = true }
+        A3._directIdentityGroupOwnerCounts.raid2 = 1
+        A3._directIdentityGroupOwnerCount = 2
+        Presence.SeedGroupAuraPresenceGate(frame, "raid2", false)
+        world.Flush()
+    end
+    FirstSeed("Player-1-B", false)
+    assert(owner.alpha == 0 and frame.Auras.alpha == 0, "first seed forgot pre-registration DISABLE for same GUID")
+    Fire("PARTY_MEMBER_ENABLE")
+    assert(owner.alpha == 0, "ENABLE revealed a member before the full refresh")
+    world.Flush()
+    assert(owner.alpha == 1 and frame.Auras.alpha == 1, "ENABLE did not reveal raid2")
+    FirstSeed("Player-1-C", false)
+    assert(owner.alpha == 1 and frame.Auras.alpha == 1, "stale DISABLE was not cleared for a different member GUID")
+    FirstSeed("Player-1-C", true)
+    assert(owner.alpha == 0 and frame.Auras.alpha == 0, "first seed lost the replacement member's own DISABLE")
+
+    -- A disabled replacement can arrive before an already queued roster pass.
+    local state = A3._groupAuraPresenceState.raid2
+    state.offline, state.phaseAbsent, state.mapMismatch, state.otherParty = true, true, true, true
+    local writes, rootWrites = owner.writes, frame.Auras.writes
+    Fire("PARTY_MEMBER_DISABLE")
+    assert(state.offline and state.phaseAbsent and state.mapMismatch and state.otherParty, "same GUID lost presence reasons")
+    guid = "Player-1-D"
+    world.OnEvent(nil, "GROUP_ROSTER_UPDATE")
+    reads = 0
+    Fire("PARTY_MEMBER_DISABLE")
+    assert(reads == 1 and state.guid == guid and state.disabled, "DISABLE did not bind the new roster member")
+    assert(not (state.offline or state.phaseAbsent or state.mapMismatch or state.otherParty), "replacement inherited absence reasons")
+    world.Flush()
+    assert(owner.alpha == 0 and frame.Auras.alpha == 0, "roster flush revealed the disabled replacement")
+    assert(owner.writes == writes and frame.Auras.writes == rootWrites, "identity change briefly revealed a disabled replacement")
+
+    local stop = Secrets.Watch(presencePath, { strict = true })
+    guid = Secrets.New("string")
+    Fire("PARTY_MEMBER_DISABLE")
+    world.Flush()
+    local violations = stop()
+    assert(#violations == 0, table.concat(violations, "\n"))
+    assert(state.guid == "Player-1-D" and state.disabled and owner.alpha == 0, "restricted GUID replaced the known member")
+
+    -- A connection hint may precede the first readable GUID for this slot.
+    A3._groupAuraPresenceState.raid2 = nil
+    Presence.UpdateGroupAuraPresenceConnectionState("raid2", false, false)
+    guid = "Player-1-E"
+    Fire("PARTY_MEMBER_DISABLE")
+    state = A3._groupAuraPresenceState.raid2
+    assert(state.guid == guid and state.offline and state.disabled, "first readable hint discarded an unconfirmed absence")
+    UnitIsConnected, UnitPhaseReason, UnitInOtherParty, UnitGUID = savedConn, savedPhase, savedOther, savedGUID
+end
+
 Checks(NewWorld())
+CheckMemberHints(NewWorld())
 
 -- The checks must catch a cache that is missing, too eager, or blind to secrets. ----------------------------------
 local mutants = {
