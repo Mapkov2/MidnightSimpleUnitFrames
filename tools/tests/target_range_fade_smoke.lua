@@ -728,6 +728,28 @@ local function TargetChurn()
     assert(#world.errors == 0, table.concat(world.errors, "\n"))
 end
 
+local function OOCFadeCastbar()
+    for _, oocAlpha in ipairs({ 0.25, OUT_ALPHA }) do
+        local world, frame, state = NewTarget("HUNTER", { [75] = true })
+        local UF = world.core.UF
+        local castbar = world.env.CreateFrame("Frame", nil, world.env.UIParent)
+        castbar:SetAlpha(1)
+        world.core.Castbars.Frames.Register("target", nil, castbar)
+        frame.MSUFSpec.alpha = UF.Shared.CompileAlpha({}, { oocFadeEnabled = true, oocFadeAlpha = oocAlpha }, false)
+        UF.Elements.Alpha.Apply(frame, frame.MSUFSpec)
+        Acquire(world, state, true)
+        assert(frame:GetAlpha() == oocAlpha and castbar:GetAlpha() == 1,
+            "OOC fade (" .. oocAlpha .. ") initial range alpha wrong: " .. tostring(castbar:GetAlpha()))
+        world.base:FireEvent("SPELL_RANGE_CHECK_UPDATE", 75, false, true)
+        assert(frame:GetAlpha() == oocAlpha and castbar:GetAlpha() == OUT_ALPHA,
+            "OOC fade (" .. oocAlpha .. ") froze target castbar going out of range: " .. tostring(castbar:GetAlpha()))
+        world.base:FireEvent("SPELL_RANGE_CHECK_UPDATE", 75, true, true)
+        assert(frame:GetAlpha() == oocAlpha and castbar:GetAlpha() == 1,
+            "OOC fade (" .. oocAlpha .. ") froze target castbar returning to range: " .. tostring(castbar:GetAlpha()))
+        assert(#world.errors == 0, table.concat(world.errors, "\n"))
+    end
+end
+
 if forever then
     MissingPrimary()
     GroupRange()
@@ -750,5 +772,6 @@ Hunter()
 Warlock()
 StillUnits()
 TargetChurn()
+OOCFadeCastbar()
 if forever then Reveal() end
 print("Target range fade passed (" .. flavor .. ")")

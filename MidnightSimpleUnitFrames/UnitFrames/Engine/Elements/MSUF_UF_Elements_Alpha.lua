@@ -545,6 +545,9 @@ local function ApplyAlpha(frame, cfg, force)
   local predictionAlpha = predictionBase * healthLayerMul
   frame._msufAlphaEffective = frameAlpha
 
+  -- The castbar follows raw range; min-composing with OOC fade can hide a range flip from frameAlpha.
+  ApplyCastbarRangeAlpha(frame, mul, force)
+
   if not force
     and frame._msufAlphaLastFrame == frameAlpha
     and frame._msufAlphaLastHP == hpAlpha
@@ -554,7 +557,6 @@ local function ApplyAlpha(frame, cfg, force)
   end
 
   SetFrameAlpha(frame, frameAlpha)
-  ApplyCastbarRangeAlpha(frame, mul, force)
   ApplyCoreHealthFillAlpha(frame, hpAlpha, force)
   ApplyPredictionFillAlpha(frame, predictionAlpha, force)
   SetTextLayerAlpha(frame, foregroundAlpha, force)
