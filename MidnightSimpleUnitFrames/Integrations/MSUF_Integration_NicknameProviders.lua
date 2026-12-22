@@ -156,12 +156,16 @@ local function CacheForUnit(unit, frame)
   if playerOnlyProviderCount < providerCount then return nonPlayers end
 end
 
+local function RequestPostCombatPaint(combatKnown)
+  if not pendingPaint and not pendingApply and (combatKnown or InCombat()) then
+    pendingPaint = true
+    EnsurePostCombatEvent()
+  end
+end
+
 local function ResolveMiss(cache, unit, nativeName, name, realm, fullName)
   if InCombat() then
-    if not pendingPaint and not pendingApply then
-      pendingPaint = true
-      EnsurePostCombatEvent()
-    end
+    RequestPostCombatPaint(true)
     return nativeName
   end
 
@@ -196,7 +200,11 @@ end
 
 local function ResolveDisplayName(unit, frame)
   local nativeName = UnitName(unit)
-  if issecretvalue(nativeName) or not nativeName or nativeName == "" or issecretvalue(unit) then return nativeName end
+  if issecretvalue(nativeName) or not nativeName or nativeName == "" then
+    RequestPostCombatPaint()
+    return nativeName
+  end
+  if issecretvalue(unit) then return nativeName end
 
   local cache = resolved
   if playerOnlyProviderCount > 0 then

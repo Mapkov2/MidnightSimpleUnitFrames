@@ -28,12 +28,16 @@ Secrets.Install()
 -- A small world for the refresh paths: names per token, one target frame with an inline target of target, regen event.
 local function World(playerOnly)
     local w = { units = { target = "Alice", party1 = "Alice", targettarget = "Bob" }, nicks = { Alice = "Old" }, paints = 0 }
-    w.calls, w.playerReads, w.fullReads, w.arms = 0, 0, {}, 0
+    w.calls, w.playerReads, w.fullReads, w.arms, w.combatReads = 0, 0, {}, 0, 0
     w.realms = { target = "Realm", party1 = "Realm", targettarget = "Realm", pet = "Realm" }
     local frame = { MSUFUnitKey = "target", _msufActiveElements = { NameText = true, Text = true },
         _msufTextRuntime = { inlineToT = { unit = "targettarget" } } }
     local regen, OnEvent
     local host = setmetatable({
+        InCombatLockdown = function()
+            w.combatReads = w.combatReads + 1
+            return combat
+        end,
         UnitName = function(unit) return w.units[unit] end,
         UnitFullName = function(unit)
             w.fullReads[unit] = (w.fullReads[unit] or 0) + 1
@@ -180,6 +184,38 @@ for _, first in ipairs({ false, "First" }) do
     assert(w.resolve("party1") == "Updated" and w.resolve("target") == "Cee", "editing one realm disturbed the other")
     w.EndCombat()
     assert(w.paints == paints + 1, "an edit on a different realm repainted the target")
+end
+
+-- No earlier realm miss or provider notification may arm the first post-combat paint.
+local function FirstCombatName(mixed, nativeName, realm)
+    local w = World(true)
+    if mixed then assert(w.api.RegisterProvider("fallback", function() assert(not combat) end, 1)) end
+    local paints, calls, checks = w.paints, w.calls, w.combatReads
+    local players, full = w.playerReads, w.fullReads.target
+    local stop = Secrets.Watch(root .. "/MidnightSimpleUnitFrames/Integrations/MSUF_Integration_NicknameProviders.lua", { strict = true })
+    w.units.target, w.realms.target = nativeName, realm
+    w.nicks.Clara = "Cee"
+    combat = true
+    for _ = 1, 3 do
+        w.name = w.resolve("target")
+        assert(rawequal(w.name, nativeName), "an unavailable native name was replaced")
+        assert(w.arms == 1 and w.combatReads == checks + 1, "first unavailable name did not coalesce the combat check and wake-up")
+    end
+    assert(w.calls == calls and w.playerReads == players and w.fullReads.target == full, "unavailable name triggered an identity lookup")
+    w.units.target, w.realms.target = "Clara", "Realm"
+    w.EndCombat()
+    assert(w.paints == paints + 1 and w.name == "Cee", "first unavailable name missed its post-combat paint")
+    assert(w.calls == calls + 1, "post-combat paint discarded warm names")
+    w.units.target, w.realms.target = nativeName, realm
+    assert(rawequal(w.resolve("target"), nativeName) and w.arms == 1, "unavailable name armed regen outside combat")
+    local violations = stop()
+    assert(#violations == 0, table.concat(violations, "\n"))
+end
+
+for _, mixed in ipairs({ false, true }) do
+    FirstCombatName(mixed, Secrets.New("string"), Secrets.New("string"))
+    FirstCombatName(mixed, nil, nil)
+    FirstCombatName(mixed, "", "")
 end
 
 -- An unavailable identity cannot certify a cached result. A readable identity after regen may already be warm.
