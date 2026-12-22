@@ -69,6 +69,8 @@ end
 world.widgets.Methods.SetFormattedText = function(self, format, ...)
   self.format, self.formatArguments = format, { ... }
 end
+world.widgets.Methods.SetTextColor = function(self, ...) self.textColor = { ... } end
+env.RAID_CLASS_COLORS = { WARRIOR = { r = 0.78, g = 0.61, b = 0.43 }, MAGE = { r = 0.25, g = 0.78, b = 0.92 } }
 local NewCurve = dofile(root .. "/tools/tests/health_tick_world.lua").NewCurve
 env.Enum = setmetatable({ LuaCurveType = { Linear = 0, Step = 1 } }, { __index = env.Enum })
 env.C_CurveUtil = { CreateCurve = NewCurve, CreateColorCurve = NewCurve }
@@ -88,6 +90,10 @@ env.UnitIsDeadOrGhost = function(unit) return states[unit] ~= nil and states[uni
 env.UnitIsDead = env.UnitIsDeadOrGhost
 env.UnitIsGhost = function() return false end
 env.UnitName = function(unit) return unit, nil end
+env.UnitClass = function(unit)
+  local class = states[unit] and states[unit].class or "WARRIOR"
+  return class, class, 1
+end
 local aliases = {}
 env.UnitGUID = function(unit)
   local alias = aliases[unit]
@@ -810,6 +816,46 @@ local function CheckNumericTextFallback(frame)
   Apply(frame, false)
 end
 
+-- A shield number on its own takes the same color as one beside a health value: class or health of the unit it shows.
+local function CheckLoneShieldColor(frame)
+  local unit = frame.MSUFUnitKey
+  local state, conf = states[unit], config.GetUnitDB(unit)
+  local steps = {
+    { "on the first unit", function() UF.RunLeanIdentity(frame, "MSUF_UNIT_IDENTITY") end },
+    { "after a target change", function()
+      state.class = "MAGE"
+      CheckIdentity(frame, "UNIT_TARGET", "target")
+    end },
+    { "after a health change that only the poll sees", function()
+      state.hp = 900
+      Tick(0.2)
+    end },
+  }
+  local function Colors(center, mode)
+    conf.textLeft, conf.textCenter, conf.textRight = "NONE", center, "ABSORB"
+    db.general.colorHealthTextByHealth = mode
+    state.class, state.hp, state.maximum, state.absorb = "WARRIOR", 50, 1000, 50
+    Apply(frame, true)
+    local seen = {}
+    for i, step in ipairs(steps) do
+      step[2]()
+      seen[i] = ("%.2f/%.2f/%.2f"):format(unpack(frame.hpTextRight.textColor))
+    end
+    return seen
+  end
+  local original = db.general.colorHealthTextByHealth
+  for mode, label in pairs({ CLASS = "class", [true] = "health" }) do
+    local beside, alone = Colors("CURRENT", mode), Colors("NONE", mode)
+    assert(beside[1] ~= beside[2], "the two units of the color fixture look the same")
+    for i, step in ipairs(steps) do
+      assert(alone[i] == beside[i], ("%s color of a lone shield number %s: %s instead of %s"):format(
+        label, step[1], alone[i], beside[i]))
+    end
+  end
+  db.general.colorHealthTextByHealth = original
+  Apply(frame, false)
+end
+
 local function CheckFallbackColorWork(frame)
   local unit = frame.MSUFUnitKey
   local state = states[unit]
@@ -878,5 +924,6 @@ if flavor == "Forever" then
   CheckNumericTextFallback(first)
   CheckFallbackColorWork(first)
 end
+CheckLoneShieldColor(first)
 
 print("pet_target_health_smoke: " .. flavor .. " passed")
