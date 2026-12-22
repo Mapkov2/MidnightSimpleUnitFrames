@@ -71,6 +71,8 @@ local PVP_RANGE_CONTEXT_EVENT = {
 }
 local EMPTY_EVENTS = {}
 local RANGE_SETTLE_CHUNK_SIZE = 12
+-- When each offline member dropped, by GUID: a roster change can move the player to another token or frame.
+local offlineSince, offlineGUIDByFrame = {}, {}
 
 local GroupRangeFade = {}
 
@@ -145,7 +147,7 @@ end
 
 local RemoveOfflineDelayFrame
 
-local function ClearOfflineDelay(frame)
+local function ClearOfflineDelay(frame, rebind)
   if not frame then return end
   if frame._msufGFOfflineDelayPending ~= true
     and frame._msufGFOfflineDelayReady ~= true
@@ -154,6 +156,11 @@ local function ClearOfflineDelay(frame)
   end
   if RemoveOfflineDelayFrame then
     RemoveOfflineDelayFrame(frame)
+  end
+  local guid = offlineGUIDByFrame[frame]
+  if guid then
+    offlineGUIDByFrame[frame] = nil
+    if not rebind then offlineSince[guid] = nil end
   end
   frame._msufGFOfflineDelayUnit = nil
   frame._msufGFOfflineSince = nil
@@ -699,6 +706,7 @@ local function RefreshSettleDriver()
       for i = 1, #RANGE_SETTLE_EVENTS do
         driver:UnregisterEvent(RANGE_SETTLE_EVENTS[i])
       end
+      for k in pairs(offlineSince) do offlineSince[k] = nil end
       pvpRangeEventRequery = false
     end
     settleDriverRegistered = want
@@ -1136,6 +1144,24 @@ OfflineDelayExpired = function(frame)
   end
 end
 
+local function PlainGUID(unit)
+  local guid = UnitGUID(unit)
+  if issecretvalue(guid) ~= true then return guid end
+end
+
+-- Keep the old times through the entire swap, then retain only the waits still represented.
+function GroupRangeFade.PruneOffline()
+  if not next(offlineSince) then return end
+  for guid in pairs(offlineSince) do offlineSince[guid] = nil end
+  for frame, guid in pairs(offlineGUIDByFrame) do
+    if frame._msufGFRangeSettleRegistered and GF.frames[frame] then
+      offlineSince[guid] = frame._msufGFOfflineSince
+    else
+      ClearOfflineDelay(frame, true)
+    end
+  end
+end
+
 -- The wait counts from the disconnect: a new delay moves the deadline instead of keeping or restarting it.
 local function OfflineHideReady(frame, unit)
   local delay = frame._msufGFOfflineDelayValue or 0
@@ -1144,7 +1170,12 @@ local function OfflineHideReady(frame, unit)
     return frame._msufGFOfflineDelayReady == true
   end
   local now = GetTime()
-  since = since or now
+  if not since then
+    local guid = PlainGUID(unit)
+    offlineGUIDByFrame[frame] = guid
+    since = guid and offlineSince[guid] or now
+    if guid then offlineSince[guid] = since end
+  end
   local left = since + delay - now
   local ready = left <= 0
   frame._msufGFOfflineDelayUnit = unit
@@ -1204,11 +1235,7 @@ local function BaseAlpha(frame, event)
   local base = CoreAlpha(frame)
   local hideOffline = frame._msufGFHideOfflineEnabled == true
   if not hideOffline and frame._msufGFOfflineFadeEnabled ~= true then
-    if frame._msufGFOfflineDelayPending == true
-      or frame._msufGFOfflineDelayReady == true
-      or frame._msufGFOfflineDelayUnit ~= nil then
-      ClearOfflineDelay(frame)
-    end
+    if frame._msufGFOfflineDelayUnit ~= nil then ClearOfflineDelay(frame) end
     return base, false
   end
   if OfflineGone(frame, unit, event == "UNIT_CONNECTION" or event == "MSUF_APPLY") then
@@ -1219,7 +1246,7 @@ local function BaseAlpha(frame, event)
     if not hideOffline then
       -- Fade-only: the offline state is terminal, so it needs no delay timer and
       -- no combat-transition subscription. UNIT_CONNECTION is the sole trigger.
-      ClearOfflineDelay(frame)
+      if frame._msufGFOfflineDelayUnit ~= nil then ClearOfflineDelay(frame) end
       return offlineAlpha, true
     end
     local hideReady = OfflineHideReady(frame, unit)
@@ -1232,11 +1259,7 @@ local function BaseAlpha(frame, event)
     end
     return offlineAlpha, true
   end
-  if frame._msufGFOfflineDelayPending == true
-    or frame._msufGFOfflineDelayReady == true
-    or frame._msufGFOfflineDelayUnit ~= nil then
-    ClearOfflineDelay(frame)
-  end
+  if frame._msufGFOfflineDelayUnit ~= nil then ClearOfflineDelay(frame) end
   return base, false
 end
 
@@ -1366,14 +1389,13 @@ function GroupRangeFade.Update(frame, event, unit, inRange)
       changed, rangeValue, rangeSecret = RefreshPresenceEventRange(frame)
     end
   elseif event == "PARTY_MEMBER_ENABLE" or event == "PARTY_MEMBER_DISABLE" then
-    ClearOfflineDelay(frame)
     ClearRange(frame)
     RefreshSettledRange(frame)
     changed = true
   elseif event == "UNIT_CONNECTION" then
     changed = true
   elseif event == "MSUF_GF_UNIT_IDENTITY" then
-    ClearOfflineDelay(frame)
+    ClearOfflineDelay(frame, true)
     SetSettleRegistration(frame, frame and frame._msufGFRangeRuntimeEnabled == true and FrameVisible(frame))
     ClearRange(frame)
     if FrameIsPlayerUnit(frame) then

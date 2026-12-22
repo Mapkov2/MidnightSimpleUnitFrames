@@ -629,6 +629,82 @@ local function OfflineWait()
     HideAfter(20)
     Hidden("Mage", true, "delay chosen after it had already passed")
 
+    -- The wait belongs to the player, whatever token or frame a roster change puts them on.
+    secret = false
+    Connect("Mage", true)
+    Connect("Mage", false)
+    Advance(15)
+    Roster()
+    Hidden("Mage", false, "roster change while waiting")
+    Advance(5)
+    Hidden("Mage", true, "20 s with a roster change in between")
+    Roster()
+    Hidden("Mage", true, "unchanged roster")
+    local before = FrameOf("Mage")
+    Swap(); Roster()
+    assert(FrameOf("Mage") ~= before, "fixture: the offline member kept the frame")
+    Hidden("Mage", true, "offline member on another frame")
+    h:Event("PARTY_MEMBER_DISABLE", FrameOf("Warrior"):GetAttribute("unit"))
+    h:RunTimers()
+    Hidden("Mage", true, "party event of another member")
+    local token, gone = FrameOf("Mage"):GetAttribute("unit"), nil
+    gone, members[token] = members[token], { "Newcomer", "MAGE", false }
+    Roster()
+    Hidden("Newcomer", false, "another offline member on the same token")
+    for i = 1, 20 do
+        members[token] = { "Guest" .. i, "MAGE", false }
+        Roster()
+    end
+    members[token] = gone
+    Roster()
+    Hidden("Mage", false, "rejoined offline after leaving the roster")
+    Advance(20)
+    Hidden("Mage", true, "new wait after rejoining")
+    gone[3] = true
+    Roster()
+    assert(FrameOf("Mage"):GetAlpha() ~= 0, "returned member stayed hidden")
+    gone[3] = false
+    Roster()
+    Hidden("Mage", false, "second disconnect")
+    Advance(20)
+    Hidden("Mage", true, "20 s after the second disconnect")
+
+    local rangePath = root .. "/MidnightSimpleUnitFrames/UnitFrames/Range/MSUF_UF_Group_RangeFade.lua"
+    secret = true
+    local stopRange = Secrets.Watch(rangePath, { strict = true })
+    Connect("Mage", true)
+    assert(#stopRange() == 0, "secret GUID touched on reconnect")
+    assert(FrameOf("Mage"):GetAlpha() ~= 0, "restricted reconnect stayed hidden")
+    secret = false
+    Connect("Mage", false)
+    Hidden("Mage", false, "disconnect after a restricted reconnect")
+    Advance(20)
+    Hidden("Mage", true, "new wait after a restricted reconnect")
+
+    Connect("Mage", true)
+    local reads = elementGuidReads
+    Roster()
+    assert(elementGuidReads - reads <= 2 * #children, "all-online roster still probed departed members")
+    Connect("Mage", false)
+    Advance(20)
+
+    secret = true
+    HideAfter(nil)
+    secret = false
+    HideAfter(20)
+    Hidden("Mage", false, "re-enabled after restricted disable")
+    Advance(20)
+    Hidden("Mage", true, "new wait after re-enabling")
+    secret = true
+    stopRange = Secrets.Watch(rangePath, { strict = true })
+    Roster()
+    assert(#stopRange() == 0, "secret GUID touched by the offline wait")
+    Hidden("Mage", false, "unreadable identity")
+    Advance(20)
+    h:Event("PARTY_MEMBER_DISABLE", FrameOf("Warrior"):GetAttribute("unit"))
+    h:RunTimers()
+    Hidden("Mage", true, "party event of another member with unreadable identities")
+
     HideAfter(nil)
     conf.offlineAlpha = offlineAlpha
     scheduler.ScheduleAfter, scheduler.CancelScheduled, h.widgets.GetTime = scheduleAfter, cancelScheduled, worldTime

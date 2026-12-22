@@ -796,6 +796,7 @@ local function FlushHeaderLayoutSettle()
     pendingCombatBindings = nil
     if GF._openWorldCombatRoster then did = FlushCombatRosterBindings(bindings) or did end
   end
+  if state == SETTLE.ROSTER then UF.elements.GroupRangeFade.PruneOffline() end
   if state ~= SETTLE.LAYOUT then did = RefreshVisibleRoleState("PLAYER_ROLES_ASSIGNED") or did end
   if headerLayoutSettleState == state then headerLayoutSettleState = SETTLE.LAYOUT end
   return did
@@ -1041,6 +1042,7 @@ local function ReplayDeferred(reasons, kind, mask)
   end
   if reasons.roster then
     did = RefreshVisibleRosterState(ROSTER_IDENTITY_REASON) or did
+    UF.elements.GroupRangeFade.PruneOffline()
     did = RefreshVisibleRoleState("PLAYER_ROLES_ASSIGNED") or did
   end
   if reasons.priority and not (reasons.roster or reasons.layout or reasons.visibility) then
