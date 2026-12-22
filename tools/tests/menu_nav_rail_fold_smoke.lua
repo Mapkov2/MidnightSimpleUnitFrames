@@ -49,8 +49,17 @@ local function PillFits()
     RunHooks(surface, "OnSizeChanged")
     local pill = surface._msuf2NavPillArt
     if not pill then return true end
-    local width = surface:GetWidth()
-    return pill.texture:GetWidth() == math.min(width, surface._msuf2NavPillVisualWidth or width)
+    local width = math.min(surface:GetWidth(), surface._msuf2NavPillVisualWidth or surface:GetWidth())
+    local setSize = pill.texture.SetSize
+    pill.texture.SetSize = function() error("unchanged rail repainted its selection geometry") end
+    RunHooks(surface, "OnSizeChanged")
+    pill.texture.SetSize = setSize
+    for _, tex in ipairs({ pill.texture, pill.glow, pill.hoverWash, pill.sheen }) do
+        local point, parent, relative = tex:GetPoint(1)
+        if point ~= "TOPLEFT" or parent ~= surface or relative ~= "TOPLEFT" then return false end
+        if tex:GetWidth() ~= width or tex:GetHeight() ~= surface:GetHeight() then return false end
+    end
+    return true
 end
 local fonts = {}
 for key, btn in pairs(M.navButtons) do fonts[key] = btn._msuf2Label._msuf2FontRole end

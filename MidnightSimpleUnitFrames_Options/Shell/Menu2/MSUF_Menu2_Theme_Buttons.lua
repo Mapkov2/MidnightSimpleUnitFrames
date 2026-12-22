@@ -125,17 +125,6 @@ local function ConfigureNavPillSlice(tex)
         tex:SetTextureSliceMode(NAV_PILL_SLICE_MODE)
     end
 end
-local function LayoutNavPillTexture(btn, tex)
-    if not (btn and tex) then return end
-    local h = (btn.GetHeight and btn:GetHeight()) or 20
-    local buttonW = (btn.GetWidth and btn:GetWidth()) or 120
-    local w = tonumber(btn._msuf2NavPillVisualWidth)
-    if not w or w <= 0 then w = buttonW end
-    if buttonW and buttonW > 0 and w > buttonW then w = buttonW end
-    tex:ClearAllPoints()
-    tex:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
-    tex:SetSize(w, h)
-end
 -- Nav pill art layers: field, draw layer, sub level, blend mode.
 local NAV_PILL_LAYERS = {
     { "texture", "BORDER", 7, "BLEND" }, { "glow", "ARTWORK", 1, "ADD" },
@@ -143,7 +132,14 @@ local NAV_PILL_LAYERS = {
 }
 local function LayoutNavPillArt(btn, art)
     if not art then return end
-    for i = 1, #NAV_PILL_LAYERS do LayoutNavPillTexture(btn, art[NAV_PILL_LAYERS[i][1]]) end
+    local h = (btn.GetHeight and btn:GetHeight()) or 20
+    local buttonW = (btn.GetWidth and btn:GetWidth()) or 120
+    local w = tonumber(btn._msuf2NavPillVisualWidth)
+    if not w or w <= 0 then w = buttonW end
+    if buttonW and buttonW > 0 and w > buttonW then w = buttonW end
+    if art.width == w and art.height == h then return end
+    for i = 1, #NAV_PILL_LAYERS do art[NAV_PILL_LAYERS[i][1]]:SetSize(w, h) end
+    art.width, art.height = w, h
 end
 -- The art has a fixed size, so it follows the button (and the sliding selection) when the rail folds.
 local function RelayoutNavPillArt(btn)
@@ -159,10 +155,10 @@ local function EnsureNavPillArt(btn)
         if tex.SetTexCoord then tex:SetTexCoord(0, 1, 0, 1) end
         if tex.SetBlendMode then tex:SetBlendMode(spec[4]) end
         ConfigureNavPillSlice(tex)
+        tex:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
         tex:Hide()
         art[spec[1]] = tex
     end
-    LayoutNavPillArt(btn, art)
     btn._msuf2NavPillArt = art
     btn:HookScript("OnSizeChanged", RelayoutNavPillArt)
     return art
