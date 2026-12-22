@@ -2,7 +2,7 @@
 -- reset reports failure, the undo history stays and no "The profile reset" reload prompt is shown.
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
-local mw = MenuWorld.Open(root, flavor)
+local mw = MenuWorld.Open(root, flavor, { beforeCore = MenuWorld.InstallNativeUnitInputs })
 local M, core = mw.M, mw.core
 assert(M.Open("home"))
 mw:RunTimers()
@@ -23,4 +23,49 @@ assert(M.ResetPageToDefaults("profiles") == false, flavor .. ": a refused profil
 assert(cleared == 0, flavor .. ": a refused profile reset cleared the undo history")
 assert(prompts == 0, flavor .. ": a refused profile reset showed the reload prompt")
 Variants.CanMutateProfile = canMutate
-print("menu_profile_reset_refused_smoke: PASS (" .. flavor .. ": a refused reset keeps the history and shows nothing)")
+
+-- The same for both delete dialogs; a deletion that ran still clears the history.
+local P = core.PublicGlobals
+for _, name in ipairs({ "Working", "Spare" }) do assert(P.MSUF_CopyProfile("Default", name)) end
+assert(P.MSUF_SwitchProfile("Working"))
+assert(M.Open("profiles"))
+mw:RunTimers()
+local popup, prompt
+local createPopup = M.CreateMenuPopupPanel
+M.CreateMenuPopupPanel = function(...)
+    popup = createPopup(...)
+    return popup
+end
+M.ShowPrompt = function(_, spec) prompt = spec end
+local function Click(parent, field, value)
+    for _, child in ipairs({ parent:GetChildren() }) do
+        if child[field] == value then return child:Click() end
+    end
+    error(flavor .. ": no button " .. value)
+end
+local function DeleteCurrent()
+    for _, widget in ipairs(M.cache.profiles.searchWidgets) do
+        local record = widget._msuf2RuntimeControlRecord
+        if record and record.controlId:find("profile.delete.current", 1, true) then return widget:Click() end
+    end
+    error(flavor .. ": no delete button")
+end
+local function DeleteSeveral()
+    M.ProfileCleanup.Open()
+    Click(popup._content, "_msuf2ProfileName", "Spare")
+    popup._deleteBtn:Click()
+end
+for _, case in ipairs({ { "Spare", DeleteSeveral }, { "Working", DeleteCurrent } }) do
+    local name, Ask = case[1], case[2]
+    for _, allowed in ipairs({ false, true }) do
+        Variants.CanMutateProfile = function() return allowed end
+        cleared, prompt = 0, nil
+        Ask()
+        assert(prompt, flavor .. ": deleting " .. name .. " did not ask").onAccept()
+        mw:RunTimers()
+        assert((mw.env.MSUF_GlobalDB.profiles[name] == nil) == allowed, flavor .. ": wrong outcome for " .. name)
+        assert((cleared > 0) == allowed, flavor .. ": deleting " .. name .. (allowed and " kept" or " was refused but cleared") .. " the undo history")
+    end
+end
+Variants.CanMutateProfile = canMutate
+print("menu_profile_reset_refused_smoke: PASS (" .. flavor .. ": a refused reset or deletion keeps the history)")

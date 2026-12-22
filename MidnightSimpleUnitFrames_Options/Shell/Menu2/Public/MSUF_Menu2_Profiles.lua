@@ -489,7 +489,8 @@ function ProfilePrompts.ConfirmDelete(name, after)
         cancel = CANCEL or M.Tr("Cancel"),
         onAccept = function()
             if BlockCombatAction() then return end
-            MSUF.Require("MSUF_DeleteProfile", FILE)(name)
+            -- A refused deletion changed nothing either.
+            if MSUF.Require("MSUF_DeleteProfile", FILE)(name) == false then return end
             ClearProfileHistory()
             after()
         end,

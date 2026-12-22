@@ -179,7 +179,7 @@ local function DeleteSelected(list)
     if M.BlockCombatAction() then return end
     local deleted = MSUF.Require("MSUF_DeleteProfiles", FILE)(list)
     for name in pairs(selected) do selected[name] = nil end
-    M.ClearHistory()
+    if deleted > 0 then M.ClearHistory() end
     if popup:IsShown() then RefreshRows() end
     if onChanged then onChanged() end
     if M.ShowStatusFeedback then M.ShowStatusFeedback(M.Format("Profiles deleted: %d", deleted), "info", 1.8, true) end
