@@ -333,8 +333,9 @@ local function ParkNativeLane(root, key, container)
 end
 
 -- `discard` drops the container instead of parking it (a forced recreate).
-local function RetireNativeLane(root, key, container, _, discard)
+local function RetireNativeLane(root, key, container, parentFrame, discard)
     NativeApply.HideLane(container)
+    SpellIndicatorsRuntime.ReleaseContainerEffects(container, parentFrame)
     if discard ~= true then ParkNativeLane(root, key, container) end
     root[key] = nil
 end
@@ -365,7 +366,7 @@ local function ReviveNativeLane(root, key, current, signature, retire, parentFra
     RestoreOutlineHosts(parked, parentFrame)
     -- The host carries the lane's geometry; showing it lets the reuse path register the container.
     if parked._msufA3LayoutHost then parked._msufA3LayoutHost:Show() end
-    if parked._msufA3SpellIndicatorRoot == true then SpellIndicatorsRuntime.RelistContainerEffects(parked, parentFrame) end
+    SpellIndicatorsRuntime.RelistContainerEffects(parked, parentFrame)
     if parked.UpdateAllAuras then
         parked:UpdateAllAuras()
         NativeApply.ReplaceIfStuck(parked)
@@ -503,7 +504,6 @@ local function RetireGroupSlots(root, rootKey, current, parentFrame, discard)
         local currentConfig = current._msufA3NativeLaneConfig
         SpellIndicatorsRuntime.HideRootMissing(
             parentFrame, currentConfig and currentConfig.spellIndicatorRoot, current)
-        SpellIndicatorsRuntime.ReleaseContainerEffects(current, parentFrame)
     end
     RetireNativeLane(root, rootKey, current, parentFrame, discard)
 end

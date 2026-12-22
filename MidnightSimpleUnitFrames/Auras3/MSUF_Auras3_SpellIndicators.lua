@@ -416,7 +416,6 @@ end
 --- of building another one; `discard` drops it (a forced recreate).
 local function RetireSlotRoot(root, key, container, parentFrame, discard)
     Runtime.RetireMissing(parentFrame, container)
-    Runtime.ReleaseContainerEffects(container, parentFrame)
     D().RetireContainer(root, key, container, parentFrame, discard)
 end
 
@@ -425,12 +424,13 @@ end
 --- (ReleaseContainerEffects). List them again, as initializeFrame did, so
 --- RefreshFrameEffects and the rounded edges reach them. Addon tables only.
 function Runtime.RelistContainerEffects(container, parentFrame)
-    local slots = container and container._msufA3SpellIndicatorButtonSlots
+    local laneButtons = container and container._msufA3LaneEffectButtons
+    local slots = laneButtons or container and container._msufA3SpellIndicatorButtonSlots
     parentFrame = parentFrame or (container and container._msufA3ParentFrame)
     if not (slots and parentFrame) then return end
     local hasName = false
     for i = 1, #slots do
-        local button = container[i]
+        local button = (laneButtons or container)[i]
         if button and button._msufA3FrameEffectApplied then
             local listed = parentFrame._msufA3SpellIndicatorEffectButtons or {}
             parentFrame._msufA3SpellIndicatorEffectButtons = listed

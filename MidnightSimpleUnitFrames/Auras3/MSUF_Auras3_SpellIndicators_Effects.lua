@@ -464,21 +464,6 @@ local function HideButtonIconEffect(button)
     end
 end
 
-function Runtime.HideFrameEffects(parentFrame)
-    if not parentFrame then return end
-    -- The owning native container is hidden before this cleanup. Native
-    -- AuraButtons may be forbidden, so do not touch them from Lua here.
-    parentFrame._msufA3SpellIndicatorEffectButtons = nil
-    -- Clean up objects created by the pre-native implementation, if a profile
-    -- was hot-reloaded from an older build in the same session.
-    if parentFrame._msufA3SpellIndicatorEffectRoot then parentFrame._msufA3SpellIndicatorEffectRoot:Hide() end
-end
-
-function Runtime.HideIconEffects(parentFrame)
-    if not parentFrame then return end
-    parentFrame._msufA3SpellIndicatorIconEffectButtons = nil
-end
-
 local function EnsurePandemicPulse(root)
     if not root then return nil end
     local pulse = root._msufA3PandemicActivePulse
@@ -518,9 +503,9 @@ function Runtime.HideReminderCastButtons(parentFrame)
     return false
 end
 
+-- The effect lists stay: retiring a container takes its own buttons off them
+-- (ReleaseContainerEffects), and a lane that is still shown keeps its effect.
 function Runtime.HideAll(parentFrame)
-    Runtime.HideFrameEffects(parentFrame)
-    Runtime.HideIconEffects(parentFrame)
     Runtime.HideMissing(parentFrame)
     return Runtime.HideReminderCastButtons(parentFrame)
 end
@@ -1091,7 +1076,8 @@ function Runtime.RefreshFrameEffects(parentFrame)
 end
 
 function Runtime.ReleaseContainerEffects(container, parentFrame)
-    local slots = container and container._msufA3SpellIndicatorButtonSlots
+    local laneButtons = container and container._msufA3LaneEffectButtons
+    local slots = laneButtons or container and container._msufA3SpellIndicatorButtonSlots
     parentFrame = parentFrame or (container and container._msufA3ParentFrame)
     if not (slots and parentFrame) then return end
     -- Initialized AuraButtons and descendants can be access-restricted while
@@ -1101,7 +1087,7 @@ function Runtime.ReleaseContainerEffects(container, parentFrame)
     local effectButtons = parentFrame._msufA3SpellIndicatorEffectButtons
     local iconButtons = parentFrame._msufA3SpellIndicatorIconEffectButtons
     for i = 1, #slots do
-        local button = container[i]
+        local button = (laneButtons or container)[i]
         if button and effectButtons then effectButtons[button] = nil end
         if button and iconButtons then iconButtons[button] = nil end
     end
