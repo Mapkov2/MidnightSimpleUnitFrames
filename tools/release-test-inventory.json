@@ -672,6 +672,17 @@
       ]
     },
     {
+      "test": "tools/tests/menu_color_default_marks_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/menu_context_color_secret_token_smoke.lua",
       "phase": "menu",
       "clients": [

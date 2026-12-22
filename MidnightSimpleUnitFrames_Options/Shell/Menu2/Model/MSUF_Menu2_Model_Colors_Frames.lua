@@ -410,8 +410,8 @@ local BAR_RESET = { path = "bar.reset", label = "Reset Bar Colors", domain = "un
 -- API does not answer); the kick indicator; the player and focus overrides.
 local CAST_COLORS = ApiColorRows("castbar", ApplyCastbarColors, {
     { "Interruptible cast color", "GetInterruptibleCastColor", "SetInterruptibleCastColor", 0, 0.9, 0.8 },
-    { "Non-interruptible cast color", "GetNonInterruptibleCastColor", "SetNonInterruptibleCastColor", 0.4, 0.01, 0.01 },
-    { "Interrupt color (all castbars)", "GetInterruptFeedbackCastColor", "SetInterruptFeedbackCastColor", 1.0, 0.82, 0.0 },
+    { "Non-interruptible cast color", "GetNonInterruptibleCastColor", "SetNonInterruptibleCastColor", 1, 0, 0 },
+    { "Interrupt color (all castbars)", "GetInterruptFeedbackCastColor", "SetInterruptFeedbackCastColor", 1, 1, 0 },
     { "Castbar text color", "GetCastbarTextColor", "SetCastbarTextColor", 1, 1, 1 },
     { "Cast Target Name Color", "GetCastbarTargetNameColor", "SetCastbarTargetNameColor", 1, 1, 1 },
     { "Unavailable fill color", "GetInterruptUnavailableCastColor", "SetInterruptUnavailableCastColor", 1.0, 0.494117647, 0.137254902 },
@@ -482,7 +482,7 @@ Parts.GCD_OVERRIDE_COLOR = TableColorRow("castbar.gcd_override.custom_color", "G
     "gcdBarColor", { .2, .75, 1 }, ApplyCastbarColors)
 Parts.GCD_OVERRIDE_COLOR.enabled = function() return GCDColorSupported() and GCDColorOn() end
 Parts.GCD_OVERRIDE_COLOR.turnOn = { "Custom GCD color", GCDColorOn }
-local PLAYER_OVERRIDE_COLOR = ColorRow("castbar.player_override.custom_color", "Custom color", "castbar", { 0, 0.6, 1 },
+local PLAYER_OVERRIDE_COLOR = ColorRow("castbar.player_override.custom_color", "Custom color", "castbar", { 1, 1, 1 },
     function() return ApiRGB("GetPlayerCastbarOverrideColor", 0, 0.6, 1) end,
     function(r, g, b) if not ApiSetRGB("SetPlayerCastbarOverrideColor", r, g, b) then ApplyCastbarColors() end end)
 PLAYER_OVERRIDE_COLOR.enabled = function() return not not PlayerOverrideOn() and PlayerOverrideMode() == "CUSTOM" end

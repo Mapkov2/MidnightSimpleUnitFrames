@@ -680,6 +680,11 @@ function M.BindColor(ctx, colorButton, getRGB, setRGB, metadata)
         end)
         RefreshColor()
     end)
+    -- A reset that removes a saved color instead of writing one: the combat guard and history step of a pick.
+    colorButton._msuf2ResetColor = function(reset)
+        if not BlockCombatAndRefresh(ctx) then CaptureWidgetChange(ctx, colorButton, nil, reset) end
+        RefreshColor()
+    end
     colorButton:HookScript("OnHide", CommitColorHistory)
     M.AddRefresher(ctx, RefreshColor)
     RefreshColor()
