@@ -93,5 +93,43 @@ assert(outline.general.barOutlineColorA == .5 and outline.gf_party.barOutlineCol
     flavor .. ': the heavy defaults pass reset a chosen outline opacity')
 assert(outline.player.barOutlineColorA == 1 and outline.target.barOutlineColorA == 1 and outline.target.barOutlineColorMode == nil,
     flavor .. ': a missing or legacy outline opacity was not seeded opaque')
+-- A legacy flag may migrate once. Manual is nil and must survive later repairs and unrelated imports.
+do
+    local widths = {
+        { "castbarPlayerMatchWidth", "castbarPlayerMatchUnitWidth" },
+        { "castbarTargetMatchWidth", "castbarTargetMatchUnitWidth" },
+        { "castbarFocusMatchWidth", "castbarFocusMatchUnitWidth" },
+        { "bossCastbarMatchWidth", "castbarBossMatchUnitWidth", "castbarBossMatchWidth" },
+        { "arenaCastbarMatchWidth", "castbarArenaMatchUnitWidth", "castbarArenaMatchWidth" },
+    }
+    local profile = { general = {} }
+    local g = profile.general
+    for _, keys in ipairs(widths) do g[keys[2]] = true end
+    P.MSUF_NormalizeProfileDefaults(profile, true)
+    for _, keys in ipairs(widths) do
+        assert(g[keys[1]] == "unitframe", "legacy width did not migrate for " .. keys[1])
+        g[keys[1]] = nil
+    end
+    P.MSUF_NormalizeProfileDefaults(profile, true)
+    for _, keys in ipairs(widths) do assert(g[keys[1]] == nil, "forced defaults reset Manual for " .. keys[1]) end
+    g.castbarBossMatchWidth, g.castbarArenaMatchWidth = "essential", "utility"
+    P.MSUF_NormalizeProfileDefaults(profile, true)
+    assert(g.bossCastbarMatchWidth == "essential" and g.arenaCastbarMatchWidth == "utility")
+    g.castbarBossMatchWidth, g.castbarArenaMatchWidth = "utility", "essential"
+    for _, keys in ipairs(widths) do g[keys[2]] = true end
+    P.MSUF_NormalizeProfileDefaults(profile, true)
+    assert(g.bossCastbarMatchWidth == "essential" and g.arenaCastbarMatchWidth == "utility")
+    for _, keys in ipairs(widths) do
+        assert(g[keys[2]] == nil and (not keys[3] or g[keys[3]] == nil), "unused width flag survived migration")
+        g[keys[1]], g[keys[2]] = nil, true
+    end
+    g.castbarBossMatchWidth, g.castbarArenaMatchWidth = "utility", "essential"
+    g.castbarPlayerMatchUnitWidth = false
+    assert(ns.DefaultsSchema.IsCurrentProfile(profile))
+    P.MSUF_NormalizeProfileDefaults(profile, false, true)
+    P.MSUF_NormalizeProfileDefaults(profile, true)
+    for _, keys in ipairs(widths) do assert(g[keys[1]] == nil, "dormant width flag reset Manual for " .. keys[1]) end
+    assert(g.castbarPlayerMatchUnitWidth == false, "inactive historical false flag changed")
+end
 print(('defaults oracle: %s, %d factory + %d repair paths; seed parity and negative mutations passed'):format(
     flavor, #S.fields, #S.fields))

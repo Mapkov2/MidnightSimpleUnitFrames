@@ -32,6 +32,7 @@ local MSUF_Defaults_Stage_SeedBarColorDefaults = Parts.MSUF_Defaults_Stage_SeedB
 local MSUF_Defaults_Stage_SeedBarTextureDefaults = Parts.MSUF_Defaults_Stage_SeedBarTextureDefaults
 local MSUF_Defaults_Stage_SeedBarsTableDefaults = Parts.MSUF_Defaults_Stage_SeedBarsTableDefaults
 local MSUF_Defaults_Stage_SeedCastbarCoreDefaults = Parts.MSUF_Defaults_Stage_SeedCastbarCoreDefaults
+local NormalizeCastbarWidths = Parts.NormalizeCastbarWidths
 local MSUF_Defaults_Stage_SeedCastbarDetailDefaults = Parts.MSUF_Defaults_Stage_SeedCastbarDetailDefaults
 local MSUF_Defaults_Stage_SeedFontDefaults = Parts.MSUF_Defaults_Stage_SeedFontDefaults
 local MSUF_Defaults_Stage_SeedGameplayDefaults = Parts.MSUF_Defaults_Stage_SeedGameplayDefaults
@@ -424,6 +425,7 @@ local function MSUF_NormalizeProfileDefaults(profile, force, allowPersistedFastP
     MSUF_Defaults_PruneRetiredClassPowerTextFields(profile)
     local current = MSUF_Defaults_IsCurrentProfileDB(profile)
     if force ~= true and allowPersistedFastPath == true and current then
+        NormalizeCastbarWidths(profile.general, true)
         return profile
     end
     return MSUF_EnsureDB_Heavy(profile, current or keepUnitOverrides)

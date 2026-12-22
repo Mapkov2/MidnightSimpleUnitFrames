@@ -118,37 +118,36 @@ local function MSUF_Defaults_Stage_PruneLegacyAuraKeysAndSeedFontSizes(g)
     MSUF.DefaultsSchema.SeedGeneral(g, "bars_11")
 end
 
+local function NormalizeCastbarWidthSourceKey(g, current, key, legacyKey, aliasKey)
+    local match, alias = g[legacyKey], aliasKey and g[aliasKey]
+    local useUnit = not MSUF.Util.IsSecret(match) and match == true
+    if useUnit then g[legacyKey] = nil end
+    if aliasKey then g[aliasKey] = nil end
+    -- On a current saved profile nil already means the player chose Manual.
+    if current then return end
+    local source = g[key]
+    if MSUF.Util.IsSecret(source) or MSUF.Util.IsSecret(alias) then return end
+    if source == nil then source = alias end
+    if source == nil and useUnit then source = "unitframe" end
+    if source ~= "unitframe" and source ~= "essential" and source ~= "utility" then source = nil end
+    g[key] = source
+end
+
+local function NormalizeCastbarWidths(g, current)
+    NormalizeCastbarWidthSourceKey(g, current, "castbarPlayerMatchWidth", "castbarPlayerMatchUnitWidth")
+    NormalizeCastbarWidthSourceKey(g, current, "castbarTargetMatchWidth", "castbarTargetMatchUnitWidth")
+    NormalizeCastbarWidthSourceKey(g, current, "castbarFocusMatchWidth", "castbarFocusMatchUnitWidth")
+    NormalizeCastbarWidthSourceKey(g, current, "bossCastbarMatchWidth", "castbarBossMatchUnitWidth", "castbarBossMatchWidth")
+    NormalizeCastbarWidthSourceKey(g, current, "arenaCastbarMatchWidth", "castbarArenaMatchUnitWidth", "castbarArenaMatchWidth")
+end
+
 local function MSUF_Defaults_Stage_SeedCastbarDetailDefaults(g)
     MSUF.DefaultsSchema.Fill(g, MSUF.DefaultsSchema.Values.BarsCastbarBackgroundTexture)
     --- Textures (explicit defaults)
     MSUF.DefaultsSchema.Fill(g, MSUF.DefaultsSchema.Values.BarsCastbarTexture)
     --- Castbar visuals
     MSUF.DefaultsSchema.SeedGeneral(g, "bars_12")
-    --- Unit castbar width matching:
-    --- nil/"manual" = manual, "unitframe" = own MSUF unitframe,
-    --- "essential" = CDM essential row, "utility" = CDM utility bar.
-    local function NormalizeCastbarWidthSourceKey(key, legacyUnitWidthKey, aliasKey)
-        if aliasKey and g[key] == nil and g[aliasKey] ~= nil then
-            g[key] = g[aliasKey]
-        end
-        if g[key] == nil and legacyUnitWidthKey and g[legacyUnitWidthKey] == true then
-            g[key] = "unitframe"
-        end
-        if g[key] == "manual" then
-            g[key] = nil
-        elseif g[key] ~= nil
-            and g[key] ~= "unitframe"
-            and g[key] ~= "essential"
-            and g[key] ~= "utility"
-        then
-            g[key] = nil
-        end
-    end
-    NormalizeCastbarWidthSourceKey("castbarPlayerMatchWidth", "castbarPlayerMatchUnitWidth")
-    NormalizeCastbarWidthSourceKey("castbarTargetMatchWidth", "castbarTargetMatchUnitWidth")
-    NormalizeCastbarWidthSourceKey("castbarFocusMatchWidth", "castbarFocusMatchUnitWidth")
-    NormalizeCastbarWidthSourceKey("bossCastbarMatchWidth", "castbarBossMatchUnitWidth", "castbarBossMatchWidth")
-NormalizeCastbarWidthSourceKey("arenaCastbarMatchWidth", "castbarArenaMatchUnitWidth", "castbarArenaMatchWidth")
+    NormalizeCastbarWidths(g, false)
     --- Interrupt Ready Indicator
     MSUF.DefaultsSchema.Fill(g, MSUF.DefaultsSchema.Values.BarsKickReadyShowTarget)
     if g.kickReadyColor      == nil then g.kickReadyColor      = { ["1"] = 0, ["2"] = 1, ["3"] = 0 } end
@@ -375,6 +374,7 @@ local function MSUF_Defaults_Stage_SeedBarsTableDefaults(profileDB)
     MSUF.DefaultsSchema.Fill(profileDB.bars, MSUF.DefaultsSchema.Values.BarsBarBackgroundAlpha)
 end
 return {
+    NormalizeCastbarWidths = NormalizeCastbarWidths,
     MSUF_Defaults_Stage_SeedCastbarCoreDefaults = MSUF_Defaults_Stage_SeedCastbarCoreDefaults,
     MSUF_Defaults_Stage_PruneLegacyAuraKeysAndSeedFontSizes = MSUF_Defaults_Stage_PruneLegacyAuraKeysAndSeedFontSizes,
     MSUF_Defaults_Stage_SeedCastbarDetailDefaults = MSUF_Defaults_Stage_SeedCastbarDetailDefaults,
