@@ -518,10 +518,11 @@ do
         end
     end
     local function Managed(w) return w.core.MSUF_Auras3.LaneKeySchema.MANAGED_UNITS end
-    local function IsPosition(key)
-        key = tostring(key):lower()
+    local function IsPosition(name)
+        name = tostring(name)
+        local key = name:lower()
         return key:find("offset", 1, true) or key:find("anchor", 1, true) or key == "x" or key == "y"
-            or key:find("position", 1, true)
+            or key:find("position", 1, true) or name:find("[%l%d][XY]$") and not name:find("Growth[XY]$")
     end
 
     -- No default profile stores the flat style keys: the sender sets all of them,
