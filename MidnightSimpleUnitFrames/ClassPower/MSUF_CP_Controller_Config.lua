@@ -448,6 +448,8 @@ local function CP_ComputeStructuralSignature()
         + (newAuraPower and 4 or 0)
         + (newVehicle and 8 or 0)
         + (wantAugComposite and 16 or 0)
+        --- A Monk gains or loses the Mana pool with the specialization.
+        + (CP_ConfigPlayerManaOverrideEnabled() and 32 or 0)
     return flags, newPowerType, newRenderMode or CPK.MODE.NONE
 end
 
