@@ -53,6 +53,17 @@ for _, kind in ipairs({ "v2-mask", "v3-mask", "missing-owner", "orphan-v3", "new
     C.Login(reloaded, { MSUF_GlobalDB = Copy(env.MSUF_GlobalDB) })
     assert(H.Literal(reloaded.env.MSUF_GlobalDB.profiles.Default) == before, kind .. ": reload changed original")
     assert(H.Literal(reloaded.env.MSUF_GlobalDB._rejectedProfileBackups) == backupBytes, kind .. ": reload duplicated quarantine")
+    if kind == "newer-owner" then
+        for _, host in ipairs({ world, reloaded }) do
+            local schema, count, key = host.core.DefaultsSchema, 0
+            for _, row in ipairs(schema.ListProfileRecovery()) do
+                if row.name == "Default" then count, key = count + 1, row.key end
+            end
+            assert(count == 1, "broken newer envelope occupies two recovery entries")
+            assert(schema.PurgeProfileRecovery(key) == 1, "one recovery key removed multiple entries")
+            assert(H.Literal(host.env.MSUF_GlobalDB.profiles.Default) == before)
+        end
+    end
 end
 -- Wrong-type owners need safe runtime shapes without editing stored input.
 for _, owner in ipairs({ "general", "bars", "player" }) do

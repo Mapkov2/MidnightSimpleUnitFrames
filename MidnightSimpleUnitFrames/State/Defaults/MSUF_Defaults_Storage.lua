@@ -222,10 +222,11 @@ function Schema.RestorePersistence(profile)
     if revision == 18 and RestoreRevision18(profile, marker, extension) then
         return true, "restored"
     end
-    if not Schema.BackupNewerRevision(profile) then return false, "rejected" end
     if MSUF.Util.IsSecret(marker) or MSUF.Util.IsSecret(extension) then return false, "rejected" end
     local stale = (marker ~= nil or extension ~= nil) and (revision == nil or (type(revision) == "number" and revision < sparseToken)
         or (revision ~= sparseToken and type(marker) ~= "string" and type(extension) ~= "string"))
+    -- A newer revision with a non-stale sparse envelope fails decoding and belongs only to quarantine.
+    if (stale or (marker == nil and extension == nil)) and not Schema.BackupNewerRevision(profile) then return false, "rejected" end
     if stale then
         if revision == "MSUF_SPARSE_DEFAULTS_1" and not RestoreLegacyPersistence(profile) then return false, "rejected" end
         profile[sparseV2Marker], profile[sparseV3.Marker] = nil, nil
