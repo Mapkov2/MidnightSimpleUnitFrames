@@ -134,6 +134,30 @@ local oldX, oldY = bars.classPowerOffsetX, bars.classPowerOffsetY
 assert(handle._fields.writeOffsets(handle, 21, -22))
 assert(bars.targetClassPowerOffsetX == 21 and bars.targetClassPowerOffsetY == -22)
 assert(bars.classPowerOffsetX == oldX and bars.classPowerOffsetY == oldY, "target drag changed player")
+M.ClearHistory()
+mw.core.UFPreviewSelection.SelectHandle(handle, true)
+local resetBtn = assert(box._msuf2SelectionBar and box._msuf2SelectionBar.resetButton, "missing preview Reset button")
+resetBtn:Click()
+mw:RunTimers()
+assert(bars.targetClassPowerOffsetX == 5 and bars.targetClassPowerOffsetY == -8,
+    "target resource Reset wrote " .. tostring(bars.targetClassPowerOffsetX) .. "/" .. tostring(bars.targetClassPowerOffsetY))
+assert(bars.classPowerOffsetX == oldX and bars.classPowerOffsetY == oldY, "target reset changed player")
+assert(M.GetHistoryState().undoCount == 1 and M.Undo(), "target resource Reset wrote no single undo step")
+mw:RunTimers()
+assert(bars.targetClassPowerOffsetX == 21 and bars.targetClassPowerOffsetY == -22, "undo of target resource Reset failed")
+-- Pet target text handles take unit/text defaults when the factory profile omits explicit keys.
+local petTargetUI = assert(M.EditorPilot.Open("pettarget"))
+local ptBox = petTargetUI.unitBox
+ptBox:RequestRefresh("TEST_PETTARGET_DEFAULTS")
+mw:RunTimers()
+for _, textHandle in ipairs({ ptBox.handleName, ptBox.handleHP, ptBox.handlePower }) do
+    local sx, sy = mw.core.UFPreviewSelection.ReadOffsets(textHandle)
+    local dx, dy = ptBox._msuf2SelectionDeps.DefaultOffsets(ptBox, textHandle)
+    assert(sx == dx and sy == dy,
+        "pettarget " .. tostring(textHandle._key) .. " default " .. tostring(dx) .. "/" .. tostring(dy)
+        .. " ~= stored " .. tostring(sx) .. "/" .. tostring(sy))
+end
+assert(M.EditorPilot.Open("target", "Class resource"))
 print("PASS Target editor, resource switch, width, preview and drag")
 
 local palette, route

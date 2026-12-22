@@ -239,12 +239,15 @@ end
 local function TargetResource(handle)
     return handle and handle._key == "classPower" and handle._preview and handle._preview.key == "target"
 end
+-- The target resource's place while none is saved, as the runtime reads it (CP_Build).
+Handles.TARGET_RESOURCE_X, Handles.TARGET_RESOURCE_Y = 5, -8
 local function ReadBarsHandleOffsets(handle)
     local fields = handle and handle._fields or {}
     local bars = EnsureDB().bars or {}
     local xKey, yKey = fields.barsX, fields.barsY
     if TargetResource(handle) then
-        return bars.targetClassPowerOffsetX or 5, bars.targetClassPowerOffsetY or -8, "targetClassPowerOffsetX", "targetClassPowerOffsetY"
+        return bars.targetClassPowerOffsetX or Handles.TARGET_RESOURCE_X, bars.targetClassPowerOffsetY or Handles.TARGET_RESOURCE_Y,
+            "targetClassPowerOffsetX", "targetClassPowerOffsetY"
     end
     local x = xKey and tonumber(bars[xKey]) or nil
     local y = yKey and tonumber(bars[yKey]) or nil

@@ -689,6 +689,7 @@ function Preview.DefaultSelectionOffsets(_, handle)
         and liveGeneral and liveGeneral.castbarPlayerAnchorToUtility == true then
         return 0, 0
     end
+    if xKey == "targetClassPowerOffsetX" then fallbackX, fallbackY = ViewHandles.TARGET_RESOURCE_X, ViewHandles.TARGET_RESOURCE_Y end
     local general = profile.general or {}
     local source = profile[key] or {}
     if fields.auraPreviewKind then
@@ -720,6 +721,13 @@ function Preview.DefaultSelectionOffsets(_, handle)
         if value == nil then
             local defaultKey = axis == "x" and fields.defaultXFromG or fields.defaultYFromG
             value = defaultKey and general[defaultKey]
+        end
+        -- The factory profile leaves out what login fills in from the unit defaults (the Pet target's texts).
+        if value == nil and fields.text then
+            local values = MSUF.DefaultsSchema.Values
+            local unit = values.UnitFrames[key]
+            value = unit and unit[field]
+            if value == nil then value = values.UnitText[field] end
         end
         if value == nil then value = axis == "x" and fallbackX or fallbackY end
         local base = axis == "x" and fields.bossBaseX or fields.bossBaseY

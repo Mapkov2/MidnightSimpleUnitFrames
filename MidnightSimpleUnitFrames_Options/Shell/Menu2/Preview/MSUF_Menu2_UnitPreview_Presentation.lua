@@ -209,6 +209,7 @@ local function Shown(region) return region ~= nil and region:IsShown() end
 local function MakeResourceHandle(box, spec)
     local views = MSUF.UFPreviewViewHandles
     local handle = MSUF.UFPreviewInput.MakeHandle(box, spec[2], { barsX = spec[3] .. "OffsetX", barsY = spec[3] .. "OffsetY",
+        defaultY = MSUF.CPBuilders.ExtraAuraDefaults[spec[3] .. "OffsetY"],
         readOffsets = views.ReadRowOffsets, writeOffsets = views.WriteRowOffsets, section = spec[5] }, spec[4], COLOR_RESOURCE)
     box[spec[1]] = handle
     return handle
