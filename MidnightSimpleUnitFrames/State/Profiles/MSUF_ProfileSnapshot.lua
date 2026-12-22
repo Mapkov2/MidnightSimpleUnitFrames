@@ -25,16 +25,17 @@ ExportPublic("MSUF_Profiles_SetExportBlizzardEditMode", function(value)
     MSUF_ProfileIO_ExportBlizzardEM = value == true
 end)
 
--- Add a coordinate reference to export copies only. Older imports without the
--- explicit mode retain their saved offsets instead of being silently moved.
-local function MSUF_ProfileIO_StampScreenReference(payload)
+-- Add a coordinate reference to export copies, and with untaggedOnly to the frames
+-- of a display recording that do not follow the screen yet. Older imports without
+-- the explicit mode retain their saved offsets instead of being silently moved.
+local function MSUF_ProfileIO_StampScreenReference(payload, untaggedOnly)
     local height = UIParent and UIParent.GetHeight and UIParent:GetHeight()
     if type(_G.issecretvalue) == "function" and _G.issecretvalue(height) == true then return end
     if type(height) ~= "number" or height < 400 or height > 10000 then return end
     local function Stamp(conf)
         if type(conf) ~= "table" or (conf.offsetX == nil and conf.offsetY == nil
             and conf.x == nil and conf.y == nil) then return end
-        if conf.screenPositionMode ~= nil and conf.screenPositionMode ~= "relativeHeight" then return end
+        if conf.screenPositionMode ~= nil and (untaggedOnly or conf.screenPositionMode ~= "relativeHeight") then return end
         conf.screenPositionHeight = height
         conf.screenPositionMode = "relativeHeight"
     end
@@ -44,6 +45,7 @@ local function MSUF_ProfileIO_StampScreenReference(payload)
     for i = 1, 5 do Stamp(payload["boss" .. i]) end
     for _, key in ipairs({ "gf_party", "gf_raid", "gf_mythicraid" }) do Stamp(payload[key]) end
 end
+MSUF.ProfileIOStampScreenReference = MSUF_ProfileIO_StampScreenReference
 
 -- Selected-frame snapshots have a separate kind so older importers reject them
 -- instead of treating them as the broad Unitframes category (which resets globals).
