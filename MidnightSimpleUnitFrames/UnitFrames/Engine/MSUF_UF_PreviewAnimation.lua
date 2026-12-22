@@ -534,41 +534,16 @@ local function RefreshUnitFrameRuntimeAfterPreview(frame)
   end
 end
 
--- Blizzard's Mainline PlayerFrame combat icon (PlayerFrame.xml AttackIcon);
--- clients without the atlas draw the classic state icon, like the status element.
-local COMBAT_ICON_ATLAS = "UI-HUD-UnitFrame-Player-CombatIcon"
-
-local function EnsureCombatTexture(tex)
-  if not tex or tex._msufPreviewAnimCombatTexture then return end
-  local textureAPI = C_Texture
-  if tex.SetAtlas and textureAPI and type(textureAPI.GetAtlasInfo) == "function"
-    and textureAPI.GetAtlasInfo(COMBAT_ICON_ATLAS) ~= nil then
-    tex:SetAtlas(COMBAT_ICON_ATLAS)
-  elseif tex.SetTexture then
-    tex:SetTexture("Interface\\CharacterFrame\\UI-StateIcon")
-    if tex.SetTexCoord then tex:SetTexCoord(0.5, 1, 0, 0.5) end
-  end
-  tex._msufPreviewAnimCombatTexture = true
-end
-
-local function EnsureIncomingResTexture(tex)
-  if not tex or tex._msufPreviewAnimIncomingResTexture then return end
-  if tex.SetTexture then tex:SetTexture("Interface\\RaidFrame\\Raid-Icon-Rez") end
-  if tex.SetTexCoord then tex:SetTexCoord(0, 1, 0, 1) end
-  tex._msufPreviewAnimIncomingResTexture = true
-end
-
+-- The status element owns the art: its texture cache does not see a write made here.
 local function ApplyStatus(frame, state)
   local pulse = 0.55 + (tonumber(state and state.pulse) or 0) * 0.45
   local combat = frame and frame.combatStateIndicatorIcon
   if combat then
-    EnsureCombatTexture(combat)
     SetRegionShown(combat, true, pulse)
   end
 
   local incoming = frame and (frame.incomingResIndicatorIcon or frame.resurrectIcon)
   if incoming then
-    EnsureIncomingResTexture(incoming)
     SetRegionShown(incoming, (state and state.phase or 0) > 0.70, 0.88)
   end
 

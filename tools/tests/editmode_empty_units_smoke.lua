@@ -23,6 +23,12 @@ env.UnitLevel = function(u) return live[u] and 60 or 0 end
 env.AbbreviateLargeNumbers = tostring
 env.AbbreviateNumbers = tostring
 env.BreakUpLargeNumbers = tostring
+-- A target the player meets last: it fights and is being resurrected.
+local fighting
+env.UnitAffectingCombat = function(u) return u == "target" and fighting == true end
+env.UnitHasIncomingResurrection = env.UnitAffectingCombat
+env.UnitIsPlayer = env.UnitAffectingCombat
+env.C_Texture.GetAtlasInfo = function() if client == "Mainline" or client == "Forever" then return { width = 32, height = 32 } end end
 env.C_PetInfo = { GetPetHappiness = function() return 3, 1.25, 0 end }
 world:Boot()
 local failure = world:FirstFailure()
@@ -40,6 +46,7 @@ for _, unit in ipairs(units) do
     end
 end
 db.target.powerHideMissingResource = true
+db.target.combatStateIndicatorSymbol, db.target.incomingResIndicatorSymbol = "weapon_axes_crossed", "resurrection_ankh"
 core.UF.Factory.SpawnAll()
 local EM2 = Public("MSUF_EM2")
 local function settle()
@@ -186,4 +193,12 @@ world:LeaveCombat()
 settle()
 Outside()
 assert(not core.UF.frames.target.targetPowerBar:IsShown(), "fake power persisted without a resource")
-print("PASS " .. client .. ": empty unit samples, live target changes, save and combat exit")
+live.target, fighting = true, true
+world:FireEvent("PLAYER_TARGET_CHANGED")
+settle()
+for field, symbol in pairs({ combatStateIndicatorIcon = "weapon_axes_crossed", incomingResIndicatorIcon = "resurrection_ankh" }) do
+    local icon = core.UF.frames.target[field]
+    assert(icon:IsShown() and not icon:GetAtlas() and icon:GetTexture():find(symbol, 1, true)
+        and table.concat(icon.texCoord, ",") == "0,1,0,1", "Motion replaced the chosen symbol: " .. symbol)
+end
+print("PASS " .. client .. ": empty unit samples, live target changes, chosen status art, save and combat exit")
