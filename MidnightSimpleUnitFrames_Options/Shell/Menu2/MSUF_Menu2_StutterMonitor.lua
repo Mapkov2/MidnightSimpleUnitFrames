@@ -44,6 +44,7 @@ local LOADED_WARM_WINDOWS = 60
 local SPIKE_MS = 50
 local SPIKE_FACTOR = 2.5
 local TYPICAL_RATE = 0.05
+local WARM_RATE = TYPICAL_RATE * 2
 local SCOPE_LIMIT = 96
 local SLOT_LIMIT = 2000
 local RESCAN_MS = 5000
@@ -397,17 +398,20 @@ local function Evaluate(current, now, interval, elapsed, escaped)
         current.ignored = current.ignored + 1
         return
     end
-    local typical = current.typical
-    local spike = typical and interval >= SPIKE_MS and interval >= typical * SPIKE_FACTOR
-    if current.warm > 0 then
-        current.warm = current.warm - 1
+    local typical, warm = current.typical, current.warm
+    if warm > 0 then
+        current.warm = warm - 1
         current.ignored = current.ignored + 1
-        if not typical then
+        if typical then
+            -- Bound a single hitch at the spike threshold while learning a sustained slowdown.
+            local sample, limit = interval, typical * SPIKE_FACTOR
+            if sample > limit and sample > SPIKE_MS then sample = math_max(SPIKE_MS, limit) end
+            current.typical = typical + (sample - typical) * WARM_RATE
+        elseif current.previous then
+            -- Start and zoning can both split a frame. Seed with the first complete window.
             current.typical = interval
-        elseif not spike then
-            current.typical = typical + (interval - typical) * TYPICAL_RATE * 2
         end
-    elseif spike then
+    elseif typical and interval >= SPIKE_MS and interval >= typical * SPIKE_FACTOR then
         Record(current, now, interval, typical, elapsed, escaped)
     else
         current.typical = (typical or interval) + (interval - (typical or interval)) * TYPICAL_RATE
@@ -449,6 +453,7 @@ local function OnEvent(_, event)
         current.loading = true
     elseif event == "LOADING_SCREEN_DISABLED" then
         current.loading = false
+        current.previous, current.typical = nil, nil
         current.warm = math_max(current.warm, LOADED_WARM_WINDOWS)
     elseif event == "ADDON_LOADED" then
         -- A module that loads while the monitor runs registers its slots

@@ -450,6 +450,41 @@ assert(Notices() == noticesBefore + 1 and prints[#prints]:find("No measured MSUF
 assert(Monitor.GetReport():find("stopped at the spike limit", 1, true))
 AssertOriginal("after the spike limit")
 
+-- A steady slower rate must train the baseline even after a short first window or a zone change.
+local function CheckSlowFrames(zoning)
+    Monitor.Start()
+    local warm = 120
+    if zoning then
+        Warm()
+        driver.scripts.OnEvent(driver, "LOADING_SCREEN_ENABLED")
+        Tick(950)
+        driver.scripts.OnEvent(driver, "LOADING_SCREEN_DISABLED")
+        warm = 60
+    end
+    Tick(5)
+    Tick(10)
+    for _ = 1, warm - 2 + 25 do Tick(64) end
+    assert(Monitor.IsRunning() and Monitor.GetReport():find("Spikes: 0 (limit 25).", 1, true), "steady 64 ms frames counted as spikes")
+    Tick(200)
+    assert(Monitor.GetReport():find("Spikes: 1 (limit 25).", 1, true), "a real stall after warm-up was missed")
+    Monitor.Stop()
+    AssertOriginal("after slow frames")
+end
+CheckSlowFrames(false)
+CheckSlowFrames(true)
+
+-- A hitch on the last ignored frame must not hide a stall on the first measured frame.
+Monitor.Start()
+for _ = 1, 119 do Tick(16) end
+Tick(1000)
+Tick(200)
+report = Monitor.GetReport()
+assert(report:find("Spikes: 1 (limit 25).", 1, true) and report:find("window 200.0 ms", 1, true),
+    "a warm-up hitch hid the first measured stall")
+assert(report:find("previous 1000.0 ms", 1, true), "warm-up changed the previous frame in the report")
+Monitor.Stop()
+AssertOriginal("after a warm-up hitch")
+
 Monitor.Start()
 Tick(600001)
 assert(not Monitor.IsRunning() and Monitor.GetReport():find("stopped at the time limit", 1, true))
