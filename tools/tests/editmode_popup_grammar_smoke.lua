@@ -21,6 +21,10 @@ env.MAX_BOSS_FRAMES = 5
 env.TotemFrame = false
 local errors = {}
 env.UIErrorsFrame = { AddMessage = function(_, text) errors[#errors + 1] = tostring(text) end }
+-- The real codec, so a fresh profile's positions are the shipped ones.
+local Codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
+env.C_EncodingUtil = Codec.New()
+env.Enum = setmetatable({ CompressionMethod = Codec.CompressionMethod, CompressionLevel = Codec.CompressionLevel }, { __index = env.Enum })
 world:Boot()
 local failure = world:FirstFailure()
 assert(not failure, failure and (failure.file .. ": " .. failure.message))
@@ -385,7 +389,51 @@ if classpower then
         CheckFooter("class resource", popup)
         Check(popup and Text(popup.syncBtn) == "Same width as class resource", "class resource: Sync class caption stays")
         Check(popup and Text(popup.anchorBtn) == "Attach to class resource", "class resource: Anchor class caption stays")
+
+        -- Reset: a fresh profile's place below the player frame, or directly on the cooldown row.
+        local freshY = assert(core.MSUF_CreateFactoryDefaultProfile()).bars.classPowerOffsetY
+        Check(freshY < 0, "fixture: the shipped class resource is not below the top of the player frame: " .. tostring(freshY))
+        local function Place()
+            local bars = env.MSUF_DB.bars
+            return ("%s, %s, %s"):format(bars.classPowerOffsetX, bars.classPowerOffsetY, tostring(bars.classPowerCooldownTopAnchor))
+        end
+        local function Reset(onCooldowns, run, x, y)
+            x, y = x or 3, y or -25
+            env.MSUF_DB.bars.classPowerAnchorToCooldown = onCooldowns
+            popup.xBox:SetText(tostring(x))
+            popup.yBox:SetText(tostring(y))
+            popup.yBox:GetScript("OnEnterPressed")(popup.yBox)
+            Settle()
+            Check(Place() == ("%d, %d, true"):format(x, y), "fixture: the typed place was not stored: " .. Place())
+            run()
+            Settle()
+            return Place()
+        end
+        for label, run in pairs({ footer = function() Click(popup._resetPosBtn) end, toolbar = EM2.HUD.ResetCurrentPosition }) do
+            local place = Reset(true, run)
+            Check(place == "0, 0, true", label .. " reset on the cooldown row stored " .. place)
+            place = Reset(false, run)
+            Check(place == ("0, %d, nil"):format(freshY), label .. " reset below the player frame stored " .. place)
+            Public("MSUF_EM_UndoUndo")()
+            Check(Place() == "3, -25, true", label .. " reset, undone: " .. Place())
+            -- The fresh place typed by hand: the reset only drops its marker, one undo step of its own.
+            place = Reset(false, run, 0, freshY)
+            Check(place == ("0, %d, nil"):format(freshY), label .. " reset at the fresh place stored " .. place)
+            Public("MSUF_EM_UndoUndo")()
+            Check(Place() == ("0, %d, true"):format(freshY), label .. " reset at the fresh place, undone: " .. Place())
+        end
         EM2.Popups.CloseAll()
+
+        local power = EM2.Registry.Get("power_player")
+        local getPower, conf = power.getFrame, env.MSUF_DB.player
+        power.getFrame = classpower.getFrame
+        conf.detachedPowerBarOffsetX, conf.detachedPowerBarOffsetY = 5, 9
+        assert(EM2.ResourcePopup.Open("power_player"))
+        Click(popup._resetPosBtn)
+        Check(conf.detachedPowerBarOffsetX == 0 and conf.detachedPowerBarOffsetY == -4, "detached power reset stored "
+            .. conf.detachedPowerBarOffsetX .. ", " .. conf.detachedPowerBarOffsetY)
+        EM2.Popups.CloseAll()
+        power.getFrame = getPower
     end
     classpower.getFrame = getFrame
 end

@@ -1034,7 +1034,8 @@ function ResourcePopup.Sync()
     end
 end
 
-local function ApplyResource()
+-- resetPlayer: "Reset position" below the player frame. The power bar's toggles pass their own state here.
+local function ApplyResource(resetPlayer)
     if BlockConfigCombatLocked() then return end
     local cfg, conf = ResourceConfig()
     if not (cfg and conf) then return end
@@ -1060,7 +1061,9 @@ local function ApplyResource()
         and resourceFrame.syncBtn._checked == true or false
     local anchor = kind == "power" and cfg.resourceUnit == "player"
         and resourceFrame.anchorBtn._checked == true or false
+    local resetAnchor = kind == "classpower" and resetPlayer == true
     local changed = x ~= oldX or y ~= oldY or height ~= oldHeight or widthChanged
+        or (resetAnchor and conf.classPowerCooldownTopAnchor ~= nil)
     if kind == "power" and cfg.resourceUnit == "player" then
         changed = changed or sync ~= (conf.detachedPowerBarSyncClassPower ~= false)
             or anchor ~= (conf.detachedPowerBarAnchorToClassPower == true)
@@ -1068,7 +1071,10 @@ local function ApplyResource()
     if not changed then return end
     UndoBeforeChange(cfg.historyCategory, cfg.historyKey)
     conf[xKey], conf[yKey], conf[heightKey] = x, y, height
-    if kind == "classpower" and y ~= oldY then
+    if resetAnchor then
+        -- Measured from the player frame: a later cooldown anchor has to convert it, as on a fresh profile.
+        conf.classPowerCooldownTopAnchor = nil
+    elseif kind == "classpower" and y ~= oldY then
         -- An explicit Edit Mode Y value uses the current cooldown-top offset,
         -- even if the legacy layout has not yet performed its one-time conversion.
         conf.classPowerCooldownTopAnchor = true
@@ -1137,11 +1143,15 @@ local function BuildResourcePopup()
         Quick.AddFooterControls(resourceFrame, {
             anchor = "BOTTOM", bottomGap = 12,
             onResetPosition = function()
-                if not resourceFrame then return end
+                local cfg, conf = ResourceConfig()
+                if not (cfg and conf) then return end
+                -- The class resource has a fresh profile's place below the player frame; on the cooldown row it is 0.
+                local onPlayer = cfg.resourceKind == "classpower" and conf.classPowerAnchorToCooldown ~= true
+                local y = cfg.resourceKind == "power" and -4
+                    or onPlayer and MSUF.Defaults.Get("bars", "classPowerOffsetY") or 0
                 resourceFrame.xBox:SetText("0")
-                local cfg = ResourceConfig()
-                resourceFrame.yBox:SetText(cfg and cfg.resourceKind == "power" and "-4" or "0")
-                ApplyResource()
+                resourceFrame.yBox:SetText(tostring(y))
+                ApplyResource(onPlayer)
             end,
         })
     end
