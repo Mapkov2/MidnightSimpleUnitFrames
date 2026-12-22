@@ -454,8 +454,9 @@ local function _updateOverlay()
         _predTex:Hide()
         return
     end
-    local predW = barW * predFrac
-    if predW < 1 then
+    local vertical = bar._msufPowerOrientation == "VERTICAL"
+    local length = (vertical and barH or barW) * predFrac
+    if length < 1 then
         _predTex:Hide()
         return
     end
@@ -466,8 +467,11 @@ local function _updateOverlay()
         _predTex:SetVertexColor(pr, pg, pb, CPK.BAL.PRED_ALPHA)
     end
     _predTex:ClearAllPoints()
-    _predTex:SetPoint("LEFT", bar:GetStatusBarTexture(), "RIGHT", 0, 0)
-    _predTex:SetSize(predW, barH)
+    local start, finish = "LEFT", "RIGHT"
+    if vertical then start, finish = "BOTTOM", "TOP" end
+    if bar._msufReverseFill then start, finish = finish, start end
+    _predTex:SetPoint(start, bar:GetStatusBarTexture(), finish, 0, 0)
+    _predTex:SetSize(vertical and barW or length, vertical and length or barH)
     _predTex:Show()
 end
 

@@ -71,5 +71,18 @@ do
     Select("AUTO")
     Cast()
     assert(Painted(solar) and overlay:IsShown(), "Automatic did not bring the Eclipse color and the prediction back")
+    local length = overlay:GetWidth()
+    for dir, edge in pairs({ lr = "LEFT/RIGHT", rl = "RIGHT/LEFT", bt = "BOTTOM/TOP", tb = "TOP/BOTTOM" }) do
+        local power = {}
+        t.ns.UF.Shared.ResolvePowerFill(power, dir, false, false)
+        bar._msufReverseFill = power.reverse
+        bar._msufPowerOrientation = power.vertical and "VERTICAL" or "HORIZONTAL"
+        bar:SetSize(power.vertical and 4 or 200, power.vertical and 200 or 4)
+        Cast()
+        local a, relative, b = overlay:GetPoint()
+        assert(overlay:IsShown() and relative == bar:GetStatusBarTexture() and a .. "/" .. b == edge, dir .. " prediction edge")
+        assert(Near(overlay:GetWidth(), power.vertical and 4 or length) and Near(overlay:GetHeight(), power.vertical and length or 4),
+            dir .. " prediction size")
+    end
 end
 print("classpower_controller_state_smoke: Balance on selected Mana PASS")
