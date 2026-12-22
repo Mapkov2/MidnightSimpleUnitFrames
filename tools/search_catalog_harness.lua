@@ -200,6 +200,9 @@ do
     local seeded, seedResult = pcall(_G.MSUF_EnsureDB, true)
     assert(seeded and type(seedResult) == "table", "current product defaults failed to seed: " .. tostring(seedResult))
 
+    -- The Colors page compares group backgrounds with the shared bar tint.
+    assert(loadfile(Join(CORE, "Runtime/MSUF_BarBackgroundRuntime.lua")))("MidnightSimpleUnitFrames", MSUF)
+
     -- Group text binds UFText at load; retain the same real provider contract as the client.
     dofile(Join(ROOT, "tools/tests/group_text_fixture.lua"))(MSUF, ROOT, true)
     local groupDefaultsPath = Join(CORE, "GroupFrames/MSUF_GroupFrames_DB.lua")
