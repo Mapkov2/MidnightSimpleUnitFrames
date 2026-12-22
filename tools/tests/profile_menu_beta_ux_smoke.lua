@@ -130,6 +130,45 @@ core.PublicGlobals.MSUF_ExportSelectionToString = function(kind, units)
     return "selected frame export"
 end
 assert(exportButton:Click() == true and box:GetText() == "selected frame export", "export could not fill the field")
+
+-- A saved Suite kind falls back to the full profile while the Suite is off, and is back with it.
+core.PublicGlobals.MSUF_ExportSelectionToString = function(kind) return "export " .. kind end
+local function CheckExport(saved, shown, badge, text)
+    M.SetMenuStateValue("profileExportKind", saved)
+    M.RequestRefresh()
+    Drain()
+    assert(Control("export.kind"):GetValue() == shown and ioEntry._msuf2Badges[1]._msuf2BadgeText == M.Tr(badge),
+        flavor .. ": the saved export kind " .. saved .. " is not shown as " .. badge)
+    assert(exportButton:Click() == true and box:GetText() == text, flavor .. ": the saved export kind " .. saved .. " blocks Export")
+end
+CheckExport("suite_all", "all", "Full profile", "export all")
+CheckExport("suite_module:skin", "all", "Full profile", "export all")
+CheckExport("castbar", "castbar", "Castbars", "export castbar")
+local suiteProfiles = core.SuiteLink.Profiles
+core.SuiteLink.Profiles = function()
+    return { Available = function() return true end, Export = function() return "suite export" end }
+end
+CheckExport("suite_all", "suite_all", "MSUF + Suite", "suite export")
+local modules, skinEnabled = core.SuiteLink.ProfileModules, core.SuiteLink.SkinAddOnEnabled
+local lists, skin = 0, false
+core.SuiteLink.ProfileModules = function()
+    lists = lists + 1
+    return { { id = "chat", title = "Chat" } }
+end
+core.SuiteLink.SkinAddOnEnabled = function() return skin end
+CheckExport("suite_module:skin", "suite_all", "MSUF + Suite", "suite export")
+assert(M.profileExportKind == "suite_module:skin", "a temporary fallback lost the saved kind")
+skin = true
+M.RequestRefresh()
+Drain()
+assert(Control("export.kind"):GetValue() == "suite_module:skin", "reenabling Skinning did not restore the saved export")
+CheckExport("castbar", "castbar", "Castbars", "export castbar")
+lists = 0
+M.RequestRefresh()
+Drain()
+assert(lists == 0, "a Core export enumerated the Suite catalog on refresh")
+core.SuiteLink.ProfileModules, core.SuiteLink.SkinAddOnEnabled = modules, skinEnabled
+core.SuiteLink.Profiles = suiteProfiles
 core.PublicGlobals.MSUF_ExportSelectionToString = export
 
 -- An empty name creates nothing and says why.

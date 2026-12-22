@@ -106,6 +106,8 @@ local function SuiteExportAvailable()
     local profiles = SuiteProfiles()
     return profiles and type(profiles.Available) == "function" and profiles.Available() == true
 end
+local CORE_EXPORT_TYPES = VT("unitframe", "Unit frames", "castbar", "Castbars", "colors", "Colors",
+    "gameplay", "Gameplay", "groupframe", "Group frames", "unitselection", "Selected unit frames")
 local function ProfileExportValues()
     local values = {}
     if SuiteExportAvailable() then
@@ -122,7 +124,24 @@ local function ProfileExportValues()
     else
         values[#values + 1] = { value = "all", text = "Full profile" }
     end
+    for _, item in ipairs(CORE_EXPORT_TYPES) do
+        values[#values + 1] = item
+    end
     return values
+end
+-- The saved kind, or the first one offered while its Suite part is off.
+local function ExportKind()
+    local saved = M.profileExportKind
+    if saved == "all" then return saved end
+    for _, item in ipairs(CORE_EXPORT_TYPES) do
+        if saved == item.value then return saved end
+    end
+    if not SuiteExportAvailable() then return "all" end
+    local id = type(saved) == "string" and saved:match("^suite_module:(.+)$")
+    if id == "skin" then
+        if MSUF.SuiteLink.SkinAddOnEnabled() then return saved end
+    elseif id and MSUF.SuiteLink.ModuleTitle(id) then return saved end
+    return "suite_all"
 end
 local function SuiteExport(kind)
     local profiles = SuiteProfiles()
@@ -594,9 +613,9 @@ function ProfilesPage.Prepare(ctx)
             or (UnitAffectingCombat and UnitAffectingCombat("player"))
             or false
     end
-    local function ExportProfileString(kind)
+    local function ExportProfileString()
         if ImportUI.pending or BlockCombatAction() then return false end
-        kind = kind or M.profileExportKind or (SuiteExportAvailable() and "suite_all" or "all")
+        local kind = ExportKind()
         local suiteKind = kind == "suite_all" or kind:match("^suite_module:") ~= nil
         local selected = M.profileExportUnits or { player = true }
         if kind == "unitselection" then
@@ -1184,16 +1203,11 @@ function ProfilesPage.ImportExport(state, io)
         actionsCardX, actionsCardY, actionsCardW, actionsCardH } })
     local ioButtonW = max(140, min(240, floor((actionsCardW - 40 - buttonGap) / 2)))
     local exportKindW = min(280, max(180, stringCardW - 40))
-    local exportValues = ProfileExportValues()
-    for _, item in ipairs(VT("unitframe", "Unit frames", "castbar", "Castbars", "colors", "Colors",
-        "gameplay", "Gameplay", "groupframe", "Group frames", "unitselection", "Selected unit frames")) do
-        exportValues[#exportValues + 1] = item
-    end
     local exportKind = AP.Row(nil, stringCard, { "dropdown", "advancedprofiles.exportKind.24", nil,
-        { "Export kind", exportValues, exportKindW, { searchable = true } },
+        { "Export kind", ProfileExportValues(), exportKindW, { searchable = true } },
         bind = function(exportKind)
         BindProfileControl(ctx, exportKind, "dropdown", "Export kind",
-            function() return M.profileExportKind or (SuiteExportAvailable() and "suite_all" or "all") end,
+            ExportKind,
             function(v)
                 SetExportKind(ctx, v or "all")
                 if v == "unitselection" and state.unitSelectionSection and W.FocusCollapsibleSection then
@@ -1233,7 +1247,7 @@ function ProfilesPage.ImportExport(state, io)
     blob:HookScript("OnEditFocusLost", MirrorImportBuffer)
     blob:HookScript("OnEscapePressed", function() PasteInput.Stop(state.pasteInput) end)
     local export = ProfileButton(actionsCard, "Export", function()
-        return ExportProfileString(M.profileExportKind or (SuiteExportAvailable() and "suite_all" or "all"))
+        return ExportProfileString()
     end, nil, "export.generate", false, nil, nil, nil, ioButtonW)
     if T.ApplyButtonRole then T.ApplyButtonRole(export, "primary") end
     local importCreateNew, importProfileName
@@ -1566,7 +1580,7 @@ local function TrackImportBadges(state, io)
         local createNew = M.profileImportCreateNew == true
         M.ProfileWorkbenchUI.ImportChanged(M.profileImportString)
         if W.SetCollapsibleBadges then
-            local exportKindValue = M.profileExportKind or (SuiteExportAvailable() and "suite_all" or "all")
+            local exportKindValue = ExportKind()
             local exportLabel = EXPORT_KIND_LABELS[exportKindValue]
             if not exportLabel and exportKindValue:match("^suite_module:") then
                 exportLabel = MSUF.SuiteLink.ModuleTitle(exportKindValue:sub(14))
