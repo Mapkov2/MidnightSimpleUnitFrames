@@ -54,17 +54,12 @@ local castbarPageWorkPending = {}
 local function ScheduleCastbarPageWork(key, delay, fn)
     if type(fn) ~= "function" then return end
     key = key or fn
-    if castbarPageWorkPending[key] then return end
-    castbarPageWorkPending[key] = fn
-    local function Run()
-        local cb = castbarPageWorkPending[key]
-        castbarPageWorkPending[key] = nil
-        if type(cb) == "function" then cb() end
-    end
+    local task = castbarPageWorkPending[key]
+    if task and task.active then return end
     if C_Timer and C_Timer.After then
-        C_Timer.After(delay or CASTBAR_PAGE_WORK_DELAY, Run)
+        castbarPageWorkPending[key] = C_Timer.After(delay or CASTBAR_PAGE_WORK_DELAY, fn)
     else
-        Run()
+        fn()
     end
 end
 local function NormalizeCastbarPreviewUnit(unit)

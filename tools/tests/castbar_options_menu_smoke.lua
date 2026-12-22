@@ -41,6 +41,39 @@ Settle()
 local ui = assert(M.EditorPilot.Open("all frames", "Castbar"))
 ui.body:SetSize(1250, 540)
 ui:Layout()
+do
+    Settle()
+    local gp, after = M.GlobalPage, M.MenuTimer.After
+    local tasks, delivered = {}, 0
+    assert(gp.ActiveCastbarPreview(), "missing active castbar preview")
+    local function Burst(count)
+        tasks = {}
+        M.MenuTimer.After = function(delay, callback)
+            local task = after(delay, function() delivered = delivered + 1 return callback() end)
+            tasks[#tasks + 1] = task
+            return task
+        end
+        for i = 1, 2 do
+            gp.RequestCastPreviewRefresh()
+            gp.ApplyFocusKickOptions()
+            gp.FocusKickTextChanged()
+        end
+        M.MenuTimer.After = after
+        assert(#tasks == count, "castbar work remained blocked after cancellation: " .. #tasks)
+    end
+    Burst(3)
+    M.MenuRuntime:CancelPendingTasks("menu-hide")
+    Settle()
+    assert(delivered == 0, "delivered canceled castbar work")
+    Burst(3)
+    tasks[2]:Cancel()
+    Burst(1)
+    Settle()
+    assert(delivered == 3, "missing a preview, focus options or font update")
+    Burst(3)
+    Settle()
+    assert(delivered == 6, "castbar work did not rearm")
+end
 local function Setting(part, key)
     for _, setting in ipairs(ui.partByKey[part].settings) do
         if setting.savedKey == key then
