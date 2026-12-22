@@ -236,12 +236,17 @@ end)
 Case("row-undo", function()
     -- Undo and Redo of a row's own step repaint the live frames as the row did. Edit's named transaction repaints everything instead.
     local ui, target = Rows.Open(mw, "all frames"), assert(ns.UF.GetFrame("target"))
-    local function Follows(id, painted, value, scope)
-        if scope and scope ~= ui.scope then ui = Rows.Open(mw, scope) end
+    local function Access(id, scope)
+        scope = scope or "all frames"
+        if scope ~= ui.scope then ui = Rows.Open(mw, scope) end
         local _, row = Rows.Find(ui, function(candidate)
             return candidate.savedKey == id or candidate.control == "menu2.opt.bars.global." .. id
         end)
-        local access, before = M.EditorSpecs.RowAccess(row, M.EditorSpecs.ScopeOf(ui, row)), painted()
+        return M.EditorSpecs.RowAccess(row, M.EditorSpecs.ScopeOf(ui, row)), row
+    end
+    local function Follows(id, painted, value, scope)
+        local access, row = Access(id, scope)
+        local before = painted()
         M.ClearHistory()
         access.write(value or not access.get())
         Settle()
@@ -256,7 +261,26 @@ Case("row-undo", function()
     Follows("gloss.health.enabled", function() return player.hpGloss ~= nil and player.hpGloss.upper:IsShown() end)
     Follows("gloss.power.enabled", function() return player.powerGloss ~= nil and player.powerGloss.upper:IsShown() end)
     if ns.Client.Family == "Mainline" then
-        Follows("temp.max.health.enabled", function() return player.tempMaxHealthBar ~= nil and player.tempMaxHealthBar:IsShown() end)
+        local function HealthLoss(frame)
+            return function() return frame.tempMaxHealthBar ~= nil and frame.tempMaxHealthBar:IsShown() end
+        end
+        Follows("temp.max.health.enabled", HealthLoss(player))
+        assert(M.Redo(), "Redo refused")
+        Settle()
+        -- A new profile stores this switch as off on every frame. Off on Target alone then changes only the mark that Target owns it.
+        env.MSUF_DB.target.tempMaxHealthEnabled = false
+        Follows("temp.max.health.enabled", HealthLoss(target), nil, "target")
+        -- The switch for the whole frame puts that stored value to use as well.
+        M.ClearHistory()
+        Access("scope.override.enabled", "target").write(true)
+        Settle()
+        for _, step in ipairs({ { "Undo", true }, { "Redo", false }, { "Undo", true } }) do
+            assert(M[step[1]](), step[1] .. " refused")
+            Settle()
+            assert(HealthLoss(target)() == step[2], step[1] .. " of Target's own bar settings did not repaint the live frame")
+        end
+        Access("temp.max.health.enabled").write(false)
+        Settle()
     end
     -- The shaped outline of a slanted frame replaces the four square edges.
     Follows("slanted.enabled", function() return player.MSUFBorderEdges.top:IsShown() end)
