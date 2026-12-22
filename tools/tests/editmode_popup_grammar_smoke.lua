@@ -435,6 +435,24 @@ if classpower then
             Public("MSUF_EM_UndoUndo")()
             Check(Place() == ("0, %d, true"):format(freshY), label .. " reset at the fresh place, undone: " .. Place())
         end
+        -- A number past the limit: the box shows the one that is saved.
+        local bars = env.MSUF_DB.bars
+        local width, height, mode = bars.classPowerWidth, bars.classPowerHeight, bars.classPowerWidthMode
+        resourceFrame:SetSize(800, 30)
+        bars.classPowerWidth, bars.classPowerHeight, bars.classPowerWidthMode = 800, 30, "custom"
+        EM2.ResourcePopup.Sync()
+        for key, box in pairs({ classPowerWidth = popup.wBox, classPowerHeight = popup.hBox }) do
+            local limit = bars[key]
+            Click(box._msufPlus)
+            Check(box:GetText() == tostring(limit), ("class resource: a step past the limit shows %s, saved is %s"):format(box:GetText(), bars[key]))
+            box:SetText("999")
+            box:GetScript("OnEnterPressed")(box)
+            Check(box:GetText() == tostring(limit), ("class resource: 999 typed shows %s, saved is %s"):format(box:GetText(), bars[key]))
+            Click(box._msufMinus)
+            Check(bars[key] < limit, ("class resource: a step down from the limit still stores %s"):format(bars[key]))
+        end
+        bars.classPowerWidth, bars.classPowerHeight, bars.classPowerWidthMode = width, height, mode
+        resourceFrame:SetSize(120, 10)
         EM2.Popups.CloseAll()
 
         local power = EM2.Registry.Get("power_player")

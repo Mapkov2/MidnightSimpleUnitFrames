@@ -1103,7 +1103,7 @@ local function ApplyResource(resetPlayer)
         changed = changed or anchor ~= (conf.detachedPowerBarAnchorToClassPower == true)
             or (not isOrb and sync ~= (conf.detachedPowerBarSyncClassPower ~= false))
     end
-    if not changed then return end
+    if not changed then return ResourcePopup.Sync() end
     UndoBeforeChange(cfg.historyCategory, cfg.historyKey)
     conf[xKey], conf[yKey] = x, y
     if orbChanged then conf.detachedPowerOrbSize = orbSize end
