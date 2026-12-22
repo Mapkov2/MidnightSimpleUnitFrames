@@ -888,7 +888,9 @@ function Picker.DefinePositioning(panel, parent)
         if not store then return end
         local cx, cy = self:GetCenter()
         local px, py = parent:GetCenter()
-        if cx and cy and px and py then store.x, store.y = floor(cx - px + 0.5), floor(cy - py + 0.5) end
+        local scale = self:GetScale()
+        -- A frame answers in its own units: the parent's center needs the panel's scale first.
+        if cx and cy and px and py then store.x, store.y = floor(cx - px / scale + 0.5), floor(cy - py / scale + 0.5) end
     end
     function panel:ResetPosition()
         local store = Store()
@@ -906,6 +908,8 @@ function Picker.DefinePositioning(panel, parent)
         local px, py = parent:GetCenter()
         local parentWidth, parentHeight = parent:GetWidth(), parent:GetHeight()
         if not (cx and cy and px and py and parentWidth and parentHeight) then return end
+        local scale = self:GetScale()
+        px, py, parentWidth, parentHeight = px / scale, py / scale, parentWidth / scale, parentHeight / scale
         local margin = 12
         local limitX = max(0, (parentWidth - self:GetWidth()) * 0.5 - margin)
         local limitY = max(0, (parentHeight - self:GetHeight()) * 0.5 - margin)
