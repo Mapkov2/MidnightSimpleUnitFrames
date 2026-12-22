@@ -394,4 +394,31 @@ if flavor == "Mainline" then
         assert(scene.CP.bars[1]._msufTenths:IsShown() == (shape == "BAR"), shape)
     end
 end
+
+-- One undo over several scopes: the last split tracks go together, on the live group frames as well.
+do
+    local group = w.group
+    db.bars = { roundedFramesEnabled = false, slantedBarsEnabled = false }
+    for _, config in pairs(db) do
+        if type(config) == "table" then config.frameBarShape, config.healthTenths = nil, nil end
+    end
+    w.core.PublicGlobals.MSUF_ApplyRoundedUnitframes()
+    local fill = group.hpBar:GetStatusBarTexture()
+    local function Split() return group._msufHealthGap and group._msufRGF_MaskedTextures[fill] ~= nil end
+    for _, other in ipairs({ "target", "gf_party" }) do
+        db.gf_raid.healthTenths, db[other].healthTenths = "split", "split"
+        kit.RefreshHealthDivisions("gf_raid")
+        kit.RefreshHealthDivisions(other)
+        assert(Split(), "raid health was not split")
+        local before = w.core.History.CaptureSetterOnlySettings()
+        db.gf_raid.healthTenths, db[other].healthTenths = nil, nil
+        w.core.History.ResyncSetterOnlySettings(before)
+        assert(not kit.IsEnabled(true) and not group._msufHealthGap and not (group._msufRGF_MaskedTextures or {})[fill],
+            "undo left the raid health split, together with " .. other)
+    end
+    local before = w.core.History.CaptureSetterOnlySettings()
+    db.gf_raid.healthTenths, db.target.healthTenths = "wide", "wide"
+    w.core.History.ResyncSetterOnlySettings(before)
+    assert(Split(), "redo left the raid health whole")
+end
 print("PASS idle texture motion and fixed tenths", flavor)

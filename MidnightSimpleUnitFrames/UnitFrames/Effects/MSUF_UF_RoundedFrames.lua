@@ -1720,6 +1720,10 @@ local function ApplyAll()
   end
 end
 
+function Kit.ApplyGroupHealthGap(f, kind)
+  if f._msufHealthGap or Kit.HealthGapPath(f) then ApplyToGroupFrame(f, kind) end
+end
+
 -- With gaps alone, revisit only affected HP surfaces when leaving combat.
 local function ApplyDeferredSurfaces()
   if Kit.IsEnabled() or not IsEnabled() then return ApplyAll() end
@@ -1728,9 +1732,7 @@ local function ApplyDeferredSurfaces()
   ForEachUnitFrame(function(f)
     if not IsGroupFrame(f) and (f._msufHealthGap or Kit.HealthGapPath(f)) then ApplyToUnitFrame(f) end
   end)
-  ForEachGroupFrame(function(f, kind)
-    if f._msufHealthGap or Kit.HealthGapPath(f) then ApplyToGroupFrame(f, kind) end
-  end)
+  ForEachGroupFrame(Kit.ApplyGroupHealthGap)
 end
 
 local function ApplyVisualRefreshUnit(unit)
@@ -1923,6 +1925,8 @@ function Kit.RefreshHealthDivisions(unit)
     end)
   else
     MSUF.TextureLayer.Refresh(unit)
+    -- An undo over several scopes arrives as "*", which can include groups.
+    if unit == "*" then ForEachGroupFrame(Kit.ApplyGroupHealthGap) end
   end
   RefreshFrozenDispelOverlayMasks()
   Kit.CommitModuleState(enabled)
