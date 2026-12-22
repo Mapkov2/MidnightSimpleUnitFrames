@@ -254,7 +254,6 @@ end
 
 local function ApplyInterruptibilityColor(isNotInterruptible, apiNotInterruptibleRaw)
     if not iconFrame then return end
-    KickReady.KickReady_Init()
 
     if iconFrame.icon and iconFrame.icon.SetDesaturated then
         iconFrame.icon:SetDesaturated(isNotInterruptible == true)

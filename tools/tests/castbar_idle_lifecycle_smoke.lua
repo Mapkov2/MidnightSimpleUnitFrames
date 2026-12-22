@@ -4,7 +4,14 @@ local World = dofile(root .. "/tools/tests/castbar_secret_world.lua")
 local clients = arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanilla", "TBC", "Mists" }
 
 local function Run(flavor)
-    local world = World.New(root, { flavor = flavor })
+    local discoveries = 0
+    local world = World.New(root, { flavor = flavor, setup = function(env)
+        local unitClass = env.UnitClass
+        env.UnitClass = function(...)
+            discoveries = discoveries + 1
+            return unitClass(...)
+        end
+    end })
     local ns, env = world.core, world.env
     env.TotemFrame = env.CreateFrame("Frame", "TotemFrame", env.UIParent)
     ns.Require("MSUF_EnsureDB", "idle castbar lifecycle")(true)
@@ -31,6 +38,19 @@ local function Run(flavor)
     frame.unit = "target"
     ready.KickReady_RefreshFrame(frame)
     assert(not frame.kickReadyBox:IsShown(), "rebound disabled target retained the focus indicator")
+
+    local state = { active = true, icon = 136243, isNotInterruptible = false }
+    cb.FocusKick.FocusKick_ApplyCastState(state)
+    local events = assert(world:Named("MSUF_InterruptReady_EventFrame"))
+    local warmed = discoveries
+    for _ = 1, 10 do
+        cb.FocusKick.FocusKick_ApplyCastState(state)
+        cb.FocusKick.FocusKick_RefreshReadyColor()
+    end
+    assert(discoveries == warmed, "focus repaints repeated interrupt discovery")
+    world:Fire(events, "SPELLS_CHANGED")
+    assert(discoveries > warmed, "spell changes no longer refresh interrupt discovery")
+    cb.FocusKick.FocusKick_ApplyCastState(nil)
 
     -- A new profile revision must activate a previously disabled frame.
     general.kickReadyShowTarget = true
