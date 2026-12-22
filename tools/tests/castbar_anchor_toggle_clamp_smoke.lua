@@ -94,4 +94,44 @@ for cycle = 1, 3 do
         end
     end
 end
+
+-- Boss castbars changed their anchor once: a defaults pass converts the old offset of an attached bar a single time.
+-- A bar detached during that change has no old offset, so attaching it again must not be converted by a later import.
+local MARK = "_msufBossCastbarPhysicalEdgeAnchor_v1"
+local EnsureDB = MSUF.Require("MSUF_EnsureDB", "castbar_anchor_toggle_clamp_smoke")
+local function Boss(detached, offsetY)
+    local general = env.MSUF_DB.general
+    general[MARK], general.bossCastbarDetached, general.bossCastbarOffsetY = nil, detached, offsetY
+end
+local function CheckBoss(label, offsetY)
+    EnsureDB(true)
+    local general = env.MSUF_DB.general
+    assert(general.bossCastbarOffsetY == offsetY, ("%s: boss offset %s became %s"):format(label, offsetY, tostring(general.bossCastbarOffsetY)))
+    assert(general[MARK] == true, label .. ": the anchor change stays open for the next import")
+end
+env.MSUF_DB.boss.height, g.bossCastbarHeight = 30, 12
+Boss(nil, -46)
+CheckBoss("old attached offset", 0)
+CheckBoss("converted offset", 0)
+Boss(true, 120)
+CheckBoss("detached bar", 120)
+
+local bossBar = env.CreateFrame("StatusBar", nil, UIParent)
+bossBar:SetSize(176, 12)
+-- The Edit Mode preview stays visible across the switch.
+function bossBar:IsShown() return true end
+function bossBar:IsVisible() return true end
+local function BossY()
+    local general = env.MSUF_DB.general
+    return (general.bossCastbarDetached and 300 or 430) + general.bossCastbarOffsetY
+end
+function bossBar:GetLeft() return 400 end
+function bossBar:GetRight() return 576 end
+function bossBar:GetTop() return BossY() + 6 end
+function bossBar:GetBottom() return BossY() - 6 end
+MSUF.Castbars.Frames.Register("bossPreview", nil, bossBar)
+Boss(true, 120)
+Toggle("boss", true)
+assert(env.MSUF_DB.general.bossCastbarOffsetY == -10 and BossY() == 420, "attaching the boss castbar moved it")
+CheckBoss("bar attached again", -10)
 print("castbar_anchor_toggle_clamp_smoke: " .. flavor .. " ok")

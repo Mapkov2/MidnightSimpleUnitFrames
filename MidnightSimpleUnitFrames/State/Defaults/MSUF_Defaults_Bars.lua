@@ -66,13 +66,14 @@ MSUF.DefaultsSchema.Fill(g, MSUF.DefaultsSchema.Values.BarsArenaCastbarOffsetX)
     -- BOTTOM-of-castbar offset once, preserving the current on-screen position at
     -- the profile's present boss/castbar heights. Subsequent odd/even boss height
     -- changes then keep a constant physical gap instead of changing pixel phase.
-    if g._msufBossCastbarPhysicalEdgeAnchor_v1 ~= true
-        and g.bossCastbarDetached ~= true
-    then
-        local bossHeight = tonumber(profileDB and profileDB.boss and profileDB.boss.height) or 30
-        local castbarHeight = tonumber(g.bossCastbarHeight) or 12
-        local legacyOffsetY = tonumber(g.bossCastbarOffsetY) or -46
-        g.bossCastbarOffsetY = legacyOffsetY + bossHeight + castbarHeight + 4
+    -- A detached bar has no old offset to convert, and attaching it later stores a new one.
+    if g._msufBossCastbarPhysicalEdgeAnchor_v1 ~= true then
+        if g.bossCastbarDetached ~= true then
+            local bossHeight = tonumber(profileDB and profileDB.boss and profileDB.boss.height) or 30
+            local castbarHeight = tonumber(g.bossCastbarHeight) or 12
+            local legacyOffsetY = tonumber(g.bossCastbarOffsetY) or -46
+            g.bossCastbarOffsetY = legacyOffsetY + bossHeight + castbarHeight + 4
+        end
         g._msufBossCastbarPhysicalEdgeAnchor_v1 = true
     end
     MSUF.DefaultsSchema.SeedGeneral(g, "bars_08")

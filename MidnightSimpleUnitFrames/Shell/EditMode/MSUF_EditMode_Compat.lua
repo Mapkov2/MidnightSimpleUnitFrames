@@ -542,6 +542,8 @@ local MSUF_EM_SetCastbarAnchoredToUnit = function(unit, anchored)
     if clamped then castbar:SetClampedToScreen(false) end
     if utility then g.castbarPlayerAnchorToUtility = nil end
     g[detachedKey] = wantDetached or nil
+    -- From here on the offset is read against the current anchor; the one-time conversion of old ones must not move it.
+    if unit == "boss" then g._msufBossCastbarPhysicalEdgeAnchor_v1 = true end
     ApplyCastbarAnchorState(unit)
 
     if castbar and beforeX and beforeY then
