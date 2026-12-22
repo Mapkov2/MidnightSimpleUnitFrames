@@ -57,6 +57,8 @@ local function CheckPips(count, expectedWidth, expectedGap, start, trailing, tic
         local offset, width = Pixels(math.abs(x)), Pixels(bar:GetWidth())
         assert(offset == endX, ("pip %d has an uneven gap"):format(i))
         assert(width >= minWidth and width <= maxWidth, "pip consumed an uneven share of the row")
+        assert((bar:GetReverseFill() == true) == (bars.classPowerFillReverse == true),
+            ("pip %d of a row from the %s fills from the other side"):format(i, bars.classPowerFillReverse and "right" or "left"))
         endX = offset + width
         local tick = cp.ticks[i]
         if i < count then
@@ -574,6 +576,96 @@ do
     Expect("Profile change", Texture(unitFrame.hpBar), Texture, "class resource", "class resource on Target", "Alternative Mana",
         "Player Health bar")
     assert(#world.eventErrors == 0, world.eventErrors[1])
+end
+
+-- Fill right-to-left: a resource that is one bar fills from its right edge, and its marks and the Ironfur cast markers stay at the
+-- end of the fill, on the Player and on the Target copy. Forever, TBC and Vanilla have combo points only (CheckPips above).
+local function CheckSingleBar(case)
+    local env, now, groups = nil, 100, {}
+    local world = Harness.New(root, flavor, { beforeBoot = function(harness)
+        MenuWorld.InstallNativeUnitInputs(harness.world)
+        env = harness.env
+        local animations = harness.widgets.Methods.CreateAnimationGroup
+        harness.widgets.Methods.CreateAnimationGroup = function(...)
+            groups[#groups + 1] = animations(...)
+            return groups[#groups]
+        end
+        env.MAX_BOSS_FRAMES = 5
+        env.GetTime = function() return now end
+        env.UnitClass = function() return case.class, case.class, case.classID end
+        env.UnitHasVehicleUI = function() return false end
+        env.UnitPowerType = function() return case.primary or 0, case.primary and "RAGE" or "MANA" end
+        env.UnitPowerMax = function() return 100 end
+        env.UnitPower = function() return 30 end
+        env.C_SpecializationInfo.GetSpecialization = function() return case.spec end
+    end })
+    for unit, width in pairs({ player = 200, target = 114 }) do
+        world.UF.frames[unit] = env.CreateFrame("Frame", nil, env.UIParent)
+        world.UF.frames[unit]:SetSize(width, 30)
+    end
+    local settings = world.UF.Config.GetDB().bars
+    settings.showClassPower, settings.showTargetClassPower, settings[case.switch] = true, true, true
+    settings.resourceMarks = { { enabled = true, target = "CLASS", mode = "PERCENT", value = 30, mark = true, resource = "ALL",
+        color = { 1, 0, 0 }, width = 2 } }
+    local refresh = world.core.Require("MSUF_ClassPower_Refresh", "fill direction test")
+    refresh()
+    local container
+    for _, frame in ipairs(world.widgets.frames) do
+        if frame:GetName() == "MSUF_ClassPowerContainer" then container = frame break end
+    end
+    assert(container and container:IsShown(), case.class .. ": no class resource shown")
+    if case.cast then
+        -- One Ironfur cast lasts 7 seconds: 30 percent of it are left.
+        world.world:FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", case.cast)
+        now = 104.9
+        for _, group in ipairs(groups) do
+            local onLoop = group:IsPlaying() and group:GetScript("OnLoop")
+            if onLoop then onLoop(group) end
+        end
+    end
+    local function Side(point) return point:find("LEFT") and 0 or point:find("RIGHT") and 1 or .5 end
+    -- The first shown bar below a container, and the middle of every shown line on it, measured from its left edge.
+    local function Read(parent)
+        local bar, lines = nil, {}
+        local function Walk(frame)
+            if frame:GetObjectType() == "StatusBar" and frame:IsShown() then bar = bar or frame end
+            for _, region in ipairs({ frame:GetRegions() }) do
+                local point, _, relative, x = region:GetPoint(1)
+                if region:GetObjectType() == "Texture" and region:IsShown() and region:GetWidth() == 2 and point then
+                    lines[#lines + 1] = Side(relative) * parent:GetWidth() + x + (.5 - Side(point)) * 2
+                end
+            end
+            for _, child in ipairs({ frame:GetChildren() }) do Walk(child) end
+        end
+        Walk(parent)
+        return assert(bar, case.class .. ": no bar shown"), lines
+    end
+    for _, reverse in ipairs({ true, false }) do
+        settings.classPowerFillReverse = reverse
+        refresh()
+        for _, name in ipairs({ "Player", "Target" }) do
+            local bar, lines = Read(name == "Player" and container or container._cpTarget)
+            local why = ("%s on %s, Fill right-to-left %s"):format(case.class, name, reverse and "on" or "off")
+            local _, high = bar:GetMinMaxValues()
+            local width = bar:GetWidth()
+            local filled = bar:GetValue() / high * width
+            assert(math.abs(filled - .3 * width) < .01, why .. ": the fixture must fill 30 percent")
+            local fillEnd = bar:GetReverseFill() and width - filled or filled
+            assert(math.abs(fillEnd - (reverse and .7 or .3) * width) < .01,
+                ("%s: the fill ends at %.1f of %.1f"):format(why, fillEnd, width))
+            if case.cast or name == "Player" then
+                assert(#lines == 1 and math.abs(lines[1] - fillEnd) <= 1.01,
+                    ("%s: the fill ends at %.1f, its mark is at %s"):format(why, fillEnd, tostring(lines[1])))
+            end
+        end
+    end
+    assert(#world.eventErrors == 0, world.eventErrors[1])
+end
+if flavor == "Mainline" then
+    CheckSingleBar({ class = "PRIEST", classID = 5, spec = 3, switch = "showShadowMana" })
+    CheckSingleBar({ class = "DRUID", classID = 11, spec = 3, primary = 1, switch = "showGuardianIronfur", cast = 192081 })
+elseif flavor == "Mists" then
+    CheckSingleBar({ class = "WARLOCK", classID = 9, spec = 2, switch = "showClassPower" })
 end
 
 print("PASS classpower_pip_layout_smoke " .. flavor)

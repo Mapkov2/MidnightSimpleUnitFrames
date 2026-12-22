@@ -438,7 +438,7 @@ builders.LAYOUT = function(E)
                 local bar = CP.bars[i]
                 if bar then
                     bar:ClearAllPoints()
-                    if bar.SetReverseFill then bar:SetReverseFill(false) end
+                    if bar.SetReverseFill then bar:SetReverseFill(fillReverse) end
                     ClearShapeEdge(bar)
                     --- Distribute remainder pixels across the row, keeping every
                     --- gap identical and the final pip flush with the container.

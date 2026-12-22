@@ -171,12 +171,7 @@ builders.PRESENTATION = function(E)
                 if textureChanged then
                     bar:SetStatusBarTexture(activeFgPath)
                     bar._msufCPTexturePath = activeFgPath
-                    if shapeInfo then
-                        local reverse = (_cpDB.bars and _cpDB.bars.classPowerFillReverse) == true
-                        CP_UseNativeShapeFill(bar, reverse)
-                    else
-                        if bar.SetReverseFill then bar:SetReverseFill(false) end
-                    end
+                    CP_UseNativeShapeFill(bar, b.classPowerFillReverse == true)
                 end
                 if bar._bg and bar._bg._msufCPTexturePath ~= activeBgPath then
                     bar._bg:SetTexture(activeBgPath)
