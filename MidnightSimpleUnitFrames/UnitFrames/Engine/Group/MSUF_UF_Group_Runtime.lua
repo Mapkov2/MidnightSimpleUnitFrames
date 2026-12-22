@@ -57,14 +57,10 @@ local function SetupLiveHeader(key, kind, liveRoster)
   local width, height, _, desiredScale = GF.GetScaledFrameMetrics(kind)
   if desiredScale == nil then desiredScale = GF.ResolveFrameScale(kind) end
   desiredScale = tonumber(desiredScale)
-  local auraScaleStale = GF.DynamicAuraScaleStale(kind)
-  if auraScaleStale or (desiredScale ~= nil and appliedLayoutScaleByKind[kind] ~= desiredScale)
+  if GF.DynamicAuraScaleStale(kind) or (desiredScale ~= nil and appliedLayoutScaleByKind[kind] ~= desiredScale)
     or (width ~= nil and (appliedLayoutWidthByKind[kind] ~= width or appliedLayoutHeightByKind[kind] ~= height)) then
     GF.InvalidateCompiledSpecs(kind)
   end
-  -- Priority Frames share this base, but rescan on their own only when their list or size changes.
-  local priority = auraScaleStale and GF.headers.priority
-  if priority then priority._msufGFScanFailed = true end
 
   local header, scanned, success = setup(key, kind, liveRoster)
   if header and desiredScale ~= nil then

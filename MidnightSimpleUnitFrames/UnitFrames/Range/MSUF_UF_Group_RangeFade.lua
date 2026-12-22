@@ -899,8 +899,8 @@ local function ApplyDirectHealthRangeAlpha(frame, alpha, force)
   -- The health fade (GroupVisuals) caches the same bar alpha under its own key.
   if force and bar then bar._msufGFVisualHealthAlpha = nil end
   SetAlphaCached(bar, alpha, "_msufGFRangeHealth", force)
-  SetTextureAlpha(frame.bg, alpha, "_msufGFRangeHealthBg", force)
-  SetTextureAlpha(frame.hpBarBG, alpha, "_msufGFRangeHealthBg", force)
+  -- The background's colour already writes the one opacity its texture has, so its own bar fades.
+  SetAlphaCached(frame.healthBackgroundBar, alpha, "_msufGFRangeHealthBg", force)
   -- Health change style parts (MSUF_UF_Elements_LossFx.lua) sit beside the bar.
   local parts = frame._msufHealthFxRegions
   if parts then
@@ -987,8 +987,7 @@ local function ApplyHealthRangeAlphaFromBoolean(frame, value, inAlpha, outAlpha,
   if not refreshed then
     applied = SetTextureAlphaFromBoolean(frame.hpBar or frame.Health, value, inAlpha, outAlpha)
   end
-  applied = SetTextureAlphaFromBoolean(frame.bg, value, inAlpha, outAlpha) or applied
-  applied = SetTextureAlphaFromBoolean(frame.hpBarBG, value, inAlpha, outAlpha) or applied
+  applied = SetTextureAlphaFromBoolean(frame.healthBackgroundBar, value, inAlpha, outAlpha) or applied
   applied = ApplyOverlayRangeAlpha(frame, value, inAlpha, outAlpha, frame._msufAlphaLastHP or 1, PredictionBaseAlpha(frame)) or applied
   if not applied then
     frame._msufGFRangeHealthBool = nil
