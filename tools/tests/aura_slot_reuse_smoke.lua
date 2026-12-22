@@ -150,4 +150,29 @@ applyPlayer()
 assert(driver:IsEventRegistered("WEAPON_ENCHANT_CHANGED") and driver:IsEventRegistered("WEAPON_SLOT_CHANGED"))
 assert(driver:IsEventRegistered("PLAYER_ENTERING_WORLD") and weaponReads() == 2, "weapon tracking did not restart")
 
+do
+    local button = h.env.CreateFrame("Button", nil, h.env.UIParent)
+    local borders, created = h.core.BorderStyles, 0
+    local create = button.CreateTexture
+    function button:CreateTexture(name, layer, template, level)
+        created = created + 1
+        local tex = create(self, name, layer, template, level)
+        function tex:SetDrawLayer(l, n) self.layer, self.level = l, n end
+        tex:SetDrawLayer(layer, level)
+        return tex
+    end
+    local style = { borderEnabled = true, borderR = 1, borderG = 1, borderB = 1, borderA = 1 }
+    for i = 0, 10 do
+        local inner = i % 2 == 1
+        local id = inner and "SHADOW" or "GLOW"
+        style.borderPlacement, style.borderTexture = borders.Placement(id), assert(borders.Resolve(id))
+        style.borderEdge = borders.EdgeSize(id, 2)
+        A3.ApplyIconStyleSkinned(button, style, 32, "RECTANGLE")
+        assert(created == 8, "one icon created " .. created .. " border regions")
+        for _, piece in ipairs(button._msufA3StyleBorderPieces) do
+            assert(piece:IsShown() and piece.layer == (inner and "ARTWORK" or "BORDER") and piece.level == (inner and 7 or -1))
+        end
+    end
+end
+
 print("aura_slot_reuse_smoke: PASS " .. client)

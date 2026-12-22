@@ -402,17 +402,15 @@ function Shape.ApplyIconBorder(button, style, size, shape)
             edge = math_max(1, math_min(edge, math_floor(size * ICON_INNER_BAND_MAX)))
             inset = edge * 0.5
         end
-        -- The draw layer is baked into the textures, so a placement change has
-        -- to rebuild them rather than just re-anchor.
-        if pieces and button._msufA3StyleBorderInner ~= inner then
-            BorderStyles.Hide(pieces)
-            pieces = nil
-        end
         if not pieces then
             pieces = BorderStyles.Create(button, inner and "ARTWORK" or "BORDER", inner and 7 or -1, texture)
             button._msufA3StyleBorderPieces = pieces
             button._msufA3StyleBorderInner = inner
         else
+            if button._msufA3StyleBorderInner ~= inner then
+                for i = 1, 8 do pieces[i]:SetDrawLayer(inner and "ARTWORK" or "BORDER", inner and 7 or -1) end
+                button._msufA3StyleBorderInner = inner
+            end
             BorderStyles.SetTexture(pieces, texture)
         end
         BorderStyles.Apply(pieces, button, edge, size, size,
