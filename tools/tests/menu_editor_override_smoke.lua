@@ -509,8 +509,8 @@ do
     local function Names(scope)
         if scope == "party" then mw.core.GF.InvalidateCompiledSpecs("party") end
         local text = scope == "party" and mw.core.GF.CompileSpec("party").text or UF.Config.CompileSpec(scope, {}).text
-        if text.nameFormat ~= "CUT" and (text.nameFormat or not text.nameShorten) then return "full" end
-        return "cut to " .. text.nameShortenMax .. " " .. text.nameShortenSide .. (text.nameShortenDots and " with dots" or "")
+        return mw.core.UFText.NameFormatter("Abcdefghijklmnop", text.nameShortenMax, text.nameShortenDots, text.nameShortenSide, {},
+            text.nameFormat or text.nameShorten and "CUT" or "FULL")
     end
     local LISTS = { party = { "nameFormat", "nameShortenEnabled", "nameMaxChars", "nameClipSide", "nameNoEllipsis", "fontOverride", "fontStyle" },
         unit = { "nameFormat", "shortenNames", "shortenNameMaxChars", "shortenNameClipSide", "shortenNameShowDots", "fontOverride", "fontStyle" } }
@@ -520,12 +520,15 @@ do
         return old
     end
     for _, case in ipairs({
-        { "player", { shortenNameShowDots = false }, true, { shortenNameMaxChars = 8, fontOverride = true }, "cut to 8 LEFT" },
+        { "player", { shortenNameShowDots = false }, true, { shortenNameMaxChars = 8, fontOverride = true }, "ijklmnop" },
         { "party", { nameFormat = "CUT", shortenNameShowDots = true }, false, { nameShortenEnabled = false, nameMaxChars = 9,
-            nameClipSide = "RIGHT", nameNoEllipsis = false, fontOverride = true }, "cut to 9 RIGHT with dots" },
+            nameClipSide = "RIGHT", nameNoEllipsis = false, fontOverride = true }, "Abcdefghi.." },
+        -- Only a color turned the text style on: the length is still the group default 0 and no side is saved.
+        { "party", { nameFormat = "CUT", shortenNameMaxChars = 12, shortenNameShowDots = false }, true, { nameMaxChars = 0,
+            nameNoEllipsis = false, fontOverride = true }, "..klmnop" },
     }) do
         local scope, shared, limited, own, expected = unpack(case)
-        shared.shortenNameMaxChars, shared.shortenNameClipSide = 6, "LEFT"
+        shared.shortenNameMaxChars, shared.shortenNameClipSide = shared.shortenNameMaxChars or 6, "LEFT"
         local now = mw.env.MSUF_DB
         local record = scope == "party" and "gf_party" or scope
         local before = { Save(now.general, "general", shared), Save(now[record], scope, own), Save(now[second], second, {}), now.shortenNames }
