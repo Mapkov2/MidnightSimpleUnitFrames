@@ -162,6 +162,19 @@ for kind, castFormat in pairs(CAST_FORMATS) do
             kind .. ": Motion drew " .. text .. " for " .. castFormat)
     end
 end
+for _, hidden in ipairs({ "arena", "boss" }) do
+    db.general.showArenaCastTime, db.general.showBossCastTime = hidden ~= "arena", hidden ~= "boss"
+    driver:GetScript("OnUpdate")(driver, 0.1)
+    for _, kind in ipairs({ "arena", "boss" }) do
+        local preview = previews.indexed[kind .. "Preview"][1]
+        if preview and preview:IsShown() then
+            local text, off = preview.timeText, kind == hidden
+            assert(text:GetAlpha() == (off and 0 or 1) and (text:GetText() == "") == off,
+                kind .. " timer ignored its own switch: '" .. text:GetText() .. "', " .. hidden .. " switched off")
+        end
+    end
+end
+db.general.showArenaCastTime, db.general.showBossCastTime = true, true
 assert(core.UF.frames.pet.nameText:GetText() == core.Translate("Pet"))
 live.pet = true
 world:FireEvent("UNIT_PET", "player")

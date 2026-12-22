@@ -725,6 +725,7 @@ local function CastbarTimeEnabled(unit)
   if unit == "player" then return g.showPlayerCastTime ~= false end
   if unit == "target" then return g.showTargetCastTime ~= false end
   if unit == "focus" then return g.showFocusCastTime ~= false end
+  if unit == "arena" then return g.showArenaCastTime ~= false end
   return g.showBossCastTime ~= false
 end
 
@@ -867,7 +868,7 @@ local function ApplyCastbarPreviewFrame(frame, index, kind, label)
 
   ApplyCastbarPreviewLabel(frame, label)
   if frame.timeText then
-    local showTime = CastbarTimeEnabled(frame.MSUFUnitKey or kind)
+    local showTime = CastbarTimeEnabled(kind)
     frame.timeText:Show()
     if frame.timeText.SetAlpha then frame.timeText:SetAlpha(showTime and 1 or 0) end
     SetTextIfChanged(frame.timeText, showTime and FormatCastbarPreviewTime(frame, kind, remaining, duration) or "")
