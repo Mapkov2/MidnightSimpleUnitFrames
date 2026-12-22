@@ -345,21 +345,20 @@ local function ReadNameFormatBundle(scope, conf)
         conf.shortenNameShowDots == false
 end
 
+-- A format without a limit does not use the length, side and dots: a write leaves the saved ones alone, as the format's row does.
+local function NameLimit(mode) return mode ~= "FULL" and mode ~= "ABBREV" end
+
 local function WriteNameFormatBundle(scope, dest, mode, maxChars, clipSide, noEllipsis)
-    if IsGroupScope(scope) then
-        dest.nameFormat = mode
-        dest.nameShortenEnabled = mode == "CUT" or mode == "ABBREV_CUT"
-        dest.nameMaxChars = maxChars
-        dest.nameClipSide = clipSide
-        dest.nameNoEllipsis = noEllipsis
-        for _, k in ipairs(GROUP_NAME_KEYS) do M.GlobalPage.SetFontKeyOwner(dest, k, true) end
-    else
-        dest.nameFormat = mode
-        dest.shortenNames = mode == "CUT" or mode == "ABBREV_CUT"
-        dest.shortenNameMaxChars = maxChars
-        dest.shortenNameClipSide = clipSide
-        dest.shortenNameShowDots = not noEllipsis
-        for _, k in ipairs(UNIT_NAME_KEYS) do M.GlobalPage.SetFontKeyOwner(dest, k, true) end
+    local group, limit = IsGroupScope(scope), NameLimit(mode)
+    dest.nameFormat = mode
+    dest[group and "nameShortenEnabled" or "shortenNames"] = mode == "CUT" or mode == "ABBREV_CUT"
+    if limit and group then
+        dest.nameMaxChars, dest.nameClipSide, dest.nameNoEllipsis = maxChars, clipSide, noEllipsis
+    elseif limit then
+        dest.shortenNameMaxChars, dest.shortenNameClipSide, dest.shortenNameShowDots = maxChars, clipSide, not noEllipsis
+    end
+    for i, k in ipairs(group and GROUP_NAME_KEYS or UNIT_NAME_KEYS) do
+        if limit or i <= 2 then M.GlobalPage.SetFontKeyOwner(dest, k, true) end
     end
 end
 
@@ -563,9 +562,9 @@ local function PromoteToDefault(sourceScope, kind, field)
             local mode, maxChars, clipSide, noEllipsis = ReadNameFormatBundle(sourceScope, source)
             g.nameFormat = mode
             GP.DB().shortenNames = mode == "CUT" or mode == "ABBREV_CUT"
-            g.shortenNameMaxChars = maxChars
-            g.shortenNameClipSide = clipSide
-            g.shortenNameShowDots = not noEllipsis
+            if NameLimit(mode) then
+                g.shortenNameMaxChars, g.shortenNameClipSide, g.shortenNameShowDots = maxChars, clipSide, not noEllipsis
+            end
         elseif field == "nameColorMode" or field == "nameClassColor" then
             local mode = NameColorMode(sourceScope)
             g.nameColorMode = mode

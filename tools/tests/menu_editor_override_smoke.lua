@@ -713,6 +713,65 @@ if #(M.GroupSpecs.SCOPE_VALUES or {}) > 1 then
     assert(db.gf_raid.healthGlossEnabled == false and db.gf_raid.barStyle == nil and db.gf_raid.width == 92,
         "Undo did not revert Sync look to all groups")
 end
+-- A name format without a limit leaves the saved length, side and dots of All frames and of a copy's destination alone.
+do
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local function Format(row) return row.control == "menu2.opt.fonts.global.name.shortening.format" end
+    local function Saved() return mw.env.MSUF_DB, mw.env.MSUF_DB.general end
+    local function Text(entry) return table.concat({ tostring(entry.nameFormat), tostring(entry.shortenNameMaxChars),
+        tostring(entry.shortenNameClipSide), tostring(entry.shortenNameShowDots) }, " ") end
+    local now, g = Saved()
+    local party = now.gf_party
+    local ownStyle, ownFormat, ownShorten, ownChars, ownSide, ownDots = party.fontStyle, party.nameFormat, party.nameShortenEnabled,
+        party.nameMaxChars, party.nameClipSide, party.nameNoEllipsis
+    local shorten, format, chars, side, dots = now.shortenNames, g.nameFormat, g.shortenNameMaxChars, g.shortenNameClipSide, g.shortenNameShowDots
+    now.shortenNames, g.nameFormat, g.shortenNameMaxChars, g.shortenNameClipSide, g.shortenNameShowDots = true, "CUT", 12, "LEFT", false
+    M.SyncExternalHistoryState()
+    for _, case in ipairs({ { "FULL", "FULL 12 LEFT false" }, { "ABBREV", "ABBREV 12 LEFT false" }, { "ABBREV_CUT", "ABBREV_CUT 9 RIGHT true" },
+        { "SHORT", "SHORT 9 RIGHT true" } }) do
+        local mode, expected = case[1], case[2]
+        local widget, row, editor = Rows.Show(mw, "party", Format)
+        if expected:find(" 9 ", 1, true) then
+            -- The group's own limit, as an older profile saved it.
+            local own = Saved().gf_party
+            own.nameFormat, own.nameShortenEnabled, own.nameMaxChars, own.nameClipSide, own.nameNoEllipsis = mode, true, 9, "RIGHT", false
+            own.fontStyle = { nameFormat = true }
+            M.SyncExternalHistoryState()
+            editor:RefreshSelection()
+        else
+            widget._msuf2CommandAction.set(mode)
+        end
+        mw:RunTimers()
+        local copy = { nameFormat = "CUT", shortenNames = true, shortenNameMaxChars = 12, shortenNameClipSide = "LEFT", shortenNameShowDots = false }
+        assert(M.UnitEditorOverrides.CrossCopy("gf_party", "player", { font = true }, copy, {}) > 0)
+        assert(Text(copy) == expected and copy.shortenNames == (mode == "ABBREV_CUT"), "a copy of " .. mode .. " saved " .. Text(copy))
+        local holder = assert(editor.currentRows.widgets[row.key])
+        ShowMore(holder)
+        World.FireScript(holder.styleApplyAll, "OnClick", "LeftButton")
+        mw:RunTimers()
+        now, g = Saved()
+        assert(Text(g) == expected and now.shortenNames == (mode == "ABBREV_CUT"), "Set in All frames of " .. mode .. " saved " .. Text(g))
+        assert(not UF.FontKeyOwned(now.gf_party, "nameFormat"), "Party kept its own format")
+        if mode == "FULL" then
+            Rows.Show(mw, "all frames", Format)._msuf2CommandAction.set("CUT")
+            mw:RunTimers()
+            assert(Text(g) == "CUT 12 LEFT false", "All frames cut names again as " .. Text(g))
+            assert(M.Undo())
+            mw:RunTimers()
+        end
+        assert(M.Undo())
+        mw:RunTimers()
+        now, g = Saved()
+        assert(Text(g) == "CUT 12 LEFT false" and now.shortenNames and now.gf_party.nameFormat == mode
+            and UF.FontKeyOwned(now.gf_party, "nameFormat"), "Undo of " .. mode .. " left " .. Text(g))
+        party = now.gf_party
+        party.fontStyle, party.nameFormat, party.nameShortenEnabled = ownStyle, ownFormat, ownShorten
+        party.nameMaxChars, party.nameClipSide, party.nameNoEllipsis = ownChars, ownSide, ownDots
+        M.SyncExternalHistoryState()
+    end
+    now.shortenNames, g.nameFormat, g.shortenNameMaxChars, g.shortenNameClipSide, g.shortenNameShowDots = shorten, format, chars, side, dots
+    M.SyncExternalHistoryState()
+end
 -- Mythic Raid's name color mode is its own: a copy and Set in All frames take it, also while Raid holds another one.
 if client == "Mainline" then
     local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
