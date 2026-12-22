@@ -30,7 +30,7 @@ local function Restore(dst, src)
         else dst[key] = value end
     end
 end
-local owners = { "general", "player", "target", "focus", "targettarget", "focustarget", "pet", "pettarget", "boss" }
+local owners = { "general", "player", "target", "focus", "targettarget", "focustarget", "pet", "pettarget", "boss", "arena" }
 local paths = { "portrait.border_color", "portrait.background_color", "portrait.reset" }
 local prefixes = { "portraitBorderColor", "portraitBgColor" }
 local defaults = { { 1, 1, 1 }, { 0.05, 0.05, 0.05 } }
@@ -249,8 +249,6 @@ local function Replay(original, narrow, saved)
                     end
                 end
             end
-            db.arena = db.arena or {}
-            db.arena.portraitContractSentinel = { false, 0, "arena stays separate" }
             if state == "sparse" then db.pettarget = nil end
             if state == "explicit-defaults" then
                 db.general.portraitBorderColorA, db.general.portraitBgColorA = 1, 0.85

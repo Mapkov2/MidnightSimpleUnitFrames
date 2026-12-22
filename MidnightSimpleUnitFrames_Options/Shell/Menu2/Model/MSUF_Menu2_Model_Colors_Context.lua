@@ -755,12 +755,11 @@ local function RegisterBarContextFactories()
     end)
 end
 -- Colors the Colors page stores on the General row and on every unit row at once.
-local ALL_UNIT_COLOR_ROWS = { "general", "player", "target", "focus", "targettarget", "focustarget", "pet", "pettarget", "boss", "arena" }
 local function AllRowsColorTarget(id, label, key, dr, dg, db, setRGB, apply)
     return ContextTarget(id, label,
         function() return GeneralRGB(key, dr, dg, db) end,
         setRGB,
-        ContextDBRowsState(ALL_UNIT_COLOR_ROWS, { key .. "R", key .. "G", key .. "B" }, apply))
+        ContextDBRowsState(M.ControlSchema.ALL_UNIT_COLOR_ROWS, { key .. "R", key .. "G", key .. "B" }, apply))
 end
 local function RegisterUnitContextFactories()
     ContextFactory("unit.class.current", ContextClassColor)

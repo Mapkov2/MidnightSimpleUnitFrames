@@ -518,9 +518,7 @@ end
 -- Writes one color prefix to the general baseline and to every unit frame copy.
 local function SetGeneralAndUnitRGB(prefix, r, g, b)
     local db = DB()
-    db.general = db.general or {}
-    db.general[prefix .. "R"], db.general[prefix .. "G"], db.general[prefix .. "B"] = r, g, b
-    for _, key in ipairs({ "player", "target", "focus", "targettarget", "focustarget", "pet", "pettarget", "boss" }) do
+    for _, key in ipairs(Schema.ALL_UNIT_COLOR_ROWS) do
         db[key] = db[key] or {}
         db[key][prefix .. "R"], db[key][prefix .. "G"], db[key][prefix .. "B"] = r, g, b
     end

@@ -1,9 +1,10 @@
 -- A colour pick keeps the opacity the user chose. Frame outline: the editor's outline colour in the shared, unit and group
 -- scopes (an inherited opacity stays inherited, an owned one stays its own), the Colors page row (its picker's Opacity slider
 -- writes), the core colour API. Portrait border and background: the picker's opacity is stored where the portraits read it.
+-- Texture layers: a page color or gradient end reaches every unit frame, Arena included, and Cancel gives each its own back.
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
-local mw = MenuWorld.Open(root, flavor)
+local mw = MenuWorld.Open(root, flavor, { beforeCore = function(world) world.env.TotemFrame = false end })
 local M, env, core = mw.M, mw.env, mw.core
 assert(M.Open("home"))
 mw:RunTimers()
@@ -86,4 +87,43 @@ for _, portrait in ipairs(M.AdvancedColorsParts.PORTRAIT_COLORS) do
     portrait.set(.3, .3, .3, .4)
     assert(general[prefix .. "A"] == .4 and select(4, portrait.get()) == .4, flavor .. ": " .. prefix .. " dropped the picker's opacity")
 end
-print("menu_color_opacity_smoke: PASS (" .. flavor .. ": outline shared/unit/group/page/api, portrait opacity)")
+local UNITS = { "player", "target", "focus", "targettarget", "focustarget", "pet", "pettarget", "boss", "arena" }
+for _, slot in ipairs(M.AdvancedColorsParts.TEXTURE_LAYER_SLOTS) do
+    for i, texture in ipairs(M.AdvancedColorsParts.TextureLayerColorRows(slot)) do
+        local key, label = texture[2], flavor .. ": " .. texture[2]
+        for n, unit in ipairs(UNITS) do db[unit][key .. "R"], db[unit][key .. "G"], db[unit][key .. "B"] = n / 20, .7, .6 end
+        local target = M.ResolveContextColorReferences(slot[1] .. (i == 1 and ".color" or ".gradient"))[1]
+        local saved = target.captureState()
+        texture.set(.1, .2, .3)
+        local declared = {}
+        for _, path in ipairs(M.ColorsPage.Meta(texture.path).setting.recordPaths) do declared[path] = true end
+        for _, unit in ipairs(UNITS) do
+            local conf = db[unit]
+            assert(conf[key .. "R"] == .1 and conf[key .. "G"] == .2 and conf[key .. "B"] == .3, label .. " did not reach " .. unit)
+            assert(declared[unit .. "." .. key .. "R"], label .. " does not declare its " .. unit .. " copy")
+        end
+        target.setRGB(.4, .5, .6)
+        assert(db.arena[key .. "R"] == .4 and db.general[key .. "R"] == .4, label .. ": the picker missed Arena")
+        target.restoreState(saved)
+        for n, unit in ipairs(UNITS) do
+            assert(db[unit][key .. "R"] == n / 20 and db[unit][key .. "B"] == .6, label .. ": Cancel changed " .. unit)
+        end
+    end
+end
+assert(M.SelectPage("opt_colors"))
+mw:RunTimers()
+M.cache.opt_colors.sections.colors_texture_layer._msuf2CollapsibleEntry.SetOpenImmediate(true)
+mw:RunTimers()
+local swatch = M.RuntimeControlCatalog.Get(M.ControlMeta("opt_colors", "advanced", "texture_layer.color").controlId).widget
+local before = db.arena.texLayerColorR
+M.SyncExternalHistoryState()
+swatch._msuf2OnColorChanged(.21, .31, .41)
+mw:RunTimers()
+assert(env.MSUF_DB.arena.texLayerColorR == .21, flavor .. ": the page swatch missed Arena")
+assert(M.Undo())
+mw:RunTimers()
+assert(env.MSUF_DB.arena.texLayerColorR == before and env.MSUF_DB.boss.texLayerColorR ~= .21, flavor .. ": Undo kept the texture color")
+assert(M.Redo())
+mw:RunTimers()
+assert(env.MSUF_DB.arena.texLayerColorR == .21, flavor .. ": Redo missed Arena")
+print("menu_color_opacity_smoke: PASS (" .. flavor .. ": outline shared/unit/group/page/api, portrait opacity, texture layers)")

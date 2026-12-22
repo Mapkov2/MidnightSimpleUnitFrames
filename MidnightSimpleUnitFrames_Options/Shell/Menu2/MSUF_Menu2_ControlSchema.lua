@@ -262,9 +262,10 @@ local function ColorTargets(prefixes, channels, targets)
     end
     return targets
 end
-local PORTRAIT_RESET_TARGETS = Schema.Fields({ "general", "player", "target", "focus", "targettarget",
-    "focustarget", "pet", "pettarget", "boss" }, { "portraitBorderColorR", "portraitBorderColorG", "portraitBorderColorB",
-    "portraitBgColorR", "portraitBgColorG", "portraitBgColorB" }).recordPaths
+-- The rows the Colors page writes a portrait or texture layer color to: General and every unit frame at once.
+Schema.ALL_UNIT_COLOR_ROWS = { "general", "player", "target", "focus", "targettarget", "focustarget", "pet", "pettarget", "boss", "arena" }
+local PORTRAIT_RESET_TARGETS = Schema.Fields(Schema.ALL_UNIT_COLOR_ROWS, { "portraitBorderColorR", "portraitBorderColorG",
+    "portraitBorderColorB", "portraitBgColorR", "portraitBgColorG", "portraitBgColorB" }).recordPaths
 PORTRAIT_RESET_TARGETS[#PORTRAIT_RESET_TARGETS + 1] = "general.portraitBorderColorA"
 PORTRAIT_RESET_TARGETS[#PORTRAIT_RESET_TARGETS + 1] = "general.portraitBgColorA"
 local ACTION_TARGETS = {

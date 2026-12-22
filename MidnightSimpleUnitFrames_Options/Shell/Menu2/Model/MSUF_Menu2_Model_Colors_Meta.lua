@@ -272,7 +272,7 @@ local function ColorStorageSetting(path)
     if mirroredPrefix then
         local fields = {}
         for channel in ("RGB"):gmatch(".") do fields[#fields + 1] = mirroredPrefix .. channel end
-        return schema.Fields({ "general", "player", "target", "focus", "targettarget", "focustarget", "pet", "pettarget", "boss" }, fields)
+        return schema.Fields(schema.ALL_UNIT_COLOR_ROWS, fields)
     end
     if path == "gameplay.combat_enter_color" or path == "gameplay.combat_state_color_sync" then
         return schema.Fields({ "gameplay" }, path == "gameplay.combat_enter_color"
