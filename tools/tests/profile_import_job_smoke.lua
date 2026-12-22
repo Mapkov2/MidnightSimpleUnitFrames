@@ -11,6 +11,14 @@ end
 local function Fixture(id)
     return C.ReadImportFixture(root, "tools/fixtures/profiles/imports/" .. id .. ".txt")
 end
+-- How many chat lines after the first `from` ones give the reason.
+local function Said(world, from, reason)
+    local count = 0
+    for i = from + 1, #world.prints do
+        if world.prints[i]:find("Import failed: " .. reason, 1, true) then count = count + 1 end
+    end
+    return count
+end
 local sync, async = World(), World()
 local begin = async.core.HostAPI.Profiles_BeginImport
 assert(begin == async.env.MSUF_HostAPI.Profiles_BeginImport)
@@ -184,15 +192,26 @@ do
     local before = H.Literal(deep.env.MSUF_GlobalDB)
     for name, import in pairs({
         job = Job,
+        -- With the Blizzard layout included, the job stages the profile before its last step.
+        layout = function(text)
+            public.MSUF_Profiles_SetImportBlizzardEditMode(true)
+            local ok, why = Job(text)
+            public.MSUF_Profiles_SetImportBlizzardEditMode(false)
+            return ok, why
+        end,
         sync = public.MSUF_ImportFromString,
         new = function(text) return public.MSUF_ImportIntoNewProfile("Deep", text) end,
         external = function(text) return public.MSUF_ImportExternal(text, active) end,
         stored = function(text) return public.MSUF_ImportExternal(text, "Deep") end,
     }) do
+        local lines = #deep.prints
         local ok, why = import(Text(31))
         assert(ok == false and why == "Restore point exceeds the storage limit.",
             name .. ": accepted settings no restore point can hold")
         assert(H.Literal(deep.env.MSUF_GlobalDB) == before, name .. ": a refused import changed stored data")
+        -- An addon that imports for the player gets the reason and tells it itself.
+        assert(Said(deep, lines, why) == ((name == "external" or name == "stored") and 0 or 1),
+            name .. ": the chat does not say once why the import was refused")
     end
     assert(deep.env.MSUF_ActiveProfile == active and workbench.Restore(point), "a refused import blocked the restore point")
     assert(Job(Text(30)) and deep.env.MSUF_DB.player.width == 399, "the deepest storable import was refused")
@@ -223,8 +242,10 @@ do
     local import = world.core.PublicGlobals.MSUF_ImportFromString
     local width, saved = db.player.width, H.Literal(world.env.MSUF_GlobalDB)
     captures = 0
+    local lines = #world.prints
     local ok, problem = import(text)
     assert(ok == false and problem == "Restore point exceeds the storage limit.", "import ignored provider bytes")
+    assert(Said(world, lines, problem) == 1, "the chat does not say why the current profile refused the import")
     assert(captures == 1 and world.env.MSUF_DB == db and db.player.width == width and H.Literal(world.env.MSUF_GlobalDB) == saved,
         "rejected import recaptured the provider or changed the profile")
     assert(workbench.Snapshot(), "rejected import blocked the next snapshot")
@@ -287,9 +308,11 @@ workbench.Checkpoint = function()
     return false, "checkpoint refused"
 end
 local refusal
+local lines = #async.prints
 done, ok, refusal = pending:Step()
 workbench.Checkpoint = checkpoint
 assert(done and ok == false and refusal == "checkpoint refused")
+assert(Said(async, lines, refusal) == 1, "the chat does not say that the restore point before the import was refused")
 assert(async.env.MSUF_DB == currentDB and not async.env.MSUF_GlobalDB.profiles["Refused checkpoint"],
     "failed checkpoint left the factory profile active or persisted")
 
