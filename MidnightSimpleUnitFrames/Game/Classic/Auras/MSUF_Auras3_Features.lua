@@ -649,7 +649,7 @@ end
 local function ApplySpellIconStyle(lane, style, iconZoom)
     local icon = lane.visual == "icon"
     lane.alpha = Number(style.alpha, 1, 0, 1)
-    lane.showTooltip = style.showTooltip ~= false
+    lane.showTooltip = lane.visual ~= "none" and style.showTooltip ~= false
     lane.showCooldownText = icon and style.showCooldownText ~= false
     lane.showCooldownSwipe = icon and style.showCooldownSwipe ~= false
     lane.showCooldown = lane.showCooldownText or lane.showCooldownSwipe
@@ -725,6 +725,9 @@ local function AddIndicatorLane(lanes, order, unit, item, index, prefix, style, 
     -- Sort By, so it sorts Player first and never renders inline from a scan.
     lane.showWhenMissing = item.mode == "missing"
     Visuals.EnrichCustomLane(lane, entry, nil)
+    if style and not item.placed and lane.frameEffect then
+        lane.visual, lane.iconStyle = "none", nil
+    end
     if style then ApplySpellIconStyle(lane, style, iconZoom) end
     if style and lane.visual == "bar" then ApplySpellIndicatorBar(lane, item.placed) end
     lanes[kind] = lane

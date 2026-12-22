@@ -1,8 +1,17 @@
 -- Exercise configured scene slots with the real native-animation glow renderer.
 local root, flavor = assert(arg[1]):gsub("/$", ""), arg[2] or "Mainline"
 local Harness = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))()
+local aura = { isHelpful = true, auraInstanceID = 9123, spellId = 987654, icon = 134400, applications = 1, duration = 0, name = "Test" }
 local h = Harness.New(root, flavor, { beforeBoot = function(world)
     world.env.MAX_BOSS_FRAMES = 5
+    if flavor == "Vanilla" or flavor == "TBC" or flavor == "Mists" then
+        local api = world.env.C_UnitAuras
+        api.GetAuraSlots = function(unit, filter)
+            if unit == "party1" and filter:find("HELPFUL", 1, true) then return nil, 1 end
+        end
+        api.GetAuraDataBySlot = function() return aura end
+        api.GetAuraDataByAuraInstanceID = function() return aura end
+    end
     -- Native FlipBook geometry is absent from the shared widget emulator.
     local methods = world.widgets.Methods
     methods.SetFlipBookFrameWidth = function(self, width) self.flipBookFrameWidth = width end
@@ -60,3 +69,26 @@ GF.PreviewSpellIndicators(frame, "party", frame.MSUFSpec)
 scene:Deactivate()
 assert(not Playing(), "closing preview kept native animation alive")
 print("group_preview_configured_glow_smoke " .. flavor .. ": configured halo/ants reuse and idle cleanup passed")
+
+if classic then
+    h:SetRoster({ "player", "party1" })
+    local entry = { includeSpellIDs = { [aura.spellId] = true }, frame = { type = "border" } }
+    local member = h.env.CreateFrame("Frame", nil, host)
+    member.MSUFUnitKey, member._msufIsGroupFrame, member._msufGFKind = "party1", true, "party"
+    member.hpBar = h.env.CreateFrame("StatusBar", nil, member)
+    member.MSUFSpec = { scope = "group", spellIndicators = { enabled = true, style = { showStacks = true }, items = { entry } } }
+    local function Display(kind)
+        entry.placed = kind and { type = kind, size = 14 } or nil
+        A3.BumpRuntimeConfig()
+        h.UF.ApplyElementToFrame(member, "Auras")
+        local lane = assert(member._msufA3State.lanes.spellIndicator1)
+        return assert(lane[1]), lane.config
+    end
+    for _, kind in ipairs({ false, "icon", false }) do
+        local button, cfg = Display(kind)
+        assert(button._msufA3ClassicFrameEffectRoot:IsShown())
+        assert(button.Icon:IsShown() == (kind == "icon"), "frame-only spell drew an icon")
+        assert(cfg.showTooltip == (kind == "icon"), "invisible indicator captured mouseover")
+    end
+    print("PASS Classic frame-only spell")
+end
