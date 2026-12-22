@@ -472,6 +472,35 @@ if first and first.entry.on ~= nil then
         assert(select(2, card("player", "Defensive Buffs")).lines[1].entry.on == expected, "the card shows the old switch state")
     end
 end
+do
+    local A3 = mw.core.MSUF_Auras3
+    local function Defensives(id)
+        _, defensives = card("player", "Defensive Buffs")
+        if id then
+            defensives.input:SetText(tostring(id))
+            defensives.add:Click("LeftButton")
+            mw:RunTimers()
+        end
+        A3.BumpRuntimeConfig()
+        local lane = assert(A3.ResolveUnitFrameConfig("player").lanes.custom4)
+        return lane.includeSpellIDs or lane.candidateFilters.includeSpellIDs, Model.CustomContainerSpellCount("player", 4)
+    end
+    Model.CustomContainer("player", 4, true).enabled = true
+    -- A Paladin's spell is no preset of the Warrior that plays here: it gets a row, once.
+    local other = tonumber(A3.PlayerDefensiveData.PALADIN[1][1])
+    assert(not Defensives()[other])
+    local tracked, rows = Defensives(other)
+    assert(tracked[other] and rows == 1, "another class's defensive was typed but is not tracked")
+    tracked, rows = Defensives(other)
+    assert(tracked[other] and rows == 1 and defensives.says("Already in this list."))
+    if first and first.entry.on ~= nil then
+        Model.SetPlayerDefensiveSpellEnabled("player", first.entry.id, false)
+        assert(not Defensives()[first.entry.id])
+        tracked, rows = Defensives(first.entry.id)
+        assert(tracked[first.entry.id] and rows == 1, "typing an own preset must switch it on without a row")
+    end
+    Model.RemoveCustomContainerSpell("player", 4, other)
+end
 -- The group's Auras part lists both blacklists inline, a card each, stacked: the cards of the two lanes' own parts. An entry added
 -- on one shows on the other, and a card's button opens the full editor at its list (its first card names it), from Auras and
 -- back to it.

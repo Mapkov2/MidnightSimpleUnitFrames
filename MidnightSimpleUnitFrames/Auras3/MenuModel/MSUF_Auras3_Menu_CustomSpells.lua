@@ -555,16 +555,21 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
         return lookup
     end
 
-    function Model.IsPlayerDefensiveSpell(value)
-        local spellID = SpellIDFromInput(value)
-        return spellID and PlayerDefensiveLookup()[spellID] == true or false
-    end
-
     local function PlayerClassToken()
         if type(UnitClass) == "function" then
             local _, class = UnitClass("player")
             if type(class) == "string" and class ~= "" then return class end
         end
+    end
+
+    --- Only the own class's presets are tracked: another class's spell needs a row of its own.
+    function Model.IsPlayerDefensiveSpell(value)
+        local spellID, class = SpellIDFromInput(value), PlayerClassToken()
+        local spells = class and A3.PlayerDefensiveData and A3.PlayerDefensiveData[class] or {}
+        for i = 1, #spells do
+            if tonumber(spells[i][1]) == spellID then return true end
+        end
+        return false
     end
 
     local function DefensiveEntry(spellID, fallback, class)
