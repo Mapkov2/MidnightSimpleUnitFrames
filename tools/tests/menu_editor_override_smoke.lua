@@ -713,6 +713,48 @@ if #(M.GroupSpecs.SCOPE_VALUES or {}) > 1 then
     assert(db.gf_raid.healthGlossEnabled == false and db.gf_raid.barStyle == nil and db.gf_raid.width == 92,
         "Undo did not revert Sync look to all groups")
 end
+-- Mythic Raid's name color mode is its own: a copy and Set in All frames take it, also while Raid holds another one.
+if client == "Mainline" then
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local function NameColor(row) return row.fontField == "nameColorMode" end
+    local function Mode(scope, value)
+        local widget, row, editor = Rows.Show(mw, scope, NameColor)
+        widget._msuf2CommandAction.set(value)
+        mw:RunTimers()
+        assert(mw.env.MSUF_DB["gf_" .. scope].nameColorMode == value, scope .. " did not save its name color mode")
+        return editor, row
+    end
+    local g = mw.env.MSUF_DB.general
+    local savedMode, savedClass = g.nameColorMode, g.nameClassColor
+    g.nameColorMode, g.nameClassColor = "CLASS", true
+    M.SyncExternalHistoryState()
+    for _, case in ipairs({ { "DEFAULT", "CUSTOM" }, { "CUSTOM", "DEFAULT" }, { "CUSTOM", "CUSTOM" } }) do
+        local raidMode, mode = case[1], case[2]
+        Mode("raid", raidMode)
+        local editor, row = Mode("mythicraid", mode)
+        local copy = {}
+        assert(M.UnitEditorOverrides.CrossCopy("gf_mythicraid", "player", { font = true }, copy, {}) > 0)
+        assert(copy.nameColorMode == mode and copy.nameClassColor == false, "the copy took " .. tostring(copy.nameColorMode) .. " for " .. mode)
+        copy = {}
+        assert(M.UnitEditorOverrides.CrossCopy("gf_raid", "player", { font = true }, copy, {}) > 0 and copy.nameColorMode == raidMode)
+        local holder = assert(editor.currentRows.widgets[row.key])
+        ShowMore(holder)
+        World.FireScript(holder.styleApplyAll, "OnClick", "LeftButton")
+        mw:RunTimers()
+        local now = mw.env.MSUF_DB
+        assert(now.general.nameColorMode == mode and now.general.nameClassColor == false,
+            "Set in All frames saved " .. tostring(now.general.nameColorMode) .. " for Mythic Raid's " .. mode)
+        assert(now.gf_raid.nameColorMode == raidMode and UF.FontKeyOwned(now.gf_raid, "nameColorMode")
+            and not UF.FontKeyOwned(now.gf_mythicraid, "nameColorMode"), "Set in All frames released the wrong group")
+        assert(M.Undo())
+        mw:RunTimers()
+        now = mw.env.MSUF_DB
+        assert(now.general.nameColorMode == "CLASS" and UF.FontKeyOwned(now.gf_mythicraid, "nameColorMode"), "Undo lost Mythic Raid's own mode")
+    end
+    g = mw.env.MSUF_DB.general
+    g.nameColorMode, g.nameClassColor = savedMode, savedClass
+    M.SyncExternalHistoryState()
+end
 -- Apply runs after the ordinary selection refresh. The very first settings
 -- paint must give the name, the scene and the next animation tick the same font.
 do

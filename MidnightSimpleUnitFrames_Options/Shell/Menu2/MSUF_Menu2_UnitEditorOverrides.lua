@@ -371,6 +371,11 @@ local function ResetFontField(scope, dest, field)
     end
 end
 
+-- Outside its own editor scope the font model answers for Raid when asked about Mythic Raid.
+local function NameColorMode(scope)
+    return M.UnitEditorRows.ScopedInvoker("editorFontScope", scope)(M.GlobalPage.FontTextColorModeGetFor, scope, "name")
+end
+
 local function TransferFont(destScope, sourceScope, source, field, into)
     local dest = into or ScopeConf(destScope)
     -- These read the source's raw keys as a whole value; a source that inherits them gives an inheriting destination.
@@ -382,7 +387,7 @@ local function TransferFont(destScope, sourceScope, source, field, into)
     elseif NAME_FORMAT_FIELDS[field] then
         WriteNameFormatBundle(destScope, dest, ReadNameFormatBundle(sourceScope, source))
     elseif field == "nameColorMode" or field == "nameClassColor" then
-        local mode = M.GlobalPage.FontTextColorModeGetFor(sourceScope, "name")
+        local mode = NameColorMode(sourceScope)
         dest.nameColorMode = mode
         M.GlobalPage.SetFontKeyOwner(dest, "nameColorMode", true)
         if not IsGroupScope(destScope) then
@@ -562,7 +567,7 @@ local function PromoteToDefault(sourceScope, kind, field)
             g.shortenNameClipSide = clipSide
             g.shortenNameShowDots = not noEllipsis
         elseif field == "nameColorMode" or field == "nameClassColor" then
-            local mode = GP.FontTextColorModeGetFor(sourceScope, "name")
+            local mode = NameColorMode(sourceScope)
             g.nameColorMode = mode
             g.nameClassColor = mode == "CLASS"
             if mode == "CUSTOM" then
