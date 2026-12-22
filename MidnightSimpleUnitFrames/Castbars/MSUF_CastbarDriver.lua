@@ -630,6 +630,12 @@ local function ClearStartRetry(frame)
     CancelDelayed(frame._msufStartRetryCB)
 end
 
+--- For a bar that goes off for good: a check still open would show the unit's next cast on it.
+function Driver.DropPendingChecks(frame)
+    ClearStopExpectation(frame)
+    ClearStartRetry(frame)
+end
+
 local function StopDriverFrame(frame, reason, deferPublish)
     if not frame then return end
 

@@ -6,6 +6,7 @@ local clients = arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanilla", "TB
 local function Run(flavor)
     local world = World.New(root, { flavor = flavor })
     local ns, env = world.core, world.env
+    env.TotemFrame = env.CreateFrame("Frame", "TotemFrame", env.UIParent)
     ns.Require("MSUF_EnsureDB", "idle castbar lifecycle")(true)
     local general = env.MSUF_DB.general
     for _, key in ipairs({ "kickReadyShowTarget", "kickReadyShowFocus", "kickReadyShowBoss", "kickReadyShowArena",
@@ -78,7 +79,43 @@ local function Run(flavor)
         assert(boss.interrupted and boss:IsShown(), "fixture did not enter interrupt feedback")
         cb.Pools.Stop(boss)
         ExpectStopped()
+        world.casting.boss1 = nil
         runtime.CB_ResetStateOnStop = reset
+    end
+
+    -- A bar that goes off for good must not come back for the unit's next cast through a stop
+    -- re-check or start retry that was still open.
+    for _, case in ipairs({ "boss off stop", "boss off start", "boss end stop", "boss end start", "arena off stop", "arena off start" }) do
+        local kind, how, open = case:match("(%a+) (%a+) (%a+)")
+        local pool, unit, bar = cb.Pools.kinds[kind], kind .. "1", cb.Frames.Get(kind, 1)
+        if bar then
+            world.exists[unit] = true
+            if open == "stop" then
+                world:StartChannel(unit, "Drain", 3, 51, { spellID = 15407 })
+                world:Fire(bar, "UNIT_SPELLCAST_CHANNEL_START", unit, "a", 15407, 51)
+                assert(bar:IsShown(), case .. ": the channel did not show")
+                world:Advance(0.5)
+                world.channeling[unit] = nil
+                world:Fire(bar, "UNIT_SPELLCAST_CHANNEL_STOP", unit, "a", 15407, nil, 51)
+                world:Advance(0.18)
+                assert(bar._msufStopTimer2 and bar._msufStopTimer3, case .. ": no stop re-check is open")
+            else
+                world:Fire(bar, "UNIT_SPELLCAST_START", unit, "b", 133, 52)
+                assert(bar._msufStartRetryPending, case .. ": no start retry is open")
+            end
+            if how == "off" then
+                cb.Backend.Set(kind, "HIDE", env.MSUF_DB.general)
+                ns.Require("MSUF_Castbars_OnSettingsChanged", "idle castbar lifecycle")()
+            else
+                pool.HandleLifecycle("ENCOUNTER_END")
+            end
+            world:StartCast(unit, "Bolt", 3, 52, { spellID = 133 })
+            world:Advance(1.5)
+            assert(not bar:IsShown() and not bar.MSUF_castActive, case .. ": the stopped bar came back for the next cast")
+            world.casting[unit] = nil
+            cb.Backend.Set(kind, "MSUF", env.MSUF_DB.general)
+            ns.Require("MSUF_Castbars_OnSettingsChanged", "idle castbar lifecycle")()
+        end
     end
     assert(#world.errors == 0, table.concat(world.errors, "\n"))
     print("PASS castbar idle lifecycle: " .. flavor)

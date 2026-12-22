@@ -806,6 +806,7 @@ local function DefinePoolLifecycle(desc, pool, EnsureCastbars, RefreshFromUnit, 
             -- rejects this older generation when it runs.
             CancelLifecycle()
             for index = 1, #castbars do
+                Driver.DropPendingChecks(castbars[index])
                 StopCastbar(castbars[index])
             end
             return
@@ -950,6 +951,7 @@ local function DefinePoolSettings(desc, Enabled, EnsureCastbars, SyncLifecycle)
                         ShowState(frame)
                     end
                 else
+                    Driver.DropPendingChecks(frame)
                     StopCastbar(frame)
                 end
             end
