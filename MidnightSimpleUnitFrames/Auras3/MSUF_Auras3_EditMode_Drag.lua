@@ -615,19 +615,11 @@ BeginAuraGroupDrag = function(self, fromMotion)
     self._dragRuntimePending = nil
     self._lastDragElapsed = 0
 
-    local l, r, t, b = self:GetLeft(), self:GetRight(), self:GetTop(), self:GetBottom()
-    if not (l and r and t and b) then
-        local centerX, centerY = self:GetCenter()
-        local w = self:GetWidth() or 0
-        local h = self:GetHeight() or 0
-        centerX, centerY = centerX or 0, centerY or 0
-        l, r = centerX - w * 0.5, centerX + w * 0.5
-        b, t = centerY - h * 0.5, centerY + h * 0.5
-    end
-    self._snapStartCX = (l + r) * 0.5
-    self._snapStartCY = (t + b) * 0.5
-    self._snapHW = (r - l) * 0.5
-    self._snapHH = (t - b) * 0.5
+    -- Snap lines are in UIParent units, the group carries the unit frame's scale.
+    local l, centerX, r, b, centerY, t = MSUF.Geometry.Edges(self)
+    self._snapStartCX, self._snapStartCY = centerX or 0, centerY or 0
+    self._snapHW = (l and r - l or (self:GetWidth() or 0) * self._dragFrameScale) * 0.5
+    self._snapHH = (l and t - b or (self:GetHeight() or 0) * self._dragFrameScale) * 0.5
 
     if EM2 and EM2.Snap then EM2.Snap.BeginGaps({ mover = self, bar = self, key = auraKey }) end
     if self.SetOnUpdateMode then self:SetOnUpdateMode(ONUPDATE_MODE_RUN_WHEN_VISIBLE) end

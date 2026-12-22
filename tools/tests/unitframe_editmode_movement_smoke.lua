@@ -2221,6 +2221,30 @@ do
     Check(Gaps() == "", "distance: a frame that moves along counts as neighbour: " .. Gaps())
     Release(playerMover)
     EM2.Movers.ClearGroup()
+    -- 6. An aura group dragged alone. It snaps where it is drawn at every frame scale.
+    local function PlaceLane(scale)
+        core.UF.frames.target:SetScale(scale)
+        tLay.buffGroupOffsetX, tLay.buffGroupOffsetY = 0, 24
+        auras.BumpRuntimeConfig()
+        auras.EditMode.RefreshUnit("target")
+        OnlyMovers()
+        tDebuff:Hide()
+    end
+    local function ToScreenCenter()
+        local _, x, _, _, y = EM2.Snap.GetFrameEdgesUI(tBuff)
+        return ui:GetWidth() / 2 - x, ui:GetHeight() / 2 - y
+    end
+    db.general.editModeSnapEnabled = true
+    for _, scale in ipairs({ 1, 1.25, .8 }) do
+        PlaceLane(scale)
+        local dx, dy = ToScreenCenter()
+        Hold(tBuff, "OnDragStart", dx - 5, dy + 5)
+        dx, dy = ToScreenCenter()
+        Check(math.abs(dx) <= scale and math.abs(dy) <= scale,
+            ("aura lane: 5 px from the screen centre it stays %.1f, %.1f px off at frame scale %s"):format(dx, dy, scale))
+        Release(tBuff)
+    end
+    db.general.editModeSnapEnabled = false
     EM2.State.Exit()
     Check(not EM2.State.IsActive() and EM2.Movers.GroupCount() == 0 and ticker:GetScript("OnUpdate") == nil,
         "a3 group: Edit Mode exit left group or ticker OnUpdate active")
