@@ -589,6 +589,10 @@ local function ApplyRouteValues(target, values, setter, changedKeys)
     if type(target) ~= "table" or type(values) ~= "table" then return false end
     local changed = false
     for key, value in pairs(values) do
+        if target == M and key == "colorsCPToken" and MSUF.Client.SupportsClassResource
+            and not MSUF.Client.SupportsClassResource(value) then
+            value = "COMBO_POINTS"
+        end
         if target[key] ~= value then
             if setter then setter(key, value) else target[key] = value end
             changed = true
@@ -618,7 +622,9 @@ local function ApplySearchRoute(pageKey, route)
         local changedKeys = {}
         changed = ApplyRouteValues(M, state, M.SetMenuStateValue, changedKeys) or changed
         for i = 1, #changedKeys do
-            if not RouteStateIsView(pageKey, changedKeys[i]) then rebuild = true end
+            local key = changedKeys[i]
+            local colorSelector = pageKey == "opt_colors" and (key == "colorsPowerToken" or key == "colorsCPToken")
+            if not colorSelector and not RouteStateIsView(pageKey, key) then rebuild = true end
         end
     end
     local accordion = route.accordion

@@ -186,4 +186,36 @@ assert(opened and anchored and exact and group.scope == "party" and group.inspec
 local gap = assert(group.inspectedSetting)
 assert(gap.savedKey == "gf_party.targetsSpacing" and group.unitEditorWidgets[gap.key]:IsVisible(), "target gap stayed hidden")
 assert(general.classPowerPreviewGuidesEnabled == false and general.classPowerPreviewAnimate == false, "navigation changed preview preferences")
+-- Switching between power and class resource color search hits reuses the cached Colors page wrapper
+-- without invalidating or rebuilding it, and clamps unsupported class resource tokens per client.
+if locale == "enUS" then
+    local function OpenColorHit(query)
+        Ready()
+        local hit = assert(api.SearchPages(query)[1], "no hit for " .. query)
+        assert(hit.key == "opt_colors", query .. " hit " .. tostring(hit.key))
+        local ok = api.OpenSearchTarget(hit.key, query, hit.label, nil, hit.route, hit.exactTarget)
+        Ready()
+        assert(ok and M.activeKey == "opt_colors", query .. " did not open opt_colors")
+    end
+    OpenColorHit("mana color")
+    local wrapper = assert(M.cache.opt_colors and M.cache.opt_colors.wrapper, "opt_colors has no wrapper")
+    local invalidations, origInvalidate = 0, M.InvalidatePage
+    M.InvalidatePage = function(key, ...)
+        if key == "opt_colors" then invalidations = invalidations + 1 end
+        return origInvalidate(key, ...)
+    end
+    for _, step in ipairs({ { "rage color", "RAGE" }, { "energy color", "ENERGY" }, { "mana color", "MANA" }, { "mana color", "MANA" } }) do
+        OpenColorHit(step[1])
+        assert(M.cache.opt_colors.wrapper == wrapper and invalidations == 0,
+            step[1] .. " rebuilt opt_colors (invalidations=" .. invalidations .. ")")
+        assert(M.colorsPowerToken == step[2], step[1] .. " left colorsPowerToken=" .. tostring(M.colorsPowerToken))
+    end
+    OpenColorHit("soul shards color")
+    local wantCP = mw.core.Client.SupportsClassResource and mw.core.Client.SupportsClassResource("SOUL_SHARDS")
+        and "SOUL_SHARDS" or "COMBO_POINTS"
+    assert(M.cache.opt_colors.wrapper == wrapper and invalidations == 0,
+        "soul shards color rebuilt opt_colors (invalidations=" .. invalidations .. ")")
+    assert(M.colorsCPToken == wantCP, "soul shards color set colorsCPToken=" .. tostring(M.colorsCPToken) .. ", expected " .. wantCP)
+    M.InvalidatePage = origInvalidate
+end
 print("search_open_gaps_smoke " .. flavor .. " " .. locale .. ": cold controls and navigation passed")
