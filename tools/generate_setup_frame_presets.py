@@ -44,7 +44,17 @@ def standalone_frames(db):
         bars[b"detachedPowerBarWidthMode"] = b"manual"
 
 
+def suite_textures(suite):
+    """The files behind the SharedMedia names only the Suite registers: Core alone draws a plain bar for the name."""
+    source = (suite / "MSUF_Suite/Core/InstallerYulu.lua").read_text(encoding="utf-8-sig")
+    rows = re.findall(r'\["([^"]+)"\] = MEDIA \.\. "([^"]+)"', source)
+    if not rows:
+        raise ValueError("Check the Suite's SharedMedia list")
+    return {name.encode(): MEDIA + path.replace("\\\\", "\\").encode() for name, path in rows}
+
+
 def frames(suite, stem, output):
+    textures = suite_textures(suite)
     source = (suite / "MSUF_Suite_Presets" / (stem + "Factory.lua")).read_text(encoding="utf-8-sig")
     field = stem + ("UnitFramesCompact" if stem == "ModernDark" else "FramesCompact")
     body = source.split("Suite." + field + " =", 1)[1].split("\nSuite.", 1)[0]
@@ -60,6 +70,7 @@ def frames(suite, stem, output):
     for row in full[b"payload"].values():
         if isinstance(row, dict):
             for key, value in row.items():
+                value = textures.get(value, value) if isinstance(value, bytes) else value
                 if isinstance(value, bytes) and value.startswith(MEDIA):
                     relative = value[len(MEDIA):].decode("ascii").replace("\\", "/")
                     if not re.fullmatch(r"(?:\w+/)*\w+\.tga", relative):

@@ -117,6 +117,28 @@ link.SetupFramePresets = function() end
 env.ReloadUI = function() end
 local picker = Picker()
 assert(#picker.values == 12, "standalone setup has only " .. #picker.values .. " choices")
+-- Core alone knows its built-in names, its own SharedMedia names and files: every texture a preset names must be one of them.
+local ART = "Interface\\AddOns\\MidnightSimpleUnitFrames\\Media\\Presets\\"
+local drawn = {}
+local function CheckTexture(label, key)
+    if type(key) ~= "string" or key == "" then return end
+    local path = core.Media.ResolveStatusbarTextureKey(key)
+    assert(path ~= "Interface\\TargetingFrame\\UI-StatusBar" or key == "Blizzard", label .. " needs a texture Core does not have: " .. key)
+    if path:sub(1, #ART) == ART then
+        assert(io.open(root .. "/" .. path:sub(#"Interface\\AddOns\\" + 1):gsub("\\", "/"), "rb"), label .. " misses its file: " .. path):close()
+        drawn[label] = path:sub(#ART + 1)
+    end
+end
+local function CheckTextures(name, frames)
+    for scope, conf in pairs(frames) do
+        for key, value in pairs(type(conf) == "table" and conf or {}) do
+            local layer = type(key) == "string" and key:match("^(texLayer%d?)Texture$")
+            if layer then
+                if conf[layer .. "Enabled"] then CheckTexture(name .. " " .. scope .. "." .. key, core.TextureLayer.ResolveLayerTexture(conf, layer)) end
+            elseif type(key) == "string" and key:find("Texture$") and key:lower():find("bar") then CheckTexture(name .. " " .. scope .. "." .. key, value) end
+        end
+    end
+end
 local expected = { "Modern Raid UI", "MSUF Blizzard", "Modern Dark", "Wayfarer", "Nexus", "Centered UI",
     "Steam Deck", "Portrait Focused Glow", "Cinematic", "Yulu Style" }
 for index, name in ipairs(expected) do
@@ -128,6 +150,7 @@ for index, name in ipairs(expected) do
         assert(path:find("Interface\\AddOns\\MidnightSimpleUnitFrames\\Media\\Presets\\", 1, true), "missing Core artwork")
         assert(io.open(root .. "/" .. path:sub(#"Interface\\AddOns\\" + 1):gsub("\\", "/"), "rb")):close()
     end
+    CheckTextures(name, frames)
     assert(frames.player.width and frames.target.width and frames.gf_party.width and not frames.suite)
     if index == 1 or index == 2 then
         local player, bars = frames.player, frames.bars
@@ -139,6 +162,11 @@ for index, name in ipairs(expected) do
             assert(frames.general.castbarPlayerDetached and not frames.general.castbarPlayerAnchorToUtility)
         end
     end
+end
+for label, file in pairs({ ["player.texLayerTexture"] = "YuluFrame.tga", ["target.texLayerTexture"] = "YuluFrame.tga",
+    ["pet.texLayerTexture"] = "YuluCompanion.tga", ["targettarget.texLayerTexture"] = "YuluCompanion.tga",
+    ["gf_party.barTexture"] = "YuluParty.tga" }) do
+    assert(drawn["Yulu Style " .. label] == file, "Yulu Style " .. label .. " draws " .. tostring(drawn["Yulu Style " .. label]))
 end
 Choose(picker, "Nexus")
 Click()
