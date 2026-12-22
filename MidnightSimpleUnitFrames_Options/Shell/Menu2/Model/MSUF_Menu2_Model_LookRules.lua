@@ -16,7 +16,7 @@ local M = MSUF.MSUF2
 -- A display's switch and its per-field ownership stay together, even when the preset has no local value.
 local DISPLAY_RULES = [[
 keep ^barStyle%.unitDispel ^barStyle%.hlDispel ^barStyle%.dispel
-keep %f[%a]enableAbsorbBar$ %f[%a]healAbsorbEnabled$ %f[%a]healPredEnabled$ %f[%a]healPredAllHealers$ %f[%a]tempMaxHealthEnabled$
+keep %f[%a]enableAbsorbBar$ %f[%a]absorbTextMode$ %f[%a]healAbsorbEnabled$ %f[%a]healPredEnabled$ %f[%a]healPredAllHealers$ %f[%a]tempMaxHealthEnabled$
 keep %f[%a]overAbsorbOverlay$ %f[%a]fullHealthAbsorbStripe$ %f[%a]showSelfHealPrediction$
 keep %f[%a]aggroOutlineMode$ %f[%a]purgeOutlineMode$ %f[%a]bossTargetOutlineMode$ %f[%a]bossTargetHighlightEnabled$
 keep ^highlightEnabled$ ^aggroEnabled$ ^hlFocusEnabled$ ^healerManaEnabled$ ^showPetXPBar$ ^nameBarEnabled$

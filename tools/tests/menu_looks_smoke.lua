@@ -146,6 +146,8 @@ own.player.showPowerBar, own.player.opacityEnabled, own.bars.showPlayerPowerBar 
 local ownParty = own.gf_party
 ownParty.powerBarEnabled, ownParty.powerShowHealer, ownParty.opacityEnabled = false, false, false
 own.general.dispelOutlineMode, ownParty.dispelOutlineMode = 1, 0
+-- Absorbs switched off are one choice in two keys; the defaults pass of an import reads the mode and rewrites the switch.
+for _, conf in ipairs({ own.general, own.player, ownParty }) do conf.enableAbsorbBar, conf.absorbTextMode = false, 1 end
 ownParty.barStyle = ownParty.barStyle or {}
 ownParty.barStyle.dispelOutlineMode = true
 -- An outline of Party's own through the shared override flag, with no flag of its own.
@@ -192,6 +194,7 @@ local FIXED = {}
 for _, rootKey in ipairs({ "player", "target", "targettarget", "focus", "focustarget", "pet", "pettarget", "boss", "arena" }) do
     for _, key in ipairs({ "width", "height", "offsetX", "offsetY", "point", "relativePoint", "anchorFrameName", "anchorToUnitframe",
         "unitDispelOverlayEnabled", "unitDispelSymbolEnabled", "dispelOutlineMode", "barStyle.dispelOutlineMode",
+        "enableAbsorbBar", "absorbTextMode", "barStyle.absorbTextMode",
         "enabled", "spacing", "useBlizzardFrame", "portraitClickable", "powerBarDetached", "detachedPowerBarWidth", "detachedPowerBarOffsetX" }) do
         FIXED[#FIXED + 1] = rootKey .. "." .. key
     end
@@ -200,7 +203,7 @@ for _, rootKey in ipairs({ "gf_party", "gf_raid", "gf_mythicraid", "gf_priority"
     for _, key in ipairs({ "width", "height", "offsetX", "offsetY", "point", "relativePoint", "anchorMode", "enabled", "spacing", "growth",
         "groupGrowth", "sortMode", "sortByRole", "roleOrder", "unitsPerColumn", "maxColumns", "clickCastEnabled", "showPlayer", "showSolo",
         "dispelOverlayEnabled", "dispelSymbolEnabled", "dispelEnabled", "hlDispelEnabled", "debuffStripeEnabled",
-        "dispelOutlineMode", "barStyle.dispelOutlineMode",
+        "dispelOutlineMode", "barStyle.dispelOutlineMode", "enableAbsorbBar", "absorbTextMode", "barStyle.absorbTextMode",
         "auras.buff.filterToken", "auras.buff.blacklist", "auras.debuff.filterToken", "auras.debuff.blacklist", "auras.buff.x",
         "auras.buff.anchor", "auras.debuff.hideBlizzardHidden", "spellIndicators.specs", "spellIndicators.sortOrder",
         "buffCoverageBlessingPriorities", "buffCoverageBlessingTank1", "buffCoverageBlessingWARRIOR",
@@ -209,6 +212,7 @@ for _, rootKey in ipairs({ "gf_party", "gf_raid", "gf_mythicraid", "gf_priority"
     end
 end
 for _, key in ipairs({ "general.unitDispelOverlayEnabled", "general.unitDispelSymbolEnabled", "general.dispelOutlineMode",
+    "general.enableAbsorbBar", "general.absorbTextMode",
     "general.dispelBorderEnabled", "general.hlDispelBorderEnabled", "general.castbarPlayerBarWidth",
     "general.castbarPlayerOffsetX", "general.castbarTargetDetached",
     "general.enablePlayerCastbar", "general.bossCastbarOffsetY", "general.anchorToCooldown", "general.unitTooltipMode", "general.editModeSnapEnabled",
@@ -367,6 +371,19 @@ do
         for _, name in ipairs({ "player", "gf_party" }) do
             Check(target[name][key] == false and target[name].barStyle[key] == true, "look changed " .. name .. "." .. key)
         end
+    end
+end
+
+-- Switched-off absorbs stay off through a look and the import after it.
+do
+    Commit(own)
+    Check(Looks.Apply("default", "units"), "Default did not apply with absorbs off")
+    w:RunTimers()
+    for _, step in ipairs({ "a look", "the next import" }) do
+        local general = Profile().general
+        Check(general.enableAbsorbBar == false and general.absorbTextMode == 1, step .. " split or turned on the absorb switch: "
+            .. tostring(general.enableAbsorbBar) .. "/" .. tostring(general.absorbTextMode))
+        Commit(Profile())
     end
 end
 
