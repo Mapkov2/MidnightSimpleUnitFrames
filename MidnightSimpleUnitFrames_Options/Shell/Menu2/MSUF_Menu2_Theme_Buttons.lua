@@ -1045,12 +1045,16 @@ local function SetupCloseButtonLine(line, parent)
     line:SetSize(12, 2)
     line:SetPoint("CENTER", parent, "CENTER", 0, 0)
 end
--- A search field needs the cross without a window close button's fill or padding.
+-- Use the thin title-bar close glyph without the window button's background.
 function T.SearchClearButton(parent)
     local button = PixelLayoutLeaf(CreateFrame("Button", nil, parent))
     button:SetSize(20, 20)
     button:SetPoint("RIGHT", parent, "RIGHT", -1, 0)
-    local glyph = T.Font(button, "GameFontHighlight", "X", T.colors.text, "editorLabel")
+    local glyph = button:CreateTexture(nil, "OVERLAY")
+    glyph:SetTexture(T.media.captionControlIcons)
+    SmoothTexture(glyph)
+    glyph:SetTexCoord(0.75, 1, 0, 1)
+    glyph:SetSize(16, 16)
     glyph:SetPoint("CENTER", button, "CENTER", 0, 0)
     button:SetAlpha(0.8)
     button:SetScript("OnEnter", function(self) self:SetAlpha(1) end)

@@ -249,6 +249,7 @@ do
     local dash = CheckGlyph(minimize, "minimize", 0)
     local square = CheckGlyph(maximize, "maximize", 1)
     local cross = CheckGlyph(close, "close", 3)
+    CheckGlyph(theme.SearchClearButton(parent), "search clear", 3)
     close:GetScript("OnEnter")(close)
     local r, g, b, a = unpack(close._msuf2CaptionFill.colorTexture)
     assert(r == 0.769 and g == 0.169 and b == 0.11 and a == 0.9, "close hover did not use the Suite caption color")
