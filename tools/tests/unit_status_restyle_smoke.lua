@@ -1,0 +1,42 @@
+-- Unit frame status art follows its settings through the real config refresh and unit apply.
+local root, flavor = assert(arg[1]), arg[2] or "Mainline"
+local h = dofile(root .. "/tools/tests/group_header_world.lua").New(root, flavor)
+local UF, conf = h.UF, h.env.MSUF_DB.player
+
+local function Apply(changes)
+    for key, value in pairs(changes) do conf[key] = value end
+    UF.Config.Refresh()
+    assert(UF.Apply("player"), flavor .. ": the player frame did not apply")
+    h:RunTimers()
+    return UF.frames.player
+end
+
+-- The round badge sits centered behind the level number wherever the number goes.
+local function CheckBadge(frame, place)
+    local number = frame.levelText
+    assert(number:IsShown() and frame.levelBackdrop:IsShown(), flavor .. ": no badge " .. place)
+    for _, field in ipairs({ "levelBackdrop", "levelBackdropRing" }) do
+        local region = frame[field]
+        if region then
+            local point, relative, relativePoint, x, y = region:GetPoint(1)
+            assert(region:GetNumPoints() == 1 and point == "CENTER" and relative == number and relativePoint == "CENTER"
+                and x == 0 and y == 0, flavor .. ": " .. field .. " is off the level number " .. place)
+        end
+    end
+end
+-- Without the native atlas every client but Forever draws the disc and a ring of its own.
+h.env.C_Texture = { GetAtlasInfo = function() end }
+local frame = Apply({ showName = true, showLevelIndicator = true, levelIndicatorForeverBadge = true,
+    levelIndicatorAnchor = "NAMERIGHT" })
+CheckBadge(frame, "beside the name")
+local _, before = frame.levelText:GetPoint(1)
+frame._msufNameInlineClip, frame._msufNameCenterClipOverflow = h.env.CreateFrame("Frame"), true
+h.core.UFStatusRuntime.RefreshNameRelativeAnchors(frame)
+local _, after = frame.levelText:GetPoint(1)
+assert(after ~= before, flavor .. ": the number did not move to the long name's edge")
+CheckBadge(frame, "beside a long name")
+frame._msufNameInlineClip, frame._msufNameCenterClipOverflow = nil, nil
+CheckBadge(Apply({ levelIndicatorAnchor = "TOPLEFT", levelIndicatorOffsetX = 9, levelIndicatorLayer = 3 }), "in a corner on another layer")
+assert((frame.levelBackdropRing ~= nil) == (flavor ~= "Forever"), flavor .. ": wrong badge art")
+
+print("unit status restyle passed (" .. flavor .. ")")

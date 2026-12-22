@@ -263,6 +263,14 @@ AdoptRegion, AnchorRegion, ApplyRestingFlipbook, ApplyTextColor, ClampLayer, Ens
     AtlasAvailable
 )
 
+--- The number alone carries the configured anchor and offsets, so the badge follows it to every place.
+local function CenterOnLevelText(region, levelText)
+  if region._msufStatusTarget == levelText then return end
+  region:ClearAllPoints()
+  region:SetPoint("CENTER", levelText, "CENTER", 0, 0)
+  region._msufStatusTarget = levelText
+end
+
 -- Preserve the original phase order and secret gates; full rationale is in docs/uf-responsibility-notes.md.
 -- Keep late Client resolution and the original nil-client atlas fallback.
 function Runtime.ApplyForeverLevelBadge(frame, spec, cfg)
@@ -315,7 +323,7 @@ function Runtime.ApplyForeverLevelBadge(frame, spec, cfg)
     badge:SetAlpha(alpha)
     badge._msufStatusAlpha = alpha
   end
-  AnchorRegion(badge, frame, cfg)
+  CenterOnLevelText(badge, frame.levelText)
   local ring = frame.levelBackdropRing
   if useNativeAtlas then
     SetShown(ring, false)
@@ -343,7 +351,7 @@ function Runtime.ApplyForeverLevelBadge(frame, spec, cfg)
       ring:SetAlpha(alpha)
       ring._msufStatusAlpha = alpha
     end
-    AnchorRegion(ring, frame, cfg)
+    CenterOnLevelText(ring, frame.levelText)
   end
   return badge
 end

@@ -384,6 +384,17 @@
       ]
     },
     {
+      "test": "tools/tests/unit_status_restyle_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/group_layer_status_smoke.lua",
       "phase": "apply",
       "clients": [
