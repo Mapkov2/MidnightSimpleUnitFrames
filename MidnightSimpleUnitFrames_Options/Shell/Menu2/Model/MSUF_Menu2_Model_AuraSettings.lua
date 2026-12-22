@@ -31,9 +31,10 @@ local BUFF_AURA_SORT_METHOD_VALUES = VTP("DEFAULT=Player & Priority First|BIG_DE
 local DEBUFF_AURA_SORT_METHOD_VALUES = VTP("DEFAULT=Player & Priority First|UNIT_FRAME_DEBUFF=Debuff Type First|IMPORTANT_FIRST=Important First|"
     .. "EXPIRATION=Player First, Expiring Soon|EXPIRATION_ONLY=Expiring Soon|NAME=Player First, then Name|NAME_ONLY=Name|INSTANCE_ID=Arrival Order")
 
-local CUSTOM_PRIORITY_AURA_SORT_METHOD_VALUES = VTP("CUSTOM_PRIORITY=Custom Priority|DEFAULT=Player & Priority First|UNIT_FRAME_DEBUFF=Debuff Type First|"
-    .. "IMPORTANT_FIRST=Important First|EXPIRATION=Player First, Expiring Soon|EXPIRATION_ONLY=Expiring Soon|NAME=Player First, then Name|NAME_ONLY=Name|"
-    .. "INSTANCE_ID=Arrival Order")
+local PRIORITY_BUFF_SORT_METHODS = VTP "CUSTOM_PRIORITY=Custom Priority"
+local PRIORITY_DEBUFF_SORT_METHODS = VTP "CUSTOM_PRIORITY=Custom Priority"
+for i, item in ipairs(BUFF_AURA_SORT_METHOD_VALUES) do PRIORITY_BUFF_SORT_METHODS[i + 1] = item end
+for i, item in ipairs(DEBUFF_AURA_SORT_METHOD_VALUES) do PRIORITY_DEBUFF_SORT_METHODS[i + 1] = item end
 
 local DURATION_BAR_DISPLAY_VALUES = VTP "BAR_ONLY=Bar Only|OVERLAY=Icon + Bar"
 
@@ -50,7 +51,9 @@ local DEBUFF_AURA_SORT_METHOD_OK = { DEFAULT=true, UNIT_FRAME_DEBUFF=true, IMPOR
     NAME_ONLY=true, INSTANCE_ID=true }
 
 local function AuraSortMethodValues(lane, allowCustomPriority)
-    if allowCustomPriority == true then return CUSTOM_PRIORITY_AURA_SORT_METHOD_VALUES end
+    if allowCustomPriority == true then
+        return lane == "debuff" and PRIORITY_DEBUFF_SORT_METHODS or PRIORITY_BUFF_SORT_METHODS
+    end
     return lane == "debuff" and DEBUFF_AURA_SORT_METHOD_VALUES or BUFF_AURA_SORT_METHOD_VALUES
 end
 

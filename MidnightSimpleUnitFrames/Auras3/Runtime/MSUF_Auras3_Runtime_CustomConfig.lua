@@ -880,6 +880,11 @@ local function CompileUnitCustomLane(unit, entry, index, lanePadding, frameSpec,
     local filters = type(entry.filters) == "table" and entry.filters or { enabled = true, onlyMine = entry.onlyOwn == true }
     local sourceUnit = unit
     local helpful = not targetDots and tostring(entry.auraType or "BUFF"):upper() ~= "DEBUFF"
+    local sortMethod = customPriority and "DEFAULT" or NormalizeAuraSortMethod(placed.sortMethod)
+    -- Switching aura type can leave the other lane's saved sort choice behind.
+    if (helpful and sortMethod == "UNIT_FRAME_DEBUFF") or (not helpful and sortMethod == "BIG_DEFENSIVE") then
+        sortMethod = "DEFAULT"
+    end
     candidateFilters, candidateFilterSignature = AddMaxDurationCandidateFilter(
         candidateFilters, candidateFilterSignature,
         filters.maxDuration, filters.hidePermanent == true)
@@ -943,7 +948,7 @@ local function CompileUnitCustomLane(unit, entry, index, lanePadding, frameSpec,
         -- filtered to one configured Spell ID and assigned a layoutIndex, so
         -- Blizzard can compact active custom auras in priority order without
         -- exposing their restricted payload or visibility to addon Lua.
-        sortMethod = customPriority and "DEFAULT" or NormalizeAuraSortMethod(placed.sortMethod),
+        sortMethod = sortMethod,
         sortReverse = customPriority and false or placed.sortReverse == true,
         customPriority = customPriority == true,
         customPrioritySpellIDs = customPrioritySpellIDs,

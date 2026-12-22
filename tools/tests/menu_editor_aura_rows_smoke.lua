@@ -229,6 +229,48 @@ if canEditReminder then
     mode.set("active")
     assert(opacity.enabled() and not missing.enabled() and opacity.get() == 60, "returning to active lost saved opacity")
 end
+
+do
+    local settings = M.AuraSettings
+    for _, lane in ipairs({ "buff", "debuff" }) do
+        for _, priority in ipairs({ true, false }) do
+            local options = settings.AuraSortMethodValues(lane, priority)
+            local seen = {}
+            for _, option in ipairs(options) do
+                local value = option.value
+                assert(settings.NormalizeAuraSortMethodForLane(lane, value, priority) == value, lane .. " rejects its own choice " .. value)
+                seen[value] = true
+            end
+            assert((seen.CUSTOM_PRIORITY == true) == priority)
+            assert((seen.BIG_DEFENSIVE == true) == (lane == "buff") and (seen.UNIT_FRAME_DEBUFF == true) == (lane == "debuff"))
+        end
+    end
+end
+if client == "Mainline" or client == "Forever" then
+    local a3, model = core.MSUF_Auras3, M.AurasParts.Model
+    local item = model.CustomContainer("target", 1, true)
+    item.enabled, item.placed.reminderEnabled = true, false
+    model.AddCustomContainerSpell("target", 1, 1459, true)
+    local function Compiled()
+        a3.BumpRuntimeConfig()
+        return assert(a3.ResolveUnitFrameConfig("target").lanes.custom1)
+    end
+    local _, setType = Binding(Find("custom-container.setup.aura-type", "custom1_setup"))
+    for _, lane in ipairs({ "buff", "debuff" }) do
+        setType(lane:upper())
+        local get, set = Binding(Find("ordering." .. lane .. "-sort-method", "custom1_behavior"))
+        local valid = lane == "buff" and "BIG_DEFENSIVE" or "UNIT_FRAME_DEBUFF"
+        local stale = lane == "buff" and "UNIT_FRAME_DEBUFF" or "BIG_DEFENSIVE"
+        item.placed.sortMethod = stale
+        Aura.Invalidate()
+        assert(get() == "DEFAULT" and Compiled().sortMethod == "DEFAULT", "stale " .. stale .. " reached the " .. lane .. " lane")
+        assert(item.placed.sortMethod == stale, "reading a stale sort rewrote the profile")
+        set(valid)
+        assert(get() == valid and Compiled().sortMethod == valid, "lost " .. valid)
+        set("CUSTOM_PRIORITY")
+        assert(get() == "CUSTOM_PRIORITY" and Compiled().customPriority, "lost custom priority")
+    end
+end
 for slot = 1, 4 do
     local tab = "custom" .. slot
     local border, part = Find("appearance.dispel-type-border", tab .. "_style")
