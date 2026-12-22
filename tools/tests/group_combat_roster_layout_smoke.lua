@@ -762,6 +762,41 @@ local function NativeRaidFallbackAlongsideParty()
   assert(#h.violations == 0, h.violations[1])
 end
 
+-- A secure header creates a missing member button while the fight runs, so its first style pass is a combat pass.
+local function CombatJoinGloss(raid)
+  local h = World("none", raid, not raid and "solo" or nil)
+  local gf, general = h.GF, h.env.MSUF_DB.general
+  local conf = gf.GetConf(raid and "raid" or "party")
+  conf.powerBarEnabled, conf.powerHeight, conf.powerShowDamager = true, 6, true
+  conf.showGroupNumber = false -- its text would restyle a new raid button after the fight on its own
+  general.healthGlossEnabled, general.powerGlossEnabled = true, true
+  gf.InvalidateCompiledSpecs()
+  gf.RefreshAll()
+  h:RunDeferred()
+
+  local units = raid and { "raid5", "raid6" } or { "player", "party1" }
+  local function CheckGloss(moment)
+    for _, unit in ipairs(units) do
+      local frame = assert(gf.FrameForUnit(unit), "no button for " .. unit)
+      for _, bar in ipairs({ "health", "power" }) do
+        local gloss = frame[bar == "health" and "hpGloss" or "powerGloss"]
+        assert(gloss and Visible(gloss.upper) and Visible(gloss.lower),
+          unit .. " got its frame during a fight and has no " .. bar .. " bar gloss " .. moment)
+      end
+    end
+  end
+  h:EnterCombat()
+  if raid then h:SetRaid(6) else h:SetRoster(units) end
+  h:Event("GROUP_ROSTER_UPDATE")
+  h:RunDeferred()
+  assert(#h.born > 0 and h.born[#h.born].combat, "the secure header must create the new button in combat")
+  CheckGloss("in the fight")
+  h:LeaveCombat()
+  h:RunDeferred()
+  CheckGloss("after the fight")
+  assert(#h.violations == 0, h.violations[1])
+end
+
 SoloCombatPortraitInvite()
 SoloInviteWorldTransition()
 LateDungeonPartyName("playerFirstInRole")
@@ -796,4 +831,6 @@ OpenWorldInvite("existing")
 OpenWorldInvite("named")
 OpenWorldInvite("solo")
 OpenWorldRaidReinvite()
+CombatJoinGloss(false)
+CombatJoinGloss(true)
 print("combat roster layout " .. flavor .. ": ok")
