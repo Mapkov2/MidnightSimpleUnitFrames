@@ -81,7 +81,7 @@ do
             PRIEST = { DEFAULT = 15487 },  -- Silence (Shadow talent)
             ROGUE = { DEFAULT = 1766 },    -- Kick
             SHAMAN = { DEFAULT = 8042 },   -- Earth Shock (rank 1; other ranks match by name)
-            WARLOCK = { DEFAULT = 19647 }, -- Spell Lock (Felhunter)
+            WARLOCK = { DEFAULT = 19647, PET_RANK_1 = 19244 }, -- Spell Lock (Felhunter; Rank 2 comes at level 52)
             WARRIOR = { DEFAULT = 6552 },  -- Pummel
         }
         SHARED_COOLDOWN_SPELLS = {
@@ -327,7 +327,8 @@ local function ResolveInterruptSpellID()
     end
 
     if not InterruptAvailable(spellID, classToken, specKeyed) then
-        spellID = SacrificedSpellLock(spellID)
+        local petRank1 = classSpells and classSpells.PET_RANK_1
+        spellID = SacrificedSpellLock(spellID) or (KnowsInterrupt(petRank1, true) and petRank1 or nil)
     end
     local secondarySpellID = SecondaryInterruptSpellID(classToken)
     if not spellID then spellID, secondarySpellID = secondarySpellID, nil end
