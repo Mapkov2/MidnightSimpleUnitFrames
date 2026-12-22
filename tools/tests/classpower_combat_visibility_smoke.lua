@@ -942,7 +942,7 @@ do
         return {
             GetParent = function(self) return self.parent end,
             SetParent = function(self, owner) self.parent = owner end,
-            SetAlpha = function(self) self.writes = (self.writes or 0) + 1 end,
+            SetAlpha = function(self, alpha) self.alpha, self.writes = alpha, (self.writes or 0) + 1 end,
         }
     end
     function events:SetScript(_, fn) self.deliver = fn end
@@ -953,7 +953,7 @@ do
         UnitPowerMax = function() return 40 end, UnitHealth = function() return secret end,
         UnitHealthMax = function() return 30 end, pairs = pairs, type = type,
     }
-    local core = { Require = function() return noop end }
+    local core = { Client = {}, Require = function() return noop end }
     setfenv(assert(loadfile(path)), env)("", core)
     local visibility = core.ResourceVisibility
     local options = { resHideWhenEmpty = true }
@@ -975,6 +975,28 @@ do
     visibility.Unbind(mana)
     events:deliver("UNIT_POWER_UPDATE", "player")
     assert(mana.writes == 3 and power.writes == 3 and hp.writes == 2)
+
+    -- On capability clients only the color returned by the matching helper may reach SetAlpha.
+    local healthColor, powerColor = Secrets.New("number"), Secrets.New("number")
+    local curve = { SetType = noop, AddPoint = noop }
+    env.Enum = { LuaCurveType = { Step = 1 } }
+    env.C_CurveUtil = { CreateCurve = function() return curve end }
+    env.UnitHealthPercent, env.UnitPowerPercent = env.UnitHealth, env.UnitPower
+    function core.Client.HealthAlpha(unit, predicted, ramp)
+        assert(unit == "player" and predicted == false and ramp == curve)
+        return healthColor
+    end
+    function core.Client.PowerAlpha(unit, kind, unmodified, ramp)
+        assert(unit == "player" and kind == 3 and unmodified == true and ramp == curve)
+        return powerColor
+    end
+    setfenv(assert(loadfile(path)), env)("", core)
+    local stop = Secrets.Watch(path, { strict = true })
+    core.ResourceVisibility.Bind(hp, host, options, "res", "health")
+    core.ResourceVisibility.Bind(power, host, options, "res", "power")
+    local errors = stop()
+    assert(#errors == 0, table.concat(errors, "\n"))
+    assert(rawequal(hp.alpha, healthColor) and rawequal(power.alpha, powerColor), "unconverted resource opacity")
 end
 
 -- Leaving Edit Mode takes the shown Ironfur bar back to its visibility rules at once, not at the next fight.
