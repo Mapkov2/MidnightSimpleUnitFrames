@@ -246,7 +246,7 @@ end
 local function SetClassPowerSlotColor(ctx, resourceToken, slot, r, g, c)
     local general, bars = G(), Bars()
     local token = ClassPowerSlotToken(resourceToken, slot)
-    local overrides = general.classPowerColorOverrides or {}
+    local overrides = type(general.classPowerColorOverrides) == "table" and general.classPowerColorOverrides or {}
     local oldMode = GetClassPowerSlotMode(resourceToken)
     local original = GetClassPowerSlotMode(resourceToken, true)
     local dr, dg, db = SlotFallback(resourceToken, slot, original)
@@ -270,7 +270,7 @@ local function SetClassPowerSlotColor(ctx, resourceToken, slot, r, g, c)
         if not custom then
             for i = 1, ClassPowerSlotCount(resourceToken) do Schema.Companion(overrides, ClassPowerSlotToken(resourceToken, i), false) end
         end
-        local modes = bars.classPowerSlotColorModes or {}
+        local modes = type(bars.classPowerSlotColorModes) == "table" and bars.classPowerSlotColorModes or {}
         Schema.Companion(modes, resourceToken, custom, "custom")
         bars.classPowerSlotColorModes = next(modes) and modes or nil
         if resourceToken == "COMBO_POINTS" then Schema.Companion(bars, "classPowerComboPointColorMode", custom, "custom") end

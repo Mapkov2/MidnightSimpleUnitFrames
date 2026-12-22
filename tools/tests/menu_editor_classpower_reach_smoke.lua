@@ -202,4 +202,22 @@ mw:RunTimers()
 local editor = M.cache.uf_editor.editorUI
 assert(editor.scope == "player" and editor.homeKey == "Class resource" and bars.showClassPower == false,
     "shared settings link moved the switch")
+do
+    local g = M.EnsureDB().general
+    M.colorsCPToken = "COMBO_POINTS"
+    local rows = M.ColorsPage.ClassPowerRows()
+    for _, bad in ipairs({ "colors", "modes" }) do
+        bars.classPowerComboPointColorMode = "default"
+        bars.classPowerSlotColorModes = bad == "modes" and 42 or { HOLY_POWER = "ramp" }
+        g.classPowerColorOverrides = bad == "colors" and true or { HOLY_POWER = { .3, .2, .1 } }
+        rows.slots[1].set(.5, .4, .3)
+        local r, green, b = rows.slots[1].get()
+        assert(r == .5 and green == .4 and b == .3 and rows.slotMode.get() == "custom", "unusable slot after import")
+        if bad == "colors" then
+            assert(bars.classPowerSlotColorModes.HOLY_POWER == "ramp", "lost unrelated resource mode")
+        else
+            assert(g.classPowerColorOverrides.HOLY_POWER[1] == .3, "lost unrelated color")
+        end
+    end
+end
 print("PASS visible geometry controls, shared colors and Player link")
