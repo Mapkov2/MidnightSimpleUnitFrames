@@ -134,6 +134,8 @@ local function Storage()
         else
             if not Whole(point.bytes, MAX_BYTES) then point.bytes = MAX_BYTES end
             if not Whole(point.time, 9999999999) then point.time = nil end
+            -- A version holds settings, not the status preview that ran while it was saved.
+            MSUF.ProfileNormalize.ClearStatusTest(point.snapshot.core)
         end
     end
     if not Whole(saved.serial, MAX_ID) then saved.serial = 0 end

@@ -383,6 +383,9 @@ function Fields.Equal(a, b, depth)
     return true
 end
 
+-- The status preview (<unit>.stateIconsTestMode and its former name) belongs to the open menu. No patch carries it.
+local STATUS_PREVIEW = { stateIconsTestMode=true, statusIconsTestMode=true }
+
 -- Imported patches are copied before use and cannot contain expressions,
 -- metatables, cyclic values, non-finite numbers or overlapping parent paths.
 function Fields.ValidatePatch(patch, limit)
@@ -402,7 +405,7 @@ function Fields.ValidatePatch(patch, limit)
         local value, valid = Fields.Copy(entry.value)
         if not valid or (value == nil and entry.remove ~= true)
             or (value ~= nil and entry.remove == true) then return nil, "invalid setting value" end
-        clean[i] = { path=path, value=value, remove=entry.remove == true }
+        if not STATUS_PREVIEW[path[2]] then clean[#clean+1] = { path=path, value=value, remove=entry.remove == true } end
     end
     for _, entry in ipairs(clean) do
         local prefix = {}
