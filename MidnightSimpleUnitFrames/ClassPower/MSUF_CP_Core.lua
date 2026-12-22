@@ -417,17 +417,17 @@ do
         end
     end
 
-    local function OnSpellcastStart(spellID)
+    local function OnSpellcastStart(castGUID, spellID, castBarID)
         if not CP.visible then return end
         if PLAYER_CLASS == "WARLOCK" and (CP.renderMode == CPK.MODE.SEGMENTED or CP.renderMode == CPK.MODE.FRACTIONAL) then
-            OnWarlockCastStart(spellID)
+            OnWarlockCastStart(castGUID, spellID, castBarID)
         end
     end
 
-    local function OnSpellcastEnd()
+    local function OnSpellcastEnd(event, castGUID, arg4, arg5)
         if not CP.visible then return end
         if CP.wlPredDelta ~= 0 then
-            OnWarlockCastEnd()
+            OnWarlockCastEnd(event, castGUID, arg4, arg5)
         end
     end
 
@@ -473,24 +473,27 @@ do
     --- Bound once by SPECIALS at controller load.
     local CP, _cpDB, CPConst, TIP, PLAYER_CLASS, GetSpec, GetTime, math_min
     local C_SpellBook, C_Timer, RunActiveUpdate, RunAuraSegmentedUpdate
+    local NotSecret = MSUF.Secrets.NotSecret
 
-    --- Warlock shard prediction is speculative UI only; it is cleared on cast
-    --- end and never writes profile/runtime structure.
-    local function OnWarlockCastStart(spellID)
+    --- Warlock shard prediction is speculative UI only; it is cleared when the
+    --- predicted cast ends and never writes profile/runtime structure.
+    local function OnWarlockCastStart(castGUID, spellID, castBarID)
         if PLAYER_CLASS ~= "WARLOCK" then return end
         if _cpDB.showPrediction == false then return end
         local spec = GetSpec and GetSpec()
         local deltaTable = spec and CPConst.WL_SHARD_DELTAS[spec]
-        local delta = deltaTable and deltaTable[spellID]
-        if delta then
-            CP.wlPredDelta = delta
-            RunActiveUpdate()
-        end
+        local delta = deltaTable and NotSecret(spellID) and deltaTable[spellID] or 0
+        -- A new cast also ends a prediction whose own stop never arrived.
+        if delta == 0 and CP.wlPredDelta == 0 then return end
+        CP.wlPredDelta = delta
+        CP.wlCastBarID, CP.wlCastGUID = castBarID, NotSecret(castGUID) and castGUID or nil
+        RunActiveUpdate()
     end
 
-    local function OnWarlockCastEnd()
+    local function OnWarlockCastEnd(event, castGUID, arg4, arg5)
         if CP.wlPredDelta == 0 then return end
-        CP.wlPredDelta = 0
+        if not CPConst.EndsCast(CP.wlCastBarID, CP.wlCastGUID, event, castGUID, arg4, arg5) then return end
+        CP.wlPredDelta, CP.wlCastBarID, CP.wlCastGUID = 0, nil, nil
         RunActiveUpdate()
     end
 

@@ -4,6 +4,7 @@
 
 local _, MSUF = ...
 local ExportPublic = MSUF.ExportPublic
+local NotSecret = MSUF.Secrets.NotSecret
 
 local K = MSUF.Optional("MSUF_CP_CONST") or {}
 ExportPublic("MSUF_CP_CONST", K)
@@ -34,6 +35,20 @@ function K.OverrideRGB(map, token)
     local r, g, b = c[1] or c.r, c[2] or c.g, c[3] or c.b
     if type(r) == "number" and type(g) == "number" and type(b) == "number" then return r, g, b end
     return nil
+end
+
+--- Whether a player UNIT_SPELLCAST_* end event ends the cast whose start gave
+--- castBarID and castGUID. A refused press and an instant fire the same events
+--- while that cast runs on. castBarID is never secret, but absent without a
+--- cast bar. With nothing to compare, only STOP and INTERRUPTED end the cast:
+--- FAILED and SUCCEEDED also report casts that never had a bar.
+function K.EndsCast(castBarID, castGUID, event, endGUID, arg4, arg5)
+    local interrupted = event == "UNIT_SPELLCAST_INTERRUPTED"
+    local endBarID = arg4
+    if interrupted then endBarID = arg5 end
+    if castBarID and endBarID then return castBarID == endBarID end
+    if castGUID and NotSecret(endGUID) and endGUID then return castGUID == endGUID end
+    return interrupted or event == "UNIT_SPELLCAST_STOP"
 end
 
 K.CPK = {

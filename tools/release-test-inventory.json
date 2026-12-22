@@ -369,6 +369,10 @@
       "phase": "runtime"
     },
     {
+      "test": "tools/tests/classpower_cast_prediction_smoke.lua",
+      "phase": "runtime"
+    },
+    {
       "test": "tools/tests/afk_timer_event_order_smoke.lua",
       "phase": "runtime",
       "clients": [

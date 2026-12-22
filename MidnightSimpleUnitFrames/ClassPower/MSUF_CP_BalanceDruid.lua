@@ -48,6 +48,7 @@ do
 
 
 local CPK = CPConst.CPK or { BAL = {}, SPELL = {} }
+local EndsCast = CPConst.EndsCast
 local NotSecret = MSUF.Secrets.NotSecret
 
 local CanAccessTableValue = MSUF.Secrets.CanAccessTable
@@ -61,6 +62,7 @@ local ScheduleOnce = MSUF.Require("MSUF_ScheduleOnce", FILE)
 local LUNAR_POWER = (Enum and Enum.PowerType and Enum.PowerType.LunarPower) or 8
 local _active = false
 local _castSpell = nil
+local _castBarID, _castGUID = nil, nil
 local _predAmt = 0
 local _solarExp, _lunarExp, _caExp, _incExp = 0, 0, 0, 0
 local _predTex = nil
@@ -464,21 +466,21 @@ local function _updateOverlay()
     _predTex:Show()
 end
 
-local function _cleanup()
-    _castSpell, _predAmt, _eclColor = nil, 0, nil
-    _restorePowerColor()
+local function _clearPrediction()
+    _castSpell, _castBarID, _castGUID, _predAmt = nil, nil, nil, 0
     if _predTex then _predTex:Hide() end
+end
+
+local function _cleanup()
+    _clearPrediction()
+    _eclColor = nil
+    _restorePowerColor()
 end
 
 local f = CreateFrame("Frame")
 local _stateEventsBound = false
 local _castEventsBound = false
 local _structuralEventsBound = false
-
-local function _clearPrediction()
-    _castSpell, _predAmt = nil, 0
-    if _predTex then _predTex:Hide() end
-end
 
 local function _setStateEventsBound(active)
     active = active and true or false
@@ -578,23 +580,25 @@ local function _deferAuraRefresh()
     ScheduleOnce("MSUF_BALANCE_AURA_REFRESH", _runDeferredAuraRefresh)
 end
 
-    local function BalanceOnEvent(_, event, arg1, arg2, arg3)
+    local function BalanceOnEvent(_, event, arg1, arg2, arg3, arg4, arg5)
         if event == "ACTIVE_PLAYER_SPECIALIZATION_CHANGED" or event == "UPDATE_SHAPESHIFT_FORM" or event == "PLAYER_ENTERING_WORLD" then
+            --- A loading screen can swallow the end of the running cast.
+            if event == "PLAYER_ENTERING_WORLD" then _clearPrediction() end
             _refreshActiveState()
             return
     end
     if not _active then return end
     if event == "UNIT_SPELLCAST_START" and arg1 == "player" then
-        _castSpell = arg3
-        _predAmt = _computeAP(arg3)
+        _castSpell = NotSecret(arg3) and arg3 or nil
+        _castBarID, _castGUID = arg4, NotSecret(arg2) and arg2 or nil
+        _predAmt = _computeAP(_castSpell)
         _updateOverlay()
         return
     end
     if (event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_FAILED"
         or event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_SUCCEEDED")
         and arg1 == "player" then
-        _clearPrediction()
-        _updateOverlay()
+        if _castSpell and EndsCast(_castBarID, _castGUID, event, arg2, arg4, arg5) then _clearPrediction() end
         return
     end
     if event == "UNIT_AURA" and arg1 == "player" then
@@ -608,9 +612,7 @@ end
     end
     end
 
-    f:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
-        return BalanceOnEvent(self, event, arg1, arg2, arg3)
-    end)
+    f:SetScript("OnEvent", BalanceOnEvent)
 
 --- The saved profile does not exist while this file loads: bind the structural
 --- events only. PLAYER_ENTERING_WORLD and the controller's FullRefresh

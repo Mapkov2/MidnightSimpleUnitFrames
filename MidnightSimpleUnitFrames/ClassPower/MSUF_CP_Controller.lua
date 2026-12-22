@@ -262,6 +262,8 @@ CP = {
     height    = 4,
     --- Warlock shard prediction state (Jay's approach: predicted post-cast value)
     wlPredDelta = 0,       --- shard delta for active cast (0 = no prediction)
+    wlCastBarID = nil,     --- identity of the predicted cast, set with the delta
+    wlCastGUID  = nil,
     runeOUAAny  = false,   --- true if any rune bar currently has an OnUpdate
     runeNativeAny = false, --- true while any Rune bar uses a native duration
     essenceOUAAny = false, --- true if Essence recharge pip has an OnUpdate
@@ -1134,7 +1136,7 @@ function Refresh.ShowClassPower(playerFrame, b, cpHeight, powerType, renderMode,
     end
 
     --- Warlock: reset prediction state
-    CP.wlPredDelta = 0
+    CP.wlPredDelta, CP.wlCastBarID, CP.wlCastGUID = 0, nil, nil
 
     --- Runtime OnUpdate policy: only the active mode may keep a tick path alive.
     if renderMode ~= CPK.MODE.RUNE_CD and CP_StopRuneOnUpdates then
@@ -1230,7 +1232,7 @@ function Refresh.HideClassPower(playerFrame, cpHeight)
     CP.isVehicle = false
     CP.updateFn = nil
     CP.modeProfile = nil
-    CP.wlPredDelta = 0
+    CP.wlPredDelta, CP.wlCastBarID, CP.wlCastGUID = 0, nil, nil
     CP.spStacks = 0
     CP.spExpires = nil
 end
@@ -1673,7 +1675,7 @@ local function ClassPowerOnRareEvent(event, arg1)
     end
 end
 
-local function ClassPowerOnEvent(_, event, arg1, arg2, arg3)
+local function ClassPowerOnEvent(_, event, arg1, arg2, arg3, arg4, arg5)
     if event == "UNIT_POWER_UPDATE" then
         if arg1 == "player" then
             OnPowerUpdate(arg2)
@@ -1717,24 +1719,25 @@ local function ClassPowerOnEvent(_, event, arg1, arg2, arg3)
     end
 
     --- Spellcast: Warlock shard prediction + Balance Druid AP prediction
-    --- arg1 = unitTarget, arg2 = castGUID, arg3 = spellID
+    --- arg1 = unitTarget, arg2 = castGUID, arg3 = spellID, arg4 = castBarID
+    --- (INTERRUPTED: arg4 = interruptedBy, arg5 = castBarID)
     if event == "UNIT_SPELLCAST_START" then
         if arg1 == "player" then
-            OnSpellcastStart(arg3)
+            OnSpellcastStart(arg2, arg3, arg4)
         end
         return
     end
     if event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_FAILED"
        or event == "UNIT_SPELLCAST_INTERRUPTED" then
         if arg1 == "player" then
-            OnSpellcastEnd()
+            OnSpellcastEnd(event, arg2, arg4, arg5)
         end
         return
     end
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         if arg1 == "player" then
-            --- Balance/Warlock: clear prediction on successful cast
-            OnSpellcastEnd()
+            --- Warlock: clear prediction when the predicted cast succeeds
+            OnSpellcastEnd(event, arg2, arg4)
             --- Tip of the Spear: spell-tracked via main handler
             if CP.visible and CP.powerType == "TIP_OF_THE_SPEAR" then
                 OnTipOfTheSpearSpellCast(arg3)
@@ -1804,7 +1807,7 @@ local function ClassPowerOnEvent(_, event, arg1, arg2, arg3)
     return ClassPowerOnRareEvent(event, arg1)
 end
 
--- Bound directly: the handler already takes the (frame, event, arg1..arg3)
+-- Bound directly: the handler already takes the (frame, event, arg1..arg5)
 -- shape OnEvent hands it, so a forwarding closure would only add a call frame
 -- to every UNIT_POWER_FREQUENT.
 eventFrame:SetScript("OnEvent", ClassPowerOnEvent)
