@@ -159,6 +159,8 @@ function State.GetProvider()   return provider end
 function State.IsExternalPreviewSuspended() return externalPreviewSuspended end
 
 function State.SetUnitKey(key)
+    --- A preview's own arrow-key target outranks the unit key; a group sets its own after this call.
+    MSUF.Require("MSUF_EM2_SetPreviewNudgeTarget", CALLER)(nil)
     if type(key) ~= "string" or key:sub(1, 5) ~= "aura_" then
         if EM2.AuraPopup and EM2.AuraPopup.IsOpen() then EM2.AuraPopup.Close() end
         ExportPublic("MSUF_EM2_ActiveAuraGroup", nil)

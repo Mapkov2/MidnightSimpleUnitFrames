@@ -829,6 +829,43 @@ do
         end
     end
 
+    -- The toolbar picker hands the arrow keys to the picked frame, also when a
+    -- group popup had given them to its preview.
+    do
+        local methods = world.widgets.Methods
+        local getText = methods.GetText
+        methods.GetText = function(self) return getText(self) or "" end
+        methods.SetFocus = function(self) self.focused = true end
+        local right
+        for _, candidate in ipairs(world.widgets.frames) do
+            if candidate.frameName == "MSUF_EM2_NudgeRIGHT" then right = candidate end
+        end
+        local player, playerX, raidX = db.player, db.player.offsetX, raid.offsetX
+        local function PickAndPressRight(key)
+            EM2.HUD.ToggleFramePicker()
+            for _, row in ipairs(EM2.HUDDock.framePicker._rows) do
+                if row:IsShown() and row._msufKey == key then row:GetScript("OnClick")(row, "LeftButton") break end
+            end
+            Check(EM2.State.GetUnitKey() == key, "the toolbar picker did not select " .. key)
+            right:GetScript("OnClick")(right, "LeftButton")
+            world.widgets:RunTimers()
+        end
+        PickAndPressRight("gf_raid")
+        Check(raid.offsetX == raidX + 1 and player.offsetX == playerX, "the arrow key missed the picked raid group")
+        PickAndPressRight("player")
+        Check(raid.offsetX == raidX + 1, "the arrow key moved the raid group picked before Player")
+        Check(player.offsetX == playerX + 1, "the arrow key did not move the picked Player frame")
+        PickAndPressRight("gf_raid")
+        Check(raid.offsetX == raidX + 2 and player.offsetX == playerX + 1, "the raid group picked again lost the arrow keys")
+        EM2.Popups.CloseAll()
+        player.offsetX, raid.offsetX = playerX, raidX
+        core.UF.Config.RefreshUnit("player")
+        core.UF.Factory.ForceReanchor("player")
+        Public("MSUF_GF_EM2_ShowPreview")()
+        world.widgets:RunTimers()
+        EM2.Undo.Clear()
+    end
+
     Public("MSUF_EM2_ShowGFPopup")("raid")
     local popup
     for _, candidate in ipairs(world.widgets.frames) do
