@@ -829,68 +829,96 @@ local function RunCoreSpellEmit(emit, step)
     EmitDynamicKnobRows(emit)
 end
 
-local lastCoreSpellStamp
-local function BuildCoreSpellStamp()
-    local db = type(MSUF_DB) == "table" and MSUF_DB or nil
-    if not db then return "empty" end
-    local custom, bl, cc, corners = 0, 0, 0, 0
-    for _, kind in ipairs(GROUP_KINDS) do
-        local gf = db["gf_" .. kind]
-        if type(gf) == "table" then
-            local specs = type(gf.spellIndicators) == "table" and gf.spellIndicators.specs or nil
-            for _, specCfg in pairs(type(specs) == "table" and specs or {}) do
-                for auraName, entry in pairs(type(specCfg) == "table" and specCfg or {}) do
-                    if type(entry) == "table" and (entry.custom == true or tonumber(auraName)) then custom = custom + 1 end
-                end
-            end
-            local auras = type(gf.auras) == "table" and gf.auras or nil
-            for _, lane in ipairs({ "buff", "debuff" }) do
-                local spells = auras and type(auras[lane]) == "table" and type(auras[lane].blacklist) == "table" and auras[lane].blacklist.spells or nil
-                for _, on in pairs(type(spells) == "table" and spells or {}) do if on then bl = bl + 1 end end
-            end
-            for _, slot in ipairs(CORNER_SLOTS) do
-                local cfg = gf["ciCustom" .. slot]
-                if type(cfg) == "table" and type(cfg.spells) == "string" then corners = corners + #cfg.spells end
-            end
-        end
+-- The saved spells the current rows came from: saved table -> key -> value.
+local recordedSpells, recordedCount, visitedCount, spellsMatch
+
+local function VisitSpellSet(owner, visit)
+    local spells = type(owner) == "table" and owner.spells
+    if type(spells) ~= "table" then return end
+    for idKey, on in pairs(spells) do
+        if on then visit(spells, idKey, true) end
     end
-    local perUnit = type(db.auras3) == "table" and type(db.auras3.perUnit) == "table" and db.auras3.perUnit or nil
-    for _, pu in pairs(perUnit or {}) do
-        if type(pu) == "table" then
-            local b = type(pu.blacklist) == "table" and pu.blacklist or nil
-            if b then
-                for _, sub in ipairs({ b.buffs, b.debuffs, b }) do
-                    for _, on in pairs(type(sub) == "table" and type(sub.spells) == "table" and sub.spells or {}) do
-                        if on then bl = bl + 1 end
+end
+
+local function VisitGroupSpells(gf, visit)
+    local specs = type(gf.spellIndicators) == "table" and gf.spellIndicators.specs
+    if type(specs) == "table" then
+        for _, specCfg in pairs(specs) do
+            if type(specCfg) == "table" then
+                for auraName, entry in pairs(specCfg) do
+                    if type(entry) == "table" and (entry.custom == true or tonumber(auraName)) then
+                        visit(entry, "spells", entry.spells)
                     end
                 end
             end
-            for idx = 1, 5 do
-                local c = type(pu.customContainers) == "table" and pu.customContainers[idx] or nil
-                for _, on in pairs(type(c) == "table" and type(c.spells) == "table" and c.spells or {}) do
-                    if on then cc = cc + 1 end
-                end
-            end
         end
     end
-    return custom .. ":" .. bl .. ":" .. cc .. ":" .. corners
+    if type(gf.auras) == "table" then
+        VisitSpellSet(type(gf.auras.buff) == "table" and gf.auras.buff.blacklist, visit)
+        VisitSpellSet(type(gf.auras.debuff) == "table" and gf.auras.debuff.blacklist, visit)
+    end
+    for _, slot in ipairs(CORNER_SLOTS) do
+        local cfg = gf["ciCustom" .. slot]
+        if type(cfg) == "table" then visit(cfg, "spells", cfg.spells) end
+    end
 end
 
+local function VisitSavedSpells(visit)
+    local db = type(MSUF_DB) == "table" and MSUF_DB or nil
+    if not db then return end
+    for _, kind in ipairs(GROUP_KINDS) do
+        local gf = db["gf_" .. kind]
+        if type(gf) == "table" then VisitGroupSpells(gf, visit) end
+    end
+    local perUnit = type(db.auras3) == "table" and db.auras3.perUnit
+    if type(perUnit) ~= "table" then return end
+    for _, pu in pairs(perUnit) do
+        local blacklist = type(pu) == "table" and pu.blacklist
+        if type(blacklist) == "table" then
+            VisitSpellSet(blacklist, visit)
+            VisitSpellSet(blacklist.buffs, visit)
+            VisitSpellSet(blacklist.debuffs, visit)
+        end
+        local containers = type(pu) == "table" and pu.customContainers
+        if type(containers) == "table" then
+            for idx = 1, 5 do VisitSpellSet(containers[idx], visit) end
+        end
+    end
+end
+
+local function RecordSpell(list, key, value)
+    local recorded = recordedSpells[list]
+    if not recorded then
+        recorded = {}
+        recordedSpells[list] = recorded
+    end
+    recorded[key] = value
+    recordedCount = recordedCount + 1
+end
+
+local function CompareSpell(list, key, value)
+    local recorded = recordedSpells[list]
+    visitedCount = visitedCount + 1
+    if not recorded or recorded[key] ~= value then spellsMatch = false end
+end
+
+local function RecordSavedSpells()
+    recordedSpells, recordedCount = setmetatable({}, { __mode = "k" }), 0
+    VisitSavedSpells(RecordSpell)
+end
+
+-- Compared by content: a swapped spell or a move to the other list keeps every count.
 local function CoreSpellContextChanged()
-    local stamp = BuildCoreSpellStamp()
-    if lastCoreSpellStamp == nil then
-        lastCoreSpellStamp = stamp
-        return false
-    end
-    if stamp ~= lastCoreSpellStamp then
-        lastCoreSpellStamp = stamp
-        return true
-    end
-    return false
+    if not recordedSpells then return false end
+    visitedCount, spellsMatch = 0, true
+    VisitSavedSpells(CompareSpell)
+    if spellsMatch and visitedCount == recordedCount then return false end
+    recordedSpells = nil
+    return true
 end
 
 local function CollectCoreSpellRows()
-    lastCoreSpellStamp = BuildCoreSpellStamp()
+    RecordSavedSpells()
     local rows = {}
     RunCoreSpellEmit(function(row) rows[#rows + 1] = row end)
     return rows
@@ -898,7 +926,7 @@ end
 
 local function BeginCoreSpellRows()
     return coroutine.wrap(function(due)
-        lastCoreSpellStamp = BuildCoreSpellStamp()
+        RecordSavedSpells()
         local batch = {}
         local function Step()
             if due() then

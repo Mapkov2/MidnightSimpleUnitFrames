@@ -1,7 +1,7 @@
 local root = assert(arg[1])
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local faqBuilds = 0
-local mw = MenuWorld.Open(root, arg[2] or "Mainline", { page = "home", beforeOptions = function(world)
+local mw = MenuWorld.Open(root, arg[2] or "Mainline", { page = "home", beforeCore = MenuWorld.InstallNativeUnitInputs, beforeOptions = function(world)
     local load = world.LoadFile
     function world:LoadFile(path, addon, ns)
         if path:match("MSUF_Menu2_Search_Catalog.lua$") then
@@ -238,6 +238,81 @@ Drain()
 CheckBatch(api.SearchPages("quarzprobe"), 3)
 M.RegisterSearchProvider("slice-probe", nil)
 
+-- Every edit of a saved spell list reaches the next search. An unchanged list rebuilds nothing.
+do
+    local model, spells = mw.core.MSUF_Auras3.MenuModel, "34914 589 17 139 774"
+    local function Rows()
+        api.SearchPages(spells)
+        Drain()
+        local out = {}
+        for _, rec in ipairs(api.GetSearchProviderCache().records) do
+            local target, id = rec.exactTarget, rec.label:match("^Spell (%d+)$")
+            if id and target and target.prepareValue then out[#out + 1] = rec.key .. " " .. target.prepareValue .. " " .. id end
+        end
+        table.sort(out)
+        return table.concat(out, ", ")
+    end
+    local base = Rows()
+    local function Expect(what, ...)
+        local want = { ... }
+        if base ~= "" then want[#want + 1] = base end
+        table.sort(want)
+        local got = Rows()
+        assert(got == table.concat(want, ", "), what .. ", search lists: " .. got)
+    end
+    assert(model.AddBlacklistSpell("target", 589, "debuff"))
+    assert(mw.env.MSUF_DB.auras3.perUnit.target.blacklist.buffs == nil, "the debuff list must not need a buff list")
+    Expect("a debuff was hidden on the target", "uf_target debuff 589")
+    local cache, serial = api.GetSearchProviderCache(), state.dirtySerial
+    api.SearchPages("castbar")
+    api.SearchPages("589")
+    assert(api.GetSearchProviderCache() == cache and state.dirtySerial == serial, "a search without an edit rebuilt the rows")
+    assert(model.RemoveBlacklistSpell("target", 589, "debuff"))
+    Expect("the debuff was removed again")
+    assert(model.AddBlacklistSpell("target", 589, "debuff") and model.AddBlacklistSpell("target", 17, "buff"))
+    Expect("both lists hold a spell", "uf_target debuff 589", "uf_target buff 17")
+    assert(model.RemoveBlacklistSpell("target", 589, "debuff") and model.AddBlacklistSpell("target", 34914, "debuff"))
+    Expect("one debuff replaced another", "uf_target debuff 34914", "uf_target buff 17")
+    assert(model.RemoveBlacklistSpell("target", 34914, "debuff") and model.AddBlacklistSpell("target", 34914, "buff"))
+    Expect("a spell moved to the other list", "uf_target buff 34914", "uf_target buff 17")
+    M.ClearHistory()
+    M.RunWithHistory("Aura list", "test:aura-list", function()
+        model.RemoveBlacklistSpell("target", 17, "buff")
+        model.AddBlacklistSpell("target", 589, "buff")
+    end)
+    Expect("a list edit with history", "uf_target buff 34914", "uf_target buff 589")
+    assert(M.Undo())
+    Expect("the list edit was undone", "uf_target buff 34914", "uf_target buff 17")
+
+    local party = mw.env.MSUF_DB.gf_party
+    local lane, corner = party.auras.debuff, party.ciCustomTL
+    local blacklist = lane.blacklist
+    lane.blacklist, party.ciCustomTL = { spells = { ["589"] = true } }, { spells = "139" }
+    Expect("group lists", "uf_target buff 34914", "uf_target buff 17", "gf_auras party:debuff 589",
+        "gf_indicators party:Corner indicators:TL 139")
+    lane.blacklist.spells["589"], lane.blacklist.spells["17"], party.ciCustomTL.spells = nil, true, "774"
+    Expect("swapped group spells", "uf_target buff 34914", "uf_target buff 17", "gf_auras party:debuff 17",
+        "gf_indicators party:Corner indicators:TL 774")
+    lane.blacklist, party.ciCustomTL = blacklist, corner
+
+    M.HideSlashMenuAndMinibar(M.frame)
+    Drain()
+    model.ClearBlacklistSpells("target", "buff")
+    model.AddBlacklistSpell("target", 774, "debuff")
+    assert(M.Open("home") ~= false)
+    Expect("a list changed while the menu was closed", "uf_target debuff 774")
+
+    local profiles, original = mw.core.PublicGlobals, mw.env.MSUF_ActiveProfile
+    local other = mw.env.CopyTable(mw.env.MSUF_DB)
+    other.auras3.perUnit.target.blacklist.debuffs.spells = { ["589"] = true }
+    mw.env.MSUF_GlobalDB.profiles["Search lists"] = other
+    assert(profiles.MSUF_SwitchProfile("Search lists"))
+    Expect("a profile with another spell", "uf_target debuff 589")
+    assert(profiles.MSUF_SwitchProfile(original))
+    Expect("back on the first profile", "uf_target debuff 774")
+    model.ClearBlacklistSpells("target", "debuff")
+    Expect("the last list was cleared")
+end
 -- Readiness callbacks can invalidate controls before the first scoring slice.
 api.MarkSearchIndexDirty()
 api.OpenSearchResults("castbar")
