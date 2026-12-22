@@ -328,6 +328,48 @@ Case("auras", function()
         return assert(config.lanes.buff, "live aura owner has no buff lane").size
     end, 37)
 end)
+Case("dispel-border-copy", function()
+    -- Copy to… with two frames ticked: both live frames take the value of the copied row, a frame that was not ticked keeps its own.
+    local id = "menu2.opt.bars.global.highlight.border.mode.dispel.outline.mode"
+    local function Border(unit)
+        local frame = assert(ns.UF.GetFrame(unit), "factory created no " .. unit)
+        if ns.Client.IsClassic then
+            local visual = assert(frame._msufA3State, unit .. " has no live aura owner").config.visual
+            return visual ~= nil and visual.borderEnabled
+        end
+        local sensors = assert(frame.Auras, unit .. " has no live aura owner")._msufA3Config.sensors
+        return sensors ~= nil and sensors.dispelBorder ~= nil
+    end
+    local function Focus() return ns.UF.GetFrame("focus") and Border("focus") end
+    -- A row offers its copy only while it differs from All frames.
+    for _, value in ipairs({ 0, 1 }) do
+        local _, everywhere = Widget("opt_bars", id)
+        everywhere.set(1 - value)
+        Settle()
+        local _, row, ui = Rows.Show(mw, "player", function(candidate) return candidate.control == id end)
+        ui.unitEditorWidgets[row.key]._msuf2CommandAction.set(value)
+        Settle()
+        local focus = Focus()
+        assert(Border("target") == (value == 0) and Border("pet") == (value == 0), "the fixture already shows the copied value")
+        local holder = assert(ui.currentRows.widgets[row.key])
+        if not holder.styleCopy:IsShown() then MenuWorld.FireScript(holder.styleDefault, "OnClick", "RightButton") end
+        MenuWorld.FireScript(holder.styleCopy, "OnClick", "LeftButton")
+        local picker = assert(ui.styleCopy.popup.GetPopup())
+        for i, frame in ipairs(ui.styleCopy.categories) do
+            if frame.key == "target" or frame.key == "pet" then
+                picker._checks[i]:SetChecked(true)
+                MenuWorld.FireScript(picker._checks[i], "OnClick", "LeftButton")
+            end
+        end
+        MenuWorld.FireScript(picker._runBtn, "OnClick", "LeftButton")
+        Settle()
+        for _, unit in ipairs({ "target", "pet" }) do
+            assert(env.MSUF_DB[unit].dispelOutlineMode == value, "the copy did not save " .. unit .. "'s Dispel border")
+            assert(Border(unit) == (value == 1), unit .. "'s live frame kept its old Dispel border after the copy to Target and Pet")
+        end
+        assert(Focus() == focus, "the copy to Target and Pet changed Focus's Dispel border")
+    end
+end)
 assert(#h.violations == 0, "protected frame write: " .. tostring(h.violations[1]))
 assert(#failures == 0, flavor .. " apply failures:\n" .. table.concat(failures, "\n"))
 print("apply: " .. flavor .. ", " .. passed .. " live domains including history passed")
