@@ -1,4 +1,5 @@
--- A frame's place belongs to the screen height it was measured at. Recording a display variant must not move a frame.
+-- A frame's place belongs to the screen height it was measured at. Recording a display variant must not move a frame,
+-- and the variant is active on the screen it was recorded for.
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local Corpus = assert(loadfile(root .. "/tools/profile_corpus_golden.lua"))()
@@ -26,7 +27,7 @@ local function Open(width, height, scale)
     world.Settle()
     return world, world.env.MSUF_DB, world.core
 end
-local FULL_HD = 768 / 1080
+local FULL_HD, SMALLER_UI = 768 / 1080, 0.64
 -- Where the spawned frame stands, in parts of the screen height from the middle of the screen.
 local function Place(world, unit)
     local point, _, _, x, y = world.env["MSUF_" .. unit]:GetPoint(1)
@@ -68,6 +69,38 @@ do -- Profiles > Variants for your display > Record a variant for this display
     for _, field in ipairs(db.profileVariants.entries[1].patch) do
         assert(not field.path[2]:find("^offset"), "a recording without a change stored a place for " .. field.path[1])
     end
+    Healthy(world)
+end
+
+do -- A display variant belongs to the screen it was recorded on, and its width bounds are the screen's width in pixels.
+    local world, db, core = Open(1920, 1080, FULL_HD)
+    local own = db.target.width
+    local function Width(expected, message)
+        local width = world.env.MSUF_target:GetWidth()
+        assert(math.abs(width - expected) < .01, ("%s: %s: Target is %.1f wide, expected %.1f"):format(flavor, message, width, expected))
+    end
+    local function Record(name, width)
+        assert(core.ProfileWorkbench.BeginDisplayLayout(name))
+        db.target.width = width
+        assert(core.ProfileVariants.SaveRecording())
+        world.Settle()
+        Width(width, name .. " recorded")
+    end
+    Record("Laptop", own + 11)
+    world.Screen(2560, 1440, 768 / 1440)
+    Width(own, "the laptop's variant on a larger screen of the same shape")
+    Record("Desk", own + 22)
+    world.Screen(1920, 1080, SMALLER_UI)
+    Width(own + 11, "back on the laptop at another UI scale")
+    assert(core.ProfileWorkbench.DisplayRule("Desk", 2560, 0, 32000, 8))
+    world.Screen(3440, 1440, 768 / 1440)
+    Width(own + 22, "a minimum display width of 2560 on a screen 3440 pixels wide")
+    -- Older recordings hold the width of a screen 768 units high.
+    db.profileVariants.entries[1].conditions.display = { minWidth = 1365, maxWidth = 1365, minAspect = 1.768, maxAspect = 1.788 }
+    world.Screen(1920, 1080, FULL_HD)
+    Width(own + 11, "an older recording on its screen")
+    world.Screen(1920, 1200, .64)
+    Width(own, "an older recording on a screen of another shape")
     Healthy(world)
 end
 

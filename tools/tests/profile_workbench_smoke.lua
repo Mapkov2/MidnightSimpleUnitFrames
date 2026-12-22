@@ -13,6 +13,7 @@ local mw = Open(root, flavor, { page = "home", clientScriptBindings = true, tocM
         MW.InstallNativeUnitInputs(world)
     end }, arg[3])
 local M, W, F = mw.M, mw.core.ProfileWorkbench, mw.core.ProfileFields
+mw.env.GetPhysicalScreenSize = function() return 1920, 1080 end -- the size of the world's UIParent
 assert(W, "profile workbench is loaded on every supported client")
 local db = M.EnsureDB()
 
