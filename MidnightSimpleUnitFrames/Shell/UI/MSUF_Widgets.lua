@@ -441,8 +441,8 @@ end
 
 --- Prompts for the core and the menu (the Options addon's M.ShowPrompt calls
 --- these with the menu's look). Nothing here writes Blizzard's
---- StaticPopupDialogs. A question with two buttons that Escape may cancel uses
---- Blizzard's generic dialogs (Blizzard_StaticPopup GENERIC_CONFIRMATION and
+--- StaticPopupDialogs. Outside the Gamepad UI, two-button questions that
+--- Escape may cancel use Blizzard's generic dialogs (Blizzard_StaticPopup GENERIC_CONFIRMATION and
 --- GENERIC_INPUT_BOX, the same on live, forever, classic, classic_era and
 --- classic_anniversary): they read the text, the button labels and the
 --- callbacks from a data table. Escape and the second button both run the
@@ -454,8 +454,8 @@ end
 --- replaced one runs no callback. The caller translates and formats the text
 --- when it shows the prompt; nothing times out.
 ---
---- spec: text, accept / cancel (button labels; the generic dialog defaults to
---- YES / NO), onAccept(text), onCancel(), showAlert, single (one button),
+--- spec: text, accept / cancel (default YES / NO, DONE / CANCEL for input),
+--- onAccept(text), onCancel(), showAlert, single (one button),
 --- hideOnEscape (false: Escape does not answer), owned (always the owned
 --- frame), input = { maxLetters = n }, canAnswer(field) (optional answer gate
 --- of the owned frame; field: "onAccept" or "onCancel").
@@ -483,7 +483,6 @@ local function GenericPromptData(key)
 end
 local function ShowGenericPrompt(key, spec, style)
     local data = GenericPromptData(key)
-    if data.which then StaticPopup_Hide(data.which, data) end
     data.which = spec.input and "GENERIC_INPUT_BOX" or "GENERIC_CONFIRMATION"
     data.spec, data.text_arg1 = spec, spec.text
     data.acceptText, data.cancelText, data.showAlert = spec.accept, spec.cancel, spec.showAlert
@@ -493,14 +492,26 @@ local function ShowGenericPrompt(key, spec, style)
     if style and style.raise then style.raise(dialog) end
     return dialog
 end
+local function PromptInputText(box)
+    local text = box:GetText()
+    if not MSUF.Util.IsSecret(text) and text:find("%S") then return text end
+end
 local function PromptButtonClick(button)
     local frame = button:GetParent()
+    local box, text = frame._msufPromptInput
+    if box and box:IsShown() and button == frame._msufPromptButtons[1] then
+        text = PromptInputText(box)
+        if not text then return end
+    end
     local spec = frame._msufPromptSpec
     local field = button._msufPromptField
     if spec.canAnswer and not spec.canAnswer(field) then return end
     if field ~= "onAccept" or not spec.keepOpenOnAccept then frame:Hide() end
     local handler = spec[field]
-    if handler then handler() end
+    if handler then handler(text) end
+end
+local function PromptBack(frame)
+    if frame._msufPromptSpec.hideOnEscape ~= false then PromptButtonClick(frame._msufPromptButtons[2]) end
 end
 local function PromptReloadClick()
     -- Forever can block ReloadUI if the click has already closed the dialog
@@ -515,7 +526,7 @@ local function PromptKeyDown(frame, key)
     if InCombatLockdown() then return end
     local escape = key == "ESCAPE"
     frame:SetPropagateKeyboardInput(not escape)
-    if escape then PromptButtonClick(frame._msufPromptButtons[2]) end
+    if escape then PromptBack(frame) end
 end
 local function DefaultPromptPanel(parent)
     local frame = PixelLayoutRegion(CreateFrame("Frame", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil))
@@ -551,6 +562,8 @@ local function BuildPromptFrame(style)
     frame._msufPromptAlert, frame._msufPromptText, frame._msufPromptButtons = alert, text, buttons
     frame._msufPromptPriority = style and style.priority or DefaultPromptPriority
     frame:Hide()
+    local pad = MSUF.PadNavigation
+    if pad then pad.Track(frame, PromptBack) end
     return frame
 end
 local function PaintPromptChoices(frame)
@@ -592,6 +605,36 @@ local function LayoutPromptChoices(frame, spec)
     PaintPromptChoices(frame)
     return spec.choices and 38 or 0
 end
+local function LayoutPromptInput(frame, input, offset)
+    local box, accept = frame._msufPromptInput, frame._msufPromptButtons[1]
+    if not input then
+        if box then
+            box:Hide()
+            accept:SetEnabled(true)
+        end
+        return 0
+    end
+    if not box then
+        box = PixelLayoutRegion(CreateFrame("EditBox", nil, frame, "BackdropTemplate"))
+        frame._msufPromptInput = box
+        box:EnableMouse(true)
+        box:SetAutoFocus(false)
+        box:SetTextInsets(8, 8, 0, 0)
+        UI.ApplyFontRole(box, "body", FONT, "")
+        UI.EditBox(box)
+        box:SetScript("OnTextChanged", function(self) accept:SetEnabled(PromptInputText(self) ~= nil) end)
+        box:SetScript("OnEnterPressed", function() PromptButtonClick(accept) end)
+        box:SetScript("OnEscapePressed", function() PromptBack(frame) end)
+    end
+    box:ClearAllPoints()
+    box:SetPoint("BOTTOM", frame, "BOTTOM", 0, 54 + offset)
+    box:SetSize(frame:GetWidth() - 36, 24)
+    box:SetMaxLetters(input.maxLetters or 24)
+    box:SetText("")
+    box:Show()
+    accept:SetEnabled(false)
+    return 38
+end
 local function LayoutPromptFrame(frame, spec)
     local text, accept, cancel = frame._msufPromptText, frame._msufPromptButtons[1], frame._msufPromptButtons[2]
     -- An explicit text width, so the string height is known before the frame
@@ -603,9 +646,9 @@ local function LayoutPromptFrame(frame, spec)
     text:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -18)
     text:SetWidth(width - inset - 18)
     text:SetText(spec.text)
-    accept:SetText(spec.accept)
+    accept:SetText(spec.accept or (spec.input and DONE or YES))
     accept:SetScript("OnClick", spec.reload and PromptReloadClick or PromptButtonClick)
-    cancel:SetText(spec.cancel or "")
+    cancel:SetText(spec.cancel or (spec.input and CANCEL or NO))
     cancel:SetShown(not spec.single)
     accept:ClearAllPoints()
     cancel:ClearAllPoints()
@@ -615,8 +658,9 @@ local function LayoutPromptFrame(frame, spec)
         accept:SetPoint("BOTTOMRIGHT", frame, "BOTTOM", -6, 16)
         cancel:SetPoint("BOTTOMLEFT", frame, "BOTTOM", 6, 16)
     end
-    local choicesHeight = LayoutPromptChoices(frame, spec)
-    frame:SetHeight(max(spec.showAlert and 64 or 0, text:GetStringHeight() or 0) + 18 + 16 + 22 + 16 + choicesHeight)
+    local extra = LayoutPromptChoices(frame, spec)
+    extra = extra + LayoutPromptInput(frame, spec.input, extra)
+    frame:SetHeight(max(spec.showAlert and 64 or 0, text:GetStringHeight() or 0) + 18 + 16 + 22 + 16 + extra)
 end
 local function ShowFramePrompt(key, spec, style)
     local frame = promptFrames[key] or BuildPromptFrame(style)
@@ -635,9 +679,14 @@ local function ShowFramePrompt(key, spec, style)
 end
 --- Shows the prompt for `key` (see the spec above) and returns its frame.
 function UI.ShowPrompt(key, spec, style)
-    if spec.reload or spec.single or spec.hideOnEscape == false or spec.owned then
+    local data, frame = promptData[key], promptFrames[key]
+    if data and data.which then StaticPopup_Hide(data.which, data) end
+    -- Blizzard's generic dialogs hide SmartNavigation, so our menu would still take the pad.
+    local pad = MSUF.PadNavigation
+    if spec.reload or spec.single or spec.hideOnEscape == false or spec.owned or (pad and pad.IsGamepadUI()) then
         return ShowFramePrompt(key, spec, style)
     end
+    if frame then frame:Hide() end
     return ShowGenericPrompt(key, spec, style)
 end
 --- Hides the prompt for `key` without answering it.

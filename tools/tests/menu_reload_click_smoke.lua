@@ -64,4 +64,104 @@ for _, run in ipairs({ slashReload, function() dispatch("reload") end }) do
     assert(typed == 1, "a typed reload did not run out of combat")
     typed = 0
 end
+-- The Gamepad UI must move A and B to the question, then back to the menu.
+if flavor == "Forever" then
+    local pad, input = assert(mw.core.PadNavigation)
+    env.YES, env.NO, env.DONE, env.CANCEL = "Yes", "No", "Done", "Cancel"
+    local popups = assert(loadfile(root .. "/tools/tests/static_popup_stub.lua"))().Install(env)
+    assert(M.Open("profiles"))
+    mw:RunTimers()
+    local reset
+    for _, widget in ipairs(M.cache.profiles.searchWidgets) do
+        local record = widget._msuf2RuntimeControlRecord
+        if record and record.controlId:find("profile.reset.current", 1, true) then reset = widget end
+    end
+    assert(reset, "no profile reset button"):EnableMouse(true)
+    local gamepad, asks, resets = true, 0, 0
+    env.InputUtil = { IsGamepadUIEnabled = function() return gamepad end }
+    local methods, create = mw.world.widgets.Methods, env.CreateFrame
+    methods.EnableGamePadButton = function(self, active) if active then input = self end end
+    methods.EnableGamePadStick = function() end
+    -- Supply native visibility events and the widgets' mouse and layout defaults.
+    env.CreateFrame = function(kind, ...)
+        local frame = create(kind, ...)
+        if kind == "Frame" then MenuWorld.FireVisibilityScripts(frame) end
+        if kind == "Button" then frame:EnableMouse(true) end
+        if kind == "EditBox" then
+            function frame:GetRect() return self.left, select(5, self:GetPoint()), self.width, self.height end
+        end
+        return frame
+    end
+    env.GameTooltip = false -- the widget fixture has no tooltip owner methods
+    M.ResumeForeverPadNavigation()
+    assert(pad.SelectControl(reset) and pad.IsCapturing())
+    local function Press(button) input:GetScript("OnGamePadButtonDown")(input, button) end
+    local confirm = M.ShowPageResetConfirm
+    M.ShowPageResetConfirm = function(key) asks = asks + 1 return confirm(key) end
+    M.ResetPageToDefaults = function(key) assert(key == "profiles") resets = resets + 1 end
+    Press("PAD1")
+    assert(asks == 1 and resets == 0, "profile reset bypassed confirmation")
+    Press("PAD1")
+    assert(asks == 1 and resets == 1 and popups.created == 0,
+        ("pad reset asked %d, answered %d, Blizzard dialogs %d"):format(asks, resets, popups.created))
+    assert(not dialog:IsShown() and pad.GetSelection() == reset, "accept did not restore menu focus")
+    Press("PAD1")
+    Press("PAD2")
+    assert(not dialog:IsShown() and mw.win:IsShown() and resets == 1, "Back answered or closed the menu")
+    local request = { generic = true, text = "Reset?", onAccept = function() resets = resets + 1 end }
+    M.ConfirmEditorReset("provider", request)
+    assert(popups.created == 0 and dialog:IsShown(), "provider bypassed gamepad confirmation")
+    assert(dialog._msufPromptButtons[1]:GetText() == env.YES and dialog._msufPromptButtons[2]:GetText() == env.NO)
+    M.CancelEditorReset()
+    request.onAccept()
+    assert(not dialog:IsShown() and resets == 1, "dismissed provider question still applied")
+
+    local answer, cancelled
+    local spec = { text = "Spell", accept = "Add", cancel = "Cancel", input = { maxLetters = 255 },
+        onAccept = function(value) answer = value end, onCancel = function() cancelled = true end }
+    M.ShowPrompt("spell", spec)
+    local edit = assert(pad.GetSelection())
+    assert(edit:IsObjectType("EditBox") and edit.maxLetters == 255 and edit:GetText() == "", "no pad input")
+    local secrets = assert(loadfile(root .. "/tools/tests/classpower_secrets.lua"))()
+    env.issecretvalue = secrets.IsSecret
+    local stop = secrets.Watch(mw.world.root .. "/MidnightSimpleUnitFrames/Shell/UI/MSUF_Widgets.lua", { strict = true })
+    edit.GetText = function() return secrets.New("string") end
+    MenuWorld.FireScript(edit, "OnTextChanged")
+    MenuWorld.FireScript(edit, "OnEnterPressed")
+    edit.GetText = nil
+    assert(#stop() == 0 and not answer and dialog:IsShown(), "restricted edit text reached the answer")
+    Press("PAD1")
+    assert(pad.Keyboard.target == edit, "A did not start typing")
+    edit:SetText("   ")
+    MenuWorld.FireScript(edit, "OnTextChanged")
+    assert(not dialog._msufPromptButtons[1]:IsEnabled(), "blank input enabled Add")
+    edit:SetText("12345")
+    MenuWorld.FireScript(edit, "OnTextChanged")
+    Press("PADFORWARD")
+    assert(answer == "12345" and not dialog:IsShown() and not pad.Keyboard.target, "keyboard lost the answer")
+    spec.accept, spec.cancel = nil, nil
+    M.ShowPrompt("spell", spec)
+    assert(edit:GetText() == "" and not dialog._msufPromptButtons[1]:IsEnabled(), "reused input kept text")
+    assert(dialog._msufPromptButtons[1]:GetText() == env.DONE and dialog._msufPromptButtons[2]:GetText() == env.CANCEL,
+        "input lost the generic button labels")
+    Press("PAD2")
+    assert(cancelled and not dialog:IsShown() and mw.win:IsShown() and popups.created == 0, "Back lost Cancel")
+    local question = mw.core.UI.ShowPrompt("choice", { text = "Choose", hideOnEscape = false,
+        accept = "Okay", cancel = "Undo", onCancel = function() error("Back chose Undo") end })
+    Press("PAD2")
+    assert(question:IsShown() and pad.IsSelectionIn(question), "Back dismissed a required choice")
+    Press("PAD1")
+    assert(not question:IsShown() and pad.GetSelection() == reset, "Core prompt lost the pad")
+    gamepad = false
+    local native = M.ShowPrompt("spell", spec)
+    assert(native.which == "GENERIC_INPUT_BOX" and native:GetEditBox().maxLetters == 255)
+    gamepad = true
+    local owned = M.ShowPrompt("spell", spec)
+    assert(owned:IsShown() and not native:IsShown(), "switching to gamepad duplicated a question")
+    gamepad = false
+    local again = M.ShowPrompt("spell", spec)
+    assert(not owned:IsShown() and again:IsShown(), "switching to mouse left the pad prompt open")
+    print("PASS Forever gamepad confirmation, cancellation and text input")
+end
+
 print("Reload clicks retain their dialog through combat and a returning native call: " .. flavor)

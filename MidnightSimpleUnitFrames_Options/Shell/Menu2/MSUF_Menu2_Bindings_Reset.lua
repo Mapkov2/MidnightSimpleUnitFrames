@@ -811,7 +811,8 @@ function M.ConfirmEditorReset(key, spec)
         if M.activeKey ~= page or ActiveProfileName() ~= name or M.EnsureDB() ~= profile or M.BlockCombatAction() then return false end
         return accept()
     end
-    if spec.generic then
+    local pad = MSUF.PadNavigation
+    if spec.generic and not (pad and pad.IsGamepadUI()) then
         request.generic = { text = "%s", text_arg1 = spec.text, callback = spec.onAccept }
         return StaticPopup_ShowCustomGenericConfirmation(request.generic)
     end
