@@ -1144,6 +1144,23 @@ do
         Check(tonumber(unitBar.editSize:GetText()) == font, "castbar did not restore the inherited size")
     end
 end
+-- An exponent beyond every number leaves the offset and the field alone; the next real number still counts.
+do
+    Click(name)
+    local function Type(text, event)
+        MenuWorld.FireScript(unitBar.editX, "OnEditFocusGained")
+        unitBar.editX:SetText(text)
+        MenuWorld.FireScript(unitBar.editX, event)
+        Settle()
+    end
+    local stored, shown = M.EnsureDB().player.nameOffsetX, unitBar.editX:GetText()
+    Type("1e999", "OnEnterPressed")
+    Check(M.EnsureDB().player.nameOffsetX == stored and unitBar.editX:GetText() == shown, "1e999 was taken as an offset")
+    Type("-1e999", "OnEditFocusLost")
+    Check(M.EnsureDB().player.nameOffsetX == stored and unitBar.editX:GetText() == shown, "-1e999 was taken as an offset")
+    Type("-12", "OnEnterPressed")
+    Check(unitBar.editX:GetText() == "-12" and M.EnsureDB().player.nameOffsetX ~= stored, "a typed offset was refused")
+end
 
 assert(mw:Select("gf_layout") ~= false)
 Settle()
