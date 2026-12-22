@@ -17,6 +17,33 @@ local mw = MW.Open(root, flavor, { clientScriptBindings = true, nativeButtonLife
     end })
 local M, core, db = mw.M, mw.core, mw.env.MSUF_DB
 local text = core.UFText
+do
+    local frame = mw.env.CreateFrame("Frame", nil, mw.env.UIParent)
+    frame.MSUFUnitKey = "target"
+    local conf = db.target
+    local prior = { conf.showHP, conf.textLeft, conf.textCenter, conf.textRight }
+    conf.showHP, conf.textLeft, conf.textCenter, conf.textRight = true, "NONE", "PERCENT", "ABSORB"
+    for _, center in ipairs({ "PERCENT", "NONE", "CURRENTABSORB" }) do
+        conf.textCenter = center
+        frame.MSUFSpec = core.UF.Config.RefreshUnit("target")
+        text.Apply(frame, frame.MSUFSpec)
+        local rt = frame._msufTextRuntime
+        assert(rt.healthAbsorbSlotCount == 1, "expected a separate absorb slot")
+        text.SetHealthTextColor(frame, rt, 0.1, 0.6, 0.9, 0.7)
+        local r, green, blue, alpha = frame.hpTextRight:GetTextColor()
+        assert(r == 0.1 and green == 0.6 and blue == 0.9 and alpha == 0.7, "absorb slot missed color or opacity")
+        if Secrets then
+            local opaque = Secrets.New("number")
+            local stop = Secrets.Watch(root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/MSUF_UF_Text_Common.lua", { strict = true })
+            text.SetHealthTextColor(frame, rt, opaque, 0.3, 0.4, opaque)
+            assert(#stop() == 0 and frame._msufHealthTextR == nil, "restricted color was inspected or cached")
+            assert(rawequal(frame.hpTextRight:GetTextColor(), opaque) and frame.hpTextRight._msufTextR == nil, "absorb lost restricted color")
+            if center ~= "NONE" then assert(rawequal(frame.hpTextCenter:GetTextColor(), opaque), "value slot lost restricted color") end
+        end
+    end
+    conf.showHP, conf.textLeft, conf.textCenter, conf.textRight = unpack(prior, 1, 4)
+    core.UF.Config.RefreshUnit("target")
+end
 -- Public health can be paired with a restricted absorb. The combined writer must
 -- forward the suffix to the font string without testing or caching its value.
 if Secrets then

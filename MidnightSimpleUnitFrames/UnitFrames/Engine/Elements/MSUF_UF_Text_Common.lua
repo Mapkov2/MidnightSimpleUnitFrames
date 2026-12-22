@@ -242,26 +242,25 @@ local function SetHealthTextSlotColorSecret(fs, r, g, b, a)
   fs._msufTextR, fs._msufTextG, fs._msufTextB, fs._msufTextA = nil, nil, nil, nil
 end
 
-local function SetHealthTextSlotsColor(slots, count, setter, r, g, b, a)
-  if not (slots and count and count > 0) then
-    return false
-  end
-  for i = 1, count do
-    local slot = slots[i]
-    setter(slot and slot.fs, r, g, b, a)
-  end
-  return true
+local function SetHealthTextSlotsColor(rt, setter, r, g, b, a)
+  if not rt then return false end
+  local slots, count = rt.healthSlots, rt.healthValueSlotCount or 0
+  for i = 1, count do setter(slots[i].fs, r, g, b, a) end
+  local absorbs = rt.healthAbsorbSlotCount or 0
+  for i = 1, absorbs do setter(rt.healthAbsorbSlots[i].fs, r, g, b, a) end
+  return count + absorbs > 0
 end
 
 local function SetHealthTextColor(frame, rt, r, g, b, a)
-  a = a or 1
+  local secretAlpha = issecretvalue(a) == true
+  if not secretAlpha and a == nil then a = 1 end
   -- issecretvalue is authoritative for each component: a false result means the
   -- value is a plain Lua number and may be compared/memoized safely. Any secret
   -- component routes through the secret setter, which also clears the memo so a
   -- later plain tuple can never be skipped against a stale secret write.
   if issecretvalue(r) == true or issecretvalue(g) == true
-    or issecretvalue(b) == true or issecretvalue(a) == true then
-    if not SetHealthTextSlotsColor(rt and rt.healthSlots, rt and rt.healthSlotCount, SetHealthTextSlotColorSecret, r, g, b, a) then
+    or issecretvalue(b) == true or secretAlpha then
+    if not SetHealthTextSlotsColor(rt, SetHealthTextSlotColorSecret, r, g, b, a) then
       SetHealthTextSlotColorSecret(frame.hpTextLeft, r, g, b, a)
       SetHealthTextSlotColorSecret(frame.hpTextCenter, r, g, b, a)
       SetHealthTextSlotColorSecret(frame.hpTextRight, r, g, b, a)
@@ -275,7 +274,7 @@ local function SetHealthTextColor(frame, rt, r, g, b, a)
     and frame._msufHealthTextA == a then
     return
   end
-  if not SetHealthTextSlotsColor(rt and rt.healthSlots, rt and rt.healthSlotCount, SetHealthTextSlotColor, r, g, b, a) then
+  if not SetHealthTextSlotsColor(rt, SetHealthTextSlotColor, r, g, b, a) then
     SetHealthTextSlotColor(frame.hpTextLeft, r, g, b, a)
     SetHealthTextSlotColor(frame.hpTextCenter, r, g, b, a)
     SetHealthTextSlotColor(frame.hpTextRight, r, g, b, a)
