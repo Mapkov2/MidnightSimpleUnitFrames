@@ -5,6 +5,7 @@ local now, timers, nextFrames, phases, turns=0,{}, {},{},{}
 local active, combat=true,false
 local env=setmetatable({}, {__index=_G}); env._G=env
 local NS={PublicGlobals={},Castbars={Config={Invalidate=function() end},UNIT_CASTBAR={}}}
+NS.Lifecycle={SystemOff=function(key) assert(key == "unitframes") return false end}
 local schedulerFrame
 env.CreateFrame=function()
     schedulerFrame={SetScript=function(self,_,fn) self.update=fn end}
