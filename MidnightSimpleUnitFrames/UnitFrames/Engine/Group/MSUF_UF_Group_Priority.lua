@@ -27,6 +27,7 @@ local GetRaidRosterInfo = GetRaidRosterInfo
 local UnitName = UnitName
 local UnitGUID = UnitGUID
 local UnitGroupRolesAssigned = UnitGroupRolesAssigned
+local UnitInRaid = UnitInRaid
 local issecretvalue = issecretvalue
 local wipe = wipe or table.wipe
 
@@ -470,6 +471,18 @@ function GF.IsPriorityGroupUnit(unit)
   return IsUnitForGroup(unit, CurrentGroupType())
 end
 
+--- The roster unit behind a group frame's unit, or nil. The Party layout shown inside a raid hands out
+--- player and party1-4, while Priority Frames read that roster as raidN.
+local function RosterUnit(unit)
+  unit = PlainString(unit)
+  local groupType = CurrentGroupType()
+  if groupType == "raid" and IsUnitForGroup(unit, "party") then
+    local index = UnitInRaid(unit)
+    unit = issecretvalue(index) ~= true and type(index) == "number" and "raid" .. index or nil
+  end
+  return IsUnitForGroup(unit, groupType) and unit or nil
+end
+
 local function UnitRosterIdentity(unit)
   unit = PlainString(unit)
   local groupType = CurrentGroupType()
@@ -534,11 +547,8 @@ local function FindHoveredFrame(frame, unit, kind)
   if frame._msufGFIsPreviewFrame == true then return end
   if frame.IsShown and not frame:IsShown() then return end
   if frame.IsMouseOver and frame:IsMouseOver() then
-    local candidate = unit or frame.MSUFUnitKey
-    if GF.IsPriorityGroupUnit(candidate) then
-      hoveredUnit = candidate
-      return true
-    end
+    hoveredUnit = RosterUnit(unit or frame.MSUFUnitKey)
+    if hoveredUnit then return true end
   end
 end
 
@@ -557,8 +567,8 @@ function GF.GetHoveredPriorityUnit()
           local kind = visual and visual._msufGFKind
           if visual and visual._msufIsGroupFrame == true and visual._msufGFIsPreviewFrame ~= true
             and (kind == "party" or kind == "raid" or kind == "mythicraid") then
-            local unit = PlainString(shell.GetAttribute and shell:GetAttribute("unit") or visual.MSUFUnitKey)
-            if GF.IsPriorityGroupUnit(unit) then return unit end
+            local unit = RosterUnit(shell.GetAttribute and shell:GetAttribute("unit") or visual.MSUFUnitKey)
+            if unit then return unit end
           end
           frame = frame.GetParent and frame:GetParent() or nil
         end
@@ -568,8 +578,7 @@ function GF.GetHoveredPriorityUnit()
   GF.ForEachFrame(FindHoveredFrame, false)
   local unit = hoveredUnit
   hoveredUnit = nil
-  unit = PlainString(unit)
-  return GF.IsPriorityGroupUnit(unit) and unit or nil
+  return unit
 end
 
 --- Hover-hotkey feedback: one locale key per TogglePriorityUnit result code.

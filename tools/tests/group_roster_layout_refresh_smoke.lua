@@ -1,8 +1,9 @@
 -- lua tools/tests/group_roster_layout_refresh_smoke.lua <root> [flavor]
 -- What a settled roster change has to bring along besides the unit tokens, on the real group runtime:
--- the block anchor covers every subgroup that is shown, aura icons take the size of the raid's step.
+-- the block anchor covers every subgroup that is shown, aura icons take the size of the raid's step, and the
+-- Priority Frames key knows a raid member on whichever block the mouse is over.
 local root, flavor = arg[1] or ".", arg[2] or "Mainline"
-local subgroup = {}
+local subgroup, hovered, hidden = {}, {}, {}
 local h = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))().New(root, flavor, {
     nativeLayout = true,
     beforeBoot = function(world)
@@ -20,6 +21,13 @@ local h = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))().New(
                 nil, true, false, nil, nil, "DAMAGER"
         end
         env.IsInInstance = function() return false, "none" end
+        env.issecretvalue = function(value) return value == hidden end
+        env.GetMouseFoci = function() return hovered end
+        env.UnitInRaid = function(unit)
+            if hidden.on then return hidden end
+            unit = world.raidAliases and world.raidAliases[unit] or unit
+            for index = 1, world.raid and #world.units or 0 do if world.units[index] == unit then return index end end
+        end
     end,
 })
 local GF = h.GF
@@ -140,5 +148,39 @@ do
     GF.RefreshAll()
 end
 
+-- Show Party Frames in Raid: the Party block hands out party1-4 for members whose raid button says raidN. The
+-- Priority Frames key has to pin and unpin the same player from either block.
+do
+    party.enabled, party.showPartyInRaid, party.showPlayer = true, true, true
+    priority.enabled, priority.autoTanks = true, false
+    local function Press(unit, code, pinned)
+        local frame = assert(GF.FrameForUnit(unit), unit .. " has no button")
+        hovered[1] = frame._msufSecureShell or frame
+        local _, answer = h.env.MSUF_Keybind_TogglePriorityFrame()
+        h:RunDeferred()
+        local pin = GF.GetPriorityPins()[1]
+        assert(answer == code, ("the key answered %s over %s, expected %s"):format(tostring(answer), unit, code))
+        assert((pin and pin.name) == pinned, ("the pin after %s is %s"):format(unit, tostring(pin and pin.name)))
+        hovered[1] = nil
+    end
+    h:SetRaid(6, { 5, 6 })
+    GF.RefreshAll()
+    Settle()
+    Press("party1", "ADDED", "Name-raid5")
+    Press("raid5", "REMOVED", nil)
+    h:SetRaid(6, { 6, 5 })
+    Settle()
+    Press("party1", "ADDED", "Name-raid6")
+    Press("party1", "REMOVED", nil)
+    -- Without a mouse focus the key looks for the frame under the cursor.
+    local under = GF.FrameForUnit("party2")
+    under.IsMouseOver = function() return true end
+    assert(GF.GetHoveredPriorityUnit() == "raid5", "the frame under the cursor was not found")
+    under.IsMouseOver = nil
+    hidden.on = true
+    Press("party1", "INVALID_UNIT", nil)
+    hidden.on = nil
+end
+
 assert(#h.violations == 0, h.violations[1])
-print("roster changes carry the raid block and the icon size along: " .. flavor)
+print("roster changes carry block, icon size and Priority Frames along: " .. flavor)
