@@ -22,6 +22,9 @@ local h = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))().New(
                 nil, true, false, nil, nil, "DAMAGER"
         end
         env.IsInInstance = function() return false, "none" end
+        -- What a profile switch reads outside the group frames.
+        env.MAX_BOSS_FRAMES, env.MAX_ARENA_ENEMIES = 5, 5
+        env.UnitPowerMax, env.UnitPower = function() return 5 end, function() return 3 end
         local unitName = env.UnitName
         env.UnitName = function(unit) return occupant[unit] or unitName(unit) end
         env.issecretvalue = function(value) return value == hidden end
@@ -147,6 +150,69 @@ do
         base = GF.CompileSpec("raid")
     end
     auras.dynamicScale = false
+    GF.ClearPriorityPins()
+    priority.enabled = false
+    GF.RefreshAll()
+end
+
+-- Priority Frames draw with the settings of the raid block. A raid size step leaves a strip with a size of its own as
+-- it is, and so does a switch to a profile with the same raid size: its buttons still have to take the new settings.
+do
+    local powerHeight, scan, scans = raid.powerHeight, GF.ScanHeader, 0
+    GF.ScanHeader = function(key, kind)
+        if key == "priority" then scans = scans + 1 end
+        return scan(key, kind)
+    end
+    local function Drawn(frame)
+        local visual = frame._msufVisualFrame or frame
+        return { ["power bar height"] = visual.powerBar:GetHeight(), ["role icon size"] = visual.roleIcon:GetWidth(),
+            ["buff icon size"] = visual.MSUFSpec.auras.buffIconSize, ["bar texture"] = visual.hpBar.statusBarTexture.texture }
+    end
+    local function Check(label, height)
+        local pinned
+        for _, child in ipairs(h:Children(GF.headers.priority)) do if child:IsShown() then pinned = child end end
+        local strip, button = Drawn(assert(pinned, label .. ": no Priority frame")), Drawn(GF.FrameForUnit("raid2"))
+        assert(button["power bar height"] == height, label .. ": the raid button did not take its new power bar height")
+        for part, value in pairs(button) do
+            assert(strip[part] == value, ("%s: %s %s on the Priority frame, %s on the raid button"):format(
+                label, part, tostring(strip[part]), tostring(value)))
+        end
+        Settle()
+        scans = 0
+        Settle()
+        assert(scans == 0, label .. ": every roster event scans the Priority Frames again")
+    end
+    tanks.raid2, occupant.player = true, "Me"
+    raid.powerHeight, raid.frameScaleMode = 10, "auto"
+    raid.autoScaleIndicatorsOnResize, raid.autoScaleAurasOnResize = true, true
+    priority.enabled, priority.autoTanks, priority.width, priority.height = true, false, 90, 36
+    h:SetRaid(10)
+    GF.RefreshAll()
+    Settle()
+    assert(GF.TogglePriorityUnit("raid2"))
+    h:RunDeferred()
+    Check("10 members", 10)
+    for _, step in ipairs({ { 30, 7 }, { 10, 10 } }) do
+        h:SetRaid(step[1])
+        Settle()
+        Check(step[1] .. " members", step[2])
+    end
+    priority.width, priority.height = 0, 0
+    GF.RefreshAll()
+    local profiles, first = h.env.MSUF_GlobalDB.profiles, h.env.MSUF_ActiveProfile
+    profiles.Other = h.env.CopyTable(h.env.MSUF_DB)
+    local other = profiles.Other.gf_raid
+    other.powerHeight, other.barTextureOverride, other.barTexture = 14, true, "Interface\\Buttons\\WHITE8X8"
+    for _, step in ipairs({ { "Other", 14 }, { first, 10 } }) do
+        assert(h.env.MSUF_SwitchProfile(step[1]))
+        h:RunDeferred()
+        Check("profile " .. step[1], step[2])
+    end
+    -- A stored profile is packed when the player leaves it: the settings came back in new tables.
+    party, raid, priority = GF.GetConf("party"), GF.GetConf("raid"), GF.GetPriorityConf()
+    profiles.Other, tanks.raid2, occupant.player, GF.ScanHeader = nil, nil, nil, scan
+    raid.powerHeight, raid.frameScaleMode = powerHeight, "off"
+    raid.autoScaleIndicatorsOnResize, raid.autoScaleAurasOnResize = false, false
     GF.ClearPriorityPins()
     priority.enabled = false
     GF.RefreshAll()
