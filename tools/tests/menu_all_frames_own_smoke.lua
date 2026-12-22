@@ -29,6 +29,7 @@
 --            frames) and the open step's chips; a reopen with no write does no own work
 --   chips    a chip writes exactly its frame's own slots, "All the same" exactly every own frame's: one undo step each
 --   marks    an open row that frames own carries the orange mark until a release
+--   heirs    a write of the name size or of a Dead / Offline text value shows at once in the rows of the texts that take it
 --   warm     own counts are learned in timer slices while All frames is open, never while the menu is closed
 -- A raw profile write is announced as real writers do (ApplyService.NoteWrite, which SyncExternalHistoryState also calls): the own
 -- values read it through the write stamp.
@@ -1026,6 +1027,55 @@ Case("marks", function()
     assert(holder.ownMark:IsShown(), "Undo did not bring the mark back")
     db.target.nameFontSize = nil
     M.SyncExternalHistoryState()
+end)
+
+-- An indicator text without a size of its own has its frame's name size, a Ghost, AFK or DND text without a value of its own the
+-- Dead / Offline text's: their rows show a write of that row as a fresh read does.
+Case("heirs", function()
+    Catalog()
+    local function Shown()
+        local list = {}
+        for id, row in pairs(rows) do list[id] = tostring(Own.Value(row)) .. ", own " .. OwnScopes(row) end
+        return list
+    end
+    local sources = { { "nameFontSize", 20, "levelIndicatorSize", "raceIndicatorSize", "classTextIndicatorSize", "raidGroupNameSize",
+        "stanceIndicatorSize" } }
+    for name, value in pairs({ Size = 20, Layer = 4, Anchor = "TOPLEFT", OffsetX = 9, OffsetY = 11 }) do
+        sources[#sources + 1] = { "statusText" .. name, value, "statusGhostText" .. name, "statusAFKText" .. name, "statusDNDText" .. name }
+    end
+    for _, item in ipairs(sources) do
+        local source, value = item[1], item[2]
+        Announce()
+        Shown()
+        Access(Row(source)).write(value)
+        local after = Shown()
+        for i = 3, #item do
+            local shown = Own.Value(Row(item[i]))
+            assert(shown == value, item[i] .. " shows " .. tostring(shown) .. " after " .. source .. " was set to " .. value)
+        end
+        Announce()
+        for id, fresh in pairs(Shown()) do
+            assert(after[id] == fresh, id .. " shows " .. after[id] .. " after " .. source .. " was set to " .. value .. ", not " .. fresh)
+        end
+        assert(M.Undo())
+        mw:RunTimers()
+    end
+    -- The state texts share a section: the rows on screen are read again.
+    local ui = AllFrames()
+    local function Slider(id)
+        local row = Row(id)
+        assert(ui:Reveal("all frames", "Status text", row))
+        mw:RunTimers()
+        return assert(ui.unitEditorWidgets[row.key], "no slider for " .. id)
+    end
+    local ghost, dead = Slider("statusGhostTextSize"), Slider("statusTextSize")
+    assert(ghost:IsVisible() and ghost:GetValue() ~= 20, "the Ghost size is not on screen or already 20")
+    World.FireScript(dead, "OnValueChanged", 20)
+    assert(ghost:GetValue() == 20, "the Ghost size on screen stays at " .. ghost:GetValue() .. " after the Dead / Offline size was set to 20")
+    mw:RunTimers()
+    assert(M.Undo())
+    mw:RunTimers()
+    Leave(ui)
 end)
 
 -- The saved paths whose values differ between two copies of the profile.

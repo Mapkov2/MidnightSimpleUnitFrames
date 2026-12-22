@@ -276,6 +276,7 @@ function Own.Wrote(setting)
     if wrote ~= WIPE and key then
         wrote[key] = true
         if key == "general.castbarSpellNameFontSize" then wrote["general.castbarTimeFontSize"] = true end
+        for _, heir in ipairs(setting.heirs or EMPTY) do wrote[heir] = true end
     end
 end
 

@@ -414,6 +414,14 @@ local groupIcons = {
     roleIcon = { 1, "role", "TANK" }, readyCheckIcon = { 2, "readyCheck", "ready" },
     assistIcon = { 2, "assist" }, summonIcon = { 1, "summon", 1 }, phaseIcon = { 2, "phase" },
 }
+-- An unsaved slot of field shows the value of source (Shown): a write of source changes what field shows, too
+-- (FrameDefaultsOwn.Wrote), and its row in the same section is read again.
+local function Inherits(field, source)
+    if not source then return end
+    source.heirs = source.heirs or {}
+    source.heirs[#source.heirs + 1] = field
+    source.dependents = source.dependents or source.part == field.part
+end
 local function Icons(icons, text)
     local byId = {}
     for _, spec in ipairs(M.GroupSpecs.GF_STATUS_ICON_SPECS) do byId[spec.value] = spec end
@@ -437,6 +445,10 @@ local function Icons(icons, text)
             local field = Add(part, key, caption, initialValue, label, rank, minimum, maximum, other)
             field.indicator, field.groupOnly, field.unitOnly = id, not unit, not group
             field.status = title
+            if unit and title then
+                Inherits(field, title == "Size" and (isText or unit.inlineName) and fields.nameFontSize)
+                Inherits(field, fields[unit["legacy" .. title]])
+            end
             return field
         end
         Property(show, group and group.enabled, nil, initial, nil, nil, basic and #part.settings + 1 or nil)
