@@ -76,7 +76,7 @@ local function ClassResourceShape(masterEnabled)
     local direction = SlantedDirection("player")
     return "SLANTED", SLANTED_MASK_PATHS[direction], SLANTED_EDGE_PATHS[direction], direction
   end
-  if not ReadRoundedBool("roundedClassResources", false) then return nil end
+  if not (ReadRoundedBool("roundedFramesEnabled", false) and ReadRoundedBool("roundedClassResources", false)) then return nil end
   UpdateRoundedMediaState()
   local maskPath, edgePath = CurrentRoundedMedia()
   return "ROUNDED", maskPath, edgePath

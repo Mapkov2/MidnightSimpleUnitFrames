@@ -95,6 +95,25 @@ assert(not MaskOf(cp.bars[2]:GetStatusBarTexture()) and not MaskOf(cp.bars[2]:Ge
 Paint("BAR", false, false)
 assert(TickAlpha() == 1 and not MaskOf(cp.bars[3]._bg), "square pips kept a shape")
 
+-- Slanted bars replace the rounded style and leave its Class resources tick saved: the pips stay square until the
+-- rounded style is back.
+Paint("BAR", true, false)
+local function Shaped()
+    Kit.UpdateSlantedBarState()
+    surface.Paint(scene)
+    return Surface.ClassResourceShape(), MaskOf(cp.bars[3]._bg)
+end
+local shape, anchor = Shaped()
+assert(shape == "ROUNDED" and anchor == cp.bars[3], "rounded pips lost their mask")
+core.FrameShapes.WriteSlanted(profile, true)
+shape, anchor = Shaped()
+assert(Kit.IsEnabled() and shape == nil and not anchor, "slanted frames rounded the square class resource")
+core.FrameShapes.WriteRounded(bars, "roundedFramesEnabled", true)
+shape, anchor = Shaped()
+assert(shape == "ROUNDED" and anchor == cp.bars[3], "the saved Class resources tick was lost")
+for _, key in ipairs(core.FrameShapes.ALL_KEYS) do profile[key].frameBarShape = nil end
+Paint("BAR", false, false)
+
 -- Icons and portraits: a square one follows the bar, a picked one stays.
 local Shape = core.MSUF_Auras3.IconShape
 for _, id in ipairs({ "SLANTED", "SLANTED_MIRROR" }) do

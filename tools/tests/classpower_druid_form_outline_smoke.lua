@@ -36,7 +36,7 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
     end
 end })
 local bars = h.UF.Config.GetDB().bars
-bars.roundedClassResources = true
+bars.roundedFramesEnabled, bars.roundedClassResources = true, true
 bars.classPowerShape = "BAR"
 bars.classPowerOutline = 2
 assert(build and CP and config, "production class resource builder did not load")
