@@ -98,6 +98,9 @@ do
         { { "gf_party", "roleIconY" }, 3, 9 }, { { "general", "gcdBarX" }, 30, 70 },
         { { "player", "detachedPowerBarOriginX" }, 11, 111 }, { { "player", "detachedPowerBarOriginY" }, -22, -222 },
         { { "player", "point" }, "TOPLEFT", "CENTER" }, { { "player", "relativePoint" }, "BOTTOM", "CENTER" },
+        { { "player", "portraitDetachedPoint" }, "LEFT", "RIGHT" }, { { "gf_party", "portraitDetachedTo" }, "TOP", "BOTTOM" },
+        { { "gf_raid", "targetsAttachPoint" }, "LEFT", "TOP" }, { { "gf_priority", "attachGap" }, 8, 60 },
+        { { "bars", "playerHPBarGap" }, 2, 40 }, { { "general", "minimapIconDB", "minimapPos" }, 100, 300 },
         { { "gf_raid", "tier25Width" }, 60, 90, true },
         { { "auras3", "shared", "buffGrowthX" }, db.auras3.shared.buffGrowthX, growth, true },
     }
