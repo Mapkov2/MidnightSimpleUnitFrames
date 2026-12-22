@@ -14,6 +14,7 @@
 -- both are off). With both on, the unit frames and the party header still
 -- build as before. Every profile has the group extras on: pet frames and healer
 -- mana (the player is a healer), and the buff coverage icons on WoW Forever.
+-- Every profile also shows each class power bar without the Player frame.
 -- Group Frames also share the anchor freeze, late anchors and pixel relayout.
 
 local root = assert(arg and arg[1], "repo root required"):gsub("\\", "/"):gsub("/$", "")
@@ -88,6 +89,13 @@ local function LiveExtras(world)
     return table.concat(out, ", ")
 end
 
+-- The Rogue's combo points with a mark, the Alternative Mana bar with a value rule and the second health bar.
+local function ResourceBars()
+    return { classPowerIndependentVisibility = true, showAltMana = true, altManaIndependentVisibility = true, altManaHideWhenEmpty = true,
+        playerHPBarEnabled = true, playerHPBarIndependentVisibility = true,
+        resourceMarks = { { target = "CLASS", resource = "ALL", mode = "PERCENT", value = 50, width = 2, color = { 1, 1, 1 }, mark = true } } }
+end
+
 -- Three pets in columns of two need both pet headers.
 local function Party(partyAnchor)
     return { enabled = true, anchorToFrame = partyAnchor, showSolo = true, petsEnabled = true, petsColumns = 2, petsMaxCount = 3,
@@ -96,7 +104,8 @@ local function Party(partyAnchor)
 end
 
 -- partyAnchor: the global name of a frame the party is attached to. TestProvider exists at login.
-local function NewWorld(partyAnchor)
+-- moonkin: the player is a Balance Druid in Moonkin Form instead of a Rogue.
+local function NewWorld(partyAnchor, moonkin)
     local world = World.New(root, flavor)
     local env = world.env
     env.UnitGroupRolesAssigned = function() return "HEALER" end
@@ -117,6 +126,16 @@ local function NewWorld(partyAnchor)
     env.GetRealmName = function() return "Realm" end
     env.UnitHealth, env.UnitHealthMax = function() return 100 end, function() return 100 end
     env.UnitPower, env.UnitPowerMax = function() return 0 end, function() return 5 end
+    -- Combo points are a class resource on every client.
+    env.UnitClass, env.UnitPowerType = function() return "Rogue", "ROGUE", 4 end, function() return 3, "ENERGY" end
+    env.Enum.PowerType = setmetatable({ Mana = 0, Energy = 3, ComboPoints = 4, LunarPower = 8 }, { __index = env.Enum.PowerType })
+    if moonkin then
+        env.UnitClass = function() return "Druid", "DRUID", 11 end
+        -- WoW Forever has no Astral Power: its Moonkin keeps Mana.
+        env.UnitPowerType = function() if flavor == "Mainline" then return 8, "LUNAR_POWER" end return 0, "MANA" end
+        env.C_SpecializationInfo = setmetatable({ GetSpecialization = function() return 1 end }, { __index = env.C_SpecializationInfo })
+    end
+    env.UnitHasVehicleUI = function() return false end
     if flavor == "Mainline" then
         env.C_Spell = setmetatable({ GetSpellCooldownDuration = function() end }, { __index = env.C_Spell })
     end
@@ -147,8 +166,9 @@ local function NewWorld(partyAnchor)
     return world
 end
 
-local function Login(general, partyAnchor)
-    local world = NewWorld(partyAnchor)
+-- plain: the login alone, without the profile switch at its end.
+local function Login(general, partyAnchor, plain, moonkin)
+    local world = NewWorld(partyAnchor, moonkin)
     local env, methods = world.env, world.widgets.Methods
     -- Who asked: [frame][event or "OnUpdate"] = "file:line".
     local owner = setmetatable({}, { __mode = "k" })
@@ -193,17 +213,20 @@ local function Login(general, partyAnchor)
             profiles = { Switches = {
                 _msufProfileSchema = core.ProfilePolicy.CurrentSchema,
                 general = WithExtras(general),
+                bars = ResourceBars(),
                 gf_party = Party(partyAnchor),
             },
             -- Both switches on: a switch to it must not start an off system before the reload.
             Plain = {
                 _msufProfileSchema = core.ProfilePolicy.CurrentSchema,
                 general = WithExtras({}),
+                bars = ResourceBars(),
                 gf_party = Party(partyAnchor),
             },
             Off = {
                 _msufProfileSchema = core.ProfilePolicy.CurrentSchema,
                 general = WithExtras({ unitFramesOff = true, groupFramesOff = true }),
+                bars = ResourceBars(),
                 gf_party = Party(),
             } },
             char = { ["Tester-Realm"] = { activeProfile = "Switches" } },
@@ -234,8 +257,10 @@ local function Login(general, partyAnchor)
     Settle()
     world:FireEvent("PLAYER_ENTERING_WORLD", false, false)
     Settle()
-    Check(world.env.MSUF_SwitchProfile("Plain") == true, "the profile switch failed")
-    Settle()
+    if not plain then
+        Check(world.env.MSUF_SwitchProfile("Plain") == true, "the profile switch failed")
+        Settle()
+    end
 
     -- [system] = { "file:line event" }, as it is right now.
     local function Live()
@@ -285,6 +310,21 @@ local function Leftovers(live, systems)
     for line, n in pairs(counts) do out[#out + 1] = n > 1 and (line .. " x" .. n) or line end
     table.sort(out)
     return out
+end
+
+-- What class power still runs and shows: "" once it is dead.
+local function LiveClassPower(world, live)
+    local out = {}
+    for _, line in ipairs(Leftovers(live, { "unitframes" })) do
+        if line:find("ClassPower", 1, true) then out[#out + 1] = line end
+    end
+    for _, frame in ipairs(world.widgets.frames) do
+        local name = frame:GetName()
+        if frame:IsShown() and (name == "MSUF_ClassPowerContainer" or name == "MSUF_AltManaContainer" or name == "MSUF_ClassPowerPlayerHealthBar") then
+            out[#out + 1] = name
+        end
+    end
+    return table.concat(out, ", ")
 end
 
 local function CountFrames(t)
@@ -510,6 +550,76 @@ do
         env.C_PvP, env.GetNumArenaOpponentSpecs, env.UnitExists, env.Enum = savedPvP, savedNumSpecs, savedExists, savedEnum
         if core.Secrets then core.Secrets.UnitExistsPlain = savedExistsPlain end
         env.GetArenaOpponentSpec, env.GetSpecializationInfoByID = savedSpec, savedSpecInfo
+    end
+end
+
+-- Class power starts itself at login, before the module registry knows it as running; a profile switch tells the registry.
+-- However Unit Frames go off, it ends at once and nothing the player does later brings it back before the reload.
+for _, how in ipairs({ "right after the login", "after a profile switch", "by a profile" }) do
+    local plain = how ~= "after a profile switch"
+    local world, core, _, Settle, _, Live = Login({}, nil, plain)
+    local env, exports, scheduler = world.env, core.PublicGlobals, core.Scheduler.frame
+    -- Settle runs the timers only; class power also comes back through the next-frame queue.
+    local function NextFrames()
+        for _ = 1, 3 do
+            Settle()
+            local flush = scheduler:GetScript("OnUpdate")
+            if flush then flush(scheduler, 0) end
+        end
+    end
+    local function CheckDead(when)
+        local left = LiveClassPower(world, Live())
+        Check(left == "", "Unit Frames turned off " .. how .. ": class resources still run " .. when .. ": " .. left)
+    end
+    NextFrames()
+    local running = LiveClassPower(world, Live())
+    for _, part in ipairs({ "MSUF_ClassPowerContainer", "MSUF_AltManaContainer", "MSUF_ClassPowerPlayerHealthBar",
+        "Controller_Events", "ResourceExtras", "Visibility" }) do
+        Check(running:find(part, 1, true), "class power does not run before the stop (harness broken), no " .. part .. " in: " .. running)
+    end
+    if how == "by a profile" then
+        Check(env.MSUF_SwitchProfile("Off") == true, "the switch to the off profile failed")
+    else
+        Check(core.Lifecycle.SetSystemWantedOff("unitframes", true) == true, "turning Unit Frames off was refused")
+    end
+    CheckDead("after the stop")
+    NextFrames()
+    CheckDead("a frame after the stop")
+    world:FireEvent("PLAYER_ENTERING_WORLD", false, false)
+    NextFrames()
+    CheckDead("after a loading screen")
+    exports.MSUF_ClassPower_Apply({ full = true, cdm = true })
+    NextFrames()
+    CheckDead("after a class resource setting")
+    exports.MSUF_UpdateAllFonts()
+    NextFrames()
+    CheckDead("after a font change")
+    Check(env.MSUF_SwitchProfile(plain and "Plain" or "Switches") == true, "the profile switch after the stop failed")
+    NextFrames()
+    CheckDead("after another profile")
+end
+
+-- The Balance Druid's Eclipse and Astral Power prediction code listens on an event frame of its own.
+if flavor == "Mainline" or flavor == "Forever" then
+    for _, how in ipairs({ "since the login", "while playing" }) do
+        local atLogin = how == "since the login"
+        local world, core, _, Settle, _, Live = Login({ unitFramesOff = atLogin or nil }, nil, true, true)
+        if not atLogin then
+            local running = LiveClassPower(world, Live())
+            Check(running:find("BalanceDruid.lua:%d+ " .. (flavor == "Mainline" and "UNIT_AURA" or "UPDATE_SHAPESHIFT_FORM")),
+                "the Balance Druid code does not run before the stop (harness broken): " .. running)
+            Check(core.Lifecycle.SetSystemWantedOff("unitframes", true) == true, "turning Unit Frames off was refused")
+        end
+        local function CheckDead(when)
+            local left = LiveClassPower(world, Live())
+            Check(left == "", "Unit Frames off " .. how .. ": the Balance Druid still runs class power " .. when .. ": " .. left)
+        end
+        CheckDead("in Moonkin Form")
+        world:FireEvent("UPDATE_SHAPESHIFT_FORM")
+        world:FireEvent("PLAYER_ENTERING_WORLD", false, false)
+        core.PublicGlobals.MSUF_ClassPower_Apply({ colors = true })
+        Settle()
+        CheckDead("after a loading screen and a color change")
     end
 end
 

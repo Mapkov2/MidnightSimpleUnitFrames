@@ -363,6 +363,8 @@ do
                 if CP.renderMode == CPK.MODE.IRONFUR and CP.ironfur then
                     CP.ironfur.InvalidateConfig()
                 end
+                --- The low shard warning depends on the specialization, the count may not have moved.
+                CP._segLastCur = nil
                 RefreshVisibleModeLight(GetResolvedVisibleMax())
             end
             return

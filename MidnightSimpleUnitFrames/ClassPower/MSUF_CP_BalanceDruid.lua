@@ -77,7 +77,7 @@ local function _refreshConfig()
     local db = MSUF_DB
     local b = db and db.bars
     local g = db and db.general
-    _featureOn = not (b and b.showClassPower == false)
+    _featureOn = not (b and b.showClassPower == false) and not MSUF.Lifecycle.SystemOff("unitframes")
     _predictionOn = _featureOn and not (b and b.classPowerShowPrediction == false)
     _colorOverrides = g and g.classPowerColorOverrides or nil
 end
@@ -486,7 +486,7 @@ local function _cleanup()
     _restorePowerColor()
 end
 
-local f = CreateFrame("Frame")
+local f = MSUF.Lifecycle.OwnSystemFrame("unitframes", CreateFrame("Frame"))
 local _stateEventsBound = false
 local _castEventsBound = false
 local _structuralEventsBound = false
@@ -629,6 +629,7 @@ end
 _setStructuralEventsBound(true)
 
 ExportPublic("MSUF_BAL_RefreshRuntime", _refreshActiveState)
+MSUF.Lifecycle.OnSystemStop("unitframes", _refreshActiveState)
 
 ExportPublic("MSUF_BAL_InvalidateColors", function()
     _refreshConfig()

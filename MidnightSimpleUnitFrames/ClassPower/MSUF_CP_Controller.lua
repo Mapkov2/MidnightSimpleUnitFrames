@@ -1297,7 +1297,8 @@ local function FullRefresh()
         if CP_RefreshEventBindings then CP_RefreshEventBindings() end
         return
     end
-    local playerFrame = GetPlayerFrame()
+    --- Unit Frames turned off while playing leave their frames behind: a refresh builds nothing on them.
+    local playerFrame = not MSUF.Lifecycle.SystemOff("unitframes") and GetPlayerFrame()
     if not playerFrame then return end
     CPAuras.Rebuild()
 
@@ -1979,8 +1980,12 @@ CP.ApplyFontsPublic = function()
     CPConfig.RefreshConfig()
     if CP.visible then
         --- CP_ApplyFont re-applies on its own font-serial / apply-epoch stamps;
-        --- every global font change advances one of them.
+        --- every global font change advances one of them. It writes the count's
+        --- own colour, so the painter has to put a low shard warning back.
         CP_ApplyFont()
+        CP._segLastCur = nil
+        if CP.bars[1] then CP.bars[1]._msufContLastCur = nil end
+        CP_RunActiveUpdate(CP.powerType, CP.currentMax)
         CP.SetEbonSensorActive(CP.augCompositeActive == true)
         if CP.RefreshEbonStyle then CP.RefreshEbonStyle() end
         CP.ApplyEbonTextStyle()
@@ -2049,7 +2054,8 @@ end
 ExportPublic("MSUF_ClassPower_ApplyRoundedSurface", CP.ApplyRoundedSurfacePublic)
 
 CP.ApplyPublic = function(opts)
-    if type(opts) ~= "table" then
+    --- Unit Frames off this session: the full refresh builds nothing and only tells the listeners.
+    if type(opts) ~= "table" or MSUF.Lifecycle.SystemOff("unitframes") then
         CP.RefreshPublic()
         return true
     end
@@ -2068,11 +2074,6 @@ CP.ApplyPublic = function(opts)
         end
         if (opts.fonts == true or opts.text == true) and not visuals then
             CP.ApplyFontsPublic()
-            CP._segLastCur = nil
-            if CP.bars and CP.bars[1] then CP.bars[1]._msufContLastCur = nil end
-            if opts.text == true and CP.visible then
-                CP_RunActiveUpdate(CP.powerType, CP.currentMax)
-            end
             did = true
         end
         if opts.anchor == true or opts.reanchor == true or opts.geometry == true then
@@ -2154,8 +2155,6 @@ end
 --- once on PLAYER_REGEN_ENABLED. Clear every Player-power ownership flag before
 --- the refresh so no class-resource identity survives module shutdown.
 function CP.DisableNow()
-    CP.outputs.Hide()
-    if CP._playerPowerOocHidden then CP_SyncPlayerPowerOOC(false) end
     --- As in Edit Mode: the owners' own placement, whatever the option says.
     CP.RefreshDruidFormStack(nil, true)
     CPConfig.RefreshConfig()
@@ -2171,20 +2170,19 @@ function CP.DisableNow()
     CP_SetStructuralEventsBound(false)
     CP.SyncControllerEvents(false)
     CPSurface.ClearAugCompositeState()
-    CP.SetEbonSensorActive(false)
-    if CP.nativeAuras then CP.nativeAuras.Disable() end
+    Refresh.HideClassPower()
+    Refresh.ApplyAltMana()
     if CP.resourceExtras then CP.resourceExtras.Disable() end
-    if CP.container then
-        CP.container._msufAnchorOnly = nil
-        CP.container:Hide()
-        CP.RefreshDetachedPower(nil, nil)
-    end
-    if AM.container then AM.container:Hide() end
     --- The second Player HP bar lives in PHP.frame plus a sibling outline host.
     CP.PlayerHPHide()
-    CP.visible, AM.visible = false, false
     if augWasActive or displayPowerWasOverridden then CPConst.PowerOwnership:NotifyChanged() end
 end
+--- Login starts class power past the module registry, so its pass alone finds nothing to turn off.
+MSUF.Lifecycle.OnSystemStop("unitframes", function()
+    CP.DisableNow()
+    --- Font and texture changes would start the helpers again.
+    CP.resourceExtras = nil
+end)
 
 --- Phase 4: Module Registration
 do

@@ -80,20 +80,6 @@ Collaborators.STANDINS = {
     end,
 }
 
---- ClassPower/MSUF_CP_PlayerHP.lua reads the text change-key modes from
---- MSUF.UFText.DISPATCH_KEY at load. The table is compiled in the unit-frame
---- text formatter, which a harness without the unit-frame engine does not load:
---- read its literal from that file, so the stand-in cannot drift from it.
-function Collaborators.DispatchKey(root)
-    local path = root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/MSUF_UF_Text_Format.lua"
-    local file = assert(io.open(path, "rb"))
-    local source = file:read("*a")
-    file:close()
-    local literal = source:gsub("\r\n", "\n"):match("\nlocal DISPATCH_KEY = (%b{})")
-    assert(literal, path .. " no longer defines 'local DISPATCH_KEY = { ... }'")
-    return assert(loadstring("return " .. literal))()
-end
-
 --- One top-level `local function NAME(...) ... end` read from a shipped file, for
 --- a pure provider whose file a harness does not load (its owner needs a long
 --- load chain): the stand-in is the shipped source, so it cannot drift from it.
@@ -263,8 +249,6 @@ function Collaborators.Install(root, ns, lifecycle)
         ns.UF.RegisterElement = ns.UF.RegisterElement or function() end
         RequireFixture.LoadShipped(root, "MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/MSUF_UF_Elements_Power.lua", ns)
     end
-    ns.UFText = ns.UFText or {}
-    if ns.UFText.DISPATCH_KEY == nil then ns.UFText.DISPATCH_KEY = Collaborators.DispatchKey(root) end
     -- Auras3 is a separate module no ClassPower harness loads. Its public table without the native
     -- sensor factory is the state in which the native aura slots stay pending until Auras3 is ready;
     -- a smoke that exercises the sensors publishes its own table (a global or ExportPublic) first.
