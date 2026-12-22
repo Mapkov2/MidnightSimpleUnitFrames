@@ -191,6 +191,11 @@ local function RefreshAfterProfileChange(ctx)
     if M.frame and M.frame.RefreshStatus then M.frame:RefreshStatus() end
     if M.RequestRefresh then M.RequestRefresh(ctx, "profiles-change") elseif M.Refresh then M.Refresh(ctx) end
 end
+-- The picker, the header badge and Export all show the same kind.
+local function SetExportKind(ctx, kind)
+    M.SetMenuStateValue("profileExportKind", kind)
+    M.RequestRefresh(ctx, "profiles-export-kind")
+end
 local function ActiveProfileName() return MSUF_ActiveProfile or "Default" end
 
 local function ClearProfileHistory() if M.ClearHistory then M.ClearHistory() end end
@@ -1190,7 +1195,7 @@ function ProfilesPage.ImportExport(state, io)
         BindProfileControl(ctx, exportKind, "dropdown", "Export kind",
             function() return M.profileExportKind or (SuiteExportAvailable() and "suite_all" or "all") end,
             function(v)
-                M.SetMenuStateValue("profileExportKind", v or "all")
+                SetExportKind(ctx, v or "all")
                 if v == "unitselection" and state.unitSelectionSection and W.FocusCollapsibleSection then
                     W.FocusCollapsibleSection(state.unitSelectionSection)
                 end
@@ -1727,7 +1732,7 @@ function ProfilesPage.UnitToggles(state, section, labels, rows)
             toggles[unit] = toggle
             toggle:SetScript("OnClick", function(self)
                 M.profileExportUnits[unit] = self:GetChecked() == true
-                M.SetMenuStateValue("profileExportKind", "unitselection")
+                SetExportKind(state.ctx, "unitselection")
             end)
             index = index + 1
         end

@@ -105,7 +105,24 @@ box:SetText("different profile")
 MenuWorld.FireScript(box, "OnTextChanged", true)
 assert(not legacy:GetChecked(), "changed input retained the old source selection")
 
-M.profileExportKind = "unitselection"
+-- A frame switch makes the export partial: the picker and the header badge say so.
+M.SetMenuStateValue("profileExportKind", "all")
+M.RequestRefresh()
+Drain()
+assert(Control("export.kind"):GetValue() == "all")
+local frameSwitch = Control("export.unit.target")
+frameSwitch:SetChecked(true)
+MenuWorld.FireScript(frameSwitch, "OnClick", "LeftButton")
+Drain()
+assert(M.profileExportKind == "unitselection" and Control("export.kind"):GetValue() == "unitselection",
+    flavor .. ": the export kind picker still promises a full profile")
+assert(ioEntry._msuf2Badges[1]._msuf2BadgeText == M.Tr("Selected unit frames"),
+    flavor .. ": the header badge still promises a full profile")
+Control("export.kind")._msuf2OnValueChanged("castbar")
+Drain()
+assert(ioEntry._msuf2Badges[1]._msuf2BadgeText == M.Tr("Castbars"), flavor .. ": the header badge does not follow the picked export kind")
+M.SetMenuStateValue("profileExportKind", "unitselection")
+
 M.profileExportUnits = { player = true, target = false }
 local exportButton = Control("export.generate")
 core.PublicGlobals.MSUF_ExportSelectionToString = function(kind, units)
