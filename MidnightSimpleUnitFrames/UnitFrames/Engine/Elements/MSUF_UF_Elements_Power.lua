@@ -753,6 +753,8 @@ local function LayoutDetached(frame, bar, power, defaultHeight, sample)
   if power.detachedScreen then
     originX, originY = FreePlayerPowerPoint(frame, power, point, sample)
     bar._msufFreePowerScale = originX and frame:GetScale() or nil
+    bar._msufFreePowerOriginX, bar._msufFreePowerOriginY = power.detachedOriginX, power.detachedOriginY
+    bar._msufFreePowerX, bar._msufFreePowerY = power.detachedX, power.detachedY
   end
   if sample then bar._msufScenePowerX, bar._msufScenePowerY = originX, originY end
   if originX then
@@ -772,10 +774,13 @@ local function LayoutDetached(frame, bar, power, defaultHeight, sample)
 end
 
 -- Player was placed again: a free bar without its origin, or laid out at another scale, follows once.
+-- So does one whose saved place was adapted to another screen height together with Player's.
 function Power.SettleFreeLayout(frame)
   local power = frame._msufPowerBarDetached and SpecPower(frame)
   local bar = frame.targetPowerBar
-  if power and power.detachedScreen and bar._msufFreePowerScale ~= frame:GetScale() then
+  if power and power.detachedScreen and (bar._msufFreePowerScale ~= frame:GetScale()
+      or bar._msufFreePowerOriginX ~= power.detachedOriginX or bar._msufFreePowerOriginY ~= power.detachedOriginY
+      or bar._msufFreePowerX ~= power.detachedX or bar._msufFreePowerY ~= power.detachedY) then
     LayoutDetached(frame, bar, power, tonumber(power.height) or 3)
   end
 end
