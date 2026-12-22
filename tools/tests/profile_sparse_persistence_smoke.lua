@@ -132,6 +132,36 @@ do
         "full copy must retain only the sparse member's variant and excluded colors")
     assert(sync.Replace({}))
 end
+-- Linked profiles of earlier versions can hold the emptied tables of removed marks and colors. They are no entries: the
+-- login on such a profile and the change to it raise nothing and show the profile without them.
+for _, active in ipairs({ "Raid", "Default" }) do
+    local stored = Serial(factoryTemplate)
+    stored.bars.resourceMarks = { { color = {} }, { target = "PLAYER", value = 40, color = { 1, 1, 1 } }, { color = {} } }
+    stored.classColors, stored.npcColors = { MAGE = {}, ROGUE = { r = 0.1, g = 0.2, b = 0.3 } }, { enemy = {} }
+    local linked = C.NewWorld(root, flavor, "Tester-Realm", function(world)
+        local methods = world.widgets.Methods
+        local paint = methods.SetColorTexture
+        methods.SetColorTexture = function(self, r, g, b, a) -- the client refuses a missing color part
+            assert(type(r) == "number" and type(g) == "number" and type(b) == "number", "SetColorTexture got no color")
+            return paint(self, r, g, b, a)
+        end
+    end)
+    C.Login(linked, { MSUF_GlobalDB = { profiles = { Default = Serial(factoryTemplate), Raid = stored },
+        char = { ["Tester-Realm"] = { activeProfile = active } } } })
+    if active == "Default" then assert(linked.env.MSUF_SwitchProfile("Raid"), "the change to the linked profile was refused") end
+    linked:FireEvent("PLAYER_ENTERING_WORLD", false, true)
+    linked.widgets:RunTimers(2000)
+    local errors, db, colors = C.Errors(linked), linked.env.MSUF_DB, linked.core._colorsAPI
+    assert(#errors == 0, "an emptied entry of a linked profile raised: " .. tostring(errors[1] and errors[1].message))
+    assert(linked.env.MSUF_ActiveProfile == "Raid" and #db.bars.resourceMarks == 1 and db.bars.resourceMarks[1].value == 40,
+        "the linked profile still lists an emptied resource mark")
+    local mage = linked.env.RAID_CLASS_COLORS.MAGE
+    local r, g, b = colors.GetClassColor("MAGE")
+    assert(r == mage.r and g == mage.g and b == mage.b and colors.GetClassColor("ROGUE") == 0.1,
+        "an emptied class color replaced the default, or a real one was lost")
+    r, g, b = colors.GetNPCColor("enemy")
+    assert(r == 0.85 and g == 0.10 and b == 0.10, "an emptied reaction color replaced the default")
+end
 -- Unknown data and absent leaves survive broader, presence-masked factory elision.
 local factoryStore = { profiles = { Default = Serial(factoryTemplate) } }
 assert(ns.DefaultsSchema.Persist(factoryStore))

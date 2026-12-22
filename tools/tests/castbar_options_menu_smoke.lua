@@ -696,15 +696,72 @@ local function CheckEditorDetails()
         ui = M.cache.uf_editor.editorUI
         assert(M.activeKey == "uf_editor" and ui.scope == "focus" and ui.inspectedKey == "Focus kick", "the focus-kick preview is not on Focus")
         local wasEnabled = g.enableFocusKickIcon
-        g.enableFocusKickIcon = true
-        ui:RefreshSelection()
-        MW.FireScript(Action("Show on-screen preview"), "OnClick", "LeftButton")
+        g.enableFocusKickIcon = false
         local isPreview = core.Require("MSUF_FocusKick_IsPreviewEnabled", "editor castbars test")
-        assert(isPreview())
+        local rows, reset = {}, nil
+        for _, row in ipairs(ui.partByKey["Focus kick"].settings) do
+            if row.control:find("reset.position", 1, true) then reset = row else rows[row.savedKey or ""] = row end
+        end
+        local function Write(key, value)
+            M.EditorSpecs.RowAccess(assert(rows["general." .. key]), "focus").write(value)
+            Settle()
+        end
+        local function ClickPreview()
+            MW.FireScript(Action("Show on-screen preview"), "OnClick", "LeftButton")
+            Settle()
+        end
+        local function CheckPreview(step)
+            Settle()
+            local shown
+            for _, frame in ipairs(mw.world.widgets.frames) do
+                if frame.GetName and frame:GetName() == "MSUF_FocusKickPreviewFrame" then shown = frame end
+            end
+            assert(isPreview() and shown and shown:IsShown(), step .. " closed the Focus interrupt icon's preview")
+            local _, _, _, x = shown:GetPoint(1)
+            assert(shown:GetWidth() == g.focusKickIconWidth and x == g.focusKickIconOffsetX,
+                step .. ": the preview does not show the saved size and place")
+        end
+        -- The preview belongs to the tracker: Undo of switching it on closes both.
+        Write("enableFocusKickIcon", true)
+        ClickPreview()
+        CheckPreview("Show on-screen preview")
+        assert(M.Undo() and g.enableFocusKickIcon == false)
+        Settle()
+        assert(not isPreview(), "the preview stayed open without its tracker")
+        assert(M.Redo() and g.enableFocusKickIcon == true)
+        Settle()
+        ClickPreview()
+        -- It shows the icon while its settings change, so it stays open and follows them until another part is chosen.
+        local width = g.focusKickIconWidth
+        Write("focusKickIconWidth", width + 24)
+        CheckPreview("The Width slider")
+        assert(M.Undo() and g.focusKickIconWidth == width)
+        CheckPreview("Undo of Width")
+        assert(M.Redo() and g.focusKickIconWidth == width + 24)
+        CheckPreview("Redo of Width")
+        Write("focusKickIconOffsetX", 120)
+        CheckPreview("The X slider")
+        assert(ui:Reveal("focus", "Focus kick", reset))
+        MW.FireScript(ui.unitEditorWidgets[reset.key], "OnClick", "LeftButton")
+        CheckPreview("Reset Position")
+        assert(g.focusKickIconOffsetX == 300)
+        -- A profile switch applies another size without a menu control.
+        g.focusKickIconWidth = width
+        core.PublicGlobals.MSUF_Castbars_OnSettingsChanged("editor castbars test")
+        CheckPreview("A profile with another size")
+        assert(ui:SelectPart("Castbar text", true))
+        Settle()
+        assert(ui.inspectedKey == "Castbar text" and not isPreview(), "the preview stayed open on another part")
+        -- A search result for one of its settings opens the part: the button works on the first click there.
+        local widthRow = rows["general.focusKickIconWidth"]
+        assert(M.EditorPilot.RevealResult("opt_castbar", { controlId = widthRow.control, settingKey = widthRow.savedKey }))
+        Settle()
+        ClickPreview()
+        CheckPreview("The first click after a search result")
         assert(mw:Select("home") and not M.cache.uf_editor.wrapper:IsShown())
         MW.FireScript(ui.body, "OnHide") -- The fixture dispatches inherited visibility events explicitly.
         assert(not isPreview(), "focus-kick preview remained after leaving the menu")
-        g.enableFocusKickIcon = wasEnabled
+        Write("enableFocusKickIcon", wasEnabled)
     end
 end
 CheckEditorDetails()

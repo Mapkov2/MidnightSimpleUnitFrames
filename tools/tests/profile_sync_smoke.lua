@@ -315,6 +315,41 @@ do
     assert(not S.Flush(true) and second.player.width==190 and third.player.width==221,"refused member partially copied a group")
 end
 
+-- What the player removes in the active profile is gone in every linked one, without an empty table in its place. An
+-- excluded or variant-owned value inside it stays, and so does a list the active profile still has.
+do
+    local function Linked()
+        local function Mark(value) return {target="PLAYER",value=value,color={1,1,1}} end
+        local function Color() return {r=.1,g=.2,b=.3} end
+        return {bars={resourceMarks={Mark(30),Mark(60)}},classColors={MAGE=Color(),ROGUE=Color()},npcColors={enemy=Color()},
+            gf_party={spellIndicators={specs={AllSpecs={["1966"]={custom=true,placed={type="icon",x=1}}}}}}}
+    end
+    local first,second,third=Linked(),Linked(),Linked()
+    third.profileVariants={version=1,entries={{name="Own",patch={{path={"npcColors","enemy","g"},value=.9}}}}}
+    MSUF_GlobalDB={profiles={First=first,Second=second,Third=third},global={}}
+    MSUF_ActiveProfile,MSUF_DB="First",first
+    assert(S.Replace({{name="Removed",members={First=true,Second=true,Third=true},
+        modules={resources=true,colors=true,groupframes=true},exclude={{"classColors","ROGUE","g"}}}}))
+    local members={Second=second,Third=third}
+    table.remove(first.bars.resourceMarks)
+    assert(S.Flush())
+    for name,member in pairs(members) do
+        assert(#member.bars.resourceMarks==1 and member.bars.resourceMarks[1].color[3]==1,
+            name.." keeps an empty entry for the removed resource mark")
+    end
+    table.remove(first.bars.resourceMarks)
+    first.classColors,first.npcColors,first.gf_party.spellIndicators.specs.AllSpecs["1966"]=nil,nil,nil
+    assert(S.Flush())
+    for name,member in pairs(members) do
+        assert(next(member.bars.resourceMarks)==nil,name.." keeps an empty entry for the last resource mark")
+        assert(member.classColors.MAGE==nil,name.." keeps an empty entry for the reset class color")
+        assert(member.gf_party.spellIndicators.specs.AllSpecs["1966"]==nil,name.." keeps an empty entry for the removed buff")
+        assert(member.classColors.ROGUE.g==.2 and member.classColors.ROGUE.r==nil,name.." lost an excluded color value")
+    end
+    assert(second.npcColors.enemy==nil and third.npcColors.enemy.g==.2 and third.npcColors.enemy.r==nil,
+        "the reset reaction color left an empty entry or took a variant-owned value along")
+end
+
 -- Owners: every page key syncs with Class Resources, an overlap with Unit Frames.
 for _,key in ipairs(derived) do
     assert(S.Owner({"bars",key})=="resources","bars."..key.." ("..origin[key]..") does not sync with Class Resources")

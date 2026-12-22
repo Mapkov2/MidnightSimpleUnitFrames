@@ -11,6 +11,14 @@ end
 local function Fixture(id)
     return C.ReadImportFixture(root, "tools/fixtures/profiles/imports/" .. id .. ".txt")
 end
+-- How many chat lines after the first `from` ones give the reason.
+local function Said(world, from, reason)
+    local count = 0
+    for i = from + 1, #world.prints do
+        if world.prints[i]:find("Import failed: " .. reason, 1, true) then count = count + 1 end
+    end
+    return count
+end
 local sync, async = World(), World()
 local begin = async.core.HostAPI.Profiles_BeginImport
 assert(begin == async.env.MSUF_HostAPI.Profiles_BeginImport)
@@ -153,6 +161,61 @@ do
         assert(not commitImportedStaged, "Workbench changed the existing native restore mode")
     end
 
+    -- Blizzard numbers the settings of its layout from zero. A layout that differs there, or that only one side has, is one
+    -- change to review like any other and blocks neither the review nor the other comparisons of the profile.
+    local variants = receiver.core.ProfileVariants
+    local function Own(value) receiver.env.MSUF_DB.general.blizzardEditModeSnapshot = value end
+    local function Stored() return receiver.env.MSUF_DB.general.blizzardEditModeSnapshot end
+    local function Review(case)
+        local opened, why = workbench.ReviewImport(text)
+        assert(opened, "the review of a string with a Blizzard layout was refused " .. case .. ": " .. tostring(why))
+        local found
+        for _, row in ipairs(opened.changes) do
+            if row.path[2] == "blizzardEditModeSnapshot" then
+                assert(not found, "the review lists the Blizzard layout more than once " .. case)
+                found = row
+            end
+        end
+        assert(found and found.selected, "the review does not list the different Blizzard layout " .. case)
+        return opened, found
+    end
+    local own = C.Copy(layout)
+    own.bags.settings[0] = 1 - layout.bags.settings[0]
+    for case, value in pairs({ ["for another setting 0"] = own, ["for a profile without a layout"] = false }) do
+        Own(value and C.Copy(value) or nil)
+        previousCalls = applied
+        local opened, row = Review(case)
+        workbench.Preserve(opened, "positions", true)
+        assert(not row.selected, "Keep positions still takes the Blizzard layout " .. case)
+        assert(workbench.CommitReview(opened))
+        assert(receiver.core.ProfileFields.Equal(Stored(), value or nil) and applied == previousCalls,
+            "a review without the Blizzard layout changed it " .. case)
+        assert(workbench.CommitReview((Review(case))))
+        assert(receiver.core.ProfileFields.Equal(Stored(), layout), "the reviewed Blizzard layout was not stored " .. case)
+        assert(applied == previousCalls + (receiver.core.Client.SupportsBlizzardEditMode and 1 or 0),
+            "the reviewed Blizzard layout was not applied once " .. case)
+    end
+    receiver.env.MSUF_DB.player.width = 317
+    local listed, reason = workbench.Changes()
+    assert(listed, "a stored Blizzard layout hides the changed settings: " .. tostring(reason))
+    local width
+    for _, change in ipairs(listed) do
+        if change.path[1] == "player" and change.path[2] == "width" then width = change.effective end
+    end
+    assert(width == 317, "the changed settings lack a changed frame width")
+    -- The first own Blizzard layout can be made while a variant is edited. It belongs to the profile, not to the variant.
+    Own(nil)
+    assert(variants.Replace(receiver.env.MSUF_DB, { version = 1, entries = { { name = "Layout", conditions = {}, patch = {} } } }))
+    assert(variants.BeginRecording("Layout"))
+    Own(C.Copy(layout))
+    receiver.env.MSUF_DB.player.height = 44
+    local recorded, refused = variants.SaveRecording()
+    assert(recorded, "a Blizzard layout made during the recording blocks the variant: " .. tostring(refused))
+    local patch = variants.Find(receiver.env.MSUF_DB, "Layout").patch
+    assert(#patch == 1 and patch[1].path[2] == "height" and patch[1].value == 44, "the variant did not record only the frame height")
+    receiver.env.MSUF_DB.profileVariants = nil
+    Own(C.Copy(layout))
+
     receiver.env.MSUF_DB.general.blizzardEditModeSnapshot.bags.x = 999
     previousCalls = applied
     local restores = 0
@@ -184,15 +247,26 @@ do
     local before = H.Literal(deep.env.MSUF_GlobalDB)
     for name, import in pairs({
         job = Job,
+        -- With the Blizzard layout included, the job stages the profile before its last step.
+        layout = function(text)
+            public.MSUF_Profiles_SetImportBlizzardEditMode(true)
+            local ok, why = Job(text)
+            public.MSUF_Profiles_SetImportBlizzardEditMode(false)
+            return ok, why
+        end,
         sync = public.MSUF_ImportFromString,
         new = function(text) return public.MSUF_ImportIntoNewProfile("Deep", text) end,
         external = function(text) return public.MSUF_ImportExternal(text, active) end,
         stored = function(text) return public.MSUF_ImportExternal(text, "Deep") end,
     }) do
+        local lines = #deep.prints
         local ok, why = import(Text(31))
         assert(ok == false and why == "Restore point exceeds the storage limit.",
             name .. ": accepted settings no restore point can hold")
         assert(H.Literal(deep.env.MSUF_GlobalDB) == before, name .. ": a refused import changed stored data")
+        -- An addon that imports for the player gets the reason and tells it itself.
+        assert(Said(deep, lines, why) == ((name == "external" or name == "stored") and 0 or 1),
+            name .. ": the chat does not say once why the import was refused")
     end
     assert(deep.env.MSUF_ActiveProfile == active and workbench.Restore(point), "a refused import blocked the restore point")
     assert(Job(Text(30)) and deep.env.MSUF_DB.player.width == 399, "the deepest storable import was refused")
@@ -223,8 +297,10 @@ do
     local import = world.core.PublicGlobals.MSUF_ImportFromString
     local width, saved = db.player.width, H.Literal(world.env.MSUF_GlobalDB)
     captures = 0
+    local lines = #world.prints
     local ok, problem = import(text)
     assert(ok == false and problem == "Restore point exceeds the storage limit.", "import ignored provider bytes")
+    assert(Said(world, lines, problem) == 1, "the chat does not say why the current profile refused the import")
     assert(captures == 1 and world.env.MSUF_DB == db and db.player.width == width and H.Literal(world.env.MSUF_GlobalDB) == saved,
         "rejected import recaptured the provider or changed the profile")
     assert(workbench.Snapshot(), "rejected import blocked the next snapshot")
@@ -287,9 +363,11 @@ workbench.Checkpoint = function()
     return false, "checkpoint refused"
 end
 local refusal
+local lines = #async.prints
 done, ok, refusal = pending:Step()
 workbench.Checkpoint = checkpoint
 assert(done and ok == false and refusal == "checkpoint refused")
+assert(Said(async, lines, refusal) == 1, "the chat does not say that the restore point before the import was refused")
 assert(async.env.MSUF_DB == currentDB and not async.env.MSUF_GlobalDB.profiles["Refused checkpoint"],
     "failed checkpoint left the factory profile active or persisted")
 

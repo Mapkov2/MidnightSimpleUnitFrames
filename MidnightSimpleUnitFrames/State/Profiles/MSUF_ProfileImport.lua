@@ -391,6 +391,10 @@ local function PlanImport(input, mode)
     -- Capture the profile format before the untrusted translator strips its
     -- repair revision. Missing unit overrides are inheritance in this format.
     plan.keepUnitOverrides = kind == "all" and MSUF.DefaultsSchema.IsCurrentProfile(payload)
+    -- Any revision also says that the old castbar width flags were converted before: they go with it.
+    if payload._msufDefaultsRevision ~= nil and type(payload.general) == "table" then
+        MSUF.DefaultsSchema.NormalizeCastbarWidths(payload.general, true)
+    end
     if Normalize.PersistenceRejected(payload) then return nil, "invalid profile data", ImportFailedLine("Import failed: %s", "invalid profile data") end
     if MSUF.ProfileFields and MSUF.ProfileFields.StripExternal then MSUF.ProfileFields.StripExternal(payload) end
     payload.assistant = nil -- retired Assistant history (State/MSUF_RetiredData.lua)
@@ -738,11 +742,16 @@ local function MSUF_ProfileIO_CommitImportToActiveProfile(plan)
     ImportTx.ReportKeptVariants(plan)
     return true
 end
+--- An accepted string can still be refused, by staging or by its restore point: the player reads why, as for any other string.
+function ImportTx.Refuse(why)
+    print(ImportFailedLine("Import failed: %s", why))
+    return false, why
+end
 --- The end every import into the active profile shares: commit, then report.
 function ImportTx.Finish(plan)
     if MSUF.ProfileWorkbench then
         local ok, why = MSUF.ProfileWorkbench.Checkpoint("Before importing settings", true)
-        if not ok then return false, why end
+        if not ok then return ImportTx.Refuse(why) end
     end
     MSUF_ProfileIO_CommitImportToActiveProfile(plan)
     if plan.isSnapshot then
@@ -758,12 +767,9 @@ local function ApplyCurrentImport(plan)
         MSUF_ProfileIO_RunEnsureDB()
     else
         local base, baseWhy = ImportTx.LiveBase(plan)
-        if not base then
-            print(ImportFailedLine("Import failed: %s", baseWhy))
-            return false, baseWhy
-        end
+        if not base then return ImportTx.Refuse(baseWhy) end
         local candidate, why = ImportTx.Stage(plan, base)
-        if not candidate then return false, why end
+        if not candidate then return ImportTx.Refuse(why) end
     end
     return ImportTx.Finish(plan)
 end
@@ -811,6 +817,7 @@ local function StageNewImport(plan)
         end
     end
     local candidate, why = ImportTx.Stage(plan, base)
+    if not candidate then ImportTx.Refuse(why) end
     return candidate ~= nil, why, not candidate and "decode" or nil
 end
 
@@ -1081,7 +1088,7 @@ function ImportJob:Prepare()
         if value and not self.name and not ImportTx.NeedsLiveBase(value) then
             local candidate
             candidate, why = ImportTx.Stage(value, {})
-            if not candidate then value = nil end
+            if not candidate then value, chatLine = nil, ImportFailedLine("Import failed: %s", why) end
         end
     else
         return StageNewImport(self.plan)

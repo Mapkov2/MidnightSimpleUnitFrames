@@ -1097,6 +1097,17 @@
       ]
     },
     {
+      "test": "tools/tests/profile_screen_place_smoke.lua",
+      "phase": "profiles",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/profile_recovery_account_budget_smoke.lua",
       "phase": "profiles",
       "clients": [

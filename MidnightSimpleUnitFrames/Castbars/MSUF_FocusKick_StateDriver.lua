@@ -130,6 +130,7 @@ end
 FocusDriver.FocusKickDriver_ForceUpdate = function()
     local enabled = FocusKickEnabled()
     SetSubscribed(enabled)
+    FocusKick.FocusKick_SyncPreview()
     if not enabled then
         refreshQueued = false
         pendingState = nil

@@ -99,6 +99,52 @@ Configure(explicitEmpty, localSpell)
 ImportJob(explicitEmpty, Export(returning), "Explicitly cleared")
 assert(next(List(explicitEmpty)) == nil, "explicit empty list was not restored")
 
+-- "Selected unit frames" includes each frame's auras, so the frame's own custom aura containers travel with it.
+do
+    local friend, mine = returning, freshActive
+    local function Container(w, unit, index, spell)
+        local model = w.core.MSUF_Auras3.MenuModel
+        local container = model.CustomContainer(unit, index, true)
+        if spell then
+            container.enabled = true
+            assert(model.AddCustomContainerSpell(unit, index, spell, true))
+        end
+        return H.Literal(container)
+    end
+    local function Lane(w, unit, name)
+        w.core.MSUF_Auras3.InvalidateUnitRuntimeConfig(unit)
+        local lane = w.core.MSUF_Auras3.ResolveUnitFrameConfig(unit).lanes[name]
+        return lane ~= nil and lane.enabled ~= false
+    end
+    local sent = Container(friend, "player", 1, 774)
+    Container(mine, "player", 2, 48438)
+    local ownTarget = Container(mine, "target", 1, 139)
+    assert(Lane(friend, "player", "custom1") and Lane(mine, "player", "custom2"), "the frames never showed their containers")
+    local text = assert(API(friend).MSUF_ExportSelectionToString("unitselection", { player = true }))
+    ImportJob(mine, text)
+    assert(Container(mine, "player", 1) == sent and Lane(mine, "player", "custom1"),
+        "an exported player frame arrived without its custom aura container")
+    assert(not Lane(mine, "player", "custom2"), "the replaced player frame still shows a container of the old one")
+    assert(Container(mine, "target", 1) == ownTarget and Lane(mine, "target", "custom1"),
+        "importing the player frame changed the containers of the target frame")
+
+    -- A string from a version without containers says nothing about them; one for a frame it does not hold is refused.
+    local older = assert(API(mine).MSUF_TryDecodeCompactString(text))
+    older.payload.auras3.customContainers, older.payload.auras3.customDisplays = nil, nil
+    ImportJob(mine, API(mine).MSUF_EncodeCompactTable(older))
+    assert(Container(mine, "player", 1) == sent, "an older string removed the player frame's own containers")
+    older.payload.auras3.customContainers = { perUnit = { target = { items = {} } } }
+    local before = H.Literal(mine.env.MSUF_GlobalDB)
+    assert(not API(mine).MSUF_ImportFromString(API(mine).MSUF_EncodeCompactTable(older)),
+        "containers of a frame that is not in the string were accepted")
+    assert(H.Literal(mine.env.MSUF_GlobalDB) == before, "a refused import changed stored data")
+
+    -- A frame that has none takes the replaced frame's away and leaves no empty record.
+    ImportJob(mine, assert(API(friend).MSUF_ExportSelectionToString("unitselection", { target = true })))
+    assert(DB(mine).auras3.customContainers.perUnit.target == nil and not Lane(mine, "target", "custom1"),
+        "a target frame without custom aura containers left the one of the replaced frame, or an empty record")
+end
+
 DB(sender).profileVariants = { version = 1, entries = { {
     name = "Aura rule", enabled = false, conditions = {},
     patch = { { path = { "auras3", "shared", "iconSize" }, value = 49 } },

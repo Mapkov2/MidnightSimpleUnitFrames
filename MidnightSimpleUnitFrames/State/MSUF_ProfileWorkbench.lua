@@ -134,6 +134,8 @@ local function Storage()
         else
             if not Whole(point.bytes, MAX_BYTES) then point.bytes = MAX_BYTES end
             if not Whole(point.time, 9999999999) then point.time = nil end
+            -- A version holds settings, not the status preview that ran while it was saved.
+            MSUF.ProfileNormalize.ClearStatusTest(point.snapshot.core)
         end
     end
     if not Whole(saved.serial, MAX_ID) then saved.serial = 0 end
@@ -401,6 +403,11 @@ function W.ReviewSnapshot(after, label)
     if not before then return nil, why end
     local changes, reason, skipped = Fields.Diff(before.core, after.core, 8192)
     if not changes or skipped ~= 0 then return nil, reason or "Some changes cannot be reviewed safely." end
+    local layoutPath = { "general", "blizzardEditModeSnapshot" }
+    local layout = Fields.Read(after.core, layoutPath)
+    if not Fields.Equal(Fields.Read(before.core, layoutPath), layout) then
+        changes[#changes + 1] = { path = layoutPath, value = Fields.CopySnapshot(layout), remove = layout == nil }
+    end
     for _, change in ipairs(changes) do
         change.before = Fields.CopySnapshot(Fields.Read(before.core, change.path))
         change.selected = true
@@ -501,7 +508,7 @@ function W.Preserve(review, kind, preserve)
         local key = tostring(change.path[#change.path]):lower()
         local matches = kind == "fonts" and (key:find("font", 1, true) or key:find("textsize", 1, true))
             or kind == "positions" and (key:find("offset", 1, true) or key:find("anchor", 1, true)
-                or key == "x" or key == "y" or key:find("position", 1, true))
+                or key == "x" or key == "y" or key:find("position", 1, true) or key == "blizzardeditmodesnapshot")
         if matches then change.selected = not preserve end
     end
 end
