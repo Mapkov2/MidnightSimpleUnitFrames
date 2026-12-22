@@ -68,6 +68,42 @@ local function UpdateNativeUnit(container, unit)
     return changed
 end
 
+-- Blizzard's container takes a new update request only after its last update ran to the end (DirtyPhaseMixin). One that an error
+-- cuts off leaves it stuck: it keeps the icons of that moment and ignores everything after, UNIT_AURA included. A healthy one
+-- answers a request by scheduling its update at once, so a stuck one shows itself right there. Buttons the lost update had
+-- handed out cannot be taken back, so the container is replaced.
+local function StuckContainers(Runtime, RunNextFrame)
+    -- Frames are never freed: a cause that cuts off every update must not build containers without end.
+    local replacementsLeft = 32
+    local list
+
+    local function Replace()
+        local stuck = list
+        list = nil
+        for i = 1, #stuck do
+            local container = stuck[i]
+            local root = container._msufA3Root
+            container._msufA3Stuck = nil
+            if replacementsLeft > 0 and root._msufA3Config and container:IsEnabled() then
+                replacementsLeft = replacementsLeft - 1
+                container._msufA3StructuralSignature = nil
+                Runtime.NativeApply.ApplyConfig(root._msufA3ParentFrame, root._msufA3Config, "AURAS3_STUCK_CONTAINER")
+            end
+        end
+    end
+
+    -- Call right after a request. The replacement waits for the next frame: the caller walks the registered containers.
+    return function(container)
+        if container:GetOnUpdateMode() ~= 0 or container._msufA3Stuck then return end -- Enum.OnUpdateMode.Disabled
+        container._msufA3Stuck = true
+        if not list then
+            list = {}
+            RunNextFrame(Replace)
+        end
+        list[#list + 1] = container
+    end
+end
+
 MSUF.Auras3RuntimeFactories.NativeApply = function(addonName, MSUF, A3, UF, ExportPublic, dependencies)
 local Runtime = A3.Runtime
 local Containers = Runtime.Containers
@@ -330,6 +366,10 @@ local function ReviveNativeLane(root, key, current, signature, retire, parentFra
     -- The host carries the lane's geometry; showing it lets the reuse path register the container.
     if parked._msufA3LayoutHost then parked._msufA3LayoutHost:Show() end
     if parked._msufA3SpellIndicatorRoot == true then SpellIndicatorsRuntime.RelistContainerEffects(parked, parentFrame) end
+    if parked.UpdateAllAuras then
+        parked:UpdateAllAuras()
+        NativeApply.ReplaceIfStuck(parked)
+    end
     return parked
 end
 
@@ -819,6 +859,7 @@ end
 local exports = {
     ApplyConfig = ApplyConfig,
     ApplyLane = ApplyLane,
+    ReplaceIfStuck = StuckContainers(Runtime, dependencies.Platform.RunNextFrame),
     CreateClassPowerAuraSensor = CreateClassPowerAuraSensor,
     HideState = HideState,
     RecreateGroupSlots = RecreateGroupSlots,

@@ -191,6 +191,17 @@ local function AddMaxDurationCandidateFilter(candidateFilters, candidateFilterSi
     return candidateFilters, candidateFilterSignature
 end
 
+-- Blizzard matches a never-secret debuff (Sated, Exhaustion) by spell ID on friendly units too, every other one only on enemies.
+function Runtime.ListsNeverSecretAura(candidateFilters)
+    local spellIDs = candidateFilters and candidateFilters.includeSpellIDs
+    if not spellIDs then return false end
+    for spellID in pairs(spellIDs) do
+        -- Two IDs typed without a space leave the 32-bit range the client accepts.
+        if spellID < 2147483648 and C_Secrets.GetSpellAuraSecrecy(spellID) == Enum.SecrecyLevel.NeverSecret then return true end
+    end
+    return false
+end
+
 local function IdentityCandidateMode(nativeFilter, candidateFilters, groupHelpfulExempt, allowAnyAura)
     if type(candidateFilters) ~= "table" then return nil end
     if candidateFilters.includeSpellIDs == nil then
@@ -199,7 +210,9 @@ local function IdentityCandidateMode(nativeFilter, candidateFilters, groupHelpfu
         if allowAnyAura == true then return "neutral" end
     end
     nativeFilter = tostring(nativeFilter or ""):upper()
-    if nativeFilter:find("HARMFUL", 1, true) ~= nil then return "hostile" end
+    if nativeFilter:find("HARMFUL", 1, true) ~= nil then
+        return Runtime.ListsNeverSecretAura(candidateFilters) and "neutral" or "hostile"
+    end
     if nativeFilter:find("HELPFUL", 1, true) ~= nil then
         -- Retail 12.1.0.69465+: AuraContainerUtil.CanApplyIdentityCandidateFilters
         -- unconditionally permits HELPFUL exact-ID filtering on player/party/raid

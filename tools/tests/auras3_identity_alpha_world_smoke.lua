@@ -3,8 +3,9 @@
 -- reveal). The alpha of every native aura container must match, step by step, the run whose gate sink writes every
 -- result, and the cache must save most of the native writes. The oracle is the same source with the repeat check
 -- removed, so the two runs differ in nothing else. Real geometry syncs (ButtonVisuals) are part of both runs.
--- Usage: lua tools/tests/auras3_identity_alpha_world_smoke.lua <repoRoot>
-local root = assert(arg[1], "repo root required"):gsub("\\", "/"):gsub("/$", "")
+-- In one more raid two members trade places: the containers must read the member who stands behind their token now.
+-- Usage: lua tools/tests/auras3_identity_alpha_world_smoke.lua <repoRoot> <Mainline|Forever>
+local root, flavor = assert(arg[1], "repo root required"):gsub("\\", "/"):gsub("/$", ""), assert(arg[2], "flavor required")
 local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
 local REPEAT_CHECK = "if region._msufA3GateAlpha == alpha then return true end"
 
@@ -17,15 +18,17 @@ local function OracleSource()
     return source:sub(1, first - 1) .. source:sub(last + 1)
 end
 
-local function Run(oracle)
+local function Run(oracle, memberChange)
     local writes, flip, trail = 0, {}, {}
-    local h = Harness.New(root, "Mainline", { beforeBoot = function(h)
+    local h = Harness.New(root, flavor, { beforeBoot = function(h)
         local loadGraph = h.world.LoadGraph
         function h.world:LoadGraph(addon, ...)
             if addon ~= "MidnightSimpleUnitFrames_Options" then return loadGraph(self, addon, ...) end
         end
         h.env.C_AddOns.IsAddOnLoaded = function() return true end
         h.env.UnitCanAssist = function(_, unit) return not flip[unit] end
+        -- Both clients have this function. It takes away the assist gates of helpful lanes, which the alpha runs are about.
+        if memberChange then h.env.UnitIsPlayerControlledOrGroupMember = function() return true end end
         local M = h.widgets.Methods
         local function Noop() end
         for _, name in ipairs({ "SetAuraGroupFilterString", "SetAuraGroupLayout", "SetAuraGroupMaxFrameCount",
@@ -103,6 +106,7 @@ local function Run(oracle)
     h:SetRaid(20)
     h:Event("GROUP_ROSTER_UPDATE")
     Drain()
+    if memberChange then return memberChange(h, Drain) end
     Snap("raid")
     for _ = 1, 3 do
         Burst()
@@ -171,5 +175,42 @@ for _ in pairs(states) do distinct = distinct + 1 end
 assert(distinct >= 3, "the scenario never hid or revealed an owner: " .. distinct .. " alpha states")
 assert(cachedWrites * 2 < oracleWrites,
     ("the cache saved too little: %d native alpha writes against %d when every result is written"):format(cachedWrites, oracleWrites))
+
+-- Two raid members trade places. The secure header keeps raid2 and raid3 on their frames and the client sends no
+-- UNIT_AURA for it, so the containers of exactly these two frames have to read their new member, each of them once.
+Run(false, function(h, Drain)
+    local seat, guid, reads = {}, h.env.UnitGUID, nil
+    h.env.UnitGUID = function(unit) return guid(seat[unit] or unit) end
+    function h.widgets.Methods:UpdateAllAuras() reads[self] = (reads[self] or 0) + 1 end
+    function h.widgets.Methods:GetOnUpdateMode() return 2 end -- a working container has its update scheduled right after a request
+    local function Roster(when, changed)
+        reads = {}
+        h:Event("GROUP_ROSTER_UPDATE")
+        Drain()
+        local lanes = {}
+        for _, frame in ipairs(h.widgets.frames) do
+            local unit = frame._msufA3NativeLaneConfig ~= nil and frame:IsVisible() and frame.nativeUnit
+            if unit then
+                local expected = changed and (unit == "raid2" or unit == "raid3") and 1 or 0
+                assert((reads[frame] or 0) == expected, ("%s: a container of %s read its auras %d times instead of %d"):format(
+                    when, unit, reads[frame] or 0, expected))
+                lanes[unit] = (lanes[unit] or 0) + 1
+            end
+        end
+        assert(lanes.raid2 >= 3 and lanes.raid20 == lanes.raid2, "the raid has no aura containers to read")
+    end
+    local function Trade() seat.raid2, seat.raid3 = seat.raid3 or "raid3", seat.raid2 or "raid2" end
+    Roster("same members", false)
+    Trade()
+    Roster("raid2 and raid3 traded places", true)
+    Roster("same members after the trade", false)
+    h:EnterCombat()
+    Trade()
+    Roster("raid2 and raid3 traded places in combat", true)
+    Roster("same members after the trade in combat", false)
+    h:LeaveCombat()
+    Roster("after combat", false)
+end)
+
 print(("auras3_identity_alpha_world_smoke: OK (%d steps, %d alpha states, %d writes against %d)"):format(
     #cachedTrail, distinct, cachedWrites, oracleWrites))

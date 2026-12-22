@@ -776,10 +776,11 @@ local AurasElement = {
     unitlessEvents = EMPTY_EVENTS,
 }
 
-local PET_HOT_EVENTS = { "UNIT_PET" }
+-- Another pet takes over the same "pet" token, and the containers hear only UNIT_AURA: the Pet frame re-reads them itself.
+local PET_EVENTS = { "UNIT_PET" }
 
 function AurasElement.GetEvents(frame)
-    if frame and frame.MSUFUnitKey == "pet" and A3.GetOwnPetHoTSettings() then return PET_HOT_EVENTS end
+    if frame and frame.MSUFUnitKey == "pet" then return PET_EVENTS end
     return EMPTY_EVENTS
 end
 
@@ -826,11 +827,7 @@ function AurasElement.Disable(frame)
 end
 
 function AurasElement.Update(frame, event)
-    if event == "UNIT_PET" and frame.MSUFUnitKey == "pet" then
-        local lane = frame.Auras and frame.Auras.PetHoTs
-        if lane then lane:UpdateAllAuras() end
-        return lane ~= nil
-    end
+    if event == "UNIT_PET" then return NativeApply.RefreshAppliedNativeAuras(frame, true) end
     if event ~= nil and not ReasonRequiresAuraApply(event) then
         local root = frame and frame.Auras
         if root and root._msufA3NativeRoot == true and root._msufA3Applied == true then

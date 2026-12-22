@@ -8,6 +8,7 @@ MSUF.Auras3RuntimeFactories.Presence = function(addonName, MSUF, A3, UF, ExportP
 local Runtime = A3.Runtime
 local Identity = Runtime.Identity
 local Presence = Runtime.Presence
+local IdentityRefresh = Runtime.IdentityRefresh
 local SpellIndicatorsRuntime = A3.SpellIndicators
 local pairs = pairs
 local type = type
@@ -137,12 +138,22 @@ end
 -- Token generations must remain live in combat so a reused raidN/partyN slot
 -- can never inherit the previous member's absence latches.  This path reads no
 -- map, phase, other-party, or connection state.
+-- The client sends no UNIT_AURA when a slot changes hands, so its containers read
+-- it again at once: Blizzard merges that with a rebind in the same frame.
 local function RefreshGroupAuraPresenceGUID(unit, state, resetUnknown)
     local unitGUID = UnitGUID
     if type(unitGUID) ~= "function" then return end
     local guid = unitGUID(unit)
-    if issecretvalue(guid) == true or type(guid) ~= "string" then return end
-    if state.guidKnown == true and state.guid == guid then return end
+    if issecretvalue(guid) == true then
+        -- Nobody can tell whether it is still the same member.
+        IdentityRefresh.DirectIdentityRefreshUnit(unit)
+        return
+    end
+    if type(guid) ~= "string" then return end
+    if state.guidKnown == true then
+        if state.guid == guid then return end
+        IdentityRefresh.DirectIdentityRefreshUnit(unit)
+    end
     if state.initialized == true and (state.guidKnown == true or resetUnknown) then
         state.disabled = nil
         state.mapMismatch = nil

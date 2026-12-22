@@ -1,5 +1,6 @@
 -- What stays on a unit frame when its Auras 3 containers go away, against the real Core: the aura root after
--- Edit Mode, the reminder icons and the frame effects of a changed container.
+-- Edit Mode, the reminder icons and the frame effects of a changed container, the auras of a replaced pet, and what comes
+-- after a container that Blizzard's code stopped updating. And which debuff lists stay on for a friendly unit.
 -- Usage: lua tools/tests/auras3_unit_container_lifecycle_smoke.lua <repoRoot> [Mainline|Forever]
 local root, flavor = assert(arg[1], "repo root required"):gsub("\\", "/"):gsub("/$", ""), arg[2] or "Mainline"
 local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
@@ -13,6 +14,7 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
     end
     h.env.C_AddOns.IsAddOnLoaded = function() return true end
     h.env.INVSLOT_MAINHAND, h.env.INVSLOT_OFFHAND = 16, 17
+    h.env.MAX_BOSS_FRAMES = 5 -- without it the core spawns no unit frames
     h.env.UnitCanAssist = function(_, unit) return unit ~= "target" and unit ~= "focus" end
     local exists = h.env.UnitExists
     h.env.UnitExists = function(unit) return unit == "target" or unit == "focus" or exists(unit) end
@@ -27,18 +29,55 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
         "ClearDurationCooldown", "SetDurationBar", "ClearDurationBar", "SetDurationText", "ClearDurationText",
         "SetApplicationCount", "ClearApplicationCount", "AddDispelTypeTexture", "ClearDispelTypeTextures",
         "SetDispelTypeText", "ClearDispelTypeText", "SetCancelAuraButtons" }) do M[name] = Noop end
-    function M:AddAuraSlot(_, _, options) options.initializeFrame(h.env.CreateFrame("Button", nil, self)) end
-    function M:SetEnabled(enabled) self.nativeEnabled = enabled end
+    function M:AddAuraSlot(key, _, options)
+        options.initializeFrame(h.env.CreateFrame("Button", nil, self))
+        self.nativeSlots = self.nativeSlots or {}
+        self.nativeSlots[key] = true
+    end
+    -- A request schedules the container's one update only when the container is clean, and only an update that reaches its end
+    -- makes it clean again (Blizzard_SharedXML/MixinUtil.lua, DirtyPhaseMixin; Blizzard_ManagedAuraContainer.lua, OnDirtyChanged).
+    local function Request(self)
+        if not self.nativeDirty then self.nativeDirty, self.nativeMode = true, 2 end
+    end
+    function M:UpdateAllAuras()
+        self.nativeReads = (self.nativeReads or 0) + 1
+        Request(self)
+    end
+    h.env.Enum = setmetatable({ OnUpdateMode = { Disabled = 0, RunWhenVisibleOnce = 2 } }, { __index = h.env.Enum })
+    function M:GetOnUpdateMode() return self.nativeMode or 0 end
+    function M:SetEnabled(enabled)
+        self.nativeEnabled = enabled
+        Request(self)
+    end
     function M:IsEnabled() return self.nativeEnabled ~= false end
     function M:GetUnit() return self.nativeUnit end
-    function M:SetUnit(unit) self.nativeUnit = unit end
+    function M:SetUnit(unit)
+        self.nativeUnit = unit
+        Request(self)
+    end
 end })
 local A3 = h.core.MSUF_Auras3
 local Model, db = A3.MenuModel, A3.EnsureDB()
 db.enabled = true
 
-local function Drain()
+-- The rendered frame after an event: every visible container with a scheduled update runs it and shows the unit's person.
+-- The one given is cut off before it reaches its end.
+local people = {}
+local function Updates(cutOff)
+    for _, container in ipairs(h.widgets.frames) do
+        if container.nativeMode == 2 and container:IsVisible() then
+            container.nativeMode = 0
+            if container ~= cutOff then container.nativeDirty, container.nativeShows = false, people[container.nativeUnit] end
+        end
+    end
+end
+local Scheduler = h.core.Scheduler
+for key in pairs(Scheduler.pending) do Scheduler.pending[key] = nil end -- what other features queued at login
+local function Drain(cutOff)
+    Updates(cutOff)
     h:RunTimers()
+    local nextFrame = Scheduler.frame:GetScript("OnUpdate")
+    if nextFrame then nextFrame() end
     A3.Runtime.Identity.FlushUnitAuraIdentityReveal()
 end
 local function Frame(unit)
@@ -50,6 +89,27 @@ local function Enable(frame)
     A3.BumpRuntimeConfig()
     assert(A3.EnableFrame(frame), tostring(A3.nativeAuraRuntimeError))
     Drain()
+end
+
+-- Another pet takes over the "pet" token without an aura event, only with UNIT_PET. Every container of the Pet frame has to read
+-- its unit again then, once, or the icons and the dispel border of the previous pet stay.
+for _, hots in ipairs({ false, true }) do
+    local pet, settings = h.UF.frames.pet, h.env.MSUF_DB.pet
+    settings.petHoTsEnabled = hots
+    Model.Apply("pet", "AURAS3_PET_HOTS")
+    Drain()
+    local containers = {}
+    for key, container in pairs(pet.Auras) do
+        if type(container) == "table" and container.nativeUnit == "pet" and container:IsVisible() then
+            containers[key], container.nativeReads = container, 0
+        end
+    end
+    assert(containers.Debuffs and containers.DispelSensorNeutral and (containers.PetHoTs ~= nil) == hots, "the fixture lacks a container")
+    h:Event("UNIT_PET", "player")
+    for key, container in pairs(containers) do
+        assert(container.nativeReads == 1, ("a new pet, own HoTs %s: %s read its auras %d times, expected once"):format(
+            hots and "on" or "off", key, container.nativeReads))
+    end
 end
 
 -- Edit Mode hides the live auras of every unit it previews, also of one without a single preview lane, whose dispel
@@ -260,5 +320,147 @@ do
     Check("target", "buff")
     Check("focus", "buff")
     Check("player", "debuff")
+end
+-- Blizzard matches a never-secret debuff (Sated, Exhaustion) by spell ID on friendly units too, every other debuff only on
+-- enemies. So a list that names one stays on for friends, and a list without one, which can show nothing there, is off.
+do
+    local SATED, OTHER, MISTYPED = 57723, 589, 5772457723
+    h.env.Enum = setmetatable({ SecrecyLevel = { NeverSecret = 0, AlwaysSecret = 1, ContextuallySecret = 2 } }, { __index = h.env.Enum })
+    h.env.C_Secrets = setmetatable({ GetSpellAuraSecrecy = function(spellID)
+        assert(spellID < 2 ^ 31, "bad argument #1 to 'GetSpellAuraSecrecy' (outside of expected range)")
+        return spellID == SATED and 0 or 2
+    end }, { __index = h.env.C_Secrets })
+    local function Check(unit, spells, expected)
+        local frame, item = Frame(unit), Model.CustomContainer(unit, 1, true)
+        Model.CustomContainer(unit, 2, true).enabled = false
+        item.enabled, item.auraType, item.placed.reminderEnabled = true, "DEBUFF", false
+        item.spellIDs, item.frame = table.concat(spells, ", "), { type = "border", thickness = 3 }
+        Enable(frame)
+        for what, key in pairs({ icons = "CustomAuras1", ["frame effect"] = "SpellIndicators" }) do
+            local container = frame.Auras[key]
+            assert((container:IsEnabled() and container:GetAlpha() > 0) == expected, ("%s of the debuff list %s on %s: expected %s"):format(
+                what, item.spellIDs, unit, expected and "on" or "off"))
+        end
+    end
+    Check("player", { SATED }, true)
+    Check("player", { OTHER, SATED }, true)
+    Check("player", { OTHER, MISTYPED }, false)
+    Check("target", { OTHER }, true)
+
+    -- The same for the corner marks of a party member.
+    local conf = h.GF.GetConf("party")
+    conf.enabled, conf.showPlayer, conf.ciEnabled = true, false, true
+    conf.ciSlotTL, conf.ciCustomTL = "custom", { spells = tostring(SATED), filter = "HARMFUL" }
+    conf.ciSlotTR, conf.ciCustomTR = "custom", { spells = OTHER .. " " .. MISTYPED, filter = "HARMFUL" }
+    h.GF.InvalidateCompiledSpecs("party")
+    h.GF.RefreshHeaderLayout()
+    h:SetRoster({ "player", "party1" })
+    h:Event("GROUP_ROSTER_UPDATE")
+    Drain()
+    local function Corner(slot)
+        for _, container in ipairs(h.widgets.frames) do
+            if container.nativeUnit == "party1" and container.nativeSlots and container.nativeSlots["msuf_si_corner_" .. slot] then
+                return container:IsEnabled() and container:GetAlpha() > 0
+            end
+        end
+        error("no container owns the corner mark " .. slot)
+    end
+    assert(Corner("TL"), "the corner mark for Sated stays hidden on a party member")
+    assert(not Corner("TR"), "a corner mark that can match nothing on a party member is on")
+end
+
+-- One update that an error cuts off leaves Blizzard's container dirty for good, and it never schedules another. The auras of
+-- the old unit must not stay for the rest of the session: at the next unit change that container is replaced, the healthy ones
+-- stay as they are.
+do
+    local function Live(frame)
+        local live = {}
+        for _, container in ipairs(h.widgets.frames) do
+            if container._msufA3Root == frame.Auras and container.nativeUnit and container:IsShown() and container:IsEnabled() then
+                live[#live + 1] = container
+            end
+        end
+        return live
+    end
+    local function CheckAuras(frame, count, when)
+        Updates()
+        local live, person = Live(frame), people[frame.MSUFUnitKey]
+        assert(#live == count, ("%d containers are on %s %s, expected %d"):format(#live, frame.MSUFUnitKey, when, count))
+        for _, container in ipairs(live) do
+            assert(container.nativeShows == person, ("%s: %s shows the auras of %s, %s is %s"):format(when, container._msufA3NativeLane,
+                tostring(container.nativeShows), frame.MSUFUnitKey, person))
+        end
+        return live
+    end
+    local function Untouched(before, stuck, after, when)
+        local kept = {}
+        for _, container in ipairs(after) do kept[container] = true end
+        for _, container in ipairs(before) do
+            assert((kept[container] == true) == (container ~= stuck), when .. (container == stuck and ": the stuck container is still in use"
+                or ": the healthy container " .. container._msufA3NativeLane .. " was replaced"))
+        end
+    end
+
+    -- Every kind of container, each cut off once during a focus change.
+    local focus = Frame("focus")
+    focus.MSUFSpec = { border = { dispel = true, dispelTrigger = "DISPEL_TYPE", layer = 0 } }
+    local lanes = { showBuffs = true, showDebuffs = true }
+    db.showFocus, db.perUnit.focus = true, { layoutShared = lanes }
+    local item = Model.CustomContainer("focus", 1, true)
+    item.enabled, item.spellIDs, item.auraType = true, {}, "DEBUFF"
+    Model.AddCustomContainerSpell("focus", 1, 589, true)
+    item.frame = { type = "border", color = { 1, 0, 0, 1 }, thickness = 3 }
+    local function Focus(name, cutOff)
+        people.focus = name
+        h:Event("PLAYER_FOCUS_CHANGED")
+        Drain(cutOff)
+    end
+    people.focus = "Alice"
+    Enable(focus)
+    Focus("Bob")
+    local count, kinds, slots, groups = #Live(focus), {}, 0, 0
+    local live = CheckAuras(focus, count, "after a focus change")
+    for index, container in ipairs(live) do kinds[index] = container._msufA3NativeLane end
+    for index, kind in ipairs(kinds) do
+        local stuck
+        for _, container in ipairs(live) do if container._msufA3NativeLane == kind then stuck = container end end
+        if stuck._msufA3ManagedGroupKey then groups = groups + 1 else slots = slots + 1 end
+        local when = "after an update of " .. stuck._msufA3NativeLane .. " was cut off"
+        Focus("Carol" .. index, stuck)
+        Focus("Dave" .. index)
+        Untouched(live, stuck, CheckAuras(focus, count, when), when)
+        live = Live(focus)
+        Focus("Erin" .. index)
+        Untouched(live, nil, CheckAuras(focus, count, "on the next focus"), "on the next focus")
+    end
+    assert(slots > 0 and groups > 1, "the fixture needs containers with and without a flowing lane")
+
+    -- Cut off while the unit stays (UNIT_AURA), then Debuffs off and on in the menu: the parked container is as stuck as before.
+    -- One that was parked healthy comes back as it was.
+    local function Show(shown)
+        lanes.showDebuffs = shown
+        Model.Apply("focus", "TEST")
+        Drain()
+    end
+    for _, broken in ipairs({ true, false }) do
+        local debuffs = focus.Auras.Debuffs
+        debuffs:UpdateAllAuras()
+        Updates(broken and debuffs or nil)
+        Show(false)
+        assert(not debuffs:IsShown(), "the lane that is off is still shown")
+        Focus(broken and "Erin" or "Frank")
+        Show(true)
+        CheckAuras(focus, count, "after Debuffs were off and on")
+        assert((focus.Auras.Debuffs == debuffs) ~= broken, broken and "the stuck container is still in use" or "the parked lane was built anew")
+    end
+
+    -- An error in every update must not build containers without end, because frames are never freed.
+    local before = #h.widgets.frames
+    for i = 1, 60 do Focus("Player" .. i, focus.Auras.Debuffs) end
+    local built = 0
+    for index = before + 1, #h.widgets.frames do
+        if h.widgets.frames[index]._msufA3NativeLane then built = built + 1 end
+    end
+    assert(built > 0 and built < 40, built .. " containers were built for 60 updates that all failed")
 end
 print("auras3_unit_container_lifecycle_smoke " .. flavor .. ": OK")
