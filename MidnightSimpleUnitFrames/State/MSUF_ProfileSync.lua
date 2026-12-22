@@ -66,7 +66,8 @@ function Sync.Owner(path)
     if type(key)~="string" or key:match("^_") then return end
     -- Menu/account integration preferences are local to each profile. The general
     -- key owner registry (State/MSUF_ProfileFields.lua) decides after the more
-    -- specific runtime owners.
+    -- specific runtime owners, except keys declared profile-local always stay local.
+    if Fields.GeneralOwner(key)=="profile" then return end
     local lower=key:lower()
     if lower:find("classpower",1,true) or lower:find("resource",1,true) then return "resources" end
     if lower:find("aura",1,true) then return "auras" end

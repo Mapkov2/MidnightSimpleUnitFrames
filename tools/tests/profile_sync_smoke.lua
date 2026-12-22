@@ -253,6 +253,27 @@ do
     assert(S.Flush() and suite.Second.mail.templates=="edit","an edit of an add-on setting did not sync")
 end
 
+-- Profile-local Class Resources preview preferences never sync with linked Class Resources.
+do
+    assert(S.Owner({"general","classPowerPreviewGuidesEnabled"})==nil,"classPowerPreviewGuidesEnabled synced to a module")
+    assert(S.Owner({"general","classPowerPreviewAnimate"})==nil,"classPowerPreviewAnimate synced to a module")
+    local first,second={general={classPowerPreviewGuidesEnabled=false,classPowerPreviewAnimate=false},bars={classPowerHeight=18}},
+        {general={classPowerPreviewGuidesEnabled=false,classPowerPreviewAnimate=false},bars={classPowerHeight=18}}
+    MSUF_GlobalDB={profiles={First=first,Second=second},global={}}
+    MSUF_ActiveProfile,MSUF_DB="First",first
+    assert(S.Replace({{name="Res",members={First=true,Second=true},modules={resources=true}}}))
+    first.general.classPowerPreviewGuidesEnabled=true
+    first.general.classPowerPreviewAnimate=true
+    first.bars.classPowerHeight=22
+    assert(S.Flush() and second.bars.classPowerHeight==22,"Class Resources height did not sync")
+    assert(second.general.classPowerPreviewGuidesEnabled==false,"Class Resources sync overwrote preview guides")
+    assert(second.general.classPowerPreviewAnimate==false,"Class Resources sync overwrote preview animation")
+    first.bars.classPowerHeight=26
+    assert(S.Flush(true) and second.bars.classPowerHeight==26,"Class Resources full copy missed height")
+    assert(second.general.classPowerPreviewGuidesEnabled==false and second.general.classPowerPreviewAnimate==false,
+        "Class Resources full copy overwrote profile-local preview preferences")
+end
+
 -- Owners: every page key syncs with Class Resources, an overlap with Unit Frames.
 for _,key in ipairs(derived) do
     assert(S.Owner({"bars",key})=="resources","bars."..key.." ("..origin[key]..") does not sync with Class Resources")
