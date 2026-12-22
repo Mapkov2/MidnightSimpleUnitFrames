@@ -289,13 +289,17 @@ local function CopyPowerBarFields(db, dst, src, srcKey, dstKey)
 end
 -- Plain castbar keys by CASTBAR_FIELDS name; the Player castbar has no targetName, which is skipped.
 local CASTBAR_COPY_FIELDS = WL "time icon text targetName timeFormat w h match"
-local function CopyCastbarValue(g, sourceKey, destinationKey)
+-- The fields and suffixes no default fills: without a value they are automatic, global or manual (match), so nil travels too.
+local CASTBAR_OPTIONAL = KSW [[
+    match IconSize IconShape IconFrameLevelOffset SpellNameFontSize TimeFontSize GlowMode SpellNameColorR SpellNameColorG
+    SpellNameColorB TimeColorR TimeColorG TimeColorB TargetNameColorR TargetNameColorG TargetNameColorB]]
+local function CopyCastbarValue(g, sourceKey, destinationKey, optional)
     if not sourceKey or not destinationKey then return end
     local value = g[sourceKey]
-    --- General defaults normally hydrate every castbar key. Still, an older or
+    --- General defaults normally hydrate every other castbar key. Still, an older or
     --- partially migrated profile can omit one; absence must not erase a valid
     --- destination value during a copy.
-    if value ~= nil then g[destinationKey] = value end
+    if value ~= nil or optional then g[destinationKey] = value end
 end
 local function CopyCastbar(g, src, dst)
     src, dst = CanonUnitKey(src), CanonUnitKey(dst)
@@ -311,14 +315,14 @@ local function CopyCastbar(g, src, dst)
     if remembered ~= nil then g[d.providerMemory] = remembered end
     for i = 1, #CASTBAR_COPY_FIELDS do
         local field = CASTBAR_COPY_FIELDS[i]
-        CopyCastbarValue(g, s[field], d[field])
+        CopyCastbarValue(g, s[field], d[field], CASTBAR_OPTIONAL[field])
     end
     local srcPrefix = s.stylePrefix
     local dstPrefix = d.stylePrefix
     if not srcPrefix or not dstPrefix then return true end
     for i = 1, #CASTBAR_COPY_SUFFIXES do
         local suffix = CASTBAR_COPY_SUFFIXES[i]
-        CopyCastbarValue(g, srcPrefix .. suffix, dstPrefix .. suffix)
+        CopyCastbarValue(g, srcPrefix .. suffix, dstPrefix .. suffix, CASTBAR_OPTIONAL[suffix])
     end
     --- Only meaningful while both castbars hang off their own unit frame. A detached
     --- source stores an absolute screen position, and a detached destination would
@@ -330,7 +334,7 @@ local function CopyCastbar(g, src, dst)
     if s.targetName and d.targetName then
         for i = 1, #CASTBAR_TARGET_NAME_COPY_SUFFIXES do
             local suffix = CASTBAR_TARGET_NAME_COPY_SUFFIXES[i]
-            CopyCastbarValue(g, srcPrefix .. suffix, dstPrefix .. suffix)
+            CopyCastbarValue(g, srcPrefix .. suffix, dstPrefix .. suffix, CASTBAR_OPTIONAL[suffix])
         end
     end
     return true

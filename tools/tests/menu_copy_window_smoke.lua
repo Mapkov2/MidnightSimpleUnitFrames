@@ -582,6 +582,34 @@ do
     Check(db.target.portraitLevelOffset == 2 and db.target.detachedPowerBarFrameLevelOffset == 3 and db.general[icon] == 4,
         "Layer did not travel with its chip")
     Restore(base)
+    -- A castbar value the source never set (automatic, global, manual width) replaces the destination's own. A key the
+    -- defaults fill keeps the destination's value when an old profile lacks it.
+    do
+        local g, src, dst = db.general, fields.player.stylePrefix, fields.target.stylePrefix
+        local look = { IconShape = "CIRCLE", IconFrameLevelOffset = 9, GlowMode = "OFF" }
+        for _, color in ipairs({ "SpellNameColor", "TimeColor", "TargetNameColor" }) do
+            look[color .. "R"], look[color .. "G"], look[color .. "B"] = .2, .3, .4
+        end
+        local sizes = { IconSize = 42, SpellNameFontSize = 23, TimeFontSize = 20 }
+        for _, own in ipairs({ look, sizes }) do
+            for key, value in pairs(own) do g[src .. key], g[dst .. key] = nil, value end
+        end
+        g[fields.player.match], g[fields.target.match] = nil, "unitframe"
+        g[src .. "IconBorderStyle"], g[dst .. "IconBorderStyle"] = nil, "CASTBAR"
+        local manual = Only("castbar")
+        Copy("player", "target", manual)
+        for key in pairs(look) do Check(g[dst .. key] == nil, "Castbar kept Target's own " .. key) end
+        for key, value in pairs(sizes) do Check(g[dst .. key] == value, "Castbar without Frame size changed " .. key) end
+        Check(g[fields.target.match] == "unitframe", "Castbar without Frame size changed the width mode")
+        manual.size = true
+        Copy("player", "target", manual)
+        for key in pairs(sizes) do Check(g[dst .. key] == nil, "Castbar kept Target's own " .. key) end
+        Check(g[fields.target.match] == nil, "Castbar kept Target's width mode over the manual width")
+        Check(g[dst .. "IconBorderStyle"] == "CASTBAR", "a missing seeded key erased Target's border style")
+        Plan.Begin()
+        Check(Plan.Try("player", "target", manual) == 0, "a second castbar copy still finds changes")
+        Restore(base)
+    end
     local party, raid = db.gf_party, db.gf_raid
     for _, both in ipairs({ false, true }) do
         local manual = Only("bars")
