@@ -84,4 +84,15 @@ format._msuf2CommandAction.set("none")
 core.MSUF_ApplyGameplayVisuals()
 assert(timerText:GetText() == "01:23", "return to plain format failed")
 
+-- Non-numeric playerTotemsIconSize must be coerced/clamped instead of aborting EnsureGameplayDefaults.
+for _, sample in ipairs({ { "24", 24 }, { "100", 64 }, { false, 24 }, { {}, 24 } }) do
+    gameplay.enablePlayerTotems = false
+    gameplay.playerTotemsIconSize = sample[1]
+    gameplay.playerTotemsAnchorFrom = nil
+    local normalized = core.MSUF_EnsureGameplayDefaults()
+    assert(normalized.playerTotemsIconSize == sample[2],
+        "expected playerTotemsIconSize=" .. tostring(sample[2]) .. ", got " .. tostring(normalized.playerTotemsIconSize))
+    assert(normalized.playerTotemsAnchorFrom == "TOPLEFT", "defaults after playerTotemsIconSize were skipped")
+end
+
 print("PASS Combat Timer format, compatibility and " .. (narrow and "stacked" or "wide") .. " layout: " .. flavor)

@@ -100,7 +100,7 @@ local function EnsureGameplayDefaults()
     -- this helper is what makes an occupied totem slot visible at all. Seeded on for every class
     -- instead of just Shaman/Monk; profiles that already stored a value keep it.
     Default(g, "enablePlayerTotems", true)
-    if g.playerTotemsIconSize == nil or g.playerTotemsIconSize <= 0 then g.playerTotemsIconSize = 24 end
+    ClampPositive(g, "playerTotemsIconSize", 24, 8, 64)
     Default(g, "playerTotemsOffsetX", 0)
     Default(g, "playerTotemsOffsetY", -6)
     DefaultText(g, "playerTotemsAnchorFrom", "TOPLEFT")
