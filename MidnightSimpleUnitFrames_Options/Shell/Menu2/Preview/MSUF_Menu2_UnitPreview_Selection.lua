@@ -682,13 +682,9 @@ function Preview.DefaultSelectionOffsets(_, handle)
     if not selectionDefaults then selectionDefaults = MSUF.MSUF_CreateFactoryDefaultProfile() or {} end
     local profile = selectionDefaults
     local fields, box = handle._fields or {}, handle._preview
-    local _, liveGeneral, key = UnitDB(box and box.key)
+    local _, _, key = UnitDB(box and box.key)
     local _, _, xKey, yKey = ReadHandleOffsets(handle)
     local _, _, fallbackX, fallbackY = ResolveHandleFields(box, fields)
-    if fields.castbar and key == "player" and MSUF.Client.Family == "Mainline"
-        and liveGeneral and liveGeneral.castbarPlayerAnchorToUtility == true then
-        return 0, 0
-    end
     if xKey == "targetClassPowerOffsetX" then fallbackX, fallbackY = ViewHandles.TARGET_RESOURCE_X, ViewHandles.TARGET_RESOURCE_Y end
     local general = profile.general or {}
     local source = profile[key] or {}
@@ -738,7 +734,15 @@ function Preview.DefaultSelectionOffsets(_, handle)
     end
     return Read(xKey, "x"), Read(yKey, "y")
 end
+local function ResetCastbarPosition(handle, reason)
+    local _, _, unit = UnitDB(handle._preview.key)
+    MSUF.EditModeController.CastPopup.WriteDefaultPosition(unit)
+    CommitHandleMove(handle, reason)
+    return true
+end
 function Preview.ResetSelectionOffsets(owner, handle, reason)
+    -- Its place also depends on what the castbar hangs on, so the reset is the one of the Edit Mode popup.
+    if handle and handle._fields.castbar then return InMoveHistory(handle, "Move", ResetCastbarPosition, handle, reason) end
     local x, y = Preview.DefaultSelectionOffsets(owner, handle)
     return WriteHandleOffsets(handle, x, y, reason)
 end
