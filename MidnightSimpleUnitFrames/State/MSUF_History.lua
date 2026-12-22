@@ -1266,6 +1266,11 @@ local BAR_HISTORY_FLAGS = KeyFlags({
         tempMaxHealthEnabled tempMaxHealthTexture tempMaxHealthOpacity tempMaxHealthBackgroundOpacity
         tempMaxHealthColorR tempMaxHealthColorG tempMaxHealthColorB
     ]],
+    roundedBars = [[
+        frameBarShape slantedBarsEnabled slantedBarDirection slantedBarStrength slantedUnitFrames slantedGroupFrames
+        slantedPowerBars slantedMouseover slantedCastbars slantedClassResources
+    ]],
+    dispelPurgeBorder = "dispelOutlineMode purgeOutlineMode bossTargetOutlineMode dispelBorderTrigger dispelBorderShowOn",
 })
 local function BarHistoryFlag(key, scope)
     if type(key) ~= "string" then return end
@@ -1275,7 +1280,8 @@ local function BarHistoryFlag(key, scope)
     if lower:find("baroutline", 1, true) then return "barOutline" end
     if lower:find("rounded", 1, true) then return "roundedBars" end
     if lower:find("gradient", 1, true) then return "barGradients" end
-    if lower:find("highlight", 1, true) or lower:match("^hl") then return "highlightBorders" end
+    -- This one repaints every highlight border and also the aura sensors that draw the dispel and purge borders.
+    if lower:find("highlight", 1, true) or lower:match("^hl") then return "dispelPurgeBorder" end
 end
 local function CaptureRuntimeSettings(db, values)
     values.castbarBackends, values.barSettings, values.shortenNames = {}, {}, db.shortenNames

@@ -233,12 +233,12 @@ Case("color-drag", function()
 end)
 Case("row-undo", function()
     -- Undo and Redo of a row's own step repaint the live frames as the row did. Edit's named transaction repaints everything instead.
-    local ui = Rows.Open(mw, "all frames")
-    local function Follows(id, painted)
+    local ui, target = Rows.Open(mw, "all frames"), assert(ns.UF.GetFrame("target"))
+    local function Follows(id, painted, value)
         local _, row = Rows.Find(ui, function(candidate) return candidate.control == "menu2.opt.bars.global." .. id end)
         local access, before = M.EditorSpecs.RowAccess(row, M.EditorSpecs.ScopeOf(ui, row)), painted()
         M.ClearHistory()
-        access.write(not access.get())
+        access.write(value or not access.get())
         Settle()
         local after = painted()
         assert(after ~= before, row.label .. " did not repaint the live frame")
@@ -253,6 +253,19 @@ Case("row-undo", function()
     if ns.Client.Family == "Mainline" then
         Follows("temp.max.health.enabled", function() return player.tempMaxHealthBar ~= nil and player.tempMaxHealthBar:IsShown() end)
     end
+    -- The shaped outline of a slanted frame replaces the four square edges.
+    Follows("slanted.enabled", function() return player.MSUFBorderEdges.top:IsShown() end)
+    -- The aura sensor of the live Target frame looks for purgeable buffs while the Purge border is on.
+    Follows("highlight.border.mode.purge.outline.mode", function()
+        if ns.Client.IsClassic then return target._msufA3State.config.purgeEnabled end
+        return #target.Auras._msufA3Config.neutralSensorRoot.sensors
+    end, 1)
+    local _, aggroTest = Widget("opt_bars", "menu2.opt.bars.global.highlight.preview.aggro")
+    aggroTest.set(true)
+    Settle()
+    Follows("highlight.border.thickness", function() return player._msufBorderVisualThickness end, 9)
+    aggroTest.set(false)
+    Settle()
 end)
 Case("all-frames-look", function()
     -- Set in All frames on Player's own value, and the reset of all own bar values, repaint the live frames that follow All frames.
