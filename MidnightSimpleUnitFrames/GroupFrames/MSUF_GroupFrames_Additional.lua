@@ -286,6 +286,8 @@ local function StyleHealth(button, kind, conf, prefix)
     end
     button.Health:SetStatusBarTexture(texture)
     button.Name:SetFont(GF.ResolveFontPath(kind), Number(conf, prefix .. "TextSize", 11, 7, 32), GF.ResolveFontFlags(kind))
+    -- A colour change recompiles the spec in place, so PaintColors sees the same table: the curve with the old stops goes here.
+    button._msufHealthGradientCurve, button._msufHealthGradientChannels = nil, nil
     PaintColors(button, kind, prefix, nil, .7, button.unit, button.unit and UnitHealth(button.unit), button.unit and UnitHealthMax(button.unit),
         "GROUP_ROSTER_UPDATE")
     -- The scope's frame shape (MSUF_UF_RoundedFrames.lua, while its module runs); healer mana stays plain like its live rows.

@@ -232,6 +232,7 @@ assert(#h.violations == 0, "protected write in combat: " .. tostring(h.violation
 -- One shown bar for party1's target, on its member's frame or in the separate block. `target` is what the client answers
 -- for party1target; a unit watch shows its frame when the unit exists and hides it otherwise, as SecureStateDriver does.
 -- everyone: a full party with your own target included, and every one of the five has a target.
+local NewCurve = dofile(root .. "/tools/tests/health_tick_world.lua").NewCurve
 local function TargetWorld(attached, everyone)
     local target, tickers = { class = "MAGE", hp = 100, dead = false, deadReads = 0 }, {}
     local w = Harness.New(root, flavor, { xmlChildren = true, beforeBoot = function(w)
@@ -280,6 +281,16 @@ local function TargetWorld(attached, everyone)
             WARRIOR = { r = 0.78, g = 0.61, b = 0.43 } }
         M.SetStatusBarColor = function(bar, r, g, b) bar.color, bar.colorWrites = { r, g, b }, (bar.colorWrites or 0) + 1 end
         M.GetStatusBarColor = function(bar) return unpack(bar.color or { 1, 1, 1 }) end
+        -- A pushed colour change also anchors Blizzard's totem frame.
+        wenv.TotemFrame = create("Frame", "TotemFrame", wenv.UIParent)
+        -- The painters read a unit through the number curves; the colour curve is only their fallback.
+        wenv.C_CurveUtil = { CreateCurve = NewCurve, CreateColorCurve = function()
+            return { AddPoint = function() end, GetType = function() return 0 end }
+        end }
+        wenv.UnitHealthPercent = function(unit, _, curve)
+            local percent = unit == "party1target" and target.hp / 100 or 1
+            return curve and curve:Evaluate(percent) or percent
+        end
         wenv.RegisterUnitWatch = function(frame)
             local was, now = frame:IsShown(), wenv.UnitExists(frame.unit) == true
             frame:SetShown(now)
@@ -322,7 +333,7 @@ local function Retarget(bar) bar:GetScript("OnEvent")(bar, "UNIT_TARGET", "party
 for _, attached in ipairs({ true, false }) do
     local where = attached and "attached: " or "separate: "
     -- The own colour writes past the shared status colour cache; leaving it must bring the class colour back.
-    local bar, _, party, Repaint = TargetWorld(attached)
+    local bar, _, party, Repaint, world = TargetWorld(attached)
     assert(Colour(bar) == "0.25 0.78 0.92", where .. "a mage target is not in its class colour: " .. Colour(bar))
     party.targetsColorMode, party.targetsColorR, party.targetsColorG, party.targetsColorB = "CUSTOM", 1, 0, 0
     Repaint()
@@ -333,6 +344,17 @@ for _, attached in ipairs({ true, false }) do
     local writes = bar.Health.colorWrites
     Retarget(bar)
     assert(bar.Health.colorWrites == writes, where .. "an unchanged colour was written again")
+
+    -- Bar mode Gradient: the Colors page writes a colour and pushes it, which recompiles the group settings in place.
+    local general = world.env.MSUF_DB.general
+    general.barMode = "gradient"
+    for _, high in ipairs({ { 0, 1, 0 }, { 0, 0, 1 } }) do
+        general.healthGradientHighR, general.healthGradientHighG, general.healthGradientHighB = unpack(high)
+        world.core._colorsAPI.PushVisualUpdates()
+        world:RunTimers()
+        assert(Colour(bar) == ("%.2f %.2f %.2f"):format(unpack(high)),
+            where .. "a target at full health is not in the new High colour of the gradient: " .. Colour(bar))
+    end
 
     -- party1's target dies and comes back while it stays targeted: only the ticker can see it. `secret`: with health
     -- the addon cannot read, as on the current clients.
