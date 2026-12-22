@@ -444,7 +444,9 @@ local function ResetFrameLayers(frame, force)
   if not frame then
     return
   end
-  SetFrameAlpha(frame, 1)
+  -- GroupRangeFade composes a group member's frame opacity (range, offline, out of combat). A color
+  -- refresh runs this element without it, so a write from here would replace the fade.
+  if not frame._msufUpdateGroupRangeConnection then SetFrameAlpha(frame, 1) end
   ApplyCastbarRangeAlpha(frame, 1, force)
   ApplyCoreHealthFillAlpha(frame, 1, force)
   ApplyPredictionFillAlpha(frame, 1, force, 1)
@@ -562,7 +564,7 @@ local function ApplyAlpha(frame, cfg, force)
     return
   end
 
-  SetFrameAlpha(frame, frameAlpha)
+  if not frame._msufUpdateGroupRangeConnection then SetFrameAlpha(frame, frameAlpha) end
   ApplyCoreHealthFillAlpha(frame, hpAlpha, force)
   ApplyPredictionFillAlpha(frame, predictionAlpha, force, hpAlpha)
   SetTextLayerAlpha(frame, foregroundAlpha, force)

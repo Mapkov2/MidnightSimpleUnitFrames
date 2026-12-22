@@ -31,6 +31,7 @@ function methods:SetAlphaFromBoolean(value, whenTrue, whenFalse)
     if self == otherBar then otherWrites = otherWrites + 1 end
     if w.Secrets.IsSecret(value) then value = inRange end
     shown[self], writes = value and whenTrue or whenFalse, writes + 1
+    SetAlpha(self, shown[self])
     return SetAlphaFromBoolean(self, value, whenTrue, whenFalse)
 end
 -- A texture has one opacity: the fourth value of its colour writes it as well.
@@ -44,6 +45,12 @@ local function Background(member)
     local region, alpha = member.hpBarBG, 1
     while region ~= member do region, alpha = region:GetParent(), alpha * (shown[region] or 1) end
     return alpha
+end
+
+-- GetAlpha answers the opacity on screen, as a secret value where a secret range chose it.
+function methods:GetAlpha()
+    if secret and self.alphaBoolean ~= nil then return w.Secrets.New("number") end
+    return shown[self] or 1
 end
 
 local conf = GF.GetConf("raid")
@@ -243,4 +250,44 @@ for _, key in ipairs({ "healthFadeEnabled", "targetIndicator", "focusIndicator",
 end
 assert(w.UF.ApplySpec(frame, spec, "MSUF_APPLY", { GroupVisuals = true }))
 assert(not frame._msufActiveElements.GroupVisuals and shown[frame.hpBar] == 1, "disabling GroupVisuals left the bar faded")
+
+-- The whole-frame fades (range, offline, out of combat) stay when only the colors are painted again. A bar opacity
+-- below 100% puts the frame through the opacity element on every color refresh.
+local function Colors()
+    GF.RefreshColors("raid")
+    w.h:RunTimers()
+end
+local function ExpectFrame(label, want)
+    assert(shown[frame] == want, ("%s %s: %s: the frame is at %s, not %s"):format(flavor, secret and "secret" or "plain",
+        label, tostring(shown[frame]), want))
+end
+for _, fadeIn in ipairs({ false, true }) do
+    conf.fadeInOnShow = fadeIn
+    local suffix = fadeIn and " (with Fade in on show)" or ""
+    for _, protected in ipairs({ true, false }) do
+        secret = protected
+        Apply("frame")
+        Range(false)
+        ExpectFrame("out of range" .. suffix, 0.4)
+        Colors()
+        ExpectFrame("color refresh out of range" .. suffix, 0.4)
+        Range(true)
+        Colors()
+        ExpectFrame("back in range" .. suffix, 1)
+    end
+    conf.offlineFadeEnabled, conf.offlineAlpha, w.S.connected = true, 0.5, false
+    Apply("frame", false)
+    ExpectFrame("offline member" .. suffix, 0.5)
+    Colors()
+    ExpectFrame("color refresh of an offline member" .. suffix, 0.5)
+    conf.offlineFadeEnabled, w.S.connected = false, true
+    conf.oocFadeEnabled, conf.oocFadeAlpha = true, 0.3
+    Apply("frame", false)
+    ExpectFrame("out of combat" .. suffix, 0.3)
+    Colors()
+    ExpectFrame("color refresh out of combat" .. suffix, 0.3)
+    conf.oocFadeEnabled = false
+    Apply("frame", false)
+    ExpectFrame("every fade off" .. suffix, 1)
+end
 print("group_range_fade_layers_smoke: ok " .. flavor)
