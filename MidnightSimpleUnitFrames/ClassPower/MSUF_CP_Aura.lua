@@ -201,13 +201,15 @@ modeBuilders.AURA = function(E)
             if curSafe and rawCur == nil then rawCur = 0 end
             local pipCur, pipSecret = rawCur, rawCurSecret
             if rawCurSecret and TAGGED_SECRETS then pipCur, pipSecret = 0, false end
+            -- A restricted count leaves open which pips are filled: all keep the filled opacity.
+            local filled = pipSecret and maxPower or pipCur
             local isFull = visual and visual.useFullColor == true and curSafe and (tonumber(rawCur) or 0) >= maxPower
             for i = 1, maxPower do
                 local bar = CP.bars[i]
                 if bar then
                     CP_StampMinMax(bar, i - 1, i)
                     CP_SetPowerValue(bar, pipCur, smoothInterp, pipSecret)
-                    CP_StampAlpha(bar, filledAlpha)
+                    CP_StampAlpha(bar, i <= filled and filledAlpha or emptyAlpha)
                     local slotR = useSlotColors and visual.slotR and visual.slotR[i]
                     CP_PaintPip(bar, isFull and visual.fullR or (slotR or baseR),
                         isFull and visual.fullG or (slotR and visual.slotG[i] or baseG),

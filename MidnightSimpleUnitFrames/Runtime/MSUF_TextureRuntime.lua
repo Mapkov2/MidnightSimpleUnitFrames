@@ -180,6 +180,9 @@ local function UpdateAllBarTextures(scope, skipUnitFrames, skipCastbars)
     if skipCastbars ~= true and not NormalizeScope(scope) and updateCastbars then
         updateCastbars()
     end
+    -- The class resources read the shared texture; they load after this file too.
+    local refreshClassPower = not NormalizeScope(scope) and Optional("MSUF_ClassPower_RefreshTextures")
+    if refreshClassPower then refreshClassPower() end
     MSUF.EventBus:Publish("CONFIG_APPLIED", "MSUF_UpdateAllBarTextures_Immediate")
 end
 

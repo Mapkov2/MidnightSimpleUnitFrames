@@ -404,6 +404,7 @@ local function _RefreshAllBarBackgroundVisuals()
     end
 end
 
+local CLASS_POWER_COLORS = { colors = true }
 local function _PushVisualUpdates_Flush()
     if InCombat() then
         _pushPending = false
@@ -437,6 +438,9 @@ local function _PushVisualUpdates_Flush()
     --- its own page refresher. MSUF_PrioRows_Reinit was the pre-Menu2 panel
     --- hook and died with that panel; the runtime border order itself is part
     --- of the Borders refresh above.
+
+    --- The class resources follow the shared font and power colors.
+    Require("MSUF_ClassPower_Apply", FILE)(CLASS_POWER_COLORS)
 
     --- UF.RefreshColors already includes both Borders and Power, so the
     --- outline fanout does not run a second time here.

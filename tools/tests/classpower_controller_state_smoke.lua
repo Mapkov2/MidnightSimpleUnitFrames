@@ -195,3 +195,136 @@ for _, case in ipairs({ { "Windwalker, class resource off", 3, { showClassPower 
     MSUF_DB.player = nil
 end
 print("classpower_controller_state_smoke: Mana source without a Mana pool PASS")
+
+-- Resource marks on a Brewmaster's class resource. Stagger is no power type (Enum.PowerType starts at 0): the bar runs from 0 to
+-- the player's maximum health, and so do its marks and their threshold color. The fixture answers a power API that is asked for
+-- it with Energy.
+do
+    local red = { 1, 0, 0 }
+    local marks = {
+        { enabled = true, target = "CLASS", resource = "ALL", mode = "PERCENT", value = 45, threshold = true, direction = "ABOVE", color = red },
+    }
+    local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
+    local energy, staggerReads, maxReads = 50, 0, 0
+    local t = Start("MONK", 1, 3, { resourceMarks = marks }, { beforeLoad = function()
+        local stagger, health = UnitStagger, UnitHealthMax
+        UnitStagger = function(...) staggerReads = staggerReads + 1 return stagger(...) end
+        UnitHealthMax = function(...) maxReads = maxReads + 1 return health(...) end
+        local original = issecretvalue
+        issecretvalue = function(value) return Secrets.IsSecret(value) or original(value) end
+        hooksecurefunc = function(object, name, hook)
+            local original = object[name]
+            object[name] = function(...) original(...) hook(...) end
+        end
+        for name, answer in pairs({ UnitPower = function() return energy end, UnitPowerMax = function() return 100 end }) do
+            local api = _G[name]
+            _G[name] = function(unit, power, ...)
+                if power and power < 0 then return answer() end
+                return api(unit, power, ...)
+            end
+        end
+    end })
+    local bar = t.CP.bars[1]
+    assert(t.CP.visible and bar:IsShown(), "the fixture shows no Stagger bar")
+    local function Threshold(stagger, wanted, message)
+        t.S.stagger = stagger
+        t.onEvent(t.eventFrame, "UNIT_AURA", "player", {})
+        t.env:RunTimers()
+        local r, g, b = bar:GetStatusBarColor()
+        assert((r == 1 and g == 0 and b == 0) == wanted, message)
+    end
+    energy = 100
+    Threshold(100, false, "Stagger at 10 % shows the threshold color of a mark at 45 % because Energy is full")
+    energy = 0
+    Threshold(350, false, "Stagger at 35 % shows the threshold color of a mark at 45 %")
+    Threshold(500, true, "Stagger at 50 % does not show the threshold color of a mark at 45 %")
+    Threshold(350, false, "the threshold color of a mark at 45 % stays when Stagger falls back to 35 %")
+    Threshold(700, true, "heavy Stagger covers the threshold color of a mark")
+
+    local overlay
+    for _, frame in ipairs(t.env.frames) do if frame.marks then overlay = frame end end
+    local function MarkAt() return select(4, overlay.marks[1]:GetPoint(1)) / t.CP.container:GetWidth() end
+    assert(Near(MarkAt(), .45), "a mark at 45 % is not at 45 % of the Stagger bar")
+    marks[1].mode, marks[1].value = "ABSOLUTE", 300
+    MSUF_ClassPower_Apply({ full = true })
+    assert(overlay.marks[1]:IsShown() and Near(MarkAt(), .3), "a mark at 300 is not at 300 of 1000 health on the Stagger bar")
+    Threshold(200, false, "Stagger of 200 shows the threshold color of a mark at 300")
+    Threshold(400, true, "Stagger of 400 does not show the threshold color of a mark at 300")
+    local function Health(maximum)
+        t.S.healthMax = maximum
+        t.onEvent(t.eventFrame, "UNIT_MAXHEALTH", "player")
+        t.env:RunTimers()
+    end
+    t.S.inCombat = true
+    t.S.stagger = 350
+    staggerReads, maxReads = 0, 0
+    Health(2000)
+    assert(staggerReads == 1 and maxReads == 1, "a tier change re-read the Stagger sample")
+    for _, frame in ipairs(t.env.frames) do
+        assert(frame == t.eventFrame or not (frame.events and frame.events.UNIT_MAXHEALTH), "a second maximum-health listener was added")
+    end
+    assert(Near(MarkAt(), .15), "a mark at 300 stayed at 30% after maximum health doubled in combat")
+    Threshold(350, true, "350 Stagger lost its threshold color at 300 after maximum health doubled")
+    local mark, writes = overlay.marks[1], 0
+    local setPoint = mark.SetPoint
+    function mark:SetPoint(...)
+        writes = writes + 1
+        return setPoint(self, ...)
+    end
+    Health(2000)
+    Threshold(200, false, "200 Stagger crossed the threshold at 300")
+    assert(writes == 0, "an unchanged maximum repositioned the mark")
+    Health(250)
+    assert(not mark:IsShown(), "an out-of-range absolute mark stayed visible")
+    Health(1000)
+    assert(mark:IsShown() and Near(MarkAt(), .3), "the absolute mark did not return in combat")
+    local dir = root .. "/MidnightSimpleUnitFrames/ClassPower/"
+    local stop = Secrets.Watch({ dir .. "MSUF_CP_ResourceMarks.lua", dir .. "MSUF_CP_Modes.lua" }, { strict = true })
+    Health(Secrets.New("number"))
+    local violations = stop()
+    assert(#violations == 0, table.concat(violations, "\n"))
+    assert(not mark:IsShown(), "a restricted maximum left an obsolete absolute mark")
+    Health(1000)
+    assert(mark:IsShown() and Near(MarkAt(), .3), "a readable maximum did not restore the mark")
+    t.S.inCombat = false
+    Health(1200)
+    assert(Near(MarkAt(), .25), "a mark at 300 did not move with the player's maximum health")
+    marks[1].threshold, marks[1].value = false, 1500
+    MSUF_ClassPower_Apply({ full = true })
+    assert(not mark:IsShown(), "an initially out-of-range mark is visible")
+    t.S.inCombat = true
+    Health(2000)
+    assert(mark:IsShown() and Near(MarkAt(), .75), "a mark without a threshold did not enter range")
+    local protected = t.CP.container.IsProtected
+    t.CP.container.IsProtected = function() return true end
+    writes = 0
+    Health(3000)
+    assert(writes == 0 and not mark:IsShown(), "protected placement was not deferred")
+    t.S.inCombat = false
+    t.CP.container.IsProtected = protected
+    for _, frame in ipairs(t.env.frames) do
+        if frame ~= t.eventFrame and frame.events and frame.events.PLAYER_REGEN_ENABLED and frame.scripts.OnEvent then
+            frame.scripts.OnEvent(frame, "PLAYER_REGEN_ENABLED")
+        end
+    end
+    assert(mark:IsShown() and Near(MarkAt(), .5), "the deferred mark did not return after combat")
+end
+print("classpower_controller_state_smoke: marks on Stagger PASS")
+
+-- Vengeance Soul Fragments: a pip without a fragment shows Empty opacity, like every other pip resource.
+do
+    local fragments
+    local t = Start("DEMONHUNTER", 2, 17, { classPowerFilledAlpha = .9, classPowerEmptyAlpha = .2 })
+    C_Spell.GetSpellCastCount = function() return fragments end
+    assert(t.CP.powerType == "SOUL_FRAGMENTS_VENG" and t.CP.currentMax == 6, "the fixture shows no Soul Fragments")
+    -- A restricted count leaves the filled pips open: they all keep Filled opacity, the client clamps their fill.
+    for _, case in ipairs({ { 3, 3 }, { 5, 5 }, { nil, 0 }, { { __secret = true }, 6 }, { 1, 1 }, { 6, 6 } }) do
+        fragments = case[1]
+        t.CP.updateFn(t.CP.powerType, t.CP.currentMax)
+        for i = 1, 6 do
+            local shown, wanted = t.CP.bars[i]:GetAlpha(), i <= case[2] and .9 or .2
+            assert(Near(shown, wanted), ("%d Soul Fragments: pip %d has opacity %s, wants %s"):format(case[2], i, shown, wanted))
+        end
+    end
+end
+print("classpower_controller_state_smoke: Soul Fragments PASS")

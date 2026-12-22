@@ -468,4 +468,87 @@ if flavor == "Mainline" then
     assert(#world.eventErrors == 0, world.eventErrors[1])
 end
 
+-- The shared bar texture, font colour and power colours reach every class resource bar when the menu writes them.
+do
+    local world = Harness.New(root, flavor, { beforeBoot = function(harness)
+        MenuWorld.InstallNativeUnitInputs(harness.world)
+        local env = harness.env
+        local power = env.Enum.PowerType
+        env.MAX_BOSS_FRAMES = 5
+        env.UnitClass = function() return "Druid", "DRUID", 11 end
+        env.GetShapeshiftFormID = function() return 1 end
+        env.UnitPowerType = function() return power.Energy, "ENERGY" end
+        env.UnitPowerMax = function(_, kind) return kind == power.ComboPoints and 5 or 100 end
+        env.UnitPower = function(_, kind) return kind == power.ComboPoints and 3 or 50 end
+        env.GetComboPoints = function() return 3 end
+        env.UnitHasPowerType = function() return true end
+        env.UnitHasVehicleUI = function() return false end
+        env.UnitExists = function(unit) return unit == "player" or unit == "target" end
+        env.UnitHealth, env.UnitHealthMax = function() return 50 end, function() return 100 end
+    end })
+    local db = world.UF.Config.GetDB()
+    local general, druidBars = db.general, db.bars
+    druidBars.showClassPower, druidBars.showTargetClassPower, druidBars.classPowerShowText = true, true, true
+    druidBars.showAltMana, druidBars.playerHPBarEnabled, druidBars.playerHPBarColorMode = true, true, "GLOBAL"
+    db.target.rangeFadeEnabled = false -- its poll would never let RunDeferred finish
+    assert(world.UF.Factory.SpawnAll())
+    world:Event("PLAYER_ENTERING_WORLD")
+    world:RunDeferred()
+    local function Named(name)
+        for _, frame in ipairs(world.widgets.frames) do if frame:GetName() == name then return frame end end
+        error(name .. " is missing", 2)
+    end
+    local function Within(region, host)
+        while region and region ~= host do region = region:GetParent() end
+        return region ~= nil
+    end
+    local function Bar(host)
+        for _, frame in ipairs(world.widgets.frames) do
+            if frame:GetObjectType() == "StatusBar" and frame:IsShown() and Within(frame, host) then return frame end
+        end
+        error("no bar shown", 2)
+    end
+    local function Count(host)
+        for _, frame in ipairs(world.widgets.frames) do
+            for _, region in ipairs({ frame:GetRegions() }) do
+                if region:GetObjectType() == "FontString" and tostring(region:GetText()) == "3" and Within(frame, host) then return region end
+            end
+        end
+        error("no count shown", 2)
+    end
+    local resource, unitFrame = Named("MSUF_ClassPowerContainer"), world.UF.GetFrame("player")
+    local onTarget = assert(resource._cpTarget, "no copy on the Target frame")
+    local look = { ["class resource"] = Bar(resource), ["class resource on Target"] = Bar(onTarget), count = Count(resource),
+        ["count on Target"] = Count(onTarget), ["Alternative Mana"] = Bar(Named("MSUF_AltManaContainer")),
+        ["Player Health bar"] = Bar(Named("MSUF_ClassPowerPlayerHealthBar")) }
+    local function Expect(why, want, read, ...)
+        for _, name in ipairs({ ... }) do
+            local shown = read(look[name])
+            assert(shown == want, ("%s: %s keeps %s, wants %s"):format(why, name, tostring(shown), want))
+        end
+    end
+    local function Color(r, g, b) return ("%.2f %.2f %.2f"):format(r, g, b) end
+    local function Fill(bar) return Color(bar:GetStatusBarColor()) end
+    local function TextColor(text) return Color(text:GetTextColor()) end
+    local function Texture(bar) return bar:GetStatusBarTexture():GetTexture() end
+    local service = world.core.ApplyService
+    general.barTexture = "Solid"
+    service.RequestBars("MSUF2_BARS")
+    world:RunDeferred()
+    Expect("Bar textures", Texture(unitFrame.hpBar), Texture, "class resource", "class resource on Target", "Alternative Mana",
+        "Player Health bar")
+    world.core._colorsAPI.SetGlobalFontColor(.21, .43, .65)
+    world:RunDeferred()
+    Expect("Global font colour", "0.21 0.43 0.65", TextColor, "count", "count on Target")
+    general.powerColorOverrides = { MANA = { .9, .1, .4 } }
+    service.RequestColors("MSUF2_COLORS")
+    world:RunDeferred()
+    Expect("Mana colour", "0.90 0.10 0.40", Fill, "Alternative Mana")
+    general.powerColorMode = "class"
+    service.RequestColors("MSUF2_COLORS")
+    world:RunDeferred()
+    Expect("Power bar color by class", Fill(unitFrame.targetPowerBar), Fill, "class resource", "class resource on Target", "Alternative Mana")
+    assert(#world.eventErrors == 0, world.eventErrors[1])
+end
+
 print("PASS classpower_pip_layout_smoke " .. flavor)

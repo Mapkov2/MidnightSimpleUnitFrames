@@ -4,7 +4,16 @@
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
-local mw = MenuWorld.Open(root, flavor, { page = "opt_colors", clientScriptBindings = true })
+-- On Mainline the character is a Brewmaster: his class resource is Stagger.
+local mw = MenuWorld.Open(root, flavor, { page = "opt_colors", clientScriptBindings = true, beforeCore = function(world)
+    if flavor ~= "Mainline" then return end
+    local env = world.env
+    env.UnitClass = function() return "Monk", "MONK", 10 end
+    env.UnitHasVehicleUI = function() return false end
+    env.SPEC_MONK_BREWMASTER, env.SPEC_MONK_WINDWALKER = 1, 3
+    env.C_SpecializationInfo.GetSpecialization = function() return 1 end
+    env.UnitHealthMax = function() return 250000 end
+end })
 local M = mw.M
 local Extras, Bars = M.ResourceExtrasPage, M.AdvancedPage.Bars
 local function Settle()
@@ -43,5 +52,12 @@ assert(Extras.MarkIndex(Bars) == 2 and Extras.MarkRule(Bars) == third, "Remove d
 Extras.RemoveMark(Bars)
 Extras.RemoveMark(Bars)
 assert(#Rules() == 0 and Extras.MarkRule(Bars) == nil and Extras.MarkIndex(Bars) == 1, "an empty list did not clamp the selection to 1")
+if flavor == "Mainline" then
+    Extras.AddMark(Bars)
+    local rule = Extras.MarkRule(Bars)
+    rule.target, rule.mode = "CLASS", "ABSOLUTE"
+    assert(Extras.SliderMax(rule) == 250000,
+        "the value slider of a mark on Stagger ends at " .. tostring(Extras.SliderMax(rule)) .. ", not at the maximum health")
+end
 assert(#mw.world.reported == 0, table.concat(mw.world.reported, "\n"))
 print("resource_marks_colors_selection_smoke: passed " .. flavor)

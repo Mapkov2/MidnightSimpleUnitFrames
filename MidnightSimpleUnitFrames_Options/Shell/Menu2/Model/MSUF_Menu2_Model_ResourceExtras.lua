@@ -146,7 +146,10 @@ end
 -- A readable player power maximum, or 0 while it is restricted or unavailable.
 local function PowerMax(power)
     if type(power)=="string" then power=Enum.PowerType[(power:lower():gsub("^%l",string.upper):gsub("_(%l)",string.upper))] end
-    local maximum=type(power)=="number" and UnitPowerMax("player",power)
+    local maximum
+    -- Stagger is no power: its bar runs to the maximum health (MSUF_CP_ResourceMarks).
+    if power==MSUF.Require("MSUF_CP_CONST","Model_ResourceExtras").PT_STAGGER then maximum=UnitHealthMax("player")
+    elseif type(power)=="number" then maximum=UnitPowerMax("player",power) end
     if (issecretvalue and issecretvalue(maximum)) or type(maximum)~="number" then return 0 end
     return maximum
 end

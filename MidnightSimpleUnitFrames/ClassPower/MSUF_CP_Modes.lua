@@ -865,6 +865,9 @@ modeBuilders.STAGGER = function(E)
                 CP_StampStatusBarColor(bar, r, g, b, 1)
             end
         end
+        -- Reuse the guarded sample, including maximum-only changes in combat.
+        local paintMarks = CP.PaintStaggerMarks
+        if paintMarks then paintMarks(perc, hasMaximum and mx or nil) end
 
         if CP._singleVisualVersion ~= visualVersion or CP._singleVisualMode ~= CP.renderMode then
             CP_StampSingleBarSurface(CP, bar, visual, visualVersion)
