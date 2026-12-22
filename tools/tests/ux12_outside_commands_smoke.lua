@@ -132,6 +132,31 @@ assert(w.prints[before + 1] == "|cffffd700MSUF:|r Join a party or raid before se
     "pin key feedback: " .. tostring(w.prints[before + 1]))
 env.UIErrorsFrame = errorFrame
 
+-- /msuf inputdebug lists the frames that take keyboard input. The client's walk over all frames also returns Blizzard's
+-- forbidden ones, where every method except IsForbidden raises for an addon.
+do
+    local function Frame(name, forbidden)
+        local function Read(value)
+            return function()
+                if forbidden then error("Attempt to access forbidden object from code tainted by an AddOn", 2) end
+                return value
+            end
+        end
+        return { IsForbidden = function() return forbidden == true end, GetName = Read(name), IsKeyboardEnabled = Read(true),
+            IsShown = Read(true), GetPropagateKeyboardInput = Read(false), GetFrameStrata = Read("DIALOG"), GetFrameLevel = Read(10) }
+    end
+    local blizzard, addon = Frame("FramePositionDelegate", true), Frame("SomeAddonDialog")
+    local enumerate = env.EnumerateFrames
+    env.EnumerateFrames = function(previous)
+        if previous == nil then return blizzard end
+        return previous == blizzard and addon or nil
+    end
+    local ok, said = pcall(Run, "inputdebug")
+    env.EnumerateFrames = enumerate
+    assert(ok and Has(said, "01 SomeAddonDialog shown=true propagate=false strata=DIALOG level=10"),
+        "/msuf inputdebug did not list the frame that takes the keys: " .. tostring(said))
+end
+
 -- The menu-load line: the AddOns-list advice only when the Options addon really is off.
 local function LoadLine()
     before = #w.prints

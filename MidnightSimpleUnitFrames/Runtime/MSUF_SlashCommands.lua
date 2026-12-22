@@ -313,7 +313,8 @@ local function MSUF_PrintInputDebug()
     local frame = EnumerateFrames()
     while frame and scanned < 12000 do
         scanned = scanned + 1
-        local keyboard = frame.IsKeyboardEnabled and frame:IsKeyboardEnabled()
+        -- Blizzard's forbidden frames are part of the walk and raise on every other method.
+        local keyboard = not frame:IsForbidden() and frame.IsKeyboardEnabled and frame:IsKeyboardEnabled()
         if keyboard then
             local shown = (not frame.IsShown) or frame:IsShown()
             local propagate = MSUF_SafeGetKeyboardPropagation(frame)
