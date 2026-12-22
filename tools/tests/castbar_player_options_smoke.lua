@@ -529,6 +529,102 @@ if flavor == "Mainline" or flavor == "Forever" then
     world:Advance(1)
     g.castbarInterruptFeedbackDuration = hold
 end
+do
+    -- The GCD bar and an empowered cast show nothing of the cast before them.
+    local applyWidth = world.core.Require("MSUF_ApplyCastbarUnitAndSync", "castbar player options test")
+    local function ChangeWidth()
+        g.castbarPlayerBarWidth = g.castbarPlayerBarWidth + 30
+        applyWidth("player")
+        -- The client reports the new size, the test frames do not.
+        player.scripts.OnSizeChanged(player, player:GetWidth(), player:GetHeight())
+    end
+    local function ShownTicks()
+        local shown = 0
+        for _, marker in ipairs(player._msufPlayerChannelHasteMarkers or {}) do
+            if marker:IsShown() then shown = shown + 1 end
+        end
+        return shown
+    end
+    local function CheckCast(recipient, isChannel)
+        Check(player.castTargetText:IsShown() and player.castTargetText.text == recipient, recipient .. " is not on the castbar")
+        Check(player.latencyText:IsShown() and player.latencyBar:IsShown() == g.castbarShowLatency, recipient .. ": wrong latency")
+        Check((ShownTicks() > 0) == isChannel, recipient .. ": wrong tick lines")
+    end
+    local function CheckOwnContent(bar)
+        Check(not player.latencyText:IsShown(), bar .. " shows the latency text of the cast before it")
+        Check(not player.castTargetText:IsShown(), bar .. " shows the target of the cast before it")
+        Check(ShownTicks() == 0, bar .. " shows the tick lines of the channel before it")
+        Check(not player.latencyBar:IsShown(), bar .. " shows the latency zone of the cast before it")
+        ChangeWidth()
+        Check(not player.latencyBar:IsShown(), bar .. " shows the latency zone of the cast before it after a width change")
+    end
+    local function FinishedCast()
+        Cast("Finished", "Finished recipient")
+        CheckCast("Finished recipient", false)
+        world:Advance(.5)
+        world.casting.player = nil
+        world:Fire(player, "UNIT_SPELLCAST_STOP", "player", "Finished", 133, 101)
+    end
+    -- The client can still report an interrupt by movement after the cast has succeeded.
+    local function LateInterrupt()
+        Cast("Late", "Late recipient")
+        world:Advance(.5)
+        world.casting.player = nil
+        world:Fire(player, "UNIT_SPELLCAST_SUCCEEDED", "player", "Late", 133, 101)
+        world:Fire(player, "UNIT_SPELLCAST_INTERRUPTED", "player", "Late", 133, nil, 101)
+        world:Fire(player, "UNIT_SPELLCAST_STOP", "player", "Late", 133, 101)
+    end
+    local function RunningChannel(recipient)
+        world:Fire(player, "UNIT_SPELLCAST_SENT", "player", recipient, "Channel-before", 133)
+        StartChannel("Channel-before", "Channel before", 130)
+        CheckCast(recipient, true)
+        world:Advance(.5)
+    end
+    local function KickedChannel()
+        RunningChannel("Kicked channel recipient")
+        world.channeling.player = nil
+        world:Fire(player, "UNIT_SPELLCAST_CHANNEL_STOP", "player", "Channel-before", 133, "Creature-0-1", 130)
+    end
+    local width = g.castbarPlayerBarWidth
+    g.castbarShowLatencyText, g.castbarShowChannelTicks = true, true
+    for _, option in ipairs({ "zone and text", "fade", "text only" }) do
+        g.castbarFadeEnabled, g.castbarShowLatency = option == "fade", option ~= "text only"
+        applySettings()
+        for _, case in ipairs({ { "a finished cast", FinishedCast }, { "a finished cast with a late interrupt", LateInterrupt },
+            { "a kicked cast", Kick }, { "a kicked channel", KickedChannel } }) do
+            case[2]()
+            world:Advance(hold + .5)
+            Check(not player:IsShown(), case[1] .. " is still on the castbar")
+            Instant()
+            Check(GCDBarShown(), "an instant after " .. case[1] .. " has no GCD bar")
+            CheckOwnContent("the GCD bar after " .. case[1])
+            world:Advance(2)
+        end
+        if flavor == "Mainline" or flavor == "Forever" then
+            for _, case in ipairs({ { "a finished cast", FinishedCast }, { "a running channel", RunningChannel, "Clipped channel recipient" } }) do
+                case[2](case[3])
+                world:StartChannel("player", "Empower after a cast", 1.2, 131, { empowered = true, spellID = 357208 })
+                world:Fire(player, "UNIT_SPELLCAST_EMPOWER_START", "player", "Empower-after", 357208, 131)
+                Check(player.isEmpower == true and player:IsShown(), "no empowered cast after " .. case[1])
+                CheckOwnContent("an empowered cast after " .. case[1])
+                world.channeling.player = nil
+                world:Fire(player, "UNIT_SPELLCAST_EMPOWER_STOP", "player", "Empower-after", 357208, true, nil, 131)
+                world:Advance(.5)
+            end
+        end
+    end
+    g.castbarShowLatency = true
+    applySettings()
+    Cast("Next", "Next recipient")
+    CheckCast("Next recipient", false)
+    local zoneWidth = player.latencyBar:GetWidth()
+    ChangeWidth()
+    Check(player.latencyBar:IsShown() and player.latencyBar:GetWidth() > zoneWidth, "the latency zone of a running cast ignores the new width")
+    world.casting.player = nil
+    world:Fire(player, "UNIT_SPELLCAST_STOP", "player", "Next", 133, 101)
+    world:Advance(.5)
+    g.castbarShowLatencyText, g.castbarShowChannelTicks, g.castbarPlayerBarWidth = false, false, width
+end
 g.showGCDBar, g.castbarFadeEnabled = false, true
 applySettings()
 local violations = stopWatch()

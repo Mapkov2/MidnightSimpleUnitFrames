@@ -585,11 +585,15 @@ local function StartGCDBar(frame, spellName, iconID, durationObj, general)
 
     PaintGCDColor(frame, g)
 
-    if frame.latencyBar then
-        frame.latencyBar:Hide()
+    if frame._msufDetachedGCD then
+        RefreshDetached(nil, g)
+    else
+        -- What the cast before left on the attached bar.
+        if frame.MSUF_latencyLastDurSec then Player.PlayerCastbar_UpdateLatencyZone(frame) end
+        if frame._msufPlayerTargetPainted then Player.UpdateTargetText(frame) end
+        if frame._msufPlayerChannelTickRuntimeActive then Castbars.ChannelTicks.PlayerChannelHasteMarkers_Hide(frame) end
+        frame:Show()
     end
-
-    if frame._msufDetachedGCD then RefreshDetached(nil, g) else frame:Show() end
     ArmFinish(stable)
 end
 

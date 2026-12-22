@@ -380,6 +380,7 @@ local function UpdateLatencyZone(frame, isChanneled, durationSeconds)
     if not frame or not frame.latencyBar or not frame.statusBar then return end
 
     durationSeconds = PlainNumber(durationSeconds)
+    frame.MSUF_latencyLastDurSec = durationSeconds
     local general = (Config.Read().general) or {}
     if frame.latencyText then frame.latencyText:Hide() end
     if general.castbarShowLatency == false and not general.castbarShowLatencyText then
@@ -423,7 +424,6 @@ local function UpdateLatencyZone(frame, isChanneled, durationSeconds)
 
     frame.MSUF_latencyLastPct = pct
     frame.MSUF_latencyLastIsChanneled = isChanneled and true or false
-    frame.MSUF_latencyLastDurSec = durationSeconds
 
     local statusWidth = frame.statusBar:GetWidth() or 0
     local pending = frame._msufLatencyPending
