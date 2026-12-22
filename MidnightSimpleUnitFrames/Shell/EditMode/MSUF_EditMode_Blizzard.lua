@@ -230,7 +230,7 @@ end
 --- account layouts). The reason string surfaces in chat on failure and
 --- through the exported probe — a silent no-op here is undebuggable.
 local function EnsureEditableLayout(name)
-    name = type(name) == "string" and name:gsub("^%s+", ""):gsub("%s+$", ""):sub(1, 24) or ""
+    name = type(name) == "string" and name:gsub("^%s+", ""):gsub("%s+$", "") or ""
     if name == "" then name = LAYOUT_NAME end
     local api = Blizzard()
     if not api then return false, "no_api" end
@@ -256,6 +256,7 @@ local function EnsureEditableLayout(name)
             return true, "activated_existing"
         end
     end
+    if not api.IsValidLayoutName(name) then return false, "invalid_name" end
     local systems, interfaceStyle = PresetSystems(info)
     if not systems then return false, "no_preset_source" end
     local enumTypes = Enum.EditModeLayoutType or {}

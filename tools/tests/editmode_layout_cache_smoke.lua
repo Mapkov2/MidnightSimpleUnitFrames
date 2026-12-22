@@ -351,7 +351,7 @@ local function CheckLayoutSwitch(flavor)
             echo()
         end,
         SetActiveLayout = function(index) server.activeLayout = index echo() end,
-        IsValidLayoutName = function() return true end,
+        IsValidLayoutName = function(name) return name ~= "Refused" end,
     }
     env.EditModePresetLayoutManager = { GetCopyOfPresetLayouts = function() return { Layout("Modern", 0, 5) } end }
     local cluster = env.CreateFrame("Frame", "MinimapCluster", env.UIParent)
@@ -434,6 +434,33 @@ local function CheckLayoutSwitch(flavor)
     assert(external.Nudge(key, -9, 0) and X(3) == -9)
     em.State.CancelAll()
     assert(X(3) == 0 and X(2) == -212 and X(1) == -37, flavor .. ": Discard kept the first edit of a new layout: " .. X(3))
+    -- The dialog takes the name as typed: 24 letters are up to 72 bytes in some scripts.
+    local prefix = ("\231\149\140"):rep(8)
+    local dialog
+    local function Create(name)
+        Switch(1)
+        writes = 0
+        external.GetRecord(key).onSelect()
+        for _, frame in ipairs(world.widgets.frames) do
+            if frame.frameName == "MSUF_EM2_BlizzardLayoutDialog" then dialog = frame end
+        end
+        dialog._nameBox:SetText(name)
+        dialog._nameBox:GetScript("OnEnterPressed")(dialog._nameBox)
+    end
+    server.layouts = { Layout(prefix, 0, 5) }
+    Enter()
+    Create(prefix .. "A")
+    assert(#server.layouts == 2 and server.activeLayout == 5 and server.layouts[2].layoutName == prefix .. "A",
+        flavor .. ": a new name opened the layout it starts with")
+    Create(" A" .. prefix .. " ")
+    assert(#server.layouts == 3 and server.layouts[3].layoutName == "A" .. prefix, flavor .. ": the new layout's name was cut")
+    Create(prefix)
+    assert(#server.layouts == 3 and server.activeLayout == 4 and writes == 0, flavor .. ": an existing name was not reused")
+    Create("Refused")
+    assert(#server.layouts == 3 and server.activeLayout == 1 and writes == 0 and dialog:IsShown()
+        and dialog._statusFS:GetText() == ns.Translate("The Blizzard layout could not be created."),
+        flavor .. ": a name the client refuses was saved")
+    em.State.CancelAll()
 end
 CheckLayoutSwitch("Mainline")
 CheckLayoutSwitch("Forever")
