@@ -123,4 +123,19 @@ do
     Check(#world.errors == 0, table.concat(world.errors, " | "))
 end
 
+do
+    local reference
+    for _, textOn in ipairs({ false, true }) do
+        local world, frame = NewWorld(nil, true, { showPlayerCastTime = textOn, castbarShowGlow = true })
+        world:StartChannel("player", "Glowing channel", 6, 509)
+        Fire(world, frame, "UNIT_SPELLCAST_CHANNEL_START", 509)
+        world:Advance(3.05)
+        local alpha = assert(frame.statusBar._msufGlowOverlay):GetAlpha()
+        Check(alpha > 0.2 and alpha < 0.3, "missing halfway channel glow: " .. tostring(alpha))
+        if textOn then Check(math.abs(alpha - reference) < 0.05, "time text changed channel glow") end
+        reference = alpha
+        Check(#world.errors == 0, table.concat(world.errors, " | "))
+    end
+end
+
 print("player_channel_local_countdown_smoke: " .. checks .. " checks passed")

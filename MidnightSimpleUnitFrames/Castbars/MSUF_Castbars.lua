@@ -514,17 +514,15 @@ local function UpdateFastTextFrame(frame, elapsed)
         SetCastTimeTextIfChanged(frame, remaining, frame._msufPlainTotal)
     end
 
-    if frame.MSUF_isChanneled then
-        if remaining < 1.0 then
-            local heavyIn = frame._msufHeavyIn or 0
-            heavyIn = heavyIn - elapsed
-            if heavyIn <= 0 then
-                heavyIn = frame._msufTickInterval or 0.10
-                local updater = updateCastbarFrameRef or Manager.UpdateCastbarFrame
-                if updater then updater(frame, elapsed, nil, managerTime) end
-            end
-            frame._msufHeavyIn = heavyIn
+    if frame.MSUF_isChanneled and remaining < 1.0 then
+        local heavyIn = frame._msufHeavyIn or 0
+        heavyIn = heavyIn - elapsed
+        if heavyIn <= 0 then
+            heavyIn = frame._msufTickInterval or 0.10
+            local updater = updateCastbarFrameRef or Manager.UpdateCastbarFrame
+            if updater then updater(frame, elapsed, nil, managerTime) end
         end
+        frame._msufHeavyIn = heavyIn
     elseif frame._msufCastbarGlowTick and applyGlowFade then
         local total = frame._msufPlainTotal
         if total and total > 0 then
