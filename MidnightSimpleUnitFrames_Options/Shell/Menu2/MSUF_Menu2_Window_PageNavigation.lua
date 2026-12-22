@@ -347,13 +347,19 @@ local function StepPageHistory(source, other, blocked, missing, opened, failed)
     EnsurePageHistoryStacks()
     local stack = M[source]
     local cancelSearch = searchOrigin and source == "pageBackStack"
-    while not cancelSearch and #stack > 0 and not M.pages[stack[#stack].page] do stack[#stack] = nil end
+    local current, skipped = Location(), false
+    -- Skip visits that cannot open any more: their page is gone, or their system is off and shows its All tab instead. The
+    -- visit below them can be the view on screen.
+    while not cancelSearch and #stack > 0 do
+        local loc = stack[#stack]
+        if M.pages[loc.page] and not M.LooksPage.OffPage(loc.page) and not (skipped and SameLocation(loc, current)) then break end
+        stack[#stack], skipped = nil, true
+    end
     local target = cancelSearch and searchOrigin or stack[#stack]
     if not target then
         M.RefreshPageHistoryNav()
         return false, missing
     end
-    local current = Location()
     local ok = OpenHistoryPage(target, current)
     if ok and not cancelSearch then
         stack[#stack] = nil

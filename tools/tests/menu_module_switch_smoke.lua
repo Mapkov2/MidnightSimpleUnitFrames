@@ -193,5 +193,30 @@ M.SyncGFPagePreviewForKey("opt_bars", true)
 Check(shown == 0, "group previews showed while group frames are off")
 Check(M.LooksPage.OffPage("uf_target") == nil, "unit frames are redirected while only groups are off")
 
+------------------------------------------------------------------ Back and Forward past a system switched off
+for _, case in ipairs({ { "looks_units", "uf_target", "unitframes" }, { "looks_groups", "raid", "groupframes" } }) do
+    local page, editor, system = case[1], case[2], case[3]
+    dead, wanted = {}, {}
+    M.InvalidatePage(page)
+    for _, key in ipairs({ "home", "opt_misc", editor, page, editor, page }) do
+        Check(M.SelectPage(key), key .. " did not open")
+        w:RunTimers()
+    end
+    Click(M.cache[page].looksUI.moduleSwitch)
+    Check(dead[system] and M.activeKey == page and M.cache[page].looksUI.off, page .. ": the switch did not turn the system off")
+    Check(M.GoBackPage() and M.activeKey == "opt_misc", "Back from the off card of " .. page .. " did not pass its editor: " .. M.activeKey)
+    Check(M.GoForwardPage() and M.activeKey == page, "Forward did not return to the off card of " .. page)
+    Check(M.GoBackPage() and M.activeKey == "opt_misc" and M.GoBackPage() and M.activeKey == "home", "Back stuck past " .. page)
+    -- Forward skips the editor as well.
+    dead, wanted = {}, {}
+    M.InvalidatePage(page)
+    Check(M.SelectPage(page) and M.SelectPage(editor) and M.SelectPage("opt_misc") and M.GoBackPage() and M.GoBackPage()
+        and M.activeKey == page, "the visits before the switch")
+    w:RunTimers()
+    Click(M.cache[page].looksUI.moduleSwitch)
+    Check(M.GoForwardPage() and M.activeKey == "opt_misc", "Forward from the off card of " .. page .. " did not pass its editor")
+    Check(not M.GetPageHistoryState().canForward, "Forward stayed on")
+end
+
 print(string.format("menu_module_switch_smoke %s: ok (group previews with groups on: %d)", client, shownOn))
 for _, line in ipairs(rooms) do print("  " .. line) end
