@@ -2,25 +2,57 @@
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local World = dofile(root .. "/tools/tests/client_world.lua")
 local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
-for _, ptr in ipairs({true, false}) do
+for _, build in ipairs({ 71601, 71371, 71263 }) do
+    local ptr, caps = build ~= 71263, build == 71601
     local world = World.New(root, "Mainline")
     local env = world.env
     local index, unit = 8, "party1"
     local secretPath = Secrets.New("string")
     local marker = setmetatable(Secrets.New("number"), { __concat = function() return secretPath end })
     env.GetBuildInfo = function()
-        if ptr then return "12.2.0", "71371", "", 120200 end
+        if ptr then return "12.2.0", tostring(build), "", 120200 end
         return "12.1.7", "71263", "", 120107
     end
     env.issecretvalue = Secrets.IsSecret
+    local allowed, conversions = false, 0
+    local scalar, channel = Secrets.New("number"), Secrets.New("number")
+    if caps then
+        env.Enum = setmetatable({ SecretCapability = {
+            Scalar = 2, Index = 4, Format = 8, Toggle = 16, Color = 32, Asset = 64,
+        } }, { __index = env.Enum })
+        env.hasallsecretcaps = function(value, cap)
+            if rawequal(value, channel) then return cap == env.Enum.SecretCapability.Color end
+            return allowed and rawequal(value, marker) and cap == env.Enum.SecretCapability.Index
+        end
+        env.C_CurveUtil = setmetatable({}, { __index = env.C_CurveUtil })
+        local create = env.C_CurveUtil.CreateColorCurve
+        env.C_CurveUtil.CreateColorCurve = function()
+            env.C_CurveUtil.CreateColorCurve = create
+            return { AddPoint = function() end, Evaluate = function(_, value)
+                assert(rawequal(value, scalar), "only a restricted scalar needs conversion")
+                conversions = conversions + 1
+                return { r = channel }
+            end }
+        end
+    end
     env.UnitExists = function(token) return token == unit end
     env.GetRaidTargetIndex = function(token) assert(token == unit); return index end
     env.SetRaidTargetIconTexture = function(tex, value)
-        assert(not (ptr and env.issecretvalue(value)), "untagged secret passed to SetSpriteSheetCell")
+        assert(not (ptr and not allowed and env.issecretvalue(value)), "untagged secret passed to SetSpriteSheetCell")
         tex.cell = value
     end
     world:Boot()
     assert(not world:FirstFailure(), "Core boot failed")
+    local client = world.core.Client
+    if caps then
+        assert(client.CanUseColor(channel, 1, nil, .8) and not client.CanUseColor(1, scalar, 0, nil))
+        assert(client.ScalarColor(.35) == .35 and conversions == 0)
+        env.UnitHealthPercent, env.UnitPowerPercent = function() return scalar end, function() return scalar end
+        assert(rawequal(client.HealthAlpha("party1", true), channel))
+        assert(rawequal(client.PowerAlpha("player", 0, false), channel) and conversions == 2)
+    else
+        assert(not client.SecretCaps and not client.ScalarColor)
+    end
     local frame = env.CreateFrame("Frame")
     frame.MSUFUnitKey = unit
     local tex = frame:CreateTexture()
@@ -42,6 +74,14 @@ for _, ptr in ipairs({true, false}) do
     Paint()
     assert(tex:IsShown() ~= ptr, "wrong restricted marker visibility")
     if not ptr then assert(rawequal(tex.cell, marker), "pre-12.2 marker did not reach its native cell") end
+    if caps then
+        allowed = true
+        Paint()
+        assert(tex:IsShown() and rawequal(tex.cell, marker), "71601 lost the Index-qualified native marker")
+        allowed = false
+        Paint()
+        assert(not tex:IsShown(), "opaque index survived marker reuse")
+    end
     status.raidMarker.customIcon = "custom-marker"
     Paint()
     assert(tex:IsShown() and tex:GetTexture() == "custom-marker", "fixed custom marker lost")
@@ -64,4 +104,4 @@ for _, ptr in ipairs({true, false}) do
     Paint()
     assert(not tex:IsShown(), "absent marker still visible")
 end
-print("raid_marker_secret_texture_smoke: public, restricted, custom and recovery passed on both versions")
+print("raid_marker_secret_texture_smoke: public, restricted, custom and recovery passed on 12.1 and both 12.2 contracts")

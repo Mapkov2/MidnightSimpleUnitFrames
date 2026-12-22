@@ -83,11 +83,37 @@ MSUF.Client = Client
 Client.Interface = interfaceNumber
 -- The client reports its own patch string, including trailing zeros.
 Client.GameVersion = type(gameVersion) == "string" and gameVersion ~= "" and gameVersion or nil
--- Midnight 12.2 and later (never Forever, whose interface number is lower): restricted values arrive
--- tagged, a status bar takes a secret only with that tag, the unit tooltip belongs to the addon and the
--- cast time projection is gone. Every file that branches on this reads the one flag.
+-- Both the original 12.2 PTR and its capability-based successor report 120200.
 local isMidnight122 = isRetail and (interfaceNumber or 0) >= 120200
 Client.TaggedSecrets = isMidnight122
+local caps = isMidnight122 and Enum and Enum.SecretCapability
+if caps and type(hasallsecretcaps) == "function" then
+    Client.SecretCaps = caps
+    Client.HasSecretCaps = hasallsecretcaps
+
+    -- Native linear conversion of a 0..1 Scalar into a Color component.
+    -- Public numbers already work. Never use a secret as a Lua condition or cache key.
+    local ramp = C_CurveUtil.CreateColorCurve()
+    ramp:AddPoint(0, CreateColor(0, 0, 0, 0))
+    ramp:AddPoint(1, CreateColor(1, 1, 1, 1))
+    local secret = issecretvalue
+    local function Channel(value)
+        return not secret(value) or Client.HasSecretCaps(value, caps.Color)
+    end
+    function Client.CanUseColor(r, g, b, a)
+        return Channel(r) and Channel(g) and Channel(b) and Channel(a)
+    end
+    function Client.ScalarColor(value)
+        if secret(value) then return ramp:Evaluate(value).r end
+        return value
+    end
+    function Client.HealthAlpha(unit, predicted, curve)
+        return Client.ScalarColor(UnitHealthPercent(unit, predicted, curve))
+    end
+    function Client.PowerAlpha(unit, power, unmodified, curve)
+        return Client.ScalarColor(UnitPowerPercent(unit, power, unmodified, curve))
+    end
+end
 -- The 12.2 global abbreviators validate custom breakpoint tables before returning.
 Client.RestrictsAbbreviationBreakpoints = isMidnight122
 -- Midnight 12.2 and later: Blizzard's aura containers filter on the debuffs its own party frames leave out.
