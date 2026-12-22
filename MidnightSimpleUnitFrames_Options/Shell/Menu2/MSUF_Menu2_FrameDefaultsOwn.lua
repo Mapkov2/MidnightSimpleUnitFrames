@@ -431,6 +431,40 @@ function Own.DisplayValue(value)
     if type(value) == "number" then return tostring(value) end
     if type(value) == "string" and value ~= "" and #value <= 38 and not value:find("[|\\]") then return M.Tr(value) end
 end
+-- The first override already identified by a list dot. Only read its two
+-- values when the user asks for the tooltip. Never build a settings panel here.
+local function ComparisonValues(setting, scope, of)
+    if of.pushed then
+        return M.UnitEditorReset.Read(M.EnsureDB(), setting.savedKey), Own.Value(of.pushed)
+    end
+    if not of.map then return M.UnitEditorOverrides.CompareField(scope, of.kind, of.field) end
+    if of.map == GLOBALS["general.barMode"] then
+        local mode = M.AdvancedColorsParts.BAR_MODE
+        local current, common = BarMode(scope, of.field), mode.get()
+        local a, b
+        for _, option in ipairs(mode.values) do
+            if option.value == current then a = option.text end
+            if option.value == common then b = option.text end
+        end
+        return a, b
+    end
+    local prefix, g = M.UnitPage.CastbarSpecKit.prefix[scope], M.EnsureDB().general
+    if prefix then return g[prefix .. of.field], SharedCastSize(g, prefix, of.field) end
+end
+
+function Own.Comparison(setting, scope)
+    local of = Own.Of(setting, scope, true)
+    if not of then return end
+    local current, common = ComparisonValues(setting, scope, of)
+    local secret = MSUF.Util and MSUF.Util.IsSecret
+    if secret and (secret(current) or secret(common)) then return end
+    local before, after = Own.DisplayValue(common), Own.DisplayValue(current)
+    local label = setting.label and (setting.localizedLabel and setting.label or M.Tr(setting.label))
+    if not before or not after or before == after then return label end
+    local values = M.Tr("All frames (%s)"):format(before) .. " → " .. after
+    return label and label .. "   " .. values or values
+end
+
 function Own.SlotKind(setting)
     if not setting.textSlot then return end
     local field = setting.savedKey and setting.savedKey:match("%.([%a]+FontSize)$")

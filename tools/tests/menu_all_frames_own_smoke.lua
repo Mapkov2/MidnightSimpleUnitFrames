@@ -1026,7 +1026,12 @@ local function Shown(region) return region ~= nil and region:IsShown() end
 local function ListDot(ui)
     local home = ui.homes.byKey[ui.homeKey]
     for _, row in ipairs(ui.listRows) do
-        if row:IsShown() and row.homeShown == home then return Shown(row.ownDot) end
+        if row:IsShown() and row.homeShown == home then
+            if not Shown(row.ownDot) then return false end
+            local body = row._msuf2TTBody and row._msuf2TTBody(row)
+            assert(body and body:find(" → ", 1, true), ui.scope .. ": no All frames comparison for " .. home.key)
+            return true
+        end
     end
     return false
 end

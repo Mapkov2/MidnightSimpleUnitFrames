@@ -666,10 +666,16 @@ end
 local function RowTip(row) return row.hit and row.hit.home and Tr(row.hit.home.label) end
 local function RowTipBody(row)
     local home = row.hit and row.hit.home
-    if home and home.sub then
-        local text = Tr(home.sub)
-        return row.statusCount and text .. " · " .. row.statusCount or text
+    local text = home and home.sub and Tr(home.sub)
+    if text and row.statusCount then text = text .. " · " .. row.statusCount end
+    local ui = row.ui
+    local dots = home and row.ownDotOwn and ui.ownDots
+    local setting = dots and dots == row.ownDotOf and dots.scope == ui.scope and dots.homes[home]
+    if setting then
+        local comparison = M.FrameDefaultsOwn.Comparison(setting, M.EditorSpecs.ScopeOf(ui, setting))
+        if comparison then return text and text .. "\n\n" .. comparison or comparison end
     end
+    return text
 end
 -- Resolve the real border and priority rows once per scope. The Dispel counter and both links use the same targets.
 local function BorderTarget(ui, home)
@@ -732,9 +738,12 @@ local function PaintHomeRow(ui, row, hit, home, label)
         end })
     end
     -- What the grey line under the row said is its tooltip now.
-    if home and home.sub and not row.hasHomeTip then
+    if home and not row.hasHomeTip then
         row.hasHomeTip = true
-        M.AddTooltip(row, RowTip, RowTipBody, { hook = true, enabled = function() return RowTipBody(row) ~= nil end })
+        M.AddTooltip(row, RowTip, RowTipBody, { hook = true, enabled = function()
+            local current = row.hit and row.hit.home
+            return current and (current.sub ~= nil or row.ownDotOwn == true)
+        end })
     end
     local fold = home and home.fold
     if fold and not row.foldArrow then
@@ -1547,7 +1556,7 @@ local function OwnHome(ui, home, dots)
                     local section = Homes.SectionOf(ui.homes, part, s)
                     if section and section.home == home then
                         local shown, held = Shown(ui, home, part, s)
-                        if shown or held and TilesCarry(home, section) then return true, read end
+                        if shown or held and TilesCarry(home, section) then return s, read end
                     end
                 end
             end
@@ -1600,10 +1609,11 @@ local function LearnDot(ui, dots)
     while read < DOT_ROWS and dots.queue[dots.head] do
         local home = dots.queue[dots.head]
         dots.head = dots.head + 1
-        local own, rows = OwnHome(ui, home, dots)
+        local setting, rows = OwnHome(ui, home, dots)
         read = read + rows
-        own = own or dots.homes[home] == true
-        dots.homes[home] = own
+        -- nil = queued, false = inherited, otherwise the first setting the tooltip can describe.
+        dots.homes[home] = setting or dots.homes[home] or false
+        local own = dots.homes[home] ~= false
         local row = ui.visibleByKey and ui.visibleByKey[home.key]
         if row and row.homeShown == home then PaintDot(row, dots, home, own) end
     end
@@ -1627,7 +1637,7 @@ function Homes.NoteOwn(ui, setting)
     local home = ui.homes.byKey[ui.homeKey or ""]
     dots.noted[setting] = home and InHome(home, setting) or false
     if not dots.noted[setting] or dots.homes[home] then return end
-    dots.homes[home] = true
+    dots.homes[home] = setting
     local row = ui.visibleByKey and ui.visibleByKey[home.key]
     if row and row.homeShown == home then PaintDot(row, dots, home, true) end
 end
@@ -1646,6 +1656,7 @@ function Homes.PaintOwnDot(ui, row, home)
     local dots, own = ui.ownDots, nil
     if dots and home and not home.fold then
         own = dots.homes[home]
+        if own then own = true end
         if own == nil and not dots.queue[home] then
             dots.queue[home], dots.queue[#dots.queue + 1] = true, home
             Resume(ui, dots)
