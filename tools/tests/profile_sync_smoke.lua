@@ -208,6 +208,33 @@ assert(d.general.gcdBarColorEnabled and d.general.gcdBarColor[2]==0.5 and d.gene
     "GCD color did not sync with Castbars")
 assert(e.general.gcdBarColorEnabled==nil and e.general.gcdBarColor==nil,"GCD color leaked to a Colors-only profile")
 
+-- The Suite keeps its settings in its own store. A long text there (mail templates) is a valid setting:
+-- it never stops the sync of another module and reaches a member that shares its own module whole.
+assert(loadfile(root.."/MidnightSimpleUnitFrames/State/MSUF_ProfileExternal.lua"))("MSUF",NS)
+local suite={}
+NS.ProfileFields.RegisterExternal("suiteModules",{Resolve=function(name) return suite[name] end,
+    Owner=function(path) return "suite:"..path[2] end})
+S.RegisterModule("suite:mail","Suite: Mail")
+for _,size in ipairs({8192,8193,24000}) do
+    for _,shared in ipairs({false,true}) do
+        local first,second={player={width=10}},{player={width=20}}
+        local case=size.." bytes, "..(shared and "shared" or "not shared")..": "
+        suite.First,suite.Second={mail={templates="old"}},{mail={templates="own"}}
+        MSUF_GlobalDB={profiles={First=first,Second=second},global={}}
+        MSUF_ActiveProfile,MSUF_DB="First",first
+        assert(S.Replace({{name="Long",members={First=true,Second=true},
+            modules={unitframes=true,["suite:mail"]=shared or nil}}}))
+        local text=("x"):rep(size)
+        suite.First.mail.templates=text
+        first.player.width=55
+        local ok,why=S.Flush()
+        assert(ok and second.player.width==55,case.."a long add-on text stopped the sync: "..tostring(why))
+        assert(suite.Second.mail.templates==(shared and text or "own"),case.."wrong text in the member")
+        first.player.width=66
+        assert(S.Flush(true) and second.player.width==66,case.."a long add-on text stopped the full copy")
+    end
+end
+
 -- Owners: every page key syncs with Class Resources, an overlap with Unit Frames.
 for _,key in ipairs(derived) do
     assert(S.Owner({"bars",key})=="resources","bars."..key.." ("..origin[key]..") does not sync with Class Resources")

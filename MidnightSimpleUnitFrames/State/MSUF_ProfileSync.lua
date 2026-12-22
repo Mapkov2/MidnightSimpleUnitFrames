@@ -219,9 +219,8 @@ local function Changes(before,after)
                 path[depth+1]=nil
             end
         elseif Fields.Path(path) and not Fields.Equal(a,b) then
-            local value,valid=Fields.Copy(b)
-            if not valid then return false end
-            out[#out+1]={path=Fields.Copy(path),value=value,remove=b==nil}
+            -- The bounded snapshot already accepted the value; the tighter limits of a variant patch do not apply.
+            out[#out+1]={path=Fields.Copy(path),value=b,remove=b==nil}
         end
         return true
     end
@@ -270,7 +269,10 @@ local function ApplyMemberChanges(profile, group, source, changes)
                 target = dormant and MSUF.ProfileNormalize.ResolveStoredProfile(profile, true) or profile
                 if schema.IsQuarantinedProfile(target) then target = schema.QuarantineProfile(target) end
             end
-            if not Excluded(field.path, group, source, target) then Fields.Write(target, field.path, Fields.Copy(field.value)) end
+            if not Excluded(field.path, group, source, target) then
+                local value = field.value
+                Fields.Write(target, field.path, type(value) == "table" and Fields.CopySnapshot(value) or value)
+            end
         end
     end
     return dormant and target == profile
