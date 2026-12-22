@@ -442,21 +442,6 @@ RefreshPositionPopup = function()
     PlacePositionPopup()
 end
 
-local function NearestDockEdge()
-    if not (hudFrame and UIParent) then return "TOP" end
-    local left, right = hudFrame:GetLeft(), hudFrame:GetRight()
-    local top, bottom = hudFrame:GetTop(), hudFrame:GetBottom()
-    local width, height = UIParent:GetWidth(), UIParent:GetHeight()
-    if not (left and right and top and bottom and width and height) then return "TOP" end
-    local distances = { LEFT = left, RIGHT = width - right, TOP = height - top, BOTTOM = bottom }
-    local nearest, best = "TOP", math.huge
-    for dock, distance in pairs(distances) do
-        distance = math.abs(tonumber(distance) or math.huge)
-        if distance < best then nearest, best = dock, distance end
-    end
-    return nearest, best
-end
-
 local function CursorPositionInUIParent()
     if not (UIParent and UIParent.GetEffectiveScale and GetCursorPosition) then return nil, nil end
     local scale = tonumber(UIParent:GetEffectiveScale()) or 1
@@ -464,6 +449,30 @@ local function CursorPositionInUIParent()
     local x, y = GetCursorPosition()
     if not (x and y) then return nil, nil end
     return x / scale, y / scale
+end
+
+local function NearestDockEdge()
+    if not (hudFrame and UIParent) then return "TOP" end
+    local left, right = hudFrame:GetLeft(), hudFrame:GetRight()
+    local top, bottom = hudFrame:GetTop(), hudFrame:GetBottom()
+    local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+    if not (left and right and top and bottom and width and height) then return "TOP" end
+    local distances = { LEFT = left, RIGHT = width - right, TOP = height - top, BOTTOM = bottom }
+    --- A toolbar about as long as the screen is close to the edges at both of its ends
+    --- wherever it is held. There the pointer itself has to go to the edge.
+    local cursorX, cursorY = CursorPositionInUIParent()
+    if cursorX and width - (right - left) < 4 * DOCK_SNAP_EDGE_PX then
+        distances.LEFT, distances.RIGHT = 2 * cursorX, 2 * (width - cursorX)
+    end
+    if cursorY and height - (top - bottom) < 4 * DOCK_SNAP_EDGE_PX then
+        distances.TOP, distances.BOTTOM = 2 * (height - cursorY), 2 * cursorY
+    end
+    local nearest, best = "TOP", math.huge
+    for dock, distance in pairs(distances) do
+        distance = math.abs(tonumber(distance) or math.huge)
+        if distance < best then nearest, best = dock, distance end
+    end
+    return nearest, best
 end
 
 local function ClampDockDragOffset(offsetX, offsetY)

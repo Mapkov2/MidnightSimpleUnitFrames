@@ -190,4 +190,60 @@ world.widgets:RunTimers()
 local _, _, _, px, py = popup:GetPoint()
 assert(px ~= store[popupName].left or py ~= store[popupName].top, "missed late layout")
 Close(popup)
+
+-- The toolbar stays where its handle was let go. It docks at an edge only when it was moved there, also on a screen
+-- that is barely larger than the bar: both ends of the bar are then close to the edges all the time.
+do
+    local dock, FRACTION = em.HUDDock, { TOP = { .5, 1 }, BOTTOM = { .5, 0 }, LEFT = { 0, .5 }, RIGHT = { 1, .5 }, CENTER = { .5, .5 } }
+    local function Place(axis, size, screen)
+        local point, _, _, x, y = hud:GetPoint(1)
+        return FRACTION[point][axis] * (screen - size) + (axis == 1 and x or y)
+    end
+    hud:SetScale(1)
+    hud.GetLeft = function(self) return Place(1, self.width, ui.width) end
+    hud.GetBottom = function(self) return Place(2, self.height, ui.height) end
+    hud.GetRight = function(self) return self:GetLeft() + self.width end
+    hud.GetTop = function(self) return self:GetBottom() + self.height end
+    hud.GetCenter = function(self) return self:GetLeft() + self.width / 2, self:GetBottom() + self.height / 2 end
+    local pointerX, pointerY, pressed
+    env.GetCursorPosition = function() return pointerX * ui:GetScale(), pointerY * ui:GetScale() end
+    env.IsMouseButtonDown = function() return pressed end
+    dock.EnsurePositionPopup()
+    -- toX and toY: how far the pointer goes, or the screen edge it goes to.
+    local function Drop(width, height, from, toX, toY)
+        ui.width, ui.height = width, height
+        local button = dock.positionPopup._dockButtons[from]
+        button:GetScript("OnClick")(button, "LeftButton")
+        world.widgets:RunTimers()
+        local left, top = hud:GetLeft(), hud:GetTop()
+        if from == "TOP" then pointerX, pointerY = left + 22, top - 34 else pointerX, pointerY = left + 41, top - 16 end
+        pressed = true
+        dock.grip:GetScript("OnDragStart")(dock.grip, "LeftButton")
+        pointerX = toX == "LEFT" and 0 or toX == "RIGHT" and width - 1 or pointerX + toX
+        pointerY = toY == "TOP" and height - 1 or toY == "BOTTOM" and 0 or pointerY + toY
+        Find("MSUF_EM2_TickerFrame"):GetScript("OnUpdate")(nil, .016)
+        pressed = false
+        local heldX, heldY = hud:GetCenter()
+        dock.grip:GetScript("OnDragStop")(dock.grip, "LeftButton")
+        world.widgets:RunTimers()
+        local x, y = hud:GetCenter()
+        return dock.EnsureDockState().dock, math.abs(x - heldX) < .01 and math.abs(y - heldY) < .01
+    end
+    -- 1365x768 is a 16:9 screen at UI scale 1. A hand does not move the mouse in a perfectly straight line.
+    for _, case in ipairs({
+        { 1365, 768, "TOP", 0, -350, "FREE" }, { 1365, 768, "TOP", 40, -350, "FREE" }, { 1365, 768, "TOP", -12, -350, "FREE" },
+        { 1365, 768, "TOP", 0, -670, "BOTTOM" }, { 1365, 768, "TOP", 3, 2, "TOP" },
+        { 1365, 768, "TOP", "LEFT", -350, "LEFT" }, { 1365, 768, "TOP", "RIGHT", -350, "RIGHT" },
+        { 1365, 768, "LEFT", 600, -10, "FREE" }, { 1365, 768, "LEFT", 600, "TOP", "TOP" }, { 1365, 768, "LEFT", 600, "BOTTOM", "BOTTOM" },
+        { 1920, 1080, "TOP", 0, -350, "FREE" }, { 1920, 1080, "TOP", 0, -980, "BOTTOM" },
+        { 1920, 1080, "TOP", -250, -350, "LEFT" }, { 1920, 1080, "TOP", 250, -350, "RIGHT" },
+    }) do
+        local width, height, from, toX, toY, expected = unpack(case)
+        local docked, stayed = Drop(width, height, from, toX, toY)
+        local where = ("UI %dx%d, toolbar taken from %s and moved by %s, %s"):format(width, height, from, toX, toY)
+        assert(docked == expected, ("%s: it ended at %s instead of %s"):format(where, docked, expected))
+        -- A side bar turns level when it is let go inside the screen, so its place has to change.
+        assert(docked ~= "FREE" or from == "LEFT" or stayed, where .. ": it left the place it was dropped at")
+    end
+end
 print("editmode_popup_placement_smoke " .. flavor .. ": pass")
