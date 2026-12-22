@@ -187,11 +187,14 @@ local GetFrameEdgesUI = MSUF.Geometry.Edges
 Snap.GetFrameEdgesUI = GetFrameEdgesUI
 
 --- A frame moves with the regions its points are set relative to; its parent
---- alone does not move it. An unreadable chain counts as not riding.
+--- alone does not move it. Suite also places bars at a frame's measured edges.
 local function RidesOn(region, target, depth)
     if depth > 10 or not region.GetNumPoints then return false end
     local forbidden = region.IsForbidden and region:IsForbidden()
     if issecretvalue and issecretvalue(forbidden) or forbidden == true then return false end
+    local followed = region._msufFollows
+    if not (issecretvalue and issecretvalue(followed)) and type(followed) == "table"
+        and (followed == target or RidesOn(followed, target, depth + 1)) then return true end
     local count = region:GetNumPoints()
     if issecretvalue and issecretvalue(count) then return false end
     for i = 1, count do

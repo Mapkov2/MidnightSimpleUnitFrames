@@ -1631,6 +1631,28 @@ do
     Check(EM2.Undo.DoUndo() and playerConf.offsetX == playerX + 40 and targetConf.offsetX == targetX + 40,
         "group: nudge undo did not restore every member")
 
+    -- A Suite bar stands on the screen at its frame's measured spot and names that frame.
+    PlaceRider = function(x, y)
+        local cx, cy = Physical(player)
+        rider:ClearAllPoints()
+        rider:SetPoint("CENTER", ui, "BOTTOMLEFT", cx + x, cy + y)
+    end
+    PlaceRider(riderAt.x, riderAt.y)
+    rider._msufFollows = player
+    Check(EM2.Nudge.By(2, 0) and playerConf.offsetX == playerX + 42 and riderAt.x == 0,
+        "group: a measured follower took the step twice: " .. riderAt.x)
+    Press(riderKey, 10, 0)
+    Check(playerConf.offsetX == playerX + 52 and riderAt.x == 0,
+        "group: a leading measured follower took the drag twice: " .. riderAt.x)
+    Press("target")
+    Press(riderKey)
+    Check(EM2.Nudge.By(2, 0) and riderAt.x == 2 and playerConf.offsetX == playerX + 52, "group: a follower alone did not move")
+    riderAt.x, playerConf.offsetX, targetConf.offsetX = 0, playerX + 40, targetX + 40
+    for _, key in ipairs({ "player", "target" }) do
+        core.UF.Config.RefreshUnit(key)
+        core.UF.Factory.ForceReanchor(key)
+    end
+
     -- A plain click drops the group and selects that frame alone.
     Press("target")
     Check(EM2.Movers.GroupCount() == 0 and EM2.State.GetUnitKey() == "target", "group: plain click kept the group")
