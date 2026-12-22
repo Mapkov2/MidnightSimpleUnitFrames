@@ -659,6 +659,9 @@ function Commands.ResetPositions()
             if not (client and client.SupportsUnit) or client.SupportsUnit(unit) then
                 db[unit] = db[unit] or {}
                 local t = db[unit]
+                -- The factory's offsets belong to its own screen height: scale them and take over the reference.
+                MSUF.UF.Config.AdaptScreenPosition(defaults, "UIParent")
+                t.screenPositionMode, t.screenPositionHeight = defaults.screenPositionMode, defaults.screenPositionHeight
                 MSUF_ResetCopyKeys(t, defaults, MSUF_RESET_FRAME_KEYS)
                 if MSUF_RESET_GROUP_UNITS[unit] then MSUF_ResetCopyKeys(t, defaults, MSUF_RESET_GROUP_KEYS) end
                 if MSUF_RESET_FORCES_ENABLED[unit] or t.enabled == nil then

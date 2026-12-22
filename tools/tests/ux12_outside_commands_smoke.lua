@@ -53,6 +53,27 @@ assert(env.MSUF_DB.player.offsetX == 777, "reset ran before its confirm")
 assert(Has(Run("reset confirm"), "Frame positions, sizes and visibility are back to the defaults."), "confirmed reset was silent")
 assert(env.MSUF_DB.player.offsetX ~= 777, "confirmed reset kept the position")
 
+-- The reset puts a frame where a new profile has it at every screen height, also twice in a row and for a frame
+-- that hung on another one.
+local screenHeight = env.UIParent.GetHeight
+for _, height in ipairs({ 1080, 768 }) do
+    env.UIParent.GetHeight = function() return height end
+    env.MSUF_DB.player.anchorFrameName, env.MSUF_DB.player.screenPositionHeight = "OtherFrame", 1440
+    local factory = exports.MSUF_CreateFactoryDefaultProfile()
+    for round = 1, 2 do
+        Run("reset")
+        Run("reset confirm")
+        core.UF.Config.Refresh()
+        for _, unit in ipairs({ "player", "target", "focus", "pet", "targettarget" }) do
+            local want, got = factory[unit], env.MSUF_DB[unit]
+            local factor = want.screenPositionMode == "relativeHeight" and height / want.screenPositionHeight or 1
+            assert(math.abs(got.offsetX - want.offsetX * factor) < 0.01 and math.abs(got.offsetY - want.offsetY * factor) < 0.01,
+                ("reset %d put %s at %s/%s on a screen of height %d"):format(round, unit, got.offsetX, got.offsetY, height))
+        end
+    end
+end
+env.UIParent.GetHeight = screenHeight
+
 env.MSUF_DB.general.showWelcomeMessage = false
 asked = Run("default")
 assert(Has(asked, ("This resets every setting in profile '%s', not just positions."):format(first)), "default did not ask: " .. asked)
