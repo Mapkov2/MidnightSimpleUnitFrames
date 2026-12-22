@@ -260,7 +260,12 @@ local function RestoreColor(view)
     if view.r then Write(view, view.r, view.g, view.b) end
 end
 local function HideMarks(overlay, from)
-    for index = from or 1, #overlay.marks do overlay.marks[index]:Hide() end
+    for index = from or 1, #overlay.marks do
+        local texture = overlay.marks[index]
+        texture:Hide()
+        -- A form change in combat shows every mark that still has a rule.
+        texture.rule, texture.placed = nil, nil
+    end
 end
 local function Disable()
     events:UnregisterAllEvents()

@@ -119,9 +119,10 @@ function hooksecurefunc() end
 function wipe(t) for k in pairs(t) do t[k] = nil end end
 local bar, events = Region(), Region()
 local rule = { target = "PLAYER", mode = "SPELL", spellID = 123, mark = true }
+local power, token = 3, "ENERGY"
 local E = { CP = {}, AM = {}, db = { bars = { resourceMarks = { rule } } }, events = events,
     NotSecret = MSUF.Secrets.NotSecret, GetPlayerFrame = function() return { targetPowerBar = bar } end,
-    UnitPowerType = function() return 3, "ENERGY" end, UnitPowerMax = function() return 100 end,
+    UnitPowerType = function() return power, token end, UnitPowerMax = function() return 100 end,
     UnitPower = function() return 30 end, SupportsEvent = function() return true end }
 local marks = B.ResourceMarks(E)
 E.RequestRefresh = marks.Refresh
@@ -149,6 +150,35 @@ Check(mark.shown, "learning the spell restores its mark")
 rule.mode, rule.value = "ABSOLUTE", 30
 marks.Refresh()
 Check(mark.points[1][4] == 60 and not events.registered.SPELLS_CHANGED, "legacy absolute mark remains independent")
+
+-- A form change in combat brings back the current marks only: a slot whose mark
+-- was deleted, or belongs to another form's power, stays hidden.
+local function Percent(resource, value) return { target = "PLAYER", mode = "PERCENT", resource = resource, value = value, mark = true } end
+local function Shift(nextPower, nextToken) power, token = nextPower, nextToken marks.PowerChanged() end
+local rules = { Percent("ALL", 25), Percent("ALL", 75) }
+E.db.bars.resourceMarks = rules
+marks.Refresh()
+local second = created[1].marks[2]
+Check(mark.shown and second.shown, "two marks")
+table.remove(rules)
+marks.Refresh()
+combat = true
+Shift(0, "MANA")
+Check(not mark.shown and not second.shown, "another power hides the marks")
+Shift(3, "ENERGY")
+Check(mark.shown and not second.shown, "a deleted mark returned after a form change in combat")
+combat = false
+E.db.bars.resourceMarks = { Percent("ENERGY", 50), Percent("MANA", 25), Percent("MANA", 75) }
+power, token = 0, "MANA"
+marks.Refresh()
+Check(mark.shown and second.shown, "both Mana marks")
+power, token = 3, "ENERGY"
+marks.Refresh()
+combat = true
+Shift(0, "MANA")
+Shift(3, "ENERGY")
+Check(mark.shown and mark.points[1][4] == 100 and not second.shown, "a Mana mark was drawn on the Energy bar")
+combat = false
 marks.Disable()
 Check(not mark.shown and next(events.registered) == nil, "disable releases events and overlays")
 print("resource_mark_spell_cost_smoke: " .. checks .. " checks passed")
