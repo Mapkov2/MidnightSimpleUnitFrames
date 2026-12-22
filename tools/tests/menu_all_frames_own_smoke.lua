@@ -1255,6 +1255,43 @@ Case("warm", function()
     assert(Own.StepCount(list) == want, "the slices did not resume after the menu opened again")
 end)
 
+Case("party_cooldown_release", function()
+    local cd, icon = Row("cooldownTextSize"), Row("groupIconSize")
+    local followPath = "auras3.perUnit.player.layout.buffGroupIconSize"
+    if Own.Owns(icon, followPath) then
+        M.FrameDefaults.Slots(icon, function(_, path)
+            if followPath == "auras3.perUnit.player.layout.buffGroupIconSize" and path:find("^auras3%.perUnit%.")
+                and not Own.Owns(icon, path) then
+                followPath = path
+            end
+        end)
+    end
+    assert(not Own.Owns(icon, followPath), "no following unit icon size slot on " .. client)
+    local beforeAuras = Copy(db.auras3)
+    local beforePartyCd = Value("gf_party.auras.buff.cooldownSize")
+    local beforeFollow = Value(followPath)
+    local beforeIcon = Access(icon).get()
+    local partySteps = Steps()
+    assert(Own.Release({ cd }, "party"), "Party cooldown release returned false")
+    assert(Steps() == partySteps + 1, "Party cooldown release is not one step")
+    local changed = Diff(beforeAuras, db.auras3, nil, {})
+    assert(#changed == 0, "Party cooldown release mutated unit auras3: " .. table.concat(changed, ", "))
+    Access(icon).write(33)
+    assert(Value(followPath) == 33,
+        followPath .. " stopped following All frames after Party cooldown release")
+    assert(M.Undo())
+    mw:RunTimers()
+    assert(Value(followPath) == beforeFollow and Access(icon).get() == beforeIcon,
+        "Undo of icon size edit did not restore original size: " .. tostring(Access(icon).get()))
+    assert(M.Undo())
+    mw:RunTimers()
+    assert(Value("gf_party.auras.buff.cooldownSize") == beforePartyCd
+        and Value(followPath) == beforeFollow
+        and Access(icon).get() == beforeIcon,
+        "Undo of Party cooldown release did not restore original state")
+    assert(db.auras3.customContainers.perUnit.target == nil, "Undo left newly created target custom containers")
+end)
+
 local ran = 0
 for _, name in ipairs(order) do
     if not only or only == name then

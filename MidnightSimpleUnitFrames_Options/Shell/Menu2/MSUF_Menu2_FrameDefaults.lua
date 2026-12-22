@@ -204,6 +204,7 @@ local function Partner(edit, group, key)
 end
 local function GroupAuras(edit, group, id)
     if edit.only and not edit.only:find("gf_" .. group .. ".", 1, true) then return end
+    if edit.frame and edit.frame ~= group then return end
     edit.scope = group
     local conf = edit.inspect and (edit.db["gf_" .. group] or {}) or M.GroupPage.Conf(group)
     local auras = conf.auras or {}
@@ -252,7 +253,8 @@ local function Auras(edit, field)
     end
     local owner = edit.only and edit.only:match("%.perUnit%.(%a+)")
     for _, unit in ipairs(Units()) do
-        if (not owner or owner == unit) and model.UnitSupported(unit) and not unit:match(".target$") then
+        if (not owner or owner == unit) and (not edit.frame or edit.frame == unit)
+            and model.UnitSupported(unit) and not unit:match(".target$") then
             edit.scope = unit
             local items
             if edit.inspect then
@@ -274,7 +276,7 @@ local function Auras(edit, field)
                 local path = "auras3.customContainers.perUnit." .. unit .. ".items." .. index .. ".placed." .. key
                 if not edit.only or edit.only == path then
                     local item = items and items[index]
-                    if not edit.inspect then item = model.CustomContainer(unit, index, true) end
+                    if not edit.inspect then item = model.CustomContainer(unit, index, edit.only == path) end
                     if item and item.placed and Change(edit, path, item.placed[key]) then item.placed[key] = edit.value end
                 end
             end
