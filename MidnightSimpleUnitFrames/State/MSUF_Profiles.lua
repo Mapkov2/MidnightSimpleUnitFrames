@@ -294,6 +294,7 @@ function MSUF.PublicGlobals.MSUF_InitProfiles(startup)
 ExportPublic("MSUF_InitProfiles", MSUF.PublicGlobals.MSUF_InitProfiles)
 function MSUF.RestorePre70ProfileBackup()
     if Variants and not Variants.CanMutateProfile() then return false end
+    if not MSUF.DefaultsSchema.HasRollbackBackup(MSUF_GlobalDB, true) then return false end
     BeforeProfileSwitch()
     local ok, legacy = MSUF.DefaultsSchema.RestoreRollbackBackup(MSUF_GlobalDB)
     if not ok then return false end
@@ -413,12 +414,13 @@ local function MSUF_ResetProfile(name)
     name = name or MSUF_ActiveProfile
     local profiles = MSUF_ProfileIO_EnsureProfileRoots()
     if not name or not profiles[name] then return false, "unknown profile" end
-    if name == MSUF_ActiveProfile then local ok,why=BeforeProfileSwitch()
-        if not ok then return false,why end end
+    --- The restore point may be refused: it comes before the profile gives up its variant.
     if name == MSUF_ActiveProfile and MSUF.ProfileWorkbench then
         local ok, why = MSUF.ProfileWorkbench.Checkpoint("Before resetting settings", true)
         if not ok then return false, why end
     end
+    if name == MSUF_ActiveProfile then local ok,why=BeforeProfileSwitch()
+        if not ok then return false,why end end
     if name ~= MSUF_ActiveProfile then
         --- A stored profile needs its schema stamp (an unstamped table is
         --- archived as pre-6.0 at the next login), so it is seeded the way

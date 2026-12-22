@@ -179,6 +179,26 @@ do
     assert(#rebuiltNS.ProfileWorkbench.Points() == 0, "startup Default adopted a deleted owner's restore point")
 end
 
+-- A reset whose restore point is refused changes nothing: the active variant stays on.
+do
+    assert(P.MSUF_CreateProfile("Variant reset") and P.MSUF_SwitchProfile("Variant reset"))
+    local V, W, db = ns.ProfileVariants, ns.ProfileWorkbench, env.MSUF_DB
+    local base = db.player.width
+    assert(V.Replace(db, { version = 1, entries = { { name = "Wide", conditions = { manual = true },
+        patch = { { path = { "player", "width" }, value = base + 40 } } } } }))
+    V.SetManual("Wide")
+    V.ResolveCurrent()
+    assert(db.player.width == base + 40, "the variant did not apply")
+    W.RegisterProvider("refusing", { Capture = function() return false, "refused" end })
+    local ok, why = P.MSUF_ResetProfile("Variant reset")
+    assert(ok == false and why == "refused", "a reset without a restore point went ahead")
+    assert(env.MSUF_DB == db and db.player.width == base + 40 and V.GetManual() == "Wide" and V.IsMaterialized(db),
+        "a refused reset switched the active variant off")
+    W.RegisterProvider("refusing", {})
+    assert(P.MSUF_ResetProfile("Variant reset") and env.MSUF_DB.player.width == base and V.GetManual() == nil, "reset refused")
+    assert(P.MSUF_SwitchProfile(original) and P.MSUF_DeleteProfile("Variant reset"))
+end
+
 -- Drive the real native event listener, including the combat deferral.
 local active = 1
 if flavor == "Vanilla" or flavor == "TBC" then
