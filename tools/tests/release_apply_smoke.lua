@@ -25,6 +25,8 @@ local h = Harness.New(root, flavor, { nativeLayout = arg[3] == "edit", beforeBoo
         parent:Hide()
     end
     harness.env.MAX_BOSS_FRAMES = 5
+    -- A class with a class resource.
+    harness.env.UnitClass = function() return "Rogue", "ROGUE", 4 end
     harness.env.GetCursorPosition = function() return 300, 400 end
     harness.env.IsAltKeyDown = function() return false end
     harness.env.IsControlKeyDown = function() return false end
@@ -302,6 +304,24 @@ Case("row-undo", function()
         Follows("general.cooldownAnchorLayoutY", Places, -100, "target")
         ns.SetCooldownAnchorEnabled(false, false)
         Settle()
+    end
+    -- The class resources draw their copy on the Target frame, not the Target frame itself.
+    assert(ns.Require("MSUF_ClassPower_Apply", "release apply")({ full = true }), "class resources refused to start")
+    local resource
+    for _, frame in ipairs(h.world.widgets.frames) do
+        if frame:GetName() == "MSUF_ClassPowerContainer" then resource = frame end
+    end
+    local function Copy()
+        local copy = rawget(resource, "_cpTarget")
+        if not (copy and copy:IsShown()) then return "hidden" end
+        local _, _, _, x, y = copy:GetPoint()
+        return table.concat({ copy:GetWidth(), copy:GetHeight(), x, y }, " ")
+    end
+    Follows("bars.showTargetClassPower", Copy, nil, "target")
+    assert(M.Redo(), "Redo refused")
+    Settle()
+    for i, key in ipairs({ "Width", "Height", "OffsetX", "OffsetY" }) do
+        Follows("bars.targetClassPower" .. key, Copy, i * 10, "target")
     end
 end)
 Case("all-frames-look", function()

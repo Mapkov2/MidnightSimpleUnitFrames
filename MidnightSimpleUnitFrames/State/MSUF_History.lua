@@ -1211,6 +1211,7 @@ local function RefreshFocusInterrupt()
     castbars.FocusDriver.FocusKickDriver_ForceUpdate()
     castbars.KickReady.KickReady_RefreshAll(true)
 end
+-- Settings of general, or of the root an entry names.
 local SETTER_ONLY_SETTINGS = {
     msufUiScale = { "MSUF_ApplyMsufScale", "scale" },
     showMinimapIcon = { "MSUF_SetMinimapIconEnabled", "enabled" },
@@ -1232,6 +1233,12 @@ local SETTER_ONLY_SETTINGS = {
     cooldownAnchorPosition = { "MSUF_ForceReanchorAllUnitFrames_Once" },
     cooldownAnchorLayoutY = { "MSUF_ForceReanchorAllUnitFrames_Once" },
 }
+-- The class resources draw their copy on the Target frame: a restore of that frame does not reach it.
+local TARGET_RESOURCE = { root = "bars", apply = function() _G.MSUF_ClassPower_Apply(CLASSPOWER_FULL_RUNTIME) end }
+for _, key in ipairs({ "showTargetClassPower", "targetClassPowerWidth", "targetClassPowerHeight", "targetClassPowerOffsetX",
+    "targetClassPowerOffsetY" }) do
+    SETTER_ONLY_SETTINGS[key] = TARGET_RESOURCE
+end
 if MSUF.Client.SupportsEllesmereEditMode then
     SETTER_ONLY_SETTINGS.ellesmereEditModeIntegration = { "MSUF_EllesmereEditMode_SetEnabled", "enabled" }
 end
@@ -1345,7 +1352,7 @@ local function CaptureSetterOnlySettings()
     local db, values = M.EnsureDB(), {}
     local g = db and db.general
     if type(g) ~= "table" then return values end
-    for key in pairs(SETTER_ONLY_SETTINGS) do values[key] = g[key] end
+    for key, entry in pairs(SETTER_ONLY_SETTINGS) do values[key] = db[entry.root or "general"][key] end
     values.enableFocusKickIcon, values.focusKickShowCastbar = g.enableFocusKickIcon, g.focusKickShowCastbar
     values.menu = UI("CaptureMenuSettings", g)
     if MSUF.SwingTimer then values.swingTimers = DeepCopy(db.swingTimers) end
@@ -1371,7 +1378,7 @@ local function ResyncSetterOnlySettings(before, source)
     end
     local called = {}
     for key, entry in pairs(SETTER_ONLY_SETTINGS) do
-        local value = g[key]
+        local value = db[entry.root or "general"][key]
         if value ~= before[key] then
             local setter = entry.apply or MSUF.Require(entry[1], "Shell/Menu2/MSUF_Menu2_Bindings_History.lua")
             if entry[2] == "scale" then
