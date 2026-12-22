@@ -75,6 +75,27 @@ assert(General().focusCastbarOverrideEnabled==true and General().focusCastbarOve
 assert(M.Redo());Settle()
 assert(General().focusCastbarOverrideEnabled==false and General().focusCastbarOverrideColor==nil,'reset Redo failed')
 assert(General().castbarLatencyR==nil and General().castbarLatencyA==nil,'reset Redo kept the latency color')
+-- A new profile ships the player's castbar in the class color: the reset has to bring that back, not switch it off.
+local mode,custom=Control('castbar.player_override.mode'),Control('castbar.player_override.custom_color')
+local function BarColor()
+    local frame=mw.core.Castbars.Frames.player
+    mw.core.Castbars.Player.PlayerCastbar_UpdateColorForInterruptible(frame)
+    return table.concat({frame.statusBar:GetStatusBarColor()},' ',1,3)
+end
+local class=env.RAID_CLASS_COLORS[select(2,env.UnitClass('player'))]
+local classColor=table.concat({class.r,class.g,class.b},' ')
+assert(BarColor()==classColor,'cast reset took the class color off the player castbar: '..BarColor())
+mode._msuf2OnValueChanged('CUSTOM');Settle()
+local shown=table.concat({custom._msuf2CommandAction.get()},' ',1,3)
+assert(BarColor()==shown,'after the cast reset the Custom color swatch shows '..shown..' but the player castbar '..BarColor())
+custom._msuf2OnColorChanged(.31,.42,.53);Settle()
+assert(BarColor()=='0.31 0.42 0.53','the player castbar does not take its custom color: '..BarColor())
+MW.FireScript(reset,'OnClick','LeftButton');Settle()
+assert(BarColor()==classColor,'cast reset does not give the player castbar its class color back: '..BarColor())
+for _,part in ipairs({'Enabled','Mode','R','G','B'}) do
+    local key='playerCastbarOverride'..part
+    assert(General()[key]==factory.general[key],'cast reset left '..key..' at '..tostring(General()[key]))
+end
 local context=assert(M.ResolveContextColorReferences('cast.focus_override')[1])
 local saved=context.captureState()
 context.setRGB(.21,.32,.43);Settle()
