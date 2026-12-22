@@ -486,7 +486,8 @@ local function ScopeWrite(scope, flag, sharedTable, key, value, default)
         end
         return
     end
-    if IsFrameScope(scope) and flag == "fontOverride" and M.editorFontScope then
+    -- A frame without the whole Own text style takes over just the key, from the Fonts page as well.
+    if IsFrameScope(scope) and flag == "fontOverride" and (M.editorFontScope or not ScopeHasOverride(scope, flag)) then
         for i = 1, #(keys or {}) do
             local entryKey = keys[i]
             db[entryKey] = db[entryKey] or {}

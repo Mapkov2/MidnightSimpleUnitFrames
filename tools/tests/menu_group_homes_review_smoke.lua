@@ -753,14 +753,17 @@ end
 CheckOverride("Frame Outline Color", "border", "Outline color")
 CheckOverride("Maximum Health Loss Color", "tempMaxHealth", "Loss color")
 
--- A Level Text pick, including Cancel, belongs to exactly one raid.
-local function CheckLevel(scope, other)
+-- A Level Text pick, including Cancel, belongs to exactly one raid. A look pins only the group's font color (pinned): the pick
+-- stays with the group there too, and never reaches the color of all frames.
+local function CheckLevel(scope, other, pinned)
     local conf, sibling = db["gf_" .. scope], db["gf_" .. other]
     for _, group in ipairs({ conf, sibling }) do
         group.enabled, group.levelTextDifficultyColor = true, false
-        group.fontOverride, group.useGlobalFontColor, group.fontStyle = true, false, nil
+        group.fontOverride, group.useGlobalFontColor = not pinned, false
+        group.fontStyle = pinned and { useGlobalFontColor = true } or nil
         group.fontG, group.fontB = .35, .46
     end
+    db.general.useCustomFontColor, db.general.fontColorCustomR = true, .9
     conf.fontR, sibling.fontR = .73, .28
     mw.core.GF.InvalidateConfCache()
     mw.core.GF.InvalidateCompiledSpecs()
@@ -775,16 +778,44 @@ local function CheckLevel(scope, other)
     picker:Apply(.51, .62, .83)
     mw:RunTimers()
     assert(Red(scope) == .51 and Red(other) == .28 and sibling.fontR == .28, scope .. ": crossed raid scopes")
+    assert(db.general.fontColorCustomR == .9 and conf.fontOverride == not pinned,
+        scope .. ": the pick reached all frames or the whole text style")
     sibling.fontR = .19
     mw.core.GF.InvalidateConfCache()
     mw.core.GF.InvalidateCompiledSpecs(other)
     picker:Finish(true)
     mw:RunTimers()
     assert(Red(scope) == .73 and Red(other) == .19 and sibling.fontR == .19, scope .. ": Cancel restored the wrong raid")
+    assert(not pinned or conf.fontStyle.useGlobalFontColor and conf.fontStyle.fontR == nil, scope .. ": Cancel kept an own mark")
     checked = checked + 1
 end
-if mw.world.flavor == "Mainline" then CheckLevel("mythicraid", "raid") end
-CheckLevel("raid", "mythicraid")
+for _, pinned in ipairs({ false, true }) do
+    if mw.world.flavor == "Mainline" then CheckLevel("mythicraid", "raid", pinned) end
+    CheckLevel("raid", "mythicraid", pinned)
+end
+
+-- The Fonts page and the color lists read and write the same pinned color; a group that follows All frames gets the shared one.
+do
+    local conf = db.gf_party
+    conf.fontOverride, conf.fontStyle, conf.useGlobalFontColor = false, { useGlobalFontColor = true }, false
+    conf.fontR, conf.fontG, conf.fontB = .27, .38, .49
+    local function Page() return M.ResolveContextColorReferences("font.default.current", { scope = "gf_party" })[1] end
+    local function Swatch() return M.GlobalPage.FontTextColorValuesFor("gf_party", "hp")[1].swatchColor()[1] end
+    local target = Page()
+    assert(target.label == "Group font color" and target.getRGB() == .27 and Swatch() == .27, "party: the pinned font color is not shown")
+    local saved = target.captureState()
+    target.setRGB(.61, .62, .63)
+    assert(conf.fontR == .61 and Swatch() == .61 and db.general.fontColorCustomR == .9 and conf.fontOverride == false,
+        "party: the Fonts page pick reached all frames or the whole text style")
+    target.restoreState(saved)
+    assert(conf.fontR == .27 and conf.fontStyle.fontR == nil and conf.fontStyle.useGlobalFontColor,
+        "party: Cancel did not restore the pinned color")
+    conf.fontOverride, conf.fontStyle = true, { useGlobalFontColor = false }
+    assert(Page().label == "Default font color" and Swatch() ~= .27, "party: a color that follows All frames counts as own")
+    conf.fontOverride, conf.fontStyle, conf.useGlobalFontColor = false, nil, true
+    mw:RunTimers()
+    checked = checked + 1
+end
 
 -- Returning to All frames releases the local fixed color in the same history step as the mode.
 do

@@ -844,42 +844,9 @@ local function RegisterUnitContextFactories()
                 Apply()
             end, state)
         end
-        local localColor = type(globalPage.IsGFScope) == "function" and globalPage.IsGFScope(scope) == true
-            and type(globalPage.FontOverrideGetFor) == "function" and globalPage.FontOverrideGetFor(scope) == true
-            and type(globalPage.FontScopeGetFor) == "function"
-            and globalPage.FontScopeGetFor(scope, "useGlobalFontColor", true) == false
-        if not localColor then return CONTEXT_COLOR_FACTORIES["font.global"]() end
-
-        local target = ContextTarget("font.default." .. tostring(scope), "Group font color",
-            function()
-                return tonumber(globalPage.FontScopeGetFor(scope, "fontR", 1)) or 1,
-                    tonumber(globalPage.FontScopeGetFor(scope, "fontG", 1)) or 1,
-                    tonumber(globalPage.FontScopeGetFor(scope, "fontB", 1)) or 1
-            end,
-            function(r, g, b)
-                globalPage.FontScopeSetFor(scope, "fontR", r, nil, nil, true)
-                globalPage.FontScopeSetFor(scope, "fontG", g, nil, nil, true)
-                globalPage.FontScopeSetFor(scope, "fontB", b, nil, nil, true)
-                globalPage.FontScopeSetFor(scope, "useGlobalFontColor", false, nil, nil, true)
-                if type(globalPage.ApplyFontsFor) == "function" then
-                    globalPage.ApplyFontsFor(scope, "MSUF2_CONTEXT_GROUP_FONT_COLOR")
-                else
-                    ApplyColors()
-                end
-            end)
-        local state = ContextDBRowsState(
-            type(globalPage.ScopeDBKeys) == "function" and (globalPage.ScopeDBKeys(scope) or {}) or {},
-            { "fontOverride", "fontR", "fontG", "fontB", "useGlobalFontColor" }, false)
-        target.captureState = state.captureState
-        target.restoreState = function(saved)
-            state.restoreState(saved)
-            if type(globalPage.ApplyFontsFor) == "function" then
-                globalPage.ApplyFontsFor(scope, "MSUF2_CONTEXT_GROUP_FONT_RESTORE")
-            else
-                ApplyColors()
-            end
-        end
-        return target
+        if not globalPage.GroupFontRGB(scope) then return CONTEXT_COLOR_FACTORIES["font.global"]() end
+        local target = M.Widgets.GroupFontColorTarget(scope)
+        return ContextTarget("font.default." .. scope, target.label, target.getRGB, target.setRGB, target)
     end)
     ContextFactory("text.inline_tot.current", function()
         local conf = DB().targettarget or DB().tot or {}

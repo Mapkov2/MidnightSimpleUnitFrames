@@ -195,20 +195,28 @@ local function ResolvePreviewFns()
     }
     return previewFns
 end
+-- The group's own fixed font color, nil while it follows the global one. As in GF.ResolveFontColor, the group that owns the
+-- choice gives all three channels: a look marks only the choice as its own.
+function GP.GroupFontRGB(scope)
+    if not IsGFScope(scope) then return end
+    local db = DB()
+    for _, key in ipairs(ScopeDBKeys(scope)) do
+        local entry = db[key]
+        if entry and entry.useGlobalFontColor ~= nil and MSUF.UF.FontKeyOwned(entry, "useGlobalFontColor") then
+            if entry.useGlobalFontColor ~= false then return end
+            return tonumber(entry.fontR) or 1, tonumber(entry.fontG) or 1, tonumber(entry.fontB) or 1
+        end
+    end
+end
 local nameplateFontScratch = {}
 local function ConfiguredFontColorPreview(scope)
     scope = NormalizeScopeKey(scope or CurrentFontScope())
-    local getFor = GP.FontScopeGetFor
-    local overrideFor = GP.FontOverrideGetFor
     if scope == "nameplates" then
         local color = MSUF.UF.Config.ResolveNameplateFont(nameplateFontScratch).textColor
         return RGB(color.r, color.g, color.b)
     end
-    if IsGFScope(scope) and type(overrideFor) == "function" and overrideFor(scope)
-        and type(getFor) == "function" and getFor(scope, "useGlobalFontColor", true) == false
-    then
-        return RGB(getFor(scope, "fontR", 1), getFor(scope, "fontG", 1), getFor(scope, "fontB", 1))
-    end
+    local groupR, groupG, groupB = GP.GroupFontRGB(scope)
+    if groupR then return RGB(groupR, groupG, groupB) end
     local fns = previewFns or ResolvePreviewFns()
     local fn = fns.configuredColor
     if type(fn) == "function" then

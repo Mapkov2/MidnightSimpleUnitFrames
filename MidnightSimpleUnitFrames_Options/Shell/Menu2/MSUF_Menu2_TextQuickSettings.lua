@@ -482,15 +482,20 @@ function W.UnitFrameTextColorTargets(scope)
     return targets
 end
 
+-- The fixed font color of a group that has one (GP.GroupFontRGB), for the text dots and the Fonts page.
+function W.GroupFontColorTarget(scope, editor)
+    local target = ScopedRGBTarget(scope, "Group font color", "fontR", "fontG", "fontB",
+        { globalFlagKey = "useGlobalFontColor", editor = editor })
+    function target.getRGB()
+        local r, g, b = GlobalPage().GroupFontRGB(scope)
+        return r or 1, g or 1, b or 1
+    end
+    return target
+end
+
 local function DefaultFontTarget(scope, group, invoke)
-    local GP = GlobalPage()
-    if group and type(GP.FontOverrideGetFor) == "function" and GP.FontOverrideGetFor(scope)
-        and GP.FontScopeGetFor(scope, "useGlobalFontColor", true) == false
-    then
-        local target = ScopedRGBTarget(scope, "Group font color", "fontR", "fontG", "fontB", {
-            globalFlagKey = "useGlobalFontColor",
-            editor = invoke ~= nil,
-        })
+    if group and GlobalPage().GroupFontRGB(scope) then
+        local target = W.GroupFontColorTarget(scope, invoke ~= nil)
         return invoke and EditorRGBTarget(target, invoke) or target
     end
     return GlobalFontTarget(group and CurrentKind() == "status")
