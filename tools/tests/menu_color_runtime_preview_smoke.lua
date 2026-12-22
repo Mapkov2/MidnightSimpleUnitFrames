@@ -269,6 +269,19 @@ for _, close in ipairs({ "hand", "combat" }) do
         Check(not StatusSample() and #h.violations == 0, "the status sample came back after combat")
     end
 end
+-- The compiler also accepts the old per-unit and shared spellings.
+do
+    local saved, units = { player = { statusIconsTestMode = true }, target = {} }, {}
+    Check(core.ProfileNormalize.ClearStatusTest(saved, units) and #units == 1 and units[1] == "player"
+        and saved.player.statusIconsTestMode == false and saved.target.stateIconsTestMode == nil,
+        "an old unit preview remained painted after closing the menu")
+    saved.general = { statusIconsTestMode = true, stateIconsTestMode = true }
+    units = {}
+    Check(core.ProfileNormalize.ClearStatusTest(saved, units) and #units > 1
+        and not saved.general.statusIconsTestMode and not saved.general.stateIconsTestMode,
+        "the shared preview survived under an older spelling")
+    Check(not core.ProfileNormalize.ClearStatusTest(saved), "closing twice repeated a status refresh")
+end
 -- An older profile can store the shared flag without a running menu preview.
 -- Compiling it while the menu is closed must leave the saved value intact and the player live.
 do

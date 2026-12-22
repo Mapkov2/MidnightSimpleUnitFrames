@@ -124,20 +124,21 @@ end
 local MSUF_PROFILEIO_UNIT_KEYS = { "player", "target", "targettarget", "focustarget", "focus", "pet", "pettarget", "boss", "arena" }
 
 -- Only menu close needs the affected units for repainting. Copies and outgoing profiles stay detached.
+local function ClearTestFlag(conf)
+    if type(conf) ~= "table" then return false end
+    local current, legacy = conf.stateIconsTestMode, conf.statusIconsTestMode
+    if current == true then conf.stateIconsTestMode = false end
+    if legacy == true then conf.statusIconsTestMode = false end
+    return current == true or legacy == true
+end
 local function ClearStatusTest(profile, unitsToApply)
     if type(profile) ~= "table" then return false end
-    local general = profile.general
-    local shared = type(general) == "table" and general.stateIconsTestMode == true
-    if shared then general.stateIconsTestMode = false end
+    local shared = ClearTestFlag(profile.general)
     local changed = shared
     for i = 1, #MSUF_PROFILEIO_UNIT_KEYS do
         local unit = MSUF_PROFILEIO_UNIT_KEYS[i]
-        local conf = profile[unit]
-        local active = type(conf) == "table" and conf.stateIconsTestMode == true
-        if active then
-            conf.stateIconsTestMode = false
-            changed = true
-        end
+        local active = ClearTestFlag(profile[unit])
+        if active then changed = true end
         if unitsToApply and (shared or active) then unitsToApply[#unitsToApply + 1] = unit end
     end
     return changed
