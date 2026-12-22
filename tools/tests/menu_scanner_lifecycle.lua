@@ -116,7 +116,7 @@ scanner.Finish(false)
 M.Open("uf_editor")
 
 -- A Rescan's list holds until the session captures change: the picker shows what the combat scanner, or the list of the other
--- window layout, did to them since, without another scan.
+-- window layout, did to them since, without another scan. A pick decides the Block button at once.
 local Model, live = mw.core.MSUF_Auras3.MenuModel, { 1459, 6673 }
 Model.LiveBlacklistAuraValues = function()
     reads = reads + 1
@@ -147,10 +147,17 @@ local function OpenList(windowState)
     assert(M.AuraLists.Open("player", nil, "buff"), "the player editor did not reopen its buff blacklist")
     mw:RunTimers()
 end
+assert(Model.AddBlacklistSpell("player", 1459, "buff"))
 OpenList()
 MenuWorld.FireScript(Shown("Rescan"), "OnClick", "LeftButton")
 assert(Listed() == "1459 6673", "Rescan listed " .. Listed())
-local picker = Picker()
+local picker, block = Picker(), Shown("Block selected aura")
+assert(picker:GetValue() == 1459 and not block:IsEnabled(), "a blocked aura can be blocked again")
+picker._msuf2OnValueChanged(6673)
+assert(picker:GetValue() == 6673 and block:IsEnabled(), "picking an aura that is not blocked left Block selected aura off")
+picker._msuf2OnValueChanged(1459)
+assert(not block:IsEnabled(), "picking a blocked aura left Block selected aura on")
+
 MenuWorld.FireScript(Shown("Start combat scan"), "OnClick", "LeftButton")
 live = { 21562 }
 scanner:GetScript("OnUpdate")(scanner, 0.4)

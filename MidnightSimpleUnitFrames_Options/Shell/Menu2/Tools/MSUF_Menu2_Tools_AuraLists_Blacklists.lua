@@ -295,7 +295,10 @@ local function BuildUnitBlacklistLiveScan(B)
     local liveW = max(140, min(floor(inner * 0.62), inner - 266))
     local CapturedAuras, CountCaptured, LiveAuraValues, CachedAuraValues, CurrentLiveAura = CreateLiveScanValues(unit, lane)
     local liveDrop = BindDropdown(ctx, section, "Active auras on this frame", 24, liveY, CachedAuraValues, liveW,
-        CurrentLiveAura, function(value) M.auraBlacklistLiveSpell = value end,
+        CurrentLiveAura, function(value)
+            M.auraBlacklistLiveSpell = value
+            B.refreshLiveBlock(M.AuraControls.BlockedSet(Model.BlacklistEntries(unit, lane)))
+        end,
         AuraControlMeta(ctx, "unit-workspace.lane." .. AuraCatalogToken(lane) .. ".blacklist.live-aura-selection", "ephemeral"))
     if M.MarkRuntimeControlComponent then M.MarkRuntimeControlComponent(liveDrop, input) end
     AddTooltip(liveDrop, "Active auras on this frame",
