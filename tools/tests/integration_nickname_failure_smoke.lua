@@ -21,6 +21,53 @@ assert(api.RegisterProvider("fallback", function() return "Nick" end, 1))
 combat = true
 assert(resolver("unknown") == "unknown", "provider invoked for unknown combat identity")
 combat = false
+
+-- A small world for the refresh paths: names per token, one target frame with an inline target of target, regen event.
+local function World(playerOnly)
+    local w = { units = { target = "Alice", party1 = "Alice", targettarget = "Bob" }, nicks = { Alice = "Old" }, paints = 0 }
+    local frame = { MSUFUnitKey = "target", _msufActiveElements = { NameText = true, Text = true },
+        _msufTextRuntime = { inlineToT = { unit = "targettarget" } } }
+    local regen, OnEvent
+    local host = setmetatable({
+        UnitName = function(unit) return w.units[unit] end,
+        UnitFullName = function(unit) return w.units[unit], "Realm" end,
+        UnitIsPlayer = function(unit) return unit ~= "pet" end,
+        CreateFrame = function()
+            return { RegisterEvent = function() regen = true end, UnregisterEvent = function() regen = false end,
+                SetScript = function(_, _, handler) OnEvent = handler end }
+        end,
+    }, { __index = env })
+    host._G = host
+    local core = { ExportPublic = function() end, UFText = { SetDisplayNameResolver = function(fn) w.resolve = fn end },
+        UF = { ForEachFrame = function(visit, ...) visit(frame, nil, ...) end },
+        UFTextRuntime = {
+            UpdateName = function() w.paints = w.paints + 1; w.name = w.resolve("target", frame) end,
+            UpdateInline = function() w.inline = w.resolve("targettarget", frame) end,
+        } }
+    for _, path in ipairs({ "Kernel/MSUF_Boundary.lua", "Integrations/MSUF_Integration_NicknameProviders.lua" }) do
+        setfenv(assert(loadfile(root .. "/MidnightSimpleUnitFrames/" .. path)), host)("MidnightSimpleUnitFrames", core)
+    end
+    assert(core.API.Nicknames.RegisterProvider("world", { playerOnly = playerOnly,
+        resolve = function(_, name) return w.nicks[name] end }))
+    function w.Notify(unit) return core.API.Nicknames.NotifyChanged("world", unit) end
+    function w.EndCombat()
+        combat = false
+        if regen then OnEvent(nil, "PLAYER_REGEN_ENABLED") end
+    end
+    return w
+end
+
+-- A nickname changed in combat is new after combat, whoever holds the notified token by then.
+for _, later in ipairs({ "Bob", false }) do
+    local w = World()
+    assert(w.resolve("party1") == "Old")
+    combat = true
+    w.nicks.Alice = "New"
+    assert(select(2, w.Notify("target")) == "deferred_combat")
+    w.units.target = later or nil
+    w.EndCombat()
+    assert(w.resolve("party1") == "New", "a target swap in combat kept the old nickname: " .. w.resolve("party1"))
+end
 end
 assert(api.RegisterProvider("budget", function() return "Budget" end, 200))
 assert(resolver("party1") == "Budget")

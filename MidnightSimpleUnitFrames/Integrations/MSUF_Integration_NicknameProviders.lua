@@ -38,8 +38,6 @@ local playerOnlyProviderCount = 0
 local resolverInstalled = false
 local orderDirty = false
 local pendingApply = false
-local pendingFullApply = false
-local pendingUnits = {}
 local eventFrame
 
 local resolvedByFullName = {}
@@ -374,33 +372,10 @@ local function ApplyUnitChanges(unit)
   return true
 end
 
-local function QueueApply(unit)
-  pendingApply = true
-  if unit == nil then
-    pendingFullApply = true
-    Wipe(pendingUnits)
-  elseif not pendingFullApply then
-    pendingUnits[unit] = true
-  end
-end
-
 local function FlushPendingChanges()
   if InCombat() or not pendingApply then return false end
-
-  local applyAll = pendingFullApply
-  local units = pendingUnits
   pendingApply = false
-  pendingFullApply = false
-  pendingUnits = {}
-
-  if applyAll then
-    ApplyChanges()
-  else
-    for unit in pairs(units) do
-      ApplyUnitChanges(unit)
-    end
-  end
-  return true
+  return ApplyChanges()
 end
 
 local function EnsurePostCombatEvent()
@@ -419,13 +394,13 @@ end
 
 local function RequestApply(unit)
   if InCombat() then
-    QueueApply(unit)
+    -- The unit can be somebody else by the end of combat, so the deferred pass drops every cached name.
+    pendingApply = true
     EnsurePostCombatEvent()
     return true, "deferred_combat"
   end
 
   if pendingApply then
-    QueueApply(unit)
     if eventFrame then eventFrame:UnregisterEvent("PLAYER_REGEN_ENABLED") end
     FlushPendingChanges()
   elseif unit then
