@@ -91,4 +91,15 @@ if classic then
         assert(cfg.showTooltip == (kind == "icon"), "invisible indicator captured mouseover")
     end
     print("PASS Classic frame-only spell")
+    for count = 0, 2 do
+        aura.applications = count
+        local number = Display("number")
+        assert(tonumber(number.Count:GetText()) == count)
+        local button = Display("icon")
+        local expected = count > 1 and tostring(count) or ""
+        assert(button == number and tostring(button.Count:GetText() or "") == expected, "stale Number text on Icon")
+        h.UF.elements.Auras.Update(member, "UNIT_AURA", "party1", { updatedAuraInstanceIDs = { aura.auraInstanceID } })
+        assert(tostring(button.Count:GetText() or "") == expected, "stale stack text on refresh")
+    end
+    print("PASS Classic indicator stack reuse")
 end

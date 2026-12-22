@@ -321,6 +321,9 @@ function V.ApplyButtonLayout(lane, button)
     -- Written last, so a pass that raised is repeated by the next update.
     -- The indicator pass redraws after it, as this pass re-shows the icon.
     button._msufA3IndicatorConfig = nil
+    -- Number writes the same FontString behind the ordinary stack cache.
+    local previous = button._msufA3LayoutConfig
+    if previous and previous.visual == "number" then button._msufA3CountPlain = nil end
     button._msufA3NumberText = nil
     button._msufA3LayoutConfig = cfg
     button._msufA3LayoutCooldownShown = button._msufA3CooldownShown
