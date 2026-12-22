@@ -817,6 +817,9 @@ end
 
 local function CastbarOnHide(hiddenFrame)
     if hiddenFrame._msufInUnregister then return end
+    -- A hidden parent leaves the castbar locally shown and still casting.
+    local shown = hiddenFrame:IsShown()
+    if not issecretvalue(shown) and shown then return end
     if UnregisterCastbar then UnregisterCastbar(hiddenFrame) end
 end
 

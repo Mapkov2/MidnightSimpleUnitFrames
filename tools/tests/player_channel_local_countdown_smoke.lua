@@ -9,8 +9,8 @@ local function Check(value, message)
     checks = checks + 1
 end
 
-local function NewWorld(preciseOffset, noNativeText, settings)
-    local world = World.New(root, { flavor = arg[2], setup = function(env, w)
+local function NewWorld(preciseOffset, noNativeText, settings, playerClass)
+    local world = World.New(root, { flavor = arg[2], playerClass = playerClass, setup = function(env, w)
         if noNativeText then env.C_DurationUtil.CreateDurationTextBinding = nil end
         if preciseOffset then
             env.GetTimePreciseSec = function() return w.clock + preciseOffset end
@@ -137,5 +137,59 @@ do
         Check(#world.errors == 0, table.concat(world.errors, " | "))
     end
 end
+
+do
+    local world, frame = NewWorld(nil, true)
+    local active = world.core.Castbars.Manager.CastbarManager.active
+    world:StartChannel("player", "Parent hide", 6, 510)
+    Fire(world, frame, "UNIT_SPELLCAST_CHANNEL_START", 510)
+    world:Advance(0.35)
+    local first = frame.timeText:GetText()
+    local hide = assert(frame:GetScript("OnHide"))
+    hide(frame) -- UIParent hides a child without changing its local shown flag.
+    Check(frame:IsShown() and active[frame], "parent hide unregistered an active castbar")
+    world:Advance(2)
+    Check(frame.timeText:GetText() ~= first, "countdown froze across parent hide")
+    hide(frame)
+    world.channeling.player = nil
+    Fire(world, frame, "UNIT_SPELLCAST_CHANNEL_STOP", 510)
+    world:Advance(0.5)
+    Check(not active[frame] and not frame:IsShown(), "channel stop during parent hide left the manager running")
+    world:StartCast("player", "Direct hide", 3, 511)
+    Fire(world, frame, "UNIT_SPELLCAST_START", 511)
+    Check(active[frame], "explicit hide fixture")
+    frame:Hide()
+    Check(not active[frame], "explicit hide retained the manager")
+    Check(#world.errors == 0, table.concat(world.errors, " | "))
+end
+
+local function HiddenInterrupt(kind)
+    local world, frame = NewWorld(nil, true, nil, kind == "empower" and "EVOKER" or "MAGE")
+    local cb = world.core.Castbars
+    world.env.MSUF_DB.player.showInterrupt = false
+    cb.Config.Invalidate()
+    if kind == "cast" then
+        world:StartCast("player", "Fireball", 4, 512)
+        Fire(world, frame, "UNIT_SPELLCAST_START", 512)
+    else
+        local empower = kind == "empower"
+        world:StartChannel("player", "Channel", 4, 512, { empowered = empower })
+        Fire(world, frame, empower and "UNIT_SPELLCAST_EMPOWER_START" or "UNIT_SPELLCAST_CHANNEL_START", 512)
+    end
+    world:Advance(0.35)
+    local active = cb.Manager.CastbarManager.active
+    assert(frame:GetScript("OnHide"))(frame)
+    Check(frame:IsShown() and active[frame], kind .. " lost its driver on parent hide")
+    -- A locally hidden child gets no second OnHide while UIParent is invisible.
+    function frame:Hide() self.shown = false end
+    world.casting.player, world.channeling.player = nil, nil
+    local event = "UNIT_SPELLCAST_INTERRUPTED"
+    world:Fire(frame, event, world:Payload(event, "player", 512, true))
+    Check(not active[frame] and not frame:IsShown(), kind .. " interrupt under hidden parent retained the manager")
+    Check(#world.errors == 0, table.concat(world.errors, " | "))
+end
+HiddenInterrupt("cast")
+HiddenInterrupt("channel")
+if not arg[2] or arg[2] == "Mainline" then HiddenInterrupt("empower") end
 
 print("player_channel_local_countdown_smoke: " .. checks .. " checks passed")

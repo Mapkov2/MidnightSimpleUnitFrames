@@ -1294,6 +1294,8 @@ local function ShowInterruptFeedback(frame, label)
         if frame.timeText then SetTextIfChanged(frame.timeText, "") end
         if frame.statusBar and frame.statusBar.SetValue then frame.statusBar:SetValue(0) end
         frame:Hide()
+        -- A child of a hidden UIParent gets no second OnHide to release its manager slot.
+        if frame._msufManagerBucket then Manager.UnregisterCastbar(frame) end
         return
     end
 
