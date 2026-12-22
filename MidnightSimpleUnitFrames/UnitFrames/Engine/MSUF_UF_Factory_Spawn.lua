@@ -263,11 +263,14 @@ local function ShowUnitTooltip(frame)
   -- field read and returns -- zero further Lua.
   if not tooltips or tooltips.hoverInert then return end
   if tooltips.ShowUnit then
+    -- While this is set, the core's identity refresh takes the open tooltip on to the frame's next unit.
+    frame._msufTooltipHovered = true
     tooltips.ShowUnit(frame, frame and (frame.unitKey or frame.MSUFUnitKey))
   end
 end
 
 local function HideUnitTooltip(frame)
+  frame._msufTooltipHovered = nil
   local tooltips = MSUF.Tooltips
   if not tooltips or tooltips.hoverInert then return end
   if tooltips.HideUnit then
