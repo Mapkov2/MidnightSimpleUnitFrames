@@ -163,7 +163,8 @@ local auraParts = { buff = "Buffs", debuff = "Debuffs" }
 local sharedStack = Detail("Auras", "stackTextSize", "Stack count", true)
 local sharedTimer = Detail("Cooldown text", "cooldownTextSize", "Cooldown text size", true)
 local sharedShape = Detail("Portrait", "portraitShape", "Shape", true)
-local sharedPortrait = Detail("Portrait", "portraitRender", "Portrait type", true)
+-- The type tiles save portraitMode; the row of portraitRender is their hidden twin.
+local sharedPortrait = Detail("Portrait", "portraitMode", "Portrait type", true)
 
 local function AuraDetail(frame, kind, group, x, y)
     local part = auraParts[kind]

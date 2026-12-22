@@ -1013,6 +1013,28 @@ do
     Rect(aura.Count, 106, 108, 10, 12)
     Click(sample.links.buff, 116, 114)
     Expect(shared, "general.frameDefaults.stackTextSize")
+    -- The centre of the sample portrait opens its type tiles, the edge its shape.
+    local pick
+    for _, field in ipairs(shared.partByKey.Portrait.settings) do if field.id == "portraitPick" then pick = field end end
+    shared.body:SetSize(1250, 540)
+    shared.inspectorPanel:SetSize(380, 470)
+    shared:Layout()
+    assert(shared:Reveal("all frames", "Portrait", assert(pick, "All frames has no portrait type tiles")))
+    w:RunTimers()
+    shared.unitEditorWidgets[pick.key]._msuf2CommandAction.set("2D")
+    w:RunTimers()
+    for _, link in pairs(sample.links) do Rect(link, 871, 402, 30, 30) end
+    local portrait = assert(sample.links.MSUFPortraitHolder)
+    Rect(portrait, 100, 100, 40, 40)
+    Rect(portrait.visual, 100, 100, 40, 40)
+    for _, hit in ipairs({ { 120, "portraitPick" }, { 101, "portraitShape" } }) do
+        assert(shared:SelectPart("Health", true))
+        w:RunTimers()
+        Click(portrait, hit[1], 120)
+        local setting = shared.inspectedSetting
+        assert(shared.inspectedKey == "Portrait" and setting and setting.id == hit[2],
+            hit[2] .. " expected, got " .. tostring(setting and setting.id))
+    end
 end
 -- The menu paints directly from a private choice. Exercise inherited texture ownership,
 -- row-to-row movement, leaving, closing before the deferred paint and a real pick.
