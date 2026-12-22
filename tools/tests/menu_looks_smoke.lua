@@ -521,8 +521,12 @@ local function GroupArt()
         local spec = core.GF.GetCompiledSpec(kind)
         local text = spec.text
         art[kind] = { class = text.nameClassColor == true, name = M.DeepCopy(text.nameColor), npc = text.nameNpcColor == true,
-            npcClass = text.nameNpcClassColor == true, outline = spec.border.thickness,
-            power = spec.power.texture, background = spec.power.backgroundTexture }
+            npcClass = text.nameNpcClassColor == true, power = spec.power.texture, background = spec.power.backgroundTexture,
+            health = { text.healthColorByHealth == true, text.healthColorByClass == true } }
+        local border, edge = spec.border, spec.power
+        art[kind].outline = { size = border.thickness, r = border.r, g = border.g, b = border.b, a = border.a,
+            class = border.classColor, texture = border.textureKey, inside = border.textureInside }
+        art[kind].powerEdge = { edge.borderR, edge.borderG, edge.borderB, edge.borderA }
     end
     return art
 end
@@ -535,13 +539,18 @@ do
     local old = M.DeepCopy(factory)
     old.general.nameClassColor, old.general.npcNameRed, old.general.nameNpcClassColor = true, true, true
     old.bars.barOutlineThickness, old.bars.powerBarTexture, old.bars.powerBarBgTexture = 0, "Solid", ""
+    old.general.colorHealthTextByHealth, old.bars.barOutlineTexture, old.bars.barOutlineClassColor = "CLASS", "Solid", true
     local look = M.DeepCopy(factory)
     look.general.nameColorMode = "CUSTOM"
     look.general.nameColorR, look.general.nameColorG, look.general.nameColorB = .21, .53, .84
     look.bars.barOutlineThickness, look.bars.powerBarTexture, look.bars.powerBarBgTexture = 5, "", "Flat"
+    look.general.barOutlineColorR, look.general.barOutlineColorG, look.general.barOutlineColorB = .22, .17, .1
+    look.general.barOutlineColorA, look.bars.barOutlineInside = .6, true
+    look.bars.barOutlineTexture = "BORDER:DIALOG"
     look.gf_raid.barStyle, look.gf_raid.barOutlineThickness = { barOutlineThickness = true }, 0
     look.gf_raid.fontStyle, look.gf_raid.nameColorMode = { nameColorMode = true, npcNameRed = true }, "CLASS"
     look.gf_raid.npcNameRed, look.gf_raid.powerBarTexture = false, "Solid"
+    look.gf_raid.barStyle.barOutlineClassColor, look.gf_raid.barOutlineClassColor = true, true
     Commit(old)
     local original = GroupArt()
     local combined = Profile()
@@ -557,7 +566,8 @@ do
     SameArt(wanted, "group-only custom name, NPC, outline or textures")
     Check(M.EnsureDB().bars.powerBarTexture == "Solid" and M.EnsureDB().bars.barOutlineThickness == 0, "groups changed shared bars")
 end
-for _, key in ipairs(keys) do
+-- Wayfarer's outline color is a global one: over a fresh profile the groups must not keep the live color.
+for _, key in ipairs(suiteRoot and keys or { "default", "made", "wayfarer" }) do
     Commit(Looks.Stage(key))
     local wanted = GroupArt()
     local want, _, wantShadow = GroupFont()
