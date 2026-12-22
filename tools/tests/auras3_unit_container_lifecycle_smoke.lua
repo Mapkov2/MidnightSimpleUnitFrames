@@ -1,5 +1,5 @@
 -- What stays on a unit frame when its Auras 3 containers go away, against the real Core: the aura root after
--- Edit Mode, the reminder icons and the frame effects of a changed container.
+-- Edit Mode, the reminder icons and the frame effects of a changed container, the auras of a replaced pet.
 -- Usage: lua tools/tests/auras3_unit_container_lifecycle_smoke.lua <repoRoot> [Mainline|Forever]
 local root, flavor = assert(arg[1], "repo root required"):gsub("\\", "/"):gsub("/$", ""), arg[2] or "Mainline"
 local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
@@ -13,6 +13,7 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
     end
     h.env.C_AddOns.IsAddOnLoaded = function() return true end
     h.env.INVSLOT_MAINHAND, h.env.INVSLOT_OFFHAND = 16, 17
+    h.env.MAX_BOSS_FRAMES = 5 -- without it the core spawns no unit frames
     h.env.UnitCanAssist = function(_, unit) return unit ~= "target" and unit ~= "focus" end
     local exists = h.env.UnitExists
     h.env.UnitExists = function(unit) return unit == "target" or unit == "focus" or exists(unit) end
@@ -32,6 +33,7 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
     function M:IsEnabled() return self.nativeEnabled ~= false end
     function M:GetUnit() return self.nativeUnit end
     function M:SetUnit(unit) self.nativeUnit = unit end
+    function M:UpdateAllAuras() self.nativeReads = (self.nativeReads or 0) + 1 end
 end })
 local A3 = h.core.MSUF_Auras3
 local Model, db = A3.MenuModel, A3.EnsureDB()
@@ -50,6 +52,27 @@ local function Enable(frame)
     A3.BumpRuntimeConfig()
     assert(A3.EnableFrame(frame), tostring(A3.nativeAuraRuntimeError))
     Drain()
+end
+
+-- Another pet takes over the "pet" token without an aura event, only with UNIT_PET. Every container of the Pet frame has to read
+-- its unit again then, once, or the icons and the dispel border of the previous pet stay.
+for _, hots in ipairs({ false, true }) do
+    local pet, settings = h.UF.frames.pet, h.env.MSUF_DB.pet
+    settings.petHoTsEnabled = hots
+    Model.Apply("pet", "AURAS3_PET_HOTS")
+    Drain()
+    local containers = {}
+    for key, container in pairs(pet.Auras) do
+        if type(container) == "table" and container.nativeUnit == "pet" and container:IsVisible() then
+            containers[key], container.nativeReads = container, 0
+        end
+    end
+    assert(containers.Debuffs and containers.DispelSensorNeutral and (containers.PetHoTs ~= nil) == hots, "the fixture lacks a container")
+    h:Event("UNIT_PET", "player")
+    for key, container in pairs(containers) do
+        assert(container.nativeReads == 1, ("a new pet, own HoTs %s: %s read its auras %d times, expected once"):format(
+            hots and "on" or "off", key, container.nativeReads))
+    end
 end
 
 -- Edit Mode hides the live auras of every unit it previews, also of one without a single preview lane, whose dispel
