@@ -501,7 +501,7 @@ local function UpdateFastTextFrame(frame, elapsed)
     frame._msufRemaining = remaining
     local decimal = math_floor(remaining * 10)
     local format = frame._msufCastTimeFormat or "CURRENT"
-    if format == "CURRENT" then
+    if format == "CURRENT" and remaining <= CASTBAR_REMAINING_TIME_LIMIT then
         if decimal ~= frame._msufLastTimeDecimal then
             frame._msufLastTimeDecimal = decimal
             frame._msufLastTimeTotalDecimal = -1

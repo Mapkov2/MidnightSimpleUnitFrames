@@ -18,10 +18,9 @@ end
 -- 2110/2171 Classic; distinct 2184/2650 modern, 2157/2173 Classic.
 -- Reserve native timer storage before heap sampling. All actual timer calls,
 -- their state, and the mock native text-formatting costs remain in the sample.
--- Lua 5.1 strings have the same payload but a 16- or 24-byte header. Each
--- distinct channel second produces ten timer display strings on modern clients.
--- The static Classic >300 label removes those timer strings, leaving the ten
--- suffixes and ten composed names for distinct Classic casts.
+-- Lua 5.1 strings have the same payload but a 16- or 24-byte header. The
+-- static >300 label needs no new timer strings. Distinct Classic casts
+-- retain the ten suffixes and ten composed names.
 -- The x86 limits below already charge the 16-byte header on every string.
 string.rep("b", 129) -- Warm the calibration call before counting its payload.
 collectgarbage("stop")
@@ -199,15 +198,15 @@ for _, flavor in ipairs({ "Mainline", "Forever", "Vanilla", "TBC", "Mists" }) do
     Fire("UNIT_SPELLCAST_CHANNEL_START")
     assert(frame._msufCountsDown == true, "normal channel did not drain")
     local channelVM, channelNative = Budget(world, flavor .. " CHANNEL repeat", function() Fire("UNIT_SPELLCAST_CHANNEL_START") end,
-        legacy and 2214 or 2660, 0, legacy and 2 or 4)
+        legacy and 2214 or 2660, 0, 2)
     local function DistinctChannel()
         if not legacy then id = id + 1; channel.castBarID = id end
         channel.startMS, channel.endMS = channel.startMS + 1, channel.endMS + 1
         Fire("UNIT_SPELLCAST_CHANNEL_START")
     end
     local distinctChannelVM = Budget(world, flavor .. " CHANNEL distinct", DistinctChannel,
-        legacy and 2216 or 2666, legacy and 0 or .21484375, legacy and 2 or 4, legacy and 0 or 10)
-    assert(castNative == (legacy and 2 or 4) and channelNative == (legacy and 2 or 4), "native budget changed")
+        legacy and 2216 or 2666, 0, 2)
+    assert(castNative == (legacy and 2 or 4) and channelNative == 2, "native budget changed")
     -- Frozen before/after ceilings are filled from the real baseline measurement.
     if not measure then
         local utils, saved = world.core.Castbars.Utils, {}
@@ -257,6 +256,15 @@ for _, flavor in ipairs({ "Mainline", "Forever", "Vanilla", "TBC", "Mists" }) do
         world:Fire(frame, "UNIT_SPELLCAST_CHANNEL_START", "player", nil, nil, 709)
         local update = world.core.Castbars.Manager.UpdateCastbarFrame
         local deadline = assert(frame._msufPlainEndTime)
+        world:Advance(0.35)
+        assert(frame.timeText:GetText() == ">300", "fast channel countdown lost its cap: " .. tostring(frame.timeText:GetText()))
+        local target = assert(world.core.Castbars.Frames.Get("target"))
+        world:StartChannel("target", "Long target channel", 302, 810)
+        world:Fire(target, "UNIT_SPELLCAST_CHANNEL_START", "target", nil, nil, 810)
+        world:Advance(0.35)
+        assert(target.timeText:GetText() == ">300", "driver paint masked the long channel cap: " .. tostring(target.timeText:GetText()))
+        runtime:Stop(target)
+        world.channeling.target = nil
         update(frame, 0, deadline - 300.05)
         assert(frame.timeText:GetText() == ">300", "a long channel lost its cap")
         update(frame, 0, deadline - 300)

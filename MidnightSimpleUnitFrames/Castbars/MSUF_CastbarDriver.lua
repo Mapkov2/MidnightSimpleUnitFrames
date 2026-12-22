@@ -1431,6 +1431,8 @@ local function ShowActiveCast(frame, state, durationObj, isChannel, spellName, l
         and frame._msufCastTimeEnabled ~= false
     then
         Driver.UpdateCastTimeText_FromStatusBar(frame)
+        -- This initial paint bypasses the manager's countdown cache.
+        frame._msufLastTimeDecimal = nil
     end
     UpdateCastTargetText(frame, state)
 
