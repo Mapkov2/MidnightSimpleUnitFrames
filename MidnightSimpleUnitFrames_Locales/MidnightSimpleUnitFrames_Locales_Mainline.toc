@@ -4,8 +4,8 @@
 ## Author: Mapko
 ## Category: MSUF
 ## Group: MidnightSimpleUnitFrames
-## Version: 8.0.0-beta4 [AllowLoadGameType standard]
-## Version: 8.0.0-beta4 [ExcludeLoadGameType standard]
+## Version: 8.0.0-beta5 [AllowLoadGameType standard]
+## Version: 8.0.0-beta5 [ExcludeLoadGameType standard]
 ## IconTexture: Interface\AddOns\MidnightSimpleUnitFrames\Media\MSUF_MinimapIcon.tga
 ## Dependencies: MidnightSimpleUnitFrames
 ## LoadOnDemand: 1

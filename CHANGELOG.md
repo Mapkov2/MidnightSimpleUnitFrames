@@ -1,5 +1,32 @@
 # Midnight Simple Unit Frames Changelog
 
+## 8.0.0-beta5 - 2026-12-22
+
+Changes since 8.0.0 Beta 4.
+
+### Highlights
+
+- **Find a covered frame in Edit Mode.** Search the element list by name, including aura groups. Choose Only show this to work on one element at a time.
+<!-- msuf-menu-link: none -->
+- **Check spacing while dragging.** See the gaps to nearby elements and keep track of the frames in a group selection.
+<!-- msuf-menu-link: none -->
+- **Try difficult layouts before a fight.** Use Sample in the unit frame preview to test long names, boss health, heal absorbs, full aura rows and long casts without changing your profile.
+<!-- msuf-menu-link: none -->
+
+### Setup and editing
+
+- Return to first setup after opening profile import. With MSUF Suite installed, quick setup now carries your frame choices into the Suite installer.
+- Keep undo and redo steps when reopening the menu. Discarding an Edit Mode session also restores participating add-on elements.
+- See current and proposed values when copying frame dimensions, text sizes and overrides. Each frame remembers the section you last edited.
+- Reset a frame together with its castbar. Switching sections cancels an outdated reset prompt.
+- With Suite 0.94 Beta, position the Loss of Control alert using a sample at its Blizzard Edit Mode anchor.
+
+### Search and fixes
+
+- Search understands more questions in English and German and shows where each setting lives. Updated labels and translations across all twelve locales.
+- Detached player power bars keep their position as class resources change. Applying a look now resolves inherited health colors more reliably.
+- Reduced repeated work during castbar, aura, class resource, health and absorb updates.
+
 ## 8.0.0-beta4 - 2026-12-21
 
 Changes since 8.0.0 Beta 3. Restart WoW after updating to load the new fonts.
