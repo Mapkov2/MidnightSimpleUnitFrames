@@ -35,6 +35,8 @@ env.SystemFrame = function() end
 env.systemEnum = {}
 env.PresetCount = function() return 2 end
 env.SetLayoutEventsEnabled = function() end
+local syncs = 0
+env.API = { _SyncHistory = function() syncs = syncs + 1 end }
 local chunk = assert(loadstring(text:sub(first, activeEnd - 1) .. text:sub(sessionStart, sessionEnd - 1)
     .. "\nreturn LayoutInfo, ValidateLayoutCache, OnLayoutsUpdated, SaveLayouts, InvalidateLayoutCache, SessionChanged"))
 setfenv(chunk, env)
@@ -73,9 +75,10 @@ assert(Info() == original and reads == before, "own save lost the in-flight tabl
 active = 4
 env.EditModeManagerFrame.layoutInfo.activeLayout = 4
 Updated(nil, "EDIT_MODE_LAYOUTS_UPDATED")
-assert(Info() == original and Info().layouts[2].systems[1].anchorInfo.offsetX == 888)
+assert(Info() == original and Info().layouts[2].systems[1].anchorInfo.offsetX == 888 and syncs == 0)
 Updated(nil, "EDIT_MODE_LAYOUTS_UPDATED")
 assert(Info() ~= original, "foreign save failed to invalidate")
+assert(syncs == 1, "a foreign layout change left the history at the old layout")
 original = Info()
 assert(Save(api, original))
 nativeX = 9
@@ -315,4 +318,123 @@ local function CheckAlert(forever)
 end
 CheckAlert(false)
 CheckAlert(true)
+-- Blizzard's own layout list stays reachable during the MSUF session. Undo and
+-- Discard belong to the layout the edit was made in: they never write another one.
+local function CheckLayoutSwitch(flavor)
+    local World = dofile(root .. "/tools/tests/client_world.lua")
+    local NamespaceView = dofile(root .. "/tools/tests/namespace_view.lua")
+    local world = World.New(root, flavor)
+    local env, ns = NamespaceView(world), world.core
+    for _, name in ipairs({ "EnableKeyboard", "SetPropagateKeyboardInput", "SetNumeric", "SetTextInsets",
+        "SetMaxLetters", "ClearFocus", "SetCursorPosition", "HighlightText", "SetAutoFocus" }) do
+        world.widgets.Methods[name] = function() end
+    end
+    world.widgets.Methods.HasFocus = function() return false end
+    local function Copy(value)
+        if type(value) ~= "table" then return value end
+        local result = {}
+        for key, child in pairs(value) do result[key] = Copy(child) end
+        return result
+    end
+    local function Layout(name, x, size)
+        return { layoutName = name, layoutType = 1, systems = { { system = 2, settings = { { setting = 2, value = size } },
+            anchorInfo = { point = "TOPRIGHT", relativeTo = "UIParent", relativePoint = "TOPRIGHT", offsetX = x, offsetY = 0 } } } }
+    end
+    local server, writes, echo = { activeLayout = 4, layouts = { Layout("Mine", 0, 5), Layout("Other", -212, 9) } }, 0, nil
+    env.Enum = setmetatable({ EditModeSystem = { Minimap = 2, ChatFrame = 4, MicroMenu = 13 },
+        EditModePresetLayoutsMeta = { NumValues = 3 } }, { __index = env.Enum })
+    env.C_EditMode = {
+        GetLayouts = function() return Copy(server) end,
+        SaveLayouts = function(info)
+            writes = writes + 1
+            server.layouts = Copy(info.layouts)
+            echo()
+        end,
+        SetActiveLayout = function(index) server.activeLayout = index echo() end,
+        IsValidLayoutName = function() return true end,
+    }
+    env.EditModePresetLayoutManager = { GetCopyOfPresetLayouts = function() return { Layout("Modern", 0, 5) } end }
+    local cluster = env.CreateFrame("Frame", "MinimapCluster", env.UIParent)
+    cluster:SetSize(200, 200)
+    cluster:SetPoint("TOPRIGHT", env.UIParent, "TOPRIGHT", 0, 0)
+    cluster.GetScale = function() return 1 end
+    env.MinimapCluster = cluster
+    local gameType = world.client.isForever and "camelot" or nil
+    world:LoadGraph("MidnightSimpleUnitFrames", World.Graph(root, World.CoreTOC(world.client.tocSuffix or flavor), "enUS", gameType), ns)
+    assert(world:FirstFailure() == nil, "layout switch core graph failed")
+    env.MSUF_InitProfiles()
+    ns.ApplyService.QueueFlush, ns.ApplyService.Flush = function() return true end, function() end
+    env.MSUF_ForceReanchorAllUnitFrames_Once = function() end
+    ns.UF.Apply = function() return true end
+    local em, key, warnings = env.MSUF_EM2, "external:msuf.blizzard:minimap", 0
+    local external, chat = em.ExternalElements, ns.Chat
+    ns.Chat = function(kind, ...)
+        if kind == "warn" then warnings = warnings + 1 return end
+        return chat(kind, ...)
+    end
+    if not external.GetRecord(key) then env.MSUF_BlizzardEditMode_SetEnabled(true) end
+    assert(external.GetRecord(key), "no minimap element")
+    -- Only the minimap has a layout row here.
+    ns.EditModeAPI.UnregisterElement("MSUF.Blizzard", "chat")
+    ns.EditModeAPI.UnregisterElement("MSUF.Blizzard", "micromenu")
+    echo = function() world:FireEvent("EDIT_MODE_LAYOUTS_UPDATED") end
+    local function Switch(index, event)
+        server.activeLayout = index
+        env.EditModeManagerFrame = { layoutInfo = { activeLayout = index } }
+        if event then world:FireEvent(event, "player") else echo() end
+    end
+    local function X(index) return server.layouts[index].systems[1].anchorInfo.offsetX end
+    local function Enter()
+        writes, warnings = 0, 0
+        assert(em.State.Enter("player") ~= false, "layout switch entry refused")
+    end
+    -- Nothing edited: Discard leaves the layout that was picked meanwhile alone and has nothing to report.
+    Enter()
+    Switch(5)
+    em.State.CancelAll()
+    assert(X(2) == -212 and server.layouts[2].systems[1].settings[1].value == 9 and writes == 0,
+        flavor .. ": Discard wrote the entry layout into the active one: " .. X(2))
+    assert(warnings == 0, "a layout switch alone was reported as a failed restore")
+    -- An edit of the first layout is not undone in the second one, and is undone after the switch back.
+    Switch(4)
+    Enter()
+    assert(external.Nudge(key, -37, 0) and X(1) == -37 and writes == 1)
+    Switch(5)
+    assert(not em.Undo.DoUndo() and X(2) == -212 and X(1) == -37 and writes == 1,
+        flavor .. ": Undo crossed the layouts: " .. X(1) .. " / " .. X(2))
+    -- A unit frame edit in between records no layout difference and stays undoable.
+    local x = env.MSUF_DB.player.offsetX
+    assert(ns.History.CaptureHistory("test", "test:player", function() env.MSUF_DB.player.offsetX = x + 3 return true end))
+    assert(em.Undo.DoUndo() and env.MSUF_DB.player.offsetX == x and X(2) == -212 and writes == 1,
+        flavor .. ": a frame edit was tied to the layout switch")
+    Switch(4)
+    assert(em.Undo.DoUndo() and X(1) == 0 and X(2) == -212, flavor .. ": Undo was lost after the switch back: " .. X(1))
+    -- Discard restores the active layout's own edits, keeps the other one and says so.
+    assert(external.Nudge(key, -37, 0) and X(1) == -37)
+    Switch(5)
+    assert(external.Nudge(key, 12, 0) and X(2) == -200)
+    em.State.CancelAll()
+    assert(X(2) == -212 and X(1) == -37 and warnings > 0,
+        flavor .. ": Discard after edits in two layouts left " .. X(1) .. " / " .. X(2) .. ", warnings " .. warnings)
+    Switch(4)
+    Enter()
+    assert(external.Nudge(key, 7, 0) and X(1) == -30)
+    em.State.CancelAll()
+    assert(X(1) == -37 and warnings == 0, "Discard in one layout failed")
+    -- A specialization switches the layout without a layout event.
+    Enter()
+    Switch(5, "PLAYER_SPECIALIZATION_CHANGED")
+    assert(external.Nudge(key, 12, 0) and X(2) == -200)
+    em.State.CancelAll()
+    assert(X(2) == -212 and X(1) == -37 and warnings == 0, flavor .. ": the first edit after a specialization change was kept: " .. X(2))
+    -- A layout created from a preset during the session starts at the preset's places.
+    Switch(1)
+    Enter()
+    assert(env.MSUF_BlizzardEditMode_EnsureLayout() and #server.layouts == 3 and server.activeLayout == 6)
+    assert(external.Nudge(key, -9, 0) and X(3) == -9)
+    em.State.CancelAll()
+    assert(X(3) == 0 and X(2) == -212 and X(1) == -37, flavor .. ": Discard kept the first edit of a new layout: " .. X(3))
+end
+CheckLayoutSwitch("Mainline")
+CheckLayoutSwitch("Forever")
 print("PASS editmode_layout_cache_smoke")

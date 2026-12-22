@@ -132,6 +132,18 @@ local function Restore(record, state, reason)
     return Invoke(record, name, copy, reason)
 end
 
+--- History keeps a state that names its Blizzard layout under a key of its own.
+--- After a layout switch the old layout's edits then count as an owner that is
+--- away, never as edits of the layout that is active now.
+local function StateKey(key, state)
+    local layout = type(state) == "table" and state.editModeLayout
+    return layout and key .. "@" .. layout or key
+end
+
+local function StateRecord(stateKey)
+    return records[stateKey:match("^[^@]+")]
+end
+
 local function InCombat()
     return type(InCombatLockdown) == "function" and InCombatLockdown() == true
 end
@@ -790,12 +802,17 @@ function External.EndSession(outcome, discarded)
     if not sessionActive then return false end
     outcome = outcome == "discard" and "discard" or "save"
     if outcome == "discard" then
-        local failed = false
-        local targets = discarded and discarded.elements
-        for key, state in pairs(sessionSnapshot) do
-            local target = targets and targets[key] or state
-            if records[key] and not Restore(records[key], target, "discard") then
-                failed = true
+        local failed, targets = false, {}
+        for key, state in pairs(sessionSnapshot) do targets[StateKey(key, state)] = state end
+        --- History rewinds what is live now and has already told the player about
+        --- edits it could not reach, so a layout switch alone is no failure.
+        local rewound = discarded and discarded.elements
+        for stateKey, state in pairs(rewound or {}) do targets[stateKey] = state end
+        for stateKey, state in pairs(targets) do
+            local record = StateRecord(stateKey)
+            if record then
+                local ok, reason = Restore(record, state, "discard")
+                if not ok and not (rewound and reason == "layout_changed") then failed = true end
             end
         end
         if failed then MSUF.Chat("warn", "Some add-on settings could not be restored. Check the affected elements.") end
@@ -813,12 +830,17 @@ function External.CaptureHistorySnapshot(keys)
     if sessionNotificationPending then
         -- The entry capture precedes callbacks. History mutates its cursor, so
         -- copy the captured values while keeping the discard point independent.
-        for key, state in pairs(sessionSnapshot) do snapshot.elements[key] = SafeCopy(state) end
+        for key, state in pairs(sessionSnapshot) do snapshot.elements[StateKey(key, state)] = SafeCopy(state) end
     elseif sessionActive then
-        for key, record in pairs(records) do snapshot.elements[key] = Capture(record) end
+        for key, record in pairs(records) do
+            local state = Capture(record)
+            if state then snapshot.elements[StateKey(key, state)] = state end
+        end
     else
-        for key in pairs(keys) do
-            if records[key] then snapshot.elements[key] = Capture(records[key]) end
+        for stateKey in pairs(keys) do
+            local record = StateRecord(stateKey)
+            local state = record and Capture(record)
+            if state and StateKey(record.key, state) == stateKey then snapshot.elements[stateKey] = state end
         end
     end
     return snapshot
@@ -829,7 +851,7 @@ function External.RestoreHistorySnapshot(snapshot, reason, keys)
         or type(snapshot.elements) ~= "table" then return false end
     local restored = true
     for key in pairs(keys or snapshot.elements) do
-        local record, state = records[key], snapshot.elements[key]
+        local record, state = StateRecord(key), snapshot.elements[key]
         if record and state then
             if not Restore(record, state, reason or "history") then restored = false end
         elseif keys then
@@ -856,6 +878,7 @@ end
 API._BeginSession = External.BeginSession
 API._NotifySessionStarted = External.NotifySessionStarted
 API._EndSession = External.EndSession
+API._SyncHistory = SyncHistory
 API._CaptureHistorySnapshot = External.CaptureHistorySnapshot
 API._RestoreHistorySnapshot = External.RestoreHistorySnapshot
 MSUF.EditModeAPI = API

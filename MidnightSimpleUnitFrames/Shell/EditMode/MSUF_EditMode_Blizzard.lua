@@ -136,12 +136,14 @@ local function SaveLayouts(api, info)
     return true
 end
 
-local function OnLayoutsUpdated()
-    if OwnSaveInFlight() then
+local function OnLayoutsUpdated(_, event)
+    if event == "EDIT_MODE_LAYOUTS_UPDATED" and OwnSaveInFlight() then
         ownSavesPending = ownSavesPending - 1
         return
     end
     InvalidateLayoutCache()
+    --- The next edit starts from the layout that is active now.
+    API._SyncHistory()
 end
 
 --- A layout switch need not send EDIT_MODE_LAYOUTS_UPDATED (a spec change
@@ -169,6 +171,11 @@ local function ActiveLayout()
     local layout = index >= 1 and info.layouts[index] or nil
     if type(layout) ~= "table" or type(layout.systems) ~= "table" then return nil end
     return info, layout
+end
+
+--- Stamped on every captured state: it belongs to the layout it was read from.
+local function LayoutId(layout)
+    return tostring(layout.layoutType) .. ":" .. tostring(layout.layoutName)
 end
 
 local function SystemEntry(systemId)
@@ -244,6 +251,7 @@ local function EnsureEditableLayout(name)
             api.SetActiveLayout(presets + i)
             info.activeLayout = presets + i
             cachedLayoutInfo = info
+            API._SyncHistory()
             API.RefreshOwner(OWNER)
             return true, "activated_existing"
         end
@@ -276,6 +284,7 @@ local function EnsureEditableLayout(name)
     --- pre-creation state and hide the new layout from every reader.
     info.activeLayout = presets + #info.layouts
     cachedLayoutInfo = info
+    API._SyncHistory()
     API.RefreshOwner(OWNER)
     return true, "created"
 end
@@ -936,9 +945,11 @@ local function Capture(systemId, settingIds)
     ValidateLayoutCache()
     local entry = EnsureSystemEntry(systemId)
     if not entry then return nil end
+    local _, layout = ActiveLayout()
     local anchor = entry.anchorInfo
     local frame = SystemFrame(systemId)
     return {
+        editModeLayout = LayoutId(layout),
         point = type(anchor.point) == "string" and anchor.point or "CENTER",
         relativeTo = type(anchor.relativeTo) == "string" and anchor.relativeTo or "UIParent",
         relativePoint = type(anchor.relativePoint) == "string" and anchor.relativePoint or nil,
@@ -956,6 +967,9 @@ local function Restore(systemId, state)
     local x, y = tonumber(state.x), tonumber(state.y)
     if type(state.point) ~= "string" or not x or not y then return false end
     ValidateLayoutCache()
+    --- Blizzard's layout list can switch layouts during the MSUF session.
+    local _, layout = ActiveLayout()
+    if state.editModeLayout and not (layout and LayoutId(layout) == state.editModeLayout) then return false, "layout_changed" end
     local entry, info = EnsureSystemEntry(systemId)
     if not entry then return false end
     local api = Blizzard()
@@ -991,6 +1005,7 @@ local function Move(systemId, request)
     local y = (tonumber(state.y) or 0) + (tonumber(request.deltaY) or 0)
     if request.phase == "commit" then
         return Restore(systemId, {
+            editModeLayout = state.editModeLayout,
             point = state.point, relativeTo = state.relativeTo,
             relativePoint = state.relativePoint, x = x, y = y,
         })
@@ -1247,8 +1262,9 @@ local function SetLayoutEventsEnabled(enabled)
     end
     if enabled then
         layoutEvents:RegisterEvent("EDIT_MODE_LAYOUTS_UPDATED")
+        layoutEvents:RegisterUnitEvent("PLAYER_SPECIALIZATION_CHANGED", "player")
     else
-        layoutEvents:UnregisterEvent("EDIT_MODE_LAYOUTS_UPDATED")
+        layoutEvents:UnregisterAllEvents()
     end
 end
 
