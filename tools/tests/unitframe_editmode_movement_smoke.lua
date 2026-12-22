@@ -1473,10 +1473,10 @@ do
     local target = env.CreateFrame("Frame", nil, ui)
     NativeGeometry(target)
     target:SetSize(150, 40)
-    local state = { x = -1, y = 120 }
+    local state, holder = { x = -1, y = 120 }, ui
     local function PlaceTarget(x, y)
         target:ClearAllPoints()
-        target:SetPoint("CENTER", ui, "CENTER", x, y)
+        target:SetPoint("CENTER", holder, "CENTER", x, y)
     end
     PlaceTarget(state.x, state.y)
     assert(core.EditModeAPI.RegisterElement("StepTest", {
@@ -1504,6 +1504,65 @@ do
     Check(state.x == 9 and state.y == 120, "generic Suite mover: typed X target changed")
     EM2.ExternalPopup.Close()
 
+    -- The toolbar's Anchor and Cooldown Manager buttons move every unit frame and what hangs on it. The open popup shows
+    -- the new place, and one step on Y starts from there, also with the cursor still in the box.
+    local function ToolbarButton(text)
+        for _, widget in ipairs(world.widgets.frames) do
+            local label, parent = widget._label, widget
+            if label and label:GetText() == text and widget:GetScript("OnClick") then
+                while parent and parent.frameName ~= "MSUF_EM2_HUD" do parent = parent:GetParent() end
+                if parent then return function(mouse) widget:GetScript("OnClick")(widget, mouse or "LeftButton") end end
+            end
+        end
+    end
+    local clickAnchor, clickCooldown = assert(ToolbarButton("Anchor"), "no Anchor button"), ToolbarButton("Cooldown Manager")
+    local moves = { function()
+        clickAnchor()
+        local picker = Public("MSUF_EnsureAnchorPicker")()
+        picker._onPick("MovementGlobalAnchor")
+        picker:Hide()
+    end, function() clickAnchor("RightButton") end, clickCooldown, clickCooldown }
+    env.EssentialCooldownViewer = replacement
+    local function CheckFollows(label, popup, region)
+        for index, move in ipairs(moves) do
+            local _, before = CenterUI(region)
+            popup.yBox.focused = index % 2 == 0
+            move()
+            local _, native = unit:GetPoint()
+            if native._msufUnitExternalAnchorProxy then NativeGeometry(native) end
+            world.widgets:RunTimers()
+            local x, y = CenterUI(region)
+            Check(not Near(y, before), label .. ": the toolbar button did not move it")
+            Check(Near(tonumber(popup.xBox:GetText()), x - ui:GetWidth() / 2)
+                and Near(tonumber(popup.yBox:GetText()), y + region:GetHeight() / 2 - ui:GetHeight() / 2),
+                label .. ": the open popup shows the place before the toolbar moved it")
+            Click(popup.yBox, 1)
+            local _, nextY = CenterUI(region)
+            Check(math.abs(nextY - y - 1) < 0.001, label .. ": one step on Y after the toolbar moved it went " .. nextY - y)
+        end
+    end
+    CheckFollows("player frame", ResetUnit(1, "CENTER", -326, -180), unit)
+    EM2.UnitPopup.Close()
+    local function HangLane()
+        lane:ClearAllPoints()
+        lane:SetPoint("CENTER", unit, "CENTER", layout.buffGroupOffsetX, layout.buffGroupOffsetY)
+    end
+    profile.perUnit.player = { overrideLayout = true, layout = layout }
+    auras.EditMode.groups.player = { buff = lane }
+    auras.RequestScope, auras.RefreshEditPreview = HangLane, HangLane
+    HangLane()
+    assert(EM2.AuraPopup.Open("player", lane))
+    CheckFollows("buff lane", auraPopup, lane)
+    EM2.AuraPopup.Close()
+    auras.RequestScope, auras.RefreshEditPreview = origRequestScope, origRefreshEditPreview
+    holder = unit
+    PlaceTarget(state.x, state.y)
+    assert(EM2.ExternalPopup.Open("external:steptest:generic"))
+    CheckFollows("another addon's element on the player frame", external, target)
+    EM2.ExternalPopup.Close()
+    holder, state.y = ui, 120
+    PlaceTarget(state.x, state.y)
+    env.EssentialCooldownViewer = false
 end
 
 -- Shift-click group: a drag of any member moves every member by its delta as one
