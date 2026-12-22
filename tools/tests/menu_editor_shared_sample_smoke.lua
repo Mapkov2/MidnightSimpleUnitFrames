@@ -1163,6 +1163,31 @@ do
             test:RunTimers()
             assert(Sample().MSUFSpec.text.nameFormat == beforeFmt and beforeSaved == H.Literal(section),
                 "closing group name format did not restore preview")
+            -- Beside a Full name of the group's own, the hover names the length and the side the click then gives.
+            local general, conf = profile.general, profile.gf_party
+            local before = { general.nameFormat, general.shortenNameMaxChars, general.shortenNameClipSide, profile.shortenNames }
+            general.nameFormat, general.shortenNameMaxChars, general.shortenNameClipSide, profile.shortenNames = "CUT", 12, "LEFT", true
+            conf.fontStyle, conf.nameFormat, conf.nameMaxChars, conf.nameClipSide = { nameFormat = true }, "FULL", 0, "RIGHT"
+            menu.SyncExternalHistoryState()
+            editor:RefreshSelection()
+            test:RunTimers()
+            local function Limit()
+                local text = Sample().MSUFSpec.text
+                return text.nameFormat .. " " .. text.nameShortenMax .. " " .. text.nameShortenSide
+            end
+            fmt = OpenControl(editor, editor.scope, "menu2.opt.fonts.global.name.shortening.format")
+            fmt:Click("LeftButton")
+            cutRow = assert(FindOption(fmt, "CUT"), "group name format CUT option missing")
+            World.FireScript(cutRow, "OnEnter")
+            test:RunTimers()
+            local hovered = Limit()
+            cutRow:Click("LeftButton")
+            menu.Widgets.CloseDropdown(true)
+            test:RunTimers()
+            assert(hovered == "CUT 12 LEFT" and Limit() == hovered,
+                "group name format shows " .. hovered .. " on hover and " .. Limit() .. " after the click")
+            general.nameFormat, general.shortenNameMaxChars, general.shortenNameClipSide, profile.shortenNames = unpack(before, 1, 4)
+            menu.SyncExternalHistoryState()
         else
             TryTexture("Absorb and heal prediction", "menu2.opt.bars.global.absorb.positive.texture",
                 function(frame) return frame.MSUFSpec.prediction.absorbTexture end)

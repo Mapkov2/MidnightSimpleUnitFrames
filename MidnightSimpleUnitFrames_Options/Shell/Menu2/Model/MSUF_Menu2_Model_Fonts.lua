@@ -379,20 +379,22 @@ local function GFNameScopeSet(key, value)
         db[scopeKey]._msufGFNameTruncationOverride = nil
     end
 end
+local NAME_LENGTH_PRESETS = { VERYSHORT = 4, SHORT = 10, MEDIUM = 15,
+    ABBREV_VERYSHORT = 4, ABBREV_SHORT = 10, ABBREV_MEDIUM = 15 }
 local function SharedNameShorteningEnabled()
     return DB().shortenNames == true
 end
 local function SharedNameShorteningSide()
     local g = G()
-    return (g and g.shortenNameClipSide) or "LEFT"
+    return NAME_LENGTH_PRESETS[g.nameFormat] and "RIGHT" or g.shortenNameClipSide or "LEFT"
 end
 local function SharedNameShorteningMax()
     local g = G()
-    return tonumber(g and g.shortenNameMaxChars) or 6
+    return NAME_LENGTH_PRESETS[g.nameFormat] or tonumber(g.shortenNameMaxChars) or 6
 end
 local function SharedNameShorteningNoEllipsis()
     local g = G()
-    return not (g and g.shortenNameShowDots ~= false)
+    return NAME_LENGTH_PRESETS[g.nameFormat] ~= nil or g.shortenNameShowDots == false
 end
 local function GFNameUsesLocalScope(key)
     local scope = CurrentFontScope()
@@ -403,7 +405,9 @@ local function GFNameUsesLocalScope(key)
         local entry = db[keys[i]]
         if entry then
             if key then
-                if owned(entry, key) or owned(entry, "nameFormat") then return true end
+                if owned(entry, key) then return true end
+                -- A format without a limit uses no length, side or dots: nobody picked the ones saved beside it.
+                if owned(entry, "nameFormat") and entry.nameFormat ~= "FULL" and entry.nameFormat ~= "ABBREV" then return true end
             elseif owned(entry, "nameFormat") or owned(entry, "nameShortenEnabled")
                 or owned(entry, "nameMaxChars") or owned(entry, "nameClipSide") or owned(entry, "nameNoEllipsis") then
                 return true
@@ -412,8 +416,6 @@ local function GFNameUsesLocalScope(key)
     end
     return false
 end
-local NAME_LENGTH_PRESETS = { VERYSHORT = 4, SHORT = 10, MEDIUM = 15,
-    ABBREV_VERYSHORT = 4, ABBREV_SHORT = 10, ABBREV_MEDIUM = 15 }
 local function NameFormatSelection(legacyEnabled, mode)
     mode = mode or FontScopeGet("nameFormat", "LEGACY")
     if mode == "FULL" or mode == "CUT" or mode == "ABBREV" or mode == "ABBREV_CUT" then return mode end
