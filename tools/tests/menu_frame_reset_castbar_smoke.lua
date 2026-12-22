@@ -66,4 +66,21 @@ assert(M.ShowPageResetConfirm("uf_player"))
 local listed = asked:match("^(.-)\n\n")
 local _, lines = listed:gsub("\n", "")
 assert(lines == 3 and listed:match("\nand %d+ more$"), "the question hides further changes:\n" .. listed)
+
+-- The Edit Mode reset stores the same fresh place, and 0/0 for a player castbar on the Utility row.
+local em = core.EditModeController
+for _, unit in ipairs({ "player", "target", "focus", "boss", "arena" }) do
+    local fields = core.Castbars.UNIT_CASTBAR[unit]
+    local moved = { [fields.x] = 40, [fields.y] = 200 }
+    for key, value in pairs(moved) do g[key] = value end
+    M.SyncExternalHistoryState()
+    assert(em.CastPopup.ResetPosition(unit))
+    mw:RunTimers()
+    Check(moved, true, "Edit Mode reset, castbar of " .. unit)
+    em.Undo.DoUndo()
+    Check(moved, false, "Undo of the Edit Mode reset, castbar of " .. unit)
+end
+g.castbarPlayerAnchorToUtility = true
+assert(em.CastPopup.ResetPosition("player") and g.castbarPlayerOffsetX == 0 and g.castbarPlayerOffsetY == 0,
+    flavor .. ": the reset moved a castbar off the Utility row")
 print("menu_frame_reset_castbar_smoke " .. flavor .. ": ok")

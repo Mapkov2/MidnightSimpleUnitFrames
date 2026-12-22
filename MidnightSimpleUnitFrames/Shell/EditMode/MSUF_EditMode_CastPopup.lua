@@ -247,7 +247,7 @@ local function ResetCastbar(unit)
     local xKey, yKey = OffsetKeys(unit)
     if not (xKey and yKey) then return false end
     MSUF.Require("MSUF_EM_UndoBeforeChange", CALLER)("castbar", unit)
-    local dx, dy = DefaultOffsets(unit)
+    local dx, dy = MSUF.Defaults.Get("general", xKey) or 0, MSUF.Defaults.Get("general", yKey) or 0
     if unit == "player" and g.castbarPlayerAnchorToUtility == true then dx, dy = 0, 0 end
     g[xKey], g[yKey] = dx, dy
     ReapplyCastbar(unit)
