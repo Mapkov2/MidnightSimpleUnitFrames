@@ -352,7 +352,8 @@ end
 
 local function ApplySize(changed)
     Quick.EnforceSizeRatio(pf, changed, 50, 600, 8, 100)
-    Apply("all")
+    -- Writing the width ends the automatic width mode, so a height change alone must not write it.
+    Apply(changed == "height" and not pf._lockRatio and "height" or "all")
 end
 
 local function ToggleSizeRatio(checked)

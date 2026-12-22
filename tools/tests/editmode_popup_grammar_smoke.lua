@@ -342,6 +342,27 @@ if EM2.CastPopup.Open("player") then
     local castPopup = Named("MSUF_EM2_CastPopup")
     CheckFooter("castbar", castPopup)
     Check(Text(castPopup.unitCastbarBtn) == "Open Player settings", "castbar popup settings caption")
+    -- The height box keeps an automatic width mode; a typed width, or a height with the ratio locked, ends it.
+    local general, fields = db.general, core.Castbars.UNIT_CASTBAR.player
+    local function CommitSize(box, value)
+        box:SetText(tostring(value))
+        box:GetScript("OnEnterPressed")(box)
+        Settle()
+    end
+    for index, source in ipairs({ "unitframe", "essential", "utility" }) do
+        general[fields.match], general[fields.w], general[fields.h] = source, 300, 18
+        CommitSize(castPopup.hBox, 24 + index)
+        Check(general[fields.match] == source and general[fields.w] == 300 and general[fields.h] == 24 + index,
+            ("castbar height with width mode %s stored %s/%s/%s"):format(source, tostring(general[fields.match]),
+                tostring(general[fields.w]), tostring(general[fields.h])))
+    end
+    CommitSize(castPopup.wBox, 311)
+    Check(general[fields.match] == nil and general[fields.w] == 311, "a typed castbar width kept the automatic width mode")
+    general[fields.match] = "unitframe"
+    castPopup._lockRatio, castPopup._sizeRatio = true, 10
+    CommitSize(castPopup.hBox, 20)
+    Check(general[fields.match] == nil and general[fields.w] == 200 and general[fields.h] == 20, "a locked ratio lost its width")
+    castPopup._lockRatio, castPopup._sizeRatio = false, nil
     EM2.Popups.CloseAll()
 end
 
