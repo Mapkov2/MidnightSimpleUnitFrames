@@ -386,7 +386,13 @@ end
 local function ResetUnitframeColors()
     local db = DB()
     local g = G()
-    db.npcColors = nil
+    -- The NPC type colors share this table and have a reset of their own.
+    local npc = db.npcColors
+    if type(npc) == "table" then
+        for _, row in ipairs(COLOR_DATA.NPC_ROWS) do npc[row.key] = nil end
+        npc.tapped = nil
+        if next(npc) == nil then db.npcColors = nil end
+    end
     g.tapDeniedGray = nil
     ClearRGB(g, "petFrameColor")
     g.petFrameUsePlayerClassColor = nil

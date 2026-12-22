@@ -5,7 +5,10 @@ local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw = MenuWorld.Open(root, flavor, { page = "opt_colors", clientScriptBindings = true,
-    beforeCore = function(world) world.env.MAX_TOTEMS = 4 end })
+    beforeCore = function(world)
+        MenuWorld.InstallNativeUnitInputs(world)
+        world.env.MAX_TOTEMS = 4
+    end })
 local M, config = mw.M, mw.core.UF.Config
 mw.env.TotemFrame = false -- The fixture has no native totem frame.
 local checks = 0
@@ -163,6 +166,30 @@ local function Exercise(name, control)
     Click("dark", control)
     Inherits("dark", { player = "CLASS", target = "GRADIENT" })
 end
+-- The unit frame colors and the NPC type colors share one saved table: each card's reset clears its own colors only.
+local function ResetOwnColors(section, path, own, other)
+    M.Widgets.EnsureSectionContent(assert(M.cache.opt_colors.sections[section], section))
+    M.EnsureDB().npcColors = {}
+    for key in (own .. " " .. other):gmatch("%S+") do M.EnsureDB().npcColors[key] = { r = 0.17, g = 0.23, b = 0.49 } end
+    M.ClearHistory()
+    local id = M.ControlMeta("opt_colors", "advanced", path).controlId
+    MenuWorld.FireScript(assert(M.RuntimeControlCatalog.Get(id), "no " .. path .. " button").widget, "OnClick", "LeftButton")
+    Settle()
+    local function Holds(keys, want, what)
+        for key in keys:gmatch("%S+") do
+            Check(((M.EnsureDB().npcColors or {})[key] ~= nil) == want, path .. " " .. what .. " " .. key)
+        end
+    end
+    Holds(own, false, "left")
+    Holds(other, true, "also cleared")
+    Check(M.Undo(), path .. " was not undoable")
+    Settle()
+    Holds(own .. " " .. other, true, "Undo did not restore")
+    M.EnsureDB().npcColors = {}
+end
+local REACTIONS, TYPES = "friendly neutral enemy dead tapped", "npcBoss npcMiniboss npcCaster npcMelee npcRegular"
+ResetOwnColors("colors_unit", "unitframe.reset", REACTIONS, TYPES)
+ResetOwnColors("colors_npc_type", "npc_type.reset", TYPES, REACTIONS)
 Exercise("page", PageModeControl)
 Exercise("editor", EditorModeControl)
 -- A later step on one frame's own mode (recorded under that frame's root, as its Health control does) is taken back alone: the
