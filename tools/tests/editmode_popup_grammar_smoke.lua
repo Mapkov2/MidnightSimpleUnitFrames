@@ -42,6 +42,14 @@ local Selection = EM2.HUDSelection
 local ResetTarget = Selection.ResetTarget or function() end
 local ui = env.UIParent
 ui.width, ui.height, ui.left, ui.bottom = 1366, 768, 0, 0
+-- Where a fresh profile has the unit frames on this screen, before anything moves them.
+core.UF.Config.Refresh()
+local FRESH_PLACE = {}
+for _, key in ipairs({ "player", "target", "focus", "pet", "targettarget", "focustarget", "pettarget", "boss", "arena" }) do
+    if core.Client.SupportsUnit(key) then
+        FRESH_PLACE[#FRESH_PLACE + 1] = { key = key, x = db[key].offsetX, y = db[key].offsetY, height = db[key].screenPositionHeight }
+    end
+end
 
 local function Settle() world.widgets:RunTimers() end
 local function Text(widget)
@@ -489,6 +497,24 @@ if raidPopup and raidPopup:IsShown() then
     Check(ChildByText(raidPopup, "Copy size to…") ~= nil, "raid popup copy caption")
 end
 EM2.Popups.CloseAll()
+
+-- A unit frame goes back to the place a fresh profile has on this screen, from its footer and from the toolbar.
+for _, fresh in ipairs(FRESH_PLACE) do
+    local key, conf = fresh.key, db[fresh.key]
+    for _, way in ipairs({ "footer", "toolbar" }) do
+        SelectFrame(key)
+        if way == "footer" then assert(EM2.Popups.Open(key)) end
+        conf.offsetX, conf.offsetY = 37, 41
+        -- A frame that hung on another frame meanwhile still carries the height of an older screen.
+        if fresh.height then conf.screenPositionHeight = 1000 end
+        Click(way == "footer" and unitPopup._resetPosBtn or resetBtn)
+        EM2.Popups.CloseAll()
+        core.UF.Config.Refresh()
+        Check(math.abs(conf.offsetX - fresh.x) < 0.01 and math.abs(conf.offsetY - fresh.y) < 0.01
+            and conf.screenPositionHeight == fresh.height, ("%s: the %s reset stored %s, %s, a fresh profile has %s, %s"):format(key, way,
+            tostring(conf.offsetX), tostring(conf.offsetY), tostring(fresh.x), tostring(fresh.y)))
+    end
+end
 
 -- The group footer and the toolbar's Reset store the same value: a fresh profile's position.
 for kind, defaultX in pairs({ party = -400, raid = -500 }) do
