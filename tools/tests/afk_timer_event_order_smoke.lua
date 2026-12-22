@@ -89,12 +89,22 @@ Expect(frame, "1m")
 TimerFlags(unit)
 Expect(frame, "1m")
 
+-- A different frame which first observes this known AFK character in combat has no pre-combat attachment.
+local copy = h.env.CreateFrame("Button", nil, h.env.UIParent)
+copy.MSUFUnitKey, copy.MSUFSpec = unit, frame.MSUFSpec
+copy.statusIndicatorText = copy:CreateFontString()
+local runtime = h.core.UFStatusRuntime
 h:EnterCombat(function()
+    runtime.UpdateStatusText(copy, copy.MSUFSpec.status, "PLAYER_TARGET_CHANGED")
+    Expect(copy, nil)
     Expect(frame, nil)
     assert(not ticker and not driver.events.PLAYER_FLAGS_CHANGED, "combat entry must suspend AFK tracking")
 end)
 h:LeaveCombat()
 Expect(frame, "1m")
+Expect(copy, "1m")
+h.core.UFAFKTimer.Detach(copy)
+Expect(otherFrame, nil)
 
 afk[unit] = false
 TimerFlags(unit)

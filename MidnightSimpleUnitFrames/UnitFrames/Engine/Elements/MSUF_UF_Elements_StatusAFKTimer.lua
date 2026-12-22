@@ -133,6 +133,12 @@ end
 
 function AFKTimer.Detach(frame, waitingGUID)
   if not frame then return end
+  -- A blocked read waits for combat exit without inspecting the unit identity.
+  if waitingGUID == false then
+    suspended[frame], waitingGUID = true, nil
+  elseif suspended[frame] then
+    suspended[frame] = nil
+  end
   if waitingForStart[frame] ~= waitingGUID then waitingForStart[frame] = waitingGUID end
   if not attached[frame] then return end
   attached[frame] = nil
@@ -147,7 +153,7 @@ end
 --- in combat, unresolvable identity, or no observed AFK-on edge.
 --- Return the observed GUID separately so a newly recorded start can wake its frame.
 function AFKTimer.ResolveText(unit)
-  if combatActive then return nil end
+  if combatActive then return nil, false end
   local guid = PlainGUID(unit)
   local stamp = guid and afkSince[guid]
   if not stamp then return nil, guid end
