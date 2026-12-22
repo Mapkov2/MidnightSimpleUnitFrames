@@ -732,6 +732,7 @@ end
 -- Priority has its own layout and plain appearance overrides. Its other settings (pins,
 -- membership, placement) have no counterpart on a regular frame.
 local PRIORITY_LAYOUT = { spacing = 40, unitsPerColumn = 5 }
+local POWER_FOLLOWS = { powerBarTexture = "barTexture", powerBarBgTexture = "barBackgroundTexture" }
 local function CopyPrioritySettings(src, dst, scopes, db)
     local gf = GF()
     local priority = CopyConf("priority", db)
@@ -762,7 +763,13 @@ local function CopyPrioritySettings(src, dst, scopes, db)
             local texture = key == "barTexture" or key == "barBackgroundTexture"
             local gated = not texture and key ~= "powerBarTexture" and key ~= "powerBarBgTexture"
             if into then
-                priority[key] = PrioritySourceValue(src, conf, baseKind, base, key, field, unit)
+                local value = PrioritySourceValue(src, conf, baseKind, base, key, field, unit)
+                -- The health rows come first. Empty follows that copied texture, nil follows the base group's power.
+                local health = POWER_FOLLOWS[key]
+                if value == nil and health and conf ~= base and priority[health] ~= nil and (SharedAppearance(key, field) or "") == "" then
+                    value = ""
+                end
+                priority[key] = value
             else
                 local value = priority[key]
                 if index then value = value and value[index] end

@@ -509,6 +509,29 @@ do
 
     do
         local party, raid, priority = db.gf_party, db.gf_raid, GF.GetPriorityConf()
+        local function CheckPowerCopy(shared)
+            raid.barStyle = { barTexture = true, barBackgroundTexture = true }
+            raid.barTexture, raid.barBackgroundTexture = "Solid", "Flat"
+            raid.powerBarTexture, raid.powerBarBgTexture = nil, nil
+            party.powerBarTexture, party.powerBarBgTexture = nil, nil
+            db.bars.powerBarTexture, db.bars.powerBarBgTexture = shared, shared
+            mw.core.ApplyService.NoteWrite()
+            local source = GF.CompileSpecFromConf("raid", raid)
+            local function CheckSpec(profile)
+                local _, _, _, shown = M.FramePicture.Size("priority", profile)
+                Check(shown.power.texture == source.power.texture, "Priority power did not follow the copied Raid bar")
+                Check(shown.power.backgroundTexture == source.power.backgroundTexture, "Priority power background did not follow Raid")
+            end
+            Plan.Begin()
+            local _, planned = Plan.Trial("raid", "priority", Only("bars"))
+            CheckSpec(planned)
+            Copy("raid", "priority", Only("bars"))
+            CheckSpec()
+            if shared ~= "" then Check(priority.powerBarTexture == nil, "Priority pinned an explicit shared texture") end
+            Restore(base)
+        end
+        CheckPowerCopy("")
+        CheckPowerCopy("Flat")
         db.bars.barOutlineThickness = 2
         db.general.barOutlineColorR, db.general.barOutlineColorG, db.general.barOutlineColorB = 0, 0, 0
         db.bars.barOutlineClassColor = nil
