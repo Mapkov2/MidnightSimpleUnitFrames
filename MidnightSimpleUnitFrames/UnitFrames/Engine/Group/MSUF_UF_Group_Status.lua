@@ -19,18 +19,20 @@ local InCombatLockdown = InCombatLockdown
 local next = next
 local type = type
 local issecretvalue = issecretvalue
-local UnitInAnyGroup = UnitInAnyGroup
+local UnitPlayerOrPetInParty = UnitPlayerOrPetInParty
+local UnitPlayerOrPetInRaid = UnitPlayerOrPetInRaid
 
 local function InCombat()
   return InCombatLockdown ~= nil and InCombatLockdown() == true
 end
 
 --- A stranger's nameplate or target token owns no group frame. Group tokens stay out: their index can be stale.
+--- UnitInAnyGroup cannot answer this: it is also true for a stranger in a group of his own.
 local function IsStrangerToken(unit)
   if issecretvalue(unit) == true or unit == "player" or unit == "pet"
     or unit:find("^party") or unit:find("^raid") then return false end
-  local inGroup = UnitInAnyGroup and UnitInAnyGroup(unit)
-  return issecretvalue(inGroup) ~= true and inGroup == false
+  local inParty, inRaid = UnitPlayerOrPetInParty(unit), UnitPlayerOrPetInRaid(unit)
+  return issecretvalue(inParty) ~= true and issecretvalue(inRaid) ~= true and inParty == false and inRaid == false
 end
 
 local STATUS_EVENT_KIND = {

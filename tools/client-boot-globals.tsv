@@ -135,7 +135,6 @@ UnitHealth	*	unit	Blizzard unit-state API; the harness answers it with a stub in
 UnitHealthMax	*	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitHealthMissing	*	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitHealthPercent	*	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
-UnitInAnyGroup	*	unit	Blizzard unit-state API for filtering non-group status events
 UnitInRaid	*	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitInRange	*	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitIsAFK	*	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
@@ -160,8 +159,8 @@ UnitIsVisible	*	unit	Blizzard unit-state API; the harness answers it with a stub
 UnitPartialPower	*	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitPhaseReason	*	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitPlayerControlled	*	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
-UnitPlayerOrPetInParty	Vanilla,Mists,TBC	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
-UnitPlayerOrPetInRaid	Vanilla,Mists,TBC	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
+UnitPlayerOrPetInParty	*	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
+UnitPlayerOrPetInRaid	*	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitPower	*	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitPowerDisplayMod	*	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitPowerMax	*	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
