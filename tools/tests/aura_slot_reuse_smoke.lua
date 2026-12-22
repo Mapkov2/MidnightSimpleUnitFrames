@@ -134,4 +134,20 @@ applyPlayer()
 assert(main:IsShown() and not off:IsShown() and weaponReads() == 1, "removed hand remained active")
 assert(a:IsShown() and b:IsShown(), "retiring the enchant row hid a spell")
 
+local driver
+for _, frame in ipairs(h.widgets.frames) do
+    if frame:IsEventRegistered("WEAPON_ENCHANT_CHANGED") and frame:IsEventRegistered("WEAPON_SLOT_CHANGED") then
+        driver = frame
+    end
+end
+assert(driver and driver:IsEventRegistered("PLAYER_ENTERING_WORLD"))
+row.reminderEnchantMainHand = false
+applyPlayer()
+assert(not main:IsShown() and weaponReads() == 0)
+assert(not next(driver.events), "idle weapon driver kept its events")
+row.reminderEnchantMainHand, row.reminderEnchantOffHand = true, true
+applyPlayer()
+assert(driver:IsEventRegistered("WEAPON_ENCHANT_CHANGED") and driver:IsEventRegistered("WEAPON_SLOT_CHANGED"))
+assert(driver:IsEventRegistered("PLAYER_ENTERING_WORLD") and weaponReads() == 2, "weapon tracking did not restart")
+
 print("aura_slot_reuse_smoke: PASS " .. client)
