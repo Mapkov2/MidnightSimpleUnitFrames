@@ -1592,6 +1592,35 @@ do
     env.GetCurrentKeyBoardFocus = function() return nil end
     hud:GetScript("OnKeyDown")(hud, "ESCAPE")
     Check(EM2.Movers.GroupCount() == 0 and EM2.State.IsActive(), "group: Escape did not drop the group alone")
+    -- The list of overlapping frames takes an Escape of its own.
+    do
+        shift = false
+        local closed, consumed
+        env.IsModifierKeyDown = function() return false end
+        env.MenuUtil = { CreateContextMenu = function()
+            return { SetClosedCallback = function(_, callback) closed = callback end }
+        end }
+        env.Menu = { GetManager = function()
+            return { CloseMenu = function() local callback = closed closed = nil callback() end }
+        end }
+        hud.SetPropagateKeyboardInput = function(_, passes) consumed = not passes end
+        playerConf.offsetX, playerConf.offsetY = targetConf.offsetX, targetConf.offsetY
+        core.UF.Config.RefreshUnit("player")
+        core.UF.Factory.ForceReanchor("player")
+        EM2.Movers.SyncKey("player")
+        for _, key in ipairs({ "player", "target" }) do
+            Mover(key).IsMouseEnabled = function() return true end
+            Mover(key).GetEffectiveAlpha = function() return 1 end
+        end
+        local m = Mover("target")
+        cursorX, cursorY = Physical(m)
+        m:GetScript("OnClick")(m, "LeftButton")
+        Check(closed, "overlap: a click on two frames opened no list")
+        hud:GetScript("OnKeyDown")(hud, "ESCAPE")
+        Check(EM2.State.IsActive() and not closed and consumed, "overlap: Escape did not close the list alone")
+        if closed then EM2.OverlapPicker.Close() end
+        env.MenuUtil, env.Menu = nil, nil
+    end
     hud:GetScript("OnKeyDown")(hud, "ESCAPE")
     env.GetCurrentKeyBoardFocus = prevFocus
     Check(not EM2.State.IsActive(), "group: second Escape did not leave Edit Mode")

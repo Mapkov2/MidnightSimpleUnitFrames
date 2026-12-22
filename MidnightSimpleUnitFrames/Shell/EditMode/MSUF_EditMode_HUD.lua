@@ -814,7 +814,9 @@ local function EnsureHUD()
             if key == "ESCAPE" then
                 if not HasHigherOrModalOverlayOpen() then
                     local picker = DockUI.framePicker
-                    if picker and picker.IsShown and picker:IsShown() then
+                    if EM2.OverlapPicker.IsOpen() then
+                        EM2.OverlapPicker.Close()
+                    elseif picker and picker.IsShown and picker:IsShown() then
                         HUD.CloseFramePicker()
                     elseif not EM2.Movers.ClearGroup() and EM2.State then
                         EM2.State.Exit("hud_escape")

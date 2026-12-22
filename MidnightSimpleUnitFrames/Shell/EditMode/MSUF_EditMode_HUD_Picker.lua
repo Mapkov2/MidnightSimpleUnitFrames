@@ -391,6 +391,8 @@ local function ShowOverlapOutline(region)
     outline:Show()
 end
 
+function Overlap.IsOpen() return activeMenu ~= nil end
+
 function Overlap.Close()
     if activeMenu then Menu.GetManager():CloseMenu(activeMenu) end
 end
