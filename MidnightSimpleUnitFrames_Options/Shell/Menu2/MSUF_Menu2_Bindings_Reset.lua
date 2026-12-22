@@ -169,9 +169,9 @@ local GROUP_COLOR_KEYS = KSW [[
     healthGradientLowR healthGradientLowG healthGradientLowB
     healthGradientMidR healthGradientMidG healthGradientMidB
     healthGradientHighR healthGradientHighG healthGradientHighB barBgFillMode barBgColorMode barBgColorOverride
-    gfUnifiedR gfUnifiedG gfUnifiedB barTextureOverride barTexture barBackgroundTexture barBgTexture bgR bgG bgB hpBarAlpha hpBgAlpha
+    gfUnifiedR gfUnifiedG gfUnifiedB bgR bgG bgB
     tempMaxHealthColorR tempMaxHealthColorG tempMaxHealthColorB
-    alphaExcludeTextPortrait alphaExcludePredictionBars deadBgEnabled deadBgOffline deadBgR deadBgG deadBgB deadBgA
+    deadBgEnabled deadBgOffline deadBgR deadBgG deadBgB deadBgA
     debuffStripeAlpha debuffStripeColorR debuffStripeColorG debuffStripeColorB targetR targetG targetB
     hlFocusColorR hlFocusColorG hlFocusColorB groupBorderR groupBorderG groupBorderB groupBorderA
     ciAggroColorR ciAggroColorG ciAggroColorB healerManaTextR healerManaTextG healerManaTextB

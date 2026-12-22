@@ -89,6 +89,29 @@ assert(M.ResetPageToDefaults('opt_colors'));Settle()
 assert(General().focusCastbarOverrideEnabled~=true and General().focusCastbarOverrideColor==nil,'Colors page reset missed focus fields')
 assert(M.Undo());Settle()
 assert(General().focusCastbarOverrideEnabled==true and General().focusCastbarOverrideColor[1]==.17,'page reset Undo lost focus state')
+-- The Colors page reset takes colors only: bar textures and opacity of the group frames belong to their own pages.
+local GROUPS={'gf_party','gf_raid','gf_mythicraid'}
+local LOOK={barTextureOverride=true,barTexture='Blizzard',barBackgroundTexture='Blizzard',barBgTexture='Blizzard',hpBarAlpha=.35,hpBgAlpha=.25,
+    alphaExcludeTextPortrait=true,alphaExcludePredictionBars=true}
+local function Group(key) return M.EnsureDB()[key] end
+for _,key in ipairs(GROUPS) do
+    for field,value in pairs(LOOK) do
+        assert(factory[key][field]~=value,'the factory look is the test look: '..field)
+        Group(key)[field]=value
+    end
+    Group(key).healthGradientLowR=.44
+end
+local GF=mw.core.GF
+GF.InvalidateConfCache()
+local texture=GF.ResolveBarTexture('party',Group('gf_party'))
+assert(M.ResetPageToDefaults('opt_colors'));Settle()
+for _,key in ipairs(GROUPS) do
+    for field,value in pairs(LOOK) do
+        assert(Group(key)[field]==value,'Colors page reset took '..key..'.'..field..': '..tostring(Group(key)[field]))
+    end
+    assert(Group(key).healthGradientLowR==factory[key].healthGradientLowR,'Colors page reset missed a color of '..key)
+end
+assert(GF.ResolveBarTexture('party',Group('gf_party'))==texture,'Colors page reset changed the party bar texture')
 for _,message in ipairs(mw.world.reported) do
     assert(message=='MSUF Auras3: Blizzard_AuraContainer is not loaded: MISSING',message)
     print('Fixture limitation: native Blizzard_AuraContainer is not installed in MenuWorld')
