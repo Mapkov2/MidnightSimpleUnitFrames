@@ -148,6 +148,8 @@ local lastResize = {}
 --- stands elsewhere and carried it along.
 local function CheckLastResize(frame, savedX, savedY)
     local last, _, anchor = lastResize, frame:GetPoint(1)
+    -- The Body of an aura lane sits on its own group, which grows and moves with every step.
+    if anchor and anchor.Body == frame then _, anchor = anchor:GetPoint(1) end
     local left, right, top, bottom = EditFrameRectToUI(anchor)
     if last.frame ~= frame or last.offsetX ~= savedX or last.offsetY ~= savedY
         or last.left ~= left or last.right ~= right or last.top ~= top or last.bottom ~= bottom then
