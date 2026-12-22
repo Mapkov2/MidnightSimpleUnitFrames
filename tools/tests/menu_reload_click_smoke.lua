@@ -21,6 +21,7 @@ for _, open in ipairs({
     M.GlobalBarsParts.ShowDispelBorderReloadRequiredPopup,
     mw.world.core.Require("MSUF_ShowGroupFrameReloadRequiredPopup", "reload click smoke"),
     function() mw.world.core.Require("MSUF_ShowReloadRecommendedPopup", "reload click smoke")("Test change") end,
+    M.ShowLocaleReloadRequired,
 }) do
     open()
     local accept, later = dialog._msufPromptButtons[1], dialog._msufPromptButtons[2]

@@ -127,12 +127,8 @@ function M.ResolveLocaleSelection(selection)
     return "enUS"
 end
 function M.ShowLocaleReloadRequired()
-    M.ShowPrompt("MSUF2_LOCALE_RELOAD_REQUIRED", {
-        text = M.Tr("Menu language was changed. MSUF loads only one language per session, so a UI reload is required to apply it.\n\nReload now?"),
-        accept = RELOADUI or RELOAD or M.Tr("Reload"),
-        cancel = CANCEL or M.Tr("Not now"),
-        onAccept = function() ReloadUI() end,
-    })
+    M.ShowReloadPrompt("MSUF2_LOCALE_RELOAD_REQUIRED",
+        M.Tr("Menu language was changed. MSUF loads only one language per session, so a UI reload is required to apply it.\n\nReload now?"))
     return true
 end
 function M.ApplyLocaleSelection(selection)
