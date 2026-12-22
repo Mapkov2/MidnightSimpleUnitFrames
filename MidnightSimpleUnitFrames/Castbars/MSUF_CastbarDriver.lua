@@ -1220,7 +1220,7 @@ local function OnCastInterrupted(frame, event, eventUnit, interruptedBy, castBar
     ClearStopExpectation(frame)
     frame.MSUF_kickInterruptibleConfirmed = nil
     frame:SetInterrupted(interruptedBy)
-    PublishState(frame, nil, event)
+    PublishState(frame, nil, "UNIT_SPELLCAST_INTERRUPTED")
 end
 
 local CAST_EVENT_HANDLERS = {

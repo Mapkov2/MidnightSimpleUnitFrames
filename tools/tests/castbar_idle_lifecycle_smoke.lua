@@ -118,6 +118,45 @@ local function Run(flavor)
         end
     end
     assert(#world.errors == 0, table.concat(world.errors, "\n"))
+
+    -- The focus kick icon must play interrupt feedback once when an empowered cast is kicked
+    -- via UNIT_SPELLCAST_EMPOWER_STOP (complete=false, or secret complete with interrupter).
+    if flavor == "Mainline" then
+        local focus = assert(cb.Frames.Get("focus"))
+        local focusKick = cb.FocusKick
+        local feedbackCalls = 0
+        local origFeedback = focusKick.FocusKick_PlayInterruptFeedback
+        focusKick.FocusKick_PlayInterruptFeedback = function(...)
+            feedbackCalls = feedbackCalls + 1
+            return origFeedback(...)
+        end
+        local function EmpowerStop(castBarID, complete, interruptedBy)
+            world.channeling.focus = nil
+            world:Fire(focus, "UNIT_SPELLCAST_EMPOWER_STOP", "focus", "cast-" .. castBarID, 357208, complete, interruptedBy, castBarID)
+        end
+        -- Interrupted empower via EMPOWER_STOP alone: 1 feedback call.
+        world:StartChannel("focus", "Fire Breath", 2.0, 701, { empowered = true, spellID = 357208 })
+        world:Fire(focus, "UNIT_SPELLCAST_EMPOWER_START", "focus", "cast-701", 357208, 701)
+        EmpowerStop(701, false, "Player-1-0001")
+        assert(feedbackCalls == 1, "EMPOWER_STOP (complete=false) gave " .. feedbackCalls .. " focus kick feedback calls (expected 1)")
+        -- A trailing UNIT_SPELLCAST_INTERRUPTED for the same cast must not double-trigger.
+        world:Fire(focus, "UNIT_SPELLCAST_INTERRUPTED", "focus", "cast-701", 357208, "Player-1-0001", 701)
+        assert(feedbackCalls == 1, "trailing INTERRUPTED double-triggered focus kick feedback (" .. feedbackCalls .. ")")
+        -- Completed empower must NOT trigger interrupt feedback.
+        feedbackCalls = 0
+        world:StartChannel("focus", "Fire Breath", 2.0, 702, { empowered = true, spellID = 357208 })
+        world:Fire(focus, "UNIT_SPELLCAST_EMPOWER_START", "focus", "cast-702", 357208, 702)
+        EmpowerStop(702, true, nil)
+        assert(feedbackCalls == 0, "completed empower triggered focus kick feedback (" .. feedbackCalls .. ")")
+        -- Secret completion with interrupter must trigger feedback once.
+        feedbackCalls = 0
+        world:StartChannel("focus", "Fire Breath", 2.0, 703, { empowered = true, spellID = 357208 })
+        world:Fire(focus, "UNIT_SPELLCAST_EMPOWER_START", "focus", "cast-703", 357208, 703)
+        EmpowerStop(703, world.Secrets.New("boolean"), "Player-1-0001")
+        assert(feedbackCalls == 1, "secret EMPOWER_STOP with interrupter gave " .. feedbackCalls .. " feedback calls (expected 1)")
+        focusKick.FocusKick_PlayInterruptFeedback = origFeedback
+    end
+
     print("PASS castbar idle lifecycle: " .. flavor)
 end
 
