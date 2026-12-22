@@ -180,14 +180,6 @@ local function PositionSpec(key)
     return cfg and cfg.positionPopup
 end
 
-local function SetPositionBox(box, value, committed)
-    if not committed then return Quick.SetBoxText(box, value) end
-    -- Committed steps and history restores repaint while keyboard focus stays.
-    local text = tostring(value or 0)
-    box:SetText(text)
-    box._msufShownText = text
-end
-
 function PositionPopup.Sync(forceAxis, opening)
     local f = positionFrame
     if not (f and (opening or f:IsShown())) then return end
@@ -195,8 +187,9 @@ function PositionPopup.Sync(forceAxis, opening)
     local db = spec and DB()
     db = db and db[spec.dbKey]
     if not db then return end
-    SetPositionBox(f.xBox, db[spec.xKey], forceAxis == true or forceAxis == "x")
-    SetPositionBox(f.yBox, db[spec.yKey], forceAxis == true or forceAxis == "y")
+    -- Committed steps and history restores repaint while keyboard focus stays.
+    Quick.SetBoxText(f.xBox, db[spec.xKey], forceAxis == true or forceAxis == "x")
+    Quick.SetBoxText(f.yBox, db[spec.yKey], forceAxis == true or forceAxis == "y")
     --- Priority frames attached to another group take X/Y only with Placement "Free position".
     local attached = spec.dbKey == "gf_priority" and db.anchorMode ~= "FREE"
     f.positionRow:SetAlpha(attached and 0.4 or 1)
