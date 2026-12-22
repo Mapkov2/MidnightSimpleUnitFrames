@@ -466,6 +466,29 @@ for _, key in ipairs({ loss, gain, edge }) do Check(Dropdown(key), "the Group He
 for _, old in ipairs({ "emberFill", "healFlash", "chunkedFill" }) do
     Check(not Rows.Find(ui, "gf_party." .. old), "the old fill toggle " .. old .. " is still in the Group editor")
 end
+-- A group profile with only the old switches shows the style its frames play; a picked style still wins over them.
+do
+    local group = GF.GetConf("party")
+    local FIELDS = { "smoothFill", "chunkedFill", "emberFill", "healFlash", loss, gain }
+    local before = {}
+    for _, field in ipairs(FIELDS) do before[field] = group[field] end
+    for _, case in ipairs({
+        { "smooth", "none", { smoothFill = true } },
+        { "chunked", "glow", { smoothFill = true, chunkedFill = true, healFlash = true } },
+        { "ember", "none", { chunkedFill = true, emberFill = true } },
+        { "instant", "none", { smoothFill = true, healFlash = true, [loss] = "instant", [gain] = "none" } },
+        { "instant", "none", {} },
+    }) do
+        for _, field in ipairs(FIELDS) do group[field] = case[3][field] end
+        local core = Common.ResolveHealthChange(group, {})
+        for i, key in ipairs({ loss, gain }) do
+            local shown = Dropdown(key)._msuf2CommandAction.get()
+            Check(shown == case[i] and shown == core[(i == 1 and "loss" or "gain") .. "Style"],
+                ("the Group %s list shows %s while the frame plays %s"):format(key, tostring(shown), case[i]))
+        end
+    end
+    for _, field in ipairs(FIELDS) do group[field] = before[field] end
+end
 CheckDirections("reverseFill")
 Pick(loss, "ember")
 Check(GF.GetConf("party").healthLossStyle == "ember", "a group pick did not reach the group config")

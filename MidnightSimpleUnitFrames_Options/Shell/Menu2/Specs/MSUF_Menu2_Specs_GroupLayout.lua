@@ -244,7 +244,9 @@ local function Row(env, e)
         decl.spec = function(ctx)
             row.meta = GP().ControlMeta(ctx, "field." .. e[2])
             e.meta(row.meta, decl)
-            return Schema.GroupSpec(ctx, row, decl.kind)
+            local spec = Schema.GroupSpec(ctx, row, decl.kind)
+            if e.read then spec.get = function() return e.read(GP().Conf(env.unit:sub(4))) end end
+            return spec
         end
     elseif e[2] == "textDelimiter" or e[2] == "powerTextDelimiter" then
         decl.spec = function(ctx)
@@ -494,6 +496,8 @@ local HEALTH_CHANGE = {
 local function HealthChange(info)
     local Shared, kind = M.UnitSectionsShared, info[1]
     return { "dropdown", Shared.HealthChangeKey(kind), info[3], info[2], domain = "visual", tip = info[4], tipOpts = Specs.TipOpts.right,
+        -- An older profile stores only the fill switches this list replaced; the frame still plays them.
+        read = function(conf) return Shared.HealthChangeStyle(conf, kind) end,
         values = function(group) return Shared.HealthChangeChoices(kind, function() return GP().Conf(group) end, "reverseFill") end,
         meta = function(meta) meta.keywords = info[5] end }
 end
