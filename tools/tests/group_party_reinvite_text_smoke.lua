@@ -9,6 +9,7 @@ local function CheckGroup(location, joinInCombat, equalShieldAtBind)
   local ready, leaderLocation = true, location
   local h = Harness.New(root, flavor, { compiledChunks = compiledChunks, beforeBoot = function(world)
     local env = world.env
+    env.MAX_BOSS_FRAMES = 5
     env.IsInInstance = function() return location ~= "none", location end
     env.GetInstanceInfo = function() return "Area", location, location == "none" and 0 or 1 end
     -- IsInInstance describes the local character. The inviting party leader
@@ -254,6 +255,29 @@ local function CheckGroup(location, joinInCombat, equalShieldAtBind)
     h:RunDeferred()
     assert(h.env.UnitIsVisible("party1"), "expected the leader in the same dungeon after zoning")
     CheckTexts(h.GF.FrameForUnit("party1"), "enter the inviting leader's dungeon out of combat")
+    -- Edit Mode Motion paints samples over the live member. Values that change meanwhile
+    -- must be in the texts again, whether its button or leaving Edit Mode stops it.
+    local public, live = h.core.PublicGlobals, h.GF.FrameForUnit("party1")
+    local State = public.MSUF_EM2.State
+    local refresh, refreshes = public.MSUF_GF_RefreshVisuals, 0
+    public.MSUF_GF_RefreshVisuals = function(kind, mask)
+      if kind == nil and mask == h.GF.DIRTY_VISUAL then refreshes = refreshes + 1 end
+      return refresh(kind, mask)
+    end
+    assert(State.Enter("gf_party"))
+    h:RunDeferred()
+    for step, stop in ipairs({ function() public.MSUF_TogglePreviewAnimation("edit_mode") end, function() State.Exit("save") end }) do
+      assert(public.MSUF_TogglePreviewAnimation("edit_mode"), "Motion did not start")
+      assert(live._msufPreviewAnimUnitRestore, "Motion did not animate the live member")
+      hp, mana = 700 + step, 300 + step
+      h:Event("UNIT_HEALTH", "party1")
+      h:Event("UNIT_POWER_UPDATE", "party1", "MANA")
+      refreshes = 0
+      stop()
+      h:RunDeferred()
+      CheckTexts(live, "Motion stop " .. step)
+      assert(refreshes == 1 and h.core.PreviewAnimation.source == nil, "Motion stop " .. step .. " refreshed live groups " .. refreshes .. " times")
+    end
   end
 end
 

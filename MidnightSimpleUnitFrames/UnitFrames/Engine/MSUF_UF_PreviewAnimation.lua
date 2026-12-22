@@ -1266,8 +1266,8 @@ function PA.SetEnabled(enabled, source)
     StopDriver(false)
   end
   PA.enabled = enabled
-  PA.source = enabled and source or nil
   if enabled then
+    PA.source = source
     PA.elapsed = 0
     if source == "edit_mode" then
       PrepareEditModePreviewForAnimation()
