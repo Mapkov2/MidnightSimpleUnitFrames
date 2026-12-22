@@ -179,4 +179,27 @@ Control("draft.create.copy.name"):SetText("  ")
 Control("profile.create"):Click()
 assert(creates == 0 and said[1] == "Enter a name for the new profile first.", "an empty profile name failed without a word")
 core.PublicGlobals.MSUF_CreateProfile, M.ShowStatusFeedback = createProfile, feedback
+
+-- A one-visit shortcut opens a collapsed section without erasing the player's saved collapse.
+assert(manageEntry.header, "Profile Management has no collapsible header")
+manageEntry.header:Click()
+Drain()
+assert(not manageEntry.open and M.accordionState["profiles:profiles_management"] == false,
+    "clicking the Profile Management header did not save collapsed")
+switchButton:Click()
+Drain()
+assert(manageEntry.open and manageEntry._msuf2AutoOpened == true, "Switch profile did not temporarily open Profile Management")
+assert(mw:Select("home") ~= false)
+Drain()
+assert(mw:Select("profiles") ~= false)
+Drain()
+assert(M.accordionState["profiles:profiles_management"] == false,
+    "Switch profile shortcut erased the saved Profile Management collapse")
+assert(not manageEntry.open, "Profile Management stayed open after leaving the shortcut visit")
+M.InvalidatePage("profiles")
+assert(mw:Select("profiles") ~= false)
+Drain()
+local rebuilt = assert(M.cache.profiles.sections.profiles_management._msuf2CollapsibleEntry)
+assert(not rebuilt.open, "rebuilding Profiles reopened the collapsed Profile Management section")
+
 print(flavor .. ": beta profile shortcut, full editor, Retail source and selected-frame export passed")

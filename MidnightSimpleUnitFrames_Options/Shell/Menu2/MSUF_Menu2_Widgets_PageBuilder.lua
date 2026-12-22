@@ -76,7 +76,6 @@ local function CloseAutoFocusedSections(pageKey)
             collapsible._msuf2Closing = nil
             collapsible._msuf2MotionActive = nil
             collapsible.open = false
-            if M.accordionState and collapsible.stateKey then M.accordionState[collapsible.stateKey] = nil end
             if collapsible.body then
                 if collapsible.body.SetAlpha then collapsible.body:SetAlpha(1) end
                 if collapsible.body.Hide then collapsible.body:Hide() end
