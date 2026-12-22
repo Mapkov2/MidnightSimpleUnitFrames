@@ -140,9 +140,11 @@ local gapLeft, gapRight, gapBottom, gapTop, gapCount = {}, {}, {}, {}, 0
 local dragLeft, dragRight, dragBottom, dragTop
 local gapDX, gapDY
 local gapAcross, gapDown
+local riderKeys = {}
 
 local function HideGaps()
     gapCount, gapDX, gapDY = 0, nil, nil
+    for key in pairs(riderKeys) do riderKeys[key] = nil end
     if gapAcross then
         gapAcross:Hide()
         gapDown:Hide()
@@ -239,10 +241,14 @@ function Snap.BeginGaps(d)
     for key, mover in pairs(EM2.Movers.All()) do
         local cfg = mover:IsShown() and EM2.Registry.Get(key)
         local frame = cfg and cfg.getFrame and cfg.getFrame()
-        if frame and not MovesWith(d, key, frame) then
-            AddGapRect(GapRegion(cfg, mover, frame))
-            for _, region in ipairs(mover._msufSupplementalRegions or {}) do
-                if region:IsShown() then AddGapRect(region) end
+        if frame then
+            if MovesWith(d, key, frame) then
+                riderKeys[key] = true
+            else
+                AddGapRect(GapRegion(cfg, mover, frame))
+                for _, region in ipairs(mover._msufSupplementalRegions or {}) do
+                    if region:IsShown() then AddGapRect(region) end
+                end
             end
         end
     end
@@ -377,7 +383,7 @@ function Snap.Apply(cx, cy, hw, hh, dragKey, moving)
 
     --- Check all other movers
     for key, mover in pairs(movers) do
-        if key ~= dragKey and not (moving and moving[key]) and mover:IsShown() then
+        if key ~= dragKey and not (moving and moving[key]) and not riderKeys[key] and mover:IsShown() then
             local tL, tCX, tR, tB, tCY, tT = GetFrameEdgesUI(mover)
 
             --- 3?3 X edge pairs

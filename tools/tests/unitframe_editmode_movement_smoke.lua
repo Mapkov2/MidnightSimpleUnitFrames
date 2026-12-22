@@ -1582,6 +1582,40 @@ do
     Press(riderKey)
     Check(EM2.Movers.GroupCount() == 0 and Selected(riderKey), "group: a click beside the menu kept the group")
     EM2.HUD.SetMenuVisible(false)
+    -- Snap ignores riders that move with the dragged frame instead of holding it on their old place.
+    do
+        local prevSnap = db.general.editModeSnapEnabled
+        local oldPX, oldPY = playerConf.offsetX, playerConf.offsetY
+        local oldTX, oldTY = targetConf.offsetX, targetConf.offsetY
+        playerConf.offsetX, playerConf.offsetY = 340, -180
+        targetConf.offsetX, targetConf.offsetY = -100, -80
+        core.UF.Config.RefreshUnit("player")
+        core.UF.Config.RefreshUnit("target")
+        core.UF.Factory.ForceReanchor("player")
+        core.UF.Factory.ForceReanchor("target")
+        EM2.Movers.SyncAll()
+        db.general.editModeSnapEnabled = true
+        shift = false
+        Press("player", 6, 0)
+        Check(playerConf.offsetX == 346, "snap rider: attached rider held player at " .. tostring(playerConf.offsetX))
+        -- An independent mover still snaps to the former rider after the drag ends.
+        Mover("player"):Hide()
+        targetConf.offsetX, targetConf.offsetY = 346, -80
+        core.UF.Config.RefreshUnit("target")
+        core.UF.Factory.ForceReanchor("target")
+        EM2.Movers.SyncKey("target")
+        Press("target", 6, 0)
+        Check(targetConf.offsetX == 346, "snap rider: former rider stayed excluded after drag end: " .. tostring(targetConf.offsetX))
+        Mover("player"):Show()
+        db.general.editModeSnapEnabled = prevSnap
+        playerConf.offsetX, playerConf.offsetY = oldPX, oldPY
+        targetConf.offsetX, targetConf.offsetY = oldTX, oldTY
+        core.UF.Config.RefreshUnit("player")
+        core.UF.Config.RefreshUnit("target")
+        core.UF.Factory.ForceReanchor("player")
+        core.UF.Factory.ForceReanchor("target")
+        EM2.Movers.SyncAll()
+    end
     Press("player")
     shift = true
     -- Escape drops the group first and leaves Edit Mode only on the next press.
