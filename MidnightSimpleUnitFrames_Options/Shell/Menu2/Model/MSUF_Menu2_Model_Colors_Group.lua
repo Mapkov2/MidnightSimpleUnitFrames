@@ -145,13 +145,25 @@ local function GroupBackgroundMode()
     end
     return mode or "GLOBAL"
 end
-local function GroupBackgroundRGB(scope)
+-- unowned: what a group without a background color of its own shows, the All frames tint or the shipped grey.
+local function GroupBackgroundRGB(scope, unowned)
     local conf = DB()[scope or M.editorGroupColorScope or "gf_party"] or {}
-    if conf.barBgColorOverride ~= true and (conf.barBgColorMode or M.ColorsBackgroundMode.GetColor()) == "custom" then
+    if (unowned or conf.barBgColorOverride ~= true) and (conf.barBgColorMode or M.ColorsBackgroundMode.GetColor()) == "custom" then
         local r, g, b = CP.Req.MSUF_GetBarBackgroundTintRGBA()
         return r, g, b
     end
+    if unowned then return .10, .10, .10 end
     return tonumber(conf.bgR) or .10, tonumber(conf.bgG) or .10, tonumber(conf.bgB) or .10
+end
+-- Drops each group's own background color. A mode picked in the dropdown (class, health) stays.
+local function ResetGroupBackground()
+    for _, key in ipairs(ColorRoots()) do
+        local conf = GroupDBConf(key)
+        local mode = conf.barBgColorMode
+        SetGroupBackground(mode ~= "custom" and mode or nil, nil, nil, nil, key)
+        conf.bgR, conf.bgG, conf.bgB = .10, .10, .10
+    end
+    RequestGroupColorApply("MSUF2_GROUP_COLORS", "visual")
 end
 CP.GroupBackgroundRGB, CP.SetGroupBackground, CP.GroupBackgroundMode = GroupBackgroundRGB, SetGroupBackground, GroupBackgroundMode
 local function GroupRGB(prefix, dr, dg, db)
@@ -340,7 +352,10 @@ local function GroupColorRows(ctx, cardW, refreshState)
                 min(360, cardW - 32) }, position = { 12, -64 }, path = "group_frame.background.color_mode",
                 get = GroupBackgroundMode, companionWrites = Schema.GroupKeys("barBgColorOverride").keys,
                 set = Background },
-            { "color", "bg", { 0.10, 0.10, 0.10 }, { "Background Color" }, position = { 12, -118 },
+            { "color", "bg", { 0.10, 0.10, 0.10, current = function() return GroupBackgroundRGB(nil, true) end, reset = function()
+                ResetGroupBackground()
+                M.RequestRefresh(ctx, "group-colors-mode")
+            end }, { "Background Color" }, position = { 12, -118 },
                 companionWrites = Schema.Fields(GROUP_COLOR_DB_KEYS, { "barBgColorMode", "barBgColorOverride" }).recordPaths,
                 set = function(r, g, b) Background("custom", r, g, b) end },
             { "dropdown", "healthColorMode", "CLASS", { "Health color fallback", GROUP_HEALTH_MODES, min(360, cardW - 32) },

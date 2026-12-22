@@ -2034,4 +2034,55 @@ end
 for _, message in ipairs(mw.world.reported) do
     Check(message == "MSUF Auras3: Blizzard_AuraContainer is not loaded: MISSING", "reported: " .. message)
 end
+-- Boss and Arena castbars hang from their frame's bottom edge, the others stand on its top edge. The copy keeps the
+-- castbar's place at the frame, read here from the real bars' anchors and heights.
+local hung = M.SupportsFrameScope("boss") and "boss" or M.SupportsFrameScope("arena") and "arena"
+if hung then
+    local C, UF, g, fields = mw.core.Castbars, mw.core.UF, db.general, M.UnitPage.CASTBAR_FIELDS
+    Check(UF.Factory.SpawnAll(), "the unit frames did not spawn")
+    -- The client's CreateFrame publishes a named frame; the world does not.
+    mw.env["MSUF_" .. hung .. "1"] = UF.GetFrame(hung .. "1")
+    for _, unit in ipairs({ "target", hung }) do C.Backend.Set(unit, "MSUF", g) end
+    C.Driver.CastbarDriver_ApplyBackendState("target")
+    C.Pools.kinds[hung].Ensure()
+    mw:RunTimers()
+    -- From the frame's bottom edge down to the castbar's top edge; negative over or above the frame.
+    local function Gap(unit)
+        C.Config.Invalidate()
+        M.RequestUnitDomains(unit, "TEST", { applyUnit = true, castbar = true })
+        mw:RunTimers()
+        local bar = unit == hung and C.Pools.kinds[hung].Bar(1) or C.Frames.Get("target")
+        local owner = UF.GetFrame(unit == hung and hung .. "1" or "target")
+        local point, _, edge, _, y = bar:GetPoint(1)
+        Check(point .. edge == (unit == hung and "TOPLEFTBOTTOMLEFT" or "BOTTOMLEFTTOPLEFT"), unit .. "'s castbar left its frame")
+        return -y - (unit == hung and 0 or owner:GetHeight() + bar:GetHeight())
+    end
+    local placed = Snapshot()
+    for _, case in ipairs({ { "target", hung, -60 }, { hung, "target", 0 }, { "target", hung, 8 }, { hung, "target", 50 } }) do
+        local src, dst, y = unpack(case)
+        g[fields[src].offsetY] = y
+        local gap = Gap(src)
+        for _, castbar in ipairs({ true, false }) do
+            local manual = Only("size")
+            manual.castbar = castbar
+            local before = Snapshot()
+            Plan.Begin()
+            Check(Plan.Run({ { src, dst } }, manual, "Copy") == 1, src .. " to " .. dst .. ": the copy refused")
+            local copied = Gap(dst)
+            Check(math.abs(copied - gap) <= 2, string.format("%s's castbar starts %d px below its frame, its copy on %s %d px below",
+                src, gap, dst, copied))
+            Plan.Begin()
+            Check(Plan.Try(src, dst, manual) == 0, src .. " to " .. dst .. ": a second copy still finds changes")
+            Restore(before)
+        end
+        Restore(placed)
+    end
+    if fields.boss and fields.arena then
+        g[fields.boss.offsetY], g[fields.arena.offsetY] = -7, 3
+        Plan.Begin()
+        Plan.Run({ { "boss", "arena" } }, Only("size"), "Copy")
+        Check(g[fields.arena.offsetY] == -7, "Boss to Arena changed the castbar's offset to " .. g[fields.arena.offsetY])
+        Restore(placed)
+    end
+end
 print(string.format("menu_copy_window_smoke %s passed (%d checks)", flavor, checks))

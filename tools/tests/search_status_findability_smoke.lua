@@ -351,6 +351,23 @@ if locale == "enUS" then
     Jumps(700)
     FirstJumps()
 end
+-- All frames lists the shared Midnight Style switch once, under a frame page this client has.
+do
+    local key, query, row = "general.statusIconsUseMidnightStyle", "status indicator style"
+    assert(M.SelectPage("home"))
+    Ready()
+    for _, candidate in ipairs(api.SearchPages(query)) do
+        if index.TargetField(candidate, "settingKey") == key then row = candidate break end
+    end
+    Check(row ~= nil, "the status indicator style switch is not among the results")
+    if row then
+        local opened, _, matched = api.OpenSearchTarget(row.key, query, row.label, nil, row.route, row.exactTarget)
+        Ready()
+        local editor = M.activeKey == "frame_defaults" and M.cache.frame_defaults.editorUI
+        Check(opened and matched and editor and editor.scope == "all frames" and editor.inspectedSetting
+            and editor.inspectedSetting.savedKey == key, "the status indicator style result did not open All frames")
+    end
+end
 Check(not illegalSizeHook, "the preview size command was skinned as a native slider")
 for _, failure in ipairs(failures) do print("FAIL: " .. failure) end
 assert(#failures == 0, #failures .. " search regressions")

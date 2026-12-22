@@ -500,6 +500,72 @@ do
     M.SyncExternalHistoryState()
 end
 
+-- A frame can own a part of its name settings: a profile from version 6 saved just the changed one, a group with the saved text
+-- style keeps its length without a format. Copy to and Set in All frames pass on the names this frame shows, the rest of it
+-- taken from All frames.
+do
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local function Length(row) return row.control == "menu2.opt.fonts.global.name.shortening.max.length" end
+    local function Names(scope)
+        if scope == "party" then mw.core.GF.InvalidateCompiledSpecs("party") end
+        local text = scope == "party" and mw.core.GF.CompileSpec("party").text or UF.Config.CompileSpec(scope, {}).text
+        if text.nameFormat ~= "CUT" and (text.nameFormat or not text.nameShorten) then return "full" end
+        return "cut to " .. text.nameShortenMax .. " " .. text.nameShortenSide .. (text.nameShortenDots and " with dots" or "")
+    end
+    local LISTS = { party = { "nameFormat", "nameShortenEnabled", "nameMaxChars", "nameClipSide", "nameNoEllipsis", "fontOverride", "fontStyle" },
+        unit = { "nameFormat", "shortenNames", "shortenNameMaxChars", "shortenNameClipSide", "shortenNameShowDots", "fontOverride", "fontStyle" } }
+    local function Save(owner, scope, values)
+        local old = {}
+        for _, key in ipairs(LISTS[scope] or LISTS.unit) do old[key], owner[key] = owner[key], values[key] end
+        return old
+    end
+    for _, case in ipairs({
+        { "player", { shortenNameShowDots = false }, true, { shortenNameMaxChars = 8, fontOverride = true }, "cut to 8 LEFT" },
+        { "party", { nameFormat = "CUT", shortenNameShowDots = true }, false, { nameShortenEnabled = false, nameMaxChars = 9,
+            nameClipSide = "RIGHT", nameNoEllipsis = false, fontOverride = true }, "cut to 9 RIGHT with dots" },
+    }) do
+        local scope, shared, limited, own, expected = unpack(case)
+        shared.shortenNameMaxChars, shared.shortenNameClipSide = 6, "LEFT"
+        local now = mw.env.MSUF_DB
+        local record = scope == "party" and "gf_party" or scope
+        local before = { Save(now.general, "general", shared), Save(now[record], scope, own), Save(now[second], second, {}), now.shortenNames }
+        now.shortenNames = limited
+        M.SyncExternalHistoryState()
+        local _, row, editor = Rows.Show(mw, scope, Length)
+        assert(Names(scope) == expected and Names(second) ~= expected, scope .. " shows its names " .. Names(scope))
+        local holder = assert(RowFrame(editor, row))
+        ShowMore(holder)
+        World.FireScript(holder.styleCopy, "OnClick", "LeftButton")
+        picker = editor.styleCopy.popup.GetPopup()
+        for i, category in ipairs(editor.styleCopy.categories) do
+            if category.key == second then
+                picker._checks[i]:SetChecked(true)
+                World.FireScript(picker._checks[i], "OnClick", "LeftButton")
+            end
+        end
+        World.FireScript(picker._runBtn, "OnClick", "LeftButton")
+        mw:RunTimers()
+        assert(Names(second) == expected, "names are " .. expected .. " on " .. scope .. " and after Copy to " .. Names(second) .. " on " .. second)
+        assert(M.Undo())
+        mw:RunTimers()
+        editor:RefreshSelection()
+        holder = assert(RowFrame(editor, row))
+        ShowMore(holder)
+        World.FireScript(holder.styleApplyAll, "OnClick", "LeftButton")
+        mw:RunTimers()
+        assert(Names(scope) == expected and Names(second) == expected, "names are " .. expected .. " on " .. scope
+            .. " and after Set in All frames " .. Names(scope) .. ", on " .. second .. " " .. Names(second))
+        assert(M.Undo())
+        mw:RunTimers()
+        now = mw.env.MSUF_DB
+        Save(now.general, "general", before[1]) Save(now[record], scope, before[2]) Save(now[second], second, before[3])
+        now.shortenNames = before[4]
+        M.SyncExternalHistoryState()
+    end
+    ui = assert(M.EditorPilot.Open("target"))
+    mw:RunTimers()
+end
+
 -- A migrated profile could use local Health strength for Power. A one-setting copy preserves that visible Power value.
 local gb, xu = M.GlobalBarsParts, M.EditorSpecs.Bars.Invoker
 db.general.enableGradient, db.general.gradientStrength, db.general.powerGradientStrength = true, .4, .2

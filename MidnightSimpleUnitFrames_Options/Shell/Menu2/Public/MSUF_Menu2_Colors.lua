@@ -69,9 +69,11 @@ local function ColorMatchesDefault(control)
     local defaults = control and control._msuf2DefaultRGB
     if not defaults or not control.GetRGB then return true end
     local r, g, b = control:GetRGB()
-    return math.abs((tonumber(r) or 1) - defaults[1]) < COLOR_DEFAULT_EPS
-        and math.abs((tonumber(g) or 1) - defaults[2]) < COLOR_DEFAULT_EPS
-        and math.abs((tonumber(b) or 1) - defaults[3]) < COLOR_DEFAULT_EPS
+    local dr, dg, db = defaults[1], defaults[2], defaults[3]
+    if defaults.current then dr, dg, db = defaults.current() end
+    return math.abs((tonumber(r) or 1) - dr) < COLOR_DEFAULT_EPS
+        and math.abs((tonumber(g) or 1) - dg) < COLOR_DEFAULT_EPS
+        and math.abs((tonumber(b) or 1) - db) < COLOR_DEFAULT_EPS
 end
 local function ApplySectionModifiedBadge(entry)
     if not (entry and entry.body) or type(W.SetCollapsibleBadges) ~= "function" then return end
@@ -99,7 +101,8 @@ local function AttachDefaultColorBehavior(ctx, control, defaultRGB)
     local dg = tonumber(defaultRGB[2])
     local db = tonumber(defaultRGB[3])
     if not (dr and dg and db) then return end
-    control._msuf2DefaultRGB = { dr, dg, db }
+    -- A color that can be inherited names the inherited one (current) and removes the saved one itself (reset).
+    control._msuf2DefaultRGB = { dr, dg, db, current = defaultRGB.current, reset = defaultRGB.reset }
     local entry = FindCollapsibleEntryFor(control)
     if entry then
         entry._msuf2DefaultColorControls = entry._msuf2DefaultColorControls or {}
@@ -144,6 +147,10 @@ local function AttachDefaultColorBehavior(ctx, control, defaultRGB)
         if mouseButton == "RightButton" then
             if self.IsEnabled and not self:IsEnabled() then return end
             local defaults = self._msuf2DefaultRGB
+            if defaults.reset then
+                self._msuf2ResetColor(defaults.reset)
+                return
+            end
             self:SetRGB(defaults[1], defaults[2], defaults[3])
             if type(self._msuf2OnColorChanged) == "function" then
                 self._msuf2OnColorChanged(defaults[1], defaults[2], defaults[3])
