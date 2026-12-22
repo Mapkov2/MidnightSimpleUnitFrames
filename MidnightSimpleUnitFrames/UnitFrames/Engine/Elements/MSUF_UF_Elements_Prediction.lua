@@ -26,7 +26,8 @@ local UnitExists = UnitExists
 local UnitIsConnected = UnitIsConnected
 local UnitHealth = UnitHealth
 local UnitHealthMax = UnitHealthMax
-local UnitHealthPercent = UnitHealthPercent
+local UnitHealthPercent = MSUF.Client.HealthAlpha or UnitHealthPercent
+local caps = MSUF.Client.SecretCaps
 local UnitGetIncomingHeals = UnitGetIncomingHeals
 local UnitGetTotalAbsorbs = UnitGetTotalAbsorbs
 local UnitGetTotalHealAbsorbs = UnitGetTotalHealAbsorbs
@@ -389,7 +390,12 @@ local function ReadMixedFollowAbsorbs(frame, unit)
     UnitGetDetailedHealPrediction(unit, PREDICTION_HEALER_UNIT, calc)
   end
   local getAbsorb = calc.GetDamageAbsorbs or calc.GetTotalDamageAbsorbs
-  if getAbsorb then return getAbsorb(calc) end
+  if getAbsorb then
+    local amount = getAbsorb(calc)
+    if not caps or not issecretvalue(amount) or MSUF.Client.HasSecretCaps(amount, caps.Scalar) then return amount end
+    -- The flat clamped tuple can be opaque. The total is a documented Scalar.
+    return calc:GetTotalDamageAbsorbs()
+  end
   return ReadAbsorb(unit)
 end
 
@@ -596,6 +602,7 @@ local function ShowProtectedOverAbsorb(frame, holder, unit, stripeEnabled, unitP
     UnitGetDetailedHealPrediction(unit, PREDICTION_HEALER_UNIT, calc)
   end
   local _, clamped = calc:GetDamageAbsorbs()
+  if caps and issecretvalue(clamped) and not MSUF.Client.HasSecretCaps(clamped, caps.Toggle) then return false end
   if curve then
     glow:SetAlphaFromBoolean(clamped, UnitHealthPercent(unit, true, curve), 0)
   else
