@@ -5,7 +5,8 @@ local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
 Secrets.Install()
 local secret = Secrets.New("boolean")
 local afk, now, ticker, timerDriver = {}, 100
-local tickerStarts, afkReads, inGroup = 0, 0, {}
+local tickerStarts, afkReads = 0, 0
+local otherGroup, ownParty, ownRaid = {}, {}, {}
 local ledgerFile = "/MSUF_UF_Elements_StatusAFKTimer.lua"
 local h = Harness.New(root, flavor, { beforeBoot = function(world)
     local env = world.env
@@ -14,7 +15,11 @@ local h = Harness.New(root, flavor, { beforeBoot = function(world)
         afkReads = afkReads + 1
         return afk[unit]
     end
-    env.UnitInAnyGroup = function(unit) return inGroup[unit] or false end
+    -- UnitInAnyGroup answers for every group in the world (the unit menu asks it while the player has none),
+    -- UnitPlayerOrPetInParty and UnitPlayerOrPetInRaid only for the player's own.
+    env.UnitInAnyGroup = function(unit) return otherGroup[unit] or ownParty[unit] or ownRaid[unit] or false end
+    env.UnitPlayerOrPetInParty = function(unit) return ownParty[unit] or false end
+    env.UnitPlayerOrPetInRaid = function(unit) return ownRaid[unit] or false end
     env.GetTime = function() return now end
     env.C_Timer.NewTicker = function(interval, callback)
         assert(interval == 10 and not ticker, "expected one shared AFK ticker")
@@ -150,11 +155,17 @@ GF.unitFrames[unit] = frame
 assert(direct > 0 and everyFrame > direct, flavor .. ": a stale index must fall back to every group frame")
 for _, token in ipairs({ "nameplate3", "target", "focus" }) do
     assert(FlagReads(token) == 0, flavor .. ": the flag of a stranger on " .. token .. " repainted the group")
+    otherGroup[token] = true
+    assert(FlagReads(token) == 0, flavor .. ": a stranger in somebody else's group on " .. token .. " repainted ours")
+    otherGroup[token] = nil
 end
-inGroup.target = true
-assert(FlagReads("target") == everyFrame, flavor .. ": a member seen as target must reach the group frames")
-inGroup.target = secret
-assert(FlagReads("target") == everyFrame, flavor .. ": an unreadable membership must reach the group frames")
+for _, own in ipairs({ ownParty, ownRaid }) do
+    own.target = true
+    assert(FlagReads("target") == everyFrame, flavor .. ": a member seen as target must reach the group frames")
+    own.target = secret
+    assert(FlagReads("target") == everyFrame, flavor .. ": an unreadable membership must reach the group frames")
+    own.target = nil
+end
 
 afk[unit] = secret
 TimerFlags(unit)

@@ -271,6 +271,52 @@ for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanil
     Check(em.Nudge.By(1, 0) and env.MSUF_DB.player.offsetX > initial + 17, "real nudge failed")
     Check(H.GetHistoryState().canUndo, "pending nudge was not undoable")
     Check(em.Undo.DoUndo() and env.MSUF_DB.player.offsetX == initial + 17, "pending nudge undo failed")
+    -- The toolbar's Snap, Grid and Backdrop and the place and size of a popup are no steps: Undo and Redo leave them as set.
+    do
+        local tools, snap, popup = env.MSUF_EditModeGridTools, nil, nil
+        Check(em.UnitPopup.Open("player"), "popup for the tools did not open")
+        for _, frame in ipairs(world.widgets.frames) do
+            if frame.frameName == "MSUF_EM2_UnitPopup" then popup = frame end
+            if frame._label and frame._label:GetText() == "Snap" then snap = frame end
+        end
+        local grid, backdrop, grip = tools._gridWidget, tools._bgWidget, popup._msufEM2ScaleGrip
+        local cursorX, isMouseButtonDown = 300, env.IsMouseButtonDown
+        env.GetCursorPosition = function() return cursorX, 400 end
+        env.IsMouseButtonDown = function() return true end
+        local function SetTools(left)
+            snap:GetScript("OnClick")(snap)
+            grid:GetScript("OnMouseWheel")(grid, 1)
+            grid:GetScript("OnMouseUp")(grid, "LeftButton")
+            backdrop:GetScript("OnMouseUp")(backdrop, "LeftButton")
+            grip:GetScript("OnMouseDown")(grip, "LeftButton")
+            cursorX = cursorX + 60
+            grip:GetScript("OnMouseUp")(grip, "LeftButton")
+            popup.left, popup.bottom = left, 90
+            popup:GetScript("OnDragStop")(popup)
+        end
+        local function Tools()
+            local place = (env.MSUF_DB.general.editModePopupPos or {}).MSUF_EM2_UnitPopup or {}
+            return ("snap %s, grid %s %s, backdrop %s, popup size %s, popup place %s/%s"):format(tostring(em.Snap.IsEnabled()),
+                em.Grid.GetGridStep(), tostring(em.Grid.GetEnabled()), em.Grid.GetBgAlpha(), em.GetPopupScale(),
+                tostring(place.left), tostring(place.top))
+        end
+        local x, set = env.MSUF_DB.player.offsetX, nil
+        local function Kept(what, step, moved)
+            Check(em.Undo[step]() and env.MSUF_DB.player.offsetX == x + moved, what .. ": " .. step .. " missed the nudge")
+            Check(Tools() == set, what .. ": " .. step .. " changed the tools from " .. set .. " to " .. Tools())
+        end
+        SetTools(40)
+        set = Tools()
+        Check(em.Nudge.By(1, 0), "nudge after the tools failed")
+        Kept("tools set before the step", "DoUndo", 0)
+        Kept("tools set before the step", "DoRedo", 1)
+        SetTools(70)
+        Check(Tools() ~= set, "the tools did not change")
+        set = Tools()
+        Kept("tools set after the step", "DoUndo", 0)
+        em.UnitPopup.Close()
+        env.IsMouseButtonDown = isMouseButtonDown
+    end
     -- An element of the Suite or another addon is a "frame" to the player, named as its owner shows it.
     local extX, refuse, ownerReads, writes = 0, nil, 0, 0
     local element = {

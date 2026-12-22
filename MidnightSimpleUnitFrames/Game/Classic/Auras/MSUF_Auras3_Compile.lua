@@ -1558,8 +1558,9 @@ local function BuildUnitFrameConfig(unit, frameSpec)
     local auras, shared = EnsureRootDB()
     local flag = UNIT_FLAG[unit]
     local visual = CompileFrameAuraVisual(frameSpec)
+    -- Every frame's border spec carries the Purge switch, but only Target and Focus have the border (Retail: CompileDispelSensor).
     local cfg = { unit = unit, enabled = false, lanes = {}, laneOrder = {}, visual = visual,
-        purgeEnabled = frameSpec and frameSpec.border and frameSpec.border.purge == true }
+        purgeEnabled = (unit == "target" or unit == "focus") and frameSpec and frameSpec.border and frameSpec.border.purge == true }
     local auraIconsEnabled = auras.enabled == true and flag
         and (auras[flag] == true or (flag == "showPet" and auras[flag] == nil))
     local needDebuffScan = visual and visual.enabled == true

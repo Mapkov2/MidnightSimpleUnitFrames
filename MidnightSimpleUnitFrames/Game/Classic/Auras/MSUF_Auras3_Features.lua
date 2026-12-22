@@ -420,6 +420,10 @@ local function BaseLane(unit, kind, entry, index, spellIDs, helpful, rootKey, fo
     -- sort name orders a container and a lane alike.
     local Compile = A3._ClassicCompile
     local sortOrder = Compile.SortMode(placed.sortMethod, Compile.SORT_MODE.PLAYER_FIRST)
+    -- Switching aura type can leave the other lane's saved sort choice behind.
+    if sortOrder == (helpful and Compile.SORT_MODE.DEBUFF_TYPE or Compile.SORT_MODE.BIG_DEFENSIVE) then
+        sortOrder = Compile.SORT_MODE.PLAYER_FIRST
+    end
     if forcePlayer == true and (not activeFilters or activeFilters.onlyMine ~= true) then
         local source = activeFilters or {}
         activeFilters = {}

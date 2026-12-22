@@ -1,5 +1,30 @@
 # Midnight Simple Unit Frames Changelog
 
+## 8.0.0-beta6 - 2026-12-22
+
+Changes since 8.0.0 Beta 5.
+
+### Highlights
+
+- **Keep your frame colors when you cancel.** Canceling a color change restores each frame's own color, even when you edited several frames together.
+<!-- msuf-menu-link: none -->
+- **Track casts through UI changes.** Active casts keep updating while the interface is hidden. Late spell updates no longer leave the player castbar stuck after an empowered cast.
+<!-- msuf-menu-link: none -->
+- **Keep important auras in view.** Custom Priority can now show an active spell farther down your list even when the icon limit is low.
+<!-- msuf-menu-link: none -->
+
+### Auras and group frames
+
+- Fixed debuffs show the dispel borders and symbols you selected. The reminder preview uses the same spell order as your frames.
+- Changes to Boss and Arena auras reach every frame in the group. Opening settings preserves individual boss icon sizes.
+- Shields and incoming heals keep their out-of-range opacity when colors refresh.
+
+### Editing and profiles
+
+- Typed positions now place timer bars and the detached global cooldown bar where you expect. Clicking the preview without dragging keeps Fit enabled.
+- Search opens the matching aura list. Gamepad users can open the selected mover directly and return to the menu after answering a prompt.
+- Switching profiles outside the menu preserves inactive status settings. Turning off MSUF scaling leaves subsequent changes to Blizzard's UI scale in place.
+
 ## 8.0.0-beta5 - 2026-12-22
 
 Changes since 8.0.0 Beta 4.

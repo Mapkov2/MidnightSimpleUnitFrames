@@ -779,8 +779,8 @@ local function ResetPosition()
     if not conf then return end
     UndoBeforeChange("unit", key)
     pf._placedX = nil
-    local dx, dy = MSUF.Require("MSUF_GetDefaultUnitOffsets", CALLER)(key)
-    conf.offsetX, conf.offsetY = dx, dy
+    conf.offsetX, conf.offsetY, conf.screenPositionMode, conf.screenPositionHeight =
+        MSUF.Require("MSUF_GetDefaultUnitOffsets", CALLER)(key)
     if not ApplySettingsForKeySafe(key) then ApplyAllSettingsSafe() end
     if pf.parent and pf.parent.ForceUpdate then pf.parent:ForceUpdate("EM2_UNIT_POPUP_RESETPOS") end
     SyncMovers()

@@ -11,7 +11,7 @@ local selectedPartyTarget
 -- Priority Frames section: what target and focus show. "hidden" is a unit the client will not name.
 local watched, truth, secretCompare, tank = {}, setmetatable({}, { __mode = "k" }), false, nil
 
-local stealableBuff = false
+local stealableBuff -- the unit that carries a buff the player can purge
 local physicalHeight, logicalHeight = 1440, 768
 local h = Harness.New(root, flavor, { beforeBoot = function(h)
     local env = h.env
@@ -19,7 +19,7 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
     env.GetPhysicalScreenSize = function() return 2560, physicalHeight end
     env.GetScreenHeight = function() return logicalHeight / env.UIParent:GetEffectiveScale() end
     local rosterExists = env.UnitExists
-    env.UnitExists = function(unit) return unit == "target" or rosterExists(unit) end
+    env.UnitExists = function(unit) return unit == "target" or unit == stealableBuff or rosterExists(unit) end
     local rosterGUID = env.UnitGUID
     env.UnitGUID = function(unit)
         if watched[unit] == "hidden" or watched[unit] and secretCompare then return Secrets.New("string") end
@@ -52,7 +52,7 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
     env.UnitThreatSituation = function() return threat end
     env.RAID_CLASS_COLORS = colors
     env.C_UnitAuras.GetAuraDataByIndex = function(unit, index, filter)
-        if stealableBuff and unit == "target" and index == 1 and filter == "HELPFUL" then
+        if unit == stealableBuff and index == 1 and filter == "HELPFUL" then
             return { auraInstanceID = 7, isHelpful = true, isStealable = true }
         end
     end
@@ -306,7 +306,7 @@ if h.core.Client.IsClassic then
         assert(painted == wanted and UF.GetActiveBorderVisual(target).source == wanted,
             label .. ": the outline shows " .. tostring(painted))
     end
-    stealableBuff = true
+    stealableBuff = "target"
     assert(update(target, cfg, "target") == true and target._msufA3PurgeActive == true, "the stealable buff was not seen")
     Expect("purge", "stealable buff on the target")
     threat = 2
@@ -315,9 +315,24 @@ if h.core.Client.IsClassic then
     threat = 0
     Event(target, "UNIT_THREAT_SITUATION_UPDATE")
     Expect("purge", "aggro gone, stealable buff left")
-    stealableBuff = false
+    stealableBuff = nil
     update(target, cfg, "target")
     Expect("normal", "stealable buff gone")
+    -- The switch is set for all frames, but only Target and Focus have the border: a buff on anybody else leaves the outline alone.
+    local wrong = {}
+    for _, unit in ipairs(UF.unitOrder) do
+        local frame = unit == "target" and target or h.env.CreateFrame("Button", nil, h.env.UIParent)
+        frame.MSUFUnitKey = unit
+        assert(UF.ApplySpec(frame, UF.Config.RefreshUnit(unit), nil, { Health = true, Auras = true, Borders = true }))
+        stealableBuff = unit
+        Event(frame, "UNIT_AURA")
+        local lit = UF.GetActiveBorderVisual(frame).source == "purge"
+        if lit ~= (unit == "target" or unit == "focus") then wrong[#wrong + 1] = unit .. (lit and " lights" or " stays dark") end
+        stealableBuff = nil
+        Event(frame, "UNIT_AURA")
+        assert(UF.GetActiveBorderVisual(frame).source ~= "purge", unit .. ": the Purge border outlived the buff")
+    end
+    assert(#wrong == 0, "the Purge border belongs to Target and Focus, but with a stealable buff " .. table.concat(wrong, ", "))
     db.general.purgeOutlineMode = savedMode
     UF.RefreshBorders("target")
 end
@@ -662,6 +677,29 @@ if h.core.Client.IsRetail then
     assert(partyMember.MSUFSpec.border.textureMode == h.core.BorderStyles.FRAME_BORDER, "party True Outline did not apply")
     CheckTexturedOutline(partyMember)
 end
+
+-- The frame wears one outline: a shaped style takes the place of the four plain edges, which are back
+-- as soon as the plain outline is picked again. The aggro border is drawn with the same edges.
+for _, style in ipairs({ "", "BORDER:GLOW", "" }) do
+    db.target.barOutlineTexture, party.barOutlineTexture = style, style
+    UF.RefreshBorders("target")
+    GF.InvalidateCompiledSpecs("party")
+    GF.RefreshVisuals("party", GF.DIRTY_BORDER)
+    for _, aggro in ipairs({ false, true, false }) do
+        threat = aggro and 3 or 0
+        Event(target, "UNIT_THREAT_SITUATION_UPDATE")
+        renderThreat(partyMember, "UNIT_THREAT_SITUATION_UPDATE", "party1", aggro)
+        for _, frame in ipairs({ target, partyMember }) do
+            local edges, pieces = 0, 0
+            for _, edge in pairs(frame.MSUFBorderEdges) do if edge:IsShown() then edges = edges + 1 end end
+            for i = 1, 8 do if frame.MSUFBorderTexturePieces[i]:IsShown() then pieces = pieces + 1 end end
+            assert(edges == (style == "" and 4 or 0) and pieces == (style == "" and 0 or 8),
+                ("%s with the %s outline%s shows %d of 4 plain edges and %d of 8 shaped pieces"):format(frame.MSUFUnitKey,
+                    style == "" and "plain" or "shaped", aggro and " and aggro" or "", edges, pieces))
+        end
+    end
+end
+
 -- A mode-only edit must reposition the same strip set without changing its
 -- thickness or color. Shared and explicit false must remain distinct.
 local function CheckInsideCorner(frame, inside)

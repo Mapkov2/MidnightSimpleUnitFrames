@@ -237,9 +237,11 @@ local function ResetCastbarColors()
     g.focusCastbarOverrideEnabled = false
     g.focusCastbarOverrideColor = nil
     g.gcdBarColorEnabled, g.gcdBarColor = false, nil
-    g.playerCastbarOverrideEnabled = false
-    g.playerCastbarOverrideMode = "CLASS"
-    ClearRGB(g, "playerCastbarOverride")
+    -- The player's castbar ships in the class color, so its override goes back to the shipped values, not to off.
+    for _, part in ipairs({ "Enabled", "Mode", "R", "G", "B" }) do
+        local key = "playerCastbarOverride" .. part
+        g[key] = MSUF.Defaults.Get("general", key)
+    end
     g.kickReadyColor, g.kickNotReadyColor, g.castbarLastTickColor = nil, nil, nil
     if not apiOwnsRefresh then ApplyCastbarColors() end
 end

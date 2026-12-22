@@ -707,10 +707,11 @@ Tooltips.ShowUnit = function(owner, unit, opts)
     end
     return visible
 end
---- The frame whose unit the visible MSUF panel describes, or nil. The Edit Mode sample describes none.
+--- The frame whose unit the open MSUF panel or Game tooltip describes, or nil. The Edit Mode sample describes none.
 Tooltips.PanelOwner = function()
     local panel = MSUF_PlayerInfoFrame
-    return panel and panel._msufEditPreviewActive ~= true and panel:IsShown() and panelOwner or nil
+    return panel and panel._msufEditPreviewActive ~= true and panel:IsShown() and panelOwner
+        or unitGameTooltip._msufUnitTooltipOwner
 end
 Tooltips.HideUnit = function(owner)
     MSUF_ClearUnitTooltipHover(owner)
@@ -725,7 +726,9 @@ end
 
 local function MSUF_HandleTooltipModifier()
     local cache = MSUF_GetTooltipCache()
-    local owner, unit = hoveredTooltipOwner, hoveredTooltipUnit
+    local owner = hoveredTooltipOwner
+    -- A roster change can hand a party or raid button another unit while the mouse rests on it.
+    local unit = owner and owner.MSUFUnitKey or hoveredTooltipUnit
     local portrait = owner and owner.MSUFPortraitClickTarget
     if cache.mode ~= TOOLTIP_MODE_MODIFIER
         or not (owner and unit and ((portrait and portrait._msufPortraitHovered)

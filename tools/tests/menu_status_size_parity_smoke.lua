@@ -1,4 +1,4 @@
--- An unsized status icon has the size its menu row and Reset selected show, whatever the name font is.
+-- An unsized status icon or state text has the size its menu row and Reset selected show, whatever the name font is.
 -- Only the name-like texts and the state texts follow the name.
 -- Usage: lua menu_status_size_parity_smoke.lua <repoRoot> <flavor>
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
@@ -22,14 +22,13 @@ local function Check(unit, spec, stage)
     UF.Config.Refresh()
     local compiled = UF.Config.CompileSpec((unit == "boss" or unit == "arena") and unit .. "1" or unit, {})
     local label = ("%s %s %s, %s: "):format(flavor, unit, spec.value, stage)
-    if TEXTS[spec.value] then
-        local size = compiled.status.statusText[TEXTS[spec.value]].size
-        local want = UP.GetConf(unit)[spec.size] or compiled.nameFontSize + 2
-        assert(size == want, label .. "state text " .. size .. ", not " .. want)
-        return
-    end
-    local entry = compiled.status[ENTRY[spec.value] or spec.value]
+    local state = TEXTS[spec.value]
+    local entry = state and compiled.status.statusText[state] or compiled.status[ENTRY[spec.value] or spec.value]
     if not entry then return end
+    if state then
+        local want = UP.GetConf(unit)[spec.size] or compiled.nameFontSize + 2
+        assert(entry.size == want, label .. "state text " .. entry.size .. ", not " .. want)
+    end
     local menu = UP.ReadStatusSize(unit, spec)
     assert(entry.size == menu, label .. "menu " .. menu .. ", frame " .. entry.size)
     checked = checked + 1

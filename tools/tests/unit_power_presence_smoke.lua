@@ -120,6 +120,30 @@ end
 SwitchTarget(true, 0, "MANA", 0, 5)
 SwitchTarget(false, 0, "MANA", 0, 0)
 SwitchTarget(true, 1, "RAGE", 27, 5)
+
+-- A rounded frame draws the power border itself and hides the square one. The shape can go back to square while the target
+-- has no resource: the next target with one has its square border again.
+UF.frameList[#UF.frameList + 1] = frame
+local function SetShape(shape)
+    target.frameBarShape = shape
+    mw.core.PublicGlobals.MSUF_ApplyRoundedUnitframes()
+end
+local function SquareBorderEdges()
+    local host, shown = frame.targetPowerBar.MSUFPowerBorderHost, 0
+    for _, edge in ipairs(frame.targetPowerBar.MSUFPowerBorderEdges) do
+        if edge:IsShown() and host:IsShown() and host:GetAlpha() == 1 then shown = shown + 1 end
+    end
+    return shown
+end
+assert(SquareBorderEdges() == 4, "the square power border is not drawn to begin with")
+SetShape("ROUNDED")
+assert(SquareBorderEdges() == 0, "the square power border stayed under the rounded one")
+SwitchTarget(false, 0, "MANA", 0, 0)
+SetShape("SQUARE")
+assert(SquareBorderEdges() == 0, "a target without a resource shows a power border")
+SwitchTarget(true, 1, "RAGE", 27, 5)
+assert(SquareBorderEdges() == 4, ("back on the square shape the power bar has %d of 4 border edges"):format(SquareBorderEdges()))
+
 hasResource, maximum = nil, 0
 Fire("UNIT_MAXPOWER", "target", "RAGE")
 CheckVisibility(false)

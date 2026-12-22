@@ -428,13 +428,15 @@ local function DiffCopy(value, depth, strict, entriesLeft, bytesLeft)
     if not valid then return end
     return copy, entriesLeft - budget.count, bytesLeft - budget.bytes
 end
--- Window state and the module switches (written outside history) are no steps: DiffTable records none of these keys of
--- general and RestoreHistoryProfile keeps their live values, else the next step after a write takes that write with it.
+-- Window state, the Edit Mode tools and the module switches (written outside history) are no steps: DiffTable records none of
+-- these keys of general and RestoreHistoryProfile keeps their live values, else the next step after a write takes it along.
 local LIVE_GENERAL_KEYS = {
     unitFramesOff = true, groupFramesOff = true,
     msuf2WindowW = true, msuf2WindowH = true, slashMenuScale = true,
     flashFullW = true, flashFullH = true, flashFullPoint = true, flashFullRelPoint = true,
     flashFullX = true, flashFullY = true, flashFullXpx = true, flashFullYpx = true,
+    editModeSnapEnabled = true, editModeGridEnabled = true, editModeGridStep = true, editModeBgAlpha = true,
+    editModePopupPos = true, editModePopupScale = true,
 }
 -- The place of the minimap button (general.minimapIconDB): dragged on the minimap, never set in the menu.
 local LIVE_MINIMAP_KEYS = { minimapPos = true }
@@ -478,7 +480,8 @@ local function DiffTable(a, b, depth, strict, entriesLeft, bytesLeft)
                 entriesLeft = entriesLeft - 1
                 if entriesLeft < 0 or bytesLeft < 0 then return end
             end
-            if kind == "table" then
+            local live = skip and skip[key]
+            if kind == "table" and not live then
                 local inner = strict or (diffStrictProfile and depth == 0 and key == "profileDB")
                 if inner and (getmetatable(value) ~= nil or depth >= DIFF_LIMIT_DEPTH) then return end
                 if type(old) == "table" then
@@ -496,7 +499,7 @@ local function DiffTable(a, b, depth, strict, entriesLeft, bytesLeft)
                         DiffEmit(depth, key, old, copy)
                     end
                 end
-            elseif not (skip and skip[key]) then
+            elseif not live then
                 DiffEmit(depth, key, old, value)
             end
         end

@@ -415,8 +415,13 @@ local function ResetColorsPage(db, defaults)
     for _, key in ipairs({ "gf_party", "gf_raid", "gf_mythicraid" }) do
         ResetUnitFiltered(db, defaults, key, function(scopeKey) return GROUP_COLOR_KEYS[scopeKey] == true end)
     end
+    -- Each unit frame also stores its Status Text Colors, one RGB triple per indicator the page offers.
+    local unitColors = DeepCopy(UNIT_LAYER_COLOR_KEYS)
+    for prefix in pairs(M._statusTextColor.prefixKeys) do
+        for channel in ("RGB"):gmatch(".") do unitColors[prefix .. "Color" .. channel] = true end
+    end
     for _, key in ipairs(M.ControlSchema.ALL_UNIT_COLOR_ROWS) do
-        if key ~= "general" then ResetKeySet(db[key], defaults[key], UNIT_LAYER_COLOR_KEYS) end
+        if key ~= "general" then ResetKeySet(db[key], defaults[key], unitColors) end
     end
 end
 local function ResetMiscPage(db, defaults)

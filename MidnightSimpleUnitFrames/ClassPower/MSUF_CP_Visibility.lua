@@ -31,6 +31,15 @@ local function Curve(full, empty)
     return curve
 end
 
+-- The client moves a re-parented frame, children included, to its new parent's level + 1. Every frame here already stands
+-- on its Layer and its layout skips a level it has set before, so the frame keeps its level. Textures have none.
+local function Reparent(region, parent)
+    if not region or region:GetParent() == parent then return end
+    local level = region.GetFrameLevel and region:GetFrameLevel()
+    region:SetParent(parent)
+    if level then region:SetFrameLevel(level) end
+end
+
 local function Parent(entry, event)
     local region, owner = entry.region, entry.owner
     local independent = not entry.released and entry.independent
@@ -44,7 +53,7 @@ local function Parent(entry, event)
     if independent and owner.GetEffectiveScale and parent.GetEffectiveScale then
         scale = scale * owner:GetEffectiveScale() / parent:GetEffectiveScale()
     end
-    if region:GetParent() ~= parent then region:SetParent(parent) end
+    Reparent(region, parent)
     if region.SetScale and region:GetScale() ~= scale then region:SetScale(scale) end
     entry.pending = nil
 end
@@ -207,10 +216,6 @@ function V.Unbind(region)
     Parent(entry)
     if not entry.pending then entries[region] = nil end
     SyncEvents()
-end
-
-local function Reparent(region, parent)
-    if region and region:GetParent() ~= parent then region:SetParent(parent) end
 end
 
 function V.ConfigurePower(frame)

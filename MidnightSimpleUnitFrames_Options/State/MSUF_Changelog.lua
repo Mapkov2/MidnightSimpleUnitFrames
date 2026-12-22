@@ -8,49 +8,47 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "AE10724B97A759AA7FD51524E2712A85622196E3CA97F3BFD83194C0C3B5AB5F",
-    currentVersion = "8.0.0-beta5",
+    sourceSha256 = "FD7227A7F56D28EF0B96B06F4CBD74B7A812DDEBA2D6FDF0636780750CB60A89",
+    currentVersion = "8.0.0-beta6",
     historyFromVersion = "7.0.4",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-beta5",
+    rangeLabel = "7.0.51 -> 8.0.0-beta6",
     entries = {
         {
-            version = "8.0.0-beta5",
+            version = "8.0.0-beta6",
             date = "2026-12-22",
             sections = {
                 {
                     title = "Highlights",
                     bullets = {
                         {
-                            text = "Find a covered frame in Edit Mode. Search the element list by name, including aura groups. Choose Only show this to work on one element at a time.",
+                            text = "Keep your frame colors when you cancel. Canceling a color change restores each frame's own color, even when you edited several frames together.",
                             linkless = true,
                         },
                         {
-                            text = "Check spacing while dragging. See the gaps to nearby elements and keep track of the frames in a group selection.",
+                            text = "Track casts through UI changes. Active casts keep updating while the interface is hidden. Late spell updates no longer leave the player castbar stuck after an empowered cast.",
                             linkless = true,
                         },
                         {
-                            text = "Try difficult layouts before a fight. Use Sample in the unit frame preview to test long names, boss health, heal absorbs, full aura rows and long casts without changing your profile.",
+                            text = "Keep important auras in view. Custom Priority can now show an active spell farther down your list even when the icon limit is low.",
                             linkless = true,
                         },
                     },
                 },
                 {
-                    title = "Setup and editing",
+                    title = "Auras and group frames",
                     bullets = {
-                        "Return to first setup after opening profile import. With MSUF Suite installed, quick setup now carries your frame choices into the Suite installer.",
-                        "Keep undo and redo steps when reopening the menu. Discarding an Edit Mode session also restores participating add-on elements.",
-                        "See current and proposed values when copying frame dimensions, text sizes and overrides. Each frame remembers the section you last edited.",
-                        "Reset a frame together with its castbar. Switching sections cancels an outdated reset prompt.",
-                        "With Suite 0.94 Beta, position the Loss of Control alert using a sample at its Blizzard Edit Mode anchor.",
+                        "Fixed debuffs show the dispel borders and symbols you selected. The reminder preview uses the same spell order as your frames.",
+                        "Changes to Boss and Arena auras reach every frame in the group. Opening settings preserves individual boss icon sizes.",
+                        "Shields and incoming heals keep their out-of-range opacity when colors refresh.",
                     },
                 },
                 {
-                    title = "Search and fixes",
+                    title = "Editing and profiles",
                     bullets = {
-                        "Search understands more questions in English and German and shows where each setting lives. Updated labels and translations across all twelve locales.",
-                        "Detached player power bars keep their position as class resources change. Applying a look now resolves inherited health colors more reliably.",
-                        "Reduced repeated work during castbar, aura, class resource, health and absorb updates.",
+                        "Typed positions now place timer bars and the detached global cooldown bar where you expect. Clicking the preview without dragging keeps Fit enabled.",
+                        "Search opens the matching aura list. Gamepad users can open the selected mover directly and return to the menu after answering a prompt.",
+                        "Switching profiles outside the menu preserves inactive status settings. Turning off MSUF scaling leaves subsequent changes to Blizzard's UI scale in place.",
                     },
                 },
             },
