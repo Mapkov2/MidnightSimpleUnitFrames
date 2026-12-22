@@ -95,7 +95,11 @@ local function PaintColors(button, kind, prefix, class, pct, unit, hp, maxHP, ev
         r, g, b = health.r, health.g, health.b
     elseif prefix ~= "friendlyBoss" and class and common and common.ClassColorForToken then r, g, b = common.ClassColorForToken(class)
     elseif common and common.NPCColor then r, g, b = common.NPCColor("friendly") end
-    if not unit or prefix == "healerMana" or custom then button.Health:SetStatusBarColor(r, g, b) end
+    if not unit or prefix == "healerMana" or custom then
+        button.Health:SetStatusBarColor(r, g, b)
+        -- This write bypasses ApplyStatusColor: its cached colour is gone from the bar.
+        button.Health._msufStatusR = nil
+    end
     if not rawget(button, "bg") then
         button.bg = PixelLayoutRegion(button.Health:CreateTexture(nil, "BACKGROUND"))
         button.bg:SetAllPoints()

@@ -597,8 +597,8 @@ function Harness.New(root, flavor, options)
         if type(template) == "string" and template:find("SecureGroupHeaderTemplate", 1, true) then
             return NewHeader(frameType, name, parent, template)
         end
-        if options.xmlChildren and template == "MSUF_GroupMemberTargetTemplate" then
-            Violation(parent, "CreateFrame member target")
+        if options.xmlChildren and template and XmlTemplates()[template] then
+            Violation(parent, "CreateFrame " .. template)
             local frame = createFrame(frameType, name, parent, template)
             Protect(frame)
             local clicks = TemplateClicks(template)

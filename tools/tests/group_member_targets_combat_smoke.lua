@@ -121,4 +121,71 @@ for _, member in ipairs(Members()) do
     assert(loads[member.MSUFTarget] == 1, "a member target bar loaded more than once")
 end
 assert(#h.violations == 0, "protected write in combat: " .. tostring(h.violations[1]))
-print("group_member_targets_combat_smoke: PASS (" .. flavor .. ": off, attach, combat birth, replay, once)")
+
+-- One shown bar for party1's target, on its member's frame or in the separate block. `target` is what the client answers
+-- for party1target; a unit watch shows its frame while the unit exists, as SecureStateDriver does.
+local function TargetWorld(attached)
+    local target = { class = "MAGE" }
+    local w = Harness.New(root, flavor, { xmlChildren = true, beforeBoot = function(w)
+        local wenv, M = w.env, w.widgets.Methods
+        local function Answer(name, read)
+            local base = wenv[name]
+            wenv[name] = function(unit, ...)
+                if unit == "party1target" then return read() end
+                return base(unit, ...)
+            end
+        end
+        local function Yes() return true end
+        Answer("UnitExists", Yes)
+        Answer("UnitIsConnected", Yes)
+        Answer("UnitIsPlayer", Yes)
+        Answer("UnitName", function() return "Target" end)
+        Answer("UnitClass", function() return target.class, target.class, 1 end)
+        Answer("UnitHealth", function() return 100 end)
+        Answer("UnitHealthMax", function() return 100 end)
+        Answer("UnitIsDeadOrGhost", function() return false end)
+        wenv.RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 }, WARRIOR = { r = 0.78, g = 0.61, b = 0.43 } }
+        M.SetStatusBarColor = function(bar, r, g, b) bar.color, bar.colorWrites = { r, g, b }, (bar.colorWrites or 0) + 1 end
+        M.GetStatusBarColor = function(bar) return unpack(bar.color or { 1, 1, 1 }) end
+        wenv.RegisterUnitWatch = function(frame)
+            local shown = frame:IsShown()
+            frame:Show()
+            if not shown and frame.scripts.OnShow then frame.scripts.OnShow(frame) end
+        end
+    end })
+    local party = w.GF.GetConf("party")
+    party.enabled, party.showSolo, party.targetsEnabled, party.targetsAttach = true, true, true, attached
+    w.env.MSUF_DB.general.barMode = "class"
+    local function Repaint()
+        w.GF.RefreshAll()
+        w:Event("GROUP_ROSTER_UPDATE")
+        w:RunTimers()
+    end
+    w:SetRoster({ "player", "party1" })
+    Repaint()
+    local bar
+    for _, frame in ipairs(w.widgets.frames) do
+        if frame.unit == "party1target" and frame.Name and (frame._msufMemberTarget == true) == attached then bar = frame end
+    end
+    assert(bar and bar:IsVisible(), "fixture: no shown bar for party1's target")
+    return bar, target, party, Repaint
+end
+local function Colour(bar) return ("%.2f %.2f %.2f"):format(bar.Health:GetStatusBarColor()) end
+local function Retarget(bar) bar:GetScript("OnEvent")(bar, "UNIT_TARGET", "party1") end
+
+for _, attached in ipairs({ true, false }) do
+    local where = attached and "attached: " or "separate: "
+    -- The own colour writes past the shared status colour cache; leaving it must bring the class colour back.
+    local bar, _, party, Repaint = TargetWorld(attached)
+    assert(Colour(bar) == "0.25 0.78 0.92", where .. "a mage target is not in its class colour: " .. Colour(bar))
+    party.targetsColorMode, party.targetsColorR, party.targetsColorG, party.targetsColorB = "CUSTOM", 1, 0, 0
+    Repaint()
+    assert(Colour(bar) == "1.00 0.00 0.00", where .. "the own colour was not painted: " .. Colour(bar))
+    party.targetsColorMode = "GROUP"
+    Repaint()
+    assert(Colour(bar) == "0.25 0.78 0.92", where .. "the bar kept the own colour after Group: " .. Colour(bar))
+    local writes = bar.Health.colorWrites
+    Retarget(bar)
+    assert(bar.Health.colorWrites == writes, where .. "an unchanged colour was written again")
+end
+print("group_member_targets_combat_smoke: PASS (" .. flavor .. ": off, attach, combat birth, replay, once, own colour and back)")
