@@ -16,7 +16,7 @@ local fields = {
     GroupPlan = { Runtime = "Exports Wipe",
         Scene = "AuraLanes BuildAuraLanes BuildSpells StatusAvailable AuraAvailable AuraTextAvailable SampleLayerSections" },
     GroupPresentation = { Runtime = "Menu", Layout = "SetFrameLevel TextHandleKeys TextSlotHandleKeys AuraLanes",
-        Layers = "IsOn Alpha StatusAvailable" },
+        Layers = "IsOn Alpha" },
 }
 local function Watch(owner, key, name)
     local factory = assert(owner[key], "missing owner " .. name)
@@ -42,6 +42,10 @@ local mw = Open(root, "Mainline", { open = false, beforeCore = function(world)
     end
 end })
 local checks = 0
+-- The plan owns status availability. Presentation consumes the resulting layers.
+assert(type(captured.GroupPlan.args[2].StatusAvailable) == "function"
+    and captured.GroupPresentation.args[3].StatusAvailable == nil, "status availability escaped the group plan")
+checks = checks + 1
 for name, domains in pairs(contracts) do
     local record = assert(captured[name], "owner was not composed: " .. name)
     assert(record.count == #domains, "unexpected owner arity: " .. name)
