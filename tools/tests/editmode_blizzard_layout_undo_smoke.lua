@@ -10,9 +10,11 @@ local function Copy(value)
     for key, child in pairs(value) do copy[key] = Copy(child) end
     return copy
 end
+-- Without x and y the minimap stands where Blizzard's presets put it.
 local function Systems(x, y)
-    return { { system = MINIMAP, settings = { { setting = 2, value = 5 } }, anchorInfo = { point = "TOPRIGHT",
-        relativeTo = "UIParent", relativePoint = "TOPRIGHT", offsetX = x or 0, offsetY = y or 0 } } }
+    return { { system = MINIMAP, settings = { { setting = 2, value = 5 } }, isInDefaultPosition = not x,
+        anchorInfo = { point = "TOPRIGHT", relativeTo = "UIParent", relativePoint = "TOPRIGHT",
+            offsetX = x or 0, offsetY = y or 0 } } }
 end
 local function Layout(name, x, y) return { layoutName = name, layoutType = 1, systems = Systems(x, y) } end
 
@@ -225,5 +227,44 @@ do
     assert(s.external.Nudge(KEY, -17, -9) and s.Anchor() == "-5/-14")
     assert(Row(s).relativeTo == "UIParent", "an element lost by an earlier import was moved, and saved again on "
         .. Row(s).relativeTo .. ": the next login loses it again")
+end
+
+-- Blizzard ends its right action bars below a minimap that is saved as standing at its default place, and
+-- offers "Reset To Default Position" for the others only. Every place MSUF saves has to say which it is.
+do
+    local s = Open(PRESETS + 1, Layout("MSUF"), Layout("Bare")).Start()
+    local function AtDefault(expected, what)
+        assert(s.server.layouts[s.server.activeLayout - PRESETS].systems[1].isInDefaultPosition == expected, what
+            .. (expected and " is not saved as standing at Blizzard's default place any more"
+                or " is still saved as standing at Blizzard's default place: the right action bars shrink to fit below it"))
+    end
+    assert(s.external.Nudge(KEY, 0, -262))
+    AtDefault(false, "a minimap moved in MSUF Edit Mode")
+    s.em.Undo.DoUndo()
+    AtDefault(true, "after Undo the minimap")
+    assert(s.external.Nudge(KEY, 0, -262))
+    local general = s.env.MSUF_DB.general
+    local moved = Copy(general.blizzardEditModeSnapshot)
+    s.em.State.CancelAll()
+    AtDefault(true, "after Cancel All the minimap")
+    local home = Copy(general.blizzardEditModeSnapshot)
+    local function Apply(snapshot)
+        general.blizzardEditModeSnapshot = Copy(snapshot)
+        assert(s.core.PublicGlobals.MSUF_BlizzardEditMode_ApplyProfileSnapshot(true))
+    end
+    Apply(moved)
+    assert(s.Anchor() == "0/-262")
+    AtDefault(false, "a minimap moved by a profile")
+    Apply(home)
+    assert(s.Anchor() == "0/0")
+    AtDefault(true, "a minimap that a profile puts back")
+
+    -- A layout older than the element has no row for it. The client requires the field in every row it saves.
+    s.server.layouts[2].systems = {}
+    s.minimap.left, s.minimap.bottom = 900, 500
+    s.Switch("Bare")
+    s.Start()
+    assert(s.external.ApplyControl(KEY, "size", 120))
+    AtDefault(false, "a row that MSUF adds from the place on the screen")
 end
 print("editmode_blizzard_layout_undo_smoke " .. flavor .. ": pass")

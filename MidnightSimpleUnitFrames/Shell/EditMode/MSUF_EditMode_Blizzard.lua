@@ -443,6 +443,7 @@ local function EnsureSystemEntry(systemId)
             offsetY = (bottom + top) * 0.5 * ratio - screenH * 0.5,
         },
         settings = {},
+        isInDefaultPosition = false,
     }
     layout.systems[#layout.systems + 1] = entry
     return entry, info
@@ -970,6 +971,38 @@ local function Capture(systemId, settingIds)
     }
 end
 
+local function IsPresetPlace(systemId, anchor)
+    local manager = EditModePresetLayoutManager
+    local presets = manager and manager:GetCopyOfPresetLayouts() or {}
+    for i = 1, #presets do
+        local systems = presets[i].systems
+        for j = 1, #systems do
+            local place = systems[j].system == systemId and systems[j].anchorInfo
+            if place and place.point == anchor.point and place.relativeTo == anchor.relativeTo
+                and place.relativePoint == anchor.relativePoint
+                and place.offsetX == anchor.offsetX and place.offsetY == anchor.offsetY then return true end
+        end
+    end
+    return false
+end
+
+--- Writes a state's anchor into its layout row; false when it already stood there.
+--- Blizzard ends its right action bars below a minimap whose row says
+--- isInDefaultPosition, and offers its position reset only for the other rows, so
+--- the flag has to follow every move.
+local function WriteAnchor(entry, state)
+    local anchor = entry.anchorInfo
+    local relativeTo = type(state.relativeTo) == "string" and state.relativeTo or anchor.relativeTo
+    local relativePoint = type(state.relativePoint) == "string" and state.relativePoint or anchor.relativePoint
+    local x, y = tonumber(state.x) or 0, tonumber(state.y) or 0
+    if anchor.point == state.point and anchor.offsetX == x and anchor.offsetY == y
+        and anchor.relativeTo == relativeTo and anchor.relativePoint == relativePoint then return false end
+    anchor.point, anchor.relativeTo, anchor.relativePoint = state.point, relativeTo, relativePoint
+    anchor.offsetX, anchor.offsetY = x, y
+    entry.isInDefaultPosition = IsPresetPlace(entry.system, anchor)
+    return true
+end
+
 --- Commit path: mutate the entry inside the freshly fetched layout table,
 --- save once, apply the visuals directly and refresh the profile snapshot.
 local function Restore(systemId, state)
@@ -984,14 +1017,7 @@ local function Restore(systemId, state)
     if not entry then return false end
     local api = Blizzard()
     if not api then return false end
-    local anchor = entry.anchorInfo
-    local moved = anchor.point ~= state.point or anchor.offsetX ~= x or anchor.offsetY ~= y
-        or (type(state.relativeTo) == "string" and anchor.relativeTo ~= state.relativeTo)
-        or (type(state.relativePoint) == "string" and anchor.relativePoint ~= state.relativePoint)
-    anchor.point = state.point
-    if type(state.relativeTo) == "string" then anchor.relativeTo = state.relativeTo end
-    if type(state.relativePoint) == "string" then anchor.relativePoint = state.relativePoint end
-    anchor.offsetX, anchor.offsetY = x, y
+    local anchor, moved = entry.anchorInfo, WriteAnchor(entry, state)
     local reload = DamageMeterNeedsReload(systemId, entry, state.settings)
     local rest, staged = SplitStaged(systemId, entry, state.settings)
     local changed = type(rest) == "table" and Differs(entry, rest)
@@ -1078,12 +1104,7 @@ local function ApplyProfileSnapshot(commitImportedStaged)
                 local entry = layout.systems[i]
                 if type(entry) == "table" and entry.system == systemId
                     and type(entry.anchorInfo) == "table" then
-                    local anchor = entry.anchorInfo
-                    anchor.point = state.point
-                    if type(state.relativeTo) == "string" then anchor.relativeTo = state.relativeTo end
-                    if type(state.relativePoint) == "string" then anchor.relativePoint = state.relativePoint end
-                    anchor.offsetX = tonumber(state.x) or 0
-                    anchor.offsetY = tonumber(state.y) or 0
+                    WriteAnchor(entry, state)
                     local rest = SplitStaged(systemId, entry, state.settings)
                     if type(rest) == "table" then ApplySettingsTo(entry, rest) end
                     if commitImportedStaged and STAGED_KEYS[systemId] and type(state.settings) == "table" then
