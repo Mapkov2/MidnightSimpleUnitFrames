@@ -356,6 +356,49 @@ do
         "unanchored: classPower offset expected 40,10 got " .. tostring(bars.classPowerOffsetX) .. "," .. tostring(bars.classPowerOffsetY))
     Check(player.detachedPowerBarOffsetX == 35 and player.detachedPowerBarOffsetY == -16,
         "unanchored: detachedPower offset expected 35,-16 got " .. tostring(player.detachedPowerBarOffsetX) .. "," .. tostring(player.detachedPowerBarOffsetY))
+
+    -- Case C: Name + name-anchored status text (raceText, classText) must not move the status text twice.
+    MSUF.MSUF2.PreviewHelpers.ClearPreviewGroup(box)
+    for _, spec in ipairs({
+        { key = "raceText", show = "showRaceIndicator", anchor = "raceIndicatorAnchor", ox = "raceIndicatorOffsetX", oy = "raceIndicatorOffsetY" },
+        { key = "classText", show = "showClassTextIndicator", anchor = "classTextIndicatorAnchor", ox = "classTextIndicatorOffsetX", oy = "classTextIndicatorOffsetY" },
+    }) do
+        player[spec.show] = true
+        for _, anchor in ipairs({ "NAMERIGHT", "NAMELEFT", "TOPLEFT" }) do
+            local rides = anchor == "NAMERIGHT" or anchor == "NAMELEFT"
+            player[spec.anchor] = anchor
+            player.nameOffsetX, player.nameOffsetY = 6, -4
+            player[spec.ox], player[spec.oy] = 0, 0
+            box:RequestRefresh("TEST_STATUS_GROUP")
+            Settle()
+            local hName = assert(box.handleName, "missing handleName")
+            local hStat = assert(box.statusHandles and box.statusHandles[spec.key], "missing status handle " .. spec.key)
+            for _, lead in ipairs({ hName, hStat }) do
+                MSUF.MSUF2.PreviewHelpers.ClearPreviewGroup(box)
+                hName:SetSize(80, 16) hName:Show() hName:EnableMouse(true)
+                hStat:SetSize(40, 14) hStat:Show() hStat:EnableMouse(true)
+                if hName.SetEnabled then hName:SetEnabled(true) end
+                if hStat.SetEnabled then hStat:SetEnabled(true) end
+                hName._locked, hStat._locked = false, false
+                hName._msufPlaced, hStat._msufPlaced = true, true
+                player.nameOffsetX, player.nameOffsetY = 6, -4
+                player[spec.ox], player[spec.oy] = 0, 0
+                SelectGroup(hName, hStat)
+                box._msufLastNudgeSig = nil
+                MSUF.UFPreviewSelection.NudgeSelected(box, 1, 0)
+                local wantStatX = rides and 0 or 1
+                Check(player.nameOffsetX == 7 and player[spec.ox] == wantStatX,
+                    spec.key .. "/" .. anchor .. " (" .. lead._key .. " lead) nudge: name=" .. tostring(player.nameOffsetX)
+                        .. " stat=" .. tostring(player[spec.ox]) .. " want=" .. tostring(wantStatX))
+                DragHandle(lead, 20, -10)
+                local wantDragX = rides and 0 or 21
+                Check(player.nameOffsetX == 27 and player[spec.ox] == wantDragX,
+                    spec.key .. "/" .. anchor .. " (" .. lead._key .. " lead) drag: name=" .. tostring(player.nameOffsetX)
+                        .. " stat=" .. tostring(player[spec.ox]) .. " want=" .. tostring(wantDragX))
+            end
+        end
+        player[spec.show] = false
+    end
     MSUF.MSUF2.PreviewHelpers.ClearPreviewGroup(box)
     env.MSUF_ClassPower_Apply = origApply
     env.MSUF_ClassPower_RefreshLayout = origRefresh

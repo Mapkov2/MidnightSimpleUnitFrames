@@ -538,12 +538,13 @@ local function CarrierKey(box, key, fields)
         return "classPower"
     end
     if box._runtimeDetachedPowerTextOnBar and key:match("^power") then return "detachedPower" end
-    local bar = key:match("^(.+)Text$")
-    if bar then return bar end
     if fields and fields.section == "status" then
         local anchor = StatusAnchor(box, key)
         if anchor == "NAMERIGHT" or anchor == "NAMELEFT" then return "name" end
+        return nil
     end
+    local bar = key:match("^(.+)Text$")
+    if bar then return bar end
 end
 -- A part drawn on another member already moves with it: castbar parts on the castbar, timer texts on their bar,
 -- a "...Text" on its bar, the dragon on the portrait, a class-anchored detached power bar on classPower,
