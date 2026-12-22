@@ -351,15 +351,14 @@ end
 
 
 local function ApplySize(changed)
-    Quick.EnforceSizeRatio(pf, changed, 50, 600, 8, 100)
+    local width, height = EffectiveSize(General(), pf.unit)
+    Quick.EnforceSizeRatio(pf, changed, width, height, 50, 600, 8, 100)
     -- Writing the width ends the automatic width mode, so a height change alone must not write it.
     Apply(changed == "height" and not pf._lockRatio and "height" or "all")
 end
 
 local function ToggleSizeRatio(checked)
-    if not pf then return end
-    pf._lockRatio = checked and true or false
-    if pf._lockRatio then Quick.CaptureSizeRatio(pf) end
+    if pf then Quick.LockSizeRatio(pf, checked) end
 end
 
 local function Build()
@@ -412,9 +411,8 @@ function CastPopup.Open(unit, parent)
     unit = NormalizeUnit(unit)
     if not unit then return false end
     Build()
-    pf.unit, pf.parent = unit, parent
+    pf.unit, pf.parent, pf._sizeRatio = unit, parent, nil
     Sync()
-    if pf._lockRatio then Quick.CaptureSizeRatio(pf) end
     pf:Show()
     SetTest(unit, true)
     if Style.FadeIn then Style.FadeIn(pf, 0.12, 0.86, 1) end

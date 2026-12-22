@@ -371,10 +371,12 @@ if EM2.CastPopup.Open("player") then
     CommitSize(castPopup.wBox, 311)
     Check(general[fields.match] == nil and general[fields.w] == 311, "a typed castbar width kept the automatic width mode")
     general[fields.match] = "unitframe"
-    castPopup._lockRatio, castPopup._sizeRatio = true, 10
+    EM2.CastPopup.Sync()
+    local lockedWidth = math.floor(20 * tonumber(castPopup.wBox:GetText()) / tonumber(castPopup.hBox:GetText()) + 0.5)
+    Click(castPopup.ratioBtn)
     CommitSize(castPopup.hBox, 20)
-    Check(general[fields.match] == nil and general[fields.w] == 200 and general[fields.h] == 20, "a locked ratio lost its width")
-    castPopup._lockRatio, castPopup._sizeRatio = false, nil
+    Check(general[fields.match] == nil and general[fields.w] == lockedWidth and general[fields.h] == 20, "a locked ratio lost its width")
+    Click(castPopup.ratioBtn)
     EM2.Popups.CloseAll()
 end
 
@@ -543,6 +545,53 @@ for kind, defaultX in pairs({ party = -400, raid = -500 }) do
     end
 end
 EM2.Popups.CloseAll()
+
+-- "Lock ratio" keeps the proportions the popup shows: over many clicks, and for a size that Undo or the menu brought.
+env.IsControlKeyDown, env.IsAltKeyDown = env.IsShiftKeyDown, env.IsShiftKeyDown -- no modifier: one click is one unit
+local castbar = core.Castbars.UNIT_CASTBAR.target
+for _, case in ipairs({
+    { "target", "MSUF_EM2_UnitPopup", db.target, "width", "height" },
+    { "castbar_target", "MSUF_EM2_CastPopup", db.general, castbar.w, castbar.h },
+    { "gf_party", "MSUF_EM2_GFPopup_party", db.gf_party, "width", "height" },
+}) do
+    local key, name, conf, widthKey, heightKey = unpack(case)
+    EM2.Popups.Open(key)
+    local popup = assert(Named(name), key .. ": popup did not open")
+    local function CheckClicks(width, height, message)
+        for clicks = 1, 20 do
+            Click(popup.wBox._msufPlus)
+            Settle()
+            local wide, high = width + clicks, math.floor((width + clicks) * height / width + 0.5)
+            Check(conf[widthKey] == wide and conf[heightKey] == high or clicks > 1 and clicks < 20,
+                ("%s: with Lock ratio on, %s, %d click(s) on Width + made %sx%s out of %dx%d, not %dx%d"):format(key, message, clicks,
+                    tostring(conf[widthKey]), tostring(conf[heightKey]), width, height, wide, high))
+        end
+    end
+    -- The lock closes while the width is still being typed: it holds the typed width and the height next to it.
+    local box = popup.wBox
+    local width, height = tonumber(box:GetText()), tonumber(popup.hBox:GetText())
+    box.HasFocus = function() return true end
+    box.ClearFocus = function()
+        box.HasFocus, box.ClearFocus = nil, nil
+        box:GetScript("OnEditFocusLost")(box)
+    end
+    box:SetText(tostring(width + 100))
+    Click(popup.ratioBtn)
+    box:GetScript("OnEnterPressed")(box)
+    Settle()
+    Check(conf[widthKey] == width + 100 and conf[heightKey] == height, ("%s: a typed width under Lock ratio stored %sx%s"):format(key,
+        tostring(conf[widthKey]), tostring(conf[heightKey])))
+    Public("MSUF_EM_UndoUndo")()
+    Settle()
+    Check(tonumber(box:GetText()) == width, key .. ": Undo did not bring the typed width back")
+    CheckClicks(width, height, "after Undo")
+    EM2.Popups.CloseAll()
+    conf[widthKey], conf[heightKey] = 120, 30
+    EM2.Popups.Open(key)
+    CheckClicks(120, 30, "after a new size from the menu")
+    Click(popup.ratioBtn)
+    EM2.Popups.CloseAll()
+end
 
 -- 3. The Suite seam.
 local API = core.EditModeAPI

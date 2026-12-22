@@ -823,14 +823,13 @@ end
 
 
 local function ApplySize(changed)
-    Quick.EnforceSizeRatio(pf, changed, SizeBounds.minW, SizeBounds.maxW, SizeBounds.minH, SizeBounds.maxH)
+    local conf = Conf(CK(pf.unit)) or {}
+    Quick.EnforceSizeRatio(pf, changed, conf.width, conf.height, SizeBounds.minW, SizeBounds.maxW, SizeBounds.minH, SizeBounds.maxH)
     Apply()
 end
 
 local function ToggleSizeRatio(checked)
-    if not pf then return end
-    pf._lockRatio = checked and true or false
-    if pf._lockRatio then Quick.CaptureSizeRatio(pf) end
+    if pf then Quick.LockSizeRatio(pf, checked) end
 end
 
 --- The arena-only PvP Trinket card; SyncTrinketPanel places and fills it.
@@ -1004,12 +1003,11 @@ function UnitPopup.Open(u, parent)
     if not key or BlockConfigCombatLocked() then return false end
     Build()
     pf.unit = u
-    pf._placedX = nil
+    pf._placedX, pf._sizeRatio = nil, nil
     pf.parent = parent
     pf.auraSettingsBtn:SetShown(U.NormalizeSimpleUnit(key) ~= nil)
     pf.castSettingsBtn:SetShown(EM2.Registry.Get("castbar_" .. key) ~= nil)
     Sync()
-    if pf._lockRatio then Quick.CaptureSizeRatio(pf) end
     pf:Show()
     if Menu2Style.FadeIn then Menu2Style.FadeIn(pf, 0.12, 0.86, 1) end
     return true
