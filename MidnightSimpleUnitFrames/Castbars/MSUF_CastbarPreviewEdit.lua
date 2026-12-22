@@ -165,6 +165,9 @@ local function PreviewDragUpdate(unit, config)
             dragFrame.dragMoved = true
 
             dragFrame._msufCastbarHistoryDrag = UndoBeginChange("castbar", unit, "Move") == true
+            if dragFrame.dragMode == "MOVE" and EM2 and EM2.Snap then
+                EM2.Snap.BeginGaps({ mover = dragFrame, bar = dragFrame, key = "castbar_" .. unit })
+            end
         end
 
         local liveGeneral = GeneralDB()
@@ -191,6 +194,7 @@ local function PreviewDragUpdate(unit, config)
                 snappedDeltaX = snappedX - (dragFrame._snapStartCX or 0)
                 snappedDeltaY = snappedY - (dragFrame._snapStartCY or 0)
             end
+            if snap then snap.ShowGaps(snappedDeltaX, snappedDeltaY) end
 
             local toBar = dragFrame._msufDragToBarScale or 1
             liveGeneral[config.x] = Round((dragFrame.dragStartOffsetX or 0) + snappedDeltaX * toBar)

@@ -2234,6 +2234,14 @@ do
         Hold(bossMover, nil, 20, 0)
         Check(Gaps() == ("%d px"):format(left - right - 20 + .5), "distance: the drag measured Boss 1 alone: " .. Gaps())
         Release(bossMover)
+        -- The auras of Boss 2-5 ride along on frames that are not anchored to Boss 1.
+        auras.BumpRuntimeConfig()
+        auras.EditMode.RefreshUnit("boss")
+        OnlyMovers("boss")
+        for i = 1, 5 do auras.EditMode.groups["boss" .. i].buff:Show() end
+        Hold(bossMover, nil, 20, 0)
+        Check(Gaps() == "", "distance: the stack's own auras count as neighbours: " .. Gaps())
+        Release(bossMover)
         tBuff:Show()
         tDebuff:Show()
     end
@@ -2247,6 +2255,17 @@ do
     local _, _, _, _, _, top = EM2.Snap.GetFrameEdgesUI(targetMover)
     Check(bottom > top and Gaps() == ("%d px"):format(bottom - top + .5), "distance: aura group shows " .. Gaps())
     Release(tBuff)
+    -- So does a castbar preview dragged by itself.
+    OnlyMovers("target")
+    tBuff:Hide()
+    tDebuff:Hide()
+    Hold(castbarFrame, nil, 0, -70)
+    Check(castbarFrame.dragMoved, "distance: the castbar preview did not start its own drag")
+    local _, _, _, below = EM2.Snap.GetFrameEdgesUI(targetMover)
+    local _, _, _, _, _, cast = EM2.Snap.GetFrameEdgesUI(castbarFrame)
+    Check(below > cast and Gaps() == ("%d px"):format(below - cast + .5), "distance: castbar preview shows " .. Gaps())
+    Release(castbarFrame)
+    tBuff:Show()
     -- Two selected frames move together: neither is the other's neighbour.
     OnlyMovers("player", "target")
     ClickMover("player")

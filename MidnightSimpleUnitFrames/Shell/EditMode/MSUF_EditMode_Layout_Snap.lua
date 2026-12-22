@@ -218,11 +218,22 @@ local function AddGapRect(region)
     gapLeft[gapCount], gapRight[gapCount], gapBottom[gapCount], gapTop[gapCount] = left, right, bottom, top
 end
 
+--- Boss 2-5 and the other arena frames are not anchored to the first one.
+local function RidesOnDrag(frame, item)
+    if RidesOn(frame, item.bar, 1) then return true end
+    local family = item.isBossLayout and "boss" or item.isArenaLayout and "arena"
+    for i = 2, family and 5 or 0 do
+        local other = MSUF.UF.frames[family .. i]
+        if other and RidesOn(frame, other, 1) then return true end
+    end
+    return false
+end
+
 local function MovesWith(d, key, frame)
     local members = d.members
-    if key == d.key or frame == d.bar or members and members.keys[key] or RidesOn(frame, d.bar, 1) then return true end
+    if key == d.key or frame == d.bar or members and members.keys[key] or RidesOnDrag(frame, d) then return true end
     for i = 2, members and #members or 0 do
-        if RidesOn(frame, members[i].bar, 1) then return true end
+        if RidesOnDrag(frame, members[i]) then return true end
     end
     return false
 end
