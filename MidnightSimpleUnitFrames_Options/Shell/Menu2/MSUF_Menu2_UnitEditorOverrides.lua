@@ -600,8 +600,11 @@ local function PromoteToDefault(sourceScope, kind, field)
     end
     -- Every frame that follows All frames and now shows the Dispel border gets its Aura sensor.
     if field == "dispelOutlineMode" then M.GlobalBarsParts.EnsureUnitFrameAuraSensorsForScope("shared") end
+    -- The texture and outline work below does not paint gradient, gloss or health loss on the unit frames.
+    local lower = field:lower()
+    local visual = lower:find("gradient", 1, true) or lower:find("gloss", 1, true) or lower:find("tempmaxhealth", 1, true)
     M.RequestGeneralDomains("MSUF2_APPLY_DEFAULT_BAR", {
-        preview = true, applyAll = false, bars = true, barOutline = true,
+        preview = true, applyAll = false, bars = true, barOutline = true, visual = visual and true or nil,
         roundedBars = field == "slantedBarDirection",
         dispelPurgeBorder = field == "dispelOutlineMode" or field == "dispelBorderTrigger" or field == "dispelBorderShowOn" or field == "purgeOutlineMode",
         barsScope = "shared",

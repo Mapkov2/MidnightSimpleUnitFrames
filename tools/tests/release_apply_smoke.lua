@@ -29,6 +29,7 @@ local h = Harness.New(root, flavor, { nativeLayout = arg[3] == "edit", beforeBoo
     harness.env.IsAltKeyDown = function() return false end
     harness.env.IsControlKeyDown = function() return false end
     harness.env.IsShiftKeyDown = function() return false end
+    if flavor == "Forever" then harness.env.GetUnitTotalModifiedMaxHealthPercent = function() return .25 end end
     harness.env.geterrorhandler = function()
         return function(message) boundaryErrors[#boundaryErrors + 1] = tostring(message) end
     end
@@ -229,6 +230,46 @@ Case("color-drag", function()
     swatch:SetRGB(r, g, b)
     swatch._msuf2OnColorChanged(r, g, b)
     Settle()
+end)
+Case("all-frames-look", function()
+    -- Set in All frames on Player's own value, and the reset of all own bar values, repaint the live frames that follow All frames.
+    local g, target = env.MSUF_DB.general, assert(ns.UF.GetFrame("target"))
+    local function Gradient(frame)
+        for _, texture in pairs(frame.hpGradients or {}) do
+            if type(texture) == "table" and texture.IsShown and texture:IsShown() then return true end
+        end
+        return false
+    end
+    local function Gloss(frame) return frame.hpGloss ~= nil and frame.hpGloss.upper:IsShown() end
+    local function Loss(frame) return select(4, frame.tempMaxHealthBar:GetStatusBarColor()) end
+    local looks = { { "gradient.enable.gradient", "enableGradient", true, Gradient }, { "gloss.health.enabled", "healthGlossEnabled", true, Gloss } }
+    if ns.Client.Family == "Mainline" then
+        g.tempMaxHealthEnabled, g.tempMaxHealthOpacity = true, 1
+        M.RequestGeneralDomains("TEST", { applyAll = false, visual = true })
+        Settle()
+        looks[3] = { "temp.max.health.opacity", "tempMaxHealthOpacity", .35, Loss }
+    end
+    for _, look in ipairs(looks) do
+        local id, field, value, painted = "menu2.opt.bars.global." .. look[1], look[2], look[3], look[4]
+        local before = painted(target)
+        assert(before ~= value and painted(player) == before, "the fixture already shows " .. field)
+        local _, row, ui = Rows.Show(mw, "player", function(candidate) return candidate.control == id end)
+        ui.unitEditorWidgets[row.key]._msuf2CommandAction.set(value)
+        Settle()
+        assert(painted(player) == value and painted(target) == before, field .. ": Player's own value reached another frame")
+        local holder = assert(ui.currentRows.widgets[row.key])
+        if not holder.styleApplyAll:IsShown() then MenuWorld.FireScript(holder.styleDefault, "OnClick", "RightButton") end
+        MenuWorld.FireScript(holder.styleApplyAll, "OnClick", "LeftButton")
+        Settle()
+        assert(g[field] == value and painted(player) == value and painted(target) == value, field .. ": Set in All frames did not paint Target")
+        Rows.Show(mw, "player", function(candidate) return candidate.control == id end)
+        ui.unitEditorWidgets[row.key]._msuf2CommandAction.set(before)
+        Settle()
+        assert(painted(player) == before, field .. ": Player did not take its own value")
+        M.GlobalBarsParts.ResetScopeOverrides(ui.ctx)
+        Settle()
+        assert(painted(player) == value, field .. ": the reset left Player's old look")
+    end
 end)
 Case("border-test-modes", function()
     -- A failed check is raised after the loop: every kind still runs, and puts its mode and the compiler back, before the run stops.

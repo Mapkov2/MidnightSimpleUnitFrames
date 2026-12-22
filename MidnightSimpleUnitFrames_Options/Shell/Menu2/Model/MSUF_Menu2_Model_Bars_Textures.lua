@@ -43,7 +43,7 @@ local function ResetScopeOverrides(ctx)
         end
     end
     M.RequestGeneralDomains("MSUF2_BARS_RESET_OVERRIDES", {
-        preview = true, applyAll = false, bars = true, barOutline = true, roundedBars = resetDirections, barsScope = "shared",
+        preview = true, applyAll = false, bars = true, barOutline = true, visual = true, roundedBars = resetDirections, barsScope = "shared",
     })
     M.RequestRefresh(ctx, "bars-reset-overrides")
 end
