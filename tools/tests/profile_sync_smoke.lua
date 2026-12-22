@@ -274,6 +274,47 @@ do
         "Class Resources full copy overwrote profile-local preview preferences")
 end
 
+-- Explicit copy replaces shared overrides and list tails, while delta sync only carries edits.
+do
+    local first={player={width=330},bars={resourceMarks={{value=4}}},target={}}
+    local second={player={width=230,healthBarColorR=.31,healthBarColorG=.66,healthBarColorB=.47},
+        target={rangeFadeAlpha=.2},bars={resourceMarks={{value=3},{value=5},{value=8},{}}},
+        general={classPowerPreviewAnimate=true},gf_party={width=85}}
+    first.profileVariants={version=1,entries={{name="Local",patch={{path={"player","healthBarColorG"},value=.1}}}}}
+    second.profileVariants={version=1,entries={{name="Own",patch={{path={"player","healthBarColorB"},value=.2}}}}}
+    MSUF_GlobalDB={profiles={First=first,Second=second},global={}}
+    MSUF_ActiveProfile,MSUF_DB="First",first
+    local link={name="Copy",members={First=true,Second=true},modules={unitframes=true,resources=true},
+        exclude={{"player","healthBarColorR"}}}
+    assert(S.Replace({link}))
+    assert(S.Flush() and second.target.rangeFadeAlpha==.2 and #second.bars.resourceMarks==4)
+    assert(S.Flush(true) and second.player.width==330)
+    assert(second.target.rangeFadeAlpha==nil,"full copy kept a member-only range override")
+    assert(#second.bars.resourceMarks==1 and second.bars.resourceMarks[1].value==4 and not second.bars.resourceMarks[4],
+        "full copy merged the member list tail")
+    assert(second.player.healthBarColorR==.31 and second.player.healthBarColorG==.66 and second.player.healthBarColorB==.47,
+        "full copy removed an exclusion or a variant-owned value")
+    assert(second.general.classPowerPreviewAnimate and second.gf_party.width==85,"full copy cleared local or unshared data")
+    suite.First,suite.Second={mail={templates="new"}},{mail={templates="old",stale=true,device="own"}}
+    NS.ProfileFields.RegisterExternal("suiteModules",{Resolve=function(name) return suite[name] end,
+        Owner=function(path) return "suite:"..path[2] end,
+        Snapshot=function(modules)
+            return {mail={templates=modules.mail.templates,stale=modules.mail.stale}},true
+        end})
+    link.modules["suite:mail"]=true
+    assert(S.Replace({link}) and S.Flush(true))
+    assert(suite.Second.mail.templates=="new" and suite.Second.mail.stale==nil and suite.Second.mail.device=="own",
+        "full copy must compare the filtered add-on settings on both sides")
+    local third={target={rangeFadeAlpha=.4},player={width=221}}
+    MSUF_GlobalDB.profiles.Third=third
+    suite.Third={mail={templates="third"}}
+    link.members.Third=true
+    assert(S.Replace({link}))
+    second.player.width=190
+    third.invalid=function() end
+    assert(not S.Flush(true) and second.player.width==190 and third.player.width==221,"refused member partially copied a group")
+end
+
 -- Owners: every page key syncs with Class Resources, an overlap with Unit Frames.
 for _,key in ipairs(derived) do
     assert(S.Owner({"bars",key})=="resources","bars."..key.." ("..origin[key]..") does not sync with Class Resources")

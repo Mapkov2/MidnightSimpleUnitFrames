@@ -109,6 +109,29 @@ assert(reloaded.MSUF_SwitchProfile(activeName))
 local base = assert(reloadedCore.ProfileVariants.BaseSnapshot(reloaded.MSUF_DB, true))
 assert(reloaded.MSUF_DB == outgoing and base.general.showGameMenuButton == false, "switch back lost the base override")
 assert(schema.IsValidSparseProfile(incoming), "switch back left the inactive profile expanded")
+-- A full copy must compare the decoded member, then put the inactive profile back in sparse form.
+do
+    local member = reloadedCore.ProfileNormalize.ResolveStoredProfile(incoming, true)
+    member.target.rangeFadeAlpha = 0.2
+    member.player.healthBarColorR, member.player.healthBarColorG, member.player.healthBarColorB = 0.31, 0.66, 0.47
+    member.profileVariants = { version = 1, entries = { { name = "Keep",
+        patch = { { path = { "player", "healthBarColorG" }, value = 0.17 } } } } }
+    member.bars.resourceMarks = { { value = 5 }, { value = 8 } }
+    assert(schema.CompactInactiveProfile(reloaded.MSUF_GlobalDB, "Override1"))
+    local sync = reloadedCore.ProfileSync
+    outgoing.target.rangeFadeAlpha = nil
+    outgoing.player.healthBarColorR, outgoing.player.healthBarColorG, outgoing.player.healthBarColorB = nil, nil, nil
+    outgoing.bars.resourceMarks = { { value = 4 } }
+    assert(sync.Replace({ { name = "Link", members = { [activeName] = true, Override1 = true },
+        modules = { unitframes = true, resources = true }, exclude = { { "player", "healthBarColorB" } } } }))
+    assert(sync.Flush(true) and schema.IsValidSparseProfile(incoming), "full copy left an inactive member expanded")
+    member = reloadedCore.ProfileNormalize.ResolveStoredProfile(incoming)
+    assert(member.target.rangeFadeAlpha == nil and #member.bars.resourceMarks == 1 and member.bars.resourceMarks[1].value == 4,
+        "full copy kept a sparse member's override or list tail")
+    assert(member.player.healthBarColorR == nil and member.player.healthBarColorG == 0.66 and member.player.healthBarColorB == 0.47,
+        "full copy must retain only the sparse member's variant and excluded colors")
+    assert(sync.Replace({}))
+end
 -- Unknown data and absent leaves survive broader, presence-masked factory elision.
 local factoryStore = { profiles = { Default = Serial(factoryTemplate) } }
 assert(ns.DefaultsSchema.Persist(factoryStore))

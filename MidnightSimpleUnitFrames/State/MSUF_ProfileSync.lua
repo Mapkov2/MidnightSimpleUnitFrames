@@ -201,14 +201,15 @@ end
 -- parent wholesale would bypass excluded descendants in the receiving profile.
 -- Every changed leaf is an edit, a first value for an unset (nil) key included:
 -- late default fills are absorbed into the baseline (see FillLazyDefaults).
-local function Changes(before,after)
+local function Changes(before,after,full)
     local out,path,count={}, {},0
     local function Visit(a,b,depth)
         count=count+1
         if count>65536 or depth>12 then return false end
         if a==b then return true end
         if (type(a)=="table" or a==nil) and (type(b)=="table" or b==nil)
-            and (type(a)=="table" or type(b)=="table") then
+            and (type(a)=="table" or type(b)=="table")
+            and not (full and (a==nil or b==nil) and next(a or b)==nil) then
             local keys={}
             for key in pairs(a or {}) do keys[key]=true end
             for key in pairs(b or {}) do keys[key]=true end
@@ -260,23 +261,58 @@ end
 -- A reset or import replaces the active profile on purpose; it stays in that
 -- profile. Re-basing makes only the edits after it reach the other members.
 function Sync.Rebase() Sync.Activate(true) end
-local function ApplyMemberChanges(profile, group, source, changes)
-    local target
+local function MemberTarget(profile)
     local schema = MSUF.DefaultsSchema
     local dormant = schema.HasCurrentSparseProfile(profile)
+    local target = dormant and MSUF.ProfileNormalize.ResolveStoredProfile(profile, true) or profile
+    if schema.IsQuarantinedProfile(target) then target = schema.QuarantineProfile(target) end
+    return target, dormant and target == profile
+end
+local function CopyChanges(target, group, source)
+    -- Only a shared, available provider may open or compare an add-on profile.
+    local skip = {suiteModules=true}
+    if source.suiteModules then
+        for id in pairs(group.modules) do
+            if id:match("^suite:") then skip=nil break end
+        end
+    end
+    local member, why = Variants.BaseSnapshot(target, true, skip)
+    if not member then return nil, why end
+    return Changes(member, source, true)
+end
+local function WriteField(target, field, source)
+    local path, value = field.path, field.value
+    Fields.Write(target, path, type(value) == "table" and Fields.CopySnapshot(value) or value)
+    if not source or not field.remove then return end
+    -- Only full-copy paths are private to a member. Drop empty list items up to the shared root.
+    for depth = #path, 3, -1 do
+        path[depth] = nil
+        local parent = Fields.Read(target, path)
+        if type(parent) ~= "table" or next(parent) or Fields.Read(source, path) ~= nil then break end
+        Fields.Write(target, path, nil)
+    end
+end
+local function ApplyMemberChanges(profile, group, source, changes, pending)
+    local target, restored, why
+    if pending then
+        target, restored = MemberTarget(profile)
+        changes, why = CopyChanges(target, group, source)
+        if not changes then return restored, why end
+    end
     for _, field in ipairs(changes) do
         if group.modules[Sync.Owner(field.path)] then
-            if not target then
-                target = dormant and MSUF.ProfileNormalize.ResolveStoredProfile(profile, true) or profile
-                if schema.IsQuarantinedProfile(target) then target = schema.QuarantineProfile(target) end
-            end
+            if not target then target, restored = MemberTarget(profile) end
             if not Excluded(field.path, group, source, target) then
-                local value = field.value
-                Fields.Write(target, field.path, type(value) == "table" and Fields.CopySnapshot(value) or value)
+                if pending then
+                    field.target = target
+                    pending[#pending + 1] = field
+                else
+                    WriteField(target, field)
+                end
             end
         end
     end
-    return dormant and target == profile
+    return restored
 end
 
 function Sync.Flush(full, incoming)
@@ -286,26 +322,39 @@ function Sync.Flush(full, incoming)
         return true end
     local source,why=Variants.BaseSnapshot(MSUF_DB,true)
     if not source then return false,why end
-    local before=full and {} or (activeName==MSUF_ActiveProfile and baseline or nil)
-    if not before then baseline,activeName=source,MSUF_ActiveProfile
-        return true end
-    local changes,errorText=Changes(before,source)
-    if not changes then return false,errorText end
+    local changes, pending, errorText
+    if full then
+        -- Check every member before replacing any settings.
+        pending = {}
+    elseif activeName==MSUF_ActiveProfile and baseline then
+        changes,errorText=Changes(baseline,source)
+        if not changes then return false,errorText end
+    else
+        baseline,activeName=source,MSUF_ActiveProfile
+        return true
+    end
     local profiles=MSUF_GlobalDB.profiles
     local restored
     for _,group in ipairs(groups) do
         if group.members[MSUF_ActiveProfile] then
             for name in pairs(group.members) do
                 local target = profiles[name]
-                if name ~= MSUF_ActiveProfile and type(target) == "table"
-                    and ApplyMemberChanges(target, group, source, changes) and name ~= incoming then
-                    restored = restored or {}
-                    restored[#restored + 1] = name
+                if not errorText and name ~= MSUF_ActiveProfile and type(target) == "table" then
+                    local expanded
+                    expanded, errorText = ApplyMemberChanges(target, group, source, changes, pending)
+                    if expanded and name ~= incoming then
+                        restored = restored or {}
+                        restored[#restored + 1] = name
+                    end
                 end
             end
         end
     end
+    if pending and not errorText then
+        for _, field in ipairs(pending) do WriteField(field.target, field, source) end
+    end
     if restored then MSUF.DefaultsSchema.CompactInactiveProfiles(MSUF_GlobalDB, restored) end
+    if errorText then return false,errorText end
     baseline,activeName=source,MSUF_ActiveProfile
     return true
 end
