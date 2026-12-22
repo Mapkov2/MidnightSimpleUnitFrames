@@ -825,8 +825,8 @@ local function RegisterMarks(K)
     end
 end
 
--- The Class Resource preview's two switches (Preview/MSUF_Menu2_ClassPowerPreview.lua): saved flags of the general record, read by the
--- preview when it shows. The preview's own buttons record no undo step for them; a running animation follows through its own button.
+-- The Class Resource preview's two switches (Preview/MSUF_Menu2_ClassPowerPreview.lua): they drive the frame preview's Guides layer and
+-- its Animate button and keep a saved flag of the general record. That button records no undo step for them.
 local function PreviewSwitch(key, label, get, set)
     local Preview = M.ClassPowerStackPreview
     Specs.AddRow("menu2.classpower.class-power-preview." .. Preview.Settings[key][1], function(env)
@@ -868,7 +868,7 @@ end
 Specs.Late(function()
     local Preview = M.ClassPowerStackPreview
     PreviewSwitch("guides", "Guides preview layer", Preview.GuidesEnabled, Preview.SetGuidesEnabled)
-    PreviewSwitch("animate", "Animate Preview", Preview.AnimationSaved, Preview.SetAnimationSaved)
+    PreviewSwitch("animate", "Animate Preview", Preview.Animating, Preview.SetAnimating)
     local K = Kit()
     RegisterClassResource(K)
     RegisterDetachedPower(K)

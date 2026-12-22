@@ -116,6 +116,19 @@ for _, key in ipairs(keys) do
     Ready()
     assert(selected, "page did not open: " .. key)
     assert(Visible(row.exactTarget.controlId), "real preview control stayed hidden: " .. key)
+    -- The found switch drives the frame preview beside it: the Guides size label of the castbar, the Animate button and its driver.
+    local box, switch = ui.unitBox, ui.unitEditorWidgets[ui.inspectedSetting.key]
+    for _, on in ipairs({ true, false }) do
+        switch:GetScript("OnClick")(switch)
+        Ready()
+        assert((switch:GetChecked() and true or false) == on, "the found switch did not turn: " .. key)
+        local shown = box.mock.cast.sizeTag:IsShown()
+        if key == keys[2] then
+            shown = box:GetScript("OnUpdate") ~= nil
+            assert(box.animateCombatButton._msuf2CommandAction.get() == shown, "the Animate button disagrees with the preview")
+        end
+        assert(shown == on, "the preview did not follow the found switch: " .. key)
+    end
 end
 for _, suffix in ipairs({ "castbar.text.color.reset", "status.text.color.reset", "spell.custom.add" }) do
     local row = assert(Find(nil, suffix))

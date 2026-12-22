@@ -1,4 +1,4 @@
---- Class Resources preview support: the two saved preview switches the editor binds (Specs/MSUF_Menu2_Specs_Power.lua),
+--- Class Resources preview support: the two preview switches the editor binds (Specs/MSUF_Menu2_Specs_Power.lua),
 --- the preview class token, and the container geometry the unit frame preview draws the class resource with.
 --- The page-only mini preview that used to live here is gone; Edit Mode owns movement.
 local MSUF = select(2, ...)
@@ -42,18 +42,32 @@ local function Section(name)
     db[name] = db[name] or {}
     return db[name]
 end
-local function PreviewGuidesEnabled()
-    local value = Section("general").classPowerPreviewGuidesEnabled
-    return value ~= nil and value ~= false
-end
-local function SetPreviewGuidesEnabled(enabled)
-    Section("general").classPowerPreviewGuidesEnabled = enabled ~= false
-end
--- The two saved preview switches the editor's row specs (Specs/MSUF_Menu2_Specs_Power.lua) bind.
+-- The two preview switches the editor's row specs (Specs/MSUF_Menu2_Specs_Power.lua) bind. The frame preview draws the class
+-- resource, so each one shows and sets the state of that preview; its saved flag is only kept in step for the profile.
 Preview.Settings, Preview.Meta = PREVIEW_SETTINGS, PreviewControlMeta
-Preview.GuidesEnabled, Preview.SetGuidesEnabled = PreviewGuidesEnabled, SetPreviewGuidesEnabled
-function Preview.AnimationSaved() return Section("general").classPowerPreviewAnimate == true end
-function Preview.SetAnimationSaved(enabled) Section("general").classPowerPreviewAnimate = enabled == true end
+function Preview.GuidesEnabled() return MSUF.UFPreviewViewChrome.PreviewGuidesEnabled() end
+function Preview.SetGuidesEnabled(enabled)
+    Section("general").classPowerPreviewGuidesEnabled = enabled == true
+    MSUF.UFPreviewViewChrome.SetPreviewGuidesEnabled(enabled == true)
+    MSUF.UFPreview.RequestRefresh("UNIT_PREVIEW_LAYER")
+end
+local function AnimateCommand()
+    local box = MSUF.UFPreview.active
+    local button = box and box.animateCombatButton
+    return button and button._msuf2CommandAction, box
+end
+function Preview.Animating()
+    local command = AnimateCommand()
+    return command ~= nil and command.get()
+end
+function Preview.SetAnimating(enabled)
+    Section("general").classPowerPreviewAnimate = enabled == true
+    local command, box = AnimateCommand()
+    if not command then return end
+    -- As on the button: a still sample scene ends first.
+    if box.ClearExample then box.ClearExample() end
+    command.set(enabled == true)
+end
 local PREVIEW_CLASS_BY_PREFIX = { deathknight = "DEATHKNIGHT", demonhunter = "DEMONHUNTER", druid = "DRUID", evoker = "EVOKER", hunter = "HUNTER",
     mage = "MAGE", monk = "MONK", paladin = "PALADIN", priest = "PRIEST", rogue = "ROGUE", shaman = "SHAMAN", warlock = "WARLOCK", warrior = "WARRIOR" }
 -- The spec's own class token, upper-cased, when it names one.
