@@ -427,6 +427,87 @@ do
         Check(not frame:IsShown(), "Edit Mode showed the stopped " .. unit .. " frame")
     end
     EM2.State.Exit()
+    if core.Client.SupportsUnit("arena1") ~= false and UF.frames.arena1 then
+        local arena1 = UF.frames.arena1
+        local matchState = 1
+        local arenaLive = false
+        local savedPvP, savedNumSpecs, savedExists = env.C_PvP, env.GetNumArenaOpponentSpecs, env.UnitExists
+        local savedExistsPlain = core.Secrets and core.Secrets.UnitExistsPlain
+        local savedSpec, savedSpecInfo, savedEnum = env.GetArenaOpponentSpec, env.GetSpecializationInfoByID, env.Enum
+        env.Enum = { PvPMatchState = { Waiting = 1, StartUp = 2, Engaged = 3 } }
+        env.C_PvP = {
+            IsMatchConsideredArena = function() return true end,
+            GetActiveMatchState = function() return matchState end,
+            IsMatchActive = function() return matchState == 3 end,
+            IsMatchComplete = function() return false end,
+            RequestCrowdControlSpell = function() end,
+        }
+        env.GetNumArenaOpponentSpecs = function() return 2 end
+        env.GetArenaOpponentSpec = function() return 62, 2 end
+        env.GetSpecializationInfoByID = function() return 62, "Arcane", "", 135932, "DAMAGER", "MAGE", "Mage" end
+        local function TestExists(u)
+            if u == "arena1" then return arenaLive end
+            return savedExists and savedExists(u) or false
+        end
+        env.UnitExists = TestExists
+        if core.Secrets then core.Secrets.UnitExistsPlain = TestExists end
+        world:FireEvent("PLAYER_ENTERING_WORLD", false, false)
+        world:FireEvent("ARENA_PREP_OPPONENT_SPECIALIZATIONS")
+        world:FireEvent("PVP_MATCH_STATE_CHANGED")
+        if core.PublicGlobals.MSUF_ArenaMatch_SyncPrepDisplay then
+            core.PublicGlobals.MSUF_ArenaMatch_SyncPrepDisplay()
+        end
+        Check(not arena1:IsShown() and arena1._msufArenaPrepForced ~= true,
+            "arena prep showed the stopped arena1 frame")
+        matchState, arenaLive = 3, true
+        world:FireEvent("PVP_MATCH_STATE_CHANGED")
+        world:FireEvent("ARENA_OPPONENT_UPDATE", "arena1", "seen")
+        local trinket1 = core.ArenaTrinkets and core.ArenaTrinkets.Holder(1)
+        Check(not (trinket1 and trinket1:IsShown()), "arena trinket holder showed after Unit Frames stop")
+        arenaLive = false
+        world:FireEvent("ARENA_OPPONENT_UPDATE", "arena1", "unseen")
+        local stealth1 = core.PublicGlobals.MSUF_ArenaStealthOverlay1
+        Check(not (stealth1 and stealth1:IsShown()), "arena stealth overlay showed after Unit Frames stop")
+        Settle()
+        Check(not arena1:IsShown(), "arena1 became shown after timers following Unit Frames stop")
+        env.C_PvP, env.GetNumArenaOpponentSpecs, env.UnitExists, env.Enum = savedPvP, savedNumSpecs, savedExists, savedEnum
+        if core.Secrets then core.Secrets.UnitExistsPlain = savedExistsPlain end
+        env.GetArenaOpponentSpec, env.GetSpecializationInfoByID = savedSpec, savedSpecInfo
+    end
+end
+
+-- Live stop while arena stealth and trinket overlays are visible must hide them immediately.
+if flavor == "Mainline" then
+    local world, core, _, Settle = Login({})
+    local Lifecycle, UF, env = core.Lifecycle, core.UF, world.env
+    if UF.frames.arena1 then
+        local arenaLive = true
+        env.Enum = { PvPMatchState = { Waiting = 1, StartUp = 2, Engaged = 3 } }
+        env.C_PvP = {
+            IsMatchConsideredArena = function() return true end,
+            GetActiveMatchState = function() return 3 end,
+            IsMatchActive = function() return true end,
+            IsMatchComplete = function() return false end,
+            RequestCrowdControlSpell = function() end,
+        }
+        local function TestExists(u) return u == "arena1" and arenaLive or false end
+        env.UnitExists = TestExists
+        if core.Secrets then core.Secrets.UnitExistsPlain = TestExists end
+        world:FireEvent("ARENA_OPPONENT_UPDATE", "arena1", "seen")
+        local trinket1 = core.ArenaTrinkets and core.ArenaTrinkets.Holder(1)
+        Check(trinket1 and trinket1:IsShown(),
+            "arena trinket holder did not show before live stop")
+        arenaLive = false
+        world:FireEvent("ARENA_OPPONENT_UPDATE", "arena1", "unseen")
+        local stealth1 = core.PublicGlobals.MSUF_ArenaStealthOverlay1
+        Check(stealth1 and stealth1:IsShown(),
+            "arena stealth overlay did not show before live stop")
+        Check(Lifecycle.SetSystemWantedOff("unitframes", true) == true, "live unitframes stop refused")
+        Check(not trinket1:IsShown(), "live stop left arena trinket holder visible")
+        Check(not stealth1:IsShown(), "live stop left arena stealth overlay visible")
+        Check(not env.MSUF_DB.arena or env.MSUF_DB.arena.enabled ~= false, "live stop altered saved arena.enabled")
+        Settle()
+    end
 end
 
 -- A profile apply that changes a switch acts like the menu switch. In combat it waits for the apply at combat end.

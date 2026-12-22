@@ -40,6 +40,7 @@ local function ArenaConf()
 end
 
 local function ArenaEnabled()
+    if MSUF.Lifecycle and MSUF.Lifecycle.SystemOff("unitframes") then return false end
     local conf = ArenaConf()
     return not conf or conf.enabled ~= false
 end
@@ -477,12 +478,35 @@ local function WireEvents()
     register("PLAYER_REGEN_ENABLED", "MSUF_ARENA_MATCH_REGEN", HandleArenaMatchEvent)
 end
 
+local function StopArenaMatch()
+    if MSUF.EventBus and MSUF.EventBus.UnregisterAll then
+        MSUF.EventBus:UnregisterAll("MSUF_ARENA_MATCH_")
+    end
+    prepActive = false
+    classicMatchEngaged = false
+    SyncPrepVisibility(0)
+    local inCombat = InCombat()
+    for index = 1, MAX_ARENA do
+        unseenSlots[index] = nil
+        local frame = ArenaFrame(index)
+        if frame then
+            ClearPrepFrame(frame)
+            if not inCombat and frame.Hide then frame:Hide() end
+        end
+        local overlay = stealthOverlays[index]
+        if overlay and overlay.Hide then overlay:Hide() end
+    end
+end
+
 -- Defensive: Client.UnsupportedUnits marks arena absent on Classic Era, whose
 -- TOC still loads this module. The helpers stay exported, but no arena event
 -- is subscribed there.
 local client = MSUF.Client
 if client.SupportsUnit("arena1") ~= false then
     WireEvents()
+    if MSUF.Lifecycle and MSUF.Lifecycle.OnSystemStop then
+        MSUF.Lifecycle.OnSystemStop("unitframes", StopArenaMatch)
+    end
 end
 
 ExportPublic("MSUF_ArenaMatch_SyncPrepDisplay", SyncPrepDisplay)

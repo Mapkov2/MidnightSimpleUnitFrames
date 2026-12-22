@@ -120,6 +120,7 @@ local function ApplyTrinketShape(owner, cooldown, ...)
 end
 
 local function ArenaEnabled()
+    if MSUF.Lifecycle and MSUF.Lifecycle.SystemOff("unitframes") then return false end
     local conf = ArenaConf()
     return not conf or conf.enabled ~= false
 end
@@ -645,11 +646,26 @@ local function WireEvents()
     end
 end
 
+local function StopArenaTrinkets()
+    if MSUF.EventBus and MSUF.EventBus.UnregisterAll then
+        MSUF.EventBus:UnregisterAll("MSUF_ARENA_TRINKET_")
+    end
+    mistsLogLive = false
+    cooldownEventLive = false
+    previewSlots = 0
+    for index = 1, MAX_ARENA do
+        ResetSlot(index)
+    end
+end
+
 -- Defensive: Client.UnsupportedUnits marks arena absent on Classic Era, whose
 -- TOC still loads this module. The trinket export stays, but no arena event is
 -- subscribed and no relay is attached there.
 if Client.SupportsUnit("arena1") ~= false then
     WireEvents()
+    if MSUF.Lifecycle and MSUF.Lifecycle.OnSystemStop then
+        MSUF.Lifecycle.OnSystemStop("unitframes", StopArenaTrinkets)
+    end
 end
 
 ExportPublic("MSUF_ArenaMatch_SyncTrinketIcons", function()
