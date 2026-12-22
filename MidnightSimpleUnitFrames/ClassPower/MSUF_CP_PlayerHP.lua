@@ -994,12 +994,9 @@ local function UpdateText(hp, maxHP)
         hideLeft, hideRight = hideRight, hideLeft
     end
     if PHP._compactText == true then
-        local compactMode = center ~= "NONE" and center or right
-        local compactHide = center ~= "NONE" and hideCenter or hideRight
-        if compactMode == "NONE" then
-            compactMode = left
-            compactHide = hideLeft
-        end
+        local compactMode, compactHide = center, hideCenter
+        if compactMode == "NONE" then compactMode, compactHide = right, hideRight end
+        if compactMode == "NONE" then compactMode, compactHide = left, hideLeft end
         SetText(PHP.left, "")
         SetText(PHP.right, "")
         if compactMode == "NONE" then

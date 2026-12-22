@@ -114,6 +114,47 @@ visual.Update("UNIT_HEALTH")
 local colorViolations = colorStop()
 assert(#colorViolations == 0, table.concat(colorViolations, "\n"))
 assert(Secrets.IsSecret(bar.r) and php.bar._phpR == nil and php.bar._msufStatusR == nil, "secret gradient compared/cached")
+-- Compact text (e.g. Orb) keeps each slot's own percent-symbol flag instead of falling through to right.
+do
+    local function Label()
+        local region = {}
+        function region:SetText(value) self.text = value end
+        function region:SetFormattedText(fmt, value) self.fmt, self.val = fmt, value end
+        return region
+    end
+    php._colorMode = "DARK"
+    php._compactText = true
+    php.left, php.center, php.right = Label(), Label(), Label()
+    local bars = injected._cpDB.bars
+    bars.playerHPBarShowText = true
+    bars.playerHPBarUsePlayerText = false
+    bars.playerHPBarTextLeft = "NONE"
+    bars.playerHPBarTextCenter = "PERCENT"
+    bars.playerHPBarTextRight = "PERCENT"
+    bars.playerHPBarTextCenterHidePercentSymbol = false
+    bars.playerHPBarTextRightHidePercentSymbol = true
+    hp, maximum = 600, 1000
+    php._hp = nil; visual.Update("FULL_REFRESH")
+    assert(php.center.text == "60%", "compact center inherited right slot's hide-percent flag: " .. tostring(php.center.text))
+    -- Global hide-percent on with explicit center=false must also keep the %.
+    local prevDB = _G.MSUF_DB
+    _G.MSUF_DB = { general = { hidePercentSymbol = true } }
+    bars.playerHPBarTextRightHidePercentSymbol = nil
+    php._hp = nil; visual.Update("FULL_REFRESH")
+    assert(php.center.text == "60%", "compact center fell through to global hide-percent via right slot: " .. tostring(php.center.text))
+    -- Right fallback keeps its own flag when center is NONE.
+    bars.playerHPBarTextCenter = "NONE"
+    php._hp = nil; visual.Update("FULL_REFRESH")
+    assert(php.center.text == "60", "compact right fallback lost its hide-percent flag: " .. tostring(php.center.text))
+    -- Left fallback keeps its own flag when center and right are NONE.
+    bars.playerHPBarTextRight = "NONE"
+    bars.playerHPBarTextLeft = "PERCENT"
+    bars.playerHPBarTextLeftHidePercentSymbol = false
+    php._hp = nil; visual.Update("FULL_REFRESH")
+    assert(php.center.text == "60%", "compact left fallback lost its hide-percent flag: " .. tostring(php.center.text))
+    _G.MSUF_DB = prevDB
+    php._compactText, php.left, php.center, php.right = nil, nil, nil, nil
+end
 for _, name in ipairs({ "SetBarMinMaxKnown", "SetBarValueKnown", "SetBarSmoothing", "ClassColor", "GradientColor", "ApplyHealthStatusColor" }) do
     local saved = common[name]
     for _, missing in ipairs({ false, 7, {} }) do
