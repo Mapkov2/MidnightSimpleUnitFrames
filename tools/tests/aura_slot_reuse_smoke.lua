@@ -1,5 +1,6 @@
 local root, client = assert(arg[1]), arg[2] or "Mainline"
 local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
+local reads = 0
 local h = Harness.New(root, client, { beforeBoot = function(h)
     local loadGraph = h.world.LoadGraph
     function h.world:LoadGraph(addon, ...)
@@ -7,6 +8,8 @@ local h = Harness.New(root, client, { beforeBoot = function(h)
     end
     h.env.C_AddOns.IsAddOnLoaded = function() return true end
     h.env.UnitCanAssist = function() return true end
+    h.env.INVSLOT_MAINHAND, h.env.INVSLOT_OFFHAND = 16, 17
+    h.env.C_PaperDollInfo = { GetTemporaryEnchantmentInfo = function() reads = reads + 1 end }
     -- Native AddAuraSlot initializes the allocated button immediately.
     local M = h.widgets.Methods
     local function Noop() end
@@ -91,5 +94,44 @@ writeName(t, "Dana")
 it.enabled = true
 applyTarget()
 assert(overlayOf() == first and first:GetText() == "Dana", "re-enabled overlay lost a name change")
+
+local player = h.env.CreateFrame("Frame", nil, h.env.UIParent)
+player.MSUFUnitKey = "player"
+local row = Model.CustomContainer("player", 1, true)
+row.enabled, row.spellIDs, row.auraType = true, {}, "BUFF"
+row.placed = { max = 4, reminderEnabled = true }
+row.reminderEnchantMainHand, row.reminderEnchantOffHand = true, true
+assert(Model.AddCustomContainerSpell("player", 1, 1459, true))
+assert(Model.AddCustomContainerSpell("player", 1, 22812, true))
+local function applyPlayer()
+    Model.Apply("player", "EDIT")
+    drain()
+end
+db.showPlayer = true
+A3.BumpRuntimeConfig()
+A3.EnableFrame(player)
+drain()
+local function placeholder(id)
+    local prefix = type(id) == "number" and "msuf_si_reminder_1_" or "msuf_si_reminderench_1_"
+    return assert(player._msufA3SpellIndicatorMissingFrames[prefix .. id], "missing placeholder " .. id)
+end
+local function weaponReads()
+    reads = 0
+    h.widgets:FireEvent("WEAPON_ENCHANT_CHANGED")
+    return reads
+end
+local a, b = placeholder(1459), placeholder(22812)
+local main, off = placeholder("mainHand"), placeholder("offHand")
+assert(a:IsShown() and b:IsShown() and main:IsShown() and off:IsShown() and weaponReads() == 2)
+assert(Model.RemoveCustomContainerSpell("player", 1, 22812))
+applyPlayer()
+assert(a:IsShown() and not b:IsShown(), "removed spell left a visible placeholder")
+assert(Model.AddCustomContainerSpell("player", 1, 22812, true))
+applyPlayer()
+assert(a:IsShown() and b:IsShown() and placeholder(22812) == b)
+row.reminderEnchantOffHand = false
+applyPlayer()
+assert(main:IsShown() and not off:IsShown() and weaponReads() == 1, "removed hand remained active")
+assert(a:IsShown() and b:IsShown(), "retiring the enchant row hid a spell")
 
 print("aura_slot_reuse_smoke: PASS " .. client)
