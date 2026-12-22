@@ -78,8 +78,8 @@ local function GameplayDeclarations(anchorValues,frameAnchors)
             { "Crosshair: color by melee range to target (green=in range, red=out)" } },
         meleeSpellPerClass = { "flowToggle", "meleeSpellPerClass", nil, { "Store per class" } },
         meleeSpellPerSpec = { "flowToggle", "meleeSpellPerSpec", nil, { "Store per spec" } },
-        crosshairThickness = { "slider", "crosshairThickness", nil, { "Crosshair thickness", 1, 12, 1 } },
-        crosshairSize = { "slider", "crosshairSize", nil, { "Crosshair size", 20, 120, 2 } },
+        crosshairThickness = { "slider", "crosshairThickness", nil, { "Crosshair thickness", 1, 10, 1 } },
+        crosshairSize = { "slider", "crosshairSize", nil, { "Crosshair size", 20, 80, 2 } },
     }
 end
 local function GameplayRow(declarations,key,layout,apply,defaultApply)

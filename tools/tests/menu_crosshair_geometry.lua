@@ -21,6 +21,16 @@ local preview = Slice.Read(root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu
 assert(preview:find("MSUF.Gameplay.PaintCrosshairGeometry(preview", 1, true), "preview does not use runtime painter")
 assert(source:find("GameplayHelpers.PaintCrosshairGeometry(crosshairFrame, size, thickness)", 1, true), "runtime bypasses shared painter")
 assert(not preview:find("size * 0.28", 1, true), "preview retains four-arm geometry")
+-- Every value the two sliders offer is drawn as set.
+local sizeEnds = { preview:match('"Crosshair size", (%d+), (%d+), %d+ }') }
+local thicknessEnds = { preview:match('"Crosshair thickness", (%d+), (%d+), %d+ }') }
+for i = 1, 2 do
+    local size, thickness = assert(tonumber(sizeEnds[i])), assert(tonumber(thicknessEnds[i]))
+    local frame = { horiz = Texture(), vert = Texture() }
+    helpers.PaintCrosshairGeometry(frame, size, thickness)
+    assert(frame.horiz.w == size and frame.horiz.h == thickness,
+        ("the sliders offer %d/%d, the crosshair draws %d/%d"):format(size, thickness, frame.horiz.w, frame.horiz.h))
+end
 print("crosshair: preview/runtime 2 continuous lines; 2 native geometry calls")
 
 do
