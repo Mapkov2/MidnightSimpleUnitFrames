@@ -1364,19 +1364,22 @@ local function HandleEmpowerEvent(frame, event, ...)
     if event == "UNIT_SPELLCAST_EMPOWER_START" or event == "UNIT_SPELLCAST_EMPOWER_UPDATE" then
         local start = Empower.PlayerCastbar_EmpowerStart
         local castState = start and Engine.BuildCastState("player")
-        -- A late UPDATE can omit its ID. Keep the current cast while the live ID still confirms it.
-        local activeID = frame._msufActiveCastBarID
-        if frame.isEmpower ~= true and event == "UNIT_SPELLCAST_EMPOWER_UPDATE"
-            and activeID ~= nil and castState and castState.castBarID == activeID
-            and select(4, ...) ~= activeID and HasActivePlayerCast(frame) then
-            return true
+        local isUpdate = event == "UNIT_SPELLCAST_EMPOWER_UPDATE"
+        if isUpdate and frame.isEmpower ~= true and castState then
+            local liveID, activeID = castState.castBarID, frame._msufActiveCastBarID
+            -- START can omit the ID. Bind it before a delayed empower STOP can match this cast.
+            if liveID ~= nil and select(4, ...) ~= liveID
+                and (activeID == liveID or (activeID == nil and castState.isEmpowered == false))
+                and HasActivePlayerCast(frame) then
+                if activeID == nil then frame._msufActiveCastBarID = liveID end
+                return true
+            end
         end
         -- A preceding channel's deferred stop yields to Empower. Release its
         -- textures once, including recovery through an Empower update.
         if frame._msufPlayerChannelTickRuntimeActive == true then
             HideChannelHasteMarkers(frame)
         end
-        local isUpdate = event == "UNIT_SPELLCAST_EMPOWER_UPDATE"
         if not isUpdate then ClearPendingPlayerInterrupt(frame) end
         -- Recovery through an update starts the Empower too: it takes the
         -- identity START would have, its STOP must not match a stale one.

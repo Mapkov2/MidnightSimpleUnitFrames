@@ -84,10 +84,11 @@ for _, secret in ipairs({ false, true }) do
         world:Broadcast(event, world:Payload(event, "player", id))
     end
     local watch = world:Watch(world:CastbarPaths())
-    local function CheckLateUpdate(updateID)
-        world:StartCast("player", "Normal cast", 2, 501)
-        Fire("UNIT_SPELLCAST_START", 501)
-        assert(player:IsShown() and player.MSUF_castActive == true, "initial cast missing")
+    local function CheckLateUpdate(startID, updateID)
+        local cast = world:StartCast("player", "Normal cast", 2, startID)
+        Fire("UNIT_SPELLCAST_START", startID)
+        assert(player:IsShown() and player.MSUF_castActive and player._msufActiveCastBarID == startID, "initial cast missing")
+        cast.castBarID = 501
         Fire("UNIT_SPELLCAST_EMPOWER_UPDATE", updateID)
         assert(not player.isEmpower and player._msufActiveCastBarID == 501,
             "late empower UPDATE " .. tostring(updateID) .. " took over normal cast 501")
@@ -99,8 +100,10 @@ for _, secret in ipairs({ false, true }) do
         world:Advance(0.5)
         assert(not player:IsShown() and not player.MSUF_castActive and not player.isEmpower, "normal STOP left cast 501 on screen")
     end
-    CheckLateUpdate(500)
-    CheckLateUpdate(nil)
+    CheckLateUpdate(501, 500)
+    CheckLateUpdate(501, nil)
+    CheckLateUpdate(nil, 500)
+    CheckLateUpdate(nil, nil)
     world:StartChannel("player", "Channel", 3, 502)
     Fire("UNIT_SPELLCAST_CHANNEL_START", 502)
     assert(player:IsShown() and player.MSUF_isChanneled == true, "channel reuse missing")
@@ -116,19 +119,22 @@ for _, secret in ipairs({ false, true }) do
     Fire("UNIT_SPELLCAST_EMPOWER_STOP", 503)
     world:Advance(0.1)
     for _, key in ipairs(fields) do assert(player[key] == nil, "real empower stop retained " .. key) end
-    world:StartCast("player", "Next cast", 2, 504)
-    Fire("UNIT_SPELLCAST_START", 504)
-    assert(player:IsShown() and player.MSUF_castActive == true and not player.isEmpower, "post-empower cast missing")
-
-    -- The same ID mismatch is a real takeover when the live cast has changed.
-    world.casting.player = nil
-    world:StartChannel("player", "Fire Breath", 1.2, 505, { empowered = true, spellID = 357208 })
-    Fire("UNIT_SPELLCAST_EMPOWER_UPDATE", 505)
-    assert(player:IsShown() and player.isEmpower and player._msufActiveCastBarID == 505 and player.empowerNextStage == 1,
-        "first UPDATE failed to recover the new empower over cast 504")
-    world.channeling.player = nil
-    Fire("UNIT_SPELLCAST_EMPOWER_STOP", 505)
-    assert(not player.isEmpower, "recovered empower ignored its STOP")
+    -- A real empower can replace a normal cast before its START reaches the bar.
+    local function CheckRecovery(startID, updateID)
+        world:StartCast("player", "Next cast", 2, startID)
+        Fire("UNIT_SPELLCAST_START", startID)
+        assert(player:IsShown() and player.MSUF_castActive and not player.isEmpower, "post-empower cast missing")
+        world.casting.player = nil
+        world:StartChannel("player", "Fire Breath", 1.2, 505, { empowered = true, spellID = 357208 })
+        Fire("UNIT_SPELLCAST_EMPOWER_UPDATE", updateID)
+        assert(player:IsShown() and player.isEmpower and player._msufActiveCastBarID == 505 and player.empowerNextStage == 1,
+            "first UPDATE failed to recover the new empower")
+        world.channeling.player = nil
+        Fire("UNIT_SPELLCAST_EMPOWER_STOP", 505)
+        assert(not player.isEmpower, "recovered empower ignored its STOP")
+    end
+    CheckRecovery(504, 505)
+    CheckRecovery(nil, nil)
     local violations = watch()
     assert(#violations == 0, table.concat(violations, " | "))
     assert(#world.errors == 0, table.concat(world.errors, " | "))
