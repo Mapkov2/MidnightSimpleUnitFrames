@@ -176,6 +176,12 @@ local GROUP_COLOR_KEYS = KSW [[
     hlFocusColorR hlFocusColorG hlFocusColorB groupBorderR groupBorderG groupBorderB groupBorderA
     ciAggroColorR ciAggroColorG ciAggroColorB healerManaTextR healerManaTextG healerManaTextB
 ]]
+-- The Colors page writes these to general and the eight unit tables in SetGeneralAndUnitRGB.
+local UNIT_LAYER_COLOR_KEYS = KSW [[
+    texLayerColorR texLayerColorG texLayerColorB texLayerGradient2R texLayerGradient2G texLayerGradient2B
+    texLayer2ColorR texLayer2ColorG texLayer2ColorB texLayer2Gradient2R texLayer2Gradient2G texLayer2Gradient2B
+    texLayer3ColorR texLayer3ColorG texLayer3ColorB texLayer3Gradient2R texLayer3Gradient2G texLayer3Gradient2B
+]]
 local function ResetTableToDefaults(dst, src)
     if type(dst) ~= "table" then return end
     for key in pairs(dst) do
@@ -401,6 +407,9 @@ local function ResetColorsPage(db, defaults)
     end)
     for _, key in ipairs({ "gf_party", "gf_raid", "gf_mythicraid" }) do
         ResetUnitFiltered(db, defaults, key, function(scopeKey) return GROUP_COLOR_KEYS[scopeKey] == true end)
+    end
+    for _, page in pairs(UNIT_PAGE_RESETS) do
+        if page.unit ~= "arena" then ResetKeySet(db[page.unit], defaults[page.unit], UNIT_LAYER_COLOR_KEYS) end
     end
 end
 local function ResetMiscPage(db, defaults)
