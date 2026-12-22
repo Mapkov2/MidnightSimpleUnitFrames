@@ -1807,6 +1807,42 @@ do
     Check(EM2.Undo.DoUndo() and playerConf.offsetX == playerX + 40 and targetConf.offsetX == targetX + 40,
         "group: nudge undo did not restore every member")
 
+    -- A raid block takes the same steps, also when its odd size puts its edges on half a pixel.
+    do
+        local raid, saved, wasInRaid = core.GF.GetConf("raid"), {}, inRaid
+        for _, key in ipairs({ "enabled", "width", "height", "spacing", "offsetX", "offsetY" }) do saved[key] = raid[key] end
+        raid.enabled, raid.width, raid.height, raid.spacing, raid.offsetX, raid.offsetY = true, 80, 33, 5, 0, 120
+        inRaid = false
+        Public("MSUF_GF_EM2_ShowPreview")()
+        world.widgets:RunTimers()
+        local block = assert(EM2.Registry.Get("gf_raid").getFrame()._msufGFLogicalAnchor, "group: no raid samples")
+        assert(block:GetLeft() % 1 == 0.5 and block:GetTop() % 1 == 0.5, "group: the raid block does not stand on half a pixel")
+        shift = true
+        Press("gf_raid")
+        shift = false
+        assert(EM2.Movers.GroupCount() == 4, "group: Shift-click did not add the raid")
+        for _, arrow in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+            local playerX, playerY = Physical(player)
+            local startX, startY = Physical(block)
+            for _ = 1, 5 do
+                Check(EM2.Nudge.By(arrow[1], arrow[2]), "group: the arrows were refused with a raid in it")
+                world.widgets:RunTimers()
+            end
+            local x, y = Physical(player)
+            local raidX, raidY = Physical(block)
+            local dx, dy = 5 * arrow[1], 5 * arrow[2]
+            Check(Near(x - playerX, dx) and Near(y - playerY, dy) and Near(raidX - startX, dx) and Near(raidY - startY, dy),
+                ("group: 5 arrow key presses (%d/%d) moved Player by %g/%g and the raid by %g/%g"):format(arrow[1], arrow[2],
+                    x - playerX, y - playerY, raidX - startX, raidY - startY))
+        end
+        shift = true
+        for _, key in ipairs({ "gf_raid", riderKey, riderKey }) do Press(key) end
+        shift, inRaid = false, wasInRaid
+        for key, value in pairs(saved) do raid[key] = value end
+        Public("MSUF_GF_EM2_ShowPreview")()
+        world.widgets:RunTimers()
+    end
+
     -- A Suite bar stands on the screen at its frame's measured spot and names that frame.
     local anchorRider = PlaceRider
     PlaceRider = function(x, y)

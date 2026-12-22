@@ -674,12 +674,16 @@ local function SyncContainer(kind)
   if container._msufGFEditLabel then container._msufGFEditLabel:SetShown(fallbackVisuals) end
   local bounds = runtime and RuntimeBounds(kind) or PreviewBounds(kind)
   local centerToGridX, centerToGridY = gridDX, gridDY
-  if bounds then
+  if SetFrameToBounds(container, bounds) then
+    container._msufGFGridWidth = max((bounds.r or 0) - (bounds.l or 0), 1)
+    container._msufGFGridHeight = max((bounds.t or 0) - (bounds.b or 0), 1)
     local anchor = runtime or container._msufGFLogicalAnchor
     local anchorCX, anchorCY = FrameCenterToUI(anchor)
-    if anchorCX and anchorCY then
-      local mx = anchorCX - ((bounds.l + bounds.r) * 0.5)
-      local my = anchorCY - ((bounds.b + bounds.t) * 0.5)
+    -- Measured from the container, which stands on whole pixels: from the bounds, each arrow key press of a Shift-click
+    -- group would add the half pixel between the two.
+    local containerCX, containerCY = FrameCenterToUI(container)
+    if anchorCX and containerCX then
+      local mx, my = anchorCX - containerCX, anchorCY - containerCY
       local limX = max(totalW, 1)
       local limY = max(totalH, 1)
       if (mx - gridDX) <= limX and (gridDX - mx) <= limX
@@ -687,10 +691,6 @@ local function SyncContainer(kind)
         centerToGridX = mx
         centerToGridY = my
       end
-    end
-    if SetFrameToBounds(container, bounds) then
-      container._msufGFGridWidth = max((bounds.r or 0) - (bounds.l or 0), 1)
-      container._msufGFGridHeight = max((bounds.t or 0) - (bounds.b or 0), 1)
     end
   end
   container._msufGFDragCenterToGridX = centerToGridX
