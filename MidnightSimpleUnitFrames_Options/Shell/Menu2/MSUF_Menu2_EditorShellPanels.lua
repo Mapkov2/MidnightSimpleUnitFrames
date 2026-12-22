@@ -338,6 +338,7 @@ local function OpenHit(row)
         M.NavigateMenu(ui.Reveal, ui, ui.scope, part.key, hit.setting)
         if ui.homes then M.EditorPilot.Flash(ui.unitEditorWidgets and ui.unitEditorWidgets[hit.setting.key]) end
     else M.NavigateMenu(ui.SelectPart, ui, part.key) end
+    if not hit.setting and ui.query and ui.query ~= "" and row.hit == hit then M.EditorPilot.Flash(row) end
     if part and ui.inspectedKey == part.key then M.EditorPreview.PreferPart(ui, part) end
 end
 -- A list switch or the actions note's "Turn on" writes the part's switch; the part's rows repaint in `mode`.
@@ -1466,8 +1467,8 @@ function List.Build(body, ui)
     icon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
     icon:SetSize(12, 12)
     icon:SetPoint("LEFT", search, "LEFT", 5, 0)
-    local clear = T.Button(search, "×", 16, 16, { noSearch = true, history = false })
-    clear:SetPoint("RIGHT", search, "RIGHT", -2, 0)
+    local clear = T.SearchClearButton(search)
+    M.AddTooltip(clear, "Clear search", "Clears the search field.", { hook = true })
     clear:SetScript("OnClick", function() search:SetText("") search:SetFocus() end)
     clear:Hide()
     ui.search = search
@@ -1501,9 +1502,20 @@ function List.Build(body, ui)
         hint:SetShown(text == "")
         clear:SetShown(text ~= "")
         keys:SetShown(text ~= "")
-        ui.query, ui.matchesDirty, ui.cursor = text:lower():match("^%s*(.-)%s*$"), true, 1
-        ui.listScroll:SetVerticalScroll(0)
+        local query = text:lower():match("^%s*(.-)%s*$")
+        if query ~= "" and (not ui.query or ui.query == "") then
+            ui.beforeSearch, ui.beforeScope = ui.listScroll:GetVerticalScroll(), ui.scope
+        end
+        ui.query, ui.matchesDirty, ui.cursor = query, true, 1
+        if query ~= "" then ui.listScroll:SetVerticalScroll(0) end
         List.Layout(panel)
+        if query == "" and ui.beforeSearch then
+            if ui.scope == ui.beforeScope then
+                local limit = math.max(0, ui.listChild:GetHeight() - ui.listScroll:GetHeight())
+                ui.listScroll:SetVerticalScroll(math.min(limit, ui.beforeSearch))
+            end
+            ui.beforeSearch, ui.beforeScope = nil, nil
+        end
     end)
     search:SetScript("OnArrowPressed", function(_, key) Arrow(ui, key) end)
     search:SetScript("OnEnterPressed", function(self)

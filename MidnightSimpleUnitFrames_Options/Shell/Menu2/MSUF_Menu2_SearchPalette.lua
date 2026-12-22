@@ -634,17 +634,10 @@ M.CreateNavSearchPalette = CreatePaletteController
 function M.AttachSearchClearButton(searchBox, onClear)
     if not (searchBox and T) then return nil end
     if searchBox._msuf2ClearButton then return searchBox._msuf2ClearButton end
-    local clear = PixelLayoutRegion(CreateFrame("Button", nil, searchBox))
-    clear:SetSize(18, 18)
-    clear:SetPoint("RIGHT", searchBox, "RIGHT", -4, 0)
+    local clear = T.SearchClearButton(searchBox)
     clear:SetFrameLevel((searchBox.GetFrameLevel and searchBox:GetFrameLevel() or 1) + 4)
     clear:EnableMouse(true)
     clear:RegisterForClicks("LeftButtonUp")
-    local glyph = T.Font(clear, "GameFontDisableSmall", "x", T.colors.dim)
-    T.StyleFontString(glyph, T.colors.dim, 2)
-    glyph:SetPoint("CENTER", clear, "CENTER", 0, 0)
-    clear:SetScript("OnEnter", function() glyph:SetTextColor(1, 1, 1, 0.95) end)
-    clear:SetScript("OnLeave", function() T.StyleFontString(glyph, T.colors.dim, 2) end)
     clear:SetScript("OnClick", function()
         M.Widgets.PlayMenuClickSound()
         searchBox:SetText("")
@@ -652,7 +645,7 @@ function M.AttachSearchClearButton(searchBox, onClear)
         if searchBox.SetFocus then searchBox:SetFocus() end
     end)
     if M.AddTooltip then
-        M.AddTooltip(clear, "Clear search", "Clears the search field.")
+        M.AddTooltip(clear, "Clear search", "Clears the search field.", { hook = true })
     end
     local function Sync()
         local hasText = TrimText(searchBox:GetText() or "") ~= ""
