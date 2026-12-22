@@ -548,6 +548,66 @@ do
     print("PASS six rune reads with one or three outputs")
 end
 
+-- The first Cat Form of a session can come in combat: the new bar needs a place
+-- at once, keeps it for the fight and takes its final one afterwards.
+for _, flavor in ipairs({ "Mainline", "Forever" }) do
+    local form
+    local druid = Harness.New(root, flavor, { beforeBoot = function(h)
+        MenuWorld.InstallNativeUnitInputs(h.world)
+        local e = h.env
+        e.UnitClass = function() return "Druid", "DRUID", 11 end
+        e.C_SpecializationInfo.GetSpecialization = function() return 2 end
+        e.GetShapeshiftFormID = function() return form end
+        e.UnitHasVehicleUI = function() return false end
+        e.UnitPowerType = function()
+            if form then return 3, "ENERGY" end
+            return 0, "MANA"
+        end
+        e.UnitPowerMax = function(_, kind) return kind == 4 and 5 or 100 end
+        e.UnitPower = function(_, kind) return kind == 4 and 3 or 50 end
+        e.GetComboPoints = function() return 3 end
+    end })
+    local db = druid.UF.Config.GetDB().bars
+    -- Mainline: anchored to a cooldown row whose place was never cached.
+    db.showClassPower, db.classPowerAnchorToCooldown = true, flavor == "Mainline"
+    local unit = druid.env.CreateFrame("Frame", nil, druid.env.UIParent)
+    unit:SetSize(200, 30)
+    druid.UF.frames.player = unit
+    local rebuild = druid.core.Require("MSUF_ClassPower_Refresh", "first combat form test")
+    local function Bar()
+        for _, frame in ipairs(druid.widgets.frames) do
+            if frame:GetName() == "MSUF_ClassPowerContainer" then return frame end
+        end
+    end
+    rebuild()
+    assert(not Bar(), "caster form already built the resource")
+    druid:EnterCombat()
+    form = 1
+    rebuild()
+    local bar = assert(Bar(), "Cat Form built no resource in combat")
+    local function CheckPlace(label)
+        local point, anchor = bar:GetPoint(1)
+        assert(bar:IsShown() and bar:GetNumPoints() == 1 and point == "TOPLEFT" and anchor == unit,
+            flavor .. " combo points have no place " .. label)
+    end
+    CheckPlace("in combat")
+    local moves, setPoint = 0, bar.SetPoint
+    bar.SetPoint = function(...) moves = moves + 1 return setPoint(...) end
+    rebuild()
+    CheckPlace("after a second combat refresh")
+    assert(moves == 0, "a placed bar moved again in combat")
+    -- A container promoted into a protected anchor family is never placed in combat.
+    bar:ClearAllPoints()
+    bar._msufLayoutInitialized, bar.IsProtected = nil, function() return true end
+    rebuild()
+    assert(moves == 0 and bar:GetNumPoints() == 0, "a protected container was anchored in combat")
+    bar.IsProtected = nil
+    druid:LeaveCombat()
+    rebuild()
+    CheckPlace("after combat")
+end
+print("PASS first combat Cat Form places the resource once")
+
 -- Health and power share a frame but invalidate different visibility rules.
 do
     local path = root .. "/MidnightSimpleUnitFrames/ClassPower/MSUF_CP_Visibility.lua"

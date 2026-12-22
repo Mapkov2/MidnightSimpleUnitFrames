@@ -201,6 +201,9 @@ builders.LAYOUT = function(E)
         end
         if inLockdown and CP.container._msufPositionInitialized ~= true then
             positionDeferred = true
+            --- Nothing to freeze before the first point: without one the bar is not drawn.
+            positionFrozen = CP.container:GetNumPoints() > 0
+                or (CP.container.IsProtected and CP.container:IsProtected())
             if CP.container._msufPositionReanchorRequested ~= true then
                 CP.container._msufPositionReanchorRequested = true
                 RequestUFReanchorAfterCombat()
