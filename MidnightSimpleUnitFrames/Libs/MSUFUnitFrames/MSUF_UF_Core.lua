@@ -1297,9 +1297,14 @@ local function SelectElementUpdate(element, frame)
   return update
 end
 
-SelectElementEventUpdate = function(element, frame, event, update)
+local function EventSelector(element)
   local selector = element and element.SelectEventUpdate
-  if type(selector) == "function" then
+  if type(selector) == "function" then return selector end
+end
+
+SelectElementEventUpdate = function(element, frame, event, update)
+  local selector = EventSelector(element)
+  if selector then
     return selector(frame, frame and frame.MSUFSpec, event, update) or update
   end
   return update
@@ -1954,8 +1959,7 @@ local function FrameEventRouteInputsMatch(frame)
       if not route or route.update ~= update then return false end
       local events = ElementEvents(element, false, frame, spec)
       local unitlessEvents = ElementEvents(element, true, frame, spec)
-      local selector = element.SelectEventUpdate
-      if type(selector) ~= "function" then selector = nil end
+      local selector = EventSelector(element)
       count = MatchEventList(route.events, events, selector, frame, spec, update, selections, count)
       if not count then return false end
       count = MatchEventList(route.unitlessEvents, unitlessEvents, selector, frame, spec, update, selections, count)
