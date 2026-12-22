@@ -512,13 +512,10 @@ local function StartAuraDragCapture(group)
     if capture.SetFrameLevel then
         capture:SetFrameLevel(math_max(1500, (group.GetFrameLevel and (group:GetFrameLevel() or 0) or 0) + 200))
     end
-    MSUF.EditModeKinds.Attach("aura", capture, function(_, elapsed)
+    -- Only the group drives motion. The capture still forwards releases outside it.
+    MSUF.EditModeKinds.Attach("aura", capture, function()
         local target = activeAuraDragGroup
-        if target and target._dragging then
-            AuraGroupDragOnUpdate(target, elapsed)
-        else
-            StopAuraDragCapture(target)
-        end
+        if not (target and target._dragging) then StopAuraDragCapture(target) end
     end)
     capture:Show()
 end

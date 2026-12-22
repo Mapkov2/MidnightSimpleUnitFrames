@@ -2245,6 +2245,18 @@ do
         Release(tBuff)
     end
     db.general.editModeSnapEnabled = false
+    PlaceLane(1)
+    db.general.editModeSnapEnabled = true
+    Hold(tBuff, "OnDragStart", 18, 12)
+    local readCursor, all = env.GetCursorPosition, EM2.Movers.All
+    local reads, scans = 0, 0
+    env.GetCursorPosition = function() reads = reads + 1 return readCursor() end
+    EM2.Movers.All = function(...) scans = scans + 1 return all(...) end
+    ticker:GetScript("OnUpdate")(ticker, .016)
+    env.GetCursorPosition, EM2.Movers.All = readCursor, all
+    Check(reads == 1 and scans == 1, ("aura lane: %d cursor reads and %d mover scans per held tick"):format(reads, scans))
+    Release(tBuff)
+    db.general.editModeSnapEnabled = false
     -- The widget stub only flips shown. Fire native visibility scripts on the drag owners.
     local attach = core.EditModeKinds.Attach
     core.EditModeKinds.Attach = function(kind, owner, callback)
