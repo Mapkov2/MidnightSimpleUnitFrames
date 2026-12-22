@@ -1425,7 +1425,10 @@ UpdateMixedFollowHealthFast = function(frame, event, unit, seedHP, seedMaxHP)
     return Prediction.UpdateHealthValue(frame, event, unit, seedHP, seedMaxHP)
   end
   local holder = frame.overAbsorbGlowBar
-  if holder and holder._msufOverAbsorbValuePlain == true then
+  -- Only trust the glow holder's zero while overlay or stripe actually owns its payload.
+  if (frame._msufPredictionOverAbsorbOverlay == true
+      or frame._msufPredictionFullHealthStripe == true)
+    and holder and holder._msufOverAbsorbValuePlain == true then
     local gateValue = holder._msufOverAbsorbValue
     if type(gateValue) ~= "number" or gateValue <= 0 then return end
   end

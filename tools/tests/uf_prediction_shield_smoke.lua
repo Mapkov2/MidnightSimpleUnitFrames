@@ -88,4 +88,17 @@ Check(shieldAmount == 0, "a full unit has no room for a shield that follows heal
 S.pct = 0.5
 w:Fire(frame, "target", "UNIT_HEALTH")
 Check(shieldAmount == SHIELD, "the shield ignored health after its anchor changed")
+
+-- A hostile first target never writes the overlay holder, so its initial zero must not gate Follow HP.
+hostile = true
+frame.overAbsorbGlowBar._msufOverAbsorbValue = 0
+frame.overAbsorbGlowBar._msufOverAbsorbValuePlain = true
+Configure({ healPredAnchorMode = ANCHOR.LEFT, absorbAnchorMode = ANCHOR.FOLLOW_HP,
+    fullHealthAbsorbStripe = false, overAbsorbOverlay = true }, 1)
+Check(shieldAmount == 0 and not frame.overAbsorbGlowBar:IsShown(), "hostile full target did not start at zero shield without glow")
+S.pct = 0.5
+w:Fire(frame, "target", "UNIT_HEALTH")
+Check(shieldAmount == SHIELD and not frame.overAbsorbGlowBar:IsShown(),
+    "hostile target kept empty shield after health drop: " .. tostring(shieldAmount))
+hostile = false
 print("PASS uf_prediction_shield_smoke " .. flavor)
