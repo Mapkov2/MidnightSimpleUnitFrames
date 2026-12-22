@@ -110,7 +110,7 @@ do
             if type(bucket) ~= "table" or not IndexedHistory(bucket) then
                 rows[#rows + 1] = { owner = owner, name = name, bucket = bucket, field = field, archived = archived,
                     legacy = true, key = LegacyKey(field, name, archived),
-                    entry = { data = type(bucket) == "table" and bucket.data or bucket } }
+                    entry = { data = Plain(bucket) and bucket.data } }
                 return
             end
             if aliases and Plain(bucket) then RememberLatestAlias(bucket, aliases) end
@@ -377,7 +377,11 @@ do
     function Schema.ExportProfileRecovery(key)
         local rows = Schema.ListProfileRecovery()
         for _, row in ipairs(rows) do
-            if row.key == key then return "return " .. Literal(row.entry.data, {}) end
+            if row.key == key then
+                local text = Plain(row.entry.data) and Literal(row.entry.data, {})
+                if text then return "return " .. text end
+                return nil
+            end
         end
     end
     function Schema.PurgeProfileRecovery(key)
@@ -449,7 +453,7 @@ do
                 if entry then break end
             end
         end
-        if type(entry) ~= "table" then return nil, "unknown profile backup" end
+        if not Plain(entry) or not Plain(entry.data) or not Literal(entry.data, {}) then return nil, "unknown profile backup" end
         local copy = CopyNewerProfile(entry.data, {})
         store.profiles[name] = copy
         return copy

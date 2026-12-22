@@ -7,6 +7,27 @@ C.Login(w, {})
 local schema, store = w.core.DefaultsSchema, w.env.MSUF_GlobalDB
 assert(type(schema.ListProfileRecovery) == "function", "account recovery budget/management missing")
 
+-- Listing damaged history must never turn export into an error or restore into a deletion.
+do
+    local entry = {}
+    local original = store.profiles.Default
+    store._newerRevisionBackups = { Default = { identity = 1, order = { "damaged" }, entries = { damaged = entry } } }
+    for _, data in ipairs({ false, "invalid", { invalid = math.huge } }) do
+        entry.data = data or nil
+        assert(not schema.ExportProfileRecovery("damaged"), "export accepted a damaged snapshot")
+        assert(not schema.RestoreProfileBackup("Default", "damaged") and store.profiles.Default == original,
+            "restore changed the destination of a damaged snapshot")
+    end
+    assert(schema.PurgeProfileRecovery("damaged") == 1)
+    for _, legacy in ipairs({ { revision = 18 }, { revision = 19, data = false }, { revision = 20, data = "invalid" } }) do
+        store._newerRevisionBackups = { Default = legacy }
+        local key = schema.ListProfileRecovery()[1].key
+        assert(not schema.ExportProfileRecovery(key), "export returned the legacy wrapper instead of missing data")
+        assert(not schema.RestoreProfileBackup("Default", key) and store.profiles.Default == original)
+        assert(schema.PurgeProfileRecovery(key) == 1)
+    end
+end
+
 -- SavedVariables serializes a shared recovery payload separately at each path.
 local function ReloadedBucket(key, identity)
     local data = { list = { false, 0, "" }, keyed = { [0] = "zero", [12345] = { enabled = false } } }
