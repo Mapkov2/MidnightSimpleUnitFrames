@@ -21,6 +21,10 @@ cast.timeText, cast.castText = Rect(160, 200, 15, 25), Rect(20, 100, 15, 25)
 local config = assert(em.Registry.Get("castbar_player"))
 config.getFrame, config.isEnabled = function() return cast end, function() return true end
 env.GetCursorPosition = function() return 180 * env.UIParent:GetEffectiveScale(), 20 * env.UIParent:GetEffectiveScale() end
+local unit = Rect(10, 210, 10, 30)
+unit.hpBar = Rect(10, 210, 10, 30)
+local unitConfig = assert(em.Registry.Get("player"))
+unitConfig.getFrame, unitConfig.isEnabled = function() return unit end, function() return true end
 em.State.IsActive = function() return true end
 em.Movers.Show()
 local mover = assert(em.Movers.Get("castbar_player"))
@@ -129,6 +133,33 @@ Fire("OnClick", "RightButton")
 assert(opened == 1, "right-click lost its route")
 Fire("OnDoubleClick", "RightButton")
 assert(opened == 2, "a right double-click swallowed its click")
+
+-- The live health text holds a secret on WoW 12 and WoW Forever (UnitHealth: SecretReturns) and has no width of its
+-- own, so the client answers secrets for all its edges (GetLeft and the others: SecretWhenAnchoringSecret). Nobody can
+-- tell whether the cursor is on it: both clicks open the bar it lies on, and no secret edge is compared or tested.
+if flavor == "Mainline" or flavor == "Forever" then
+    local Secrets = assert(loadfile(root .. "/tools/tests/classpower_secrets.lua"))()
+    local castMover, isSecret = mover, env.issecretvalue
+    env.issecretvalue = function(value) return Secrets.IsSecret(value) or isSecret(value) end
+    unit.hpTextRight = Rect(Secrets.New("number"), Secrets.New("number"), Secrets.New("number"), Secrets.New("number"))
+    mover = assert(em.Movers.Get("player"))
+    Fire("OnMouseDown", "LeftButton") Fire("OnMouseUp", "LeftButton")
+    local editMode = root .. "/MidnightSimpleUnitFrames/Shell/EditMode/MSUF_EditMode_"
+    for _, click in ipairs({ { "OnClick", "RightButton", "right-click" }, { "OnDoubleClick", "LeftButton", "double-click" } }) do
+        local handler = assert(mover:GetScript(click[1]))
+        opened = 0
+        M.cache.uf_editor.editorUI.inspectedKey = nil
+        local stop = Secrets.Watch({ editMode .. "Geometry.lua", editMode .. "Movers.lua" }, { strict = true })
+        local ok, message = pcall(handler, mover, click[2])
+        local misused = stop()
+        assert(ok, "a " .. click[3] .. " on a frame with live health text raised: " .. tostring(message))
+        assert(#misused == 0, "a " .. click[3] .. " tested a secret edge of the live health text: " .. tostring(misused[1]))
+        Settle()
+        local part = M.cache.uf_editor.editorUI.inspectedKey
+        assert(opened == 1 and part == "Health", "a " .. click[3] .. " on the live health text opened " .. opened .. " editor(s): " .. tostring(part))
+    end
+    mover, env.issecretvalue = castMover, isSecret
+end
 
 -- Combat: the same silent refusal as the right-click; nothing opens.
 mw.world.widgets:SetCombat(true)
