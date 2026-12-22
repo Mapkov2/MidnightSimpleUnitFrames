@@ -220,7 +220,13 @@ function W.Checkpoint(label, automatic)
     if not snapshot then return false, reason end
     local saved = Storage()
     saved.serial = (tonumber(saved.serial) or 0) + 1
-    local point = { id = saved.serial, profile = ProfileName(), label = tostring(label or "Restore point"):sub(1, 96),
+    label = tostring(label or "Restore point")
+    if #label > 96 then
+        local last = 96
+        while last > 0 and label:byte(last + 1) >= 128 and label:byte(last + 1) < 192 do last = last - 1 end
+        label = label:sub(1, last)
+    end
+    local point = { id = saved.serial, profile = ProfileName(), label = label,
         automatic = automatic == true, snapshot = snapshot, bytes = bytes, time = GetServerTime() }
     for _, previous in ipairs(saved.points) do
         if PrivatePoint(previous) then

@@ -60,6 +60,15 @@ do
     global.profileWorkbench = original
 end
 
+do
+    local glyph = string.char(231, 149, 140)
+    for _, prefix in ipairs({ "", "A", "AB", "ABC" }) do
+        assert(W.Checkpoint(prefix .. glyph:rep(32)))
+        assert(W.Points(true)[1].label == prefix .. glyph:rep(math.floor((96 - #prefix) / 3)),
+            "restore point label ended in a partial UTF-8 character")
+    end
+    assert(W.Checkpoint(("A"):rep(99)) and W.Points(true)[1].label == ("A"):rep(96))
+end
 local width = db.player.width
 local added, pointID = W.Checkpoint("Named version")
 assert(added)
