@@ -1,0 +1,67 @@
+-- The shield of a unit whose health and absorb are protected values, read back
+-- through opaque numbers that only this test can resolve.
+-- Usage: lua uf_prediction_shield_smoke.lua <repoRoot> <flavor>
+local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
+local flavor = arg[2] or "Mainline"
+local World = dofile(root .. "/tools/tests/health_tick_world.lua")
+local MAX, SHIELD = World.MAX_HEALTH, 30000
+
+local w
+local payload, alphaReads = {}, 0
+local function Opaque(number)
+    local value = w.Secrets.New("number")
+    payload[value] = number
+    return value
+end
+
+w = World.New(root, flavor, { beforeFile = function(path, env)
+    if not path:find("MSUF_UF_Elements_Prediction.lua", 1, true) then return end
+    local percent = env.UnitHealthPercent
+    env.UnitHealthPercent = function(unit, predicted, curve)
+        if not (w and w.S.secret and curve) then return percent(unit, predicted, curve) end
+        alphaReads = alphaReads + 1
+        return Opaque(curve:Evaluate(w.S.pct))
+    end
+end })
+local UF, S, frame = w.UF, w.S, w.single
+local ANCHOR = UF.Shared.ABSORB_ANCHOR
+
+local function Check(condition, message) if not condition then error(flavor .. ": " .. message, 2) end end
+
+local function Configure(settings, percent)
+    local general = UF.Config.GetDB().general
+    general.enableAbsorbBar, general.healPredEnabled = true, true
+    for key, value in pairs(settings) do general[key] = value end
+    S.secret, S.absorb, S.incoming, S.pct = true, SHIELD / MAX, 0.1, percent
+    UF.Config.Refresh()
+    UF.ApplySpec(frame, UF.Config.GetSpec("target"), "MSUF_APPLY", true)
+    w:Prime(frame, "target")
+end
+
+local shield = frame.absorbBar
+local shieldAmount, shieldWrites = nil, 0
+local setShield = shield.SetValue
+shield.SetValue = function(self, value, ...)
+    shieldAmount, shieldWrites = payload[value], shieldWrites + 1
+    return setShield(self, value, ...)
+end
+
+-- A new target keeps the token "target": the full-health stripe must follow the new unit's health.
+Configure({ healPredAnchorMode = ANCHOR.RIGHT, absorbAnchorMode = ANCHOR.RIGHT,
+    fullHealthAbsorbStripe = true, overAbsorbOverlay = false }, 1)
+local stripe = frame.overAbsorbGlowBar
+local stripeAlpha
+local setAlpha = stripe.SetAlpha
+stripe.SetAlpha = function(self, value, ...) stripeAlpha = payload[value] return setAlpha(self, value, ...) end
+for _, percent in ipairs({ 0.5, 1 }) do
+    S.pct = percent
+    w:Fire(frame, nil, "PLAYER_TARGET_CHANGED")
+    Check(stripeAlpha == (percent == 1 and 1 or 0),
+        "the stripe of the previous target stayed on a new one at " .. percent * 100 .. " % health")
+end
+w.core.ExportPublic("MSUF_GF_PredictionSync", true)
+alphaReads, shieldWrites = 0, 0
+w:Fire(frame, "target", "UNIT_ABSORB_AMOUNT_CHANGED")
+w.core.ExportPublic("MSUF_GF_PredictionSync", nil)
+Check(shieldWrites == 1 and alphaReads == 0, "a shield change on the same target read the stripe opacity again")
+print("PASS uf_prediction_shield_smoke " .. flavor)

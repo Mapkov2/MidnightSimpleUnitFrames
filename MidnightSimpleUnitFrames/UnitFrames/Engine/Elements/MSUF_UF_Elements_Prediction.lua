@@ -1787,6 +1787,8 @@ UpdateFull = function(frame, event, unit, seedHP, seedMaxHP, boundUnit, trustedA
   if not plan then return end
   -- Unit change, faction change or a cold cache: the one hostility decision.
   ResolveOverAbsorbOverlay(frame, cfg, unit, unitSecret)
+  -- The token stays the same when the unit behind it changes, so its alpha is stale.
+  frame._msufPredictionFullHealthAlphaDirty = true
   local refreshHeal = plan[PLAN_REFRESH_HEAL]
   local refreshAbsorb = plan[PLAN_REFRESH_ABSORB]
   local refreshHealAbsorb = plan[PLAN_REFRESH_HEAL_ABSORB]

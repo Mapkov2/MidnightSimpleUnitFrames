@@ -2753,6 +2753,14 @@
       ]
     },
     {
+      "test": "tools/tests/uf_prediction_shield_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/uf_prediction_hostile_glow_budget.lua",
       "phase": "runtime",
       "clients": [
