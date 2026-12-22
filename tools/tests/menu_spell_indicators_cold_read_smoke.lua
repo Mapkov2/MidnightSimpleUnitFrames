@@ -150,4 +150,17 @@ partial.placed, partial.frame = nil, nil
 local editable = assert(P.PlacedConfig("party", true))
 assert(editable == partial.placed and editable ~= original.placed and editable.type == original.placed.type)
 assert(defaults == State.Literal(registry.SpecDefaults), "shared spell defaults changed")
+-- A Bar without a saved width: the slider shows the width the frame draws, and reading it stores none.
+partial.enabled = true
+for _, case in ipairs({ { 54 }, { 68, width = 68 }, { 57, width = 68, barWidth = 57 } }) do
+    editable.type, editable.width, editable.barWidth = "bar", case.width, case.barWidth
+    local drawn
+    for _, item in ipairs(core.GF.CompileSpellIndicators(M.EnsureDB().gf_party, "party").items) do
+        if item.auraName == spell then drawn = item.placed.barWidth end
+    end
+    ui:RefreshSelection()
+    local shown = Row("placed.barwidth"):GetValue()
+    assert(drawn == case[1] and shown == drawn, ("Bar width shows %s while the frame draws %s"):format(tostring(shown), tostring(drawn)))
+    assert(editable.barWidth == case.barWidth and editable.width == case.width, "reading the Bar width stored one")
+end
 print("menu_spell_indicators_cold_read_smoke " .. client .. ": pass")

@@ -590,7 +590,12 @@ local function SpellRows()
     -- Show on Frame: the shape of the placed indicator; the Size slider reads Height for a bar.
     Add(placed, "spell.placed.", { "dropdown", "anchor", "TOPLEFT", { "Anchor", anchors }, enabled = placedOn, reason = placedReason })
     Add(placed, "spell.placed.", { "slider", "size", 18, { "Size", 1, 48, 1 }, enabled = placedOn, reason = placedReason, beforeBind = RetitleSize })
-    Add(placed, "spell.placed.", { "slider", "barWidth", 42, { "Bar width", 8, 120, 1 }, enabled = barOn, reason = barReason })
+    -- Without a saved bar width the frame draws an older profile's width, else 54.
+    Add(placed, "spell.placed.", { "slider", "barWidth", 54, { "Bar width", 8, 120, 1 }, enabled = barOn, reason = barReason,
+        get = function()
+            local record = P.PlacedConfig(P.CurrentScope(), false)
+            return record and (tonumber(record.barWidth) or tonumber(record.width)) or 54
+        end })
     Add(placed, "spell.placed.", { "dropdown", "growth", "RIGHTDOWN", { "Growth", P.SPELL_GROWTH_VALUES }, enabled = placedOn, reason = placedReason,
         tip = Specs.Tip("Growth", "For Bar, the first direction controls the fill: Right fills left-to-right; "
             .. "Left fills right-to-left. Up or Down remains the secondary layout direction.", TIP_LINE) })
