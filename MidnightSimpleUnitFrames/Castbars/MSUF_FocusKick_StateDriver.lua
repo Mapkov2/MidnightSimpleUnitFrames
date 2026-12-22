@@ -28,8 +28,7 @@ local function GetEngine()
 end
 
 local function FocusKickEnabled()
-    local record = Config.Read("focus")
-    return record.enabled and record.unit.enabled ~= false and record.general.enableFocusKickIcon == true
+    return Config.Read("focus").focusKickEnabled
 end
 
 local function FocusKickShowsCastbar()

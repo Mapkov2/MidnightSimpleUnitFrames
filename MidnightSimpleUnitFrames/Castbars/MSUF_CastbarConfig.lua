@@ -120,6 +120,9 @@ local function CompileUnitRecord(source, unitKind)
     record.geometry = source and source.general or general
     record.backend = Backend.Resolve(unitKind, general, Config.playerFrameDisabled)
     record.enabled = record.backend == "MSUF"
+    if unitKind == "focus" then
+        record.focusKickEnabled = record.enabled and record.unit.enabled ~= false and general.enableFocusKickIcon == true
+    end
     record.timeEnabled = general[TIME_KEYS[unitKind]] ~= false
     local timeFormat = MSUF.Public and MSUF.Public.GetCastbarTimeFormat
     record.timeFormat = timeFormat and timeFormat(unitKind, general) or "CURRENT"

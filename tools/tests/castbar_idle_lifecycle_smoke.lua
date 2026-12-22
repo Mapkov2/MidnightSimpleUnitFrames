@@ -90,6 +90,28 @@ local function Run(flavor)
     cb.FocusKick.FocusKick_ApplyCastState(nil)
     assert(not icon:IsShown() and not Bound(), "real focus stop retained a binding")
 
+    local oldEnabled = env.MSUF_DB.focus.enabled
+    env.MSUF_DB.focus.enabled = false
+    source.MSUF_castActive, source.isNotInterruptible, source.MSUF_kickInterruptibleConfirmed = true, false, true
+    local function FocusSetting(style, independent)
+        general.kickReadyStyle, general.kickReadyShowFocus = style, independent
+        cb.Config.Invalidate()
+        ready.KickReady_RefreshAll(true)
+        ready.KickReady_RefreshFrame(source, state)
+    end
+    for _, style in ipairs({ "box", "fill" }) do
+        FocusSetting(style, false)
+        assert(not (source.kickReadyBox and source.kickReadyBox:IsShown()), "disabled tracker forced the focus box")
+        assert(not events.events.SPELL_UPDATE_COOLDOWN, "disabled tracker kept the " .. style .. " subscription")
+        FocusSetting(style, true)
+        assert(events.events.SPELL_UPDATE_COOLDOWN, "lost explicit focus readiness for " .. style)
+        if style == "box" then assert(source.kickReadyBox:IsShown(), "explicit focus box missing") end
+    end
+    source.MSUF_castActive = false
+    env.MSUF_DB.focus.enabled = oldEnabled
+    FocusSetting("box", false)
+    world.casting.focus = nil
+
     -- A new profile revision must activate a previously disabled frame.
     general.kickReadyShowTarget = true
     cb.Config.Invalidate()

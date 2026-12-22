@@ -718,11 +718,13 @@ local function RGBAForReady(isReady, general)
     return ColorFromDB(general, "kickNotReadyColor", 1, 0, 0)
 end
 
+-- The compiled record is reused and updated in place on every focus revision.
+local focusConfig = Config.records.focus
 --- The focus castbar also shows readiness for the Focus Interrupt Tracker.
 local function ShouldShow(general, unit)
     local key = unit and KICK_READY_ROW[unit]
     if not key then return false end
-    if key == "focus" and general.enableFocusKickIcon == true then return true end
+    if key == "focus" and focusConfig.focusKickEnabled then return true end
     return general[KICK_READY_SHOW_KEY[key]] == true
 end
 
@@ -735,7 +737,7 @@ end
 local function FeatureEnabled(general)
     general = general or GeneralDB()
     local target = general.kickReadyShowTarget == true and CastbarFeatureActive(general, "target", "enableTargetCastbar")
-    local focus = (general.kickReadyShowFocus == true or general.enableFocusKickIcon == true)
+    local focus = focusConfig.focusKickEnabled or general.kickReadyShowFocus == true
         and CastbarFeatureActive(general, "focus", "enableFocusCastbar")
     local boss = general.kickReadyShowBoss == true and CastbarFeatureActive(general, "boss", "enableBossCastbar")
     local arena = general.kickReadyShowArena == true and CastbarFeatureActive(general, "arena", "enableArenaCastbar")
@@ -1248,7 +1250,7 @@ local function RefreshFrame(frame, castState, status, general, updateFillColor)
         HideIndicatorVisual(frame)
 
         local paintsFill = UnitSupportsFillStyle(general, frame.unit)
-        local focusTracker = frame.unit == "focus" and general.enableFocusKickIcon == true
+        local focusTracker = frame.unit == "focus" and focusConfig.focusKickEnabled
         if not (paintsFill or focusTracker) or not active then
             MarkInactiveFillFrame(frame)
             return
