@@ -146,6 +146,7 @@ local function StoreCenteredOffset(frame, db, xKey, yKey, anchor, roundValues, R
         dx, dy = RoundInt(dx), RoundInt(dy)
     end
     db[xKey], db[yKey] = dx, dy
+    return true
 end
 
 local function BeginGameplayDrag(strategy, frame, label, source, select, beginHistory)

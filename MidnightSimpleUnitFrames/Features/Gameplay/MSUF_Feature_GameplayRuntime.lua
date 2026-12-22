@@ -911,8 +911,12 @@ local function CreateCombatTimerFrame()
         function(self, dx, dy)
             local db = GameplayDefaults()
             if db.lockCombatTimer then return false end
-            db.combatOffsetX = Clamp(RoundInt((tonumber(db.combatOffsetX) or 0) + (dx or 0)), -800, 800)
-            db.combatOffsetY = Clamp(RoundInt((tonumber(db.combatOffsetY) or 0) + (dy or 0)), -800, 800)
+            if dx and dx ~= 0 then
+                db.combatOffsetX = Clamp(RoundInt((tonumber(db.combatOffsetX) or 0) + dx), -800, 800)
+            end
+            if dy and dy ~= 0 then
+                db.combatOffsetY = Clamp(RoundInt((tonumber(db.combatOffsetY) or 0) + dy), -800, 800)
+            end
             ApplyCombatTimerAnchor(db)
             TickCombatTimer()
             SyncGameplayPanel()
@@ -937,7 +941,11 @@ local function CreateCombatTimerFrame()
 
         local db = GameplayDefaults()
         local anchorFrame = GetCombatTimerAnchorFrame(db)
-        StoreCenteredOffset(self, db, "combatOffsetX", "combatOffsetY", anchorFrame, nil, CombatTimerAnchorPoint(db, anchorFrame))
+        local point = CombatTimerAnchorPoint(db, anchorFrame)
+        if StoreCenteredOffset(self, db, "combatOffsetX", "combatOffsetY", anchorFrame, nil, point) then
+            db.combatOffsetX = Clamp(db.combatOffsetX, -800, 800)
+            db.combatOffsetY = Clamp(db.combatOffsetY, -800, 800)
+        end
         self._msufAppliedAnchor = nil
         ApplyCombatTimerAnchor(db)
 

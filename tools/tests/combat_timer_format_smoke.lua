@@ -95,4 +95,55 @@ for _, sample in ipairs({ { "24", 24 }, { "100", 64 }, { false, 24 }, { {}, 24 }
     assert(normalized.playerTotemsAnchorFrom == "TOPLEFT", "defaults after playerTotemsIconSize were skipped")
 end
 
+-- Dragging past +-800 clamps on commit, and perpendicular arrow nudges never clamp an untouched axis.
+local timerFrame
+for _, frame in ipairs(w.world.widgets.frames) do
+    if frame:GetName() == "MSUF_CombatTimerFrame" then timerFrame = frame break end
+end
+assert(timerFrame, "Combat Timer frame not found")
+gameplay.lockCombatTimer = false
+gameplay.combatTimerClickThrough = false
+gameplay.combatTimerAnchor = "none"
+gameplay.combatOffsetX, gameplay.combatOffsetY = 0, 0
+core.MSUF_ApplyGameplayVisuals()
+local savedUIParentCenter = w.world.env.UIParent.GetCenter
+w.world.env.UIParent.GetCenter = function() return 1280, 720 end
+timerFrame.GetCenter = function() return 2280, 720 end
+timerFrame.GetEffectiveScale = function() return 1 end
+timerFrame:Show()
+core.EditModeKinds.gameplay:beginDrag(timerFrame, "Combat timer position", "gameplay:combatTimer:position")
+timerFrame:GetScript("OnDragStop")(timerFrame)
+local draggedX = gameplay.combatOffsetX
+assert(draggedX == 800, "drag past limit stored unclamped X=" .. tostring(draggedX))
+timerFrame._msufGameplayNudgeFn(timerFrame, 0, 1)
+assert(gameplay.combatOffsetX == draggedX and gameplay.combatOffsetY == 1,
+    "vertical nudge shifted X from " .. tostring(draggedX) .. " to " .. tostring(gameplay.combatOffsetX))
+-- Legacy saved offset beyond +-800 must stay untouched during a perpendicular nudge.
+gameplay.combatOffsetX, gameplay.combatOffsetY = 1000, 0
+timerFrame._msufGameplayNudgeFn(timerFrame, 0, 1)
+assert(gameplay.combatOffsetX == 1000 and gameplay.combatOffsetY == 1,
+    "vertical nudge clamped legacy X from 1000 to " .. tostring(gameplay.combatOffsetX))
+gameplay.combatOffsetY = -925
+timerFrame._msufGameplayNudgeFn(timerFrame, -1, 0)
+assert(gameplay.combatOffsetX == 800 and gameplay.combatOffsetY == -925, "horizontal nudge changed legacy Y")
+
+-- A chat anchor can have no coordinates yet. Finishing the drag must then preserve both saved axes.
+local chat = w.env.CreateFrame("Frame", nil, w.env.UIParent)
+w.env.ChatFrame1 = chat
+gameplay.combatTimerAnchor = "chat"
+gameplay.combatOffsetX, gameplay.combatOffsetY = 1000, -925
+chat.GetRight, chat.GetTop = function() end, function() end
+core.MSUF_ApplyGameplayVisuals()
+core.EditModeKinds.gameplay:beginDrag(timerFrame, "Combat timer position", "gameplay:combatTimer:position")
+timerFrame:GetScript("OnDragStop")(timerFrame)
+assert(gameplay.combatOffsetX == 1000 and gameplay.combatOffsetY == -925,
+    ("unavailable chat anchor changed saved offsets to %s, %s"):format(gameplay.combatOffsetX, gameplay.combatOffsetY))
+local _, restoredAnchor, point, x, y = timerFrame:GetPoint()
+assert(restoredAnchor == chat and point == "TOPRIGHT" and x == 1000 and y == -925, "failed drag did not reanchor the timer")
+chat.GetRight, chat.GetTop = function() return 100 end, function() return 1700 end
+core.EditModeKinds.gameplay:beginDrag(timerFrame, "Combat timer position", "gameplay:combatTimer:position")
+timerFrame:GetScript("OnDragStop")(timerFrame)
+assert(gameplay.combatOffsetX == 800 and gameplay.combatOffsetY == -800, "valid chat drag did not clamp both axes")
+w.world.env.UIParent.GetCenter = savedUIParentCenter
+
 print("PASS Combat Timer format, compatibility and " .. (narrow and "stacked" or "wide") .. " layout: " .. flavor)
