@@ -764,13 +764,13 @@ print("PASS first combat Cat Form places the resource once")
 
 -- Destruction shards: a partly filled first shard is not an empty bar.
 do
-    local fragments = 0
+    local fragments, spec = 0, 3
     local warlock = Harness.New(root, "Mainline", { beforeBoot = function(h)
         MenuWorld.InstallNativeUnitInputs(h.world)
         local e = h.env
-        e.SPEC_WARLOCK_DESTRUCTION = 3
+        e.SPEC_WARLOCK_DEMONOLOGY, e.SPEC_WARLOCK_DESTRUCTION = 2, 3
         e.UnitClass = function() return "Warlock", "WARLOCK", 9 end
-        e.C_SpecializationInfo.GetSpecialization = function() return 3 end
+        e.C_SpecializationInfo.GetSpecialization = function() return spec end
         e.UnitHasVehicleUI = function() return false end
         e.UnitPowerDisplayMod = function() return 10 end
         e.UnitPowerMax = function(_, kind) return kind == 7 and 5 or 100 end
@@ -805,8 +805,28 @@ do
         SetFragments(20)
         CheckCountColor(bar, 0.2, 0.7, 0.5, 1, "shards above the warning")
     end
+    -- The font pass that follows every login, and a new global font, keep the warning. No shard changes meanwhile.
+    local updateFonts = warlock.core.Require("MSUF_UpdateAllFonts", "low shard warning test")
+    local function Warned(label) CheckCountColor(bar, 1, 0.1, 0.1, 1, label) end
+    SetFragments(10)
+    updateFonts()
+    Warned("Destruction, one shard after a font pass")
+    -- Affliction has no warning, Demonology warns below three shards: a change between them keeps the bar and the count.
+    local function ChangeSpec(value)
+        spec = value
+        warlock.world:FireEvent("PLAYER_SPECIALIZATION_CHANGED", "player")
+    end
+    spec = 1
+    warlock.core.Require("MSUF_ClassPower_Refresh", "low shard warning test")()
+    CheckCountColor(bar, 0.2, 0.7, 0.5, 1, "Affliction with one shard")
+    ChangeSpec(2)
+    Warned("Demonology with the shard brought along from Affliction")
+    updateFonts()
+    Warned("Demonology, one shard after a font pass")
+    ChangeSpec(1)
+    CheckCountColor(bar, 0.2, 0.7, 0.5, 1, "Affliction with the shard brought along from Demonology")
 end
-print("PASS Destruction shards hide only at zero and at the maximum, and warn in red below two")
+print("PASS Destruction shards hide only at zero and at the maximum, and low shards warn in red")
 
 -- Health and power share a frame but invalidate different visibility rules.
 do

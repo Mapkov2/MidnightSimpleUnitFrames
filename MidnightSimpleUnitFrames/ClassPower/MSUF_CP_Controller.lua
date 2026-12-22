@@ -1980,8 +1980,12 @@ CP.ApplyFontsPublic = function()
     CPConfig.RefreshConfig()
     if CP.visible then
         --- CP_ApplyFont re-applies on its own font-serial / apply-epoch stamps;
-        --- every global font change advances one of them.
+        --- every global font change advances one of them. It writes the count's
+        --- own colour, so the painter has to put a low shard warning back.
         CP_ApplyFont()
+        CP._segLastCur = nil
+        if CP.bars[1] then CP.bars[1]._msufContLastCur = nil end
+        CP_RunActiveUpdate(CP.powerType, CP.currentMax)
         CP.SetEbonSensorActive(CP.augCompositeActive == true)
         if CP.RefreshEbonStyle then CP.RefreshEbonStyle() end
         CP.ApplyEbonTextStyle()
@@ -2070,11 +2074,6 @@ CP.ApplyPublic = function(opts)
         end
         if (opts.fonts == true or opts.text == true) and not visuals then
             CP.ApplyFontsPublic()
-            CP._segLastCur = nil
-            if CP.bars and CP.bars[1] then CP.bars[1]._msufContLastCur = nil end
-            if opts.text == true and CP.visible then
-                CP_RunActiveUpdate(CP.powerType, CP.currentMax)
-            end
             did = true
         end
         if opts.anchor == true or opts.reanchor == true or opts.geometry == true then
