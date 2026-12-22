@@ -107,8 +107,11 @@ local function StatusTexture(bar)
   return tex
 end
 
-local function VisibleFollowBar(cfg, bar)
-  return cfg and cfg.heal == true and bar and bar._msufShown == true and bar or nil
+local function VisibleFollowBar(cfg, bar, healMode)
+  if not (cfg and cfg.heal == true and bar and bar._msufShown == true) then return nil end
+  local mode = healMode or NormalizeAnchorMode(cfg.healAnchorMode, FOLLOW_HP)
+  if mode ~= FOLLOW_HP and mode ~= FOLLOW_HP_OVERFLOW then return nil end
+  return bar
 end
 
 local function SyncClipHost(bar, shown)

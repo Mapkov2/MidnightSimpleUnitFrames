@@ -1124,7 +1124,7 @@ function Prediction.Apply(frame, spec)
   ApplyPredictionBar(frame, cfg, spec, frame.absorbBar, cfg.absorb,
     2, absorbMode, frame._msufPredictionAbsorbReverse,
     "absorbTexture", "absorbR", "absorbG", "absorbB", "absorbA",
-    VisibleFollowBar(cfg, frame.incomingHealBar),
+    VisibleFollowBar(cfg, frame.incomingHealBar, healMode),
     frame._msufPredictionAbsorbHeight, frame._msufPredictionAbsorbOffsetY)
   ApplyShieldStripes(frame.absorbBar)
   if cfg.absorb == true and (cfg.overAbsorbOverlay == true or cfg.fullHealthAbsorbStripe == true) then
@@ -1193,8 +1193,9 @@ local function UpdateMixedFollowHealthValue(frame, unit, cfg, seedHP, seedMaxHP)
   frame._msufPredictionCacheUnit = issecretvalue(unit) ~= true and unit or nil
   frame._msufPredictionCacheCfg = cfg
 
-  local follow = cfg.heal == true and frame.incomingHealBar
-    and frame.incomingHealBar._msufShown == true and frame.incomingHealBar or nil
+  local healMode = frame._msufPredictionHealMode
+  local follow = cfg.heal == true and (healMode == FOLLOW_HP or healMode == FOLLOW_HP_OVERFLOW)
+    and frame.incomingHealBar and frame.incomingHealBar._msufShown == true and frame.incomingHealBar or nil
   LayoutBarIfNeeded(frame, bar, 2, FOLLOW_HP, frame._msufPredictionAbsorbReverse, follow,
     frame._msufPredictionAbsorbHeight, frame._msufPredictionAbsorbOffsetY)
   local maxHP, maxSecret = seedMaxHP, issecretvalue(seedMaxHP) == true
@@ -1562,7 +1563,9 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
   if showAbsorb and frame.absorbBar then
     local absorbMode = frame._msufPredictionAbsorbMode
     if absorbMode == FOLLOW_HP or absorbMode == FOLLOW_HP_OVERFLOW then
+      local healMode = frame._msufPredictionHealMode
       local follow = frame._msufPredictionHealActive == true
+        and (healMode == FOLLOW_HP or healMode == FOLLOW_HP_OVERFLOW)
         and frame.incomingHealBar and frame.incomingHealBar._msufShown == true
         and frame.incomingHealBar or nil
       LayoutBarIfNeeded(frame, frame.absorbBar, 2, absorbMode,
@@ -1637,7 +1640,7 @@ local function ApplyPreviewValues(frame, cfg, unit, showHeal, showAbsorb, showHe
   end
   if showAbsorb and frame.absorbBar then
     if absorbMode == FOLLOW_HP or absorbMode == FOLLOW_HP_OVERFLOW then
-      local follow = VisibleFollowBar(cfg, frame.incomingHealBar)
+      local follow = VisibleFollowBar(cfg, frame.incomingHealBar, healMode)
       LayoutBar(frame, frame.absorbBar, 2, absorbMode, frame._msufPredictionAbsorbReverse, follow,
         frame._msufPredictionAbsorbHeight, frame._msufPredictionAbsorbOffsetY)
     end

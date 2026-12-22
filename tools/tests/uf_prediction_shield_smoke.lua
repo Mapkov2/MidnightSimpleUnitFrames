@@ -101,4 +101,23 @@ w:Fire(frame, "target", "UNIT_HEALTH")
 Check(shieldAmount == SHIELD and not frame.overAbsorbGlowBar:IsShown(),
     "hostile target kept empty shield after health drop: " .. tostring(shieldAmount))
 hostile = false
+
+-- Follow HP shields chain to incoming heals only when incoming heals also follow HP.
+local hpTex = frame.hpBar:GetStatusBarTexture()
+local healTex = frame.incomingHealBar:GetStatusBarTexture()
+for _, healMode in ipairs({ ANCHOR.RIGHT, ANCHOR.LEFT }) do
+    for _, absorbMode in ipairs({ ANCHOR.FOLLOW_HP, ANCHOR.FOLLOW_HP_OVERFLOW }) do
+        Configure({ healPredAnchorMode = healMode, absorbAnchorMode = absorbMode,
+            fullHealthAbsorbStripe = false, overAbsorbOverlay = false }, 0.5)
+        local _, rel = shield:GetPoint(1)
+        Check(rel == hpTex, "independent heal mode " .. healMode .. " displaced Follow HP shield on full update")
+        w:Fire(frame, "target", "UNIT_HEALTH")
+        _, rel = shield:GetPoint(1)
+        Check(rel == hpTex, "independent heal mode " .. healMode .. " displaced Follow HP shield on health tick")
+    end
+end
+Configure({ healPredAnchorMode = ANCHOR.FOLLOW_HP, absorbAnchorMode = ANCHOR.FOLLOW_HP,
+    fullHealthAbsorbStripe = false, overAbsorbOverlay = false }, 0.5)
+local _, followRel = shield:GetPoint(1)
+Check(followRel == healTex, "follow/follow shield did not chain to incoming heal bar")
 print("PASS uf_prediction_shield_smoke " .. flavor)
