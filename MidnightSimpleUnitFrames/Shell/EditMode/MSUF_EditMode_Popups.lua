@@ -180,14 +180,6 @@ local function PositionSpec(key)
     return cfg and cfg.positionPopup
 end
 
-local function SetPositionBox(box, value, committed)
-    if not committed then return Quick.SetBoxText(box, value) end
-    -- Committed steps and history restores repaint while keyboard focus stays.
-    local text = tostring(value or 0)
-    box:SetText(text)
-    box._msufShownText = text
-end
-
 function PositionPopup.Sync(forceAxis, opening)
     local f = positionFrame
     if not (f and (opening or f:IsShown())) then return end
@@ -195,8 +187,9 @@ function PositionPopup.Sync(forceAxis, opening)
     local db = spec and DB()
     db = db and db[spec.dbKey]
     if not db then return end
-    SetPositionBox(f.xBox, db[spec.xKey], forceAxis == true or forceAxis == "x")
-    SetPositionBox(f.yBox, db[spec.yKey], forceAxis == true or forceAxis == "y")
+    -- Committed steps and history restores repaint while keyboard focus stays.
+    Quick.SetBoxText(f.xBox, db[spec.xKey], forceAxis == true or forceAxis == "x")
+    Quick.SetBoxText(f.yBox, db[spec.yKey], forceAxis == true or forceAxis == "y")
     --- Priority frames attached to another group take X/Y only with Placement "Free position".
     local attached = spec.dbKey == "gf_priority" and db.anchorMode ~= "FREE"
     f.positionRow:SetAlpha(attached and 0.4 or 1)
@@ -1036,6 +1029,16 @@ local function ResourceValue(value, fallback, low, high)
     return floor(max(low, min(high, value)) + 0.5)
 end
 
+-- Pixel snapping can move a custom width by more than half a UI unit.
+-- Step and display the saved number, reserving rendered width for automatic sizing.
+local function ResourceWidth(kind, conf, frame)
+    if kind == "classpower" and conf.classPowerWidthMode == "custom" then
+        local width = tonumber(conf.classPowerWidth)
+        if width and width >= 30 then return floor(width + 0.5) end
+    end
+    return floor(frame:GetWidth() + 0.5)
+end
+
 function ResourcePopup.Sync()
     if not (resourceFrame and resourceFrame:IsShown()) then return end
     local cfg, conf = ResourceConfig()
@@ -1058,7 +1061,7 @@ function ResourcePopup.Sync()
     if isOrb then
         Quick.SetBoxText(resourceFrame.orbBox, floor(max(20, min(160, tonumber(conf.detachedPowerOrbSize) or 54)) + 0.5))
     else
-        Quick.SetBoxText(resourceFrame.wBox, frame and floor(frame:GetWidth() + 0.5) or 0)
+        Quick.SetBoxText(resourceFrame.wBox, ResourceWidth(cfg.resourceKind, conf, frame))
         Quick.SetStepperEnabled(resourceFrame.wBox, cfg.resourceKind == "classpower" or IsManualDetachedWidth(), resourceFrame.wBoxLabel)
         Quick.SetBoxText(resourceFrame.hBox, cfg.resourceKind == "classpower"
             and (conf.classPowerHeight or (frame and floor(frame:GetHeight() + 0.5)) or 4)
@@ -1089,7 +1092,7 @@ local function ApplyResource(resetPlayer)
     local anchor = isPlayerPower and resourceFrame.anchorBtn._checked == true or false
     local widthKey = kind == "classpower" and "classPowerWidth" or "detachedPowerBarWidth"
     local heightKey = kind == "classpower" and "classPowerHeight" or "detachedPowerBarHeight"
-    local oldWidth = not isOrb and (frame and floor(frame:GetWidth() + 0.5) or tonumber(conf[widthKey]) or 0) or 0
+    local oldWidth = not isOrb and ResourceWidth(kind, conf, frame) or 0
     local oldHeight = not isOrb and (tonumber(conf[heightKey]) or (kind == "classpower" and 4 or 6)) or 0
     -- Clamp only edited fields so an untouched narrow auto-fit width does not flip to custom.
     local allowWidth = not isOrb and (kind == "classpower" or IsManualDetachedWidth())
@@ -1110,7 +1113,7 @@ local function ApplyResource(resetPlayer)
         changed = changed or anchor ~= (conf.detachedPowerBarAnchorToClassPower == true)
             or (not isOrb and sync ~= (conf.detachedPowerBarSyncClassPower ~= false))
     end
-    if not changed then return end
+    if not changed then return ResourcePopup.Sync() end
     UndoBeforeChange(cfg.historyCategory, cfg.historyKey)
     conf[xKey], conf[yKey] = x, y
     if orbChanged then conf.detachedPowerOrbSize = orbSize end

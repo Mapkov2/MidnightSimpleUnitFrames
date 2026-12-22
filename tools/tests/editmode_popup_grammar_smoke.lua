@@ -435,6 +435,42 @@ if classpower then
             Public("MSUF_EM_UndoUndo")()
             Check(Place() == ("0, %d, true"):format(freshY), label .. " reset at the fresh place, undone: " .. Place())
         end
+        -- A number past the limit: the box shows the one that is saved.
+        local bars = env.MSUF_DB.bars
+        local width, height, mode = bars.classPowerWidth, bars.classPowerHeight, bars.classPowerWidthMode
+        -- At 900p and scale 0.63 the nearest pixel to custom width 800 is 800.508 UI units.
+        local pixel = 768 / 900 / .63
+        resourceFrame:SetSize(math.floor(800 / pixel + .5) * pixel, 30)
+        bars.classPowerWidth, bars.classPowerHeight, bars.classPowerWidthMode = 800, 30, "custom"
+        EM2.ResourcePopup.Sync()
+        local box = popup.wBox
+        local ctrl, alt = env.IsControlKeyDown, env.IsAltKeyDown
+        env.IsControlKeyDown, env.IsAltKeyDown = env.IsShiftKeyDown, env.IsShiftKeyDown
+        box.HasFocus = function() return true end
+        for expected = 799, 798, -1 do
+            Click(box._msufMinus)
+            Check(bars.classPowerWidth == expected and box:GetText() == tostring(expected),
+                ("custom width minus: expected %d, saved %s, shown %s"):format(expected, bars.classPowerWidth, box:GetText()))
+        end
+        box.HasFocus = nil
+        env.IsControlKeyDown, env.IsAltKeyDown = ctrl, alt
+        bars.classPowerWidth = 800
+        EM2.ResourcePopup.Sync()
+        for key, box in pairs({ classPowerWidth = popup.wBox, classPowerHeight = popup.hBox }) do
+            local limit = bars[key]
+            Click(box._msufPlus)
+            Check(box:GetText() == tostring(limit), ("class resource: a step past the limit shows %s, saved is %s"):format(box:GetText(), bars[key]))
+            box:SetText("999")
+            box:GetScript("OnEnterPressed")(box)
+            Check(box:GetText() == tostring(limit), ("class resource: 999 typed shows %s, saved is %s"):format(box:GetText(), bars[key]))
+            Click(box._msufMinus)
+            Check(bars[key] < limit, ("class resource: a step down from the limit still stores %s"):format(bars[key]))
+        end
+        resourceFrame:SetSize(120, 10)
+        bars.classPowerWidthMode = "player"
+        EM2.ResourcePopup.Sync()
+        Check(popup.wBox:GetText() == "120", "a stored custom width overrode automatic width")
+        bars.classPowerWidth, bars.classPowerHeight, bars.classPowerWidthMode = width, height, mode
         EM2.Popups.CloseAll()
 
         local power = EM2.Registry.Get("power_player")
@@ -598,7 +634,7 @@ end
 
 -- A profile variant comes on under an open popup (the player joins a group). The popup shows the variant's values, also in
 -- the box the cursor stands in, and one step on Y changes Y alone, in the variant alone.
--- Undo puts the saved value back into that box too.
+-- Undo and a step past the limit leave the saved value in the box with the cursor, too.
 do
     local Variants, grouped = core.ProfileVariants, false
     local client = { IsInGroup = function() return grouped end, IsInInstance = function() return false, "none" end,
@@ -623,10 +659,12 @@ do
     body.GetLeft, body.GetRight, body.GetBottom, body.GetTop = Side(4, 0), Side(4, 100), Side(5, -30), Side(5, 0)
     db.gf_party.anchorMode = "FREE"
     for _, case in ipairs({
-        { key = "player", name = "MSUF_EM2_UnitPopup", path = { "player" }, x = "offsetX", y = "offsetY", size = "width", box = "wBox" },
-        { key = "gf_party", name = "MSUF_EM2_GFPopup_party", path = { "gf_party" }, x = "offsetX", y = "offsetY", size = "width", box = "wBox" },
+        { key = "player", name = "MSUF_EM2_UnitPopup", path = { "player" }, x = "offsetX", y = "offsetY", size = "width", box = "wBox",
+            limit = 800 },
+        { key = "gf_party", name = "MSUF_EM2_GFPopup_party", path = { "gf_party" }, x = "offsetX", y = "offsetY", size = "width", box = "wBox",
+            limit = 400 },
         { key = "aura_player", name = "MSUF_EM2_AuraPopup", path = { "auras3", "perUnit", "player", "layout" },
-            x = "buffGroupOffsetX", y = "buffGroupOffsetY", size = "buffGroupIconSize", box = "sizeBox" },
+            x = "buffGroupOffsetX", y = "buffGroupOffsetY", size = "buffGroupIconSize", box = "sizeBox", limit = 80 },
     }) do
         local conf = core.ProfileFields.Read(db, case.path)
         local x, y, size = conf[case.x], conf[case.y], conf[case.size]
@@ -650,18 +688,21 @@ do
         end
         local inVariant, inNormal = Open(true), Open(false)
         assert(inVariant ~= inNormal, case.key .. ": fixture: the variant changes nothing")
-        local box, focused = popup.yBox, true
-        box.HasFocus = function() return focused end
-        box.ClearFocus = function(self)
-            focused = false
-            self:GetScript("OnEditFocusLost")(self)
+        local box, sizeBox = popup.yBox, popup[case.box]
+        local focused = box
+        for _, target in ipairs({ box, sizeBox }) do
+            target.HasFocus = function(self) return focused == self end
+            target.ClearFocus = function(self)
+                focused = nil
+                self:GetScript("OnEditFocusLost")(self)
+            end
         end
         box:SetText("7")
         Group(true)
         Check(conf[case.y] == y + 20 and conf[case.size] == size + 9, case.key .. ": the variant did not come on, or half-typed text was saved: "
             .. Values())
         Check(Shown() == inVariant, ("%s: the open popup shows %s after the variant came on, not %s"):format(case.key, Shown(), inVariant))
-        focused = false
+        focused = nil
         Click(box._msufPlus)
         Check(conf[case.x] == x and conf[case.y] == y + 21 and conf[case.size] == size + 9, ("%s: one step on Y in the variant stored %s, not "
             .. "%s/%s size %s"):format(case.key, Values(), x, y + 21, size + 9))
@@ -669,17 +710,40 @@ do
         Check(conf[case.x] == x and conf[case.y] == y and conf[case.size] == size, ("%s: the step in the variant changed the normal profile to "
             .. "%s, from %s/%s size %s"):format(case.key, Values(), x, y, size))
         Check(Shown() == inNormal, ("%s: the open popup shows %s after the variant went off, not %s"):format(case.key, Shown(), inNormal))
-        focused = true
+        focused = box
         Click(box._msufPlus)
         assert(conf[case.y] ~= y, case.key .. ": fixture: the step did nothing")
         EM2.Undo.DoUndo()
         Settle()
         Check(conf[case.y] == y and Shown() == inNormal, ("%s: the open popup shows %s after Undo with the cursor in Y, not %s"):format(
             case.key, Shown(), inNormal))
-        Check(focused, case.key .. ": Undo took the cursor out of the Y box")
-        focused = false
+        Check(focused == box, case.key .. ": Undo took the cursor out of the Y box")
+        Click(box._msufPlus)
+        Settle()
+        box:SetText("7")
+        EM2.Undo.DoUndo()
+        Settle()
+        Check(box:GetText() == "7", ("%s: Undo replaced half-typed text by %s"):format(case.key, box:GetText()))
+        box:GetScript("OnEscapePressed")(box)
+        Check(conf[case.y] == y and Shown() == inNormal, ("%s: the open popup shows %s after Undo and Escape in Y, not %s"):format(
+            case.key, Shown(), inNormal))
+        sizeBox:SetText(tostring(case.limit))
+        sizeBox:GetScript("OnEnterPressed")(sizeBox)
+        Settle()
+        assert(conf[case.size] == case.limit, case.key .. ": fixture: the size limit was not stored: " .. conf[case.size])
+        focused = sizeBox
+        Click(sizeBox._msufPlus)
+        Settle()
+        Check(sizeBox:GetText() == tostring(case.limit), ("%s: a step past the limit shows size %s, saved is %s"):format(
+            case.key, sizeBox:GetText(), conf[case.size]))
+        sizeBox:ClearFocus()
+        Click(sizeBox._msufMinus)
+        Settle()
+        Check(conf[case.size] == case.limit - 1 and sizeBox:GetText() == tostring(case.limit - 1),
+            ("%s: one step down from the limit %s shows size %s and saved %s"):format(case.key, case.limit, sizeBox:GetText(), conf[case.size]))
         EM2.Popups.CloseAll()
-        box.HasFocus, box.ClearFocus = nil, nil
+        conf[case.size] = size
+        for _, target in ipairs({ box, sizeBox }) do target.HasFocus, target.ClearFocus = nil, nil end
     end
     -- The live auras follow the variant too, down to the icon look all of them share.
     local styles = db.auras3.shared.appearanceIconStyles

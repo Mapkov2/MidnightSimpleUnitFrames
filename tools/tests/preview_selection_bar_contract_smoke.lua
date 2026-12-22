@@ -144,6 +144,7 @@ local function FakeFrame(conf)
     function fake:GetTop() return screen:GetHeight() / 2 + (conf.offsetY or 0) + self.h / 2 end
     function fake:GetBottom() return screen:GetHeight() / 2 + (conf.offsetY or 0) - self.h / 2 end
     function fake:GetEffectiveScale() return 1 end
+    function fake:GetPoint() return "CENTER", screen, "CENTER", conf.offsetX or 0, conf.offsetY or 0 end
     function fake:GetWidth() return self.w end
     function fake:GetHeight() return self.h end
     function fake:SetSize(w, h) self.w, self.h = w, h end

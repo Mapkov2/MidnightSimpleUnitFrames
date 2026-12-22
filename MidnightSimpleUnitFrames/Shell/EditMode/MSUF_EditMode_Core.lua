@@ -142,8 +142,21 @@ end
 
 --- Whole offsets on the pixel grid leave a resized edge up to a unit beside its place. A size edit that follows on a
 --- frame nobody moved in between aims at the same place again, or these errors would add up with every step.
---- An edge that stands where it stood before the edit is left alone.
 local lastResize = {}
+
+--- Forgets the edges of the last size edit when the frame was moved since: it has other offsets, or the region it hangs on
+--- stands elsewhere and carried it along.
+local function CheckLastResize(frame, savedX, savedY)
+    local last, _, anchor = lastResize, frame:GetPoint(1)
+    local left, right, top, bottom = EditFrameRectToUI(anchor)
+    if last.frame ~= frame or last.offsetX ~= savedX or last.offsetY ~= savedY
+        or last.left ~= left or last.right ~= right or last.top ~= top or last.bottom ~= bottom then
+        last.x, last.y = nil, nil
+        last.frame, last.left, last.right, last.top, last.bottom = frame, left, right, top, bottom
+    end
+end
+
+--- The edge to aim at. One that stands where it stood before the edit is left alone.
 local function ResizeReference(axis, before, now)
     local first = lastResize[axis]
     if not (first and before and math.abs(first - before) <= 1) then
@@ -166,9 +179,7 @@ function Util.TranslateFramePosition(frame, currentOffsetX, currentOffsetY, disp
     local scaleRatio = uiScale / frameScale
     local nextX, nextY = savedX, savedY
     if resizeX ~= nil then
-        if lastResize.frame ~= frame or lastResize.offsetX ~= savedX or lastResize.offsetY ~= savedY then
-            lastResize.frame, lastResize.x, lastResize.y = frame, nil, nil
-        end
+        CheckLastResize(frame, savedX, savedY)
         resizeX = ResizeReference("x", resizeX, EditRound(ResizeEdgeX(left, right, centerX)))
         requestedY = ResizeReference("y", requestedY, EditRound(currentY))
     end

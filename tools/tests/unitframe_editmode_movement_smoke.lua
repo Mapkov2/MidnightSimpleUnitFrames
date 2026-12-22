@@ -1590,7 +1590,44 @@ do
     assert(EM2.AuraPopup.Open("player", lane))
     CheckFollows("buff lane", auraPopup, lane)
     EM2.AuraPopup.Close()
+    -- An arrow key on the unit frame carries along what hangs on it. That is no rounding error either: the next size
+    -- step starts from the new place.
+    local function CheckRides(label, popup, boxes, region, open)
+        local function SizeSteps()
+            assert(open())
+            world.widgets:RunTimers()
+            for _, box in ipairs(boxes) do for _ = 1, 2 do Click(popup[box], 1) end end
+            EM2.Popups.CloseAll()
+        end
+        local function Place() return region:GetRight() - unit:GetRight(), region:GetTop() - unit:GetTop() end
+        for _, arrow in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+            SizeSteps()
+            local right, top = Place()
+            local startX, startY = CenterUI(unit)
+            EM2.State.SetUnitKey("player")
+            EM2.Focus.SetSelection("player", "frame", nil, { menu = false })
+            assert(EM2.Nudge.By(arrow[1], arrow[2]))
+            world.widgets:RunTimers()
+            local endX, endY = CenterUI(unit)
+            Check(Near(endX - startX, arrow[1]) and Near(endY - startY, arrow[2]), label .. ": the arrow key did not move the player frame")
+            SizeSteps()
+            local nextRight, nextTop = Place()
+            Check(math.abs(nextRight - right) < 0.75 and math.abs(nextTop - top) < 0.75,
+                ("%s: size steps after an arrow key (%d/%d) on its unit frame moved it on that frame by %.1f/%.1f"):format(label,
+                    arrow[1], arrow[2], nextRight - right, nextTop - top))
+        end
+    end
+    local function HangSizedLane()
+        lane:SetSize(200, layout.buffGroupIconSize or 26)
+        HangLane()
+    end
+    auras.RequestScope, auras.RefreshEditPreview = HangSizedLane, HangSizedLane
+    CheckRides("buff lane", auraPopup, { "sizeBox" }, lane, function() return EM2.AuraPopup.Open("player", lane) end)
     auras.RequestScope, auras.RefreshEditPreview = origRequestScope, origRefreshEditPreview
+    assert(EM2.CastPopup.Open("player"))
+    local playerBar = cast.Frames.Get("playerPreview")
+    NativeGeometry(playerBar)
+    CheckRides("player castbar", Popup("MSUF_EM2_CastPopup"), { "wBox", "hBox" }, playerBar, function() return EM2.CastPopup.Open("player") end)
     holder = unit
     PlaceTarget(state.x, state.y)
     assert(EM2.ExternalPopup.Open("external:steptest:generic"))
