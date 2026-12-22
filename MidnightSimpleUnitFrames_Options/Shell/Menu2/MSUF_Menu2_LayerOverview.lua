@@ -699,11 +699,6 @@ local function WriteNested(root, path, value)
     return true
 end
 
-local function BarOutlineApplyScope(scope)
-    if scope == "gf_mythicraid" then return "gf_raid" end
-    return scope
-end
-
 local function RunLayerHistory(row, callback, fieldLabel)
     if type(M.RunWithHistory) == "function" then
         return M.RunWithHistory(M.TranslatedHistoryLabel(M.Format("%s: %s", Tr(fieldLabel or "Layer"), Tr(tostring(row.label)))),
@@ -756,8 +751,10 @@ local function WriteBarOutline(row, edit, key, value, reason, fieldLabel)
     if shown == value then return row.inherited == true end
     return RunLayerHistory(row, function()
         local default = key == "barOutlineLayer" and 0 or "AUTO"
-        M.GlobalPage.ScopeWrite(edit.scope, "hlOverride", M.GlobalPage.Bars(), key, value, default)
-        M.ApplyService.RequestBarOutline(reason, BarOutlineApplyScope(edit.scope))
+        -- Raid and Mythic Raid have a row each: without the editor scope a write reaches both.
+        M.UnitEditorRows.ScopedInvoker("editorBarsScope", edit.scope)(M.GlobalPage.ScopeWrite,
+            edit.scope, "hlOverride", M.GlobalPage.Bars(), key, value, default)
+        M.ApplyService.RequestBarOutline(reason, edit.scope)
         return true
     end, fieldLabel) ~= false
 end

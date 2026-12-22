@@ -816,13 +816,12 @@ local function OutlineColor()
         end }
 end
 local function CollectFrameOutlines(rows)
-    for _, item in ipairs(GP.SCOPE_VALUES) do
-        local scope = item.value
+    local function Add(scope, label)
         local function GetWidth()
             return GP.ScopeRead(scope, "hlOverride", Bars(), "barOutlineThickness", G().useBarBorder == false and 0 or 1)
         end
-        rows[#rows + 1] = {
-            id = "core.frame." .. scope, group = "Unit Frames", label = item.text, min = 0, max = 8,
+        local row = {
+            id = "core.frame." .. scope, group = "Unit Frames", label = label, min = 0, max = 8,
             batch = function()
                 if not GP.IsFrameScope(scope) then return scope == "shared" or ScopeHasOverride(scope, "hlOverride") end
                 local keys = ScopeDBKeys(scope)
@@ -846,7 +845,15 @@ local function CollectFrameOutlines(rows)
                 return true
             end,
         }
+        -- Raid and Mythic Raid have a row each: without the editor scope a read or write takes both.
+        local invoke = M.UnitEditorRows.ScopedInvoker("editorBarsScope", scope)
+        for field, fn in pairs(row) do
+            if type(fn) == "function" then row[field] = function(...) return invoke(fn, ...) end end
+        end
+        rows[#rows + 1] = row
     end
+    for _, item in ipairs(GP.SCOPE_VALUES) do Add(item.value, item.text) end
+    if MSUF.Client.SupportsGroupKind("mythicraid") then Add("gf_mythicraid", "Mythic Raid") end
 end
 M.RegisterOutlineOverviewProvider("core.frames", CollectFrameOutlines)
 
