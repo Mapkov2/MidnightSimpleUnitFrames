@@ -366,10 +366,11 @@ function Rank.Advance(job, due, deadline)
 end
 
 -- Edit distance of at most `max` (1 or 2), with a swap of two neighbours counting as one.
+local distanceA, distanceB, distanceC = {}, {}, {}
 local function Near(a, b, max)
     local la, lb = #a, #b
     if la - lb > max or lb - la > max then return false end
-    local prev, cur, prev2 = {}, {}, nil
+    local prev, cur, prev2 = distanceA, distanceB, distanceC
     for j = 0, lb do prev[j] = j end
     for i = 1, la do
         cur[0] = i
@@ -379,16 +380,14 @@ local function Near(a, b, max)
             local c = prev[j - 1] + (ai == bj and 0 or 1)
             if prev[j] + 1 < c then c = prev[j] + 1 end
             if cur[j - 1] + 1 < c then c = cur[j - 1] + 1 end
-            if prev2 and i > 1 and j > 1 and ai == byte(b, j - 1) and byte(a, i - 1) == bj and prev2[j - 2] + 1 < c then
+            if i > 1 and j > 1 and ai == byte(b, j - 1) and byte(a, i - 1) == bj and prev2[j - 2] + 1 < c then
                 c = prev2[j - 2] + 1
             end
             cur[j] = c
             if c < best then best = c end
         end
         if best > max then return false end
-        prev2 = prev2 or {}
-        for j = 0, lb do prev2[j] = prev[j] end
-        prev, cur = cur, prev
+        prev2, prev, cur = prev, cur, prev2
     end
     return prev[lb] <= max
 end
@@ -425,13 +424,18 @@ local function Abbreviated(index, w, out)
     return out
 end
 
-local function Misspelled(index, w, out)
+local function Misspelled(index, w, out, job, deadline)
     local max = #w >= 8 and 2 or 1
-    for len = #w - max, #w + max do
+    for len = job and job.nearLen or #w - max, #w + max do
         local b = index.byLen[len]
-        for k = 1, b and #b or 0 do
+        for k = job and job.nearIndex or 1, b and #b or 0 do
             if Near(w, b[k], max) then out[#out + 1] = b[k] end
+            if deadline and k % 64 == 0 and debugprofilestop() >= deadline then
+                job.nearLen, job.nearIndex, job.nearFound = len, k + 1, out
+                return nil
+            end
         end
+        if job then job.nearIndex, job.nearLen = nil, nil end
     end
     return out
 end
@@ -480,17 +484,22 @@ local function Phrase(index, terms)
 end
 
 -- One group per query word: the row words that stand for it, each with a weight.
-local function QueryGroups(index, normalized)
+local function QueryGroups(index, normalized, job, deadline)
     local syn, own = Synonyms(), LocaleWords()
     local ownStop, ownIntent, ownWeak = own.stop, own.intent, own.weak
-    local words, stemmed, groups, wantsSwitch = {}, {}, {}, false
-    for word in Spaced(normalized):gmatch("[%w\128-\255]+") do
-        -- A lone letter says nothing ("pet s"), except the axes and numbers.
-        if #word > 1 or find(word, "^[xyz%d]$") then words[#words + 1] = word end
+    local words, stemmed, groups, wantsSwitch
+    if job and job.nearLen then
+        words, stemmed, groups, wantsSwitch = job.words, job.stemmed, job.groups, job.wantsSwitch
+    else
+        words, stemmed, groups, wantsSwitch = {}, {}, {}, false
+        for word in Spaced(normalized):gmatch("[%w\128-\255]+") do
+            -- A lone letter says nothing ("pet s"), except the axes and numbers.
+            if #word > 1 or find(word, "^[xyz%d]$") then words[#words + 1] = word end
+        end
+        for k = 1, #words do stemmed[k] = Stem(words[k]) end
     end
-    for k = 1, #words do stemmed[k] = Stem(words[k]) end
     local function Group(alts, weight, subject) groups[#groups + 1] = { alts = alts, weight = weight, subject = subject } end
-    for k = 1, #words do
+    for k = job and job.wordIndex or 1, #words do
         local w, s = words[k], stemmed[k]
         if INTENT[w] or ownIntent[w] then
             wantsSwitch = true
@@ -501,37 +510,49 @@ local function QueryGroups(index, normalized)
             local function Alt(term, weight)
                 if Has(index, term) and (alts[term] or 0) < weight then alts[term] = weight any = true end
             end
-            Alt(s, 1)
-            Alt(w, 1)
-            if index.roots and Root(w) then Alt(Root(w), 0.7) end
-            local list = syn[s]
-            for i = 1, list and #list or 0, 2 do
-                local term = list[i]
-                if type(term) == "table" then term = Phrase(index, term) end
-                if term then Alt(term, list[i + 1]) end
-            end
-            if stemmed[k + 1] then Alt(s .. stemmed[k + 1], 1) Alt(w .. words[k + 1], 1) end
-            if k > 1 then Alt(stemmed[k - 1] .. s, 1) end
-            if #w >= 3 then
-                local found = Prefixed(index, w, 40, {})
-                for i = 1, #found do Alt(found[i], any and 0.5 or 0.8) end
-            end
             local weight = WEAK[w] or WEAK[s] or ownWeak[w] and 0.5 or 1
-            -- Two words typed without their space: split when no label uses the word itself ("hptext" is only an
-            -- id word; "mouseover" is a label word and stays).
-            local a, b
-            if #w >= 5 and not index.labelTerms[s] and not find(w, "[\227-\233]") then a, b = Glued(index, w) end
-            if a then
-                local first = { [a] = 0.9 }
-                for term, value in pairs(alts) do first[term] = value end
-                Group(first, weight)
-                alts, any = { [b] = 0.9 }, true
+            if not (job and job.nearLen) then
+                Alt(s, 1)
+                Alt(w, 1)
+                if index.roots and Root(w) then Alt(Root(w), 0.7) end
+                local list = syn[s]
+                for i = 1, list and #list or 0, 2 do
+                    local term = list[i]
+                    if type(term) == "table" then term = Phrase(index, term) end
+                    if term then Alt(term, list[i + 1]) end
+                end
+                if stemmed[k + 1] then Alt(s .. stemmed[k + 1], 1) Alt(w .. words[k + 1], 1) end
+                if k > 1 then Alt(stemmed[k - 1] .. s, 1) end
+                if #w >= 3 then
+                    local found = Prefixed(index, w, 40, {})
+                    for i = 1, #found do Alt(found[i], any and 0.5 or 0.8) end
+                end
+                -- Two words typed without their space: split when no label uses the word itself ("hptext" is only an
+                -- id word; "mouseover" is a label word and stays).
+                local a, b
+                if #w >= 5 and not index.labelTerms[s] and not find(w, "[\227-\233]") then a, b = Glued(index, w) end
+                if a then
+                    local first = { [a] = 0.9 }
+                    for term, value in pairs(alts) do first[term] = value end
+                    Group(first, weight)
+                    alts, any = { [b] = 0.9 }, true
+                end
             end
             -- Spelling slips and short forms are byte patterns: Chinese pairs have none worth guessing.
             if not any and not find(w, "[\227-\233]") then
                 if #s >= 4 then
-                    local found = Misspelled(index, s, {})
-                    if s ~= w then Misspelled(index, w, found) end
+                    local found = job and job.nearFound or {}
+                    if not (job and job.originalWord) then found = Misspelled(index, s, found, job, deadline) end
+                    if found and s ~= w then
+                        if job then job.originalWord = true end
+                        found = Misspelled(index, w, found, job, deadline)
+                    end
+                    if not found then
+                        job.words, job.stemmed, job.groups = words, stemmed, groups
+                        job.wantsSwitch, job.wordIndex = wantsSwitch, k
+                        return nil
+                    end
+                    if job then job.originalWord, job.nearFound, job.wordIndex = nil, nil, nil end
                     for i = 1, #found do Alt(found[i], 0.75) end
                     if not any and #w <= 6 and not find(w, "%d") then
                         found = Abbreviated(index, w, {})
@@ -556,9 +577,10 @@ local function QueryGroups(index, normalized)
 end
 
 --- Rows ranked for a normalized query: best first, at most `limit`. Each row gets rec.wordScore.
-function Rank.Search(index, normalized, limit)
+function Rank.Search(index, normalized, limit, job, deadline)
     if not (index and index.ready) or type(normalized) ~= "string" then return {} end
-    local groups, wantsSwitch = QueryGroups(index, normalized)
+    local groups, wantsSwitch = QueryGroups(index, normalized, job, deadline)
+    if not groups then return nil end
     if #groups == 0 then return {} end
     local n = #index.records
     local scores, hits, total, all, subjects, inArea, exact = {}, {}, 0, {}, 0, {}, {}

@@ -376,6 +376,58 @@ assert(#(M.searchResults or {}) == 0 and not (view.rows[1] and view.rows[1].butt
     "reopening search after closing a typed search still showed old results")
 print(string.format("search entry points (%s): %d slices, maximum clock budget %.2f ms; results identical; wall callback max %.2f ms", arg[2], slices, max, wallMax))
 
+-- Give each ranking clock check a whole slice. A typo scan must yield even on a fully warm index.
+do
+    local rank, originalClock = M.Search.Rank, env.debugprofilestop
+    local search = rank.Search
+    local inRank, calls, pending, probes, peak, reference = false, 0, 0, 0, 0
+    env.debugprofilestop = function()
+        if not inRank then return originalClock() end
+        probes = probes + 1
+        clock = clock + 10
+        return clock
+    end
+    local function Scores(rows)
+        local labels = {}
+        for i, row in ipairs(rows) do labels[i] = tostring(row.wordScore) end
+        return Signature(rows) .. table.concat(labels, "|")
+    end
+    rank.Search = function(index, text, limit, job, deadline)
+        if calls == 0 then reference = Scores(search(index, text, limit)) end
+        calls, inRank, probes = calls + 1, true, 0
+        local rows = search(index, text, limit, job, deadline)
+        inRank, peak = false, math.max(peak, probes)
+        if rows then assert(Scores(rows) == reference, "resumed ranking changed hits or scores")
+        else pending = pending + 1 end
+        return rows
+    end
+    local function Type(text)
+        local box = M.nav.searchBox
+        box._msuf2SearchInternal = true
+        box:SetText(text)
+        box._msuf2SearchInternal = nil
+        M.SearchBridge.ScheduleSearchInputQuery(box, text, false, nil, true)
+    end
+    for _, q in ipairs({ "cstbar bordr colr textre", "raid frmaes debfus positon" }) do
+        calls, pending = 0, 0
+        Type(q)
+        Drain()
+        assert(pending > 2 and calls == pending + 1 and peak <= 1, "typo ranking did not split across slices: " .. calls)
+        assert(M.searchResultsQuery == q and not M.searchResultsPending, "typo ranking never published")
+    end
+    calls, pending = 0, 0
+    Type("castbra ccooldonw tempalte")
+    for _ = 1, 2000 do
+        if pending > 0 then break end
+        mw:RunTimers(1)
+    end
+    assert(pending > 0, "could not interrupt typo ranking")
+    rank.Search, env.debugprofilestop = search, originalClock
+    Type("castbar")
+    Drain()
+    assert(M.searchResultsQuery == "castbar" and not M.searchResultsPending, "stale ranking replaced input")
+end
+
 -- Companion dictionaries keep cold writes and deletions while the source is pending.
 do
 local mw = MenuWorld.Open(root, arg[2] or "Mainline", { page = "home" })

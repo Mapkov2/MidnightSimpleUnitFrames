@@ -1651,11 +1651,12 @@ function SearchIndexBuild.AddSectionRow(list)
     return list
 end
 
-function SearchIndexBuild.MergeWordResults(curated, query, context)
+function SearchIndexBuild.MergeWordResults(curated, query, context, job, deadline)
     local index = SEARCH_STATE.rank
     local normalized = NormalizeSearchText(SearchText.Utf8BytePrefix(query, 480))
     local words = index and index.records == SEARCH_STATE.records
-        and Search.Rank.Search(index, normalized, SEARCH_MAX_RESULTS)
+        and Search.Rank.Search(index, normalized, SEARCH_MAX_RESULTS, job, deadline)
+    if job and job.nearLen then return nil end
     if not words or #words == 0 then return curated end
     local ordered, used, fromMatcher = {}, {}, {}
     local function Add(rec)
@@ -1820,55 +1821,63 @@ function SearchPages(query, job, deadline)
         if not context then return nil end
     end
     if context.empty then return Search.AddEditResult(input, EMPTY_SEARCH_RECORDS, SEARCH_MAX_RESULTS) end
-    local normalized = context.normalized
-    local results = job and job.results or {}
-    local namedPageKey = SearchNaming.Page(normalized)
-    local pass1Matched = job and job.pass1Matched
-    if not pass1Matched and context.hasFuzzyClause then
-        pass1Matched = {}
-        if job then job.pass1Matched = pass1Matched end
-    end
-    if not (job and job.fuzzyPass) then
-        if (job and job.index or 1) <= #records then
-            if not SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageKey, results, pass1Matched, job, deadline) then
+    local curated = job and job.rankCurated
+    if not curated then
+        local normalized = context.normalized
+        local results = job and job.results or {}
+        local namedPageKey = SearchNaming.Page(normalized)
+        local pass1Matched = job and job.pass1Matched
+        if not pass1Matched and context.hasFuzzyClause then
+            pass1Matched = {}
+            if job then job.pass1Matched = pass1Matched end
+        end
+        if not (job and job.fuzzyPass) then
+            if (job and job.index or 1) <= #records then
+                if not SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageKey, results, pass1Matched, job, deadline) then
+                    return nil
+                end
+            end
+            if #results == 0 and not (job and job.compound) then
+                local earlyRetry = SearchIndexBuild.CompoundRetry(context, EMPTY_SEARCH_RECORDS, job, currentPageKey)
+                if earlyRetry then return SearchPages(input, earlyRetry, deadline) end
+            end
+            if SearchIndexBuild.NeedsFuzzyPass(context, results) then
+                if job then
+                    job.fuzzyPass = true
+                    job.fuzzyIndex = job.fuzzyIndex or 1
+                    if deadline and SearchIndexBuild.Due(deadline) then return nil end
+                end
+                local fuzzyDistanceCache = job and job.fuzzy or {}
+                if not SearchIndexBuild.ScanFuzzy(records, context, currentPageKey, namedPageKey, results, pass1Matched, fuzzyDistanceCache, job, deadline) then
+                    return nil
+                end
+            elseif job and deadline and SearchIndexBuild.Due(deadline) then
                 return nil
             end
-        end
-        if #results == 0 and not (job and job.compound) then
-            local earlyRetry = SearchIndexBuild.CompoundRetry(context, EMPTY_SEARCH_RECORDS, job, currentPageKey)
-            if earlyRetry then return SearchPages(input, earlyRetry, deadline) end
-        end
-        if SearchIndexBuild.NeedsFuzzyPass(context, results) then
-            if job then
-                job.fuzzyPass = true
-                job.fuzzyIndex = job.fuzzyIndex or 1
-                if deadline and SearchIndexBuild.Due(deadline) then return nil end
-            end
+        else
             local fuzzyDistanceCache = job and job.fuzzy or {}
             if not SearchIndexBuild.ScanFuzzy(records, context, currentPageKey, namedPageKey, results, pass1Matched, fuzzyDistanceCache, job, deadline) then
                 return nil
             end
-        elseif job and deadline and SearchIndexBuild.Due(deadline) then
-            return nil
         end
-    else
-        local fuzzyDistanceCache = job and job.fuzzy or {}
-        if not SearchIndexBuild.ScanFuzzy(records, context, currentPageKey, namedPageKey, results, pass1Matched, fuzzyDistanceCache, job, deadline) then
-            return nil
-        end
+        curated = CurateSearchResults(results, context.supportQuestion and not context.genericLocationQuestion, normalized, job, deadline)
+        if not curated then return nil end
+        local retry = SearchIndexBuild.CompoundRetry(context, curated, job, currentPageKey)
+        if retry then return SearchPages(input, retry, deadline) end
+        if #curated == 0 and job and job.fallback then curated = job.fallback end
     end
-    local curated = CurateSearchResults(results, context.supportQuestion and not context.genericLocationQuestion, normalized, job, deadline)
-    if not curated then return nil end
-    local retry = SearchIndexBuild.CompoundRetry(context, curated, job, currentPageKey)
-    if retry then return SearchPages(input, retry, deadline) end
-    if #curated == 0 and job and job.fallback then curated = job.fallback end
+    -- A battle resurrection request is specific to the shared charge display.
+    -- Do not offer the combat clock or battleground fonts if it is unavailable.
+    local ranked = SearchIndexBuild.MergeWordResults(curated, query, context, job, deadline)
+    if not ranked then
+        job.rankCurated = curated
+        return nil
+    end
     if job and job.serial then
         RefreshProviderContexts()
         if job.serial ~= SEARCH_STATE.dirtySerial then return nil end
     end
-    -- A battle resurrection request is specific to the shared charge display.
-    -- Do not offer the combat clock or battleground fonts if it is unavailable.
-    curated = SearchIndexBuild.MergeWordResults(curated, query, context)
+    curated = ranked
     local exact = context.exactQueryTarget
     if exact and exact.settingKey == "msufsuite.battleRes.enabled" and not (curated[1] and curated[1].exactQueryHit) then
         curated = {}
