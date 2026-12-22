@@ -33,9 +33,21 @@ function methods:SetAlphaFromBoolean(value, whenTrue, whenFalse)
     shown[self], writes = value and whenTrue or whenFalse, writes + 1
     return SetAlphaFromBoolean(self, value, whenTrue, whenFalse)
 end
+-- A texture has one opacity: the fourth value of its colour writes it as well.
+local SetVertexColor = methods.SetVertexColor
+function methods:SetVertexColor(r, g, b, a)
+    if a ~= nil then shown[self] = a end
+    return SetVertexColor(self, r, g, b, a)
+end
+-- The health background with everything it sits in, up to its member's frame.
+local function Background(member)
+    local region, alpha = member.hpBarBG, 1
+    while region ~= member do region, alpha = region:GetParent(), alpha * (shown[region] or 1) end
+    return alpha
+end
 
 local conf = GF.GetConf("raid")
-conf.hpBarAlpha, conf.rangeFadeAlpha, conf.healthGainStyle = 0.6, 0.4, "sweep"
+conf.hpBarAlpha, conf.hpBgAlpha, conf.rangeFadeAlpha, conf.healthGainStyle = 0.6, 0.5, 0.4, "sweep"
 w.S.absorb, w.S.incoming = 0.3, 0.1
 GF.InvalidateCompiledSpecs("raid")
 assert(w.UF.ApplySpec(frame, GF.CompileSpec("raid", frame, "raid1"), "MSUF_APPLY", true))
@@ -49,17 +61,18 @@ local function Range(value)
     w:Fire(frame, "raid1", "UNIT_IN_RANGE_UPDATE", RangeValue())
 end
 local function Layers()
-    local out = { frame = frame, bar = frame.hpBar, fill = frame.hpBar:GetStatusBarTexture(), background = frame.bg,
-        barBackground = frame.hpBarBG, incoming = frame.incomingHealBar:GetStatusBarTexture(),
+    local out = { frame = frame, bar = frame.hpBar, fill = frame.hpBar:GetStatusBarTexture(),
+        incoming = frame.incomingHealBar:GetStatusBarTexture(),
         absorb = frame.absorbBar:GetStatusBarTexture(), stripes = frame.absorbBar._msufFillOverlay,
         healAbsorb = frame.healAbsorbBar:GetStatusBarTexture() }
     for i, part in ipairs(frame._msufHealthFxRegions) do out["part" .. i] = part end
     for name, region in pairs(out) do out[name] = shown[region] or 1 end
+    out.background = Background(frame)
     return out
 end
 local function Expect(label, factor)
     local now = Layers()
-    for name, own in pairs({ frame = 1, bar = 1, fill = 0.6, background = 1, barBackground = 1, incoming = 0.6,
+    for name, own in pairs({ frame = 1, bar = 1, fill = 0.6, background = 0.5, incoming = 0.6,
         absorb = 0.6, stripes = 0.6, healAbsorb = 0.6, part1 = 0.6 }) do
         local want = own
         if name ~= "frame" and name ~= "fill" then want = own * (factor or 1) end
@@ -89,6 +102,11 @@ for _, protected in ipairs({ true, false }) do
     Expect("Affects Health, back in range")
     Range(false)
     Expect("Affects Health, out of range", 0.4)
+    w.S.pct = 0.3 -- the background's colour follows the health
+    w:Fire(frame, "raid1", "UNIT_HEALTH")
+    Expect("Affects Health, hurt out of range", 0.4)
+    w.S.pct = 0.6
+    w:Fire(frame, "raid1", "UNIT_HEALTH")
     local before = rangeQueries
     GF.RefreshColors("raid")
     w.h:RunTimers()
@@ -117,6 +135,18 @@ for _, protected in ipairs({ true, false }) do
     writes = 0
     Apply("frame")
     assert(writes == first, "an unchanged refresh wrote more opacities: " .. first .. " -> " .. writes)
+end
+
+-- A member who joins later gets a new button that no settings change has painted again.
+Range(true)
+for index, layer in ipairs({ "frame", "health" }) do
+    Apply(layer)
+    local unit = "raid" .. 5 + index
+    w.h:SetRaid(5 + index)
+    w.h:Event("GROUP_ROSTER_UPDATE")
+    w.h:RunTimers()
+    local seen = Background(assert(GF.FrameForUnit(unit), "no button for " .. unit))
+    assert(seen == 0.5, ("%s Affects %s: the background of a new member is at %s, not at the configured 0.5"):format(flavor, layer, seen))
 end
 
 -- A range-only write on another member must not count as a health fade to release on the next apply.
