@@ -714,6 +714,8 @@ local function FreePlayerPowerPoint(frame, power, point, sample)
       if ox and oy then return (ox - dx) / ratio, (oy - dy) / ratio end
       return
     end
+    -- A place taken before the scales and Player's own anchor settle would be saved for good.
+    if player._msufMissingAnchorName or not UF.Config.ScreenPositionScaleSettled(player) then return end
     local height = player:GetHeight()
     if issecretvalue(height) or not height or height <= 0 then return end
     ox, oy = dx, dy - height * ratio * 0.5
@@ -745,6 +747,7 @@ local function LayoutDetached(frame, bar, power, defaultHeight, sample)
   local originX, originY
   if power.detachedScreen then
     originX, originY = FreePlayerPowerPoint(frame, power, point, sample)
+    bar._msufFreePowerScale = originX and frame:GetScale() or nil
   end
   if sample then bar._msufScenePowerX, bar._msufScenePowerY = originX, originY end
   if originX then
@@ -761,6 +764,15 @@ local function LayoutDetached(frame, bar, power, defaultHeight, sample)
   end
   bar._msufDetachedClassAnchor = anchor
   bar._msufDetached = true
+end
+
+-- Player was placed again: a free bar without its origin, or laid out at another scale, follows once.
+function Power.SettleFreeLayout(frame)
+  local power = frame._msufPowerBarDetached and SpecPower(frame)
+  local bar = frame.targetPowerBar
+  if power and power.detachedScreen and bar._msufFreePowerScale ~= frame:GetScale() then
+    LayoutDetached(frame, bar, power, tonumber(power.height) or 3)
+  end
 end
 
 -- Width source changes only affect the physical width of an already laid-out

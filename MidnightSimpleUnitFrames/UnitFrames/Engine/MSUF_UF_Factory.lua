@@ -342,9 +342,11 @@ local function ApplyPosition(frame, spec, placement)
       SetFrameUnitExternalAnchorProxy(frame, nil)
       frame._msufStableExternalAnchor = nil
       if MSUF.Client.IsRetail then UF.elements.Borders.RefreshPixelGeometry(frame, nil, viewportPixel, frameScale) end
+    end
+    if applied or frame._msufPositionInitialized == true then
+      UF.elements.Power.SettleFreeLayout(frame)
       return true
     end
-    if frame._msufPositionInitialized == true then return true end
   end
 
   if AnchorWouldCreateCycle(frame, anchor) then
@@ -377,6 +379,7 @@ local function ApplyPosition(frame, spec, placement)
         SetFrameUnitExternalAnchorProxy(frame, nil)
         frame._msufStableExternalAnchor = nil
         if MSUF.Client.IsRetail then UF.elements.Borders.RefreshPixelGeometry(frame, nil, viewportPixel) end
+        UF.elements.Power.SettleFreeLayout(frame)
         return true
       end
       frame:ClearAllPoints()
@@ -408,6 +411,7 @@ local function ApplyPosition(frame, spec, placement)
   ApplyBossPhysicalBarGeometry(frame)
   if MSUF.Client.IsRetail then UF.elements.Borders.RefreshPixelGeometry(frame, nil, viewportPixel) end
   frame._msufExternalAnchorFrozen = nil
+  UF.elements.Power.SettleFreeLayout(frame)
   return true
 end
 

@@ -11,6 +11,9 @@ world.env.MAX_BOSS_FRAMES = 5
 world:Boot()
 local failure = world:FirstFailure()
 assert(not failure, failure and (failure.file .. ": " .. failure.message))
+world:FireEvent("ADDON_LOADED", "MidnightSimpleUnitFrames")
+world:FireEvent("PLAYER_LOGIN") -- its scale pass precedes the first saved free position
+world.widgets:RunTimers()
 local env, MSUF, methods = world.env, world.core, world.widgets.Methods
 for _, key in ipairs({ "SetStartPoint", "SetEndPoint", "SetThickness", "SetAutoFocus", "SetMaxLetters",
     "EnableKeyboard", "SetNumeric", "SetTextInsets", "ClearFocus", "SetCursorPosition", "HighlightText",

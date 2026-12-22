@@ -65,6 +65,7 @@ do
             return frame
         end
     end })
+    fixture:RunTimers() -- the login's scale pass precedes the first saved free position
     local uf, env = fixture.UF, fixture.env
     local db = uf.Config.GetDB()
     local conf, settings = db.player, db.bars
@@ -147,6 +148,120 @@ do
     CheckFree(8, -3)
 end
 print("PASS detached power anchor across resource availability and player drag")
+
+-- The first free place is saved for good, so it waits for the login's scale pass and for Player's own anchor.
+do
+    local function Login(configure)
+        local fixture = Harness.New(root, "Mainline", { nativeLayout = true,
+            beforeBoot = function(harness)
+                MenuWorld.InstallNativeUnitInputs(harness.world)
+                harness.env.MAX_BOSS_FRAMES = 5
+            end })
+        local uf, screen = fixture.UF, fixture.env.UIParent
+        local db = uf.Config.GetDB()
+        local conf = db.player
+        screen:SetSize(1365, 768)
+        conf.enabled, conf.showPower, conf.showPowerBar, conf.powerBarDetached = true, true, true, true
+        conf.detachedPowerBarSyncClassPower, conf.detachedPowerBarAnchorToClassPower = false, false
+        conf.detachedPowerBarWidth, conf.detachedPowerBarHeight = 275, 8
+        conf.detachedPowerBarOffsetX, conf.detachedPowerBarOffsetY = 0, -4
+        conf.offsetX, conf.offsetY = -300, -150
+        configure(db, conf)
+        uf.Config.Refresh()
+        assert(uf.Apply("player"), "fixture did not apply Player")
+        local frame = uf.frames.player
+        local bar = frame.targetPowerBar
+        -- Bar against Player in screen units: sideways between the centres, down from Player's bottom edge.
+        local function CheckBelow(gap, label)
+            local scale = frame:GetEffectiveScale()
+            local dx, dy = (bar:GetCenter()) - (frame:GetCenter()), frame:GetBottom() - bar:GetTop()
+            assert(math.abs(dx * scale) < 0.01 and math.abs(dy * scale - gap) < 0.01,
+                ("%s: free power stands %.1f beside and %.1f below Player"):format(label, dx * scale, dy * scale))
+        end
+        local function Rescale(scale)
+            db.general.msufUiScale = scale
+            fixture.core.Require("MSUF_ApplyMsufScale", "free power scale test")(scale)
+        end
+        local function CheckKept(label)
+            local ux, uy = screen:GetCenter()
+            local x, y = conf.detachedPowerBarOriginX, conf.detachedPowerBarOriginY
+            local scale = frame:GetScale()
+            assert(math.abs(bar:GetCenter() * scale - ux - x) < 0.01 and math.abs((bar:GetTop() + 4) * scale - uy - y) < 0.01,
+                label .. " moved free power off its saved place")
+        end
+        return fixture, conf, CheckBelow, CheckKept, Rescale
+    end
+    local fixture, conf, CheckBelow, CheckKept, Rescale = Login(function(db) db.general.msufUiScale = 0.7 end)
+    assert(conf.detachedPowerBarOriginX == nil, "free power saved a place before the login scale")
+    fixture:RunTimers()
+    CheckBelow(4 * 0.7, "scaled login")
+    fixture.UF.RefreshPowerLayout("player")
+    CheckBelow(4 * 0.7, "power layout after a scaled login")
+    assert(conf.detachedPowerBarOriginX and conf.detachedPowerBarOriginY, "settled free power saved no place")
+    Rescale(1)
+    fixture:RunTimers()
+    CheckKept("a new MSUF scale")
+    fixture.UF.RefreshPowerLayout("player")
+    CheckKept("the next power layout")
+    -- A reset place is not taken again between a scale write and Player's new placement.
+    conf.detachedPowerBarOriginX, conf.detachedPowerBarOriginY = nil, nil
+    Rescale(1)
+    fixture.UF.Config.Refresh()
+    fixture.UF.RefreshPowerLayout("player")
+    assert(conf.detachedPowerBarOriginX == nil, "free power saved a place before Player was placed again")
+    fixture:RunTimers()
+    CheckBelow(4, "reset place")
+    assert(conf.detachedPowerBarOriginX, "reset free power saved no place")
+
+    -- Reloaded in combat: Player keeps scale 1 until the deferred scale write.
+    fixture, conf, CheckBelow = Login(function(profile) profile.general.msufUiScale = 0.7 end)
+    fixture:EnterCombat()
+    assert(fixture.UF.Apply("player") == false, "fixture applied Player in combat")
+    fixture:RunTimers()
+    fixture:LeaveCombat()
+    fixture:RunTimers()
+    CheckBelow(4 * 0.7, "scaled login in combat")
+    assert(conf.detachedPowerBarOriginX, "free power saved no place after a login in combat")
+
+    fixture, conf, CheckBelow, CheckKept, Rescale = Login(function(_, player) player.anchorFrameName = "LateFreePowerAnchor" end)
+    fixture:RunTimers()
+    CheckBelow(4, "missing Player anchor")
+    assert(conf.detachedPowerBarOriginX == nil, "free power saved the place of a missing Player anchor")
+    local anchor = fixture.env.CreateFrame("Frame", "LateFreePowerAnchor", fixture.env.UIParent)
+    anchor:SetSize(300, 40)
+    anchor:SetPoint("CENTER", fixture.env.UIParent, "CENTER", 0, -120)
+    fixture.env.LateFreePowerAnchor = anchor
+    fixture.core.Require("MSUF_ScheduleLateAnchorReanchor", "free power anchor test")()
+    fixture:RunTimers()
+    CheckBelow(4, "late Player anchor")
+    assert(conf.detachedPowerBarOriginX, "free power saved no place beside its late Player anchor")
+    -- The cached place brings back its own scale after power was laid out at the new one.
+    local player, screen = fixture.UF.frames.player, fixture.env.UIParent
+    local getCenter = player.GetCenter
+    player.GetCenter = function(self)
+        if select(2, self:GetPoint(1)) == screen then return getCenter(self) end
+    end
+    Rescale(0.7)
+    fixture.UF.RefreshPowerLayout("player")
+    fixture:RunTimers()
+    assert(player:GetScale() == 1, "fixture did not hold Player at its cached place")
+    CheckKept("an unplaced Player anchor")
+    player.GetCenter = nil
+    fixture.env.LateFreePowerAnchor = nil
+    Rescale(0.5)
+    fixture.UF.RefreshPowerLayout("player")
+    fixture:RunTimers()
+    assert(player:GetScale() == 1, "fixture did not hold Player at its cached place again")
+    CheckKept("a missing Player anchor")
+
+    fixture, conf, CheckBelow, CheckKept = Login(function(profile, saved)
+        profile.general.msufUiScale, saved.anchorFrameName = 0.7, "GoneFreePowerAnchor"
+        saved.detachedPowerBarOriginX, saved.detachedPowerBarOriginY = -400, -300
+    end)
+    fixture:RunTimers()
+    CheckKept("a scaled login without the Player anchor")
+end
+print("PASS free power is placed once scale and Player anchor have settled")
 
 -- Retail combo points must repaint on the native power event used by Blizzard's bar.
 local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")

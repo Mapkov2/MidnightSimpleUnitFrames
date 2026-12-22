@@ -584,8 +584,10 @@ end)
 
 -- Read the effective profile (including active variants) without EnsureDB or
 -- scale writes. Owners with no reference wait until startup/combat deferral ends.
-function MSUF.UF.Config.ScreenPositionScaleSettled()
+-- A given frame must also wear its saved scale and have been placed again since.
+function MSUF.UF.Config.ScreenPositionScaleSettled(frame)
     if not startupScaleFlushed or pendingGlobalScale ~= nil or pendingDisableScaling ~= nil then return false end
+    if frame and (PublicGlobals.MSUF_ScaleReanchorPending or abs(frame:GetScale() - GetSavedMsufScale()) > 0.0001) then return false end
     local general = type(MSUF_DB) == "table" and MSUF_DB.general
     local ui = type(general) == "table" and general.UIScale
     if type(ui) ~= "table" or ui.Enabled ~= true then return true end
