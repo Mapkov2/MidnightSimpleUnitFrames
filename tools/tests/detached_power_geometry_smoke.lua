@@ -384,6 +384,49 @@ local function RunSharedWidth()
     mw:RunTimers()
     State(195, "utility")
     Check(not slider:IsEnabled() and ui.scope == "target", "undo left the wrong unit or gate")
+    -- Both Edit Mode popups honor the same global width source contract as Menu2.
+    local UF, EM = core.UF, env.MSUF_EM2
+    local prevApply, prevTarget, prevViewer = UF.Apply, UF.frames.target, env.UtilityCooldownViewer
+    local viewer = env.CreateFrame("Frame", nil, env.UIParent)
+    viewer:SetSize(152, 20); viewer:Show()
+    env.UtilityCooldownViewer = viewer
+    local owner = env.CreateFrame("Button", nil, env.UIParent)
+    owner:SetSize(220, 40); owner.MSUFUnitKey, owner.unit = "target", "target"
+    UF.AttachFrame(owner, { scope = "unit" }); UF.frames.target = owner
+    UF.Apply = function() return true end
+    core.UF.Config.Refresh()
+    owner.MSUFSpec = UF.Config.GetSpec("target")
+    UF.Elements.Power.Apply(owner, owner.MSUFSpec); owner.targetPowerBar:Show()
+    Check(EM.State.Enter("target"), "shared width Edit Mode entry")
+    mw:RunTimers()
+    for _, popKey in ipairs({ "target", "power_target" }) do
+        Check(EM.Popups.Open(popKey), popKey .. " popup did not open under utility source")
+        local popup, name = nil, popKey == "target" and "MSUF_EM2_UnitPopup" or "MSUF_EM2_ResourcePopup"
+        for _, frame in ipairs(mw.world.widgets.frames) do if frame.frameName == name then popup = frame end end
+        Check(popup ~= nil, popKey .. " popup frame missing")
+        local widthBox = popKey == "target" and popup.dpbWBox or popup.wBox
+        local xBox = popKey == "target" and popup.dpbXBox or popup.xBox
+        Check(not widthBox:IsEnabled(), popKey .. " width box stayed enabled under global utility source")
+        widthBox:SetText("153")
+        widthBox:GetScript("OnEnterPressed")(widthBox)
+        xBox:SetText("2")
+        xBox:GetScript("OnEnterPressed")(xBox)
+        State(195, "utility")
+        popup:Hide()
+    end
+    -- Switching explicitly back to Manual unlocks Target's local Edit Mode width again.
+    bars.detachedPowerBarWidthMode = nil
+    core.UF.Config.Refresh()
+    Check(EM.Popups.Open("power_target"), "power_target popup did not reopen in manual mode")
+    local resPopup
+    for _, frame in ipairs(mw.world.widgets.frames) do if frame.frameName == "MSUF_EM2_ResourcePopup" then resPopup = frame end end
+    Check(resPopup.wBox:IsEnabled(), "power_target width box stayed disabled in manual mode")
+    resPopup.wBox:SetText("210")
+    resPopup.wBox:GetScript("OnEnterPressed")(resPopup.wBox)
+    State(210, nil)
+    resPopup:Hide()
+    EM.State.Exit("test")
+    UF.Apply, UF.frames.target, env.UtilityCooldownViewer = prevApply, prevTarget, prevViewer
 end
 local tests = { controls = RunControls, runtime = RunRuntime, unit = RunUnitPreview,
     linked = RunClassPreview, sources = RunWidthSources, popups = RunPopups, shared = RunSharedWidth }

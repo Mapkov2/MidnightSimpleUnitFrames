@@ -452,6 +452,12 @@ local function SyncTrinketPanel(key, conf)
     Quick.SetBoxText(pf.trinketYBox, conf.trinketOffsetY or defaults.y)
 end
 
+local function IsManualDetachedWidth()
+    local liveDB = DB()
+    local bars = liveDB and liveDB.bars
+    return tostring((bars and bars.detachedPowerBarWidthMode) or "manual"):lower() == "manual"
+end
+
 local function Apply()
     if BlockConfigCombatLocked() then return end
     if not pf or not pf.unit then return end
@@ -487,7 +493,6 @@ local function Apply()
         resizeX = U.FrameResizeReferenceX(frame)
         if resizeX ~= nil then currentX = San(currentX, 0) end
     end
-    local sharedDetachedWidthSourceChanged = false
     if conf.powerBarDetached and CanDetachPower(key) then
         local manualDetachedWidthSelected = false
         local dx=pf.dpbXBox and tonumber(pf.dpbXBox:GetText())
@@ -498,23 +503,20 @@ local function Apply()
         if dy then
             conf.detachedPowerBarOffsetY=San(dy,-4)
         end
-        local dw=pf.dpbWBox and tonumber(pf.dpbWBox:GetText())
-        if dw then
-            dw = floor(max(10,min(800,dw))+0.5)
-            local original = tonumber(pf._msufDetachedWidthOriginal)
-            manualDetachedWidthSelected = original ~= nil and dw ~= original
-            if manualDetachedWidthSelected then
-                local liveDB = DB()
-                local bars = liveDB and liveDB.bars
-                sharedDetachedWidthSourceChanged = bars and bars.detachedPowerBarWidthMode ~= nil or false
-                if bars then bars.detachedPowerBarWidthMode = nil end
+        -- The global detached width source is shared by all units and changed only in Menu2.
+        if IsManualDetachedWidth() then
+            local dw=pf.dpbWBox and tonumber(pf.dpbWBox:GetText())
+            if dw then
+                dw = floor(max(10,min(800,dw))+0.5)
+                local original = tonumber(pf._msufDetachedWidthOriginal)
+                manualDetachedWidthSelected = original ~= nil and dw ~= original
                 conf.detachedPowerBarWidth = dw
-                if key == "player" then conf.detachedPowerBarSyncClassPower = false end
-                if pf.dpbSyncBtn and pf.dpbSyncBtn.SetCheckedVisual then pf.dpbSyncBtn:SetCheckedVisual(false) end
-            else
-                conf.detachedPowerBarWidth = dw
+                if manualDetachedWidthSelected then
+                    if key == "player" then conf.detachedPowerBarSyncClassPower = false end
+                    if pf.dpbSyncBtn and pf.dpbSyncBtn.SetCheckedVisual then pf.dpbSyncBtn:SetCheckedVisual(false) end
+                end
+                pf._msufDetachedWidthOriginal = dw
             end
-            pf._msufDetachedWidthOriginal = dw
         end
         local dh=pf.dpbHBox and tonumber(pf.dpbHBox:GetText())
         if dh then
@@ -541,10 +543,7 @@ local function Apply()
     if editedX or pf._placedX == currentX then pf._placedX = conf.offsetX end
     if frame and frame.ForceUpdate then frame:ForceUpdate("EM2_UNIT_POPUP") end
     --- Full layout re-apply (power bar embed, text anchors, borders, etc.)
-    if sharedDetachedWidthSourceChanged then
-        ApplyAllSettingsSafe()
-        MSUF.Require("MSUF_EnsureCooldownWidthObservers", CALLER)()
-    elseif not ApplySettingsForKeySafe(key) then
+    if not ApplySettingsForKeySafe(key) then
         ApplyAllSettingsSafe()
     end
     MSUF.Require("MSUF_ForceTextLayoutForUnitKey", CALLER)(key)
@@ -616,6 +615,7 @@ function Sync(committedX)
             local detachedWidth = floor(max(10, min(800, tonumber(conf.detachedPowerBarWidth or conf.width) or 250)) + 0.5)
             Quick.SetBoxText(pf.dpbWBox, detachedWidth)
             pf._msufDetachedWidthOriginal = detachedWidth
+            Quick.SetStepperEnabled(pf.dpbWBox, IsManualDetachedWidth(), pf.dpbWBoxLabel)
             Quick.SetBoxText(pf.dpbHBox, conf.detachedPowerBarHeight or 6)
             Quick.SetBoxText(pf.dpbLevelBox, conf.detachedPowerBarFrameLevelOffset or 6)
             if pf.dpbTextBtn and pf.dpbTextBtn.SetCheckedVisual then
@@ -1024,6 +1024,7 @@ function ResourcePopup.Sync()
     Quick.SetBoxText(resourceFrame.xBox, conf[cfg.subframeOffsetXKey] or 0)
     Quick.SetBoxText(resourceFrame.yBox, conf[cfg.subframeOffsetYKey] or (cfg.resourceKind == "power" and -4 or 0))
     Quick.SetBoxText(resourceFrame.wBox, frame and floor(frame:GetWidth() + 0.5) or 0)
+    Quick.SetStepperEnabled(resourceFrame.wBox, cfg.resourceKind == "classpower" or IsManualDetachedWidth(), resourceFrame.wBoxLabel)
     Quick.SetBoxText(resourceFrame.hBox, cfg.resourceKind == "classpower"
         and (conf.classPowerHeight or (frame and floor(frame:GetHeight() + 0.5)) or 4)
         or (conf.detachedPowerBarHeight or (frame and floor(frame:GetHeight() + 0.5)) or 6))
@@ -1057,7 +1058,8 @@ local function ApplyResource(resetPlayer)
     local oldWidth = frame and floor(frame:GetWidth() + 0.5) or tonumber(conf[widthKey]) or 0
     local oldHeight = tonumber(conf[heightKey]) or (kind == "classpower" and 4 or 6)
     -- Clamp only edited fields so an untouched narrow auto-fit width does not flip to custom.
-    local widthEdited = Quick.IsBoxEdited(resourceFrame.wBox)
+    local allowWidth = kind == "classpower" or IsManualDetachedWidth()
+    local widthEdited = allowWidth and Quick.IsBoxEdited(resourceFrame.wBox)
     local heightEdited = Quick.IsBoxEdited(resourceFrame.hBox)
     local width = widthEdited and ResourceValue(resourceFrame.wBox:GetText(), oldWidth, kind == "classpower" and 30 or 10, 800) or oldWidth
     local height = heightEdited and ResourceValue(resourceFrame.hBox:GetText(), oldHeight, 2, kind == "classpower" and 30 or 800) or oldHeight
@@ -1090,10 +1092,8 @@ local function ApplyResource(resetPlayer)
         conf[widthKey] = width
         if kind == "classpower" then
             conf.classPowerWidthMode = "custom"
-        else
-            local db = DB()
-            if db and db.bars then db.bars.detachedPowerBarWidthMode = nil end
-            if cfg.resourceUnit == "player" then sync = false end
+        elseif cfg.resourceUnit == "player" then
+            sync = false
         end
     end
     if kind == "power" and cfg.resourceUnit == "player" and not sync

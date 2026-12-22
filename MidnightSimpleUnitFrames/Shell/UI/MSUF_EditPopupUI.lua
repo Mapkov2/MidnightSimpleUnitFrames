@@ -478,8 +478,28 @@ local function StepperTab(box)
     box:ClearFocus()
     if target and target:IsVisible() and target:IsEnabled() then target:SetFocus() end
 end
+local function SetStepButtonEnabled(btn, on)
+    if not btn then return end
+    if btn.SetEnabled then btn:SetEnabled(on) end
+    if btn.EnableMouse then btn:EnableMouse(on) end
+    if btn.SetAlpha then btn:SetAlpha(on and 1 or 0.4) end
+end
+
+function Quick.SetStepperEnabled(box, enabled, label)
+    if not box then return end
+    local on = enabled ~= false
+    if box.SetEnabled then box:SetEnabled(on) end
+    if not on and box.HasFocus and box:HasFocus() then box:ClearFocus() end
+    if box.EnableMouse then box:EnableMouse(on) end
+    if box.SetAlpha then box:SetAlpha(on and 1 or 0.4) end
+    SetStepButtonEnabled(box._msufMinus, on)
+    SetStepButtonEnabled(box._msufPlus, on)
+    if label and label.SetAlpha then label:SetAlpha(on and 1 or 0.4) end
+end
+
 function Quick.WireStepper(minus, box, plus, cb, onStep)
     stepperBoxes[box] = true
+    box._msufMinus, box._msufPlus = minus, plus
     box:SetScript("OnEditFocusGained", SelectValue)
     box:HookScript("OnMouseUp", FinishSelection)
     --- Enter and focus loss commit typed text only: a blur on an unchanged
@@ -487,13 +507,15 @@ function Quick.WireStepper(minus, box, plus, cb, onStep)
     --- second check also keeps it from committing the same text twice. A box
     --- no popup syncs keeps committing on every blur.
     local function commitTyped()
-        if cb and not discardingEdits and (box._msufShownText == nil or Quick.IsBoxEdited(box)) then
+        if cb and not discardingEdits and (not box.IsEnabled or box:IsEnabled())
+            and (box._msufShownText == nil or Quick.IsBoxEdited(box)) then
             local applied = cb()
             -- A relative step can follow a blur before the popup repaints.
             if onStep and applied ~= false then box._msufShownText = box:GetText() end
         end
     end
     local function commit(delta)
+        if box.IsEnabled and not box:IsEnabled() then return end
         --- A control with a fixed native step (box._msufStep, e.g. Blizzard
         --- Edit Mode sliders) must move by MULTIPLES of that step, or the
         --- setter rounds the value back onto the same raw and the click does
