@@ -164,16 +164,20 @@ local function DumpDrivers()
 end
 
 local function RestoreFrame(frame)
-  local names = frame and frame._msufEventNames
-  if type(names) ~= "table" then return end
-  for i = 1, #names do
-    local event = names[i]
-    local original = wrappedRoutes[frame[event]]
-    if original then frame[event] = original end
+  if type(frame) ~= "table" then return end
+  local names = frame._msufEventNames
+  if type(names) == "table" then
+    for i = 1, #names do
+      local event = names[i]
+      local original = wrappedRoutes[frame[event]]
+      if original then frame[event] = original end
+    end
   end
   local healthKey, powerKey = ElementKeys()
   if healthKey and wrappedRoutes[frame[healthKey]] then frame[healthKey] = wrappedRoutes[frame[healthKey]] end
   if powerKey and wrappedRoutes[frame[powerKey]] then frame[powerKey] = wrappedRoutes[frame[powerKey]] end
+  local flushOriginal = wrappedRoutes[frame._msufPredictionFlushData]
+  if flushOriginal then frame._msufPredictionFlushData = flushOriginal end
 end
 
 local function ForEachGroupFrame(fn)

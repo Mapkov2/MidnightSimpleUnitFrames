@@ -1109,6 +1109,10 @@
       ]
     },
     {
+      "test": "tools/tests/group_pulse_diagnostics_smoke.lua",
+      "phase": "runtime"
+    },
+    {
       "test": "tools/tests/classpower_builder_contracts.lua",
       "phase": "runtime"
     },
