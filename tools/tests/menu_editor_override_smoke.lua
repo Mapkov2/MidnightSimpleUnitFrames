@@ -436,6 +436,56 @@ assert(M.Undo() and db.target.healthBarColorR == .3, "Reset bars and fonts has n
 db.target.healthBarColorR, db.target.healthBarColorG, db.target.healthBarColorB = nil, nil, nil
 g.barMode, g.unifiedBarR, g.unifiedBarG, g.unifiedBarB = unpack(savedColors, 1, 4)
 
+-- A Custom name color without saved channels paints white: Copy to and Set in All frames take that white with them.
+do
+    local function Tint(conf, r, gg, b) conf.nameColorR, conf.nameColorG, conf.nameColorB = r, gg, b end
+    local function Named(unit, r, gg, b)
+        local c = UF.Config.CompileSpec(unit, {}).text.nameCustomColor
+        return c and c.r == r and c.g == gg and c.b == b
+    end
+    g.nameColorMode, g.nameClassColor = "CLASS", true
+    Tint(g, .7, .3, .2)
+    Tint(db[second], .1, .2, .3)
+    Tint(db.gf_party, .1, .2, .3)
+    Tint(db.target)
+    local name, nameRecord = Reveal("menu2.opt.fonts.global.colors.player.name")
+    name._msuf2CommandAction.set("CUSTOM")
+    -- One channel saved: the two others stay white.
+    db.target.nameColorG = .5
+    M.SyncExternalHistoryState()
+    ui:RefreshSelection()
+    mw:RunTimers()
+    assert(Named("target", 1, .5, 1), "an unset channel of the Custom name color is not white")
+    local nameRow = assert(RowFrame(ui, nameRecord))
+    ShowMore(nameRow)
+    World.FireScript(nameRow.styleCopy, "OnClick", "LeftButton")
+    picker = ui.styleCopy.popup.GetPopup()
+    for i, category in ipairs(ui.styleCopy.categories) do
+        if category.key == second or category.key == "gf_party" then
+            picker._checks[i]:SetChecked(true)
+            World.FireScript(picker._checks[i], "OnClick", "LeftButton")
+        end
+    end
+    World.FireScript(picker._runBtn, "OnClick", "LeftButton")
+    mw:RunTimers()
+    local party = db.gf_party
+    assert(Named(second, 1, .5, 1), "Copy to kept the old name tint of " .. second)
+    assert(party.nameColorR == 1 and party.nameColorG == .5 and party.nameColorB == 1 and party.fontStyle.nameColorR,
+        "Copy to kept the old name tint of Party")
+    assert(M.Undo() and db[second].nameColorR == .1 and not Named(second, 1, .5, 1), "Undo kept the copied name color")
+    ui:RefreshSelection()
+    mw:RunTimers()
+    nameRow = assert(RowFrame(ui, nameRecord))
+    ShowMore(nameRow)
+    World.FireScript(nameRow.styleApplyAll, "OnClick", "LeftButton")
+    mw:RunTimers()
+    assert(Named("target", 1, .5, 1) and Named(second, 1, .5, 1), "Set in All frames painted the names in the old All frames tint")
+    assert(M.Undo() and g.nameColorR == .7 and g.nameColorMode == "CLASS", "Undo kept the promoted name color")
+    assert(M.Undo(), "the Custom name color has no undo step")
+    Tint(db.target) Tint(db[second]) Tint(db.gf_party)
+    M.SyncExternalHistoryState()
+end
+
 -- A migrated profile could use local Health strength for Power. A one-setting copy preserves that visible Power value.
 local gb, xu = M.GlobalBarsParts, M.EditorSpecs.Bars.Invoker
 db.general.enableGradient, db.general.gradientStrength, db.general.powerGradientStrength = true, .4, .2

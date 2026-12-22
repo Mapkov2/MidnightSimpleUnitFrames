@@ -394,12 +394,9 @@ local function TransferFont(destScope, sourceScope, source, field, into)
             M.GlobalPage.SetFontKeyOwner(dest, "nameClassColor", true)
         end
         if mode == "CUSTOM" then
-            for _, ch in ipairs({ "nameColorR", "nameColorG", "nameColorB" }) do
-                if source[ch] ~= nil then
-                    dest[ch] = source[ch]
-                    M.GlobalPage.SetFontKeyOwner(dest, ch, true)
-                end
-            end
+            -- A channel the source never saved paints white: the whole color travels, never a tint left on the destination.
+            dest.nameColorR, dest.nameColorG, dest.nameColorB = M.GlobalFontsParts.CustomNameColorRGB(sourceScope)
+            for _, ch in ipairs({ "nameColorR", "nameColorG", "nameColorB" }) do M.GlobalPage.SetFontKeyOwner(dest, ch, true) end
         end
     else
         for _, key in ipairs(FontKeysForScope(destScope, field)) do
@@ -570,9 +567,7 @@ local function PromoteToDefault(sourceScope, kind, field)
             g.nameColorMode = mode
             g.nameClassColor = mode == "CLASS"
             if mode == "CUSTOM" then
-                for _, ch in ipairs({ "nameColorR", "nameColorG", "nameColorB" }) do
-                    if source[ch] ~= nil then g[ch] = source[ch] end
-                end
+                g.nameColorR, g.nameColorG, g.nameColorB = M.GlobalFontsParts.CustomNameColorRGB(sourceScope)
             end
         else
             for _, key in ipairs(FontKeysForScope(sourceScope, field)) do
