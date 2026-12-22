@@ -28,7 +28,6 @@ local FrameLayers = MSUF.UF and MSUF.UF.Layers or {}
 local SPELL_ICON_BASE_OFFSET = tonumber(FrameLayers.SPELL_ICON_BASE_OFFSET) or 64
 local UNIT_SPELL_BASE_OFFSET = tonumber(FrameLayers.UNIT_AURA_BASE_OFFSET) or 10
 local issecretvalue = issecretvalue
-local MAX_FINITE_AURA_DURATION = 2147483647
 local Runtime = A3.SpellIndicators
 local DEFAULT_SHARED = {
     cooldownTextSize = 8,
@@ -183,11 +182,11 @@ local function CandidateFiltersFromSpellIDs(spellIDs, fieldName)
     return ids and { [fieldName] = ids } or nil, signature
 end
 
-local function AddHidePermanentCandidateFilter(candidateFilters, candidateFilterSignature, hidePermanent)
-    if hidePermanent ~= true then return candidateFilters, candidateFilterSignature end
+local function AddMaxDurationCandidateFilter(candidateFilters, candidateFilterSignature, maxDuration)
+    if not maxDuration then return candidateFilters, candidateFilterSignature end
     candidateFilters = candidateFilters or {}
-    candidateFilters.maxDuration = MAX_FINITE_AURA_DURATION
-    local part = "maxDuration:" .. tostring(MAX_FINITE_AURA_DURATION)
+    candidateFilters.maxDuration = maxDuration
+    local part = "maxDuration:" .. tostring(maxDuration)
     candidateFilterSignature = candidateFilterSignature and (candidateFilterSignature .. ";" .. part) or part
     return candidateFilters, candidateFilterSignature
 end
@@ -330,8 +329,8 @@ local function ResolveSlotCandidateFilters(item)
     -- out of aura parsing, groups and slots entirely -- so an enchant reminder
     -- legitimately has nothing to filter on.
     if not candidateFilters and item.allowAnyAura ~= true and item.enchantSlot == nil then return false end
-    candidateFilters, candidateFilterSignature = AddHidePermanentCandidateFilter(
-        candidateFilters, candidateFilterSignature, item.hidePermanent == true)
+    candidateFilters, candidateFilterSignature = AddMaxDurationCandidateFilter(
+        candidateFilters, candidateFilterSignature, item.maxDuration)
     return true, candidateFilters, candidateFilterSignature
 end
 

@@ -648,7 +648,7 @@ end
 --- active auras together, which would park a running aura on a different
 --- spell's placeholder. Slot order follows the whitelist order the user drags
 --- in the menu, independently of the container's sort method.
-function CustomConfig.CompileCustomReminderItems(lane, entry, index, placed, filters)
+function CustomConfig.CompileCustomReminderItems(lane, entry, index, placed)
     if type(lane) ~= "table" or type(entry) ~= "table" or type(placed) ~= "table" then return nil end
     if placed.reminderEnabled ~= true then return nil end
     -- Aliases select the same configured spell; they never create another
@@ -667,7 +667,6 @@ function CustomConfig.CompileCustomReminderItems(lane, entry, index, placed, fil
     local tint = type(placed.reminderColor) == "table" and placed.reminderColor or nil
     local alpha = Clamp01(placed.reminderAlpha, 0.45)
     local desaturate = placed.reminderDesaturate ~= false
-    local hidePermanent = type(filters) == "table" and filters.hidePermanent == true
     -- Click-to-cast turns each placeholder into a SecureActionButton bound to
     -- that slot's own spell. It is configuration only: the binding is written
     -- once out of combat and never consults the aura state it sits on.
@@ -723,7 +722,7 @@ function CustomConfig.CompileCustomReminderItems(lane, entry, index, placed, fil
                 unit = lane.unit,
                 includeSpellIDs = { [spellID] = true },
                 nativeFilter = lane.nativeFilter,
-                hidePermanent = hidePermanent,
+                maxDuration = lane.candidateFilters and lane.candidateFilters.maxDuration,
                 icon = boundItemID and CustomConfig.ReminderItemIcon(boundItemID) or CustomConfig.ReminderSpellIcon(spellID),
                 showWhenMissing = true,
                 fixedIconGrid = grid,
@@ -777,7 +776,7 @@ local function CompileCustomLanePresentations(lane, entry, index, frameSpec, pla
     -- (Player Defensives / Dots on target) keeps its fixed preset product.
     local reminderItems
     if not playerDefensives and not targetDots then
-        reminderItems = CustomConfig.CompileCustomReminderItems(lane, entry, index, placed, filters)
+        reminderItems = CustomConfig.CompileCustomReminderItems(lane, entry, index, placed)
     end
     local portraitLane
     if portraitRequested then
@@ -799,7 +798,7 @@ local function CompileCustomLanePresentations(lane, entry, index, frameSpec, pla
             display = entry.name or ("Custom " .. tostring(index)),
             enabled = true,
             includeSpellIDs = includeSpellIDs,
-            hidePermanent = filters.hidePermanent == true,
+            maxDuration = lane.candidateFilters and lane.candidateFilters.maxDuration,
             nativeFilter = lane.nativeFilter,
             placed = { type = "none", anchor = layoutPlaced.anchor or "TOPRIGHT", x = 0, y = 0, size = 1 },
             frame = styleFrame,

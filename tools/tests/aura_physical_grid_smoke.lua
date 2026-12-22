@@ -197,7 +197,7 @@ for _, anchor in ipairs({ "TOPLEFT", "CENTER", "BOTTOMRIGHT" }) do
         local grid = { unit = "player", anchor = anchor, x = 8, y = -7, max = 8, perRow = 3,
             sourceSpellIDs = allowed, size = size, spacing = spacing, step = size + spacing, xSign = -1, ySign = 1 }
         local definition = { prioritySpellIDs = reminderIDs, reminderEnchantMainHand = true }
-        local items = assert(A3.Runtime.CustomConfig.CompileCustomReminderItems(grid, definition, 1, { reminderEnabled = true }, {}))
+        local items = assert(A3.Runtime.CustomConfig.CompileCustomReminderItems(grid, definition, 1, { reminderEnabled = true }))
         local slots = assert(A3.SpellIndicators.CompileSlots("player", { enabled = true, items = items })).slots
         assert(#slots == 8 and slots[8].enchantSlot == "MAINHAND")
         for _, zoom in ipairs({ 1, 4 }) do

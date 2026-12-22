@@ -95,4 +95,22 @@ local display = A3.SpellIndicators.CompileSlots("player", { enabled = true, item
 assert(display.showTooltip == false and display.stackSize == 10 and display.stackAnchor == "BOTTOMRIGHT",
     "a plain custom display took over the reminder rule")
 
+-- Maximum duration and Hide permanent bound the reminder slot and the frame effect like the container itself.
+local function Bounds(filters)
+    Reminder(8, false, filters).frame = { type = "border" }
+    local found = Slots()
+    local slot, effect = found.reminder_1_22812, found["ufcustom_effect:1"]
+    return slot.candidateFilters.maxDuration, effect.candidateFilters.maxDuration, slot.candidateFilterSignature
+end
+for _, seconds in ipairs({ 5, 10 }) do
+    local reminder, effect, signature = Bounds({ enabled = true, maxDuration = seconds })
+    Equal(reminder, seconds, "reminder slot duration")
+    Equal(effect, seconds, "frame effect duration")
+    assert(signature:find("maxDuration:" .. seconds .. "$"), "a new duration does not reach a running reminder slot")
+end
+local reminder, effect = Bounds({ enabled = true, hidePermanent = true })
+assert(reminder == 2147483647 and effect == 2147483647, "Hide permanent no longer reaches the slots")
+reminder, effect = Bounds({ enabled = true })
+assert(reminder == nil and effect == nil, "slots without a duration filter are bounded")
+
 print("aura_custom_container_rules_smoke " .. flavor .. ": passed")
