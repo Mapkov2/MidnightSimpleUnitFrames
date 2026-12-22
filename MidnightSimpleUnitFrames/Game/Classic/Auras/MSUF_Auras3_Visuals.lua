@@ -284,9 +284,14 @@ function A3.ApplyAuraDispelPreview(border, icon, size, mode, shape)
     return true
 end
 
+local function BarOnly(cfg)
+    return cfg.showDurationBar == true and cfg.durationBarDisplay == "BAR_ONLY"
+end
+
 function V.ApplyButtonLayout(lane, button)
     local cfg = lane and lane.config
     if not (cfg and button) then return end
+    local barOnly = BarOnly(cfg)
     local zoom = Clamp(cfg.iconZoom, 100, 100, 200)
     if button.Icon and button.Icon.SetTexCoord then
         Shape.ApplyIconZoom(button.Icon, zoom, cfg.buttonWidth or cfg.size, cfg.buttonHeight or cfg.size)
@@ -295,9 +300,11 @@ function V.ApplyButtonLayout(lane, button)
     ApplyIconShape(button, shape, button.Cooldown, false, button.Icon)
     -- Buttons.ApplyButtonLayout sized the button already: a skin reads its width
     -- and height from it (flat icons), so this call stays as cheap as before skins.
-    A3.ApplyIconStylePreview(button, cfg.iconStyle, math_min(cfg.buttonWidth or cfg.size, cfg.buttonHeight or cfg.size), shape)
+    local iconStyle = cfg.iconStyle
+    -- A Bar Only icon lane carries no icon frame either, as on Retail.
+    if barOnly and cfg.spellIndicatorBar ~= true then iconStyle = nil end
+    A3.ApplyIconStylePreview(button, iconStyle, math_min(cfg.buttonWidth or cfg.size, cfg.buttonHeight or cfg.size), shape)
     if button.Cooldown and button.Cooldown.SetReverse then button.Cooldown:SetReverse(cfg.cooldownSwipeReverse == true) end
-    local barOnly = cfg.showDurationBar == true and cfg.durationBarDisplay == "BAR_ONLY"
     if button.Icon and button.Icon.SetShown then button.Icon:SetShown(not barOnly)
     elseif button.Icon then if barOnly then button.Icon:Hide() else button.Icon:Show() end end
     -- UpdateCooldown owns whether this particular aura has a live timer. Do
@@ -782,11 +789,11 @@ local function ApplyIndicatorVisual(button, cfg)
     elseif swatch then
         swatch:Hide()
     end
-    local showIcon = visual == "icon"
-    if button.Icon then button.Icon:SetShown(showIcon) end
+    -- The layout pass shows the icon of an icon lane, or hides it in Bar Only.
+    if visual ~= "icon" and button.Icon then button.Icon:Hide() end
 
     local glow = button._msufA3ClassicIconGlow
-    if showIcon and cfg.iconEffect == "glow" then
+    if visual == "icon" and cfg.iconEffect == "glow" and not BarOnly(cfg) then
         if not glow then
             glow = PixelLayoutRegion(button:CreateTexture(nil, "BACKGROUND"))
             glow:SetTexture("Interface\\Buttons\\WHITE8X8")
@@ -905,7 +912,7 @@ function V.UpdateButtonVisual(lane, button, unit, data)
     if cfg.showDurationBar == true then
         local bar = DurationBar(button, cfg)
         -- A secret duration or expiration cannot drive the Lua bar: such an
-        -- aura shows no bar, like a permanent one.
+        -- aura is drawn like a permanent one.
         local rawDuration, expiration = data and data.duration, data and data.expirationTime
         if IsSecret(rawDuration) or IsSecret(expiration) then rawDuration, expiration = nil, nil end
         rawDuration, expiration = tonumber(rawDuration), tonumber(expiration)
@@ -948,9 +955,8 @@ function V.UpdateButtonVisual(lane, button, unit, data)
                 bar:SetMinMaxValues(0, 1)
                 bar._msufA3ClassicBarMax = 1
             end
-            if cfg.spellIndicatorBar == true then
-                -- A permanent aura keeps its spell-indicator Bar full, as the
-                -- colour block this Bar replaced showed it.
+            if cfg.spellIndicatorBar == true or (visual == "icon" and cfg.durationBarDisplay == "BAR_ONLY") then
+                -- Without an icon the bar is all this aura shows: a permanent one stays full.
                 bar:SetValue(1)
                 bar:Show()
             else
