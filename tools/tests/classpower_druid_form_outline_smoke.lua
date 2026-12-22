@@ -289,6 +289,21 @@ CP.RefreshPublic()
 assert(not driver.events.UNIT_DISPLAYPOWER, "disabled resources still watch power type")
 print("PASS Forever Druid combo points and alternative mana after delayed Cat Form energy")
 
+-- A form event that keeps the resource and its count (in Cat Form, a Rogue's Stealth) paints no pip again.
+do
+    bars.showClassPower, bars.showAltMana, bars.playerHPBarEnabled = true, false, false
+    form, primary = 1, ENERGY
+    CP.RefreshPublic()
+    Fire("UPDATE_SHAPESHIFT_FORM")
+    local pip = CP.bars[1]
+    assert(CP.visible and pip._msufCPAlpha, "Cat Form did not paint its combo points")
+    pip._msufCPAlpha = nil
+    Fire("UPDATE_SHAPESHIFT_FORM")
+    assert(pip._msufCPAlpha == nil, "an unchanged form painted every pip again")
+    CP.RefreshPublic()
+end
+print("PASS Forever Druid pips stay as they are while the form keeps its count")
+
 -- Moving or resizing Player Power in the menu takes the arranged bars along, with and without
 -- a class resource on screen. The real frames and the menu's own request.
 do

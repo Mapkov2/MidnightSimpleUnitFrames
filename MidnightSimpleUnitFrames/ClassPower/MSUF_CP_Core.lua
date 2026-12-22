@@ -364,7 +364,7 @@ do
                     CP.ironfur.InvalidateConfig()
                 end
                 --- The low shard warning depends on the specialization, the count may not have moved.
-                CP._segLastCur = nil
+                if PLAYER_CLASS == "WARLOCK" then CP._segLastCur = nil end
                 RefreshVisibleModeLight(GetResolvedVisibleMax())
             end
             return
