@@ -16,6 +16,7 @@ local secret = false
 local helpfulAuras, consumptionReads = {}, 0
 local auraAccessRestricted = false
 local coverageAuras, hiddenCoverageUnit, coverageInstanceReads = {}, nil, 0
+local coverageReads = 0
 local blockedCoverageInstance
 local rejectCombatConsumption = false
 local EMPTY_AURAS = {}
@@ -58,6 +59,7 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
             consumptionReads = consumptionReads + 1
             return helpfulAuras[unit] or EMPTY_AURAS
         end
+        coverageReads = coverageReads + 1
         return coverageAuras[unit] or EMPTY_AURAS
     end
     h.env.IsInInstance = function()
@@ -945,6 +947,96 @@ do
     assert(not GF.FrameForUnit("party3") and not GF._openWorldCombatRoster, "world queue leaked into an instance")
     h:LeaveCombat()
     h:RunTimers()
+end
+
+if flavor == "Forever" and kind == "raid" then
+    -- The Party layout beside a raid keeps player and partyN. Only layouts that show
+    -- reminders are watched, while a caster of any subgroup still counts.
+    local party = GF.GetConf("party")
+    local function Reminder(unit)
+        local reminder = assert(GF.FrameForUnit(unit), "no frame for " .. unit)._msufBuffCoverage
+        return reminder ~= nil and reminder:IsShown() == true
+    end
+    local function FromCoverage(fn)
+        return type(fn) == "function" and debug.getinfo(fn, "S").source:find("BuffCoverage.lua", 1, true) ~= nil
+    end
+    local function Listeners()
+        local count = 0
+        for _, frame in ipairs(h.widgets.frames) do
+            if frame.events and frame.events.UNIT_AURA and FromCoverage(frame.scripts and frame.scripts.OnEvent) then count = count + 1 end
+        end
+        return count
+    end
+    local function Layout(show, player)
+        party.showPartyInRaid, party.showPlayer = show, player
+        GF.RefreshHeaderLayout()
+        h:RunDeferred()
+        Roster()
+    end
+    colors.PRIEST = colors.MAGE
+    local fortitude = { spellId = 1244, auraInstanceID = 9144, isHelpful = true }
+    members.raid1, members.raid2, members.raid3 = { "Mage", "MAGE" }, { "Warrior", "WARRIOR" }, { "Priest", "PRIEST" }
+    members.player, members.party1 = members.raid1, members.raid2
+    instanceType = "raid"
+    party.enabled, party.smallRaidAsParty, party.buffCoverageEnabled = true, false, true
+    for _, buff in ipairs(GF.BUFF_COVERAGE_BUFFS) do party[buff.setting] = buff.key == "Stamina" end
+    h:SetRaid(3, { 2 })
+    Layout(true, true)
+    assert(Reminder("player") and Reminder("party1"), "the Party layout beside a raid lost its buff reminders")
+    assert(not Reminder("raid1") and not Reminder("raid2"), "a raid layout with coverage off shows reminders")
+    assert(Listeners() == 1, "only the two shown party tokens may be watched")
+    coverageAuras.party1 = { fortitude }
+    h:Event("UNIT_AURA", "party1", { isFullUpdate = false, addedAuras = { fortitude } })
+    h:RunTimers()
+    assert(Reminder("player") and not Reminder("party1"), "a buff on a subgroup member did not reach the Party layout")
+    coverageAuras.party1 = nil
+
+    Layout(false, true)
+    coverageReads = 0
+    h:Event("PLAYER_ENTERING_WORLD")
+    Roster()
+    assert(Listeners() == 0 and coverageReads == 0, "a raid without reminders is still watched")
+
+    members.player = { "Priest", "PRIEST" }
+    h:SetRoster({ "player", "party1" })
+    Layout(false, false)
+    assert(Reminder("party1"), "the hidden player no longer counts as a caster")
+    local shell
+    for _, frame in ipairs(h:Children(GF.headers.party)) do
+        if frame:GetAttribute("unit") == "party1" then shell = frame end
+    end
+    local function CheckReleased(operation)
+        h:RunTimers()
+        assert(not GF.FrameForUnit("party1"), "old child still indexed")
+        coverageReads = 0
+        h:Event("UNIT_AURA", "party1", { isFullUpdate = true })
+        h:RunTimers()
+        assert(Listeners() == 0 and coverageReads == 0, operation .. " left the last party child watched")
+    end
+    assert(shell and Listeners() == 1)
+    shell:SetAttribute("unit", nil)
+    CheckReleased("suspend")
+    shell:SetAttribute("unit", "party1")
+    h:RunTimers()
+    assert(Reminder("party1") and Listeners() == 1, "the party watch did not return on rebind")
+    GF.UntrackFrame(shell)
+    CheckReleased("untrack")
+
+    party.buffCoverageEnabled = false
+    GF.RefreshBuffCoverage()
+    h:RunTimers()
+    local each, visits = GF.ForEachFrame, 0
+    GF.ForEachFrame = function(fn, ...)
+        if FromCoverage(fn) then visits = visits + 1 end
+        return each(fn, ...)
+    end
+    auraAccessRestricted = true
+    h:Event("ADDON_RESTRICTION_STATE_CHANGED", 1, 1)
+    auraAccessRestricted = false
+    h:Event("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+    h:RunTimers()
+    GF.ForEachFrame = each
+    assert(visits == 0, "a fight repaints reminders although coverage is off")
 end
 
 print("group_roster_identity_status_smoke: PASS (" .. flavor .. "/" .. kind .. ": names/bar/background colors, OFFLINE status, roster ordering, coalesced bursts, combat, GUID-free roster path, hidden/preview, recycle)")

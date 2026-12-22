@@ -629,40 +629,48 @@ local function SyncShards()
     end
 end
 
--- Rebuilds the watched tokens and the casting classes. A token that now
--- belongs to someone else loses what was known about its previous owner.
+-- Tokens that a live frame with coverage on shows. The Party layout beside a raid
+-- keeps player and partyN; a layout with coverage off shows no reminder at all.
+local consumed = {}
+local function CoverageOn(frame)
+    return GF.GetConf(frame._msufGFKind or "party").buffCoverageEnabled == true
+end
+local function MarkConsumer(frame, unit)
+    if unit and frame._msufGFIsPreviewFrame ~= true and CoverageOn(frame) then consumed[unit] = true end
+end
+
+-- Every member's class can cast; only a consumed token is watched. A token that
+-- now belongs to someone else loses what was known about its previous owner.
+local function ReadMember(unit, n)
+    local _, class = UnitClass(unit)
+    if IsSecret(class) then class = nil end
+    if class then providers[class] = true end
+    if not consumed[unit] then return n end
+    watched[n + 1], watchedSet[unit] = unit, true
+    local state = State(unit)
+    local guid = UnitGUID(unit)
+    if IsSecret(guid) or guid == nil or guid ~= state.guid then
+        state.known = false
+        state.guid = not IsSecret(guid) and guid or nil
+    end
+    state.class = class
+    return n + 1
+end
+
 local function ReadRoster()
     wipe(providers)
     wipe(watchedSet)
+    wipe(consumed)
+    GF.ForEachFrame(MarkConsumer, true)
     local n = 0
-    if IsInRaid() then
-        for i = 1, min(40, GetNumGroupMembers() or 0) do
-            n = n + 1
-            watched[n] = RAID_UNITS[i]
+    if next(consumed) ~= nil then
+        if IsInRaid() then
+            for i = 1, min(40, GetNumGroupMembers() or 0) do n = ReadMember(RAID_UNITS[i], n) end
         end
-    else
-        n = 1
-        watched[1] = "player"
-        for i = 1, min(4, GetNumSubgroupMembers() or 0) do
-            n = n + 1
-            watched[n] = PARTY_UNITS[i]
-        end
+        n = ReadMember("player", n)
+        for i = 1, min(4, GetNumSubgroupMembers() or 0) do n = ReadMember(PARTY_UNITS[i], n) end
     end
     for i = n + 1, #watched do watched[i] = nil end
-    for i = 1, n do
-        local unit = watched[i]
-        watchedSet[unit] = true
-        local state = State(unit)
-        local _, class = UnitClass(unit)
-        if IsSecret(class) then class = nil end
-        if class then providers[class] = true end
-        local guid = UnitGUID(unit)
-        if IsSecret(guid) or guid == nil or guid ~= state.guid then
-            state.known = false
-            state.guid = not IsSecret(guid) and guid or nil
-        end
-        state.class = class
-    end
     for unit, state in pairs(states) do
         if not watchedSet[unit] then state.known = false end
     end
@@ -733,7 +741,7 @@ local function SetRestricted(value)
     if restricted then
         wipe(restrictedDirty)
         SyncShards()
-        PaintAll()
+        if active then PaintAll() end
     else
         -- Readable again: every member is read once, in one coalesced pass.
         for _, state in pairs(states) do state.known = false end
@@ -836,7 +844,8 @@ end
 -- Settings, rebuilds and frame binding changes arrive through the group
 -- runtime; each one is folded into the next coalesced pass.
 GF.RegisterRuntimeObserver("buff-coverage", RequestFull)
-GF.RegisterFrameRegistryObserver("buff-coverage", function(operation, frame, _, newUnit)
+GF.RegisterFrameRegistryObserver("buff-coverage", function(operation, frame, oldUnit, newUnit)
+    if active and oldUnit and watchedSet[oldUnit] and oldUnit ~= newUnit then RequestFull() end
     if operation ~= "track" or not newUnit or not active then
         HideIcons(frame)
         return
@@ -850,6 +859,8 @@ GF.RegisterFrameRegistryObserver("buff-coverage", function(operation, frame, _, 
     if watchedSet[newUnit] then
         pendingUnits[newUnit] = true
         QueueFlush()
+    elseif CoverageOn(frame) then
+        RequestFull()
     end
 end)
 -- Group Frames turned off while running: no scope counts as enabled now, so this pass drops the listeners and icons.
