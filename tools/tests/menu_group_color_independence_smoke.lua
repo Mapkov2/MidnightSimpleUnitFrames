@@ -236,4 +236,23 @@ if not selected or selected == "controls" then
     Check(M.ResetPageToDefaults("opt_misc") and M.EnsureDB().general.menuAccentColor == nil and Accent() ~= accent,
         "Miscellaneous reset kept the menu accent")
 end
+do
+    local raid, mythic = GF.GetConf("raid"), GF.GetConf("mythicraid")
+    raid.fontOverride, raid.useGlobalFontColor, raid.fontR, raid.fontG, raid.fontB = true, false, .53, .42, .31
+    mythic.fontOverride, mythic.useGlobalFontColor, mythic.fontR, mythic.fontG, mythic.fontB = true, false, .23, .33, .43
+    raid.fontStyle = { fontR = true, fontG = true, fontB = true, useGlobalFontColor = true }
+    mythic.fontStyle = { fontR = false, fontG = false, fontB = false, useGlobalFontColor = false }
+    local before = GF.ResolveFontColor("mythicraid")
+    local target = M.ResolveContextColorReferences("font.default.current", { scope = "gf_raid" })[1]
+    local saved = target.captureState()
+    target.setRGB(.08, .15, .17)
+    Check(GF.ResolveFontColor("mythicraid") == .08, "group color edit did not reach Mythic Raid")
+    mythic.fontStyle.fontOutline = true
+    target.restoreState(saved)
+    Check(GF.ResolveFontColor("mythicraid") == before and mythic.fontR == .23, "Cancel activated a dormant Mythic Raid tint")
+    for _, key in ipairs({ "fontR", "fontG", "fontB", "useGlobalFontColor" }) do
+        Check(mythic.fontStyle[key] == false and raid.fontStyle[key] == true, "Cancel lost ownership of " .. key)
+    end
+    Check(mythic.fontStyle.fontOutline == true, "Cancel reset an unrelated mark")
+end
 print("menu_group_color_independence: " .. flavor .. " " .. checks .. " checks passed")
