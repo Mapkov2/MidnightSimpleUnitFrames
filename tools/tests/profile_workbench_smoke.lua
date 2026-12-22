@@ -241,6 +241,19 @@ do
     db.profileVariants = original
     variants.ResolveCurrent()
 end
+do
+    -- A layout whose recording cannot start leaves no empty variant behind: the same name works on the next try.
+    local sync = mw.core.ProfileSync
+    local flush, before = sync.Flush, db.profileVariants
+    sync.Flush = function() return false, "refused" end
+    local ok, why = W.BeginDisplayLayout("Desk")
+    sync.Flush = flush
+    assert(ok == false and why == "refused", "the refused layout recording was not reported")
+    assert(F.Equal(db.profileVariants, before), "a refused layout recording left its variant behind")
+    assert(W.BeginDisplayLayout("Desk"), "the layout name stayed blocked after a refused recording")
+    assert(variants.RecordingName() == "Desk" and variants.CancelRecording())
+    assert(variants.Replace(db, before))
+end
 local saved = W.Points()[1]
 mw.world:LoadFile(root .. "/MidnightSimpleUnitFrames/State/MSUF_ProfileWorkbench.lua", "MidnightSimpleUnitFrames", mw.core)
 assert(mw.core.ProfileWorkbench.Points()[1] == saved, "restore points survive module reload through SavedVariables")

@@ -173,10 +173,14 @@ function W.BeginDisplayLayout(name)
     if name == "" then return false, "Enter a layout name." end
     schema.entries[#schema.entries + 1] = { name = name, patch = {}, conditions = {
         display = { minWidth = width, maxWidth = width, minAspect = aspect - 0.01, maxAspect = aspect + 0.01 } } }
+    local previous = db.profileVariants
     local replaced, replaceWhy = V.Replace(db, schema)
     if not replaced then return false, replaceWhy end
     local recording, recordWhy = V.BeginRecording(name)
-    if not recording then return false, recordWhy end
+    if not recording then
+        V.Replace(db, previous)
+        return false, recordWhy
+    end
     MSUF.Require("MSUF_SetCurrentProfileScreenReferenceHeight", "State/MSUF_ProfileWorkbenchTools.lua")(width / aspect)
     return true
 end
