@@ -746,6 +746,7 @@ function CustomConfig.CompileCustomReminderItems(lane, entry, index, placed)
                     showCooldown = lane.showCooldownText,
                     showCooldownSwipe = lane.showCooldownSwipe,
                     cooldownSwipeReverse = lane.cooldownSwipeReverse,
+                    animateAppearance = lane.animateAppearance,
                     showStacks = lane.showStacks,
                     stackAnchor = lane.stackAnchor,
                     stackSize = lane.stackSize,

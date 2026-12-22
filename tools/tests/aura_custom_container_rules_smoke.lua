@@ -199,4 +199,21 @@ Equal(Model.CustomContainerSpellEntries("player", 1)[1].spellID, 1459, "editable
 item.placed.reminderEnabled = false
 Equal(Preview(), "1459 17 22812", "ordinary preview still sorts by name")
 
+-- A reminder inherits shared motion until its container explicitly opts in or out.
+local shared = Model.EnsureDB().shared
+local priorMotion = shared.animateNewIcons
+item = Reminder(2, false)
+shared.animateNewIcons = false
+local still = Slots().reminder_1_1459
+assert(not still.animateAppearance, "a reminder ignored shared motion off")
+item.placed.animateNewIcons = true
+local moving = Slots().reminder_1_1459
+assert(moving.animateAppearance, "a reminder ignored its own motion on")
+assert(still._msufA3StructuralSignature ~= moving._msufA3StructuralSignature, "motion toggle reused an incompatible slot")
+shared.animateNewIcons, item.placed.animateNewIcons = true, false
+Equal(Slots().reminder_1_1459._msufA3StructuralSignature, still._msufA3StructuralSignature, "explicit motion off")
+item.placed.animateNewIcons = nil
+Equal(Slots().reminder_1_1459._msufA3StructuralSignature, moving._msufA3StructuralSignature, "inherited motion on")
+shared.animateNewIcons = priorMotion
+
 print("aura_custom_container_rules_smoke " .. flavor .. ": passed")

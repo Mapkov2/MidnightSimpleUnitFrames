@@ -359,6 +359,11 @@ local function FillSlotAppearance(slot, appearance, placed, visual, growth, show
         or (not appearance and placed and placed.showStacks ~= false)) and (visual == "icon" or visual == "number")
     -- A reminder slot has no group style: its container's settings travel in its placed record.
     local own = not appearance and slot.showWhenMissing and placed or nil
+    if own then
+        slot.animateAppearance = own.animateAppearance
+    else
+        slot.animateAppearance = A3.ShouldAnimateAuraIcons() and true or nil
+    end
     slot.showTooltip = (appearance and appearance.showTooltip ~= false) or (own and own.showTooltip ~= false) or false
     slot.showAuraBorder = false
     slot.showAuraSymbol = false
@@ -429,7 +434,6 @@ local function CompileSlot(unit, item, index, fallbackLayer, fallbackStrata, fal
         identityCandidateMode = IdentityCandidateMode(nativeFilter, candidateFilters, groupHelpfulExempt),
         visual = visual,
         hiddenVisual = hiddenVisual == true,
-        animateAppearance = A3.ShouldAnimateAuraIcons() and true or nil,
         -- Buff Reminder. The placeholder is an MSUF-owned frame one level
         -- BELOW the native AuraSlot and is never toggled by aura state: the
         -- secret AuraButton simply covers it while the aura is up. Blizzard
