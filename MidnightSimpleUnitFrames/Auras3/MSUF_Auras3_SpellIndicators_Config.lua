@@ -260,6 +260,7 @@ SlotLayoutSignature = function(slot)
     local gridSignature = grid and table_concat({ "", grid.x, grid.y, grid.col, grid.row, grid.spacing }, ":") or ""
     return tostring(slot.visual) .. "\030" .. tostring(slot.hiddenVisual)
         .. "\030" .. tostring(slot.animateAppearance)
+        .. (slot.showAuraSymbol and "\030SYMBOL" or slot.showAuraBorder and "\030BORDER" or "")
         .. "\030" .. tostring(slot.anchor) .. "\030" .. tostring(slot.x) .. "\030" .. tostring(slot.y)
         .. "\030" .. tostring(slot.size) .. "\030" .. tostring(slot.width) .. "\030" .. tostring(slot.height)
         .. "\030" .. tostring(slot.iconZoom) .. "\030" .. tostring(slot.iconShape)
@@ -365,8 +366,8 @@ local function FillSlotAppearance(slot, appearance, placed, visual, growth, show
         slot.animateAppearance = A3.ShouldAnimateAuraIcons() and true or nil
     end
     slot.showTooltip = (appearance and appearance.showTooltip ~= false) or (own and own.showTooltip ~= false) or false
-    slot.showAuraBorder = false
-    slot.showAuraSymbol = false
+    slot.showAuraBorder = own and own.showAuraBorder == true or false
+    slot.showAuraSymbol = own and own.showAuraSymbol == true or false
     slot.cooldownSize = ClampNumber(appearance and appearance.cooldownSize or (placed and placed.cooldownSize), DEFAULT_SHARED.cooldownTextSize, 6, 40)
     slot.cooldownAnchor = showBarTimer and SpellIndicatorAnchor(placed and placed.barTimerAnchor, "CENTER")
         or SpellIndicatorAnchor((appearance and appearance.cooldownAnchor)

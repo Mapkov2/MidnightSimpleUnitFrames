@@ -216,4 +216,21 @@ item.placed.animateNewIcons = nil
 Equal(Slots().reminder_1_1459._msufA3StructuralSignature, moving._msufA3StructuralSignature, "inherited motion on")
 shared.animateNewIcons = priorMotion
 
+-- Only a harmful aura has a dispel-type border. Every change must reach the native initializer.
+item = Container("target", { 17 }, nil, { reminderEnabled = true, debuffTypeBorderMode = "SYMBOL" })
+local helpful = Slots("target").reminder_1_17
+assert(not helpful.showAuraBorder and not helpful.showAuraSymbol, "a buff acquired a dispel border")
+item.auraType = "DEBUFF"
+local function Dispel(mode)
+    item.placed.debuffTypeBorderMode = mode
+    return Slots("target").reminder_1_17
+end
+local off, border, symbol = Dispel("OFF"), Dispel("BORDER"), Dispel("SYMBOL")
+assert(not off.showAuraBorder and not off.showAuraSymbol, "a disabled reminder border remained visible")
+assert(border.showAuraBorder and not border.showAuraSymbol, "a fixed debuff ignored Border")
+assert(symbol.showAuraBorder and symbol.showAuraSymbol, "a fixed debuff ignored Border + Symbol")
+assert(off._msufA3StructuralSignature ~= border._msufA3StructuralSignature
+    and border._msufA3StructuralSignature ~= symbol._msufA3StructuralSignature, "a dispel toggle reused stale bindings")
+Equal(Dispel("OFF")._msufA3StructuralSignature, off._msufA3StructuralSignature, "dispel border reset")
+
 print("aura_custom_container_rules_smoke " .. flavor .. ": passed")
