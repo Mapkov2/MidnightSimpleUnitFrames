@@ -222,6 +222,62 @@ local pill = wide.wrapper._msuf2DashboardState.scalePills[3]
 assert(pill:GetText() == M.Format("Frames %d%%", 123), "retained Scaling header shows stale applied scale")
 general.msufUiScale = oldFrameScale
 M.MarkMenuDataDirty("scaling-fixture")
+-- A scale picked in one profile is never offered, nor applied, in the next one.
+do
+    local env, copy = mw.env, core.Require("MSUF_DeepCopy", "dashboard scaling test")
+    local first, firstName, second = env.MSUF_DB, env.MSUF_ActiveProfile, copy(env.MSUF_DB)
+    local oldUI, oldMenuScale = general.UIScale, general.slashMenuScale
+    local char = env.MSUF_GlobalDB.char[core.Require("MSUF_GetCharKey", "dashboard scaling test")()]
+    env.MSUF_GlobalDB.profiles.Second = second
+    first.general.UIScale, first.general.msufUiScale, first.general.slashMenuScale = { Enabled = true, Scale = 0.8 }, 1, 0.8
+    second.general.UIScale, second.general.msufUiScale, second.general.slashMenuScale = { Enabled = true, Scale = 1.2 }, 1.3, 0.88
+    local function Control(column, key)
+        return assert(M.RuntimeControlCatalog.Get("menu2.home.dashboard.scaling." .. column .. "." .. key), column .. "." .. key).widget
+    end
+    local function Pick(column, percent)
+        local slider = Control(column, "percent")
+        slider:SetValue(percent)
+        MenuWorld.FireScript(slider, "OnValueChanged", percent, true)
+    end
+    local function Use(name, db)
+        char.activeProfile, env.MSUF_ActiveProfile, env.MSUF_DB = name, name, db
+        M.MarkMenuDataDirty("profile-fixture")
+        SelectHome()
+    end
+    for _, picks in ipairs({
+        { "a selection moved back", { 60, 80 }, { 155, 100 }, { 120, 100 } },
+        { "a selection not applied", { 60 }, { 155 }, { 120 } },
+        { "Off not applied", {}, {}, {}, off = true },
+    }) do
+        Use(firstName, first)
+        for i, column in ipairs({ "global.ui", "msuf.frames", "menu" }) do
+            for _, percent in ipairs(picks[i + 1]) do Pick(column, percent) end
+        end
+        if picks.off then Control("global.ui", "select.off"):Click() end
+        assert(Control("global.ui", "apply"):IsEnabled() == (picks[1] ~= "a selection moved back"), picks[1] .. ": wrong Apply")
+        Use("Second", second)
+        for column, percent in pairs({ ["global.ui"] = 120, ["msuf.frames"] = 130, menu = 110 }) do
+            assert(not Control(column, "apply"):IsEnabled() and not Control(column, "revert.pending"):IsEnabled()
+                and Control(column, "percent"):GetValue() == percent,
+                picks[1] .. " waits in the next profile: " .. column .. " " .. Control(column, "percent"):GetValue())
+        end
+    end
+    Use(firstName, first)
+    Pick("msuf.frames", 155)
+    M.MarkMenuDataDirty("scaling-fixture")
+    SelectHome()
+    assert(Control("msuf.frames", "percent"):GetValue() == 155 and Control("msuf.frames", "apply"):IsEnabled(),
+        "a refresh of the same profile dropped the selection")
+    Pick("msuf.frames", 100)
+    first.general.msufUiScale = 1.3
+    M.MarkMenuDataDirty("scaling-fixture")
+    SelectHome()
+    assert(Control("msuf.frames", "percent"):GetValue() == 130 and not Control("msuf.frames", "apply"):IsEnabled(),
+        "a selection moved back to the applied scale came back after Undo")
+    general.UIScale, general.msufUiScale, general.slashMenuScale = oldUI, oldFrameScale, oldMenuScale
+    env.MSUF_GlobalDB.profiles.Second = nil
+    M.MarkMenuDataDirty("scaling-fixture")
+end
 local _, suiteRight, suiteY = CheckButton("Suite Setup")
 local presetLeft, _, presetY = CheckButton("Frame presets")
 assert(suiteRight + 8 == presetLeft and presetY == suiteY, "Suite Setup and Frame Presets must sit next to each other")

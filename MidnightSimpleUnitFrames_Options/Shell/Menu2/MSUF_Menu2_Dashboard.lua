@@ -1182,6 +1182,10 @@ local function BuildScaleColumn(scaling, colW, spec)
             text = M.Format("Applied: %d%%  Selected: %d%%", DirectPercent(applied, 1), DirectPercent(current, 1))
             percent, changed = current * 100, math.abs(applied - current) > 0.001
         end
+        if not changed then
+            pending[pendingKey] = nil
+            if enableKey then pending[enableKey] = nil end
+        end
         T.SetTranslatedText(status, text)
         SetSliderValueSafe(slider, DirectSnapPercent(percent, minPct, maxPct, stepPct))
         if apply then
@@ -1335,7 +1339,13 @@ function Dashboard.BuildScalingColumns(state, ctx, scaling)
     end
     Layout()
     ctx:AddResizeCallback(Layout)
+    local identity = MSUF.ProfileRuntime.Identity()
     local function Refresh()
+        -- A selection belongs to the profile it was made in.
+        if not MSUF.ProfileRuntime.IsCurrentIdentity(identity) then
+            identity = MSUF.ProfileRuntime.Identity()
+            wipe(pending)
+        end
         RefreshGlobalScale()
         RefreshMsufScale()
         RefreshMenuScale()
