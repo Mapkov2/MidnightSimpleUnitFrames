@@ -682,6 +682,31 @@ do
     assert(M.Redo() and db.player.powerBarBorderEnabled and db.bars.detachedPowerBarOutline == 1)
     assert(M.Undo())
     mw:RunTimers()
+    -- The outline slider writes the same three values: one drag is one undo step for all of them.
+    local function Outline(width, enabled, thickness, why)
+        assert(db.bars.detachedPowerBarOutline == width and db.player.powerBarBorderEnabled == enabled
+            and db.player.powerBarBorderThickness == thickness and db.player.powerSmoothFill == smooth, why)
+    end
+    for step = 1, 2 do
+        edge = Power("bars.detachedPowerBarOutline")
+        World.FireScript(edge, "OnMouseDown", "LeftButton")
+        World.FireScript(edge, "OnValueChanged", 2 * step)
+        World.FireScript(edge, "OnMouseUp", "LeftButton")
+        mw:RunTimers()
+        Outline(2 * step, true, 2 * step, "the outline drag did not sync the border")
+        assert(M.GetHistoryState().undoCount == steps + step, "one outline drag is not one undo step")
+    end
+    assert(M.Undo())
+    mw:RunTimers()
+    Outline(2, true, 2, "undo of the second outline drag left the border on the other step")
+    assert(M.Undo())
+    mw:RunTimers()
+    Outline(0, false, 1, "undo of the first outline drag left the border on")
+    assert(M.Redo())
+    mw:RunTimers()
+    Outline(2, true, 2, "redo of the outline drag lost the border")
+    assert(M.Undo())
+    mw:RunTimers()
     local _, link = Power("player.powerTextCenterHidePercentSymbol")
     assert(link and link:IsVisible() and link.goal and link.goal.part == "Power" and link.goal.name == "Power text",
         "percent toggle sent the user to a locked slot while power text was off")

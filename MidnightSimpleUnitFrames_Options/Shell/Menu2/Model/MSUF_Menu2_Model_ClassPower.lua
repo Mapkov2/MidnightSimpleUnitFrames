@@ -658,6 +658,7 @@ function Page.RowAccessors(page, row, source, apply)
             function(value) M.ColorsPage.SetClassPowerSlotMode("COMBO_POINTS", value) end
     elseif policy == "playerPowerOutline" then
         row.companionWrites = { "player.powerBarBorderEnabled", "player.powerBarBorderThickness" }
+        row.meta.historyScope = false -- writes both bars and player: a step of bars alone would lose the border
         row.roundStep = false
         return PlayerPowerOutline, function(value) SetPlayerPowerOutline(value, apply) end
     elseif policy == "alpha" then
