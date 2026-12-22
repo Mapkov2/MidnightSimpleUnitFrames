@@ -157,6 +157,26 @@ local SuiteModernDarkRepairs = (function()
     return { Castbar = RepairSuiteModernDarkCastbar, AuraRows = RepairSuiteModernDarkAuraRows,
         PowerColor = RepairSuiteModernDarkPowerColor }
 end)()
+local function HoldsNothing(value)
+    if type(value) ~= "table" then return false end
+    for _, entry in pairs(value) do
+        if not HoldsNothing(entry) then return false end
+    end
+    return true
+end
+-- Linked profiles saved by earlier versions can hold the emptied table of a removed resource mark or color.
+local function DropEmptiedEntries(profile)
+    local marks = type(profile.bars) == "table" and profile.bars.resourceMarks
+    for i = type(marks) == "table" and #marks or 0, 1, -1 do
+        if HoldsNothing(marks[i]) then table.remove(marks, i) end
+    end
+    for _, root in ipairs({ "classColors", "npcColors" }) do
+        local colors = profile[root]
+        for key, color in pairs(type(colors) == "table" and colors or {}) do
+            if HoldsNothing(color) then colors[key] = nil end
+        end
+    end
+end
 -- State schema is independent of the schema-600 wire/storage contract read by 6.50.
 -- Factory seeding must precede this ledger: a stamp is saved data, never bootstrap.
 MSUF.ProfileMigrations = (function()
@@ -240,6 +260,7 @@ MSUF.ProfileMigrations = (function()
         { revision = 700, replay = true, name = "group_buff_strata", apply = SeedTrackedStrata },
         { revision = 700, replay = true, name = "mana_indicator_defaults", apply = SeedManaIndicators },
         { revision = 700, replay = true, name = "sparse_persistence_defaults", apply = MSUF.DefaultsSchema.FillMenuDefaults },
+        { revision = 700, replay = true, name = "emptied_linked_entries", apply = DropEmptiedEntries },
         { revision = 700, replay = true, name = "suite_modern_dark_castbar", apply = SuiteModernDarkRepairs.Castbar },
         { revision = 700, replay = true, name = "suite_modern_dark_auras", apply = SuiteModernDarkRepairs.AuraRows },
         { revision = 700, replay = true, name = "suite_modern_dark_power_color", apply = SuiteModernDarkRepairs.PowerColor },

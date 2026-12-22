@@ -283,8 +283,9 @@ end
 local function WriteField(target, field, source)
     local path, value = field.path, field.value
     Fields.Write(target, path, type(value) == "table" and Fields.CopySnapshot(value) or value)
-    if not source or not field.remove then return end
-    -- Only full-copy paths are private to a member. Drop empty list items up to the shared root.
+    if not field.remove then return end
+    -- The members share one list of changes. Drop empty list items up to the shared root.
+    path = Fields.Copy(path)
     for depth = #path, 3, -1 do
         path[depth] = nil
         local parent = Fields.Read(target, path)
@@ -307,7 +308,7 @@ local function ApplyMemberChanges(profile, group, source, changes, pending)
                     field.target = target
                     pending[#pending + 1] = field
                 else
-                    WriteField(target, field)
+                    WriteField(target, field, source)
                 end
             end
         end
