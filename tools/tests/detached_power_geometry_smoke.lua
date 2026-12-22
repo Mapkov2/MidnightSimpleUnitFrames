@@ -315,6 +315,28 @@ local function RunPopups()
         end
         popup:Hide()
     end
+    -- Narrow auto-fit class resources (< 30 px) keep their width mode on X-only edits.
+    do
+        local prevContainer, bars = env.MSUF_ClassPowerContainer, env.MSUF_DB.bars
+        local container = env.CreateFrame("Frame", nil, env.UIParent)
+        container:SetSize(21, 3); container:Show()
+        env.MSUF_ClassPowerContainer = container
+        bars.classPowerWidthMode, bars.classPowerWidth, bars.classPowerOffsetX = "auto_pips", 220, 0
+        Check(EM.Popups.Open("classpower"), "classpower popup did not open")
+        local popup
+        for _, frame in ipairs(mw.world.widgets.frames) do if frame.frameName == "MSUF_EM2_ResourcePopup" then popup = frame end end
+        Check(popup ~= nil and tonumber(popup.wBox:GetText()) == 21, "classpower popup did not display narrow width")
+        popup.xBox:SetText("1")
+        popup.xBox:GetScript("OnEnterPressed")(popup.xBox)
+        Check(bars.classPowerOffsetX == 1 and bars.classPowerWidthMode == "auto_pips" and bars.classPowerWidth == 220,
+            "classpower X edit converted narrow auto-fit to " .. tostring(bars.classPowerWidthMode) .. "/" .. tostring(bars.classPowerWidth))
+        popup.wBox:SetText("42")
+        popup.wBox:GetScript("OnEnterPressed")(popup.wBox)
+        Check(bars.classPowerWidthMode == "custom" and bars.classPowerWidth == 42,
+            "classpower explicit width edit did not switch to custom 42")
+        popup:Hide()
+        env.MSUF_ClassPowerContainer = prevContainer
+    end
     EM.State.Exit("test")
     UF.Apply, UF.frames.player = previousApply, previousOwner
 end

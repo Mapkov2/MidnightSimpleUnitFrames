@@ -1056,15 +1056,19 @@ local function ApplyResource(resetPlayer)
     end
     local oldWidth = frame and floor(frame:GetWidth() + 0.5) or tonumber(conf[widthKey]) or 0
     local oldHeight = tonumber(conf[heightKey]) or (kind == "classpower" and 4 or 6)
-    local width = ResourceValue(resourceFrame.wBox:GetText(), oldWidth, kind == "classpower" and 30 or 10, 800)
-    local height = ResourceValue(resourceFrame.hBox:GetText(), oldHeight, 2, kind == "classpower" and 30 or 800)
-    local widthChanged = width ~= oldWidth
+    -- Clamp only edited fields so an untouched narrow auto-fit width does not flip to custom.
+    local widthEdited = Quick.IsBoxEdited(resourceFrame.wBox)
+    local heightEdited = Quick.IsBoxEdited(resourceFrame.hBox)
+    local width = widthEdited and ResourceValue(resourceFrame.wBox:GetText(), oldWidth, kind == "classpower" and 30 or 10, 800) or oldWidth
+    local height = heightEdited and ResourceValue(resourceFrame.hBox:GetText(), oldHeight, 2, kind == "classpower" and 30 or 800) or oldHeight
+    local widthChanged = widthEdited and width ~= oldWidth
+    local heightChanged = heightEdited and height ~= oldHeight
     local sync = kind == "power" and cfg.resourceUnit == "player"
         and resourceFrame.syncBtn._checked == true or false
     local anchor = kind == "power" and cfg.resourceUnit == "player"
         and resourceFrame.anchorBtn._checked == true or false
     local resetAnchor = kind == "classpower" and resetPlayer == true
-    local changed = x ~= oldX or y ~= oldY or height ~= oldHeight or widthChanged
+    local changed = x ~= oldX or y ~= oldY or heightChanged or widthChanged
         or (resetAnchor and conf.classPowerCooldownTopAnchor ~= nil)
     if kind == "power" and cfg.resourceUnit == "player" then
         changed = changed or sync ~= (conf.detachedPowerBarSyncClassPower ~= false)
@@ -1072,7 +1076,8 @@ local function ApplyResource(resetPlayer)
     end
     if not changed then return end
     UndoBeforeChange(cfg.historyCategory, cfg.historyKey)
-    conf[xKey], conf[yKey], conf[heightKey] = x, y, height
+    conf[xKey], conf[yKey] = x, y
+    if heightChanged then conf[heightKey] = height end
     if resetAnchor then
         -- Measured from the player frame: a later cooldown anchor has to convert it, as on a fresh profile.
         conf.classPowerCooldownTopAnchor = nil
