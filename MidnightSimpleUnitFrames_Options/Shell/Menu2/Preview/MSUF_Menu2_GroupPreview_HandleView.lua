@@ -328,16 +328,17 @@ end
 function Stage.BindSpellDrop(st)
     local H, M, T, Tr, WHITE8X8, box, mock = st.H, st.M, st.T, st.TR, st.WHITE8X8, st.box, st.mock
     local SpellConfigForHandle, SpellPlacedForHandle, UpdateHint = st.SpellConfigForHandle, st.SpellPlacedForHandle, st.UpdateHint
-    local function CursorPositionInUI()
+    local function CursorPositionInMock()
         local x, y = GetCursorPosition()
         if not (x and y) then return nil end
-        local scale = (UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
+        -- Every caller compares with the preview frame's own coordinates, and the menu window scales that frame.
+        local scale = mock:GetEffectiveScale() or 1
         if scale <= 0 then scale = 1 end
         return x / scale, y / scale
     end
     local function CursorInsideFrame(frame)
         if not (frame and frame.GetLeft and frame.GetRight and frame.GetTop and frame.GetBottom) then return false end
-        local x, y = CursorPositionInUI()
+        local x, y = CursorPositionInMock()
         if not (x and y) then return false end
         local left, right, top, bottom = frame:GetLeft(), frame:GetRight(), frame:GetTop(), frame:GetBottom()
         return left and right and top and bottom and x >= left and x <= right and y >= bottom and y <= top or false
@@ -392,7 +393,7 @@ function Stage.BindSpellDrop(st)
         if ManagerCombatLocked(M) then return false, "combat-locked" end
         if not (specKey and auraName and auraName ~= "") then return false, "spell-required" end
         if not CursorInsideFrame(mock) then return false, "outside-frame" end
-        local cursorX, cursorY = CursorPositionInUI()
+        local cursorX, cursorY = CursorPositionInMock()
         local left, bottom = mock:GetLeft(), mock:GetBottom()
         local width, height = mock:GetWidth(), mock:GetHeight()
         if not (cursorX and cursorY and left and bottom and width and height and width > 0 and height > 0) then

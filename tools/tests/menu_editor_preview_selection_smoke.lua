@@ -1,4 +1,4 @@
--- Usage: lua5.1 menu_editor_preview_selection_smoke.lua <root> <client> [section 1-6]
+-- Usage: lua5.1 menu_editor_preview_selection_smoke.lua <root> <client> [section 1-7]
 -- The unit and group editors keep their preview in step with the parts list:
 --  1. The preview comes back drawn and wired after an aura list tool (Buffs, Debuffs, Spell indicators). A pick from the list
 --     replaces the selection the tool held, in combat as well; Back keeps the element's own and holds nothing back for a repaint.
@@ -13,8 +13,9 @@
 --     is a child of the frame it marks and finds its region again after a repaint, and moves onto a fill drawn after the pick; a bar
 --     with no size is not marked.
 --  6. Growth stays marked and coincident status samples share a single visible slot while remaining selectable.
+--  7. At every menu scale a spell tile lands under the cursor.
 local root, client, only = ...
-assert(root and client, "usage: <root> <client> [section 1-6]")
+assert(root and client, "usage: <root> <client> [section 1-7]")
 only = tonumber(only)
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw, M
@@ -954,6 +955,71 @@ if only == nil or only == 6 then
     for _, key in ipairs({ "resurrectIcon", "raidMarker" }) do
         local h = assert(HandleOf(box, "group", "status_" .. key))
         assert(h._msufEngineVisual:GetAlpha() > 0, "separated sample still concealed " .. key)
+    end
+end
+if only == nil or only == 7 then
+    local ui, box = OpenEditor("group", "party")
+    local env, mock, x, y = mw.env, box._mock, 0, 0
+    env.GetCursorPosition = function() return x, y end
+    env.IsMouseButtonDown = function() return true end
+    env.UIParent:SetScale(.6)
+    local window = M.frame:GetScale()
+    local cfg, registry = M.EnsureDB().gf_party.spellIndicators, M.GroupPage.GF().SpellIndicators
+    for spec, list in pairs(registry.TrackableAuras) do
+        if #list >= 3 and (not cfg.spec or cfg.spec == "auto" or spec < cfg.spec) then cfg.spec = spec end
+    end
+    cfg.enabled, cfg.specs, cfg.sortOrder = true, {}, nil
+    M.SyncExternalHistoryState()
+    On(ui, "Whole group", "party")
+    On(ui, "Spell indicators", "party")
+    ui:SelectPart("Spell indicators") mw:RunTimers()
+    -- The preview frame at 900, 500 and 240 x 90 in its own units.
+    function mock:GetLeft() return 900 end
+    function mock:GetRight() return 1140 end
+    function mock:GetBottom() return 500 end
+    function mock:GetTop() return 590 end
+    function mock:GetWidth() return 240 end
+    function mock:GetHeight() return 90 end
+    local function Tile()
+        for _, frame in ipairs(mw.world.widgets.frames) do
+            if frame._trackable and frame._auraName and frame._slot == 1 and frame:IsShown() then return frame end
+        end
+        error("no spell tile")
+    end
+    local function Order()
+        local names = {}
+        for i, info in ipairs(Tile()._trackable) do names[i] = info.name end
+        return table.concat(names, ",")
+    end
+    local function Cursor(mx, my) x, y = mx * mock:GetEffectiveScale(), my * mock:GetEffectiveScale() end
+    local function Placed(tile)
+        local spec = M.EnsureDB().gf_party.spellIndicators.specs[tile._specKey]
+        return spec and spec[tile._auraName] and spec[tile._auraName].placed
+    end
+    for _, scale in ipairs({ .65, window, 1, 1.3 }) do
+        M.frame:SetScale(scale)
+        local tile, order = Tile(), Order()
+        x, y = 10, 10
+        World.FireScript(tile, "OnMouseDown", "LeftButton")
+        Cursor(1020, 545)
+        World.FireScript(tile, "OnUpdate", .016)
+        World.FireScript(tile, "OnUpdate", .016)
+        assert(box._spellDropGuide:IsShown() and box._spellDropGuide._dropInside == true, "menu scale " .. scale .. ": the guide misses the frame's center")
+        World.FireScript(tile, "OnMouseUp", "LeftButton") mw:RunTimers()
+        local placed = assert(Placed(tile), "menu scale " .. scale .. ": the drop placed nothing")
+        assert(placed.anchor == "CENTER" and placed.x == 0 and placed.y == 0,
+            "menu scale " .. scale .. ": placed at " .. tostring(placed.anchor) .. " " .. tostring(placed.x) .. " " .. tostring(placed.y))
+        assert(Order() == order, "menu scale " .. scale .. ": the drop changed the spell order")
+        assert(M.Undo()) mw:RunTimers()
+        local Drop = M.GroupPreview.DropSpellIndicatorAtCursor
+        for _, point in ipairs({ { 899, 545 }, { 1141, 545 }, { 1020, 499 }, { 1020, 591 } }) do
+            Cursor(point[1], point[2])
+            local dropped, why = Drop(tile._specKey, tile._auraName)
+            assert(not dropped and why == "outside-frame", "menu scale " .. scale .. ": a point beside the frame took the drop")
+        end
+        Cursor(1120, 585)
+        assert(Drop(tile._specKey, tile._auraName) and Placed(tile).anchor == "TOPRIGHT", "menu scale " .. scale .. ": wrong corner")
+        assert(M.Undo()) mw:RunTimers()
     end
 end
 print(("PASS editor preview selection: list tool and scope tabs, dispel samples, part pick selects or marks: %s"):format(client))
