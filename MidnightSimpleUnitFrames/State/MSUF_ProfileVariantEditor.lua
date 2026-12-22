@@ -55,6 +55,17 @@ function Variants.BeginRecording(name)
     MSUF.ProfileRuntime.Apply("PROFILE_VARIANT_EDIT_BEGIN",false)
     return true
 end
+function Variants.DeferSpecSwitch()
+    if recording then recording.routeSpec=true end
+end
+local function ApplyAfterRecording(session,reason)
+    if session.routeSpec then
+        -- Re-read the mapping and active spec. A successful switch already refreshed the runtime.
+        MSUF.PublicGlobals.MSUF_ApplySpecProfileIfEnabled(reason)
+        if MSUF_DB~=session.db then return end
+    end
+    MSUF.ProfileRuntime.Apply(reason,false)
+end
 function Variants.CancelRecording(apply,msufFirst)
     if not recording then return false end
     local current=recording
@@ -62,7 +73,7 @@ function Variants.CancelRecording(apply,msufFirst)
     local ok,why=ReplaceContents(current.db,current.base,msufFirst)
     if not ok then return false,why end
     recording=nil
-    if apply~=false then MSUF.ProfileRuntime.Apply("PROFILE_VARIANT_EDIT_CANCEL",false) end
+    if apply~=false then ApplyAfterRecording(current,"PROFILE_VARIANT_EDIT_CANCEL") end
     return true
 end
 function Variants.SaveRecording()
@@ -87,14 +98,14 @@ function Variants.SaveRecording()
     for _,entry in ipairs(schema.entries) do if entry.name==recording.name then entry.patch=patch end end
     local clean,why=Variants.ValidateForProfile(recording.base,schema)
     if not clean then return false,why end
-    local db=recording.db
+    local session=recording
     local ok,reason=Variants.CancelRecording(false)
     if not ok then return false,reason end
-    db.profileVariants=clean
+    session.db.profileVariants=clean
     if skipped and skipped>0 then
         MSUF.Chat("warn","%d change(s) could not be stored in the variant and were left out.",skipped)
     end
-    MSUF.ProfileRuntime.Apply("PROFILE_VARIANT_EDIT_SAVE",false)
+    ApplyAfterRecording(session,"PROFILE_VARIANT_EDIT_SAVE")
     return true
 end
 function Variants.CanMutateProfile()

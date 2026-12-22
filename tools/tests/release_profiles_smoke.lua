@@ -234,5 +234,54 @@ assert(env.MSUF_ActiveProfile == "Release A" and env.MSUF_DB.player.width == 317
 active = 1
 listener(P.MSUF_SpecProfileEventFrame, "PLAYER_SPECIALIZATION_CHANGED", "player")
 assert(env.MSUF_ActiveProfile == original, "spec event did not return to original")
+
+-- A mapped spec change blocked by variant recording replays on Save and Cancel without pulling unrelated edits.
+do
+    local V = ns.ProfileVariants
+    assert(V.Replace(env.MSUF_DB, { version = 1, entries = {
+        { name = "EditSpec", conditions = { manual = true }, patch = {} },
+    } }))
+    -- Case 1: spec changes during recording -> Save switches to mapped profile.
+    assert(V.BeginRecording("EditSpec"))
+    active = 2
+    listener(P.MSUF_SpecProfileEventFrame, "PLAYER_SPECIALIZATION_CHANGED", "player")
+    assert(env.MSUF_ActiveProfile == original, "spec switched profile during variant recording")
+    assert(V.SaveRecording())
+    assert(env.MSUF_ActiveProfile == "Release A", "mapped spec change during recording was lost after Save")
+    -- Return to original and verify Cancel replays it too.
+    active = 1
+    listener(P.MSUF_SpecProfileEventFrame, "PLAYER_SPECIALIZATION_CHANGED", "player")
+    assert(env.MSUF_ActiveProfile == original)
+    assert(V.BeginRecording("EditSpec"))
+    active = 2
+    listener(P.MSUF_SpecProfileEventFrame, "ACTIVE_TALENT_GROUP_CHANGED")
+    assert(env.MSUF_ActiveProfile == original)
+    assert(V.CancelRecording())
+    assert(env.MSUF_ActiveProfile == "Release A", "mapped spec change during recording was lost after Cancel")
+    -- Control 1: spec changed back before Save -> stays on original.
+    active = 1
+    listener(P.MSUF_SpecProfileEventFrame, "PLAYER_SPECIALIZATION_CHANGED", "player")
+    assert(env.MSUF_ActiveProfile == original)
+    assert(V.BeginRecording("EditSpec"))
+    active = 2
+    listener(P.MSUF_SpecProfileEventFrame, "PLAYER_SPECIALIZATION_CHANGED", "player")
+    active = 1
+    assert(V.SaveRecording())
+    assert(env.MSUF_ActiveProfile == original, "Save switched even though spec returned to original")
+    -- Control 2: manually on original while spec is mapped to Release A, no spec event during recording -> stays on original.
+    active = 2
+    assert(V.BeginRecording("EditSpec"))
+    assert(V.SaveRecording())
+    assert(env.MSUF_ActiveProfile == original, "Save pulled a manually chosen profile without a refused spec event")
+    -- Disabling auto-switch after a refused route invalidates the request.
+    assert(V.BeginRecording("EditSpec"))
+    listener(P.MSUF_SpecProfileEventFrame, "ACTIVE_TALENT_GROUP_CHANGED")
+    P.MSUF_SetSpecAutoSwitchEnabled(false)
+    assert(V.CancelRecording())
+    assert(env.MSUF_ActiveProfile == original, "Cancel ignored the disabled profile switch")
+    active = 1
+    assert(V.Replace(env.MSUF_DB, nil))
+end
+
 Clean(w)
 print(string.format("profiles: %s, %d corpus entries / %d profile sparse roundtrips; CRUD and spec events passed", flavor, entries, profiles))

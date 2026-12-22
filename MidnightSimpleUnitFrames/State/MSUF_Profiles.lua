@@ -851,8 +851,8 @@ function MSUF.PublicGlobals.MSUF_ApplySpecProfileIfEnabled(reason)
         local mapped = GetSpecProfile(specID)
         if mapped ~= profileName then  return end
         if _G.MSUF_ActiveProfile == profileName then  return end
-        if _G.MSUF_SwitchProfile then
-            _G.MSUF_SwitchProfile(profileName)
+        if _G.MSUF_SwitchProfile and _G.MSUF_SwitchProfile(profileName) == false and Variants then
+            Variants.DeferSpecSwitch()
         end
      end)
  end
