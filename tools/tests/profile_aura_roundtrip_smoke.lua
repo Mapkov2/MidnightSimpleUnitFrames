@@ -201,6 +201,19 @@ local untouched = H.Literal(sender.env.MSUF_GlobalDB)
 assert(not API(sender).MSUF_ImportFromString(invalid), "invalid aura ownership accepted")
 assert(H.Literal(sender.env.MSUF_GlobalDB) == untouched, "rejected import wrote to storage")
 if source == "Mainline" then
+    -- "Old profile is from Retail" on a damaged string: refused with a reason, never an error, and nothing is written.
+    local retail = World("Mainline")
+    for _, text in ipairs({
+        "{_msufProfileSchema=600,general={},gf_party={auras=true,privateAuras={}}}",
+        "{_msufProfileSchema=600,general={},gf_party={auras=true}}",
+        "{_msufProfileSchema=600,general={},auras3=true}",
+    }) do
+        local before = H.Literal(retail.env.MSUF_GlobalDB)
+        local reviewed, why = retail.core.ProfileWorkbench.ReviewImport(text, true)
+        assert(not reviewed and why == "invalid profile data", "the review accepted a damaged Retail aura section: " .. text)
+        assert(not API(retail).MSUF_ImportFromString(text, true), "the import accepted a damaged Retail aura section: " .. text)
+        assert(H.Literal(retail.env.MSUF_GlobalDB) == before, "a refused import wrote to storage")
+    end
     for _, file in ipairs({ "hist_2026-05-27_msuf3_portable", "hist_2026-07-14_msuf3_raw_profile", "hist_2026-08-06_msuf3_full_schema1" }) do
         local text = C.ReadImportFixture(root, "tools/fixtures/profiles/imports/" .. file .. ".txt")
         local envelope = assert(API(sender).MSUF_TryDecodeCompactString(text))

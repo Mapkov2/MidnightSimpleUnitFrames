@@ -682,6 +682,8 @@ function AuraTransfer.Prepare(plan, source, variants, legacyRetail)
         -- Explicit legacy Retail imports use the same rule migration as a
         -- Retail section carried home through another client.
         plan.localLegacyAura = CaptureAuraSection(plan.payload, variants, true)
+        -- The rule migration indexes this section: a damaged string is refused here like on the foreign path below.
+        if not AuraSectionValid(plan.localLegacyAura) then return false end
     end
     if not source or source == CURRENT_AURA_CLIENT then return true end
     if not AURA_CLIENTS[CURRENT_AURA_CLIENT] then return true end
