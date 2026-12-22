@@ -200,6 +200,13 @@ local function EnsureHolder(frame, layer)
         holder:SetAllPoints(frame)
         if holder.EnableMouse then holder:EnableMouse(false) end
         if holder.SetClipsChildren then holder:SetClipsChildren(false) end
+        -- The Alpha element runs before this one and writes the text opacity only
+        -- when it changes, so a new layer starts with the one the frame already has.
+        local alpha = frame._msufAlphaLastFG
+        if alpha then
+            holder:SetAlpha(alpha)
+            holder._msufAlphaText = alpha
+        end
         frame.threatIndicatorHolder = holder
     end
     if holder.SetFrameLevel then

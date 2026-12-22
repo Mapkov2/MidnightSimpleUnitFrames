@@ -172,6 +172,20 @@ local function Shown(group)
     for _, frame in ipairs(group:Frames() or {}) do if frame:IsShown() then n = n + 1 end end
     return n
 end
+-- "Player Name Color: Custom color" is one colour for every name; the samples show what the live frames show.
+local function CheckCustomNames(frames, repaint, label)
+    local general = env.MSUF_DB.general
+    local mode = general.nameColorMode
+    general.nameColorMode, general.nameColorR, general.nameColorG, general.nameColorB = "CUSTOM", 0.25, 0.5, 0.75
+    repaint()
+    for index, frame in ipairs(frames) do
+        local color = frame.nameText.textColor
+        Check(frame.nameText:IsShown() and color[1] == 0.25 and color[2] == 0.5 and color[3] == 0.75,
+            label .. ": the name of sample " .. index .. " is not in the shared custom name colour: " .. table.concat(color, " "))
+    end
+    general.nameColorMode = mode
+    repaint()
+end
 local function CountPaints(rootObject)
     local paints = { reasons = {} }
     local opts = rootObject.host.opts
@@ -277,7 +291,7 @@ do
             Check(ShownOn(icon[2], icon[3]) == on[i], "the switched-on " .. icon[1] .. " did not come back")
         end
         for i, icon in ipairs(icons) do party[icon[1]] = saved[i] end
-        Repaint()
+        CheckCustomNames(frames, Repaint, "Edit Mode")
     end
     GF.HidePreview("party")
     h.env.MSUF_UnitEditModeActive = oldMode
@@ -460,6 +474,11 @@ if arg[3] == "release" then
         all[#all + 1] = rootA:Group("mythicraid", 20)
         h:RunDeferred()
     end
+    CheckCustomNames(groupA:Frames(), function()
+        GF.InvalidateCompiledSpecs("party")
+        groupA:Refresh({ immediate = true })
+        h:RunDeferred()
+    end, "menu preview")
     local retained = {}
     for _, scene in ipairs(all) do
         for _, frame in ipairs(scene:Frames()) do

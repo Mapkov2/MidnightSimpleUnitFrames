@@ -1493,4 +1493,53 @@ do
     end
 end
 
+---------------------------------------------------------------------------
+-- 7. The number has the opacity of the other texts of its member frame
+---------------------------------------------------------------------------
+do
+    -- The first number of a frame is built after the frame's opacity was applied: when a member joins with the
+    -- option on, and when the option is switched on for the members who are already there.
+    local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
+    for _, flavor in ipairs({ "Forever", "Vanilla", "TBC" }) do
+        if not arg[2] or flavor == arg[2] then
+        local h = Harness.New(root, flavor)
+        local GF = h.GF
+        for _, kind in ipairs({ "party", "raid" }) do
+            local conf = GF.GetConf(kind)
+            conf.enabled, conf.hpBarAlpha, conf.alphaExcludeTextPortrait = true, 0.4, false
+            conf.threatText = kind == "raid"
+        end
+        local function Settle()
+            h:Event("GROUP_ROSTER_UPDATE")
+            h:RunDeferred()
+        end
+        local function Expect(kind, count, alpha, label)
+            local children = h:Children(GF.headers[kind])
+            Check(#children == count, ("%s %s: %d member frames, expected %d"):format(flavor, label, #children, count))
+            for _, child in ipairs(children) do
+                local name, threat = child.nameText:GetAlpha(), child.threatIndicatorHolder:GetAlpha()
+                Check(name == alpha and threat == alpha, ("%s %s: %s has the name at %s and the threat number at %s, expected %s")
+                    :format(flavor, label, child:GetAttribute("unit"), name, threat, alpha))
+            end
+        end
+        h:SetRoster({ "player", "party1", "party2" })
+        GF.RefreshAll()
+        Settle()
+        GF.GetConf("party").threatText = true
+        GF.RefreshVisuals("party", GF.DIRTY_VISUAL)
+        h:RunDeferred()
+        Expect("party", 3, 0.4, "number switched on")
+        h:SetRaid(6)
+        Settle()
+        Expect("raid", 6, 0.4, "raid formed")
+        -- Keep text and portrait visible: the texts leave the bar opacity, the number with them.
+        GF.GetConf("raid").alphaExcludeTextPortrait = true
+        GF.RefreshVisuals("raid", GF.DIRTY_VISUAL)
+        h:SetRaid(8)
+        Settle()
+        Expect("raid", 8, 1, "texts kept visible")
+        end
+    end
+end
+
 print("threat_text_smoke: ok")

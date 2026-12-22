@@ -204,8 +204,11 @@ function GF.ResolveNameColor(kind, classToken)
         return GF.ResolveFontColor(kind)
     end
 
-    --- No override: use global nameClassColor boolean (shared with UF)
+    --- No override: the shared custom color, else the global nameClassColor boolean (shared with UF)
     local gen = MSUF_DB and MSUF_DB.general
+    if gen and gen.nameColorMode == "CUSTOM" then
+        return gen.nameColorR or 1, gen.nameColorG or 1, gen.nameColorB or 1
+    end
     if gen and gen.nameClassColor and classToken then
         local r, g, b = ClassNameColor(classToken)
         if r then return r, g, b end
