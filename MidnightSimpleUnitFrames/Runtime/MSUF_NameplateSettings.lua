@@ -367,6 +367,13 @@ local function WritePayload(db, payload, fonts)
     if type(scoped) == "table" and next(scoped) == nil then fields.Write(db, { "nameplates" }, nil) end
 end
 
+-- Writes into a private profile copy a caller commits itself: nothing repaints here.
+function Settings.Stage(db, payload)
+    local normalized = Settings.Normalize(payload)
+    if normalized then WritePayload(db, normalized, Settings.HasFontScope()) end
+    return normalized ~= nil
+end
+
 -- Earlier 7.0 builds kept a nameplate-only interrupt look in nameplates.interrupt.
 -- Nothing reads it now; a successful apply drops it from the active profile.
 local function DropLegacyInterrupt(db)

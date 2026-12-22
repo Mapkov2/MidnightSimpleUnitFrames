@@ -131,6 +131,13 @@ for _, fonts in ipairs({ false, true }) do
     Check(Settings.Apply(report.snapshot), "caller rollback applies")
     Check(Fields.Equal(MSUF_DB, before), "caller rollback restores sparse scoped data")
 
+    refreshes, fontRefreshes = 0, 0
+    local copy = Fields.Copy(MSUF_DB)
+    Check(Settings.Stage(copy, payload) and copy.general.kickReadyShowNameplates == true
+        and (copy.nameplates ~= nil) == fonts and copy.general.castbarTexture == "Global Texture", "a private copy takes the payload")
+    Check(refreshes == 0 and fontRefreshes == 0 and Fields.Equal(MSUF_DB, before), "staging neither repaints nor writes the live profile")
+    Check(Settings.Stage(copy, { version = 2 }) == false, "staging refuses an invalid payload")
+
     failRefresh = true
     local failed, reason = Settings.Apply(payload)
     Check(not failed and reason == "failed", "refresh failure reports cleanly")

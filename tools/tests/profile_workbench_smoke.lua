@@ -130,6 +130,43 @@ do
     F.RegisterExternal("suiteModules", { Resolve = function() end })
     profiles.Member = nil
 end
+-- A provider can carry MSUF's own nameplate settings: what the review accepts of them stays after the commit.
+do
+    local Settings, reason = mw.core.NameplateSettings, "none"
+    local text, switch = F.CopySnapshot(db.nameplates), db.general.kickReadyShowNameplates
+    W.RegisterProvider("plates", {
+        NameplateSettings = "shared",
+        Capture = function() return { shared = (Settings.Capture()) } end,
+        Restore = function(value, why) reason = why return value.shared.nameplates.fontSize ~= 99 end,
+    })
+    local function Review(edit, keep)
+        local snapshot = assert(W.Snapshot())
+        edit(snapshot.providers.plates.shared, snapshot.core)
+        local plates = assert(W.ReviewSnapshot(snapshot, "Nameplates"))
+        for _, change in ipairs(plates.changes) do change.selected = change.path[#change.path] ~= keep end
+        return W.CommitReview(plates)
+    end
+    db.general.kickReadyShowNameplates = false
+    local before = Settings.Capture().nameplates
+    assert(Review(function(shared)
+        shared.nameplates.fontSize, shared.nameplates.nameFontSize = 23, 27
+        shared.general.kickReadyShowNameplates = true
+    end, "nameFontSize"))
+    assert(reason == nil, "a provider restore got a history reason")
+    assert(db.general.kickReadyShowNameplates == true, "the commit dropped the accepted nameplate switch")
+    if Settings.HasFontScope() then
+        assert(db.nameplates and db.nameplates.fontSize == 23, "the commit dropped the accepted nameplate font")
+        assert(db.nameplates.fontOverride and db.nameplates.nameFontSize == before.nameFontSize, "a kept nameplate font changed")
+        assert(Review(function(shared) shared.nameplates.fontSize, shared.clear = 99, nil end) == false
+            and db.nameplates.fontSize == 23, "a failed provider changed the nameplate font")
+        assert(Review(function(shared) shared.nameplates.fontSize, shared.clear = nil, { "nameplates.fontSize" } end))
+        assert(db.nameplates.fontSize == nil, "an accepted nameplate reset did not reach the profile")
+    end
+    assert(Review(function(shared, core)
+        shared.nameplates.fontSize, core.general.kickReadyShowNameplates = 24, false
+    end) and db.general.kickReadyShowNameplates == false, "the provider's nameplate part overwrote another accepted change")
+    db.nameplates, db.general.kickReadyShowNameplates = text, switch
+end
 for i = 1, 16 do assert(W.Checkpoint("Version " .. i)) end
 assert(#W.Points() <= 12, "history is bounded")
 -- The harness runs no OnUpdate: build the open bodies the page defers to later frames, as the client's next frames do.

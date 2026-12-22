@@ -299,7 +299,10 @@ RestoreProviders = function(snapshot)
         prepared[id] = value
     end
     for id, value in pairs(prepared) do
-        local ok, why = Invoke(id, "Restore", Fields.CopySnapshot(value))
+        -- Restore's second argument is a history reason: only the copy may reach it.
+        local copy, valid = Fields.CopySnapshot(value)
+        if not valid then return false, "Profile provider failed." end
+        local ok, why = Invoke(id, "Restore", copy)
         if not ok then return false, why end
     end
     return Fields.RestoreExternal(Database(), snapshot.core, owned)
@@ -427,6 +430,28 @@ function W.ReviewImport(text, legacyRetail)
     candidate.suiteModules = before.core.suiteModules
     return ReviewImportedSnapshot({ core = candidate, providers = before.providers })
 end
+-- A provider can carry MSUF's own nameplate settings. The commit replaces the core after
+-- the provider wrote them, so the core copy takes what the review changed there.
+local function StageNameplates(snapshot, before)
+    for id, value in pairs(snapshot.providers) do
+        local key = providers[id] and providers[id].NameplateSettings
+        local incoming = key and value[key]
+        if incoming then
+            local old = before.providers[id] and before.providers[id][key] or {}
+            local function Changed(field) return not Fields.Equal(incoming[field], old[field]) and incoming[field] or nil end
+            -- The text is one look and moves whole; the core review lists the general fields too, so only a changed one counts.
+            local payload = { version = incoming.version, nameplates = Changed("nameplates"), clear = Changed("clear") }
+            for field, setting in pairs(incoming.general or {}) do
+                if not Fields.Equal(setting, old.general and old.general[field]) then
+                    payload.general = payload.general or {}
+                    payload.general[field] = setting
+                end
+            end
+            if not MSUF.NameplateSettings.Stage(snapshot.core, payload) then return false end
+        end
+    end
+    return true
+end
 function W.CommitReview(review)
     if review and review.importOptions then
         local variants, layout = MSUF.ProfileImportReview.ImportOptions()
@@ -456,6 +481,7 @@ function W.CommitReview(review)
             else Fields.Write(nextSnapshot.core, change.path, value) end
         end
     end
+    if not StageNameplates(nextSnapshot, review.before) then return false, "Profile provider failed." end
     return W.ApplySnapshot(nextSnapshot, review.label)
 end
 function W.Preserve(review, kind, preserve)
