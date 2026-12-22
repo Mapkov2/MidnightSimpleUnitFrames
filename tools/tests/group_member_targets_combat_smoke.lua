@@ -159,7 +159,8 @@ local function TargetWorld(attached, everyone)
             return everyone and (unit == "target" or tostring(unit):find("^party%dtarget$") ~= nil) or exists(unit)
         end
         Answer("UnitIsConnected", Yes)
-        Answer("UnitIsPlayer", Yes)
+        Answer("UnitIsPlayer", function() return not target.npc end)
+        Answer("UnitReaction", function() return 2 end)
         Answer("UnitName", function() return "Target" end)
         Answer("UnitClass", function() return target.class, target.class, 1 end)
         Answer("UnitHealth", function() return target.secret or target.hp end)
@@ -251,6 +252,16 @@ for _, attached in ipairs({ true, false }) do
         Health(60, false)
         Tick()
         assert(Colour(bar) == "0.90 0.90 0.90", case .. "a revived target stays grey: " .. Colour(bar))
+        target.npc = true
+        Health(0, true)
+        Retarget(bar)
+        assert(Colour(bar) == "0.35 0.35 0.35", case .. "the newly targeted dead NPC is not grey")
+        Health(60, false)
+        reads = target.deadReads
+        Tick()
+        assert(Colour(bar) == "0.85 0.10 0.10", case .. "a revived NPC stayed grey: " .. Colour(bar))
+        assert(target.deadReads == reads + 1, case .. "NPC revival did not reuse the ticker's death read")
+        target.npc = nil
         party.targetsColorMode, party.targetsColorR, party.targetsColorG, party.targetsColorB = "CUSTOM", 1, 0, 0
         Health(0, true)
         Repaint()

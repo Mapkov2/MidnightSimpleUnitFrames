@@ -1215,7 +1215,7 @@ end
 
 Common._emptySpec = {}
 
-local function UnitNPCKind(frame, unit, spec, forText, keyOverride)
+local function UnitNPCKind(frame, unit, spec, forText, keyOverride, unitState)
   if not IsUnitToken(unit) then
     return nil
   end
@@ -1245,7 +1245,7 @@ local function UnitNPCKind(frame, unit, spec, forText, keyOverride)
     useType = allowed
   end
 
-  local unitState = FreshUnitState and FreshUnitState(frame, unit)
+  unitState = unitState or (FreshUnitState and FreshUnitState(frame, unit))
   local readyKey = useType and "_npcKindTypeReady" or "_npcKindReactionReady"
   local valueKey = useType and "_npcKindType" or "_npcKindReaction"
   if unitState and unitState[readyKey] == true then
@@ -1306,11 +1306,14 @@ local function ReadKnownUnitBool(api, unit, defaultValue)
   return value == true or value == 1, true
 end
 
-local function ReadUnitBool(api, unit, defaultValue)
-  if not IsUnitToken(unit) then
-    return defaultValue, false
+local function RefreshDeath(state, frame, unit, spec)
+  state.dead, state.deadKnown = ReadKnownUnitBool(IsUnitToken(unit) and UnitIsDeadOrGhost, unit, false)
+  if not state.dead and state.deadKnown and state.npcKind == "dead" then
+    -- A health or flags update can revive an NPC without a fresh identity dispatch.
+    state._npcKindTypeReady, state._npcKindReactionReady = nil, nil
+    state._tapDeniedReady, state._bossDispositionReady = nil, nil
+    state.npcKind = UnitNPCKind(frame, unit, spec, false, nil, state)
   end
-  return ReadKnownUnitBool(api, unit, defaultValue)
 end
 
 local function HealthModeNeedsIdentity(spec)
@@ -1398,14 +1401,14 @@ local function RefreshUnitState(frame, unit, spec, event, hp)
       state.dispatchToken = dispatchToken
       if not (dispatchToken and state.identityDispatchToken == dispatchToken
         and state.identityUnit == unit and state.identityConnectedRead == true) then
-        state.connected, state.connectedKnown = ReadUnitBool(UnitIsConnected, unit, true)
+        state.connected, state.connectedKnown = ReadKnownUnitBool(IsUnitToken(unit) and UnitIsConnected, unit, true)
       end
       return state
     elseif not needsIdentityRefresh and event == "UNIT_FLAGS" then
       state.dispatchToken = dispatchToken
       if not (dispatchToken and state.identityDispatchToken == dispatchToken
         and state.identityUnit == unit and state.identityDeadRead == true) then
-        state.dead, state.deadKnown = ReadUnitBool(UnitIsDeadOrGhost, unit, false)
+        RefreshDeath(state, frame, unit, spec)
       end
       return state
     elseif not needsIdentityRefresh and (event == "UNIT_MAXHEALTH" or event == "UNIT_MAX_HEALTH_MODIFIERS_CHANGED") then
@@ -1425,7 +1428,7 @@ local function RefreshUnitState(frame, unit, spec, event, hp)
       if event == "UNIT_HEALTH" and dispatchToken == nil
         and (state.deadKnown ~= true or state.dead == true
           or issecretvalue(hp) == true or type(hp) ~= "number" or hp <= 0) then
-        state.dead, state.deadKnown = ReadUnitBool(UnitIsDeadOrGhost, unit, false)
+        RefreshDeath(state, frame, unit, spec)
       end
       return state
     end
