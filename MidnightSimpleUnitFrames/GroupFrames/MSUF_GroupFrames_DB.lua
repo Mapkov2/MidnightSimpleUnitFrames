@@ -825,15 +825,11 @@ function GF.IsMythicRaidContext()
     local inRaid = (IsInRaid and IsInRaid()) or false
     if not inGroup and not inRaid then return false end
 
-    local raidDifficultyID = GetRaidDifficultyID and GetRaidDifficultyID() or nil
-    if raidDifficultyID == 16 then return true end
-
+    --- The raid difficulty setting stays on Mythic in battlegrounds, Raid Finder and
+    --- Heroic raids. It decides only outside, to prepare the layout before the raid.
     local _, instanceType, difficultyID = GetInstanceInfo()
-    if instanceType == "raid" and difficultyID == 16 then
-        return true
-    end
-
-    return false
+    if instanceType == "none" then return GetRaidDifficultyID() == 16 end
+    return instanceType == "raid" and difficultyID == 16
 end
 
 function GF.GetLiveRaidKind()
