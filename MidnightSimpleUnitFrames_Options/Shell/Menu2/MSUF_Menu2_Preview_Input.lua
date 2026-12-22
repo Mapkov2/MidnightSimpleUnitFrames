@@ -66,7 +66,7 @@ local function ReleaseHandles(handles, seen, force)
         local frame = handles[i]
         if frame and not seen[frame] then
             seen[frame] = true
-            Propagate(frame, true, force)
+            if force or frame._msuf2PropagateKeyboard ~= true then Propagate(frame, true, force) end
         end
     end
 end
