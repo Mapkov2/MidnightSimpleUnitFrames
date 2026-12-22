@@ -729,6 +729,9 @@ function AuraPopup.IsOpen()
     return pf and pf:IsShown() or false
 end
 
-function AuraPopup.Sync()
-    if pf and pf:IsShown() then Sync() end
+--- repaint: other settings became active. The aura previews follow over the next frames, but X and Y are read from them.
+function AuraPopup.Sync(repaint)
+    if not (pf and pf:IsShown()) then return end
+    if repaint then MSUF.MSUF_Auras3.RefreshEditPreview(pf.unit) end
+    Sync()
 end

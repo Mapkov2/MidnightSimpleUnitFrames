@@ -660,7 +660,7 @@ function EM2.RefreshAfterHistoryRestore(reason)
     if EM2.PositionPopup then EM2.PositionPopup.Sync(true) end
     if EM2.UnitPopup and EM2.UnitPopup.Sync then EM2.UnitPopup.Sync() end
     if EM2.CastPopup and EM2.CastPopup.Sync then EM2.CastPopup.Sync() end
-    if EM2.AuraPopup and EM2.AuraPopup.Sync then EM2.AuraPopup.Sync() end
+    if EM2.AuraPopup and EM2.AuraPopup.Sync then EM2.AuraPopup.Sync(true) end
     --- An open popup that keeps the undone values in its boxes writes them
     --- back with the next edit (ApplyResource re-reads all four boxes).
     if EM2.ResourcePopup and EM2.ResourcePopup.Sync then EM2.ResourcePopup.Sync() end

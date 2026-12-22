@@ -593,6 +593,103 @@ for _, case in ipairs({
     EM2.Popups.CloseAll()
 end
 
+-- A profile variant comes on under an open popup (the player joins a group). The popup shows the variant's values, also in
+-- the box the cursor stands in, and one step on Y changes Y alone, in the variant alone.
+do
+    local Variants, grouped = core.ProfileVariants, false
+    local client = { IsInGroup = function() return grouped end, IsInInstance = function() return false, "none" end,
+        IsControlKeyDown = function() return false end, IsAltKeyDown = function() return false end }
+    for name, answer in pairs(client) do client[name], env[name] = env[name], answer end
+    local function Group(value)
+        grouped = value
+        world:FireEvent("GROUP_ROSTER_UPDATE")
+        Settle()
+    end
+    db.auras3.perUnit.player = db.auras3.perUnit.player or {}
+    local auras = db.auras3.perUnit.player
+    auras.layout, auras.overrideLayout = auras.layout or {}, true
+    auras.layout.buffGroupOffsetX, auras.layout.buffGroupOffsetY, auras.layout.buffGroupIconSize = -2, 41, 31
+    core.ExportPublic("MSUF_EM2_ActiveAuraGroup", "buff")
+    core.MSUF_Auras3.BumpRuntimeConfig()
+    core.MSUF_Auras3.EditMode.RefreshUnit("player")
+    -- The aura popup reads its place from the preview on screen: here the lane's own offset.
+    local lane = assert(core.MSUF_Auras3.EditMode.groups.player.buff, "no buff preview")
+    local body = lane.Body or lane
+    local function Side(point, size) return function() return 500 + select(point, lane:GetPoint(1)) + size end end
+    body.GetLeft, body.GetRight, body.GetBottom, body.GetTop = Side(4, 0), Side(4, 100), Side(5, -30), Side(5, 0)
+    db.gf_party.anchorMode = "FREE"
+    for _, case in ipairs({
+        { key = "player", name = "MSUF_EM2_UnitPopup", path = { "player" }, x = "offsetX", y = "offsetY", size = "width", box = "wBox" },
+        { key = "gf_party", name = "MSUF_EM2_GFPopup_party", path = { "gf_party" }, x = "offsetX", y = "offsetY", size = "width", box = "wBox" },
+        { key = "aura_player", name = "MSUF_EM2_AuraPopup", path = { "auras3", "perUnit", "player", "layout" },
+            x = "buffGroupOffsetX", y = "buffGroupOffsetY", size = "buffGroupIconSize", box = "sizeBox" },
+    }) do
+        local conf = core.ProfileFields.Read(db, case.path)
+        local x, y, size = conf[case.x], conf[case.y], conf[case.size]
+        local function Values() return ("%s/%s size %s"):format(conf[case.x], conf[case.y], conf[case.size]) end
+        local function Field(key, value)
+            local path = core.ProfileFields.Copy(case.path)
+            path[#path + 1] = key
+            return { path = path, value = value }
+        end
+        assert(Variants.Replace(db, { version = 1, entries = { { name = "Group", conditions = { context = "world" },
+            patch = { Field(case.y, y + 20), Field(case.size, size + 9) } } } }))
+        local popup
+        local function Shown() return "Y " .. popup.yBox:GetText() .. ", size " .. popup[case.box]:GetText() end
+        local function Open(value)
+            EM2.Popups.CloseAll()
+            Group(value)
+            core.MSUF_Auras3.EditMode.RefreshUnit("player") -- what the queue does over the next frames
+            assert(EM2.Popups.Open(case.key), case.key .. " popup did not open")
+            popup = Named(case.name)
+            return Shown()
+        end
+        local inVariant, inNormal = Open(true), Open(false)
+        assert(inVariant ~= inNormal, case.key .. ": fixture: the variant changes nothing")
+        local box, focused = popup.yBox, true
+        box.HasFocus = function() return focused end
+        box.ClearFocus = function(self)
+            focused = false
+            self:GetScript("OnEditFocusLost")(self)
+        end
+        box:SetText("7")
+        Group(true)
+        Check(conf[case.y] == y + 20 and conf[case.size] == size + 9, case.key .. ": the variant did not come on, or half-typed text was saved: "
+            .. Values())
+        Check(Shown() == inVariant, ("%s: the open popup shows %s after the variant came on, not %s"):format(case.key, Shown(), inVariant))
+        focused = false
+        Click(box._msufPlus)
+        Check(conf[case.x] == x and conf[case.y] == y + 21 and conf[case.size] == size + 9, ("%s: one step on Y in the variant stored %s, not "
+            .. "%s/%s size %s"):format(case.key, Values(), x, y + 21, size + 9))
+        Group(false)
+        Check(conf[case.x] == x and conf[case.y] == y and conf[case.size] == size, ("%s: the step in the variant changed the normal profile to "
+            .. "%s, from %s/%s size %s"):format(case.key, Values(), x, y, size))
+        Check(Shown() == inNormal, ("%s: the open popup shows %s after the variant went off, not %s"):format(case.key, Shown(), inNormal))
+        EM2.Popups.CloseAll()
+        box.HasFocus, box.ClearFocus = nil, nil
+    end
+    -- The live auras follow the variant too, down to the icon look all of them share.
+    local styles = db.auras3.shared.appearanceIconStyles
+    db.auras3.shared.appearanceIconStyles = { buff = { styleBorderEnabled = false } }
+    assert(Variants.Replace(db, { version = 1, entries = { { name = "Group", conditions = { context = "world" },
+        patch = { { path = { "auras3", "shared", "appearanceIconStyles", "buff", "styleBorderEnabled" }, value = true } } } } }))
+    local live = core.UF.GetFrame("player")
+    local function Border()
+        return core.MSUF_Auras3.ResolveUnitFrameConfig("player", live.MSUFSpec).lanes.buff.iconStyle.borderEnabled
+    end
+    for _, on in ipairs({ false, true, false }) do
+        Group(on)
+        Check(Border() == on, ("buff icons on the player frame %s the border with the variant %s"):format(Border() and "have" or "miss",
+            on and "on" or "off"))
+    end
+    db.auras3.shared.appearanceIconStyles = styles
+    assert(Variants.Replace(db, nil))
+    body.GetLeft, body.GetRight, body.GetBottom, body.GetTop = nil, nil, nil, nil
+    core.ExportPublic("MSUF_EM2_ActiveAuraGroup", nil)
+    for name, answer in pairs(client) do env[name] = answer end
+    Settle()
+end
+
 -- 3. The Suite seam.
 local API = core.EditModeAPI
 Check(API.GetCapabilities().positionLockReason == true, "GetCapabilities does not announce positionLockReason")
