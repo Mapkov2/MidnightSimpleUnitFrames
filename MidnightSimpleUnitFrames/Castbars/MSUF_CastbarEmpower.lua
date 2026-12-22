@@ -525,8 +525,9 @@ function Empower.PaintSampleBlink(frame, index, phase)
     end
 end
 
-local function PlayerCastbarEmpowerStart(frame)
+local function PlayerCastbarEmpowerStart(frame, _, isUpdate)
     if not frame or not frame.statusBar then return end
+    local isContinuation = isUpdate and frame.isEmpower == true
     if frame._msufFadeDriver then Fade.Begin(frame) end
 
     frame.isEmpower = true
@@ -535,6 +536,12 @@ local function PlayerCastbarEmpowerStart(frame)
 
     -- Castbars/MSUF_CastbarEngine.lua (loads after this file).
     local castState = Engine.BuildCastState("player")
+    -- A late UPDATE can name the previous cast. Only the live, optional NeverSecret ID confirms a replacement.
+    local liveID = castState and castState.castBarID
+    if isUpdate and liveID ~= nil and liveID ~= frame._msufActiveCastBarID then
+        if frame._msufActiveCastBarID ~= nil then isContinuation = false end
+        frame._msufActiveCastBarID = liveID
+    end
     local spellName = castState and castState.spellName
     local icon = castState and castState.icon
     -- SecretWhenUnitSpellCastRestricted: only a plain missing name falls back.
@@ -562,7 +569,9 @@ local function PlayerCastbarEmpowerStart(frame)
     frame.empowerStageEnds = timeline.stageEnds
     frame.empowerTotalBase = timeline.totalBase
     frame.empowerTotalWithGrace = timeline.totalWithGrace
-    frame.empowerNextStage = 1
+    if not (isContinuation == true and type(frame.empowerNextStage) == "number" and frame.empowerNextStage >= 1) then
+        frame.empowerNextStage = 1
+    end
     frame._msufEmpowerStartNum = PlainNumber(frame.empowerStartTime) or now
     frame._msufEmpowerTotalNum = PlainNumber(frame.empowerTotalWithGrace) or 0
     frame._msufEmpowerBaseNum = PlainNumber(frame.empowerTotalBase) or frame._msufEmpowerTotalNum

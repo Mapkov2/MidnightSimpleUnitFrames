@@ -298,9 +298,9 @@ end
 -- harnesses that load this file standalone load Utils first.
 local PlainNumber = Utils.Castbar_PlainNumber
 
-local function CallEmpowerStart(frame, stage)
+local function CallEmpowerStart(frame, stage, isUpdate)
     local fn = Empower.PlayerCastbar_EmpowerStart
-    if fn then fn(frame, stage) end
+    if fn then fn(frame, stage, isUpdate) end
 end
 
 local function ClearEmpower(frame, hideFrame)
@@ -1372,11 +1372,11 @@ local function HandleEmpowerEvent(frame, event, ...)
         if frame._msufPlayerChannelTickRuntimeActive == true then
             HideChannelHasteMarkers(frame)
         end
-        local starts = event == "UNIT_SPELLCAST_EMPOWER_START"
-        if starts then ClearPendingPlayerInterrupt(frame) end
+        local isUpdate = event == "UNIT_SPELLCAST_EMPOWER_UPDATE"
+        if not isUpdate then ClearPendingPlayerInterrupt(frame) end
         -- Recovery through an update starts the Empower too: it takes the
         -- identity START would have, its STOP must not match a stale one.
-        if starts or frame.isEmpower ~= true then
+        if not isUpdate or frame.isEmpower ~= true then
             -- That deferred stop never runs, so the clipped cast gives up the bar here.
             -- The target stays: it already belongs to the Empower.
             ClearActiveCastIdentity(frame)
@@ -1385,7 +1385,7 @@ local function HandleEmpowerEvent(frame, event, ...)
             if state then state.active = false end
             frame._msufActiveCastBarID = select(4, ...)
         end
-        CallEmpowerStart(frame, select(3, ...))
+        CallEmpowerStart(frame, select(3, ...), isUpdate)
         return true
     elseif event == "UNIT_SPELLCAST_EMPOWER_STOP" then
         if not ActiveCastBarIDMatches(frame, select(6, ...)) then return true end

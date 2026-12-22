@@ -95,6 +95,8 @@ for _, secret in ipairs({ false, true }) do
     Fire("UNIT_SPELLCAST_EMPOWER_START", 503)
     assert(player:IsShown() and player.isEmpower == true and player._msufCountsDown == false, "empower reuse retained channel drain")
     world:Advance(0.1)
+    Fire("UNIT_SPELLCAST_EMPOWER_UPDATE", 503)
+    assert(player.isEmpower and player._msufActiveCastBarID == 503, "empower update lost the active cast")
     world.channeling.player = nil
     Fire("UNIT_SPELLCAST_EMPOWER_STOP", 503)
     world:Advance(0.1)
@@ -106,6 +108,100 @@ for _, secret in ipairs({ false, true }) do
     assert(#violations == 0, table.concat(violations, " | "))
     assert(#world.errors == 0, table.concat(world.errors, " | "))
 end
+
+-- UNIT_SPELLCAST_EMPOWER_UPDATE on a running empower must not re-blink
+-- already-reached stages, while still blinking the next stage on boundary crossing.
+do
+    local world = World.New(root, { budget = true, playerClass = "EVOKER" })
+    local env = world.env
+    world.core.Require("MSUF_EnsureDB", "empower update blink test")(true)
+    env.MSUF_DB.general.showGCDBar = false
+    env.MSUF_DB.general.empowerStageBlink = true
+    world.core.Require("MSUF_Castbars_OnSettingsChanged", "empower update blink test")()
+    world:Advance(0.5)
+    for i = #world.errors, 1, -1 do world.errors[i] = nil end
+    world.secretCasts = false
+    local player = assert(world.core.Castbars.Frames.Get("player"))
+    env.GetUnitEmpowerStageDuration = function(_, idx)
+        if idx >= 0 and idx <= 2 then return 400 end
+        if idx == 3 then return 800 end
+        return 0
+    end
+    world:StartChannel("player", "Fire Breath", 2.0, 520, { empowered = true, spellID = 357208 })
+    world:Fire(player, "UNIT_SPELLCAST_EMPOWER_START", world:Payload("UNIT_SPELLCAST_EMPOWER_START", "player", 520))
+    assert(player.empowerNextStage == 1, "empower did not start at stage 1")
+    -- Advance past stages 1 and 2, before stage 3.
+    local stageEnds = assert(player.empowerStageEnds, "empowerStageEnds missing")
+    assert(#stageEnds >= 3, "expected at least 3 empower stages, got " .. #stageEnds)
+    local plays = { 0, 0, 0 }
+    for idx = 1, 3 do
+        local group = assert(player.empowerTicks[idx] and player.empowerTicks[idx].MSUF_flashGroup, "missing flashGroup " .. idx)
+        local origPlay = group.Play
+        group.Play = function(self, ...)
+            plays[idx] = plays[idx] + 1
+            return origPlay(self, ...)
+        end
+    end
+    local tAfter2 = stageEnds[2] + (stageEnds[3] - stageEnds[2]) * 0.25
+    world:Advance(tAfter2)
+    assert(player.empowerNextStage == 3, "expected stage cursor at 3 after stage 2, got " .. tostring(player.empowerNextStage))
+    assert(plays[1] == 1 and plays[2] == 1 and plays[3] == 0,
+        ("expected initial blinks 1,1,0; got %d,%d,%d"):format(plays[1], plays[2], plays[3]))
+    local stepMid = (stageEnds[3] - stageEnds[2]) * 0.25
+    world:Advance(stepMid)
+    world:Fire(player, "UNIT_SPELLCAST_EMPOWER_UPDATE", world:Payload("UNIT_SPELLCAST_EMPOWER_UPDATE", "player", 520))
+    assert(player.empowerNextStage == 3,
+        "continuation EMPOWER_UPDATE changed empowerNextStage to " .. tostring(player.empowerNextStage))
+    assert(plays[1] == 1 and plays[2] == 1 and plays[3] == 0,
+        ("continuation EMPOWER_UPDATE re-flashed stages: got %d,%d,%d"):format(plays[1], plays[2], plays[3]))
+    -- Advancing past stage 3 blinks stage 3 exactly once.
+    world:Advance((stageEnds[3] - (tAfter2 + stepMid)) + 0.1)
+    assert(player.empowerNextStage == 4, "stage 3 did not advance after crossing boundary (cursor=" .. tostring(player.empowerNextStage) .. ")")
+    assert(plays[1] == 1 and plays[2] == 1 and plays[3] == 1,
+        ("expected final blinks 1,1,1; got %d,%d,%d"):format(plays[1], plays[2], plays[3]))
+    local function Fire(event, id) world:Fire(player, event, world:Payload(event, "player", id)) end
+    local update, stop = "UNIT_SPELLCAST_EMPOWER_UPDATE", "UNIT_SPELLCAST_EMPOWER_STOP"
+    -- The next cast may first be observed on UPDATE, without the prior STOP or its own START.
+    local nextCast = world:StartChannel("player", "Fire Breath", 2.0, 521, { empowered = true, spellID = 357208 })
+    Fire(update, 521)
+    assert(player.empowerNextStage == 1 and player._msufActiveCastBarID == 521,
+        ("replacement kept cursor %s and ID %s"):format(tostring(player.empowerNextStage), tostring(player._msufActiveCastBarID)))
+    world:Advance(player.empowerStageEnds[1] + 0.05)
+    assert(plays[1] == 2 and plays[2] == 1 and plays[3] == 1, "replacement missed its first blink")
+    Fire(update, 520)
+    Fire(stop, 520)
+    assert(player.isEmpower and player._msufActiveCastBarID == 521 and player.empowerNextStage == 2 and plays[1] == 2,
+        "stale update or stop replaced the live empower")
+    nextCast.castBarID = nil
+    Fire(update, nil)
+    assert(player._msufActiveCastBarID == 521 and player.empowerNextStage == 2 and plays[1] == 2,
+        "missing optional IDs reset a continuing empower")
+    world.channeling.player = nil
+    Fire(stop, 521)
+    assert(not player.isEmpower, "matching STOP did not end the replacement")
+
+    -- A recovery UPDATE can also carry a stale event ID. The live sample decides.
+    world:StartChannel("player", "Fire Breath", 2.0, 522, { empowered = true, spellID = 357208 })
+    Fire(update, 521)
+    assert(player.isEmpower and player._msufActiveCastBarID == 522 and player.empowerNextStage == 1,
+        "recovery used a stale event ID over the current cast")
+    world.channeling.player = nil
+    Fire(stop, 522)
+    assert(not player.isEmpower, "recovery ignored the matching STOP")
+
+    local unnamed = world:StartChannel("player", "Fire Breath", 2.0, nil, { empowered = true, spellID = 357208 })
+    Fire("UNIT_SPELLCAST_EMPOWER_START", nil)
+    world:Advance(player.empowerStageEnds[1] + 0.05)
+    local firstStagePlays = plays[1]
+    unnamed.castBarID = 523
+    Fire(update, 523)
+    assert(player._msufActiveCastBarID == 523 and player.empowerNextStage == 2 and plays[1] == firstStagePlays,
+        "first available ID re-flashed an unconfirmed replacement")
+    world.channeling.player = nil
+    Fire(stop, 523)
+    assert(#world.errors == 0, table.concat(world.errors, " | "))
+end
+
 print("castbar_empower_reuse: real cast/channel/empower routes PASS")
 
 -- An Empower that clips a channel within one frame takes the bar over: the channel's deferred stop never runs, and the
