@@ -8,6 +8,8 @@ local classes = { target = "MAGE", raid1 = "MAGE", raid2 = "WARRIOR" }
 local classReads, threat = 0, 0
 local targetIsPlayer = true
 local selectedPartyTarget
+-- Priority Frames section: what target and focus show. "hidden" is a unit the client will not name.
+local watched, truth, secretCompare, tank = {}, setmetatable({}, { __mode = "k" }), false, nil
 local physicalHeight, logicalHeight = 1440, 768
 local h = Harness.New(root, flavor, { beforeBoot = function(h)
     local env = h.env
@@ -18,12 +20,23 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
     env.UnitExists = function(unit) return unit == "target" or rosterExists(unit) end
     local rosterGUID = env.UnitGUID
     env.UnitGUID = function(unit)
+        if watched[unit] == "hidden" or watched[unit] and secretCompare then return Secrets.New("string") end
+        unit = watched[unit] or unit
         if unit == "target" and selectedPartyTarget then return rosterGUID(selectedPartyTarget) end
         if unit == "raid1" then return "Player-raid1-" .. classes.raid1 end
         return rosterGUID(unit)
     end
     local rosterConnected = env.UnitIsConnected
+    env.UnitIsUnit = function(unit, other)
+        local same = unit == (watched[other] or other)
+        if not (secretCompare and watched[other]) then return same end
+        local secret = Secrets.New("boolean")
+        truth[secret] = same
+        return secret
+    end
+    env.UnitGroupRolesAssigned = function(unit) return unit == tank and "TANK" or "DAMAGER" end
     env.UnitIsConnected = function(unit)
+        if watched[unit] then return true end
         return rosterConnected(unit == "target" and selectedPartyTarget or unit)
     end
     env.UnitIsPlayer = function(unit)
@@ -347,6 +360,55 @@ h:RunTimers()
 Check(member, .8, .5, .2, "normal")
 CheckOutlineAnchors(member, 2)
 CheckSecureChildGeometry(member)
+
+-- Priority Frames show a member a second time. Every change of the target or focus reaches
+-- both frames, also while the client hides who that is or answers a comparison with a secret.
+do
+    h.widgets.Methods.SetAlphaFromBoolean = function(self, value, yes, no) self:SetAlpha(truth[value] and yes or no) end
+    local priority, hadTarget, hadFocus = GF.GetPriorityConf(), raid.targetIndicator, raid.focusIndicator
+    raid.targetIndicator, raid.focusIndicator, tank = true, true, "raid1"
+    priority.enabled, priority.autoTanks = true, true
+    GF.InvalidateCompiledSpecs("raid")
+    GF.RefreshHeaderLayout()
+    assert(GF.RefreshPriorityFrames("highlight test") == true)
+    h:RunTimers()
+    local copy = assert(GF.headers.priority:GetAttribute("child1"))
+    copy = copy._msufVisualFrame or copy
+    local main = GF.FrameForUnit("raid1")
+    local frames = { [main] = "raid1", [copy] = "raid1", [GF.FrameForUnit("raid2")] = "raid2" }
+    assert(copy ~= main and copy.MSUFUnitKey == "raid1", "no second frame of the tank")
+    local stop = Secrets.Watch(root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Group/MSUF_UF_Group_Visuals.lua", { strict = true })
+    for unit, event in pairs({ target = "PLAYER_TARGET_CHANGED", focus = "PLAYER_FOCUS_CHANGED" }) do
+        local edges = unit == "target" and "MSUFGFTargetEdges" or "MSUFGFFocusEdges"
+        local function Step(shows, hiddenCompare, clicked)
+            watched[unit], secretCompare = shows, hiddenCompare == true
+            if clicked then clicked:GetScript("OnMouseDown")(clicked, "LeftButton") end
+            h:Event(event)
+            for frame, member in pairs(frames) do
+                local edge = frame[edges].top
+                assert((edge:IsShown() and edge:GetAlpha() == 1) == (member == shows),
+                    ("%s %s%s: wrong highlight on %s"):format(unit, tostring(shows), hiddenCompare and " (secret)" or "",
+                        frame == copy and "the priority frame" or member))
+            end
+        end
+        for _, shows in ipairs({ "raid1", "raid2", "raid1", "hidden", "raid1", "hidden", "raid2" }) do Step(shows) end
+        -- The same member while its identity is hidden, a unit nobody shows, then a readable one.
+        Step("raid1")
+        Step("raid1", true)
+        Step("hidden", true)
+        Step("raid1", true)
+        Step("raid2")
+        -- Only a click names a new hidden target.
+        if unit == "target" then Step("raid1", true, copy) end
+        watched[unit], secretCompare = nil, false
+        h:Event(event)
+    end
+    local misused = stop()
+    assert(#misused == 0, misused[1])
+    raid.targetIndicator, raid.focusIndicator, priority.enabled, tank = hadTarget, hadFocus, false, nil
+    GF.InvalidateCompiledSpecs("raid")
+    GF.RefreshHeaderLayout()
+end
 
 local party = GF.GetConf("party")
 party.enabled, party.hlOverride, party.barOutlineThickness = true, true, 2

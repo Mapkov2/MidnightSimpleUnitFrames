@@ -552,25 +552,6 @@ local function RefreshIndicatorUnitGUID(frame)
   return guid, true
 end
 
-local function RunIndicatorBucket(guid, update, registrationKey, show)
-  if not guid then return end
-  local bucket = indicatorGUIDBuckets[guid]
-  local list = bucket and bucket.frames
-  if not list then return end
-  local live = GF and GF.frames
-  local first
-  for i = 1, #list do
-    local frame = list[i]
-    if frame and frame[registrationKey] == true
-      and frame._msufGFVisualUnitGUID == guid
-      and (not live or live[frame] == true) then
-      first = first or frame
-      if update then update(frame, frame._msufGFVisualRuntimeGroup, show) end
-    end
-  end
-  return first
-end
-
 local function UpdateIndicatorCandidate(frame, update, watchedUnit, registrationKey)
   if not (frame and frame[registrationKey] == true) then return end
   local live = GF and GF.frames
@@ -588,6 +569,39 @@ local function UpdateIndicatorCandidate(frame, update, watchedUnit, registration
   end
   update(frame, frame._msufGFVisualRuntimeGroup, show)
   return secretShow
+end
+
+--- Paint every registered copy of a member and return the first. Without a
+--- readable answer in `show`, each copy compares its own token with watchedUnit.
+local function RunIndicatorBucket(guid, update, registrationKey, show, watchedUnit)
+  if not guid then return end
+  local bucket = indicatorGUIDBuckets[guid]
+  local list = bucket and bucket.frames
+  if not list then return end
+  local live = GF and GF.frames
+  local first
+  for i = 1, #list do
+    local frame = list[i]
+    if frame and frame[registrationKey] == true
+      and frame._msufGFVisualUnitGUID == guid
+      and (not live or live[frame] == true) then
+      first = first or frame
+      if watchedUnit then
+        UpdateIndicatorCandidate(frame, update, watchedUnit, registrationKey)
+      else
+        update(frame, frame._msufGFVisualRuntimeGroup, show)
+      end
+    end
+  end
+  return first
+end
+
+--- A restricted candidate stands for all its copies (Priority Frames): they keep
+--- its last readable GUID. Registered without one, it is on its own.
+local function UpdateIndicatorCopies(frame, update, watchedUnit, registrationKey)
+  if not RunIndicatorBucket(frame._msufGFVisualUnitGUID, update, registrationKey, nil, watchedUnit) then
+    UpdateIndicatorCandidate(frame, update, watchedUnit, registrationKey)
+  end
 end
 
 local function RunIndicatorEvent(event)
@@ -612,20 +626,22 @@ local function RunIndicatorEvent(event)
   end
 
   if newKnown == true then
-    local secretIsNew
     if oldKnown == true and oldGuid ~= newGuid then
       RunIndicatorBucket(oldGuid, update, registrationKey, false)
     end
     if secretFrame then
+      local heldGuid = secretFrame._msufGFVisualUnitGUID
       local guid, guidKnown = RefreshIndicatorUnitGUID(secretFrame)
-      if guidKnown == true then
-        secretIsNew = guid ~= nil and guid == newGuid
-        update(secretFrame, secretFrame._msufGFVisualRuntimeGroup, secretIsNew)
+      if guidKnown ~= true then
+        UpdateIndicatorCopies(secretFrame, update, watchedUnit, registrationKey)
       else
-        UpdateIndicatorCandidate(secretFrame, update, watchedUnit, registrationKey)
+        if heldGuid ~= newGuid then RunIndicatorBucket(heldGuid, update, registrationKey, false) end
+        if guid == nil or guid ~= heldGuid then
+          update(secretFrame, secretFrame._msufGFVisualRuntimeGroup, guid ~= nil and guid == newGuid)
+        end
       end
     end
-    if secretIsNew ~= true and (oldKnown ~= true or oldGuid ~= newGuid) then
+    if secretFrame or oldKnown ~= true or oldGuid ~= newGuid then
       RunIndicatorBucket(newGuid, update, registrationKey, true)
     end
     if event == "PLAYER_TARGET_CHANGED" then
@@ -637,17 +653,17 @@ local function RunIndicatorEvent(event)
     return
   end
 
-  if oldKnown == true and oldGuid then
-    secretFrame = RunIndicatorBucket(oldGuid, nil, registrationKey) or secretFrame
-  end
-  if secretFrame then
-    UpdateIndicatorCandidate(secretFrame, update, watchedUnit, registrationKey)
+  local first = oldKnown == true and RunIndicatorBucket(oldGuid, update, registrationKey, nil, watchedUnit)
+  if first then
+    secretFrame = first
+  elseif secretFrame then
+    UpdateIndicatorCopies(secretFrame, update, watchedUnit, registrationKey)
   end
   if event == "PLAYER_TARGET_CHANGED" then
     local clickFrame = targetIndicatorClickHint
     targetIndicatorClickHint = nil
     if clickFrame and clickFrame ~= secretFrame then
-      UpdateIndicatorCandidate(clickFrame, update, watchedUnit, registrationKey)
+      UpdateIndicatorCopies(clickFrame, update, watchedUnit, registrationKey)
     end
     targetIndicatorSecretFrame = clickFrame or secretFrame
   else
@@ -722,7 +738,7 @@ local function EnsureIndicatorDriver()
 end
 
 --- No target/focus event walks the group. Readable identities hit only their
---- GUID bucket; restricted combat updates at most the prior and clicked frame.
+--- GUID bucket; restricted combat updates at most the prior and clicked member.
 local function RefreshIndicatorDriver()
   if not indicatorDriver and targetIndicatorCount <= 0 and focusIndicatorCount <= 0 then
     return
