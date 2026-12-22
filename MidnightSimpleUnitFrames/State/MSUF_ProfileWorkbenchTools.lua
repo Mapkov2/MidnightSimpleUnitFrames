@@ -148,6 +148,7 @@ function W.DisplayRule(name, width, aspect, maxWidth, maxAspect)
     local ok, why = W.CanEdit()
     if not ok then return false, why end
     local db = MSUF.History.EnsureDB()
+    V.BaseJournal(db) -- a live edit of an overridden setting reaches its variant before the copy
     local schema, reason = V.Validate(db.profileVariants)
     if not schema then return false, reason or "Create a profile variant first." end
     for _, entry in ipairs(schema.entries) do
@@ -162,6 +163,7 @@ function W.BeginDisplayLayout(name)
     local ok, why = W.CanEdit()
     if not ok then return false, why end
     local db = MSUF.History.EnsureDB()
+    V.BaseJournal(db)
     local schema, reason = V.Validate(db.profileVariants)
     if db.profileVariants and not schema then return false, reason end
     schema = schema or { version = 1, entries = {} }

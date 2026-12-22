@@ -300,4 +300,67 @@ assert(Inspect(1):GetValue() == 1, "selection lost after removing the last chang
 player.width = baseline.player.width
 Inspect(0)
 mw.core.PublicGlobals.MSUF_CreateFactoryDefaultProfile = factory
+-- Save conditions writes the drawn conditions only: values changed since the page was drawn stay.
+local db = M.EnsureDB()
+local base = { player = db.player.width, target = db.target.width }
+assert(V.Replace(db, { version = 1, entries = {
+    { name = "A", conditions = { display = { minWidth = 1 } }, patch = { { path = { "player", "width" }, value = 251 } } },
+    { name = "B", conditions = {}, patch = { { path = { "target", "width" }, value = 273 } } },
+} }))
+assert(mw:Select("profiles")) Settle()
+Control("variant.select")._msuf2OnValueChanged("A") Settle()
+for unit, width in pairs({ player = 306, target = 317 }) do
+    assert(mw:Select("uf_" .. unit)) Settle()
+    M.UnitFrameSize.Write({ key = unit }, "w", width) Settle()
+end
+assert(mw:Select("profiles")) Settle()
+local where = V.Context(db).location
+Control("variant.condition.context")._msuf2OnValueChanged(where) Settle()
+db.target.width = 318 -- a write no history step has captured
+Control("variant.conditions.save"):Click() Settle()
+local function Saved(name) return V.Find(db, name).patch[1].value end
+assert(db.player.width == 306 and db.target.width == 318, "save conditions reverted settings changed on their own pages")
+V.Restore()
+assert(Saved("A") == 306 and Saved("B") == 318, "save conditions reverted the saved variant values")
+assert(db.player.width == base.player and db.target.width == base.target, "save conditions changed the base profile")
+assert(V.Find(db, "A").conditions.context == where and V.Find(db, "A").conditions.display.minWidth == 1,
+    "save conditions lost a condition")
+assert(V.Replace(db, db.profileVariants)) Settle()
+-- A value tried and put back is the newest one.
+assert(mw:Select("uf_target")) Settle()
+for _, width in ipairs({ 330, 318 }) do M.UnitFrameSize.Write({ key = "target" }, "w", width) Settle() end
+assert(mw:Select("profiles")) Settle()
+Control("variant.conditions.save"):Click() Settle()
+assert(db.target.width == 318 and Saved("B") == 318, "save conditions brought back a value that was only tried")
+-- A drawn variant that is gone, or a list that became unreadable, is refused instead of put back.
+local gone = table.remove(db.profileVariants.entries, 1)
+Control("variant.conditions.save"):Click() Settle()
+assert(not V.Find(db, "A") and V.Find(db, "B"), "save conditions brought a deleted variant back")
+table.insert(db.profileVariants.entries, 1, gone)
+db.profileVariants.version = 99
+db.player.width = 333
+Control("variant.conditions.save"):Click() Settle()
+assert(db.profileVariants.version == 99 and Saved("A") == 306, "save conditions changed unreadable variants")
+db.profileVariants.version = 1
+-- The display section replaces the list, too: a setting still waiting for its refresh stays. Drawing saves nothing.
+local function Waiting()
+    assert(V.Replace(db, { version = 1, entries = { { name = "A", conditions = {},
+        patch = { { path = { "general", "anchorToCooldown" }, value = false } } } } }))
+    M.ProfileVariantPage.Refresh(M.cache.profiles.context) Settle()
+    Control("display.variant")._msuf2OnValueChanged("A") Settle()
+    assert(mw.core.SetCooldownAnchorEnabled(true, false))
+    assert(M.ProfileVariantPage.ReadSchema() and Saved("A") == false, "drawing the page saved a value")
+end
+Waiting()
+Control("display.save"):Click() Settle()
+assert(db.general.anchorToCooldown == true and Saved("A") == true, "the display condition dropped a waiting setting")
+Waiting()
+assert(mw.core.ProfileWorkbench.BeginDisplayLayout("Panel") and V.CancelRecording()) Settle()
+assert(db.general.anchorToCooldown == true and Saved("A") == true, "a new display variant dropped a waiting setting")
+Waiting()
+Control("variant.values.edit"):Click() Settle()
+assert(V.RecordingName() == "A" and db.general.anchorToCooldown == true, "recording began with an old value")
+assert(V.SaveRecording()) Settle()
+assert(db.general.anchorToCooldown == true and Saved("A") == true, "recording dropped a waiting setting")
+assert(V.Replace(db, valid)) Settle()
 print("PASS profile variant page reuse and editor lifecycle " .. flavor .. " " .. (arg[5] or "enUS") .. " specs=" .. #M.GetProfileSpecializations())

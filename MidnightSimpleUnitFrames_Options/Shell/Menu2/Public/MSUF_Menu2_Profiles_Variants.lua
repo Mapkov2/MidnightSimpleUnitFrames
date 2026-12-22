@@ -10,16 +10,18 @@ local editorRevision=0
 -- A saved schema that fails validation (a newer import, too many variants, a
 -- tightened rule) must never look empty: the page names the error and every write
 -- refuses with it, so the next Create or Delete cannot replace the saved variants.
-local function Schema()
-    local saved=M.EnsureDB().profileVariants
+local function Schema(edit)
+    local db=M.EnsureDB()
+    if edit then Variants.BaseJournal(db) end -- a live edit of an overridden setting reaches its variant before the copy
+    local saved=db.profileVariants
     local clean,err=Variants.Validate(saved)
     if clean then return clean end
     if saved==nil then return {version=1,entries={}} end
     return nil,err or "invalid profile variants"
 end
 P.ReadSchema=Schema
-local function Entry(schema)
-    for _,entry in ipairs(schema.entries) do if entry.name==selected then return entry end end
+local function Entry(schema,name)
+    for _,entry in ipairs(schema.entries) do if entry.name==name then return entry end end
 end
 function P.Meta(section,path)
     return M.ProfileSearch.Meta(path, AP.ControlMeta("profiles",section,path,"ephemeral"))
@@ -252,6 +254,17 @@ local function VariantValues()
     for _,entry in ipairs(schema and schema.entries or {}) do out[#out+1]={value=entry.name,text=entry.name,translate=false} end
     return out
 end
+-- Saves what Conditions edits; values, display rule and other variants can be newer than the drawn page.
+local function SaveConditions(ctx,drawn)
+    local schema,err=Schema(true)
+    if not schema then return P.Result(ctx,false,err) end
+    local entry=Entry(schema,drawn.name)
+    if not entry then return P.Result(ctx,false,"unknown profile variant") end
+    local from,to=drawn.conditions,entry.conditions
+    entry.enabled,entry.hotkey=drawn.enabled,drawn.hotkey
+    to.context,to.dark,to.manual,to.inputMode,to.specs=from.context,from.dark,from.manual,from.inputMode,from.specs
+    return Put(ctx,schema)
+end
 local function Conditions(state,section,entry,schema,width,specs)
     local c=entry.conditions
     local left,right=20,30+width
@@ -305,7 +318,7 @@ local function DrawVariants(state,specs)
     local ctx=state.ctx
     P.EditorBar(ctx)
     local schema,schemaError=Schema()
-    local entry=schema and Entry(schema)
+    local entry=schema and Entry(schema,selected)
     if schema and not entry and schema.entries[1] then
         selected=schema.entries[1].name
         entry=schema.entries[1]
@@ -334,7 +347,7 @@ local function DrawVariants(state,specs)
     local input=P.Input(section,"New variant name","variant.name",30+width,-98,width)
     P.Button(state,section,"Create variant","variant.create",30+width,-168,function()
         local name=tostring(input:GetText() or ""):match("^%s*(.-)%s*$")
-        local current,err=Schema()
+        local current,err=Schema(true)
         if not current then return P.Result(ctx,false,err) end
         current.entries[#current.entries+1]={name=name,conditions={},patch={}}
         local ok,err=Variants.Replace(M.EnsureDB(),current)
@@ -346,12 +359,12 @@ local function DrawVariants(state,specs)
         { "Change conditions below, then save them. Assign hotkey slots in the game's MSUF key bindings.",
         20,-218,state.contentW-40,T.colors.muted } })
     local y=Conditions(state,section,entry,schema,width,specs)
-    P.Button(state,section,"Save conditions","variant.conditions.save",20,y,function() return Put(ctx,schema) end,width)
+    P.Button(state,section,"Save conditions","variant.conditions.save",20,y,function() return SaveConditions(ctx,entry) end,width)
     P.Button(state,section,"Delete variant","variant.delete",30+width,y,function()
         local name=selected
         P.Confirm(state,"MSUF2_CONFIRM_DELETE_VARIANT",M.Format("Delete variant \"%s\"?\n\nIts overridden settings are lost.",name),
             DELETE or M.Tr("Delete"),function()
-                local current,err=Schema()
+                local current,err=Schema(true)
                 if not current then return P.Result(ctx,false,err) end
                 P.RemoveFirst(current.entries,function(v) return v.name==name end)
                 selected=nil
@@ -391,9 +404,9 @@ local function DrawVariants(state,specs)
     P.Drop(state,section,M.Format("Overridden settings (%d)",#entry.patch),"variant.field.select",fields,
         function() return fieldID or "" end,function(value) fieldID=value end,20,y,width)
     P.Button(state,section,"Return setting to base","variant.field.remove",30+width,y-24,function()
-        local current,err=Schema()
+        local current,err=Schema(true)
         if not current then return P.Result(ctx,false,err) end
-        local owner=Entry(current)
+        local owner=Entry(current,selected)
         if owner then P.RemoveFirst(owner.patch,function(field) return Fields.ID(field.path)==fieldID end) end
         return Put(ctx,current)
     end,width)

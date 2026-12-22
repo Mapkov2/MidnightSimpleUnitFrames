@@ -164,7 +164,8 @@ end
 -- Capture edits of an overlaid setting back into its owning variant. An ordinary
 -- menu slider must never silently overwrite the remembered base value.
 local function CaptureEdits()
-    if not activeDB then return end
+    local schema = activeDB and activeDB.profileVariants
+    if type(schema) ~= "table" or schema.version ~= 1 then return end -- an unreadable list stays as it is
     for _, record in pairs(journal) do
         local value = Fields.Read(activeDB, record.path)
         if not Fields.Equal(value, record.applied) then
@@ -173,7 +174,8 @@ local function CaptureEdits()
                 for _, field in ipairs(owner.patch) do
                     if Fields.ID(field.path) == record.id then
                         local copied, valid = Fields.Copy(value)
-                        if valid then field.value, field.remove = copied, value == nil end
+                        -- The next capture compares with this value: a setting put back to where it began is an edit, too.
+                        if valid then field.value, field.remove, record.applied = copied, value == nil, copied end
                         break
                     end
                 end
@@ -386,6 +388,7 @@ end
 -- Reject incompatible values before replacing metadata or staging an import.
 -- The base snapshot avoids comparing a new patch with a temporary live overlay.
 function Variants.ValidateForProfile(db,schema)
+    if db==activeDB then CaptureEdits() end -- schema can be the saved list itself: its copy needs the live edits
     local clean,why=Variants.Validate(schema)
     if schema==nil or not clean then return clean,why end
     local base
