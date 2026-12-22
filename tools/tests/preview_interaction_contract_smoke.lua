@@ -591,6 +591,31 @@ local function ExerciseQuickControls(group)
     chooseAnchor("BOTTOMRIGHT")
     assert(gp.Val("raid", "dispelSymbolAnchor", "TOPRIGHT") == "CENTER", "stale anchor action wrote to an old selection")
 
+    -- A size field left and an anchor list picked after a profile switch write nothing into the new profile.
+    local core, env, first = mw.core, mw.env, mw.env.MSUF_ActiveProfile
+    env.MSUF_GlobalDB.profiles["Quick other"] = assert(core.ProfileFields.CopySnapshot(M.EnsureDB()))
+    local other = env.MSUF_GlobalDB.profiles["Quick other"].gf_raid
+    other.nameFontSize, other.dispelSymbolAnchor = 20, "LEFT"
+    assert(quick:IsShown() and tonumber(quick.size:GetText()) == 12, "Raid Name size did not bind again")
+    MenuWorld.FireScript(quick.size, "OnEditFocusGained")
+    assert(core.Require("MSUF_SwitchProfile", "test")("Quick other"))
+    MenuWorld.FireScript(quick.size, "OnEditFocusLost")
+    Settle()
+    assert(gp.Num("raid", "nameFontSize", 12) == 20, "a focused size field wrote into the new profile")
+    assert(tonumber(quick.size:GetText()) == 20, "the size field still shows the old profile")
+    Click(dispel)
+    M.Widgets.OpenDropdown = function(_, _, _, callback) chooseAnchor = callback end
+    Click(quick.anchor)
+    M.Widgets.OpenDropdown = open
+    assert(core.Require("MSUF_SwitchProfile", "test")(first))
+    assert(core.Require("MSUF_SwitchProfile", "test")("Quick other"))
+    Settle()
+    chooseAnchor("BOTTOMRIGHT")
+    assert(gp.Val("raid", "dispelSymbolAnchor", "TOPRIGHT") == "LEFT", "an open anchor list wrote into the new profile")
+    assert(core.Require("MSUF_SwitchProfile", "test")(first))
+    Settle()
+    group:Refresh("SETTINGS")
+
     conf = gp.Conf("raid")
     local defaults = registry.SpecDefaults
     defaults.PreviewTest = { PreviewAura = { enabled = true, placed = { type = "bar", size = 11, anchor = "LEFT" } } }

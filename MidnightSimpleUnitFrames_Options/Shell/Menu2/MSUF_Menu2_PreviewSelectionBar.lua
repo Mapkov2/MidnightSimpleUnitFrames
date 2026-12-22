@@ -812,6 +812,7 @@ local function BindQuickSize(box, edit)
     edit:SetScript("OnEditFocusGained", function(self)
         local handle = SelectedHandle(box)
         self.handle = handle
+        self.profile = MSUF.ProfileRuntime.Identity()
         if handle then self.scope, self.spec, self.spell = Call(box, "QuickIdentity", box, handle) end
     end)
     SB.BindNumberSelection(edit)
@@ -821,10 +822,12 @@ local function BindQuickSize(box, edit)
     end)
     edit:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     edit:SetScript("OnEditFocusLost", function(self)
-        local handle = self.handle
-        self.handle = nil
+        local handle, profile = self.handle, self.profile
+        self.handle, self.profile = nil, nil
         self:GetParent().shownSize = nil
-        if MatchesSelectedTarget(box, handle, self.scope, self.spec, self.spell) then
+        -- A number typed for one profile never lands in the next.
+        if MSUF.ProfileRuntime.IsCurrentIdentity(profile)
+            and MatchesSelectedTarget(box, handle, self.scope, self.spec, self.spell) then
             local row, size = Call(box, "ReadQuick", box, handle)
             WriteQuickSize(box, handle, row, size, self:GetText())
         end
@@ -838,8 +841,10 @@ local function OpenQuickAnchor(box, button)
     local row, _, anchor, values = Call(box, "ReadQuick", box, handle)
     if not (row and values) then return end
     local scope, spec, spell = Call(box, "QuickIdentity", box, handle)
+    local profile = MSUF.ProfileRuntime.Identity()
     M.Widgets.OpenDropdown(button, values, anchor, function(value)
-        if ConfigLocked() or not MatchesSelectedTarget(box, handle, scope, spec, spell) then return end
+        if ConfigLocked() or not MSUF.ProfileRuntime.IsCurrentIdentity(profile)
+            or not MatchesSelectedTarget(box, handle, scope, spec, spell) then return end
         local currentRow, _, currentAnchor = Call(box, "ReadQuick", box, handle)
         if row == currentRow and value ~= currentAnchor then
             Call(box, "WriteQuick", box, handle, row, row.anchor, value)
