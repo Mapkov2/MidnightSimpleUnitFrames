@@ -14,17 +14,10 @@ local GroupRows = { bind = function(ctx, control, row, kind)
     local spec, get = GroupRowSpec(row, kind)
     local default = row[3]
     Schema.Bind(ctx, control, spec)
-    if row[2] == "bg" then
-        local state = CP.GroupBackgroundState()
-        control._msuf2CaptureColorState = state.captureState
-        function control:_msuf2RestoreColorState(captured)
-            state.restoreState(captured)
-            self:SetRGB(self._msuf2CommandAction.get())
-            M.RequestRefresh(ctx, "group-colors-mode")
-        end
-    end
     local p, parent = row.position, control:GetParent()
-    if kind == "color" then CP.FinishColorRow(ctx, control, parent, p[1], p[2], p[3], p[4], default)
+    if kind == "color" then
+        CP.AttachColorState(ctx, control, function() return CP.GroupRowState(row) end)
+        CP.FinishColorRow(ctx, control, parent, p[1], p[2], p[3], p[4], default)
     elseif p then MoveWidget(control, parent, p[1], p[2]) end
     if kind == "slider" and M.BindSliderLiveLabel then
         M.BindSliderLiveLabel(ctx, control, get, function(value) return PercentLabel(row.label, value) end, true)

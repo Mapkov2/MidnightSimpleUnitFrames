@@ -158,9 +158,46 @@ local function AttachDefaultColorBehavior(ctx, control, defaultRGB)
     end
     RefreshDot()
 end
+-- Native swatches give the picker an undo state: a Cancel that wrote the shown color again would save an inherited one.
+-- The state tables belong to the Colors context (Model/MSUF_Menu2_Model_Colors_Context.lua), which loads after this file:
+-- they are read when a swatch is built.
+local function NativeSelectorValue(controlId, missing)
+    return assert(M.RuntimeControlCatalog.Get(controlId), missing).widget._msuf2CommandAction.get()
+end
+-- state() names the provider when the picker opens: a selector or scope decides which fields the swatch edits.
+function CP.AttachColorState(ctx, color, state)
+    color._msuf2CaptureColorState = function()
+        local provider = assert(state(), "native color state missing")
+        return { provider.restoreState, provider.captureState() }
+    end
+    color._msuf2RestoreColorState = function(self, captured)
+        captured[1](captured[2])
+        local r, g, b = self._msuf2CommandAction.get()
+        self._msuf2ColorHasOpacity = self._msuf2GetColorOpacity() ~= nil
+        self:SetRGB(r or 1, g or 1, b or 1)
+        -- The mode, switch or sample beside the swatch follows the restored fields.
+        M.RequestRefresh(ctx, "color-cancel")
+    end
+end
+local function AttachNativeColorState(ctx, color)
+    local id = color._msuf2ControlSchema.id
+    local reference, suffix = CP.NATIVE_COLOR_STATES[id], CP.NATIVE_CAST_DETAIL_STATES[id]
+    local slot = CP.NATIVE_CLASS_POWER_COLOR_STATES[id]
+    if not reference and not suffix and slot == nil then return end
+    CP.AttachColorState(ctx, color, function()
+        if reference then return M.ResolveContextColorReferences(reference)[1] end
+        if suffix then
+            return CP.CastDetailState(NativeSelectorValue(CP.NATIVE_CAST_DETAIL_SELECTOR, "native cast detail selector missing"), suffix)
+        end
+        local token = NativeSelectorValue(CP.NATIVE_CLASS_POWER_SELECTOR, "native class power selector missing")
+        assert(type(token) == "string" and token ~= "", "native class power token missing")
+        return M.ResolveContextColorReferences("class_power.current", { resourceToken = token, slot = slot })[1]
+    end)
+end
 -- Shared completion keeps default resets, swatch geometry and badges with the
 -- existing color owner, after either the legacy or schema typed binding.
 function CP.FinishColorRow(ctx, color, section, x, y, labelWidthOverride, swatchWidth, defaultRGB)
+    AttachNativeColorState(ctx, color)
     AttachDefaultColorBehavior(ctx, color, defaultRGB)
     if color._msuf2Title then
         local sx, sy = x or 0, y or 0
@@ -178,42 +215,6 @@ function CP.FinishColorRow(ctx, color, section, x, y, labelWidthOverride, swatch
     end
     return MoveWidget(color, section, x, y)
 end
--- Native cast and class power swatches give the picker an undo state. The state tables belong to the Colors context
--- (Model/MSUF_Menu2_Model_Colors_Context.lua), which loads after this file: they are read when a swatch is built.
-local function NativeSelectorValue(controlId, missing)
-    return assert(M.RuntimeControlCatalog.Get(controlId), missing).widget._msuf2CommandAction.get()
-end
-local function CaptureNativeCastDetailState(suffix)
-    local unit = NativeSelectorValue(CP.NATIVE_CAST_DETAIL_SELECTOR, "native cast detail selector missing")
-    local provider = CP.CastDetailState(unit, suffix)
-    return { provider.restoreState, provider.captureState() }
-end
-local function CaptureNativeClassPowerState(slot)
-    local token = NativeSelectorValue(CP.NATIVE_CLASS_POWER_SELECTOR, "native class power selector missing")
-    assert(type(token) == "string" and token ~= "", "native class power token missing")
-    local provider = assert(M.ResolveContextColorReferences("class_power.current",
-        { resourceToken = token, slot = slot })[1], "native class power state missing")
-    return { provider.restoreState, provider.captureState() }
-end
-function CP.AttachNativeCastColorState(color, metadata)
-    local id = metadata and metadata.controlId
-    local reference, suffix = CP.NATIVE_CAST_COLOR_STATES[id], CP.NATIVE_CAST_DETAIL_STATES[id]
-    local slot = CP.NATIVE_CLASS_POWER_COLOR_STATES[id]
-    if not reference and not suffix and slot == nil then return color end
-    local state = reference and assert(M.ResolveContextColorReferences(reference)[1], "native cast color state missing")
-    color._msuf2CaptureColorState = function()
-        if state then return { state.restoreState, state.captureState() } end
-        if suffix then return CaptureNativeCastDetailState(suffix) end
-        return CaptureNativeClassPowerState(slot)
-    end
-    color._msuf2RestoreColorState = function(self, captured)
-        captured[1](captured[2])
-        local r, g, b = self._msuf2CommandAction.get()
-        self._msuf2ColorHasOpacity = self._msuf2GetColorOpacity() ~= nil
-        self:SetRGB(r or 1, g or 1, b or 1)
-    end
-    return color
-end
 function ColorValueAt(ctx, section, label, x, y, getRGB, setRGB, labelWidthOverride, swatchWidth, metadata,
     defaultRGB, declaration)
     local color = W.Color(section, label)
@@ -224,7 +225,6 @@ function ColorValueAt(ctx, section, label, x, y, getRGB, setRGB, labelWidthOverr
     declaration.customSetReason = declaration.customSetReason or "Writes the RGB/opacity channels and dependent color-mode state together."
     declaration.get, declaration.set = getRGB, setRGB
     Schema.Bind(ctx, color, declaration)
-    CP.AttachNativeCastColorState(color, metadata)
     return CP.FinishColorRow(ctx, color, section, x, y, labelWidthOverride, swatchWidth, defaultRGB)
 end
 local function ButtonAt(parent, label, x, y, width, onClick, semanticPath)

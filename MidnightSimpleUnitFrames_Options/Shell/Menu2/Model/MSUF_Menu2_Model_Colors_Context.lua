@@ -93,14 +93,15 @@ local function ContextStoredState(getTable, keys, apply)
         end,
     }
 end
-local function ContextDBRowsState(rowKeys, keys, apply, barFields)
+local function ContextDBRowsState(rowKeys, keys, apply, barFields, generalKeys)
     return {
         sharedColor = rowKeys[1] == "general",
         captureState = function()
             local db, state = DB(), {}
             for i = 1, #rowKeys do
                 local row = db[rowKeys[i]]
-                state[i] = { rowKeys[i], type(row) == "table", CaptureKeys(row, keys) }
+                local fields = generalKeys and rowKeys[i] == "general" and generalKeys or keys
+                state[i] = { rowKeys[i], type(row) == "table", CaptureKeys(row, fields) }
                 if barFields and M.GlobalPage.IsFrameScope(rowKeys[i]) then
                     state[i].owners = M.GlobalPage.CaptureBarOwners(row, barFields)
                 end
@@ -755,11 +756,12 @@ local function RegisterBarContextFactories()
     end)
 end
 -- Colors the Colors page stores on the General row and on every unit row at once.
-local function AllRowsColorTarget(id, label, key, dr, dg, db, setRGB, apply)
-    return ContextTarget(id, label,
-        function() return GeneralRGB(key, dr, dg, db) end,
-        setRGB,
-        ContextDBRowsState(M.ControlSchema.ALL_UNIT_COLOR_ROWS, { key .. "R", key .. "G", key .. "B" }, apply))
+local function AllRowsColorTarget(id, label, key, dr, dg, db, setRGB, apply, alphaKey)
+    local rgb = { key .. "R", key .. "G", key .. "B" }
+    -- The portrait swatches mirror RGB across frames but write opacity only on General.
+    local general = alphaKey and { rgb[1], rgb[2], rgb[3], alphaKey }
+    return ContextTarget(id, label, function() return GeneralRGB(key, dr, dg, db) end, setRGB,
+        ContextDBRowsState(M.ControlSchema.ALL_UNIT_COLOR_ROWS, rgb, apply, nil, general))
 end
 local function RegisterUnitContextFactories()
     ContextFactory("unit.class.current", ContextClassColor)
@@ -785,11 +787,11 @@ local function RegisterUnitContextFactories()
     TableFactory("highlight.boss_target", "Boss target highlight", G, "bossTargetHighlightColor", 1, 0.82, 0, ApplyBossTargetHighlightColor)
     FixedContextFactory("portrait.border", function()
         return AllRowsColorTarget("portrait.border", "Portrait border", "portraitBorderColor", 1, 1, 1,
-            function(r, g, b) SetAllPortraitRGB("portraitBorderColor", r, g, b) end, ApplyColors)
+            function(r, g, b) SetAllPortraitRGB("portraitBorderColor", r, g, b) end, ApplyColors, "portraitBorderColorA")
     end)
     FixedContextFactory("portrait.background", function()
         return AllRowsColorTarget("portrait.background", "Portrait background", "portraitBgColor", 0.05, 0.05, 0.05,
-            function(r, g, b) SetAllPortraitRGB("portraitBgColor", r, g, b) end, ApplyColors)
+            function(r, g, b) SetAllPortraitRGB("portraitBgColor", r, g, b) end, ApplyColors, "portraitBgColorA")
     end)
     for _, texSlot in ipairs({
         { id = "texture_layer", prefix = "texLayer", label = "Texture layer" },
@@ -1040,10 +1042,14 @@ function CP.GroupHealthState(scope)
     scope = scope or M.editorGroupColorScope
     return ContextDBRowsState(scope and { scope } or GROUP_COLOR_DB_KEYS, GROUP_HEALTH_KEYS, ApplyColors)
 end
--- A gradient stop's (prefix healthGradientLow, Mid or High): absent fields follow the shared stop, and a Cancel keeps them absent.
-function CP.GroupGradientState(prefix, scope)
-    scope = scope or M.editorGroupColorScope
-    return ContextDBRowsState(scope and { scope } or GROUP_COLOR_DB_KEYS, { prefix .. "R", prefix .. "G", prefix .. "B" }, ApplyColors)
+-- The undo state of a group color row (CP.GroupColorRows). The groups keep their own colors and absent fields, which a Cancel
+-- must put back as they were: the swatch shows only the first group's color.
+function CP.GroupRowState(row)
+    local key, scope = row[2], M.editorGroupColorScope
+    if key == "bg" then return CP.GroupBackgroundState() end
+    if key == "health" then return CP.GroupHealthState() end
+    return ContextDBRowsState(scope and { scope } or GROUP_COLOR_DB_KEYS, { key .. "R", key .. "G", key .. "B" },
+        key == "healerManaText" and CP.ApplyHealerManaText or ApplyColors)
 end
 local function RegisterGroupContextFactories()
     FixedContextFactory("group.healer_mana_text", function()
@@ -1304,10 +1310,10 @@ function M.ResolveContextColorReferences(references, context)
 end
 M.ContextColorReferenceFactories = CONTEXT_COLOR_FACTORIES
 
--- Native Cast colors use existing exact-presence providers; unit details freeze
+-- Native colors use existing exact-presence providers; cast unit details freeze
 -- the selected family's raw keys instead of borrowing an inherited shared target.
 local function NativeColorId(path) return M.ControlMeta("opt_colors", "advanced", path).controlId end
-local NATIVE_CAST_COLOR_STATES, NATIVE_CAST_DETAIL_STATES = {}, {}
+CP.NATIVE_COLOR_STATES, CP.NATIVE_CAST_DETAIL_STATES = {}, {}
 for path, reference in pairs({
     ["api.SetInterruptibleCastColor"] = "cast.interruptible",
     ["api.SetNonInterruptibleCastColor"] = "cast.non_interruptible",
@@ -1324,15 +1330,29 @@ for path, reference in pairs({
     ["table.kickNotReadyColor"] = "cast.kick_not_ready",
     ["table.castbarLastTickColor"] = "cast.last_tick",
     ["api.SetInterruptUnavailableCastColor"] = "cast.interrupt_unavailable",
+    ["bar_gradient.health.color"] = "gradient.health",
+    ["bar_gradient.power.color"] = "gradient.power",
+    ["portrait.border_color"] = "portrait.border",
+    ["portrait.background_color"] = "portrait.background",
+    ["auras.color.aurasCooldownTextSafeColor"] = "aura.cooldown.safe",
+    ["auras.color.aurasCooldownTextWarningColor"] = "aura.cooldown.warning",
+    ["auras.color.aurasCooldownTextUrgentColor"] = "aura.cooldown.urgent",
 }) do
-    NATIVE_CAST_COLOR_STATES[NativeColorId(path)] = reference
+    CP.NATIVE_COLOR_STATES[NativeColorId(path)] = reference
+end
+for _, spec in ipairs(M.DISPEL_COLOR_SPECS) do
+    CP.NATIVE_COLOR_STATES[NativeColorId("auras.dispel." .. spec.path .. ".color")] = "aura.dispel." .. spec.key:lower()
+end
+for _, slot in ipairs(M.AdvancedColorsParts.TEXTURE_LAYER_SLOTS) do
+    CP.NATIVE_COLOR_STATES[NativeColorId(slot[1] .. ".color")] = slot[1] .. ".color"
+    CP.NATIVE_COLOR_STATES[NativeColorId(slot[1] .. ".gradient_color")] = slot[1] .. ".gradient"
 end
 for path, suffix in pairs({
     ["castbar.text_color.spell_name"] = "SpellName",
     ["castbar.text_color.time"] = "Time",
     ["castbar.text_color.target_name"] = "TargetName",
 }) do
-    NATIVE_CAST_DETAIL_STATES[NativeColorId(path)] = suffix
+    CP.NATIVE_CAST_DETAIL_STATES[NativeColorId(path)] = suffix
 end
 -- Native resource owners share the existing exact-presence context snapshot.
 local NATIVE_CLASS_POWER_COLOR_STATES = {}
@@ -1345,7 +1365,6 @@ for slot = 1, 10 do
     NATIVE_CLASS_POWER_COLOR_STATES[NativeColorId("class_power.resource_slots.slot." .. tostring(slot))] = slot
 end
 -- The page's swatches read these when they attach their undo state (Public/MSUF_Menu2_Colors.lua).
-CP.NATIVE_CAST_COLOR_STATES, CP.NATIVE_CAST_DETAIL_STATES = NATIVE_CAST_COLOR_STATES, NATIVE_CAST_DETAIL_STATES
 CP.NATIVE_CLASS_POWER_COLOR_STATES = NATIVE_CLASS_POWER_COLOR_STATES
 CP.NATIVE_CLASS_POWER_SELECTOR = NativeColorId("class_power.editor.resource_selector")
 CP.NATIVE_CAST_DETAIL_SELECTOR = NativeColorId("castbar.text_color.unit")

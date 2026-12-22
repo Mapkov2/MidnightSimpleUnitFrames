@@ -270,7 +270,7 @@ function Build.StatusText(ctx, b)
         "status-text-color-unit", "status_text.color.unit")
     StatusPicker("Indicator", -100, M._statusTextColor.indicators, StatusTextPrefix, "_colorsStatusTextIndicator",
         "status-text-color-indicator", "status_text.color.indicator")
-    SchemaRows(ctx, statusText, { { "color", "statusText", nil, { "Text color" },
+    local value = SchemaRows(ctx, statusText, { { "color", "statusText", nil, { "Text color" },
         path = "status_text.color.value", domain = "fontColors", position = { 12, -156 },
         get = function()
             local conf, prefix = StatusTextConf(), StatusTextPrefix()
@@ -285,7 +285,10 @@ function Build.StatusText(ctx, b)
             conf[prefix .. "ColorR"], conf[prefix .. "ColorG"], conf[prefix .. "ColorB"] = r, g, bcol
             ApplyStatusTextColors()
         end,
-    } })
+    } }).statusText
+    CP.AttachColorState(ctx, value, function()
+        return M.ResolveContextColorReferences("status.text.current", { unit = StatusTextUnit(), colorPrefix = StatusTextPrefix() })[1]
+    end)
     Owned(ButtonAt(statusText, "Follow font color", 12, -196, 190, function()
         local conf, prefix = StatusTextConf(), StatusTextPrefix()
         conf[prefix .. "ColorR"], conf[prefix .. "ColorG"], conf[prefix .. "ColorB"] = nil, nil, nil

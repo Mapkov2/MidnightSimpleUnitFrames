@@ -24,14 +24,11 @@ local function ClassPowerRows()
     return classPowerRows
 end
 
--- The picker's undo state of a swatch, from the states the page's swatches attach (CP.AttachNativeCastColorState): a cast
--- color's context provider, the selected castbar's text color, or the selected resource's color (slot 0 for the single swatches).
-local function SwatchState(id, path)
-    -- Restoring just the displayed RGB would pin an inherited timer color on Cancel.
-    local timer = path and path:match("^auras%.color%.aurasCooldownText(%a+)Color$")
-    if timer then return Specs.ContextState("aura.cooldown." .. timer:lower()) end
+-- The picker's undo state of a swatch, from the states the page's swatches attach (CP.FinishColorRow): a color's context
+-- provider, the selected castbar's text color, or the selected resource's color (slot 0 for the single swatches).
+local function SwatchState(id)
     local CP = M.ColorsPage
-    local reference, suffix = CP.NATIVE_CAST_COLOR_STATES[id], CP.NATIVE_CAST_DETAIL_STATES[id]
+    local reference, suffix = CP.NATIVE_COLOR_STATES[id], CP.NATIVE_CAST_DETAIL_STATES[id]
     local slot = CP.NATIVE_CLASS_POWER_COLOR_STATES[id]
     if reference then return Specs.ContextState(reference) end
     if suffix then return function() return CP.CastDetailState(M.AdvancedColorsParts.CastDetailUnit(), suffix) end end
@@ -56,7 +53,7 @@ local function Swatch(row)
         local m = meta and meta() or M.AdvancedColorsParts.RowMeta(row)
         return { kind = "color", enabled = row.enabled, reason = reason, value = row.value, dependents = row.dependents,
             beforeBind = picker,
-            state = SwatchState(m.controlId, row.path), row = { "color", m.controlId, nil, { row.label } },
+            state = SwatchState(m.controlId), row = { "color", m.controlId, nil, { row.label } },
             spec = function()
                 return { id = m.controlId, kind = "color", labelKey = not row.unlabeled and row.label or nil,
                     settingPath = m.settingKey, scope = row.scope or "colors", applyDomain = row.domain, meta = m,
@@ -317,8 +314,7 @@ Specs.Late(function()
             Specs.AddRow(id, function(env)
                 local spec, get = CP.GroupRowSpec(row, kind)
                 local decl = { kind = kind, row = row, values = kind == "dropdown" and row[4][2] or nil, enabled = GATES[key],
-                    state = key == "bg" and CP.GroupBackgroundState or key == "health" and CP.GroupHealthState
-                        or row.inheritGradient and function() return CP.GroupGradientState(key) end or nil,
+                    state = kind == "color" and function() return CP.GroupRowState(row) end or nil,
                     reason = REASONS[key], dependents = DEPENDENTS[key], invoke = M.UnitEditorRows.ScopedInvoker("editorGroupColorScope", env.unit),
                     spec = function() return spec end }
                 if key == "bg" then decl.follows = function() return Specs.Run(decl, CP.GroupBackgroundMode) end end

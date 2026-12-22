@@ -142,7 +142,77 @@ Check(EdgeListeners() == listeners, "the closed picker left its combat listener 
 Check(player._msufPredictionFlushData == liveFlush and player._msufUpdatePredictionHealthValue == liveHealth,
     "the closed picker left the live frame on the test update path")
 
--- 4. Combat: a start refuses; the edge ends a running dummy while the frames still accept the refresh.
+-- 4. Cancel puts back what was saved, not the color the swatch showed: one swatch stands for several groups or frames, and an
+-- unset color follows another one.
+local db = M.EnsureDB()
+local general = db.general
+for _, id in ipairs({ "colors_group_frames", "colors_auras", "colors_status_text", "colors_texture_layer",
+    "colors_bar_gradients", "colors_portrait" }) do
+    M.ColorsEnsureCategoryBuilt(id)
+    mw:RunTimers()
+end
+local function Cancel(path, change, opacity)
+    M.Refresh()
+    mw:RunTimers()
+    local control = Control(path)
+    M.Widgets.OpenColorContextPicker(path, { control })
+    if opacity ~= nil then panel:ApplyOpacity(opacity) else panel:Apply(.31, .43, .57) end
+    Check(change(), path .. ": the pick changed nothing")
+    panel.cancel:Click("LeftButton")
+    mw:RunTimers()
+    return control
+end
+local function Saved(where, key, r)
+    return where[key .. "R"] == r and where[key .. "G"] == (r and .2) and where[key .. "B"] == (r and .3)
+end
+local function Save(where, key, r) where[key .. "R"], where[key .. "G"], where[key .. "B"] = r, r and .2, r and .3 end
+for _, key in ipairs({ "healthGradientLow", "target" }) do
+    Save(db.gf_party, key) Save(db.gf_raid, key, .29)
+    Cancel("group_frame.color." .. key, function() return db.gf_party[key .. "R"] == .31 and db.gf_raid[key .. "R"] == .31 end)
+    Check(Saved(db.gf_party, key) and Saved(db.gf_raid, key, .29), "Cancel gave the Raid frames the color shown for Party: " .. key)
+end
+for path, key in pairs({ ["texture_layer.color"] = "texLayerColor", ["texture_layer2.gradient_color"] = "texLayer2Gradient2" }) do
+    Save(general, key, .8) Save(db.player, key, .24) Save(db.target, key)
+    Cancel(path, function() return db.player[key .. "R"] == .31 end)
+    Check(Saved(general, key, .8) and Saved(db.player, key, .24) and Saved(db.target, key),
+        "Cancel gave every frame the shared texture layer color: " .. path)
+end
+-- Both portrait swatches mirror RGB across units but edit opacity only on General.
+for _, portrait in ipairs({ { "portrait.border_color", "portraitBorderColor" }, { "portrait.background_color", "portraitBgColor" } }) do
+    local path, key = unpack(portrait)
+    local alphaKey = key .. "A"
+    Save(general, key, .8)
+    Save(db.player, key, .24)
+    Save(db.target, key, .62)
+    for _, opacity in ipairs({ .84, 0 }) do
+        general[alphaKey] = opacity
+        Cancel(path, function() return general[alphaKey] == .37 end, .37)
+        Check(general[alphaKey] == opacity, path .. ": Cancel left opacity at " .. tostring(general[alphaKey]))
+        Check(Saved(general, key, .8) and Saved(db.player, key, .24) and Saved(db.target, key, .62), path .. ": opacity edit replaced unit colors")
+    end
+    general[alphaKey] = nil
+    Cancel(path, function() return db.player[key .. "R"] == .31 end)
+    Check(rawget(general, alphaKey) == nil and Saved(general, key, .8) and Saved(db.player, key, .24) and Saved(db.target, key, .62),
+        path .. ": Cancel seeded absent opacity or lost a unit color")
+end
+M._colorsStatusTextUnit, M._colorsStatusTextIndicator = "player", "levelIndicator"
+Save(db.player, "levelIndicatorColor")
+Cancel("status_text.color.value", function() return db.player.levelIndicatorColorR == .31 end)
+Check(Saved(db.player, "levelIndicatorColor"), "Cancel stopped the level text following the font color")
+general.hpPowerTextSelectedKey = "target"
+Cancel("bar_gradient.health.color", function() return db.target.healthBarGradientColorR == .31 end)
+Check(Saved(db.target, "healthBarGradientColor") and not (db.target.barStyle and db.target.barStyle.healthBarGradientColorR),
+    "Cancel gave the Target its own bar gradient color")
+general.hpPowerTextSelectedKey = nil
+general.dispelTypeColorOverrides = nil
+Cancel("auras.dispel.magic.color", function() return M._HasDispelTypeColorOverride("Magic") end)
+Check(not M._HasDispelTypeColorOverride("Magic") and not Control("auras.dispel.magic.enabled"):GetChecked(),
+    "Cancel turned the custom Magic color on")
+general.aurasCooldownTextSafeColor = nil
+Cancel("auras.color.aurasCooldownTextSafeColor", function() return general.aurasCooldownTextSafeColor[1] == .31 end)
+Check(general.aurasCooldownTextSafeColor == nil, "Cancel stopped the Safe timer following the font color")
+
+-- 5. Combat: a start refuses; the edge ends a running dummy while the frames still accept the refresh.
 core.Util.InCombat("PLAYER_REGEN_DISABLED")
 widgets:SetCombat(true)
 Pick("api.SetAbsorbOverlayColor")
@@ -164,7 +234,7 @@ Check(player._msufPredictionFlushData == liveFlush and player._msufUpdatePredict
 Check(not panel:IsShown(), "the combat edge left the picker open")
 core.Util.InCombat("PLAYER_REGEN_ENABLED")
 
--- 5. A picker no menu window owns: the picker's own listener ends the dummy at the edge, then unregisters.
+-- 6. A picker no menu window owns: the picker's own listener ends the dummy at the edge, then unregisters.
 M.frame:Hide()
 mw:RunTimers()
 listeners = EdgeListeners()
