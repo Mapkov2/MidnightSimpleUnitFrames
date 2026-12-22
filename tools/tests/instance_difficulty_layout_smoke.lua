@@ -204,6 +204,7 @@ if supportsMythic then
         { "Raid Finder", 16, "raid", 17, "raid", 20 },
         { "a Heroic raid", 16, "raid", 15, "raid", 20 },
         { "a Mythic raid", 14, "raid", 16, "mythicraid", 0 },
+        { "a Mythic Flex raid", 16, "raid", 233, "mythicraid", 0 },
         { "the open world with the raid set to Mythic", 16, "none", 0, "mythicraid", 0 },
         { "the open world with the raid set to Normal", 14, "none", 0, "raid", 20 },
         { "the open world without a raid difficulty", nil, "none", 0, "raid", 20 },

@@ -828,8 +828,13 @@ function GF.IsMythicRaidContext()
     --- The raid difficulty setting stays on Mythic in battlegrounds, Raid Finder and
     --- Heroic raids. It decides only outside, to prepare the layout before the raid.
     local _, instanceType, difficultyID = GetInstanceInfo()
-    if instanceType == "none" then return GetRaidDifficultyID() == 16 end
-    return instanceType == "raid" and difficultyID == 16
+    if instanceType == "none" then
+        difficultyID = GetRaidDifficultyID()
+    elseif instanceType ~= "raid" then
+        return false
+    end
+    --- Mythic, and Mythic Flex (DifficultyUtil.ID.RaidMythicFlexible).
+    return difficultyID == 16 or difficultyID == 233
 end
 
 function GF.GetLiveRaidKind()
