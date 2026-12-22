@@ -436,11 +436,13 @@ end
 
 -- Diff only known settings roots. Metadata, migrations and session caches never
 -- become variant fields. Numeric table keys retain their type in saved patches.
+-- The copy of Blizzard's layout is keyed by its setting numbers from zero up,
+-- which no path can name: it is no field, and an import review lists it whole.
 function Fields.Diff(before, after, limit)
     limit = math.min(8192, limit or 512)
     local patch, path, failed, skipped = {}, {}, false, 0
     local function Visit(a,b,depth)
-        if failed or Fields.Equal(a,b) then return end
+        if failed or path[depth] == "blizzardEditModeSnapshot" or Fields.Equal(a,b) then return end
         if depth > 12 or #patch >= limit then failed=true
             return end
         if type(a) == "table" and type(b) == "table" then

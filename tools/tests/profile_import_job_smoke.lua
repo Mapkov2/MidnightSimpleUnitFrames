@@ -161,6 +161,61 @@ do
         assert(not commitImportedStaged, "Workbench changed the existing native restore mode")
     end
 
+    -- Blizzard numbers the settings of its layout from zero. A layout that differs there, or that only one side has, is one
+    -- change to review like any other and blocks neither the review nor the other comparisons of the profile.
+    local variants = receiver.core.ProfileVariants
+    local function Own(value) receiver.env.MSUF_DB.general.blizzardEditModeSnapshot = value end
+    local function Stored() return receiver.env.MSUF_DB.general.blizzardEditModeSnapshot end
+    local function Review(case)
+        local opened, why = workbench.ReviewImport(text)
+        assert(opened, "the review of a string with a Blizzard layout was refused " .. case .. ": " .. tostring(why))
+        local found
+        for _, row in ipairs(opened.changes) do
+            if row.path[2] == "blizzardEditModeSnapshot" then
+                assert(not found, "the review lists the Blizzard layout more than once " .. case)
+                found = row
+            end
+        end
+        assert(found and found.selected, "the review does not list the different Blizzard layout " .. case)
+        return opened, found
+    end
+    local own = C.Copy(layout)
+    own.bags.settings[0] = 1 - layout.bags.settings[0]
+    for case, value in pairs({ ["for another setting 0"] = own, ["for a profile without a layout"] = false }) do
+        Own(value and C.Copy(value) or nil)
+        previousCalls = applied
+        local opened, row = Review(case)
+        workbench.Preserve(opened, "positions", true)
+        assert(not row.selected, "Keep positions still takes the Blizzard layout " .. case)
+        assert(workbench.CommitReview(opened))
+        assert(receiver.core.ProfileFields.Equal(Stored(), value or nil) and applied == previousCalls,
+            "a review without the Blizzard layout changed it " .. case)
+        assert(workbench.CommitReview((Review(case))))
+        assert(receiver.core.ProfileFields.Equal(Stored(), layout), "the reviewed Blizzard layout was not stored " .. case)
+        assert(applied == previousCalls + (receiver.core.Client.SupportsBlizzardEditMode and 1 or 0),
+            "the reviewed Blizzard layout was not applied once " .. case)
+    end
+    receiver.env.MSUF_DB.player.width = 317
+    local listed, reason = workbench.Changes()
+    assert(listed, "a stored Blizzard layout hides the changed settings: " .. tostring(reason))
+    local width
+    for _, change in ipairs(listed) do
+        if change.path[1] == "player" and change.path[2] == "width" then width = change.effective end
+    end
+    assert(width == 317, "the changed settings lack a changed frame width")
+    -- The first own Blizzard layout can be made while a variant is edited. It belongs to the profile, not to the variant.
+    Own(nil)
+    assert(variants.Replace(receiver.env.MSUF_DB, { version = 1, entries = { { name = "Layout", conditions = {}, patch = {} } } }))
+    assert(variants.BeginRecording("Layout"))
+    Own(C.Copy(layout))
+    receiver.env.MSUF_DB.player.height = 44
+    local recorded, refused = variants.SaveRecording()
+    assert(recorded, "a Blizzard layout made during the recording blocks the variant: " .. tostring(refused))
+    local patch = variants.Find(receiver.env.MSUF_DB, "Layout").patch
+    assert(#patch == 1 and patch[1].path[2] == "height" and patch[1].value == 44, "the variant did not record only the frame height")
+    receiver.env.MSUF_DB.profileVariants = nil
+    Own(C.Copy(layout))
+
     receiver.env.MSUF_DB.general.blizzardEditModeSnapshot.bags.x = 999
     previousCalls = applied
     local restores = 0
