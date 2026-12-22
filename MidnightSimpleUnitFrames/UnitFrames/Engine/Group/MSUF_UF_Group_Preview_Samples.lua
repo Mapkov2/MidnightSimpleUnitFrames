@@ -238,6 +238,11 @@ local function HidePreviewStatus(frame, keepCombatIcon)
   SetShown(frame.statusAFKTimerText, false)
 end
 
+local function StatusOn(status, key)
+  local cfg = status and status[key]
+  return cfg ~= nil and cfg.enabled == true
+end
+
 local function ApplyPreviewStatus(frame, kind, index, role, scene, sample)
   local regions = sample and sample.statusRegions
   if regions then
@@ -274,30 +279,31 @@ local function ApplyPreviewStatus(frame, kind, index, role, scene, sample)
     return
   end
   ApplyRoleIcon(frame, kind, role)
-  if index == 1 then ApplyLeaderIcon(frame, kind, false) else SetShown(frame.leaderIcon, false) end
-  if index == 2 then ApplyLeaderIcon(frame, kind, true) else SetShown(frame.assistIcon, false) end
-  if frame.raidIcon and index == 1 then
+  -- A switched-off icon keeps its texture on the pooled frame, so the setting decides, not the texture.
+  local status = frame.MSUFSpec and frame.MSUFSpec.status
+  if index == 1 and StatusOn(status, "leader") then ApplyLeaderIcon(frame, kind, false) else SetShown(frame.leaderIcon, false) end
+  if index == 2 and StatusOn(status, "assist") then ApplyLeaderIcon(frame, kind, true) else SetShown(frame.assistIcon, false) end
+  if frame.raidIcon and index == 1 and StatusOn(status, "raidMarker") then
     frame.raidIcon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
     frame.raidIcon:SetTexCoord(0, 0.25, 0, 0.25)
     frame.raidIcon:Show()
   else
     SetShown(frame.raidIcon, false)
   end
-  local ready = frame.MSUFSpec and frame.MSUFSpec.status and frame.MSUFSpec.status.readyCheck
-  if frame.readyCheckIcon and ready and ready.enabled and (index == 1 or index == 3) then
+  if frame.readyCheckIcon and StatusOn(status, "readyCheck") and (index == 1 or index == 3) then
     frame.readyCheckIcon:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
     frame.readyCheckIcon:Show()
   else
     SetShown(frame.readyCheckIcon, false)
   end
-  if frame.resurrectIcon and index == 3 then
+  if frame.resurrectIcon and index == 3 and StatusOn(status, "incomingRes") then
     frame.resurrectIcon:SetTexture("Interface\\RaidFrame\\Raid-Icon-Rez")
     frame.resurrectIcon:Show()
   else
     SetShown(frame.resurrectIcon or frame.incomingResIndicatorIcon, false)
   end
   local pvpIcon = frame.pvpIcon or frame.pvpIndicatorIcon
-  if pvpIcon and index == 2 then
+  if pvpIcon and index == 2 and StatusOn(status, "pvp") then
     if pvpIcon.SetAtlas then
       pvpIcon:SetAtlas("UI-HUD-UnitFrame-Player-PVP-AllianceIcon")
     else
@@ -308,7 +314,7 @@ local function ApplyPreviewStatus(frame, kind, index, role, scene, sample)
   else
     SetShown(pvpIcon, false)
   end
-  if frame.phaseIcon and index == 4 then
+  if frame.phaseIcon and index == 4 and StatusOn(status, "phase") then
     frame.phaseIcon:SetTexture("Interface\\TargetingFrame\\UI-PhasingIcon")
     frame.phaseIcon:Show()
   else

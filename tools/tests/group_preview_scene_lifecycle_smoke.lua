@@ -245,6 +245,40 @@ do
         GF.RefreshPreviewAuras("party")
         CheckSamples(math.min(limit, 6))
     end
+    -- A status icon switched off leaves the dummies that already carry its texture, and comes back with the setting.
+    do
+        local icons = { { "leaderIcon", "leaderIcon", 1, true }, { "assistIcon", "assistIcon", 2, true },
+            { "raidMarker", "raidIcon", 1, true }, { "resurrectIcon", "resurrectIcon", 3, true },
+            { "pvpIcon", "pvpIcon", 2 }, { "phaseIcon", "phaseIcon", 4 } }
+        local saved, on = {}, {}
+        local function Repaint()
+            GF.InvalidateCompiledSpecs("party")
+            GF.ShowPreview("party", 5, { immediate = true })
+            h:RunDeferred()
+        end
+        local function ShownOn(field, member)
+            local region = frames[member][field]
+            return region ~= nil and region:IsShown()
+        end
+        for i, icon in ipairs(icons) do saved[i], party[icon[1]] = party[icon[1]], true end
+        Repaint()
+        for i, icon in ipairs(icons) do
+            on[i] = ShownOn(icon[2], icon[3])
+            Check(on[i] or not icon[4], "the preview misses the switched-on " .. icon[1])
+        end
+        for i, icon in ipairs(icons) do
+            party[icon[1]] = false
+            Repaint()
+            for member = 1, 5 do
+                Check(not ShownOn(icon[2], member), "the switched-off " .. icon[1] .. " stays on preview member " .. member)
+            end
+            party[icon[1]] = true
+            Repaint()
+            Check(ShownOn(icon[2], icon[3]) == on[i], "the switched-on " .. icon[1] .. " did not come back")
+        end
+        for i, icon in ipairs(icons) do party[icon[1]] = saved[i] end
+        Repaint()
+    end
     GF.HidePreview("party")
     h.env.MSUF_UnitEditModeActive = oldMode
     h.core.ExportPublic("MSUF2_GFPagePreviewActive", true)
