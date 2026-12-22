@@ -394,6 +394,11 @@ local FRAME_NAMES = {
 --- ObjectiveTrackerFrame is intentionally absent. Its dirty layout reaches
 --- combat-secret aura APIs, so it must remain entirely Blizzard-owned.
 
+local function NamedFrame(name)
+    local frame = type(name) == "string" and _G[name]
+    return type(frame) == "table" and frame or nil
+end
+
 --- Every mover, anchor and settings write resolves its frame here, so the
 --- Forever Micro Menu gate holds for any path that reaches a system id.
 local function SystemFrame(systemId)
@@ -406,9 +411,7 @@ local function SystemFrame(systemId)
             if type(frame) == "table" and frame.system == systemId then return frame end
         end
     end
-    local name = FRAME_NAMES[systemId]
-    local fallback = name and _G[name]
-    return type(fallback) == "table" and fallback or nil
+    return NamedFrame(FRAME_NAMES[systemId])
 end
 
 --- Layouts saved before a system shipped carry NO row for it (the 12.x
@@ -958,7 +961,7 @@ local function Capture(systemId, settingIds)
     return {
         blizzardLayout = LayoutKey(layout),
         point = type(anchor.point) == "string" and anchor.point or "CENTER",
-        relativeTo = type(anchor.relativeTo) == "string" and anchor.relativeTo or "UIParent",
+        relativeTo = NamedFrame(anchor.relativeTo) and anchor.relativeTo or "UIParent",
         relativePoint = type(anchor.relativePoint) == "string" and anchor.relativePoint or nil,
         x = tonumber(anchor.offsetX) or 0, y = tonumber(anchor.offsetY) or 0,
         settings = CaptureSettings(entry, settingIds, StagedRows(systemId)),
@@ -1066,8 +1069,11 @@ local function ApplyProfileSnapshot(commitImportedStaged)
     local layoutName = layout.layoutName
     for systemId, key in pairs(SNAPSHOT_KEYS) do
         local state = snapshot[key]
+        --- A Classic profile can name a frame this client lacks: Blizzard's login code
+        --- raises on such an anchor and leaves the element without a place.
         if type(state) == "table" and type(state.point) == "string"
-            and (state.forever == true) == IS_FOREVER then
+            and (state.forever == true) == IS_FOREVER
+            and (state.relativeTo == nil or NamedFrame(state.relativeTo)) then
             for i = 1, #layout.systems do
                 local entry = layout.systems[i]
                 if type(entry) == "table" and entry.system == systemId

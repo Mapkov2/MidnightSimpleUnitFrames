@@ -197,4 +197,33 @@ do
         assert(s.env.MSUF_DB.player.offsetX == x, "after a silent switch the unit remained changed")
     end
 end
+
+-- A profile of another client can name a frame this one lacks. Blizzard's login code raises on such an
+-- anchor and leaves the element without a place, so the name must never stay in the layout.
+do
+    local function Row(session) return session.server.layouts[1].systems[1].anchorInfo end
+    local s = Open(PRESETS + 1, Layout("MSUF", 12, -5))
+    s.env.MainMenuBarArtFrame = false -- only the Classic clients have it; the test world makes up unknown names
+    local function Import(relativeTo)
+        s.env.MSUF_DB.general.blizzardEditModeSnapshot = { minimap = { point = "BOTTOMLEFT", relativeTo = relativeTo,
+            relativePoint = "BOTTOM", x = 40, y = 2, forever = flavor == "Forever" or nil } }
+        s.core.PublicGlobals.MSUF_BlizzardEditMode_ApplyProfileSnapshot(true)
+        return Row(s)
+    end
+    local row = Import("MainMenuBarArtFrame")
+    assert(row.relativeTo == "UIParent", "a Classic profile tied the minimap to " .. row.relativeTo
+        .. ", a frame this client lacks: the next login leaves it without a place")
+    assert(s.Anchor() == "12/-5", "a skipped entry of a Classic profile still moved the minimap to " .. s.Anchor())
+    row = Import("UIParent")
+    assert(row.point == "BOTTOMLEFT" and s.Anchor() == "40/2", "a profile no longer places the minimap on the screen")
+
+    local broken = Layout("MSUF", 12, -5)
+    broken.systems[1].anchorInfo.relativeTo = "MainMenuBarArtFrame"
+    s = Open(PRESETS + 1, broken)
+    s.env.MainMenuBarArtFrame = false
+    s.Start()
+    assert(s.external.Nudge(KEY, -17, -9) and s.Anchor() == "-5/-14")
+    assert(Row(s).relativeTo == "UIParent", "an element lost by an earlier import was moved, and saved again on "
+        .. Row(s).relativeTo .. ": the next login loses it again")
+end
 print("editmode_blizzard_layout_undo_smoke " .. flavor .. ": pass")
