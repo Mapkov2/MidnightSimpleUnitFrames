@@ -29,6 +29,7 @@ local function NewTarget(playerClass, known)
                 return state.swing
             end
             env.InCombatLockdown = function() return sim.combat end
+            env.GetUnitSpeed = function() return 0 end
             env.CheckInteractDistance = function(unit, distance)
                 if unit == "targettarget" and distance == 4 then return nil end
                 assert(not sim.combat and unit == "target" and distance == 3, "unsafe minimum-range check")
@@ -665,6 +666,38 @@ local function ClassRanges()
     end
 end
 
+local POLL_KEY = "MSUF_UF_RangeFade_Poll"
+
+local function AddUnit(world, target, unit, updateRate)
+    local uf = world.core.UF
+    local frame = world.env.CreateFrame("Button", nil, world.env.UIParent)
+    frame.MSUFUnitKey = unit
+    frame.MSUFSpec = { alpha = target.MSUFSpec.alpha, range = { active = true, alpha = OUT_ALPHA, updateRate = updateRate } }
+    uf.frames[unit] = frame
+    assert(uf.Range.RegisterFrame(frame, frame.MSUFSpec))
+    return frame
+end
+
+-- Every speed sample reads zero: the unit walks and stops between two checks.
+local function StillUnits()
+    local world, target, state = NewTarget("MAGE", { [116] = true })
+    Acquire(world, state, true)
+    state.units.focus = { [116] = true }
+    local focus = AddUnit(world, target, "focus")
+    world:Advance(.1)
+    assert(focus:GetAlpha() == 1, "near focus must start opaque")
+    local targetReads = state.targetReads
+    for _, near in ipairs({ false, true }) do
+        state.units.focus[116] = near
+        world:Advance(2.1)
+        assert(focus:GetAlpha() == (near and 1 or OUT_ALPHA), "a focus that moved between two still samples kept its old range")
+    end
+    assert(state.targetReads == targetReads, "the idle check must leave the event-driven target alone")
+    world.core.UF.Range.UnregisterFrame(focus)
+    assert(not world.core.Scheduler.IsScheduled(POLL_KEY), "an event-driven target alone must not keep the range timer")
+    assert(#world.errors == 0, table.concat(world.errors, "\n"))
+end
+
 if forever then
     MissingPrimary()
     GroupRange()
@@ -685,5 +718,6 @@ if not forever then MinimumRange("HUNTER", 75, 2973) end
 
 Hunter()
 Warlock()
+StillUnits()
 if forever then Reveal() end
 print("Target range fade passed (" .. flavor .. ")")

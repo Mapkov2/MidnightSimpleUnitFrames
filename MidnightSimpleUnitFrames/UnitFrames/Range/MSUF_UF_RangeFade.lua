@@ -1246,12 +1246,10 @@ PollNow = function(now)
   local moving = pollSettlePending
   if fallbackDue then
     pollFallbackNextAt = nil
-    local settlePending = pollSettlePending
     moving = RangeCanChange()
-    if moving or settlePending then
-      for i = 1, pollCount do
-        EvaluateUnit(pollUnits[i])
-      end
+    -- A blind unit can cross the range and stop between two samples: standing still proves nothing.
+    for i = 1, (moving or pollSettlePending) and pollCount or pollBlindCount do
+      EvaluateUnit(pollUnits[i])
     end
     pollSettlePending = moving
   end
