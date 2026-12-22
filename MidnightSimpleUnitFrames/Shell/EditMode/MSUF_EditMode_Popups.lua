@@ -1029,6 +1029,16 @@ local function ResourceValue(value, fallback, low, high)
     return floor(max(low, min(high, value)) + 0.5)
 end
 
+-- Pixel snapping can move a custom width by more than half a UI unit.
+-- Step and display the saved number, reserving rendered width for automatic sizing.
+local function ResourceWidth(kind, conf, frame)
+    if kind == "classpower" and conf.classPowerWidthMode == "custom" then
+        local width = tonumber(conf.classPowerWidth)
+        if width and width >= 30 then return floor(width + 0.5) end
+    end
+    return floor(frame:GetWidth() + 0.5)
+end
+
 function ResourcePopup.Sync()
     if not (resourceFrame and resourceFrame:IsShown()) then return end
     local cfg, conf = ResourceConfig()
@@ -1051,7 +1061,7 @@ function ResourcePopup.Sync()
     if isOrb then
         Quick.SetBoxText(resourceFrame.orbBox, floor(max(20, min(160, tonumber(conf.detachedPowerOrbSize) or 54)) + 0.5))
     else
-        Quick.SetBoxText(resourceFrame.wBox, frame and floor(frame:GetWidth() + 0.5) or 0)
+        Quick.SetBoxText(resourceFrame.wBox, ResourceWidth(cfg.resourceKind, conf, frame))
         Quick.SetStepperEnabled(resourceFrame.wBox, cfg.resourceKind == "classpower" or IsManualDetachedWidth(), resourceFrame.wBoxLabel)
         Quick.SetBoxText(resourceFrame.hBox, cfg.resourceKind == "classpower"
             and (conf.classPowerHeight or (frame and floor(frame:GetHeight() + 0.5)) or 4)
@@ -1082,7 +1092,7 @@ local function ApplyResource(resetPlayer)
     local anchor = isPlayerPower and resourceFrame.anchorBtn._checked == true or false
     local widthKey = kind == "classpower" and "classPowerWidth" or "detachedPowerBarWidth"
     local heightKey = kind == "classpower" and "classPowerHeight" or "detachedPowerBarHeight"
-    local oldWidth = not isOrb and (frame and floor(frame:GetWidth() + 0.5) or tonumber(conf[widthKey]) or 0) or 0
+    local oldWidth = not isOrb and ResourceWidth(kind, conf, frame) or 0
     local oldHeight = not isOrb and (tonumber(conf[heightKey]) or (kind == "classpower" and 4 or 6)) or 0
     -- Clamp only edited fields so an untouched narrow auto-fit width does not flip to custom.
     local allowWidth = not isOrb and (kind == "classpower" or IsManualDetachedWidth())

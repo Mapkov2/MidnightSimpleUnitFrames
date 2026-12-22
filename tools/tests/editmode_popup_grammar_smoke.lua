@@ -438,8 +438,23 @@ if classpower then
         -- A number past the limit: the box shows the one that is saved.
         local bars = env.MSUF_DB.bars
         local width, height, mode = bars.classPowerWidth, bars.classPowerHeight, bars.classPowerWidthMode
-        resourceFrame:SetSize(800, 30)
+        -- At 900p and scale 0.63 the nearest pixel to custom width 800 is 800.508 UI units.
+        local pixel = 768 / 900 / .63
+        resourceFrame:SetSize(math.floor(800 / pixel + .5) * pixel, 30)
         bars.classPowerWidth, bars.classPowerHeight, bars.classPowerWidthMode = 800, 30, "custom"
+        EM2.ResourcePopup.Sync()
+        local box = popup.wBox
+        local ctrl, alt = env.IsControlKeyDown, env.IsAltKeyDown
+        env.IsControlKeyDown, env.IsAltKeyDown = env.IsShiftKeyDown, env.IsShiftKeyDown
+        box.HasFocus = function() return true end
+        for expected = 799, 798, -1 do
+            Click(box._msufMinus)
+            Check(bars.classPowerWidth == expected and box:GetText() == tostring(expected),
+                ("custom width minus: expected %d, saved %s, shown %s"):format(expected, bars.classPowerWidth, box:GetText()))
+        end
+        box.HasFocus = nil
+        env.IsControlKeyDown, env.IsAltKeyDown = ctrl, alt
+        bars.classPowerWidth = 800
         EM2.ResourcePopup.Sync()
         for key, box in pairs({ classPowerWidth = popup.wBox, classPowerHeight = popup.hBox }) do
             local limit = bars[key]
@@ -451,8 +466,11 @@ if classpower then
             Click(box._msufMinus)
             Check(bars[key] < limit, ("class resource: a step down from the limit still stores %s"):format(bars[key]))
         end
-        bars.classPowerWidth, bars.classPowerHeight, bars.classPowerWidthMode = width, height, mode
         resourceFrame:SetSize(120, 10)
+        bars.classPowerWidthMode = "player"
+        EM2.ResourcePopup.Sync()
+        Check(popup.wBox:GetText() == "120", "a stored custom width overrode automatic width")
+        bars.classPowerWidth, bars.classPowerHeight, bars.classPowerWidthMode = width, height, mode
         EM2.Popups.CloseAll()
 
         local power = EM2.Registry.Get("power_player")
