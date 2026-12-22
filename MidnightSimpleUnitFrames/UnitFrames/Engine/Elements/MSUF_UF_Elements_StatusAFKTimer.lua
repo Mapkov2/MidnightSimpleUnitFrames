@@ -10,7 +10,8 @@ if not UF then return end
 -- start time. Strictly out-of-combat: entering combat cancels the refresh
 -- ticker, unregisters the flags listener and hides every visible timer text,
 -- so the in-combat cost is exactly zero and no restricted-identity read can
--- happen while lockdown rules are in force. Durations whose start edge was
+-- happen while lockdown rules are in force. Without a frame that shows the
+-- timer the flags listener stays off as well. Durations whose start edge was
 -- never observed (unit was already AFK when first seen, or toggled during
 -- combat) stay unknown on purpose: the timer text simply does not show.
 local CreateFrame = CreateFrame
@@ -35,9 +36,11 @@ local attached = {}        -- frame -> true while its AFK timer text is visible
 local attachedCount = 0
 local waitingForStart = {} -- frame -> GUID when its AFK text paints before the start is known
 local suspended = {}       -- frames hidden by combat entry, re-poked on combat end
+local consumers = {}       -- frame -> true while its settings show the AFK timer
 local combatActive = false
 local ticker = nil
 local listener, ledgerEventsOn
+local flagsEventOn = false
 
 local TICK_SECONDS = 10
 local SAMPLE_TEXT = "5m"
@@ -167,6 +170,27 @@ local function UpdateLedgerEvents()
   method(listener, "PLAYER_FOCUS_CHANGED")
 end
 
+--- Without a consumer the AFK edges go unheard, so no stamp may stay behind.
+local function UpdateFlagsEvent()
+  local wanted = next(consumers) ~= nil
+  if not wanted then
+    for guid in pairs(afkSince) do afkSince[guid] = nil end
+    UpdateLedgerEvents()
+  end
+  local enabled = wanted and not combatActive
+  if not listener or enabled == flagsEventOn then return end
+  flagsEventOn = enabled
+  local method = enabled and listener.RegisterEvent or listener.UnregisterEvent
+  method(listener, "PLAYER_FLAGS_CHANGED")
+end
+
+--- A release only leaves the list: a header rebuild lets every frame go for a moment, and the known starts must survive it.
+function AFKTimer.SetConsumer(frame, shown)
+  if (consumers[frame] == true) == shown then return end
+  consumers[frame] = shown or nil
+  if shown then UpdateFlagsEvent() end
+end
+
 local function StampUnit(unit)
   local guid = PlainGUID(unit)
   if not guid then return end
@@ -233,9 +257,7 @@ local function OnCombatStart()
   combatActive = true
   UpdateLedgerEvents()
   StopTicker()
-  if listener and listener.UnregisterEvent then
-    listener:UnregisterEvent("PLAYER_FLAGS_CHANGED")
-  end
+  UpdateFlagsEvent()
   for frame in pairs(attached) do
     suspended[frame] = true
     HideTimerRegion(frame)
@@ -246,9 +268,7 @@ end
 
 local function OnCombatEnd()
   combatActive = false
-  if listener and listener.RegisterEvent then
-    listener:RegisterEvent("PLAYER_FLAGS_CHANGED")
-  end
+  UpdateFlagsEvent()
   PruneLedger()
   for frame in pairs(suspended) do
     suspended[frame] = nil
@@ -269,6 +289,10 @@ local function OnListenerEvent(_, event, unit)
   -- observable unit whose AFK/DND flags toggle. Rare by nature, so this
   -- handler is the entire out-of-combat cost of the ledger.
   if combatActive then return end
+  if next(consumers) == nil then
+    UpdateFlagsEvent()
+    return
+  end
   if event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_FOCUS_CHANGED" then
     PruneLedger()
     return
@@ -282,8 +306,5 @@ if type(CreateFrame) == "function" then
   listener:RegisterEvent("PLAYER_REGEN_DISABLED")
   listener:RegisterEvent("PLAYER_REGEN_ENABLED")
   combatActive = type(InCombatLockdown) == "function" and InCombatLockdown() == true
-  if not combatActive then
-    listener:RegisterEvent("PLAYER_FLAGS_CHANGED")
-  end
   listener:SetScript("OnEvent", OnListenerEvent)
 end

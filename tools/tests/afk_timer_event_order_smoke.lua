@@ -34,6 +34,7 @@ end, afterFile = function(world, path)
 end })
 local driver = assert(timerDriver, "missing AFK-timer event listener")
 local handleTimerEvent = driver.scripts.OnEvent
+assert(not driver.events.PLAYER_FLAGS_CHANGED, flavor .. ": the AFK ledger listens although no frame shows the timer")
 local GF = h.GF
 local unit, other = "party1", "party2"
 local conf = GF.GetConf("party")
@@ -140,4 +141,37 @@ GroupFlags(unit)
 Expect(frame, nil)
 assert(not ticker, "a secret AFK flag must not create a stamp")
 stop()
+
+-- Flags are heard only while a frame shows the timer; a release without a flag in between keeps the known start.
+local function ShowTimer(shown)
+    conf.statusAFKTimerText = shown
+    GF.InvalidateCompiledSpecs("party")
+    GF.RefreshVisuals("party", GF.DIRTY_ALL)
+    h:RunTimers()
+end
+local function GoAway()
+    for _, away in ipairs({ false, true }) do
+        afk[unit] = away
+        TimerFlags(unit)
+        GroupFlags(unit)
+    end
+    Expect(frame, "<1m")
+end
+GoAway()
+ShowTimer(false)
+Expect(frame, nil)
+now = now + 120
+ShowTimer(true)
+Expect(frame, "2m")
+ShowTimer(false)
+TimerFlags(unit)
+for _, event in ipairs({ "PLAYER_FLAGS_CHANGED", "PLAYER_TARGET_CHANGED", "GROUP_ROSTER_UPDATE" }) do
+    assert(not driver.events[event], flavor .. ": the AFK ledger still hears " .. event .. " with the timer off")
+end
+h:EnterCombat(function() end)
+h:LeaveCombat()
+assert(not driver.events.PLAYER_FLAGS_CHANGED, flavor .. ": combat end turned the unused AFK ledger on again")
+ShowTimer(true)
+Expect(frame, nil)
+GoAway()
 print("AFK timer event order passed (" .. flavor .. ")")

@@ -852,6 +852,8 @@ function Status.Apply(frame, spec)
   -- base position/size until the next flags event.
   local status = spec and spec.status
   if frame and status then
+    local timer = status.statusText and status.statusText.afkTimer
+    MSUF.UFAFKTimer.SetConsumer(frame, timer ~= nil and timer.enabled == true)
     Runtime.UpdateStatusText(frame, status, "MSUF_ELEMENT_APPLY")
   end
 end
@@ -868,6 +870,7 @@ end
 function Status.Disable(frame)
   StopRestingFlipbook(frame and frame.restingIndicatorIcon)
   HideAFKTimerText(frame)
+  MSUF.UFAFKTimer.SetConsumer(frame, false)
   for i = 1, #CONFIGURED_REGION_DEFS do
     HideConfiguredRegion(frame, CONFIGURED_REGION_DEFS[i])
   end
