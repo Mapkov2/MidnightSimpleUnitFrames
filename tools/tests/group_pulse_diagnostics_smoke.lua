@@ -4,7 +4,7 @@ local path = root .. "/MidnightSimpleUnitFrames/Features/Diagnostics/MSUF_Featur
 
 local clockCalls, clock = 0, 100
 local frames = {}
-local refreshCalls = 0
+local refreshCalls, lastMessage = 0, nil
 local env = setmetatable({
     GetTimePreciseSec = function()
         clockCalls = clockCalls + 1
@@ -18,7 +18,7 @@ local env = setmetatable({
         gf_raid = { overAbsorbOverlay = false, fullHealthAbsorbStripe = true },
         gf_mythicraid = { overAbsorbOverlay = true },
     },
-    print = function() end,
+    print = function(message) lastMessage = message end,
 }, { __index = _G })
 
 local ns = {
@@ -67,5 +67,37 @@ assert(flushCalls1 == 100 and clockCalls == 0,
     "wrapped prediction flush still called GetTimePreciseSec after off (" .. clockCalls .. " calls)")
 f2._msufPredictionFlushData(f2)
 assert(replacedCalls == 1 and flushCalls2 == 0, "replacement flush did not run cleanly")
+
+-- Overlapping leanscope and leanabsorb must not overwrite saved absorb settings.
+local function CheckOverlap(first, second)
+    env.MSUF_DB.gf_party = { overAbsorbOverlay = true, fullHealthAbsorbStripe = true, aggroEnabled = false }
+    env.MSUF_DB.gf_raid = { overAbsorbOverlay = false, fullHealthAbsorbStripe = true }
+    env.MSUF_DB.gf_mythicraid = { overAbsorbOverlay = true }
+    env.MSUF_DB._msufGPLeanScopeBackup = nil
+    env.MSUF_DB._msufGPLeanAbsorbBackup = nil
+
+    slash(first .. " on")
+    local activeMessage = assert(lastMessage)
+    slash(first .. " on")
+    local before = refreshCalls
+    lastMessage = nil
+    slash(second .. " on")
+    assert(lastMessage == activeMessage, "overlap must report the active mode, got " .. tostring(lastMessage))
+    assert(refreshCalls == before, "rejected mode refreshed group frames")
+    local otherBackup = second == "leanscope" and "_msufGPLeanScopeBackup" or "_msufGPLeanAbsorbBackup"
+    assert(env.MSUF_DB[otherBackup] == nil, "rejected mode saved a second backup")
+    slash(first .. " off")
+    slash(second .. " off")
+
+    assert(env.MSUF_DB.gf_party.overAbsorbOverlay == true and env.MSUF_DB.gf_party.fullHealthAbsorbStripe == true,
+        first .. "->" .. second .. " corrupted party absorb settings")
+    assert(env.MSUF_DB.gf_party.aggroEnabled == false, first .. "->" .. second .. " corrupted party false setting")
+    assert(env.MSUF_DB.gf_raid.overAbsorbOverlay == false and env.MSUF_DB.gf_raid.fullHealthAbsorbStripe == true,
+        first .. "->" .. second .. " corrupted raid absorb settings")
+    assert(env.MSUF_DB.gf_mythicraid.overAbsorbOverlay == true and env.MSUF_DB.gf_mythicraid.fullHealthAbsorbStripe == nil,
+        first .. "->" .. second .. " corrupted mythicraid nil/true settings")
+end
+CheckOverlap("leanscope", "leanabsorb")
+CheckOverlap("leanabsorb", "leanscope")
 
 print("PASS group_pulse_diagnostics_smoke")

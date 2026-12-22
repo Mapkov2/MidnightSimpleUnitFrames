@@ -297,12 +297,15 @@ local LEAN_SCOPE_KEYS = {
 -- profiler read isolates the absorb overlay's exact cost.
 local LEAN_ABSORB_KEYS = { "overAbsorbOverlay", "fullHealthAbsorbStripe" }
 local LEAN_SCOPE_PROFILES = { "gf_party", "gf_raid", "gf_mythicraid" }
+local LEAN_SCOPE_LABEL = "lean scope (threat/range/status/absorb)"
+local LEAN_ABSORB_LABEL = "lean absorb (plain bar, no glow)"
+local LEAN_ACTIVE = "|cff7fd5ffMSUF|r group pulse: %s ON -- measure, then the matching off restores"
 
 local function RefreshGroupFrames()
   Require("MSUF_GF_RefreshAll", "Features/Diagnostics/MSUF_Feature_GroupPulse.lua")()
 end
 
-local function ApplyLeanScope(state, keys, backupField, label)
+local function ApplyLeanScope(state, keys, backupField, otherBackupField, label, otherLabel)
   if InCombatLockdown and InCombatLockdown() then
     print("|cff7fd5ffMSUF|r group pulse: leave combat first")
     return
@@ -313,6 +316,10 @@ local function ApplyLeanScope(state, keys, backupField, label)
     return
   end
   if state == "on" then
+    if otherBackupField and type(db[otherBackupField]) == "table" then
+      print(LEAN_ACTIVE:format(otherLabel))
+      return
+    end
     local backup = db[backupField]
     if type(backup) ~= "table" then
       backup = {}
@@ -335,7 +342,7 @@ local function ApplyLeanScope(state, keys, backupField, label)
       end
     end
     RefreshGroupFrames()
-    print(("|cff7fd5ffMSUF|r group pulse: %s ON -- measure, then the matching off restores"):format(label))
+    print(LEAN_ACTIVE:format(label))
   else
     local backup = db[backupField]
     if type(backup) ~= "table" then
@@ -357,11 +364,13 @@ local function ApplyLeanScope(state, keys, backupField, label)
 end
 
 local function LeanScope(state)
-  ApplyLeanScope(state, LEAN_SCOPE_KEYS, "_msufGPLeanScopeBackup", "lean scope (threat/range/status/absorb)")
+  ApplyLeanScope(state, LEAN_SCOPE_KEYS, "_msufGPLeanScopeBackup", "_msufGPLeanAbsorbBackup",
+    LEAN_SCOPE_LABEL, LEAN_ABSORB_LABEL)
 end
 
 local function LeanAbsorb(state)
-  ApplyLeanScope(state, LEAN_ABSORB_KEYS, "_msufGPLeanAbsorbBackup", "lean absorb (plain bar, no glow)")
+  ApplyLeanScope(state, LEAN_ABSORB_KEYS, "_msufGPLeanAbsorbBackup", "_msufGPLeanScopeBackup",
+    LEAN_ABSORB_LABEL, LEAN_SCOPE_LABEL)
 end
 
 SLASH_MSUFGROUPPULSE1 = "/msufgp"
