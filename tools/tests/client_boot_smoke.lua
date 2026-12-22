@@ -132,5 +132,27 @@ for key, value in pairs(world.core.L) do
     end
 end
 
+-- A function a core file took before the menu was loaded is a forwarder for the
+-- rest of the session. Most of these names never reach _G.
+do
+    local core, finalize = world.core, world.optionsPaths[#world.optionsPaths]
+    Check(finalize:find("MSUF_OptionsLOD_Finalize%.lua$") ~= nil, flavor .. ": Finalize is not the last Options file")
+    world.env.C_AddOns.IsAddOnLoaded = function() return true, true end
+    for name, forwarder in pairs(core.OptionsLODGlobalStubs) do
+        local real, first, second = core.PublicGlobals[name], nil, nil
+        core.ExportPublic(name, function(a, b) first, second = a, b return name end)
+        Check(forwarder("page", 2) == name and first == "page" and second == 2,
+            flavor .. ": " .. name .. " held from before the menu load does not reach the menu")
+        for label, unfinished in pairs({ forwarder = forwarder, missing = false }) do
+            core.ExportPublic(name, unfinished or nil)
+            Check(world:LoadFile(finalize, "MidnightSimpleUnitFrames_Options", world.options) and core.OptionsLODReady == nil,
+                flavor .. ": the menu counts as ready with a " .. label .. " " .. name)
+        end
+        core.ExportPublic(name, real)
+        Check(world:LoadFile(finalize, "MidnightSimpleUnitFrames_Options", world.options) and core.OptionsLODReady == true,
+            flavor .. ": the menu is not ready with every entry point in place")
+    end
+end
+
 print(string.format("client_boot_smoke: ok (%s, %d core + %d Options Lua files, 0 chunk failures, %d reviewed unknown globals)",
     flavor, #world.corePaths, #world.optionsPaths, #world:UnknownGlobals()))

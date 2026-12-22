@@ -39,7 +39,10 @@ end
 local globalStubs = main.OptionsLODGlobalStubs
 if type(globalStubs) == "table" then
     for name, stub in pairs(globalStubs) do
-        if rawget(_G, name) == stub then return Fail(name .. " still stubbed") end
+        local published = main.PublicGlobals[name]
+        if not published or published == stub or rawget(_G, name) == stub then
+            return Fail(name .. " still stubbed")
+        end
     end
 end
 

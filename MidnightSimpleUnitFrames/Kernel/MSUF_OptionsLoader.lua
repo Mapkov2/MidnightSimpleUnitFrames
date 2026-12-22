@@ -109,7 +109,7 @@ local function MakeGlobalForwarder(name)
     stub = function(...)
         if name == "MSUF_HideStandaloneOptionsWindow" and not IsReady() then return false end
         if not EnsureOptionsLoaded(name) then return false end
-        local implementation = rawget(_G, name)
+        local implementation = MSUF.PublicGlobals[name]
         if type(implementation) ~= "function" or implementation == stub then
             PrintLoadFailure(name .. " unavailable")
             return false
