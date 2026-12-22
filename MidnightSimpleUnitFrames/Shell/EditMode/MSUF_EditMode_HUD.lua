@@ -935,10 +935,15 @@ local function UpdateSelectionPreview(key)
 end
 
 function HUD.RefreshControls(force)
-    if not hudFrame or (not force and not hudFrame:IsShown()) then return end
+    if not hudFrame then return end
+    local visible = force or hudFrame:IsShown()
+    -- The movers stay on screen while the menu hides the toolbar.
+    if not visible and not DockUI.menuPaused then return end
     local key, component, slot = CurrentFocusSelection()
-    UpdateSelectionPreview(key)
-    RefreshPreviewCluster()
+    if visible then
+        UpdateSelectionPreview(key)
+        RefreshPreviewCluster()
+    end
     if EM2.Movers and EM2.Movers.MarkSelection then
         local moverKey = key
         if component == "auras" and slot and EM2.Movers.GetAuraGroupAdapter then
@@ -949,6 +954,7 @@ function HUD.RefreshControls(force)
         end
         EM2.Movers.MarkSelection(moverKey)
     end
+    if not visible then return end
     --- The toolbar names the selection only; its numbers are the open popup's fields.
     local text = SelectionValues(key, component, slot)
     if selectionLastText ~= text then

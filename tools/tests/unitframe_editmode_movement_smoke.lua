@@ -1568,6 +1568,22 @@ do
     env.GetMouseFoci = function() return { env.WorldFrame } end
     world.widgets:FireEvent("GLOBAL_MOUSE_DOWN", "LeftButton")
     Check(EM2.Movers.GroupCount() == 0, "group: a click on empty space kept the group")
+    -- With the options menu open the toolbar is hidden, the movers are not.
+    shift = false
+    Press("player")
+    EM2.HUD.SetMenuVisible(true)
+    Press("target")
+    Check(Selected("target") and not Selected("player"), "group: a click beside the menu kept the old selection mark")
+    shift = true
+    Press("player")
+    Check(EM2.Movers.GroupCount() == 2 and EM2.Movers.GroupOf("target"), "group: Shift-click beside the menu used an old lead")
+    shift = false
+    Press("target")
+    Press(riderKey)
+    Check(EM2.Movers.GroupCount() == 0 and Selected(riderKey), "group: a click beside the menu kept the group")
+    EM2.HUD.SetMenuVisible(false)
+    Press("player")
+    shift = true
     -- Escape drops the group first and leaves Edit Mode only on the next press.
     Press("target")
     Check(EM2.Movers.GroupCount() == 2, "group: Shift-click after empty-space drop did not rebuild the group")
