@@ -1083,6 +1083,16 @@ local function RefreshPetHeaderHoTs(header)
     end
 end
 
+local function RefreshTargetIdentities()
+    for listIndex = 1, 2 do
+        local list = listIndex == 1 and attachedButtons or targetButtons
+        for i = 1, #list do
+            local button = list[i]
+            if button.unit and button:IsVisible() then PaintIdentity(button, "GROUP_ROSTER_UPDATE") end
+        end
+    end
+end
+
 function GF.RefreshAdditionalGroups(refreshIdentity)
     if SystemOff("groupframes") then return end
     local combat = InCombat()
@@ -1099,6 +1109,7 @@ function GF.RefreshAdditionalGroups(refreshIdentity)
         if refreshIdentity then
             RefreshPetHeaderHoTs(holders.Pets)
             RefreshPetHeaderHoTs(holders.PetsRest)
+            RefreshTargetIdentities()
         end
         pending = true
         return
@@ -1108,6 +1119,7 @@ function GF.RefreshAdditionalGroups(refreshIdentity)
     -- Keep protected live holders and unit watches ready for combat. Visual-only
     -- samples overlay them OOC and can disappear safely at combat entry.
     ApplyTargets(kind, conf, enabled)
+    if refreshIdentity then RefreshTargetIdentities() end
     ApplyPets(kind, conf, enabled, refreshIdentity)
     RefreshScreenPreviews()
     ApplyBosses(kind, conf, enabled)

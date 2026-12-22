@@ -2,7 +2,35 @@
 -- target is a separate protected button, created only by the out-of-combat pass.
 local root, flavor = assert(arg[1]), arg[2] or "Forever"
 local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
-local h = Harness.New(root, flavor, { xmlChildren = true })
+local targetNames, additionalButtons = {}, {}
+local h = Harness.New(root, flavor, { xmlChildren = true, beforeBoot = function(h)
+    local origName = h.env.UnitName
+    h.env.UnitName = function(u)
+        if targetNames[u] ~= nil then return targetNames[u], nil end
+        return origName(u)
+    end
+    local origCreate = h.env.CreateFrame
+    h.env.CreateFrame = function(frameType, name, parent, template, ...)
+        local frame = origCreate(frameType, name, parent, template, ...)
+        if template == "MSUF_GroupAdditionalUnitTemplate" then
+            local health = origCreate("StatusBar", nil, frame)
+            health.Background = health:CreateTexture(nil, "BACKGROUND")
+            health.Name = health:CreateFontString(nil, "OVERLAY")
+            frame.Health = health
+            local origSetAttr = frame.SetAttribute
+            frame.SetAttribute = function(self, key, value)
+                origSetAttr(self, key, value)
+                local hook = self:GetScript("OnAttributeChanged")
+                if hook then hook(self, key, value) end
+            end
+            additionalButtons[#additionalButtons + 1] = frame
+            if h.env.MSUF_GroupAdditionalUnitOnLoad then
+                h.env.MSUF_GroupAdditionalUnitOnLoad(frame)
+            end
+        end
+        return frame
+    end
+end })
 local GF, env = h.GF, h.env
 local loads = {}
 local function Counted(fn)
@@ -145,6 +173,59 @@ otherMember.MSUFTarget:Show()
 otherMember:SetAttribute("unit", "player")
 assert(not otherMember.MSUFTarget:IsShown(), "re-sorting player onto a shown bar left it visible")
 otherMember:SetAttribute("unit", "party1")
+
+-- R055-2: shifting roster occupants behind an unchanged party1target token repaints identity
+-- on GROUP_ROSTER_UPDATE in both attached and standalone layouts, out of combat and in combat.
+do
+    -- Attached mode (OOC + combat)
+    targetNames.party1target = "Anna"
+    conf.targetsEnabled, conf.targetsAttach = true, true
+    h:SetRoster({ "player", "party1", "party2" })
+    Refresh()
+    local p1Bar
+    for _, member in ipairs(Members()) do
+        if member:GetAttribute("unit") == "party1" then p1Bar = member.MSUFTarget end
+    end
+    assert(p1Bar, "fixture: missing party1 attached target bar")
+    p1Bar:Show()
+    assert(p1Bar.Name:GetText() == "Anna", "initial attached target name expected Anna, got " .. tostring(p1Bar.Name:GetText()))
+    targetNames.party1target = "Bert"
+    h:Event("GROUP_ROSTER_UPDATE")
+    h:RunTimers()
+    assert(p1Bar.Name:GetText() == "Bert", "OOC attached roster shift kept stale target name: " .. tostring(p1Bar.Name:GetText()))
+    h:EnterCombat()
+    targetNames.party1target = "Cara"
+    h:Event("GROUP_ROSTER_UPDATE")
+    h:RunTimers()
+    assert(p1Bar.Name:GetText() == "Cara", "combat attached roster shift kept stale target name: " .. tostring(p1Bar.Name:GetText()))
+    h:LeaveCombat()
+    h:RunTimers()
+
+    -- Standalone mode (OOC + combat)
+    targetNames.party1target = "Anna"
+    conf.targetsAttach = false
+    Refresh()
+    local standalone1
+    for i = 1, #additionalButtons do
+        if additionalButtons[i].unit == "party1target" then standalone1 = additionalButtons[i] break end
+    end
+    assert(standalone1, "fixture: standalone party1target button missing")
+    standalone1:Show()
+    assert(standalone1.Name:GetText() == "Anna", "initial standalone target name expected Anna, got " .. tostring(standalone1.Name:GetText()))
+    targetNames.party1target = "Bert"
+    h:Event("GROUP_ROSTER_UPDATE")
+    h:RunTimers()
+    assert(standalone1.Name:GetText() == "Bert", "OOC standalone roster shift kept stale target name: " .. tostring(standalone1.Name:GetText()))
+    h:EnterCombat()
+    targetNames.party1target = "Cara"
+    h:Event("GROUP_ROSTER_UPDATE")
+    h:RunTimers()
+    assert(standalone1.Name:GetText() == "Cara", "combat standalone roster shift kept stale target name: " .. tostring(standalone1.Name:GetText()))
+    h:LeaveCombat()
+    h:RunTimers()
+    conf.targetsAttach = true
+    targetNames.party1target = nil
+end
 
 assert(#h.violations == 0, "protected write in combat: " .. tostring(h.violations[1]))
 
