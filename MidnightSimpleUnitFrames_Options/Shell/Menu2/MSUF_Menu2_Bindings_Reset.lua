@@ -285,10 +285,13 @@ local function IsClassPowerBarsKey(key)
     end
     return CLASSPOWER_EXTRA_BARS_KEYS[key] == true or CLASSPOWER_BARS_NAMES[key] == true
 end
-local function FactoryDefaults()
+-- The shipped factory string has no Pet Target: a new profile gets that frame from the defaults fill, so its reset does too.
+local function FactoryDefaults(unit)
     local create = MSUF.MSUF_CreateFactoryDefaultProfile
     local defaults = type(create) == "function" and create() or nil
-    return type(defaults) == "table" and defaults or nil
+    if type(defaults) ~= "table" then return nil end
+    if unit and defaults[unit] == nil then defaults[unit] = MSUF.Defaults.Get(nil, unit) end
+    return defaults
 end
 -- The saved-variable name of the active profile; the namespace has no mirror of it.
 local function ActiveProfileName()
@@ -711,7 +714,7 @@ local function ResetPageImpl(pageKey)
     local info = ResolvePageResetInfo(pageKey)
     if not info then return false end
     if info.kind == "profile" then return ResetProfilePage() end
-    local defaults = FactoryDefaults()
+    local defaults = FactoryDefaults(info.unit)
     if type(defaults) ~= "table" then
         if M.ShowStatusFeedback then
             M.ShowStatusFeedback("Reset failed: defaults unavailable", "danger", 1.8)
@@ -830,7 +833,7 @@ local function FrameChanges(info)
     local entry = M.cache and M.cache[M.activeKey]
     local ui = entry and entry.editorUI
     if not (info and ui and ui.scope == info.unit and ui.parts) then return end
-    local factory, profile = FactoryDefaults(), M.EnsureDB()
+    local factory, profile = FactoryDefaults(info.unit), M.EnsureDB()
     if not factory then return end
     local reset, changes, seen = M.UnitEditorReset, {}, {}
     local prefix = info.unit .. "."

@@ -2,6 +2,7 @@
 -- The shared castbar look, the power gradient direction, the status icon style and the new icon animation go back with All
 -- frames. The question names three changed settings and says how many more there are. All frames also brings the shared font
 -- back on screen, in the Suite and in the swing timer, as the Fonts reset does; Undo, Redo and a session revert show theirs.
+-- Pet Target, which the shipped factory profile leaves out, goes back to what a new profile has.
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
@@ -16,6 +17,7 @@ assert(M.Open("home"))
 mw:RunTimers()
 local g = mw.env.MSUF_DB.general
 local factory = core.MSUF_CreateFactoryDefaultProfile().general
+local newPetTarget = M.DeepCopy(mw.env.MSUF_DB.pettarget)
 
 local OWN = {
     player = { castbarPlayerOffsetX = 77, castbarPlayerOffsetY = -240, castbarPlayerBarWidth = 420, castbarPlayerBarHeight = 30,
@@ -67,6 +69,34 @@ assert(M.ShowPageResetConfirm("uf_player"))
 local listed = asked:match("^(.-)\n\n")
 local _, lines = listed:gsub("\n", "")
 assert(lines == 3 and listed:match("\nand %d+ more$"), "the question hides further changes:\n" .. listed)
+
+local function CheckPetTarget(want, why)
+    local saved, wrong = mw.env.MSUF_DB.pettarget, {}
+    for key, value in pairs(want) do
+        if type(value) ~= "table" and saved[key] ~= value then wrong[#wrong + 1] = key end
+    end
+    table.sort(wrong)
+    assert(core.UF.Config.CompileSpec("pettarget", {}, false).enabled == want.enabled, flavor .. ": " .. why .. ": Pet Target is wrongly on or off")
+    assert(#wrong == 0, flavor .. ": " .. why .. ": Pet Target has " .. #wrong .. " wrong settings: " .. table.concat(wrong, " "))
+end
+assert(newPetTarget.enabled == false and newPetTarget.offsetX, "a new profile has no Pet Target place")
+local petTarget = mw.env.MSUF_DB.pettarget
+petTarget.enabled, petTarget.offsetX, petTarget.offsetY, petTarget.width, petTarget.showName = true, 111, 222, 333, false
+local ownPetTarget = M.DeepCopy(petTarget)
+M.SyncExternalHistoryState()
+M.SelectPage("uf_pettarget")
+mw:RunTimers()
+local accept
+M.ShowPrompt = function(_, spec) asked, accept = spec.text, spec.onAccept return true end
+assert(M.ShowPageResetConfirm("uf_pettarget"))
+local question = asked
+accept()
+mw:RunTimers()
+CheckPetTarget(newPetTarget, "Reset page")
+assert(M.Undo())
+mw:RunTimers()
+CheckPetTarget(ownPetTarget, "Undo of Reset page")
+assert(question:find("   111 > " .. newPetTarget.offsetX, 1, true), flavor .. ": the question does not name the moved Pet Target:\n" .. question)
 
 -- The Edit Mode reset stores the same fresh place for a castbar on its frame, and 0/0 for a player castbar on the
 -- Utility row, which only Retail and Forever have.
