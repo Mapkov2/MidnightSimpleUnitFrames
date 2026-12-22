@@ -536,6 +536,8 @@ function Quick.WireStepper(minus, box, plus, cb, onStep)
         end
         box:SetText(tostring(Quick.San(box:GetText(), 0) + amount))
         if cb then cb() end
+        -- The step is saved. With the cursor in the box the sync inside cb left it alone, and it would pass for typed text.
+        if box._msufShownText ~= nil then box._msufShownText = box:GetText() end
     end
     minus:SetScript("OnClick", function() commit(-1) end)
     plus:SetScript("OnClick", function() commit(1) end)
@@ -696,8 +698,10 @@ end
 
 function Quick.SetBoxText(box, value, committed)
     if not (box and box.SetText) then return end
-    if not committed and box.HasFocus and box:HasFocus() then return end
     local text = tostring(value or 0)
+    -- With the cursor in the box, half-typed text stays, and so does the selection while the value is the same.
+    if not committed and box.HasFocus and box:HasFocus()
+        and (text == box._msufShownText or Quick.IsBoxEdited(box)) then return end
     box:SetText(text)
     box._msufShownText = text
 end

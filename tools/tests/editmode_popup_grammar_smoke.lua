@@ -42,6 +42,9 @@ local Selection = EM2.HUDSelection
 local ResetTarget = Selection.ResetTarget or function() end
 local ui = env.UIParent
 ui.width, ui.height, ui.left, ui.bottom = 1366, 768, 0, 0
+-- WoW Forever ships places for a 1440 pixel high screen and moves them on first use. The party place belongs to this screen here,
+-- so an Undo below cannot bring the larger numbers of the same place back.
+if db.gf_party.screenPositionHeight then db.gf_party.screenPositionHeight = ui.height end
 -- Where a fresh profile has the unit frames on this screen, before anything moves them.
 core.UF.Config.Refresh()
 local FRESH_PLACE = {}
@@ -595,6 +598,7 @@ end
 
 -- A profile variant comes on under an open popup (the player joins a group). The popup shows the variant's values, also in
 -- the box the cursor stands in, and one step on Y changes Y alone, in the variant alone.
+-- Undo puts the saved value back into that box too.
 do
     local Variants, grouped = core.ProfileVariants, false
     local client = { IsInGroup = function() return grouped end, IsInInstance = function() return false, "none" end,
@@ -665,6 +669,15 @@ do
         Check(conf[case.x] == x and conf[case.y] == y and conf[case.size] == size, ("%s: the step in the variant changed the normal profile to "
             .. "%s, from %s/%s size %s"):format(case.key, Values(), x, y, size))
         Check(Shown() == inNormal, ("%s: the open popup shows %s after the variant went off, not %s"):format(case.key, Shown(), inNormal))
+        focused = true
+        Click(box._msufPlus)
+        assert(conf[case.y] ~= y, case.key .. ": fixture: the step did nothing")
+        EM2.Undo.DoUndo()
+        Settle()
+        Check(conf[case.y] == y and Shown() == inNormal, ("%s: the open popup shows %s after Undo with the cursor in Y, not %s"):format(
+            case.key, Shown(), inNormal))
+        Check(focused, case.key .. ": Undo took the cursor out of the Y box")
+        focused = false
         EM2.Popups.CloseAll()
         box.HasFocus, box.ClearFocus = nil, nil
     end
