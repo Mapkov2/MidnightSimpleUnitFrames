@@ -132,16 +132,23 @@ local function Restore(record, state, reason)
     return Invoke(record, name, copy, reason)
 end
 
---- History keeps a state that names its Blizzard layout under a key of its own.
---- After a layout switch the old layout's edits then count as an owner that is
---- away, never as edits of the layout that is active now.
-local function StateKey(key, state)
-    local layout = type(state) == "table" and state.editModeLayout
-    return layout and key .. "@" .. layout or key
+--- A Blizzard element has one state per layout. Session and history keep each under its own key, so the state of a
+--- layout that is not active counts as an element that has gone.
+local function StateRecord(key) return records[key:match("^[^@]+")] end
+
+local activeBlizzardLayout
+local function StateKey(record, state)
+    local layout = record and record.owner == "MSUF.Blizzard" and type(state) == "table"
+        and type(state.blizzardLayout) == "string" and state.blizzardLayout
+    return layout and record.key .. "@" .. layout or record.key, layout
 end
 
-local function StateRecord(stateKey)
-    return records[stateKey:match("^[^@]+")]
+local function CaptureInto(states, record)
+    local state = Capture(record)
+    if state == nil then return end
+    local key, layout = StateKey(record, state)
+    if layout then activeBlizzardLayout = layout end
+    if states[key] == nil then states[key] = state end
 end
 
 local function InCombat()
@@ -317,8 +324,7 @@ local function Add(record)
         end,
     })
     if sessionActive then
-        local state = Capture(record)
-        if state then sessionSnapshot[record.key] = state end
+        CaptureInto(sessionSnapshot, record)
         if record.onSessionChanged and not sessionNotificationPending then Invoke(record, "onSessionChanged", true, "join") end
     end
 end
@@ -330,13 +336,15 @@ local function Remove(record)
     end
     if EM2.Movers and EM2.Movers.Remove then EM2.Movers.Remove(record.key) end
     EM2.Registry.Unregister(record.key)
+    for key in pairs(sessionSnapshot or {}) do
+        if StateRecord(key) == record then sessionSnapshot[key] = nil end
+    end
     records[record.key] = nil
     local owned = owners[record.owner]
     if owned then
         owned[record.id] = nil
         if not next(owned) then owners[record.owner] = nil end
     end
-    if sessionSnapshot then sessionSnapshot[record.key] = nil end
 end
 
 function API.GetVersion() return API.VERSION end
@@ -508,7 +516,17 @@ function API.ResetElement(owner, id)
 end
 
 function External.GetRecord(key) return records[key] end
-function External.CaptureState(key) return Capture(records[key]) end
+function External.CaptureState(key)
+    local record = records[key]
+    local state = Capture(record)
+    if sessionActive and record and state then
+        local stateKey, layout = StateKey(record, state)
+        if layout and (layout ~= activeBlizzardLayout or not sessionSnapshot[stateKey]) then
+            External.CaptureLateState(record.owner)
+        end
+    end
+    return state
+end
 
 --- Position fields only consume readable geometry. Check before the shared
 --- geometry helpers do arithmetic, including on 12.x restricted frames.
@@ -641,7 +659,7 @@ function External.ApplyControl(key, id, value)
         Refresh()
         return true
     end
-    local before = Capture(record)
+    local before = External.CaptureState(key)
     if not before or undo.BeginChange("external", key, spec.label) ~= true then return false end
     if not Invoke(spec, "set", value) then
         undo.CancelChange()
@@ -792,32 +810,37 @@ function External.BeginSession(deferNotify)
     --- The session starts only with its entry snapshot complete, so a capture
     --- that raises leaves no half-filled snapshot for the next entry to reuse.
     local snapshot = {}
-    for key, record in pairs(records) do snapshot[key] = Capture(record) end
+    activeBlizzardLayout = nil
+    for _, record in pairs(records) do CaptureInto(snapshot, record) end
     sessionActive, sessionSnapshot, sessionNotificationPending = true, snapshot, true
     if not deferNotify then External.NotifySessionStarted() end
     return true
+end
+
+--- An owner without a readable state at entry (a read-only Blizzard preset) starts from the first one it has.
+function External.CaptureLateState(owner)
+    if not sessionActive then return end
+    for _, record in pairs(owners[owner] or {}) do CaptureInto(sessionSnapshot, record) end
+    SyncHistory()
 end
 
 function External.EndSession(outcome, discarded)
     if not sessionActive then return false end
     outcome = outcome == "discard" and "discard" or "save"
     if outcome == "discard" then
-        local failed, targets = false, {}
-        for key, state in pairs(sessionSnapshot) do targets[StateKey(key, state)] = state end
-        --- History rewinds what is live now and has already told the player about
-        --- edits it could not reach, so a layout switch alone is no failure.
-        local rewound = discarded and discarded.elements
-        for stateKey, state in pairs(rewound or {}) do targets[stateKey] = state end
-        for stateKey, state in pairs(targets) do
-            local record = StateRecord(stateKey)
-            if record then
-                local ok, reason = Restore(record, state, "discard")
-                if not ok and not (rewound and reason == "layout_changed") then failed = true end
+        local failed = false
+        local targets = discarded and discarded.elements
+        for key, state in pairs(sessionSnapshot) do
+            local record, target = StateRecord(key), targets and targets[key]
+            --- History itself warns about edits in a Blizzard layout that is no longer active.
+            local inactive = targets and not target and record and key ~= record.key
+            if record and not inactive and not Restore(record, target or state, "discard") then
+                failed = true
             end
         end
         if failed then MSUF.Chat("warn", "Some add-on settings could not be restored. Check the affected elements.") end
     end
-    sessionActive, sessionSnapshot, sessionNotificationPending = false, nil, false
+    sessionActive, sessionSnapshot, sessionNotificationPending, activeBlizzardLayout = false, nil, false, nil
     NotifySession(false, outcome)
     if discarded and MSUF.History then MSUF.History.SyncExternalHistoryState(true) end
     return true
@@ -830,17 +853,14 @@ function External.CaptureHistorySnapshot(keys)
     if sessionNotificationPending then
         -- The entry capture precedes callbacks. History mutates its cursor, so
         -- copy the captured values while keeping the discard point independent.
-        for key, state in pairs(sessionSnapshot) do snapshot.elements[StateKey(key, state)] = SafeCopy(state) end
+        for key, state in pairs(sessionSnapshot) do snapshot.elements[key] = SafeCopy(state) end
     elseif sessionActive then
-        for key, record in pairs(records) do
-            local state = Capture(record)
-            if state then snapshot.elements[StateKey(key, state)] = state end
-        end
+        for _, record in pairs(records) do CaptureInto(snapshot.elements, record) end
     else
-        for stateKey in pairs(keys) do
-            local record = StateRecord(stateKey)
+        for key in pairs(keys) do
+            local record = StateRecord(key)
             local state = record and Capture(record)
-            if state and StateKey(record.key, state) == stateKey then snapshot.elements[stateKey] = state end
+            if state and StateKey(record, state) == key then snapshot.elements[key] = state end
         end
     end
     return snapshot
@@ -877,8 +897,8 @@ end
 
 API._BeginSession = External.BeginSession
 API._NotifySessionStarted = External.NotifySessionStarted
+API._CaptureLateState = External.CaptureLateState
 API._EndSession = External.EndSession
-API._SyncHistory = SyncHistory
 API._CaptureHistorySnapshot = External.CaptureHistorySnapshot
 API._RestoreHistorySnapshot = External.RestoreHistorySnapshot
 MSUF.EditModeAPI = API

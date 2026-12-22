@@ -35,8 +35,9 @@ env.SystemFrame = function() end
 env.systemEnum = {}
 env.PresetCount = function() return 2 end
 env.SetLayoutEventsEnabled = function() end
-local syncs = 0
-env.API = { _SyncHistory = function() syncs = syncs + 1 end }
+local captures = 0
+local controller = { State = { After = function() captures = captures + 1 end } }
+env.MSUF = { Require = function() return controller end }
 local chunk = assert(loadstring(text:sub(first, activeEnd - 1) .. text:sub(sessionStart, sessionEnd - 1)
     .. "\nreturn LayoutInfo, ValidateLayoutCache, OnLayoutsUpdated, SaveLayouts, InvalidateLayoutCache, SessionChanged"))
 setfenv(chunk, env)
@@ -75,10 +76,11 @@ assert(Info() == original and reads == before, "own save lost the in-flight tabl
 active = 4
 env.EditModeManagerFrame.layoutInfo.activeLayout = 4
 Updated(nil, "EDIT_MODE_LAYOUTS_UPDATED")
-assert(Info() == original and Info().layouts[2].systems[1].anchorInfo.offsetX == 888 and syncs == 0)
+assert(Info() == original and Info().layouts[2].systems[1].anchorInfo.offsetX == 888)
+assert(captures == 0, "an own save echo asked for a new Undo baseline")
 Updated(nil, "EDIT_MODE_LAYOUTS_UPDATED")
 assert(Info() ~= original, "foreign save failed to invalidate")
-assert(syncs == 1, "a foreign layout change left the history at the old layout")
+assert(captures == 1, "a foreign layout change left Undo without its baseline")
 original = Info()
 assert(Save(api, original))
 nativeX = 9

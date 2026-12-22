@@ -3666,6 +3666,14 @@
       ]
     },
     {
+      "test": "tools/tests/editmode_blizzard_layout_undo_smoke.lua",
+      "phase": "edit",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/editmode_layout_cache_smoke.lua",
       "phase": "edit",
       "arguments": [
