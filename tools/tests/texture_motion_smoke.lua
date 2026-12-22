@@ -181,6 +181,20 @@ do
     deco._msufStaticDecoration = true
     kit.ApplyHealthClip(frame, deco, true)
     assert(not attached[deco], "motion mask leaked into static decoration")
+    -- An already-requested clip repeated during combat must not queue a full post-combat shape pass.
+    w.core.__msufRoundedPending = nil
+    locked = true
+    kit.ApplyHealthClip(frame, deco, true)
+    assert(not w.core.__msufRoundedPending, "repeated combat clip request queued a global shape pass")
+    local fresh = hp:CreateTexture()
+    kit.ApplyHealthClip(frame, fresh, true)
+    assert(w.core.__msufRoundedPending == true, "first combat clip request did not queue a shape pass")
+    w.core.__msufRoundedPending = nil
+    kit.ApplyHealthClip(frame, fresh, false)
+    assert(w.core.__msufRoundedPending == true, "combat clip removal did not queue a shape pass")
+    locked = false
+    kit.ApplyHealthClip(frame, fresh, false)
+    w.core.__msufRoundedPending = nil
     local savedBars, profiles = db.bars, {}
     db.bars = { roundedFramesEnabled = false, roundedClassResources = true }
     for key, config in pairs(db) do

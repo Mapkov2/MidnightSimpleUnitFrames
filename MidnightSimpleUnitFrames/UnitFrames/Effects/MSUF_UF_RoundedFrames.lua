@@ -1228,9 +1228,11 @@ end
 function Kit.ApplyHealthClip(f, region, enabled)
   if not (f and region) then return false end
   local requests = Kit.ClipRequests(f)
+  local known = requests[region]
   requests[region] = enabled ~= false
   if IsCombatLocked() then
-    DeferApply()
+    -- A repeated request changes nothing the post-combat shape pass would draw.
+    if known ~= requests[region] then DeferApply() end
     return false
   end
   local group = FrameIsGroup(f)
