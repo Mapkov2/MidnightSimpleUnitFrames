@@ -4507,6 +4507,13 @@
       "phase": "namespace"
     },
     {
+      "test": "tools/tests/preview_zoom_pan_smoke.lua",
+      "phase": "menu",
+      "arguments": [
+        "{root}"
+      ]
+    },
+    {
       "test": "tools/tests/preview_interaction_contract_smoke.lua",
       "phase": "menu",
       "clients": [

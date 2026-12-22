@@ -350,11 +350,6 @@ local function InstallZoomActions(ZoomPan, ctx)
         local ctrlLeft = button == "LeftButton" and IsControlKeyDown and IsControlKeyDown()
         local backgroundLeft = allowPlainLeft == true and button == "LeftButton"
         if not (backgroundLeft or ctrlLeft or button == "RightButton" or button == "MiddleButton") then return false end
-        if not box._manualZoom then
-            box._manualZoom = ZoomPan.Clamp(box._mockScale or box._mockAutoScale or 1)
-            box._msuf2ZoomLockIsDefault, box._msuf2ZoomLockDefaultDropped = nil, nil
-            ZoomPan.UpdateControls(box)
-        end
         local cx, cy = GetCursorPosition()
         local uiScale = (UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
         if uiScale <= 0 then uiScale = 1 end
@@ -375,7 +370,12 @@ local function InstallZoomActions(ZoomPan, ctx)
             if scale <= 0 then scale = 1 end
             local nextX = ZoomPanRound((self[PAN_START_X] or 0) + ((mx or 0) / scale - (self[PAN_CURSOR_X] or 0)))
             local nextY = ZoomPanRound((self[PAN_START_Y] or 0) + ((my or 0) / scale - (self[PAN_CURSOR_Y] or 0)))
-            if box._zoomPanX ~= nextX or box._zoomPanY ~= nextY then
+            if (box._zoomPanX or 0) ~= nextX or (box._zoomPanY or 0) ~= nextY then
+                if not box._manualZoom then
+                    box._manualZoom = ZoomPan.Clamp(box._mockScale or box._mockAutoScale or 1)
+                    box._msuf2ZoomLockIsDefault, box._msuf2ZoomLockDefaultDropped = nil, nil
+                    ZoomPan.UpdateControls(box)
+                end
                 box._zoomPanX, box._zoomPanY = nextX, nextY
                 ZoomPan.ApplyPan(box)
             end
