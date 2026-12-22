@@ -250,7 +250,8 @@ local function NewEnvironment(opts)
         SetEditModePreviewEnabled = function(self, v) self._editModePreview = v == true end,
         SetFlowLayoutAnchorPoint = function() end,
         SetFlowLayoutGrowthDirection = function() end,
-        SetFlowLayoutMaximumLineSize = function() end,
+        SetFlowLayoutMaximumLineSize = function(self, size) self._lineSize = size end,
+        SetFlowLayoutAxis = function(self, axis) self._flowAxis = axis end,
         SetFlowLayoutPadding = function() end,
         UpdateAllAuras = function(self) self._updated = (self._updated or 0) + 1 end,
         AddAuraGroup = function(self, key, filter, options)
@@ -261,6 +262,7 @@ local function NewEnvironment(opts)
                 key = key, filter = filter,
                 max = options.maxFrameCount or math.huge,
                 init = options.initializeFrame,
+                candidates = options.candidateFilters,
                 owned = {}, available = {}, active = {},
             }
             function group:CreateBatch()
@@ -328,6 +330,7 @@ local function NewEnvironment(opts)
         return NewRegion(kind, parent)
     end
     STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
+    AnchorUtil = { FlowDirection = { Left = -1, Right = 1, Up = 1, Down = -1 }, FlowLayoutAxis = { Horizontal = 0, Vertical = 1 } }
 
     local ns = {
         Auras3RuntimeFactories = {},
@@ -399,6 +402,10 @@ local function NewEnvironment(opts)
         BindPandemicRegion = function() end,
         GetDurationBarColor = function() return 1, 1, 1 end,
         _normalAuraLaneOrder = { "buff", "debuff", "external" },
+        AddAuraSpellIDAndAliases = function(out, spellID)
+            out[spellID] = true
+            for _, alias in ipairs(opts.aliases and opts.aliases[spellID] or {}) do out[alias] = true end
+        end,
         _RecordNativeAuraRuntimeError = function(msg) error("runtime error: " .. tostring(msg)) end,
     }
     local UF = { Layers = {} }
@@ -669,6 +676,95 @@ do
         local key = container._msufA3PriorityGroupKeys[i]
         local b = container._groups[key]:Acquire()
         assert(b._styled == true and container[i] == b, "priority slot " .. i .. " must acquire its styled LIFO button")
+    end
+end
+
+-- 4b. More priority spells than places: every spell has an owner, the first active ones show, never more than Max
+local PRIORITY_SPELLS = { 101, 102, 103, 104, 105, 106 }
+local function PriorityLane(max, perRow, vertical, overrides)
+    local cols = vertical and 1 or math.min(perRow, max)
+    local rows = vertical and max or math.ceil(max / perRow)
+    local lane = MakeLane({
+        kind = "custom1", rootKey = "CustomAuras1", customPriority = true, customPrioritySpellIDs = PRIORITY_SPELLS,
+        max = max, perRow = perRow, cols = cols, rows = rows, verticalGrowth = vertical,
+        width = cols * 24 - 2, height = rows * 24 - 2, _msufA3StructuralSignature = "str:prio",
+    })
+    for key, value in pairs(overrides or {}) do lane[key] = value end
+    return lane
+end
+
+-- The placement of Blizzard's AnchorUtil.ApplyFlowLayout, for groups of one icon in layoutIndex order.
+local function VisibleIcons(container, active)
+    local visible, first = {}, true
+    local primary, cross, used, depth = 0, 0, 0, 0
+    local function NextLine(gap) primary, cross, used, depth = 0, cross + depth + gap, 0, 0 end
+    for _, key in ipairs(container._msufA3PriorityGroupKeys) do
+        local group, shown = container._groups[key], nil
+        for spellID in pairs(group.candidates.includeSpellIDs) do if active[spellID] then shown = spellID end end
+        if shown then
+            local layout, vertical = group.layout, container._flowAxis == 1
+            local size = vertical and layout.elementHeight or layout.elementWidth
+            local deep = vertical and layout.elementWidth or layout.elementHeight
+            if not first and layout.groupSpacing > 0 then
+                if used > 0 and used + layout.groupSpacing > container._lineSize then
+                    NextLine(layout.groupLineSpacing)
+                else
+                    primary, used = primary + layout.groupSpacing, used + layout.groupSpacing
+                end
+            end
+            if used > 0 and used + size > container._lineSize then NextLine(layout.lineSpacing) end
+            local x, y = vertical and cross or primary, vertical and primary or cross
+            if x < 5000 and y < 5000 then visible[#visible + 1] = { spell = shown, x = x, y = y } end
+            primary, used = primary + size + layout.elementSpacing, used + size + layout.elementSpacing
+            depth, first = math.max(depth, deep), false
+        end
+    end
+    return visible
+end
+
+for _, case in ipairs({ { 1, 4 }, { 1, 1, true }, { 2, 4 }, { 3, 3 }, { 3, 1, true }, { 4, 2 }, { 3, 2 }, { 5, 3 }, { 6, 4 } }) do
+    local max, perRow, vertical = case[1], case[2], case[3]
+    local env = NewEnvironment()
+    local parent = env.NewRegion("Frame", nil)
+    local container = assert(env.deps.NativeApply.ApplyLane(env.NewRegion("Frame", parent), PriorityLane(max, perRow, vertical), parent))
+    local name = ("max %d, %d per %s"):format(max, perRow, vertical and "column" or "row")
+    for bits = 1, 2 ^ #PRIORITY_SPELLS - 1 do
+        local active, ordered = {}, {}
+        for i, spellID in ipairs(PRIORITY_SPELLS) do
+            if math.floor(bits / 2 ^ (i - 1)) % 2 == 1 then active[spellID], ordered[#ordered + 1] = true, spellID end
+        end
+        local visible = VisibleIcons(container, active)
+        local oneLine = vertical or max <= perRow
+        local least = oneLine and math.min(max, #ordered) or max < #PRIORITY_SPELLS and 1 or #ordered
+        local label = name .. ", active " .. table.concat(ordered, " ")
+        assert(#visible >= least and #visible <= max, label .. ": " .. #visible .. " icons in view")
+        for i, icon in ipairs(visible) do
+            local col = vertical and 0 or (i - 1) % perRow
+            local row = vertical and i - 1 or math.floor((i - 1) / perRow)
+            assert(icon.spell == ordered[i] and icon.x == col * 24 and icon.y == row * 24, label .. ": wrong place " .. i)
+        end
+    end
+end
+
+do
+    -- An aura listed under two of its IDs still shows once.
+    local env = NewEnvironment({ aliases = { [101] = { 104 }, [104] = { 101 } } })
+    local parent = env.NewRegion("Frame", nil)
+    local container = assert(env.deps.NativeApply.ApplyLane(env.NewRegion("Frame", parent), PriorityLane(3, 3), parent))
+    assert(#VisibleIcons(container, { [101] = true }) == 1 and #VisibleIcons(container, { [104] = true }) == 1, "aliased aura shown twice")
+
+    -- One-icon portrait: whichever spell fills it wears the portrait mask, only the first one writes on the holder.
+    env = NewEnvironment()
+    local holder = env.NewRegion("Frame", nil)
+    holder._msufMaskActive, holder.mask = true, {}
+    container = assert(env.deps.NativeApply.ApplyLane(env.NewRegion("Frame", holder), PriorityLane(1, 4, false, {
+        kind = "targetDotPortrait", rootKey = "TargetDotPortrait", portraitOverlay = true, spacing = 0,
+    }), holder))
+    assert(#VisibleIcons(container, { [103] = true }) == 1 and #VisibleIcons(container, { [102] = true, [103] = true }) == 1)
+    for i = 1, 3 do
+        local button = container._groups[container._msufA3PriorityGroupKeys[i]]:Acquire()
+        assert(button.Icon._mask == holder.mask, "portrait spell " .. i .. " lost the portrait mask")
+        assert(button._msufA3TextOverlay._allPoints == (i == 1 and holder or button), "portrait spell " .. i .. " writes in the wrong place")
     end
 end
 

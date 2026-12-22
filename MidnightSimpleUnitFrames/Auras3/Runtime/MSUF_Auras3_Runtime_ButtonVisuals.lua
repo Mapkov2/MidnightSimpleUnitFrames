@@ -289,6 +289,10 @@ local function FlowPixelMetrics(container, lane)
     local pixel = GridPixel(container)
     local rawPadding = lane.padding or 0
     if lane.combinedAuraBarFlow then return nil, GridValue(rawPadding, pixel) end
+    if lane.customPriority and lane.verticalGrowth then
+        local _, height, spacing = GridMetrics(lane, pixel, DEFAULT_SHARED)
+        return lane.max * (height + spacing) - spacing + (pixel or 1) * 0.125, GridValue(rawPadding, pixel)
+    end
     local rawWidth = lane.buttonWidth or lane.size or 1
     local limit = lane.verticalGrowth and rawWidth or ((lane.width or rawWidth) - 2 * rawPadding)
     if pixel and limit > 0 then
@@ -359,7 +363,8 @@ local function SyncContainerGeometry(container, lane, parentFrame, forceGeometry
     local initialAnchor = lane.initialAnchor or "TOPLEFT"
     -- maximumLineSize measures CONTENT extent; the host box (lane.width/height)
     -- already includes 2*padding, so strip it back out for the line limit.
-    if lane.combinedAuraBarFlow then
+    -- A priority column is one line of Max icons, so what follows its last place can leave the screen.
+    if lane.combinedAuraBarFlow or lane.customPriority and lane.verticalGrowth then
         local axis = AnchorUtil.FlowLayoutAxis
         container:SetFlowLayoutAxis(lane.verticalGrowth and axis.Vertical or axis.Horizontal)
     end
@@ -511,8 +516,9 @@ function PrepareStage.PrepareIcon(button, lane, index, visualOwner, fresh)
         -- Preserve the original portrait mask only on fixed slot 1 (single-icon
         -- or priority slot 1). Multi-icon flowing portrait buttons recycle by
         -- auraInstanceID, so a screen-space portrait mask would clip them when
-        -- they move to a later flow slot.
-        if UsesPortraitHolderSurface(button, lane, index) then
+        -- they move to a later flow slot. Every button of a one-icon lane shows
+        -- in that slot; its text stays on the button, which may be off the screen.
+        if UsesPortraitHolderSurface(button, lane, index) or lane.portraitOverlay == true and lane.max == 1 then
             local holder = button._msufA3ParentFrame
             if holder then
                 local overlays = holder._msufMaskOverlayIcons

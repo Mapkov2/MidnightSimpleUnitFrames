@@ -38,6 +38,19 @@ local function CaptureNativeInputs(A3, container, config, visuals)
     return copy, copiedVisuals
 end
 
+-- Blizzard caps each group alone. With more spells than places, spell number Max and every later
+-- one makes its line so deep that the next line starts off the screen: never more than Max in view.
+local OFFSCREEN_GAP = 10000
+
+-- A second group for the same aura (listed under two of its IDs) would show it twice.
+local function AddsSpellID(covered, spellIDs)
+    local adds = false
+    for spellID in pairs(spellIDs) do
+        if not covered[spellID] then covered[spellID], adds = true, true end
+    end
+    return adds
+end
+
 MSUF.Auras3RuntimeFactories.Containers = function(addonName, MSUF, A3, UF, ExportPublic, dependencies)
 local Runtime = A3.Runtime
 local Containers = Runtime.Containers
@@ -334,16 +347,19 @@ local function PriorityAuraGroupKey(lane, index)
     return ManagedAuraKey(lane) .. "_priority_" .. tostring(index)
 end
 
-local function ManagedPriorityAuraGroupLayoutOptions(lane, index, pixel)
+local function ManagedPriorityAuraGroupLayoutOptions(lane, index, pixel, overflow)
     local width, height, spacing = GridMetrics(lane, pixel, DEFAULT_SHARED)
+    local gap = overflow and index >= lane.max and OFFSCREEN_GAP or 0
+    -- A last line with spare cells has to end behind that icon as well.
+    local spare = gap > 0 and (lane.cols or lane.max) * (lane.rows or 1) > lane.max
     return {
         -- Each priority entry owns one native AuraGroup. Empty groups contribute
         -- no spacing, while non-empty groups are packed by Blizzard in ascending
-        -- layoutIndex order. elementSpacing must stay zero here: the distance
+        -- layoutIndex order. elementSpacing must stay zero in view: the distance
         -- between these one-frame groups is owned by groupSpacing.
-        elementWidth = width,
-        elementHeight = height,
-        elementSpacing = 0,
+        elementWidth = lane.verticalGrowth and width + gap or width,
+        elementHeight = lane.verticalGrowth and height or height + gap,
+        elementSpacing = spare and gap or 0,
         lineSpacing = spacing,
         groupSpacing = spacing,
         groupLineSpacing = spacing,
@@ -354,8 +370,9 @@ end
 local function ApplyPriorityFlowGeometry(container, lane)
     local pixel = GridPixel(container)
     local keys = container._msufA3PriorityGroupKeys
+    local overflow = #keys > lane.max
     for index = 1, #keys do
-        container:SetAuraGroupLayout(keys[index], ManagedPriorityAuraGroupLayoutOptions(lane, index, pixel))
+        container:SetAuraGroupLayout(keys[index], ManagedPriorityAuraGroupLayoutOptions(lane, index, pixel, overflow))
     end
     if pixel then pixelFlowOwners[container] = true end
     container._msufA3FlowPixel = pixel
@@ -372,20 +389,24 @@ local function CreateManagedPriorityNativeLane(container, lane, parentFrame)
     ConfigureNativeAuraContainer(container, lane.unit)
 
     local priority = lane.customPrioritySpellIDs or {}
-    local groupCount = math_min(lane.max or 0, #priority)
-    for i = 1, groupCount do
-        local groupKey = PriorityAuraGroupKey(lane, i)
-        container._msufA3PriorityGroupKeys[i] = groupKey
-        if not RegisterManagedAuraGroup(container, groupKey, lane.nativeFilter, lane, 1,
-            PriorityAuraCandidateFilters(container, lane, priority[i]), nil, i) then
-            if container.Hide then container:Hide() end
-            return nil
+    local groupCount, covered = 0, {}
+    for i = 1, #priority do
+        local candidateFilters = PriorityAuraCandidateFilters(container, lane, priority[i])
+        if AddsSpellID(covered, candidateFilters.includeSpellIDs) then
+            groupCount = groupCount + 1
+            local groupKey = PriorityAuraGroupKey(lane, groupCount)
+            container._msufA3PriorityGroupKeys[groupCount] = groupKey
+            if not RegisterManagedAuraGroup(container, groupKey, lane.nativeFilter, lane, 1,
+                candidateFilters, nil, groupCount) then
+                if container.Hide then container:Hide() end
+                return nil
+            end
         end
     end
     ApplyPriorityFlowGeometry(container, lane)
     container._msufA3FilterString = lane.nativeFilter
     container.createdButtons = groupCount
-    container._msufA3MaxFrameCount = groupCount
+    container._msufA3MaxFrameCount = lane.max
     return PublishNativeContainer(container)
 end
 
