@@ -474,9 +474,8 @@ function HUD.ResetCurrentPosition()
     local conf = db and db[key]
     if not conf then return end
     MSUF.Require("MSUF_EM_UndoBeforeChange", CALLER)("unit", key)
-    local defaultX, defaultY = MSUF.Require("MSUF_GetDefaultUnitOffsets", CALLER)(key)
-    conf.offsetX = defaultX
-    conf.offsetY = defaultY
+    conf.offsetX, conf.offsetY, conf.screenPositionMode, conf.screenPositionHeight =
+        MSUF.Require("MSUF_GetDefaultUnitOffsets", CALLER)(key)
     if not ApplySettingsForKeySafe(key) then
         ApplyAllSettingsSafe()
     end
