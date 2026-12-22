@@ -151,3 +151,20 @@ do
     assert(cp.spStacks == 0 and not cp.spExpires, "reactivation kept untracked stacks")
 end
 print("classpower_controller_state_smoke: Tip of the Spear PASS")
+
+do
+    local t = Start("EVOKER", 3, 0, { showEbonMight = false })
+    local builders = t.ns.Require("MSUF_CP_CONST", "resource style test").BuilderRegistry("MSUF_CP_CORE_BUILDERS")
+    local style = builders.CREATE_EBON_STYLE(t.CP, { bars = {}, colorByType = true }, function() return .8, .1, .2 end)
+    MSUF_DB.general.colorPowerTextByType = false
+    local font = style()
+    MSUF_DB.general.colorPowerTextByType = true
+    MSUF_DB.player = { fontStyle = { colorPowerTextByType = true }, colorPowerTextByType = false }
+    local selected = style()
+    assert(selected.textR == font.textR and selected.textG == font.textG, "Ebon Might ignored Player font color")
+    MSUF_DB.player.colorPowerTextByType = true
+    assert(style().textR == .8)
+    MSUF_DB.player = {}
+    assert(style().textR == .8)
+end
+print("classpower_controller_state_smoke: Ebon Might PASS")
