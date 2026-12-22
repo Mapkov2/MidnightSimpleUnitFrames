@@ -613,11 +613,14 @@ local function SyncContainer(kind)
   else
     if gf then
       gf.EnsureStableGridPosition(kind, positionCount, conf)
-    end
-    if gf then
-      local _, _, w, h = gf.GetGridMetrics(kind, positionCount)
-      totalW = tonumber(w) or totalW
-      totalH = tonumber(h) or totalH
+      local layout = kind == "raid" and not UsesRuntimeAnchor(kind) and gf._previewLayoutFrame.raid
+      if layout then
+        totalW, totalH = layout:GetWidth(), layout:GetHeight()
+      else
+        local _, _, w, h = gf.GetGridMetrics(kind, positionCount)
+        totalW = tonumber(w) or totalW
+        totalH = tonumber(h) or totalH
+      end
     end
   end
 

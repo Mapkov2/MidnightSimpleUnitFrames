@@ -949,6 +949,59 @@ do
             world.widgets:RunTimers()
             Check(GF._previewShownCounts.raid == count and tonumber(slider.valueText:GetText()) == count, "raid sample count mismatch")
         end
+        -- By group size scaling applies to the Edit Mode raid sample without touching the solo live scale cache.
+        do
+            local savedMode, savedW, savedH, savedS10, savedS26 = raid.frameScaleMode, raid.width, raid.height, raid.scaleAt10, raid.scaleOver25
+            local savedTiers = raid.layoutTiersEnabled
+            raid.frameScaleMode, raid.layoutTiersEnabled = "auto", false
+            raid.width, raid.height, raid.scaleAt10, raid.scaleOver25 = 100, 40, 100, 70
+            change(slider, 10)
+            FlushSlider()
+            world.widgets:RunTimers()
+            local f10 = GF._previewFrames.raid[1]
+            local s10 = f10:GetEffectiveScale() / world.widgets.UIParent:GetEffectiveScale()
+            Check(math.abs(f10:GetWidth() * s10 - 100) < 0.5 and math.abs(f10:GetHeight() * s10 - 40) < 0.5,
+                "auto-scaled 10-player raid sample had the wrong effective size")
+            change(slider, 40)
+            FlushSlider()
+            world.widgets:RunTimers()
+            local f40 = GF._previewFrames.raid[1]
+            local s40 = f40:GetEffectiveScale() / world.widgets.UIParent:GetEffectiveScale()
+            Check(math.abs(f40:GetWidth() * s40 - 70) < 0.5 and math.abs(f40:GetHeight() * s40 - 28) < 0.5,
+                "auto-scaled 40-player raid sample ignored By group size scaling")
+            local savedTW, savedTH = raid.tier40Width, raid.tier40Height
+            local function CheckGrid(w, h)
+                local frames, layout = GF._previewFrames.raid, GF._previewLayoutFrame.raid
+                local first = frames[1]
+                local scale = first:GetEffectiveScale() / ui:GetEffectiveScale()
+                local label = ("raid sample %dx%d: "):format(w, h)
+                local _, _, _, _, y = frames[2]:GetPoint()
+                Check(first:GetWidth() * scale == w and first:GetHeight() * scale == h, label .. "wrong effective size")
+                Check(first.MSUFSpec.width == w and first.MSUFSpec.height == h, label .. "button spec differs from its grid")
+                Check((math.abs(y) - first:GetHeight()) * scale == 3, label .. "expected a rounded 3 px gap")
+                local width, height = 8 * w + 7 * 3, 5 * h + 4 * 3
+                Check(layout:GetWidth() == width and layout:GetHeight() == height, label .. "wrong sample block")
+                Check(logical:GetWidth() == width and logical:GetHeight() == height, label .. "wrong mover anchor")
+                Check(raid._resolvedFrameScale == 1 and GF.ResolveFrameScale("raid") == 1, label .. "overwrote the solo scale")
+            end
+            CheckGrid(70, 28)
+            raid.layoutTiersEnabled = true
+            for _, sizes in ipairs({ { 123, 0, 123, 28 }, { 0, 29, 70, 29 }, { 123, 29, 123, 29 } }) do
+                raid.tier40Width, raid.tier40Height = sizes[1], sizes[2]
+                raid.preserveRaidGroups = sizes[2] > 0
+                change(slider, 10)
+                FlushSlider()
+                change(slider, 40)
+                FlushSlider()
+                world.widgets:RunTimers()
+                CheckGrid(sizes[3], sizes[4])
+            end
+            raid.tier40Width, raid.tier40Height, raid.preserveRaidGroups = savedTW, savedTH, false
+            raid.frameScaleMode, raid.layoutTiersEnabled = savedMode, savedTiers
+            raid.width, raid.height, raid.scaleAt10, raid.scaleOver25 = savedW, savedH, savedS10, savedS26
+            Public("MSUF_GF_EM2_ShowPreview")()
+            world.widgets:RunTimers()
+        end
         change(slider, 23)
         FlushSlider()
         registry.onExit()

@@ -319,7 +319,7 @@ function GF.ResolveLayoutGrowth(kind, conf, count)
     return conf.growth or "DOWN"
 end
 
-function GF.ResolveFrameScale(kind)
+function GF.ResolveFrameScale(kind, count)
     local conf = GF.GetConf(kind)
     if not conf then return 1 end
     local mode = conf.frameScaleMode or "off"
@@ -328,7 +328,7 @@ function GF.ResolveFrameScale(kind)
         return ClampScalePct(conf.frameScaleManual, 100) / 100
     end
 
-    local n = GF.GetLayoutGroupCount(kind)
+    local n = tonumber(count) or GF.GetLayoutGroupCount(kind)
     local s10 = ClampScalePct(conf.scaleAt10,  SCALE_AUTO_DEFAULTS[1].scale)
     local s20 = ClampScalePct(conf.scaleAt20,  SCALE_AUTO_DEFAULTS[2].scale)
     local s25 = ClampScalePct(conf.scaleAt25,  SCALE_AUTO_DEFAULTS[3].scale)
@@ -371,7 +371,8 @@ function GF.GetScaledFrameMetrics(kind, count, readOnly)
     if not conf then
         return isRaidLike and 80 or 120, isRaidLike and 32 or 40, 1, 1
     end
-    local scale = readOnly and GF.ResolveFrameScale(kind) or GF.ApplyFrameScale(kind)
+    -- A read-only sample can select a scale breakpoint without replacing the live scale.
+    local scale = readOnly and GF.ResolveFrameScale(kind, count) or GF.ApplyFrameScale(kind)
     local w = GF.ScaleValue(tonumber(conf.width) or (isRaidLike and 80 or 120), scale, 1)
     local h = GF.ScaleValue(tonumber(conf.height) or (isRaidLike and 32 or 40), scale, 1)
     local tier = GF.GetLayoutTier(kind, count)
@@ -585,10 +586,10 @@ end
 
 --- `blockSpan`: blocks the live roster spans, gaps included. Without it the head count
 --- estimates them, which is short as soon as a subgroup is not full.
-function GF.GetPreservedRaidGridMetrics(kind, count, preservedGroupCount, blockSpan)
+function GF.GetPreservedRaidGridMetrics(kind, count, preservedGroupCount, blockSpan, sampleScale)
     local conf = GF.GetConf(kind)
     local tierCount = (tonumber(count) or 0) > 0 and count or nil
-    local w, h, sp = GF.GetScaledFrameMetrics(kind, tierCount)
+    local w, h, sp = GF.GetScaledFrameMetrics(kind, tierCount, sampleScale)
     local growth = GF.ResolveLayoutGrowth(kind, conf, tierCount)
 
     count = tonumber(count) or 0
@@ -620,14 +621,14 @@ function GF.GetPreservedRaidGridMetrics(kind, count, preservedGroupCount, blockS
     return dx, dy, totalW, totalH, w, h, sp, growth, upc, count, firstDX, firstDY, primary, groups, blockColumns, blockW, blockH
 end
 
-function GF.GetGridMetrics(kind, count, preservedGroupCount, blockSpan)
+function GF.GetGridMetrics(kind, count, preservedGroupCount, blockSpan, sampleScale)
     local conf = GF.GetConf(kind)
     if IsRaidLikeKind(kind) and conf.preserveRaidGroups == true and GF.GetPreservedRaidGridMetrics then
-        return GF.GetPreservedRaidGridMetrics(kind, count, preservedGroupCount, blockSpan)
+        return GF.GetPreservedRaidGridMetrics(kind, count, preservedGroupCount, blockSpan, sampleScale)
     end
 
     local tierCount = (tonumber(count) or 0) > 0 and count or nil
-    local w, h, sp = GF.GetScaledFrameMetrics(kind, tierCount)
+    local w, h, sp = GF.GetScaledFrameMetrics(kind, tierCount, sampleScale)
     local growth = GF.ResolveLayoutGrowth(kind, conf, tierCount)
     local upc = math_floor((tonumber(conf.unitsPerColumn) or 5) + 0.5)
     if upc < 1 then upc = 1 elseif upc > 40 then upc = 40 end

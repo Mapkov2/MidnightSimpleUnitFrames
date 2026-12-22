@@ -2105,6 +2105,9 @@ local function PatchFrameSpec(base, kind, frame, unit, conf)
   metrics.priority = priority and (sample or GF.GetPriorityConf()) or nil
   if metrics.priority and GF.GetPriorityFrameMetrics then
     metrics.width, metrics.height = GF.GetPriorityFrameMetrics(kind)
+  elseif previewCount and not metrics.preview and frame._msufGFPreviewWidth then
+    -- The on-screen grid has already resolved scaling, tier overrides and pixel rounding for the whole sample.
+    metrics.width, metrics.height = frame._msufGFPreviewWidth, frame._msufGFPreviewHeight
   elseif previewCount and GF.GetLayoutTier and GF.GetLayoutTier(kind, previewCount) then
     metrics.width, metrics.height = GF.GetScaledFrameMetrics(kind, previewCount)
   else

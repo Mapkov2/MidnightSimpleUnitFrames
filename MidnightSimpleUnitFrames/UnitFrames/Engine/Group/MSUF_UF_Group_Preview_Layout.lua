@@ -150,9 +150,13 @@ local function PositionContainer(scene, count)
   if GF.EnsureStableGridPosition and not isolated then
     GF.EnsureStableGridPosition(kind, posCount, conf)
   end
-  local _, _, posW, posH = GF.GetGridMetrics(kind, posCount, groups)
-  local _, _, _, _, w, h, spacing, growth, upc, _, _, _, primary, _, _, blockW, blockH = GF.GetGridMetrics(kind, count, groups)
   local parent = scene.t.anchor[kind]
+  local sampleScale = not isolated and kind == "raid" and parent and parent._msufGFLogicalPreviewAnchor
+  local _, _, posW, posH, w, h, spacing, growth, upc, _, _, _, primary, _, _, blockW, blockH =
+    GF.GetGridMetrics(kind, count, groups, nil, sampleScale)
+  if posCount ~= count then
+    _, _, posW, posH = GF.GetGridMetrics(kind, posCount, groups, nil, sampleScale)
+  end
   if isolated then parent = parent or UIParent end
   local container, layout = EnsureContainer(scene, parent or UIParent)
 
