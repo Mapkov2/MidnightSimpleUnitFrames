@@ -19,7 +19,8 @@ def run_powershell(arguments, **options):
 # whether its executable is named powershell or pwsh (including spaces).
 for name in ('powershell', 'pwsh'):
     executable = str(Path(tempfile.gettempdir()) / 'shell with spaces' / name)
-    with patch.dict(os.environ, {'MSUF_POWERSHELL': executable}), \
+    # Replacing the process environment can drop empty Git helper values on Windows.
+    with patch.object(os, 'environ', dict(os.environ, MSUF_POWERSHELL=executable)), \
             patch.object(shutil, 'which', side_effect=AssertionError('inherited shell path was ignored')), \
             patch.object(subprocess, 'run') as launch:
         run_powershell(['-NoProfile', '-File', 'probe.ps1'], check=True)
