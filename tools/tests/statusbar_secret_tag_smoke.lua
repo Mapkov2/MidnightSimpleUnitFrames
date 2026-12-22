@@ -303,6 +303,37 @@ do
     Step("power switch on", ApplyPlayer)
     Step("power tick after switch", bar.SetValue, bar, Secrets.New("number"), SMOOTH)
     conf.powerChunkedFill = nil
+
+    -- Switched on after the bar was laid out, the new copies still sit right below it.
+    for _, unit in ipairs({ "player", "target" }) do
+        for _, detachedFirst in ipairs({ false, true }) do
+            local frame = env.CreateFrame("Button", "MSUF_" .. unit .. "_late_" .. tostring(detachedFirst), env.UIParent)
+            frame.MSUFUnitKey = unit
+            frame:SetFrameLevel(20)
+            UF.AttachFrame(frame, { scope = "single" })
+            local function Layout(chunked, detached)
+                local unitConf = db[unit]
+                unitConf.powerChunkedFill, unitConf.powerBarDetached = chunked, detached
+                UF.Config.Refresh()
+                assert(UF.ApplySpec(frame, UF.Config.GetSpec(unit), "MSUF_APPLY", true), unit .. " apply failed")
+            end
+            local function BelowBar(when)
+                local level = frame.targetPowerBar:GetFrameLevel()
+                local late = frame.powerLossTrail
+                for index, copy in ipairs(late._msufLossTrailPool or { late }) do
+                    Check(copy:GetFrameLevel() == math.max(0, level - 1), ("%s: loss copy %d at level %s, the %s bar at %s")
+                        :format(unit, index, copy:GetFrameLevel(), when, level))
+                end
+            end
+            Layout(false, detachedFirst)
+            Check(frame.powerLossTrail == nil, unit .. ": a bar without chunked loss built its copies")
+            Layout(true, detachedFirst)
+            BelowBar(detachedFirst and "detached" or "inline")
+            Layout(true, not detachedFirst)
+            BelowBar(detachedFirst and "attached again" or "newly detached")
+            Layout(nil, nil)
+        end
+    end
 end
 
 -- 4) Edit Mode preview animation: the bars are stored on entry and restored on

@@ -962,6 +962,8 @@ local function EnsurePowerLossTrail(frame, bar, spec)
       trail:SetStatusBarColor(0.70, 0.90, 1, 1)
     end
     bar._msufPowerLossTrail = trail
+    -- The bar may already hold its level; the layout that follows must still level the new copies.
+    bar._msufPowerFrameLevel = nil
     frame.powerLossTrail = trail
   end
   return trail
