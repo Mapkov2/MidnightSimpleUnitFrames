@@ -234,7 +234,8 @@ end)
 Case("row-undo", function()
     -- Undo and Redo of a row's own step repaint the live frames as the row did. Edit's named transaction repaints everything instead.
     local ui, target = Rows.Open(mw, "all frames"), assert(ns.UF.GetFrame("target"))
-    local function Follows(id, painted, value)
+    local function Follows(id, painted, value, scope)
+        if scope and scope ~= ui.scope then ui = Rows.Open(mw, scope) end
         local _, row = Rows.Find(ui, function(candidate)
             return candidate.savedKey == id or candidate.control == "menu2.opt.bars.global." .. id
         end)
@@ -243,11 +244,11 @@ Case("row-undo", function()
         access.write(value or not access.get())
         Settle()
         local after = painted()
-        assert(after ~= before, row.label .. " did not repaint the live frame")
+        assert(after ~= before, row.label .. " did not reach the live frame")
         for _, step in ipairs({ { "Undo", before }, { "Redo", after }, { "Undo", before } }) do
             assert(M[step[1]](), step[1] .. " refused")
             Settle()
-            assert(painted() == step[2], step[1] .. " of " .. row.label .. " did not repaint the live frame")
+            assert(painted() == step[2], step[1] .. " of " .. row.label .. " did not reach the live frame")
         end
     end
     Follows("gloss.health.enabled", function() return player.hpGloss ~= nil and player.hpGloss.upper:IsShown() end)
@@ -277,6 +278,31 @@ Case("row-undo", function()
     Follows("general.statusIconsUseMidnightStyle", function()
         return player.combatStateIndicatorIcon:GetTexture() .. " " .. target.combatStateIndicatorIcon:GetTexture()
     end)
+    if ns.Client.HostsCooldownManager then
+        -- The cooldown anchor places every frame that has no anchor of its own, whichever unit's page it was changed on.
+        local viewer = env.CreateFrame("Frame", "EssentialCooldownViewer", env.UIParent)
+        viewer:SetSize(300, 40)
+        viewer:SetPoint("CENTER", env.UIParent, "CENTER", 0, -200)
+        env.EssentialCooldownViewer = viewer
+        local function Places()
+            local places = {}
+            for i, unit in ipairs({ "player", "target", "focus", "pet" }) do
+                local point, anchor, relative, x, y = ns.UF.GetFrame(unit):GetPoint()
+                places[i] = table.concat({ point, anchor == env.UIParent and "screen" or "cooldowns", relative, x, y }, " ")
+            end
+            return table.concat(places, "; ")
+        end
+        Follows("general.anchorToCooldown", Places, nil, "player")
+        local general = env.MSUF_DB.general
+        assert(M.Redo() and general.anchorToCooldown == true, "the frames do not follow the cooldowns")
+        Settle()
+        Follows("general.cooldownAnchorPosition", Places, "TOP", "target")
+        assert(M.Redo() and general.cooldownAnchorPosition == "TOP", "the cooldown alignment is not Above")
+        Settle()
+        Follows("general.cooldownAnchorLayoutY", Places, -100, "target")
+        ns.SetCooldownAnchorEnabled(false, false)
+        Settle()
+    end
 end)
 Case("all-frames-look", function()
     -- Set in All frames on Player's own value, and the reset of all own bar values, repaint the live frames that follow All frames.

@@ -1226,8 +1226,11 @@ local SETTER_ONLY_SETTINGS = {
     unitTooltipMode = { apply = function() MSUF.Tooltips.Refresh() end },
     numberAbbrevStyle = { apply = function() MSUF.NumberFormat.Refresh() end },
     mapkoSkinMenus = { apply = function() if MSUF.MenuSkin then MSUF.MenuSkin.Refresh() end end },
-    -- One value for every frame, listed on the page of one unit: the scoped restore repaints that unit only.
+    -- One value for every frame, listed on the page of one unit: the scoped restore refreshes that unit only.
     statusIconsUseMidnightStyle = { "MSUF_RequestStatusIconsRefreshForCurrent" },
+    anchorToCooldown = { "MSUF_ForceReanchorAllUnitFrames_Once" },
+    cooldownAnchorPosition = { "MSUF_ForceReanchorAllUnitFrames_Once" },
+    cooldownAnchorLayoutY = { "MSUF_ForceReanchorAllUnitFrames_Once" },
 }
 if MSUF.Client.SupportsEllesmereEditMode then
     SETTER_ONLY_SETTINGS.ellesmereEditModeIntegration = { "MSUF_EllesmereEditMode_SetEnabled", "enabled" }
@@ -1366,6 +1369,7 @@ local function ResyncSetterOnlySettings(before, source)
     if focusChanged and not castbarsQueued and not (ApplyService.RequestCastbars and HistoryFeatureFromSource(source) == "castbar") then
         RefreshFocusInterrupt()
     end
+    local called = {}
     for key, entry in pairs(SETTER_ONLY_SETTINGS) do
         local value = g[key]
         if value ~= before[key] then
@@ -1374,7 +1378,8 @@ local function ResyncSetterOnlySettings(before, source)
                 setter(tonumber(value) or 1)
             elseif entry[2] == "enabled" then
                 setter(value ~= false)
-            else
+            elseif not called[setter] then
+                called[setter] = true
                 setter()
             end
         end
