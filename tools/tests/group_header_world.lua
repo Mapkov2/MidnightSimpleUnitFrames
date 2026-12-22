@@ -211,6 +211,9 @@ function Harness.New(root, flavor, options)
         return token and "Name-" .. token, nil
     end
     env.UnitClass = function() return "Warrior", "WARRIOR", 1 end
+    -- The generic stub looks like an active spell with no timing on an idle unit.
+    env.UnitCastingInfo = function() end
+    env.UnitChannelInfo = env.UnitCastingInfo
     env.UnitGroupRolesAssigned = function() return "DAMAGER" end
     env.GetRaidRosterInfo = function(index)
         local unit = h.units[index]
