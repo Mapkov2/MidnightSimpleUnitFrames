@@ -105,6 +105,17 @@ Expect(frame, "1m")
 Expect(copy, "1m")
 h.core.UFAFKTimer.Detach(copy)
 Expect(otherFrame, nil)
+frame:Hide()
+h.RunInsecure(frame.scripts.OnHide, frame)
+assert(not ticker, "hidden AFK consumer kept its ticker")
+local starts = tickerStarts
+now = now + 60
+runtime.UpdateStatusText(frame, frame.MSUFSpec.status, "MSUF_APPLY")
+assert(not ticker, "hidden repaint rearmed the AFK ticker")
+frame:Show()
+h.RunInsecure(frame.scripts.OnShow, frame)
+Expect(frame, "2m")
+assert(ticker and tickerStarts == starts + 1, "show must reseed exactly one ticker")
 
 afk[unit] = false
 TimerFlags(unit)

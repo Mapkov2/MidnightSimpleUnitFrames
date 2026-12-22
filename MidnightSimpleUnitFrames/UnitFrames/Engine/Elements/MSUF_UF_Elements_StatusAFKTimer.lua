@@ -124,7 +124,11 @@ end
 local AFKTimer = {}
 
 function AFKTimer.Attach(frame)
-  if not frame or attached[frame] then return end
+  if not frame or attached[frame] or frame._msufCoreVisible == false then return end
+  if not frame._msufAFKHideHook then
+    frame:HookScript("OnHide", AFKTimer.Detach)
+    frame._msufAFKHideHook = true
+  end
   if waitingForStart[frame] then waitingForStart[frame] = nil end
   attached[frame] = true
   attachedCount = attachedCount + 1
@@ -278,7 +282,7 @@ local function OnCombatEnd()
   PruneLedger()
   for frame in pairs(suspended) do
     suspended[frame] = nil
-    PokeFrame(frame)
+    if frame._msufCoreVisible ~= false then PokeFrame(frame) end
   end
 end
 
