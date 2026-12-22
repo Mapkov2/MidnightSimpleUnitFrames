@@ -296,15 +296,16 @@ do
     if tooltips.HideUnit then tooltips.HideUnit(self) end
   end
 
-  --- A roster change can hand the hovered button's unit to another player. The MSUF panel is text written once:
-  --- write it again for that button, or close it when the button has no unit left.
+  --- A roster change can hand the hovered button to another player, with or without a new unit token, while the open
+  --- tooltip still describes the old one. Close it first: ShowUnit keeps a Game tooltip that shows the same token.
   function GF.RefreshHoveredTooltip()
     local tooltips = MSUF.Tooltips
     local frame = tooltips.PanelOwner()
     if not (frame and frame._msufIsGroupFrame) then return end
     local unit = StoredAttrUnit(frame)
     if unit and not IsHovered(frame) then return end
-    if not tooltips.ShowUnit(frame, unit) then tooltips.HideUnit(frame) end
+    tooltips.HideUnit(frame)
+    tooltips.ShowUnit(frame, unit)
   end
 end
 

@@ -1,8 +1,8 @@
 -- lua tools/tests/group_roster_layout_refresh_smoke.lua <root> [flavor]
 -- What a settled roster change has to bring along besides the unit tokens, on the real group runtime:
 -- the block anchor covers every subgroup that is shown, aura icons take the size of the raid's step, the
--- Priority Frames key knows a raid member on whichever block the mouse is over, and an open MSUF tooltip follows
--- the player its button shows.
+-- Priority Frames key knows a raid member on whichever block the mouse is over, and the unit tooltip follows the
+-- player its button shows.
 local root, flavor = arg[1] or ".", arg[2] or "Mainline"
 local subgroup, hovered, hidden, occupant, tanks = {}, {}, {}, {}, {}
 local h = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))().New(root, flavor, {
@@ -281,6 +281,84 @@ do
     button:GetScript("OnLeave")(button)
     Party({ "player", "party1" }, "Betty")
     Shows(nil, 6)
+
+    -- The game's own tooltip keeps the unit it was opened for, and a tooltip that waits for its key opens long after
+    -- the hover: both have to name the player the button shows by then.
+    local tip, alt = tooltips.NativeUnitTooltip or h.env.GameTooltip, false
+    function tip:SetOwner(owner) self.owner, self.shown = owner, false end
+    function tip:IsOwned(owner) return self.owner == owner end
+    function tip:IsShown() return self.shown == true end
+    function tip:Show() self.shown = true end
+    function tip:SetUnit(unit)
+        self.text = h.env.UnitName(unit)
+        self:Show()
+        return true
+    end
+    function tip:Hide()
+        local was = self.shown
+        self.shown = false
+        if was then self:GetScript("OnHide")(self) end
+    end
+    h.env.GameTooltip_SetDefaultAnchor = function(tooltip, owner) tooltip:SetOwner(owner) end
+    h.env.IsAltKeyDown = function() return alt end
+    local function Alt(down)
+        alt = down
+        h:Event("MODIFIER_STATE_CHANGED", "LALT", down and 1 or 0)
+    end
+    local function Reads(name, label)
+        local text = panel:IsShown() and panel.name:GetText() or tip.shown and tip.text or nil
+        assert(text == name, ("%s: the tooltip says %s, expected %s"):format(label, tostring(text), tostring(name)))
+    end
+    local function Hover(unit, style, mode)
+        general.unitTooltipProvider, general.unitTooltipMode, general.unitTooltipModifier = style, mode, "ALT"
+        tooltips.Refresh()
+        button = GF.FrameForUnit(unit)
+        button.IsMouseOver = function() return true end
+        button:GetScript("OnEnter")(button)
+        h:RunDeferred()
+    end
+    local function Leave(label)
+        button.IsMouseOver = nil
+        button:GetScript("OnLeave")(button)
+        local count = offers
+        Settle()
+        Reads(nil, label .. " after the mouse left")
+        assert(offers == count, label .. ": a roster change without a hover built a tooltip")
+    end
+    -- With separate groups, moving raid2 to another group hands its button to raid3.
+    raid.preserveRaidGroups = true
+    local function MoveRaid2(group)
+        subgroup[2] = group
+        Settle()
+        assert(button:IsShown() and button:GetAttribute("unit") == "raid3", "the button under the mouse kept its player")
+    end
+    for _, style in ipairs({ "GAME", "MSUF" }) do
+        for _, held in ipairs({ true, false }) do
+            local label = style .. (held and " tooltip, key held during the move" or " tooltip, key pressed after the move")
+            subgroup[2] = 1
+            h:SetRaid(4)
+            GF.RefreshAll()
+            Settle()
+            alt = held
+            Hover("raid2", style, "MODIFIER")
+            Reads(held and "Name-raid2" or nil, label .. ", before it")
+            MoveRaid2(2)
+            Reads(held and "Name-raid3" or nil, label)
+            Alt(true)
+            Reads("Name-raid3", label)
+            Alt(false)
+            Reads(nil, label .. ", key released")
+            Leave(label)
+        end
+    end
+    raid.preserveRaidGroups, subgroup[2] = false, nil
+    Party({ "player", "party1", "party2" }, "Alice")
+    GF.RefreshAll()
+    Hover("party1", "GAME", "ALWAYS")
+    Reads("Alice", "GAME tooltip over party1")
+    Party({ "player", "party1" }, "Betty")
+    Reads("Betty", "GAME tooltip over party1 after Alice left")
+    Leave("GAME tooltip over party1")
 end
 
 assert(#h.violations == 0, h.violations[1])
