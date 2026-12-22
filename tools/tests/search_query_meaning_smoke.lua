@@ -123,6 +123,12 @@ for _, example in ipairs({
         example[1] .. " missed " .. example[2] .. ": " .. Describe(results))
 end
 
+-- A switch word alone finds the settings that name it. One that no row carries ("hiding") ends the search as well.
+for _, query in ipairs({ "show", "hiding", "verstecken", "show hiding" }) do
+    local results = Sliced(query)
+    Check(#results > 0 or not query:find("show", 1, true), query .. " found nothing")
+end
+
 for _, query in ipairs({ "class color", "Class colours", "How do I change the class colors?",
     "Wie kann ich die Klassenfarben ändern?", "class cloor", "clss colro" }) do
     local results = Sliced(query)

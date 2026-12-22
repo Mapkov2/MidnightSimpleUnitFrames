@@ -546,9 +546,9 @@ local function QueryGroups(index, normalized)
         end
     end
     if #groups == 0 and wantsSwitch then
-        -- "show" alone: search the word itself.
+        -- "show" alone: search the word itself, if any row has it.
         for k = 1, #words do
-            if INTENT[words[k]] or ownIntent[words[k]] then Group({ [stemmed[k]] = 1 }, 1) end
+            if (INTENT[words[k]] or ownIntent[words[k]]) and Has(index, stemmed[k]) then Group({ [stemmed[k]] = 1 }, 1) end
         end
         wantsSwitch = false
     end
