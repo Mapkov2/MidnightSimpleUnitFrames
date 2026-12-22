@@ -262,6 +262,55 @@ if flavor == "Forever" or flavor == "Mainline" then
     conf.frameBarShape = "SQUARE"
 end
 
+-- Removing the last split track turns the shapes off. A shaped profile must turn
+-- them on again, and a square one must turn off what a split track turned on.
+do
+    local surface, group = w.core.UF.Surface, w.group
+    local savedBars, savedModules, saved = db.bars, w.core.MSUF_Modules, { [w.GF.GetConf("raid")] = false }
+    for _, config in pairs(db) do
+        if type(config) == "table" and config.frameBarShape then saved[config] = config.frameBarShape end
+    end
+    w.UF.frameList[#w.UF.frameList + 1] = frame
+    w.core.MSUF_Modules = { w.core.MSUF_ModulesByKey.roundedUnitframes }
+    local function Profile(shape)
+        db.bars = { roundedFramesEnabled = shape == "ROUNDED", slantedBarsEnabled = shape == "SLANTED" }
+        for config in pairs(saved) do config.frameBarShape = shape == "SLANTED" and shape or nil end
+        w.core.MSUF_ApplyModules()
+    end
+    local function Shaped()
+        local unitMasks, groupMasks = frame._msufRUF_MaskedTextures, group._msufRGF_MaskedTextures
+        return (unitMasks and unitMasks[hp:GetStatusBarTexture()]) ~= nil,
+            (groupMasks and groupMasks[group.health:GetStatusBarTexture()]) ~= nil
+    end
+    conf.healthTenths = nil
+    Profile("SQUARE")
+    w.core.PublicGlobals.MSUF_ApplyRoundedUnitframes()
+    for _, shape in ipairs({ "ROUNDED", "SLANTED" }) do
+        conf.healthTenths = "split"
+        Profile("SQUARE")
+        assert(surface.IsDecoratorActive("RoundedFrames"))
+        conf.healthTenths = nil
+        kit.RefreshHealthDivisions("target")
+        assert(not surface.IsDecoratorActive("RoundedFrames"))
+        Profile(shape)
+        local unit, raid = Shaped()
+        assert(unit and raid, "square frames in a " .. shape .. " profile after the last split track went")
+        Profile("SQUARE")
+        unit, raid = Shaped()
+        assert(not unit and not raid and not surface.IsDecoratorActive("RoundedFrames"))
+    end
+    conf.healthTenths = "wide"
+    kit.RefreshHealthDivisions("target")
+    assert(surface.IsDecoratorActive("RoundedFrames"))
+    conf.healthTenths = nil
+    Profile("SQUARE")
+    assert(not surface.IsDecoratorActive("RoundedFrames"), "a square profile kept the shapes of a split track")
+    table.remove(w.UF.frameList)
+    db.bars, w.core.MSUF_Modules = savedBars, savedModules
+    for config, shape in pairs(saved) do config.frameBarShape = shape or nil end
+    w.core.PublicGlobals.MSUF_ApplyRoundedUnitframes()
+end
+
 local container = w.env.CreateFrame("Frame", nil, frame)
 local bar = w.env.CreateFrame("StatusBar", nil, container)
 local cp = { container = container, bars = {bar}, modeDescriptor = {}, currentMax = 1 }

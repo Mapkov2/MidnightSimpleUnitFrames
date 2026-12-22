@@ -1891,6 +1891,13 @@ local function SetRoundedCallbacksActive(enabled)
   end
 end
 
+-- The module registry calls Enable or Disable only when a profile's wish differs
+-- from this flag, so every path that switches the callbacks keeps it.
+function Kit.CommitModuleState(enabled)
+  local mod = MSUF.MSUF_ModulesByKey and MSUF.MSUF_ModulesByKey.roundedUnitframes
+  if mod then mod.__msufEnabled = enabled end
+end
+
 -- A per-unit menu change can activate the first or retire the last
 -- segmented track. Leave unrelated unit and group frames alone.
 function Kit.RefreshHealthDivisions(unit)
@@ -1911,6 +1918,7 @@ function Kit.RefreshHealthDivisions(unit)
     MSUF.TextureLayer.Refresh(unit)
   end
   RefreshFrozenDispelOverlayMasks()
+  Kit.CommitModuleState(enabled)
   if not enabled then MSUF.__msufRoundedEventFrame:UnregisterEvent("PLAYER_REGEN_ENABLED") end
 end
 
@@ -1965,8 +1973,7 @@ local function ApplyRoundedUnitframes()
   else
     SetRoundedCallbacksActive(false)
   end
-  local mod = MSUF.MSUF_ModulesByKey and MSUF.MSUF_ModulesByKey.roundedUnitframes
-  if mod then mod.__msufEnabled = enabled end
+  Kit.CommitModuleState(enabled)
   ApplyAll()
   RefreshFrozenDispelOverlayMasks()
 end
