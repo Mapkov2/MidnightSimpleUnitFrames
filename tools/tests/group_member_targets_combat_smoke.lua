@@ -123,11 +123,28 @@ end
 assert(#h.violations == 0, "protected write in combat: " .. tostring(h.violations[1]))
 
 -- One shown bar for party1's target, on its member's frame or in the separate block. `target` is what the client answers
--- for party1target; a unit watch shows its frame while the unit exists, as SecureStateDriver does.
-local function TargetWorld(attached)
-    local target = { class = "MAGE" }
+-- for party1target; a unit watch shows its frame when the unit exists and hides it otherwise, as SecureStateDriver does.
+-- everyone: a full party with your own target included, and every one of the five has a target.
+local function TargetWorld(attached, everyone)
+    local target, tickers = { class = "MAGE", hp = 100, dead = false, deadReads = 0 }, {}
     local w = Harness.New(root, flavor, { xmlChildren = true, beforeBoot = function(w)
         local wenv, M = w.env, w.widgets.Methods
+        wenv.issecretvalue = function(value) return target.secret ~= nil and rawequal(value, target.secret) end
+        -- The client shows a new frame unless its template hides it.
+        local create = wenv.CreateFrame
+        wenv.CreateFrame = function(kind, name, parent, template, ...)
+            local frame = create(kind, name, parent, template, ...)
+            if template == "MSUF_GroupAdditionalUnitTemplate" or not template and parent == wenv.UIParent then frame.shown = true end
+            return frame
+        end
+        local newTicker = wenv.C_Timer.NewTicker
+        wenv.C_Timer.NewTicker = function(delay, callback, ...)
+            local ticker = newTicker(delay, callback, ...)
+            if debug.getinfo(callback, "S").source:find("GroupFrames_Additional", 1, true) then
+                tickers[#tickers + 1] = { ticker = ticker, run = callback }
+            end
+            return ticker
+        end
         local function Answer(name, read)
             local base = wenv[name]
             wenv[name] = function(unit, ...)
@@ -137,38 +154,59 @@ local function TargetWorld(attached)
         end
         local function Yes() return true end
         Answer("UnitExists", Yes)
+        local exists = wenv.UnitExists
+        wenv.UnitExists = function(unit)
+            return everyone and (unit == "target" or tostring(unit):find("^party%dtarget$") ~= nil) or exists(unit)
+        end
         Answer("UnitIsConnected", Yes)
         Answer("UnitIsPlayer", Yes)
         Answer("UnitName", function() return "Target" end)
         Answer("UnitClass", function() return target.class, target.class, 1 end)
-        Answer("UnitHealth", function() return 100 end)
+        Answer("UnitHealth", function() return target.secret or target.hp end)
         Answer("UnitHealthMax", function() return 100 end)
-        Answer("UnitIsDeadOrGhost", function() return false end)
-        wenv.RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 }, WARRIOR = { r = 0.78, g = 0.61, b = 0.43 } }
+        Answer("UnitIsDeadOrGhost", function()
+            target.deadReads = target.deadReads + 1
+            return target.dead
+        end)
+        wenv.RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 }, PRIEST = { r = 0.9, g = 0.9, b = 0.9 },
+            WARRIOR = { r = 0.78, g = 0.61, b = 0.43 } }
         M.SetStatusBarColor = function(bar, r, g, b) bar.color, bar.colorWrites = { r, g, b }, (bar.colorWrites or 0) + 1 end
         M.GetStatusBarColor = function(bar) return unpack(bar.color or { 1, 1, 1 }) end
         wenv.RegisterUnitWatch = function(frame)
-            local shown = frame:IsShown()
-            frame:Show()
-            if not shown and frame.scripts.OnShow then frame.scripts.OnShow(frame) end
+            local was, now = frame:IsShown(), wenv.UnitExists(frame.unit) == true
+            frame:SetShown(now)
+            local script = was ~= now and frame.scripts[now and "OnShow" or "OnHide"]
+            if script then script(frame) end
         end
     end })
     local party = w.GF.GetConf("party")
     party.enabled, party.showSolo, party.targetsEnabled, party.targetsAttach = true, true, true, attached
+    party.targetsIncludePlayer = everyone == true
     w.env.MSUF_DB.general.barMode = "class"
     local function Repaint()
         w.GF.RefreshAll()
         w:Event("GROUP_ROSTER_UPDATE")
         w:RunTimers()
     end
-    w:SetRoster({ "player", "party1" })
+    w:SetRoster(everyone and { "player", "party1", "party2", "party3", "party4" } or { "player", "party1" })
     Repaint()
     local bar
     for _, frame in ipairs(w.widgets.frames) do
         if frame.unit == "party1target" and frame.Name and (frame._msufMemberTarget == true) == attached then bar = frame end
     end
     assert(bar and bar:IsVisible(), "fixture: no shown bar for party1's target")
-    return bar, target, party, Repaint
+    -- Runs the live target tickers once and returns how many there are.
+    function w.Tick()
+        local ran = 0
+        for _, entry in ipairs(tickers) do
+            if not entry.ticker.cancelled then
+                ran = ran + 1
+                entry.run()
+            end
+        end
+        return ran
+    end
+    return bar, target, party, Repaint, w
 end
 local function Colour(bar) return ("%.2f %.2f %.2f"):format(bar.Health:GetStatusBarColor()) end
 local function Retarget(bar) bar:GetScript("OnEvent")(bar, "UNIT_TARGET", "party1") end
@@ -187,5 +225,52 @@ for _, attached in ipairs({ true, false }) do
     local writes = bar.Health.colorWrites
     Retarget(bar)
     assert(bar.Health.colorWrites == writes, where .. "an unchanged colour was written again")
+
+    -- party1's target dies and comes back while it stays targeted: only the ticker can see it. `secret`: with health
+    -- the addon cannot read, as on the current clients.
+    for _, secret in ipairs({ true, false }) do
+        local case = where .. (secret and "secret health: " or "readable health: ")
+        local target, w
+        bar, target, party, Repaint, w = TargetWorld(attached)
+        -- Twice: the second pass sees the same values as the first.
+        local function Tick()
+            assert(w.Tick() == 1 and w.Tick() == 1, case .. "expected one running target ticker")
+        end
+        local function Health(hp, dead)
+            target.hp, target.dead, target.secret = hp, dead, secret and newproxy() or nil
+        end
+        target.class = "PRIEST"
+        Health(100, false)
+        Retarget(bar)
+        local reads = target.deadReads
+        Tick()
+        assert(Colour(bar) == "0.90 0.90 0.90" and target.deadReads == reads, case .. "the ticker asked a living target for its death")
+        Health(0, true)
+        if secret then Retarget(bar) else Tick() end
+        assert(Colour(bar) == "0.35 0.35 0.35", case .. "a dead target is not grey: " .. Colour(bar))
+        Health(60, false)
+        Tick()
+        assert(Colour(bar) == "0.90 0.90 0.90", case .. "a revived target stays grey: " .. Colour(bar))
+        party.targetsColorMode, party.targetsColorR, party.targetsColorG, party.targetsColorB = "CUSTOM", 1, 0, 0
+        Health(0, true)
+        Repaint()
+        reads = target.deadReads
+        Tick()
+        assert(Colour(bar) == "1.00 0.00 0.00" and target.deadReads == reads, case .. "the ticker follows the death of a bar in the own colour")
+    end
+    -- A reload while every target exists: no bar changes its visibility, and the ticker still has to run.
+    local target, w
+    bar, target, party, Repaint, w = TargetWorld(attached, true)
+    assert(w.Tick() == 1, where .. "the target ticker does not run when every target exists from the start")
+    Repaint()
+    assert(w.Tick() == 1, where .. "a refresh changed the number of target tickers")
+    target.class, target.hp, target.dead, target.secret = "PRIEST", 0, true, newproxy()
+    Retarget(bar)
+    assert(Colour(bar) == "0.35 0.35 0.35", where .. "a dead target is not grey in a full party: " .. Colour(bar))
+    target.hp, target.dead, target.secret = 60, false, newproxy()
+    assert(w.Tick() == 1 and Colour(bar) == "0.90 0.90 0.90", where .. "a revived target stays grey in a full party: " .. Colour(bar))
+    party.targetsEnabled = false
+    Repaint()
+    assert(w.Tick() == 0, where .. "the target ticker runs without a target bar")
 end
-print("group_member_targets_combat_smoke: PASS (" .. flavor .. ": off, attach, combat birth, replay, once, own colour and back)")
+print("group_member_targets_combat_smoke: PASS (" .. flavor .. ": off, attach, combat birth, replay, once, own colour and back, revive)")

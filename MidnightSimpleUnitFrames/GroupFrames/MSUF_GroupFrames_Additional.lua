@@ -135,7 +135,8 @@ end
 
 -- Value path: bar values, then the colour where it follows the value, or when
 -- the bar empties or refills (the status colour of a dead or revived unit).
-local function PaintValue(button, event)
+-- revived: the caller just read that the unit painted dead lives again.
+local function PaintValue(button, event, revived)
     local unit = button.unit
     if not unit then return end
     local hp, maxHP = UnitHealth(unit), button._msufMaxHP
@@ -159,10 +160,13 @@ local function PaintValue(button, event)
         button._msufHPPlain = not hpSecret
         button.Health:SetValue(hp)
     end
-    if not hpChanged and not maxChanged then return end
+    if not hpChanged and not maxChanged and not revived then return end
     local empty = not hpSecret and hp == 0
-    if button._msufValueColors or empty ~= (button._msufEmpty == true) then
+    local flipped = empty ~= (button._msufEmpty == true)
+    if button._msufValueColors or flipped or revived then
         button._msufEmpty = empty
+        -- UNIT_MAXHEALTH paints from the cached death state; UNIT_FLAGS reads it again.
+        if flipped and not revived and event == "UNIT_MAXHEALTH" then event = "UNIT_FLAGS" end
         PaintColors(button, button._msufAdditionalKind or "party", button._msufAdditionalPrefix or "pets", nil, nil, unit, hp, maxHP, event, true)
     end
 end
@@ -302,6 +306,13 @@ local function StopTargetTicker()
     end
     if targetFallbackFrame then targetFallbackFrame:Hide() end
 end
+-- A compound token raises no UNIT_FLAGS and its health can be secret, so while a bar is painted dead the ticker reads
+-- the death state itself. The own colour shows no death.
+local function Revived(button, unit, state)
+    if state.unit ~= unit or button._msufCustomR ~= nil then return false end
+    state = MSUF.UFBarTextCommon.RefreshUnitState(button, unit, button.MSUFSpec, "UNIT_FLAGS")
+    return state.deadKnown == true and state.dead == false
+end
 local function TickTargetLists()
     local any = false
     for listIdx = 1, 2 do
@@ -311,7 +322,8 @@ local function TickTargetLists()
             local unit = button.unit
             if unit and IsCompound(unit) and button:IsVisible() then
                 any = true
-                PaintValue(button, "UNIT_MAXHEALTH")
+                local state = button._msufUnitState
+                PaintValue(button, "UNIT_MAXHEALTH", state and state.dead == true and Revived(button, unit, state))
             end
         end
     end
@@ -775,6 +787,8 @@ local function ApplyTargets(kind, conf, enabled)
         end
     end
     holder:Show()
+    -- Bars whose targets all exist when they are built are shown from the start: no OnShow starts the ticker.
+    SyncTargetTicker()
 end
 local function PetHeader(key, name)
     local header = holders[key]
