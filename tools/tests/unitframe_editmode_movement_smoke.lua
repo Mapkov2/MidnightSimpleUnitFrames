@@ -955,6 +955,35 @@ do
         registry.onEnter()
         Public("MSUF_EM2_ShowGFPopup")("raid")
         Check(slider:GetValue() == 40 and GF._previewShownCounts.raid == 40, "new Edit Mode retained the sample size")
+        -- A size tier allows smaller and wider frames than the base size, also with the ratio locked.
+        do
+            local saved = {}
+            for _, tier in ipairs({ "tier10", "tier20", "tier25", "tier40" }) do
+                saved[tier .. "Width"], saved[tier .. "Height"] = raid[tier .. "Width"] or false, raid[tier .. "Height"] or false
+                raid[tier .. "Width"], raid[tier .. "Height"] = 60, 20
+            end
+            saved.layoutTiersEnabled = raid.layoutTiersEnabled or false
+            raid.layoutTiersEnabled = true
+            local function Lock() popup.ratioBtn:GetScript("OnClick")(popup.ratioBtn, "LeftButton") end
+            local function Type(box, value)
+                box:SetText(tostring(value))
+                box:GetScript("OnEnterPressed")(box)
+                world.widgets:RunTimers()
+            end
+            popup.Sync()
+            Lock()
+            Type(popup.wBox, 36)
+            Check(raid.tier40Width == 36 and raid.tier40Height == 12, "locked ratio stopped a tier's height at the base minimum")
+            Type(popup.hBox, 10)
+            Check(raid.tier40Width == 30 and raid.tier40Height == 10, "locked ratio stopped a tier's width at the base minimum")
+            Type(popup.hBox, 160)
+            Check(raid.tier40Width == 480 and raid.tier40Height == 160, "locked ratio stopped a tier's width at the base maximum")
+            Lock()
+            for key, value in pairs(saved) do raid[key] = value or nil end
+            Public("MSUF_GF_EM2_ShowPreview")()
+            world.widgets:RunTimers()
+            popup.Sync()
+        end
         raid.maxColumns = 2
         Public("MSUF_GF_EM2_ShowPreview")()
         world.widgets:RunTimers()

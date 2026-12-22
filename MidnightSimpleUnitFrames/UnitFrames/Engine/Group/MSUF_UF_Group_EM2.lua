@@ -1682,10 +1682,11 @@ function GroupPopup.ApplySize(popup, changed)
     local h = popup.hBox and tonumber(popup.hBox:GetText())
     local Q = GroupPopup.QuickPopup()
     if ratio and ratio > 0 then
+      local widthKey, heightKey = SizeKeys(popup._msufGFMode, GetConf(popup._msufGFMode))
       if changed == "width" and w then
-        Q.SetBoxText(popup.hBox, floor(max(16, min(200, w / ratio)) + 0.5))
+        Q.SetBoxText(popup.hBox, GroupPopup.ClampHeight(heightKey, w / ratio))
       elseif changed == "height" and h then
-        Q.SetBoxText(popup.wBox, floor(max(40, min(400, h * ratio)) + 0.5))
+        Q.SetBoxText(popup.wBox, GroupPopup.ClampWidth(widthKey, h * ratio))
       end
     end
   end
