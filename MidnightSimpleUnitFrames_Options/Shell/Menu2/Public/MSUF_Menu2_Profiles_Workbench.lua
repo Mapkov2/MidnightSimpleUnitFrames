@@ -195,6 +195,7 @@ local function Import(ctx, builder, width)
     if not ImportReviewValid() then return end
     local section = builder:CollapsibleSection("workbench_review", "Review imported settings", 590, true)
     state.reviewSection = section
+    section:SetShown(section._msuf2CollapsibleEntry.open) -- ImportChanged hid the body of the last review
     ReviewRows(ctx, section, width)
 end
 -- The list shows every settings page, so each menu change makes it stale. A closed section keeps

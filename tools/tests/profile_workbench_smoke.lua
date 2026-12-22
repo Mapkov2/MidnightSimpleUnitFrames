@@ -433,6 +433,24 @@ Control("review.toggle"):Click()
 mw:RunTimers()
 assert(nextReview.changes[1].selected and not nextReview.changes[2].selected,
     "pooled dropdown/review action retained an obsolete selected change")
+-- Another pasted string hides the drawn review; its own review shows the section again.
+local pastedAfter = assert(W.Snapshot())
+pastedAfter.core.player.width = db.player.width + 3
+local pastedReview = assert(W.ReviewSnapshot(pastedAfter, "Pasted review"))
+assert(M.Widgets.EnsureSectionContent(page.sections.profiles_io))
+local importBox = Control("import.export.buffer")
+importBox:SetText("pasted-review-fixture")
+MW.FireScript(importBox, "OnTextChanged", true)
+assert(not page.sections.workbench_review:IsShown(), "the review of the replaced string stayed visible")
+W.ReviewImport = function() return pastedReview end
+Control("import.review"):Click()
+W.ReviewImport = prepareImport
+mw:RunTimers()
+assert(M.cache.profiles == page and page.sections.workbench_review:IsShown(), "the review of the next pasted string stayed hidden")
+local pastedSelected = pastedReview.changes[1].selected
+Control("review.toggle"):Click()
+mw:RunTimers()
+assert(pastedReview.changes[1].selected == not pastedSelected, "the shown review edits an older draft")
 local inspectorChanges = {
     { path = { "player", "width" }, effective = 301, default = 240, source = "Profile value" },
     { path = { "player", "height" }, effective = 77, default = 32, source = "Profile value" },
