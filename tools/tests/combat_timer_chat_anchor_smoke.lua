@@ -135,3 +135,74 @@ gameplay.enablePlayerTotems = false
 core.MSUF_Gameplay_PlayerTotems_Apply(gameplay)
 assert(env.TotemFrame:GetScale() == 0.9)
 print("PASS Totem icon size range")
+
+-- The menu queues a shared apply. It can land on either side of the combat event.
+local scheduler, widgets = core.Scheduler, w.world.widgets
+local clearKey = "MSUF_COMBAT_STATE_CLEAR"
+local function FlushGameplay()
+    assert(scheduler.pending.MSUF_GAMEPLAY_APPLY, "gameplay apply was not queued")
+    scheduler.frame:GetScript("OnUpdate")(scheduler.frame, 0)
+end
+
+gameplay.enableCombatTimer, gameplay.enableCombatCrosshair = false, true
+gameplay.combatStateDuration = 5
+for _, locked in ipairs({ false, true }) do
+    gameplay.lockCombatState, gameplay.enableCombatStateText = locked, true
+    gameplay.combatStateEnterText = locked and "Engaged" or "+Combat"
+    gameplay.combatStateLeaveText = locked and "Clear" or "-Combat"
+    M.ApplyGameplay()
+    w.world:EnterCombat()
+    FlushGameplay()
+
+    local frame = assert(core.EditModeController.Registry.Get("external:msuf_gameplay:combat_state").getFrame())
+    local text
+    for _, region in ipairs({ frame:GetRegions() }) do
+        if region:GetName() == "MSUF_CombatStateText" then text = region end
+    end
+    local function Hidden(why)
+        assert(not frame:IsShown() and not frame:IsMouseEnabled() and not text:IsShown() and not scheduler.IsScheduled(clearKey), why)
+    end
+    local function Notice(expected)
+        assert(frame:IsShown() and text:IsShown() and text:GetText() == expected and not frame:IsMouseEnabled(),
+            expected .. " notification hidden, replaced or clickable")
+    end
+    Hidden("delayed enable in combat exposed a handle or invented a notification")
+
+    w.world:LeaveCombat()
+    Notice(gameplay.combatStateLeaveText)
+    local deadline = widgets:GetTime() + 5
+    widgets:AdvanceTime(2)
+    gameplay.crosshairThickness = gameplay.crosshairThickness + 1
+    gameplay.combatStateOffsetX = gameplay.combatStateOffsetX + 10
+    M.ApplyGameplay()
+    FlushGameplay()
+    Notice(gameplay.combatStateLeaveText)
+    assert(select(4, frame:GetPoint()) == gameplay.combatStateOffsetX, "pending notification ignored positioning")
+    assert(scheduler.IsScheduled(clearKey) and scheduler.delayedDeadline[clearKey] == deadline, "apply moved the leave deadline")
+    widgets:AdvanceTime(3)
+    w:RunTimers()
+    if locked then
+        Hidden("locked handle appeared after leave")
+    else
+        assert(frame:IsShown() and frame:IsMouseEnabled() and text:IsShown() and text:GetText() == gameplay.combatStateEnterText,
+            "unlocked handle missing after leave")
+    end
+
+    M.ApplyGameplay()
+    w.world:EnterCombat()
+    FlushGameplay()
+    Notice(gameplay.combatStateEnterText)
+    widgets:AdvanceTime(5)
+    w:RunTimers()
+    Hidden("entry expiry left a handle in combat")
+    w.world:LeaveCombat()
+    Notice(gameplay.combatStateLeaveText)
+    gameplay.enableCombatStateText = false
+    M.ApplyGameplay()
+    FlushGameplay()
+    Hidden("disable kept the leave notification or its timer")
+    widgets:AdvanceTime(5)
+    w:RunTimers()
+    Hidden("disabled handle returned after expiry")
+end
+print("PASS combat state text across delayed gameplay applies: " .. flavor)

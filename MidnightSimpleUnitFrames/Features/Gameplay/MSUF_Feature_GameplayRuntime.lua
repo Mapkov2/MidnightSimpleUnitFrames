@@ -391,6 +391,7 @@ local function ShowCombatStateText(state, text, r, g, b, clickThrough)
     if clickThrough then
         SetCombatStateClickThrough(true)
     else
+        stateFrame._msufClickThroughActive = nil
         stateFrame:Show()
         stateFrame:EnableMouse(true)
     end
@@ -1083,36 +1084,26 @@ UpdateCrosshairRangeColor = function()
 end
 
 local function ApplyCombatStateText(g)
-    local wantState = (g.enableCombatStateText == true)
-
-    if wantState then
+    if g.enableCombatStateText == true then
         EnsureCombatStateText()
-    end
-
-    if wantState then
         BusRegister("PLAYER_REGEN_DISABLED", "MSUF_COMBAT_STATE", CombatStateOnEvent)
         BusRegister("PLAYER_REGEN_ENABLED", "MSUF_COMBAT_STATE", CombatStateOnEvent)
+        ApplyCombatStatePosition(g)
+
+        -- A timed notification owns the text and mouse until its original deadline.
+        if combatStateClearPending then return end
+        if not g.lockCombatState and not MSUF.Util.InCombat() then
+            local er, eg, eb = MSUF_GetCombatStateColors(g)
+            ShowCombatStateText("enter", TextOrDefault(g.combatStateEnterText, "+Combat"), er, eg, eb, false)
+            return
+        end
     else
         BusUnregister("PLAYER_REGEN_DISABLED", "MSUF_COMBAT_STATE")
         BusUnregister("PLAYER_REGEN_ENABLED", "MSUF_COMBAT_STATE")
-    end
-
-    if wantState then
-        SetCombatStateClickThrough(false)
-        ApplyCombatStatePosition(g)
-
-        if not g.lockCombatState and stateText then
-            local er, eg, eb = MSUF_GetCombatStateColors(g)
-            ShowCombatStateText("enter", TextOrDefault(g.combatStateEnterText, "+Combat"), er, eg, eb, false)
-        elseif stateText then
-            ClearCombatStateText()
-            stateFrame:Hide()
-        end
-    else
         CancelCombatStateClear()
-        ClearCombatStateText()
-        SetCombatStateClickThrough(false)
     end
+    ClearCombatStateText()
+    SetCombatStateClickThrough(false)
 end
 
 local function ApplyCombatCrosshair(g)
