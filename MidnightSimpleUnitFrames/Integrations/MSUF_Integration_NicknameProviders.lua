@@ -40,10 +40,9 @@ local orderDirty = false
 local pendingApply = false
 local eventFrame
 
-local resolvedByFullName = {}
-local resolvedByShortName = {}
--- Answers for a name whose realm was unknown: a namesake's answer never stands in for them.
-local resolvedWithoutRealm = {}
+-- Names without a realm cannot reuse a namesake's answer from the combat cache.
+local resolved = { full = {}, short = {}, withoutRealm = {} }
+local nonPlayers = { full = {}, short = {}, withoutRealm = {} }
 local AMBIGUOUS = {}
 
 local function InCombat()
@@ -82,16 +81,19 @@ local function Wipe(tbl)
 end
 
 local function ClearResolvedCache()
-  Wipe(resolvedByFullName)
-  Wipe(resolvedByShortName)
-  Wipe(resolvedWithoutRealm)
+  Wipe(resolved.full)
+  Wipe(resolved.short)
+  Wipe(resolved.withoutRealm)
+  Wipe(nonPlayers.full)
+  Wipe(nonPlayers.short)
+  Wipe(nonPlayers.withoutRealm)
 end
 
-local function RebuildShortCache(nativeName)
+local function RebuildShortCache(cache, nativeName)
   local prefix = nativeName .. "-"
   local found = false
   local displayName
-  for fullName, cached in pairs(resolvedByFullName) do
+  for fullName, cached in pairs(cache.full) do
     if type(fullName) == "string"
       and fullName:sub(1, #prefix) == prefix then
       if not found then
@@ -104,9 +106,9 @@ local function RebuildShortCache(nativeName)
     end
   end
   if found then
-    resolvedByShortName[nativeName] = displayName
+    cache.short[nativeName] = displayName
   else
-    resolvedByShortName[nativeName] = nil
+    cache.short[nativeName] = nil
   end
 end
 
@@ -161,25 +163,13 @@ local function UnitMatchesIdentity(unit, targetUnit, targetFullName)
   return FullNameForUnit(unit, nativeName) == targetFullName
 end
 
-local function CacheShortName(nativeName, displayName)
-  local cached = resolvedByShortName[nativeName]
+local function CacheShortName(cache, nativeName, displayName)
+  local cached = cache.short[nativeName]
   if cached == nil then
-    resolvedByShortName[nativeName] = displayName
+    cache.short[nativeName] = displayName
   elseif cached ~= displayName then
-    resolvedByShortName[nativeName] = AMBIGUOUS
+    cache.short[nativeName] = AMBIGUOUS
   end
-end
-
-local function FrozenDisplayName(nativeName, fullName)
-  local cached = fullName and resolvedByFullName[fullName] or nil
-  if type(cached) == "string" then
-    return cached
-  end
-  cached = resolvedByShortName[nativeName]
-  if type(cached) == "string" then
-    return cached
-  end
-  return nativeName
 end
 
 local function RebuildProviderOrder()
@@ -202,6 +192,23 @@ local function RebuildProviderOrder()
   orderDirty = false
 end
 
+-- Only mixed provider sets need a second cache for pets and NPCs with a player's name.
+local function CacheForUnit(unit, frame)
+  if playerOnlyProviderCount == 0 then return resolved end
+  local isPlayer, known
+  if frame and ReadUnitIsPlayerCached then
+    isPlayer, known = ReadUnitIsPlayerCached(frame, unit)
+    if not known then return nil end
+  elseif UnitIsPlayer then
+    isPlayer = UnitIsPlayer(unit)
+    if issecretvalue(isPlayer) then return nil end
+  else
+    return nil
+  end
+  if isPlayer == true then return resolved end
+  if playerOnlyProviderCount < providerCount then return nonPlayers end
+end
+
 local function ResolveDisplayName(unit, frame)
   if not UnitName then return nil end
 
@@ -212,47 +219,28 @@ local function ResolveDisplayName(unit, frame)
     return nativeName
   end
 
+  local cache = CacheForUnit(unit, frame)
+  if not cache then return nativeName end
+
   -- Combat is a frozen snapshot: no provider callback, cache invalidation, or
   -- frame refresh may originate here. Avoid even the extra UnitFullName lookup;
   -- unknown or ambiguous identities keep their native name until combat ends.
   if InCombat() then
-    return FrozenDisplayName(nativeName, nil)
-  end
-
-  local playerOnlyPrevalidated
-  if providerCount > 0 and playerOnlyProviderCount == providerCount then
-    local raw, known
-    if frame and ReadUnitIsPlayerCached then
-      raw, known = ReadUnitIsPlayerCached(frame, unit)
-      if known ~= true or raw ~= true then
-        return nativeName
-      end
-    elseif UnitIsPlayer then
-      raw = UnitIsPlayer(unit)
-      if issecretvalue(raw) == true or raw ~= true then
-        return nativeName
-      end
-    else
-      raw = true
-    end
-    if raw ~= true then
-      return nativeName
-    end
-    playerOnlyPrevalidated = true
+    local frozen = cache.short[nativeName]
+    return type(frozen) == "string" and frozen or nativeName
   end
 
   local fullName = FullNameForUnit(unit, nativeName)
 
   local cached
-  if fullName then cached = resolvedByFullName[fullName] else cached = resolvedWithoutRealm[nativeName] end
+  if fullName then cached = cache.full[fullName] else cached = cache.withoutRealm[nativeName] end
   if cached ~= nil then return cached or nativeName end
 
   local displayName = nativeName
   for i = 1, providerCount do
     local record = orderedProviders[i]
-    if record then
-      local ok, result = CallQuarantined(record, record.resolve, unit, nativeName, fullName,
-        playerOnlyPrevalidated == true and record.playerOnly == true or nil, true)
+    if record and (not record.playerOnly or cache == resolved) then
+      local ok, result = CallQuarantined(record, record.resolve, unit, nativeName, fullName, record.playerOnly or nil, true)
       if ok and issecretvalue(result) ~= true
         and type(result) == "string"
         and result ~= ""
@@ -264,8 +252,8 @@ local function ResolveDisplayName(unit, frame)
   end
 
   local answer = displayName ~= nativeName and displayName or false
-  if fullName then resolvedByFullName[fullName] = answer else resolvedWithoutRealm[nativeName] = answer end
-  CacheShortName(nativeName, answer)
+  if fullName then cache.full[fullName] = answer else cache.withoutRealm[nativeName] = answer end
+  CacheShortName(cache, nativeName, answer)
   return displayName
 end
 
@@ -351,9 +339,11 @@ local function InvalidateUnitCache(unit)
     return false
   end
 
-  resolvedByFullName[fullName] = nil
-  resolvedWithoutRealm[nativeName] = nil
-  RebuildShortCache(nativeName)
+  local cache = CacheForUnit(unit)
+  if not cache then return false end
+  cache.full[fullName] = nil
+  cache.withoutRealm[nativeName] = nil
+  RebuildShortCache(cache, nativeName)
   return fullName
 end
 

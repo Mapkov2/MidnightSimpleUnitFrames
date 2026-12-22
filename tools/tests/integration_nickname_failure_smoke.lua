@@ -25,13 +25,17 @@ combat = false
 -- A small world for the refresh paths: names per token, one target frame with an inline target of target, regen event.
 local function World(playerOnly)
     local w = { units = { target = "Alice", party1 = "Alice", targettarget = "Bob" }, nicks = { Alice = "Old" }, paints = 0 }
+    w.calls, w.playerReads = 0, 0
     local frame = { MSUFUnitKey = "target", _msufActiveElements = { NameText = true, Text = true },
         _msufTextRuntime = { inlineToT = { unit = "targettarget" } } }
     local regen, OnEvent
     local host = setmetatable({
         UnitName = function(unit) return w.units[unit] end,
         UnitFullName = function(unit) return w.units[unit], "Realm" end,
-        UnitIsPlayer = function(unit) return unit ~= "pet" end,
+        UnitIsPlayer = function(unit)
+            w.playerReads = w.playerReads + 1
+            return unit ~= "pet"
+        end,
         CreateFrame = function()
             return { RegisterEvent = function() regen = true end, UnregisterEvent = function() regen = false end,
                 SetScript = function(_, _, handler) OnEvent = handler end }
@@ -47,8 +51,13 @@ local function World(playerOnly)
     for _, path in ipairs({ "Kernel/MSUF_Boundary.lua", "Integrations/MSUF_Integration_NicknameProviders.lua" }) do
         setfenv(assert(loadfile(root .. "/MidnightSimpleUnitFrames/" .. path)), host)("MidnightSimpleUnitFrames", core)
     end
-    assert(core.API.Nicknames.RegisterProvider("world", { playerOnly = playerOnly,
-        resolve = function(_, name) return w.nicks[name] end }))
+    w.api = core.API.Nicknames
+    assert(w.api.RegisterProvider("world", { playerOnly = playerOnly, priority = 10,
+        resolve = function(unit, name, fullName, checked)
+            assert(not combat, "player provider called in combat")
+            w.calls = w.calls + 1
+            if not playerOnly or checked or host.UnitIsPlayer(unit) then return w.nicks[name] end
+        end }))
     function w.Notify(unit) return core.API.Nicknames.NotifyChanged("world", unit) end
     function w.EndCombat()
         combat = false
@@ -67,6 +76,48 @@ for _, later in ipairs({ "Bob", false }) do
     w.units.target = later or nil
     w.EndCombat()
     assert(w.resolve("party1") == "New", "a target swap in combat kept the old nickname: " .. w.resolve("party1"))
+end
+
+-- A pet with the name of a nicknamed player keeps its own name in combat too.
+do
+    local w = World(true)
+    w.units.pet = "Alice"
+    assert(w.resolve("party1") == "Old" and w.resolve("pet") == "Alice")
+    combat = true
+    local player, pet = w.resolve("party1"), w.resolve("pet")
+    combat = false
+    assert(player == "Old" and pet == "Alice", "combat showed the player as " .. player .. " and the pet as " .. pet)
+end
+
+-- Mixed providers must keep the player and pet separate even when both full names are identical.
+do
+    local w = World(true)
+    w.units.pet = "Alice"
+    local petName, genericCalls = nil, 0
+    assert(w.api.RegisterProvider("generic", function(unit)
+        assert(not combat, "generic provider called in combat")
+        genericCalls = genericCalls + 1
+        if unit == "pet" then return petName end
+    end, 1))
+    combat = true
+    local pet = w.resolve("pet")
+    assert(pet == "Alice", "mixed providers gave a cold pet the player's nickname: " .. pet)
+    w.EndCombat()
+    assert(w.resolve("pet") == "Alice", "the player's full-name cache leaked to the pet")
+    local calls, reads, generic = w.calls, w.playerReads, genericCalls
+    for _ = 1, 10 do assert(w.resolve("pet") == "Alice" and w.resolve("party1") == "Old") end
+    assert(w.calls == calls and genericCalls == generic, "a cached native name repeated provider calls")
+    assert(w.playerReads == reads + 20, "repeated player checks in mixed mode")
+    petName = "Buddy"
+    assert(w.api.NotifyChanged("generic", "pet"))
+    assert(w.resolve("pet") == "Buddy" and w.resolve("party1") == "Old", "pet edit replaced a player nickname")
+    w.nicks.Alice = "New"
+    w.Notify("party1")
+    combat = true
+    assert(w.resolve("pet") == "Buddy" and w.resolve("party1") == "New", "a player edit lost the pet's frozen nickname")
+    w.EndCombat()
+    assert(w.api.UnregisterProvider("generic"))
+    assert(w.resolve("pet") == "Alice", "a removed provider's pet nickname survived")
 end
 end
 assert(api.RegisterProvider("budget", function() return "Budget" end, 200))
