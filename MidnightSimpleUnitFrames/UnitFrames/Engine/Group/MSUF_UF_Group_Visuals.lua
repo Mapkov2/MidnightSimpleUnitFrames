@@ -897,7 +897,19 @@ end
 
 --- Everything the health fade caches on a frame: the plain seed, the secret
 --- throttle's range key and the boolean-alpha mark (element apply and disable).
-local function ClearHealthFadeState(frame)
+local function ClearHealthFadeState(frame, keepFade)
+  -- Release only the health factor. Range may still own the bar through a secret boolean.
+  local bar = frame.hpBar
+  if not keepFade and bar then
+    local inAlpha = frame._msufGFRangeHealthBoolIn
+    if inAlpha and frame._msufGFVisualHealthBoolApplied then
+      SetAlphaFromBoolean(bar, frame._msufGFRangeHealthBool, inAlpha, frame._msufGFRangeHealthBoolOut, "_msufGFVisualHealthAlpha")
+    elseif not inAlpha and bar._msufGFVisualHealthAlpha ~= nil then
+      SetAlphaCached(bar, frame._msufGFRangeHealthAlpha or 1, "_msufGFVisualHealthAlpha")
+      bar._msufGFVisualHealthAlpha = nil
+      frame._msufGFVisualHealthAlpha = nil
+    end
+  end
   ClearHealthFadeSeed(frame)
   frame._msufGFHealthFadeSecretRangeBoolKnown = nil
   frame._msufGFHealthFadeSecretRangeBoolIn = nil
@@ -1012,7 +1024,7 @@ local function UpdateHealthFade(frame, cfg, seedHP, seedMaxHP, event, percentRea
   if rangeBoolKnown then
     if SetAlphaFromBoolean(frame.hpBar, rangeBool, alpha * rangeBoolIn, alpha * rangeBoolOut, "_msufGFVisualHealthAlpha") then
       frame._msufGFVisualHealthAlpha = nil
-      frame._msufGFVisualHealthBoolApplied = true
+      frame._msufGFVisualHealthBoolApplied = cfg.runtimeOnHealth and true
       return
     end
     local safe = PlainBool(rangeBool)
@@ -1433,14 +1445,12 @@ local function ApplyNameBar(frame, cfg)
 end
 
 function GroupVisuals.Apply(frame)
-  if frame then
-    frame._msufGFDeadBgState = nil
-    frame._msufGFDeadBgOffline = nil
-    ClearHealthFadeState(frame)
-  end
   CompileVisualRuntime(frame and frame.MSUFSpec)
   local cfg = frame and frame.MSUFSpec and frame.MSUFSpec.group
   if frame then
+    frame._msufGFDeadBgState = nil
+    frame._msufGFDeadBgOffline = nil
+    ClearHealthFadeState(frame, cfg and cfg.runtimeOnHealth)
     local goneFn = cfg and cfg.runtimeOnDeadBg or nil
     frame._msufGFVisualRuntimeGroup = cfg
     frame._msufGFVisualRuntimeGone = goneFn

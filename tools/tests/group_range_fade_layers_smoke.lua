@@ -18,12 +18,14 @@ end })
 local frame, GF, methods = w.group, w.GF, w.h.widgets.Methods
 -- What the player sees per region: the client resolves a boolean write by the real range state.
 local shown, writes = {}, 0
+local otherBar, otherWrites = GF.FrameForUnit("raid2").hpBar, 0
 local SetAlpha, SetAlphaFromBoolean = methods.SetAlpha, methods.SetAlphaFromBoolean
 function methods:SetAlpha(alpha)
     shown[self], writes = alpha, writes + 1
     return SetAlpha(self, alpha)
 end
 function methods:SetAlphaFromBoolean(value, whenTrue, whenFalse)
+    if self == otherBar then otherWrites = otherWrites + 1 end
     if w.Secrets.IsSecret(value) then value = inRange end
     shown[self], writes = value and whenTrue or whenFalse, writes + 1
     return SetAlphaFromBoolean(self, value, whenTrue, whenFalse)
@@ -96,6 +98,19 @@ for _, protected in ipairs({ true, false }) do
     assert(writes == first, "an unchanged refresh wrote more opacities: " .. first .. " -> " .. writes)
 end
 
+-- A range-only write on another member must not count as a health fade to release on the next apply.
+conf.healthFadeEnabled = false
+for _, protected in ipairs({ true, false }) do
+    secret = protected
+    Apply("health")
+    Range(false)
+    Apply("health")
+    otherWrites = 0
+    Apply("health")
+    assert(shown[otherBar] == 0.4 and otherWrites <= (secret and 2 or 1),
+        "raid2 repeated a range-only opacity on refresh: " .. otherWrites)
+end
+
 -- The health fade owns the same bar opacity. It must come back over the restored bar.
 conf.healthFadeEnabled, conf.healthFadeThreshold, conf.healthFadeAlpha = true, 10, 0.5
 Apply("frame")
@@ -124,10 +139,57 @@ w.S.pct = 0.94
 Apply("health")
 assert(shown[frame.hpBar] == 1, "a member below the threshold faded")
 w.S.secret = true
-local stop = w.Watch(root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Group/MSUF_UF_Group_Visuals.lua")
+local visuals = root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Group/MSUF_UF_Group_Visuals.lua"
+local stop = w.Secrets.Watch(visuals, { strict = true })
 Range(false)
 local violations = stop()
 assert(#violations == 0, table.concat(violations, "\n"))
 assert(shown[frame.hpBar] == 0.4, "secret health did not preserve the range fade")
 w.S.secret = false
+
+-- Leaving the fade must restore the bar even if another visual keeps the element enabled.
+w.S.pct = 1
+for _, mode in ipairs({ "none", "frame", "health" }) do
+    local layer = mode == "health" and mode or "frame"
+    local range = mode ~= "none"
+    local base = mode == "health" and 0.4 or 1
+    conf.healthFadeEnabled, conf.healthFadeAlpha = true, 0.5
+    Apply(layer, range)
+    Range(false)
+    w:Fire(frame, "raid1", "UNIT_HEALTH")
+    assert(shown[frame.hpBar] == base * 0.5, mode .. " missing fade before disable")
+    conf.healthFadeEnabled = false
+    Apply(layer, range)
+    assert(shown[frame.hpBar] == base, mode .. " kept the faded opacity after disable")
+    conf.healthFadeEnabled = true
+    Apply(layer, range)
+    assert(shown[frame.hpBar] == base * 0.5, mode .. " did not fade again")
+    conf.healthFadeAlpha = 1
+    Apply(layer, range)
+    assert(shown[frame.hpBar] == base, mode .. " kept the fade at 100% opacity")
+    Range(true)
+end
+
+-- A color-only refresh does not run GroupRangeFade, so the existing boolean still owns the range factor.
+conf.healthFadeAlpha = 0.5
+Apply("health")
+Range(false)
+assert(shown[frame.hpBar] == 0.2)
+conf.healthFadeEnabled = false
+stop = w.Secrets.Watch(visuals, { strict = true })
+GF.RefreshColors("raid")
+w.h:RunTimers()
+violations = stop()
+assert(#violations == 0, table.concat(violations, "\n"))
+assert(shown[frame.hpBar] == 0.4, "a partial apply did not return the bar to its range opacity")
+conf.healthFadeEnabled = true
+Range(true)
+Apply("frame", false)
+local spec = frame.MSUFSpec
+assert(shown[frame.hpBar] == 0.5)
+for _, key in ipairs({ "healthFadeEnabled", "targetIndicator", "focusIndicator", "deadBgEnabled", "debuffStripeEnabled", "nameBarEnabled" }) do
+    spec.group[key] = false
+end
+assert(w.UF.ApplySpec(frame, spec, "MSUF_APPLY", { GroupVisuals = true }))
+assert(not frame._msufActiveElements.GroupVisuals and shown[frame.hpBar] == 1, "disabling GroupVisuals left the bar faded")
 print("group_range_fade_layers_smoke: ok " .. flavor)
