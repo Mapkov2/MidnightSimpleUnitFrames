@@ -124,6 +124,7 @@ local function EnsureAuraCombatScanner()
                     cap = { name = type(cap) == "string" and cap or nil }
                     captured[entry.value] = cap
                     self._count = (self._count or 0) + 1
+                    M._auraBlacklistScanSeq = (M._auraBlacklistScanSeq or 0) + 1
                     self._recent[#self._recent + 1] = entry.icon or "Interface\\Icons\\INV_Misc_QuestionMark"
                 end
                 if type(entry.name) == "string" then cap.name = entry.name end
@@ -197,7 +198,7 @@ local function CreateLiveScanValues(unit, lane)
         for _ in pairs(CapturedAuras(false)) do count = count + 1 end
         return count
     end
-    local liveScanCache, liveScanSeq
+    local liveScanCache, cachedCaptures, liveScanSeq
     local function LiveAuraValues()
         local values, unreadable, blocked
         if type(Model.LiveBlacklistAuraValues) == "function" then
@@ -228,19 +229,22 @@ local function CreateLiveScanValues(unit, lane)
         if #values == 0 then
             values = { { value = nil, text = Tr("No readable auras right now") } }
         end
-        liveScanCache, liveScanSeq = values, M._auraBlacklistScanSeq
+        M._auraBlacklistScanSeq = (M._auraBlacklistScanSeq or 0) + 1
+        liveScanCache, cachedCaptures, liveScanSeq = values, captured, M._auraBlacklistScanSeq
         return values, tonumber(unreadable) or 0, blocked == true
     end
     local function CachedAuraValues()
-        if liveScanCache and liveScanSeq == M._auraBlacklistScanSeq then return liveScanCache end
-        -- No scan ran in this menu session yet: show the session capture
+        local captured = CapturedAuras(false)
+        if cachedCaptures == captured and liveScanSeq == M._auraBlacklistScanSeq then return liveScanCache end
+        -- Nothing scanned here since the captures changed: show the session capture
         -- store as-is (a plain table read - no unit scan happens here).
         local values = {}
-        for id, cap in pairs(CapturedAuras(false)) do values[#values + 1] = CapturedAuraEntry(id, cap) end
+        for id, cap in pairs(captured) do values[#values + 1] = CapturedAuraEntry(id, cap) end
         if #values == 0 then
             return { { value = nil, text = Tr("No scan yet - click Rescan") } }
         end
         table.sort(values, ByText)
+        liveScanCache, cachedCaptures, liveScanSeq = values, captured, M._auraBlacklistScanSeq
         return values
     end
     local function CurrentLiveAura()

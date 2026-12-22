@@ -112,3 +112,59 @@ mw:Fire("PLAYER_REGEN_DISABLED")
 Tick(3)
 assert(reads == 0 and not scanner:IsShown(), "combat started a paused scan")
 scanner.Finish(false)
+
+M.Open("uf_editor")
+
+-- A Rescan's list holds until the session captures change: the picker shows what the combat scanner, or the list of the other
+-- window layout, did to them since, without another scan.
+local Model, live = mw.core.MSUF_Auras3.MenuModel, { 1459, 6673 }
+Model.LiveBlacklistAuraValues = function()
+    reads = reads + 1
+    local values = {}
+    for i, id in ipairs(live) do values[i] = { value = id, name = "Aura " .. id, text = "Aura " .. id, icon = 134400 } end
+    return values, 0, false
+end
+-- The control in the list view the window shows now: each window layout keeps its own copy.
+local function Shown(label)
+    for _, frame in ipairs(mw.world.widgets.frames) do
+        local text, parent = frame._msuf2Title or frame._msuf2Label, frame
+        if text and text.GetText and text:GetText() == label then
+            while parent and parent ~= M.cache.aura_lists.wrapper do parent = parent:GetParent() end
+            if parent then return frame end
+        end
+    end
+    error("the shown list has no control named " .. label, 2)
+end
+local function Picker() return Shown("Active auras on this frame") end
+local function Listed()
+    local ids = {}
+    for _, item in ipairs(Picker().values()) do ids[#ids + 1] = item.value end
+    table.sort(ids)
+    return table.concat(ids, " ")
+end
+local function OpenList(windowState)
+    M.frame._msuf2WindowState = windowState
+    assert(M.AuraLists.Open("player", nil, "buff"), "the player editor did not reopen its buff blacklist")
+    mw:RunTimers()
+end
+OpenList()
+MenuWorld.FireScript(Shown("Rescan"), "OnClick", "LeftButton")
+assert(Listed() == "1459 6673", "Rescan listed " .. Listed())
+local picker = Picker()
+MenuWorld.FireScript(Shown("Start combat scan"), "OnClick", "LeftButton")
+live = { 21562 }
+scanner:GetScript("OnUpdate")(scanner, 0.4)
+MenuWorld.FireScript(scanner.stopBtn, "OnClick", "LeftButton")
+mw:RunTimers()
+local before = reads
+assert(M.auraBlacklistVerify.sessionCount == 3 and Listed() == "1459 6673 21562",
+    "the picker hides an aura the scan captured: " .. Listed())
+OpenList("maximized")
+assert(Picker() ~= picker and reads == before, "the maximized window has no list of its own, or opening it scanned")
+mw.env.IsShiftKeyDown = function() return true end
+MenuWorld.FireScript(Shown("Rescan"), "OnClick", "LeftButton")
+mw.env.IsShiftKeyDown = function() return false end
+OpenList()
+assert(Picker() == picker and Listed() == "21562", "the picker lists cleared captures: " .. Listed())
+assert(reads == before + 1, "reading the picker scanned the unit")
+print("menu_scanner_lifecycle: ok")
