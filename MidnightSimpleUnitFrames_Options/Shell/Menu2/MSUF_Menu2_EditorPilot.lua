@@ -378,6 +378,8 @@ local function RevealResult(page, exact)
         if not groupOwner then return false end
         parts = { groupOwner }
     end
+    -- The index names a castbar switch by its provider memory: castbarTargetBackend... or bossCastbarBackend..., the row by its backend.
+    local backendKey = type(requestedKey) == "string" and requestedKey:match("^(general%.%a*[Cc]astbar%a*Backend)BeforeHide$")
     local found, owner, rank
     -- Only the part the reveal lands in is placed (ui:Reveal reads its settings).
     for _, part in ipairs(parts) do
@@ -387,7 +389,6 @@ local function RevealResult(page, exact)
             if not identity and requestedId then
                 for _, alias in ipairs(row.aliases or {}) do if alias == requestedId then identity = true break end end
             end
-            local backendKey = type(requestedKey) == "string" and requestedKey:gsub("CastbarBackendBeforeHide$", "CastbarBackend")
             local keyMatch = not requestedKey or requestedKey == row.savedKey or requestedKey == row.companionKey
                 or (backendKey and backendKey == row.savedKey)
                 or (type(row.companionKey) == "string" and row.companionKey:sub(1, 1) == "^"

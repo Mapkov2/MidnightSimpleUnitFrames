@@ -225,6 +225,23 @@ local function CheckBarLook(ui)
     assert(M.activeKey == "frame_defaults" and ui.scope == "all frames")
 end
 
+-- The search index names a castbar switch by its provider memory key. The result opens the switch of its own unit.
+local function CheckCastbarSwitchResults()
+    local backends = { player = "castbarPlayerBackend", target = "castbarTargetBackend", focus = "castbarFocusBackend",
+        boss = "bossCastbarBackend", arena = "arenaCastbarBackend" }
+    for unit, backend in pairs(backends) do
+        if M.SupportsFrameScope(unit) then
+            local ui = EnsureLaidOut(assert(M.EditorPilot.Open(unit)))
+            local control = "menu2.uf_" .. unit .. ".unit.castbar.enabled"
+            local opened = M.EditorPilot.RevealResult("uf_" .. unit, { controlId = control, settingKey = "general." .. backend .. "BeforeHide" })
+            local row = ui.inspectedSetting
+            assert(opened and ui.scope == unit and row and row.control == control, "the " .. unit .. " castbar result opened nothing")
+            assert(not M.EditorPilot.RevealResult("uf_" .. unit, { controlId = control, settingKey = "general.castbarPetBackendBeforeHide" }),
+                "a foreign castbar key opened the " .. unit .. " switch")
+        end
+    end
+end
+
 local function CheckPilot()
     local gradient = "menu2.opt.bars.global.gradient.enable.gradient"
     local name = "menu2.uf_target.unit.text.name.show"
@@ -239,6 +256,7 @@ local function CheckPilot()
     ui:Layout()
     ui:RefreshSelection()
     CheckBarLook(ui)
+    CheckCastbarSwitchResults()
     local blizzardFrames = "menu2.auras3_styling.auras.style.appearance.blizzard-aura-frames.hide-"
     -- The Blizzard aura frame switches live on Player's Buffs and Debuffs (All frames steps, AF-B1).
     for _, lane in ipairs({ "buff", "debuff" }) do
