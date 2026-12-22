@@ -1,8 +1,26 @@
 local _, MSUF = ...
 local W, F, V = MSUF.ProfileWorkbench, MSUF.ProfileFields, MSUF.ProfileVariants
+-- The factory's places count in its own screen height (WoW Forever): they are given in the height the profile's frame
+-- counts in. The profile's number has been rounded by every screen change since, so within rounding it is the default.
+local function FactoryDefaults(db)
+    local defaults = MSUF.PublicGlobals.MSUF_CreateFactoryDefaultProfile()
+    for root, conf in pairs(defaults or {}) do
+        local own = db[root]
+        if type(conf) == "table" and conf.screenPositionMode == "relativeHeight" and type(own) == "table" then
+            local height = own.screenPositionMode == "relativeHeight" and own.screenPositionHeight or UIParent:GetHeight()
+            F.ScaleScreenPlace(conf, height / conf.screenPositionHeight)
+            conf.screenPositionHeight = height
+            for key in pairs(F.ScreenPlace) do
+                local value, now = conf[key], own[key]
+                if type(value) == "number" and type(now) == "number" and math.abs(value - now) < 1e-6 then conf[key] = now end
+            end
+        end
+    end
+    return defaults
+end
 function W.Changes()
     local db = MSUF.History.EnsureDB()
-    local defaults = MSUF.PublicGlobals.MSUF_CreateFactoryDefaultProfile()
+    local defaults = FactoryDefaults(db)
     if not defaults then return nil, "Factory defaults are unavailable." end
     local changes, why = F.Diff(defaults, db, 8192)
     if not changes then return nil, why end
@@ -17,9 +35,10 @@ function W.InspectSetting(settingKey)
     local path = {}
     for field in tostring(settingKey or ""):gmatch("[^.]+") do path[#path + 1] = tonumber(field) or field end
     if not F.Path(path) then return nil end
-    local defaults = MSUF.PublicGlobals.MSUF_CreateFactoryDefaultProfile()
+    local db = MSUF.History.EnsureDB()
+    local defaults = FactoryDefaults(db)
     if not defaults then return nil end
-    local value = F.Read(MSUF.History.EnsureDB(), path)
+    local value = F.Read(db, path)
     local default = F.Read(defaults, path)
     return { path = path, default = F.CopySnapshot(default), effective = F.CopySnapshot(value),
         source = V.Source(path) or (value == nil and "Default / not set" or "Profile value") }
