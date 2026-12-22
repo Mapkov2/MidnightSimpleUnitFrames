@@ -138,7 +138,7 @@ local function NativeRead(view)
         -- (secret) percent needs the client to evaluate the curve natively.
         local percent = UnitPowerPercent(unit, power, false)
         if Number(percent) then return percent end
-        return nil, true
+        return nil, true, nil, percent
     end
     local value, maximum = UnitPower(unit, power), UnitPowerMax(unit, power)
     if Number(value) and Number(maximum) and maximum > 0 then return value / maximum end
@@ -153,8 +153,14 @@ local function Write(view, r, g, b)
 end
 -- A restricted percentage: the client evaluates the curve, and its colour
 -- goes to the bar unread.
-local function PaintNative(view)
-    local color = UnitPowerPercent(view.unit, view.power, false, view.curve)
+local function PaintNative(view, percent)
+    local color
+    if MSUF.Client.SecretCaps then
+        if E.NotSecret(percent) then return end
+        color = view.curve:Evaluate(percent)
+    else
+        color = UnitPowerPercent(view.unit, view.power, false, view.curve)
+    end
     if not (color and color.GetRGB) then return end
     view.pr = nil
     Write(view, color:GetRGB())
@@ -171,19 +177,19 @@ local function PaintPip(view, color)
 end
 local function Paint(view)
     if not view.enabled or not view.hasThreshold or view.suspended or view.writing then return end
-    local fraction, restricted = Read(view)
+    local fraction, restricted, _, sample = Read(view)
     if fraction then
         if view.classResource then return PaintPip(view, RuleColor(view, fraction)) end
         Write(view, EvaluatePlain(view, fraction))
     elseif restricted then
-        PaintNative(view)
+        PaintNative(view, sample)
     end
 end
 -- Every pip of a class resource shares its unit, power and rules (Refresh adds
 -- each CLASS rule to every pip), so one read and one rule pass per event serve
 -- them all. Pips past the current maximum are hidden; they are painted when
 -- they show, by the owner's write (View) or the next event.
-local batchUnit, batchPower, batchFraction, batchRestricted, batchColor
+local batchUnit, batchPower, batchFraction, batchRestricted, batchColor, batchSample
 local function PaintBatched(view)
     if not view.classResource then return Paint(view) end
     local shown = E.CP.currentMax
@@ -191,13 +197,14 @@ local function PaintBatched(view)
     if not view.enabled or not view.hasThreshold or view.suspended or view.writing then return end
     if batchUnit ~= view.unit or batchPower ~= view.power then
         batchUnit, batchPower = view.unit, view.power
-        batchFraction, batchRestricted = Read(view)
+        local maximum
+        batchFraction, batchRestricted, maximum, batchSample = Read(view)
         batchColor = batchFraction and RuleColor(view, batchFraction) or nil
     end
     if batchFraction then
         PaintPip(view, batchColor)
     elseif batchRestricted then
-        PaintNative(view)
+        PaintNative(view, batchSample)
     end
 end
 local function UpdateCurve(view)
@@ -310,7 +317,8 @@ local function Overlay(host)
             -- form alpha separate from the overlay's other visibility rules.
             local visual = PixelLayoutRegion(CreateFrame("Frame", nil, overlay))
             visual:SetAllPoints(overlay)
-            visual:SetAlpha(host:GetAlpha())
+            local alpha = host:GetAlpha()
+            if not MSUF.Client.CanUseColor or MSUF.Client.CanUseColor(alpha) then visual:SetAlpha(alpha) end
             overlay.formVisual, E.CP.druidMarkVisual = visual, visual
         end
         overlays[host] = overlay
@@ -555,7 +563,7 @@ local function OnEvent(_, event, unit, token)
             Refresh()
             return
         end
-        batchUnit, batchPower = nil, nil
+        batchUnit, batchPower, batchSample = nil, nil, nil
         if event == "PLAYER_TARGET_CHANGED" or event == "COMBO_TARGET_CHANGED" then
             for i = 1, #active do if active[i].classResource then PaintBatched(active[i]) end end
             return
@@ -586,7 +594,7 @@ local function IsPending() return pending end
     events:SetScript("OnEvent", OnEvent)
     return { Refresh = Refresh, Disable = Disable, PowerChanged = PowerChanged, IsPending = IsPending,
         PaintSample = function()
-            batchUnit, batchPower = nil, nil
+            batchUnit, batchPower, batchSample = nil, nil, nil
             for _, view in ipairs(active) do PaintBatched(view) end
         end,
     }

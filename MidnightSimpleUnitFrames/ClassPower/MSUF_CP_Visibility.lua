@@ -5,6 +5,8 @@ local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "ClassPower/MSU
 local V = {}
 MSUF.ResourceVisibility = V
 local entries, curves = {}, {}
+local HealthAlpha = MSUF.Client.HealthAlpha or UnitHealthPercent
+local PowerAlpha = MSUF.Client.PowerAlpha or UnitPowerPercent
 local events, SyncEvents
 
 local function Combat(event)
@@ -83,11 +85,11 @@ local function Paint(entry, event)
         if power == nil then region:SetAlpha(1) return end
     end
     local curve = Curve(full, empty)
-    if curve and entry.kind == "health" and UnitHealthPercent then
-        region:SetAlpha(UnitHealthPercent("player", false, curve))
+    if curve and entry.kind == "health" and HealthAlpha then
+        region:SetAlpha(HealthAlpha("player", false, curve))
         return
-    elseif curve and entry.kind ~= "health" and UnitPowerPercent then
-        region:SetAlpha(UnitPowerPercent("player", power, true, curve))
+    elseif curve and entry.kind ~= "health" and PowerAlpha then
+        region:SetAlpha(PowerAlpha("player", power, true, curve))
         return
     end
     if entry.kind == "health" then

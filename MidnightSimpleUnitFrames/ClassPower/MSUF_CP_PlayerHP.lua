@@ -436,7 +436,8 @@ local function ReadTextSlot(src)
         r, g, b, a = src._msufTextR, src._msufTextG, src._msufTextB, src._msufTextA
         if r == nil and src.GetTextColor then
             r, g, b, a = src:GetTextColor()
-            if IsSecretValue(r) then return text, r, g, b, a, true end
+            if MSUF.Client.CanUseColor and not MSUF.Client.CanUseColor(r, g, b, a) then return text, 1, 1, 1, 1 end
+            if IsSecretValue(r) or IsSecretValue(g) or IsSecretValue(b) or IsSecretValue(a) then return text, r, g, b, a, true end
         end
     end
     return text, r, g, b, a
