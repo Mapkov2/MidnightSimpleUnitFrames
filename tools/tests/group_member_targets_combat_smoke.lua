@@ -563,6 +563,18 @@ do
     end
     assert(#ActiveTickers() == 0, "target ticker stayed alive after hiding all standalone buttons")
 
+    -- "Player Name Color: Custom color" is one colour for every name, also on the samples of the member targets and group pets.
+    local general = h2.env.MSUF_DB.general
+    general.nameColorMode, general.nameColorR, general.nameColorG, general.nameColorB = "CUSTOM", 0.25, 0.5, 0.75
+    h2.GF.RefreshColors()
+    h2:RunTimers()
+    for _, prefix in ipairs({ "targets", "pets" }) do
+        local samples = h2.GF.RenderAdditionalPreview(h2.env.UIParent, "party", prefix, 5, { showDisabled = true })
+        local shown = NameColour(samples.buttons[1].Name:GetTextColor())
+        assert(shown == "0.25 0.50 0.75", "the sample of " .. prefix .. " ignores the shared custom name colour: " .. shown)
+    end
+    general.nameColorMode = "DEFAULT"
+
     -- The visibility driver hides allied boss buttons while the boss is hostile.
     if h2.GF.ADDITIONAL_HAS_BOSS_UNITS then
         local origRole = h2.GF.GetUnitGroupRole
