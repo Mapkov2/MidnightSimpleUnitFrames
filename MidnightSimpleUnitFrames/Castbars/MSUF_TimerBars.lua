@@ -124,6 +124,10 @@ function Bars.IsPreview()
     return editing or manualPreview
 end
 local function Clear(state)
+    if state.wakeAt then
+        MSUF.Scheduler.CancelScheduled(state)
+        state.wakeAt = nil
+    end
     state.active, state.paused, state.deadline, state.lastSecond = false, false, nil, nil
     if not state.frame then return end
     if state.enabled and Bars.IsPreview() then
@@ -131,12 +135,33 @@ local function Clear(state)
         state.frame:Show()
     else state.frame:Hide() end
 end
+-- A countdown hidden behind the native numbers needs only its final wakeup.
+for _, state in pairs(byCountdown) do
+    state.expire = function()
+        if not state.wakeAt then return end
+        if Clock() < state.wakeAt then
+            MSUF.Scheduler.ScheduleAt(state, state.wakeAt, state.expire)
+            return
+        end
+        state.wakeAt = nil
+        Clear(state)
+        SyncNative()
+    end
+end
 local function Show(state, now)
     if not state.enabled then return end
     local preview = Bars.IsPreview()
     local visible = preview or state.active
     if visible and not preview and state.numbersAt and not state.showUnderNumbers then
         visible = state.value >= state.numbersAt * 1000
+        if not visible and not state.wakeAt then
+            state.paused, state.wakeAt = true, state.deadline
+            MSUF.Scheduler.ScheduleAt(state, state.deadline, state.expire)
+        end
+    elseif state.wakeAt then
+        MSUF.Scheduler.CancelScheduled(state)
+        state.paused, state.wakeAt = false, nil
+        state.value = math.max(0, state.deadline - now) * 1000
     end
     if visible then Bars.Paint(state, now, preview) end
     state.frame:SetShown(visible == true)
@@ -159,6 +184,10 @@ local function StartCountdown(timerType, seconds, total)
     local state = byCountdown[timerType]
     if not state or not state.enabled or not Number(seconds) or not Number(total) then return end
     if seconds <= 0 or total <= 0 then Clear(state) return end
+    if state.wakeAt then
+        MSUF.Scheduler.CancelScheduled(state)
+        state.wakeAt = nil
+    end
     state.active, state.paused, state.rising = true, false, false
     state.deadline, state.value, state.maximum = Clock() + seconds, seconds * 1000, total * 1000
     state.label, state.lastSecond = MSUF.Translate(Bars.Labels[state.id]), nil

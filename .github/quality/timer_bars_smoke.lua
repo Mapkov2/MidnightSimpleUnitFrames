@@ -67,6 +67,11 @@ ns.Lifecycle = {
     SystemOff = function(system) return system == "unitframes" and unitFramesOff end,
     OnSystemStop = function(system, fn) if system == "unitframes" then stopUnitFrames = fn end end,
 }
+local wakes = {}
+ns.Scheduler = {
+    ScheduleAt = function(key, at, callback) wakes[key] = { at, callback } end,
+    CancelScheduled = function(key) wakes[key] = nil end,
+}
 function ns.EventBus:Register(event, key, callback) self.listeners[key] = callback end
 function ns.EventBus:Unregister(event, key) self.listeners[key] = nil end
 function ns.Require(name)
@@ -101,6 +106,12 @@ local function fire(event, ...)
 end
 local function tick(seconds)
     now = now + seconds
+    for key, wake in pairs(wakes) do
+        if wake[1] <= now then
+            wakes[key] = nil
+            wake[2]()
+        end
+    end
     if driver.scripts.OnUpdate then driver.scripts.OnUpdate(driver, seconds) end
 end
 if arg[2] ~= "without-feature" then
@@ -177,8 +188,25 @@ nativeBar:SetAlpha(1)
 assert(not nativeBar:IsShown(), "native fade completion cannot expose the suppressed child")
 tick(10)
 assert(not countdown.frame.shown and countdown.active, "golden numbers own the last thirty seconds by default")
+assert(not driver.scripts.OnUpdate and next(wakes), "numbers-only phase still ticks")
+tick(3)
 Bars.Set("countdown", "showUnderNumbers", true)
-assert(countdown.frame.shown)
+assert(countdown.frame.shown and math.abs(countdown.value - 27000) < 0.001 and not next(wakes))
+Bars.Set("countdown", "showUnderNumbers", false)
+fire("START_PLAYER_COUNTDOWN", "guid", 5, 5)
+assert(not driver.scripts.OnUpdate and not nativeBar:IsShown())
+tick(2)
+fire("START_PLAYER_COUNTDOWN", "guid", 6, 6)
+tick(3)
+assert(countdown.active and not nativeBar:IsShown(), "old deadline ended replacement")
+fire("MIRROR_TIMER_START", "BREATH", 25000, 180000, -1, false, "Breath")
+tick(3)
+assert(not countdown.active and nativeBar:IsShown() and driver.scripts.OnUpdate and not next(wakes))
+fire("MIRROR_TIMER_STOP", "BREATH")
+fire("START_PLAYER_COUNTDOWN", "guid", 5, 5)
+fire("CANCEL_PLAYER_COUNTDOWN")
+assert(not next(wakes) and nativeBar:IsShown())
+Bars.Set("countdown", "showUnderNumbers", true)
 fire("START_PLAYER_COUNTDOWN", "guid", 5, 5)
 assert(countdown.deadline == now + 5, "replacement countdown uses its new deadline")
 tick(5)
@@ -191,9 +219,9 @@ Bars.Set("battle", "enabled", true)
 fire("START_TIMER", 1, 15, 60)
 assert(Bars.States.battle.frame.shown)
 tick(5)
-assert(not Bars.States.battle.frame.shown)
+assert(not Bars.States.battle.frame.shown and not driver.scripts.OnUpdate and next(wakes))
 fire("PLAYER_ENTERING_WORLD")
-assert(not Bars.States.battle.active, "zoning clears the battleground timer")
+assert(not Bars.States.battle.active and not next(wakes), "zoning clears the battleground timer")
 mirrorData[1] = { "BREATH", 120000, 180000, -1, 0, "Breathing" }
 mirrorValues.BREATH = 120000
 fire("PLAYER_ENTERING_WORLD")
