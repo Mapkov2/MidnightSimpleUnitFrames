@@ -336,6 +336,25 @@ do
     TypedOnPlayer(timerBar, "x", 99999, function() return timers.Get("breath", "x") end, 2000)
     TypedOnPlayer(box.handleTimer_breath_time, "y", 999, function() return timers.Get("breath", "timeY") end, 300)
     typed = typed + 2
+    -- The strip works with the saved place, not with where the preview happens to draw the part.
+    box.mock.GetCenter = function() return 0, 0 end
+    local function Placed(grip, key, value)
+        grip.GetCenter = function() return 37, 91 end
+        TypedOnPlayer(grip, key:match("[xX]$") and "x" or "y", value, function() return timers.Get("breath", key) end, value)
+        grip.GetCenter = nil
+        typed = typed + 1
+    end
+    Placed(timerBar, "y", 210) Placed(timerBar, "x", 12)
+    Placed(box.handleTimer_breath_label, "labelX", 10)
+    if client == "Mainline" then
+        g.showGCDBar, g.gcdBarDetached = true, true
+        assert(player:SelectPart("GCD bar")) box:RequestRefresh("SMOKE_GCD") mw:RunTimers()
+        box.handleGcdBar.GetCenter = function() return 37, 91 end
+        TypedOnPlayer(box.handleGcdBar, "y", -150, function() return tonumber(g.gcdBarY) or -180 end, -150)
+        typed = typed + 1
+        box.handleGcdBar.GetCenter, g.showGCDBar, g.gcdBarDetached = nil, nil, nil
+    end
+    box.mock.GetCenter = nil
     assert(player:SelectPart("Castbar")) mw:RunTimers()
     assert(not timerBar:IsShown() and box._selectedHandle ~= timerBar, client .. ": the timer handle stayed after its part was left")
 end

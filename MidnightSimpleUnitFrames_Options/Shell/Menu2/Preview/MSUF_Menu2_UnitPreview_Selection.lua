@@ -635,7 +635,7 @@ function Preview.ReadSelectionCoordinates(box, handle)
     -- Show the configured offset for anchored controls. A different zoom
     -- or parent scale must not change a value in the selection bar.
     if fields and (fields.auraPreviewKind or fields.section == "status" or fields.section == "castbar"
-        or fields.classPower or fields.detachedPower or fields.texLayer
+        or fields.classPower or fields.detachedPower or fields.texLayer or fields.timerBar or fields.gcdBar
         or fields.text) then
         local x, y = ReadHandleOffsets(handle)
         if fields.text then
