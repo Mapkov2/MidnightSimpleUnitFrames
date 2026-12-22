@@ -1,12 +1,17 @@
 -- lua tools/tests/group_roster_layout_refresh_smoke.lua <root> [flavor]
 -- What a settled roster change has to bring along besides the unit tokens, on the real group runtime:
--- the block anchor covers every subgroup that is shown.
+-- the block anchor covers every subgroup that is shown, aura icons take the size of the raid's step.
 local root, flavor = arg[1] or ".", arg[2] or "Mainline"
 local subgroup = {}
 local h = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))().New(root, flavor, {
     nativeLayout = true,
     beforeBoot = function(world)
         local env = world.env
+        local members = env.GetNumGroupMembers
+        env.GetNumGroupMembers = function()
+            world.memberReads = (world.memberReads or 0) + 1
+            return members()
+        end
         env.GetRaidRosterInfo = function(index)
             local unit = world.units[index]
             if not unit then return nil end
@@ -88,5 +93,52 @@ do
     raid.preserveRaidGroups, raid.collapseEmptyGroups, raid.sortMode, raid.sortClassPriority = false, false, "INDEX", false
 end
 
+-- Scale Icons for Large Groups: icons shrink above 15 and above 25 members and grow back, without a settings change.
+do
+    local auras = raid.auras
+    raid.auras = true
+    GF.EnsureDB()
+    GF.InvalidateCompiledSpecs("raid")
+    local fallback = GF.CompileSpec("raid")
+    assert(not fallback.auras.dynamicScale and not GF.DynamicAuraScaleStale("raid"), "malformed auras should use the static defaults")
+    raid.auras = auras
+    auras.enabled, auras.dynamicScale, auras.buff.enabled, auras.buff.size, auras.buff.iconScale = true, true, true, 20, 100
+    priority.enabled, priority.autoTanks = true, false
+    for index = 1, 40 do subgroup[index] = nil end
+    h:SetRaid(15)
+    GF.InvalidateCompiledSpecs("raid")
+    h.memberReads = 0
+    GF.CompileSpec("raid")
+    assert(h.memberReads == 1, ("a cold raid aura compile read the roster %d times"):format(h.memberReads))
+    GF.RefreshAll()
+    Settle()
+    assert(GF.TogglePriorityUnit("raid2"))
+    h:RunDeferred()
+    local base
+    for _, step in ipairs({ { 15, 20 }, { 16, 17 }, { 25, 17, true }, { 26, 14 }, { 25, 17 }, { 15, 20 } }) do
+        local count, size, sameStep = unpack(step)
+        h:SetRaid(count)
+        Settle()
+        local checked = { raid = 0, priority = 0 }
+        for key in pairs(checked) do
+            for _, child in ipairs(h:Children(GF.headers[key])) do
+                if child:IsShown() then
+                    local spec = (child._msufVisualFrame or child).MSUFSpec
+                    assert(spec.auras.buffIconSize == size, ("%s button at %d members: %s px icons, expected %d"):format(
+                        key, count, tostring(spec.auras.buffIconSize), size))
+                    checked[key] = checked[key] + 1
+                end
+            end
+        end
+        assert(checked.raid == count and checked.priority == 1, "not every raid and Priority button was checked")
+        if sameStep then assert(GF.CompileSpec("raid") == base, "a join inside one step compiled the raid settings again") end
+        base = GF.CompileSpec("raid")
+    end
+    auras.dynamicScale = false
+    GF.ClearPriorityPins()
+    priority.enabled = false
+    GF.RefreshAll()
+end
+
 assert(#h.violations == 0, h.violations[1])
-print("roster changes carry the raid block along: " .. flavor)
+print("roster changes carry the raid block and the icon size along: " .. flavor)

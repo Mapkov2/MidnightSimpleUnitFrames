@@ -18,7 +18,6 @@ local type = type
 local pairs = pairs
 local floor = math.floor
 local GetNumGroupMembers = GetNumGroupMembers
-local GetTime = GetTime
 local wipe = wipe or table.wipe
 local Clamp01 = UF.Clamp01
 local Num = UF.NumberWithFallback
@@ -58,20 +57,9 @@ end
 
 local NormalizeFrameOutlineStrata = Shared.NormalizeFrameOutlineStrata
 
-local _groupSizeCacheAt, _groupSizeCacheValue = 0, 0
---- Group-size reads are used for dynamic aura scaling. Cache briefly so one
---- refresh pass does not call into roster APIs for every compiled frame.
-local function CachedGroupSize()
-  local now = GetTime and GetTime() or 0
-  if now - _groupSizeCacheAt < 1 then return _groupSizeCacheValue end
-  _groupSizeCacheAt = now
-  _groupSizeCacheValue = GetNumGroupMembers and GetNumGroupMembers() or 0
-  return _groupSizeCacheValue
-end
-
 local function DynamicAuraScale(root)
-  if not (root and root.dynamicScale == true) then return 1 end
-  local n = CachedGroupSize()
+  if type(root) ~= "table" or root.dynamicScale ~= true then return 1 end
+  local n = GetNumGroupMembers and GetNumGroupMembers() or 0
   if n <= 15 then return 1 end
   if n <= 25 then return 0.85 end
   return 0.70
@@ -1263,6 +1251,7 @@ local function CompileCoreAuras(kind, conf)
     stackAnchor = "BOTTOMRIGHT",
     dynamicScale = root and root.dynamicScale == true,
     dynamicScaleValue = auraScale,
+    rosterStep = dynamicScale,
     iconZoom = Num(root and root.iconZoom, 100),
     iconSize = S(conf.auraIconSize, 20, 1),
     spacing = 1,
@@ -2156,6 +2145,12 @@ function GF.CompileSpec(kind, frame, unit, scene)
     return PatchFrameSpec(base, kind, frame, unit, conf)
   end
   return base
+end
+
+--- True when the roster crossed a Scale Icons for Large Groups step since kind's base was compiled.
+function GF.DynamicAuraScaleStale(kind)
+  local base = compiledSpecCache[kind]
+  return base ~= nil and base.auras.rosterStep ~= DynamicAuraScale(base._msufGFConf.auras)
 end
 
 --- The base spec of kind compiled now from conf, uncached (the menu's picture of a profile that is not applied).
