@@ -839,7 +839,7 @@ do
             Fire(source, "OnClick", true)
             Fire(source, "OnDragStart")
             assert(driver._handle == target, "top control stole " .. target._key)
-            local scale = group and (target._previewScale or box._mock._previewScale) * env.UIParent:GetEffectiveScale()
+            local scale = group and (target._previewScale or box._mock._previewScale) * box._mock:GetEffectiveScale()
                 or box._mockEffectiveScale * surface:GetEffectiveScale()
             x, y = x + dx * scale, y + dy * scale
             World.FireScript(driver, "OnUpdate", .016)
