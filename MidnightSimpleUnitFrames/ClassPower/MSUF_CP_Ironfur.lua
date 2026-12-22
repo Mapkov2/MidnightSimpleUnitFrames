@@ -256,6 +256,7 @@ local function Update()
         showHashes = not (_cpDB.bars and _cpDB.bars.guardianIronfurShowHashLines == false)
         baseDuration = IsKnown(URSOCS_ENDURANCE) and 9 or 7
         guardianOfEluneKnown = IsKnown(GUARDIAN_OF_ELUNE)
+        if not guardianOfEluneKnown then goeUntil = 0 end
         cachedVisual = CP.visual
         forceState = true
     end
@@ -405,6 +406,10 @@ local function InvalidateLayout()
     staticDirty = true
 end
 
+local function InvalidateConfig()
+    configDirty = true
+end
+
 local function RefreshVisual()
     cachedVisual = CP.visual
     visualVersion = -1
@@ -438,6 +443,7 @@ local API = {
     Update = Update,
     SetActive = SetActive,
     InvalidateLayout = InvalidateLayout,
+    InvalidateConfig = InvalidateConfig,
     RefreshVisual = RefreshVisual,
     RefreshVisibility = RefreshVisibility,
     IsActive = IsActive,

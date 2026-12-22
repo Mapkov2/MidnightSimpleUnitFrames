@@ -879,3 +879,90 @@ do
     CheckGCD(1.25, "arcane spec return at 20% haste")
 end
 print("PASS Arcane window rebuilds formatter and warning after haste round trip")
+
+-- Guardian Druid Ironfur: talent changes in Bear Form must refresh cached duration talents.
+do
+    local now, known, groups = 100, {}, {}
+    local druid = Harness.New(root, "Mainline", { beforeBoot = function(h)
+        MenuWorld.InstallNativeUnitInputs(h.world)
+        local origAnim = h.widgets.Methods.CreateAnimationGroup
+        h.widgets.Methods.CreateAnimationGroup = function(self, ...)
+            local g = origAnim(self, ...)
+            groups[#groups + 1] = g
+            return g
+        end
+        local e = h.env
+        e.MAX_BOSS_FRAMES = 5
+        e.GetTime = function() return now end
+        e.UnitClass = function() return "Druid", "DRUID", 11 end
+        e.C_SpecializationInfo.GetSpecialization = function() return 3 end
+        e.UnitHasVehicleUI = function() return false end
+        e.UnitPowerType = function() return 1, "RAGE" end
+        e.UnitPowerMax = function() return 100 end
+        e.UnitPower = function() return 40 end
+        e.C_SpellBook = { IsSpellKnown = function(id) return known[id] == true end }
+        e.IsSpellKnown = function(id) return known[id] == true end
+    end })
+    local bars = druid.UF.Config.GetDB().bars
+    bars.showClassPower, bars.showGuardianIronfur = true, true
+    local unit = druid.env.CreateFrame("Frame", nil, druid.env.UIParent)
+    unit:SetSize(200, 30)
+    druid.UF.frames.player = unit
+    druid.core.Require("MSUF_ClassPower_Refresh", "ironfur talent test")()
+    local container
+    for _, frame in ipairs(druid.widgets.frames) do
+        if frame:GetName() == "MSUF_ClassPowerContainer" then container = frame break end
+    end
+    local function FindStatusBar(parent)
+        for _, child in ipairs(parent and parent.children or {}) do
+            if child:GetObjectType() == "StatusBar" and child:IsShown() then return child end
+            local nested = FindStatusBar(child)
+            if nested then return nested end
+        end
+    end
+    local pip = assert(FindStatusBar(container), "ironfur pip missing")
+    local function SetTime(t)
+        now = t
+        for _, group in ipairs(groups) do
+            if group:IsPlaying() then
+                local onLoop = group:GetScript("OnLoop")
+                if onLoop then onLoop(group) end
+            end
+        end
+    end
+    local function Cast(guid, spellID)
+        druid.world:FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", guid, spellID)
+    end
+    local function TalentEvent()
+        druid.world:FireEvent("TRAIT_CONFIG_UPDATED")
+        druid.widgets:RunTimers()
+    end
+    -- Learn Ursoc's Endurance (393611) in Bear Form: Ironfur lasts 9s instead of 7s.
+    known[393611] = true
+    TalentEvent()
+    now = 100 Cast("c1", 192081)
+    SetTime(107.5)
+    assert(math.abs(pip:GetValue() - 1 / 6) < 0.01,
+        "Ursoc's Endurance ignored after TRAIT_CONFIG_UPDATED: value=" .. tostring(pip:GetValue()))
+    -- Drop Ursoc's Endurance: next cast reverts to 7s.
+    known[393611] = false
+    TalentEvent()
+    SetTime(120) Cast("c2", 192081)
+    SetTime(127.5)
+    assert(pip:GetValue() == 0, "dropping Ursoc's Endurance kept 9s duration: value=" .. tostring(pip:GetValue()))
+    -- Learn Guardian of Elune (155578): Mangle extends next Ironfur by 3s (10s total).
+    known[155578] = true
+    TalentEvent()
+    SetTime(140) Cast("m1", 33917) Cast("c3", 192081)
+    SetTime(148)
+    assert(math.abs(pip:GetValue() - 0.2) < 0.01,
+        "Guardian of Elune ignored after TRAIT_CONFIG_UPDATED: value=" .. tostring(pip:GetValue()))
+    -- Dropping and relearning Guardian of Elune clears an unconsumed Mangle bonus.
+    SetTime(160) Cast("m2", 33917)
+    known[155578] = false TalentEvent()
+    known[155578] = true TalentEvent()
+    Cast("c4", 192081)
+    SetTime(168)
+    assert(pip:GetValue() == 0, "stale Mangle bonus survived dropping Guardian of Elune: value=" .. tostring(pip:GetValue()))
+end
+print("PASS Guardian Ironfur refreshes duration talents on TRAIT_CONFIG_UPDATED")

@@ -358,6 +358,9 @@ do
                 AM_UpdateValue()
             end
             if CP.visible then
+                if CP.renderMode == CPK.MODE.IRONFUR and CP.ironfur then
+                    CP.ironfur.InvalidateConfig()
+                end
                 RefreshVisibleModeLight(GetResolvedVisibleMax())
             end
             return
