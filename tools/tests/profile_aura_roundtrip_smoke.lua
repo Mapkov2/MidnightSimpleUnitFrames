@@ -214,6 +214,9 @@ if source == "Mainline" then
         assert(not API(retail).MSUF_ImportFromString(text, true), "the import accepted a damaged Retail aura section: " .. text)
         assert(H.Literal(retail.env.MSUF_GlobalDB) == before, "a refused import wrote to storage")
     end
+    -- The same switch on a sound WoW Forever profile, whose pet entry owns no aura lanes.
+    local forever = C.ReadImportFixture(root, "tools/fixtures/profiles/imports/base_forever_factory.txt")
+    assert(retail.core.ProfileWorkbench.ReviewImport(forever, true), "the review refused a WoW Forever profile")
     for _, file in ipairs({ "hist_2026-05-27_msuf3_portable", "hist_2026-07-14_msuf3_raw_profile", "hist_2026-08-06_msuf3_full_schema1" }) do
         local text = C.ReadImportFixture(root, "tools/fixtures/profiles/imports/" .. file .. ".txt")
         local envelope = assert(API(sender).MSUF_TryDecodeCompactString(text))

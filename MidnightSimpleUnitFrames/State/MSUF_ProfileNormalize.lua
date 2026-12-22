@@ -1398,7 +1398,8 @@ local function RestoreLegacyUnitAuraRules(profile, source)
         -- selection rule. Keep its resolved value without copying layout.
         for _, field in ipairs({ "showBuffs", "showDebuffs" }) do
             local value = type(rule.layoutShared) == "table" and rule.layoutShared[field]
-            if type(value) == "boolean" then current.layoutShared[field] = value end
+            -- The pet entry of a WoW Forever profile owns no lanes, so it has no such table.
+            if type(value) == "boolean" and type(current.layoutShared) == "table" then current.layoutShared[field] = value end
         end
     end
     RestoreLegacyCustomRules(aura.customContainers, containers)
