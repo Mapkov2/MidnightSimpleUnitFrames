@@ -753,6 +753,18 @@ function PrepareStage.PrepareCooldownText(button, lane, textOverlay, fresh)
     end
 end
 
+-- Blizzard leaves the count of a single application empty. A Number indicator has nothing else to show, so its
+-- formatter prints that one too, and 1 for a buff that cannot stack (the client reports 0 applications).
+local _numberCountOptions
+local function NumberCountOptions()
+    if not _numberCountOptions then
+        local formatter = C_StringUtil.CreateNumericRuleFormatter()
+        formatter:SetBreakpoints({ { threshold = 0, step = 1, min = 1, format = "%d" } })
+        _numberCountOptions = { formatter = formatter }
+    end
+    return _numberCountOptions
+end
+
 function PrepareStage.PrepareStackText(button, lane, textOverlay, fresh)
     if lane.showStacks == true then
         local count = button._msufA3ApplicationCount or button.Count or button.ApplicationCount
@@ -775,7 +787,12 @@ function PrepareStage.PrepareStackText(button, lane, textOverlay, fresh)
         end
         PlaceStackText(count, textOverlay, lane)
         count:Show()
-        button:SetApplicationCount(count, _applicationCountOptions)
+        local options = _applicationCountOptions
+        if lane.visual == "number" then
+            count:SetTextColor(lane.color[1], lane.color[2], lane.color[3], lane.color[4])
+            options = NumberCountOptions()
+        end
+        button:SetApplicationCount(count, options)
     else
         if not fresh then button:ClearApplicationCount() end
         local count = button._msufA3ApplicationCount or button.Count or button.ApplicationCount

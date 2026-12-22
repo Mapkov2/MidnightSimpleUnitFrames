@@ -2740,6 +2740,17 @@
       ]
     },
     {
+      "test": "tools/tests/group_spell_number_indicator_smoke.lua",
+      "phase": "group preview",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
+      ]
+    },
+    {
       "test": "tools/tests/release_apply_smoke.lua",
       "phase": "edit",
       "clients": [

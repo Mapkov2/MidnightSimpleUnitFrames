@@ -399,6 +399,11 @@ local function FillSlotAppearance(slot, appearance, placed, visual, growth, show
     slot.stackSize = ClampNumber((appearance and appearance.stackSize) or (own and own.stackSize), DEFAULT_SHARED.stackTextSize, 6, 40)
     slot.stackX = ClampNumber((appearance and appearance.stackX) or (own and own.stackX), 0, -2000, 2000)
     slot.stackY = ClampNumber((appearance and appearance.stackY) or (own and own.stackY), 0, -2000, 2000)
+    if visual == "number" then
+        -- The count is the whole indicator, so its own Size places it, not the style's text on an icon.
+        slot.stackAnchor, slot.stackX, slot.stackY = "CENTER", 0, 0
+        slot.stackSize = slot.size * 0.72
+    end
 end
 
 local function CompileSlot(unit, item, index, fallbackLayer, fallbackStrata, fallbackIconZoom, spellIconStyle, groupHelpfulExempt)

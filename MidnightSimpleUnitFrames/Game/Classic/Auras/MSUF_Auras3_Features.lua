@@ -668,6 +668,12 @@ local function ApplySpellIconStyle(lane, style, iconZoom)
     lane.stackAnchor = Anchor(style.stackAnchor, "BOTTOMRIGHT")
     lane.stackX = Number(style.stackX, 0, -2000, 2000)
     lane.stackY = Number(style.stackY, 0, -2000, 2000)
+    if lane.visual == "number" then
+        -- The count is the whole indicator: its own Size and colour draw it, not the style's text on an icon.
+        lane.stackAnchor, lane.stackX, lane.stackY = "CENTER", 0, 0
+        lane.stackSize = math_max(6, lane.size * 0.72)
+        lane.stackR, lane.stackG, lane.stackB = lane.color[1], lane.color[2], lane.color[3]
+    end
     lane.showDurationBar = icon and style.showDurationBar == true
     lane.durationBarHeight = Number(style.durationBarHeight, 2, 1, 16)
     lane.durationBarDisplay = tostring(style.durationBarDisplay or ""):upper() == "OVERLAY" and "OVERLAY" or "BAR_ONLY"
