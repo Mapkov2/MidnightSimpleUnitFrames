@@ -532,8 +532,11 @@ local function CarrierKey(box, key, fields)
     if key == "extraHealth" then
         local bars = MSUF_DB and MSUF_DB.bars
         local mode = tostring(bars and bars.playerHPBarAnchor or "CLASS_TOP"):upper()
-        if (mode == "POWER_TOP" or mode == "POWER_BOTTOM") and box.handleDetachedPower and box.handleDetachedPower:IsShown() then
-            return "detachedPower"
+        if mode == "POWER_TOP" or mode == "POWER_BOTTOM" then
+            if box.handleDetachedPower and box.handleDetachedPower:IsShown() then return "detachedPower" end
+            -- On the frame's own power bar it rides on no handle; without that bar it hangs on the resource (CP_PlayerHP ResolveAnchor).
+            local power = box.mock._body.targetPowerBar
+            if power and power:IsShown() then return nil end
         end
         return "classPower"
     end

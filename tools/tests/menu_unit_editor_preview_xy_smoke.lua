@@ -184,6 +184,37 @@ Bars({ playerHPBarEnabled = true, playerHPBarTextEnabled = true })()
 Clamped("handleExtraHealth", "playerHPBarOffset", 1000, 1000)
 Clamped("handleExtraHealthText", "playerHPBarTextOffset", 300, 300)
 Bars({ playerHPBarEnabled = false, playerHPBarTextEnabled = nil })()
+-- A Shift group of Extra health and Class resource moves both by the same step: the bar hangs on the drawn power bar, and only
+-- without one on the resource, which then carries it along.
+do
+    local Selection, Helpers, shift = mw.core.UFPreviewSelection, M.PreviewHelpers, false
+    local isShift, showPower = env.IsShiftKeyDown, db.player.showPowerBar
+    env.IsShiftKeyDown = function() return shift end
+    local function Nudge(anchor, power, own)
+        local label = client .. ": group nudge, Extra health " .. anchor .. (power and "" or ", power hidden")
+        db.player.showPowerBar = power
+        Bars({ playerHPBarEnabled = true, playerHPBarAnchor = anchor, playerHPBarOffsetX = 0, classPowerOffsetX = 0 })()
+        assert(box.handleExtraHealth:IsShown() and box.handleClassPower:IsShown(), label .. ": a handle is not drawn")
+        Selection.SelectHandle(box.handleClassPower, true)
+        shift = true
+        assert(Helpers.TogglePreviewGroup(box, box.handleExtraHealth, function(handle) Selection.SelectHandle(handle, true) end), label .. ": no group")
+        shift = false
+        local steps = M.GetHistoryState().undoCount
+        box._msufLastNudgeSig = nil
+        assert(Selection.NudgeSelected(box, 1, 0)) mw:RunTimers()
+        assert(bars.classPowerOffsetX == 1 and bars.playerHPBarOffsetX == own,
+            label .. ": resource " .. tostring(bars.classPowerOffsetX) .. ", Extra health " .. tostring(bars.playerHPBarOffsetX))
+        assert(M.GetHistoryState().undoCount == steps + 1 and M.Undo(), label .. ": no single undo step") mw:RunTimers()
+        assert(bars.classPowerOffsetX == 0 and bars.playerHPBarOffsetX == 0, label .. ": the undo left a bar moved")
+        Helpers.ClearPreviewGroup(box)
+        M.PreviewSelectionBar.SelectHandle(box, nil)
+    end
+    Nudge("POWER_TOP", true, 1) Nudge("POWER_BOTTOM", true, 1)
+    Nudge("POWER_TOP", false, 0) Nudge("CLASS_TOP", true, 0)
+    env.IsShiftKeyDown, db.player.showPowerBar = isShift, showPower
+    Bars({ playerHPBarEnabled = false, playerHPBarAnchor = "CLASS_TOP" })()
+    bars.playerHPBarAnchor, bars.playerHPBarOffsetX, bars.classPowerOffsetX = nil, nil, nil
+end
 -- The alternative mana bar shows the mana of a class whose own power is another: a Feral druid.
 local unitClass, unitPowerType = env.UnitClass, env.UnitPowerType
 env.UnitClass = function() return "Druid", "DRUID", 11 end
