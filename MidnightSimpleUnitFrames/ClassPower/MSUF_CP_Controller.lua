@@ -1107,8 +1107,8 @@ function Refresh.ShowClassPower(playerFrame, b, cpHeight, powerType, renderMode,
     CP_Create(playerFrame)
 
     local maxP = Refresh.ResolveMaxPower(powerType, renderMode)
-    --- A rebuilt Tip of the Spear starts without tracked stacks.
-    if powerType == "TIP_OF_THE_SPEAR" then
+    -- A layout refresh keeps tracking the same unexpired stacks.
+    if powerType == "TIP_OF_THE_SPEAR" and (not CP.visible or CP.powerType ~= powerType) then
         CP.spStacks = 0
         CP.spExpires = nil
     end

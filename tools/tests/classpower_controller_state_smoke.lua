@@ -132,3 +132,22 @@ do
     print("classpower_controller_state_smoke: Mana colors PASS")
 end
 print("classpower_controller_state_smoke: Edit Mode exit PASS")
+
+do
+    local t = Start("HUNTER", 3, 2, { classPowerHeight = 4 }, { beforeLoad = function()
+        C_SpellBook.IsSpellKnown = function(id) return id == 260285 end
+    end })
+    local cast = World.Dispatcher(t, "UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-A", 259489)
+    cast()
+    local cp, expiry = t.CP, t.CP.spExpires
+    assert(cp.spStacks == 1 and expiry > GetTime())
+    MSUF_DB.bars.classPowerHeight = 5
+    MSUF_ClassPower_Apply({ full = true, cdm = true })
+    assert(cp.spStacks == 1 and cp.spExpires == expiry, "resizing lost Tip of the Spear")
+    cast()
+    assert(cp.spStacks == 2)
+    t.module.Disable()
+    t.module.Enable()
+    assert(cp.spStacks == 0 and not cp.spExpires, "reactivation kept untracked stacks")
+end
+print("classpower_controller_state_smoke: Tip of the Spear PASS")
