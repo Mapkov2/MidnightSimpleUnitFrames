@@ -688,11 +688,11 @@ Commands.Register({
     help = "Reset frame positions, sizes and visibility to the defaults.",
     run = function(rest)
         if RefusedInCombat() then return end
-        if rest:lower() == "confirm" and Commands.TakeArmed("reset") then
+        if rest:lower() == "confirm" and MSUF.ProfileRuntime.IsCurrentIdentity(Commands.TakeArmed("reset")) then
             Commands.ResetPositions()
             return
         end
-        Commands.AskConfirm("reset", true, "/msuf reset confirm",
+        Commands.AskConfirm("reset", MSUF.ProfileRuntime.Identity(), "/msuf reset confirm",
             "This puts the position, size and visibility of every frame back to the defaults.")
     end,
 })

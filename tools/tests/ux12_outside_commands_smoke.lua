@@ -53,6 +53,20 @@ assert(env.MSUF_DB.player.offsetX == 777, "reset ran before its confirm")
 assert(Has(Run("reset confirm"), "Frame positions, sizes and visibility are back to the defaults."), "confirmed reset was silent")
 assert(env.MSUF_DB.player.offsetX ~= 777, "confirmed reset kept the position")
 
+-- A confirm belongs to the profile that was active at the ask: after a profile switch it asks again.
+Run("profile Second")
+env.MSUF_DB.player.offsetX = 777
+Run("load " .. first)
+Run("reset")
+Run("load Second")
+assert(Has(Run("reset confirm"), "Type /msuf reset confirm") and env.MSUF_DB.player.offsetX == 777,
+    "a confirm asked for another profile reset this one")
+Run("reset confirm")
+assert(env.MSUF_DB.player.offsetX ~= 777, "the second confirm did not reset the profile")
+Run("load " .. first)
+Run("delete Second")
+Run("delete Second")
+
 -- The reset puts a frame where a new profile has it at every screen height, also twice in a row and for a frame
 -- that hung on another one.
 local screenHeight = env.UIParent.GetHeight
