@@ -20,7 +20,7 @@ owners = {
 
     "MSUF_Menu2_PreviewContracts.lua": set(),
     "Preview/MSUF_Menu2_UnitPreview_Layout.lua": set(),
-    "Preview/MSUF_Menu2_UnitPreview_Presentation.lua": set(),
+    "Preview/MSUF_Menu2_UnitPreview_Presentation.lua": {"rawget"},
     "Preview/MSUF_Menu2_UnitPreview_Selection.lua": {"CreateFrame", "GetCurrentKeyBoardFocus", "MSUF_UFPreview_ActiveNudgeBox"},
     "Preview/MSUF_Menu2_UnitPreview_Input.lua": {
         "CreateFrame", "GameTooltip", "GetCursorPosition", "IsControlKeyDown", "IsMouseButtonDown", "IsShiftKeyDown", "UIParent", "setmetatable"},
@@ -37,6 +37,13 @@ for name, native in owners.items():
         raise SystemExit(process.stderr)
     reads = set(re.findall(r"\bGETGLOBAL\b[^\n]*; ([^\r\n]+)", process.stdout))
     writes = set(re.findall(r"\bSETGLOBAL\b[^\n]*; ([^\r\n]+)", process.stdout))
+    if name == "Preview/MSUF_Menu2_UnitPreview_Presentation.lua":
+        # Only the draft's own bars may override the sample. Never inherit saved bars.
+        sites = re.findall(r"\[(\d+)\]\s+GETGLOBAL\b[^\n]*; rawget$", process.stdout, re.MULTILINE)
+        lines = (base / name).read_text(encoding="utf-8-sig").splitlines()
+        expected = 'sample.bars = box._msuf2ChoiceProfile and rawget(box._msuf2ChoiceProfile, "bars")'
+        if len(sites) != 1 or lines[int(sites[0]) - 1].strip() != expected:
+            raise SystemExit(name + ": expected only the direct draft bars read")
     unexpected = reads - standard - native
     if unexpected or writes:
         raise SystemExit(name + ": unintended global reads " + repr(sorted(unexpected)) + "; writes " + repr(sorted(writes)))

@@ -530,7 +530,7 @@ local function CarrierKey(box, key, fields)
     if key == "portraitDragon" then return "portrait" end
     if key == "detachedPower" then return box._runtimeDetachedPowerAnchorClass and "classPower" or nil end
     if key == "extraHealth" then
-        local bars = MSUF_DB and MSUF_DB.bars
+        local bars = M2.EnsureDB().bars
         local mode = tostring(bars and bars.playerHPBarAnchor or "CLASS_TOP"):upper()
         if mode == "POWER_TOP" or mode == "POWER_BOTTOM" then
             if box.handleDetachedPower and box.handleDetachedPower:IsShown() then return "detachedPower" end
