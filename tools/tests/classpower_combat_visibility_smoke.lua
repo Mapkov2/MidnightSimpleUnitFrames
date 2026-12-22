@@ -788,3 +788,94 @@ do
     assert(#bear.eventErrors == 0, bear.eventErrors[1])
 end
 print("PASS Ironfur visibility after Edit Mode")
+
+-- Arcane window: RefreshHaste must invalidate the cached signature so re-enabling
+-- at the original haste rebuilds the formatter divisor and last-GCD warning.
+do
+    local function noop() end
+    local haste, spec, buttons, frames, timers = 0, 1, {}, {}, {}
+    local function Widget()
+        local w = { events = {} }
+        local mt = { __index = function(_, k) if type(k) == "string" and k:match("^%u") then return noop end end }
+        function w:SetScript(k, f) rawset(self, k, f) end
+        function w:RegisterEvent(e) self.events[e] = true end
+        function w:RegisterUnitEvent(e) self.events[e] = true end
+        function w:UnregisterEvent(e) self.events[e] = nil end
+        function w:UnregisterAllEvents() self.events = {} end
+        function w:CreateFontString() return Widget() end
+        function w:CreateTexture() return Widget() end
+        function w:GetStatusBarTexture() return Widget() end
+        function w:SetDurationText(_, options) self.options = options end
+        function w:GetFrameLevel() return 1 end
+        function w:CanBeAccessedInContext() return true end
+        return setmetatable(w, mt)
+    end
+    local env = setmetatable({
+        CreateFrame = function() local f = Widget() frames[#frames + 1] = f return f end,
+        UnitSpellHaste = function() return haste end,
+        InCombatLockdown = function() return false end,
+        C_Spell = { DoesSpellExist = function() return true end },
+        Enum = {
+            NumericRuleFormatRounding = { Up = 1, Nearest = 2, Down = 3 },
+            StatusBarTimerDirection = { RemainingTime = 1 },
+            StatusBarInterpolation = { Immediate = 0 },
+            LuaCurveType = { Step = 1 },
+            DurationTextBindingProperty = { RemainingDuration = 1 },
+        },
+        C_StringUtil = { CreateNumericRuleFormatter = function() return { SetBreakpoints = function(s, b) s.rules = b end } end },
+        C_CurveUtil = { CreateColorCurve = function()
+            return { points = {}, ClearPoints = function(s) s.points = {} end, SetType = noop,
+                AddPoint = function(s, x) s.points[#s.points + 1] = x end }
+        end },
+        CreateColor = function() return { SetRGBA = noop } end,
+        C_Timer = { After = function(_, f) timers[#timers + 1] = f end },
+        STANDARD_TEXT_FONT = "font",
+    }, { __index = _G })
+    local ns = { Client = { IsRetail = true },
+        Require = function(k) return k == "MSUF_PixelLayoutRegion" and function(v) return v end or function() return "font" end end }
+    for _, name in ipairs({ "MSUF_CP_ExtraAuras.lua", "MSUF_CP_ResourceExtras.lua" }) do
+        local chunk = assert(loadfile(root .. "/MidnightSimpleUnitFrames/ClassPower/" .. name))
+        setfenv(chunk, env)
+        chunk("MSUF", ns)
+    end
+    local sensors = { CreateClassPowerAuraSensor = function(_, id, _, init)
+        local button = Widget() buttons[id] = button init(button) return button
+    end }
+    local bars = { showArcaneWindow = true, arcaneWindowText = "gcds", arcaneWindowWarnLastGCD = true }
+    local extras = ns.CPBuilders.ResourceExtras({ PLAYER_CLASS = "MAGE", GetSpec = function() return spec end,
+        GetPlayerFrame = function() return Widget() end, SensorAPI = function() return sensors end,
+        NotSecret = function() return true end, Texture = function() return "tex" end, db = { bars = bars } })
+    local coord = frames[1]
+    local function FireHaste()
+        if coord.events.UNIT_SPELL_HASTE then coord:OnEvent("UNIT_SPELL_HASTE", "player") end
+        local pending = timers timers = {}
+        for _, f in ipairs(pending) do f() end
+    end
+    local function CheckGCD(want, label)
+        for id, button in pairs(buttons) do
+            local o = button.options
+            local div = o.textFormatter.rules[1].components[1].div
+            local warn = o.textColor.curve.points[#o.textColor.curve.points]
+            assert(div == want and warn == want,
+                ("%s (%s): divisor=%.2f warn=%.2f expected %.2f"):format(label, id, div, warn, want))
+        end
+    end
+    extras.Refresh()
+    CheckGCD(1.50, "arcane initial")
+    haste = 30 FireHaste()
+    CheckGCD(1.15, "arcane 30% haste")
+    bars.showArcaneWindow = false extras.Refresh()
+    haste = 0 FireHaste()
+    bars.showArcaneWindow = true extras.Refresh()
+    CheckGCD(1.50, "arcane re-enable at 0% haste")
+    -- Same round-trip through a spec switch instead of toggling the option.
+    haste = 20 FireHaste()
+    CheckGCD(1.25, "arcane 20% haste")
+    haste = 26 FireHaste()
+    CheckGCD(1.19, "arcane 26% haste")
+    spec = 2 extras.Refresh()
+    haste = 20 FireHaste()
+    spec = 1 extras.Refresh()
+    CheckGCD(1.25, "arcane spec return at 20% haste")
+end
+print("PASS Arcane window rebuilds formatter and warning after haste round trip")

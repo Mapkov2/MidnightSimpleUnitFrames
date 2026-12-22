@@ -398,6 +398,8 @@ local function RefreshHaste()
         if key ~= "PAIN" and state.active and state.formatter and state.curve then
             Formatter(key, state.formatter, gcd)
             WarnCurve(state, state.curve, gcd)
+            -- Formatter and warning curve changed; rebuild if haste later returns to the initial value.
+            state.signature = nil
         end
     end
 end
