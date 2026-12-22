@@ -301,7 +301,10 @@ local function CopyCastbarValue(g, sourceKey, destinationKey, optional)
     --- destination value during a copy.
     if value ~= nil or optional then g[destinationKey] = value end
 end
-local function CopyCastbar(g, src, dst)
+-- Boss and Arena offsets count from the frame's bottom edge up to the castbar's top edge, the others from the frame's
+-- top edge up to the castbar's bottom edge.
+local CASTBAR_BELOW_FRAME = { boss = 1, arena = 1 }
+local function CopyCastbar(g, src, dst, frame)
     src, dst = CanonUnitKey(src), CanonUnitKey(dst)
     local s, d = CASTBAR_FIELDS[src], CASTBAR_FIELDS[dst]
     if not s or not d then return end
@@ -332,6 +335,10 @@ local function CopyCastbar(g, src, dst)
     if not utility and g[s.detached] ~= true and g[d.detached] ~= true then
         CopyCastbarValue(g, s.offsetX, d.offsetX)
         CopyCastbarValue(g, s.offsetY, d.offsetY)
+        local edges = (CASTBAR_BELOW_FRAME[dst] or 0) - (CASTBAR_BELOW_FRAME[src] or 0)
+        local y, height, barHeight = tonumber(g[s.offsetY]), tonumber(frame.height), tonumber(g[s.h])
+        -- Both edges lie the two heights apart, plus the border and gap the defaults count for old boss offsets.
+        if edges ~= 0 and y and height and barHeight then g[d.offsetY] = y + edges * (height + barHeight + 4) end
     end
     if s.targetName and d.targetName then
         for i = 1, #CASTBAR_TARGET_NAME_COPY_SUFFIXES do
@@ -617,7 +624,7 @@ local function CopyOne(db, src, srcKey, toKey, scopes, live, settle)
         dst.showInterrupt = src.showInterrupt
         dst.showInterruptSource = src.showInterruptSource
         if live then MSUF.Castbars.Config.Invalidate() end
-        if CopyCastbar(g, srcKey, dstKey) then result.castbarApplied = true end
+        if CopyCastbar(g, srcKey, dstKey, src) then result.castbarApplied = true end
     end
     if scopes.load then CopyFields(dst, src, COPY_LOAD_CONDITION_FIELDS) end
     if scopes.transparency then CopyFields(dst, src, COPY_TRANSPARENCY_FIELDS) end
