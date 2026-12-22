@@ -112,16 +112,28 @@ local function IndicatorValue(edit, conf, key, factory)
     if edit.reset then value = factory end
     return M.ControlSchema.ProjectedValue(conf, key, not edit.reset, value, not edit.first)
 end
-local function GroupChange(edit, scope, key, fallback)
+-- What a frame shows in a slot that is not saved, read as its page reads it: a text slot takes its frame's text size, a unit frame's
+-- indicator the older or shared key, then its own default. A write compares the saved value.
+local function Shown(edit, field, scope, key, current, spec)
+    if not edit.inspect then return current end
+    if field.slot then return M.FrameDefaultsOwn.SlotSize(scope, field.slot, key) end
+    local name = spec and field.status
+    if not name then return current end
+    if name == "Size" then return M.UnitPage.ReadStatusSize(scope, spec) end
+    local read = name == "Anchor" and M.UnitPage.ReadStatusString or M.UnitPage.ReadStatusNumber
+    return read(scope, key, spec["default" .. name], spec["legacy" .. name])
+end
+local function GroupChange(edit, field, scope)
+    local key = field.alias or field.id
     local conf = edit.inspect and (edit.db["gf_" .. scope] or {}) or M.GroupPage.Conf(scope)
-    local current = conf[key]
+    local current = Shown(edit, field, "gf_" .. scope, key, conf[key])
     if key == "portraitMode" then return Portrait(edit, "gf_" .. scope, conf) end
     if key == "showPower" then current = MSUF.GF.IsPowerTextEnabled(scope, conf) end
     -- A role icon with every role filtered out draws nothing: it shows Off (SetRoleIcon turns the roles on with it).
     if key == "roleIcon" and current ~= false and conf.roleIconShowTank == false and conf.roleIconShowHealer == false
         and conf.roleIconShowDPS == false then current = false end
     -- An unsaved group slot shows the group frames' own default (GF.EnsureDB fills it in), not the factory profile's.
-    if not Change(edit, "gf_" .. scope .. "." .. key, current, MSUF.GF.GetDefault(scope, key), fallback) then return end
+    if not Change(edit, "gf_" .. scope .. "." .. key, current, MSUF.GF.GetDefault(scope, key), field.groupFallback) then return end
     local factory = edit.factory["gf_" .. scope]
     local value = IndicatorValue(edit, conf, key, factory and factory[key])
     if key == "showPower" then MSUF.GF.SetPowerTextEnabled(scope, value)
@@ -137,9 +149,8 @@ local function FrameChange(edit, field)
         local spec = field.indicator and M.UnitPage.FindStatusSpec(scope, field.indicator)
         if not field.indicator or spec and spec.value == field.indicator then
             local conf, factory = edit.db[scope], edit.factory[scope]
-            local old = conf and conf[key]
             if conf and key == "portraitMode" then Portrait(edit, scope, conf)
-            elseif conf and Change(edit, scope .. "." .. key, old, FACTORY, field.fallback) then
+            elseif conf and Change(edit, scope .. "." .. key, Shown(edit, field, scope, key, conf[key], spec), FACTORY) then
                 if spec then
                     local value = IndicatorValue(edit, conf, key, factory and factory[key])
                     M.SetUnitValue(scope, key, value, "MSUF2_STATUS_INDICATOR", { preview = true, text = true })
@@ -159,7 +170,7 @@ local function Frames(edit, field)
             local name = entry.value
             if field.part ~= "Portrait" or name == "party" then
                 edit.scope = name
-                GroupChange(edit, name, field.alias or field.id, field.groupFallback)
+                GroupChange(edit, field, name)
             end
         end
     end
@@ -418,6 +429,7 @@ local function Icons(icons, text)
             local caption = title and M.Tr(label) .. " - " .. M.Tr(title) or label
             local field = Add(part, key, caption, initialValue, label, rank, minimum, maximum, other)
             field.indicator, field.groupOnly, field.unitOnly = id, not unit, not group
+            field.status = title
             return field
         end
         Property(show, group and group.enabled, nil, initial, nil, nil, basic and #part.settings + 1 or nil)
@@ -458,7 +470,7 @@ local function Text(part, power)
         mode.beforeBind = function(control)
             control._msuf2TextFormat = M.EditorSpecs.TextFormat("all frames", power, key .. "HidePercentSymbol")
         end
-        Add(part, key .. "FontSize", M.Tr(side) .. " - " .. M.Tr("Font size"), 12, side, nil, 6, 48)
+        Add(part, key .. "FontSize", M.Tr(side) .. " - " .. M.Tr("Font size"), 12, side, nil, 6, 48).slot = power and "power" or "hp"
         Add(part, key .. "HidePercentSymbol", M.Tr(side) .. " - " .. M.Tr("Hide percent symbol"), false, side).dependents = true
     end
 end

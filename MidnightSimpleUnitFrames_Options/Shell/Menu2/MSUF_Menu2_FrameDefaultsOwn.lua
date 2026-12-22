@@ -1,5 +1,5 @@
--- Own values of All frames. A frame owns a value when the value it shows (saved, else factory, else fallback, else initial)
--- differs from the value All frames shows, saved or not; a normal All frames edit keeps it, a release brings it back. The page
+-- Own values of All frames. A frame owns a value when the value it shows (saved, else as its page reads it: inherited, factory or
+-- default) differs from the value All frames shows, saved or not; a normal All frames edit keeps it, a release brings it back. The page
 -- shows and a write keeps the same set.
 --   Own.Value(field)               the All frames value of a pushed field: the saved one, else what most frames use
 --   Own.Frames(setting)            the own frames of an All frames row, { { scope = "player", own = 2, total = 10 }, ... },
@@ -144,13 +144,13 @@ local function Units()
 end
 
 -- What most frames use: each frame votes once with its own majority. A tie keeps the field's initial value when it is among
--- the tied values, else the first in scope order (Player first).
+-- the tied values, else the first in scope order (Player first); without a vote it is the initial value.
 local function Vote(counts, order, initial)
     local best, top = nil, 0
     for _, value in ipairs(order) do
         if counts[value] > top then best, top = value, counts[value] end
     end
-    if initial ~= nil and counts[initial] == top then return initial end
+    if initial ~= nil and (counts[initial] or 0) == top then return initial end
     return best
 end
 local function Tally(counts, order, value)
@@ -161,8 +161,18 @@ local function Tally(counts, order, value)
     counts[value] = counts[value] + 1
 end
 
+-- A unit frame's anchor at its name is none of the anchors of a row groups share: it keeps its frame apart and never becomes the
+-- All frames value.
+local function Offered(field, value)
+    if field.status ~= "Anchor" then return true end
+    for _, option in ipairs(field.args[2]) do
+        if option.value == value then return true end
+    end
+    return false
+end
+
 -- Every slot of a pushed field through FrameDefaults' own inspection: the All frames value, the own slots and the frames.
--- Each slot votes with the value its frame shows (an unsaved one with its factory value) and is own when that value is apart.
+-- Each slot votes with the value its frame shows (an unsaved one with what its page reads) and is own when that value is apart.
 local function ComputeField(field)
     local frames, byScope, values = {}, {}, {}
     M.FrameDefaults.Slots(field, function(scope, path, value)
@@ -175,13 +185,15 @@ local function ComputeField(field)
         frame.total = frame.total + 1
         frame.paths[frame.total] = path
         values[path] = value
-        Tally(frame.counts, frame.order, value)
+        if Offered(field, value) then Tally(frame.counts, frame.order, value) end
     end)
     local general = M.EnsureDB().general
     local value = general.frameDefaults and general.frameDefaults[field.id]
     if value == nil then
         local counts, order = {}, {}
-        for _, frame in ipairs(frames) do Tally(counts, order, Vote(frame.counts, frame.order, field.initial)) end
+        for _, frame in ipairs(frames) do
+            if frame.order[1] ~= nil then Tally(counts, order, Vote(frame.counts, frame.order, field.initial)) end
+        end
         value = Vote(counts, order, field.initial)
         if value == NONE then value = nil end
     end

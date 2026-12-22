@@ -12,6 +12,8 @@
 --   frames   each client votes over its own frames (fewer on Classic)
 --   globals  the static key map matches each frame's decorated parts
 --   factory  a slot never saved that differs ab Werk is own before any edit, stays unsaved through an edit, a release writes it
+--   inherit  a slot that takes its frame's text size, an older key or its own default votes with what that frame's page shows; the
+--            first edit keeps the frames apart, and an anchor All frames cannot offer never becomes its value
 --   edit     an edit sets the following slots, keeps the own ones and writes no frameDefaultOverrides
 --   flag     an old frameDefaultOverrides flag on a slot that equals All frames follows the next edit
 --   release  a release of one frame or of all is one undo step; Undo brings the own values back
@@ -338,6 +340,92 @@ Case("factory", function()
     if mythic then Check("raidMarkerSize", { "gf_mythicraid.raidMarkerSize" }) end
     -- The pin: where the factory profile and the group default differ, the own rule reads the group default.
     assert(Read(factory, "gf_raid.nameFontSize") ~= Unsaved("gf_raid.nameFontSize"), "Raid's factory and group default name size agree")
+end)
+
+Case("inherit", function()
+    -- Every slot votes with the value its page shows and is own exactly when that is apart; an edit then moves the others only.
+    local function Check(id, value, PageValue, need)
+        local row = Row(id)
+        local access, votes, own, checked = Access(row), {}, {}, 0
+        local shown = access.get()
+        M.FrameDefaults.Slots(row, function(scope, path, vote)
+            local page = PageValue(path:match("^[^.]+"), path, row)
+            if page ~= nil then
+                assert(vote == page, path .. " votes " .. tostring(vote) .. ", its page shows " .. tostring(page))
+                checked = checked + 1
+            end
+            votes[path], own[path] = vote, vote ~= shown
+            assert(Own.Owns(row, path) == own[path], path .. " shows " .. tostring(vote) .. " beside All frames " .. tostring(shown)
+                .. ", own " .. tostring(Own.Owns(row, path)))
+        end)
+        assert(checked >= (need or 2), id .. ": only " .. checked .. " votes checked")
+        M.SyncExternalHistoryState()
+        access.write(value)
+        M.FrameDefaults.Slots(row, function(_, path, vote)
+            local want = value
+            if own[path] then want = votes[path] end
+            assert(vote == want, path .. " shows " .. tostring(vote) .. " after the first edit, not " .. tostring(want))
+        end)
+        assert(M.Undo())
+        mw:RunTimers()
+        M.FrameDefaults.Slots(row, function(_, path, vote) assert(vote == votes[path], "Undo lost " .. path) end)
+        return row, shown
+    end
+    local units, groupParts = M.EditorShell.Module("unitframes").adapter, M.EditorShell.Module("groupframes").adapter
+    local function SizeRow(scope, path)
+        local group = scope:match("^gf_(.+)")
+        local _, setting = Find(group and groupParts.Parts(group) or units.Parts(scope), path)
+        local access = setting and M.EditorSpecs.RowAccess(setting, scope)
+        return access and access.get()
+    end
+    -- A zero follows as an absent key does.
+    local size = db.player.hpTextRightFontSize
+    db.player.hpTextRightFontSize = 0
+    for _, kind in ipairs({ "hpText", "powerText" }) do
+        for _, side in ipairs({ "Left", "Center", "Right" }) do Check(kind .. side .. "FontSize", 31, SizeRow) end
+    end
+    local health = Row("hpTextRightFontSize")
+    assert(Access(health).get() == 14 and OwnScopes(health) == (mythic and "mythicraid " or "") .. "party raid",
+        "right health text: All frames " .. tostring(Access(health).get()) .. ", own " .. OwnScopes(health))
+    db.player.hpTextRightFontSize = size
+    -- An indicator's unit frames, read as their status rows read them (the group frames have their own default).
+    local function Status(name)
+        return function(scope, _, row)
+            if scope:find("^gf_") then return nil end
+            local spec = M.UnitPage.FindStatusSpec(scope, row.indicator)
+            if name == "Size" then return M.UnitPage.ReadStatusSize(scope, spec) end
+            local read = name == "Anchor" and M.UnitPage.ReadStatusString or M.UnitPage.ReadStatusNumber
+            return read(scope, spec[name:lower()], spec["default" .. name], spec["legacy" .. name])
+        end
+    end
+    for _, id in ipairs({ "leaderIconAnchor", "incomingResIndicatorAnchor", "levelIndicatorAnchor", "pvpIndicatorAnchor" }) do
+        local row, shown = Check(id, "BOTTOM", Status("Anchor"))
+        local offered = false
+        for _, option in ipairs(row.args[2]) do offered = offered or option.value == shown end
+        assert(offered, id .. " shows " .. tostring(shown) .. ", which All frames does not offer")
+        assert(Own.Release({ row }))
+        M.FrameDefaults.Slots(row, function(_, path, vote) assert(vote == shown, path .. " is " .. tostring(vote) .. " after the release") end)
+        assert(M.Undo())
+        mw:RunTimers()
+    end
+    -- Text-sized status indicators inherit the frame's nameFontSize when unsaved.
+    Check("stanceIndicatorSize", 26, Status("Size"), 1)
+    local nameSize = db.player.nameFontSize
+    db.player.nameFontSize = 20
+    Announce()
+    Check("levelIndicatorSize", 26, Status("Size"))
+    Check("stanceIndicatorSize", 26, Status("Size"), 1)
+    db.player.nameFontSize = nameSize
+    Announce()
+    -- The keys older profiles hold for every status text.
+    local g = db.general
+    local anchor, text = g.statusTextAnchor, g.statusTextSize
+    g.statusTextAnchor, g.statusTextSize = "TOP", 22
+    Announce()
+    Check("statusAFKTextAnchor", "BOTTOM", Status("Anchor"))
+    Check("statusAFKTextSize", 31, Status("Size"))
+    g.statusTextAnchor, g.statusTextSize = anchor, text
+    M.SyncExternalHistoryState()
 end)
 
 Case("edit", function()
