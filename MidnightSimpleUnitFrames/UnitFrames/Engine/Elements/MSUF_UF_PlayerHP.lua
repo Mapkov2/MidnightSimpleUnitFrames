@@ -125,8 +125,7 @@ end
 local function Refresh(playerFrame) return PlayerHP.Refresh(playerFrame) end
 local function ApplyFontPublic()
     PHP._fontStamp = nil
-    if Combat() then return Defer(false) end
-    visual.ApplyFont()
+    return PlayerHP.Refresh(PHP.owner)
 end
 
 local function RefreshTextures(playerFrame, fonts)

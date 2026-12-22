@@ -206,4 +206,46 @@ Surface.ResolveMedia()
 assert(Surface.FollowIconShape("RECTANGLE", "ROUNDED", "player") == "ROUNDED", "rounded strength 3 icon")
 assert(Shape.AtStrength("ROUNDED_S1", 3) == "ROUNDED" and Shape.AtStrength("SLANTED_S5", 3) == "SLANTED", "AtStrength fold")
 
+-- A font pass must recopy the health mirror even when health stays restricted.
+local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
+Secrets.Install()
+local health = Secrets.New("number")
+local function Number(value)
+    if Secrets.IsSecret(value) then return Secrets.New("string") end
+    return tostring(value)
+end
+local world = Harness.New(root, flavor, { beforeBoot = function(harness)
+    MenuWorld.InstallNativeUnitInputs(harness.world)
+    local env = harness.env
+    env.MAX_BOSS_FRAMES = 5
+    env.C_SpecializationInfo.GetSpecialization = function() return 2 end
+    env.UnitHasVehicleUI = function() return false end
+    env.UnitHealth = function() return health end
+    env.UnitHealthMax = function() return 100 end
+    env.AbbreviateNumbers, env.AbbreviateLargeNumbers, env.BreakUpLargeNumbers = Number, Number, Number
+    env.issecretvalue = Secrets.IsSecret
+    harness.world.widgets.Methods.SetFormattedText = function(self) self:SetText(Secrets.New("string")) end
+end })
+local db = world.UF.Config.GetDB()
+local g = db.general
+g.fontColor, g.useCustomFontColor = "custom", true
+g.fontColorCustomR, g.fontColorCustomG, g.fontColorCustomB = 1, .2, .1
+db.bars.playerHPBarEnabled, db.bars.playerHPBarTextEnabled, db.bars.playerHPBarUsePlayerText = true, true, true
+assert(world.UF.Factory.SpawnAll())
+world:Event("PLAYER_ENTERING_WORLD")
+world:RunDeferred()
+local mirror = world.core.UF.PlayerHP.State
+assert(mirror.visible, "missing player health mirror")
+local function CheckColor(message)
+    local r, green, b = world.UF.frames.player.hpTextRight:GetTextColor()
+    assert(green == .2 and b == .1, "wrong player color")
+    local rr, gg, bb = mirror.right:GetTextColor()
+    assert(r == rr and green == gg and b == bb, message)
+end
+CheckColor("player health mirror did not copy the text color")
+world.core.MSUF_UpdateAllFonts()
+world:RunDeferred()
+CheckColor("player health mirror lost color after a font change")
+assert(#world.eventErrors == 0, world.eventErrors[1])
+
 print("PASS shape_follow_smoke", flavor)
