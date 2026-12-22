@@ -1600,7 +1600,8 @@ function NameText.GetEvents(frame, spec)
   if spec and spec.scope == "group" then
     -- A bound roster slot can receive its native name after the first paint.
     -- Keep recovery unit-filtered and independent of UnitExists.
-    return EventLists.NAME_EVENTS
+    -- Health forwards its own dead and offline edges (NotifyHealthState).
+    return spec.text and spec.text.hideNameOnDeadOffline == true and EventLists.NAME_STATUS_PLAYER_EVENTS or EventLists.NAME_EVENTS
   end
   local text = spec and spec.text
   if text and text.hideNameOnDeadOffline == true then
@@ -1620,6 +1621,8 @@ function NameText.Update(frame, event, unit)
 end
 
 function NameText.Disable(frame)
+  -- Health would bring a name that is hidden on death back with the resurrection.
+  if frame then frame._msufNameStatusHidden = nil end
   SetShownCached(frame and frame.nameText, false)
 end
 
