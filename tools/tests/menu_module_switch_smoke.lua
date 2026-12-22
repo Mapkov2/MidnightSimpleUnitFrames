@@ -12,6 +12,7 @@ local function Check(ok, message) if not ok then error(client .. ": " .. message
 
 -- The core's side (MSUF.Lifecycle), driven by the test: off this session (dead) and off after the next reload (wanted).
 local dead, wanted, writes, refuse = {}, {}, {}, false
+local ProfileWantsOff = core.Lifecycle.SystemWantedOff
 function core.Lifecycle.SystemOff(system) return dead[system] == true end
 function core.Lifecycle.SystemWantedOff(system) return wanted[system] == true end
 function core.Lifecycle.SetSystemWantedOff(system, off)
@@ -238,6 +239,60 @@ for _, case in ipairs({ { "looks_units", "uf_target", "unitframes" }, { "looks_g
     Click(M.cache[page].looksUI.moduleSwitch)
     Check(not back:IsEnabled() and not M.GetPageHistoryState().canBack, "Back stayed on with only the editor of " .. page .. " behind it")
 end
+
+------------------------------------------------------------------ a profile that switches the systems off
+-- The switches are the profile's own from here on, and the window opens and closes as in the client.
+dead, wanted, core.Lifecycle.SystemWantedOff = {}, {}, ProfileWantsOff
+World.FireVisibilityScripts(M.frame)
+local first = env.MSUF_ActiveProfile
+for name, off in pairs({ ["Systems off"] = true, ["Systems on"] = false }) do
+    local db = assert(core.ProfileFields.CopySnapshot(M.EnsureDB()))
+    db.general.unitFramesOff, db.general.groupFramesOff = off or nil, off or nil
+    env.MSUF_GlobalDB.profiles[name] = db
+end
+local function SwitchProfile(name) Check(core.Require("MSUF_SwitchProfile", "test")(name), name .. " did not load") w:RunTimers() end
+local function Visit(...)
+    M.HideSlashMenuAndMinibar()
+    M.pageBackStack, M.pageForwardStack = {}, {}
+    for _, key in ipairs({ "home", ... }) do Check(M.Open(key), key .. " did not open") w:RunTimers() end
+end
+local function Nothing() end
+-- The editor with its All tab as the last visit: both are the off card now, so Back names and opens the visit before them.
+local function Editor(page, editor, state, Leave, Return)
+    local what = editor .. " " .. state .. " while a profile switches its system off"
+    Visit(page, editor)
+    local shown = M.activeKey
+    Leave() SwitchProfile("Systems on") Return() w:RunTimers()
+    Check(M.activeKey == shown and M.cache[shown].editorUI, what .. ": a profile that keeps it on changed the page to " .. M.activeKey)
+    Leave() SwitchProfile("Systems off") Return() w:RunTimers()
+    Check(M.activeKey == page and M.cache[page].looksUI.off, what .. ": " .. M.activeKey .. " stays instead of the off card")
+    Names("previous", "home", what)
+    Check(M.GoBackPage() and M.activeKey == "home", what .. ": Back opened " .. M.activeKey)
+    SwitchProfile(first)
+end
+for page, editor in pairs({ looks_units = "uf_target", looks_groups = "raid" }) do
+    Editor(page, editor, "on screen", Nothing, Nothing)
+    Visit("opt_misc", editor, page)
+    Check(not M.cache[page].looksUI.off, page .. " kept its off card for a profile that has the system on")
+    SwitchProfile("Systems off")
+    Check(M.activeKey == page and M.cache[page].looksUI.off, page .. ": the looks stay on screen instead of the off card")
+    Names("previous", "opt_misc", "Back from " .. page .. " after a profile switched it off")
+    SwitchProfile(first)
+    Visit("opt_misc", editor, "opt_colors")
+    SwitchProfile("Systems off")
+    Check(M.activeKey == "opt_colors", "a page of no system changed to " .. M.activeKey)
+    Names("previous", "opt_misc", "Back over " .. editor .. " after a profile switched it off")
+    SwitchProfile(first)
+end
+Editor("looks_units", "uf_target", "minimized", function() M.MinimizeSlashMenuWindow(nil, true) end,
+    function() M.RestoreMinimizedSlashMenu(nil, true) end)
+Editor("looks_units", "uf_target", "closed", function() M.HideSlashMenuAndMinibar() end, function() M.Open() end)
+-- Back from a search opened on such a page did nothing: the page behind the results can no longer open.
+Visit("uf_target", "search")
+SwitchProfile("Systems off")
+Check(M.GetPageHistoryState().previousPage == "looks_units", "the arrow on the search results names a page that can not open")
+Check(M.GoBackPage() and M.activeKey == "looks_units" and M.cache.looks_units.looksUI.off, "Back from the search opened " .. M.activeKey)
+SwitchProfile(first)
 
 print(string.format("menu_module_switch_smoke %s: ok (group previews with groups on: %d)", client, shownOn))
 for _, line in ipairs(rooms) do print("  " .. line) end

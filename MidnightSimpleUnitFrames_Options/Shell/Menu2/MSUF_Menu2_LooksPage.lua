@@ -48,6 +48,13 @@ function LooksPage.OffPage(key)
     local built = M.cache[page] and M.cache[page].looksUI
     if built and (built.off == true) ~= off then return nil, page end
 end
+--- A profile change can switch a system off: its page on screen turns into the off card, and the arrows follow. The window
+--- asks again when it shows: a closed or minimized menu hears of no profile change.
+function LooksPage.FollowProfile()
+    local offPage, stale = LooksPage.OffPage(M.activeKey)
+    if offPage or stale then M.SelectPage(M.activeKey, true) end
+    M.RefreshPageHistoryNav()
+end
 -- A search result on such a page lands on that off card.
 M.RegisterSearchTargetResolver("module-off", function(pageKey)
     local page = LooksPage.OffPage(pageKey)

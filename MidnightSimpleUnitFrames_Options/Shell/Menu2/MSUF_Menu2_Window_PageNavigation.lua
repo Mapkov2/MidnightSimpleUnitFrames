@@ -408,10 +408,13 @@ function M.GoForwardPage()
         "Opened next page.", "Dashboard forward navigation is not available right now.")
 end
 --- Chrome hook: keeps the status-strip Back/Forward buttons in sync with the
---- page history stacks. Cold path -- runs only on page navigation and when a
---- system was switched off, and stays a no-op until BuildWindowChrome has
---- created the buttons.
+--- page history stacks. Cold path -- runs only on page navigation, when the
+--- window shows and when a system was switched off, and stays a no-op until
+--- BuildWindowChrome has created the buttons.
 function M.RefreshPageHistoryNav()
+    -- A search opened from a page whose system went off returns to the All tab that shows instead.
+    local offPage = searchOrigin and M.LooksPage.OffPage(searchOrigin.page)
+    if offPage then searchOrigin = { page = offPage } end
     local back, forward = M.pageHistoryBackButton, M.pageHistoryForwardButton
     if not (back and forward) then return end
     local backStack, forwardStack = EnsurePageHistoryStacks()

@@ -148,7 +148,9 @@ function handlers.NotifyHistoryChanged()
 end
 function handlers.ProfileChange()
     if M.CopyDialog then M.CopyDialog.Close() end
-    if M.frame and M.frame:IsShown() then M.RequestRefresh(nil, "profile-change") end
+    if not (M.frame and M.frame:IsShown()) then return end
+    M.LooksPage.FollowProfile()
+    M.RequestRefresh(nil, "profile-change")
 end
 function handlers.RepaintActivePage(reason)
     if M.CopyDialog then M.CopyDialog.Close() end
