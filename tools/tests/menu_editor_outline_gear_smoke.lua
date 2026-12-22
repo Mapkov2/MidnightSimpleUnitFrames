@@ -254,6 +254,33 @@ end
 local thickness, gear
 ui, thickness, gear = Apply(ui, "player", "Borders and highlights", "player.barOutlineThickness")
 ApplyOnce(thickness, gear, "core.frame.player")
+-- Applying an override on Player then switching to All outlines without closing the popup includes the new override.
+do
+    local playerCmd = thickness._msuf2CommandAction
+    local sharedThickness = M.EnsureDB().bars.barOutlineThickness
+    M.ClearHistory()
+    Click(gear)
+    local p = Popup(gear)
+    assert(p.current.id == "core.frame.player")
+    p.slider:SetValue(5)
+    World.FireScript(p.slider, "OnValueChanged", 5)
+    Click(p.apply)
+    mw:RunTimers()
+    assert(playerCmd.get() == 5, "Player outline did not save 5 before batch switch")
+    p.select._msuf2OnValueChanged("@all")
+    assert(p.current and p.current.targets, "switching to @all did not select the batch row")
+    p.slider:SetValue(3)
+    World.FireScript(p.slider, "OnValueChanged", 3)
+    Click(p.apply)
+    mw:RunTimers()
+    assert(M.EnsureDB().bars.barOutlineThickness == 3 and playerCmd.get() == 3,
+        "All outlines skipped the new Player override: shared=" .. tostring(M.EnsureDB().bars.barOutlineThickness)
+        .. " player=" .. tostring(playerCmd.get()))
+    assert(M.Undo() and M.Undo())
+    mw:RunTimers()
+    assert(M.EnsureDB().bars.barOutlineThickness == sharedThickness, "Undo did not restore shared outline thickness")
+    M.CloseOutlineOverview()
+end
 local highlight, highlightGear
 ui, highlight, highlightGear = Apply(ui, "all frames", "Outline and borders", "general.highlightBorderThickness")
 ApplyOnce(highlight, highlightGear, "outline.general.highlightBorderThickness")

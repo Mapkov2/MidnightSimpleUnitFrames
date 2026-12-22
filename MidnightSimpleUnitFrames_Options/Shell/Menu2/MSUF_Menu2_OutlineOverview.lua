@@ -91,6 +91,11 @@ end
 
 local function SelectRow(panel, id, retainedWidth)
     local row = panel.rows[id]
+    if row and row.targets and panel.collected then
+        row = Batch(panel.collected, row.pixels)
+            or { min = row.min, max = row.max, pixels = row.pixels, targets = {}, label = row.label }
+        panel.rows[id] = row
+    end
     panel.current = row
     panel.widthChanged, panel.colorChanged, panel.matchChanged = false, false, false
     panel.refreshing = true
@@ -271,7 +276,7 @@ local function Show(anchor)
     end
     if #rows == 0 then return end
     popup = popup or BuildPopup()
-    popup.anchor, popup.rows = anchor, byID
+    popup.anchor, popup.rows, popup.collected = anchor, byID, rows
     popup.select:SetValues(choices)
     SelectRow(popup, byID[id] and id or rows[1].id)
     popup:ClearAllPoints()
