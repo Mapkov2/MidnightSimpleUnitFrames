@@ -158,6 +158,24 @@ local _, restoredAnchor = player:GetPoint(1)
 assert(restoredAnchor == proxy and not player._msufLoadedFromScreenCache,
     "returning provider left the live frame anchored to the cached screen position")
 
+-- MSUF remembers Blizzard's scale only while its own is on, so it never puts back an older one.
+local function ApplyGlobalScale(scale)
+    g.UIScale = { Enabled = scale ~= nil, Scale = scale or 1 }
+    assert(core.PublicGlobals.MSUF_ApplyCurrentProfileGlobalUiScale())
+    h:RunTimers()
+    return env.UIParent:GetScale()
+end
+ApplyGlobalScale(nil)
+env.UIParent:SetScale(0.95)
+assert(ApplyGlobalScale(nil) == 0.95, "a profile without MSUF scaling undid a later Blizzard scale")
+assert(ApplyGlobalScale(0.7) == 0.7 and ApplyGlobalScale(0.6) == 0.6 and ApplyGlobalScale(nil) == 0.95,
+    "giving the scale back did not restore the one before the takeover")
+ApplyGlobalScale(0.7)
+core.PublicGlobals.MSUF_ResetGlobalUiScale(true)
+h:RunTimers()
+env.UIParent:SetScale(1.1)
+assert(ApplyGlobalScale(nil) == 1.1, "switching the MSUF scale off kept an old Blizzard scale")
+
 assert(#h.eventErrors == 0, table.concat(h.eventErrors, "\n"))
 assert(#h.violations == 0, table.concat(h.violations, "\n"))
 print("PASS instance_scale_reanchor_smoke " .. flavor .. ": unchanged, drift, new frame, explicit apply, combat replay and world repair")

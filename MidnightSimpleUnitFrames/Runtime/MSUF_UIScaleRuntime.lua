@@ -384,6 +384,7 @@ ResetGlobalUiScale = function(silent)
     -- that overlay into Blizzard's useUiScale/uiScale CVars; restoring from
     -- those untouched CVars recreates the UI state that existed without MSUF.
     RestoreBlizzardUiScale(true)
+    blizzardUiParentScale = nil
     SetGlobalUiScaleState(false, nil, "auto")
     pendingGlobalScale = nil
     if not silent then MSUF.Chat("info", "Global UI scale disabled. Restored Blizzard UI scale settings.") end
@@ -483,7 +484,8 @@ local function ApplyCurrentProfileGlobalUiScale()
             UIParent:SetScale(baseline)
             ScheduleUnitframeReanchorAfterScale()
         end
-        lastGlobalUiParentScale = nil
+        -- Blizzard owns the scale again; the next takeover captures it anew.
+        blizzardUiParentScale, lastGlobalUiParentScale = nil, nil
         if UpdateGlobalScaleEvents then UpdateGlobalScaleEvents() end
     end
     return true
