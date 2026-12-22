@@ -113,4 +113,16 @@ assert(Rank.Advance(kept) and kept.ready, "word index of two rows did not build"
 Rank.Detach(kept)
 assert(Rank.Reattach(kept, { Row(1), Row(2) }), "the same rows did not reattach")
 assert(not Rank.Reattach(kept, { Row(2), Row(1) }), "swapped look-alike rows reattached to the old word index")
-print("search_persist_smoke " .. flavor .. ": build survives a page switch, search and pick survive opening, new state shown, swapped rows rebuild")
+-- 6. "third container" finds Container 3: a synonym may be a bare number.
+local containers = {}
+for i = 1, 5 do
+    containers[i] = { key = "uf_player", kind = "dropdown", label = "Container " .. i, labelNorm = "container " .. i, exactTarget = {} }
+end
+local numbered = Rank.New(containers)
+while not Rank.Advance(numbered) do end
+for i, word in ipairs({ "first", "second", "third", "fourth", "fifth" }) do
+    local found = Rank.Search(numbered, word .. " container", 5)
+    assert(found.covered and found[1] == containers[i], word .. " container did not find " .. containers[i].label)
+end
+print("search_persist_smoke " .. flavor .. ": build survives a page switch, search and pick survive opening, new state shown, "
+    .. "swapped rows rebuild, ordinals find their number")

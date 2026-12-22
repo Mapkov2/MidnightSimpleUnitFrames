@@ -93,7 +93,7 @@ local function Synonyms()
             local alts = synonyms[key] or {}
             synonyms[key] = alts
             for item in list:gmatch("[^,]+") do
-                local phrase, weight = item:match("^%s*([%w ]-)%s*:?%s*([%d%.]*)%s*$")
+                local phrase, weight = item:match("^%s*([%w ]+)%s*:?%s*([%d%.]*)%s*$")
                 weight = tonumber(weight) or 0.9
                 -- A phrase ("damage meter") matches rows that carry all of its words (see Phrase).
                 local terms = {}
