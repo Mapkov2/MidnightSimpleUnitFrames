@@ -132,6 +132,20 @@ end
 -- secureexecuterange; they are on the full-release list (child-process M3/M4 or a Kit.Turns cut). Each case
 -- below runs clean and keeps its success asserts.
 local function Case(_, fn) fn() end
+Case("event-selection", function()
+    local original = health.SelectEventUpdate
+    local function Alternate() end
+    assert(UF.FrameEventRoutingMatches(frame), "unchanged raid routes did not match")
+    for _, changed in ipairs({ "UNIT_HEALTH", "PARTY_MEMBER_DISABLE" }) do
+        health.SelectEventUpdate = function(owner, spec, event, update)
+            if event == changed then return Alternate end
+            return original(owner, spec, event, update)
+        end
+        assert(not UF.FrameEventRoutingMatches(frame), "missed a changed updater for " .. changed)
+    end
+    health.SelectEventUpdate = original
+    assert(UF.FrameEventRoutingMatches(frame), "restored raid routes did not match")
+end)
 Case("layout", function()
     GF.InvalidateCompiledSpecs("raid")
     local before = attempts

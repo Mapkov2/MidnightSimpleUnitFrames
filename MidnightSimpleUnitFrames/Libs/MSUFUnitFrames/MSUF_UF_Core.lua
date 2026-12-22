@@ -1898,16 +1898,17 @@ local function RebuildFrameEvents(frame)
 end
 UF.RefreshFrameUnitEventRouting = RebuildFrameEvents
 
-local function EventListsMatch(a, b)
-  if a == b then return true end
-  if type(a) ~= "table" then a = nil end
-  if type(b) ~= "table" then b = nil end
-  local count = a and #a or 0
-  if count ~= (b and #b or 0) then return false end
-  for i = 1, count do
-    if a[i] ~= b[i] then return false end
+-- Compare the immutable event snapshot and each selected updater in one pass.
+local function MatchEventList(snapshot, events, selector, frame, spec, update, selections, count)
+  local size = type(events) == "table" and #events or 0
+  if size ~= (snapshot and #snapshot or 0) then return nil end
+  for i = 1, size do
+    local event = events[i]
+    if event ~= snapshot[i] then return nil end
+    count = count + 1
+    if selections[count] ~= (selector and selector(frame, spec, event, update) or update) then return nil end
   end
-  return true
+  return count
 end
 
 -- Secure group children shift between tokens of one family on every roster
@@ -1946,35 +1947,21 @@ local function FrameEventRouteInputsMatch(frame)
   local order = scopedElementOrders[frame._msufCoreScope] or elementOrder
   for i = 1, #order do
     local name = order[i]
-    if EventElementAllowed(name) == true then
-      local route = routes[name]
-      local element = active[name] == true and UF.elements[name] or nil
-      local update = element and ElementUpdateFunction(frame, name) or nil
-      if update then
-        if not route or route.update ~= update then return false end
-        local events = ElementEvents(element, false, frame, spec)
-        if not EventListsMatch(route.events, events) then return false end
-        local unitlessEvents = ElementEvents(element, true, frame, spec)
-        if not EventListsMatch(route.unitlessEvents, unitlessEvents) then return false end
-        if type(events) == "table" then
-          for j = 1, #events do
-            count = count + 1
-            if selections[count] ~= SelectElementEventUpdate(element, frame, events[j], update) then
-              return false
-            end
-          end
-        end
-        if type(unitlessEvents) == "table" then
-          for j = 1, #unitlessEvents do
-            count = count + 1
-            if selections[count] ~= SelectElementEventUpdate(element, frame, unitlessEvents[j], update) then
-              return false
-            end
-          end
-        end
-      elseif route then
-        return false
-      end
+    local route = routes[name]
+    local element = active[name] == true and EventElementAllowed(name) and UF.elements[name]
+    local update = element and ElementUpdateFunction(frame, name)
+    if update then
+      if not route or route.update ~= update then return false end
+      local events = ElementEvents(element, false, frame, spec)
+      local unitlessEvents = ElementEvents(element, true, frame, spec)
+      local selector = element.SelectEventUpdate
+      if type(selector) ~= "function" then selector = nil end
+      count = MatchEventList(route.events, events, selector, frame, spec, update, selections, count)
+      if not count then return false end
+      count = MatchEventList(route.unitlessEvents, unitlessEvents, selector, frame, spec, update, selections, count)
+      if not count then return false end
+    elseif route then
+      return false
     end
   end
   return count == #selections
