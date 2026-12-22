@@ -1,4 +1,4 @@
--- Older complete profiles keep explicit mana choices through upgrade/import.
+-- Older complete profiles keep explicit mana choices and manual castbar widths through upgrade/import.
 local root, flavor = assert(arg[1]), assert(arg[2])
 local C = assert(loadfile(root .. "/tools/profile_corpus_golden.lua"))()
 local H = assert(loadfile(root .. "/tools/tests/profile_state_harness.lua"))()
@@ -16,9 +16,19 @@ local cases = {
     { "StampedMissing", nil, nil, true },
     { "MixedMissing", false, nil, false },
     { "Mixed", true, false, true },
+    { "Revision16", false, false, revision = 16 },
+}
+-- A manual width is stored as no width source. Earlier versions left the old "as wide as the unit frame" switch beside it.
+local widthSwitches = {
+    castbarPlayerMatchWidth = "castbarPlayerMatchUnitWidth", castbarTargetMatchWidth = "castbarTargetMatchUnitWidth",
+    castbarFocusMatchWidth = "castbarFocusMatchUnitWidth", bossCastbarMatchWidth = "castbarBossMatchUnitWidth",
+    arenaCastbarMatchWidth = "castbarArenaMatchUnitWidth",
 }
 local function Profile(row)
     local profile = Copy(historical)
+    profile._msufDefaultsRevision = row.revision or 17
+    for source, oldSwitch in pairs(widthSwitches) do profile.general[source], profile.general[oldSwitch] = nil, true end
+    profile.general.castbarPlayerBarWidth = 321
     profile.bars.manaRegenPause, profile.bars.manaGainPulse = row[2], row[3]
     profile._msufForeverFiveSecondDefault_v1, profile._msufForeverManaTickDefault_v1 = row[4], row[4]
     profile.player.width, profile.player.nameOffsetX = 341, 0
@@ -35,6 +45,13 @@ local function Load(saved)
     assert(#errors == 0, table.concat(errors, "; "))
     return world
 end
+local function CheckWidths(profile, stage)
+    for source in pairs(widthSwitches) do
+        assert(profile.general[source] == nil, ("%s: a castbar with a manual width follows the unit frame again (%s = %s)"):format(
+            stage, source, tostring(profile.general[source])))
+    end
+    assert(profile.general.castbarPlayerBarWidth == 321, stage .. ": lost the manual castbar width")
+end
 local function Check(profile, row, stage)
     local function SameChoice(value, expected)
         if expected ~= nil then return value == expected end
@@ -46,6 +63,7 @@ local function Check(profile, row, stage)
     assert(profile.player.width == 341 and profile.player.nameOffsetX == 0
         and profile.player.showHP == false and profile.player.portraitEnabled == false
         and profile.general.barBgOpacity == 0, stage .. ": changed other explicit settings")
+    CheckWidths(profile, stage .. " of " .. row[1])
     if flavor == "Forever" then
         assert(profile._msufForeverFiveSecondDefault_v1 == true and profile._msufForeverManaTickDefault_v1 == true,
             stage .. ": missing settled migration stamps")
@@ -90,6 +108,14 @@ for index, row in ipairs(cases) do
     assert(ok, "old full new-profile import failed: " .. tostring(why))
     Check(imported.env.MSUF_DB, row, "import into new")
 end
+local castbars = H.Literal({ addon = "MSUF", fmt = 2, schema = 600, kind = "castbar", payload = { general = Profile(cases[1]).general } })
+assert(imported.core.PublicGlobals.MSUF_ImportFromString(castbars))
+CheckWidths(imported.env.MSUF_DB, "import of the castbars only")
+local workbench = imported.core.ProfileWorkbench
+local saved = assert(workbench.Snapshot())
+saved.core = Profile(cases[1])
+assert(workbench.ApplySnapshot(saved, "Saved before the update"))
+Check(imported.env.MSUF_DB, cases[1], "restored version")
 local standalone = Load({ MSUF_DB = Profile(cases[1]) })
 Check(standalone.env.MSUF_DB, cases[1], "standalone SavedVariable")
 for _, checked in ipairs({ world, imported, standalone }) do
@@ -105,4 +131,4 @@ if flavor == "Forever" then
         and fresh.env.MSUF_GlobalDB.profiles.Created.bars.manaGainPulse == true,
         "new Forever factory profile lost its current mana defaults")
 end
-print("PASS profile_65_upgrade_smoke " .. flavor .. ": 8 historical states, active/inactive, import, switch, reload and fresh defaults")
+print("PASS profile_65_upgrade_smoke " .. flavor .. ": 9 historical states, active/inactive, import, restore, switch, reload and fresh defaults")

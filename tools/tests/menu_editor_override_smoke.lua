@@ -865,6 +865,51 @@ do
         party.nameMaxChars, party.nameClipSide, party.nameNoEllipsis = ownChars, ownSide, ownDots
         M.SyncExternalHistoryState()
     end
+    -- The format picked for a group is what its row and its frames show, also beside a switch and a length of the group's own while
+    -- All frames has no saved format. Without own details the group follows All frames again.
+    local function Length(row) return row.control == "menu2.opt.fonts.global.name.shortening.max.length" end
+    local function Pick(match, value)
+        Rows.Show(mw, "party", match)._msuf2CommandAction.set(value)
+        mw:RunTimers()
+    end
+    local function Names()
+        mw.core.GF.InvalidateCompiledSpecs("party")
+        local text = mw.core.GF.CompileSpec("party").text
+        local cut = text.nameFormat == "CUT" or text.nameFormat == nil and text.nameShorten
+        return Rows.Show(mw, "party", Format)._msuf2CommandAction.get() .. (cut and " cut to " .. text.nameShortenMax or " full")
+    end
+    local function Copied(mode, limited)
+        return function(own)
+            own.nameFormat, own.nameShortenEnabled, own.nameMaxChars, own.nameClipSide, own.nameNoEllipsis = mode, limited, 6, "RIGHT", false
+            local limit = limited or nil
+            own.fontStyle = { nameFormat = true, nameShortenEnabled = true, nameMaxChars = limit, nameClipSide = limit, nameNoEllipsis = limit }
+        end
+    end
+    local function OwnLength() Pick(Format, "CUT") Pick(Length, 9) end
+    for _, case in ipairs({
+        { "alone", false, function() Pick(Format, "CUT") end, "FULL", "FULL full", "CUT", "CUT cut to 6" },
+        { "after a copied limit", false, Copied("CUT", true), "FULL", "FULL full", "CUT", "CUT cut to 6" },
+        { "after an own length", false, OwnLength, "FULL", "FULL full", "CUT", "CUT cut to 9" },
+        { "after a copied Full name", true, Copied("FULL", false), "CUT", "CUT cut to 6", "FULL", "FULL full" },
+    }) do
+        local name, limited, prepare = case[1], case[2], case[3]
+        now, g = Saved()
+        party = now.gf_party
+        now.shortenNames, g.nameFormat, g.shortenNameMaxChars, g.shortenNameClipSide, g.shortenNameShowDots = limited, nil, 6, "LEFT", false
+        party.fontStyle, party.nameFormat, party.nameShortenEnabled, party.nameMaxChars = nil, nil, nil, 0
+        prepare(party)
+        M.SyncExternalHistoryState()
+        for i = 4, 6, 2 do
+            Pick(Format, case[i])
+            assert(Names() == case[i + 1], "Party's " .. case[i] .. " " .. name .. " shows " .. Names())
+        end
+        if name == "alone" then
+            Pick(Format, "FULL")
+            assert(party.fontStyle == nil, "Party kept a format that All frames shows")
+        end
+    end
+    party.fontStyle, party.nameFormat, party.nameShortenEnabled = ownStyle, ownFormat, ownShorten
+    party.nameMaxChars, party.nameClipSide, party.nameNoEllipsis = ownChars, ownSide, ownDots
     now.shortenNames, g.nameFormat, g.shortenNameMaxChars, g.shortenNameClipSide, g.shortenNameShowDots = shorten, format, chars, side, dots
     M.SyncExternalHistoryState()
 end

@@ -68,10 +68,13 @@ local listed = asked:match("^(.-)\n\n")
 local _, lines = listed:gsub("\n", "")
 assert(lines == 3 and listed:match("\nand %d+ more$"), "the question hides further changes:\n" .. listed)
 
--- The Edit Mode reset stores the same fresh place, and 0/0 for a player castbar on the Utility row.
+-- The Edit Mode reset stores the same fresh place for a castbar on its frame, and 0/0 for a player castbar on the
+-- Utility row, which only Retail and Forever have.
 local em = core.EditModeController
+local utility = core.Client.Family == "Mainline"
 for _, unit in ipairs({ "player", "target", "focus", "boss", "arena" }) do
     local fields = core.Castbars.UNIT_CASTBAR[unit]
+    g[fields.detached] = nil
     local moved = { [fields.x] = 40, [fields.y] = 200 }
     for key, value in pairs(moved) do g[key] = value end
     M.SyncExternalHistoryState()
@@ -82,8 +85,8 @@ for _, unit in ipairs({ "player", "target", "focus", "boss", "arena" }) do
     Check(moved, false, "Undo of the Edit Mode reset, castbar of " .. unit)
 end
 g.castbarPlayerAnchorToUtility = true
-assert(em.CastPopup.ResetPosition("player") and g.castbarPlayerOffsetX == 0 and g.castbarPlayerOffsetY == 0,
-    flavor .. ": the reset moved a castbar off the Utility row")
+assert(em.CastPopup.ResetPosition("player"))
+Check({ castbarPlayerOffsetX = 0, castbarPlayerOffsetY = 0 }, not utility, "Edit Mode reset with the Utility row on")
 
 local public, swing = core.PublicGlobals, core.SwingTimer
 local work = { suite = 0, swing = 0 }
@@ -124,4 +127,62 @@ Expect(arial, "Undo of the All frames reset", M.Undo)
 Expect(own, "Redo of the All frames reset", M.Redo)
 Shown(M.Undo)
 Expect(own, "the session revert", M.ResetHistorySession)
+
+-- A detached castbar goes to the same spot on screen as one on its frame and stays detached: with the Edit Mode reset, and
+-- with Reset position below the menu preview. Nothing is cast, so the live castbars are hidden.
+g = mw.env.MSUF_DB.general
+g.castbarPlayerAnchorToUtility = nil
+mw.world:FireEvent("PLAYER_ENTERING_WORLD")
+mw:RunTimers()
+-- The left bottom corner of a frame, from its first anchor.
+local function Corner(frame)
+    local anchor = frame.points[1]
+    if not anchor then return 0, 0 end
+    local x, y = Corner(anchor.relativeTo)
+    local function Add(owner, point, sign)
+        local across = point:find("LEFT") and 0 or point:find("RIGHT") and 1 or 0.5
+        local up = point:find("BOTTOM") and 0 or point:find("TOP") and 1 or 0.5
+        x, y = x + sign * across * owner:GetWidth(), y + sign * up * owner:GetHeight()
+    end
+    Add(anchor.relativeTo, anchor.relativePoint, 1)
+    Add(frame, anchor.point, -1)
+    return x + anchor.x, y + anchor.y
+end
+local function CheckDetached(unit, how, reset)
+    local fields = core.Castbars.UNIT_CASTBAR[unit]
+    local bar = core.Castbars.Frames.Get(unit, (unit == "boss" or unit == "arena") and 1 or nil)
+    if not bar then return end
+    bar.GetLeft = function(self) return (Corner(self)) end
+    bar.GetBottom = function(self) return select(2, Corner(self)) end
+    bar.GetRight = function(self) return self:GetLeft() + self:GetWidth() end
+    bar.GetTop = function(self) return self:GetBottom() + self:GetHeight() end
+    g[fields.detached] = nil
+    assert(em.CastPopup.ResetPosition(unit))
+    mw:RunTimers()
+    local x, y = Corner(bar)
+    local moved = { [fields.detached] = true, [fields.x] = 40, [fields.y] = 200 }
+    for key, value in pairs(moved) do g[key] = value end
+    M.SyncExternalHistoryState()
+    bar:Hide()
+    reset(unit)
+    mw:RunTimers()
+    local label = flavor .. ": " .. how .. ", detached castbar of " .. unit
+    assert(g[fields.detached] == true, label .. " is attached again")
+    local toX, toY = Corner(bar)
+    assert(math.abs(toX - x) <= 1 and math.abs(toY - y) <= 1,
+        ("%s stands at %.1f/%.1f, not on its place at the frame, %.1f/%.1f"):format(label, toX, toY, x, y))
+    em.Undo.DoUndo()
+    Check(moved, false, "Undo of the " .. how .. ", detached castbar of " .. unit)
+end
+for _, unit in ipairs({ "player", "target", "focus", "boss", "arena" }) do
+    CheckDetached(unit, "Edit Mode reset", em.CastPopup.ResetPosition)
+end
+local box = assert(M.EditorPilot.Open("player", "Castbar")).unitBox
+CheckDetached("player", "menu reset", function()
+    box:RequestRefresh("TEST")
+    mw:RunTimers()
+    assert(box.handleCastbar:IsShown() and M.PreviewSelectionBar.SelectHandle(box, box.handleCastbar), "no castbar in the preview")
+    mw:RunTimers()
+    box._msuf2SelectionBar.resetButton:Click()
+end)
 print("menu_frame_reset_castbar_smoke " .. flavor .. ": ok")

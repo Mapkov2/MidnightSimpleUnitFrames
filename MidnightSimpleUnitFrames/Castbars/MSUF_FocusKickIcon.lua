@@ -688,6 +688,12 @@ local function SetPreviewEnabled(enabled)
     refreshPreviewLayout()
 end
 
+-- An open preview follows every settings apply of the state driver and closes with the tracker.
+local function SyncPreview()
+    if not previewEnabled then return end
+    if IsFocusKickEnabled() then refreshPreviewLayout() else SetPreviewEnabled(false) end
+end
+
 local function EnsureInitialized(shouldCreateFrame)
     EnsureOptions()
     initialized = true
@@ -706,7 +712,6 @@ local function UpdateFocusKickIconOptions()
     EnsureInitialized(IsFocusKickEnabled())
     if iconFrame then ApplyIconLayout() end
     FocusDriver.FocusKickDriver_ForceUpdate()
-    if refreshPreviewLayout then refreshPreviewLayout() end
 end
 
 local function IsPreviewEnabled()
@@ -784,6 +789,7 @@ end
 FocusKick.InitFocusKickIcon = InitFocusKickIcon
 FocusKick.UpdateFocusKickIconOptions = UpdateFocusKickIconOptions
 Publish("MSUF_UpdateFocusKickIconOptions", FocusKick.UpdateFocusKickIconOptions)
+FocusKick.FocusKick_SyncPreview = SyncPreview
 FocusKick.FocusKick_SetPreviewEnabled = SetPreviewEnabled
 Publish("MSUF_FocusKick_SetPreviewEnabled", FocusKick.FocusKick_SetPreviewEnabled)
 FocusKick.FocusKick_IsPreviewEnabled = IsPreviewEnabled

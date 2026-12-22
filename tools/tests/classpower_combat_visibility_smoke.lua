@@ -764,13 +764,13 @@ print("PASS first combat Cat Form places the resource once")
 
 -- Destruction shards: a partly filled first shard is not an empty bar.
 do
-    local fragments = 0
+    local fragments, spec = 0, 3
     local warlock = Harness.New(root, "Mainline", { beforeBoot = function(h)
         MenuWorld.InstallNativeUnitInputs(h.world)
         local e = h.env
-        e.SPEC_WARLOCK_DESTRUCTION = 3
+        e.SPEC_WARLOCK_DEMONOLOGY, e.SPEC_WARLOCK_DESTRUCTION = 2, 3
         e.UnitClass = function() return "Warlock", "WARLOCK", 9 end
-        e.C_SpecializationInfo.GetSpecialization = function() return 3 end
+        e.C_SpecializationInfo.GetSpecialization = function() return spec end
         e.UnitHasVehicleUI = function() return false end
         e.UnitPowerDisplayMod = function() return 10 end
         e.UnitPowerMax = function(_, kind) return kind == 7 and 5 or 100 end
@@ -805,8 +805,133 @@ do
         SetFragments(20)
         CheckCountColor(bar, 0.2, 0.7, 0.5, 1, "shards above the warning")
     end
+    -- The font pass that follows every login, and a new global font, keep the warning. No shard changes meanwhile.
+    local updateFonts = warlock.core.Require("MSUF_UpdateAllFonts", "low shard warning test")
+    local function Warned(label) CheckCountColor(bar, 1, 0.1, 0.1, 1, label) end
+    SetFragments(10)
+    updateFonts()
+    Warned("Destruction, one shard after a font pass")
+    -- Affliction has no warning, Demonology warns below three shards: a change between them keeps the bar and the count.
+    local function ChangeSpec(value)
+        spec = value
+        warlock.world:FireEvent("PLAYER_SPECIALIZATION_CHANGED", "player")
+    end
+    spec = 1
+    warlock.core.Require("MSUF_ClassPower_Refresh", "low shard warning test")()
+    CheckCountColor(bar, 0.2, 0.7, 0.5, 1, "Affliction with one shard")
+    ChangeSpec(2)
+    Warned("Demonology with the shard brought along from Affliction")
+    updateFonts()
+    Warned("Demonology, one shard after a font pass")
+    ChangeSpec(1)
+    CheckCountColor(bar, 0.2, 0.7, 0.5, 1, "Affliction with the shard brought along from Demonology")
 end
-print("PASS Destruction shards hide only at zero and at the maximum, and warn in red below two")
+print("PASS Destruction shards hide only at zero and at the maximum, and low shards warn in red")
+
+-- A form change in combat: a resource mark and its threshold colour leave with the resource they belong to and come back
+-- with it. The class resource row is gone in Bear Form, or shows Ironfur; Alternative Mana is gone without a form.
+for _, flavor in ipairs({ "Mainline", "Forever" }) do
+    local CAT, BEAR = 1, 5
+    local form, inCombat = CAT, false
+    local druid = Harness.New(root, flavor, { beforeBoot = function(h)
+        MenuWorld.InstallNativeUnitInputs(h.world)
+        local e = h.env
+        e.MAX_BOSS_FRAMES = 5
+        e.UnitClass = function() return "Druid", "DRUID", 11 end
+        e.C_SpecializationInfo.GetSpecialization = function() return 3 end
+        e.GetShapeshiftFormID = function() return form end
+        e.UnitAffectingCombat = function() return inCombat end
+        e.UnitPowerType = function()
+            if form == CAT then return 3, "ENERGY" elseif form == BEAR then return 1, "RAGE" end
+            return 0, "MANA"
+        end
+        e.UnitPowerMax = function(_, kind) return kind == 4 and 5 or 100 end
+        e.UnitPower = function(_, kind) return kind == 4 and 4 or 90 end
+        e.UnitPowerPercent = function(_, kind, _, curve) return (kind == 4 and 0.8 or 0.9) * (curve and 100 or 1) end
+        e.GetComboPoints = function() return 4 end
+        local createColor = e.CreateColor
+        e.CreateColor = function(...)
+            local color = createColor(...)
+            function color:SetRGBA(r, g, b, a) self.r, self.g, self.b, self.a = r, g, b, a end
+            return color
+        end
+        e.C_SpellBook = { IsSpellKnown = function() return false end }
+    end })
+    local db = druid.UF.Config.GetDB().bars
+    db.showClassPower, db.showAltMana = true, true
+    local unit = druid.env.CreateFrame("Frame", nil, druid.env.UIParent)
+    unit:SetSize(200, 30)
+    druid.UF.frames.player = unit
+    local rebuild = druid.core.Require("MSUF_ClassPower_Refresh", "form change mark test")
+    -- A mark's own colour finds it on screen, whatever it is parented to.
+    local function Mark(color)
+        for _, frame in ipairs(druid.widgets.frames) do
+            for _, region in ipairs({ frame:GetRegions() }) do
+                local painted = region.colorTexture
+                if painted and painted[1] == color[1] and painted[2] == color[2] and painted[3] == color[3] then
+                    local owner = region
+                    while owner and owner:IsShown() do owner = owner:GetParent() end
+                    if not owner then return region end
+                end
+            end
+        end
+    end
+    local function Colored(target, color)
+        for _, frame in ipairs(druid.widgets.frames) do
+            if frame:GetObjectType() == "StatusBar" and frame:IsShown() then
+                local r, g, b = frame:GetStatusBarColor()
+                local top = frame:GetParent()
+                while top and top ~= target do top = top:GetParent() end
+                if top and r == color[1] and g == color[2] and b == color[3] then return true end
+            end
+        end
+        return false
+    end
+    local function Shift(value)
+        form = value
+        druid.world:FireEvent("UPDATE_SHAPESHIFT_FORM")
+        druid.world:FireEvent("UNIT_DISPLAYPOWER", "player")
+        -- The client runs timers when they are due: the helpers' next frame comes before the delayed class resource rebuild.
+        local timers = druid.widgets.timers
+        for index, timer in ipairs(timers) do timer.order = index end
+        table.sort(timers, function(a, b)
+            if a.delay ~= b.delay then return a.delay < b.delay end
+            return a.order < b.order
+        end)
+        druid:RunDeferred()
+    end
+    local combo, mana = { 0.91, 0.12, 0.33 }, { 0.13, 0.92, 0.34 }
+    db.resourceMarks = {
+        { target = "CLASS", resource = "COMBO_POINTS", mode = "PERCENT", value = 80, mark = true, threshold = true,
+            direction = "ABOVE", color = combo, width = 2 },
+        { target = "ALTMANA", mode = "PERCENT", value = 50, mark = true, color = mana, width = 2 },
+    }
+    for _, case in ipairs({ { "helpers independent of the Player frame", independent = true, forms = { BEAR, 0 } },
+        flavor == "Mainline" and { "Ironfur tracker", ironfur = true, forms = { BEAR } } or nil }) do
+        db.resourceExtraIndependentVisibility, db.showGuardianIronfur = case.independent == true, case.ironfur == true
+        form = CAT
+        rebuild()
+        druid:RunDeferred()
+        local label = flavor .. ", " .. case[1] .. ": "
+        assert(Mark(combo) and Mark(mana) and Colored(unit, combo), label .. "Cat Form shows no marks or no threshold colour")
+        inCombat = true
+        druid:EnterCombat()
+        for _, other in ipairs(case.forms) do
+            Shift(other)
+            assert(not Mark(combo), label .. "the combo point mark stays on screen without combo points in combat")
+            assert(not Colored(unit, combo), label .. "another resource is painted in the combo point threshold colour in combat")
+            assert((Mark(mana) ~= nil) == (other == BEAR), label .. "the Alternative Mana mark does not follow its bar in combat")
+            Shift(CAT)
+            assert(Mark(combo) and Mark(mana) and Colored(unit, combo),
+                label .. "the marks or the threshold colour do not come back with Cat Form in combat")
+        end
+        inCombat = false
+        druid:LeaveCombat()
+        druid:RunDeferred()
+    end
+    assert(#druid.eventErrors == 0, druid.eventErrors[1])
+end
+print("PASS resource marks follow their resource through form changes in combat")
 
 -- Health and power share a frame but invalidate different visibility rules.
 do
@@ -1162,3 +1287,88 @@ do
     A3.CreateClassPowerAuraSensor = origSensor
 end
 print("PASS native aura counts follow Resource Text colour, alpha and shadow")
+
+-- A /reload between two pulls of a running key: auras stay secret for the whole key, out of combat too. Blizzard runs the
+-- addon's initializeFrame before it seals a slot button (Blizzard_AuraContainerFrameProviders.lua), so a slot can be
+-- created and styled then; the sealed button takes no further call from an addon until auras are public again.
+do
+    local spec, secret, slots = 2, true, {}
+    local warrior = Harness.New(root, "Mainline", { beforeBoot = function(h)
+        MenuWorld.InstallNativeUnitInputs(h.world)
+        local e = h.env
+        e.MAX_BOSS_FRAMES = 5
+        e.UnitClass = function() return "Warrior", "WARRIOR", 1 end
+        e.C_SpecializationInfo.GetSpecialization = function() return spec end
+        e.UnitHasVehicleUI = function() return false end
+        e.UnitPowerType = function() return 1, "RAGE" end
+        e.UnitPowerMax = function() return 100 end
+        e.UnitPower = function() return 50 end
+        e.C_Secrets = { ShouldAurasBeSecret = function() return secret end }
+        e.C_Spell = { GetSpellMaxCumulativeAuraApplications = function() return 18 end,
+            DoesSpellExist = function() return true end }
+        e.Enum.NumericRuleFormatRounding = { Up = 1, Nearest = 2, Down = 3 }
+        e.Enum.StatusBarInterpolation = { Immediate = 0 }
+        e.Enum.StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 }
+        e.C_StringUtil = { CreateNumericRuleFormatter = function() return { SetBreakpoints = function() end } end }
+    end })
+    local A3 = warrior.core.Require("MSUF_Auras3", "native aura reload test")
+    A3.CreateClassPowerAuraSensor = function(host, id, _, initializeFrame)
+        local slot = { host = host, button = warrior.env.CreateFrame("Frame", nil, host) }
+        local function Bind(name)
+            slot.button[name] = function(_, region)
+                assert(not (slot.sealed and secret), id .. ": " .. name .. " on a sealed aura button")
+                if region then slot.bound, slot.styled = region, (slot.styled or 0) + 1 end
+            end
+        end
+        for _, name in ipairs({ "SetApplicationBar", "SetDurationBar" }) do Bind(name) end
+        for _, name in ipairs({ "SetApplicationCount", "ClearApplicationCount", "SetDurationText" }) do
+            slot.button[name] = function() end
+        end
+        function slot.button:CanBeAccessedInContext() return not (slot.sealed and secret) end
+        initializeFrame(slot.button)
+        slot.sealed = true
+        slots[id] = slot
+        return { SetEnabled = function(_, enabled) slot.enabled = enabled end }
+    end
+    local bars = warrior.UF.Config.GetDB().bars
+    bars.showClassPower, bars.showSweepingStrikes, bars.showIgnorePain = true, true, true
+    local unit = warrior.env.CreateFrame("Frame", nil, warrior.env.UIParent)
+    unit:SetSize(200, 30)
+    warrior.UF.frames.player = unit
+    local classRefresh = warrior.core.Require("MSUF_ClassPower_Refresh", "native aura reload test")
+    local function CheckSlot(id, wanted, label)
+        local slot = slots[id]
+        assert(slot and slot.bound, label .. ": the bar was never created and stays empty for the rest of the key")
+        assert(slot.enabled == wanted and slot.host:IsShown() == wanted,
+            label .. ": the bar is " .. (wanted and "hidden" or "still on screen"))
+        return slot
+    end
+    for _, case in ipairs({ { 2, "msuf_cp_WHIRLWIND", "Fury Whirlwind" }, { 1, "msuf_cp_SWEEPING_STRIKES", "Arms Sweeping Strikes" },
+        { 3, "msuf_cp_extra_PAIN", "Protection Ignore Pain" } }) do
+        spec = case[1]
+        classRefresh()
+        CheckSlot(case[2], true, case[3] .. " after a /reload in a running key")
+        warrior:EnterCombat()
+        warrior:LeaveCombat()
+        CheckSlot(case[2], true, case[3] .. " after the next pull of that key")
+    end
+    -- The sealed button keeps its look, but what MSUF draws around it follows the settings in the key.
+    local pain = slots.msuf_cp_extra_PAIN
+    local styled, oldTexture = pain.styled, bars.classPowerTexture
+    bars.classPowerTexture, bars.resourceExtraWidth = "Solid", 140
+    classRefresh()
+    assert(pain.styled == styled and pain.host:GetWidth() == 140,
+        "Ignore Pain: the bar must take its new width in a key and leave the sealed button alone")
+    bars.showIgnorePain = false
+    classRefresh()
+    CheckSlot("msuf_cp_extra_PAIN", false, "Ignore Pain switched off in a running key")
+    bars.showIgnorePain = true
+    classRefresh()
+    CheckSlot("msuf_cp_extra_PAIN", true, "Ignore Pain switched on again in a running key")
+    secret = false
+    classRefresh()
+    assert(pain.styled == styled + 1, "Ignore Pain: the look chosen in the key was not applied once auras are public again")
+    bars.classPowerTexture = oldTexture
+    assert(#warrior.eventErrors == 0, warrior.eventErrors[1])
+end
+print("PASS native aura bars are created while auras are secret")

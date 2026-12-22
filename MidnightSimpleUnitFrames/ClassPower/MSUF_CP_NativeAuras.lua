@@ -20,7 +20,7 @@ local formatters
 local function Mutable(state)
     if InCombatLockdown and InCombatLockdown() then return false end
     if C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret() then return false end
-    return not state or not state.button or not state.button.CanBeAccessedInContext
+    return not state.button.CanBeAccessedInContext
         or state.button:CanBeAccessedInContext() == true
 end
 
@@ -67,7 +67,8 @@ local function Style(state, maximum)
         v.filledAlpha or 1, tr, tg, tb, ta, sa, sx, sy, maximum, format, tostring(showText),
         tostring(b.classPowerFillReverse == true), ox, oy, point, textLevel }, ":")
     if state.signature == signature then return true end
-    if not Mutable(state) then
+    -- The first style runs while Blizzard creates the slot, before it seals the button.
+    if state.signature and not Mutable(state) then
         pending = true
         return false
     end
@@ -99,10 +100,6 @@ local function Ensure(key, maximum)
     if state and state.sensor then
         Style(state, maximum)
         return state
-    end
-    if not Mutable() then
-        pending = true
-        return nil
     end
     --- E.globals carries the sample scene's stand-in Auras3 sensor.
     local globals = E.globals

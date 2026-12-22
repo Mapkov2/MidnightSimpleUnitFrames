@@ -181,6 +181,6 @@ function W.BeginDisplayLayout(name)
         V.Replace(db, previous)
         return false, recordWhy
     end
-    MSUF.Require("MSUF_SetCurrentProfileScreenReferenceHeight", "State/MSUF_ProfileWorkbenchTools.lua")(width / aspect)
+    MSUF.ProfileIOStampScreenReference(db, true)
     return true
 end

@@ -1841,7 +1841,11 @@ function GF.SetupPriorityHeader(kind, nameList, count)
   end
 
   local changed, wasHidden = ConfigurePriorityHeader(header, kind, conf, nameList, w, h, spacing)
+  -- Priority buttons draw with the spec of their party or raid block. That block is scanned on every pass, this
+  -- header only after a change, so it also has to see that the spec was compiled anew (raid size step, profile).
+  local serial = GF.CompileSpec(kind)._msufGFCompileSerial
   local needsScan = changed or newHeader or reused or wasHidden or header._msufGFScanFailed == true
+    or header._msufGFScannedSerial ~= serial
   if header:GetParent() ~= anchor then header:SetParent(anchor) end
   header:ClearAllPoints()
   local origin = conf.growth == "UP" and "BOTTOMLEFT"
@@ -1863,6 +1867,7 @@ function GF.SetupPriorityHeader(kind, nameList, count)
     scanned, success = GF.ScanHeader("priority", kind)
   end
   header._msufGFScanFailed = success == false or nil
+  header._msufGFScannedSerial = serial
   return header, needsScan, success
 end
 

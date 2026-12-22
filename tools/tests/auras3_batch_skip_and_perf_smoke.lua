@@ -878,7 +878,8 @@ end
 do
     local ns = { Auras3RuntimeFactories = {}, Client = { Interface = 16001, IsRetail = true, IsForever = true } }
     local a3 = {
-        Runtime = { WorldTransition = {}, Containers = {}, Identity = {}, IdentityRefresh = {}, Presence = {} },
+        Runtime = { WorldTransition = {}, Containers = {}, Identity = {}, IdentityRefresh = {}, Presence = {},
+            NativeApply = { ReplaceIfStuck = function() end } },
         SpellIndicators = {},
     }
     local refreshed, recreated = 0, 0

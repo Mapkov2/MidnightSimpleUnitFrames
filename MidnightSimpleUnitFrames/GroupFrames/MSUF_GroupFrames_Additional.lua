@@ -29,6 +29,7 @@ local UnitHealth, UnitHealthMax, UnitPower, UnitPowerMax = UnitHealth, UnitHealt
 -- Names read like the engine frames' (UnitFrames/Engine/Elements/MSUF_UF_Text_Runtime.lua):
 -- WoW Forever character names and nickname providers apply here too.
 local ReadDisplayName = MSUF.UFText.ReadDisplayName
+local NameTextColor = MSUF.UFText.NameTextColor
 local ResolveTextureKey = MSUF.UF.Shared.ResolveStatusbarTextureKey
 local issecretvalue = issecretvalue or MSUF.Util.NoSecret
 local Public = MSUF.Public
@@ -123,12 +124,21 @@ local function PaintColors(button, kind, prefix, class, pct, unit, hp, maxHP, ev
         end
         button.bg:SetVertexColor(br, bgc, bb, bg.a or .95)
     else button.bg:SetColorTexture(br, bgc, bb, bg.a or .95) end
-    if not skipNameColor then
-        if unit and type(UnitClass) == "function" then
-            local _, token = UnitClass(colorUnit)
-            if type(token) == "string" and not issecretvalue(token) then class = token end
+    if not skipNameColor and prefix ~= "healerMana" then
+        if unit and prefix ~= "pets" then
+            -- The engine frames' rule: the class colour is for players, an NPC has its own name colour. A class only the
+            -- client may read (native) keeps the font colour.
+            local nr, ng, nb, _, native = NameTextColor(button, unit)
+            if native then nr, ng, nb = GF.ResolveFontColor(kind) end
+            button.Name:SetTextColor(nr, ng, nb)
+        else
+            if unit then
+                -- A pet takes its owner's class.
+                local _, token = UnitClass(colorUnit)
+                if type(token) == "string" and not issecretvalue(token) then class = token end
+            elseif prefix == "friendlyBoss" then class = nil end
+            button.Name:SetTextColor(GF.ResolveNameColor(kind, class))
         end
-        if prefix ~= "healerMana" and GF.ResolveNameColor then button.Name:SetTextColor(GF.ResolveNameColor(kind, class)) end
     end
     -- Bar and background colours that follow the health value need the value path.
     button._msufValueColors = health.mode == "gradient" or health.backgroundColorMode == "health_gradient"
@@ -286,6 +296,8 @@ local function StyleHealth(button, kind, conf, prefix)
     end
     button.Health:SetStatusBarTexture(texture)
     button.Name:SetFont(GF.ResolveFontPath(kind), Number(conf, prefix .. "TextSize", 11, 7, 32), GF.ResolveFontFlags(kind))
+    -- A colour change recompiles the spec in place, so PaintColors sees the same table: the curve with the old stops goes here.
+    button._msufHealthGradientCurve, button._msufHealthGradientChannels = nil, nil
     PaintColors(button, kind, prefix, nil, .7, button.unit, button.unit and UnitHealth(button.unit), button.unit and UnitHealthMax(button.unit),
         "GROUP_ROSTER_UPDATE")
     -- The scope's frame shape (MSUF_UF_RoundedFrames.lua, while its module runs); healer mana stays plain like its live rows.
@@ -695,13 +707,13 @@ local function SuspendButtons(list)
 end
 local CHILD_KEYS = {}
 for i = 1, 40 do CHILD_KEYS[i] = "child" .. i end
-local attachOn, attachPlayer = false, false
+local attachOn, attachPlayer, attachOwn = false, false, "player"
 -- The secure side already shows the member's unit plus "target" (useparent-unit); the painters and the identity event
 -- follow the same member. The own row waits for "Include your own target"; its unit watch cannot change in combat, so
 -- a row that became yours there keeps showing (and painting) your target until combat ends.
 local function BindAttached(button)
     local member = button:GetParent():GetAttribute("unit")
-    local excluded = member == "player" and not attachPlayer
+    local excluded = (member == "player" or member == attachOwn) and not attachPlayer
     if excluded and (not InCombat() or not button._msufWatched) then member = nil end
     if button._msufIdentityUnit ~= member then
         button._msufIdentityUnit = member
@@ -734,6 +746,8 @@ local function ApplyAttached(kind, conf, on)
         return
     end
     attachOn, attachPlayer = true, conf.targetsIncludePlayer == true
+    -- An arena team shown by "Use Party layout for raids up to 5 players" has raid units, your own frame too.
+    attachOwn = IsInRaid() and "raid" .. (UnitInRaid("player") or 0) or "player"
     -- A secure roster update can create a member during lockdown. Its optional
     -- target and all three click attributes belong to this out-of-combat pass.
     local header = GF.headers and GF.headers.party
@@ -768,7 +782,9 @@ end
 local function ApplyTargets(kind, conf, enabled)
     local holder = Holder("Targets")
     holder._msufAdditionalKind, holder._msufAdditionalPrefix = kind, "targets"
-    local on = enabled and conf.targetsEnabled == true and kind == "party" and not IsInRaid()
+    -- An arena team is the party here too, although the client reports a raid: party1-4 cover it. In a small raid shown with
+    -- the Party layout they cover only the own subgroup.
+    local on = enabled and conf.targetsEnabled == true and kind == "party" and (not IsInRaid() or GF.IsArenaPartyContext())
     ApplyAttached(kind, conf, on and conf.targetsAttach == true)
     if not on or conf.targetsAttach == true then
         SuspendButtons(targetButtons)

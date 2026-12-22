@@ -246,9 +246,17 @@ local function Warlock()
     end
 end
 
-local function Reveal()
+-- The client shows the target frame one update after PLAYER_TARGET_CHANGED, and range events only report
+-- changes: the range of a target has to be read once when its frame appears.
+local function Reveal(protected)
     local world, frame, state = NewTarget("HUNTER", { [75] = true })
     local range = world.core.UF.Range
+    if protected then
+        -- UnitInRange answers an addon with two protected values; for an enemy they say "not checked".
+        state.pair = { world.Secrets.New("boolean"), world.Secrets.New("boolean") }
+        state.truth = { [state.pair[1]] = false, [state.pair[2]] = false }
+        function frame:SetAlphaFromBoolean(value, ifTrue, ifFalse) self:SetAlpha(state.truth[value] and ifTrue or ifFalse) end
+    end
     local dependent = world.env.CreateFrame("Button", nil, world.env.UIParent)
     dependent.MSUFUnitKey, dependent.MSUFSpec = "targettarget", frame.MSUFSpec
     world.core.UF.frames.targettarget = dependent
@@ -279,6 +287,48 @@ local function Reveal()
     world:Advance(.1)
     assert(state.targetReads == reads + 1 and frame:GetAlpha() == OUT_ALPHA,
         "revealing a target after its change event must still seed range")
+
+    -- The near target is dropped and a far one taken before the next frame.
+    Acquire(world, state, true)
+    frame:Hide()
+    state.result = false
+    world.base:FireEvent("PLAYER_TARGET_CHANGED")
+    frame:Show()
+    world:Advance(.1)
+    assert(frame:GetAlpha() == OUT_ALPHA, "a far target kept the range of the near one it replaced")
+
+    range.UnregisterFrame(frame)
+    world:Advance(.1)
+    assert(frame:GetAlpha() == 1, "switching range fade off must restore full opacity")
+    assert(range.RegisterFrame(frame, frame.MSUFSpec))
+    assert(frame:GetAlpha() == OUT_ALPHA, "switching range fade on must fade a target that is already far away")
+
+    -- /reload with a target: the client can answer only once the world is there.
+    Acquire(world, state, nil)
+    state.result = false
+    world.base:FireEvent("PLAYER_ENTERING_WORLD")
+    assert(frame:GetAlpha() == OUT_ALPHA, "a far target must fade as soon as the world is entered")
+    assert(#world.errors == 0, table.concat(world.errors, "\n"))
+end
+
+-- A new specialization brings another enemy spell. It has no answer of its own yet, and that of Pick Pocket, which
+-- stays armed, says nothing about its range.
+local function ReplacedProbe()
+    local first, second = forever and 2094 or 36554, forever and 1752 or 185763
+    for _, pickPocket in ipairs({ false, true }) do
+        for _, near in ipairs({ false, true }) do
+            local known = { [first] = true, [921] = pickPocket }
+            local world, frame, state = NewTarget("ROGUE", known)
+            Acquire(world, state, { [first] = not near, [second] = near, [921] = false })
+            assert(frame:GetAlpha() == (near and OUT_ALPHA or 1), "the first spell must decide while it is known")
+            known[first], known[second] = nil, true
+            world.base:FireEvent("SPELLS_CHANGED")
+            assert(state.registered[second] and not state.registered[first], "the new enemy spell must be armed")
+            assert(frame:GetAlpha() == (near and 1 or OUT_ALPHA), ("a new enemy spell must be read at once (%s target, Pick Pocket %s)")
+                :format(near and "near" or "far", pickPocket and "known" or "unknown"))
+            assert(#world.errors == 0, table.concat(world.errors, "\n"))
+        end
+    end
 end
 
 local function RangeEvent(world, frame, spell, value, expected, checked)
@@ -845,6 +895,8 @@ Warlock()
 StillUnits()
 TargetChurn()
 OOCFadeCastbar()
-if forever then Reveal() end
+Reveal(false)
+Reveal(true)
+ReplacedProbe()
 ProtectedGroupRange()
 print("Target range fade passed (" .. flavor .. ")")

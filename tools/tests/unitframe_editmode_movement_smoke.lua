@@ -1384,6 +1384,39 @@ do
     newX, newY = CenterUI(unit)
     Check(math.abs(newX - x) < 0.001 and newY == y, "scaled player: minus was swallowed")
     EM2.UnitPopup.Close()
+
+    -- Where a unit is no whole pixel, every size step rounds the place of the frame. That must not add up over many
+    -- steps: the edge that faces the middle of the screen and the top edge stay.
+    local function CheckSizeSteps(label, box, region, edge)
+        local size, before = tonumber(box:GetText()), region[edge](region)
+        for _, direction in ipairs({ 1, -1 }) do
+            for _ = 1, 20 do Click(box, direction) end
+            local moved = region[edge](region) - before
+            Check(math.abs(moved) < 1.5, ("%s: 20 steps %s moved the frame by %.1f"):format(label, direction < 0 and "down" or "up", moved))
+        end
+        Check(tonumber(box:GetText()) == size, label .. ": the steps did not bring the size back")
+    end
+    physicalHeight = 1080
+    SetScale(1, 1)
+    p = ResetUnit(1, "CENTER", -326, -180)
+    CheckSizeSteps("player width", p.wBox, unit, "GetRight")
+    CheckSizeSteps("player height", p.hBox, unit, "GetTop")
+    -- A move between two size steps is no rounding error: the next size step does not take it back.
+    for _, box in ipairs({ p.xBox, p.yBox }) do
+        for _ = 1, 3 do
+            Click(p.wBox, -1)
+            Click(p.hBox, -1)
+            Click(box, 1)
+            local right, top = unit:GetRight(), unit:GetTop()
+            Click(p.wBox, -1)
+            Click(p.hBox, -1)
+            Check(math.abs(unit:GetRight() - right) <= 1 and math.abs(unit:GetTop() - top) <= 1,
+                "a size step took back the move made before it")
+        end
+    end
+    Commit(p.xBox, -140)
+    CheckSizeSteps("player height after a typed X", p.hBox, unit, "GetTop")
+    EM2.UnitPopup.Close()
     physicalHeight = 1440
     SetScale(768 / physicalHeight, 1)
 
@@ -1397,6 +1430,9 @@ do
     NativeGeometry(bar)
     EM2.CastPopup.Sync()
     CrossZero("target castbar preview", Popup("MSUF_EM2_CastPopup"), bar)
+    SetScale(0.64, 1)
+    CheckSizeSteps("target castbar height", Popup("MSUF_EM2_CastPopup").hBox, bar, "GetTop")
+    SetScale(768 / physicalHeight, 1)
     EM2.CastPopup.Close()
 
     -- Supply a lane rect and a synchronous renderer. The popup and layout
@@ -1473,10 +1509,10 @@ do
     local target = env.CreateFrame("Frame", nil, ui)
     NativeGeometry(target)
     target:SetSize(150, 40)
-    local state = { x = -1, y = 120 }
+    local state, holder = { x = -1, y = 120 }, ui
     local function PlaceTarget(x, y)
         target:ClearAllPoints()
-        target:SetPoint("CENTER", ui, "CENTER", x, y)
+        target:SetPoint("CENTER", holder, "CENTER", x, y)
     end
     PlaceTarget(state.x, state.y)
     assert(core.EditModeAPI.RegisterElement("StepTest", {
@@ -1504,6 +1540,65 @@ do
     Check(state.x == 9 and state.y == 120, "generic Suite mover: typed X target changed")
     EM2.ExternalPopup.Close()
 
+    -- The toolbar's Anchor and Cooldown Manager buttons move every unit frame and what hangs on it. The open popup shows
+    -- the new place, and one step on Y starts from there, also with the cursor still in the box.
+    local function ToolbarButton(text)
+        for _, widget in ipairs(world.widgets.frames) do
+            local label, parent = widget._label, widget
+            if label and label:GetText() == text and widget:GetScript("OnClick") then
+                while parent and parent.frameName ~= "MSUF_EM2_HUD" do parent = parent:GetParent() end
+                if parent then return function(mouse) widget:GetScript("OnClick")(widget, mouse or "LeftButton") end end
+            end
+        end
+    end
+    local clickAnchor, clickCooldown = assert(ToolbarButton("Anchor"), "no Anchor button"), ToolbarButton("Cooldown Manager")
+    local moves = { function()
+        clickAnchor()
+        local picker = Public("MSUF_EnsureAnchorPicker")()
+        picker._onPick("MovementGlobalAnchor")
+        picker:Hide()
+    end, function() clickAnchor("RightButton") end, clickCooldown, clickCooldown }
+    env.EssentialCooldownViewer = replacement
+    local function CheckFollows(label, popup, region)
+        for index, move in ipairs(moves) do
+            local _, before = CenterUI(region)
+            popup.yBox.focused = index % 2 == 0
+            move()
+            local _, native = unit:GetPoint()
+            if native._msufUnitExternalAnchorProxy then NativeGeometry(native) end
+            world.widgets:RunTimers()
+            local x, y = CenterUI(region)
+            Check(not Near(y, before), label .. ": the toolbar button did not move it")
+            Check(Near(tonumber(popup.xBox:GetText()), x - ui:GetWidth() / 2)
+                and Near(tonumber(popup.yBox:GetText()), y + region:GetHeight() / 2 - ui:GetHeight() / 2),
+                label .. ": the open popup shows the place before the toolbar moved it")
+            Click(popup.yBox, 1)
+            local _, nextY = CenterUI(region)
+            Check(math.abs(nextY - y - 1) < 0.001, label .. ": one step on Y after the toolbar moved it went " .. nextY - y)
+        end
+    end
+    CheckFollows("player frame", ResetUnit(1, "CENTER", -326, -180), unit)
+    EM2.UnitPopup.Close()
+    local function HangLane()
+        lane:ClearAllPoints()
+        lane:SetPoint("CENTER", unit, "CENTER", layout.buffGroupOffsetX, layout.buffGroupOffsetY)
+    end
+    profile.perUnit.player = { overrideLayout = true, layout = layout }
+    auras.EditMode.groups.player = { buff = lane }
+    auras.RequestScope, auras.RefreshEditPreview = HangLane, HangLane
+    HangLane()
+    assert(EM2.AuraPopup.Open("player", lane))
+    CheckFollows("buff lane", auraPopup, lane)
+    EM2.AuraPopup.Close()
+    auras.RequestScope, auras.RefreshEditPreview = origRequestScope, origRefreshEditPreview
+    holder = unit
+    PlaceTarget(state.x, state.y)
+    assert(EM2.ExternalPopup.Open("external:steptest:generic"))
+    CheckFollows("another addon's element on the player frame", external, target)
+    EM2.ExternalPopup.Close()
+    holder, state.y = ui, 120
+    PlaceTarget(state.x, state.y)
+    env.EssentialCooldownViewer = false
 end
 
 -- Shift-click group: a drag of any member moves every member by its delta as one
@@ -1556,7 +1651,8 @@ do
     NativeGeometry(assert(EM2.Movers.Get(riderKey), "group rider mover missing"))
     Check(EM2.HUD.IsShown(), "group: the toolbar is not shown")
     local function Mover(key) return EM2.Movers.Get(key) end
-    local function Press(key, dx, dy)
+    -- slip: how far up the hand still moves between the last frame and the release.
+    local function Press(key, dx, dy, slip)
         local m = Mover(key)
         world.widgets:AdvanceTime(1)
         cursorX, cursorY = Physical(m)
@@ -1565,6 +1661,7 @@ do
         if dx then
             cursorX, cursorY = cursorX + dx, cursorY + dy
             ticker:GetScript("OnUpdate")(ticker, .016)
+            cursorY = cursorY + (slip or 0)
         end
         mouseDown = false
         m:GetScript("OnMouseUp")(m, "LeftButton")
@@ -1735,6 +1832,12 @@ do
         shift = false
         Press("player", 6, 0)
         Check(playerConf.offsetX == 346, "snap rider: attached rider held player at " .. tostring(playerConf.offsetX))
+        for _, step in ipairs({ -6, 6 }) do
+            local shown = playerConf.offsetX + step
+            Press("player", step, 0, 1)
+            Check(playerConf.offsetX == shown, "snap rider: a release in motion dropped player on its rider's old place, "
+                .. tostring(playerConf.offsetX) .. " instead of " .. shown)
+        end
         -- An independent mover still snaps to the former rider after the drag ends.
         Mover("player"):Hide()
         targetConf.offsetX, targetConf.offsetY = 346, -80
@@ -1890,7 +1993,7 @@ do
         world.widgets:RunTimers()
     end
 
-    local function ClickAura(group, dx, dy)
+    local function ClickAura(group, dx, dy, slip)
         world.widgets:AdvanceTime(1)
         cursorX, cursorY = Physical(group)
         mouseDown = true
@@ -1899,6 +2002,7 @@ do
             cursorX, cursorY = cursorX + dx, cursorY + dy
             group:GetScript("OnDragStart")(group, "LeftButton")
             ticker:GetScript("OnUpdate")(ticker, .016)
+            cursorY = cursorY + (slip or 0)
         end
         mouseDown = false
         group:GetScript("OnMouseUp")(group, "LeftButton")
@@ -1974,6 +2078,27 @@ do
             Check(boss.buffGroupOffsetY == bossY + 1, "a3 selection: the arrows missed the boss buffs")
             Moved("the boss buffs' step moved another element", 2, 1)
             Check(EM2.Undo.DoUndo() and EM2.Undo.DoUndo() and boss.buffGroupOffsetY == 20, "a3 selection: undo lost the boss buffs' place")
+        end
+        -- The pet's auras have no saved place until they are moved: the first step starts where they are shown.
+        profile.showPet, profile.perUnit.pet = true, nil
+        profile.shared.buffGroupOffsetX, profile.shared.buffGroupOffsetY = 0, 34
+        profile.shared.debuffGroupOffsetX, profile.shared.debuffGroupOffsetY = 330, 34
+        local function PetLane(kind)
+            auras.InvalidateUnitRuntimeConfig("pet")
+            local lane = auras.ResolveUnitFrameConfig("pet").lanes[kind]
+            return lane.x, lane.y
+        end
+        for _, kind in ipairs({ "debuff", "buff" }) do
+            auras.EditMode.RefreshUnit("pet")
+            local group = assert(auras.EditMode.groups.pet[kind], "a3 selection: pet auras missing")
+            NativeGeometry(group)
+            ClickAura(group)
+            EM2.Popups.CloseAll()
+            local laneX, laneY = PetLane(kind)
+            EM2.Nudge.By(1, 0)
+            local nextX, nextY = PetLane(kind)
+            Check(nextX == laneX + 1 and nextY == laneY, ("a3 selection: one step right moved the pet's %ss from %d,%d to %d,%d")
+                :format(kind, laneX, laneY, nextX, nextY))
         end
     end
 
@@ -2112,6 +2237,19 @@ do
     Check(tLay.buffGroupOffsetX == rbX and tLay.buffGroupOffsetY == rbY
         and tLay.debuffGroupOffsetX == rdX and tLay.debuffGroupOffsetY == rdY,
         "a3 group: riding aura double-moved when dragged as lead")
+
+    -- With Snap on, an element that rides along does not pull the group back at the release.
+    do
+        local rider = EM2.Registry.Get("external:grouptest:rider").getFrame()
+        rider:ClearAllPoints()
+        rider:SetPoint("CENTER", tBuff, "CENTER", 0, 60)
+        EM2.Movers.SyncAll()
+        db.general.editModeSnapEnabled = true
+        ClickAura(tBuff, 6, 0, 1)
+        Check(db.target.offsetX == uX + 56, "a3 group: a release in motion dropped the group on its rider's old place, "
+            .. tostring(db.target.offsetX) .. " instead of " .. uX + 56)
+        db.general.editModeSnapEnabled = false
+    end
 
     -- 4. Shift-click toggle-out, hide drop, and clean Edit Mode exit (zero lingering drivers).
     shift = true

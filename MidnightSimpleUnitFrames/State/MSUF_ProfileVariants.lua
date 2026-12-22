@@ -70,6 +70,12 @@ function Variants.Validate(schema)
                     or value < 0 or value > (ratio and 8 or 32000) then return nil, "invalid display condition" end
                 condition.display[key] = value
             end
+            -- Older recordings stored 768 x the aspect ratio as their width in pixels: only the shape says something there.
+            local width = display.minWidth
+            if width and width == display.maxWidth and display.minAspect and display.maxAspect
+                and math.abs(width - 768 * (display.minAspect + display.maxAspect) / 2) < 1 then
+                condition.display.minWidth, condition.display.maxWidth = nil, nil
+            end
             if (display.minWidth or 0) > (display.maxWidth or 32000)
                 or (display.minAspect or 0) > (display.maxAspect or 8) then return nil, "invalid display range" end
         end
@@ -110,15 +116,15 @@ function Variants.Validate(schema)
 end
 
 -- Context values travel as plain arguments so the per-event signature below
--- allocates nothing.
+-- allocates nothing. The width is in pixels: in UI units every screen is 768 high
+-- at scale 1, so those only repeat the aspect ratio.
 function Variants.DisplayValues()
     local parent = UIParent
     if not parent then return 0, 0 end
     local width, height = parent:GetWidth(), parent:GetHeight()
-    local scale = parent:GetEffectiveScale()
-    if MSUF.Util.IsSecret(width) or MSUF.Util.IsSecret(height) or MSUF.Util.IsSecret(scale) then return 0, 0 end
+    if MSUF.Util.IsSecret(width) or MSUF.Util.IsSecret(height) then return 0, 0 end
     if type(width) ~= "number" or type(height) ~= "number" or height <= 0 then return 0, 0 end
-    return math.floor(width * (scale or 1) + 0.5), width / height
+    return tonumber((GetPhysicalScreenSize())) or 0, width / height
 end
 function Variants.Source(path)
     for _, record in pairs(journal) do

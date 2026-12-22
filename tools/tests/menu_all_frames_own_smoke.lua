@@ -29,6 +29,7 @@
 --            frames) and the open step's chips; a reopen with no write does no own work
 --   chips    a chip writes exactly its frame's own slots, "All the same" exactly every own frame's: one undo step each
 --   marks    an open row that frames own carries the orange mark until a release
+--   heirs    a write of the name size or of a Dead / Offline text value shows at once in the rows of the texts that take it
 --   warm     own counts are learned in timer slices while All frames is open, never while the menu is closed
 -- A raw profile write is announced as real writers do (ApplyService.NoteWrite, which SyncExternalHistoryState also calls): the own
 -- values read it through the write stamp.
@@ -388,6 +389,21 @@ Case("inherit", function()
     assert(Access(health).get() == 14 and OwnScopes(health) == (mythic and "mythicraid " or "") .. "party raid",
         "right health text: All frames " .. tostring(Access(health).get()) .. ", own " .. OwnScopes(health))
     db.player.hpTextRightFontSize = size
+    -- A name size or an indicator switch a unit frame never saved is the shared one, beside an All frames value that equals it and one
+    -- apart.
+    local general = db.general
+    for _, item in ipairs({ { "nameFontSize", 18, 14, 31 }, { "showPvpIndicator", false, true } }) do
+        local id = item[1]
+        local shared, own, defaults = general[id], db.pettarget[id], general.frameDefaults
+        general[id], db.pettarget[id] = item[2], nil
+        for _, shown in ipairs({ item[2], item[3] }) do
+            general.frameDefaults = { [id] = shown }
+            Announce()
+            Check(id, item[4] or not shown, SizeRow)
+        end
+        general[id], db.pettarget[id], general.frameDefaults = shared, own, defaults
+        Announce()
+    end
     -- An indicator's unit frames, read as their status rows read them (the group frames have their own default).
     local function Status(name)
         return function(scope, _, row)
@@ -425,6 +441,23 @@ Case("inherit", function()
     Check("statusAFKTextAnchor", "BOTTOM", Status("Anchor"))
     Check("statusAFKTextSize", 31, Status("Size"))
     g.statusTextAnchor, g.statusTextSize = anchor, text
+    -- Buff and Debuff icon sizes a profile never saved: the lane's own default, beside an All frames value that equals it and one apart.
+    local lanes, defaults = M.DeepCopy(db.auras3.perUnit), g.frameDefaults
+    for _, unit in ipairs({ "pet", "arena1" }) do
+        local layout = lanes[unit] and db.auras3.perUnit[unit].layout
+        if layout then layout.buffGroupIconSize, layout.debuffGroupIconSize = nil, nil end
+    end
+    M.UnitEditorAuraRows.Invalidate()
+    for _, shown in ipairs({ 26, 24 }) do
+        g.frameDefaults = { groupIconSize = shown }
+        Announce()
+        Check("groupIconSize", 30, function(_, path)
+            local unit = path:match("^auras3%.perUnit%.(%a+)")
+            return unit and SizeRow(unit, path)
+        end)
+    end
+    db.auras3.perUnit, g.frameDefaults = lanes, defaults
+    M.UnitEditorAuraRows.Invalidate()
     M.SyncExternalHistoryState()
 end)
 
@@ -994,6 +1027,55 @@ Case("marks", function()
     assert(holder.ownMark:IsShown(), "Undo did not bring the mark back")
     db.target.nameFontSize = nil
     M.SyncExternalHistoryState()
+end)
+
+-- An indicator text without a size of its own has its frame's name size, a Ghost, AFK or DND text without a value of its own the
+-- Dead / Offline text's: their rows show a write of that row as a fresh read does.
+Case("heirs", function()
+    Catalog()
+    local function Shown()
+        local list = {}
+        for id, row in pairs(rows) do list[id] = tostring(Own.Value(row)) .. ", own " .. OwnScopes(row) end
+        return list
+    end
+    local sources = { { "nameFontSize", 20, "levelIndicatorSize", "raceIndicatorSize", "classTextIndicatorSize", "raidGroupNameSize",
+        "stanceIndicatorSize" } }
+    for name, value in pairs({ Size = 20, Layer = 4, Anchor = "TOPLEFT", OffsetX = 9, OffsetY = 11 }) do
+        sources[#sources + 1] = { "statusText" .. name, value, "statusGhostText" .. name, "statusAFKText" .. name, "statusDNDText" .. name }
+    end
+    for _, item in ipairs(sources) do
+        local source, value = item[1], item[2]
+        Announce()
+        Shown()
+        Access(Row(source)).write(value)
+        local after = Shown()
+        for i = 3, #item do
+            local shown = Own.Value(Row(item[i]))
+            assert(shown == value, item[i] .. " shows " .. tostring(shown) .. " after " .. source .. " was set to " .. value)
+        end
+        Announce()
+        for id, fresh in pairs(Shown()) do
+            assert(after[id] == fresh, id .. " shows " .. after[id] .. " after " .. source .. " was set to " .. value .. ", not " .. fresh)
+        end
+        assert(M.Undo())
+        mw:RunTimers()
+    end
+    -- The state texts share a section: the rows on screen are read again.
+    local ui = AllFrames()
+    local function Slider(id)
+        local row = Row(id)
+        assert(ui:Reveal("all frames", "Status text", row))
+        mw:RunTimers()
+        return assert(ui.unitEditorWidgets[row.key], "no slider for " .. id)
+    end
+    local ghost, dead = Slider("statusGhostTextSize"), Slider("statusTextSize")
+    assert(ghost:IsVisible() and ghost:GetValue() ~= 20, "the Ghost size is not on screen or already 20")
+    World.FireScript(dead, "OnValueChanged", 20)
+    assert(ghost:GetValue() == 20, "the Ghost size on screen stays at " .. ghost:GetValue() .. " after the Dead / Offline size was set to 20")
+    mw:RunTimers()
+    assert(M.Undo())
+    mw:RunTimers()
+    Leave(ui)
 end)
 
 -- The saved paths whose values differ between two copies of the profile.

@@ -140,6 +140,20 @@ local function TranslateResizeReferenceX(left, right, centerX, savedX, requested
     return EditPositionClamp(EditRound(savedX + (requestedX - anchorX) * scaleRatio))
 end
 
+--- Whole offsets on the pixel grid leave a resized edge up to a unit beside its place. A size edit that follows on a
+--- frame nobody moved in between aims at the same place again, or these errors would add up with every step.
+--- An edge that stands where it stood before the edit is left alone.
+local lastResize = {}
+local function ResizeReference(axis, before, now)
+    local first = lastResize[axis]
+    if not (first and before and math.abs(first - before) <= 1) then
+        first = before
+        lastResize[axis] = before
+    end
+    return before ~= now and first or before
+end
+
+--- resizeX marks a size edit: the inner edge to keep, or false to keep the center displayX.
 function Util.TranslateFramePosition(frame, currentOffsetX, currentOffsetY, displayX, displayY, resizeX)
     local savedX = EditPositionNumber(currentOffsetX) or 0
     local savedY = EditPositionNumber(currentOffsetY) or 0
@@ -151,11 +165,18 @@ function Util.TranslateFramePosition(frame, currentOffsetX, currentOffsetY, disp
     local currentX, currentY = (left + right) * 0.5 - centerX, top - centerY
     local scaleRatio = uiScale / frameScale
     local nextX, nextY = savedX, savedY
+    if resizeX ~= nil then
+        if lastResize.frame ~= frame or lastResize.offsetX ~= savedX or lastResize.offsetY ~= savedY then
+            lastResize.frame, lastResize.x, lastResize.y = frame, nil, nil
+        end
+        resizeX = ResizeReference("x", resizeX, EditRound(ResizeEdgeX(left, right, centerX)))
+        requestedY = ResizeReference("y", requestedY, EditRound(currentY))
+    end
     --- The edit boxes show rounded geometry. Treat that same rounded value as
     --- unchanged so editing width/height or another field cannot introduce a
     --- sub-pixel position drift. After a resize, the rounded reference edge
     --- changes and the old field value deliberately restores it.
-    if resizeX ~= nil then
+    if resizeX then
         nextX = TranslateResizeReferenceX(left, right, centerX, savedX, resizeX, scaleRatio)
     elseif requestedX ~= nil and requestedX ~= EditRound(currentX) then
         requestedX = EditPositionClamp(requestedX)
@@ -167,6 +188,7 @@ function Util.TranslateFramePosition(frame, currentOffsetX, currentOffsetY, disp
         local _, seenY = Util.SeenFrameOffset(frame, savedX, savedY)
         nextY = EditPositionClamp(EditRound(seenY + (requestedY - currentY) * scaleRatio))
     end
+    if resizeX ~= nil then lastResize.offsetX, lastResize.offsetY = nextX, nextY end
     return nextX, nextY, nextX ~= savedX or nextY ~= savedY
 end
 

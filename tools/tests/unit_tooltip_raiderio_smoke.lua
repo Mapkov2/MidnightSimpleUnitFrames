@@ -13,7 +13,8 @@
 -- (never drawn twice); Raider.IO's unit-tooltip, modifier and combat settings
 -- hold; non-players, a frame no longer hovered, a hidden tooltip and other
 -- tooltips draw nothing; a refresh while hovered draws again; without
--- Raider.IO no post-call is added.
+-- Raider.IO no post-call is added. It also pins, on MSUF's own unit frames, that
+-- the open tooltip moves on to the next unit the hovered frame shows.
 --
 -- Plain Lua 5.1, repo root as arg 1; one flavor as arg 2, or Mainline, Forever
 -- and Vanilla.
@@ -31,6 +32,13 @@ local UNIT_TYPE = 2
 local function Boot(flavor, withRaiderIO, ptr)
     local world = World.New(root, flavor)
     local env = world.env
+    local state = {
+        postCalls = {}, drawn = {}, guid = SECRET, players = { party1 = true }, modifier = false,
+        names = { party1 = "Alice", target = "Hogger" },
+    }
+    -- The unit frames capture UnitExists while they load.
+    env.UnitExists = function(unit) return state.names[unit] ~= nil end
+    env.UnitName = function(unit) return state.names[unit] end
     -- MSUF_UnitTooltips captures issecretvalue while it loads.
     env.issecretvalue = function(value) return value == SECRET end
     if flavor == "Mainline" then
@@ -60,7 +68,6 @@ local function Boot(flavor, withRaiderIO, ptr)
     -- The one client flag every 12.2 branch reads: on only for Midnight 12.2 and later, never on Forever.
     Check(world.core.Client.TaggedSecrets == (ptr == true), flavor .. ": the 12.2 client flag is " .. tostring(world.core.Client.TaggedSecrets))
 
-    local state = { postCalls = {}, drawn = {}, guid = SECRET, players = { party1 = true }, modifier = false }
     -- The world's Enum is a stub that drops writes; layer the tooltip type on it.
     env.Enum = setmetatable({ TooltipDataType = { Unit = UNIT_TYPE } }, { __index = env.Enum })
     env.TooltipDataProcessor = {
@@ -68,7 +75,6 @@ local function Boot(flavor, withRaiderIO, ptr)
             state.postCalls[#state.postCalls + 1] = { kind = kind, callback = callback }
         end,
     }
-    env.UnitExists = function(unit) return unit == "party1" or unit == "target" end
     env.UnitIsPlayer = function(unit) return state.players[unit] == true end
     env.IsModifierKeyDown = function() return state.modifier end
     -- The world answers unknown globals with a stub table; false reads as absent.
@@ -264,9 +270,113 @@ local function RunWithoutRaiderIO(flavor)
         "the moved options did not apply to unit hover behavior")
 end
 
+-- The mouse rests on a unit frame while its unit changes: the player picks another target, the target turns to
+-- someone else, the next boss engages. The open tooltip has to describe the unit the frame shows.
+local UNIT_CHANGES = {
+    { "target", "PLAYER_TARGET_CHANGED" }, { "targettarget", "UNIT_TARGET", "target" },
+    { "pet", "UNIT_PET", "player" }, { "pettarget", "UNIT_TARGET", "pet" },
+    { "focus", "PLAYER_FOCUS_CHANGED" }, { "focustarget", "UNIT_TARGET", "focus" },
+    { "boss1", "INSTANCE_ENCOUNTER_ENGAGE_UNIT" }, { "arena1", "ARENA_OPPONENT_UPDATE", "arena1" },
+}
+local function RunUnitChanges(flavor, ptr)
+    local world, env, Tooltips, gt, _, state = Boot(flavor, false, ptr)
+    local UF, db, names = world.core.UF, env.MSUF_DB, state.names
+    local client, panel, place, alt = ptr and "Mainline 12.2" or flavor, nil, nil, false
+    env.IsAltKeyDown = function() return alt end
+    Tooltips.SetPanelStyler(function(frame) panel = frame end)
+    local setUnit = gt.SetUnit
+    function gt:SetUnit(unit)
+        self.described = names[unit]
+        return setUnit(self, unit)
+    end
+    local function Reads(expected, when)
+        local text
+        if gt:IsShown() then text = gt.described elseif panel and panel:IsShown() then text = panel.name:GetText() end
+        Check(text == expected, ("%s, %s: the tooltip names %s instead of %s %s"):format(client, place, text or "nobody",
+            expected or "nobody", when))
+    end
+    local function Becomes(change, name)
+        names[change[1]] = name
+        world:FireEvent(change[2], change[3])
+        -- Targets of units, bosses and arena opponents refresh on the next frame.
+        local driver = world.core.Scheduler.frame
+        local update = driver and driver:GetScript("OnUpdate")
+        if update then update(driver, 0.02) end
+    end
+    local function Mouse(region, over)
+        region.mouseOver = over
+        region:GetScript(over and "OnEnter" or "OnLeave")(region)
+    end
+    local function Hover(change, region, style, anchor, mode)
+        place = ("%s %s, %s style, %s anchor, mode %s"):format(change[1], region == UF.frames[change[1]] and "frame" or "portrait",
+            style, anchor, mode)
+        local general = db.general
+        general.unitTooltipProvider, general.unitTooltipAnchor, general.unitTooltipMode = style, anchor, mode
+        Tooltips.Refresh()
+        Becomes(change, "Hogger")
+        Mouse(region, true)
+        Reads("Hogger", "under the mouse")
+    end
+    local function Follows(change, region, style, anchor)
+        Hover(change, region, style, anchor, "ALWAYS")
+        Becomes(change, "Gamon")
+        Reads("Gamon", "after the frame changed to Gamon")
+        Mouse(region, false)
+        Reads(nil, "after the mouse left")
+        Becomes(change, "Hogger")
+        Reads(nil, "without the mouse")
+    end
+
+    db.target.portraitMode, db.target.portraitClickable = "LEFT", true
+    db.pettarget.enabled, db.focustarget.enabled = true, true
+    for _, change in ipairs(UNIT_CHANGES) do
+        local unit = change[1]
+        if UF.IsManagedUnit(unit) then
+            names[unit] = "Hogger"
+            Check(UF.Apply(unit), flavor .. ": the " .. unit .. " frame did not apply")
+            for _, anchor in ipairs({ "EXTERNAL", "FIXED", "CURSOR" }) do Follows(change, UF.frames[unit], "GAME", anchor) end
+            Follows(change, UF.frames[unit], "MSUF", "FIXED")
+        end
+    end
+
+    local change, frame = UNIT_CHANGES[1], UF.frames.target
+    Follows(change, assert(frame.MSUFPortraitClickTarget, "the target frame has no clickable portrait"), "GAME", "FIXED")
+    for _, style in ipairs({ "GAME", "MSUF" }) do
+        -- Held open by its modifier key, it follows as well, and it still closes with the key.
+        alt = true
+        Hover(change, frame, style, "FIXED", "MODIFIER")
+        Becomes(change, "Gamon")
+        Reads("Gamon", "after the frame changed to Gamon")
+        alt = false
+        world:FireEvent("MODIFIER_STATE_CHANGED", "LALT", 0)
+        Reads(nil, "after the key was released")
+        Becomes(change, "Hogger")
+        Reads(nil, "without the key")
+        Mouse(frame, false)
+        -- Closed by the fight, it stays closed.
+        Hover(change, frame, style, "FIXED", "OOC")
+        world:EnterCombat()
+        Becomes(change, "Gamon")
+        Reads(nil, "in combat")
+        world:LeaveCombat()
+        Mouse(frame, false)
+        -- Closed by someone else while the mouse rests there, it stays closed, too.
+        Hover(change, frame, style, "FIXED", "ALWAYS")
+        local tooltip = style == "GAME" and gt or panel
+        tooltip:Hide()
+        Becomes(change, "Gamon")
+        Reads(nil, "after it was closed")
+        Mouse(frame, false)
+    end
+end
+
 for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanilla" }) do
     RunWithRaiderIO(flavor)
     RunWithoutRaiderIO(flavor)
-    if flavor == "Mainline" then RunPTR() end
+    RunUnitChanges(flavor)
+    if flavor == "Mainline" then
+        RunPTR()
+        RunUnitChanges(flavor, true)
+    end
     print("unit_tooltip_raiderio_smoke: ok (" .. flavor .. ")")
 end

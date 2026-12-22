@@ -1530,6 +1530,8 @@ MSUF_ProfileIO_TranslateProfileToCurrent = function(profile, context)
             MSUF.Require("MSUF_MigrateDispelPriorityProfile", "State/MSUF_ProfileNormalize.lua")(profile, true)
             changed = true
         end
+        --- A string made by an earlier version can hold a running status preview.
+        if ClearStatusTest(profile) then changed = true end
         --- Navigation icons are the supported Menu2 baseline for imports.
         --- Normalize the payload itself so full and Unit Frame imports cannot
         --- restore an older explicit false value before the final EnsureDB.

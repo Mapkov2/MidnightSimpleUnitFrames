@@ -25,8 +25,7 @@ local gradientR, gradientG, gradientB = .3, .5, .7
 common.GradientColor = function() return gradientR, gradientG, gradientB end
 common.ApplyHealthStatusColor = function(bar) bar:SetStatusBarColor(.4, .6, .8) end
 local builders = {}
-local ns = { UFBarTextCommon = common,
-    UFText = { DISPATCH_KEY = { CURRENT = 1, CURRENT_MAX = 3, MAX = 2, PERCENT_MAX = 5, PERCENT = 4 } } }
+local ns = { UFBarTextCommon = common }
 function ns.Require(name)
     if name == "MSUF_CP_CONST" then return { BuilderRegistry = function() return builders end } end
     return Noop

@@ -304,8 +304,9 @@ do
         local revision = tonumber(profile._msufDefaultsRevision)
         if revision and revision > 17 and revision ~= sparseToken then
             if not SaveOwned(profile, "_newerRevisionBackups", true) then return false end
-            -- A second defaults pass must not archive the translator's intermediate result.
-            if translating then profile._msufDefaultsRevision = nil end
+            -- A second defaults pass must not archive the translator's intermediate result. One revision below the
+            -- current one still gets the full repair, but not the one-time steps for old profiles.
+            if translating then profile._msufDefaultsRevision = 16 end
         end
         return true
     end

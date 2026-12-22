@@ -369,6 +369,17 @@
       "phase": "runtime"
     },
     {
+      "test": "tools/tests/player_power_class_resource_hide_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/classpower_cast_prediction_smoke.lua",
       "phase": "runtime"
     },
@@ -573,8 +584,12 @@
     {
       "test": "tools/tests/unitframe_editmode_movement_smoke.lua",
       "phase": "runtime",
-      "arguments": [
-        "{root}"
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
       ]
     },
     {
@@ -1082,6 +1097,17 @@
       ]
     },
     {
+      "test": "tools/tests/profile_screen_place_smoke.lua",
+      "phase": "profiles",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/profile_recovery_account_budget_smoke.lua",
       "phase": "profiles",
       "clients": [
@@ -1105,6 +1131,9 @@
       "phase": "runtime",
       "clients": [
         "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
         "Forever"
       ]
     },
@@ -1219,7 +1248,11 @@
     },
     {
       "test": "tools/tests/auras3_identity_alpha_world_smoke.lua",
-      "phase": "runtime"
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
     },
     {
       "test": "tools/tests/auras3_world_transition_rebind_smoke.lua",

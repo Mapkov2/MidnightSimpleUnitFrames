@@ -141,7 +141,8 @@ end
 ---      or the rebuild reads the previous profile's cached tables.
 ---   4. The coordinated unit-frame apply, then modules, group frames, class power,
 ---      embedded power bar layout, castbars, font followers, external icon skins.
----   5. Locale reload check last, because it may prompt a UI reload.
+---   5. An open MSUF Edit Mode, whose popups and previews read the frames.
+---   6. Locale reload check last, because it may prompt a UI reload.
 --- Do not reorder or rename the string-named globals here without checking
 --- every consumer: providers load later in the core TOC and are required.
 MSUF_ProfileIO_PostProfileRuntimeApply = function(reason, applyAll)
@@ -182,6 +183,9 @@ MSUF_ProfileIO_PostProfileRuntimeApply = function(reason, applyAll)
     --- Group-frame config tables are cached by identity. Drop those references
     --- before the runtime rebuild reads the newly active profile root.
     MSUF.PublicGlobals.MSUF_GF_InvalidateConfCache()
+    -- Compiled aura configs notice no change of settings on their own. A profile variant announces none, so without this
+    -- the live auras keep the old icon look, and the Edit Mode previews the old place and size.
+    if auras then auras.BumpRuntimeConfig() end
 
     --- The number-abbreviation style is held as an upvalue in every text
     --- consumer, so it must be re-resolved from the new profile before the
@@ -213,6 +217,10 @@ MSUF_ProfileIO_PostProfileRuntimeApply = function(reason, applyAll)
     -- Icon skins painted outside the aura runtime (MSUF_HostAPI.GetIconSkins)
     -- follow the new profile's default skin.
     if auras and auras.IconSkins then auras.IconSkins.NotifyChanged("profile") end
+    -- A profile variant changes settings under a running Edit Mode. An open popup writes all its boxes back with the
+    -- next edit, so it has to show the settings that are active now, also in the box the cursor stands in.
+    MSUF.EditModeController.QuickPopup.DiscardFocusedEdits()
+    MSUF.EditModeController.RefreshAfterHistoryRestore(reason)
     MSUF_ProfileIO_CheckLocaleReload()
 end
 

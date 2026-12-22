@@ -452,27 +452,27 @@ local function Refresh()
         end
     end
 end
--- Combat: a shapeshift changes what the Player power bar shows, but marks
--- and curves may only be rebuilt out of combat. Hide the marks and stop the
--- threshold colours of a bar that no longer shows their power type; show
--- them again when it does. The full rebuild follows at combat end.
+-- Combat: a shapeshift changes what a bar shows, but marks and curves may only
+-- be rebuilt out of combat. Hide the marks and stop the threshold colours of a
+-- bar that no longer shows their power type; show them again when it does. The
+-- full rebuild follows at combat end.
+local function Suspended(view)
+    if view.target == "CLASS" then return not E.CP.visible or E.CP.powerType ~= view.power end
+    if view.target == "ALTMANA" then return not E.AM.visible end
+    local power = DisplayedPower(view.bar)
+    return not Number(power) or power ~= view.power
+end
 local function PowerChanged()
-    local player = E.GetPlayerFrame()
-    local bar = player and player.targetPowerBar
-    if not bar then return end
-    local power = DisplayedPower(bar)
     for _, view in ipairs(active) do
-        if view.target == "PLAYER" and view.bar == bar then
-            local suspended = not Number(power) or power ~= view.power
-            if suspended ~= (view.suspended == true) then
-                view.suspended = suspended or nil
-                for _, texture in ipairs(view.overlay.marks) do
-                    if texture.rule and texture.rule.target == "PLAYER" then
-                        texture:SetShown(not suspended and texture.rule.mark ~= false and texture.placed == true)
-                    end
+        local suspended = Suspended(view)
+        if suspended ~= (view.suspended == true) then
+            view.suspended = suspended or nil
+            for _, texture in ipairs(view.overlay.marks) do
+                if texture.rule then
+                    texture:SetShown(not suspended and texture.rule.mark ~= false and texture.placed == true)
                 end
-                if suspended then RestoreColor(view) else Paint(view) end
             end
+            if suspended then RestoreColor(view) else Paint(view) end
         end
     end
     pending = true

@@ -20,6 +20,7 @@ local mw = Open(root, flavor, { page = "home", clientScriptBindings = true, tocM
         end
     end }, arg[3] ~= "-" and arg[3] or nil)
 local M, V, env = mw.M, mw.core.ProfileVariants, mw.env
+mw.env.GetPhysicalScreenSize = function() return 1920, 1080 end -- the size of the world's UIParent
 assert(V.Replace(M.EnsureDB(), { version = 1, entries = {
     { name = "A", conditions = { context = "party", dark = true, specs = { ["71"] = true } }, hotkey = 1, patch = {
         { path = { "player", "width" }, value = 251 },

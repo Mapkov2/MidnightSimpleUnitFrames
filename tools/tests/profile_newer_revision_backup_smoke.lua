@@ -14,6 +14,7 @@ local function VerifyFuture(newer, field, other)
     local store = { profiles = { Default = newer } }
     newer._msufDefaultsRevision = 19
     newer.general.barBgFillMode = "future-value"
+    newer.general.showNavigationIcons = false
     newer.future = { [0] = false, nested = { empty = {}, zero = 0, text = "future\nbytes" }, list = { 1, false, "" } }
     local original = H.Literal(newer)
     store.profiles.Inactive = Serial(newer)
@@ -48,6 +49,7 @@ local function VerifyFuture(newer, field, other)
     end
     assert(entries == 2 and NoticeCount() == 2, "backup/notice must be once per stored profile")
     assert(env.MSUF_DB._msufDefaultsRevision == 17, "working profile no longer follows existing normalization")
+    assert(env.MSUF_DB.general.showNavigationIcons == false, "the newer profile lost its hidden navigation icons at login")
     local first, bytes = backups.Default, H.Literal(backups)
     ns.ProfileMigrations.PrepareBinding(env.MSUF_DB)
     ns.PublicGlobals.MSUF_InitProfiles()
@@ -64,6 +66,9 @@ local function VerifyFuture(newer, field, other)
     for _, text in ipairs(reloaded.prints) do
         assert(not text:find("newer MSUF version", 1, true), "existing backup repeated its notice")
     end
+    assert(reloaded.env.MSUF_SwitchProfile("Inactive"), "the second newer profile was refused")
+    assert(reloaded.env.MSUF_DB.general.showNavigationIcons == false,
+        "changing to a newer profile switched its hidden navigation icons back on")
     -- The legacy standalone SavedVariable is copied before it joins the named
     -- pool. It needs the same protection, under the resolved startup profile name.
     for _, mode in ipairs({ "standalone", "empty-pool", "missing-active" }) do
@@ -82,6 +87,7 @@ local function VerifyFuture(newer, field, other)
         local backup = account[field] and account[field][profileName]
         assert(backup and backup.revision == 19 and H.Literal(backup.data) == original,
             mode .. " newer profile has no untouched backup")
+        assert(standalone.env.MSUF_DB.general.showNavigationIcons == false, mode .. " lost its hidden navigation icons")
         standalone:FireEvent("PLAYER_LOGOUT")
         assert(standalone.env.MSUF_DB == nil and H.Literal(backup.data) == original,
             mode .. " backup did not survive terminal logout")
@@ -97,7 +103,7 @@ do
     nextVersion._msufDefaultsRevision = 19
     source.env.MSUF_GlobalDB.profiles.Future = nextVersion
     local prepared, changed = source.core.ProfileNormalize.TranslateProfileToCurrent(nextVersion, { trustNormalizationMarker = true })
-    assert(prepared == nextVersion and changed and prepared._msufDefaultsRevision == nil,
+    assert(prepared == nextVersion and changed and prepared._msufDefaultsRevision ~= 19,
         "translating the future marker reported an unchanged profile")
 end
 -- Ordinary revisions do not create backup storage or chat notices.

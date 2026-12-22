@@ -213,9 +213,10 @@ local Quick = Menu2Style.QuickPopup
 if type(Quick) ~= "table" then Quick = {} end
 Menu2Style.QuickPopup = Quick
 EM2.QuickPopup = Quick
-function Quick.CaptureSizeRatio(pf)
-    local width, height = tonumber(pf.wBox:GetText()), tonumber(pf.hBox:GetText())
-    if width and height and height > 0 then pf._sizeRatio = width / height end
+--- "Lock ratio" starts from the saved size: a number still being typed is saved first.
+function Quick.LockSizeRatio(pf, checked)
+    if checked then Quick.CommitFocusedEdits() end
+    pf._lockRatio, pf._sizeRatio = checked, nil
 end
 
 local QC = {
@@ -535,6 +536,8 @@ function Quick.WireStepper(minus, box, plus, cb, onStep)
         end
         box:SetText(tostring(Quick.San(box:GetText(), 0) + amount))
         if cb then cb() end
+        -- The step is saved. With the cursor in the box the sync inside cb left it alone, and it would pass for typed text.
+        if box._msufShownText ~= nil then box._msufShownText = box:GetText() end
     end
     minus:SetScript("OnClick", function() commit(-1) end)
     plus:SetScript("OnClick", function() commit(1) end)
@@ -695,24 +698,34 @@ end
 
 function Quick.SetBoxText(box, value, committed)
     if not (box and box.SetText) then return end
-    if not committed and box.HasFocus and box:HasFocus() then return end
     local text = tostring(value or 0)
+    -- With the cursor in the box, half-typed text stays, and so does the selection while the value is the same.
+    if not committed and box.HasFocus and box:HasFocus()
+        and (text == box._msufShownText or Quick.IsBoxEdited(box)) then return end
     box:SetText(text)
     box._msufShownText = text
 end
 
 --- Lock-ratio size boxes: once the width (or height) box changed, rewrite the
---- other box from the stored ratio, clamped to the popup's size bounds.
-function Quick.EnforceSizeRatio(pf, changed, minW, maxW, minH, maxH)
-    if not (pf and pf._lockRatio) then return end
-    local ratio = tonumber(pf._sizeRatio)
-    if not (ratio and ratio > 0) then return end
+--- other box from the ratio, clamped to the popup's size bounds. The ratio
+--- stays while the saved size fits it, so that rounding never shifts it. Any
+--- other saved size (Undo, the menu, another frame) brings a ratio of its own.
+function Quick.EnforceSizeRatio(pf, changed, width, height, minW, maxW, minH, maxH)
+    width, height = tonumber(width) or 0, tonumber(height) or 0
+    if not (pf and pf._lockRatio and width > 0 and height > 0) then return end
+    local ratio = pf._sizeRatio
+    local function WidthFor(h) return floor(math.max(minW, math.min(maxW, h * ratio)) + 0.5) end
+    local function HeightFor(w) return floor(math.max(minH, math.min(maxH, w / ratio)) + 0.5) end
+    if not (ratio and (HeightFor(width) == height or WidthFor(height) == width)) then
+        ratio = width / height
+        pf._sizeRatio = ratio
+    end
     if changed == "width" then
         local w = pf.wBox and tonumber(pf.wBox:GetText())
-        if w then Quick.SetBoxText(pf.hBox, floor(math.max(minH, math.min(maxH, w / ratio)) + 0.5)) end
+        if w then Quick.SetBoxText(pf.hBox, HeightFor(w)) end
     elseif changed == "height" then
         local h = pf.hBox and tonumber(pf.hBox:GetText())
-        if h then Quick.SetBoxText(pf.wBox, floor(math.max(minW, math.min(maxW, h * ratio)) + 0.5)) end
+        if h then Quick.SetBoxText(pf.wBox, WidthFor(h)) end
     end
 end
 

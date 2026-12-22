@@ -664,6 +664,80 @@ do
     popup:Hide()
 end
 
+-- What is typed into a row and not confirmed belongs to the profile it was typed for: after a switch the box drops it and
+-- shows the value of the new profile, however the box is left.
+do
+    local core, env, first, second = mw.core, mw.env, mw.env.MSUF_ActiveProfile, "Typed other"
+    local function Switch(name) assert(core.Require("MSUF_SwitchProfile", "test")(name)); Settle() end
+    local function Player(name) return env.MSUF_GlobalDB.profiles[name].player end
+    -- Both profiles hold the same font size: the row's value alone does not tell them apart.
+    Player(first).nameFontSize, Player(first).offsetX = 14, -300
+    env.MSUF_GlobalDB.profiles[second] = assert(core.ProfileFields.CopySnapshot(M.EnsureDB()))
+    Player(second).offsetX = -260
+    local rows = { nameFontSize = "player.nameFontSize", offsetX = "player.offsetX",
+        anchorFrameName = function(row) return row.control:find("anchoring.custom.value", 1, true) end }
+    local function Box(key)
+        local widget = Rows.Show(mw, "player", rows[key])
+        local set = widget.editBox and widget.SetValue
+        if set and not widget.reportsValue then
+            -- The client reports every changed slider value.
+            widget.reportsValue = true
+            widget.SetValue = function(self, value)
+                local old = self:GetValue()
+                set(self, value)
+                if self:GetValue() ~= old then MenuWorld.FireScript(self, "OnValueChanged", self:GetValue()) end
+            end
+        end
+        return widget.editBox or widget
+    end
+    -- The fixture has no keyboard focus: a box keeps it until it is cleared, then the client runs OnEditFocusLost.
+    local function Type(edit, text)
+        local held = true
+        edit.HasFocus = function() return held end
+        edit.ClearFocus = function(self)
+            if held then held = false; MenuWorld.FireScript(self, "OnEditFocusLost") end
+        end
+        MenuWorld.FireScript(edit, "OnEditFocusGained")
+        if text then edit:SetText(text) end
+    end
+    local function Leave(edit, how)
+        if how == "click elsewhere" then edit:ClearFocus() else MenuWorld.FireScript(edit, how) end
+        Settle()
+    end
+    for _, step in ipairs({
+        { "nameFontSize", "20", "click elsewhere" }, { "nameFontSize", "20", "OnEnterPressed" },
+        { "offsetX", "-100", "click elsewhere" }, { "offsetX", "-100", "OnEnterPressed" }, { "offsetX", "-100", "OnEscapePressed" },
+        -- Only the focus, nothing typed: the box still held the old profile's text.
+        { "offsetX", false, "click elsewhere" }, { "offsetX", false, "OnEnterPressed" },
+        { "anchorFrameName", "MSUF_player", "OnEnterPressed" },
+    }) do
+        local key, text, how = step[1], step[2], step[3]
+        local old, new, edit = Player(first)[key], Player(second)[key], Box(key)
+        Type(edit, text)
+        Switch(second)
+        Leave(edit, how)
+        local where = ("%s, %s for another profile, then %s"):format(key, text and "typed " .. text or "focused", how)
+        assert(Player(second)[key] == new, where .. ": the new profile now has " .. tostring(Player(second)[key]))
+        assert(edit:GetText() == tostring(new or ""), where .. ": the box shows " .. tostring(edit:GetText()))
+        Switch(first)
+        assert(Player(first)[key] == old, where .. ": the old profile now has " .. tostring(Player(first)[key]))
+    end
+    for key, value in pairs({ nameFontSize = 20, offsetX = -100 }) do
+        local edit = Box(key)
+        Type(edit, tostring(value))
+        Leave(edit, "click elsewhere")
+        assert(Player(first)[key] == value, key .. " typed without a switch was not saved")
+    end
+    -- The name for a new profile is a draft of no profile: a switch leaves it in its box.
+    assert(M.SelectPage("profiles")); Settle()
+    local draft = assert(M.RuntimeControlCatalog.Get(M.ControlMeta("profiles", "advanced", "draft.create_copy_name").controlId)).widget
+    Type(draft, "Typed third")
+    Switch(second)
+    Leave(draft, "click elsewhere")
+    assert(draft:GetText() == "Typed third", "a profile switch dropped the name typed for a new profile")
+    Switch(first)
+end
+
 local schema = M.EnsureDB()
 local marker = schema.player.nameOffsetX
 group:Hide()

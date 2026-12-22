@@ -778,7 +778,7 @@ local function ScopedActions(ui, part, scope, home)
 end
 
 function adapter.Actions(part, scope, ui, home)
-    if ui.screenPreviewPart and ui.screenPreviewPart ~= part.key then M.GlobalPage.CloseEditorCastbarPreview(ui) end
+    if ui.screenPreviewPart and ui.screenPreviewPart ~= ui.inspectedKey then M.GlobalPage.CloseEditorCastbarPreview(ui) end
     local actions = ScopedActions(ui, part, scope, home)
     local indicator = part.status and M.UnitPage.FindStatusSpec(scope, part.status)
     if indicator and (indicator.textIndicator or indicator.inlineName or indicator.statusTextState) then

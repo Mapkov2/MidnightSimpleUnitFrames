@@ -7,6 +7,7 @@ local Runtime = A3.Runtime
 local Containers = Runtime.Containers
 local Identity = Runtime.Identity
 local IdentityRefresh = Runtime.IdentityRefresh
+local NativeApply = Runtime.NativeApply
 local Presence = Runtime.Presence
 local WorldTransition = Runtime.WorldTransition
 local SpellIndicatorsRuntime = A3.SpellIndicators
@@ -58,6 +59,7 @@ function WorldTransition.RefreshUnit(unit, containers, recreateHelpfulAuras, ski
                 if canUpdateAuras then
                     if rebindHelpfulContainer or (not filterChanged and Containers.NativeContainerVisible(container)) then
                         updateAuras(container)
+                        NativeApply.ReplaceIfStuck(container)
                     end
                     -- Zone/world transitions can desync a reused container while cache looks current.
                     -- Keep the normal cached fast path by applying geometry repair only once here.

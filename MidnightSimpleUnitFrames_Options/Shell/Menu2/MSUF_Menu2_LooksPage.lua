@@ -38,7 +38,7 @@ function LooksPage.Off(kind)
     return MSUF.Lifecycle.SystemOff(system) or MSUF.Lifecycle.SystemWantedOff(system)
 end
 --- The All tab that shows instead of key while key's system is off. nil for every other key and for the All tab itself;
---- an All tab built for the other state (a profile switch changed it) is dropped first, so it builds again.
+--- the second result names an All tab built for the other state (a profile switch changed it): it has to build again.
 function LooksPage.OffPage(key)
     key = M.ALIASES[key or ""] or key
     local kind = KIND_FOR_PRIMARY[M.navPrimaryForKey[key or ""] or ""]
@@ -46,7 +46,14 @@ function LooksPage.OffPage(key)
     local page, off = KINDS[kind].page, LooksPage.Off(kind) and true or false
     if key ~= page then return off and page or nil end
     local built = M.cache[page] and M.cache[page].looksUI
-    if built and (built.off == true) ~= off then M.InvalidatePage(page) end
+    if built and (built.off == true) ~= off then return nil, page end
+end
+--- A profile change can switch a system off: its page on screen turns into the off card, and the arrows follow. The window
+--- asks again when it shows: a closed or minimized menu hears of no profile change.
+function LooksPage.FollowProfile()
+    local offPage, stale = LooksPage.OffPage(M.activeKey)
+    if offPage or stale then M.SelectPage(M.activeKey, true) end
+    M.RefreshPageHistoryNav()
 end
 -- A search result on such a page lands on that off card.
 M.RegisterSearchTargetResolver("module-off", function(pageKey)
@@ -70,6 +77,7 @@ local function ModuleSwitch(ctx, parent, kind)
             return
         end
         M.RepaintPageAfterDataChange(info.page, "module-switch", { rebuild = true })
+        M.RefreshPageHistoryNav()
         M.ShowPrompt("MSUF2_MODULE_SWITCH_RELOAD", { text = M.Tr(off and info.offReload or info.onReload),
             accept = M.Tr("Reload"), cancel = M.Tr("Not now"), reload = true })
     end)

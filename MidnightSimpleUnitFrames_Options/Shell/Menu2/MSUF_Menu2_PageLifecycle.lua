@@ -450,8 +450,9 @@ local function SelectPage(key, restoring)
     local CONTENT_W, CONTENT_H = M.GetContentMetrics()
     if M.BlockCombatAction and M.BlockCombatAction() then return false end
     -- A page of a system that is off shows its All tab's off card instead; a caller that wanted the page itself gets false.
-    local offPage = M.LooksPage.OffPage(key)
+    local offPage, stale = M.LooksPage.OffPage(key)
     if offPage then return SelectPage(offPage, restoring) and false end
+    if stale then InvalidatePageEntries(stale) end
     local state = EnsurePersistentMenuState()
     if M.EditorRoutes.Unaliased(key) then return M.EditorPilot.Navigate(key) end
     key = ALIASES[key or ""] or key or "home"

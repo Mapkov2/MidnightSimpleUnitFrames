@@ -36,6 +36,9 @@ function MSUF.CPBuilders.ResourceExtras(E)
     Refresh = function()
         disabled = false
         if InCombat() then
+            for _, helper in pairs(helpers) do
+                if helper.PowerChanged then helper.PowerChanged() end
+            end
             events:RegisterEvent("PLAYER_REGEN_ENABLED")
             return
         end
@@ -68,15 +71,7 @@ function MSUF.CPBuilders.ResourceExtras(E)
     -- One frame later, so MSUF's power element has handled the same event.
     local function ColdChange()
         queued = false
-        if disabled then return end
-        if InCombat() then
-            for _, helper in pairs(helpers) do
-                if helper.PowerChanged then helper.PowerChanged() end
-            end
-            events:RegisterEvent("PLAYER_REGEN_ENABLED")
-        else
-            Refresh()
-        end
+        if not disabled then Refresh() end
     end
     E.RequestRefresh = function()
         if queued or disabled then return end

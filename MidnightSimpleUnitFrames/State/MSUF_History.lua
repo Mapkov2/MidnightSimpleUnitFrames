@@ -1211,6 +1211,7 @@ local function RefreshFocusInterrupt()
     castbars.FocusDriver.FocusKickDriver_ForceUpdate()
     castbars.KickReady.KickReady_RefreshAll(true)
 end
+-- Settings of general, or of the root an entry names.
 local SETTER_ONLY_SETTINGS = {
     msufUiScale = { "MSUF_ApplyMsufScale", "scale" },
     showMinimapIcon = { "MSUF_SetMinimapIconEnabled", "enabled" },
@@ -1226,7 +1227,18 @@ local SETTER_ONLY_SETTINGS = {
     unitTooltipMode = { apply = function() MSUF.Tooltips.Refresh() end },
     numberAbbrevStyle = { apply = function() MSUF.NumberFormat.Refresh() end },
     mapkoSkinMenus = { apply = function() if MSUF.MenuSkin then MSUF.MenuSkin.Refresh() end end },
+    -- One value for every frame, listed on the page of one unit: the scoped restore refreshes that unit only.
+    statusIconsUseMidnightStyle = { "MSUF_RequestStatusIconsRefreshForCurrent" },
+    anchorToCooldown = { "MSUF_ForceReanchorAllUnitFrames_Once" },
+    cooldownAnchorPosition = { "MSUF_ForceReanchorAllUnitFrames_Once" },
+    cooldownAnchorLayoutY = { "MSUF_ForceReanchorAllUnitFrames_Once" },
 }
+-- The class resources draw their copy on the Target frame: a restore of that frame does not reach it.
+local TARGET_RESOURCE = { root = "bars", apply = function() _G.MSUF_ClassPower_Apply(CLASSPOWER_FULL_RUNTIME) end }
+for _, key in ipairs({ "showTargetClassPower", "targetClassPowerWidth", "targetClassPowerHeight", "targetClassPowerOffsetX",
+    "targetClassPowerOffsetY" }) do
+    SETTER_ONLY_SETTINGS[key] = TARGET_RESOURCE
+end
 if MSUF.Client.SupportsEllesmereEditMode then
     SETTER_ONLY_SETTINGS.ellesmereEditModeIntegration = { "MSUF_EllesmereEditMode_SetEnabled", "enabled" }
 end
@@ -1239,9 +1251,15 @@ if MSUF.TooltipSpellIDs then
     SETTER_ONLY_SETTINGS.tooltipShowAuraCasterNames = { apply = MSUF.TooltipSpellIDs.ApplyCasterNames }
 end
 local CASTBAR_HISTORY_UNITS = { "player", "target", "focus", "boss", "arena" }
+local function KeyFlags(lists)
+    local flags = {}
+    for flag, keys in pairs(lists) do
+        for key in keys:gmatch("%S+") do flags[key] = flag end
+    end
+    return flags
+end
 -- Settings of general whose readers keep their own copy: [key] = the apply flag their own edit requests.
-local GENERAL_HISTORY_FLAGS = {}
-for flag, keys in pairs({
+local GENERAL_HISTORY_FLAGS = KeyFlags({
     mouseoverHighlight = "highlightEnabled enableHighlightOnHover highlightStyle highlightThickness highlightColor",
     fonts = [[
         fontKey fontSize nameFontSize boldText noOutline fontMonochrome fontSlug fontTextAlpha fontBaselineOffset
@@ -1250,20 +1268,32 @@ for flag, keys in pairs({
         nameFormat nameColorMode nameColorR nameColorG nameColorB nameClassColor npcNameRed nameNpcClassColor
         shortenNameClipSide shortenNameMaxChars shortenNameShowDots
     ]],
-}) do
-    for key in keys:gmatch("%S+") do GENERAL_HISTORY_FLAGS[key] = flag end
-end
+})
+-- Bar settings any frame can hold: [key] = the apply flag that repaints them. BarHistoryFlag tells the others by their name.
+local BAR_HISTORY_FLAGS = KeyFlags({
+    aggroBorder = "aggroOutlineMode",
+    healthDivisions = "healthTenths",
+    barGradients = "healthGlossEnabled healthGlossStrength powerGlossEnabled powerGlossStrength",
+    visual = [[
+        tempMaxHealthEnabled tempMaxHealthTexture tempMaxHealthOpacity tempMaxHealthBackgroundOpacity
+        tempMaxHealthColorR tempMaxHealthColorG tempMaxHealthColorB
+    ]],
+    roundedBars = [[
+        frameBarShape slantedBarsEnabled slantedBarDirection slantedBarStrength slantedUnitFrames slantedGroupFrames
+        slantedPowerBars slantedMouseover slantedCastbars slantedClassResources
+    ]],
+    dispelPurgeBorder = "dispelOutlineMode purgeOutlineMode bossTargetOutlineMode dispelBorderTrigger dispelBorderShowOn",
+})
 local function BarHistoryFlag(key, scope)
     if type(key) ~= "string" then return end
-    local own = scope == "general" and GENERAL_HISTORY_FLAGS[key]
+    local own = scope == "general" and GENERAL_HISTORY_FLAGS[key] or BAR_HISTORY_FLAGS[key]
     if own then return own end
-    if key == "aggroOutlineMode" then return "aggroBorder" end
-    if key == "healthTenths" then return "healthDivisions" end
     local lower = key:lower()
     if lower:find("baroutline", 1, true) then return "barOutline" end
     if lower:find("rounded", 1, true) then return "roundedBars" end
     if lower:find("gradient", 1, true) then return "barGradients" end
-    if lower:find("highlight", 1, true) or lower:match("^hl") then return "highlightBorders" end
+    -- This one repaints every highlight border and also the aura sensors that draw the dispel and purge borders.
+    if lower:find("highlight", 1, true) or lower:match("^hl") then return "dispelPurgeBorder" end
 end
 local function CaptureRuntimeSettings(db, values)
     values.castbarBackends, values.barSettings, values.shortenNames = {}, {}, db.shortenNames
@@ -1322,7 +1352,7 @@ local function CaptureSetterOnlySettings()
     local db, values = M.EnsureDB(), {}
     local g = db and db.general
     if type(g) ~= "table" then return values end
-    for key in pairs(SETTER_ONLY_SETTINGS) do values[key] = g[key] end
+    for key, entry in pairs(SETTER_ONLY_SETTINGS) do values[key] = db[entry.root or "general"][key] end
     values.enableFocusKickIcon, values.focusKickShowCastbar = g.enableFocusKickIcon, g.focusKickShowCastbar
     values.menu = UI("CaptureMenuSettings", g)
     if MSUF.SwingTimer then values.swingTimers = DeepCopy(db.swingTimers) end
@@ -1346,15 +1376,17 @@ local function ResyncSetterOnlySettings(before, source)
     if focusChanged and not castbarsQueued and not (ApplyService.RequestCastbars and HistoryFeatureFromSource(source) == "castbar") then
         RefreshFocusInterrupt()
     end
+    local called = {}
     for key, entry in pairs(SETTER_ONLY_SETTINGS) do
-        local value = g[key]
+        local value = db[entry.root or "general"][key]
         if value ~= before[key] then
             local setter = entry.apply or MSUF.Require(entry[1], "Shell/Menu2/MSUF_Menu2_Bindings_History.lua")
             if entry[2] == "scale" then
                 setter(tonumber(value) or 1)
             elseif entry[2] == "enabled" then
                 setter(value ~= false)
-            else
+            elseif not called[setter] then
+                called[setter] = true
                 setter()
             end
         end

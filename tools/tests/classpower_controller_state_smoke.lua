@@ -14,7 +14,8 @@ local function Start(class, spec, primary, bars, hooks)
         MSUF_RefreshPlayerPowerBar = function() end
         -- The unit frame engine is not loaded here and the extra health bar stays off.
         MSUF_NS.UFBarTextCommon = setmetatable({ UF = MSUF_NS.UF }, { __index = function() return function() error("unexpected health paint") end end })
-        MSUF_NS.Lifecycle = { OwnSystemFrame = function(_, frame) return frame end, SystemOff = function() return false end }
+        MSUF_NS.Lifecycle = { OwnSystemFrame = function(_, frame) return frame end, SystemOff = function() return false end,
+            OnSystemStop = function() end }
         MSUF_NS.Client.SupportsUnit = function() return true end
         MSUF_NS.Client.SupportsClassResource = function() return true end
         if before then before(...) end
@@ -168,3 +169,29 @@ do
     assert(style().textR == .8)
 end
 print("classpower_controller_state_smoke: Ebon Might PASS")
+
+-- "Displayed resource" = Mana holds only while the player has a Mana pool: a Mistweaver has one, the other Monks do not.
+for _, case in ipairs({ { "Windwalker, class resource off", 3, { showClassPower = false } },
+    { "Brewmaster, class resource off", 1, { showClassPower = false } }, { "Brewmaster, Stagger off", 1, { showStagger = false } } }) do
+    local label, shown = case[1], nil
+    local t = Start("MONK", 2, 0, case[3], { beforeLoad = function(_, S)
+        UnitHasPowerType = function(_, power) return power ~= 0 or S.spec == 2 end
+        -- What the Power element does on an ownership change: it repaints Player Power for the displayed resource.
+        MSUF_RefreshPlayerPowerBar = function()
+            shown = MSUF_NS.ClassPowerOwnership.displayMana and "Mana" or S.primary == 0 and "Mana" or "Energy"
+        end
+    end })
+    MSUF_DB.player = { playerPowerSource = "MANA" }
+    MSUF_ClassPower_Apply({ full = true })
+    assert(t.ns.ClassPowerOwnership.displayMana == true, label .. ": a Mistweaver does not show the chosen Mana")
+    local bound = t.eventFrame.events
+    t.S.spec, t.S.primary = case[2], 3
+    for _, event in ipairs({ "UNIT_DISPLAYPOWER", "PLAYER_SPECIALIZATION_CHANGED", "PLAYER_TALENT_UPDATE" }) do
+        if bound[event] then t.onEvent(t.eventFrame, event, "player") end
+    end
+    t.env:RunTimers()
+    assert(t.ns.ClassPowerOwnership.displayMana ~= true and shown == "Energy",
+        label .. ": Player Power stays an empty Mana bar after the change from Mistweaver")
+    MSUF_DB.player = nil
+end
+print("classpower_controller_state_smoke: Mana source without a Mana pool PASS")

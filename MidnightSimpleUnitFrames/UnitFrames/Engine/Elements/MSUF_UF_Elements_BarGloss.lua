@@ -100,11 +100,6 @@ local function ApplyBarGlossToTarget(frame, owner, target, spec, storeKey, opaci
     HideBarGloss(gloss)
     return gloss
   end
-  -- Settings writes already defer their apply in combat. This also protects
-  -- first-time callers outside that service; retained regions may be repainted.
-  if InCombat() then
-    if not gloss or target ~= gloss.target or owner._msufGlossMaskPath ~= gloss.maskPath then return gloss end
-  end
   local created = not gloss
   if created then
     gloss = { upper = CreateGlossRegion(owner, true), lower = CreateGlossRegion(owner, false) }
@@ -122,6 +117,7 @@ local function ApplyBarGlossToTarget(frame, owner, target, spec, storeKey, opaci
   end
   SetShownCached(gloss.upper, true)
   SetShownCached(gloss.lower, true)
+  -- A frame created in combat gets its shape masks, gloss included, when the fight ends.
   if not InCombat() then RefreshGlossMasks(frame, gloss, storeKey, created) end
   return gloss
 end

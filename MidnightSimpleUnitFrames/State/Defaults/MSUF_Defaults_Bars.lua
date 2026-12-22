@@ -118,7 +118,7 @@ local function MSUF_Defaults_Stage_PruneLegacyAuraKeysAndSeedFontSizes(g)
     MSUF.DefaultsSchema.SeedGeneral(g, "bars_11")
 end
 
-local function NormalizeCastbarWidthSourceKey(g, current, key, legacyKey, aliasKey)
+local function NormalizeCastbarWidthSourceKey(g, current, stamped, key, legacyKey, aliasKey)
     local match, alias = g[legacyKey], aliasKey and g[aliasKey]
     local useUnit = not MSUF.Util.IsSecret(match) and match == true
     if useUnit then g[legacyKey] = nil end
@@ -128,26 +128,27 @@ local function NormalizeCastbarWidthSourceKey(g, current, key, legacyKey, aliasK
     local source = g[key]
     if MSUF.Util.IsSecret(source) or MSUF.Util.IsSecret(alias) then return end
     if source == nil then source = alias end
-    if source == nil and useUnit then source = "unitframe" end
+    -- So it does in a profile with an older stamp: the pass that set it has already turned the flag into a source.
+    if source == nil and useUnit and not stamped then source = "unitframe" end
     if source ~= "unitframe" and source ~= "essential" and source ~= "utility" then source = nil end
     g[key] = source
 end
 
-local function NormalizeCastbarWidths(g, current)
-    NormalizeCastbarWidthSourceKey(g, current, "castbarPlayerMatchWidth", "castbarPlayerMatchUnitWidth")
-    NormalizeCastbarWidthSourceKey(g, current, "castbarTargetMatchWidth", "castbarTargetMatchUnitWidth")
-    NormalizeCastbarWidthSourceKey(g, current, "castbarFocusMatchWidth", "castbarFocusMatchUnitWidth")
-    NormalizeCastbarWidthSourceKey(g, current, "bossCastbarMatchWidth", "castbarBossMatchUnitWidth", "castbarBossMatchWidth")
-    NormalizeCastbarWidthSourceKey(g, current, "arenaCastbarMatchWidth", "castbarArenaMatchUnitWidth", "castbarArenaMatchWidth")
+local function NormalizeCastbarWidths(g, current, stamped)
+    NormalizeCastbarWidthSourceKey(g, current, stamped, "castbarPlayerMatchWidth", "castbarPlayerMatchUnitWidth")
+    NormalizeCastbarWidthSourceKey(g, current, stamped, "castbarTargetMatchWidth", "castbarTargetMatchUnitWidth")
+    NormalizeCastbarWidthSourceKey(g, current, stamped, "castbarFocusMatchWidth", "castbarFocusMatchUnitWidth")
+    NormalizeCastbarWidthSourceKey(g, current, stamped, "bossCastbarMatchWidth", "castbarBossMatchUnitWidth", "castbarBossMatchWidth")
+    NormalizeCastbarWidthSourceKey(g, current, stamped, "arenaCastbarMatchWidth", "castbarArenaMatchUnitWidth", "castbarArenaMatchWidth")
 end
 
-local function MSUF_Defaults_Stage_SeedCastbarDetailDefaults(g)
+local function MSUF_Defaults_Stage_SeedCastbarDetailDefaults(g, stamped)
     MSUF.DefaultsSchema.Fill(g, MSUF.DefaultsSchema.Values.BarsCastbarBackgroundTexture)
     --- Textures (explicit defaults)
     MSUF.DefaultsSchema.Fill(g, MSUF.DefaultsSchema.Values.BarsCastbarTexture)
     --- Castbar visuals
     MSUF.DefaultsSchema.SeedGeneral(g, "bars_12")
-    NormalizeCastbarWidths(g, false)
+    NormalizeCastbarWidths(g, false, stamped)
     --- Interrupt Ready Indicator
     MSUF.DefaultsSchema.Fill(g, MSUF.DefaultsSchema.Values.BarsKickReadyShowTarget)
     if g.kickReadyColor      == nil then g.kickReadyColor      = { ["1"] = 0, ["2"] = 1, ["3"] = 0 } end

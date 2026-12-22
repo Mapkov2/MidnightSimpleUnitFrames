@@ -4,6 +4,9 @@ local Open = assert(loadfile(root .. "/tools/tests/menu_l4_world.lua"))()
 local mw = Open(root, flavor, { page = "home", clientScriptBindings = true, tocMetadata = true,
     beforeCore = function(world)
         assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))().InstallNativeUnitInputs(world)
+        local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
+        world.env.C_EncodingUtil = codec.New()
+        world.env.Enum.CompressionMethod, world.env.Enum.CompressionLevel = codec.CompressionMethod, codec.CompressionLevel
     end }, arg[3])
 local M, core = mw.M, mw.core
 local checks = 0
@@ -180,6 +183,59 @@ do
     Control("profiles", "active.profile.select")._msuf2OnValueChanged(previousName)
     Settle()
 end
+-- Restore points, exported strings and variants hold settings, not the status preview that runs while they are made.
+do
+    local W, V, public = core.ProfileWorkbench, core.ProfileVariants, core.PublicGlobals
+    local function Running(db)
+        return db.general and db.general.stateIconsTestMode == true or db.player.stateIconsTestMode == true
+    end
+    local function Preview(on)
+        local db = M.EnsureDB()
+        db.general.stateIconsTestMode, db.player.stateIconsTestMode = on, on
+        return db
+    end
+    local db = Preview(true)
+    local saved, point = W.Checkpoint("Preview")
+    local external, text = public.MSUF_ExportExternal(mw.env.MSUF_ActiveProfile)
+    Check(saved and external, "the running preview blocked the restore point or the export")
+    local exports = { external = text, all = public.MSUF_ExportSelectionToString("all"),
+        unitframe = public.MSUF_ExportSelectionToString("unitframe"),
+        unitselection = public.MSUF_ExportSelectionToString("unitselection", { player = true }) }
+    Check(Running(db), "saving a copy stopped the active preview")
+    for kind, export in pairs(exports) do
+        local decoded = assert(public.MSUF_TryDecodeCompactString(export))
+        Check(not Running(decoded.payload), "the export " .. kind .. " carries the running status preview")
+    end
+    Preview(false)
+    Check(W.Restore(point), "the restore point was refused")
+    Check(not Running(M.EnsureDB()), "restoring a version switched the status preview on")
+    -- Versions, strings and variants of earlier versions can hold it.
+    local old = assert(core.ProfileFields.CopySnapshot(M.EnsureDB()))
+    old.player.stateIconsTestMode, old.player.width = true, 317
+    Check(public.MSUF_ImportFromString(harness.Literal({ addon = "MSUF", fmt = 2, schema = 600, kind = "all", payload = old })),
+        "the older string was refused")
+    Check(M.EnsureDB().player.width == 317 and not Running(M.EnsureDB()), "an older string switched the status preview on")
+    W.Points()[1].snapshot.core.player.stateIconsTestMode = true
+    Check(W.Restore(W.Points(true)[1].id) and not Running(M.EnsureDB()), "an older version switched the status preview on")
+    db = M.EnsureDB()
+    db.profileVariants = { version = 1, entries = { { name = "Preview", enabled = true, hotkey = 1, conditions = {},
+        patch = { { path = { "player", "stateIconsTestMode" }, value = true }, { path = { "player", "width" }, value = 251 } } } } }
+    mw.env.MSUF_ToggleProfileVariant(1)
+    Settle()
+    Check(db.player.width == 251 and not Running(db), "an older variant switched the status preview on")
+    mw.env.MSUF_ToggleProfileVariant(1)
+    Settle()
+    -- A preview that is switched on while a variant is edited, in a profile that never used it, is no edit of the variant.
+    db.player.stateIconsTestMode = nil
+    Check(V.BeginRecording("Preview"), "the variant could not be edited")
+    db.player.stateIconsTestMode, db.player.height = true, 44
+    Check(V.SaveRecording(), "the edited variant could not be saved")
+    for _, field in ipairs(V.Find(db, "Preview").patch) do
+        Check(field.path[2] == "width" or field.path[2] == "height", "the variant recorded the status preview")
+    end
+    db.profileVariants = nil
+    Settle()
+end
 core.ProfileWorkbench.CommitReview, core.ProfileWorkbench.ReviewImport = commitReview, oldReview
 local opened = M.Search._CoreAPI.OpenSearchTarget("profile_tools", "Review accessibility changes", nil, nil, nil, {
     controlId = "menu2.profile.tools.profiles.accessibility.review", sectionId = "workbench_accessibility" })
@@ -207,10 +263,15 @@ local called = false
 M.RegisterSearchTargetResolver("closed-test", function() called = true end)
 local closing = M.EnsureDB()
 closing.general.stateIconsTestMode, closing.target.stateIconsTestMode = true, true
+closing.profileVariants = { version = 1, entries = { { name = "Closing", conditions = {}, patch = {} } } }
+Check(core.ProfileVariants.BeginRecording("Closing"), "the variant could not be edited")
 M.frame:Hide()
 Check(closing.general.stateIconsTestMode == false and closing.target.stateIconsTestMode == false, "menu exit kept a status preview")
 Check(not M.Search._CoreAPI.OpenSearchTarget("profiles", "Profile"), "closed menu unexpectedly navigated")
 Check(not called, "closed menu resolver changed selection")
+Check(core.ProfileVariants.CancelRecording(), "the variant editing could not be canceled")
+Check(closing.general.stateIconsTestMode ~= true and closing.target.stateIconsTestMode ~= true,
+    "the end of the variant editing brought back the status preview that the menu had ended")
 M.EnsureDB().player.stateIconsTestMode = true
 mw.world:FireEvent("PLAYER_LOGOUT")
 Check(account.profiles[previousName].player.stateIconsTestMode ~= true, "a reload saved the running status icon test")

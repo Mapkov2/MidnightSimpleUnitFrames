@@ -383,6 +383,9 @@ function Fields.Equal(a, b, depth)
     return true
 end
 
+-- The status preview (<unit>.stateIconsTestMode and its former name) belongs to the open menu. No patch carries it.
+local STATUS_PREVIEW = { stateIconsTestMode=true, statusIconsTestMode=true }
+
 -- Imported patches are copied before use and cannot contain expressions,
 -- metatables, cyclic values, non-finite numbers or overlapping parent paths.
 function Fields.ValidatePatch(patch, limit)
@@ -402,7 +405,7 @@ function Fields.ValidatePatch(patch, limit)
         local value, valid = Fields.Copy(entry.value)
         if not valid or (value == nil and entry.remove ~= true)
             or (value ~= nil and entry.remove == true) then return nil, "invalid setting value" end
-        clean[i] = { path=path, value=value, remove=entry.remove == true }
+        if not STATUS_PREVIEW[path[2]] then clean[#clean+1] = { path=path, value=value, remove=entry.remove == true } end
     end
     for _, entry in ipairs(clean) do
         local prefix = {}
@@ -433,11 +436,13 @@ end
 
 -- Diff only known settings roots. Metadata, migrations and session caches never
 -- become variant fields. Numeric table keys retain their type in saved patches.
+-- The copy of Blizzard's layout is keyed by its setting numbers from zero up,
+-- which no path can name: it is no field, and an import review lists it whole.
 function Fields.Diff(before, after, limit)
     limit = math.min(8192, limit or 512)
     local patch, path, failed, skipped = {}, {}, false, 0
     local function Visit(a,b,depth)
-        if failed or Fields.Equal(a,b) then return end
+        if failed or path[depth] == "blizzardEditModeSnapshot" or Fields.Equal(a,b) then return end
         if depth > 12 or #patch >= limit then failed=true
             return end
         if type(a) == "table" and type(b) == "table" then

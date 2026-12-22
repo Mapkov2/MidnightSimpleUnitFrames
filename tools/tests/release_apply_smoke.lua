@@ -25,6 +25,8 @@ local h = Harness.New(root, flavor, { nativeLayout = arg[3] == "edit", beforeBoo
         parent:Hide()
     end
     harness.env.MAX_BOSS_FRAMES = 5
+    -- A class with a class resource.
+    harness.env.UnitClass = function() return "Rogue", "ROGUE", 4 end
     harness.env.GetCursorPosition = function() return 300, 400 end
     harness.env.IsAltKeyDown = function() return false end
     harness.env.IsControlKeyDown = function() return false end
@@ -231,6 +233,97 @@ Case("color-drag", function()
     swatch._msuf2OnColorChanged(r, g, b)
     Settle()
 end)
+Case("row-undo", function()
+    -- Undo and Redo of a row's own step repaint the live frames as the row did. Edit's named transaction repaints everything instead.
+    local ui, target = Rows.Open(mw, "all frames"), assert(ns.UF.GetFrame("target"))
+    local function Follows(id, painted, value, scope)
+        if scope and scope ~= ui.scope then ui = Rows.Open(mw, scope) end
+        local _, row = Rows.Find(ui, function(candidate)
+            return candidate.savedKey == id or candidate.control == "menu2.opt.bars.global." .. id
+        end)
+        local access, before = M.EditorSpecs.RowAccess(row, M.EditorSpecs.ScopeOf(ui, row)), painted()
+        M.ClearHistory()
+        access.write(value or not access.get())
+        Settle()
+        local after = painted()
+        assert(after ~= before, row.label .. " did not reach the live frame")
+        for _, step in ipairs({ { "Undo", before }, { "Redo", after }, { "Undo", before } }) do
+            assert(M[step[1]](), step[1] .. " refused")
+            Settle()
+            assert(painted() == step[2], step[1] .. " of " .. row.label .. " did not reach the live frame")
+        end
+    end
+    Follows("gloss.health.enabled", function() return player.hpGloss ~= nil and player.hpGloss.upper:IsShown() end)
+    Follows("gloss.power.enabled", function() return player.powerGloss ~= nil and player.powerGloss.upper:IsShown() end)
+    if ns.Client.Family == "Mainline" then
+        Follows("temp.max.health.enabled", function() return player.tempMaxHealthBar ~= nil and player.tempMaxHealthBar:IsShown() end)
+    end
+    -- The shaped outline of a slanted frame replaces the four square edges.
+    Follows("slanted.enabled", function() return player.MSUFBorderEdges.top:IsShown() end)
+    -- The aura sensor of the live Target frame looks for purgeable buffs while the Purge border is on.
+    Follows("highlight.border.mode.purge.outline.mode", function()
+        if ns.Client.IsClassic then return target._msufA3State.config.purgeEnabled end
+        return #target.Auras._msufA3Config.neutralSensorRoot.sensors
+    end, 1)
+    local _, aggroTest = Widget("opt_bars", "menu2.opt.bars.global.highlight.preview.aggro")
+    aggroTest.set(true)
+    Settle()
+    Follows("highlight.border.thickness", function() return player._msufBorderVisualThickness end, 9)
+    aggroTest.set(false)
+    Settle()
+    -- One switch for the icons of every frame; its row sits on the page of one unit. The icon preview shows a chosen symbol.
+    for _, unit in ipairs({ "player", "target" }) do
+        env.MSUF_DB[unit].stateIconsTestMode, env.MSUF_DB[unit].combatStateIndicatorSymbol = true, "weapon_swords_crossed"
+        M.RequestUnitDomains(unit, "TEST")
+    end
+    Settle()
+    Follows("general.statusIconsUseMidnightStyle", function()
+        return player.combatStateIndicatorIcon:GetTexture() .. " " .. target.combatStateIndicatorIcon:GetTexture()
+    end)
+    if ns.Client.HostsCooldownManager then
+        -- The cooldown anchor places every frame that has no anchor of its own, whichever unit's page it was changed on.
+        local viewer = env.CreateFrame("Frame", "EssentialCooldownViewer", env.UIParent)
+        viewer:SetSize(300, 40)
+        viewer:SetPoint("CENTER", env.UIParent, "CENTER", 0, -200)
+        env.EssentialCooldownViewer = viewer
+        local function Places()
+            local places = {}
+            for i, unit in ipairs({ "player", "target", "focus", "pet" }) do
+                local point, anchor, relative, x, y = ns.UF.GetFrame(unit):GetPoint()
+                places[i] = table.concat({ point, anchor == env.UIParent and "screen" or "cooldowns", relative, x, y }, " ")
+            end
+            return table.concat(places, "; ")
+        end
+        Follows("general.anchorToCooldown", Places, nil, "player")
+        local general = env.MSUF_DB.general
+        assert(M.Redo() and general.anchorToCooldown == true, "the frames do not follow the cooldowns")
+        Settle()
+        Follows("general.cooldownAnchorPosition", Places, "TOP", "target")
+        assert(M.Redo() and general.cooldownAnchorPosition == "TOP", "the cooldown alignment is not Above")
+        Settle()
+        Follows("general.cooldownAnchorLayoutY", Places, -100, "target")
+        ns.SetCooldownAnchorEnabled(false, false)
+        Settle()
+    end
+    -- The class resources draw their copy on the Target frame, not the Target frame itself.
+    assert(ns.Require("MSUF_ClassPower_Apply", "release apply")({ full = true }), "class resources refused to start")
+    local resource
+    for _, frame in ipairs(h.world.widgets.frames) do
+        if frame:GetName() == "MSUF_ClassPowerContainer" then resource = frame end
+    end
+    local function Copy()
+        local copy = rawget(resource, "_cpTarget")
+        if not (copy and copy:IsShown()) then return "hidden" end
+        local _, _, _, x, y = copy:GetPoint()
+        return table.concat({ copy:GetWidth(), copy:GetHeight(), x, y }, " ")
+    end
+    Follows("bars.showTargetClassPower", Copy, nil, "target")
+    assert(M.Redo(), "Redo refused")
+    Settle()
+    for i, key in ipairs({ "Width", "Height", "OffsetX", "OffsetY" }) do
+        Follows("bars.targetClassPower" .. key, Copy, i * 10, "target")
+    end
+end)
 Case("all-frames-look", function()
     -- Set in All frames on Player's own value, and the reset of all own bar values, repaint the live frames that follow All frames.
     local g, target = env.MSUF_DB.general, assert(ns.UF.GetFrame("target"))
@@ -327,6 +420,48 @@ Case("auras", function()
         assert(config, "live aura owner has no applied config")
         return assert(config.lanes.buff, "live aura owner has no buff lane").size
     end, 37)
+end)
+Case("dispel-border-copy", function()
+    -- Copy to… with two frames ticked: both live frames take the value of the copied row, a frame that was not ticked keeps its own.
+    local id = "menu2.opt.bars.global.highlight.border.mode.dispel.outline.mode"
+    local function Border(unit)
+        local frame = assert(ns.UF.GetFrame(unit), "factory created no " .. unit)
+        if ns.Client.IsClassic then
+            local visual = assert(frame._msufA3State, unit .. " has no live aura owner").config.visual
+            return visual ~= nil and visual.borderEnabled
+        end
+        local sensors = assert(frame.Auras, unit .. " has no live aura owner")._msufA3Config.sensors
+        return sensors ~= nil and sensors.dispelBorder ~= nil
+    end
+    local function Focus() return ns.UF.GetFrame("focus") and Border("focus") end
+    -- A row offers its copy only while it differs from All frames.
+    for _, value in ipairs({ 0, 1 }) do
+        local _, everywhere = Widget("opt_bars", id)
+        everywhere.set(1 - value)
+        Settle()
+        local _, row, ui = Rows.Show(mw, "player", function(candidate) return candidate.control == id end)
+        ui.unitEditorWidgets[row.key]._msuf2CommandAction.set(value)
+        Settle()
+        local focus = Focus()
+        assert(Border("target") == (value == 0) and Border("pet") == (value == 0), "the fixture already shows the copied value")
+        local holder = assert(ui.currentRows.widgets[row.key])
+        if not holder.styleCopy:IsShown() then MenuWorld.FireScript(holder.styleDefault, "OnClick", "RightButton") end
+        MenuWorld.FireScript(holder.styleCopy, "OnClick", "LeftButton")
+        local picker = assert(ui.styleCopy.popup.GetPopup())
+        for i, frame in ipairs(ui.styleCopy.categories) do
+            if frame.key == "target" or frame.key == "pet" then
+                picker._checks[i]:SetChecked(true)
+                MenuWorld.FireScript(picker._checks[i], "OnClick", "LeftButton")
+            end
+        end
+        MenuWorld.FireScript(picker._runBtn, "OnClick", "LeftButton")
+        Settle()
+        for _, unit in ipairs({ "target", "pet" }) do
+            assert(env.MSUF_DB[unit].dispelOutlineMode == value, "the copy did not save " .. unit .. "'s Dispel border")
+            assert(Border(unit) == (value == 1), unit .. "'s live frame kept its old Dispel border after the copy to Target and Pet")
+        end
+        assert(Focus() == focus, "the copy to Target and Pet changed Focus's Dispel border")
+    end
 end)
 assert(#h.violations == 0, "protected frame write: " .. tostring(h.violations[1]))
 assert(#failures == 0, flavor .. " apply failures:\n" .. table.concat(failures, "\n"))

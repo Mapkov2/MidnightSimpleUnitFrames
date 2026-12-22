@@ -49,7 +49,7 @@ local SCALE_100 = Text.SCALE_100
 local ABSORB_HEALTH_MODE_BASE = Text.ABSORB_HEALTH_MODE_BASE or {}
 --- What a text writer's change check keys on (rt.healthDispatchKeyMode and
 --- rt.powerDispatchKeyMode): compiled here from the slots' modes, read on every
---- value update by Text_Runtime and the class power health text.
+--- value update by Text_Runtime.
 local DISPATCH_KEY = { NONE = 0, CURRENT = 1, MAX = 2, CURRENT_MAX = 3, PERCENT = 4, PERCENT_MAX = 5 }
 Text.DISPATCH_KEY = DISPATCH_KEY
 local REVERSE_HEALTH_MODE = Text.REVERSE_HEALTH_MODE

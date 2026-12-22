@@ -60,7 +60,7 @@ local Mutable
 local function NativeMutable(state)
     return not (InCombatLockdown and InCombatLockdown())
         and not (C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret())
-        and (not state or not state.button or not state.button.CanBeAccessedInContext or state.button:CanBeAccessedInContext())
+        and (not state.button.CanBeAccessedInContext or state.button:CanBeAccessedInContext())
 end
 local function SampleMutable() return not (InCombatLockdown and InCombatLockdown()) end
 local function RGB(key, fallback)
@@ -172,6 +172,11 @@ local function Initialize(state, button)
         tostring(b.ignorePainTimeMarker ~= false), ArcaneText(), TextFrom(),
         tostring(b.arcaneWindowWarnLastGCD == true), gcd }, ":")
     if state.button == button and state.signature == signature then return end
+    -- The first style runs while Blizzard creates the slot, before it seals the button.
+    if state.button and not Mutable(state) then
+        pending = true
+        return
+    end
     button:ClearAllPoints()
     button:SetAllPoints(state.host)
     local bar = state.bar or PixelLayoutRegion(CreateFrame("StatusBar", nil, button))
@@ -225,10 +230,6 @@ local function Ensure(key, row)
         state.host:SetPoint("TOP", E.GetPlayerFrame(), "BOTTOM", x, y - row * (height + 6))
         state.host:SetSize(width, height)
         state.placement = placement
-    end
-    if not Mutable(state) then
-        pending = true
-        return
     end
     if Visibility then
         Visibility.BindExtra(state.host, E.GetPlayerFrame(), E.db.bars)
@@ -369,7 +370,7 @@ Refresh = function()
     RegisterMover()
     local pain, arcane = Eligible()
     Preview(pain, arcane)
-    if not Mutable() then
+    if InCombatLockdown and InCombatLockdown() then
         pending = true
         return
     end
@@ -408,7 +409,7 @@ local function IsPending() return pending end
 local function Disable()
     disabled = true
     HidePreview()
-    if not Mutable() then
+    if InCombatLockdown and InCombatLockdown() then
         pending = true
         return
     end

@@ -36,6 +36,8 @@ function Variants.BeginRecording(name)
     if not entry then return false,"unknown profile variant" end
     local base,err=Variants.BaseSnapshot(MSUF_DB,true)
     if not base then return false,err end
+    -- The end of the recording brings the base back, but not a status preview the menu has ended by then.
+    MSUF.ProfileNormalize.ClearStatusTest(base)
     for _,field in ipairs(entry.patch) do
         local owner=base
         for i=1,#field.path-1 do

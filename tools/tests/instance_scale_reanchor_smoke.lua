@@ -176,6 +176,53 @@ h:RunTimers()
 env.UIParent:SetScale(1.1)
 assert(ApplyGlobalScale(nil) == 1.1, "switching the MSUF scale off kept an old Blizzard scale")
 
+-- A free Player power bar keeps its place on the screen together with Player when the UI scale changes.
+do
+    local screen, conf = env.UIParent, env.MSUF_DB.player
+    local setScale = screen.SetScale
+    -- UIParent covers the screen, which is 768 units high at scale 1.
+    function screen:SetScale(scale)
+        setScale(self, scale)
+        self:SetSize(768 / scale * 16 / 9, 768 / scale)
+    end
+    screen:SetScale(1)
+    conf.anchorFrameName, conf.anchorToUnitframe = nil, "GLOBAL"
+    conf.offsetX, conf.offsetY, conf.x, conf.y = -300, -200, nil, nil
+    conf.screenPositionMode, conf.screenPositionHeight = "relativeHeight", 768
+    conf.powerBarDetached, conf.detachedPowerBarAnchorToClassPower = true, false
+    conf.detachedPowerBarOffsetX, conf.detachedPowerBarOffsetY = 60, -40
+    core.UF.Config.Refresh()
+    assert(core.UF.Factory.Apply("player"))
+    h:RunTimers()
+    local bar = player.targetPowerBar
+    -- The centers of Player and the bar and the top of the bar, as shares of the screen height.
+    local function Places()
+        local x, y = player:GetCenter()
+        local a, b = player:GetEffectiveScale() / 768, bar:GetEffectiveScale() / 768
+        return { x * a, y * a, bar:GetCenter() * b, bar:GetTop() * b }
+    end
+    local want, layouts = Places(), 0
+    local function Check(label)
+        for i, value in ipairs(Places()) do
+            assert(math.abs(value - want[i]) < 0.003, ("%s: %s left its place on the screen (%.4f, not %.4f)"):format(label,
+                i < 3 and "Player" or "the free power bar", value, want[i]))
+        end
+    end
+    screen:SetScale(0.7)
+    h:Event("UI_SCALE_CHANGED")
+    h:RunTimers()
+    Check("the game's UI scale")
+    env.MSUF_SetGlobalUiScale(0.9, true)
+    h:RunTimers()
+    Check("MSUF's Global UI scale")
+    local setPoint = bar.SetPoint
+    bar.SetPoint = function(...) layouts = layouts + 1 return setPoint(...) end
+    h:Event("UI_SCALE_CHANGED")
+    h:RunTimers()
+    assert(layouts == 0, "an unchanged scale laid the free power bar out again")
+    bar.SetPoint = nil
+end
+
 assert(#h.eventErrors == 0, table.concat(h.eventErrors, "\n"))
 assert(#h.violations == 0, table.concat(h.violations, "\n"))
 print("PASS instance_scale_reanchor_smoke " .. flavor .. ": unchanged, drift, new frame, explicit apply, combat replay and world repair")
