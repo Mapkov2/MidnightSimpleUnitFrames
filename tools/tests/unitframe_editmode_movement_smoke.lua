@@ -1129,6 +1129,37 @@ do
     end
     CheckRaidSteps("raid preview", logical, GF._previewFrames.raid[1])
     raid.offsetX, raid.offsetY = 0, -220
+    -- A group attached to a frame of another scale moves by the drag's distance.
+    do
+        local sample, anchorPoint = GF._previewFrames.raid[2], raid.anchorPoint
+        local scaled = env.CreateFrame("Frame", "MovementScaledAnchor", ui)
+        env.MovementScaledAnchor = scaled
+        NativeGeometry(scaled)
+        scaled:SetSize(100, 40)
+        raid.anchorToFrame = "MovementScaledAnchor"
+        for _, case in ipairs({ { 1.25, "CENTER" }, { 0.8, "TOPLEFT" }, { 1, "CENTER" } }) do
+            local scale, label = case[1], "raid on an anchor of scale " .. case[1]
+            raid.anchorPoint, raid.offsetX, raid.offsetY = case[2], 0, -100
+            scaled:SetScale(scale)
+            scaled:ClearAllPoints()
+            scaled:SetPoint("CENTER", ui, "BOTTOMLEFT", 600 / scale, 400 / scale)
+            Public("MSUF_GF_EM2_ShowPreview")()
+            world.widgets:RunTimers()
+            local startX, startY = CenterUI(logical)
+            mouseDown = true
+            cursorX, cursorY = Physical(sample)
+            sample:GetScript("OnMouseDown")(sample, "LeftButton")
+            cursorX, cursorY = cursorX + 40 * ui:GetScale(), cursorY + 20 * ui:GetScale()
+            sample:GetScript("OnMouseUp")(sample, "LeftButton")
+            world.widgets:RunTimers()
+            local endX, endY = CenterUI(logical)
+            Check(raid.offsetX == 40 and raid.offsetY == -80, label .. ": the drag saved other offsets than its distance")
+            Check(Near(endX - startX, 40) and Near(endY - startY, 20), label .. ": the group jumped away from the cursor on release")
+        end
+        raid.anchorToFrame, raid.anchorPoint, raid.offsetX, raid.offsetY = nil, anchorPoint, 0, -220
+        env.MovementScaledAnchor = false
+        EM2.Undo.Clear()
+    end
     inRaid = true
     GF.InvalidateLayoutRoster()
     assert(GF.SetupHeader("raid", "raid"), "live raid header missing")

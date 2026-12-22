@@ -398,6 +398,10 @@ local function GroupOffsetFromCenter(bar, conf, centerX, centerY, gridDX, gridDY
     if not (ax and ay) then
         ax = ((UIParent and UIParent.GetWidth and UIParent:GetWidth()) or 0) * 0.5
         ay = ((UIParent and UIParent.GetHeight and UIParent:GetHeight()) or 0) * 0.5
+    elseif anchor ~= UIParent then
+        --- The anchor reports its edges in its own scale; the drag uses UIParent units.
+        local toUI = MSUF.Geometry.ScaleRatio(anchor, "edit")
+        ax, ay = ax * toUI, ay * toUI
     end
 
     local bw = tonumber(bar and bar._msufGFGridWidth) or (bar and bar.GetWidth and bar:GetWidth()) or 0
