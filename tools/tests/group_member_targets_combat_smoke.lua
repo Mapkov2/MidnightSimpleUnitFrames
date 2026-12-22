@@ -474,6 +474,78 @@ do
         if onHide then onHide(created[i]) end
     end
     assert(#ActiveTickers() == 0, "target ticker stayed alive after hiding all standalone buttons")
+
+    -- The visibility driver hides allied boss buttons while the boss is hostile.
+    if h2.GF.ADDITIONAL_HAS_BOSS_UNITS then
+        local origRole = h2.GF.GetUnitGroupRole
+        h2.GF.GetUnitGroupRole = function() return "HEALER" end
+        c2.friendlyBossEnabled, c2.friendlyBossHealerOnly = true, true
+        h2:Event("GROUP_ROSTER_UPDATE")
+        h2:RunTimers()
+        local boss1
+        for i = 1, #created do
+            if created[i].unit == "boss1" then boss1 = created[i] break end
+        end
+        assert(boss1, "fixture: allied boss1 button missing")
+        local registrations, register = 0, boss1.RegisterUnitEvent
+        boss1.RegisterUnitEvent = function(self, event, unit, ...)
+            assert(unit == "boss1", "allied boss subscribed to the wrong unit")
+            registrations = registrations + 1
+            return register(self, event, unit, ...)
+        end
+        local setValueCalls, origSetValue = 0, boss1.Health.SetValue
+        boss1.Health.SetValue = function(self, v, ...)
+            setValueCalls = setValueCalls + 1
+            return origSetValue(self, v, ...)
+        end
+        -- Hostile boss: visibility driver hides the button.
+        boss1:Hide()
+        local onHide = boss1:GetScript("OnHide")
+        if onHide then onHide(boss1) end
+        setValueCalls = 0
+        for v = 1, 50 do
+            hpByUnit.boss1 = v
+            h2:Event("UNIT_HEALTH", "boss1")
+        end
+        assert(setValueCalls == 0, "hidden hostile boss button repainted " .. setValueCalls .. " times")
+        -- Friendly boss: visibility driver shows the button, paints fresh HP and listens.
+        hpByUnit.boss1 = 42
+        boss1:Show()
+        local onShow = boss1:GetScript("OnShow")
+        if onShow then onShow(boss1) end
+        assert(boss1.Health:GetValue() == 42, "shown friendly boss did not repaint fresh health")
+        assert(registrations == 4, "showing an allied boss must bind its four unit events once")
+        registrations = 0
+        for i = 1, 20 do h2.GF.RefreshAdditionalGroups(true) end
+        assert(registrations == 0, "unchanged allied boss repeated " .. registrations .. " unit event registrations")
+        setValueCalls = 0
+        for v = 43, 52 do
+            hpByUnit.boss1 = v
+            h2:Event("UNIT_HEALTH", "boss1")
+        end
+        assert(setValueCalls == 10 and boss1.Health:GetValue() == 52,
+            "visible friendly boss expected 10 updates to 52, got " .. setValueCalls .. " / " .. tostring(boss1.Health:GetValue()))
+        -- Back to hostile boss: hides and stops listening again.
+        boss1:Hide()
+        if onHide then onHide(boss1) end
+        setValueCalls = 0
+        for v = 1, 50 do
+            hpByUnit.boss1 = v
+            h2:Event("UNIT_HEALTH", "boss1")
+        end
+        assert(setValueCalls == 0, "re-hidden boss button still repainted " .. setValueCalls .. " times")
+        -- A suspended button keeps its secure unit attribute, so re-enabling must bind it again.
+        c2.friendlyBossEnabled = false
+        h2.GF.RefreshAdditionalGroups()
+        assert(not boss1.unit and not boss1:IsEventRegistered("UNIT_HEALTH"), "disabled allied boss stayed bound")
+        c2.friendlyBossEnabled = true
+        h2.GF.RefreshAdditionalGroups()
+        hpByUnit.boss1 = 63
+        boss1:Show()
+        onShow(boss1)
+        assert(registrations == 4 and boss1.Health:GetValue() == 63, "re-enabled allied boss did not resubscribe and repaint")
+        h2.GF.GetUnitGroupRole = origRole
+    end
 end
 
 print("group_member_targets_combat_smoke: PASS (" .. flavor .. ": off, attach, combat birth, replay, once, own colour and back, revive, module off)")

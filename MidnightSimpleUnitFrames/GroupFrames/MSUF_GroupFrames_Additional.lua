@@ -227,7 +227,7 @@ local function BindHealth(button, unit)
     button.unit = unit
     button._msufMaxHP = nil
     CacheColorUnit(button)
-    local listen = unit ~= nil and not IsCompound(unit)
+    local listen = unit ~= nil and not IsCompound(unit) and (not button._msufListenShown or button:IsVisible())
     for i = 1, #UNIT_EVENTS do
         button:UnregisterEvent(UNIT_EVENTS[i])
         if listen then button:RegisterUnitEvent(UNIT_EVENTS[i], unit) end
@@ -252,6 +252,17 @@ end
 local function PetHidden(button)
     button:UnregisterEvent("UNIT_PET")
     if classicAuras then button:UnregisterEvent("UNIT_AURA") end
+end
+
+local function BossShown(button)
+    local unit = button.unit
+    if unit then
+        for i = 1, #UNIT_EVENTS do button:RegisterUnitEvent(UNIT_EVENTS[i], unit) end
+    end
+end
+
+local function BossHidden(button)
+    for i = 1, #UNIT_EVENTS do button:UnregisterEvent(UNIT_EVENTS[i]) end
 end
 
 local function ReservePetHoTSpace(button, width)
@@ -638,6 +649,10 @@ local function StaticUnit(list, holder, index, unit, bind)
         if list == targetButtons then
             button:HookScript("OnShow", SyncTargetTicker)
             button:HookScript("OnHide", SyncTargetTicker)
+        elseif list == bossButtons then
+            button._msufListenShown = true
+            button:HookScript("OnShow", BossShown)
+            button:HookScript("OnHide", BossHidden)
         end
         list[index] = button
     end
