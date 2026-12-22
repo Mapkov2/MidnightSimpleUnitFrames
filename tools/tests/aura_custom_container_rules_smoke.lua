@@ -50,4 +50,32 @@ assert(bossIDs[22812] and bossToken, "a boss container lost its whitelist or its
 local plain = Values.FinalizeLane({ kind = "buff", unit = "player", nativeFilter = "HELPFUL|BIG_DEFENSIVE" })
 assert(select(2, Values.EffectiveLaneFilters(plain)).includeSpellIDs == catalog, "the plain Buff row lost the shared catalog")
 
+-- The icon cap counts the slots a character sees, and a reminder with nothing to show stays a reminder.
+local function Slots(unit)
+    local lanes, root = Compile(unit)
+    local out, keys = {}, {}
+    for i, slot in ipairs(root and root.slots or {}) do out[slot.itemKey], keys[i] = slot, slot.itemKey end
+    return out, table.concat(keys, " "), lanes.custom1
+end
+local function Reminder(max, castable, filters)
+    return Container("player", { 1459, 22812 }, filters,
+        { max = max, reminderEnabled = true, reminderOnlyCastable = castable })
+end
+local item = Reminder(1, true)
+local slots, keys, lane = Slots()
+Equal(keys, "reminder_1_22812", "Max 1 with an unknown spell first")
+assert(not lane and slots.reminder_1_22812.castSpellID == 22812, "the visible reminder does not own the container and its click")
+item.reminderKeepSpells = { [1459] = true }
+Equal(select(2, Slots()), "reminder_1_1459", "Max 1 with an Always show spell first")
+item.reminderKeepSpells, known[22812] = nil, nil
+slots, keys, lane = Slots()
+assert(keys == "" and not lane, "a character without any of the spells gets the flowing container")
+known[22812] = true
+Reminder(1, false)
+Equal(select(2, Slots()), "reminder_1_1459", "Max 1 without the self-cast switch")
+item = Reminder(8, false)
+item.placed.reminderEnabled = false
+slots, keys, lane = Slots()
+assert(keys == "" and lane, "Active auras mode lost its flowing container")
+
 print("aura_custom_container_rules_smoke " .. flavor .. ": passed")

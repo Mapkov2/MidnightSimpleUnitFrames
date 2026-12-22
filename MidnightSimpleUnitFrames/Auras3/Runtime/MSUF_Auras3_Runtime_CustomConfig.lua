@@ -655,11 +655,12 @@ function CustomConfig.CompileCustomReminderItems(lane, entry, index, placed, fil
     -- placeholder, click binding, self-castability test or priority position.
     local allowed = lane.sourceSpellIDs
     local ordered = CustomConfig.CustomPrioritySpellIDs(entry.prioritySpellIDs, allowed)
-    local count = ordered and math_min(#ordered, Round(lane.max or 0)) or 0
+    local count = ordered and #ordered or 0
+    local maxSlots = Round(lane.max or 0)
     -- An enchant-only reminder is legitimate: oils need no whitelisted aura.
-    local hasEnchant = lane.unit == "player" and Round(lane.max or 0) > 0
+    local hasEnchant = lane.unit == "player" and maxSlots > 0
         and (entry.reminderEnchantMainHand == true or entry.reminderEnchantOffHand == true)
-    if count <= 0 and not hasEnchant then return nil end
+    if (count <= 0 or maxSlots <= 0) and not hasEnchant then return nil end
     local perRow = math_max(Round(lane.perRow or 1), 1)
     local step = lane.step or lane.size or 1
     local xSign, ySign = lane.xSign or 1, lane.ySign or -1
@@ -701,6 +702,7 @@ function CustomConfig.CompileCustomReminderItems(lane, entry, index, placed, fil
     -- over the VISIBLE rows rather than the whitelist index.
     local placedCount = 0
     for i = 1, count do
+        if placedCount >= maxSlots then break end
         local spellID = ordered[i]
         local boundItemID = boundItems and tonumber(boundItems[spellID]) or nil
         -- A bound item is class agnostic and was chosen on purpose, so only
@@ -759,7 +761,8 @@ function CustomConfig.CompileCustomReminderItems(lane, entry, index, placed, fil
         AppendReminderEnchantItems(lane, entry, index, items, GridOffset, placedCount,
             alpha, desaturate, tint, clickCast)
     end
-    return #items > 0 and items or nil
+    -- Empty still means reminder mode: nil would bring back the flowing lane with the hidden spells.
+    return items
 end
 
 local function CompileCustomLanePresentations(lane, entry, index, frameSpec, placed, filters,
