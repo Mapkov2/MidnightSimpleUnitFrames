@@ -524,7 +524,7 @@ local function WithUnitResourceOpacity(target, context, alphaKey)
     local alphaState = ContextDBRowsState({ unitKey }, { alphaKey }, false)
     local function ApplyAlpha() M.RequestUnitDomains(unitKey, spec.reason, RESOURCE_ALPHA_APPLY) end
     local setColor, captureColor, restoreColor = target.setRGB, target.captureState, target.restoreState
-    target.hasOpacity = true
+    target.hasOpacity = M.GetUnitDB(unitKey).opacityEnabled ~= false
     target.getOpacity = function()
         return tonumber(M.GetUnitDB(unitKey)[alphaKey]) or M.ControlSchema.Default(unitKey, alphaKey)
     end
@@ -533,7 +533,9 @@ local function WithUnitResourceOpacity(target, context, alphaKey)
     -- The color wheel sends no alpha; the opacity slider sends the unchanged color.
     target.setRGB = function(r, g, b, a)
         if type(a) ~= "number" then return setColor(r, g, b) end
-        M.GetUnitDB(unitKey)[alphaKey] = a
+        local conf = M.GetUnitDB(unitKey)
+        if conf.opacityEnabled == false then return end
+        conf[alphaKey] = a
         ApplyAlpha()
     end
     target.captureState = function() return { captureColor(), alphaState.captureState() } end

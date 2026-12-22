@@ -1228,6 +1228,21 @@ local check = LeftSwitch(opacity, opacity.presence)
 check:Click("LeftButton")
 assert(ui.inspectedKey == "Opacity" and cfg.opacityEnabled == false)
 CompareAlpha(false)
+do
+    local palette = M.EditorSpecs.Palette(ui.partByKey["Whole frame"])({ unit = "player", ui = ui }).resource
+    local targets = palette.getTargets()
+    assert(#targets == 2, "missing power color or background")
+    for _, target in ipairs(targets) do
+        assert(target.hasOpacity == false, "Whole frame exposed disabled power opacity")
+        local saved = target.captureState()
+        target.setRGB(.22, .45, .68, .23)
+        assert(cfg.powerBarAlpha == .65 and cfg.powerBarBgAlpha == .35, "disabled slider wrote saved power opacity")
+        target.setRGB(.22, .45, .68)
+        local r, g, b = target.getRGB()
+        assert(r == .22 and g == .45 and b == .68, "disabled opacity blocked RGB")
+        target.restoreState(saved)
+    end
+end
 assert(cfg.hpBarAlpha == .85 and cfg.hpBgAlpha == .44 and cfg.powerBarAlpha == .65 and cfg.oocFadeAlpha == .45)
 if unitHomes then
     -- The homes have no Turn on button and no links to related parts: the part's switch turns it on again as one undo step.
