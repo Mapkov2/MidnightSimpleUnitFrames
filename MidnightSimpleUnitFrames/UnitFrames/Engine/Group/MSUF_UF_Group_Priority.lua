@@ -496,27 +496,27 @@ local function UnitRosterIdentity(unit)
   end
   name = PlainString(name)
   if not name then return nil end
-  local guid, role = UnitGUIDAndRole(unit)
-  return guid, name, role
+  local guid = UnitGUIDAndRole(unit)
+  return guid, name
 end
 
 function GF.TogglePriorityUnit(unit)
   if not CurrentGroupType() then return false, "NOT_IN_GROUP" end
-  local guid, name, role = UnitRosterIdentity(unit)
+  local guid, name = UnitRosterIdentity(unit)
   if not name then return false, "INVALID_UNIT" end
   local conf = PriorityConf()
   local index = GF.FindPriorityPin(guid, name)
   if index then
-    local ok = GF.RemovePriorityPin(index)
-    if ok and conf and conf.autoTanks == true and role == "TANK" then
-      return true, "REMOVED_AUTO_TANK", name
-    end
-    return ok, ok and "REMOVED" or "NOT_PINNED", name
+    if not GF.RemovePriorityPin(index) then return false, "NOT_PINNED", name end
+    -- Whoever is selected without a pin is an automatic tank.
+    GF.ResolvePrioritySelection()
+    return true, seenUnits[guid or name] and "REMOVED_AUTO_TANK" or "REMOVED", name
   end
 
   local enabledNow = conf and conf.enabled ~= true
   if enabledNow then conf.enabled = true end
-  if conf and conf.autoTanks == true and role == "TANK" then
+  local _, resolvedCount = GF.ResolvePrioritySelection()
+  if seenUnits[guid or name] then
     if enabledNow then
       RequestRefresh("hotkey-enabled")
       return true, "ADDED_AUTO_TANK", name
@@ -524,7 +524,6 @@ function GF.TogglePriorityUnit(unit)
     return false, "AUTO_TANK", name
   end
 
-  local _, resolvedCount = GF.ResolvePrioritySelection()
   local limit = ClampMaxFrames(conf and conf.maxFrames)
   if resolvedCount >= limit then
     if enabledNow then RequestRefresh("hotkey-enabled") end

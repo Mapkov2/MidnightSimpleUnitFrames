@@ -4,7 +4,7 @@
 -- Priority Frames key knows a raid member on whichever block the mouse is over, and an open MSUF tooltip follows
 -- the player its button shows.
 local root, flavor = arg[1] or ".", arg[2] or "Mainline"
-local subgroup, hovered, hidden, occupant = {}, {}, {}, {}
+local subgroup, hovered, hidden, occupant, tanks = {}, {}, {}, {}, {}
 local h = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))().New(root, flavor, {
     nativeLayout = true,
     beforeBoot = function(world)
@@ -26,6 +26,7 @@ local h = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))().New(
         env.UnitName = function(unit) return occupant[unit] or unitName(unit) end
         env.issecretvalue = function(value) return value == hidden end
         env.GetMouseFoci = function() return hovered end
+        env.UnitGroupRolesAssigned = function(unit) return tanks[unit] and "TANK" or "DAMAGER" end
         env.UnitInRaid = function(unit)
             if hidden.on then return hidden end
             unit = world.raidAliases and world.raidAliases[unit] or unit
@@ -183,6 +184,39 @@ do
     hidden.on = true
     Press("party1", "INVALID_UNIT", nil)
     hidden.on = nil
+end
+
+-- A tank is only automatic while the slots reach that far: the key must not promise a frame that is not there.
+do
+    party.showPartyInRaid = false
+    tanks.raid2, tanks.raid5 = true, true
+    h:SetRaid(6)
+    GF.RefreshAll()
+    Settle()
+    local function Press(code, selected)
+        local _, answer = GF.TogglePriorityUnit("raid5")
+        local names = GF.ResolvePrioritySelection()
+        assert(answer == code, ("the key answered %s for the second tank, expected %s"):format(answer, code))
+        assert(names == selected, ("%s with %s selected"):format(code, tostring(names)))
+    end
+    local both = "Name-raid2,Name-raid5"
+    for _, step in ipairs({ { 1, "FULL", "REMOVED", "Name-raid2" }, { 2, "AUTO_TANK", "REMOVED_AUTO_TANK", both } }) do
+        local slots, pressed, unpinned, selected = unpack(step)
+        priority.enabled, priority.autoTanks, priority.maxFrames = false, true, slots
+        Press(slots == 1 and "FULL" or "ADDED_AUTO_TANK", selected)
+        assert(priority.enabled, "the key did not switch Priority Frames on")
+        Press(pressed, selected)
+        priority.autoTanks = false
+        Press("ADDED", "Name-raid5")
+        priority.autoTanks = true
+        Press(unpinned, selected)
+    end
+    priority.autoTanks = false
+    Press("ADDED", "Name-raid5")
+    priority.enabled, priority.autoTanks = false, true
+    Press("REMOVED", nil)
+    priority.autoTanks, priority.maxFrames = false, 5
+    tanks.raid2, tanks.raid5 = nil, nil
 end
 
 -- The mouse rests on party1 while the group changes under it. The MSUF tooltip is text written on hover, so the
