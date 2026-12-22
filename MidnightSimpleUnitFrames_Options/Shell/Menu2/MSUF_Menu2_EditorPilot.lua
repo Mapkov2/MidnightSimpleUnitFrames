@@ -255,11 +255,12 @@ local function ScopeName(token)
 end
 -- A unit tab lists a row of this page under this saved key (the Target of Target inline text is copied onto the Target tab).
 -- A unit part that was never read keeps its rows in part.pending: reading part.settings would place them (UnitEditorSections).
+-- Returns the page of the listing row; with no page given, any page counts.
 local function ListsKey(unit, page, key)
     local mod = M.EditorShell.Module(unit == "all frames" and "framedefaults" or "unitframes")
     for _, part in ipairs(mod and mod.adapter.Parts(unit) or {}) do
         for _, row in ipairs(part.pending or part.settings) do
-            if row.page == page and (row.savedKey == key or row.companionKey == key) then return true end
+            if (not page or row.page == page) and (row.savedKey == key or row.companionKey == key) then return row.page end
         end
     end
     return false
@@ -272,7 +273,7 @@ local function ResultScope(page, exact)
         and not (page == "opt_colors" and exact.editorScope) then return end
     local fixed = page == defaultsPageKey and "all frames" or unit or results and results.fixed
     if unit and exact.settingKey == "general.statusIconsUseMidnightStyle"
-        and ListsKey("all frames", "uf_arena", exact.settingKey) then
+        and ListsKey("all frames", nil, exact.settingKey) then
         fixed = "all frames"
     end
     local stored = ScopeName((exact.settingKey or ""):match("^([%a_]+)%."))
@@ -356,7 +357,9 @@ local function RevealResult(page, exact)
     local state = { page = page, scope = scope, control = control, kind = kind, exact = exact, id = exact.controlId,
         view = exact.prepareValue, key = exact.settingKey }
     if scope == "all frames" and exact.settingKey == "general.statusIconsUseMidnightStyle" then
-        state.page, state.id = "uf_arena", "menu2.uf_arena.unit.status.midnight_style"
+        -- All frames lists the shared switch once, under the last frame page this client has.
+        state.page = ListsKey(scope, nil, exact.settingKey) or page
+        state.id = "menu2." .. state.page .. ".unit.status.midnight_style"
     end
     local landed, reason = M.EditorRoutes.Reveal(state)
     if landed ~= nil then return landed, reason end
