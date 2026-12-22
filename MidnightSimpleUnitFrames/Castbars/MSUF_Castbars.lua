@@ -1298,6 +1298,7 @@ local function UpdateDurationObjectFrame(frame, now)
     local total
     if needsTotal then
         total = ResolveDurationTotal(frame, durationObj, inferredTotal)
+        if total then frame._msufPlainTotal = total end
     end
 
     if needsLuaTimeText then

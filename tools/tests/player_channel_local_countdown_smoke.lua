@@ -9,8 +9,8 @@ local function Check(value, message)
     checks = checks + 1
 end
 
-local function NewWorld(preciseOffset, noNativeText)
-    local world = World.New(root, { setup = function(env, w)
+local function NewWorld(preciseOffset, noNativeText, settings)
+    local world = World.New(root, { flavor = arg[2], setup = function(env, w)
         if noNativeText then env.C_DurationUtil.CreateDurationTextBinding = nil end
         if preciseOffset then
             env.GetTimePreciseSec = function() return w.clock + preciseOffset end
@@ -20,6 +20,7 @@ local function NewWorld(preciseOffset, noNativeText)
     local general = world.env.MSUF_DB.general
     general.showGCDBar = false
     general.showPlayerCastTime = true
+    for key, value in pairs(settings or {}) do general[key] = value end
     world.core.Require("MSUF_Castbars_OnSettingsChanged", "channel countdown test")()
     world:Advance(0.5)
     for index = #world.errors, 1, -1 do world.errors[index] = nil end
@@ -104,6 +105,22 @@ do
     world:Advance(0.5)
     Check(not frame:IsShown(), "a finished channel without its stop event kept the bar past 3.4s")
     Check(#world.errors == 0, "full channel: " .. table.concat(world.errors, " | "))
+end
+
+do
+    local world, frame = NewWorld(nil, true, { castbarPlayerTimeFormat = "ELAPSED_MAX" })
+    world:StartChannel("player", "Elapsed channel", 6, 507)
+    Fire(world, frame, "UNIT_SPELLCAST_CHANNEL_START", 507)
+    world:Advance(0.35)
+    Check(frame.timeText:GetText() == "0.3 / 6.0", "channel lost elapsed/total format: " .. tostring(frame.timeText:GetText()))
+    world.channeling.player = nil
+    Fire(world, frame, "UNIT_SPELLCAST_CHANNEL_STOP", 507)
+    world:Advance(0.5)
+    world:StartChannel("player", "Replacement", 4, 508)
+    Fire(world, frame, "UNIT_SPELLCAST_CHANNEL_START", 508)
+    world:Advance(0.35)
+    Check(frame.timeText:GetText() == "0.3 / 4.0", "previous channel total survived reuse")
+    Check(#world.errors == 0, table.concat(world.errors, " | "))
 end
 
 print("player_channel_local_countdown_smoke: " .. checks .. " checks passed")
