@@ -199,7 +199,7 @@ local function CreateLiveScanValues(unit, lane)
         return count
     end
     local liveScanCache, cachedCaptures, liveScanSeq
-    local function LiveAuraValues()
+    local function LiveAuraValues(clear)
         local values, unreadable, blocked
         if type(Model.LiveBlacklistAuraValues) == "function" then
             values, unreadable, blocked = Model.LiveBlacklistAuraValues(unit, lane)
@@ -207,7 +207,7 @@ local function CreateLiveScanValues(unit, lane)
         values = values or {}
         -- Every scan also feeds the session capture list, so short-lived
         -- combat debuffs stay pickable after they expire or combat ends.
-        local captured = CapturedAuras(false)
+        local captured = CapturedAuras(clear)
         local liveSeen = {}
         for i = 1, #values do
             local entry = values[i]
@@ -226,12 +226,28 @@ local function CreateLiveScanValues(unit, lane)
         end
         table.sort(capturedOnly, ByText)
         for i = 1, #capturedOnly do values[#values + 1] = capturedOnly[i] end
-        if #values == 0 then
+        -- Live IDs are unique. The rest of the session is appended once above.
+        local total, liveCount = #values, #values - #capturedOnly
+        unreadable = tonumber(unreadable) or 0
+        local scanner = M._auraCombatScanner
+        if scanner and scanner._scanning and scanner._scope == unit and scanner._lane == lane then
+            scanner._count, scanner._lastLive, scanner._unreadable = total, liveCount, unreadable
+            if clear then
+                scanner._recent = {}
+                for i = 1, #scanner.icons do scanner.icons[i]:Hide() end
+            end
+            if unreadable > 0 then
+                T.SetTranslatedText(scanner.count, M.Format("%d captured so far - %d hidden by Blizzard", total, unreadable))
+            else
+                T.SetTranslatedText(scanner.count, M.Format("%d captured so far", total))
+            end
+        end
+        if total == 0 then
             values = { { value = nil, text = Tr("No readable auras right now") } }
         end
         M._auraBlacklistScanSeq = (M._auraBlacklistScanSeq or 0) + 1
         liveScanCache, cachedCaptures, liveScanSeq = values, captured, M._auraBlacklistScanSeq
-        return values, tonumber(unreadable) or 0, blocked == true
+        return values, unreadable, blocked == true, liveCount, total
     end
     local function CachedAuraValues()
         local captured = CapturedAuras(false)
@@ -254,7 +270,7 @@ local function CreateLiveScanValues(unit, lane)
         for i = 1, #values do if values[i].value ~= nil then return values[i].value end end
         return nil
     end
-    return CapturedAuras, CountCaptured, LiveAuraValues, CachedAuraValues, CurrentLiveAura
+    return CountCaptured, LiveAuraValues, CachedAuraValues, CurrentLiveAura
 end
 -- A scan session outlives the menu only through a fight; any other close pauses it until the next open.
 local function StartAuraCombatScan(unit, lane, CountCaptured)
@@ -293,7 +309,7 @@ local function BuildUnitBlacklistLiveScan(B)
     local ctx, unit, lane, section, inner, showPresets, input = B.ctx, B.unit, B.lane, B.section, B.inner, B.showPresets, B.input
     local liveY = showPresets and -122 or -134
     local liveW = max(140, min(floor(inner * 0.62), inner - 266))
-    local CapturedAuras, CountCaptured, LiveAuraValues, CachedAuraValues, CurrentLiveAura = CreateLiveScanValues(unit, lane)
+    local CountCaptured, LiveAuraValues, CachedAuraValues, CurrentLiveAura = CreateLiveScanValues(unit, lane)
     local liveDrop = BindDropdown(ctx, section, "Active auras on this frame", 24, liveY, CachedAuraValues, liveW,
         CurrentLiveAura, function(value)
             M.auraBlacklistLiveSpell = value
@@ -344,18 +360,12 @@ local function BuildUnitBlacklistLiveScan(B)
         "Re-reads the auras on the current unit and adds everything it sees to this session's captured list - works in combat too. Shift-click clears the "
             .. "captured list.", true)
     rescan:SetScript("OnClick", function()
-        if type(IsShiftKeyDown) == "function" and IsShiftKeyDown() then
-            CapturedAuras(true)
-        end
+        local clear = type(IsShiftKeyDown) == "function" and IsShiftKeyDown()
         M.auraBlacklistLiveSpell = nil
-        local values, secretCount, blocked = LiveAuraValues()
-        local liveCount = 0
-        for i = 1, #values do
-            if values[i].value ~= nil and not values[i].captured then liveCount = liveCount + 1 end
-        end
+        local _, secretCount, blocked, liveCount, total = LiveAuraValues(clear)
         M.auraBlacklistVerify = {
             unit = unit, lane = lane, status = "scan", blocked = blocked or nil,
-            liveCount = liveCount, sessionCount = CountCaptured(), secretCount = secretCount,
+            liveCount = liveCount, sessionCount = total, secretCount = secretCount,
         }
         if liveDrop.SetValue then liveDrop:SetValue(CurrentLiveAura()) end
         if B.refreshList then B.refreshList() end

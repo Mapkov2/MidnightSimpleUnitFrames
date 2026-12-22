@@ -178,4 +178,42 @@ mw.env.IsShiftKeyDown = function() return false end
 OpenList()
 assert(Picker() == picker and Listed() == "21562", "the picker lists cleared captures: " .. Listed())
 assert(reads == before + 1, "reading the picker scanned the unit")
+-- Both layouts can rescan the same lane while the combat scanner is running.
+local function Rescan(ids, clear)
+    live = ids
+    mw.env.IsShiftKeyDown = function() return clear end
+    MenuWorld.FireScript(Shown("Rescan"), "OnClick", "LeftButton")
+    mw.env.IsShiftKeyDown = function() return false end
+    mw:RunTimers()
+end
+OpenList("maximized")
+Rescan({ 37111 }, true)
+OpenList()
+assert(Listed() == "37111", "a same-size replacement left the old captured ID in the other layout")
+MenuWorld.FireScript(Shown("Start combat scan"), "OnClick", "LeftButton")
+live = { 37111, 37112 }
+Tick(1)
+assert(scanner._count == 2 and Listed() == "37111 37112", "the open picker missed a new combat capture")
+assert(M.AuraLists.Open("target", nil, "debuff"))
+mw:RunTimers()
+Rescan({ 39111, 39112, 39113, 39114 }, true)
+assert(scanner._count == 2 and scanner._scope == "player" and scanner._lane == "buff", "another lane changed the player scan")
+OpenList()
+assert(Listed() == "37111 37112", "another lane replaced player buff captures")
+OpenList("maximized")
+Rescan({ 37112, 37113 })
+assert(scanner._count == 3 and Listed() == "37111 37112 37113", "Rescan left the running scanner count stale")
+Rescan({}, true)
+assert(scanner._count == 0 and Listed() == "", "the empty hint was counted as an aura")
+Rescan({ 37114 }, true)
+assert(scanner._count == 1 and Listed() == "37114", "Shift-Rescan left the running scanner count stale")
+assert(not scanner.icons[1]:IsShown(), "the scanner retained a cleared icon")
+OpenList()
+live = { 37114, 37115 }
+Tick(1)
+MenuWorld.FireScript(scanner.stopBtn, "OnClick", "LeftButton")
+mw:RunTimers()
+before = reads
+assert(M.auraBlacklistVerify.sessionCount == 2 and Listed() == "37114 37115", "Stop reported the wrong shared count")
+assert(reads == before, "the capture list reread the unit")
 print("menu_scanner_lifecycle: ok")
