@@ -929,7 +929,8 @@ local function DefinePoolSettings(desc, Enabled, EnsureCastbars, SyncLifecycle)
         enabled = enabled and true or false
 
         local general = Config.Source().general
-        if general then
+        -- Keep the player's saved backend when Unit Frames are stopped for the session.
+        if general and not MSUF.Lifecycle.SystemOff("unitframes") then
             local setBackend = Backend.SetCastbarBackend
             setBackend(KIND, enabled and "MSUF" or "HIDE", general)
         end

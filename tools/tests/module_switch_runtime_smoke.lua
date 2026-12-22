@@ -360,10 +360,23 @@ do
     Check(Lifecycle.SetSystemWantedOff("unitframes", true) == false and not Lifecycle.SystemWantedOff("unitframes")
         and not Lifecycle.SystemOff("unitframes"), "the switch wrote on the combat edge before lockdown")
     core.PublicGlobals.MSUF_IsConfigCombatLocked("PLAYER_REGEN_ENABLED")
+    -- Turning Unit Frames off for the session must keep the saved boss and arena castbar preferences.
+    local savedBoss, savedBossOn = env.MSUF_DB.general.bossCastbarBackend, env.MSUF_DB.general.enableBossCastbar
+    local savedArena, savedArenaOn = env.MSUF_DB.general.arenaCastbarBackend, env.MSUF_DB.general.enableArenaCastbar
     Check(Lifecycle.SetSystemWantedOff("unitframes", true) == true, "turning Unit Frames off was refused")
     GF.RefreshFonts()
     Check(GF.ShowAdditionalGroupPreview("party", 5) == true, "the extras' Edit Mode samples did not show before the stop")
     QueueRestrictedRead(world)
+    Check(env.MSUF_DB.general.bossCastbarBackend == savedBoss and env.MSUF_DB.general.enableBossCastbar == savedBossOn,
+        "stopping Unit Frames overwrote the saved boss castbar preference")
+    Check(env.MSUF_DB.general.arenaCastbarBackend == savedArena and env.MSUF_DB.general.enableArenaCastbar == savedArenaOn,
+        "stopping Unit Frames overwrote the saved arena castbar preference")
+    for _, kind in ipairs({ "boss", "arena" }) do
+        local bars = core.Castbars.Pools.live[kind]
+        for i = 1, bars and #bars or 0 do
+            Check(next(bars[i].events) == nil, "stopped " .. kind .. " castbar kept events registered")
+        end
+    end
     Check(Lifecycle.SetSystemWantedOff("groupframes", true) == true, "turning Group Frames off was refused")
     Check(Extras(core, Live()) == "", "group extras still run after the stop: " .. Extras(core, Live()))
     Check(GF.GetAdditionalEditPreviewFrame("party", "pets") == nil, "the extras' Edit Mode samples are still shown after the stop")
