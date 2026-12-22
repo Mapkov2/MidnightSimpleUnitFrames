@@ -1219,7 +1219,11 @@
     },
     {
       "test": "tools/tests/auras3_identity_alpha_world_smoke.lua",
-      "phase": "runtime"
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
     },
     {
       "test": "tools/tests/auras3_world_transition_rebind_smoke.lua",

@@ -39,8 +39,9 @@ local function NewWorld(mutate)
     Compile(identitySource, "Identity")("MidnightSimpleUnitFrames", ns)
     Compile(presenceSource, presencePath)("MidnightSimpleUnitFrames", ns)
     Compile(Read("MSUF_Auras3_Runtime_IdentityEvents.lua"), "IdentityEvents")("MidnightSimpleUnitFrames", ns)
-    local world = { pending = {}, assist = {}, spell = 0 }
-    local A3 = { Runtime = { Identity = {}, Presence = {} }, SpellIndicators = {} }
+    local world = { pending = {}, assist = {}, spell = 0, refreshes = {} }
+    local A3 = { Runtime = { Identity = {}, Presence = {}, IdentityRefresh = {} }, SpellIndicators = {} }
+    function A3.Runtime.IdentityRefresh.DirectIdentityRefreshUnit(unit) world.refreshes[#world.refreshes + 1] = unit end
     function A3.SpellIndicators.ApplyGroupAssistGate() return false end
     function A3.SpellIndicators.ApplyUnitIdentityGate() return false end
     function A3.SpellIndicators.ApplyGroupPresenceGate() return false end
@@ -333,8 +334,16 @@ local function CheckMemberHints(world)
     local state = A3._groupAuraPresenceState.raid2
     state.offline, state.phaseAbsent, state.mapMismatch, state.otherParty = true, true, true, true
     local writes, rootWrites = owner.writes, frame.Auras.writes
+    -- The containers of a token have to read its auras again when, and only when, another member may stand behind it.
+    local function Refreshes(expected, when)
+        local units = table.concat(world.refreshes, ",")
+        assert(units == expected, ("%s: auras read again for '%s', expected '%s'"):format(when, units, expected))
+        world.refreshes = {}
+    end
+    world.refreshes = {}
     Fire("PARTY_MEMBER_DISABLE")
     assert(state.offline and state.phaseAbsent and state.mapMismatch and state.otherParty, "same GUID lost presence reasons")
+    Refreshes("", "same member")
     guid = "Player-1-D"
     world.OnEvent(nil, "GROUP_ROSTER_UPDATE")
     reads = 0
@@ -344,6 +353,7 @@ local function CheckMemberHints(world)
     world.Flush()
     assert(owner.alpha == 0 and frame.Auras.alpha == 0, "roster flush revealed the disabled replacement")
     assert(owner.writes == writes and frame.Auras.writes == rootWrites, "identity change briefly revealed a disabled replacement")
+    Refreshes("raid2", "another member behind raid2")
 
     local stop = Secrets.Watch(presencePath, { strict = true })
     guid = Secrets.New("string")
@@ -352,6 +362,7 @@ local function CheckMemberHints(world)
     local violations = stop()
     assert(#violations == 0, table.concat(violations, "\n"))
     assert(state.guid == "Player-1-D" and state.disabled and owner.alpha == 0, "restricted GUID replaced the known member")
+    Refreshes("raid2", "unreadable GUID behind raid2")
 
     -- A connection hint may precede the first readable GUID for this slot.
     A3._groupAuraPresenceState.raid2 = nil
