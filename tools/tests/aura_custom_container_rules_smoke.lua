@@ -181,4 +181,22 @@ Equal(Preview(), "1459 22812", "preview with an Always show spell")
 item.reminderKeepSpells, item.placed.reminderOnlyCastable = nil, false
 Equal(Preview(), "1459 22812", "preview without the self-cast switch")
 
+-- Fixed slots use the saved priority followed by numeric IDs, even when the editor lists names alphabetically.
+item = Container("player", { 1459, 17, 22812 }, nil, { reminderEnabled = true, max = 2 })
+item.prioritySpellIDs = nil
+Equal(Preview(), "17 1459 22812", "undragged reminder preview")
+Equal(select(2, Slots()), "reminder_1_17 reminder_1_1459", "first two undragged slots")
+Equal(item.prioritySpellIDs, nil, "preview wrote a priority")
+local dragged = { 22812 }
+item.prioritySpellIDs = dragged
+Equal(Preview(), "22812 17 1459", "partial priority leaves a numeric tail")
+Equal(select(2, Slots()), "reminder_1_22812 reminder_1_17", "first two partially ordered slots")
+assert(item.prioritySpellIDs == dragged and #dragged == 1, "preview rewrote the dragged order")
+item.prioritySpellIDs = { 1459, 22812, 17 }
+Equal(Preview(), "1459 22812 17", "fully dragged reminder preview")
+item.prioritySpellIDs = nil
+Equal(Model.CustomContainerSpellEntries("player", 1)[1].spellID, 1459, "editable whitelist still sorts by name")
+item.placed.reminderEnabled = false
+Equal(Preview(), "1459 17 22812", "ordinary preview still sorts by name")
+
 print("aura_custom_container_rules_smoke " .. flavor .. ": passed")

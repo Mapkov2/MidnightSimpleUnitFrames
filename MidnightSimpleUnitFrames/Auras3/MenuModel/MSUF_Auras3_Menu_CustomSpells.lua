@@ -356,15 +356,16 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
         return itemID, name, icon
     end
 
-    function Model.CustomContainerSpellEntries(unit, index)
+    function Model.CustomContainerSpellEntries(unit, index, reminderPreview)
         local item = Model.CustomContainer(unit, index, false)
         local customSpellIDs = type(item and item.customSpellIDs) == "table" and item.customSpellIDs or nil
         local out, bySpellID = {}, {}
         local reminderItems = CustomContainerReminderItems(item, false)
         local keepSpells = CustomContainerKeepSpells(item, false)
-        for spellID in pairs(CustomContainerSpellSet(item)) do
+        local set = CustomContainerSpellSet(item)
+        for spellID in pairs(set) do
             local id, name, icon = SpellInfo(spellID)
-            id = id or spellID
+            id = reminderPreview and spellID or id or spellID
             -- A bound item owns the row's face: the reminder placeholder and the
             -- click both use the item, so the list has to show the same thing.
             local itemID = reminderItems and tonumber(reminderItems[id]) or nil
@@ -387,8 +388,14 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
             out[#out + 1] = entry
             bySpellID[id] = entry
         end
-        table_sort(out, function(a, b) return tostring(a.text) < tostring(b.text) end)
-        local priority = ReconcileCustomContainerSpellPriority(item, false)
+        local priority
+        if reminderPreview then
+            -- A fixed slot follows the configured ID, even when its localized name or item label sorts differently.
+            priority = A3.Runtime.CustomConfig.CustomPrioritySpellIDs(item.prioritySpellIDs, set) or {}
+        else
+            table_sort(out, function(a, b) return tostring(a.text) < tostring(b.text) end)
+            priority = ReconcileCustomContainerSpellPriority(item, false)
+        end
         if #priority > 0 then
             local prioritized, used = {}, {}
             for i = 1, #priority do
@@ -444,11 +451,11 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
         unit = NormalizeScope(unit)
         if unit == "shared" then unit = "player" end
         index = math_floor(ClampNumber(index, 1, 1, CUSTOM_CONTAINER_MAX))
-        local entries = Model.CustomContainerSpellEntries(unit, index)
         local item = Model.CustomContainer(unit, index, false)
         local placed = type(item and item.placed) == "table" and item.placed or nil
-        if placed and placed.reminderEnabled == true and placed.reminderOnlyCastable == true
-            and index < PLAYER_DEFENSIVE_CONTAINER_INDEX and not MSUF.Client.IsClassic then
+        local reminder = placed and placed.reminderEnabled == true and index < PLAYER_DEFENSIVE_CONTAINER_INDEX and not MSUF.Client.IsClassic
+        local entries = Model.CustomContainerSpellEntries(unit, index, reminder)
+        if reminder and placed.reminderOnlyCastable == true then
             -- The runtime gives these rows no slot, so the next one takes their place here too.
             for i = #entries, 1, -1 do
                 if not entries[i].keep and entries[i].clickAction ~= "spell" then table.remove(entries, i) end
