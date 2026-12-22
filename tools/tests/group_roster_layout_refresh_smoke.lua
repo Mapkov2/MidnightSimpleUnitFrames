@@ -252,6 +252,60 @@ do
     hidden.on = nil
 end
 
+-- An arena team is a raid for the roster and the party for the frames. The team mate pinned outside keeps the Priority
+-- frame and the Party look, and the key still finds him, also when "Use Party layout for raids up to 5 players" gives
+-- the party buttons raid units.
+if flavor == "Mainline" or flavor == "TBC" or flavor == "Mists" then
+    local arena, width = false, party.width
+    h.env.IsActiveBattlefieldArena = function() return arena end
+    party.showPartyInRaid, party.width = false, 70
+    occupant.player, occupant.party1, occupant.party2 = "Name-raid1", "Name-raid2", "Name-raid3"
+    local function Check(label)
+        local shown = {}
+        for _, child in ipairs(h:Children(GF.headers.priority)) do
+            if GF.headers.priority:IsShown() and child:IsShown() then shown[#shown + 1] = child end
+        end
+        assert(#shown == 1, ("%s: %d Priority frames for one pinned member"):format(label, #shown))
+        local unit = shown[1]:GetAttribute("unit")
+        assert(unit == "party1" or unit == "raid2", label .. ": the Priority frame shows " .. tostring(unit))
+        assert(shown[1]:GetWidth() == 70, label .. ": the Priority frame does not have the Party width")
+        local state = GF.GetPriorityState()
+        assert(state.baseKind == "party" and state.partyFramesEnabled ~= state.raidFramesEnabled and state.activeCount == 1,
+            label .. ": the menu does not see the Priority frame of the party")
+        local button = h:Children(GF.headers.party)[2]
+        hovered[1] = button
+        for _, code in ipairs({ "REMOVED", "ADDED" }) do
+            local _, answer = h.env.MSUF_Keybind_TogglePriorityFrame()
+            assert(answer == code, ("%s: the key answered %s over %s, expected %s"):format(label, tostring(answer),
+                button:GetAttribute("unit"), code))
+        end
+        hovered[1] = nil
+        h:RunDeferred()
+    end
+    local function Move(label)
+        h:Event("PLAYER_ENTERING_WORLD")
+        Settle()
+        Check(label)
+    end
+    h:SetRoster({ "player", "party1", "party2" })
+    GF.RefreshAll()
+    Settle()
+    assert(GF.TogglePriorityUnit("party1"))
+    h:RunDeferred()
+    Check("party outside")
+    for _, smallRaid in ipairs({ false, true }) do
+        party.smallRaidAsParty, arena = smallRaid, true
+        h:SetRaid(3, { 2, 3 })
+        Move(smallRaid and "arena, small raids on the Party layout" or "arena")
+        arena = false
+        h:SetRoster({ "player", "party1", "party2" })
+        Move("party after the arena")
+    end
+    party.smallRaidAsParty, party.width = false, width
+    occupant.player, occupant.party1, occupant.party2 = nil, nil, nil
+    GF.ClearPriorityPins()
+end
+
 -- A tank is only automatic while the slots reach that far: the key must not promise a frame that is not there.
 do
     party.showPartyInRaid = false
