@@ -492,6 +492,42 @@ do
 end
 M.activeKey = oldPage
 
+-- A profile switch closes the open window and drops a number typed but not confirmed in it: the next profile keeps its own layer.
+-- The client reports the focus a box loses, by an edit or by hiding; the fixture does not.
+do
+    local api, active, hide = mw.core.PublicGlobals, env.MSUF_ActiveProfile, popup.Hide
+    local player = env.MSUF_DB.player
+    local saved = player.hpTextLayer
+    player.hpTextLayer = 6
+    Check(api.MSUF_CopyProfile(active, "Second") ~= false, "no second profile")
+    local second = env.MSUF_GlobalDB.profiles.Second
+    second.player.hpTextLayer = 4
+    local shortcut = M.CreateLayerShortcut(parent, "unit.player.hpTextLayer")
+    Click(shortcut)
+    local box, focused = FirstDataRow(popup)._valueEdit, true
+    Check(box:GetText() == "6", "the window shows " .. box:GetText() .. " for the first profile's 6")
+    local function LoseFocus() if focused then focused = false box:GetScript("OnEditFocusLost")(box) end end
+    LoseFocus()
+    popup.Hide = function(self) hide(self) LoseFocus() end
+    focused = true
+    box:GetScript("OnEditFocusGained")(box)
+    box:SetText("9")
+    api.MSUF_SwitchProfile("Second")
+    Settle()
+    LoseFocus()
+    Settle()
+    Check(env.MSUF_DB == second, "the profile did not switch")
+    Check(second.player.hpTextLayer == 4, "a layer typed in the first profile was saved in the second: " .. second.player.hpTextLayer)
+    Check(not popup:IsShown(), "the window stays open with the first profile's layers")
+    Click(shortcut)
+    Check(FirstDataRow(popup)._valueEdit:GetText() == "4", "the window opened again does not show the second profile's 4")
+    popup:Hide()
+    popup.Hide = hide
+    api.MSUF_SwitchProfile(active)
+    player.hpTextLayer = saved
+    Settle()
+end
+
 ------------------------------------------------------------------ Edit Mode and sources
 -- The unit popup's detached power bar layer button: the same symbol, its own row selected.
 local EM = assert(env.MSUF_EM2, "Edit Mode is not loaded")

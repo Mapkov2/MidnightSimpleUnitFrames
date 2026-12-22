@@ -113,10 +113,12 @@ local function IndicatorValue(edit, conf, key, factory)
     return M.ControlSchema.ProjectedValue(conf, key, not edit.reset, value, not edit.first)
 end
 -- What a frame shows in a slot that is not saved, read as its page reads it: a text slot takes its frame's text size, a unit frame's
--- indicator the older or shared key, then its own default. A write compares the saved value.
+-- name size the shared one, its indicators the older or shared key, then their own default. A write compares the saved value.
 local function Shown(edit, field, scope, key, current, spec)
     if not edit.inspect then return current end
     if field.slot then return M.FrameDefaultsOwn.SlotSize(scope, field.slot, key) end
+    if key == "nameFontSize" and not scope:find("^gf_") then return M.EditorSpecs.UnitTextSize(scope, key) end
+    if spec and key == spec.show then return M.UnitPage.StatusEnabled(scope, spec) end
     local name = spec and field.status
     if not name then return current end
     if name == "Size" then return M.UnitPage.ReadStatusSize(scope, spec) end
@@ -235,6 +237,7 @@ local function GroupAuras(edit, group, id)
     if changed then M.GroupPage.QueueGF(group, "auras") end
 end
 
+local laneDefaults
 local function Auras(edit, field)
     local model, id = M.AurasParts.Model, field.id
     local suffix, key = id:sub(1,1):upper() .. id:sub(2), auraKeys[id]
@@ -243,10 +246,12 @@ local function Auras(edit, field)
     local lane = edit.only and edit.only:match("^auras3%.perUnit%.%a+1%.(.+)$")
     local original
     if lane then original = M.UnitEditorReset.Read(edit.db, edit.only) end
+    -- An unsaved lane slot shows the lane's own default on its page and on the frame, not the factory profile's value.
+    laneDefaults = laneDefaults or MSUF.MSUF_Auras3.LaneKeySchema.SeedDefaults()
     local function Accept(unit, record, area, prop)
         local current = record[area] and record[area][prop]
         local sibling = lane and current == original and lane == area .. "." .. prop
-        return Change(edit, "auras3.perUnit." .. unit .. "." .. area .. "." .. prop, current, FACTORY, nil, sibling)
+        return Change(edit, "auras3.perUnit." .. unit .. "." .. area .. "." .. prop, current, laneDefaults[prop], nil, sibling)
     end
     if edit.only and edit.only:match("^gf_") then
         return GroupAuras(edit, edit.only:match("^gf_([^.]+)"), id)
@@ -409,6 +414,14 @@ local groupIcons = {
     roleIcon = { 1, "role", "TANK" }, readyCheckIcon = { 2, "readyCheck", "ready" },
     assistIcon = { 2, "assist" }, summonIcon = { 1, "summon", 1 }, phaseIcon = { 2, "phase" },
 }
+-- An unsaved slot of field shows the value of source (Shown): a write of source changes what field shows, too
+-- (FrameDefaultsOwn.Wrote), and its row in the same section is read again.
+local function Inherits(field, source)
+    if not source then return end
+    source.heirs = source.heirs or {}
+    source.heirs[#source.heirs + 1] = field
+    source.dependents = source.dependents or source.part == field.part
+end
 local function Icons(icons, text)
     local byId = {}
     for _, spec in ipairs(M.GroupSpecs.GF_STATUS_ICON_SPECS) do byId[spec.value] = spec end
@@ -432,6 +445,10 @@ local function Icons(icons, text)
             local field = Add(part, key, caption, initialValue, label, rank, minimum, maximum, other)
             field.indicator, field.groupOnly, field.unitOnly = id, not unit, not group
             field.status = title
+            if unit and title then
+                Inherits(field, title == "Size" and (isText or unit.inlineName) and fields.nameFontSize)
+                Inherits(field, fields[unit["legacy" .. title]])
+            end
             return field
         end
         Property(show, group and group.enabled, nil, initial, nil, nil, basic and #part.settings + 1 or nil)

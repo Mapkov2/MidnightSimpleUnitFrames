@@ -1724,6 +1724,15 @@ function Overview.Hide()
     if popup then popup:Hide() end
 end
 
+--- Another profile is active: the window closes. Hiding a focused box saves its number, so one typed for the profile before is
+--- dropped first.
+function Overview.CloseForProfileChange()
+    local popup = Overview.popup
+    if not (popup and popup:IsShown()) then return end
+    for _, row in ipairs(popup._rows or {}) do row._valueEdit._msuf2LayerEscaped = true end
+    popup:Hide()
+end
+
 --- Opens the overview at anchor; focus (optional, see ResolveFocus) selects
 --- the anchor's element. The same anchor again closes it.
 function Overview.Show(anchor, focus)

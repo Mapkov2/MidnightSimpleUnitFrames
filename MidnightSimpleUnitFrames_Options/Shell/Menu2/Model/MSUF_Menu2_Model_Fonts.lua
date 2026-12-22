@@ -551,7 +551,9 @@ local function NameFormatEditor(getEnabled, getSide, getChars, getNoEllipsis)
             local chars, side, dots = editor.GetMax(), editor.GetSide(), editor.GetNoEllipsis()
             for _, name in ipairs(ScopeDBKeys(scope)) do
                 local entry = DB()[name]
-                local own = mode ~= shared
+                GP.SetFontKeyOwner(entry, "nameFormat", nil)
+                -- Without a format beside it, a switch, length, side or dots of the group's own overrules All frames.
+                local own = mode ~= shared or GFNameUsesLocalScope()
                 -- The runtime reads the local length, side and ellipsis together with a local format.
                 local function Detail(key, value)
                     if not MSUF.UF.FontKeyOwned(entry, key) then M.ControlSchema.Companion(entry, key, own and limit, value) end

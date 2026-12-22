@@ -1118,6 +1118,7 @@ local function InstallWindowLifecycle(state)
         EnsureEditModeUIHook()
         if self.RefreshStatus then self:RefreshStatus() end
         if M.scrollFrame and M.scrollFrame._msuf2RefreshScrollBar then M.scrollFrame:_msuf2RefreshScrollBar() end
+        M.LooksPage.FollowProfile()
         local activeEntry = M.activeKey and M.cache and M.cache[M.activeKey]
         M.SetActivePageHeader(activeEntry)
         if activeEntry then QueueVisiblePageLayoutSettle(M.activeKey, activeEntry) end

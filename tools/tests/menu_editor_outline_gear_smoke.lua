@@ -248,6 +248,7 @@ local function ApplyOnce(row, gear, focus)
     assert(command.get() == wanted, "Apply did not write the row's value")
     assert(M.GetHistoryState().undoCount == 1, "Apply took " .. M.GetHistoryState().undoCount .. " undo steps")
     assert(M.Undo() and command.get() == old and M.GetHistoryState().undoCount == 0, "one Undo did not restore the row")
+    assert(not panel:IsShown(), "after Undo the popup still shows the undone " .. panel.slider:GetValue())
     M.CloseOutlineOverview()
     return panel
 end
@@ -346,6 +347,26 @@ assert(not plain._msuf2OutlineGear)
 link = Rows.NeedsLine(Holder(plain), nil, "needs a switch", nil, ui, plain)
 assert(select(2, link:GetPoint(1)) ~= gear, "a row without a gear ends its reason line at another row's gear")
 link:Hide()
+
+-- A profile switch under the open popup: a width picked for the profile before, not yet applied, never reaches the next one.
+do
+    local api, slash = core.PublicGlobals, assert(env.SlashCmdList.MIDNIGHTSUF)
+    assert(api.MSUF_CopyProfile(env.MSUF_ActiveProfile, "Second") ~= false, "no second profile")
+    local second = env.MSUF_GlobalDB.profiles.Second
+    ui, thickness, gear = Apply(ui, "player", "Borders and highlights", "player.barOutlineThickness")
+    local saved = second.player.barOutlineThickness
+    Click(gear)
+    panel = Popup(gear)
+    panel.slider:SetValue(7)
+    World.FireScript(panel.slider, "OnValueChanged", 7)
+    assert(panel:IsShown() and panel.apply:IsEnabled(), "the picked width is not offered")
+    slash("load Second")
+    mw:RunTimers()
+    assert(env.MSUF_ActiveProfile == "Second" and M.frame:IsShown(), "the profile did not switch under the open menu")
+    if panel:IsShown() then Click(panel.apply) end
+    assert(second.player.barOutlineThickness == saved, "the popup wrote the 7 picked in the first profile into the second")
+    assert(not panel:IsShown(), "the popup of the first profile stays open")
+end
 
 -- A color shortcut (painter row) has no command: the popup lists it and opens its painter.
 local button = M.Theme.Button(env.UIParent, "Border Color", 80, 26)

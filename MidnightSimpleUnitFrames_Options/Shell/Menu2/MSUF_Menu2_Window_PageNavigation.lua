@@ -328,9 +328,18 @@ local function ReturnLabel(loc)
     local page = M.pages[loc.page]
     return caption or page and page.title and M.Tr(page.title)
 end
+-- The visit a step opens, and its place in the stack. Passed over: the view on screen, and a visit that cannot open any
+-- more because its page is gone, or its system is off and shows its All tab instead.
+local function NextVisit(stack)
+    for i = #stack, 1, -1 do
+        local loc = stack[i]
+        if M.pages[loc.page] and not M.LooksPage.OffPage(loc.page)
+            and (loc.page ~= M.activeKey or not SameLocation(loc, Location())) then return loc, i end
+    end
+end
 function M.GetPageHistoryState()
     local back, forward = EnsurePageHistoryStacks()
-    local previous, following = searchOrigin or back[#back], forward[#forward]
+    local previous, following = searchOrigin or NextVisit(back), (NextVisit(forward))
     return {
         canBack = previous ~= nil,
         canForward = following ~= nil,
@@ -347,15 +356,11 @@ local function StepPageHistory(source, other, blocked, missing, opened, failed)
     EnsurePageHistoryStacks()
     local stack = M[source]
     local cancelSearch = searchOrigin and source == "pageBackStack"
-    local current, skipped = Location(), false
-    -- Skip visits that cannot open any more: their page is gone, or their system is off and shows its All tab instead. The
-    -- visit below them can be the view on screen.
-    while not cancelSearch and #stack > 0 do
-        local loc = stack[#stack]
-        if M.pages[loc.page] and not M.LooksPage.OffPage(loc.page) and not (skipped and SameLocation(loc, current)) then break end
-        stack[#stack], skipped = nil, true
+    local current, target, place = Location(), searchOrigin, nil
+    if not cancelSearch then
+        target, place = NextVisit(stack)
+        for i = #stack, (place or 0) + 1, -1 do stack[i] = nil end
     end
-    local target = cancelSearch and searchOrigin or stack[#stack]
     if not target then
         M.RefreshPageHistoryNav()
         return false, missing
@@ -403,15 +408,19 @@ function M.GoForwardPage()
         "Opened next page.", "Dashboard forward navigation is not available right now.")
 end
 --- Chrome hook: keeps the status-strip Back/Forward buttons in sync with the
---- page history stacks. Cold path -- runs only on page navigation, and stays a
---- no-op until BuildWindowChrome has created the buttons.
+--- page history stacks. Cold path -- runs only on page navigation, when the
+--- window shows and when a system was switched off, and stays a no-op until
+--- BuildWindowChrome has created the buttons.
 function M.RefreshPageHistoryNav()
+    -- A search opened from a page whose system went off returns to the All tab that shows instead.
+    local offPage = searchOrigin and M.LooksPage.OffPage(searchOrigin.page)
+    if offPage then searchOrigin = { page = offPage } end
     local back, forward = M.pageHistoryBackButton, M.pageHistoryForwardButton
     if not (back and forward) then return end
     local backStack, forwardStack = EnsurePageHistoryStacks()
-    local link = back.returnLink
+    local link, visit = back.returnLink, NextVisit(backStack)
     if link then
-        local previous = not searchOrigin and backStack[#backStack]
+        local previous = not searchOrigin and visit
         local label = previous and ReturnLabel(previous)
         local changed = previous and previous.page ~= M.activeKey
         if previous and not changed then
@@ -427,8 +436,8 @@ function M.RefreshPageHistoryNav()
         link.caption = changed and label or nil
         link:Fit()
     end
-    if back.SetEnabled then back:SetEnabled(searchOrigin ~= nil or #backStack > 0) end
-    if forward.SetEnabled then forward:SetEnabled(#forwardStack > 0) end
+    if back.SetEnabled then back:SetEnabled(searchOrigin ~= nil or visit ~= nil) end
+    if forward.SetEnabled then forward:SetEnabled(NextVisit(forwardStack) ~= nil) end
 end
 local function RestorePageScroll(key, offset, serial)
     if M.activeKey ~= key or serial ~= pageScrollRestoreSerial then return end
