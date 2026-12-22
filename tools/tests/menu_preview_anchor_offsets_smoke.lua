@@ -6,6 +6,9 @@ local mw = World.Open(root, client, {
     beforeCore = function(world)
         World.InstallNativeUnitInputs(world)
         local env = world.env
+        env.UnitIsPlayerControlledOrGroupMember = function(u) return u == "player" or u:match("^party%d+$") ~= nil end
+        env.AnchorUtil = { FlowDirection = { Left = -1, Right = 1, Down = -1, Up = 1 }, FlowLayoutAxis = { Horizontal = 0, Vertical = 1 } }
+        env.C_AddOns.IsAddOnLoaded = function() return true end
         env.GetCurrentKeyBoardFocus = function() return nil end
         env.IsControlKeyDown = function() return false end
         env.IsMouseButtonDown = function() return true end
@@ -276,6 +279,24 @@ do
     M.gfPreviewRoles.party = "TANK"
     Refresh(box)
     assert(role:IsShown() and icon:IsShown(), "allowed role lost its handle")
+end
+if client == "Mainline" then
+    conf.auras.enabled, conf.auras.renderer = true, "CUSTOM"
+    buff.enabled, buff.max, buff.showAuraBars = true, 3, true
+    debuff.enabled, debuff.max, debuff.showAuraBars = true, 3, true
+    buff.auraBarStyle = { growth = "LEFT", combineDebuffs = false, iconPlacement = "OUTSIDE_LEFT" }
+    Pick(ui, "Debuffs")
+    Refresh(box)
+    local x = debuff.x
+    assert(dh:IsShown() and barAPI.SelectHandle(box, dh), "split bar fixture")
+    buff.auraBarStyle.combineDebuffs = true
+    Refresh(box)
+    local cell = box._mock._cell
+    assert(cell._msufGFCombinedAuraBars and not cell._msufGFFrameAuraPreviewHosts.debuff:IsShown(), "combined bar fixture")
+    assert(not dh:IsShown() and box._selectedHandle ~= dh and box._handles.buff:IsShown(), "combined bar retained debuff handle")
+    buff.auraBarStyle.combineDebuffs = false
+    Refresh(box)
+    assert(dh:IsShown() and debuff.x == x, "split did not restore debuff placement")
 end
 local unitUI, unit = Open("uf_player", "uf_editor")
 do

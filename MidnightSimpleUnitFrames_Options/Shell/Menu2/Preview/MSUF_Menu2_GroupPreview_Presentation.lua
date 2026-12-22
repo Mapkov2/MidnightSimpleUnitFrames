@@ -111,12 +111,13 @@ local ENGINE_TEXT_FIELDS = { "nameText", "hpTextLeft", "hpTextCenter", "hpTextRi
     "powerTextLeft", "powerTextCenter", "powerTextRight" }
 -- Shown state and layer alpha of the handles that follow a settings layer.
 local function FinalizeVisibility(scene)
-    local RenderState = scene.S
+    local RenderState, frame = scene.S, scene.mock._cell
     for i = 1, #AURA_LANES do
         local lane = AURA_LANES[i]
         local handle, key = RenderState[lane[2]], lane[1]
         if handle then
-            handle:SetShown(scene.layerAvailable[key] and SceneLayerOn(scene, key))
+            local combined = key == "debuff" and frame and frame._msufGFCombinedAuraBars
+            handle:SetShown(not combined and scene.layerAvailable[key] and SceneLayerOn(scene, key))
             handle:SetAlpha(SceneLayerAlpha(scene, key) * (scene.engineAlpha or 1))
         end
     end
@@ -143,7 +144,7 @@ local function FinalizeVisibility(scene)
         handle:SetAlpha(SceneLayerAlpha(scene, "si"))
     end
     for i = 1, #TEXT_HANDLE_KEYS do scene.textHandles[TEXT_HANDLE_KEYS[i]]:SetAlpha(SceneLayerAlpha(scene, "text")) end
-    local frame, helpers = scene.mock._cell, M.PreviewHelpers
+    local helpers = M.PreviewHelpers
     if frame then
         local textAlpha = SceneLayerAlpha(scene, "text")
         for i = 1, #ENGINE_TEXT_FIELDS do
