@@ -120,12 +120,12 @@ local function EnsureCorner(frame, key, layer)
   frame.MSUFGFCornerIndicators = frame.MSUFGFCornerIndicators or {}
   local tex = frame.MSUFGFCornerIndicators[key]
   local sub = DrawSubLayer(layer, 7)
-  if not tex or tex:GetParent() ~= holder then
-    if tex then tex:Hide() end
+  if not tex then
     tex = PixelLayoutRegion(holder:CreateTexture(nil, "OVERLAY", nil, sub))
     frame.MSUFGFCornerIndicators[key] = tex
-  elseif tex._msufGFLayer ~= sub and tex.SetDrawLayer then
-    tex:SetDrawLayer("OVERLAY", sub)
+  else
+    if tex:GetParent() ~= holder then tex:SetParent(holder) end
+    if tex._msufGFLayer ~= sub then tex:SetDrawLayer("OVERLAY", sub) end
   end
   tex._msufGFLayer = sub
   return tex, holder

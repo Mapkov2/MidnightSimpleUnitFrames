@@ -135,6 +135,17 @@ for _, scope in ipairs({ "party", "raid" }) do
     -- Resetting prepared textures must invalidate the visibility cache.
     h.UF.elements.GroupCornerIndicators.Apply(frame)
     assert(corner:IsShown() == true, "reapply must restore an active corner")
+
+    -- A layer change moves the drawn corner; regions are never freed in game.
+    for _, layer in ipairs({ 5, 8, 7 }) do
+        conf.ciLayer = layer
+        h.GF.RefreshVisuals(scope, h.GF.DIRTY_VISUAL)
+        assert(frame.MSUFGFCornerIndicators.TL == corner, "a layer change made another corner texture")
+        local holder = corner:GetParent()
+        assert(holder:GetFrameLevel() == h.UF.Layers.FrameElementLevel(frame, layer, 7, 8), "corner layer not applied")
+        assert(select(2, corner:GetPoint(1)) == holder and corner:IsShown(), "the moved corner lost its place")
+    end
+    assert(select(2, corner:GetDrawLayer()) == 7, "corner sublayer not applied")
     memberCombat, threat = false, nil
     combatReads = 0
     threatRoute(frame, "UNIT_THREAT_SITUATION_UPDATE", unit)
