@@ -298,8 +298,7 @@ function Variants.Context(db)
     local _, _, _, input = Variants.ConditionKinds(db)
     return { location=location, spec=spec, dark=dark, inputMode=input and InputMode() or nil }
 end
--- Which entries match right now, as a bit set (at most 16 entries). The
--- overlay is fully decided by it, so an unchanged set needs no apply.
+-- OrderedMatches applies the equipped entry last. Store its index above the 16 membership bits.
 function Variants.MatchSignature(db)
     local entries = Entries(db)
     if not entries then return 0 end
@@ -310,7 +309,8 @@ function Variants.MatchSignature(db)
         local entry = entries[i]
         local condition = inputMode == nil and type(entry) == "table" and entry.conditions
         if type(condition) == "table" and condition.inputMode then inputMode = InputMode() or false end
-        if entry == equipped or MatchValues(entry, location, spec, dark, inputMode) then signature = signature + bit end
+        if entry == equipped then signature = signature + bit + i * 65536
+        elseif MatchValues(entry, location, spec, dark, inputMode) then signature = signature + bit end
         bit = bit * 2
     end
     return signature

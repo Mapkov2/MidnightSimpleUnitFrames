@@ -497,4 +497,32 @@ assert(rows["workbench.text.-92"].widget:GetText() == M.Format("Effective value:
     and rows["workbench.text.-122"].widget:GetText() == M.Format("Factory value: %s", M.Tr("On")),
     "inspector shows a raw value dump instead of a player-readable summary")
 W.Changes, W.Revert = changesOwner, revertOwner
+-- Entering combat closes the menu, so exercise the real combat edges last.
+do
+    local base = db.player.width
+    variants.Restore()
+    db.profileVariants = assert(variants.Validate({ version = 1, entries = {
+        { name = "First", hotkey = 1, patch = { { path = { "player", "width" }, value = base + 20 } } },
+        { name = "Last", patch = { { path = { "player", "width" }, value = base + 10 } } },
+    } }))
+    assert(variants.ApplyEquipmentVariant("First") and db.player.width == base + 20)
+    local runtime, calls = mw.core.ProfileRuntime, 0
+    local apply = runtime.Apply
+    runtime.Apply = function(...)
+        calls = calls + 1
+        return apply(...)
+    end
+    mw.world:EnterCombat()
+    mw.env.MSUF_ToggleProfileVariant(1)
+    assert(variants.GetManual() == "First" and calls == 0 and db.player.width == base + 20)
+    mw.world:LeaveCombat()
+    assert(db.player.width == base + 10 and calls == 1, "regen ignored a change of priority between the same matching variants")
+    variants.RequestApply("GROUP_ROSTER_UPDATE")
+    assert(calls == 1, "unchanged priority reapplied the profile")
+    runtime.Apply = apply
+    variants.SetManual(nil)
+    variants.Restore()
+    db.profileVariants = original
+    variants.ResolveCurrent()
+end
 print("profile_workbench_smoke: " .. flavor .. " passed")
