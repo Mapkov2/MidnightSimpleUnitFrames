@@ -681,8 +681,8 @@ local function UpdateCue()
     end
 end
 local function SyncCueEvents()
-    local main = frames.main
-    local want = (active and main and main.config.enabled and main.config.nextSwingCue and #cueNames > 0) and true or false
+    local c = frames.main and frames.main.config
+    local want = (active and c and c.enabled and c.nextSwingCue and c.display == "bar" and #cueNames > 0) and true or false
     if want == cueEventsBound then return end
     cueEventsBound = want
     if want then

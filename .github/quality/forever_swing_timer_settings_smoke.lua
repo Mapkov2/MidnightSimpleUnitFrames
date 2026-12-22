@@ -709,6 +709,12 @@ do
     assert(driver.events.CURRENT_SPELL_CAST_CHANGED, "the cue listens for queued attacks")
     local common = swing.Get("main", "nextSwingColor")
     queued = "Cleave"
+    assert(swing.Set("main", "display", "text"))
+    assert(not driver.events.CURRENT_SPELL_CAST_CHANGED and not driver.events.ACTIONBAR_UPDATE_STATE,
+        "number-only shows no cue, so it must not listen for queued attacks")
+    assert(swing.Set("main", "display", "bar"))
+    assert(driver.events.CURRENT_SPELL_CAST_CHANGED and driver.events.ACTIONBAR_UPDATE_STATE and main.Cue:IsShown(),
+        "back on the bar, the queued attack must show at once and be followed again")
     event("CURRENT_SPELL_CAST_CHANGED")
     assert(main.Cue:IsShown() and main.border[1] == common[1] and main.border[3] == common[3]
         and main.Title.text == "Cleave" and main.Title.color[1] == common[1], "default cue keeps the common color")
