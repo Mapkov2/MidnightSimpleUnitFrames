@@ -1791,11 +1791,11 @@ local function ClassPowerOnEvent(_, event, arg1, arg2, arg3, arg4, arg5)
         return
     end
 
+    --- Both are bound for the player only. The unit stays unread: the payload of
+    --- UNIT_MAX_HEALTH_MODIFIERS_CHANGED is secret, comparing it raises an error.
     if event == "UNIT_MAXHEALTH" or event == "UNIT_MAX_HEALTH_MODIFIERS_CHANGED" then
-        if arg1 == "player" then
-            if CP.visible and CP.renderMode == CPK.MODE.STAGGER then
-                CP_RunActiveUpdate(CP.powerType, CP.currentMax)
-            end
+        if CP.visible and CP.renderMode == CPK.MODE.STAGGER then
+            CP_RunActiveUpdate(CP.powerType, CP.currentMax)
         end
         return
     end

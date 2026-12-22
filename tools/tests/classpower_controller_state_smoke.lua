@@ -206,7 +206,13 @@ do
     }
     local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
     local energy, staggerReads, maxReads = 50, 0, 0
-    local t = Start("MONK", 1, 3, { resourceMarks = marks }, { beforeLoad = function()
+    local boundUnits = {}
+    local t = Start("MONK", 1, 3, { resourceMarks = marks }, { beforeLoad = function(env)
+        local register = env.Methods.RegisterUnitEvent
+        env.Methods.RegisterUnitEvent = function(frame, event, ...)
+            boundUnits[event] = table.concat({ ... }, "+")
+            return register(frame, event, ...)
+        end
         local stagger, health = UnitStagger, UnitHealthMax
         UnitStagger = function(...) staggerReads = staggerReads + 1 return stagger(...) end
         UnitHealthMax = function(...) maxReads = maxReads + 1 return health(...) end
@@ -286,6 +292,20 @@ do
     assert(not mark:IsShown(), "a restricted maximum left an obsolete absolute mark")
     Health(1000)
     assert(mark:IsShown() and Near(MarkAt(), .3), "a readable maximum did not restore the mark")
+    -- An effect changes the maximum health. The client documents SecretPayloads for this event: its unit and its percentage are
+    -- secret, so the bar relies on the binding for the player. The maximum itself is readable or secret.
+    local MODIFIERS = "UNIT_MAX_HEALTH_MODIFIERS_CHANGED"
+    assert(t.eventFrame.events[MODIFIERS] and boundUnits[MODIFIERS] == "player" and boundUnits.UNIT_MAXHEALTH == "player",
+        "the Stagger bar does not listen to the player's maximum health alone")
+    for _, maximum in ipairs({ 1500, Secrets.New("number") }) do
+        t.S.healthMax = maximum
+        stop = Secrets.Watch({ dir .. "MSUF_CP_Controller.lua", dir .. "MSUF_CP_ResourceMarks.lua", dir .. "MSUF_CP_Modes.lua" }, { strict = true })
+        t.onEvent(t.eventFrame, MODIFIERS, Secrets.New("string"), Secrets.New("number"))
+        violations = stop()
+        assert(#violations == 0, "an effect on the maximum health raises a Lua error on the Stagger bar: " .. table.concat(violations, "\n"))
+        assert(rawequal(select(2, bar:GetMinMaxValues()), maximum), "the Stagger bar keeps the old maximum after an effect changed the maximum health")
+    end
+    Health(1000)
     t.S.inCombat = false
     Health(1200)
     assert(Near(MarkAt(), .25), "a mark at 300 did not move with the player's maximum health")
