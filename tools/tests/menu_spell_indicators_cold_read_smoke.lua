@@ -82,6 +82,22 @@ for aura in pairs(cfg.specs[spec]) do assert(aura == spell, "one edit stored the
 assert(M.Undo())
 settle()
 assert(not M.EnsureDB().gf_party.spellIndicators.specs[spec], "undoing a first edit recreated the spell")
+-- A spell without its own layer shows the group's default layer, the one its icon is drawn on; 0 is a layer of its own.
+cfg = M.EnsureDB().gf_party.spellIndicators
+cfg.layer = 17
+M.SyncExternalHistoryState()
+clean = snapshot()
+Read(ui)
+slider = Row("selected.layer")
+assert(slider:GetValue() == 17, "the spell shows layer " .. tostring(slider:GetValue()) .. " instead of the group's 17")
+assert(clean == snapshot(), "reading the inherited layer changed the profile")
+slider:SetValue(0)
+World.FireScript(slider, "OnValueChanged", 0)
+settle()
+assert(cfg.specs[spec][spell].layer == 0 and Row("selected.layer"):GetValue() == 0, "a spell on layer 0 shows the group's layer")
+assert(M.Undo())
+settle()
+assert(Row("selected.layer"):GetValue() == 17, "undo did not return to the group's layer")
 -- Older profiles may store only one override or explicitly hide a shape.
 cfg = M.EnsureDB().gf_party.spellIndicators
 local partial = { enabled = true, layer = 12 }

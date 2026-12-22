@@ -486,7 +486,7 @@ local function SelectedLayer(ctx, def, group)
     return Own(ctx, def, Meta(ctx, PathOf(def), nil, 1), { customSetReason = RECORD_SET,
         setting = Schema.Record({ "gf_{scope}.spellIndicators.specs.{spec}.{spell}.layer", "gf_{scope}.spellIndicators.layer" }),
         companionWrites = LAYER_COMPANIONS,
-        get = function() return tonumber(P.SelectedSpellConfigTable(false).layer) or def[3] end,
+        get = function() return tonumber(P.SelectedSpellConfigTable(false).layer) or tonumber(P.SpellIndicators(group).layer) or def[3] end,
         set = function(value)
             local record, layer = P.SelectedSpellConfigTable(true), math.floor((tonumber(value) or def[3]) + 0.5)
             if record.layer == layer then return end
