@@ -1,0 +1,74 @@
+-- menu_history_follow_up_smoke.lua <repoRoot> [flavor]
+--
+-- What Undo and Redo leave alone and what they carry along, against the real menu and core.
+
+local root = assert(arg and arg[1], "repository root required"):gsub("\\", "/"):gsub("/$", "")
+local flavor = arg[2] or "Mainline"
+local MW = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local mw = MW.Open(root, flavor, { keepFlush = true, beforeCore = MW.InstallNativeUnitInputs })
+mw:Fire("PLAYER_LOGIN")
+local M, env, core = mw.M, mw.env, mw.core
+env.UnitPower, env.UnitPowerMax = function() return 50 end, function() return 100 end
+assert(M.Open("opt_misc") ~= false, "the menu did not open")
+mw:RunTimers()
+
+local QUIET = { preview = false, applyAll = false, notify = false }
+local function General() return env.MSUF_DB.general end
+local function Set(key, value, opts)
+    M.SetGeneralValue(key, value, "smoke:" .. key, opts or QUIET)
+    mw:RunTimers()
+end
+local function Step(name)
+    assert(M[name](), name .. " refused")
+    mw:RunTimers()
+end
+local function Fresh()
+    M.ClearHistory()
+    mw:RunTimers()
+end
+
+-- The module switch and the place of the minimap button are written outside history: no step takes them along.
+do
+    local switch
+    local ModuleSwitchAt = M.Widgets.ModuleSwitchAt
+    M.Widgets.ModuleSwitchAt = function(...)
+        switch = ModuleSwitchAt(...)
+        return switch
+    end
+    Fresh()
+    local motion = General().reduceMotion
+    Set("reduceMotion", not motion)
+    M.SelectPage("looks_groups")
+    mw:RunTimers()
+    switch:SetChecked(false)
+    switch:GetScript("OnClick")(switch)
+    General().minimapIconDB.minimapPos = 42
+    mw:RunTimers()
+    assert(core.Lifecycle.SystemWantedOff("groupframes"), "the module switch did not turn Group Frames off")
+    local function Kept(what)
+        assert(General().groupFramesOff == true, what .. " turned Group Frames back on")
+        assert(General().minimapIconDB.minimapPos == 42, what .. " moved the minimap button")
+    end
+    Step("Undo")
+    assert(General().reduceMotion == motion, "Undo missed its own step")
+    Kept("Undo")
+    Step("Redo")
+    assert(General().reduceMotion == not motion, "Redo missed its own step")
+    Kept("Redo")
+    Set("showMinimapIcon", false)
+    Step("Undo")
+    assert(General().showMinimapIcon ~= false, "Undo no longer brings the minimap button back")
+    Kept("Undo of the next step")
+    -- Also when minimapIconDB starts absent before the first drag: Undo keeps the new position without wiping the table.
+    General().minimapIconDB = nil
+    Fresh()
+    local motion2 = General().reduceMotion
+    Set("reduceMotion", not motion2)
+    General().minimapIconDB = { minimapPos = 135 }
+    Step("Undo")
+    assert(General().reduceMotion == motion2, "Undo missed its step after a fresh minimap drag")
+    assert(type(General().minimapIconDB) == "table" and General().minimapIconDB.minimapPos == 135,
+        "Undo wiped minimapPos when minimapIconDB started absent")
+end
+
+print("menu_history_follow_up_smoke (" .. flavor .. "): ok")

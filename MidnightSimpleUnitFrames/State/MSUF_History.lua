@@ -428,20 +428,26 @@ local function DiffCopy(value, depth, strict, entriesLeft, bytesLeft)
     if not valid then return end
     return copy, entriesLeft - budget.count, bytesLeft - budget.bytes
 end
--- Window state is no setting: no step records these keys of general (DiffTable) and no restore writes them back
--- (RestoreHistoryProfile keeps the live values), else the next step after a resize takes the resize with it.
-local MENU_WINDOW_STATE = {
+-- Window state and the module switches (written outside history) are no steps: DiffTable records none of these keys of
+-- general and RestoreHistoryProfile keeps their live values, else the next step after a write takes that write with it.
+local LIVE_GENERAL_KEYS = {
+    unitFramesOff = true, groupFramesOff = true,
     msuf2WindowW = true, msuf2WindowH = true, slashMenuScale = true,
     flashFullW = true, flashFullH = true, flashFullPoint = true, flashFullRelPoint = true,
     flashFullX = true, flashFullY = true, flashFullXpx = true, flashFullYpx = true,
 }
+-- The place of the minimap button (general.minimapIconDB): dragged on the minimap, never set in the menu.
+local LIVE_MINIMAP_KEYS = { minimapPos = true }
 -- Keep the remaining budgets in Lua locals through each table's field loop.
 local function DiffTable(a, b, depth, strict, entriesLeft, bytesLeft)
     if diffSeen[b] then return end
     diffSeen[b] = true
     local deeper = depth + 1
     local lower, upper = -HUGE, HUGE
-    local skip = depth == 2 and diffPath[2] == "general" and diffPath[1] == "profileDB" and MENU_WINDOW_STATE or nil
+    local skip
+    if depth > 1 and diffPath[2] == "general" and diffPath[1] == "profileDB" then
+        skip = depth == 2 and LIVE_GENERAL_KEYS or depth == 3 and diffPath[3] == "minimapIconDB" and LIVE_MINIMAP_KEYS
+    end
     for key, value in pairs(b) do
         local old = a[key]
         local kind = type(value)
@@ -483,7 +489,12 @@ local function DiffTable(a, b, depth, strict, entriesLeft, bytesLeft)
                     local copy
                     copy, entriesLeft, bytesLeft = DiffCopy(value, depth, inner, entriesLeft, bytesLeft)
                     if not entriesLeft then return end
-                    DiffEmit(depth, key, old, copy)
+                    if skip == LIVE_GENERAL_KEYS and key == "minimapIconDB" then
+                        copy.minimapPos = nil
+                        if next(copy) ~= nil then DiffEmit(depth, key, old, copy) end
+                    else
+                        DiffEmit(depth, key, old, copy)
+                    end
                 end
             elseif not (skip and skip[key]) then
                 DiffEmit(depth, key, old, value)
@@ -1324,7 +1335,17 @@ local function RestoreHistoryProfile(activeDB, profileDB, reason, excluded)
     end
     local live, saved = activeDB.general, profileDB.general
     if type(live) == "table" and type(saved) == "table" then
-        for key in pairs(MENU_WINDOW_STATE) do saved[key] = live[key] end
+        for key in pairs(LIVE_GENERAL_KEYS) do saved[key] = live[key] end
+        local button, savedButton = live.minimapIconDB, saved.minimapIconDB
+        if type(button) == "table" then
+            if type(savedButton) == "table" then
+                savedButton.minimapPos = button.minimapPos
+            elseif button.minimapPos ~= nil then
+                saved.minimapIconDB = { minimapPos = button.minimapPos }
+            end
+        elseif type(savedButton) == "table" then
+            savedButton.minimapPos = nil
+        end
     end
     DeepReplace(activeDB, profileDB)
     MSUF.Castbars.Config.Invalidate()

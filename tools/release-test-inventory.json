@@ -5342,6 +5342,17 @@
       ]
     },
     {
+      "test": "tools/tests/menu_history_follow_up_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/menu_layer_outline_owner_smoke.lua",
       "phase": "menu",
       "clients": [
