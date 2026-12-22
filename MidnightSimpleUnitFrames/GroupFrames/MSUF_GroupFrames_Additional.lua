@@ -76,6 +76,15 @@ end
 
 local EMPTY_TABLE = {}
 
+-- An allied boss sample has no unit to ask, so it reads the options NameTextColor follows for a friendly NPC.
+local function BossSampleNameColor(kind, class, text, common)
+    local custom = text.nameColor
+    if custom then return custom.r, custom.g, custom.b end
+    if class and text.nameNpcClassColor then return common.ClassColorForToken(class) end
+    if text.nameNpcColor then return common.NPCColor("friendly") end
+    return GF.ResolveFontColor(kind)
+end
+
 local function PaintColors(button, kind, prefix, class, pct, unit, hp, maxHP, event, skipNameColor)
     local spec = GF.GetCompiledSpec and GF.GetCompiledSpec(kind)
     local common = MSUF.UFBarTextCommon
@@ -131,12 +140,14 @@ local function PaintColors(button, kind, prefix, class, pct, unit, hp, maxHP, ev
             local nr, ng, nb, _, native = NameTextColor(button, unit)
             if native then nr, ng, nb = GF.ResolveFontColor(kind) end
             button.Name:SetTextColor(nr, ng, nb)
+        elseif prefix == "friendlyBoss" then
+            button.Name:SetTextColor(BossSampleNameColor(kind, class, spec and spec.text or EMPTY_TABLE, common))
         else
             if unit then
                 -- A pet takes its owner's class.
                 local _, token = UnitClass(colorUnit)
                 if type(token) == "string" and not issecretvalue(token) then class = token end
-            elseif prefix == "friendlyBoss" then class = nil end
+            end
             button.Name:SetTextColor(GF.ResolveNameColor(kind, class))
         end
     end

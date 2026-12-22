@@ -274,11 +274,15 @@ assert(#h.violations == 0, "protected write in combat: " .. tostring(h.violation
 -- for party1target; a unit watch shows its frame when the unit exists and hides it otherwise, as SecureStateDriver does.
 -- everyone: a full party with your own target included, and every one of the five has a target.
 local NewCurve = dofile(root .. "/tools/tests/health_tick_world.lua").NewCurve
+-- The class of a player the client hides from addons (arena, other restricted PvP).
+local HIDDEN_CLASS = newproxy()
 local function TargetWorld(attached, everyone)
     local target, tickers = { class = "MAGE", hp = 100, dead = false, deadReads = 0 }, {}
     local w = Harness.New(root, flavor, { xmlChildren = true, beforeBoot = function(w)
         local wenv, M = w.env, w.widgets.Methods
-        wenv.issecretvalue = function(value) return target.secret ~= nil and rawequal(value, target.secret) end
+        wenv.issecretvalue = function(value)
+            return rawequal(value, HIDDEN_CLASS) or target.secret ~= nil and rawequal(value, target.secret)
+        end
         -- The client shows a new frame unless its template hides it.
         local create = wenv.CreateFrame
         wenv.CreateFrame = function(kind, name, parent, template, ...)
@@ -402,11 +406,12 @@ for _, attached in ipairs({ true, false }) do
     general.nameColorMode, general.nameClassColor = "CLASS", true
     local plain = NameColour(1, 1, 1)
     for _, case in ipairs({
-        { npc = false, npcClass = false, expected = "0.25 0.78 0.92", what = "a mage target's name is not in its class colour: " },
-        { npc = true, npcClass = false, expected = plain, what = "an NPC target's name is in a class colour: " },
+        { expected = "0.25 0.78 0.92", what = "a mage target's name is not in its class colour: " },
+        { npc = true, expected = plain, what = "an NPC target's name is in a class colour: " },
         { npc = true, npcClass = true, expected = "0.25 0.78 0.92", what = "an NPC target's name ignores the NPC class colour: " },
+        { class = HIDDEN_CLASS, expected = plain, what = "the name of a player whose class is hidden left the font colour: " },
     }) do
-        target.npc, general.nameNpcClassColor = case.npc, case.npcClass
+        target.npc, target.class, general.nameNpcClassColor = case.npc, case.class or "MAGE", case.npcClass == true
         world.core._colorsAPI.PushVisualUpdates()
         world:RunTimers()
         local shown = NameColour(bar.Name:GetTextColor())
@@ -489,6 +494,8 @@ do
     local h2 = Harness.New(root, flavor, { xmlChildren = true, beforeBoot = function(w)
         w.env.MAX_BOSS_FRAMES = 5
         w.env.UnitIsPlayer = function(unit) return unit ~= "boss1" end
+        w.env.UnitReaction = function(unit) return unit == "boss1" and 5 or 2 end
+        w.env.UnitIsDeadOrGhost = function() return false end
         w.env.RAID_CLASS_COLORS = { WARRIOR = { r = 0.78, g = 0.61, b = 0.43 }, HUNTER = { r = 0.67, g = 0.83, b = 0.45 } }
         local origTicker = w.env.C_Timer.NewTicker
         w.env.C_Timer.NewTicker = function(delay, cb, iter)
@@ -596,17 +603,24 @@ do
         if onShow then onShow(boss1) end
         assert(boss1.Health:GetValue() == 42, "shown friendly boss did not repaint fresh health")
         assert(registrations == 4, "showing an allied boss must bind its four unit events once")
-        -- An allied boss is an NPC: "Player Name Color: Class color" leaves its name and its sample in the font colour.
+        -- An allied boss is an NPC: with "Player Name Color: Class color" its name and its sample still follow "NPC / Boss Name
+        -- Color". The boss is a warrior, the sample a hunter.
         local names = h2.env.MSUF_DB.general
         names.nameColorMode, names.nameClassColor = "CLASS", true
-        h2.GF.RefreshColors()
-        h2:RunTimers()
-        local samples = h2.GF.RenderAdditionalPreview(h2.env.UIParent, "party", "friendlyBoss", 5)
-        for what, button in pairs({ ["allied boss"] = boss1, ["allied boss sample"] = samples.buttons[1] }) do
-            local shown = NameColour(button.Name:GetTextColor())
-            assert(shown == NameColour(1, 1, 1), what .. ": the name is in a class colour: " .. shown)
+        for _, case in ipairs({
+            { mode = "Font color", live = "1.00 1.00 1.00", sample = "1.00 1.00 1.00" },
+            { mode = "NPC colors", npc = true, live = "0.00 1.00 0.00", sample = "0.00 1.00 0.00" },
+            { mode = "Class color", npcClass = true, live = "0.78 0.61 0.43", sample = "0.67 0.83 0.45" },
+        }) do
+            names.npcNameRed, names.nameNpcClassColor = case.npc == true, case.npcClass == true
+            h2.GF.RefreshColors()
+            h2:RunTimers()
+            local samples = h2.GF.RenderAdditionalPreview(h2.env.UIParent, "party", "friendlyBoss", 5)
+            local live, sample = NameColour(boss1.Name:GetTextColor()), NameColour(samples.buttons[1].Name:GetTextColor())
+            assert(live == case.live, "NPC / Boss Name Color = " .. case.mode .. ": wrong name colour of an allied boss: " .. live)
+            assert(sample == case.sample, "NPC / Boss Name Color = " .. case.mode .. ": wrong name colour of its sample: " .. sample)
         end
-        names.nameColorMode, names.nameClassColor = "DEFAULT", false
+        names.nameColorMode, names.nameClassColor, names.npcNameRed, names.nameNpcClassColor = "DEFAULT", false, false, false
         h2.GF.RefreshColors()
         h2:RunTimers()
         registrations = 0
