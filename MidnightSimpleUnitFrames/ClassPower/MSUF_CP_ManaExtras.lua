@@ -371,7 +371,8 @@ local function Timer(bar,duration,seconds,start)
 end
 StartTick = function(start)
     if not state.ticks or not state.host or state.suspended or state.editActive or E.sample then return end
-    if state.host.IsVisible and not state.host:IsVisible() then return end
+    -- Independent helpers leave the host: only the bar's own parent tells whether anyone sees it.
+    if not state.tick:GetParent():IsVisible() then return end
     if state.last and state.maximum and state.last >= state.maximum then return end
     local now = GetTime()
     start = start or now

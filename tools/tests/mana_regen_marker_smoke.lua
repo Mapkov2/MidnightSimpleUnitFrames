@@ -11,6 +11,7 @@ local function Scenario(flavor, style, restricted)
     local methods = {}
     local function Geometry() Check(not combat, "geometry changed in combat") end
     function methods:SetParent(parent) Geometry() self.parent = parent end
+    function methods:GetParent() return self.parent end
     function methods:SetPoint(...) Geometry() self.point = {...} end
     function methods:ClearAllPoints() Geometry() self.point = nil end
     function methods:SetAllPoints(host) Geometry() self.anchor = host end
@@ -151,6 +152,27 @@ local function Scenario(flavor, style, restricted)
     combat=false
     mana,maximum,alpha=60,100,1
     helper.Refresh()
+    if not restricted then
+        -- A visibility rule hides the Player frame. The pulse stops with it, unless
+        -- the resource helpers are independent and moved to a visible parent.
+        local screen,independent=CreateFrame("Frame"),false
+        ns.ResourceVisibility={BindExtra=function(bar,owner) bar:SetParent(independent and screen or owner) end}
+        local function Gain() tick.duration=nil;mana=mana+1;Fire("UNIT_POWER_UPDATE","MANA") end
+        host.visible=false
+        helper.Refresh();Gain()
+        Check(not tick.duration,"hidden Player frame started a pulse nobody sees")
+        independent=true
+        helper.Refresh();Gain()
+        Check(tick.duration and tick.shown,"independent pulse did not start while the Player frame is hidden")
+        local first=tick.duration.start
+        Advance(2)
+        Check(tick.shown and tick.duration.start>first,"independent pulse stopped after one cycle")
+        host.visible,independent=true,false
+        helper.Refresh();Gain()
+        Check(tick.duration and tick.parent==host,"visible Player frame lost its pulse")
+        ns.ResourceVisibility=nil
+        helper.Refresh()
+    end
     local samples=helper.PaintSample(host)
     Check(samples.five.shown and samples.tick.shown,"preview samples missing")
     Check(samples.tick.markerStyle==style,"preview uses another display style")
