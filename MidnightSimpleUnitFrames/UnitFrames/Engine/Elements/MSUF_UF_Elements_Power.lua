@@ -642,9 +642,10 @@ local function ApplyBackgroundMedia(frame, power)
     or frame.MSUFSpec and frame.MSUFSpec.backgroundAlpha or 0.72
   local media = power and power.detached == true and DETACHED_SHAPE_TEXTURES[NormalizeShape(power.shape)]
   if media then
-    if bg._msufTexture ~= media.bg then
+    -- The plain bar binds its art through BindBackgroundTexture, which keeps only this cache.
+    if bg._msufBgTexture ~= media.bg then
       bg:SetTexture(media.bg)
-      bg._msufTexture = media.bg
+      bg._msufTexture, bg._msufMode = media.bg, nil
     end
     if bg._msufMode ~= "shape" or bg._msufR ~= r or bg._msufG ~= g or bg._msufB ~= b or bg._msufA ~= ba then
       bg:SetVertexColor(r, g, b, ba)

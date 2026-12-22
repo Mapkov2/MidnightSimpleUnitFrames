@@ -227,4 +227,44 @@ for _, slot in ipairs({ { "showHP", "hpTextRight" }, { "showPowerText", "powerTe
     end
     target[slot[1]] = false
 end
+-- Each shape of the detached Player bar has its own background art. It comes with the shape every time it is picked, not only the first.
+local own = env.MSUF_DB.player
+own.enabled, own.showPowerBar, own.powerBarDetached, own.detachedPowerBarShape = true, true, true, "BAR"
+local player = env.CreateFrame("Button", nil, env.UIParent)
+player:SetSize(160, 40)
+player.unit, player.MSUFUnitKey, player._msufActivate = "player", "player", function() end
+UF.AttachFrame(player, { scope = "single" })
+UF.frames.player = player
+assert(UF.ApplySpec(player, UF.Config.RefreshUnit("player"), "MSUF_POWER_LAYOUT"))
+local function PickShape(shape)
+    local picker = Rows.Show(mw, "player", "player.detachedPowerBarShape")
+    picker:Click("LeftButton")
+    for _, row in ipairs(mw.world.widgets.frames) do
+        if row._msuf2Item and row._msuf2Value == shape and row:IsVisible() then
+            row:Click("LeftButton")
+            mw:RunTimers()
+            return
+        end
+    end
+    error("the shape list does not offer " .. shape)
+end
+local function CheckShapeArt(shape, art, step)
+    assert(own.detachedPowerBarShape == shape, step .. ": the saved shape is " .. tostring(own.detachedPowerBarShape))
+    local fill, background = player.targetPowerBar:GetStatusBarTexture():GetTexture(), player.powerBarBG:GetTexture()
+    assert(tostring(fill):match("([%w_]+)_fill%.tga$") == art and tostring(background):match("([%w_]+)_bg%.tga$") == art,
+        ("%s: the bar is drawn with %s on the background %s"):format(step, tostring(fill), tostring(background)))
+end
+for _, case in ipairs({ { "ROUND", "power_round" }, { "CRYSTAL", "power_crystal" }, { "ORB", "pip_circle" } }) do
+    local shape, art = case[1], case[2]
+    PickShape(shape)
+    CheckShapeArt(shape, art, shape .. " picked")
+    PickShape("BAR")
+    CheckShapeArt("BAR", nil, "Bar after " .. shape)
+    PickShape(shape)
+    CheckShapeArt(shape, art, shape .. " picked again")
+    PickShape("BAR")
+    assert(mw.M.Undo(), "the shape change has no Undo")
+    mw:RunTimers()
+    CheckShapeArt(shape, art, "Undo back to " .. shape)
+end
 print(flavor .. ": Unit Frames missing resource visibility, power routes and combat layout passed")
