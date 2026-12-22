@@ -1552,6 +1552,8 @@ TextStructure.GetUnitlessEvents = Text.GetUnitlessEvents
 TextStructure.Create = Text.Create
 TextStructure.Apply = Text.Apply
 TextStructure.IsEnabled = Text.IsEnabled
+-- Numeric owners hide their slots on disable. Recheck visibility on reuse just like a released group button.
+function TextStructure.Disable(frame) frame._msufTextLayoutRevision = false end
 local HEALTH_PLAN_PERCENT = 1
 local HEALTH_PLAN_CURRENT = 2
 local HEALTH_PLAN_ABSOLUTE = 3

@@ -191,4 +191,16 @@ assert(not child.targetPowerBar:IsShown(), "dependent target without power displ
 hasResource = true
 assert(UF.RunLeanIdentity(child, "MSUF_DEPENDENT_TARGET_POLL"))
 assert(child.targetPowerBar:IsShown(), "existing dependent-unit sample did not notice the new resource")
+-- A layout can be reused after the last visible text goes away, but the numeric owners hid its regions.
+target.showName, target.showHP, target.showPowerText = false, false, false
+target.textLeft, target.textCenter, target.textRight = "NONE", "NONE", "CURRENT"
+dependent.showToTInTargetName = false
+for _, slot in ipairs({ { "showHP", "hpTextRight" }, { "showPowerText", "powerTextRight" } }) do
+    for _, on in ipairs({ true, false, true }) do
+        target[slot[1]] = on
+        Apply()
+        assert(frame[slot[2]]:IsShown() == on, slot[1] .. " visibility after toggling last text: " .. tostring(on))
+    end
+    target[slot[1]] = false
+end
 print(flavor .. ": Unit Frames missing resource visibility, power routes and combat layout passed")
