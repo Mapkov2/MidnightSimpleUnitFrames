@@ -1307,6 +1307,17 @@
       ]
     },
     {
+      "test": "tools/tests/group_debuff_stripe_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
+      ]
+    },
+    {
       "test": "tools/tests/auras3_non_perfy_optimizations_smoke.lua",
       "phase": "runtime"
     },

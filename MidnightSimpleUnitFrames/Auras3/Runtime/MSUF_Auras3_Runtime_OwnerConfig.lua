@@ -15,7 +15,7 @@ local type = type
 local SensorLayoutSignature = dependencies.Signatures.SensorLayoutSignature
 local SensorStructuralSignature = dependencies.Signatures.SensorStructuralSignature
 
-local DISPEL_SENSOR_ORDER = { "dispelBorder", "purgeBorder", "dispelOverlay", "dispelCorner", "dispelSymbol" }
+local DISPEL_SENSOR_ORDER = { "dispelBorder", "purgeBorder", "dispelOverlay", "dispelCorner", "dispelSymbol", "debuffStripe" }
 A3._normalAuraLaneOrder = {
     "buff", "trackedBuff", "debuff", "external",
     "custom1", "custom2", "custom3", "custom4", "defensivePortrait", "targetDotPortrait", "petHoTs",

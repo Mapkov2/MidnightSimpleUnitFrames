@@ -1225,7 +1225,8 @@ local function CompileCoreAuras(kind, conf)
       or trackedBuffsEnabled == true
       or conf.dispelEnabled == true
       or conf.dispelOverlayEnabled == true
-      or conf.dispelSymbolEnabled == true,
+      or conf.dispelSymbolEnabled == true
+      or conf.debuffStripeEnabled == true,
     group = true,
     kind = kind,
     renderer = "NATIVE_12_1",
