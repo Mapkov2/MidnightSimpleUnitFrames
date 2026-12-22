@@ -591,3 +591,60 @@ do
     events:deliver("UNIT_POWER_UPDATE", "player")
     assert(mana.writes == 3 and power.writes == 3 and hp.writes == 2)
 end
+
+-- Leaving Edit Mode takes the shown Ironfur bar back to its visibility rules at once, not at the next fight.
+do
+    local bear = Harness.New(root, "Mainline", { beforeBoot = function(h)
+        MenuWorld.InstallNativeUnitInputs(h.world)
+        local env = h.env
+        env.MAX_BOSS_FRAMES = 5
+        env.UnitHasVehicleUI = function() return false end
+        env.UnitClass = function() return "Druid", "DRUID", 11 end
+        env.C_SpecializationInfo.GetSpecialization = function() return 3 end -- Guardian
+        env.UnitPowerType = function() return 1, "RAGE" end
+        env.UnitAffectingCombat = function() return false end
+        env.GetCursorPosition = function() return 300, 400 end
+        env.C_SpellBook = { IsSpellKnown = function() return false end }
+    end })
+    local settings = bear.UF.Config.GetDB().bars
+    settings.showGuardianIronfur, settings.showClassPower = true, true
+    assert(bear.UF.Factory.SpawnAll())
+    bear:RunDeferred()
+    local refresh = bear.core.Require("MSUF_ClassPower_Refresh", "Ironfur visibility test")
+    local setEditMode = bear.core.PublicGlobals.MSUF_SetMSUFEditModeDirect
+    refresh()
+    assert(bear.core.CPBuilders.ClassPowerType() == "IRONFUR", "fixture must select Ironfur")
+    local ironfur
+    for _, frame in ipairs(bear.widgets.frames) do
+        if frame:GetName() == "MSUF_ClassPowerContainer" then ironfur = frame break end
+    end
+    local power = assert(bear.UF.frames.player.targetPowerBar)
+    for _, case in ipairs({
+        { why = "Hide when empty", empty = true, alpha = 0 },
+        { why = "Hide out of combat", ooc = true, alpha = 0 },
+        { why = "Hide out of combat with Player Power", ooc = true, sync = true, alpha = 0 },
+        { why = "no rule", alpha = 1 },
+        { why = "Hide when empty with a running stack", empty = true, stack = true, alpha = 1 },
+    }) do
+        settings.classPowerHideWhenEmpty, settings.classPowerHideOOC = case.empty == true, case.ooc == true
+        settings.classPowerSyncPlayerPowerOOC = case.sync == true
+        refresh()
+        if case.stack then bear.world:FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 192081) end
+        -- A running stack animates every frame, so its world never comes to rest: timers only.
+        local Settle = case.stack and bear.RunTimers or bear.RunDeferred
+        local powerAlpha = case.sync and 0 or 1
+        assert(ironfur:GetAlpha() == case.alpha and power:GetAlpha() == powerAlpha, case.why .. ": wrong before Edit Mode")
+        setEditMode(true, "player")
+        Settle(bear)
+        assert(ironfur:GetAlpha() == 1 and power:GetAlpha() == 1, case.why .. ": Edit Mode must show Ironfur and Player Power")
+        setEditMode(false)
+        for _, moment in ipairs({ "leaving", "after the deferred work of leaving" }) do
+            assert(ironfur:GetAlpha() == case.alpha and power:GetAlpha() == powerAlpha,
+                ("%s: %s Edit Mode shows Ironfur at %s and Player Power at %s"):format(
+                    case.why, moment, tostring(ironfur:GetAlpha()), tostring(power:GetAlpha())))
+            Settle(bear)
+        end
+    end
+    assert(#bear.eventErrors == 0, bear.eventErrors[1])
+end
+print("PASS Ironfur visibility after Edit Mode")

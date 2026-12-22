@@ -2119,6 +2119,7 @@ do
             if CP._playerPowerOocHidden then CP_SyncPlayerPowerOOC(false) end
         else
             CP_RunActiveUpdate(CP.powerType, CP.currentMax)
+            if CP.renderMode == CPK.MODE.IRONFUR then CP.ironfur.RefreshVisibility() end
         end
     end)
 end

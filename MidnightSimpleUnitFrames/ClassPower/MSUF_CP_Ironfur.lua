@@ -414,8 +414,8 @@ end
 
 local function IsActive() return active end
 
--- Combat visibility changes even when the cached Ironfur count does not.
--- The controller calls this only on its existing combat lifecycle events.
+-- Combat and Edit Mode change visibility even when the cached Ironfur count does not.
+-- The controller calls this only on its combat lifecycle events and when Edit Mode closes.
 local function RefreshVisibility()
     if CP_CheckAutoHide then CP_CheckAutoHide(tickCount > 0 and 1 or 0, 1) end
 end
