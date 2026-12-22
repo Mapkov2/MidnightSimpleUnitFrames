@@ -246,14 +246,17 @@ do
         end
     end
 end
-if client == "Mainline" or client == "Forever" then
+do
     local a3, model = core.MSUF_Auras3, M.AurasParts.Model
     local item = model.CustomContainer("target", 1, true)
     item.enabled, item.placed.reminderEnabled = true, false
     model.AddCustomContainerSpell("target", 1, 1459, true)
-    local function Compiled()
+    -- Whether the compiled lane sorts by this choice (the Classic compiler numbers the choices, Retail keeps their names).
+    local function SortsBy(method)
         a3.BumpRuntimeConfig()
-        return assert(a3.ResolveUnitFrameConfig("target").lanes.custom1)
+        local lane = assert(a3.ResolveUnitFrameConfig("target").lanes.custom1)
+        if a3._ClassicCompile then return lane.sortOrder == a3._ClassicCompile.SortMode(method) end
+        return method == (lane.customPriority and "CUSTOM_PRIORITY" or lane.sortMethod)
     end
     local _, setType = Binding(Find("custom-container.setup.aura-type", "custom1_setup"))
     for _, lane in ipairs({ "buff", "debuff" }) do
@@ -263,12 +266,13 @@ if client == "Mainline" or client == "Forever" then
         local stale = lane == "buff" and "UNIT_FRAME_DEBUFF" or "BIG_DEFENSIVE"
         item.placed.sortMethod = stale
         Aura.Invalidate()
-        assert(get() == "DEFAULT" and Compiled().sortMethod == "DEFAULT", "stale " .. stale .. " reached the " .. lane .. " lane")
+        assert(get() == "DEFAULT", "Sort by shows " .. stale .. ", which the " .. lane .. " lane does not offer")
+        assert(SortsBy("DEFAULT"), "Sort by shows Player & Priority First, but the " .. lane .. " lane still sorts by the stale " .. stale)
         assert(item.placed.sortMethod == stale, "reading a stale sort rewrote the profile")
         set(valid)
-        assert(get() == valid and Compiled().sortMethod == valid, "lost " .. valid)
+        assert(get() == valid and SortsBy(valid), "lost " .. valid)
         set("CUSTOM_PRIORITY")
-        assert(get() == "CUSTOM_PRIORITY" and Compiled().customPriority, "lost custom priority")
+        assert(get() == "CUSTOM_PRIORITY" and SortsBy("CUSTOM_PRIORITY"), "lost custom priority")
     end
 end
 for slot = 1, 4 do
