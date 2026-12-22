@@ -269,5 +269,15 @@ for _, close in ipairs({ "hand", "combat" }) do
         Check(not StatusSample() and #h.violations == 0, "the status sample came back after combat")
     end
 end
+-- An older profile can store the shared flag without a running menu preview.
+-- Compiling it while the menu is closed must leave the saved value intact and the player live.
+do
+    local saved, compiled = { stateIconsTestMode = true }, { nameFontSize = 14 }
+    assert(not M.frame:IsShown())
+    core.UF.Config.Status.CompileUnit(compiled, {}, saved, "player")
+    Check(saved.stateIconsTestMode and compiled.status.testMode == false,
+        "an inactive legacy setting painted a status preview without its menu")
+end
+
 
 print("menu_color_runtime_preview_smoke (" .. flavor .. "): ok, " .. checks .. " checks")

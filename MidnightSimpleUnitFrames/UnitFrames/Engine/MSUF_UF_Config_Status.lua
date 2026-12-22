@@ -559,6 +559,10 @@ local function CompileUnitStatus(out, conf, general, key)
   end
   status.alpha = Clamp01(statusAlpha, 1)
   status.testMode = StatusBool(conf, general, "stateIconsTestMode", false, "statusIconsTestMode")
+  if status.testMode then
+    local menu = MSUF.MSUF2
+    status.testMode = menu and menu.frame and menu.frame:IsShown() or false
+  end
   status.useMidnight = StatusBool(conf, general, "statusIconsUseMidnightStyle", false)
 
   local levelSize = Number(conf.nameFontSize or general.nameFontSize, out.nameFontSize)

@@ -100,7 +100,9 @@ local function PrepareProfileMutation(rebindOnly)
     if Variants then Variants.Restore() end
 end
 local function BeforeProfileSwitch(incoming)
-    MSUF.ProfileNormalize.ClearStatusTest(MSUF_DB)
+    -- Only a visible menu owns a running preview. Preserve old profile data on a background switch.
+    local menu = MSUF.MSUF2
+    if menu and menu.frame and menu.frame:IsShown() then MSUF.ProfileNormalize.ClearStatusTest(MSUF_DB) end
     --- Sync rides on top of a profile change: a flush that cannot run is
     --- reported and the change goes ahead. The profile itself is never at
     --- risk; only the propagation to the other members is skipped.
