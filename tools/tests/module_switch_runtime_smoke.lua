@@ -12,7 +12,8 @@
 -- An off system must be dead after that reload: no frame of it, and no
 -- registration from its files (files shared by both systems count only when
 -- both are off). With both on, the unit frames and the party header still
--- build as before.
+-- build as before. Every profile has the group extras on: pet frames and healer
+-- mana (the player is a healer), and the buff coverage icons on WoW Forever.
 
 local root = assert(arg and arg[1], "repo root required"):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
@@ -64,9 +65,27 @@ local function Caller()
     return "?", 0
 end
 
+-- Three pets in columns of two need both pet headers.
+local function Party()
+    return { enabled = true, showSolo = true, petsEnabled = true, petsColumns = 2, petsMaxCount = 3, healerManaEnabled = true,
+        buffCoverageEnabled = true, buffCoverageCombat = true }
+end
+
 local function Login(general)
     local world = World.New(root, flavor)
     local env = world.env
+    env.UnitGroupRolesAssigned = function() return "HEALER" end
+    env.UnitIsConnected, env.UnitIsVisible = function() return true end, function() return true end
+    env.GetNumSubgroupMembers = function() return 0 end
+    -- The buff coverage's reads under an aura restriction, of buffs that are never secret.
+    world.restrictedReads = 0
+    env.C_UnitAuras = setmetatable({ GetUnitAuras = function() return {} end, GetUnitAuraBySpellID = function()
+        if Caller():find("GroupFrames_BuffCoverage", 1, true) then world.restrictedReads = world.restrictedReads + 1 end
+    end }, { __index = env.C_UnitAuras })
+    env.C_Secrets = setmetatable({ GetSpellAuraSecrecy = function() return 0 end }, { __index = env.C_Secrets })
+    env.Enum = setmetatable({ SecrecyLevel = { NeverSecret = 0, AlwaysSecret = 1, ContextuallySecret = 2 },
+        AddOnRestrictionState = { Inactive = 0, Activating = 1, Active = 2 },
+        AddOnRestrictionType = { Combat = 0, Encounter = 1, ChallengeMode = 2, PvPMatch = 3, Map = 4, Chat = 5 } }, { __index = env.Enum })
     env.MAX_TOTEMS, env.MAX_BOSS_FRAMES = 4, 5
     env.TotemFrame = false
     env.UnitName = function() return "Tester", nil end
@@ -96,6 +115,15 @@ local function Login(general)
         if script == "OnUpdate" and handler then Note(self, "OnUpdate") end
         return setScript(self, script, handler, ...)
     end
+    -- SecureGroupPetHeader_OnLoad
+    local createFrame = env.CreateFrame
+    env.CreateFrame = function(kind, name, parent, template, ...)
+        local frame = createFrame(kind, name, parent, template, ...)
+        if template == "SecureGroupPetHeaderTemplate" then
+            for _, event in ipairs({ "GROUP_ROSTER_UPDATE", "UNIT_NAME_UPDATE", "UNIT_PET" }) do frame:RegisterEvent(event) end
+        end
+        return frame
+    end
     local tickers = {}
     local newTicker = env.C_Timer.NewTicker
     env.C_Timer.NewTicker = function(delay, callback, iterations)
@@ -116,18 +144,18 @@ local function Login(general)
             profiles = { Switches = {
                 _msufProfileSchema = core.ProfilePolicy.CurrentSchema,
                 general = general,
-                gf_party = { enabled = true, showSolo = true },
+                gf_party = Party(),
             },
             -- Both switches on: a switch to it must not start an off system before the reload.
             Plain = {
                 _msufProfileSchema = core.ProfilePolicy.CurrentSchema,
                 general = {},
-                gf_party = { enabled = true, showSolo = true },
+                gf_party = Party(),
             },
             Off = {
                 _msufProfileSchema = core.ProfilePolicy.CurrentSchema,
                 general = { unitFramesOff = true, groupFramesOff = true },
-                gf_party = { enabled = true, showSolo = true },
+                gf_party = Party(),
             } },
             char = { ["Tester-Realm"] = { activeProfile = "Switches" } },
         },
@@ -160,25 +188,28 @@ local function Login(general)
     Check(world.env.MSUF_SwitchProfile("Plain") == true, "the profile switch failed")
     Settle()
 
-    -- [system] = { "file:line event" }
-    local live = { unitframes = {}, groupframes = {}, frames = {} }
-    local function Add(at, what)
-        local system = SystemOf((at:gsub(":%d+$", "")))
-        if system then live[system][#live[system] + 1] = at .. " " .. what end
+    -- [system] = { "file:line event" }, as it is right now.
+    local function Live()
+        local live = { unitframes = {}, groupframes = {}, frames = {} }
+        local function Add(at, what)
+            local system = SystemOf((at:gsub(":%d+$", "")))
+            if system then live[system][#live[system] + 1] = at .. " " .. what end
+        end
+        local frames = world.widgets.frames
+        for i = 1, #frames do
+            local frame = frames[i]
+            local asked = owner[frame] or {}
+            for event in pairs(rawget(frame, "events") or {}) do Add(asked[event] or "?", event) end
+            local scripts = rawget(frame, "scripts")
+            if scripts and scripts.OnUpdate and frame:IsShown() then Add(asked.OnUpdate or "?", "OnUpdate") end
+        end
+        for _, entry in ipairs(tickers) do
+            local ticker = entry.ticker
+            if not (ticker and (ticker.cancelled or (ticker.IsCancelled and ticker:IsCancelled()))) then Add(entry.at, "ticker") end
+        end
+        return live
     end
-    local frames = world.widgets.frames
-    for i = 1, #frames do
-        local frame = frames[i]
-        local asked = owner[frame] or {}
-        for event in pairs(rawget(frame, "events") or {}) do Add(asked[event] or "?", event) end
-        local scripts = rawget(frame, "scripts")
-        if scripts and scripts.OnUpdate and frame:IsShown() then Add(asked.OnUpdate or "?", "OnUpdate") end
-    end
-    for _, entry in ipairs(tickers) do
-        local ticker = entry.ticker
-        if not (ticker and (ticker.cancelled or (ticker.IsCancelled and ticker:IsCancelled()))) then Add(entry.at, "ticker") end
-    end
-    return world, core, live, Settle, prompts
+    return world, core, Live(), Settle, prompts, Live
 end
 
 local function Leftovers(live, systems)
@@ -197,6 +228,37 @@ local function CountFrames(t)
     return n
 end
 
+-- The group extras still running: their shown blocks and what their two files registered.
+local function Extras(core, live)
+    local out = {}
+    for _, key in ipairs({ "PetsBlock", "Pets", "HealerMana" }) do
+        local block = core.PublicGlobals["MSUF_GroupAdditional_" .. key]
+        if block and block:IsShown() then out[#out + 1] = key end
+    end
+    for _, line in ipairs(Leftovers(live, { "groupframes" })) do
+        if line:find("GroupFrames_Additional", 1, true) or line:find("GroupFrames_BuffCoverage", 1, true) then out[#out + 1] = line end
+    end
+    return table.concat(out, ", ")
+end
+
+-- What still reaches an off system's extras: a queued style change, the roster, a font change, the Edit Mode samples.
+local function PokeExtras(world, core, Settle)
+    world:FireEvent("GROUP_ROSTER_UPDATE")
+    world:EnterCombat()
+    world:LeaveCombat()
+    core.GF.RefreshFonts()
+    core.GF.RefreshAdditionalGroups()
+    core.GF.ShowAdditionalGroupPreview("party", 5)
+    Settle()
+end
+
+-- A PvP match restricts auras and one of them changes: WoW Forever reads what it still can half a second later.
+local function QueueRestrictedRead(world)
+    world:FireEvent("ADDON_RESTRICTION_STATE_CHANGED", 3, 1)
+    world:FireEvent("UNIT_AURA", "player", { isFullUpdate = true })
+    world.restrictedReads = 0
+end
+
 -- Edit Mode movers by system: the group blocks are gf_*, the unit frame elements are these.
 local UNIT_MOVERS = { "^player$", "^target$", "^focus$", "^targettarget$", "^focustarget$", "^pet$", "^pettarget$",
     "^boss$", "^arena$", "^arena_trinket$", "^castbar_", "^classpower$", "^power_", "^aura" }
@@ -208,7 +270,7 @@ end
 -- Both on: the switches change nothing. Its frame count (it differs per flavor) is the bar below.
 local bothOnFrames
 do
-    local _, core, live, Settle = Login({})
+    local world, core, live, Settle = Login({})
     Check(core.Lifecycle.SystemOff("unitframes") == false and core.Lifecycle.SystemOff("groupframes") == false,
         "systems reported off without a switch")
     Check(core.HostAPI.UnitFramesOff() == false, "the host API reports Unit Frames off with both systems on")
@@ -216,6 +278,13 @@ do
     Check(core.UF.spawned == true and bothOnFrames > 0,
         "unit frames did not spawn with both systems on (" .. tostring(core.UF.spawned) .. ", " .. bothOnFrames .. " frames)")
     Check(core.GF.headers.party ~= nil, "the party header was not built with both systems on")
+    local extras = Extras(core, live)
+    for _, part in ipairs({ "PetsBlock", "HealerMana", "UNIT_POWER_UPDATE", "UNIT_PET x2", flavor == "Forever" and "UNIT_AURA" or "Pets" }) do
+        Check(extras:find(part, 1, true), "the group extras do not run with both systems on (harness broken), no " .. part .. " in: " .. extras)
+    end
+    QueueRestrictedRead(world)
+    Settle()
+    Check((world.restrictedReads > 0) == (flavor == "Forever"), "the buff coverage read " .. world.restrictedReads .. " time(s) under a restriction")
     Check(#live.unitframes > 0 and #live.frames > 0, "the attribution saw no unit frame registration (harness broken)")
     local EM2 = core.PublicGlobals.MSUF_EM2
     Check(EM2.State.Enter("player") == true, "Edit Mode did not open with both systems on")
@@ -228,7 +297,7 @@ end
 
 -- Turned off while running: refused in combat, else written and ended at once (back after a reload only).
 do
-    local world, core, _, Settle, prompts = Login({})
+    local world, core, _, Settle, prompts, Live = Login({})
     local Lifecycle, UF, GF, env = core.Lifecycle, core.UF, core.GF, world.env
     Check(UF.frames.player and UF.frames.player:IsShown() and GF.headers.party and GF.headers.party:IsShown(),
         "the player frame and the party header were not shown before the stop")
@@ -243,7 +312,19 @@ do
         and not Lifecycle.SystemOff("unitframes"), "the switch wrote on the combat edge before lockdown")
     core.PublicGlobals.MSUF_IsConfigCombatLocked("PLAYER_REGEN_ENABLED")
     Check(Lifecycle.SetSystemWantedOff("unitframes", true) == true, "turning Unit Frames off was refused")
+    GF.RefreshFonts()
+    Check(GF.ShowAdditionalGroupPreview("party", 5) == true, "the extras' Edit Mode samples did not show before the stop")
+    QueueRestrictedRead(world)
     Check(Lifecycle.SetSystemWantedOff("groupframes", true) == true, "turning Group Frames off was refused")
+    Check(Extras(core, Live()) == "", "group extras still run after the stop: " .. Extras(core, Live()))
+    Check(GF.GetAdditionalEditPreviewFrame("party", "pets") == nil, "the extras' Edit Mode samples are still shown after the stop")
+    for _, owner in ipairs({ "additional-groups", "buff-coverage" }) do
+        Check(not GF.UnregisterRuntimeObserver(owner) and not GF.UnregisterFrameRegistryObserver(owner), owner .. " still observes the stopped group frames")
+    end
+    PokeExtras(world, core, Settle)
+    Check(world.restrictedReads == 0, "the buff coverage read " .. world.restrictedReads .. " aura(s) after the stop")
+    Check(Extras(core, Live()) == "", "group extras came back after the stop: " .. Extras(core, Live()))
+    Check(GF.GetAdditionalEditPreviewFrame("party", "pets") == nil, "the extras' Edit Mode samples came back after the stop")
     Check(env.MSUF_DB.general.unitFramesOff == true and env.MSUF_DB.general.groupFramesOff == true, "the switches were not written")
     Check(Lifecycle.SystemOff("unitframes") and Lifecycle.SystemOff("groupframes"), "a stopped system still reads as running")
     Check(core.HostAPI.UnitFramesOff() == true, "the host API reports stopped Unit Frames as running")
@@ -286,7 +367,7 @@ end
 
 -- A profile apply that changes a switch acts like the menu switch. In combat it waits for the apply at combat end.
 do
-    local world, core, _, Settle, prompts = Login({})
+    local world, core, _, Settle, prompts, Live = Login({})
     local Lifecycle, UF, env = core.Lifecycle, core.UF, world.env
     Check(#prompts == 0, "a profile switch that changed no switch prompted")
     world:EnterCombat()
@@ -305,6 +386,7 @@ do
     end
     local party = core.GF.headers.party
     Check(not (party and party:IsShown()), "the off profile left the party header shown")
+    Check(Extras(core, Live()) == "", "the off profile left group extras running: " .. Extras(core, Live()))
     Check(env.MSUF_SwitchProfile("Plain") == true, "the switch back to the on profile failed")
     Check(Lifecycle.SystemOff("unitframes") and #prompts == 2 and prompts[2].text:find("Unit Frames start after a reload", 1, true)
         and prompts[2].text:find("Group Frames start after a reload", 1, true), "the on profile did not offer the reload")
@@ -318,7 +400,7 @@ local cases = {
         dead = { "unitframes", "groupframes", "frames" }, unit = false, group = false },
 }
 for _, case in ipairs(cases) do
-    local world, core, live, Settle, prompts = Login(case.general)
+    local world, core, live, Settle, prompts, Live = Login(case.general)
     local UF, GF = core.UF, core.GF
     -- Login ends on a switch to a profile with both on: the off systems wait for the reload it offers.
     Check(#prompts == 1 and prompts[1].reload == true, case.name .. ": the switch to the on profile did not offer the reload")
@@ -335,6 +417,8 @@ for _, case in ipairs(cases) do
         Check(GF.headers.party ~= nil, case.name .. ": the party header was not built")
     else
         Check(CountFrames(GF.headers) == 0, case.name .. ": " .. CountFrames(GF.headers) .. " group header(s) built")
+        PokeExtras(world, core, Settle)
+        Check(Extras(core, Live()) == "", case.name .. ": group extras run: " .. Extras(core, Live()))
     end
     local left = Leftovers(live, case.dead)
     Check(#left == 0, case.name .. ": " .. #left .. " live registration(s) of an off system:\n    " .. table.concat(left, "\n    "))

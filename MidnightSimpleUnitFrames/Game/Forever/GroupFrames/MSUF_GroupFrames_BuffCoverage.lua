@@ -113,7 +113,7 @@ local states = {}          -- unit token -> what the last reads proved
 local providers = {}       -- class token -> true while someone in the group plays it
 local watched, watchedSet = {}, {}
 local shards = {}
-local dispatcher = CreateFrame("Frame")
+local dispatcher = MSUF.Lifecycle.OwnSystemFrame("groupframes", CreateFrame("Frame"))
 local active, restricted, restrictedReads, secrecyChecked = false, false, false, false
 local flushQueued, fullPending, restrictedQueued = false, false, false
 local pendingUnits, restrictedDirty = {}, {}
@@ -504,7 +504,7 @@ local function PaintFrame(frame, unit)
         return
     end
     local state = unit and states[unit]
-    if not (conf and conf.buffCoverageEnabled == true and state and state.known)
+    if not (active and conf and conf.buffCoverageEnabled == true and state and state.known)
         or (restricted and conf.buffCoverageCombat ~= true) then
         HideIcons(frame)
         return
@@ -540,6 +540,7 @@ end
 -- Roster, listeners and restriction state
 ---------------------------------------------------------------------------
 local function AnyScopeEnabled()
+    if MSUF.Lifecycle.SystemOff("groupframes") then return false end
     for i = 1, #SCOPES do
         local conf = GF.GetConf(SCOPES[i])
         if conf and conf.buffCoverageEnabled == true then return true end
@@ -682,6 +683,7 @@ function dispatcher.Flush()
         if Blessings then Blessings.enabled = false end
         fullPending = false
         wipe(pendingUnits)
+        wipe(restrictedDirty)
         return
     end
     CheckSecrecy()
@@ -718,6 +720,7 @@ function dispatcher.Flush()
 end
 
 local function RequestFull()
+    if MSUF.Lifecycle.SystemOff("groupframes") then return end
     fullPending = true
     QueueFlush()
 end
@@ -848,4 +851,11 @@ GF.RegisterFrameRegistryObserver("buff-coverage", function(operation, frame, _, 
         pendingUnits[newUnit] = true
         QueueFlush()
     end
+end)
+-- Group Frames turned off while running: no scope counts as enabled now, so this pass drops the listeners and icons.
+MSUF.Lifecycle.OnSystemStop("groupframes", function()
+    dispatcher:UnregisterAllEvents()
+    GF.UnregisterRuntimeObserver("buff-coverage")
+    GF.UnregisterFrameRegistryObserver("buff-coverage")
+    dispatcher.Flush()
 end)

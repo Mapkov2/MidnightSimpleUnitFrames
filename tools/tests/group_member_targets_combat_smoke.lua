@@ -272,5 +272,15 @@ for _, attached in ipairs({ true, false }) do
     party.targetsEnabled = false
     Repaint()
     assert(w.Tick() == 0, where .. "the target ticker runs without a target bar")
+
+    -- Group Frames turned off while running: the target bars stop with the module and stay off.
+    bar, _, _, Repaint, w = TargetWorld(attached)
+    assert(w.Tick() == 1 and bar._msufWatched == true, where .. "fixture: the target bar does not run before the stop")
+    assert(w.core.Lifecycle.SetSystemWantedOff("groupframes", true) == true, where .. "the module switch was refused")
+    for pass = 1, 2 do
+        assert(w.Tick() == 0 and not bar:IsShown() and bar._msufWatched ~= true and next(bar.events) == nil,
+            where .. "a target bar still runs with Group Frames off")
+        Repaint()
+    end
 end
-print("group_member_targets_combat_smoke: PASS (" .. flavor .. ": off, attach, combat birth, replay, once, own colour and back, revive)")
+print("group_member_targets_combat_smoke: PASS (" .. flavor .. ": off, attach, combat birth, replay, once, own colour and back, revive, module off)")

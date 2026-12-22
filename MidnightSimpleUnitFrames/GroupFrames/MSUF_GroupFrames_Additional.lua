@@ -39,6 +39,7 @@ local screenPreviews, previewRequests = {}, {}
 local pending, activeKind, refreshQueued = false, nil, false
 local rosterRefreshQueued = false
 local styleSerial = 1
+local SystemOff = MSUF.Lifecycle.SystemOff
 local events = MSUF.Lifecycle.OwnSystemFrame("groupframes", CreateFrame("Frame"))
 local UNIT_EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_NAME_UPDATE", "UNIT_CONNECTION" }
 local BLOCKS = { "pets", "targets", "friendlyBoss", "healerMana" }
@@ -613,7 +614,7 @@ end
 -- Samples only: showing or hiding them never touches the secure live blocks.
 function GF.ShowAdditionalGroupPreview(kind, count)
     if kind ~= "party" and kind ~= "raid" and kind ~= "mythicraid" then return false end
-    if InCombat() then return false end
+    if InCombat() or SystemOff("groupframes") then return false end
     previewRequests[kind] = count or (kind == "party" and 5 or 20)
     RefreshScreenPreviews()
     return true
@@ -1080,6 +1081,7 @@ local function RefreshPetHeaderHoTs(header)
 end
 
 function GF.RefreshAdditionalGroups(refreshIdentity)
+    if SystemOff("groupframes") then return end
     local combat = InCombat()
     if not combat then GF.EnsureDB() end
     local kind = GF.GetLiveGroupKind() or "party"
@@ -1115,6 +1117,7 @@ local function RunQueuedRefresh()
     GF.RefreshAdditionalGroups(refreshIdentity)
 end
 local function RequestRefresh(refreshIdentity)
+    if SystemOff("groupframes") then return end
     if refreshIdentity then rosterRefreshQueued = true end
     if refreshQueued then return end
     refreshQueued = true
@@ -1146,4 +1149,22 @@ events:RegisterEvent("PLAYER_REGEN_DISABLED")
 GF.RegisterRuntimeObserver("additional-groups", function()
     styleSerial = styleSerial + 1
     RequestRefresh()
+end)
+-- Group Frames turned off while running, out of combat only: every block that was built retires for the session, and
+-- a refresh still queued finds the system off.
+MSUF.Lifecycle.OnSystemStop("groupframes", function()
+    events:UnregisterAllEvents()
+    GF.UnregisterRuntimeObserver("additional-groups")
+    for kind in pairs(previewRequests) do GF.HideAdditionalGroupPreview(kind) end
+    ApplyAttached(nil, nil, false)
+    SuspendButtons(targetButtons)
+    SyncTargetTicker()
+    ApplyPets(nil, nil, false)
+    SuspendButtons(bossButtons)
+    for i = 1, #manaRows do BindManaRow(manaRows[i], nil) end
+    -- The pet headers' own template listens to the roster and to pets, hidden or not.
+    for _, holder in pairs(holders) do
+        holder:UnregisterAllEvents()
+        holder:Hide()
+    end
 end)
