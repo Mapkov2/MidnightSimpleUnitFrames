@@ -86,3 +86,40 @@ do
     end
 end
 print("classpower_controller_state_smoke: Balance on selected Mana PASS")
+
+local function StartManaEdit()
+    local listeners = {}
+    local t = Start("DRUID", 1, 8, { showAltMana = true }, { afterCollaborators = function()
+        MSUF_NS.ExportPublic("MSUF_RegisterAnyEditModeListener", function(fn) listeners[#listeners + 1] = fn end)
+    end })
+    local am = World.Upvalue(World.Upvalue(t.module.Enable, "FullRefresh"), "AM")
+    local events = t.eventFrame.events
+    assert(am.visible and events.UNIT_MAXPOWER)
+    MSUF_UnitEditModeActive = true
+    for _, fn in ipairs(listeners) do fn(true) end
+    MSUF_ClassPower_Apply({ full = true })
+    assert(not am.visible and not events.UNIT_POWER_FREQUENT)
+    return t, am, events, listeners
+end
+
+do
+    local t, am, events, listeners = StartManaEdit()
+    MSUF_NS.Lifecycle.SystemOff = function(system) return system == "unitframes" end
+    t.module.Disable()
+    assert(not am.visible and not events.UNIT_POWER_FREQUENT and not events.UNIT_MAXPOWER)
+    MSUF_UnitEditModeActive = false
+    for _, fn in ipairs(listeners) do fn(false) end
+    assert(not am.visible and not events.UNIT_POWER_FREQUENT and not events.UNIT_MAXPOWER, "Edit Mode restarted disabled Mana")
+end
+
+do
+    local t, am, events, listeners = StartManaEdit()
+    MSUF_UnitEditModeActive = false
+    for _, fn in ipairs(listeners) do fn(false) end
+    assert(am.visible and events.UNIT_POWER_FREQUENT and events.UNIT_MAXPOWER, "no Mana events after Edit Mode")
+    MSUF_ClassPower_Apply({ anchor = true, syncNow = false })
+    t.S.shards = 4
+    t.onEvent(t.eventFrame, "UNIT_POWER_FREQUENT", "player", "MANA")
+    assert(am._currentValue == 4, "restored Mana bar is frozen")
+end
+print("classpower_controller_state_smoke: Edit Mode exit PASS")

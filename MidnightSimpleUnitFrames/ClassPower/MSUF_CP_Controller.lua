@@ -2108,11 +2108,18 @@ ExportPublic("MSUF_ClassPower_Apply", CP.ApplyPublic)
 
 do
     MSUF.Require("MSUF_RegisterAnyEditModeListener", FILE)(function(active)
+        if MSUF.Lifecycle.SystemOff("unitframes") then return end
         --- A full refresh during an Edit Mode session hides Alt Mana
         --- (Refresh.ApplyAltMana); leaving Edit Mode shows it again.
         if active ~= true and not AM.visible and _cpDB.bars and _cpDB.bars.showAltMana == true then
             local playerFrame = GetPlayerFrame()
-            if playerFrame then Refresh.ApplyAltMana(playerFrame, true, false) end
+            if playerFrame then
+                Refresh.ApplyAltMana(playerFrame, true, false)
+                if AM.visible then
+                    CP.structuralFlags, CP.structuralPowerType, CP.structuralRenderMode = CPConfig.ComputeStructuralSignature()
+                    CP_RefreshEventBindings()
+                end
+            end
         end
         CP.RefreshDruidFormStack(nil, active == true)
         if not (CP.visible and CP.container) then return end
