@@ -127,9 +127,11 @@ end
 -- Restoring the previous label and search terms reproduces Adler-32 2086232987 and 1452470313 respectively.
 -- 2026-12-19: both indexes regenerated for the search rebuild and the All frames steps (fold keys, moved homes,
 -- the portrait pick). The generator reported 5487 -> 5499 rows with no identity lost.
+-- The shipped motion preview label replaces the retired Advanced menu caption.
+-- The other row differences are dictionary references. Both sets of identities and their order are unchanged.
 local indexes = {
-    { "", 5499, 865938093 },
-    { "_Classic", 4807, 2355964452 },
+    { "", 5499, 1649619440, 1740 },
+    { "_Classic", 4807, 254687192, 1557 },
 }
 local moved = {
     { "opt_colors", "workbench_accessibility", "accessibility", "preview review" },
@@ -168,6 +170,11 @@ for _, row in ipairs(indexes) do
         "MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_StaticIndex_Data" .. row[1] .. ".lua")
     assert(tonumber(source:match("StaticIndexRecordCount = (%d+)")) == row[2], "static search control count changed")
     CheckMovedActions(decoded)
+    local motion = assert(decoded[row[4]])
+    assert(motion[1] == "opt_misc" and motion[2] == "Hide the motion preview in Edit Mode"
+        and motion[4] == "general.hideAdvancedMenu"
+        and motion[8]:gsub("%%2E", "."):match("menu2%.opt%.misc%.global%.setting%.hide%.advanced%.menu$"),
+        "motion preview search lost its saved setting or destination")
     local glow, opacity, align, gcd = 0, 0, 0, 0
     local widths, modes, settings, controls = 0, 0, {}, {}
     for _, columns in ipairs(decoded) do
