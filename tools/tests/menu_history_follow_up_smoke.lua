@@ -27,6 +27,23 @@ local function Fresh()
     mw:RunTimers()
 end
 
+-- A held slider or an open color picker owns the cursor: Undo and Redo wait for its commit, so each step keeps its own change.
+do
+    Fresh()
+    Set("reduceMotion", true)
+    Set("reduceMotion", false)
+    Step("Undo")
+    assert(M.BeginHistoryTransaction("Drag", "menu:drag", "general"), "history refused the drag")
+    General().muteMenuSounds = "drag"
+    for _, name in ipairs({ "Undo", "Redo" }) do
+        assert(not M[name](), name .. " ran while a slider was held")
+        assert(General().reduceMotion == true, name .. " while a slider was held changed the step before it")
+    end
+    M.CommitHistoryTransaction()
+    Step("Undo")
+    assert(General().muteMenuSounds ~= "drag" and General().reduceMotion == true, "Undo took more or less than the drag back")
+end
+
 -- The mouseover highlight keeps its own copy of its settings: Undo, Redo and the page reset refresh it like an edit does.
 do
     local drawn

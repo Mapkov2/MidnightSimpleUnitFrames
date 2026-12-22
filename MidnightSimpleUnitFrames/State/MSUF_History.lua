@@ -2044,6 +2044,8 @@ end
 function M.Undo()
     if M.BlockCombatAction() then return false end
     if historyTransaction and historyTransaction.preparedNudge == true then M.CommitHistoryTransaction() end
+    -- A held slider or an open color picker still writes: its own commit ends that step first.
+    if historyTransaction then return false, "history_busy" end
     if not FinishPendingHistory(true) then return false, "history_snapshot_failed" end
     local undo, redo = EnsureHistoryStacks()
     local entry = table.remove(undo)
@@ -2063,6 +2065,7 @@ end
 function M.Redo()
     if M.BlockCombatAction() then return false end
     if historyTransaction and historyTransaction.preparedNudge == true then M.CommitHistoryTransaction() end
+    if historyTransaction then return false, "history_busy" end
     if not FinishPendingHistory(true) then return false, "history_snapshot_failed" end
     local undo, redo = EnsureHistoryStacks()
     local entry = table.remove(redo)
