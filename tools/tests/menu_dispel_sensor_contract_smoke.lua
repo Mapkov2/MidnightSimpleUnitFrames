@@ -139,6 +139,60 @@ for _, unit in ipairs(UNITS) do
     Quiet(unit)
 end
 
+-- All frames shows the border and every quiet frame follows it again: the page's reset, then each frame's saved bar style off.
+local function Lanes(what)
+    for _, unit in ipairs(UNITS) do
+        for _, lane in ipairs({ "buff", "debuff" }) do
+            Check(not Parts.UnitLaneShown(unit, lane), what .. ": " .. unit .. " shows its " .. lane .. " icons")
+        end
+    end
+end
+SetAllFrames(1)
+for _, unit in ipairs(UNITS) do Quiet(unit) end
+M.SyncExternalHistoryState()
+local defaults = Open("all frames")
+local prompt, accept = M.ShowPrompt, nil
+M.ShowPrompt = function(_, spec) accept = spec.onAccept end
+defaults.mod.adapter.HeaderAction("all frames", defaults).click()
+M.ShowPrompt = prompt
+assert(accept and accept(), "Reset bars and fonts did not run")
+mw:RunTimers()
+for _, unit in ipairs(UNITS) do Check(Parts.UnitDispelRequested(unit), "Reset bars and fonts left the own border of " .. unit) end
+Invariant("Reset bars and fonts")
+Lanes("Reset bars and fonts")
+if core.Client.IsRetail then
+    core.MSUF_Auras3.InvalidateUnitRuntimeConfig("focus")
+    local compiled = core.MSUF_Auras3.ResolveUnitFrameConfig("focus", core.UF.Config.CompileSpec("focus", {}, false))
+    Check(compiled.sensors and compiled.sensors.dispelBorder, "Reset bars and fonts: the focus aura config watches no Dispel border")
+end
+assert(M.Undo(), "Reset bars and fonts has no undo step")
+mw:RunTimers()
+for _, unit in ipairs(UNITS) do
+    Check(not Parts.UnitDispelRequested(unit) and not Sensor(unit), "undo of Reset bars and fonts left the border or sensor of " .. unit)
+end
+assert(M.Redo(), "Reset bars and fonts has no redo step")
+mw:RunTimers()
+Invariant("redo of Reset bars and fonts")
+for _, unit in ipairs(UNITS) do Quiet(unit) end
+for _, unit in ipairs(UNITS) do
+    DB()[unit].barStyle, DB()[unit].hlOverride = nil, true
+    local ui = Open(unit)
+    for _, setting in ipairs(Part(ui, "Health").settings) do
+        if setting.control == "menu2.opt.bars.global.scope.override.enabled" then
+            assert(ui:Reveal(unit, "Health", setting), "Use saved bar style did not open on " .. unit)
+            mw:RunTimers()
+            ui.unitEditorWidgets[(setting.revealAs or setting).key]:Click("LeftButton")
+            mw:RunTimers()
+        end
+    end
+    Check(Parts.UnitDispelRequested(unit), unit .. " keeps its border with the saved bar style off")
+    Invariant(unit .. " saved bar style off")
+    Quiet(unit)
+end
+Lanes("saved bar style off")
+SetAllFrames(0)
+for _, unit in ipairs(UNITS) do Quiet(unit) end
+
 -- Copies: a Health bar that brings a Dispel border, and Buffs and debuffs of a frame without a sensor onto one with a border.
 local Plan = M.CopyPlan
 local function Only(id)

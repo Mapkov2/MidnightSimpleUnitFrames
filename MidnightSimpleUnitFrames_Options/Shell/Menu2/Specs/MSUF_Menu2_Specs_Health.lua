@@ -1183,10 +1183,13 @@ Specs.AddRow("menu2.opt.bars.global.scope.override.enabled", function(env)
                 GB.ScopeSetOverride(key, "hlOverride", value)
                 -- Group textures follow this switch again, also after a Copy To flag.
                 GB.GP.SetGroupTextureOwner(key, nil)
+                -- The switch can turn the unit's Dispel border on.
+                GB.EnsureUnitFrameAuraSensorsForScope(key)
                 -- Texture refresh alone leaves the unit outline's painted state stale.
+                local unit = not GB.IsGFScope(key)
                 M.RequestGeneralDomains("MSUF2_BARS_OVERRIDE", {
                     preview = true, applyAll = false, bars = true,
-                    barOutline = not GB.IsGFScope(key), barsScope = key,
+                    barOutline = unit, dispelPurgeBorder = unit, barsScope = key,
                 })
             end
             if ui then ui.matchesDirty = true end

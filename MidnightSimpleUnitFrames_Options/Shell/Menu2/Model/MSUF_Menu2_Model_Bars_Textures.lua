@@ -42,8 +42,11 @@ local function ResetScopeOverrides(ctx)
             end
         end
     end
+    -- A frame that follows the All frames Dispel border again needs its Aura sensor.
+    Parts.EnsureUnitFrameAuraSensorsForScope("shared")
     M.RequestGeneralDomains("MSUF2_BARS_RESET_OVERRIDES", {
-        preview = true, applyAll = false, bars = true, barOutline = true, visual = true, roundedBars = resetDirections, barsScope = "shared",
+        preview = true, applyAll = false, bars = true, barOutline = true, visual = true, roundedBars = resetDirections, dispelPurgeBorder = true,
+        barsScope = "shared",
     })
     M.RequestRefresh(ctx, "bars-reset-overrides")
 end
