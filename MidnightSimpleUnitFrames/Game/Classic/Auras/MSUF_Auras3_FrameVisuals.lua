@@ -29,7 +29,6 @@ local WipeTable = Compile.WipeTable
 local FillAuraSlots = Compile.FillAuraSlots
 local PlainString = Compile.PlainString
 local DirectVisualFilterForTrigger = Compile.DirectVisualFilterForTrigger
-local HasSecretColor = Compile.HasSecretColor
 local IsUnitToken = Compile.IsUnitToken
 local BindFrameUnit = Compile.BindFrameUnit
 local AuraDispelColor = Buttons.AuraDispelColor
@@ -285,36 +284,30 @@ local function SetFrameAuraVisualState(frame,
     borderActive, br, bg, bb, ba, borderSecret, borderToken,
     overlayActive, orr, og, ob, oa, overlaySecret, overlayToken, stripeActive, visual)
     if not frame then return false end
+    borderSecret = borderSecret == true
+    -- An overlay without a colour of its own takes the border's, secret or not.
+    overlaySecret = overlaySecret == true or (orr == nil and borderSecret)
     br, bg, bb, ba = br or 0.25, bg or 0.75, bb or 1, ba or 1
     orr, og, ob, oa = orr or br, og or bg, ob or bb, oa or ba
-    borderSecret = borderSecret == true
-    overlaySecret = overlaySecret == true
     local overlayRendererChanged = renderer.UpdateDispelOverlay(frame, visual, overlayActive, orr, og, ob, oa) or false
     local borderChanged = frame._msufA3DispelActive ~= borderActive
         or frame._msufA3DispelColorSecret ~= borderSecret
         or frame._msufA3DispelToken ~= borderToken
+    -- Equal flags: the stored colour is as readable as the new one.
     if not borderChanged and not borderSecret then
-        if HasSecretColor(frame._msufA3DispelR, frame._msufA3DispelG, frame._msufA3DispelB, frame._msufA3DispelA) then
-            borderChanged = true
-        else
-            borderChanged = frame._msufA3DispelR ~= br
-                or frame._msufA3DispelG ~= bg
-                or frame._msufA3DispelB ~= bb
-                or frame._msufA3DispelA ~= ba
-        end
+        borderChanged = frame._msufA3DispelR ~= br
+            or frame._msufA3DispelG ~= bg
+            or frame._msufA3DispelB ~= bb
+            or frame._msufA3DispelA ~= ba
     end
     local overlayChanged = frame._msufA3DispelOverlayActive ~= overlayActive
         or frame._msufA3DispelOverlayColorSecret ~= overlaySecret
         or frame._msufA3DispelOverlayToken ~= overlayToken
     if not overlayChanged and not overlaySecret then
-        if HasSecretColor(frame._msufA3DispelOverlayR, frame._msufA3DispelOverlayG, frame._msufA3DispelOverlayB, frame._msufA3DispelOverlayA) then
-            overlayChanged = true
-        else
-            overlayChanged = frame._msufA3DispelOverlayR ~= orr
-                or frame._msufA3DispelOverlayG ~= og
-                or frame._msufA3DispelOverlayB ~= ob
-                or frame._msufA3DispelOverlayA ~= oa
-        end
+        overlayChanged = frame._msufA3DispelOverlayR ~= orr
+            or frame._msufA3DispelOverlayG ~= og
+            or frame._msufA3DispelOverlayB ~= ob
+            or frame._msufA3DispelOverlayA ~= oa
     end
     local changed = borderChanged or overlayChanged
         or frame._msufA3DebuffStripeActive ~= stripeActive
@@ -326,11 +319,11 @@ local function SetFrameAuraVisualState(frame,
         or frame._msufA3DebuffStripeHeight ~= (visual and visual.stripeHeight)
     if not changed then return overlayRendererChanged end
     frame._msufA3DispelActive = borderActive == true
-    frame._msufA3DispelColorSecret = borderSecret or nil
+    frame._msufA3DispelColorSecret = borderSecret
     frame._msufA3DispelToken = borderToken
     frame._msufA3DispelR, frame._msufA3DispelG, frame._msufA3DispelB, frame._msufA3DispelA = br, bg, bb, ba
     frame._msufA3DispelOverlayActive = overlayActive == true
-    frame._msufA3DispelOverlayColorSecret = overlaySecret or nil
+    frame._msufA3DispelOverlayColorSecret = overlaySecret
     frame._msufA3DispelOverlayToken = overlayToken
     frame._msufA3DispelOverlayR, frame._msufA3DispelOverlayG, frame._msufA3DispelOverlayB, frame._msufA3DispelOverlayA = orr, og, ob, oa
     frame._msufA3DebuffStripeActive = stripeActive == true

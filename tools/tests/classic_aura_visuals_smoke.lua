@@ -1,7 +1,8 @@
 -- classic_aura_visuals_smoke.lua <repoRoot> <client>
 --
 -- Target auras on the Classic clients, drawn by the whole shipped core graph:
--- the Bar Only display of a duration bar.
+-- the Bar Only display of a duration bar, and the frame border that is redrawn
+-- only when its dispel state changed.
 local root, flavor = assert(arg[1], "repository root argument missing"), assert(arg[2], "client argument missing")
 local World = assert(loadfile(root .. "/tools/tests/client_world.lua"))()
 local world = World.New(root, flavor)
@@ -112,4 +113,31 @@ auras = timed
 Configure(false, "BAR_ONLY")
 Expect("Bar Only kept from before, duration bar off", true, false)
 
+-- 2. The frame border follows the dispel state: no redraw while that state stands -------------------------------
+local Borders, redraws = UF.elements.Borders, 0
+local draw = Borders.Update
+Borders.Update = function(owner, event, ...)
+    if event == "MSUF_A3_AURA_VISUAL" then redraws = redraws + 1 end
+    return draw(owner, event, ...)
+end
+local magic, buff = timed[2], Aura(true, 30)
+Update("ForceUpdate")
+assert(frame._msufActiveElements.Borders == true and frame._msufA3DispelActive == true,
+    "precondition: the target draws no dispel border for its Magic debuff")
+redraws = 0
+for _ = 1, 10 do
+    auras[3] = buff
+    Update("UNIT_AURA", { addedAuras = { buff } })
+    auras[3] = nil
+    Update("UNIT_AURA", { removedAuraInstanceIDs = { buff.auraInstanceID } })
+end
+assert(redraws == 0, "10 gained and lost buffs redrew the unchanged dispel border " .. redraws .. " times")
+for _ = 1, 10 do Update("ForceUpdate") end
+assert(redraws == 0, "10 full updates redrew the unchanged dispel border " .. redraws .. " times")
+auras[2] = nil
+Update("UNIT_AURA", { removedAuraInstanceIDs = { magic.auraInstanceID } })
+assert(redraws == 1 and frame._msufA3DispelActive == false, "a removed Magic debuff did not redraw the border once: " .. redraws)
+auras[2] = magic
+Update("UNIT_AURA", { addedAuras = { magic } })
+assert(redraws == 2 and frame._msufA3DispelActive == true, "a new Magic debuff did not redraw the border once: " .. redraws)
 print("classic_aura_visuals_smoke: ok (" .. flavor .. ")")
