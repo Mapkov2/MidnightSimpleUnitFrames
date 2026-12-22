@@ -259,7 +259,7 @@ assert(importSaves == 2 and importCommits == 1, "restore retried as an import")
 -- The alert itself stays hidden. Only the Suite sample participates in Edit
 -- Mode, while the Blizzard layout round-trips the actual alert's anchor.
 local function CheckAlert(forever)
-    local system = { Minimap = 1, ChatFrame = 2, MicroMenu = 3, LossOfControl = 4 }
+    local system = { Minimap = 1, ChatFrame = 2, MicroMenu = 3, LossOfControl = 4, HudTooltip = 5 }
     local anchor = { point = "CENTER", relativeTo = "UIParent", relativePoint = "CENTER", offsetX = 12, offsetY = -7 }
     local info = { activeLayout = 3, layouts = { { systems = { { system = system.LossOfControl, anchorInfo = anchor } } } } }
     local alert, session, locked, supplied, shown, writes = nil, nil, false, nil, false, 0
@@ -281,6 +281,7 @@ local function CheckAlert(forever)
         MSUF_EM2 = { ExternalProviders = external },
         MSUF_EditModeAPI = { RegisterSessionListener = function(_, fn) session = fn end, RefreshOwner = function() end },
         MSUF_GetGeneralDB = function() return general end,
+        MSUF_Tooltip_IsBlizzardControlled = function() return true end,
     }
     local host = { Client = { IsForever = forever, IsGameRuleActive = function() return false end,
         SupportsEvent = function() return false end }, Require = function(key) return assert(providers[key], key) end,
@@ -317,6 +318,31 @@ local function CheckAlert(forever)
     assert(not shown and not native.Show)
     supplied = nil
     assert(not alert.isEnabled() and not alert.captureState())
+    -- Blizzard's editor can open over a running session and then shows the tooltip box itself.
+    local box, blizzard, checked = false, false, true
+    globals.Enum.EditModeAccountSetting = { ShowHudTooltip = 7 }
+    globals.EditModeManagerFrame = {
+        registeredSystemFrames = { { system = system.HudTooltip, IsShown = function() return box end,
+            Show = function() box = true end, Hide = function() box = false end } },
+        IsEditModeActive = function() return blizzard end,
+        GetAccountSettingValueBool = function(_, setting) return setting == 7 and checked end,
+    }
+    session(true)
+    assert(box, "the session did not show the tooltip box")
+    session(false)
+    assert(not box, "the session left its tooltip box behind")
+    session(true)
+    blizzard = true
+    session(false)
+    assert(box, "closing MSUF hid the box Blizzard's open editor shows")
+    session(true)
+    session(false)
+    assert(box, "a session hid a box it did not show")
+    box, checked = false, false
+    session(true)
+    assert(box)
+    session(false)
+    assert(not box, "an unchecked box stayed behind")
 end
 CheckAlert(false)
 CheckAlert(true)

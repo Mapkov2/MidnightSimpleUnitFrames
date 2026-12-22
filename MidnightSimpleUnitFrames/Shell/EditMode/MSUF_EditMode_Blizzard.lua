@@ -1258,6 +1258,13 @@ local function TooltipIsBlizzardControlled()
     return MSUF.Require("MSUF_Tooltip_IsBlizzardControlled", CALLER)() == true
 end
 
+--- Blizzard's own editor takes over a container MSUF showed first.
+local function BlizzardShowsTooltip()
+    local manager = EditModeManagerFrame
+    return manager and manager:IsEditModeActive()
+        and manager:GetAccountSettingValueBool(Enum.EditModeAccountSetting.ShowHudTooltip)
+end
+
 local layoutEvents
 local function SetLayoutEventsEnabled(enabled)
     local client = MSUF.Client
@@ -1330,7 +1337,7 @@ local function SessionChanged(enabled)
         end
     elseif tooltipContainerShown then
         tooltipContainerShown = false
-        if container.Hide then container:Hide() end
+        if container.Hide and not BlizzardShowsTooltip() then container:Hide() end
     end
 end
 
