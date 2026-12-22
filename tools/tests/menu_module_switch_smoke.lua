@@ -155,10 +155,21 @@ M.SearchBridge.OpenSearchTarget("uf_focus", "Focus")
 w:RunTimers()
 Check(M.activeKey == "looks_units", "a search result did not land on the off card")
 Check(M.LooksPage.OffPage("party") == nil and M.LooksPage.OffPage("looks_units") == nil, "the wrong pages are redirected")
+-- Switching to a profile where the session-stopped module is enabled refreshes the cached off card's switch.
+Check(M.SelectPage("home"), "home did not open before profile switch")
+wanted.unitframes = false
+M.MarkMenuDataDirty("profile-switch")
+Check(M.SelectPage("looks_units"), "looks_units did not reopen after profile switch")
+card = M.cache.looks_units.looksUI
+Check(card.off and card.moduleSwitch:GetChecked() == true, "off card kept the previous profile's Off choice")
+Click(card.moduleSwitch)
+Check(writes[#writes] == "unitframes=true", "first click on the switched profile wrote " .. tostring(writes[#writes]))
+card = M.cache.looks_units.looksUI
+Check(card.off and card.moduleSwitch:GetChecked() == false, "off card did not turn back off")
 -- On again: written for the next reload; the system stays dead this session, so the card stays, its switch on.
 Click(card.moduleSwitch)
-Check(writes[3] == "unitframes=false", "on wrote " .. tostring(writes[3]))
-Check(prompts[2] and prompts[2].spec.text == "Unit Frames start after a reload. Reload now?", "no reload prompt after on")
+Check(writes[#writes] == "unitframes=false", "on wrote " .. tostring(writes[#writes]))
+Check(prompts[#prompts] and prompts[#prompts].spec.text == "Unit Frames start after a reload. Reload now?", "no reload prompt after on")
 card = M.cache.looks_units.looksUI
 Check(card.off and card.moduleSwitch:GetChecked() == true, "the card does not show the switch on")
 

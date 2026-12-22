@@ -55,11 +55,13 @@ M.RegisterSearchTargetResolver("module-off", function(pageKey)
 end)
 
 -- The kind's big On/Off switch. Off stops the system now; a reload then unloads it. Both ways ask for that reload.
-local function ModuleSwitch(parent, kind)
+local function ModuleSwitch(ctx, parent, kind)
     local info = KINDS[kind]
     local switch = M.Widgets.ModuleSwitchAt(parent, info.module)
     switch._msuf2SkipHistoryCheckpoint = true
-    switch:SetChecked(not MSUF.Lifecycle.SystemWantedOff(info.editor))
+    local function Sync() switch:SetChecked(not MSUF.Lifecycle.SystemWantedOff(info.editor)) end
+    Sync()
+    M.TrackRefresh(ctx, Sync)
     switch:SetScript("OnClick", function(self)
         local off = not self:GetChecked()
         if M.BlockCombatAction() or MSUF.Lifecycle.SetSystemWantedOff(info.editor, off) == false then
@@ -379,7 +381,7 @@ function LooksPage.Header(ctx, builder, ui, title, values, get, selectTab, shift
     end)
     ui.layoutButton:SetPoint("TOPRIGHT", head, "TOPRIGHT", -T.spacing.md - switchRoom, -T.spacing.lg)
     if kind then
-        ui.moduleSwitch = ModuleSwitch(head, kind)
+        ui.moduleSwitch = ModuleSwitch(ctx, head, kind)
         -- Level with the middle of the 24 px Layout button.
         ui.moduleSwitch:SetPoint("RIGHT", head, "TOPRIGHT", -T.spacing.md, -T.spacing.lg - 12)
     end
@@ -414,7 +416,7 @@ local function BuildOff(ctx, builder, kind)
     line:SetPoint("RIGHT", section, "RIGHT", -16, 0)
     line:SetJustifyH("LEFT")
     line:SetMaxLines(2)
-    local switch = ModuleSwitch(section, kind)
+    local switch = ModuleSwitch(ctx, section, kind)
     -- Its label starts under the text.
     switch:SetPoint("TOPRIGHT", line, "BOTTOMLEFT", M.Widgets.ModuleSwitchWidth(info.module), -20)
     ctx.entry.looksUI = { kind = kind, ctx = ctx, off = true, title = title, line = line, moduleSwitch = switch }
