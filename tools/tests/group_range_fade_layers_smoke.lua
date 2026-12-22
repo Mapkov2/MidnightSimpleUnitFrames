@@ -107,4 +107,27 @@ conf.healthFadeEnabled = true
 Apply("frame")
 w:Fire(frame, "raid1", "UNIT_HEALTH")
 assert(shown[frame.hpBar] == 0.5, "the health fade was lost over the restored bar")
+
+-- UnitHealthPercent without a curve returns a fraction. Apply and range changes have no health event seed.
+conf.healthFadeThreshold, w.S.pct = 95, 0.95
+Range(true)
+Apply("health")
+assert(shown[frame.hpBar] == 0.5, "a member at the threshold did not fade on apply")
+for _, protected in ipairs({ false, true }) do
+    secret = protected
+    Range(false)
+    assert(shown[frame.hpBar] == 0.2, "range change dropped the threshold fade")
+    Range(true)
+    assert(shown[frame.hpBar] == 0.5, "in-range member lost the threshold fade")
+end
+w.S.pct = 0.94
+Apply("health")
+assert(shown[frame.hpBar] == 1, "a member below the threshold faded")
+w.S.secret = true
+local stop = w.Watch(root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Group/MSUF_UF_Group_Visuals.lua")
+Range(false)
+local violations = stop()
+assert(#violations == 0, table.concat(violations, "\n"))
+assert(shown[frame.hpBar] == 0.4, "secret health did not preserve the range fade")
+w.S.secret = false
 print("group_range_fade_layers_smoke: ok " .. flavor)

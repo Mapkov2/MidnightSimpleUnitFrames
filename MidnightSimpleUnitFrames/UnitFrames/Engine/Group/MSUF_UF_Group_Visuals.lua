@@ -970,8 +970,8 @@ local function UpdateHealthFade(frame, cfg, seedHP, seedMaxHP, event, percentRea
     local pct = keyCacheable and PercentFromPlainValues(keyHP, keyMax) or PercentFromValues(keyHP, keyMax)
     if pct == nil and percentReady ~= true and UnitHealthPercent then
       local raw = UnitHealthPercent(unit)
-      if issecretvalue(raw) ~= true then
-        pct = tonumber(raw)
+      if issecretvalue(raw) ~= true and raw ~= nil then
+        pct = raw * 100
       end
     end
     if pct == nil
