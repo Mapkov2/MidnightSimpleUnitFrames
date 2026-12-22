@@ -192,7 +192,7 @@
           1665
         ]
       ],
-      "source_sha256": "d3e1e61c385c4b840bb2850fe36d1c8b1f05d8708ece081375371bd3e1e3296d",
+      "source_sha256": "46fe6f6df0f79ef560e131df301eb9f28101a7ace91227bbaf84e18f9946d05c",
       "adapter_exclusions": [
         {
           "name": "HideMeterText",
@@ -325,7 +325,7 @@
           1355
         ]
       ],
-      "source_sha256": "dfec3ea7ef53ea7374f5e2b7b7b97d0a6e5448c3d51c22bb548bda7831568abc",
+      "source_sha256": "6a0d2444ec117079d6f8ae1ddbb1f73ed407d0754a7bc91e2d62854d33e793cc",
       "adapter_exclusions": [
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Spells.lua",
@@ -354,17 +354,17 @@
         },
         {
           "file": "MSUF_Menu2_PageLifecycle.lua",
-          "source_sha256": "84aee2f0047583138fea4a5212ca04c91c9cb9cdfaa841dbdc8fc0d0bf1b7150",
+          "source_sha256": "2f7a610883c4c60a0de97a5a664d63a37da53e94ab1748feafeae8e368895616",
           "review_note": "2026-12-16 menu rebuild: SelectPage stores the last page, scope and group companion part in the persistent menu state (not the session field, which nothing reads any more); no painter, sizing or preview code changed. Before: 2026-12-08 PORT7 R1: four hunks outside every preview path, plus a comment and a name. Three hunks in BuildPageEntry and its locals: a unit page's hidden build no longer runs a stub build that set the content height and registered the copy link, the descriptor flag copyLink does both, in the same order, and every page with a build function takes the same branch as before. One hunk in SelectPage: the two aura workspace keys are read from the routes table (EditorRoutes.Workspace) instead of being named in the condition. The comment and the name: the page spec field list gains copyLink, and the height constant is named COPY_LINK_PAGE_HEIGHT (comment and rename only, same value 42). No painter, sizing or preview code changed. 2026-12-17: A cached or newly active page refreshes its pending menu font before placing the header. Preview ownership is unchanged. 2026-12-17. SelectPage retains a pending header search on navigation while the box contains text. The change only guards search cancellation and leaves preview rendering and sizing unchanged."
         },
         {
           "file": "Model/MSUF_Menu2_Model_Fonts.lua",
-          "source_sha256": "5da502efb90c31d2d57e52bdd5621268369724832ac34791f99bb0dacdd9b9f1",
+          "source_sha256": "e439570b7021fa640b298dec1e356752fcdf63e2ad79cd716f844b054b8dd11a",
           "review_note": "2026-12-16 menu rebuild: name format writes per group scope (SetMode seeds local length/side/ellipsis companions, single-field edits stay single), SetFontOverride moved to GP.FontOverrideSetFor; no menu-side preview drawing added. Before: 2026-11-17: independently reviewed searchIndexed metadata on the existing ephemeral gradient opener; renderer unchanged. 2026-12-06: wording only (a comment and the font family line now name All frames); renderer unchanged. 2026-12-06 legacy7del: removed the unread Render.ComponentOrder list, the ResolveTextDragPixelDelta export chain between HandleDrag and Handles (nothing read it) and, from the UnitSectionShared support source, the dead section notice, tab frame, text slot summary and value text control helpers. No painter changed. 2026-12-07 PORT7 M5: the Fonts page file is split into Model/MSUF_Menu2_Model_Fonts.lua (settings, value lists, writers) and Public/MSUF_Menu2_Fonts.lua (the page rows and sample previews); every function body is byte-identical, only the file strings and the import locals changed. No painter changed. 2026-12-07 PORT7 S-Unit round 2: each Fonts twin pair of the page and the unit editor is one definition here: Rows, FontRow and the row helpers (UnitName, NameLimitReason, NameLimitEditable, ScopeOverrideOn, ShadowEditable, ShadowWaitReason, ShadowOpacityApply) are new code after NameFormatEditor, the export table is rewritten and MSUF_NormalizeStoredFontKeys joined this file's RequireGlobals with the font family write. ShadowMetrics, NormalizeTextAlpha, ConfiguredFontColorPreview, RGB, ResolvePreviewFns, FontRenderingMode and Core are byte-identical. No painter changed. 2026-12-10: Per-field barStyle/fontStyle editor scope ownership extended to Unitframes and Party/Raid scopes; no preview painter changed."
         },
         {
           "file": "Public/MSUF_Menu2_Fonts.lua",
-          "source_sha256": "738d206543eaf6e82ac668f245d251d6419d19ea69413bb8d6540f26bded56d3",
+          "source_sha256": "d145e6642d2ae5f31abff150e698868ed1119d5caab2559e5446cd21064c47dd",
           "review_note": "2026-12-16 menu rebuild: scope notice, hint and override label wording (Own text style / All frames); line endings; no menu-side preview drawing added. Before: 2026-12-07 PORT7 M5: the page rows and sample previews of the former Pages/MSUF_Menu2_GlobalFonts.lua, moved byte-identical; only the file strings and the import locals changed. No painter changed. Round 3: the unused setSide, setChars and setNoEllipsis callbacks of the name-shortening rows were removed; no render change. 2026-12-07 PORT7 S-Unit round 2: the rows read their definitions from Rows in Model/MSUF_Menu2_Model_Fonts.lua (shared with Specs/MSUF_Menu2_Specs_Text.lua); the page keeps its layout and runs RefreshFontPreview and RefreshShadowPreview after the same writes as before. PreviewFontKey, PreviewFontFlags, ApplyPreviewFont, BuildNameFormatPreview and the RefreshFontPreview and RefreshShadowPreview bodies are byte-identical. No painter changed. 2026-12-10: The shared font help names Frame Defaults."
         },
         {
@@ -384,12 +384,12 @@
         },
         {
           "file": "Tools/MSUF_Menu2_Tools_UnitSectionShared.lua",
-          "source_sha256": "0060ad9cb7e7760fc3ca5649e2d55ef84bb01c154c9d9ccb30aadf2f93169a1b",
+          "source_sha256": "8e904fd106590305edda99ba26abf680911b870683fdd854341fee379aad65a4",
           "review_note": "2026-12-16 menu rebuild: copy popup is solid and scaled to the menu; no menu-side preview drawing added. Before: 2026-12-07 PORT7 M4: Pages/MSUF_Menu2_UnitSectionShared.lua split without a change to what it draws: the UI-free helpers (factory profile, name anchors, health change, dispel and portrait lists, fill mode, health text modes, text slot state) to Model/MSUF_Menu2_Model_UnitSectionShared.lua, the section header status, copy popup, health change demo, 3D portrait warning, anchor editor and drag rows to Tools/MSUF_Menu2_Tools_UnitSectionShared.lua. The unused PlaceDropdown and PreviewText went (P0 page-call census appendix B: never entered). No painter changed. 2026-12-10: The per-setting copy popup selects unit destinations and enables Copy when one is selected; StopHealthChangeDemo cancels pending demos when switching away from Unitframes to Frame Defaults."
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/Game/Classic/Auras/MSUF_Auras3_Visuals.lua",
-          "source_sha256": "78033c489354db3b22d172eb74c4321a5d8747a16fd1dda5b02017428999a26d",
+          "source_sha256": "735012bbd1b4a7d22d9817e0c887af1bb00b261177ffa38446f215d3f973365c",
           "review_note": "2026-12-14: The Classic unit lane supplies its own opacity to the existing host alpha sink."
         },
         {
@@ -403,7 +403,7 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Spells.lua",
-          "source_sha256": "8cc823455d038fb54543133613f161fa755276ab3a5de46a58981564467642af"
+          "source_sha256": "7aeb5343095c26034af940e00af0798f13b1e7c7a901c8ccfeb2a8f655a619d5"
         },
         {
           "file": "Preview/MSUF_Menu2_UnitText_NameSample.lua",
@@ -421,19 +421,19 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Presentation.lua",
-          "source_sha256": "c4dc94cbc24575be235d05dbf0286e2001162b7b376d104e3483801ff0daa37e"
+          "source_sha256": "4e23b822dbb767084b548354882bcaa2570d03e8eb0d5334003d07c479471c81"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Model.lua",
-          "source_sha256": "69e9986920d5353e4083a0dccacfcba797540198e127b7f656bc2d2318ce2661"
+          "source_sha256": "d17c65b5a778a671cb417f9f90ec5c52815013c22cf5a7ab095a565f9e5f9249"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Chrome.lua",
-          "source_sha256": "9af59ec24c46f745d769be345c5d81ce5c823bf57f1b0b97875b61ff1f333014"
+          "source_sha256": "2a7a2d997d68b943eaafa74cc9318ff59df251d091a6579d285826dcab7aea24"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Selection.lua",
-          "source_sha256": "6186cb4dc60f8edb91a9215ef0498271e26ac4df30a47fd722d522b013ce567d"
+          "source_sha256": "76b3b8644d8a9ecea25fb6c112d3dbd8d2a274e1e199901c7e5f12bd46999493"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Layers.lua",
@@ -441,23 +441,23 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_View.lua",
-          "source_sha256": "4f3f8e9fbc6f516180cde6eaa1b3bf09e4f7499aa9248cdec992189f87c40bbb"
+          "source_sha256": "4abb25532e3298f0d3aa763c95bc06b49909a3aba704e0c8383891f7f95f1573"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Native.lua",
-          "source_sha256": "b275fc631ce4a551da1e29ce089ac748129e97215d4dd277a3d515968bc9b9c1"
+          "source_sha256": "853e0d1990087cfebe28265d0b306e78196d1bb2291bd6e80fbe42e8e9bcaf0b"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_HandleStorage.lua",
-          "source_sha256": "bd2ed6f16bf7ed16ab7ce67e1975025b067b014d9fe48854645e3d24053d487a"
+          "source_sha256": "db08cf89531db4237ff9f835641902aa290932303b8cf7496cdeb90bc1e74446"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_HandleDrag.lua",
-          "source_sha256": "d575951803eedaf1907b4dc01fa1c3217b8e841ce5b1a58e6bdedfd7b628bb30"
+          "source_sha256": "c87ec21a02bc0a573429da36ff452edb3210256ec42057883c76bfb6de7611f0"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_HandleView.lua",
-          "source_sha256": "170c524062190747fdfdf0fae058e179cd6e1f0c0dd8ac2185cf988eef4143bc"
+          "source_sha256": "1c1e36727230f8d890f26d050c095eefcba332eea8cc16865dfeda3a6c79abc6"
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Handles.lua",
@@ -540,7 +540,7 @@
           252
         ]
       ],
-      "source_sha256": "96d794bfef586d8cb52b35649ee2b93dd6543a14ea89ef4057b630d7c78e8b4a",
+      "source_sha256": "e11dde7d2463641c2ab8d44846ab416417436f8727aa9e293370e9a060b174d5",
       "adapter_exclusions": [
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Castbar.lua",
@@ -558,12 +558,12 @@
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Castbar.lua",
-          "source_sha256": "3e68736384749e643b3b460f875a4ff1e311e4cf350875fe592978e26087abf9",
+          "source_sha256": "bd64160ef74cd2c34787e272a971f366ede7a540c3762cdf3b5ef210927a64df",
           "review_note": "2026-12-02: Preview placement uses the shared Castbars.Anchors and pixel sizing providers. The pooling adapter positions the host sample. 2026-12-20. ComposeScene passes temporary general settings to the castbar scene and clears them when the draft closes. The adapter adds no painting."
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_View.lua",
-          "source_sha256": "b2cdab8ee05afa08537bc5bd9067a53316fa1444d15a65c61baabe1ecfd7e1fc"
+          "source_sha256": "e460279388d9a8e8431cf166d309974558c023a17c18c3125efde619bde383a8"
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Specs.lua",
@@ -571,7 +571,7 @@
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Runtime.lua",
-          "source_sha256": "2f632d9fcd721a8ea0ff96b889e66aad914a5c2b822ee9480270cbe633153a51"
+          "source_sha256": "91e04de6cb7179d48d1bd6c1d09af2997aab4a3e1bcecc528e85c628d60c3fae"
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_ZoomPan.lua",
@@ -579,11 +579,11 @@
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_View_Chrome.lua",
-          "source_sha256": "af2414570f2ca210a5c287e7fdf825adffb0419ef48ef996cdada2767d046854"
+          "source_sha256": "0caa372e9cb594c020eb96100fff9910d013737c13ee056692a2693fd47ebd2b"
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_View_Handles.lua",
-          "source_sha256": "8065efd2be567e1c86456425ab86742e0a59593247a05340f20bd831288a6a4b"
+          "source_sha256": "36b86d5b40f5a67a5c7128cf67b39dac8fc52a21c0fedb8446779073c551e79b"
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/UnitFrames/Engine/MSUF_UF_UnitScene.lua",
@@ -592,7 +592,7 @@
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/UnitFrames/Engine/Group/MSUF_UF_Group_Preview_Samples.lua",
-          "source_sha256": "0f3ef67d212790e4261024995bfb7f64027e9117a1a0745a00cae0501174b070",
+          "source_sha256": "77473b04a2f44e272d623610d2606eb67998aacfcf87312eacaa366095a853b8",
           "review_note": "2026-12-02: The runtime sample routes stepped health and chunked power into its existing shared group painters. The duplicate class helper is consolidated. 2026-12-17: The group sample passes its class to the common health gradient helper for the class-to-red preset."
         },
         {
@@ -606,21 +606,21 @@
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Layout.lua",
-          "source_sha256": "fa1536328532aade2593c0bef00f0e0e67c2b63c9afd76a56d26dca5b82f13f7",
+          "source_sha256": "9e84cf0769dd7f8d50cfd2f5d7defba77d93d95e008a69dc324c23f775a68105",
           "review_note": "2026-12-16 menu rebuild: smart editor reserves 106 px height in the auto-scale fit; no menu-side preview drawing added. Before: 2026-12-02: Castbar preview geometry reads the outline origin from the shared pool, preserving its fallback offsets. 2026-12-15: The preview uses text-on-bar coordinates only while the power bar is detached."
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Presentation.lua",
-          "source_sha256": "c751fce94a1e7f7789e786194e15601b0d300f626ad056d7484788e1f50f83fc"
+          "source_sha256": "00756a99b8255b8076dd2645eb9563a1cd549a67d9b35bfabb44fed7eb6a3cee"
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Selection.lua",
-          "source_sha256": "388e68eb96e4a8a09faa2ce50afd525b35ac94bee73ec32e8a6a87b862720ba0",
+          "source_sha256": "a8ceb03f90ce2755fe0762c1f07817ffb6959d3d3c8db9d8c834cdacb731d02c",
           "review_note": "2026-12-15: Detached power slots report the shared and individual offset together. Edits and reset preserve the shared offset."
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Input.lua",
-          "source_sha256": "37474eed585f3100b2d9259f77be0a10648427bb38e9998f420a0be743875fdf"
+          "source_sha256": "d505a91085df07ce7e722dca55af8c1536bc4107adf5935ee4f2c21fa862f93a"
         }
       ],
       "review_note": "2026-12-17 Target reuses the Player class resource scene with separate bounds and editor handles. 2026-12-16 menu rebuild: ResolveInputs passes the smart-editor flag to the scene (scene.editorSample); no menu-side preview drawing added. Before: 2026-11-01: removed unused pre-scene colour/model graph; moved unchanged castbar composition to its existing owner; bound animation readers to the runtime namespace with forward-load handling. Historical render counts retained. 2026-11-01: target-name visibility getter shared with the footprint pass through the Castbar namespace. 2026-11-01: unchanged composition bodies split into named planning/layout/presentation owners; every added support source pinned; historical counts unchanged. 2026-12-03: the editor supplies a private aura configuration to the existing unit scene. The shared sample uses the native aura workbench; bar-only scenes skip aura setup. Existing unit-frame painting remains runtime-owned. 2026-12-06: re-reviewed the file and its changed support sources against their pinned versions. Render: aura sample count, status sample variants (raid marker, PvP badge) and the part-zoom hooks are scene inputs and view state; the scene still paints through the runtime factories. Model: PlayerPvpSample is data. View and View_Handles: layer rail repaint moved into PaintLayerRail, picker and Open settings controls removed. Presentation: the class resource scene now also calls the shared auxiliary painter (Preview/MSUF_Menu2_ResourceExtrasPreview.lua, which only configures the runtime NewAuxiliarySurface and paints through it; that new file adds no texture or painter of its own). Selection: PaintHandle is the former selection-chrome loop body moved out unchanged, plus status sample cycling as menu state. Input: Escape ends the part zoom and a handle click materializes the zoomed view. UnitScene (runtime): the temp max health sample goes through the element's ApplySample and the editor aura hooks are gone. Existing unit-frame painting remains runtime-owned. 2026-12-06 prevsel: the sample-effect layers follow the part the editor inspects (box._msuf2SampleSections) before the old page's open sections; no painter changed. 2026-12-06 w2menu (B2/B3 review fixes): arrow-key handling checks combat lockdown and routes the keyboard propagate through PreviewHelpers.SetKeyboardPropagate (no SetPropagateKeyboardInput in combat); render output unchanged; independently reviewed. 2026-12-10: Detached castbars and class resources project the applied live centers, widths and scale into preview coordinates. The stand-in is a scene anchor. UnitScene compiles the live spec against its own cached inputs and uses UF.ApplySceneSpec and element sample painters. Lazy handle gears, records and live-input refresh scheduling belong to the editor. Detached-anchor replays cover Mainline and Forever. The pet XP preview lists the runtime PetXPBar element only after registration. Registration requires the Classic family adapter and GetPetExperience. 2026-12-15. The inspector measures the runtime regions and maps focus, dragging, visibility and zoom. UnitScene applies the border mask and propagates a failed apply. Castbar and GCD use their scene and surface factories. Extra health and mana use CPBuilders.NewAuxiliarySurface. Selection borders and isolated sample opacity are editor affordances.",
@@ -712,7 +712,7 @@
           1934
         ]
       ],
-      "source_sha256": "c8550b867bc519dff54a028b34665c9c6dfb3a9c891f1f7af8d071a4960c36bc",
+      "source_sha256": "b2bcfdd9b6c9965f87eab2cbff303cf0d6e812fb7028281f719b29c7794fefc1",
       "adapter_exclusions": [
         {
           "name": "CreateRoundedTexturePreview",
@@ -731,17 +731,17 @@
       "support_sources": [
         {
           "file": "Model/MSUF_Menu2_Model_Bars_Textures.lua",
-          "source_sha256": "280a5fcc2ec8bfeffb4d10a7d38fe3799693b6c52b6ef75f7b00768ce75892a8",
+          "source_sha256": "acd376c5df15322bcf2d64b0b56d5153fd0ae225096449d157498d0c93d9ad8d",
           "review_note": "2026-12-17. ResetScopeOverrides also clears healthBarBackgroundTexture. No rendering changes. 2026-12-16 menu rebuild: texture override reset also clears a unit scope's health texture and own color; no menu-side preview drawing added. Before: 2026-11-24: material samples still use NewRuntimeUnitSurface. 2026-12-06 legacy7del: support source GlobalBars_Textures lost GP.BuildBarMaterialPreview (the old Bars page material preview; no caller, the Bars editor draws its own) with its sample helpers; GlobalBars lost the unused RegisterSegment and ShapePreviewScope. No painter was added. 2026-12-10: The absorb-anchor sample takes its health artwork from the unit health texture resolver. 2026-12-10: Per-field barStyle/fontStyle editor scope ownership extended to Unitframes and Party/Raid scopes; no preview painter changed."
         },
         {
           "file": "Model/MSUF_Menu2_Model_Bars_Shapes.lua",
-          "source_sha256": "83504c5da6dafd2b62d5260bed70b38a30ebc6a9580d3746110c76b214b26af7",
+          "source_sha256": "e745dd470dc27e19a94bee7a088c6ed6725e3b205fb8f724058b4e1491a2e599",
           "review_note": "2026-12-02: The outline section builds controls and refreshes the normal preview through its existing adapter. 2026-12-10: SetSlantedEnabled/SlantedChoiceChanged apply to every enabled unit/group family and request SharedFrameSample refresh."
         },
         {
           "file": "Tools/MSUF_Menu2_Tools_Bars.lua",
-          "source_sha256": "4152bb528a68f4a428a232825357400b4f6ed4f763a9f38ad7850c541ca492fe",
+          "source_sha256": "5e6a4f8dbbca9854e48401c336a8ab5cf57d230caf0ebdf79d9be743df090cbb",
           "review_note": "2026-12-02: The highlight controls configure the existing target, boss and unit highlight preview owners. 2026-12-10: Changing highlight order refreshes the editor row's copy and default actions."
         }
       ],
@@ -776,7 +776,7 @@
           1496
         ]
       ],
-      "source_sha256": "df4372f240a9cb48251b80b5bb815df1b4d788b9edc8b90217ced51d0520f9ea",
+      "source_sha256": "fadcdcfbcd5b5bf6573d60399362058d810a4ae56cf98754eb89b8acc06ce853",
       "adapter_exclusions": [
         {
           "name": "M.RefreshHealthBackgroundInlinePreview",
@@ -796,11 +796,11 @@
       "support_sources": [
         {
           "file": "Model/MSUF_Menu2_Model_Colors.lua",
-          "source_sha256": "3e7cc6cca97b11941c19317261a6864ffc2748618e40e28c1684e6160abb0319"
+          "source_sha256": "c82d402d50ef1b215746a48b6a78bf67b04ad4b34826c3dbe644dd9d5390fb3f"
         },
         {
           "file": "Public/MSUF_Menu2_Colors_Text.lua",
-          "source_sha256": "97ae47e0bde3ca98b87054d3791dc0ee4240aa0b3c24b41c9be6a5be1cad3f15"
+          "source_sha256": "246cb6d937b888077a584aee83a330ba0bba731314ac1e55466772a21ed8eda9"
         },
         {
           "file": "Model/MSUF_Menu2_Model_Colors_Text.lua",
@@ -809,17 +809,17 @@
         },
         {
           "file": "Public/MSUF_Menu2_Colors_Frames.lua",
-          "source_sha256": "dd21e0210f6b2f9960d2f0afa7f9537c7d6dfa4f6977079b871bee90c8674861",
+          "source_sha256": "d8c76478bdf09ffb2aa0f5e7c8597b9e11a09b97df8f33bc1f8aab5288de0cf6",
           "review_note": "2026-12-08 PORT7 W9: the Bar mode row writes through the row's own set (it clears every frame's own mode, as the editor's row does) and the dark tone is gated by the row's own DarkToneUsed; only Build.Appearance and one import changed. Build.Background is byte-identical and now sits at 105-199, one line up. The background preview still uses its reviewed runtime owner."
         },
         {
           "file": "Model/MSUF_Menu2_Model_Colors_Frames.lua",
-          "source_sha256": "1fc6b7303a877e7fea57491cff6f1d32835f4579d1a8a5f88a525a639d901194",
+          "source_sha256": "3be6d611fe5ade254b8317a2cfaf4dcab87667971722e20e3f6117669641454e",
           "review_note": "2026-12-16: WriteCastOverride restores an absent key on toggle back. The change only concerns storage. Color application and rendering are unchanged. 2026-12-16 menu rebuild: dark tone and global bar mode / health gradient writes go through ControlSchema companions and projections; no menu-side preview drawing added. Before: 2026-12-08 PORT7 W9: one bar mode write clears every frame's own mode for the page and the editor, and the row's undo step is the whole profile; the dark tone gate comment names the one rule. Row definitions and comments only, no preview painter. 2026-12-15. The outline picker preserves existing opacity when none is supplied. The preview renderer is unchanged. 2026-12-17: The color model accepts green-to-red and class-to-red health modes and offers both as choices. No paint path is added."
         },
         {
           "file": "Public/MSUF_Menu2_Colors_Host.lua",
-          "source_sha256": "bceca62ab6be64d5b506f8e129c77a737f837681f39bdf4f423948e531813c20"
+          "source_sha256": "c46c63040848adaa98f40bb81d8f643d385394a2f6f208bd39ee4ff32efab284"
         }
       ],
       "review_note": "2026-10-24 H3 scene-input ownership / H4 responsibility split; baseline counts retained, moved adapters pinned. 2026-11-01: reviewed selector search metadata and shared host lifecycle; Background adapter lives in Frames, with runtime painting unchanged. 2026-11-05: reviewed explicit global color-mode setter and reapply metadata; Background adapter and runtime painting unchanged. 2026-12-06: re-reviewed the file and its three support sources against their pinned versions. AdvancedColors: SchemaRowSpec is the former inline bind body lifted to file scope. Text, Frames: reset buttons, gradient color rows, bar mode cards, castbar detail colors and Boss highlight row lifted to shared functions unchanged; the bar gradient sample surface is still the runtime unit surface. Host: the editor-source branch was removed. No painter added. 2026-12-07 PORT7 M3 (OD-P7-4 path-only renewal): the page moved without a change to what it draws. AdvancedColors split into Model/MSUF_Menu2_Model_Colors.lua (color api, apply routes, readers and writers, M.ColorsBackgroundMode, M.RefreshActiveHealthBackgroundInlinePreview) and Public/MSUF_Menu2_Colors.lua (the color controls and M.RefreshHealthBackgroundInlinePreview, unchanged); Text, Frames and Host split the same way into Model/MSUF_Menu2_Model_Colors_*.lua and Public/MSUF_Menu2_Colors_*.lua, all pinned here as support sources. Build.Background (unchanged) is pinned at its current lines. No painter was added. Counts retained. Round 2: the native swatch undo-state attach moved from the Colors context into Public/MSUF_Menu2_Colors.lua (after the reviewed lines) and the unused RequireGlobals left Model_Colors; no preview painter line changed, the exclusion 42-55 stays. 2026-12-07 PORT7 S-Bars/Colors/Power (p7sbars): the page's color rows, resets and switches read one Model definition each (Model_Colors ColorRow/RowMeta/ApiColorRows/TableColorRow/DISPEL_ROWS, Model_Colors_Text and Model_Colors_Frames row tables); Public/MSUF_Menu2_Colors.lua dropped the typed swatch helpers (ApiColorAt, GeneralColorAt, ApiOrGeneralColorAt, TableColorAt, Build*ColorSpecs) for RowColorAt/ResetAt. Hunk-reviewed: M.RefreshHealthBackgroundInlinePreview and Build.Background are byte-identical and their callees unchanged (exclusions shifted to 36-49 and 106-200); reviewed_ranges stay in baseline coordinates. No painter added; counts retained. Same day, a cost follow-up changed only Model row builders (getter defaults, the texture layer path), the Appearance refresh (one bar mode read) and the specs; no reviewed line or exclusion moved. Review round: the Appearance refresh reads the rows' own gates, the castbar section names its cast rows by setter, the power background switch writes through its row's write, plus Model comments and one dead export; no reviewed line or exclusion moved. Round 3: the Model_Colors row-kit comment names a row's meta; no reviewed line or exclusion moved. 2026-12-08 PORT7 W9 (colormode): the Bar mode pick clears every frame's own mode on the page and in the editor through one write (Model_Colors_Frames SetGlobalBarMode; SetBarModeKeepingFrames and the Parts.SetGlobalBarMode export went), the page reads the dark tone gate from the row, and the row's undo step is whole-profile. Hunk-reviewed: M.RefreshHealthBackgroundInlinePreview (36-49, in Public/MSUF_Menu2_Colors.lua, unchanged) and Build.Background are byte-identical, so no preview path changed; the Background exclusion moved from 106-200 to 105-199 because Public/MSUF_Menu2_Colors_Frames.lua lost one import line above it; reviewed_ranges stay in baseline coordinates. No painter added; counts retained. 2026-12-10: The Colors host creates section bodies in stages. The bars and gradients sections keep their original owners and setters. Texture and unit changes call the shared UFPreview refresh. 2026-12-15. Color scopes, font settings and navigation feed the runtime frame and text painters."
@@ -918,7 +918,7 @@
           800
         ]
       ],
-      "source_sha256": "7733aebfdeae3870e80bc5bf891c6bc044df88c4cb27b4439bcde48b002504a6",
+      "source_sha256": "e465c100354bbe44be43a12766ec68f7e30048be4c9387616356dd0225bf65c3",
       "adapter_exclusions": [
         {
           "name": "AddDropdownBarPreviewLane",
