@@ -682,7 +682,7 @@ local function CompilePrediction(kind, conf, texture, out)
     absorbEnabled = absorbMode == nil or absorbMode == ABSORB_DISPLAY.BAR or absorbMode == ABSORB_DISPLAY.LEGACY_BAR_AND_TEXT
   end
   local absorb = absorbEnabled ~= false
-  local heal = GF.IsHealPredictionEnabled and GF.IsHealPredictionEnabled(kind, conf) or conf.healPredEnabled == true
+  local heal = GF.IsHealPredictionEnabled(kind, conf)
   local healAbsorb = ScopedValue(conf, general, "healAbsorbEnabled", true) ~= false
   local healTest = AbsorbTextureTestEnabledForScope(kind, "heal")
   local absorbTest = AbsorbTextureTestEnabledForScope(kind, "absorb")

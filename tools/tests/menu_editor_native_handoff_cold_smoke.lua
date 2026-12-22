@@ -340,6 +340,13 @@ for _, tab in ipairs(M.GroupSpecs.SCOPE_VALUES) do
         assert(mw.core.GF.CompileSpecFromConf(scopeName, config).prediction.absorb == on, scopeName)
     end
     CheckAbsorb(true)
+    -- A scope that follows the shared look takes its heal prediction switch too, not a leftover of its own.
+    local general = mw.env.MSUF_DB.general
+    local shared, legacy = general.healPredEnabled, general.showSelfHealPrediction
+    general.healPredEnabled, general.showSelfHealPrediction, config.healPredEnabled = false, false, true
+    assert(mw.core.GF.CompileSpecFromConf(scopeName, config).prediction.heal == false,
+        "a scope's leftover heal prediction switch beat the shared Off: " .. scopeName)
+    general.healPredEnabled, general.showSelfHealPrediction, config.healPredEnabled = shared, legacy, false
     local oldBar, oldMode = config.enableAbsorbBar, config.absorbTextMode
     assert(owner.SetPresence(pos, scopeName, false) and owner.SetPresence(neg, scopeName, false) and owner.SetPresence(heal, scopeName, false))
     CheckAbsorb(false)
