@@ -349,9 +349,9 @@ local function FrameHasAuraVisualState(frame)
             or frame._msufA3ClassicDispelSymbolsActive == true)
 end
 
-local function ClearFrameAuraVisualState(frame)
+local function ClearFrameAuraVisualState(frame, cfg)
     if not frame then return false end
-    local purgeChanged = frame._msufA3PurgeActive == true and UpdatePurgeVisual(frame) or false
+    local purgeChanged = frame._msufA3PurgeActive == true and not (cfg and cfg.purgeEnabled) and UpdatePurgeVisual(frame) or false
     local symbolChanged = renderer.HideDispelSymbols(frame) or purgeChanged
     if not FrameHasAuraVisualState(frame) then
         return symbolChanged
@@ -380,7 +380,7 @@ end
 local function UpdateFrameAuraVisualState(frame, state, cfg, unit, stripeOnly)
     local visual = cfg and cfg.visual
     if not (visual and visual.enabled == true) then
-        return ClearFrameAuraVisualState(frame)
+        return ClearFrameAuraVisualState(frame, cfg)
     end
     local debuffLane = state and state.lanes and state.lanes.debuff
     -- The stripe alone shows the debuffs the lane's filter matches.
@@ -422,7 +422,7 @@ local function UpdateFrameAuraVisualState(frame, state, cfg, unit, stripeOnly)
     end
     local lane = debuffLane
     if not (lane and lane.config and lane.config.enabled == true) then
-        return ClearFrameAuraVisualState(frame)
+        return ClearFrameAuraVisualState(frame, cfg)
     end
     if lane._msufA3VisualCacheReady == true then
         local anyDebuff = lane._msufA3VisualAnyDebuff == true

@@ -2,15 +2,29 @@
 local root, flavor = assert(arg[1]):gsub("/$", ""), arg[2] or "Mainline"
 local Harness = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))()
 local aura = { isHelpful = true, auraInstanceID = 9123, spellId = 987654, icon = 134400, applications = 1, duration = 0, name = "Test" }
+local curse = { isHarmful = true, auraInstanceID = 9124, spellId = 987655, icon = 134400, dispelName = "Magic", name = "Harm" }
+local stealable, targetPresent
 local h = Harness.New(root, flavor, { beforeBoot = function(world)
     world.env.MAX_BOSS_FRAMES = 5
     if flavor == "Vanilla" or flavor == "TBC" or flavor == "Mists" then
+        local exists = world.env.UnitExists
+        world.env.UnitExists = function(unit) return (targetPresent and unit == "target") or exists(unit) end
         local api = world.env.C_UnitAuras
+        api.GetAuraDataByIndex = function(unit, index, filter)
+            if targetPresent and unit == "target" and index == 1 then
+                if filter == "HARMFUL" then return curse end
+                if filter == "HELPFUL" then return stealable end
+            end
+        end
         api.GetAuraSlots = function(unit, filter)
             if unit == "party1" and filter:find("HELPFUL", 1, true) then return nil, 1 end
+            if targetPresent and unit == "target" then
+                if filter == "HARMFUL" then return nil, 2 end
+                if filter == "HELPFUL" and stealable then return nil, 1 end
+            end
         end
-        api.GetAuraDataBySlot = function() return aura end
-        api.GetAuraDataByAuraInstanceID = function() return aura end
+        api.GetAuraDataBySlot = function(_, slot) return slot == 2 and curse or aura end
+        api.GetAuraDataByAuraInstanceID = function(_, id) return id == curse.auraInstanceID and curse or aura end
     end
     -- Native FlipBook geometry is absent from the shared widget emulator.
     local methods = world.widgets.Methods
@@ -102,4 +116,22 @@ if classic then
         assert(tostring(button.Count:GetText() or "") == expected, "stale stack text on refresh")
     end
     print("PASS Classic indicator stack reuse")
+    targetPresent = true
+    local target = h.env.CreateFrame("Frame", nil, host)
+    local border = { purge = true, dispel = true, dispelTrigger = "DISPEL_TYPE", prioEnabled = true, prioOrder = { "purge", "dispel" } }
+    target.MSUFUnitKey, target.MSUFSpec = "target", { border = border }
+    aura.isStealable, stealable = true, aura
+    A3.BumpRuntimeConfig()
+    h.UF.ApplyElementToFrame(target, "Auras")
+    assert(target._msufA3PurgeActive and target._msufA3DispelActive, "both sensors must start active")
+    border.dispel = false
+    A3.InvalidateUnitRuntimeConfig("target")
+    h.UF.ApplyElementToFrame(target, "Auras")
+    assert(target._msufA3PurgeActive and not target._msufA3DispelActive, "disabling Dispel cleared Purge")
+    h.UF.elements.Auras.Update(target, "UNIT_AURA", "target", { updatedAuraInstanceIDs = { aura.auraInstanceID } })
+    assert(target._msufA3PurgeActive)
+    stealable = nil
+    h.UF.elements.Auras.Update(target, "UNIT_AURA", "target", { removedAuraInstanceIDs = { aura.auraInstanceID } })
+    assert(not target._msufA3PurgeActive, "Purge outlived its buff")
+    print("PASS Classic independent Purge")
 end
