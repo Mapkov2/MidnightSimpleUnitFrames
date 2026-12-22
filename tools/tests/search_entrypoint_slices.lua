@@ -362,6 +362,18 @@ Drain()
 assert(Signature(M.searchResults) == expected, "reopening changed results")
 local view = M.cache.search._msuf2SearchView
 assert(view.rows[1].rec and view.rows[1].button:IsShown(), "async completion did not repaint cached search widgets")
+-- Closing the menu after a header-field search clears M.searchQuery so reopening /msuf search does not list stale hits.
+M.SearchBridge.RunSearchQuery("castbar")
+Drain()
+assert(M.nav.searchBox:GetText() == "castbar" and #M.searchResults > 0, "user search did not populate header and results")
+M.HideSlashMenuAndMinibar(M.frame)
+Drain()
+assert(M.nav.searchBox:GetText() == "" and (M.searchQuery or "") == "" and M.Search._RenderContext.SEARCH_STATE.request == nil,
+    "closing the menu after a typed search kept stale query: " .. tostring(M.searchQuery))
+assert(M.Open("search") ~= false)
+Drain()
+assert(#(M.searchResults or {}) == 0 and not (view.rows[1] and view.rows[1].button:IsShown()),
+    "reopening search after closing a typed search still showed old results")
 print(string.format("search entry points (%s): %d slices, maximum clock budget %.2f ms; results identical; wall callback max %.2f ms", arg[2], slices, max, wallMax))
 
 -- Companion dictionaries keep cold writes and deletions while the source is pending.

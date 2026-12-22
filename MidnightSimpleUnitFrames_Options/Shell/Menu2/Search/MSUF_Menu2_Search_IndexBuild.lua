@@ -1897,6 +1897,12 @@ end
 RunSearchInputQuery = function(query, openPage)
     if SearchCombatLocked() or SearchMenuClosed() then
         CancelSearchBackgroundIndex()
+        if TrimText(query) == "" then
+            M.searchQuery = ""
+            M.searchResultsPending = nil
+            SEARCH_STATE.request = nil
+            SetSearchResults(nil, "")
+        end
         return
     end
     query = TrimText(query)
