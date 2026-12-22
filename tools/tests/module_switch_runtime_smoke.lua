@@ -67,9 +67,26 @@ local function Caller()
     return "?", 0
 end
 
+-- Opt-in castbar extras with a driver of their own. Every profile asks for them, so each switch path below meets them.
+local function WithExtras(general)
+    general.showGCDBar, general.gcdBarDetached, general.gcdBarIdle = true, true, true
+    return general
+end
+-- What the extras still run: "" once they are dead.
+local function LiveExtras(world)
+    local out = {}
+    for _, frame in ipairs(world.widgets.frames) do
+        local name = frame:GetName()
+        if name == "MSUF_GCDBarDriver" and frame.events.UNIT_SPELLCAST_SUCCEEDED then out[#out + 1] = "GCD event" end
+        if name == "MSUF_DetachedGCDBar" and frame:IsShown() then out[#out + 1] = "GCD bar" end
+    end
+    return table.concat(out, ", ")
+end
+
 -- Three pets in columns of two need both pet headers.
 local function Party(partyAnchor)
-    return { enabled = true, anchorToFrame = partyAnchor, showSolo = true, petsEnabled = true, petsColumns = 2, petsMaxCount = 3, healerManaEnabled = true,
+    return { enabled = true, anchorToFrame = partyAnchor, showSolo = true, petsEnabled = true, petsColumns = 2, petsMaxCount = 3,
+        healerManaEnabled = true,
         buffCoverageEnabled = true, buffCoverageCombat = true }
 end
 
@@ -95,6 +112,9 @@ local function Login(general, partyAnchor)
     env.GetRealmName = function() return "Realm" end
     env.UnitHealth, env.UnitHealthMax = function() return 100 end, function() return 100 end
     env.UnitPower, env.UnitPowerMax = function() return 0 end, function() return 5 end
+    if flavor == "Mainline" then
+        env.C_Spell = setmetatable({ GetSpellCooldownDuration = function() end }, { __index = env.C_Spell })
+    end
     local methods = world.widgets.Methods
     for _, name in ipairs({ "SetRoundLayoutToNearestPixel", "SetScaleAnimationMode", "SetTextureSliceMargins",
         "SetTextureSliceMode", "SetToFinalAlpha", "SetVertexColorFromBoolean", "GetTargetInfo" }) do
@@ -152,18 +172,18 @@ local function Login(general, partyAnchor)
         MSUF_GlobalDB = {
             profiles = { Switches = {
                 _msufProfileSchema = core.ProfilePolicy.CurrentSchema,
-                general = general,
+                general = WithExtras(general),
                 gf_party = Party(partyAnchor),
             },
             -- Both switches on: a switch to it must not start an off system before the reload.
             Plain = {
                 _msufProfileSchema = core.ProfilePolicy.CurrentSchema,
-                general = {},
+                general = WithExtras({}),
                 gf_party = Party(partyAnchor),
             },
             Off = {
                 _msufProfileSchema = core.ProfilePolicy.CurrentSchema,
-                general = { unitFramesOff = true, groupFramesOff = true },
+                general = WithExtras({ unitFramesOff = true, groupFramesOff = true }),
                 gf_party = Party(),
             } },
             char = { ["Tester-Realm"] = { activeProfile = "Switches" } },
@@ -272,7 +292,7 @@ local function QueueRestrictedRead(world)
 end
 
 -- Edit Mode movers by system: the group blocks are gf_*, the unit frame elements are these.
-local UNIT_MOVERS = { "^player$", "^target$", "^focus$", "^targettarget$", "^focustarget$", "^pet$", "^pettarget$",
+local UNIT_MOVERS = { "^external:msuf%.gcd:", "^player$", "^target$", "^focus$", "^targettarget$", "^focustarget$", "^pet$", "^pettarget$",
     "^boss$", "^arena$", "^arena_trinket$", "^castbar_", "^classpower$", "^power_", "^aura" }
 local function MoverSystem(key)
     if key:find("^gf_") then return "groupframes" end
@@ -283,6 +303,8 @@ end
 local bothOnFrames
 do
     local world, core, live, Settle = Login({})
+    local extras = flavor == "Mainline" and "GCD event, GCD bar" or flavor == "Forever" and "" or "GCD event"
+    Check(LiveExtras(world) == extras, "with both systems on the castbar extras run " .. LiveExtras(world))
     Check(core.Lifecycle.SystemOff("unitframes") == false and core.Lifecycle.SystemOff("groupframes") == false,
         "systems reported off without a switch")
     Check(core.HostAPI.UnitFramesOff() == false, "the host API reports Unit Frames off with both systems on")
@@ -340,6 +362,7 @@ do
     Check(env.MSUF_DB.general.unitFramesOff == true and env.MSUF_DB.general.groupFramesOff == true, "the switches were not written")
     Check(Lifecycle.SystemOff("unitframes") and Lifecycle.SystemOff("groupframes"), "a stopped system still reads as running")
     Check(core.HostAPI.UnitFramesOff() == true, "the host API reports stopped Unit Frames as running")
+    Check(LiveExtras(world) == "", "the stop left " .. LiveExtras(world))
     -- A profile apply, and turning back on before the reload, must not bring them back.
     Check(Lifecycle.SetSystemWantedOff("unitframes", false) == true and env.MSUF_DB.general.unitFramesOff == nil,
         "turning Unit Frames back on was not written")
@@ -355,6 +378,7 @@ do
     Check(#shown == 0, "unit frame(s) still shown after the stop: " .. table.concat(shown, ", "))
     local castbar = env.MSUF_PlayerCastBar
     Check(not (castbar and castbar:IsShown()), "the MSUF player castbar is still shown after the stop")
+    Check(LiveExtras(world) == "", "the profile switch after the stop revived " .. LiveExtras(world))
     local party = GF.headers.party
     Check(not (party and party:IsShown()), "the party header is still shown after the stop")
     local castbars = core.Castbars.Config
@@ -389,6 +413,7 @@ do
     world:LeaveCombat()
     Settle()
     Check(Lifecycle.SystemOff("unitframes") and Lifecycle.SystemOff("groupframes"), "the apply at combat end did not stop the systems")
+    Check(LiveExtras(world) == "", "the off profile left " .. LiveExtras(world))
     local prompt = prompts[1]
     Check(#prompts == 1 and prompt.key == "MSUF2_MODULE_SWITCH_RELOAD" and prompt.reload == true
         and prompt.text:find("Unit Frames are off", 1, true) and prompt.text:find("Group Frames are off", 1, true),

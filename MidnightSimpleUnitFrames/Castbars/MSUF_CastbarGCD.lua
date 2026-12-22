@@ -31,6 +31,7 @@ local IS_FOREVER = ns.Client.IsForever == true
 -- allocate nothing after the first use of a key.
 local Scheduler = ns.Scheduler
 local ScheduleAfter, CancelScheduled = Scheduler.ScheduleAfter, Scheduler.CancelScheduled
+local SystemOff = ns.Lifecycle.SystemOff
 
 --- The classic "Global Cooldown" dummy spell: querying its cooldown yields the
 --- player's current GCD window.
@@ -80,11 +81,11 @@ local function PlayerInCombat()
 end
 
 --- A client that cannot fill the bar (no Duration API, or Forever without the
---- GCD spell) never shows the separate bar or its mover, even when an
---- imported profile asks for it.
+--- GCD spell) and a session with Unit Frames off never show the separate bar
+--- or its mover, even when an imported profile asks for it.
 local function DetachedWantedFromGeneral(g)
     local spellAPI = C_Spell
-    return g ~= nil and g.gcdBarDetached == true and GCDBarSupported()
+    return g ~= nil and g.gcdBarDetached == true and GCDBarSupported() and not SystemOff("unitframes")
         and type(spellAPI) == "table" and type(spellAPI.GetSpellCooldownDuration) == "function"
 end
 local function DetachedWanted()
@@ -601,7 +602,7 @@ local function SyncRegistration()
     if detachedFrame and detachedFrame._moverRegistered then
         EditModeAPI.RefreshElement("MSUF.GCD", "bar")
     end
-    local want = IsGCDBarEnabled() and GCDBarSupported()
+    local want = IsGCDBarEnabled() and GCDBarSupported() and not SystemOff("unitframes")
     local g = GeneralDB()
     -- Settings can change during an instant. The detached surface was refreshed above.
     if want and activeFrame and activeFrame._msufGCDActive and not activeFrame._msufDetachedGCD
