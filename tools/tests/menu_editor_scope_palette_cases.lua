@@ -834,6 +834,30 @@ return function(world, w)
             end
             assert(tested == (key == "Auras" and 3 or 1), key .. " did not expose all added colors (" .. tested .. ")")
         end
+        -- One pick paints the icons of every aura type. Cancel gives each type its own color back, and none to a type that stored none.
+        local appearance = w.core.MSUF_Auras3.MenuModel
+        local styles = db.auras3.shared.appearanceIconStyles
+        styles.externals = nil
+        for label, key in pairs({ ["Icon Border Color"] = "styleBorderColor", ["Icon Shadow Color"] = "styleShadowColor" }) do
+            appearance.WriteSharedAppearanceValue("buff", key, { 1, 0, 0, .7 })
+            appearance.WriteSharedAppearanceValue("debuff", key, { 0, 1, 0, .4 })
+            M.ClearHistory()
+            local options = M.AurasParts.IconStyleColorOptions("all")
+            local open, picker = M.Widgets.OpenColorContextPicker
+            M.Widgets.OpenColorContextPicker = function(...) picker = open(...) return picker end
+            M.Widgets.OpenContextColors(nil, options)
+            M.Widgets.OpenColorContextPicker = open
+            picker:SetOwner(ByLabel(picker.owners, label))
+            picker:Apply(.27, .38, .49)
+            for _, kind in ipairs(appearance.ALL_APPEARANCE_KINDS) do
+                assert(styles[kind][key][1] == .27, label .. " did not paint " .. kind)
+            end
+            picker:Finish(true)
+            assert(table.concat(styles.buff[key], ",") == "1,0,0,0.7", label .. ": Cancel changed Buffs")
+            assert(table.concat(styles.debuff[key], ",") == "0,1,0,0.4", label .. ": Cancel gave Debuffs the color of Buffs")
+            assert(styles.externals == nil, label .. ": Cancel stored a color for External defensives")
+            assert(M.GetHistoryState().undoCount == 0, label .. ": Cancel left an Undo step")
+        end
     end
     local unit = M.EditorPilot.Open("player", "Defensive Buffs")
     Open(unit, "player", "Defensive Buffs")

@@ -420,8 +420,35 @@ local function CreateIconStyleApply(StyleState, iconStyleGates)
     end
     return ApplyIconStyleRuntime, IconStyleWrite, FlushIconStyleApply, ScheduleIconStyleReleaseApply, QueueIconStyleApply
 end
+-- Each written type's own stored color or its absence: Cancel must not hand the read type's color to the others.
+local function IconStyleColorState(kinds, colorKey, reason, Apply)
+    local function Styles()
+        local _, shared = Model.EnsureDB()
+        return shared.appearanceIconStyles or {}
+    end
+    return function()
+        local styles, saved = Styles(), {}
+        for _, kind in ipairs(kinds) do
+            local style = styles[kind]
+            saved[kind] = { missing = not style, color = style and style[colorKey] }
+        end
+        return saved
+    end, function(saved)
+        local styles = Styles()
+        for kind, old in pairs(saved) do
+            local style = styles[kind]
+            if style then
+                A3.IconSkins.BeforeWrite(kind, style)
+                style[colorKey] = old.color
+                if old.missing and not next(style) then styles[kind] = nil end
+            end
+        end
+        Apply(reason)
+    end
+end
 -- One RGB target of the Icon Border & Shadow ::: picker; alpha stays on its slider.
-local function IconStyleColorTarget(label, historyLabel, colorKey, defaultColor, reason, ReadColor, Write)
+local function IconStyleColorTarget(label, historyLabel, colorKey, defaultColor, reason, ReadColor, Write, kinds, Apply)
+    local captureState, restoreState = IconStyleColorState(kinds, colorKey, reason, Apply)
     return {
         label = label,
         historyLabel = historyLabel,
@@ -433,6 +460,7 @@ local function IconStyleColorTarget(label, historyLabel, colorKey, defaultColor,
             local c = ReadColor(colorKey, defaultColor)
             Write(colorKey, { r, g, blue, c[4] or defaultColor[4] }, reason)
         end,
+        captureState = captureState, restoreState = restoreState,
         defaultR = 0, defaultG = 0, defaultB = 0,
     }
 end
@@ -453,7 +481,8 @@ local ICON_STYLE_SHADOW_DEFAULT = { 0, 0, 0, 0.8 }
 function Parts.IconStyleColorOptions(kind)
     local writeAll = kind == "all" or kind == nil
     local readKind = writeAll and "buff" or kind
-    local _, IconStyleWrite = CreateIconStyleApply({ appearanceKind = readKind, writeAll = writeAll, RefreshStylePreview = Idle }, { Apply = Idle })
+    local kinds = writeAll and Model.ALL_APPEARANCE_KINDS or { readKind }
+    local Apply, IconStyleWrite = CreateIconStyleApply({ appearanceKind = readKind, writeAll = writeAll, RefreshStylePreview = Idle }, { Apply = Idle })
     local function ReadColor(colorKey, defaultColor)
         local c = type(Model.ReadSharedAppearanceValue) == "function"
             and Model.ReadSharedAppearanceValue(readKind, colorKey, defaultColor) or defaultColor
@@ -468,9 +497,9 @@ function Parts.IconStyleColorOptions(kind)
         getTargets = function()
             return {
                 IconStyleColorTarget("Icon Border Color", "Aura icon border color", "styleBorderColor",
-                    ICON_STYLE_BORDER_DEFAULT, "AURAS3_ICON_STYLE_BORDER_COLOR", ReadColor, IconStyleWrite),
+                    ICON_STYLE_BORDER_DEFAULT, "AURAS3_ICON_STYLE_BORDER_COLOR", ReadColor, IconStyleWrite, kinds, Apply),
                 IconStyleColorTarget("Icon Shadow Color", "Aura icon shadow color", "styleShadowColor",
-                    ICON_STYLE_SHADOW_DEFAULT, "AURAS3_ICON_STYLE_SHADOW_COLOR", ReadColor, IconStyleWrite),
+                    ICON_STYLE_SHADOW_DEFAULT, "AURAS3_ICON_STYLE_SHADOW_COLOR", ReadColor, IconStyleWrite, kinds, Apply),
             }
         end,
     }
