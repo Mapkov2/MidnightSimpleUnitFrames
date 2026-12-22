@@ -331,18 +331,13 @@ local function WriteOutlineValue(scope, dest, value)
     end
 end
 
-local function ReadNameFormatBundle(scope, conf)
-    local g = M.GlobalPage.G()
-    if IsGroupScope(scope) then
-        local mode = conf.nameFormat or (conf.nameShortenEnabled and "CUT" or "FULL")
-        return mode, tonumber(conf.nameMaxChars) or tonumber(g.shortenNameMaxChars) or 6,
-            conf.nameClipSide or g.shortenNameClipSide or "RIGHT",
-            conf.nameNoEllipsis == true
-    end
-    local mode = conf.nameFormat or (conf.shortenNames and "CUT" or "FULL")
-    return mode, tonumber(conf.shortenNameMaxChars) or tonumber(g.shortenNameMaxChars) or 6,
-        conf.shortenNameClipSide or g.shortenNameClipSide or "LEFT",
-        conf.shortenNameShowDots == false
+local function ReadNameFormat(names)
+    return M.GlobalPage.FontScopeGet("nameFormat") or (names.Enabled() and "CUT" or "FULL"), names.Chars(), names.Side(), names.NoEllipsis()
+end
+-- Format, length, side and dots as the frame's own rows read them: what it does not own comes from All frames.
+local function ReadNameFormatBundle(scope)
+    local parts = M.GlobalFontsParts
+    return M.UnitEditorRows.ScopedInvoker("editorFontScope", scope)(ReadNameFormat, IsGroupScope(scope) and parts.GroupName or parts.UnitName)
 end
 
 -- A format without a limit does not use the length, side and dots: a write leaves the saved ones alone, as the format's row does.
@@ -384,7 +379,7 @@ local function TransferFont(destScope, sourceScope, source, field, into)
     elseif OUTLINE_FONT_FIELDS[field] then
         WriteOutlineValue(destScope, dest, ReadOutlineValue(sourceScope, source))
     elseif NAME_FORMAT_FIELDS[field] then
-        WriteNameFormatBundle(destScope, dest, ReadNameFormatBundle(sourceScope, source))
+        WriteNameFormatBundle(destScope, dest, ReadNameFormatBundle(sourceScope))
     elseif field == "nameColorMode" or field == "nameClassColor" then
         local mode = NameColorMode(sourceScope)
         dest.nameColorMode = mode
@@ -502,7 +497,7 @@ local function OwnsOther(scope, conf, g, kind, field)
     if kind == "font" then
         if OUTLINE_FONT_FIELDS[field] then return ReadOutlineValue(scope, conf) ~= ReadOutlineValue("shared", g) end
         if NAME_FORMAT_FIELDS[field] then
-            local mode, chars, side, noDots = ReadNameFormatBundle(scope, conf)
+            local mode, chars, side, noDots = ReadNameFormatBundle(scope)
             return mode ~= (g.nameFormat or (M.GlobalPage.DB().shortenNames and "CUT" or "FULL"))
                 or chars ~= (tonumber(g.shortenNameMaxChars) or 6) or noDots ~= (g.shortenNameShowDots == false)
                 or side ~= (g.shortenNameClipSide or (IsGroupScope(scope) and "RIGHT" or "LEFT"))
@@ -560,7 +555,7 @@ local function PromoteToDefault(sourceScope, kind, field)
             g.boldText = val == "THICKOUTLINE"
             g.noOutline = val == "NONE"
         elseif NAME_FORMAT_FIELDS[field] then
-            local mode, maxChars, clipSide, noEllipsis = ReadNameFormatBundle(sourceScope, source)
+            local mode, maxChars, clipSide, noEllipsis = ReadNameFormatBundle(sourceScope)
             g.nameFormat = mode
             GP.DB().shortenNames = mode == "CUT" or mode == "ABBREV_CUT"
             if NameLimit(mode) then
