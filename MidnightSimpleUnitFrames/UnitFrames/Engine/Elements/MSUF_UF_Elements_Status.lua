@@ -539,29 +539,29 @@ local function HideField(frame, field)
 end
 
 local CONFIGURED_REGION_DEFS = {
-  -- key, field, groupField, hide, aliases, texture, text, state, clearSummon, resetTexCoord
-  -- Raid marker texture is owned by UpdateRaidMarker / PaintSampleIndicators so structural refreshes keep custom icons.
+  -- key, field, groupField, hide, aliases, text, state, clearSummon
+  -- The raid marker and phase art belongs to UpdateRaidMarker, UpdatePhase and the preview painters: a structural refresh keeps it.
   { "raidMarker", "raidTargetIcon", "raidIcon", { "raidIcon", "raidTargetIcon" }, { "raidTargetIcon", "raidMarkerIndicator" } },
   { "role", "roleIcon" },
   { "leader", "LeaderIndicator", "leaderIcon", { "leaderIcon", "LeaderIndicator" }, { "LeaderIndicator", "leaderIcon" } },
   { "assist", "assistIcon" },
-  { "level", "levelText", nil, nil, nil, nil, true },
-  { "bossNumber", "bossNumberText", nil, nil, nil, nil, true },
-  { "race", "raceText", nil, nil, nil, nil, true },
-  { "classText", "classStatusText", nil, nil, nil, nil, true },
-  { "raidGroup", "raidGroupNameText", nil, nil, nil, nil, true },
+  { "level", "levelText", nil, nil, nil, true },
+  { "bossNumber", "bossNumberText", nil, nil, nil, true },
+  { "race", "raceText", nil, nil, nil, true },
+  { "classText", "classStatusText", nil, nil, nil, true },
+  { "raidGroup", "raidGroupNameText", nil, nil, nil, true },
   { "elite", "eliteIcon" },
-  { "statusText", "statusIndicatorText", nil, nil, nil, nil, true },
-  { "combat", "combatStateIndicatorIcon", nil, nil, nil, nil, nil, "combat" },
-  { "resting", "restingIndicatorIcon", nil, nil, nil, nil, nil, "resting" },
+  { "statusText", "statusIndicatorText", nil, nil, nil, true },
+  { "combat", "combatStateIndicatorIcon", nil, nil, nil, nil, "combat" },
+  { "resting", "restingIndicatorIcon", nil, nil, nil, nil, "resting" },
   { "incomingRes", "incomingResIndicatorIcon", "resurrectIcon", { "resurrectIcon", "incomingResIndicatorIcon" }, { "incomingResIndicatorIcon",
-    "IncomingResIndicator" }, nil, nil, "incomingRes" },
+    "IncomingResIndicator" }, nil, "incomingRes" },
   { "pvp", "pvpIndicatorIcon", "pvpIcon", { "pvpIcon", "pvpIndicatorIcon" }, { "pvpIndicatorIcon", "pvpIcon" } },
-  { "stance", "stanceIndicatorText", nil, nil, nil, nil, true },
+  { "stance", "stanceIndicatorText", nil, nil, nil, true },
   { "readyCheck", "readyCheckIcon" },
-  { "summon", "summonIcon", nil, nil, nil, nil, nil, nil, true },
-  { "phase", "phaseIcon", nil, nil, nil, Media.PHASE_TEXTURE, nil, nil, nil, true },
-  { "layerStatus", "layerStatusText", nil, nil, nil, nil, true },
+  { "summon", "summonIcon", nil, nil, nil, nil, nil, true },
+  { "phase", "phaseIcon" },
+  { "layerStatus", "layerStatusText", nil, nil, nil, true },
 }
 
 local NAME_FONT_STATUS = {
@@ -586,14 +586,13 @@ local function HideConfiguredRegion(frame, def)
     HideField(frame, "levelBackdrop")
     HideField(frame, "levelBackdropRing")
   end
-  if def[9] and frame then
+  if def[8] and frame then
     frame._msufGFSummonActive = false
   end
 end
 
 local function ApplyConfiguredRegion(frame, spec, status, def)
-  local key, field, groupField, aliases, texture, text, state, resetTexCoord =
-    def[1], def[2], def[3], def[5], def[6], def[7], def[8], def[10]
+  local key, field, groupField, aliases, text, state = def[1], def[2], def[3], def[5], def[6], def[7]
   local cfg = status[key]
   if not (cfg and cfg.enabled) then
     if key == "resting" then StopRestingFlipbook(frame and frame.restingIndicatorIcon) end
@@ -606,12 +605,6 @@ local function ApplyConfiguredRegion(frame, spec, status, def)
     for i = 1, #aliases do
       frame[aliases[i]] = region
     end
-  end
-  if texture then
-    SetTexture(region, texture)
-  end
-  if resetTexCoord then
-    SetTexCoord(region, 0, 1, 0, 1)
   end
   if state then
     ApplyStateOrPackIconTexture(region, state, cfg, status, state)
