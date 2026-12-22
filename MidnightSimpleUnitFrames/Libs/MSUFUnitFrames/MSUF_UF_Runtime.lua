@@ -380,7 +380,8 @@ local function NeedsVitalsFallback(frame)
   if not (frame and frame._msufCoreVisible == true and frame._msufCoreSpecEnabled == true)
     or frame._msufDependentEventAlias then return nil end
   local active = frame._msufActiveElements
-  if frame._msufIdentityBarPath or frame._msufDependentHealthText or (active and active.PowerText == true) then
+  if frame._msufIdentityBarPath or frame._msufDependentHealthText or (active and active.PowerText == true)
+    or frame._msufLoadHealthAlphaApply then
     return frame
   end
 end

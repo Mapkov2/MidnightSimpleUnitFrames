@@ -2086,7 +2086,8 @@ function UF.RunDependentVitals(frame, withinDispatch)
   local barPath = frame._msufIdentityBarPath
   local healthText = frame._msufDependentHealthText
   local powerText = active and active.PowerText == true and frame._msufUpdatePowerText
-  if not (barPath or healthText or powerText) then return false end
+  local healthAlpha = frame._msufLoadHealthAlphaApply
+  if not (barPath or healthText or powerText or healthAlpha) then return false end
 
   local unit, event = frame.MSUFUnitKey, "MSUF_DEPENDENT_TARGET_POLL"
   if withinDispatch ~= true then BeginFrameEvent(frame, event) end
@@ -2106,6 +2107,7 @@ function UF.RunDependentVitals(frame, withinDispatch)
     healthText(frame, event, unit, hp, hpMax)
   end
   if powerText then powerText(frame, event, unit, power, powerMax, powerType, powerToken, powerMetaChanged) end
+  if healthAlpha then healthAlpha(frame) end
   if withinDispatch ~= true then EndFrameEvent(frame) end
   return true
 end

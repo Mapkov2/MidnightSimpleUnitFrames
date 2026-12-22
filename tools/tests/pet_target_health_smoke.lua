@@ -69,10 +69,17 @@ end
 world.widgets.Methods.SetFormattedText = function(self, format, ...)
   self.format, self.formatArguments = format, { ... }
 end
-env.UnitHealthPercent = function(unit, _, curve)
+local NewCurve = dofile(root .. "/tools/tests/health_tick_world.lua").NewCurve
+env.Enum = setmetatable({ LuaCurveType = { Linear = 0, Step = 1 } }, { __index = env.Enum })
+env.C_CurveUtil = { CreateCurve = NewCurve, CreateColorCurve = NewCurve }
+local gateReads = 0
+env.UnitHealthPercent = function(unit, predicted, curve)
+  local gate = predicted == false and type(curve) == "table" and curve.kind == env.Enum.LuaCurveType.Step
+  if gate then gateReads = gateReads + 1 end
   local state = states[unit]
   if state and state.opaque then reads = reads + 1; return Secrets.New("number") end
   local value = Current(unit) / (state and state.maximum or 1000)
+  if gate then return curve:Evaluate(value) end
   return curve and value * 100 or value
 end
 env.UnitExists = function(unit) return not states[unit] or states[unit].exists end
@@ -396,6 +403,54 @@ local function Exercise(unit)
   return frame
 end
 
+local function CheckInjuredVisibility(frame)
+  local unit = frame.MSUFUnitKey
+  local state, conf = states[unit], config.GetUnitDB(unit)
+  local visual = UF.EnsureHealthVisualRoot(frame)
+  local independent = UF.EnsureHealthVisualRoot(frame, true)
+  conf.loadCondShowWhenInjured = true
+  state.hp, state.maximum = 1000, 1000
+  Apply(frame, true)
+  UF.RunLeanIdentity(frame, "MSUF_UNIT_IDENTITY")
+  assert(not filters[frame].UNIT_HEALTH and visual:GetAlpha() == 0, unit .. " full health must start transparent")
+  gateReads = 0
+  state.hp = 400
+  Tick(0.2)
+  CheckFraction(frame, 0.4, "injury")
+  assert(visual:GetAlpha() == 1 and independent:GetAlpha() == 1, unit .. " stayed transparent after injury")
+  state.hp = 1000
+  Tick(0.2)
+  assert(visual:GetAlpha() == 0 and independent:GetAlpha() == 0, unit .. " stayed visible after healing")
+  assert(gateReads == 2, unit .. " must evaluate one visibility curve per poll")
+  aliases[unit] = "player"
+  UF.SyncRuntimeDriver(frame)
+  state.hp = 500
+  Deliver(frame, "UNIT_HEALTH", "player")
+  assert(not UF.driver.ticker and visual:GetAlpha() == 1 and gateReads == 3, unit .. " alias did not take over visibility")
+  aliases[unit] = "opaque"
+  UF.SyncRuntimeDriver(frame)
+  state.opaque = true
+  local stop = Secrets.Watch({
+    root .. "/MidnightSimpleUnitFrames/Libs/MSUFUnitFrames/MSUF_UF_Core.lua",
+    root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/MSUF_UF_Elements_LoadConditions.lua",
+  }, { strict = true })
+  Tick(0.2)
+  assert(#stop() == 0 and Secrets.IsSecret(visual:GetAlpha()), unit .. " restricted alpha did not reach the native sink")
+  state.opaque, aliases[unit] = false, nil
+  for _, name in ipairs({ "Health", "HealthText", "Power", "PowerText" }) do frame:DisableElement(name) end
+  state.hp = 990
+  Tick(0.2)
+  assert(visual:GetAlpha() == 1 and UF.driver.ticker, unit .. " lost the visibility-only poll")
+  frame:DisableElement("LoadConditions")
+  assert(not UF.driver.ticker, unit .. " kept polling after the last consumer left")
+  conf.loadCondShowWhenInjured = nil
+  Apply(frame, true)
+  gateReads = 0
+  Tick(0.2)
+  assert(gateReads == 0, unit .. " read a disabled visibility curve")
+  Apply(frame, false)
+end
+
 local function CheckPredictionEvents(frame)
   local unit = frame.MSUFUnitKey
   local state = states[unit]
@@ -701,6 +756,7 @@ local function CheckPetAndTargetUpdates(petTarget)
 end
 
 CheckPetAndTargetUpdates(second)
+for _, frame in ipairs(active) do CheckInjuredVisibility(frame) end
 
 local unitConfig = config.GetUnitDB("targettarget")
 local originalShowName = unitConfig.showName
