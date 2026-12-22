@@ -23,7 +23,7 @@ local VM = {
     -- the preserved working-source measurements, with unchanged native/heap budgets.
     legacy = { 2200, 2245, 2214, 2252 },
 }
-local function Measure(world, label, fire, budget, legacy)
+local function Measure(world, label, fire, budget, legacy, channel)
     for _ = 1, 30 do fire() end
     local instructions = world:AddonInstructions(fire)
     local counts = {}
@@ -36,7 +36,7 @@ local function Measure(world, label, fire, budget, legacy)
         if key == "SetTimerDuration" then timers = delta end
         if key == "UnitDuration" then objects = delta end
     end
-    local expected = legacy and { SetValue = 2 } or { UnitDuration = 1, SetTimerDuration = 1, SetText = 2 }
+    local expected = legacy and { SetValue = 2 } or { UnitDuration = 1, SetTimerDuration = 1, SetText = channel and 0 or 2 }
     for key, value in pairs(world.counts) do
         assert(value - (counts[key] or 0) == (expected[key] or 0), label .. " native count changed: " .. key .. "=" .. (value - (counts[key] or 0)))
     end
@@ -54,7 +54,7 @@ local function Measure(world, label, fire, budget, legacy)
         label, instructions, minimum, natives, objects, timers))
     if not measure then assert(instructions <= budget, label .. " VM budget exceeded: " .. instructions) end
     assert(minimum <= .001, label .. " allocated")
-    assert(natives == (legacy and 2 or 4) and objects == (legacy and 0 or 1) and timers == (legacy and 0 or 1),
+    assert(natives == ((legacy or channel) and 2 or 4) and objects == (legacy and 0 or 1) and timers == (legacy and 0 or 1),
         label .. " native budget changed")
 end
 for _, flavor in ipairs({ "Mainline", "Forever", "Vanilla", "TBC", "Mists" }) do
@@ -124,14 +124,20 @@ for _, flavor in ipairs({ "Mainline", "Forever", "Vanilla", "TBC", "Mists" }) do
     assert(calls == (legacy and 1 or 2), flavor .. " provider call budget changed: " .. calls)
     world.casting.player = nil
     if not legacy then payloadID = 502 end
-    world:StartChannel("player", "Channel", 600, payloadID)
+    local channel = world:StartChannel("player", "Channel", 600, payloadID)
     Fire("UNIT_SPELLCAST_CHANNEL_START")
     assert(player.MSUF_isChanneled == true and player._msufPushbackMS == nil, flavor .. " channel retained pushback")
     assert((player.MSUF_timerDriven == true) == (not legacy), flavor .. " timer capability changed")
     for index, event in ipairs({ "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_UPDATE" }) do
-        Measure(world, flavor .. " " .. event, function() Fire(event) end, budgets[index + 2], legacy)
+        Measure(world, flavor .. " " .. event, function() Fire(event) end, budgets[index + 2], legacy, true)
     end
     if not legacy then
+        -- A static long-channel label needs no writes until the remaining time drops below the cap.
+        world:Advance(.26)
+        assert(player.timeText:GetText() == ">300", flavor .. " fast countdown replaced the long-channel cap")
+        channel.endMS = math.floor(world.clock * 1000) + 6300
+        Fire("UNIT_SPELLCAST_CHANNEL_UPDATE")
+        assert(player.timeText:GetText() == "6.3", flavor .. " channel timer did not resume below the cap")
         world.channeling.player = nil
         world.secretCasts = true
         payloadID = 501
