@@ -75,7 +75,7 @@ local hot = {
     { "MSUF_Menu2_Window.lua", "AnimateWindowLayout", 73533427 },
     { "MSUF_Menu2_Window.lua", "InstallWindowDragInteractions", 1014960673 },
     { "Tools/MSUF_Menu2_Tools_GroupIndicators_Spells.lua", "SpellTilePendingDragOnUpdate", 3826771942 },
-    { "Tools/MSUF_Menu2_Tools_AuraLists_Blacklists.lua", "EnsureAuraCombatScanner", 1504377539 },
+    { "Tools/MSUF_Menu2_Tools_AuraLists_Blacklists.lua", "EnsureAuraCombatScanner", 285104105 },
 }
 for _, row in ipairs(hot) do
     local source = Read(base .. row[1])

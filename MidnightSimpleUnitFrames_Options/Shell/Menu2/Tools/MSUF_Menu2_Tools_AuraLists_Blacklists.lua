@@ -75,6 +75,7 @@ local function EnsureAuraCombatScanner()
             if not s._scanning then return end
             s._scanning = nil
             s.Pause()
+            M._auraBlacklistScanSeq = (M._auraBlacklistScanSeq or 0) + 1
             M.auraBlacklistVerify = {
                 unit = s._scope, lane = s._lane, status = "scan",
                 liveCount = s._lastLive or 0, sessionCount = s._count or 0,
@@ -157,7 +158,11 @@ local function EnsureAuraCombatScanner()
             s:SetScript("OnUpdate", s.Scan)
             s:Show()
         end
-        M.MenuRuntime:SetQuiesceSettler("aura-scanner", s.Pause)
+        -- A fight closes the menu and is what the scan waits for: it runs on until the fight ends or Stop.
+        M.MenuRuntime:SetQuiesceSettler("aura-scanner", function(reason)
+            if reason == "combat" and s._scanning and s:IsShown() then return end
+            s.Pause()
+        end)
         M.frame:HookScript("OnShow", s.Resume)
         s.Pause()
     end
@@ -192,7 +197,7 @@ local function CreateLiveScanValues(unit, lane)
         for _ in pairs(CapturedAuras(false)) do count = count + 1 end
         return count
     end
-    local liveScanCache
+    local liveScanCache, liveScanSeq
     local function LiveAuraValues()
         local values, unreadable, blocked
         if type(Model.LiveBlacklistAuraValues) == "function" then
@@ -223,11 +228,11 @@ local function CreateLiveScanValues(unit, lane)
         if #values == 0 then
             values = { { value = nil, text = Tr("No readable auras right now") } }
         end
-        liveScanCache = values
+        liveScanCache, liveScanSeq = values, M._auraBlacklistScanSeq
         return values, tonumber(unreadable) or 0, blocked == true
     end
     local function CachedAuraValues()
-        if liveScanCache then return liveScanCache end
+        if liveScanCache and liveScanSeq == M._auraBlacklistScanSeq then return liveScanCache end
         -- No scan ran in this menu session yet: show the session capture
         -- store as-is (a plain table read - no unit scan happens here).
         local values = {}
@@ -247,7 +252,7 @@ local function CreateLiveScanValues(unit, lane)
     end
     return CapturedAuras, CountCaptured, LiveAuraValues, CachedAuraValues, CurrentLiveAura
 end
--- A scan session pauses with the menu and resumes on its next open.
+-- A scan session outlives the menu only through a fight; any other close pauses it until the next open.
 local function StartAuraCombatScan(unit, lane, CountCaptured)
     local s = EnsureAuraCombatScanner()
     s._scope, s._lane = unit, lane
