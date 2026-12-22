@@ -1492,7 +1492,7 @@ end
 
 MSUF_ProfileIO_TranslateProfileToCurrent = function(profile, context)
     if type(profile) ~= "table" then return profile, false end
-    local changed, status = MSUF.DefaultsSchema.RestorePersistence(profile)
+    local changed, status = MSUF.DefaultsSchema.RestorePersistence(profile, true)
     if status == "rejected" then return MSUF.DefaultsSchema.QuarantineProfile(profile), false, status end
     local _, artworkChanged = MigrateSuiteCastbarArtwork(profile)
     changed = artworkChanged or changed

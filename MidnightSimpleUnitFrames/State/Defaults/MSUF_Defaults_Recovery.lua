@@ -300,9 +300,13 @@ do
         if field == "_newerRevisionBackups" and (not revision or revision <= 17 or revision == sparseToken) then return true end
         return SaveNamed(store, field, name, source, notice)
     end
-    function Schema.BackupNewerRevision(profile)
+    function Schema.BackupNewerRevision(profile, translating)
         local revision = tonumber(profile._msufDefaultsRevision)
-        if revision and revision > 17 and revision ~= sparseToken then return SaveOwned(profile, "_newerRevisionBackups", true) end
+        if revision and revision > 17 and revision ~= sparseToken then
+            if not SaveOwned(profile, "_newerRevisionBackups", true) then return false end
+            -- A second defaults pass must not archive the translator's intermediate result.
+            if translating then profile._msufDefaultsRevision = nil end
+        end
         return true
     end
     function Schema.IsQuarantinedProfile(profile)
@@ -329,7 +333,8 @@ do
         if not Plain(profile) then return Schema.BuildRecoveryDefaults() end
         if working[profile] then return profile end
         if rejected[profile] then return rejected[profile] end
-        SaveOwned(profile, "_rejectedProfileBackups", false)
+        local revision = not MSUF.Util.IsSecret(profile._msufDefaultsRevision) and tonumber(profile._msufDefaultsRevision)
+        SaveOwned(profile, "_rejectedProfileBackups", revision and revision > 17 and revision ~= sparseToken)
         local copy = CopyNewerProfile(profile, {})
         local defaults = Schema.BuildRecoveryDefaults()
         FillWorking(copy, defaults)

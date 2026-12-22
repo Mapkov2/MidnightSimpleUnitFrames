@@ -213,7 +213,7 @@ local function RestoreRevision18(profile, marker, extension)
 end
 
 -- The second distinguishes ordinary full data from an undecodable envelope.
-function Schema.RestorePersistence(profile)
+function Schema.RestorePersistence(profile, translating)
     if not Plain(profile) or MSUF.Util.IsSecret(profile._msufDefaultsRevision) then return false, "rejected" end
     if Schema.IsQuarantinedProfile(profile) then return false, "rejected" end
     local marker = profile[sparseV2Marker]
@@ -226,7 +226,7 @@ function Schema.RestorePersistence(profile)
     local stale = (marker ~= nil or extension ~= nil) and (revision == nil or (type(revision) == "number" and revision < sparseToken)
         or (revision ~= sparseToken and type(marker) ~= "string" and type(extension) ~= "string"))
     -- A newer revision with a non-stale sparse envelope fails decoding and belongs only to quarantine.
-    if (stale or (marker == nil and extension == nil)) and not Schema.BackupNewerRevision(profile) then return false, "rejected" end
+    if (stale or (marker == nil and extension == nil)) and not Schema.BackupNewerRevision(profile, translating) then return false, "rejected" end
     if stale then
         if revision == "MSUF_SPARSE_DEFAULTS_1" and not RestoreLegacyPersistence(profile) then return false, "rejected" end
         profile[sparseV2Marker], profile[sparseV3.Marker] = nil, nil
@@ -242,7 +242,7 @@ function Schema.RestorePersistence(profile)
         local restored = RestoreLegacyPersistence(profile)
         return restored, restored and "restored" or "rejected"
     end
-    return false, "not-sparse"
+    return translating == true and revision ~= nil and profile._msufDefaultsRevision == nil, "not-sparse"
 end
 
 local function CaptureSparseV2()

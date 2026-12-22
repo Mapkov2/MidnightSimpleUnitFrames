@@ -8,77 +8,97 @@ local source = C.NewWorld(root, flavor, "Tester-Realm")
 C.Login(source, {})
 local store = { profiles = { Default = Serial(source.env.MSUF_DB) } }
 assert(source.core.DefaultsSchema.Persist(store))
-local newer = store.profiles.Default
-assert(type(newer._msufSparseDefaultsV2) == "string" and type(newer._msufSparseDefaultsV3) == "string")
-newer._msufDefaultsRevision = 19
-newer.general.barBgFillMode = "future-value"
-newer.future = { [0] = false, nested = { empty = {}, zero = 0, text = "future\nbytes" }, list = { 1, false, "" } }
-local original = H.Literal(newer)
-store.profiles.Inactive = Serial(newer)
-local world = C.NewWorld(root, flavor, "Tester-Realm")
-C.Login(world, { MSUF_GlobalDB = store })
-local env, ns = world.env, world.core
+local sparse = store.profiles.Default
+assert(type(sparse._msufSparseDefaultsV2) == "string" and type(sparse._msufSparseDefaultsV3) == "string")
+local function VerifyFuture(newer, field, other)
+    local store = { profiles = { Default = newer } }
+    newer._msufDefaultsRevision = 19
+    newer.general.barBgFillMode = "future-value"
+    newer.future = { [0] = false, nested = { empty = {}, zero = 0, text = "future\nbytes" }, list = { 1, false, "" } }
+    local original = H.Literal(newer)
+    store.profiles.Inactive = Serial(newer)
+    local world = C.NewWorld(root, flavor, "Tester-Realm")
+    C.Login(world, { MSUF_GlobalDB = store })
+    local env, ns = world.env, world.core
+    do
+        local file = assert(io.open(root .. "/MidnightSimpleUnitFrames/State/Defaults/MSUF_Defaults_Migrations.lua", "rb"))
+        local defaults = file:read("*a")
+        file:close()
+        local revision = assert(tonumber(defaults:match("local MSUF_DEFAULTS_CURRENT_REVISION = (%d+)")))
+        assert(revision ~= 18, "defaults revision 18 is reserved for the 6.5 release line")
+    end
+    local backups = assert(env.MSUF_GlobalDB[field], "newer revision has no backup in " .. field)
+    assert(not env.MSUF_GlobalDB[other], "a newer profile created two histories")
+    local function NoticeCount()
+        local count = 0
+        for _, text in ipairs(world.prints) do
+            if text:find("newer MSUF version", 1, true) then count = count + 1 end
+        end
+        return count
+    end
+    local entries = 0
+    for name, backup in pairs(backups) do
+        entries = entries + 1
+        assert(#backup.order == 1, "an intermediate normalized profile was saved as another original")
+        assert(H.Literal(backup.entries[backup.order[1]].data) == original, "archive entry differs from its stored bytes")
+        assert(name == "Default" or name == "Inactive", "unexpected profile backup")
+        assert(backup.revision == 19 and H.Literal(backup.data) == original, "backup differs from untouched revision 19")
+        assert(backup.data ~= env.MSUF_GlobalDB.profiles[name], "backup aliases the working profile")
+        assert(backup.data.general ~= env.MSUF_GlobalDB.profiles[name].general, "backup aliases a working owner")
+    end
+    assert(entries == 2 and NoticeCount() == 2, "backup/notice must be once per stored profile")
+    assert(env.MSUF_DB._msufDefaultsRevision == 17, "working profile no longer follows existing normalization")
+    local first, bytes = backups.Default, H.Literal(backups)
+    ns.ProfileMigrations.PrepareBinding(env.MSUF_DB)
+    ns.PublicGlobals.MSUF_InitProfiles()
+    assert(backups.Default == first and H.Literal(backups) == bytes, "second bind changed or added a backup")
+    assert(NoticeCount() == 2, "second bind repeated the notice")
+    -- The backup is SavedVariables data, so a later loader can restore it verbatim.
+    world:FireEvent("PLAYER_LOGOUT")
+    assert(H.Literal(backups) == bytes, "logout compaction changed the original backup")
+    local persisted = Serial(env.MSUF_GlobalDB)
+    assert(H.Literal(persisted[field].Default.data) == original, "serialized backup cannot be restored")
+    local reloaded = C.NewWorld(root, flavor, "Tester-Realm")
+    C.Login(reloaded, { MSUF_GlobalDB = persisted })
+    assert(H.Literal(reloaded.env.MSUF_GlobalDB[field]) == bytes, "reload overwrote the backup")
+    for _, text in ipairs(reloaded.prints) do
+        assert(not text:find("newer MSUF version", 1, true), "existing backup repeated its notice")
+    end
+    -- The legacy standalone SavedVariable is copied before it joins the named
+    -- pool. It needs the same protection, under the resolved startup profile name.
+    for _, mode in ipairs({ "standalone", "empty-pool", "missing-active" }) do
+        local standalone = C.NewWorld(root, flavor, "Tester-Realm")
+        local saved = { MSUF_DB = Serial(first.data) }
+        if mode == "empty-pool" then saved.MSUF_GlobalDB = { profiles = {} } end
+        if mode == "missing-active" then
+            saved.MSUF_DB = nil
+            saved.MSUF_GlobalDB = { profiles = { Donor = Serial(first.data) },
+                char = { ["Tester-Realm"] = { activeProfile = "Missing" } } }
+        end
+        C.Login(standalone, saved)
+        local account = standalone.env.MSUF_GlobalDB
+        local profileName = mode == "missing-active" and "Missing" or "Default"
+        assert(not account[other], mode .. " created two histories")
+        local backup = account[field] and account[field][profileName]
+        assert(backup and backup.revision == 19 and H.Literal(backup.data) == original,
+            mode .. " newer profile has no untouched backup")
+        standalone:FireEvent("PLAYER_LOGOUT")
+        assert(standalone.env.MSUF_DB == nil and H.Literal(backup.data) == original,
+            mode .. " backup did not survive terminal logout")
+    end
+    return ns, first
+end
+-- Unknown sparse envelopes stay quarantined. Full profiles can be normalized after a successful backup.
+VerifyFuture(sparse, "_rejectedProfileBackups", "_newerRevisionBackups")
+local ns, first = VerifyFuture(Serial(source.env.MSUF_DB), "_newerRevisionBackups", "_rejectedProfileBackups")
+-- Consuming only the revision still counts as a change on the trusted fast path.
 do
-    local file = assert(io.open(root .. "/MidnightSimpleUnitFrames/State/Defaults/MSUF_Defaults_Migrations.lua", "rb"))
-    local defaults = file:read("*a")
-    file:close()
-    local revision = assert(tonumber(defaults:match("local MSUF_DEFAULTS_CURRENT_REVISION = (%d+)")))
-    assert(revision ~= 18, "defaults revision 18 is reserved for the 6.5 release line")
-end
-local backups = assert(env.MSUF_GlobalDB._newerRevisionBackups, "newer revision has no backup")
-local function NoticeCount()
-    local count = 0
-    for _, text in ipairs(world.prints) do
-        if text:find("newer MSUF version", 1, true) then count = count + 1 end
-    end
-    return count
-end
-local entries = 0
-for name, backup in pairs(backups) do
-    entries = entries + 1
-    assert(name == "Default" or name == "Inactive", "unexpected profile backup")
-    assert(backup.revision == 19 and H.Literal(backup.data) == original, "backup differs from untouched revision 19")
-    assert(backup.data ~= env.MSUF_GlobalDB.profiles[name], "backup aliases the working profile")
-    assert(backup.data.general ~= env.MSUF_GlobalDB.profiles[name].general, "backup aliases a working owner")
-end
-assert(entries == 2 and NoticeCount() == 2, "backup/notice must be once per stored profile")
-assert(env.MSUF_DB._msufDefaultsRevision == 17, "working profile no longer follows existing normalization")
-local first, bytes = backups.Default, H.Literal(backups)
-ns.ProfileMigrations.PrepareBinding(env.MSUF_DB)
-ns.PublicGlobals.MSUF_InitProfiles()
-assert(backups.Default == first and H.Literal(backups) == bytes, "second bind changed or added a backup")
-assert(NoticeCount() == 2, "second bind repeated the notice")
--- The backup is SavedVariables data, so a later loader can restore it verbatim.
-world:FireEvent("PLAYER_LOGOUT")
-assert(H.Literal(backups) == bytes, "logout compaction changed the original backup")
-local persisted = Serial(env.MSUF_GlobalDB)
-assert(H.Literal(persisted._newerRevisionBackups.Default.data) == original, "serialized backup cannot be restored")
-local reloaded = C.NewWorld(root, flavor, "Tester-Realm")
-C.Login(reloaded, { MSUF_GlobalDB = persisted })
-assert(H.Literal(reloaded.env.MSUF_GlobalDB._newerRevisionBackups) == bytes, "reload overwrote the backup")
-for _, text in ipairs(reloaded.prints) do
-    assert(not text:find("newer MSUF version", 1, true), "existing backup repeated its notice")
-end
--- The legacy standalone SavedVariable is copied before it joins the named
--- pool. It needs the same protection, under the resolved startup profile name.
-for _, mode in ipairs({ "standalone", "empty-pool", "missing-active" }) do
-    local standalone = C.NewWorld(root, flavor, "Tester-Realm")
-    local saved = { MSUF_DB = Serial(first.data) }
-    if mode == "empty-pool" then saved.MSUF_GlobalDB = { profiles = {} } end
-    if mode == "missing-active" then
-        saved.MSUF_DB = nil
-        saved.MSUF_GlobalDB = { profiles = { Donor = Serial(first.data) },
-            char = { ["Tester-Realm"] = { activeProfile = "Missing" } } }
-    end
-    C.Login(standalone, saved)
-    local account = standalone.env.MSUF_GlobalDB
-    local profileName = mode == "missing-active" and "Missing" or "Default"
-    local backup = account._newerRevisionBackups and account._newerRevisionBackups[profileName]
-    assert(backup and backup.revision == 19 and H.Literal(backup.data) == original,
-        mode .. " newer profile has no untouched backup")
-    standalone:FireEvent("PLAYER_LOGOUT")
-    assert(standalone.env.MSUF_DB == nil and H.Literal(backup.data) == original,
-        mode .. " backup did not survive terminal logout")
+    local nextVersion = Serial(source.env.MSUF_DB)
+    nextVersion._msufDefaultsRevision = 19
+    source.env.MSUF_GlobalDB.profiles.Future = nextVersion
+    local prepared, changed = source.core.ProfileNormalize.TranslateProfileToCurrent(nextVersion, { trustNormalizationMarker = true })
+    assert(prepared == nextVersion and changed and prepared._msufDefaultsRevision == nil,
+        "translating the future marker reported an unchanged profile")
 end
 -- Ordinary revisions do not create backup storage or chat notices.
 for _, revision in ipairs({ 16, 17 }) do
@@ -225,9 +245,14 @@ do
         local bytes = H.Literal(profile)
         local persisted = legacyOnly.env.MSUF_GlobalDB
         persisted.profiles.Unknown = profile
-        legacyOnly.core.DefaultsSchema.RestorePersistence(profile)
-        local backup = assert(persisted._newerRevisionBackups and persisted._newerRevisionBackups.Unknown,
-            "unknown revision-18 data bypassed recovery")
+        local _, status = legacyOnly.core.DefaultsSchema.RestorePersistence(profile)
+        local field = "_newerRevisionBackups"
+        if profile._msufSparseDefaultsV3 then
+            assert(status == "rejected" and H.Literal(profile) == bytes)
+            assert(legacyOnly.core.DefaultsSchema.QuarantineProfile(profile) ~= profile)
+            field = "_rejectedProfileBackups"
+        end
+        local backup = assert(persisted[field] and persisted[field].Unknown, "unknown revision-18 data bypassed recovery")
         assert(H.Literal(backup.data) == bytes, "recovery backup changed original data")
         assert(profile._msufDefaultsRevision ~= 17, "unknown revision-18 data was marked current")
     end
