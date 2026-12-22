@@ -166,7 +166,6 @@ local function Initialize(state, button)
     local r, g, blue = BarColor(state.key)
     local wr, wg, wb = RGB("arcaneWindowWarnColor", ARCANE_WARN_COLOR)
     local gcd = not pain and UsesGCD() and GlobalCooldown() or 1.5
-    if not pain then arcaneGCD = gcd end
     -- A settings-only signature; no aura data enters it.
     local signature = table.concat({ texture, font, size, flags, r, g, blue, wr, wg, wb, WarnSeconds(),
         tostring(b.ignorePainTimeMarker ~= false), ArcaneText(), TextFrom(),
@@ -177,6 +176,7 @@ local function Initialize(state, button)
         pending = true
         return
     end
+    if not pain then arcaneGCD = gcd end
     button:ClearAllPoints()
     button:SetAllPoints(state.host)
     local bar = state.bar or PixelLayoutRegion(CreateFrame("StatusBar", nil, button))
