@@ -3786,6 +3786,17 @@
       ]
     },
     {
+      "test": "tools/tests/game_menu_profile_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/menu_profiles_narrow_layout_smoke.lua",
       "phase": "menu",
       "clients": [

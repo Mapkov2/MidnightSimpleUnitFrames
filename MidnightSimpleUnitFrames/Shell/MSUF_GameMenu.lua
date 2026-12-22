@@ -76,11 +76,7 @@ end
 
 local function IsGameMenuButtonEnabled()
     local g = GetGeneralDB()
-    if not g then return true end
-    if g.showGameMenuButton == nil then
-        g.showGameMenuButton = true
-    end
-    return g.showGameMenuButton ~= false
+    return not g or g.showGameMenuButton ~= false
 end
 
 local function SetButtonLabel(button, styleSource)
@@ -409,17 +405,13 @@ local function QueuePositionGameMenuButton()
     end
 end
 
-local function SetGameMenuButtonEnabled(enabled)
-    local g = GetGeneralDB()
-    if g then
-        g.showGameMenuButton = enabled and true or false
-    end
-
-    runtimeEnabled = enabled and true or false
+local function RefreshGameMenuButton()
+    runtimeEnabled = IsGameMenuButtonEnabled()
     positionGeneration = positionGeneration + 1
-    if enabled then
+    if runtimeEnabled then
         if not HookGameMenu() and initFrame then initFrame:RegisterEvent("ADDON_LOADED") end
-        QueuePositionGameMenuButton()
+        -- A closed menu is laid out when it opens.
+        if GameMenuFrame and GameMenuFrame:IsShown() then QueuePositionGameMenuButton() end
     else
         if initFrame then
             initFrame:UnregisterEvent("PLAYER_LOGIN")
@@ -427,6 +419,12 @@ local function SetGameMenuButtonEnabled(enabled)
         end
         RestoreGameMenuLayout()
     end
+end
+
+local function SetGameMenuButtonEnabled(enabled)
+    local g = GetGeneralDB()
+    if g then g.showGameMenuButton = enabled and true or false end
+    RefreshGameMenuButton()
 end
 
 HookGameMenu = function()
@@ -454,7 +452,7 @@ initFrame = CreateFrame("Frame")
 --- No profile read while this file loads: the client loads the SavedVariables
 --- after every file ran, so that read always answered "on". The hook waits for
 --- GameMenuFrame, every show reads the saved setting (PositionGameMenuButton),
---- and the menu toggle sets the runtime state (MSUF_SetGameMenuButtonEnabled).
+--- and the menu toggle and a profile change set the runtime state.
 runtimeEnabled = true
 initFrame:RegisterEvent("PLAYER_LOGIN")
 initFrame:RegisterEvent("ADDON_LOADED")
@@ -481,5 +479,6 @@ initFrame:SetScript("OnEvent", function(self, event)
     end
 end)
 
+MSUF.GameMenu = { RefreshProfileBinding = RefreshGameMenuButton }
 ExportPublic("MSUF_PositionGameMenuButton", PositionGameMenuButton)
 ExportPublic("MSUF_SetGameMenuButtonEnabled", SetGameMenuButtonEnabled)
