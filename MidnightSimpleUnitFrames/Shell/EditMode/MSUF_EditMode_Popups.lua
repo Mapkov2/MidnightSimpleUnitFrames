@@ -296,6 +296,8 @@ function PositionPopup.Open(key)
 end
 function PositionPopup.Close() if positionFrame then positionFrame:Hide() end end
 function PositionPopup.IsOpen() return positionFrame and positionFrame:IsShown() or false end
+--- nil until the first open; the gamepad watches it here (Game/Forever/PadEditMode.lua).
+function PositionPopup.GetFrame() return positionFrame end
 
 --- Unit frame popup (EM2.UnitPopup).
 local floor = math.floor

@@ -452,6 +452,33 @@ CheckFooter("priority", priority)
 db.gf_priority.anchorMode = "FREE"
 EM2.PositionPopup.Sync()
 Check(priority.reasonLine and LineText(priority.reasonLine) == nil, "free Priority frames still show a reason")
+
+-- Forever's gamepad follows windows by poll; this one has no global name to look up.
+local pad = core.PadNavigation
+Check((pad ~= nil) == (flavor == "Forever"), "gamepad navigation on the wrong client")
+local function PadPoll(gamepadUI)
+    env.InputUtil = { IsGamepadUIEnabled = function() return gamepadUI end }
+    world:FireEvent("INPUT_DEVICE_INTERFACE_TRANSITION")
+    for _, ticker in ipairs(world.widgets.tickers) do
+        if ticker.delay == 0.25 and not ticker.cancelled then ticker.callback() end
+    end
+end
+if pad then
+    world.widgets.Methods.EnableGamePadButton = function() end
+    world.widgets.Methods.EnableGamePadStick = function() end
+    priority.Finish = false -- the shared stub gives frames the animation method of that name
+    priority.settingsBtn:EnableMouse(true) -- the client's buttons take the mouse by default
+    PadPoll(true)
+    Check(priority._msufPadHeld == true, "the gamepad does not enter the position popup")
+    pad.SelectControl(priority.settingsBtn)
+    Check(pad.GetSelection() == priority.settingsBtn, "the gamepad does not reach the position popup's settings button")
+    for _, frame in ipairs(world.widgets.frames) do
+        local press = frame:GetScript("OnGamePadButtonDown")
+        if press then press(frame, "PAD2") end
+    end
+    Check(not priority:IsShown() and EM2.State.IsActive(), "B does not close the position popup, or it leaves Edit Mode")
+    PadPoll(false)
+end
 EM2.Popups.CloseAll()
 
 Public("MSUF_EM2_ShowGFPopup")("raid")

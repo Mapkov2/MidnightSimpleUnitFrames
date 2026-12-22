@@ -246,6 +246,13 @@ local function FramePicker()
     return type(picker) == "table" and picker or nil
 end
 
+-- The position popup of the priority frames and the combat texts has no name either.
+local function PositionPopup()
+    local editMode = EditMode()
+    local popup = editMode and editMode.PositionPopup
+    return popup and popup.GetFrame()
+end
+
 PadNav.Watch("MSUF_EM2_MoverParent", ExitEditMode, { PADBACK = JumpToolbar, PADFORWARD = StartButton }, {
     roots = EditModeRoots, nudge = NudgeEditElement, movable = Movable, cycle = true,
     backLabel = "Leave Edit Mode", acceptLabel = AcceptLabel, hints = EDIT_HINTS,
@@ -255,6 +262,7 @@ PadNav.Watch("MSUF_EM2_MoverParent", ExitEditMode, { PADBACK = JumpToolbar, PADF
 for index = 1, #EDIT_POPUPS do
     PadNav.Watch(EDIT_POPUPS[index], nil, nil, { nudge = NudgeEditPopup })
 end
+PadNav.Watch(PositionPopup, nil, nil, { nudge = NudgeEditPopup })
 for index = 1, #MENU_POPUPS do
     PadNav.Watch(MENU_POPUPS[index])
 end
