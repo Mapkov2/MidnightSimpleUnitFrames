@@ -33,6 +33,8 @@ local mw = MenuWorld.Open(root, flavor, { page = "home", keepFlush = true, befor
     function methods:SetAuraGroupFilterString(key, filter) self.auraSmokeGroups[key].filter = filter end
     function methods:SetAuraGroupCandidateFilters(key, filters) self.auraSmokeGroups[key].candidates = filters end
     function methods:SetAuraGroupSortMethod(key, sort) self.auraSmokeGroups[key].sort = sort end
+    function methods:UpdateAllAuras() end
+    function methods:GetOnUpdateMode() return 2 end -- a working container has its update scheduled right after a request
     function methods:SetAuraGroupMaxFrameCount(key, count) self.auraSmokeGroups[key].max = count end
     function methods:SetAuraGroupLayout(key, layout) self.auraSmokeGroups[key].layout = layout end
     function methods:SetOrientation(value) self.orientation = value end

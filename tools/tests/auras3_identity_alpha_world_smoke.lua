@@ -182,6 +182,7 @@ Run(false, function(h, Drain)
     local seat, guid, reads = {}, h.env.UnitGUID, nil
     h.env.UnitGUID = function(unit) return guid(seat[unit] or unit) end
     function h.widgets.Methods:UpdateAllAuras() reads[self] = (reads[self] or 0) + 1 end
+    function h.widgets.Methods:GetOnUpdateMode() return 2 end -- a working container has its update scheduled right after a request
     local function Roster(when, changed)
         reads = {}
         h:Event("GROUP_ROSTER_UPDATE")

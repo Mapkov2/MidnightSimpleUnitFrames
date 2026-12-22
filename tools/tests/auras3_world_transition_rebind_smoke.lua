@@ -30,6 +30,7 @@ local function BuildWorld(interface, retail)
         assert(group == false and force == true)
         Hit(skip and "schedule geometry" or "schedule reload")
     end }
+    a3.Runtime.NativeApply = { ReplaceIfStuck = function(container) Hit("stuck check", container) end }
     a3.Runtime.Presence = { ScheduleGroupAuraPresenceRefreshAll = function(force, recompute)
         assert(force == true and recompute == true)
         Hit("schedule presence")
@@ -97,6 +98,9 @@ for _, interface in ipairs({ 120105, 120107 }) do
     assert(Count("native refresh", harmful) == 1 and Count("native refresh", hiddenHarmful) == 0)
     assert(Count("group recreate", unsupported) == 1 and Count("spell recreate", spell) == 1)
     assert(Count("keep assist pending") == 1)
+    for owner in pairs(owners) do
+        assert(Count("stuck check", owner) == Count("native refresh", owner), "a refreshed container was not checked for being stuck")
+    end
     assert(transition.HandleEvent("PLAYER_ENTERING_WORLD", false, false) and Count("schedule geometry") == 1)
     assert(transition.RefreshUnit("raid1", { [group] = true }, false, true, false))
     assert(Count("native refresh", group) == 1 and Count("geometry", group) == 2)

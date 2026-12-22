@@ -7,6 +7,7 @@ local Runtime = A3.Runtime
 local Containers = Runtime.Containers
 local Identity = Runtime.Identity
 local IdentityRefresh = Runtime.IdentityRefresh
+local NativeApply = Runtime.NativeApply
 local Presence = Runtime.Presence
 local next, pairs, type = next, pairs, type
 local RunNextFrame = dependencies.Platform.RunNextFrame
@@ -42,7 +43,10 @@ local function RefreshOwners(unit, skipLiveGroup, gateIdentity, seedGroupAssist)
             local filterChanged = SyncCuratedBigDefensiveContainer(container)
             local update = container and container.UpdateAllAuras
             if type(update) == "function" then
-                if identityEligible and not filterChanged and Containers.NativeContainerVisible(container) then update(container) end
+                if identityEligible and not filterChanged and Containers.NativeContainerVisible(container) then
+                    update(container)
+                    NativeApply.ReplaceIfStuck(container)
+                end
                 if container._msufA3ForceManagedAuraGeometry == true
                     or container._msufA3ForceSpellIndicatorGeometry == true then
                     Containers.SyncManagedAuraContainerGeometry(container, true)
