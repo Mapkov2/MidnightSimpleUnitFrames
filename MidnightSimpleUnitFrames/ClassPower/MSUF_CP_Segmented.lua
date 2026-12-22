@@ -171,7 +171,7 @@ modeBuilders.SEGMENTED = function(E)
         end
         local txt = CP.text
         if txt and CP_PaintResourceText(txt, visual, _cpDB.textMode, cur, maxPower, nil, WritePassthroughCount) then
-            CP_StampTextColor(txt, 1, 1, 1, 1)
+            CP_StampTextColor(txt)
         end
         --- A secret power value only blocks the full/empty rules; the combat
         --- rule still has to run, so pass nil instead of dropping the check.
@@ -291,7 +291,7 @@ modeBuilders.SEGMENTED = function(E)
 
         local txt = CP.text
         if txt and CP_PaintResourceText(txt, visual, _cpDB.textMode, cur, maxPower) then
-            CP_StampTextColor(txt, 1, 1, 1, 1)
+            CP_StampTextColor(txt)
         end
         CP_CheckAutoHide(cur, maxPower)
     end
@@ -335,7 +335,7 @@ modeBuilders.SEGMENTED = function(E)
                     and visual and visual.showPrediction ~= false
                     and CP.wlPredDelta ~= 0
                 if CP_PaintResourceText(txt, visual, _cpDB.textMode, cur, maxPower, predictionActive, WritePassthroughCount) then
-                    CP_StampTextColor(txt, 1, 1, 1, 1)
+                    CP_StampTextColor(txt)
                 end
             end
             --- A secret power value only blocks the full/empty rules; the combat
@@ -433,9 +433,9 @@ modeBuilders.SEGMENTED = function(E)
                     local spec = GetSpec and GetSpec()
                     local threshold = spec and CPConst.WL_LOW_SHARD_THRESHOLD[spec]
                     if threshold and cur < threshold then CP_StampTextColor(txt, 1, 0.1, 0.1, 1)
-                    else CP_StampTextColor(txt, 1, 1, 1, 1) end
+                    else CP_StampTextColor(txt) end
                 else
-                    CP_StampTextColor(txt, 1, 1, 1, 1)
+                    CP_StampTextColor(txt)
                 end
             end
         end

@@ -443,6 +443,40 @@ setPlate(nil, nil, nil, legacy)
 assert(comboBars.showTargetClassPower == false and #Output(target) == 0, "disabled target was reimported")
 print("PASS migration and explicit Target opt-out")
 
+-- The count under a resource row, checked for its painted colour.
+local function CheckCountColor(container, r, g, b, a, label)
+    local count
+    for _, child in ipairs({ container:GetChildren() }) do
+        for _, region in ipairs({ child:GetRegions() }) do
+            if region:GetObjectType() == "FontString" and region:IsShown() then count = region end
+        end
+    end
+    assert(count, label .. ": the count is hidden")
+    local pr, pg, pb, pa = count:GetTextColor()
+    assert(pr == r and pg == g and pb == b and pa == a,
+        ("%s: count painted %.2f %.2f %.2f %.2f"):format(label, pr, pg, pb, pa))
+end
+do
+    local general, player = comboDB.general, slots[1]:GetParent()
+    comboBars.showClassPower, comboBars.showTargetClassPower, comboBars.classPowerShowText = true, true, true
+    general.classPowerColorOverrides.RESOURCE_TEXT, general.fontTextAlpha = { 0.2, 0.7, 0.5 }, 0.8
+    points = 2
+    update()
+    CheckCountColor(player, 0.2, 0.7, 0.5, 0.8, "combo points after a refresh")
+    points = 3
+    combo.world:FireEvent("UNIT_POWER_FREQUENT", "player", "COMBO_POINTS")
+    CheckCountColor(player, 0.2, 0.7, 0.5, 0.8, "combo points after a new point")
+    CheckCountColor(Output(target)[1]:GetParent(), 0.2, 0.7, 0.5, 0.8, "combo points on the Target frame")
+    points = Secrets.New("number")
+    combo.world:FireEvent("UNIT_POWER_FREQUENT", "player", "COMBO_POINTS")
+    CheckCountColor(player, 0.2, 0.7, 0.5, 0.8, "restricted combo points")
+    general.classPowerColorOverrides.RESOURCE_TEXT = { 0.9, 0.4, 0.1 }
+    points = 3
+    combo.core.Require("MSUF_ClassPower_Apply", "count colour test")({ colors = true })
+    CheckCountColor(player, 0.9, 0.4, 0.1, 0.8, "combo points after picking a colour")
+end
+print("PASS combo point count keeps the chosen text colour and opacity")
+
 do
     -- Forever combo points belong to the selected target. Energy and a target swap
     -- both update the same three displays through the client power provider.
@@ -627,6 +661,8 @@ do
     end })
     local settings = warlock.UF.Config.GetDB().bars
     settings.showClassPower, settings.classPowerHideWhenEmpty, settings.classPowerHideWhenFull = true, true, true
+    settings.classPowerShowText = true
+    warlock.UF.Config.GetDB().general.classPowerColorOverrides = { RESOURCE_TEXT = { 0.2, 0.7, 0.5 } }
     local unit = warlock.env.CreateFrame("Frame", nil, warlock.env.UIParent)
     unit:SetSize(200, 30)
     warlock.UF.frames.player = unit
@@ -643,8 +679,14 @@ do
         SetFragments(case[1])
         assert(bar:GetAlpha() == case[2], ("%.1f shards: wrong visibility with Hide when empty and full"):format(case[1] / 10))
     end
+    for _ = 1, 2 do
+        SetFragments(19)
+        CheckCountColor(bar, 1, 0.1, 0.1, 1, "low shard warning")
+        SetFragments(20)
+        CheckCountColor(bar, 0.2, 0.7, 0.5, 1, "shards above the warning")
+    end
 end
-print("PASS Destruction shards hide only at zero and at the maximum")
+print("PASS Destruction shards hide only at zero and at the maximum, and warn in red below two")
 
 -- Health and power share a frame but invalidate different visibility rules.
 do

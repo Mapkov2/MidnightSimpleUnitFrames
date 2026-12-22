@@ -190,6 +190,8 @@ end
 
 local function CP_StampTextColor(txt, r, g, b, a)
     if not txt then return end
+    -- No colour given: the count's own one, as CP_ApplyFont resolved it.
+    if not r then r, g, b, a = txt._msufCPBaseR or 1, txt._msufCPBaseG or 1, txt._msufCPBaseB or 1, txt._msufCPBaseA end
     a = a or 1
     if txt._msufCPTextColorR == r and txt._msufCPTextColorG == g
         and txt._msufCPTextColorB == b and txt._msufCPTextColorA == a then
@@ -495,7 +497,7 @@ modeBuilders.FRACTIONAL = function(E)
                 local predictionActive = visual and visual.showPrediction ~= false and CP.wlPredDelta ~= 0
                 if CP_PaintResourceText(txt, visual, _cpDB.textMode, displayPower, maxPower, predictionActive,
                     WritePassthroughCount) then
-                    CP_StampTextColor(txt, 1, 1, 1, 1)
+                    CP_StampTextColor(txt)
                 end
             end
             --- A secret power value only blocks the full/empty rules; the combat
@@ -534,11 +536,9 @@ modeBuilders.FRACTIONAL = function(E)
             local predictionActive = predOn and CP.wlPredDelta ~= 0
             if CP_PaintResourceText(txt, visual, _cpDB.textMode, fractional, maxPower, predictionActive,
                 WriteFractionalCount) then
-                if predOn then
-                    local threshold = CPConst.WL_LOW_SHARD_THRESHOLD[CPK.SPEC.WARLOCK_DESTRUCTION]
-                    if threshold and fullBars < threshold then CP_StampTextColor(txt, 1, 0.1, 0.1, 1)
-                    else CP_StampTextColor(txt, 1, 1, 1, 1) end
-                else CP_StampTextColor(txt, 1, 1, 1, 1) end
+                local threshold = predOn and CPConst.WL_LOW_SHARD_THRESHOLD[CPK.SPEC.WARLOCK_DESTRUCTION]
+                if threshold and fullBars < threshold then CP_StampTextColor(txt, 1, 0.1, 0.1, 1)
+                else CP_StampTextColor(txt) end
             end
         end
         CP_CheckAutoHide(fractional, maxPower)

@@ -60,6 +60,7 @@ builders.PRESENTATION = function(E)
 
     local function ApplyClassPowerTextStyle(region, r, g, b, a, useShadow, shadowAlpha, shadowX, shadowY)
         if not region then return end
+        region._msufCPBaseR, region._msufCPBaseG, region._msufCPBaseB, region._msufCPBaseA = r, g, b, a
         if region._msufCPTextColorR ~= r or region._msufCPTextColorG ~= g
             or region._msufCPTextColorB ~= b or region._msufCPTextColorA ~= a then
             region._msufCPTextColorR, region._msufCPTextColorG = r, g
