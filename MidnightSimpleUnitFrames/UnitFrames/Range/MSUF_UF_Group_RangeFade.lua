@@ -156,6 +156,7 @@ local function ClearOfflineDelay(frame)
     RemoveOfflineDelayFrame(frame)
   end
   frame._msufGFOfflineDelayUnit = nil
+  frame._msufGFOfflineSince = nil
   frame._msufGFOfflineDelayPending = nil
   frame._msufGFOfflineDelayReady = nil
   frame._msufGFOfflineDelayReadyAt = nil
@@ -1131,34 +1132,32 @@ OfflineDelayExpired = function(frame)
       ApplyAlpha(frame, "MSUF_GF_OFFLINE_DELAY")
     end
   else
-    frame._msufGFOfflineDelayReady = nil
+    ClearOfflineDelay(frame)
   end
 end
 
-local function OfflineHideReady(frame)
-  local delay = frame and frame._msufGFOfflineDelayValue or 0
-  if delay <= 0 then
-    return true
+-- The wait counts from the disconnect: a new delay moves the deadline instead of keeping or restarting it.
+local function OfflineHideReady(frame, unit)
+  local delay = frame._msufGFOfflineDelayValue or 0
+  local since = frame._msufGFOfflineDelayUnit == unit and frame._msufGFOfflineSince or nil
+  if since and frame._msufGFOfflineDelayArmed == delay then
+    return frame._msufGFOfflineDelayReady == true
   end
-  local unit = frame and frame.MSUFUnitKey
-  if not IsUnitToken(unit) then
-    ClearOfflineDelay(frame)
-    return true
-  end
-  local delayUnit = frame._msufGFOfflineDelayUnit
-  local sameDelayUnit = delayUnit == unit
-  if sameDelayUnit and frame._msufGFOfflineDelayReady == true then
-    return true
-  end
-  if sameDelayUnit and frame._msufGFOfflineDelayPending == true then
-    return false
-  end
-
+  local now = GetTime()
+  since = since or now
+  local left = since + delay - now
+  local ready = left <= 0
   frame._msufGFOfflineDelayUnit = unit
-  frame._msufGFOfflineDelayPending = true
-  frame._msufGFOfflineDelayReady = nil
-  QueueOfflineDelayFrame(frame, delay)
-  return false
+  frame._msufGFOfflineSince = since
+  frame._msufGFOfflineDelayArmed = delay
+  frame._msufGFOfflineDelayPending = not ready or nil
+  frame._msufGFOfflineDelayReady = ready or nil
+  if ready then
+    RemoveOfflineDelayFrame(frame)
+  else
+    QueueOfflineDelayFrame(frame, left)
+  end
+  return ready
 end
 
 local function OfflineGone(frame, unit, force)
@@ -1223,7 +1222,7 @@ local function BaseAlpha(frame, event)
       ClearOfflineDelay(frame)
       return offlineAlpha, true
     end
-    local hideReady = OfflineHideReady(frame)
+    local hideReady = OfflineHideReady(frame, unit)
     -- PLAYER_REGEN_DISABLED re-applies every registered frame before the
     -- lockdown starts, so the event says whether combat began.
     if not InCombat(event) or frame._msufGFHideOfflineInCombat == true then

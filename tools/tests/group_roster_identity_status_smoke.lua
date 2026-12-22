@@ -575,6 +575,65 @@ h:Event("GROUP_ROSTER_UPDATE")
 transientOffline = false
 h:RunTimers()
 CheckStatus("disconnected read during the roster update")
+local function OfflineWait()
+    -- Own clock; the stand-in keeps the scheduler's rule that the last call for a key wins.
+    local clock, due, scheduler = 1000, {}, h.core.Scheduler
+    local scheduleAfter, cancelScheduled, worldTime = scheduler.ScheduleAfter, scheduler.CancelScheduled, h.widgets.GetTime
+    h.widgets.GetTime = function() return clock end
+    scheduler.ScheduleAfter = function(key, delay, fn)
+        for _, child in ipairs(children) do
+            if child._msufGFOfflineDelayExpiry == key then due[key] = clock + delay; return end
+        end
+        return scheduleAfter(key, delay, fn)
+    end
+    scheduler.CancelScheduled = function(key) due[key] = nil; return cancelScheduled(key) end
+    local function Advance(seconds)
+        clock = clock + seconds
+        for key, at in pairs(due) do
+            if at <= clock then due[key] = nil; key() end
+        end
+    end
+    local function Connect(name, connected)
+        local child = FrameOf(name)
+        members[child:GetAttribute("unit")][3] = connected
+        child:GetScript("OnEvent")(child, "UNIT_CONNECTION", child.MSUFUnitKey, connected)
+    end
+    local function HideAfter(seconds)
+        conf.hideOfflineEnabled, conf.hideOfflineDelay = seconds ~= nil, seconds or 0
+        GF.RefreshVisuals(kind, GF.DIRTY_VISUAL)
+        h:RunTimers()
+    end
+    local function Hidden(name, expected, label)
+        local alpha = FrameOf(name):GetAlpha()
+        assert(alpha == (expected and 0 or .5), label .. ": " .. name .. " has alpha " .. tostring(alpha))
+    end
+    local offlineAlpha = conf.offlineAlpha
+    conf.offlineAlpha = .5
+    HideAfter(5)
+    Connect("Mage", true)
+    Connect("Mage", false)
+    Advance(2)
+    HideAfter(120)
+    Advance(10)
+    Hidden("Mage", false, "longer delay chosen while waiting")
+    HideAfter(20)
+    Advance(7)
+    Hidden("Mage", false, "shorter delay chosen while waiting")
+    HideAfter(20)
+    Advance(1)
+    Hidden("Mage", true, "20 s after the disconnect")
+    HideAfter(60)
+    Hidden("Mage", false, "longer delay chosen while hidden")
+    HideAfter(0)
+    Hidden("Mage", true, "no delay")
+    HideAfter(20)
+    Hidden("Mage", true, "delay chosen after it had already passed")
+
+    HideAfter(nil)
+    conf.offlineAlpha = offlineAlpha
+    scheduler.ScheduleAfter, scheduler.CancelScheduled, h.widgets.GetTime = scheduleAfter, cancelScheduled, worldTime
+end
+OfflineWait()
 -- A new slot must be born in the same native dispatch in the open world.
 -- The addon must still defer its protected layout pass until regen.
 local function EnterZone(location, event)
