@@ -37,6 +37,7 @@ local BASE_FILES = {
     ["MSUF_Require.lua"] = true,
     ["MSUF_EventBus.lua"] = true,
     ["MSUF_Scheduler.lua"] = true,
+    ["MSUF_Lifecycle.lua"] = true,
     ["MSUF_Colors.lua"] = true,
     ["MSUF_Castbars_PublicAPI.lua"] = true,
     ["MSUF_Castbars_Backend.lua"] = true,
