@@ -427,6 +427,7 @@ local function InstallMenuScaleControl(f)
             ApplyWindowResizeBounds(f)
         end
         Refresh()
+        if M.RefreshDashboardMenuScale then M.RefreshDashboardMenuScale() end
         return true
     end
     -- Keep the drag value locally so external writes cannot flicker mid-drag;

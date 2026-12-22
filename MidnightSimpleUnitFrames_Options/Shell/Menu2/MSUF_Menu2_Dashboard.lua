@@ -1097,6 +1097,14 @@ local function RefreshScalePills(state)
     end
     T.SetTranslatedText(pills[3], M.Format("Frames %d%%", DirectPercent(g.msufUiScale, 1)))
 end
+function M.RefreshDashboardMenuScale()
+    local entry = M.cache and M.cache.home
+    local wrapper = entry and entry.wrapper
+    local state = wrapper and wrapper._msuf2DashboardState
+    if not state or not wrapper:IsShown() then return end
+    RefreshScalePills(state)
+    if state.refreshMenuScale then state.refreshMenuScale() end
+end
 function Dashboard.BuildScalingCard(state, ctx)
     local recoveryW, scalingOpen = state.recoveryW, state.scalingOpen
     local scaling = Card(state.root, "", state.x0, state.scalingTop, recoveryW, scalingOpen and state.scalingH or 42)
@@ -1350,6 +1358,7 @@ function Dashboard.BuildScalingColumns(state, ctx, scaling)
         RefreshMsufScale()
         RefreshMenuScale()
     end
+    state.refreshMenuScale = RefreshMenuScale
     M.TrackRefresh(ctx, Refresh)
     -- A page originally built by search may now be visible when this body is first opened.
     if ctx.hiddenBuild and not ctx.entry.hiddenBuild then Refresh() end

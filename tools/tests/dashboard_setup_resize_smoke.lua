@@ -278,6 +278,68 @@ do
     env.MSUF_GlobalDB.profiles.Second = nil
     M.MarkMenuDataDirty("scaling-fixture")
 end
+
+-- A footer menu-scale commit refreshes the open Dashboard pills and Menu Scale column without dropping a real draft.
+do
+    local state = wide.wrapper._msuf2DashboardState
+    local card = state.cards.dashboardScalingOpen.body
+    local footer = assert(mw.win.menuScaleSlider, "missing footer menu scale slider")
+    local dashSlider, dashApply, dashRevert
+    for _, column in ipairs({ card:GetChildren() }) do
+        local s = Find(column, function(child)
+            local rec = child._msuf2RuntimeControlRecord
+            return rec and rec.settingKey == "general.slashMenuScale"
+        end)
+        if s then
+            dashSlider = s
+            dashApply = Find(column, function(c) return c:GetObjectType() == "Button" and c:GetText() == M.Tr("Apply") end)
+            dashRevert = Find(column, function(c) return c:GetObjectType() == "Button" and c:GetText() == M.Tr("Revert") end)
+        end
+    end
+    assert(dashSlider and dashApply and dashRevert, "missing Dashboard Menu Scale column")
+    -- Real client sliders fire OnValueChanged when SetValue changes the value; the shared stub only stores it.
+    local storeDashValue = dashSlider.SetValue
+    function dashSlider:SetValue(v)
+        local prev = self:GetValue()
+        storeDashValue(self, v)
+        if v ~= prev then MenuWorld.FireScript(self, "OnValueChanged", v) end
+    end
+    local oldScale = general.slashMenuScale
+    general.slashMenuScale = 0.80
+    M.ApplyMenuFrameScale(mw.win)
+    M.MarkMenuDataDirty("scaling-footer-reset")
+    SelectHome()
+    assert(footer:GetValue() == 100 and dashSlider:GetValue() == 100, "initial menu scale was not 100%")
+    -- Wheel footer down 100% -> 95% while window dimensions stay fixed.
+    MenuWorld.FireScript(footer, "OnMouseWheel", -1)
+    assert(footer:GetValue() == 95, "footer wheel did not move to 95%")
+    assert(state.scalePills[2]:GetText() == M.Format("Menu %d%%", 95),
+        "footer wheel left Dashboard Menu pill stale: " .. tostring(state.scalePills[2]:GetText()))
+    assert(dashSlider:GetValue() == 95,
+        "footer wheel left Dashboard Menu Scale slider stale at " .. tostring(dashSlider:GetValue()))
+    -- One upward wheel on the Dashboard slider returns to 100%, not 105%.
+    MenuWorld.FireScript(dashSlider, "OnMouseWheel", 1)
+    assert(dashSlider:GetValue() == 100, "Dashboard wheel stepped from stale scale to " .. tostring(dashSlider:GetValue()))
+    dashApply:Click()
+    assert(math.abs(general.slashMenuScale - 0.80) < 0.001, "Apply did not save 100% menu scale")
+    -- With an active Dashboard draft (105%), a footer drag commit refreshes the pill without discarding the draft.
+    MenuWorld.FireScript(dashSlider, "OnMouseWheel", 1)
+    assert(dashSlider:GetValue() == 105 and dashApply:IsEnabled(), "Dashboard draft did not become pending")
+    local oldCursor = mw.env.GetCursorPosition
+    mw.env.GetCursorPosition = function() return (footer:GetLeft() or 0) end
+    MenuWorld.FireScript(footer, "OnMouseDown", "LeftButton")
+    MenuWorld.FireScript(footer, "OnMouseUp", "LeftButton")
+    mw.env.GetCursorPosition = oldCursor
+    local committedPct = footer:GetValue()
+    assert(committedPct ~= 100, "footer drag release did not change scale")
+    assert(state.scalePills[2]:GetText() == M.Format("Menu %d%%", committedPct),
+        "footer drag release left Dashboard Menu pill stale")
+    assert(dashSlider:GetValue() == 105 and dashApply:IsEnabled(), "footer commit dropped an active Dashboard scale draft")
+    dashRevert:Click()
+    assert(dashSlider:GetValue() == committedPct and not dashApply:IsEnabled(), "Revert did not return to committed footer scale")
+    general.slashMenuScale = oldScale
+    M.ApplyMenuFrameScale(mw.win)
+end
 local _, suiteRight, suiteY = CheckButton("Suite Setup")
 local presetLeft, _, presetY = CheckButton("Frame presets")
 assert(suiteRight + 8 == presetLeft and presetY == suiteY, "Suite Setup and Frame Presets must sit next to each other")
