@@ -531,7 +531,7 @@ local function PlayerCastbarEmpowerStart(frame, castState, isUpdate)
 
     frame.isEmpower = true
     frame.interruptFeedbackEndTime = nil
-    if frame.latencyBar then frame.latencyBar:Hide() end
+    if frame.MSUF_latencyLastDurSec then Player.PlayerCastbar_UpdateLatencyZone(frame) end
 
     -- A late UPDATE can name the previous cast. Only the live, optional NeverSecret ID confirms a replacement.
     local liveID = castState and castState.castBarID

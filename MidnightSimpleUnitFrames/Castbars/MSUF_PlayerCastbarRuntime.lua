@@ -380,6 +380,7 @@ local function UpdateLatencyZone(frame, isChanneled, durationSeconds)
     if not frame or not frame.latencyBar or not frame.statusBar then return end
 
     durationSeconds = PlainNumber(durationSeconds)
+    frame.MSUF_latencyLastDurSec = durationSeconds
     local general = (Config.Read().general) or {}
     if frame.latencyText then frame.latencyText:Hide() end
     if general.castbarShowLatency == false and not general.castbarShowLatencyText then
@@ -423,7 +424,6 @@ local function UpdateLatencyZone(frame, isChanneled, durationSeconds)
 
     frame.MSUF_latencyLastPct = pct
     frame.MSUF_latencyLastIsChanneled = isChanneled and true or false
-    frame.MSUF_latencyLastDurSec = durationSeconds
 
     local statusWidth = frame.statusBar:GetWidth() or 0
     local pending = frame._msufLatencyPending
@@ -1274,7 +1274,8 @@ local function EnsureInterruptHideCallback(frame)
         frame._msufPlayerInterruptHidePending = nil
         frame._msufPlayerInterruptHideToken = nil
         frame._msufPlayerInterruptHideDeadline = nil
-        HidePlayerFrameIfNoLongerCasting(frame)
+        -- Cleared by the empowered cast or GCD bar that took the bar over.
+        if frame.interruptFeedbackEndTime then HidePlayerFrameIfNoLongerCasting(frame) end
     end
 end
 
@@ -1285,6 +1286,7 @@ local function ShowInterruptFeedback(frame, label)
     frame._msufSoftResyncToken = (frame._msufSoftResyncToken or 0) + 1
     frame._msufSoftResyncScheduledToken = nil
     ClearPendingPlayerInterrupt(frame)
+    frame._msufActiveCastUnit = nil
     local playerDB = (Config.Read().player) or {}
     if playerDB.showInterrupt == false then
         InvalidatePlayerInterruptHide(frame)
@@ -1313,7 +1315,6 @@ local function ShowInterruptFeedback(frame, label)
     if Runtime.ClearCastbarTimerDuration and frame.statusBar then
         Runtime.ClearCastbarTimerDuration(frame.statusBar)
     end
-    frame._msufActiveCastUnit = nil
     frame._msufActiveCastGUID = nil
     frame._msufActiveSpellID = nil
     frame._msufActiveCastBarID = nil

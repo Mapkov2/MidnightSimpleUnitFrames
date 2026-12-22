@@ -27,6 +27,7 @@ local GetReverseFillSafe = RequireUtilsFunction("GetReverseFillSafe")
 local PixelLayoutRegion = ns.Require("MSUF_PixelLayoutRegion", "Castbars/MSUF_CastbarGCD.lua")
 local EditModeAPI = ns.Require("MSUF_EditModeAPI", "Castbars/MSUF_CastbarGCD.lua")
 local CreateFrame = CreateFrame
+local GetTime = GetTime
 local IS_FOREVER = ns.Client.IsForever == true
 -- Kernel/MSUF_Scheduler.lua loads first in every TOC: keyed deadlines that
 -- allocate nothing after the first use of a key.
@@ -392,12 +393,14 @@ local function CancelFinishTimers()
     end
 end
 
---- A real cast/channel/empower owns the bar; the GCD bar must never touch the
---- frame while any of these is active.
+--- A real cast/channel/empower or its interrupt feedback, a deliberate visual
+--- hold, owns the bar; the GCD bar must never touch the frame while any of
+--- these is active.
 local function BarOwnedByRealCast(frame)
     return frame.MSUF_castActive == true
         or frame._msufActiveCastUnit ~= nil
         or frame.isEmpower == true
+        or (frame.interruptFeedbackEndTime ~= nil and GetTime() < frame.interruptFeedbackEndTime)
 end
 
 FinishGCDBar = function(frame)
@@ -561,7 +564,7 @@ local function StartGCDBar(frame, spellName, iconID, durationObj, general)
     if Fade.IsFadingOut(frame) then Fade.Cancel(frame) end
 
     frame._msufGCDActive = true
-    frame.interrupted = nil
+    frame.interruptFeedbackEndTime = nil
 
     local g = general or GeneralDB()
     local showSpell = g == nil or g.showGCDBarSpell ~= false
@@ -582,11 +585,15 @@ local function StartGCDBar(frame, spellName, iconID, durationObj, general)
 
     PaintGCDColor(frame, g)
 
-    if frame.latencyBar then
-        frame.latencyBar:Hide()
+    if frame._msufDetachedGCD then
+        RefreshDetached(nil, g)
+    else
+        -- What the cast before left on the attached bar.
+        if frame.MSUF_latencyLastDurSec then Player.PlayerCastbar_UpdateLatencyZone(frame) end
+        if frame._msufPlayerTargetPainted then Player.UpdateTargetText(frame) end
+        if frame._msufPlayerChannelTickRuntimeActive then Castbars.ChannelTicks.PlayerChannelHasteMarkers_Hide(frame) end
+        frame:Show()
     end
-
-    if frame._msufDetachedGCD then RefreshDetached(nil, g) else frame:Show() end
     ArmFinish(stable)
 end
 
@@ -641,8 +648,6 @@ local function OnSucceeded(spellID)
     if frame then
         if BarOwnedByRealCast(frame) then return end
         if frame.MSUF_testMode then return end
-        -- Interrupt feedback is a deliberate visual hold; let it play out.
-        if frame.interrupted then return end
     end
 
     local spellName, iconID = ResolveInstantSpell(spellID)

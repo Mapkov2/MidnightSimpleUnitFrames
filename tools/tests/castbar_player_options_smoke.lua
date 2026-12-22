@@ -460,6 +460,194 @@ if world.core.Client.IsRetail then
     g.showGCDBar = false
     applySettings()
 end
+-- The attached GCD bar shares the player's bar with the casts before it.
+g.showGCDBar, g.castbarFadeEnabled = true, false
+applySettings()
+world.secretCooldowns = false
+local gcdDriver = assert(world:Named("MSUF_GCDBarDriver"))
+local function Instant()
+    world.cooldowns[61304] = { startTime = world.clock, total = 1.5 }
+    world:Fire(gcdDriver, "UNIT_SPELLCAST_SUCCEEDED", "player", nil, 1449)
+end
+local function GCDBarShown()
+    return player:IsShown() and player._msufGCDActive == true and player.castText.text:find("1449", 1, true) ~= nil
+end
+local function Kick(stopFirst)
+    Cast("Kicked", "Kicked recipient")
+    world:Advance(.5)
+    world.casting.player = nil
+    if stopFirst then world:Fire(player, "UNIT_SPELLCAST_STOP", "player", "Kicked", 133, 101) end
+    world:Fire(player, "UNIT_SPELLCAST_INTERRUPTED", "player", "Kicked", 133, "Creature-0-1", 101)
+    if not stopFirst then world:Fire(player, "UNIT_SPELLCAST_STOP", "player", "Kicked", 133, 101) end
+end
+local hold = C.Utils.GetInterruptFeedbackDuration()
+for _, stopFirst in ipairs({ false, true }) do
+    Kick(stopFirst)
+    local feedback = player.castText.text
+    Check(player:IsShown() and player.interruptFeedbackEndTime == world.clock + hold, "kick fixture shows no interrupt feedback")
+    world:Advance(hold / 2)
+    Instant()
+    Check(player:IsShown() and player.castText.text == feedback, "an instant replaced the interrupt feedback")
+    world:Advance(hold / 2 + .05)
+    Check(not player:IsShown(), "the interrupt feedback outlived its time")
+    Instant()
+    world:Advance(1)
+    Check(GCDBarShown(), "an instant after the interrupt feedback has no GCD bar")
+    world:Advance(1)
+end
+-- A gathering cast can start inside the GCD of an instant; that GCD ends during the cast's interrupt feedback.
+Instant()
+world:Advance(.9)
+Kick()
+local feedback = player.castText.text
+world:Advance(hold / 2)
+Check(player:IsShown() and player.castText.text == feedback, "the end of an earlier GCD took the interrupt feedback away")
+world:Advance(hold)
+-- The feedback is over by the clock, but its hide runs later in the same frame.
+Kick()
+world:Advance(hold / 2)
+world.clock = player.interruptFeedbackEndTime
+Instant()
+world:Advance(1)
+Check(GCDBarShown(), "the end of the interrupt feedback hid a running GCD bar")
+world:Advance(1)
+Check(not player:IsShown(), "the GCD bar after an interrupt outlived its GCD")
+if flavor == "Mainline" or flavor == "Forever" then
+    -- An empowered cast replaces long feedback, whose hide is still due when a later GCD bar runs.
+    g.castbarInterruptFeedbackDuration = 2
+    applySettings()
+    Kick()
+    world:StartChannel("player", "Empower after a kick", 1.2, 120, { empowered = true, spellID = 357208 })
+    world:Fire(player, "UNIT_SPELLCAST_EMPOWER_START", "player", "After-kick", 357208, 120)
+    world:Advance(.5)
+    world.channeling.player = nil
+    world:Fire(player, "UNIT_SPELLCAST_EMPOWER_STOP", "player", "After-kick", 357208, true, nil, 120)
+    world:Advance(.7)
+    Instant()
+    world:Advance(1)
+    Check(GCDBarShown(), "feedback that an empowered cast had replaced hid a running GCD bar")
+    world:Advance(1)
+    g.castbarInterruptFeedbackDuration = hold
+end
+do
+    -- The GCD bar and an empowered cast show nothing of the cast before them.
+    local applyWidth = world.core.Require("MSUF_ApplyCastbarUnitAndSync", "castbar player options test")
+    local function ChangeWidth()
+        g.castbarPlayerBarWidth = g.castbarPlayerBarWidth + 30
+        applyWidth("player")
+        -- The client reports the new size, the test frames do not.
+        player.scripts.OnSizeChanged(player, player:GetWidth(), player:GetHeight())
+    end
+    local function ShownTicks()
+        local shown = 0
+        for _, marker in ipairs(player._msufPlayerChannelHasteMarkers or {}) do
+            if marker:IsShown() then shown = shown + 1 end
+        end
+        return shown
+    end
+    local function CheckCast(recipient, isChannel)
+        Check(player.castTargetText:IsShown() and player.castTargetText.text == recipient, recipient .. " is not on the castbar")
+        Check(player.latencyText:IsShown() and player.latencyBar:IsShown() == g.castbarShowLatency, recipient .. ": wrong latency")
+        Check((ShownTicks() > 0) == isChannel, recipient .. ": wrong tick lines")
+    end
+    local function CheckOwnContent(bar)
+        Check(not player.latencyText:IsShown(), bar .. " shows the latency text of the cast before it")
+        Check(not player.castTargetText:IsShown(), bar .. " shows the target of the cast before it")
+        Check(ShownTicks() == 0, bar .. " shows the tick lines of the channel before it")
+        Check(not player.latencyBar:IsShown(), bar .. " shows the latency zone of the cast before it")
+        ChangeWidth()
+        Check(not player.latencyBar:IsShown(), bar .. " shows the latency zone of the cast before it after a width change")
+    end
+    local function FinishedCast()
+        Cast("Finished", "Finished recipient")
+        CheckCast("Finished recipient", false)
+        world:Advance(.5)
+        world.casting.player = nil
+        world:Fire(player, "UNIT_SPELLCAST_STOP", "player", "Finished", 133, 101)
+    end
+    -- The client can still report an interrupt by movement after the cast has succeeded.
+    local function LateInterrupt()
+        Cast("Late", "Late recipient")
+        world:Advance(.5)
+        world.casting.player = nil
+        world:Fire(player, "UNIT_SPELLCAST_SUCCEEDED", "player", "Late", 133, 101)
+        world:Fire(player, "UNIT_SPELLCAST_INTERRUPTED", "player", "Late", 133, nil, 101)
+        world:Fire(player, "UNIT_SPELLCAST_STOP", "player", "Late", 133, 101)
+    end
+    local function RunningChannel(recipient)
+        world:Fire(player, "UNIT_SPELLCAST_SENT", "player", recipient, "Channel-before", 133)
+        StartChannel("Channel-before", "Channel before", 130)
+        CheckCast(recipient, true)
+        world:Advance(.5)
+    end
+    local function KickedChannel(earlierInterrupt)
+        RunningChannel("Kicked channel recipient")
+        if earlierInterrupt then earlierInterrupt() end
+        world.channeling.player = nil
+        world:Fire(player, "UNIT_SPELLCAST_CHANNEL_STOP", "player", "Channel-before", 133, "Creature-0-1", 130)
+    end
+    local width = g.castbarPlayerBarWidth
+    g.castbarShowLatencyText, g.castbarShowChannelTicks = true, true
+    for _, option in ipairs({ "zone and text", "fade", "text only" }) do
+        g.castbarFadeEnabled, g.castbarShowLatency = option == "fade", option ~= "text only"
+        applySettings()
+        for _, case in ipairs({ { "a finished cast", FinishedCast }, { "a finished cast with a late interrupt", LateInterrupt },
+            { "a kicked cast", Kick }, { "a kicked channel", KickedChannel } }) do
+            case[2]()
+            world:Advance(hold + .5)
+            Check(not player:IsShown(), case[1] .. " is still on the castbar")
+            Instant()
+            Check(GCDBarShown(), "an instant after " .. case[1] .. " has no GCD bar")
+            CheckOwnContent("the GCD bar after " .. case[1])
+            world:Advance(2)
+        end
+        if flavor == "Mainline" or flavor == "Forever" then
+            for _, case in ipairs({ { "a finished cast", FinishedCast }, { "a running channel", RunningChannel, "Clipped channel recipient" } }) do
+                case[2](case[3])
+                world:StartChannel("player", "Empower after a cast", 1.2, 131, { empowered = true, spellID = 357208 })
+                world:Fire(player, "UNIT_SPELLCAST_EMPOWER_START", "player", "Empower-after", 357208, 131)
+                Check(player.isEmpower == true and player:IsShown(), "no empowered cast after " .. case[1])
+                CheckOwnContent("an empowered cast after " .. case[1])
+                world.channeling.player = nil
+                world:Fire(player, "UNIT_SPELLCAST_EMPOWER_STOP", "player", "Empower-after", 357208, true, nil, 131)
+                world:Advance(.5)
+            end
+        end
+    end
+    g.castbarShowLatency = true
+    -- Without interrupt feedback a kick frees the bar at once, for the GCD bar too.
+    env.MSUF_DB.player.showInterrupt = false
+    applySettings()
+    local function ChannelInterrupted()
+        world:Fire(player, "UNIT_SPELLCAST_INTERRUPTED", "player", "Channel-before", 133, "Creature-0-1", 130)
+    end
+    for _, case in ipairs({ { "a kicked channel", KickedChannel }, { "a kicked cast", Kick },
+        { "a kicked channel with an earlier INTERRUPTED", function() KickedChannel(ChannelInterrupted) end },
+        { "a kicked channel with a later INTERRUPTED", function() KickedChannel() ChannelInterrupted() end } }) do
+        case[2]()
+        Check(not player:IsShown(), case[1] .. " is still on the castbar with the interrupt feedback off")
+        for _ = 1, 2 do
+            world:Advance(2)
+            Instant()
+            Check(GCDBarShown(), "with the interrupt feedback off an instant after " .. case[1] .. " has no GCD bar")
+            CheckOwnContent("with the interrupt feedback off the GCD bar after " .. case[1])
+        end
+        world:Advance(2)
+    end
+    env.MSUF_DB.player.showInterrupt = previousInterrupt
+    applySettings()
+    Cast("Next", "Next recipient")
+    CheckCast("Next recipient", false)
+    local zoneWidth = player.latencyBar:GetWidth()
+    ChangeWidth()
+    Check(player.latencyBar:IsShown() and player.latencyBar:GetWidth() > zoneWidth, "the latency zone of a running cast ignores the new width")
+    world.casting.player = nil
+    world:Fire(player, "UNIT_SPELLCAST_STOP", "player", "Next", 133, 101)
+    world:Advance(.5)
+    g.castbarShowLatencyText, g.castbarShowChannelTicks, g.castbarPlayerBarWidth = false, false, width
+end
+g.showGCDBar, g.castbarFadeEnabled = false, true
+applySettings()
 local violations = stopWatch()
 Check(#violations == 0, table.concat(violations, "\n"))
 Check(#world.errors == 0, table.concat(world.errors, "\n"))
