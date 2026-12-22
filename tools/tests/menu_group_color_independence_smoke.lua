@@ -215,12 +215,25 @@ if not selected or selected == "controls" then
         defaults["gf_" .. kind].barBgFillMode = nil
     end
     mw.core.MSUF_CreateFactoryDefaultProfile = function() return defaults end
+    -- The menu's own accent belongs to Miscellaneous: only that page's reset takes it.
+    defaults.general.menuAccent, defaults.general.menuAccentColor = "blue", nil
+    general.menuAccent, general.menuAccentColor, general.healthGradientLowR = "custom", "ff00aa", .33
+    M.SyncExternalHistoryState()
+    local accent = M.Theme.MenuAccentSignature(general)
+    local function Accent() return M.Theme.MenuAccentSignature(M.EnsureDB().general) end
     Check(M.ResetPageToDefaults("opt_colors"), "Colors reset failed")
+    Check(M.EnsureDB().general.healthGradientLowR == .71, "Colors reset missed a frame color")
+    Check(M.EnsureDB().general.menuAccentColor == "ff00aa" and Accent() == accent, "Colors reset took the menu accent: " .. Accent())
     for _, kind in ipairs(scopes) do
         local conf = M.EnsureDB()["gf_" .. kind]
         Check(conf.healthGradientLowR == nil and conf.barBgColorMode == nil and conf.barBgFillMode == nil
             and conf.barBgColorOverride == nil,
             "Colors reset missed scoped colors")
     end
+    Settle()
+    Check(M.Undo() and M.EnsureDB().general.healthGradientLowR == .33 and Accent() == accent, "Colors reset is not undoable")
+    Settle()
+    Check(M.ResetPageToDefaults("opt_misc") and M.EnsureDB().general.menuAccentColor == nil and Accent() ~= accent,
+        "Miscellaneous reset kept the menu accent")
 end
 print("menu_group_color_independence: " .. flavor .. " " .. checks .. " checks passed")

@@ -390,7 +390,7 @@ local function ResetCastbarPage(db, defaults)
 end
 local function ResetColorsPage(db, defaults)
     ResetRootFiltered(db, defaults, "general", function(key)
-        return MSUF.ProfileFields.GeneralSyncOwner(key) == "colors" or IsColorKey(key)
+        return not MISC_GENERAL_KEYS[key] and (MSUF.ProfileFields.GeneralSyncOwner(key) == "colors" or IsColorKey(key))
     end)
     ReplaceRootTable(db, defaults, "classColors")
     ReplaceRootTable(db, defaults, "npcColors")
