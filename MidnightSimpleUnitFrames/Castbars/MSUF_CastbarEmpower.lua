@@ -9,7 +9,6 @@ local Castbars = MSUF.Require("MSUF", "Castbars/MSUF_CastbarEmpower.lua").Castba
 local Config = Castbars.Config
 local Fade = Castbars.Style.Fade
 local Empower = Castbars.Empower
-local Engine = Castbars.Engine
 local Manager = Castbars.Manager
 local Player = Castbars.Player
 local PublicAPI = Castbars.PublicAPI
@@ -525,7 +524,7 @@ function Empower.PaintSampleBlink(frame, index, phase)
     end
 end
 
-local function PlayerCastbarEmpowerStart(frame, _, isUpdate)
+local function PlayerCastbarEmpowerStart(frame, castState, isUpdate)
     if not frame or not frame.statusBar then return end
     local isContinuation = isUpdate and frame.isEmpower == true
     if frame._msufFadeDriver then Fade.Begin(frame) end
@@ -534,8 +533,6 @@ local function PlayerCastbarEmpowerStart(frame, _, isUpdate)
     frame.interruptFeedbackEndTime = nil
     if frame.latencyBar then frame.latencyBar:Hide() end
 
-    -- Castbars/MSUF_CastbarEngine.lua (loads after this file).
-    local castState = Engine.BuildCastState("player")
     -- A late UPDATE can name the previous cast. Only the live, optional NeverSecret ID confirms a replacement.
     local liveID = castState and castState.castBarID
     if isUpdate and liveID ~= nil and liveID ~= frame._msufActiveCastBarID then
@@ -546,6 +543,7 @@ local function PlayerCastbarEmpowerStart(frame, _, isUpdate)
     local icon = castState and castState.icon
     -- SecretWhenUnitSpellCastRestricted: only a plain missing name falls back.
     if not issecretvalue(spellName) and not spellName then
+        local _
         spellName, _, icon = UnitCastingInfo("player")
         if not spellName then spellName, _, icon = UnitChannelInfo("player") end
     end

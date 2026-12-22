@@ -298,11 +298,6 @@ end
 -- harnesses that load this file standalone load Utils first.
 local PlainNumber = Utils.Castbar_PlainNumber
 
-local function CallEmpowerStart(frame, stage, isUpdate)
-    local fn = Empower.PlayerCastbar_EmpowerStart
-    if fn then fn(frame, stage, isUpdate) end
-end
-
 local function ClearEmpower(frame, hideFrame)
     local fn = Empower.PlayerCastbar_ClearEmpower
     if fn then fn(frame, hideFrame) end
@@ -1367,6 +1362,15 @@ end
 
 local function HandleEmpowerEvent(frame, event, ...)
     if event == "UNIT_SPELLCAST_EMPOWER_START" or event == "UNIT_SPELLCAST_EMPOWER_UPDATE" then
+        local start = Empower.PlayerCastbar_EmpowerStart
+        local castState = start and Engine.BuildCastState("player")
+        -- A late UPDATE can omit its ID. Keep the current cast while the live ID still confirms it.
+        local activeID = frame._msufActiveCastBarID
+        if frame.isEmpower ~= true and event == "UNIT_SPELLCAST_EMPOWER_UPDATE"
+            and activeID ~= nil and castState and castState.castBarID == activeID
+            and select(4, ...) ~= activeID and HasActivePlayerCast(frame) then
+            return true
+        end
         -- A preceding channel's deferred stop yields to Empower. Release its
         -- textures once, including recovery through an Empower update.
         if frame._msufPlayerChannelTickRuntimeActive == true then
@@ -1385,7 +1389,7 @@ local function HandleEmpowerEvent(frame, event, ...)
             if state then state.active = false end
             frame._msufActiveCastBarID = select(4, ...)
         end
-        CallEmpowerStart(frame, select(3, ...), isUpdate)
+        if start then start(frame, castState, isUpdate) end
         return true
     elseif event == "UNIT_SPELLCAST_EMPOWER_STOP" then
         if not ActiveCastBarIDMatches(frame, select(6, ...)) then return true end

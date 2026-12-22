@@ -73,19 +73,34 @@ for _, secret in ipairs({ false, true }) do
     local world = World.New(root, { budget = true, playerClass = "EVOKER" })
     local env = world.env
     world.core.Require("MSUF_EnsureDB", "empower reuse test")(true)
+    env.MSUF_DB.gameplay.enablePlayerTotems = false
     env.MSUF_DB.general.showGCDBar = false
     world.core.Require("MSUF_Castbars_OnSettingsChanged", "empower reuse test")()
     world:Advance(0.5)
-    for i = #world.errors, 1, -1 do world.errors[i] = nil end
     world.secretCasts = secret
     local player = assert(world.core.Castbars.Frames.Get("player"))
-    local function Fire(event, id) world:Fire(player, event, world:Payload(event, "player", id)) end
+    local function Fire(event, id)
+        assert(player.events[event], event .. " not registered")
+        world:Broadcast(event, world:Payload(event, "player", id))
+    end
     local watch = world:Watch(world:CastbarPaths())
-    world:StartCast("player", "Normal cast", 2, 501)
-    Fire("UNIT_SPELLCAST_START", 501)
-    assert(player:IsShown() and player.MSUF_castActive == true, "initial cast missing")
-    world.casting.player = nil
-    Fire("UNIT_SPELLCAST_STOP", 501)
+    local function CheckLateUpdate(updateID)
+        world:StartCast("player", "Normal cast", 2, 501)
+        Fire("UNIT_SPELLCAST_START", 501)
+        assert(player:IsShown() and player.MSUF_castActive == true, "initial cast missing")
+        Fire("UNIT_SPELLCAST_EMPOWER_UPDATE", updateID)
+        assert(not player.isEmpower and player._msufActiveCastBarID == 501,
+            "late empower UPDATE " .. tostring(updateID) .. " took over normal cast 501")
+        Fire("UNIT_SPELLCAST_EMPOWER_STOP", 500)
+        assert(player:IsShown() and player.MSUF_castActive and not player.isEmpower and player._msufActiveCastBarID == 501,
+            "late empower STOP cleared normal cast 501")
+        world.casting.player = nil
+        Fire("UNIT_SPELLCAST_STOP", 501)
+        world:Advance(0.5)
+        assert(not player:IsShown() and not player.MSUF_castActive and not player.isEmpower, "normal STOP left cast 501 on screen")
+    end
+    CheckLateUpdate(500)
+    CheckLateUpdate(nil)
     world:StartChannel("player", "Channel", 3, 502)
     Fire("UNIT_SPELLCAST_CHANNEL_START", 502)
     assert(player:IsShown() and player.MSUF_isChanneled == true, "channel reuse missing")
@@ -104,6 +119,16 @@ for _, secret in ipairs({ false, true }) do
     world:StartCast("player", "Next cast", 2, 504)
     Fire("UNIT_SPELLCAST_START", 504)
     assert(player:IsShown() and player.MSUF_castActive == true and not player.isEmpower, "post-empower cast missing")
+
+    -- The same ID mismatch is a real takeover when the live cast has changed.
+    world.casting.player = nil
+    world:StartChannel("player", "Fire Breath", 1.2, 505, { empowered = true, spellID = 357208 })
+    Fire("UNIT_SPELLCAST_EMPOWER_UPDATE", 505)
+    assert(player:IsShown() and player.isEmpower and player._msufActiveCastBarID == 505 and player.empowerNextStage == 1,
+        "first UPDATE failed to recover the new empower over cast 504")
+    world.channeling.player = nil
+    Fire("UNIT_SPELLCAST_EMPOWER_STOP", 505)
+    assert(not player.isEmpower, "recovered empower ignored its STOP")
     local violations = watch()
     assert(#violations == 0, table.concat(violations, " | "))
     assert(#world.errors == 0, table.concat(world.errors, " | "))
