@@ -14,7 +14,8 @@ local function Start(class, spec, primary, bars, hooks)
         MSUF_RefreshPlayerPowerBar = function() end
         -- The unit frame engine is not loaded here and the extra health bar stays off.
         MSUF_NS.UFBarTextCommon = setmetatable({ UF = MSUF_NS.UF }, { __index = function() return function() error("unexpected health paint") end end })
-        MSUF_NS.Lifecycle = { OwnSystemFrame = function(_, frame) return frame end, SystemOff = function() return false end }
+        MSUF_NS.Lifecycle = { OwnSystemFrame = function(_, frame) return frame end, SystemOff = function() return false end,
+            OnSystemStop = function() end }
         MSUF_NS.Client.SupportsUnit = function() return true end
         MSUF_NS.Client.SupportsClassResource = function() return true end
         if before then before(...) end
