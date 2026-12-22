@@ -213,9 +213,17 @@ local function LayoutRows(lane)
         end)
     end
     local function Settings() return M.AuraSettings end
+    -- A 0 icon cap is valid (e.g., dispel-only); Max must stay writable while the sensor and lane switch are on.
+    local function MaxGate(unit)
+        local model = Model()
+        local spec = MSUF.MSUF_Auras3.LaneKeySchema.LANE_SPECS[lane]
+        return function()
+            return model.UnitEnabled(unit) == true and spec ~= nil and model.ReadBool(unit, spec.showKey, true) == true
+        end
+    end
     Number("max-icons", "Max", "max", "max-icons", 0, 80, function() return Settings().LaneDefaultMax(lane) end,
         function(unit) return Model().ReadNumber(unit, Settings().LaneMaxKey(lane), Settings().LaneDefaultMax(lane), 0, 80) end,
-        function(unit, v) Model().WriteNumber(unit, Settings().LaneMaxKey(lane), v, 0, 80) end, "AURAS3_UNIT_MAX")
+        function(unit, v) Model().WriteNumber(unit, Settings().LaneMaxKey(lane), v, 0, 80) end, "AURAS3_UNIT_MAX", MaxGate)
     Number("icon-size", "Size", "size", "icon-size", 10, 80, 26,
         function(unit) return Model().ReadNumber(unit, Settings().LaneSizeKey(lane), 26, 1, 128) end,
         function(unit, v) Model().WriteNumber(unit, Settings().LaneSizeKey(lane), v, 1, 128) end, "AURAS3_UNIT_SIZE")

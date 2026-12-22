@@ -344,6 +344,34 @@ Aura.PreviewProfile()
 model.InvalidateDefaultSeedCache = invalidate
 assert(current == false, "the read copy is marked current before its rewrite is through")
 assert(Aura.Snapshot(), "the rewritten read copy is not current")
+-- Dragging or stepping Buffs/Debuffs Max through 0 must keep the slider writable while the sensor and lane switch stay on.
+if mode ~= "copy-raise" then
+    for _, spec in ipairs({
+        { lane = "buff", suffix = "unit-workspace.lane.buff.layout.max-icons", group = "buff_layout", show = "showBuffs" },
+        { lane = "debuff", suffix = "unit-workspace.lane.debuff.layout.max-icons", group = "debuff_layout", show = "showDebuffs" },
+    }) do
+        local row = Find(spec.suffix, spec.group)
+        local access = assert(M.EditorSpecs.RowAccess(row, "target"), "no RowAccess for " .. spec.lane .. " max-icons")
+        local startVal = access.get()
+        for _, v in ipairs({ 2, 0, 3, 6 }) do
+            assert(access.enabled == nil or access.enabled() == true, spec.lane .. " max-icons disabled at " .. tostring(v))
+            access.write(v)
+            assert(access.get() == v, spec.lane .. " max-icons failed to save " .. v .. ", got " .. tostring(access.get()))
+        end
+        assert(M.AurasParts.UnitLaneShown("target", spec.lane) == true, spec.lane .. " lane did not return to shown after 0 -> 6")
+        -- An explicit lane hide or disabled sensor must still disable writes.
+        model.WriteBool("target", spec.show, false)
+        Aura.Invalidate()
+        assert(access.enabled() == false, spec.lane .. " max-icons stayed enabled when lane switch was off")
+        model.WriteBool("target", spec.show, true)
+        model.SetUnitEnabled("target", false)
+        Aura.Invalidate()
+        assert(access.enabled() == false, spec.lane .. " max-icons stayed enabled when sensor was off")
+        model.SetUnitEnabled("target", true)
+        Aura.Invalidate()
+        access.write(startVal)
+    end
+end
 -- Child copy-raise: a read copy that raises ends the row's read and leaves its aura view set. The editor row guard's next
 -- frame (UnitEditorRows.lua) takes the aura view and the read profile back, and the row then reads again. Record mode runs
 -- on a pre-d1 tree: it has no kit, and its rows still caught the raise.
