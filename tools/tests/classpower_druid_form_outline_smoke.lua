@@ -288,3 +288,77 @@ bars.showClassPower, bars.showAltMana = false, false
 CP.RefreshPublic()
 assert(not driver.events.UNIT_DISPLAYPOWER, "disabled resources still watch power type")
 print("PASS Forever Druid combo points and alternative mana after delayed Cat Form energy")
+
+-- Moving or resizing Player Power in the menu takes the arranged bars along, with and without
+-- a class resource on screen. The real frames and the menu's own request.
+do
+    local MenuWorld = dofile(root .. "/tools/tests/menu_core_world.lua")
+    local RAGE = 1
+    local w = Harness.New(root, flavor, { beforeBoot = function(world)
+        MenuWorld.InstallNativeUnitInputs(world.world)
+        local e = world.env
+        e.MAX_BOSS_FRAMES = 5
+        e.UnitClass = function() return "Druid", "DRUID", 11 end
+        e.GetShapeshiftFormID = function() return form end
+        e.Enum = setmetatable({ PowerType = { Mana = MANA, Rage = RAGE, Energy = ENERGY, ComboPoints = COMBO } },
+            { __index = e.Enum })
+        e.UnitPowerMax = function(_, power) return power == COMBO and 5 or 100 end
+        e.UnitPower = function(_, power) return power == COMBO and 3 or 50 end
+        e.GetComboPoints = function() return 3 end
+        e.UnitPowerType = function() return primary end
+    end })
+    form, primary = 5, RAGE
+    local profile = w.UF.Config.GetDB()
+    local menuBars, menuPlayer = profile.bars, profile.player
+    menuPlayer.showPower, menuPlayer.showPowerBar, menuPlayer.powerBarDetached = true, true, true
+    menuPlayer.detachedPowerBarWidth, menuPlayer.detachedPowerBarHeight = 200, 6
+    menuPlayer.detachedPowerBarOffsetX, menuPlayer.detachedPowerBarOffsetY = 0, -4
+    menuPlayer.detachedPowerBarSyncClassPower, menuPlayer.detachedPowerBarAnchorToClassPower = false, false
+    menuBars.showClassPower, menuBars.showAltMana, menuBars.druidFormResourceLayout = true, true, true
+    w.UF.Config.Refresh()
+    assert(w.UF.Factory.SpawnAll())
+    w:Event("PLAYER_ENTERING_WORLD")
+    w:RunDeferred()
+    local fullRefresh = w.core.Require("MSUF_ClassPower_Refresh", "class resource test")
+    local power = w.UF.frames.player.targetPowerBar
+    local function Named(name)
+        for _, frame in ipairs(w.widgets.frames) do if frame:GetName() == name then return frame end end
+        error(name .. " was not built")
+    end
+    local function Edit(height, y)
+        menuPlayer.detachedPowerBarHeight, menuPlayer.detachedPowerBarOffsetY = height, y
+        w.core.ApplyService.RequestClassPowerDomains("MSUF2_DETACHED_POWER_BAR",
+            { anchor = true, cdm = true, playerHP = true, syncNow = false },
+            { preview = true, power = true, detachedPowerBar = true, applyAll = false, unit = "player", classpowerApplied = true })
+        w:RunTimers()
+        w:RunDeferred()
+    end
+    local function Below(name, above, why)
+        local surface, _, relative, relativePoint, x, top = Named(name), power:GetPoint(1)
+        local point, anchor, anchorPoint, offsetX, y = surface:GetPoint(1)
+        assert(surface:IsShown() and point == "TOP" and anchor == relative and anchorPoint == relativePoint and offsetX == x
+            and math.abs(y - (top - above)) < 1e-6, ("%s: %s sits at %s, wants %s"):format(why, name, tostring(y), top - above))
+    end
+    fullRefresh()
+    fullRefresh()
+    assert(power._msufDetached and power:IsShown(), "the detached Player Power bar is missing (harness broken)")
+    Below("MSUF_AltManaContainer", 6 + 2, "Bear Form")
+    for _, edit in ipairs({ { 20, -30 }, { 20, -80 }, { 40, -80 } }) do
+        Edit(edit[1], edit[2])
+        Below("MSUF_AltManaContainer", edit[1] + 2, ("Bear Form after height %d, Y %d"):format(edit[1], edit[2]))
+    end
+    form, primary = 1, ENERGY
+    fullRefresh()
+    Edit(10, -50)
+    local combo = Named("MSUF_ClassPowerContainer")
+    Below("MSUF_ClassPowerContainer", 10 + 2, "Cat Form after height 10, Y -50")
+    Below("MSUF_AltManaContainer", 10 + 2 + combo:GetHeight() + 2, "Cat Form after height 10, Y -50")
+    -- Without the arrangement the Mana bar keeps its own place.
+    form, primary, menuBars.druidFormResourceLayout = 5, RAGE, nil
+    fullRefresh()
+    local _, _, _, _, own = Named("MSUF_AltManaContainer"):GetPoint(1)
+    Edit(30, -90)
+    assert(select(5, Named("MSUF_AltManaContainer"):GetPoint(1)) == own, "the Mana bar moved without the arrangement")
+    assert(#w.eventErrors == 0, w.eventErrors[1])
+end
+print("PASS Forever Druid form arrangement follows Player Power edits")

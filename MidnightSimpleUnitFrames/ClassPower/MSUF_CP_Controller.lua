@@ -1901,8 +1901,11 @@ CP.RefreshLayoutCurrent = function(refreshScale)
     local b = _cpDB.bars or {}
     local cpHeight = CPConfig.ResolveClassPowerHeight(b)
     if not CP.visible then
-        return CP.EnsureHiddenAnchor(
+        local anchored = CP.EnsureHiddenAnchor(
             playerFrame, cpHeight, CP_CanEditInactiveClassResource())
+        --- Bear Form stacks Alternative Mana on Player Power without a class resource.
+        CP.RefreshDruidFormStack(anchored and "class")
+        return anchored
     end
     if not CP_Layout then return false end
     local maxP = tonumber(CP.currentMax) or 0
