@@ -31,12 +31,16 @@ local function NewTarget(playerClass, known)
             env.InCombatLockdown = function() return sim.combat end
             env.GetUnitSpeed = function() return 0 end
             env.CheckInteractDistance = function(unit, distance)
-                if unit == "targettarget" and distance == 4 then return nil end
+                if distance == 4 and (unit == "targettarget" or state.pair and not sim.combat) then return nil end
                 assert(not sim.combat and unit == "target" and distance == 3, "unsafe minimum-range check")
                 state.interacts = state.interacts + 1
                 return state.near
             end
             env.UnitInRange = function(unit)
+                if state.pair then
+                    state.rangeReads = (state.rangeReads or 0) + 1
+                    return state.pair[1], state.pair[2]
+                end
                 if state.group ~= nil then return state.group, true end
                 return false, false
             end
@@ -55,6 +59,12 @@ local function NewTarget(playerClass, known)
                 if state.units[state.targetArg] then return state.units[state.targetArg][id] end
                 if type(state.result) == "table" then return state.result[id] end
                 return state.result
+            end
+            local evaluate = env.C_CurveUtil.EvaluateColorValueFromBoolean
+            env.C_CurveUtil.EvaluateColorValueFromBoolean = function(value, ifTrue, ifFalse)
+                local truth = state.truth and state.truth[value]
+                if truth == nil then return evaluate(value, ifTrue, ifFalse) end
+                return truth and ifTrue or ifFalse
             end
         end,
     })
@@ -750,6 +760,68 @@ local function OOCFadeCastbar()
     end
 end
 
+-- In combat UnitInRange answers with two protected booleans. Every friendly
+-- frame hands them to the native alpha writer, also without a friendly spell.
+local function ProtectedGroupRange()
+    local world, target, state = NewTarget("DEATHKNIGHT", {})
+    local uf, frames = world.core.UF, {}
+    local function Answer(inRange, checked)
+        state.pair, state.truth = {}, {}
+        for i, plain in ipairs({ inRange, checked }) do
+            state.pair[i] = world.Secrets.New("boolean")
+            state.truth[state.pair[i]] = plain
+        end
+    end
+    local function Expect(alpha, when)
+        for unit, frame in pairs(frames) do
+            assert(frame:GetAlpha() == alpha, unit .. " alpha " .. frame:GetAlpha() .. " " .. when)
+        end
+    end
+    uf.Range.UnregisterFrame(target)
+    state.attackable, state.pair = false, { false, true }
+    for _, unit in ipairs({ "focus", "targettarget", "focustarget", "pet", "pettarget" }) do
+        local frame = world.env.CreateFrame("Button", nil, world.env.UIParent)
+        frame.MSUFUnitKey, frame.MSUFSpec = unit, target.MSUFSpec
+        function frame:SetAlphaFromBoolean(value, ifTrue, ifFalse)
+            state.writes = (state.writes or 0) + 1
+            self:SetAlpha(state.truth[value] and ifTrue or ifFalse)
+        end
+        world.exists[unit], uf.frames[unit], frames[unit] = true, frame, frame
+        assert(uf.Range.RegisterFrame(frame, frame.MSUFSpec))
+    end
+    Expect(OUT_ALPHA, "out of range before combat")
+
+    local stop = world.Secrets.Watch(root .. "/MidnightSimpleUnitFrames/UnitFrames/Range/MSUF_UF_RangeFade.lua", { strict = true })
+    Answer(false, true)
+    world.base:FireEvent("PLAYER_REGEN_DISABLED")
+    world.combat = true
+    world.base:FireEvent("PLAYER_FOCUS_CHANGED")
+    Expect(OUT_ALPHA, "out of range after combat entry")
+    world.base:FireEvent("PLAYER_STARTED_MOVING")
+    Answer(true, true)
+    local reads, writes = state.rangeReads, state.writes
+    world:Advance(1)
+    for unit, frame in pairs(frames) do
+        assert(frame:GetAlpha() == (unit == "pet" and OUT_ALPHA or 1), unit .. " range poll in combat")
+    end
+    assert(state.rangeReads == reads + 4 and state.writes == writes + 4, "a poll costs one read and one write per alias frame")
+    world.base:FireEvent("UNIT_IN_RANGE_UPDATE", "pet", state.pair[1])
+    Expect(1, "back in range")
+    Answer(false, true)
+    world.base:FireEvent("UNIT_IN_RANGE_UPDATE", world.Secrets.New("string"), state.pair[1])
+    assert(frames.focus:GetAlpha() == OUT_ALPHA and frames.pet:GetAlpha() == OUT_ALPHA, "protected unit token")
+    Answer(false, false)
+    uf.Range.Refresh()
+    Expect(1, "for a unit without a group range check")
+    local violations = stop()
+    assert(#violations == 0, table.concat(violations, "\n"))
+
+    state.pair, world.combat = { false, true }, false
+    world.base:FireEvent("PLAYER_REGEN_ENABLED")
+    Expect(OUT_ALPHA, "after combat")
+    assert(#world.errors == 0, table.concat(world.errors, "\n"))
+end
+
 if forever then
     MissingPrimary()
     GroupRange()
@@ -774,4 +846,5 @@ StillUnits()
 TargetChurn()
 OOCFadeCastbar()
 if forever then Reveal() end
+ProtectedGroupRange()
 print("Target range fade passed (" .. flavor .. ")")

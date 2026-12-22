@@ -400,12 +400,15 @@ local function ClearUnit(unit, force)
   end
 end
 
-local function UnitInRangeChecked(unit)
+-- Both results can be protected. The native alpha writer takes them unread and
+-- also handles checkedRange=false without Lua branching on its protected value.
+local function UnitRangePair(unit)
   if not UnitInRange then return nil, false end
   local inRange, checked = UnitInRange(unit)
-  if issecretvalue(inRange) == true or issecretvalue(checked) == true then return nil, false end
+  if issecretvalue(checked) == true then return inRange, checked end
   if checked == true or checked == 1 then
-    return (inRange == true or inRange == 1), true
+    if issecretvalue(inRange) ~= true then inRange = inRange == true or inRange == 1 end
+    return inRange, true
   end
   return nil, false
 end
@@ -418,10 +421,7 @@ local function CanUseInteractDistance()
   return CheckInteractDistance and not (InCombatLockdown and InCombatLockdown())
 end
 
-local function CheckFriendly(unit)
-  local inRange, checked = UnitInRangeChecked(unit)
-  if checked then return inRange end
-
+local function FriendlyFallback(unit)
   local dead = UnitIsDeadOrGhost and UnitIsDeadOrGhost(unit)
   if IS_FOREVER then dead = PlainBool(dead) end
   if dead then
@@ -436,6 +436,13 @@ local function CheckFriendly(unit)
     return PlainBool(CheckInteractDistance(unit, 4))
   end
   return nil
+end
+
+local function CheckFriendly(unit)
+  local inRange, checked = UnitRangePair(unit)
+  if issecretvalue(checked) == true then return inRange, checked, FriendlyFallback(unit) end
+  if checked then return inRange, checked end
+  return FriendlyFallback(unit)
 end
 
 -- Swing queries have no unit argument. A focus, chained target or boss must
@@ -489,19 +496,7 @@ local function DirectRange(unit)
     return CheckEnemy(unit)
   end
 
-  local inRange, checked = UnitInRangeChecked(unit)
-  if checked then return inRange end
-  return nil
-end
-
-local function TargetUnitRange()
-  if not UnitInRange then return nil, false end
-  local inRange, checked = UnitInRange("target")
-  -- Preserve both protected booleans. The native alpha writer also handles
-  -- checkedRange=false without Lua branching on its protected value.
-  if issecretvalue(checked) == true then return inRange, checked end
-  if checked == true or checked == 1 then return inRange, true end
-  return nil, false
+  return UnitRangePair(unit)
 end
 
 function Forever.Disposition()
@@ -550,7 +545,7 @@ end
 
 local function TargetRange(existsKnown)
   if existsKnown ~= true and not UnitExistsPlain("target") then return nil end
-  local inRange, checked = TargetUnitRange()
+  local inRange, checked = UnitRangePair("target")
   if issecretvalue(checked) == true then
     return inRange, checked, TargetSpellResult()
   end
@@ -768,7 +763,7 @@ TargetRefresh = function(force, activeFrame, retryStep)
     return false
   end
 
-  local inRange, checked = TargetUnitRange()
+  local inRange, checked = UnitRangePair("target")
   local checkedSecret = issecretvalue(checked) == true
   if IS_FOREVER then
     Forever.SetHostile(Forever.Disposition())
@@ -881,14 +876,16 @@ local function UnitNeedsPoll(unit)
 
   local canAssist = UnitCanAssist and PlainBool(UnitCanAssist("player", unit))
   if canAssist == true then
-    local _, checked = UnitInRangeChecked(unit)
+    local _, checked = UnitRangePair(unit)
+    local protected = issecretvalue(checked) == true
     -- UNIT_IN_RANGE_UPDATE is emitted for the group token backing a friendly
     -- target/focus on some transitions, not necessarily for that alias. Keep
     -- those alias frames in the movement-only fallback set even when
     -- UnitInRange itself is currently available.
-    if checked then
-      return unit == "target" or unit == "focus"
-        or unit == "targettarget" or unit == "focustarget" or unit == "pettarget"
+    if protected or checked then
+      if unit == "target" or unit == "focus"
+        or unit == "targettarget" or unit == "focustarget" or unit == "pettarget" then return true end
+      if not protected then return false end
     end
     return friendlySpell ~= nil or CanUseInteractDistance()
   end
