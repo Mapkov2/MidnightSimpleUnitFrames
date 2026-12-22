@@ -78,6 +78,20 @@ local function CheckFallback(read, plain, secret, what)
     assert(Same(Read(read, secret), fallback), what .. ": a secret answer differs from the no-unit fallback")
 end
 
+do
+    local db = M.EnsureDB()
+    local g, conf = db.general, db.target
+    local mode, scheme, class = g.barMode, conf.healthColorMode, g.npcClassColorBar
+    g.barMode, conf.healthColorMode, g.npcClassColorBar = "class", "GLOBAL", false
+    local palette = M.EditorSpecs.Palette({ key = "Health" })({ unit = "target", shared = true }).frame
+    live.player, live.reaction, live.class = false, 2, "WARRIOR"
+    local npc = palette.getTargets()[1]
+    assert(npc._msuf2ContextColorId == "unit.npc.enemy", "hostile NPC health resolved to a class")
+    live.player = true
+    assert(palette.getTargets()[1]._msuf2ContextColorId == "unit.class.current", "player lost class health")
+    g.barMode, conf.healthColorMode, g.npcClassColorBar = mode, scheme, class
+    live.player, live.reaction, live.class = nil, nil, nil
+end
 local unit = { unit = "target" }
 CheckFallback(Context("health.current", { unit = "target", healthMode = "class" }),
     { class = "ROGUE" }, { class = Secrets.New("string") }, "health class colour")

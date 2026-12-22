@@ -743,7 +743,6 @@ local function RegisterBarContextFactories()
             local unit, key = ContextUnit(context), ContextUnitKey(context)
             if key == "pet" then return CONTEXT_COLOR_FACTORIES["unit.pet"]() end
             local exists = ContextUnitExists(unit)
-            local isPlayer = exists and ContextPlainUnitValue(UnitIsPlayer, unit) or nil
             if not exists then
                 local preview = ContextPreviewUnitData(unit)
                 if preview and preview.isPlayer == true then
@@ -751,7 +750,7 @@ local function RegisterBarContextFactories()
                 end
                 return ContextNPCHealthTarget(context)
             end
-            if isPlayer == false then return ContextNPCHealthTarget(context) end
+            if ContextPlainUnitValue(UnitIsPlayer, unit) == false then return ContextNPCHealthTarget(context) end
             return ContextClassColor(context)
         end
         return nil
