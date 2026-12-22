@@ -29,6 +29,7 @@ local UnitHealth, UnitHealthMax, UnitPower, UnitPowerMax = UnitHealth, UnitHealt
 -- Names read like the engine frames' (UnitFrames/Engine/Elements/MSUF_UF_Text_Runtime.lua):
 -- WoW Forever character names and nickname providers apply here too.
 local ReadDisplayName = MSUF.UFText.ReadDisplayName
+local NameTextColor = MSUF.UFText.NameTextColor
 local ResolveTextureKey = MSUF.UF.Shared.ResolveStatusbarTextureKey
 local issecretvalue = issecretvalue or MSUF.Util.NoSecret
 local Public = MSUF.Public
@@ -123,12 +124,21 @@ local function PaintColors(button, kind, prefix, class, pct, unit, hp, maxHP, ev
         end
         button.bg:SetVertexColor(br, bgc, bb, bg.a or .95)
     else button.bg:SetColorTexture(br, bgc, bb, bg.a or .95) end
-    if not skipNameColor then
-        if unit and type(UnitClass) == "function" then
-            local _, token = UnitClass(colorUnit)
-            if type(token) == "string" and not issecretvalue(token) then class = token end
+    if not skipNameColor and prefix ~= "healerMana" then
+        if unit and prefix ~= "pets" then
+            -- The engine frames' rule: the class colour is for players, an NPC has its own name colour. A class only the
+            -- client may read (native) keeps the font colour.
+            local nr, ng, nb, _, native = NameTextColor(button, unit)
+            if native then nr, ng, nb = GF.ResolveFontColor(kind) end
+            button.Name:SetTextColor(nr, ng, nb)
+        else
+            if unit then
+                -- A pet takes its owner's class.
+                local _, token = UnitClass(colorUnit)
+                if type(token) == "string" and not issecretvalue(token) then class = token end
+            elseif prefix == "friendlyBoss" then class = nil end
+            button.Name:SetTextColor(GF.ResolveNameColor(kind, class))
         end
-        if prefix ~= "healerMana" and GF.ResolveNameColor then button.Name:SetTextColor(GF.ResolveNameColor(kind, class)) end
     end
     -- Bar and background colours that follow the health value need the value path.
     button._msufValueColors = health.mode == "gradient" or health.backgroundColorMode == "health_gradient"

@@ -369,12 +369,13 @@ local function TargetWorld(attached, everyone)
     return bar, target, party, Repaint, w
 end
 local function Colour(bar) return ("%.2f %.2f %.2f"):format(bar.Health:GetStatusBarColor()) end
+local function NameColour(r, g, b) return ("%.2f %.2f %.2f"):format(r, g, b) end
 local function Retarget(bar) bar:GetScript("OnEvent")(bar, "UNIT_TARGET", "party1") end
 
 for _, attached in ipairs({ true, false }) do
     local where = attached and "attached: " or "separate: "
     -- The own colour writes past the shared status colour cache; leaving it must bring the class colour back.
-    local bar, _, party, Repaint, world = TargetWorld(attached)
+    local bar, target, party, Repaint, world = TargetWorld(attached)
     assert(Colour(bar) == "0.25 0.78 0.92", where .. "a mage target is not in its class colour: " .. Colour(bar))
     party.targetsColorMode, party.targetsColorR, party.targetsColorG, party.targetsColorB = "CUSTOM", 1, 0, 0
     Repaint()
@@ -397,11 +398,26 @@ for _, attached in ipairs({ true, false }) do
             where .. "a target at full health is not in the new High colour of the gradient: " .. Colour(bar))
     end
 
+    -- "Player Name Color: Class color" names player characters only; an NPC follows "NPC / Boss Name Color".
+    general.nameColorMode, general.nameClassColor = "CLASS", true
+    local plain = NameColour(1, 1, 1)
+    for _, case in ipairs({
+        { npc = false, npcClass = false, expected = "0.25 0.78 0.92", what = "a mage target's name is not in its class colour: " },
+        { npc = true, npcClass = false, expected = plain, what = "an NPC target's name is in a class colour: " },
+        { npc = true, npcClass = true, expected = "0.25 0.78 0.92", what = "an NPC target's name ignores the NPC class colour: " },
+    }) do
+        target.npc, general.nameNpcClassColor = case.npc, case.npcClass
+        world.core._colorsAPI.PushVisualUpdates()
+        world:RunTimers()
+        local shown = NameColour(bar.Name:GetTextColor())
+        assert(shown == case.expected, where .. case.what .. shown)
+    end
+
     -- party1's target dies and comes back while it stays targeted: only the ticker can see it. `secret`: with health
     -- the addon cannot read, as on the current clients.
     for _, secret in ipairs({ true, false }) do
         local case = where .. (secret and "secret health: " or "readable health: ")
-        local target, w
+        local w
         bar, target, party, Repaint, w = TargetWorld(attached)
         -- Twice: the second pass sees the same values as the first.
         local function Tick()
@@ -440,7 +456,7 @@ for _, attached in ipairs({ true, false }) do
         assert(Colour(bar) == "1.00 0.00 0.00" and target.deadReads == reads, case .. "the ticker follows the death of a bar in the own colour")
     end
     -- A reload while every target exists: no bar changes its visibility, and the ticker still has to run.
-    local target, w
+    local w
     bar, target, party, Repaint, w = TargetWorld(attached, true)
     assert(w.Tick() == 1, where .. "the target ticker does not run when every target exists from the start")
     Repaint()
@@ -472,6 +488,8 @@ do
     local created, targetTickers = {}, {}
     local h2 = Harness.New(root, flavor, { xmlChildren = true, beforeBoot = function(w)
         w.env.MAX_BOSS_FRAMES = 5
+        w.env.UnitIsPlayer = function(unit) return unit ~= "boss1" end
+        w.env.RAID_CLASS_COLORS = { WARRIOR = { r = 0.78, g = 0.61, b = 0.43 }, HUNTER = { r = 0.67, g = 0.83, b = 0.45 } }
         local origTicker = w.env.C_Timer.NewTicker
         w.env.C_Timer.NewTicker = function(delay, cb, iter)
             local tk = origTicker(delay, cb, iter)
@@ -578,6 +596,19 @@ do
         if onShow then onShow(boss1) end
         assert(boss1.Health:GetValue() == 42, "shown friendly boss did not repaint fresh health")
         assert(registrations == 4, "showing an allied boss must bind its four unit events once")
+        -- An allied boss is an NPC: "Player Name Color: Class color" leaves its name and its sample in the font colour.
+        local names = h2.env.MSUF_DB.general
+        names.nameColorMode, names.nameClassColor = "CLASS", true
+        h2.GF.RefreshColors()
+        h2:RunTimers()
+        local samples = h2.GF.RenderAdditionalPreview(h2.env.UIParent, "party", "friendlyBoss", 5)
+        for what, button in pairs({ ["allied boss"] = boss1, ["allied boss sample"] = samples.buttons[1] }) do
+            local shown = NameColour(button.Name:GetTextColor())
+            assert(shown == NameColour(1, 1, 1), what .. ": the name is in a class colour: " .. shown)
+        end
+        names.nameColorMode, names.nameClassColor = "DEFAULT", false
+        h2.GF.RefreshColors()
+        h2:RunTimers()
         registrations = 0
         for i = 1, 20 do h2.GF.RefreshAdditionalGroups(true) end
         assert(registrations == 0, "unchanged allied boss repeated " .. registrations .. " unit event registrations")
