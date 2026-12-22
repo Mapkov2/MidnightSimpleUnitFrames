@@ -1662,6 +1662,7 @@ do
         "group: nudge undo did not restore every member")
 
     -- A Suite bar stands on the screen at its frame's measured spot and names that frame.
+    local anchorRider = PlaceRider
     PlaceRider = function(x, y)
         local cx, cy = Physical(player)
         rider:ClearAllPoints()
@@ -1678,6 +1679,8 @@ do
     Press(riderKey)
     Check(EM2.Nudge.By(2, 0) and riderAt.x == 2 and playerConf.offsetX == playerX + 52, "group: a follower alone did not move")
     riderAt.x, playerConf.offsetX, targetConf.offsetX = 0, playerX + 40, targetX + 40
+    PlaceRider, rider._msufFollows = anchorRider, nil
+    PlaceRider(riderAt.x, riderAt.y)
     for _, key in ipairs({ "player", "target" }) do
         core.UF.Config.RefreshUnit(key)
         core.UF.Factory.ForceReanchor(key)
@@ -2212,6 +2215,9 @@ do
         core.UF.Factory.ForceReanchor("boss")
         EM2.Movers.SyncAll()
         OnlyMovers("target", "boss")
+        -- Isolate the frame gap from Target's independently positioned aura lanes.
+        tBuff:Hide()
+        tDebuff:Hide()
         local third = EM2.Movers.Get("boss")._msufSupplementalRegions[2]
         NativeGeometry(third)
         third:Show()
@@ -2228,6 +2234,8 @@ do
         Hold(bossMover, nil, 20, 0)
         Check(Gaps() == ("%d px"):format(left - right - 20 + .5), "distance: the drag measured Boss 1 alone: " .. Gaps())
         Release(bossMover)
+        tBuff:Show()
+        tDebuff:Show()
     end
     -- Aura previews have a drag loop of their own.
     auras.BumpRuntimeConfig()
