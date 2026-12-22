@@ -5239,6 +5239,17 @@
       ]
     },
     {
+      "test": "tools/tests/menu_status_size_parity_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/menu_frame_reset_castbar_smoke.lua",
       "phase": "menu",
       "clients": [

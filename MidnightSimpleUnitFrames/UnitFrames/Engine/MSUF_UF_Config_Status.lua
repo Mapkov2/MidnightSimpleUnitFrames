@@ -570,16 +570,12 @@ local function CompileUnitStatus(out, conf, general, key)
   for i = 1, #UNIT_STATUS_ENTRY_DEFS do
     local def = UNIT_STATUS_ENTRY_DEFS[i]
     local id = def[1]
-    local fallbackSize = statusTextSize
+    -- Icons, the threat text and the pet XP bar keep their def's own size; only the name-like texts follow the name.
+    local fallbackSize
     if id == "level" or id == "bossNumber" or id == "race" or id == "classText" or id == "stance" then
       fallbackSize = levelSize
     elseif id == "raidGroup" then
       fallbackSize = raidGroupSize
-    elseif id == "petXP" then
-      fallbackSize = nil
-    elseif id == "threat" then
-      -- The def's own 11 px: the text sits under the 14 px name on 30 px frames.
-      fallbackSize = nil
     end
     CompileStatusEntryDef(status, conf, general, key, def, fallbackSize)
   end
