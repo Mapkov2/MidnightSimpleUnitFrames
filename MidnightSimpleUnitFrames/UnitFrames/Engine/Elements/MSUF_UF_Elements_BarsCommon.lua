@@ -2193,14 +2193,11 @@ local function ApplyBackgrounds(frame, health, power, force)
   end
   local pb = spec.power and spec.power.background
   if power and frame.powerBarBG and pb then
-    local r, g, b = pb.r, pb.g, pb.b
-    if frame._msufPowerBgDynamic == true and frame.hpBar and frame.hpBar.GetStatusBarColor then
-      local cr, cg, cb = frame.hpBar:GetStatusBarColor()
-      if type(cr) == "number" and type(cg) == "number" and type(cb) == "number" then
-        r, g, b = cr, cg, cb
-      end
+    ApplyTextureColor(frame.powerBarBG, spec.power.backgroundTexture, pb.r, pb.g, pb.b, pb.a or spec.backgroundAlpha or 0.9, force, force)
+    if frame._msufPowerBgDynamic == true then
+      local refreshPower = MSUF.Bars and MSUF.Bars.RefreshPowerBarBackgroundColor
+      if refreshPower then refreshPower(frame, true) end
     end
-    ApplyTextureColor(frame.powerBarBG, spec.power.backgroundTexture, r, g, b, pb.a or spec.backgroundAlpha or 0.9, force, force)
   end
 end
 

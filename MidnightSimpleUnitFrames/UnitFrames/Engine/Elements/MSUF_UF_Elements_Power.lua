@@ -938,6 +938,7 @@ function Power.Disable(frame)
     SetMissingResource(frame, false)
     frame._msufPowerEbonMight = nil
     frame._msufPowerBarDetached = nil
+    frame._msufPowerBgDynamic = nil
     if Health and Health.Layout then Health.Layout(frame, frame.MSUFSpec, false) end
   end
   NotifyRoundedPowerBorder(frame, false)
@@ -1011,6 +1012,9 @@ local function ApplyPowerMedia(frame, bar, power, spec, detached)
   end
   if bar._msufPowerShapeActive == true then
     ApplyBackgroundMedia(frame, power)
+    if frame._msufPowerBgDynamic == true and MSUF.Bars and MSUF.Bars.RefreshPowerBarBackgroundColor then
+      MSUF.Bars.RefreshPowerBarBackgroundColor(frame, true)
+    end
     if HideBarGradient then HideBarGradient(frame.powerGradients) end
   else
     if ApplyBackgrounds then
@@ -1051,6 +1055,7 @@ function Power.Apply(frame, spec, sample)
   -- is a value/event/text decision only: geometry, media, border and layer stay
   -- the ordinary Player Power configuration below.
   local enabled = power.enabled == true
+  frame._msufPowerBgDynamic = (spec and spec.scope ~= "group" and enabled and power.backgroundMatchHealth == true) and true or nil
   local ebonMight = enabled and PowerShowsEbonMight(frame) or nil
   frame._msufPowerEbonMight = ebonMight
   if not ebonMight and power.chunked == true and not frame.powerLossTrail then

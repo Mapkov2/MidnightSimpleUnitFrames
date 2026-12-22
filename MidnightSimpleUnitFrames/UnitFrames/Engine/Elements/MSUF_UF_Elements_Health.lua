@@ -25,6 +25,7 @@ local ApplyBarGradient = C.ApplyBarGradient
 local PrepareHealthGradientCurve = C.PrepareHealthGradientCurve
 local RefreshHealthBarBackgroundColor = MSUF.Require("MSUF_RefreshHealthBarBackgroundColor", "MSUF_UF_Elements_Health.lua")
 local RefreshHealthGradientBackground = MSUF.Bars and MSUF.Bars.RefreshHealthGradientBackground
+local RefreshPowerBarBackgroundColor = MSUF.Bars and MSUF.Bars.RefreshPowerBarBackgroundColor
 local issecretvalue = issecretvalue
 -- UpdateSingle/UpdateGroupPercentLean run per UNIT_HEALTH; keep the finite
 -- checks off the global table (Prediction/Group_Visuals do the same).
@@ -153,6 +154,11 @@ local function ApplyRuntimeColor(frame, event, unit, hp, maxHP, backgroundForce,
     end
     ApplyHealthStatusColor(bar, frame, unit or frame.MSUFUnitKey, hp, maxHP, nil, event, percentReady)
     foregroundApplied = true
+  end
+
+  if frame and frame._msufPowerBgDynamic == true and RefreshPowerBarBackgroundColor
+    and (foregroundApplied or backgroundForce == true) then
+    RefreshPowerBarBackgroundColor(frame, backgroundForce)
   end
 
   if not backgroundApplied and frame and frame._msufHealthBackgroundColorDynamic == true then

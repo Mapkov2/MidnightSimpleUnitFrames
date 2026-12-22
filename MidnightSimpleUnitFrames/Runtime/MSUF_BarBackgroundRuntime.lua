@@ -220,7 +220,7 @@ end
 
 --- Pre-warm the known prefixes so the runtime path does not allocate keys.
 local HP_BG_KEYS = _MSUF_GetBgKeys("HP")
-_MSUF_GetBgKeys("Power")
+local POWER_BG_KEYS = _MSUF_GetBgKeys("Power")
 local FRAME_BG_KEYS = _MSUF_GetBgKeys("Frame")
 
 local function _MSUF_ApplyBgColor(frame, t, prefix, cr, cg, cb, ca, colorSecret, force, keys)
@@ -639,6 +639,41 @@ end
 ExportPublic("MSUF_RefreshHealthBarBackgroundColor", MSUF_RefreshHealthBarBackgroundColor)
 MSUF.Bars.RefreshHealthBarBackgroundColor = MSUF_RefreshHealthBarBackgroundColor
 
+local function ResolvePowerBarBackgroundRGBA(frame, spec, cache, gen, bars)
+    local pr, pg, pb, pa
+    if cache then
+        pr, pg, pb, pa = cache.powerBgTintR, cache.powerBgTintG, cache.powerBgTintB, cache.powerBgTintA
+    else
+        pr, pg, pb, pa = MSUF_GetPowerBarBackgroundTintRGBA()
+    end
+    local powerBg = spec and spec.power and spec.power.background
+    if powerBg and type(powerBg.a) == "number" then
+        pa = powerBg.a
+    elseif not cache then
+        pa = MSUF_Clamp01(type(pa) == "number" and pa or 1) * _MSUF_ResolveGlobalBackgroundAlpha(nil, bars)
+    end
+
+    local powerColorSecret
+    if (cache and cache.powerBarBgMatchHPColor
+        or (gen and (gen.powerBarBgMatchHPColor or gen.powerBarBgMatchBarColor))
+        or (bars and bars.powerBarBgMatchBarColor))
+        and frame.hpBar and frame.hpBar.GetStatusBarColor then
+        pr, pg, pb, powerColorSecret = MSUF.Bars._MatchHPColor(frame, gen, cache, pr, pg, pb)
+    end
+    return pr, pg, pb, pa, powerColorSecret
+end
+
+local function MSUF_RefreshPowerBarBackgroundColor(frame, force)
+    if not (frame and frame.powerBarBG) then return false end
+    local cache = GetSettingsCache()
+    local gen = (cache and cache.generalRef) or (MSUF_DB and MSUF_DB.general)
+    local bars = (cache and cache.barsRef) or (MSUF_DB and MSUF_DB.bars)
+    local pr, pg, pb, pa, powerColorSecret = ResolvePowerBarBackgroundRGBA(frame, frame.MSUFSpec, cache, gen, bars)
+    _MSUF_ApplyBgColor(frame, frame.powerBarBG, "Power", pr, pg, pb, pa, powerColorSecret, force, POWER_BG_KEYS)
+    return true
+end
+MSUF.Bars.RefreshPowerBarBackgroundColor = MSUF_RefreshPowerBarBackgroundColor
+
 local function MSUF_ApplyBarBackgroundVisual(frame)
     if not frame then return end
     CompileHealthBackgroundPlan(frame)
@@ -662,30 +697,13 @@ local function MSUF_ApplyBarBackgroundVisual(frame)
 
     _MSUF_ApplyBgToTexture(frame, hpTex, frame.hpBarBG, "HP", r, gg, b, a, healthColorSecret)
 
-    local pr, pg, pb, pa
-    if cache then
-        pr, pg, pb, pa = cache.powerBgTintR, cache.powerBgTintG, cache.powerBgTintB, cache.powerBgTintA
-    else
-        pr, pg, pb, pa = MSUF_GetPowerBarBackgroundTintRGBA()
-    end
-    local powerBg = spec and spec.power and spec.power.background
-    if powerBg and type(powerBg.a) == "number" then
-        pa = powerBg.a
-    elseif not cache then
-        pa = MSUF_Clamp01(type(pa) == "number" and pa or 1) * _MSUF_ResolveGlobalBackgroundAlpha(nil, bars)
-    end
-
-    local powerColorSecret
-    if (cache and cache.powerBarBgMatchHPColor or ((gen and gen.powerBarBgMatchHPColor)
-        or (bars and bars.powerBarBgMatchBarColor))) and frame.hpBar and frame.hpBar.GetStatusBarColor then
-        pr, pg, pb, powerColorSecret = MSUF.Bars._MatchHPColor(frame, gen, cache, pr, pg, pb)
-    end
+    local pr, pg, pb, pa, powerColorSecret = ResolvePowerBarBackgroundRGBA(frame, spec, cache, gen, bars)
 
     local shapedPower = frame.targetPowerBar and frame.targetPowerBar._msufPowerShapeActive == true
     if shapedPower then
         -- Shape backgrounds are fixed media owned by the Power element. Refresh
         -- only their tint; replacing the texture turns the shape back into a bar.
-        _MSUF_ApplyBgColor(frame, frame.powerBarBG, "Power", pr, pg, pb, pa, powerColorSecret)
+        _MSUF_ApplyBgColor(frame, frame.powerBarBG, "Power", pr, pg, pb, pa, powerColorSecret, nil, POWER_BG_KEYS)
     else
         -- The compiled spec already resolves the full power-background
         -- precedence for detached bars too, so no per-frame override remains.

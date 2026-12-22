@@ -7,7 +7,7 @@ local absoluteOnly = arg[3] == "absolute"
 assert(arg[3] == nil or (absoluteOnly and not restrictedHealth), "expected an optional Classic absolute mode")
 
 local World = dofile(root .. "/tools/tests/health_tick_world.lua")
-local class, installed
+local class, targetClass, targetIsPlayer, installed
 local world = World.New(root, flavor, {
     beforeFile = function(_, env)
         if not installed then
@@ -15,10 +15,12 @@ local world = World.New(root, flavor, {
             local priorClass, priorPlayer = env.UnitClass, env.UnitIsPlayer
             env.UnitClass = function(unit)
                 if class and unit == "raid1" then return class, class end
+                if targetClass and unit == "target" then return targetClass, targetClass end
                 return priorClass(unit)
             end
             env.UnitIsPlayer = function(unit)
                 if class and unit == "raid1" then return true end
+                if targetIsPlayer ~= nil and unit == "target" then return targetIsPlayer end
                 if priorPlayer then return priorPlayer(unit) end
             end
             env.RAID_CLASS_COLORS = { WARRIOR = { r = .78, g = .61, b = .43 },
@@ -321,6 +323,88 @@ if restrictedHealth then
     local violations = stop()
     assert(#violations == 0, table.concat(violations, "\n"))
     assert(world.Secrets.IsSecret(world.group.hpBar:GetStatusBarColor()), "restricted HP bypassed native gradient")
+    world.S.secret = false
+end
+
+-- Power background matching HP must follow gradient health ticks, target class/reaction swaps,
+-- spec reapplies and secret colors while preserving its own opacity and keeping group frames off.
+do
+    local frame = world.single
+    general.barMode, general.enableHealthGradient, target.healthColorMode = "gradient", true, nil
+    general.healthGradientLowR, general.healthGradientLowG, general.healthGradientLowB = 1, 0, 0
+    general.healthGradientMidR, general.healthGradientMidG, general.healthGradientMidB = 1, 1, 0
+    general.healthGradientHighR, general.healthGradientHighG, general.healthGradientHighB = 0, 1, 0
+    general.powerBarBgMatchBarColor = true
+    general.powerBarBgColorR, general.powerBarBgColorG, general.powerBarBgColorB, general.powerBarBgColorA = 0.1, 0.2, 0.3, 1
+    target.showPower, target.powerBarBgAlpha = true, 0.65
+    ApplyProfiles()
+    assert(frame._msufPowerBgDynamic == true, "single frame did not enable dynamic matched power background")
+    assert(world.group._msufPowerBgDynamic == nil, "group frame unexpectedly enabled dynamic matched power background")
+
+    local function CheckPowerMatchesHP(label)
+        local fr, fg, fb = frame.hpBar:GetStatusBarColor()
+        local pr, pg, pb, pa = frame.powerBarBG:GetVertexColor()
+        Near(pr, fr, label .. " power bg red")
+        Near(pg, fg, label .. " power bg green")
+        Near(pb, fb, label .. " power bg blue")
+        Near(pa, 0.65, label .. " power bg alpha")
+        return fr, fg, fb
+    end
+
+    for _, pct in ipairs({ 0.9, 0.2, 0.9 }) do
+        world.S.pct = pct
+        world:Fire(frame, "target", "UNIT_HEALTH")
+        CheckPowerMatchesHP("gradient " .. tostring(pct))
+    end
+
+    -- A forced spec reapply must not leave the static compiled tint behind.
+    assert(UF.ApplySpec(frame, UF.Config.GetSpec("target"), "MSUF_APPLY", true))
+    CheckPowerMatchesHP("after ApplySpec")
+
+    -- Target swaps under class color mode must update the power background too.
+    general.barMode, general.enableHealthGradient = "class", false
+    targetClass, targetIsPlayer = "WARRIOR", true
+    ApplyProfiles()
+    world:Fire(frame, "target", "PLAYER_TARGET_CHANGED")
+    local wr = CheckPowerMatchesHP("warrior target")
+    targetClass = "MAGE"
+    world:Fire(frame, "target", "PLAYER_TARGET_CHANGED")
+    local mr = CheckPowerMatchesHP("mage target")
+    assert(math.abs(wr - mr) > 0.05, "target class swap fixture did not change HP color")
+    targetIsPlayer = false
+    world:Fire(frame, "target", "PLAYER_TARGET_CHANGED")
+    CheckPowerMatchesHP("npc target")
+    targetClass, targetIsPlayer = nil, nil
+
+    if restrictedHealth then
+        general.barMode, general.enableHealthGradient = "gradient", true
+        ApplyProfiles()
+        world.S.secret = true
+        local watches = {
+            world.Watch(root .. "/MidnightSimpleUnitFrames/Runtime/MSUF_BarBackgroundRuntime.lua"),
+            world.Watch(root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/MSUF_UF_Elements_BarsCommon.lua"),
+            world.Watch(root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/MSUF_UF_Elements_Health.lua"),
+        }
+        world:Fire(frame, "target", "UNIT_HEALTH")
+        assert(UF.ApplySpec(frame, UF.Config.GetSpec("target"), "MSUF_APPLY", true))
+        for _, stop in ipairs(watches) do
+            local violations = stop()
+            assert(#violations == 0, table.concat(violations, "\n"))
+        end
+        assert(world.Secrets.IsSecret(frame.powerBarBG:GetVertexColor()), "restricted HP did not reach power background")
+        world.S.secret = false
+    end
+
+    general.powerBarBgMatchBarColor = false
+    ApplyProfiles()
+    assert(frame._msufPowerBgDynamic == nil, "disabling match left dynamic power background active")
+    world.S.pct = 0.2
+    world:Fire(frame, "target", "UNIT_HEALTH")
+    local pr, pg, pb, pa = frame.powerBarBG:GetVertexColor()
+    Near(pr, 0.1, "independent power bg red")
+    Near(pg, 0.2, "independent power bg green")
+    Near(pb, 0.3, "independent power bg blue")
+    Near(pa, 0.65, "independent power bg alpha")
 end
 
 print(flavor .. (absoluteOnly and " absolute" or "") .. " single and group missing-health background render paths passed")
