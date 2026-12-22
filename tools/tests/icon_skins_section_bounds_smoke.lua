@@ -4,11 +4,11 @@ local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw = World.Open(root, flavor, { page = "home", clientScriptBindings = true, nativeButtonLifecycle = true, beforeCore = World.InstallNativeUnitInputs })
 local M = mw.M
 local Page, Catalog = M.IconSkinsPage, M.RuntimeControlCatalog
-local saved, enabled, refuse = {}, true, nil
+local saved, specs, enabled, refuse = {}, {}, true, nil
 for i = 1, 5 do
     local key = "test_suite_icon_" .. i
     saved[key] = "DEFAULT"
-    assert(Page.RegisterArea({
+    specs[i] = {
         key = key, group = "Suite", order = 6 - i,
         label = i == 1 and "Additional defensive cooldown icons" or "Suite icons " .. i,
         icon = "Interface/Icons/Spell_Holy_PowerWordShield",
@@ -19,7 +19,8 @@ for i = 1, 5 do
             saved[key] = value
         end,
         available = function() return enabled, "Module off" end,
-    }))
+    }
+    assert(Page.RegisterArea(specs[i]))
 end
 local methods = mw.world.widgets.Methods
 local originalStringHeight, lineHeight = methods.GetStringHeight, 13
@@ -592,6 +593,28 @@ Settle()
 Click(group)
 for key, value in pairs(saved) do assert(value == "CUSTOM", "group half applied: " .. key) end
 assert(P.tab == "areas", "the asking row was not opened")
+-- A skin takes its shape along, so a row that says it will ask is asked before any other row is written.
+do
+    local shapes, asked, writes = {}, 0, {}
+    for _, area in ipairs(specs) do
+        local key, write = area.key, area.write
+        shapes[key] = "CIRCLE"
+        writes[area] = write
+        area.asks = function(value) return refuse == key and value == "DEFAULT" end
+        area.write = function(value)
+            if refuse == key then asked = asked + 1 else shapes[key] = "RECTANGLE" end
+            return write(value)
+        end
+    end
+    Click(P.selector.buttons[1])
+    M.ClearHistory()
+    Click(group)
+    for key, value in pairs(saved) do
+        assert(value == "CUSTOM" and shapes[key] == "CIRCLE", "a cancelled question changed " .. key .. " to " .. value .. " " .. shapes[key])
+    end
+    assert(asked == 1 and P.tab == "areas" and M.GetHistoryState().undoCount == 0, "the group must ask once and leave no undo step")
+    for area, write in pairs(writes) do area.asks, area.write = nil, write end
+end
 refuse = nil
 Click(P.selector.buttons[1])
 Click(group)

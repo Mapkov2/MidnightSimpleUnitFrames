@@ -144,7 +144,8 @@ local areas, areaByKey = {}, {}
 ---   label  row text ("Essential"), menu text
 ---   order  optional order inside the group
 ---   read   function() -> "DEFAULT" (Same as default skin), "CUSTOM" (No skin) or a skin id
----   write  function(value): stores and applies the choice
+---   write  function(value): stores and applies the choice, or returns false and asks the player first
+---   asks   optional function(value) -> true while write(value) would ask; it changes nothing
 ---   shape  optional function() -> the icon shape these icons have (RECTANGLE)
 ---   setShape optional function(shape): a skin for another shape sets it, as for
 ---          auras; without it the row offers only skins drawn on its shape
@@ -1235,6 +1236,14 @@ local function ClickChip(P, chip)
     if target then return P.RevealArea(target) end
     local pick = value == DEFAULT and CUSTOM or DEFAULT
     if #chip.rows == 1 then return first.dropdown._msuf2OnValueChanged(pick) end
+    -- Ask before any row is written: taking a skin back does not bring back the shape it replaced.
+    for _, row in ipairs(chip.rows) do
+        local asks = areaByKey[row.key].asks
+        if asks and Page.AreaAvailable(row.key) and asks(pick) then
+            Page.SelectProduct(row.key, pick)
+            return P.RevealArea(row)
+        end
+    end
     local asked
     M.CaptureHistory(M.Tr(chip.name), "menu:icon-skins:" .. first.key, function()
         local done = {}
