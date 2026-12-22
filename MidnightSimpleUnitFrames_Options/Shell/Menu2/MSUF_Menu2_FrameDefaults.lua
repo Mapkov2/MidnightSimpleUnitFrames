@@ -113,10 +113,12 @@ local function IndicatorValue(edit, conf, key, factory)
     return M.ControlSchema.ProjectedValue(conf, key, not edit.reset, value, not edit.first)
 end
 -- What a frame shows in a slot that is not saved, read as its page reads it: a text slot takes its frame's text size, a unit frame's
--- indicator the older or shared key, then its own default. A write compares the saved value.
+-- name size the shared one, its indicators the older or shared key, then their own default. A write compares the saved value.
 local function Shown(edit, field, scope, key, current, spec)
     if not edit.inspect then return current end
     if field.slot then return M.FrameDefaultsOwn.SlotSize(scope, field.slot, key) end
+    if key == "nameFontSize" and not scope:find("^gf_") then return M.EditorSpecs.UnitTextSize(scope, key) end
+    if spec and key == spec.show then return M.UnitPage.StatusEnabled(scope, spec) end
     local name = spec and field.status
     if not name then return current end
     if name == "Size" then return M.UnitPage.ReadStatusSize(scope, spec) end

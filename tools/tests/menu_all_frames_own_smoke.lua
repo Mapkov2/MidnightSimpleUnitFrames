@@ -388,6 +388,21 @@ Case("inherit", function()
     assert(Access(health).get() == 14 and OwnScopes(health) == (mythic and "mythicraid " or "") .. "party raid",
         "right health text: All frames " .. tostring(Access(health).get()) .. ", own " .. OwnScopes(health))
     db.player.hpTextRightFontSize = size
+    -- A name size or an indicator switch a unit frame never saved is the shared one, beside an All frames value that equals it and one
+    -- apart.
+    local general = db.general
+    for _, item in ipairs({ { "nameFontSize", 18, 14, 31 }, { "showPvpIndicator", false, true } }) do
+        local id = item[1]
+        local shared, own, defaults = general[id], db.pettarget[id], general.frameDefaults
+        general[id], db.pettarget[id] = item[2], nil
+        for _, shown in ipairs({ item[2], item[3] }) do
+            general.frameDefaults = { [id] = shown }
+            Announce()
+            Check(id, item[4] or not shown, SizeRow)
+        end
+        general[id], db.pettarget[id], general.frameDefaults = shared, own, defaults
+        Announce()
+    end
     -- An indicator's unit frames, read as their status rows read them (the group frames have their own default).
     local function Status(name)
         return function(scope, _, row)

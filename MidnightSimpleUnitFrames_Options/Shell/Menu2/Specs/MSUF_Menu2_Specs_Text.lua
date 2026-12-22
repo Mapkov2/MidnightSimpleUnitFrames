@@ -132,6 +132,7 @@ local function EffectiveSize(unit, key)
     if value ~= nil then return value end
     return tonumber(g and g.fontSize) or 14
 end
+Specs.UnitTextSize = EffectiveSize
 function Specs.UnitSlotSize(unit, kind, sizeKey)
     local UP = M.UnitPage
     return MSUF.UF.Shared.ResolveTextSlotFontSize(UP.GetConf(unit), UP.GetGeneral(), sizeKey,
