@@ -2245,6 +2245,61 @@ do
         Release(tBuff)
     end
     db.general.editModeSnapEnabled = false
+    -- The widget stub only flips shown. Fire native visibility scripts on the drag owners.
+    local attach = core.EditModeKinds.Attach
+    core.EditModeKinds.Attach = function(kind, owner, callback)
+        if kind == "aura" and not owner:IsShown() then
+            owner.Show = function(self)
+                local hidden = not self:IsShown()
+                world.widgets.Methods.Show(self)
+                if hidden then self:GetScript("OnShow")(self) end
+            end
+        end
+        return attach(kind, owner, callback)
+    end
+    local function Flick(first, held, last, start, stop)
+        PlaceLane(1)
+        world.widgets:AdvanceTime(1)
+        cursorX, cursorY = Physical(tBuff)
+        mouseDown = true
+        tBuff:GetScript("OnMouseDown")(tBuff, "LeftButton")
+        cursorX = cursorX + first
+        if start then tBuff:GetScript(start)(tBuff, "LeftButton") end
+        if held then
+            ticker:GetScript("OnUpdate")(ticker, .016)
+            cursorX = cursorX + held
+            ticker:GetScript("OnUpdate")(ticker, .016)
+        end
+        cursorX, mouseDown = cursorX + last, false
+        if stop then
+            tBuff:GetScript(stop)(tBuff, "LeftButton")
+        else
+            tBuff:Hide()
+            tBuff:GetScript("OnHide")(tBuff)
+        end
+        world.widgets:RunTimers()
+        return tLay.buffGroupOffsetX
+    end
+    for _, distance in ipairs({ 1, 3, 5, 24 }) do
+        local moved = Flick(distance, nil, 0, nil, "OnMouseUp")
+        Check(moved == (distance < 3 and 0 or distance), "aura lane: same-frame drag of " .. distance .. " moved it by " .. moved)
+        Check(not tBuff._dragging and not ticker:GetScript("OnUpdate"), "same-frame release kept the drag alive")
+        EM2.Popups.CloseAll()
+    end
+    local moved = Flick(12, 20, 18, nil, "OnMouseUp")
+    Check(moved == 50, "aura lane: a 50 px flick moved it by " .. moved)
+    moved = Flick(12, 20, 18, "OnDragStart", "OnDragStop")
+    Check(moved == 50, "aura lane: a 50 px flick through the client's drag moved it by " .. moved)
+    moved = Flick(5, 0, 0, nil, "OnMouseUp")
+    Check(moved == 5, "aura lane: a 5 px correction moved it by " .. moved)
+    moved = Flick(12, 20, 18, nil, nil)
+    Check(moved == 32, "aura lane: hidden while held it left its last shown place: " .. moved)
+    EM2.Popups.CloseAll()
+    PlaceLane(1)
+    ClickAura(tBuff)
+    core.EditModeKinds.Attach = attach
+    Check(tLay.buffGroupOffsetX == 0 and EM2.AuraPopup.IsOpen(), "aura lane: a plain click moved it or opened no popup")
+    EM2.Popups.CloseAll()
     EM2.State.Exit()
     Check(not EM2.State.IsActive() and EM2.Movers.GroupCount() == 0 and ticker:GetScript("OnUpdate") == nil,
         "a3 group: Edit Mode exit left group or ticker OnUpdate active")

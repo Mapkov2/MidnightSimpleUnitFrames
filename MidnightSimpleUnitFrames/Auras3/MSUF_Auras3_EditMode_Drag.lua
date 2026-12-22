@@ -151,17 +151,8 @@ local function ApplyDragDelta(self, dx, dy, elapsed)
     FlushDragRuntime(self, baseUnit, shared, "AURAS3_EDITMODE_DRAG", false)
 end
 
-local function AuraGroupDragOnUpdate(me, elapsed)
-    if not me._dragging then
-        MSUF.EditModeKinds.Detach(me)
-        if me.SetOnUpdateMode then me:SetOnUpdateMode(ONUPDATE_MODE_DISABLED) end
-        return
-    end
-    if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then
-        local handler = me:GetScript("OnMouseUp")
-        if handler then handler(me, "LeftButton") end
-        return
-    end
+--- Every held frame, and once more on release: the last travel falls between two frames.
+local function FollowCursor(me, elapsed)
     local uiScale = UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1
     local mx, my = GetCursorPosition()
     if not (mx and my) then return end
@@ -183,6 +174,20 @@ local function AuraGroupDragOnUpdate(me, elapsed)
     if frameScale <= 0 then frameScale = 1 end
     ApplyDragDelta(me, dx / frameScale, dy / frameScale, elapsed)
     if Snap then Snap.ShowGaps(dx, dy) end
+end
+
+local function AuraGroupDragOnUpdate(me, elapsed)
+    if not me._dragging then
+        MSUF.EditModeKinds.Detach(me)
+        if me.SetOnUpdateMode then me:SetOnUpdateMode(ONUPDATE_MODE_DISABLED) end
+        return
+    end
+    if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then
+        local handler = me:GetScript("OnMouseUp")
+        if handler then handler(me, "LeftButton") end
+        return
+    end
+    FollowCursor(me, elapsed)
 end
 
 local activeAuraDragGroup
@@ -596,7 +601,10 @@ BeginAuraGroupDrag = function(self, fromMotion)
 
     local scale = UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1
     if not scale or scale == 0 then scale = 1 end
-    local cx, cy = GetCursorPosition()
+    -- The motion that crossed the threshold counts toward the drag.
+    local pressed = fromMotion == true and pressedGroup == self and pressedButton == "LeftButton" and pressX ~= nil and pressY ~= nil
+    local cx, cy = pressX, pressY
+    if not pressed then cx, cy = GetCursorPosition() end
     if not (cx and cy) then return false end
     -- Undo entry points stay use-time reads: edit-mode providers hook them.
     if not MSUF.PublicGlobals.MSUF__UndoRestoring then
@@ -605,7 +613,7 @@ BeginAuraGroupDrag = function(self, fromMotion)
     end
     self._dragStartCursorX = cx / scale
     self._dragStartCursorY = cy / scale
-    self._dragMoved = false
+    self._dragMoved = pressed
     self._dragStartedByMotion = fromMotion == true
     self._dragging = true
     if pressedGroup == self then pressedGroup = nil end
@@ -666,6 +674,8 @@ EndAuraGroupDrag = function(self, button, suppressClick)
         return false
     end
 
+    -- A hide or an Edit Mode exit is no release: the group keeps its last shown place.
+    if not suppressClick and self:IsVisible() then FollowCursor(self, 0) end
     local moved = self._dragMoved == true or self._dragStartedByMotion == true
     self._dragging = false
     MSUF.EditModeKinds.Detach(self)
@@ -748,11 +758,19 @@ end
 
 local function AuraGroupMouseUp(group, button)
     local pressed = pressedGroup == group and pressedButton == button
+    -- A quick gesture can finish before the pending poll or the native drag start.
+    local x, y
+    if pressed and button == "LeftButton" and pendingAuraDragGroup == group and pressX and pressY and group:IsVisible() then
+        x, y = GetCursorPosition()
+        if x and y and math_max(math_abs(x - pressX), math_abs(y - pressY)) >= AURA_PENDING_DRAG_THRESHOLD then
+            BeginAuraGroupDrag(group, true)
+        end
+    end
     if pressed then pressedGroup = nil end
     local click = pressed and not group._dragging and not group._suppressNextAuraClick
     EndAuraGroupDrag(group, button)
     if not (click and pressX and pressY and IsEditModeActive() and not IsConfigBlocked()) then return end
-    local x, y = GetCursorPosition()
+    if not x then x, y = GetCursorPosition() end
     if not (x and y) or math_max(math_abs(x - pressX), math_abs(y - pressY)) > 4 then return end
     local auraKey = AuraGroupKey(group._msufA3Unit, group._msufA3MoverKind)
     local movers = EM2 and EM2.Movers
