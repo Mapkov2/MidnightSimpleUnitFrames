@@ -219,6 +219,22 @@ do
     w.EndCombat()
     assert(w.name == "Cee" and w.arms == 1 and w.paints == paints + 1, "overlapping updates requested repeated regen work")
 end
+
+-- A change for one unit reaches the inline target of target, but not the name of the frame it is written on.
+do
+    local w = World()
+    w.units.target, w.units.targettarget = "Bob", "Alice"
+    w.Notify()
+    assert(w.name == "Bob" and w.inline == "Old")
+    local paints = w.paints
+    w.nicks.Alice = "New"
+    w.Notify("party1")
+    assert(w.inline == "New" and w.paints == paints,
+        ("the inline target of target shows %s after %d name repaints"):format(w.inline, w.paints - paints))
+    w.nicks.Bob = "Bobby"
+    w.Notify("target")
+    assert(w.name == "Bobby")
+end
 end
 assert(api.RegisterProvider("budget", function() return "Budget" end, 200))
 assert(resolver("party1") == "Budget")

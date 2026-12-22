@@ -236,20 +236,21 @@ local function SyncResolver()
 end
 
 local function RefreshUnitFrameName(frame, _, runtime, targetUnit, targetFullName)
-  if targetUnit and (not frame
-    or not UnitMatchesIdentity(frame.MSUFUnitKey, targetUnit, targetFullName)) then
-    return false
-  end
   local active = frame and frame._msufActiveElements
   if not active then return false end
   local touched = false
-  if active.NameText == true and runtime.UpdateName then
+  if active.NameText == true and runtime.UpdateName
+    and (not targetUnit or UnitMatchesIdentity(frame.MSUFUnitKey, targetUnit, targetFullName)) then
     runtime.UpdateName(frame, "MSUF_NICKNAME_UPDATE", frame.MSUFUnitKey)
     touched = true
   end
   if active.Text == true and runtime.UpdateInline then
-    runtime.UpdateInline(frame, "MSUF_NICKNAME_UPDATE", nil)
-    touched = true
+    -- The inline name belongs to another unit than the frame that shows it.
+    local inline = frame._msufTextRuntime and frame._msufTextRuntime.inlineToT
+    if not targetUnit or inline and UnitMatchesIdentity(inline.unit or "targettarget", targetUnit, targetFullName) then
+      runtime.UpdateInline(frame, "MSUF_NICKNAME_UPDATE", nil)
+      touched = true
+    end
   end
   return touched
 end
