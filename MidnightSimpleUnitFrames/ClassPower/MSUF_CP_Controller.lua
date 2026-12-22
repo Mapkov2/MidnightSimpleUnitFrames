@@ -1111,16 +1111,17 @@ function Refresh.ShowClassPower(playerFrame, b, cpHeight, powerType, renderMode,
     -- Layout selects the dividers for the incoming resource, even when it reuses a bar.
     CP.modeDescriptor = CPConst.ModeDescriptors[renderMode]
     CP_Layout(playerFrame, maxP, cpHeight, powerType)
-    --- Layout switches geometry and clipping, while presentation owns the
-    --- actual media paths. Refresh immediately so CIRCLE/DIAMOND/HEX -> BAR
-    --- cannot retain a pip fill/background texture until the next reload.
-    if CP_RefreshTexture then CP_RefreshTexture() end
     --- Cache layout params for lightweight CDM relayout (avoids FullRefresh)
     CP._pf = playerFrame
     CP._layoutH = cpHeight
     CP.powerType = powerType
     CP.powerToken = POWER_TYPE_TOKENS[powerType] or (type(powerType) == "string" and powerType or nil)
     CP.renderMode = renderMode
+    --- Layout switches geometry and clipping, while presentation owns the
+    --- actual media paths and picks them by the resource assigned above. Refresh
+    --- immediately so CIRCLE/DIAMOND/HEX -> BAR cannot retain a pip fill/background
+    --- texture until the next reload.
+    if CP_RefreshTexture then CP_RefreshTexture() end
     CP.isAuraPower = isAuraPower
     CP.isVehicle = (UnitHasVehicleUI and UnitHasVehicleUI("player")) or false
     CP.updateFn = CP.modeDescriptor.updateFn

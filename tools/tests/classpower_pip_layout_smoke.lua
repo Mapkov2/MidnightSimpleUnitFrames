@@ -349,4 +349,57 @@ if flavor == "Mainline" then
     assert(text:GetText() == "400", "automatic Stagger no longer shows the amount")
 end
 
+-- A specialization change paints the new resource with its own media at once, from a bar to pips and back.
+if flavor == "Mainline" then
+    local spec = 3
+    local world = Harness.New(root, flavor, { beforeBoot = function(harness)
+        MenuWorld.InstallNativeUnitInputs(harness.world)
+        local env = harness.env
+        env.MAX_BOSS_FRAMES = 5
+        env.UnitClass = function() return "Warrior", "WARRIOR", 1 end
+        env.C_Secrets = { ShouldAurasBeSecret = function() return false end }
+        env.C_Spell.GetSpellMaxCumulativeAuraApplications = function() return 18 end
+        env.C_SpecializationInfo.GetSpecialization = function() return spec end
+        env.UnitHasVehicleUI = function() return false end
+    end })
+    local warriorBars = world.UF.Config.GetDB().bars
+    warriorBars.showSweepingStrikes = true
+    local auras = world.core.Require("MSUF_Auras3", "class resources media test")
+    auras.CreateClassPowerAuraSensor = function(parent, _, _, init)
+        local button = world.env.CreateFrame("Button", nil, parent)
+        button.SetApplicationBar, button.SetApplicationCount = function() end, function() end
+        button.ClearApplicationCount, button.CanBeAccessedInContext = function() end, function() return true end
+        init(button)
+        return { SetEnabled = function() end }
+    end
+    assert(world.UF.Factory.SpawnAll())
+    world:Event("PLAYER_ENTERING_WORLD")
+    world:RunDeferred()
+    local fullRefresh = world.core.Require("MSUF_ClassPower_Refresh", "class resources media test")
+    local function Media(why)
+        for _, bar in ipairs(world.widgets.frames) do
+            local parent = bar:GetParent()
+            if parent and parent:GetName() == "MSUF_ClassPowerContainer" and bar:GetObjectType() == "StatusBar"
+                and bar:IsShown() and bar._msufCPTexturePath then
+                return bar._msufCPTexturePath .. " on " .. tostring(bar._bg._msufCPTexturePath)
+            end
+        end
+        error(why .. ": no class resource bar shown")
+    end
+    for _, case in ipairs({ { "CIRCLE", 2 }, { "HEX", 2 }, { "DIAMOND", 1 }, { "BAR", 2 }, { "CIRCLE", 1 } }) do
+        local why = ("Warrior %s, specialization %d"):format(case[1], case[2])
+        warriorBars.classPowerShape, spec = case[1], 3
+        fullRefresh()
+        for _, target in ipairs({ case[2], 3 }) do
+            spec = target
+            world.world:FireEvent("PLAYER_SPECIALIZATION_CHANGED", "player")
+            world:RunDeferred()
+            local shown = Media(why)
+            fullRefresh()
+            assert(shown == Media(why), ("%s to %d: shows %s until a reload, wants %s"):format(why, target, shown, Media(why)))
+        end
+    end
+    assert(#world.eventErrors == 0, world.eventErrors[1])
+end
+
 print("PASS classpower_pip_layout_smoke " .. flavor)
