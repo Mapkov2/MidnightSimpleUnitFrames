@@ -242,7 +242,7 @@ function Schema.RestorePersistence(profile, translating)
         local restored = RestoreLegacyPersistence(profile)
         return restored, restored and "restored" or "rejected"
     end
-    return translating == true and revision ~= nil and profile._msufDefaultsRevision == nil, "not-sparse"
+    return translating == true and profile._msufDefaultsRevision ~= revision, "not-sparse"
 end
 
 local function CaptureSparseV2()
