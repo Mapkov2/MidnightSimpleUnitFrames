@@ -534,10 +534,6 @@ local function EnsurePreviewFrame()
     previewFrame:SetFrameLevel(70)
     previewFrame:SetMovable(true)
     previewFrame:EnableMouse(true)
-    -- Built in combat: the keyboard waits for PLAYER_REGEN_ENABLED.
-    SetPreviewKeyboard(previewFrame, true)
-    previewFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
-    previewFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
     previewFrame:SetScript("OnEvent", OnPreviewCombatEvent)
 
     previewFrame:RegisterForDrag("LeftButton")
@@ -661,32 +657,31 @@ refreshPreviewLayout = function()
 end
 
 local function SetPreviewEnabled(enabled)
-    previewEnabled = enabled and true or false
-
+    local denied = enabled and not IsFocusKickEnabled()
+    local wasEnabled = previewEnabled
+    previewEnabled = enabled and not denied or false
     if not previewEnabled then
-        if previewFrame then
+        if wasEnabled and previewFrame then
+            previewFrame:UnregisterEvent("PLAYER_REGEN_DISABLED")
+            previewFrame:UnregisterEvent("PLAYER_REGEN_ENABLED")
+            SetPreviewKeyboard(previewFrame, false)
             if previewFrame._msufFakeTimerAG and previewFrame._msufFakeTimerAG.Stop then
                 previewFrame._msufFakeTimerAG:Stop()
             end
             SetPreviewSelected(false)
             previewFrame:Hide()
         end
+        if denied then PrintMoveError("Enable Focus Interrupt Tracker first to use the on-screen preview.") end
         return
     end
 
     EnsurePreviewFrame()
-
-    if not IsFocusKickEnabled() then
-        previewEnabled = false
-        if previewFrame._msufFakeTimerAG and previewFrame._msufFakeTimerAG.Stop then
-            previewFrame._msufFakeTimerAG:Stop()
-        end
-        SetPreviewSelected(false)
-        previewFrame:Hide()
-        PrintMoveError("Enable Focus Interrupt Tracker first to use the on-screen preview.")
-        return
+    if not wasEnabled then
+        previewFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
+        previewFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+        -- A preview opened during lockdown waits for PLAYER_REGEN_ENABLED.
+        SetPreviewKeyboard(previewFrame, true)
     end
-
     if previewFrame._msufFakeTimerAG and previewFrame._msufFakeTimerAG.Play then
         previewFrame._msufFakeTimerAG:Play()
     end

@@ -28,6 +28,28 @@ end
 
 local clients = arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanilla", "TBC", "Mists" }
 
+local function CheckPreviewKeyboard(world, cb)
+    local toggle = cb.FocusKick.FocusKick_SetPreviewEnabled
+    toggle(true)
+    local preview = assert(world:Named("MSUF_FocusKickPreviewFrame"))
+    assert(preview:IsShown() and preview.events.PLAYER_REGEN_DISABLED and preview.events.PLAYER_REGEN_ENABLED, "open preview events")
+    local enabled, propagated = {}, 0
+    function preview:EnableKeyboard(on) enabled[#enabled + 1] = on end
+    function preview:SetPropagateKeyboardInput(on) assert(on) propagated = propagated + 1 end
+    toggle(false)
+    assert(not preview:IsShown() and not preview.events.PLAYER_REGEN_DISABLED and not preview.events.PLAYER_REGEN_ENABLED,
+        "closed preview retained combat listeners")
+    assert(enabled[#enabled] == false, "closing left keyboard armed")
+    toggle(true)
+    assert(preview.events.PLAYER_REGEN_DISABLED and preview.events.PLAYER_REGEN_ENABLED, "reopen lost combat listeners")
+    local first, before = #enabled, propagated
+    world:Fire(preview, "PLAYER_REGEN_DISABLED")
+    world:Fire(preview, "PLAYER_REGEN_ENABLED")
+    assert(#enabled == first + 2 and enabled[first + 1] == false and enabled[first + 2] == true and propagated == before + 2,
+        "reopened preview did not release and reacquire keyboard")
+    toggle(false)
+end
+
 local function Run(flavor)
     local discoveries = 0
     local world = World.New(root, { flavor = flavor, setup = function(env)
@@ -111,6 +133,8 @@ local function Run(flavor)
     env.MSUF_DB.focus.enabled = oldEnabled
     FocusSetting("box", false)
     world.casting.focus = nil
+
+    CheckPreviewKeyboard(world, cb)
 
     -- A new profile revision must activate a previously disabled frame.
     general.kickReadyShowTarget = true
