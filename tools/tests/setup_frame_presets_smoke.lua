@@ -152,6 +152,8 @@ for index, name in ipairs(expected) do
     end
     CheckTextures(name, frames)
     assert(frames.player.width and frames.target.width and frames.gf_party.width and not frames.suite)
+    local raid = frames.gf_raid
+    assert(not raid.enabled or raid.maxColumns * raid.unitsPerColumn >= 40, name .. " hides raid members")
     if index == 1 or index == 2 then
         local player, bars = frames.player, frames.bars
         assert(player.anchorFrameName == "UIParent" and frames.target.offsetX - player.offsetX > player.width)

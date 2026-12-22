@@ -42,6 +42,12 @@ def standalone_frames(db):
         bars[b"classPowerAnchorToCooldown"] = False
         bars[b"classPowerWidthMode"] = b"custom"
         bars[b"detachedPowerBarWidthMode"] = b"manual"
+    raid = db[b"gf_raid"]
+    if raid[b"enabled"] and raid[b"maxColumns"] * raid[b"unitsPerColumn"] < 40:
+        # The Suite widens a one-group raid grid to a full raid while it fits the screen: use the same grid.
+        raid.update({b"anchorToFrame": b"UIParent", b"anchorPoint": b"TOPLEFT", b"point": b"TOPLEFT", b"relativePoint": b"TOPLEFT",
+                     b"offsetX": 12, b"offsetY": -218, b"maxColumns": 5, b"unitsPerColumn": 8,
+                     b"width": 94, b"height": 42, b"spacing": 2, b"nameFontSize": 11})
 
 
 def suite_textures(suite):
