@@ -1029,10 +1029,14 @@ function M.SetGameplayMeleeSpellID(value)
     if specID then
         g.nameplateMeleeSpellIDBySpec = type(g.nameplateMeleeSpellIDBySpec) == "table" and g.nameplateMeleeSpellIDBySpec or {}
         g.nameplateMeleeSpellIDBySpec[specID] = spellID
+        return spellID
     elseif g.meleeSpellPerClass and UnitClass then
         g.nameplateMeleeSpellIDByClass = type(g.nameplateMeleeSpellIDByClass) == "table" and g.nameplateMeleeSpellIDByClass or {}
         local _, class = UnitClass("player")
-        if class then g.nameplateMeleeSpellIDByClass[class] = spellID end
+        if class then
+            g.nameplateMeleeSpellIDByClass[class] = spellID
+            return spellID
+        end
     end
     g.nameplateMeleeSpellID = spellID
     return spellID

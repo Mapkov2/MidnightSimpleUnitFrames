@@ -168,3 +168,50 @@ if arg[3] then
     assert(before == 12 and after == 2, "preview geometry write budget changed")
     print("preview geometry writes: " .. before .. " -> " .. after)
 end
+
+do
+    local class, spec = "WARRIOR", 71
+    local db = { gameplay = {} }
+    local function SpecID() return spec end
+    local function Identity(value) return value end
+    local menu = { EnsureDB = function() return db end }
+    local ns = { MSUF2 = menu, MSUF_GetPlayerSpecID = SpecID, Translate = Identity, ExportPublic = function() end,
+        Optional = function() end, Require = function() return Identity end }
+    local scope = setmetatable({ UnitClass = function() return class, class end, GetPlayerSpecID = SpecID,
+        MSUF_DB = db }, { __index = _G })
+    local support = assert(loadfile(root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Support.lua"))
+    setfenv(support, scope)("Options", ns)
+    local resolver = Slice.Function(source, "local function ResolveCrosshairRangeSpellID", path)
+    local runtime = setfenv(assert(loadstring(resolver .. "\nreturn ResolveCrosshairRangeSpellID")), scope)()
+    local g = db.gameplay
+    local function Expect(value)
+        assert(menu.GetGameplayMeleeSpellID(g) == value and runtime(g) == value, "wrong fallback spell, expected " .. value)
+    end
+    assert(menu.SetGameplayMeleeSpellID("100") == 100)
+    for _, key in ipairs({ "class", "spec" }) do
+        g.meleeSpellPerClass, g.meleeSpellPerSpec = key == "class", key == "spec"
+        menu.SeedGameplayMeleeSpellScope(key)
+        Expect(100)
+        assert(menu.SetGameplayMeleeSpellID("200") == 200)
+        Expect(200)
+        assert(g.nameplateMeleeSpellID == 100, key .. " edit replaced the shared spell")
+        class, spec = "MAGE", 62
+        Expect(100)
+        class, spec = "WARRIOR", 71
+    end
+    g.meleeSpellPerClass = true
+    menu.SetGameplayMeleeSpellID("300")
+    Expect(300)
+    menu.SetGameplayMeleeSpellID("")
+    Expect(200)
+    spec = nil
+    menu.SetGameplayMeleeSpellID("400")
+    Expect(400)
+    assert(g.nameplateMeleeSpellIDByClass.WARRIOR == 400 and g.nameplateMeleeSpellID == 100)
+    class = nil
+    menu.SetGameplayMeleeSpellID("500")
+    Expect(500)
+    g.meleeSpellPerClass, g.meleeSpellPerSpec = false, false
+    Expect(500)
+    print("crosshair: class, spec and shared fallback PASS")
+end
