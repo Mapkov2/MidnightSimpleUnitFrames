@@ -903,6 +903,13 @@ local function CP_PlayerHPNeedsRefresh()
     return PHP.visible == true or CPConfig.PlayerHPBarEnabled()
 end
 
+--- The Player Health bar reads the class resource's width only when it lays itself out.
+function CP.RefreshClassWidthPlayerHP()
+    if PHP.visible and tostring(_cpDB.bars.playerHPBarWidthMode or "class"):lower() == "class" then
+        CP_PlayerHPRefresh(GetPlayerFrame())
+    end
+end
+
 do
     local validate = assert(CP_CallBuilder(CPCoreBuilders, "PLAYER_HP_REQUIRE", MSUF.UF.PlayerHP),
         "MSUF: missing required dependency 'UF.PlayerHP readiness' required by ClassPower/MSUF_CP_Controller.lua")
@@ -1962,9 +1969,7 @@ ExportPublic("MSUF_ClassPower_RefreshExternalWidth", function(sourceName)
         return false
     end
     local refreshed = CP.RefreshLayoutCurrent()
-    if refreshed and PHP.visible and tostring(b.playerHPBarWidthMode or "class"):lower() == "class" then
-        CP_PlayerHPRefresh(GetPlayerFrame())
-    end
+    if refreshed then CP.RefreshClassWidthPlayerHP() end
     return refreshed
 end)
 

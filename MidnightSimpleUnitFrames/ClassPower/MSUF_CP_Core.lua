@@ -233,10 +233,12 @@ do
         if maxP ~= CP.currentMax then
             local pf = CP._pf or GetPlayerFrame()
             if pf then
+                local width = CP.layoutWidth
                 CP_EnsureBars(pf, maxP)
                 CP_Layout(pf, maxP, CP._layoutH or ((runtimeEnv._cpDB.bars and runtimeEnv._cpDB.bars.classPowerHeight) or 4),
                     CP.powerType)
                 if CP.RefreshDruidFormStack then CP.RefreshDruidFormStack("class") end
+                if CP.layoutWidth ~= width then CP.RefreshClassWidthPlayerHP() end
             else
                 CP.currentMax = maxP
             end

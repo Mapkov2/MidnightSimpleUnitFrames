@@ -402,4 +402,70 @@ if flavor == "Mainline" then
     assert(#world.eventErrors == 0, world.eventErrors[1])
 end
 
+-- A Player Health bar at the class resource's width follows a row that grows or shrinks with its maximum.
+if flavor == "Mainline" then
+    local maximum = 5
+    local world = Harness.New(root, flavor, { beforeBoot = function(harness)
+        MenuWorld.InstallNativeUnitInputs(harness.world)
+        local env = harness.env
+        env.MAX_BOSS_FRAMES = 5
+        env.UnitClass = function() return "Rogue", "ROGUE", 4 end
+        env.UnitPowerType = function() return 3, "ENERGY" end
+        env.UnitPowerMax = function(_, kind) return kind == 4 and maximum or 100 end
+        env.UnitPower = function(_, kind) return kind == 4 and 2 or 50 end
+        env.UnitHealth, env.UnitHealthMax = function() return 50 end, function() return 100 end
+    end })
+    local rogueBars = world.UF.Config.GetDB().bars
+    rogueBars.playerHPBarEnabled, rogueBars.classPowerShape, rogueBars.classPowerWidthMode = true, "CIRCLE", "auto_pips"
+    rogueBars.classPowerHeight, rogueBars.classPowerGap = 20, 4
+    assert(world.UF.Factory.SpawnAll())
+    world:Event("PLAYER_ENTERING_WORLD")
+    world:RunDeferred()
+    local row
+    for _, frame in ipairs(world.widgets.frames) do
+        if frame:GetName() == "MSUF_ClassPowerContainer" then row = frame break end
+    end
+    local health = world.UF.PlayerHP.State.frame
+    local fullRefresh = world.core.Require("MSUF_ClassPower_Refresh", "class resources width test")
+    local writes, setSize = 0, health.SetSize
+    health.SetSize = function(...) writes = writes + 1 return setSize(...) end
+    local function MaximumChanged() world.world:FireEvent("UNIT_MAXPOWER", "player", "COMBO_POINTS") world:RunDeferred() end
+    local function TalentsChanged()
+        world.world:FireEvent("TRAIT_CONFIG_UPDATED", 1)
+        world.world:FireEvent("PLAYER_TALENT_UPDATE")
+        world:RunDeferred()
+    end
+    local function Width(expected, why)
+        assert(row:GetWidth() == expected and health:GetWidth() == expected,
+            ("%s: resource %s, health %s, wants %d"):format(why, row:GetWidth(), health:GetWidth(), expected))
+    end
+    Width(116, "5 combo points")
+    for _, change in ipairs({ { MaximumChanged, "UNIT_MAXPOWER" }, { TalentsChanged, "talents" } }) do
+        maximum = 7
+        change[1]()
+        Width(164, "7 combo points after " .. change[2])
+        maximum = 5
+        change[1]()
+        Width(116, "back to 5 combo points after " .. change[2])
+    end
+    writes = 0
+    MaximumChanged()
+    assert(writes == 0, "an unchanged maximum resized the health bar")
+    -- In combat the health bar waits for the end of the fight.
+    world:EnterCombat()
+    maximum = 7
+    MaximumChanged()
+    assert(health:GetWidth() == 116, "the health bar was resized in combat")
+    world:LeaveCombat()
+    world:RunDeferred()
+    Width(164, "7 combo points after combat")
+    -- A width of its own does not follow.
+    rogueBars.playerHPBarWidthMode, rogueBars.playerHPBarWidth = "custom", 90
+    fullRefresh()
+    maximum, writes = 5, 0
+    MaximumChanged()
+    assert(row:GetWidth() == 116 and health:GetWidth() == 90 and writes == 0, "a custom health bar width followed the resource")
+    assert(#world.eventErrors == 0, world.eventErrors[1])
+end
+
 print("PASS classpower_pip_layout_smoke " .. flavor)
