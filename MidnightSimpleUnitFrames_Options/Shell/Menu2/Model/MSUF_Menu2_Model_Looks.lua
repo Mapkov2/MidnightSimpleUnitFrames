@@ -225,10 +225,59 @@ local function Pin(conf, general, live)
     end
     return changed
 end
-local function PinGroups(profile, general, live)
+local function NameMode(g)
+    if g.nameColorMode == "CUSTOM" then return "CUSTOM" end
+    return g.nameClassColor == true and "CLASS" or "DEFAULT"
+end
+local function Outline(bars)
+    return math.min(8, math.max(0, math.floor((tonumber(bars and bars.barOutlineThickness) or 2) + .5)))
+end
+local function PinGroupArt(conf, general, live, bars, liveBars)
+    local changed, mode = 0, NameMode(general)
+    local own = MSUF.UF.FontKeyOwned
+    if own(conf, "nameColorMode") then
+        mode = conf.nameColorMode or "DEFAULT"
+    elseif not live or mode ~= NameMode(live) or mode == "CUSTOM" and
+        (general.nameColorR ~= live.nameColorR or general.nameColorG ~= live.nameColorG or general.nameColorB ~= live.nameColorB) then
+        conf.fontStyle = type(conf.fontStyle) == "table" and conf.fontStyle or {}
+        conf.fontStyle.nameColorMode, conf.nameColorMode = true, mode
+        if mode == "CUSTOM" then
+            conf.nameColorR, conf.nameColorG, conf.nameColorB = general.nameColorR, general.nameColorG, general.nameColorB
+        end
+        changed = changed + 1
+    end
+    if mode ~= "CUSTOM" then
+        for _, key in ipairs({ "npcNameRed", "nameNpcClassColor" }) do
+            local value = general[key] == true
+            if (not own(conf, key) or conf[key] == nil) and (not live or value ~= (live[key] == true)) then
+                conf.fontStyle = type(conf.fontStyle) == "table" and conf.fontStyle or {}
+                conf.fontStyle[key], conf[key], changed = true, value, changed + 1
+            end
+        end
+    end
+    if (not MSUF.UF.BarKeyOwned(conf, "barOutlineThickness") or conf.barOutlineThickness == nil)
+        and (not live or Outline(bars) ~= Outline(liveBars)) then
+        conf.barStyle = type(conf.barStyle) == "table" and conf.barStyle or {}
+        conf.barStyle.barOutlineThickness, conf.barOutlineThickness, changed = true, Outline(bars), changed + 1
+    end
+    for _, key in ipairs({ "powerBarTexture", "powerBarBgTexture" }) do
+        local value = bars and bars[key] or ""
+        if conf[key] == nil and (not live or value ~= (liveBars and liveBars[key] or "")) then
+            conf[key], changed = value, changed + 1
+        end
+    end
+    return changed
+end
+local function PinGroups(profile, look, liveProfile)
+    local general, live = look.general, liveProfile and liveProfile.general
     local changed = 0
     for root, family in pairs(Rules.roots) do
-        if family == "group" and type(profile[root]) == "table" then changed = changed + Pin(profile[root], general, live) end
+        if family == "group" and type(profile[root]) == "table" then
+            changed = changed + Pin(profile[root], general, live)
+            if root ~= "gf_priority" then
+                changed = changed + PinGroupArt(profile[root], general, live, look.bars, liveProfile and liveProfile.bars)
+            end
+        end
     end
     return changed
 end
@@ -301,7 +350,7 @@ function Looks.Merge(profile, look, groupsOnly)
     end
     -- The global textures stay on "All groups": a look's group frames that draw its global ones get them as their own.
     if groupsOnly and type(profile.general) == "table" and type(look.general) == "table" then
-        changed = changed + PinGroups(profile, look.general, profile.general)
+        changed = changed + PinGroups(profile, look, profile)
     end
     return changed, unnamed
 end
@@ -377,7 +426,7 @@ function Looks.BeforePicture()
     if not Before() then return nil end
     if not before.picture then
         before.picture = M.DeepCopy(before.look)
-        if type(before.picture.general) == "table" then PinGroups(before.picture, before.picture.general, nil) end
+        if type(before.picture.general) == "table" then PinGroups(before.picture, before.picture, nil) end
     end
     return before.picture
 end

@@ -513,14 +513,60 @@ local function GroupFont()
     return table.concat({ GF.ResolveFontTextAlpha("party"), alpha, x, y, r, g, b }, " "), tostring(GF.ResolveFontFlags("party")),
         shadow
 end
+local function GroupArt()
+    local art = {}
+    core.GF.InvalidateConfCache()
+    for _, kind in ipairs({ "party", "raid" }) do
+        core.GF.InvalidateCompiledSpecs(kind)
+        local spec = core.GF.GetCompiledSpec(kind)
+        local text = spec.text
+        art[kind] = { class = text.nameClassColor == true, name = M.DeepCopy(text.nameColor), npc = text.nameNpcColor == true,
+            npcClass = text.nameNpcClassColor == true, outline = spec.border.thickness,
+            power = spec.power.texture, background = spec.power.backgroundTexture }
+    end
+    return art
+end
+local function SameArt(want, message)
+    local actual = GroupArt()
+    local diff = Diff(want, actual, nil, {})
+    Check(not next(diff), message .. " changed " .. tostring(next(diff)))
+end
+do
+    local old = M.DeepCopy(factory)
+    old.general.nameClassColor, old.general.npcNameRed, old.general.nameNpcClassColor = true, true, true
+    old.bars.barOutlineThickness, old.bars.powerBarTexture, old.bars.powerBarBgTexture = 0, "Solid", ""
+    local look = M.DeepCopy(factory)
+    look.general.nameColorMode = "CUSTOM"
+    look.general.nameColorR, look.general.nameColorG, look.general.nameColorB = .21, .53, .84
+    look.bars.barOutlineThickness, look.bars.powerBarTexture, look.bars.powerBarBgTexture = 5, "", "Flat"
+    look.gf_raid.barStyle, look.gf_raid.barOutlineThickness = { barOutlineThickness = true }, 0
+    look.gf_raid.fontStyle, look.gf_raid.nameColorMode = { nameColorMode = true, npcNameRed = true }, "CLASS"
+    look.gf_raid.npcNameRed, look.gf_raid.powerBarTexture = false, "Solid"
+    Commit(old)
+    local original = GroupArt()
+    local combined = Profile()
+    Looks.Merge(combined, look, false)
+    Commit(combined)
+    local wanted = GroupArt()
+    Looks.Merge(M.EnsureDB(), old, true)
+    Wrote()
+    SameArt(original, "restoring inherited group art")
+    Commit(old)
+    Looks.Merge(M.EnsureDB(), look, true)
+    Wrote()
+    SameArt(wanted, "group-only custom name, NPC, outline or textures")
+    Check(M.EnsureDB().bars.powerBarTexture == "Solid" and M.EnsureDB().bars.barOutlineThickness == 0, "groups changed shared bars")
+end
 for _, key in ipairs(keys) do
     Commit(Looks.Stage(key))
+    local wanted = GroupArt()
     local want, _, wantShadow = GroupFont()
     Commit(factory)
     local font, _, flags = M.EnsureDB().general.fontKey, GroupFont()
     wantShadow = wantShadow and not flags:upper():find("SLUG", 1, true)
     Looks.Apply(key, "groups")
     w:RunTimers()
+    SameArt(wanted, "All groups " .. key)
     local drawn, drawnFlags, shadow = GroupFont()
     Check(drawn == want, "All groups " .. key .. ": Party draws its text as " .. drawn .. ", the look as " .. want)
     Check(shadow == wantShadow, "All groups " .. key .. ": Party draws its shadow " .. tostring(shadow) .. ", want " .. tostring(wantShadow))
