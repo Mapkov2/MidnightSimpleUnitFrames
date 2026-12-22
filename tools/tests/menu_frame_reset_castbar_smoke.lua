@@ -1,6 +1,7 @@
 -- A frame's castbar belongs to the frame: the All frames reset keeps it, the frame's own reset takes all of it.
 -- The shared castbar look, the power gradient direction, the status icon style and the new icon animation go back with All
--- frames. The question names three changed settings and says how many more there are.
+-- frames. The question names three changed settings and says how many more there are. All frames also brings the shared font
+-- back on screen, in the Suite and in the swing timer, as the Fonts reset does; Undo, Redo and a session revert show theirs.
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
@@ -83,4 +84,44 @@ end
 g.castbarPlayerAnchorToUtility = true
 assert(em.CastPopup.ResetPosition("player") and g.castbarPlayerOffsetX == 0 and g.castbarPlayerOffsetY == 0,
     flavor .. ": the reset moved a castbar off the Utility row")
+
+local public, swing = core.PublicGlobals, core.SwingTimer
+local work = { suite = 0, swing = 0 }
+mw.env.MSUFSuite_ApplyFontsFromMSUF = function() work.suite = work.suite + 1 end
+if swing then
+    local apply = swing.ApplyFonts
+    swing.ApplyFonts = function(...) work.swing = work.swing + 1 return apply(...) end
+end
+-- The font on screen after `act`, and the followers it called.
+local function Shown(act, ...)
+    work.suite, work.swing = 0, 0
+    assert(act(...) ~= false)
+    for _ = 1, 12 do if #mw.world.widgets.timers > 0 then mw:RunTimers(500) end end
+    return public.MSUF_FontPathKey, work.suite, work.swing
+end
+local function Arial()
+    mw.env.MSUF_DB.general.fontKey = "ARIALN"
+    public.MSUF_UpdateAllFonts_Immediate()
+    M.SyncExternalHistoryState()
+end
+mw.env.MSUF_DB.general.fontKey = factory.fontKey
+local own = Shown(public.MSUF_UpdateAllFonts_Immediate)
+local arial = Shown(Arial)
+assert(arial ~= own)
+local font, suite, timer = Shown(M.ResetPageToDefaults, "opt_fonts")
+assert(font == own and suite > 0 and (timer > 0) == (swing ~= nil), "the Fonts reset left the font on screen")
+local function Expect(want, why, act, ...)
+    local got, suiteCalls, swingCalls = Shown(act, ...)
+    assert(got == want, flavor .. ": " .. why .. " left the font on screen at " .. tostring(got))
+    assert(suiteCalls == suite and swingCalls == timer, flavor .. ": " .. why .. " did other font work than the Fonts reset: Suite "
+        .. suiteCalls .. "/" .. suite .. ", swing timer " .. swingCalls .. "/" .. timer)
+end
+Shown(Arial)
+local kept, unrelated = Shown(M.ResetPageToDefaults, "opt_bars")
+assert(kept == arial and unrelated == 0, flavor .. ": the Bars reset did font work")
+Expect(own, "All frames reset", M.ResetPageToDefaults, "frame_defaults")
+Expect(arial, "Undo of the All frames reset", M.Undo)
+Expect(own, "Redo of the All frames reset", M.Redo)
+Shown(M.Undo)
+Expect(own, "the session revert", M.ResetHistorySession)
 print("menu_frame_reset_castbar_smoke " .. flavor .. ": ok")

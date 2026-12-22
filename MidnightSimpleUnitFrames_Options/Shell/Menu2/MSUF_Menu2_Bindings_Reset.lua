@@ -617,7 +617,8 @@ local function ApplyAfterPageReset(pageKey, info)
         FinishPageResetApply(pageKey, info)
         return
     end
-    if M.RequestGeneralDomains then M.RequestGeneralDomains(reason, { preview = true, alpha = true, castbar = true, frames = true }) end
+    if M.RequestGeneralDomains then M.RequestGeneralDomains(reason, { preview = true, alpha = true, castbar = true, frames = true,
+        fonts = kind == "frameDefaults" }) end
     if kind == "gameplay" then M.ApplyGameplay() end
     -- Page reset fanout is intentionally keyed by page kind so a unit reset does not rebuild
     -- secure group headers or Auras3 lanes unnecessarily.
@@ -628,7 +629,6 @@ local function ApplyAfterPageReset(pageKey, info)
         ApplyGroupPageResetRuntime(reason)
     elseif kind == "bars" or kind == "fonts" or kind == "colors" or kind == "misc" or kind == "frameDefaults" then
         ApplyGroupScopedResetRuntime(kind == "frameDefaults" and "bars" or kind, reason)
-        if kind == "frameDefaults" then ApplyGroupScopedResetRuntime("fonts", reason) end
     end
     if kind == "modules" then MSUF.Require("MSUF_ApplyModules", FILE)() end
     FlushApplyServiceNow()

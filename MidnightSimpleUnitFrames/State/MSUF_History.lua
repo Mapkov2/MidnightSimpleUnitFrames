@@ -1369,6 +1369,8 @@ local function RestoreHistorySnapshot(snapshot, reason, source, restoreAll, elem
     end
     RequestHistoryApply("RequestGeneralDomains", reason or "MSUF2_HISTORY", {
         history = false, preview = true, alpha = true, castbar = true,
+        -- A session revert (no source) and the All frames reset also bring the shared font back.
+        fonts = source == nil or source == "page:reset:frame_defaults",
     })
     if MSUF and type(MSUF.MSUF_RequestGameplayApply) == "function" then
         MSUF.MSUF_RequestGameplayApply()
