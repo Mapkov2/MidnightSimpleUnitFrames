@@ -44,6 +44,8 @@ local eventFrame
 
 local resolvedByFullName = {}
 local resolvedByShortName = {}
+-- Answers for a name whose realm was unknown: a namesake's answer never stands in for them.
+local resolvedWithoutRealm = {}
 local AMBIGUOUS = {}
 
 local function InCombat()
@@ -84,6 +86,7 @@ end
 local function ClearResolvedCache()
   Wipe(resolvedByFullName)
   Wipe(resolvedByShortName)
+  Wipe(resolvedWithoutRealm)
 end
 
 local function RebuildShortCache(nativeName)
@@ -242,14 +245,9 @@ local function ResolveDisplayName(unit, frame)
 
   local fullName = FullNameForUnit(unit, nativeName)
 
-  local cached = fullName and resolvedByFullName[fullName] or nil
-  if cached == false then return nativeName end
-  if type(cached) == "string" then return cached end
-  if not fullName then
-    cached = resolvedByShortName[nativeName]
-    if cached == false then return nativeName end
-    if type(cached) == "string" then return cached end
-  end
+  local cached
+  if fullName then cached = resolvedByFullName[fullName] else cached = resolvedWithoutRealm[nativeName] end
+  if cached ~= nil then return cached or nativeName end
 
   local displayName = nativeName
   for i = 1, providerCount do
@@ -267,10 +265,9 @@ local function ResolveDisplayName(unit, frame)
     end
   end
 
-  if fullName then
-    resolvedByFullName[fullName] = displayName ~= nativeName and displayName or false
-  end
-  CacheShortName(nativeName, displayName ~= nativeName and displayName or false)
+  local answer = displayName ~= nativeName and displayName or false
+  if fullName then resolvedByFullName[fullName] = answer else resolvedWithoutRealm[nativeName] = answer end
+  CacheShortName(nativeName, answer)
   return displayName
 end
 
@@ -357,6 +354,7 @@ local function InvalidateUnitCache(unit)
   end
 
   resolvedByFullName[fullName] = nil
+  resolvedWithoutRealm[nativeName] = nil
   RebuildShortCache(nativeName)
   return fullName
 end

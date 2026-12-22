@@ -106,7 +106,9 @@ end
 local function CacheShortName(fullName, nickname)
   local shortName = fullName:match("^([^-]+)")
   if shortName and shortName ~= "" then
-    nicknameByName[shortName] = nickname
+    -- Two players share the short name: false keeps the native name while the realm is unknown.
+    local known = nicknameByName[shortName]
+    nicknameByName[shortName] = (known == nil or known == nickname) and nickname
   end
 end
 
@@ -202,10 +204,8 @@ local function ResolveDisplayName(unit, name, fullName, playerOnlyPrevalidated, 
     fullName = FullNameForUnit(unit)
   end
   if fullName then
-    local fullDisplayName = nicknameByFullName[fullName]
-    if fullDisplayName then
-      return CleanDisplayName(fullDisplayName, name)
-    end
+    -- Another realm's entry is another player; an entry saved without a realm still counts.
+    return CleanDisplayName(nicknameByFullName[fullName] or nicknameByFullName[name], name)
   end
 
   return CleanDisplayName(nicknameByName[name], name)
