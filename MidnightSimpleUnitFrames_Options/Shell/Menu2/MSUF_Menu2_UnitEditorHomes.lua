@@ -489,16 +489,19 @@ function Homes.Place(ui, part, setting, asked)
     if left and left ~= home and left.step then M.FrameDefaultsSteps.Leave(ui, left) end
     saved[key], ui.homeKey = home.key, home.key
     -- A folded home that is picked shows its row: the fold opens.
-    if FOLDED[home.key] and not ui.morePartsOpen then
-        Panels.List.CancelFold(ui)
-        ui.morePartsOpen, ui.matchesDirty = true, true
-    end
+    Homes.RevealFolded(ui, home.key)
     -- Keep the warning above the player castbar provider in view. A short inspector can still scroll to the selector.
     if setting and setting.savedKey == "general.castbarPlayerBackend" and ui.revealSetting == setting.key then
         ui.revealSoft = setting.key
         return true
     end
     return home ~= current
+end
+function Homes.RevealFolded(ui, key)
+    if FOLDED[key or ui.homeKey] and not ui.morePartsOpen then
+        Panels.List.CancelFold(ui)
+        ui.morePartsOpen, ui.matchesDirty = true, true
+    end
 end
 -- A list row asks for its home: the part in focus becomes the first part of its open tab, else the home's switch part, else the
 -- part its first section belongs to. A search row asks for the part its words matched (matched), on that part's tab.

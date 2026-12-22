@@ -373,6 +373,7 @@ function host.Activate(ui)
         if mod.left then
             mod.left = nil
             panels.List.Enter(ui)
+            if ui.homes then M.UnitEditorHomes.RevealFolded(ui) end
         end
         if adapter.OnShow then adapter.OnShow(ui) end
         HeaderAction(ui)

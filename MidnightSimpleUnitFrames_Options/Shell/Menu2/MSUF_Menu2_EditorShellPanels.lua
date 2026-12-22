@@ -1303,7 +1303,7 @@ function List.Enter(ui)
     -- A group still moving belongs to the list that is left: its rows go at once.
     List.CancelFold(ui)
     -- The homes' "More parts" fold closes as the groups do; a folded home that opens shows it again (UnitEditorHomes.Place).
-    ui.morePartsOpen = nil
+    if ui.morePartsOpen then ui.morePartsOpen, ui.matchesDirty = nil, true end
     local open = mod.openGroups and mod.openGroups[ui.scope]
     if open then
         mod.leftGroups = mod.leftGroups or {}

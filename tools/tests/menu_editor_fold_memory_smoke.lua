@@ -382,5 +382,78 @@ if client == "Forever" then
     M._persistentMenuState.lastScope = "unknown"
     assert(Reload("swingtimers").scope == "main", "invalid hand survived reload")
 end
+-- Revisiting the same cached frame closes "More parts" unless the open home sits inside it; one click toggles either way.
+do
+    local reduced = false
+    local origRM = M.Theme.ReducedMotionEnabled
+    M.Theme.ReducedMotionEnabled = function() return reduced end
+    assert(M.Open("uf_player"))
+    Settle()
+    local ui = Sized("uf_editor")
+    ui.listScroll:SetHeight(1300)
+    M.EditorShellPanels.List.Layout(ui.elementPanel)
+    local Homes = M.UnitEditorHomes
+    local function More()
+        for _, row in ipairs(ui.listRows or {}) do
+            if row:IsShown() and row.hit and row.hit.home and row.hit.home.fold then return row end
+        end
+    end
+    local function ChildListed(key)
+        local row = ui.visibleByKey and ui.visibleByKey[key]
+        return row ~= nil and row:IsShown()
+    end
+    local function SettleFold()
+        Settle()
+        local fold = ui.listFold
+        local driver = fold and fold.driver
+        local fn = driver and driver:GetScript("OnUpdate")
+        if fn then fn(driver, 1) end
+        Settle()
+    end
+    local more = assert(More(), "no More parts row on Player")
+    local memberKey = more.hit.home.members[1].key
+    for _, rm in ipairs({ false, true }) do
+        reduced = rm
+        assert(Homes.Open(ui, "Health bar"))
+        SettleFold()
+        if ui.morePartsOpen then
+            World.FireScript(assert(More()), "OnClick", "LeftButton")
+            SettleFold()
+        end
+        assert(not ChildListed(memberKey), "folded home listed before clicking More parts")
+        World.FireScript(assert(More()), "OnClick", "LeftButton")
+        SettleFold()
+        assert(ChildListed(memberKey) and ui.morePartsOpen, "More parts did not expand")
+        assert(M.SelectPage("home"))
+        World.FireScript(ui.body, "OnHide")
+        SettleFold()
+        assert(M.Open("uf_player"))
+        World.FireScript(ui.body, "OnShow")
+        SettleFold()
+        assert(not ChildListed(memberKey) and not ui.morePartsOpen,
+            "revisiting the same frame left More parts expanded (reduced=" .. tostring(rm) .. ")")
+        World.FireScript(assert(More()), "OnClick", "LeftButton")
+        SettleFold()
+        assert(ChildListed(memberKey) and ui.morePartsOpen, "first click after revisit did not reopen More parts")
+        World.FireScript(assert(More()), "OnClick", "LeftButton")
+        SettleFold()
+        assert(not ChildListed(memberKey) and not ui.morePartsOpen, "second click did not collapse More parts")
+    end
+    reduced = false
+    assert(Homes.Open(ui, memberKey))
+    SettleFold()
+    assert(ChildListed(memberKey) and ui.morePartsOpen, "opening a folded home did not expand More parts")
+    assert(M.SelectPage("home"))
+    World.FireScript(ui.body, "OnHide")
+    SettleFold()
+    assert(M.Open("uf_player"))
+    World.FireScript(ui.body, "OnShow")
+    SettleFold()
+    assert(ChildListed(memberKey) and ui.morePartsOpen, "revisiting a folded home collapsed More parts")
+    World.FireScript(assert(More()), "OnClick", "LeftButton")
+    SettleFold()
+    assert(not ChildListed(memberKey) and not ui.morePartsOpen, "first click did not close the kept fold")
+    M.Theme.ReducedMotionEnabled = origRM
+end
 print("menu_editor_fold_memory_smoke " .. client .. ": resize, maximize, minimize, Edit Mode parking, re-layout and rebuild keep the"
     .. " open home, tab and sections; entering and a reload open the frame's remembered home")
