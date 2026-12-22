@@ -224,9 +224,7 @@ function GF.ResolveNameTruncation(kind)
     local conf = GF.GetConf(kind)
     local localMax = tonumber(conf.nameMaxChars) or 0
 
-    if FontKeyOwned(conf, "nameShortenEnabled") or FontKeyOwned(conf, "nameFormat")
-        or FontKeyOwned(conf, "nameMaxChars") or FontKeyOwned(conf, "nameClipSide")
-        or FontKeyOwned(conf, "nameNoEllipsis") then
+    if FontKeyOwned(conf, "nameShortenEnabled") or FontKeyOwned(conf, "nameFormat") then
         local enabled = conf.nameShortenEnabled
         if enabled == nil then enabled = localMax > 0 end
         if enabled ~= true then
@@ -243,8 +241,13 @@ function GF.ResolveNameTruncation(kind)
     if db and db.shortenNames == true then
         local maxChars = tonumber(gen and gen.shortenNameMaxChars) or 6
         local side = (gen and gen.shortenNameClipSide) or "LEFT"
+        local noEllipsis = (gen and gen.shortenNameShowDots == false) or false
+        -- An own length, side or dots changes only that detail, as on unit frames: All frames decides whether names are cut.
+        if FontKeyOwned(conf, "nameMaxChars") then maxChars = localMax > 0 and localMax or 6 end
+        if FontKeyOwned(conf, "nameClipSide") then side = conf.nameClipSide or side end
+        if FontKeyOwned(conf, "nameNoEllipsis") then noEllipsis = conf.nameNoEllipsis == true end
         if side ~= "LEFT" and side ~= "RIGHT" then side = "LEFT" end
-        return maxChars, (gen and gen.shortenNameShowDots == false) or false, side
+        return maxChars, noEllipsis, side
     end
 
     return 0, false, "RIGHT"
