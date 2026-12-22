@@ -9,7 +9,21 @@ local function RangeValue()
     if w and secret then return w.Secrets.New("boolean") end
     return inRange
 end
-w = World.New(root, flavor, { beforeFile = function(_, env)
+local opaque, rangeClient, tagged = nil, nil, flavor == "Mainline"
+w = World.New(root, flavor, { beforeFile = function(path, env)
+    -- Only the range module is under test. Other modules use the legacy
+    -- color-curve mock from health_tick_world.
+    if rangeClient then
+        rangeClient.SecretCaps, rangeClient.HasSecretCaps, rangeClient = nil, nil, nil
+    end
+    if tagged and path:find("MSUF_UF_Group_RangeFade.lua", 1, true) then
+        local client = env.MSUF_NS.Client
+        rangeClient = client
+        client.SecretCaps = { Toggle = 16 }
+        client.HasSecretCaps = function(value, cap)
+            return cap == 16 and not rawequal(value, opaque)
+        end
+    end
     env.UnitInRange = function()
         rangeQueries = rangeQueries + 1
         return RangeValue(), true
@@ -28,6 +42,7 @@ function methods:SetAlpha(alpha)
     return SetAlpha(self, alpha)
 end
 function methods:SetAlphaFromBoolean(value, whenTrue, whenFalse)
+    if opaque then assert(not rawequal(value, opaque), "opaque event reached native alpha") end
     if self == otherBar then otherWrites = otherWrites + 1 end
     if w.Secrets.IsSecret(value) then value = inRange end
     shown[self], writes = value and whenTrue or whenFalse, writes + 1
@@ -107,6 +122,15 @@ for _, protected in ipairs({ true, false }) do
     Expect("Affects Health, applied out of range", 0.4)
     Range(true)
     Expect("Affects Health, back in range")
+    if tagged and protected then
+        local before = rangeQueries
+        opaque, inRange = w.Secrets.New("boolean"), false
+        w:Fire(frame, "raid1", "UNIT_IN_RANGE_UPDATE", opaque)
+        assert(rangeQueries == before + 1, "an opaque range event must refresh just its own unit")
+        Expect("opaque event, qualified range query", 0.4)
+        opaque = nil
+        Range(true)
+    end
     Range(false)
     Expect("Affects Health, out of range", 0.4)
     w.S.pct = 0.3 -- the background's colour follows the health

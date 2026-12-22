@@ -287,7 +287,8 @@ local function UpdateUnitEdges(frame, cfg, enabled, unit, edgesKey, shownKey, sh
   else
     show = show == true and enabled
   end
-  if enabled ~= true then
+  local caps = MSUF.Client.SecretCaps
+  if enabled ~= true or (secretShow and caps and not MSUF.Client.HasSecretCaps(show, caps.Toggle)) then
     show = false
     secretShow = false
   end

@@ -33,6 +33,7 @@ local Scheduler = MSUF.Scheduler
 
 
 local issecretvalue = issecretvalue
+local caps, hasCaps = MSUF.Client.SecretCaps, MSUF.Client.HasSecretCaps
 -- Lazily resolved from the shared Alpha element (load-order safe); only
 -- consulted for members whose compiled spec carries oocFade.
 local OocFadeMul
@@ -466,7 +467,7 @@ FilteredPVPRangeEventUpdate = function(frame, event, _unit, inRange)
   end
   if not playerUnit and not presenceBlocksRange then
     local refreshed, checked = PollCurrentRange(frame and frame.MSUFUnitKey)
-    if checked then value = refreshed end
+    if checked or (caps and issecretvalue(value) and not hasCaps(value, caps.Toggle)) then value = refreshed end
   end
   local changed, rangeValue, rangeSecret = StoreRange(frame, value)
   if changed then ApplyAlpha(frame, event, rangeValue, rangeSecret) end
@@ -1370,6 +1371,10 @@ function GroupRangeFade.Update(frame, event, unit, inRange)
         -- valid positive range edge restore it after entering our world.
         RefreshRangeVisibilityEdge(frame)
         if PresenceForcesOutOfRange(frame) then value = false end
+      end
+      -- The event payload can be opaque. Re-query only that unit on its event.
+      if caps and issecretvalue(value) and not hasCaps(value, caps.Toggle) then
+        value = PollCurrentRange(frame.MSUFUnitKey)
       end
       changed, rangeValue, rangeSecret = StoreRange(frame, value)
     end
