@@ -1679,30 +1679,12 @@ end
 
 --- Size edits: with the ratio locked, the other box follows before the apply.
 function GroupPopup.ApplySize(popup, changed)
-  if popup._lockRatio then
-    local ratio = tonumber(popup._sizeRatio)
-    local w = popup.wBox and tonumber(popup.wBox:GetText())
-    local h = popup.hBox and tonumber(popup.hBox:GetText())
-    local Q = GroupPopup.QuickPopup()
-    if ratio and ratio > 0 then
-      local widthKey, heightKey = SizeKeys(popup._msufGFMode, GetConf(popup._msufGFMode))
-      if changed == "width" and w then
-        Q.SetBoxText(popup.hBox, GroupPopup.ClampHeight(heightKey, w / ratio))
-      elseif changed == "height" and h then
-        Q.SetBoxText(popup.wBox, GroupPopup.ClampWidth(widthKey, h * ratio))
-      end
-    end
-  end
+  local conf = GetConf(popup._msufGFMode)
+  local widthKey, heightKey = SizeKeys(popup._msufGFMode, conf)
+  local ClampWidth, ClampHeight = GroupPopup.ClampWidth, GroupPopup.ClampHeight
+  GroupPopup.QuickPopup().EnforceSizeRatio(popup, changed, conf[widthKey], conf[heightKey], ClampWidth(widthKey, 0),
+    ClampWidth(widthKey, math.huge), ClampHeight(heightKey, 0), ClampHeight(heightKey, math.huge))
   GroupPopup.Apply(popup)
-end
-
-function GroupPopup.ToggleSizeRatio(popup, checked)
-  popup._lockRatio = checked and true or false
-  if popup._lockRatio then
-    local w = popup.wBox and tonumber(popup.wBox:GetText())
-    local h = popup.hBox and tonumber(popup.hBox:GetText())
-    if w and h and h > 0 then popup._sizeRatio = w / h end
-  end
 end
 
 --- Hovering a page button lights the component it opens.
@@ -1789,7 +1771,7 @@ function GroupPopup.BuildControls(popup)
     { label = "Height", key = "hBox", onChanged = function() GroupPopup.ApplySize(popup, "height") end },
   }, { height = cardHeight, boxWidth = 64, controlsRightInset = 88, hoverWash = true })
   popup.ratioBtn = Q.ToggleAt(sizeCard, "Lock ratio", 208, -80, 80, 32,
-    function(checked) GroupPopup.ToggleSizeRatio(popup, checked) end, { hoverWash = true })
+    function(checked) Q.LockSizeRatio(popup, checked) end, { hoverWash = true })
 
   for i = 1, #GROUP_PAGE_BUTTONS do
     local def = GROUP_PAGE_BUTTONS[i]

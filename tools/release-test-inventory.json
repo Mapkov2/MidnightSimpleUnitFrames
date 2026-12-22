@@ -573,8 +573,12 @@
     {
       "test": "tools/tests/unitframe_editmode_movement_smoke.lua",
       "phase": "runtime",
-      "arguments": [
-        "{root}"
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
       ]
     },
     {

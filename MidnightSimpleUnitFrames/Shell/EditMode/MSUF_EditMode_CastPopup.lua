@@ -238,19 +238,29 @@ local function StepX(amount)
     return true
 end
 
+--- Puts a castbar on its shipped place, inside the undo step of the caller (this popup, or the menu preview).
+local function WriteDefaultPosition(unit)
+    local g, xKey, yKey = EditableGeneral(), OffsetKeys(unit)
+    local dx, dy = MSUF.Defaults.Get("general", xKey) or 0, MSUF.Defaults.Get("general", yKey) or 0
+    local utility = unit == "player" and MSUF.Client.Family == "Mainline" and g.castbarPlayerAnchorToUtility == true
+    if utility then dx, dy = 0, 0 end
+    g[xKey], g[yKey] = dx, dy
+    -- The shipped place is measured from the unit frame. A detached castbar goes there attached; detaching it again
+    -- turns the offsets into the same spot measured from the screen.
+    local key = DetachedKey(unit)
+    local detached = g[key] == true and not utility
+    if detached then g[key] = nil end
+    ReapplyCastbar(unit)
+    if detached then MSUF.Require("MSUF_EM_SetCastbarAnchoredToUnit", CALLER)(unit, false) end
+end
+
 --- The popup's "Reset position", and the toolbar's Reset for a selected castbar.
 local function ResetCastbar(unit)
     unit = unit and NormalizeUnit(unit)
     if Quick.BlockConfigCombatLocked() or not unit then return false end
-    local g = EditableGeneral()
-    if not g then return false end
-    local xKey, yKey = OffsetKeys(unit)
-    if not (xKey and yKey) then return false end
+    if not (EditableGeneral() and OffsetKeys(unit)) then return false end
     MSUF.Require("MSUF_EM_UndoBeforeChange", CALLER)("castbar", unit)
-    local dx, dy = MSUF.Defaults.Get("general", xKey) or 0, MSUF.Defaults.Get("general", yKey) or 0
-    if unit == "player" and g.castbarPlayerAnchorToUtility == true then dx, dy = 0, 0 end
-    g[xKey], g[yKey] = dx, dy
-    ReapplyCastbar(unit)
+    WriteDefaultPosition(unit)
     if pf and pf:IsShown() then Sync() end
     return true
 end
@@ -351,15 +361,14 @@ end
 
 
 local function ApplySize(changed)
-    Quick.EnforceSizeRatio(pf, changed, 50, 600, 8, 100)
+    local width, height = EffectiveSize(General(), pf.unit)
+    Quick.EnforceSizeRatio(pf, changed, width, height, 50, 600, 8, 100)
     -- Writing the width ends the automatic width mode, so a height change alone must not write it.
     Apply(changed == "height" and not pf._lockRatio and "height" or "all")
 end
 
 local function ToggleSizeRatio(checked)
-    if not pf then return end
-    pf._lockRatio = checked and true or false
-    if pf._lockRatio then Quick.CaptureSizeRatio(pf) end
+    if pf then Quick.LockSizeRatio(pf, checked) end
 end
 
 local function Build()
@@ -412,9 +421,8 @@ function CastPopup.Open(unit, parent)
     unit = NormalizeUnit(unit)
     if not unit then return false end
     Build()
-    pf.unit, pf.parent = unit, parent
+    pf.unit, pf.parent, pf._sizeRatio = unit, parent, nil
     Sync()
-    if pf._lockRatio then Quick.CaptureSizeRatio(pf) end
     pf:Show()
     SetTest(unit, true)
     if Style.FadeIn then Style.FadeIn(pf, 0.12, 0.86, 1) end
@@ -437,6 +445,7 @@ function CastPopup.GetUnit()
 end
 
 CastPopup.ResetPosition = ResetCastbar
+CastPopup.WriteDefaultPosition = WriteDefaultPosition
 
 function CastPopup.Sync()
     if pf and pf:IsShown() then Sync() end

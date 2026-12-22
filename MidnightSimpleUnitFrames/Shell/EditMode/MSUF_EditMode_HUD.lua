@@ -547,11 +547,20 @@ local ANCHOR_TIP = "Left-click: pick a frame that all unit frames attach to.\n"
 local ANCHOR_SET_TIP = "Unit frames are attached to %s.\nLeft-click: pick another frame.\n"
     .. "Right-click: clear the anchor (back to the screen)."
 
+--- Every unit frame moved to another anchor: the movers and an open popup follow.
+local function SyncMovedFrames()
+    EM2.Movers.SyncAll()
+    EM2.UnitPopup.Sync()
+    EM2.AuraPopup.Sync()
+    EM2.Focus.NotifyPositionChanged(nil, true)
+end
+
 --- Pick and clear write the one global anchor with an undo step; a picked
 --- frame replaces the Cooldown Manager attachment, the screen (UIParent) leaves it.
 local function SetGlobalAnchor(frameName, status)
     local db = MSUF_DB
     if not db then return end
+    EM2.QuickPopup.CommitFocusedEdits()
     db.general = db.general or {}
     local undo = EM2.Undo
     local tracked = undo and undo.BeginChange and undo.BeginChange("general", "anchor", "Set") == true
@@ -563,9 +572,7 @@ local function SetGlobalAnchor(frameName, status)
     if tracked then undo.CommitChange() end
     ApplyAllSettingsSafe()
     HUD.SetStatus(status, "ok")
-    EM2.State.After("EditMode.AnchorPickSync", 0.1, function()
-        if EM2.Movers and EM2.Movers.SyncAll then EM2.Movers.SyncAll() end
-    end)
+    EM2.State.After("EditMode.AnchorPickSync", 0.1, SyncMovedFrames)
 end
 
 --- Lit while unit frames follow a picked frame; the tooltip names it (cold: only on change).
@@ -594,6 +601,7 @@ local function BuildToolsCluster()
             if not db then
                 return
             end
+            EM2.QuickPopup.CommitFocusedEdits()
             db.general = db.general or {}
             local enabled = not HUD.CooldownAnchorEnabled(db.general)
             local undo = EM2.Undo
@@ -604,7 +612,7 @@ local function BuildToolsCluster()
             ApplyAllSettingsSafe()
             HUD.SetStatus(HelpText(enabled and "EM_CDM_ON" or "EM_CDM_OFF"), "info")
             EM2.State.After("EditMode.CooldownAnchorSync", 0.1, function()
-                if EM2.Movers and EM2.Movers.SyncAll then EM2.Movers.SyncAll() end
+                SyncMovedFrames()
                 MSUF.Require("MSUF_EM2_ReforcePreviewFrames", CALLER)()
             end)
         end, COOLDOWN_TIP)

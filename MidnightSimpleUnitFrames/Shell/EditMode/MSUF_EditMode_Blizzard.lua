@@ -394,6 +394,11 @@ local FRAME_NAMES = {
 --- ObjectiveTrackerFrame is intentionally absent. Its dirty layout reaches
 --- combat-secret aura APIs, so it must remain entirely Blizzard-owned.
 
+local function NamedFrame(name)
+    local frame = type(name) == "string" and _G[name]
+    return type(frame) == "table" and frame or nil
+end
+
 --- Every mover, anchor and settings write resolves its frame here, so the
 --- Forever Micro Menu gate holds for any path that reaches a system id.
 local function SystemFrame(systemId)
@@ -406,9 +411,7 @@ local function SystemFrame(systemId)
             if type(frame) == "table" and frame.system == systemId then return frame end
         end
     end
-    local name = FRAME_NAMES[systemId]
-    local fallback = name and _G[name]
-    return type(fallback) == "table" and fallback or nil
+    return NamedFrame(FRAME_NAMES[systemId])
 end
 
 --- Layouts saved before a system shipped carry NO row for it (the 12.x
@@ -440,6 +443,7 @@ local function EnsureSystemEntry(systemId)
             offsetY = (bottom + top) * 0.5 * ratio - screenH * 0.5,
         },
         settings = {},
+        isInDefaultPosition = false,
     }
     layout.systems[#layout.systems + 1] = entry
     return entry, info
@@ -968,13 +972,45 @@ local function Capture(systemId, settingIds)
     return {
         blizzardLayout = LayoutKey(layout),
         point = type(anchor.point) == "string" and anchor.point or "CENTER",
-        relativeTo = type(anchor.relativeTo) == "string" and anchor.relativeTo or "UIParent",
+        relativeTo = NamedFrame(anchor.relativeTo) and anchor.relativeTo or "UIParent",
         relativePoint = type(anchor.relativePoint) == "string" and anchor.relativePoint or nil,
         x = tonumber(anchor.offsetX) or 0, y = tonumber(anchor.offsetY) or 0,
         settings = CaptureSettings(entry, settingIds, StagedRows(systemId)),
         width = frame and frame.GetWidth and frame:GetWidth() or nil,
         height = frame and frame.GetHeight and frame:GetHeight() or nil,
     }
+end
+
+local function IsPresetPlace(systemId, anchor)
+    local manager = EditModePresetLayoutManager
+    local presets = manager and manager:GetCopyOfPresetLayouts() or {}
+    for i = 1, #presets do
+        local systems = presets[i].systems
+        for j = 1, #systems do
+            local place = systems[j].system == systemId and systems[j].anchorInfo
+            if place and place.point == anchor.point and place.relativeTo == anchor.relativeTo
+                and place.relativePoint == anchor.relativePoint
+                and place.offsetX == anchor.offsetX and place.offsetY == anchor.offsetY then return true end
+        end
+    end
+    return false
+end
+
+--- Writes a state's anchor into its layout row; false when it already stood there.
+--- Blizzard ends its right action bars below a minimap whose row says
+--- isInDefaultPosition, and offers its position reset only for the other rows, so
+--- the flag has to follow every move.
+local function WriteAnchor(entry, state)
+    local anchor = entry.anchorInfo
+    local relativeTo = type(state.relativeTo) == "string" and state.relativeTo or anchor.relativeTo
+    local relativePoint = type(state.relativePoint) == "string" and state.relativePoint or anchor.relativePoint
+    local x, y = tonumber(state.x) or 0, tonumber(state.y) or 0
+    if anchor.point == state.point and anchor.offsetX == x and anchor.offsetY == y
+        and anchor.relativeTo == relativeTo and anchor.relativePoint == relativePoint then return false end
+    anchor.point, anchor.relativeTo, anchor.relativePoint = state.point, relativeTo, relativePoint
+    anchor.offsetX, anchor.offsetY = x, y
+    entry.isInDefaultPosition = IsPresetPlace(entry.system, anchor)
+    return true
 end
 
 --- Commit path: mutate the entry inside the freshly fetched layout table,
@@ -991,14 +1027,7 @@ local function Restore(systemId, state)
     if not entry then return false end
     local api = Blizzard()
     if not api then return false end
-    local anchor = entry.anchorInfo
-    local moved = anchor.point ~= state.point or anchor.offsetX ~= x or anchor.offsetY ~= y
-        or (type(state.relativeTo) == "string" and anchor.relativeTo ~= state.relativeTo)
-        or (type(state.relativePoint) == "string" and anchor.relativePoint ~= state.relativePoint)
-    anchor.point = state.point
-    if type(state.relativeTo) == "string" then anchor.relativeTo = state.relativeTo end
-    if type(state.relativePoint) == "string" then anchor.relativePoint = state.relativePoint end
-    anchor.offsetX, anchor.offsetY = x, y
+    local anchor, moved = entry.anchorInfo, WriteAnchor(entry, state)
     local reload = DamageMeterNeedsReload(systemId, entry, state.settings)
     local rest, staged = SplitStaged(systemId, entry, state.settings)
     local changed = type(rest) == "table" and Differs(entry, rest)
@@ -1076,18 +1105,16 @@ local function ApplyProfileSnapshot(commitImportedStaged)
     local layoutName = layout.layoutName
     for systemId, key in pairs(SNAPSHOT_KEYS) do
         local state = snapshot[key]
+        --- A Classic profile can name a frame this client lacks: Blizzard's login code
+        --- raises on such an anchor and leaves the element without a place.
         if type(state) == "table" and type(state.point) == "string"
-            and (state.forever == true) == IS_FOREVER then
+            and (state.forever == true) == IS_FOREVER
+            and (state.relativeTo == nil or NamedFrame(state.relativeTo)) then
             for i = 1, #layout.systems do
                 local entry = layout.systems[i]
                 if type(entry) == "table" and entry.system == systemId
                     and type(entry.anchorInfo) == "table" then
-                    local anchor = entry.anchorInfo
-                    anchor.point = state.point
-                    if type(state.relativeTo) == "string" then anchor.relativeTo = state.relativeTo end
-                    if type(state.relativePoint) == "string" then anchor.relativePoint = state.relativePoint end
-                    anchor.offsetX = tonumber(state.x) or 0
-                    anchor.offsetY = tonumber(state.y) or 0
+                    WriteAnchor(entry, state)
                     local rest = SplitStaged(systemId, entry, state.settings)
                     if type(rest) == "table" then ApplySettingsTo(entry, rest) end
                     if commitImportedStaged and STAGED_KEYS[systemId] and type(state.settings) == "table" then
