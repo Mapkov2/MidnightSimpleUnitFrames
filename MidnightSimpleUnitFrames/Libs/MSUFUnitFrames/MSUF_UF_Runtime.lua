@@ -192,6 +192,11 @@ end
 
 function UF.ApplyDirty()
   if InCombat() then return false end
+  -- Unit Frames off: nothing takes these marks, and one left keeps the regen driver armed.
+  if MSUF.Lifecycle.SystemOff("unitframes") then
+    for unit in pairs(UF.pendingApply) do UF.pendingApply[unit] = nil end
+    return false
+  end
   local factory = UF.Factory
   if not (factory and factory.Apply) then return false end
   -- A combat login deferred the whole lifecycle, including the spawn-only seeds.

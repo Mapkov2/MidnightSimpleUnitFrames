@@ -9,7 +9,7 @@ local finish = assert(source:find('\nExportPublic("MSUF_ScheduleLateAnchorReanch
 local timers, exports, calls, errors = {}, {}, 0, {}
 -- A failed replay marks frames dirty and arms the deferred driver; a clean one arms nothing.
 local armed = 0
-local ns = { UF = { MarkDirty = function() end } }
+local ns = { UF = { MarkDirty = function() end }, Lifecycle = { SystemOff = function() return false end } }
 function ns.ExportPublic(name, value) exports[name] = value end
 function ns.Optional(name) return exports[name] end
 local combat, requestInside, group = false, false, false

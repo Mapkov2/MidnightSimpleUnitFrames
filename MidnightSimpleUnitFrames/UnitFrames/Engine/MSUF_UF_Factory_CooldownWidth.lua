@@ -82,8 +82,10 @@ end
 
 local function ConfiguredCooldownWidthMask()
   local db = MSUF_DB
-  local bars = type(db) == "table" and type(db.bars) == "table" and db.bars or nil
   if type(db) ~= "table" then return 0, 0, 0, 0 end
+  -- With Unit Frames off only the group anchors below follow a viewer.
+  local unitsOn = not MSUF.Lifecycle.SystemOff("unitframes")
+  local bars = unitsOn and type(db.bars) == "table" and db.bars or nil
 
   local mask = 0
   if bars then
@@ -113,7 +115,7 @@ local function ConfiguredCooldownWidthMask()
   local castbarMask = 0
   local cooldownSupported = CooldownAnchorSupported()
 
-  local general = type(db.general) == "table" and db.general or nil
+  local general = unitsOn and type(db.general) == "table" and db.general or nil
   if general then
     for i = 1, #CASTBAR_WIDTH_CONFIG do
       local config = CASTBAR_WIDTH_CONFIG[i]
@@ -141,12 +143,14 @@ local function ConfiguredCooldownWidthMask()
     mask = MaskAdd(mask, bit)
     anchorMask = MaskAdd(anchorMask, bit)
   end
-  if IsGlobalCooldownAnchorEnabled(general) then AddAnchorName("EssentialCooldownViewer") end
-  AddAnchorName(general and general.anchorName)
-  for i = 1, #LATE_ANCHOR_KEYS do
-    local conf = db[LATE_ANCHOR_KEYS[i]]
-    if type(conf) == "table" then
-      AddAnchorName(conf.anchorFrameName or conf.anchorToUnitframe)
+  if unitsOn then
+    if IsGlobalCooldownAnchorEnabled(general) then AddAnchorName("EssentialCooldownViewer") end
+    AddAnchorName(general and general.anchorName)
+    for i = 1, #LATE_ANCHOR_KEYS do
+      local conf = db[LATE_ANCHOR_KEYS[i]]
+      if type(conf) == "table" then
+        AddAnchorName(conf.anchorFrameName or conf.anchorToUnitframe)
+      end
     end
   end
   for i = 1, #LATE_GROUP_ANCHOR_KEYS do

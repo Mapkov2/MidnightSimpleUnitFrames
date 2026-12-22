@@ -1141,6 +1141,7 @@ local function FlushCooldownWidthRefresh()
 end
 
 ScheduleCooldownWidthRefresh = function(source, castbarOnly, trustedConfig, skipAnchorSchedule)
+  if MSUF.Lifecycle.SystemOff("unitframes") then return false end
   local requestedMask = NormalizeCooldownWidthMask(source)
   if requestedMask == 0 then return false end
   local configuredMask, visualMask, castbarMask
@@ -1304,7 +1305,7 @@ local function RunExternalAnchorRefresh(frameName)
     end
   end
 
-  if frameName == "EssentialCooldownViewer" then
+  if frameName == "EssentialCooldownViewer" and not MSUF.Lifecycle.SystemOff("unitframes") then
     local db = MSUF_DB
     local bars = type(db) == "table" and type(db.bars) == "table" and db.bars or nil
     if bars and bars.classPowerAnchorToCooldown == true then
@@ -1411,6 +1412,7 @@ end
 local function HasLateAnchorConfig()
   local db = MSUF_DB
   if type(db) ~= "table" then return false end
+  if MSUF.Lifecycle.SystemOff("unitframes") then return HasGroupLateAnchorConfig(db) end
   local general = type(db.general) == "table" and db.general or nil
   if IsGlobalCooldownAnchorEnabled(general) then
     if IsCooldownViewerAnchorUsable("EssentialCooldownViewer") then return true end
@@ -1529,7 +1531,8 @@ local function FlushLateAnchorReanchor(_, _, forcePosition)
   else
     if Factory.Apply(nil) == false then success = false end
   end
-  if Dep("MSUF_ClassPower_Apply")({ anchor = true, cdm = true, syncNow = false }) == false then success = false end
+  if not MSUF.Lifecycle.SystemOff("unitframes")
+    and Dep("MSUF_ClassPower_Apply")({ anchor = true, cdm = true, syncNow = false }) == false then success = false end
   Dep("MSUF_EnsureCooldownWidthObservers")(true)
   Dep("MSUF_ScheduleCooldownWidthRefresh")(nil, false, false, true)
   local GF = MSUF.GF
@@ -1621,7 +1624,8 @@ ExportPublic("MSUF_ForceReanchorAllUnitFrames_Once", function()
 end)
 
 do
-  local lateAnchorEvents = MSUF.Lifecycle.OwnSystemFrame("unitframes", CreateFrame("Frame"))
+  -- Group anchors use the same late resolution and combat freeze.
+  local lateAnchorEvents = MSUF.Lifecycle.OwnSystemFrame("frames", CreateFrame("Frame"))
   lateAnchorEvents:RegisterEvent("PLAYER_LOGIN")
   lateAnchorEvents:RegisterEvent("PLAYER_ENTERING_WORLD")
   lateAnchorEvents:RegisterEvent("EDIT_MODE_LAYOUTS_UPDATED")
@@ -1654,7 +1658,7 @@ do
       ScheduleCooldownAnchorMask(cooldownAnchorConfigMask)
       ScheduleCooldownWidthRefresh()
     end
-    if event == "PLAYER_ENTERING_WORLD" then
+    if event == "PLAYER_ENTERING_WORLD" and not MSUF.Lifecycle.SystemOff("unitframes") then
       -- Blizzard finalizes UIParent and secure layout state on this event. Run
       -- one cold-path forced SetPoint on the next frame so stale geometry cannot
       -- survive an instance transition even when the saved anchor is GLOBAL.
@@ -1670,22 +1674,25 @@ do
 end
 
 do
-  local bossPixelEvents = MSUF.Lifecycle.OwnSystemFrame("unitframes", CreateFrame("Frame"))
-  bossPixelEvents:RegisterEvent("DISPLAY_SIZE_CHANGED")
-  bossPixelEvents:RegisterEvent("UI_SCALE_CHANGED")
-  bossPixelEvents:SetScript("OnEvent", function()
+  local pixelLayoutEvents = MSUF.Lifecycle.OwnSystemFrame("frames", CreateFrame("Frame"))
+  pixelLayoutEvents:RegisterEvent("DISPLAY_SIZE_CHANGED")
+  pixelLayoutEvents:RegisterEvent("UI_SCALE_CHANGED")
+  pixelLayoutEvents:SetScript("OnEvent", function()
+    local unitsOn = not MSUF.Lifecycle.SystemOff("unitframes")
     Dep("MSUF_UpdatePixelPerfect")()
     Factory.ForceReanchor()
     -- Layout resets pip backgrounds. Restore the active resource paint.
-    Dep("MSUF_ClassPower_RefreshLayout")(true)
+    if unitsOn then Dep("MSUF_ClassPower_RefreshLayout")(true) end
     if MSUF.GF then
       MSUF.GF.RefreshHeaderLayout()
     end
-    RefreshBossPhysicalGeometry()
-    UF.RefreshBorders("boss")
-    UF.RefreshBorders("arena")
-    Dep("MSUF_ApplyBossCastbarPositionSetting")(false)
-    Dep("MSUF_ApplyArenaCastbarPositionSetting")(false)
+    if unitsOn then
+      RefreshBossPhysicalGeometry()
+      UF.RefreshBorders("boss")
+      UF.RefreshBorders("arena")
+      Dep("MSUF_ApplyBossCastbarPositionSetting")(false)
+      Dep("MSUF_ApplyArenaCastbarPositionSetting")(false)
+    end
     local auras = MSUF.MSUF_Auras3
     if auras and auras.RefreshPixelLayout then auras.RefreshPixelLayout() end
   end)

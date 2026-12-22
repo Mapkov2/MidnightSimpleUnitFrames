@@ -14,6 +14,7 @@
 -- both are off). With both on, the unit frames and the party header still
 -- build as before. Every profile has the group extras on: pet frames and healer
 -- mana (the player is a healer), and the buff coverage icons on WoW Forever.
+-- Group Frames also share the anchor freeze, late anchors and pixel relayout.
 
 local root = assert(arg and arg[1], "repo root required"):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
@@ -36,6 +37,7 @@ local SHARED = {
     "^Libs/MSUFUnitFrames/", "^UnitFrames/", "^Auras3/", "^Game/Shared/UnitFrames/", "^Game/Forever/UnitFrames/",
     "^Runtime/MSUF_UnitTooltips%.lua$", "^Integrations/MSUF_Integration_ThirdPartyAnchors%.lua$",
 }
+local FACTORY = "UnitFrames/Engine/MSUF_UF_Factory.lua"
 
 local function Matches(path, list)
     for i = 1, #list do if path:find(list[i]) then return true end end
@@ -66,12 +68,13 @@ local function Caller()
 end
 
 -- Three pets in columns of two need both pet headers.
-local function Party()
-    return { enabled = true, showSolo = true, petsEnabled = true, petsColumns = 2, petsMaxCount = 3, healerManaEnabled = true,
+local function Party(partyAnchor)
+    return { enabled = true, anchorToFrame = partyAnchor, showSolo = true, petsEnabled = true, petsColumns = 2, petsMaxCount = 3, healerManaEnabled = true,
         buffCoverageEnabled = true, buffCoverageCombat = true }
 end
 
-local function Login(general)
+-- partyAnchor: the global name of a frame the party is attached to. TestProvider exists at login.
+local function Login(general, partyAnchor)
     local world = World.New(root, flavor)
     local env = world.env
     env.UnitGroupRolesAssigned = function() return "HEALER" end
@@ -100,6 +103,12 @@ local function Login(general)
     if methods.IsForbidden == nil then methods.IsForbidden = function() return false end end
     if methods.GetAllowRadialWheel == nil then methods.GetAllowRadialWheel = function() return false end end
     methods.GetEffectiveScale = function() return 1 end
+    if partyAnchor then
+        methods.GetCenter = function() return 400, 300 end
+        env.TestProvider, env.LateProvider = env.CreateFrame("Frame", "TestProvider", env.UIParent), false
+        env.TestProvider:SetSize(100, 20)
+        env.TestProvider:SetPoint("CENTER", env.UIParent, "CENTER", 0, 0)
+    end
 
     -- Who asked: [frame][event or "OnUpdate"] = "file:line".
     local owner = setmetatable({}, { __mode = "k" })
@@ -144,13 +153,13 @@ local function Login(general)
             profiles = { Switches = {
                 _msufProfileSchema = core.ProfilePolicy.CurrentSchema,
                 general = general,
-                gf_party = Party(),
+                gf_party = Party(partyAnchor),
             },
             -- Both switches on: a switch to it must not start an off system before the reload.
             Plain = {
                 _msufProfileSchema = core.ProfilePolicy.CurrentSchema,
                 general = {},
-                gf_party = Party(),
+                gf_party = Party(partyAnchor),
             },
             Off = {
                 _msufProfileSchema = core.ProfilePolicy.CurrentSchema,
@@ -191,15 +200,18 @@ local function Login(general)
     -- [system] = { "file:line event" }, as it is right now.
     local function Live()
         local live = { unitframes = {}, groupframes = {}, frames = {} }
-        local function Add(at, what)
-            local system = SystemOf((at:gsub(":%d+$", "")))
+        local function Add(at, what, shared)
+            local path = at:gsub(":%d+$", "")
+            local system = shared and path == FACTORY and "frames" or SystemOf(path)
             if system then live[system][#live[system] + 1] = at .. " " .. what end
         end
         local frames = world.widgets.frames
         for i = 1, #frames do
             local frame = frames[i]
             local asked = owner[frame] or {}
-            for event in pairs(rawget(frame, "events") or {}) do Add(asked[event] or "?", event) end
+            local events = rawget(frame, "events") or {}
+            local shared = events.PLAYER_REGEN_DISABLED or events.DISPLAY_SIZE_CHANGED
+            for event in pairs(events) do Add(asked[event] or "?", event, shared) end
             local scripts = rawget(frame, "scripts")
             if scripts and scripts.OnUpdate and frame:IsShown() then Add(asked.OnUpdate or "?", "OnUpdate") end
         end
@@ -393,8 +405,68 @@ do
     Check(env.MSUF_SwitchProfile("Switches") == true and #prompts == 2, "a profile switch that changed no switch prompted")
 end
 
-local cases = {
-    { name = "unit frames off", general = { unitFramesOff = true }, dead = { "unitframes" }, unit = false, group = true },
+-- Group Frames alone: an attached party is held in combat, finds a late anchor and follows a new pixel grid, without unit work.
+do
+    local world, core, _, Settle = Login({ unitFramesOff = true }, "TestProvider")
+    local GF, env, exports = core.GF, world.env, core.PublicGlobals
+    local function PartyOn(name)
+        local _, relative = GF.anchors.party:GetPoint(1)
+        return relative == env[name]
+    end
+    local unitCalls = {}
+    for _, name in ipairs({ "MSUF_ClassPower_Apply", "MSUF_ClassPower_RefreshLayout",
+        "MSUF_ApplyBossCastbarPositionSetting", "MSUF_ApplyArenaCastbarPositionSetting" }) do
+        local call = exports[name]
+        exports[name] = function(...) unitCalls[#unitCalls + 1] = name return call(...) end
+    end
+    Check(PartyOn("TestProvider"), "group frames alone: the party is not attached to its provider")
+    world:FireEvent("PLAYER_REGEN_DISABLED")
+    Check(PartyOn("UIParent"), "group frames alone: combat left the party attached to a provider that can move")
+    world:FireEvent("PLAYER_REGEN_ENABLED")
+    Settle()
+    Check(PartyOn("TestProvider"), "group frames alone: the party did not return to its provider after combat")
+    local layouts, layout = 0, GF.RefreshHeaderLayout
+    GF.RefreshHeaderLayout = function(...) layouts = layouts + 1 return layout(...) end
+    for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
+        layouts = 0
+        world:FireEvent(event)
+        Settle()
+        Check(layouts == 1, "group frames alone: " .. event .. " laid the groups out " .. layouts .. " times, not once")
+    end
+    -- A request in combat must not keep the combat end driver armed for unit frames that never come.
+    world:EnterCombat()
+    exports.MSUF_ScheduleLateAnchorReanchor(true)
+    world:LeaveCombat()
+    Settle()
+    local driver = core.UF.Factory.deferredDriver
+    Check(driver and not driver:IsEventRegistered("PLAYER_REGEN_ENABLED"), "group frames alone: the combat end driver stays armed")
+    -- The class power width would follow this viewer; nothing of the groups does.
+    local viewer = env.CreateFrame("Frame", "EssentialCooldownViewer", env.UIParent)
+    viewer:SetSize(200, 40)
+    env.EssentialCooldownViewer, env.MSUF_DB.bars.classPowerWidthMode = viewer, "cooldown"
+    world:FireEvent("PLAYER_ENTERING_WORLD", false, false)
+    Settle()
+    Check(viewer:GetScript("OnSizeChanged") == nil, "group frames alone: the class power width watches a cooldown viewer")
+    Check(#unitCalls == 0, "group frames alone: unit frame work ran: " .. table.concat(unitCalls, ", "))
+    Check(CountFrames(core.UF.frames) == 0 and env.MSUF_PlayerCastBar == nil, "group frames alone: a unit frame or castbar was built")
+end
+do
+    local world, core, _, Settle = Login({ unitFramesOff = true }, "LateProvider")
+    local env = world.env
+    local anchor = core.GF.anchors.party
+    local _, relative = anchor:GetPoint(1)
+    Check(relative == env.UIParent and anchor._msufMissingAnchorName == "LateProvider" and #world.widgets.timers == 0,
+        "group frames alone: a missing anchor did not end on the screen with its retries done")
+    env.LateProvider = env.CreateFrame("Frame", "LateProvider", env.UIParent)
+    env.LateProvider:SetSize(100, 20)
+    env.LateProvider:SetPoint("CENTER", env.UIParent, "CENTER", 0, 0)
+    world:FireEvent("ADDON_LOADED", "SomeLateAddon")
+    Settle()
+    _, relative = anchor:GetPoint(1)
+    Check(relative == env.LateProvider, "group frames alone: the party did not attach once the addon of its anchor loaded")
+end
+
+local cases = {    { name = "unit frames off", general = { unitFramesOff = true }, dead = { "unitframes" }, unit = false, group = true },
     { name = "group frames off", general = { groupFramesOff = true }, dead = { "groupframes" }, unit = true, group = false },
     { name = "both off", general = { unitFramesOff = true, groupFramesOff = true },
         dead = { "unitframes", "groupframes", "frames" }, unit = false, group = false },
