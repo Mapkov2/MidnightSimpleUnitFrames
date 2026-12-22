@@ -328,6 +328,7 @@ function Runtime.ApplyForeverLevelBadge(frame, spec, cfg)
   if useNativeAtlas then
     SetShown(ring, false)
   else
+    AdoptRegion(frame, ring, cfg.layer)
     if not ring then
       ring = PixelLayoutRegion((holder or frame):CreateTexture(nil, "OVERLAY", nil, 0))
       ring:Hide()
