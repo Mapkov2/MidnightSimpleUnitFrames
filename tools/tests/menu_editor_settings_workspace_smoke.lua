@@ -501,6 +501,27 @@ do
     end
     Model.RemoveCustomContainerSpell("player", 4, other)
 end
+do
+    -- A spell ID typed beside an item link binds that item to that aura, however the client colors its links.
+    local api, use = mw.env.C_Item, nil
+    mw.env.C_Item = setmetatable({ GetItemSpell = function() if use then return "Use", use end end }, { __index = api })
+    for _, spell in ipairs({ false, 999001 }) do
+        use = spell
+        for _, link in ipairs({ "item:222750", "|cffa335ee|Hitem:222750::::|h[Feast]|h|r", "|cnIQ4:|Hitem:222750::::|h[Feast]|h|r" }) do
+            for typed, id in pairs({ ["461257 " .. link] = 461257, [link] = spell or nil }) do
+                Model.ClearCustomContainerSpells("player", 2)
+                local _, buffs = card("player", "Custom container 2")
+                buffs.input:SetText(typed)
+                buffs.add:Click("LeftButton")
+                mw:RunTimers()
+                local list = Model.CustomContainer("player", 2, true)
+                assert(list.spellIDs == tostring(id) and list.reminderItems[id] == 222750, "the item was bound to " .. tostring(list.spellIDs) .. ": " .. typed)
+            end
+        end
+    end
+    Model.ClearCustomContainerSpells("player", 2)
+    mw.env.C_Item = api
+end
 -- The group's Auras part lists both blacklists inline, a card each, stacked: the cards of the two lanes' own parts. An entry added
 -- on one shows on the other, and a card's button opens the full editor at its list (its first card names it), from Auras and
 -- back to it.
