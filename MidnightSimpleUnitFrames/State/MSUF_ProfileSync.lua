@@ -315,8 +315,9 @@ function Sync.RegisterModule(id,label)
     Sync.Labels=Sync.Labels or {}
     Sync.Labels[id]=label
 end
-function Sync.RebaseExternal(root)
-    if baseline and baseline[root]==nil and activeName==MSUF_ActiveProfile then
+-- settled: the add-on finished a profile that came in after the baseline was taken; its default fills are no edits.
+function Sync.RebaseExternal(root,settled)
+    if baseline and (settled or baseline[root]==nil) and activeName==MSUF_ActiveProfile then
         local snapshot=Variants.BaseSnapshot(MSUF_DB,true)
         if snapshot then baseline[root]=snapshot[root] end
     end

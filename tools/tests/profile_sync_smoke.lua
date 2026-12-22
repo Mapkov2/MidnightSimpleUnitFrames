@@ -235,6 +235,24 @@ for _,size in ipairs({8192,8193,24000}) do
     end
 end
 
+-- An add-on finishes a profile after the core took its baseline: the defaults it fills then are no edits, a change of
+-- the core settings in between is one.
+do
+    local first,second={player={width=10}},{player={width=20}}
+    suite.First,suite.Second={mail={}},{mail={templates="own"}}
+    MSUF_GlobalDB={profiles={First=first,Second=second},global={}}
+    MSUF_ActiveProfile,MSUF_DB="First",first
+    assert(S.Replace({{name="Fill",members={First=true,Second=true},modules={unitframes=true,["suite:mail"]=true}}}))
+    first.player.width=55
+    suite.First.mail.templates="default"
+    S.RebaseExternal("suiteModules",true)
+    assert(S.Flush() and suite.Second.mail.templates=="own" and second.player.width==55,
+        "defaults of an add-on profile reached the linked profile")
+    suite.First.mail.templates="edit"
+    S.RebaseExternal("suiteModules")
+    assert(S.Flush() and suite.Second.mail.templates=="edit","an edit of an add-on setting did not sync")
+end
+
 -- Owners: every page key syncs with Class Resources, an overlap with Unit Frames.
 for _,key in ipairs(derived) do
     assert(S.Owner({"bars",key})=="resources","bars."..key.." ("..origin[key]..") does not sync with Class Resources")
