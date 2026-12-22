@@ -385,7 +385,9 @@ Flag("tooltip", "Tooltip", "showTooltip", true, "AURAS3_CUSTOM_TOOLTIP", nil, Au
 Custom("style", "appearance.opacity", ALL, function(ctx, _, item, C, Apply)
     local write = { convert = function(value) return (tonumber(value) or 100) / 100 end, after = function() Apply("AURAS3_CUSTOM_ALPHA") end }
     --[[schema setter: J5.CustomStyle.14]]
+    -- A fixed AuraSlot must completely cover its persistent missing-aura icon.
     return { kind = "slider", label = "Opacity", min = 10, max = 100, step = 5,
+        enabled = function() return C.index == 4 or not Reminding(item) end, disabledReason = NeedActive(item),
         get = function() return math.floor(((tonumber(item.placed.alpha) or 1) * 100) + 0.5) end,
         set = Contract(C, item, write),
         meta = CMeta(ctx, "appearance.opacity") }

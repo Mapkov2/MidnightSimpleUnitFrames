@@ -233,4 +233,29 @@ assert(off._msufA3StructuralSignature ~= border._msufA3StructuralSignature
     and border._msufA3StructuralSignature ~= symbol._msufA3StructuralSignature, "a dispel toggle reused stale bindings")
 Equal(Dispel("OFF")._msufA3StructuralSignature, off._msufA3StructuralSignature, "dispel border reset")
 
+-- A running reminder fully covers its missing icon. The flowing lane's stored opacity resumes in active mode.
+item = Reminder(1, false)
+item.placed.alpha, item.placed.reminderAlpha = 0.6, 0.3
+local frame = w.env.CreateFrame("Frame", nil, w.env.UIParent)
+frame:SetSize(150, 30)
+frame:SetPoint("CENTER")
+frame:Show()
+A3._runtimeFrames = A3._runtimeFrames or {}
+A3._runtimeFrames.player = frame
+w.core.PublicGlobals.MSUF_EditState.active = true
+w.core.ExportPublic("MSUF_UnitPreviewActive", true)
+Model.EnsureDB().showPlayer = true
+local function PreviewAlpha()
+    A3.InvalidateUnitRuntimeConfig("player")
+    A3.RefreshEditPreview("player")
+    return A3.EditMode.groups.player.custom1.Body:GetAlpha()
+end
+slot = Slots().reminder_1_1459
+Equal(slot.reminderAlpha, 0.3, "missing aura opacity")
+Equal(slot.alpha, 1, "active reminder must occlude the missing icon")
+Equal(PreviewAlpha(), slot.alpha, "fixed reminder preview opacity")
+item.placed.reminderEnabled = false
+Equal(PreviewAlpha(), 0.6, "restored active lane preview opacity")
+Equal(Compile().custom1.alpha, 0.6, "restored active lane opacity")
+
 print("aura_custom_container_rules_smoke " .. flavor .. ": passed")

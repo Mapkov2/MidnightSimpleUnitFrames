@@ -216,6 +216,19 @@ print(("PASS %s: aura spec rows, buff, debuff, shared appearance and Custom 1/2 
 
 ui:SetScope("target")
 local items = db.auras3.customContainers.perUnit.target.items
+if canEditReminder then
+    local mode = Specs.RowAccess(Find("custom-container.reminder.enabled", "custom1_setup"), "target")
+    local opacity = Specs.RowAccess(Find("custom-container.appearance.opacity", "custom1_style"), "target")
+    local missing = Specs.RowAccess(Find("custom-container.reminder.opacity", "custom1_setup"), "target")
+    assert(opacity.enabled() and not missing.enabled(), "active mode opacity controls")
+    opacity.set(60)
+    mode.set("reminder")
+    assert(not opacity.enabled() and missing.enabled(), "fixed slots still offer the flowing lane opacity")
+    missing.set(30)
+    assert(opacity.get() == 60 and missing.get() == 30, "reminder overwrote active opacity")
+    mode.set("active")
+    assert(opacity.enabled() and not missing.enabled() and opacity.get() == 60, "returning to active lost saved opacity")
+end
 for slot = 1, 4 do
     local tab = "custom" .. slot
     local border, part = Find("appearance.dispel-type-border", tab .. "_style")
