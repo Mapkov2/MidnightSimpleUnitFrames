@@ -305,6 +305,45 @@ do
     conf.healthTenths = nil
     Profile("SQUARE")
     assert(not surface.IsDecoratorActive("RoundedFrames"), "a square profile kept the shapes of a split track")
+
+    -- A layer painted on square frames asks for the shape a later profile brings.
+    local raidConf = w.GF.GetConf("raid")
+    local function Layers(clipped)
+        conf.texLayerEnabled, conf.texLayerMotion = true, clipped and "SWEEP" or "NONE"
+        conf.texLayer2Enabled, conf.texLayer2Motion = true, "NONE"
+        conf.texLayer2RoundedClip, conf.texLayer2GradientEnabled = clipped, true
+        conf.texLayer3Enabled, conf.texLayer3Motion = true, "NONE"
+        layers.Refresh("target")
+    end
+    local function Clipped()
+        local masks, slots = frame._msufRUF_MaskedTextures or {}, frame._msufTexLayers
+        return masks[slots[1].tex] ~= nil, masks[slots[2].tex] ~= nil, masks[slots[2].grads.right] ~= nil,
+            masks[slots[3].tex] ~= nil
+    end
+    for _, route in ipairs({ "ROUNDED", "SLANTED", "split raid first" }) do
+        Profile("SQUARE")
+        locked = true
+        Layers(true)
+        locked = false
+        assert(not w.core.__msufRoundedPending, "a layer without a shape queued work for after combat")
+        local moving, static, gradient, plain = Clipped()
+        assert(not moving and not static and not gradient and not plain)
+        if route == "split raid first" then
+            raidConf.healthTenths = "split"
+            kit.RefreshHealthDivisions("gf_raid")
+        end
+        Profile(route == "SLANTED" and route or "ROUNDED")
+        moving, static, gradient, plain = Clipped()
+        assert(moving and static and gradient, "square texture layer on a shaped bar: " .. route)
+        assert(not plain, "clipped a layer that did not ask for it")
+        raidConf.healthTenths = nil
+    end
+    Profile("SQUARE")
+    Layers(true)
+    Layers(false)
+    Profile("ROUNDED")
+    local moving, static, gradient = Clipped()
+    assert(not moving and not static and not gradient, "a withdrawn wish clipped a layer")
     table.remove(w.UF.frameList)
     db.bars, w.core.MSUF_Modules = savedBars, savedModules
     for config, shape in pairs(saved) do config.frameBarShape = shape or nil end

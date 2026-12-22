@@ -1214,13 +1214,20 @@ local function UnitClipRequestAnchor(f)
   return shared or f.hpBar or f.bg or f
 end
 
-function Kit.ApplyHealthClip(f, region, enabled)
-  if not (f and region) then return false end
+-- The regions of a frame that ask for its shape. One that asks while no shape
+-- is active gets its mask from the pass that switches a shape on.
+function Kit.ClipRequests(f)
   local requests = f._msufRUF_ClipRequests
   if not requests then
     requests = setmetatable({}, { __mode = "k" })
     f._msufRUF_ClipRequests = requests
   end
+  return requests
+end
+
+function Kit.ApplyHealthClip(f, region, enabled)
+  if not (f and region) then return false end
+  local requests = Kit.ClipRequests(f)
   requests[region] = enabled ~= false
   if IsCombatLocked() then
     DeferApply()

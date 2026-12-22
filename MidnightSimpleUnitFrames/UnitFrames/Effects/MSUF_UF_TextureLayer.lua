@@ -549,15 +549,6 @@ local function CompileDynamicMasks(frame, unitKey, conf)
   end
 end
 
---- Rounded clipping borrows the dispel-overlay mask hook from RoundedFrames.
---- Masks cannot be detached through that hook, so un-clipping swaps in a fresh
---- texture object (cold path, toggles are rare).
---- RoundedFrames exports the hook only while its module is active.
-local function WantsRoundedClip(conf, prefix, keys)
-  return conf[keys and keys.RoundedClip or (prefix .. "RoundedClip")] == true
-    and Surface.IsDecoratorActive("RoundedFrames")
-end
-
 local function NewLayerTexture(holder, sublevel)
   local tex = PixelLayoutRegion(holder:CreateTexture(nil, "ARTWORK", nil, sublevel or 0))
   tex:SetAllPoints(holder)
@@ -681,8 +672,13 @@ local function EnsureOverlayTexture(holder, direction, clipWanted)
   return tex
 end
 
-local function ApplyClip(frame, holder, tex, clipWanted)
-  if clipWanted or tex._msufTextureLayerRoundedClip then
+-- Clipping borrows the dispel-overlay hook, which RoundedFrames answers only
+-- while a shape is active. Until then the wish waits for the pass that activates one.
+local function ApplyClip(frame, tex, clipWanted, dormant)
+  if dormant then
+    MSUF.RoundedSurfaceKit.ClipRequests(frame)[tex] = true
+    tex._msufTextureLayerRoundedClip = true
+  elseif clipWanted or tex._msufTextureLayerRoundedClip then
     -- Retiring the last shape also retires its callback. Drop the
     -- request here so a later shape cannot adopt an unclipped layer.
     if not clipWanted and frame._msufRUF_ClipRequests then frame._msufRUF_ClipRequests[tex] = nil end
@@ -973,7 +969,7 @@ end
 -- One active gradient edge of a layer: a WHITE8 overlay fading from transparent
 -- to the gradient end color toward that edge. Entered only while the layer's
 -- gradient is enabled, so layers without one pay no extra call.
-local function ApplyGradientOverlay(frame, holder, direction, clipWanted, r2, g2, b2)
+local function ApplyGradientOverlay(frame, holder, direction, clipWanted, dormant, r2, g2, b2)
   local overlay = EnsureOverlayTexture(holder, direction, clipWanted)
   local orientation = (direction == "up" or direction == "down") and "VERTICAL" or "HORIZONTAL"
   local minA, maxA = 0, 1
@@ -1002,7 +998,7 @@ local function ApplyGradientOverlay(frame, holder, direction, clipWanted, r2, g2
     overlay:SetVertexColor(r2, g2, b2, 0.5)
   end
   overlay._msufStaticDecoration = true
-  ApplyClip(frame, holder, overlay, clipWanted)
+  ApplyClip(frame, overlay, clipWanted, dormant)
   overlay:Show()
   return overlay
 end
@@ -1159,7 +1155,8 @@ local function ApplySlot(frame, conf, unitKey, slot, event)
   local style = conf[keys.Motion]
   local bar = frame.hpBar or frame.Health
   local def = bar and bar.GetStatusBarTexture and MOTION[style]
-  local clipWanted = (def and Surface.IsDecoratorActive("RoundedFrames")) or WantsRoundedClip(conf, prefix, keys)
+  local clipWanted = (def and true) or conf[keys.RoundedClip] == true
+  local dormant = clipWanted and not Surface.IsDecoratorActive("RoundedFrames")
   local tex = EnsureBaseTexture(holder, clipWanted)
   if def then
     holder:ClearAllPoints()
@@ -1220,7 +1217,7 @@ local function ApplySlot(frame, conf, unitKey, slot, event)
     ApplyBaseColor(holder, tex, r, g, b)
   end
   tex._msufStaticDecoration = not def or nil
-  ApplyClip(frame, holder, tex, clipWanted)
+  ApplyClip(frame, tex, clipWanted, dormant)
   local featherTextures = holder._msufTexLayerFeatherTextures
   if not featherTextures then
     featherTextures = {}
@@ -1240,7 +1237,7 @@ local function ApplySlot(frame, conf, unitKey, slot, event)
     local active = gradientOn and (direction == "right" and value ~= false or value == true)
     if active then
       featherCount = featherCount + 1
-      featherTextures[featherCount] = ApplyGradientOverlay(frame, holder, direction, clipWanted, r2, g2, b2)
+      featherTextures[featherCount] = ApplyGradientOverlay(frame, holder, direction, clipWanted, dormant, r2, g2, b2)
     else
       local overlay = holder.grads and holder.grads[direction]
       if overlay then overlay:Hide() end
