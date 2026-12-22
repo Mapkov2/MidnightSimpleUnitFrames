@@ -13,7 +13,11 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
     end
     h.env.C_AddOns.IsAddOnLoaded = function() return true end
     h.env.INVSLOT_MAINHAND, h.env.INVSLOT_OFFHAND = 16, 17
-    h.env.UnitCanAssist = function(_, unit) return unit ~= "target" end
+    h.env.UnitCanAssist = function(_, unit) return unit ~= "target" and unit ~= "focus" end
+    local exists = h.env.UnitExists
+    h.env.UnitExists = function(unit) return unit == "target" or unit == "focus" or exists(unit) end
+    h.env.UnitIsVisible = h.env.UnitExists
+    h.env.UnitPhaseReason = function() return nil end
     local M = h.widgets.Methods
     local function Noop() end
     for _, name in ipairs({ "SetAuraGroupFilterString", "SetAuraGroupLayout", "SetAuraGroupMaxFrameCount",
@@ -219,5 +223,42 @@ for _, order in ipairs({ { "BUFF", 1459, "DEBUFF", 589 }, { "DEBUFF", 589, "BUFF
     Apply()
     assert(Listed().namecolor == before.namecolor, "the container turned on again was built anew")
     assert(overlay:GetText() == "Erin", "the overlay turned on again shows " .. overlay:GetText())
+end
+-- A blacklist excludes individual auras. It must not hide an ordinary lane's entire effect on the opposite reaction.
+do
+    local function Check(unit, kind)
+        local cfg, frame = db.perUnit[unit], Frame(unit)
+        local helpful = kind == "buff"
+        local excluded = helpful and 1459 or 589
+        cfg.layoutShared = { showBuffs = helpful, showDebuffs = not helpful, [kind .. "FrameEffectType"] = "border" }
+        cfg.filters = { buffs = { enabled = true }, debuffs = { enabled = true } }
+        cfg.blacklist = { [kind .. "s"] = { spells = { [excluded] = true } } }
+        Enable(frame)
+        local function CheckEffect()
+            local lane = frame.Auras[helpful and "Buffs" or "Debuffs"]
+            local effect = frame.Auras.LaneEffects
+            assert(lane:IsEnabled() and lane:GetAlpha() > 0, "the fixture needs a visible icon lane")
+            assert(effect:IsEnabled() and effect:GetAlpha() > 0, unit .. " " .. kind .. " blacklist hid the entire lane effect")
+            local slot = effect._msufA3NativeLaneConfig.slots[1]
+            assert(slot.candidateFilters.excludeSpellIDs[excluded] and not slot.candidateFilters.includeSpellIDs, "the native exclusion was lost")
+        end
+        CheckEffect()
+        if helpful then
+            -- A true inclusion list still requires an assistable unit, even with the same exclusion.
+            cfg.filters.buffs.highlights = true
+            Model.Apply(unit, "TEST")
+            Drain()
+            local effect = frame.Auras.LaneEffects
+            assert(effect._msufA3NativeLaneConfig.slots[1].candidateFilters.includeSpellIDs, "expected exact-ID highlights")
+            assert(not effect:IsEnabled() and effect:GetAlpha() == 0, "exact buff effect escaped its identity gate")
+            cfg.filters.buffs.highlights = false
+            Model.Apply(unit, "TEST")
+            Drain()
+            CheckEffect()
+        end
+    end
+    Check("target", "buff")
+    Check("focus", "buff")
+    Check("player", "debuff")
 end
 print("auras3_unit_container_lifecycle_smoke " .. flavor .. ": OK")

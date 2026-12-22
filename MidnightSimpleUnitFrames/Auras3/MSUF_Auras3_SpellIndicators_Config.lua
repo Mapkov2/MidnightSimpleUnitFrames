@@ -191,10 +191,12 @@ local function AddMaxDurationCandidateFilter(candidateFilters, candidateFilterSi
     return candidateFilters, candidateFilterSignature
 end
 
-local function IdentityCandidateMode(nativeFilter, candidateFilters, groupHelpfulExempt)
-    if type(candidateFilters) ~= "table"
-        or (candidateFilters.includeSpellIDs == nil and candidateFilters.excludeSpellIDs == nil) then
-        return nil
+local function IdentityCandidateMode(nativeFilter, candidateFilters, groupHelpfulExempt, allowAnyAura)
+    if type(candidateFilters) ~= "table" then return nil end
+    if candidateFilters.includeSpellIDs == nil then
+        if candidateFilters.excludeSpellIDs == nil then return nil end
+        -- A lane keeps its effect on either reaction. Blizzard applies exclusions to individual auras when permitted.
+        if allowAnyAura == true then return "neutral" end
     end
     nativeFilter = tostring(nativeFilter or ""):upper()
     if nativeFilter:find("HARMFUL", 1, true) ~= nil then return "hostile" end
@@ -432,7 +434,7 @@ local function CompileSlot(unit, item, index, fallbackLayer, fallbackStrata, fal
         candidateFilters = candidateFilters,
         candidateFilterSignature = candidateFilterSignature,
         groupHelpfulExempt = groupHelpfulExempt == true or nil,
-        identityCandidateMode = IdentityCandidateMode(nativeFilter, candidateFilters, groupHelpfulExempt),
+        identityCandidateMode = IdentityCandidateMode(nativeFilter, candidateFilters, groupHelpfulExempt, item.allowAnyAura),
         visual = visual,
         hiddenVisual = hiddenVisual == true,
         -- Buff Reminder. The placeholder is an MSUF-owned frame one level
