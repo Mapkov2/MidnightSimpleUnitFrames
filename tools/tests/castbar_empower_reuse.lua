@@ -107,3 +107,48 @@ for _, secret in ipairs({ false, true }) do
     assert(#world.errors == 0, table.concat(world.errors, " | "))
 end
 print("castbar_empower_reuse: real cast/channel/empower routes PASS")
+
+-- An Empower that clips a channel within one frame takes the bar over: the channel's deferred stop never runs, and the
+-- GCD bar of a later instant needs a bar without an owner.
+local INSTANT = 362969
+for index, takeover in ipairs({ "EMPOWER_START", "EMPOWER_UPDATE", "EMPOWER_START" }) do
+    local fade = index == 3
+    local case = takeover .. (fade and " with fade" or "")
+    local world = World.New(root, { playerClass = "EVOKER", setup = function(g)
+        g.GetBuildInfo = function() return "12.1.7", "71586", "", 120107 end
+        g.GetSpellBaseCooldown = function(id) return 0, id == INSTANT and 1500 or 0 end
+    end })
+    world.core.Require("MSUF_EnsureDB", "empower reuse test")(true)
+    world.env.MSUF_DB.gameplay.enablePlayerTotems = false
+    local general = world.env.MSUF_DB.general
+    general.showGCDBar, general.gcdBarDetached, general.castbarFadeEnabled = true, false, fade
+    general.castbarPlayerShowTargetName = true
+    world.core.Require("MSUF_Castbars_OnSettingsChanged", "empower reuse test")()
+    world:Advance(0.5)
+    local player, driver = world.core.Castbars.Frames.Get("player"), assert(world:Named("MSUF_GCDBarDriver"))
+    local function Fire(kind, ...) world:Fire(player, "UNIT_SPELLCAST_" .. kind, "player", ...) end
+    world:StartChannel("player", "Channel", 3, 601, { spellID = 356995 })
+    Fire("CHANNEL_START", "C", 356995, 601)
+    world:Advance(0.5)
+    world.channeling.player = nil
+    Fire("SENT", "Empower target", "E", 357208)
+    Fire("CHANNEL_STOP", "C", 356995, nil, 601)
+    world:StartChannel("player", "Empower", 2, 602, { empowered = true, spellID = 357208, castID = "E" })
+    Fire(takeover, "E", 357208, 602)
+    world:Advance(0.5)
+    assert(player.isEmpower and player:IsShown(), case .. ": the Empower lost its bar")
+    if takeover == "EMPOWER_START" then
+        assert(player._msufPlayerTargetCaptured and player._msufPlayerCastTarget == "Empower target", case .. ": lost the Empower's target")
+    end
+    world.channeling.player = nil
+    Fire("EMPOWER_STOP", "E", 357208, true, nil, 602)
+    world:Advance(1)
+    assert(player.MSUF_castActive ~= true and not player.MSUF_isChanneled and player._msufActiveCastUnit == nil
+        and player._msufPlayerState.active ~= true, case .. ": the clipped channel still owns the bar")
+    world.cooldowns[61304] = { startTime = world.clock, total = 1.5 }
+    world:Fire(driver, "UNIT_SPELLCAST_SUCCEEDED", "player", "I", INSTANT, 603)
+    world:Advance(0.5)
+    assert(player._msufGCDActive and player:IsShown(), case .. ": no GCD bar after the Empower")
+    assert(#world.errors == 0, table.concat(world.errors, " | "))
+end
+print("castbar_empower_reuse: Empower takeover of a channel PASS")

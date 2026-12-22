@@ -1372,12 +1372,17 @@ local function HandleEmpowerEvent(frame, event, ...)
         if frame._msufPlayerChannelTickRuntimeActive == true then
             HideChannelHasteMarkers(frame)
         end
-        if event == "UNIT_SPELLCAST_EMPOWER_START" then
-            ClearPendingPlayerInterrupt(frame)
-            frame._msufActiveCastBarID = select(4, ...)
-        elseif frame.isEmpower ~= true then
-            -- Recovery through an update starts the Empower, so it takes the
-            -- identity START would have: its STOP must not match a stale one.
+        local starts = event == "UNIT_SPELLCAST_EMPOWER_START"
+        if starts then ClearPendingPlayerInterrupt(frame) end
+        -- Recovery through an update starts the Empower too: it takes the
+        -- identity START would have, its STOP must not match a stale one.
+        if starts or frame.isEmpower ~= true then
+            -- That deferred stop never runs, so the clipped cast gives up the bar here.
+            -- The target stays: it already belongs to the Empower.
+            ClearActiveCastIdentity(frame)
+            frame.MSUF_castActive, frame.MSUF_isChanneled, frame._msufActiveCastUnit = false, nil, nil
+            local state = frame._msufPlayerState
+            if state then state.active = false end
             frame._msufActiveCastBarID = select(4, ...)
         end
         CallEmpowerStart(frame, select(3, ...))
