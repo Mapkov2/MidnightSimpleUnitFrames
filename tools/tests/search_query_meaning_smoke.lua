@@ -402,6 +402,15 @@ local _, _, bogus = searchText.ScopedQuery("Grow", "player")
 Check(bogus == nil, "group growth leaked into the player editor")
 local grow, _, forced = searchText.ScopedQuery("Grow", "party")
 Check(grow == "grow" and forced == nil, "dispel symbol caption redirected to group layout")
+-- "ping" must stay literal for scoped filters (e.g., Suite Minimap latency), while chime/sfx still map to sound.
+Check(searchText.ScopedQuery("ping") == "ping" and searchText.ScopedQuery("ping ms") == "ping ms",
+    "scoped query turned ping into " .. tostring(searchText.ScopedQuery("ping")))
+Check(searchText.ScopedQuery("chime") == "sound" and searchText.ScopedQuery("sfx") == "sound",
+    "chime/sfx lost their sound alias")
+if locale == "enUS" then
+    local pingHit = api.SearchPages("ping")[1]
+    Check(pingHit ~= nil, "global ping query returned no result")
+end
 local below = api.SearchPages("Can I put the power bar below my health?")[1]
 Check(below and M.Search.StaticIndex.TargetField(below, "settingKey") == "player.embedPowerBarIntoHealth"
     and below.answer == below.label .. "  >  " .. M.Tr("Off"), "missing placement instruction")
