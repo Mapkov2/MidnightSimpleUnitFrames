@@ -42,6 +42,7 @@ end
 -- other accessor on each candidate.
 local scriptRegion = UIParent or WorldFrame
 local FrameIsForbidden = scriptRegion and scriptRegion.IsForbidden
+local FrameCanBeAccessed = scriptRegion and scriptRegion.CanBeAccessedInContext
 local FrameGetName = scriptRegion and scriptRegion.GetName
 local FrameGetParent = scriptRegion and scriptRegion.GetParent
 local FrameGetRect = scriptRegion and scriptRegion.GetRect
@@ -56,7 +57,10 @@ local function IsForbiddenFrame(frame)
     if not frame then return true end
     if type(FrameIsForbidden) ~= "function" then return false end
     local forbidden = FrameIsForbidden(frame)
-    return PlainBool(forbidden) ~= false
+    if PlainBool(forbidden) ~= false then return true end
+    -- Aura and Cooldown Manager icons refuse every other accessor while auras or
+    -- cooldowns are secret, without reporting as forbidden. Classic has no query.
+    return FrameCanBeAccessed ~= nil and PlainBool(FrameCanBeAccessed(frame)) ~= true
 end
 
 local function IsBlocked(frame)

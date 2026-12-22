@@ -143,8 +143,7 @@ local function DumpDrivers()
   while f do
     -- EnumerateFrames crosses every addon's objects. Treat each accessor as a
     -- foreign boundary so one forbidden/broken frame cannot abort diagnostics.
-    local forbiddenOK, forbidden = CallFrameMethod(f, "IsForbidden")
-    if forbiddenOK and forbidden ~= true then
+    if MSUF.Secrets.CanAccessFrame(f) then
       local scriptOK, script = CallFrameMethod(f, "GetScript", "OnUpdate")
       if scriptOK and type(script) == "function" then
         armed = armed + 1

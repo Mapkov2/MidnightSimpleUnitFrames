@@ -107,3 +107,9 @@ function Secrets.CanAccessOptionalTable(value)
     if issecretvalue(value) then return false end
     return value == nil or Secrets.CanAccessTable(value)
 end
+--- Ask before calling methods of a frame MSUF does not own. Aura and Cooldown Manager icons refuse every
+--- other method while auras or cooldowns are secret; IsForbidden does not report it. Classic has no query.
+function Secrets.CanAccessFrame(frame)
+    if frame.IsForbidden and PlainTrue(frame:IsForbidden()) then return false end
+    return not frame.CanBeAccessedInContext or PlainTrue(frame:CanBeAccessedInContext())
+end

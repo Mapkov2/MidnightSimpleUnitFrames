@@ -553,6 +553,15 @@
       ]
     },
     {
+      "test": "tools/tests/restricted_mouse_focus_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla"
+      ]
+    },
+    {
       "test": "tools/tests/menu_group_color_independence_smoke.lua",
       "phase": "menu",
       "clients": [

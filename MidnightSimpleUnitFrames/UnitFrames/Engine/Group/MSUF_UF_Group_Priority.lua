@@ -546,7 +546,7 @@ local function FindHoveredFrame(frame, unit, kind)
   if hoveredUnit or (kind ~= "party" and kind ~= "raid" and kind ~= "mythicraid") or not frame then return end
   if frame._msufGFIsPreviewFrame == true then return end
   if frame.IsShown and not frame:IsShown() then return end
-  if frame.IsMouseOver and frame:IsMouseOver() then
+  if frame.IsMouseOver and MSUF.Secrets.PlainTrue(frame:IsMouseOver()) then
     hoveredUnit = RosterUnit(unit or frame.MSUFUnitKey)
     if hoveredUnit then return true end
   end
@@ -561,7 +561,7 @@ function GF.GetHoveredPriorityUnit()
       for i = 1, #foci do
         local frame = foci[i]
         for _ = 1, 5 do
-          if not frame then break end
+          if not frame or not MSUF.Secrets.CanAccessFrame(frame) then break end
           local shell = frame._msufSecureShell or frame
           local visual = shell._msufVisualFrame or shell
           local kind = visual and visual._msufGFKind
