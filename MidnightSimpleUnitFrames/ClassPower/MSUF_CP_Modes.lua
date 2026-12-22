@@ -864,6 +864,9 @@ modeBuilders.STAGGER = function(E)
                 local r, g, b = ResolveStaggerColor(tier)
                 CP_StampStatusBarColor(bar, r, g, b, 1)
             end
+            --- Set only while a resource mark has a threshold colour.
+            local paintMarks = CP.PaintStaggerMarks
+            if paintMarks then paintMarks(perc) end
         end
 
         if CP._singleVisualVersion ~= visualVersion or CP._singleVisualMode ~= CP.renderMode then

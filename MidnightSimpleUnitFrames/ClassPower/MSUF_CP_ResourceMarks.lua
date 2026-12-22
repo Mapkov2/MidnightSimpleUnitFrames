@@ -87,7 +87,7 @@ local Visibility
 if not boundE.sample then Visibility = MSUF.ResourceVisibility end
 local views, active, overlays
 local events
-local SIGNED
+local SIGNED, STAGGER
 local pending
 local function Number(v) return E.NotSecret(v) and type(v) == "number" and v == v end
 
@@ -116,10 +116,16 @@ end
 -- restricts it (then only its native curve evaluation may see the value).
 local function NativeRead(view)
     local unit, power = view.unit, view.power
-    if view.classResource and E.ClassPowerReader then
-        -- Client-owned resources (combo points on the target, vehicles)
-        -- are never restricted where a provider exists; skip otherwise.
-        local value, maximum = E.ClassPowerReader(unit, power), UnitPowerMax(unit, power)
+    if view.classResource and (power == STAGGER or E.ClassPowerReader) then
+        local value, maximum
+        if power == STAGGER then
+            -- Stagger is no power: its bar runs from 0 to the maximum health.
+            value, maximum = UnitStagger("player"), UnitHealthMax("player")
+        else
+            -- Client-owned resources (combo points on the target, vehicles)
+            -- are never restricted where a provider exists; skip otherwise.
+            value, maximum = E.ClassPowerReader(unit, power), UnitPowerMax(unit, power)
+        end
         if Number(value) and Number(maximum) and maximum > 0 then return value / maximum end
         return nil, false
     end
@@ -189,6 +195,11 @@ local function PaintBatched(view)
     elseif batchRestricted then
         PaintNative(view)
     end
+end
+-- The Stagger bar hands over the fraction it just drew: no power event follows it.
+local function PaintStagger(fraction)
+    local view = views[E.CP.bars[1]]
+    PaintPip(view, RuleColor(view, fraction))
 end
 local function UpdateCurve(view)
     if not view.curve then return end
@@ -270,6 +281,7 @@ end
 local function Disable()
     events:UnregisterAllEvents()
     pending = false
+    E.CP.PaintStaggerMarks = nil
     for _, view in pairs(views) do
         local wasEnabled = view.enabled
         view.enabled, view.hasThreshold, view.suspended = false, false, nil
@@ -377,10 +389,16 @@ local function Refresh()
         if host and rule.enabled ~= false and (not rule.resource or rule.resource == "ALL" or rule.resource == token) then
             local unit = rule.target == "CLASS" and E.ClassPowerUnit and E.ClassPowerUnit() or "player"
             local powerEvent = rule.target == "CLASS" and E.ClassPowerEvent and E.ClassPowerEvent() or "UNIT_POWER_FREQUENT"
-            local maximum = UnitPowerMax(unit, power)
             local value = tonumber(rule.value) or 0
             if rule.mode == "SPELL" then value = MSUF.CPBuilders.ResourceMarkCost(rule.spellID, power) end
             local absolute = rule.mode == "ABSOLUTE" or rule.mode == "SPELL"
+            local maximum
+            if power == STAGGER then
+                maximum = UnitHealthMax("player")
+                if absolute then events:RegisterUnitEvent("UNIT_MAXHEALTH", "player") end
+            else
+                maximum = UnitPowerMax(unit, power)
+            end
             local fraction = Number(value) and (absolute and Number(maximum) and maximum > 0 and value / maximum
                 or not absolute and value / 100)
             local vertical, reverse, signed = Axis(rule, host)
@@ -411,14 +429,18 @@ local function Refresh()
                         view.target, view.overlay = rule.target, overlay
                         view.unit = unit
                         view.powerEvent = powerEvent
-                        maxUnits[unit] = true
+                        if power ~= STAGGER then maxUnits[unit] = true end
                         wipe(view.rules)
                         active[#active + 1] = view
                     end
                     if rule.threshold == true then
                         view.hasThreshold = true
-                        powerUnits[powerEvent] = powerUnits[powerEvent] or {}
-                        powerUnits[powerEvent][unit] = true
+                        if power == STAGGER then
+                            E.CP.PaintStaggerMarks = PaintStagger
+                        else
+                            powerUnits[powerEvent] = powerUnits[powerEvent] or {}
+                            powerUnits[powerEvent][unit] = true
+                        end
                         if view.classResource and E.ClassNeedsTargetChanged and E.ClassNeedsTargetChanged(power) then targetChanges = true end
                     end
                     view.rules[#view.rules + 1] = { fraction = fraction, threshold = rule.threshold == true, direction = rule.direction, color = color }
@@ -488,6 +510,7 @@ local function OnEvent(_, event, unit, token)
             Refresh()
             return
         end
+        if event == "UNIT_MAXHEALTH" then return Refresh() end
         batchUnit, batchPower = nil, nil
         if event == "PLAYER_TARGET_CHANGED" or event == "COMBO_TARGET_CHANGED" then
             for i = 1, #active do if active[i].classResource then PaintBatched(active[i]) end end
@@ -514,6 +537,7 @@ local function IsPending() return pending end
     local constants = MSUF.Optional("MSUF_CP_CONST")
     local modes = constants and constants.CPK and constants.CPK.MODE
     SIGNED = modes and modes.SIGNED_CONTINUOUS
+    STAGGER = constants and constants.PT_STAGGER
     pending = false
     events:SetScript("OnEvent", OnEvent)
     return { Refresh = Refresh, Disable = Disable, PowerChanged = PowerChanged, IsPending = IsPending,

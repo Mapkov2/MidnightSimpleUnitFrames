@@ -195,3 +195,61 @@ for _, case in ipairs({ { "Windwalker, class resource off", 3, { showClassPower 
     MSUF_DB.player = nil
 end
 print("classpower_controller_state_smoke: Mana source without a Mana pool PASS")
+
+-- Resource marks on a Brewmaster's class resource. Stagger is no power type (Enum.PowerType starts at 0): the bar runs from 0 to
+-- the player's maximum health, and so do its marks and their threshold color. The fixture answers a power API that is asked for
+-- it with Energy.
+do
+    local red = { 1, 0, 0 }
+    local marks = {
+        { enabled = true, target = "CLASS", resource = "ALL", mode = "PERCENT", value = 45, threshold = true, direction = "ABOVE", color = red },
+    }
+    local energy = 50
+    local t = Start("MONK", 1, 3, { resourceMarks = marks }, { beforeLoad = function()
+        hooksecurefunc = function(object, name, hook)
+            local original = object[name]
+            object[name] = function(...) original(...) hook(...) end
+        end
+        for name, answer in pairs({ UnitPower = function() return energy end, UnitPowerMax = function() return 100 end }) do
+            local api = _G[name]
+            _G[name] = function(unit, power, ...)
+                if power and power < 0 then return answer() end
+                return api(unit, power, ...)
+            end
+        end
+    end })
+    local bar = t.CP.bars[1]
+    assert(t.CP.visible and bar:IsShown(), "the fixture shows no Stagger bar")
+    local function Threshold(stagger, wanted, message)
+        t.S.stagger = stagger
+        t.onEvent(t.eventFrame, "UNIT_AURA", "player", {})
+        t.env:RunTimers()
+        local r, g, b = bar:GetStatusBarColor()
+        assert((r == 1 and g == 0 and b == 0) == wanted, message)
+    end
+    energy = 100
+    Threshold(100, false, "Stagger at 10 % shows the threshold color of a mark at 45 % because Energy is full")
+    energy = 0
+    Threshold(350, false, "Stagger at 35 % shows the threshold color of a mark at 45 %")
+    Threshold(500, true, "Stagger at 50 % does not show the threshold color of a mark at 45 %")
+    Threshold(350, false, "the threshold color of a mark at 45 % stays when Stagger falls back to 35 %")
+    Threshold(700, true, "heavy Stagger covers the threshold color of a mark")
+
+    local overlay
+    for _, frame in ipairs(t.env.frames) do if frame.marks then overlay = frame end end
+    local function MarkAt() return select(4, overlay.marks[1]:GetPoint(1)) / t.CP.container:GetWidth() end
+    assert(Near(MarkAt(), .45), "a mark at 45 % is not at 45 % of the Stagger bar")
+    marks[1].mode, marks[1].value = "ABSOLUTE", 300
+    MSUF_ClassPower_Apply({ full = true })
+    assert(overlay.marks[1]:IsShown() and Near(MarkAt(), .3), "a mark at 300 is not at 300 of 1000 health on the Stagger bar")
+    Threshold(200, false, "Stagger of 200 shows the threshold color of a mark at 300")
+    Threshold(400, true, "Stagger of 400 does not show the threshold color of a mark at 300")
+    t.S.healthMax = 1200
+    for _, frame in ipairs(t.env.frames) do
+        if frame.events and frame.events.UNIT_MAXHEALTH and frame ~= t.eventFrame then
+            frame.scripts.OnEvent(frame, "UNIT_MAXHEALTH", "player")
+        end
+    end
+    assert(Near(MarkAt(), .25), "a mark at 300 did not move with the player's maximum health")
+end
+print("classpower_controller_state_smoke: marks on Stagger PASS")
