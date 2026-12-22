@@ -135,6 +135,7 @@ UnitHealth	*	unit	Blizzard unit-state API; the harness answers it with a stub in
 UnitHealthMax	*	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitHealthMissing	*	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitHealthPercent	*	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
+UnitInAnyGroup	*	unit	Blizzard unit-state API for filtering non-group status events
 UnitInRaid	*	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitInRange	*	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitIsAFK	*	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
