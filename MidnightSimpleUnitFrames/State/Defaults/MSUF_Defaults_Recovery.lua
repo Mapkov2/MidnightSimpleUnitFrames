@@ -188,9 +188,12 @@ do
             bytes = RecoveryBytes(store)
         end
         -- Empty archived identities must not accumulate after their last eviction.
+        local removed
         local function RemoveEmpty(owner)
             for name, bucket in pairs(type(owner) == "table" and owner or {}) do
-                if type(bucket) == "table" and type(bucket.entries) == "table" and next(bucket.entries) == nil then owner[name] = nil end
+                if type(bucket) == "table" and type(bucket.entries) == "table" and next(bucket.entries) == nil then
+                    owner[name], removed = nil, true
+                end
             end
         end
         for _, field in ipairs(recoveryFields) do RemoveEmpty(store[field]) end
@@ -198,11 +201,11 @@ do
         if type(archive) == "table" then
             for field, owner in pairs(archive) do
                 RemoveEmpty(owner)
-                if type(owner) == "table" and next(owner) == nil then archive[field] = nil end
+                if type(owner) == "table" and next(owner) == nil then archive[field], removed = nil, true end
             end
-            if next(archive) == nil then store._profileRecoveryArchive = nil end
+            if next(archive) == nil then store._profileRecoveryArchive, removed = nil, true end
         end
-        return RecoveryBytes(store)
+        return removed and RecoveryBytes(store) or bytes
     end
     local function Insert(bucket, profile, revision, store)
         local literal = Literal(profile, {})

@@ -168,7 +168,16 @@ sorts = 0
 store.profiles.Same2 = nil
 schema.RenameProfileRecovery("Same2")
 local deleteSorts = sorts
+sorts = 0
+local _, measured = schema.ListProfileRecovery()
+local censusSorts = sorts
+sorts = 0
+assert(schema.BoundProfileRecovery(store) == measured)
 tableLib.sort = realSort
+assert(sorts == censusSorts, "login rescanned unchanged recovery data: " .. sorts .. " sorts, one census " .. censusSorts)
+store._profileRecoveryArchive.empty = {}
+assert(schema.BoundProfileRecovery(store) == measured and not store._profileRecoveryArchive.empty,
+    "recovery byte count included a removed container")
 assert(repeatSorts <= 2, "identical backup re-serialized the recovery store: " .. repeatSorts .. " sorts")
 assert(renameSorts == 0 and deleteSorts == 0, "rename/delete re-serialized the recovery store: " .. renameSorts .. "/" .. deleteSorts)
 local ids = store._profileRecoveryIDs
