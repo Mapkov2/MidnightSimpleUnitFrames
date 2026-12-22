@@ -502,14 +502,14 @@ local function CastbarToggleFrameCenter(unit)
             or MSUF.Optional("MSUF_ArenaCastbar1")
     end
 
-    local function Center(frame)
-        local left, right, top, bottom = FrameRectToUI(frame)
+    local function Center(frame, left, right, top, bottom)
         if left then return frame, (left + right) * 0.5, (top + bottom) * 0.5 end
     end
 
-    local frame, x, y = Center(preview)
+    local frame, x, y = Center(preview, FrameRectToUI(preview))
     if frame then return frame, x, y end
-    return Center(runtime)
+    -- Outside Edit Mode the live castbar is hidden while nothing is cast. It still stands on its place.
+    return Center(runtime, MSUF.Geometry.ExternalRect(runtime))
 end
 
 local function ApplyCastbarAnchorState(unit)
@@ -547,7 +547,7 @@ local MSUF_EM_SetCastbarAnchoredToUnit = function(unit, anchored)
     ApplyCastbarAnchorState(unit)
 
     if castbar and beforeX and beforeY then
-        local left, right, top, bottom = FrameRectToUI(castbar)
+        local left, right, top, bottom = MSUF.Geometry.ExternalRect(castbar)
         if left then
             local afterX = (left + right) * 0.5
             local afterY = (top + bottom) * 0.5

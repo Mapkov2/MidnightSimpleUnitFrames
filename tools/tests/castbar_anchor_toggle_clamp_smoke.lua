@@ -72,12 +72,14 @@ local p = bar.points[1]
 assert(p and p.relativeTo == owner and p.x == -2 and p.y == 4,
     ("the bar did not start on the player frame: %s %s,%s"):format(tostring(p and p.relativeTo), tostring(p and p.x), tostring(p and p.y)))
 
+-- The last cycle runs with the bar hidden, as it is while nothing is cast: the menu's switch works outside Edit Mode.
 local detachedX, detachedY
 for cycle = 1, 3 do
     for _, anchored in ipairs({ false, true }) do
+        bar:SetShown(cycle < 3)
         Toggle("player", anchored)
         local x, y = Center()
-        local step = ("cycle %d %s"):format(cycle, anchored and "attach" or "detach")
+        local step = ("cycle %d %s%s"):format(cycle, anchored and "attach" or "detach", cycle < 3 and "" or " of the hidden bar")
         assert((g.castbarPlayerDetached == true) == not anchored, step .. ": wrong anchor flag")
         assert(math.abs(x - startX) <= 1 and math.abs(y - startY) <= 1,
             ("%s moved the bar from %.1f,%.1f to %.1f,%.1f (offsets %s,%s)"):format(step, startX, startY, x, y,
