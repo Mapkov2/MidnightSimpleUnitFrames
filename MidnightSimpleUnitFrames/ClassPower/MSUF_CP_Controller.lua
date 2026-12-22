@@ -2014,7 +2014,10 @@ CP.RefreshVisualsPublic = function()
             CP.ironfur.RefreshVisual()
         end
     end
-    if AM.visible and AM_RefreshTexture then AM_RefreshTexture() end
+    if AM.visible then
+        AM_ApplyColor()
+        AM_RefreshTexture()
+    end
     if PHP.visible then
         CP.PlayerHP.RefreshTextures(GetPlayerFrame(), true)
     end

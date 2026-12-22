@@ -121,5 +121,14 @@ do
     t.S.shards = 4
     t.onEvent(t.eventFrame, "UNIT_POWER_FREQUENT", "player", "MANA")
     assert(am._currentValue == 4, "restored Mana bar is frozen")
+    local default = am.bar.color[1]
+    MSUF_DB.general.classPowerColorOverrides = { MANA = { 0.8, 0.7, 0.6 } }
+    MSUF_ClassPower_Apply({ colors = true, playerHP = true })
+    local rgb = am.bar.color
+    assert(Near(rgb[1], 0.8) and Near(rgb[2], 0.7) and Near(rgb[3], 0.6), "Mana fill ignored a color change")
+    MSUF_DB.general.classPowerColorOverrides.MANA = nil
+    MSUF_ClassPower_Apply({ colors = true, playerHP = true })
+    assert(Near(am.bar.color[1], default), "Mana fill ignored color reset")
+    print("classpower_controller_state_smoke: Mana colors PASS")
 end
 print("classpower_controller_state_smoke: Edit Mode exit PASS")
