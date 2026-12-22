@@ -1,5 +1,5 @@
 -- What stays on a unit frame when its Auras 3 containers go away, against the real Core: the aura root after
--- Edit Mode and the reminder icons of a changed container.
+-- Edit Mode, the reminder icons and the frame effects of a changed container.
 -- Usage: lua tools/tests/auras3_unit_container_lifecycle_smoke.lua <repoRoot> [Mainline|Forever]
 local root, flavor = assert(arg[1], "repo root required"):gsub("\\", "/"):gsub("/$", ""), arg[2] or "Mainline"
 local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
@@ -151,5 +151,73 @@ do
     assert(player.Auras.SpellIndicators == first, "the first container was not taken back")
     Shown("1459 21562 6673 mainHand offHand", "after the edits are undone")
     Enchants(2, "after the edits are undone")
+end
+-- Frame effects of two containers on one unit. Rebuilding one container drops only its own buttons from the frame's
+-- effect list, so the other's Name color overlay keeps following the name. A name change while an overlay's container
+-- is parked is caught up when the container comes back. Both orders: a debuff container left alone changes its place.
+for _, order in ipairs({ { "BUFF", 1459, "DEBUFF", 589 }, { "DEBUFF", 589, "BUFF", 1459 } }) do
+    local target = Frame("target")
+    target.Health = h.env.CreateFrame("StatusBar", nil, target)
+    target.hpBar = target.Health
+    target.Health:SetStatusBarTexture("x")
+    target.nameText = target:CreateFontString()
+    local function Named(name)
+        target.nameText:SetText(name)
+        if target._msufNameTextMirror then target._msufNameTextMirror(target) end
+    end
+    local function Container(index, auraType, spell, effect)
+        local item = Model.CustomContainer("target", index, true)
+        item.enabled, item.spellIDs, item.auraType = true, {}, auraType
+        Model.AddCustomContainerSpell("target", index, spell, true)
+        item.frame = { type = effect, color = { 1, 0, 0, 1 }, thickness = 3 }
+        return item
+    end
+    local function Apply()
+        Model.Apply("target", "TEST")
+        Drain()
+    end
+    local function Edit(item, effect)
+        item.frame.type = effect
+        Apply()
+    end
+    local function Listed()
+        local byType, count = {}, 0
+        for button in pairs(target._msufA3SpellIndicatorEffectButtons) do
+            byType[button._msufA3FrameEffectApplied.type], count = button, count + 1
+        end
+        return byType, count
+    end
+    db.showTarget = true
+    Named("Alice")
+    local named, other = Container(1, order[1], order[2], "namecolor"), Container(2, order[3], order[4], "border")
+    Enable(target)
+    local before, count = Listed()
+    local overlay = before.namecolor._msufA3SpellIndicatorNameOverlay
+    assert(count == 2 and before.border and overlay:GetText() == "Alice", "the fixture needs a name overlay and a border")
+    Edit(other, "glow")
+    local after
+    after, count = Listed()
+    assert(after.namecolor == before.namecolor, "rebuilding one container dropped the effect of the other")
+    assert(count == 2 and after.glow and not after.border, "the effect list does not hold the live buttons only")
+    Named("Bob")
+    assert(overlay:GetText() == "Bob", "the name overlay kept " .. overlay:GetText())
+    Edit(named, "border")
+    Named("Carol")
+    assert(target._msufNameTextMirror == nil, "names are still copied without a name overlay")
+    Edit(named, "namecolor")
+    assert(Listed().namecolor == before.namecolor, "the first container was not taken back")
+    assert(overlay:GetText() == "Carol", "the overlay came back with " .. overlay:GetText())
+    Named("Dave")
+    assert(overlay:GetText() == "Dave", "the overlay that came back does not follow the name")
+    named.enabled = false
+    Apply()
+    after, count = Listed()
+    assert(count == 1 and after.glow, "a container that is off keeps its effect listed, " .. count .. " in all")
+    Named("Erin")
+    assert(overlay:GetText() == "Dave" and target._msufNameTextMirror == nil, "names are still copied into the overlay of a container that is off")
+    named.enabled = true
+    Apply()
+    assert(Listed().namecolor == before.namecolor, "the container turned on again was built anew")
+    assert(overlay:GetText() == "Erin", "the overlay turned on again shows " .. overlay:GetText())
 end
 print("auras3_unit_container_lifecycle_smoke " .. flavor .. ": OK")

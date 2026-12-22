@@ -34,8 +34,7 @@ end
 
 function MirrorNameOverlays(parentFrame)
     local buttons = parentFrame._msufA3SpellIndicatorEffectButtons
-    -- A released effect list returns on a relist; keep the mirror until then.
-    local listed, refused = buttons == nil, false
+    local listed, refused = false, false
     if buttons then
         for button in pairs(buttons) do
             local overlay = button._msufA3SpellIndicatorNameOverlay
@@ -637,17 +636,19 @@ function Runtime.RetireMissing(parentFrame, ownerContainer)
 end
 
 --- Retire every addon-owned surface belonging to one Spell Indicator root:
---- the reminder placeholders (keyed by their owning container) and the
---- click-to-cast buttons (keyed by root). A3.Runtime.NativeApply.HideLane alone cannot reach
---- either -- both are UnitFrame siblings, not container children -- so a
---- root that stops existing while the frame stays visible would otherwise
---- leave a dimmed icon and an invisible click target behind.
+--- the reminder placeholders (keyed by their owning container), its entries in
+--- the frame's effect lists and the click-to-cast buttons (keyed by root).
+--- A3.Runtime.NativeApply.HideLane alone cannot reach them -- they belong to the
+--- UnitFrame, not the container -- so a root that stops existing while the
+--- frame stays visible would otherwise leave a dimmed icon, a name copied into
+--- a hidden overlay and an invisible click target behind.
 ---
 --- Returns `deferred`: true when combat blocked the protected Hide and the
 --- caller has to re-run this after PLAYER_REGEN_ENABLED.
 function Runtime.RetireRoot(parentFrame, rootKey, ownerContainer)
     if not parentFrame then return false end
     Runtime.RetireMissing(parentFrame, ownerContainer)
+    Runtime.ReleaseContainerEffects(ownerContainer, parentFrame)
     local store = parentFrame._msufA3ReminderCastButtons
     if not store then return false end
     rootKey = rootKey or "SpellIndicators"
@@ -1090,14 +1091,19 @@ function Runtime.RefreshFrameEffects(parentFrame)
 end
 
 function Runtime.ReleaseContainerEffects(container, parentFrame)
-    if not container then return end
-    parentFrame = parentFrame or container._msufA3ParentFrame
+    local slots = container and container._msufA3SpellIndicatorButtonSlots
+    parentFrame = parentFrame or (container and container._msufA3ParentFrame)
+    if not (slots and parentFrame) then return end
     -- Initialized AuraButtons and descendants can be access-restricted while
     -- aura data is secret. Their effect and icon descendants disappear with
-    -- the owning container without addon-side lifecycle work.
-    if parentFrame then
-        parentFrame._msufA3SpellIndicatorEffectButtons = nil
-        parentFrame._msufA3SpellIndicatorIconEffectButtons = nil
+    -- the owning container without addon-side lifecycle work. The lists hold
+    -- the buttons of every container on the frame, so only this one's go.
+    local effectButtons = parentFrame._msufA3SpellIndicatorEffectButtons
+    local iconButtons = parentFrame._msufA3SpellIndicatorIconEffectButtons
+    for i = 1, #slots do
+        local button = container[i]
+        if button and effectButtons then effectButtons[button] = nil end
+        if button and iconButtons then iconButtons[button] = nil end
     end
 end
 
@@ -1114,6 +1120,7 @@ end
 return {
     ApplyButtonIconEffect = ApplyButtonIconEffect,
     ApplyAlwaysButtonFrameEffect = ApplyAlwaysButtonFrameEffect,
+    MirrorNameOverlays = MirrorNameOverlays,
     GroupOutputVisible = GroupOutputVisible,
     Install = Install,
     BindReminderCleanup = BindReminderCleanup,

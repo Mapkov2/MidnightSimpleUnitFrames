@@ -428,13 +428,20 @@ function Runtime.RelistContainerEffects(container, parentFrame)
     local slots = container and container._msufA3SpellIndicatorButtonSlots
     parentFrame = parentFrame or (container and container._msufA3ParentFrame)
     if not (slots and parentFrame) then return end
+    local hasName = false
     for i = 1, #slots do
         local button = container[i]
         if button and button._msufA3FrameEffectApplied then
             local listed = parentFrame._msufA3SpellIndicatorEffectButtons or {}
             parentFrame._msufA3SpellIndicatorEffectButtons = listed
             listed[button] = true
+            hasName = hasName or button._msufA3SpellIndicatorNameOverlay ~= nil
         end
+    end
+    -- The unit's name can have changed while the container was parked.
+    if hasName then
+        parentFrame._msufNameTextMirror = effects.MirrorNameOverlays
+        effects.MirrorNameOverlays(parentFrame)
     end
 end
 
