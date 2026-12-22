@@ -828,6 +828,111 @@ do
 end
 print("PASS Destruction shards hide only at zero and at the maximum, and low shards warn in red")
 
+-- A form change in combat: a resource mark and its threshold colour leave with the resource they belong to and come back
+-- with it. The class resource row is gone in Bear Form, or shows Ironfur; Alternative Mana is gone without a form.
+for _, flavor in ipairs({ "Mainline", "Forever" }) do
+    local CAT, BEAR = 1, 5
+    local form, inCombat = CAT, false
+    local druid = Harness.New(root, flavor, { beforeBoot = function(h)
+        MenuWorld.InstallNativeUnitInputs(h.world)
+        local e = h.env
+        e.MAX_BOSS_FRAMES = 5
+        e.UnitClass = function() return "Druid", "DRUID", 11 end
+        e.C_SpecializationInfo.GetSpecialization = function() return 3 end
+        e.GetShapeshiftFormID = function() return form end
+        e.UnitAffectingCombat = function() return inCombat end
+        e.UnitPowerType = function()
+            if form == CAT then return 3, "ENERGY" elseif form == BEAR then return 1, "RAGE" end
+            return 0, "MANA"
+        end
+        e.UnitPowerMax = function(_, kind) return kind == 4 and 5 or 100 end
+        e.UnitPower = function(_, kind) return kind == 4 and 4 or 90 end
+        e.UnitPowerPercent = function(_, kind, _, curve) return (kind == 4 and 0.8 or 0.9) * (curve and 100 or 1) end
+        e.GetComboPoints = function() return 4 end
+        local createColor = e.CreateColor
+        e.CreateColor = function(...)
+            local color = createColor(...)
+            function color:SetRGBA(r, g, b, a) self.r, self.g, self.b, self.a = r, g, b, a end
+            return color
+        end
+        e.C_SpellBook = { IsSpellKnown = function() return false end }
+    end })
+    local db = druid.UF.Config.GetDB().bars
+    db.showClassPower, db.showAltMana = true, true
+    local unit = druid.env.CreateFrame("Frame", nil, druid.env.UIParent)
+    unit:SetSize(200, 30)
+    druid.UF.frames.player = unit
+    local rebuild = druid.core.Require("MSUF_ClassPower_Refresh", "form change mark test")
+    -- A mark's own colour finds it on screen, whatever it is parented to.
+    local function Mark(color)
+        for _, frame in ipairs(druid.widgets.frames) do
+            for _, region in ipairs({ frame:GetRegions() }) do
+                local painted = region.colorTexture
+                if painted and painted[1] == color[1] and painted[2] == color[2] and painted[3] == color[3] then
+                    local owner = region
+                    while owner and owner:IsShown() do owner = owner:GetParent() end
+                    if not owner then return region end
+                end
+            end
+        end
+    end
+    local function Colored(target, color)
+        for _, frame in ipairs(druid.widgets.frames) do
+            if frame:GetObjectType() == "StatusBar" and frame:IsShown() then
+                local r, g, b = frame:GetStatusBarColor()
+                local top = frame:GetParent()
+                while top and top ~= target do top = top:GetParent() end
+                if top and r == color[1] and g == color[2] and b == color[3] then return true end
+            end
+        end
+        return false
+    end
+    local function Shift(value)
+        form = value
+        druid.world:FireEvent("UPDATE_SHAPESHIFT_FORM")
+        druid.world:FireEvent("UNIT_DISPLAYPOWER", "player")
+        -- The client runs timers when they are due: the helpers' next frame comes before the delayed class resource rebuild.
+        local timers = druid.widgets.timers
+        for index, timer in ipairs(timers) do timer.order = index end
+        table.sort(timers, function(a, b)
+            if a.delay ~= b.delay then return a.delay < b.delay end
+            return a.order < b.order
+        end)
+        druid:RunDeferred()
+    end
+    local combo, mana = { 0.91, 0.12, 0.33 }, { 0.13, 0.92, 0.34 }
+    db.resourceMarks = {
+        { target = "CLASS", resource = "COMBO_POINTS", mode = "PERCENT", value = 80, mark = true, threshold = true,
+            direction = "ABOVE", color = combo, width = 2 },
+        { target = "ALTMANA", mode = "PERCENT", value = 50, mark = true, color = mana, width = 2 },
+    }
+    for _, case in ipairs({ { "helpers independent of the Player frame", independent = true, forms = { BEAR, 0 } },
+        flavor == "Mainline" and { "Ironfur tracker", ironfur = true, forms = { BEAR } } or nil }) do
+        db.resourceExtraIndependentVisibility, db.showGuardianIronfur = case.independent == true, case.ironfur == true
+        form = CAT
+        rebuild()
+        druid:RunDeferred()
+        local label = flavor .. ", " .. case[1] .. ": "
+        assert(Mark(combo) and Mark(mana) and Colored(unit, combo), label .. "Cat Form shows no marks or no threshold colour")
+        inCombat = true
+        druid:EnterCombat()
+        for _, other in ipairs(case.forms) do
+            Shift(other)
+            assert(not Mark(combo), label .. "the combo point mark stays on screen without combo points in combat")
+            assert(not Colored(unit, combo), label .. "another resource is painted in the combo point threshold colour in combat")
+            assert((Mark(mana) ~= nil) == (other == BEAR), label .. "the Alternative Mana mark does not follow its bar in combat")
+            Shift(CAT)
+            assert(Mark(combo) and Mark(mana) and Colored(unit, combo),
+                label .. "the marks or the threshold colour do not come back with Cat Form in combat")
+        end
+        inCombat = false
+        druid:LeaveCombat()
+        druid:RunDeferred()
+    end
+    assert(#druid.eventErrors == 0, druid.eventErrors[1])
+end
+print("PASS resource marks follow their resource through form changes in combat")
+
 -- Health and power share a frame but invalidate different visibility rules.
 do
     local path = root .. "/MidnightSimpleUnitFrames/ClassPower/MSUF_CP_Visibility.lua"
