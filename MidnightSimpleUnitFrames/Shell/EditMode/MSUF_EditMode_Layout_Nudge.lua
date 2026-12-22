@@ -274,10 +274,6 @@ local function NudgeAuraGroup(db, auraGroup, unitKey, ndx, ndy)
                 for _, k in ipairs(applyKeys) do
                     a2.perUnit[k] = a2.perUnit[k] or {}
                     local uc = a2.perUnit[k]
-                    --- Match Aura Menu/drag ownership: a Shared-layout
-                    --- scope's local table is dormant and must not revive
-                    --- stale fields on the first keyboard nudge.
-                    if uc.overrideLayout ~= true then uc.layout = {} end
                     uc.layout = uc.layout or {}
                     uc.overrideLayout = true
                     local lay = uc.layout

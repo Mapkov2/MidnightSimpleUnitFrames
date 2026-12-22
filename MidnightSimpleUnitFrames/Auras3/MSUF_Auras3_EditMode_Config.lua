@@ -284,10 +284,6 @@ local function GetLayout(auras, unit, create)
             pu = {}
             auras.perUnit[unit] = pu
         end
-        --- Shared-layout scopes may still carry an old dormant local table.
-        --- The first Edit Mode drag must follow the same ownership transition
-        --- as Menu/Popup writes instead of reactivating stale geometry/style.
-        if pu.overrideLayout ~= true then pu.layout = {} end
         pu.overrideLayout = true
         pu.layout = (type(pu.layout) == "table") and pu.layout or {}
         return pu.layout, pu
