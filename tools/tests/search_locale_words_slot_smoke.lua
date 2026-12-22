@@ -6,6 +6,10 @@ local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local mw = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))().Open(root, flavor, { page = "home", locale = "deDE" })
 assert(mw.core.FinalizeLocale() == "deDE", "menu language did not load")
 local M = mw.M
+-- Menu2 uses these swing timer and castbar labels even without the optional Suite locale addon.
+for _, key in ipairs({ "Main hand", "Off hand", "Target name" }) do
+    assert(M.Tr(key) ~= key, "Core locale missing " .. key)
+end
 local api, field = M.Search._CoreAPI, M.Search.StaticIndex.TargetField
 local state = M.Search._RenderContext.SEARCH_STATE
 local function Drain()
