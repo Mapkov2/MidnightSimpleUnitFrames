@@ -149,6 +149,25 @@ assert(Unit('player').texLayerEnabled==true and Unit('player').texLayerOffsetX==
 assert(M.Undo());Settle()
 CheckArena('Colors page reset Undo')
 assert(Unit('pet').texLayer3Gradient2G==.75 and Painted()==.125,'page reset Undo lost the texture layer color: '..tostring(Painted()))
+-- Reset Colors resets each resource mark's color to a fresh default copy while keeping its threshold fields.
+local bars=M.EnsureDB().bars
+local rx=M.ResourceExtrasPage
+rx.AddMark(function() return bars end)
+bars.resourceMarks[1].value,bars.resourceMarks[1].color=42,{.33,.22,.11}
+rx.AddMark(function() return bars end)
+bars.resourceMarks[2].value,bars.resourceMarks[2].color=75,{.11,.44,.77}
+M.SyncExternalHistoryState()
+assert(M.ResetPageToDefaults('opt_colors'));Settle()
+local def=M.ControlSchema.MarkDefaults.color
+assert(bars.resourceMarks[1].value==42 and bars.resourceMarks[2].value==75,'Colors page reset lost resource mark thresholds')
+for i=1,2 do
+    local c=bars.resourceMarks[i].color
+    assert(c[1]==def[1] and c[2]==def[2] and c[3]==def[3],'Colors page reset left resource mark '..i..' color at '..tostring(c[1]))
+end
+assert(bars.resourceMarks[1].color~=bars.resourceMarks[2].color,'Colors page reset shared one table between resource marks')
+assert(M.Undo());Settle()
+assert(bars.resourceMarks[1].color[1]==.33 and bars.resourceMarks[2].color[2]==.44,'page reset Undo lost resource mark colors')
+bars.resourceMarks=nil
 for _,message in ipairs(mw.world.reported) do
     assert(message=='MSUF Auras3: Blizzard_AuraContainer is not loaded: MISSING',message)
     print('Fixture limitation: native Blizzard_AuraContainer is not installed in MenuWorld')

@@ -405,6 +405,13 @@ local function ResetColorsPage(db, defaults)
     ResetRootFiltered(db, defaults, "bars", function(key)
         return COLOR_BARS_KEYS[key] == true or extraColors[key] == true
     end)
+    local marks = db.bars and db.bars.resourceMarks
+    if type(marks) == "table" then
+        local markColor = M.ControlSchema.MarkDefaults.color
+        for i = 1, #marks do
+            if type(marks[i]) == "table" then marks[i].color = DeepCopy(markColor) end
+        end
+    end
     for _, key in ipairs({ "gf_party", "gf_raid", "gf_mythicraid" }) do
         ResetUnitFiltered(db, defaults, key, function(scopeKey) return GROUP_COLOR_KEYS[scopeKey] == true end)
     end
