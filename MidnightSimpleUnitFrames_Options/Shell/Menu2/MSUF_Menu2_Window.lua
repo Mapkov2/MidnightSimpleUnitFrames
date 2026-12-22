@@ -1,7 +1,5 @@
 --- Menu2/MSUF_Menu2_Window.lua
---- Options window geometry, chrome, visibility and sizing/minimize state.
----
---- Owns: the slash-menu window frame, nav rail host and sizing/minimize behavior.
+--- Owns the options frame, navigation rail host, visibility, sizing and minimize state.
 --- PageLifecycle owns page registration, construction, cache and restoration.
 --- Navigation, persisted UI state, search, preview sync and frame priority
 --- helpers live in adjacent Menu2 modules.
