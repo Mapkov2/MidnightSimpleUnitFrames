@@ -9,6 +9,7 @@ local BuildWindowShell = Parts.BuildWindowShell
 local BuildWindowToolbar = Parts.BuildWindowToolbar
 local CONTENT_H = Parts.CONTENT_H
 local CONTENT_W = Parts.CONTENT_W
+local CreateWindowControlButton = M.CreateWindowControlButton
 local EffectiveMenuScale = Parts.EffectiveMenuScale
 local EnsurePersistentMenuState = Parts.EnsurePersistentMenuState
 local HideSlashMenuAndMinibar = Parts.HideSlashMenuAndMinibar
@@ -18,6 +19,7 @@ local InstallWindowLifecycle = Parts.InstallWindowLifecycle
 local InstallWindowStatusRuntime = Parts.InstallWindowStatusRuntime
 local KeepWindowOnScreen = Parts.KeepWindowOnScreen
 local MaximizeSlashMenuWindow = Parts.MaximizeSlashMenuWindow
+local MINIMIZED_WINDOW_W, MINIMIZED_WINDOW_H = Parts.MINIMIZED_WINDOW_W, Parts.MINIMIZED_WINDOW_H
 local MinimizeSlashMenuWindow = Parts.MinimizeSlashMenuWindow
 local PixelLayoutRegion = Parts.PixelLayoutRegion
 local RaiseForeverPadCursor = Parts.RaiseForeverPadCursor
@@ -271,6 +273,55 @@ local function BuildWindowScrollHost(state)
     end)
 end
 
+local function CreateMinimizedBar(frame)
+    if M.minimizedBar then return M.minimizedBar end
+    local bar = T.Panel(UIParent, "MSUF2_MinimizedWindow", T.colors.glassShell or T.colors.bg, T.colors.border)
+    T.ApplySurface(bar, "shell")
+    bar:SetSize(MINIMIZED_WINDOW_W, MINIMIZED_WINDOW_H)
+    bar:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 16, 16)
+    ApplyMenuFramePriority(bar)
+    bar:EnableMouse(true)
+    bar:SetMovable(true)
+    if bar.SetClampedToScreen then bar:SetClampedToScreen(true) end
+    bar:RegisterForDrag("LeftButton")
+    bar:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    bar:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    bar:Hide()
+    bar:HookScript("OnHide", function(self)
+        if self._anchorPicker then self._anchorPicker:Hide() end
+    end)
+    local title = T.Font(bar, "GameFontHighlightSmall", "MSUF Menu", T.colors.accent)
+    title:SetPoint("LEFT", bar, "LEFT", 12, 0)
+    title:SetPoint("RIGHT", bar, "RIGHT", -64, 0)
+    title:SetJustifyH("LEFT")
+    bar.title = title
+    local restore = CreateWindowControlButton(bar, "maximize", "Restore", "Restore the minimized MSUF menu.")
+    restore:SetPoint("RIGHT", bar, "RIGHT", -32, 0)
+    restore:SetScript("OnClick", function() RestoreMinimizedSlashMenu(frame) end)
+    M.RegisterMenuChromeControl(restore, "window.restore", "Restore MSUF menu", "action", {
+        actionKey = "menu_window_restore",
+        historyMode = "none",
+        help = "Restores the minimized or maximized MSUF menu window.",
+        command = {
+            kind = "button",
+            historyMode = "none",
+            set = function()
+                if frame and frame._msuf2WindowState == "maximized" then
+                    return RestoreSlashMenuWindow(frame)
+                end
+                return RestoreMinimizedSlashMenu(frame)
+            end,
+        },
+    })
+    bar.restoreButton = restore
+    local close = CreateWindowControlButton(bar, "close", "Close", "Close the minimized MSUF menu.")
+    close:SetPoint("RIGHT", bar, "RIGHT", -4, 0)
+    close:SetScript("OnClick", function() M.HideSlashMenuAndMinibar(frame) end)
+    bar.closeButton = close
+    M.minimizedBar = bar
+    return bar
+end
+
 local function BuildWindow()
     if M.frame then return M.frame end
     -- Before the shell reads its size: the screen-safe bounds follow the scale.
@@ -467,4 +518,5 @@ if IS_FOREVER then
     end
 end
 
--- Explicit load-time exports for the following responsibility modules.
+-- InstallWindowInteractions creates the bar when the window is first built.
+Parts.CreateMinimizedBar = CreateMinimizedBar

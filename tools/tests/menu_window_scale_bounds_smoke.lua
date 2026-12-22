@@ -10,6 +10,9 @@ local mw = World.Open(root, client, { clientScriptBindings = true, nativeButtonL
 local M, env = mw.M, mw.env
 local UIParent = env.UIParent
 local win = assert(M.frame)
+local bar = assert(M.minimizedBar, "the menu did not create its minimized window")
+assert(not bar:IsShown() and bar.restoreButton and bar.closeButton and bar:GetWidth() == M.WindowParts.MINIMIZED_WINDOW_W
+    and bar:GetHeight() == M.WindowParts.MINIMIZED_WINDOW_H, "the minimized window is incomplete")
 local slider, control = assert(win.menuScaleSlider), assert(win.menuScaleControl)
 local general = M.GetGeneralDB()
 local savedScale, savedW, savedH = general.slashMenuScale, UIParent.width, UIParent.height
@@ -260,6 +263,7 @@ do
         Run(win.maximizeButton, .24, true, fps)
         assert(win:GetWidth() == 1250 and win:GetHeight() == 750)
         Run(win.minimizeButton, .22, false, fps)
+        assert(M.minimizedBar == bar, "minimize replaced the window that owns the restore command")
         Run(M.minimizedBar.restoreButton, .24, true, fps)
     end
     win.maximizeButton:Click()
