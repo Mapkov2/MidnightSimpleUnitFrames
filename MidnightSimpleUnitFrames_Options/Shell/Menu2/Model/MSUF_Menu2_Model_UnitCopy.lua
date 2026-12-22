@@ -327,7 +327,9 @@ local function CopyCastbar(g, src, dst)
     --- Only meaningful while both castbars hang off their own unit frame. A detached
     --- source stores an absolute screen position, and a detached destination would
     --- reinterpret the copied gap as one, so leave the destination where it is.
-    if g[s.detached] ~= true and g[d.detached] ~= true then
+    --- Under the Utility viewer Player's offsets are a gap from that viewer, not from its frame.
+    local utility = MSUF.Client.Family == "Mainline" and g.castbarPlayerAnchorToUtility == true and (src == "player" or dst == "player")
+    if not utility and g[s.detached] ~= true and g[d.detached] ~= true then
         CopyCastbarValue(g, s.offsetX, d.offsetX)
         CopyCastbarValue(g, s.offsetY, d.offsetY)
     end

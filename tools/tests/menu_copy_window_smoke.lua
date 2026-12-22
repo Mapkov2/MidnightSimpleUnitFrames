@@ -609,6 +609,20 @@ do
         Plan.Begin()
         Check(Plan.Try("player", "target", manual) == 0, "a second castbar copy still finds changes")
         Restore(base)
+        -- Offsets travel only between castbars that hang off their own frames. Player's gap from the Utility viewer stays
+        -- out in both directions; only Retail and Forever have that anchor, a stale key on Classic changes nothing.
+        local x, y, px, py = fields.target.offsetX, fields.target.offsetY, fields.player.offsetX, fields.player.offsetY
+        for _, case in ipairs({ { "castbarPlayerAnchorToUtility", mw.core.Client.Family == "Mainline" }, { fields.target.detached, true }, { nil, false } }) do
+            local key, stays = case[1], case[2]
+            if key then g[key] = true end
+            g[px], g[py], g[x], g[y] = 0, 0, 65, -15
+            Copy("player", "target", manual)
+            Check(g[x] == (stays and 65 or 0) and g[y] == (stays and -15 or 0), tostring(key) .. ": Target's castbar moved to " .. g[x] .. ", " .. g[y])
+            g[px], g[py], g[x], g[y] = 0, 0, 35, -45
+            Copy("target", "player", Only("size"))
+            Check(g[px] == (stays and 0 or 35) and g[py] == (stays and 0 or -45), tostring(key) .. ": Player's castbar moved to " .. g[px] .. ", " .. g[py])
+            Restore(base)
+        end
     end
     local party, raid = db.gf_party, db.gf_raid
     for _, both in ipairs({ false, true }) do
