@@ -55,6 +55,8 @@ local UnitSelection = {
         focus = true, pet = true, pettarget = true, boss = true, arena = true },
     auraFlags = { showPlayer = "player", showPet = "pet", showTarget = "target", showFocus = "focus",
         showBoss = "boss", showArena = "arena" },
+    -- A frame's custom containers lie beside perUnit, one record per frame ("boss", not "boss1").
+    auraRecords = { customContainers = true, customDisplays = true },
     barKeys = { showPlayerPowerBar = "player", showTargetPowerBar = "target",
         showFocusPowerBar = "focus", showBossPowerBar = "boss", showArenaPowerBar = "arena" },
     -- The Colors page's Cast Target Name Color reads like a Target key but tints
@@ -122,6 +124,15 @@ function UnitSelection.Copy(profile, selected)
             end
         end
     end
+    for root in pairs(UnitSelection.auraRecords) do
+        local records = type(auras[root]) == "table" and auras[root].perUnit
+        if type(records) == "table" then -- strings of older versions have none: the receiver keeps its own
+            out[root] = { perUnit = {} }
+            for _, unit in pairs(UnitSelection.auraFlags) do
+                if selected[unit] then out[root].perUnit[unit] = MSUF_DeepCopy(records[unit]) end
+            end
+        end
+    end
     if next(out.perUnit) then payload.auras3 = out end
     return payload
 end
@@ -155,7 +166,14 @@ function UnitSelection.Validate(payload)
         end
     end
     for key, value in pairs(payload.auras3 or {}) do
-        if key == "perUnit" and type(value) == "table" then
+        local records = UnitSelection.auraRecords[key] and type(value) == "table" and value.perUnit
+        if type(records) == "table" then
+            for unit, record in pairs(records) do
+                if not selected[unit] or type(record) ~= "table" then
+                    return UnitSelection.Reject("aura settings outside selected unitframes: %s", unit)
+                end
+            end
+        elseif key == "perUnit" and type(value) == "table" then
             for unit, conf in pairs(value) do
                 local owner = UnitSelection.AuraOwner(unit)
                 if not owner or not selected[owner] or type(conf) ~= "table" then
@@ -188,6 +206,14 @@ function UnitSelection.Commit(payload, selected, db)
         for key, value in pairs(payload.auras3) do
             if key == "perUnit" then
                 for unit, conf in pairs(value) do UnitSelection.ReplaceTable(auras.perUnit, unit, conf) end
+            elseif UnitSelection.auraRecords[key] then
+                if type(auras[key]) ~= "table" then auras[key] = {} end
+                if type(auras[key].perUnit) ~= "table" then auras[key].perUnit = {} end
+                -- New tables: the menu model remembers which record it has already settled. A selected frame without a
+                -- record had no custom containers where it came from.
+                for _, unit in pairs(UnitSelection.auraFlags) do
+                    if selected[unit] then auras[key].perUnit[unit] = MSUF_DeepCopy(value.perUnit[unit]) end
+                end
             else
                 auras[key] = value
             end
