@@ -425,6 +425,21 @@ Case("inherit", function()
     Check("statusAFKTextAnchor", "BOTTOM", Status("Anchor"))
     Check("statusAFKTextSize", 31, Status("Size"))
     g.statusTextAnchor, g.statusTextSize = anchor, text
+    -- Buff and Debuff icon sizes a profile never saved: the lane's own default, beside an All frames value that equals it and one apart.
+    local lanes, defaults = M.DeepCopy(db.auras3.perUnit), g.frameDefaults
+    for _, unit in ipairs({ "pet", "arena1" }) do
+        local layout = lanes[unit] and db.auras3.perUnit[unit].layout
+        if layout then layout.buffGroupIconSize, layout.debuffGroupIconSize = nil, nil end
+    end
+    for _, shown in ipairs({ 26, 24 }) do
+        g.frameDefaults = { groupIconSize = shown }
+        Announce()
+        Check("groupIconSize", 30, function(_, path)
+            local unit = path:match("^auras3%.perUnit%.(%a+)")
+            return unit and SizeRow(unit, path)
+        end)
+    end
+    db.auras3.perUnit, g.frameDefaults = lanes, defaults
     M.SyncExternalHistoryState()
 end)
 

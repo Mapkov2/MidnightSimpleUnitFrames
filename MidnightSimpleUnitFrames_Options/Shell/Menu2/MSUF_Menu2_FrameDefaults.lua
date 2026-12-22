@@ -235,6 +235,7 @@ local function GroupAuras(edit, group, id)
     if changed then M.GroupPage.QueueGF(group, "auras") end
 end
 
+local laneDefaults
 local function Auras(edit, field)
     local model, id = M.AurasParts.Model, field.id
     local suffix, key = id:sub(1,1):upper() .. id:sub(2), auraKeys[id]
@@ -243,10 +244,12 @@ local function Auras(edit, field)
     local lane = edit.only and edit.only:match("^auras3%.perUnit%.%a+1%.(.+)$")
     local original
     if lane then original = M.UnitEditorReset.Read(edit.db, edit.only) end
+    -- An unsaved lane slot shows the lane's own default on its page and on the frame, not the factory profile's value.
+    laneDefaults = laneDefaults or MSUF.MSUF_Auras3.LaneKeySchema.SeedDefaults()
     local function Accept(unit, record, area, prop)
         local current = record[area] and record[area][prop]
         local sibling = lane and current == original and lane == area .. "." .. prop
-        return Change(edit, "auras3.perUnit." .. unit .. "." .. area .. "." .. prop, current, FACTORY, nil, sibling)
+        return Change(edit, "auras3.perUnit." .. unit .. "." .. area .. "." .. prop, current, laneDefaults[prop], nil, sibling)
     end
     if edit.only and edit.only:match("^gf_") then
         return GroupAuras(edit, edit.only:match("^gf_([^.]+)"), id)
