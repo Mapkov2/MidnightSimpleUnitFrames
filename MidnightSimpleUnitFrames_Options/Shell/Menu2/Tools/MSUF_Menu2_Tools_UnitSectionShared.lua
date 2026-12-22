@@ -661,10 +661,11 @@ function Shared.CustomAnchorEditor(ctx, parent, opts)
     local function WithHistory(title, key, fn)
         M.RunWithHistory(type(title) == "function" and title() or title, type(key) == "function" and key() or key, fn)
     end
+    box:HookScript("OnEditFocusGained", function(self) self._msuf2EditProfile = MSUF.ProfileRuntime.Identity() end)
     box:SetScript("OnEnterPressed", function(self)
         if opts.canWrite and not opts.canWrite() then return end
         local value = self:GetText() or ""
-        if value == "" and CustomName() == "" then self:ClearFocus() return end
+        if value == "" and CustomName() == "" or W.TypedForOtherProfile(self) then self:ClearFocus() return end
         WithHistory(opts.commitTitle or "Set Anchor", opts.commitKey, function() if opts.setValue then opts.setValue(value, "commit") end end)
         self:ClearFocus()
     end)

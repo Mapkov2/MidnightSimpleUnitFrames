@@ -1232,11 +1232,18 @@ local function CreateSliderValueCluster(section, slider, editW, valueH)
     slider._msuf2StepButtons = { minus, plus }
     return minus, edit, plus
 end
+--- True for an edit box that got the focus in another profile: what was typed for one profile never lands in the next.
+local function TypedForOtherProfile(edit)
+    local profile = edit._msuf2EditProfile
+    return profile ~= nil and not MSUF.ProfileRuntime.IsCurrentIdentity(profile)
+end
+W.TypedForOtherProfile = TypedForOtherProfile
 --- Value edit box of a slider: Enter and focus loss commit, Escape restores.
 local function WireSliderEditBox(slider, edit, FormatValue)
     local function CommitEdit(self)
         local text = self:GetText()
         if text == self._msuf2EditStartText or (slider.IsEnabled and not slider:IsEnabled()) then return end
+        if TypedForOtherProfile(self) then return end
         if self._msuf2EditStartValue ~= nil and slider:GetValue() ~= self._msuf2EditStartValue then return end
         local v = ParseSliderInput(slider, text)
         if v ~= nil then slider:SetValue(v) end
@@ -1256,6 +1263,7 @@ local function WireSliderEditBox(slider, edit, FormatValue)
         slider._msuf2Editing = true
         self._msuf2EditStartText = self:GetText()
         self._msuf2EditStartValue = slider:GetValue()
+        self._msuf2EditProfile = MSUF.ProfileRuntime.Identity()
         if self.HighlightText then self:HighlightText() end
     end)
     edit:SetScript("OnEditFocusLost", function(self)
@@ -1263,6 +1271,7 @@ local function WireSliderEditBox(slider, edit, FormatValue)
         slider._msuf2Editing = nil
         self._msuf2EditStartText = nil
         self._msuf2EditStartValue = nil
+        self._msuf2EditProfile = nil
         self:SetText(FormatValue(slider:GetValue()))
         if self.HighlightText then self:HighlightText(0, 0) end
     end)
@@ -1660,16 +1669,25 @@ local function TextInputEscape(self)
 end
 local function TextInputEnter(self)
     self._msuf2SkipBlurCommit = true
-    if self._msuf2OnCommit then self._msuf2OnCommit(self:GetText() or "") end
+    if self._msuf2OnCommit and not TypedForOtherProfile(self) then self._msuf2OnCommit(self:GetText() or "") end
     self:ClearFocus()
     self._msuf2SkipBlurCommit = nil
 end
+local function TextInputFocus(self)
+    self._msuf2EditStartText = self:GetText()
+    -- A draft, such as the name for a new profile, belongs to no profile and stays.
+    local command = self._msuf2CommandAction
+    if command and command.classification ~= "ephemeral" then self._msuf2EditProfile = MSUF.ProfileRuntime.Identity() end
+end
 local function TextInputBlur(self)
-    if self._msuf2CommitOnBlur and not self._msuf2SkipBlurCommit and self._msuf2OnCommit
+    if TypedForOtherProfile(self) then
+        -- The refresh of the profile change left the focused box alone.
+        M.RequestRefresh(nil, "profile-change")
+    elseif self._msuf2CommitOnBlur and not self._msuf2SkipBlurCommit and self._msuf2OnCommit
         and self:GetText() ~= self._msuf2EditStartText then
         self._msuf2OnCommit(self:GetText() or "")
     end
-    self._msuf2EditStartText = nil
+    self._msuf2EditStartText, self._msuf2EditProfile = nil, nil
 end
 local function TextInputSetOnValueCommitted(self, fn) self._msuf2OnCommit = fn end
 
@@ -1697,7 +1715,7 @@ function W.TextInput(section, label, width, translatedLabel)
     edit.SetOnValueCommitted = TextInputSetOnValueCommitted
     edit:SetScript("OnEscapePressed", TextInputEscape)
     edit:SetScript("OnEnterPressed", TextInputEnter)
-    edit:SetScript("OnEditFocusGained", function(self) self._msuf2EditStartText = self:GetText() end)
+    edit:SetScript("OnEditFocusGained", TextInputFocus)
     edit:SetScript("OnEditFocusLost", TextInputBlur)
     return edit
 end
