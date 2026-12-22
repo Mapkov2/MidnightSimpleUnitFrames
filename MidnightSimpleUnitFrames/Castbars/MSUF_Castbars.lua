@@ -3,7 +3,6 @@
 local _, MSUF = ...
 local Castbars = MSUF.Require("MSUF", "Castbars/MSUF_Castbars.lua").Castbars
 local Bridge = Castbars.Bridge
-local ChannelTicks = Castbars.ChannelTicks
 local Config = Castbars.Config
 local Core = Castbars.Core
 local Empower = Castbars.Empower
@@ -183,26 +182,6 @@ local function SetPlayerCastbarEventsRegistered(frame, enabled)
     frame._msufPlayerEventsRegistered = nil
 end
 
-local function HardHidePlayerCastbar(frame)
-    if not frame then return end
-
-    if frame.hideTimer and frame.hideTimer.Cancel then frame.hideTimer:Cancel() end
-    frame.hideTimer = nil
-    if frame.SetScript then frame:SetScript("OnUpdate", nil) end
-
-    frame.interruptFeedbackEndTime = nil
-    frame.MSUF_castActive = false
-    -- Its STOP event is no longer registered, and a kept flag blocks every later cast.
-    Utils.ClearEmpowerState(frame)
-    if frame.timeText then frame.timeText:SetText("") end
-    if frame.latencyBar then frame.latencyBar:Hide() end
-    if type(ChannelTicks.PlayerChannelHasteMarkers_Hide) == "function" then
-        ChannelTicks.PlayerChannelHasteMarkers_Hide(frame)
-    end
-    if UnregisterCastbar then UnregisterCastbar(frame) end
-    frame:Hide()
-end
-
 local function InitializeExistingPlayerCast()
     local playerFrame = Frames.player
     if not (playerFrame and playerFrame._msufPlayerEventsRegistered and PlayerCastbarCast) then return end
@@ -378,7 +357,7 @@ local function PlayerCastbarApplyBackendState()
 
     if Frames.player then
         SetPlayerCastbarEventsRegistered(Frames.player, false)
-        HardHidePlayerCastbar(Frames.player)
+        Player.PlayerCastbar_Disable(Frames.player)
     end
     return nil
 end

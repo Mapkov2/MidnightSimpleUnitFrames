@@ -1337,6 +1337,12 @@ local function DisablePlayerCastbar(frame)
     frame._msufSoftResyncToken = (frame._msufSoftResyncToken or 0) + 1
     frame._msufSoftResyncScheduledToken = nil
     InvalidatePlayerInterruptHide(frame)
+    if frame.hideTimer and frame.hideTimer.Cancel then frame.hideTimer:Cancel() end
+    frame.hideTimer = nil
+    if frame.isEmpower then ClearEmpower(frame, false) end
+    frame.MSUF_castActive = false
+    frame.MSUF_wantsEmpower = nil
+    HideChannelHasteMarkers(frame)
     DisableFrameOnUpdate(frame)
     ReleaseRuntimeActive(frame)
     if Manager.UnregisterCastbar then Manager.UnregisterCastbar(frame) end
@@ -1743,4 +1749,5 @@ Player.PlayerCastbar_UpdateLatencyZone = UpdateLatencyZone
 Publish("MSUF_PlayerCastbar_UpdateLatencyZone", Player.PlayerCastbar_UpdateLatencyZone)
 Player.PlayerCastbar_UpdateColorForInterruptible = UpdateColorForInterruptible
 Player.PlayerCastbar_Cast = CastPlayerCastbar
+Player.PlayerCastbar_Disable = DisablePlayerCastbar
 Player.PlayerCastbar_OnEvent = PlayerCastbarOnEvent

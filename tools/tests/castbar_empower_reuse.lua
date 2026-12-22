@@ -70,7 +70,7 @@ print("castbar_empower_reuse: PASS")
 -- restricted cast tuples. Timings belong to the existing runtime unchanged.
 local World = dofile(root .. "/tools/tests/castbar_secret_world.lua")
 for _, secret in ipairs({ false, true }) do
-    local world = World.New(root, { budget = true, playerClass = "EVOKER" })
+    local world = World.New(root, { budget = true, playerClass = "EVOKER", flavor = arg[2] })
     local env = world.env
     world.core.Require("MSUF_EnsureDB", "empower reuse test")(true)
     env.MSUF_DB.gameplay.enablePlayerTotems = false
@@ -135,6 +135,36 @@ for _, secret in ipairs({ false, true }) do
     end
     CheckRecovery(504, 505)
     CheckRecovery(nil, nil)
+
+    world:StartCast("player", "Next cast", 2, 504)
+    Fire("UNIT_SPELLCAST_START", 504)
+    assert(player:IsShown() and player.MSUF_castActive == true and not player.isEmpower, "post-empower cast missing")
+    local function Switch(backend)
+        world.core.Castbars.Backend.Set("player", backend, env.MSUF_DB.general)
+        world.core.Require("MSUF_Castbars_OnSettingsChanged", "empower reuse test")()
+    end
+    world.casting.player = nil
+    Fire("UNIT_SPELLCAST_STOP", 504)
+    world:StartChannel("player", "Fire Breath", 3, 505, { empowered = true, spellID = 357208 })
+    Fire("UNIT_SPELLCAST_EMPOWER_START", 505)
+    assert(player.isEmpower, "second Empower did not start")
+    Switch("HIDE")
+    assert(not player:IsShown() and player.isEmpower == nil and not player._msufActiveCastBarID, "disabled bar retained Empower")
+    world.channeling.player = nil
+    Switch("MSUF")
+    world:Advance(0.2)
+    world:StartCast("player", "Living Flame", 2, 506)
+    Fire("UNIT_SPELLCAST_START", 506)
+    assert(player:IsShown() and player.MSUF_castActive and not player.isEmpower, "re-enabled player suppressed a normal cast")
+    if not secret then assert(player.castText:GetText():find("Living Flame", 1, true), "old label survived Empower") end
+    world.casting.player = nil
+    Fire("UNIT_SPELLCAST_INTERRUPTED", 506)
+    assert(player._msufPlayerInterruptHidePending, "interrupt feedback fixture")
+    Switch("BLIZZARD")
+    assert(not player._msufPlayerInterruptHidePending and not player._msufPlayerInterruptHideToken, "old interrupt callback armed")
+    world:StartCast("player", "Blizzard-owned cast", 10, 507)
+    world:Advance(6)
+    assert(not player:IsShown(), "old feedback timer revived the disabled bar")
     local violations = watch()
     assert(#violations == 0, table.concat(violations, " | "))
     assert(#world.errors == 0, table.concat(world.errors, " | "))
