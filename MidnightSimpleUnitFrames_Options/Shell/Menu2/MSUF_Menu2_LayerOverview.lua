@@ -757,12 +757,7 @@ local function WriteBarOutline(row, edit, key, value, reason, fieldLabel)
     return RunLayerHistory(row, function()
         local default = key == "barOutlineLayer" and 0 or "AUTO"
         M.GlobalPage.ScopeWrite(edit.scope, "hlOverride", M.GlobalPage.Bars(), key, value, default)
-        if type(M.RequestGeneralDomains) == "function" then
-            M.RequestGeneralDomains(reason, {
-                preview = true, applyAll = false, bars = true,
-                barsScope = BarOutlineApplyScope(edit.scope),
-            })
-        end
+        M.ApplyService.RequestBarOutline(reason, BarOutlineApplyScope(edit.scope))
         return true
     end, fieldLabel) ~= false
 end

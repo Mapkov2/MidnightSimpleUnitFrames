@@ -43,4 +43,20 @@ Fresh("gf_party", true)
 assert(M.LayerOverview.SetLayerValue(Row("bars.gf_party.barOutlineLayer"), 7), "the second party edit was refused")
 assert(db.gf_party.hlOverride == true and Owned(db.gf_party, "absorbBarTexture"), "a saved Custom settings switch was changed")
 
+-- The live unit frame follows a layer edit of All frames and of its own row at once, without a second request.
+assert(core.UF.Factory.SpawnAll(), "the unit frames did not spawn")
+mw:RunTimers()
+local frame = assert(core.UF.frames.player)
+local overlay = assert(frame.MSUFBorderOverlay, "the player frame has no outline")
+for _, case in ipairs({ { "shared", 14 }, { "player", 20 } }) do
+    local before = overlay:GetFrameLevel()
+    assert(M.LayerOverview.SetLayerValue(Row("bars." .. case[1] .. ".barOutlineLayer"), case[2]), case[1] .. ": the layer edit was refused")
+    mw:RunTimers()
+    local level = overlay:GetFrameLevel()
+    assert(frame.MSUFSpec.border.layer == case[2] and level > before, case[1] .. ": the live outline kept its old level " .. before)
+    M.ApplyService.RequestBarOutline("CONTROL", case[1])
+    mw:RunTimers()
+    assert(overlay:GetFrameLevel() == level, case[1] .. ": the edit left work for a later outline refresh")
+end
+
 print("menu_layer_outline_owner_smoke (" .. flavor .. "): ok")
