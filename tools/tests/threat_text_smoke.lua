@@ -909,6 +909,7 @@ local function CompileStatus(configRelative, namespace, db)
     load("Libs/MSUFUnitFrames/MSUF_UF_Core.lua")
     load("UnitFrames/Engine/MSUF_UF_Shared.lua")
     load("UnitFrames/Engine/Elements/MSUF_UF_PortraitDetails.lua")
+    load("Kernel/MSUF_Lifecycle.lua")
     load("UnitFrames/Engine/MSUF_UF_Config_Status.lua")
     load(configRelative)
     _G.MSUF_InitProfiles = function() end
