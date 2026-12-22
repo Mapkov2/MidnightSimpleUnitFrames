@@ -8,30 +8,28 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "AE10724B97A759AA7FD51524E2712A85622196E3CA97F3BFD83194C0C3B5AB5F",
-    currentVersion = "8.0.0-beta5",
+    sourceSha256 = "FD7227A7F56D28EF0B96B06F4CBD74B7A812DDEBA2D6FDF0636780750CB60A89",
+    currentVersion = "8.0.0-beta6",
     historyFromVersion = "6.02",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-beta5",
+    rangeLabel = "7.0.51 -> 8.0.0-beta6",
     _hasEntries = true,
 }
 
 local payload = [==[
-E	8.0.0-beta5	2026-12-22	
+E	8.0.0-beta6	2026-12-22	
 S	Highlights
-L	Find a covered frame in Edit Mode. Search the element list by name, including aura groups. Choose Only show this to work on one element at a time.
-L	Check spacing while dragging. See the gaps to nearby elements and keep track of the frames in a group selection.
-L	Try difficult layouts before a fight. Use Sample in the unit frame preview to test long names, boss health, heal absorbs, full aura rows and long casts without changing your profile.
-S	Setup and editing
-B	Return to first setup after opening profile import. With MSUF Suite installed, quick setup now carries your frame choices into the Suite installer.
-B	Keep undo and redo steps when reopening the menu. Discarding an Edit Mode session also restores participating add-on elements.
-B	See current and proposed values when copying frame dimensions, text sizes and overrides. Each frame remembers the section you last edited.
-B	Reset a frame together with its castbar. Switching sections cancels an outdated reset prompt.
-B	With Suite 0.94 Beta, position the Loss of Control alert using a sample at its Blizzard Edit Mode anchor.
-S	Search and fixes
-B	Search understands more questions in English and German and shows where each setting lives. Updated labels and translations across all twelve locales.
-B	Detached player power bars keep their position as class resources change. Applying a look now resolves inherited health colors more reliably.
-B	Reduced repeated work during castbar, aura, class resource, health and absorb updates.
+L	Keep your frame colors when you cancel. Canceling a color change restores each frame's own color, even when you edited several frames together.
+L	Track casts through UI changes. Active casts keep updating while the interface is hidden. Late spell updates no longer leave the player castbar stuck after an empowered cast.
+L	Keep important auras in view. Custom Priority can now show an active spell farther down your list even when the icon limit is low.
+S	Auras and group frames
+B	Fixed debuffs show the dispel borders and symbols you selected. The reminder preview uses the same spell order as your frames.
+B	Changes to Boss and Arena auras reach every frame in the group. Opening settings preserves individual boss icon sizes.
+B	Shields and incoming heals keep their out-of-range opacity when colors refresh.
+S	Editing and profiles
+B	Typed positions now place timer bars and the detached global cooldown bar where you expect. Clicking the preview without dragging keeps Fit enabled.
+B	Search opens the matching aura list. Gamepad users can open the selected mover directly and return to the menu after answering a prompt.
+B	Switching profiles outside the menu preserves inactive status settings. Turning off MSUF scaling leaves subsequent changes to Blizzard's UI scale in place.
 E	7.0.51	2026-11-28	
 S	Fixes
 B	Fixed a thin gap between the health bar texture and the frame outline on rectangular unit frames and in party and raid previews on Retail and WoW Forever.
