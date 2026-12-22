@@ -99,6 +99,10 @@ local STATIC_ROW_CLIENT_CAPABILITY = {
     -- system, which only the Mainline family (Midnight and WoW Forever) has; the
     -- page builds the switch there only (MSUF_Menu2_Misc.lua).
     ["id\031opt_misc\031menu2%2Eopt%2Emisc%2Eglobal%2Esetting%2Eplayer%2Eresource%2Eping%2Eenabled"] = "IsRetail",
+    -- Miscellaneous > Unit frame tooltips and Group Auras > MSUF Highlights: built on Mainline and WoW Forever only.
+    ["id\031opt_misc\031menu2%2Eopt%2Emisc%2Eglobal%2Esetting%2Etooltip%2Eshow%2Eaura%2Espell%2Eids"] = "IsRetail",
+    ["id\031opt_misc\031menu2%2Eopt%2Emisc%2Eglobal%2Esetting%2Etooltip%2Eshow%2Eaura%2Ecaster%2Enames"] = "IsRetail",
+    ["id\031gf_auras\031menu2%2Egf_auras%2Eauras%2Egroup-workspace%2Elane%2Ebuff%2Efilters%2Enative%2Emsuf-group-highlights-v1"] = "IsRetail",
     -- Castbar > Empowered Casts, built on Midnight only (Specs/MSUF_Menu2_Specs_CastbarGlobal.lua);
     -- WoW Forever shares the index file.
     ["id\031opt_castbar\031menu2%2Eopt%2Ecastbar%2Eglobal%2Eempowered%2Eempower%2Ecolor%2Estages"] = "HasEmpoweredCasts",
@@ -179,6 +183,16 @@ local function StaticRowsWithoutClientSupport()
         gcdHidden = gcdHidden,
     }
     return staticRowsWithoutClientSupport
+end
+
+--- Whether this client builds the control a saved link names, by the rules that drop the static rows from search.
+function Search.ClientHasControl(pageKey, sectionId, controlId, settingKey)
+    local unsupported = StaticRowsWithoutClientSupport()
+    local config = unsupported.config
+    return M.PageDescriptor(pageKey) ~= nil and not unsupported[CatalogSearchIdentity("id", pageKey, controlId)]
+        and not (config.clientOnly[settingKey] and not config.built[settingKey])
+        and not (config.gcdHidden and sectionId == "castbar_gcd")
+        and (not config.supportsSetting or config.supportsSetting(settingKey))
 end
 
 --- Static inventory for controls whose page has never been built. A live widget

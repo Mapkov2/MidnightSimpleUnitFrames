@@ -1601,7 +1601,7 @@ Stable release of MSUF 6.50 for all supported clients, including Retail WoW 12.1
 - **Pet Target:** a separate frame for your pet's target, with independent styling, settings, preview and placement.
 <!-- msuf-menu-link: {"pageKey":"uf_pettarget","sectionId":"frame_basics","controlId":"menu2.uf_pettarget.unit.basics.enabled","settingKey":"pettarget.enabled","prepareKind":"","prepareValue":"","query":"pet target enable","label":"Pet Target"} -->
 - **Pet Auras:** configurable buff and debuff lanes directly on the Pet frame, plus client-supported Pet XP and Pet Happiness.
-<!-- msuf-menu-link: {"pageKey":"uf_pet","sectionId":"auras","controlId":"menu2.uf_pet.auras.unit-workspace.lane.buff.layout.visible","settingKey":"auras3.pet.buff.visible","prepareKind":"","prepareValue":"","query":"pet buff aura visible","label":"Pet buff visibility"} -->
+<!-- msuf-menu-link: {"pageKey":"uf_pet","sectionId":"auras","controlId":"menu2.uf_pet.auras.unit-workspace.lane.buff.layout.visible","settingKey":"auras3.perUnit.pet.layoutShared.showBuffs","prepareKind":"unitAuraWorkspace","prepareValue":"buff_layout","query":"pet buff aura visible","label":"Pet buff visibility"} -->
 - **Slanted Frames:** angular shapes for supported Unit and Group Frames, Power bars, castbars and Class Resources. True Outline and Texture borders now follow both Slanted and Rounded edges, keep the selected outline color, and each frame scope can use its own cut direction.
 <!-- msuf-menu-link: {"pageKey":"opt_bars","sectionId":"bars_slanted","controlId":"menu2.opt.bars.global.slanted.enabled","settingKey":"bars.slantedBarsEnabled","prepareKind":"","prepareValue":"","query":"enable slanted bars","label":"Enable slanted bars"} -->
 - **Cosmetic Texture Layering:** decorate each Unit Frame with up to three independent texture layers. Choose textures or supported Blizzard artwork and adjust placement, size, opacity, colors, crop and mirroring, with matching previews.
@@ -1719,20 +1719,20 @@ Stable release of MSUF 6.50 for all supported clients, including Retail WoW 12.1
 - **Out-of-combat hiding:** optionally hide Player Power together with Class Resource when Hide out of combat is enabled. Edit Mode keeps both visible for placement.
 <!-- msuf-menu-link: {"pageKey":"classpower","sectionId":"classpower_visibility","controlId":"menu2.classpower.advanced.visibility.sync.player.power.ooc","settingKey":"bars.classPowerSyncPlayerPowerOOC","prepareKind":"classPowerWorkspace","prepareValue":"class","query":"hide player power with class resource","label":"Hide player power with Class Resource"} -->
 - **Explicit Mana and Alternative Mana:** client-specific resource selection, placement and text settings remain available alongside the main class resource.
-<!-- msuf-menu-link: {"pageKey":"classpower","sectionId":"classpower_detached_power","controlId":"menu2.classpower.advanced.detached.power.layout.resource.source","settingKey":"player.playerPowerSource","prepareKind":"classPowerWorkspace","prepareValue":"power","query":"mana automatic displayed resource","label":"Displayed resource"} -->
+<!-- msuf-menu-link: {"pageKey":"uf_player","sectionId":"power_bar","controlId":"menu2.uf_player.unit.power.resource_source","settingKey":"player.playerPowerSource","prepareKind":"","prepareValue":"","query":"mana automatic displayed resource","label":"Displayed resource"} -->
 - **Additional resource colors:** helper colors are available under Colors > Additional resource colors.
 <!-- msuf-menu-link: {"pageKey":"opt_colors","sectionId":"colors_resource_extras","controlId":"menu2.colors.advanced.resource.extras.mana.cost.color","settingKey":"bars.manaCostColor","prepareKind":"","prepareValue":"","query":"additional resource colors","label":"Mana spend preview"} -->
 
 ### Auras and castbars
 
 - **Pet aura lanes:** configure Pet buffs and debuffs independently on the Pet page.
-<!-- msuf-menu-link: {"pageKey":"uf_pet","sectionId":"auras","controlId":"menu2.uf_pet.auras.unit-workspace.lane.buff.layout.visible","settingKey":"auras3.pet.buff.visible","prepareKind":"","prepareValue":"","query":"pet buff aura visible","label":"Pet buff visibility"} -->
+<!-- msuf-menu-link: {"pageKey":"uf_pet","sectionId":"auras","controlId":"menu2.uf_pet.auras.unit-workspace.lane.buff.layout.visible","settingKey":"auras3.perUnit.pet.layoutShared.showBuffs","prepareKind":"unitAuraWorkspace","prepareValue":"buff_layout","query":"pet buff aura visible","label":"Pet buff visibility"} -->
 - **Rank-aware Classic matching:** Era, TBC and Mists can match readable aura names when spell ranks or cast IDs differ from the visible aura ID. Their generated alias catalogs are no longer loaded or packaged.
 <!-- msuf-menu-link: none -->
 - **Forever aura aliases:** rebuilt the localized spell-name catalog from all eleven build-70009 locale exports and revalidated the curated aura IDs.
 <!-- msuf-menu-link: none -->
 - **Aura workspaces:** the unified line includes scope-specific ordering and filtering, the curated MSUF Highlights Group Buff filter, custom-priority containers and combat collection in the blacklist workspace.
-<!-- msuf-menu-link: {"pageKey":"gf_auras","sectionId":"auras","controlId":"menu2.gf_auras.auras.group-workspace.lane.buff.tool-selector","settingKey":"gf_party.auras.buff.filterToken","prepareKind":"groupAuraWorkspace","prepareValue":"party_buff_filters","query":"msuf highlights buff filter","label":"MSUF Highlights"} -->
+<!-- msuf-menu-link: {"pageKey":"gf_auras","sectionId":"auras","controlId":"menu2.gf_auras.auras.group-workspace.lane.buff.filters.native.msuf-group-highlights-v1","settingKey":"","prepareKind":"groupAuraWorkspace","prepareValue":"party_buff_filters","query":"msuf highlights buff filter","label":"MSUF Highlights"} -->
 - **Native Mainline tooltip options:** aura caster names and spell IDs follow client availability.
 <!-- msuf-menu-link: {"pageKey":"opt_misc","sectionId":"misc_tooltips","controlId":"menu2.opt.misc.global.setting.tooltip.show.aura.caster.names","settingKey":"general.tooltipShowAuraCasterNames","prepareKind":"","prepareValue":"","query":"aura tooltip caster names","label":"Show caster names in aura tooltips"} -->
 - **Independent GCD bar:** supported clients can position it separately, with size, opacity, time and spell display, idle-background and combat-only options.
@@ -1750,7 +1750,7 @@ Stable release of MSUF 6.50 for all supported clients, including Retail WoW 12.1
 - **Interrupt readiness:** tracks only interrupts the character has learned, including Demonology's Axe Toss through Command Demon. Spells of another specialization and missing pets no longer count as a ready interrupt.
 <!-- msuf-menu-link: {"pageKey":"opt_castbar","sectionId":"castbar_interrupt_ready","controlId":"menu2.opt.castbar.global.interrupt.ready.kick.ready.show.target","settingKey":"general.kickReadyShowTarget","prepareKind":"","prepareValue":"","query":"show on target castbar","label":"Show on Target castbar"} -->
 - **Corner Show when missing:** corner indicators set to Show when missing light up while the aura is missing on Classic clients. Retail and WoW Forever explain why the choice is unavailable there and keep the saved setting.
-<!-- msuf-menu-link: {"pageKey":"gf_indicators","sectionId":"ci","controlId":"menu2.gf_indicators.group.corner.editor.mode","settingKey":"gf_party.ciCustomTL.mode","prepareKind":"groupCornerSlot","prepareValue":"party_TL","query":"corner indicator show when missing","label":"When"} -->
+<!-- msuf-menu-link: {"pageKey":"gf_indicators","sectionId":"ci","controlId":"menu2.gf_indicators.group.corner.editor.mode","settingKey":"","prepareKind":"groupScope","prepareValue":"party","query":"corner indicator show when missing","label":"When"} -->
 
 ### WoW Forever Swing Timers and buff coverage
 
@@ -2004,7 +2004,7 @@ Release candidate for MSUF 6.50, including the latest menu, preview, portrait an
 - **Pet Target:** a separate frame for your pet's target, with independent styling, settings, preview and placement.
 <!-- msuf-menu-link: {"pageKey":"uf_pettarget","sectionId":"frame_basics","controlId":"menu2.uf_pettarget.unit.basics.enabled","settingKey":"pettarget.enabled","prepareKind":"","prepareValue":"","query":"pet target enable","label":"Pet Target"} -->
 - **Pet Auras:** configurable buff and debuff lanes directly on the Pet frame, plus client-supported Pet XP and Pet Happiness.
-<!-- msuf-menu-link: {"pageKey":"uf_pet","sectionId":"auras","controlId":"menu2.uf_pet.auras.unit-workspace.lane.buff.layout.visible","settingKey":"auras3.pet.buff.visible","prepareKind":"","prepareValue":"","query":"pet buff aura visible","label":"Pet buff visibility"} -->
+<!-- msuf-menu-link: {"pageKey":"uf_pet","sectionId":"auras","controlId":"menu2.uf_pet.auras.unit-workspace.lane.buff.layout.visible","settingKey":"auras3.perUnit.pet.layoutShared.showBuffs","prepareKind":"unitAuraWorkspace","prepareValue":"buff_layout","query":"pet buff aura visible","label":"Pet buff visibility"} -->
 - **Slanted Frames:** angular shapes for supported Unit and Group Frames, Power bars, castbars and Class Resources. True Outline and Texture borders now follow both Slanted and Rounded edges, keep the selected outline color, and each frame scope can use its own cut direction.
 <!-- msuf-menu-link: {"pageKey":"opt_bars","sectionId":"bars_slanted","controlId":"menu2.opt.bars.global.slanted.enabled","settingKey":"bars.slantedBarsEnabled","prepareKind":"","prepareValue":"","query":"enable slanted bars","label":"Enable slanted bars"} -->
 - **Cosmetic Texture Layering:** decorate each Unit Frame with up to three independent texture layers. Choose textures or supported Blizzard artwork and adjust placement, size, opacity, colors, crop and mirroring, with matching previews.
@@ -2122,20 +2122,20 @@ Release candidate for MSUF 6.50, including the latest menu, preview, portrait an
 - **Out-of-combat hiding:** optionally hide Player Power together with Class Resource when Hide out of combat is enabled. Edit Mode keeps both visible for placement.
 <!-- msuf-menu-link: {"pageKey":"classpower","sectionId":"classpower_visibility","controlId":"menu2.classpower.advanced.visibility.sync.player.power.ooc","settingKey":"bars.classPowerSyncPlayerPowerOOC","prepareKind":"classPowerWorkspace","prepareValue":"class","query":"hide player power with class resource","label":"Hide player power with Class Resource"} -->
 - **Explicit Mana and Alternative Mana:** client-specific resource selection, placement and text settings remain available alongside the main class resource.
-<!-- msuf-menu-link: {"pageKey":"classpower","sectionId":"classpower_detached_power","controlId":"menu2.classpower.advanced.detached.power.layout.resource.source","settingKey":"player.playerPowerSource","prepareKind":"classPowerWorkspace","prepareValue":"power","query":"mana automatic displayed resource","label":"Displayed resource"} -->
+<!-- msuf-menu-link: {"pageKey":"uf_player","sectionId":"power_bar","controlId":"menu2.uf_player.unit.power.resource_source","settingKey":"player.playerPowerSource","prepareKind":"","prepareValue":"","query":"mana automatic displayed resource","label":"Displayed resource"} -->
 - **Additional resource colors:** helper colors are available under Colors > Additional resource colors.
 <!-- msuf-menu-link: {"pageKey":"opt_colors","sectionId":"colors_resource_extras","controlId":"menu2.colors.advanced.resource.extras.mana.cost.color","settingKey":"bars.manaCostColor","prepareKind":"","prepareValue":"","query":"additional resource colors","label":"Mana spend preview"} -->
 
 ### Auras and castbars
 
 - **Pet aura lanes:** configure Pet buffs and debuffs independently on the Pet page.
-<!-- msuf-menu-link: {"pageKey":"uf_pet","sectionId":"auras","controlId":"menu2.uf_pet.auras.unit-workspace.lane.buff.layout.visible","settingKey":"auras3.pet.buff.visible","prepareKind":"","prepareValue":"","query":"pet buff aura visible","label":"Pet buff visibility"} -->
+<!-- msuf-menu-link: {"pageKey":"uf_pet","sectionId":"auras","controlId":"menu2.uf_pet.auras.unit-workspace.lane.buff.layout.visible","settingKey":"auras3.perUnit.pet.layoutShared.showBuffs","prepareKind":"unitAuraWorkspace","prepareValue":"buff_layout","query":"pet buff aura visible","label":"Pet buff visibility"} -->
 - **Rank-aware Classic matching:** Era, TBC and Mists can match readable aura names when spell ranks or cast IDs differ from the visible aura ID. Their generated alias catalogs are no longer loaded or packaged.
 <!-- msuf-menu-link: none -->
 - **Forever aura aliases:** rebuilt the localized spell-name catalog from all eleven build-70009 locale exports and revalidated the curated aura IDs.
 <!-- msuf-menu-link: none -->
 - **Aura workspaces:** the unified line includes scope-specific ordering and filtering, the curated MSUF Highlights Group Buff filter, custom-priority containers and combat collection in the blacklist workspace.
-<!-- msuf-menu-link: {"pageKey":"gf_auras","sectionId":"auras","controlId":"menu2.gf_auras.auras.group-workspace.lane.buff.tool-selector","settingKey":"gf_party.auras.buff.filterToken","prepareKind":"groupAuraWorkspace","prepareValue":"party_buff_filters","query":"msuf highlights buff filter","label":"MSUF Highlights"} -->
+<!-- msuf-menu-link: {"pageKey":"gf_auras","sectionId":"auras","controlId":"menu2.gf_auras.auras.group-workspace.lane.buff.filters.native.msuf-group-highlights-v1","settingKey":"","prepareKind":"groupAuraWorkspace","prepareValue":"party_buff_filters","query":"msuf highlights buff filter","label":"MSUF Highlights"} -->
 - **Native Mainline tooltip options:** aura caster names and spell IDs follow client availability.
 <!-- msuf-menu-link: {"pageKey":"opt_misc","sectionId":"misc_tooltips","controlId":"menu2.opt.misc.global.setting.tooltip.show.aura.caster.names","settingKey":"general.tooltipShowAuraCasterNames","prepareKind":"","prepareValue":"","query":"aura tooltip caster names","label":"Show caster names in aura tooltips"} -->
 - **Independent GCD bar:** supported clients can position it separately, with size, opacity, time and spell display, idle-background and combat-only options.
@@ -2153,7 +2153,7 @@ Release candidate for MSUF 6.50, including the latest menu, preview, portrait an
 - **Interrupt readiness:** tracks only interrupts the character has learned, including Demonology's Axe Toss through Command Demon. Spells of another specialization and missing pets no longer count as a ready interrupt.
 <!-- msuf-menu-link: {"pageKey":"opt_castbar","sectionId":"castbar_interrupt_ready","controlId":"menu2.opt.castbar.global.interrupt.ready.kick.ready.show.target","settingKey":"general.kickReadyShowTarget","prepareKind":"","prepareValue":"","query":"show on target castbar","label":"Show on Target castbar"} -->
 - **Corner Show when missing:** corner indicators set to Show when missing light up while the aura is missing on Classic clients. Retail and WoW Forever explain why the choice is unavailable there and keep the saved setting.
-<!-- msuf-menu-link: {"pageKey":"gf_indicators","sectionId":"ci","controlId":"menu2.gf_indicators.group.corner.editor.mode","settingKey":"gf_party.ciCustomTL.mode","prepareKind":"groupCornerSlot","prepareValue":"party_TL","query":"corner indicator show when missing","label":"When"} -->
+<!-- msuf-menu-link: {"pageKey":"gf_indicators","sectionId":"ci","controlId":"menu2.gf_indicators.group.corner.editor.mode","settingKey":"","prepareKind":"groupScope","prepareValue":"party","query":"corner indicator show when missing","label":"When"} -->
 
 ### WoW Forever Swing Timers and buff coverage
 
@@ -2693,7 +2693,7 @@ Release candidate for MSUF 6.50, including the latest menu, preview, portrait an
 ### Highlights
 
 - **Party and Raid Frames now have a curated MSUF Highlights Buff filter.** It shows 122 important offensive, support, defensive, and healer cooldowns from every group member, including short player effects such as Shadow Dance and shared states such as Shroud, while leaving common rotational buffs out. New and Factory-reset profiles use it by default; existing profiles keep their current filter and can opt in.
-<!-- msuf-menu-link: {"pageKey":"gf_auras","sectionId":"auras","controlId":"menu2.gf_auras.auras.group-workspace.lane.buff.tool-selector","settingKey":"gf_party.auras.buff.filterToken","prepareKind":"groupAuraWorkspace","prepareValue":"party_buff_filters","query":"msuf highlights buff filter","label":"MSUF Highlights"} -->
+<!-- msuf-menu-link: {"pageKey":"gf_auras","sectionId":"auras","controlId":"menu2.gf_auras.auras.group-workspace.lane.buff.filters.native.msuf-group-highlights-v1","settingKey":"","prepareKind":"groupAuraWorkspace","prepareValue":"party_buff_filters","query":"msuf highlights buff filter","label":"MSUF Highlights"} -->
 - **Focus Kick can now stay visible beside the Focus castbar.** The new option keeps the compact interrupt icon while restoring the matching Focus castbar and its normal cast ownership.
 <!-- msuf-menu-link: {"pageKey":"opt_castbar","sectionId":"castbar_focus_kick","controlId":"menu2.opt.castbar.global.focus.kick.focus.kick.show.castbar","settingKey":"general.focusKickShowCastbar","prepareKind":"","prepareValue":"","query":"show castbar with focus kick icon","label":"Show castbar with Focus Kick icon"} -->
 
@@ -2739,9 +2739,9 @@ Release candidate for MSUF 6.50, including the latest menu, preview, portrait an
 - **Boss Range Fade can now update up to 20 times per second.** The new Boss update-rate slider keeps the adaptive standard cadence at zero or continuously checks visible Boss Frames from 1 through 20 updates per second.
 <!-- msuf-menu-link: {"pageKey":"uf_boss","sectionId":"range_fade","controlId":"menu2.uf_boss.unit.range_fade.update_rate","settingKey":"boss.rangeFadeUpdateRate","prepareKind":"","prepareValue":"","query":"boss range update rate","label":"Updates per second"} -->
 - **Class Resources can now keep Player Power Automatic or explicitly display Mana.** The new Displayed resource dropdown preserves the existing class/spec behavior in Automatic mode, while Mana keeps the Player power surface on its Mana pool whenever the character has one.
-<!-- msuf-menu-link: {"pageKey":"classpower","sectionId":"classpower_detached_power","controlId":"menu2.classpower.advanced.detached.power.layout.resource.source","settingKey":"player.playerPowerSource","prepareKind":"classPowerWorkspace","prepareValue":"power","query":"mana automatic displayed resource","label":"Displayed resource"} -->
+<!-- msuf-menu-link: {"pageKey":"uf_player","sectionId":"power_bar","controlId":"menu2.uf_player.unit.power.resource_source","settingKey":"player.playerPowerSource","prepareKind":"","prepareValue":"","query":"mana automatic displayed resource","label":"Displayed resource"} -->
 - **Class Resource text can now show Current, Maximum, or Current / Maximum.** The new Resource text selector keeps Automatic as the untouched resource-specific default, while explicit modes change only the central resource value.
-<!-- msuf-menu-link: {"pageKey":"classpower","sectionId":"classpower_visuals","controlId":"menu2.classpower.advanced.style.text.mode","settingKey":"bars.classPowerTextMode","prepareKind":"classPowerWorkspace","prepareValue":"class","query":"class resource text mode","label":"Resource text"} -->
+<!-- msuf-menu-link: {"pageKey":"classpower","sectionId":"classpower_visuals","controlId":"menu2.classpower.advanced.style.text.mode","settingKey":"bars.classPowerTextMode","prepareKind":"classPowerStyleTab","prepareValue":"text","query":"class resource text mode","label":"Resource text"} -->
 - **MiniAuras and MiniCC now work with MSUF Party and Raid Frames again.** The event-driven frame provider refreshes only when the authoritative Group Frame registry changes, without polling the roster or frame list.
 <!-- msuf-menu-link: none -->
 
@@ -2773,7 +2773,7 @@ Release candidate for MSUF 6.50, including the latest menu, preview, portrait an
 ### Highlights
 
 - **Expanded Buff Tracking is back for Custom 1-3 aura containers.** Every whitelisted spell keeps a fixed slot, missing buffs show as dimmed placeholders, and the same slots can securely cast spells or use bound items when clicked.
-<!-- msuf-menu-link: {"pageKey":"uf_player","sectionId":"auras","controlId":"menu2.uf_player.auras.unit-workspace.container-selector","settingKey":"auras3.player.custom1.placed.reminderEnabled","prepareKind":"unitAuraWorkspace","prepareValue":"custom1_reminder","query":"buff reminder fixed slots","label":"Buff Reminder"} -->
+<!-- msuf-menu-link: {"pageKey":"uf_player","sectionId":"auras","controlId":"menu2.uf_player.auras.custom-container.reminder.enabled","settingKey":"auras3.customContainers.perUnit.player.items.1.placed.reminderEnabled","prepareKind":"unitAuraWorkspace","prepareValue":"custom1_setup","query":"buff reminder fixed slots","label":"Buff Reminder"} -->
 
 ### Changes
 
@@ -2845,11 +2845,11 @@ Release candidate for MSUF 6.50, including the latest menu, preview, portrait an
 ### Highlights
 
 - Added dynamic **Custom Priority** ordering for **Dots on target** and Custom 1-3 aura containers, keeping the configured spell order compact and stable as tracked auras appear or expire.
-<!-- msuf-menu-link: {"pageKey":"uf_target","sectionId":"auras","controlId":"menu2.uf_target.auras.unit-workspace.container-selector","settingKey":"auras3.target.custom4.placed.sortMethod","prepareKind":"unitAuraWorkspace","prepareValue":"custom4_behavior","query":"dots on target custom priority","label":"Custom Priority"} -->
+<!-- msuf-menu-link: {"pageKey":"uf_target","sectionId":"auras","controlId":"menu2.uf_target.auras.custom-container.custom4.ordering.debuff-sort-method","settingKey":"auras3.customContainers.perUnit.target.items.4.placed.sortMethod","prepareKind":"unitAuraWorkspace","prepareValue":"custom4_behavior","query":"dots on target custom priority","label":"Custom Priority"} -->
 - Added a **combat aura scanner** to the Unitframe blacklist workspace: one click closes the menu, keeps capturing every blockable aura with its icon until combat ends, then reopens the menu with the collected list, ready to block.
-<!-- msuf-menu-link: {"pageKey":"uf_target","sectionId":"auras","controlId":"menu2.uf_target.auras.unit-workspace.container-selector","settingKey":"auras3.target.debuff.blacklist.hidePermanent","prepareKind":"unitAuraWorkspace","prepareValue":"debuff_blacklist","query":"target debuff blacklist","label":"Combat scan"} -->
+<!-- msuf-menu-link: {"pageKey":"uf_target","sectionId":"uf_target_aura_lists","controlId":"menu2.aura_lists.card","settingKey":"","prepareKind":"coreAuraList","prepareValue":"debuff","query":"target debuff blacklist","label":"Combat scan"} -->
 - Manual blacklist entries are now verified by **Spell ID** against the live unit: when your cast's ID differs from the aura's actual ID, MSUF warns and offers to block the real aura ID instead.
-<!-- msuf-menu-link: {"pageKey":"uf_target","sectionId":"auras","controlId":"menu2.uf_target.auras.unit-workspace.container-selector","settingKey":"auras3.target.debuff.blacklist.hidePermanent","prepareKind":"unitAuraWorkspace","prepareValue":"debuff_blacklist","query":"target debuff blacklist","label":"Blacklist"} -->
+<!-- msuf-menu-link: {"pageKey":"uf_target","sectionId":"uf_target_aura_lists","controlId":"menu2.aura_lists.card","settingKey":"","prepareKind":"coreAuraList","prepareValue":"debuff","query":"target debuff blacklist","label":"Blacklist"} -->
 - Added an optional **Show spell IDs in aura tooltips** toggle that keeps the native 12.1 tooltip option enabled across logins.
 <!-- msuf-menu-link: {"pageKey":"opt_misc","sectionId":"misc_tooltips","controlId":"menu2.opt.misc.global.setting.tooltip.show.aura.spell.ids","settingKey":"general.tooltipShowAuraSpellIDs","query":"spell ids","label":"Aura tooltip spell IDs"} -->
 - Added an optional **Boss Number** status indicator so boss frames can show their encounter index directly on the frame.

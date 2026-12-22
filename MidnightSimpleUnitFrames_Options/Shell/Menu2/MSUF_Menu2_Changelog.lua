@@ -47,16 +47,8 @@ local function SeenField(source)
 end
 
 local function ChangelogLinkSupported(link)
-    if type(link) ~= "table" or not M.SupportsSearchTarget(link.pageKey, link.settingKey, link.prepareKind, link.prepareValue) then
-        return false
-    end
-    if link.settingKey == "player.pvpIndicatorCountdownEnabled" then
-        return MSUF.UF.Config.Status.SupportsPVPCountdown("player")
-    end
-    if link.pageKey == "classpower" and (link.sectionId == "classpower_resource_pain" or link.sectionId == "classpower_resource_arcane") then
-        return MSUF.Client.IsRetail == true and not MSUF.Client.IsForever
-    end
-    return true
+    return type(link) == "table" and M.SupportsSearchTarget(link.pageKey, link.settingKey, link.prepareKind, link.prepareValue)
+        and M.Search.ClientHasControl(link.pageKey, link.sectionId, link.controlId, link.settingKey)
 end
 
 function M.GetChangelogBullet(value)

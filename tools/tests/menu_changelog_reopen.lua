@@ -1,8 +1,15 @@
 local root = assert(arg[1])
+for row in io.lines(root .. "/MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua") do
+    assert(not row:find("^K\t.*\t\r?$"), "compact changelog link ends in a tab")
+end
 local badgeTemplate
 local mw = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))().Open(root, arg[2] or "Mainline", {
     page = "home",
     beforeOptions = function(world)
+        -- A client with the native GCD duration, as in menu_player_timer_bars_smoke.
+        if arg[2] == "Mainline" then
+            world.env.C_Spell = setmetatable({ GetSpellCooldownDuration = function() end }, { __index = world.env.C_Spell })
+        end
         world.env.NewFeatureLabelMixin = {}
         local CreateFrame = world.env.CreateFrame
         world.env.CreateFrame = function(kind, name, parent, template, ...)
@@ -231,6 +238,38 @@ assert(M.activeKey == "frame_defaults" and defaults.scope == "all frames" and ou
 local arenaLink = { pageKey = "uf_arena", sectionId = "arena", controlId = "test.arena" }
 local _, visibleArenaLink = M.GetChangelogBullet({ text = "Arena", link = arenaLink })
 assert((visibleArenaLink ~= nil) == mw.core.Client.SupportsUnit("arena"), "unavailable arena highlight stayed clickable")
+
+-- Every link the notes show opens its own setting; a setting this client does not have stays plain text.
+local visited, clickable = {}, {}
+for _, entry in ipairs(data.entries) do
+    for _, section in ipairs(entry.sections) do
+        for _, bullet in ipairs(section.bullets) do
+            local target = type(bullet) == "table" and bullet.link
+            if target then assert(type(target.settingKey) == "string", "changelog link lost its settingKey") end
+            local route = target and table.concat({ target.pageKey, target.controlId, target.settingKey, target.prepareValue }, "|")
+            if target and not visited[route] then
+                visited[route] = true
+                local _, shown = M.GetChangelogBullet(bullet)
+                clickable[target.controlId] = shown ~= nil
+                assert(not shown or M.OpenChangelogMenuLink(shown), entry.version .. " shows a dead link: " .. route)
+                mw:RunTimers()
+            end
+        end
+    end
+end
+local client = mw.core.Client
+for control, expected in pairs({
+    ["menu2.opt.colors.advanced.npc.tap.denied.gray"] = client.SupportsTapDenied,
+    ["menu2.opt.fonts.global.name.shortening.character.name.parts"] = client.HasCharacterSurnames,
+    ["menu2.swingtimers.swing.enabled"] = isForever,
+    ["menu2.gf_layout.group.field.buffcoverageenabled"] = isForever,
+    ["menu2.classpower.advanced.behavior.sweeping"] = client.SupportsClassResource("SWEEPING_STRIKES"),
+    ["menu2.classpower.advanced.resource.extras.show.ignore.pain"] = client.IsRetail == true and not isForever,
+    ["menu2.opt.castbar.global.gcd.gcd.bar.detached"] = M.CastbarGCDBarSupported(),
+    ["menu2.classpower.advanced.style.text.mode"] = true,
+}) do
+    assert(clickable[control] == expected, control .. " is " .. (clickable[control] and "" or "not ") .. "clickable on this client")
+end
 
 mw.core.SuiteLink.GetChangelog = function()
     return { entries = { { version = "Suite latest" }, { version = "Suite older" } } }

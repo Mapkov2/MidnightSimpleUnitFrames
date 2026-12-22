@@ -485,7 +485,7 @@ function Write-ChangelogLua {
                         (Convert-ToAsciiText $bullet.link.settingKey),
                         $pk,
                         $pv,
-                        $sid))
+                        $sid).TrimEnd("`t"))
                 }
             }
         }

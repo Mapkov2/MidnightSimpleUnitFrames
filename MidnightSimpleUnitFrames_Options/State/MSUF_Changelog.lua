@@ -8,7 +8,7 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "DDC68A95AF675DFC8A010E05E8F87CA6E92DB7008EA097CDE550F93AA1300F68",
+    sourceSha256 = "AE10724B97A759AA7FD51524E2712A85622196E3CA97F3BFD83194C0C3B5AB5F",
     currentVersion = "8.0.0-beta5",
     historyFromVersion = "7.0.4",
     previousVersion = "7.0.51",
