@@ -1160,6 +1160,23 @@ do
     Check(M.EnsureDB().player.nameOffsetX == stored and unitBar.editX:GetText() == shown, "-1e999 was taken as an offset")
     Type("-12", "OnEnterPressed")
     Check(unitBar.editX:GetText() == "-12" and M.EnsureDB().player.nameOffsetX ~= stored, "a typed offset was refused")
+    -- Leaving X of an element that was never moved is no move: no undo step, and Redo stays.
+    M.ClearHistory()
+    Type("9", "OnEnterPressed")
+    Check(#M.historyUndo == 1 and M.Undo() and #M.historyRedo == 1, "the typed offset has no undo step to redo")
+    Settle()
+    local leader
+    for _, handle in ipairs(unit.handles) do if handle._key == "leader" then leader = handle end end
+    SB.SelectHandle(unit, assert(leader, "the unit preview has no leader handle"))
+    Settle()
+    local player = M.EnsureDB().player
+    Check(player.leaderIconOffsetX == nil and tonumber(unitBar.editX:GetText()), "the leader icon is not at its default place")
+    Type(unitBar.editX:GetText(), "OnEditFocusLost")
+    Check(player.leaderIconOffsetX == nil and #M.historyUndo == 0 and #M.historyRedo == 1, "an unchanged X made an undo step")
+    Check(M.Redo(), "leaving an unchanged X took the redo step away")
+    Settle()
+    Click(name)
+    Check(unitBar.editX:GetText() == "9", "redo did not bring the typed offset back")
 end
 
 assert(mw:Select("gf_layout") ~= false)

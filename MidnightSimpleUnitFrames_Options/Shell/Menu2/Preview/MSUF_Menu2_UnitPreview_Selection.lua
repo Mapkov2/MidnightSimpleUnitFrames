@@ -661,6 +661,8 @@ function Preview.WriteSelectionCoordinates(box, handle, x, y, reason)
     local dx, dy = (tonumber(x) or currentX) - currentX, (tonumber(y) or currentY) - currentY
     -- A typed 1e999 reads as infinity: no later number would bring the element back.
     if not (ExactPreviewDelta(dx) and ExactPreviewDelta(dy)) then return false end
+    -- Leaving a field unchanged is no move: it adds no undo step and keeps Redo.
+    if dx == 0 and dy == 0 then return true end
     if box._msuf2PartZoom and box._selectedHandle == handle and handle._fields.text
         and (reason == "PREVIEW_EXACT_OFFSET" or reason == "PREVIEW_SEARCH_EXACT_OFFSET") then
         M2.EditorPreview.FitForMove(box, handle, dx, dy)
