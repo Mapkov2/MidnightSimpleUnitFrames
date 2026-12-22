@@ -48,18 +48,19 @@ local OBJECT_NATIVES = { "GetSpellCooldown", "GetSpellCooldownDuration", "UnitDu
 
 local world = SecretWorld.New(root, { budget = true })
 local env = world.env
-env.MSUF_EnsureDB(true)
+local public = world.core.Public
+public.EnsureDB(true)
 local g = env.MSUF_DB.general
 g.kickReadyShowTarget, g.kickReadyShowBoss, g.kickReadyStyle = true, true, "box"
 g.castbarTargetShowTargetName, g.showBossCastTargetName = true, true
 g.showGCDBar, g.showGCDBarTime, g.showGCDBarSpell = true, true, true
-env.MSUF_Castbars_OnSettingsChanged()
-env.MSUF_KickReady_RefreshAll()
+public.Castbars_OnSettingsChanged()
+public.KickReady_RefreshAll()
 world:Advance(0.5)
 for index = #world.errors, 1, -1 do world.errors[index] = nil end
 
 local target = assert(env.MSUF.Castbars.Frames.Get("target"), "target castbar missing")
-local boss = assert(env.MSUF_BossCastbars and env.MSUF_BossCastbars[1], "boss castbar missing")
+local boss = assert(public.BossCastbars and public.BossCastbars[1], "boss castbar missing")
 local gcdDriver = assert(world:Named("MSUF_GCDBarDriver"), "GCD driver missing")
 local readyFrame = assert(world:Named("MSUF_InterruptReady_EventFrame"), "interrupt-ready event frame missing")
 
