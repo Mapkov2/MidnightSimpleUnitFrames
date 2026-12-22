@@ -431,6 +431,41 @@ if mode ~= "copy-raise" then
         access.write(startVal)
     end
 end
+-- A lane without a saved Max: Pet on a new profile, any frame after a copy from such a Pet. The row shows how many icons the
+-- frame draws, also after the lane was switched on together with the frame's aura sensor.
+if mode ~= "record" and mode ~= "copy-raise" then
+    local A3, live = core.MSUF_Auras3, { boss = "boss1", arena = "arena1" }
+    for _, scope in ipairs({ "player", "target", "focus", "pet", "boss", "arena" }) do
+        if M.SupportsUnitPage("uf_" .. scope) then
+            local unit = live[scope] or scope
+            local saved, sensor = db.auras3.perUnit[unit], model.UnitEnabled(scope)
+            for _, name in ipairs({ "buff", "debuff" }) do
+                db.auras3.perUnit[unit] = nil
+                model.SetUnitEnabled(scope, true)
+                local get = Binding(Find("unit-workspace.lane." .. name .. ".layout.max-icons", name .. "_layout", scope))
+                local _, setVisible = Binding(Find("unit-workspace.lane." .. name .. ".layout.visible", name .. "_layout", scope))
+                local function Check(when)
+                    A3.BumpRuntimeConfig()
+                    Aura.Invalidate()
+                    local shown, used = get(), A3.ResolveUnitFrameConfig(unit).lanes[name].max
+                    assert(shown == used, ("%s, %s without a saved Max, %s: Max shows %s, the frame draws up to %s"):format(
+                        scope, name, when, tostring(shown), tostring(used)))
+                    return shown
+                end
+                local max = Check("untouched")
+                model.SetUnitEnabled(scope, false)
+                Aura.Invalidate()
+                setVisible(true)
+                assert(Check("switched on") == max, scope .. ", " .. name .. ": switching the icons on changed Max")
+            end
+            db.auras3.perUnit[unit] = saved
+            model.SetUnitEnabled(scope, sensor)
+            A3.BumpRuntimeConfig()
+            Aura.Invalidate()
+        end
+    end
+    Find("unit-workspace.lane.buff.layout.max-icons", "buff_layout", "target")
+end
 -- Child copy-raise: a read copy that raises ends the row's read and leaves its aura view set. The editor row guard's next
 -- frame (UnitEditorRows.lua) takes the aura view and the read profile back, and the row then reads again. Record mode runs
 -- on a pre-d1 tree: it has no kit, and its rows still caught the raise.

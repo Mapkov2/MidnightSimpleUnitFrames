@@ -612,7 +612,7 @@ function Factories.Appearance(A3, Model, Schema, Common, Storage)
             Model.WriteBool(unit, spec.showKey, shown == true)
         end
         if shown then
-            if Model.ReadNumber(unit, spec.maxKey, toggle and 12 or 0, 0, 80) <= 0 then
+            if Model.ReadNumber(unit, spec.maxKey, 12, 0, 80) <= 0 then
                 Model.WriteNumber(unit, spec.maxKey, kind == "buff" and 8 or 12, 0, 80)
             end
         end

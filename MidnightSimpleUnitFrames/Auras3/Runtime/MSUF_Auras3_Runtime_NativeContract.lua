@@ -137,7 +137,7 @@ local function EnsureRoot(frame)
     root:SetScript("OnShow", function(self)
         -- Child AuraContainers already run UpdateAllAuras from their secure
         -- OnShow; avoid a second forced full parse here.
-        if RefreshAppliedNativeRoot then RefreshAppliedNativeRoot(self, false) end
+        if RefreshAppliedNativeRoot then RefreshAppliedNativeRoot(self, false, true) end
         -- Hidden secure-header children register their native owners only now.
         -- Seed after registration so a newly visible group frame cannot spend
         -- one frame fail-open while waiting for an unrelated identity event.

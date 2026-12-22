@@ -135,6 +135,18 @@ local function IsCombatLocked()
     return InCombat() or CombatBlocked() == true
 end
 
+-- A Pandemic-only frame effect lives on the buttons of its lane instead of a
+-- Spell Indicator slot. The lane remembers them, so that its retirement and
+-- revival can take them off the frame's effect list and put them back.
+local function PrepareLaneButton(container, button, lane, slotIndex)
+    PrepareAuraButton(button, lane, slotIndex)
+    if button._msufA3PandemicFrameEffectRegion then
+        local buttons = container._msufA3LaneEffectButtons or {}
+        container._msufA3LaneEffectButtons = buttons
+        buttons[#buttons + 1] = button
+    end
+end
+
 local function PrepareStyledGroupButton(container, button, lane, slotIndex, priorityIndex, bracketDisplay)
     if priorityIndex then container[priorityIndex] = button end
     -- 12.2+ exposes SuspendAuraDisplay/ResumeAuraDisplay so multi-setter setup
@@ -148,7 +160,7 @@ local function PrepareStyledGroupButton(container, button, lane, slotIndex, prio
         suspend(button)
         didSuspend = true
     end
-    PrepareAuraButton(button, lane, slotIndex)
+    PrepareLaneButton(container, button, lane, slotIndex)
     -- A mixed owner stays at alpha 1 so fixed slots retain their own opacity
     -- and group range can gate the owner. Carry flow opacity on its buttons
     -- instead of multiplying every sibling AuraSlot.
@@ -536,7 +548,7 @@ local function BuildGroupLaneSlotOptions(container, lane, parentFrame, buttonInd
                 button:SetFrameLevel(ManagedLaneFrameLevel(parentFrame, lane) + 1)
             end
             SyncFrameStrata(button, ResolveFrameStrata(parentFrame, lane.strata))
-            PrepareAuraButton(button, lane, 1)
+            PrepareLaneButton(container, button, lane, 1)
             -- One icon fills the old fixed-size lane host exactly, so anchoring
             -- that icon by the configured outer anchor preserves its position.
             button:ClearAllPoints()

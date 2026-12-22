@@ -50,6 +50,11 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
         Request(self)
     end
     function M:IsEnabled() return self.nativeEnabled ~= false end
+    function M:IsVisible()
+        local frame = self
+        while frame and frame.shown ~= false do frame = frame.parent end
+        return frame == nil
+    end
     function M:GetUnit() return self.nativeUnit end
     function M:SetUnit(unit)
         self.nativeUnit = unit
@@ -284,6 +289,80 @@ for _, order in ipairs({ { "BUFF", 1459, "DEBUFF", 589 }, { "DEBUFF", 589, "BUFF
     assert(Listed().namecolor == before.namecolor, "the container turned on again was built anew")
     assert(overlay:GetText() == "Erin", "the overlay turned on again shows " .. overlay:GetText())
 end
+-- Dots on target with a Name color effect that is only shown in the Pandemic window. The colored copies of the name are
+-- children of the DoT icons, so no other effect container is on the frame. The native group builds its ten buttons once
+-- and reuses them (Blizzard_CustomAuraContainer.lua). Several icons share one native group, a single one is a slot.
+for _, max in ipairs({ 8, 1 }) do
+    local M, buttons = h.widgets.Methods, {}
+    local addSlot, addGroup = M.AddAuraSlot, M.AddAuraGroup
+    function M:AddPandemicRegion(region)
+        buttons[self], self.pandemicRegion = true, region
+    end
+    function M:ClearPandemicRegions() self.pandemicRegion = nil end
+    function M:AddAuraGroup(key, filter, options)
+        for _ = 1, 10 do addSlot(self, key, filter, options) end
+    end
+    local focus = Frame("focus")
+    focus.Health = h.env.CreateFrame("StatusBar", nil, focus)
+    focus.hpBar = focus.Health
+    focus.Health:SetStatusBarTexture("x")
+    focus.nameText = focus:CreateFontString()
+    local function Named(name)
+        focus.nameText:SetText(name)
+        if focus._msufNameTextMirror then focus._msufNameTextMirror(focus) end
+    end
+    local function Apply()
+        A3.BumpRuntimeConfig()
+        A3.EnableFrame(focus)
+        Drain()
+    end
+    -- The icons of the container on the frame have to carry `name`. All others are hidden and get no more names.
+    local function Check(name, when)
+        local live, copied = 0, 0
+        for button in pairs(buttons) do
+            local text = button._msufA3SpellIndicatorNameOverlay:GetText()
+            if button:GetParent():IsShown() then
+                live = live + 1
+                assert(text == name, ("%d DoT icons, %s: the colored name is '%s', the frame shows '%s'"):format(max, when, tostring(text), name))
+            elseif text == name then
+                copied = copied + 1
+            end
+        end
+        assert(live == max, ("%d DoT icons, %s: %d of them are on the frame"):format(max, when, live))
+        assert(copied == 0, ("%d DoT icons, %s: the name is also copied to %d icons of a replaced container"):format(max, when, copied))
+    end
+    db.showFocus = true
+    local item = Model.CustomContainer("focus", 4, true)
+    item.enabled, item.spellIDs, item.placed.max = true, {}, max
+    assert(Model.AddCustomContainerSpell("focus", 4, 589, true), "the fixture needs a DoT")
+    item.frame = { type = "namecolor", color = { 1, 0, 0, 1 }, onlyInPandemicWindow = true }
+    Apply()
+    Named("Alice")
+    Check("Alice", "first focus after login")
+    Named("Bob")
+    Check("Bob", "next focus")
+    item.frame.color = { 0, 1, 0, 1 }
+    Apply()
+    Named("Carol")
+    Check("Carol", "after another color")
+    item.enabled = false
+    Apply()
+    Named("Dave")
+    item.enabled = true
+    Apply()
+    Check("Dave", "container off and on")
+    db.showFocus = false
+    Apply()
+    Named("Erin")
+    db.showFocus = true
+    Apply()
+    Check("Erin", "auras of the unit off and on")
+    Named("Frank")
+    Check("Frank", "next focus after that")
+    item.enabled = false
+    Apply()
+    M.AddPandemicRegion, M.ClearPandemicRegions, M.AddAuraGroup = nil, nil, addGroup
+end
 -- A blacklist excludes individual auras. It must not hide an ordinary lane's entire effect on the opposite reaction.
 do
     local function Check(unit, kind)
@@ -370,8 +449,8 @@ do
 end
 
 -- One update that an error cuts off leaves Blizzard's container dirty for good, and it never schedules another. The auras of
--- the old unit must not stay for the rest of the session: at the next unit change that container is replaced, the healthy ones
--- stay as they are.
+-- the old unit must not stay for the rest of the session: at the next unit change, or when its frame appears, that container
+-- is replaced. The healthy ones stay as they are.
 do
     local function Live(frame)
         local live = {}
@@ -452,6 +531,22 @@ do
         Show(true)
         CheckAuras(focus, count, "after Debuffs were off and on")
         assert((focus.Auras.Debuffs == debuffs) ~= broken, broken and "the stuck container is still in use" or "the parked lane was built anew")
+    end
+
+    -- Cut off while the unit stays, then the frame goes and comes back with the next unit. A boss frame is still hidden when the
+    -- event of the new boss arrives. Blizzard's OnHide_Intrinsic asks every container for the update that runs on the next show.
+    for _, broken in ipairs({ true, false }) do
+        local before, stuck = Live(focus), broken and focus.Auras.Debuffs or nil
+        for _, container in ipairs(before) do container:UpdateAllAuras() end
+        Updates(stuck)
+        focus:Hide()
+        for _, container in ipairs(before) do container:UpdateAllAuras() end
+        Focus(broken and "Grace" or "Heidi")
+        focus:Show()
+        focus.Auras:GetScript("OnShow")(focus.Auras)
+        Drain()
+        local when = "after the frame was hidden between two units"
+        Untouched(before, stuck, CheckAuras(focus, count, when), when)
     end
 
     -- An error in every update must not build containers without end, because frames are never freed.

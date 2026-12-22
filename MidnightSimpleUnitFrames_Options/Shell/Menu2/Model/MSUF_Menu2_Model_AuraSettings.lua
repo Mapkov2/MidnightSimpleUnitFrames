@@ -153,8 +153,10 @@ local function LaneSizeKey(kind)
     return kind == "buff" and "buffGroupIconSize" or "debuffGroupIconSize"
 end
 
+-- What the frame uses for a lane without a saved maximum: Pet has none on a new profile.
+local LANE_DEFAULTS = MSUF.MSUF_Auras3.LaneKeySchema.FallbackDefaults()
 local function LaneDefaultMax(kind)
-    return kind == "buff" and 8 or 12
+    return LANE_DEFAULTS[LaneMaxKey(kind)]
 end
 
 local function GFAnchorValues()
