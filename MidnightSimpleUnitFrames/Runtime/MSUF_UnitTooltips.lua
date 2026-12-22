@@ -34,7 +34,8 @@ local function MSUF_EnsuredGeneral()
     return db and db.general
 end
 
-local MSUF_PlayerInfoFrame, panelStyler
+-- panelOwner: the frame the panel was opened for, nil when it was opened without one.
+local MSUF_PlayerInfoFrame, panelStyler, panelOwner
 local function StyleCustomPanel()
     if panelStyler and MSUF_PlayerInfoFrame then
         -- The frame and the styler are stored before: a raise leaves the panel unstyled only.
@@ -468,8 +469,9 @@ local function MSUF_UnitInfo_ShowFrame(f, nameLine, line2, line3, line4, loc)
     MSUF_PositionPlayerInfoFrame(f)
     f:Show()
  end
-local function ShowUnitInfoTooltip(unit, fallbackName)
+local function ShowUnitInfoTooltip(unit, fallbackName, owner)
     local f = MSUF_GetPlayerInfoFrame()
+    panelOwner = owner
     local exists = UnitExists(unit)
     if not MSUF_UnitInfo_IsSecret(exists) and not exists then
         f:Hide()
@@ -560,7 +562,7 @@ local function HidePlayerInfoTooltip()
         MSUF_PlayerInfoFrame:Hide()
     end
  end
-PublishCompat("MSUF_ShowUnitInfoTooltip", ShowUnitInfoTooltip)
+PublishCompat("MSUF_ShowUnitInfoTooltip", function(unit, fallbackName) ShowUnitInfoTooltip(unit, fallbackName) end)
 PublishCompat("MSUF_ShowPlayerInfoTooltip", ShowPlayerInfoTooltip)
 PublishCompat("MSUF_ShowTargetInfoTooltip", ShowTargetInfoTooltip)
 PublishCompat("MSUF_ShowFocusInfoTooltip", ShowFocusInfoTooltip)
@@ -663,7 +665,7 @@ Tooltips.ShowUnit = function(owner, unit, opts)
 
     if provider == TOOLTIP_PROVIDER_MSUF then
         MSUF_ClearTrackedGameTooltip(owner, true)
-        ShowUnitInfoTooltip(unit, opts and opts.fallbackName)
+        ShowUnitInfoTooltip(unit, opts and opts.fallbackName, owner)
         return true
     end
 
@@ -704,6 +706,11 @@ Tooltips.ShowUnit = function(owner, unit, opts)
         tooltipModifierWatcher:RegisterEvent("WORLD_CURSOR_TOOLTIP_UPDATE")
     end
     return visible
+end
+--- The frame whose unit the visible MSUF panel describes, or nil. The Edit Mode sample describes none.
+Tooltips.PanelOwner = function()
+    local panel = MSUF_PlayerInfoFrame
+    return panel and panel._msufEditPreviewActive ~= true and panel:IsShown() and panelOwner or nil
 end
 Tooltips.HideUnit = function(owner)
     MSUF_ClearUnitTooltipHover(owner)

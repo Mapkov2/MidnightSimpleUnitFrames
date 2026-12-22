@@ -253,14 +253,16 @@ do
     return not tooltips or type(tooltips.Allowed) ~= "function" or tooltips.Allowed()
   end
 
+  local function IsHovered(frame)
+    local portrait = frame.MSUFPortraitClickTarget
+    return portrait and portrait._msufPortraitHovered or not frame.IsMouseOver or frame:IsMouseOver()
+  end
+
   local function TimerCallback()
     local frame, token = pendingFrame, pendingToken
     if not frame then return end
     pendingFrame, pendingToken = nil, nil
-    if frame._msufGFTooltipToken ~= token then return end
-    local portrait = frame.MSUFPortraitClickTarget
-    if not (portrait and portrait._msufPortraitHovered)
-      and frame.IsMouseOver and not frame:IsMouseOver() then return end
+    if frame._msufGFTooltipToken ~= token or not IsHovered(frame) then return end
     local tooltips = MSUF.Tooltips
     if tooltips and not tooltips.hoverInert and tooltips.ShowUnit then
       tooltips.ShowUnit(frame, StoredAttrUnit(frame))
@@ -292,6 +294,17 @@ do
       Scheduler.CancelScheduled(HOVER_KEY)
     end
     if tooltips.HideUnit then tooltips.HideUnit(self) end
+  end
+
+  --- A roster change can hand the hovered button's unit to another player. The MSUF panel is text written once:
+  --- write it again for that button, or close it when the button has no unit left.
+  function GF.RefreshHoveredTooltip()
+    local tooltips = MSUF.Tooltips
+    local frame = tooltips.PanelOwner()
+    if not (frame and frame._msufIsGroupFrame) then return end
+    local unit = StoredAttrUnit(frame)
+    if unit and not IsHovered(frame) then return end
+    if not tooltips.ShowUnit(frame, unit) then tooltips.HideUnit(frame) end
   end
 end
 

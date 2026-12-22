@@ -1,9 +1,10 @@
 -- lua tools/tests/group_roster_layout_refresh_smoke.lua <root> [flavor]
 -- What a settled roster change has to bring along besides the unit tokens, on the real group runtime:
--- the block anchor covers every subgroup that is shown, aura icons take the size of the raid's step, and the
--- Priority Frames key knows a raid member on whichever block the mouse is over.
+-- the block anchor covers every subgroup that is shown, aura icons take the size of the raid's step, the
+-- Priority Frames key knows a raid member on whichever block the mouse is over, and an open MSUF tooltip follows
+-- the player its button shows.
 local root, flavor = arg[1] or ".", arg[2] or "Mainline"
-local subgroup, hovered, hidden = {}, {}, {}
+local subgroup, hovered, hidden, occupant = {}, {}, {}, {}
 local h = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))().New(root, flavor, {
     nativeLayout = true,
     beforeBoot = function(world)
@@ -21,6 +22,8 @@ local h = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))().New(
                 nil, true, false, nil, nil, "DAMAGER"
         end
         env.IsInInstance = function() return false, "none" end
+        local unitName = env.UnitName
+        env.UnitName = function(unit) return occupant[unit] or unitName(unit) end
         env.issecretvalue = function(value) return value == hidden end
         env.GetMouseFoci = function() return hovered end
         env.UnitInRaid = function(unit)
@@ -182,5 +185,69 @@ do
     hidden.on = nil
 end
 
+-- The mouse rests on party1 while the group changes under it. The MSUF tooltip is text written on hover, so the
+-- roster pass has to write it again, and only for the button the mouse is still on.
+do
+    local tooltips, panel, offers = h.core.Tooltips, nil, 0
+    h.widgets.Methods.IsForbidden = function() return false end
+    tooltips.SetPanelStyler(function(frame) panel = frame end)
+    local showUnit = tooltips.ShowUnit
+    tooltips.ShowUnit = function(...)
+        offers = offers + 1
+        return showUnit(...)
+    end
+    local general = h.env.MSUF_DB.general
+    general.unitTooltipProvider, general.unitTooltipMode = "MSUF", "ALWAYS"
+    tooltips.Refresh()
+    party.enabled, party.showSolo, party.showPlayer = true, true, true
+    local function Party(units, name)
+        occupant.party1 = name
+        h:SetRoster(units)
+        Settle()
+    end
+    local function Shows(name, count)
+        assert(panel:IsShown() == (name ~= nil), name and "the tooltip closed under the mouse" or "the tooltip stayed open")
+        if name then
+            assert(panel.name:GetText() == name, ("the tooltip says %s over %s"):format(tostring(panel.name:GetText()), name))
+        end
+        assert(offers == count, ("the tooltip was built %d times, expected %d"):format(offers, count))
+    end
+    GF.RefreshAll()
+    Party({ "player", "party1", "party2" }, "Alice")
+    assert(offers == 0, "a roster change without a hover built a tooltip")
+    local button = GF.FrameForUnit("party1")
+    button.IsMouseOver = function() return true end
+    button:GetScript("OnEnter")(button)
+    h:RunDeferred()
+    Shows("Alice", 1)
+    Party({ "player", "party1" }, "Betty")
+    assert(GF.FrameForUnit("party1") == button)
+    Shows("Betty", 2)
+    h:EnterCombat()
+    Party({ "player", "party1" }, "Carol")
+    Shows("Carol", 3)
+    h:LeaveCombat()
+    h:RunDeferred()
+    Shows("Carol", 4)
+    -- The Edit Mode sample is the same panel; a roster change must not fill it.
+    panel._msufEditPreviewActive = true
+    Settle()
+    Shows("Carol", 4)
+    panel._msufEditPreviewActive = nil
+    Party({ "player" }, nil)
+    Shows(nil, 5)
+    Party({ "player", "party1" }, "Alice")
+    Shows(nil, 5)
+    button = GF.FrameForUnit("party1")
+    button.IsMouseOver = function() return true end
+    button:GetScript("OnEnter")(button)
+    h:RunDeferred()
+    Shows("Alice", 6)
+    button.IsMouseOver = nil
+    button:GetScript("OnLeave")(button)
+    Party({ "player", "party1" }, "Betty")
+    Shows(nil, 6)
+end
+
 assert(#h.violations == 0, h.violations[1])
-print("roster changes carry block, icon size and Priority Frames along: " .. flavor)
+print("roster changes carry block, icon size, Priority Frames and tooltip along: " .. flavor)

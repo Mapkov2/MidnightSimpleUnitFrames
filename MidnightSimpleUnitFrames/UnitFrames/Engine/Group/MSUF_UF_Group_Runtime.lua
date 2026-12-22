@@ -99,7 +99,9 @@ end
 
 local function RefreshVisibleRosterState(reason)
   local refresh = GF._openWorldCombatRoster and RefreshOpenWorldRosterStateFrame or RefreshRosterStateFrame
-  return GF.ForEachFrame(refresh, false, reason, InCombat())
+  local did = GF.ForEachFrame(refresh, false, reason, InCombat())
+  GF.RefreshHoveredTooltip()
+  return did
 end
 
 --- The settled roster repaints as an identity change, not as the raw event:
