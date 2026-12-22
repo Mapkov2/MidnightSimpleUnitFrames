@@ -445,6 +445,12 @@ function Overrides.SetBorders(scope, dest, outline, highlight)
     end
 end
 
+-- Before scope's Health gradient strength or direction changes: Power that borrows it (an older profile) keeps what it shows.
+local function FreezePowerGradient(scope, field)
+    if field ~= "gradientStrength" and field ~= "gradientDirUp" then return end
+    M.EditorSpecs.Bars.Invoker(scope)(M.GlobalBarsParts.FreezePowerGradientScope, field == "gradientStrength" and "strength" or "direction")
+end
+
 -- into: the destination's conf in a private profile (the Copy window's count and picture): written there, nothing refreshed.
 local function Transfer(destScope, sourceScope, source, kind, field, into)
     if kind == "font" then return TransferFont(destScope, sourceScope, source, field, into) end
@@ -454,9 +460,7 @@ local function Transfer(destScope, sourceScope, source, kind, field, into)
         if not into then RefreshTargetScope(destScope, "bar", field) end
         return
     end
-    if not into and (field == "gradientStrength" or field == "gradientDirUp") then
-        M.EditorSpecs.Bars.Invoker(destScope)(M.GlobalBarsParts.FreezePowerGradientScope, field == "gradientStrength" and "strength" or "direction")
-    end
+    if not into then FreezePowerGradient(destScope, field) end
     local keys = BAR_COMPANIONS[field]
     if source and (field == "highlightBorderThickness" or field == "barOutlineThickness") then
         local outline, highlight = BorderValues(sourceScope, source)
@@ -588,6 +592,7 @@ local function PromoteToDefault(sourceScope, kind, field)
         if OwnsBarKey(source, srcKey) then g.barTexture = source[srcKey] end
         ResetBarField(source, srcKey)
     else
+        FreezePowerGradient(sourceScope, field)
         local keys = BAR_COMPANIONS[field] or { field }
         for _, key in ipairs(keys) do
             if OwnsBarKey(source, key) then

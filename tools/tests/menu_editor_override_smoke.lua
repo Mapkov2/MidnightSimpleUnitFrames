@@ -517,6 +517,38 @@ assert(not db.target.barStyle.powerGradientStrength, "a health edit pinned an un
 dst.barStyle.powerGradientStrength = false
 assert(UF.ResolveBarGradient(dst, db.general, "enablePowerGradient").strength == .2)
 assert(xu(second)(gb.GradientScopeGet, "powerGradientStrength", .45, "gradientStrength") == .2)
+-- Set in All frames on such a frame gives All frames its Health strength and direction and leaves its own Power as it was.
+do
+    local own, keep = db.target, M.DeepCopy(db.target)
+    local shared = M.DeepCopy(g)
+    g.enablePowerGradient = true
+    for direction, on in pairs({ Up = false, Down = false, Left = false, Right = true }) do g["gradientDir" .. direction] = on end
+    for direction, on in pairs({ Up = false, Down = true, Left = false, Right = false }) do g["powerGradientDir" .. direction] = on end
+    own.hlOverride, own.gradientOverride, own.gradientOverrideVersion, own.gradientOverrideKeys = true, true, nil, nil
+    own.barStyle, own.gradientStrength, own.powerGradientStrength = nil, .8, nil
+    for direction, on in pairs({ Up = true, Down = false, Left = false, Right = false }) do own["gradientDir" .. direction] = on end
+    M.SyncExternalHistoryState()
+    local function Drawn(key) return UF.ResolveBarGradient(own, g, key) end
+    assert(Drawn("enablePowerGradient").strength == .8 and Drawn("enablePowerGradient").up, "the fixture's Power does not borrow Health")
+    for _, id in ipairs({ "strength", "direction.up" }) do
+        local _, record = Reveal("menu2.opt.bars.global.gradient.health." .. id)
+        ui:RefreshSelection()
+        mw:RunTimers()
+        local promoted = assert(RowFrame(ui, record), id)
+        ShowMore(promoted)
+        World.FireScript(promoted.styleApplyAll, "OnClick", "LeftButton")
+        mw:RunTimers()
+        assert(Drawn("enablePowerGradient").strength == .8 and Drawn("enablePowerGradient").up,
+            "Set in All frames of the Health " .. id .. " changed the same frame's Power gradient")
+    end
+    assert(g.gradientStrength == .8 and g.gradientDirUp and not g.gradientDirRight, "the Health gradient did not reach All frames")
+    assert(Drawn("enableGradient").strength == .8 and Drawn("enableGradient").up, "the frame lost its Health gradient")
+    assert(M.Undo() and M.Undo() and g.gradientStrength == .4 and g.gradientDirRight and own.barStyle == nil
+        and Drawn("enablePowerGradient").strength == .8 and Drawn("enablePowerGradient").up, "Undo did not bring the borrowed Power gradient back")
+    for key in pairs(own) do own[key] = keep[key] end
+    for key in pairs(g) do g[key] = shared[key] end
+    M.SyncExternalHistoryState()
+end
 -- Sparse legacy pads used only the old direction enum. Editing Health keeps that Power direction.
 local legacy = { hlOverride = true, gradientOverride = true, gradientDirection = "LEFT" }
 local defaults = { gradientDirection = "RIGHT" }
