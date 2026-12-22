@@ -212,4 +212,19 @@ Check(M.ColorsPage.GetClassPowerSlotMode("COMBO_POINTS") == "ramp" and bars.clas
 bars.classPowerSlotColorModes.HOLY_POWER = nil
 Workspace.ResetToDefaults("class")
 Check(bars.classPowerSlotColorModes == nil, "class reset retained an empty slot map")
+-- Size copies respect the same global width gate as the Player Power slider.
+bars.detachedPowerBarWidthMode = "cooldown"
+db.player.detachedPowerBarWidth, db.player.detachedPowerBarSyncClassPower = 210, true
+db.target.detachedPowerBarWidth = 195
+bars.playerHPBarHeight, bars.playerHPBarOrbSize, bars.playerHPBarWidthMode = 13, 61, "custom"
+Check(Workspace.CopyResource("hp", "power", { size = true }), "size copy did not run")
+Check(bars.detachedPowerBarWidthMode == "cooldown", "size copy replaced the shared source")
+Check(Player().detachedPowerBarWidth == 210 and Player().detachedPowerBarSyncClassPower and db.target.detachedPowerBarWidth == 195,
+    "a linked width was overwritten")
+Check(Player().detachedPowerBarHeight == 13 and Player().detachedPowerOrbSize == 61, "size copy skipped height or orb size")
+bars.detachedPowerBarWidthMode = nil
+bars.classPowerWidthMode, bars.classPowerWidth = "custom", 240
+Check(Workspace.CopyResource("class", "power", { size = true }), "manual size copy did not run")
+Check(Player().detachedPowerBarWidth == 240 and not Player().detachedPowerBarSyncClassPower and bars.detachedPowerBarWidthMode == nil,
+    "manual size copy lost the width or wrote a global source")
 print("classpower_workspace_layers_smoke: passed " .. flavor)

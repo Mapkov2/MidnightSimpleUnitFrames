@@ -161,8 +161,11 @@ local function StoreResourceValue(db, target, field, value)
     end
     Write(db, FIELDS[target][field], value)
     if field == "width" then
-        Write(db, WIDTH_MODES[target], target == "power" and "manual" or "custom")
-        if target == "power" then db.player.detachedPowerBarSyncClassPower = false end
+        if target == "power" then
+            db.player.detachedPowerBarSyncClassPower = false
+        else
+            Write(db, WIDTH_MODES[target], "custom")
+        end
     elseif field == "smooth" and target == "power" then
         parts.ApplyDetachedPlayerPowerSmoothing()
     end
@@ -180,7 +183,8 @@ function Workspace.CopyResource(source, target, scopes, resolve, after)
         for _, category in ipairs(COPY) do
             if scopes[category.key] then
                 for _, field in ipairs(category.fields) do
-                    if from[field] and to[field] then
+                    -- Only the global selector may change the source shared by all detached bars.
+                    if from[field] and to[field] and (target ~= "power" or field ~= "width" or M.EditorSpecs.PowerBar.IsManualWidth(db.bars)) then
                         local value = ResourceValue(db, source, field, resolve)
                         if value ~= nil then
                             StoreResourceValue(db, target, field, value)
