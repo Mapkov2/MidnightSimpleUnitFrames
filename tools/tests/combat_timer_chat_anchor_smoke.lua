@@ -55,6 +55,37 @@ w:RunTimers()
 assert(M.activeKey == "opt_colors" and M.colorsPainterCategory == "unit"
     and M.cache.opt_colors.sections.colors_gameplay._msuf2CollapsibleEntry.open == true,
     "The Combat Timer colors link did not open Colors > Unitframes > Combat Feedback")
+
+-- Disabling Blizzard TotemFrame clears an active preview through the queued gameplay apply and
+-- must drop the Preview button back to its normal role without a manual page refresh.
+assert(M.Open("gameplay") ~= false)
+env.TotemFrame = env.CreateFrame("Frame", nil, env.UIParent)
+local _, enableTotem = M.RuntimeControlCatalog.FindBySettingKey("gameplay.enablePlayerTotems", "gameplay")
+local previewRec = M.RuntimeControlCatalog.Get(M.ControlMeta("gameplay", "advanced", "totem_frame.preview").controlId)
+local previewBtn = assert(previewRec and previewRec.widget, "TotemFrame Preview button missing")
+assert(enableTotem, "Blizzard TotemFrame switch missing")
+local seenRole
+local origApplyRole = M.Theme.ApplyButtonRole
+M.Theme.ApplyButtonRole = function(btn, role, ...)
+    if btn == previewBtn then seenRole = role end
+    return origApplyRole(btn, role, ...)
+end
+if not gameplay.enablePlayerTotems then enableTotem:Click() end
+w:RunTimers()
+previewBtn:Click()
+assert(core.MSUF_PlayerTotems_IsPreviewActive() == true and seenRole == "success",
+    "TotemFrame Preview button did not enter the active role")
+enableTotem:Click()
+local scheduler = core.Scheduler
+for _ = 1, 20 do
+    local onUpdate = scheduler.frame:GetScript("OnUpdate")
+    if onUpdate then onUpdate(scheduler.frame, 0.02) end
+    w:RunTimers()
+end
+assert(not scheduler.pending.MSUF_GAMEPLAY_APPLY, "gameplay apply stayed pending")
+assert(core.MSUF_PlayerTotems_IsPreviewActive() == false and seenRole == "normal",
+    "TotemFrame Preview button kept role " .. tostring(seenRole) .. " after disabling the helper")
+M.Theme.ApplyButtonRole = origApplyRole
 print("PASS combat timer chat anchor, menu and drag: " .. flavor)
 
 -- Preview remains independently available with the live TotemFrame override off.

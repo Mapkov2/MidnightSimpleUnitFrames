@@ -52,6 +52,18 @@ local function _SyncTotemOffsetSliders()
     menu.RequestRefresh(nil, "gameplay-totems-offset")
 end
 
+local function _SyncTotemPreviewMenu()
+    local menu = Optional("MSUF2")
+    if not menu then return end
+    local entry = menu.cache and menu.cache.gameplay
+    if not entry then return end
+    if menu.activeKey == "gameplay" and menu.RequestRefresh then
+        menu.RequestRefresh(entry.ctx, "gameplay-totems-preview")
+    elseif menu.MarkMenuDataDirty then
+        menu.MarkMenuDataDirty("gameplay-totems-preview")
+    end
+end
+
 do
     local eventFrame
     local originalLayout
@@ -614,8 +626,9 @@ do
 
         local hasTotemFrame = _PlayerHasBlizzardTotemFrame()
 
-        if not hasTotemFrame then
+        if not hasTotemFrame and previewWanted then
             previewWanted = false
+            _SyncTotemPreviewMenu()
         end
 
         if hasTotemFrame and previewWanted then
@@ -657,8 +670,10 @@ do
     function MSUF.MSUF_Gameplay_PlayerTotems_Apply(g)
         local enabled = g and g.enablePlayerTotems == true
         if not enabled then
+            local wasPreview = previewWanted
             previewWanted = false
             _ClearPreview()
+            if wasPreview then _SyncTotemPreviewMenu() end
             if eventFrame then
                 eventFrame._msufRestorePending = nil
                 eventFrame:UnregisterAllEvents()
