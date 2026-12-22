@@ -22,22 +22,30 @@ combat = true
 assert(resolver("unknown") == "unknown", "provider invoked for unknown combat identity")
 combat = false
 
+local Secrets = setfenv(assert(loadfile(root .. "/tools/tests/classpower_secrets.lua")), env)()
+Secrets.Install()
+
 -- A small world for the refresh paths: names per token, one target frame with an inline target of target, regen event.
 local function World(playerOnly)
     local w = { units = { target = "Alice", party1 = "Alice", targettarget = "Bob" }, nicks = { Alice = "Old" }, paints = 0 }
-    w.calls, w.playerReads = 0, 0
+    w.calls, w.playerReads, w.fullReads, w.arms = 0, 0, {}, 0
+    w.realms = { target = "Realm", party1 = "Realm", targettarget = "Realm", pet = "Realm" }
     local frame = { MSUFUnitKey = "target", _msufActiveElements = { NameText = true, Text = true },
         _msufTextRuntime = { inlineToT = { unit = "targettarget" } } }
     local regen, OnEvent
     local host = setmetatable({
         UnitName = function(unit) return w.units[unit] end,
-        UnitFullName = function(unit) return w.units[unit], "Realm" end,
+        UnitFullName = function(unit)
+            w.fullReads[unit] = (w.fullReads[unit] or 0) + 1
+            if w.hideFullName then return w.hidden, w.realms[unit] end
+            return w.units[unit], w.realms[unit]
+        end,
         UnitIsPlayer = function(unit)
             w.playerReads = w.playerReads + 1
             return unit ~= "pet"
         end,
         CreateFrame = function()
-            return { RegisterEvent = function() regen = true end, UnregisterEvent = function() regen = false end,
+            return { RegisterEvent = function() regen, w.arms = true, w.arms + 1 end, UnregisterEvent = function() regen = false end,
                 SetScript = function(_, _, handler) OnEvent = handler end }
         end,
     }, { __index = env })
@@ -56,7 +64,7 @@ local function World(playerOnly)
         resolve = function(unit, name, fullName, checked)
             assert(not combat, "player provider called in combat")
             w.calls = w.calls + 1
-            if not playerOnly or checked or host.UnitIsPlayer(unit) then return w.nicks[name] end
+            if not playerOnly or checked or host.UnitIsPlayer(unit) then return w.nicks[fullName] or w.nicks[name] end
         end }))
     function w.Notify(unit) return core.API.Nicknames.NotifyChanged("world", unit) end
     function w.EndCombat()
@@ -118,6 +126,98 @@ do
     w.EndCombat()
     assert(w.api.UnregisterProvider("generic"))
     assert(w.resolve("pet") == "Alice", "a removed provider's pet nickname survived")
+end
+
+-- A player first seen in combat gets the nickname when it ends; a combat without a new name repaints nothing.
+do
+    local w = World(true)
+    w.nicks.Clara = "Cee"
+    local paints = w.paints
+    combat = true
+    assert(w.resolve("party1") == "Old")
+    w.EndCombat()
+    assert(w.paints == paints, "a combat without a new name repainted the names")
+    combat = true
+    w.units.target = "Clara"
+    w.name = w.resolve("target")
+    assert(w.name == "Clara" and w.resolve("target") == "Clara")
+    w.EndCombat()
+    assert(w.name == "Cee" and w.paints == paints + 1,
+        ("after combat the name is %s with %d repaints"):format(w.name, w.paints - paints))
+end
+
+-- The token and short name stay the same while the realm changes. Both a hit and a cached miss must be realm-specific.
+for _, first in ipairs({ false, "First" }) do
+    local w = World(true)
+    if first then assert(w.api.RegisterProvider("fallback", function() assert(not combat) end, 1)) end
+    w.units.target, w.realms.target = "Clara", "One"
+    w.nicks["Clara-One"], w.nicks["Clara-Two"] = first, "Cee"
+    assert(w.resolve("target") == (first or "Clara"))
+    local paints, calls, reads = w.paints, w.calls, w.fullReads.target
+    combat = true
+    assert(w.resolve("target") == (first or "Clara"))
+    w.EndCombat()
+    assert(w.paints == paints and w.arms == 0, "a known identity requested a repaint")
+    combat = true
+    w.realms.target = "Two"
+    for _ = 1, 10 do w.name = w.resolve("target") end
+    assert(w.name == "Clara", "Clara-Two inherited another realm's nickname: " .. w.name)
+    assert(w.calls == calls and w.fullReads.target <= reads + 11, "repeated identity or provider reads in combat")
+    w.EndCombat()
+    assert(w.name == "Cee" and w.paints == paints + 1 and w.arms == 1,
+        ("Clara-Two after combat: %s with %d repaints"):format(w.name, w.paints - paints))
+    assert(w.calls == calls + 1, "regen did not reuse the other cached names")
+    w.units.party1, w.realms.party1 = "Clara", "One"
+    combat = true
+    assert(w.resolve("party1") == (first or "Clara") and w.resolve("target") == "Cee")
+    w.EndCombat()
+    assert(w.paints == paints + 1, "two known realms forced another paint")
+    w.nicks["Clara-One"] = "Updated"
+    reads = w.fullReads.party1
+    w.Notify("party1")
+    assert(w.fullReads.party1 == reads + 1, "targeted refresh read the notified identity twice")
+    combat = true
+    assert(w.resolve("party1") == "Updated" and w.resolve("target") == "Cee", "editing one realm disturbed the other")
+    w.EndCombat()
+    assert(w.paints == paints + 1, "an edit on a different realm repainted the target")
+end
+
+-- An unavailable identity cannot certify a cached result. A readable identity after regen may already be warm.
+do
+    local w = World(true)
+    local stop = Secrets.Watch(root .. "/MidnightSimpleUnitFrames/Integrations/MSUF_Integration_NicknameProviders.lua", { strict = true })
+    local paints, calls = w.paints, w.calls
+    combat = true
+    w.realms.target = nil
+    assert(w.resolve("target") == "Alice", "a missing realm reused a nickname")
+    w.realms.target = Secrets.New("string")
+    assert(w.resolve("target") == "Alice", "a hidden realm reused a nickname")
+    w.realms.target = "Realm"
+    w.hideFullName, w.hidden = true, Secrets.New("string")
+    assert(w.resolve("target") == "Alice", "a hidden full name reused a nickname")
+    w.hideFullName = false
+    w.units.target = w.hidden
+    assert(rawequal(w.resolve("target"), w.hidden), "a secret native name was replaced")
+    w.units.target = "Alice"
+    assert(not w.Notify(w.hidden), "a secret notification token was accepted")
+    w.EndCombat()
+    local violations = stop()
+    assert(#violations == 0, table.concat(violations, "\n"))
+    assert(w.name == "Old" and w.paints == paints + 1 and w.arms == 1 and w.calls == calls, "identity recovery repeated work")
+end
+
+-- A later provider notification upgrades a pending paint to one full refresh.
+do
+    local w = World(true)
+    local paints = w.paints
+    combat = true
+    w.units.target = "Clara"
+    assert(w.resolve("target") == "Clara")
+    w.nicks.Clara = "Cee"
+    w.Notify("target")
+    w.Notify("party1")
+    w.EndCombat()
+    assert(w.name == "Cee" and w.arms == 1 and w.paints == paints + 1, "overlapping updates requested repeated regen work")
 end
 end
 assert(api.RegisterProvider("budget", function() return "Budget" end, 200))

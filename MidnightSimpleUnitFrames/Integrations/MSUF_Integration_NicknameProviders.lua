@@ -38,12 +38,13 @@ local playerOnlyProviderCount = 0
 local resolverInstalled = false
 local orderDirty = false
 local pendingApply = false
+local pendingPaint = false
 local eventFrame
+local EnsurePostCombatEvent
 
--- Names without a realm cannot reuse a namesake's answer from the combat cache.
-local resolved = { full = {}, short = {}, withoutRealm = {} }
-local nonPlayers = { full = {}, short = {}, withoutRealm = {} }
-local AMBIGUOUS = {}
+-- Each realm has its own name map. Entries without a usable realm are for out-of-combat lookups only.
+local resolved, nonPlayers = {}, {}
+local UNKNOWN_REALM = {}
 
 local function InCombat()
   return InCombatLockdown and InCombatLockdown() == true
@@ -56,11 +57,9 @@ local function ValidOwner(owner)
     and owner:match("^[%w_.%-]+$") ~= nil
 end
 
-local function ValidUnitToken(unit)
-  return type(unit) == "string"
-    and unit ~= ""
-    and #unit <= 80
-    and issecretvalue(unit) ~= true
+local function ValidNotificationUnit(unit)
+  if issecretvalue(unit) then return false end
+  return unit == nil or (type(unit) == "string" and unit ~= "" and #unit <= 80)
 end
 
 local function FiniteNumber(value)
@@ -80,64 +79,21 @@ local function Wipe(tbl)
   end
 end
 
-local function ClearResolvedCache()
-  Wipe(resolved.full)
-  Wipe(resolved.short)
-  Wipe(resolved.withoutRealm)
-  Wipe(nonPlayers.full)
-  Wipe(nonPlayers.short)
-  Wipe(nonPlayers.withoutRealm)
-end
-
-local function RebuildShortCache(cache, nativeName)
-  local prefix = nativeName .. "-"
-  local found = false
-  local displayName
-  for fullName, cached in pairs(cache.full) do
-    if type(fullName) == "string"
-      and fullName:sub(1, #prefix) == prefix then
-      if not found then
-        found = true
-        displayName = cached
-      elseif displayName ~= cached then
-        displayName = AMBIGUOUS
-        break
-      end
-    end
-  end
-  if found then
-    cache.short[nativeName] = displayName
-  else
-    cache.short[nativeName] = nil
-  end
-end
-
--- hot path: kept whole (perf rule)
-local function FullNameForUnit(unit, nativeName)
-  if not UnitFullName or type(unit) ~= "string" or unit == "" then
-    return nil
-  end
-  if issecretvalue(unit) == true then
-    return nil
-  end
-
-  local name, realm = UnitFullName(unit)
-  if issecretvalue(name) == true or issecretvalue(realm) == true then
-    return nil
-  end
-  if type(name) ~= "string" or name == "" then
-    name = nativeName
-  end
-  if type(name) ~= "string" or name == "" then
-    return nil
-  end
+local function FullIdentity(nativeName, name, realm)
+  if type(name) ~= "string" or name == "" then name = nativeName end
   if type(realm) ~= "string" or realm == "" then
-    realm = GetNormalizedRealmName and GetNormalizedRealmName() or nil
+    if not GetNormalizedRealmName then return nil end
+    realm = GetNormalizedRealmName()
+    if issecretvalue(realm) or type(realm) ~= "string" or realm == "" then return nil end
   end
-  if issecretvalue(realm) == true or type(realm) ~= "string" or realm == "" then
-    return nil
-  end
-  return name .. "-" .. realm
+  return name .. "-" .. realm, name, realm
+end
+
+local function FullNameForUnit(unit, nativeName)
+  if not UnitFullName or issecretvalue(unit) or type(unit) ~= "string" or unit == "" then return nil end
+  local name, realm = UnitFullName(unit)
+  if issecretvalue(name) or issecretvalue(realm) then return nil end
+  return FullIdentity(nativeName, name, realm)
 end
 
 local function ValidNativeName(unit)
@@ -152,24 +108,15 @@ local function ValidNativeName(unit)
 end
 
 local function UnitMatchesIdentity(unit, targetUnit, targetFullName)
+  if issecretvalue(unit) then return false end
   if unit == targetUnit then return true end
   if type(targetFullName) ~= "string" or targetFullName == ""
-    or type(unit) ~= "string" or unit == ""
-    or issecretvalue(unit) == true then
+    or type(unit) ~= "string" or unit == "" then
     return false
   end
   local nativeName = ValidNativeName(unit)
   if not nativeName then return false end
   return FullNameForUnit(unit, nativeName) == targetFullName
-end
-
-local function CacheShortName(cache, nativeName, displayName)
-  local cached = cache.short[nativeName]
-  if cached == nil then
-    cache.short[nativeName] = displayName
-  elseif cached ~= displayName then
-    cache.short[nativeName] = AMBIGUOUS
-  end
 end
 
 local function RebuildProviderOrder()
@@ -209,32 +156,24 @@ local function CacheForUnit(unit, frame)
   if playerOnlyProviderCount < providerCount then return nonPlayers end
 end
 
-local function ResolveDisplayName(unit, frame)
-  if not UnitName then return nil end
-
-  local nativeName = UnitName(unit)
-  if issecretvalue(nativeName) == true
-    or type(nativeName) ~= "string"
-    or nativeName == "" then
+local function ResolveMiss(cache, unit, nativeName, name, realm, fullName)
+  if InCombat() then
+    if not pendingPaint and not pendingApply then
+      pendingPaint = true
+      EnsurePostCombatEvent()
+    end
     return nativeName
   end
 
-  local cache = CacheForUnit(unit, frame)
-  if not cache then return nativeName end
-
-  -- Combat is a frozen snapshot: no provider callback, cache invalidation, or
-  -- frame refresh may originate here. Avoid even the extra UnitFullName lookup;
-  -- unknown or ambiguous identities keep their native name until combat ends.
-  if InCombat() then
-    local frozen = cache.short[nativeName]
-    return type(frozen) == "string" and frozen or nativeName
+  if not fullName and (name or realm) then fullName, name, realm = FullIdentity(nativeName, name, realm) end
+  if not fullName then name, realm = nativeName, UNKNOWN_REALM end
+  local names = cache[realm]
+  if not names then
+    names = {}
+    cache[realm] = names
+  elseif names[name] ~= nil then
+    return names[name] or nativeName
   end
-
-  local fullName = FullNameForUnit(unit, nativeName)
-
-  local cached
-  if fullName then cached = cache.full[fullName] else cached = cache.withoutRealm[nativeName] end
-  if cached ~= nil then return cached or nativeName end
 
   local displayName = nativeName
   for i = 1, providerCount do
@@ -251,10 +190,34 @@ local function ResolveDisplayName(unit, frame)
     end
   end
 
-  local answer = displayName ~= nativeName and displayName or false
-  if fullName then cache.full[fullName] = answer else cache.withoutRealm[nativeName] = answer end
-  CacheShortName(cache, nativeName, answer)
+  names[name] = displayName ~= nativeName and displayName or false
   return displayName
+end
+
+local function ResolveDisplayName(unit, frame)
+  local nativeName = UnitName(unit)
+  if issecretvalue(nativeName) or not nativeName or nativeName == "" or issecretvalue(unit) then return nativeName end
+
+  local cache = resolved
+  if playerOnlyProviderCount > 0 then
+    cache = CacheForUnit(unit, frame)
+    if not cache then return nativeName end
+  end
+
+  -- A token can change realms without changing its short name. Only an exact hit is safe during combat.
+  if UnitFullName then
+    local name, realm = UnitFullName(unit)
+    if not issecretvalue(name) and not issecretvalue(realm) then
+      local names = cache[realm]
+      if names then
+        local cached = names[name]
+        if cached then return cached end
+        if cached == false then return nativeName end
+      end
+      return ResolveMiss(cache, unit, nativeName, name, realm)
+    end
+  end
+  return ResolveMiss(cache, unit, nativeName)
 end
 
 local function SetResolver(resolver)
@@ -266,7 +229,7 @@ local function SetResolver(resolver)
 end
 
 local function SyncResolver()
-  local shouldInstall = providerCount > 0
+  local shouldInstall = providerCount > 0 and UnitName ~= nil
   if shouldInstall == resolverInstalled then return end
   SetResolver(shouldInstall and ResolveDisplayName or nil)
   resolverInstalled = shouldInstall
@@ -323,52 +286,50 @@ end
 local function ApplyChanges()
   if InCombat() then return false end
   if orderDirty then RebuildProviderOrder() end
-  ClearResolvedCache()
+  Wipe(resolved)
+  Wipe(nonPlayers)
   SyncResolver()
   RefreshUnitFrameNames()
   RefreshGroupFrameNames()
   return true
 end
 
-local function InvalidateUnitCache(unit)
-  local nativeName = ValidNativeName(unit)
-  if not nativeName then return false end
-
-  local fullName = FullNameForUnit(unit, nativeName)
-  if not fullName then
-    return false
-  end
-
-  local cache = CacheForUnit(unit)
-  if not cache then return false end
-  cache.full[fullName] = nil
-  cache.withoutRealm[nativeName] = nil
-  RebuildShortCache(cache, nativeName)
-  return fullName
-end
-
 local function ApplyUnitChanges(unit)
   if InCombat() then return false end
   if orderDirty then return ApplyChanges() end
-  local fullName = InvalidateUnitCache(unit)
+  local nativeName = ValidNativeName(unit)
+  if not nativeName then return false end
+
+  local fullName, name, realm = FullNameForUnit(unit, nativeName)
   if not fullName then return false end
+
+  local cache = CacheForUnit(unit)
+  if not cache then return false end
+  local names = cache[realm]
+  if names then names[name] = nil end
+  local short = cache[UNKNOWN_REALM]
+  if short then short[nativeName] = nil end
+
   SyncResolver()
-  -- Prime the shared identity cache through the unit the provider explicitly
-  -- notified. Alias frames then reuse that one result instead of letting frame
-  -- iteration order choose which unit token reaches the provider first.
-  ResolveDisplayName(unit)
+  -- Prime the notified unit first so every alias uses the same provider result.
+  ResolveMiss(cache, unit, nativeName, name, realm, fullName)
   RefreshUnitFrameNames(unit, fullName)
   RefreshGroupFrameNames(unit, fullName)
   return true
 end
 
 local function FlushPendingChanges()
-  if InCombat() or not pendingApply then return false end
-  pendingApply = false
-  return ApplyChanges()
+  local apply, paint = pendingApply, pendingPaint
+  pendingApply, pendingPaint = false, false
+  if apply then
+    ApplyChanges()
+  elseif paint then
+    RefreshUnitFrameNames()
+    RefreshGroupFrameNames()
+  end
 end
 
-local function EnsurePostCombatEvent()
+function EnsurePostCombatEvent()
   if not eventFrame and CreateFrame then
     eventFrame = CreateFrame("Frame")
     eventFrame:SetScript("OnEvent", function(_, event)
@@ -385,8 +346,8 @@ end
 local function RequestApply(unit)
   if InCombat() then
     -- The unit can be somebody else by the end of combat, so the deferred pass drops every cached name.
+    if not pendingApply and not pendingPaint then EnsurePostCombatEvent() end
     pendingApply = true
-    EnsurePostCombatEvent()
     return true, "deferred_combat"
   end
 
@@ -463,7 +424,7 @@ end
 
 function API.NotifyChanged(owner, unit)
   if not ValidOwner(owner) then return false, "invalid_owner" end
-  if unit ~= nil and not ValidUnitToken(unit) then return false, "invalid_unit" end
+  if not ValidNotificationUnit(unit) then return false, "invalid_unit" end
   local record = providers[OwnerKey(owner)]
   if not record then return false, "not_registered" end
   return RequestApply(unit)
