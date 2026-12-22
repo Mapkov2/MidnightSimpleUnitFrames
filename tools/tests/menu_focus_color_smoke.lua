@@ -112,30 +112,32 @@ for _,key in ipairs(GROUPS) do
     assert(Group(key).healthGradientLowR==factory[key].healthGradientLowR,'Colors page reset missed a color of '..key)
 end
 assert(GF.ResolveBarTexture('party',Group('gf_party'))==texture,'Colors page reset changed the party bar texture')
--- The Colors page resets and repaints the eight units it writes, leaving independent Arena layers alone.
-local UNITS={'player','target','focus','targettarget','focustarget','pet','pettarget','boss'}
+-- The global swatch and Reset cover every unit, including Arena. Undo restores per-unit edits.
+local UNITS={'general','player','target','focus','targettarget','focustarget','pet','pettarget','boss','arena'}
 local parts=M.AdvancedColorsParts
 local function Unit(key) return M.EnsureDB()[key] end
-local function CheckArena(action)
+local function CheckArena(action,red,green)
     for _,slot in ipairs(parts.TEXTURE_LAYER_SLOTS) do
         local arena=Unit('arena')
-        assert(arena[slot[2]..'ColorR']==.373 and arena[slot[2]..'Gradient2G']==.563,
-            action..' changed independent Arena colors on '..slot[2])
+        assert(arena[slot[2]..'ColorR']==red and arena[slot[2]..'Gradient2G']==green,
+            action..' missed Arena colors on '..slot[2])
     end
 end
 Unit('player').texLayerEnabled,Unit('player').texLayerColorMode,Unit('player').texLayerOffsetX=true,'CUSTOM',7
 for _,slot in ipairs(parts.TEXTURE_LAYER_SLOTS) do
-    Unit('arena')[slot[2]..'ColorR'],Unit('arena')[slot[2]..'Gradient2G']=.373,.563
     local rows=parts.TextureLayerColorRows(slot)
     rows[1].set(.125,.25,.5) rows[2].set(.875,.75,.625)
 end
 Settle()
-CheckArena('Colors page edits')
+CheckArena('Colors page edits',.125,.75)
+Unit('arena').texLayer3OffsetX=19
+for _,slot in ipairs(parts.TEXTURE_LAYER_SLOTS) do
+    Unit('arena')[slot[2]..'ColorR'],Unit('arena')[slot[2]..'Gradient2G']=.373,.563
+end
 local function Painted() return mw.core.UF.frames.player._msufTexLayers[1]._msufTexLayerSolidColor.r end
 assert(Painted()==.125,'the picked texture layer color is not drawn: '..tostring(Painted()))
 M.SyncExternalHistoryState()
 assert(M.ResetPageToDefaults('opt_colors'));Settle()
-CheckArena('Colors page reset')
 for _,unit in ipairs(UNITS) do
     for _,slot in ipairs(parts.TEXTURE_LAYER_SLOTS) do
         for _,part in ipairs({'ColorR','ColorG','ColorB','Gradient2R','Gradient2G','Gradient2B'}) do
@@ -144,10 +146,11 @@ for _,unit in ipairs(UNITS) do
         end
     end
 end
+assert(Unit('arena').texLayer3OffsetX==19,'Colors page reset took the Arena layer offset')
 assert(Painted()==factory.player.texLayerColorR,'the frame still draws the old texture layer color: '..tostring(Painted()))
 assert(Unit('player').texLayerEnabled==true and Unit('player').texLayerOffsetX==7,'Colors page reset took more than the layer color')
 assert(M.Undo());Settle()
-CheckArena('Colors page reset Undo')
+CheckArena('Colors page reset Undo',.373,.563)
 assert(Unit('pet').texLayer3Gradient2G==.75 and Painted()==.125,'page reset Undo lost the texture layer color: '..tostring(Painted()))
 -- Reset Colors resets each resource mark's color to a fresh default copy while keeping its threshold fields.
 local bars=M.EnsureDB().bars
