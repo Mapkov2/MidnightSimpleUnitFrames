@@ -497,6 +497,8 @@ local function Apply()
     elseif not editedX and pf._placedX ~= currentX then
         resizeX = U.FrameResizeReferenceX(frame)
         if resizeX ~= nil then currentX = San(currentX, 0) end
+    else
+        resizeX = false
     end
     if conf.powerBarDetached and CanDetachPower(key) then
         local manualDetachedWidthSelected = false

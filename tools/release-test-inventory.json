@@ -575,7 +575,10 @@
       "phase": "runtime",
       "clients": [
         "Mainline",
-        "Forever"
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
       ]
     },
     {

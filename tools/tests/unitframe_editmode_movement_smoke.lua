@@ -1384,6 +1384,39 @@ do
     newX, newY = CenterUI(unit)
     Check(math.abs(newX - x) < 0.001 and newY == y, "scaled player: minus was swallowed")
     EM2.UnitPopup.Close()
+
+    -- Where a unit is no whole pixel, every size step rounds the place of the frame. That must not add up over many
+    -- steps: the edge that faces the middle of the screen and the top edge stay.
+    local function CheckSizeSteps(label, box, region, edge)
+        local size, before = tonumber(box:GetText()), region[edge](region)
+        for _, direction in ipairs({ 1, -1 }) do
+            for _ = 1, 20 do Click(box, direction) end
+            local moved = region[edge](region) - before
+            Check(math.abs(moved) < 1.5, ("%s: 20 steps %s moved the frame by %.1f"):format(label, direction < 0 and "down" or "up", moved))
+        end
+        Check(tonumber(box:GetText()) == size, label .. ": the steps did not bring the size back")
+    end
+    physicalHeight = 1080
+    SetScale(1, 1)
+    p = ResetUnit(1, "CENTER", -326, -180)
+    CheckSizeSteps("player width", p.wBox, unit, "GetRight")
+    CheckSizeSteps("player height", p.hBox, unit, "GetTop")
+    -- A move between two size steps is no rounding error: the next size step does not take it back.
+    for _, box in ipairs({ p.xBox, p.yBox }) do
+        for _ = 1, 3 do
+            Click(p.wBox, -1)
+            Click(p.hBox, -1)
+            Click(box, 1)
+            local right, top = unit:GetRight(), unit:GetTop()
+            Click(p.wBox, -1)
+            Click(p.hBox, -1)
+            Check(math.abs(unit:GetRight() - right) <= 1 and math.abs(unit:GetTop() - top) <= 1,
+                "a size step took back the move made before it")
+        end
+    end
+    Commit(p.xBox, -140)
+    CheckSizeSteps("player height after a typed X", p.hBox, unit, "GetTop")
+    EM2.UnitPopup.Close()
     physicalHeight = 1440
     SetScale(768 / physicalHeight, 1)
 
@@ -1397,6 +1430,9 @@ do
     NativeGeometry(bar)
     EM2.CastPopup.Sync()
     CrossZero("target castbar preview", Popup("MSUF_EM2_CastPopup"), bar)
+    SetScale(0.64, 1)
+    CheckSizeSteps("target castbar height", Popup("MSUF_EM2_CastPopup").hBox, bar, "GetTop")
+    SetScale(768 / physicalHeight, 1)
     EM2.CastPopup.Close()
 
     -- Supply a lane rect and a synchronous renderer. The popup and layout
