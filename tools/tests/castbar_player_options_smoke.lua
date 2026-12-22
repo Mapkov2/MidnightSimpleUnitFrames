@@ -329,6 +329,39 @@ world.channeling.player = nil
 world:Fire(player, "UNIT_SPELLCAST_EMPOWER_STOP", "player", "After-interrupt", 357208, true, nil, 108)
 world:Advance(.5)
 Check(not player:IsShown(), "completed empower after interrupt remained visible")
+-- Switched off during an empower, the bar never sees its STOP.
+local function StartsAgain(label)
+    Check(player.isEmpower == nil and not player:IsShown(), label .. " retained the empower state")
+    Cast("After-off-cast", "Recipient")
+    Check(player.MSUF_castActive == true and player:IsShown(), label .. " blocked the next normal cast")
+    world.casting.player = nil
+    C.Runtime:Stop(player, "STOPPED")
+    world:Advance(.5)
+    StartChannel("After-off-channel", "Channel after off", 117)
+    Check(player.MSUF_isChanneled == true and player:IsShown(), label .. " blocked the next channel")
+    world.channeling.player = nil
+    C.Runtime:Stop(player, "STOPPED")
+    world:Advance(.5)
+end
+world:StartChannel("player", "Empower while switching off", 1.2, 109, { empowered = true, spellID = 357208 })
+world:Fire(player, "UNIT_SPELLCAST_EMPOWER_START", "player", "Off", 357208, 109)
+Check(player.isEmpower == true and player:IsShown(), "off/on fixture has no running empower")
+g.enablePlayerCastbar = false
+applySettings()
+world.channeling.player = nil
+world:Broadcast("UNIT_SPELLCAST_EMPOWER_STOP", "player", "Off", 357208, true, nil, 109)
+g.enablePlayerCastbar = true
+applySettings()
+world:Advance(.5)
+StartsAgain("switching the castbar off and on")
+world:StartChannel("player", "Empower while disabled", 1.2, 119, { empowered = true, spellID = 357208 })
+world:Fire(player, "UNIT_SPELLCAST_EMPOWER_START", "player", "Disabled", 357208, 119)
+local enabledForUnit = C.Bridge.IsCastbarEnabledForUnit
+C.Bridge.IsCastbarEnabledForUnit = function() return false end
+world.channeling.player = nil
+world:Fire(player, "UNIT_SPELLCAST_EMPOWER_STOP", "player", "Disabled", 357208, true, nil, 119)
+C.Bridge.IsCastbarEnabledForUnit = enabledForUnit
+StartsAgain("an event on the disabled castbar")
 end
 Cast("Hard-hide", "Recipient")
 player:Hide()

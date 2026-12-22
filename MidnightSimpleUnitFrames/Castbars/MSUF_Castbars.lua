@@ -192,7 +192,8 @@ local function HardHidePlayerCastbar(frame)
 
     frame.interruptFeedbackEndTime = nil
     frame.MSUF_castActive = false
-    frame.MSUF_wantsEmpower = nil
+    -- Its STOP event is no longer registered, and a kept flag blocks every later cast.
+    Utils.ClearEmpowerState(frame)
     if frame.timeText then frame.timeText:SetText("") end
     if frame.latencyBar then frame.latencyBar:Hide() end
     if type(ChannelTicks.PlayerChannelHasteMarkers_Hide) == "function" then

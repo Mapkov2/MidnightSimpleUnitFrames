@@ -1348,6 +1348,7 @@ local function DisablePlayerCastbar(frame)
     frame.interruptFeedbackEndTime = nil
     MarkPlayerStateInactive(frame)
     ClearActiveCastIdentity(frame)
+    ClearEmpower(frame, false)
     ClearPendingChannelStart(frame)
     ClearPendingTarget(frame)
     ClearConfirmedTarget(frame)
