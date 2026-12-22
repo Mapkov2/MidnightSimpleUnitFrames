@@ -222,11 +222,13 @@ function Parts.ResetCastDetailRGB()
 end
 
 local function ResetCastbarColors()
+    local g = G()
+    -- No reset API of its own: cleared before the API resets repaint the castbars.
+    ClearRGBAs(g, "castbarLatency")
     local apiOwnsRefresh = ApiCall("ResetCastbarTextColorToGlobal")
     apiOwnsRefresh = ApiCall("ResetCastbarTargetNameColor") or apiOwnsRefresh
     apiOwnsRefresh = ApiCall("ResetCastbarBorderColor") or apiOwnsRefresh
     apiOwnsRefresh = ApiCall("ResetCastbarBackgroundColor") or apiOwnsRefresh
-    local g = G()
     ClearRGBs(g, "castbarInterruptible", "castbarNonInterruptible", "castbarInterruptFeedback", "castbarInterruptUnavailable")
     ClearRGB(g, "castbarTargetName")
     g.castbarInterruptUnavailableColor = nil

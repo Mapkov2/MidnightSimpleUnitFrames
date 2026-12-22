@@ -313,7 +313,7 @@ local ACTION_TARGETS = {
             { "general.barOutlineColorMode", "general.powerBarBgMatchBarColor" })),
     reset_castbar_colors = ColorTargets({ "general.castbarFont", "general.castbarTargetName", "general.castbarInterruptible",
         "general.castbarNonInterruptible", "general.castbarInterruptFeedback", "general.castbarInterruptUnavailable",
-        "general.playerCastbarOverride" }, "RGB", ColorTargets({ "general.castbarBorder", "general.castbarBg" }, "RGBA",
+        "general.playerCastbarOverride" }, "RGB", ColorTargets({ "general.castbarBorder", "general.castbarBg", "general.castbarLatency" }, "RGBA",
             { "general.castbarInterruptUnavailableColor", "general.playerCastbarOverrideEnabled", "general.playerCastbarOverrideMode",
                 "general.kickReadyColor", "general.kickNotReadyColor", "general.castbarLastTickColor",
                 "general.gcdBarColorEnabled", "general.gcdBarColor",

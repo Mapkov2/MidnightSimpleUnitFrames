@@ -56,12 +56,25 @@ assert(M.Undo());Settle()
 assert(General().focusCastbarOverrideColor==nil,'swatch Undo did not restore absent state')
 assert(M.Redo());Settle()
 assert(General().focusCastbarOverrideColor[1]==.17,'swatch Redo failed')
-MW.FireScript(reset,'OnClick','LeftButton');Settle()
-assert(General().focusCastbarOverrideEnabled==false and General().focusCastbarOverrideColor==nil,'cast reset failed')
+-- The latency zone has no reset of its own in the color API; the castbar repaint of the reset already reads its default.
+Control('general.castbar.latency')._msuf2OnColorChanged(.16,.27,.39,.61);Settle()
 assert(M.Undo());Settle()
+assert(General().castbarLatencyR==nil,'latency swatch Undo failed')
+assert(M.Redo());Settle()
+assert(General().castbarLatencyR==.16 and General().castbarLatencyA==.61,'latency swatch failed')
+local repaint,latencySeen=mw.core._colorsAPI.ResetCastbarTextColorToGlobal,'no repaint'
+mw.core._colorsAPI.ResetCastbarTextColorToGlobal=function(...) latencySeen=General().castbarLatencyR return repaint(...) end
+MW.FireScript(reset,'OnClick','LeftButton');Settle()
+mw.core._colorsAPI.ResetCastbarTextColorToGlobal=repaint
+assert(General().focusCastbarOverrideEnabled==false and General().focusCastbarOverrideColor==nil,'cast reset failed')
+assert(latencySeen==nil,'cast reset repainted with the old latency color')
+for _,channel in ipairs({'R','G','B','A'}) do assert(General()['castbarLatency'..channel]==nil,'cast reset kept latency '..channel) end
+assert(M.Undo());Settle()
+assert(General().castbarLatencyR==.16 and General().castbarLatencyA==.61,'reset Undo lost the latency color')
 assert(General().focusCastbarOverrideEnabled==true and General().focusCastbarOverrideColor[2]==.29,'reset Undo failed')
 assert(M.Redo());Settle()
 assert(General().focusCastbarOverrideEnabled==false and General().focusCastbarOverrideColor==nil,'reset Redo failed')
+assert(General().castbarLatencyR==nil and General().castbarLatencyA==nil,'reset Redo kept the latency color')
 local context=assert(M.ResolveContextColorReferences('cast.focus_override')[1])
 local saved=context.captureState()
 context.setRGB(.21,.32,.43);Settle()
