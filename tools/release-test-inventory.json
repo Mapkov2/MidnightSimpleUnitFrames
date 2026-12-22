@@ -2785,6 +2785,17 @@
       ]
     },
     {
+      "test": "tools/tests/uf_prediction_unit_maximum_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/uf_prediction_hostile_glow_budget.lua",
       "phase": "runtime",
       "clients": [
