@@ -1239,9 +1239,15 @@ if MSUF.TooltipSpellIDs then
     SETTER_ONLY_SETTINGS.tooltipShowAuraCasterNames = { apply = MSUF.TooltipSpellIDs.ApplyCasterNames }
 end
 local CASTBAR_HISTORY_UNITS = { "player", "target", "focus", "boss", "arena" }
+local function KeyFlags(lists)
+    local flags = {}
+    for flag, keys in pairs(lists) do
+        for key in keys:gmatch("%S+") do flags[key] = flag end
+    end
+    return flags
+end
 -- Settings of general whose readers keep their own copy: [key] = the apply flag their own edit requests.
-local GENERAL_HISTORY_FLAGS = {}
-for flag, keys in pairs({
+local GENERAL_HISTORY_FLAGS = KeyFlags({
     mouseoverHighlight = "highlightEnabled enableHighlightOnHover highlightStyle highlightThickness highlightColor",
     fonts = [[
         fontKey fontSize nameFontSize boldText noOutline fontMonochrome fontSlug fontTextAlpha fontBaselineOffset
@@ -1250,15 +1256,21 @@ for flag, keys in pairs({
         nameFormat nameColorMode nameColorR nameColorG nameColorB nameClassColor npcNameRed nameNpcClassColor
         shortenNameClipSide shortenNameMaxChars shortenNameShowDots
     ]],
-}) do
-    for key in keys:gmatch("%S+") do GENERAL_HISTORY_FLAGS[key] = flag end
-end
+})
+-- Bar settings any frame can hold: [key] = the apply flag that repaints them. BarHistoryFlag tells the others by their name.
+local BAR_HISTORY_FLAGS = KeyFlags({
+    aggroBorder = "aggroOutlineMode",
+    healthDivisions = "healthTenths",
+    barGradients = "healthGlossEnabled healthGlossStrength powerGlossEnabled powerGlossStrength",
+    visual = [[
+        tempMaxHealthEnabled tempMaxHealthTexture tempMaxHealthOpacity tempMaxHealthBackgroundOpacity
+        tempMaxHealthColorR tempMaxHealthColorG tempMaxHealthColorB
+    ]],
+})
 local function BarHistoryFlag(key, scope)
     if type(key) ~= "string" then return end
-    local own = scope == "general" and GENERAL_HISTORY_FLAGS[key]
+    local own = scope == "general" and GENERAL_HISTORY_FLAGS[key] or BAR_HISTORY_FLAGS[key]
     if own then return own end
-    if key == "aggroOutlineMode" then return "aggroBorder" end
-    if key == "healthTenths" then return "healthDivisions" end
     local lower = key:lower()
     if lower:find("baroutline", 1, true) then return "barOutline" end
     if lower:find("rounded", 1, true) then return "roundedBars" end

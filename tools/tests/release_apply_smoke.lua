@@ -231,6 +231,29 @@ Case("color-drag", function()
     swatch._msuf2OnColorChanged(r, g, b)
     Settle()
 end)
+Case("row-undo", function()
+    -- Undo and Redo of a row's own step repaint the live frames as the row did. Edit's named transaction repaints everything instead.
+    local ui = Rows.Open(mw, "all frames")
+    local function Follows(id, painted)
+        local _, row = Rows.Find(ui, function(candidate) return candidate.control == "menu2.opt.bars.global." .. id end)
+        local access, before = M.EditorSpecs.RowAccess(row, M.EditorSpecs.ScopeOf(ui, row)), painted()
+        M.ClearHistory()
+        access.write(not access.get())
+        Settle()
+        local after = painted()
+        assert(after ~= before, row.label .. " did not repaint the live frame")
+        for _, step in ipairs({ { "Undo", before }, { "Redo", after }, { "Undo", before } }) do
+            assert(M[step[1]](), step[1] .. " refused")
+            Settle()
+            assert(painted() == step[2], step[1] .. " of " .. row.label .. " did not repaint the live frame")
+        end
+    end
+    Follows("gloss.health.enabled", function() return player.hpGloss ~= nil and player.hpGloss.upper:IsShown() end)
+    Follows("gloss.power.enabled", function() return player.powerGloss ~= nil and player.powerGloss.upper:IsShown() end)
+    if ns.Client.Family == "Mainline" then
+        Follows("temp.max.health.enabled", function() return player.tempMaxHealthBar ~= nil and player.tempMaxHealthBar:IsShown() end)
+    end
+end)
 Case("all-frames-look", function()
     -- Set in All frames on Player's own value, and the reset of all own bar values, repaint the live frames that follow All frames.
     local g, target = env.MSUF_DB.general, assert(ns.UF.GetFrame("target"))
