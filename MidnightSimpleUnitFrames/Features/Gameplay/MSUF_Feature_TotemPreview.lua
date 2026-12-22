@@ -107,8 +107,9 @@ do
         return fallback
     end
 
-    local function _TotemIconSize(g)
-        return _Clamp(math_floor((tonumber(g and g.playerTotemsIconSize) or 24) + 0.5), 8, 64)
+    local function _TotemIconScale(g)
+        local size = _Clamp(math_floor((tonumber(g and g.playerTotemsIconSize) or 24) + 0.5), 8, 64)
+        return size / BLIZZ_TOTEM_BASE_SIZE
     end
 
     local function _GetPreviewSpellID()
@@ -352,7 +353,7 @@ do
 
         if frame.SetScale then
             local baseScale = (originalLayout and originalLayout.scale) or 1
-            local scale = _Clamp((_TotemIconSize(g) / BLIZZ_TOTEM_BASE_SIZE) * baseScale, 0.35, 2.50)
+            local scale = math.min(_TotemIconScale(g) * baseScale, 2.50)
             local current = frame:GetScale() or 1
             if current > scale + SCALE_EPSILON or current < scale - SCALE_EPSILON then
                 frame:SetScale(scale)
@@ -554,11 +555,11 @@ do
 
         -- Every Blizzard TotemFrame rebuild now reaches this function too, so the button
         -- decoration only runs when the preview is opened or the icon size actually changed.
-        local iconSize = _TotemIconSize(g)
-        if firstApply or frame._msufAppliedIconSize ~= iconSize then
-            frame._msufAppliedIconSize = iconSize
+        local scale = _TotemIconScale(g)
+        if firstApply or frame._msufAppliedIconScale ~= scale then
+            frame._msufAppliedIconScale = scale
             frame:SetSize(BLIZZ_TOTEM_BASE_SIZE, BLIZZ_TOTEM_BASE_SIZE)
-            frame:SetScale(_Clamp(iconSize / BLIZZ_TOTEM_BASE_SIZE, 0.35, 2.50))
+            frame:SetScale(scale)
         end
 
         if previewButton then

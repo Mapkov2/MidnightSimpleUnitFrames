@@ -91,3 +91,16 @@ local scale = sample:GetEffectiveScale()
 assert(math.abs(x * scale - cursorX) <= scale / 2 and math.abs(y * scale - cursorY) <= scale / 2, "wrong Totem drag distance")
 assert(gameplay.playerTotemsOffsetX == x and gameplay.playerTotemsOffsetY == y)
 print("PASS Totem preview drag")
+
+gameplay.enablePlayerTotems = true
+env.TotemFrame:SetScale(0.9)
+for _, size in ipairs({ 8, 9, 10, 11, 12, 13, 64 }) do
+    gameplay.playerTotemsIconSize = size
+    core.MSUF_Gameplay_PlayerTotems_Apply(gameplay)
+    assert(math.abs(sample:GetScale() * 37 - size) < 0.001, "Totem preview size " .. size)
+    assert(math.abs(env.TotemFrame:GetScale() * 37 - size * 0.9) < 0.001, "live Totem size " .. size)
+end
+gameplay.enablePlayerTotems = false
+core.MSUF_Gameplay_PlayerTotems_Apply(gameplay)
+assert(env.TotemFrame:GetScale() == 0.9)
+print("PASS Totem icon size range")
