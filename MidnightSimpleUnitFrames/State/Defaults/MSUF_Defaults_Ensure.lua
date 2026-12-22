@@ -332,7 +332,7 @@ local function MSUF_EnsureDB_Heavy(profileDB, keepUnitOverrides)
     MSUF_Defaults_Stage_SeedHighlightStatusTooltipDefaults(profileDB, g)
     MSUF_Defaults_Stage_SeedCastbarCoreDefaults(profileDB, g)
     MSUF_Defaults_Stage_PruneLegacyAuraKeysAndSeedFontSizes(g)
-    MSUF_Defaults_Stage_SeedCastbarDetailDefaults(g)
+    MSUF_Defaults_Stage_SeedCastbarDetailDefaults(g, profileDB._msufDefaultsRevision ~= nil)
     MSUF_Defaults_Stage_SeedBarTextureDefaults(g)
     MSUF_Defaults_Stage_SeedPortraitBaselineDefaults(profileDB, g)
     MSUF_Defaults_Stage_MigrateUnitTextModes(profileDB, g)
@@ -416,6 +416,7 @@ end
 --- A private copy (export, import candidate) goes through
 --- MSUF_NormalizeProfileDefaults, which never touches that session cache.
 MSUF.DefaultsSchema.IsCurrentProfile = MSUF_Defaults_IsCurrentProfileDB
+MSUF.DefaultsSchema.NormalizeCastbarWidths = NormalizeCastbarWidths
 local function MSUF_NormalizeProfileDefaults(profile, force, allowPersistedFastPath, keepUnitOverrides)
     assert(type(profile) == "table", "MSUF profile must be a table")
     local _, status = MSUF.DefaultsSchema.RestorePersistence(profile)

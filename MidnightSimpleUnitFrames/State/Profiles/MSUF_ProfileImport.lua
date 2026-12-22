@@ -391,6 +391,10 @@ local function PlanImport(input, mode)
     -- Capture the profile format before the untrusted translator strips its
     -- repair revision. Missing unit overrides are inheritance in this format.
     plan.keepUnitOverrides = kind == "all" and MSUF.DefaultsSchema.IsCurrentProfile(payload)
+    -- Any revision also says that the old castbar width flags were converted before: they go with it.
+    if payload._msufDefaultsRevision ~= nil and type(payload.general) == "table" then
+        MSUF.DefaultsSchema.NormalizeCastbarWidths(payload.general, true)
+    end
     if Normalize.PersistenceRejected(payload) then return nil, "invalid profile data", ImportFailedLine("Import failed: %s", "invalid profile data") end
     if MSUF.ProfileFields and MSUF.ProfileFields.StripExternal then MSUF.ProfileFields.StripExternal(payload) end
     payload.assistant = nil -- retired Assistant history (State/MSUF_RetiredData.lua)
