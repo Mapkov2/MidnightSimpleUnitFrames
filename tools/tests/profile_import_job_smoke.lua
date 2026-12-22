@@ -164,6 +164,80 @@ do
     assert(restores == 2 and applied == previousCalls, "provider refusal reapplied a layout the transaction never changed")
 end
 
+-- Settings no restore point can hold are refused before anything changes. One table level less imports and restores.
+do
+    local deep = World()
+    local public, workbench = deep.core.PublicGlobals, deep.core.ProfileWorkbench
+    local active, width = deep.env.MSUF_ActiveProfile, deep.env.MSUF_DB.player.width
+    local function Text(levels)
+        return 'return {addon="MSUF",fmt=2,schema=600,kind="all",payload={general={},player={width=399},extra='
+            .. ("{a="):rep(levels) .. "1" .. ("}"):rep(levels) .. "}}"
+    end
+    local function Job(text)
+        local job = assert(deep.core.HostAPI.Profiles_BeginImport(text))
+        local done, ok, why
+        repeat done, ok, why = job:Step() until done
+        return ok, why
+    end
+    local added, point = workbench.Checkpoint("Working")
+    assert(added, point)
+    local before = H.Literal(deep.env.MSUF_GlobalDB)
+    for name, import in pairs({
+        job = Job,
+        sync = public.MSUF_ImportFromString,
+        new = function(text) return public.MSUF_ImportIntoNewProfile("Deep", text) end,
+        external = function(text) return public.MSUF_ImportExternal(text, active) end,
+        stored = function(text) return public.MSUF_ImportExternal(text, "Deep") end,
+    }) do
+        local ok, why = import(Text(31))
+        assert(ok == false and why == "Restore point exceeds the storage limit.",
+            name .. ": accepted settings no restore point can hold")
+        assert(H.Literal(deep.env.MSUF_GlobalDB) == before, name .. ": a refused import changed stored data")
+    end
+    assert(deep.env.MSUF_ActiveProfile == active and workbench.Restore(point), "a refused import blocked the restore point")
+    assert(Job(Text(30)) and deep.env.MSUF_DB.player.width == 399, "the deepest storable import was refused")
+    assert(workbench.Restore(point) and deep.env.MSUF_DB.player.width == width, "an accepted import could not be undone")
+end
+
+-- The provider and the private candidate must fit in the same restore point.
+do
+    local world = World()
+    local workbench, db = world.core.ProfileWorkbench, world.env.MSUF_DB
+    local extra, covered, captures = "", true, 0
+    assert(workbench.RegisterProvider("external", {
+        Capture = function()
+            captures = captures + 1
+            return { value = extra }
+        end,
+        Restore = function() return true end,
+        OwnsRoots = { suiteModules = true },
+        OwnsSnapshot = function() return covered end,
+    }))
+    local snapshot, why, bytes = workbench.Snapshot()
+    assert(snapshot, why)
+    extra = ("A"):rep(8 * 1024 * 1024 - bytes - 1024)
+    local before, reason, total = workbench.Snapshot()
+    assert(before and total == 8 * 1024 * 1024 - 1024, reason)
+    local blob = ("B"):rep(60000)
+    local text = 'return {addon="MSUF",fmt=2,schema=600,kind="all",payload={general={},player={width=399},extra="' .. blob .. '"}}'
+    local import = world.core.PublicGlobals.MSUF_ImportFromString
+    local width, saved = db.player.width, H.Literal(world.env.MSUF_GlobalDB)
+    captures = 0
+    local ok, problem = import(text)
+    assert(ok == false and problem == "Restore point exceeds the storage limit.", "import ignored provider bytes")
+    assert(captures == 1 and world.env.MSUF_DB == db and db.player.width == width and H.Literal(world.env.MSUF_GlobalDB) == saved,
+        "rejected import recaptured the provider or changed the profile")
+    assert(workbench.Snapshot(), "rejected import blocked the next snapshot")
+    local candidate, modules = before.core, { value = blob }
+    candidate.suiteModules = modules
+    assert(workbench.Storable(candidate) == candidate and candidate.suiteModules == modules,
+        "provider-owned root was counted twice or stripped from the candidate")
+    covered = false
+    assert(not workbench.Storable(candidate), "uncovered root was excluded from the snapshot")
+    extra = ""
+    assert(import(text) and db.player.width == 399 and workbench.Snapshot(), "storable import failed after freeing space")
+end
+
 local subset = Fixture("base_msuf4_unitselection")
 local live = assert(begin(Fixture("base_msuf4_castbar")))
 assert(not Prepare(live))

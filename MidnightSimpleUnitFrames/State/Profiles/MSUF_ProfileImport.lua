@@ -566,6 +566,11 @@ function ImportTx.Merge(kind, payload, db)
         if type(payload.swingTimers) == "table" then UnitSelection.ReplaceTable(db, "swingTimers", payload.swingTimers) end
     end
 end
+function ImportTx.Storable(candidate)
+    local workbench = MSUF.ProfileWorkbench
+    if workbench then return workbench.Storable(candidate) end
+    return candidate
+end
 function ImportTx.Stage(plan, base)
     local kind, payload = plan.kind, plan.payload
     local candidate
@@ -580,7 +585,7 @@ function ImportTx.Stage(plan, base)
         MSUF_ProfileIO_EnsureUnitframeAlphaDB(candidate)
         plan.selection = UnitSelection.Copy(candidate, plan.selectedUnits)
         if plan.foreignAuraPartial then plan.selection.auras3 = nil end
-        return candidate
+        return ImportTx.Storable(candidate)
     end
     if kind == "all" then
         candidate = MSUF_DeepCopy(payload)
@@ -624,7 +629,7 @@ function ImportTx.Stage(plan, base)
         if clean then candidate.profileVariants = clean else plan.keptVariantsProblem = why end
     end
     plan.candidate = candidate
-    return candidate
+    return ImportTx.Storable(candidate)
 end
 --- Base content of the active profile for staging: the base snapshot (never
 --- a live variant overlay). Full imports can preserve local variants and aura data.

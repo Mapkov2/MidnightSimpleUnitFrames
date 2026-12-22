@@ -176,8 +176,7 @@ local function Invoke(id, method, value, roots)
     if result == false or result == nil then return false, why or "Profile provider failed." end
     return result
 end
-function W.Snapshot()
-    local db = Database()
+local function Snapshot(db)
     local extra, owned = {}, nil
     for id, provider in pairs(providers) do
         if provider.Capture then
@@ -199,10 +198,17 @@ function W.Snapshot()
     end
     local budget = { maxBytes = MAX_BYTES, count = 0, limit = MAX_SNAPSHOT_FIELDS, maxDepth = MAX_SNAPSHOT_DEPTH }
     local copy, valid = Fields.CopySnapshot({ core = core, providers = extra }, budget)
-    if not valid then return nil, "Restore point exceeds the storage limit." end
     local bytes = (budget.bytes or 0) + (budget.count or 0) * 64
-    if bytes > MAX_BYTES then return nil, "Restore point exceeds the storage limit." end
+    if not valid or bytes > MAX_BYTES then return nil, "Restore point exceeds the storage limit." end
     return copy, nil, bytes
+end
+function W.Snapshot()
+    return Snapshot(Database())
+end
+-- Validate the complete restore point without replacing the private import candidate.
+function W.Storable(core)
+    local copy, why = Snapshot(core)
+    return copy and core, why
 end
 local function ProfileName()
     return Fields.ProfileName(Database())
