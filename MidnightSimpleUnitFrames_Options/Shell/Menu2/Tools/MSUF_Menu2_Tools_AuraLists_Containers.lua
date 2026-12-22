@@ -77,16 +77,23 @@ local function RowAction(C, row, button, reason, op)
         end
     end)
 end
+--- A list edit without a page button (a drop, a raw switch, an answered question): op and its apply are one undo step.
+local function ListStep(C, label, reason, op)
+    return M.RunWithHistory(label, "auras3:custom:list:" .. C.unit .. ":" .. C.index, function()
+        if not op() then return false end
+        C.Apply(reason, true)
+        return true
+    end)
+end
 --- Dragging a tracked-spell row moves its spell and activates Custom Priority.
 local function RowPriorityDrag(C, row, listChild, rowHeight, reason)
-    local ctx, unit, index, Apply = C.ctx, C.unit, C.index, C.Apply
+    local unit, index = C.unit, C.index
     AddTooltip(row, "Drag to reorder", "Drag this row to a new position. Reordering activates Custom Priority.")
     ConfigureAuraSpellPriorityDrag(row, row, listChild, rowHeight, function(spellID, target)
-        if Model.MoveCustomContainerSpellToIndex(unit, index, spellID, target) then
-            Model.EnableCustomContainerSpellPriority(unit, index)
-            Apply(reason, true)
-            Repaint(ctx)
-        end
+        if ListStep(C, "Priority Order", reason, function()
+            return Model.MoveCustomContainerSpellToIndex(unit, index, spellID, target)
+                and Model.EnableCustomContainerSpellPriority(unit, index)
+        end) then Repaint(C.ctx) end
     end)
 end
 
@@ -202,7 +209,7 @@ end
 --- The predefined class defensives of Player Defensives: one switch per spell
 --- in a scroll list filtered by the Search text. Returns the list's painter.
 local function BuildPredefinedDefensives(C, section, inner, predefined, predefinedStatus, search)
-    local unit, Apply = C.unit, C.Apply
+    local unit = C.unit
     local _, predefinedChild = ListScroll(section, -108, inner, 184, max(184, #predefined * 30), 30)
     local predefinedSwitches = {}
     local predefinedIcons = {}
@@ -249,8 +256,9 @@ local function BuildPredefinedDefensives(C, section, inner, predefined, predefin
         local switch = W.SwitchAt(predefinedChild, entry.text or tostring(spellID),
             30, -((i - 1) * 30) - 1, inner - 104)
         switch:SetScript("OnClick", function(self)
-            local changed = Model.SetPlayerDefensiveSpellEnabled(unit, spellID, self:GetChecked())
-            if changed then Apply("AURAS3_PLAYER_DEFENSIVE_PREDEFINED_TOGGLE", true) end
+            local on = self:GetChecked()
+            ListStep(C, M.TranslatedHistoryLabel(entry.text or tostring(spellID)), "AURAS3_PLAYER_DEFENSIVE_PREDEFINED_TOGGLE",
+                function() return Model.SetPlayerDefensiveSpellEnabled(unit, spellID, on) end)
             RefreshPredefined()
         end)
         AddTooltip(switch, entry.text or tostring(spellID),
@@ -262,7 +270,7 @@ end
 --- The custom buffs added to Player Defensives: a click on a row removes it.
 --- Returns the list's painter.
 local function BuildCustomDefensiveList(C, section, inner, search)
-    local ctx, unit, index, customActionPath, Apply = C.ctx, C.unit, C.index, C.customActionPath, C.Apply
+    local ctx, unit, index, customActionPath = C.ctx, C.unit, C.index, C.customActionPath
     local status = W.Text(section, "", 24, -392, inner, T.colors.accent)
     local empty = W.Text(section, "No custom buffs added.", 24, -442, inner, T.colors.muted)
     local listScroll, listChild = ListScroll(section, -418, inner, 118, 104, 32)
@@ -274,15 +282,13 @@ local function BuildCustomDefensiveList(C, section, inner, search)
             local spellID = self._spellID
             if not spellID then return end
             local label = self.text and self.text:GetText() or tostring(spellID)
-            M.ShowPrompt("MSUF2_REMOVE_CUSTOM_DEFENSIVE", {
+            M.ConfirmEditorReset("MSUF2_REMOVE_CUSTOM_DEFENSIVE", {
                 text = M.Format("Remove custom buff \"%s\"?", label),
                 accept = DELETE or M.Tr("Delete"),
                 cancel = CANCEL or M.Tr("Cancel"),
                 onAccept = function()
-                    if Model.RemoveCustomContainerSpell(unit, index, spellID) then
-                        Apply("AURAS3_PLAYER_DEFENSIVE_CUSTOM_REMOVE", true)
-                        Repaint(ctx)
-                    end
+                    if ListStep(C, M.TranslatedHistoryLabel(M.Format("Remove %s", label)), "AURAS3_PLAYER_DEFENSIVE_CUSTOM_REMOVE",
+                        function() return Model.RemoveCustomContainerSpell(unit, index, spellID) end) then Repaint(ctx) end
                 end,
             })
         end)

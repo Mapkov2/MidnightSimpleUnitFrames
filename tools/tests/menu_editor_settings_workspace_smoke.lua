@@ -646,4 +646,98 @@ do
     mw:RunTimers()
     assert(Power("player.powerTextCenterHidePercentSymbol"):IsEnabled())
 end
+-- The full editor's edits without a page button (a dropped row, a predefined switch, the answered delete question) are one undo
+-- step each: a later Undo leaves them alone, and an edit that changes nothing records none.
+do
+    local popups = dofile(root .. "/tools/tests/static_popup_stub.lua").Install(mw.env)
+    local function Steps() return M.GetHistoryState().undoCount end
+    local function Record(unit, index) return H.Literal(Model.CustomContainer(unit, index, true)) end
+    local list
+    local function InList(frame)
+        while frame and frame ~= list.wrapper do frame = frame:GetParent() end
+        return frame ~= nil
+    end
+    local function Shown(what, match)
+        for _, frame in ipairs(mw.world.widgets.frames) do
+            if frame:IsVisible() and match(frame) and InList(frame) then return frame end
+        end
+        error("missing " .. what, 2)
+    end
+    local function OneStep(what, read, act)
+        M.ClearHistory()
+        local old = read()
+        act()
+        mw:RunTimers()
+        local new = read()
+        assert(new ~= old, what .. " changed nothing")
+        assert(Steps() == 1, what .. " recorded " .. Steps() .. " undo steps, expected 1")
+        M.RunWithHistory("Later edit", "test:later", function() db.general.disableScaling = not db.general.disableScaling end)
+        assert(M.Undo() and read() == new, "undoing a later edit took " .. what .. " back")
+        assert(M.Undo() and read() == old, "Undo did not take " .. what .. " back")
+        assert(M.Redo() and read() == new, "Redo did not repeat " .. what)
+        mw:RunTimers()
+    end
+    local function DropFirstOn(slot, rowHeight)
+        local row = Shown("draggable first row", function(f) return f._displayIndex == 1 and f._dragEnabled and f:GetScript("OnDragStop") end)
+        row:GetParent().GetTop = function() return 1000 end
+        row.GetCenter = function() return 0, 1000 - (slot - 1) * rowHeight - row:GetHeight() / 2 end
+        World.FireScript(row, "OnDragStart", "LeftButton")
+        World.FireScript(row, "OnDragStop", "LeftButton")
+    end
+    for _, case in ipairs({ { "Custom container 2", 2, 44 }, { "Dots on target", 4, 34 } }) do
+        local part, index, rowHeight = case[1], case[2], case[3]
+        for _, id in ipairs({ 21562, 1459, 6673 }) do Model.AddCustomContainerSpell("target", index, id, true) end
+        Model.CustomContainer("target", index, true).placed.sortReverse = true
+        list = open("target", part)
+        local function Priority() return Record("target", index) end
+        OneStep("a drop on " .. part, Priority, function() DropFirstOn(3, rowHeight) end)
+        local placed = Model.CustomContainer("target", index, true).placed
+        assert(placed.sortMethod == "CUSTOM_PRIORITY" and placed.sortReverse == false,
+            "the drop did not turn Custom Priority on and clear reverse")
+        M.ClearHistory()
+        local kept = Priority()
+        DropFirstOn(1, rowHeight)
+        assert(Priority() == kept and Steps() == 0, "a drop on the same place recorded a step")
+    end
+    Model.AddCustomContainerSpell("player", 4, 21562, true)
+    list = open("player", "Defensive Buffs")
+    local entry = Model.PlayerDefensiveClassEntries(true)[1]
+    if entry then
+        local switch = Shown("predefined switch", function(f)
+            return f._msuf2ControlKind == "toggle" and f._msuf2Label and f._msuf2Label:GetText() == entry.text
+        end)
+        local function Enabled() return Model.PlayerDefensiveSpellEnabled("player", entry.spellID) end
+        OneStep("the predefined switch", Enabled, function()
+            -- The client flips a check button before its OnClick runs.
+            switch:SetChecked(not switch:GetChecked())
+            switch:Click("LeftButton")
+        end)
+        assert(switch:GetChecked() == Enabled(), "the predefined switch shows another state than the saved one")
+    end
+    local QUESTION = "MSUF2_REMOVE_CUSTOM_DEFENSIVE"
+    local function Ask()
+        Shown("custom defensive row", function(f) return f._spellID == 21562 end):Click("LeftButton")
+        return assert(popups.ForKey(QUESTION)[1], "the delete question did not open")
+    end
+    local function Buffs() return Model.CustomContainerSpellCount("player", 4) end
+    M.ClearHistory()
+    popups.Click(Ask(), 2)
+    assert(Buffs() == 1 and Steps() == 0, "a cancelled delete question changed the list")
+    OneStep("deleting a custom defensive", Buffs, function() popups.Click(Ask(), 1) end)
+    -- An answer in combat or after its page was left writes nothing.
+    assert(M.Undo())
+    mw:RunTimers()
+    local asked = Ask()
+    mw.world.widgets:SetCombat(true)
+    asked.data.callback()
+    mw.world.widgets:SetCombat(false)
+    assert(Buffs() == 1, "the delete question wrote in combat")
+    popups.Click(asked, 2)
+    asked = Ask()
+    assert(M.Open("home"))
+    mw:RunTimers()
+    assert(not popups.ForKey(QUESTION)[1], "the delete question outlived its page")
+    asked.data.callback()
+    assert(Buffs() == 1, "a delete question answered after its page was left wrote")
+end
 print("PASS " .. client .. ": native aura lists, isolated writes and Edit Mode component route")
