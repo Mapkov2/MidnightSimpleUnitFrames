@@ -261,9 +261,11 @@ assert(importSaves == 2 and importCommits == 1, "restore retried as an import")
 local function CheckAlert(forever)
     local system = { Minimap = 1, ChatFrame = 2, MicroMenu = 3, LossOfControl = 4, HudTooltip = 5 }
     local anchor = { point = "CENTER", relativeTo = "UIParent", relativePoint = "CENTER", offsetX = 12, offsetY = -7 }
-    local info = { activeLayout = 3, layouts = { { systems = { { system = system.LossOfControl, anchorInfo = anchor } } } } }
+    local row = { system = system.LossOfControl, anchorInfo = anchor, settings = { { setting = 0, value = 5 } } }
+    local info = { activeLayout = 3, layouts = { { systems = { row } } } }
     local alert, session, locked, supplied, shown, writes = nil, nil, false, nil, false, 0
-    local native = { ClearAllPoints = function() end, GetScale = function() return 1 end,
+    local native = { ClearAllPoints = function() end, GetScale = function(self) return self.scale or 1 end,
+        SetScale = function(self, scale) self.scale = scale end,
         SetPoint = function(self, point, relative, opposite, x, y) self.x, self.y = x, y end }
     local sample = { Show = function() shown = true end, Hide = function() shown = false end, IsShown = function() return shown end }
     local general = { blizzardEditModeSnapshot = {} }
@@ -285,9 +287,10 @@ local function CheckAlert(forever)
     }
     local host = { Client = { IsForever = forever, IsGameRuleActive = function() return false end,
         SupportsEvent = function() return false end }, Require = function(key) return assert(providers[key], key) end,
-        ExportPublic = function() end }
+        ExportPublic = function(key, fn) providers[key] = fn end }
     local globals = setmetatable({
-        Enum = { EditModeSystem = system }, UIParent = {}, LossOfControlFrame = native,
+        Enum = { EditModeSystem = system, EditModeLossOfControlSetting = { Size = 0 } },
+        UIParent = {}, LossOfControlFrame = native,
         InCombatLockdown = function() return locked end, GetTime = function() return 10 end,
         C_EditMode = { GetLayouts = function() return info end,
             SaveLayouts = function(value) assert(value == info) writes = writes + 1 end },
@@ -302,8 +305,14 @@ local function CheckAlert(forever)
     globals.MSUFSuite.API.GetLossOfControlPreview = function() return supplied end
     session(true)
     assert(not alert.isEnabled() and not shown)
-    session(false)
     supplied = sample
+    assert(alert.isEnabled() and shown, "enabling the skin during a session lost the mover")
+    supplied = nil
+    sample:Hide()
+    assert(not alert.isEnabled() and not shown)
+    supplied = sample
+    assert(alert.isEnabled() and shown, "toggling the skin did not restore the mover")
+    session(false)
     local start = assert(alert.captureState())
     session(true)
     assert(shown and alert.isEnabled() and alert.getFrame() == sample and start.x == 12 and start.y == -7)
@@ -316,6 +325,14 @@ local function CheckAlert(forever)
     assert(alert.restoreState(start) and writes == 2 and native.x == 12 and anchor.offsetY == -7)
     session(false)
     assert(not shown and not native.Show)
+    for _, setting in ipairs({ 15, 0 }) do
+        local state = assert(general.blizzardEditModeSnapshot.lossOfControl)
+        assert(state.x == 12 and state.y == -7 and (state.forever == true) == forever)
+        state.settings[0] = setting
+        assert(providers.MSUF_BlizzardEditMode_ApplyProfileSnapshot())
+        assert(native.scale == (setting == 15 and 2 or .5))
+        assert(native.x * native.scale == 12 and native.y * native.scale == -7, "import moved the scaled alert")
+    end
     supplied = nil
     assert(not alert.isEnabled() and not alert.captureState())
     -- Blizzard's editor can open over a running session and then shows the tooltip box itself.

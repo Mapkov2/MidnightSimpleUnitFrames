@@ -546,8 +546,12 @@ end
 local function ApplyAnchorVisual(systemId, point, relativeTo, relativePoint, x, y)
     local frame = SystemFrame(systemId)
     if not (frame and frame.ClearAllPoints and frame.SetPoint) then return false end
-    local scale = frame.GetScale and frame:GetScale() or 1
-    if not scale or scale <= 0 then scale = 1 end
+    local scale = 1
+    if frame.GetScale then
+        local current = frame:GetScale()
+        if issecretvalue and issecretvalue(current) then return false end
+        if type(current) == "number" and current > 0 then scale = current end
+    end
     local relative = type(relativeTo) == "string" and _G[relativeTo] or UIParent
     frame:ClearAllPoints()
     frame:SetPoint(point, relative or UIParent, relativePoint or point, x / scale, y / scale)
@@ -624,6 +628,11 @@ local function ApplyVisual(systemId, entry)
         if size ~= nil and type(frame.SetScale) == "function" then
             frame:SetScale((size * 5 + 75) / 100)
         end
+    elseif systemId == systemEnum.LossOfControl then
+        -- EditModeSettingDisplayInfo converts the raw row in 10% steps from 50% to 200%.
+        local setting = Enum.EditModeLossOfControlSetting
+        local size = setting and map[setting.Size]
+        if size ~= nil then frame:SetScale(math.max(.5, math.min(2, (size * 10 + 50) / 100))) end
     elseif systemId == systemEnum.DamageMeter then
         --- SetSize is the frame's widget method and stores no field; Blizzard's
         --- UpdateSystemSettingFrameWidth/Height size the meter the same way.
@@ -841,6 +850,7 @@ local SNAPSHOT_KEYS = {
     [systemEnum.HudTooltip or -4] = "tooltip",
     [systemEnum.Bags or -5] = "bags",
     [systemEnum.DamageMeter or -7] = "damagemeter",
+    [systemEnum.LossOfControl or -8] = "lossOfControl",
 }
 if IS_FOREVER then SNAPSHOT_KEYS[systemEnum.MicroMenu or -3] = nil end
 
@@ -1097,9 +1107,11 @@ local function ApplyProfileSnapshot(commitImportedStaged)
     for i = 1, #applied do
         local systemId, entry = applied[i][1], applied[i][2]
         local anchor = entry.anchorInfo
+        -- ApplyAnchorVisual divides offsets by the current scale.
+        if systemId == systemEnum.LossOfControl then ApplyVisual(systemId, entry) end
         ApplyAnchorVisual(systemId, anchor.point, anchor.relativeTo, anchor.relativePoint,
             tonumber(anchor.offsetX) or 0, tonumber(anchor.offsetY) or 0)
-        ApplyVisual(systemId, entry)
+        if systemId ~= systemEnum.LossOfControl then ApplyVisual(systemId, entry) end
         StoreSnapshot(systemId, entry)
     end
     -- Finish the explicitly imported settings before offering a reload click.
@@ -1295,8 +1307,14 @@ local function AlertElement()
         return MSUF.SuiteLink.LossOfControlPreview()
     end
     element.isEnabled = function()
-        if sessionActive then return alertPreview ~= nil and alertPreview:IsShown() end
-        return MSUF.SuiteLink.LossOfControlPreview() ~= nil and available()
+        if not sessionActive then return available() and MSUF.SuiteLink.LossOfControlPreview() ~= nil end
+        -- The parked menu can switch skins or profiles without ending this session.
+        if alertPreview and alertPreview:IsShown() then return true end
+        if InCombat() or not available() then return false end
+        alertPreview = MSUF.SuiteLink.LossOfControlPreview()
+        if not alertPreview then return false end
+        alertPreview:Show()
+        return true
     end
     element.captureState = function()
         if element.isEnabled() then return capture() end
