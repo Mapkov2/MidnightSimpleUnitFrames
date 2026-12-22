@@ -401,6 +401,8 @@ end
 
 local function DetachPriorityForFreeMove(conf, sourceFrame, drag)
   if not conf or conf.anchorMode == PRIORITY_ANCHOR.FREE then return false end
+  -- The new offsets count in the present screen height; the attached strip may still carry another one.
+  MSUF.UF.Config.AdaptScreenPosition(conf)
   if drag then
     drag.attachedMode, drag.attachedPoint, drag.attachedRelative = conf.anchorMode, conf.point, conf.relativePoint
     drag.attachedX, drag.attachedY, drag.attachedPositionMode = conf.offsetX, conf.offsetY, conf.positionMode
@@ -568,15 +570,19 @@ local function PositionLogicalPreviewAnchor(kind, conf, totalW, totalH)
   local point, relativePoint = ResolveAnchorPoint(kind, conf, parent)
   local xKey, yKey = PositionKeys(kind, conf)
   local gf = GF()
+  if parent == UIParent and EM2.State.IsActive() then
+    -- Without a screen reference of its own the strip follows the screen the way its group does.
+    if kind == "priority" and conf.screenPositionMode == nil then
+      conf.screenPositionMode = GetConf(GetLiveGroupKind() or "party").screenPositionMode
+    end
+    -- Use the same current-height reference for placement and subsequent Edit Mode writes.
+    MSUF.UF.Config.AdaptScreenPosition(conf)
+  end
   local cx, cy
   if kind == "priority" then
     local defX, defY = GetDefaultCenter(kind)
     cx, cy = floor((tonumber(conf[xKey]) or defX) + 0.5), floor((tonumber(conf[yKey]) or defY) + 0.5)
   else
-    if parent == UIParent and conf.screenPositionMode == "relativeHeight" and EM2.State.IsActive() then
-      -- Use the same current-height reference for placement and subsequent Edit Mode writes.
-      MSUF.UF.Config.AdaptScreenPosition(conf)
-    end
     cx, cy = gf.ResolvePreviewPositionOffsets(kind, conf, xKey, yKey, anchor, parent)
   end
   gf.ConfigureAnchorPointScreenClamp(anchor, point, totalW, totalH)

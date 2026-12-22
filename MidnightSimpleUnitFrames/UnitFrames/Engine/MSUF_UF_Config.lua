@@ -1989,7 +1989,7 @@ ExportPublic("MSUF_SetCurrentProfileScreenReferenceHeight", function(height)
       conf.screenPositionMode = "relativeHeight"
     end
   end
-  for _, key in ipairs({ "gf_party", "gf_raid", "gf_mythicraid" }) do
+  for _, key in ipairs({ "gf_party", "gf_raid", "gf_mythicraid", "gf_priority" }) do
     local conf = db[key]
     if type(conf) == "table" and (conf.offsetX ~= nil or conf.offsetY ~= nil) then
       conf.screenPositionHeight = height

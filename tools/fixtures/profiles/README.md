@@ -536,3 +536,11 @@ Current-revision completion and explicit true/false/zero/nonzero choices are
 independently exercised through export, import and reload by
 `profile_unit_override_roundtrip_smoke.lua` on all five clients. Full and
 bounded completion use the same cast-target text defaults owner.
+
+## Screen reference of free Priority Frames (2026-12-23)
+
+Exports now stamp `screenPositionMode` and `screenPositionHeight` on free
+Priority Frames (`gf_priority.anchorMode = "FREE"`) as on every other frame
+that stands on the screen. Only `sv_retail_rev16_17` holds such a profile:
+`Profile15` gains the two `screenReference added` lines. No setting, fixture
+input or exception rule changed.

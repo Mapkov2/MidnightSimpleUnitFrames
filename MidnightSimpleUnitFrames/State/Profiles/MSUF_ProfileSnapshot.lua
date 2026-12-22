@@ -44,6 +44,10 @@ local function MSUF_ProfileIO_StampScreenReference(payload, untaggedOnly)
     end
     for i = 1, 5 do Stamp(payload["boss" .. i]) end
     for _, key in ipairs({ "gf_party", "gf_raid", "gf_mythicraid" }) do Stamp(payload[key]) end
+    -- Attached Priority Frames stand at their group and have no place of their own. Free ones are only scaled when they are
+    -- shown, so their offsets may still count in the height an import brought along.
+    local priority = payload.gf_priority
+    if type(priority) == "table" and priority.anchorMode == "FREE" and priority.screenPositionHeight == nil then Stamp(priority) end
 end
 MSUF.ProfileIOStampScreenReference = MSUF_ProfileIO_StampScreenReference
 
