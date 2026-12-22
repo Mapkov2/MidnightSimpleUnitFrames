@@ -891,9 +891,9 @@ function EM.RefreshAll()
 end
 
 function EM.HideAll()
-    if not EM.groups then return end
-    for unit in pairs(EM.groups) do
-        EM.HideUnit(unit)
+    -- A unit without a preview lane has no group, but its live auras were hidden too.
+    for i = 1, #AURA_UNITS do
+        EM.HideUnit(AURA_UNITS[i])
     end
 end
 

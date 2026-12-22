@@ -1181,6 +1181,14 @@
       "phase": "runtime"
     },
     {
+      "test": "tools/tests/auras3_unit_container_lifecycle_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/auras3_batch_skip_and_perf_smoke.lua",
       "phase": "runtime"
     },
