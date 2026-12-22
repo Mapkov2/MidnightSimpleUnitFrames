@@ -676,4 +676,20 @@ local function CheckEditorDetails()
 end
 CheckEditorDetails()
 dofile(root .. "/tools/tests/castbar_timer_placement_cases.lua")(MW, mw)
+do
+    local parts, api = M.AdvancedColorsParts, core._colorsAPI
+    M._colorsCastbarDetailUnit = "target"
+    api.SetCastbarTextColor(.8, .3, .2)
+    api.SetCastbarTargetNameColor(.1, .6, .7)
+    parts.SetCastDetailRGB("TargetName", .4, .5, .2)
+    local function Check(index, r, g, b)
+        local rr, gg, bb = parts.CAST_DETAIL_COLORS[index].get()
+        assert(rr == r and gg == g and bb == b, "wrong inherited cast text color for row " .. index)
+    end
+    Check(3, .4, .5, .2)
+    parts.ResetCastDetailRGB()
+    Check(3, .1, .6, .7)
+    Check(1, .8, .3, .2)
+    Check(2, .8, .3, .2)
+end
 print("castbar_options_menu_smoke " .. flavor .. ": controls, shared preview, context RGBA, Cancel and export owner passed")

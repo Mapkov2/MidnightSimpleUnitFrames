@@ -203,6 +203,10 @@ function Parts.CastDetailRGB(suffix)
         local r, g, bcol, custom = read(Parts.CastDetailUnit(), suffix)
         if custom == true then return r, g, bcol end
     end
+    if suffix == "TargetName" then
+        local r, g, bcol, custom = ApiRGB("GetCastbarTargetNameColor", 1, 1, 1)
+        if custom == true then return r, g, bcol end
+    end
     return ApiRGB("GetCastbarTextColor", 1, 1, 1)
 end
 function Parts.SetCastDetailRGB(suffix, r, g, bcol)
