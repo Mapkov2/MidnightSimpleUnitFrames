@@ -333,6 +333,7 @@ UnitHealth	unit	Blizzard unit-state API; the harness answers it with a stub inst
 UnitHealthMax	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitHealthMissing	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit; already reviewed in client-boot-globals.tsv (*)
 UnitHealthPercent	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
+UnitInAnyGroup	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitInOtherParty	api	Blizzard UI/client API; upstream/live:Blizzard_UnitFrame/Mainline/PartyMemberFrame.lua:417 defines or uses this global
 UnitInRaid	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitInRange	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit

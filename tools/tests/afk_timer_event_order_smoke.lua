@@ -5,12 +5,16 @@ local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
 Secrets.Install()
 local secret = Secrets.New("boolean")
 local afk, now, ticker, timerDriver = {}, 100
-local tickerStarts = 0
+local tickerStarts, afkReads, inGroup = 0, 0, {}
 local ledgerFile = "/MSUF_UF_Elements_StatusAFKTimer.lua"
 local h = Harness.New(root, flavor, { beforeBoot = function(world)
     local env = world.env
     env.issecretvalue = issecretvalue
-    env.UnitIsAFK = function(unit) return afk[unit] end
+    env.UnitIsAFK = function(unit)
+        afkReads = afkReads + 1
+        return afk[unit]
+    end
+    env.UnitInAnyGroup = function(unit) return inGroup[unit] or false end
     env.GetTime = function() return now end
     env.C_Timer.NewTicker = function(interval, callback)
         assert(interval == 10 and not ticker, "expected one shared AFK ticker")
@@ -110,6 +114,25 @@ afk[unit] = false
 GroupFlags(unit)
 TimerFlags(unit)
 Expect(frame, nil)
+
+-- A stranger's flag repaints no group frame; a token the index cannot answer still repaints them all.
+local function FlagReads(token)
+    afkReads = 0
+    GroupFlags(token)
+    return afkReads
+end
+local direct = FlagReads(unit)
+GF.unitFrames[unit] = nil
+local everyFrame = FlagReads(unit)
+GF.unitFrames[unit] = frame
+assert(direct > 0 and everyFrame > direct, flavor .. ": a stale index must fall back to every group frame")
+for _, token in ipairs({ "nameplate3", "target", "focus" }) do
+    assert(FlagReads(token) == 0, flavor .. ": the flag of a stranger on " .. token .. " repainted the group")
+end
+inGroup.target = true
+assert(FlagReads("target") == everyFrame, flavor .. ": a member seen as target must reach the group frames")
+inGroup.target = secret
+assert(FlagReads("target") == everyFrame, flavor .. ": an unreadable membership must reach the group frames")
 
 afk[unit] = secret
 TimerFlags(unit)

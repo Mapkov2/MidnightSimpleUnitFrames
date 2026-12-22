@@ -18,9 +18,19 @@ local CreateFrame = CreateFrame
 local InCombatLockdown = InCombatLockdown
 local next = next
 local type = type
+local issecretvalue = issecretvalue
+local UnitInAnyGroup = UnitInAnyGroup
 
 local function InCombat()
   return InCombatLockdown ~= nil and InCombatLockdown() == true
+end
+
+--- A stranger's nameplate or target token owns no group frame. Group tokens stay out: their index can be stale.
+local function IsStrangerToken(unit)
+  if issecretvalue(unit) == true or unit == "player" or unit == "pet"
+    or unit:find("^party") or unit:find("^raid") then return false end
+  local inGroup = UnitInAnyGroup and UnitInAnyGroup(unit)
+  return issecretvalue(inGroup) ~= true and inGroup == false
 end
 
 local STATUS_EVENT_KIND = {
@@ -411,6 +421,7 @@ local function EnsureUnitlessDriver()
           end
         end
       end
+      if event == "PLAYER_FLAGS_CHANGED" and IsStrangerToken(unitTarget) then return end
       -- A secure-header unit can be rebound before the adapter's unit index is
       -- refreshed. Preserve correctness by falling through to the old broadcast
       -- path on a lookup miss; the indexed steady state remains O(1).
