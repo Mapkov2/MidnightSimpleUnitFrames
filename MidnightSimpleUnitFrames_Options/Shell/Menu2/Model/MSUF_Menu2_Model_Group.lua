@@ -733,6 +733,13 @@ end
 -- membership, placement) have no counterpart on a regular frame.
 local PRIORITY_LAYOUT = { spacing = 40, unitsPerColumn = 5 }
 local POWER_FOLLOWS = { powerBarTexture = "barTexture", powerBarBgTexture = "barBackgroundTexture" }
+local function GroupTextureKey(conf, key)
+    local value = AppearanceValue(conf, key)
+    if value == nil then return SharedAppearance(key, key) end
+    if value ~= "" then return value end
+    local front = AppearanceValue(conf, "barTexture")
+    return front and front ~= "" and front or SharedAppearance("barTexture", "barTexture")
+end
 local function CopyPrioritySettings(src, dst, scopes, db)
     local gf = GF()
     local priority = CopyConf("priority", db)
@@ -759,6 +766,11 @@ local function CopyPrioritySettings(src, dst, scopes, db)
     end
     if scopes.health or scopes.bar then
         local base = CopyConf(baseKind, db)
+        -- Capture before the health rows change the destination, which can be the base group itself.
+        local front, back
+        if not into and not unit and (priority.barTexture or priority.barBackgroundTexture) then
+            front, back = GroupTextureKey(base, "barTexture"), GroupTextureKey(base, "barBackgroundTexture")
+        end
         local function Transfer(key, field, index)
             local texture = key == "barTexture" or key == "barBackgroundTexture"
             local gated = not texture and key ~= "powerBarTexture" and key ~= "powerBarBgTexture"
@@ -775,8 +787,14 @@ local function CopyPrioritySettings(src, dst, scopes, db)
                 if index then value = value and value[index] end
                 local current = AppearanceValue(conf, field)
                 if value == nil then
-                    if base == conf then return end
-                    value = AppearanceValue(base, index and field or key)
+                    local inherited = key == "powerBarTexture" and front or key == "powerBarBgTexture" and back
+                    if key == "barBackgroundTexture" and back and AppearanceValue(base, key) == "" and back ~= GroupTextureKey(conf, "barTexture") then
+                        value = back
+                    elseif inherited and (base[key] or SharedAppearance(key, field) or "") == ""
+                        and inherited ~= GroupTextureKey(conf, POWER_FOLLOWS[key]) then
+                        value = inherited
+                    elseif base == conf then return
+                    else value = AppearanceValue(base, index and field or key) end
                     if key == "barOutlineThickness" then
                         local borders = M.UnitEditorOverrides.BorderValues
                         value = borders(ConfKey(baseKind), base)

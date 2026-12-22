@@ -532,6 +532,48 @@ do
         end
         CheckPowerCopy("")
         CheckPowerCopy("Flat")
+        local function CheckPowerExport(dst, shared, own, inheritBackground)
+            db.general.barTexture, db.general.barBackgroundTexture = "MSUF Lucent", "RaidHP"
+            db.bars.powerBarTexture, db.bars.powerBarBgTexture = shared, shared
+            party.powerBarTexture, party.powerBarBgTexture = nil, nil
+            party.barStyle = { barTexture = false, barBackgroundTexture = false }
+            priority.barTexture, priority.barBackgroundTexture = "Solid", "Flat"
+            priority.powerBarTexture, priority.powerBarBgTexture = own, own
+            if inheritBackground then
+                party.barTexture, party.barBackgroundTexture = "MSUF Lucent", ""
+                party.barStyle = { barTexture = true, barBackgroundTexture = true }
+                priority.barBackgroundTexture = nil
+            end
+            mw.core.ApplyService.NoteWrite()
+            GF.InvalidateCompiledSpecs("party")
+            local _, _, _, shown = M.FramePicture.Size("priority")
+            local front, back = shown.power.texture, shown.power.backgroundTexture
+            local background = shown.backgroundTexture or GF.CompileSpecFromConf("party", party).backgroundTexture
+            local function CheckSpec(conf)
+                local spec = GF.CompileSpecFromConf(dst, conf)
+                Check(spec.backgroundTexture == background, dst .. " changed Priority's inherited health background")
+                if own == "" then Check(conf.powerBarBgTexture == "", dst .. " lost explicit background follow") end
+                Check(spec.power.texture == front, dst .. " lost Priority's inherited power texture")
+                Check(spec.power.backgroundTexture == back, dst .. " lost Priority's inherited power background")
+                if shared ~= "" and own == nil then
+                    Check(conf.powerBarTexture == nil and conf.powerBarBgTexture == nil, dst .. " pinned a shared power texture")
+                end
+            end
+            Plan.Begin()
+            local _, planned = Plan.Trial("priority", dst, Only("bars"))
+            CheckSpec(Conf(planned, dst))
+            Copy("priority", dst, Only("bars"))
+            CheckSpec(Conf(db, dst))
+            Restore(base)
+        end
+        CheckPowerExport("raid", "")
+        CheckPowerExport("party", "")
+        CheckPowerExport("raid", "RaidPower")
+        CheckPowerExport("raid", "", "")
+        for _, dst in ipairs({ "party", "raid" }) do
+            CheckPowerExport(dst, "", nil, true)
+            CheckPowerExport(dst, "", "", true)
+        end
         db.bars.barOutlineThickness = 2
         db.general.barOutlineColorR, db.general.barOutlineColorG, db.general.barOutlineColorB = 0, 0, 0
         db.bars.barOutlineClassColor = nil
