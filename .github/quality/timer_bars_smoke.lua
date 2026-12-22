@@ -62,6 +62,11 @@ _G.GetMirrorTimerProgress = function(timer) return mirrorValues[timer] end
 local saved = { general = {} }
 local editChanged, module, driver
 local ns = { Util = { InCombat = function() return combat end }, EventBus = { listeners = {} }, Castbars = {} }
+local unitFramesOff, stopUnitFrames = false, nil
+ns.Lifecycle = {
+    SystemOff = function(system) return system == "unitframes" and unitFramesOff end,
+    OnSystemStop = function(system, fn) if system == "unitframes" then stopUnitFrames = fn end end,
+}
 function ns.EventBus:Register(event, key, callback) self.listeners[key] = callback end
 function ns.EventBus:Unregister(event, key) self.listeners[key] = nil end
 function ns.Require(name)
@@ -275,4 +280,21 @@ assert(MirrorTimer1.alpha == 0.8)
 saved = { general = {} }
 Bars.Apply()
 assert(next(saved.general) == nil, "profile switch does not manufacture timer overrides")
+-- The Unit Frames module ends: Blizzard's own timer is the only one left.
+assert(Bars.Set("breath", "enabled", true))
+fire("PLAYER_ENTERING_WORLD")
+assert(breath.frame.shown and MirrorTimer1.alpha == 0 and driver.scripts.OnUpdate, "the breath bar runs before the stop")
+unitFramesOff = true
+assert(stopUnitFrames, "the timers do not follow the Unit Frames module")()
+local function idle(step)
+    assert(not breath.frame.shown and MirrorTimer1.alpha == 0.8 and not driver.scripts.OnUpdate
+        and next(driver.events) == nil and next(ns.EventBus.listeners) == nil, step .. " left a timer running")
+end
+idle("Unit Frames off")
+Bars.Apply()
+idle("a settings change while Unit Frames are off")
+unitFramesOff = false
+Bars.Apply()
+flush()
+assert(breath.frame.shown and MirrorTimer1.alpha == 0, "the timer returns with Unit Frames")
 print("timer bars: runtime, refill, pause, countdowns, native restore, preview, drag, own text settings and combat checks passed")

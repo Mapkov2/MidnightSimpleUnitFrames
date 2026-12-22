@@ -110,6 +110,7 @@ function Bars.Get(id, key)
     return limit and math.max(limit[1], math.min(limit[2], value)) or value
 end
 function Bars.GetEnabled()
+    if MSUF.Lifecycle.SystemOff("unitframes") then return false end
     for _, id in ipairs(Bars.Order) do
         if Bars.IsAvailable(id) and Bars.Get(id, "enabled") then return true end
     end
@@ -385,7 +386,7 @@ Apply = function()
     enabled = wanted
     for _, id in ipairs(Bars.Order) do
         local state = Bars.States[id]
-        state.enabled = Bars.IsAvailable(id) and Bars.Get(id, "enabled")
+        state.enabled = wanted and Bars.IsAvailable(id) and Bars.Get(id, "enabled")
         if state.enabled then
             Bars.CopySettings(state, id)
             state.frame = state.frame or Bars.Create(state)
@@ -482,6 +483,8 @@ end
 MSUF.Require("MSUF_RegisterAnyEditModeListener", FILE)(EditChanged)
 MSUF.MSUF_RegisterModule("TimerBars", { order = 76, IsEnabled = Bars.GetEnabled,
     Enable = Apply, Disable = Apply, RefreshSettings = Apply, Shutdown = Shutdown })
+-- Login starts the timers past the module registry, so its pass sees no change to undo on a stop.
+MSUF.Lifecycle.OnSystemStop("unitframes", Apply)
 driver:SetScript("OnEvent", OnEvent)
 driver:RegisterEvent("PLAYER_ENTERING_WORLD")
 registeredEvents.PLAYER_ENTERING_WORLD = true

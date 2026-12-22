@@ -70,6 +70,7 @@ end
 -- Opt-in castbar extras with a driver of their own. Every profile asks for them, so each switch path below meets them.
 local function WithExtras(general)
     general.showGCDBar, general.gcdBarDetached, general.gcdBarIdle = true, true, true
+    general.castbarTimers = { breath = { enabled = true } }
     return general
 end
 -- What the extras still run: "" once they are dead.
@@ -79,7 +80,11 @@ local function LiveExtras(world)
         local name = frame:GetName()
         if name == "MSUF_GCDBarDriver" and frame.events.UNIT_SPELLCAST_SUCCEEDED then out[#out + 1] = "GCD event" end
         if name == "MSUF_DetachedGCDBar" and frame:IsShown() then out[#out + 1] = "GCD bar" end
+        if frame.events.MIRROR_TIMER_START then out[#out + 1] = "timer events" end
     end
+    local breath = world.core.TimerBars.States.breath.frame
+    if breath and breath:IsShown() then out[#out + 1] = "breath bar" end
+    if world.env.MirrorTimerContainer.mirrorTimers[1]:GetAlpha() ~= 1 then out[#out + 1] = "hidden Blizzard breath bar" end
     return table.concat(out, ", ")
 end
 
@@ -115,6 +120,15 @@ local function Login(general, partyAnchor)
     if flavor == "Mainline" then
         env.C_Spell = setmetatable({ GetSpellCooldownDuration = function() end }, { __index = env.C_Spell })
     end
+    -- The player is under water: Blizzard's breath bar runs in its first mirror timer.
+    env.GetMirrorTimerInfo = function(index)
+        if index == 1 then return "BREATH", 65000, 180000, -1, false, "Breath" end
+        return "UNKNOWN", 0, 0, 0, false, ""
+    end
+    env.GetMirrorTimerProgress = function() return 65000 end
+    local native = env.CreateFrame("Frame", nil, env.UIParent)
+    native.timer = "BREATH"
+    env.MirrorTimerContainer = { mirrorTimers = { native } }
     local methods = world.widgets.Methods
     for _, name in ipairs({ "SetRoundLayoutToNearestPixel", "SetScaleAnimationMode", "SetTextureSliceMargins",
         "SetTextureSliceMode", "SetToFinalAlpha", "SetVertexColorFromBoolean", "GetTargetInfo" }) do
@@ -303,8 +317,9 @@ end
 local bothOnFrames
 do
     local world, core, live, Settle = Login({})
-    local extras = flavor == "Mainline" and "GCD event, GCD bar" or flavor == "Forever" and "" or "GCD event"
-    Check(LiveExtras(world) == extras, "with both systems on the castbar extras run " .. LiveExtras(world))
+    local extras = flavor == "Mainline" and "GCD event, timer events, GCD bar, " or flavor == "Forever" and "timer events, "
+        or "GCD event, timer events, "
+    Check(LiveExtras(world) == extras .. "breath bar, hidden Blizzard breath bar", "with both systems on the castbar extras run " .. LiveExtras(world))
     Check(core.Lifecycle.SystemOff("unitframes") == false and core.Lifecycle.SystemOff("groupframes") == false,
         "systems reported off without a switch")
     Check(core.HostAPI.UnitFramesOff() == false, "the host API reports Unit Frames off with both systems on")
