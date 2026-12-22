@@ -1584,7 +1584,8 @@ local function CompileTextSpec(kind, conf, general, baselineOffset, nameTextOpti
     powerCenterHidePercentSymbol = ResolveTextSlotHidePercentSymbol(conf, general, "powerTextCenterHidePercentSymbol"),
     powerRightHidePercentSymbol = ResolveTextSlotHidePercentSymbol(conf, general, "powerTextRightHidePercentSymbol"),
     powerDelimiter = conf.powerTextDelimiter or " / ",
-    powerLayer = Layer(conf.powerTextLayer, 2),
+    -- The power text stands on the power bar: a detached bar lifts it at least to its own Layer, or the fill covers it.
+    powerLayer = math.max(Layer(conf.powerTextLayer, 2), conf.powerBarDetached == true and Layer(conf.detachedPowerBarFrameLevelOffset, 6) or 0),
     powerLeftX = powerX + Num(conf.powerTextLeftOffsetX, 0),
     powerLeftY = powerY + Num(conf.powerTextLeftOffsetY, 0),
     powerCenterX = powerX + Num(conf.powerTextCenterOffsetX, 0),

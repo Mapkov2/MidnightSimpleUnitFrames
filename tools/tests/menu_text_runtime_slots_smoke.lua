@@ -299,6 +299,23 @@ do
     assert(bar._msufR == 1 and bar._msufG == 1 and bar._msufB == 0 and fs._msufTextB == 1, "white on yellow fixture")
     assert(fs._msufFontFlags == "" and fs._msufShadowA > 0 and fs._msufShadowY == -1, "white text disappears on energy")
     assert(conf.textBackdrop == false and g.textBackdrop == false and conf.noOutline, "contrast edited the saved style")
+    -- With the shipped Layers (text 2, bar 6) the number on the detached bar stands above the fill, also after a repaint
+    -- without any change, and still below the next Layer.
+    local function LayerStart(layer) return core.UF.Layers.FrameElementLevel(box.mock._body, layer, 0, 0) end
+    conf.powerTextLayer, conf.detachedPowerBarFrameLevelOffset = 2, 6
+    for _ = 1, 2 do
+        fs, bar = Paint()
+        local level = fs:GetParent():GetFrameLevel()
+        assert(level > bar:GetFrameLevel(), "the detached bar covers the number that stands on it")
+        assert(level < LayerStart(7), "the number on the detached bar left the bar's Layer")
+    end
+    conf.powerTextLayer = 10
+    fs = Paint()
+    assert(fs:GetParent():GetFrameLevel() >= LayerStart(10), "a higher Layer of the power text is ignored")
+    conf.powerTextLayer, conf.detachedPowerBarTextOnBar = 2, false
+    fs = Paint()
+    assert(fs:GetParent():GetFrameLevel() < LayerStart(3), "power text on the frame took the Layer of the detached bar")
+    conf.detachedPowerBarTextOnBar = true
     conf.showPowerBar = false
     fs, bar = Paint()
     assert(not bar:IsShown() and fs:IsShown() and select(2, fs:GetPoint()) ~= bar and fs._msufShadowA == 0,
@@ -351,5 +368,17 @@ do
     conf.hpTextRightOffsetY, conf.powerTextRight = 0, "NONE"
     Paint()
     assert(hp._msufY == -7, "a hidden value displaced health")
+end
+-- Group frames ship the same two Layers and always hang the power text on the power bar: detaching it must not cover the text.
+do
+    party.powerTextLayer, party.detachedPowerBarFrameLevelOffset = 2, 6
+    local toggle, _, ui = Rows.Show(mw, "party", "gf_party.powerBarDetached")
+    assert(not toggle._msuf2CommandAction.get(), "party fixture starts with an attached bar")
+    toggle:Click("LeftButton")
+    mw:RunTimers()
+    local cell = ui.groupBox._msufGFRenderState.mock._cell
+    local number, bar = cell.powerTextRight, cell.targetPowerBar
+    assert(bar:IsShown() and number:IsShown() and select(2, number:GetPoint()) == bar, "party fixture has no text on the detached bar")
+    assert(number:GetParent():GetFrameLevel() > bar:GetFrameLevel(), "the detached party bar covers its number")
 end
 print("menu_text_runtime_slots_smoke " .. flavor .. ": power formats and runtime writers passed")

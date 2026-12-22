@@ -1643,6 +1643,10 @@ local function CompileUnitPower(out, unit, key, conf, general, bars, health, glo
   power.detachedAnchorMode = tostring(conf.detachedPowerBarAnchorMode or "CENTER"):upper()
   power.detachedLevel = ClampStatusLayer(conf.detachedPowerBarFrameLevelOffset, 6)
   power.textOnDetached = conf.detachedPowerBarTextOnBar == true
+  -- Text that stands on the detached bar shares at least the Layer of that bar, or the fill covers it.
+  if power.enabled and power.detached and power.textOnDetached then
+    text.powerLayer = max(text.powerLayer, power.detachedLevel)
+  end
   power.detachedSyncClass = key == "player" and conf.detachedPowerBarSyncClassPower ~= false
   power.detachedAnchorClass = key == "player" and conf.detachedPowerBarAnchorToClassPower == true
   power.detachedScreen = key == "player" and power.detached and not power.detachedAnchorClass
