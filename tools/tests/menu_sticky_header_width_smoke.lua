@@ -42,6 +42,7 @@ local mw = MenuWorld.Open(root, flavor, {
     end,
 })
 local M, width, PAGE = mw.M, 1300, "opt_colors"
+local ContentMetrics = M.GetContentMetrics
 M.GetContentMetrics = function() return width, 900 end
 M.Theme.ReducedMotionEnabled = function() return true end
 local function Settle()
@@ -140,4 +141,40 @@ MenuWorld.FireScript(mw.win.resizeGrip, "OnMouseUp", "LeftButton")
 Settle()
 assert(mw.win:GetHeight() < beforeGrip, "the grip shrink did not keep the requested window size")
 assert(sizeEvents > 0, "native size callbacks were not exercised")
+-- The window's own size handler gives the page body its new width before the retained page is resized: the sections of the
+-- open page still follow every drag of the grip, and coming back finds them right.
+M.GetContentMetrics, PAGE = ContentMetrics, "gameplay"
+mw.env.UIParent:SetSize(2560, 1440)
+mw.win.GetLeft, mw.win.GetTop = function() return 100 end, function() return 1300 end
+mw.win.GetRight = function(self) return 100 + self:GetWidth() end
+mw.win.GetBottom = function(self) return 1300 - self:GetHeight() end
+Select()
+local cursorX = 1000
+mw.env.GetCursorPosition = function() return cursorX, 500 end
+local function CheckSections(label)
+    local page, sections = M.cache[PAGE], 0
+    for id, section in pairs(page.sections) do
+        local collapsible = section._msuf2CollapsibleEntry
+        local got = (collapsible and collapsible.outer or section):GetWidth()
+        assert(got == page.context.width, string.format("%s: section %s is %.0f wide in a page of %.0f",
+            label, id, got, page.context.width))
+        sections = sections + 1
+    end
+    assert(sections > 1 and page.wrapper:GetWidth() == page.context.width + 20, label .. ": wrong page body")
+    return page.context.width
+end
+local last = CheckSections("before the drag")
+for _, step in ipairs({ -200, 160, -60 }) do
+    MenuWorld.FireScript(mw.win.resizeGrip, "OnMouseDown", "LeftButton")
+    cursorX = cursorX + step * mw.win:GetEffectiveScale()
+    MenuWorld.FireScript(mw.win.resizeGrip, "OnMouseUp", "LeftButton")
+    Settle()
+    local now = CheckSections("grip drag by " .. step)
+    assert(step < 0 and now < last or step > 0 and now > last, "the grip drag did not resize the page")
+    last = now
+end
+assert(M.SelectPage("home"))
+Settle()
+Select()
+assert(CheckSections("cached return after the drag") == last, "the page changed its width on return")
 print("menu_sticky_header_width_smoke " .. flavor .. ": resize, relayout, cached return, reopen and maximize/restore pass")

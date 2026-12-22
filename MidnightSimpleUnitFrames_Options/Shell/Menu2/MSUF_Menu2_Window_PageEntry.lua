@@ -176,8 +176,8 @@ local function ResizeGridItem(parent, item, oldWidth, width, grid)
         end
     end
 end
-ResizePageSurface = function(frame, width)
-    local oldWidth = frame:GetWidth()
+ResizePageSurface = function(frame, width, oldWidth)
+    oldWidth = oldWidth or frame:GetWidth()
     local delta = width - oldWidth
     local ownGrid = frame._msuf2ResizeGrid
     if delta == 0 and not (ownGrid and ownGrid.owner and ownGrid.basis ~= ownGrid.owner.width) then return end
@@ -233,14 +233,17 @@ end
 local function ResizePageEntry(entry, width, height)
     local ctx = entry.context
     if not ctx then return end
+    -- The window's size handler can give the wrapper its new width before this runs; the sections still have the old one.
+    local oldWidth = entry.layoutWidth - 12
     local builders = ctx._msuf2PageBuilders or {}
     for i = 1, #builders do
         local builder = builders[i]
-        builder._msuf2ResizeWidthOffset = builder.parent:GetWidth() - builder.width
+        local parentWidth = builder.parent == entry.wrapper and oldWidth or builder.parent:GetWidth()
+        builder._msuf2ResizeWidthOffset = parentWidth - builder.width
     end
     ctx.width, ctx.fullWidth = width - 32, width - 32
     if ctx.resizeWidthOwner then ctx.resizeWidthOwner.width = ctx.width end
-    ResizePageSurface(entry.wrapper, width - 12)
+    ResizePageSurface(entry.wrapper, width - 12, oldWidth)
     -- Docked headers live outside the wrapper; parked headers were already
     -- resized above. Keep their restore geometry current before size callbacks
     -- can reactivate them, then reflow only any still-outdated subtree.
