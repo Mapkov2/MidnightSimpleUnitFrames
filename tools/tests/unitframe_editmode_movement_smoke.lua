@@ -1387,20 +1387,21 @@ do
 
     -- Where a unit is no whole pixel, every size step rounds the place of the frame. That must not add up over many
     -- steps: the edge that faces the middle of the screen and the top edge stay.
-    local function CheckSizeSteps(label, box, region, edge)
-        local size, before = tonumber(box:GetText()), region[edge](region)
+    local function CheckSizeSteps(label, box, region)
+        local size, right, top = tonumber(box:GetText()), region:GetRight(), region:GetTop()
         for _, direction in ipairs({ 1, -1 }) do
             for _ = 1, 20 do Click(box, direction) end
-            local moved = region[edge](region) - before
-            Check(math.abs(moved) < 1.5, ("%s: 20 steps %s moved the frame by %.1f"):format(label, direction < 0 and "down" or "up", moved))
+            local movedX, movedY = region:GetRight() - right, region:GetTop() - top
+            Check(math.abs(movedX) < 1.5 and math.abs(movedY) < 1.5, ("%s: 20 steps %s moved the inner edge by %.1f and the top by %.1f")
+                :format(label, direction < 0 and "down" or "up", movedX, movedY))
         end
         Check(tonumber(box:GetText()) == size, label .. ": the steps did not bring the size back")
     end
     physicalHeight = 1080
     SetScale(1, 1)
     p = ResetUnit(1, "CENTER", -326, -180)
-    CheckSizeSteps("player width", p.wBox, unit, "GetRight")
-    CheckSizeSteps("player height", p.hBox, unit, "GetTop")
+    CheckSizeSteps("player width", p.wBox, unit)
+    CheckSizeSteps("player height", p.hBox, unit)
     -- A move between two size steps is no rounding error: the next size step does not take it back.
     for _, box in ipairs({ p.xBox, p.yBox }) do
         for _ = 1, 3 do
@@ -1415,7 +1416,7 @@ do
         end
     end
     Commit(p.xBox, -140)
-    CheckSizeSteps("player height after a typed X", p.hBox, unit, "GetTop")
+    CheckSizeSteps("player height after a typed X", p.hBox, unit)
     EM2.UnitPopup.Close()
     physicalHeight = 1440
     SetScale(768 / physicalHeight, 1)
@@ -1431,7 +1432,7 @@ do
     EM2.CastPopup.Sync()
     CrossZero("target castbar preview", Popup("MSUF_EM2_CastPopup"), bar)
     SetScale(0.64, 1)
-    CheckSizeSteps("target castbar height", Popup("MSUF_EM2_CastPopup").hBox, bar, "GetTop")
+    CheckSizeSteps("target castbar height", Popup("MSUF_EM2_CastPopup").hBox, bar)
     SetScale(768 / physicalHeight, 1)
     EM2.CastPopup.Close()
 
@@ -1617,13 +1618,23 @@ do
                     arrow[1], arrow[2], nextRight - right, nextTop - top))
         end
     end
-    local function HangSizedLane()
-        lane:SetSize(200, layout.buffGroupIconSize or 26)
-        HangLane()
-    end
-    auras.RequestScope, auras.RefreshEditPreview = HangSizedLane, HangSizedLane
-    CheckRides("buff lane", auraPopup, { "sizeBox" }, lane, function() return EM2.AuraPopup.Open("player", lane) end)
+    -- The lane as Edit Mode builds it: the popup measures its Body, and the group around the Body grows and moves with
+    -- every step. That is no move of the lane either.
     auras.RequestScope, auras.RefreshEditPreview = origRequestScope, origRefreshEditPreview
+    SetScale(0.8, 1)
+    ResetUnit(1, "CENTER", -326, -180)
+    auras.EditMode.groups.player = nil
+    auras.EditMode.RefreshUnit("player")
+    local group = auras.EditMode.groups.player.buff
+    NativeGeometry(group)
+    NativeGeometry(group.Body)
+    local function OpenLane() return EM2.AuraPopup.Open("player", group) end
+    assert(OpenLane())
+    CheckSizeSteps("buff lane size", auraPopup.sizeBox, group.Body)
+    CheckSizeSteps("buff lane spacing", auraPopup.spacingBox, group.Body)
+    SetScale(768 / physicalHeight, 1)
+    ResetUnit(1, "CENTER", -326, -180)
+    CheckRides("buff lane", auraPopup, { "sizeBox", "spacingBox" }, group.Body, OpenLane)
     assert(EM2.CastPopup.Open("player"))
     local playerBar = cast.Frames.Get("playerPreview")
     NativeGeometry(playerBar)

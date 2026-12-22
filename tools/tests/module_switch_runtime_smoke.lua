@@ -333,6 +333,25 @@ local function CountFrames(t)
     return n
 end
 
+-- Settle runs the timers only; class power and the Edit Mode samples come through the next-frame queue, one step a frame.
+local function RunFrames(core, Settle, count)
+    local scheduler = core.Scheduler.frame
+    for _ = 1, count do
+        Settle()
+        local flush = scheduler:GetScript("OnUpdate")
+        if flush then flush(scheduler, 0) end
+    end
+end
+
+local function ShownUnits(core)
+    local shown = {}
+    for unit, frame in pairs(core.UF.frames) do
+        if frame:IsShown() then shown[#shown + 1] = unit end
+    end
+    table.sort(shown)
+    return table.concat(shown, ", ")
+end
+
 -- The group extras still running: their shown blocks and what their two files registered.
 local function Extras(core, live)
     local out = {}
@@ -396,10 +415,14 @@ do
     Check(#live.unitframes > 0 and #live.frames > 0, "the attribution saw no unit frame registration (harness broken)")
     local EM2 = core.PublicGlobals.MSUF_EM2
     Check(EM2.State.Enter("player") == true, "Edit Mode did not open with both systems on")
-    Settle()
+    RunFrames(core, Settle, 12)
     local movers = EM2.Movers.All()
     Check(movers.player and movers.player:IsShown() and movers.gf_party and movers.gf_party:IsShown(),
         "Edit Mode shows no player or party mover with both systems on (harness broken)")
+    for _, unit in ipairs({ "boss1", "arena1" }) do
+        local frame = core.UF.frames[unit]
+        Check(not frame or frame:IsShown(), "Edit Mode shows no " .. unit .. " sample with both systems on (harness broken)")
+    end
     EM2.State.Exit()
 end
 
@@ -475,12 +498,7 @@ do
     -- The new profile has Group Frames on while they stay stopped: one reload prompt, for them only.
     Check(#prompts == 1 and prompts[1].text:find("Group Frames start after a reload", 1, true)
         and not prompts[1].text:find("Unit Frames", 1, true), "the profile switch after the stop did not offer the reload")
-    local shown = {}
-    for unit, frame in pairs(UF.frames) do
-        if frame:IsShown() then shown[#shown + 1] = unit end
-    end
-    table.sort(shown)
-    Check(#shown == 0, "unit frame(s) still shown after the stop: " .. table.concat(shown, ", "))
+    Check(ShownUnits(core) == "", "unit frame(s) still shown after the stop: " .. ShownUnits(core))
     local castbar = env.MSUF_PlayerCastBar
     Check(not (castbar and castbar:IsShown()), "the MSUF player castbar is still shown after the stop")
     Check(LiveExtras(world) == "", "the profile switch after the stop revived " .. LiveExtras(world))
@@ -493,17 +511,17 @@ do
     Check(classPower and classPower.__msufEnabled ~= true, "the class power module still runs after the stop")
     local EM2 = core.PublicGlobals.MSUF_EM2
     Check(EM2.State.Enter("player") ~= nil, "Edit Mode did not open after the stop")
-    Settle()
+    RunFrames(core, Settle, 12)
     local movers = {}
     for key, mover in pairs(EM2.Movers.All()) do
         if mover:IsShown() and MoverSystem(key) then movers[#movers + 1] = key end
     end
     table.sort(movers)
     Check(#movers == 0, "Edit Mode shows mover(s) after the stop: " .. table.concat(movers, ", "))
-    for unit, frame in pairs(UF.frames) do
-        Check(not frame:IsShown(), "Edit Mode showed the stopped " .. unit .. " frame")
-    end
+    Check(ShownUnits(core) == "", "Edit Mode showed the stopped unit frame(s) " .. ShownUnits(core))
     EM2.State.Exit()
+    RunFrames(core, Settle, 12)
+    Check(ShownUnits(core) == "", "closing Edit Mode left the stopped unit frame(s) on the screen: " .. ShownUnits(core))
     if core.Client.SupportsUnit("arena1") ~= false and UF.frames.arena1 then
         local arena1 = UF.frames.arena1
         local matchState = 1
@@ -558,15 +576,8 @@ end
 for _, how in ipairs({ "right after the login", "after a profile switch", "by a profile" }) do
     local plain = how ~= "after a profile switch"
     local world, core, _, Settle, _, Live = Login({}, nil, plain)
-    local env, exports, scheduler = world.env, core.PublicGlobals, core.Scheduler.frame
-    -- Settle runs the timers only; class power also comes back through the next-frame queue.
-    local function NextFrames()
-        for _ = 1, 3 do
-            Settle()
-            local flush = scheduler:GetScript("OnUpdate")
-            if flush then flush(scheduler, 0) end
-        end
-    end
+    local env, exports = world.env, core.PublicGlobals
+    local function NextFrames() RunFrames(core, Settle, 3) end
     local function CheckDead(when)
         local left = LiveClassPower(world, Live())
         Check(left == "", "Unit Frames turned off " .. how .. ": class resources still run " .. when .. ": " .. left)

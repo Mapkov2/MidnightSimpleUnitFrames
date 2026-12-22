@@ -58,6 +58,8 @@ function Geometry.Rect(frame, policy)
     if not (frame and frame.GetLeft and frame.GetRight and frame.GetTop and frame.GetBottom) then return nil end
     if policy == "visible" and frame.IsShown and not frame:IsShown() then return nil end
     local left, right, top, bottom = frame:GetLeft(), frame:GetRight(), frame:GetTop(), frame:GetBottom()
+    -- A text that holds a secret value has secret edges: its rect is unknown, and a secret must not even be tested.
+    if issecretvalue(left) or issecretvalue(right) or issecretvalue(top) or issecretvalue(bottom) then return nil end
     if not (left and right and top and bottom) then return nil end
     local ratio, frameScale, uiScale = Geometry.ScaleRatio(frame, policy)
     if policy == "inspector" then
