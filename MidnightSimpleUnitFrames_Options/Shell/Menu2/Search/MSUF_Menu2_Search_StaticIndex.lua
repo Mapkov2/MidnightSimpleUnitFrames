@@ -411,6 +411,12 @@ local function DecodeLine(decoder, line)
                 target.prepareKinds = exactTargetKinds ~= "" and exactTargetKinds or prepareKind
                 target.prepareContracts = exactTargetContracts ~= "" and exactTargetContracts or nil
                 target.prepareKind, target.prepareValue = prepareKind, prepareValue
+                -- A shared editor row contributes its canonical buff view even to another lane's alias.
+                if pageKey == "auras3_styling" and prepareKind == "auraStyleContainer" and prepareValue == "buff" and controlId
+                    and (declaredSetting == "auras3.shared.appearanceIconShapes.buff" and controlId:match("%.lane%.%a+%.auras3%-icon%-shape$")
+                    or declaredSetting == "auras3.shared.animateNewIcons" and controlId:match("%.appearance%.%a+%.animate%-new%-icons$")) then
+                    target.prepareValue = nil
+                end
             end
         end
         local count = #records + 1

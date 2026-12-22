@@ -380,7 +380,7 @@ local function RevealResult(page, exact)
     end
     -- The index names a castbar switch by its provider memory: castbarTargetBackend... or bossCastbarBackend..., the row by its backend.
     local backendKey = type(requestedKey) == "string" and requestedKey:match("^(general%.%a*[Cc]astbar%a*Backend)BeforeHide$")
-    local found, owner, rank
+    local found, owner, rank, prerequisite
     -- Only the part the reveal lands in is placed (ui:Reveal reads its settings).
     for _, part in ipairs(parts) do
         for _, row in ipairs(part.pending or part.settings) do
@@ -395,7 +395,7 @@ local function RevealResult(page, exact)
                     and requestedKey:match(row.companionKey) ~= nil)
             local pageMatch = row.page == page or (page == "classpower" and row.page == "uf_player" and requestedKey ~= nil)
             if (identity or (page == "classpower" and row.page == "uf_player") or not exact.controlId and exact.settingKey)
-                and pageMatch and keyMatch and (not mod.adapter.IsAvailable or mod.adapter.IsAvailable(row, tab)) then
+                and pageMatch and keyMatch then
                 local viewMatch = kind and row.prepareKind == kind and row.prepareValue == viewValue
                 -- A size tier and its group are independent preparations of the same
                 -- control. The editor catalog stores one, while a search result can name the other.
@@ -413,7 +413,12 @@ local function RevealResult(page, exact)
                     local score = (viewMatch and 2 or 0) + ((part.utility or row.editorTwin) and 0 or 1)
                     -- A link row repeats on every part that offers it (Set in Frame Defaults ›: the copies open different parts of All
                     -- frames, each one a button of its own part): a search result lands on the first copy, Buffs.
-                    if not rank or rank < score then
+                    if mod.adapter.IsAvailable and not mod.adapter.IsAvailable(row, tab) then
+                        if identity and requestedId and (row.castbarRestore or requestedId:find(".custom-container.filters.", 1, true)
+                            or row.auraType and requestedId:find("%.custom%-container%.custom[123]%.ordering%.")) then
+                            prerequisite = prerequisite or part
+                        end
+                    elseif not rank or rank < score then
                         rank, owner, found = score, part, row
                     elseif rank == score then
                         local keepList = row.control == "menu2.aura_lists.card" and found and found.control == row.control
@@ -430,6 +435,18 @@ local function RevealResult(page, exact)
                     end
                 end
             end
+        end
+    end
+    if not found and not rank and prerequisite then
+        local ui = Pilot.Open(tab, prerequisite.key)
+        if ui and ui.inspectedKey == prerequisite.key then
+            for _, row in ipairs(prerequisite.settings) do
+                if row.control and (row.control:find(".setup.aura-type", 1, true) or row.control:find(".unit.castbar.enabled", 1, true)) then
+                    ui:Reveal(tab, prerequisite.key, row)
+                    break
+                end
+            end
+            return false, "prerequisite"
         end
     end
     if not found and not exact.controlId and exact.sectionId then

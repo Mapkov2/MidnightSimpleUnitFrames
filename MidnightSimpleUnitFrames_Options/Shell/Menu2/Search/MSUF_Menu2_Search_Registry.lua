@@ -770,6 +770,10 @@ BuildRegistrySearchRecord = function(entry, pageInfos)
                 label = entry.label,
                 prepareKind = prepareKind, prepareValue = prepareValue,
             }
+            if entry.pageKey == "aura_lists" then
+                local view = M.cache.aura_lists
+                if view then rec.exactTarget.editorScope, rec.exactTarget.listLane = view.listScope, view.listLane end
+            end
         end
 
     end

@@ -208,6 +208,10 @@ function Aura.ArrangeAppearance(parts)
 end
 
 function Aura.AppearanceTarget(page, control, exact)
+    if page == "auras3_styling" then
+        local legacy = control:match("^menu2%.(auras3_%a+)%.auras%.style%.")
+        if legacy == "auras3_buffs" or legacy == "auras3_debuffs" then page = legacy end
+    end
     local lane = page == "auras3_buffs" and "buff" or page == "auras3_debuffs" and "debuff"
     if not lane and page ~= "auras3_styling" then return end
     local prefix = "menu2." .. page .. ".auras.style."

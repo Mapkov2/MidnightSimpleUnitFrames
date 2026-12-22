@@ -884,7 +884,7 @@ local function OpenSearchTarget(pageKey, query, fallback, preferredAnchor, route
         local matched, reason = M.EditorPilot.RevealResult(pageKey, exactTarget)
         -- A cold editor has no width until its first layout, which paints and flashes the row it already selected.
         local revealed = matched == true or reason == "layout"
-        return revealed, revealed, revealed
+        return revealed or reason == "prerequisite", revealed, revealed
     end
     if exactTarget and (pageKey == "frame_defaults" or pageKey == "opt_colors" and exactTarget.editorScope) then
         local matched, reason = M.EditorPilot.RevealResult(pageKey, exactTarget)

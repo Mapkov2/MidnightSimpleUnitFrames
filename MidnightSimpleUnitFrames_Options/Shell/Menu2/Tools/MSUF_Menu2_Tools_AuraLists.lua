@@ -80,6 +80,7 @@ local function Build(unit, selected, width)
     wrapper:Hide()
     wrapper:SetWidth(width)
     local entry = { key = KEY, wrapper = wrapper, refreshers = {}, fontStrings = {}, searchWidgets = {}, auraContentWidth = width }
+    entry.listScope, entry.listLane = unit, selected
     M.cache[KEY] = entry
     local ctx = M.CreateContext(KEY, wrapper, entry)
     ctx.auraSettingsPage = GROUPS[unit] and "gf_auras" or "uf_" .. unit

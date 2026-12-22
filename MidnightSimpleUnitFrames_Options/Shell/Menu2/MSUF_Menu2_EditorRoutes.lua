@@ -89,6 +89,21 @@ local function RevealUnitResult(state)
         local color = control:match("^menu2%." .. page .. "%.section%.transparency%.colors%.(%a+)$")
         if color == "health" or color == "resource" then return RevealOpacityColor(scope, color, control) end
     end
+    if not kind and not exact.prepareValue then
+        local lane = control:match("^menu2%." .. page .. "%.auras%.unit%-workspace%.lane%.(%a+)%.blacklist%.preset%-selection$")
+        local item = control:match("^menu2%.uf_player%.auras%.custom%-container%.custom([123])%.reminder%.enchant%-item%.set$")
+        local tool
+        if (lane == "buff" or lane == "debuff") and not exact.settingKey then
+            tool = lane .. "_blacklist"
+        elseif item and scope == PLAYER and (not exact.settingKey or
+            exact.settingKey == "auras3.customContainers.perUnit.player.items." .. item .. ".reminderEnchantItem") then
+            tool = "custom" .. item .. "_whitelist"
+        end
+        if tool and M.AuraLists.Supports(scope, "Auras") then
+            return M.AuraLists.OpenSetting(Pilot.Open(scope), { page = page, control = control,
+                prepareKind = "unitAuraWorkspace", prepareValue = tool })
+        end
+    end
     if kind == "unitAuraWorkspace" then
         local lane = (exact.prepareValue or ""):match("^(%a+)_blacklist$")
         if lane == "buff" or lane == "debuff" then
@@ -121,8 +136,10 @@ local function RevealPriorityControl(state)
     end
 end
 -- The 7.0 spell card's add button is the "+" tile of the Spell indicators part's spell grid.
-local function RevealSpellAdd(state)
-    if state.control == "menu2.gf_auras.group.spell.custom.add" then
+local function RevealGroupAuraResult(state)
+    local lane = state.control:match("^menu2%.gf_auras%.auras%.group%-workspace%.lane%.(%a+)%.blacklist%.preset%-selection$")
+    if state.control == "menu2.gf_auras.group.spell.custom.add" or ((lane == "buff" or lane == "debuff")
+        and not state.kind and not state.view and not state.key and M.AuraLists.Supports(state.scope, "Auras")) then
         local ui = M.GroupEditor.Open(state.scope)
         return ui and M.AuraLists.OpenSetting(ui, { page = state.page, control = state.control }) or false
     end
@@ -313,7 +330,20 @@ function Routes.Reveal(state)
     if rule then return rule(state) end
 end
 
-Route("aura_lists", { title = "Aura lists", version = 2 }, { owner = "AuraLists" })
+local function RevealList(state)
+    local lane, scope = state.exact.listLane, state.scope
+    if not lane or not M.AuraLists.Supports(scope, "Auras") then return false end
+    if lane ~= "buff" and lane ~= "debuff" and (GROUPS[scope] or not lane:match("^custom[1-4]$")) then return false end
+    if state.kind or not state.control:find("^menu2%.aura_lists%.") then return false end
+    if not M.AuraLists.Open(scope, nil, lane) then return false end
+    local entry = M.cache.aura_lists
+    if not entry or entry.listScope ~= scope or entry.listLane ~= lane then return false end
+    for _, widget in ipairs(entry.searchWidgets) do
+        if widget._msuf2RuntimeControlId == state.control and widget:IsVisible() then return Flash(widget) end
+    end
+    return false, "prerequisite"
+end
+Route("aura_lists", { title = "Aura lists", version = 2 }, { owner = "AuraLists", results = { reveal = RevealList } })
 -- A unit key opens its own unit (EditorPilot.Navigate) and registers its copy link on its hidden build.
 local UNIT_ROUTE = { results = { reveal = RevealUnitResult } }
 for key, info in pairs(M.UnitPage.UNIT_PAGES) do
@@ -329,7 +359,7 @@ Route("gf_layout", { title = "MSUF Party/Raid Layout", version = 31, variantKey 
 Route("gf_bars", { title = "MSUF Party/Raid Dispel highlight", version = 22 }, { owner = "GroupEditor", part = "Dispel" })
 Route("gf_auras", { title = "MSUF Party/Raid Auras", version = 33, variantKey = GroupPage.AuraWorkspaceView,
     viewStateKeys = GroupPage.AURA_WORKSPACE_VIEW_STATE },
-    { owner = "GroupEditor", part = "Auras", results = { reveal = RevealSpellAdd } })
+    { owner = "GroupEditor", part = "Auras", results = { reveal = RevealGroupAuraResult } })
 Route("gf_indicators", { title = "MSUF Party/Raid Status and Indicators", version = 20 },
     { owner = "GroupEditor", part = "Status icons" })
 Route("gf_priority", { title = "MSUF Priority Frames", version = 1 },

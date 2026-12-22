@@ -189,6 +189,76 @@ assert(general.classPowerPreviewGuidesEnabled == false and general.classPowerPre
 -- Switching between power and class resource color search hits reuses the cached Colors page wrapper
 -- without invalidating or rebuilding it, and clamps unsupported class resource tokens per client.
 if locale == "enUS" then
+    local function OpenUnitHit(query, part, lane, partial)
+        M.SelectPage("home")
+        Ready()
+        local hit = assert(api.SearchPages(query)[1], query)
+        local opened, _, matched = api.OpenSearchTarget(hit.key, query, hit.label, nil, hit.route, hit.exactTarget)
+        Ready()
+        assert(opened and M.activeKey == "uf_editor" and ui.scope == "player" and ui.inspectedKey == part,
+            query .. " opened " .. tostring(M.activeKey) .. "/" .. tostring(ui.inspectedKey))
+        assert(matched == not partial, query .. " incorrect exact match")
+        if lane then assert(ui.auraListLane == lane and ui.auraListTool.frame:IsVisible(), query .. " missing tool") end
+        return hit
+    end
+    local backend = general.castbarPlayerBackend
+    OpenUnitHit("use msuf castbar", "Castbar", nil, true)
+    assert(general.castbarPlayerBackend == backend, "restore action ran")
+    local item = M.AurasParts.Model.CustomContainer("player", 1, true)
+    local prior = item.reminderEnchantItem
+    local shared = LaidOut(assert(M.EditorPilot.Open("all frames")))
+    local function ClickResult(query, needle)
+        M.SelectPage("home")
+        Ready()
+        api.OpenSearchResults(query)
+        Ready()
+        for _, row in ipairs(M.cache.search._msuf2SearchView.rows) do
+            local exact = row.rec and row.rec.exactTarget
+            if row.button:IsShown() and row.button:IsEnabled() and not row.noOpen and exact
+                and (exact.controlId or ""):find(needle, 1, true) then
+                row.button:Click("LeftButton")
+                Ready()
+                return
+            end
+        end
+        error("missing offered control for " .. query)
+    end
+    ClickResult("debuff sort method", ".custom1.ordering.debuff-sort-method")
+    assert(M.activeKey == "uf_editor" and ui.inspectedKey == "Custom container 1"
+        and ui.inspectedSetting.savedKey:match("%.auraType$") and item.auraType ~= "DEBUFF", "sort did not show the aura type")
+    for _, scope in ipairs({ "party", "raid" }) do
+        assert(group:SetScope(scope) or group.scope == scope)
+        M.gfScope = scope
+        ClickResult(scope == "party" and "group blacklist preset" or "raid preset", ".group-workspace.lane.buff.blacklist.preset-selection")
+        assert(M.activeKey == "gf_editor" and group.scope == scope and group.auraListLane == "buff"
+            and group.auraListTool.frame:IsVisible(), "missing " .. scope .. " blacklist picker")
+    end
+    for _, lane in ipairs({ "playerdefensives", "externals" }) do
+        ClickResult(lane:gsub("^player", "") .. " icon shape", ".lane." .. lane .. ".auras3-icon-shape")
+        assert(M.activeKey == "frame_defaults" and shared.inspectedKey == "Auras"
+            and shared.inspectedSetting.savedKey == "auras3.shared.appearanceIconShapes.buff", "missing shared shape for " .. lane)
+    end
+    assert(not M.EditorPilot.RevealResult("auras3_styling", {
+        controlId = "menu2.auras3_styling.auras.style.lane.externals.auras3-icon-shape",
+        prepareKind = "auraStyleContainer", prepareValue = "debuff" }), "accepted a conflicting external lane")
+    OpenUnitHit("crowd control", "Custom container 1", nil, true)
+    assert(item.auraType ~= "DEBUFF", "filter route changed aura type")
+    assert(M.EditorPilot.RevealResult("uf_player", {
+        controlId = "menu2.uf_player.auras.unit-workspace.lane.buff.blacklist.preset-selection" }))
+    assert(ui.auraListLane == "buff", "cold preset hit opened the wrong list")
+    OpenUnitHit("blacklist preset", "Buffs", "buff")
+    OpenUnitHit("bind item", "Custom container 1", "custom1")
+    assert(item.reminderEnchantItem == prior, "bind action ran")
+    local weapon = OpenUnitHit("weapon enchants on player", "Buffs")
+    assert(not M.EditorPilot.RevealResult(weapon.key, { controlId = weapon.exactTarget.controlId,
+        prepareKind = "auraStyleContainer", prepareValue = "debuff" }), "accepted weapon enchants for debuffs")
+    assert(not M.EditorPilot.RevealResult("uf_player", { editorScope = "target",
+        controlId = "menu2.uf_player.auras.unit-workspace.lane.buff.blacklist.preset-selection" }), "accepted wrong scope")
+    item.auraType = "DEBUFF"
+    ClickResult("debuff sort method", ".custom1.ordering.debuff-sort-method")
+    assert(ui.inspectedSetting.savedKey:match("%.placed%.sortMethod$") and item.auraType == "DEBUFF", "active sort did not open")
+    OpenUnitHit("crowd control", "Custom container 1")
+    assert(item.auraType == "DEBUFF", "filter route reverted aura type")
     local function OpenColorHit(query)
         Ready()
         local hit = assert(api.SearchPages(query)[1], "no hit for " .. query)
