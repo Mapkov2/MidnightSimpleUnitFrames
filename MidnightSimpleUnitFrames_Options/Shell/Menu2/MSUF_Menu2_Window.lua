@@ -146,9 +146,7 @@ local function SeedMenuScaleForScreen()
     local firstLoad = MSUF.FirstLoad6
     local state = firstLoad and firstLoad:GetState()
     if not state or state.menuScaleSeeded or state.installKind ~= "fresh"
-        or not (state.status == "pending" or state.menuScaleOwed) then
-        return false
-    end
+        or not (state.status == "pending" or state.menuScaleOwed) then return false end
     state.menuScaleSeeded = MSUF_ActiveProfile or true
     local g = M.GetGeneralDB()
     if math.abs((tonumber(g.slashMenuScale) or MENU_SCALE_REFERENCE) - MENU_SCALE_REFERENCE) > 0.001 then return false end

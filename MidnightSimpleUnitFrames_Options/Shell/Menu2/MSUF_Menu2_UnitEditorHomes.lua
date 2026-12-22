@@ -557,20 +557,55 @@ end
 function Homes.RowHeight(ui, hit)
     return hit.home.fold and HOME_ROW + 24 or HOME_ROW
 end
--- The rows of the list: one per home, no groups or filters, the folded homes under the "More parts" row while it is open. Search
--- hits (Panels' scoring) are listed under their home. The rows are the same tables while the frame's homes and the fold are.
+-- Presentation order only. The order of the actual homes breaks ties for settings shared by several homes.
+local listSections = {
+    { "Group layout", "Whole group", "Sorting", "Member targets" },
+    { "Frame", "Whole frame", "Borders and highlights", "Portrait" },
+    { "Bars", "Health bar", "Power bar", "Class resource", "Castbar" },
+    { "Text", "Name", "Health text", "Power text" },
+    { "Auras and indicators", "Buffs", "Debuffs", "My dots", "Dispel", "Status icons" },
+}
+local function OrderFrameRows(entries, byKey, homes)
+    for _, section in ipairs(listSections) do
+        local caption = section[1]
+        for i = 2, #section do
+            local entry = byKey[section[i]]
+            if entry then
+                entry.caption, entry.compact = caption, true
+                entries[#entries + 1] = entry
+                byKey[section[i]], caption = nil, nil
+            end
+        end
+    end
+    -- Keep any new, unclassified homes reachable in their original order.
+    for _, home in ipairs(homes) do
+        if byKey[home.key] then entries[#entries + 1] = byKey[home.key] end
+    end
+end
+-- A caption belongs to its first visible row. It is never a selectable entry or a fold.
+-- Search hits keep their own ordering (GroupHits), All frames keeps its steps.
 function Homes.ListEntries(ui)
     -- Keep closing rows listed until the last frame, just like a parts group.
     local homes = ui.homes
     local open = ui.morePartsOpen == true or ui.listFold and ui.listFold.heading == MORE_KEY or false
     if ui.homeEntriesOf == homes and ui.homeEntriesOpen == open then return ui.homeEntries end
+    -- Switching tabs reuses the same home objects. Keep the closed list for each visited frame in this editor.
+    local saved = not open and ui.frameLists and ui.frameLists[ui.scope]
+    if saved and saved.homes == homes then
+        ui.homeEntriesOf, ui.homeEntriesOpen, ui.homeEntries = homes, false, saved
+        return saved
+    end
     local entries, folded = {}, {}
+    local byKey = homes.data and (homes.data == Data or homes.data == M.GroupEditorHomesData) and {}
     for _, home in ipairs(homes) do
         -- A step stands for the part it opens on (Texture: Health bar first, not the Castbar part of its last section).
         local part = home.switchPart or home.statusParts[1] or home.step and home.focusPart or home.parts[1]
         local entry = { part = part, home = home, noSwitch = not home.switchPart }
-        if FOLDED[home.key] then folded[#folded + 1] = entry else entries[#entries + 1] = entry end
+        if FOLDED[home.key] then folded[#folded + 1] = entry
+        elseif byKey then byKey[home.key] = entry
+        else entries[#entries + 1] = entry end
     end
+    if byKey then OrderFrameRows(entries, byKey, homes) end
     if folded[1] then
         local fold = { key = MORE_KEY, label = FOLD_LABEL, fold = true, members = {} }
         for i, entry in ipairs(folded) do fold.members[i] = entry.home end
@@ -578,6 +613,10 @@ function Homes.ListEntries(ui)
         if open then for _, entry in ipairs(folded) do entries[#entries + 1] = entry end end
     end
     ui.homeEntriesOf, ui.homeEntriesOpen, ui.homeEntries = homes, open, entries
+    if byKey and not open then
+        ui.frameLists = ui.frameLists or {}
+        entries.homes, ui.frameLists[ui.scope] = homes, entries
+    end
     return entries
 end
 local LITERAL, SYNONYM_CAP = 4500, 3

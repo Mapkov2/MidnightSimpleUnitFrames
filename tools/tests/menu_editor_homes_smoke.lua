@@ -298,6 +298,37 @@ local function CheckCastbar(ui, scope)
     if ui.partByKey["Cast target text"] then assert(links["Cast target text"], scope .. ": missing cast target link") end
 end
 
+-- The captions belong to the list only. A scope without one of the parts skips that row and any empty caption.
+local function CheckPartList(ui, scope)
+    local index, titles = 0, 0
+    local function Section(label, ...)
+        local first = true
+        for i = 1, select("#", ...) do
+            local key = select(i, ...)
+            if ui.homes.byKey[key] then
+                index = index + 1
+                local entry = ui.listEntries[index]
+                assert(entry.home.key == key and not entry.heading, scope .. ": wrong list position for " .. key)
+                assert(entry.caption == (first and label or nil), scope .. ": wrong caption above " .. key)
+                if first then
+                    titles = titles + 1
+                    local title = ui.listCaptions[titles]
+                    assert(title:IsShown() and title:GetText() == M.TranslateText(label), scope .. ": missing " .. label)
+                    assert(ui.listY[index + 1] - ui.listY[index] >= ui.listAt[index]:GetHeight() + title:GetStringHeight(),
+                        scope .. ": caption overlaps " .. key)
+                    first = false
+                end
+            end
+        end
+    end
+    Section("Group layout", "Whole group", "Sorting", "Member targets")
+    Section("Frame", "Whole frame", "Borders and highlights", "Portrait")
+    Section("Bars", "Health bar", "Power bar", "Class resource", "Castbar")
+    Section("Text", "Name", "Health text", "Power text")
+    Section("Auras and indicators", "Buffs", "Debuffs", "My dots", "Dispel", "Status icons")
+    assert(index == #ui.listEntries or ui.listEntries[index + 1].home.fold, scope .. ": unexpected ungrouped row")
+    for i = titles + 1, #ui.listCaptions do assert(not ui.listCaptions[i]:IsShown(), scope .. ": stale caption") end
+end
 local function OpenEveryHome(ui, scope, owner)
     assert(ui.homes and ui.homes == owner.adapter.Homes(scope), scope .. ": the editor does not list homes")
     assert(ui.partsTitle:GetText() == M.TranslateText(owner.spec.scopeLabels[scope]), scope .. ": the list is not titled with the frame")
@@ -306,6 +337,7 @@ local function OpenEveryHome(ui, scope, owner)
     for _, home in ipairs(ui.homes) do if FOLDED[home.key] then folded = folded + 1 end end
     local rows = #ui.homes - folded + (folded > 0 and 1 or 0)
     assert(#ui.listEntries == rows, scope .. ": the list shows " .. #ui.listEntries .. " rows for " .. #ui.homes .. " homes")
+    CheckPartList(ui, scope)
     local last = ui.listEntries[#ui.listEntries].home
     assert(folded == 0 or last.fold and last.label == "More parts" and #last.members == folded, scope .. ": no closed More parts fold at the end")
     assert(ui.search:IsShown() and ui.searchHint:GetText() == M.TranslateText("Find in %s"):format(ui.partsTitle:GetText()),
@@ -346,9 +378,11 @@ local function OpenEveryHome(ui, scope, owner)
         ui.search:SetText("health")
         World.FireScript(ui.search, "OnTextChanged", true)
         assert(#ui.matches > 0 and not ui.searchHint:IsShown(), scope .. ": no local health matches")
+        for _, title in ipairs(ui.listCaptions) do assert(not title:IsShown(), scope .. ": caption in search results") end
         World.FireScript(ui.search, "OnEscapePressed")
         World.FireScript(ui.search, "OnTextChanged", false)
         assert(ui.searchHint:IsShown() and ui.query == "" and #ui.listEntries == rows, scope .. ": Escape missed the homes")
+        CheckPartList(ui, scope)
     end
     for _, home in ipairs(ui.homes) do
         local where = client .. " " .. scope .. " " .. home.key
@@ -1315,6 +1349,7 @@ for _, scope in ipairs(gmod.registry.Scopes()) do
         assert(ui.partsTitle:GetText() == M.TranslateText("Parts"), scope .. ": the list is still titled " .. tostring(ui.partsTitle:GetText()))
         assert(ui.searchHint:GetText() == M.TranslateText("Search this page"), scope .. ": the search says " .. tostring(ui.searchHint:GetText()))
         assert(ui.allFilter:IsShown() and ui.onFilter:IsShown(), scope .. ": the All and On filters stay hidden")
+        for _, title in ipairs(ui.listCaptions) do assert(not title:IsShown(), scope .. ": group caption in owner list") end
         for _, row in ipairs(ui.listRows) do
             assert(not (row:IsShown() and row.subLine and row.subLine:IsShown()), scope .. ": a row keeps a home's grey line")
             assert(not (row:IsShown() and row.countText and row.countText:IsShown()), scope .. ": a row keeps a home's count")

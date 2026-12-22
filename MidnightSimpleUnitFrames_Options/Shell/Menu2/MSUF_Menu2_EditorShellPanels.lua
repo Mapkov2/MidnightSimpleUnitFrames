@@ -498,7 +498,7 @@ local function ListSwitch(row)
 end
 Panels.ListSwitch, Panels.PaintListSwitch = ListSwitch, PaintListSwitch
 -- The parts list starts spacing.sm under its head: the filters (spacing.xs from the panel's top), spacing.xs, the search field (22).
-local LIST_ROW, LIST_SEARCH = 24, 2 * Space.xs + Heights.tab
+local LIST_ROW, FRAME_ROW, LIST_SEARCH = 24, 33, 2 * Space.xs + Heights.tab
 local LIST_TOP = LIST_SEARCH + 22 + Space.sm
 -- A heading keeps air above it. The rows of the parts list touch, so its headings stand LIST_HEAD_AIR under the row above and
 -- on the row below. In the inspector a row's content stands Row.pad inside its frame and the frames Row.gap apart: with
@@ -530,10 +530,16 @@ local function Measurer(panel, template, role)
     return text
 end
 -- An entry is as tall as its label needs at this width: a long name wraps instead of ending in "...".
-local function EntryHeight(ui, hit, width)
-    if hit.home then return M.UnitEditorHomes.RowHeight(ui, hit, width) end
+local function EntryHeight(ui, hit, width, frameRoom)
+    if hit.home and not hit.compact then return M.UnitEditorHomes.RowHeight(ui, hit, width) end
     local measure, text, room = ui.rowMeasure, nil, nil
-    if hit.heading then measure, text, room = ui.headingMeasure, Tr(hit.heading), width - 34
+    if hit.compact then
+        room, hit.labelRoom = frameRoom, frameRoom
+        if room <= 40 then return FRAME_ROW end
+        if not ui.homeMeasure then ui.homeMeasure = Measurer(ui.elementPanel, "GameFontNormal", "editorLabel") end
+        measure, text = ui.homeMeasure, hit.text or HitLabel(ui, hit)
+        hit.text = text
+    elseif hit.heading then measure, text, room = ui.headingMeasure, Tr(hit.heading), width - 34
     else
         -- A text switch controls all three slots. Reserve its caption before measuring line wraps.
         local key = not hit.setting and not hit.switch and ui.scope ~= "all frames" and hit.part.key
@@ -568,14 +574,14 @@ local function EntryHeight(ui, hit, width)
         if lines <= 0 then
             -- A font that is not ready measures 0: one line now, measured again on the next layout.
             ui.listY.entries = nil
-            return LIST_ROW
+            return hit.compact and FRAME_ROW or LIST_ROW
         end
         -- The lines with spacing.xs over and under them: one row if they fit it, else the next step of the 4 grid (36 for two lines).
         local tall = lines + LABEL_AIR
         height = tall <= LIST_ROW and LIST_ROW or GRID * math.ceil(tall / GRID)
         known[text] = height
     end
-    return height
+    return hit.compact and math.max(FRAME_ROW, height) or height
 end
 -- A part row's hover shows its part in the preview through the adapter's optional Hover (none: no hover). Leaving
 -- clears the part it showed, even when the pooled row holds another part by then.
@@ -667,11 +673,11 @@ local function SetActive(row, active, recycled)
 end
 -- A button repaints its whole surface on every SetActive, so an unchanged state skips the call.
 local Lit = T.SelectTab
-local function PaintListRow(ui, row, hit, active)
-    if row.hit and (row.hit.part ~= hit.part or row.scope ~= ui.scope or hit.setting) then ReleasePresence(row) end
+local function PaintListRow(ui, row, hit, active, inPlace)
+    if not inPlace and row.hit and (row.hit.part ~= hit.part or row.scope ~= ui.scope or hit.setting) then ReleasePresence(row) end
     local label = row._msuf2Label
     -- The layout measured the text of this entry; an unchanged row keeps it.
-    if row.hit ~= hit or row.scope ~= ui.scope then
+    if not inPlace and (row.hit ~= hit or row.scope ~= ui.scope) then
         T.SetTranslatedText(label, hit.text or HitLabel(ui, hit))
         ui.lockDirty = true
         local recycled = row.scope ~= ui.scope or not row.hit or row.hit.part ~= hit.part
@@ -712,15 +718,17 @@ local function PaintListRow(ui, row, hit, active)
         PaintListSwitch(check, on, enabled)
         check:Show()
     elseif row.presence then row.presence:Hide() end
-    local room = math.max(40, LabelRoom(hit, ui.listWidth - ui.nameIndent))
-    if row.labelRoom ~= room then
-        label:SetWidth(room)
-        row.labelRoom = room
+    if not inPlace then
+        local room = hit.labelRoom or math.max(40, LabelRoom(hit, ui.listWidth - ui.nameIndent))
+        if row.labelRoom ~= room then
+            label:SetWidth(room)
+            row.labelRoom = room
+        end
     end
     -- A row a home drew last (its grey line, its count) is cleared by the same painter.
     if ui.homes or row.homeShown then M.UnitEditorHomes.PaintListRow(ui, row, hit) end
     M.PartSymbols.PaintListRow(ui, row, hit)
-    row:Show()
+    if not inPlace then row:Show() end
 end
 local function SetPin(ui, pin, height)
     if ui.hasPin == pin and ui.pinHeight == height then return end
@@ -1009,7 +1017,7 @@ end
 local function PlaceEntry(ui, frame, hit, index, last, under, tail)
     local offsets = ui.listY
     -- A heading sits low in its slot, clear of the group above it.
-    local air = hit.heading and LIST_HEAD_AIR or 0
+    local air = hit.heading and LIST_HEAD_AIR or hit.captionHeight or 0
     local indent, y = hit.setting and LIST_INDENT or 0, -offsets[index] - air
     local height = offsets[index + 1] - offsets[index] - air
     if index > last then
@@ -1058,7 +1066,7 @@ function RenderList(ui, moved, sameLayout)
         ui.litKey = ui.homeKey
         for i = index, ui.listTo - 1 do
             local hit = hits[i]
-            PaintListRow(ui, ui.listAt[i], hit, hit.home.key == ui.homeKey)
+            PaintListRow(ui, ui.listAt[i], hit, hit.home.key == ui.homeKey, true)
         end
         return
     end
@@ -1182,6 +1190,48 @@ local function HomesLook(ui)
         ui.query, ui.cursor, ui.matchesDirty = "", 1, true
     end
 end
+-- The frame list has up to five passive captions. Keep them on the scroll child, outside the buttons'
+-- hit rectangles. Scrolling and changing the selection only recycle the buttons.
+local function PlaceCaption(ui, slot, caption, y, width)
+    if not ui.listCaptions then ui.listCaptions = {} end
+    local title = ui.listCaptions[slot]
+    if not title then
+        local color = T.colors.accent
+        title = T.Font(ui.listChild, "GameFontNormalSmall", "", color, "control")
+        title:SetJustifyH("LEFT")
+        title:SetWordWrap(true)
+        local rule = Pixel(ui.listChild:CreateTexture(nil, "BORDER"))
+        -- A single layout unit can round away at a fractional menu scale.
+        rule:SetHeight(2)
+        rule:SetColorTexture(color[1], color[2], color[3], 0.22)
+        title.rule = rule
+        ui.listCaptions[slot] = title
+    end
+    if title.at ~= y then
+        title:SetPoint("TOPLEFT", ui.listChild, "TOPLEFT", Space.sm, -y - Space.xs)
+        title.at = y
+    end
+    local show = slot > (ui.captionCount or 0)
+    if show then title:Show() end
+    if title.caption ~= caption or title.room ~= width or title.fontKey ~= title._msuf2AppliedFontKey then
+        local room = math.max(40, width - 2 * Space.sm)
+        title:SetWidth(room)
+        T.SetTranslatedText(title, Tr(caption))
+        local line = math.ceil(title:GetStringWidth()) + Space.sm
+        title.ruleWidth = room - line
+        if title.ruleWidth > 0 then
+            title.rule:SetPoint("LEFT", title, "LEFT", line, 0)
+            title.rule:SetWidth(title.ruleWidth)
+        end
+        local lines = title:GetStringHeight()
+        title.slotHeight = math.max(LIST_ROW, math.ceil(lines) + LABEL_AIR)
+        title.caption, title.room, title.fontKey = caption, width, title._msuf2AppliedFontKey
+        if lines <= 0 then ui.listY.entries, title.room = nil, nil end
+        show = true
+    end
+    if show then title.rule:SetShown(title.ruleWidth > 0) end
+    return title.slotHeight
+end
 function List.Layout(panel)
     local ui = panel.ui
     if ui.homesLook ~= (ui.homes ~= nil) then HomesLook(ui) end
@@ -1215,16 +1265,32 @@ function List.Layout(panel)
     local rowFont, headFont = ui.rowMeasure._msuf2AppliedFontKey, ui.headingMeasure._msuf2AppliedFontKey
     -- The offsets hold while the entries, the width and the fonts stay: an unchanged layout measures nothing.
     local same = offsets.entries == entries and offsets.width == width and offsets.rowFont == rowFont and offsets.headFont == headFont
+        and (not ui.homeMeasure or offsets.homeFont == ui.homeMeasure._msuf2AppliedFontKey)
     if not same then
         offsets.entries, offsets.width, offsets.rowFont, offsets.headFont = entries, width, rowFont, headFont
         offsets.pin = pin and EntryHeight(ui, first, width) or nil
-        local y = 0
+        -- Every compact frame row reserves the same symbol and switch columns.
+        local frameRoom = first and first.compact and math.max(40, LabelRoom(first, width - ui.nameIndent))
+        local y, captions = 0, 0
         for index = pin and 2 or 1, n do
             local entry = entries[index]
             offsets[index] = y
-            y = y + EntryHeight(ui, entry, width)
+            if entry.caption then
+                captions = captions + 1
+                entry.captionHeight = PlaceCaption(ui, captions, entry.caption, y, width)
+                y = y + entry.captionHeight
+            end
+            y = y + EntryHeight(ui, entry, width, frameRoom)
             if entry.heading then y = y + LIST_HEAD_AIR end
         end
+        if ui.listCaptions then
+            for i = captions + 1, ui.captionCount or 0 do
+                ui.listCaptions[i]:Hide()
+                ui.listCaptions[i].rule:Hide()
+            end
+            ui.captionCount = captions
+        end
+        offsets.homeFont = ui.homeMeasure and ui.homeMeasure._msuf2AppliedFontKey
         offsets[n + 1] = y
         ui.listChild:SetHeight(math.max(1, y))
     end
@@ -1254,6 +1320,7 @@ function List.Select(ui)
     if ui.matchesDirty or ui.foldRevision ~= ui.mod.foldRevision or ui.listRevision ~= (ui.controlRevision or 0) or ui.query and ui.query ~= ""
         or offsets.entries ~= ui.listEntries or offsets.height ~= ui.listScroll:GetHeight()
         or offsets.width ~= math.floor(ui.elementPanel:GetWidth() + 0.5) - LIST_SIDES
+        or ui.homeMeasure and offsets.homeFont ~= ui.homeMeasure._msuf2AppliedFontKey
         or offsets.rowFont ~= ui.rowMeasure._msuf2AppliedFontKey or offsets.headFont ~= ui.headingMeasure._msuf2AppliedFontKey then
         return false
     end
