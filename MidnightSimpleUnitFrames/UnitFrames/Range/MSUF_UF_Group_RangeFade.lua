@@ -947,6 +947,23 @@ local function ApplyHealthRangeAlpha(frame, alpha)
   return true
 end
 
+local function ApplyOverlayRangeAlpha(frame, value, inAlpha, outAlpha, hpAlpha, predictionAlpha)
+  local applied = false
+  local parts = hpAlpha and frame._msufHealthFxRegions
+  if parts then
+    for i = 1, #parts do
+      applied = SetTextureAlphaFromBoolean(parts[i], value, hpAlpha * inAlpha, hpAlpha * outAlpha) or applied
+    end
+  end
+  local predictionIn = predictionAlpha * inAlpha
+  local predictionOut = predictionAlpha * outAlpha
+  applied = SetTextureAlphaFromBoolean(StatusTexture(frame.incomingHealBar), value, predictionIn, predictionOut) or applied
+  applied = SetTextureAlphaFromBoolean(StatusTexture(frame.absorbBar), value, predictionIn, predictionOut) or applied
+  applied = SetTextureAlphaFromBoolean(AbsorbStripes(frame), value, predictionIn, predictionOut) or applied
+  applied = SetTextureAlphaFromBoolean(StatusTexture(frame.healAbsorbBar), value, predictionIn, predictionOut) or applied
+  return applied
+end
+
 local function ApplyHealthRangeAlphaFromBoolean(frame, value, inAlpha, outAlpha, valueSecret)
   if valueSecret == nil then
     valueSecret = issecretvalue(value) == true
@@ -972,20 +989,7 @@ local function ApplyHealthRangeAlphaFromBoolean(frame, value, inAlpha, outAlpha,
   end
   applied = SetTextureAlphaFromBoolean(frame.bg, value, inAlpha, outAlpha) or applied
   applied = SetTextureAlphaFromBoolean(frame.hpBarBG, value, inAlpha, outAlpha) or applied
-  local parts = frame._msufHealthFxRegions
-  if parts then
-    local hpAlpha = frame._msufAlphaLastHP or 1
-    for i = 1, #parts do
-      applied = SetTextureAlphaFromBoolean(parts[i], value, hpAlpha * inAlpha, hpAlpha * outAlpha) or applied
-    end
-  end
-  local predictionAlpha = PredictionBaseAlpha(frame)
-  local predictionIn = predictionAlpha * inAlpha
-  local predictionOut = predictionAlpha * outAlpha
-  applied = SetTextureAlphaFromBoolean(StatusTexture(frame.incomingHealBar), value, predictionIn, predictionOut) or applied
-  applied = SetTextureAlphaFromBoolean(StatusTexture(frame.absorbBar), value, predictionIn, predictionOut) or applied
-  applied = SetTextureAlphaFromBoolean(AbsorbStripes(frame), value, predictionIn, predictionOut) or applied
-  applied = SetTextureAlphaFromBoolean(StatusTexture(frame.healAbsorbBar), value, predictionIn, predictionOut) or applied
+  applied = ApplyOverlayRangeAlpha(frame, value, inAlpha, outAlpha, frame._msufAlphaLastHP or 1, PredictionBaseAlpha(frame)) or applied
   if not applied then
     frame._msufGFRangeHealthBool = nil
     frame._msufGFRangeHealthBoolSecret = nil
@@ -995,29 +999,15 @@ local function ApplyHealthRangeAlphaFromBoolean(frame, value, inAlpha, outAlpha,
   return applied
 end
 
--- Prediction can create or replace its StatusBars without any range state
--- changing. Recompose only the three prediction fill textures from the range
--- state already cached by this element; do not query range or restart settle.
-function GroupRangeFade.RecomposePredictionAlpha(frame)
-  if not frame then
-    return false
-  end
-
+-- Prediction replaces fills and color refreshes also repaint health change effects.
+-- Reuse the cached range without sampling the unit or restarting the settle driver.
+function GroupRangeFade.RecomposePredictionAlpha(frame, hpAlpha, predictionAlpha)
+  if not frame then return false end
   local inAlpha = frame._msufGFRangeHealthBoolIn
   local outAlpha = frame._msufGFRangeHealthBoolOut
   if inAlpha ~= nil and outAlpha ~= nil then
     local value = frame._msufGFRangeHealthBool
-    local base = PredictionBaseAlpha(frame)
-    local predictionIn = base * inAlpha
-    local predictionOut = base * outAlpha
-    local applied = false
-    applied = SetTextureAlphaFromBoolean(StatusTexture(frame.incomingHealBar), value, predictionIn, predictionOut) or applied
-    applied = SetTextureAlphaFromBoolean(StatusTexture(frame.absorbBar), value, predictionIn, predictionOut) or applied
-    applied = SetTextureAlphaFromBoolean(AbsorbStripes(frame), value, predictionIn, predictionOut) or applied
-    applied = SetTextureAlphaFromBoolean(StatusTexture(frame.healAbsorbBar), value, predictionIn, predictionOut) or applied
-    if applied then
-      return true
-    end
+    if ApplyOverlayRangeAlpha(frame, value, inAlpha, outAlpha, hpAlpha, predictionAlpha or PredictionBaseAlpha(frame)) then return true end
 
     local safe = SafeBool(value)
     if safe ~= nil then

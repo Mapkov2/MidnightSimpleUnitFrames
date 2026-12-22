@@ -329,7 +329,9 @@ local function SetHealthChangeFxAlpha(frame, alpha, force)
     SetStatusBarFillAlpha(pool and pool[i] or trail, alpha, "_msufAlphaHealthLoss", force)
   end
   local parts = frame._msufHealthFxRegions
-  for i = 1, parts and #parts or 0 do SetAlphaCached(parts[i], alpha, "_msufAlphaHealthFx", force) end
+  if parts and not frame._msufGFRangeHealthBoolOut then
+    for i = 1, #parts do SetAlphaCached(parts[i], alpha, "_msufAlphaHealthFx", force) end
+  end
 end
 
 local function ApplyCoreHealthFillAlpha(frame, alpha, force)
@@ -348,7 +350,11 @@ local function ApplyCoreHealthFillAlpha(frame, alpha, force)
   end
 end
 
-local function ApplyPredictionFillAlpha(frame, alpha, force)
+local function ApplyPredictionFillAlpha(frame, alpha, force, hpAlpha)
+  -- A color refresh paints these layers without running the group range element again.
+  if hpAlpha and frame._msufGFRangeHealthBoolOut then
+    return UF.elements.GroupRangeFade.RecomposePredictionAlpha(frame, hpAlpha, alpha)
+  end
   SetStatusBarFillAlpha(frame.incomingHealBar, alpha, "_msufAlphaPrediction", force)
   SetStatusBarFillAlpha(frame.absorbBar, alpha, "_msufAlphaPrediction", force)
   SetStatusBarFillAlpha(frame.healAbsorbBar, alpha, "_msufAlphaPrediction", force)
@@ -441,7 +447,7 @@ local function ResetFrameLayers(frame, force)
   SetFrameAlpha(frame, 1)
   ApplyCastbarRangeAlpha(frame, 1, force)
   ApplyCoreHealthFillAlpha(frame, 1, force)
-  ApplyPredictionFillAlpha(frame, 1, force)
+  ApplyPredictionFillAlpha(frame, 1, force, 1)
   SetTextLayerAlpha(frame, 1, force)
   SetPortraitLayerAlpha(frame, 1, force)
   frame._msufAlphaActive = nil
@@ -558,7 +564,7 @@ local function ApplyAlpha(frame, cfg, force)
 
   SetFrameAlpha(frame, frameAlpha)
   ApplyCoreHealthFillAlpha(frame, hpAlpha, force)
-  ApplyPredictionFillAlpha(frame, predictionAlpha, force)
+  ApplyPredictionFillAlpha(frame, predictionAlpha, force, hpAlpha)
   SetTextLayerAlpha(frame, foregroundAlpha, force)
   SetPortraitLayerAlpha(frame, foregroundAlpha, force)
 

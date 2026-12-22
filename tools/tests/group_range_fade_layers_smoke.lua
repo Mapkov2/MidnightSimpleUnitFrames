@@ -4,13 +4,16 @@
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local World = dofile(root .. "/tools/tests/health_tick_world.lua")
-local inRange, secret, w = true, true, nil
+local inRange, secret, w, rangeQueries = true, true, nil, 0
 local function RangeValue()
     if w and secret then return w.Secrets.New("boolean") end
     return inRange
 end
 w = World.New(root, flavor, { beforeFile = function(_, env)
-    env.UnitInRange = function() return RangeValue(), true end
+    env.UnitInRange = function()
+        rangeQueries = rangeQueries + 1
+        return RangeValue(), true
+    end
     env.UnitIsVisible = function() return true end
     env.UnitPhaseReason = function() end
     rawset(env.Enum, "StatusBarInterpolation", { Immediate = 0, ExponentialEaseOut = 1 })
@@ -86,6 +89,24 @@ for _, protected in ipairs({ true, false }) do
     Expect("Affects Health, back in range")
     Range(false)
     Expect("Affects Health, out of range", 0.4)
+    local before = rangeQueries
+    GF.RefreshColors("raid")
+    w.h:RunTimers()
+    assert(rangeQueries == before, "a color refresh sampled range again")
+    Expect("color refresh out of range", 0.4)
+    conf.alphaExcludePredictionBars = true
+    GF.RefreshColors("raid")
+    w.h:RunTimers()
+    local layers = Layers()
+    assert(layers.absorb == 0.4 and layers.incoming == 0.4 and layers.part1 == 0.24,
+        "color refresh lost the separate health and prediction opacities")
+    conf.alphaExcludePredictionBars = false
+    GF.RefreshColors("raid")
+    w.h:RunTimers()
+    Expect("restored prediction opacity", 0.4)
+    Range(true)
+    Expect("color refresh followed by return to range")
+    Range(false)
     Apply("health", false)
     Expect("range fade off while out of range")
 
