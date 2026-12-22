@@ -7,7 +7,7 @@ local World = dofile(root .. "/tools/tests/health_tick_world.lua")
 local MAX, SHIELD = World.MAX_HEALTH, 30000
 
 local w
-local payload, alphaReads = {}, 0
+local payload, alphaReads, hostile = {}, 0, false
 local function Opaque(number)
     local value = w.Secrets.New("number")
     payload[value] = number
@@ -16,6 +16,20 @@ end
 
 w = World.New(root, flavor, { beforeFile = function(path, env)
     if not path:find("MSUF_UF_Elements_Prediction.lua", 1, true) then return end
+    env.UnitCanAttack = function() return hostile end
+    env.Enum.PlayerSwingType = { MainHand = 0, OffHand = 1, Ranged = 2 } -- a hostile target checks its range on Forever
+    -- The client clamps the shield to the missing health.
+    local newCalculator = env.CreateUnitHealPredictionCalculator
+    env.CreateUnitHealPredictionCalculator = function()
+        local calculator = newCalculator()
+        local read = calculator.GetDamageAbsorbs
+        function calculator:GetDamageAbsorbs()
+            if not (w and w.S.secret) then return read(self) end
+            local missing = math.floor((1 - w.S.pct) * MAX + 0.5)
+            return Opaque(math.min(w.S.absorb * MAX, missing)), w.Secrets.New("boolean")
+        end
+        return calculator
+    end
     local percent = env.UnitHealthPercent
     env.UnitHealthPercent = function(unit, predicted, curve)
         if not (w and w.S.secret and curve) then return percent(unit, predicted, curve) end
@@ -64,4 +78,14 @@ alphaReads, shieldWrites = 0, 0
 w:Fire(frame, "target", "UNIT_ABSORB_AMOUNT_CHANGED")
 w.core.ExportPublic("MSUF_GF_PredictionSync", nil)
 Check(shieldWrites == 1 and alphaReads == 0, "a shield change on the same target read the stripe opacity again")
+
+-- A new shield anchor changes which function a health change runs, but not the frame's events.
+for _, anchor in ipairs({ ANCHOR.RIGHT, ANCHOR.FOLLOW_HP }) do
+    Configure({ healPredAnchorMode = ANCHOR.LEFT, absorbAnchorMode = anchor,
+        fullHealthAbsorbStripe = false, overAbsorbOverlay = true }, 1)
+end
+Check(shieldAmount == 0, "a full unit has no room for a shield that follows health")
+S.pct = 0.5
+w:Fire(frame, "target", "UNIT_HEALTH")
+Check(shieldAmount == SHIELD, "the shield ignored health after its anchor changed")
 print("PASS uf_prediction_shield_smoke " .. flavor)

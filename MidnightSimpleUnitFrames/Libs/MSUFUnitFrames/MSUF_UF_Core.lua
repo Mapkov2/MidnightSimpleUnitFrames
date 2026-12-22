@@ -1910,40 +1910,6 @@ local function EventListsMatch(a, b)
   return true
 end
 
---- Return true when the frame's currently registered event topology still
---- matches its active elements and current spec. This deliberately compares
---- dynamic GetEvents/GetUnitlessEvents results instead of trusting a visual
---- refresh label: health colours, text modes and prediction settings can all
---- change an element's event membership without changing its update function.
-local function FrameEventRoutingMatches(frame)
-  if not frame or frame._msufEventRouteUnit ~= frame.MSUFUnitKey then return false end
-  local routes = frame._msufElementEventRoutes
-  if type(routes) ~= "table" then return false end
-  local active = frame._msufActiveElements
-  local order = scopedElementOrders[frame._msufCoreScope] or elementOrder
-  for i = 1, #order do
-    local name = order[i]
-    if EventElementAllowed(name) == true then
-      local route = routes[name]
-      local element = active and active[name] == true and UF.elements[name] or nil
-      local update = element and ElementUpdateFunction(frame, name) or nil
-      if update then
-        if not route or route.update ~= update then return false end
-        if not EventListsMatch(route.events, ElementEvents(element, false, frame, frame.MSUFSpec)) then
-          return false
-        end
-        if not EventListsMatch(route.unitlessEvents, ElementEvents(element, true, frame, frame.MSUFSpec)) then
-          return false
-        end
-      elseif route then
-        return false
-      end
-    end
-  end
-  return frame._msufEventRouteNeedsIdentity == FrameNeedsIdentityLifecycle(frame)
-end
-UF.FrameEventRoutingMatches = FrameEventRoutingMatches
-
 -- Secure group children shift between tokens of one family on every roster
 -- change. Tokens of one family compile the same identity handlers
 -- (PLAYER_ENTERING_WORLD only, see AddIdentityLifecycleHandlers) and have no
@@ -2014,6 +1980,16 @@ local function FrameEventRouteInputsMatch(frame)
   return count == #selections
     and frame._msufEventRouteNeedsIdentity == FrameNeedsIdentityLifecycle(frame)
 end
+
+--- Return true when the frame's compiled routes still match its active elements
+--- and current spec. This deliberately compares dynamic results instead of
+--- trusting a visual refresh label: health colours, text modes and prediction
+--- settings can change an element's events, or only the updater one event
+--- selects, without changing its update function.
+local function FrameEventRoutingMatches(frame)
+  return frame ~= nil and frame._msufEventRouteUnit == frame.MSUFUnitKey and FrameEventRouteInputsMatch(frame)
+end
+UF.FrameEventRoutingMatches = FrameEventRoutingMatches
 
 --- A unit shift inside one token family with unchanged compile inputs
 --- produces the routes the frame already has. Move the unit filters instead:
